@@ -2,7 +2,7 @@
 title: Novetats de la 0.9 (anteriors)
 summary: Trames que segueixen el seu contorn, capes de grups, plantes apilades, murs 2D intel·ligents amb portes i finestres, estils de text i un editor de text amb format, una línia d'ordres flotant, ajust a la quadrícula, deu maneres de dibuixar un arc, i el tauler de Documents.
 keywords: novetats 0.9, versió anterior, novetats, 0.9, notes de la versió, registre de canvis, trama, trama associativa, hatchedit, fitxer pat, fitxer de patró, grups de capes, laygroup, plantes, plantes apilades, floors, floorlayers, murs intel·ligents, mur, porta, finestra, eines de mur, estil de text, estil, editor mtext, text de paràgraf, format, línia d'ordres flotant, línia d'ordres, àrea superior, compacta, ajust a la quadrícula, grid snap, f9, arc, tauler de documents, registre, sortida, mides d'acer del Regne Unit, draw.io, text tailandès, dxf r12, novetats, què hi ha de nou, notes de la versió, registre de canvis, canvis, 0.8, 0.8.1, versió, noves funcions, autocomplete, fantasma, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, dibuix sense visió, lector de pantalla, limits, rumbs, aunits, shx, diagram, ole, historial, comparar, en paraules, propietats, peus i polzades, estira, idiomes, dispositius d'entrada, problemes, en viu, assistents
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Això és el que ha canviat a CadCraft 0.9, en comparació amb la 0.8.1. CadCraft és l'aplicació de dibuix 2D i 3D de CadCraft Studio 0.9 i de les seves vuit aplicacions. La 0.9 completa el dibuix en planta, afegeix estils de text i un editor de text real, i et dona més espai a la pantalla.

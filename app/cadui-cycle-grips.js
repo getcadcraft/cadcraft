@@ -8,10 +8,16 @@ import { t } from './i18n.js';
 import { TYPE_NAMES } from './doc.js';
 import { expandGroups } from './groups.js';
 import { wallGripClick, wallGripCommit } from './walls-cmd.js';
+import { pickAtClick } from './plan2d-open.js';   // PLAN2D.5
 import { dynGripActs } from './dyngrips.js';
+import { dynFlip, dynGripActions } from './dyn-values.js';   // DB.7
 import { visibilityOf, setVisibility } from './dyn-blocks.js';
+import { refChoices, refFlip } from './blockparams.js';   // 0.12 PB.1: a parametric block's click grips
 import { el } from './ui-util.js';
 import { gripMove } from './geom.js';
+import { showCycleList } from './cadui-cycle-list.js';   // ORS3.5
+import { cycleItems } from './selectpoly.js';
+import { typeName } from './doc.js';
 
 export function mountCadCycleGrips(ctx) {
   const { CS, ui, settings, doc, view, dismissGhost, wantsPoint, canSelectNow, pointFor, updateCursorMode, refreshCursor, dynPoint, suggest, submit, status, host, engine, scheduleProps, focusCommandLine } = ctx;
@@ -27,6 +33,21 @@ export function mountCadCycleGrips(ctx) {
     view.state.hover = ids[CS.cycle.i];
     status(t('sel.cycle', { i: CS.cycle.i + 1, n: ids.length, what: t('sel.cycle.what', { type: TYPE_NAMES[e?.type] || '', layer: e?.layer ?? '' }) }));
     view.invalidate();
+    return true;
+  }
+  /** ORS3.5: with Settings › Selection cycling on List, a click where several objects overlap opens a list at the pointer; the chosen
+   * one is picked as if Tab had stopped on it. → true when the list was opened (the click is finished from the list). */
+  function cycleListAt(raw) {
+    if (settings.cycleList !== 'list' || CS.cycle || host.shift || CS.cycleBox) return false;
+    const ids = view.pickAll(raw, undefined, engine.busy);
+    if (ids.length < 2) return false;
+    const items = cycleItems(doc, ids, (e) => typeName(e));
+    CS.cycleBox = showCycleList({
+      stage: ui.stage, over: ui.over, view, at: raw, items, label: t('sel.cycle.list'),
+      onHover: (id) => { view.state.hover = id; view.invalidate(); },
+      onPick: (id, i) => { CS.cycleBox = null; view.state.hover = null; CS.cycle = { at: raw, ids, i }; try { click(raw); } finally { CS.cycle = null; } focusCommandLine(); },
+      onClose: () => { CS.cycleBox = null; view.state.hover = null; view.invalidate(); focusCommandLine(); },
+    });
     return true;
   }
   function cycledAt(p) {
@@ -46,19 +67,21 @@ export function mountCadCycleGrips(ctx) {
   }
 
   function click(raw) {
+    if (CS.fracHeld && ui.input.value.includes(' ')) { submit(); setTimeout(() => click(raw), 0); return; }   // FX.531: "10 " then a click: 10 goes first, the click to the next prompt
     if (CS.pendingBox) { finishBox(CS.pendingBox, raw); return; }
     if (CS.gripEdit) { commitGrip(pointFor(raw)); return; }
     if (wantsPoint()) { engine.click(CS.gripEdit ? pointFor(raw) : dynPoint(pointFor(raw)), raw); return; }
-    if (engine.expects === 'select') { if (!engine.click(raw, raw)) startBox(raw); return; }
+    if (engine.expects === 'select') { if (cycleListAt(raw)) return; if (!engine.click(raw, raw)) startBox(raw); return; }   // ORS3.5
     if (engine.expects === 'entity') { engine.click(raw, raw); return; }
     if (engine.busy) return;
     // idle: grips, picking, windows
     const g = gripAt(view.toScreen(raw.x, raw.y));
-    if (g && g.shape) { onDynGrip(g); return; }   // a dynamic block's grip (DB.5)
+    if (g && g.shape && !g.drag) { onDynGrip(g); return; }   // a dynamic block's grip (DB.5); a parametric block's dragged grips go on as every grip does (0.12 PB.1)
     if (g) { CS.gripEdit = { id: g.id, key: g.key, from: { x: g.x, y: g.y } }; view.state.hotGrip = g; updateCursorMode(); status(t(String(g.key).startsWith('wall:') ? 'plan2d.wall.grip.hint' : 'app.click_where_grip_goes')); refreshCursor(); return; }
     const lk = CS.wallLocks?.at(view.toScreen(raw.x, raw.y));   // a wall lock's padlock: a click takes the lock off (walls-plan-10)
     if (lk) { if (CS.wallLocks.unlock(lk)) { status(t('plan2d.lock.unlocked')); refreshGrips(); scheduleProps(); view.invalidate(); } return; }
     if (ctx.params.click(raw)) return;   // a constraint glyph or label (params-panel.js)
+    if (cycleListAt(raw)) return;   // ORS3.5: Settings › Selection cycling › List
     const id = host.pickAt(raw);
     if (id) {
       // Settings › Clicking objects: 'add' (Shift removes) or 'replace' (Shift adds, or removes a selected one)
@@ -66,25 +89,31 @@ export function mountCadCycleGrips(ctx) {
       const gids = expandGroups(doc, [id]);   // ORS.8: the object's selectable groups come with it (PICKSTYLE 1)
       if (host.shift && s.has(id)) for (const k of gids) s.delete(k); else for (const k of gids) s.add(k);
       host.setSelection(s);
+      if (!host.shift && s.size === 1 && s.has(id)) { const nm = pickAtClick(doc.get(id), raw, 3 / view.zoom); if (nm) status(t('plan2d.prop.opening.picked', { name: nm })); }   // PLAN2D.5: a click on a door or window picks it
       return;
     }
-    if (!host.shift && host.selection.size && settings.emptyClick !== 'keep') { host.setSelection(new Set()); }   // 'keep': Esc clears (0.6 DC.67)
+    let prior = null;
+    if (!host.shift && host.selection.size && settings.emptyClick !== 'keep') { prior = host.selection; host.setSelection(new Set()); }   // 'keep': Esc clears (0.6 DC.67)
     startBox(raw);
+    CS.boxPrior = prior;   // FX.669 (m-1657): if this click goes on to draw a window, the window adds to what the click let go
   }
   /** What an idle click or window adds to: nothing in Settings › Clicking objects 'replace' (no Shift), else the selection
-   * with the windows that made it, which STRETCH takes as its own crossing windows (0.6 DC.68). */
-  function selectionBase() {
+   * (or `from`: what the window's first click let go) with the windows that made it, which STRETCH takes as its own
+   * crossing windows (0.6 DC.68). */
+  function selectionBase(from = host.selection) {
     if (settings.pick === 'replace' && !host.shift) return new Set();
-    const s = new Set(host.selection);
-    if (host.selection.windows?.length) s.windows = [...host.selection.windows];
+    const s = new Set(from);
+    if (from.windows?.length) s.windows = [...from.windows];
     return s;
   }
-  function startBox(raw) { CS.pendingBox = raw; view.state.box = { a: raw, b: raw }; view.invalidate(); }
+  function startBox(raw) { CS.pendingBox = raw; CS.boxPrior = null; view.state.box = { a: raw, b: raw }; view.invalidate(); }
   function finishBox(a, b) {
+    const prior = CS.boxPrior || host.selection;   // FX.669: a click-click window adds to the selection its first click cleared
     CS.pendingBox = null;
+    CS.boxPrior = null;
     view.state.box = null;
     const sa = view.toScreen(a.x, a.y), sb = view.toScreen(b.x, b.y);
-    if (Math.hypot(sa.x - sb.x, sa.y - sb.y) < 3) { view.invalidate(); return; }
+    if (Math.hypot(sa.x - sb.x, sa.y - sb.y) < 3) { view.invalidate(); return; }   // no window: the empty click's clear stands
     const rect = { minX: Math.min(a.x, b.x), minY: Math.min(a.y, b.y), maxX: Math.max(a.x, b.x), maxY: Math.max(a.y, b.y) };
     const crossing = sb.x < sa.x;
     if (view.tw) {   // a turned view (DR.8): the window dragged on screen is a turned rectangle in the drawing — select by its outline
@@ -93,7 +122,7 @@ export function mountCadCycleGrips(ctx) {
       if (engine.expects === 'select') engine.lasso(poly, mode);
       else if (!engine.busy) {
         const replace = settings.pick === 'replace';
-        const s = selectionBase();
+        const s = selectionBase(prior);
         for (const id of host.pickLasso(poly, mode)) { if (host.shift && !replace) s.delete(id); else s.add(id); }
         if (!host.shift || replace) (s.windows ||= []).push({ poly: poly.map((p) => ({ x: p.x, y: p.y })) });
         host.setSelection(s);
@@ -104,7 +133,7 @@ export function mountCadCycleGrips(ctx) {
     if (engine.expects === 'select') engine.window(rect, crossing);
     else if (!engine.busy) {
       const replace = settings.pick === 'replace';
-      const s = selectionBase();
+      const s = selectionBase(prior);
       for (const id of expandGroups(doc, view.pickWindow(rect, crossing))) { if (host.shift && !replace) s.delete(id); else s.add(id); }   // ORS.8: groups whole
       if (!host.shift || replace) (s.windows ||= []).push(rect);   // STRETCH run next stretches what these windows hold (0.6 DC.68)
       host.setSelection(s);
@@ -116,6 +145,15 @@ export function mountCadCycleGrips(ctx) {
   function onDynGrip(g) {
     if (wallGripClick(doc, g)) { refreshGrips(); scheduleProps(); view.invalidate(); return; }   // a wall's flip arrows (0.9 PLAN2D.4)
     if (!dynGripActs(g.key)) { status(t('dyn.grip.not_yet', { name: g.name || g.kind })); return; }
+    if (String(g.key).startsWith('bp:')) { onParamGrip(g); return; }   // 0.12 PB.1
+    if (/^dyn:\d+:(p1|p2|pt|flip)$/.test(String(g.key))) {   // DB.7: a file's dynamic block: the flip grip is a click; a distance or point grip that acts is dragged (so it never gets here)
+      const e0 = doc.get(g.id);
+      if (!e0 || !g.key.endsWith(':flip') || !dynGripActions(doc, e0).has(g.key) || !doc.editable(e0)) { status(t('dyn.grip.not_yet', { name: g.name || g.kind })); return; }
+      const r = dynFlip(doc, g.id, +g.key.split(':')[1]);
+      if (!r.ok) status(t('props.dyn.err.' + r.error));
+      refreshGrips(); scheduleProps(); view.invalidate(); focusCommandLine();
+      return;
+    }
     const e = doc.get(g.id), info = e && visibilityOf(doc, e);
     if (!info) return;
     closeDynMenu();
@@ -129,6 +167,36 @@ export function mountCadCycleGrips(ctx) {
           if (!r.ok) status(t('props.dyn.err.' + r.error));
           refreshGrips(); scheduleProps(); view.invalidate(); focusCommandLine();
         });
+        return b;
+      }));
+    CS.dynMenu.style.left = Math.round(cr.left - sr.left + view.x0 + s.x + 10) + 'px';
+    CS.dynMenu.style.top = Math.round(cr.top - sr.top + view.y0 + s.y + 10) + 'px';
+    CS.dynMenu.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); closeDynMenu(); focusCommandLine(); } });
+    ui.stage.append(CS.dynMenu);
+    CS.dynMenu.querySelector('[aria-checked="true"]')?.focus() || CS.dynMenu.querySelector('button')?.focus();
+    setTimeout(() => document.addEventListener('pointerdown', (ev) => { if (CS.dynMenu && !CS.dynMenu.contains(ev.target)) closeDynMenu(); }, { once: true }), 0);
+  }
+
+  /** 0.12 PB.1: a parametric block's click grips. A flip switches its yes/no parameter; a list opens the values, the size table's rows or the states. */
+  function onParamGrip(g) {
+    const e = doc.get(g.id), bp = e && doc.blocks.get(e.block)?.bp;
+    if (!bp || !doc.editable(e)) return;
+    const apply = (r) => {
+      if (!r.ok) { const [key, arg] = String(r.error || '').split(':'); status(t('blockparams.say.error', { why: key.startsWith('blockparams.') ? t(key, { v: arg || '', list: '' }) : key })); return; }
+      const cur = doc.get(g.id); if (!cur) return;
+      const next = { ...cur }; if (r.bp) next.bp = r.bp; else delete next.bp;
+      doc.change(t('pb.undo.value'), () => doc.update(cur.id, next));
+      refreshGrips(); scheduleProps(); view.invalidate();
+    };
+    if (g.kind === 'flip') { apply(refFlip(e.bp, bp, g.param)); return; }
+    const info = refChoices(bp, e.bp, g);
+    if (!info || !info.rows.length) { status(t('pb.grip.nolist', { name: g.name })); return; }
+    closeDynMenu();
+    const s = view.toScreen(g.x, g.y), cr = ui.over.getBoundingClientRect(), sr = ui.stage.getBoundingClientRect();
+    CS.dynMenu = el('div', { className: 'cc-menu-list cc-dynvis', role: 'menu', 'aria-label': info.title, dataset: { pbMenu: g.key } },
+      ...info.rows.map((row) => {
+        const b = el('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(row.current) }, row.name);
+        b.addEventListener('click', () => { closeDynMenu(); if (!row.current) apply(row.pick()); focusCommandLine(); });
         return b;
       }));
     CS.dynMenu.style.left = Math.round(cr.left - sr.left + view.x0 + s.x + 10) + 'px';
@@ -161,7 +229,7 @@ export function mountCadCycleGrips(ctx) {
   function cancelLocal() {
     let did = false;
     if (CS.gripEdit) { CS.gripEdit = null; view.state.hotGrip = null; view.state.preview = []; did = true; }
-    if (CS.pendingBox || view.state.box) { CS.pendingBox = null; view.state.box = null; did = true; }
+    if (CS.pendingBox || view.state.box) { CS.pendingBox = null; CS.boxPrior = null; view.state.box = null; did = true; }
     updateCursorMode();
     return did;
   }

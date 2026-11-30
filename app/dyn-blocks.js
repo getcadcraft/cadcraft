@@ -30,6 +30,7 @@
  * the old parameter beside the new hidden flags, when that parameter can't be re-encoded exactly.
  */
 import { rewriteVisibility, visibilityFields } from './dwg/dynblock-write.js';
+import { valueGroups, newValueGroups } from './dyn-eval.js';   // DB.7: a reference's changed values go back into its records
 
 const hexKey = (h) => (h === undefined || h === null ? '' : String(h).toUpperCase().replace(/^0+(?=.)/, ''));
 const MAX = { states: 1000, list: 100000, name: 255 };
@@ -42,15 +43,15 @@ const cleanName = (s) => String(s ?? '').replace(/[\x00-\x1f]/g, '').slice(0, MA
 export function dynBlockFromDwg(b, { convert, attdefOf, defName, record }) {
   if (!b || (!b.dynamic && !b.dynamicOf)) return null;
   const list = (b.entities || []).slice(0, MAX.list);
-  const all = [], h = [], shown = [], attdefs = [], ad = [];
+  const all = [], h = [], shown = [], attdefs = [], ad = [], lock = [];   // lock: file index of each ATTDEF with its position locked (DB.7: actions leave those where they are)
   for (const e of list) {
     h.push(hexKey(e.handle));
     shown.push(!e.invisible);
-    if (e.type === 'ATTDEF') { const d = attdefOf(e); if (d) { attdefs.push(d); ad.push(all.length); } all.push([]); continue; }
+    if (e.type === 'ATTDEF') { const d = attdefOf(e); if (d) { attdefs.push(d); ad.push(all.length); if (e.lockPosition) lock.push(all.length); } all.push([]); continue; }
     const c = convert({ ...e, invisible: false });
     all.push(c ? [].concat(c).filter(Boolean) : []);
   }
-  const dyn = { src: hexKey(b.record), h, shown, all, ad };
+  const dyn = { src: hexKey(b.record), h, shown, all, ad, ...(lock.length ? { lock } : {}) };
   // the block record's xdata (true name, GUID, the copy's tag) and extension dictionary (the graph) go back as they came
   if (record?.extDict) dyn.x = hexKey(record.extDict);
   if (record?.xdata && typeof record.xdata === 'object') dyn.xd = record.xdata;
@@ -154,8 +155,10 @@ export function dynSave(doc) {
   const own = new Set(Array.isArray(src.records) ? src.records : []);
   const srcObjs = new Map(src.objects.map((o) => [hexKey(o.handle), o]));
   const replaced = new Map();
+  { const used = new Set(); for (const e of doc.everyEntity()) if (e.type === 'insert') used.add(e.block); for (const b of doc.blocks.values()) for (const e of b.entities) if (e.type === 'insert') used.add(e.block);
+    for (const b of [...doc.blocks.values()]) if (b.dyn?.preview && !used.has(b.name)) doc.blocks.delete(b.name); }   // DB.7: blocks made while a grip was dragged and not used
   for (const b of doc.blocks.values()) {
-    if (!b.dyn) continue;
+    if (!b.dyn || b.dyn.preview) continue;
     const mine = b.dyn.made ? own.has(doc.blocks.get(b.dyn.of)?.dyn?.src) : own.has(b.dyn.src);
     if (!mine) continue;   // a dynamic block brought in from another drawing (INSERT F, paste) goes plain
     const all = dynEntities(b);
@@ -195,7 +198,7 @@ export function dynSave(doc) {
   const stateData = (data, state) => data.map(([c, v]) => (c === 1 ? [1, state] : [c, v]));
 
   /** A copy of a reference's dictionary tree under new handles (a copied reference gets its own). → its root handle */
-  const cloneTree = (root, owner, state, visNode) => {
+  const cloneTree = (root, owner, state, visNode, vdata) => {
     const map = new Map();
     const walk = (h) => { const o = srcObjs.get(hexKey(h)); if (!o || map.has(o.handle)) return; map.set(hexKey(o.handle), newH()); for (const v of Object.values(o.entries || {})) walk(v); };
     walk(root);
@@ -206,7 +209,7 @@ export function dynSave(doc) {
       else if (o.type === 'XRECORD') {
         const parent = srcObjs.get(hexKey(o.owner));
         const key = parent && Object.entries(parent.entries || {}).find(([, v]) => hexKey(v) === old)?.[0];
-        extra.push(xrecObj(nh, ow, state !== undefined && String(visNode) === key ? stateData(o.data || [], state) : (o.data || []).map((g) => [...g])));
+        extra.push(xrecObj(nh, ow, state !== undefined && String(visNode) === key ? stateData(o.data || [], state) : vdata?.has(old) ? vdata.get(old) : (o.data || []).map((g) => [...g])));
       } else extra.push({ ...o, handle: nh, owner: ow, reactors: [ow] });
     }
     return map.get(hexKey(root));
@@ -221,12 +224,20 @@ export function dynSave(doc) {
     const first = d.src && !used.has(d.src);
     const handle = first ? d.src : newH();
     used.add(handle);
+    // DB.7: the values the reference holds now (distances, points, flips), by the handle of the record each one came from
+    const vdata = new Map();
+    for (const val of d.values || []) {
+      const xo0 = val.xrecord && srcObjs.get(hexKey(val.xrecord));
+      const g = xo0 && valueGroups(xo0.data || [], val);
+      if (g) vdata.set(hexKey(xo0.handle), g);
+    }
     if (d.x && first) {   // its own tree: the visibility XRECORD rewritten when the state changed
+      for (const [hk, g] of vdata) { const xo1 = srcObjs.get(hk); if (xo1 && !replaced.has(hk)) replaced.set(hk, xrecObj(xo1.handle, xo1.owner, g)); }
       const xo = v?.xrecord && srcObjs.get(hexKey(v.xrecord));
       if (xo && typeof state === 'string' && (xo.data || []).some(([c, val]) => c === 1 && val !== state)) replaced.set(hexKey(xo.handle), xrecObj(xo.handle, xo.owner, stateData(xo.data, state)));
       return { handle, extDict: d.x };
     }
-    if (d.x) return { handle, extDict: cloneTree(d.x, handle, state, vis?.node) };   // a copied reference: its own copy of the tree
+    if (d.x) return { handle, extDict: cloneTree(d.x, handle, state, vis?.node, vdata) };   // a copied reference: its own copy of the tree
     // no representation data in the file: a reference to the definition as it was saved needs none; one moved to a copy
     // (a state switched) gets AcDbBlockRepresentation → AcDbRepData + AppDataCache → ACAD_ENHANCEDBLOCKDATA → its state
     if (blk.def || !repClass || !verNum) return null;
@@ -236,6 +247,10 @@ export function dynSave(doc) {
     extra.push(repObj(rd, rep, def.src));
     extra.push(dictObj(adc, rep, { ACAD_ENHANCEDBLOCKDATA: ebd }));
     const entries = {};
+    for (const val of d.values || []) {   // DB.7: the values of a reference placed from the definition: a record each
+      const g = !val.xrecord && Number.isInteger(val.node) && newValueGroups(val);
+      if (g) { const xr = newH(); entries[String(val.node)] = xr; extra.push(xrecObj(xr, ebd, g)); }
+    }
     if (vis && typeof state === 'string') {
       const xr = newH();
       entries[String(vis.node)] = xr;

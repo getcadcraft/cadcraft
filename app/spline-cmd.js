@@ -14,6 +14,7 @@ import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
 import { joinEntities, distToEntity, normAngle } from './geom.js';
 import * as S from './spline.js';
+import { splineToArcs, segsToPts, defaultTol } from './splarcs.js';   // ORS2.4: a spline as a polyline of arcs
 
 const def = commandRegistry.add, opt = commandRegistry.option;
 const ent = (c, e) => ({ layer: c.doc.current.layer, color: c.doc.current.color, ...c.doc.currentStyle(), ...e });
@@ -126,11 +127,11 @@ def('SPLINEDIT', ['SPE'], async (c) => {
     if (k === 'R') { set('SPLINEDIT', S.reverse(e)); c.print(t('cmd.splinedit.reversed')); continue; }
     if (k === 'O') { const n = S.setClosed(e, !e.closed); if (set('SPLINEDIT', n)) c.print(t(n.closed ? 'cmd.splinedit.closed' : 'cmd.splinedit.opened')); continue; }
     if (k === 'P') {
-      const prec = await c.number(t('cmd.splinedit.precision'), { default: 10 });
-      const pts = S.polyline(e, Number.isInteger(prec) && prec >= 1 && prec <= 99 ? prec : 10);
+      const how = await askConvert(c, e, 'cmd.splinedit.precision');   // ORS2.4: lines (segments per span) or arcs (a tolerance)
+      const pts = convertPts(e, how);
       if (pts.length < 2) continue;
-      c.doc.change('SPLINEDIT', () => { c.doc.remove(id); c.doc.add({ type: 'poly', layer: e.layer, color: e.color ?? null, closed: !!e.closed, pts: pts.map((p) => ({ x: p.x, y: p.y, b: 0 })) }); });
-      c.print(t('cmd.splinedit.converted', { n: pts.length }));
+      c.doc.change('SPLINEDIT', () => { c.doc.remove(id); c.doc.add({ type: 'poly', layer: e.layer, color: e.color ?? null, ...(e.lt ? { lt: e.lt } : {}), ...(e.lw !== undefined ? { lw: e.lw } : {}), closed: !!e.closed, pts }); });
+      c.print(how.mode === 1 ? t('cmd.splinedit.converted.arcs', { n: pts.length - (e.closed ? 0 : 1), tol: fmtNum(how.tol) }) : t('cmd.splinedit.converted', { n: pts.length }));
       return;
     }
     if (k === 'F') await fitData(c, id, cur, set);
@@ -213,8 +214,44 @@ async function vertexData(c, id, cur, set) {
 
 // ---------------------------------------------------------------------------------------------------- PEDIT
 
-/** A line, an arc or a spline as a polyline (spline: `precision` segments per knot span). */
-function toPoly(e, precision = 10) {
+// ---- ORS2.4: spline to polyline with arcs. PLINECONVERTMODE 0 lines (segments per span) / 1 arcs (biarcs within a tolerance), kept on the engine like TRIMEXTENDMODE ----
+
+const fmtNum = (x) => String(Number(Number(x).toPrecision(4)));
+/** The polyline vertices for a spline: lines (`precision` per span) or arcs within `tol` (splarcs.js). */
+function convertPts(e, how) {
+  if (how.mode === 1) return segsToPts(splineToArcs(e, { tol: how.tol }).segs, !!e.closed);
+  return S.polyline(e, how.precision || 10).map((p) => ({ x: p.x, y: p.y, b: 0 }));
+}
+/** Ask how to convert: in lines mode the precision (option Arcs switches), in arcs mode the tolerance (option Lines switches). Returns { mode, precision | tol }. */
+async function askConvert(c, e, precisionKey) {
+  for (;;) {
+    if (c.engine.plineConvertMode !== 1) {
+      const v = await c.number(t(precisionKey), { default: 10, options: [opt('A', t('cmd.plineconvert.arcs'))] });
+      if (v && typeof v === 'object' && v.option === 'A') { c.engine.plineConvertMode = 1; continue; }
+      return { mode: 0, precision: Number.isInteger(v) && v >= 1 && v <= 99 ? v : 10 };
+    }
+    const auto = Number(defaultTol(e).toPrecision(2)), dflt = c.engine.plineConvertTol > 0 ? c.engine.plineConvertTol : auto;
+    const v = await c.number(t('cmd.plineconvert.tol'), { default: dflt, options: [opt('L', t('cmd.plineconvert.lines'))] });
+    if (v && typeof v === 'object' && v.option === 'L') { c.engine.plineConvertMode = 0; continue; }
+    const tol = typeof v === 'number' && v > 0 ? v : dflt;
+    return { mode: 1, tol };
+  }
+}
+def('PLINECONVERTMODE', [], async (c) => {
+  const n = await c.number(t('cmd.plineconvertmode.ask'), { default: c.engine.plineConvertMode === 1 ? 1 : 0 });
+  if (n !== 0 && n !== 1) { c.print(t('cmd.plineconvertmode.range')); return; }
+  c.engine.plineConvertMode = n;
+  c.print(t('cmd.plineconvertmode.set', { n, mode: t(n === 1 ? 'cmd.plineconvert.mode.arcs' : 'cmd.plineconvert.mode.lines') }));
+}, { noRepeat: true, keepSelection: true, help: () => t('cmd.plineconvertmode.help') });
+def('PLINECONVERTTOL', [], async (c) => {
+  const n = await c.number(t('cmd.plineconverttol.ask'), { default: c.engine.plineConvertTol > 0 ? c.engine.plineConvertTol : 0 });
+  if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) { c.print(t('cmd.plineconverttol.range')); return; }
+  c.engine.plineConvertTol = n > 0 ? n : null;
+  c.print(n > 0 ? t('cmd.plineconverttol.set', { tol: fmtNum(n) }) : t('cmd.plineconverttol.auto'));
+}, { noRepeat: true, keepSelection: true, help: () => t('cmd.plineconverttol.help') });
+
+/** A line, an arc or a spline as a polyline (spline: `how` = lines with a precision per knot span, or arcs within a tolerance). */
+function toPoly(e, how = { mode: 0, precision: 10 }) {   // ORS2.4: `how` = { mode 0 lines | 1 arcs, precision, tol }
   if (e.type === 'poly') return e;
   const base = { type: 'poly', layer: e.layer, color: e.color ?? null, ...(e.lt ? { lt: e.lt } : {}), ...(e.lw !== undefined ? { lw: e.lw } : {}) };
   if (e.type === 'line') return { ...base, closed: false, pts: [{ x: e.x1, y: e.y1, b: 0 }, { x: e.x2, y: e.y2, b: 0 }] };
@@ -223,7 +260,7 @@ function toPoly(e, precision = 10) {
     while (a1 <= a0) a1 += Math.PI * 2;
     return { ...base, closed: false, pts: [{ x: e.cx + e.r * Math.cos(a0), y: e.cy + e.r * Math.sin(a0), b: Math.tan((a1 - a0) / 4) }, { x: e.cx + e.r * Math.cos(a1), y: e.cy + e.r * Math.sin(a1), b: 0 }] };
   }
-  if (e.type === 'spline') { const pts = S.polyline(e, precision); return { ...base, closed: !!e.closed, pts: pts.map((p) => ({ x: p.x, y: p.y, b: 0 })) }; }
+  if (e.type === 'spline') return { ...base, closed: !!e.closed, pts: convertPts(e, how) };
   return null;
 }
 
@@ -264,8 +301,8 @@ def('PEDIT', ['PE'], async (c) => {
     const spl = foreign.some((e) => e.type === 'spline');
     const y = kw(await c.keyword(t(spl ? 'cmd.pedit.turn.spline' : 'cmd.pedit.turn', { n: foreign.length }), { options: [opt('Y', t('opt.yes')), opt('N', t('opt.no'))], default: 'Y' }), 'Y');
     if (y !== 'Y') { list = list.filter((e) => e.type === 'poly'); if (!list.length) return; } else {
-      let prec = 10;
-      if (spl) { const v = await c.number(t('cmd.pedit.precision'), { default: 10 }); if (Number.isInteger(v) && v >= 1 && v <= 99) prec = v; }
+      let prec = { mode: 0, precision: 10 };
+      if (spl) prec = await askConvert(c, foreign.find((e) => e.type === 'spline'), 'cmd.pedit.precision');   // ORS2.4
       const map = new Map();
       c.doc.change('PEDIT', () => {
         for (const e of foreign) { const p = toPoly(e, prec); if (!p) continue; c.doc.remove(e.id); const made = c.doc.add(p); map.set(e.id, made.id); }

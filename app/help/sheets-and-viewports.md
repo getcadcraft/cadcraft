@@ -3,7 +3,7 @@ title: Set up a sheet with a title block and viewports
 summary: Make a sheet (layout) with a border and title block, set the viewport scale, add a second viewport for a detail, and fill in the title block.
 section: tasks
 order: 120
-keywords: layout, sheet, paper space, viewport, mview, vpview, title block, scale, paper size, border, vports, plot scale, mspace, pspace, model space, enter viewport, double-click viewport
+keywords: copy layout, move layout, reorder layout tabs, rename layout, delete layout, duplicate sheet, -layout, layout, sheet, paper space, viewport, mview, vpview, makeviewport, mkvp, make viewport, rectangle, right-click, title block, scale, paper size, border, vports, plot scale, mspace, pspace, model space, enter viewport, double-click viewport
 ---
 
 ## What you will make
@@ -57,6 +57,18 @@ The model inside the viewport redraws at 1:100, centered where it was. The list 
 3. Click the opposite corner.
 
 You are back on the sheet, and the viewport shows that area at the largest standard scale that fits; the history says which. {{ui:Show the whole model}} goes back to the whole plan at a standard scale.
+
+## Make a viewport from a rectangle on the model
+
+When you know what you want to show, start from the model.
+
+1. On the {{ui:Model}} tab, draw a rectangle round the part to show (`REC`).
+2. Right-click the rectangle and choose {{ui:Make viewport}}, or select it and type `MAKEVIEWPORT` (`MKVP`). With nothing selected the command asks for two corners instead, or `O` to pick an object.
+3. Type the sheet's name or number, or `New` for a new sheet. A new sheet comes with its border and title block and only this viewport.
+4. Type the scale, for example `1:50`. {{key:Enter}} takes the largest standard scale at which the rectangle fits the sheet.
+5. On an existing sheet, click where the center of the viewport goes, or press {{key:Enter}} to center it. A new sheet's viewport is centered; move it with its grip.
+
+The viewport is exactly the rectangle's size at that scale and shows exactly that window, so nothing outside the rectangle shows. If it is bigger than the sheet's drawing area the history says so: enlarge the border or pick a smaller scale. One undo takes the viewport (and a new sheet) away. {{cmd:VPVIEW}} does the reverse: it aims a viewport that is already on a sheet.
 
 ## Add a second viewport for a detail
 
@@ -127,7 +139,20 @@ The layer disappears from that viewport only. Click again to thaw it; {{key:Mod+
 
 ## More sheets
 
-Each {{ui:+}} adds another sheet (`Layout2`, `Layout3` …) with the next sheet number. To delete the open sheet, press {{key:Esc}} and click {{ui:Delete this sheet}} in the right panel. It goes without asking; {{key:Mod+Z}} brings it back.
+Each {{ui:+}} adds another sheet (`Layout2`, `Layout3` …) with the next sheet number.
+
+## Copy, rename, delete or move a sheet
+
+Right-click a sheet's tab under the drawing. The menu has:
+
+- {{ui:Copy this sheet}}: a duplicate with its title block, viewports (scale, view and frozen layers), notes and paper, placed right after the original and opened. It is called `Name (2)`; rename it next.
+- {{ui:Rename}}: the tab turns into a box. Type the new name and press {{key:Enter}} ({{key:Esc}} keeps the old one). A name must not be empty, `Model` or one another sheet has.
+- {{ui:Delete this sheet}}: it goes without asking; {{key:Mod+Z}} brings it back.
+- {{ui:Move to the start}}, {{ui:Move left}}, {{ui:Move right}}, {{ui:Move to the end}}: change the order of the tabs.
+
+You can also drag a tab to a new place: a bar shows which side of the other tab it will land on. The order of the tabs is the order {{cmd:PUBLISH}} puts the sheets in the PDF.
+
+From the command line, type `-LAYOUT` and press {{key:Enter}}, then choose an option: `New`, `Copy`, `Delete`, `Rename`, `Move` (to a place number, or `Start` or `End`), `Set` (open a sheet by name) or `?` (list the sheets). `LAYOUT` on its own still just makes a new sheet. You can also rename the open sheet, or delete it, in the right panel after pressing {{key:Esc}}: {{ui:Name}} and {{ui:Delete this sheet}}.
 
 Plot a sheet with {{ui:Plot this sheet}} or {{key:Mod+P}}; see [Plot to PDF](topic:plot-pdf).
 

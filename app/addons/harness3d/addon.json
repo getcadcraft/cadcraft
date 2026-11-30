@@ -1,0 +1,23 @@
+{
+  "id": "harness3d",
+  "name": "Harness in 3-D",
+  "version": "0.12.0",
+  "apps": [
+    "cadcraft",
+    "partcraft",
+    "modelcraft"
+  ],
+  "api": "1.3",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage"
+  ],
+  "description": "Wires and bundles routed in 3-D round an assembly (read from the open part or an OBJ / STL file), with the lengths going back to the wire list; and a vehicle or machine electrical system with options and variants, checked per variant for loose wires, fuses and supply. A planning aid: not a manufacturing drawing.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off"
+}

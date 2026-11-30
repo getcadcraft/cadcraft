@@ -410,5 +410,16 @@
   "pv.bad.empty": "Ta PV jednopolna šema nema delova.",
   "pv.title": "PV jednopolna šema",
   "pv.note": "Primeri faktora i tabela žica, podešeni u programu BimCraft od strane osobe koja ih je napravila. Nije izjava o usklađenosti: proverite sa kvalifikovanim inženjerom i važećim propisom.",
-  "pv.done": "PV jednopolna šema postavljena na novi list: delova: {n}, žica: {w}. Pokreni ELTAG da označiš delove koje želiš da numerišeš."
+  "pv.done": "PV jednopolna šema postavljena na novi list: delova: {n}, žica: {w}. Pokreni ELTAG da označiš delove koje želiš da numerišeš.",
+  "cmd.eloneline.help": "Jednopolna šema iz šeme: svaki energetski uređaj jednom, paralelni provodnici kao jedna linija sa brojem, na novom listu (ELOL)",
+  "ui.oneline": "Jednopolna šema",
+  "oneline.title": "Jednopolna šema",
+  "oneline.note": "Napravljeno iz šeme; ne prati kasnije izmene. Pomoćno sredstvo za crtanje, a ne odobrenje: odgovorni inženjer ga proverava.",
+  "oneline.supply": "Napajanje",
+  "oneline.control": "Upravljanje",
+  "oneline.none": "Šema još nema energetske uređaje (prekidače, osigurače, glavne kontakte, motore, transformatore), pa nema šta da se prikaže u jednopolnoj šemi.",
+  "oneline.done": "Jednopolna šema na listu {sheet}: {devices} uređaja, {links} vodova, {buses} sabirnica, {supplies} ulaznih napajanja.",
+  "export.exchange": "Razvodni ormani, strujna kola, kablovi i potrošači (električna razmena, JSON)",
+  "exchange.none": "Crtež još nema razvodni orman (ELINSTALL, Razvodni ormani), pa nema šta da se razmenjuje.",
+  "exchange.applied": "Ažurirano {n} strujnih kola iz datoteke za razmenu ({unknown} kola u njoj nisu u ovom crtežu)."
 }

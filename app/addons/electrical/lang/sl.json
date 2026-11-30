@@ -410,5 +410,16 @@
   "pv.bad.empty": "Ta enopolna shema PV nima delov.",
   "pv.title": "Enopolna shema PV",
   "pv.note": "Primeri faktorjev in tabel žic, ki jih je v BimCraftu nastavil avtor. Ni izjava o skladnosti: preverite pri usposobljenem inženirju in z veljavnim predpisom.",
-  "pv.done": "Enopolna shema PV postavljena na nov list: delov {n}, žic {w}. Zaženite ELTAG, da oštevilčite dele, ki jih želite."
+  "pv.done": "Enopolna shema PV postavljena na nov list: delov {n}, žic {w}. Zaženite ELTAG, da oštevilčite dele, ki jih želite.",
+  "cmd.eloneline.help": "Enočrtna shema iz sheme: vsaka močnostna naprava enkrat, vzporedni vodniki kot ena črta s svojim številom, na novem listu (ELOL)",
+  "ui.oneline": "Enočrtna shema",
+  "oneline.title": "Enočrtna shema",
+  "oneline.note": "Narejeno iz sheme; ne sledi poznejšim spremembam. Pripomoček za risanje, ne odobritev: odgovorni inženir jo preveri.",
+  "oneline.supply": "Napajanje",
+  "oneline.control": "Krmiljenje",
+  "oneline.none": "Shema še nima močnostnih naprav (odklopniki, talilne varovalke, glavni kontakti, motorji, transformatorji), zato ni ničesar za enočrtno shemo.",
+  "oneline.done": "Enočrtna shema na listu {sheet}: naprav: {devices}, odsekov: {links}, zbiralk: {buses}, vhodnih napajanj: {supplies}.",
+  "export.exchange": "Razdelilne plošče, tokokrogi, kabli in bremena (izmenjava električnih podatkov, JSON)",
+  "exchange.none": "Risba še nima razdelilne plošče (ELINSTALL, Plošče), zato ni ničesar za izmenjavo.",
+  "exchange.applied": "Posodobljenih tokokrogov iz datoteke izmenjave: {n} (tokokrogov v njej, ki jih ni v tej risbi: {unknown})."
 }

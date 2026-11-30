@@ -1,0 +1,3 @@
+- A harness designer who wants wire lengths from the real assembly instead of estimates from a flat drawing.
+- A machine or vehicle builder with options, who needs to know which wires and parts each variant has and whether each variant's fuses and supply fit.
+- An engineer handing a routed length list to the workshop.

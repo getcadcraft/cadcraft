@@ -2,7 +2,7 @@
 title: 0.9의 새로운 기능 (이전 릴리스)
 summary: 경계를 따르는 해치, 도면층 그룹, 쌓인 층, 문과 창이 있는 2D 스마트 벽, 문자 스타일과 서식 있는 문자 편집기, 떠 있는 명령행, 격자 스냅, 열 가지 방법의 호, 문서 패널.
 keywords: 0.9, 이전 릴리스, 새로운 기능, 릴리스 노트, 변경 기록, 해치, 연관 해치, hatchedit, pat 파일, 패턴 파일, 도면층 그룹, laygroup, 층, 쌓인 층, floors, floorlayers, 스마트 벽, 벽, 문, 창, 벽 도구, 문자 스타일, 스타일, mtext 편집기, 단락 문자, 서식, 떠 있는 명령행, 명령행, 상단 영역, 간결, 격자 스냅, f9, 호, 문서 패널, 체크아웃, 영국 강재 규격, draw.io, 태국어 문자, dxf r12, 0.8, 0.8.1, 버전, 새 기능, 자동 완성, 유령, 탭, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, 시각 없이 제도, limits, bearings, aunits, shx, diagram, ole, 기록, compare, 말로, 특성, 피트와 인치, 늘이기, 언어, 입력 장치, 문제, live, 어시스턴트
-from: 3451e64c
+from: 1c6e477a
 ---
 
 이것은 CadCraft 0.8.1과 비교한 0.9의 변경 사항입니다. CadCraft는 CadCraft Studio 0.9와 그 여덟 개 앱 중 2D 및 3D 제도 앱입니다. 0.9는 평면 제도를 마무리하고, 문자 스타일과 실제 문자 편집기를 더하며, 화면에 더 많은 공간을 줍니다.

@@ -19,7 +19,7 @@
  */
 import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
-import { addPicture, freePictureName, pictureBlock, pictureFrame, picCorners, findPicture, picturesOf, pictureKey } from './pictures.js';
+import { addPicture, freePictureName, pictureBlock, pictureFrame, picCorners, findPicture, picturesOf, pictureKey, addPickedPictures, loadPicturesFrom, missingPictures } from './pictures.js';
 import { insertMatrix, mApply } from './geom.js';
 import { mmPerUnit } from './blockcopy.js';   // 0.10 BK.8: a picture's remembered width is kept in mm
 import { placePastedPicture, readAreaClip, areaTakesPaste, areaSize, areaPlacement, areaBytes } from './pastepic.js';
@@ -70,20 +70,29 @@ def('IMAGE', ['IM'], async (c) => {
   c.print(t('pic.list', { n: used.size, missing: missing.length }));
   for (const f of used.values()) c.print('  ' + t(findPicture(c.doc, f) ? 'pic.row.loaded' : 'pic.row.missing', { file: f }));
   if (!missing.length) return;
-  const files = await pickFiles(c, true);
+  // FX.613: the files themselves, or the folder that holds them (where the window can open a folder)
+  let how = 'F';
+  if (c.host.pickPictureFolder) {
+    const k = await c.keyword(t('pic.prompt.source'), { options: [opt('F', t('pic.opt.files')), opt('O', t('pic.opt.folder'))], default: 'F' });
+    const o = k?.option ?? k;
+    if (!o) return;
+    how = o;
+  }
   let n = 0;
-  for (const f of files) {
-    const k = pictureKey(f.name), stem = k.replace(/\.[a-z0-9]+$/, '');
-    // the exact name, else a file whose name contains the one the drawing names (eTransmit and other exports add a prefix)
-    const target = missing.find((m) => pictureKey(m) === k) || missing.find((m) => { const s = pictureKey(m).replace(/\.[a-z0-9]+$/, ''); return s.length >= 3 && stem.includes(s); });
-    if (!target) { c.print(t('pic.unused', { file: f.name })); continue; }
-    const rec = addPicture(c.doc, f.name, f.bytes);
-    if (rec.error) { c.print(rec.error); continue; }
-    if (pictureKey(target) !== k) picturesOf(c.doc).set(pictureKey(target), rec);   // known by the drawing's name too
-    n++;
+  if (how === 'O') {
+    const folder = await c.host.pickPictureFolder();
+    if (folder) n = await loadPicturesFrom(c.doc, folder);
+    if (!n && folder) c.print(t('pic.folder.none'));
+  } else {
+    const r = addPickedPictures(c.doc, await pickFiles(c, true));
+    n = r.n;
+    for (const f of r.unused) c.print(t('pic.unused', { file: f }));
+    for (const e of r.errors) c.print(e);
   }
   if (n) { c.doc.pictureVersion = (c.doc.pictureVersion || 0) + 1; c.host.redraw?.(); }
   c.print(t('pic.added', { n }));
+  const left = missingPictures(c.doc);
+  if (left.length) c.print(t('pic.open.still', { n: left.length, list: left.slice(0, 8).map((f) => f.split(/[\\/]/).pop()).join(', ') }));
 }, { noRepeat: true, help: () => t('pic.help.image') });
 
 def('IMAGECLIP', ['ICL'], async (c) => {

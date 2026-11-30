@@ -9,7 +9,9 @@
  *   Lines & arrows  blk1 blk2 (DIMBLK1/2: an ARROWS key; '' = closed filled), tsz (DIMTSZ: ticks instead of arrows when > 0),
  *                   clrd clre (DIMCLRD/DIMCLRE: 0 by block, null by layer, 1–255 ACI, '#rrggbb'), lwd lwe (DIMLWD/DIMLWE:
  *                   mm, -2 by block, -1 by layer, -3 default), sd1 sd2 (DIMSD1/2: hide a half of the dimension line),
- *                   se1 se2 (DIMSE1/2: hide an extension line); asz exo exe dli as in dims.js
+ *                   se1 se2 (DIMSE1/2: hide an extension line); asz exo exe dli as in dims.js;
+ *                   fxlon fxl (DIMFXLON / DIMFXL, ORS2.15: extension lines of one fixed length, counted from the dimension line back
+ *                   toward the object, times DIMSCALE; never longer than the way back to the object; exe is added past the line)
  *   Text            txsty (the text style name), clrt (DIMCLRT), tfill (DIMTFILL 0 none, 1 drawing background, 2 tfillclr),
  *                   tfillclr (DIMTFILLCLR), just (DIMJUST 0 centred, 1 at extension line 1, 2 at extension line 2),
  *                   tih (DIMTIH/DIMTOH: true = text always horizontal); txt gap tad as in dims.js. The entity keeps
@@ -58,6 +60,7 @@ export const DIM_EXTRA = Object.freeze({
   rnd: 0, pre: '', suf: '', lfac: 1, dsep: '.', aunit: 0, azin: 0,
   alt: false, altu: 2, altd: 2, altf: 25.4, altrnd: 0, apre: '', asuf: '', altz: 0,
   tol: 'none', tp: 0, tm: 0, tdec: 2, tfac: 1, tolj: 1, tzin: 0,
+  fxlon: false, fxl: 1,   // ORS2.15: DIMFXLON / DIMFXL, extension lines of a fixed length
 });
 export const TOL_MODES = ['none', 'sym', 'dev', 'lim', 'basic'];
 export const ARROWS = ['', 'CLOSEDBLANK', 'CLOSED', 'OPEN', 'OPEN30', 'DOT', 'DOTSMALL', 'ARCHTICK', 'OBLIQUE', 'ORIGIN', 'OPEN90', 'NONE'];

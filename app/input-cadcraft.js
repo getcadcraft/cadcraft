@@ -44,7 +44,9 @@ const ORS_DRAFT = {
 const ORS_BLOCKS = { blocks: ['blocks.palette', 'blocks.bconvert', 'blocks.bsearch', 'blocks.breplace'], tools: ['tools.lispedit'] };
 
 // ORS (builder arrays): ORS.2 arrays that stay editable, ORS.7 gradient fills, ORS.29 the boundary from a hatch, ORS.16 clipped viewports
-const ORS_ARRAYS = { draw: ['draw.gradient'], modify: ['modify.arraypath', 'modify.arrayedit', 'modify.arrayclose', 'modify.arrayassoc', 'modify.hatchgb'], sheets: ['sheets.vpclip'] };
+const ORS_ARRAYS = { draw: ['draw.gradient'], modify: ['modify.arraypath', 'modify.arrayedit', 'modify.arrayclose', 'modify.arrayassoc', 'modify.hatchgb'], sheets: ['sheets.vpclip', 'sheets.makeviewport'] };
+ORS_ARRAYS.sheets.push('sheets.pagesetup', 'sheets.plotstyles');   // 0.12 ORS3.1, DC.14 / ORS3.2 (builder plotstyle)
+ORS_ARRAYS.draw.push('draw.conic'); ORS_ARRAYS.modify.push('modify.tween');   // 0.12 DC.122 CONIC, DC.131 TWEEN (builder curves)
 // ORS.6 / ORS.15 / ORS.26 (builder "dims"): more dimension kinds and tools, multileader editing, annotation scales of objects
 const ORS_DIMS = { dims: ['annotate.dimordinate', 'annotate.dimarc', 'annotate.dimjogged', 'annotate.dimjogline', 'annotate.qdim', 'annotate.dimbreak', 'annotate.dimspace', 'annotate.diminspect', 'annotate.dimoverride', 'annotate.dimreassociate', 'annotate.dimdisassociate', 'annotate.centermark', 'annotate.centerline'], notes: ['annotate.mleaderedit', 'annotate.mleaderalign', 'annotate.mleadercollect', 'annotate.objectscale', 'annotate.annoallvisible'] };
 // ORS (lead, 2026-11-12): the rest of the Owner Research Suggested commands (builders cleanup, tables, textio, touch), so both ribbon
@@ -53,6 +55,9 @@ ORS_DRAFT.modify.push('modify.overkill', 'modify.draworder', 'modify.texttofront
 ORS_DIMS.dims.push('annotate.txt2mtxt', 'annotate.breakline', 'annotate.legacytext', 'annotate.table', 'annotate.tabledit', 'annotate.tablestyle', 'annotate.tableexport',
   'annotate.tablepaste', 'annotate.datalink', 'annotate.datalinkupdate', 'annotate.field', 'annotate.updatefield', 'annotate.dwgprops');
 ORS_DRAFT.blocks.push('blocks.burst', 'blocks.ncopy', 'blocks.dataextraction', 'blocks.counttable');
+ORS_DRAFT.tools.push('tools.xdlist', 'tools.xdata', 'tools.regapp');   // ORS2.11
+// cmp-integration: the eighteen select words (one "Select" panel menu), and the comparison build's other new commands
+const SEL_WORDS = ['edit.selline', 'edit.selcrv', 'edit.selarc', 'edit.selcircle', 'edit.selpoly', 'edit.selhatch', 'edit.selblock', 'edit.selpoint', 'edit.seldim', 'edit.seltext', 'edit.selcolor', 'edit.sellayer', 'edit.seldup', 'edit.selall', 'edit.selnone', 'edit.selinvert', 'edit.sellast', 'edit.selprev'];
 ORS_DRAFT.tools.push('view.isolateobjects', 'view.hideobjects', 'view.unisolateobjects', 'view.laylockfade', 'view.touch-crosshair', 'file.whohas', 'file.audit', 'file.recover');
 
 
@@ -61,6 +66,7 @@ export const COMMANDS = [
   C('file.open', 'file', 'bi-folder2-open', T('File', 'OPEN'), { defKeys: ['Ctrl+O'] }),
   C('file.save', 'file', 'bi-download', T('File', 'SAVE'), { defKeys: ['Ctrl+S'] }),
   C('file.saveas', 'file', 'bi-file-earmark-arrow-down', T('File', 'SAVEAS'), { defKeys: ['Ctrl+Shift+S'] }),
+  C('file.close', 'file', 'bi-x-square', T('File', 'CLOSE')),   // 0.12 FX.666 (m-1711): close the open drawing
   C('file.plot', 'file', 'bi-printer', T('File', 'PLOT'), { defKeys: ['Ctrl+P'] }),
   C('file.samples', 'file', 'bi-journal-richtext', '.cc-sec-head [data-cmd="SAMPLES"]'),   // 0.6 DF.9: the Drawing section's link (the File group has no room for a More menu at 1440 px)
 
@@ -69,6 +75,8 @@ export const COMMANDS = [
   C('draw.wall', 'draw', 'bi-bricks', T('Draw', 'WALL'), tab),   // 0.9 PLAN2D.4
   C('draw.door', 'draw', 'bi-door-open', T('Draw', 'DOOR'), tab),
   C('draw.window', 'draw', 'bi-window', T('Draw', 'WINDOW'), tab),
+  C('draw.opening', 'draw', 'bi-cursor', T('Draw', 'OPENING'), tab),   // 0.12 PLAN2D.5: pick a door or window on its own
+  C('draw.openingmode', 'draw', 'bi-arrows-expand', T('Draw', 'OPENINGMODE'), tab),   // 0.12 PLAN2D.5: openings follow or stay
   C('draw.circle', 'draw', 'bi-circle', T('Draw', 'CIRCLE'), tab),
   C('draw.arc', 'draw', 'bi-bezier2', T('Draw', 'ARC'), tab),
   C('draw.arc-3p', 'draw', 'bi-bezier2', T('Draw', 'ARC 3P'), tab),
@@ -90,9 +98,12 @@ export const COMMANDS = [
   C('draw.text', 'draw', 'bi-type', T('Draw', 'TEXT'), tab),
   C('draw.mtext', 'draw', 'bi-text-paragraph', T('Draw', 'MTEXT'), tab),
   C('draw.textstyle', 'draw', 'bi-fonts', T('Draw', 'STYLE'), tab),
+  C('draw.textpath', 'draw', 'bi-bezier2', T('Draw', 'TEXTPATH'), tab),   // suggestion 2177
   C('draw.mline', 'draw', 'bi-list', T('Draw', 'MLINE'), tab),
   C('draw.hatch', 'draw', 'bi-grid-3x3', T('Draw', 'HATCH'), tab),
   C('draw.gradient', 'draw', 'bi-shadows', T('Draw', 'GRADIENT'), tab),   // ORS.7
+  C('draw.hatchlib', 'draw', 'bi-grid-3x3-gap', T('Draw', 'HATCHLIB'), tab),   // PLAN2D.6: the hatch library and pattern editor
+  C('draw.shapefill', 'draw', 'bi-paint-bucket', T('Draw', 'SHAPEFILL'), tab),   // PLAN2D.6: a closed shape that owns its fill
   C('draw.point', 'draw', 'bi-dot', T('Draw', 'POINT'), tab),
   C('draw.circle-ttr', 'draw', 'bi-circle', T('Draw', 'CIRCLE T'), tab),
   C('draw.circle-ttt', 'draw', 'bi-circle', T('Draw', 'CIRCLE TTT'), tab),
@@ -121,6 +132,7 @@ export const COMMANDS = [
   WALL('wall.splitgap', 'modify', 'bi-distribute-horizontal', 'WALLSPLITGAP', 'wallsplitgap'),
   WALL('wall.delsegment', 'modify', 'bi-eraser', 'WALLDELSEG', 'walldelseg'),
   WALL('wall.connect', 'modify', 'bi-link', 'WALLREJOIN', 'walljoin'),
+  WALL('wall.corner', 'modify', 'bi-bounding-box-circles', 'WALLJOIN', 'wallcorner'),   // FX.530: join two walls (corner or T); the icon set's corner join
   WALL('wall.editdim', 'modify', 'bi-arrow-left-right', 'WALLDIM', 'walleditdim'),
   WALL('wall.offset', 'modify', 'bi-distribute-vertical', 'WALLOFFSET', 'walloffset'),
   WALL('wall.boxstretch', 'modify', 'bi-bounding-box', 'WALLSTRETCH', 'wallbox'),
@@ -152,6 +164,8 @@ export const COMMANDS = [
   C('modify.arrayclose', 'modify', 'bi-check2-square', T('Modify', 'ARRAYCLOSE'), tab),   // ORS.2
   C('modify.arrayassoc', 'modify', 'bi-toggles', T('Modify', 'ARRAYASSOCIATIVITY'), tab),   // ORS.2
   C('modify.hatchgb', 'modify', 'bi-bounding-box', T('Modify', 'HATCHGENERATEBOUNDARY'), tab),   // ORS.29
+  C('modify.tween', 'modify', 'bi-layers', T('Modify', 'TWEEN'), tab),   // 0.12 DC.131
+  C('draw.conic', 'draw', 'bi-bezier2', T('Draw', 'CONIC'), tab),   // 0.12 DC.122
   C('modify.join', 'modify', 'bi-link', T('Modify', 'JOIN'), tab),
   C('modify.matchprop', 'modify', 'bi-brush', T('Modify', 'MATCHPROP'), tab),
   C('modify.break', 'modify', 'bi-scissors', T('Modify', 'BREAK'), tab),
@@ -254,6 +268,7 @@ export const COMMANDS = [
   C('blocks.insert', 'blocks', 'bi-box-arrow-in-down', T('Blocks', 'INSERT'), tab),
   C('blocks.library', 'blocks', 'bi-collection', T('Blocks', 'LIBRARY'), tab),
   C('blocks.bedit', 'blocks', 'bi-pencil-square', T('Blocks', 'BEDIT'), tab),
+  C('blocks.bconstruction', 'blocks', 'bi-border-style', T('Blocks', 'BCONSTRUCTION'), tab),   // 0.12 ORS2.9 (bconstruct-cmd.js)
   C('blocks.attdef', 'blocks', 'bi-tag', T('Blocks', 'ATTDEF'), tab),
   C('blocks.burst', 'blocks', 'bi-box-arrow-up', T('Blocks', 'BURST'), tab),   // ORS.12
   C('blocks.ncopy', 'blocks', 'bi-box-arrow-in-down', T('Blocks', 'NCOPY'), tab),   // ORS.12
@@ -277,6 +292,7 @@ export const COMMANDS = [
 
   // the Layers panel's Tools menu (left panel)
   C('layers.manager', 'layers', 'bi-layers-half', '[data-layer-manager]', tab),   // 0.9.1: the Layer manager dialog
+  C('layers.state', 'layers', 'bi-bookmarks', '[data-layer-menu] [data-cmd="LAYERSTATE"]', tab),   // ORS3.8: layer states
   C('layers.iso', 'layers', 'bi-layers', '[data-layer-menu] [data-cmd="LAYISO"]', tab),
   C('layers.uniso', 'layers', 'bi-layers-fill', '[data-layer-menu] [data-cmd="LAYUNISO"]', tab),
   C('layers.off', 'layers', 'bi-eye-slash', '[data-layer-menu] [data-cmd="LAYOFF"]', tab),
@@ -291,6 +307,9 @@ export const COMMANDS = [
   C('sheets.layout', 'sheets', 'bi-layout-text-window', T('Sheets', 'LAYOUT'), tab),
   C('sheets.mview', 'sheets', 'bi-window', T('Sheets', 'MVIEW'), tab),
   C('sheets.vpclip', 'sheets', 'bi-crop', T('Sheets', 'VPCLIP'), tab),   // ORS.16
+  C('sheets.makeviewport', 'sheets', 'bi-window-plus', T('Sheets', 'MAKEVIEWPORT'), tab),   // 0.12 PLAN2D.9
+  C('sheets.pagesetup', 'sheets', 'bi-file-earmark-ruled', T('Sheets', 'PAGESETUP'), tab),   // 0.12 ORS3.1
+  C('sheets.plotstyles', 'sheets', 'bi-palette', T('Sheets', 'PLOTSTYLES'), tab),   // 0.12 DC.14 / ORS3.2: the plot style table editor
 
   C('edit.undo', 'edit', 'bi-arrow-counterclockwise', T('Edit', 'UNDO'), { defKeys: ['Ctrl+Z'] }),
   C('edit.redo', 'edit', 'bi-arrow-clockwise', T('Edit', 'REDO'), { defKeys: ['Ctrl+Y', 'Ctrl+Shift+Z'] }),
@@ -306,6 +325,25 @@ export const COMMANDS = [
   C('edit.select-none', 'edit', 'bi-x-square', '[data-edit-menu] [data-cmd="DESELECT"]', { defKeys: ['Escape'], fixed: true }),
   C('edit.qselect', 'edit', 'bi-funnel', '[data-edit-menu] [data-cmd="QSELECT"]', tab),
   C('edit.similar', 'edit', 'bi-ui-checks', '[data-edit-menu] [data-cmd="SELECTSIMILAR"]', tab),
+  // ORS2.8: the one-word select commands
+  C('edit.selline', 'edit', 'bi-dash-lg', '[data-edit-menu] [data-cmd="SELLINE"]', tab),
+  C('edit.selcrv', 'edit', 'bi-bezier2', '[data-edit-menu] [data-cmd="SELCRV"]', tab),
+  C('edit.selarc', 'edit', 'bi-circle-half', '[data-edit-menu] [data-cmd="SELARC"]', tab),
+  C('edit.selcircle', 'edit', 'bi-circle', '[data-edit-menu] [data-cmd="SELCIRCLE"]', tab),
+  C('edit.selpoly', 'edit', 'bi-vector-pen', '[data-edit-menu] [data-cmd="SELPOLY"]', tab),
+  C('edit.selhatch', 'edit', 'bi-grid-3x3', '[data-edit-menu] [data-cmd="SELHATCH"]', tab),
+  C('edit.selblock', 'edit', 'bi-box', '[data-edit-menu] [data-cmd="SELBLOCK"]', tab),
+  C('edit.selpoint', 'edit', 'bi-dot', '[data-edit-menu] [data-cmd="SELPOINT"]', tab),
+  C('edit.seldim', 'edit', 'bi-rulers', '[data-edit-menu] [data-cmd="SELDIM"]', tab),
+  C('edit.seltext', 'edit', 'bi-fonts', '[data-edit-menu] [data-cmd="SELTEXT"]', tab),
+  C('edit.selcolor', 'edit', 'bi-palette', '[data-edit-menu] [data-cmd="SELCOLOR"]', tab),
+  C('edit.sellayer', 'edit', 'bi-layers', '[data-edit-menu] [data-cmd="SELLAYER"]', tab),
+  C('edit.seldup', 'edit', 'bi-files', '[data-edit-menu] [data-cmd="SELDUP"]', tab),
+  C('edit.selall', 'edit', 'bi-check2-all', '[data-edit-menu] [data-cmd="SELALL"]', tab),
+  C('edit.selnone', 'edit', 'bi-x-square', '[data-edit-menu] [data-cmd="SELNONE"]', tab),
+  C('edit.selinvert', 'edit', 'bi-arrow-left-right', '[data-edit-menu] [data-cmd="SELINVERT"]', tab),
+  C('edit.sellast', 'edit', 'bi-skip-end', '[data-edit-menu] [data-cmd="SELLAST"]', tab),
+  C('edit.selprev', 'edit', 'bi-clock-history', '[data-edit-menu] [data-cmd="SELPREV"]', tab),
   C('edit.find', 'edit', 'bi-search', '[data-edit-menu] [data-cmd="FIND"]', tab),
 
   C('view.extents', 'view', 'bi-arrows-fullscreen', T('View', 'ZOOM E'), tab),
@@ -324,11 +362,17 @@ export const COMMANDS = [
   C('view.linkviews', 'view', 'bi-link', T('View', 'LINKVIEWS'), tab),
   C('view.isolateobjects', 'view', 'bi-eye', T('View', 'ISOLATEOBJECTS'), tab),   // ORS.5
   C('view.hideobjects', 'view', 'bi-eye-slash', T('View', 'HIDEOBJECTS'), tab),   // ORS.5
+  C('view.fill', 'view', 'bi-paint-bucket', T('View', 'FILL'), tab),   // ORS2.6
   C('view.unisolateobjects', 'view', 'bi-eye-fill', T('View', 'UNISOLATEOBJECTS'), tab),   // ORS.5
   C('view.laylockfade', 'view', 'bi-lock', T('View', 'LAYLOCKFADE'), tab),   // ORS.28
   C('view.touch-crosshair', 'view', 'bi-hand-index', T('View', 'TOUCHCROSSHAIR'), tab),   // ORS.20: the offset crosshair for fingers
+  C('view.modelbg', 'view', 'bi-palette2', T('View', 'MODELBG'), tab),   // PLAN2D.7: the model space background color
+  C('view.originmark', 'view', 'bi-record-circle', T('View', 'ORIGINMARK'), tab),   // PLAN2D.7: a marker at the drawing's 0,0
   C('file.whohas', 'file', 'bi-person-lock', T('View', 'WHOHAS'), tab),   // ORS.27: who has a drawing open (the button sits under View, More: File has no More menu)
-  C('file.audit', 'file', 'bi-clipboard2-check', T('View', 'AUDIT'), tab),   // ORS.14: check and repair the drawing (under View, More, as WHOHAS)
+  C('file.etransmit', 'file', 'bi-file-earmark-zip', T('View', 'ETRANSMIT'), tab),   // ORS2.1: pack the drawing with what it uses into one zip
+  C('file.previewfile', 'file', 'bi-image', T('View', 'PREVIEWFILE'), tab),   // ORS.19 step 1: look at the pictures saved in DWG / DXF files
+  C('file.gisimport','file', 'bi-geo-alt', T('View', 'GISIMPORT'), tab),   // ORS2.3: bring a shapefile or GeoJSON file in
+  C('file.audit', 'file','bi-clipboard2-check', T('View', 'AUDIT'), tab),   // ORS.14: check and repair the drawing (under View, More, as WHOHAS)
   C('file.recover', 'file', 'bi-bandaid', T('View', 'RECOVER'), tab),   // ORS.14: open a damaged file
   C('view.turn-left', 'view', 'bi-arrow-counterclockwise', T('View', 'TURNLEFT'), tab),
   C('view.turn-right', 'view', 'bi-arrow-clockwise', T('View', 'TURNRIGHT'), tab),
@@ -347,6 +391,9 @@ export const COMMANDS = [
   C('tools.isodraft', 'tools', 'bi-box', T('View', 'ISODRAFT'), tab),   // ORS.10
   C('tools.isoplane', 'tools', 'bi-layers-half', T('View', 'ISOPLANE'), tab),   // ORS.10
   C('tools.massprop', 'tools', 'bi-clipboard-data', T('View', 'MASSPROP'), tab),   // ORS.13
+  C('tools.xdlist', 'tools', 'bi-list-ul', T('View', 'XDLIST'), tab),   // ORS2.11
+  C('tools.xdata', 'tools', 'bi-pencil-square', T('View', 'XDATA'), tab),   // ORS2.11
+  C('tools.regapp', 'tools', 'bi-journal-plus', T('View', 'REGAPP'), tab),   // ORS2.11
   C('tools.compare', 'tools', 'bi-layout-split', T('View', 'COMPARESETTINGS'), tab),
   C('tools.history', 'tools', 'bi-clock-history', T('View', 'HISTORY'), tab),   // 0.7 D7.31
   C('tools.floors', 'tools', 'bi-layers', T('View', 'FLOORS'), tab),   // 0.9 PLAN2D.3
@@ -407,6 +454,7 @@ export const COMMANDS = [
   C('app.settings', 'app', 'bi-gear', '[data-settings-open]', { defKeys: ['Ctrl+,'], keyOnly: true }),
   C('app.palette', 'app', 'bi-search', '[data-palette-open]', { defKeys: ['Ctrl+K'], keyOnly: true }),
   C('app.help', 'app', 'bi-question-circle', '[data-help-open]', { defKeys: ['F1'], keyOnly: true }),
+  C('app.about', 'app', 'bi-info-circle', '[data-about-open]', { keyOnly: true }),   // ABT.1: opens the shell's About dialog
   C('view.cmdhistory', 'view', 'bi-clock-history', '[data-cmd-hist]', { defKeys: ['F2'], keyOnly: true }),   // 0.9 SU.1083: the command history pop-up (cmdline.js handles F2 itself in CadCraft's own style)
 ];
 export const GROUPS = ['file', 'draw', 'modify', 'annotate', 'parametric', 'blocks', 'layers', 'sheets', 'edit', 'view', 'tools', 'aids', '3d', 'app'];
@@ -424,15 +472,15 @@ const ARCS = { split: ['draw.arc', 'draw.arc-3p', 'draw.arc-sce', 'draw.arc-sca'
 const CIRCLES = { split: ['draw.circle', 'draw.circle-ttr', 'draw.circle-ttt'], size: 'lg' };
 // 0.9 WT.1 (walls-plan-10): the Walls tab of both ribbon styles, its panels the wall tool specification's blocks (Draw, Cut, Set and modify, Hold, Join)
 const TAB_WALLS = () => rtab('walls', [
-  ['walls.draw', [L('wall.line'), 'wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace', 'draw.door', 'draw.window']],
+  ['walls.draw', [L('wall.line'), 'wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace', 'draw.door', 'draw.window', 'draw.opening', 'draw.openingmode']],
   ['walls.cut', [L('wall.split'), 'wall.splitgap', 'wall.delsegment', 'wall.connect']],
   ['walls.modify', [L('wall.offset'), 'wall.editdim', 'wall.boxstretch']],
   ['walls.hold', [L('wall.alignlock'), 'wall.lockdim', 'wall.gridlock', 'wall.unlock', 'wall.locks']],
-  ['walls.join', [L('wall.joinstyle'), 'wall.disallow', 'wall.joins']],
+  ['walls.join', [L('wall.joinstyle'), 'wall.corner', 'wall.disallow', 'wall.joins']],   // FX.530: + Join walls (WALLJOIN)
 ]);
 
-const FILE_MENU = ['file.new', 'file.open', 'file.samples', '-', 'file.save', 'file.saveas', '-', 'file.plot', 'file.laser', '-', 'app.settings', 'app.palette', 'app.help'];
-const LAYERS = ['layers.manager', 'layers.iso', 'layers.uniso', 'layers.off', 'layers.frz', 'layers.mcur', 'layers.on', 'layers.thw', 'layers.mrg', 'layers.del', 'layers.rename'];
+const FILE_MENU = ['file.new', 'file.open', 'file.samples', '-', 'file.save', 'file.saveas', 'file.close', '-', 'file.plot', 'file.laser', 'file.etransmit', 'file.previewfile', 'file.gisimport', '-', 'app.settings', 'app.palette', 'app.help', 'app.about'];
+const LAYERS = ['layers.manager', 'layers.state', 'layers.iso', 'layers.uniso', 'layers.off', 'layers.frz', 'layers.mcur', 'layers.on', 'layers.thw', 'layers.mrg', 'layers.del', 'layers.rename'];
 const GEOM = ['param.horizontal', 'param.vertical', 'param.parallel', 'param.perpendicular', 'param.coincident', 'param.tangent', 'param.equal', 'param.fix', 'param.collinear', 'param.concentric', 'param.symmetric'];
 const DCONS = ['param.dclinear', 'param.dcaligned', 'param.dcangular', 'param.dcradius', 'param.dcdiameter', 'param.dcconvert'];
 const AIDS = ['aids.osnap', 'aids.grid', 'aids.gsnap', 'aids.ortho', 'aids.polar', 'aids.otrack', 'aids.dyn', 'aids.lwt'];
@@ -458,20 +506,21 @@ export const STYLES = {
     tabs: [
       // the classic Home tab (0.7 WS.8): the four drawing tools large, the rest small and stacked, so the tab fits one screen
       rtab('home', [
-        ['draw', [L('draw.line'), L('draw.pline'), CIRCLES, ARCS, 'draw.rectang', 'draw.polygon', 'draw.ellipse', 'draw.hatch'], { more: ['draw.point', 'draw.circle-ttr', 'draw.circle-ttt', 'draw.xline', 'draw.ray', 'draw.sketchlive', 'draw.sketchfix', 'draw.mline', 'draw.wall', 'draw.door', 'draw.window', ...ORS_DRAFT.draw, ...ORS_ARRAYS.draw] }],
+        ['draw', [L('draw.line'), L('draw.pline'), CIRCLES, ARCS, 'draw.rectang', 'draw.polygon', 'draw.ellipse', 'draw.hatch'], { more: ['draw.hatchlib', 'draw.shapefill', 'draw.point', 'draw.circle-ttr', 'draw.circle-ttt', 'draw.xline', 'draw.ray', 'draw.sketchlive', 'draw.sketchfix', 'draw.mline', 'draw.wall', 'draw.door', 'draw.window', ...ORS_DRAFT.draw, ...ORS_ARRAYS.draw] }],
         ['modify', [L('modify.move'), 'modify.rotate', 'modify.scale', 'modify.mirror', 'modify.stretch', 'modify.array', L('modify.trim'), 'modify.extend', 'modify.fillet', 'modify.chamfer', 'modify.offset', 'modify.join', 'modify.explode', L('modify.erase'), 'modify.copy'], { more: ['modify.break', 'modify.lengthen', 'modify.align', 'modify.alignpanel', ...ORS_DRAFT.modify, ...ORS_ARRAYS.modify] }],
         ['annotation', [L('draw.mtext'), L('annotate.dimlinear'), 'annotate.mleader']],
         ['layers', [L('layers.manager'), CTL('layers'), 'layers.off', 'layers.frz', 'layers.mcur'], { more: LAYERS.filter((x) => !['layers.manager', 'layers.off', 'layers.frz', 'layers.mcur'].includes(x)) }],
-        ['block', ['blocks.insert', 'blocks.make']],
+        ['block', ['blocks.insert', 'blocks.make'], { more: ['blocks.bconstruction'] }],
+        ['select', ['edit.selall', 'edit.selnone', 'edit.selinvert'], { more: SEL_WORDS.filter((x) => !['edit.selall', 'edit.selnone', 'edit.selinvert'].includes(x)) }],   // cmp-integration
         ['properties', [CTL('color'), CTL('linetype'), CTL('lineweight'), 'modify.matchprop'], MIXED],
         ['utilities', [L('tools.dist'), 'tools.area', 'edit.qselect'], { more: ['tools.measuregeom', 'edit.select-all', 'edit.similar', 'edit.select-none', ...ORS_DRAFT.tools] }],
         ['clipboard', [L('edit.paste'), 'edit.copy', 'edit.cut', 'edit.delete'], { more: ['edit.paste-in-place', 'edit.paste-picture', 'edit.paste-area', 'edit.duplicate'] }],
       ]),
       rtab('insert', [['block', ['blocks.bedit', 'blocks.attdef', 'blocks.eattedit', 'blocks.battman', 'blocks.refedit']], ['reference', ['blocks.xattach', 'blocks.xref']], ['library', ['blocks.library', 'blocks.credits']], ['pointcloud', ['view.pcattach', 'view.pointcloud']], ['data', ['blocks.count', 'blocks.credits', 'blocks.tags', 'blocks.diagram', 'blocks.gds', 'blocks.ole', 'blocks.delblocks', 'blocks.exportpoints', ...ORS_DRAFT.blocks, ...ORS_BLOCKS.blocks]], ['bom', ['blocks.bomzone', 'blocks.bomtable', 'blocks.bomedit', 'blocks.bomupdate', 'blocks.bomexport']], ['map', ['view.maplayers']]]),
       TAB_WALLS(),
-      rtab('annotate', [['text', ['draw.text', 'draw.mtext', 'draw.textstyle', 'edit.find']], ['dimensions', ['annotate.dimaligned', 'annotate.dimangular', 'annotate.dimradius', 'annotate.dimdiameter', 'annotate.dimcontinue', 'annotate.dimbaseline', ...ORS_DIMS.dims], MIXED], ['markup', ['annotate.revcloud', 'annotate.redline', ...ORS_DIMS.notes]]]),
+      rtab('annotate', [['text', ['draw.text', 'draw.mtext', 'draw.textstyle', 'draw.textpath', 'edit.find']], ['dimensions', ['annotate.dimaligned', 'annotate.dimangular', 'annotate.dimradius', 'annotate.dimdiameter', 'annotate.dimcontinue', 'annotate.dimbaseline', ...ORS_DIMS.dims], MIXED], ['markup', ['annotate.revcloud', 'annotate.redline', ...ORS_DIMS.notes]]]),
       rtab('parametric', [['geometric', [L('param.auto'), L('param.geom'), ...GEOM, 'param.bars-show', 'param.bars-hide']], ['dimensional', ['param.dim', ...DCONS, 'param.dcdisplay'], MIXED], ['manage', ['param.delete', 'param.parameters', 'param.swbout']]]),
-      rtab('view', [['navigate', ['view.extents', 'view.window', 'view.previous', 'view.zoomin', 'view.zoomout']], ['viewports', ['view.split-2v', 'view.split-2h', 'view.split-4', 'view.split-1', 'view.linkviews'], MIXED], ['coordinates', ['view.turn-left', 'view.turn-right', 'view.turn-world', 'view.ucs', 'view.ucs-object', 'view.ucs-world']], ['model', ['view.model', 'view.3d', 'view.open3d', 'view.autosheet']], ['aids', AIDS, MIXED]]),
+      rtab('view', [['navigate', ['view.extents', 'view.window', 'view.previous', 'view.zoomin', 'view.zoomout']], ['viewports', ['view.split-2v', 'view.split-2h', 'view.split-4', 'view.split-1', 'view.linkviews'], MIXED], ['coordinates', ['view.turn-left', 'view.turn-right', 'view.turn-world', 'view.ucs', 'view.ucs-object', 'view.ucs-world']], ['model', ['view.model', 'view.3d', 'view.open3d', 'view.autosheet']], ['aids', AIDS, MIXED], ['show', ['view.fill', 'view.modelbg', 'view.originmark']]]),
       rtab('manage', [['customization', ['tools.appload', 'tools.aliasedit', 'tools.optionkeys', ...ORS_BLOCKS.tools, 'tools.shortcuts']], ['compare', ['tools.compare', 'tools.history', 'tools.documents', 'tools.classes', 'tools.floors']]]),
       rtab('output', [['plot', ['file.plot', 'file.laser']], ['sheets', ['sheets.layout', 'sheets.mview', ...ORS_ARRAYS.sheets]]]),
       TAB_3D(['3d', 'modeling', 'solidedit', 'modify', 'views', 'visual', 'export']),
@@ -489,22 +538,22 @@ export const STYLES = {
       rtab('draw', [
         ['lines', [L('draw.line'), 'draw.pline', 'draw.mline', 'draw.xline', 'draw.ray'], { more: ['draw.point', 'draw.sketchlive', 'draw.sketchfix', ...ORS_DRAFT.draw, ...ORS_ARRAYS.draw] }],
         ['shapes', [CIRCLES, ARCS, 'draw.rectang', 'draw.polygon', 'draw.ellipse']],
-        ['text', [L('draw.text'), 'draw.mtext', 'draw.textstyle']],
-        ['fill', ['draw.hatch']],
-        ['plan', ['draw.wall', 'draw.door', 'draw.window']],
+        ['text', [L('draw.text'), 'draw.mtext', 'draw.textstyle', 'draw.textpath']],
+        ['fill', ['draw.hatch', 'draw.hatchlib', 'draw.shapefill']],
+        ['plan', ['draw.wall', 'draw.door', 'draw.window', 'draw.opening', 'draw.openingmode']],
       ]),
       rtab('modify', [
         ['clipboard', [L('edit.paste'), 'edit.cut', 'edit.copy', 'edit.delete'], { more: ['edit.paste-in-place', 'edit.paste-picture', 'edit.paste-area', 'edit.duplicate'] }],
         ['arrange', [L('modify.move'), 'modify.copy', 'modify.rotate', 'modify.scale', 'modify.mirror', 'modify.stretch', 'modify.array'], { more: ['modify.align', 'modify.alignpanel'] }],
         ['shape', [L('modify.trim'), 'modify.extend', 'modify.fillet', 'modify.chamfer', 'modify.offset', 'modify.join', 'modify.explode', 'modify.erase'], { more: ['modify.break', 'modify.lengthen', 'modify.matchprop', ...ORS_DRAFT.modify, ...ORS_ARRAYS.modify] }],
-        ['select', ['edit.select-all', 'edit.select-none', 'edit.qselect', 'edit.similar', 'edit.find']],
+        ['select', ['edit.select-all', 'edit.select-none', 'edit.qselect', 'edit.similar', 'edit.find'], { more: SEL_WORDS }],   // cmp-integration
       ]),
       TAB_WALLS(),
-      rtab('annotate', [['text', [L('draw.text'), 'draw.mtext', 'draw.textstyle']], ['dimensions', [L('annotate.dimlinear'), 'annotate.dimaligned', 'annotate.dimangular', 'annotate.dimradius'], { more: ['annotate.dimdiameter', 'annotate.dimcontinue', 'annotate.dimbaseline', ...ORS_DIMS.dims] }], ['notes', ['annotate.mleader', 'annotate.revcloud', 'annotate.redline', ...ORS_DIMS.notes]]]),
+      rtab('annotate', [['text', [L('draw.text'), 'draw.mtext', 'draw.textstyle', 'draw.textpath']], ['dimensions', [L('annotate.dimlinear'), 'annotate.dimaligned', 'annotate.dimangular', 'annotate.dimradius'], { more: ['annotate.dimdiameter', 'annotate.dimcontinue', 'annotate.dimbaseline', ...ORS_DIMS.dims] }], ['notes', ['annotate.mleader', 'annotate.revcloud', 'annotate.redline', ...ORS_DIMS.notes]]]),
       rtab('parametric', [['constraints', ['param.auto', 'param.geom', 'param.dim', 'param.parameters']], ['geometric', GEOM], ['dimensional', [...DCONS, 'param.dcdisplay']], ['manage', ['param.delete', 'param.bars-show', 'param.bars-hide', 'param.swbout']]]),
-      rtab('blocks', [['blocks', ['blocks.make', 'blocks.insert', 'blocks.bedit', 'blocks.attdef', 'blocks.eattedit', 'blocks.battman', 'blocks.refedit', 'blocks.count', 'blocks.credits', 'blocks.tags', 'blocks.diagram', 'blocks.gds', 'blocks.ole', 'blocks.delblocks', 'blocks.exportpoints', ...ORS_DRAFT.blocks, ...ORS_BLOCKS.blocks]], ['bom', ['blocks.bomzone', 'blocks.bomtable', 'blocks.bomedit', 'blocks.bomupdate', 'blocks.bomexport']], ['links', ['blocks.xattach', 'blocks.xref', 'blocks.library']], ['layers', LAYERS]]),
+      rtab('blocks', [['blocks', ['blocks.make', 'blocks.insert', 'blocks.bedit', 'blocks.attdef', 'blocks.eattedit', 'blocks.battman', 'blocks.refedit', 'blocks.bconstruction', 'blocks.count', 'blocks.credits', 'blocks.tags', 'blocks.diagram', 'blocks.gds', 'blocks.ole', 'blocks.delblocks', 'blocks.exportpoints', ...ORS_DRAFT.blocks, ...ORS_BLOCKS.blocks]], ['bom', ['blocks.bomzone', 'blocks.bomtable', 'blocks.bomedit', 'blocks.bomupdate', 'blocks.bomexport']], ['links', ['blocks.xattach', 'blocks.xref', 'blocks.library']], ['layers', LAYERS]]),
       rtab('sheets', [['sheets', ['sheets.layout', 'sheets.mview', ...ORS_ARRAYS.sheets]], ['plot', ['file.plot', 'file.laser']]]),
-      rtab('view', [['zoom', ['view.extents', 'view.window', 'view.previous', 'view.zoomin', 'view.zoomout']], ['panes', ['view.split-2v', 'view.split-2h', 'view.split-4', 'view.split-1', 'view.linkviews']], ['turn', ['view.turn-left', 'view.turn-right', 'view.turn-world', 'view.ucs', 'view.ucs-object', 'view.ucs-world']], ['show', ['view.model', 'view.3d', 'view.open3d', 'view.maplayers', 'view.pcattach', 'view.pointcloud', 'view.autosheet']], ['aids', AIDS]]),
+      rtab('view', [['zoom', ['view.extents', 'view.window', 'view.previous', 'view.zoomin', 'view.zoomout']], ['panes', ['view.split-2v', 'view.split-2h', 'view.split-4', 'view.split-1', 'view.linkviews']], ['turn', ['view.turn-left', 'view.turn-right', 'view.turn-world', 'view.ucs', 'view.ucs-object', 'view.ucs-world']], ['show', ['view.model', 'view.3d', 'view.open3d', 'view.maplayers', 'view.pcattach', 'view.pointcloud', 'view.autosheet', 'view.fill', 'view.modelbg', 'view.originmark']], ['aids', AIDS]]),
       TAB_3D(['3d', 'modeling', 'solidedit', 'modify', 'views', 'visual', 'export']),
       rtab('tools', [['measure', ['tools.dist', 'tools.area', 'tools.measuregeom', ...ORS_DRAFT.tools]], ['customize', ['tools.appload', 'tools.aliasedit', 'tools.optionkeys', ...ORS_BLOCKS.tools, 'tools.shortcuts', 'tools.compare', 'tools.history', 'tools.documents', 'tools.classes', 'tools.floors']]]),
     ],
@@ -536,6 +585,7 @@ export function hooks({ root, t }) {
     // CadCraft's command line has the focus most of the time: while nothing is typed in it, a style's keys still work there
     keysIn: (n) => n?.matches?.('[data-cmd-input]') && n.value === '',
     why(c, b, generic) {
+      if (c.id === 'app.about' && !b && document.querySelector('[data-about]')) return '';   // ABT.1: the shell's About button exists only inside the Help panel; the event opens the same dialog
       if (b && (c.in3d || c.tab) && b.closest('[role="group"][hidden]') && !b.disabled && b.getAttribute('aria-disabled') !== 'true') {
         // a 2D tool while the 3D tab shows (or a 3D tool on the Model tab): prepare() switches tabs first
         if (c.tab && on3d()) return '';
@@ -544,6 +594,7 @@ export function hooks({ root, t }) {
       return generic(c, b);
     },
     async prepare(c) {
+      if (c.id === 'app.about' && !document.querySelector('[data-about-open]')) { window.dispatchEvent(new CustomEvent('cc-about-open')); return ''; }
       if (c.tab && on3d()) { tabBtn(1)?.click(); return (await until(() => !on3d())) ? '' : t('input.why.2d'); }
       if (c.in3d && !on3d()) { tabBtn(2)?.click(); return (await until(on3d)) ? '' : t('input.why.3d'); }
       return '';

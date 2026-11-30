@@ -934,7 +934,7 @@ export function installAgents(app) {
     preview: (a) => ({ wouldUndo: peekUndo(doc.undoStack, a.steps, a.any, PREFIX) }),
     run: async (a) => { const u = undoSteps(doc, a.steps, { any: a.any, prefix: PREFIX }); view?.invalidate?.(true); return { undone: u }; } });
   T({ name: 'drawing_save', group: 'save', title: 'Save the drawing', description: 'CadCraft\'s own Save, in the drawing\'s format (or the one given): on the desktop it is written to its file; in a browser it is downloaded as a copy. With a path (Studio) it is Save as: written there, and later saves go there too. DWG versions 2000, 2004, 2007, 2010, 2013, 2018.',
-    inputSchema: obj({ format: { description: 'dwg, dxf2000 or dxf (default: the drawing\'s own format).', type: 'string', enum: ['dwg', 'dxf2000', 'dxf'] }, path: PATH, version: { description: 'DWG version to write (default: the drawing\'s).', type: 'string', enum: ['2000', '2004', '2007', '2010', '2013', '2018'] }, overwrite: OVERWRITE }),
+    inputSchema: obj({ format: { description: 'dwg, dxf2000 (text DXF, the version given by version, default the drawing\'s own), dxf2000b (binary DXF) or dxf (R12) (default: the drawing\'s own format).', type: 'string', enum: ['dwg', 'dxf2000', 'dxf2000b', 'dxf'] }, path: PATH, version: { description: 'DWG version to write (default: the drawing\'s).', type: 'string', enum: ['2000', '2004', '2007', '2010', '2013', '2018'] }, overwrite: OVERWRITE }),
     run: async (a) => {
       if (engine.busy) throw new Error('A command is running; try again when it is done.');
       let format = a.format;
@@ -945,7 +945,7 @@ export function installAgents(app) {
         format = format || (ext === 'dwg' ? 'dwg' : 'dxf2000');
         if ((format === 'dwg') !== (ext === 'dwg')) throw new Error('Format ' + format + ' is written to a .' + (format === 'dwg' ? 'dwg' : 'dxf') + ' file.');
       }
-      if (a.version) { if (format && format !== 'dwg') throw new Error('A version is for DWG only.'); doc.meta.dwgVersion = a.version; }   // as SAVEAS's choice: kept for this drawing
+      if (a.version) { if (format && format !== 'dwg' && !/^dxf2000b?$/.test(format)) throw new Error('A version is for DWG and DXF 2000 to 2018 only.'); if (/^dxf2000b?$/.test(format || '')) doc.meta.dxfVersion = a.version; else doc.meta.dwgVersion = a.version; }   // ORS3.4: a DXF version too   // as SAVEAS's choice: kept for this drawing
       const printed = [];
       const stop = capture((s) => printed.push(String(s)));
       let written = null;

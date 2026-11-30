@@ -1,79 +1,36 @@
 ---
-title: What's new in 0.10
-summary: Tables as real objects, a Blocks panel with pictures and smart blocks, editable and path arrays, gradient fills, fields, viewports with any outline, AUDIT and RECOVER, binary DXF, right-to-left text, a LISP editor, a touch crosshair, and plan walls that stay joined.
+title: What's new in 0.12
+summary: Page setups and plot styles, PDF with searchable text, parametric blocks, DXF 2000 to 2018, polygon selection, plan tools, shapefiles and GeoJSON, and a Simple layout.
 section: start
 order: 5
-keywords: whats new, what's new, 0.10, release notes, changelog, changes, version, new features, table, tables, tabledit, table style, formulas, merged cells, csv, spreadsheet, paste cells, blocks panel, block library, smart blocks, convert repeats, find blocks, replace blocks, data extraction, array, associative array, arraypath, path array, gradient, field, fields, hatch boundary, trim hatch, viewport, vpclip, polygonal viewport, audit, recover, damaged drawing, binary dxf, right-to-left, arabic, hebrew, vietnamese, tcvn3, vni, keyboard layout, decimal comma, keypad, lispedit, lisp editor, touch crosshair, finger, walls, disallow join, wall icons, toolbox, default policies, pro layouts, trackpad, swipe, tour
+keywords: whats new, what's new, 0.12, release notes, changelog, changes, version, new features, page setup, plot preview, ctb, stb, plot styles, pdf, parametric blocks, dxf, binary dxf, polygon selection, quick select, hatch library, pocket door, floors, shapefile, geojson, pack, conic, simple layout
 ---
 
-This is what changed in CadCraft 0.10, compared with 0.9. The big parts are tables as real objects, smarter blocks, more drafting tools, a LISP editor and plan walls that stay joined.
+This is what changed in CadCraft 0.12, compared with 0.11. The big parts are plotting, parametric blocks and the way a selection is made.
 
 ## New
 
-### Tables
+### Plotting
 
-- **Tables as real objects.** {{cmd:TABLE}} makes one, a double-click edits its cells ({{cmd:TABLEDIT}}), and {{cmd:TABLESTYLE}} sets table styles. Cells take formulas (sums, averages, counts) and can be merged. {{cmd:TABLEEXPORT}} writes CSV, and {{cmd:TABLEPASTE}} pastes spreadsheet cells as a table. See [the TABLE command](topic:commands#table).
+- **Page setups and plot styles.** Named page setups are saved in the drawing, there is a plot preview, you can add your own paper sizes, and CTB and named (STB) plot styles have an editor. See [Plot to PDF](topic:plot-pdf).
+- **Better PDFs.** A PDF plot carries the drawing's own fonts as searchable text, one layer per drawing layer, many sheets in one file, and writes each block once.
 
 ### Blocks
 
-- **A Blocks panel with pictures.** {{cmd:BLOCKSPALETTE}} shows each block with a small picture, and its {{ui:Libraries}} list takes the blocks of other drawings and folders. See [Blocks](topic:blocks).
-- **Smart blocks.** {{cmd:BCONVERT}} finds geometry that repeats and turns every copy into one block, {{cmd:BSEARCH}} finds blocks by name, attribute or geometry, and {{cmd:BREPLACE}} swaps one block for another.
-- **Block and attribute data out.** {{cmd:DATAEXTRACTION}} lists blocks, their attributes and object properties as a table or a CSV file.
+- **Parametric blocks.** Blocks that stretch, flip, repeat and take their sizes from a table, with grips and twenty starter blocks in the Library. See [Parametric blocks](topic:parametric-blocks). Dynamic blocks from DWG files stretch, move, flip and scale from grips and Properties. See [Dynamic blocks](topic:dynamic-blocks).
 
-### Drafting
+### Selecting and drawing
 
-- **Arrays that stay editable, and arrays along a path.** {{cmd:ARRAY}} with the associative option, {{cmd:ARRAYPATH}}, and {{cmd:ARRAYEDIT}} to change one later. See [ARRAYPATH](topic:commands#arraypath).
-- **Gradient fills.** {{cmd:GRADIENT}} fills an area with one or two colors.
-- **Hatch extras.** {{cmd:HATCHGENERATEBOUNDARY}} makes the boundary of a hatch again, and a hatch can be trimmed. See [Hatch and fill areas](topic:hatch).
-- **Fields and formulas in text.** {{cmd:FIELD}} puts the sheet number, the date, the file name or an object's area into text, attributes and table cells.
-- **Sheet viewports with any outline.** {{cmd:MVIEW}} takes `Polygonal` or `Object`, and {{cmd:VPCLIP}} clips a viewport that is already on the sheet. See [Sheets and viewports](topic:sheets-and-viewports).
+- **Selection.** Window and crossing polygons, a pick list for objects that lie on top of each other, and one-word commands such as select all lines, by color, by layer or duplicates. Layer filters by rule. See [Select objects](topic:select-objects).
+- **Plans.** Pocket doors and a door and window design panel, a hatch library and pattern editor with brick and timber hatches at real size, a floors panel, and a rectangle in model space made into a viewport at a chosen scale. See [Hatch and fill areas](topic:hatch) and [Floors](topic:floors).
+- **Curves.** Conic arcs, tween curves, and splines turned into polylines with arc segments. See [Splines](topic:splines).
 
-### Files and text
+### Files
 
-- **Check and repair a damaged drawing.** {{cmd:AUDIT}} and {{cmd:RECOVER}}. See [AUDIT](topic:commands#audit).
-- **Binary DXF** files open.
-- **Right-to-left and Arabic-script text**, and the old Vietnamese encodings TCVN3 and VNI.
-- **Commands typed on any keyboard layout**, and the keypad decimal key on a layout with a decimal comma.
-
-### LISP
-
-- **A LISP editor.** {{cmd:LISPEDIT}} opens a window to write, load, run and stop a routine, with line numbers, bracket matching and a console that shows errors by line. See [LISPEDIT](topic:commands#lispedit) and [Run LISP routines](topic:run-lisp).
-
-### Touch
-
-- **An offset crosshair for a finger.** {{cmd:TOUCHCROSSHAIR}} (`TCX`) puts the crosshair above and to one side of your finger, so your fingertip does not cover the point you pick. See [TOUCHCROSSHAIR](topic:commands#touchcrosshair).
-
-### Plan walls
-
-- **Walls stay joined.** Moving or resizing a wall carries the walls joined to it, and a joined wall no longer goes sloped when an end moves. Disallow join frees one wall end. The wall tool has 37 new icons. See [Wall shapes, cuts, offsets and locks for 2D walls](topic:wall-tools-2d).
-
-### Layout and add-ons
-
-- **The toolbox and info box layout** no longer shows the toolbar twice beside the toolbox column. See [Work in the toolbox and info box layout](common:layout-toolbox).
-- **Default Policies add-on** (off by default): an office sets once what a new drawing starts with. See [Default Policies](topic:default-policies).
-
-## Fixed
-
-- {{cmd:SCANATTACH}} brought a scan in 25.4 or 304.8 times too big in an inch or feet drawing.
-- {{cmd:GRIDMOVE}} moved a wall along the grid line twice, and {{cmd:WALLGRID}} Along pulled a wall beside the line onto it.
-- The Properties palette was empty in layouts with a tray on the right (Vector, Sketch, Rhino).
-- A point cloud shown under a layout disappeared when the layout was plotted.
-- In CadCraft Studio on Linux (Wayland), Download PDF, PNG or SVG froze the window.
-- Undo of an edit that made an id-keyed list left the key behind.
-- Help topics that disagreed with the app (object snaps, sheets, blocks and more) were corrected.
+- **DXF.** Saved in the 2000 to 2018 versions, as text or binary, keeping objects CadCraft does not draw. See [Open DWG, save DXF](topic:open-dwg-save-dxf).
+- **Working with others.** Pack a drawing with everything it uses into one zip, bring in shapefiles and GeoJSON, and copy a selection to other programs as a vector picture. See [Copy and paste](topic:copy-paste).
 
 ## In every app
 
-- **Docking tool groups.** In a layout with a ribbon, tool rows or a toolbox, a group of tools can be docked as a palette beside the drawing. See [Dock a group of tools](common:dock-tool-groups).
-- **Four Pro layouts** (Ribbon, Workbench, Review, Studio) in an optional Pro skin, in {{ui:Settings}} › {{ui:Global}} › {{ui:Layout}}.
-- **A two-finger trackpad swipe pans** the drawing.
-- **Tour tips** have one {{ui:Next}} button; the X closes the tour.
-
-## Said plainly
-
-- {{cmd:DATALINK}} reads CSV only. The LISP console reports the line of the top-level form, not the exact line inside it.
-- The Wayland save fix has not been tried on a real Linux desktop. Docking tool groups has not been tried on two monitors.
-- The new tools were checked by automated tests in a browser, not yet by a person on a real project.
-- Languages beyond English are machine drafts, and some words new in 0.10 are still English only.
-
-For the version before this one, see [What's new in 0.9](topic:whats-new-0-9).
+- **A Simple layout for a first session.** Few tools as big buttons, and one button that brings every tool back. See [The Simple layout](common:simple-layout).
+- **About CadCraft.** The Help menu has an About entry that opens the About dialog.

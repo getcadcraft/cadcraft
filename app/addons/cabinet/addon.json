@@ -1,7 +1,7 @@
 {
   "id": "cabinet",
   "name": "Cabinets",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "apps": [
     "cadcraft"
   ],

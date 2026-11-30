@@ -77,7 +77,7 @@ export class LibraryClient {
   async itemJson(uuid, version) {
     if (!isUuid(uuid) || !(Number.isInteger(+version) && +version > 0)) throw new Error(t('lib.not_library_item_version'));
     let res;
-    try { res = await this.fetch(this.base + '/items/' + uuid + '/' + (+version) + '/item.json', { headers: this.token && this.base.startsWith('/') ? { Authorization: 'Bearer ' + this.token } : {}, credentials: 'omit' }); }
+    try { res = await this.fetch(this.base + '/items/' + uuid + '/' + (+version) + '/item.json?dynamic=1', { headers: this.token && this.base.startsWith('/') ? { Authorization: 'Bearer ' + this.token } : {}, credentials: 'omit' }); }
     catch { throw new Error(t('lib.library_could_not_reached')); }
     if (res.status === 401 && this.token && this.base.startsWith('/')) { this.dropToken(); return this.itemJson(uuid, version); }
     if (res.status === 451) throw new Error(t('lib.item_was_withdrawn_copyright'));

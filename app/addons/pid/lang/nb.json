@@ -556,5 +556,22 @@
   "co.bad.out": "Hver ny strøm trenger et nytt navn: start med en bokstav, opptil 24 tegn, og ikke allerede i modellen.",
   "co.bad.ports": "Oppgi ett portnavn for hver strøm.",
   "co.bad.param": "Skriv parametrene som Navn=verdi, skilt med semikolon.",
-  "co.added": "Enhet {id} ({prog}) er lagt til i prosessmodellen: inn {ins}, ut {outs}."
+  "co.added": "Enhet {id} ({prog}) er lagt til i prosessmodellen: inn {ins}, ut {outs}.",
+  "live.h.trend": "Trend",
+  "live.trend.tag": "Tag",
+  "live.trend.save": "Lagre trenden (CSV)",
+  "live.trend.none": "Ingenting å tegne ennå. Vis avlesninger eller les av enhetene: hver avlesning legges til i trenden.",
+  "live.trend.caption": "{label}: {n} verdier, fra {min} til {max} {unit}.",
+  "live.trend.gap": "Brudd i linjen: dårlig kvalitet, eller ingen verdi i mer enn {s} s.",
+  "live.act.fill": "Fyll kartet fra tegningen",
+  "live.fill.done": "{n} tagger fra tegningen er lagt til i kartet. Gi hver og en enhet og en adresse.",
+  "live.fill.none": "Alle tagger på tegningen finnes allerede i kartet.",
+  "live.poll.label": "Les av på nytt hvert",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Leser av enhetene hvert {s} s. Fjern haken for å stoppe.",
+  "live.poll.off": "Avlesing stoppet.",
+  "live.act.history": "Last inn historikk (OPC UA)",
+  "live.hist.hours": "timer tilbake",
+  "live.hist.done": "{n} tidligere verdier lastet inn fra serveren.",
+  "live.hist.none": "Innlasting av historikk krever CadCraft Studios OPC UA-tilkobling: en nettleserside kan ikke nå en anleggsserver."
 }

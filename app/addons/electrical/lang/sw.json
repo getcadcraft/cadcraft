@@ -410,5 +410,16 @@
   "pv.bad.empty": "Mchoro huo wa PV hauna sehemu.",
   "pv.title": "Mchoro wa mstari mmoja wa PV",
   "pv.note": "Vipengele vya mfano na jedwali za waya, vimewekwa kwenye BimCraft na mtu aliyeutengeneza. Si tamko la kufuata kanuni: wasiliana na mhandisi aliyehitimu na kanuni zinazotumika.",
-  "pv.done": "Mchoro wa mstari mmoja wa PV umewekwa kwenye karatasi mpya: sehemu {n}, waya {w}. Endesha ELTAG kuhesabu sehemu unazotaka zihesabiwe."
+  "pv.done": "Mchoro wa mstari mmoja wa PV umewekwa kwenye karatasi mpya: sehemu {n}, waya {w}. Endesha ELTAG kuhesabu sehemu unazotaka zihesabiwe.",
+  "cmd.eloneline.help": "Mchoro wa mstari mmoja kutoka kwenye skimu: kila kifaa cha umeme kinaonyeshwa mara moja, nyaya sambamba kama mstari mmoja zenye idadi yake, kwenye karatasi mpya (ELOL)",
+  "ui.oneline": "Mchoro wa mstari mmoja",
+  "oneline.title": "Mchoro wa mstari mmoja",
+  "oneline.note": "Umetengenezwa kutoka kwenye skimu; haufuati mabadiliko yanayofanywa baadaye. Ni msaada wa kuchora, si idhini: mhandisi mkuu wa mradi ndiye anayeukagua.",
+  "oneline.supply": "Usambazaji",
+  "oneline.control": "Udhibiti",
+  "oneline.none": "Skimu bado haina vifaa vya umeme (vivunja mzunguko, fyuzi, mawasiliano makuu, injini, transfoma), kwa hiyo hakuna cha kuonyeshwa kwenye mchoro wa mstari mmoja.",
+  "oneline.done": "Mchoro wa mstari mmoja uko kwenye karatasi {sheet}: vifaa {devices}, njia {links}, mabasi {buses}, vyanzo vya kuingia {supplies}.",
+  "export.exchange": "Bodi, saketi, nyaya na mizigo (ubadilishanaji wa umeme, JSON)",
+  "exchange.none": "Mchoro bado hauna bodi ya usambazaji (ELINSTALL, Boards), kwa hiyo hakuna cha kubadilishana.",
+  "exchange.applied": "Saketi {n} zimesasishwa kutoka faili ya ubadilishanaji ({unknown} za saketi zilizomo hazipo kwenye mchoro huu)."
 }

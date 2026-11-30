@@ -556,5 +556,22 @@
   "co.bad.out": "Cada corrent nou necessita un nom nou: ha de començar per una lletra, tenir fins a 24 caràcters i no ser ja al model.",
   "co.bad.ports": "Doneu un nom de port per a cada corrent.",
   "co.bad.param": "Escriviu els paràmetres com a Nom=valor, separats per punt i coma.",
-  "co.added": "Unitat {id} ({prog}) afegida al model de procés: entrades {ins}, sortides {outs}."
+  "co.added": "Unitat {id} ({prog}) afegida al model de procés: entrades {ins}, sortides {outs}.",
+  "live.h.trend": "Tendència",
+  "live.trend.tag": "Etiqueta",
+  "live.trend.save": "Desa la tendència (CSV)",
+  "live.trend.none": "Encara no hi ha res per dibuixar. Mostra les lectures o llegeix els dispositius: cada lectura s'afegeix a la tendència.",
+  "live.trend.caption": "{label}: {n} valors, de {min} a {max} {unit}.",
+  "live.trend.gap": "Interrupcions a la línia: qualitat dolenta, o cap valor durant més de {s} s.",
+  "live.act.fill": "Omple el mapa amb el dibuix",
+  "live.fill.done": "{n} etiquetes del dibuix afegides al mapa. Assigna a cadascuna un dispositiu i una adreça.",
+  "live.fill.none": "Totes les etiquetes del dibuix ja són al mapa.",
+  "live.poll.label": "Continua llegint cada",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Llegint els dispositius cada {s} s. Desmarca per aturar-ho.",
+  "live.poll.off": "Lectura aturada.",
+  "live.act.history": "Carrega l'historial (OPC UA)",
+  "live.hist.hours": "hores enrere",
+  "live.hist.done": "{n} valors passats carregats del servidor.",
+  "live.hist.none": "Carregar l'historial necessita la connexió OPC UA de CadCraft Studio: una pàgina del navegador no pot arribar a un servidor de planta."
 }

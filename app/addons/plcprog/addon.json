@@ -1,0 +1,23 @@
+{
+  "id": "plcprog",
+  "name": "PLC programming",
+  "version": "0.12.0",
+  "apps": [
+    "cadcraft",
+    "modelcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage",
+    "problems"
+  ],
+  "description": "Controller programs in ladder, structured text and function block diagram on a simulated controller, an operator screen, motion blocks, PLCopen XML, a building automation planner, a bench controller download, a control room, process control, network planning, drive sizing and G-code to a simulated machine. A design and learning aid: it does not load a real controller.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off"
+}

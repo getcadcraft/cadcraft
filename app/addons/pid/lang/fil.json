@@ -556,5 +556,22 @@
   "co.bad.out": "Kailangan ng bawat bagong stream ng bagong pangalan: magsimula sa letra, hanggang 24 na character, at hindi pa nasa model.",
   "co.bad.ports": "Maglagay ng isang pangalan ng port para sa bawat stream.",
   "co.bad.param": "Isulat ang mga parameter bilang Pangalan=value, pinaghiwalay ng semicolon.",
-  "co.added": "Idinagdag ang unit {id} ({prog}) sa process model: sa pasok {ins}, sa labas {outs}."
+  "co.added": "Idinagdag ang unit {id} ({prog}) sa process model: sa pasok {ins}, sa labas {outs}.",
+  "live.h.trend": "Trend",
+  "live.trend.tag": "Tag",
+  "live.trend.save": "I-save ang trend (CSV)",
+  "live.trend.none": "Wala pang ipapakita. Magpakita ng readings o basahin ang mga device: bawat read ay nagdaragdag sa trend.",
+  "live.trend.caption": "{label}: {n} values, mula {min} hanggang {max} {unit}.",
+  "live.trend.gap": "May putol sa linya: masamang quality, o walang value nang higit sa {s} s.",
+  "live.act.fill": "Punuin ang map mula sa drawing",
+  "live.fill.done": "{n} tags mula sa drawing ang idinagdag sa map. Bigyan ang bawat isa ng device at address.",
+  "live.fill.none": "Nasa map na ang bawat tag sa drawing.",
+  "live.poll.label": "Patuloy na basahin kada",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Binabasa ang mga device kada {s} s. Alisan ng tsek para huminto.",
+  "live.poll.off": "Huminto sa pagbabasa.",
+  "live.act.history": "I-load ang history (OPC UA)",
+  "live.hist.hours": "oras pabalik",
+  "live.hist.done": "{n} nakaraang values ang na-load mula sa server.",
+  "live.hist.none": "Kailangan ng pag-load ng history ang koneksyon ng CadCraft Studio sa OPC UA: hindi maabot ng browser page ang plant server."
 }

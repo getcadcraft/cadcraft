@@ -410,5 +410,16 @@
   "pv.bad.empty": "Bu PV tek hat şemasında parça yok.",
   "pv.title": "PV tek hat şeması",
   "pv.note": "Örnek katsayılar ve tel tabloları; bunları BimCraft'ta bunu hazırlayan kişi belirler. Uygunluk beyanı değildir: nitelikli bir mühendis ve geçerli yönetmelikle denetleyin.",
-  "pv.done": "PV tek hat şeması yeni bir sayfaya yerleştirildi: {n} parça, {w} tel. Numaralandırmak istediğiniz parçaları numaralandırmak için ELTAG çalıştırın."
+  "pv.done": "PV tek hat şeması yeni bir sayfaya yerleştirildi: {n} parça, {w} tel. Numaralandırmak istediğiniz parçaları numaralandırmak için ELTAG çalıştırın.",
+  "cmd.eloneline.help": "Şematikten tek hat diyagramı: her güç cihazı bir kez, paralel iletkenler sayılarıyla tek çizgi olarak, yeni bir sayfada (ELOL)",
+  "ui.oneline": "Tek hat diyagramı",
+  "oneline.title": "Tek hat diyagramı",
+  "oneline.note": "Şematikten üretildi; sonraki değişikliklerin ardından güncellenmez. Bir çizim yardımcısıdır, onay yerine geçmez: sorumlu mühendis kontrol eder.",
+  "oneline.supply": "Besleme",
+  "oneline.control": "Kumanda",
+  "oneline.none": "Şemada henüz güç cihazı yok (şalterler, sigortalar, ana kontaktörler, motorlar, transformatörler), bu yüzden tek hat diyagramı için çizilecek bir şey yok.",
+  "oneline.done": "{sheet} sayfasında tek hat diyagramı: {devices} cihaz, {links} hat, {buses} bara, {supplies} gelen besleme.",
+  "export.exchange": "Panolar, devreler, kablolar ve yükler (elektrik değişim dosyası, JSON)",
+  "exchange.none": "Çizimde henüz dağıtım panosu yok (ELINSTALL, Panolar), bu yüzden değiş tokuş edilecek bir şey yok.",
+  "exchange.applied": "Değişim dosyasından {n} devre güncellendi (dosyadaki {unknown} devre bu çizimde yok)."
 }

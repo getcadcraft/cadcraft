@@ -24,6 +24,7 @@
 import { TAU, normAngle, rad, emptyBounds, growPt, validBounds, entityBounds } from './geom.js';
 import { attdef, defaultAttrs } from './attrs.js';
 import { mmPerUnit } from './blockcopy.js';
+import { cleanBp, bpParts } from './blockparams.js';   // 0.12 PB.1: a Library item's `dynamic` becomes the block's parameters
 
 import { t } from './i18n.js';
 import { csvCell as cell } from './util.js';   // shared helpers (0.11 PERF.74)
@@ -101,10 +102,37 @@ function convert(e, k) {
   }
 }
 
+/**
+ * 0.12 PB.1 review P4: dynamic.text → Map(plan index → { x, y, ha, va, wf }): a text object's true point, alignment and width factor (the plan's own
+ * copy is the same words left and on the baseline, for apps that do not read `dynamic`). Bad entries are left out.
+ */
+function dynTextOf(dyn) {
+  const m = new Map();
+  for (const x of Array.isArray(dyn?.text) ? dyn.text.slice(0, 2000) : []) {
+    if (!x || typeof x !== 'object' || !Number.isInteger(x.key) || x.key < 0 || !fin(x.x) || !fin(x.y)) continue;
+    const o = { x: x.x, y: x.y, ha: ['left', 'center', 'right'].includes(x.ha) ? x.ha : 'left', va: ['baseline', 'bottom', 'middle', 'top'].includes(x.va) ? x.va : 'baseline', wf: fin(x.wf) && x.wf >= 0.01 && x.wf <= 100 ? x.wf : 1 };
+    // multi-line text: the whole text (new lines kept), its wrap width and line spacing; the plan's other line copies are left out
+    if (typeof x.text === 'string' && x.text.trim()) o.s = x.text.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').slice(0, 4000);
+    if (fin(x.ww) && x.ww > 0) o.ww = x.ww;
+    if (fin(x.ls) && x.ls >= 0.25 && x.ls <= 4) o.ls = x.ls;
+    if (Array.isArray(x.more)) o.more = x.more.filter((k) => Number.isInteger(k) && k >= 0 && k !== x.key).slice(0, 500);
+    m.set(x.key, o);
+  }
+  m.skip = new Set([...m.values()].flatMap((o) => (o.s && o.more ? o.more : [])));
+  return m;
+}
+const withDynText = (c, t, k) => (t && c.type === 'text' ? { ...c, x: t.x * k, y: t.y * k, ha: t.ha, va: t.va, ...(t.wf !== 1 ? { wf: t.wf } : {}), ...(t.s ? { s: t.s } : {}), ...(t.ww ? { ww: t.ww * k } : {}), ...(t.ls ? { ls: t.ls } : {}) } : c);
+
 /** The item's plan as CadCraft entities in mm (for previews). */
 export function itemEntities(item) {
   const out = [];
-  for (const e of (item?.plan?.entities || []).slice(0, MAX_ENTITIES)) { const c = convert(e, 1); if (c) out.push(c); }
+  const dyn = item?.dynamic && typeof item.dynamic === 'object' && !Array.isArray(item.dynamic) ? item.dynamic : null;
+  const dt = dynTextOf(dyn);
+  (item?.plan?.entities || []).slice(0, MAX_ENTITIES).forEach((e, i) => { if (dt.skip.has(i)) return; let c = convert(e, 1); if (c) { if (dyn) { c = withDynText(c, dt.get(i), 1); c.bpk = i; } out.push(c); } });
+  if (dyn) {   // 0.12 PB.1: a parametric block is shown as its default values draw it (arrays filled, hidden states hidden)
+    const bp = cleanBp({ params: dyn.params, vis: dyn.vis, acts: dyn.acts, grips: dyn.grips, tables: dyn.tables });
+    if (bp) return bpParts({ entities: out, bp }, null);
+  }
   return out;
 }
 
@@ -151,7 +179,11 @@ export function blockFromItem(doc, item, { slug = null, library = 'librarycraft'
   const name = libBlockName(item, slug);
   const entities = [];
   let skipped = 0;
-  for (const e of item.plan.entities) { const c = convert(e, k); if (c) entities.push(c); else skipped++; }
+  // 0.12 PB.1: a parametric block's objects carry their place in the plan as their key (what its actions and states name)
+  const dyn = item.dynamic && typeof item.dynamic === 'object' && !Array.isArray(item.dynamic) ? item.dynamic : null;
+  const dt = dynTextOf(dyn);
+  item.plan.entities.forEach((e, i) => { if (dt.skip.has(i)) return; let c = convert(e, k); if (!c) { skipped++; return; } if (dyn) { c = withDynText(c, dt.get(i), k); c.bpk = i; } entities.push(c); });
+  const bp = dyn ? cleanBp({ params: dyn.params, vis: dyn.vis, acts: dyn.acts, grips: dyn.grips, tables: dyn.tables, k }) : null;
   const layers = [];
   for (const l of Array.isArray(item.plan.layers) ? item.plan.layers.slice(0, 1000) : []) {
     const n = str(l?.name, 255);
@@ -182,7 +214,7 @@ export function blockFromItem(doc, item, { slug = null, library = 'librarycraft'
     attdef({ x: cx, y: cy, h, ha: 'center', va: 'middle', layer: '0' }, { tag: LIB_TAGS.item, prompt: t('lib.place.item_number'), def: '' }),
     ...fields.map(([tag, v], i) => hidden(tag, v, i)),
   ];
-  return { name, block: { name, base: { x: 0, y: 0 }, entities, attdefs }, layers, skipped, units: mm ? doc.meta.units : '' };
+  return { name, block: { name, base: { x: 0, y: 0 }, entities, attdefs, ...(bp ? { bp } : {}) }, layers, skipped, units: mm ? doc.meta.units : '', parametric: !!bp };
 }
 
 /** The library fields a block carries (from its definitions' defaults), or null when it is not a library block. */

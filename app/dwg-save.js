@@ -25,10 +25,10 @@ import { writeDwg } from './dwg/write.js';
 import { unitCode } from './dxf.js';
 import { nearestAci } from './doc.js';
 import { richOf } from './mtext.js';
-import { oleForDxf, oleFrame } from './ole.js';
-import { solidsForDwg } from './acis-cad.js';
+import { oleForDxf, oleFrame, oleCorners, fromB64, toB64 } from './ole.js';
+import { solidsForDwg, itemsForDwg } from './acis-cad.js';
 import { valid as splineValid, fitSpline } from './spline.js';
-import { standardSt } from './dimstyles.js';
+import { standardSt, currentName } from './dimstyles.js';
 import { textLayout, entityBounds, emptyBounds, validBounds, mApply, mRotate, insertMatrix, explodeEntity, attdefHidden, vpDcsCentre } from './geom.js';
 import { worldAttribs, oneLine } from './attrs.js';
 import { dimGeometry, dimMeasure, dimTextPoint, dimLinePoints, DIM_DEFAULTS } from './dims.js';
@@ -42,8 +42,11 @@ import { forFile, PARAM_BLOCK } from './gcons.js';
 import { forFile3d, M3D_BLOCK } from './model3d.js';
 import { t } from './i18n.js';
 import { vportRecords } from './dwg-vports.js';
+import { sheetViewItems } from './viewstate.js';   // ORS2.13
 import { trWord, propsXdata, varsOf, dstyleItems, ccDimItems } from './dwg-props.js';
 import { payloadStrings, STYLE_BLOCK, styleSheetName } from './plotstyle.js';
+import { layoutPlotFields, namedForFile } from './pagesetup.js';   // 0.12 ORS3.1
+import { usesNamedStyles } from './stb.js';   // 0.12 ORS3.2
 import { addonsPayload, ADDONS_BLOCK } from './addons-file.js';   // 0.8 AL.6
 import { laserPayload, laserFromPayload, isLaserBlock, LASER_BLOCK } from './laser-file.js';   // 0.7 SU.772: the Laser panel's settings, block CADCRAFT_LASER
 import { bparamsPayload, BPARAMS_BLOCK } from './blockparams-file.js';   // 0.11 SU.1804 (cad-11): block parameters, block CADCRAFT_BPARAMS
@@ -58,6 +61,13 @@ import { clipPoly, filterOf } from './xclip.js';
 import { keptEntity, linkMleaderLabels } from './dwg-keep.js';   // 0.6.1 FIX-061-SPLINE-MLEADER
 import { dimModelFields, dimxItems } from './dims-file.js';   // ORS.6: ordinate, arc length and jogged dimensions; a dimension's extras
 import { ticker, yieldToPage } from './slices.js';   // 0.11 PERF.30: saveDwgAsync
+
+/** An OLE block a DWG gave (frame + label, its data saying where it sits): its references go back into a DWG as OLE2FRAME. */
+/** (FX.613: what a drawn metafile adds to the block, `mf`, only shows the object; it is not written.) */
+function asOleObject(block) {
+  const fr = oleFrame(block);
+  return !!fr?.ole.dwg && fr.pts.length === 4 && block.entities.every((e) => e === fr || e.mf || (e.type === 'text' && e.layer === '0')) && block.entities.filter((e) => !e.mf).length <= 2 && !!oleCorners(fromB64(fr.ole.data));
+}
 
 /** The versions Save as offers (newest first). The writer does all six; 2000 opens in every program. */
 export const DWG_VERSIONS = Object.freeze([
@@ -137,7 +147,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   const lw100 = (w, absent) => (w === undefined || w === null ? absent : w < 0 ? w : Math.round(w * 100));
   const usedLt = new Set(), ltHandles = new Map();   // ltHandles: a source handle for the linetypes VP.3 names by handle
   const ltOf = (n) => { if (n && !/^(bylayer|byblock|continuous)$/i.test(n)) usedLt.add(n); return n || 'ByLayer'; };
-  const layers = [...doc.layers.values()].map((l) => ({ name: l.name, color: color(l.color || 7), off: !l.on, frozen: !!l.frozen, locked: !!l.locked, plot: l.plot !== false, frozenInNewViewports: !!l.newVpFrozen,
+  const layers = [...doc.layers.values()].map((l) => ({ ...(l.pstyle ? { plotStyleName: l.pstyle } : {}), name: l.name, color: color(l.color || 7), off: !l.on, frozen: !!l.frozen, locked: !!l.locked, plot: l.plot !== false, frozenInNewViewports: !!l.newVpFrozen,
     linetype: ltOf(l.linetype || 'Continuous'), lineweight: lw100(l.lineweight, -3) }));
 
   // Blocks to write: every named one, and unnamed ones a reference uses (dimension blocks are made fresh below).
@@ -227,7 +237,11 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
         if (tbl) { note('table'); return [{ ...base, ...tbl, insert: P(e.x, e.y, z) }]; }
         const ole = blk ? oleForDxf(e, blk, mApply, insertMatrix) : null;   // an OLE object from a DXF (0.7 D7.23)
         if (ole && modelOnly) { note('ole'); return [{ ...base, type: 'OLE2FRAME', dxfOle: ole }]; }   // DXF 2000 writes it as an OLE2FRAME again
-        if (ole) note('oleFrame');   // a DWG cannot take an object that came from a DXF (its data's form is not known): its frame is saved
+        if (ole && asOleObject(blk)) {   // read from a DWG: written back as the object, where this reference puts it (moved, turned, copied; an erased one is not written)
+          note('ole');
+          return [{ ...base, type: 'OLE2FRAME', flags: ole.dwg.flags, mode: ole.dwg.mode, data: toB64(ole.data) }];
+        }
+        if (ole) note('oleFrame');   // an object that came from a DXF (or a block with more drawn in it) is saved as its frame
         const pic = !modelOnly && blk ? picturePlacement(e, blk) : null;
         if (pic) {   // a picture: IMAGE (+ its IMAGEDEF), clipped to its frame when it has a clip
           note('picture');
@@ -447,7 +461,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   for (const b of doc.blocks.values()) {
     yield;
     if (b.name.startsWith('*') && !insertUsed.has(b.name)) continue;
-    if (modelOnly && oleFrame(b)) continue;   // an OLE object's frame block: its references are written as OLE2FRAME (DXF 2000)
+    if (oleFrame(b) && (modelOnly || asOleObject(b))) continue;   // an OLE object's frame block: its references are written as OLE2FRAME (DXF 2000; DWG for one a DWG held)
     // linked drawings (xref.js): one CadCraft could not load stays a link (block flag 4 + its file); a loaded one is bound
     if (isXrefRoot(b) && !b.entities.length) { blocks.push({ name: b.name, base: P(b.base?.x || 0, b.base?.y || 0), entities: [], flags: 4, xrefPath: b.xref.path || b.name }); note('xrefLink'); continue; }
     if (isXrefRoot(b)) note('xrefBound');
@@ -470,7 +484,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
       dynRecords.push({ handle: record, name: b.name, ...(dyn.x ? { extDict: dyn.x } : {}), ...(dyn.xd ? { xdata: dyn.xd } : {}) });
       continue;
     }
-    blocks.push({ name: b.name, base: P(b.base?.x || 0, b.base?.y || 0), entities: [...b.entities.flatMap(conv), ...attdefs] });
+    blocks.push({ name: b.name, base: P(b.base?.x || 0, b.base?.y || 0), entities: [...b.entities.flatMap(conv), ...(b.solids?.length ? itemsForDwg(b.solids, color) : []), ...attdefs, ...(b.constr || []).flatMap((e) => conv({ ...e, constr: true })).map((x) => ({ ...x, invisible: true }))] });   // ORS2.9: construction geometry, hidden, with CadCraft's mark
   }
   // constraints + parameters (gcons.js): CADCRAFT xdata "CCREF:<key>" on each constrained entity, block CADCRAFT_PARAMETRIC
   const pf = forFile(doc);
@@ -510,8 +524,11 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   }
 
   // sheets: each layout is a paper space (*Paper_Space, *Paper_Space0, …) whose first viewport is the sheet itself
-  const layouts = [{ name: 'Model', tabOrder: 0, ...(doc.meta.plotStyles?.model ? { paper: { styleSheet: styleSheetName(doc.meta.plotStyles.model) } } : {}) }];
+  const psModel = layoutPlotFields(doc, null, { styleSheetName });   // ORS3.1: the Model's page setup
+  const layouts = [{ name: 'Model', tabOrder: 0, ...(doc.meta.plotStyles?.model ? { paper: { styleSheet: styleSheetName(doc.meta.plotStyles.model) } } : {}),
+    ...(psModel ? { paper: { ...(doc.meta.plotStyles?.model ? { styleSheet: styleSheetName(doc.meta.plotStyles.model) } : {}), ...psModel.paper }, plotFlags: psModel.plotFlags } : {}) }];
   const spaces = [];
+  const psSheet = (L) => layoutPlotFields(doc, L.name, { styleSheetName });   // ORS3.1: the sheet's page setup
   doc.layouts.forEach((L, i) => {
     const p = L.paper, inch = p.unit === 'in', mm = inch ? 25.4 : 1;
     const record = 'CC' + (i + 1);
@@ -525,7 +542,8 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
       name: L.name, tabOrder: i + 1, block: record,
       paper: { name: p.key || (inch ? 'Custom_(' + p.w + '_x_' + p.h + '_Inches)' : 'Custom_(' + p.w + '_x_' + p.h + '_MM)'), w: p.w * mm, h: p.h * mm,
         units: inch ? 0 : 1, rotation: 0, plotType: 5, scaleType: 16, scale: 1, left: 0, bottom: 0, right: 0, top: 0,
-        ...(L.plotStyle ? { styleSheet: styleSheetName(L.plotStyle) } : {}) },
+        ...(L.plotStyle ? { styleSheet: styleSheetName(L.plotStyle) } : {}), ...(psSheet(L)?.paper || {}) },
+      ...(psSheet(L) ? { plotFlags: psSheet(L).plotFlags } : {}),
       limits: { min: { x: p.x0, y: p.y0 }, max: { x: p.x0 + p.w, y: p.y0 + p.h } }, insbase: P(0, 0),
     });
   });
@@ -540,6 +558,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   const units = doc.meta.units || '';
   const header = { INSUNITS: unitCode(units), MEASUREMENT: IMPERIAL.has(units) ? 0 : 1, LUNITS: doc.meta.lunits || 2 };
   if (Number.isFinite(doc.meta.luprec)) header.LUPREC = doc.meta.luprec;
+  if (usesNamedStyles(doc)) header.PSTYLEMODE = 0;   // ORS3.2: plot styles by name (the layers' names are in the plot style dictionary)
   if (doc.meta.aunits >= 1 && doc.meta.aunits <= 4) { header.AUNITS = doc.meta.aunits; if (Number.isFinite(doc.meta.auprec)) header.AUPREC = doc.meta.auprec; }   // 0.8 SU.932
   if (doc.meta.limits) { const l = limitsOf(doc.meta); header.LIMMIN = P(l.x0, l.y0); header.LIMMAX = P(l.x1, l.y1); header.LIMCHECK = l.on ? 1 : 0; }   // 0.8 D8.2
   { const pp = (doc.layouts || [])[0]?.paper; if (pp && [pp.x0, pp.y0, pp.w, pp.h].every(Number.isFinite) && pp.w > 0 && pp.h > 0) { header.PLIMMIN = P(pp.x0, pp.y0); header.PLIMMAX = P(pp.x0 + pp.w, pp.y0 + pp.h); } }   // $PLIMMIN / $PLIMMAX: the paper space limits (0.8 D8.2 rest, cad_PART_3), as the DXF writer already does
@@ -587,17 +606,24 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     return { name, ...(ltHandles.has(name) ? { handle: ltHandles.get(name) } : {}), description: own?.description || name, patternLength: pattern.reduce((a, v) => a + Math.abs(v), 0), elements: pattern.map((length) => ({ length })) };
   });
   if (doc.meta.ltscale > 0 && doc.meta.ltscale !== 1) header.LTSCALE = doc.meta.ltscale;
+  if (doc.meta.fillmode === 0) header.FILLMODE = 0;   // ORS2.6 (fillmode.js): fills off
+  header.DIMSTYLE = dimStyleName(currentName(doc));   // the current dimension style, so it is still current on reopen (sg-2173)
   const dimstylesT = [{ name: 'Standard', vars: dsVars(standardSt(doc)) }, ...[...dimStylesOut.values()].filter((d) => !/^standard$/i.test(d.name))];   // before the styles: DIMTXSTY adds its text style
   const model = {
     header,
-    tables: { layers, views, linetypes, appids: [{ name: 'CADCRAFT' }], dimstyles: dimstylesT, styles: [...textStyles.values()], ...(doc.vports || doc.viewTwist ? { vports: activeVports(doc.vports, ext, doc.viewTwist) } : {}), ...(ucsTable.length ? { ucs: ucsTable } : {}) },
+    tables: { layers, views, linetypes, appids: [{ name: 'CADCRAFT' }, /* ORS2.11: registered applications */ ...(Array.isArray(doc.meta.regapps) ? doc.meta.regapps : []).filter((n) => typeof n === 'string' && n && !/^(acad|cadcraft)$/i.test(n)).map((name) => ({ name }))], dimstyles: dimstylesT, styles: [...textStyles.values()], ...(doc.vports || doc.viewTwist || doc.viewState ? { vports: activeVports(doc.vports, ext, doc.viewTwist, doc.viewState) } : {}), ...(ucsTable.length ? { ucs: ucsTable } : {}) },
     blocks: [{ name: '*Model_Space', entities }, ...spaces, ...blocks],
     layouts,
   };
   if (Array.isArray(doc.meta.scales)) model.scales = doc.meta.scales.map((x) => ({ name: x.name, paperUnits: x.paper, drawingUnits: x.drawing, unitScale: !!x.unit }));   // the drawing's scale list (0.7 D7.19; cc-dwg writes ACAD_SCALELIST)
-  if (doc.ole?.length && !modelOnly) {   // OLE objects the drawing held (0.7 D7.23): the data as it was, flags and layer
-    for (const o of doc.ole) model.blocks[0].entities.push({ type: 'OLE2FRAME', layer: o.layer || '0', flags: o.flags | 0, mode: o.mode | 0, data: o.data });
-    counts.ole = doc.ole.length;
+  if (doc.ole?.length && !modelOnly) {   // OLE objects kept unread (their data does not say where they sit): as they were, in the space they came from
+    for (const o of doc.ole) {
+      const sheetAt = o.layout ? doc.layouts.findIndex((L) => L.name === o.layout) : -1;
+      const home = o.layout ? spaces[sheetAt] : o.block ? blocks.find((b) => b.name === o.block) : model.blocks[0];
+      if (!home) { note('oleGone'); continue; }   // its block or sheet is no longer in the drawing: it is not moved elsewhere
+      home.entities.push({ type: 'OLE2FRAME', layer: o.layer || '0', flags: o.flags | 0, mode: o.mode | 0, data: o.data });
+      note('ole');
+    }
   }
   if (doc.solids?.length && !modelOnly) {   // other programs' 3D solids (0.7 D7.25, acis-cad.js): each written back as it came
     for (const e of solidsForDwg(doc, color)) model.blocks[0].entities.push(e);
@@ -609,6 +635,16 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   }
   if (picObjects.length || ovrObjects.length || clipObjects.length || pdfObjects.length) model.objects = [...(model.objects || []), ...picObjects, ...ovrObjects, ...clipObjects, ...pdfObjects];
   if (tableObjects.length) model.objects = [...(model.objects || []), ...tableObjects];   // ORS.1
+  {   // ORS3.1: the named page setups, as PLOTSETTINGS objects in the ACAD_PLOTSETTINGS dictionary (the DXF writer reads model.pageSetups)
+    const named = namedForFile(doc, { styleSheetName });
+    if (named.length) {
+      model.pageSetups = named;
+      const N = 'CC80000001', D = 'CC80000002';
+      model.objects = [...(model.objects || []), { handle: N, type: 'DICTIONARY', entries: { ACAD_PLOTSETTINGS: D } },
+        { handle: D, type: 'DICTIONARY', owner: N, reactors: [N], entries: Object.fromEntries(named.map((x, i) => [x.name, 'CC8000' + (0x100 + i).toString(16).toUpperCase().padStart(4, '0')])), hardOwner: 0, cloning: 1 },
+        ...named.map((x, i) => ({ handle: 'CC8000' + (0x100 + i).toString(16).toUpperCase().padStart(4, '0'), type: 'PLOTSETTINGS', owner: D, reactors: [D], plot: x.plot }))];
+    }
+  }
   // the location other programs read (GEODATA, in the model space's extension dictionary): DWG 2010 and later only
   const geoObj = !modelOnly && Number(vkey) >= 2010 ? dwgGeoObjects(doc.meta.geo, doc.meta.units || '') : null;
   if (geoObj) {
@@ -622,6 +658,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   // write, which may give the model away (saveDwgAsync)
   const top = {};
   for (const e of entities) { const k = e.type === 'DIMENSION' ? 'DIMENSION' : e.type; top[k] = (top[k] || 0) + 1; }
+  if (doc.previewImage?.bmp) model.preview = Number(vkey) >= 2013 && doc.previewImage.png ? { code: 6, bytes: doc.previewImage.png } : { code: 2, bytes: doc.previewImage.bmp };   // ORS.19 step 1: the picture in the file's preview (thumbnail.js; set by Save, not for R2007)
   const { bytes, report } = yield { write: model, opts: { version: code, created } };   // saveDwg writes it here, saveDwgAsync in a worker
 
   const notes = [];
@@ -635,6 +672,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   if (n('pdf')) notes.push(t('dwg.save.pdf', { n: n('pdf') }));
   if (n('ole')) notes.push(t('dwg.save.ole', { n: n('ole') }));
   if (n('oleFrame')) notes.push(t('dwg.save.ole.frame', { n: n('oleFrame') }));
+  if (n('oleGone')) notes.push(t('dwg.save.ole.gone', { n: n('oleGone') }));
   if (n('xrefBound')) notes.push(t('dwg.save.xref.bound', { n: n('xrefBound') }));
   if (n('xrefLink')) notes.push(t('dwg.save.xref.link', { n: n('xrefLink') }));
   if (n('other')) notes.push(t('dwg.save.other', { n: n('other') }));
@@ -668,11 +706,13 @@ function openRing(pts) {
  * The split screen (doc.vports) → the VPORT table's *Active records for cc-dwg (dwg-vports.js): corners, view, aspect;
  * a pane showing a sheet keeps the sheet's name in CADCRAFT xdata "PANESHEET:<name>" (only CadCraft reads it).
  */
-export function activeVports(vports, ext, twist = 0) {
-  const fb = validBounds(ext) ? { cx: (ext.minX + ext.maxX) / 2, cy: (ext.minY + ext.maxY) / 2, h: Math.max(ext.maxY - ext.minY, (ext.maxX - ext.minX) / 1.6, 1e-6) * 1.05 } : null;
-  return vportRecords(vports, fb, twist).map((r) => ({
+export function activeVports(vports, ext, twist = 0, viewState = null) {
+  // ORS2.13: one pane on screen when saved → that view (not the drawing's extents); the sheets' views ride in the first record's CADCRAFT xdata
+  const fb = viewState && viewState.h > 0 ? { cx: viewState.cx, cy: viewState.cy, h: viewState.h } : validBounds(ext) ? { cx: (ext.minX + ext.maxX) / 2, cy: (ext.minY + ext.maxY) / 2, h: Math.max(ext.maxY - ext.minY, (ext.maxX - ext.minX) / 1.6, 1e-6) * 1.05 } : null;
+  const sv = sheetViewItems(viewState);
+  return vportRecords(vports, fb, twist).map((r, i) => ({
     name: '*Active', lowerLeft: { x: r.x0, y: r.y0 }, upperRight: { x: r.x1, y: r.y1 }, aspect: r.aspect, ...(r.tw ? { twist: r.tw } : {}),   // a turned view (DR.8)
-    ...(r.h > 0 ? { center: { x: r.cx, y: r.cy }, viewHeight: r.h } : {}),
-    ...(r.sheet ? { xdata: { CADCRAFT: [[1000, 'PANESHEET:' + r.sheet.slice(0, 245)]] } } : {}),
+    ...(r.h > 0 ? { center: { x: r.cx, y: r.cy }, viewHeight: r.h } : {}), ...(i === 0 && viewState && viewState.h > 0 ? { asGiven: true } : {}),   // ORS2.13: written as it is, not zoomed to the drawing
+    ...(r.sheet || (i === 0 && sv.length) ? { xdata: { CADCRAFT: [...(r.sheet ? [[1000, 'PANESHEET:' + r.sheet.slice(0, 245)]] : []), ...(i === 0 ? sv.map((s) => [1000, s.slice(0, 245)]) : [])] } } : {}),
   }));
 }

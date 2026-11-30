@@ -1,0 +1,5 @@
+- Switch the add-on on in Settings, Add-ons, then open the Fiber networks tab.
+- Press Load the example to see a feeder, a distribution cable and a drop in two closures, or add your own cables.
+- Under Closures and splices, add splices or splice a run of fibers straight through.
+- Under Links and loss budgets, name a starting fiber and give the transceiver's figures.
+- Read the result, then save the report or draw a closure's plan in the drawing.

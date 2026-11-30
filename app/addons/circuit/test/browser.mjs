@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * browser.mjs — the Circuit simulation add-on in the real page (0.9 SU.1084, KICKOFF rule 49): /lab/cadcraft in Chromium, a signed-in test session minted in-process by
+ * browser.mjs — the Circuit Simulator add-on in the real page (0.9 SU.1084, KICKOFF rule 49): /lab/cadcraft in Chromium, a signed-in test session minted in-process by
  * tools/addons-test/admin.php. The one-line mount (the add-on's id in addons/index.json) belongs to `mounts-09` and is not made yet, so this run adds the id to the
  * index it fetches (a route), exactly what the mount will do. Draws a divider with pointer clicks, wires it (pin to pin, to a wire with a junction), runs the three analyses
  * from the buttons, checks the rule check in Problems, Save / Open, and switch-off.
@@ -146,8 +146,10 @@ try {
   const [dd] = await Promise.all([page.waitForEvent('download'), page.click('[data-cr-file="deck"]')]);
   const deckPath = path.join(SHOTS, dd.suggestedFilename()); await dd.saveAs(deckPath);
   ok(/PULSE\(/.test(fs.readFileSync(deckPath, 'utf8')) && /\.end/.test(fs.readFileSync(deckPath, 'utf8')), 'Export netlist writes a text deck');
-  page.once('dialog', (d) => d.accept());
-  await page.click('[data-cr-file="new"]'); await page.waitForTimeout(150);
+  await page.click('[data-cr-file="new"]');   // the question is the app's own dialog (window.ccConfirm), not the browser's box
+  await page.waitForSelector('dialog.cc-confirm[open]', { timeout: 5000 });
+  ok((await page.textContent('dialog.cc-confirm .is-go')).trim().length > 0 && (await sheet()).symbols.length > 0, 'New asks first, in the app\'s own dialog');
+  await page.click('dialog.cc-confirm .is-go'); await page.waitForTimeout(150);
   ok((await sheet()).symbols.length === 0, 'New empties the sheet');
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-cr-file="open"]')]);
   await fc.setFiles(saved); await page.waitForTimeout(400);
@@ -161,7 +163,7 @@ try {
   const help = await page.evaluate(async () => { const m = await import('/assets/apps/cadcraft/dev/addons/circuit/help/help.js'); return m.default.topics.map((t) => t.slug); });
   ok(help.includes('circuit-start') && help.includes('circuit-limits'), 'the help topics are served', help.join());
   const lim = await page.evaluate(async () => (await import('/assets/apps/cadcraft/dev/addons/circuit/help/help.js')).default.topics.find((t) => t.slug === 'circuit-limits').html);
-  ok(/Multisim files and part models are not read/.test(lim), 'the help says Multisim files and part models are not read');
+  ok(/Multisim files are not read/.test(lim), 'the help says Multisim files are not read');   // model libraries are read since 0.12 EC.7.2, so the old sentence was no longer true
 
   // ---- off
   await page.evaluate(() => window.ccAddons.loader.setEnabled('circuit', false)); await page.waitForTimeout(500);

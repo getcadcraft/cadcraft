@@ -1,0 +1,4 @@
+- A test engineer who wants to write and debug a test sequence, with limits and a report, before the hardware is on the bench.
+- A lab user who has a measurement file and wants to see its channels, statistics and spectrum without a licence for a full measurement suite.
+- A technician checking a part's size or position on a picture.
+- A student learning SCPI, filters, spectra or simple image measurement against closed-form answers.

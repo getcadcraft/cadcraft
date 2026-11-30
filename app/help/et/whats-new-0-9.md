@@ -2,7 +2,7 @@
 title: Mis on uut versioonis 0.9 (varasem)
 summary: Viirutused, mis järgivad oma piiri, kihtide rühmad, pinnutatud korrused, 2D nutikad seinad uste ja akendega, tekstistiilid ja vormindatud tekstiredaktor, hõljuv käsurida, püüdmine ruudustikule, kaar kümnel viisil ja dokumentide paneel.
 keywords: mis on uut, 0.9, varasem versioon, versioonimärkmed, muudatuste logi, viirutus, hatchedit, pat-fail, mustrifail, kihtide rühmad, laygroup, korrused, pinnutatud korrused, floorlayers, nutikad seinad, sein, uks, aken, seinatööriistad, tekstistiil, mtext, lõigutekst, vormindus, hõljuv käsurida, käsurida, ülemine ala, kompaktne, püüdmine ruudustikule, f9, kaar, dokumentide paneel, check out, uk terasprofiilid, draw.io, tai tekst, dxf r12, 0.8, 0.8.1, versioon, uued funktsioonid, automaatlõpetus, kummitus, sketchfix, photosketch, autosheet, details, gridmove, autodim, sildid, redline, ühendamine, git, fossil, access, joonistamine ilma nägemiseta, ekraanilugeja, limits, kompassisuunad, aunits, shx, diagram, ole, ajalugu, võrdle, sõnades, omadused, jalad ja tollid, stretch, keeled, sisendseadmed, probleemid, live, assistendid
-from: 3451e64c
+from: 1c6e477a
 ---
 
 See on see, mis muutus CadCraftis 0.9 võrreldes versiooniga 0.8.1. CadCraft on CadCraft Studio 0.9 2D- ja 3D-joonistusrakendus ning selle kaheksa rakendust. Versioon 0.9 lõpetab plaanijoonistuse, lisab tekstistiilid ja päris tekstiredaktori ning annab ekraanil rohkem ruumi.

@@ -1,0 +1,5 @@
+Test bench drives instruments over SCPI, runs test sequences with limits and a printable report, reads TDMS and MDF4 measurement files, analyzes channels, and does machine vision basics on a picture.
+
+In a browser it comes with three simulated instruments (a power supply, a multimeter and an oscilloscope, wired together through a load) that answer the same commands, so you can write and run a whole test with no hardware. In CadCraft Studio the same commands go over one plain network connection to a real instrument at a private address you type. A sequence is a list of commands, measurements, calculations and waits; a measurement with limits passes or fails, and the report prints on one sheet. The analysis tab gives statistics, spectra with a window of your choice, filters and arithmetic on channel names. The vision tab finds objects by a threshold, marks edges, measures a distance along a line and finds a part of the picture again, on a file or the camera.
+
+It is a measurement aid, not a calibration or a certificate. The simulated instruments' command sets are generic, not any maker's, and a real instrument has not been tried.

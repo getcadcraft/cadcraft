@@ -556,5 +556,22 @@
   "co.bad.out": "Katrai jaunajai plūsmai vajag jaunu nosaukumu: tam jāsākas ar burtu, jābūt līdz 24 rakstzīmēm garam un modelī vēl nedrīkst jau būt.",
   "co.bad.ports": "Ievadiet vienu porta nosaukumu katrai plūsmai.",
   "co.bad.param": "Ierakstiet parametrus kā Nosaukums=vērtība, atdalot tos ar semikolu.",
-  "co.added": "Vienība {id} ({prog}) pievienota procesa modelim: ieejā {ins}, izejā {outs}."
+  "co.added": "Vienība {id} ({prog}) pievienota procesa modelim: ieejā {ins}, izejā {outs}.",
+  "live.h.trend": "Tendence",
+  "live.trend.tag": "Signāls",
+  "live.trend.save": "Saglabāt tendenci (CSV)",
+  "live.trend.none": "Vēl nav ko zīmēt. Rādiet rādījumus vai nolasiet ierīces: katrs nolasījums pievieno tendencei.",
+  "live.trend.caption": "{label}: vērtību skaits {n}, diapazons no {min} līdz {max} {unit}.",
+  "live.trend.gap": "Līnijā būs pārtraukumi: slikta kvalitāte vai nav vērtības ilgāk par {s} s.",
+  "live.act.fill": "Aizpildīt karti no rasējuma",
+  "live.fill.done": "Rasējuma signāli pievienoti kartei: {n}. Katram piešķiriet ierīci un adresi.",
+  "live.fill.none": "Visi rasējuma signāli jau ir kartē.",
+  "live.poll.label": "Turpināt nolasīt katras",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Ierīces tiek nolasītas ik pēc {s} s. Noņemiet atzīmi, lai apturētu.",
+  "live.poll.off": "Nolasīšana apturēta.",
+  "live.act.history": "Ielādēt vēsturi (OPC UA)",
+  "live.hist.hours": "stundas atpakaļ",
+  "live.hist.done": "Ielādēto iepriekšējo vērtību skaits no servera: {n}.",
+  "live.hist.none": "Vēstures ielādei nepieciešams CadCraft Studio OPC UA savienojums: tīmekļa lapa nevar sasniegt rūpnīcas serveri."
 }

@@ -2,7 +2,7 @@
 title: អ្វីថ្មីនៅ 0.9 (មុន)
 summary: ហាច់ដែលធ្វើតាមព្រំដែនរបស់វា ក្រុមស្រទាប់ ជាន់ដាក់គ្នា ជញ្ជាំង 2D ឆ្លាតវៃជាមួយទ្វារ និងបង្អួច រចនាប័ទ្មអត្ថបទ និងកម្មវិធីកែសម្រួលអត្ថបទដែលមានទម្រង់ បន្ទាត់បញ្ជាអណ្តែត ចាប់ជាប់ក្រឡាចត្រង្គ ដប់វិធីគូរធ្នូ និងផ្ទាំងឯកសារ។
 keywords: អ្វីថ្មី 0.9, កំណែមុន, អ្វីថ្មី, 0.9, កំណត់ហេតុការបញ្ចេញ, ប្រវត្តិការផ្លាស់ប្ដូរ, hatch, associative hatch, hatchedit, pat file, pattern file, ក្រុមស្រទាប់, laygroup, ជាន់, ជាន់ដាក់គ្នា, floorlayers, ជញ្ជាំងឆ្លាតវៃ, wall, door, window, ឧបករណ៍ជញ្ជាំង, រចនាប័ទ្មអត្ថបទ, style, mtext editor, កថាខណ្ឌ, ការធ្វើទម្រង់, បន្ទាត់បញ្ជាអណ្តែត, command line, top area, compact, ចាប់ជាប់ក្រឡាចត្រង្គ, grid snap, f9, arc, ផ្ទាំងឯកសារ, check out, ទំហំដែកអង់គ្លេស, draw.io, អក្សរថៃ, dxf r12, អ្វីថ្មី, កំណត់ហេតុ, 0.8, 0.8.1, កំណែ, លក្ខណៈថ្មី, autocomplete, ghost, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, draft without sight, screen reader, limits, bearings, aunits, shx, diagram, ole, history, compare, in words, properties, ហ្វីត និងអ៊ីញ្ច, stretch, languages, input devices, problems, live, assistants
-from: 3451e64c
+from: 1c6e477a
 ---
 
 នេះជាអ្វីដែលបានផ្លាស់ប្ដូរនៅ CadCraft 0.9 បើប្រៀបធៀបជាមួយ 0.8.1។ CadCraft គឺជាកម្មវិធីគូរ 2D និង 3D នៃ CadCraft Studio 0.9 និងកម្មវិធីទាំងប្រាំបីរបស់វា។ 0.9 បញ្ចប់ការគូរប្លង់ បន្ថែមរចនាប័ទ្មអត្ថបទ និងកម្មវិធីកែសម្រួលអត្ថបទពិត ហើយផ្ដល់កន្លែងច្រើនជាងនៅលើអេក្រង់។

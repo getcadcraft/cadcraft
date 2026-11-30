@@ -25,7 +25,8 @@ import { unescapeText } from './dxf-decode.js';
 import { cleanScales } from './scales.js';
 import { standardSt } from './dimstyles.js';
 import { oleParts } from './ole.js';
-import { keptFromDxf, SOLID_TYPES } from './acis-cad.js';   // 0.7 D7.25: other programs' 3D solids, kept
+import { keptFromDxf, SOLID_TYPES, solidsSaved } from './acis-cad.js';
+import { SURFACE_TYPES, loadReader } from './acis-plan.js';   // 0.7 D7.25: other programs' 3D solids, kept
 import { fromFile as splineFromFile, polyline as splinePolyline, valid as splineValid } from './spline.js';
 import { hasFormatting, plainOf } from './mtext.js';
 import { underlayParts } from './pdfmodel.js';   // PDF underlays (0.7 D7.24)
@@ -38,6 +39,9 @@ import { t } from './i18n.js';
 import { fromDxfGroups, gradFields } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { clipFromXdata } from './vpclip.js';   // ORS.16: clipped viewports
 import { readDxfModel } from './dxf-model.js';
+import { sortOrderOf, sortTableFromDxf } from './sortents.js';   // ORS.4: another program's saved draw order
+import { viewStateFromRecords, sheetViewItems } from './viewstate.js';   // ORS2.13
+import { scanKeep } from './dxf-keep.js';   // ORS3.4: what the file holds that CadCraft does not model, kept for Save
 import { patternOf } from './linetypes.js';
 import { isXrefRoot } from './xref.js';
 import { extrasFrom, EXTRA_TYPES, maskOf } from './dwg-import.js';
@@ -54,8 +58,10 @@ import { attdef, resolveAttribs, worldAttribs } from './attrs.js';
 import { nearestAci } from './doc.js';
 import { dimGeometry, dimTextPoint, dimLinePoints, angularFromLines, DIM_DEFAULTS } from './dims.js';
 import { matchPaper } from './sheets.js';
+import { rawFromDxf, setupsFromFile } from './pagesetup.js';   // 0.12 ORS3.1: the plot settings other programs wrote
 import { forFile3d, read3dText, read3dView, isM3dBlock, M3D_BLOCK, split3d } from './model3d.js';
 import { vportRecords, vportsFrom } from './dwg-vports.js';
+import { itemsOutDxf } from './xdata.js';   // ORS2.11
 import { trFrom, trWord, propsFromXdata, propsXdata, stFromCodes, stFromVars, ccDimFrom, dstyleItems, ccDimItems, r12DimstyleItems } from './dwg-props.js';
 import { dimFromCodes, dimxApply, dimxItems, dimR12, moreUsable } from './dims-file.js';   // ORS.6: ordinate, arc length and jogged dimensions; a dimension's extras
 import { pictureRefs } from './pictures.js';
@@ -90,7 +96,7 @@ export function readDxf(text) {
     pairs.push([code, ln]);
     if (code === 0) {
       if (ln === 'MULTILEADER' || ln === 'IMAGE' || ln === 'WIPEOUT') hasExtras = true;
-      else if (ln === '3DSOLID' || ln === 'REGION' || ln === 'BODY') hasSolids = true;
+      else if (ln === '3DSOLID' || ln === 'REGION' || ln === 'BODY' || ln === 'POLYLINE' || SURFACE_TYPES.has(ln)) hasSolids = true;   // POLYLINE: a mesh is one (sg-2323)
     }
     pend = null;
   }
@@ -99,9 +105,12 @@ export function readDxf(text) {
   const header = {};
   const dimStyles = new Map();            // name (upper case) → style
   const blockRecords = new Map();         // handle → block name (R2000+)
+  let ownFile = false;   // CadCraft wrote it (APPID CADCRAFT)
   const styleHandles = new Map();         // STYLE handle → name (a DIMSTYLE's text style, 340)
   const layoutObjs = [];                  // LAYOUT objects (R2000+)
+  const namedPlot = [];                  // PLOTSETTINGS objects: named page setups (0.12 ORS3.1)
   const paperBlocks = new Map();          // *Paper_SpaceN → raw entity list
+  const sortObjs = [];                    // ORS.4: SORTENTSTABLE objects (sortents.js)
   const pdfDefsH = new Map();             // PDFDEFINITION handle → { file, page }
   const scalesIn = [];                    // SCALE objects (ACAD_SCALELIST, 0.7 D7.19)
   let paperRaw = [];                      // ENTITIES with 67 = 1 (the active layout)
@@ -128,6 +137,14 @@ export function readDxf(text) {
     } else if (c === 0 && v.trim() === 'EOF') break;
     else i++;
   }
+  if (sortObjs.length) {   // ORS.4: draw in the file's saved order (CadCraft keeps the order of the objects, so it only has to sort them once)
+    const sortOrd = sortOrderOf(sortObjs), recOf = new Map([...blockRecords].map(([h, n]) => [String(n).toUpperCase(), h]));
+    const inPlace = (name, list) => { if (!list) return; const r = sortOrd(recOf.get(String(name).toUpperCase()), list); if (r !== list) for (let k = 0; k < r.length; k++) list[k] = r[k]; };
+    inPlace('*MODEL_SPACE', out.entities); inPlace('*PAPER_SPACE', paperRaw);
+    for (const [n, l] of paperBlocks) inPlace(n, l);
+    for (const b of out.blocks) inPlace(b.name, b.entities);
+    if (sortOrd.moved) out.report.notes.push(t('dwg.read.draworder', { n: sortOrd.moved }));
+  }
   applyFileGroups([...out.entities, ...(paperRaw || [])], groupObjs, dictByH);   // ORS.8: members named by handle get their groups
   {
     // every $DIM… header variable CadCraft has a key for (dwg-props.js), on top of the ones read above
@@ -152,12 +169,17 @@ export function readDxf(text) {
   resolveOle();
   { const sc = cleanScales(scalesIn); if (sc.length) out.meta.scales = sc; }
   buildLayouts();
+  {   // ORS3.4: entities, objects, classes, records and variables CadCraft does not model, kept for Save as DXF
+    const lay = new Map(layoutObjs.map((l) => [(blockRecords.get(l.record) || '').toUpperCase(), l.name]));
+    const keep = scanKeep(pairs, { handled: (t) => !!DXF_ENTITY[t], skipTypes: new Set([...EXTRA_TYPES, ...SOLID_TYPES]), layoutOfBlock: (u) => lay.get(u) || (u === '*PAPER_SPACE' && out.layouts[0]?.name) || null });
+    if (keep) out.meta.dxfKeep = keep;
+  }
   if (geoOwn || geodata) {
     const g = readGeo({ payload: geoOwn, geodata: geodata?.fields, units: out.meta.units || '' });
     if (g.geo) out.geo = g.geo;
     if (g.why) out.report.notes.push(t('geo.read.' + g.why, { name: g.label || '?' }));
   }
-  if (out._vports) { const v = vportsFrom(out._vports); const tw = out._vports[0]?.tw; delete out._vports; if (v) out.vports = v; else if (Number.isFinite(tw) && Math.abs(tw) > 1e-12) out.viewTwist = tw; }
+  if (out._vports) { { const vs = viewStateFromRecords(out._vports); if (vs) out.viewState = vs; } const v = vportsFrom(out._vports); const tw = out._vports[0]?.tw; delete out._vports; if (v) out.vports = v; else if (Number.isFinite(tw) && Math.abs(tw) > 1e-12) out.viewTwist = tw; }
   if (header.$UCSORG && header.$UCSXDIR) {   // the current UCS (DR.8)
     const x = +header.$UCSXDIR[10] || 0, y = +header.$UCSXDIR[20] || 0, ox = +header.$UCSORG[10] || 0, oy = +header.$UCSORG[20] || 0;
     if ((x || y) && (ox || oy || Math.abs(Math.atan2(y, x)) > 1e-12)) (out.ucs ||= { current: null, named: [] }).current = { x: ox, y: oy, ang: Math.atan2(y, x) };
@@ -165,14 +187,36 @@ export function readDxf(text) {
   // 0.4 C6: multileaders, pictures and wipeouts come through the drawing model the DWG import uses (dxf-model.js)
   if (hasExtras) mergeExtras();
   if (out.report.xrefs) out.report.notes.push(t('dwg.read.xrefs', { n: out.report.xrefs }));
-  if (hasSolids) {   // other programs' 3D solids (0.7 D7.25, acis-cad.js): kept for the 3D tab and Save
+  if (hasSolids) {   // other programs' 3D solids (0.7 D7.25, acis-cad.js): kept for the 3D tab and Save; sg-2323: drawn on the plan too (acis-plan.js)
     const s = keptFromDxf(pairs);
+    let shown = 0, onBlocks = 0;
     if (s.kept.length) {
       out.solids = s.kept;
-      for (const k of SOLID_TYPES) { const n = s.kept.filter((x) => x.type === k).length; if (out.report.skipped[k]) { out.report.skipped[k] -= n; if (out.report.skipped[k] <= 0) delete out.report.skipped[k]; } }
-      out.report.notes.push(t('ccacis.app.kept', { n: s.kept.length }));
+      for (const k of [...SOLID_TYPES, ...SURFACE_TYPES]) { const n = s.kept.filter((x) => x.type === k).length; if (n && out.report.skipped[k]) { out.report.skipped[k] -= n; if (out.report.skipped[k] <= 0) delete out.report.skipped[k]; } }
+      const meshes = s.kept.filter((x) => x.mesh).length;
+      if (meshes && out.report.skipped['POLYLINE (mesh)']) { out.report.skipped['POLYLINE (mesh)'] -= meshes; if (out.report.skipped['POLYLINE (mesh)'] <= 0) delete out.report.skipped['POLYLINE (mesh)']; }
+      const acisN = s.kept.filter((x) => x.acis && !x.planOnly).length;
+      if (acisN) out.report.notes.push(t('ccacis.app.kept', { n: acisN }));
+      shown += s.kept.length;
     }
-    if (s.inBlocks) out.report.notes.push(t('ccacis.app.blocks', { n: s.inBlocks }));
+    for (const [name, list] of s.blocks) {   // inside blocks: kept on the block, drawn wherever it is placed
+      const b = out.blocks.find((x) => x.name === name) || out.blocks.find((x) => x.name.toUpperCase() === name.toUpperCase());
+      if (!b) continue;
+      b.solids = list; onBlocks += list.length;
+      for (const k of list) { const key = k.mesh ? 'POLYLINE (mesh)' : k.type; if (out.report.skipped[key]) { out.report.skipped[key]--; if (out.report.skipped[key] <= 0) delete out.report.skipped[key]; } }
+    }
+    shown += onBlocks;
+    if (shown) { out.report.notes.push(t('ccacis.app.plan', { n: shown })); loadReader(); }
+    if (onBlocks) out.report.notes.push(t('ccacis.app.blocks', { n: onBlocks }));
+  }
+  {   // the current dimension style ($DIMSTYLE, sg-2173; the same rule as dwg-import.js): another program's header holds its settings
+    // with what was changed since; CadCraft's own file keeps them in the style's record (its DXF 2000 header has no dimension variables)
+    const want = decodeText(String(header.$DIMSTYLE?.[2] || '')).toUpperCase();
+    const cur = want && want !== 'STANDARD' ? (out.dimStyles || []).find(([n]) => decodeText(String(n)).toUpperCase() === want) : null;
+    const std = dimStyles.get('STANDARD');
+    if (cur) { out.dimStyleName = cur[0]; if (std) out.dimStyles.push(['Standard', { ...std }]); }
+    const own = ownFile && (cur ? cur[1] : std);
+    if (own) out.dimStyle = { ...own };
   }
   split3d(out);   // 3DFACEs → out.faces3d (the 3D tab), never 2D objects
   return out;
@@ -203,6 +247,7 @@ export function readDxf(text) {
         else if (varName === '$DWGCODEPAGE' && c === 3) dxfCodepage = v.trim();
         else if (varName === '$INSUNITS' && c === 70) out.meta.units = UNITS[+v] || '';
         else if (varName === '$LTSCALE' && c === 40 && parseFloat(v) > 0 && parseFloat(v) !== 1) out.meta.ltscale = parseFloat(v);
+        else if (varName === '$FILLMODE' && c === 70 && +v === 0) out.meta.fillmode = 0;   // ORS2.6: fills off (fillmode.js)
         else if (varName === '$AUNITS' && c === 70 && [1, 2, 3, 4].includes(+v)) out.meta.aunits = +v;   // the angle format (units.js AUNITS, 0.8 SU.932)
         else if (varName === '$LUNITS' && c === 70 && +v >= 1 && +v <= 5 && +v !== 2) out.meta.lunits = +v;   // the length format (units.js codes)
         else if (HEADER_DIMVARS[varName]) out.dimStyle[HEADER_DIMVARS[varName]] = parseFloat(v);
@@ -229,6 +274,12 @@ export function readDxf(text) {
           out.layers.push({ name, color: tc !== undefined ? trueColor(tc) : (Math.abs(col) || 7), on: col >= 0, frozen: !!(flags & 1), locked: !!(flags & 4), ...(flags & 2 ? { newVpFrozen: true } : {}), plot: val(g, 290) !== '0',
             linetype: val(g, 6) || 'Continuous', lineweight: lw >= 0 && lw <= 211 ? lw / 100 : -3 });
         }
+      } else if (t === 'APPID') {   // ORS2.11: registered applications (REGAPP)
+        i++;
+        const g = group();
+        const an = val(g, 2);
+        if (an && /^cadcraft$/i.test(an.trim())) ownFile = true;
+        if (an && !/^(acad|cadcraft)$/i.test(an.trim())) (out.meta.regapps ||= []).push(an.trim());
       } else if (t === 'DIMSTYLE') {
         i++;
         const g = group();
@@ -269,8 +320,9 @@ export function readDxf(text) {
         i++;
         const g = group();
         if (/^\*active$/i.test(val(g, 2) || '')) {
-          const sheet = (xdata(g).CADCRAFT || []).map((x) => decodeText(String(x[1]))).find((x) => x.startsWith('PANESHEET:'));
-          (out._vports ||= []).push({ x0: num(g, 10), y0: num(g, 20), x1: num(g, 11), y1: num(g, 21), cx: num(g, 12), cy: num(g, 22), h: num(g, 40), tw: rad(num(g, 51)), ...(sheet ? { sheet: sheet.slice(10) } : {}) });
+          const cc = (xdata(g).CADCRAFT || []).map((x) => decodeText(String(x[1])));
+          const sheet = cc.find((x) => x.startsWith('PANESHEET:'));
+          (out._vports ||= []).push({ x0: num(g, 10), y0: num(g, 20), x1: num(g, 11), y1: num(g, 21), cx: num(g, 12), cy: num(g, 22), h: num(g, 40), tw: rad(num(g, 51)), sheetStrings: cc, ...(sheet ? { sheet: sheet.slice(10) } : {}) });   // ORS2.13: sheetStrings = the sheets' views
         }
       } else if (t === 'UCS') {   // named UCSs (DR.8): origin 10/20, X axis 11/21
         i++;
@@ -320,7 +372,8 @@ export function readDxf(text) {
         if (flags & 4) { out.blocks.push({ name, base, entities: [], xref: { path: val(g, 1) || name, loaded: false } }); out.report.xrefs = (out.report.xrefs || 0) + 1; continue; }   // a linked drawing (xref.js)
         const lay = /^CCLAYOUT_\d+$/i.test(name) && layoutFromBlock(ents);
         if (lay) { out.layouts.push(lay); continue; }
-        out.blocks.push({ name, base, entities: ents, ...(attdefs.length ? { attdefs } : {}) });
+        const cons = ents.filter((e) => e.constr);   // ORS2.9: a block's construction geometry (CadCraft's mark in its extended data) goes apart
+        out.blocks.push({ name, base, entities: cons.length ? ents.filter((e) => !e.constr) : ents, ...(attdefs.length ? { attdefs } : {}), ...(cons.length ? { constr: cons } : {}) });
       } else i++;
     }
     i++;
@@ -339,7 +392,12 @@ export function readDxf(text) {
           min: { x: num(lg, 10), y: num(lg, 20) }, max: { x: num(lg, 11), y: num(lg, 21) },
           paperMm: { w: num(pg, 44), h: num(pg, 45) }, units: parseInt(val(pg, 72) ?? '-1', 10), rot: parseInt(val(pg, 73) ?? '0', 10),
           styleSheet: String(val(pg, 7) || '').trim().slice(0, 64),
+          plot: rawFromDxf((c) => val(pg, c), (v, d = 0) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; }),   // 0.12 ORS3.1
         });
+      } else if (at()[0] === 0 && at()[1].trim() === 'PLOTSETTINGS') {   // a named page setup (0.12 ORS3.1)
+        i++;
+        const g = group();
+        namedPlot.push({ name: val(g, 1) || '', rec: rawFromDxf((c) => val(g, c), (v, d = 0) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; }) });
       } else if (at()[0] === 0 && at()[1].trim() === 'PDFDEFINITION') {   // a PDF underlay's file and page (0.7 D7.24)
         i++;
         const g = group();
@@ -352,6 +410,9 @@ export function readDxf(text) {
         i++;
         const got = fromDxfGroup(group(), decodeText);
         if (got && (!geodata || /^\*model_space$/i.test(blockRecords.get(got.host) || ''))) geodata = got;
+      } else if (at()[0] === 0 && at()[1].trim() === 'SORTENTSTABLE') {   // ORS.4: another program's draw order
+        i++;
+        sortObjs.push(sortTableFromDxf(group()));
       } else if (at()[0] === 0 && at()[1].trim() === 'GROUP') {   // ORS.8: a named object group
         i++;
         groupObjs.push(fileGroupFromDxf(group(), decodeText));
@@ -406,9 +467,10 @@ export function readDxf(text) {
       taken.add(name);
       const data = new Uint8Array(e.hex.length / 2);
       for (let i = 0; i < data.length; i++) data[i] = parseInt(e.hex.slice(2 * i, 2 * i + 2), 16);
-      const { block, insert, picture } = oleParts({ p1: e.p1, p2: e.p2, kind: e.kind, tile: e.tile, title: e.title, data }, name);
+      const { block, insert, picture, pictures } = oleParts({ p1: e.p1, p2: e.p2, kind: e.kind, tile: e.tile, title: e.title, data }, name);
       out.blocks.push(block);
       if (picture) (out.pictures ||= []).push(picture);
+      for (const pc of pictures || []) (out.pictures ||= []).push(pc);   // FX.613: bitmaps inside a drawn metafile
       const { layer, color } = e;
       list[k] = { ...insert, layer, color };
       out.report.oles = (out.report.oles || 0) + 1;
@@ -509,6 +571,10 @@ export function readDxf(text) {
       out.layouts.push(fromList('Layout1', paperRaw, lim && lim.max.x > lim.min.x ? lim : null, guessUnit()));
     }
     pushAll(out.layouts, own);
+    {   // 0.12 ORS3.1: each sheet's plot settings and the named ones become page setups (CadCraft's own record, when the file has it, wins)
+      const pf = setupsFromFile(layoutObjs.map((l) => ({ name: l.name, rec: l.plot })), namedPlot, { doc: { meta: out.meta } });
+      if (pf.setups.length && !out.plotStyles?.pageSetups) out.plotStyles = { tables: [], model: '', ...(out.plotStyles || {}), pageSetups: { setups: pf.setups, papers: [], model: pf.model }, layoutSetups: pf.layoutSetups };
+    }
     if (out.layouts.length) out.report.layouts = out.layouts.length;
     if (out.views) out.views = out.views.filter((v) => !v.paper || out.layouts.length).map(({ paper, ...v }) => (paper ? { ...v, layout: out.layouts[0].name } : v));
     // AutoCAD never plots DEFPOINTS; CadCraft's own R12 files list their no-plot layers
@@ -592,7 +658,7 @@ function xdata(g) {
   const x = {};
   let app = null;
   for (const [c, v] of g) {
-    if (c === 1001) { app = v.trim().toUpperCase(); x[app] = []; } else if (app && c >= 1000) x[app].push([c, v.trim()]);
+    if (c === 1001) { app = v.trim().toUpperCase(); x[app] = []; } else if (app && c >= 1000) x[app].push([c, (c === 1000 || c === 1003) && !/^(CADCRAFT|ACAD|PE_URL)/.test(app) ? decodeText(String(v).replace(/\r$/, '')) : v.trim()]);   // ORS2.11: another application's text is read as the file wrote it (accents, spaces)
   }
   return x;
 }
@@ -1146,7 +1212,9 @@ export function writeDxf(doc) {
   w(9, '$DWGCODEPAGE'); w(3, 'ANSI_1252');
   w(9, '$INSBASE'); w(10, '0.0'); w(20, '0.0'); w(30, '0.0');
   w(9, '$TEXTSIZE'); w(40, f(doc.current.textHeight));
+  if (doc.current.dimstyle && !/^standard$/i.test(doc.current.dimstyle)) { w(9, '$DIMSTYLE'); w(2, r12Name(doc.current.dimstyle)); }   // the current dimension style (sg-2173)
   if (doc.meta.ltscale > 0 && doc.meta.ltscale !== 1) { w(9, '$LTSCALE'); w(40, f(doc.meta.ltscale)); }
+  if (doc.meta.fillmode === 0) { w(9, '$FILLMODE'); w(70, 0); }   // ORS2.6 (fillmode.js): fills off
   if (unitCode(doc.meta.units)) { w(9, '$INSUNITS'); w(70, unitCode(doc.meta.units)); }
   if (doc.ucs) {   // the current UCS (DR.8)
     const a = doc.ucs.ang || 0;
@@ -1171,11 +1239,11 @@ export function writeDxf(doc) {
   // TABLES
   w(0, 'SECTION'); w(2, 'TABLES');
   // the split screen (doc.vports, dwg-vports.js): one *ACTIVE per pane, the current one first; one pane writes no table
-  if (doc.vports || doc.viewTwist) {   // (one pane with a turned view too, DR.8)
+  if (doc.vports || doc.viewTwist || doc.viewState) {   // (one pane with a turned view too, DR.8; ORS2.13: and the view on screen)
     const b = emptyBounds();
     for (const e of doc.model.values()) { const eb = entityBounds(e, doc.blocks); if (validBounds(eb)) { b.minX = Math.min(b.minX, eb.minX); b.minY = Math.min(b.minY, eb.minY); b.maxX = Math.max(b.maxX, eb.maxX); b.maxY = Math.max(b.maxY, eb.maxY); } }
     const fb = validBounds(b) ? { cx: (b.minX + b.maxX) / 2, cy: (b.minY + b.maxY) / 2, h: Math.max(b.maxY - b.minY, (b.maxX - b.minX) / 1.6, 1e-6) * 1.05 } : { cx: 0, cy: 0, h: 10 };
-    const recs = vportRecords(doc.vports, fb, doc.viewTwist);
+    const recs = vportRecords(doc.vports, doc.viewState && doc.viewState.h > 0 ? { cx: doc.viewState.cx, cy: doc.viewState.cy, h: doc.viewState.h } : fb, doc.viewTwist);   // ORS2.13
     w(0, 'TABLE'); w(2, 'VPORT'); w(70, recs.length);
     for (const r of recs) {
       w(0, 'VPORT'); w(2, '*ACTIVE'); w(70, 0);
@@ -1183,7 +1251,7 @@ export function writeDxf(doc) {
       w(13, '0.0'); w(23, '0.0'); w(14, '1.0'); w(24, '1.0'); w(15, '0.0'); w(25, '0.0'); w(16, '0.0'); w(26, '0.0'); w(36, '1.0'); w(17, '0.0'); w(27, '0.0'); w(37, '0.0');
       w(40, f(r.h)); w(41, f(r.aspect)); w(42, '50.0'); w(43, '0.0'); w(44, '0.0'); w(50, '0.0'); w(51, f(deg(r.tw || 0)));
       w(71, 0); w(72, 100); w(73, 1); w(74, 3); w(75, 0); w(76, 0); w(77, 0); w(78, 0);
-      if (r.sheet) { w(1001, 'CADCRAFT'); w(1000, encodeText('PANESHEET:' + r.sheet.slice(0, 245))); }
+      { const sv = r === recs[0] ? sheetViewItems(doc.viewState) : []; if (r.sheet || sv.length) { w(1001, 'CADCRAFT'); if (r.sheet) w(1000, encodeText('PANESHEET:' + r.sheet.slice(0, 245))); for (const s of sv) w(1000, encodeText(s.slice(0, 245))); } }   // ORS2.13: the sheets' views
     }
     w(0, 'ENDTAB');
   }
@@ -1258,6 +1326,7 @@ export function writeDxf(doc) {
     w(0, 'ENDTAB');
   }
   const appNames = new Set(['ACAD', 'CADCRAFT']);
+  for (const a of Array.isArray(doc.meta.regapps) ? doc.meta.regapps : []) if (typeof a === 'string' && a) appNames.add(a.toUpperCase().slice(0, 31));   // ORS2.11
   for (const e of everything) for (const a of Object.keys(propsXdata(e, { r12: true }))) appNames.add(a.toUpperCase());
   w(0, 'TABLE'); w(2, 'APPID'); w(70, appNames.size);
   for (const a of appNames) { w(0, 'APPID'); w(2, a); w(70, 0); }
@@ -1295,7 +1364,7 @@ export function writeDxf(doc) {
     if (!blockNames.has(b.name)) continue;
     const link = isXrefRoot(b) && !b.entities.length ? b.xref.path || b.name : null;
     if (link !== null) note('xrefLink'); else if (isXrefRoot(b)) note('xrefBound');
-    block(blockNames.get(b.name), b.base, b.entities, null, b.attdefs?.map((d, j) => (attdefHidden(b, j) ? { ...d, hidden: true } : d)), link);
+    block(blockNames.get(b.name), b.base, b.constr?.length ? [...b.entities, ...b.constr.map((e) => ({ ...e, constr: true }))] : b.entities, null, b.attdefs?.map((d, j) => (attdefHidden(b, j) ? { ...d, hidden: true } : d)), link);   // ORS2.9: a block's construction geometry follows its objects, marked
   }
   for (const d of dimBlocks) block(d.name, { x: 0, y: 0 }, d.entities);
   if (pf) block(PARAM_BLOCK, { x: 0, y: 0 }, [], () => {
@@ -1352,7 +1421,7 @@ export function writeDxf(doc) {
   w(0, 'EOF');
 
   if (report.counts.renamed) report.notes.push(t('dxf.save.renamed', { n: report.counts.renamed }));
-  if (doc.solids?.length) report.notes.push(t('ccacis.app.dxf', { n: doc.solids.length }));   // 0.7 D7.25: R12 has no 3D solids
+  if (solidsSaved(doc)) report.notes.push(t('ccacis.app.dxf', { n: solidsSaved(doc) }));   // 0.7 D7.25: R12 has no 3D solids
   if (report.counts.infinite) report.notes.push(t('dxf.save.infinite', { n: report.counts.infinite }));
   { const n = [...doc.model.values(), ...doc.layouts.flatMap((l) => [...l.entities.values()])].filter((e) => e.type === 'insert' && e.clip?.pts?.length >= 3).length; if (n) report.notes.push(t('dxf.save.xclip', { n })); }   // WL.16: R12 has no clips
   { const n = doc.layouts.reduce((k, l) => k + [...l.entities.values()].filter((e) => e.type === 'viewport' && e.lov && Object.keys(e.lov).length).length, 0); if (n) report.notes.push(t('dxf.save.vpovr', { n })); }   // VP.3: DWG only
@@ -1428,7 +1497,7 @@ export function writeDxf(doc) {
     for (const [app, items] of Object.entries(x)) {
       if (app === 'CADCRAFT') continue;
       w(1001, app.toUpperCase());
-      for (const [code, v] of items) w(code, code === 1000 ? encodeText(String(v)) : code === 1040 ? f(+v) : v);
+      for (const [code, v] of (/^CADCRAFT|^ACAD$|^PE_URL$/i.test(app) ? items.map(([c, x]) => [c, c === 1000 ? encodeText(String(x)) : c === 1040 ? f(+x) : x]) : itemsOutDxf(items, (s) => encodeText(s)))) w(code, v);   // ORS2.11: a point is its three groups
     }
     if (typeof e.mat === 'string' && e.mat) note('material');
   }

@@ -76,7 +76,7 @@ export function mountBlocks(ctx) {
       pick = el('select', { className: 'cc-select', 'aria-label': t('bedit.state'), title: t('bedit.state'), dataset: { beState: '' } }, ...be.vis.states.map((st) => el('option', { value: st.name, selected: st.name === be.vis.cur }, st.name)));
       pick.addEventListener('change', async () => { if (engine.busy) { engine.escape(); await engine.done; } switchState(doc, be, pick.value); showBlockEdit(doc.blockEdit); focusCommandLine(); });
     }
-    beBar.replaceChildren(el('span', {}, t('bedit.banner', { name: be.name })), pick, btn(t('bedit.save'), true), btn(t('bedit.discard'), false));
+    beBar.replaceChildren(...[el('span', {}, t('bedit.banner', { name: be.name })), pick, btn(t('bedit.save'), true), btn(t('bedit.discard'), false)].filter(Boolean));   // cmp-integration: no state picker (null) for a block with no visibility states
   }
 
   return { scheduleBlocks, insertBlock, renderBlocks, chooseBlock, beBar, showBlockEdit };

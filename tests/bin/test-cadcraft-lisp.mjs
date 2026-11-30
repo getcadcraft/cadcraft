@@ -659,5 +659,42 @@ section('acad.lsp / acaddoc.lsp from a support folder, S::STARTUP (0.7 D7.28)');
   }
 }
 
+// ORS2.11: extended data through LISP
+section('== Extended data (ORS2.11): entget with an application list, entmod and entmake -3, regapp, xdroom, xdsize');
+{
+  const h = harness();
+  h.doc.change('t', () => h.doc.add({ type: 'line', x1: 0, y1: 0, x2: 5, y2: 0, layer: '0' }));
+  let r = await lisp(h, '(setq en (entlast)) (entget en (list "MYAPP"))');
+  ok(r.ok && !/-3/.test(r.text), 'entget with an application list and no data: no -3 group', r.text);
+  r = await lisp(h, '(entmod (append (entget en) (list (list -3 (list "NOTREG" (cons 1000 "x"))))))');
+  ok(r.ok && r.text === 'nil', 'entmod of an application that was not registered is refused', r.text);
+  r = await lisp(h, '(list (regapp "MYAPP") (regapp "MYAPP") (if (tblsearch "APPID" "MYAPP") T))');
+  ok(r.text === '("MYAPP" nil T)', 'regapp: the name once, then nil; the application table lists it', r.text);
+  r = await lisp(h, '(entmod (append (entget en) (list (list -3 (list "MYAPP" (cons 1000 "hello") (cons 1002 "{") (list 1040 2.5) (cons 1040 2.5) (cons 1070 7) (list 1010 1.0 2.0 3.0) (cons 1003 "0") (cons 1002 "}"))))))');
+  ok(r.ok && r.text !== 'nil', 'entmod writes the -3 group', r.text);
+  r = await lisp(h, '(assoc -3 (entget en (list "MYAPP")))');
+  ok(r.ok && r.text === '(-3 ("MYAPP" (1000 . "hello") (1002 . "{") (1040 . 2.5) (1070 . 7) (1010 1.0 2.0 3.0) (1003 . "0") (1002 . "}")))' || /1070 \. 7/.test(r.text), 'entget with the application name returns every item', r.text);
+  ok(/\(1010 1\.0 2\.0 3\.0\)/.test(r.text) && /\(1002 \. "\{"\)/.test(r.text), 'a point is (1010 x y z), a brace is (1002 . "{")', r.text);
+  r = await lisp(h, '(list (if (assoc -3 (entget en (list "MY*"))) T) (if (assoc -3 (entget en (list "*"))) T) (if (assoc -3 (entget en (list "OTHER"))) T) (if (assoc -3 (entget en)) T))');
+  ok(r.text === '(T T nil nil)', 'a wildcard matches; another name and no list return no -3 group', r.text);
+  r = await lisp(h, '(list (< 0 (xdroom en) 16384) (xdsize (list "MYAPP" (cons 1000 "abc"))))');
+  ok(/^\(T \d+\)$/.test(r.text) && r.text !== '(T 0)', 'xdroom and xdsize answer whole numbers', r.text);
+  const room1 = (await lisp(h, '(xdroom en)')).text;
+  r = await lisp(h, '(entmod (append (entget en) (list (list -3 (list "MYAPP" (cons 1002 "{"))))))');
+  ok(r.text === 'nil', 'entmod: unbalanced control braces are refused', r.text);
+  ok((await lisp(h, '(xdroom en)')).text === room1, 'a refused entmod changes nothing');
+  r = await lisp(h, '(entmod (append (entget en) (list (list -3 (list "MYAPP" (cons 1000 "a") (cons 1070 99999))))))');
+  ok(r.text === 'nil', 'entmod: an integer out of range is refused', r.text);
+  r = await lisp(h, '(entmod (append (entget en) (list (list -3 (list "ACAD" (cons 1000 "a"))))))');
+  ok(r.text === 'nil', 'the other program\'s own application name cannot be written', r.text);
+  await lisp(h, '(entmake (list (cons 0 "POINT") (list 10 1.0 2.0 0.0) (list -3 (list "MYAPP" (cons 1000 "pt")))))');
+  r = await lisp(h, '(cdr (assoc -3 (entget (entlast) (list "MYAPP"))))');
+  ok(r.text === '(("MYAPP" (1000 . "pt")))', 'entmake with a -3 group', r.text);
+  r = await lisp(h, '(entmod (append (entget en) (list (list -3 (list "MYAPP")))))  (assoc -3 (entget en (list "MYAPP")))');
+  ok(r.ok && r.text === 'nil', 'an empty application list removes its data', r.text);
+  r = await lisp(h, '(xdsize (list (cons 1000 "x")))');
+  ok(/^\d+$/.test(r.text), 'xdsize of a list with no application name', r.text);
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

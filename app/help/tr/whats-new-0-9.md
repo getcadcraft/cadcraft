@@ -2,7 +2,7 @@
 title: 0.9'da neler yeni (önceki)
 summary: Sınırını izleyen taralamalar, katman grupları, üst üste katlar, 2B akıllı duvarlar, kapılar ve pencereler, metin stilleri ve biçimlendirilmiş bir paragraf metni düzenleyicisi, yüzen bir komut satırı, ızgara yakalama, bir yayı on farklı biçimde çizme ve Belgeler paneli.
 keywords: yenilikler 0.9, önceki sürüm, yenilikler, 0.9, sürüm notları, değişiklik günlüğü, taralama, ilişkisel taralama, hatchedit, pat dosyası, desen dosyası, katman grupları, laygroup, katlar, üst üste katlar, floorlayers, akıllı duvarlar, duvar, kapı, pencere, duvar araçları, metin stili, stil, mtext düzenleyici, paragraf metni, biçimlendirme, yüzen komut satırı, komut satırı, üst alan, kompakt, ızgara yakalama, grid snap, f9, yay, belgeler paneli, teslim alma, draw.io, dxf r12, yenilikler, değişiklikler, 0.8, 0.8.1, sürüm, yeni özellikler, otomatik tamamlama, hayalet, sketchfix, photosketch, autosheet, details, gridmove, autodim, etiketler, redline, birleştir, git, fossil, access, görmeden çizim, ekran okuyucu, limitler, yön açıları, aunits, shx, diyagram, ole, geçmiş, karşılaştır, sözcüklerle, özellikler, fit ve inç, gerdir, diller, giriş aygıtları, sorunlar, canlı, eklentiler
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Bu, CadCraft 0.8 ile karşılaştırıldığında CadCraft 0.9'da neyin değiştiğidir. CadCraft, CadCraft Studio 0.9'un 2B ve 3B çizim uygulamasıdır ve sekiz uygulamasından biridir. 0.9 plan çiziminin son halini verir, metin stilleri ve gerçek bir metin düzenleyicisi ekler ve ekranda daha fazla yer sağlar.

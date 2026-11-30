@@ -1,6 +1,6 @@
 ---
 title: Pictures in a drawing
-summary: Place a PNG or JPEG picture, clip it to a rectangle or a polygon, show the pictures a DWG uses, and plot them sharp.
+summary: Place a PNG, JPEG, BMP, GIF or TIFF picture, clip it to a rectangle or a polygon, show the pictures a DWG uses, and plot them sharp.
 section: tasks
 order: 87
 keywords: pastearea, parea, copy area, copied area, markupcraft, true size, real size, overlay, ole, ole2frame, embedded object, paste picture, paste screenshot, ctrl+v, clipboard image, screenshot, picture, image, imageattach, iat, image, imageclip, clip, png, jpeg, jpg, logo, photo, raster, imagedef, xref, plot, pdf, resolution
@@ -56,10 +56,16 @@ A drawing with no units takes millimeters, as a PDF underlay does. An overlay ke
 
 ## Show the pictures a DWG uses
 
-A DWG stores only where its pictures were, so CadCraft shows each one as a frame with its file name.
+A DWG stores only where its pictures were on the computer that made it, so CadCraft shows each one as a frame with its file name until it has the file.
+
+When you open such a drawing, CadCraft lists the missing picture files by name and asks for them: {{ui:Choose files}} (several at once) or {{ui:Choose folder}} that holds them (CadCraft looks by file name, also in the folders inside it). {{ui:Not now}} leaves the frames; you can ask again at any time:
 
 1. Type {{cmd:IMAGE}} (or `IM`). The command line lists each picture file and whether it shows.
-2. Pick the files (several at once). A file whose name contains the one the drawing names also counts, because exports often add a project prefix.
+2. Choose `Files` or `Folder`, then pick them. A file whose name contains the one the drawing names also counts, because exports often add a project prefix.
+
+A picture in JPEG 2000, PCX, TGA, MrSID or another format CadCraft does not read stays a frame, and the list says so: save it as PNG or JPEG under the same name and give CadCraft that file. In Studio, a picture file next to the drawing in a folder you have already given Studio is found by itself.
+
+In a PDF, SVG or PNG the pictures print at the place they have on screen. If a picture's file cannot be read as a picture, the PDF says so after it is made.
 
 ## Clip a picture
 
@@ -81,10 +87,10 @@ Pictures go into the PDF as pictures, at their own resolution and under the line
 
 A drawing can hold objects another program made, such as a picture from a paint program or a spreadsheet range (OLE objects). CadCraft doesn't run or edit them, and can't insert new ones. What it does:
 
-- **In a DXF**, an OLE object opens as a frame. If the object saved a picture of itself and that picture is a bitmap, the picture is drawn inside the frame; otherwise the frame carries a label with the object's type, such as "Microsoft Excel Worksheet (OLE)". You can move, copy and erase the frame like a block. {{cmd:SAVEAS}} to DXF 2000 writes it as an OLE object again, with its data unchanged.
-- **In a DWG**, the objects are kept and written back when you save as a DWG, byte for byte, but they are **not shown**: a DWG keeps an object's place inside its own data, and CadCraft doesn't read it yet. The history says how many were kept. Type {{cmd:OLELIST}} to see what they are (type, size, whether each saved a picture) and to put a copy of a picture where you choose: **Place** asks for the number, the lower left corner and the width, and draws a frame with the picture in it. That copy is a frame you can move or erase; the object itself stays in the drawing and is still written back when you save.
+- **On screen and in the PDF**, an OLE object opens as a frame at the place its data gives, in a DXF and in a DWG (also inside a block; AutoCAD 2018 files too). If the object saved a picture of itself, that picture is drawn inside the frame. If the picture is a Windows metafile that draws (what Word, Excel and Visio objects usually save), CadCraft draws it itself: lines, shapes, fills, text and the bitmaps inside it, on screen, in the PDF and in the SVG. Features it cannot draw (clipping, gradients, patterned brushes) are left out and the history says how many. An object with no picture shows a label with its type, such as "Microsoft Excel Worksheet (OLE)". You can move, copy and erase the frame like a block.
+- **Saving** with {{cmd:SAVEAS}} to a DWG or DXF 2000 writes each object back as an OLE object with its data unchanged (the frame's new place is written into it). An object whose data does not say where it sits is kept as it is and is not shown. Type {{cmd:OLELIST}} to see what the objects are (type, size, whether each saved a picture) and to put a copy of a picture where you choose: **Place** asks for the number, the lower left corner and the width, and draws a frame with the picture in it. That copy is a frame you can move or erase; the object itself stays in the drawing and is still written back when you save.
 - An object that came from a DXF is saved in a DWG as its frame and label only; the history says so. Save as DXF 2000 to keep the object itself.
-- Pictures that are metafiles (what many programs save) are not drawn: the frame and label show instead.
+- A metafile that holds only one bitmap shows that bitmap. A metafile that cannot be read at all, or draws nothing CadCraft can show, leaves the frame and label.
 
 ## Common mistakes
 

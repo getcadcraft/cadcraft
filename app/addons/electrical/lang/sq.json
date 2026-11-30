@@ -410,5 +410,16 @@
   "pv.bad.empty": "Ajo skemë njëlinjëshe fotovoltaike nuk ka pjesë.",
   "pv.title": "Skema njëlinjëshe fotovoltaike",
   "pv.note": "Faktorë shembull dhe tabela telash, të vendosura në BimCraft nga personi që e bëri këtë. Nuk është deklaratë përputhshmërie: konsultohu me një inxhinier të kualifikuar dhe me kodin në fuqi.",
-  "pv.done": "Skema njëlinjëshe fotovoltaike u vendos në një fletë të re: {n} pjesë, {w} tela. Ekzekuto ELTAG për të numëruar pjesët që dëshiron të numërohen."
+  "pv.done": "Skema njëlinjëshe fotovoltaike u vendos në një fletë të re: {n} pjesë, {w} tela. Ekzekuto ELTAG për të numëruar pjesët që dëshiron të numërohen.",
+  "cmd.eloneline.help": "Një diagram njëvijësh nga skema: çdo pajisje fuqie një herë, përçuesit paralelë si një vijë me numrin e tyre, në një fletë të re (ELOL)",
+  "ui.oneline": "Diagram njëvijësh",
+  "oneline.title": "Diagram njëvijësh",
+  "oneline.note": "Bëhet nga skema; nuk ndjek ndryshimet e mëvonshme. Mjet vizatimi, jo miratim: inxhinieri i regjistruar e kontrollon.",
+  "oneline.supply": "Furnizim",
+  "oneline.control": "Kontroll",
+  "oneline.none": "Skema nuk ka ende pajisje fuqie (ndërprerës, siguresa, kontaktorë kryesorë, motorë, transformatorë), prandaj nuk ka çfarë të shfaqet në një diagram njëvijësh.",
+  "oneline.done": "Diagram njëvijësh në fletën {sheet}: {devices} pajisje, {links} linja, {buses} shina, {supplies} furnizime hyrëse.",
+  "export.exchange": "Kuadro, qarqe, kabllo dhe ngarkesa (shkëmbim elektrik, JSON)",
+  "exchange.none": "Vizatimi nuk ka ende asnjë kuadër shpërndarjeje (ELINSTALL, Boards), prandaj nuk ka çfarë të shkëmbehet.",
+  "exchange.applied": "U përditësuan {n} qarqe nga skedari i shkëmbimit ({unknown} qarqe në të nuk janë në këtë vizatim)."
 }

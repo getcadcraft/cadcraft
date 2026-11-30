@@ -26,6 +26,7 @@ import { afterEdit, resolveParametric } from './gcons.js';
 import { Model3D, split3d } from './model3d.js';
 import { cleanSolids } from './acis-cad.js';
 import { cleanPanes } from './panes.js';
+import { cleanViewState } from './viewstate.js';   // ORS2.13
 import { cleanUcs, ucsData, UCS_NAME_RE } from './ucs.js';
 
 import { t } from './i18n.js';
@@ -53,11 +54,13 @@ export class Doc {
   /** (doc, ops) → void, run inside every change before it is recorded (add-ons, docs/ADDONS-SPEC.md §5.4); static, so a
    *  drawing swapped in from another tab (swapContent) keeps them. */
   static editHooks = new Set();
+  static removalSteps = 0;   // ORS.4: a number for each change that removed objects (settleRemovals)
   static fileKeys = true;   // the Settings switch for keys on objects (file-keys.js)
   constructor() {
     this.model = new Map();         // id → entity (insertion order = draw order)
     this.space = this.model;        // the Map being edited: the model or a layout's entities
     this.layouts = [];              // [{ name, paper: {w, h, unit: 'mm'|'in', x0, y0, key?}, entities: Map }]
+    this.viewState = null;          // ORS2.13: the view on screen to save / the one a file was saved at (viewstate.js: { cx, cy, h, sheets? })
     this.vports = null;             // split screen to save (panes.js cleanPanes shape: { layout, fx, fy, active, list: [{ cx, cy, h, sheet? }] }; the VPORT table)
     this.views = [];                // named views [{ name, cx, cy, w, h, layout? }] (NAMEDVIEW; the file's VIEW table)
     this.ucs = null;                // the current UCS { x, y, ang } (ucs.js; null = world) — not an edit: no undo, no unsaved mark (DR.8)
@@ -111,6 +114,9 @@ export class Doc {
 
   get dirty() { return this.version !== this.savedVersion; }
 
+  /** A setting the file keeps changed outside an undo step (the current dimension settings, sg-2173): the drawing needs saving. */
+  touch() { this.version++; this.emit(); }
+
   /**
    * Trade drawings with another Doc (several drawings open, 0.4 part 2 Q.3; doctabs.js): every field moves except the
    * listeners and onNote, so the modules holding this Doc keep working while the drawing in it changes. Emits 'load'.
@@ -149,7 +155,8 @@ export class Doc {
   addLayer(l) {
     const layer = { name: l.name, color: l.color ?? 7, on: l.on ?? true, frozen: !!l.frozen, locked: !!l.locked, plot: l.plot ?? true,
       linetype: typeof l.linetype === 'string' && l.linetype ? l.linetype : 'Continuous', lineweight: Number.isFinite(l.lineweight) ? l.lineweight : -3,
-      ...(l.newVpFrozen ? { newVpFrozen: true } : {}) };   // frozen in new viewports (VP.2: MVIEW freezes it in the viewports it makes)
+      ...(l.newVpFrozen ? { newVpFrozen: true } : {}),   // frozen in new viewports (VP.2: MVIEW freezes it in the viewports it makes)
+      ...(typeof l.pstyle === 'string' && l.pstyle ? { pstyle: l.pstyle.slice(0, 64) } : {}) };   // ORS3.2: the layer's named plot style
     this.layers.set(layer.name, layer);
     return layer;
   }
@@ -232,6 +239,7 @@ export class Doc {
       try { verdict = afterEdit(this, this.pending.ops); } catch (err) { this.rollback(this.pending.ops); this.pending = null; throw err; }
       if (verdict?.refuse) { this.rollback(this.pending.ops); this.pending = null; this.note(verdict.refuse); return result; }
     }
+    if (this.pending.snaps) Doc.settleRemovals(this.pending);   // ORS.4
     const step = this.pending;
     this.pending = null;
     if (step.ops.length) {
@@ -271,8 +279,56 @@ export class Doc {
     this.mustBeInChange();
     const before = map.get(id);
     if (!before) return;
+    const op = { map, id, before, after: null };
+    this.noteRemoval(op);   // ORS.4: where it sat in the draw order, so an undo puts it back there
     map.delete(id);
-    this.pending.ops.push({ map, id, before, after: null });
+    this.pending.ops.push(op);
+  }
+  /** ORS.4: before a removal, keep the space's draw order once for this change (one array, not one per object). */
+  noteRemoval(op) {
+    if (op.map.size < 2) return;
+    const snaps = this.pending.snaps ||= new Map();
+    let s = snaps.get(op.map);
+    if (!s) { s = { keys: [...op.map.keys()], ops: [] }; snaps.set(op.map, s); }
+    s.ops.push(op);
+  }
+  /** ORS.4: when the change ends, each removed object learns the object before it that stays (`prev`, null = first) and its place (`pos`). */
+  static settleRemovals(p) {
+    for (const s of p.snaps.values()) {
+      const gone = new Map(s.ops.map((o) => [o.id, o]));
+      let left = gone.size, lastKept = null;
+      const sid = ++Doc.removalSteps;
+      for (let i = 0; i < s.keys.length && left; i++) {
+        const op = gone.get(s.keys[i]);
+        if (op) { op.prev = lastKept; op.pos = i; op.sid = sid; left--; if (!left && gone.size === 1 && i === s.keys.length - 1) op.tail = true; }
+        else lastKept = s.keys[i];
+      }
+    }
+    p.snaps = null;
+  }
+  /** ORS.4: objects an undo brought back were appended; put each after the object that was before it (same neighbour: the order it had). */
+  placeRestored(back) {
+    const byMap = new Map();
+    for (const op of back) { const l = byMap.get(op.map); if (l) l.push(op); else byMap.set(op.map, [op]); }
+    for (const [map, list] of byMap) {
+      if (list.length === 1 && list[0].tail) continue;   // the last object, appended where it was
+      const seq = [];   // in the order they were put back: a later step's first, inside one step the one that sat last first
+      for (let i = 0; i < list.length;) {
+        let j = i; while (j < list.length && list[j].sid === list[i].sid) j++;
+        seq.push(...list.slice(i, j).sort((a, b) => b.pos - a.pos));
+        i = j;
+      }
+      const back2 = new Set(seq.map((o) => o.id)), kids = new Map();
+      for (const o of seq) { const l = kids.get(o.prev); if (l) l.unshift(o.id); else kids.set(o.prev, [o.id]); }
+      const out = [], seen = new Set();
+      const emit = (k) => { for (const id of kids.get(k) || []) { if (seen.has(id)) continue; seen.add(id); out.push(id); emit(id); } };
+      emit(null);
+      for (const id of map.keys()) { if (back2.has(id)) continue; out.push(id); emit(id); }
+      for (const o of seq) if (!seen.has(o.id)) out.push(o.id);   // its neighbour is gone too: at the end, as before
+      let same = out.length === map.size, i = 0;
+      if (same) for (const id of map.keys()) if (out[i++] !== id) { same = false; break; }
+      if (!same) Doc.applyOrder(map, out);
+    }
   }
   /** Add or replace a block definition ({ name, base, entities }). Inserts follow it. */
   defineBlock(b) {
@@ -280,6 +336,8 @@ export class Doc {
     const before = this.blocks.get(b.name) || null;
     const after = { name: b.name, base: { x: b.base?.x || 0, y: b.base?.y || 0 }, entities: b.entities.map((e) => { const c = { ...e }; delete c.id; return c; }) };
     if (b.attdefs?.length) after.attdefs = b.attdefs.map((d) => ({ ...d }));
+    if (Array.isArray(b.constr) && b.constr.length) after.constr = b.constr.map((e) => { const c = { ...e, constr: true }; delete c.id; return c; });   // ORS2.9: construction geometry kept apart (bconstruct.js)
+    { const so = b.solids ?? before?.solids; if (Array.isArray(so) && so.length) after.solids = so; }   // sg-2323: a redefined block keeps the solids it came with
     if (b.xref && typeof b.xref === 'object') after.xref = { ...b.xref };   // a linked drawing (xref.js, 0.4 C35)
     if (b.dyn && typeof b.dyn === 'object') after.dyn = b.dyn;   // a dynamic block (dyn-blocks.js): saving checks it still lines up
     { const bp = !after.dyn && !after.xref ? cleanBp(b.bp) : null; if (bp) after.bp = bp; }   // 0.10 SU.1804 (blockparams.js)
@@ -367,7 +425,11 @@ export class Doc {
     else if (op.block) { if (v) this.blocks.set(op.block, v); else this.blocks.delete(op.block); }
     else if (v) op.map.set(op.id, v); else op.map.delete(op.id);
   }
-  rollback(ops) { for (let i = ops.length - 1; i >= 0; i--) this.apply(ops[i], false); }
+  rollback(ops) {
+    let back = null;
+    for (let i = ops.length - 1; i >= 0; i--) { const op = ops[i]; this.apply(op, false); if (op.prev !== undefined && op.after === null && op.before) (back ||= []).push(op); }   // ORS.4
+    if (back) this.placeRestored(back);
+  }
 
   /** Undo steps recorded so far — pass to squash() to fold everything after it into one step. */
   mark() { return this.undoStack.length; }
@@ -435,7 +497,7 @@ export class Doc {
    *  (open-ui.js) keep the page busy meanwhile. */
   load(input = {}) { return runNow(this.loadSteps(input)); }
   loadAsync(input = {}, { budget = 40 } = {}) { return runSliced(this.loadSteps(input), { budget }); }
-  *loadSteps({ entities = [], layers = [], blocks = [], layouts = [], meta = {}, dimStyle = null, parametric = null, report = null, views = [], linetypes = [], vports = null, textStyles = null, dimStyles = null, ucs = null, viewTwist = 0, plotStyles = null, geo = null, ole = null, pictures = null, solids = null, laser = null, addons = null } = {}) {
+  *loadSteps({ entities = [], layers = [], blocks = [], layouts = [], meta = {}, dimStyle = null, parametric = null, report = null, views = [], linetypes = [], vports = null, textStyles = null, dimStyles = null, dimStyleName = null, ucs = null, viewTwist = 0, plotStyles = null, geo = null, ole = null, pictures = null, solids = null, laser = null, addons = null } = {}) {
     if (this.liveHook) this.liveHook.replaced();   // another drawing replaces the live one here: the session ends for this window
     this.viewTwist = Number.isFinite(viewTwist) && Math.abs(viewTwist) <= 100 ? viewTwist : 0;
     // the file's UCS (DR.8, cad-files): { current: {x, y, ang} | null, named: [{ name, x, y, ang }] } — checked like any file data
@@ -443,9 +505,10 @@ export class Doc {
     this.ucsPrev = [];
     this.ucsNamed = (Array.isArray(ucs?.named) ? ucs.named : []).map((u) => (u && typeof u.name === 'string' && UCS_NAME_RE.test(u.name) && ucsData(u) ? { name: u.name, ...ucsData(u) } : null)).filter(Boolean).slice(0, 1000);
     const in3d = split3d(arguments[0]);   // 3DFACEs and CadCraft's 3D model (model3d.js) are not 2D objects
+    this.viewState = cleanViewState(arguments[0]?.viewState);   // ORS2.13: the view the file was saved at (cadcraft.js / open-ui.js put it back)
     this.vports = cleanPanes(vports);   // split screen the file was saved with (its VPORT table, panes.js shape); cadcraft.js restores it
     this.model.clear(); this.layers.clear(); this.blocks.clear();
-    this.ole = Array.isArray(ole) ? ole.filter((o) => o && typeof o.data === 'string' && o.data).slice(0, 500).map((o) => ({ layer: String(o.layer || '0'), flags: o.flags | 0, mode: o.mode | 0, data: o.data })) : [];   // kept OLE data (0.7 D7.23)
+    this.ole = Array.isArray(ole) ? ole.filter((o) => o && typeof o.data === 'string' && o.data).slice(0, 500).map((o) => ({ layer: String(o.layer || '0'), flags: o.flags | 0, mode: o.mode | 0, data: o.data, ...(typeof o.block === 'string' ? { block: o.block } : {}), ...(typeof o.layout === 'string' ? { layout: o.layout } : {}) })) : [];   // kept OLE data (0.7 D7.23), with its block or sheet
     this.solids = cleanSolids(solids);   // kept 3D solids (0.7 D7.25)
     if (Array.isArray(pictures)) { if (!(this.pictures instanceof Map)) this.pictures = new Map(); for (const p of pictures) if (p && p.key && p.bytes) this.pictures.set(p.key, p); }   // an object's own preview picture (ole.js)
     this.layouts = [];
@@ -456,7 +519,8 @@ export class Doc {
     this.nextId = 1;
     this.addLayer({ name: '0', color: 7 });
     for (const l of layers) this.addLayer(l);
-    for (const b of blocks) this.blocks.set(b.name, { name: b.name, base: b.base || { x: 0, y: 0 }, entities: b.entities, ...(b.attdefs?.length ? { attdefs: b.attdefs } : {}),
+    for (const b of blocks) this.blocks.set(b.name, { name: b.name, base: b.base || { x: 0, y: 0 }, entities: b.entities, ...(b.attdefs?.length ? { attdefs: b.attdefs } : {}), ...(b.constr?.length ? { constr: b.constr } : {}),   // ORS2.9
+      ...(b.solids?.length ? { solids: cleanSolids(b.solids) } : {}),   // sg-2323: solids / surfaces / meshes in the block (acis-cad.js), drawn in plan through every reference
       ...(b.xref && typeof b.xref === 'object' ? { xref: { path: String(b.xref.path || '').slice(0, 1024) } } : {}),   // a linked drawing a file names (xref.js)
       ...(b.dyn && typeof b.dyn === 'object' ? { dyn: b.dyn } : b.bp && !b.xref && cleanBp(b.bp) ? { bp: cleanBp(b.bp) } : {}) });   // a dynamic block's hidden entities and states (dyn-blocks.js, cad-files 0.5)
     this.dynSrc = arguments[0]?.dynSrc && Array.isArray(arguments[0].dynSrc.objects) ? arguments[0].dynSrc : null;   // the file's dynamic-block objects (dwg-save.js)
@@ -490,13 +554,17 @@ export class Doc {
       const map = new Map();
       yield* fill(map, l.entities || [], 'l' + this.layouts.length + 'f');
       const ps = String(psIn.layouts[l.name] || l.plotStyle || '').trim().replace(/\.ctb$/i, '').slice(0, 64);   // plot style table (0.6 DC.14)
-      this.layouts.push({ name: l.name, paper: { x0: 0, y0: 0, ...l.paper }, entities: map, ...(ps ? { plotStyle: ps } : {}) });
+      const psu = psIn.layoutSetups[l.name] || (typeof l.pageSetup === 'string' ? l.pageSetup : '');   // ORS3.1: the sheet's current page setup
+      this.layouts.push({ name: l.name, paper: { x0: 0, y0: 0, ...l.paper }, entities: map, ...(ps ? { plotStyle: ps } : {}), ...(psu ? { pageSetup: psu } : {}) });
     }
     this.views = (Array.isArray(views) ? views : []).filter((v) => v && typeof v.name === 'string' && v.name && [v.cx, v.cy, v.w, v.h].every(Number.isFinite) && v.w > 0 && v.h > 0)
       .map((v) => ({ name: v.name.slice(0, 255), cx: v.cx, cy: v.cy, w: v.w, h: v.h, ...(typeof v.layout === 'string' ? { layout: v.layout } : {}) }));
     this.meta = { name: 'Drawing1', units: '', source: '', version: '', ...meta };
     delete this.meta.plotStyles;
     if (psIn.tables.length || psIn.model) this.meta.plotStyles = { tables: psIn.tables, model: psIn.model };
+    delete this.meta.pageSetups;
+    if (psIn.pageSetups.setups.length || psIn.pageSetups.papers.length) this.meta.pageSetups = psIn.pageSetups;   // ORS3.1: named page setups, kept with the drawing
+    for (const [ln, sn] of Object.entries(psIn.layerStyles)) { const L = this.layers.get(ln); if (L) L.pstyle = sn; }   // ORS3.2: layers' named plot styles
     delete this.meta.laser;
     const lzIn = keptJob(laser ?? meta.laser);   // the Laser panel's settings kept with the drawing (0.7 SU.772, laser-file.js; untrusted)
     if (lzIn) this.meta.laser = lzIn;
@@ -520,6 +588,8 @@ export class Doc {
     const named = (m) => (m instanceof Map ? [...m] : Array.isArray(m) ? m : []).filter(([n, v]) => typeof n === 'string' && n && n.length <= 255 && v && typeof v === 'object').slice(0, 1000);
     this.textStyles = new Map(named(textStyles).map(([n, v]) => [n, { font: String(v.font || '').slice(0, 255), ...(v.big ? { big: String(v.big).slice(0, 255) } : {}), h: Number.isFinite(v.h) && v.h >= 0 ? v.h : 0, wf: Number.isFinite(v.wf) && v.wf > 0 ? v.wf : 1, obl: Number.isFinite(v.obl) ? v.obl : 0 }]));
     this.dimStyles = new Map(named(dimStyles).map(([n, v]) => [n, Object.fromEntries(Object.entries(v).filter(([, x]) => x === null || ['number', 'string', 'boolean'].includes(typeof x)).filter(([, x]) => typeof x !== 'number' || Number.isFinite(x)))]));
+    // the file's current dimension style ($DIMSTYLE, sg-2173): only a name the file's table holds, else Standard
+    this.current.dimstyle = typeof dimStyleName === 'string' && !/^standard$/i.test(dimStyleName) && this.dimStyles.has(dimStyleName) ? dimStyleName : null;
     this.undoStack.length = 0; this.redoStack.length = 0;
     this.version++;
     this.savedVersion = this.version;

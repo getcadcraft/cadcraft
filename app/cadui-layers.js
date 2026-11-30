@@ -8,6 +8,10 @@ import { aciHex } from './doc.js';
 import { t } from './i18n.js';
 import { grouped, groupsOf, groupSwitch, setGroupOpen, renameGroup, deleteGroup, setLayerGroup } from './layergroups.js';
 import { el } from './ui-util.js';
+import { buildFilterBar } from './layerfilters-ui.js';   // ORS2.2
+import { visibleByFilter } from './layerfilters.js';
+import { buildStatesBar } from './layerstates-ui.js';   // ORS3.8
+import { linetypeNames } from './linetypes.js';
 
 export function mountCadLayers(mc) {
   const { CS, ui, doc, view, print, status, host, ACI_NAMES, scheduleProps, root, toHex6, nearestBasic } = mc;
@@ -39,7 +43,10 @@ export function mountCadLayers(mc) {
     const list = [...doc.layers.values()].sort((a, b) => (a.name === '0' ? -1 : b.name === '0' ? 1 : a.name.localeCompare(b.name, undefined, { numeric: true })));
     const byName = new Map(list.map((l) => [l.name, l]));
     const needle = (ui.layerFilter?.value || '').trim().toLowerCase();
-    const shownNames = list.map((l) => l.name).filter((n) => !needle || n.toLowerCase().includes(needle));
+    if (!CS.lfBar && ui.layerFilter) { CS.lfBar = buildFilterBar({ doc, el, t, print, linetypeNames, onChange: () => renderLayers() }); ui.layerFilter.after(CS.lfBar.el); }   // ORS2.2: saved filters by rule
+    CS.lfBar?.refresh();
+    if (!CS.lsBar && CS.lfBar) { CS.lsBar = buildStatesBar({ doc, el, t, print, manage: (o) => host.layerStates?.(o) }); CS.lfBar.el.after(CS.lsBar.el); }   // ORS3.8: layer states
+    const shownNames = visibleByFilter(doc, list.map((l) => l.name).filter((n) => !needle || n.toLowerCase().includes(needle)));   // ORS2.2
     const rows = [];
     for (const { group, names } of grouped(doc, shownNames)) {
       if (group) {
@@ -58,7 +65,6 @@ export function mountCadLayers(mc) {
         ui.layerGroupPick.value = groupsOf(doc).find((g) => g.layers.includes(doc.current.layer))?.name || '';
       }
     }
-    let groupClick = 0;
     function groupRow(g, names) {
       const members = names.map((n) => byName.get(n));
       const allOff = members.length > 0 && members.every((m) => !m.on), allFrozen = members.length > 0 && members.every((m) => m.frozen), allLocked = members.length > 0 && members.every((m) => m.locked);
@@ -67,7 +73,7 @@ export function mountCadLayers(mc) {
         b.addEventListener('click', () => { groupSwitch(doc, g.name, key, value); renderLayers(); });
         return b;
       };
-      const name = el('button', { type: 'button', className: 'cc-layer-gname', 'aria-expanded': String(g.open), title: g.name, dataset: { layerGroup: g.name }, onClick: (ev) => { clearTimeout(groupClick); if (ev.detail >= 2) return; groupClick = setTimeout(() => { setGroupOpen(doc, g.name, !g.open); renderLayers(); }, ev.detail === 1 ? 260 : 0); } },   // FX.401: a second click (rename) cancels the fold
+      const name = el('button', { type: 'button', className: 'cc-layer-gname', 'aria-expanded': String(g.open), title: g.name, dataset: { layerGroup: g.name }, onClick: (ev) => { if (ev.detail >= 2) return; ui._groupFold = { name: g.name, open: g.open, at: Date.now() }; setGroupOpen(doc, g.name, !g.open); renderLayers(); } },   // cmp-integration: fold at once; a double click (rename) puts the fold back, see the dblclick below
         // i18n-ignore: CSS, selector, class name or search keywords: no words a person reads (words-11)
         el('i', { className: 'bi bi-chevron-' + (g.open ? 'down' : 'right'), 'aria-hidden': 'true' }), el('i', { className: 'bi bi-folder2' + (g.open ? '-open' : ''), 'aria-hidden': 'true' }), ' ', g.name, ' ', el('span', { className: 'cc-muted' }, String(g.layers.filter((n) => doc.layers.has(n)).length)));
       // FX.401 (lab pass 29): double-click or F2 on a group's name renames it (one undo step, layergroups.js renameGroup)
@@ -80,7 +86,7 @@ export function mountCadLayers(mc) {
         name.replaceWith(inp); inp.focus(); inp.select();
       };
       name.title = t('plan2d.group.rename', { name: g.name });
-      name.addEventListener('dblclick', (ev) => { ev.preventDefault(); clearTimeout(groupClick); rename(); });
+      name.addEventListener('dblclick', (ev) => { ev.preventDefault(); const f = ui._groupFold; if (f && f.name === g.name && Date.now() - f.at < 1000) { setGroupOpen(doc, g.name, f.open); ui._groupFold = null; } rename(); });   // cmp-integration: the first click of a double click folded at once; undo that without a redraw
       name.addEventListener('keydown', (ev) => { if (ev.key === 'F2') { ev.preventDefault(); ev.stopPropagation(); rename(); } });
       const del = el('button', { type: 'button', className: 'cc-flag', title: t('plan2d.group.delete'), 'aria-label': t('plan2d.group.delete') + ' ' + g.name, dataset: { groupDelete: g.name } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
       del.addEventListener('click', () => { deleteGroup(doc, g.name); renderLayers(); });

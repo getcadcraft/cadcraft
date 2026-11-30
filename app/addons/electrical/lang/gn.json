@@ -408,5 +408,16 @@
   "pv.bad.empty": "Ese unifilar FV no tiene piezas.",
   "pv.title": "Unifilar FV",
   "pv.note": "Factores de ejemplo y tablas de conductores, configurados en BimCraft por quien lo hizo. No es una declaración de cumplimiento: verifique con un ingeniero matriculado y el código vigente.",
-  "pv.done": "Unifilar FV colocado en una hoja nueva: {n} piezas, {w} conductores. Ejecute ELTAG para numerar las piezas que quiere numeradas."
+  "pv.done": "Unifilar FV colocado en una hoja nueva: {n} piezas, {w} conductores. Ejecute ELTAG para numerar las piezas que quiere numeradas.",
+  "cmd.eloneline.help": "Diagrama unifilar desde el esquema: cada dispositivo de potencia una vez, conductores paralelos como una sola línea con su cantidad, en una hoja nueva (ELOL)",
+  "ui.oneline": "Diagrama unifilar",
+  "oneline.title": "Diagrama unifilar",
+  "oneline.note": "Hecho desde el esquema; no sigue cambios posteriores. Es una ayuda de dibujo, no una aprobación: lo verifica el ingeniero responsable.",
+  "oneline.supply": "Alimentación",
+  "oneline.control": "Control",
+  "oneline.none": "El esquema todavía no tiene dispositivos de potencia (disyuntores, fusibles, contactos principales, motores, transformadores), así que no hay nada para un diagrama unifilar.",
+  "oneline.done": "Diagrama unifilar en la hoja {sheet}: {devices} dispositivos, {links} tramos, {buses} barras colectoras, {supplies} alimentaciones entrantes.",
+  "export.exchange": "Tableros, circuitos, cables y cargas (intercambio eléctrico, JSON)",
+  "exchange.none": "El plano todavía no tiene tablero de distribución (ELINSTALL, Tableros), así que no hay nada para intercambiar.",
+  "exchange.applied": "Se actualizaron {n} circuitos desde el archivo de intercambio ({unknown} circuitos del archivo no están en este plano)."
 }

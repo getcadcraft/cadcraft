@@ -214,7 +214,11 @@ function harness() {
   ok(r.type === 'poly' && r.closed && r.pts.length === 4 && nearPt(r.pts[2], 20, 10), 'RECTANG');
   await type('POL', '6', '0,0', 'I', '10,0');
   const p = doc.all().pop();
-  ok(p.pts.length === 6 && nearPt(p.pts[0], 10, 0), 'POLYGON inscribed');
+  // FX.529 (Imtaar): the bottom side is horizontal whatever way the radius point lies; the point sets the size only
+  ok(p.pts.length === 6 && nearPt(p.pts[0], -5, -5 * Math.sqrt(3)) && nearPt(p.pts[1], 5, -5 * Math.sqrt(3)), 'POLYGON inscribed: radius 10, bottom side level from (-5,-8.66) to (5,-8.66)', p.pts);
+  await type('POL', '5', '0,0', 'C', '3,7');
+  { const q = doc.all().pop(), lo = Math.min(...q.pts.map((v) => v.y)), bottom = q.pts.filter((v) => Math.abs(v.y - lo) < 1e-9);
+    ok(q.pts.length === 5 && bottom.length === 2 && near(lo, -Math.hypot(3, 7)), 'POLYGON circumscribed, a slanted radius point: still a level bottom side at the radius (FX.529)', q.pts); }
   await type('PL', '0,0', '10,0', 'A', '10,10', 'L', '0,10', 'C');
   const pl = doc.all().pop();
   ok(pl.type === 'poly' && pl.closed && pl.pts.length === 4 && near(pl.pts[1].b, 1, 1e-9), 'PLINE with a tangent arc segment (half circle, bulge 1)', JSON.stringify(pl.pts));
@@ -961,7 +965,7 @@ section('Arithmetic wherever a length or number is typed (0.6 DF.3; lencalc.js, 
     host.cursor = { x: 300, y: 300 };
     await type('POLYGON', '4', '300,300', 'I', '15');
     const pg = doc.all()[n0];
-    ok(doc.all().length === n0 + 1 && pg?.pts?.length === 4 && nearPt(pg.pts[0], 315, 300, 1e-9) && nearPt(pg.pts[1], 300, 315, 1e-9), 'POLYGON: a typed radius with the pointer on the centre', pg?.pts);
+    ok(doc.all().length === n0 + 1 && pg?.pts?.length === 4 && nearPt(pg.pts[0], 300 - 15 / Math.SQRT2, 300 - 15 / Math.SQRT2, 1e-9) && nearPt(pg.pts[1], 300 + 15 / Math.SQRT2, 300 - 15 / Math.SQRT2, 1e-9), 'POLYGON: a typed radius with the pointer on the centre (square, level bottom side, FX.529)', pg?.pts);
     doc.undo(); host.cursor = keep;
   }
   await type('C', '0,0', '4+');
@@ -2023,6 +2027,28 @@ section('Polar and object snap tracking (tracking.js)');
   ok(Tk.trackPoint(acq, { x: 20, y: 20 }, { tol: 1 }) === null, 'off every ray: nothing');
   const pa = Tk.trackPoint([{ x: 0, y: 0 }], { x: 35.2, y: 35.6 }, { tol: 1, inc: 45, polarAll: true });
   ok(pa && near(pa.x, pa.y), 'with polar on, acquired points track at the polar angles too');
+}
+{
+  // 0.12 (suggestion #1976): a distance typed while the pointer is on a tracking line runs along it from the acquired point
+  const { doc, type, host } = harness();
+  host.cursor = { x: 30, y: 10 };
+  host.track = { from: { x: 10, y: 10 }, ang: 0 };
+  await type('L', '25');
+  host.track = { from: { x: 35, y: 0 }, ang: Math.PI / 2 };
+  host.cursor = { x: 35, y: 20 };
+  await type('12', '');
+  const ln = doc.all()[0];
+  ok(ln && near(ln.x1, 35) && near(ln.y1, 10) && near(ln.x2, 35) && near(ln.y2, 12), 'LINE: first point 25 along the horizontal tracking line from (10, 10), next point 12 up the vertical from (35, 0)', JSON.stringify(ln));
+  host.track = { from: { x: 0, y: 0 }, ang: Math.PI };
+  host.cursor = { x: -5, y: 0 };
+  await type('C', '8', '3');
+  const c = doc.all().find((e) => e.type === 'circle');
+  ok(c && near(c.cx ?? c.x, -8) && near(c.r, 3), 'CIRCLE: centre 8 along the tracking line; the radius (a distance prompt) is untouched', JSON.stringify(c));
+  host.track = null;
+  host.cursor = { x: 100, y: 0 };
+  await type('L', '0,0', '25', '');
+  const l2 = doc.all().pop();
+  ok(l2 && near(l2.x2, 25) && near(l2.y2, 0), 'with no tracking line, direct distance entry is as before');
 }
 {
   const { doc, type, host } = harness();
@@ -5130,7 +5156,7 @@ section('SPLINE and MULTILEADER kept through Save; wide and dashed polylines dra
 section('Plot to PDF');
 async function pdfCheck(bytes, name) {
   const head = new TextDecoder().decode(bytes.subarray(0, 8));
-  ok(head.startsWith('%PDF-1.4') && new TextDecoder().decode(bytes.subarray(bytes.length - 6)).includes('%%EOF'), name + ': a PDF file');
+  ok(/^%PDF-1\.[45]/.test(head) && new TextDecoder().decode(bytes.subarray(bytes.length - 6)).includes('%%EOF'), name + ': a PDF file');   // ORS3.3: 1.5 when the sheet's layers are PDF layers
   const info = pdfinfo(bytes);
   if (info !== null) ok(/Pages:\s+1/.test(info) && !/Syntax Error|Error/i.test(info), name + ': poppler reads it', info.split('\n').filter((l) => /Pages|Page size|rror/.test(l)).join(' | '));
   return info;
@@ -5606,6 +5632,17 @@ section('Plot to PDF: Chinese, Japanese and Korean text (0.7 D7.16; cjk-sans, lo
   Pl.setPdfCjkFont(null);
 }
 
+section('HATCH offers the hatch library (sg-2172) and TRIM cuts a hatch with a polygon');
+{
+  const HT = await load('hatch-trim.js');
+  const rect = [0, 0, 100, 0, 100, 60, 0, 60];
+  const pg = { type: 'poly', closed: true, pts: [[20, 10], [60, 15], [70, 45], [40, 50], [15, 35]].map(([x, y]) => ({ x, y, b: 0 })) };
+  const hole = HT.trimHatchLoops([rect], [pg], { x: 40, y: 30 }), keep = HT.trimHatchLoops([rect], [pg], { x: 5, y: 5 });
+  ok(Math.abs(HT.loopsArea(hole.loops || []) - 4425) < 1e-6 && Math.abs(HT.loopsArea(keep.loops || []) - 1575) < 1e-6, 'a polygon inside a hatch: pick inside cuts a hole (4425), pick outside keeps the polygon (1575)', JSON.stringify([hole.error, keep.error]));
+  const src = fs.readFileSync(path.join(APP, 'commands.js'), 'utf8');
+  ok(/c\.host\.hatchLibrary \? \[\{ key: 'LB'/.test(src) && /p\.option === 'LB'/.test(src) && !!EN('hatchlib.opt'), 'HATCH has the LiBrary option when the page has the hatch library');
+}
+
 section('Plot to PDF: Thai text (FX.3; thai-sans, loaded only when a plot has Thai)');
 {
   const THAI_TTF = path.join(ROOT, 'public_html/assets/vendor/thai-sans/current/NotoSansThai-VF.ttf');
@@ -5622,7 +5659,12 @@ section('Plot to PDF: Thai text (FX.3; thai-sans, loaded only when a plot has Th
   const all = Object.values(lines);
   const { bytes, report } = await plotOf(all);
   ok(loads === 1 && /^[A-Z]{6}\+NotoSansThai$/.test(report.font) && !report.fontError, 'Thai text: the Thai font embedded', JSON.stringify(report));
-  ok(report.missing === 1, 'only the characters the Thai font lacks print "?" and are counted (the ± stays: 1)', JSON.stringify(report));
+  ok(report.missing === 0, 'sg-2172: a letter the Thai font lacks (±) is taken from Liberation Sans: nothing prints as "?"', JSON.stringify(report));
+  {
+    const sym = await plotOf(['ผัง ±0.05 m² m³']);
+    const t2 = pdftotext(sym.bytes);
+    ok(sym.report.missing === 0 && (t2 === null || (t2.includes('±0.05') && t2.includes('m²') && t2.includes('m³'))), 'sg-2172: ± ² ³ in a Thai drawing read back from the PDF', JSON.stringify([sym.report, t2]));
+  }
   const noSign = await plotOf(all.slice(0, 4).concat(['Rozdzielnica ผัง A-02']));
   ok(noSign.report.missing === 0, 'Thai with Latin letters, digits and punctuation: nothing printed as "?"', JSON.stringify(noSign.report));
   const txt = pdftotext(noSign.bytes);
@@ -5691,7 +5733,7 @@ section('Properties › Custom for dynamic block references (0.5 DB.3; propdefs.
     const withVals = [...d.model.values()].filter((e) => e.type === 'insert' && e.dyn?.values?.some((v) => v.kind === 'linear' || v.kind === 'flip'));
     const gs = withVals.flatMap((e) => DG.dynGrips(d, e));
     ok(gs.some((g) => g.shape === 'arrow') || gs.some((g) => g.shape === 'flip') || !withVals.length, 'linear grips as arrows / flip grips where the values put them', JSON.stringify(gs.slice(0, 3)));
-    ok(DG.dynGripActs('dyn:vis') && !DG.dynGripActs(gs[0]?.key || 'dyn:1:p2'), 'only the visibility grip acts today (the rest say so)');
+    ok(DG.dynGripActs('dyn:vis') && DG.dynGripActs('dyn:16:p2') && DG.dynGripActs('dyn:23:flip') && !DG.dynGripActs('dyn:16:other'), 'the visibility, distance, point and flip grips act (0.12 DB.7: bin/test-dyn-eval.mjs); any other says so');   // DB.7
     ok(!plain || DG.dynGrips(d, plain).length === 0, 'a plain block has none');
   } else console.log('  (no sample DWG: skipped)');
 }
@@ -6815,17 +6857,19 @@ section('DIMSTYLE, DIMEDIT, DIMTEDIT (0.7 D7.14; dimstyles.js)');
       const back = importDwg(rdDwg(saveDwg(d, { version: v }).bytes), { versionTag: 'x' });
       const dims = back.entities.filter((e) => e.type === 'dim');
       ok(back.dimStyles.some(([n, st]) => n === 'Arch' && st.txt === 5 && st.asz === 4), 'DWG ' + v + ': the named style is in the DIMSTYLE table', JSON.stringify(back.dimStyles.map((x) => x[0])));
-      ok(back.dimStyle.txt === 2.5, 'DWG ' + v + ': Standard keeps ITS settings (not the current style\'s)', String(back.dimStyle.txt));
+      const std = back.dimStyles.find(([n]) => n === 'Standard')?.[1];
+      ok(std?.txt === 2.5 && back.dimStyleName === 'Arch' && back.dimStyle.txt === 5, 'DWG ' + v + ': Standard keeps ITS settings, and the current style is named ($DIMSTYLE, sg-2173)', JSON.stringify([std?.txt, back.dimStyleName, back.dimStyle.txt]));
       ok(dims.some((e) => e.dimstyle === 'Arch' && near(e.obl ?? 0, Math.PI / 3)) && dims.some((e) => !e.dimstyle), 'DWG ' + v + ': each dimension keeps its style name; the oblique angle comes back', JSON.stringify(dims.map((e) => [e.dimstyle, e.obl])));
     }
     const dx = writeDxf2000(d).text;
     const dback = readDxf(dx);
-    ok(dback.entities.filter((e) => e.type === 'dim').some((e) => near(e.obl ?? 0, Math.PI / 3)) && dback.dimStyle.txt === 2.5, 'DXF 2000: oblique and Standard\'s settings');
+    const stdOf = (x) => x.dimStyles?.find(([n]) => n === 'Standard')?.[1];
+    ok(dback.entities.filter((e) => e.type === 'dim').some((e) => near(e.obl ?? 0, Math.PI / 3)) && stdOf(dback)?.txt === 2.5 && dback.dimStyle.txt === 5, 'DXF 2000: oblique, Standard\'s settings and the current style\'s');
     const r12 = readDxf(writeDxf(d).text);
-    ok(r12.entities.filter((e) => e.type === 'dim').some((e) => near(e.obl ?? 0, Math.PI / 3)) && r12.dimStyle.txt === 2.5, 'DXF R12: oblique and Standard\'s settings');
+    ok(r12.entities.filter((e) => e.type === 'dim').some((e) => near(e.obl ?? 0, Math.PI / 3)) && stdOf(r12)?.txt === 2.5 && r12.dimStyle.txt === 5, 'DXF R12: oblique, Standard\'s settings and the current style\'s');
     // opened again: Standard is current and the file's styles are the drawing\'s
     const d2 = new Doc(); d2.load(importDwg(rdDwg(saveDwg(d, { version: '2018' }).bytes), { versionTag: 'x' }));
-    ok(Ds.currentName(d2) === 'Standard' && Ds.listStyles(d2).map((x) => x.name).join() === 'Standard,Arch' && d2.current.dim.txt === 2.5, 'reopened: Standard is current, Arch is listed with its dimensions counted', JSON.stringify(Ds.listStyles(d2)));
+    ok(Ds.currentName(d2) === 'Arch' && Ds.listStyles(d2).map((x) => x.name).join() === 'Standard,Arch' && d2.current.dim.txt === 5 && Ds.styleOf(d2, 'Standard').txt === 2.5, 'reopened: Arch is still current, both styles are listed with their dimensions counted', JSON.stringify(Ds.listStyles(d2)));
   }
 }
 
@@ -6877,7 +6921,7 @@ section('OLE objects: their picture, or a labelled frame (0.7 D7.23; ole.js)');
     const es = m.blocks.flatMap((b) => b.entities).filter((e) => e.type === 'OLE2FRAME');
     ok(es.length === 2 && Buffer.from(es[0].data, 'base64').equals(orig) && es[1].layer === 'Furn', 'DWG ' + v + ': the OLE data is written back, byte for byte', String(es.length));
     const imp = importDwg(m, { versionTag: 'x' });
-    ok(imp.ole?.length === 2 && imp.report.notes.some((n) => /OLE objects kept/.test(n)) && !imp.report.skipped.OLE2FRAME, 'DWG ' + v + ': read again, they are kept and the report says they are not shown', JSON.stringify(imp.report.skipped));
+    ok(imp.ole?.length === 2 && imp.report.notes.some((n) => /OLE objects are not shown.*kept/.test(n)) && !imp.report.skipped.OLE2FRAME, 'DWG ' + v + ': read again, data with no position in it is kept and the report says it is not shown', JSON.stringify(imp.report.skipped));
   }
   ok(saveDwg(kept, { version: '2018' }).report.notes.some((n) => /OLE objects kept/.test(n)), 'the save report says they were kept');
   function rnd2(n) { const a = new Uint8Array(n); let x = 5; for (let i = 0; i < n; i++) { x = (x * 1103515245 + 12345) >>> 0; a[i] = x >>> 24; } return a; }
@@ -7633,6 +7677,11 @@ section('The command line: dock or float, its lines, COMMANDLINE / TOPAREA (0.9 
   ok(junk.dock === 'bottom' && junk.lines === null && junk.fx === 0.5 && junk.w === 24 && !('extra' in junk), 'junk falls back to the defaults (an unknown dock, 99 lines, text), a tiny width to the least', JSON.stringify(junk));
   ok(Cl.cleanState({ lines: 2.5 }).lines === null && Cl.cleanState({ lines: 12 }).lines === 12 && Cl.cleanState({ lines: -1 }).lines === null, 'lines: whole numbers 0–12 only');
   ok(JSON.stringify(Cl.storedForm(s)) === JSON.stringify({ dock: 'float', lines: 0, fx: 0.25, fy: 1, w: 40.5 }), 'stored form');
+  // 0.12 (suggestion #2169): Docked width — the whole window (the default, stored as nothing) or under the drawing only
+  ok(d.width === 'app' && Cl.cleanState({ width: 'view' }).width === 'view' && Cl.cleanState({ width: 'left' }).width === 'app', 'docked width: app (default) or view; anything else falls back');
+  const wv = Cl.storedForm(Cl.cleanState({ width: 'view' }));
+  ok(wv && wv.width === 'view' && wv.dock === 'bottom' && Cl.cleanState(wv).width === 'view', 'Drawing viewport is stored and read back (so a work environment carries it)', JSON.stringify(wv));
+  ok(!('width' in (Cl.storedForm(s) || {})), 'the full width (default) adds nothing to the stored form');
   ok(Cl.stepLines(null, 'ArrowUp') === 5 && Cl.stepLines(0, 'ArrowDown') === 0 && Cl.stepLines(12, 'ArrowUp') === 12 && Cl.stepLines(3, 'Home') === 0 && Cl.stepLines(3, 'End') === 12 && Cl.stepLines(3, 'x') === 3, 'the height handle\'s keys');
   const h = harness();
   const calls = [];

@@ -410,5 +410,16 @@
   "pv.bad.empty": "Toto FV jednopólové schéma nemá žádné součásti.",
   "pv.title": "FV jednopólové schéma",
   "pv.note": "Příklady součinitelů a tabulek vodičů, nastavené v BimCraftu tím, kdo soubor vytvořil. Není to prohlášení o shodě: ověřte si to u kvalifikovaného inženýra a podle platného předpisu.",
-  "pv.done": "FV jednopólové schéma bylo umístěno na nový list: součástí {n}, vodičů {w}. Příkazem ELTAG očíslujte součásti, které chcete číslovat."
+  "pv.done": "FV jednopólové schéma bylo umístěno na nový list: součástí {n}, vodičů {w}. Příkazem ELTAG očíslujte součásti, které chcete číslovat.",
+  "cmd.eloneline.help": "Jednopólové schéma ze schématu: každé silové zařízení jednou, paralelní vodiče jako jedna čára s jejich počtem, na novém listu (ELOL)",
+  "ui.oneline": "Jednopólové schéma",
+  "oneline.title": "Jednopólové schéma",
+  "oneline.note": "Vytvořeno ze schématu; nesleduje pozdější změny. Pomůcka pro kreslení, ne schválení: kontroluje odpovědný projektant.",
+  "oneline.supply": "Napájení",
+  "oneline.control": "Ovládání",
+  "oneline.none": "Schéma zatím neobsahuje žádná silová zařízení (jističe, pojistky, hlavní stykače, motory, transformátory), takže není co zobrazit v jednopólovém schématu.",
+  "oneline.done": "Jednopólové schéma na listu {sheet}: {devices} zařízení, {links} vedení, {buses} přípojnic, {supplies} přívodů.",
+  "export.exchange": "Rozvaděče, okruhy, kabely a zátěže (výměna elektro, JSON)",
+  "exchange.none": "Výkres zatím neobsahuje žádný rozvaděč (ELINSTALL, Rozvaděče), takže není co vyměnit.",
+  "exchange.applied": "Aktualizováno {n} okruhů z výměnného souboru ({unknown} okruhů v něm není v tomto výkresu)."
 }

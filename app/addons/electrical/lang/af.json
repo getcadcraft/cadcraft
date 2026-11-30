@@ -410,5 +410,16 @@
   "pv.bad.empty": "Daardie PV-enlyndiagram het geen onderdele nie.",
   "pv.title": "PV-enlyndiagram",
   "pv.note": "Voorbeeldfaktore en draadtabelle, in BimCraft gestel deur die persoon wat dit gemaak het. Nie 'n nakomingsverklaring nie: gaan na met 'n gekwalifiseerde ingenieur en die kode wat geld.",
-  "pv.done": "PV-enlyndiagram op 'n nuwe blad geplaas: {n} onderdele, {w} drade. Voer ELTAG uit om die onderdele wat jy wil genommer hê, te nommer."
+  "pv.done": "PV-enlyndiagram op 'n nuwe blad geplaas: {n} onderdele, {w} drade. Voer ELTAG uit om die onderdele wat jy wil genommer hê, te nommer.",
+  "cmd.eloneline.help": "'n Enkellyndiagram uit die skema: elke kragtoestel een keer, parallelle geleiers as een lyn met hul aantal, op 'n nuwe blad (ELOL)",
+  "ui.oneline": "Enkellyndiagram",
+  "oneline.title": "Enkellyndiagram",
+  "oneline.note": "Gemaak uit die skema; dit volg nie latere veranderinge nie. 'n Tekenhulpmiddel, nie 'n goedkeuring nie: die ingenieur van rekord kontroleer dit.",
+  "oneline.supply": "Toevoer",
+  "oneline.control": "Beheer",
+  "oneline.none": "Die skema het nog geen kragtoestelle nie (stroombrekers, sekerings, hoofkontakte, motors, transformators), so daar is niks vir 'n enkellyndiagram nie.",
+  "oneline.done": "Enkellyndiagram op blad {sheet}: {devices} toestelle, {links} lopings, {buses} staafgeleiers, {supplies} inkomende toevoere.",
+  "export.exchange": "Borde, stroombane, kabels en laste (elektriese uitruil, JSON)",
+  "exchange.none": "Die tekening het nog geen verdeelbord nie (ELINSTALL, Borde), so daar is niks om uit te ruil nie.",
+  "exchange.applied": "{n} stroombane bygewerk uit die uitruillêer ({unknown} stroombane daarin is nie in hierdie tekening nie)."
 }

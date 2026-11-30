@@ -410,5 +410,16 @@
   "pv.bad.empty": "Bu PV bir chiziqli sxemasida hech qanday qism yoʻq.",
   "pv.title": "PV bir chiziqli sxema",
   "pv.note": "Namunaviy koeffitsiyentlar va sim jadvallari, buni yaratgan shaxs tomonidan BimCraft da belgilangan. Muvofiqlik bayonoti emas: malakali muhandis va amaldagi kod bilan tekshiring.",
-  "pv.done": "PV bir chiziqli sxema yangi varaqqa qoʻyildi: {n} ta qism, {w} ta sim. Raqamlamoqchi boʻlgan qismlar uchun ELTAG ni ishga tushiring."
+  "pv.done": "PV bir chiziqli sxema yangi varaqqa qoʻyildi: {n} ta qism, {w} ta sim. Raqamlamoqchi boʻlgan qismlar uchun ELTAG ni ishga tushiring.",
+  "cmd.eloneline.help": "Sxemadan bir chiziqli sxema: har bir quvvat qurilmasi bir marta, parallel oʻtkazgichlar esa soni koʻrsatilgan bitta chiziq sifatida, yangi varaqda (ELOL)",
+  "ui.oneline": "Bir chiziqli sxema",
+  "oneline.title": "Bir chiziqli sxema",
+  "oneline.note": "Sxemadan tuzilgan; keyingi oʻzgarishlarni aks ettirmaydi. Chizish uchun yordam, tasdiq emas: uni loyihachi tekshiradi.",
+  "oneline.supply": "Taʼminot",
+  "oneline.control": "Boshqaruv",
+  "oneline.none": "Sxemada hali quvvat qurilmalari yoʻq (avtomatlar, saqlagichlar, asosiy kontaktlar, dvigatellar, transformatorlar), shuning uchun bir chiziqli sxema uchun hech narsa yoʻq.",
+  "oneline.done": "Bir chiziqli sxema: varaq {sheet}, {devices} ta qurilma, {links} ta liniya, {buses} ta shina, {supplies} ta kiruvchi taʼminot.",
+  "export.exchange": "Shchitlar, zanjirlar, kabellar va yuklamalar (elektr almashinuvi, JSON)",
+  "exchange.none": "Chizmada hali taqsimlash shchiti yoʻq (ELINSTALL, Shchitlar), shuning uchun almashish uchun hech narsa yoʻq.",
+  "exchange.applied": "{n} ta zanjir almashinuv faylidan yangilandi ({unknown} ta zanjir bu chizmada yoʻq)."
 }

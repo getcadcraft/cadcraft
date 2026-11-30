@@ -30,7 +30,7 @@ function currents(net, sch, op) {
     else if (e.kind === 'L' || e.kind === 'V') out[sym] = op.i[e.name];
     else if (e.kind === 'I') out[sym] = e.p.wave.dc ?? 0;
     else if (e.kind === 'C') out[sym] = 0;
-    else if (e.kind === 'D') { const m = e.p.model, vt = (m.n ?? 1) * VT; out[sym] = (m.Is ?? 1e-14) * (Math.exp(Math.min((v(e.nodes[0]) - v(e.nodes[1])) / vt, 80)) - 1); }
+    else if (e.kind === 'D') { const m = e.p.model, vt = (m.n ?? 1) * VT; out[sym] = m.rs > 0 ? (v(e.name + '#k') - v(e.nodes[1])) / m.rs : (m.Is ?? 1e-14) * (Math.exp(Math.min((v(e.nodes[0]) - v(e.nodes[1])) / vt, 80)) - 1) - (m.bv > 0 ? (m.ibv ?? 1e-3) * Math.exp(Math.min(-(v(e.nodes[0]) - v(e.nodes[1]) + m.bv) / vt, 80)) : 0); }
   }
   return out;
 }

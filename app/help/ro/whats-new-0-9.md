@@ -2,7 +2,7 @@
 title: Ce este nou în 0.9 (anterior)
 summary: Hașuri care urmează conturul lor, grupuri de straturi, etaje suprapuse, pereți inteligenți 2D cu uși și ferestre, stiluri de text și un editor de text formatat, o linie de comandă plutitoare, agățare de grilă, zece moduri de a desena un arc și panoul Documente.
 keywords: ce este nou 0.9, versiune anterioară, ce este nou, 0.9, note de versiune, jurnal de modificări, hașură, hașură asociativă, hatchedit, fișier pat, fișier de model, grupuri de straturi, laygroup, etaje, etaje suprapuse, floorlayers, pereți inteligenți, perete, ușă, fereastră, unelte de perete, stil de text, style, editor mtext, text de paragraf, formatare, linie de comandă plutitoare, linie de comandă, zonă de sus, compact, agățare de grilă, grid snap, f9, arc, panou documente, check out, dimensiuni britanice oțel, draw.io, text thailandez, dxf r12, modificări, 0.8, 0.8.1, versiune, funcții noi, autocompletare, fantomă, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, etichete, redline, îmbinare, git, fossil, access, desenare fără vedere, cititor de ecran, limite, unghiuri de orientare, aunits, shx, diagramă, ole, istoric, comparare, în cuvinte, proprietăți, picioare și inci, întindere, limbi, dispozitive de intrare, probleme, live, asistenți
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Aceasta este lista modificărilor din CadCraft 0.9, comparativ cu 0.8.1. CadCraft este aplicația de desenare 2D și 3D din CadCraft Studio 0.9 și din cele opt aplicații ale sale. 0.9 încheie desenul în plan, adaugă stiluri de text și un editor de text real și oferă mai mult spațiu pe ecran.

@@ -408,5 +408,16 @@
   "pv.bad.empty": "Ese unifilar fotovoltaico non ten pezas.",
   "pv.title": "Unifilar fotovoltaico",
   "pv.note": "Factores de exemplo e táboas de cables, definidos en BimCraft por quen o fixo. Non é unha declaración de conformidade: consulte cun enxeñeiro cualificado e coa normativa en vigor.",
-  "pv.done": "Unifilar fotovoltaico colocado nunha folla nova: {n} pezas, {w} cables. Execute ELTAG para numerar as pezas que queira numeradas."
+  "pv.done": "Unifilar fotovoltaico colocado nunha folla nova: {n} pezas, {w} cables. Execute ELTAG para numerar as pezas que queira numeradas.",
+  "cmd.eloneline.help": "Un diagrama unifilar a partir do esquema: cada dispositivo de potencia unha vez, os condutores en paralelo como unha soa liña co seu número, nunha folla nova (ELOL)",
+  "ui.oneline": "Diagrama unifilar",
+  "oneline.title": "Diagrama unifilar",
+  "oneline.note": "Feito a partir do esquema; non segue os cambios posteriores. Axuda de debuxo, non unha aprobación: o enxeñeiro responsable compróbao.",
+  "oneline.supply": "Alimentación",
+  "oneline.control": "Control",
+  "oneline.none": "O esquema aínda non ten dispositivos de potencia (interruptores automáticos, fusibles, contactos principais, motores, transformadores), polo que non hai nada para un diagrama unifilar.",
+  "oneline.done": "Diagrama unifilar na folla {sheet}: {devices} dispositivos, {links} tramos, {buses} barras colectoras, {supplies} alimentacións de entrada.",
+  "export.exchange": "Cadros, circuítos, cables e cargas (intercambio eléctrico, JSON)",
+  "exchange.none": "O debuxo aínda non ten ningún cadro eléctrico de distribución (ELINSTALL, Cadros), polo que non hai nada que intercambiar.",
+  "exchange.applied": "Actualizáronse {n} circuítos desde o ficheiro de intercambio ({unknown} circuítos que contén non están neste debuxo)."
 }

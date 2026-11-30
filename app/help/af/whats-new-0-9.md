@@ -2,7 +2,7 @@
 title: Wat is nuut in 0.9 (vroeër)
 summary: Arserings wat hul grens volg, laagGroepe, gestapelde vloere, 2D-slim mure met deure en vensters, teksstyle en 'n geformateerde teksredigeerder, 'n swewende opdragreël, rooster-vaslegging, tien maniere om 'n boog te teken, en die Dokumentepaneel.
 keywords: wat is nuut 0.9, vroeëre vrystelling, wat is nuut, 0.9, vrystellingsnotas, changelog, arsering, assosiatiewe arsering, hatchedit, pat-lêer, patroonlêer, laaggroepe, laygroup, vloere, gestapelde vloere, floorlayers, slim mure, muur, deur, venster, muurgereedskap, teksstyl, styl, mtext-redigeerder, paragraaf teks, formatering, swewende opdragreël, opdragreël, boonste gebied, kompak, vaslegging aan rooster, rooster-vaslegging, f9, boog, dokumentepaneel, uitcheck, staalgroottes Verenigd Koninkryk, draw.io, Thaise teks, dxf r12, wat is nuut, vrystellingsnotas, veranderinge, 0.8, 0.8.1, weergawe, nuwe kenmerke, outovoltooi, spook, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, samevoeg, git, fossil, access, tekenwerk sonder sig, skermleser, limiete, lêers, bearings, aunits, shx, diagram, ole, geskiedenis, vergelyk, in woorde, eienskappe, voet en duim, stretch, tale, invoertoestelle, probleme, lewendig, assistente
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Dit is wat in CadCraft 0.9 verander het, vergeleke met 0.8.1. CadCraft is die 2D- en 3D-tekenprogram van CadCraft Studio 0.9 en sy agt programme. 0.9 voltooi plantekening, voeg teksstyle en 'n werklike tekseditor by, en gee jou meer ruimte op die skerm.

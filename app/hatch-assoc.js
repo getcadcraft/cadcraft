@@ -18,10 +18,11 @@
 import { t } from './i18n.js';
 import { prims, txEntity } from './geom.js';
 import { boundaryAt, loopsOf } from './hatch.js';
+import { reshapeSources } from './hatch-grips.js';   // PLAN2D.6
 
 export const SRC = 'CADCRAFT_HSRC', LINK = 'CADCRAFT_HATCH';
 const CHUNK = 200;
-const tokenOf = (e) => { const x = e?.xd?.[SRC]; return Array.isArray(x) && x[0] ? String(x[0][1]) : null; };
+export const tokenOf = (e) => { const x = e?.xd?.[SRC]; return Array.isArray(x) && x[0] ? String(x[0][1]) : null; };
 const newToken = () => 'h' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3);
 const withXd = (e, app, rows) => { const xd = { ...(e.xd || {}) }; if (rows) xd[app] = rows; else delete xd[app]; const o = { ...e }; if (Object.keys(xd).length) o.xd = xd; else delete o.xd; return o; };
 
@@ -31,7 +32,7 @@ export function linkOf(e) {
   try {
     const o = JSON.parse(x.map((r) => String(r[1])).join(''));
     const toks = (a) => (Array.isArray(a) ? a.filter((s) => typeof s === 'string').slice(0, 5000) : []);
-    return { o: toks(o.o), p: (Array.isArray(o.p) ? o.p : []).filter((q) => Array.isArray(q?.s) && q.s.every(Number.isFinite)).map((q) => ({ s: q.s, t: toks(q.t) })) };
+    return { o: toks(o.o), p: (Array.isArray(o.p) ? o.p : []).filter((q) => Array.isArray(q?.s) && q.s.every(Number.isFinite)).map((q) => ({ s: q.s, t: toks(q.t) })), ...(o.f ? { f: 1 } : {}) };   // f: the shape owns this fill (fill.js, PLAN2D.6)
   } catch { return null; }
 }
 const setLink = (e, l) => {
@@ -60,7 +61,7 @@ export function sourcesOf(ents, loops, blocks = null) {
  * Inside a change: tie a hatch just added to what bounds it. picks = [{ ids: closed objects } | { seed: {x, y}, ids: objects round it }].
  * → the hatch as linked, or as it was when nothing bounds it.
  */
-export function linkHatch(doc, hatch, picks, map = doc.space) {
+export function linkHatch(doc, hatch, picks, map = doc.space, own = false) {
   const tok = (id) => {
     const e = map.get(id);
     if (!e) return null;
@@ -70,7 +71,7 @@ export function linkHatch(doc, hatch, picks, map = doc.space) {
     doc.update(id, withXd(e, SRC, [[1000, k]]), map);
     return k;
   };
-  const l = { o: [], p: [] };
+  const l = { o: [], p: [], ...(own ? { f: 1 } : {}) };   // own: PLAN2D.6, the shape owns its fill
   for (const p of picks) {
     const toks = (p.ids || []).map(tok).filter(Boolean);
     if (!toks.length) continue;
@@ -149,7 +150,7 @@ function syncMap(doc, map, recs) {
       const l = linkOf(h);
       if (!allTokens(l).every((k) => addedTok.has(k))) { doc.update(h.id, unlinkHatch(h), map); continue; }
       const swap = (k) => { if (!renames.has(k)) renames.set(k, newToken()); return renames.get(k); };
-      doc.update(h.id, setLink(h, { o: l.o.map(swap), p: l.p.map((q) => ({ s: q.s, t: q.t.map(swap) })) }), map);
+      doc.update(h.id, setLink(h, { o: l.o.map(swap), p: l.p.map((q) => ({ s: q.s, t: q.t.map(swap) })), ...(l.f ? { f: 1 } : {}) }), map);
     }
     for (const e of added) {
       const k = tokenOf(e);
@@ -181,11 +182,26 @@ function syncMap(doc, map, recs) {
     if (!h) continue;
     const l = linkOf(h), toks = allTokens(l), srcs = toks.map((k) => byToken.get(k));
     // a boundary object erased: the hatch stays where it is, with no link
+    if (l.f && (srcs.some((e) => !e) || gone.some(([, b]) => toks.includes(tokenOf(b))))) { doc.remove(h.id, map); continue; }   // PLAN2D.6: the shape that owned this fill is erased: the fill goes with it
     if (srcs.some((e) => !e) || gone.some(([, b]) => toks.includes(tokenOf(b)))) { doc.update(h.id, unlinkHatch(h), map); doc.note?.(t('plan2d.hatch.broke')); continue; }
     const hm = changedHatch.get(h.id);
     const srcMoved = srcs.filter((e) => before.has(e.id));
     const realMoved = srcMoved.filter((e) => JSON.stringify(ptsOf(before.get(e.id), blocks)) !== JSON.stringify(ptsOf(e, blocks)));
-    if (hm === 'reshaped') { doc.update(h.id, unlinkHatch(h), map); doc.note?.(t('plan2d.hatch.broke')); continue; }
+    if (hm === 'reshaped') {
+      // PLAN2D.6: a corner grip on a linked hatch reshapes the objects that bound it; the loops are then worked out again from them
+      const ups = reshapeSources(before.get(h.id).loops, h.loops, srcs);
+      if (ups) {
+        const next = new Map(byToken);
+        for (const [id, e2] of ups) next.set(tokenOf(e2), e2);
+        const loops = loopsAgain(l, next, blocks);
+        if (loops && ups.every(([id]) => doc.editable(map.get(id)))) {
+          for (const [id, e2] of ups) { doc.update(id, e2, map); byToken.set(tokenOf(e2), map.get(id)); }
+          doc.update(h.id, { ...h, loops }, map);
+          continue;
+        }
+      }
+      doc.update(h.id, unlinkHatch(h), map); doc.note?.(t('plan2d.hatch.broke')); continue;
+    }
     if (hm && !realMoved.length) {
       // the hatch moved alone: its boundary comes along (when it can)
       if (!srcs.every((e) => doc.editable(e))) { doc.update(h.id, unlinkHatch(h), map); doc.note?.(t('plan2d.hatch.broke')); continue; }

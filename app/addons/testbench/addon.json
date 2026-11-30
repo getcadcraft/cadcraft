@@ -1,0 +1,24 @@
+{
+  "id": "testbench",
+  "name": "Test bench",
+  "version": "0.12.0",
+  "apps": [
+    "cadcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "imports": { "node": ["child_process", "fs", "path", "net"] },
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage",
+    "engine.run"
+  ],
+  "description": "Instruments over SCPI and VISA-style addresses (simulated in a browser, real ones through Studio), sequences with limits, stations in parallel, TDMS and MDF4 files, large-set index, channel analysis, machine vision, trained inspection models, bar code, QR and text reading. An aid, not a calibration.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "A first tool, not a replacement for a full test automation suite. The TDMS and MDF4 readers were tested only against files from our own writers. The network-instrument path was run only against a simulated instrument on a loopback socket."
+}

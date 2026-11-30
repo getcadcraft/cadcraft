@@ -556,5 +556,22 @@
   "co.bad.out": "Każdy nowy strumień potrzebuje nowej nazwy: zacznij od litery, do 24 znaków, nieużywanej już w modelu.",
   "co.bad.ports": "Podaj jedną nazwę portu dla każdego strumienia.",
   "co.bad.param": "Zapisz parametry jako Nazwa=wartość, oddzielone średnikami.",
-  "co.added": "Dodano jednostkę {id} ({prog}) do modelu procesowego: wejścia {ins}, wyjścia {outs}."
+  "co.added": "Dodano jednostkę {id} ({prog}) do modelu procesowego: wejścia {ins}, wyjścia {outs}.",
+  "live.h.trend": "Trend",
+  "live.trend.tag": "Tag",
+  "live.trend.save": "Zapisz trend (CSV)",
+  "live.trend.none": "Nic jeszcze do narysowania. Pokaż odczyty lub odczytaj urządzenia: każdy odczyt dodaje wartość do trendu.",
+  "live.trend.caption": "{label}: liczba wartości: {n}, od {min} do {max} {unit}.",
+  "live.trend.gap": "Przerwy w linii: zła jakość lub brak wartości przez ponad {s} s.",
+  "live.act.fill": "Uzupełnij mapę z rysunku",
+  "live.fill.done": "Dodano do mapy tagi z rysunku: {n}. Przypisz każdemu urządzenie i adres.",
+  "live.fill.none": "Każdy tag z rysunku jest już na mapie.",
+  "live.poll.label": "Odczytuj co",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Odczytywanie urządzeń co {s} s. Odznacz, aby zatrzymać.",
+  "live.poll.off": "Zatrzymano odczyt.",
+  "live.act.history": "Wczytaj historię (OPC UA)",
+  "live.hist.hours": "godzin wstecz",
+  "live.hist.done": "Wczytano z serwera dawne wartości: {n}.",
+  "live.hist.none": "Wczytanie historii wymaga połączenia OPC UA w CadCraft Studio: strona w przeglądarce nie może połączyć się z serwerem instalacji."
 }

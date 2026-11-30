@@ -156,7 +156,7 @@ export function binaryDxfToText(bytes, opts = {}) {
     let s = null;
     try { s = (utf8 || (utf8 = new TextDecoder('utf-8', { fatal: true }))).decode(part); } catch { s = null; }
     if (s === null || (!modern && label !== 'windows-1252' && /[\u0080-ÿ]{2}/.test(s))) {
-      if (!legacy) { try { legacy = new TextDecoder(label); } catch { legacy = new TextDecoder('windows-1252'); } }
+      if (!legacy) { try { legacy = opts.decoderFor ? opts.decoderFor(label) : new TextDecoder(label); } catch { legacy = new TextDecoder('windows-1252'); } }   // 0.12 ORS3.4: decoderFor = dxf-decode.js, which has the DOS pages
       s = legacy.decode(part);
     }
     // a text line cannot hold a line break or a NUL: caret notation, as DXF writes control characters

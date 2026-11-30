@@ -12,13 +12,17 @@
  *   olePreview(bytes)                → { mime, bytes, w, h, how } | null: the object's own picture. Looked for, in order: a
  *                                      PNG / JPEG / GIF / BMP file inside any stream (what a packaged picture is), and the
  *                                      presentation streams "\x02OlePres000…" when they hold a device-independent bitmap
- *                                      (clipboard format 8) — it is wrapped as a BMP file. A metafile (WMF / EMF) is not drawn.
+ *                                      (clipboard format 8; it is wrapped as a BMP file) or a metafile that only wraps one
+ *                                      bitmap (metafileBitmap). A metafile that draws anything itself is not drawn.
+ *   metafileBitmap(bytes)            → that bitmap from a WMF / EMF, or null
+ *   oleCorners(bytes) / oleWithCorners(bytes, pts)  where an OLE2FRAME's data says the frame lies, and the same moved
  *   oleTitle(bytes)                  → the object's type name from its "\x01CompObj" stream ("Bitmap Image"), or ''
  *
  * Sizes are checked before anything is read (a drawing is untrusted input): at most 64 MB of data, 4096 directory entries,
  * a chain longer than the file is a loop.
  */
 import { jpegInfo } from './pictures.js';
+import { readMetafile, metafileParts } from './metafile.js';   // FX.613: a metafile that draws is drawn
 
 const MAGIC = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 const ENDOFCHAIN = 0xfffffffe, FREESECT = 0xffffffff;
@@ -184,7 +188,75 @@ export function dibToBmp(dib) {
   return { mime: 'image/bmp', bytes: out, w, h };
 }
 
-/** From a presentation stream ("\x02OlePres000"): the bitmap, when the object cached one (clipboard format 8). */
+/** A bitmap's header (+ masks, palette) and its pixel bytes, kept apart as a metafile record keeps them → a BMP file. */
+function bmpFromParts(info, bits) {
+  const dib = new Uint8Array(info.length + bits.length);
+  dib.set(info); dib.set(bits, info.length);
+  const bmp = dibToBmp(dib);
+  if (bmp) new DataView(bmp.bytes.buffer).setUint32(10, 14 + info.length, true);   // the pixels start where the header part ends
+  return bmp;
+}
+
+// MS-WMF record functions. The four that carry a device-independent bitmap, with where the bitmap starts in the record
+// (bytes from the record's start: 6 of RecordSize + RecordFunction, then the record's own parameters):
+const WMF_DIB = { 0x0940: 22, 0x0b41: 26, 0x0f43: 28, 0x0d33: 24 };   // META_DIBBITBLT, META_DIBSTRETCHBLT, META_STRETCHDIB, META_SETDIBTODEV
+// records that put ink of their own on the picture: lines, shapes, text, pixels, regions, old-style bitmaps
+const WMF_INK = new Set([0x0213, 0x041b, 0x061c, 0x0418, 0x0817, 0x081a, 0x0830, 0x0324, 0x0325, 0x0538, 0x0521, 0x0a32, 0x062f, 0x0419, 0x0548, 0x041f, 0x012b, 0x0228, 0x0429, 0x0922, 0x0b23]);
+// MS-EMF record types that carry a bitmap, and those that draw something of their own
+const EMF_DIB = { 76: 84, 77: 84, 80: 48, 81: 48 };   // BITBLT, STRETCHBLT, SETDIBITSTODEVICE, STRETCHDIBITS → offset of offBmiSrc
+const EMF_INK = new Set([2, 3, 4, 5, 6, 7, 8, 15, 41, 42, 43, 44, 45, 46, 47, 53, 54, 55, 56, 62, 63, 64, 71, 72, 73, 74, 78, 79, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 96, 97, 108, 114, 116, 117, 118]);
+
+/**
+ * A Windows metafile (MS-WMF, with or without the placeable header; or an enhanced one, MS-EMF) that is only a wrapper
+ * round one bitmap, which is what a pasted picture's cached view often is → that bitmap as a BMP file, else null. A
+ * metafile that also draws lines, shapes or text, or holds several bitmaps (bands, masks), is not drawn: showing one
+ * piece of it as the whole object would show the wrong thing.
+ */
+export function metafileBitmap(b) {
+  if (!b || b.length < 24) return null;
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const found = [];
+  if (b.length >= 88 && dv.getUint32(0, true) === 1 && dv.getUint32(40, true) === 0x464d4520) {   // EMR_HEADER, " EMF"
+    let p = 0, ended = false;
+    while (p + 8 <= b.length) {
+      const type = dv.getUint32(p, true), size = dv.getUint32(p + 4, true);
+      if (size < 8 || size % 4 || p + size > b.length) return null;
+      if (type === 14) { ended = true; break; }   // EMR_EOF
+      if (EMF_INK.has(type)) return null;
+      const at = EMF_DIB[type];
+      if (at && size >= at + 16) {
+        const offBmi = dv.getUint32(p + at, true), cbBmi = dv.getUint32(p + at + 4, true), offBits = dv.getUint32(p + at + 8, true), cbBits = dv.getUint32(p + at + 12, true);
+        if (cbBmi && cbBits) {   // (a BITBLT without a bitmap only paints a background)
+          if (offBmi + cbBmi > size || offBits + cbBits > size) return null;
+          const info = b.subarray(p + offBmi, p + offBmi + cbBmi), bits = b.subarray(p + offBits, p + offBits + cbBits);
+          found.push(() => bmpFromParts(info, bits));
+        }
+      }
+      p += size;
+    }
+    return ended && found.length === 1 ? found[0]() : null;
+  }
+  let p = dv.getUint32(0, true) === 0x9ac6cdd7 ? 22 : 0;   // the placeable header
+  if (p + 18 > b.length || ![1, 2].includes(dv.getUint16(p, true)) || dv.getUint16(p + 2, true) !== 9) return null;
+  p += 18;
+  let ended = false;
+  while (p + 6 <= b.length) {
+    const size = dv.getUint32(p, true) * 2, fn = dv.getUint16(p + 4, true);
+    if (size < 6 || p + size > b.length) return null;
+    if (fn === 0) { ended = true; break; }   // META_EOF
+    if (WMF_INK.has(fn)) return null;
+    const at = WMF_DIB[fn];
+    if (at && size > at + 40 && size / 2 !== (fn >> 8) + 3) {   // (the short form of the two BLT records has no bitmap)
+      const dib = b.subarray(p + at, p + size);
+      found.push(() => dibToBmp(dib));
+    }
+    p += size;
+  }
+  return ended && found.length === 1 ? found[0]() : null;
+}
+
+/** From a presentation stream ("\x02OlePres000", MS-OLEDS): the bitmap the object cached: clipboard format 8 (a DIB), or a
+ *  metafile (3, 14) that only wraps one bitmap. */
 function presentationBitmap(s) {
   if (s.length < 40) return null;
   const dv = new DataView(s.buffer, s.byteOffset, s.byteLength);
@@ -192,14 +264,15 @@ function presentationBitmap(s) {
   const marker = dv.getUint32(p, true); p += 4;
   let fmt;
   if (marker === 0xffffffff) { fmt = dv.getUint32(p, true); p += 4; } else return null;   // a named format: not a bitmap
-  if (fmt !== 8) return null;                                                              // 3 / 14: metafiles, not drawn
+  if (![3, 8, 14].includes(fmt)) return null;
   const dev = dv.getUint32(p, true); p += 4;
   if (dev > 4) p += dev - 4;                                                                // a target device description
   p += 4 * 4 + 4 * 2;                                                                       // aspect, lindex, advf, reserved; width, height
   if (p + 4 > s.length) return null;
   const size = dv.getUint32(p, true); p += 4;
   if (!(size > 0) || p + size > s.length) return null;
-  return dibToBmp(s.subarray(p, p + size));
+  const body = s.subarray(p, p + size);
+  return fmt === 8 ? dibToBmp(body) : metafileBitmap(body);
 }
 
 export function olePreview(bytes) {
@@ -210,10 +283,48 @@ export function olePreview(bytes) {
     const bmp = presentationBitmap(streams.get(n));
     if (bmp) return { ...bmp, how: n };
   }
-  for (const n of names.sort((a, b) => (/OlePres/i.test(a) ? 1 : 0) - (/OlePres/i.test(b) ? 1 : 0))) {
+  for (const n of names) {
     if (/OlePres/i.test(n)) continue;
-    const pic = pictureIn(streams.get(n));
+    const s = streams.get(n);
+    const pic = pictureIn(s) || (/(^|\/)CONTENTS$/i.test(n) && s.length > 40 && s[0] === 40 && !s[1] && !s[2] && !s[3] ? dibToBmp(s) : null)   // a static "Device Independent Bitmap" object
+      || metafileBitmap(s) || (s.length > 28 ? metafileBitmap(s.subarray(4)) : null);   // FX.613: a metafile that is a stream of its own (a pasted "Picture"), or follows a 4-byte length (Ole10Native)
     if (pic) return { ...pic, how: n };
+  }
+  return null;
+}
+
+/** The body of a presentation stream when the object cached a metafile (clipboard format 3 or 14), else null. */
+function presentationMetafile(s) {
+  if (s.length < 40) return null;
+  const dv = new DataView(s.buffer, s.byteOffset, s.byteLength);
+  if (dv.getUint32(0, true) !== 0xffffffff || ![3, 14].includes(dv.getUint32(4, true))) return null;
+  let p = 8;
+  const dev = dv.getUint32(p, true); p += 4;
+  if (dev > 4) p += dev - 4;
+  p += 4 * 4 + 4 * 2;
+  if (p + 4 > s.length) return null;
+  const size = dv.getUint32(p, true); p += 4;
+  return size > 0 && p + size <= s.length ? s.subarray(p, p + size) : null;
+}
+
+/**
+ * FX.613: the metafile an object cached when it DRAWS (lines, text, fills: what Word, Excel and Visio objects keep), read by
+ * metafile.js → { mf (what it draws), how (the stream) } or null. Looked for in the presentation streams first, then in any
+ * other stream (a pasted "Picture" is one), also after a 4-byte length or the 8-byte header of a metafile picture.
+ */
+export function oleMetafile(bytes) {
+  const streams = readCfb(bytes);
+  if (!streams) return null;
+  const names = [...streams.keys()];
+  const order = [...names.filter((x) => /OlePres\d*$/i.test(x)).sort(), ...names.filter((x) => !/OlePres/i.test(x))];
+  for (const n of order) {
+    const s = streams.get(n);
+    const body = /OlePres/i.test(n) ? presentationMetafile(s) : s;
+    if (!body) continue;
+    for (const cand of [body, body.length > 28 ? body.subarray(4) : null, body.length > 36 ? body.subarray(8) : null]) {
+      const mf = cand && readMetafile(cand);
+      if (mf) return { mf, how: n };
+    }
   }
   return null;
 }
@@ -257,40 +368,116 @@ export function fromB64(s) {
 /** The OLE frame of a block: the closed poly carrying `ole`, or null. */
 export const oleFrame = (block) => block?.entities?.find((e) => e.type === 'poly' && e.ole) || null;
 
+// ---------------------------------------------------------------------------------------------- where a frame lies
+// The data of an OLE2FRAME (a DWG's "OLE2 data", a DXF's groups 310) starts, before the compound file, with the drawing
+// program's own header: the bytes 80 55 (81 55 in the 2018 files of a drawing from the reporter of FX.613), then the frame's four corners in the drawing — upper left, upper right, lower
+// right, lower left — each three little-endian doubles (98 bytes so far). The DXF's groups 10 and 11 are the first and the
+// third of them. Autodesk documents groups 10 / 11 but not this header; the layout was checked against published bytes of
+// a DXF the other program wrote (its 10 / 11 equal corners 1 and 3 to the last bit). So it is believed only when every
+// test below holds; data that fails one is kept as it is and the object is said not to be shown: no position is made up.
+
+const CORNERS_END = 98;
+
+/** → [upper left, upper right, lower right, lower left] as {x, y, z}, or null when the data does not clearly say. */
+export function oleCorners(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (b.length < CORNERS_END || (b[0] !== 0x80 && b[0] !== 0x81) || b[1] !== 0x55) return null;   // FX.613: AutoCAD 2018 files put 81 55 here (the other bits of that byte are not known: only 80 and 81 are believed)
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const c = [0, 1, 2, 3].map((i) => ({ x: dv.getFloat64(2 + 24 * i, true), y: dv.getFloat64(10 + 24 * i, true), z: dv.getFloat64(18 + 24 * i, true) }));
+  if (!c.every((p) => [p.x, p.y, p.z].every((v) => Number.isFinite(v) && Math.abs(v) < 1e15))) return null;
+  const [ul, ur, lr, ll] = c;
+  const ax = lr.x - ll.x, ay = lr.y - ll.y, bx = ul.x - ll.x, by = ul.y - ll.y;
+  const w = Math.hypot(ax, ay), h = Math.hypot(bx, by), size = Math.max(w, h);
+  if (!(Math.min(w, h) > 1e-9) || !(Math.abs(ax * by - ay * bx) > 1e-3 * w * h)) return null;   // a frame with an area
+  if (Math.hypot(ul.x + lr.x - ur.x - ll.x, ul.y + lr.y - ur.y - ll.y) > 1e-6 * size) return null;   // opposite sides equal
+  return c;
+}
+
+/** The same data with the frame's corners at `pts` (upper left, upper right, lower right, lower left; z is kept). Unchanged
+ *  corners give back the very same bytes. */
+export function oleWithCorners(bytes, pts) {
+  const was = oleCorners(bytes);
+  if (!was) return bytes;
+  const size = Math.hypot(was[2].x - was[0].x, was[2].y - was[0].y);
+  if (was.every((p, i) => Math.hypot(p.x - pts[i].x, p.y - pts[i].y) <= 1e-9 * size)) return bytes;
+  const out = new Uint8Array(bytes);
+  const dv = new DataView(out.buffer);
+  pts.forEach((p, i) => { dv.setFloat64(2 + 24 * i, p.x, true); dv.setFloat64(10 + 24 * i, p.y, true); });
+  return out;
+}
+
+/** A picture's name in doc.pictures: from the picture's own bytes, so two drawings' objects never take each other's. */
+function previewKey(prev) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < prev.bytes.length; i++) h = Math.imul(h ^ prev.bytes[i], 0x01000193);
+  return 'ole-' + (h >>> 0).toString(16) + '-' + prev.bytes.length + '.' + ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/bmp': 'bmp' }[prev.mime] || 'bin');
+}
+
+/** An object's data → its preview as doc.pictures keeps it ({ key, name, bytes, mime, w, h }), or null. */
+export function olePicture(data) {
+  const prev = olePreview(data);
+  if (!prev) return null;
+  let w = prev.w, h = prev.h;
+  if (prev.mime === 'image/jpeg') { const j = jpegInfo(prev.bytes); w = j?.w || 0; h = j?.h || 0; }
+  if (!(w > 0 && h > 0)) return null;
+  const key = previewKey(prev);
+  return { key, name: key, bytes: prev.bytes, mime: prev.mime, w, h };
+}
+
 /**
  * An OLE object as the drawing holds it: an unnamed block `name` (frame + label) and a reference to it. The frame carries the
  * object's data (`ole`, base64) and, when the object cached a picture, where that picture goes (`pic`, like a picture block:
- * it is drawn the same way and the label shows only until it is). `p1` / `p2` are the frame's corners as a DXF gives them
- * (upper left, lower right). → { block, insert, picture (the preview as doc.pictures wants it) | null }
+ * it is drawn the same way and the label shows only until it is). Where it lies: the data's own four corners (oleCorners;
+ * a turned frame stays turned) — for a DXF only when they agree with its groups 10 / 11 — else `p1` / `p2`, the corners as
+ * a DXF gives them (upper left, lower right). `o.dwg` ({ flags, mode }) marks an object read from a DWG.
+ * → { block, insert, picture (the preview as doc.pictures wants it) | null }
  */
 export function oleParts(o, name) {
-  const x0 = Math.min(o.p1.x, o.p2.x), x1 = Math.max(o.p1.x, o.p2.x), y0 = Math.min(o.p1.y, o.p2.y), y1 = Math.max(o.p1.y, o.p2.y);
-  const w = Math.max(x1 - x0, 1e-9), h = Math.max(y1 - y0, 1e-9);
   const data = o.data instanceof Uint8Array ? o.data : new Uint8Array(o.data || []);
+  let c = oleCorners(data);
+  if (c && o.p1 && o.p2) {
+    const near = 1e-6 * Math.hypot(c[2].x - c[0].x, c[2].y - c[0].y);
+    if (Math.hypot(c[0].x - o.p1.x, c[0].y - o.p1.y) > near || Math.hypot(c[2].x - o.p2.x, c[2].y - o.p2.y) > near) c = null;   // the file's groups say elsewhere
+  }
+  if (!c) {
+    const x0 = Math.min(o.p1.x, o.p2.x), x1 = Math.max(o.p1.x, o.p2.x), y0 = Math.min(o.p1.y, o.p2.y), y1 = Math.max(o.p1.y, o.p2.y);
+    c = [{ x: x0, y: y1 }, { x: x1, y: y1 }, { x: x1, y: y0 }, { x: x0, y: y0 }];
+  }
+  const [ul, ur, lr, ll] = c;
+  const w = Math.max(Math.hypot(lr.x - ll.x, lr.y - ll.y), 1e-9), h = Math.max(Math.hypot(ul.x - ll.x, ul.y - ll.y), 1e-9);
+  const rot = Math.atan2(lr.y - ll.y, lr.x - ll.x);
   const title = oleTitle(data) || String(o.title || '').trim() || 'OLE';
-  const prev = olePreview(data);
-  const key = prev ? 'ole-' + name.replace(/[^A-Za-z0-9]/g, '').toLowerCase() + '.' + ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/bmp': 'bmp' }[prev.mime] || 'bin') : null;   // lower case: pictures are looked up by pictures.js pictureKey
-  let pw = prev?.w || 0, ph = prev?.h || 0;
-  if (prev && prev.mime === 'image/jpeg') { const j = jpegInfo(prev.bytes); pw = j?.w || 0; ph = j?.h || 0; }
-  const usable = prev && pw > 0 && ph > 0;
+  const picture = olePicture(data);
+  // FX.613: no single bitmap, but a metafile that draws: its drawing fills the frame (the object stays the frame; these only show it)
+  const found = picture ? null : oleMetafile(data);
+  const vec = found ? metafileParts(found.mf, c, 'olemf') : null;
+  const drawn = vec && vec.entities.length ? vec : null;
   const th = Math.max(1e-9, Math.min(h / 6, w / Math.max(6, title.length + 6)));
-  const frame = { type: 'poly', layer: '0', color: 0, closed: true, pts: [{ x: x0, y: y0, b: 0 }, { x: x1, y: y0, b: 0 }, { x: x1, y: y1, b: 0 }, { x: x0, y: y1, b: 0 }],
-    ole: { data: toB64(data), title, kind: o.kind | 0, tile: o.tile | 0, ...(o.name ? { name: String(o.name) } : {}) },
-    ...(usable ? { pic: { file: key, x: x0, y: y0, ux: w / pw, uy: 0, vx: 0, vy: h / ph, w: pw, h: ph } } : {}) };
-  const label = { type: 'text', layer: '0', color: 0, x: x0 + th * 0.4, y: y0 + th * 0.5, h: th, rot: 0, s: usable ? title : title + ' (OLE)', ha: 'left', va: 'baseline', ...(usable ? { picName: true } : {}) };
-  return {
-    block: { name, base: { x: 0, y: 0 }, entities: [frame, label] },
-    insert: { type: 'insert', block: name, x: 0, y: 0, sx: 1, sy: 1, rot: 0 },
-    picture: usable ? { key, name: key, bytes: prev.bytes, mime: prev.mime, w: pw, h: ph } : null,
-  };
+  const frame = { type: 'poly', layer: '0', color: 0, closed: true, pts: [ll, lr, ur, ul].map((p) => ({ x: p.x, y: p.y, b: 0 })),
+    ole: { data: toB64(data), title, kind: o.kind | 0, tile: o.tile | 0, ...(o.name ? { name: String(o.name) } : {}), ...(o.dwg ? { dwg: { flags: o.dwg.flags | 0, mode: o.dwg.mode | 0 } } : {}) },
+    ...(picture ? { pic: { file: picture.key, x: ll.x, y: ll.y, ux: (lr.x - ll.x) / picture.w, uy: (lr.y - ll.y) / picture.w, vx: (ul.x - ll.x) / picture.h, vy: (ul.y - ll.y) / picture.h, w: picture.w, h: picture.h } } : {}) };
+  const k = th * 0.4, k2 = th * 0.5;
+  const label = { type: 'text', layer: '0', color: 0, x: ll.x + Math.cos(rot) * k - Math.sin(rot) * k2, y: ll.y + Math.sin(rot) * k + Math.cos(rot) * k2, h: th, rot: (rot + 2 * Math.PI) % (2 * Math.PI),
+    s: picture ? title : title + ' (OLE)', ha: 'left', va: 'baseline', ...(picture ? { picName: true, picKey: picture.key } : {}) };
+  if (drawn) return { block: { name, base: { x: 0, y: 0 }, entities: [frame, ...drawn.entities] }, insert: { type: 'insert', block: name, x: 0, y: 0, sx: 1, sy: 1, rot: 0 }, picture: null, pictures: drawn.pictures, vector: { drawn: drawn.drawn, skipped: drawn.skippedCount, names: drawn.skipped } };
+  return { block: { name, base: { x: 0, y: 0 }, entities: [frame, label] }, pictures: [], vector: found ? { drawn: 0, skipped: found.mf.skippedCount, names: found.mf.skipped } : null, insert: { type: 'insert', block: name, x: 0, y: 0, sx: 1, sy: 1, rot: 0 }, picture };
 }
 
-/** What a DXF's OLE2FRAME needs from a reference to an OLE block: corners (upper left, lower right) in world coordinates, the data. */
+/** What a saved OLE2FRAME needs from a reference to an OLE block: corners (upper left, lower right) in world coordinates, and
+ *  the data — with the corners inside it moved to where the reference now puts the frame, when the data holds them. */
 export function oleForDxf(ref, block, mApply, insertMatrix) {
   const fr = oleFrame(block);
   if (!fr) return null;
   const m = insertMatrix(ref, block);
   const ps = fr.pts.map((p) => mApply(m, p));
-  const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
-  return { p1: { x: Math.min(...xs), y: Math.max(...ys) }, p2: { x: Math.max(...xs), y: Math.min(...ys) }, data: fromB64(fr.ole.data), title: fr.ole.title || '', kind: fr.ole.kind || 2, tile: fr.ole.tile || 0 };
+  let data = fromB64(fr.ole.data), p1, p2, placed = false;
+  if (oleCorners(data) && ps.length === 4) {
+    const [ll, lr, ur, ul] = ps;   // the order oleParts made the frame in
+    data = oleWithCorners(data, [ul, ur, lr, ll]);
+    p1 = { x: ul.x, y: ul.y }; p2 = { x: lr.x, y: lr.y }; placed = true;
+  } else {
+    const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
+    p1 = { x: Math.min(...xs), y: Math.max(...ys) }; p2 = { x: Math.max(...xs), y: Math.min(...ys) };
+  }
+  return { p1, p2, data, placed, dwg: fr.ole.dwg || null, title: fr.ole.title || '', kind: fr.ole.dwg ? 2 : fr.ole.kind || 2, tile: fr.ole.dwg ? 0 : fr.ole.tile || 0 };
 }

@@ -34,7 +34,7 @@ With {{ui:Architectural}} or {{ui:Engineering}}, one drawing unit is one inch, a
 | You type | Means |
 |---|---|
 | `12'6"` or `12'-6"` | 12 feet 6 inches (150) |
-| `12'6-1/2"` | 12 feet 6½ inches. Use a hyphen before the fraction: {{key:Space}} is {{key:Enter}} at the command line. |
+| `12'6-1/2"`, `12'6 1/2"`, `4 1/2"` | 12 feet 6½ inches, 4½ inches. In an {{ui:Architectural}} or {{ui:Fractional}} drawing, a {{key:Space}} right after a whole number at a length or point prompt waits for the fraction: type `1/2`, then {{key:Space}} or {{key:Enter}}. {{key:Space}} straight after the number sends the whole number, as before. The hyphen form `4-1/2"` works in every format. |
 | `12'` | 12 feet |
 | `6"` or `6` | 6 inches: a plain number is inches |
 | `1/2`, `6-1/2` | fractions work in any format |

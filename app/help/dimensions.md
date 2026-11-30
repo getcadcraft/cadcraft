@@ -3,7 +3,7 @@ title: Dimension a plan
 summary: Add linear, aligned, angular, radius and diameter dimensions, chain them with Continue and Baseline, and override the text.
 section: tasks
 order: 90
-keywords: dimension, dim, dimlinear, dli, dimaligned, dimangular, dimradius, dimdiameter, dimcontinue, dimbaseline, chain, string, annotate, dimension tool, where, find, toolbar, measure, mm, cm, m, km, units
+keywords: dimension, dim, dimlinear, dli, dimaligned, dimangular, dimradius, dimdiameter, dimcontinue, dimbaseline, chain, string, annotate, dimension tool, where, find, toolbar, measure, mm, cm, m, km, units, text grip, move dimension text, dimtedit, angular text, text inside arc
 ---
 
 ## What you will make
@@ -113,6 +113,20 @@ The walls here are one polyline, so measure the corner by its vertex. (Between t
 6. Move the crosshair inside the room, near the corner, and click.
 
 The text reads `120°`, the inside angle of the corner. Placed on the other side of the corner, the dimension measures the angle on that side instead. Click an arc at the first prompt to dimension the angle it spans, or click two lines to dimension the angle between them.
+
+The angle sits on the middle of the arc, which is broken round it; when the arc is too short for it, the text goes outside. To choose, click the dimension and in {{ui:Properties}} › {{ui:Text}} set {{ui:Angular text}} to {{ui:On the arc}}, {{ui:Outside the arc}} or {{ui:Inside the arc}}. The same setting is in a dimension style ({{cmd:DIMSTYLE}}, {{ui:Modify…}}).
+
+## Move the text with its grip
+
+Every dimension has a grip in the middle of its text, as well as the grips on its points.
+
+1. Click the dimension. Blue grips show on its points and one on its text.
+2. Click the grip on the text.
+3. Click where the text should go. Snaps and Ortho apply.
+
+The text stays where you put it, and the dimension still measures: its lines and arc are drawn whole under it. On a linear or aligned dimension the grip that moves the dimension line sits at the end of the line; on an angular one it sits along the arc, near its first end.
+
+To put the text back where the style places it, type {{cmd:DIMTEDIT}}, select the dimension and answer `H` (Home). A DWG or DXF file keeps the place: the text is there in other programs, and CadCraft finds it again when the file is opened.
 
 ## Change the text
 

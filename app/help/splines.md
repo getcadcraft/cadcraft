@@ -3,7 +3,7 @@ title: Splines and polylines: SPLINE, SPLINEDIT, PEDIT
 summary: Draw a smooth curve through points or from a control polygon, edit its fit and control points, and edit polylines (join, close, width, fit, spline, decurve) or turn a spline into a polyline.
 section: tasks
 order: 55
-keywords: spline, splinedit, spl, spe, pedit, pe, fit points, control points, weights, nurbs, polyline edit, join, fit curve, decurve, convert to polyline, precision, tangent, curve, fit tolerance
+keywords: conic, conic arc, ellipse arc, parabola, hyperbola, rho, tween, curves in between, plineconvertmode, arcs, biarc, spline, splinedit, spl, spe, pedit, pe, fit points, control points, weights, nurbs, polyline edit, join, fit curve, decurve, convert to polyline, precision, tangent, curve, fit tolerance
 ---
 
 ## What you will make
@@ -33,7 +33,11 @@ Select it and type `SPE` (or type `SPE` and click it). Grips show the fit points
 - **Fit data** (a spline drawn through points): `A` adds a fit point (click where), `D` deletes one (click near it), `M` moves one (click near it, then click its new place), `T` sets the end tangents, `P` purges the fit points, so the spline is edited by its control points from then on.
 - **Edit vertex**: `A` adds a control point without changing the curve, `M` moves one, `W` gives one a **weight** (above 1 pulls the curve closer to it, below 1 lets it go).
 - **Open** or **Close**, and **Reverse** (the curve runs the other way).
-- **convert to Polyline** (`P`): the spline becomes a polyline; the precision is how many segments each span gets (10 is the usual).
+- **convert to Polyline** (`P`): the spline becomes a polyline; the precision is how many segments each span gets (10 is the usual). Type `A` at that prompt (or set {{cmd:PLINECONVERTMODE}} to 1) to get a polyline of **arcs** instead: you give a tolerance, the largest distance from the curve, and the arcs touch each other in tangent, with far fewer segments than lines. Both {{cmd:SPLINEDIT}} and {{cmd:PEDIT}} do this.
+
+### Conic arcs and curves in between
+
+{{cmd:CONIC}} draws an exact ellipse, parabola or hyperbola piece as one spline (start, end, apex, then rho or a point on the curve); {{ui:Properties}} shows its kind and rho and its grips move the three points and rho. {{cmd:TWEEN}} makes a number of curves in between two curves you pick, matched by parameter or by length.
 - **Undo** takes the last change back; **eXit** ends.
 
 {{ui:Properties}} shows a spline's degree, how many fit and control points it has, its length, and lets you open or close it.
@@ -55,7 +59,7 @@ Editing the vertices of a polyline in {{ui:Properties}} or with grips stays as i
 
 DWG and DXF 2000 keep a spline as a spline: degree, control points, knots, weights, fit points and tangents. A spline you open and don't change is written back exactly as it came. DXF R12 has no spline: it is saved as a polyline along the curve, and the history says how many.
 
-Offset, trim, extend, fillet, break and join do not work on splines. {{cmd:EXPLODE}} a spline, or {{cmd:PEDIT}} it, to get a polyline those commands take.
+A conic arc is a rational spline of degree 2 with three control points, so other programs open it as a spline too. Offset, trim, extend, fillet, break and join do not work on splines. {{cmd:EXPLODE}} a spline, or {{cmd:PEDIT}} it, to get a polyline those commands take.
 
 ## Common mistakes
 

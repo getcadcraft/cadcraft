@@ -1,0 +1,17 @@
+- Write requirements, designs, implementations and tests, link them, and record test results. Requirements tab. {#safety-vee}
+- Read the coverage of each stage in percent and the list of gaps, down the V and back up. Requirements tab, Coverage and Gaps and checks. {#safety-vee}
+- Open a ReqIF file from another program and save your set as ReqIF. Requirements tab, Open a ReqIF file, Save as ReqIF. {#safety-reqif}
+- Keep an FMEA sheet with severity, occurrence and detection, a risk priority number, your own limits and a ranked list. FMEA tab. {#safety-fmea}
+- Build a fault tree from gates and basic events, see it drawn, and get its minimal cut sets, the top event probability and the importance of each event. Fault trees tab. {#safety-tree}
+- Start from two published textbook trees. Fault trees tab, Example. {#safety-tree}
+- Draw the fault tree in a CadCraft drawing as lines and text. Fault trees tab, Draw the tree in the drawing. {#safety-tree-draw}
+- Fill in a failure-mode table and get the single-point fault metric, the latent fault metric, a PMHF estimate, the safe failure fraction and the probability of dangerous failure, each compared with your own target. FMEDA tab. {#safety-fmeda}
+- Roll up a parts list to a failure rate, an MTBF and a reliability over a mission, with your own rates, by group. Failure rates tab. {#safety-rollup}
+- Keep a threat analysis: assets, damage scenarios, threat scenarios, attack paths, risk values from your own matrix, treatment decisions, goals and claims. Threats tab. {#safety-tara}
+- Take a baseline and see later what was added, changed or removed. History tab, Take a baseline. {#safety-history}
+- Read the change history with who, what and when, and see at once if it was edited. History tab. {#safety-history}
+- Save any table as CSV, the fault tree as a picture, one report page, or the whole safety file. The buttons under each tab.
+- Pull a handbook parts count from the public MIL-HDBK-217F tables for 27 part classes in any of its 14 environments, mixed with rates you type yourself. Failure rates tab, Handbook parts count. {#safety-217}
+- Work through three process packs, automotive, airborne software and airborne hardware, with a checklist per phase, your own mark on each work product and what the safety file already shows for it. Process packs tab. {#safety-packs}
+- Ask named people to review a baseline, send them a review record file, and merge their decisions back with a fingerprint on each. Reviews tab. {#safety-review}
+- Draw the zones and conduits of an industrial system, give each zone target and achieved levels for the seven foundational requirements, and see the gaps and the conduits that are too weak. Zones and conduits tab. {#safety-zones}

@@ -410,5 +410,16 @@
   "pv.bad.empty": "Tässä aurinkosähkön yksiviivakaaviossa ei ole osia.",
   "pv.title": "Aurinkosähkön yksiviivakaavio",
   "pv.note": "Esimerkkikertoimet ja johdintaulukot, jotka asetti BimCraftissa tämän tekijä. Ei vaatimustenmukaisuuslausuma: tarkista pätevältä insinööriltä ja voimassa olevasta säännöksestä.",
-  "pv.done": "Aurinkosähkön yksiviivakaavio sijoitettu uudelle arkille: {n} osaa, {w} johdinta. Aja ELTAG numeroidaksesi osat, jotka haluat numeroida."
+  "pv.done": "Aurinkosähkön yksiviivakaavio sijoitettu uudelle arkille: {n} osaa, {w} johdinta. Aja ELTAG numeroidaksesi osat, jotka haluat numeroida.",
+  "cmd.eloneline.help": "Yksiviivakaavio kytkentäkaaviosta: jokainen teholaite kerran, rinnakkaiset johtimet yhtenä viivana niiden määrän kanssa, uudella arkilla (ELOL)",
+  "ui.oneline": "Yksiviivakaavio",
+  "oneline.title": "Yksiviivakaavio",
+  "oneline.note": "Tehty kytkentäkaaviosta; ei seuraa myöhempiä muutoksia. Piirustusapu, ei hyväksyntä: vastuullinen suunnittelija tarkastaa sen.",
+  "oneline.supply": "Syöttö",
+  "oneline.control": "Ohjaus",
+  "oneline.none": "Kytkentäkaaviossa ei ole vielä teholaitteita (katkaisijat, sulakkeet, pääkoskettimet, moottorit, muuntajat), joten yksiviivakaaviolle ei ole aineistoa.",
+  "oneline.done": "Yksiviivakaavio arkilla {sheet}: {devices} laitetta, {links} reittiä, {buses} kiskoa, {supplies} tulevaa syöttöä.",
+  "export.exchange": "Keskukset, virtapiirit, kaapelit ja kuormat (sähkön vaihtotiedosto, JSON)",
+  "exchange.none": "Piirustuksessa ei ole vielä jakokeskusta (ELINSTALL, Keskukset), joten vaihdettavaa ei ole.",
+  "exchange.applied": "Päivitetty {n} virtapiiriä vaihtotiedostosta ({unknown} tiedostossa olevaa virtapiiriä ei ole tässä piirustuksessa)."
 }

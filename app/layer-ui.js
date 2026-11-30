@@ -13,6 +13,10 @@
  *                            sets host.layerManager() → Promise<void>
  */
 import { deleteLayer } from './layertools.js';
+import { matchingLayers, getActive, onActive } from './layerfilters.js';   // ORS2.2
+import { buildFilterBar } from './layerfilters-ui.js';
+import { buildStatesBar } from './layerstates-ui.js';   // ORS3.8
+import { activeNamedTable, styleNames } from './stb.js';   // ORS3.2: a Plot style column while a named table is in use
 import { linetypeNames, LINEWEIGHTS, ltLabel, lwLabel } from './linetypes.js';
 
 const sortLayers = (a, b) => (a.name === '0' ? -1 : b.name === '0' ? 1 : a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -26,11 +30,11 @@ export function layerCounts(doc) {
   return n;
 }
 
-export function layerRows(doc, needle = '') {
-  const q = String(needle || '').trim().toLowerCase(), counts = layerCounts(doc);
-  return [...doc.layers.values()].sort(sortLayers).filter((l) => !q || l.name.toLowerCase().includes(q)).map((l) => ({
+export function layerRows(doc, needle = '', filter = null) {   // ORS2.2: filter = a saved filter's name (layerfilters.js)
+  const q = String(needle || '').trim().toLowerCase(), counts = layerCounts(doc), inFilter = filter ? new Set(matchingLayers(doc, filter)) : null;
+  return [...doc.layers.values()].sort(sortLayers).filter((l) => (!q || l.name.toLowerCase().includes(q)) && (!inFilter || inFilter.has(l.name))).map((l) => ({
     name: l.name, current: l.name === doc.current.layer, on: l.on !== false, frozen: !!l.frozen, locked: !!l.locked, plot: l.plot !== false,
-    color: l.color, linetype: l.linetype || 'Continuous', lineweight: Number.isFinite(l.lineweight) ? l.lineweight : -3, newVpFrozen: !!l.newVpFrozen,
+    pstyle: l.pstyle || '', color: l.color, linetype: l.linetype || 'Continuous', lineweight: Number.isFinite(l.lineweight) ? l.lineweight : -3, newVpFrozen: !!l.newVpFrozen,
     objects: counts.get(l.name) || 0,
   }));
 }
@@ -69,9 +73,12 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
     const search = el('input', { type: 'search', className: 'cc-input cc-lm-search', placeholder: t('layermgr.search'), 'aria-label': t('layermgr.search'), autocomplete: 'off', dataset: { lmSearch: '' } });
     search.addEventListener('input', () => { needle = search.value; render(); });
     const body = el('tbody', { dataset: { lmRows: '' } });
+    const fbar = buildFilterBar({ doc, el, t, print, linetypeNames: (d) => linetypeNames(d), onChange: () => { if (dlg.open) render(); } });   // ORS2.2: saved filters by rule
+    const sbar = buildStatesBar({ doc, el, t, print, manage: (o) => host.layerStates?.(o) });   // ORS3.8: layer states
+    const namedTbl = activeNamedTable(doc);   // ORS3.2: the plot style column shows only while the drawing plots with a named table
     const th = (key, title) => el('th', { scope: 'col', title: title || '' }, t('layermgr.col.' + key));
     const table = el('table', { className: 'cc-lm-table', dataset: { lmTable: '' } },
-      el('thead', {}, el('tr', {}, th('status', t('layermgr.col.status.title')), th('name'), th('on'), th('freeze'), th('lock'), th('plot'), th('color'), th('linetype'), th('lineweight'), th('vpfreeze', t('layermgr.col.vpfreeze.title')), th('objects', t('layermgr.col.objects.title')))),
+      el('thead', {}, el('tr', {}, th('status', t('layermgr.col.status.title')), th('name'), th('on'), th('freeze'), th('lock'), th('plot'), th('color'), th('linetype'), th('lineweight'), th('vpfreeze', t('layermgr.col.vpfreeze.title')), ...(namedTbl ? [th('pstyle', t('layermgr.col.pstyle.title'))] : []), th('objects', t('layermgr.col.objects.title')))),
       body);
     const sub = el('div', { className: 'cc-ds-sub', hidden: true, dataset: { lmConfirm: '' } });
     const closeSub = () => { sub.hidden = true; sub.replaceChildren(); };
@@ -90,7 +97,8 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
     };
 
     function render() {
-      const rows = layerRows(doc, needle);
+      const rows = layerRows(doc, needle, getActive(doc));   // ORS2.2
+      fbar.refresh();
       if (!doc.layers.has(sel)) sel = doc.current.layer;
       curLine.textContent = t('layermgr.current', { name: doc.current.layer });
       const lts = linetypeNames(doc);
@@ -111,6 +119,14 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
         const lwSel = el('select', { className: 'cc-select cc-lm-sel', 'aria-label': t('layermgr.lineweight.aria', { name: r.name }), dataset: { lmLineweight: '' } },
           ...[-3, ...LINEWEIGHTS].map((w) => el('option', { value: String(w), selected: w === r.lineweight }, lwLabel(w))));
         lwSel.addEventListener('change', () => change(r.name, { lineweight: Number(lwSel.value) }));
+        const psSel = (row) => {   // ORS3.2: the layer's named plot style
+          const sNames = styleNames(namedTbl);
+          const s2 = el('select', { className: 'cc-select cc-lm-sel', 'aria-label': t('layermgr.pstyle.aria', { name: row.name }), dataset: { lmPstyle: '' } },
+            el('option', { value: '' }, t('layermgr.pstyle.normal')), ...[...new Set([...sNames, ...(row.pstyle ? [row.pstyle] : [])])].filter((n) => n.toLowerCase() !== 'normal').map((n) => el('option', { value: n, selected: n === row.pstyle }, n)));
+          s2.value = row.pstyle || '';
+          s2.addEventListener('change', () => change(row.name, { pstyle: s2.value }));
+          return s2;
+        };
         const sw = (key, on, icon, offIcon, label, patch) => { const b = flag(r, key, on, icon, offIcon, label); b.addEventListener('click', () => change(r.name, patch)); return el('td', { className: 'cc-lm-c' }, b); };
         const tr = el('tr', { className: (r.name === sel ? 'is-sel ' : '') + (r.current ? 'is-current ' : '') + (!r.on || r.frozen ? 'is-off' : ''), 'aria-selected': String(r.name === sel), dataset: { lmRow: r.name } },
           el('td', { className: 'cc-lm-c' }, status),
@@ -123,12 +139,13 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
           el('td', {}, ltSel),
           el('td', {}, lwSel),
           sw('newVpFrozen', r.newVpFrozen, 'snow2', 'window', r.newVpFrozen ? t('layermgr.vpfreeze.off') : t('layermgr.vpfreeze.on'), { newVpFrozen: !r.newVpFrozen }),
+          ...(namedTbl ? [el('td', {}, psSel(r))] : []),   // ORS3.2
           el('td', { className: 'cc-lm-n' }, String(r.objects)));
         tr.addEventListener('click', (e) => { if (!e.target.closest('button, input, select')) pick(r.name, true); });
         tr.addEventListener('dblclick', (e) => { if (!e.target.closest('button, input, select')) { sel = r.name; act.current(); } });
         return tr;
       }));
-      if (!rows.length) body.append(el('tr', {}, el('td', { colSpan: 11, className: 'cc-note' }, t('layermgr.none'))));
+      if (!rows.length) body.append(el('tr', {}, el('td', { colSpan: namedTbl ? 12 : 11, className: 'cc-note' }, t('layermgr.none'))));
       if (renameNext) { const inp = [...body.querySelectorAll('[data-lm-name]')].find((x) => x.dataset.lmName === renameNext); renameNext = null; if (inp) { inp.focus(); inp.select(); } }
     }
     function pick(name, redraw) {
@@ -171,7 +188,7 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
       el('div', { className: 'cc-lm-body' },
         el('div', { className: 'cc-lm-bar', role: 'toolbar', 'aria-label': t('layermgr.title') },
           btn('new', 'plus-lg', t('layermgr.act.new'), t('layermgr.act.new.title')), btn('delete', 'x-lg', t('layermgr.act.delete'), t('layermgr.act.delete.title')), btn('current', 'check2-circle', t('layermgr.act.current'), t('layermgr.act.current.title')), search),
-        el('div', { className: 'cc-lm-scroll' }, table), sub, note),
+        fbar.el, sbar.el, el('div', { className: 'cc-lm-scroll' }, table), sub, note),   // ORS2.2
       el('div', { className: 'cc-plot-foot' }, el('span', { className: 'cc-note' }, t('layermgr.hint')), el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { lmClose: '' }, onclick: () => dlg.close() }, t('layermgr.close'))));
     dlg.addEventListener('keydown', (e) => e.stopPropagation());
     let queued = false;
@@ -181,7 +198,7 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
       queued = true;
       queueMicrotask(() => { queued = false; const a = document.activeElement; if (dlg.open && !(a && body.contains(a) && a.matches('input[type="text"]') && !renameNext)) render(); else if (dlg.open) curLine.textContent = t('layermgr.current', { name: doc.current.layer }); });
     });
-    dlg.addEventListener('close', () => { off(); open = null; dlg.remove(); focusCommandLine(); done(); });
+    dlg.addEventListener('close', () => { off(); fbar.destroy(); sbar.destroy(); open = null; dlg.remove(); focusCommandLine(); done(); });
     render();
     root.append(dlg);
     dlg.showModal();

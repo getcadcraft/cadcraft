@@ -1,0 +1,447 @@
+{
+ "format": "cadcraft-lesson",
+ "version": 1,
+ "id": "logic",
+ "title": "Logic gates and a truth table",
+ "goal": "Read a gate by its truth table, then combine two gates into a half adder that adds two bits.",
+ "vars": {},
+ "steps": [
+  {
+   "title": "An AND gate",
+   "text": "Place two logic switches A and B (tags SA and SB), an AND gate and a logic lamp. Wire A and B to the gate inputs and the gate output to the lamp. Name the output net y, and add a ground anywhere. Flip the switches in Live mode and write down when the lamp lights. An AND gate is high only when both inputs are high.",
+   "live": true,
+   "circuit": {
+    "parts": [
+     {
+      "id": "SA",
+      "type": "LSW",
+      "at": [
+       80,
+       100
+      ]
+     },
+     {
+      "id": "SB",
+      "type": "LSW",
+      "at": [
+       80,
+       180
+      ]
+     },
+     {
+      "id": "U1",
+      "type": "AND",
+      "at": [
+       240,
+       140
+      ]
+     },
+     {
+      "id": "H1",
+      "type": "LLAMP",
+      "at": [
+       360,
+       140
+      ]
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       260
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "SA.out",
+      "U1.a"
+     ],
+     [
+      "SB.out",
+      "U1.b"
+     ],
+     [
+      "U1.y",
+      "H1.in"
+     ]
+    ],
+    "names": {
+     "U1.y": "y"
+    }
+   },
+   "checks": [
+    {
+     "measure": "logic(y)",
+     "set": {
+      "SA.state": "no",
+      "SB.state": "no"
+     },
+     "label": "Output y with A = 0 and B = 0",
+     "expect": "and(0,0)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 0 and B = 0. Is the gate the right kind, and are both inputs wired?"
+    },
+    {
+     "measure": "logic(y)",
+     "set": {
+      "SA.state": "no",
+      "SB.state": "yes"
+     },
+     "label": "Output y with A = 0 and B = 1",
+     "expect": "and(0,1)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 0 and B = 1. Is the gate the right kind, and are both inputs wired?"
+    },
+    {
+     "measure": "logic(y)",
+     "set": {
+      "SA.state": "yes",
+      "SB.state": "no"
+     },
+     "label": "Output y with A = 1 and B = 0",
+     "expect": "and(1,0)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 1 and B = 0. Is the gate the right kind, and are both inputs wired?"
+    },
+    {
+     "measure": "logic(y)",
+     "set": {
+      "SA.state": "yes",
+      "SB.state": "yes"
+     },
+     "label": "Output y with A = 1 and B = 1",
+     "expect": "and(1,1)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 1 and B = 1. Is the gate the right kind, and are both inputs wired?"
+    }
+   ]
+  },
+  {
+   "title": "Change it to an OR",
+   "text": "Swap the gate for an OR gate. The output is now high when either input is.",
+   "live": true,
+   "circuit": {
+    "parts": [
+     {
+      "id": "SA",
+      "type": "LSW",
+      "at": [
+       80,
+       100
+      ]
+     },
+     {
+      "id": "SB",
+      "type": "LSW",
+      "at": [
+       80,
+       180
+      ]
+     },
+     {
+      "id": "U1",
+      "type": "OR",
+      "at": [
+       240,
+       140
+      ]
+     },
+     {
+      "id": "H1",
+      "type": "LLAMP",
+      "at": [
+       360,
+       140
+      ]
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       260
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "SA.out",
+      "U1.a"
+     ],
+     [
+      "SB.out",
+      "U1.b"
+     ],
+     [
+      "U1.y",
+      "H1.in"
+     ]
+    ],
+    "names": {
+     "U1.y": "y"
+    }
+   },
+   "checks": [
+    {
+     "measure": "logic(y)",
+     "set": {
+      "SA.state": "no",
+      "SB.state": "no"
+     },
+     "label": "Output y with A = 0 and B = 0",
+     "expect": "or(0,0)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 0 and B = 0. Is the gate the right kind, and are both inputs wired?"
+    },
+    {
+     "measure": "logic(y)",
+     "set": {
+      "SA.state": "no",
+      "SB.state": "yes"
+     },
+     "label": "Output y with A = 0 and B = 1",
+     "expect": "or(0,1)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 0 and B = 1. Is the gate the right kind, and are both inputs wired?"
+    },
+    {
+     "measure": "logic(y)",
+     "set": {
+      "SA.state": "yes",
+      "SB.state": "no"
+     },
+     "label": "Output y with A = 1 and B = 0",
+     "expect": "or(1,0)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 1 and B = 0. Is the gate the right kind, and are both inputs wired?"
+    },
+    {
+     "measure": "logic(y)",
+     "set": {
+      "SA.state": "yes",
+      "SB.state": "yes"
+     },
+     "label": "Output y with A = 1 and B = 1",
+     "expect": "or(1,1)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 1 and B = 1. Is the gate the right kind, and are both inputs wired?"
+    }
+   ]
+  },
+  {
+   "title": "A half adder",
+   "text": "Add two bits with two gates. An XOR gate gives the sum bit (high when the inputs differ) and an AND gate gives the carry bit (high only when both are 1). Wire both gates to switches A and B and name the outputs sum and carry. Check the whole table: 0+0, 0+1, 1+0 and 1+1 = 10 in binary.",
+   "live": true,
+   "circuit": {
+    "parts": [
+     {
+      "id": "SA",
+      "type": "LSW",
+      "at": [
+       80,
+       60
+      ]
+     },
+     {
+      "id": "SB",
+      "type": "LSW",
+      "at": [
+       80,
+       160
+      ]
+     },
+     {
+      "id": "U1",
+      "type": "XOR",
+      "at": [
+       240,
+       100
+      ]
+     },
+     {
+      "id": "U2",
+      "type": "AND",
+      "at": [
+       240,
+       220
+      ]
+     },
+     {
+      "id": "H1",
+      "type": "LLAMP",
+      "at": [
+       380,
+       100
+      ]
+     },
+     {
+      "id": "H2",
+      "type": "LLAMP",
+      "at": [
+       380,
+       220
+      ]
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       300
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "SA.out",
+      "U1.a"
+     ],
+     [
+      "SB.out",
+      "U1.b"
+     ],
+     [
+      "U1.y",
+      "H1.in"
+     ],
+     [
+      "U2.y",
+      "H2.in"
+     ]
+    ],
+    "names": {
+     "SA.out": "A",
+     "U2.a": "A",
+     "SB.out": "B",
+     "U2.b": "B",
+     "U1.y": "sum",
+     "U2.y": "carry"
+    }
+   },
+   "checks": [
+    {
+     "measure": "logic(sum)",
+     "set": {
+      "SA.state": "no",
+      "SB.state": "no"
+     },
+     "label": "Sum with A = 0 and B = 0",
+     "expect": "xor(0,0)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 0 and B = 0. Is the gate the right kind, and are both inputs wired?"
+    },
+    {
+     "measure": "logic(sum)",
+     "set": {
+      "SA.state": "no",
+      "SB.state": "yes"
+     },
+     "label": "Sum with A = 0 and B = 1",
+     "expect": "xor(0,1)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 0 and B = 1. Is the gate the right kind, and are both inputs wired?"
+    },
+    {
+     "measure": "logic(sum)",
+     "set": {
+      "SA.state": "yes",
+      "SB.state": "no"
+     },
+     "label": "Sum with A = 1 and B = 0",
+     "expect": "xor(1,0)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 1 and B = 0. Is the gate the right kind, and are both inputs wired?"
+    },
+    {
+     "measure": "logic(sum)",
+     "set": {
+      "SA.state": "yes",
+      "SB.state": "yes"
+     },
+     "label": "Sum with A = 1 and B = 1",
+     "expect": "xor(1,1)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 1 and B = 1. Is the gate the right kind, and are both inputs wired?"
+    },
+    {
+     "measure": "logic(carry)",
+     "set": {
+      "SA.state": "no",
+      "SB.state": "no"
+     },
+     "label": "Carry with A = 0 and B = 0",
+     "expect": "and(0,0)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 0 and B = 0. Is the gate the right kind, and are both inputs wired?"
+    },
+    {
+     "measure": "logic(carry)",
+     "set": {
+      "SA.state": "no",
+      "SB.state": "yes"
+     },
+     "label": "Carry with A = 0 and B = 1",
+     "expect": "and(0,1)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 0 and B = 1. Is the gate the right kind, and are both inputs wired?"
+    },
+    {
+     "measure": "logic(carry)",
+     "set": {
+      "SA.state": "yes",
+      "SB.state": "no"
+     },
+     "label": "Carry with A = 1 and B = 0",
+     "expect": "and(1,0)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 1 and B = 0. Is the gate the right kind, and are both inputs wired?"
+    },
+    {
+     "measure": "logic(carry)",
+     "set": {
+      "SA.state": "yes",
+      "SB.state": "yes"
+     },
+     "label": "Carry with A = 1 and B = 1",
+     "expect": "and(1,1)",
+     "tol": {
+      "abs": 0.1
+     },
+     "hint": "Check the truth table of this gate for A = 1 and B = 1. Is the gate the right kind, and are both inputs wired?"
+    }
+   ]
+  }
+ ]
+}

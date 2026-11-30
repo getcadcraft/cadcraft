@@ -556,5 +556,22 @@
   "co.bad.out": "Svaki novi tok treba novi naziv: mora počinjati slovom, imati najviše 24 znaka i ne smije već postojati u modelu.",
   "co.bad.ports": "Unesite jedan naziv priključka za svaki tok.",
   "co.bad.param": "Parametre zapišite kao Naziv=vrijednost, odvojene točkom sa zarezom.",
-  "co.added": "Jedinica {id} ({prog}) dodana je u procesni model: ulazi {ins}, izlazi {outs}."
+  "co.added": "Jedinica {id} ({prog}) dodana je u procesni model: ulazi {ins}, izlazi {outs}.",
+  "live.h.trend": "Trend",
+  "live.trend.tag": "Oznaka",
+  "live.trend.save": "Spremi trend (CSV)",
+  "live.trend.none": "Još nema što nacrtati. Prikažite očitanja ili očitajte uređaje: svako očitanje dodaje se trendu.",
+  "live.trend.caption": "{label}: vrijednosti: {n}, od {min} do {max} {unit}.",
+  "live.trend.gap": "Prekidi u liniji: loša kvaliteta ili nema vrijednosti dulje od {s} s.",
+  "live.act.fill": "Popuni kartu iz crteža",
+  "live.fill.done": "Dodano na kartu iz crteža: {n}. Svakoj dodijelite uređaj i adresu.",
+  "live.fill.none": "Svaka oznaka na crtežu već je na karti.",
+  "live.poll.label": "Očitavaj uređaje svake",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Očitavanje uređaja svake {s} s. Odznačite za zaustavljanje.",
+  "live.poll.off": "Očitavanje je zaustavljeno.",
+  "live.act.history": "Učitaj povijest (OPC UA)",
+  "live.hist.hours": "sati unazad",
+  "live.hist.done": "Učitano prošlih vrijednosti s poslužitelja: {n}.",
+  "live.hist.none": "Učitavanje povijesti zahtijeva OPC UA vezu CadCraft Studija: stranica preglednika ne može doći do poslužitelja postrojenja."
 }

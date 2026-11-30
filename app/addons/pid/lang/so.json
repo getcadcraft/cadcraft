@@ -556,5 +556,22 @@
   "co.bad.out": "Socod kasta oo cusub waa inuu magac cusub yeeshaa: ku bilaabo xaraf, ilaa 24 xaraf, oo aan horay moodeelka ugu jirin.",
   "co.bad.ports": "Magac albaab keliya u geli socod kasta.",
   "co.bad.param": "Halbeegyada u qor sida Magac=qiime, kala saaray far-kabo (;).",
-  "co.added": "Unugga {id} ({prog}) waxa lagu daray moodeelka habaynta: gelinta {ins}, soo-baxa {outs}."
+  "co.added": "Unugga {id} ({prog}) waxa lagu daray moodeelka habaynta: gelinta {ins}, soo-baxa {outs}.",
+  "live.h.trend": "Jihada",
+  "live.trend.tag": "Tag",
+  "live.trend.save": "Kaydi jihada (CSV)",
+  "live.trend.none": "Wali wax la sawirin karo ma jiro. Muuji akhriska ama akhri aaladaha: akhrin kasta wuxuu ku daraa jihada.",
+  "live.trend.caption": "{label}: {n} qiime, laga bilaabo {min} ilaa {max} {unit}.",
+  "live.trend.gap": "Xariiqda waa jab: tayada oo xun, ama qiime aan lahayn in ka badan {s} s.",
+  "live.act.fill": "Khariidadda ka buuxi naqshadda",
+  "live.fill.done": "{n} tag oo ka yimid naqshadda ayaa lagu daray khariidadda. Mid kasta u dhig aalad iyo cinwaan.",
+  "live.fill.none": "Tag kasta oo ku jira naqshadda horay ayuu khariidadda ugu jiray.",
+  "live.poll.label": "Sii akhri mar kasta",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Aaladaha waxaa la akhrinayaa {s} s kasta. Ka saar calaamadda si aad u joojiso.",
+  "live.poll.off": "Akhrintii waa la joojiyay.",
+  "live.act.history": "Soo rar taariikhda (OPC UA)",
+  "live.hist.hours": "saacadood gadaal",
+  "live.hist.done": "{n} qiime oo hore ayaa laga soo rartay server-ka.",
+  "live.hist.none": "Soo rarista taariikhda waxay u baahan tahay xiriirka OPC UA ee CadCraft Studio: bogga browser-ka ma gaari karo server-ka warshadda."
 }

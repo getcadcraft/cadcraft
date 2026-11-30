@@ -1,0 +1,12 @@
+{
+ "cases": [
+  {"id": "h3-free", "name": "Free space and a surface", "result": "In free space the route is the straight line (130 mm for (30, 40, 120)); two connectors on one surface leave by the radius, run straight and return: 1 + 30 + 1 = 32 mm (bin/test-harness3d.mjs)"},
+  {"id": "h3-wall", "name": "Over a wall and round a slab", "result": "Over a 5 mm wall on a floor the path touches the two top corners, with or without a bundle radius, to 1e-6 relative; round a 2 mm slab it touches the two vertical edges: 2 x sqrt(9 squared + 5 squared) + 2 = 22.5913 mm, with an enlargement of 2 mm the corners move out by 2 mm; the same answer for three different grid cells (bin/test-harness3d.mjs)"},
+  {"id": "h3-closed", "name": "Closed and open rooms", "result": "A point shut in a room has no route and says so; with a 6 mm door in line the wire goes straight out, 50 mm (bin/test-harness3d.mjs)"},
+  {"id": "h3-mesh", "name": "Meshes as cells", "result": "A cube skin of 10 mm at 5 mm cells fills 8 cells and joins into one 1000 mm3 block; a triangle touches 13 of the 16 cells over it; a wall plane read from an OBJ routes round its edge in the closed-form length (bin/test-harness3d.mjs)"},
+  {"id": "h3-bends", "name": "Bends", "result": "A right angle at a 10 mm bend radius needs 10 x tan 45 = 10 mm of run each side; two right angles 15 mm apart need 20 mm and are reported; a hairpin is reported (bin/test-harness3d.mjs)"},
+  {"id": "h3-lengths", "name": "Bundles and lengths", "result": "A bundle of three 2 mm wires is sqrt(12 / 0.7) mm; a 100 mm route becomes 100 x 1.03 + 30 + 10 = 143 mm for each wire; the lengths go back into the wire rows and a lengths file reads back (bin/test-harness3d.mjs)"},
+  {"id": "h3-variants", "name": "Variants", "result": "Conditions with and, or, not and brackets follow the precedence of and before or; bad conditions are refused; each variant keeps what its conditions allow; a dangling wire, a fuse of 6 A with 4 A + 3 A loads, a 12 A load on a 10 A supply and a 4 A load on 1.5 mm2 against your own table are each found; copper 8960 kg/m3 x 2.5 mm2 x 10 m = 0.224 kg (bin/test-harness3d.mjs)"},
+  {"id": "h3-browser", "name": "In a real browser", "result": "In CadCraft the tab opens, the example routes, the numbers on the page equal the engine's, the lengths go into the Harness add-on's wires; in PartCraft and ModelCraft the tab opens and routes (tools/panels/browser.mjs)"}
+ ]
+}

@@ -410,5 +410,16 @@
   "pv.bad.empty": "Det PV-enlinjeskjemaet har ingen deler.",
   "pv.title": "PV-enlinjeskjema",
   "pv.note": "Eksempelfaktorer og ledningstabeller, satt i BimCraft av den som laget dette. Ikke en samsvarserklæring: kontroller med en kvalifisert ingeniør og gjeldende regelverk.",
-  "pv.done": "PV-enlinjeskjema plassert på et nytt ark: {n} deler, {w} ledninger. Kjør ELTAG for å nummerere delene du vil ha nummerert."
+  "pv.done": "PV-enlinjeskjema plassert på et nytt ark: {n} deler, {w} ledninger. Kjør ELTAG for å nummerere delene du vil ha nummerert.",
+  "cmd.eloneline.help": "Et enlinjeskjema fra skjemaet: hvert kraftapparat én gang, parallelle ledere som én linje med antall, på et nytt ark (ELOL)",
+  "ui.oneline": "Enlinjeskjema",
+  "oneline.title": "Enlinjeskjema",
+  "oneline.note": "Laget fra skjemaet; det følger ikke senere endringer. Et tegnehjelpemiddel, ikke en godkjenning: ansvarlig ingeniør kontrollerer den.",
+  "oneline.supply": "Forsyning",
+  "oneline.control": "Styring",
+  "oneline.none": "Skjemaet har ingen kraftapparater ennå (automatsikringer, sikringer, hovedkontakter, motorer, transformatorer), så det er ingenting å lage et enlinjeskjema av.",
+  "oneline.done": "Enlinjeskjema på ark {sheet}: {devices} apparater, {links} forbindelser, {buses} samleskinner, {supplies} innkommende forsyninger.",
+  "export.exchange": "Tavler, kurser, kabler og laster (elektrisk utveksling, JSON)",
+  "exchange.none": "Tegningen har ingen fordelingstavle ennå (ELINSTALL, Boards), så det er ingenting å utveksle.",
+  "exchange.applied": "Oppdaterte {n} kurser fra utvekslingsfilen ({unknown} kurser i den finnes ikke i denne tegningen)."
 }

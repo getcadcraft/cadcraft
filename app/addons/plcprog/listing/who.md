@@ -1,0 +1,4 @@
+- A controls engineer who wants to sketch and test logic before the hardware is on the bench.
+- A student or apprentice learning ladder, structured text and function block diagram side by side.
+- A machine builder who wants a first operator screen and motion sequence to show a customer.
+- A building automation planner counting devices, currents and addresses before ordering.

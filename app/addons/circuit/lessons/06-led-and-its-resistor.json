@@ -1,0 +1,226 @@
+{
+ "format": "cadcraft-lesson",
+ "version": 1,
+ "id": "led",
+ "title": "An LED and its resistor",
+ "goal": "Choose a series resistor that sets an LED to a chosen current, and see what happens with too small a resistor.",
+ "vars": {
+  "V": "5",
+  "I": "10m",
+  "Imax": "20m",
+  "R": "330",
+  "Rsmall": "100"
+ },
+ "steps": [
+  {
+   "title": "Pick the resistor",
+   "text": "Build a 5 V source, a resistor R1 and an LED to ground, the LED pointing down. Choose R1 so about 10 mA flows. The LED holds its own voltage of about 2 V, so the resistor takes the rest: R = (V - Vf) / I. Pick a value, run, and adjust until the current is within 2 mA of 10 mA.",
+   "circuit": {
+    "parts": [
+     {
+      "id": "V1",
+      "type": "V",
+      "at": [
+       80,
+       160
+      ],
+      "values": {
+       "dc": "$V"
+      }
+     },
+     {
+      "id": "R1",
+      "type": "R",
+      "at": [
+       200,
+       120
+      ],
+      "values": {
+       "value": "$R"
+      }
+     },
+     {
+      "id": "D1",
+      "type": "LED",
+      "at": [
+       320,
+       160
+      ],
+      "rot": 1
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       240
+      ]
+     },
+     {
+      "id": "G2",
+      "type": "GND",
+      "at": [
+       320,
+       240
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "V1.p",
+      "R1.a"
+     ],
+     [
+      "R1.b",
+      "D1.a"
+     ],
+     [
+      "D1.k",
+      "G2.g"
+     ],
+     [
+      "V1.n",
+      "G1.g"
+     ]
+    ]
+   },
+   "checks": [
+    {
+     "measure": "i(R1)",
+     "label": "LED current",
+     "expect": "I",
+     "tol": {
+      "abs": "2m"
+     },
+     "hint": "Too much current: raise R1. Too little: lower it. The resistor has the supply minus the LED drop across it, and I = that / R1."
+    },
+    {
+     "measure": "i(R1)",
+     "label": "Within the LED rating",
+     "below": "Imax",
+     "hint": "The LED is rated for 20 mA in this part; keep below that."
+    }
+   ]
+  },
+  {
+   "title": "Too small a resistor",
+   "text": "Set R1 to 100 ohms. The current climbs past the LED rating. Read it and see how far over it is.",
+   "circuit": {
+    "from": "previous",
+    "set": {
+     "R1.value": "$Rsmall"
+    }
+   },
+   "checks": [
+    {
+     "measure": "i(R1)",
+     "label": "Current with a small resistor",
+     "expect": "(V-diode_drop(V,Rsmall,1e-18,2))/Rsmall",
+     "tol": {
+      "rel": 0.03
+     },
+     "hint": "The LED drop moves very little, so the current is about (supply - drop) / 100."
+    },
+    {
+     "measure": "i(R1)",
+     "label": "Over the LED rating",
+     "above": "Imax",
+     "hint": "It should read above 20 mA: this LED would be overstressed."
+    }
+   ]
+  },
+  {
+   "title": "The wrong way round",
+   "text": "Turn the LED round. Now it blocks and nothing lights.",
+   "circuit": {
+    "parts": [
+     {
+      "id": "V1",
+      "type": "V",
+      "at": [
+       80,
+       160
+      ],
+      "values": {
+       "dc": "$V"
+      }
+     },
+     {
+      "id": "R1",
+      "type": "R",
+      "at": [
+       200,
+       120
+      ],
+      "values": {
+       "value": "$R"
+      }
+     },
+     {
+      "id": "D1",
+      "type": "LED",
+      "at": [
+       320,
+       160
+      ],
+      "rot": 3
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       240
+      ]
+     },
+     {
+      "id": "G2",
+      "type": "GND",
+      "at": [
+       320,
+       240
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "V1.p",
+      "R1.a"
+     ],
+     [
+      "R1.b",
+      "D1.k"
+     ],
+     [
+      "D1.a",
+      "G2.g"
+     ],
+     [
+      "V1.n",
+      "G1.g"
+     ]
+    ]
+   },
+   "checks": [
+    {
+     "measure": "i(R1)",
+     "label": "Current through R1",
+     "expect": "0",
+     "tol": {
+      "abs": 1e-9
+     },
+     "hint": "An LED only conducts one way. The triangle must point toward ground."
+    },
+    {
+     "measure": "vd(D1)",
+     "label": "Voltage across the LED (anode minus cathode)",
+     "expect": "-V",
+     "tol": {
+      "abs": 0.05
+     },
+     "hint": "With no current the resistor has no drop, so the blocked LED has the whole supply across it, cathode higher."
+    }
+   ]
+  }
+ ]
+}

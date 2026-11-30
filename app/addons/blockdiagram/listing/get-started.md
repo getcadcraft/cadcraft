@@ -1,0 +1,4 @@
+- Switch the add-on on in Settings, Add-ons, then open the Block diagram tab.
+- Under Diagram, load the example PID loop on a third-order plant and press Run. Read the plot and the overshoot.
+- Open Control design: read the margins of the plant, look at the root locus, and try PID tuning.
+- Load Digital PI loop with a limit, open C code and press Make the C code.

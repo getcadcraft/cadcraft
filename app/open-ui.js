@@ -11,12 +11,15 @@ import { missingFonts as shxMissing } from './shx-text.js';
 import { sendHandoff } from './handoff.js';
 import { readSwExport, loadSwSketch } from './swsketch.js';
 import { dxfTextOf } from './dxf-open.js';
+import { applyViewState } from './viewstate.js';   // ORS2.13
+import { loadPicturesFrom } from './pictures.js';
+import { offerMissingPictures, folderFromFiles } from './pictures-offer.js';   // FX.613
 import { readDxf } from './dxf.js';
 import { readDxfAsync, readDwgDrawingAsync } from './dxf-read-async.js';   // 0.11 PERF.30: the DXF reader in a worker
 import { importDwg, importDwgAsync, VERSIONS, preR13 } from './dwg-import.js';
 
 export function mountOpen(ctx) {
-  const { doc, view, host, engine, print, status, renderInfo, hideHint, focusCommandLine, tabs, localHist, offerAddons, renderTabs, ask, busy, root } = ctx;
+  const { doc, view, host, engine, print, status, renderInfo, hideHint, focusCommandLine, tabs, localHist, offerAddons, renderTabs, ask, busy, root, settings } = ctx;
 
   // ---- files ----
   let readDwg = null;   // cc-dwg's reader in a worker (./dwg/read-async.js: readDwgAsync, 0.4 1.3), imported with the first DWG
@@ -46,6 +49,8 @@ export function mountOpen(ctx) {
   }
   /** A HostFile (picked, dropped, launched): a set file opens in the Sheet Set panel with its folder when the host can
    *  reach it (desktop), anything else through openLocal; a drawing that can be written in place is kept as its target. */
+  // Owner 2026-11-28: a file this app could not open leaves Recent files (host.recent.refused)
+  const refuseHanded = async (hf) => { try { if (hf) await ctx.fileHost.recent.refused(hf); } catch { /* the list stays */ } };
   async function openHostFile(hf) {
     if (/\.ccsheets$/i.test(hf.name) && host.sheetSet) {
       const folder = ctx.fileHost.folderOf(hf);
@@ -55,8 +60,11 @@ export function mountOpen(ctx) {
     if (lockGo === 'cancel') return;
     let file;
     try { const b = await hf.file(); file = b instanceof File ? b : new File([b], hf.name, { lastModified: hf.lastModified || Date.now() }); }
-    catch (err) { print(t('app.open.failed', { file: hf.name, why: err.message })); return; }
-    if ((await openLocal(file)) && hf.writable && /\.(dwg|dxf|cbor)$/i.test(hf.name)) {
+    catch (err) { print(t('app.open.failed', { file: hf.name, why: err.message })); await refuseHanded(hf); return; }
+    hostOpening = /\.(dwg|dxf)$/i.test(hf.name) ? hf : null;   // FX.613: openLocalNow tries this file's own folder for the drawing's pictures, then asks for what is still missing
+    const opened = await openLocal(file, null, hf);
+    hostOpening = null;
+    if (opened && hf.writable && /\.(dwg|dxf|cbor)$/i.test(hf.name)) {
       host.drawingLock?.opened(hf, lockGo);   // ORS.27: take the lock (not when read-only)
       if (lockGo === 'readonly') return;   // ORS.27: read-only = no file to save back to (Save asks for a name)
       ctx.keepTarget(hf);
@@ -65,21 +73,39 @@ export function mountOpen(ctx) {
     }
   }
 
+  async function picturesOnOpen(hf, d) {
+    if (hf) await picturesBeside(hf);
+    if (d !== doc) return;   // another drawing came to the front meanwhile
+    await offerMissingPictures({ doc, ask, print, pickFiles: (o) => pickPictures(!!o?.multiple), pickFolder: () => pickPictureFolder(), redraw: () => { doc.pictureVersion = (doc.pictureVersion || 0) + 1; view.invalidate(true); } });   // FX.613: the view itself (host.redraw is not on this host: the picture only showed after the next repaint)
+  }
+
+  /** The pictures a drawing names, looked for in its own folder — where the host lets the page read that folder (Studio, for
+   *  a folder the person has chosen; a browser gives a page no folder of a file). IMAGE asks for the rest. */
+  let hostOpening = null;
+  async function picturesBeside(hf) {
+    const folder = ctx.fileHost.folderOf?.(hf);
+    const n = folder ? await loadPicturesFrom(doc, folder) : 0;
+    if (!n) return;
+    doc.pictureVersion = (doc.pictureVersion || 0) + 1;
+    view.invalidate(true);
+    print(t('pic.beside', { n }));
+  }
+
   /** `recovered` (dwg-autosave.js): the copy's name, source file and save format; the drawing opens unsaved, and a failure throws. */
-  function openLocal(file, recovered = null) { return oneAtATime(() => openLocalNow(file, recovered)); }
-  async function openLocalNow(file, recovered) {
+  function openLocal(file, recovered = null, hf = null) { return oneAtATime(() => openLocalNow(file, recovered, hf)); }
+  async function openLocalNow(file, recovered, hf = null) {   // hf: the HostFile the shell handed over (Recent files), when there is one
     const ext = (file.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
     if (isCloudFile(file.name)) {   // a point cloud goes under the drawing, at its own coordinates (SG.1); a scanner's own file gets its card (0.6 PF)
       try { await attachFile({ host, print, doc }, file); } catch (err) { print(t('pc.failed', { file: file.name, why: err.message })); } finally { busy(null); }
       return true;
     }
     if (ext === 'pdf') { await openPdfFile(file); return true; }   // 0.7 D7.24: a PDF is imported as drawing objects or attached as an underlay
-    if (ext === 'json') { openSketchExport(file); return; }
-    if (ext === 'ccbundle' || (ext === 'zip' && /ccbundle/i.test(file.name))) { await openBundleHere(file); return; }   // 0.8 BIM-BUNDLE-OPEN: a project bundle's drawings + standards (bundle-cad.js)
+    if (ext === 'json') { openSketchExport(file, hf); return; }
+    if (ext === 'ccbundle' || (ext === 'zip' && /ccbundle/i.test(file.name))) { await openBundleHere(file, hf); return; }   // 0.8 BIM-BUNDLE-OPEN: a project bundle's drawings + standards (bundle-cad.js)
     if (['pln', 'pla', 'tpl', 'bpn'].includes(ext)) { otherProject(file, ext); return; }
     if (ext === 'ccsheets') { print(t('sheetset.open.viafolder', { file: file.name })); host.sheetSet?.focus(); return; }   // a set needs its folder (its drawings)
     if (host.openAppFile && (await host.openAppFile(file))) return;   // .lsp / .dcl load, .pgp aliases (appload.js)
-    if (ext !== 'dwg' && ext !== 'dxf' && ext !== 'cbor') { print(t('app.open.wrong_type', { file: file.name })); return; }
+    if (ext !== 'dwg' && ext !== 'dxf' && ext !== 'cbor') { print(t('app.open.wrong_type', { file: file.name })); await refuseHanded(hf); return; }
     await freeEngine();
     busy('Opening ' + file.name + '…');
     await frame();
@@ -99,6 +125,7 @@ export function mountOpen(ctx) {
       view.fit();
       view.restorePanes(doc.vports);   // the split screen it was saved with (or one pane)
       if (!view.panes && doc.inModel && doc.viewTwist) { view.tw = doc.viewTwist; view.fit(); }   // one pane saved turned (DR.8)
+      if (!view.panes) applyViewState(view, doc, { mode: settings?.openView });   // ORS2.13: the view it was saved at, when that is a view of this drawing (else the extents above)
       renderTabs();
       renderInfo();
       hideHint();
@@ -106,10 +133,14 @@ export function mountOpen(ctx) {
       print(doc.meta?.units ? t('app.insertf.units_stated', { file: file.name, units: doc.meta.units }) : t('app.open.units_none', { file: file.name }));   // 0.10 BK.8: what the file says about its units, every time
       offerAddons();   // 0.8 AL.6
       { const miss = shxMissing(doc); if (miss.length) print(t('shx.open.missing', { list: miss.map((m) => m.font).join(', ') })); }   // 0.8 D8.7
+      // FX.613: the pictures the drawing names: its own folder first (where the host reads it), then the ones still missing are listed by name and
+      // asked for (files or a folder). Not awaited: the drawing is open, and the question is the person's to answer when they like.
+      { const hf = hostOpening; hostOpening = null; const d = doc; picturesOnOpen(hf, d).catch((err) => console.warn('pictures:', err)); }
       return true;
     } catch (err) {
       if (!err?.expected) console.error(err);   // a refusal we word ourselves (an R12 DWG, 0.6 DF.11) is no fault
       print(t('app.open.failed', { file: file.name, why: err.message }));
+      await refuseHanded(hf);
       if (recovered) throw err;
       return false;
     } finally { busy(null); }
@@ -142,11 +173,11 @@ export function mountOpen(ctx) {
   }
 
   /** A sketch export from the CadCraft macro for SolidWorks (cadcraft-sw-export JSON): one sketch → the drawing. */
-  async function openSketchExport(file) {
+  async function openSketchExport(file, hf = null) {
     await freeEngine();
     let r;
     try { r = readSwExport(await file.text()); } catch (err) { r = { ok: false, error: err.message }; }
-    if (!r.ok) { print(t('app.open.failed', { file: file.name, why: r.error })); return; }
+    if (!r.ok) { print(t('app.open.failed', { file: file.name, why: r.error })); await refuseHanded(hf); return; }
     let pick = r.sketches[0].name;
     if (r.sketches.length > 1) {
       const k = await ask({ title: t('app.open_which_sketch'), text: t('app.sketch.which', { file: file.name, n: r.sketches.length }), buttons: [['cancel', t('opt.cancel'), 'btn-line'], ...r.sketches.slice(0, 8).map((s, i) => ['s' + i, s.name, i ? 'btn-line' : 'btn-plot'])] });
@@ -156,7 +187,7 @@ export function mountOpen(ctx) {
     }
     if (!tabs.pristine()) await tabs.add({ name: file.name.replace(/\.[^.]+$/, '') });   // its own tab (doctabs.js)
     const res = loadSwSketch(doc, r.exp, pick);
-    if (!res.ok) { print(t('app.open.failed', { file: file.name, why: res.error })); return; }
+    if (!res.ok) { print(t('app.open.failed', { file: file.name, why: res.error })); await refuseHanded(hf); return; }
     ctx.lastReport = { read: res.report.read, skipped: {}, notes: res.report.notes };
     host.setSelection(new Set());
     view.fit();
@@ -168,11 +199,11 @@ export function mountOpen(ctx) {
 
   /** A project bundle (0.8 BIM-BUNDLE-OPEN + DF.12b): its first DWG drawing opens as usual, the other drawings are listed, and the bundle's layers and
    *  dashed line types are added to the drawing. A bundle with no DWG says so and points to BimCraft, which opens the whole project. */
-  async function openBundleHere(file) {
+  async function openBundleHere(file, hf = null) {
     let b;
     try { b = await (await import('./bundle-cad.js')).bundleDrawings(file); }
-    catch (err) { print(t('bundle.cad.failed', { file: file.name, why: String(err && err.code || 'broken') })); return; }
-    if (!b.files.length) { print(t('bundle.cad.nodwg', { file: file.name })); return; }
+    catch (err) { print(t('bundle.cad.failed', { file: file.name, why: String(err && err.code || 'broken') })); await refuseHanded(hf); return; }
+    if (!b.files.length) { print(t('bundle.cad.nodwg', { file: file.name })); await refuseHanded(hf); return; }
     const BC = await import('./bundle-cad.js');
     const first = b.files[0];
     print(t('bundle.cad.opening', { file: file.name, name: first.name, n: b.files.length }));
@@ -254,7 +285,7 @@ export function mountOpen(ctx) {
   /** INSERT, File: pick a DWG/DXF and read it (without opening it). → { drawing, fileName } | null */
   function pickPictures(multiple) {
     return new Promise((done) => {
-      const inp = el('input', { type: 'file', accept: '.png,.jpg,.jpeg,image/png,image/jpeg', multiple, className: 'visually-hidden', tabIndex: -1, 'aria-hidden': 'true', 'aria-label': t('app.pictures.pick') });
+      const inp = el('input', { type: 'file', accept: '.png,.jpg,.jpeg,.bmp,.gif,.tif,.tiff,image/png,image/jpeg,image/bmp,image/gif,image/tiff', multiple, className: 'visually-hidden', tabIndex: -1, 'aria-hidden': 'true', 'aria-label': t('app.pictures.pick') });
       let settled = false;
       const finish = (v) => { if (settled) return; settled = true; inp.remove(); done(v); };
       inp.addEventListener('cancel', () => finish([]));
@@ -262,6 +293,22 @@ export function mountOpen(ctx) {
         const out = [];
         for (const f of inp.files) out.push({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
         finish(out);
+      });
+      root.append(inp);
+      inp.click();
+    });
+  }
+  /** FX.613: a folder of pictures the person chooses (every browser: a folder picker) → { list, read } as pictures.js loadPicturesFrom reads a folder, or null. */
+  function pickPictureFolder() {
+    return new Promise((done) => {
+      const inp = el('input', { type: 'file', multiple: true, className: 'visually-hidden', tabIndex: -1, 'aria-hidden': 'true', 'aria-label': t('pic.open.folder') });
+      inp.webkitdirectory = true;
+      let settled = false;
+      const finish = (v) => { if (settled) return; settled = true; inp.remove(); done(v); };
+      inp.addEventListener('cancel', () => finish(null));
+      inp.addEventListener('change', () => {
+        const files = [...inp.files].map((f) => ({ path: (f.webkitRelativePath || f.name).split('/').slice(1).join('/') || f.name, read: async () => new Uint8Array(await f.arrayBuffer()) }));
+        finish(files.length ? folderFromFiles(files) : null);
       });
       root.append(inp);
       inp.click();
@@ -306,5 +353,5 @@ export function mountOpen(ctx) {
     });
   }
 
-  return { oneAtATime, openPicked, openHostFile, openLocal, openLocalNow, readDrawing, dwgModel, pickPictures, pickDrawing };
+  return { oneAtATime, openPicked, openHostFile, openLocal, openLocalNow, readDrawing, dwgModel, pickPictures, pickPictureFolder, pickDrawing };
 }

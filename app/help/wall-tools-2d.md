@@ -3,7 +3,7 @@ title: Wall shapes, cuts, offsets and locks for 2D walls
 summary: Draw walls as rectangles, polygons and arcs, split and rejoin them, move them by a dimension, and lock one wall to another or to a grid line. The same tools as BimCraft's walls.
 section: tasks
 order: 74
-keywords: wall, walls toolbar, wall buttons, WALLRECT, WALLROT, WALLPOLY, WALLARC, WALLTAN, WALLPICK, WALLTRACE, WALLSPLIT, WALLSPLITGAP, WALLDISJOIN, WALLJOINSTYLE, join style, mitre, butt, square off, padlock, grip, drag end, rotate, WALLDELSEG, WALLREJOIN, WALLDIM, WALLOFFSET, WALLSTRETCH, WALLHOLD, WALLHOLDDIM, WALLGRID, WALLUNHOLD, WALLHOLDS, WALLJOINS, join, disallow join, lock, grid line, split, gap, offset, location line
+keywords: wall, walls toolbar, wall buttons, WALLRECT, WALLROT, WALLPOLY, WALLARC, WALLTAN, WALLPICK, WALLTRACE, WALLSPLIT, WALLSPLITGAP, WALLDISJOIN, WALLJOINSTYLE, join style, mitre, butt, square off, padlock, grip, drag end, rotate, WALLDELSEG, WALLREJOIN, WALLJOIN, WJ, join two walls, extend walls to meet, WALLDIM, WALLOFFSET, WALLSTRETCH, WALLHOLD, WALLHOLDDIM, WALLGRID, WALLUNHOLD, WALLHOLDS, WALLJOINS, join, disallow join, lock, grid line, split, gap, offset, location line
 ---
 
 These tools work on the 2D walls from `WALL` (see "Draw smart walls, doors and windows in 2D"). They use the same rules as the wall tools in BimCraft, so a wall behaves alike in both.
@@ -44,7 +44,7 @@ A corner where two walls meet end to end is drawn as a mitre unless you choose a
 
 Each one makes the walls in one undo step, with the corners joined. In `WALL`, `O` sets a placement offset (how far to the left of your clicks the wall goes) and `D` turns joining off for the walls you draw next.
 
-- `WALLRECT` (`WR`): two opposite corners, like `RECTANG`.
+- `WALLRECT` (`WR`): two opposite corners, like `RECTANG`. Its `3P` (3Point) option is `WALLROT`.
 - `WALLROT`: the first side, then how far out the other side goes, for a rectangle at any angle.
 - `WALLPOLY` (`WP`): the number of sides (3 to 64), the centre, `I` for inscribed or `C` for circumscribed, then the radius, like `POLYGON`: click it, or type it (a typed radius runs toward the pointer, or along X when the pointer is still on the centre).
 - `WALLARC` (`WARC`): centre, start, end. `D` turns the arc the other way.
@@ -61,9 +61,13 @@ Plan walls are straight, so an arc is drawn as short straight walls of 15 degree
 - `WALLDELSEG`: click the wall, then the two ends of the piece to delete.
 - `WALLREJOIN`: click two parts of one wall to make them one again.
 
+## Join two walls
+
+- `WALLJOIN` (`WJ`, {{ui:Join walls}}): click two walls, each on the part you want to keep. Both walls run to the point where their centre lines meet and make a corner, as FILLET with radius 0 does for lines. When that point lies well inside one wall, the other wall ends on it and makes a T. Walls that cross are trimmed back to the corner. A "Disallow join" on an end that moves is taken off. Doors and windows stay where they are; if one would no longer fit on its wall, the join is refused.
+
 ## Move walls by distance
 
-- `WALLDIM` ({{ui:Edit by dimension}}): click a linear or aligned dimension that runs from one wall to another, then type the new value. The wall at the far end moves square to itself, the wall at the first end holds, and the walls joined to it follow. The dimension's far point moves with its wall, so the dimension shows the value you typed.
+- `WALLDIM` ({{ui:Edit by dimension}}): click a linear or aligned dimension that runs from one wall to another, then type the new value. The wall at the far end moves square to itself, the wall at the first end holds, and the walls joined to it follow. The dimension's far point moves with its wall, so the dimension shows the value you typed. When an end of the dimension is on a door or window (a jamb, its middle, or the end of an open door leaf), that door or window slides along its wall by the difference, and the wall at the other end holds. Measure from the door or window to a wall to place it exactly.
 - `WALLOFFSET` (`WO`): click a wall, then the side to move it to (`D` types a distance, `C` makes a copy instead).
 - `WALLSTRETCH`: a window round the wall ends, then a base point and a second point.
 - In Properties, a typed {{ui:Length}} keeps the start and takes the wall joined at the far end with it, and a new {{ui:Thickness}} grows away from the {{ui:Location line}} you chose (the left face, the right face or the centre).

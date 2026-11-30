@@ -556,5 +556,22 @@
   "co.bad.out": "每个新物流都需要新名称：以字母开头，最多 24 个字符，且不能已在模型中。",
   "co.bad.ports": "请为每个物流提供一个端口名称。",
   "co.bad.param": "请以 Name=value 的形式填写参数，并用分号分隔。",
-  "co.added": "单元 {id}（{prog}）已添加到工艺模型：入口 {ins}，出口 {outs}。"
+  "co.added": "单元 {id}（{prog}）已添加到工艺模型：入口 {ins}，出口 {outs}。",
+  "live.h.trend": "趋势",
+  "live.trend.tag": "位号",
+  "live.trend.save": "保存趋势(CSV)",
+  "live.trend.none": "尚无可绘制的内容。显示读数或读取设备：每次读取都会添加到趋势中。",
+  "live.trend.caption": "{label}：{n}个值，范围{min}至{max} {unit}。",
+  "live.trend.gap": "曲线中断：质量不良，或超过{s}秒没有值。",
+  "live.act.fill": "根据图纸填充地图",
+  "live.fill.done": "已从图纸将{n}个位号添加到地图。为每个位号指定设备和地址。",
+  "live.fill.none": "图纸上的每个位号都已在地图中。",
+  "live.poll.label": "持续读取，每隔",
+  "live.poll.seconds": "秒",
+  "live.poll.on": "每{s}秒读取一次设备。取消勾选以停止。",
+  "live.poll.off": "已停止读取。",
+  "live.act.history": "加载历史记录(OPC UA)",
+  "live.hist.hours": "回溯小时数",
+  "live.hist.done": "已从服务器加载{n}个历史值。",
+  "live.hist.none": "加载历史记录需要CadCraft Studio的OPC UA连接：浏览器页面无法连接工厂服务器。"
 }

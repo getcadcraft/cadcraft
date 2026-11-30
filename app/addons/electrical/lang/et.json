@@ -410,5 +410,16 @@
   "pv.bad.empty": "Selles PV-ühejooniskeemis pole ühtegi osa.",
   "pv.title": "PV-ühejooniskeem",
   "pv.note": "Näidisteguritel ja juhtmetabelitel, mille seadis BimCraftis selle koostaja. See pole vastavusdeklaratsioon: kontrolli kvalifitseeritud insenerilt ja kehtivat normi.",
-  "pv.done": "PV-ühejooniskeem paigutati uuele lehele: {n} osa, {w} juhet. Käivita ELTAG, et nummerdada soovitud osad."
+  "pv.done": "PV-ühejooniskeem paigutati uuele lehele: {n} osa, {w} juhet. Käivita ELTAG, et nummerdada soovitud osad.",
+  "cmd.eloneline.help": "Ühejoonskeem skeemist: iga toiteseade üks kord, paralleelsed juhtmed ühe joonena koos arvuga, uuel lehel (ELOL)",
+  "ui.oneline": "Ühejoonskeem",
+  "oneline.title": "Ühejoonskeem",
+  "oneline.note": "Koostatud skeemi järgi; hilisemaid muudatusi ei jälgita. Joonistusabi, mitte kinnitus: vastutav insener kontrollib seda.",
+  "oneline.supply": "Toide",
+  "oneline.control": "Juhtimine",
+  "oneline.none": "Skeemil ei ole veel toiteseadmeid (kaitselülitid, sulavkaitsmed, põhikontaktid, mootorid, trafod), seega ühejoonskeemi koostamiseks pole midagi.",
+  "oneline.done": "Ühejoonskeem lehel {sheet}: {devices} seadet, {links} liini, {buses} siinit, {supplies} sisendtoidet.",
+  "export.exchange": "Jaotuskilbid, vooluringid, kaablid ja tarbijad (elektrivahetus, JSON)",
+  "exchange.none": "Joonisel ei ole veel jaotuskilpi (ELINSTALL, Boards), seega pole midagi vahetada.",
+  "exchange.applied": "Vahetusfailist uuendati {n} vooluringi ({unknown} selles olevat vooluringi ei ole sellel joonisel)."
 }

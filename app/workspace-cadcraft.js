@@ -167,7 +167,10 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
     toolbox: () => {
       const whole = base.toolbar?.()?.dataset.wsIn === 'toolbox';
       const inMenu = (id) => { const b = target(reg.get(id)); return b?.getAttribute('role') === 'menuitem' && !b.closest('[data-tb-key="Walls"]'); };
-      return base.toolbox().map((g) => ({ ...g, tools: g.tools.filter((id) => !inMenu(id)), ...(whole ? { more: g.tools.filter(inMenu) } : {}) })).filter((g) => g.tools.length || g.more?.length);
+      // ORS4 menu: the toolbar now reads File, Edit, View, then the tools; each group keeps the id it had (saved docks and a person's own layout name it)
+      const els = [...(base.toolbar?.()?.querySelectorAll('[role="group"]') || [])], WAS = ['File', 'Draw', 'Modify', 'Walls', 'Annotate', 'Parametric', 'Blocks', 'Sheets', 'Edit', 'View'];
+      const same = (g) => { const at = WAS.indexOf(els[Number(g.id.slice(2))]?.dataset.tbKey); return at < 0 ? g : { ...g, id: 'tb' + at }; };
+      return base.toolbox().map(same).map((g) => ({ ...g, tools: g.tools.filter((id) => !inMenu(id)), ...(whole ? { more: g.tools.filter(inMenu) } : {}) })).filter((g) => g.tools.length || g.more?.length);
     },
     tool,
     can(id, block) {
@@ -209,6 +212,9 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
       go: (id) => go(id),
       empty: (c) => c.tool('view.model', 'viewbar'),
     },
+    // 0.12 FX.306: the Multi-view style asks for four views; CadCraft gives its own split screen (panes.js, VPORTS '4': four panes of the drawing,
+    // each with its own pan and zoom, click one to work in it). flat = 2D panes, not a 3D view (no view cube from this). Leaving the style = one view.
+    viewports: { flat: true, set: (layout) => { cad.setPanes?.(layout === 'four' ? '4' : 'single'); } },
     entered(c) {
       ctx = c; lastView = viewNow();
       if (c.has('palettes')) {
@@ -218,7 +224,7 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
         moveHome(document.querySelector('.cc-right > .cc-sec:not([data-params-sec])') || document.querySelector('.cc-right .ws-model-slot > .cc-sec:not([data-params-sec])'), propsBox);
         moveHome(document.querySelector('[data-params-sec]'), propsBox);
         // the palettes fill the left panel: Layers, the palette a drafter keeps open, goes to the right panel the Properties left
-        if (c.block('palettes')?.place === 'left-panel') moveHome(document.querySelector('[data-layers-sec]'), right);
+        if (c.block('palettes')?.place === 'left-panel') { moveHome(document.querySelector('[data-layers-sec]'), right); moveHome(document.querySelector('[data-floors-sec]'), right); }   // PLAN2D.8: Floors stays beside Layers
       }
       soon();
     },

@@ -410,5 +410,16 @@
   "pv.bad.empty": "Esse unifilar FV não tem peças.",
   "pv.title": "Unifilar FV",
   "pv.note": "Fatores de exemplo e tabelas de cabos, definidos no BimCraft por quem o fez. Não é uma declaração de conformidade: confirme com um engenheiro qualificado e com o regulamento em vigor.",
-  "pv.done": "Unifilar FV colocado numa folha nova: {n} peças, {w} fios. Execute ELTAG para numerar as peças que quiser numerar."
+  "pv.done": "Unifilar FV colocado numa folha nova: {n} peças, {w} fios. Execute ELTAG para numerar as peças que quiser numerar.",
+  "cmd.eloneline.help": "Um esquema unifilar a partir do esquema: cada aparelho de potência uma vez, condutores em paralelo como uma só linha com o respetivo número, numa nova folha (ELOL)",
+  "ui.oneline": "Esquema unifilar",
+  "oneline.title": "Esquema unifilar",
+  "oneline.note": "Feito a partir do esquema; não acompanha alterações posteriores. Um auxiliar de desenho, não uma aprovação: o engenheiro responsável verifica-o.",
+  "oneline.supply": "Alimentação",
+  "oneline.control": "Comando",
+  "oneline.none": "O esquema ainda não tem aparelhos de potência (disjuntores, fusíveis, contactos principais, motores, transformadores), por isso não há nada para um esquema unifilar.",
+  "oneline.done": "Esquema unifilar na folha {sheet}: {devices} aparelhos, {links} troços, {buses} barramentos, {supplies} alimentações de entrada.",
+  "export.exchange": "Quadros, circuitos, cabos e cargas (intercâmbio elétrico, JSON)",
+  "exchange.none": "O desenho ainda não tem quadro elétrico (ELINSTALL, Boards), por isso não há nada para intercambiar.",
+  "exchange.applied": "Atualizados {n} circuitos a partir do ficheiro de intercâmbio ({unknown} circuitos nele não estão neste desenho)."
 }

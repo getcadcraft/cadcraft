@@ -1,0 +1,69 @@
+{
+ "cases": [
+  {
+   "id": "safety-vee",
+   "name": "Coverage down the V and back against a hand count",
+   "result": "A set of four requirements with two designs, one implementation, two tests and one result gives design 75 %, implementation 25 %, test 75 %, result 25 %, and lists the requirement with nothing, the design with no implementation, the test never run and the unlinked design, implementation and test (bin/test-safety.mjs)"
+  },
+  {
+   "id": "safety-reqif",
+   "name": "ReqIF out and back",
+   "result": "A set written as ReqIF 1.2 and read back keeps every item with its kind, the requirement tree and all links, and gives the same coverage (bin/test-safety.mjs, tools/trace-test/test.mjs)"
+  },
+  {
+   "id": "safety-fmea",
+   "name": "FMEA risk priority numbers",
+   "result": "RPN is severity times occurrence times detection; rows at or above the limits are flagged and ranked (tools/risk-test/test.mjs)"
+  },
+  {
+   "id": "safety-tree",
+   "name": "Fault trees against published textbook trees",
+   "result": "The pressure tank of the Fault Tree Handbook (NASA 2002, chapter 10; NUREG-0492, chapter VIII) gives its five minimal cut sets with the printed probabilities, summing to 3.5016e-5 (printed 3.4e-5). The monopropellant system of the NASA handbook (chapter 11), which has repeated events, gives its seven cut sets and 2.3239e-4 (printed 2.3e-4). The four-component system of Andrews and Lunt gives the exact 0.1504 and the printed Birnbaum, criticality and Fussell-Vesely values of all four events. The bridge structure and 2-out-of-3 voting match their closed forms (bin/test-safety.mjs)"
+  },
+  {
+   "id": "safety-tree-draw",
+   "name": "The tree as a drawing",
+   "result": "A tree is laid out as lines, polylines and text only, a repeated event marked each time; in CadCraft it is drawn on SAFETY-FT layers in one undo step (bin/test-safety.mjs, tools/safety/browser.mjs)"
+  },
+  {
+   "id": "safety-fmeda",
+   "name": "Hardware metrics against published worked examples",
+   "result": "The example of ISO 26262-5 Annex E as printed in a 2015 dissertation gives 93.20 % and 89.99 % for the first safety goal and 96.51 % and 91.55 % for the second. A 2023 thesis example gives 94.56 %, 93.84 % and its PMHF estimate. Safe failure fractions of a public FMEDA report reproduce. The probability of failure on demand reproduces six values printed in public guidance on IEC 61508-6 Annex B: 1.2388e-5 for one channel, and five redundant groups (bin/test-safety.mjs). The standards themselves were not read"
+  },
+  {
+   "id": "safety-rollup",
+   "name": "Failure-rate roll-up against hand calculation",
+   "result": "Ten parts at 2 FIT, one at 50 FIT and four at 5 FIT with half duty give 80 FIT, an MTBF of 12.5 million hours and a reliability of exp(-0.0007008) over a year; a part with no rate is left out and named; a parts list with semicolons and quoted cells is read (bin/test-safety.mjs)"
+  },
+  {
+   "id": "safety-tara",
+   "name": "Threat analysis bookkeeping",
+   "result": "A threat scenario takes the highest impact of its damage scenario and the highest feasibility of its attack paths and reads its risk value from the project's matrix; a project's own two-level scales give its own values; a missing claim, treatment, goal, path, asset or impact is listed (bin/test-safety.mjs)"
+  },
+  {
+   "id": "safety-history",
+   "name": "The history shows an edit",
+   "result": "Our SHA-256 matches the FIPS 180-4 examples and Node's own on 400 messages. An edited entry, a changed name or time, a removed, added or reordered entry, and an entry edited with its hash recomputed are each found at the right entry, also after the file is saved and read back. A baseline names exactly what was added, changed and removed since (bin/test-safety.mjs)"
+  },
+  {
+   "id": "safety-217",
+   "name": "Handbook parts count against hand sums",
+   "result": "27 part classes of 14 columns each; the quality factors S .030, R .10, P .30, M 1.0, L 3.0, MIL-SPEC 3.0, lower 10; 100 general-purpose ceramic capacitors at level M, 20 ceramic chips at level S, 5 fuses, 2 board connectors and one typed part in the benign-ground environment give the hand sum 0.47127 failures per million hours (0.42127 from the tables and 0.05 typed); a rate the handbook does not print for an environment, an unknown class and a missing quality level are named (bin/test-safety.mjs). The tables were read by eye from a printed copy of the 1991 base document"
+  },
+  {
+   "id": "safety-packs",
+   "name": "Process packs",
+   "result": "Three packs of 22, 21 and 19 items, each phase with at least one item; the evidence checks give the values read by hand from the sample file (3 of 4 requirements with a design, one failure mode flagged with no action); counts of done, not applicable and open match a hand count; a file's marks for unknown packs or items are dropped (bin/test-safety.mjs). Not compared with any standard"
+  },
+  {
+   "id": "safety-review",
+   "name": "Reviews as files",
+   "result": "A review of an edited baseline is refused; two required reviewers and one optional reviewer give open, changes asked, approved and current; one change after sign-off makes it out of date with the count of what moved; a decision edited after it was written is shown and does not count; a record signed by a reviewer is merged once, not twice, and a record edited on the way or for another baseline is refused (bin/test-safety.mjs)"
+  },
+  {
+   "id": "safety-zones",
+   "name": "Zones and conduits against a hand worked plant",
+   "result": "Five zones, six assets and six conduits give exactly the two level gaps, the one conduit below its zones, the unzoned asset, the missing zone, the broken and looping conduits and the safety zone with a weaker neighbour that were worked out by hand (bin/test-safety.mjs)"
+  }
+ ]
+}

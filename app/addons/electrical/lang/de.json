@@ -410,5 +410,16 @@
   "pv.bad.empty": "Dieser PV-Übersichtsschaltplan hat keine Teile.",
   "pv.title": "PV-Übersichtsschaltplan",
   "pv.note": "Beispielfaktoren und Leitungstabellen, in BimCraft von der Person festgelegt, die sie erstellt hat. Keine Konformitätserklärung: mit einer qualifizierten Fachperson und der geltenden Vorschrift prüfen.",
-  "pv.done": "PV-Übersichtsschaltplan auf einem neuen Blatt platziert: {n} Teile, {w} Leitungen. ELTAG ausführen, um die gewünschten Teile zu nummerieren."
+  "pv.done": "PV-Übersichtsschaltplan auf einem neuen Blatt platziert: {n} Teile, {w} Leitungen. ELTAG ausführen, um die gewünschten Teile zu nummerieren.",
+  "cmd.eloneline.help": "Ein Einliniendiagramm aus dem Schaltplan: jedes Betriebsmittel einmal, parallele Leiter als eine Linie mit ihrer Anzahl, auf einem neuen Blatt (ELOL)",
+  "ui.oneline": "Einliniendiagramm",
+  "oneline.title": "Einliniendiagramm",
+  "oneline.note": "Aus dem Schaltplan erstellt; spätere Änderungen werden nicht übernommen. Ein Zeichenhilfsmittel, keine Genehmigung: Der verantwortliche Ingenieur prüft es.",
+  "oneline.supply": "Einspeisung",
+  "oneline.control": "Steuerung",
+  "oneline.none": "Der Schaltplan enthält noch keine Betriebsmittel (Leitungsschutzschalter, Sicherungen, Hauptkontakte, Motoren, Transformatoren), daher lässt sich kein Einliniendiagramm erstellen.",
+  "oneline.done": "Einliniendiagramm auf Blatt {sheet}: {devices} Betriebsmittel, {links} Leitungen, {buses} Sammelschienen, {supplies} Einspeisungen.",
+  "export.exchange": "Verteiler, Stromkreise, Kabel und Verbraucher (Elektro-Austausch, JSON)",
+  "exchange.none": "Die Zeichnung hat noch keinen Verteiler (ELINSTALL, Verteiler), daher gibt es nichts zum Austauschen.",
+  "exchange.applied": "{n} Stromkreise aus der Austauschdatei aktualisiert ({unknown} darin enthaltene Stromkreise sind in dieser Zeichnung nicht vorhanden)."
 }

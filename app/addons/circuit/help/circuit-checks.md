@@ -1,6 +1,6 @@
 ---
-title: Circuit simulation: the checks
-summary: What the Circuit simulation add-on warns about in Problems, and how to fix each.
+title: Circuit Simulator: the checks
+summary: What the Circuit Simulator add-on warns about in Problems, and how to fix each.
 section: reference
 order: 20
 keywords: problems, checks, ground, floating, loop, short, value

@@ -14,14 +14,17 @@
  * would plot wrongly:
  *   - the compressed part is found by looking for a zlib stream after the header (not by a fixed offset), or the body is plain text;
  *   - aci_table block n is colour n + 1;
- *   - `color`: −1 (all bits set) = the object's own colour; otherwise the colour is 0x??RRGGBB (red in bits 16–23)  [ASSUMED: order];
+ *   - `color`: −1 (all bits set) and 0xC3?????? = the object's own colour; otherwise the colour is 0x??RRGGBB (red in bits 16–23, 0xC2 on top as other
+ *     programs' files are described)  [ASSUMED: order and the 0xC3 rule; 0.12 stb.js penFromValues reads the pen fields for colour and named tables];
+ *   - `end_style` 0 butt, 1 square, 2 round and `join_style` 0 miter, 1 bevel, 2 round are read (0.12; other values: the object's own)  [ASSUMED: numbering];
  *   - `screen`: 0–100, kept;
  *   - `lineweight`: 0 = the object's own; n = row n of `lineweight_table` in millimetres  [ASSUMED: the 0 case];
- *   - grayscale, pen numbers, linetype, end and join styles, fill style: not read (the notes say so).
+ *   - grayscale, pen numbers, linetype, fill style: not read (the notes say so).
  * Nothing is checked against a CTB written by another program. TESTED ON: files made by tools/cadcraft-test/make-ctb.mjs from the same
  * description, so a pass proves the plumbing, not the guesses.
  */
 import { cleanTable } from './plotstyle.js';
+import { penFromValues } from './stb.js';
 
 const MAX_BYTES = 8 * 1024 * 1024, MAX_TEXT = 16 * 1024 * 1024;
 
@@ -86,13 +89,7 @@ export async function readCtb(input) {
   for (const [name, blk] of Object.entries(tree.blocks.aci_table.blocks)) {
     const n = Number(name);
     if (!Number.isInteger(n) || n < 0 || n > 254) continue;
-    const v = blk.values, pen = {};
-    const c = num(v.color);
-    if (Number.isFinite(c) && c >>> 0 !== 0xffffffff) pen.color = '#' + hex2((c >>> 16) & 255) + hex2((c >>> 8) & 255) + hex2(c & 255);
-    const sc = num(v.screen);
-    if (Number.isFinite(sc) && sc >= 0 && sc < 100) pen.screen = Math.round(sc);
-    const li = num(v.lineweight);
-    if (Number.isInteger(li) && li > 0 && lw[li] !== undefined) { const mm = num(lw[li]); if (Number.isFinite(mm) && mm >= 0) pen.lw = Math.round(mm * 1000) / 1000; }
+    const pen = penFromValues(blk.values, lw);   // stb.js: the same pen fields for colour and named tables (0.12 ORS3.2)
     if (Object.keys(pen).length) pens[n + 1] = pen;
   }
   const desc = String(tree.values.description ?? '').slice(0, 200);

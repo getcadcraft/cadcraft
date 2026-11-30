@@ -16,6 +16,7 @@
  */
 import { boundaryAt } from './hatch.js';
 import { entityBounds, validBounds } from './geom.js';
+import { unlinkHatch } from './hatch-assoc.js';   // FX.670: a trimmed hatch no longer follows its boundary
 
 const NOT_EDGES = new Set(['hatch', 'text', 'point', 'dim', 'mleader', 'viewport', 'xline', 'ray']);
 
@@ -174,6 +175,6 @@ export function trimHatchAt(doc, id, point, edgeIds = null) {
   const cutters = pool.filter((o) => o && o.id !== id && doc.visible(o) && !NOT_EDGES.has(o.type) && near(o));
   const r = trimHatchLoops(e.loops, cutters, point, doc.blocks);
   if (r.error) return r;
-  doc.change('TRIM', () => doc.update(id, { ...doc.get(id), loops: r.loops }));
+  doc.change('TRIM', () => doc.update(id, unlinkHatch({ ...doc.get(id), loops: r.loops })));   // FX.670: else a later edit of the boundary fills the cut piece again
   return { ok: true };
 }

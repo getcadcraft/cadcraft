@@ -2,7 +2,7 @@
 title: Kas nauja 0.9 (ankstesnė)
 summary: Brūkšniuotės, kurios seka savo kontūrą, sluoksnių grupės, sukrauti aukštai, 2D išmanios sienos su durimis ir langais, teksto stiliai ir formatuoto teksto redaktorius, plaukianti komandų eilutė, prilipimas prie tinklelio, dešimt būdų nubrėžti lanką ir Dokumentų skydelis.
 keywords: kas nauja 0.9, ankstesnė versija, kas nauja, 0.9, versijų pastabos, pakeitimų žurnalas, brūkšniuotė, asociatyvi brūkšniuotė, hatchedit, pat failas, rašto failas, sluoksnių grupės, laygroup, aukštai, sukrauti aukštai, floorlayers, išmanios sienos, siena, durys, langas, sienų įrankiai, teksto stilius, stilius, mtext redaktorius, pastraipos tekstas, formatavimas, plaukianti komandų eilutė, komandų eilutė, viršutinė sritis, kompaktiška, prilipimas prie tinklelio, grid snap, f9, lankas, dokumentų skydelis, patikrinti, JK plieno dydžiai, draw.io, tajų tekstas, dxf r12, pakeitimai, 0.8, 0.8.1, versija, naujos funkcijos, automatinis pildymas, šmėkla, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, žymos, redline, sujungti, git, fossil, access, braižymas be regėjimo, ekrano skaitytuvas, ribos, azimutai, aunits, shx, diagram, ole, istorija, palyginti, žodžiais, ypatybės, pėdos ir coliai, ištempti, kalbos, įvesties įrenginiai, problemos, gyvai, pagalbininkai
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Tai, kas pasikeitė CadCraft 0.9, palyginti su 0.8.1. CadCraft yra 2D ir 3D braižymo programa CadCraft Studio 0.9 ir jos aštuoniose programose. 0.9 baigia plano braižymą, prideda teksto stilius ir tikrą teksto redaktorių bei suteikia daugiau vietos ekrane.

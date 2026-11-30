@@ -2,7 +2,7 @@
 title: 0.9 新功能（較早版本）
 summary: 隨邊界連動的填滿、圖層群組、堆疊樓層、含門與窗的 2D 智慧牆、文字樣式與格式化文字編輯器、浮動指令列、格點鎖點、十種繪製圓弧的方式，以及圖紙文件面板。
 keywords: 0.9 新功能, 較早版本, 新功能, 0.9, 版本說明, 變更記錄, 填滿, 關聯填滿, hatchedit, pat 檔, 圖案檔, 圖層群組, laygroup, 樓層, 堆疊樓層, floorlayers, 智慧牆, 牆, 門, 窗, 牆工具, 文字樣式, 樣式, mtext 編輯器, 段落文字, 格式化, 浮動指令列, 指令列, 上方區域, 精簡, 貼齊格點, 格點鎖點, f9, 圓弧, 文件面板, 簽出, 英國鋼材尺寸, draw.io, 泰文, dxf r12, 新功能, 0.8, 0.8.1, 版本, 自動完成, 幽靈, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, 標籤, redline, merge, git, fossil, access, 無視覺繪圖, 螢幕閱讀器, limits, 方位角, aunits, shx, diagram, ole, 歷史記錄, 比較, 以文字描述, 特性, 英尺與英寸, 拉伸, 語言, 輸入裝置, 問題, 即時, 助理
-from: 3451e64c
+from: 1c6e477a
 ---
 
 這是 CadCraft 0.9 相較於 0.8.1 的變更內容。CadCraft 是 CadCraft Studio 0.9 及其八個應用程式中的 2D 與 3D 繪圖應用程式。0.9 完成了平面繪圖，加入文字樣式與真正的文字編輯器，並為螢幕提供更多空間。

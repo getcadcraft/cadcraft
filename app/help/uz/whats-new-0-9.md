@@ -2,7 +2,7 @@
 title: 0.9 versiyasidagi yangiliklar (oldingi)
 summary: Chegarasiga ergashadigan shtrixlashlar, qatlamlar guruhlari, ustma-ust qavatlar, eshik va derazali 2D aqlli devorlar, matn uslublari va formatlangan matn muharriri, suzuvchi buyruq satri, setkaga ilashish, oʻn xil yoy usuli va Hujjatlar paneli.
 keywords: 0.9 versiyasi yangiliklari, oldingi versiya, yangiliklar, 0.9, reliz eslatmalari, oʻzgarishlar jurnali, shtrixlash, chegaraga bogʻlangan shtrixlash, hatchedit, pat fayl, naqsh fayli, qatlam guruhlari, laygroup, qavatlar, ustma-ust qavatlar, floorlayers, aqlli devorlar, devor, eshik, deraza, devor asboblari, matn uslubi, uslub, mtext muharriri, abzats matni, formatlash, suzuvchi buyruq satri, buyruq satri, yuqori soha, ixcham, setkaga ilashish, grid snap, f9, yoy, hujjatlar paneli, check out, Buyuk Britaniya poʻlat oʻlchamlari, draw.io, tay matni, dxf r12, yangiliklar, 0.8, 0.8.1, versiya, yangi imkoniyatlar, avtotoʻldirish, shabha, tab, sketchfix, photosketch, autosheet, detallar, gridmove, autodim, teglar, qizil chiziq, birlashtirish, git, fossil, access, koʻrmasdan chizish, ekran oʻquvchisi, chegaralar, burchaklar, aunits, shx, diagramma, ole, tarix, solishtirish, soʻzlarda, xossalar, fut va dyuym, choʻzish, tillar, kiritish qurilmalari, muammolar, jonli, yordamchilar
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Bu CadCraft 0.9 da, 0.8.1 bilan solishtirganda, nima oʻzgarganini koʻrsatadi. CadCraft 0.9 CadCraft Studio 0.9 va uning sakkizta ilovasining 2D va 3D chizish ilovasi. 0.9 reja chizmachiligini yakunlaydi, matn uslublari va haqiqiy matn muharririni qoʻshadi va ekranda koʻproq joy beradi.

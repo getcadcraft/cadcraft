@@ -410,5 +410,16 @@
   "pv.bad.empty": "Ta FN jednopolna shema nema dijelova.",
   "pv.title": "FN jednopolna shema",
   "pv.note": "Primjeri faktora i tablica vodiča, postavljeni u BimCraftu od osobe koja je ovo izradila. Nije izjava o sukladnosti: provjerite s kvalificiranim inženjerom i propisom na snazi.",
-  "pv.done": "FN jednopolna shema postavljena na novi list: dijelova {n}, vodiča {w}. Pokrenite ELTAG da numerirate dijelove koje želite numerirati."
+  "pv.done": "FN jednopolna shema postavljena na novi list: dijelova {n}, vodiča {w}. Pokrenite ELTAG da numerirate dijelove koje želite numerirati.",
+  "cmd.eloneline.help": "Jednopolna shema iz sheme: svaki strujni uređaj jednom, paralelni vodiči kao jedna linija s njihovim brojem, na novom listu (ELOL)",
+  "ui.oneline": "Jednopolna shema",
+  "oneline.title": "Jednopolna shema",
+  "oneline.note": "Izrađeno iz sheme; ne prati kasnije promjene. Pomoćno sredstvo za crtanje, a ne odobrenje: projektant odgovoran za dokumentaciju to provjerava.",
+  "oneline.supply": "Napajanje",
+  "oneline.control": "Upravljanje",
+  "oneline.none": "Shema još nema strujnih uređaja (automatskih osigurača, osigurača, glavnih kontaktora, motora, transformatora), pa nema što prikazati u jednopolnoj shemi.",
+  "oneline.done": "Jednopolna shema na listu {sheet}: uređaja: {devices}, dionica: {links}, sabirnica: {buses}, ulaznih napajanja: {supplies}.",
+  "export.exchange": "Razvodnici, strujni krugovi, kabeli i opterećenja (razmjena podataka o elektroinstalaciji, JSON)",
+  "exchange.none": "Crtež još nema razvodnika (ELINSTALL, Razvodnici), pa nema što razmijeniti.",
+  "exchange.applied": "Ažurirano strujnih krugova iz datoteke za razmjenu: {n} (krugova u njoj koji nisu u ovom crtežu: {unknown})."
 }

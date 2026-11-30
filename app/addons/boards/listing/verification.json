@@ -1,0 +1,79 @@
+{
+ "cases": [
+  {
+   "id": "boards-solver-exact",
+   "name": "Field solver against exact stripline results",
+   "result": "Five striplines between 18 and 93 ohm agree with Cohn's exact conformal-mapping form within 0.5 percent (worst 0.48); a uniform dielectric scales the capacitance exactly; under a wide strip two dielectric layers add capacitance as two plate capacitors in series, within 0.1 percent (bin/test-boards.mjs)"
+  },
+  {
+   "id": "boards-solver-pair",
+   "name": "Pairs against the exact coupled stripline",
+   "result": "Three edge-coupled stripline pairs agree with Cohn's exact odd-mode and even-mode forms within 0.6 percent, and a pair 8 mm apart on an outer layer gives twice the single trace within 0.5 percent (bin/test-boards.mjs)"
+  },
+  {
+   "id": "boards-solver-fits",
+   "name": "Field solver against published fits",
+   "result": "Five microstrips agree with Hammerstad and Jensen's fit within 0.75 percent (worst 0.41) in impedance and effective permittivity, and four thick striplines with Wheeler's form within 0.75 percent (bin/test-boards.mjs)"
+  },
+  {
+   "id": "boards-width",
+   "name": "Width for a target impedance",
+   "result": "On the example four-layer stackup the width found for 50 ohm gives 50 ohm within 0.6 when solved again, and the width for a 100 ohm pair within 1.5 (bin/test-boards.mjs)"
+  },
+  {
+   "id": "boards-netlist",
+   "name": "Netlist to a routed board",
+   "result": "The eleven-part example is placed and all nine nets routed with no rule check finding, the same board for the same placement number, and the netlist text and the board file read back unchanged (bin/test-boards.mjs)"
+  },
+  {
+   "id": "boards-drawing",
+   "name": "Drawing out and back",
+   "result": "A part moved and a part turned in the drawing are read back, the tracks of their nets are taken off, routing again closes them and the rule check passes; in the browser test the same is done in a real CadCraft drawing (bin/test-boards.mjs, tools/boards/browser.mjs)"
+  },
+  {
+   "id": "boards-fab",
+   "name": "Manufacturing checks on built cases",
+   "result": "A track 0.075 mm from a hole wall, a 0.08 mm mask web, mask openings that merge, a 0.05 mm gap in one net, a 23 degree track corner, a hole 10.7 times deeper than wide and all three kinds of keep-out are each found with the right figure, and the passing version of each is clean (bin/test-boards.mjs)"
+  },
+  {
+   "id": "boards-readback",
+   "name": "Files read back and compared",
+   "result": "All 173 objects of the example read back where the board has them; a pad removed from a copper file, a hole moved 0.5 mm, a track aperture changed, a net name changed, two layers swapped and a missing drill file are each reported (bin/test-boards.mjs)"
+  },
+  {
+   "id": "boards-panel",
+   "name": "Panel sizes by hand",
+   "result": "Three by two 40 by 30 mm boards with a 2 mm gap and 5 mm rails make a 124 by 76 mm panel; slot length plus tab width equals the routed perimeter; the panel passes the rule check and its files read back; the best fit on 250 by 200 mm is six by five (bin/test-boards.mjs)"
+  },
+  {
+   "id": "boards-bom",
+   "name": "Parts list and lifecycle checks",
+   "result": "Parts group by part number or by value and footprint; an obsolete line with no second source and a state 1,044 days old is reported; the CSV reads back to the same list with formula cells disarmed (bin/test-boards.mjs)"
+  },
+  {
+   "id": "boards-odb",
+   "name": "ODB++ job written, read back and checked",
+   "result": "A board with a pour, a cut-out and parts on both sides writes a job that a second reader matches pad by pad, hole by hole and part by part, and the structure rules hold; damage (a missing pad, a pad moved 0.25 mm, an island turned into a hole, a layer with no files, an unknown symbol) is found; the specification's own example records read; the archive is listed and unpacked by the system tar (bin/test-boards2.mjs, tools/boards/browser.mjs)"
+  },
+  {
+   "id": "boards-access",
+   "name": "Probe access against boards built to a known answer",
+   "result": "Two-pad nets are fully testable and one-pad nets single; small, edge, tall-part-shadowed, tented and wrong-side points are refused with the reason; in needle mode every pair keeps the spacing and coverage cannot rise over flying probes (bin/test-boards2.mjs)"
+  },
+  {
+   "id": "boards-length",
+   "name": "Length matching against closed forms",
+   "result": "A 30 + 40 route is 70 mm; a through via adds the board thickness; delay is 3.3356 ps per mm in air and doubles at permittivity 4; a serpentine adds exactly the 5 mm asked and brings a net within 0.01 mm of its partner with no clearance problem from the rule check (bin/test-boards2.mjs, browser)"
+  },
+  {
+   "id": "boards-library",
+   "name": "Parts library file round trip and merge",
+   "result": "The file reads back identical; bad parts are dropped and named; the newer edit wins a merge, parts on one side are kept, equal-time edits are conflicts, a merge with itself changes nothing (bin/test-boards2.mjs, browser)"
+  },
+  {
+   "id": "boards-build",
+   "name": "Build the board from a circuit, and the 3D view",
+   "result": "Four small circuits drawn as real sheets (divider, RC, transistor switch, op-amp stage) become boards with every net routed and no rule error; a board too small to finish names the nets left; every part of the circuit palette has a footprint, a pad for each pin and a body; every mesh of the 3D scene is closed, the slab bounding box is the board and its volume the closed form (bin/test-board3d.mjs); in a browser the build, the turning view and the saved PNG were checked (tools/boards/browser-board3d.mjs)"
+  }
+ ]
+}

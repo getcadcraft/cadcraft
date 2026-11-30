@@ -111,6 +111,15 @@ Pressing {{key:Enter}} after one value without {{key:Tab}} works as direct dista
 - Options appear in square brackets. Type the capital letters of an option (`D` for `[Diameter]`, `CL` for `CLose`) and press {{key:Enter}}. Longer beginnings of the word also work (`DIA`).
 - A default appears in angle brackets, such as `<500>`. Press {{key:Enter}} or right-click to use it.
 
+## A decimal comma
+
+Where `2,5` means two and a half you can turn on {{ui:Typed decimal comma}} in {{ui:Settings}} (it is off to start with, and it only changes what you type: scripts, LISP and command files always use the point form). Then:
+
+- At a distance, number or angle prompt, and in a cursor box (dynamic input), the comma is a decimal mark: `2,5` is 2.5, `22,5` is 22.5.
+- At a point prompt, separate x and y with a semicolon: `2,5;3,5` is the point (2.5, 3.5), and `@1,5;2` moves 1.5 across and 2 up. `2,5<90` stays a distance and an angle (2.5 at 90 degrees).
+- In the cursor boxes, press {{key:Tab}} to go from the X box to the Y box (or the distance box to the angle box); the comma no longer jumps to the next box.
+- With the cursor boxes off (F12), a single comma without a semicolon is still x,y: `10,20` is the point (10, 20). With them on, a lone `2,5` is the value for the box you are in, so type points as `2;3`.
+
 ## Other keyboard layouts and the keypad
 
 Command names, short names and option letters are Latin letters. With a Greek, Cyrillic (Russian, Ukrainian, Belarusian, Serbian, Macedonian, Bulgarian), Hebrew, Arabic, Persian, Thai or Korean layout active you do not need to switch layouts: when the word you typed is not a command, short name or option as it stands, CadCraft reads it by the keys you pressed. The key marked `L` on a Latin keyboard still starts `LINE`, and the `C` key still answers `Close`, whatever letter the layout puts on it. The list of matching commands above the command line follows the same rule. Text you type where a command asks for text (the content of {{cmd:TEXT}}, a name) is never changed.

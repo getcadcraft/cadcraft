@@ -15,6 +15,7 @@
  *   layerPairs / blockPairs / ltypePairs / …       tblnext / tblsearch records
  */
 import { wcmatch } from './wild.js';
+import { appsFor, mergeApps } from '../xdata.js';   // ORS2.11: the -3 group
 
 export const I = (n) => ({ i: n | 0 });
 const P = (x, y, z = 0) => [+x || 0, +y || 0, +z || 0];
@@ -125,6 +126,11 @@ export function toPairs(e, ctx = {}) {
       break;
     }
     default: break;
+  }
+  // ORS2.11: entget's application list: the extended data of the applications asked for, as (-3 ("APP" (1000 . "x") …))
+  if (ctx.xdApps?.length) {
+    const lists = appsFor(e, ctx.xdApps, ctx.xdOwn || []);
+    if (lists.length) out.push([-3, lists.map(([app, ...items]) => [app, ...items.map(([c, x]) => [c, c === 1070 || c === 1071 ? I(x) : x])])]);
   }
   return out;
 }
@@ -277,6 +283,12 @@ export function fromPairs(pairs, old = null, ctx = {}) {
         return { error: 'cannot make ' + type };
     }
   } catch (err) { return { error: err.message }; }
+  // ORS2.11: the -3 group: each application listed replaces its own extended data; an unregistered name is refused (REGAPP first)
+  if (has(-3)) {
+    const r = mergeApps(e, get(pairs, -3), ctx.isRegistered || (() => true));
+    if (r.error) return { error: 'extended data: ' + r.error + (r.app ? ' ' + r.app : '') };
+    return { entity: r };
+  }
   return { entity: e };
 }
 

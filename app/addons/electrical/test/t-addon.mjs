@@ -113,7 +113,7 @@ section('The add-on in CadCraft: loader, commands, live updates, Properties (W2.
   ok(doc.layouts.length === before + 1 && doc.layouts.at(-1).name === 'Sheet list', 'ELREPORT puts the sheet list on a new sheet');
   // CSV exporters through EXPORT
   const exps = started.exporters().filter((e) => e.addon === 'electrical');
-  ok(exps.length === 4 && exps.every((e) => e.extension === '.csv'), 'four CSV exporters for EXPORT');
+  ok(exps.filter((e) => e.extension === '.csv').length === 4 && exps.length === 5 && exps.filter((e) => e.extension === '.json').map((e) => e.id).join().endsWith('exchange'), 'four CSV exporters for EXPORT, and the electrical exchange file (0.12 EC.2: was exactly four before it)');
   const parts = await exps.find((e) => /parts/.test(e.id)).write(doc);
   ok(parts.startsWith('﻿') && /-K9/.test(parts), 'the parts list as CSV');
   // ELCABLE on the sheet: a line across the fuse's wires + its tag

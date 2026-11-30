@@ -28,6 +28,18 @@ At a prompt, an expression answers it: at "Specify radius" type `(* 2 12.5)` for
 - **Dialogs:** `.dcl` files with `load_dialog`, `new_dialog`, `action_tile`, `set_tile`, `get_tile`, `start_list`, `start_dialog`, `done_dialog`. Buttons, edit boxes, list boxes, popup lists, toggles, radio buttons, rows, columns and boxes all show. A routine that writes its dialog to a temporary file works too.
 - **Objects:** `vl-load-com` (it does nothing; nothing needs loading), the `vl-` list and string functions, `vl-catch-all-apply`, and `vla-get-…` / `vla-put-…` properties, `vla-…` methods and `vlax-for` over the Blocks, Layers and Layouts collections, model space and block definitions, with variants and safe arrays.
 
+## Extended data
+
+A routine can keep its own data on an object, under its application name, the way other programs' routines do. The same data is what {{cmd:XDLIST}} lists and {{cmd:XDATA}} changes.
+
+- `(regapp "MYAPP")` registers the name (it returns the name, or `nil` when it was already registered or is not a usable name). `(tblsearch "APPID" "MYAPP")` tells whether a name is registered.
+- `(entget en '("MYAPP"))` returns the object's list with a `-3` group holding that application's items: `(-3 ("MYAPP" (1000 . "text") (1040 . 2.5) (1070 . 7) (1010 1.0 2.0 3.0)))`. The application list may hold several names and wildcards (`"MY*"`, `"*"`). Without the list there is no `-3` group, as before.
+- `(entmod …)` and `(entmake …)` write a `-3` group: each application in it replaces its own data, applications not named stay as they are, and an application with no items, `("MYAPP")`, removes its data. An application that is not registered, items that do not fit their code (an integer over 32767, a handle that is not hex, unbalanced `1002` braces), data over the limit, and CadCraft's own and the other program's own names (CADCRAFT…, ACAD) are refused: the function returns `nil` and the object is left as it was.
+- `(xdroom en)` is how many bytes of extended data the object can still take (16,384 in all). `(xdsize list)` is how many bytes a list takes, with or without the application name in front.
+- The item codes are 1000 text, 1002 a brace (`"{"` or `"}"`), 1003 a layer name, 1005 a handle, 1010 to 1013 a point, 1040 to 1042 a real, 1070 an integer and 1071 a long integer. A handle is kept while the drawing is open and not in a saved file (handles are renumbered): store a name or a key if the routine must find an object again.
+
+The data is saved with the drawing in DWG and DXF.
+
 ## Routines tested
 
 CadCraft's tests run a set of routines written for these checks (selection filters, prompts, commands, objects, error handlers), and one popular routine people asked for by name: Lee Mac's DelBlocks, by name through its dialog and by picking a block. CadCraft also has its own {{cmd:DELBLOCKS}}, so you don't need a routine for that.
@@ -38,7 +50,7 @@ Routines to load, read and change, each with a picture of what it does: [github.
 
 ## Not built yet
 
-- `grread` (tracking the mouse yourself), reactors (`vlr-…`), curve functions (`vlax-curve-…`), dictionaries and extended data (`dictsearch`, xdata in `entget` and `entmake`), and the Express Tools' `acet-…` functions.
+- `grread` (tracking the mouse yourself), reactors (`vlr-…`), curve functions (`vlax-curve-…`), dictionaries (`dictsearch`, `dictadd`), and the Express Tools' `acet-…` functions.
 - Images and slides in dialogs show as blank frames.
 - Running another program, the Windows registry, and files outside the ones you load: a routine can write and read its own temporary files, which last until you close the page.
 

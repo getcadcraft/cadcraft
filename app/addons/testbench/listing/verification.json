@@ -1,0 +1,104 @@
+{
+ "cases": [
+  {
+   "id": "bench-scpi",
+   "name": "Simulated instruments against Ohm's law and the SCPI syntax",
+   "result": "5 V into 10 ohms reads 5 V and 0.5 A in constant-voltage mode; 20 V asked with a 1 A limit gives 10 V and 1 A in constant-current mode; short and long mnemonics match, numeric suffixes and unit suffixes are read, the error queue and the event register behave as the public SCPI volumes say, and a block answer is # 1 4 then four bytes (bin/test-bench.mjs)"
+  },
+  {
+   "id": "bench-wave",
+   "name": "Oscilloscope trace against a known signal",
+   "result": "1000 points 10 microseconds apart, sample 50 is the zero crossing, frequency 1 kHz and 2 V peak to peak, RMS of a sine over whole periods is amplitude over the square root of 2, and the signed 8-bit block is within half a step of the text values (bin/test-bench.mjs)"
+  },
+  {
+   "id": "bench-net",
+   "name": "A network instrument over a real TCP socket on this computer",
+   "result": "Text answers, a 1000-byte block that decodes to the 1 V sine, a query that times out and the next one still answering; a public address is refused unless the person said yes; a sequence runs against it through a stand-in Studio bridge. No real instrument was tried (bin/test-bench.mjs)"
+  },
+  {
+   "id": "bench-seq",
+   "name": "Test sequence verdicts",
+   "result": "The sample sequence passes on the simulated bench with 5 V, 0.5 A, 2.5 W, 1 kHz and 2 V; a 4 ohm load fails three limits (4 V, 1 A, 4 W); limits are inclusive, a missing side is not checked and no limits means no verdict; stop at the first failure skips the rest; errors fail their step with a code (bin/test-bench.mjs)"
+  },
+  {
+   "id": "bench-report",
+   "name": "Report page and CSV",
+   "result": "The report is one printable page with 10 step rows, 3 marked failed, the verdict and the note; names are escaped; the CSV row of a failed step is correct and a formula-looking cell is defused (bin/test-bench.mjs)"
+  },
+  {
+   "id": "bench-tdms",
+   "name": "TDMS files written and read back (own writer only)",
+   "result": "The lead-in has TDSm, table-of-contents 0x0E and version 4713; every data type, properties, a quote in a name and accented text round-trip; three segments, interleaved data, a big-endian file, repeated chunks, an unfinished last segment and a cut-off file are read with the right notes; the 1904 epoch is 2 082 844 800 s before 1970. No file from the format's own programs was tested (bin/test-bench.mjs)"
+  },
+  {
+   "id": "bench-mdf4",
+   "name": "MDF4 files written and read back (own writer only)",
+   "result": "The identification block, header and 8-byte block borders are as described; groups, channels, units, masters and linear conversions read back; a list of three data blocks reads whole; 12 bits at bit offset 4 of 0xABC5 read 0xABC and signed 0xABC reads -1348; a compressed block is named as not read; a file that is not MDF, an MDF 3 file and a cut-off file are refused in words. No file from another program was tested (bin/test-bench.mjs)"
+  },
+  {
+   "id": "bench-write",
+   "name": "Sample files",
+   "result": "Files made by the writers read back to the same channels and values (bin/test-bench.mjs)"
+  },
+  {
+   "id": "bench-stats",
+   "name": "Statistics and spectra against closed forms",
+   "result": "Count, mean and extremes of 1 to 10, sample standard deviation the square root of 55/6, a spread of 0.5 on an offset of 1e9 keeps its digits; the transform of a shifted impulse, and forward then inverse, give back the signal for power-of-two and other lengths; a sine on a bin reads its amplitude (bin/test-bench.mjs)"
+  },
+  {
+   "id": "bench-filter",
+   "name": "Filters against their closed-form gain",
+   "result": "The second-order low-pass follows 1 over the square root of 1 plus (tan(pi f/fs)/K) to the fourth, a step settles to 1, the high-pass blocks 0 Hz, the FIR low-pass passes 20 Hz, gives about half at the corner and stops 300 Hz, a corner above half the sample rate is refused; channel arithmetic follows operator order and nothing is run as code (bin/test-bench.mjs)"
+  },
+  {
+   "id": "bench-vision",
+   "name": "Machine vision on synthetic pictures with known answers",
+   "result": "A 40 by 30 rectangle gives area 1200 and centroid (39.5, 34.5); a 20 by 20 square gives 400; a disc of radius 18 is within 2 percent of pi r squared with its centre exact; Otsu puts the threshold at 99.5 between grey 50 and 150; Sobel on a step of 100 gives 400 on both sides of the edge; an edge drawn at 130.75 is found there, 40.5 pixels at 0.05 mm a pixel is 2.025 mm, and a column of the picture measures 30 pixels; the template match scores 1 on the same patch at 40 percent contrast, -1 on the inverted one and just under 1 with noise of 8 grey levels (bin/test-bench.mjs)"
+  },
+  {
+   "id": "bench-camera",
+   "name": "Camera picture",
+   "result": "Not tested by us: the camera path needs a person and a camera. The same code is run on a picture file and on the sample picture (tools/buslab/browser.mjs)"
+  },
+  {
+   "id": "bench-cad",
+   "name": "Channel drawn into the open CadCraft drawing",
+   "result": "Checked in a real browser against the lab build: the plot is drawn on BENCH-PLOT layers, Undo takes it back, remove clears it (tools/buslab/browser.mjs)"
+  },
+  {
+   "id": "bench-visa",
+   "name": "Instrument address strings (not checked against the specification)",
+   "result": "GPIB, USB (hex and decimal ids), VXI-11, HiSLIP, socket, serial, modular and VXI strings are read into their parts and written back to the same string; GPIB address 31, a zero port, odd characters and a trailing command are refused; each form is routed to the right path (stand-in, socket, USB node then VISA, VISA, browser) (bin/test-bench2.mjs)"
+  },
+  {
+   "id": "bench-drivers",
+   "name": "The run script's USB and VISA jobs, against stand-ins only",
+   "result": "The USB device node is found by vendor, product and serial in a made-up system folder; commands go out with a line feed, queries are read and a block is cut at its length; the VISA job starts the person's python3 with our script and returns the answers, refuses an odd resource string before starting anything, and says plainly when pyvisa or Python is missing; no real instrument was tried (bin/test-bench2.mjs)"
+  },
+  {
+   "id": "bench-stations",
+   "name": "Stations in parallel",
+   "result": "Twelve units on four stations: the two with a 7 ohm load fail on current and the rest pass (yield 10 of 12); four units were under test at once; a scope shared by all was never in use by two stations, and the stations were seen waiting for it; one station gives the same verdicts and takes longer; Cp = 8/6 and Cpk = 4/3 for readings 9, 10, 11 with limits 6 and 14 (bin/test-bench2.mjs)"
+  },
+  {
+   "id": "bench-sets",
+   "name": "Index over a large set",
+   "result": "On 4 million samples, count, minimum and maximum of eight slices equal brute force exactly and mean and rms agree within 1e-12; a question over 3 million samples takes well under a millisecond; a plot reduced to 800 columns keeps both planted spikes; the first sample above a level is found by skipping blocks and the excursions are listed with their peaks; the index file is read back and answers the same (bin/test-bench2.mjs)"
+  },
+  {
+   "id": "bench-learn",
+   "name": "Models trained in the page",
+   "result": "Back-propagation matches central differences; the same set and seed give the same model; on made-up parts (good, scratch, chip, dull) 0.94 of pictures held out were right; a model from good parts only passes unseen good parts and flags most of the defective ones when the part is in a fixed place; model files read back exactly (bin/test-bench2.mjs)"
+  },
+  {
+   "id": "bench-codes",
+   "name": "Code and text reading",
+   "result": "All 107 Code 128 symbol characters are distinct, 11 modules, even dark width; sets B and C and the check character; EAN-13 check digits of 4006381333931, 5901234123457 and 9780306406157; the generator polynomial and the ECC of the QR tutorial's worked example; format bits for levels L and M; 16 version and level combinations encoded and decoded; repair of one to five wrong codewords in 60 trials and refusal of six; pictures read upright, in quarter turns, mirrored, tilted 3 degrees and with noise; random 8-character strings read from noisy pictures (bin/test-bench2.mjs)"
+  },
+  {
+   "id": "bench-newtabs",
+   "name": "Addresses, stations, large sets, learn and codes in the lab build",
+   "result": "Checked in a real browser against the lab build: an address is checked and a stand-in instrument answers, stations are run and the yield and Cpk are read, an index is built and asked, a model is trained and inspects, and codes are made and read back (tools/buslab/browser.mjs)"
+  }
+ ]
+}

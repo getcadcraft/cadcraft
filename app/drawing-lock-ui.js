@@ -19,6 +19,7 @@
  * folder and WHOHAS › Folder asks for the folder (the shell remembers it), after which locks work there.
  */
 import { DrawingLocks, LOCK_DEFAULTS, lockPathFor, lockable, baseName } from './drawing-lock.js';
+import { installForeignLocks } from './foreign-lock-ui.js';   // ORS2.10: the .dwl / .dwl2 files other DWG programs use, beside our .cclock
 
 const KEY = 'cadcraft.drawingLock';
 const dirOf = (p) => { const s = String(p || ''), i = Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\')); return i > 0 ? s.slice(0, i) : ''; };
@@ -46,6 +47,7 @@ export function installDrawingLock({ host, fileHost, doc, t, print, ask, win = w
     ...(typeof desk.removeFile === 'function' ? { remove: (p) => desk.removeFile(p) } : {}),
   };
   const locks = io ? new DrawingLocks({ io, me, now: () => Date.now() }) : null;
+  const foreign = installForeignLocks({ io, me, t, print, ask, win });   // ORS2.10 (foreign-lock-ui.js)
   // the computer's name, when the shell can give it (it cannot yet: see docs/0.9-sessions/ors-touch-10.md)
   if (desk && typeof desk.deviceName === 'function') Promise.resolve().then(() => desk.deviceName()).then((n) => { if (n) me.computer = String(n); }).catch(() => {});
 
@@ -83,6 +85,7 @@ export function installDrawingLock({ host, fileHost, doc, t, print, ask, win = w
   };
   async function beat() {
     await locks.sweep(openPaths());
+    foreign.sweep(openPaths());   // ORS2.10
     for (const lost of await locks.refresh()) {
       if (lost.state === 'other') print(t('dlock.taken', { file: baseName(lost.path), who: whoLine(lost) }));
     }
@@ -97,7 +100,7 @@ export function installDrawingLock({ host, fileHost, doc, t, print, ask, win = w
     async beforeOpen(hf) {
       if (!locks || !hf?.path || !lockable(hf.name)) return 'open';
       const r = await locks.look(hf.path);
-      if (r.state !== 'other' && r.state !== 'stale') return 'open';
+      if (r.state !== 'other' && r.state !== 'stale') return foreign.beforeOpen(hf);   // ORS2.10: no .cclock of ours in the way: another program's .dwl / .dwl2?
       const stale = r.state === 'stale';
       const key = await ask({
         title: t('dlock.ask.title', { file: hf.name }),
@@ -120,15 +123,17 @@ export function installDrawingLock({ host, fileHost, doc, t, print, ask, win = w
         else if (r.ok && r.replaced === 'stale') print(t('dlock.took.stale', { file: hf.name, who: whoLine(r) }));
         else if (r.ok && r.replaced === 'other') print(t('dlock.took.other', { file: hf.name, who: whoLine(r) }));
         else if (!r.ok) print(describe(hf.name, r));
+        const fo = foreign.opened(hf);   // ORS2.10
         locks.sweep(openPaths()).then(watch, watch);
-        return r;
+        foreign.sweep(openPaths());   // ORS2.10
+        return Promise.resolve(fo).then(() => r, () => r);
       });
     },
     /** Before Save writes `target` in place. → null to go on, or the line to print. */
     async saveBlocked(target) {
       if (!locks || !target?.path || !lockable(target.name)) return null;
       const r = await locks.beforeSave(target.path);
-      if (r.ok) return null;
+      if (r.ok) return foreign.saveBlocked(target);   // ORS2.10: another program's lock on the file about to be written
       const key = await ask({
         title: t('dlock.save.title', { file: target.name }),
         text: t(r.state === 'stale' ? 'dlock.save.stale' : 'dlock.save.other', { file: target.name, who: whoLine(r), since: when(r.since), minutes: minutes(r.ageMs) }),
@@ -144,7 +149,8 @@ export function installDrawingLock({ host, fileHost, doc, t, print, ask, win = w
       return locks.take(target.path, { force: true }).then((r) => {
         if (r.state === 'unreachable') tellUnreachable(target.path);
         else if (r.ok && r.replaced === 'other') print(t('dlock.save.over', { file: target.name, who: whoLine(r) }));
-        return locks.sweep(openPaths()).then(() => { watch(); return r; });
+        const fo = foreign.saved(target);   // ORS2.10
+        return locks.sweep(openPaths()).then(() => { foreign.sweep(openPaths()); watch(); return Promise.resolve(fo).then(() => r, () => r); });
       });
     },
     /** WHOHAS: one file by path. */
@@ -176,7 +182,7 @@ export function installDrawingLock({ host, fileHost, doc, t, print, ask, win = w
     beat,
   };
   if (locks) {
-    const bye = () => { if (timer) { win.clearInterval(timer); timer = 0; } (locks.releaseAllNow || locks.releaseAll).call(locks); };
+    const bye = () => { if (timer) { win.clearInterval(timer); timer = 0; } (locks.releaseAllNow || locks.releaseAll).call(locks); foreign.releaseNow(); };   // ORS2.10: the .dwl / .dwl2 pair goes too
     win.addEventListener('pagehide', bye);
   }
   return api;

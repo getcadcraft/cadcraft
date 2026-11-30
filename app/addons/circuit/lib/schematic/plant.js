@@ -14,9 +14,23 @@
  *
  *   PlantGraph  · bom(graph) / bomCsv · layout(graph) → sheets · toSvg(doc) · readPid(doc) → snapshot · snapshotFrom3d(desc, graph) → snapshot
  *   toSchematic(graph) → a cc-schematic (domain pid) · checkPlant(graph) → problems · lineNumber / nextTag helpers
+ *   instrumentWrites(graph, desc) → what the model must store so its runs carry the graph's instruments (0.11: instruments live in the model, on the run)
  */
 import { Schematic, problem } from './model.js';
 import { csvCell, toCsv } from './plans.js';
+import { makeMsg } from './words.js';
+/* i18n-ignore-start: the English source of the keys below */
+export const MESSAGES = {
+  'ccsch.plant.pending_other_view': 'pending in the other view',
+  'ccsch.plant.to_sheet': 'to sheet',
+  'ccsch.plant.open_end': 'open end',
+  'ccsch.plant.tag_used_times': 'The tag {tag} is used {count} times',
+  'ccsch.plant.line_joined_to_nothing': 'Line {line} is joined to no equipment at either end',
+  'ccsch.plant.line_not_a_nozzle': 'Line {line} {side} {equip}.{nozzle} is not a nozzle in the graph',
+  'ccsch.plant.line_size_differs': 'Line {line} is {size}" but nozzle {equip}.{nozzle} is {nozzleSize}"',
+};
+/* i18n-ignore-end */
+const msg = makeMsg(MESSAGES);
 
 export const PLANT_FORMAT = 'cc-plant-graph', PLANT_VERSION = 1;
 export const VIEWS = ['three', 'pid'];
@@ -93,6 +107,15 @@ export class PlantGraph {
     o.state[view] = 'ok'; o.by = view;
     if (o.state[other(view)] === 'ok') { o.state[other(view)] = 'change'; o.was = was; } else if (o.was) o.was = { ...was, ...o.was };
     if (o.number !== undefined && patch.size !== undefined) o.number = this._renumber(o);
+    return o;
+  }
+  /** Rename a line in `view` (0.11): the other view must follow; refused when the number is empty or taken. Items stay on the line (they hold its id). */
+  rename(view, id, number) {
+    const o = this._get(id), n = text(number, 40);
+    if (!o || o.removed || o.number === undefined || !n || n === o.number || this.line(n)) return null;
+    const was = { number: o.number }; o.number = n;
+    o.state[view] = 'ok'; o.by = view;
+    if (o.state[other(view)] === 'ok') { o.state[other(view)] = 'change'; o.was = was; } else if (o.was) o.was = { ...was, ...o.was };
     return o;
   }
   _renumber(l) { return lineNumber(l.size, l.service, seqOf(l.number), l.spec); }
@@ -225,8 +248,36 @@ export function snapshotFrom3d(desc, graph, opts = {}) {
       if (h) { pool.set(h.tag, 1); items.push({ tag: h.tag, line: number, cls: 'valve', kind: v.kind, s: v.s }); }
       else { const tag = nextTag([...graph.items.map((i) => i.tag), ...items.map((i) => i.tag)], 'V'); items.push({ tag, line: number, cls: 'valve', kind: v.kind, s: v.s }); }
     }
+    // 0.11 (su-finish-11): instruments are stored on the run in the model with their tags, so they pair by tag
+    for (const x of r.instruments || []) {
+      const tag = text(x.tag, 24), kind = text(x.kind, 8).toUpperCase();
+      if (!tag || !kind || items.some((i) => i.tag === tag)) continue;
+      items.push({ tag, line: number, cls: 'instrument', kind, loc: LOCS.includes(x.loc) ? x.loc : 'field', s: num(x.s) });
+    }
   }
   return { equipment, lines, items };
+}
+
+/**
+ * 0.11: what the 3D model must store so its runs carry the graph's instruments: [{ guid, instruments [{ s, tag, kind, loc }] }], only for runs whose list differs.
+ * desc = the same reading as snapshotFrom3d (runs with guid, points, instruments). Each run gets the live instruments of the line tied to it (an instrument removed
+ * on the P&ID drops out); one with no place yet is spaced evenly along the run. Instruments on a line with no run in the model cannot be stored: `left` counts them.
+ */
+export function instrumentWrites(graph, desc) {
+  const out = [], runs = new Map((desc.runs || []).map((r) => [String(r.guid), r]));
+  let left = 0;
+  for (const l of graph.live(graph.lines)) {
+    const mine = graph.itemsOn(l.id).filter((i) => i.cls === 'instrument');
+    const r = l.run ? runs.get(l.run) : null;
+    if (!r) { left += mine.filter((i) => i.state.three !== 'ok').length; continue; }
+    const pts = r.points || [];
+    let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], (pts[i][2] || 0) - (pts[i - 1][2] || 0));
+    const free = mine.filter((i) => num(i.s) === undefined || i.s > L);
+    const want = mine.map((i) => ({ s: Math.round((free.includes(i) ? (L * (free.indexOf(i) + 1)) / (free.length + 1) : i.s) * 1000) / 1000, tag: i.tag, kind: i.kind, loc: i.loc || 'field' })).sort((a, b) => a.s - b.s);
+    const key = (list) => JSON.stringify([...list].map((x) => [x.tag, x.kind, x.loc || 'field']).sort());
+    if (key(want) !== key(r.instruments || [])) out.push({ guid: String(r.guid), line: l.id, instruments: want });
+  }
+  return { writes: out, left };
 }
 
 // ------------------------------------------------------------------------------------------------------------------ the P&ID
@@ -343,7 +394,7 @@ function equipSvg(e) {
 }
 /** One sheet (index) of a layout as SVG, millimetres on paper. labels = {pending, offsheet, open, sheet} words in the person's language. */
 export function toSvg(doc, index = 0, opts = {}) {
-  const sh = doc.sheets[index], L = { pending: 'pending in the other view', offsheet: 'to sheet', open: 'open end', sheet: 'Sheet', of: 'of', ...(opts.labels || {}) };
+  const sh = doc.sheets[index], L = { pending: msg('ccsch.plant.pending_other_view'), offsheet: msg('ccsch.plant.to_sheet'), open: msg('ccsch.plant.open_end'), sheet: 'Sheet', of: 'of', ...(opts.labels || {}) };
   if (!sh) return '';
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sh.w} ${sh.h}" width="${sh.w}mm" height="${sh.h}mm" fill="none" stroke="currentColor" stroke-width="0.4" font-family="sans-serif">`, `<rect x="5" y="5" width="${sh.w - 10}" height="${sh.h - 10}"/>`];
   for (const e of sh.equipment) out.push(equipSvg(e));
@@ -384,14 +435,14 @@ export function toSchematic(g) {
 export function checkPlant(g) {
   const out = [], seen = new Map();
   for (const t of [...g.live(g.equipment).map((e) => e.tag), ...g.live(g.items).map((i) => i.tag)]) seen.set(t, (seen.get(t) || 0) + 1);
-  for (const [t, n] of seen) if (n > 1) out.push(problem('plant-dup-tag', 'error', 'The tag ' + t + ' is used ' + n + ' times', { tag: t }));
+  for (const [t, n] of seen) if (n > 1) out.push(problem('plant-dup-tag', 'error', msg('ccsch.plant.tag_used_times', { tag: t, count: n }), { tag: t }));
   for (const l of g.live(g.lines)) {
-    if (!l.from && !l.to) out.push(problem('plant-line-loose', 'warning', 'Line ' + l.number + ' is joined to no equipment at either end', { line: l.id }));
+    if (!l.from && !l.to) out.push(problem('plant-line-loose', 'warning', msg('ccsch.plant.line_joined_to_nothing', { line: l.number }), { line: l.id }));
     for (const [side, end] of [['from', l.from], ['to', l.to]]) {
       if (!end) continue;
       const e = g.equip(end.equip), n = e && e.nozzles.find((z) => z.name === end.nozzle);
-      if (!e || !n) out.push(problem('plant-line-nozzle', 'error', 'Line ' + l.number + ' ' + side + ' ' + end.equip + '.' + end.nozzle + ' is not a nozzle in the graph', { line: l.id }));
-      else if (n.size && l.size && String(n.size) !== String(l.size)) out.push(problem('plant-size', 'warning', 'Line ' + l.number + ' is ' + l.size + '" but nozzle ' + end.equip + '.' + end.nozzle + ' is ' + n.size + '"', { line: l.id }));
+      if (!e || !n) out.push(problem('plant-line-nozzle', 'error', msg('ccsch.plant.line_not_a_nozzle', { line: l.number, side, equip: end.equip, nozzle: end.nozzle }), { line: l.id }));
+      else if (n.size && l.size && String(n.size) !== String(l.size)) out.push(problem('plant-size', 'warning', msg('ccsch.plant.line_size_differs', { line: l.number, size: l.size, equip: end.equip, nozzle: end.nozzle, nozzleSize: n.size }), { line: l.id }));
     }
   }
   for (const v of VIEWS) for (const p of g.pending(v)) out.push(problem('plant-pending-' + v, 'info', (v === 'three' ? '3D' : 'P&ID') + ' must ' + p.op + ' ' + p.label, { view: v, id: p.id }));

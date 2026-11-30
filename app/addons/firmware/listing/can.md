@@ -1,0 +1,19 @@
+- Read C99 source with common embedded extensions, following your own headers and simple macros, and say what was not handled. Firmware tab, Source files, Open files. {#firmware-reader}
+- Check the source against 48 rules of MISRA C:2012, each cited by number with the file and line. Checks. {#firmware-rules}
+- See which rules are in the subset, what each check looks for, and which rule families are not looked at. Checks, The rules in this subset. {#firmware-honesty}
+- Get cyclomatic complexity, nesting depth and length for every function, against limits you set. Figures and call graph. {#firmware-figures}
+- See the call graph, recursion in red, and how many calls go through pointers. Figures and call graph. {#firmware-graph}
+- Open a GNU linker map file and see used and free memory per region, the sections and the biggest object files. Memory map, Open a map file. {#firmware-map}
+- Paste a build log and get its errors and warnings as problems with file and line. Build and flash, Read a build log. {#firmware-log}
+- Build with make or CMake and your own compiler from CadCraft Studio, in your project folder. Build and flash, Build. {#firmware-build}
+- Flash a board with your own flashing program from CadCraft Studio. Build and flash, Build and flash. {#firmware-flash}
+- Read the branch, last commit and changed files of your project folder. Version control and pipeline. {#firmware-git}
+- Make a first set of files for a FreeRTOS or Zephyr project, with a linker script from your flash and RAM figures. Project start, Save the project start. {#firmware-start}
+- Save a build pipeline file for the project. Version control and pipeline, Save the pipeline file. {#firmware-pipeline}
+- Use everything that needs no program in a plain browser. {#firmware-browser}
+- Prove, for a part of C, that each division, array index, shift and signed calculation is safe for every value the inputs can have, or see which could fail. Run-time error proof. {#firmware-proof}
+- Check C++ and Rust files against 21 rules of our own: raw new, C-style casts, a missing virtual destructor, unwrap, panics, unsafe code with no SAFETY comment and more. C++ and Rust checks. {#firmware-lang}
+- Step through a program on a simulated target with the standard remote debugging protocol, read registers and memory, and set breakpoints. Debugger. {#firmware-debug}
+- Run your own debugger through Studio on a program and read its stack, registers and memory into the page. Debugger, Your own debugger. {#firmware-gdb}
+- Make a folder of eleven safety-record pages (plan, requirements, design, coding rules and deviations, static analysis, verification, traceability, tools, review, release), part of them filled from your project, with links from requirement ids in comments to functions. Certification material. {#firmware-cert}
+- Write a Yocto layer with a kas file, or a Buildroot external tree, for an embedded Linux image with your program in it. Embedded Linux. {#firmware-linux}

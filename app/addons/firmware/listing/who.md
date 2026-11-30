@@ -1,0 +1,4 @@
+- An embedded developer who wants a quick, private reading of a C file against common coding rules before a review.
+- A team lead who wants complexity and nesting figures per function, and to see recursion and the call structure at a glance.
+- Anyone close to the limit of a small microcontroller who wants to see what fills flash and RAM.
+- A student or a maker starting a first FreeRTOS or Zephyr project.

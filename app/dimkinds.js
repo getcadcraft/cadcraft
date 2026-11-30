@@ -89,8 +89,9 @@ export function buildMore(e, h) {
       const R = dist(e.c, e.loc), r = dist(e.c, e.p1);
       if (R < 1e-12 || r < 1e-12) break;
       for (const [ang, role] of [[a0, 'ext1'], [a1, 'ext2']]) {
-        if (R > r + 1e-9) line(polar(e.c, ang, r + exo), polar(e.c, ang, R + exe), role);
-        else if (R < r - 1e-9 && r - exo > R - exe) line(polar(e.c, ang, r - exo), polar(e.c, ang, Math.max(0, R - exe)), role);
+        const fx = h.fxl;   // ORS2.15: fixed length from the dimension line (null = the offset rule)
+        if (R > r + 1e-9) line(polar(e.c, ang, fx !== null && fx !== undefined ? R - Math.min(fx, R - r) : r + exo), polar(e.c, ang, R + exe), role);
+        else if (R < r - 1e-9 && r - exo > R - exe) line(polar(e.c, ang, fx !== null && fx !== undefined ? R + Math.min(fx, r - R) : r - exo), polar(e.c, ang, Math.max(0, R - exe)), role);
       }
       out.push({ type: 'arc', layer: '0', color: 0, cx: e.c.x, cy: e.c.y, r: R, a0: normAngle(a0), a1: normAngle(a1), role: 'dim' });
       const start = polar(e.c, a0, R), end = polar(e.c, a1, R);

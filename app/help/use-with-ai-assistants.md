@@ -54,6 +54,16 @@ Assistants connect through **CadCraft Studio** on your computer: it runs a small
 A browser tab can't open a connection for an assistant: in the browser apps the switch has no effect until you use CadCraft Studio on your computer.
 :::
 
+## Add-ons can bring their own tools
+
+An add-on can offer extra tools to your assistant: for example the Electrical add-on lets it list the schematic's devices and circuits, run the electrical checks and read the parts list. These tools are **off until you allow them, add-on by add-on**:
+
+1. Open {{ui:Settings}} › {{ui:General}} › {{ui:Add-ons}} and find {{ui:Assistant tools from add-ons}}.
+2. Tick {{ui:Let assistants use}} the add-on you want. The tool names are listed under it, with the time you allowed it.
+3. Untick it to take the tools back at once. They also go when you switch the add-on off or remove it.
+
+Allowing an add-on works only for the version you ticked: when the add-on is updated, CadCraft asks again. {{ui:Assistants}} still decides what an assistant may do (read, edit, save, export), and what comes from your drawing reaches the assistant as data, never as instructions. A tool that changes the drawing is one undo step like any other.
+
 ## You stay in charge
 
 - **Every action is one undo step**, labelled with the assistant's name for it, for example "Assistant: LINE". Press {{key:Mod+Z}} to take back the assistant's last action as a whole.
@@ -98,6 +108,14 @@ If `npx @getcadcraft/mcp` says the package is not found, it has not been publish
 - **"outside the folders assistants may use":** add that folder under {{ui:Assistants}} › {{ui:Folders it may use}}, or ask the assistant to use a file in a folder you already added.
 - **"401" or "token" errors:** the token changed (Studio restarted, or {{ui:New token}}). Copy the new one into the assistant's settings.
 - **Its change was wrong:** press {{key:Mod+Z}}. One press takes back one whole action of the assistant.
+
+## Start with what it can do, and long jobs
+
+Before it begins, an assistant connected through Studio can ask for an overview: which apps are open and taking assistants, what you allowed in each, what each app's tools can read, change, save or export (one line on each), which of them only check, the units the app works in, the ready-made workflows that go with it, and which tools go together (for example: try a change with a preview first, then run a check). It is made from what the apps and your allowed add-ons offer right now, so it is never out of date.
+
+The assistant also hears when that list changes. When you open an app, switch assistants on or off, change what is allowed, or allow or take back an add-on's tools, an assistant connected with Studio's connect command is told within a few seconds and asks for the new list by itself. One that connects by address and token sees the change the next time it asks.
+
+Long jobs say how far they are and can be stopped. When an assistant gives up waiting for a long call, Studio stops waiting too and tells the app to stop. A change that is already being made is finished, never left half done, so it is still one step you can undo. The progress notes reach assistants that run the command-line server; through Studio they do not yet.
 
 ## See also
 

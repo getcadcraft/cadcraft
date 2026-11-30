@@ -90,6 +90,18 @@ The step is 90° until you change it: type {{cmd:POLARANG}}, press {{key:Enter}}
 
 With {{ui:Polar}} on as well, acquired points track at every polar angle. Up to seven points are kept, until the command ends. {{key:Shift}} turns tracking off for one click, like snaps.
 
+A distance typed while the pointer is on a tracking line goes along that line from the acquired point, not from the last point: in {{cmd:LINE}}, rest on a corner, move up from it and type `25` to start the line 25 above the corner. It works the same for the first point of a command (a circle's centre, a wall's start) and for every later point.
+
+## A point at a distance from another point (From)
+
+Type `FROM` (or `FRO`) at any prompt that asks for a point to place the point at a set distance from a point you pick, such as a circle's centre 300 along a line from where two lines meet:
+
+1. Start the command, for example `C` for a circle, and type `FROM` at `Specify center point`.
+2. At `Base point (FROM)`, click the point to measure from. Snaps work here, and so do snap words such as `INT` or `END`.
+3. At `Offset from the base point`, type `@300,0` (or `300,0`: the offset always counts from the base), `@300<45`, or point the way you want and type `300`. Move along a line with {{ui:Polar}} or {{ui:Track}} on and the distance follows that line.
+
+The command carries on as if you had clicked that point. {{key:Enter}} at either step drops From and asks for the point again.
+
 ## Grid
 
 {{ui:Grid}} ({{key:F7}}) shows a grid of lines behind the drawing, with heavier lines every fifth line; the spacing changes as you zoom. It is only a guide until you turn on {{ui:Grid snap}} ({{key:F9}}): then clicks land on the nearest grid point, unless an object snap takes the point first.

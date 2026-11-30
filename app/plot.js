@@ -25,7 +25,7 @@
  */
 
 import { walk, frozenSet } from './walk.js';
-import { findPicture, pdfImage } from './pictures.js';
+import { findPicture, pdfImage, drawPictures, readyBitmaps, decodeRaster, pngFromPixels } from './pictures.js';
 import { findPdf, pdfRefs, pdfFrame } from './pdfmodel.js';
 import { peekVector, preparePdfs } from './pdfhost.js';
 import { emitPdf } from './pdf-emit.js';
@@ -34,13 +34,18 @@ import { UNIT_MM, makePaper, sOf, nOf, scaleLabel } from './sheets.js';
 import { fillRichLine, fillPlainLine, runColor } from './mtext-draw.js';
 import { plainVisual, runVisual, hasGlyph, hasRtl } from './bidi-text.js';   // ORS.17: right-to-left text
 import { STACK_SCALE } from './geom.js';
-import { CP1252, SUBST, charAdvance, advance, familyOf } from './font.js';
+import { CP1252, SUBST, charAdvance, advance, familyOf, fontName } from './font.js';
 import { applyPen, builtinTable, penStyleOf } from './plotstyle.js';
+import { namedDoc, namedEntities } from './stb.js';   // ORS3.2: named plot style tables
 import { hatchLines } from './hatch.js';
 import { gradientBands } from './hatch-gradient.js';   // ORS.7: gradient fills plot as flat bands
 import { viewportOutline } from './vpclip.js';   // ORS.16: clipped viewports
 import { readTtf, FontUse, fontObjects, missingGlyphs } from './pdf-font.js';
+import { loadStyleFont } from './pdf-textfont.js';   // ORS3.3: the font a text style names
 import { escXml as xml } from './util.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { BlockForms, countBlocks, ABORT } from './plotblocks.js';   // ORS2.12: repeated blocks written once
+import { frozenKey } from './walk.js';
+import { txPrim, txEntity } from './geom.js';
 
 export const PEN_WIDTHS = [0.13, 0.18, 0.25, 0.35, 0.5, 0.7];
 const MARGIN = 5;   // mm round a model plot (most printers cannot print to the edge)
@@ -65,15 +70,17 @@ export function layoutSheet(doc, layout) {
  * The model on paper. `area` is a model window (bounds); `n` the scale 1:n in real units (the
  * model's units against millimetres), or null to fit the printable area. Centred on the sheet.
  */
-export function modelSheet(doc, { area, paper = 'iso-a3', portrait = false, n = null }) {
-  const pp = makePaper(paper, portrait), k = UNIT_MM[pp.unit];
+export function modelSheet(doc, { area, paper = 'iso-a3', portrait = false, n = null, margins = null, offset = null }) {
+  const pp = typeof paper === 'object' && paper ? paper : makePaper(paper, portrait), k = UNIT_MM[pp.unit];   // ORS3.1: a paper object (pagesetup.js paperFor), margins (mm per side) and an offset (mm) from a page setup
   const W = pp.w * k, H = pp.h * k;
+  const mg = margins || { left: MARGIN, bottom: MARGIN, right: MARGIN, top: MARGIN };
   const aw = Math.max(area.maxX - area.minX, 1e-9), ah = Math.max(area.maxY - area.minY, 1e-9);
-  const sFit = Math.min((W - 2 * MARGIN) / aw, (H - 2 * MARGIN) / ah);
+  const sFit = Math.min((W - mg.left - mg.right) / aw, (H - mg.bottom - mg.top) / ah);
   const s = n ? sOf(doc, 'mm', n) : sFit;
   const cx = (area.minX + area.maxX) / 2, cy = (area.minY + area.maxY) / 2;
-  const m = [s, 0, 0, s, W / 2 - cx * s, H / 2 - cy * s];
-  const clip = [{ x: MARGIN, y: MARGIN }, { x: W - MARGIN, y: MARGIN }, { x: W - MARGIN, y: H - MARGIN }, { x: MARGIN, y: H - MARGIN }];
+  const px = mg.left + (W - mg.left - mg.right) / 2 + (offset ? offset.x : 0), py = mg.bottom + (H - mg.bottom - mg.top) / 2 + (offset ? offset.y : 0);
+  const m = [s, 0, 0, s, px - cx * s, py - cy * s];
+  const clip = [{ x: mg.left, y: mg.bottom }, { x: W - mg.right, y: mg.bottom }, { x: W - mg.right, y: H - mg.top }, { x: mg.left, y: H - mg.top }];
   return {
     w: W, h: H, views: [{ cloud: true, clip, m, entities: doc.model.values() }], name: doc.meta.name || 'Drawing1',
     scale: { s, n: nOf(doc, 'mm', s), label: n ? scaleLabel(doc, 'mm', s) : (nOf(doc, 'mm', s) >= 1 ? '1:' + fmt(nOf(doc, 'mm', s), 4) : fmt(1 / nOf(doc, 'mm', s), 4) + ':1') + ' (fitted)', fits: s <= sFit * (1 + 1e-9) },
@@ -91,25 +98,50 @@ const FILL_PATTERN = { horizontal: ['LINE', 0, 0.5], vertical: ['LINE', Math.PI 
 let cloudSource = null;
 export function setPlotCloud(fn) { cloudSource = fn; }
 
-export function displayList(doc, sheet, { mono = true, style, cloud } = {}) {
+export function displayList(doc, sheet, { mono = true, style, cloud, shareBlocks = false } = {}) {   // ORS2.12: shareBlocks = repeated blocks as shared forms (PDF writers only; see plotblocks.js)
   // the point cloud under the model (FX.297): in a model plot and in each viewport, never in paper space; only the drawing it was attached to
   const pc = cloud === undefined ? cloudSource?.() : cloud;
   const cloudOf = pc && pc.has?.() && pc.visible && pc.doc === doc ? pc : null;
   const table = style || builtinTable(mono ? 'monochrome' : 'colour');
+  if (table.named) doc = namedDoc(doc, table);   // ORS3.2 (stb.js): a named table styles the layers here and each object below
   const pens = new Map();   // colour|lineweight → what it prints as (0.6 DC.14)
   const pen = (c, lw = -3) => { const k = c + '|' + lw; let p = pens.get(k); if (!p) pens.set(k, (p = applyPen(table, c, lw))); return p; };
   const ink = (c) => pen(c).color;
   const black = table.name === 'monochrome' && table.builtin;
   const files = new Map();   // picture file → its stored record (pictures.js)
+  const blocks = shareBlocks ? new BlockForms(new Map()) : null;   // ORS2.12
+  const layersUsed = new Set();   // ORS3.3: the drawing layers that have something on this sheet (PDF layers)
   const views = sheet.views.map((v) => {
-    const fills = [], strokes = new Map(), points = [], texts = [], pictures = [], masks = [];
+    const fills = [], strokes = new Map(), points = [], texts = [], pictures = [], masks = [], refs = [];
+    let cur = '0';   // ORS3.3: the layer of the object being drawn (walk.js calls out.layer)
+    const ents0 = table.named ? namedEntities(doc, table, v.entities) : v.entities;   // ORS3.2
+    const ents = blocks ? [...ents0] : ents0;
+    if (blocks) blocks.counts = countBlocks(ents);
     // construction lines (0.5 DR.7) are clipped to what this view prints: its clip, else the sheet (none on an empty sheet)
     const area = v.clip ? v.clip.reduce((b, q) => ({ minX: Math.min(b.minX, q.x), minY: Math.min(b.minY, q.y), maxX: Math.max(b.maxX, q.x), maxY: Math.max(b.maxY, q.y) }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity })
       : sheet.w > 0 && sheet.h > 0 ? { minX: 0, minY: 0, maxX: sheet.w, maxY: sheet.h } : null;
     // walk.js's 4th argument (track P): alpha = transparency, wipe = a fill in the paper's colour (white)
     const alphaOf = (o) => (o && Number.isFinite(o.alpha) ? Math.max(0, Math.min(1, o.alpha)) : 1);
-    const strokeList = (color, lw, a, cap = null, join = null) => { const k = color + '|' + (lw >= 0 ? lw : -3) + '|' + a + '|' + (cap || '') + '|' + (join || ''); let l = strokes.get(k); if (!l) strokes.set(k, (l = [])); return l; };
-    walk(doc, v.entities, {
+    // ORS3.3: also grouped by the drawing layer (a record keeps its `layer`, so a PDF can put each layer in its own optional-content group)
+    const strokeList = (color, lw, a, cap = null, join = null) => { const k = color + '|' + (lw >= 0 ? lw : -3) + '|' + a + '|' + (cap || '') + '|' + (join || '') + '|' + cur; let l = strokes.get(k); if (!l) strokes.set(k, (l = { color, lw: lw >= 0 ? lw : -3, alpha: a, ...(cap ? { cap } : {}), ...(join ? { join } : {}), layer: cur, prims: [] })); return l.prims; };
+    // ORS2.12: the strokes, points and text of a block body, for a shared form; anything else in it makes the block not shareable (plotblocks.js)
+    const collector = () => {
+      const fs = new Map(), fp = [], ft = [];
+      let c2 = '0';
+      const sl = (color, lw, a, cap, join) => { const k = color + '|' + lw + '|' + a + '|' + (cap || '') + '|' + (join || '') + '|' + c2; let l = fs.get(k); if (!l) fs.set(k, (l = { color, lw, alpha: a, ...(cap ? { cap } : {}), ...(join ? { join } : {}), layer: c2, prims: [] })); return l.prims; };
+      const no = () => { throw ABORT; };
+      const out = {
+        layer(n) { c2 = n; layersUsed.add(n); },
+        stroke(color, ps, lw = -3, o) { const p = pen(color, lw); sl(p.color, p.lw, alphaOf(o), p.cap, p.join).push(...ps); },
+        text(color, e, o) { ft.push({ color: ink(color), e, alpha: alphaOf(o), layer: c2 }); },
+        point(color, x, y) { fp.push({ color: ink(color), x, y, layer: c2 }); },
+        fill: no, gradient: no, mask: no, picture: no, pdf: no, infinite: no,
+      };
+      return { out, data: () => ({ strokes: [...fs.values()], points: fp, texts: ft }) };
+    };
+    walk(doc, ents, {
+      layer(n) { cur = n; layersUsed.add(n); },   // ORS3.3
+      share: blocks ? (info) => blocks.place(info, { fk: frozenKey(v.frozen), make: collector }, refs) : undefined,   // ORS2.12
       // grouped by colour, lineweight (0.4 C8: mm on paper, -3 = the plot's pen width) and alpha
       stroke(color, ps, lw = -3, o) { const p = pen(color, lw); strokeList(p.color, p.lw, alphaOf(o), p.cap, p.join).push(...ps); },
       fill(color, loops, solid, o) {
@@ -119,25 +151,25 @@ export function displayList(doc, sheet, { mono = true, style, cloud } = {}) {
           const p = pen(color), l2 = strokeList(p.color, p.lw >= 0 && p.lw < 0.3 ? p.lw : 0.13, a, p.cap, p.join);
           const [name, pang, psc] = FILL_PATTERN[fs];
           for (const q of hatchLines({ type: 'hatch', loops, pattern: name, pangle: pang, pscale: psc, piso: true }, null) || []) l2.push(q);
-        } else if (solid) fills.push({ color: o?.wipe ? '#ffffff' : ink(color), loops, alpha: o?.wipe ? 1 : a });
+        } else if (solid) fills.push({ color: o?.wipe ? '#ffffff' : ink(color), loops, alpha: o?.wipe ? 1 : a, layer: cur });
         else {   // a patterned hatch plots as a light tone of its colour, with its outline
-          fills.push({ color: mix(ink(color), '#ffffff', 0.82), loops, alpha: a });
+          fills.push({ color: mix(ink(color), '#ffffff', 0.82), loops, alpha: a, layer: cur });
           const p = pen(color);
           const l2 = strokeList(p.color, p.lw, a, p.cap, p.join);
           for (const l of loops) for (let i = 0; i + 3 < l.length; i += 2) l2.push({ k: 'L', x1: l[i], y1: l[i + 1], x2: l[i + 2], y2: l[i + 3] });
         }
       },
-      gradient(g, o) { for (const b of gradientBands(g)) fills.push({ color: ink(b.color), loops: b.loops, alpha: alphaOf(o) }); },   // ORS.7 (hatch-gradient.js): bands painted in order
-      text(color, e, o) { texts.push({ color: ink(color), e, alpha: alphaOf(o) }); },
+      gradient(g, o) { for (const b of gradientBands(g)) fills.push({ color: ink(b.color), loops: b.loops, alpha: alphaOf(o), layer: cur }); },   // ORS.7 (hatch-gradient.js): bands painted in order
+      text(color, e, o) { texts.push({ color: ink(color), e, alpha: alphaOf(o), layer: cur }); },
       // a text's background mask (0.5 WL.8): the paper's white, or its own colour on a colour plot
-      mask(color, loop, o) { masks.push({ color: o?.wipe || black ? '#ffffff' : ink(color), loop }); },
-      point(color, x, y) { points.push({ color: ink(color), x, y }); },
+      mask(color, loop, o) { masks.push({ color: o?.wipe || black ? '#ffffff' : ink(color), loop, layer: cur }); },
+      point(color, x, y) { points.push({ color: ink(color), x, y, layer: cur }); },
       infinite(color, e, lw = -3, o) {
         const tt = area && clipInfinite({ x: e.x, y: e.y }, { x: e.dx, y: e.dy }, area, e.type === 'ray');
         const p = pen(color, lw);
         if (tt && tt[1] > tt[0]) strokeList(p.color, p.lw, alphaOf(o), p.cap, p.join).push({ k: 'L', x1: e.x + e.dx * tt[0], y1: e.y + e.dy * tt[0], x2: e.x + e.dx * tt[1], y2: e.y + e.dy * tt[1] });
       },
-      picture(p) { const rec = findPicture(doc, p.file); if (rec) { pictures.push(p); files.set(p.file, rec); } },   // 0.5 WL.13/14: only pictures whose file CadCraft has
+      picture(p) { const rec = findPicture(doc, p.file); if (rec) { pictures.push({ ...p, layer: cur }); files.set(p.file, rec); } },   // 0.5 WL.13/14: only pictures whose file CadCraft has
       // a PDF underlay (0.7 D7.24) prints as the vectors and text of its page (`await preparePdfs(doc)` reads them first)
       pdf(p) { const rec = findPdf(doc, p.file), vec = rec && peekVector(rec, p.page, p.layers); if (vec) emitPdf(vec, p, this); },
     }, { m: v.m, plot: true, frozen: v.frozen || null, penLt: table.pens && Object.keys(table.pens).length ? (c) => penStyleOf(table, c).lt : null, ltTable: table.ltScale > 0 ? table.ltScale : 1 });
@@ -148,9 +180,13 @@ export function displayList(doc, sheet, { mono = true, style, cloud } = {}) {
       box.minX = Math.max(box.minX, 0); box.minY = Math.max(box.minY, 0); box.maxX = Math.min(box.maxX, sheet.w); box.maxY = Math.min(box.maxY, sheet.h);
       cloudDots = cloudOf.plotDots(v.m, box);
     }
-    return { ...(cloudDots ? { cloud: cloudDots } : {}), clip: v.clip, pictures, fills, masks, strokes: [...strokes].map(([k, prims]) => { const [color, lw, a, cap, join] = k.split('|'); return { color, lw: +lw, alpha: +a, ...(cap ? { cap } : {}), ...(join ? { join } : {}), prims }; }), points, texts };
+    return { ...(cloudDots ? { cloud: cloudDots } : {}), clip: v.clip, pictures, fills, masks, strokes: [...strokes.values()], points, texts, ...(refs.length ? { refs } : {}) };
   });
-  return { w: sheet.w, h: sheet.h, name: sheet.name, views, ...(files.size ? { pictureFiles: files } : {}) };
+  // ORS3.3: the font each text style names (a PDF writes the text in it when it can get the font file), and the layers in use
+  const styleFonts = {};
+  for (const v of views) for (const t of v.texts) { const s = t.e.style || 'Standard', f = doc.textStyles?.get?.(s)?.font; if (f && !(s in styleFonts)) styleFonts[s] = f; }
+  for (const f of blocks?.list || []) for (const t of f.texts) { const s = t.e.style || 'Standard', fn = doc.textStyles?.get?.(s)?.font; if (fn && !(s in styleFonts)) styleFonts[s] = fn; }
+  return { w: sheet.w, h: sheet.h, name: sheet.name, views, layers: [...layersUsed].sort(), styleFonts, ...(blocks ? { forms: blocks.list, formStats: blocks.stats } : {}), ...(files.size ? { pictureFiles: files } : {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -179,27 +215,99 @@ export function readPdfUnderlays(doc) { return preparePdfs(doc, pdfUnderlays(doc
 /** A stroke's width on paper (mm): its lineweight, 0 as the thinnest line (0.05 mm), the default as the plot's pen. */
 const penFor = (lw, pen) => (lw >= 0 ? Math.max(lw, 0.05) : pen);
 
-export async function toPdf(list, { pen = 0.25, title = list.name, maxDpi = 0, font } = {}) {
-  const images = [];
+export async function toPdf(list, { pen = 0.25, title = list.name, maxDpi = 0, font, layers = true } = {}) {
+  list = pdfList(list);
+  const images = [], ocg = wantLayers(layers, [list]) ? new Map() : null;   // ORS3.3: ocg = drawing layer → PDF layer (optional content group)
   const fu = await fontFor([list], font);
-  const page = await pageOf(list, pen, { images, maxDpi, use: fu.use });
-  const embedded = fu.use ? await fontObjects(fu.use, objectsBefore(1, images), deflate) : null;
-  const bytes = assemble([page], title, images, embedded);
-  return { bytes, report: { missing: page.missing, texts: page.texts, size: bytes.length, compressed: page.flate, pictures: page.pictures, cloud: page.cloud, shrunk: page.shrunk, kept: page.kept, ...fontReport(fu, embedded) } };
+  const sf = await styleFontsFor([list], font);   // ORS3.3: the fonts the text styles name
+  const page = await pageOf(list, pen, { images, maxDpi, use: fu.use, fonts: pageFonts(sf, list), ocg });
+  const embedded = await embedFonts(fu, sf, objectsBefore(1, images, [page], ocg ? ocg.size : 0));
+  const bytes = assemble([page], title, images, embedded, ocg);
+  return { bytes, report: { missing: page.missing, texts: page.texts, size: bytes.length, compressed: page.flate, pictures: page.pictures, picturesDropped: page.picturesDropped, cloud: page.cloud, shrunk: page.shrunk, kept: page.kept, ...fontReport(fu, embedded, sf), ...layerReport(ocg, [page], [list]) } };
 }
 
 /**
  * Several sheets in one PDF (0.4 C36, PUBLISH): one page each, at its own paper size, with a bookmark per page.
  * lists = displayList(...) results; names = the bookmarks. → { bytes, report: { pages, missing, texts, size } }
  */
-export async function toPdfPages(lists, { pen = 0.25, title = 'Drawing', names = [], maxDpi = 0, font } = {}) {
-  const pages = [], images = [];
+export async function toPdfPages(lists, { pen = 0.25, title = 'Drawing', names = [], maxDpi = 0, font, layers = true } = {}) {
+  lists = lists.map(pdfList);
+  const pages = [], images = [], ocg = wantLayers(layers, lists) ? new Map() : null;
   const fu = await fontFor(lists, font);
-  for (const l of lists) pages.push(await pageOf(l, pen, { images, maxDpi, use: fu.use }));
+  const sf = await styleFontsFor(lists, font);
+  for (const l of lists) pages.push(await pageOf(l, pen, { images, maxDpi, use: fu.use, fonts: pageFonts(sf, l), ocg }));
   pages.forEach((p, i) => { p.name = names[i] || lists[i].name || 'Page ' + (i + 1); });
-  const embedded = fu.use ? await fontObjects(fu.use, objectsBefore(pages.length, images), deflate) : null;
-  const bytes = assemble(pages, title, images, embedded);
-  return { bytes, report: { pages: pages.length, missing: pages.reduce((s, p) => s + p.missing, 0), texts: pages.reduce((s, p) => s + p.texts, 0), size: bytes.length, ...fontReport(fu, embedded) } };
+  const embedded = await embedFonts(fu, sf, objectsBefore(pages.length, images, pages, ocg ? ocg.size : 0));
+  const bytes = assemble(pages, title, images, embedded, ocg);
+  return { bytes, report: { pages: pages.length, bookmarks: pages.length > 1 ? pages.length : 0, missing: pages.reduce((s, p) => s + p.missing, 0), texts: pages.reduce((s, p) => s + p.texts, 0), picturesDropped: pages.reduce((s, p) => s + (p.picturesDropped || 0), 0), size: bytes.length, ...fontReport(fu, embedded, sf), ...layerReport(ocg, pages, lists) } };
+}
+
+/** ORS2.12: a list built with shared blocks is written as it is; one that carries no forms is untouched. */
+const pdfList = (l) => l;
+/** ORS3.3: PDF layers are written when the sheets use two or more drawing layers (one layer alone has nothing to switch; such a file stays as before). */
+const wantLayers = (on, lists) => on !== false && new Set(lists.flatMap((l) => l.layers || [])).size >= 2;
+/**
+ * ORS2.12: a display list with every shared block drawn out again as plain strokes, points and text (what the canvas preview, the SVG
+ * and the geometry check read). A list with no forms comes back as it is.
+ */
+export function flatList(list) {
+  if (!list.forms || !list.views.some((v) => v.refs)) return list;
+  if (list._flat) return list._flat;
+  const views = list.views.map((v) => {
+    if (!v.refs) return v;
+    const strokes = [...v.strokes], points = [...v.points], texts = [...v.texts];
+    for (const r of v.refs) {
+      const f = list.forms[r.form];
+      for (const g of f.strokes) strokes.push({ ...g, prims: g.prims.flatMap((q) => txPrim(q, r.m)) });
+      for (const p of f.points) { const q = mApply(r.m, p); points.push({ ...p, x: q.x, y: q.y }); }
+      for (const t of f.texts) texts.push({ ...t, e: txEntity(t.e, r.m) });
+    }
+    const { refs, ...rest } = v;
+    return { ...rest, strokes, points, texts };
+  });
+  const { forms, formStats, ...rest } = list;
+  Object.defineProperty(list, '_flat', { value: { ...rest, views }, enumerable: false });
+  return list._flat;
+}
+/** ORS3.3: what the PDF carries as layers and shared blocks, for the plot report. */
+function layerReport(ocg, pages, lists) {
+  const st = lists.map((l) => l.formStats).filter(Boolean);
+  return {
+    layers: ocg ? ocg.size : 0, ...(ocg && ocg.size ? { layerNames: [...ocg.keys()] } : {}),
+    ...(st.length ? { blocksShared: st.reduce((n, x) => n + x.placed, 0), blockForms: pages.reduce((n, p) => n + (p.forms ? p.forms.length : 0), 0), blocksFlattened: st.reduce((n, x) => n + x.flat, 0), blocksFlattenedWhy: st.reduce((o, x) => { for (const [k, v] of Object.entries(x.why)) o[k] = (o[k] || 0) + v; return o; }, {}) } : {}),
+  };
+}
+
+/**
+ * ORS3.3: the fonts the text styles name. Each distinct font name is asked of pdf-textfont.js (provider, bundled, the browser's own fonts);
+ * the ones that come back are subset and embedded, the rest are listed in the report (`fontNotes`) and print as before.
+ */
+async function styleFontsFor(lists, want) {
+  const byName = new Map(), notes = new Map(), names = new Map();
+  if (want === false) return { byName, notes, partial: new Set() };
+  for (const l of lists) for (const [st, f] of Object.entries(l.styleFonts || {})) { if (!names.has(f)) names.set(f, new Set()); names.get(f).add(st); }
+  let k = 3;
+  for (const [name, styles] of names) {
+    const r = await loadStyleFont(name);
+    if (r.font) byName.set(name, { use: new FontUse(r.font), key: 'F' + k++, source: r.source, styles: [...styles] });
+    else if (r.code !== 'shx') notes.set(name, { font: name, styles: [...styles], code: r.code });
+  }
+  return { byName, notes, partial: new Set() };
+}
+const pageFonts = (sf, list) => (sf.byName.size ? { styleOf: new Map(Object.entries(list.styleFonts || {})), byName: sf.byName, partial: sf.partial } : null);
+/** The fallback font and every style font that was used → their PDF objects, numbered from `first` (they are the last objects of the file). */
+async function embedFonts(fu, sf, first) {
+  const out = [];
+  const add = async (key, use, extra) => {
+    if (!use || !use.order.length) return;
+    const o = await fontObjects(use, first, deflate);
+    first += o.objects.length;
+    out.push({ key, ...o, ...extra });
+  };
+  await add('F2', fu.use, {});
+  await add('FB', fu.use?.backup, { backup: true });
+  for (const [name, e] of sf.byName) await add(e.key, e.use, { file: name, source: e.source, styles: e.styles });
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -284,24 +392,59 @@ async function fontFor(lists, want) {
       if (!bestLack) break;
       let f;
       try { f = await load(); } catch (e) { err = 'the ' + label + ' font could not be loaded'; continue; }   // i18n-ignore (report.fontError)
-      const n = lack(f);
+      // sg-2172: what counts is what neither this font nor the Liberation backup has
+      const n = lines.reduce((s, line) => s + [...(hasRtl(line) ? plainVisual(line, undefined, hasGlyph(f)) : line)].filter((ch) => missingGlyphs(f, ch) && missingGlyphs(font, ch)).length, 0);
       if (n < bestLack) { best = f; bestLack = n; }
     }
-    font = best;
-    if (err && bestLack) return { use: new FontUse(font), error: err };
+    // sg-2172: one fallback font rarely has everything (Noto Sans Thai has no ± or ²). What it lacks is taken letter by letter from Liberation Sans.
+    const use = new FontUse(best);
+    if (best !== font) use.backup = new FontUse(font);   // embedded only if a letter really comes from it
+    if (err && bestLack) return { use, error: err };
+    return { use };
   }
   return { use: new FontUse(font) };
 }
-const fontReport = (fu, embedded) => (embedded ? { font: embedded.name, fontGlyphs: embedded.glyphs - 1, fontBytes: embedded.size, ...(fu.error ? { fontError: fu.error } : {}) } : { font: 'Helvetica', ...(fu.error ? { fontError: fu.error } : {}) });
+/** use.encode(text), but a letter the font lacks and the backup font has is printed with the backup (/FB), switching fonts inside the text. */
+export function encodeWithBackup(use, text, key = 'F2') {
+  const main = use.encode(text), back = use.backup;
+  if (!back || !main.missing) return main;
+  const runs = [];
+  for (const ch of String(text).normalize('NFC')) {
+    const b = missingGlyphs(use.font, ch) > 0 && !missingGlyphs(back.font, ch);
+    if (runs.length && runs[runs.length - 1].b === b) runs[runs.length - 1].s += ch; else runs.push({ b, s: ch });
+  }
+  if (!runs.some((r) => r.b)) return main;
+  let width = 0, missing = 0;
+  const ops = runs.map((r) => {
+    const enc = (r.b ? back : use).encode(r.s);
+    width += enc.width; missing += enc.missing;
+    const show = enc.ops || '<' + enc.hex + '> Tj';
+    return r.b ? '/FB 1 Tf ' + show + ' /' + key + ' 1 Tf' : show;   // i18n-ignore: PDF operators
+  }).join(' ');
+  return { hex: main.hex, width, missing, ops, backup: true };
+}
+const fontReport = (fu, embedded, sf) => {
+  const fb = embedded.find((x) => x.key === 'F2'), styled = embedded.filter((x) => x.key !== 'F2' && x.key !== 'FB'), first = fb || styled[0];
+  const notes = [...(sf?.notes.values() || [])];
+  for (const n of sf?.partial || []) if (!notes.some((x) => x.font === n)) notes.push({ font: n, styles: sf.byName.get(n).styles, code: 'letters' });
+  return {
+    ...(first ? { font: first.name, fontGlyphs: first.glyphs - 1, fontBytes: first.size } : { font: 'Helvetica' }),
+    ...(fu.error ? { fontError: fu.error } : {}),
+    ...(styled.length ? { fonts: styled.map((x) => ({ font: x.file, name: x.name, glyphs: x.glyphs - 1, bytes: x.size, source: x.source, styles: x.styles })) } : {}),
+    ...(notes.length ? { fontNotes: notes } : {}),
+  };
+};
 
 /**
  * One page's content stream (compressed when the browser can) from a display list. Pictures (0.5 WL.13) go in as image
  * XObjects at their own resolution (`maxDpi` > 0: a cap on paper), under the page's linework, clipped to their frames;
  * `images` collects them for the whole file (a picture used on several pages is stored once).
  */
-async function pageOf(list, pen, { images = [], maxDpi = 0, use = null } = {}) {
-  const out = new Ops(use);
-  let missing = 0, nTexts = 0, nPics = 0, shrunk = 0, kept = 0, nCloud = 0;
+async function pageOf(list, pen, { images = [], maxDpi = 0, use = null, fonts = null, ocg = null } = {}) {
+  const out = new Ops(use, fonts, ocg);
+  let missing = 0, nTexts = 0, nPics = 0, shrunk = 0, kept = 0, nCloud = 0, dropped = 0;
+  const formsOnPage = new Map();   // ORS2.12: form id → { content, … } built once for this page
+  const layerOf = (x) => (x && x.layer !== undefined ? x.layer : null);
   const xobjects = new Map();   // image index → /Im<n>
   out.raw((72 / 25.4).toFixed(9) + ' 0 0 ' + (72 / 25.4).toFixed(9) + ' 0 0 cm');   // everything after this is in mm
   for (const v of list.views) {
@@ -315,12 +458,13 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null } = {}) {
       let k = images.findIndex((im) => im.rec === key && im.maxDpi === maxDpi);
       if (k < 0) {
         const img = await pdfImage(rec, { maxDpi, mmW, mmH });
-        if (!img) continue;
+        if (!img) { if (rec) dropped++; continue; }   // FX.613: a picture the file holds but the PDF cannot take is counted, and the report says so
         if (img.shrunk) shrunk++;
         if (img.kept) kept++;
         k = images.push({ ...img, rec: key, maxDpi }) - 1;
       }
       if (!xobjects.has(k)) xobjects.set(k, '/Im' + k);
+      out.oc(layerOf(p));   // ORS3.3
       out.raw('q');
       if (p.clip && p.clip.length >= 6) { out.raw(num(p.clip[0]) + ' ' + num(p.clip[1]) + ' m'); for (let i = 2; i + 1 < p.clip.length; i += 2) out.raw(num(p.clip[i]) + ' ' + num(p.clip[i + 1]) + ' l'); out.raw('h W n'); }
       out.alpha(p.alpha);
@@ -330,6 +474,7 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null } = {}) {
       nPics++;
     }
     if (v.cloud) {   // FX.297: the point cloud, under the linework: one small square per cell
+      out.oc(null);
       const w = v.cloud.cell * 1.04;
       out.alpha(1);
       for (const g of v.cloud.groups) {
@@ -341,6 +486,7 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null } = {}) {
     }
     out.raw('1 J 1 j ' + num(pen) + ' w');
     for (const f of v.fills) {
+      out.oc(layerOf(f));   // ORS3.3
       out.alpha(f.alpha);
       out.fillColor(f.color);
       for (const l of f.loops) {
@@ -354,6 +500,7 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null } = {}) {
     let width = pen, cap = 1, join = 1;
     for (const s of v.strokes) {
       const w = penFor(s.lw, pen);
+      out.oc(layerOf(s));   // ORS3.3
       if (w !== width) { out.raw(num(w) + ' w'); width = w; }
       out.alpha(s.alpha);
       out.strokeColor(s.color);
@@ -365,27 +512,82 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null } = {}) {
     if (cap !== 1 || join !== 1) out.raw('1 J 1 j');
     if (width !== pen) out.raw(num(pen) + ' w');
     out.alpha(1);
+    for (const r of v.refs || []) {   // ORS2.12: a block's form, placed by its matrix (after the loose strokes, before masks and text)
+      const f = list.forms[r.form];
+      if (f.empty) continue;
+      let b = formsOnPage.get(f.id);
+      if (!b) { b = await formOf(f, pen, { use, fonts, ocg }); formsOnPage.set(f.id, b); }
+      out.oc(null);
+      out.raw('q ' + r.m.map((x) => (Number.isFinite(x) ? x.toFixed(6) : '0')).join(' ') + ' cm /Fm' + f.id + ' Do Q');   // i18n-ignore: PDF operators
+      missing += b.missing; nTexts += f.texts.length;
+    }
     for (const mk of v.masks || []) {   // over the linework, under the text (WL.8)
       const l = mk.loop;
       if (l.length < 6) continue;
+      out.oc(layerOf(mk));   // ORS3.3
       out.fillColor(mk.color);
       out.raw(num(l[0]) + ' ' + num(l[1]) + ' m');
       for (let i = 2; i + 1 < l.length; i += 2) out.raw(num(l[i]) + ' ' + num(l[i + 1]) + ' l');
       out.raw('h f');
     }
-    for (const p of v.points) { out.strokeColor(p.color); out.raw(num(p.x) + ' ' + num(p.y) + ' m ' + num(p.x) + ' ' + num(p.y) + ' l S'); }
-    for (const t of v.texts) { out.alpha(t.alpha); missing += out.text(t.e, t.color); nTexts++; }
+    for (const p of v.points) { out.oc(layerOf(p)); out.strokeColor(p.color); out.raw(num(p.x) + ' ' + num(p.y) + ' m ' + num(p.x) + ' ' + num(p.y) + ' l S'); }
+    for (const t of v.texts) { out.oc(layerOf(t)); out.alpha(t.alpha); missing += out.text(t.e, t.color); nTexts++; }
+    out.oc(null);
     out.raw('Q');
   }
   const content = new TextEncoder().encode(out.lines.join('\n') + '\n');
   const packed = await deflate(content);
-  return { w: list.w, h: list.h, content: packed || content, flate: !!packed, missing, texts: nTexts, alphas: out.alphas, xobjects: [...xobjects.keys()], pictures: nPics, cloud: nCloud, shrunk, kept, font2: out.font2 };
+  return { w: list.w, h: list.h, content: packed || content, flate: !!packed, missing, texts: nTexts, alphas: out.alphas, xobjects: [...xobjects.keys()], pictures: nPics, picturesDropped: dropped, cloud: nCloud, shrunk, kept, fontKeys: out.fontKeys, ocUsed: out.ocUsed, forms: [...formsOnPage.entries()].map(([id, b]) => ({ id, ...b })) };
+}
+
+/**
+ * ORS2.12: one block as a Form XObject's content: its strokes, points and text, in paper millimetres at the block's scale. The form
+ * inherits the page's graphics state, so line end, join, width, colour and transparency are all set here before first use.
+ */
+async function formOf(f, pen, { use = null, fonts = null, ocg = null } = {}) {
+  const out = new Ops(use, fonts, ocg);
+  let missing = 0, width = pen, cap = 1, join = 1;
+  out.raw('1 J 1 j ' + num(pen) + ' w');
+  for (const s of f.strokes) {
+    const w = penFor(s.lw, pen);
+    out.oc(s.layer);
+    if (w !== width) { out.raw(num(w) + ' w'); width = w; }
+    out.alpha(s.alpha);
+    out.strokeColor(s.color);
+    const J = CAP_CODE[s.cap || 'round'], j = JOIN_CODE[s.join || 'round'];
+    if (J !== cap || j !== join) { out.raw(J + ' J ' + j + ' j'); cap = J; join = j; }
+    out.path(s.prims);
+    out.raw('S');
+  }
+  for (const p of f.points) { out.oc(p.layer); out.strokeColor(p.color); out.raw(num(p.x) + ' ' + num(p.y) + ' m ' + num(p.x) + ' ' + num(p.y) + ' l S'); }
+  for (const t of f.texts) { out.oc(t.layer); out.alpha(t.alpha); missing += out.text(t.e, t.color); }
+  out.oc(null);
+  const content = new TextEncoder().encode(out.lines.join('\n') + '\n');
+  const packed = await deflate(content);
+  return { content: packed || content, flate: !!packed, missing, alphas: out.alphas, fontKeys: out.fontKeys, ocUsed: out.ocUsed, bbox: f.bbox };
 }
 
 class Ops {
-  constructor(use = null) { this.lines = []; this.alphas = []; this.use = use; this.font2 = false; this.reset(); }
+  constructor(use = null, fonts = null, ocg = null) {
+    this.lines = []; this.alphas = []; this.use = use; this.fonts = fonts; this.ocg = ocg;
+    this.fontKeys = new Set(); this.ocUsed = new Set(); this.ocCur = null; this.reset();
+  }
   reset() { this.sc = null; this.fc = null; this.ga = 1; }
   raw(s) { this.lines.push(s); }
+  /** ORS3.3: the optional-content group (PDF layer) the next marks belong to; null closes the open one. One group per drawing layer name. */
+  oc(layer) {
+    if (!this.ocg) return;
+    const n = layer === undefined || layer === null ? null : String(layer);
+    if (n === this.ocCur) return;
+    if (this.ocCur !== null) this.lines.push('EMC');
+    this.ocCur = n;
+    if (n !== null) {
+      let i = this.ocg.get(n);
+      if (i === undefined) { i = this.ocg.size; this.ocg.set(n, i); }
+      this.ocUsed.add(i);
+      this.lines.push('/OC /OC' + i + ' BDC');
+    }
+  }
   /** Transparency (track P): an ExtGState /GA<n> per alpha used on the page (assemble() writes them). */
   alpha(a) {
     a = Number.isFinite(a) ? Math.max(0, Math.min(1, Math.round(a * 1000) / 1000)) : 1;
@@ -415,6 +617,24 @@ class Ops {
   }
   /** One text entity (mm): Helvetica, or the embedded font (/F2) when the drawing needs it. Returns how many characters had to print as "?". */
   text(e, color) {
+    const saved = this.use;
+    this.use = this.pick(e);   // ORS3.3: the font the text's style names, when the PDF carries it
+    try { return this.text1(e, color); } finally { this.use = saved; }
+  }
+  /** ORS3.3: the embedded font for this text (a FontUse) or null for Helvetica; sets this.curKey. A style's own font is used only when it has every letter of the text. */
+  pick(e) {
+    const f = this.fonts, ent = f && f.styleOf.get(e.style || 'Standard') && f.byName.get(f.styleOf.get(e.style || 'Standard'));
+    if (ent && ent.use) {
+      const lay = textLayout(e), font = ent.use.font;
+      if (lay.lines.every((line) => !line || missingGlyphs(font, hasRtl(line) ? plainVisual(line, undefined, hasGlyph(font)) : line) === 0)) { this.curKey = ent.key; return ent.use; }
+    }
+    if (ent && ent.use) this.fonts.partial.add(this.fonts.styleOf.get(e.style || 'Standard'));   // the style's font lacks a letter of this text
+    this.curKey = 'F2';
+    return this.use;
+  }
+  fkey() { const k = this.use ? this.curKey : 'F1'; this.fontKeys.add(k); return k; }
+  enc(str) { if (!this.use) return winAnsi(str); const r = encodeWithBackup(this.use, str, this.curKey); if (r.backup) this.fontKeys.add('FB'); return r; }
+  text1(e, color) {
     const lay = textLayout(e), fs = e.h * FONT_EM, wf = e.wf || 1;
     if (lay.runs) return this.richText(e, color, lay);   // inline format codes (mtext.js, 0.7 D7.17)
     const c = Math.cos(e.rot || 0), s = Math.sin(e.rot || 0);
@@ -422,14 +642,15 @@ class Ops {
     this.fillColor(color);
     lay.lines.forEach((line, i) => {
       if (!line) return;
-      const enc = this.use ? this.use.encode(lay.rtl ? plainVisual(line, lay.rtl[i], hasGlyph(this.use.font)) : line) : winAnsi(line);   // ORS.17: drawn left to right, joined
+      const enc = this.enc(this.use && lay.rtl ? plainVisual(line, lay.rtl[i], hasGlyph(this.use.font)) : line);   // ORS.17: drawn left to right, joined
       missing += enc.missing;
-      if (this.use) this.font2 = true;
-      const w = enc.width / 1000 * fs * wf;
+      this.fkey();
+      const hx = lay.rtl ? 1 : faceFit(e.font, lay.widths[i], enc.width / 1000 * fs * wf), wx = wf * hx;
+      const w = enc.width / 1000 * fs * wx;
       const lx = e.ha === 'center' ? -w / 2 : e.ha === 'right' ? -w : 0, ly = lay.baselines[i];
       const x = e.x + lx * c - ly * s, y = e.y + lx * s + ly * c;
-      const k = e.obl ? fs * Math.tan(e.obl) : 0;   // oblique angle (P.7): x leans by tan(angle) per unit of height
-      this.raw('BT /F' + (this.use ? 2 : 1) + ' 1 Tf ' + [fs * wf * c, fs * wf * s, k * c - fs * s, k * s + fs * c, x, y].map(num).join(' ') + ' Tm ' + (this.use ? (enc.ops || '<' + enc.hex + '> Tj') : '(' + enc.str + ') Tj') + ' ET');   // i18n-ignore: PDF operators
+      const k = e.obl ? fs * Math.tan(e.obl) * wf : 0;   // oblique angle (P.7): x leans by tan(angle) per unit of height, widened like the letters (as on screen)
+      this.raw('BT /' + this.fkey() + ' 1 Tf ' + [fs * wx * c, fs * wx * s, k * c - fs * s, k * s + fs * c, x, y].map(num).join(' ') + ' Tm '+ (this.use ? (enc.ops || '<' + enc.hex + '> Tj') : '(' + enc.str + ') Tj') + ' ET');   // i18n-ignore: PDF operators
     });
     return missing;
   }
@@ -442,15 +663,16 @@ Ops.prototype.richText = function richText(e, color, lay) {
   let missing = 0;
   lay.lines.forEach((_, i) => {
     const W = lay.widths[i], x0 = e.ha === 'center' ? -W / 2 : e.ha === 'right' ? -W : 0, ly = lay.baselines[i];
-    const put = (str, size, lx, ly2, st, col) => {
+    const put = (str, size, lx, ly2, st, col, want = 0) => {   // want: the width the screen gives this piece
       if (!str) return;
-      const enc = this.use ? this.use.encode(str) : winAnsi(str);
+      const enc = this.enc(str);
       missing += enc.missing;
-      if (this.use) this.font2 = true;
-      const p = at(lx, ly2), k = size * (Math.tan(e.obl || 0) + (st?.i ? 0.2126 : 0));
+      this.fkey();
+      const wx = wf * (want ? faceFit(st?.font || e.font, want, enc.width / 1000 * size * wf) : 1);
+      const p = at(lx, ly2), k = size * (Math.tan(e.obl || 0) + (st?.i ? 0.2126 : 0)) * wf;
       this.fillColor(col);
       if (st?.b) { this.strokeColor(col); this.raw(num(size * 0.03) + ' w'); }
-      this.raw('BT /F' + (this.use ? 2 : 1) + ' 1 Tf ' + (st?.b ? '2 Tr ' : '0 Tr ') + [size * wf * c, size * wf * s, k * c - size * s, k * s + size * c, p.x, p.y].map(num).join(' ') + ' Tm ' + (this.use ? (enc.ops || '<' + enc.hex + '> Tj') : '(' + enc.str + ') Tj') + ' ET');   // i18n-ignore: PDF operators
+      this.raw('BT /' + this.fkey() + ' 1 Tf ' + (st?.b ? '2 Tr ' : '0 Tr ') + [size * wx * c, size * wx * s, k * c - size * s, k * s + size * c, p.x, p.y].map(num).join(' ') + ' Tm '+ (this.use ? (enc.ops || '<' + enc.hex + '> Tj') : '(' + enc.str + ') Tj') + ' ET');   // i18n-ignore: PDF operators
     };
     const rule = (lx, ly2, w, col, thick) => {
       const a = at(lx, ly2), b = at(lx + w, ly2);
@@ -463,7 +685,7 @@ Ops.prototype.richText = function richText(e, color, lay) {
     const xs = [];
     if (rtlLine) {
       let x = 0;
-      for (let k = 0; k < lay.runs[i].length; k++) { const r = lay.runs[i][k]; xs.push(x); x += r.stack ? r.w : this.use.encode(vis[k]).width / 1000 * base * r.hf * wf; }
+      for (let k = 0; k < lay.runs[i].length; k++) { const r = lay.runs[i][k]; xs.push(x); x += r.stack ? r.w : this.enc(vis[k]).width / 1000 * base * r.hf * wf; }
       const shift = e.ha === 'center' ? -x / 2 : e.ha === 'right' ? -x : 0;
       for (let k = 0; k < xs.length; k++) xs[k] += shift;
     }
@@ -476,7 +698,7 @@ Ops.prototype.richText = function richText(e, color, lay) {
         put(r.stack.den, size, lx + (r.w - cw(r.stack.den)) / 2, bar - 0.12 * e.h * r.hf - 0.718 * size, st, col);
         if (r.stack.sep !== '^') rule(lx, bar, r.w, col, thick);
       } else {
-        put(vis ? vis[k] : r.text, size, lx, ly, st, col);
+        put(vis ? vis[k] : r.text, size, lx, ly, st, col, rtlLine ? 0 : r.w / (st.w || 1));
         if (st.u) rule(lx, ly - 0.14 * e.h * r.hf, r.w, col, thick);
         if (st.o) rule(lx, ly + 1.16 * e.h * r.hf, r.w, col, thick);
         if (st.k) rule(lx, ly + 0.36 * e.h * r.hf, r.w, col, thick);
@@ -485,6 +707,15 @@ Ops.prototype.richText = function richText(e, color, lay) {
   });
   return missing;
 };
+
+/** How much to widen or narrow a piece of text in a NAMED typeface so it prints as wide as the screen drew it (its layout is
+ *  measured in that face). 1 for the drawing's default face, and when the PDF carries the face itself: a PDF that has to use
+ *  another one (a browser has no font files to embed) would otherwise run past, or fall short of, what it lines up with. */
+function faceFit(font, want, got) {
+  if (!fontName(font) || !(want > 0) || !(got > 0)) return 1;
+  const k = want / got;
+  return Math.abs(k - 1) > 0.005 && k > 0.5 && k < 2 ? k : 1;
+}
 
 /** Cubic Béziers for an arc from angle a to b (either direction), ≤ 90° each: [x1 y1 x2 y2 x3 y3]. */
 export function arcBeziers(cx, cy, r, a, b) {
@@ -540,15 +771,16 @@ async function deflate(bytes) {
 }
 
 /** The object number after the pages, bookmarks and pictures of a file with n pages (the embedded font's objects start there). */
-function objectsBefore(n, images) {
+function objectsBefore(n, images, pages = [], nOcg = 0) {
   let k = 6 + 2 * n + (n > 1 ? n : 0);
   for (const im of images) k += im.smask ? 2 : 1;
-  return k;
+  for (const p of pages) k += (p.forms || []).length;   // ORS2.12: the shared blocks
+  return k + nOcg;   // ORS3.3: the layers
 }
 
 /** pages [{ w, h (mm), content, flate, name?, xobjects? }] (+ the images they use, + the embedded font's objects) → a PDF
  *  1.4 file; with more than one page, a bookmark per page. */
-function assemble(pages, title, images = [], embedded = null) {
+function assemble(pages, title, images = [], embedded = [], ocg = null) {
   const enc = new TextEncoder();
   const parts = [], offsets = [];
   let size = 0;
@@ -566,7 +798,7 @@ function assemble(pages, title, images = [], embedded = null) {
     return '<' + h + '>';
   };
 
-  push('%PDF-1.4\n');
+  push(ocg && ocg.size ? '%PDF-1.5\n' : '%PDF-1.4\n');   // optional content (layers) is PDF 1.5
   push(Uint8Array.from([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));   // a binary comment: "this file has 8-bit data"
 
   // 1 catalog, 2 pages, 3 font, 4 info, 5 outlines (more than one page), then per page: the page and its content
@@ -575,29 +807,45 @@ function assemble(pages, title, images = [], embedded = null) {
   const imgBase = outlines ? itemNo(n) : pageNo(n), imgNo = [];
   { let k = imgBase; for (const im of images) { imgNo.push(k); k += im.smask ? 2 : 1; } }
   const imgNoOf = (k) => imgNo[k];
-  obj(1, '<< /Type /Catalog /Pages 2 0 R' + (outlines ? ' /Outlines 5 0 R /PageMode /UseOutlines' : '') + ' >>');
+  // shared blocks (ORS2.12): a form object per block per page; layers (ORS3.3): an optional-content group per drawing layer name
+  let nextNo = images.length ? imgNo[imgNo.length - 1] + (images[images.length - 1].smask ? 2 : 1) : imgBase;
+  const formNo = pages.map((p) => (p.forms || []).map(() => nextNo++));
+  const ocgNames = ocg ? [...ocg.keys()] : [], ocgBase = nextNo, ocgNo = (i) => ocgBase + i;
+  nextNo += ocgNames.length;
+  const ocgRefs = ocgNames.map((_, i) => ocgNo(i) + ' 0 R').join(' ');
+  const fontRes = (keys) => '/Font << /F1 3 0 R' + embedded.filter((x) => keys && keys.has(x.key)).map((x) => ' /' + x.key + ' ' + x.objects[0].n + ' 0 R').join('') + ' >>';
+  const propRes = (used) => (used && used.size ? ' /Properties << ' + [...used].sort((a, b) => a - b).map((i) => '/OC' + i + ' ' + ocgNo(i) + ' 0 R').join(' ') + ' >>' : '');
+  const gsRes = (alphas) => ((alphas || []).length ? ' /ExtGState << ' + alphas.map((a, k) => '/GA' + k + ' << /Type /ExtGState /CA ' + num(a) + ' /ca ' + num(a) + ' >>').join(' ') + ' >>' : '');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R' + (outlines ? ' /Outlines 5 0 R /PageMode /UseOutlines' : '') + (ocgNames.length ? ' /OCProperties << /OCGs [' + ocgRefs + '] /D << /Order [' + ocgRefs + '] /ON [' + ocgRefs + '] >> >>' : '') + ' >>');
   obj(2, '<< /Type /Pages /Kids [' + pages.map((_, i) => pageNo(i) + ' 0 R').join(' ') + '] /Count ' + n + ' >>');
   obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   obj(4, '<< /Title ' + pdfText(title) + ' /Producer (CadCraft) /Creator (CadCraft) /CreationDate (' + date + ') >>');
   obj(5, outlines ? '<< /Type /Outlines /First ' + itemNo(0) + ' 0 R /Last ' + itemNo(n - 1) + ' 0 R /Count ' + n + ' >>' : '<< >>');
   pages.forEach((p, i) => {
-    const gs = (p.alphas || []).length ? ' /ExtGState << ' + p.alphas.map((a, k) => '/GA' + k + ' << /Type /ExtGState /CA ' + num(a) + ' /ca ' + num(a) + ' >>').join(' ') + ' >>' : '';
-    const xo = (p.xobjects || []).length ? ' /XObject << ' + p.xobjects.map((k) => '/Im' + k + ' ' + imgNoOf(k) + ' 0 R').join(' ') + ' >>' : '';
-    obj(pageNo(i), '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pt(p.w) + ' ' + pt(p.h) + '] /Resources << /Font << /F1 3 0 R' + (embedded && p.font2 ? ' /F2 ' + embedded.objects[0].n + ' 0 R' : '') + ' >>' + gs + xo + ' >> /Contents ' + (pageNo(i) + 1) + ' 0 R >>');
+    const gs = gsRes(p.alphas);
+    const xos = [...(p.xobjects || []).map((k) => '/Im' + k + ' ' + imgNoOf(k) + ' 0 R'), ...(p.forms || []).map((f, j) => '/Fm' + f.id + ' ' + formNo[i][j] + ' 0 R')];
+    const xo = xos.length ? ' /XObject << ' + xos.join(' ') + ' >>' : '';
+    obj(pageNo(i), '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pt(p.w) + ' ' + pt(p.h) + '] /Resources << ' + fontRes(p.fontKeys) + gs + xo + propRes(p.ocUsed) + ' >> /Contents ' + (pageNo(i) + 1) + ' 0 R >>');
     obj(pageNo(i) + 1, ['<< /Length ' + p.content.length + (p.flate ? ' /Filter /FlateDecode' : '') + ' >>\nstream\n', p.content, '\nendstream']);
   });
   if (outlines) pages.forEach((p, i) => obj(itemNo(i), '<< /Title ' + pdfText(p.name) + ' /Parent 5 0 R' + (i ? ' /Prev ' + itemNo(i - 1) + ' 0 R' : '') + (i < n - 1 ? ' /Next ' + itemNo(i + 1) + ' 0 R' : '') + ' /Dest [' + pageNo(i) + ' 0 R /Fit] >>'));
   images.forEach((im, i) => {
     const no = imgNo[i];
-    obj(no, ['<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /' + (im.colors === 1 ? 'DeviceGray' : 'DeviceRGB') + ' /BitsPerComponent 8 /Filter /' + im.filter
+    obj(no, ['<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /' + (im.colors === 1 ? 'DeviceGray' : im.colors === 4 ? 'DeviceCMYK' : 'DeviceRGB') + (im.invert ? ' /Decode [1 0 1 0 1 0 1 0]' : '') + ' /BitsPerComponent 8 /Filter /' + im.filter
       + (im.smask ? ' /SMask ' + (no + 1) + ' 0 R' : '') + ' /Length ' + im.data.length + ' >>\nstream\n', im.data, '\nendstream']);
     if (im.smask) obj(no + 1, ['<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ' + im.smask.data.length + ' >>\nstream\n', im.smask.data, '\nendstream']);
   });
-  let total = images.length ? imgNo[imgNo.length - 1] + (images[images.length - 1].smask ? 2 : 1) : imgBase;
-  if (embedded) {
-    if (embedded.objects[0].n !== total) throw new Error('plot: the font objects are numbered from ' + embedded.objects[0].n + ', not ' + total);   // i18n-ignore (a bug check)
-    for (const o of embedded.objects) obj(o.n, o.parts);
-    total += embedded.objects.length;
+  // ORS2.12: each shared block's form (its own resources: the fonts, transparency and layers it uses)
+  pages.forEach((p, i) => (p.forms || []).forEach((f, j) => {
+    obj(formNo[i][j], ['<< /Type /XObject /Subtype /Form /BBox [' + (f.bbox || [-1e6, -1e6, 1e6, 1e6]).map(num).join(' ') + '] /Resources << ' + fontRes(f.fontKeys) + gsRes(f.alphas) + propRes(f.ocUsed) + ' >> /Length ' + f.content.length + (f.flate ? ' /Filter /FlateDecode' : '') + ' >>\nstream\n', f.content, '\nendstream']);
+  }));
+  // ORS3.3: the layers: one optional-content group per drawing layer
+  ocgNames.forEach((name, i) => obj(ocgNo(i), '<< /Type /OCG /Name ' + pdfText(name) + ' >>'));
+  let total = nextNo;
+  for (const emb of embedded) {
+    if (emb.objects[0].n !== total) throw new Error('plot: the font objects are numbered from ' + emb.objects[0].n + ', not ' + total);   // i18n-ignore (a bug check)
+    for (const o of emb.objects) obj(o.n, o.parts);
+    total += emb.objects.length;
   }
   const xref = size;
   push('xref\n0 ' + total + '\n0000000000 65535 f \n' + offsets.slice(1, total).map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join(''));
@@ -611,7 +859,8 @@ function assemble(pages, title, images = [], embedded = null) {
 // ---------------------------------------------------------------------------
 // Canvas preview (the same display list; `font` is the drawing font stack)
 
-export function drawPreview(ctx, list, { pxPerMm, pen = 0.25, font = 'Helvetica, Arial, sans-serif', ox = 0, oy = 0 }) {
+export function drawPreview(ctx, list, { pxPerMm, pen = 0.25, font = 'Helvetica, Arial, sans-serif', ox = 0, oy = 0, onReady } = {}) {
+  list = flatList(list);   // ORS2.12: shared blocks drawn out
   const T = [pxPerMm, 0, 0, -pxPerMm, ox, oy + list.h * pxPerMm];
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -622,6 +871,7 @@ export function drawPreview(ctx, list, { pxPerMm, pen = 0.25, font = 'Helvetica,
     ctx.save();
     ctx.setTransform(...T);
     if (v.clip) { ctx.beginPath(); v.clip.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.clip(); }
+    if (v.pictures?.length) { drawPictures(ctx, v.pictures, T, { files: list.pictureFiles, onReady }); ctx.setTransform(...T); }   // under the linework, as in the PDF (`onReady`: one has just decoded, draw again)
     if (v.cloud) {   // FX.297: the point cloud under the linework
       const w = v.cloud.cell * 1.04;
       ctx.globalAlpha = 1;
@@ -674,8 +924,20 @@ export function drawPreview(ctx, list, { pxPerMm, pen = 0.25, font = 'Helvetica,
 }
 
 // ---------------------------------------------------------------------------
-// SVG and PNG (0.7 D7.20): the same display list as the PDF and the preview. Pictures are not drawn in either (the PDF
-// carries them); both say how many were left out.
+// SVG and PNG (0.7 D7.20): the same display list as the PDF and the preview, pictures included; a picture that cannot be
+// put in is counted as left out.
+
+function base64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+/** A picture's file as an SVG carries it (a data URI): PNG, JPEG and GIF as they are; BMP and TIFF as a PNG. → text | null */
+function svgImageData(rec) {
+  if (rec.mime === 'image/png' || rec.mime === 'image/jpeg' || rec.mime === 'image/gif') return 'data:' + rec.mime + ';base64,' + base64(rec.bytes);
+  const img = decodeRaster(rec);
+  return img ? 'data:image/png;base64,' + base64(pngFromPixels(img)) : null;
+}
 
 const svgOpacity = (a) => (Number.isFinite(a) && a < 1 ? ` opacity="${num(Math.max(0, a))}"` : '');
 
@@ -705,20 +967,37 @@ const svgLoops = (loops) => loops.filter((l) => l.length >= 6).map((l) => { let 
 /**
  * One sheet as an SVG document (millimetres: width/height in mm, viewBox in the same units). Lines and arcs are paths,
  * fills keep their holes, text is `<text>` in the drawing font (the viewer's own font for letters it lacks).
- * → { text, report: { texts, pictures } } (`pictures`: how many were left out).
+ * → { text, report: { texts, pictures, shown } } (`pictures`: how many were left out; `shown`: how many are in the file).
  */
 export function toSvg(list, { pen = 0.25, title = list.name, font = 'Helvetica, Arial, sans-serif' } = {}) {
+  list = flatList(list);   // ORS2.12
   const out = [];
-  let texts = 0, pictures = 0;
+  let texts = 0, pictures = 0, shown = 0;
+  const imageIds = new Map();   // picture file → the id of its one <image> in <defs>, or null
   out.push(`<?xml version="1.0" encoding="UTF-8"?>`);
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${num(list.w)}mm" height="${num(list.h)}mm" viewBox="0 0 ${num(list.w)} ${num(list.h)}">`);
   out.push(`<title>${xml(title || '')}</title>`);
   out.push(`<rect width="${num(list.w)}" height="${num(list.h)}" fill="#ffffff"/>`);
   list.views.forEach((v, vi) => {
-    pictures += (v.pictures || []).length;
     const clip = v.clip && v.clip.length >= 3;
     if (clip) out.push(`<clipPath id="v${vi}"><path d="M${v.clip.map((p) => num(p.x) + ' ' + num(p.y)).join('L')}Z"/></clipPath>`);
     out.push(`<g transform="matrix(1 0 0 -1 0 ${num(list.h)})"${clip ? ` clip-path="url(#v${vi})"` : ''}>`);
+    (v.pictures || []).forEach((p, pi) => {   // under the linework, clipped to the frame
+      const rec = list.pictureFiles?.get(p.file);
+      if (rec && !imageIds.has(rec)) {
+        const data = svgImageData(rec), id = data ? 'img' + imageIds.size : null;
+        imageIds.set(rec, id);
+        if (id) out.push(`<defs><image id="${id}" width="1" height="1" preserveAspectRatio="none" href="${data}"/></defs>`);
+      }
+      const id = rec && imageIds.get(rec);
+      if (!id) { pictures++; return; }
+      shown++;
+      const q = p.place, ax = q.ux * q.w, ay = q.uy * q.w, bx = q.vx * q.h, by = q.vy * q.h;
+      const cut = p.clip && p.clip.length >= 6;
+      if (cut) out.push(`<clipPath id="v${vi}p${pi}"><path d="${svgLoops([p.clip])}"/></clipPath>`);
+      // the image is a unit square with its top row at 0: onto the picture's top-left corner, across and down
+      out.push(`<g${cut ? ` clip-path="url(#v${vi}p${pi})"` : ''}${svgOpacity(p.alpha)}><use href="#${id}" transform="matrix(${[ax, ay, -bx, -by, q.x + bx, q.y + by].map((x) => +x.toFixed(6)).join(' ')})"/></g>`);
+    });
     if (v.cloud) {   // FX.297: the point cloud: one path of small squares per colour
       const w = num(v.cloud.cell * 1.04);
       for (const g of v.cloud.groups) { const d = []; for (let i = 0; i + 1 < g.pts.length; i += 2) d.push(`M${num(g.pts[i])} ${num(g.pts[i + 1])}h${w}v${w}h-${w}z`); out.push(`<path d="${d.join('')}" fill="${g.color}"/>`); }
@@ -745,7 +1024,7 @@ export function toSvg(list, { pen = 0.25, title = list.name, font = 'Helvetica, 
     out.push('</g>');
   });
   out.push('</svg>');
-  return { text: out.join('\n') + '\n', report: { texts, pictures } };
+  return { text: out.join('\n') + '\n', report: { texts, pictures, shown } };
 }
 
 // Paper names the way printers list them → [short, long] mm (either way round matches a sheet).
@@ -781,14 +1060,15 @@ export function pngSize(w, h, dpi, { maxSide = 16000, maxPixels = 100e6 } = {}) 
   return { w: pw, h: ph, dpi: d, capped };
 }
 
-/** The sheet as a PNG (browser: canvas): { blob, w, h, dpi, capped, pictures }. White paper, no transparency. */
+/** The sheet as a PNG (browser: canvas): { blob, w, h, dpi, capped, pictures (left out) }. White paper, no transparency. */
 export async function toPngBlob(list, { dpi = 300, pen = 0.25, font = 'Helvetica, Arial, sans-serif' } = {}) {
   const size = pngSize(list.w, list.h, dpi);
   const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(size.w, size.h) : Object.assign(document.createElement('canvas'), { width: size.w, height: size.h });
   const ctx = cv.getContext('2d');
+  await readyBitmaps([...(list.pictureFiles?.values() || [])]);   // decoded first: the sheet is drawn once
   drawPreview(ctx, list, { pxPerMm: size.dpi / 25.4, pen, font });
   const blob = cv.convertToBlob ? await cv.convertToBlob({ type: 'image/png' }) : await new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('png'))), 'image/png'));
-  return { blob, w: size.w, h: size.h, dpi: size.dpi, capped: size.capped, pictures: list.views.reduce((n, v) => n + (v.pictures || []).length, 0) };
+  return { blob, w: size.w, h: size.h, dpi: size.dpi, capped: size.capped, pictures: 0 };
 }
 
 /** The model area a plot covers when asked for its extents. */

@@ -1,0 +1,4 @@
+- Switch the add-on on in Settings, Add-ons, then open the Bus analysis tab.
+- Under Database press Load the sample, or open your own DBC file, and pick a message to see its signals.
+- Under Log and plot open a log file or use the simulated bus, pick signals and look at the plot.
+- Try the Simulated bus, Diagnostics, XCP packets, Charging point and Telecontrol tabs with their samples.

@@ -1,0 +1,156 @@
+{
+ "format": "cadcraft-lesson",
+ "version": 1,
+ "id": "ohm",
+ "title": "Ohm's law",
+ "goal": "See that the current through a resistor is the voltage across it divided by its resistance, and that the power it takes is the voltage times the current.",
+ "vars": {
+  "V": "9",
+  "R1": "470",
+  "R2": "1k",
+  "V2": "18"
+ },
+ "steps": [
+  {
+   "title": "One source, one resistor",
+   "text": "Place a DC source and set it to 9 V. Place a resistor of 470 ohms and a ground. Wire the plus of the source to the resistor, the other end of the resistor to ground, and the minus of the source to ground. Then press Operating point.",
+   "circuit": {
+    "parts": [
+     {
+      "id": "V1",
+      "type": "V",
+      "at": [
+       80,
+       160
+      ],
+      "values": {
+       "dc": "$V"
+      }
+     },
+     {
+      "id": "R1",
+      "type": "R",
+      "at": [
+       240,
+       160
+      ],
+      "rot": 1,
+      "values": {
+       "value": "$R1"
+      }
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       240
+      ]
+     },
+     {
+      "id": "G2",
+      "type": "GND",
+      "at": [
+       240,
+       240
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "V1.p",
+      "R1.a"
+     ],
+     [
+      "R1.b",
+      "G2.g"
+     ],
+     [
+      "V1.n",
+      "G1.g"
+     ]
+    ]
+   },
+   "checks": [
+    {
+     "measure": "i(R1)",
+     "label": "Current through R1",
+     "expect": "V/R1",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "The current should be the source voltage divided by the resistance, I = V / R. Check the source is 9 V and R1 is 470 ohms."
+    },
+    {
+     "measure": "vd(R1)",
+     "label": "Voltage across R1",
+     "expect": "V",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "With nothing else in the loop, the whole source voltage is across the resistor. Check both ends of R1 are wired."
+    }
+   ]
+  },
+  {
+   "title": "Double the resistance",
+   "text": "Change R1 to 1k. Run again. A bigger resistor lets less current through.",
+   "circuit": {
+    "from": "previous",
+    "set": {
+     "R1.value": "$R2"
+    }
+   },
+   "checks": [
+    {
+     "measure": "i(R1)",
+     "label": "Current through R1",
+     "expect": "V/R2",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "Divide the 9 V by the new resistance. If the reading did not change, check R1 says 1k."
+    }
+   ]
+  },
+  {
+   "title": "Raise the voltage",
+   "text": "Set the source to 18 V and keep R1 at 1k. Twice the voltage pushes twice the current.",
+   "circuit": {
+    "from": "previous",
+    "set": {
+     "V1.dc": "$V2"
+    }
+   },
+   "checks": [
+    {
+     "measure": "i(R1)",
+     "label": "Current through R1",
+     "expect": "V2/R2",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "Current is proportional to voltage for a fixed resistor."
+    }
+   ]
+  },
+  {
+   "title": "Power in the resistor",
+   "text": "Keep 18 V and 1k. The resistor turns electrical power into heat: power is voltage times current, or the voltage squared over the resistance. Read it from the power of R1.",
+   "circuit": {
+    "from": "previous"
+   },
+   "checks": [
+    {
+     "measure": "p(R1)",
+     "label": "Power taken by R1",
+     "expect": "V2*V2/R2",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "P = V x I = V squared / R. With 18 V across 1k that is a third of a watt."
+    }
+   ]
+  }
+ ]
+}

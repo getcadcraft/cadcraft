@@ -8,6 +8,17 @@ import { t } from './i18n.js';
 import { el } from './ui-util.js';
 import { newDrawingUnits } from './units.js';
 import { applyNewDrawingPolicy } from './new-drawing-policy.js';
+import { desktopFilters, toBytes } from './host.js';
+
+/** FX.604: what a file's ending says it is, so a save dialog can carry the type (the "Save as type" list) and the ending. */
+const FILE_KINDS = { pdf: ['file.kind.pdf', 'application/pdf'], zip: ['file.kind.zip', 'application/zip'], png: ['file.kind.png', 'image/png'], svg: ['file.kind.svg', 'image/svg+xml'], csv: ['file.kind.csv', 'text/csv'], dwg: ['file.kind.dwg', 'application/octet-stream'], dxf: ['file.kind.dxf', 'application/octet-stream'], json: ['file.kind.json', 'application/json'], txt: ['file.kind.txt', 'text/plain'] };
+export function fileKindOf(name) {
+  const m = /\.([a-z0-9]{1,8})$/i.exec(String(name || ''));
+  const ext = m && m[1].toLowerCase();
+  return ext && FILE_KINDS[ext] ? { ext, description: t(FILE_KINDS[ext][0]), mime: FILE_KINDS[ext][1] } : null;
+}
+/** True when the path or name ends in `.ext` (any case). */
+export const endsWithExt = (path, ext) => String(path || '').toLowerCase().endsWith('.' + ext);
 
 export function mountCadCorner(ctx) {
   const { CS, ui, settings, doc, view, renderInfo, print, focusCommandLine, root } = ctx;
@@ -20,7 +31,28 @@ export function mountCadCorner(ctx) {
   }
 
   /** A download of bytes or text made here (3D exports). */
-  function downloadBlob(name, data, mime) { ctx.fileHost.download(data, name, mime); }   // the browser: a download; the desktop: its save dialog
+  function downloadBlob(name, data, mime) {
+    const fh = ctx.fileHost;
+    const kind = fileKindOf(name);
+    // FX.604 (suggestion #2188): Studio's save dialog was given no file type, so a name typed without the ending ("Bag Design
+    // Akebi Template") was saved as a plain "File" nothing opens. The desktop now gets the type (the "Save as type" list, which
+    // also adds the ending on Windows) and, when the name still comes back without it, one more ask with the ending on.
+    if (kind && fh.desktop && typeof fh.desktop.saveDialog === 'function' && !fh.control?.files?.saving) {
+      const filters = desktopFilters([{ description: kind.description, extensions: [kind.ext], mime: kind.mime }]);
+      (async () => {
+        try {
+          let p = await fh.desktop.saveDialog({ defaultPath: name, filters });
+          if (p && !endsWithExt(p, kind.ext)) p = await fh.desktop.saveDialog({ defaultPath: p + '.' + kind.ext, filters });
+          if (!p) return;
+          await fh.desktop.writeFile(p, await toBytes(data));
+          try { await fh.recent.add(fh.pathFile(p), 'save'); } catch { /* the recent list is a convenience */ }
+        } catch (err) { print(t('app.save_failed', { why: String(err?.message || err) })); }
+      })();
+      return;
+    }
+    // The browser: a download (the file name already carries the ending); the desktop without the dialog: as before.
+    fh.download(data, name, mime || (kind && kind.mime));
+  }
 
   /** Unsaved changes: ask in the page (Save a copy / Discard / Cancel). Resolves true to go on. */
   async function confirmDiscard() {
@@ -53,13 +85,14 @@ export function mountCadCorner(ctx) {
 
   async function newDrawing() {
     // as AutoCAD: a new drawing opens in its own tab (doctabs.js); an untouched new drawing is simply used
-    if (!ctx.tabs.pristine()) { await ctx.tabs.add(); print(t('doctabs.new.done', { name: doc.meta.name })); return; }
+    if (!ctx.tabs.pristine()) { await ctx.tabs.add(); window.dispatchEvent(new CustomEvent('cc-doc-new')); print(t('doctabs.new.done', { name: doc.meta.name })); return; }   // DI.1: the shell starts the drawing's details today
     doc.load({ meta: { name: doc.meta.name || 'Drawing1', units: newDrawingUnits() } });
     applyNewDrawingPolicy(doc);
     CS.lastReport = null;
     ctx.host.setSelection(new Set());
     view.fit();
     renderInfo();
+    window.dispatchEvent(new CustomEvent('cc-doc-new'));   // DI.1
     print(t('app.new_drawing_2'));
   }
 

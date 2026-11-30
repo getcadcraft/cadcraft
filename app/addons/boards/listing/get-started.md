@@ -1,0 +1,5 @@
+- Switch the add-on on in Settings, Add-ons, then open the Board design tab.
+- Choose Example board, then Draw the board to see it in the drawing.
+- Open Stackup and trace impedance, type a trace width and choose Work out the impedance; compare the solver with the closed form.
+- Run the rule check and the manufacturing checks, then Make the files and check them.
+- Make a panel, and fill in the parts list.

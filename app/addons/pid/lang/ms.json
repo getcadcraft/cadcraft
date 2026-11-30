@@ -556,5 +556,22 @@
   "co.bad.out": "Setiap aliran baharu memerlukan nama baharu: mulakan dengan huruf, sehingga 24 aksara, dan belum digunakan dalam model.",
   "co.bad.ports": "Beri satu nama port untuk setiap aliran.",
   "co.bad.param": "Tulis parameter sebagai Nama=nilai, dipisahkan dengan koma bertitik.",
-  "co.added": "Unit {id} ({prog}) ditambah pada model proses: masuk {ins}, keluar {outs}."
+  "co.added": "Unit {id} ({prog}) ditambah pada model proses: masuk {ins}, keluar {outs}.",
+  "live.h.trend": "Trend",
+  "live.trend.tag": "Tag",
+  "live.trend.save": "Simpan trend (CSV)",
+  "live.trend.none": "Tiada apa-apa untuk dilukis lagi. Papar bacaan atau baca peranti: setiap bacaan ditambah ke trend.",
+  "live.trend.caption": "{label}: {n} nilai, dari {min} hingga {max} {unit}.",
+  "live.trend.gap": "Putus pada garisan: kualiti buruk, atau tiada nilai selama lebih {s} s.",
+  "live.act.fill": "Isi peta daripada lukisan",
+  "live.fill.done": "{n} tag daripada lukisan ditambah ke peta. Beri setiap satu peranti dan alamat.",
+  "live.fill.none": "Setiap tag pada lukisan sudah ada dalam peta.",
+  "live.poll.label": "Teruskan membaca setiap",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Membaca peranti setiap {s} s. Nyahtanda untuk berhenti.",
+  "live.poll.off": "Berhenti membaca.",
+  "live.act.history": "Muat sejarah (OPC UA)",
+  "live.hist.hours": "jam ke belakang",
+  "live.hist.done": "{n} nilai lepas dimuat daripada pelayan.",
+  "live.hist.none": "Memuat sejarah memerlukan sambungan OPC UA CadCraft Studio: halaman pelayar tidak dapat mencapai pelayan loji."
 }

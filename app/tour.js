@@ -45,6 +45,7 @@ export function installTour({ root, stage, doc, host, el, t, print, focusCommand
     clearTimeout(timer);
     at = -1;
     panel?.remove(); panel = null;
+    document.documentElement.classList.remove('cc-tour-on');   // the start card may show again (phone; app-shell.css)
     if (mark) put(mark);
     focusCommandLine?.();
   }
@@ -70,6 +71,7 @@ export function installTour({ root, stage, doc, host, el, t, print, focusCommand
     clearTimeout(timer);
     at = n;
     base = snapshot(doc);
+    document.documentElement.classList.add('cc-tour-on');
     if (!panel) { panel = el('div', { className: 'cc-tour tour-toast', role: 'region', 'aria-label': t('tour.title'), 'aria-live': 'polite', dataset: { tour: '' } }); stage.append(panel); }
     panel.classList.remove('is-done');
     if (at >= STEPS.length) put('done');

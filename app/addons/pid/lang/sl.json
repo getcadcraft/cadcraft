@@ -561,5 +561,22 @@
   "co.bad.out": "Vsak novi tok potrebuje novo ime: začeti se mora s črko, imeti največ 24 znakov in ne sme biti že v modelu.",
   "co.bad.ports": "Za vsak tok vnesite eno ime priključka.",
   "co.bad.param": "Parametre zapišite kot Ime=vrednost, ločene s podpičji.",
-  "co.added": "Enota {id} ({prog}) je dodana v procesni model: na vstopu {ins}, na izstopu {outs}."
+  "co.added": "Enota {id} ({prog}) je dodana v procesni model: na vstopu {ins}, na izstopu {outs}.",
+  "live.h.trend": "Trend",
+  "live.trend.tag": "Oznaka",
+  "live.trend.save": "Shrani trend (CSV)",
+  "live.trend.none": "Za risanje še ni ničesar. Prikažite odčitke ali preberite naprave: vsako branje doda vrednosti v trend.",
+  "live.trend.caption": "{label}: vrednosti: {n}, od {min} do {max} {unit}.",
+  "live.trend.gap": "Prekinitve v črti: slaba kakovost ali ni vrednosti dlje kot {s} s.",
+  "live.act.fill": "Zapolni preslikavo iz risbe",
+  "live.fill.done": "Oznake iz risbe, dodane v preslikavo: {n}. Vsaki določite napravo in naslov.",
+  "live.fill.none": "Vse oznake na risbi so že v preslikavi.",
+  "live.poll.label": "Branje naprav vsakih",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Naprave se berejo vsakih {s} s. Odznačite za ustavitev.",
+  "live.poll.off": "Branje je ustavljeno.",
+  "live.act.history": "Naloži zgodovino (OPC UA)",
+  "live.hist.hours": "ur nazaj",
+  "live.hist.done": "Iz strežnika naloženih preteklih vrednosti: {n}.",
+  "live.hist.none": "Nalaganje zgodovine zahteva povezavo OPC UA v CadCraft Studio: spletna stran ne more doseči strežnika obrata."
 }

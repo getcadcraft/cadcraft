@@ -1,0 +1,215 @@
+{
+ "format": "cadcraft-lesson",
+ "version": 1,
+ "id": "seriespar",
+ "title": "Series and parallel resistors",
+ "goal": "Work out the resistance of two resistors in series and in parallel, and see the current split between parallel branches.",
+ "vars": {
+  "V": "12",
+  "R1": "1k",
+  "R2": "2.2k",
+  "R3": "3.3k"
+ },
+ "steps": [
+  {
+   "title": "Two in series",
+   "text": "Build a 12 V source, then R1 = 1k and R2 = 2.2k one after the other, to ground. Name the net between the resistors mid (select the pin and use Name). In series the resistances add, so the same current runs through both.",
+   "circuit": {
+    "parts": [
+     {
+      "id": "V1",
+      "type": "V",
+      "at": [
+       80,
+       160
+      ],
+      "values": {
+       "dc": "$V"
+      }
+     },
+     {
+      "id": "R1",
+      "type": "R",
+      "at": [
+       200,
+       120
+      ],
+      "values": {
+       "value": "$R1"
+      }
+     },
+     {
+      "id": "R2",
+      "type": "R",
+      "at": [
+       320,
+       160
+      ],
+      "rot": 1,
+      "values": {
+       "value": "$R2"
+      }
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       240
+      ]
+     },
+     {
+      "id": "G2",
+      "type": "GND",
+      "at": [
+       320,
+       240
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "V1.p",
+      "R1.a"
+     ],
+     [
+      "R1.b",
+      "R2.a"
+     ],
+     [
+      "R2.b",
+      "G2.g"
+     ],
+     [
+      "V1.n",
+      "G1.g"
+     ]
+    ],
+    "names": {
+     "R1.b": "mid"
+    }
+   },
+   "checks": [
+    {
+     "measure": "i(R1)",
+     "label": "Current through R1",
+     "expect": "V/(R1+R2)",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "In series the resistances add: I = V / (R1 + R2)."
+    },
+    {
+     "measure": "i(R2)",
+     "label": "Current through R2",
+     "expect": "V/(R1+R2)",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "The same current flows through every part of a series loop."
+    },
+    {
+     "measure": "v(mid)",
+     "label": "Voltage at mid",
+     "expect": "V*R2/(R1+R2)",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "The voltage at mid is the current times R2."
+    }
+   ]
+  },
+  {
+   "title": "Add a parallel branch",
+   "text": "Add R3 = 3.3k from mid to ground, beside R2. Parallel resistors share the same voltage, and the current splits between them: the smaller resistor takes more.",
+   "circuit": {
+    "from": "previous",
+    "add": {
+     "parts": [
+      {
+       "id": "R3",
+       "type": "R",
+       "at": [
+        440,
+        160
+       ],
+       "rot": 1,
+       "values": {
+        "value": "$R3"
+       }
+      },
+      {
+       "id": "G3",
+       "type": "GND",
+       "at": [
+        440,
+        240
+       ]
+      }
+     ],
+     "wires": [
+      [
+       "R3.a",
+       "R2.a"
+      ],
+      [
+       "R3.b",
+       "G3.g"
+      ]
+     ]
+    }
+   },
+   "checks": [
+    {
+     "measure": "i(R1)",
+     "label": "Total current through R1",
+     "expect": "V/(R1+R2*R3/(R2+R3))",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "The two parallel resistors act as one of R2 x R3 / (R2 + R3). Add R1 in series with that."
+    },
+    {
+     "measure": "v(mid)",
+     "label": "Voltage at mid",
+     "expect": "V*(R2*R3/(R2+R3))/(R1+R2*R3/(R2+R3))",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "Use the voltage divider with R1 on top and the parallel pair below."
+    },
+    {
+     "measure": "i(R3)",
+     "label": "Current through R3",
+     "expect": "V*(R2*R3/(R2+R3))/(R1+R2*R3/(R2+R3))/R3",
+     "tol": {
+      "rel": 0.02
+     },
+     "hint": "Each branch carries the voltage at mid divided by its own resistance."
+    }
+   ]
+  },
+  {
+   "title": "Take a branch away",
+   "text": "Remove R3 again (delete it, or open the circuit at it). The current should drop back to what two resistors in series pass.",
+   "circuit": {
+    "from": "previous",
+    "remove": [
+     "R3",
+     "G3"
+    ]
+   },
+   "checks": [
+    {
+     "measure": "i(R1)",
+     "label": "Current through R1",
+     "expect": "V/(R1+R2)",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "Without R3 you are back to a series loop of R1 and R2."
+    }
+   ]
+  }
+ ]
+}

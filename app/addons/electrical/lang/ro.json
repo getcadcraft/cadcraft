@@ -410,5 +410,16 @@
   "pv.bad.empty": "Schema monofilară PV nu are componente.",
   "pv.title": "Schemă monofilară PV",
   "pv.note": "Factori și tabele de fire exemplificative, stabilite în BimCraft de persoana care a realizat aceasta. Nu este o declarație de conformitate: verificați cu un inginer calificat și cu normativul în vigoare.",
-  "pv.done": "Schema monofilară PV plasată pe o planșă nouă: {n} componente, {w} fire. Rulați ELTAG pentru a numerota componentele dorite."
+  "pv.done": "Schema monofilară PV plasată pe o planșă nouă: {n} componente, {w} fire. Rulați ELTAG pentru a numerota componentele dorite.",
+  "cmd.eloneline.help": "O diagramă monofilară din schemă: fiecare dispozitiv de putere o singură dată, conductoarele paralele ca o singură linie cu numărul lor, pe o foaie nouă (ELOL)",
+  "ui.oneline": "Diagramă monofilară",
+  "oneline.title": "Diagramă monofilară",
+  "oneline.note": "Realizată din schemă; nu urmează modificările ulterioare. Un instrument de desenare, nu o aprobare: inginerul responsabil o verifică.",
+  "oneline.supply": "Alimentare",
+  "oneline.control": "Comandă",
+  "oneline.none": "Schema nu are încă dispozitive de putere (disjunctoare, siguranțe, contactoare principale, motoare, transformatoare), deci nu există nimic pentru o diagramă monofilară.",
+  "oneline.done": "Diagramă monofilară pe foaia {sheet}: {devices} dispozitive, {links} trasee, {buses} bare colectoare, {supplies} alimentări de intrare.",
+  "export.exchange": "Tablouri electrice, circuite, cabluri și sarcini (schimb electric, JSON)",
+  "exchange.none": "Desenul nu are încă niciun tablou electric (ELINSTALL, Boards), deci nu există nimic de schimbat.",
+  "exchange.applied": "Actualizate {n} circuite din fișierul de schimb ({unknown} circuite din el nu sunt în acest desen)."
 }

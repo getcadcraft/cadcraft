@@ -11,6 +11,11 @@
  *          F2 / the history button opens the history | 1–LINES_MAX — that many history lines. The handle on the top edge drags it
  *          (a separator: Up / Down, Home = one line, End = the most; a double-click goes between one line and the last height).
  *   w      the floating width in rem (the handle on the right edge; null = min(52 rem, 80 %)).
+ *   width  'app' — docked, the line runs the whole width of the window, under the side panels (as it always was) | 'view' — docked,
+ *          it runs only under the drawing, between the side panels, which then go down to the status bar (0.12, suggestion #2169;
+ *          Settings › CadCraft › Command line › Docked width). cadcraft.css `.cc[data-cmd-width="view"]` declares it in the grid, so it
+ *          follows the drawing as panels are resized, hidden, moved, grouped or torn off (app-panels.js reads the declared grid).
+ *          Wide windows only: a phone or a narrow window keeps its one-column layout; floating ignores it.
  *   The history pop-up (F2, the history button, the options menu): the same <ol> laid over the drawing (below the line when the
  *   line floats near the top); Esc, F2 or a click elsewhere closes it; PageUp / PageDown in the command line scroll it. Typing
  *   stays in the command line all the time.
@@ -24,7 +29,7 @@
  */
 
 export const LINES_MAX = 12;
-export const DEFAULTS = Object.freeze({ dock: 'bottom', lines: null, fx: 0.5, fy: 0.92, w: null });
+export const DEFAULTS = Object.freeze({ dock: 'bottom', lines: null, fx: 0.5, fy: 0.92, w: null, width: 'app' });
 const W_MIN = 24, W_MAX = 160;   // rem
 
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
@@ -34,6 +39,7 @@ export function cleanState(v) {
   const s = { ...DEFAULTS };
   if (!v || typeof v !== 'object') return s;
   if (v.dock === 'float' || v.dock === 'bottom') s.dock = v.dock;
+  if (v.width === 'view' || v.width === 'app') s.width = v.width;
   if (v.lines === null || (Number.isInteger(v.lines) && v.lines >= 0 && v.lines <= LINES_MAX)) s.lines = v.lines;
   const fx = num(v.fx, 0, 1), fy = num(v.fy, 0, 1), w = num(v.w, W_MIN, W_MAX);
   if (fx !== null) s.fx = fx;
@@ -44,8 +50,10 @@ export function cleanState(v) {
 /** The state as stored, or null when it is the default (nothing to keep). */
 export function storedForm(s) {
   const d = DEFAULTS;
-  if (s.dock === d.dock && s.lines === d.lines && s.w === d.w && s.fx === d.fx && s.fy === d.fy) return null;
-  return { dock: s.dock, lines: s.lines, fx: Math.round(s.fx * 1000) / 1000, fy: Math.round(s.fy * 1000) / 1000, w: s.w };
+  if (s.dock === d.dock && s.lines === d.lines && s.w === d.w && s.fx === d.fx && s.fy === d.fy && s.width === d.width) return null;
+  const out = { dock: s.dock, lines: s.lines, fx: Math.round(s.fx * 1000) / 1000, fy: Math.round(s.fy * 1000) / 1000, w: s.w };
+  if (s.width !== d.width) out.width = s.width;
+  return out;
 }
 /** Next line count for a key on the height handle. */
 export function stepLines(lines, key) {
@@ -90,6 +98,12 @@ export function installCmdLine(o) {
   /** Attributes, the height, the place. */
   function apply() {
     bar.dataset.cmdDock = floating() ? 'float' : 'bottom';
+    // 0.12 (#2169): docked under the drawing only; the panel manager re-reads the declared grid on a resize, so tell it
+    const under = st.width === 'view' && !floating() && !phone();
+    if (under !== (root.dataset.cmdWidth === 'view')) {
+      if (under) root.dataset.cmdWidth = 'view'; else delete root.dataset.cmdWidth;
+      requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    }
     bar.dataset.cmdLines = st.lines === null ? 'std' : st.lines === 0 ? 'one' : 'n';
     if (st.lines) bar.style.setProperty('--cc-cmd-lines', String(st.lines)); else bar.style.removeProperty('--cc-cmd-lines');
     size.setAttribute('aria-valuenow', String(st.lines === null ? 4 : st.lines));
@@ -130,6 +144,7 @@ export function installCmdLine(o) {
     save();   // the drawing measures itself again (view.js observes its box)
     if (quiet) return;
     if (was.dock !== st.dock) say(st.dock === 'float' ? 'status.cmdline.float' : 'status.cmdline.dock');
+    else if (was.width !== st.width) say(st.width === 'view' ? 'status.cmdline.width.view' : 'status.cmdline.width.app');
     else if (was.lines !== st.lines) say(st.lines === 0 ? 'status.cmdline.one' : 'status.cmdline.lines', { lines: linesLabel(st.lines) });
   }
 
@@ -349,12 +364,13 @@ export function installCmdLine(o) {
   function syncSettings() {
     if (!dlg) return;
     dlg.querySelectorAll('input[name="ccCmdDock"]').forEach((r) => { r.checked = r.value === st.dock; });
+    dlg.querySelectorAll('input[name="ccCmdWidth"]').forEach((r) => { r.checked = r.value === st.width; });
     const range = dlg.querySelector('input[name="ccCmdLines"]'), out = dlg.querySelector('[data-cmd-lines-out]');
     if (range) { range.value = String(st.lines === null ? 4 : st.lines); range.setAttribute('aria-valuetext', linesLabel(st.lines)); }
     if (out) out.textContent = linesLabel(st.lines);
   }
   if (dlg) {
-    dlg.addEventListener('change', (e) => { if (e.target.name === 'ccCmdDock') set({ dock: e.target.value }); });
+    dlg.addEventListener('change', (e) => { if (e.target.name === 'ccCmdDock') set({ dock: e.target.value }); else if (e.target.name === 'ccCmdWidth') set({ width: e.target.value }); });
     dlg.addEventListener('input', (e) => { if (e.target.name === 'ccCmdLines') set({ lines: Math.max(0, Math.min(LINES_MAX, parseInt(e.target.value, 10) || 0)) }); });
     dlg.addEventListener('click', (e) => { if (e.target.closest('[data-cmd-std]')) set({ lines: null }); });
     dlg.addEventListener('cc-settings-reset', () => reset());
@@ -372,6 +388,7 @@ export function installCmdLine(o) {
     state: () => ({ ...st }),
     set: (p) => set(p),
     dock: (mode) => set({ dock: mode === 'float' ? 'float' : 'bottom' }),
+    width: (w) => set({ width: w === 'view' ? 'view' : 'app' }),   // 0.12 (#2169)
     lines: (n) => set({ lines: n === null ? null : Math.max(0, Math.min(LINES_MAX, n | 0)) }),
     history: (v) => setOpen(v === undefined ? !open : v),
     isOpen: () => open,

@@ -2,7 +2,7 @@
 title: 0.9 版新增内容（早期版本）
 summary: 随边界保持关联的填充，图层分组，分层楼层，带门窗的二维智能墙，文字样式和格式化文字编辑器，浮动命令行，栅格捕捉，十种绘制圆弧的方法，以及“文档”面板。
 keywords: 0.9 版新增, 早期版本, 新增内容, 填充, 关联填充, hatchedit, pat 文件, 图案文件, 图层分组, laygroup, 楼层, 分层楼层, floorlayers, 智能墙, 墙, 门, 窗, 墙体工具, 文字样式, 样式, mtext 编辑器, 段落文字, 格式, 浮动命令行, 命令行, 顶部区域, 紧凑, 捕捉到栅格, 栅格捕捉, f9, 圆弧, 文档面板, 签出, 英国钢材尺寸, draw.io, 泰文, dxf r12, 新增内容, 更新日志, 0.8, 0.8.1, 版本, 新功能, 自动补全, 幻影, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, 标记, redline, 合并, git, fossil, access, 无视力绘图, 屏幕阅读器, 界限, 方位角, aunits, shx, diagram, ole, 历史, 比较, 文字说明, 特性, 英尺和英寸, 拉伸, 语言, 输入设备, 问题, live, 助手
-from: 3451e64c
+from: 1c6e477a
 ---
 
 以下是 CadCraft 0.9 相对于 0.8.1 的变化。CadCraft 是 CadCraft Studio 0.9 及其八个应用中的二维和三维绘图应用。0.9 完成了平面绘图功能，增加了文字样式和真正的文字编辑器，并为屏幕提供了更多空间。

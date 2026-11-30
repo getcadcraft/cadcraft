@@ -1,0 +1,5 @@
+- Switch the add-on on in Settings, Add-ons, then open the Safety and requirements tab. Press the large-window button for room to work.
+- Press Load the sample to look around, or start on the Requirements tab: add a requirement, a design, an implementation and a test, then link them under Links.
+- Record a test result, and read Coverage and Gaps and checks.
+- On the Fault trees tab, press an Example to see a published tree drawn and solved.
+- On the History tab, type your name if you are not signed in, and take a baseline before a review.

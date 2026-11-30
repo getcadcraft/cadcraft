@@ -14,6 +14,7 @@
  */
 import { Sym, sym, T, Int, int, Cons, cons, Ename, PickSet, LispError, MSG_CANCEL, isNum, numVal, isInt, fromArray, toArray, truthy, show } from './types.js';
 import { arity, str, intv, num, lst, bad } from './builtins.js';
+import { sizeOf } from '../xdata.js';   // ORS2.11: xdsize
 
 // ---- plain data ↔ LISP ----
 export function toLisp(v) {
@@ -47,7 +48,18 @@ export function fromLisp(x) {
 /** A DXF list from the host ([[code, value]…]) → ((code . value) (10 x y z) …). */
 export function pairsToLisp(pairs) {
   if (!pairs) return null;
-  return fromArray(pairs.map(([code, v]) => (Array.isArray(v) ? cons(int(code), fromArray(v.map((n) => +n))) : cons(int(code), toLisp(v)))));
+  return fromArray(pairs.map(([code, v]) => (code === -3 && Array.isArray(v) ? cons(int(-3), fromArray(v.map(([app, ...items]) => cons(app, fromArray(items.map(([c, x]) => (Array.isArray(x) ? cons(int(c), fromArray(x.map((n) => +n))) : cons(int(c), x && typeof x === 'object' && 'i' in x ? int(x.i) : toLisp(x))))))))) : Array.isArray(v) ? cons(int(code), fromArray(v.map((n) => +n))) : cons(int(code), toLisp(v)))));
+}
+/** ORS2.11: one application's extended data ("APP" (1000 . "x") (1010 x y z) …) → ['APP', [code, value]…]; a list with no name → [null, …]. */
+function xdApp(l) {
+  const parts = toArray(lst(l));
+  const named = typeof parts[0] === 'string';
+  const items = (named ? parts.slice(1) : parts).map((it) => {
+    if (!(it instanceof Cons) || !(it.car instanceof Int)) throw bad('xdata list', it);
+    if (it.cdr instanceof Cons) return [it.car.v, toArray(it.cdr).map(numVal)];
+    return [it.car.v, fromLisp(it.cdr)];
+  });
+  return named ? [parts[0], ...items] : [null, ...items];
 }
 /** A LISP DXF list → [[code, value]…]; a value that is a list of numbers is a point. */
 export function lispToPairs(l) {
@@ -57,7 +69,7 @@ export function lispToPairs(l) {
     const code = item.car.v, rest = item.cdr;
     if (rest instanceof Cons) {
       const a = toArray(rest);
-      if (code === -3) { out.push([code, a.map(fromLisp)]); continue; }
+      if (code === -3) { out.push([code, a.map(xdApp)]); continue; }   // ORS2.11: each application's list, checked in xdata.js
       if (!a.every(isNum)) throw bad('dxf list', item);
       out.push([code, a.map(numVal)]);
     } else out.push([code, fromLisp(rest)]);
@@ -212,7 +224,14 @@ export function installCadFns(L) {
   });
 
   // ---- objects ----
-  d('ENTGET', async (a, L) => { arity(a, 1, 2); return pairsToLisp(await call(L, 'entget', ename(a[0]))); });
+  d('ENTGET', async (a, L) => {   // ORS2.11: the optional application list asks for the -3 group
+    arity(a, 1, 2);
+    const apps = a[1] === undefined || a[1] === null ? [] : toArray(lst(a[1])).map((x) => str(x));
+    return pairsToLisp(await call(L, 'entget', ename(a[0]), apps));
+  });
+  d('REGAPP', async (a, L) => { arity(a, 1); return (await call(L, 'regapp', str(a[0]))) === 'added' ? a[0] : null; });   // the name when new (as the earlier build returned it), nil when it was there or the name is not usable
+  d('XDROOM', async (a, L) => { arity(a, 1); const r = await call(L, 'xdroom', ename(a[0])); return typeof r === 'number' ? int(r) : null; });
+  d('XDSIZE', (a) => { arity(a, 1); const [app, ...items] = xdApp(a[0]); return int(sizeOf(items.map(([c, v]) => [c, v && typeof v === 'object' && 'i' in v ? v.i : v]), app)); });
   d('ENTMOD', async (a, L) => { arity(a, 1); const r = await call(L, 'entmod', lispToPairs(a[0])); return r === true ? a[0] : null; });
   const make = (asName) => async (a, L) => {
     arity(a, 0, 1);
@@ -250,8 +269,6 @@ export function installCadFns(L) {
   d('ACAD_TRUECOLORDLG', async (a) => a[0] ?? null);
   for (const n of ['REDRAW', 'REGEN', 'GRDRAW', 'GRVECS', 'GRTEXT', 'GRCLEAR', 'MENUCMD', 'MENUGROUP', 'HELP', 'SETFUNHELP', 'STARTAPP', 'SETVIEW']) d(n, async (a, L) => { if (n === 'REDRAW') await call(L, 'redraw'); return null; });
   d('LAYOUTLIST', async (a, L) => fromArray(await call(L, 'layoutNames')));
-  const appids = new Set(['ACAD', 'CADCRAFT']);
-  d('REGAPP', (a) => { arity(a, 1); const n = str(a[0]).toUpperCase(); if (!/^[A-Z0-9_$-]{1,255}$/.test(n) || appids.has(n)) return null; appids.add(n); return a[0]; });
   d('VPORTS', () => fromArray([fromArray([int(1), fromArray([0, 0]), fromArray([1, 1])])]));
 }
 

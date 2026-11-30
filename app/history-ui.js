@@ -19,6 +19,7 @@ import { compareDrawings, markPrims, describe } from './drawing-compare.js';
 import { describeChanges } from './changes.js';   // 0.8 EG.65
 import { mmPerDrawingUnit, unitsOf as fmtUnitsOf, isImperialFormat } from './units.js';
 import { bytes as sizeText } from './ui-util.js';
+import { previewOfFile } from './thumbnail.js';   // ORS.19 step 1: a version's saved picture
 
 const MAX_ROWS = 300;   // changes listed per compare (the colours on the drawing show all of them)
 const SHOWN = ['added', 'removed', 'changed'];
@@ -67,6 +68,22 @@ export function openHistory(o) {
         else st.rows.cloud = (await cloud.versions(ref.drawing)).map((v) => ({ ...v, cloud: true, id: 'v' + v.no }));
       } catch (e) { st.rows[src] = []; st.loadErrors[src] = t(e && e.code === 'offline' ? 'hist.err.offline' : e && /^(invalid_token|token_revoked|token_expired|account_inactive)$/.test(e.code) ? 'hist.err.signin' : 'hist.err.cloud', { why: (e && e.code) || '' }); }
       render();
+      pictures(src);   // ORS.19 step 1
+    }
+    /** ORS.19 step 1: the picture saved in each of the first versions kept on this computer (read from the copy, one at a time). */
+    async function pictures(src) {
+      if (src !== 'local') return;
+      st.pics ||= new Map();
+      let n = 0;
+      for (const r of st.rows.local || []) {
+        if (n++ >= 12) break;
+        const k = String(r.id);
+        if (st.pics.has(k)) continue;
+        let url = '';
+        try { const img = previewOfFile(await bytesOf(r), 'x' + extOfRow(r)); if (img) url = URL.createObjectURL(new Blob([img.bytes], { type: img.type })); } catch { /* no copy, no picture */ }
+        st.pics.set(k, url);
+        if (url) render();
+      }
     }
     async function bytesOf(r) {
       if (r.cloud) { const got = await cloud.open(ref.drawing, r.no); return got.bytes; }
@@ -186,6 +203,7 @@ export function openHistory(o) {
       else list = el('ul', { className: 'cc-hist-list' }, ...rows.map((r) => {
         const act = (name, fn, cls = 'btn-line') => el('button', { type: 'button', className: cls + ' btn-sm-cc', dataset: { act: name }, onclick: () => fn(r), disabled: st.busy }, t('hist.' + name));
         return el('li', { className: 'cc-hist-row', dataset: { id: String(r.id) } },
+          st.pics?.get(String(r.id)) ? el('img', { src: st.pics.get(String(r.id)), alt: '', width: 96, style: 'max-height:64px;object-fit:contain;border:1px solid var(--line,#999)', dataset: { histPic: String(r.id) } }) : null,   // ORS.19 step 1
           el('div', { className: 'cc-hist-what' },
             el('strong', {}, labelOf(r)), ' ', el('span', { className: 'cc-hist-when' }, whenText(r.at)),
             el('span', { className: 'cc-note cc-hist-meta' }, [sizeText(r.size || 0), r.cloud && r.by ? t('hist.by', { who: r.by }) : '', r.note && r.note !== 'opened' ? r.note : ''].filter(Boolean).join(' · '))),

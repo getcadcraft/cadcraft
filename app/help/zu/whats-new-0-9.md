@@ -2,7 +2,7 @@
 title: Kusho ukuthini ku-0.9 (kwangaphambili)
 summary: Ama-hatch alandela umngcele wawo, amaqembu ezingqimba, amaphansi azungezayo, udonga olusha ne-2D nezinmnyango namawindi, izitayela zombhalo nomhleli wombhalo wendima, umugqa womyalo ofloatayo, ukubamba igridi, izindlela eziyishumi zokudweba umnsalo, nephaneli yamadokhumenti.
 keywords: kusho ukuthini ku-0.9, uhlelo olwedlule, kusho ukuthini, 0.9, amanothi okukhishwa, hatch, ihatch exhunyiwe, hatchedit, ifayela le-pat, iphethini yefayela, amaqembu ezingqimba, laygroup, amaphansi, amaphansi azungezayo, floorlayers, udonga olusha, udonga, umnyango, iwindi, amathuluzi odonga, izitayela zombhalo, umhleli wombhalo, umbhalo oqinile, umugqa womyalo ofloatayo, phezulu, ekhompakthi, ukubamba igridi, f9, umnsalo, iphaneli yamadokhumenti, sika, i-uk, draw.io, umbhalo wesi-thai, dxf r12, izinto ezintsha, 0.8, 0.8.1, inguqulo, izici ezintsha, autocomplete, isithunzi, tab, sketchfix, photosketch, autosheet, imininingwane, gridmove, autodim, amathegi, redline, hlanganisa, git, fossil, access, ukudweba ngaphandle kokubona, limits, izikhombisi-ndlela, aunits, shx, diagram, ole, umlando, qhathanisa, ngamagama, izakhiwo, izinyawo namaintshi, stretch, izilimi, amadivayisi okufaka, izinkinga, live, abasizi
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Lokhu yikho okushintshe ku-CadCraft 0.9, uma kuqhathaniswa ne-0.8.1. I-CadCraft iyi-app yokudweba ngo-2D nango-3D ye-CadCraft Studio 0.9 nezinhlelo zayo eziyisishiyagalombili. I-0.9 iqeda ukudweba kwezakhiwo ezingaphezulu, yengeza izitayela zombhalo nohlelo lombhalo langempela, futhi inikeza indawo eningi esikrinini.

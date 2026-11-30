@@ -1,0 +1,5 @@
+- Switch the add-on on in Settings, Add-ons, then open the Firmware tab.
+- Press Load the sample, then read Checks and Figures and call graph.
+- Press Open files and pick your own .c and .h files.
+- Under Memory map, press Open a map file and pick the map file from your build.
+- In CadCraft Studio, name your project folder under Build and flash and press Build.

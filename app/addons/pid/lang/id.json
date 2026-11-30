@@ -556,5 +556,22 @@
   "co.bad.out": "Setiap aliran baru memerlukan nama baru: diawali huruf, maksimal 24 karakter, dan belum ada dalam model.",
   "co.bad.ports": "Berikan satu nama port untuk setiap aliran.",
   "co.bad.param": "Tulis parameter sebagai Nama=nilai, dipisahkan titik koma.",
-  "co.added": "Unit {id} ({prog}) ditambahkan ke model proses: masuk {ins}, keluar {outs}."
+  "co.added": "Unit {id} ({prog}) ditambahkan ke model proses: masuk {ins}, keluar {outs}.",
+  "live.h.trend": "Tren",
+  "live.trend.tag": "Tag",
+  "live.trend.save": "Simpan tren (CSV)",
+  "live.trend.none": "Belum ada yang dapat digambar. Tampilkan pembacaan atau baca perangkat: setiap pembacaan menambah tren.",
+  "live.trend.caption": "{label}: {n} nilai, dari {min} hingga {max} {unit}.",
+  "live.trend.gap": "Putus pada garis: kualitas buruk, atau tidak ada nilai selama lebih dari {s} s.",
+  "live.act.fill": "Isi peta dari gambar",
+  "live.fill.done": "{n} tag dari gambar ditambahkan ke peta. Beri setiap tag perangkat dan alamat.",
+  "live.fill.none": "Semua tag pada gambar sudah ada di peta.",
+  "live.poll.label": "Terus baca setiap",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Membaca perangkat setiap {s} s. Hapus centang untuk berhenti.",
+  "live.poll.off": "Pembacaan dihentikan.",
+  "live.act.history": "Muat riwayat (OPC UA)",
+  "live.hist.hours": "jam ke belakang",
+  "live.hist.done": "{n} nilai masa lalu dimuat dari server.",
+  "live.hist.none": "Memuat riwayat memerlukan koneksi OPC UA CadCraft Studio: halaman peramban tidak dapat menjangkau server pabrik."
 }

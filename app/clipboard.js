@@ -27,6 +27,7 @@
 
 import { txEntity, mTranslate, entityBounds, validBounds, emptyBounds, growPt, prims, normAngle, TAU } from './geom.js';
 import { planCopy, applyCopy } from './blockcopy.js';
+import { cleanBp } from './blockparams.js';
 import { t } from './i18n.js';
 import { clipConstraints, readClipConstraints, pasteConstraints } from './gcons.js';
 
@@ -91,6 +92,7 @@ export function makeClip(doc, ids, { base = null } = {}) {
     for (const r of refsOf(b.entities)) visit(r, depth + 1);
     const out = { name: b.name, base: { x: b.base?.x || 0, y: b.base?.y || 0 }, entities: b.entities.map(plain) };
     if (b.attdefs?.length) out.attdefs = b.attdefs.map((d) => JSON.parse(JSON.stringify(d)));
+    if (b.bp && !b.dyn && !b.xref) out.bp = JSON.parse(JSON.stringify(b.bp));   // 0.12 PB.1 review P2: a parametric block keeps its parameters in another drawing
     blocks.push(out);
   };
   for (const r of refsOf(ents)) visit(r, 0);
@@ -286,6 +288,10 @@ export function readClip(input) {
           c.color = C.color(c.color);
           return c;
         });
+      }
+      if (b.bp !== undefined && b.bp !== null) {   // 0.12 PB.1 review P2: checked as any field, then cleaned like a file's (blockparams.js cleanBp never throws)
+        const bp = cleanBp(C.value(b.bp, 1, t('clip.where.block', { name: b.name })));
+        if (bp) out.bp = bp;
       }
       return out;
     });

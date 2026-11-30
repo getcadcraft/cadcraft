@@ -4,6 +4,10 @@
     "./lib/hdl/ui-source.js",
     "./lib/hdl/ui-netlist.js",
     "./lib/fmt/ui.js",
+    "./lib/draw/ui.js",
+    "./lib/fpga/ui.js",
+    "./lib/timing/ui.js",
+    "./lib/verify/ui.js",
     "./lib/run/panels.js"
   ]
 }

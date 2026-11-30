@@ -1,0 +1,21 @@
+{
+  "id": "fiber",
+  "name": "Fiber networks",
+  "version": "0.12.0",
+  "apps": [
+    "cadcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage"
+  ],
+  "description": "Fiber-optic networks: a splice plan (cables, tubes, fibers, closures, trays, color codes), an optical loss budget for each link against a transceiver or a PON loss class, and an inventory over a map (backbone, feeder, distribution and drops to the homes, with cable lengths measured on the map and each home traced). A planning aid: measure the built link.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off"
+}

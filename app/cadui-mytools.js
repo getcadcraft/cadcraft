@@ -9,6 +9,7 @@ import { addonIdsIn } from './addons-file.js';
 import { saveDwg } from './dwg-save.js';
 import { textToBinaryDxf } from './dxf-binary.js';
 import { writeDxf2000 } from './dxf2000.js';
+import { dxfVersion } from './dxfver.js';   // ORS3.4
 import { textToCborDxf } from './dxf-cbor.js';
 import { writeDxf } from './dxf.js';
 
@@ -43,7 +44,8 @@ export function mountCadMyTools(ctx) {
   function currentBytes() {
     stampAddons();
     const format = ctx.saveFormat();
-    const bytes = format === 'dwg' ? saveDwg(doc, { version: ctx.dwgVersion() }).bytes : format === 'dxf2000b' ? textToBinaryDxf(writeDxf2000(doc).text) /* ORS.18 */ : format === 'dxfcbor' ? textToCborDxf(writeDxf2000(doc).text) /* FX.391 */ : new TextEncoder().encode((format === 'dxf2000' ? writeDxf2000(doc) : writeDxf(doc)).text);
+    const dxfV = dxfVersion(doc.meta.dxfVersion)?.key || (/\.dxf$/i.test(doc.meta.source || '') && dxfVersion(doc.meta.version)?.key) || '2000';   // ORS3.4: the DXF version this drawing saves in
+    const bytes = format === 'dwg' ? saveDwg(doc, { version: ctx.dwgVersion() }).bytes : format === 'dxf2000b' ? textToBinaryDxf(writeDxf2000(doc, { version: dxfV }).text) /* ORS.18 */ : format === 'dxfcbor' ? textToCborDxf(writeDxf2000(doc).text) /* FX.391 */ : new TextEncoder().encode((format === 'dxf2000' ? writeDxf2000(doc, { version: dxfV }) : writeDxf(doc)).text);
     return { bytes, format };
   }
   async function drawingOf(bytes, name) {

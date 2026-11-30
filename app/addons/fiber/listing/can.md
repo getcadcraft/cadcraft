@@ -1,0 +1,11 @@
+- Describe cables with any number of tubes and fibers per tube, and number the fibers through the cable with tube and fiber colors from the TIA-598 or the DIN color code.
+- Add closures and splice fibers one by one, or splice a run straight through, a tray at a time, as fusion, mechanical or pass-through splices.
+- Read the splice table of each closure, with a count of splices and of dark fibers per cable.
+- Follow a fiber from any end through every closure and read its length and the number of splices on the way.
+- Be told of a fiber spliced twice, a fiber outside its cable, an unknown cable and a splice of a fiber to itself.
+- Work out the loss of a link from the fiber, splices, connectors and splitters, with the figures taken from the plan or typed, and compare it with a transceiver's transmit power and receiver sensitivity, with a margin you set.
+- Check against a loss class of a passive optical network, and see whether the receiver is overdriven and what attenuator it needs.
+- Save the plan as a file, the report as Markdown or CSV, and in CadCraft draw a closure's splice plan as lines and text on FIBER- layers in one undo step.
+- Keep an inventory of a network over a map: nodes and cables with positions, layers (backbone, feeder, distribution, drop) and fibers in use, with cable lengths measured on the map and compared with your records.
+- Trace each home through the cables to the office and read its distance, closures, splitters and loss against a GPON or XG-PON class, see which homes pass, and see homes no cable reaches.
+- See the network on a map (no base map is fetched; a GeoJSON of yours can be shown behind it), read and write GeoJSON, save the lists as CSV and draw the map into a CadCraft drawing.

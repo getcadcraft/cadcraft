@@ -2,7 +2,7 @@
 title: በ0.9 ምን አዲስ ነገር አለ (ቀደም ሲል)
 summary: ድንበራቸውን የሚከተሉ ሀቾች፣ የንብርብር ቡድኖች፣ የተደራረቡ ወለሎች፣ 2D ብልህ ግድግዳዎች በሮችና መስኮቶች፣ የጽሑፍ ስታይሎችና የተቀረፀ የጽሑፍ አርታኢ፣ ተንሳፋፊ የትዕዛዝ መስመር፣ የፍርግርግ ስናፕ፣ ዐሥር መንገድ ቅስት፣ እና Documents ፓነል።
 keywords: whats new 0.9, ቀደም ያለ ልቀት, ምን አዲስ ነገር አለ, 0.9, የልቀት ማስታወሻዎች, changelog, hatch, associative hatch, hatchedit, pat file, pattern file, layer groups, laygroup, floors, stacked floors, floorlayers, smart walls, wall, door, window, wall tools, text style, style, mtext editor, paragraph text, formatting, floating command line, command line, top area, compact, snap to grid, grid snap, f9, arc, documents panel, check out, uk steel sizes, draw.io, thai text, dxf r12, whats new, what's new, release notes, changelog, changes, 0.8, 0.8.1, version, new features, autocomplete, ghost, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, draft without sight, screen reader, limits, bearings, aunits, shx, diagram, ole, history, compare, in words, properties, feet and inches, stretch, languages, input devices, problems, live, assistants
-from: 3451e64c
+from: 1c6e477a
 ---
 
 ይህ በCadCraft 0.9 ውስጥ ከ0.8.1 ጋር ሲነጻጸር የተለወጠው ነው። CadCraft የCadCraft Studio 0.9 እና ስምንቱ መተግበሪያዎቹ 2D እና 3D ረቂቅ መተግበሪያ ነው። 0.9 የዕቅድ ረቂቅን ያጠናቅቃል፣ የጽሑፍ ስታይሎችንና እውነተኛ የጽሑፍ አርታኢ ይጨምራል፣ እና በማያ ገጹ ላይ ተጨማሪ ቦታ ይሰጣል።

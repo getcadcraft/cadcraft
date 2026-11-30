@@ -2,7 +2,7 @@
 title: Co nowego w 0.9 (wcześniej)
 summary: Kreskowania, które podążają za swoją granicą, grupy warstw, piętra jedno nad drugim, inteligentne ściany 2D z drzwiami i oknami, style tekstu i edytor tekstu sformatowanego, pływający wiersz poleceń, przyciąganie do siatki, dziesięć sposobów rysowania łuku oraz panel Dokumenty.
 keywords: co nowego 0.9, wcześniejsze wydanie, co nowego, 0.9, informacje o wydaniu, dziennik zmian, kreskowanie, kreskowanie asocjacyjne, hatchedit, plik pat, plik wzorca, grupy warstw, laygroup, piętra, piętra jedno nad drugim, floorlayers, inteligentne ściany, ściana, drzwi, okno, narzędzia ścian, styl tekstu, styl, edytor mtext, tekst akapitowy, formatowanie, pływający wiersz poleceń, wiersz poleceń, górny obszar, zwarty, przyciąganie do siatki, grid snap, f9, łuk, panel dokumentów, zameldowanie, kroki stalowe UK, draw.io, tekst tajski, dxf r12, co nowego, what's new, informacje o wydaniu, dziennik zmian, zmiany, 0.8, 0.8.1, wersja, nowe funkcje, autouzupełnianie, duch, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, znaczniki, redline, scalanie, git, fossil, access, rysowanie bez wzroku, czytnik ekranu, limity, azymuty, aunits, shx, diagram, ole, historia, porównaj, słownie, właściwości, stopy i cale, rozciąganie, języki, urządzenia wejściowe, problemy, na żywo, asystenci
-from: 3451e64c
+from: 1c6e477a
 ---
 
 To zmieniło się w CadCraft 0.9 w porównaniu z 0.8.1. CadCraft to aplikacja 2D i 3D do rysowania w CadCraft Studio 0.9 i jego ośmiu aplikacjach. Wersja 0.9 kończy rysowanie planów, dodaje style tekstu i prawdziwy edytor tekstu oraz daje więcej miejsca na ekranie.

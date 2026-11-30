@@ -556,5 +556,22 @@
   "co.bad.out": "Elke nuwe stroom benodig 'n nuwe naam: begin met 'n letter, tot 24 karakters, nie reeds in die model nie.",
   "co.bad.ports": "Gee een poortnaam vir elke stroom.",
   "co.bad.param": "Skryf die parameters as Naam=waarde, geskei deur kommapunte.",
-  "co.added": "Eenheid {id} ({prog}) by die prosesmodel gevoeg: in {ins}, uit {outs}."
+  "co.added": "Eenheid {id} ({prog}) by die prosesmodel gevoeg: in {ins}, uit {outs}.",
+  "live.h.trend": "Tendens",
+  "live.trend.tag": "Etiket",
+  "live.trend.save": "Stoor die tendens (CSV)",
+  "live.trend.none": "Niks om nog te teken nie. Wys lesings of lees die toestelle: elke lesing voeg by die tendens.",
+  "live.trend.caption": "{label}: {n} waardes, van {min} tot {max} {unit}.",
+  "live.trend.gap": "Breuke in die lyn: swak gehalte, of geen waarde vir meer as {s} s.",
+  "live.act.fill": "Vul die kaart vanaf die tekening aan",
+  "live.fill.done": "{n} etikette uit die tekening is by die kaart gevoeg. Gee elkeen 'n toestel en 'n adres.",
+  "live.fill.none": "Elke etiket op die tekening is reeds in die kaart.",
+  "live.poll.label": "Lees elke",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Lees die toestelle elke {s} s. Ontmerk om te stop.",
+  "live.poll.off": "Lesing gestop.",
+  "live.act.history": "Laai geskiedenis (OPC UA)",
+  "live.hist.hours": "ure terug",
+  "live.hist.done": "{n} vorige waardes van die bediener gelaai.",
+  "live.hist.none": "Laai van geskiedenis benodig CadCraft Studio se OPC UA-verbinding: 'n webblad kan nie 'n aanlegbediener bereik nie."
 }

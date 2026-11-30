@@ -1,0 +1,99 @@
+{
+ "cases": [
+  {
+   "id": "firmware-reader",
+   "name": "Our own C reader",
+   "result": "A unit with structures, bit fields, designated initializers, function pointers, attributes, inline assembly and a compound literal reads without a problem; the ten levels of binary operators, assignment, the conditional operator and casts group as C says; a syntax error is reported with its file and line and the functions after it are still read; includes, function-like macros, conditional blocks and #undef are followed, and macros with # or ##, variadic macros, #pragma and missing headers are listed as not handled (bin/test-firmware.mjs)"
+  },
+  {
+   "id": "firmware-rules",
+   "name": "Every rule on a violating and a clean C file",
+   "result": "For each of the 36 rules a C file written to break it is reported with the right file, and a clean file is not; every clean file is clean of the whole subset; all 72 files pass gcc -std=c99 -fsyntax-only, so they are real C (bin/test-firmware.mjs, tools/firmware/fixtures/rules)"
+  },
+  {
+   "id": "firmware-honesty",
+   "name": "Cited by number, marked as not read in the standard",
+   "result": "Every rule entry carries its number, a category and the mark that it was not checked against the standard, with a description in our own words; the families not looked at are named; the panel shows the notice on a real page (bin/test-firmware.mjs, tools/firmware/browser.mjs)"
+  },
+  {
+   "id": "firmware-figures",
+   "name": "Complexity, nesting and length against hand counts",
+   "result": "A straight function is 1, 0 deep and 4 lines; a function with if, &&, else if, || and a conditional operator is 6 and 1 deep in 12 lines; one with for, while, two cases, if and do is 7 and 4 deep in 26 lines, each counted by hand; figures over the person's limits are listed (bin/test-firmware.mjs)"
+  },
+  {
+   "id": "firmware-graph",
+   "name": "Call graph and recursion",
+   "result": "Callers and callees match the source, two calls on one edge are counted, a call through a pointer is counted and not followed, a cycle of three functions and a function that calls itself are found, and a call to a function outside the files is listed (bin/test-firmware.mjs)"
+  },
+  {
+   "id": "firmware-map",
+   "name": "Memory map against the linked image",
+   "result": "A project linked on our server by GNU ld 2.38 with a 64 KB flash region and an 8 KB RAM region: the map gives 132 bytes of flash (code plus the start values of data) and 264 bytes of RAM (data plus zeroed data); the section sizes equal what size -A reads from the image, nm -S agrees on the 256-byte buffer and the address of main, and the input sections and padding add up to each section; other linkers' maps are refused (bin/test-firmware.mjs)"
+  },
+  {
+   "id": "firmware-log",
+   "name": "Build problems from real logs",
+   "result": "A deliberate compile error is read at its file, line and column with its text, a warning keeps its flag, an undefined reference and a flash region made too small are read from the real linker's output, and make's stop line is a problem; CMake, Ninja and another linker's forms are read from their documented output only (bin/test-firmware.mjs)"
+  },
+  {
+   "id": "firmware-build",
+   "name": "A real build through the run script",
+   "result": "The run script, started the way Studio starts it, builds a small project with make and gcc in the job folder and with make and clang in a named project folder, hands back the map and the image, answers with the versions of the programs it found, refuses a program outside its list, an argument that leaves the folder and any git command that writes. Not run: CMake, Ninja, GCC for Arm, and Studio's own dialog on a desktop (bin/test-firmware.mjs)"
+  },
+  {
+   "id": "firmware-flash",
+   "name": "Flashing: command lines only",
+   "result": "The flash steps are built as the flashing programs' manuals give them and are checked as text. No flashing program was run and no board was flashed by us (bin/test-firmware.mjs)"
+  },
+  {
+   "id": "firmware-git",
+   "name": "Version-control state from real git",
+   "result": "On a throwaway folder: no commit yet with three untracked files, clean after a commit, then one staged, one changed, one renamed and one untracked file with the branch and the last commit's author, date and subject, read through the run script from git's own output (bin/test-firmware.mjs)"
+  },
+  {
+   "id": "firmware-start",
+   "name": "Project starts",
+   "result": "The FreeRTOS and Zephyr starts are read by our own parser without a problem and pass gcc with every warning as an error against stand-in declarations we wrote, not the real kernels; the generated linker script and start-up file link with the GNU linker in a host link whose map shows the typed flash and RAM figures and the vector table first in flash. Not built for Arm, not built against the real kernels, not run on a board (bin/test-firmware.mjs)"
+  },
+  {
+   "id": "firmware-pipeline",
+   "name": "Pipeline files: structure only",
+   "result": "The four pipeline files have the expected keys, two-space indents and no tabs, and each says it was not run by us. None was run on a real runner (bin/test-firmware.mjs)"
+  },
+  {
+   "id": "firmware-browser",
+   "name": "In a real CadCraft page",
+   "result": "In CadCraft's lab build the add-on is switched on, the sample is loaded, the nine findings and eleven functions are read from the page, the sample map shows its two regions, a pasted build log becomes problems, and the page says plainly that building needs Studio, with no console error (tools/firmware/browser.mjs)"
+  },
+  {
+   "id": "firmware-proof",
+   "name": "The run-time error proof is sound against brute force",
+   "result": "600 random expressions run with 32-bit rules on every input pair of a box: every error a real input reaches has an alarm of its kind; hand-worked programs are proved, possible or definite as expected, and the proof reads the C the Block diagram add-on generates (bin/test-firmware-absint.mjs)"
+  },
+  {
+   "id": "firmware-lang",
+   "name": "C++ and Rust rules, one pair of samples each",
+   "result": "Each of the 21 rules reports its violating sample with file and line and leaves its clean sample alone; every sample compiles with g++ and rustc (bin/test-firmware-langchecks.mjs)"
+  },
+  {
+   "id": "firmware-debug",
+   "name": "The remote debugging client against a simulated target",
+   "result": "Packet framing, checksum, escaping, run-length coding, stop replies, registers, memory, breakpoints, step, continue and interrupt are checked against the protocol's published examples and a simulated target; no real probe was used (bin/test-firmware-debug.mjs)"
+  },
+  {
+   "id": "firmware-gdb",
+   "name": "Your own debugger through the Studio runner",
+   "result": "The runner script starts this server's GDB on a small program; the backtrace, registers and memory it prints are read back exactly; commands that start other programs are refused (bin/test-firmware-debug.mjs)"
+  },
+  {
+   "id": "firmware-cert",
+   "name": "Safety-record pages and traceability",
+   "result": "SHA-256 equals Node's own and the FIPS test vectors; requirement tags in comments link to the right functions and the gaps are listed; every table is well formed and no page claims certification (bin/test-firmware-linuxcert.mjs)"
+  },
+  {
+   "id": "firmware-linux",
+   "name": "Embedded Linux recipes",
+   "result": "Yocto recipes pass a BitBake syntax check and sh -n on their shell bodies, the kas file loads as YAML, GNU make parses the Buildroot package file, and the sample program compiles and runs; a full build was not run (bin/test-firmware-linuxcert.mjs)"
+  }
+ ]
+}

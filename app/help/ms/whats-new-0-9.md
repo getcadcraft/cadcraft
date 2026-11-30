@@ -2,7 +2,7 @@
 title: Perkara baharu dalam 0.9 (terdahulu)
 summary: Hatch yang mengikut sempadannya, kumpulan lapisan, lantai bertindan, dinding pintar 2D dengan pintu dan tingkap, gaya teks dan penyunting teks berformat, baris arahan terapung, snap grid, sepuluh cara melukis lengkok, dan panel Dokumen.
 keywords: whats new 0.9, keluaran terdahulu, perkara baharu, 0.9, nota keluaran, log perubahan, hatch, hatch berkaitan, hatchedit, fail pat, fail corak, kumpulan lapisan, laygroup, lantai, lantai bertindan, floorlayers, dinding pintar, dinding, pintu, tingkap, alatan dinding, gaya teks, style, penyunting mtext, teks perenggan, pemformatan, baris arahan terapung, baris arahan, kawasan atas, padat, snap ke grid, snap grid, f9, lengkok, panel dokumen, semak keluar, saiz keluli UK, draw.io, teks thai, dxf r12, perkara baharu, whats new, nota keluaran, log perubahan, perubahan, 0.8, 0.8.1, versi, ciri baharu, autolengkap, hantu, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tag, redline, gabung, git, fossil, access, lukisan tanpa penglihatan, pembaca skrin, had, bearing, aunits, shx, diagram, ole, sejarah, bandingkan, dalam perkataan, sifat, kaki dan inci, regang, bahasa, peranti input, masalah, langsung, pembantu
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Ini ialah perubahan dalam CadCraft 0.9, berbanding dengan 0.8.1. CadCraft ialah aplikasi lukisan 2D dan 3D bagi CadCraft Studio 0.9 dan lapan aplikasinya. 0.9 melengkapkan lukisan pelan, menambah gaya teks dan penyunting teks sebenar, dan memberi anda lebih ruang pada skrin.

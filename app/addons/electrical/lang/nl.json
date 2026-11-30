@@ -410,5 +410,16 @@
   "pv.bad.empty": "Dat PV-eenlijnschema heeft geen onderdelen.",
   "pv.title": "PV-eenlijnschema",
   "pv.note": "Voorbeeldfactoren en draadtabellen, ingesteld in BimCraft door degene die dit heeft gemaakt. Geen verklaring van conformiteit: controleer met een gekwalificeerde ingenieur en de geldende norm.",
-  "pv.done": "PV-eenlijnschema op een nieuw blad geplaatst: {n} onderdelen, {w} draden. Voer ELTAG uit om de onderdelen te nummeren die u genummerd wilt hebben."
+  "pv.done": "PV-eenlijnschema op een nieuw blad geplaatst: {n} onderdelen, {w} draden. Voer ELTAG uit om de onderdelen te nummeren die u genummerd wilt hebben.",
+  "cmd.eloneline.help": "Een enkellijnschema uit het schema: elk vermogensapparaat één keer, parallelle geleiders als één lijn met hun aantal, op een nieuw blad (ELOL)",
+  "ui.oneline": "Enkellijnschema",
+  "oneline.title": "Enkellijnschema",
+  "oneline.note": "Gemaakt uit het schema; het volgt latere wijzigingen niet. Een tekenhulp, geen goedkeuring: de verantwoordelijke ingenieur controleert het.",
+  "oneline.supply": "Voeding",
+  "oneline.control": "Besturing",
+  "oneline.none": "Het schema heeft nog geen vermogensapparaten (automaten, zekeringen, hoofdcontacten, motoren, transformatoren), dus er is niets voor een enkellijnschema.",
+  "oneline.done": "Enkellijnschema op blad {sheet}: {devices} apparaten, {links} verbindingen, {buses} railsystemen, {supplies} inkomende voedingen.",
+  "export.exchange": "Groepenkasten, groepen, kabels en belastingen (elektrische uitwisseling, JSON)",
+  "exchange.none": "De tekening heeft nog geen groepenkast (ELINSTALL, Boards), dus er is niets om uit te wisselen.",
+  "exchange.applied": "{n} groepen bijgewerkt uit het uitwisselingsbestand ({unknown} groepen erin staan niet in deze tekening)."
 }

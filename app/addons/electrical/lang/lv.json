@@ -410,5 +410,16 @@
   "pv.bad.empty": "Šajā PV vienlīnijas shēmā nav nevienas detaļas.",
   "pv.title": "PV vienlīnijas shēma",
   "pv.note": "Piemēra koeficienti un vadu tabulas, ko BimCraft programmā iestatījis tās izveidotājs. Tā nav atbilstības apliecinājums: pārbaudiet ar kvalificētu inženieri un spēkā esošajiem noteikumiem.",
-  "pv.done": "PV vienlīnijas shēma ievietota jaunā lapā: detaļas: {n}, vadi: {w}. Palaidiet ELTAG, lai numurētu vajadzīgās detaļas."
+  "pv.done": "PV vienlīnijas shēma ievietota jaunā lapā: detaļas: {n}, vadi: {w}. Palaidiet ELTAG, lai numurētu vajadzīgās detaļas.",
+  "cmd.eloneline.help": "Vienlīnijas shēma no elektriskās shēmas: katra jaudas ierīce vienreiz, paralēlie vadi kā viena līnija ar to skaitu, jaunā lapā (ELOL)",
+  "ui.oneline": "Vienlīnijas shēma",
+  "oneline.title": "Vienlīnijas shēma",
+  "oneline.note": "Veidota no elektriskās shēmas; vēlākas izmaiņas tā neatspoguļo. Palīglīdzeklis zīmēšanai, nevis apstiprinājums: to pārbauda atbildīgais inženieris.",
+  "oneline.supply": "Barošana",
+  "oneline.control": "Vadība",
+  "oneline.none": "Elektriskajā shēmā vēl nav jaudas ierīču (automātslēdži, drošinātāji, galvenie kontaktori, motori, transformatori), tāpēc vienlīnijas shēmai nav ko attēlot.",
+  "oneline.done": "Vienlīnijas shēma, lapa: {sheet}. Ierīces: {devices}, vadu posmi: {links}, kopnes: {buses}, ienākošie barojumi: {supplies}.",
+  "export.exchange": "Sadalnes, ķēdes, kabeļi un slodzes (elektrisko datu apmaiņa, JSON)",
+  "exchange.none": "Rasējumā vēl nav sadalnes (ELINSTALL, Sadalnes), tāpēc nav ko apmainīt.",
+  "exchange.applied": "Atjaunotas ķēdes: {n}. Ķēdes no apmaiņas faila, kas nav šajā rasējumā: {unknown}."
 }

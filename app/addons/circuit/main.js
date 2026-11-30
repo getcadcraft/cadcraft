@@ -4,6 +4,8 @@
  * junctions, net names and a rule check shown in Problems; it runs on the shared circuit solver (lib/em, XE.10): DC operating point, transient and AC sweep,
  * read with a meter, a scope and a plotter placed on nets. Part values are typed by the person; no maker's model is read, and Multisim files are not read.
  * lib/em and lib/schematic here are byte-identical copies (core/../test/sync.mjs). The panel is the right panel's "Circuit simulation" section, also in a larger window (CIRCUIT).
+ * 0.12 EC.7: three folding tools under the schematic (core/tools.js): a SPICE netlist typed, opened or made from the schematic and run; a power converter on the
+ * piecewise-linear switching engine with losses from typed datasheet tables and the junction temperature; an IBIS buffer file read and checked on one line.
  * The sheet is kept in this browser (add-on storage); Save / Open carry it as a .circuit.json file; Export netlist writes a SPICE-style text deck.
  */
 import * as S from './core/sheet.js';
@@ -13,18 +15,31 @@ import { runOp, runTran, runAc } from './core/sim.js';
 import { toDeck } from './core/netlist.js';
 import { lineChart, eng } from './core/charts.js';
 import { exampleSheet } from './core/example.js';
+import { mountTools, TOOLS_CSS } from './core/tools.js';
+import { mountTools2 } from './core/tools2.js';
+import { mountLive, LIVE_CSS } from './core/liveui.js';   // 0.12 CL.1
+import { mountTakeoff, TAKEOFF_CSS } from './core/takeoffout.js';   // 0.12 CL.6
+import { mountPick, PICK_CSS } from './core/pickui.js';   // 0.12 CL.5
+import { mountFiles } from './core/files.js';   // 0.12 CL.7
+import { mountLearn, LEARN_CSS } from './core/learnui.js';   // 0.12 CL.3
+import { mountDrawing } from './core/drawing.js';   // 0.12 CL.8
+import { mountLiveCanvas } from './core/livecanvas.js';   // 0.12 CL.11
+import { mountFilesDrawing } from './core/filesdrawingui.js';   // 0.12 CL.12
+import { mountPanels, PANELS_CSS } from './core/panels.js';   // 0.12 CL.10: the palettes around the main drawing
+import { renderResult } from './core/resultsui.js';
 
 const CSS = `
 .cr-root{display:flex;flex-direction:column;gap:.45rem;font-size:.85em}
 .cr-row{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center}
 .cr-group .cr-grouplabel{opacity:.7;min-width:4.5rem}
 .cr-btn{border:1px solid var(--ws-line,rgba(127,127,127,.45));background:none;color:inherit;border-radius:.25rem;padding:.12rem .45rem;cursor:pointer}
-.cr-btn[aria-pressed=true]{background:rgba(37,99,235,.18);font-weight:600}.cr-btn:disabled{opacity:.5;cursor:default}
+.cr-btn[aria-pressed=true]{background:rgba(37,99,235,.18);font-weight:600}.cr-btn.is-many{box-shadow:inset 0 -3px 0 #2563eb}.cr-btn.is-many::after{content:' ×n';font-weight:400;opacity:.75}.cr-btn:disabled{opacity:.5;cursor:default}
 .cr-btn.is-primary{font-weight:600}
 .cr-input{border:1px solid var(--ws-line,rgba(127,127,127,.45));background:transparent;color:inherit;border-radius:.25rem;padding:.1rem .3rem;max-width:8rem}
 .cr-input.is-bad{outline:2px solid #c2410c}
 .cr-canvas{width:100%;height:22rem;border:1px solid var(--ws-line,rgba(127,127,127,.35));border-radius:.3rem;touch-action:none;background:transparent;color:inherit;cursor:crosshair}
 .cr-dialog .cr-canvas{height:min(56vh,640px)}
+@media (min-width:760px){.cr-dialog .cr-editor{display:grid;grid-template-columns:minmax(0,1fr) 17rem;gap:.45rem;align-items:start}.cr-dialog .cr-editor>.cr-palette{grid-column:1/-1}.cr-dialog .cr-editor>.cr-canvas,.cr-dialog .cr-editor>.cr-prompt,.cr-dialog .cr-editor>.cr-status{grid-column:1}.cr-dialog .cr-editor>.cr-inspector{grid-column:2;grid-row:2/span 3}}   /* CL.2: with 44 parts the palette is taller; the inspector sits beside the canvas so it is always in view and the dialog does not scroll to reach it */
 .cr-gridpt{fill:currentColor;opacity:.35}
 .cr-wire{stroke:#16a34a;stroke-width:1.8}.cr-wire.is-sel{stroke:#2563eb;stroke-width:3}.cr-wire.is-preview{stroke:#2563eb;stroke-dasharray:4 3}
 .cr-glyph{stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}.cr-dot{fill:#16a34a}
@@ -37,7 +52,7 @@ const CSS = `
 .cr-inspector label{min-width:4rem}.cr-h{margin:0;font-size:1em}.cr-unit{opacity:.7}
 .cr-results{display:flex;flex-direction:column;gap:.35rem}
 .cr-table{border-collapse:collapse;width:100%}.cr-table th,.cr-table td{border-bottom:1px solid rgba(127,127,127,.25);padding:.1rem .3rem;text-align:left}.cr-table td.n{text-align:right;font-variant-numeric:tabular-nums}
-.cr-chart{width:100%;height:auto;color:inherit}
+.cr-chart{width:100%;max-width:42rem;height:auto;color:inherit}
 .cr-dialog{width:min(96vw,1100px);height:min(94vh,900px);padding:.6rem;color:inherit;background:var(--ws-panel-bg,Canvas);overflow:auto}
 `;
 
@@ -57,16 +72,17 @@ export async function activate(api) {
     src = api.problems.source({ id: 'rules', kind: 'check', label: t('circuit.name') + ' · ' + t('circuit.rules') });
     api.onDeactivate(() => { try { src.dispose && src.dispose(); } catch { /* gone with the page */ } });
   }
-  let rows = [];
+  let rows = [], live = null, dlg = null;
   const recheck = (sch) => {
     rows = checkSheet(sch);
-    if (src) src.set(rows.map((r) => ({ id: r.id, code: r.key, severity: r.severity, text: words(r), about: r.about, rule: r.rule })));
+    if (src && dlg) src.set(rows.map((r) => ({ id: r.id, code: r.key, severity: r.severity, text: words(r), about: r.about, rule: r.rule })));
     summary.textContent = rows.length ? t('circuit.problems', { n: rows.length }) : (sch.symbols.length ? t('circuit.noproblems') : '');
     summary.classList.toggle('cr-warn', rows.length > 0);
+    if (live) live.sync();   // 0.12 CL.1: Live mode takes the new values in, or starts again when the circuit itself changed
   };
 
   // ---------------------------------------------------------------- the panel
-  if (!doc.getElementById('cr-addon-css')) { const s = Object.assign(doc.createElement('style'), { id: 'cr-addon-css', textContent: CSS }); doc.head.append(s); api.onDeactivate(() => s.remove()); }
+  if (!doc.getElementById('cr-addon-css')) { const s = Object.assign(doc.createElement('style'), { id: 'cr-addon-css', textContent: CSS + TOOLS_CSS + TAKEOFF_CSS + LIVE_CSS + PICK_CSS + LEARN_CSS + PANELS_CSS }); doc.head.append(s); api.onDeactivate(() => s.remove()); }
   const root = doc.createElement('div'); root.className = 'cr-root'; root.setAttribute('data-circuit-root', '1');
   const h = (tag, attrs = {}, kids = []) => { const e = doc.createElement(tag); for (const k in attrs) { if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); } e.append(...kids); return e; };
   const btn = (key, run, attrs = {}) => { const b = h('button', { type: 'button', class: 'cr-btn', text: t(key), ...attrs }); b.addEventListener('click', run); return b; };
@@ -75,40 +91,14 @@ export async function activate(api) {
 
   const ed = createEditor(doc, { t, sheet: load(), onChange: (sch) => { saveLocal(sch); recheck(sch); } });
 
+  live = mountLive(doc, { t, ed, words });   // 0.12 CL.1
+  api.onDeactivate(() => live.dispose());
+
   // analysis controls
   const num = (key, def, w) => { const id = 'cr-a-' + key; const i = h('input', { id, class: 'cr-input', value: def, 'data-cr-arg': key, size: w || 6, autocomplete: 'off' }); return [h('label', { for: id, text: t('run.' + key) }), i]; };
   const args = { tstop: num('tstop', '20m'), tstep: num('tstep', '100u'), fstart: num('fstart', '1'), fstop: num('fstop', '100k'), perDecade: num('perDecade', '20') };
   const val = (k) => args[k][1].value.trim();
-  const show = (res, sch) => {
-    results.textContent = '';
-    if (!res.ok) { for (const p of res.problems) results.append(h('p', { class: 'cr-warn', text: words(p) })); ed.setReadings(new Map()); return; }
-    if (res.kind === 'op') {
-      const tab = h('table', { class: 'cr-table', 'data-cr-table': 'nets' }, [h('caption', { text: t('res.op') })]);
-      tab.append(h('tr', {}, [h('th', { text: t('res.net') }), h('th', { text: t('res.volts') })]));
-      for (const n of res.nets) tab.append(h('tr', { 'data-cr-net-row': n.node }, [h('td', { text: n.node === '0' ? t('res.ground') : n.name }), h('td', { class: 'n', text: eng(n.v, 'V') })]));
-      results.append(tab);
-      const cur = Object.entries(res.currents);
-      if (cur.length) {
-        const tc = h('table', { class: 'cr-table', 'data-cr-table': 'currents' });
-        tc.append(h('tr', {}, [h('th', { text: t('res.part') }), h('th', { text: t('res.amps') })]));
-        for (const [id, i] of cur) tc.append(h('tr', { 'data-cr-cur': sch.symbol(id).tag }, [h('td', { text: sch.symbol(id).tag }), h('td', { class: 'n', text: eng(i, 'A') })]));
-        results.append(tc, h('p', { class: 'cr-note', text: t('res.currentnote') }));
-      }
-      ed.setReadings(new Map(res.meters.map((m) => [m.sym, eng(m.v, 'V')])));
-    } else if (res.kind === 'tran') {
-      if (!res.traces.length) results.append(h('p', { class: 'cr-warn', text: t('run.noscope') }));
-      else {
-        results.append(lineChart(doc, { x: res.t, series: res.traces.map((s) => ({ name: s.tag + ' (' + (s.node === '0' ? t('res.ground') : s.node) + ')', y: s.y })), xlabel: t('res.time'), ylabel: t('res.volts'), label: t('res.scope') }));
-        ed.setReadings(new Map(res.traces.map((s) => [s.sym, eng(s.y[s.y.length - 1], 'V')])));
-      }
-    } else if (res.kind === 'ac') {
-      if (!res.plots.length) results.append(h('p', { class: 'cr-warn', text: t('run.noplot') }));
-      else {
-        results.append(lineChart(doc, { x: res.f, xlog: true, series: res.plots.map((p) => ({ name: p.tag, y: p.db })), xlabel: t('res.freq'), ylabel: t('res.db'), label: t('res.plotter') }));
-        results.append(lineChart(doc, { x: res.f, xlog: true, series: res.plots.map((p) => ({ name: p.tag, y: p.phase })), xlabel: t('res.freq'), ylabel: t('res.deg'), label: t('res.phase'), height: 170 }));
-      }
-    }
-  };
+  const show = (res, sch) => renderResult(doc, results, res, sch, { t, words, onReadings: (m) => ed.setReadings(m) });
   let lastResult = null;
   const run = (kind) => {
     const sch = ed.sheet;
@@ -134,14 +124,37 @@ export async function activate(api) {
       const f = input.files && input.files[0]; input.remove(); if (!f) return;
       const r = S.fromFile(await f.text());
       if (!r.sheet) { results.textContent = ''; results.append(h('p', { class: 'cr-warn', text: r.problems.map(words).join(' ') })); return; }
-      ed.setSheet(r.sheet); saveLocal(r.sheet); recheck(r.sheet); results.textContent = '';
+      fresh(r.sheet);
       if (r.problems.length) results.append(h('p', { class: 'cr-warn', text: t('file.dropped', { n: r.problems.length }) }));
     });
     doc.body.append(input); input.click();
   };
-  const fresh = (sch) => { ed.setSheet(sch); saveLocal(sch); recheck(sch); results.textContent = ''; };
+  // owner 2026-11-28 ("I clicked the Example button and nothing happens"): in the narrow panel the sheet sits below the palette, out of sight, so a
+  // loaded circuit changed nothing a person could see. A sheet that arrives with parts is now shown: the larger window opens when the sheet is not
+  // in view, the drawing is fitted, and one line says what was loaded.
+  const inView = (el) => {
+    let r = el.getBoundingClientRect(); if (!r.width || !r.height) return false;
+    let top = Math.max(0, r.top), bottom = Math.min(globalThis.innerHeight || 0, r.bottom);
+    for (let p = el.parentElement; p; p = p.parentElement) { const q = p.getBoundingClientRect(); top = Math.max(top, q.top); bottom = Math.min(bottom, q.bottom); }
+    return bottom - top >= Math.min(r.height, 160);
+  };
+  const reveal = (sch) => {
+    if (!sch.symbols.length) return;
+    const canvas = ed.el.querySelector('[data-cr-canvas]') || ed.el;
+    if (!dlg && !inView(canvas)) toggleDialog();
+    ed.fit();
+    results.append(h('p', { class: 'cr-note', 'data-cr-loaded': '1', text: t('file.loaded', { name: sch.name || t('circuit.name'), n: sch.symbols.length }) }));
+  };
+  const fresh = (sch) => { ed.setSheet(sch); saveLocal(sch); recheck(sch); results.textContent = ''; reveal(sch); };
   const files = h('div', { class: 'cr-row' }, [
-    btn('file.new', () => { if (!ed.sheet.symbols.length || !globalThis.confirm || globalThis.confirm(t('file.newask'))) fresh(S.newSheet('')); }, { 'data-cr-file': 'new' }),
+    // owner 2026-11-28: the question is asked in the app's own dialog (window.ccConfirm, app-shell.js); the browser's box only where the shell has none
+    btn('file.new', async () => {
+      if (ed.sheet.symbols.length) {
+        const yes = typeof globalThis.ccConfirm === 'function' ? await globalThis.ccConfirm(t('file.newask'), { ok: t('file.new') }) : (!globalThis.confirm || globalThis.confirm(t('file.newask')));
+        if (!yes) return;
+      }
+      fresh(S.newSheet(''));
+    }, { 'data-cr-file': 'new' }),
     btn('file.example', () => fresh(exampleSheet()), { 'data-cr-file': 'example' }),
     btn('file.open', open, { 'data-cr-file': 'open' }),
     btn('file.save', () => download(fname() + '.circuit.json', JSON.stringify(S.toFile(ed.sheet), null, 1), 'application/json'), { 'data-cr-file': 'save' }),
@@ -149,27 +162,42 @@ export async function activate(api) {
   ]);
   const wide = btn('ui.wide', () => toggleDialog(), { 'data-cr-wide': '1' });
   const honesty = h('p', { class: 'cr-note', text: t('circuit.honesty') });
-  root.append(h('div', { class: 'cr-row' }, [files, wide]), ed.el, summary, analyses, results, honesty);
+  const tools = mountTools(doc, { t, getSheet: () => ed.sheet, download, storage: api.storage });
+  const tools2 = mountTools2(doc, { t, spice: tools.spice, download, storage: api.storage });
+  const takeoff = mountTakeoff(doc, { t, getSheet: () => ed.sheet, download });   // 0.12 CL.6
+  const pick = mountPick(doc, { t, editor: ed });   // 0.12 CL.5
+  const interchange = mountFiles(doc, { t, getSheet: () => ed.sheet, setSheet: (s) => fresh(s), download, storage: api.storage });   // 0.12 CL.7
+  const learn = mountLearn(doc, { t, ed, live, words, place: (s) => fresh(s), storage: api.storage, base: new URL('./lessons/', import.meta.url) });   // 0.12 CL.3
+  api.onDeactivate(() => learn.dispose());
+  mountDrawing(api, { t, getSheet: () => ed.sheet });   // 0.12 CL.8: the circuit on the main drawing (CRPART CRWIRE CRTODRAWING CRRUN)
+  if (globalThis.ccCircuitDrawing) globalThis.ccCircuitDrawing.live = mountLiveCanvas(api, { t });   // 0.12 CL.11: Live on the main drawing (CRLIVE)
+  mountFilesDrawing(api, { t, getSheet: () => ed.sheet, base: new URL('./lessons/', import.meta.url) });   // 0.12 CL.12: CROPEN CRSAVE CRKEPT, file registry, lessons on the drawing
+  const panels = mountPanels(api, { t, words, storage: api.storage, base: new URL('./lessons/', import.meta.url) });   // 0.12 CL.10: eight palettes and the Properties section
+  const toDrawing = btn('circuit.win.todrawing', () => { if (dlg) dlg.close(); api.commands.run('CRKEPT'); }, { 'data-cr-win-todrawing': '1', class: 'cr-btn is-primary' });
+  const winNote = h('div', { class: 'cr-row', 'data-cr-win-note': '1' }, [h('span', { class: 'cr-note', text: t('circuit.win.note') }), toDrawing]);
+  root.append(winNote, h('div', { class: 'cr-row' }, [files, wide]), learn.el, ed.el, pick.el, summary, live.el, analyses, results, tools.el, tools2.el, takeoff.el, honesty);
+  tools2.el.after(interchange.el);   // 0.12 CL.7
   recheck(ed.sheet);
 
-  let section = api.ui.panelSection({ id: 'circuit', title: t('circuit.name'), render: (body) => body.append(root) });
-  let dlg = null;
+  // 0.12 CL.10: the add-on's working surface is the drawing and its palettes. The old window (this root) is parked, hidden, in the page and opens with CIRCUITWINDOW.
+  const park = doc.createElement('div'); park.hidden = true; park.setAttribute('data-circuit-park', '1'); park.append(root); doc.body.prepend(park);   // before the palettes in the page, so a test or a script that looks up a data-cr-* attribute meets the window's own control first
+  api.onDeactivate(() => park.remove());
   function toggleDialog() {
     if (dlg) { dlg.close(); return; }
     dlg = doc.createElement('dialog'); dlg.className = 'cr-dialog'; dlg.setAttribute('aria-label', t('circuit.name'));
-    doc.body.append(dlg); dlg.append(root); wide.textContent = t('ui.narrow');
+    doc.body.prepend(dlg); dlg.append(root); wide.textContent = t('ui.narrow');
     dlg.addEventListener('cancel', (e) => e.preventDefault());   // Esc belongs to the editor (it ends a wire); "Back to the panel" closes
-    dlg.addEventListener('close', () => { if (section) section.append(root); else root.remove(); dlg.remove(); dlg = null; wide.textContent = t('ui.wide'); });
+    dlg.addEventListener('close', () => { park.append(root); dlg.remove(); dlg = null; wide.textContent = t('ui.wide'); });
     dlg.showModal(); ed.fit();
   }
   api.onDeactivate(() => { if (dlg) dlg.close(); });
 
-  api.commands.add('CIRCUIT', [], (c) => {
+  api.commands.add('CIRCUITWINDOW', ['CIRCUIT'], (c) => {
     if (!dlg) toggleDialog();
     c.print(t('circuit.cmd.opened'));
   }, { help: () => t('circuit.cmd.help') });
 
   // for tests and other modules
-  globalThis.ccCircuit = { editor: ed, run, recheck: () => { recheck(ed.sheet); return rows; }, problems: () => rows, last: () => lastResult, sheet: () => ed.sheet, fresh, example: exampleSheet, version: api.addon?.version };
+  globalThis.ccCircuit = { panels, interchange, learn, pick, tools, tools2, live, editor: ed, run, recheck: () => { recheck(ed.sheet); return rows; }, problems: () => rows, last: () => lastResult, sheet: () => ed.sheet, fresh, example: exampleSheet, version: api.addon?.version };
   api.onDeactivate(() => { delete globalThis.ccCircuit; });
 }

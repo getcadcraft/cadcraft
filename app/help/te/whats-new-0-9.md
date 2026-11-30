@@ -2,7 +2,7 @@
 title: 0.9 లో కొత్తవి (పూర్వం)
 summary: ఆ హ్యాచ్‌లు వాటి సరిహద్దును అనుసరిస్తాయి, లేయర్ గ్రూప్‌లు, పేర్చిన అంతస్తులు, గోడలు, తలుపులు మరియు కిటికీలతో 2D స్మార్ట్ గోడలు, టెక్స్ట్ శైలులు మరియు ఫార్మాట్ చేసిన టెక్స్ట్ ఎడిటర్, తేలియాడే కమాండ్ లైన్, గ్రిడ్ స్నాప్, ఆర్క్ గీయడానికి పది మార్గాలు, మరియు డాక్యుమెంట్స్ ప్యానెల్.
 keywords: whats new 0.9, పూర్వ విడుదల, whats new, 0.9, విడుదల నోట్స్, changelog, హ్యాచ్, associative hatch, hatchedit, pat file, నమూనా ఫైల్, లేయర్ గ్రూప్‌లు, laygroup, అంతస్తులు, పేర్చిన అంతస్తులు, floorlayers, స్మార్ట్ గోడలు, గోడ, తలుపు, కిటికీ, గోడ సాధనాలు, టెక్స్ట్ శైలి, style, mtext ఎడిటర్, పేరా టెక్స్ట్, ఫార్మాటింగ్, తేలియాడే కమాండ్ లైన్, కమాండ్ లైన్, పై ప్రాంతం, compact, గ్రిడ్‌కు స్నాప్, grid snap, f9, arc, డాక్యుమెంట్స్ ప్యానెల్, check out, uk steel sizes, draw.io, థాయ్ టెక్స్ట్, dxf r12, whats new, changes, 0.8, 0.8.1, వెర్షన్, కొత్త ఫీచర్లు, autocomplete, ghost, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, draft without sight, screen reader, limits, bearings, aunits, shx, diagram, ole, history, compare, in words, properties, feet and inches, stretch, languages, input devices, problems, live, assistants
-from: 3451e64c
+from: 1c6e477a
 ---
 
 ఇది CadCraft 0.8 తో పోలిస్తే, CadCraft 0.9 లో మారినది. CadCraft అనేది CadCraft Studio 0.9 యొక్క 2D మరియు 3D డ్రాయింగ్ యాప్ మరియు దాని ఎనిమిది యాప్‌లు. 0.9 ప్లాన్ డ్రాఫ్టింగ్‌ను పూర్తి చేస్తుంది, టెక్స్ట్ శైలులు మరియు నిజమైన టెక్స్ట్ ఎడిటర్‌ను జోడిస్తుంది, మరియు స్క్రీన్‌పై మీకు మరింత స్థలం ఇస్తుంది.

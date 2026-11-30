@@ -1,0 +1,24 @@
+{
+  "id": "busanalysis",
+  "name": "Bus analysis",
+  "version": "0.12.0",
+  "apps": [
+    "cadcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "imports": { "node": ["child_process", "fs", "path", "net"] },
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage",
+    "engine.run"
+  ],
+  "description": "CAN and CAN FD databases (DBC), logs, a simulated bus, diagnostic, XCP, charging (ISO 15118 EXI decoded) and telecontrol messages; Ethernet captures (SOME/IP, diagnostics over IP, EtherCAT, PROFINET) with check suites; ECU description files with measuring and calibrating. A real interface needs Studio and is untested. An aid, not a conformance test.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "A first tool, not a replacement for a full bus analysis suite. The diagnostic, XCP, IEC 60870-5-104 and DNP3 layouts were written from public descriptions and were not checked against the standards' own text. The real-interface path was run only against stand-in programs."
+}

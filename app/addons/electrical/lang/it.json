@@ -410,5 +410,16 @@
   "pv.bad.empty": "Questo schema unifilare FV non ha componenti.",
   "pv.title": "Schema unifilare FV",
   "pv.note": "Fattori e tabelle dei cavi di esempio, impostati in BimCraft da chi lo ha creato. Non è una dichiarazione di conformità: verificare con un ingegnere qualificato e con la normativa in vigore.",
-  "pv.done": "Schema unifilare FV collocato su una nuova tavola: {n} componenti, {w} cavi. Eseguire ELTAG per numerare i componenti da numerare."
+  "pv.done": "Schema unifilare FV collocato su una nuova tavola: {n} componenti, {w} cavi. Eseguire ELTAG per numerare i componenti da numerare.",
+  "cmd.eloneline.help": "Uno schema unifilare dallo schema elettrico: ogni dispositivo di potenza una sola volta, i conduttori in parallelo come un'unica linea con il loro numero, su una nuova tavola (ELOL)",
+  "ui.oneline": "Schema unifilare",
+  "oneline.title": "Schema unifilare",
+  "oneline.note": "Ricavato dallo schema elettrico; non segue le modifiche successive. È uno strumento di disegno, non un'approvazione: il progettista responsabile lo verifica.",
+  "oneline.supply": "Alimentazione",
+  "oneline.control": "Comando",
+  "oneline.none": "Lo schema elettrico non contiene ancora dispositivi di potenza (interruttori, fusibili, contatti principali, motori, trasformatori), quindi non c'è nulla per lo schema unifilare.",
+  "oneline.done": "Schema unifilare sulla tavola {sheet}: {devices} dispositivi, {links} tratte, {buses} sbarre, {supplies} alimentazioni in arrivo.",
+  "export.exchange": "Quadri, circuiti, cavi e carichi (scambio elettrico, JSON)",
+  "exchange.none": "Il disegno non ha ancora alcun quadro di distribuzione (ELINSTALL, Quadri), quindi non c'è nulla da scambiare.",
+  "exchange.applied": "Aggiornati {n} circuiti dal file di scambio ({unknown} circuiti in esso non sono presenti in questo disegno)."
 }

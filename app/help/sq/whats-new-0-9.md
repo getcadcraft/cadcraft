@@ -2,7 +2,7 @@
 title: Çfarë ka të re në 0.9 (më herët)
 summary: Vijëzime që ndjekin kufirin e tyre, grupe shtresash, kate të stivosura, mure të zgjuara 2D me dyer dhe dritare, stile teksti dhe një redaktues tekstesh të formatuar, një rresht komande lundrues, kapje në rrjetë, dhjetë mënyra për të vizatuar një hark, dhe paneli i Dokumenteve.
 keywords: çfarë ka të re 0.9, versioni i mëparshëm, çfarë ka të re, 0.9, shënime versioni, ndryshimet, vijëzim, vijëzim që ndjek kufirin, hatchedit, skedar pat, skedar modeli, grupe shtresash, laygroup, kate, kate të stivosura, floorlayers, mure të zgjuara, mur, derë, dritare, mjete muri, stil teksti, style, redaktuesi mtext, tekst paragrafi, formatim, rresht komande lundrues, rreshti i komandës, zona e sipërme, kompakte, kapje në rrjetë, grid snap, f9, hark, paneli i dokumenteve, check out, kufij çeliku UK, draw.io, tekst thai, dxf r12, 0.8, 0.8.1, versioni, veçori të reja, plotësim automatik, hije, skedë, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, vizatim pa shikim, lexues ekrani, limits, bearings, aunits, shx, diagram, ole, historik, krahaso, me fjalë, veti, këmbë dhe inç, stretch, gjuhët, pajisjet hyrëse, probleme, live, asistentët
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Kjo është ajo që ndryshoi në CadCraft 0.9, krahasuar me 0.8.1. CadCraft është aplikacioni 2D dhe 3D i vizatimit të CadCraft Studio 0.9 dhe tetë aplikacioneve të tij. 0.9 e përfundon vizatimin e planeve, shton stile teksti dhe një redaktues të vërtetë teksti, dhe të jep më shumë hapësirë në ekran.

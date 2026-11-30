@@ -30,6 +30,7 @@ $__tools = [
         ['OPEN', 'folder2-open', Lang::t('ui.open'), Lang::t('ui.open_dwg_dxf_ctrl')],
         ['SAVE', 'download', Lang::t('ui.save'), Lang::t('ui.save_copy_drawing_s')],
         ['SAVEAS', 'file-earmark-arrow-down', Lang::t('ui.save_as'), Lang::t('ui.save_copy_dwg_dxf')],
+        ['CLOSE', 'x-square', Lang::t('ui.close_drawing'), Lang::t('ui.close_drawing.title')],   // 0.12 FX.666 (m-1711)
         ['PLOT', 'printer', Lang::t('ui.plot'), Lang::t('ui.plot_pdf_ctrl_p')],
     ],
     'Draw' => [   // i18n-ignore: group id (label toolbar.group.draw; data-tb-key keeps arranged toolbars)
@@ -42,6 +43,7 @@ $__tools = [
         ['ELLIPSE', 'egg', Lang::t('ui.ellipse'), Lang::t('ui.ellipse_el')],
         ['TEXT', 'type', Lang::t('ui.text'), Lang::t('toolbar.text.title')],
         ['MTEXT', 'text-paragraph', Lang::t('toolbar.mtext'), Lang::t('toolbar.mtext.title')],
+        ['TEXTPATH', 'bezier2', Lang::t('toolbar.textpath'), Lang::t('toolbar.textpath.title')],   // suggestion 2177 (textpath-cmd.js)
         ['MLINE', 'list', Lang::t('toolbar.mline'), Lang::t('toolbar.mline.title')],
         ['STYLE', 'fonts', Lang::t('toolbar.style'), Lang::t('toolbar.style.title')],
         ['HATCH', 'grid-3x3', Lang::t('toolbar.hatch'), Lang::t('toolbar.hatch.title')],
@@ -112,8 +114,13 @@ $__more = [
         ['WALL', Lang::t('plan2d.toolbar.wall'), 'WA'],   // 0.9 PLAN2D.4: 2D smart walls, doors and windows
         ['DOOR', Lang::t('plan2d.toolbar.door'), 'DR'],
         ['WINDOW', Lang::t('plan2d.toolbar.window'), 'WN'],
+        ['OPENING', Lang::t('plan2d.toolbar.opening'), 'OPENING'],   // 0.12 PLAN2D.5: pick a door or window on its own
+        ['OPENINGMODE', Lang::t('plan2d.toolbar.openingmode'), 'OPENINGMODE'],   // 0.12 PLAN2D.5: openings follow or stay when a wall is stretched
         ['POINT', Lang::t('toolbar.point'), 'PO'],
         ['GRADIENT', Lang::t('toolbar.gradient'), 'GD'],   // ORS.7 (hatch-extras-cmd.js)
+        ['HATCHLIB', Lang::t('toolbar.hatchlib'), 'HPAL'],   // PLAN2D.6: the hatch library and pattern editor (hatchlib-cmd.js)
+        ['SHAPEFILL', Lang::t('toolbar.shapefill'), 'SFILL'],   // PLAN2D.6: a closed shape that owns its fill (fill-cmd.js)
+        ['CONIC', Lang::t('toolbar.conic'), 'CON'],   // 0.12 DC.122 (conic-cmd.js)
         ['ARC 3P', Lang::t('toolbar.arc.3p'), 'A 3P'],
         // i18n-ignore-start: command names the toolbar runs, not words (words-11)
         ['ARC SCE', Lang::t('toolbar.arc.sce'), 'A SCE'],
@@ -178,6 +185,7 @@ $__more = [
     ],
     'Blocks' => [   // i18n-ignore (the group's key in $__tools, not shown)
         ['BEDIT', Lang::t('toolbar.bedit'), 'BE'],
+        ['BCONSTRUCTION', Lang::t('input.cmd.blocks.bconstruction'), 'BCONS'],   // 0.12 ORS2.9 (bconstruct-cmd.js)
         ['ATTDEF', Lang::t('toolbar.attdef'), 'ATT'],
         ['BURST', Lang::t('toolbar.burst'), 'BURST'],   // ORS.12 (cleanup-tools-cmd.js)
         ['NCOPY', Lang::t('toolbar.ncopy'), 'NCOPY'],   // ORS.12
@@ -212,13 +220,18 @@ $__more = [
         ['DIST', Lang::t('toolbar.measure'), 'DI'],
         ['AREA', Lang::t('toolbar.area'), 'AA'],
         ['MEASUREGEOM', Lang::t('toolbar.measuregeom'), 'MEA'],
+        ['FILL', Lang::t('toolbar.fill'), 'FILL'],   // ORS2.6 (fillmode-cmd.js)
         ['ISODRAFT', Lang::t('toolbar.isodraft'), 'ISODRAFT'],   // ORS.10 (isodraft-cmd.js)
         ['ISOPLANE', Lang::t('toolbar.isoplane'), 'ISOPLANE'],   // ORS.10
         ['MASSPROP', Lang::t('toolbar.massprop'), 'MASSPROP'],   // ORS.13 (region2d-cmd.js)
+        ['XDLIST', Lang::t('toolbar.xdlist'), 'XDL'],   // ORS2.11 (xdata-cmd.js)
+        ['XDATA', Lang::t('toolbar.xdata'), 'XDATA'],
+        ['REGAPP', Lang::t('toolbar.regapp'), 'REGAPP'],
         ['ISOLATEOBJECTS', Lang::t('toolbar.isolateobjects'), 'ISOLATE'],   // ORS.5 (objhide-cmd.js)
         ['HIDEOBJECTS', Lang::t('toolbar.hideobjects'), 'HIDEOBJECTS'],
         ['UNISOLATEOBJECTS', Lang::t('toolbar.unisolateobjects'), 'UNISOLATE'],
         ['LAYLOCKFADE', Lang::t('toolbar.laylockfade'), 'LAYLOCKFADE'],   // ORS.28 (lockedlayers-cmd.js)
+        ['LAYERSTATE', Lang::t('toolbar.layerstate'), 'LAS'],   // ORS3.8 (layerstates-cmd.js)
         ['SPLIT 2V', Lang::t('toolbar.split.2v'), 'SPLIT'],
         ['SPLIT 2H', Lang::t('toolbar.split.2h'), 'SPLIT'],
         ['SPLIT 4', Lang::t('toolbar.split.4'), 'SPLIT'],
@@ -239,7 +252,12 @@ $__more = [
         ['POINTCLOUD', Lang::t('toolbar.pointcloud'), 'PC'],
         ['LINKVIEWS', Lang::t('toolbar.linkviews'), 'LINKVIEWS'],
         ['TOUCHCROSSHAIR', Lang::t('toolbar.touchcrosshair'), 'TCX'],   // ORS.20: the offset crosshair for fingers (touch-crosshair-cmd.js)
+        ['MODELBG', Lang::t('toolbar.modelbg'), 'MBG'],   // PLAN2D.7: the model space background color (drawaids-cmd.js)
+        ['ORIGINMARK', Lang::t('toolbar.originmark'), 'OMK'],   // PLAN2D.7: a marker at the drawing's 0,0 (drawaids-cmd.js)
         ['WHOHAS', Lang::t('toolbar.whohas'), 'WHOHAS'],   // ORS.27: who has a drawing open (drawing-lock-cmd.js); here, since File has no More menu
+        ['ETRANSMIT', Lang::t('toolbar.etransmit'), 'ETRANSMIT'],   // ORS2.1: pack the drawing with what it uses into one zip (etransmit-cmd.js)
+        ['PREVIEWFILE', Lang::t('toolbar.previewfile'), 'PREVIEWFILE'],   // ORS.19 step 1: look at the pictures saved in DWG / DXF files (thumbnail-cmd.js)
+        ['GISIMPORT', Lang::t('toolbar.gisimport'), 'GISIMPORT'],   // ORS2.3: bring a shapefile or GeoJSON file in (gis-import-cmd.js)
         ['AUDIT', Lang::t('toolbar.audit'), 'AUDIT'],   // ORS.14: check and repair the drawing (audit-cmd.js); here, since File has no More menu
         ['RECOVER', Lang::t('toolbar.recover'), 'RECOVER'],   // ORS.14: open a damaged file
         ...($__3dUrl ? [['OPENIN3D', Lang::t('toolbar.open3d', ['app' => $__3dApp['name']]), 'OPENIN3D']] : []),
@@ -264,6 +282,7 @@ $__more = [
         ['WALLSPLITGAP', Lang::t('input.cmd.wall.splitgap'), 'WALLSPLITGAP', 'wallsplitgap', 'distribute-horizontal'],
         ['WALLDELSEG', Lang::t('input.cmd.wall.delsegment'), 'WALLDELSEG', 'walldelseg', 'eraser'],
         ['WALLREJOIN', Lang::t('input.cmd.wall.connect'), 'WALLREJOIN', 'walljoin', 'link'],
+        ['WALLJOIN', Lang::t('input.cmd.wall.corner'), 'WJ', 'wallcorner', 'bounding-box-circles'],   // FX.530
         ['WALLDIM', Lang::t('input.cmd.wall.editdim'), 'WALLDIM', 'walleditdim', 'arrow-left-right'],
         ['WALLSTRETCH', Lang::t('input.cmd.wall.boxstretch'), 'WALLSTRETCH', 'wallbox', 'bounding-box'],
         ['WALLHOLD', Lang::t('input.cmd.wall.alignlock'), 'WALLHOLD', 'wallalignlock', 'lock'],
@@ -277,12 +296,16 @@ $__more = [
     ],
     'Sheets' => [   // i18n-ignore (the group's key in $__tools, not shown)
         ['VPCLIP', Lang::t('toolbar.vpclip'), 'VPCLIP'],   // ORS.16 (vpclip-cmd.js)
+        ['MAKEVIEWPORT', Lang::t('toolbar.makeviewport'), 'MKVP'],   // 0.12 PLAN2D.9 (makeviewport-cmd.js)
+        ['PAGESETUP', Lang::t('toolbar.pagesetup'), 'PSETUP'],   // 0.12 ORS3.1 (pagesetup-ui.js)
+        ['PLOTSTYLES', Lang::t('toolbar.plotstyles'), 'PSTABLES'],   // 0.12 DC.14 / ORS3.2 (plotstyle-ui.js)
     ],
     'Modify' => [   // i18n-ignore (the group's key in $__tools, not shown)
         ['ARRAY', Lang::t('toolbar.array'), 'AR'],
         ['ARRAYPATH', Lang::t('toolbar.arrays.path'), 'ARRAYPATH'],   // ORS.2 (arrays-cmd.js)
         ['ARRAYEDIT', Lang::t('toolbar.arrays.edit'), 'ARRAYEDIT'],
         ['ARRAYCLOSE', Lang::t('toolbar.arrays.close'), 'ARRAYCLOSE'],
+        ['TWEEN', Lang::t('toolbar.tween'), 'TW'],   // 0.12 DC.131 (tween-cmd.js)
         ['ARRAYASSOCIATIVITY', Lang::t('toolbar.arrays.assoc'), 'ARRAYASSOCIATIVITY'],
         ['HATCHGENERATEBOUNDARY', Lang::t('toolbar.hatchgb'), 'HGB'],   // ORS.29 (hatch-extras-cmd.js)
         ['JOIN', Lang::t('toolbar.join'), 'J'],
@@ -346,6 +369,7 @@ foreach ($__more['Draw'] as $__m) {
   <h1 class="visually-hidden"><?= Lang::e('ui.h1', ['app' => $app['name']]) ?></h1>
 
   <div class="cc-tools" role="toolbar" aria-label="<?= Lang::e('ui.tools') ?>">
+    <?php $__tools = array_merge(array_flip(['File', 'Edit', 'View']), $__tools); // ORS4 menu (owner 2026-11-27): File first, then Edit and View; each group keeps its key ?>
     <?php foreach ($__tools as $__group => $__items): ?>
       <?php $__glabel = Lang::t('toolbar.group.' . strtolower($__group)); ?>
       <div class="cc-tool-group" role="group" data-tb-key="<?= e($__group) ?>" aria-label="<?= e($__glabel) ?>">
@@ -400,6 +424,9 @@ foreach ($__more['Draw'] as $__m) {
                 <button type="button" role="menuitem" data-cmd="DESELECT"><?= Lang::e('ui.select_none') ?> <kbd>Esc</kbd></button>
                 <button type="button" role="menuitem" data-cmd="QSELECT"><?= Lang::e('toolbar.qselect') ?> <kbd>QS</kbd></button><?php /* i18n-ignore: a command alias */ ?>
                 <button type="button" role="menuitem" data-cmd="SELECTSIMILAR"><?= Lang::e('toolbar.similar') ?> <kbd>SIM</kbd></button><?php /* i18n-ignore: a command alias */ ?>
+                <?php /* ORS2.8: the one-word select commands */ foreach (['SELLINE', 'SELCRV', 'SELARC', 'SELCIRCLE', 'SELPOLY', 'SELHATCH', 'SELBLOCK', 'SELPOINT', 'SELDIM', 'SELTEXT', 'SELCOLOR', 'SELLAYER', 'SELDUP', 'SELALL', 'SELNONE', 'SELINVERT', 'SELLAST', 'SELPREV'] as $__sw): ?>
+                <button type="button" role="menuitem" data-cmd="<?= $__sw ?>"><?= Lang::e('toolbar.' . strtolower($__sw)) ?> <kbd><?= $__sw ?></kbd></button>
+                <?php endforeach; ?>
                 <button type="button" role="menuitem" data-cmd="FIND"><?= Lang::e('toolbar.find') ?> <kbd>FIND</kbd></button><?php /* i18n-ignore: a command alias */ ?>
               </div>
             </details>
@@ -527,7 +554,7 @@ foreach ($__more['Draw'] as $__m) {
           <details class="cc-menu" data-layer-menu>
             <summary class="cc-linkbtn" title="<?= Lang::e('layers.tools.title') ?>"><i class="bi bi-sliders" aria-hidden="true"></i> <?= Lang::e('layers.tools') ?></summary>
             <div class="cc-menu-list" role="menu" aria-label="<?= Lang::e('layers.tools.title') ?>">
-              <?php foreach ([['LAYISO', 'layers.tools.iso'], ['LAYUNISO', 'layers.tools.uniso'], ['LAYOFF', 'layers.tools.off'], ['LAYFRZ', 'layers.tools.frz'], ['LAYMCUR', 'layers.tools.mcur'], null, ['LAYON', 'layers.tools.on'], ['LAYTHW', 'layers.tools.thw'], null, ['LAYGROUP N', 'plan2d.tools.group.new'], ['LAYGROUP S', 'plan2d.tools.group.std'], ['LAYGROUP P', 'plan2d.tools.group.prefix'], null, ['LAYMRG', 'layers.tools.mrg'], ['LAYDEL', 'layers.tools.del'], ['RENAME', 'layers.tools.ren']] as $__lt): ?>
+              <?php foreach ([['LAYISO', 'layers.tools.iso'], ['LAYUNISO', 'layers.tools.uniso'], ['LAYOFF', 'layers.tools.off'], ['LAYFRZ', 'layers.tools.frz'], ['LAYMCUR', 'layers.tools.mcur'], null, ['LAYERSTATE', 'layerstate.tools'], null, ['LAYON', 'layers.tools.on'], ['LAYTHW', 'layers.tools.thw'], null, ['LAYGROUP N', 'plan2d.tools.group.new'], ['LAYGROUP S', 'plan2d.tools.group.std'], ['LAYGROUP P', 'plan2d.tools.group.prefix'], null, ['LAYMRG', 'layers.tools.mrg'], ['LAYDEL', 'layers.tools.del'], ['RENAME', 'layers.tools.ren']] as $__lt): ?>
                 <?php if (!$__lt): ?><hr><?php continue; endif; ?>
                 <button type="button" role="menuitem" data-cmd="<?= e($__lt[0]) ?>"><?= Lang::e($__lt[1]) ?> <kbd><?= e($__lt[0]) ?></kbd></button>
               <?php endforeach; ?>
@@ -545,6 +572,14 @@ foreach ($__more['Draw'] as $__m) {
       <label class="cc-layer-groupline" hidden><span><?= Lang::e('plan2d.group.current') ?></span> <select class="cc-select" data-layer-group-pick></select></label>
       <ul class="cc-layers" data-layer-list></ul>
       <p class="cc-note"><?= Lang::e('ui.filled_dot_current_layer') ?></p>
+    </section>
+    <?php /* 0.12 PLAN2D.8: the Floors panel, docked under Layers (floors-ui.js) */ ?>
+    <section class="cc-sec" data-floors-sec>
+      <div class="cc-sec-head">
+        <h2 class="cc-h"><?= Lang::e('plan2d.floors.title') ?></h2>
+        <button type="button" class="cc-linkbtn" data-floors-add hidden title="<?= Lang::e('plan2d.floors.add.title') ?>"><i class="bi bi-plus-lg" aria-hidden="true"></i> <?= Lang::e('plan2d.floors.add') ?></button>
+      </div>
+      <div class="cc-cls-body" data-floors-body></div>
     </section>
     <section class="cc-sec" data-blocks-sec>
       <div class="cc-sec-head">
@@ -728,6 +763,8 @@ foreach ($__more['Draw'] as $__m) {
     <span class="cc-seltotals" data-seltotals hidden aria-live="polite"></span>
     <?php /* ORS.5: objects hidden for the session (objhide.js, cleanup-ui.js); a click shows them again */ ?>
     <button type="button" class="cc-toggle" data-ors-hidden hidden aria-pressed="true" title="<?= Lang::e('objhide.status.title') ?>"><i class="bi bi-eye-slash" aria-hidden="true"></i> <span data-ors-hidden-n></span></button>
+    <?php /* 0.12 PLAN2D.8: names the floor you draw on; a click brings the Floors panel to the front */ ?>
+    <button type="button" class="cc-toggle" data-floors-status hidden title="<?= Lang::e('plan2d.floors.status.title') ?>"><i class="bi bi-layers" aria-hidden="true"></i> <span data-floors-status-name></span></button>
     <div class="cc-toggles">
       <button type="button" class="cc-toggle" data-toggle="grid" aria-pressed="true" title="<?= Lang::e('ui.grid_f7') ?>"><?= Lang::e('ui.grid') ?></button>
       <button type="button" class="cc-toggle" data-toggle="gsnap" aria-pressed="false" title="<?= Lang::e('ui.gridsnap_f9') ?>"><?= Lang::e('ui.gridsnap') ?></button>

@@ -556,5 +556,22 @@
   "co.bad.out": "Hər yeni axının yeni adı olmalıdır: hərflə başlamalı, 24 simvola qədər olmalı, modeldə artıq olmamalıdır.",
   "co.bad.ports": "Hər axın üçün bir port adı yazın.",
   "co.bad.param": "Parametrləri Ad=dəyər şəklində, nöqtəli vergüllə ayıraraq yazın.",
-  "co.added": "{id} ({prog}) vahidi proses modelinə əlavə edildi: giriş {ins}, çıxış {outs}."
+  "co.added": "{id} ({prog}) vahidi proses modelinə əlavə edildi: giriş {ins}, çıxış {outs}.",
+  "live.h.trend": "Trend",
+  "live.trend.tag": "Etiket",
+  "live.trend.save": "Trendi saxla (CSV)",
+  "live.trend.none": "Hələ çəkmək üçün heç nə yoxdur. Göstəriciləri göstərin və ya cihazları oxuyun: hər oxuma trendə əlavə edir.",
+  "live.trend.caption": "{label}: {n} dəyər, {min} ilə {max} {unit} arasında.",
+  "live.trend.gap": "Xəttdə fasilələr: keyfiyyət pisdir və ya {s} s müddətindən artıq dəyər yoxdur.",
+  "live.act.fill": "Xəritəni çertyojdan doldur",
+  "live.fill.done": "Çertyojdan {n} etiket xəritəyə əlavə edildi. Hər birinə cihaz və ünvan verin.",
+  "live.fill.none": "Çertyojdakı bütün etiketlər artıq xəritədədir.",
+  "live.poll.label": "Hər",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Cihazlar hər {s} saniyədən bir oxunur. Dayandırmaq üçün qutudakı işarəni silin.",
+  "live.poll.off": "Oxuma dayandırıldı.",
+  "live.act.history": "Tarixçəni yüklə (OPC UA)",
+  "live.hist.hours": "saat geriyə",
+  "live.hist.done": "Serverdən {n} keçmiş dəyər yükləndi.",
+  "live.hist.none": "Tarixçəni yükləmək üçün CadCraft Studio-nun OPC UA bağlantısı lazımdır: brauzer səhifəsi zavod serverinə çata bilmir."
 }

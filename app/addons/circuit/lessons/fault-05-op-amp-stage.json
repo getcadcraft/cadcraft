@@ -1,0 +1,210 @@
+{
+ "format": "cadcraft-fault-exercise",
+ "version": 1,
+ "id": "f-opamp",
+ "title": "An inverting stage with the wrong gain",
+ "story": "An inverting amplifier has R1 = 10k in and R2 = 47k in feedback, with 1 V in. It should give about -4.7 V. Measure the output, the voltage at the minus input and the input current, then name the part and the kind of fault.",
+ "vars": {
+  "Vin": "1",
+  "Rin": "10k",
+  "Rf": "47k",
+  "Rfbad": "470k"
+ },
+ "circuit": {
+  "parts": [
+   {
+    "id": "V1",
+    "type": "V",
+    "at": [
+     80,
+     160
+    ],
+    "values": {
+     "dc": "$Vin"
+    }
+   },
+   {
+    "id": "R1",
+    "type": "R",
+    "at": [
+     200,
+     120
+    ],
+    "values": {
+     "value": "$Rin"
+    }
+   },
+   {
+    "id": "U1",
+    "type": "OPAMP",
+    "at": [
+     360,
+     100
+    ]
+   },
+   {
+    "id": "R2",
+    "type": "R",
+    "at": [
+     370,
+     180
+    ],
+    "values": {
+     "value": "$Rf"
+    }
+   },
+   {
+    "id": "G1",
+    "type": "GND",
+    "at": [
+     80,
+     240
+    ]
+   },
+   {
+    "id": "G2",
+    "type": "GND",
+    "at": [
+     280,
+     80
+    ]
+   }
+  ],
+  "wires": [
+   [
+    "R1.b",
+    "U1.inn"
+   ],
+   [
+    "U1.inp",
+    "G2.g"
+   ],
+   [
+    "R2.a",
+    "U1.inn"
+   ],
+   [
+    "R2.b",
+    "U1.out"
+   ],
+   [
+    "V1.p",
+    "R1.a"
+   ],
+   [
+    "V1.n",
+    "G1.g"
+   ]
+  ],
+  "names": {
+   "U1.out": "out"
+  }
+ },
+ "kinds": [
+  "open",
+  "short",
+  "value",
+  "dead"
+ ],
+ "probes": [
+  {
+   "measure": "v(out)",
+   "label": "Output voltage"
+  },
+  {
+   "measure": "i(R1)",
+   "label": "Current through R1"
+  },
+  {
+   "measure": "v(U1.inn)",
+   "label": "Voltage at the minus input"
+  }
+ ],
+ "faults": [
+  {
+   "part": "R1",
+   "kind": "open",
+   "why": "R1 is open: the input never reaches the amplifier, so no current flows in R1 and the output sits at zero.",
+   "reads": [
+    {
+     "measure": "v(out)",
+     "expect": "0",
+     "tol": {
+      "abs": 0.01
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "0",
+     "tol": {
+      "abs": 1e-9
+     }
+    }
+   ]
+  },
+  {
+   "part": "R2",
+   "kind": "short",
+   "why": "The feedback resistor is shorted: the output is tied to the minus input, which feedback holds at ground, so the output is about 0 V while the input current is still Vin / R1.",
+   "reads": [
+    {
+     "measure": "v(out)",
+     "expect": "0",
+     "tol": {
+      "abs": 0.01
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "Vin/Rin",
+     "tol": {
+      "rel": 0.02
+     }
+    }
+   ]
+  },
+  {
+   "part": "R2",
+   "kind": "value",
+   "value": "$Rfbad",
+   "why": "The feedback resistor has the wrong value (470k instead of 47k): the gain is -47 instead of -4.7.",
+   "reads": [
+    {
+     "measure": "v(out)",
+     "expect": "-Vin*Rfbad/Rin",
+     "tol": {
+      "rel": 0.01
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "Vin/Rin",
+     "tol": {
+      "rel": 0.02
+     }
+    }
+   ]
+  },
+  {
+   "part": "U1",
+   "kind": "dead",
+   "why": "The op-amp has stopped amplifying: the output stays at zero, and with no feedback action the minus input is no longer held at ground, so it sits at the divider value between R1 and R2.",
+   "reads": [
+    {
+     "measure": "v(out)",
+     "expect": "0",
+     "tol": {
+      "abs": 0.01
+     }
+    },
+    {
+     "measure": "v(U1.inn)",
+     "expect": "Vin*Rf/(Rin+Rf)",
+     "tol": {
+      "rel": 0.02
+     }
+    }
+   ]
+  }
+ ]
+}

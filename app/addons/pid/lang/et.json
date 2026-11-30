@@ -556,5 +556,22 @@
   "co.bad.out": "Iga uue voolu nimi peab olema uus: algama tähega, olema kuni 24 märki pikk ja mudelis veel kasutamata.",
   "co.bad.ports": "Anna iga voolu kohta üks pordinimi.",
   "co.bad.param": "Kirjuta parameetrid kujul Nimi=väärtus, eraldatud semikoolonitega.",
-  "co.added": "Seade {id} ({prog}) lisati protsessimudelisse: sisse {ins}, välja {outs}."
+  "co.added": "Seade {id} ({prog}) lisati protsessimudelisse: sisse {ins}, välja {outs}.",
+  "live.h.trend": "Trend",
+  "live.trend.tag": "Silt",
+  "live.trend.save": "Salvesta trend (CSV)",
+  "live.trend.none": "Joonistamiseks pole veel midagi. Kuva näidud või loe seadmeid: iga lugemine lisab trendile.",
+  "live.trend.caption": "{label}: {n} väärtust, vahemikus {min} kuni {max} {unit}.",
+  "live.trend.gap": "Katkestused joonel: halb kvaliteet või väärtus puudub rohkem kui {s} s.",
+  "live.act.fill": "Täida kaart joonisest",
+  "live.fill.done": "{n} silti joonisest lisati kaardile. Määra igaühele seade ja aadress.",
+  "live.fill.none": "Kõik joonise sildid on kaardil juba olemas.",
+  "live.poll.label": "Loe seadmeid iga",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Loen seadmeid iga {s} s järel. Lõpetamiseks eemalda linnuke.",
+  "live.poll.off": "Lugemine peatatud.",
+  "live.act.history": "Laadi ajalugu (OPC UA)",
+  "live.hist.hours": "tundi tagasi",
+  "live.hist.done": "Serverist laaditi {n} varasemat väärtust.",
+  "live.hist.none": "Ajaloo laadimiseks on vaja CadCraft Studio OPC UA ühendust: brauserileht ei pääse taimeserverini."
 }

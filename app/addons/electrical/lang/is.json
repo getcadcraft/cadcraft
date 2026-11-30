@@ -410,5 +410,16 @@
   "pv.bad.empty": "Þessi PV-einlínumynd hefur enga hluti.",
   "pv.title": "PV-einlínumynd",
   "pv.note": "Dæmi um stuðla og vírtöflur, stillt í BimCraft af þeim sem gerði þetta. Ekki yfirlýsing um samræmi: athugaðu hjá löggiltum verkfræðingi og gildandi reglum.",
-  "pv.done": "PV-einlínumynd sett inn á nýtt blað: {n} hlutar, {w} vírar. Keyrðu ELTAG til að númera þá hluti sem þú vilt númera."
+  "pv.done": "PV-einlínumynd sett inn á nýtt blað: {n} hlutar, {w} vírar. Keyrðu ELTAG til að númera þá hluti sem þú vilt númera.",
+  "cmd.eloneline.help": "Einlínumynd úr rafrásarmyndinni: hvert aflgjafatæki einu sinni, samsíða leiðarar sem ein lína með fjölda sínum, á nýju blaði (ELOL)",
+  "ui.oneline": "Einlínumynd",
+  "oneline.title": "Einlínumynd",
+  "oneline.note": "Gerð úr rafrásarmyndinni; hún fylgir ekki síðari breytingum. Teiknihjálp, ekki samþykki: ábyrgur verkfræðingur yfirfer hana.",
+  "oneline.supply": "Aflgjafi",
+  "oneline.control": "Stýring",
+  "oneline.none": "Rafrásarmyndin hefur engin aflgjafatæki enn (rofa, öryggi, aðalsnertur, mótora, spenna), svo ekkert er til í einlínumynd.",
+  "oneline.done": "Einlínumynd á blaði {sheet}: {devices} tæki, {links} leiðslur, {buses} samstangir, {supplies} innkomandi aflgjafar.",
+  "export.exchange": "Töflur, rásir, kaplar og álag (rafmagnsskiptaskrá, JSON)",
+  "exchange.none": "Teikningin hefur enga dreifitöflu enn (ELINSTALL, Töflur), svo ekkert er til í skiptaskrá.",
+  "exchange.applied": "{n} rásir uppfærðar úr skiptaskránni ({unknown} rásir í henni eru ekki í þessari teikningu)."
 }

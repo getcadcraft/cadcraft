@@ -2,7 +2,7 @@
 title: Novidades da 0.9 (anteriores)
 summary: Tramas que seguen o seu contorno, grupos de capas, plantas apiladas, muros intelixentes 2D con portas e xanelas, estilos de texto e un editor de texto con formato, unha liña de comandos flotante, enganche á cuadrícula, dez xeitos de debuxar un arco e o panel de Documentos.
 keywords: novidades 0.9, versión anterior, novidades, 0.9, notas de versión, rexistro de cambios, trama, trama asociativa, hatchedit, ficheiro pat, ficheiro de patróns, grupos de capas, laygroup, plantas, plantas apiladas, floorlayers, muros intelixentes, muro, porta, xanela, ferramentas de muro, estilo de texto, estilo, editor mtext, texto de parágrafo, formato, liña de comandos flotante, liña de comandos, área superior, compacta, enganche á cuadrícula, grid snap, f9, arco, panel de documentos, sacar, perfís de aceiro do Reino Unido, draw.io, texto tailandés, dxf r12, novidades, changelog, cambios, 0.8, 0.8.1, versión, novas funcións, autocompletar, fantasma, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, debuxo sen vista, lector de pantalla, límites, rumbos, aunits, shx, diagrama, ole, historial, comparar, en palabras, propiedades, pés e polgadas, estirar, idiomas, dispositivos de entrada, problemas, en directo, asistentes
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Isto é o que cambiou en CadCraft 0.9, en comparación coa 0.8.1. CadCraft é a aplicación de debuxo 2D e 3D de CadCraft Studio 0.9 e das súas oito aplicacións. A 0.9 completa o debuxo en planta, engade estilos de texto e un editor de texto real, e dálle máis espazo na pantalla.

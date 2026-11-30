@@ -24,9 +24,11 @@ import { installTrust, bundledOnly, NO_PACKAGES } from './trust.js';
 import { meshDef, softenEdges } from '../m3d/model.js';
 import { translation } from '../m3d/vec.js';
 import { t } from '../i18n.js';
+import { makeToolHub, makeToolsApi } from './tool-hub.js';   // 1.6 (AC.23): assistant tools from add-ons, one implementation with BimCraft (canonical public_html/assets/js/addons-tool-hub.js)
 import { defaults as currentDefaults, setDefaults, defaultsChanged } from '../defaults-hook.js';   // 0.10 DP.1
 
-export const CADCRAFT_API_VERSION = '1.5';   // 1.5 (0.10 DP.1, bk-defaults-10): api.defaults.provide / changed (defaults-hook.js: what a new drawing starts with); 1.3 (0.8): api.problems (ADDONS-SPEC §5.3); 1.4 (0.8 REG.1 step 4): api.rules, api.model, api.ui.panelTab (addons.js)
+export const GRANTS_KEY = 'cadcraft.addonToolGrants';
+export const CADCRAFT_API_VERSION = '1.6';   // 1.6 (AC.23): api.tools.add / granted, assistant tools behind a grant the person gives per add-on (ADDONS-SPEC § 11); 1.5 (0.10 DP.1, bk-defaults-10): api.defaults.provide / changed (defaults-hook.js: what a new drawing starts with); 1.3 (0.8): api.problems (ADDONS-SPEC §5.3); 1.4 (0.8 REG.1 step 4): api.rules, api.model, api.ui.panelTab (addons.js)
 
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const hasDom = () => typeof document !== 'undefined';
@@ -230,7 +232,7 @@ export function makeCadcraftApi(base, addon, ctx) {
   /** 1.5 (0.10 DP.1): the person's defaults for new drawings (defaults-hook.js); one add-on at a time, removed when it is switched off. */
   const defaultsApi = {
     provide(provider) {
-      if (!provider || typeof provider !== 'object' || typeof provider.get !== 'function') throw new Error('defaults.provide: (provider with get(id, ctx))');
+      if (!provider || typeof provider !== 'object' || typeof provider.get !== 'function') throw new Error('defaults.provide: (provider with get(id, ctx))');   // i18n-ignore (developer assertion for add-on code)
       setDefaults(provider);
       const off = () => { if (currentDefaults() === provider) setDefaults(null); };
       track(off);
@@ -242,6 +244,7 @@ export function makeCadcraftApi(base, addon, ctx) {
   return {
     ...shared,
     defaults: defaultsApi,
+    tools: makeToolsApi({ id: addon.id, toolHub: ctx.toolHub || makeToolHub({ grantsKey: GRANTS_KEY }), track }),
     ui,
     commands,
     toolbar,
@@ -344,8 +347,12 @@ export async function startAddons(ctx) {
   if (!ctx.verify) installTrust(AddonLoader);   // installed packages load only with getcadcraft.com's signature (A.8)
   else AddonLoader.verify = ctx.verify;          // tests
   const loader = new AddonLoader(opts);
+  // 1.6 (AC.23): add-on assistant tools reach host.control (ctx.control) only with the person's grant for that add-on and version (Settings › Add-ons)
+  const grantStorage = ctx.grantStorage !== undefined ? ctx.grantStorage : (() => { try { return globalThis.localStorage || null; } catch { return null; } })();
+  full.toolHub = makeToolHub({ control: ctx.control || null, storage: grantStorage, grantsKey: GRANTS_KEY, info: (aid) => { const e = loader.list().find((x) => x.id === aid && (x.state === 'active' || x.state === 'ready')); return e ? { name: e.name, version: e.version, signed: e.reason !== 'unsigned-dev' } : null; } });
   const api = {
-    ...hostApi(registry),   // rules(), onRules(), setModelHost(), modelChanged() (add-on API 1.4)
+    ...hostApi(registry),
+    toolHub: full.toolHub,   // Settings › Add-ons lists, grants and revokes add-on assistant tools through it   // rules(), onRules(), setModelHost(), modelChanged() (add-on API 1.4)
     loader,
     kinds,
     list: () => loader.list(),
@@ -368,6 +375,8 @@ export async function startAddons(ctx) {
   api.setModelHost({ current: () => ({ name: String(ctx.doc.meta?.name || 'Drawing1') }), read: (fn) => fn(ctx.doc) });
   if (typeof ctx.doc.on === 'function') ctx.doc.on((kind) => api.modelChanged(kind));
   if (typeof window !== 'undefined' && !ctx.noGlobal) window.ccAddons = api;
+  loader.on(() => full.toolHub.refresh());   // a granted add-on's tools once it is active (its tools.add ran while it was still starting), and gone when it is switched off
   await loader.start();
+  full.toolHub.refresh();
   return api;
 }

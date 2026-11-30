@@ -1,0 +1,59 @@
+{
+ "cases": [
+  {
+   "id": "fb-foa",
+   "name": "Link budget against a published worked link",
+   "result": "A 0.2 km multimode link with three connectors and one splice at typical figures loses 1.8 dB and has 6.2 dB of margin on a 8 dB budget; at the standard's highest figures 3.25 dB and 4.75 dB, as the Fiber Optic Association's example (bin/test-fiber.mjs)"
+  },
+  {
+   "id": "fb-long",
+   "name": "Long single-mode link",
+   "result": "20.5 km with two connectors and four splices needs 12.39 dB normal and 16.05 dB worst case, inside a 17 dB budget with a 3 dB margin, as the published example; the same link at 0.22 dB per kilometer needs 9.11 dB (bin/test-fiber.mjs)"
+  },
+  {
+   "id": "fb-pon",
+   "name": "Passive optical network classes",
+   "result": "Class B+ of G.984.2: 20 km, a 1:32 splitter and four connectors lose 27.5 dB against a budget of 28 dB; a bare 1 km link overdrives the receiver and needs a 13 dB attenuator; a link under the class's lowest loss is told how far short it is; a 1:64 splitter fails (bin/test-fiber.mjs)"
+  },
+  {
+   "id": "fb-splitter",
+   "name": "Splitter loss",
+   "result": "An ideal 1:2 splitter is 3.01 dB and a 1:32 is 15.05 dB; every table row brackets the ideal split; your own figure for a splitter wins over the table (bin/test-fiber.mjs)"
+  },
+  {
+   "id": "fb-numbering",
+   "name": "Fiber numbering and colors",
+   "result": "In a feeder of 4 tubes of 12 fibers, fiber 1 is tube 1 fiber 1 blue, fiber 12 is aqua and fiber 13 is tube 2 fiber 1, tube orange; fibers outside the cable have no color (bin/test-fiber.mjs). Colors not checked against TIA-598"
+  },
+  {
+   "id": "fb-splice",
+   "name": "Splicing and tracing",
+   "result": "Straight through splices fibers 13 to 36 of a feeder onto 1 to 24 of a distribution cable, twelve to a tray; a drop fiber is followed through two closures to feeder fiber 17 with a length of 2150 m, one fusion and one mechanical splice; a ring is reported as a loop (bin/test-fiber.mjs)"
+  },
+  {
+   "id": "fb-problems",
+   "name": "Plan problems",
+   "result": "A fiber spliced twice in a closure, a fiber outside its cable, an unknown cable and a splice of a fiber to itself are each reported (bin/test-fiber.mjs)"
+  },
+  {
+   "id": "fb-files",
+   "name": "Saved file and reports",
+   "result": "A saved plan opens as the same plan, cleaned the same way twice; a file that is not ours or is newer than this reader is refused; the CSV has every splice with colors and no cell a spreadsheet would run (bin/test-fiber.mjs)"
+  },
+  {
+   "id": "fb-geo",
+   "name": "Distances on the map",
+   "result": "Flinders Peak to Buninyong is 54 972.271 m (Vincenty's published inverse example); one degree of longitude on the equator is 111 319.4908 m; along a meridian Vincenty equals the integral of the meridian radius of curvature to 0.1 mm (bin/test-fiber-inventory.mjs)"
+  },
+  {
+   "id": "fb-inventory",
+   "name": "Network inventory and homes",
+   "result": "Cable lengths along a meridian equal the meridian arc; a home reached through backbone, feeder, a 1:32 splitter cabinet, a closure and a drop loses 0.4 dB/km x km + 0.3 + 2 x 0.5 + 17.5 dB, inside class B+ with a 1 dB margin and outside class A; a home with no cable is unreached; recorded lengths 10 % off and fibers used twice are reported; GeoJSON and file round trips (bin/test-fiber-inventory.mjs)"
+  },
+  {
+   "id": "fb-browser",
+   "name": "In a real browser",
+   "result": "In CadCraft the tab opens, the example calculates, the numbers on the page are read and a closure's plan is drawn and removed with undo (tools/panels/browser.mjs)"
+  }
+ ]
+}

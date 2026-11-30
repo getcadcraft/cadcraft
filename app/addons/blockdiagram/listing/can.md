@@ -1,0 +1,19 @@
+- Draw a diagram from 25 kinds of block, wire them on a canvas, and save or open it as a file. Block diagram tab, Diagram. {#bd-diagram}
+- Run it in continuous time with a fixed-step or an adaptive method and read every scope. Diagram, Run. {#bd-continuous}
+- Run discrete blocks at their own sample times, alone or together with continuous blocks. Diagram, Run. {#bd-discrete}
+- Get told about an algebraic loop, an unconnected input or a sample time that does not fit, with the block named. Diagram. {#bd-problems}
+- Study a transfer function: poles, zeros, Bode plot, Nyquist plot, gain and phase margins. Control design. {#bd-margins}
+- Plot a root locus with its breakaway points and the gain where it leaves the stable region. Control design, Root locus. {#bd-rlocus}
+- Tune a PID controller by the Ziegler-Nichols rules or the SIMC rule, and build the loop as a diagram. Control design, PID tuning. {#bd-pid}
+- Place closed-loop poles with state feedback. Control design, Pole placement. {#bd-place}
+- Convert a continuous transfer function to discrete time. Control design, Continuous to discrete. {#bd-c2d}
+- See the amplitude spectrum of a signal with a choice of windows. Signals and filters. {#bd-spectrum}
+- Design a windowed FIR filter, or a Butterworth or Chebyshev IIR filter, and add it to the diagram. Signals and filters, Filter design. {#bd-fir}
+- Make C99 code from a discrete diagram, with a check program. C code, Make the C code. {#bd-ccode}
+- Draw the diagram in the open CadCraft drawing. Diagram, Draw the diagram in the drawing. {#bd-cad}
+- Draw a state machine in tables, see it drawn with states inside states, run it step by step and watch the active state light up. State machine. {#bd-chart}
+- Make C code from a state machine, with a test program that replays your steps and compares the state and every variable. State machine, Make C code. {#bd-chartcode}
+- Find a fixed-point format for every signal from the range its values can have, and see the largest difference from the double-precision run. Fixed-point code, Find the formats. {#bd-fixed}
+- Make integer C code with no floating point, and a test program that checks every output integer against the page's bit-exact run. Fixed-point code, Make fixed-point C code. {#bd-fixedcode}
+- Check the generated code against nine code rules of our own: no heap, no goto, braces, a default in every switch, fixed-size types, no float equality, one return, no recursion, no unset variables. State machine and Fixed-point code. {#bd-coderules}
+- Build and run the generated code on your computer through Studio and compare its printed numbers with the simulation; save a microcontroller skeleton. Run on a target. {#bd-target}

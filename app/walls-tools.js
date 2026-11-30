@@ -14,6 +14,7 @@
  *   WALLSPLIT (WS)   like BREAK at a point (Gap, Free ends, Crossing wall)      WALLDELSEG   like BREAK between two points
  *   WALLSPLITGAP     the same split, asking the gap first
  *   WALLREJOIN       two parts of one wall make one again
+ *   WALLJOIN (WJ)    two walls run to where their lines meet: a corner, or a T (FX.530)
  *   WALLDIM          type a dimension's value: the wall at its far end moves square, the other end holds
  *   WALLOFFSET       like OFFSET (Copy)    WALLSTRETCH   like STRETCH with a window
  *   WALLHOLD / WALLHOLDDIM / WALLGRID / WALLUNHOLD / WALLHOLDS   the Hold block (align and lock, lock a distance, lock to a grid line)
@@ -21,7 +22,7 @@
  *   WALLJOINSTYLE    click a corner: mitre, butt, square off; Through switches which wall runs through (WT.5)
  */
 import { t } from './i18n.js';
-import { commandRegistry } from './commands.js';
+import { commandRegistry, lookup } from './commands.js';
 import { isWall, model, canonical, withWallData, wallOutline } from './plan2d/walls.js';
 import { sizes, NEW_BLOCK, editableWalls, solvedChange } from './walls-cmd.js';
 import { unitsToMm, squareRows, squareMove } from './walls-joins.js';
@@ -35,6 +36,7 @@ import * as M from './walls/modify.js';
 import { distanceTo } from './walls/hold.js';
 import { cornerEnds, nextStyle } from './walls/joinstyle.js';
 import { wallsAtPoint, crossingWall } from './walls-snap.js';   // 0.10.1 (#1973)
+import { DSRC } from './dims-assoc.js';
 
 const opt = (key, label) => ({ key, label, en: label });
 const def = commandRegistry.add;
@@ -104,7 +106,8 @@ function cloneWall(e, w, a, b, ops, jo) {
 
 def('WALLRECT', ['WR'], async (c) => {
   const S = sizes(c), k = unitsToMm(c.doc);
-  const a = await c.point(t('cmd.area.first'));
+  const a = await c.point(t('cmd.area.first'), { options: [{ key: '3P', label: t('sfill.opt.rect3'), en: '3Point' }] });   // PLAN2D.7: 3Point = WALLROT (first side, then the width)
+  if (a.option === '3P') return lookup('WALLROT').fn(c);
   c.preview((cur) => previewPath(c, D.rectangle(P(a, k), P(cur, k)), S, k));
   const b = await c.point(t('cmd.rectang.specify_other_corner_point'), { base: a });
   c.preview(null);
@@ -284,6 +287,39 @@ def('WALLREJOIN', [], async (c) => {
   });
 }, { help: () => t('plan2d.tool.rejoin.help') });
 
+// FX.530 (Imtaar 2026-11-24: "I drew two walls. I want to join them … with Grips and Tracking. Is there any command?"): WALLJOIN, FILLET with
+// radius 0 for walls. Click two walls on the parts to keep: both run to where their centre lines meet (corner), or one ends on the other's centre
+// line when the meeting point is well inside it (T). The join hook then makes the corner as for any two walls that meet; a "Disallow join"
+// on a moved end is taken off. Doors and windows keep their place in the drawing; a change that would push one off a wall is refused.
+def('WALLJOIN', ['WJ'], async (c) => {
+  const k = unitsToMm(c.doc);
+  for (;;) {
+    const p1 = await pickWall(c, t('plan2d.tool.join.first'));
+    if (!p1) return;
+    const p2 = await pickWall(c, t('plan2d.tool.join.second'));
+    if (!p2) return;
+    if (p1.e.id === p2.e.id) { c.print(t('plan2d.tool.join.same')); continue; }
+    const W1 = libWall(p1.w, k), W2 = libWall(p2.w, k);
+    W1.guid = 'w1'; W2.guid = 'w2';
+    const j = guard(c, () => M.cornerJoin(W1, W2, p1.point ? P(p1.point, k) : null, p2.point ? P(p2.point, k) : null));
+    if (!j) continue;
+    const byG = { w1: p1, w2: p2 }, writes = [];
+    let blocked = false;
+    for (const m of j.moved) {
+      const h = byG[m.guid], pl = j.plan.get(m.guid);
+      const a = U(pl.a, k), b = U(pl.b, k), L = Math.hypot(b.x - a.x, b.y - a.y), shift = m.shift / k;
+      const ops = h.w.ops.map((o) => ({ ...o, at: o.at - shift }));
+      if (ops.some((o) => o.at - o.w / 2 < -1e-9 || o.at + o.w / 2 > L + 1e-9)) { blocked = true; break; }
+      const jo = (h.w.jo || '').replace(m.end, '');
+      writes.push(() => c.doc.update(h.e.id, canonical(h.e, { ...h.w, a, b, ops, jo })));
+    }
+    if (blocked) { c.print(t('plan2d.tool.join.opening')); continue; }
+    solvedChange(c.doc, 'WALLJOIN', () => { for (const w of writes) w(); });
+    c.print(t(j.kind === 'T' ? 'plan2d.tool.join.tee' : 'plan2d.tool.join.corner'));
+    return;
+  }
+}, { help: () => t('plan2d.tool.join.help') });
+
 // ---------------------------------------------------------------------------- WT.3 set and modify
 
 /** Apply a plan (Map guid → { a, b } in mm) to the drawing's walls, one undo step. → how many walls moved. */
@@ -302,6 +338,45 @@ function applyPlan(c, plan, k, label) {
   return n;
 }
 
+/**
+ * FX (suggestion #2322, Imtaar 2026-11-29: "Doors and windows … can be moved with grip but not precisely. I want that doors and windows could be
+ * moved with Edit by dimension"): a dimension end on a door or window of a wall that runs along the dimension. The end counts when it lies at
+ * one of the opening's jambs or its centre (along the wall) and no farther from the wall's centre line than half the wall plus the opening's
+ * width, so a point snapped on the open door leaf counts too. → { e, w, i, s } (the opening's index and the station matched: -1 start jamb,
+ * 0 centre, 1 end jamb) or null; the nearest wall wins.
+ */
+export function openingAtDimEnd(walls, p, dir, reach) {
+  let best = null, bd = Infinity;
+  for (const h of walls) {
+    const w = h.w;
+    if (!w || !w.ops?.length) continue;
+    const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    if (L < 1e-12) continue;
+    const u = { x: (w.b.x - w.a.x) / L, y: (w.b.y - w.a.y) / L };
+    if (Math.abs(u.x * dir.x + u.y * dir.y) < 1 - 1e-6) continue;   // only a wall running along the dimension: its openings slide along it
+    const q = { x: p.x - w.a.x, y: p.y - w.a.y }, st = q.x * u.x + q.y * u.y, off = Math.abs(-q.x * u.y + q.y * u.x);
+    w.ops.forEach((o, i) => {
+      if (off > w.t / 2 + o.w + reach) return;
+      for (const s of [-1, 0, 1]) {
+        const dd = Math.abs(st - (o.at + s * o.w / 2));
+        if (dd <= reach && off < bd) { bd = off; best = { e: h.e, w, i, s }; }
+      }
+    });
+  }
+  return best;
+}
+
+/** Slide one opening along its wall so the dimension end on it moves `shift` (drawing units) along `dir`. → the new ops, or a refusal key. */
+export function slideOpening(w, i, dir, shift) {
+  const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1, u = { x: (w.b.x - w.a.x) / L, y: (w.b.y - w.a.y) / L };
+  const o = w.ops[i], at = o.at + shift * (u.x * dir.x + u.y * dir.y);
+  if (at - o.w / 2 < -1e-9 || at + o.w / 2 > L + 1e-9) return 'plan2d.tool.dim.opoff';
+  for (let n = 0; n < w.ops.length; n++) if (n !== i && Math.abs(w.ops[n].at - at) < (w.ops[n].w + o.w) / 2 - 1e-9) return 'plan2d.tool.dim.opover';
+  const ops = w.ops.slice();
+  ops[i] = { ...o, at };
+  return ops;
+}
+
 def('WALLDIM', [], async (c) => {
   const k = unitsToMm(c.doc);
   const pick = await c.entity(t('plan2d.tool.dim.pick'));
@@ -315,7 +390,36 @@ def('WALLDIM', [], async (c) => {
   // running along it), and for the first end a different wall from the second
   const reach = 1e-9 + 1 / k, all = editableWalls(c.doc).map((x) => ({ e: x, w: model(x) }));
   const at = (p, skip = null) => { const hit = crossingWall(wallsAtPoint(all.map((x) => x.w), p, reach), e, skip); return hit ? all.find((x) => x.w.id === hit.w.id) : null; };
-  const w2 = at(d.p2) || wallAt(c, d.p2, reach), w1 = (w2 && at(d.p1, w2.w.id)) || wallAt(c, d.p1, reach);
+  // #2322: an end on a door or window (and no wall crossing the dimension there) moves that opening along its wall instead
+  const c2 = at(d.p2), o2 = c2 ? null : openingAtDimEnd(all, d.p2, e, reach);
+  const c1 = at(d.p1, c2 ? c2.w.id : null), o1 = c1 ? null : openingAtDimEnd(all, d.p1, e, reach);
+  if (o1 || o2) {
+    const far = !!o2;   // the far end's opening moves when there is one, as a wall at the far end would; else the first end's
+    const op = far ? o2 : o1, other = far ? (c1 || o1 || wallAt(c, d.p1, reach)) : (c2 || wallAt(c, d.p2, reach));
+    if (!other) { c.print(t('plan2d.tool.dim.walls')); return; }
+    if (o1 && o2 && o1.e.id === o2.e.id && o1.i === o2.i) { c.print(t('plan2d.tool.dim.sameop')); return; }   // its own width: not a move
+    const typed = await c.distance(t('plan2d.tool.dim.value', { v: c.engine?.fmtDistance ? c.engine.fmtDistance(value) : Math.round(value * 1e4) / 1e4 }), { default: value });
+    if (!(typed > 0)) return;
+    const dir = { x: e.x * sgn * (far ? 1 : -1), y: e.y * sgn * (far ? 1 : -1) }, shift = typed - value;   // away from the end that holds
+    const ops = slideOpening(op.w, op.i, dir, shift);
+    if (typeof ops === 'string') { c.print(t(ops)); return; }
+    const key = far ? 'p2' : 'p1', was = d[key];
+    solvedChange(c.doc, 'WALLDIM', () => {
+      c.doc.update(op.e.id, canonical(op.e, { ...op.w, ops }));
+      // the dimension's end goes with the opening, so it reads the value typed. A tie to the opening's own wall (its centre line, which
+      // did not move) would pull the point back, so that tie ends; a tie to anything else is left to its tie.
+      const now = c.doc.get(d.id), tie = now?.assoc?.[key], tok = op.e.xd?.[DSRC]?.[0]?.[1];
+      const ownTie = !!tie && tok !== undefined && String(tie.t) === String(tok);
+      if (now && (!tie || ownTie) && Math.hypot(now[key].x - was.x, now[key].y - was.y) < 1e-9) {
+        const next = { ...now, [key]: { x: was.x + dir.x * shift, y: was.y + dir.y * shift } };
+        if (ownTie) { const a = { ...now.assoc }; delete a[key]; if (Object.keys(a).length) next.assoc = a; else delete next.assoc; }
+        delete next.block;
+        c.doc.update(d.id, next);
+      }
+    });
+    return;
+  }
+  const w2 = c2 || wallAt(c, d.p2, reach), w1 = (w2 && at(d.p1, w2.w.id)) || wallAt(c, d.p1, reach);
   if (!w1 || !w2 || w1.w.id === w2.w.id) { c.print(t('plan2d.tool.dim.walls')); return; }
   const typed = await c.distance(t('plan2d.tool.dim.value', { v: c.engine?.fmtDistance ? c.engine.fmtDistance(value) : Math.round(value * 1e4) / 1e4 }), { default: value });
   if (!(typed > 0)) return;

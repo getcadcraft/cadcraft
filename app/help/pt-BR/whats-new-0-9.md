@@ -2,7 +2,7 @@
 title: Novidades da versão 0.9 (anteriores)
 summary: Hachuras que seguem seu contorno, grupos de camadas, pavimentos empilhados, paredes inteligentes 2D com portas e janelas, estilos de texto e um editor de texto formatado, uma linha de comando flutuante, snap de grade, dez formas de desenhar um arco e o painel Documentos.
 keywords: novidades 0.9, versão anterior, novidades, 0.9, notas de versão, registro de alterações, hachura, hachura associativa, hatchedit, arquivo pat, arquivo de padrão, grupos de camadas, laygroup, pavimentos, pavimentos empilhados, floorlayers, paredes inteligentes, parede, porta, janela, ferramentas de parede, estilo de texto, estilo, editor mtext, texto de parágrafo, formatação, linha de comando flutuante, linha de comando, área superior, compacto, snap à grade, snap de grade, f9, arco, painel documentos, check-out, tamanhos de aço do Reino Unido, draw.io, texto tailandês, dxf r12, novidades, notas de versão, mudanças, 0.8, 0.8.1, versão, novos recursos, autocompletar, fantasma, tab, sketchfix, photosketch, autosheet, detalhes, gridmove, autodim, etiquetas, redline, mesclar, git, fossil, access, desenhar sem enxergar, leitor de tela, limites, rumos, aunits, shx, diagrama, ole, histórico, comparar, em palavras, propriedades, pés e polegadas, esticar, idiomas, dispositivos de entrada, problemas, live, assistentes
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Isto é o que mudou no CadCraft 0.9, em comparação com a 0.8.1. O CadCraft é o aplicativo de desenho 2D e 3D do CadCraft Studio 0.9 e de seus oito aplicativos. A 0.9 completa o desenho de plantas, adiciona estilos de texto e um editor de texto de verdade, e dá mais espaço na tela.

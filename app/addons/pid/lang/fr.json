@@ -556,5 +556,22 @@
   "co.bad.out": "Chaque nouveau courant doit avoir un nouveau nom : il doit commencer par une lettre, comporter 24 caractères au maximum et ne pas déjà exister dans le modèle.",
   "co.bad.ports": "Donnez un nom de port pour chaque courant.",
   "co.bad.param": "Écrivez les paramètres sous la forme Nom=valeur, séparés par des points-virgules.",
-  "co.added": "Unité {id} ({prog}) ajoutée au modèle de procédé : entrées {ins}, sorties {outs}."
+  "co.added": "Unité {id} ({prog}) ajoutée au modèle de procédé : entrées {ins}, sorties {outs}.",
+  "live.h.trend": "Tendance",
+  "live.trend.tag": "Repère",
+  "live.trend.save": "Enregistrer la tendance (CSV)",
+  "live.trend.none": "Rien à tracer pour l'instant. Affichez des valeurs ou lisez les appareils : chaque lecture s'ajoute à la tendance.",
+  "live.trend.caption": "{label} : {n} valeurs, de {min} à {max} {unit}.",
+  "live.trend.gap": "Ruptures dans la courbe : mauvaise qualité, ou aucune valeur depuis plus de {s} s.",
+  "live.act.fill": "Remplir la carte à partir du dessin",
+  "live.fill.done": "{n} repères du dessin ajoutés à la carte. Attribuez à chacun un appareil et une adresse.",
+  "live.fill.none": "Tous les repères du dessin sont déjà sur la carte.",
+  "live.poll.label": "Continuer la lecture toutes les",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Lecture des appareils toutes les {s} s. Décochez pour arrêter.",
+  "live.poll.off": "Lecture arrêtée.",
+  "live.act.history": "Charger l'historique (OPC UA)",
+  "live.hist.hours": "heures en arrière",
+  "live.hist.done": "{n} valeurs passées chargées depuis le serveur.",
+  "live.hist.none": "Charger l'historique nécessite la connexion OPC UA de CadCraft Studio : une page du navigateur ne peut pas atteindre un serveur d'usine."
 }

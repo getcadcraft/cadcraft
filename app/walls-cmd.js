@@ -21,14 +21,16 @@ import { addSection } from './propdefs.js';
 import { Doc, NAME_HOOKS } from './doc.js';
 import { gripHooks } from './geom.js';
 import { mmPerDrawingUnit } from './units.js';
+import { wallLengthLabel } from './plan2d-aids-cmd.js';   // PLAN2D.7
 import { floorOf } from './floors.js';
 import { unitsToMm, adoptJoins, dedupeGuids, giveGuids, pruneJoins, refreshJoins, joinedPredicate, joinedOf, solveChanges, mirrorStyles } from './walls-joins.js';
 import { JOIN_STYLES } from './walls/joinstyle.js';
 import { enforce, followGrids, hasHolds } from './walls-hold.js';
 import {
   isWall, wallData, model, canonical, geometry, followMoves, snapEnd, offsetChain, placeAt, fits, wallBox, boxesTouch, withWallData, wallGrips, wallGripMove, wallGripAct,
-  wallOutline, DOOR_STYLES, WINDOW_STYLES,
+  wallOutline, holdOpenings, DOOR_STYLES, WINDOW_STYLES,
 } from './plan2d/walls.js';
+import { installOpenings, openingSel, openingsStay, openingsSummary } from './plan2d-open.js';   // 0.12 PLAN2D.5: doors and windows on their own
 
 export const NEW_BLOCK = '*WALLNEW';
 const opt = (key, label) => ({ key, label, en: label });
@@ -49,8 +51,8 @@ function blockEntities(g, origin, fill, t0) {
     for (let i = 0; i + 1 < f.length; i += 2) loop.push(X(f[i]), Y(f[i + 1]));
     out.push(fill === 'solid' ? { ...base, type: 'hatch', solid: true, loops: [loop] } : { ...base, type: 'hatch', solid: false, pattern: fill, pscale: Math.max(t0 / 25, 1e-6), pangle: 0, loops: [loop] });
   }
-  for (const l of g.lines) out.push({ ...base, type: 'line', x1: X(l.x1), y1: Y(l.y1), x2: X(l.x2), y2: Y(l.y2) });
-  for (const a of g.arcs) out.push({ ...base, type: 'arc', cx: X(a.cx), cy: Y(a.cy), r: a.r, a0: a.a0, a1: a.a1 });
+  for (const l of g.lines) out.push({ ...base, type: 'line', x1: X(l.x1), y1: Y(l.y1), x2: X(l.x2), y2: Y(l.y2), ...(l.dash ? { lt: 'DASHED' } : {}) });   // 0.12 PLAN2D.5: dashed = the standard DASHED linetype
+  for (const a of g.arcs) out.push({ ...base, type: 'arc', cx: X(a.cx), cy: Y(a.cy), r: a.r, a0: a.a0, a1: a.a1, ...(a.dash ? { lt: 'DASHED' } : {}) });
   return out;
 }
 
@@ -103,6 +105,7 @@ function syncWalls(doc, map, recs) {
   const cur = new Map(), floorId = new Map(), pre = new Map();
   for (const e of map.values()) if (isWall(e)) { const w = model(e); if (w) { cur.set(e.id, w); floorId.set(e.id, fl(e)); } }
   for (const [id, before] of recs) if (before && isWall(before)) { const w0 = model(before); if (w0) pre.set(id, w0); }
+  const snap = new Map([...cur].map(([id, w]) => [id, { a: w.a, b: w.b, t: w.t, ops: w.ops }]));   // 0.12 PLAN2D.5: where each wall was before this step
   const sameFloor = (id) => [...cur.values()].filter((w) => floorId.get(w.id) === floorId.get(id));
   const fresh = new Set(), changes = [], boxes = [], touched = new Set();
   const isNew = (id) => recs.has(id) && recs.get(id) === null;
@@ -162,6 +165,12 @@ function syncWalls(doc, map, recs) {
   if (hasHolds(cur) && (changes.length || fresh.size)) {
     const driven = new Set([...changes.map((c) => cur.get(c.id)?.g), ...[...fresh].map((id) => cur.get(id)?.g)].filter(Boolean));
     for (const [g, p] of enforce(doc, cur, driven, k, floorId)) { const w = byG().get(g); if (w) { const before = { a: w.a, b: w.b }; moved(w.id, p); if (before.a !== w.a) followed.add(w.id); } }
+  }
+  // 0.12 PLAN2D.5: with the setting on, a stretched wall's openings keep their place in the drawing unless they were picked with it
+  if (openingsStay() && !doc.wallsFree) for (const id of new Set([...changes.map((c) => c.id), ...followed])) {
+    const w = cur.get(id), w0 = pre.get(id) || (snap.get(id) && { ...cur.get(id), ...snap.get(id) });
+    const ops = w && w0 && holdOpenings(w0, w, openingSel(id));
+    if (ops) { w.ops = ops; touched.add(id); }
   }
   // the records of every wall that changed are made again against the walls near it (a record that no longer holds goes)
   const subjects = new Set([...[...recs.keys()].filter((id) => cur.has(id)), ...changes.map((c) => c.id), ...followed, ...fresh, ...touched]);
@@ -232,7 +241,7 @@ export function installWallCommands(def) {
   def('WALL', ['WA'], async (c) => {
     const S = sizes(c), wallOpts = () => [opt('T', t('plan2d.opt.thickness')), opt('J', t('plan2d.opt.justify')), opt('F', t('plan2d.opt.fill')), opt('O', t('plan2d.opt.offset')), opt('D', t('plan2d.opt.nojoin'))];
     const lineUp = (pts, closed = false) => offsetChain(pts, (S.just === 'l' ? -S.t / 2 : S.just === 'r' ? S.t / 2 : 0) + (S.off || 0), closed);
-    c.print(t('plan2d.wall.now', { t: S.t }));
+    c.print(t('plan2d.wall.now', { t: c.engine?.fmtDistance ? c.engine.fmtDistance(S.t) : S.t }));   // FX.531: 1'-8 1/2" in a feet-and-inches drawing, not 20.5
     let first;
     for (;;) {
       first = await c.point(t('plan2d.wall.start'), { options: wallOpts() });
@@ -247,6 +256,7 @@ export function installWallCommands(def) {
       c.preview((cur) => {
         const run = lineUp([...pts, { x: cur.x, y: cur.y }]), out = [];
         for (let i = 0; i + 1 < run.length; i++) out.push(...wallOutline({ id: -1 - i, a: run[i], b: run[i + 1], t: S.t, f: '', ops: [] }));
+        { const lab = wallLengthLabel(c, last, cur, S.t / 2); if (lab) out.push(lab); }   // PLAN2D.7: the wall being drawn shows its own length
         return out;
       });
       const options = [...(pts.length > 2 ? [opt('C', t('plan2d.opt.close'))] : []), ...(pts.length > 1 ? [opt('U', t('plan2d.opt.undo'))] : []), ...wallOpts()];
@@ -330,6 +340,7 @@ export function wallSection() {
     key: 'plan2d-wall', label: t('plan2d.prop.sec'), types: ['insert'],
     defs: (ents) => {
       if (!ents.every(isWall)) return [];
+      if (ents.length === 1 && openingSel(ents[0].id)?.size) return [];   // 0.12 PLAN2D.5: an opening was picked: its own page shows (plan2d-open.js)
       const edit = (e, fn) => { const w = model(e); return canonical(e, fn(w)); };
       const out = [
         // the centre line's length; a typed value keeps the start where it is and takes the wall joined at the far end with it (FX.67)
@@ -358,21 +369,8 @@ export function wallSection() {
           set: (e, v) => setCorner(e, end, (r) => (r.st ? { ...r, th: v ? 1 : 0 } : r)) });
       }
       if (ents.length !== 1) return out;
-      model(ents[0]).ops.forEach((o, i) => {
-        const name = t(o.k === 'door' ? 'plan2d.prop.door' : 'plan2d.prop.window', { n: i + 1 }), label = (k) => name + ' · ' + t('plan2d.prop.' + k);
-        const change = (e, p) => edit(e, (w) => ({ ...w, ops: w.ops.map((x, n) => (n === i ? { ...x, ...p } : x)) }));
-        const styles = o.k === 'door' ? DOOR_STYLES : WINDOW_STYLES;
-        out.push({ key: 'op' + i + '.st', kind: 'choice', label: label('type'), choices: () => styles.map((s) => [s, t('plan2d.st.' + s)]), get: (e) => model(e).ops[i]?.st, set: (e, v) => change(e, { st: v }) });
-        out.push({ key: 'op' + i + '.w', kind: 'len', gt0: true, label: label('width'), get: (e) => model(e).ops[i]?.w, set: (e, v) => (v > 0 ? change(e, { w: v }) : e) });
-        out.push({ key: 'op' + i + '.at', kind: 'len', label: label('at'), get: (e) => model(e).ops[i]?.at, set: (e, v) => change(e, { at: v }) });
-        const swings = (o.k === 'door' && (o.st === 'single' || o.st === 'double')) || (o.k === 'window' && o.st === 'casement');
-        if (swings) {
-          if (o.st !== 'double') out.push({ key: 'op' + i + '.hinge', kind: 'bool', label: label('hinge'), get: (e) => model(e).ops[i]?.hinge === 'e', set: (e, v) => change(e, { hinge: v ? 'e' : 's' }) });
-          out.push({ key: 'op' + i + '.sw', kind: 'bool', label: label('swing'), get: (e) => model(e).ops[i]?.sw === -1, set: (e, v) => change(e, { sw: v ? -1 : 1 }) });
-          out.push({ key: 'op' + i + '.open', kind: 'bool', label: label('open'), get: (e) => (model(e).ops[i]?.open ?? 90) > 0, set: (e, v) => change(e, { open: v ? 90 : 0 }) });
-        }
-        out.push({ key: 'op' + i + '.del', kind: 'bool', label: label('remove'), get: () => false, set: (e, v) => (v ? edit(e, (w) => ({ ...w, ops: w.ops.filter((_, n) => n !== i) })) : e) });
-      });
+      // 0.12 PLAN2D.5: the wall's page no longer lists every door in full; click a door or window to pick it, its page is its own
+      out.push({ key: 'openings', kind: 'ro', label: t('plan2d.prop.openings'), get: (e) => openingsSummary(model(e)) });
       return out;
     },
   };
@@ -381,7 +379,7 @@ export function wallSection() {
 // the commands register when this module is imported, as the page's other feature modules do (make-command-map.mjs finds them so)
 installWallCommands(commandRegistry.add);
 
-gripHooks.add({ grips: (e) => (isWall(e) ? wallGrips(e) : null), gripMove: (e, key, to) => (isWall(e) && String(key).startsWith('wall:') ? wallGripMove(e, key, to) : null) });
+gripHooks.add({ grips: (e) => (isWall(e) ? wallGrips(e, openingSel(e.id)) : null), gripMove: (e, key, to) => (isWall(e) && String(key).startsWith('wall:') ? wallGripMove(e, key, to) : null) });
 
 /** A grip with an action of its own (the flips). → true when it was one of ours. */
 export function wallGripClick(doc, g) {
@@ -460,6 +458,7 @@ export function installWalls() {
   if (installed) return;
   installed = true;
   addSection(wallSection());
+  installOpenings();
   NAME_HOOKS.add((e) => (isWall(e) ? t('plan2d.prop.sec') : null));
   Doc.editHooks.add(wallHook);
 }

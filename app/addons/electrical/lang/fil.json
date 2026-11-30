@@ -410,5 +410,16 @@
   "pv.bad.empty": "Walang laman na parte ang PV one-line na iyon.",
   "pv.title": "PV one-line",
   "pv.note": "Halimbawang factor at wire table, itinakda sa BimCraft ng taong gumawa nito. Hindi ito pahayag ng compliance: kumonsulta sa kwalipikadong engineer at sa code na may bisa.",
-  "pv.done": "Nailagay ang PV one-line sa bagong sheet: {n} parte, {w} wire. Patakbuhin ang ELTAG para bilangan ang mga parteng gusto mong bilangin."
+  "pv.done": "Nailagay ang PV one-line sa bagong sheet: {n} parte, {w} wire. Patakbuhin ang ELTAG para bilangan ang mga parteng gusto mong bilangin.",
+  "cmd.eloneline.help": "Diyagram na single-line mula sa schematic: bawat power device ay isang beses, parallel conductors bilang isang linya kasama ang bilang nila, sa bagong sheet (ELOL)",
+  "ui.oneline": "Single-line diagram",
+  "oneline.title": "Single-line diagram",
+  "oneline.note": "Ginawa mula sa schematic; hindi ito sumusunod sa mga susunod na pagbabago. Pantulong sa drawing, hindi approval: sinusuri ito ng engineer of record.",
+  "oneline.supply": "Supply",
+  "oneline.control": "Control",
+  "oneline.none": "Wala pang power device ang schematic (breakers, fuses, main contacts, motors, transformers), kaya walang ilalagay sa single-line diagram.",
+  "oneline.done": "Single-line diagram sa sheet {sheet}: {devices} devices, {links} runs, {buses} busbars, {supplies} incoming supplies.",
+  "export.exchange": "Boards, circuits, cables at loads (electrical exchange, JSON)",
+  "exchange.none": "Wala pang distribution board ang drawing (ELINSTALL, Boards), kaya walang ipapalitan.",
+  "exchange.applied": "Na-update ang {n} circuits mula sa exchange file ({unknown} circuits dito ang wala sa drawing na ito)."
 }

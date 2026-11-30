@@ -9,7 +9,9 @@ import { PARTS, GRID, rotate, defaults, prefixOf, hasPart } from './parts.js';
 
 export const FORMAT = 'cc-circuit', VERSION = 1;
 export const LIMITS = { symbols: 3000, wires: 9000, labels: 3000, text: 40 };
-export const snap = (v) => Math.round(v / GRID) * GRID;
+/** CL.5: the symbol attrs a picked Library component writes (Library item id, maker part number, maker, package); kept through Save, Open and the kept sheet. */
+export const PICK_ATTRS = ['lib', 'mpn', 'maker', 'package'];
+export const snap =(v) => Math.round(v / GRID) * GRID;
 
 export function newSheet(name = '') {
   const s = new Schematic(name, 'other');
@@ -25,10 +27,10 @@ export function nextTag(sch, type) {
   for (let n = 1; ; n++) if (!used.has(p + n)) return p + n;
 }
 
-export function pinsOf(type) { return PARTS[type].pins.map((p) => ({ id: p.id, name: p.name, kind: 'passive' })); }
+export function pinsOf(type) { return PARTS[type].pins.map((p) => ({ id: p.id, name: p.name, kind: p.kind || 'passive', ...(p.optional ? { optional: true } : {}) })); }   // CL.2: logic pins say in / out, optional pins may stay open
 
 export function placePart(sch, type, x, y, rot = 0, values = {}) {
-  if (!hasPart(type)) throw new Error('unknown part ' + type);
+  if (!hasPart(type)) throw new Error('unknown part ' + type);   // i18n-ignore: a programming error
   const sym = sch.addSymbol({ tag: nextTag(sch, type), type, pins: pinsOf(type), attrs: { x: snap(x), y: snap(y), rot: ((rot % 4) + 4) % 4, ...defaults(type), ...values } });
   return sym;
 }
@@ -127,7 +129,79 @@ export function bounds(sch) {
 }
 
 // ---------------------------------------------------------------------------------------------- files
-export function toFile(sch) { return { format: FORMAT, version: VERSION, name: sch.name, schematic: sch.toJSON() }; }
+export function toFile(sch) {
+  const ix = cleanInterchange(sch.interchange);
+  return { format: FORMAT, version: VERSION, name: sch.name, schematic: sch.toJSON(), ...(ix ? { interchange: ix } : {}) };
+}
+
+// ---- 0.12 round 2: what the parts and cards of an .asc or .kicad_sch file we have no part for travel as ("notes"), kept in our own file ----
+const IX_FORMATS = ['asc', 'kicad_sch'], IX_SRC = ['ltspice', 'kicad', 'cc'];
+export const IX_LIMITS = { notes: 2000, directives: 500, analyses: 20, raw: 400, text: 20000, libRaw: 100000, total: 600000 };
+const ixTxt = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ').slice(0, max) : '');
+const ixWord = (v, max) => (typeof v === 'string' && /^[A-Za-z_][\w.:-]{0,}$/.test(v) && v.length <= max ? v : '');
+const ixNum = (v) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e7 ? v : undefined);
+/** One S-expression item with balanced parentheses outside quoted strings (what a kept KiCad item must still be when it is written back). */
+const balanced = (s) => { let d = 0, q = false; for (let i = 0; i < s.length; i++) { const c = s[i]; if (q) { if (c === '\\') i++; else if (c === '"') q = false; } else if (c === '"') q = true; else if (c === '(') d++; else if (c === ')' && --d < 0) return false; } return d === 0 && !q; };
+function ixNote(n) {
+  if (!n || typeof n !== 'object') return null;
+  const source = IX_SRC.includes(n.format) ? n.format : '';
+  if (source === 'cc') return null;                                   // our own comments are made again on every save
+  const kind = ixWord(n.kind, 20), why = ixWord(n.why, 30);
+  if (!kind || !why) return null;
+  const o = { kind, text: ixTxt(n.text, IX_LIMITS.text), raw: [], why };
+  if (source) o.format = source;
+  const raw = Array.isArray(n.raw) ? n.raw.slice(0, IX_LIMITS.raw) : [];
+  for (const r of raw) {
+    const line = ixTxt(r, IX_LIMITS.text);
+    if (!line) continue;
+    if (source === 'ltspice' && /[\r\n]/.test(line)) return null;       // a kept .asc line is one line
+    if (source === 'kicad' && !balanced(line)) return null;           // a kept KiCad item is one whole expression
+    o.raw.push(line);
+  }
+  if (typeof n.name === 'string') o.name = ixTxt(n.name, 200);
+  if (typeof n.libName === 'string') o.libName = ixTxt(n.libName, 200);
+  if (typeof n.libRaw === 'string' && n.libRaw) { const lr = ixTxt(n.libRaw, IX_LIMITS.libRaw); if (source === 'kicad' && !balanced(lr)) return null; o.libRaw = lr; }
+  for (const k of ['count', 'line']) if (Number.isInteger(n[k]) && n[k] >= 0 && n[k] < 1e7) o[k] = n[k];
+  return o;
+}
+function ixDirective(d) {
+  if (!d || typeof d !== 'object') return null;
+  const source = d.format === 'ltspice' || d.format === 'kicad' ? d.format : '';
+  const text = ixTxt(d.text, 2000), kind = ixWord(d.kind, 10);
+  if (!text.trim() || !kind) return null;
+  const o = { text, kind };
+  if (source) o.format = source;
+  if (typeof d.raw === 'string' && d.raw) {
+    const raw = ixTxt(d.raw, IX_LIMITS.text);
+    if (source === 'ltspice' && /[\r\n]/.test(raw)) return null;
+    if (source === 'kicad' && !balanced(raw)) return null;
+    o.raw = raw;
+  }
+  for (const k of ['line', 'x', 'y']) { const v = ixNum(d[k]); if (v !== undefined) o[k] = v; }
+  return o;
+}
+function ixAnalysis(a) {
+  if (!a || typeof a !== 'object' || !['tran', 'ac', 'op'].includes(a.type)) return null;
+  const o = { type: a.type };
+  for (const k of ['tstop', 'tstep', 'fstart', 'fstop', 'perDecade']) { const v = a[k]; if (typeof v === 'string') o[k] = ixTxt(v, 40); else if (ixNum(v) !== undefined) o[k] = v; }
+  if (typeof a.card === 'string') o.card = ixTxt(a.card, 2000);
+  return o;
+}
+/**
+ * The notes of an opened .asc or .kicad_sch file as our own file keeps them, or null when there are none. Used when we write (toFile) and again when
+ * we read (fromFile): bounded in count, length and total size, every field rebuilt from a short list of names, no object from the file is kept as it is.
+ */
+export function cleanInterchange(x) {
+  if (!x || typeof x !== 'object' || !IX_FORMATS.includes(x.format)) return null;
+  const notes = [], directives = [], analyses = [];
+  for (const n of Array.isArray(x.notes) ? x.notes.slice(0, IX_LIMITS.notes) : []) { const c = ixNote(n); if (c) notes.push(c); }
+  for (const d of Array.isArray(x.directives) ? x.directives.slice(0, IX_LIMITS.directives) : []) { const c = ixDirective(d); if (c) directives.push(c); }
+  for (const a of Array.isArray(x.analyses) ? x.analyses.slice(0, IX_LIMITS.analyses) : []) { const c = ixAnalysis(a); if (c) analyses.push(c); }
+  if (!notes.length && !directives.length) return null;
+  const out = { format: x.format, notes, directives, analyses };
+  if (JSON.stringify(out).length > IX_LIMITS.total) return null;     // too large to keep in a file: dropped whole, never cut in the middle of an item
+  return out;
+}
 
 /** Read an untrusted object or JSON text → { sheet, problems:[{key, vars}] }. Everything is rebuilt from the part library: pins are never taken from the file. */
 export function fromFile(input) {
@@ -144,6 +218,7 @@ export function fromFile(input) {
     if (!s || typeof s.id !== 'string' || !/^[\w$-]{1,40}$/.test(s.id) || ['__proto__', 'constructor', 'prototype'].includes(s.id) || !hasPart(s.type) || !a || !ok(a.x) || !ok(a.y) || ids.has(s.id)) { problems.push({ key: 'file.symbol' }); continue; }
     const vals = defaults(s.type);
     for (const k of Object.keys(vals)) if (typeof a[k] === 'string' || typeof a[k] === 'number') vals[k] = String(a[k]).slice(0, LIMITS.text);
+    for (const k of PICK_ATTRS) if (typeof a[k] === 'string' && a[k] !== '') vals[k] = a[k].replace(/[\u0000-\u001f]/g, ' ').slice(0, 80);   // CL.5: a picked Library component (core/pick.js) stays on the symbol
     const sym = sch.addSymbol({ id: s.id, tag: String(s.tag ?? '').replace(/\s+/g, '').slice(0, 20), type: s.type, pins: pinsOf(s.type), attrs: { x: snap(a.x), y: snap(a.y), rot: Number.isInteger(a.rot) ? ((a.rot % 4) + 4) % 4 : 0, ...vals } });
     if (sym) ids.add(sym.id);
   }
@@ -155,5 +230,7 @@ export function fromFile(input) {
   for (const l of Array.isArray(S.labels) ? S.labels.slice(0, LIMITS.labels) : []) {
     if (l && typeof l.at === 'string' && typeof l.name === 'string' && sch.pin(l.at)) setNetName(sch, l.at, l.name); else problems.push({ key: 'file.label' });
   }
+  const ix = cleanInterchange(o.interchange);
+  if (ix) sch.interchange = ix;                                       // 0.12 round 2: the notes of an opened .asc / .kicad_sch file travel in our own file
   return { sheet: sch, problems };
 }

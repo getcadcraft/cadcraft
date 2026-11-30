@@ -2,7 +2,7 @@
 title: Có gì mới trong 0.9 (trước đó)
 summary: Tô bám theo biên của nó, nhóm lớp, tầng xếp chồng, tường 2D thông minh với cửa đi và cửa sổ, kiểu văn bản và trình soạn văn bản có định dạng, dòng lệnh nổi, bắt lưới, mười cách vẽ cung, và bảng Tài liệu.
 keywords: có gì mới 0.9, phát hành trước, có gì mới, 0.9, ghi chú phát hành, nhật ký thay đổi, tô, tô liên kết, hatchedit, tệp pat, tệp mẫu, nhóm lớp, laygroup, tầng, tầng xếp chồng, floorlayers, tường thông minh, tường, cửa đi, cửa sổ, công cụ tường, kiểu văn bản, style, trình soạn mtext, văn bản đoạn, định dạng, dòng lệnh nổi, dòng lệnh, khu vực trên, gọn, bắt lưới, grid snap, f9, cung, bảng tài liệu, check out, kích thước thép Anh, draw.io, văn bản Thái, dxf r12, 0.8, 0.8.1, phiên bản, tính năng mới, tự hoàn thành, bóng ma, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, thẻ, gộp, git, fossil, access, vẽ không cần nhìn, trình đọc màn hình, giới hạn, phương vị, aunits, shx, diagram, ole, lịch sử, so sánh, bằng lời, thuộc tính, feet và inch, kéo giãn, ngôn ngữ, thiết bị nhập, vấn đề, live, trợ lý
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Đây là những gì đã thay đổi trong CadCraft 0.9 so với 0.8.1. CadCraft là ứng dụng vẽ 2D và 3D của CadCraft Studio 0.9 và tám ứng dụng của nó. 0.9 hoàn thành việc vẽ mặt bằng, thêm kiểu văn bản và một trình soạn văn bản thật, và cho bạn nhiều chỗ hơn trên màn hình.

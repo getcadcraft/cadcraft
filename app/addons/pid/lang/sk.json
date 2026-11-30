@@ -556,5 +556,22 @@
   "co.bad.out": "Každý nový prúd potrebuje nový názov: začína písmenom, má najviac 24 znakov a ešte nie je v modeli.",
   "co.bad.ports": "Zadajte jeden názov portu pre každý prúd.",
   "co.bad.param": "Parametre zapíšte ako Name=hodnota, oddelené bodkočiarkami.",
-  "co.added": "Jednotka {id} ({prog}) bola pridaná do procesného modelu: vstup {ins}, výstup {outs}."
+  "co.added": "Jednotka {id} ({prog}) bola pridaná do procesného modelu: vstup {ins}, výstup {outs}.",
+  "live.h.trend": "Trend",
+  "live.trend.tag": "Značka",
+  "live.trend.save": "Uložiť trend (CSV)",
+  "live.trend.none": "Zatiaľ nie je čo vykresliť. Zobrazte hodnoty alebo načítajte zariadenia: každé načítanie pridá údaje do trendu.",
+  "live.trend.caption": "{label}: počet hodnôt {n}, od {min} do {max} {unit}.",
+  "live.trend.gap": "Prerušenia čiary: zlá kvalita alebo žiadna hodnota dlhšie ako {s} s.",
+  "live.act.fill": "Naplniť mapu z výkresu",
+  "live.fill.done": "Značky z výkresu pridané do mapy: {n}. Priraďte každej zariadenie a adresu.",
+  "live.fill.none": "Všetky značky na výkrese sú už v mape.",
+  "live.poll.label": "Čítať zariadenia každých",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Zariadenia sa čítajú každých {s} s. Zrušením začiarknutia zastavíte.",
+  "live.poll.off": "Čítanie zastavené.",
+  "live.act.history": "Načítať históriu (OPC UA)",
+  "live.hist.hours": "hodín dozadu",
+  "live.hist.done": "Minulé hodnoty načítané zo servera: {n}.",
+  "live.hist.none": "Načítanie histórie vyžaduje pripojenie OPC UA v CadCraft Studio: webová stránka nemôže dosiahnuť server závodu."
 }

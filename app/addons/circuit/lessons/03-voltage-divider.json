@@ -1,0 +1,188 @@
+{
+ "format": "cadcraft-lesson",
+ "version": 1,
+ "id": "divider",
+ "title": "The voltage divider and loading it",
+ "goal": "Build a divider that gives a fraction of the supply, then see how a load pulls the output down and how a lighter load disturbs it less.",
+ "vars": {
+  "V": "10",
+  "R1": "10k",
+  "R2": "10k",
+  "RL": "10k",
+  "RL2": "1meg"
+ },
+ "steps": [
+  {
+   "title": "Two resistors, half the voltage",
+   "text": "Build the 10 V source with R1 = 10k on top and R2 = 10k to ground. Name the net between them out. With equal resistors the output is half the supply.",
+   "circuit": {
+    "parts": [
+     {
+      "id": "V1",
+      "type": "V",
+      "at": [
+       80,
+       160
+      ],
+      "values": {
+       "dc": "$V"
+      }
+     },
+     {
+      "id": "R1",
+      "type": "R",
+      "at": [
+       200,
+       120
+      ],
+      "values": {
+       "value": "$R1"
+      }
+     },
+     {
+      "id": "R2",
+      "type": "R",
+      "at": [
+       320,
+       160
+      ],
+      "rot": 1,
+      "values": {
+       "value": "$R2"
+      }
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       240
+      ]
+     },
+     {
+      "id": "G2",
+      "type": "GND",
+      "at": [
+       320,
+       240
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "V1.p",
+      "R1.a"
+     ],
+     [
+      "R1.b",
+      "R2.a"
+     ],
+     [
+      "R2.b",
+      "G2.g"
+     ],
+     [
+      "V1.n",
+      "G1.g"
+     ]
+    ],
+    "names": {
+     "R1.b": "out"
+    }
+   },
+   "checks": [
+    {
+     "measure": "v(out)",
+     "label": "Voltage at out",
+     "expect": "V*R2/(R1+R2)",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "Vout = V x R2 / (R1 + R2). Check the net between the resistors is named out."
+    }
+   ]
+  },
+  {
+   "title": "Hang a load on it",
+   "text": "Add a load resistor RL = 10k from out to ground. It sits in parallel with R2, so the bottom half gets smaller and the output falls.",
+   "circuit": {
+    "from": "previous",
+    "add": {
+     "parts": [
+      {
+       "id": "RL",
+       "type": "R",
+       "at": [
+        440,
+        160
+       ],
+       "rot": 1,
+       "values": {
+        "value": "$RL"
+       }
+      },
+      {
+       "id": "G3",
+       "type": "GND",
+       "at": [
+        440,
+        240
+       ]
+      }
+     ],
+     "wires": [
+      [
+       "RL.a",
+       "R2.a"
+      ],
+      [
+       "RL.b",
+       "G3.g"
+      ]
+     ]
+    }
+   },
+   "checks": [
+    {
+     "measure": "v(out)",
+     "label": "Voltage at out with the load",
+     "expect": "V*(R2*RL/(R2+RL))/(R1+R2*RL/(R2+RL))",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "Treat R2 and RL as one resistor in parallel, R2 x RL / (R2 + RL), and use the divider again."
+    }
+   ]
+  },
+  {
+   "title": "A load that barely matters",
+   "text": "Change RL to 1 megohm. A load much larger than R2 hardly changes the divider.",
+   "circuit": {
+    "from": "previous",
+    "set": {
+     "RL.value": "$RL2"
+    }
+   },
+   "checks": [
+    {
+     "measure": "v(out)",
+     "label": "Voltage at out with a light load",
+     "expect": "V*(R2*RL2/(R2+RL2))/(R1+R2*RL2/(R2+RL2))",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "The parallel pair is now only a little under 10k, so the output is only a little under half the supply."
+    },
+    {
+     "measure": "v(out)",
+     "label": "Close to the unloaded value",
+     "expect": "V*R2/(R1+R2)",
+     "tol": {
+      "rel": 0.02
+     },
+     "hint": "Rule of thumb: make the load at least ten times the resistor it sits across."
+    }
+   ]
+  }
+ ]
+}

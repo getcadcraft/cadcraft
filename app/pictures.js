@@ -15,15 +15,18 @@
  * The files themselves live with the drawing while it is open: doc.pictures = Map(key → { name, bytes, mime, w, h })
  * (key = the file's base name, lower case; a DWG stores only the path). walk.js reports each picture to its output
  * (`out.picture`), plot.js puts it in the PDF at its own resolution (`pdfImage`, a cap optional), dwg-save.js writes
- * IMAGE + IMAGEDEF, and view.js draws it (`drawPictures`).
+ * IMAGE + IMAGEDEF, and view.js draws it (`drawPictures`). PNG, JPEG, BMP, GIF and TIFF are read; where the host lets
+ * the page read the drawing's folder, missing files are taken from it (loadPicturesFrom). The plot preview, PNG and SVG
+ * draw pictures too (plot.js).
  *
  * Commands (registered by `installPictures`): IMAGEATTACH (IAT) place a picture from a file; IMAGE (IM) give CadCraft the
  * files a drawing's pictures use; IMAGECLIP (ICL) clip a picture to a rectangle or polygon, or remove its clip.
  */
 import { t } from './i18n.js';
 import { insertMatrix, mApply } from './geom.js';
+import { readTiff, isTiff } from './raster/tiff.js';
 
-export const PIC_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
+export const PIC_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', bmp: 'image/bmp', gif: 'image/gif', tif: 'image/tiff', tiff: 'image/tiff' };
 const MAX_BYTES = 64 * 1024 * 1024, MAX_PIXELS = 100e6;
 
 /** The key a picture file is known by: its base name, lower case ("C:\\Logos\\Logo.PNG" → "logo.png"). */
@@ -33,7 +36,7 @@ export function pictureKey(file) { return String(file || '').split(/[\\/]/).pop(
 export function picturesOf(doc) { if (!(doc.pictures instanceof Map)) doc.pictures = new Map(); return doc.pictures; }
 
 /** The frame entity of a picture block (the poly carrying `pic`), or null. */
-export function pictureFrame(block) { return block?.entities?.find((e) => e.type === 'poly' && e.pic) || null; }
+export function pictureFrame(block) { return block?.entities?.find((e) => e.type === 'poly' && e.pic && !e.mfpic) || null; }   // (mfpic: a bitmap inside a drawn OLE metafile, FX.613)
 
 /** A picture's four corners in its block's coordinates (lower-left, lower-right, upper-right, upper-left). */
 export function picCorners(pic) {
@@ -119,29 +122,117 @@ export function sniffPicture(bytes) {
 
 /** JPEG: the frame header (SOF0–SOF2) → { w, h, components } or null. */
 export function jpegInfo(b) {
-  let i = 2;
+  let i = 2, adobe = false;   // adobe: the file carries Adobe's APP14 marker (its four-component files are stored inverted)
   while (i + 9 < b.length) {
     if (b[i] !== 0xff) return null;
     const m = b[i + 1];
     if (m === 0xd8 || (m >= 0xd0 && m <= 0xd7) || m === 0x01) { i += 2; continue; }
+    if (m === 0xff) { i++; continue; }   // fill bytes
     const len = (b[i + 2] << 8) | b[i + 3];
-    if (m >= 0xc0 && m <= 0xc2) return { h: (b[i + 5] << 8) | b[i + 6], w: (b[i + 7] << 8) | b[i + 8], components: b[i + 9] };
+    if (m === 0xee && len >= 7 && b[i + 4] === 0x41 && b[i + 5] === 0x64 && b[i + 6] === 0x6f && b[i + 7] === 0x62 && b[i + 8] === 0x65) adobe = true;
+    if (m >= 0xc0 && m <= 0xc2) return { h: (b[i + 5] << 8) | b[i + 6], w: (b[i + 7] << 8) | b[i + 8], components: b[i + 9], adobe };
     if (m === 0xda || len < 2) return null;
     i += 2 + len;
   }
   return null;
 }
 
-/** Keep a picture file with the drawing. → the stored record, or { error } (not a PNG/JPEG, too big). */
+/** Any picture CadCraft shows → { mime, w, h } or null: PNG and JPEG (sniffPicture), and BMP, GIF and TIFF, which a
+ *  drawing's IMAGE may name and an OLE object may cache. */
+export function sniffImage(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  const ok = (mime, w, h) => (w > 0 && h > 0 && w * h <= MAX_PIXELS ? { mime, w, h } : null);
+  const png = sniffPicture(b);
+  if (png) return png;
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length > 26 && b[0] === 0x42 && b[1] === 0x4d) { const old = dv.getUint32(14, true) === 12; return ok('image/bmp', old ? dv.getUint16(18, true) : dv.getInt32(18, true), old ? dv.getUint16(20, true) : Math.abs(dv.getInt32(22, true))); }
+  if (b.length > 13 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38) return ok('image/gif', dv.getUint16(6, true), dv.getUint16(8, true));
+  if (isTiff(b)) { const t6 = decodeRaster({ mime: 'image/tiff', bytes: b }); return t6 ? ok('image/tiff', t6.w, t6.h) : null; }   // only a TIFF our reader can read
+  return null;
+}
+
+/** Keep a picture file with the drawing. → the stored record, or { error } (not a picture we read, too big). */
 export function addPicture(doc, name, bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
   if (b.length > MAX_BYTES) return { error: t('pic.too_big', { file: name }) };
-  const s = sniffPicture(b);
+  const s = sniffImage(b);
   if (!s) return { error: t('pic.not_picture', { file: name }) };
   const rec = { name: String(name).split(/[\\/]/).pop(), bytes: b, mime: s.mime, w: s.w, h: s.h };
   picturesOf(doc).set(pictureKey(name), rec);
   doc.pictureVersion = (doc.pictureVersion || 0) + 1;
   return rec;
+}
+
+/** The picture files a drawing's pictures name that it does not have yet (an OLE object's preview travels inside it). */
+export function missingPictures(doc) {
+  const out = new Map();
+  for (const b of doc.blocks.values()) { const fr = pictureFrame(b); if (fr && !fr.ole && !findPicture(doc, fr.pic.file)) out.set(pictureKey(fr.pic.file), fr.pic.file); }
+  return [...out.values()];
+}
+
+/**
+ * Which of a folder's own files (relative paths, as its listing gives them) is the picture a drawing names → one of
+ * `listing`, or null. The drawing's path is untrusted text: nothing is built from it to be read. Only its last one to three
+ * parts are compared (without regard to case) with the listing, longest first ("…\job\images\logo.png" finds
+ * "images/logo.png", else "logo.png"), so no absolute, network or ".." path is ever opened.
+ */
+export function pictureInListing(file, listing) {
+  const parts = String(file || '').split(/[\\/]+/).filter(Boolean).map((p) => p.toLowerCase());
+  if (!parts.length || !/\.(png|jpe?g|bmp|gif|tiff?)$/.test(parts[parts.length - 1])) return null;
+  const low = listing.map((r) => r.toLowerCase());
+  for (let k = Math.min(3, parts.length); k > 0; k--) {
+    const i = low.indexOf(parts.slice(-k).join('/'));
+    if (i >= 0) return listing[i];
+  }
+  const name = '/' + parts[parts.length - 1];   // else the same name in a folder below (images/, textures/ …): the first listed
+  const i = low.findIndex((r) => r.endsWith(name));
+  return i >= 0 ? listing[i] : null;
+}
+
+/** Loads a drawing's missing pictures from a folder the host lets the page read (host.js HostFolder). → how many. A folder
+ *  the page may not list or a file it cannot read is left as missing (IMAGE asks for it). */
+export async function loadPicturesFrom(doc, folder) {
+  const missing = missingPictures(doc);
+  if (!folder || !missing.length) return 0;
+  let listing;
+  try { listing = await folder.list({ depth: 2 }); } catch { return 0; }
+  let n = 0;
+  for (const file of missing) {
+    const rel = pictureInListing(file, listing);
+    if (!rel) continue;
+    let rec;
+    try { rec = addPicture(doc, rel, new Uint8Array(await folder.read(rel))); } catch { continue; }
+    if (rec.error) continue;
+    picturesOf(doc).set(pictureKey(file), rec);   // known by the drawing's name for it
+    n++;
+  }
+  return n;
+}
+
+/** Raster formats other programs put in an IMAGE that CadCraft does not read (by the drawing's file name). → the extension, or ''. */
+export function unreadPictureFormat(file) {
+  const ext = (String(file || '').match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+  return !ext || PIC_TYPES[ext] ? '' : /^(jp2|j2k|jpx|pcx|tga|ecw|sid|psd|webp|dds|pgm|ppm|pbm|cal|cals|rlc|ras|sgi|pct|pic|mrsid|jpeg2000)$/.test(ext) ? ext : '';
+}
+
+/**
+ * Files the person gave ({ name, bytes } each: picked files, or a folder's) → kept with the drawing where a picture the drawing
+ * names is still missing. A file matches by its exact name, else when its name contains the one the drawing names (eTransmit
+ * and other exports add a prefix). → { n (pictures now found), unused (names no picture uses), errors (texts) }
+ */
+export function addPickedPictures(doc, files) {
+  const missing = missingPictures(doc), out = { n: 0, unused: [], errors: [] };
+  for (const f of files) {
+    const k = pictureKey(f.name), stem = k.replace(/\.[a-z0-9]+$/, '');
+    const target = missing.find((m) => pictureKey(m) === k) || missing.find((m) => { const s = pictureKey(m).replace(/\.[a-z0-9]+$/, ''); return s.length >= 3 && stem.includes(s); });
+    if (!target) { out.unused.push(f.name); continue; }
+    const rec = addPicture(doc, f.name, f.bytes);
+    if (rec.error) { out.errors.push(rec.error); continue; }
+    if (pictureKey(target) !== k) picturesOf(doc).set(pictureKey(target), rec);   // known by the drawing's name too
+    out.n++;
+  }
+  if (out.n) doc.pictureVersion = (doc.pictureVersion || 0) + 1;
+  return out;
 }
 
 /** The stored file for a picture: exact name, else a stored file whose name contains it (exports prefix the project). */
@@ -152,6 +243,177 @@ export function findPicture(doc, file) {
   const stem = k.replace(/\.[a-z0-9]+$/, '');
   for (const [key, rec] of m) if (stem.length >= 3 && key.includes(stem)) return rec;
   return null;
+}
+
+// ---------------------------------------------------------------------------------------------- BMP, GIF, TIFF
+// All three are decoded to { w, h, rgb, alpha | null } (rows top first). The stored file is never rewritten: what a PDF, an
+// SVG or the screen needs is made from it. File data is untrusted; anything unexpected gives null.
+
+/** MS BMP: 1, 4, 8, 16, 24 and 32 bits, uncompressed or bit fields, and RLE8 / RLE4. */
+export function decodeBmp(b) {
+  if (b.length < 26 || b[0] !== 0x42 || b[1] !== 0x4d) return null;
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const off = dv.getUint32(10, true), hdr = dv.getUint32(14, true), core = hdr === 12;
+  if (!core && (hdr < 40 || 14 + hdr > b.length)) return null;
+  const w = core ? dv.getUint16(18, true) : dv.getInt32(18, true), sh = core ? dv.getUint16(20, true) : dv.getInt32(22, true), h = Math.abs(sh);
+  const bits = dv.getUint16(core ? 24 : 28, true), comp = core ? 0 : dv.getUint32(30, true);
+  if (!(w > 0 && h > 0) || w * h > MAX_PIXELS || ![1, 4, 8, 16, 24, 32].includes(bits) || ![0, 1, 2, 3].includes(comp)) return null;
+  if ((comp === 1 && bits !== 8) || (comp === 2 && bits !== 4) || (comp === 3 && bits !== 16 && bits !== 32)) return null;
+  // colour masks: BI_BITFIELDS has them after a 40-byte header (inside a longer one); alpha only where the header has the field
+  let masks = bits === 16 ? [0x7c00, 0x3e0, 0x1f, 0] : [0xff0000, 0xff00, 0xff, 0];
+  if (comp === 3) { if (b.length < 66) return null; masks = [dv.getUint32(54, true), dv.getUint32(58, true), dv.getUint32(62, true), hdr >= 56 ? dv.getUint32(66, true) : 0]; }
+  const pal = [], entry = core ? 3 : 4;
+  if (bits <= 8) {
+    let n = core ? 0 : dv.getUint32(46, true);
+    if (!n || n > 1 << bits) n = 1 << bits;
+    for (let i = 0, p = 14 + hdr; i < n && p + 3 <= Math.min(off, b.length); i++, p += entry) pal.push([b[p + 2], b[p + 1], b[p]]);
+  }
+  const rgb = new Uint8Array(w * h * 3), alpha = masks[3] && comp === 3 ? new Uint8Array(w * h) : null;
+  const row = (y) => (sh > 0 ? h - 1 - y : y);   // a positive height: the bottom row comes first
+  const put = (x, y, i) => { const c = pal[i] || [0, 0, 0], k = (row(y) * w + x) * 3; rgb[k] = c[0]; rgb[k + 1] = c[1]; rgb[k + 2] = c[2]; };
+  if (comp === 1 || comp === 2) {
+    for (let k = 0; k < w * h; k++) { const c = pal[0] || [0, 0, 0]; rgb.set(c, k * 3); }
+    let p = off, x = 0, y = 0;
+    const dot = (v) => { if (x < w && y < h) put(x, y, v); x++; };
+    while (p + 1 < b.length && y < h) {
+      const n = b[p++], v = b[p++];
+      if (n) { for (let i = 0; i < n; i++) dot(bits === 8 ? v : i & 1 ? v & 15 : v >> 4); continue; }
+      if (v === 0) { x = 0; y++; } else if (v === 1) break; else if (v === 2) { x += b[p++] || 0; y += b[p++] || 0; }
+      else {
+        const bytes = bits === 8 ? v : (v + 1) >> 1;
+        for (let i = 0; i < v; i++) dot(bits === 8 ? b[p + i] : i & 1 ? b[p + (i >> 1)] & 15 : b[p + (i >> 1)] >> 4);
+        p += bytes + (bytes & 1);
+      }
+    }
+    return { w, h, rgb, alpha: null };
+  }
+  const stride = Math.floor((w * bits + 31) / 32) * 4;
+  if (off < 26 || off + stride * (h - 1) + Math.ceil(w * bits / 8) > b.length) return null;
+  const channel = (v, m) => { if (!m) return 0; let s = 0; while (!((m >>> s) & 1)) s++; const max = m >>> s; return Math.round((((v & m) >>> s) * 255) / max); };
+  for (let y = 0; y < h; y++) {
+    const at = off + y * stride;
+    for (let x = 0; x < w; x++) {
+      if (bits <= 8) { const per = 8 / bits; put(x, y, (b[at + Math.floor(x / per)] >> (8 - bits * ((x % per) + 1))) & ((1 << bits) - 1)); continue; }
+      const k = row(y) * w + x;
+      if (bits === 24) { rgb[k * 3] = b[at + x * 3 + 2]; rgb[k * 3 + 1] = b[at + x * 3 + 1]; rgb[k * 3 + 2] = b[at + x * 3]; continue; }
+      const v = bits === 16 ? dv.getUint16(at + x * 2, true) : dv.getUint32(at + x * 4, true);
+      rgb[k * 3] = channel(v, masks[0]); rgb[k * 3 + 1] = channel(v, masks[1]); rgb[k * 3 + 2] = channel(v, masks[2]);
+      if (alpha) alpha[k] = channel(v, masks[3]);
+    }
+  }
+  return { w, h, rgb, alpha: alpha && alpha.every((a) => a === 0) ? null : alpha };
+}
+
+/** GIF 89a: the first image (variable-length LZW, interlace, a transparent colour). */
+export function decodeGif(b) {
+  if (b.length < 14 || b[0] !== 0x47 || b[1] !== 0x49 || b[2] !== 0x46) return null;
+  const u16 = (o) => b[o] | (b[o + 1] << 8);
+  const w = u16(6), h = u16(8);
+  if (!(w > 0 && h > 0) || w * h > MAX_PIXELS) return null;
+  let p = 13, global = null, clear = -1;
+  if (b[10] & 0x80) { const n = 3 * (2 << (b[10] & 7)); global = b.subarray(p, p + n); p += n; }
+  const blocks = () => { const parts = []; while (p < b.length && b[p]) { parts.push(b.subarray(p + 1, p + 1 + b[p])); p += b[p] + 1; } p++; return parts; };
+  while (p < b.length) {
+    const kind = b[p++];
+    if (kind === 0x21) { const label = b[p++]; if (label === 0xf9 && b[p] >= 4 && b[p + 1] & 1) clear = b[p + 4]; blocks(); continue; }
+    if (kind !== 0x2c || p + 9 > b.length) return null;
+    const ix = u16(p), iy = u16(p + 2), iw = u16(p + 4), ih = u16(p + 6), flags = b[p + 8];
+    p += 9;
+    let pal = global;
+    if (flags & 0x80) { const n = 3 * (2 << (flags & 7)); pal = b.subarray(p, p + n); p += n; }
+    const min = b[p++];
+    if (!pal || !(iw > 0 && ih > 0) || iw * ih > MAX_PIXELS || min < 2 || min > 8) return null;
+    const data = concat(blocks()), out = new Uint8Array(iw * ih);
+    const prefix = new Int32Array(4096), suffix = new Uint8Array(4096), stack = new Uint8Array(4097);
+    const CLEAR = 1 << min, END = CLEAR + 1;
+    let size = min + 1, next = END + 1, prev = -1, first = 0, acc = 0, nbits = 0, at = 0, n = 0;
+    for (let i = 0; i < CLEAR; i++) suffix[i] = i;
+    while (n < out.length) {
+      while (nbits < size && at < data.length) { acc |= data[at++] << nbits; nbits += 8; }
+      if (nbits < size) break;
+      let code = acc & ((1 << size) - 1);
+      acc >>>= size; nbits -= size;
+      if (code === CLEAR) { size = min + 1; next = END + 1; prev = -1; continue; }
+      if (code === END) break;
+      if (prev < 0) { if (code >= CLEAR) return null; out[n++] = first = code; prev = code; continue; }
+      const given = code;
+      let sp = 0;
+      if (code > next) return null;
+      if (code === next) { stack[sp++] = first; code = prev; }
+      while (code > END && sp < 4096) { stack[sp++] = suffix[code]; code = prefix[code]; }
+      stack[sp++] = first = code;
+      while (sp && n < out.length) out[n++] = stack[--sp];
+      if (next < 4096) { prefix[next] = prev; suffix[next] = first; next++; if (next === 1 << size && size < 12) size++; }
+      prev = given;
+    }
+    const rows = [];
+    if (flags & 0x40) for (const [from, step] of [[0, 8], [4, 8], [2, 4], [1, 2]]) for (let y = from; y < ih; y += step) rows.push(y);
+    const rgb = new Uint8Array(w * h * 3), alpha = new Uint8Array(w * h);
+    for (let r = 0; r < ih; r++) {
+      const y = iy + (flags & 0x40 ? rows[r] : r);
+      for (let x = 0; x < iw; x++) {
+        const i = out[r * iw + x];
+        if (y >= h || ix + x >= w || i === clear) continue;
+        const k = y * w + ix + x;
+        rgb[k * 3] = pal[i * 3]; rgb[k * 3 + 1] = pal[i * 3 + 1]; rgb[k * 3 + 2] = pal[i * 3 + 2]; alpha[k] = 255;
+      }
+    }
+    return { w, h, rgb, alpha: alpha.every((a) => a === 255) ? null : alpha };
+  }
+  return null;
+}
+
+const rasters = new WeakMap();   // stored record → its decoded pixels | null
+/** A stored BMP, GIF or TIFF record's pixels ({ w, h, rgb, alpha }), or null (another kind, damaged, a form not read). */
+export function decodeRaster(rec) {
+  if (rasters.has(rec)) return rasters.get(rec);
+  let img = null;
+  try {
+    if (rec.mime === 'image/bmp') img = decodeBmp(rec.bytes);
+    else if (rec.mime === 'image/gif') img = decodeGif(rec.bytes);
+    else if (rec.mime === 'image/tiff') {
+      const r = readTiff(rec.bytes, 0);   // the first page
+      if (r.w * r.h <= MAX_PIXELS) {
+        let rgb = r.data;
+        if (r.channels === 1) { rgb = new Uint8Array(r.w * r.h * 3); for (let k = 0; k < r.w * r.h; k++) rgb[k * 3] = rgb[k * 3 + 1] = rgb[k * 3 + 2] = r.data[k]; }
+        img = { w: r.w, h: r.h, rgb, alpha: null };
+      }
+    }
+  } catch { img = null; }   // the reader refuses what it cannot read
+  rasters.set(rec, img);
+  return img;
+}
+
+/** Decoded pixels → a PNG file, stored (not compressed) so it can be made without waiting: for an SVG, which takes no TIFF. */
+export function pngFromPixels({ w, h, rgb, alpha }) {
+  const ch = alpha ? 4 : 3, raw = new Uint8Array(h * (w * ch + 1));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x, o = y * (w * ch + 1) + 1 + x * ch;
+    raw[o] = rgb[k * 3]; raw[o + 1] = rgb[k * 3 + 1]; raw[o + 2] = rgb[k * 3 + 2];
+    if (alpha) raw[o + 3] = alpha[k];
+  }
+  const n = Math.max(1, Math.ceil(raw.length / 65535)), z = new Uint8Array(2 + raw.length + 5 * n + 4);
+  z[0] = 0x78; z[1] = 0x01;
+  let at = 2;
+  for (let i = 0; i < n; i++) {
+    const part = raw.subarray(i * 65535, (i + 1) * 65535);
+    z[at++] = i === n - 1 ? 1 : 0; z[at++] = part.length & 255; z[at++] = part.length >> 8; z[at++] = ~part.length & 255; z[at++] = (~part.length >> 8) & 255;
+    z.set(part, at); at += part.length;
+  }
+  let s1 = 1, s2 = 0;
+  for (let i = 0; i < raw.length; i++) { s1 = (s1 + raw[i]) % 65521; s2 = (s2 + s1) % 65521; }
+  new DataView(z.buffer).setUint32(at, ((s2 << 16) | s1) >>> 0);
+  const crcT = Array.from({ length: 256 }, (_, i) => { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const chunk = (type, d) => {
+    const o = new Uint8Array(12 + d.length), v = new DataView(o.buffer);
+    v.setUint32(0, d.length); for (let i = 0; i < 4; i++) o[4 + i] = type.charCodeAt(i); o.set(d, 8);
+    let c = 0xffffffff; for (let i = 4; i < 8 + d.length; i++) c = crcT[(c ^ o[i]) & 255] ^ (c >>> 8);
+    v.setUint32(8 + d.length, (c ^ 0xffffffff) >>> 0);
+    return o;
+  };
+  const ihdr = new Uint8Array(13), hv = new DataView(ihdr.buffer);
+  hv.setUint32(0, w); hv.setUint32(4, h); ihdr[8] = 8; ihdr[9] = alpha ? 6 : 2;
+  return concat([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', z), chunk('IEND', new Uint8Array(0))]);
 }
 
 // ---------------------------------------------------------------------------------------------- PNG decoding (PDF)
@@ -166,9 +428,13 @@ async function deflate(bytes) {
 }
 
 /**
- * PNG → { w, h, rgb (Uint8Array w×h×3), alpha (Uint8Array w×h) | null }. 8-bit grey, grey+alpha, RGB, RGBA and palette
- * (+ tRNS), 16-bit taken to 8; interlaced files are refused (null), as is anything damaged. File data is untrusted.
+ * PNG → { w, h, rgb (Uint8Array w×h×3), alpha (Uint8Array w×h) | null }. Every PNG colour type and bit depth: grey (1, 2,
+ * 4, 8, 16 bits), RGB, palette (1, 2, 4, 8 bits), grey+alpha, RGBA; transparency by tRNS (palette, or a grey / RGB key);
+ * Adam7 interlaced files; 16-bit taken to 8. Anything damaged gives null. File data is untrusted.
+ * (Before FX.613 only 8-bit and 16-bit, not interlaced, files were read: a scanned line drawing saved as a 1-bit PNG, an
+ * indexed 4-bit logo or a web-saved interlaced picture showed on screen and was left out of the PDF.)
  */
+const ADAM7 = [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]];   // first column, first row, column step, row step
 export async function decodePng(bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -185,39 +451,58 @@ export async function decodePng(bytes) {
     else if (type === 'IEND') break;
     i += 12 + len;
   }
-  const okDepth = depth === 8 || (depth === 16 && ct !== 3);
-  if (!w || !h || w * h > MAX_PIXELS || inter || !okDepth || ![0, 2, 3, 4, 6].includes(ct)) return null;
-  const chans = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[ct], bpp = chans * (depth / 8), stride = w * bpp;
+  const okDepth = ct === 0 ? [1, 2, 4, 8, 16].includes(depth) : ct === 3 ? [1, 2, 4, 8].includes(depth) : [8, 16].includes(depth);
+  if (!w || !h || w * h > MAX_PIXELS || (inter !== 0 && inter !== 1) || !okDepth || ![0, 2, 3, 4, 6].includes(ct)) return null;
+  const chans = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[ct], bits = chans * depth, bpp = Math.max(1, bits >> 3);   // bpp: bytes the filters look back
   let raw;
   try { raw = await inflate(concat(idat)); } catch { return null; }
-  if (raw.length < h * (stride + 1)) return null;
-  const px = new Uint8Array(h * stride);
-  for (let y = 0; y < h; y++) {
-    const f = raw[y * (stride + 1)], src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)), out = px.subarray(y * stride, (y + 1) * stride), up = y ? px.subarray((y - 1) * stride, y * stride) : null;
-    for (let x = 0; x < stride; x++) {
-      const a = x >= bpp ? out[x - bpp] : 0, u = up ? up[x] : 0, c = up && x >= bpp ? up[x - bpp] : 0;
-      let v = src[x];
-      if (f === 1) v += a; else if (f === 2) v += u; else if (f === 3) v += (a + u) >> 1;
-      else if (f === 4) { const p = a + u - c, pa = Math.abs(p - a), pb = Math.abs(p - u), pc = Math.abs(p - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? u : c; }
-      else if (f !== 0) return null;
-      out[x] = v & 0xff;
-    }
-  }
+  const passes = (inter ? ADAM7 : [[0, 0, 1, 1]]).map(([x0, y0, dx, dy]) => ({ x0, y0, dx, dy, pw: Math.ceil((w - x0) / dx), ph: Math.ceil((h - y0) / dy) })).filter((p) => p.pw > 0 && p.ph > 0);
   const rgb = new Uint8Array(w * h * 3);
   let alpha = ct === 4 || ct === 6 || trns ? new Uint8Array(w * h).fill(255) : null;
-  const step = depth / 8;
-  for (let k = 0; k < w * h; k++) {
-    const o = k * bpp, s = (j) => px[o + j * step];
-    if (ct === 3) {
-      const ix = px[o];
-      rgb[k * 3] = pal?.[ix * 3] ?? 0; rgb[k * 3 + 1] = pal?.[ix * 3 + 1] ?? 0; rgb[k * 3 + 2] = pal?.[ix * 3 + 2] ?? 0;
-      if (alpha) alpha[k] = trns && ix < trns.length ? trns[ix] : 255;
-    } else if (ct === 0 || ct === 4) {
-      rgb[k * 3] = rgb[k * 3 + 1] = rgb[k * 3 + 2] = s(0);
-      if (ct === 4) alpha[k] = s(1);
-    } else {
-      rgb[k * 3] = s(0); rgb[k * 3 + 1] = s(1); rgb[k * 3 + 2] = s(2);
-      if (ct === 6) alpha[k] = s(3);
+  const key = ct === 0 && trns && trns.length >= 2 ? [(trns[0] << 8) | trns[1]] : ct === 2 && trns && trns.length >= 6 ? [(trns[0] << 8) | trns[1], (trns[2] << 8) | trns[3], (trns[4] << 8) | trns[5]] : null;
+  const top = (1 << Math.min(depth, 8)) - 1;
+  let at = 0;
+  for (const p of passes) {
+    const stride = Math.ceil(p.pw * bits / 8);
+    if (raw.length < at + p.ph * (stride + 1)) return null;
+    const px = new Uint8Array(p.ph * stride);
+    for (let y = 0; y < p.ph; y++) {
+      const f = raw[at + y * (stride + 1)], src = raw.subarray(at + y * (stride + 1) + 1, at + (y + 1) * (stride + 1)), out = px.subarray(y * stride, (y + 1) * stride), up = y ? px.subarray((y - 1) * stride, y * stride) : null;
+      for (let x = 0; x < stride; x++) {
+        const a = x >= bpp ? out[x - bpp] : 0, u = up ? up[x] : 0, c = up && x >= bpp ? up[x - bpp] : 0;
+        let v = src[x];
+        if (f === 1) v += a; else if (f === 2) v += u; else if (f === 3) v += (a + u) >> 1;
+        else if (f === 4) { const q = a + u - c, pa = Math.abs(q - a), pb = Math.abs(q - u), pc = Math.abs(q - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? u : c; }
+        else if (f !== 0) return null;
+        out[x] = v & 0xff;
+      }
+    }
+    at += p.ph * (stride + 1);
+    // sample n of a row: the whole value as the file has it (up to 16 bits)
+    const sample = (row, n) => {
+      if (depth === 8) return px[row + n];
+      if (depth === 16) return (px[row + 2 * n] << 8) | px[row + 2 * n + 1];
+      const bit = n * depth;
+      return (px[row + (bit >> 3)] >> (8 - depth - (bit & 7))) & top;
+    };
+    for (let y = 0; y < p.ph; y++) {
+      for (let x = 0; x < p.pw; x++) {
+        const k = (p.y0 + y * p.dy) * w + p.x0 + x * p.dx, row = y * stride, s = (j) => sample(row, x * chans + j);
+        const eight = (v) => (depth === 16 ? v >> 8 : depth < 8 ? Math.round(v * 255 / top) : v);
+        if (ct === 3) {
+          const ix = s(0);
+          rgb[k * 3] = pal?.[ix * 3] ?? 0; rgb[k * 3 + 1] = pal?.[ix * 3 + 1] ?? 0; rgb[k * 3 + 2] = pal?.[ix * 3 + 2] ?? 0;
+          if (alpha) alpha[k] = trns && ix < trns.length ? trns[ix] : 255;
+        } else if (ct === 0 || ct === 4) {
+          const g = s(0);
+          rgb[k * 3] = rgb[k * 3 + 1] = rgb[k * 3 + 2] = eight(g);
+          if (ct === 4) alpha[k] = eight(s(1)); else if (key && g === key[0]) alpha[k] = 0;
+        } else {
+          const r = s(0), g = s(1), bl = s(2);
+          rgb[k * 3] = eight(r); rgb[k * 3 + 1] = eight(g); rgb[k * 3 + 2] = eight(bl);
+          if (ct === 6) alpha[k] = eight(s(3)); else if (key && r === key[0] && g === key[1] && bl === key[2]) alpha[k] = 0;
+        }
+      }
     }
   }
   if (alpha && alpha.every((v) => v === 255)) alpha = null;
@@ -248,11 +533,12 @@ export async function pdfImage(rec, { maxDpi = 0, mmW = 0, mmH = 0 } = {}) {
   if (!rec) return null;
   if (rec.mime === 'image/jpeg') {
     const s = jpegInfo(rec.bytes);
-    if (!s || ![1, 3].includes(s.components)) return null;   // CMYK JPEGs need a colour profile: left out
+    if (!s || ![1, 3, 4].includes(s.components)) return null;
     const dense = maxDpi > 0 && mmW > 0 && s.w / (mmW / 25.4) > maxDpi * 1.01;
-    return { w: s.w, h: s.h, filter: 'DCTDecode', data: rec.bytes, colors: s.components, ...(dense ? { kept: true } : {}) };
+    // four components = CMYK, printed as the PDF's DeviceCMYK (no profile); a file with Adobe's marker holds inverted values (FX.613)
+    return { w: s.w, h: s.h, filter: 'DCTDecode', data: rec.bytes, colors: s.components, ...(s.components === 4 && s.adobe ? { invert: true } : {}), ...(dense ? { kept: true } : {}) };
   }
-  let img = await decodePng(rec.bytes);
+  let img = rec.mime === 'image/png' ? await decodePng(rec.bytes) : decodeRaster(rec);   // BMP, GIF, TIFF go in as their pixels
   if (!img) return null;
   let shrunk = false;
   if (maxDpi > 0 && mmW > 0 && mmH > 0) {
@@ -265,15 +551,39 @@ export async function pdfImage(rec, { maxDpi = 0, mmW = 0, mmH = 0 } = {}) {
 // ---------------------------------------------------------------------------------------------- the screen
 
 const bitmaps = new WeakMap();   // stored record → ImageBitmap | 'loading' | 'failed'
+/** What createImageBitmap takes for a record: the file itself, or (a TIFF, which browsers do not decode) its pixels. */
+function bitmapSource(rec) {
+  if (rec.mime !== 'image/tiff') return new Blob([rec.bytes], { type: rec.mime });
+  const img = decodeRaster(rec);
+  if (!img) return null;
+  const rgba = new Uint8ClampedArray(img.w * img.h * 4);
+  for (let k = 0; k < img.w * img.h; k++) { rgba[k * 4] = img.rgb[k * 3]; rgba[k * 4 + 1] = img.rgb[k * 3 + 1]; rgba[k * 4 + 2] = img.rgb[k * 3 + 2]; rgba[k * 4 + 3] = img.alpha ? img.alpha[k] : 255; }
+  return new ImageData(rgba, img.w, img.h);
+}
+const pending = new WeakMap();   // stored record → the promise of its bitmap
+function startBitmap(rec) {
+  let p = pending.get(rec);
+  if (!p) {
+    bitmaps.set(rec, 'loading');
+    const src = bitmapSource(rec);
+    p = (src ? createImageBitmap(src) : Promise.reject(new Error('picture'))).then((bm) => { bitmaps.set(rec, bm); return bm; }, () => { bitmaps.set(rec, 'failed'); return null; });
+    pending.set(rec, p);
+  }
+  return p;
+}
+/** Decodes records' bitmaps before a picture is made in one go (the PNG export). */
+export async function readyBitmaps(records) {
+  if (typeof createImageBitmap !== 'function') return;
+  for (const rec of records) await startBitmap(rec);
+}
+
 /** The picture's bitmap for drawing on screen, or null while it decodes (`onReady` is called once it can be drawn). */
 export function pictureBitmap(rec, onReady) {
   if (!rec || typeof createImageBitmap !== 'function') return null;
   const got = bitmaps.get(rec);
   if (got && got !== 'loading' && got !== 'failed') return got;
-  if (!got) {
-    bitmaps.set(rec, 'loading');
-    createImageBitmap(new Blob([rec.bytes], { type: rec.mime })).then((bm) => { bitmaps.set(rec, bm); onReady?.(); }, () => bitmaps.set(rec, 'failed'));
-  }
+  if (!got) startBitmap(rec).then((bm) => { if (bm) onReady?.(); });
+  else if (got === 'loading' && onReady) pending.get(rec)?.then((bm) => { if (bm) onReady(); });
   return null;
 }
 
@@ -282,9 +592,9 @@ export function pictureBitmap(rec, onReady) {
  * alpha }] in drawing coordinates), T = drawing → CSS px ([a b c d e f]), (ox, oy) the pane's offset, dpr the device
  * pixel ratio. For view.js (cad-draw): call it in drawCache after the fills, with doc and its redraw.
  */
-export function drawPictures(ctx, list, T, { doc, dpr = 1, ox = 0, oy = 0, onReady } = {}) {
+export function drawPictures(ctx, list, T, { doc, files, dpr = 1, ox = 0, oy = 0, onReady } = {}) {
   for (const p of list || []) {
-    const rec = findPicture(doc, p.file);
+    const rec = files ? files.get(p.file) : findPicture(doc, p.file);   // `files`: a plot's display list brings its own
     const bm = pictureBitmap(rec, onReady);
     if (!bm) continue;
     const q = p.place, M = (x, y) => [T[0] * x + T[2] * y + T[4] + ox, T[1] * x + T[3] * y + T[5] + oy];

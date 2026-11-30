@@ -1,0 +1,4 @@
+- Switch the add-on on in Settings, Add-ons, then open the Test bench tab.
+- Under Instruments, press *IDN? on the simulated power supply, then look at the multimeter and the oscilloscope.
+- Under Test sequence, press Load the sample sequence and Run the sequence, then Print the report.
+- Under Measurement files make a sample file, look at Analysis, and try Machine vision on the sample picture.

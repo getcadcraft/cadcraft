@@ -410,5 +410,16 @@
   "pv.bad.empty": "Garis PV itu tiada bahagian.",
   "pv.title": "Garis PV",
   "pv.note": "Faktor contoh dan jadual wayar, ditetapkan dalam BimCraft oleh orang yang membuatnya. Ini bukan pernyataan pematuhan: semak dengan jurutera bertauliah dan kod yang berkuat kuasa.",
-  "pv.done": "Garis PV diletak pada helaian baharu: {n} bahagian, {w} wayar. Jalankan ELTAG untuk memberi nombor pada bahagian yang anda mahu bernombor."
+  "pv.done": "Garis PV diletak pada helaian baharu: {n} bahagian, {w} wayar. Jalankan ELTAG untuk memberi nombor pada bahagian yang anda mahu bernombor.",
+  "cmd.eloneline.help": "Rajah talian tunggal daripada skematik: setiap peranti kuasa sekali sahaja, konduktor selari sebagai satu talian dengan bilangannya, pada helaian baharu (ELOL)",
+  "ui.oneline": "Rajah talian tunggal",
+  "oneline.title": "Rajah talian tunggal",
+  "oneline.note": "Dibuat daripada skematik; ia tidak mengikut perubahan kemudian. Alat lukisan, bukan kelulusan: jurutera rekod menyemaknya.",
+  "oneline.supply": "Bekalan",
+  "oneline.control": "Kawalan",
+  "oneline.none": "Skematik belum mempunyai peranti kuasa (pemutus litar, fius, sesentuh utama, motor, pengubah), jadi tiada apa untuk rajah talian tunggal.",
+  "oneline.done": "Rajah talian tunggal pada helaian {sheet}: {devices} peranti, {links} laluan, {buses} rel bas, {supplies} bekalan masuk.",
+  "export.exchange": "Papan, litar, kabel dan beban (pertukaran elektrik, JSON)",
+  "exchange.none": "Lukisan belum mempunyai papan agihan (ELINSTALL, Boards), jadi tiada apa untuk ditukar.",
+  "exchange.applied": "Dikemas kini {n} litar daripada fail pertukaran ({unknown} litar dalam fail itu tiada dalam lukisan ini)."
 }

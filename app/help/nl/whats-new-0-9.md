@@ -2,7 +2,7 @@
 title: Wat is er nieuw in 0.9 (eerder)
 summary: Arceringen die hun begrenzing volgen, laaggroepen, gestapelde vloeren, 2D-slimme wanden met deuren en ramen, tekststijlen en een editor voor opgemaakte tekst, een zwevende opdrachtregel, rasterkoppeling, tien manieren om een boog te tekenen, en het Documentenpaneel.
 keywords: wat is er nieuw 0.9, eerdere uitgave, wat is er nieuw, 0.9, release-notes, wijzigingenlog, arcering, associatieve arcering, hatchedit, pat-bestand, patroonbestand, laaggroepen, laygroup, vloeren, gestapelde vloeren, floorlayers, slimme wanden, wand, deur, raam, wandgereedschappen, tekststijl, stijl, mtext-editor, alinea-tekst, opmaak, zwevende opdrachtregel, opdrachtregel, bovenste gebied, compact, rasterkoppeling, grid snap, f9, boog, documentenpaneel, uitchecken, Britse staalmaten, draw.io, Thaise tekst, dxf r12, wat is er nieuw, wijzigingen, 0.8, 0.8.1, versie, nieuwe functies, autocomplete, schim, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, samenvoegen, git, fossil, access, tekenen zonder zicht, schermlezer, grenzen, peilingen, aunits, shx, diagram, ole, geschiedenis, vergelijken, in woorden, eigenschappen, voet en inch, rekken, talen, invoerapparaten, problemen, live, assistenten
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Dit is wat er in CadCraft 0.9 is veranderd, vergeleken met 0.8.1. CadCraft is de 2D- en 3D-tekenapp van CadCraft Studio 0.9 en zijn acht apps. 0.9 maakt het plantekenen af, voegt tekststijlen en een echte teksteditor toe, en geeft meer ruimte op het scherm.

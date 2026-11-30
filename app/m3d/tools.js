@@ -112,6 +112,7 @@ export class Tools {
   }
   keyUp(k) { if (k === 'Shift' && this.lock?.shift) { this.lock = null; this.tool.relock?.(); } }
   value(text) {
+    if (this.tool.rawValue?.(text) === true) return true;   // DC.118: a tool that reads some text itself first (Loop cut: 40%)
     const v = parseValue(text, this.host.units);
     if (!v) { this.host.print(t('m3d.tool.type_a_length')); return false; }
     if (v.kind === 'error') { this.host.print(v.message); return false; }   // 0.7 MC-CALC: a calculation that says where it went wrong
@@ -195,7 +196,8 @@ export class Tools {
   }
   /** What a click picks: a dimension (drawn on top) first, then geometry and guides. */
   pickAt(ev) {
-    return pickDim(this.host.model, this.host.cam, ev.x, ev.y, (m) => formatLength(m, this.host.units), this.touch ? 14 : 6) || pickSection(this.host.model, this.host.cam, ev.x, ev.y, this.touch ? 14 : 6) || pick(this.host.scene(), this.host.cam, ev.x, ev.y, { path: this.host.path, radius: this.touch ? 14 : 7 });
+    const r = this.touch ? 14 : this.host.pickRadius?.() ?? 7;   // the pick box's reach (cursor-mc.js CURSOR_SIZES)
+    return pickDim(this.host.model, this.host.cam, ev.x, ev.y, (m) => formatLength(m, this.host.units), this.touch ? 14 : r - 1) || pickSection(this.host.model, this.host.cam, ev.x, ev.y, this.touch ? 14 : r - 1) || pick(this.host.scene(), this.host.cam, ev.x, ev.y, { path: this.host.path, radius: r });
   }
   /** What the selection divides (0.7 MC-DIVIDE): one edge → {edge}, the edges of one curve → {curve, edge}, else null. */
   divideTarget() {

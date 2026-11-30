@@ -2,7 +2,7 @@
 title: 0.9-da yeniliklər (əvvəlki)
 summary: Sərhədini izləyən ştrixlamalar, qat qrupları, üst-üstə mərtəbələr, qapı və pəncərəli 2D ağıllı divarlar, mətn üslubları və formatlı mətn redaktoru, üzən komanda sətri, şəbəkəyə tutma, dörd dairə ilə qövs, və Sənədlər paneli.
 keywords: 0.9-da yeniliklər, əvvəlki buraxılış, yeniliklər, 0.9, buraxılış qeydləri, dəyişikliklər jurnalı, ştrixlama, əlaqəli ştrixlama, hatchedit, pat faylı, naxış faylı, qat qrupları, laygroup, mərtəbələr, üst-üstə mərtəbələr, floorlayers, ağıllı divarlar, divar, qapı, pəncərə, divar alətləri, mətn üslubu, üslub, mtext redaktoru, abzas mətni, formatlama, üzən komanda sətri, komanda sətri, yuxarı sahə, yığcam, şəbəkəyə tutma, grid snap, f9, qövs, sənədlər paneli, sənədləri yoxla, uk polad ölçüləri, draw.io, tay mətni, dxf r12, yeniliklər, nə yeni var, dəyişikliklər, 0.8, 0.8.1, versiya, yeni xüsusiyyətlər, avtotamamlama, ghost, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, sensorsuz çəkiliş, ekran oxuyucusu, limits, bearings, aunits, shx, diagram, ole, tarixçə, müqayisə, sözlərlə, xassələr, fut və düym, stretch, dillər, giriş qurğuları, problemlər, canlı, köməkçilər
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Bu, CadCraft 0.8-lə müqayisədə 0.9-da nə dəyişdiyini göstərir. CadCraft CadCraft Studio 0.9-un və onun səkkiz tətbiqinin 2D və 3D çertyoj tətbiqidir. 0.9 plan çəkilişini tamamlayır, mətn üslubları və real mətn redaktoru əlavə edir və ekranda daha çox yer verir.

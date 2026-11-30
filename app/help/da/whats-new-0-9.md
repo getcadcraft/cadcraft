@@ -2,7 +2,7 @@
 title: Nyt i 0.9 (tidligere)
 summary: Skraveringer, der følger deres kontur, lag-grupper, stablede etager, 2D-smarte vægge med døre og vinduer, tekststile og en formateret teksteditor, en svævende kommandolinje, gitterfangning, ti måder at tegne en bue på og Dokumenter-panelet.
 keywords: nyt i 0.9, tidligere udgivelse, nyt, 0.9, udgivelsesnoter, ændringslog, skravering, associativ skravering, hatchedit, pat-fil, mønsterfil, lag-grupper, laygroup, etager, stablede etager, floorlayers, smarte vægge, væg, dør, vindue, vægværktøjer, tekststil, stil, mtext-editor, afsnitstekst, formatering, svævende kommandolinje, kommandolinje, øverste område, kompakt, fang til gitter, gitterfang, f9, bue, dokumentpanel, check ud, britiske stålstørrelser, draw.io, thai-tekst, dxf r12, hvad er nyt, udgivelsesnoter, ændringer, 0.8, 0.8.1, version, nye funktioner, autofuldførelse, spøgelse, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, flet, git, fossil, access, tegning uden syn, skærmlæser, grænser, pejlinger, aunits, shx, diagram, ole, historik, sammenlign, med ord, egenskaber, fod og tommer, stræk, sprog, inputenheder, problemer, live, assistenter
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Dette er, hvad der ændrede sig i CadCraft 0.9, sammenlignet med 0.8.1. CadCraft er 2D- og 3D-tegneappen i CadCraft Studio 0.9 og dens otte apps. 0.9 færdiggør plantegningstegning, tilføjer tekststile og en rigtig teksteditor og giver mere plads på skærmen.

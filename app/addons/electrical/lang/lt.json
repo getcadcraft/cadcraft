@@ -410,5 +410,16 @@
   "pv.bad.empty": "Šioje PV vienlinijinėje schemoje nėra dalių.",
   "pv.title": "PV vienlinijinė schema",
   "pv.note": "Pavyzdiniai koeficientai ir laidų lentelės, BimCraft nustatyti jį sukūrusio asmens. Tai nėra atitikties pareiškimas: patikrinkite su kvalifikuotu inžinieriumi ir galiojančiais normatyvais.",
-  "pv.done": "PV vienlinijinė schema įdėta naujame lape: dalių: {n}, laidų: {w}. Paleiskite ELTAG, kad sunumeruotumėte dalis, kurias norite numeruoti."
+  "pv.done": "PV vienlinijinė schema įdėta naujame lape: dalių: {n}, laidų: {w}. Paleiskite ELTAG, kad sunumeruotumėte dalis, kurias norite numeruoti.",
+  "cmd.eloneline.help": "Vienlinijinė schema iš elektros schemos: kiekvienas energijos įrenginys vieną kartą, lygiagretūs laidai kaip viena linija su jų skaičiumi, naujame lape (ELOL)",
+  "ui.oneline": "Vienlinijinė schema",
+  "oneline.title": "Vienlinijinė schema",
+  "oneline.note": "Sudaryta pagal schemą; vėlesnių pakeitimų ji neseka. Tai brėžimo pagalba, o ne patvirtinimas: atsakingas inžinierius ją tikrina.",
+  "oneline.supply": "Maitinimas",
+  "oneline.control": "Valdymas",
+  "oneline.none": "Schemoje dar nėra energijos įrenginių (automatinių jungiklių, saugiklių, pagrindinių kontaktų, variklių, transformatorių), todėl vienlinijinei schemai nėra ko braižyti.",
+  "oneline.done": "Vienlinijinė schema lape {sheet}: {devices} įrenginiai, {links} trasos, {buses} šinos, {supplies} įvadiniai maitinimai.",
+  "export.exchange": "Skydai, grandinės, kabeliai ir apkrovos (elektros duomenų mainai, JSON)",
+  "exchange.none": "Brėžinyje dar nėra paskirstymo skydo (ELINSTALL, Skydai), todėl nėra ko keistis.",
+  "exchange.applied": "Atnaujinta {n} grandinių iš mainų failo ({unknown} jame esančių grandinių nėra šiame brėžinyje)."
 }

@@ -1,0 +1,11 @@
+- Read and write an IDF 3.0 board file and its library file: outline with cut-outs, arcs and circles, drilled holes, keep-outs for parts, copper and vias, placements, component outlines with heights. Board, Open a board file; Files. {#boardlink-idf}
+- Read and write IDX messages (unverified: not checked against the IDX specification): a baseline of the whole board, a change message for one proposal and the answer to it. Proposals, Save as an IDX change. {#boardlink-idx}
+- Place the board in PartCraft: the board with its holes and one body per component as real part features, keep-outs as see-through bodies. Board, Place the board in the part. {#boardlink-bodies}
+- Propose a change from the electrical or the mechanical side: outline, a hole added, moved, resized or removed, a keep-out, a moved component. Propose a change. {#boardlink-changes}
+- Accept or refuse a proposal with a comment; a proposal that no longer fits the board is flagged, and the side that proposed cannot accept. Proposals. {#boardlink-changes}
+- Keep the history of the baseline, every proposal and every decision, and save it with the board. History; Files, Session with history. {#boardlink-history}
+- Turn the differences between your board and the other side's file into a proposal. Board, Compare with a file. {#boardlink-diff}
+- Save the board and its component boxes as a STEP file of exact solids. Files, STEP. {#boardlink-step}
+- Size a plate-fin heat sink for one part from its power, its temperature limit and the room under the lid, see the smallest sink that meets it, and show it in PartCraft. Heat and heat sink. {#boardlink-sink}
+- Send the heat list to the Fields add-on's cooling tool for the temperature of the board and each junction, or save it as a file. Heat and heat sink, Send to the Fields add-on. {#boardlink-handoff}
+- Check the board and its parts against the inside of the enclosure: height under the lid and over the floor, gaps to walls, posts and ribs, openings a part may reach through. Enclosure clearance. {#boardlink-clearance}

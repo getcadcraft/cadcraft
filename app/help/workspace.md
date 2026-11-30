@@ -24,7 +24,7 @@ The {{ui:Full screen}} button, or {{key:Ctrl+Shift+F}} (the Control key on every
 
 ## The toolbar
 
-Under the app bar is the toolbar. Every button runs a command, exactly as if you had typed it, so the command line asks the same questions either way. Hover a button to see its command alias. The groups are:
+Under the app bar is the toolbar. Every button runs a command, exactly as if you had typed it, so the command line asks the same questions either way. Hover a button to see its command alias. On the toolbar {{ui:File}}, {{ui:Edit}} and {{ui:View}} come first, then {{ui:Draw}}, {{ui:Modify}} and the other tool groups; in a window narrower than 1920 pixels {{ui:Edit}} and {{ui:View}} show icons only. The groups are:
 
 | Group | Buttons |
 |---|---|
@@ -104,4 +104,4 @@ The very bottom row is the status bar.
 
 ## The help
 
-{{key:F1}} or the {{ui:Help}} button opens this help as a side panel; the drawing stays usable beside it. It works with no connection. {{key:F1}} again, or {{key:Esc}} inside the panel, closes it. See [Using this help](common:help).
+{{key:F1}} or the {{ui:Help}} button opens this help as a side panel; the drawing stays usable beside it. It works with no connection. {{key:F1}} again, or {{key:Esc}} inside the panel, closes it. See [Using this help](common:help). The Help menu also holds {{ui:About CadCraft}}, which shows the version and edition you are running, a link to the app's page and a {{ui:Report a problem}} button.

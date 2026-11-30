@@ -11,6 +11,8 @@ import { fieldsAuto } from './fields-ui.js';
 import { t } from './i18n.js';
 import { findTable, styleNameFor, BUILTIN as PLOT_BUILTIN, builtinTable } from './plotstyle.js';
 import { DRAWING_FONT } from './view.js';
+import { pdfNotes } from './plotreport.js';   // ORS3.3 / ORS2.12
+import { mountPlotSetups } from './pagesetup-ui.js';   // ORS3.1: page setups in this dialog
 
 export function mountPlot(ctx) {
   const { ui, doc, host, engine, print, focusCommandLine, downloadBlob } = ctx;
@@ -53,6 +55,7 @@ export function mountPlot(ctx) {
       if (plotUi.dpi) plotUi.dpi.value = ['0', '600', '300', '150'].includes(plotPrefs.dpi) ? plotPrefs.dpi : '0';   // pictures: their own resolution, or a cap (WL.13)
       ui.plot.querySelector('[data-plot-publish]').hidden = doc.layouts.length < 2;   // every sheet in one PDF (PUBLISH, 0.4 C36)
       plotUi.status.textContent = '';
+      host.plotSetups?.opened();   // ORS3.1: custom papers listed, the current page setup applied
       ui.plot.showModal();
       updatePlot();
       fillPrinters();
@@ -133,9 +136,16 @@ export function mountPlot(ctx) {
     if (lay) return { sheet: layoutSheet(doc, lay), info: '' };
     const area = plotUi.area.value === 'window' ? plotState?.win : plotUi.area.value === 'display' ? host.viewExtents() : extentsOf(doc);
     if (!area) return { sheet: null, info: plotUi.area.value === 'window' ? t('app.pick_window_plot') : t('app.there_nothing_plot_yet') };
-    const sheet = modelSheet(doc, { area, paper: plotUi.paper.value, portrait: plotUi.orient.value === 'portrait', n: plotUi.scale.value ? +plotUi.scale.value : null });
+    const sheet = modelSheet(doc, { area, paper: plotUi.paper.value, portrait: plotUi.orient.value === 'portrait', n: plotUi.scale.value ? +plotUi.scale.value : null, ...(host.plotSetups?.extras() || {}) });   // ORS3.1: a person's own paper, its margins, the offset
     const mm = (v) => fmt(Math.round(v * 10) / 10);
     const info = t(sheet.scale.fits ? 'app.plot.area' : 'app.plot.area.toobig', { scale: sheet.scale.label, w: mm((area.maxX - area.minX) * sheet.scale.s), h: mm((area.maxY - area.minY) * sheet.scale.s) });
+    // the area comes out tiny on the paper: usually the drawing's Units are not what it was drawn in (36 × 24 drawn in inches, Units
+    // still millimeters or unitless, plots 36 × 24 mm). Say so, with the way out.
+    const aMm = (area.maxX - area.minX) * sheet.scale.s, bMm = (area.maxY - area.minY) * sheet.scale.s;
+    if (sheet.scale.fits && aMm < sheet.w * 0.1 && bMm < sheet.h * 0.1) {
+      const u = ['millimeters', 'centimeters', 'meters', 'inches', 'feet'].includes(doc.meta.units) ? t('props.units.' + doc.meta.units) : t('props.units.none');
+      return { sheet, info: info + ' ' + t('app.plot.area.tiny', { units: u }) };
+    }
     return { sheet, info };
   }
 
@@ -152,12 +162,12 @@ export function mountPlot(ctx) {
     ctx.clearRect(0, 0, cv.width, cv.height);
     if (!sheet) { plotState.list = null; return; }
     if (pdfPending(doc)) { plotUi.save.disabled = plotUi.open.disabled = plotUi.png.disabled = plotUi.svg.disabled = plotUi.print.disabled = true; readPdfUnderlays(doc).then(() => updatePlot()); return; }   // 0.7 D7.24: the underlays' pages first
-    const list = displayList(doc, sheet, { style: style || builtinTable('colour') });
+    const list = displayList(doc, sheet, { style: style || builtinTable('colour'), shareBlocks: true });   // ORS2.12: repeated blocks written once in the PDF
     plotState.list = list; plotState.sheet = sheet;
     const pad = 12 * dpr, k = Math.min((cv.width - 2 * pad) / list.w, (cv.height - 2 * pad) / list.h);
     const ox = (cv.width - list.w * k) / 2, oy = (cv.height - list.h * k) / 2;
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(ox + 3 * dpr, oy + 3 * dpr, list.w * k, list.h * k);
-    drawPreview(ctx, list, { pxPerMm: k, pen: +plotUi.pen.value, font: DRAWING_FONT, ox, oy });
+    drawPreview(ctx, list, { pxPerMm: k, pen: +plotUi.pen.value, font: DRAWING_FONT, ox, oy, onReady: () => { if (plotState?.list === list) updatePlot(); } });   // a picture has decoded: draw it
     ctx.strokeStyle = '#555'; ctx.lineWidth = 1; ctx.strokeRect(ox + 0.5, oy + 0.5, list.w * k - 1, list.h * k - 1);
   }
 
@@ -182,6 +192,8 @@ export function mountPlot(ctx) {
     if (report.missing) print('  ' + t(report.font === 'Helvetica' ? 'app.plot.missing_chars' : 'app.plot.missing_glyphs', { n: report.missing }));   // Helvetica: no font could be embedded
     if (report.pictures) print('  ' + t('app.plot.pictures', { n: report.pictures, cap: report.shrunk ? plotUi.dpi.value : '' }));
     if (report.kept) print('  ' + t('app.plot.pictures_jpeg', { n: report.kept }));
+    if (report.picturesDropped) print('  ' + t('app.plot.pictures_dropped', { n: report.picturesDropped }));   // FX.613: a picture the PDF could not take is said, not left out silently
+    for (const line of pdfNotes(report)) print('  ' + line);   // ORS3.3 / ORS2.12: layers, fonts, shared blocks
     return { blob: new Blob([bytes], { type: 'application/pdf' }), name: safeName(name) };
   }
   /** Hand a Blob to the person as a file: through the host (host.js download), like every other export. The browser
@@ -189,7 +201,7 @@ export function mountPlot(ctx) {
    *  #1827): these buttons clicked an `<a download>` instead, which went down the web view's own download path, and
    *  there the Studio shell's synchronous Save dialog froze the whole window on Linux (KDE Plasma, Wayland). */
   function giveFile(blob, name) { downloadBlob(safeName(name), blob, blob.type || 'application/octet-stream'); }
-  // PNG and SVG come from the same display list as the PDF (plot.js toPngBlob / toSvg); pictures stay in the PDF (0.7 D7.20)
+  // PNG and SVG come from the same display list as the PDF (plot.js toPngBlob / toSvg), pictures included
   plotUi.png.addEventListener('click', async () => {
     const list = plotState?.list;
     if (!list) return;
@@ -299,5 +311,6 @@ export function mountPlot(ctx) {
     closePlot();
   });
 
+  mountPlotSetups({ ui, doc, host, el, t, print, plotUi, getWindow: () => plotState?.win || null, setWindow: (w) => { if (plotState) plotState.win = w; }, update: updatePlot, save: savePlotPrefs });   // ORS3.1
   return { plotPrefs, plotDialog };
 }

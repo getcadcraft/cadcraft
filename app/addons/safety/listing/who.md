@@ -1,0 +1,6 @@
+- An electrical or systems engineer who has to show that every requirement has a design, an implementation, a test and a result.
+- A safety engineer keeping an FMEA, a fault tree and an FMEDA beside the drawing or part they describe.
+- A hardware engineer who wants the single-point and latent fault metrics, or a safe failure fraction, from a failure-mode table without a spreadsheet.
+- A reliability engineer rolling up a parts list with the team's own failure rates.
+- A security engineer keeping a threat analysis in the same file as the design.
+- A student learning how traceability, FMEA, fault trees and hardware metrics fit together.

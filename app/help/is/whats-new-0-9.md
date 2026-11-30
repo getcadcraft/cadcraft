@@ -2,7 +2,7 @@
 title: Nýtt í 0.9 (eldra)
 summary: Skyggingar sem fylgja jaðri sínum, hóp laga, staflaðar hæðir, snjalla tvívíða veggi með hurðum og gluggum, textastíla og formgreindan textaritil, fljótandi skipanalínu, smellifestu á rist, tíu leiðir til að teikna boga, og Skjalaspjaldið.
 keywords: nýtt í 0.9, eldri útgáfa, nýtt, 0.9, útgáfuskýringar, breytingaskrá, skygging, tengd skygging, hatchedit, pat-skrá, mynsturskrá, lagahópar, laygroup, hæðir, staflaðar hæðir, floorlayers, snjallir veggir, veggur, hurð, gluggi, veggjaverkfæri, textastíll, stíll, mtext-ritill, málsgreinatexti, snið, fljótandi skipanalína, skipanalína, efsta svæði, þétt, smella á rist, grid snap, f9, bogi, skjalaspjald, skoðun, útgáfa, nýir eiginleikar, útgáfa 0.8, 0.8.1, sjálfvirk útfylling, draugur, flipi, sketchfix, photosketch, autosheet, details, gridmove, autodim, merki, redline, sameina, git, fossil, access, teikning án sjónar, skjálesari, mörk, hornamæling, aunits, shx, skýringarmynd, ole, saga, bera saman, í orðum, eiginleikar, fet og tommur, teygja, tungumál, inntakstæki, vandamál, lifandi, aðstoðarmenn
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Þetta er það sem breyttist í CadCraft 0.9, miðað við 0.8.1. CadCraft er tvívíða og þrívíða teikniforritið í CadCraft Studio 0.9 og átta forritum þess. 0.9 klárar grunnmyndateikningu, bætir við textastílum og alvöru textaritli, og gefur þér meira rými á skjánum.

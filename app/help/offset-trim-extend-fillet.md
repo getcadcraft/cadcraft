@@ -113,9 +113,9 @@ The line now runs to the inner face of the right wall. Every visible object is a
 
 {{cmd:LENGTHEN}} (`LEN`) changes a length at one end:
 
-1. Type `LEN` and press {{key:Enter}}. Click a line to see its current length; the prompt asks again.
-2. Choose how: `DE` (Delta: an amount to add, negative to take off; `A` for an arc's angle), `P` (Percent: 50 halves it), `T` (Total: the length it should be) or `DY` (Dynamic: drag the end).
-3. Click each object near the end that should move. `U` takes back the last one; {{key:Enter}} ends.
+1. Type `LEN` and press {{key:Enter}}. Click a line, near the end that should move: its current length shows, and you are asked for the new total length. Type it (smaller to shorten, larger to lengthen) and press {{key:Enter}}; the end you clicked moves and the other end stays put. {{key:Enter}} alone keeps the length.
+2. Or choose how: `DE` (Delta: an amount to add, negative to take off; `A` for an arc's angle), `P` (Percent: 50 halves it), `T` (Total: the length it should be) or `DY` (Dynamic: drag the end).
+3. Click each object near the end that should move. The prompt names the way and its amount (`Total 1200`); type `DE`, `P`, `T` or `DY` there to change it. `U` takes back the last one; {{key:Enter}} ends.
 
 Lines, arcs and open polylines (their end segment) can be lengthened.
 

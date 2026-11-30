@@ -36,7 +36,7 @@ At a `Select objects:` prompt inside a command, clicks always add (and {{key:Shi
 
 What a click where there is no object does when no command is running. Either way it starts a selection window (a second click finishes it).
 
-- **Clears the selection** (the start): what was selected is let go. Hold {{key:Shift}} as you click to keep it.
+- **Clears the selection** (the start): what was selected is let go. Hold {{key:Shift}} as you click to keep it. If the second click then finishes a window, what was selected comes back and the window adds to it, so you can select with several windows one after another.
 - **Keeps the selection**: the selection stays, as in other drafting programs; the window adds to it. Press {{key:Esc}} to clear the selection.
 
 ## Dragging to select

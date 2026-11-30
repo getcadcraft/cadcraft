@@ -44,6 +44,7 @@ export function installBlockParams({ root, doc, host, el, t, print, focusCommand
     const paramsBox = el('div', { className: 'cc-bpm-section' });
     const visBox = el('div', { className: 'cc-bpm-section' });
     const refBox = el('div', { className: 'cc-bpm-section' });
+    const dynBox = el('div', { className: 'cc-bpm-section', dataset: { pbSection: '' } });   // 0.12 PB.1
 
     function render() {
       const ref = theRef();
@@ -57,8 +58,11 @@ export function installBlockParams({ root, doc, host, el, t, print, focusCommand
         const nt = input(p.note || '', { bpmPnote: p.name }, t('bpm.note.of', { name: p.name }));
         nt.addEventListener('change', () => edit(B.setParam(bp, { name: p.name, expr: p.expr, note: nt.value.trim() })));
         const err = r.errors.get(p.name);
+        // 0.12 PB.1: the values the parameter may take ('300..2400 step 50' or '6, 8, 10'; empty = any)
+        const vs = input(B.valueSetInput(p), { bpmSet: p.name }, t('pb.bpm.set.of', { name: p.name }), { placeholder: t('pb.bpm.set.empty') });
+        vs.addEventListener('change', () => { const q = B.parseValueSet(vs.value); if (!q.ok) { say(t('pb.say.values'), true); render(); return; } edit(B.setValueSet(bp, p.name, q.set), t('bpm.said.changed', { name: p.name })); });
         return el('tr', { dataset: { bpmRow: p.name } },
-          el('th', { scope: 'row' }, p.name), el('td', {}, ks), el('td', {}, ex),
+          el('th', { scope: 'row' }, p.name), el('td', {}, ks), el('td', {}, ex), el('td', {}, vs),
           el('td', { dataset: { bpmValue: p.name } }, err ? el('span', { className: 'cc-note is-bad' }, why({ error: err })) : fmt(r.values.get(p.name))),
           el('td', {}, nt), el('td', {}, x({ bpmRemove: p.name }, () => edit(B.removeParam(bp, p.name), t('bpm.said.removed', { name: p.name })), t('bpm.remove', { name: p.name }))));
       });
@@ -69,9 +73,9 @@ export function installBlockParams({ root, doc, host, el, t, print, focusCommand
       ne.addEventListener('change', () => { if (nn.value.trim() && ne.value.trim()) add(); });
       paramsBox.replaceChildren(el('h3', { className: 'cc-h' }, t('bpm.params')),
         el('table', { className: 'cc-bpm-table' },
-          el('thead', {}, el('tr', {}, ...['bpm.col.name', 'bpm.col.kind', 'bpm.col.expr', 'bpm.col.value', 'bpm.col.note', ''].map((k) => el('th', { scope: 'col' }, k ? t(k) : '')))),
+          el('thead', {}, el('tr', {}, ...['bpm.col.name', 'bpm.col.kind', 'bpm.col.expr', 'pb.bpm.col.set', 'bpm.col.value', 'bpm.col.note', ''].map((k) => el('th', { scope: 'col' }, k ? t(k) : '')))),
           el('tbody', {}, ...rows,
-            el('tr', { className: 'cc-bpm-new' }, el('td', {}, nn), el('td', {}, nk), el('td', {}, ne), el('td', {}), el('td', {}), el('td', {}, small(t('bpm.add'), { bpmAdd: '' }, add))))),
+            el('tr', { className: 'cc-bpm-new' }, el('td', {}, nn), el('td', {}, nk), el('td', {}, ne), el('td', {}), el('td', {}), el('td', {}), el('td', {}, small(t('bpm.add'), { bpmAdd: '' }, add))))),
         bp.params.length ? null : el('p', { className: 'cc-note' }, t('bpm.params.none')));
       // ---- visibility parameters
       const visRows = bp.vis.map((v) => {
@@ -103,6 +107,19 @@ export function installBlockParams({ root, doc, host, el, t, print, focusCommand
         bp.vis.length ? null : el('p', { className: 'cc-note' }, t('bpm.vis.none')),
         el('div', { className: 'cc-bpm-row' }, nv, small(t('bpm.addvis'), { bpmAddvis: '' }, () => { const n = nv.value.trim(); if (n) edit(B.addVis(bp, n, t('bpm.state.first')), t('bpm.said.added', { name: n })); })),
         be ? null : el('p', { className: 'cc-note' }, t('bpm.assign.where')));
+      // ---- 0.12 PB.1: what the parameters do (actions, grips, size tables). PBLOCK adds them; here they are listed and removed.
+      const dynRow = (which, x, i, remove) => el('li', { className: 'cc-bpm-state', dataset: { pbItem: which + ':' + i } }, el('span', {}, B.describeDyn(which, x)),
+        el('button', { type: 'button', className: 'cc-x', 'aria-label': t('pb.bpm.remove'), title: t('pb.bpm.remove'), dataset: { pbRemove: which + ':' + i }, onclick: () => edit(remove(), t('pb.say.done')) }, '×'));
+      const nDyn = (bp.acts?.length || 0) + (bp.grips?.length || 0) + (bp.tables?.length || 0);
+      dynBox.replaceChildren(el('h3', { className: 'cc-h' }, t('pb.bpm.title')),
+        nDyn ? null : el('p', { className: 'cc-note' }, t('pb.bpm.none')),
+        bp.acts?.length ? el('p', { className: 'cc-note' }, t('pb.bpm.acts')) : null,
+        bp.acts?.length ? el('ul', { className: 'cc-bpm-states' }, ...bp.acts.map((a, i) => dynRow('acts', a, i, () => B.removeAct(bp, i)))) : null,
+        bp.grips?.length ? el('p', { className: 'cc-note' }, t('pb.bpm.grips')) : null,
+        bp.grips?.length ? el('ul', { className: 'cc-bpm-states' }, ...bp.grips.map((g, i) => dynRow('grips', g, i, () => B.removeGrip(bp, i)))) : null,
+        bp.tables?.length ? el('p', { className: 'cc-note' }, t('pb.bpm.tables')) : null,
+        bp.tables?.length ? el('ul', { className: 'cc-bpm-states' }, ...bp.tables.map((tb, i) => dynRow('tables', tb, i, () => B.removeTable(bp, tb.name)))) : null,
+        el('p', { className: 'cc-note' }, t('pb.bpm.how')));
       // ---- this reference
       if (!ref) { refBox.replaceChildren(); refBox.hidden = true; return; }
       refBox.hidden = false;
@@ -126,7 +143,7 @@ export function installBlockParams({ root, doc, host, el, t, print, focusCommand
     }
     const dlg = el('dialog', { className: 'cc-dialog cc-ask cc-dsdlg cc-bpm', 'aria-labelledby': 'cc-bpm-title', dataset: { bpm: name } },
       el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-bpm-title' }, t('bpm.title', { name }))),
-      el('div', { className: 'cc-bpm-body' }, paramsBox, visBox, refBox, note),
+      el('div', { className: 'cc-bpm-body' }, paramsBox, visBox, dynBox, refBox, note),
       el('div', { className: 'cc-plot-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { bpmClose: '' }, onclick: () => dlg.close() }, t('bpm.close'))));
     dlg.addEventListener('keydown', (e) => e.stopPropagation());
     dlg.addEventListener('close', () => { dlg.remove(); host.redraw?.(); focusCommandLine(); done(); });

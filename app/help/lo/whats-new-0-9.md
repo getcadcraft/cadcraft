@@ -2,7 +2,7 @@
 title: ໃໝ່ໃນ 0.9 (ກ່ອນໜ້າ)
 summary: ແຮັດທີ່ຕິດຕາມເສັ້ນຂອບ, ກຸ່ມເລເຢີ, ຊັ້ນຊ້ອນກັນ, ຝາອັດສະລິຍະ 2 ມິຕິພ້ອມປະຕູ ແລະ ປ່ອງຢ້ຽມ, ຮູບແບບຂໍ້ຄວາມ ແລະ ຕົວແກ້ໄຂຂໍ້ຄວາມທີ່ຈັດຮູບແບບໄດ້, ແຖວຄຳສັ່ງທີ່ລອຍໄດ້, ດູດຕິດຕາຕະລາງ, ສິບວິທີແຕ້ມເສັ້ນໂຄ້ງ, ແລະ ແຜງເອກະສານ.
 keywords: whats new 0.9, earlier release, whats new, 0.9, release notes, changelog, hatch, associative hatch, hatchedit, pat file, pattern file, layer groups, laygroup, floors, stacked floors, floorlayers, smart walls, wall, door, window, wall tools, text style, style, mtext editor, paragraph text, formatting, floating command line, command line, top area, compact, snap to grid, grid snap, f9, arc, documents panel, check out, uk steel sizes, draw.io, thai text, dxf r12, whats new, what's new, release notes, changelog, changes, 0.8, 0.8.1, version, new features, autocomplete, ghost, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, draft without sight, screen reader, limits, bearings, aunits, shx, diagram, ole, history, compare, in words, properties, feet and inches, stretch, languages, input devices, problems, live, assistants, ໃໝ່, ບັນທຶກການປ່ອຍ, ການປ່ຽນແປງ, ຄຸນສົມບັດ, ຮຸ່ນ
-from: 3451e64c
+from: 1c6e477a
 ---
 
 ນີ້ແມ່ນສິ່ງທີ່ປ່ຽນໄປໃນ CadCraft 0.9, ເມື່ອທຽບກັບ 0.8.1. CadCraft ແມ່ນແອັບແບບແຕ້ມ 2 ແລະ 3 ມິຕິຂອງ CadCraft Studio 0.9 ແລະ ແອັບອື່ນອີກ 8 ຕົວ. 0.9 ສຳເລັດການຮ່າງແບບແຜນຜັງ, ເພີ່ມຮູບແບບຂໍ້ຄວາມ ແລະ ຕົວແກ້ໄຂຂໍ້ຄວາມແທ້, ແລະ ໃຫ້ພື້ນທີ່ເທິງໜ້າຈໍຫຼາຍຂຶ້ນ.

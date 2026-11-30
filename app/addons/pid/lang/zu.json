@@ -556,5 +556,22 @@
   "co.bad.out": "Isitrimu ngasinye esisha kudingeka igama elisha: liqale ngohlamvu, libe nezinhlamvu ezingama-24 noma ngaphansi, futhi lingabe likhona emodelini.",
   "co.bad.ports": "Nikeza igama leport elilodwa ngesitrimu ngasinye.",
   "co.bad.param": "Bhala amapharamitha njenge-Name=value, ahlukaniswe ngamasemikholoni.",
-  "co.added": "Iyunithi {id} ({prog}) yengezwe kumodeli yenqubo: ngena {ins}, phuma {outs}."
+  "co.added": "Iyunithi {id} ({prog}) yengezwe kumodeli yenqubo: ngena {ins}, phuma {outs}.",
+  "live.h.trend": "Umkhuba",
+  "live.trend.tag": "Ithegi",
+  "live.trend.save": "Londoloza umkhuba (CSV)",
+  "live.trend.none": "Akukho okuzodwetshwa okwamanje. Bonisa izilinganiso noma ufunde amadivayisi: ukufunda ngakunye kwengeza emkhubeni.",
+  "live.trend.caption": "{label}: amanani {n}, ubuncane {min}, ubukhulu {max} {unit}.",
+  "live.trend.gap": "Izikhefu emugqeni: ikhwalithi embi, noma akukho nani isikhathi esidlula {s} s.",
+  "live.act.fill": "Gcwalisa imephu emdwebeni",
+  "live.fill.done": "Amathegi {n} emdwebeni engezwe emephini. Nikeza ngalinye idivayisi nekheli.",
+  "live.fill.none": "Lonke ithegi emdwebeni selingeziwe emephini.",
+  "live.poll.label": "Qhubeka ufunda njalo",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Ufunda amadivayisi njalo {s} s. Khipha ukukhetha ukuze umise.",
+  "live.poll.off": "Ukufunda kumisiwe.",
+  "live.act.history": "Layisha umlando (OPC UA)",
+  "live.hist.hours": "amahora emuva",
+  "live.hist.done": "Amanani {n} adlule alayishwe kusevha.",
+  "live.hist.none": "Ukulayisha umlando kudinga uxhumo lwe-OPC UA lwe-CadCraft Studio: ikhasi lesiphequluli alikwazi ukufinyelela useva yesitshalo."
 }

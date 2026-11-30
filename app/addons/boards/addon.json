@@ -1,0 +1,26 @@
+{
+  "id": "boards",
+  "name": "Board design",
+  "version": "0.12.0",
+  "apps": [
+    "cadcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage",
+    "problems"
+  ],
+  "enhances": [
+    "circuit"
+  ],
+  "description": "A circuit board from a netlist or an open circuit in one step: placed, routed, checked, drawn in your drawing and shown in 3D with a picture out. Stackup and trace impedance, rule and manufacturing checks, Gerber, drill and ODB++ read-back, panels, test-probe access, length matching and a parts library. A design aid: your board house decides.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "Our own engine. The field solver is quasi-static and agrees with exact stripline results within 0.5 % in our tests. Fabrication and probe limits and laminate figures are examples until you type yours; length-matching templates only name groups, their numbers are examples. Gerber and ODB++ files were read back by our own readers only, not by a board house. No part data service. From a circuit the board is built by kind of part: footprints, transistor pad order and part bodies are typical examples, not read from a maker's sheet or a standard; the router can leave nets unrouted and says which. The 3D view is a simple look-alike of each package, not a model of a maker's part; it draws no solder mask openings or reference text. Supply pads of chips follow a stated naming rule (nothing is added when the sheet has no supply net, and those pads are listed); a picked package sets the footprint, but pad orders are examples and some are guesses, which the statement says. The parts list goes to TakeoffCraft with no prices."
+}

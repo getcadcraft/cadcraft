@@ -410,5 +410,16 @@
   "pv.bad.empty": "Det PV-enstregsdiagram har ingen dele.",
   "pv.title": "PV-enstregsdiagram",
   "pv.note": "Eksempelfaktorer og ledningstabeller, angivet i BimCraft af den, der lavede dette. Ikke en erklæring om overholdelse: kontrollér med en kvalificeret ingeniør og de gældende regler.",
-  "pv.done": "PV-enstregsdiagram placeret på et nyt ark: {n} dele, {w} ledninger. Kør ELTAG for at nummerere de dele, du vil have nummereret."
+  "pv.done": "PV-enstregsdiagram placeret på et nyt ark: {n} dele, {w} ledninger. Kør ELTAG for at nummerere de dele, du vil have nummereret.",
+  "cmd.eloneline.help": "Et enlinjediagram fra skemaet: hver effektenhed én gang, parallelle ledere som én linje med deres antal, på et nyt ark (ELOL)",
+  "ui.oneline": "Enlinjediagram",
+  "oneline.title": "Enlinjediagram",
+  "oneline.note": "Lavet ud fra skemaet; følger ikke senere ændringer. Et tegnehjælpemiddel, ikke en godkendelse: ansvarlig ingeniør kontrollerer det.",
+  "oneline.supply": "Forsyning",
+  "oneline.control": "Styring",
+  "oneline.none": "Skemaet har endnu ingen effektenheder (automater, sikringer, hovedkontakter, motorer, transformere), så der er intet at lave et enlinjediagram ud fra.",
+  "oneline.done": "Enlinjediagram på ark {sheet}: {devices} enheder, {links} kabelforløb, {buses} samleskinner, {supplies} indgående forsyninger.",
+  "export.exchange": "Tavler, grupper, kabler og laster (elektrisk udveksling, JSON)",
+  "exchange.none": "Tegningen har endnu ingen fordelingstavle (ELINSTALL, Tavler), så der er intet at udveksle.",
+  "exchange.applied": "Opdaterede {n} grupper fra udvekslingsfilen ({unknown} grupper i den findes ikke i denne tegning)."
 }

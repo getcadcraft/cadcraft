@@ -1,0 +1,23 @@
+{
+  "id": "boardlink",
+  "name": "Board to enclosure",
+  "version": "0.12.0",
+  "apps": [
+    "partcraft",
+    "cadcraft"
+  ],
+  "api": "1.3",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage"
+  ],
+  "description": "A circuit board for the people who design the box around it: IDF 3.0 files and IDX files (IDX is unverified: not checked against the IDX specification), the board as bodies in PartCraft, changes proposed, accepted or refused with a history, STEP out, a heat sink helper with a hand-off to the Fields add-on, and a clearance check of the enclosure against part heights. An aid, not an approval.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "Our own engine. IDF layouts were compared with a public reader that quotes the specification; no file was opened in another program. IDX was written without its schema (a paid document we do not hold) and is unverified: not checked against the IDX specification. Heat sink numbers are textbook estimates, 30 percent or worse. Component bodies are boxes at the part's height, or a 2 mm stand-in."
+}

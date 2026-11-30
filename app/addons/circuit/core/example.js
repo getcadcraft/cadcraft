@@ -9,7 +9,7 @@ export function exampleSheet() {
   const c = S.placePart(s, 'C', 360, 160, 1);
   const g = S.placePart(s, 'GND', 220, 280);
   const sc = S.placePart(s, 'SCOPE', 460, 80);
-  const pl = S.placePart(s, 'PLOT', 520, 80);
+  const pl = S.placePart(s, 'PLOT', 600, 80);   // apart from the scope, so their tags do not overlap
   S.connect(s, v.id + '.p', r.id + '.a');
   S.connect(s, r.id + '.b', c.id + '.a');
   S.connect(s, c.id + '.b', g.id + '.g');

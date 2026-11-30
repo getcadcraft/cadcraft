@@ -1,0 +1,214 @@
+{
+ "format": "cadcraft-lesson",
+ "version": 1,
+ "id": "bjt",
+ "title": "The transistor as a switch",
+ "goal": "Use a small base current to switch a larger collector current: off with no input, fully on (saturated) with a good input, and off again when the input is too small.",
+ "vars": {
+  "Vcc": "5",
+  "Vin": "5",
+  "Rb": "4.7k",
+  "Rc": "330",
+  "Is": "1e-16",
+  "Vsmall": "0.5"
+ },
+ "steps": [
+  {
+   "title": "Input low, switch off",
+   "text": "Build a 5 V supply, a 330 ohm load R2 from the supply to the collector of an NPN transistor, the emitter to ground, and a base resistor R1 = 4.7k from a second source (set to 0 V) to the base. Name the collector net col and the base net base. With 0 V in, no base current flows and the load sees no current.",
+   "circuit": {
+    "parts": [
+     {
+      "id": "V1",
+      "type": "V",
+      "at": [
+       80,
+       160
+      ],
+      "values": {
+       "dc": "$Vcc"
+      }
+     },
+     {
+      "id": "V2",
+      "type": "V",
+      "at": [
+       120,
+       220
+      ],
+      "values": {
+       "dc": "0"
+      }
+     },
+     {
+      "id": "R2",
+      "type": "R",
+      "at": [
+       420,
+       100
+      ],
+      "rot": 1,
+      "values": {
+       "value": "$Rc"
+      }
+     },
+     {
+      "id": "Q1",
+      "type": "NPN",
+      "at": [
+       400,
+       200
+      ]
+     },
+     {
+      "id": "R1",
+      "type": "R",
+      "at": [
+       270,
+       200
+      ],
+      "values": {
+       "value": "$Rb"
+      }
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       240
+      ]
+     },
+     {
+      "id": "G2",
+      "type": "GND",
+      "at": [
+       420,
+       280
+      ]
+     },
+     {
+      "id": "G3",
+      "type": "GND",
+      "at": [
+       120,
+       300
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "R2.a",
+      "V1.p"
+     ],
+     [
+      "R2.b",
+      "Q1.c"
+     ],
+     [
+      "V2.p",
+      "R1.a"
+     ],
+     [
+      "R1.b",
+      "Q1.b"
+     ],
+     [
+      "Q1.e",
+      "G2.g"
+     ],
+     [
+      "V1.n",
+      "G1.g"
+     ],
+     [
+      "V2.n",
+      "G3.g"
+     ]
+    ],
+    "names": {
+     "Q1.c": "col",
+     "Q1.b": "base"
+    }
+   },
+   "checks": [
+    {
+     "measure": "v(col)",
+     "label": "Collector voltage",
+     "expect": "Vcc",
+     "tol": {
+      "abs": 0.05
+     },
+     "hint": "With the transistor off, no current flows in the load, so the collector sits at the supply."
+    },
+    {
+     "measure": "i(R2)",
+     "label": "Load current",
+     "expect": "0",
+     "tol": {
+      "abs": 0.000001
+     },
+     "hint": "No base current means no collector current."
+    }
+   ]
+  },
+  {
+   "title": "Input high, switch on",
+   "text": "Set the input source to 5 V. Base current flows through R1 and the transistor turns on hard. The collector falls close to ground (saturation) and the load gets nearly the whole supply.",
+   "live": true,
+   "circuit": {
+    "from": "previous",
+    "set": {
+     "V2.dc": "$Vin"
+    }
+   },
+   "checks": [
+    {
+     "measure": "i(R1)",
+     "label": "Base current",
+     "expect": "(Vin-diode_drop(Vin,Rb,Is,1))/Rb",
+     "tol": {
+      "rel": 0.05
+     },
+     "hint": "The base-emitter junction is a diode: the base resistor has the input minus about 0.7 V across it."
+    },
+    {
+     "measure": "v(col)",
+     "label": "Collector voltage is low",
+     "below": "0.3",
+     "hint": "A saturated switch has a collector voltage of a few tenths of a volt at most. If it is higher, give it more base current (a smaller R1)."
+    },
+    {
+     "measure": "i(R2)",
+     "label": "Load current",
+     "expect": "Vcc/Rc",
+     "tol": {
+      "rel": 0.06
+     },
+     "hint": "With the collector near ground the load current is about the supply divided by the load resistance."
+    }
+   ]
+  },
+  {
+   "title": "An input that is too small",
+   "text": "Set the input to 0.5 V. That is below what the base-emitter junction needs, so the switch stays off even though the input is not zero.",
+   "circuit": {
+    "from": "previous",
+    "set": {
+     "V2.dc": "$Vsmall"
+    }
+   },
+   "checks": [
+    {
+     "measure": "v(col)",
+     "label": "Collector voltage",
+     "expect": "Vcc",
+     "tol": {
+      "abs": 0.05
+     },
+     "hint": "Half a volt on the base is not enough to turn the transistor on: the collector stays at the supply."
+    }
+   ]
+  }
+ ]
+}

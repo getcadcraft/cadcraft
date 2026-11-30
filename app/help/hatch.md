@@ -39,9 +39,20 @@ Type `?` at the pattern question for the list. The standard ones are ANSI31 to A
 
 **Pattern files.** Type `F` (Pattern file) at `Pick internal point` and choose a `.pat` file. The patterns in it join the list; with more than one you are asked which to use. A file with no pattern CadCraft can read says so, and any pattern it skipped is counted. Sizes in a `.pat` file have no unit of their own, so they are read in the drawing's units. Only files written to the usual `.pat` format have been tried; none made by another program.
 
+**Pick from pictures.** At `Pick internal point`, type `LB` (LiBrary), or click it on the command line: the hatch library opens with a picture of every pattern. Choose one, close the library, and go on picking areas.
+
+**Real size.** Brick and timber can be drawn from their real sizes instead of a scale. At the pattern question in `HATCH` type `RS`, or open {{cmd:HATCHLIB}}. Brick takes its bond (stretcher, English, Flemish or stack), the brick length and course height with one joint, and the joint width: 225 x 75 with a 10 joint to start, then your own. Timber takes a list: gap, board, gap, board (20, 50, 20, 100 to start). The sizes are in the drawing's units and stay editable in {{ui:Properties}} under Real size. These starting sizes are not a checked standard.
+
+**The library.** {{cmd:HATCHLIB}} shows a picture of every pattern, lets you load and export `.pat` files, and edits a copy of any pattern line by line with a live preview.
+
 ## Change a hatch
 
+
 Select it (click one of its lines). In {{ui:Properties}}: {{ui:Pattern}}, {{ui:Pattern scale}} and {{ui:Pattern angle}}. Hatches from opened drawings show their pattern when it is one of the standard ones; others show as a light tone of their color.
+
+## See the lines under a fill
+
+{{cmd:FILL}} `OFF` (or {{cmd:FILLMODE}} `0`) turns every solid and gradient fill in the drawing into its outline, and a polyline with width into its edges. Use it to see linework under a heavy fill, or to save ink on a check plot; the plot follows it. `FILL` `ON` brings the fills back. Nothing in the drawing changes, and the setting is saved with the file. <!-- ORS2.6 -->
 
 ## Common mistakes
 
@@ -60,12 +71,29 @@ The link ends, and the command line says so, if the boundary no longer closes or
 
 A hatch that has no boundary any more (the boundary was erased, or the file came without it) can give it back: `HATCHGENERATEBOUNDARY` (`HGB`) draws a closed polyline round each loop of the hatch and, if you answer Yes, links the hatch to them.
 
+**Grips on a hatch.** Select a hatch and it shows a grip on each corner of its boundary and one on its pattern origin. Drag a corner to reshape an unlinked hatch. On a linked hatch the corner grip reshapes the objects that bound it (a line end, a polyline vertex) and the hatch follows; a corner that is not a corner of any boundary object (a circle's piece) ends the link. Drag the origin grip to slide the pattern. A hatch with hundreds of corners shows only the origin grip.
+
+## A shape with its own fill
+
+{{cmd:SHAPEFILL}}, or the Fill option of {{cmd:RECTANG}} and {{cmd:PLINE}}, gives a closed shape a fill of its own: a hatch linked to it that you cannot pick apart by accident. Selecting one selects both; move, stretch and erase act on both. It is the same linked hatch as above, so the file is a polyline and a hatch and any program can open it.
+
 ## A gradient fill
+
 
 `GRADIENT` (`GD`) fills an area with a gradient instead of a pattern: the same picks as `HATCH`, after it asks the type (linear, cylindrical, spherical, hemispherical, curved, and each of those inverted), one color with a tint or two colors, the angle, and centered or not. In `HATCH` the option `G` does the same. `HATCHEDIT` `G`, or {{ui:Properties}} under Gradient, changes a gradient or turns any hatch into one.
 
-A gradient shows on screen and in plots. Save as DWG 2004 or later and other programs get a real gradient hatch. DXF 2000 and DWG 2000 have no gradient: there CadCraft keeps it for itself and other programs see a solid fill in the first color.
+A gradient shows on screen and in plots. Save as DWG 2004 or later and other programs get a real gradient hatch. DXF 2004 and later keep it too. DXF 2000 and DWG 2000 have no gradient: there CadCraft keeps it for itself and other programs see a solid fill in the first color.
 
 ## Trim a hatch
 
 `TRIM` cuts a hatch like any other object. Click the hatch on the side of the cutting edge you want gone: the edges split the hatched area and that piece is removed. In Quick mode every object is a cutting edge; choose the edges first (option `T`) when there are many. A trimmed hatch is no longer linked to its boundary, because it no longer fills it.
+
+### Cut a polygon shape out of a hatch
+
+1. Hatch an area.
+2. Draw the cutting shape as a closed polyline: type `PL`, click the corners, then type `C` to close it. It can sit inside the hatch or cross its edge.
+3. Type `TR` and press {{key:Enter}}.
+4. Click on one of the hatch lines **inside** the polygon to remove that part and leave a hole. Click on a hatch line **outside** the polygon to keep only what is inside it.
+5. Press {{key:Enter}}. You can erase the polygon afterwards; the hatch keeps its new shape.
+
+If other lines cross the same area and cut it too, type `T` first and choose only the polygon as the cutting edge.

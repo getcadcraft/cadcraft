@@ -556,5 +556,22 @@
   "co.bad.out": "Kiekvienam naujam srautui reikia naujo pavadinimo: pradėkite raide, iki 24 simbolių, nepavartoto modelyje.",
   "co.bad.ports": "Nurodykite po vieną prievado pavadinimą kiekvienam srautui.",
   "co.bad.param": "Parametrus rašykite kaip Pavadinimas=reikšmė, atskirdami kabliataškiais.",
-  "co.added": "Įrenginys {id} ({prog}) pridėtas prie proceso modelio: įeina {ins}, išeina {outs}."
+  "co.added": "Įrenginys {id} ({prog}) pridėtas prie proceso modelio: įeina {ins}, išeina {outs}.",
+  "live.h.trend": "Tendencija",
+  "live.trend.tag": "Žymė",
+  "live.trend.save": "Įrašyti tendenciją (CSV)",
+  "live.trend.none": "Dar nėra ko braižyti. Rodykite rodmenis arba nuskaitykite įrenginius: kiekvienas nuskaitymas papildo tendenciją.",
+  "live.trend.caption": "{label}: {n} reikšmių, nuo {min} iki {max} {unit}.",
+  "live.trend.gap": "Linijos pertrūkiai: bloga kokybė arba nėra reikšmės ilgiau nei {s} s.",
+  "live.act.fill": "Užpildyti žemėlapį iš brėžinio",
+  "live.fill.done": "Į žemėlapį pridėta {n} žymų iš brėžinio. Kiekvienai nurodykite įrenginį ir adresą.",
+  "live.fill.none": "Visos brėžinio žymos jau yra žemėlapyje.",
+  "live.poll.label": "Nuskaityti kas",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Įrenginiai nuskaitomi kas {s} s. Nuimkite varnelę, kad sustabdytumėte.",
+  "live.poll.off": "Nuskaitymas sustabdytas.",
+  "live.act.history": "Įkelti istoriją (OPC UA)",
+  "live.hist.hours": "valandų atgal",
+  "live.hist.done": "Iš serverio įkelta {n} ankstesnių reikšmių.",
+  "live.hist.none": "Istorijai įkelti reikia CadCraft Studio OPC UA ryšio: naršyklės puslapis negali pasiekti gamyklos serverio."
 }

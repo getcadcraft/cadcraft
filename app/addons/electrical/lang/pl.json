@@ -410,5 +410,16 @@
   "pv.bad.empty": "Ten schemat jednokreskowy PV nie ma części.",
   "pv.title": "Schemat jednokreskowy PV",
   "pv.note": "Przykładowe współczynniki i tabele przewodów, ustawione w BimCraft przez osobę, która to wykonała. To nie jest oświadczenie o zgodności: sprawdź u wykwalifikowanego inżyniera i według obowiązujących przepisów.",
-  "pv.done": "Schemat jednokreskowy PV umieszczono na nowym arkuszu: części: {n}, przewodów: {w}. Uruchom ELTAG, aby ponumerować części, które chcesz numerować."
+  "pv.done": "Schemat jednokreskowy PV umieszczono na nowym arkuszu: części: {n}, przewodów: {w}. Uruchom ELTAG, aby ponumerować części, które chcesz numerować.",
+  "cmd.eloneline.help": "Schemat jednokreskowy ze schematu: każde urządzenie energetyczne raz, równoległe przewody jako jedna linia z ich liczbą, na nowym arkuszu (ELOL)",
+  "ui.oneline": "Schemat jednokreskowy",
+  "oneline.title": "Schemat jednokreskowy",
+  "oneline.note": "Wykonano na podstawie schematu; nie uwzględnia późniejszych zmian. Pomoc rysunkowa, a nie zatwierdzenie: sprawdza inżynier odpowiedzialny za projekt.",
+  "oneline.supply": "Zasilanie",
+  "oneline.control": "Sterowanie",
+  "oneline.none": "Schemat nie zawiera jeszcze urządzeń energetycznych (wyłączników, bezpieczników, styczników głównych, silników, transformatorów), więc nie ma czego przedstawić na schemacie jednokreskowym.",
+  "oneline.done": "Schemat jednokreskowy na arkuszu {sheet}. Urządzenia: {devices}, trasy: {links}, szyny zbiorcze: {buses}, zasilania wejściowe: {supplies}.",
+  "export.exchange": "Tablice rozdzielcze, obwody, kable i odbiorniki (wymiana danych elektrycznych, JSON)",
+  "exchange.none": "Rysunek nie zawiera jeszcze tablicy rozdzielczej (ELINSTALL, Boards), więc nie ma czego wymieniać.",
+  "exchange.applied": "Zaktualizowano obwody z pliku wymiany: {n}. Pominięte, bo nie ma ich w tym rysunku: {unknown}."
 }

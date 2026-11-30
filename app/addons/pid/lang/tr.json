@@ -556,5 +556,22 @@
   "co.bad.out": "Her yeni akımın yeni bir adı olmalı: bir harfle başlamalı, en fazla 24 karakter olmalı ve modelde zaten bulunmamalı.",
   "co.bad.ports": "Her akım için bir bağlantı noktası adı verin.",
   "co.bad.param": "Parametreleri Ad=değer biçiminde, noktalı virgülle ayırarak yazın.",
-  "co.added": "Birim {id} ({prog}) süreç modeline eklendi: giren {ins}, çıkan {outs}."
+  "co.added": "Birim {id} ({prog}) süreç modeline eklendi: giren {ins}, çıkan {outs}.",
+  "live.h.trend": "Eğilim",
+  "live.trend.tag": "Etiket",
+  "live.trend.save": "Eğilimi kaydet (CSV)",
+  "live.trend.none": "Henüz çizilecek bir şey yok. Okumaları gösterin veya cihazları okuyun: her okuma eğilime eklenir.",
+  "live.trend.caption": "{label}: {n} değer, {min} ile {max} {unit} arası.",
+  "live.trend.gap": "Çizgide kopmalar: kötü kalite veya {s} s'den uzun süre değer yok.",
+  "live.act.fill": "Haritayı çizimden doldur",
+  "live.fill.done": "Çizimdeki {n} etiket haritaya eklendi. Her birine bir cihaz ve adres verin.",
+  "live.fill.none": "Çizimdeki her etiket zaten haritada.",
+  "live.poll.label": "Şu aralıkla okumaya devam et",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Cihazlar {s} s aralıkla okunuyor. Durdurmak için işareti kaldırın.",
+  "live.poll.off": "Okuma durduruldu.",
+  "live.act.history": "Geçmişi yükle (OPC UA)",
+  "live.hist.hours": "saat geriye",
+  "live.hist.done": "Sunucudan {n} geçmiş değer yüklendi.",
+  "live.hist.none": "Geçmişi yüklemek için CadCraft Studio'nun OPC UA bağlantısı gerekir: tarayıcı sayfası bir tesis sunucusuna ulaşamaz."
 }

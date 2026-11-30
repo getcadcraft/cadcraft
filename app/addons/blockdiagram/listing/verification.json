@@ -1,0 +1,99 @@
+{
+ "cases": [
+  {
+   "id": "bd-diagram",
+   "name": "Diagrams save, open and refuse what they cannot run",
+   "result": "A diagram saved and opened again is unchanged and runs to the same numbers; an unknown block or a wire to nothing is left out and named; wiring from an output block or to an input that does not exist is refused (bin/test-blockdiagram.mjs)"
+  },
+  {
+   "id": "bd-continuous",
+   "name": "Continuous runs against closed forms and a second solver",
+   "result": "The integral of a constant is exact; a first-order lag follows 1 - e^(-t); halving the step cuts the Runge-Kutta error 16 times and the Euler error 2 times; a PID loop round 1/(s(s+1)(s+5)) agrees with the closed-loop transfer function to 1e-6 over 10 s; an RC low-pass agrees with the acausal circuit solver (bin/test-blockdiagram.mjs)"
+  },
+  {
+   "id": "bd-discrete",
+   "name": "Discrete and mixed runs against hand recurrences",
+   "result": "A discrete transfer function equals an independent filter routine over 200 samples; a discrete PI loop equals the recurrence written out by hand to 1e-12; the same controller on the continuous plant through a sample and hold matches the zero-order-hold model at the samples to 1e-9; two sample times run together (bin/test-blockdiagram.mjs)"
+  },
+  {
+   "id": "bd-problems",
+   "name": "Problems are named, not hidden",
+   "result": "An algebraic loop is reported with exactly the blocks in it; an unconnected input, a sample time that is not a multiple of the step, a transfer function with more zeros than poles and the root of a negative number are each refused with the block named (bin/test-blockdiagram.mjs)"
+  },
+  {
+   "id": "bd-margins",
+   "name": "Gain and phase margins against closed forms",
+   "result": "10/(s(s+1)(s+5)) has gain margin 30/K = 3 at the square root of 5 rad/s (Routh) and its phase margin matches an independent root solve; the standard second-order loop with damping 0.5 has 51.83 degrees (Ogata, section 7-7); a first-order-plus-delay loop tuned by SIMC has gain margin pi and phase margin 61.35 degrees (Skogestad 2003) (bin/test-blockdiagram.mjs)"
+  },
+  {
+   "id": "bd-rlocus",
+   "name": "Root locus: Ogata Example 6-1",
+   "result": "For K/(s(s+1)(s+2)) the breakaway point is s = -0.4226, the locus crosses the imaginary axis at plus and minus j times the square root of 2 with K = 6, and the asymptotes meet at -1 at 60, 180 and 300 degrees; every plotted point satisfies the closed-loop equation (bin/test-blockdiagram.mjs)"
+  },
+  {
+   "id": "bd-pid",
+   "name": "PID tuning: Ogata Example 8-1",
+   "result": "For 1/(s(s+1)(s+5)) the critical gain is 30 and the critical period 2.8099 s, giving Kp 18, Ti 1.405, Td 0.35124, and the closed loop overshoots by 61.8 percent where the book says about 62 (bin/test-blockdiagram.mjs)"
+  },
+  {
+   "id": "bd-place",
+   "name": "Pole placement: Ogata Example 10-1",
+   "result": "For the book's third-order plant and poles at -2 plus and minus j4 and -10 the gain is K = [199 55 8], and A - BK has those eigenvalues; an uncontrollable pair is refused (bin/test-blockdiagram.mjs)"
+  },
+  {
+   "id": "bd-c2d",
+   "name": "Continuous to discrete against closed forms",
+   "result": "The zero-order hold of 1/(s+a) is (1 - e^(-aT))/(a(z - e^(-aT))) and of 1/s^2 is T^2 (z+1)/(2(z-1)^2); the bilinear rule for 1/(s+a) matches its closed form and keeps the -3 dB point with pre-warping (bin/test-blockdiagram.mjs)"
+  },
+  {
+   "id": "bd-spectrum",
+   "name": "Spectra and windows against closed forms",
+   "result": "The transform equals the direct sum for 8, 64, 12, 100 and 127 points and obeys Parseval; the Hann, Hamming and Blackman windows have noise bandwidths 1.5, 1.3628 and 1.7268 bins (Harris 1978); a 1.5 sine, a 0.2 sine and a 0.25 offset read 1.5, 0.2 and 0.25 with five windows (bin/test-blockdiagram.mjs)"
+  },
+  {
+   "id": "bd-fir",
+   "name": "Filters against their magnitude laws",
+   "result": "Butterworth orders 1 to 8 and Chebyshev orders 1 to 6 match their closed-form magnitudes through the bilinear transform at 199 frequencies to 1e-9, low-pass, high-pass, band-pass and band-stop; a windowed FIR filter is symmetric with unit gain and half amplitude at its cutoff; a Kaiser design from Kaiser's formulas meets its 60 dB (bin/test-blockdiagram.mjs)"
+  },
+  {
+   "id": "bd-ccode",
+   "name": "C code compiled and run against the simulation",
+   "result": "Three diagrams are generated, compiled with GCC 11.4 and clang 14 (-std=c99 -Wall -Wextra -Wpedantic -Werror) and run for 400 steps: the two without library functions equal the simulation bit for bit, the one with sine to 1e-16; the check program returns 0, and returns 1 when one expected value is moved by 1e-6 (bin/test-blockdiagram.mjs)"
+  },
+  {
+   "id": "bd-cad",
+   "name": "In a real CadCraft page",
+   "result": "In CadCraft's lab build the add-on is switched on, an example runs and its figures are read on the page, the control, signal and C code sections give the textbook numbers, and the diagram is drawn on BLOCKDIAGRAM- layers in one undo step (tools/blockdiagram/browser.mjs)"
+  },
+  {
+   "id": "bd-chart",
+   "name": "State machines: semantics, checks and the picture",
+   "result": "Entry, exit and during actions run in the written order across three levels of nesting; a transition to an ancestor leaves and re-enters it; broken charts are refused with the cause and unreachable or shadowed parts are warned; the layout puts children inside parents and siblings apart (bin/test-statechart.mjs)"
+  },
+  {
+   "id": "bd-chartcode",
+   "name": "State machine C code equals the simulation",
+   "result": "Three charts replayed over 1000 random steps: the C state and every variable equal the simulation at every step, with gcc and clang under -Wall -Wextra -Wpedantic -Werror (bin/test-statechart.mjs)"
+  },
+  {
+   "id": "bd-fixed",
+   "name": "Fixed-point formats and round-off",
+   "result": "Q-format conversions and shifts equal exact rational arithmetic; formats and the filter output range match hand-worked values; 32-bit is more than 100 times closer to double precision than 16-bit on the same filter (bin/test-fixedpoint.mjs)"
+  },
+  {
+   "id": "bd-fixedcode",
+   "name": "Fixed-point C code equals the bit-exact simulation",
+   "result": "Five diagrams in 16 and 32 bits, 600 steps with full-scale values: every output integer of the C equals the integer simulation, with gcc and clang; there is no floating point in the generated code; results saturate (bin/test-fixedpoint.mjs)"
+  },
+  {
+   "id": "bd-coderules",
+   "name": "Code rules on generated code",
+   "result": "One violating and one clean sample for each of the nine rules, all real C; the three kinds of code this add-on generates come through clean (bin/test-sys-codecheck.mjs)"
+  },
+  {
+   "id": "bd-target",
+   "name": "Software in the loop through the runner script",
+   "result": "The package the page builds is run by the real runner script with this server's make and compiler; the printed rows equal the simulation for a diagram (1e-12), fixed point (exactly) and a state machine (at every step); a failing build comes back as a failed step (bin/test-sys-target.mjs, tools/blockdiagram/browser.mjs)"
+  }
+ ]
+}

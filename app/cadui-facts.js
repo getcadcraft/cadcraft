@@ -62,6 +62,7 @@ export function mountCadFacts(ctx) {
       const c = b.dataset.cmd;
       if (c === 'UNDO') b.disabled = !doc.canUndo;
       else if (c === 'REDO') b.disabled = !doc.canRedo;
+      else if (c === 'CLOSE') b.disabled = empty && !doc.dirty && !(ctx.host.tabs?.list.length > 1);   // 0.12 FX.666: nothing to close in one untouched drawing
       else if (c === 'NEW' || c === 'SAVE' || c === 'SAVEAS') b.disabled = empty && !doc.dirty;
       else if (ctx.NEEDS_OBJECTS.has(c)) b.disabled = empty;
     }

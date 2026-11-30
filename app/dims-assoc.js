@@ -9,6 +9,10 @@
  * dimension lists { point key: { t: token, g: feature } } in `assoc` (kept in the file with its other extras, dims-file.js),
  * so the tie survives DWG and DXF, where object ids do not.
  *
+ * A plan wall (a block reference, plan2d/walls.js) offers its centre line (0.12, #1973): its ends 'wa' 'wb', its middle 'wm' and any
+ * point along it 'wt<fraction x 1e15>'. A linear or aligned dimension drawn on a centre line is tied as it is made (tieToWalls),
+ * so moving or resizing the wall keeps the dimension measuring centre line to centre line.
+ *
  *   The object moves or is reshaped → the dimension's tied points follow in the same undo step and it measures again.
  *   The dimension's tied point is moved on its own → that tie ends (the dimension stays where it was put).
  *   The object is erased → the tie ends. A copy of the dimension with its object has its own tie.
@@ -17,11 +21,14 @@
  *
  *   hostAt(doc, point, exceptId) → { id, g } | null     the feature of an object at a (snapped) point
  *   featurePoint(e, g) → {x, y} | null
+ *   tieToWalls(doc, dim) → the dimension, tied where its points sit on wall centre lines (inside a change)
  *   reassociate(doc, dimId, picks) → { ok, links }       picks = { p1|p2|c: { id, g } } or { o: { id } }; one undo step
  *   disassociate(doc, ids) → count · linkCount(dim) · installDimAssoc(Doc)
  */
 import { dist, polar, angleOf, normAngle, entityBounds, validBounds } from './geom.js';
 import { breakCuts } from './dims-ors.js';
+import { isWall, model as wallModel } from './plan2d/walls.js';
+import { wallsAtPoint, crossingWall } from './walls-snap.js';
 
 export const DSRC = 'CADCRAFT_DSRC';
 const tokenOf = (e) => { const x = e?.xd?.[DSRC]; return Array.isArray(x) && x[0] ? String(x[0][1]) : null; };
@@ -34,6 +41,10 @@ export const linkCount = (d) => (d && d.assoc && typeof d.assoc === 'object' ? O
 /** The named features an object offers: [{ g, x, y }]. */
 export function features(e) {
   if (!e) return [];
+  if (isWall(e)) {
+    const w = wallModel(e);
+    if (w) return [{ g: 'wa', ...w.a }, { g: 'wb', ...w.b }, { g: 'wm', x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 }, { g: 'p', x: e.x, y: e.y }];
+  }
   switch (e.type) {
     case 'line': return [{ g: 'p1', x: e.x1, y: e.y1 }, { g: 'p2', x: e.x2, y: e.y2 }, { g: 'm', x: (e.x1 + e.x2) / 2, y: (e.y1 + e.y2) / 2 }];
     case 'circle': case 'ellipse': return [{ g: 'c', x: e.cx, y: e.cy }];
@@ -46,7 +57,47 @@ export function features(e) {
     default: return [];
   }
 }
-export const featurePoint = (e, g) => { const f = features(e).find((x) => x.g === g); return f ? { x: f.x, y: f.y } : null; };
+const ALONG = /^wt(\d{1,15})$/, PARTS = 1e15;
+export const featurePoint = (e, g) => {
+  const m = ALONG.exec(g);
+  if (m) { const w = isWall(e) ? wallModel(e) : null, k = +m[1] / PARTS; return w ? { x: w.a.x + (w.b.x - w.a.x) * k, y: w.a.y + (w.b.y - w.a.y) * k } : null; }
+  const f = features(e).find((x) => x.g === g);
+  return f ? { x: f.x, y: f.y } : null;
+};
+
+/** The centre-line feature of wall model w at point p ('wa' | 'wb' | 'wm' | 'wt…'), or null when p is not on its centre line. */
+function axisFeature(w, p) {
+  if (same(w.a, p)) return 'wa';
+  if (same(w.b, p)) return 'wb';
+  const dx = w.b.x - w.a.x, dy = w.b.y - w.a.y, L2 = dx * dx + dy * dy;
+  if (!(L2 > 0)) return null;
+  const k = ((p.x - w.a.x) * dx + (p.y - w.a.y) * dy) / L2;
+  if (!(k > 0 && k < 1) || !same({ x: w.a.x + dx * k, y: w.a.y + dy * k }, p)) return null;
+  return same({ x: w.a.x + dx / 2, y: w.a.y + dy / 2 }, p) ? 'wm' : 'wt' + Math.min(PARTS - 1, Math.max(0, Math.round(k * PARTS)));
+}
+
+/** A new linear or aligned dimension → itself, its p1 / p2 tied to the wall whose centre line they are on. Inside a change. */
+export function tieToWalls(doc, d) {
+  if (!d || d.type !== 'dim' || (d.kind !== 'linear' && d.kind !== 'aligned') || !d.p1 || !d.p2) return d;
+  const walls = [...doc.entities.values()].filter((e) => isWall(e) && doc.visible(e)).map(wallModel).filter(Boolean);
+  if (!walls.length) return d;
+  const dx = d.p2.x - d.p1.x, dy = d.p2.y - d.p1.y, L = Math.hypot(dx, dy) || 1;
+  const e = d.kind === 'aligned' ? { x: dx / L, y: dy / L } : { x: Math.cos(d.rot || 0), y: Math.sin(d.rot || 0) };
+  const assoc = {};
+  for (const key of ['p1', 'p2']) {
+    const on = wallsAtPoint(walls, d[key], tolOf(d[key]) * 10).filter((c) => axisFeature(c.w, d[key]));
+    if (!on.length) continue;
+    // at a corner or a T the point is on two centre lines: the wall this dimension measures across is the one it follows
+    const w = (crossingWall(on, e) || on[0]).w;
+    let host = doc.get(w.id), tok = tokenOf(host);
+    if (!tok) { tok = newToken(); host = withToken(host, tok); doc.update(host.id, host); }
+    assoc[key] = { t: tok, g: axisFeature(w, d[key]) };
+  }
+  if (!Object.keys(assoc).length) return d;
+  const out = { ...d, assoc };
+  if (d.id !== undefined) doc.update(d.id, out);
+  return out;
+}
 
 /** The object feature at a point (the nearest one within a hair), dimensions and the excepted object aside. */
 export function hostAt(doc, p, exceptId = null) {
@@ -169,6 +220,11 @@ function syncMap(doc, map, recs) {
         if (!L) continue;
         let host = (hosts.get(L.t) || [])[0];
         if (isNew && fresh.has(L.t)) { const alt = [host, ...fresh.get(L.t)].find((h) => h && same(featurePoint(h, L.g), d[k])); if (alt) { host = alt; if (tokenOf(alt) !== L.t) { assoc[k] = { t: tokenOf(alt), g: L.g }; changed = true; } } }
+        // a wall cut in two: the point did not move, it is now on the new piece's centre line
+        if (host && isWall(host) && fresh.has(L.t) && d[k] && !same(featurePoint(host, L.g), d[k])) {
+          const alt = fresh.get(L.t).map((h) => ({ h, g: isWall(h) ? axisFeature(wallModel(h), d[k]) : null })).find((x) => x.g);
+          if (alt) { assoc[k] = { t: tokenOf(alt.h), g: alt.g }; changed = true; deltas.push({ x: 0, y: 0 }); continue; }
+        }
         const fp = host && d[k] ? featurePoint(host, L.g) : null;
         if (!fp) { drop(k); continue; }
         if (same(fp, d[k])) { deltas.push({ x: 0, y: 0 }); continue; }

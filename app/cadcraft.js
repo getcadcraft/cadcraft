@@ -39,7 +39,8 @@ import { polarTrack, trackPoint } from './tracking.js';
 import { activeUcs, toUcs } from './ucs.js';
 import { installMyTools } from './mytools-ui.js';
 import { visibilityOf, setVisibility } from './dyn-blocks.js';
-import { dynGripActs } from './dyngrips.js';
+import { dynGripActs, paramGripHook, dynGripHook } from './dyngrips.js';   // DB.7: dynGripHook
+import { gripHooks as geomGripHooks } from './geom.js';   // 0.12 PB.1: a parametric block's dragged grips
 import { sheetNumberOf } from './sheetnum.js';
 import { openCompare } from './compare-ui.js';
 import { openHistory } from './history-ui.js';           // 0.7 D7.31: the History panel
@@ -49,6 +50,7 @@ import { installAlignPanel } from './align-ui.js';   // 0.6 DF.2: the Align and 
 import { installCmdLine } from './cmdline.js';   // 0.9 SU.1083: the command line docks or floats, one line + the F2 history
 import { installAttEdit } from './attedit-ui.js';   // 0.6 DF.5: EATTEDIT, BATTMAN, the REFEDIT banner
 import { installPlotStyles } from './plotstyle-ui.js';   // 0.6 DC.14: the plot style table editor
+import { installPageSetup } from './pagesetup-ui.js';   // 0.12 ORS3.1: PAGESETUP
 import { installDimStyles } from './dimstyle-ui.js';
 import { installTextStyles } from './textstyle-ui.js';
 import { installBlockParams } from './blockparams-ui.js';   // 0.11 SU.1804: the Parameters manager
@@ -67,7 +69,7 @@ import { textToBinaryDxf } from './dxf-binary.js';   // ORS.18: Save as binary D
 import { textToCborDxf } from './dxf-cbor.js';   // FX.391: Save as CBOR
 import { saveDwg } from './dwg-save.js';
 import { writeDxf2000 } from './dxf2000.js';
-import { gripMove, deg, normAngle, SNAP_KINDS } from './geom.js';
+import { gripMove, deg, normAngle, SNAP_KINDS, prims } from './geom.js';
 import { setPlotCloud } from './plot.js';
 import { el, fillDl, bytes, num, fmt } from './ui-util.js';
 import { setText, patchSpans, frameGate, PointerGovernor } from './pointer-perf.js';
@@ -90,6 +92,7 @@ import { createPropsPanel } from './props.js';
 import { installRibbonControls } from './ribbon-controls.js';   // 0.8 RIBBON-COMPACT item 8: layers / colour / linetype / lineweight in the ribbon
 import { installLispUi } from './appload.js';
 import { startAddons } from './addons/cadcraft-api.js';
+import { mountAddonToolGrants } from './addons/tools-ui.js';   // AC.23: Settings › Add-ons › Assistant tools from add-ons
 import { installAgents } from './agents.js';
 import { mountCadShell } from './shell-mount.js';   // 0.8 round 3: the shell's seven modules (calc, reasons, totals, lessons, Suggest, activity, Ask)
 import { Autocomplete, nextPoint } from './autocomplete.js';
@@ -102,24 +105,50 @@ import './spline-cmd.js';   // SPLINE, SPLINEDIT, PEDIT (0.7 D7.10)
 import './pictures-cmd.js';   // IMAGEATTACH, IMAGE, IMAGECLIP (0.5 WL.14, cad-files)
 import './autocomplete-cmd.js';   // AUTOCOMPLETE (0.8 EG.54)
 import './blockparams-cmd.js';   // BPARAMS (0.10 SU.1804)
+import './paramblock-cmd.js';   // PBLOCK, PBEXPORT (0.12 PB.1: parametric blocks)
 import './office-cmd.js';   // OFFICESTANDARD (0.11 BK.181)
 import './sketch-cmd.js';   // SKETCHFIX (0.8 EG.55)
 import './autosheet-cmd.js';   // AUTOSHEET (0.8 EG.56)
 import './gridmove-cmd.js';   // GRIDMOVE (0.8 EG.35)
+import './bconstruct-cmd.js';   // BCONSTRUCTION (0.12 ORS2.9)
+import './xdata-cmd.js';   // XDLIST, XDATA, REGAPP (0.12 ORS2.11)
+import './makeviewport-cmd.js';   // MAKEVIEWPORT (0.12 PLAN2D.9)
+import { installMakeViewportMenu } from './makeviewport-ui.js';   // its right-click entry
+import './fillmode-cmd.js';   // ORS2.6: FILL, FILLMODE
+import './selwords-cmd.js';   // ORS2.8: SELLINE, SELCRV, SELDIM, SELTEXT, SELCOLOR, SELLAYER, SELDUP and the rest
+import './dimtext-grip.js';   // a grip on every dimension's text (suggestion #1999)
 import './objectscale-cmd.js';   // ORS.26: OBJECTSCALE, ANNOALLVISIBLE (annotative objects at several scales)
 import './mleader-edit-cmd.js';   // ORS.15: MLEADEREDIT, MLEADERALIGN, MLEADERCOLLECT, MLEADER block content
 import './dims-ors-cmd.js';   // ORS.6: DIMORDINATE, DIMARC, DIMJOGGED, DIMJOGLINE, QDIM, DIMBREAK, DIMSPACE, DIMINSPECT, DIMOVERRIDE, DIMREASSOCIATE, CENTERMARK, CENTERLINE
 import { installArrays } from './arrays-cmd.js';   // ORS.2: ARRAYPATH, ARRAYEDIT, ARRAYCLOSE, arrays that stay editable
+import { installConic } from './conic-cmd.js';   // DC.122: CONIC, Properties › Conic arc, its grips
+import './tween-cmd.js';   // DC.131: TWEEN
+import './textpath-cmd.js';   // suggestion 2177: TEXTPATH, text along a curve
 import { installHatchExtras } from './hatch-extras-cmd.js';   // ORS.7, ORS.29: GRADIENT, HATCHGENERATEBOUNDARY, Properties › Gradient
+import './hatch-grips.js';   // PLAN2D.6: grips on a hatch (corners, origin); a linked hatch's corners reshape its boundary
+import { installFill } from './fill-cmd.js';   // PLAN2D.6: FILL, Properties › Fill and › Real size (a shape that owns its fill; fill.js)
+import './hatchlib-cmd.js';   // PLAN2D.6: HATCHLIB, the hatch library and pattern editor
+import { installHatchLibrary } from './hatchlib-ui.js';   // PLAN2D.6
+import './drawaids-cmd.js';   // PLAN2D.7: MODELBG, ORIGINMARK
+import { installDrawAids } from './drawaids-ui.js';   // PLAN2D.7: Settings › Model background and Origin marker
 import { installVpClip } from './vpclip-cmd.js';   // ORS.16: VPCLIP, MVIEW Polygonal / Object
 import './touch-crosshair-cmd.js';   // ORS.20: TOUCHCROSSHAIR
 import { installTouchCrosshair } from './touch-crosshair-ui.js';   // ORS.20
 import './drawing-lock-cmd.js';   // ORS.27: WHOHAS
+import './gis-import-cmd.js';   // ORS2.3: GISIMPORT
+import { installGisImportUi } from './gis-import-ui.js';   // ORS2.3
+import './etransmit-cmd.js';   // ORS2.1: ETRANSMIT
+import { installEtransmitUi } from './etransmit-ui.js';   // ORS2.1
+import './thumbnail-cmd.js';   // ORS.19 step 1: PREVIEWFILE
+import { installThumbnailUi } from './thumbnail-ui.js';   // ORS.19 step 1
 import { installDrawingLock } from './drawing-lock-ui.js';   // ORS.27
+import { installSystemFonts } from './pdf-systemfonts.js';   // ORS3.3: the PDF plot embeds fonts installed on this computer (Studio only)
 import './overkill-cmd.js';   // ORS.3: OVERKILL
 import './draworder-cmd.js';   // ORS.4: DRAWORDER, TEXTTOFRONT, HATCHTOBACK
 import './objhide-cmd.js';   // ORS.5: ISOLATEOBJECTS, HIDEOBJECTS, UNISOLATEOBJECTS
 import './lockedlayers-cmd.js';   // ORS.28: LAYLOCKFADE
+import './layerstates-cmd.js';   // ORS3.8: LAYERSTATE, -LAYERSTATE
+import { installLayerStates } from './layerstates-ui.js';   // ORS3.8: the Layer states dialog
 import './cleanup-tools-cmd.js';   // ORS.12: BURST, TXT2MTXT, NCOPY, FLATTEN, BREAKLINE
 import { installCleanupUi } from './cleanup-ui.js';   // ORS.5 / ORS.28: the Settings fields and the status bar's "hidden" button
 import './draft-small-cmd.js';   // ORS.9: DIVIDE, MEASURE, BOUNDARY, BLEND, CHSPACE, PASTEBLOCK, BLOCKREPLACE, MINSERT
@@ -142,6 +171,7 @@ import './credits-cmd.js';   // CREDITS: the Library credits as a table in the d
 import './tags-cmd.js';   // TAGS: block attributes as tags that feed schedules (0.8 SU.915)
 import './bomzones-cmd.js';   // BOMZONE BOMTABLE BOMEDIT BOMUPDATE BOMEXPORT: live bills of materials by zone (0.9.1)
 import { tablesDoubleClick, tablesLooksLikeCells, tablesSetPaste } from './tables-cmd.js';   // ORS.1: TABLE TABLEDIT TABLESTYLE TABLEEXPORT DATALINK DATALINKUPDATE TABLEPASTE
+import { installSystemCopy } from './clipexport-ui.js';   // ORS2.5: Copy also puts an SVG and a PNG on the system clipboard
 import { installTablesUi } from './tables-ui.js';   // ORS.1: the cell editor over the drawing
 import './dataextract-cmd.js';   // ORS.11: DATAEXTRACTION COUNTTABLE
 import './fields-cmd.js';   // ORS.22: FIELD UPDATEFIELD DWGPROPS
@@ -157,6 +187,7 @@ import { isWall, model as wallModel } from './plan2d/walls.js';
 import './walls-tools.js';   // the wall tool's recipes in plan walls (0.9 WT.2/3/4/7, walls-plan-09)
 import './mline-cmd.js';   // MLINE (0.9 FX.94)
 import { installWalls, wallGripClick, wallGripPreview, wallGripCommit, wallGripGhost } from './walls-cmd.js';   // WALL, DOOR, WINDOW (0.9 PLAN2D.4)
+import { openingsOnSelection, onOpeningPick } from './plan2d-open.js';   // PLAN2D.5: a door or window picked on its own
 import { installWallLocks } from './walls-locks.js';   // the Hold block's padlocks on the plan (0.9 WT.3, walls-plan-10)
 import { installWallIcons } from './walls-ui.js';   // the wall tools' icons from the CadCraft icon set (0.9 WT.1)
 import { installPlan } from './plan2d-cmd.js';   // FLOORS, LAYGROUP, HATCHEDIT, the hatch link (0.9 PLAN2D.1–3)
@@ -175,6 +206,7 @@ import './textmask-cmd.js';   // TEXTMASK (0.5 WL.8, cad-files)
 import './xclip-cmd.js';   // XCLIP (0.5 WL.16, cad-files)
 import { useLegacyDoc } from './legacy-text-cmd.js';   // ORS.21: LEGACYTEXT; old Vietnamese font text is shown decoded
 import './audit-cmd.js';   // ORS.14: AUDIT, RECOVER
+import { decimalComma, numberText } from './decimalcomma.js';   // ORS2.7
 import { retype as keyRetype, PhysicalLine, keypadPoint, insertAt as keyInsertAt, setKeyLayoutPrefs } from './keylayout.js';   // ORS.25: commands on any keyboard layout; the keypad decimal key
 import { auditProblemsAsync, fixAudit } from './audit.js';   // ORS.14: the findings in the Problems panel
 import { isEmpty as auditListedEmpty } from './problems-cadcraft.js';   // ORS.14
@@ -244,8 +276,11 @@ function init(root) {
     details: saved.details === 'off' ? 'off' : 'on',   // offer the firm's details for a selection that matches (details.js, 0.8 EG.57)
     autocomplete: saved.autocomplete === 'off' ? 'off' : 'on',   // drawing autocomplete: ghost geometry from the drawing's own patterns (autocomplete.js, 0.8 EG.54)
     pointer: ['auto', 'on', 'off'].includes(saved.pointer) ? saved.pointer : 'auto',   // smoother pointer on slower computers: automatic, always light, never (0.9.1, pointer-perf.js)
+    openView: saved.openView === 'extents' ? 'extents' : 'restore',   // ORS2.13: a saved drawing opens on the view it was saved at, or zoomed to its extents (viewstate.js)
+    decimalComma: saved.decimalComma === 'on' ? 'on' : 'off',   // ORS2.7: a typed comma is a decimal mark; x and y are separated with ; or Tab (decimalcomma.js)
     keyLayout: saved.keyLayout === 'off' ? 'off' : 'on', keypadPoint: saved.keypadPoint === 'off' ? 'off' : 'on',   // ORS.25: commands read by physical key on a non-Latin layout; the keypad decimal key types a point
     typedCoords: saved.typedCoords === 'absolute' ? 'absolute' : 'relative',   // a typed x,y after the first point: from the last point (as AutoCAD's dynamic input) or from the origin (0.9.1)
+    cycleList: saved.cycleList === 'list' ? 'list' : 'off',   // ORS3.5: a click where objects overlap: Tab steps through them (off), or a list opens at the pointer too
     emptyClick: saved.emptyClick === 'keep' ? 'keep' : 'clear',   // a click on an empty spot: clears the selection, or keeps it (Esc clears; 0.6 DC.67)
   };
   const { persist, setCursor, applyKeyLayout, setRadio } = mountCadSettings({
@@ -269,7 +304,7 @@ function init(root) {
   // Cursor size lives in the shared Settings dialog (app-settings.inc includes this build's settings.inc).
   const settingsDlg = document.querySelector('[data-app-settings]');
   // Paste point and what a click does to the selection: two radio groups in the same panel.
-  const RADIO_SETTINGS = { ccPaste: 'pasteBase', ccPick: 'pick', ccCorner: 'corner', ccLasso: 'lasso', ccTabs: 'tabs', ccSelTotals: 'selTotals', ccTrimDrag: 'trimDrag', ccEmptyClick: 'emptyClick', ccTypedCoords: 'typedCoords', ccKeylayout: 'keyLayout', ccKeylayoutKeypad: 'keypadPoint', ccPointer: 'pointer', ccAutocomplete: 'autocomplete', ccDetails: 'details', ccFileKeys: 'fileKeys', ccToolbarRows: 'toolbarRows', ccToolbarDock: 'toolbarDock', ccTopArea: 'topArea' };
+  const RADIO_SETTINGS = { ccPaste: 'pasteBase', ccPick: 'pick', ccCorner: 'corner', ccLasso: 'lasso', ccTabs: 'tabs', ccSelTotals: 'selTotals', ccTrimDrag: 'trimDrag', ccEmptyClick: 'emptyClick', ccCycleList: 'cycleList', ccTypedCoords: 'typedCoords', ccKeylayout: 'keyLayout', ccKeylayoutKeypad: 'keypadPoint', ccDecimalComma: 'decimalComma', ccOpenView: 'openView', ccPointer: 'pointer', ccAutocomplete: 'autocomplete', ccDetails: 'details', ccFileKeys: 'fileKeys', ccToolbarRows: 'toolbarRows', ccToolbarDock: 'toolbarDock', ccTopArea: 'topArea' };
   applyKeyLayout();
   if (settingsDlg) {
     settingsDlg.querySelectorAll('input[name="ccCursor"]').forEach((r) => { r.checked = r.value === settings.cursor; });
@@ -287,8 +322,8 @@ function init(root) {
       if (e.target.name === 'ccToolbarDock') applyToolbarDock();
       if (e.target.name === 'ccTopArea') applyTopArea();
     });
-    settingsDlg.addEventListener('cc-settings-reset', () => { setCursor('medium'); setRadio('ccPaste', 'lower-left'); setRadio('ccPick', 'add'); setRadio('ccCorner', 'auto'); setRadio('ccLasso', 'lasso'); setRadio('ccTabs', 'full'); setRadio('ccSelTotals', 'on'); setRadio('ccTrimDrag', 'path'); setRadio('ccEmptyClick', 'clear'); setRadio('ccTypedCoords', 'relative'); setRadio('ccPointer', 'auto'); setPointerMode('auto'); setRadio('ccAutocomplete', 'on'); setRadio('ccDetails', 'on'); setRadio('ccFileKeys', 'on'); Doc.fileKeys = true; setRadio('ccToolbarRows', 'auto'); applyToolbarRows(); setRadio('ccToolbarDock', 'top'); applyToolbarDock(); setRadio('ccTopArea', 'standard'); applyTopArea(); applyCorner(); renderTabs(); renderSelTotals(); });
-    settingsDlg.addEventListener('cc-settings-reset', () => { setRadio('ccKeylayout', 'on'); setRadio('ccKeylayoutKeypad', 'on'); });   // ORS.25
+    settingsDlg.addEventListener('cc-settings-reset', () => { setCursor('medium'); setRadio('ccPaste', 'lower-left'); setRadio('ccPick', 'add'); setRadio('ccCorner', 'auto'); setRadio('ccLasso', 'lasso'); setRadio('ccTabs', 'full'); setRadio('ccSelTotals', 'on'); setRadio('ccTrimDrag', 'path'); setRadio('ccEmptyClick', 'clear'); setRadio('ccCycleList', 'off'); setRadio('ccTypedCoords', 'relative'); setRadio('ccPointer', 'auto'); setPointerMode('auto'); setRadio('ccAutocomplete', 'on'); setRadio('ccDetails', 'on'); setRadio('ccFileKeys', 'on'); Doc.fileKeys = true; setRadio('ccToolbarRows', 'auto'); applyToolbarRows(); setRadio('ccToolbarDock', 'top'); applyToolbarDock(); setRadio('ccTopArea', 'standard'); applyTopArea(); applyCorner(); renderTabs(); renderSelTotals(); });
+    settingsDlg.addEventListener('cc-settings-reset', () => { setRadio('ccKeylayout', 'on'); setRadio('ccKeylayoutKeypad', 'on'); setRadio('ccDecimalComma', 'off'); setRadio('ccOpenView', 'restore'); });   // ORS.25, ORS2.7
   }
 
   // The clipboard: this tab's copy + localStorage, so another tab can paste (storage may be off: memory only).
@@ -331,8 +366,9 @@ function init(root) {
     get setCoords() { return setCoords; },
     get renderDyn() { return renderDyn; },
   });
-  const { print, setPrompt, parseL, isLen, setCoords, dynPoint, renderDyn, keypadDot, submit, suggest } = mountCadCmdline({
+  const { print, setPrompt, parseL, isLen, setCoords, dynPoint, renderDyn, keypadDot, submit, suggest, fracSpace, holdSpace } = mountCadCmdline({
     CS, ui, settings, doc, view, updateCursorMode, fmtL,
+    status: (text) => status(text),   // FX.531: defined further down; called only on a key press
     get engine() { return engine; },
     get dyn() { return dyn; },
     get host() { return host; },
@@ -382,6 +418,7 @@ function init(root) {
     get snapMenu() { return snapMenu; },
     get snapBox() { return snapBox; },
     get viewHist() { return viewHist; },
+    get host() { return host; },   // 0.12 (#1976): F11 off drops the tracking line a typed distance follows
   });
   const { renderTabs, open3d } = mountCadTabs3d({
     CS, ui, settings, doc, view, hideHint, print, submit, setCoords, sheetSetHere, closeMenus, applyCorner, busy, root,
@@ -394,7 +431,7 @@ function init(root) {
     clipboard, settings,
     print, prompt: setPrompt,
     onSelectionChange(fn) { selListeners.add(fn); return () => selListeners.delete(fn); },   // the shell's design reasons (shell-mount.js)
-    setSelection(set) { CS.accessUi?.onSelection(set); host.selection = new Set(set); if (set.windows?.length) host.selection.windows = set.windows; view.state.selection = host.selection; refreshGrips(); scheduleProps(); offerDetails(); view.invalidate(); layersForViewport(); for (const f of selListeners) f(); },
+    setSelection(set) { CS.accessUi?.onSelection(set); openingsOnSelection(set); /* PLAN2D.5 */ host.selection = new Set(set); if (set.windows?.length) host.selection.windows = set.windows; view.state.selection = host.selection; refreshGrips(); scheduleProps(); offerDetails(); view.invalidate(); layersForViewport(); for (const f of selListeners) f(); },
     pickAt: (p) => cycledAt(p) ?? view.pick(p, undefined, engine.busy),   // Tab cycling (cycleTab) wins while the pointer stays put; ORS.28: a command never picks on a locked layer
     pickWindow: (w, crossing) => view.pickWindow(w, crossing, true),   // ORS.28: commands only (the idle window calls view.pickWindow itself)
     pickLasso: (pts, mode) => lassoHits(doc.all().filter((e) => doc.editable(e)), pts, mode, doc.blocks, (e) => view.boundsOf(e)),
@@ -414,7 +451,7 @@ function init(root) {
     onCommand(name) {
       for (const f of commandHooks) { try { f(name); } catch { /* a hook's mistake never stops a command */ } }
       if (name && !['UNDO', 'U', 'REDO', 'MREDO'].includes(name)) commitViewport();   // VP.4: the viewport's new view is its own undo step
-      if (!name) { acquired.length = 0; view.state.track = null; }   // tracking points last one command
+      if (!name) { acquired.length = 0; view.state.track = null; host.track = null; }   // tracking points last one command (host.track: 0.12 #1976)
       for (const b of root.querySelectorAll('[data-cmd]:not([role="menuitem"])')) b.setAttribute('aria-pressed', String(!!name && lookup(b.dataset.cmd.split(' ')[0])?.name === name));
       if (name) hideHint();
       updateCursorMode();
@@ -441,6 +478,7 @@ function init(root) {
     pickDrawing: () => pickDrawing(),
     // pictures (pictures-cmd.js): PNG / JPEG files → [{ name, bytes }]; redraw once their files are given
     pickPictures: ({ multiple = false } = {}) => pickPictures(multiple),
+    pickPictureFolder: () => pickPictureFolder(),   // FX.613: IMAGE can take a folder of pictures
     // a text file (ASBUILT's point file, 0.6 LC.22) → { name, text } | null
     pickText: ({ accept = '.csv,.txt' } = {}) => new Promise((resolve) => { const i = el('input', { type: 'file', accept }); i.addEventListener('change', async () => { const f = i.files[0]; resolve(f ? { name: f.name, text: await f.text() } : null); }); i.addEventListener('cancel', () => resolve(null)); i.click(); }),
     redraw: () => view.invalidate(true),
@@ -473,7 +511,9 @@ function init(root) {
   setPlotCloud(() => host.cloud);   // 0.10 FX.297: a plot prints the point cloud too (PDF, SVG, PNG, printer)
   view.snapExtra = (p, r) => host.cloud.snap(p, r);
   // 0.10.1 (#1973): object snap on a plan wall's centre line (walls-snap.js), under the kinds that are switched on
-  view.snapWalls = (p, r, kinds, base, nearby) => { const ws = nearby.filter(isWall).map(wallModel).filter(Boolean); return ws.length ? wallAxisSnaps(ws, p, r, kinds, base, (k) => t('plan2d.snap.axis.' + k)) : null; };
+  view.snapWalls = (p, r, kinds, base, nearby) => { const ws = nearby.filter(isWall).map(wallModel).filter(Boolean); if (!ws.length) return null;
+    const segs = kinds.has('int') ? nearby.filter((e) => e.type === 'line' || e.type === 'poly').slice(0, 60).flatMap((e) => prims(e)).filter((q) => q.k === 'L').map((q) => ({ a: { x: q.x1, y: q.y1 }, b: { x: q.x2, y: q.y2 } })) : [];
+    return wallAxisSnaps(ws, p, r, kinds, base, (k) => t('plan2d.snap.axis.' + k), segs); };
   const engine = new Engine(doc, host);
   installCleanupUi({ root, doc, view, host, engine, settings, saved, persist, settingsDlg });   // ORS.5 / ORS.28 / ORS.12
   mountUndoHook({ doc, engine, host });   // 0.8 EG.77: tells the window (Studio's project-level undo) each finished step
@@ -504,7 +544,7 @@ function init(root) {
 
   // ---- dynamic input (F12; dynin.js): the values by the crosshair; typing still goes to the command line ----
   const dyn = new DynInput();
-  dyn.parseAngle = (x) => { const r = readAngle(x); return r.ok ? r.value : NaN; };
+  dyn.parseAngle = (x) => { const r = readAngle(decimalComma.on ? numberText(x) : x); return r.ok ? r.value : NaN; };   // ORS2.7: 2,5 in the angle box
   /**
    * The coordinate readout, written on every pointer move: the same text node, its words changed in place, and only when they
    * differ. (0.9.1, suggestion #1504: `textContent =` swaps the node, which woke every observer of the page's tree on each move
@@ -534,11 +574,12 @@ function init(root) {
     if (keypadDot(e, ui.input)) return;   // ORS.25: before the comma could jump to the next coordinate box
     if (e.key === 'Tab' && !e.shiftKey && !ui.input.value && acceptGhost()) { e.preventDefault(); return; }   // EG.54: Tab takes the ghost
     // dynamic input: Tab (or a comma after X) locks the field and moves to the next
-    if (dyn.on && (e.key === 'Tab' || (e.key === ',' && dyn.mode === 'xy' && dyn.active === 0 && isLen(ui.input.value.trim())))) {
+    if (dyn.on && (e.key === 'Tab' || (e.key === ',' && !decimalComma.on && dyn.mode === 'xy' && dyn.active === 0 && isLen(ui.input.value.trim())))) {   // ORS2.7: with a decimal comma the comma is a digit mark, Tab moves on
       e.preventDefault();
-      if (dyn.tab(ui.input.value, isLen)) { ui.input.value = ''; suggest(); refreshCursor(); }
+      if (dyn.tab(decimalComma.on ? numberText(ui.input.value) : ui.input.value, isLen)) { ui.input.value = ''; suggest(); refreshCursor(); }
       return;
     }
+    if (e.key === ' ' && fracSpace(ui.input.value)) { e.preventDefault(); holdSpace(); return; }   // FX.531: the space in 4 1/2" (cadui-cmdline.js)
     if (e.key === ' ' && engine.expects !== 'string' && !host.lispTyping?.(ui.input.value)) { e.preventDefault(); submit(); return; }   // inside "(…" a space is a space (appload.js)
     if (drop.open && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); drop.move(e.key === 'ArrowDown' ? 1 : -1); return; }   // FX.94: the command drop-down list
     if (drop.open && e.key === 'Enter' && drop.at >= 0) { ui.input.value = drop.items[drop.at].name; drop.hide(); return; }   // the form's own submit runs it
@@ -597,8 +638,31 @@ function init(root) {
   }
 
   document.addEventListener('click', (e) => { for (const d of root.querySelectorAll('details.cc-menu[open]')) if (!d.contains(e.target)) d.open = false; });
+  /** FX.605: a menu list hangs from its button's right edge, so a button near the left edge of the window (a panel docked
+   *  left) sent it off the screen. Open it inside the window: flip to the button's left edge when that fits, else slide it
+   *  back in, and scroll it when it is taller than the room below. */
+  function fitMenu(d) {
+    const list = d.querySelector(':scope > .cc-menu-list');
+    if (!list) return;
+    list.style.left = ''; list.style.right = ''; list.style.marginLeft = ''; list.style.maxHeight = ''; list.style.overflowY = ''; list.style.top = ''; list.style.bottom = '';
+    const M = 8, vw = document.documentElement.clientWidth || window.innerWidth, vh = document.documentElement.clientHeight || window.innerHeight;
+    let r = list.getBoundingClientRect();
+    if (r.left < M) {
+      list.style.right = 'auto'; list.style.left = '0';   // open to the right of the button's left edge
+      r = list.getBoundingClientRect();
+    }
+    if (r.right > vw - M) { list.style.marginLeft = Math.min(0, vw - M - r.right) + 'px'; r = list.getBoundingClientRect(); }
+    if (r.left < M) list.style.marginLeft = (parseFloat(list.style.marginLeft || '0') + (M - r.left)) + 'px';
+    if (r.bottom > vh - M) {
+      const sb = d.getBoundingClientRect(), below = vh - M - r.top, above = sb.top - M - 4;
+      if (above > below) { list.style.top = 'auto'; list.style.bottom = 'calc(100% + .25rem)'; }   // more room above: open upward
+      r = list.getBoundingClientRect();
+      const over = Math.max(0, M - r.top) + Math.max(0, r.bottom - (vh - M));   // still too tall: scroll the list
+      if (over > 0) { list.style.maxHeight = Math.max(120, r.height - over) + 'px'; list.style.overflowY = 'auto'; }
+    }
+  }
   for (const d of root.querySelectorAll('details.cc-menu')) {
-    d.addEventListener('toggle', () => { if (d.open) closeMenus(d); });
+    d.addEventListener('toggle', () => { if (d.open) { closeMenus(d); fitMenu(d); } });
     d.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && d.open) { e.preventDefault(); e.stopPropagation(); d.open = false; d.querySelector('summary').focus(); return; }
       if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && d.open) {
@@ -757,7 +821,7 @@ function init(root) {
       else if (CS.down.button === 0 && engine.expects === 'entity' && engine.waiting?.opts.path && !CS.gripEdit) startDrag('path', p);   // TRIM / EXTEND: a freehand path
       else if (CS.down.button === 0 && canSelectNow() && !CS.gripEdit && !CS.pendingBox) {
         const g = gripAt(CS.down);
-        if (g && g.shape) { CS.down = null; onDynGrip(g); }   // a dynamic block's grip: no drag of its own yet (DB.5)
+        if (g && g.shape && !g.drag) { CS.down = null; onDynGrip(g); }   // a dynamic block's grip: no drag of its own yet (DB.5); a parametric block's linear and angle grips drag (0.12 PB.1)
         else if (g) CS.gripEdit = { id: g.id, key: g.key, from: { x: g.x, y: g.y } };
         else if (settings.lasso !== 'box') startDrag('lasso', p);
         else view.state.box = { a: CS.down.world, b: CS.down.world };
@@ -776,7 +840,7 @@ function init(root) {
     if (!CS.down) return;
     const d = CS.down; CS.down = null;
     const raw = view.toWorld(p.x, p.y);
-    if (d.button === 2) { if (!d.moved) rightClick(); return; }
+    if (d.button === 2) { if (!d.moved && !(CS.vpMenu && CS.vpMenu.show(e, raw, rightClick))) rightClick(); return; }   // PLAN2D.9: a right click on a rectangle offers Make viewport
     if (d.button !== 0) return;
     if (view.state.box) { finishBox(view.state.box.a, raw); return; }
     if (CS.gripEdit && d.moved) { commitGrip(pointFor(raw)); return; }
@@ -824,6 +888,7 @@ function init(root) {
     fit() { if (dev3d()) return dev3d().fit(); rememberView(); view.fit(); },
   });
   installTablesUi({ host, doc, view, engine, stage: ui.stage, focus: focusCommandLine });   // ORS.1 (tables-ui.js)
+  installSystemCopy({ host, t, print, text: (clip) => t('tables.clip.marker', { n: Array.isArray(clip?.entities) ? clip.entities.length : 0 }) });   // ORS2.5 (clipexport-ui.js): after the tables line, which it repeats in its own item
   ui.over.addEventListener('dblclick', (e) => {
     if (engine.busy) return;
     const lp = pos(e);
@@ -1094,7 +1159,7 @@ function init(root) {
 
   doc.on((kind) => {
     if (kind === 'load') viewHist.clear();   // zoom previous starts again with each drawing
-    if (kind === 'layers' || kind === 'load' || doc.layers.size !== CS.layerCount || doc.meta.layerGroups !== CS.layerGroupsSeen) { CS.layerCount = doc.layers.size; CS.layerGroupsSeen = doc.meta.layerGroups; renderLayers(); }   // FX.401: an undone group rename redraws the panel too
+    if (kind === 'layers' || kind === 'load' || doc.layers.size !== CS.layerCount || doc.meta.layerGroups !== CS.layerGroupsSeen || doc.meta.layerFilters !== CS.layerFiltersSeen) { CS.layerCount = doc.layers.size; CS.layerGroupsSeen = doc.meta.layerGroups; CS.layerFiltersSeen = doc.meta.layerFilters; renderLayers(); }   // FX.401: an undone group rename redraws the panel too
     if (kind === 'space') applyCorner();
     if (kind === 'space' || kind === 'load') {
       if (host.selection.size) host.selection = new Set();
@@ -1239,10 +1304,16 @@ function init(root) {
   installClasses();
   installPlan();   // after the class hook: floors stamp what it stamped
   installArrays();   // ORS.2: Properties › Array
+  installConic();   // DC.122: Properties › Conic arc
   installHatchExtras();   // ORS.7: Properties › Gradient
   installVpClip();   // ORS.16: Properties › Outline
   installWalls();
-  host.floorsPanel = async () => { if (!host.floorsUi) { const { installFloorsPanel } = await import('./floors-ui.js'); host.floorsUi = installFloorsPanel({ stage: ui.stage, doc, host, el, t, print, ask, focusCommandLine }); } host.floorsUi.open(); };
+  onOpeningPick(() => { refreshGrips(); scheduleProps(); view.invalidate(); });   // PLAN2D.5
+  // PLAN2D.8: the Floors panel is docked under Layers (floors-ui.js), made at start so the section and the status-bar button are there; FLOORS brings it to the front
+  const floorsDock = async () => { if (!host.floorsUi) { const { installFloorsPanel } = await import('./floors-ui.js'); host.floorsUi = installFloorsPanel({ section: root.querySelector('[data-floors-sec]'), statusBtn: root.querySelector('[data-floors-status]'), stage: ui.stage, doc, host, el, t, print, ask, focusCommandLine }); } return host.floorsUi; };
+  host.floorsPanel = async () => { (await floorsDock()).open(); };
+  floorsDock();
+  CS.vpMenu = installMakeViewportMenu({ ui, view, host, engine, doc, el, t, focusCommandLine });   // PLAN2D.9
   host.classesPanel = async () => { if (!host.classesUi) { const { installClassesPanel } = await import('./classes-ui.js'); host.classesUi = installClassesPanel({ stage: ui.stage, doc, host, el, t, print, ask, focusCommandLine }); } host.classesUi.open(); };
   // the Documents panel (0.8 SU.1058, sx-vault; DOCUMENTS): vault-ui.js + lib/vault's copy in vault/, loaded on first use
   host.vaultPanel = async () => { if (!host.vaultUi) { const { installVaultPanel } = await import('./vault-ui.js'); host.vaultUi = installVaultPanel({ stage: ui.stage, doc, host, el, t, print, ask, focusCommandLine, fileHost, openFile: (f) => openLocal(f), currentBytes }); } await host.vaultUi.open(); };
@@ -1251,16 +1322,25 @@ function init(root) {
   // plot style tables (0.6 DC.14): PLOTSTYLES and the Plot dialog's Edit tables…
   installPlotStyles({ root, doc, host, el, t, print, colorLabel, aciHex,
     pickFile: (accept) => new Promise((resolve) => { const i = el('input', { type: 'file', accept }); i.addEventListener('change', () => resolve(i.files[0] || null)); i.addEventListener('cancel', () => resolve(null)); i.click(); }) });
+  // page setups (0.12 ORS3.1): PAGESETUP's manager; the Plot dialog's setup row is mounted by plot-ui.js
+  installPageSetup({ root, doc, host, el, t, print, focusCommandLine,
+    pickFile: (accept) => new Promise((resolve) => { const i = el('input', { type: 'file', accept }); i.addEventListener('change', () => resolve(i.files[0] || null)); i.addEventListener('cancel', () => resolve(null)); i.click(); }) });
   // the first-drawing tour (0.7 D7.06): starts by itself the first time, TOUR starts it again
   installTour({ root, stage: ui.stage, doc, host, el, t, print, focusCommandLine });
   // dimension styles (0.7 D7.14): DIMSTYLE's manager, its Modify form is the Properties panel's dimension fields
   installDimStyles({ root, doc, host, el, t, print, props, focusCommandLine });
   installTextStyles({ root, doc, host, el, t, print, focusCommandLine });   // 0.9 FX.92: STYLE's dialog
+  installHatchLibrary({ root, doc, host, el, t, print, focusCommandLine });   // PLAN2D.6: HATCHLIB's dialog
+  installFill({ doc });   // PLAN2D.6: Properties › Fill, › Real size
+  installDrawAids({ view, settingsDlg, host, el, t });   // PLAN2D.7: Settings › Model background, Origin marker
   installBlockParams({ root, doc, host, el, t, print, focusCommandLine });   // 0.11 SU.1804: BPARAMS's dialog
+  geomGripHooks.add(paramGripHook(doc));   // 0.12 PB.1: dragging a parametric block's grip changes its parameter
+  geomGripHooks.add(dynGripHook(doc));   // DB.7: dragging a file's dynamic block's distance or point grip
   host.penStroke = penStrokes(window);   // 0.11 SU.1807: the last pen stroke from the shell's app-pen.js (only where PEN_SHARED prints #cc-pen)
   host.clientToWorld = (x, y) => { const r = ui.over.getBoundingClientRect(); return view.toWorld(x - r.left, y - r.top); };
   host.pickOfficeFile = async () => { try { const [f] = await fileHost.openFile({ types: [{ description: t('office.file.type'), extensions: ['.json'] }] }); return f || null; } catch { return null; } };   // 0.11 BK.181: OFFICESTANDARD Import
   installLayerManager({ root, doc, host, el, t, print, focusCommandLine, swatch, toHex6, nearestBasic, colorLabel });   // 0.9.1: LAYER's dialog (one place for all layer work)
+  installLayerStates({ root, doc, host, el, t, print, focusCommandLine });   // ORS3.8: LAYERSTATE's dialog
   installBomDialog({ root, doc, host, el, t, print, focusCommandLine });   // 0.9.1: BOMEDIT's dialog (bomzones-ui.js)
   // the menu styles (0.5 IP.3, input-cadcraft.js + the shell's app-input-ui.js): their messages go to the status bar, and
   // letters stay CadCraft's while a command runs or something is typed at the command line
@@ -1351,8 +1431,8 @@ function init(root) {
 
 
 
-  const { oneAtATime, openPicked, openHostFile, openLocal, openLocalNow, readDrawing, dwgModel, pickPictures, pickDrawing } = mountOpen({
-    doc, view, host, engine, print, status, renderInfo, hideHint, focusCommandLine, tabs, localHist, offerAddons, renderTabs, ask, busy, root,
+  const { oneAtATime, openPicked, openHostFile, openLocal, openLocalNow, readDrawing, dwgModel, pickPictures, pickPictureFolder, pickDrawing } = mountOpen({
+    doc, view, host, engine, print, status, renderInfo, hideHint, focusCommandLine, tabs, localHist, offerAddons, renderTabs, ask, busy, root, settings,   // ORS2.13: settings.openView
     get FILE_COMMANDS() { return FILE_COMMANDS; },
     get fileHost() { return fileHost; },
     get keepTarget() { return keepTarget; },
@@ -1369,7 +1449,11 @@ function init(root) {
   // the app was started with or handed later (desktop double-click, an installed web app) open in tabs, and SAVE writes the
   // drawing back where it came from on the desktop (in the browser it stays a download).
   const fileHost = getHost({ app: 'cadcraft' });
+  installSystemFonts({ desktop: fileHost.desktop });   // ORS3.3: Studio gives the PDF plot its installed fonts; a browser has no such bridge, nothing changes
   host.drawingLock = installDrawingLock({ host, fileHost, doc, t, print, ask, version: new URL(import.meta.url).pathname.split('/').slice(-2, -1)[0] || null });   // ORS.27: who has a drawing open (drawing-lock-ui.js; Studio only)
+  host.etransmit = installEtransmitUi({ root, el, t, doc, print, fileHost, exportSet: () => exportSet, hostFile: () => saveTargets.get(doc.meta.hostFile) || null, focusCommandLine });   // ORS2.1: pack the drawing with what it uses (etransmit-ui.js)
+  host.thumbnail = installThumbnailUi({ root, el, t, doc, canvases: [ui.base], openFile: (f) => openLocal(f), focusCommandLine });   // ORS.19 step 1: the preview picture Save embeds, PREVIEWFILE (thumbnail-ui.js)
+  host.gisImport = installGisImportUi({ root, el, t, doc, print, view, focusCommandLine });   // ORS2.3: bring a shapefile or GeoJSON file in (gis-import-ui.js)
   const saveTargets = new Map();   // doc.meta.hostFile → the HostFile that drawing came from / was last saved to
   CS.targetSeq = 0;
   // 0.6.1 FIX-061-OPEN-HANG: Open from the toolbar or the command line runs as the OPEN command, and that command waits for
@@ -1387,8 +1471,8 @@ function init(root) {
     const hf = (files || [])[0];
     if (!hf) return null;
     let file;
-    try { const b = await hf.file(); file = b instanceof File ? b : new File([b], hf.name, { lastModified: hf.lastModified || Date.now() }); } catch { return { file: hf.name, failed: true, notes: [] }; }
-    if (!/\.(dwg|dxf)$/i.test(file.name)) { print(t('app.open.wrong_type', { file: file.name })); return null; }
+    try { const b = await hf.file(); file = b instanceof File ? b : new File([b], hf.name, { lastModified: hf.lastModified || Date.now() }); } catch { await fileHost.recent.refused(hf); return { file: hf.name, failed: true, notes: [] }; }   // Owner 2026-11-28: a file this app could not open leaves Recent files (host.recent.refused)
+    if (!/\.(dwg|dxf)$/i.test(file.name)) { print(t('app.open.wrong_type', { file: file.name })); await fileHost.recent.refused(hf); return null; }
     const notes = [];
     const ok = await oneAtATime(async () => { CS.recoverNotes = notes; try { return await openLocalNow(file, null); } finally { CS.recoverNotes = null; } });
     focusCommandLine();
@@ -1481,7 +1565,9 @@ function init(root) {
     pickFile: (accept) => new Promise((resolve) => { const i = el('input', { type: 'file', accept }); i.addEventListener('change', () => resolve(i.files[0] || null)); i.addEventListener('cancel', () => resolve(null)); i.click(); }),
     download: downloadBlob,
     openDrawing: async (drawing, name) => { if (!tabs.pristine()) await tabs.add({ name }); doc.load({ ...drawing, meta: { ...(drawing.meta || {}), name } }); },
-  }).catch((err) => console.warn('add-ons did not start:', err));   // i18n-ignore (developer message)
+    control: fileHost.control,   // AC.23 (API 1.6 tools.add): add-on assistant tools, only for the add-ons the person granted
+  }).then((a) => { try { mountAddonToolGrants(a); } catch (e) { console.warn('add-on tool settings:', e); } })   // i18n-ignore (developer message)
+    .catch((err) => console.warn('add-ons did not start:', err));   // i18n-ignore (developer message)
 
   // ---- AI assistants and scripts (0.4 part 2 X.5, session agents; agents.js on host.js's control channel): tools only, off until Settings › Assistants ----
   installFieldsUi({ host, doc, view });   // ORS.22 (fields-ui.js): after the panels that set view.extraOverlay

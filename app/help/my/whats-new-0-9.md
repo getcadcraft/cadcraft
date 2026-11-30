@@ -2,7 +2,7 @@
 title: 0.9 တွင် အသစ်ရှိသည် (အစောပိုင်း)
 summary: Boundary ကို လိုက်သော hatch များ၊ layer အုပ်စုများ၊ ထပ်ခွဲထားသော ထပ်များ၊ ပေါက်ပြတင်းနှင့်အတူ 2D smart နံရံများ၊ စာသားပုံစံများနှင့် ပုံစံချထားသော paragraph editor၊ မျောနေသော command line၊ grid snap၊ arc ဆယ်နည်း နှင့် Documents panel။
 keywords: whats new 0.9, earlier release, whats new, 0.9, release notes, changelog, hatch, associative hatch, hatchedit, pat file, pattern file, layer groups, laygroup, floors, stacked floors, floorlayers, smart walls, wall, door, window, wall tools, text style, style, mtext editor, paragraph text, formatting, floating command line, command line, top area, compact, snap to grid, grid snap, f9, arc, documents panel, check out, uk steel sizes, draw.io, thai text, dxf r12, whats new, what's new, release notes, changelog, changes, 0.8, 0.8.1, version, new features, autocomplete, ghost, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, draft without sight, screen reader, limits, bearings, aunits, shx, diagram, ole, history, compare, in words, properties, feet and inches, stretch, languages, input devices, problems, live, assistants
-from: 3451e64c
+from: 1c6e477a
 ---
 
 ဤသည်မှာ CadCraft 0.9 တွင် 0.8.1 နှင့်နှိုင်းယှဉ်၍ ပြောင်းလဲချက်များ ဖြစ်သည်။ CadCraft သည် CadCraft Studio 0.9 နှင့် ၎င်း၏ app ရှစ်ခု၏ 2D နှင့် 3D drawing app ဖြစ်သည်။ 0.9 သည် plan drafting ကို ပြီးစီးစေ၊ စာသားပုံစံများနှင့် တကယ့် စာသား editor ထည့်၊ မျက်နှာပြင်တွင် နေရာ ပိုပေးသည်။

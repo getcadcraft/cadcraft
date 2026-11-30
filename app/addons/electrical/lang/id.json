@@ -410,5 +410,16 @@
   "pv.bad.empty": "Diagram satu garis PV itu tidak memiliki bagian.",
   "pv.title": "Diagram satu garis PV",
   "pv.note": "Contoh faktor dan tabel kabel, diatur di BimCraft oleh orang yang membuat ini. Bukan pernyataan kepatuhan: periksakan ke insinyur yang berkualifikasi dan kode yang berlaku.",
-  "pv.done": "Diagram satu garis PV ditempatkan pada lembar baru: {n} bagian, {w} kabel. Jalankan ELTAG untuk menomori bagian yang ingin diberi nomor."
+  "pv.done": "Diagram satu garis PV ditempatkan pada lembar baru: {n} bagian, {w} kabel. Jalankan ELTAG untuk menomori bagian yang ingin diberi nomor.",
+  "cmd.eloneline.help": "Diagram satu garis dari skematik: setiap perangkat daya sekali, konduktor paralel sebagai satu garis dengan jumlahnya, pada lembar baru (ELOL)",
+  "ui.oneline": "Diagram satu garis",
+  "oneline.title": "Diagram satu garis",
+  "oneline.note": "Dibuat dari skematik; tidak mengikuti perubahan berikutnya. Alat bantu gambar, bukan persetujuan: insinyur penanggung jawab tetap memeriksanya.",
+  "oneline.supply": "Suplai",
+  "oneline.control": "Kontrol",
+  "oneline.none": "Skematik belum memiliki perangkat daya (pemutus, sekring, kontak utama, motor, transformator), jadi tidak ada yang dapat dijadikan diagram satu garis.",
+  "oneline.done": "Diagram satu garis pada lembar {sheet}: {devices} perangkat, {links} lintasan, {buses} rel bus, {supplies} suplai masuk.",
+  "export.exchange": "Papan, sirkuit, kabel dan beban (pertukaran elektrikal, JSON)",
+  "exchange.none": "Gambar belum memiliki papan distribusi (ELINSTALL, Boards), jadi tidak ada yang dapat dipertukarkan.",
+  "exchange.applied": "{n} sirkuit diperbarui dari file pertukaran ({unknown} sirkuit di dalamnya tidak ada dalam gambar ini)."
 }

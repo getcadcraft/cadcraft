@@ -554,5 +554,22 @@
   "co.bad.out": "Cada nueva corriente necesita un nombre nuevo: empezar con una letra, hasta 24 caracteres, no usado ya en el modelo.",
   "co.bad.ports": "Poné un nombre de puerto por cada corriente.",
   "co.bad.param": "Escribí los parámetros como Nombre=valor, separados por punto y coma.",
-  "co.added": "Unidad {id} ({prog}) agregada al modelo de proceso: entra {ins}, sale {outs}."
+  "co.added": "Unidad {id} ({prog}) agregada al modelo de proceso: entra {ins}, sale {outs}.",
+  "live.h.trend": "Tendencia",
+  "live.trend.tag": "Etiqueta",
+  "live.trend.save": "Guardar la tendencia (CSV)",
+  "live.trend.none": "Todavía no hay nada para dibujar. Mostrar lecturas o leer los dispositivos: cada lectura se suma a la tendencia.",
+  "live.trend.caption": "{label}: {n} valores, de {min} a {max} {unit}.",
+  "live.trend.gap": "Cortes en la línea: calidad mala, o sin valor por más de {s} s.",
+  "live.act.fill": "Completar el mapa desde el plano",
+  "live.fill.done": "{n} etiquetas del plano agregadas al mapa. Asignar a cada una un dispositivo y una dirección.",
+  "live.fill.none": "Todas las etiquetas del plano ya están en el mapa.",
+  "live.poll.label": "Seguir leyendo cada",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Leyendo los dispositivos cada {s} s. Desmarcar para detener.",
+  "live.poll.off": "Lectura detenida.",
+  "live.act.history": "Cargar historial (OPC UA)",
+  "live.hist.hours": "horas atrás",
+  "live.hist.done": "{n} valores pasados cargados desde el servidor.",
+  "live.hist.none": "Cargar el historial necesita la conexión OPC UA de CadCraft Studio: una página del navegador no puede llegar a un servidor de planta."
 }

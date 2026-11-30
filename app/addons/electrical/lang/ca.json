@@ -410,5 +410,16 @@
   "pv.bad.empty": "Aquest esquema unifilar FV no té cap peça.",
   "pv.title": "Esquema unifilar FV",
   "pv.note": "Factors d'exemple i taules de cables, definits a BimCraft per qui ho ha fet. No és una declaració de conformitat: consulteu-ho amb un enginyer qualificat i el codi vigent.",
-  "pv.done": "Esquema unifilar FV col·locat en un full nou: {n} peces, {w} fils. Executeu ELTAG per numerar les peces que vulgueu numerades."
+  "pv.done": "Esquema unifilar FV col·locat en un full nou: {n} peces, {w} fils. Executeu ELTAG per numerar les peces que vulgueu numerades.",
+  "cmd.eloneline.help": "Un diagrama unifilar de l'esquema: cada dispositiu de potència una sola vegada, els conductors en paral·lel com una sola línia amb el seu nombre, en un full nou (ELOL)",
+  "ui.oneline": "Diagrama unifilar",
+  "oneline.title": "Diagrama unifilar",
+  "oneline.note": "Fet a partir de l'esquema; no segueix els canvis posteriors. És una eina de dibuix, no una aprovació: l'enginyer responsable el comprova.",
+  "oneline.supply": "Alimentació",
+  "oneline.control": "Control",
+  "oneline.none": "L'esquema encara no té dispositius de potència (interruptors automàtics, fusibles, contactes principals, motors, transformadors), així que no hi ha res per a un diagrama unifilar.",
+  "oneline.done": "Diagrama unifilar al full {sheet}: {devices} dispositius, {links} recorreguts, {buses} barres collectores, {supplies} alimentacions d'entrada.",
+  "export.exchange": "Quadres, circuits, cables i càrregues (intercanvi elèctric, JSON)",
+  "exchange.none": "El dibuix encara no té cap quadre de distribució (ELINSTALL, Quadres), així que no hi ha res per intercanviar.",
+  "exchange.applied": "S'han actualitzat {n} circuits des del fitxer d'intercanvi ({unknown} circuits que hi ha no són en aquest dibuix)."
 }

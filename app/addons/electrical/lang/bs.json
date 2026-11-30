@@ -410,5 +410,16 @@
   "pv.bad.empty": "Ta PV jednopolna šema nema dijelova.",
   "pv.title": "PV jednopolna šema",
   "pv.note": "Primjeri faktora i tabele žica, postavljeni u BimCraftu od strane osobe koja ih je napravila. Nije izjava o usklađenosti: provjerite s kvalifikovanim inženjerom i važećim propisima.",
-  "pv.done": "PV jednopolna šema postavljena na novi list: {n} dijelova, {w} žica. Pokreni ELTAG da označiš dijelove koje želiš označiti."
+  "pv.done": "PV jednopolna šema postavljena na novi list: {n} dijelova, {w} žica. Pokreni ELTAG da označiš dijelove koje želiš označiti.",
+  "cmd.eloneline.help": "Jednopolni dijagram iz šeme: svaki energetski uređaj jednom, paralelni vodiči kao jedna linija s njihovim brojem, na novom listu (ELOL)",
+  "ui.oneline": "Jednopolni dijagram",
+  "oneline.title": "Jednopolni dijagram",
+  "oneline.note": "Izrađen iz šeme; ne prati kasnije promjene. Pomoćno sredstvo za crtanje, a ne odobrenje: odgovorni inženjer ga provjerava.",
+  "oneline.supply": "Napajanje",
+  "oneline.control": "Upravljanje",
+  "oneline.none": "Šema još nema energetskih uređaja (prekidači, osigurači, glavni kontakti, motori, transformatori), pa nema šta prikazati na jednopolnom dijagramu.",
+  "oneline.done": "Jednopolni dijagram na listu {sheet}. Uređaji: {devices}; vodovi: {links}; sabirnice: {buses}; ulazna napajanja: {supplies}.",
+  "export.exchange": "Razvodne table, strujna kola, kablovi i opterećenja (električna razmjena, JSON)",
+  "exchange.none": "Crtež još nema razvodnu tablu (ELINSTALL, Boards), pa nema šta razmijeniti.",
+  "exchange.applied": "Ažurirano strujnih kola iz datoteke razmjene: {n}. Kola u datoteci koja nisu u ovom crtežu: {unknown}."
 }

@@ -410,5 +410,16 @@
   "pv.bad.empty": "Ennek a napelemes egyvonalas rajznak nincsenek alkatrészei.",
   "pv.title": "Napelemes egyvonalas rajz",
   "pv.note": "Példatényezők és vezetéktáblák, a BimCraftban a készítő által beállítva. Nem megfelelőségi nyilatkozat: egyeztessen képesített mérnökkel és a hatályos előírással.",
-  "pv.done": "A napelemes egyvonalas rajz új lapra került: {n} alkatrész, {w} vezeték. A megszámozandó alkatrészek számozásához futtassa az ELTAG parancsot."
+  "pv.done": "A napelemes egyvonalas rajz új lapra került: {n} alkatrész, {w} vezeték. A megszámozandó alkatrészek számozásához futtassa az ELTAG parancsot.",
+  "cmd.eloneline.help": "Egyvonalas kapcsolási rajz a kapcsolási rajzból: minden teljesítményeszköz egyszer, a párhuzamos vezetékek a darabszámukkal egy vonalként, új rajzlapon (ELOL)",
+  "ui.oneline": "Egyvonalas kapcsolási rajz",
+  "oneline.title": "Egyvonalas kapcsolási rajz",
+  "oneline.note": "A kapcsolási rajzból készült; a későbbi változásokat nem követi. Rajzolási segédeszköz, nem jóváhagyás: a felelős tervezőmérnök ellenőrzi.",
+  "oneline.supply": "Táplálás",
+  "oneline.control": "Vezérlés",
+  "oneline.none": "A kapcsolási rajzon még nincsenek teljesítményeszközök (megszakítók, biztosítékok, főkontaktusok, motorok, transzformátorok), ezért nincs mit megjeleníteni egyvonalas kapcsolási rajzon.",
+  "oneline.done": "Egyvonalas kapcsolási rajz a(z) {sheet} rajzlapon: {devices} eszköz, {links} vezetékszakasz, {buses} sín, {supplies} bejövő táplálás.",
+  "export.exchange": "Táblák, áramkörök, kábelek és terhelések (villamos adatcsere, JSON)",
+  "exchange.none": "A rajzon még nincs elosztótábla (ELINSTALL, Boards), ezért nincs mit cserélni.",
+  "exchange.applied": "Frissítve {n} áramkör az adatcserefájlból ({unknown} benne szereplő áramkör nincs ebben a rajzban)."
 }

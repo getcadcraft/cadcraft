@@ -1,0 +1,6 @@
+- Switch the add-on on in Settings, Add-ons, then open the Harness in 3-D tab.
+- Press Load the example to see a floor, a wall and a gearbox with three connectors and four wires.
+- Press Route: the wires go round the wall; read each bundle and each wire's length.
+- Read your own model with Read an OBJ or STL file (or Read the open model in PartCraft), put the connectors where the plugs are, list the wires, and route.
+- In CadCraft press Send the lengths to the wire list.
+- Open Electrical system with variants to see options, variants and the checks of each.

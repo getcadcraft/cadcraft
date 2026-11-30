@@ -24,3 +24,7 @@ Type {{cmd:ELCHECK}} (`ELC`). The history lists every finding, errors first, eac
 | names no residual-current device | a circuit that feeds socket outlets and has no RCD of 30 mA or less in its RCD text (a warning; a planning reminder, not a code check) |
 | more wires than cores | a cable mark crosses more wires than its cores |
 | on no wire | a wire number left where no wire is |
+
+## For your assistant
+
+If you use CadCraft with an AI assistant, Electrical can give it four read-only tools: the schematic's devices, the installation circuits and boards, the result of these checks, and the parts list. They are off until you tick {{ui:Let assistants use Electrical}} under {{ui:Settings}} › {{ui:General}} › {{ui:Add-ons}} › {{ui:Assistant tools from add-ons}}; untick it to take them back. They never change the drawing. The help topic "Use CadCraft with an AI assistant" explains the rest.

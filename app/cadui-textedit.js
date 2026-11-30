@@ -27,6 +27,7 @@ export function mountCadTextEdit(ctx) {
   function pointFor(raw) {
     const base = CS.gripEdit ? CS.gripEdit.from : ctx.engine.base;
     view.state.track = ctx.acquired.length ? { rays: [], acquired: ctx.acquired } : null;
+    ctx.host.track = null;   // 0.12 (#1976): the tracking line the pointer is on, for a typed distance (commands.js point())
     if (CS.snapOnceKind === 'none') view.state.snap = null;   // FX.34: typed "none" for this pick
     else if ((settings.osnap || CS.snapOnceKind) && !ctx.host.shift) {
       const s = view.snap(raw, { kinds: CS.snapOnceKind ? new Set([CS.snapOnceKind]) : settings.kinds, base });
@@ -45,6 +46,7 @@ export function mountCadTextEdit(ctx) {
       const r = trackPoint(ctx.acquired, raw, { inc: settings.polarInc, tol, base, polarAll: settings.polar, start: activeUcs(doc)?.ang || 0 });
       if (r) {
         const from = r.rays[0].from;
+        if (r.kind === 'one') ctx.host.track = { from: { x: from.x, y: from.y }, ang: r.rays[0].ang };
         view.state.track = { rays: r.rays, acquired: ctx.acquired, label: r.kind === 'two' ? t('track.two') : tAngle('track.one', { d: fmtL(Math.hypot(r.x - from.x, r.y - from.y)) }, doc.meta, deg(normAngle(r.rays[0].ang - (activeUcs(doc)?.ang || 0)))) };
         return { x: r.x, y: r.y };
       }

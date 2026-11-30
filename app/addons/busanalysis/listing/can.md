@@ -1,0 +1,18 @@
+- Open a DBC database, see its nodes, messages and signals (start bit, length, byte order, sign, factor, offset, multiplexing), and save it again with what it holds kept, checked by reading the saved file back. Bus analysis tab, Database. {#bus-dbc}
+- Read CAN and CAN FD databases: a message is CAN FD when it is longer than eight bytes or its frame-format attribute says so. Database. {#bus-fd}
+- Decode signals bit for bit in both byte orders, signed, scaled, floating-point and multiplexed. Database, Log and plot. {#bus-pack}
+- Read log files in three text forms (the compact candump log with CAN FD flags, the candump screen form, and the ASCII log with the .asc ending) and write the first and the last. Log and plot. {#bus-log}
+- Plot up to six decoded signals against time, save them as CSV, and see how many frames each id has and how far apart they come. Log and plot. {#bus-plot}
+- Play the other nodes from the database on a simulated bus, with counters, checksums (XOR, sum, two CRC-8 forms and your own) and a node left silent for the one under test; the same setup always gives the same frames. Simulated bus. {#bus-sim}
+- Check a log or a simulated run for counter jumps and wrong checksums. Simulated bus. {#bus-check}
+- Send diagnostic requests to a simulated control unit, decode the answers and negative answers, and see the transport frames: single, first, consecutive and flow control. Diagnostics. {#bus-diag}
+- Build XCP commands and decode the answers of a simulated slave with a small memory. XCP packets. {#bus-xcp}
+- Run a charging session between a simulated station and back end for OCPP 1.6 and 2.0.1, and check any message of your own for missing fields, wrong types and values. Charging point. {#bus-ocpp}
+- Decode IEC 60870-5-104 frames (single and double points, normalized, scaled and floating-point values, time-tagged forms, commands, interrogation, clock synchronization) and DNP3 frames with their checksums and object groups. Telecontrol. {#bus-tele}
+- Listen on a real bus interface through CadCraft Studio and your own candump program. Real interface. {#bus-iface}
+- Draw the plotted signals into the open CadCraft drawing as ordinary entities on BUS-PLOT layers. Log and plot, Draw in the drawing. {#bus-cad}
+- Read capture files (classic pcap and pcapng, also SocketCAN captures) and decode Ethernet, VLAN tags, IPv4, UDP and TCP down to SOME/IP with its service discovery, diagnostics over IP (routing activation, diagnostic messages and their acknowledges, UDS inside), and the charging transfer header and discovery. Ethernet. {#bus-eth}
+- Read a charging message given as XML text and list every element and value by its path; read the binary form real traffic uses (EXI) too: ISO 15118-2 and ISO 15118-20 messages are decoded as a tree, marked "decoded from EXI", and XML text can be encoded to EXI. Ethernet, Charging message in EXI and Charging message as XML text, and the "Charging session demo (EXI)" button. {#bus-v2g}
+- Read EtherCAT and PROFINET real-time frames from a capture (datagrams and working counters; cycle counter and data status). Ethernet. {#bus-rtframes}
+- Run check suites over a capture: cycle times, cycle counters and status, working counters, session ids, requests answered, service discovery, routing and acknowledges, malformed frames, header checksums; suggest a first suite from the capture itself; save the report as text, CSV or JUnit XML. Capture checks. {#bus-checks}
+- Open an ECU description file (.a2l), list its measurements and characteristics, read values and poll them through XCP packets against a stand-in control unit built from the file, and calibrate a value with the file's own limits checked, written and read back. Calibration. {#bus-a2l}

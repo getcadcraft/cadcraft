@@ -1,0 +1,54 @@
+{
+ "cases": [
+  {
+   "id": "boardlink-idf",
+   "name": "IDF board and library files written and read back",
+   "result": "A board with a cut-out, mounting holes, three kinds of keep-out and parts on both sides comes back from its own IDF files with the same outline, thickness, holes, keep-outs, positions, rotations, sides and heights; a hand-written file in thousandths of an inch with a half-circle edge and a round cut-out is read to the right size. Also the layouts of a public reader's quoted specification samples (header, an outline with a circle cut-out, holes including a diameter written \".5\", a place keep-out, two-line placements) read to the right sizes in thousandths of an inch (bin/test-boardlink.mjs)"
+  },
+  {
+   "id": "boardlink-idx",
+   "name": "IDX baseline, change and answer written and read back (unverified: not checked against the IDX specification)",
+   "result": "A baseline reads back to a board with no differences; a change message with a moved hole, a moved part, a new keep-out, a removed hole and a new outline reads back to the same changes; an answer carries accepted or refused and the comment. Unverified: not checked against the IDX specification. Our own round trip only: not validated against the schema (bin/test-boardlink.mjs)"
+  },
+  {
+   "id": "boardlink-bodies",
+   "name": "Bodies against the closed form",
+   "result": "The triangulated board with thirty round holes and a slot has the area of the outline less the holes to 12 digits, and its body the volume of area times thickness; component boxes have footprint times height; in PartCraft the placed features are counted on the page (bin/test-boardlink.mjs, tools/boards/browser-boardlink.mjs)"
+  },
+  {
+   "id": "boardlink-changes",
+   "name": "Propose, accept, refuse and stale proposals",
+   "result": "An accepted proposal changes the agreed board and raises the revision; a refused one changes nothing; the proposing side cannot accept; a proposal whose starting point was changed by another accepted proposal is refused as stale and applies nothing (bin/test-boardlink.mjs)"
+  },
+  {
+   "id": "boardlink-history",
+   "name": "History kept and saved",
+   "result": "Baseline, proposals and decisions appear in order with who and when, and a saved session reads back with the same board, proposals and history (bin/test-boardlink.mjs)"
+  },
+  {
+   "id": "boardlink-diff",
+   "name": "Differences between two boards as a proposal",
+   "result": "Two boards that differ in the outline, one moved hole, one removed hole, one new keep-out and one moved part give exactly those five changes, and applying them to the first board gives the second (bin/test-boardlink.mjs)"
+  },
+  {
+   "id": "boardlink-step",
+   "name": "STEP file read back with our own reader",
+   "result": "The file is read as AP214 with one solid for the board and one per component and no failed face; the board's volume matches area times thickness less the holes within 0.01 percent and each box exactly. Not opened in another program (bin/test-boardlink.mjs)"
+  },
+  {
+   "id": "boardlink-sink",
+   "name": "Heat sink formulas against closed forms and the textbook table",
+   "result": "Fin efficiency tends to 1 with no convection and to 1 / (mL) for a long fin; the channel form tends to El / 24 and to El^(1/4) / sqrt(2.873); air at 300 K matches the textbook viscosity, conductivity and Prandtl number within 2 percent; the base rise equals power times resistance; the smallest sink that meets a requirement is smaller than every other that does (bin/test-boards2.mjs)"
+  },
+  {
+   "id": "boardlink-handoff",
+   "name": "Thermal hand-off through the Fields engine",
+   "result": "The values the helper writes are accepted by the Fields cooling tool, its energy balance closes, and its junction temperatures equal the thermal engine called directly; in PartCraft the values arrive in the open Fields panel and the junction temperature lies between the air and the limit (bin/test-boards2.mjs, tools/boards/browser-boardlink.mjs)"
+  },
+  {
+   "id": "boardlink-clearance",
+   "name": "Enclosure clearance against heights and distances built into the test",
+   "result": "A header 8.5 mm tall under a 10 mm lid has 1.5 mm, a lid at 8.9 mm leaves it 0.1 mm short and a lid at 8 mm is through by 0.5 mm; a notch in an L-shaped wall is found; an opening lets a part reach through; a post in the way is found and a rib above the part is not (bin/test-boards2.mjs, browser)"
+  }
+ ]
+}

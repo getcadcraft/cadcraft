@@ -37,6 +37,7 @@
  */
 
 import { withPlain } from './mtext.js';
+import { activeNamedTable, styleNames, objectStyle, setObjectStyle } from './stb.js';   // ORS3.2
 import { setClosed as splineClosed } from './spline.js';
 import { TYPE_NAMES } from './doc.js';
 import { deg, rad, normAngle, TAU, curveLength, entityArea } from './geom.js';
@@ -51,6 +52,8 @@ import { stretchRefused, stretchAllowed } from './libplace.js';
 /** "width and depth" / "nothing" for the axes a Library item may be stretched along. */
 const stretchWords = (axes) => axes.map((a) => t('props.stretch.' + a)).join(t('props.stretch.and'));
 import { visibilityOf, setVisibility } from './dyn-blocks.js';
+import { dynRefParams, setDynValues } from './dyn-values.js';   // 0.12 DB.7: a file's distances, points and flips can be set
+import * as BPm from './blockparams.js';   // 0.12 PB.1: a parametric block's values, size tables and states in Properties
 
 export const VARIES = Symbol('varies');
 export const SECTIONS = ['general', 'geometry', 'custom', 'text', 'lines', 'fit', 'units', 'alt', 'tol', 'pattern', 'misc'];
@@ -91,9 +94,28 @@ function dynamicDefs(ctx) {
         return cc.doc.get(e.id);
       } });
   }
+  // DB.7 / DB.8: the values the file's actions drive (distance, point, flip) are fields; the rest below stay read only
+  const live = dynRefParams(c.doc, e0) || [], liveNodes = new Set(live.map((x) => x.node));
+  const sameVar = (e, name) => dynRefParams(c.doc, e)?.find((x) => x.var === name);
+  const setVar = (name) => (e, v, cc) => {
+    const r = setDynValues(cc.doc, e.id, { [name]: typeof v === 'boolean' ? (v ? 1 : 0) : Number(v) });
+    if (!r.ok) throw new PropError('props.dyn.err.' + r.error);
+    return cc.doc.get(e.id);
+  };
+  const lb = { sec: 'custom', when: sameDef(c), title: 'props.dyn.live.title' };
+  for (const x of live) {
+    if (x.role === 'F') out.push({ ...lb, key: 'dyn.' + x.var, kind: 'bool', label: x.label, get: (e) => { const r = sameVar(e, x.var); return r ? !!r.value : VARIES; }, set: setVar(x.var) });
+    else if (x.role === 'D' && x.list) out.push({ ...lb, key: 'dyn.' + x.var, kind: 'choice', label: x.label, choices: () => x.list.map((n) => [String(n), String(n)]), get: (e) => { const r = sameVar(e, x.var); return r ? String(r.value) : ''; }, set: setVar(x.var) });
+    else if (x.role === 'D') out.push({ ...lb, key: 'dyn.' + x.var, kind: 'len', label: x.label, get: (e) => sameVar(e, x.var)?.value ?? VARIES, set: setVar(x.var) });
+    else if (x.role === 'X' || x.role === 'Y') out.push({ ...lb, key: 'dyn.' + x.var, kind: 'len', label: x.label + ' ' + t('props.f.' + x.role.toLowerCase()), get: (e) => sameVar(e, x.var)?.value ?? VARIES, set: setVar(x.var) });
+    // DB.8: a rotation angle, an XY parameter's X and Y distances, a polar parameter's distance and angle: fields; the array's counts and a lookup's text: read only
+    else if (x.role === 'A' || x.role === 'PA') out.push({ ...lb, key: 'dyn.' + x.var, kind: 'ang', label: x.label, get: (e) => sameVar(e, x.var)?.value ?? VARIES, set: setVar(x.var) });
+    else if (x.role === 'XD' || x.role === 'YD' || x.role === 'PD') out.push({ ...lb, key: 'dyn.' + x.var, kind: 'len', label: x.label, get: (e) => sameVar(e, x.var)?.value ?? VARIES, set: setVar(x.var) });
+    else if (x.role === 'RO') out.push({ sec: 'custom', when: sameDef(c), title: 'props.dyn.ro.title', key: 'dyn.' + x.var, kind: 'ro', label: x.rowKey ? t(x.rowKey) : x.label, get: (e) => sameVar(e, x.var)?.text ?? VARIES });
+  }
   const names = new Map((def.dyn.params || []).map((p) => [p.node, p]));
   for (const v of (e0.dyn?.values || [])) {
-    if (v.kind === 'visibility') continue;
+    if (v.kind === 'visibility' || liveNodes.has(v.node)) continue;
     const p = names.get(v.node), name = p?.name || t('props.dyn.kind.' + v.kind);
     const pick = (e) => (e.dyn?.values || []).find((x) => x.node === v.node);
     const base = { sec: 'custom', when: sameDef(c), title: 'props.dyn.ro.title' };
@@ -107,9 +129,51 @@ function dynamicDefs(ctx) {
   return out;
 }
 
+// ---------------------------------------------------------------------------- parametric block references (0.12 PB.1)
+// Properties › Custom, for a reference of a block with its own parameters (blockparams.js): each size table and each visibility parameter without a
+// formula as a list, each parameter as a field that takes a number or a formula (a worked-out parameter, one whose formula names another, is shown
+// with what it comes to and can still be given its own value). Refused values say why (the parameter's allowed values).
+function paramBlockDefs(ctx) {
+  const c = ctx, e0 = c.ents?.[0], blk0 = e0 && c.doc?.blocks.get(e0.block), bp = blk0?.bp;
+  if (!bp || !BPm.takesBp(blk0)) return [];
+  const same = (e) => e.block === e0.block;
+  const fail = (r) => { const [key, arg] = String(r.error || '').split(':'); throw new PropError(key.startsWith('blockparams.') ? key : 'pb.err.value', { v: arg || '', list: '', why: key }); };
+  const put2 = (e, r) => { if (!r.ok) fail(r); const n = { ...e }; if (r.bp) n.bp = r.bp; else delete n.bp; return n; };
+  const out = [];
+  for (const tb of bp.tables || []) {
+    out.push({ key: 'bp.table.' + tb.name, sec: 'custom', kind: 'choice', label: tb.name, title: 'pb.props.table.title', when: same,
+      choices: () => [...tb.rows.map((r) => [r.name, r.name]), ['', t('pb.props.custom')]],
+      get: (e) => BPm.refTableRow(bp, e.bp, tb.name) ?? '',
+      set: (e, v) => (v === '' ? e : put2(e, BPm.refSetTable(e.bp, bp, tb.name, v))) });
+  }
+  for (const v of bp.vis) {
+    if (v.expr) continue;
+    out.push({ key: 'bp.vis.' + v.name, sec: 'custom', kind: 'choice', label: v.name, title: 'props.f.dyn.vis.title', when: same,
+      choices: () => v.states.map((s) => [s.name, s.name]),
+      get: (e) => BPm.resolveBp(bp, e.bp).states[v.name] ?? '',
+      set: (e, val) => put2(e, BPm.refSetState(e.bp, bp, v.name, val)) });
+  }
+  for (const p of bp.params) {
+    const worked = BPm.literal0(p.expr) === null;
+    const fmt = (e) => { const own = e.bp?.vals?.[p.name]; if (own !== undefined) return own; const val = BPm.resolveBp(bp, e.bp).values.get(p.name); return Number.isFinite(val) ? String(Math.round(val * 1e6) / 1e6) : p.expr; };
+    if (p.kind === 'yesno') {
+      out.push({ key: 'bp.p.' + p.name, sec: 'custom', kind: 'bool', label: p.note || p.name, when: same,
+        get: (e) => !!BPm.resolveBp(bp, e.bp).values.get(p.name), set: (e, val) => put2(e, BPm.refSetValue(e.bp, bp, p.name, val ? '1' : '0')) });
+    } else if (Array.isArray(p.list) && p.list.length) {
+      out.push({ key: 'bp.p.' + p.name, sec: 'custom', kind: 'choice', label: p.name, title: 'pb.props.value.title', when: same,
+        choices: () => p.list.map((x) => [String(x), String(x)]), get: (e) => fmt(e), set: (e, val) => put2(e, BPm.refSetValue(e.bp, bp, p.name, String(val))) });
+    } else {
+      out.push({ key: 'bp.p.' + p.name, sec: 'custom', kind: 'text', max: 400, label: worked ? t('pb.props.worked', { name: p.name }) : p.name, title: 'pb.props.value.title', when: same,
+        get: (e) => fmt(e), set: (e, val) => put2(e, BPm.refSetValue(e.bp, bp, p.name, String(val ?? '').trim())) });
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------- general (every type)
 
 const TH_TYPES = ['line', 'circle', 'arc', 'poly', 'point', 'text'];
+let psDoc = null;   // ORS3.2: the drawing the Plot style row was last asked about (the panel calls choices() with no argument)
 const GENERAL = [
   { key: 'layer', sec: 'general', kind: 'layer', get: (e) => e.layer ?? '0', set: (e, v) => ({ ...e, layer: v }) },
   { key: 'color', sec: 'general', kind: 'color', get: (e) => (e.color === undefined ? null : e.color), set: (e, v) => ({ ...e, color: v }) },
@@ -119,7 +183,10 @@ const GENERAL = [
   { key: 'tr', sec: 'general', kind: 'tr', get: (e) => (e.tr === undefined ? null : e.tr), set: (e, v) => put(e, 'tr', v, null) },
   { key: 'th', sec: 'general', kind: 'len', types: TH_TYPES, get: (e) => num0(e.th), set: (e, v) => put(e, 'th', v) },
   { key: 'mat', sec: 'general', kind: 'mat', get: (e) => e.mat ?? null, set: (e, v) => put(e, 'mat', v, null) },
-  { key: 'ps', sec: 'general', kind: 'ro', get: () => t('props.ps.bycolor'), title: 'props.ps.title' },
+  { key: 'ps', sec: 'general', kind: 'ro', when: (e, c) => { psDoc = c.doc; return !activeNamedTable(c.doc); }, get: () => t('props.ps.bycolor'), title: 'props.ps.title' },
+  // ORS3.2: with a named plot style table in use the row is a choice of its styles ("By layer" = the layer's); stb.js keeps the name in extended data
+  { key: 'psn', sec: 'general', kind: 'choice', when: (e, c) => { psDoc = c.doc; return !!activeNamedTable(c.doc); }, title: 'props.psn.title',
+    choices: () => [['', t('props.psn.bylayer')], ...styleNames(activeNamedTable(psDoc)).map((n) => [n, n])], get: (e) => objectStyle(e), set: (e, v) => setObjectStyle(e, v) },
   { key: 'url', sec: 'general', kind: 'text', max: 2048, get: (e) => e.url || '', set: (e, v) => put(e, 'url', String(v).trim().slice(0, 2048), '') },
 ];
 
@@ -262,8 +329,9 @@ const TYPES = {
     { key: 'us', sec: 'geometry', kind: 'num', title: 'props.f.us.title', get: (e) => (uniform(e) ? e.sx ?? 1 : VARIES),
       set: (e, v) => { if (!v) throw new PropError('props.err.zero'); return put({ ...e, sx: v, sy: v }, 'sz', v, 1); } },
     { key: 'nents', sec: 'geometry', kind: 'ro', get: (e) => String(ctx.doc?.blocks.get(e.block)?.entities.length || 0) },
-    { key: 'dyn', sec: 'misc', kind: 'ro', when: (e) => !isDynamic(ctx.doc, e), get: () => t('props.dyn.none'), title: 'props.dyn.title' },
+    { key: 'dyn', sec: 'misc', kind: 'ro', when: (e) => !isDynamic(ctx.doc, e), get: (e) => t(BPm.isParametric(ctx.doc?.blocks.get(e.block)?.bp) ? 'pb.props.is' : 'props.dyn.none'), title: 'props.dyn.title' },
     ...dynamicDefs(ctx),
+    ...paramBlockDefs(ctx),
   ],
   hatch: () => [
     { key: 'pattern', sec: 'pattern', kind: 'choice', when: (e) => !e.patlines?.length && !e.patdef?.length && (e.solid || !e.pattern || !!PATTERNS[String(e.pattern).toUpperCase()]),
@@ -333,6 +401,7 @@ const dst = (e) => ({ ...DIM_DEFAULTS, ...DIM_EXTRA, ...(e.st || {}) });
 const setSt = (k, conv = (v) => v) => (e, v) => { const n = { ...e, st: { ...(e.st || {}), [k]: conv(v) } }; delete n.block; return n; };
 const S = (key, sec, kind, k, extra = {}) => ({ key: 'dim.' + key, sec, kind, label: t('props.dim.' + key), get: (e) => dst(e)[k], set: setSt(k, extra.conv), ...extra });
 const notAng = (e) => e.kind !== 'angular';
+const hasExt = (e) => ['linear', 'aligned', 'angular', 'arc'].includes(e.kind);   // ORS2.15: the kinds that draw extension lines
 const isAng = (e) => e.kind === 'angular';
 
 function dimDefs(ctx) {
@@ -361,6 +430,8 @@ function dimDefs(ctx) {
     S('se2', 'lines', 'bool', 'se2', { when: (e) => !!e.kind }),
     S('exo', 'lines', 'len', 'exo', { min: 0, when: (e) => !!e.kind }),
     S('exe', 'lines', 'len', 'exe', { min: 0, when: (e) => !!e.kind }),
+    S('fxlon', 'lines', 'bool', 'fxlon', { when: (e) => !!e.kind && hasExt(e), title: 'props.dim.fxlon.title' }),   // ORS2.15
+    S('fxl', 'lines', 'len', 'fxl', { min: 0, when: (e) => !!e.kind && hasExt(e) && !!dst(e).fxlon }),
     // Text
     { key: 'dim.text', sec: 'text', kind: 'text', label: t('props.dim.text'), title: 'props.dim.text.title', when: (e) => !!e.kind,
       get: (e) => e.text || '', set: (e, v) => { const n = { ...e, text: String(v).trim() === '<>' ? '' : String(v) }; delete n.block; return n; } },

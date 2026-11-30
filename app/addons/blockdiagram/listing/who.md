@@ -1,0 +1,4 @@
+- A control engineer who wants to try a loop, read its margins and tune a PID before touching hardware.
+- An embedded developer who needs a discrete controller or filter as a small C function with a way to check it.
+- A signal engineer who wants a quick spectrum and a filter with its coefficients.
+- A student learning how transfer functions, root loci, sampled systems and filters behave.

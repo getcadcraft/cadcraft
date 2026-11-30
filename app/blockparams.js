@@ -18,9 +18,19 @@
  *   insert.bp = { vals: { [param name]: expr text } (this reference's own value for a parameter), vis: { [visibility name]: state name } }
  *
  * A reference is drawn, picked, measured and exploded through `bpParts(block, insert)` (walk.js, geom.js), so every part of the program sees the same objects.
+ *
+ * Parametric blocks (0.12 PB.1; the sums are paramblock.js's, the shared library): a `bp` may also carry
+ *   params[i].min / max / step / list   the values a parameter may take
+ *   acts    what the parameters do to the objects (stretch, move, rotate, scale, mirror, array, polar, set, label, show)
+ *   grips   handles on a placed block (linear, angle, flip, list)
+ *   tables  size tables (a row sets several parameters at once)
+ *   k       drawing units per parameter unit (a Library block is in millimetres whatever the drawing's unit)
+ * bpParts() runs the actions after the visibility states; `BP_OPS` is how CadCraft's objects move, turn and stretch.
  */
 import { evaluateVars, nameProblem, setVar, removeVar, usesOf, LIMITS as PLIM } from './params.js';
-import { parse, evaluate, formatNumber } from './expr.js';
+import { parse, evaluate, formatNumber, literal } from './expr.js';
+import * as PB from './paramblock.js';
+import { txEntity, stretchEntity, mTranslate, mRotate, mScale, mAbout, mMirror, normAngle, insertMatrix, mInverse, mApply } from './geom.js';   // used inside functions only (geom.js imports this file)
 
 export const KINDS = ['number', 'length', 'angle', 'count', 'yesno'];
 export const BP_LIMITS = Object.freeze({ params: 200, vis: 20, states: 64, objects: 100000, name: 40, expr: PLIM.expr, label: 64 });
@@ -29,6 +39,8 @@ const text = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').t
 const isKey = (k) => Number.isInteger(k) && k >= 0 && k <= 1e9;
 export const emptyBp = () => ({ params: [], vis: [] });
 export const hasBp = (b) => !!b && typeof b === 'object' && ((b.params?.length || 0) + (b.vis?.length || 0)) > 0;
+/** Does this block's shape follow its parameters (0.12 PB.1)? */
+export const isParametric = (b) => !!b && PB.hasDyn(b);
 export const cloneBp = (b) => JSON.parse(JSON.stringify(b || emptyBp()));
 /** Does a block take part (a block with its own file dynamic data keeps its own single visibility parameter)? */
 export const takesBp = (blk) => !!blk && !blk.dyn && !blk.xref;
@@ -45,6 +57,7 @@ export function cleanBp(raw) {
     const q = { name: p.name, expr: p.expr };
     if (KINDS.includes(p.kind) && p.kind !== 'number') q.kind = p.kind;
     if (p.note) q.note = text(p.note, PLIM.note);
+    Object.assign(q, PB.cleanValueSet(p));   // 0.12 PB.1: min, max, step, list
     out.params.push(q); names.add(p.name);
   }
   const seenVis = new Set();
@@ -69,8 +82,128 @@ export function cleanBp(raw) {
     if (typeof v.def === 'string' && states.some((s) => s.name === v.def)) q.def = v.def;
     out.vis.push(q);
   }
+  // 0.12 PB.1: the parametric lists (paramblock.js checks every formula against the parameter names)
+  const dyn = PB.cleanDyn(raw, out.params.map((p) => p.name), out.vis.map((v) => v.name));
+  if (dyn.acts.length) out.acts = dyn.acts;
+  if (dyn.grips.length) out.grips = dyn.grips;
+  if (dyn.tables.length) out.tables = dyn.tables;
+  if (dyn.k && (out.acts || out.grips)) out.k = dyn.k;
   return hasBp(out) ? out : null;
 }
+
+// -------------------------------------------------------------------------------------------------------- how CadCraft's objects follow an action (paramblock.js ops)
+
+/*
+ * Review P8: the same bits in every engine. geom.js's txEntity turns an arc's ends with Math.cos / Math.sin and reads them back with Math.atan2, and
+ * a circle's radius goes through Math.hypot, even for a plain move; engines may differ in the last bit there. A parametric block's objects move,
+ * turn, scale and mirror here instead: the matrix comes from paramblock.js's sinCos / atan2 (plain arithmetic) and arcs, circles, text and
+ * references take their new angle by adding, never by measuring. Other kinds go through txEntity with that matrix (points only: no trig).
+ */
+const TURNS = new Set(['circle', 'arc', 'text', 'insert']);
+/** e through the matrix m (x' = m0·x + m2·y + m4), where m turns by `dr` radians and scales by `s` (`th2` set: a mirror across a line at th2 / 2). */
+function bpTx(e, m, { dr = 0, s = 1, th2 = null } = {}) {
+  if (!TURNS.has(e.type)) return txEntity(e, m);
+  const P = (x, y) => ({ x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] });
+  if (e.type === 'circle') { const c = P(e.cx, e.cy); return { ...e, cx: c.x, cy: c.y, r: e.r * s }; }
+  if (e.type === 'arc') {
+    const c = P(e.cx, e.cy);
+    const [a0, a1] = th2 === null ? [e.a0 + dr, e.a1 + dr] : [th2 - e.a1, th2 - e.a0];
+    return { ...e, cx: c.x, cy: c.y, r: e.r * s, a0: normAngle(a0), a1: normAngle(a1) };
+  }
+  const a = P(e.x, e.y);
+  if (e.type === 'text') {
+    let rot = th2 === null ? (e.rot || 0) + dr : th2 - (e.rot || 0);
+    if (th2 !== null && PB.sinCos(normAngle(rot))[1] < -1e-9) rot += Math.PI;   // mirrored text stays readable (MIRRTEXT 0), as txEntity does
+    return { ...e, x: a.x, y: a.y, h: e.h * s, rot: normAngle(rot), ...(e.ww ? { ww: e.ww * s } : {}) };
+  }
+  const rot = th2 === null ? (e.rot || 0) + dr : th2 + Math.PI - (e.rot || 0);   // insert
+  return { ...e, x: a.x, y: a.y, rot: normAngle(rot), sx: (e.sx ?? 1) * s * (th2 === null ? 1 : -1), sy: (e.sy ?? 1) * s };
+}
+/** A distance with √ only (IEEE makes it exact to the bit; Math.hypot is not). */
+const dd = (a, b) => { const x = b.x - a.x, y = b.y - a.y; return Math.sqrt(x * x + y * y); };
+const keepSag = (b, c0, c1) => (!(Math.abs(b) > 1e-12) || !(c1 > 1e-9) ? b : (b * c0 / 2) * 2 / c1);   // geom.js keepSagitta: the arc keeps its height
+/** geom.js bulgeArc with the engine's own trig: the arc from p to q with bulge b → { cx, cy, r, a0, a1 } (stored CCW). */
+function bulgeArcD(p, q, b) {
+  const [sh, ch] = PB.sinCos(2 * PB.atan2(b, 1));   // half the swept angle (θ = 4 atan b)
+  const c = dd(p, q), r = Math.abs(c / (2 * sh)), h = r * ch;
+  const ux = (q.x - p.x) / c, uy = (q.y - p.y) / c, sg = b > 0 ? 1 : -1;
+  const cx = (p.x + q.x) / 2 - uy * h * sg, cy = (p.y + q.y) / 2 + ux * h * sg;
+  let a0 = PB.atan2(p.y - cy, p.x - cx), a1 = PB.atan2(q.y - cy, q.x - cx);
+  if (b < 0) [a0, a1] = [a1, a0];
+  return { cx, cy, r, a0: normAngle(a0), a1: normAngle(a1) };
+}
+/** geom.js insertMatrix with the engine's own trig (a turned reference's grips land on the same bits everywhere). */
+export function bpInsertMatrix(e, blk) {
+  const b = blk?.base || { x: 0, y: 0 }, [sn, c] = PB.sinCos(e.rot || 0), sx = e.sx ?? 1, sy = e.sy ?? 1;
+  const a = c * sx, bb = sn * sx, cc = -sn * sy, d = c * sy;
+  return [a, bb, cc, d, e.x - a * b.x - cc * b.y, e.y - bb * b.x - d * b.y];
+}
+const arcEnds = (e) => { const [s0, c0] = PB.sinCos(e.a0), [s1, c1] = PB.sinCos(e.a1); return [{ x: e.cx + e.r * c0, y: e.cy + e.r * s0 }, { x: e.cx + e.r * c1, y: e.cy + e.r * s1 }]; };
+
+const SET_FIELDS = { line: ['x1', 'y1', 'x2', 'y2'], circle: ['cx', 'cy', 'r'], arc: ['cx', 'cy', 'r', 'a0', 'a1'], text: ['x', 'y', 'h', 'rot'], point: ['x', 'y'] };
+const SET_ANGLES = new Set(['a0', 'a1', 'rot']), SET_POSITIVE = new Set(['r', 'h']);
+export const BP_OPS = {
+  key: (e) => e.bpk,
+  move: (e, dx, dy) => bpTx(e, [1, 0, 0, 1, dx, dy]),
+  rotate(e, r, cx, cy, deg) {
+    const [sn, c] = Number.isFinite(deg) ? PB.sinCosDeg(deg) : PB.sinCos(r);
+    return bpTx(e, [c, sn, -sn, c, cx - c * cx + sn * cy, cy - sn * cx - c * cy], { dr: Number.isFinite(deg) ? deg * Math.PI / 180 : r });
+  },
+  scale: (e, s, cx, cy) => bpTx(e, [s, 0, 0, s, cx - s * cx, cy - s * cy], { s }),
+  mirror(e, x0, y0, x1, y1) {
+    const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy, a = (dx * dx - dy * dy) / L2, b = 2 * dx * dy / L2;
+    return bpTx(e, [a, b, b, -a, x0 - a * x0 - b * y0, y0 - b * x0 + a * y0], { th2: 2 * PB.atan2(dy, dx) });
+  },
+  stretch(e, inside, dx, dy) {
+    if (e.type === 'arc') {   // whole (or only its centre in the frame): it moves; one end in the frame: it is reshaped below
+      const [s0, s1] = arcEnds(e), a = inside(s0), b = inside(s1);
+      if (a && b) return bpTx(e, [1, 0, 0, 1, dx, dy]);
+      if (!a && !b) return inside({ x: e.cx, y: e.cy }) ? bpTx(e, [1, 0, 0, 1, dx, dy]) : null;
+      // one end in the frame: that end moves and the arc keeps its height (geom.js stretchEntity's rule, with this file's trig)
+      const sweep = normAngle(e.a1 - e.a0) || 2 * Math.PI, [sq, cq] = PB.sinCos(sweep / 4);
+      const p = a ? { x: s0.x + dx, y: s0.y + dy } : s0, q = b ? { x: s1.x + dx, y: s1.y + dy } : s1;
+      if (dd(p, q) <= 1e-9) return null;
+      const g = bulgeArcD(p, q, keepSag(sq / cq, dd(s0, s1), dd(p, q)));
+      return { ...e, cx: g.cx, cy: g.cy, r: g.r, a0: g.a0, a1: g.a1 };
+    }
+    if (e.type === 'poly') {   // geom.js's rule; an arc segment with one end moved keeps its height (distances by √, not Math.hypot)
+      const n = e.pts.length, hit = e.pts.map((p) => inside(p));
+      if (!hit.some(Boolean)) return null;
+      const pts = e.pts.map((p, i) => (hit[i] ? { ...p, x: p.x + dx, y: p.y + dy } : { ...p }));
+      for (let i = 0, segs = e.closed ? n : n - 1; i < segs; i++) {
+        const j = (i + 1) % n;
+        if (hit[i] !== hit[j] && Math.abs(e.pts[i].b || 0) > 1e-12) pts[i].b = keepSag(e.pts[i].b, dd(e.pts[i], e.pts[j]), dd(pts[i], pts[j]));
+      }
+      return { ...e, pts };
+    }
+    if (TURNS.has(e.type)) { const p = e.type === 'circle' ? { x: e.cx, y: e.cy } : { x: e.x, y: e.y }; return inside(p) ? bpTx(e, [1, 0, 0, 1, dx, dy]) : null; }
+    return stretchEntity(e, inside, dx, dy);
+  },
+  /** One object's own numbers: lengths in parameter units (× k), angles in degrees. A polyline's vertices are x0, y0, b0, x1, … */
+  set(e, f, k) {
+    const out = { ...e };
+    let any = false;
+    if (e.type === 'poly') {
+      const pts = e.pts.map((p) => ({ ...p }));
+      for (const [name, v] of Object.entries(f)) {
+        const m = /^([xyb])(\d{1,5})$/.exec(name), p = m && pts[+m[2]];
+        if (!p) continue;
+        if (m[1] === 'b') p.b = v; else p[m[1]] = v * k;
+        any = true;
+      }
+      return any ? { ...e, pts } : null;
+    }
+    for (const name of SET_FIELDS[e.type] || []) {
+      const v = f[name];
+      if (v === undefined) continue;
+      if (SET_POSITIVE.has(name) && !(v > 0)) return null;
+      out[name] = SET_ANGLES.has(name) ? normAngle(v * Math.PI / 180) : v * k;
+      any = true;
+    }
+    return any ? out : null;
+  },
+  label: (e, s) => (e.type === 'text' && s ? { ...e, s } : null),
+};
 
 // -------------------------------------------------------------------------------------------------------- evaluation
 
@@ -136,14 +269,15 @@ const memo = new WeakMap();   // block.entities (the array) → { bp, byRef: Map
 /** The objects of a block one reference shows (the block's own array when nothing is hidden). */
 export function bpParts(blk, ref = null) {
   const bp = blk.bp;
-  if (!bp || !bp.vis.length) return blk.entities;
+  if (!bp || (!bp.vis.length && !bp.acts?.length)) return blk.entities;
   let m = memo.get(blk.entities);
   if (!m || m.bp !== bp) memo.set(blk.entities, (m = { bp, byRef: new Map() }));
   const key = ref && (ref.vals || ref.vis) ? JSON.stringify([ref.vals || null, ref.vis || null]) : '';
   let parts = m.byRef.get(key);
   if (!parts) {
-    const { hidden } = resolveBp(bp, ref);
+    const { hidden, values } = resolveBp(bp, ref);
     parts = hidden.size ? blk.entities.filter((e) => !(Number.isInteger(e.bpk) && hidden.has(e.bpk))) : blk.entities;
+    if (bp.acts?.length) parts = PB.applyActs(bp, parts, values, BP_OPS).parts;   // 0.12 PB.1: the shape follows the parameters
     if (m.byRef.size > 200) m.byRef.clear();
     m.byRef.set(key, parts);
   }
@@ -152,7 +286,7 @@ export function bpParts(blk, ref = null) {
 
 /** The objects shown in a given state of every visibility parameter (the default state's view for a file other programs read). */
 export function defaultParts(blk) {
-  if (!blk.bp || !blk.bp.vis.length) return blk.entities;
+  if (!blk.bp || (!blk.bp.vis.length && !blk.bp.acts?.length)) return blk.entities;
   return bpParts(blk, null);
 }
 
@@ -165,6 +299,7 @@ const fail = (error, extra = {}) => ({ ok: false, error, ...extra });   // `erro
 export function setParam(bp, { name, expr, kind, note, rename }) {
   if (kind !== undefined && !KINDS.includes(kind)) return fail('blockparams.err.kind');
   const p = { vars: bp.params.map((v) => ({ ...v })), links: [] };   // a copy: nothing changes unless the whole edit is good
+  if (rename !== undefined && rename !== name && PB.dynUses(bp).has(rename)) return fail('blockparams.err.usedbydyn');   // 0.12 PB.1: its actions and grips name it
   const r = setVar(p, name, expr, { note, rename });
   if (!r.ok) return r;
   const v = byName(p.vars, name);
@@ -180,6 +315,7 @@ export function setParam(bp, { name, expr, kind, note, rename }) {
 export function removeParam(bp, name, { inline = false } = {}) {
   const used = bp.vis.filter((v) => v.expr && (parse(v.expr).uses || []).includes(name)).map((v) => v.name);
   if (used.length) return fail('blockparams.err.usedby', { by: used });
+  if (PB.dynUses(bp).has(name)) return fail('blockparams.err.usedbydyn');   // 0.12 PB.1: an action, a grip or a size table works with it
   const p = { vars: bp.params, links: [] };
   const r = removeVar(p, name, { inline });
   if (r.ok) bp.params = p.vars;
@@ -329,6 +465,8 @@ export function refSetValue(ref, bp, name, expr) {
   }
   const ev = evalParams(bp, out.vals);
   if (ev.errors.has(name)) return { ok: false, error: ev.errors.get(name) };
+  const why = PB.valueSetProblem(def, ev.values.get(name));   // 0.12 PB.1: the values the parameter may take
+  if (why) return { ok: false, error: 'blockparams.err.set.' + why + ':' + valueSetText(def) };
   return { ok: true, bp: tidyRef(out) };
 }
 /** Set which state a reference shows for a visibility parameter. */
@@ -368,4 +506,159 @@ export function statesFor(bp, visName, ref = null) {
   if (!v) return [];
   const cur = resolveBp(bp, ref).states[visName];
   return v.states.map((s) => ({ name: s.name, current: s.name === cur, ...(Number.isFinite(s.when) ? { when: s.when } : {}) }));
+}
+
+// -------------------------------------------------------------------------------------------------------- parametric blocks (0.12 PB.1; paramblock.js)
+
+/** A parameter's value set in words a message can carry: '300 to 2400, step 50' | '6, 8, 10'. */
+export function valueSetText(p) {
+  if (Array.isArray(p?.list) && p.list.length) return p.list.map((v) => formatNumber(v)).join(', ');
+  const parts = [];
+  if (Number.isFinite(p?.min) || Number.isFinite(p?.max)) parts.push((Number.isFinite(p.min) ? formatNumber(p.min) : '…') + ' – ' + (Number.isFinite(p.max) ? formatNumber(p.max) : '…'));
+  if (Number.isFinite(p?.step)) parts.push('± ' + formatNumber(p.step));
+  return parts.join(', ');
+}
+/** Set (or with {} clear) the values a parameter may take: { min?, max?, step?, list? }. The definition's own value must fit. */
+export function setValueSet(bp, name, set) {
+  const p = byName(bp.params, name);
+  if (!p) return fail('blockparams.err.noparam');
+  const clean = PB.cleanValueSet(set || {});
+  const trial = { ...p };
+  for (const k of ['min', 'max', 'step', 'list']) delete trial[k];
+  Object.assign(trial, clean);
+  const v = evalParams(bp).values.get(name);
+  const why = PB.valueSetProblem(trial, v);
+  if (why) return fail('blockparams.err.set.' + why + ':' + valueSetText(trial));
+  bp.params = bp.params.map((q) => (q === p ? trial : q));
+  return { ok: true };
+}
+
+const dynNames = (bp) => [bp.params.map((p) => p.name), bp.vis.map((v) => v.name)];
+/** Replace one of the parametric lists ('acts' | 'grips' | 'tables') with `list`; refused (nothing kept) when any entry is not sound. */
+export function setDynList(bp, which, list) {
+  if (!['acts', 'grips', 'tables'].includes(which) || !Array.isArray(list)) return fail('blockparams.err.dyn');
+  const trial = { acts: bp.acts || [], grips: bp.grips || [], tables: bp.tables || [], k: bp.k, [which]: list };
+  const c = PB.cleanDyn(trial, ...dynNames(bp));
+  if (c[which].length !== list.length) return fail('blockparams.err.dyn.' + which);
+  if (which === 'tables') c.grips = PB.cleanDyn({ ...trial, tables: c.tables }, ...dynNames(bp)).grips;   // a grip of a table that went away goes with it
+  for (const k of ['acts', 'grips', 'tables']) { if (c[k].length) bp[k] = c[k]; else delete bp[k]; }
+  return { ok: true };
+}
+export const addAct = (bp, act) => setDynList(bp, 'acts', [...(bp.acts || []), act]);
+export const removeAct = (bp, i) => (bp.acts?.[i] ? setDynList(bp, 'acts', bp.acts.filter((_, j) => j !== i)) : fail('blockparams.err.dyn'));
+export const addGrip = (bp, grip) => setDynList(bp, 'grips', [...(bp.grips || []), grip]);
+export const removeGrip = (bp, i) => (bp.grips?.[i] ? setDynList(bp, 'grips', bp.grips.filter((_, j) => j !== i)) : fail('blockparams.err.dyn'));
+/** Add a size table or replace the one of that name. */
+export function setTable(bp, table) {
+  const name = text(table?.name, BP_LIMITS.label);
+  if (!name) return fail('blockparams.err.name');
+  const rest = (bp.tables || []).filter((t) => t.name.toLowerCase() !== name.toLowerCase());
+  return setDynList(bp, 'tables', [...rest, { ...table, name }]);
+}
+export const removeTable = (bp, name) => ((bp.tables || []).some((t) => t.name === name) ? setDynList(bp, 'tables', bp.tables.filter((t) => t.name !== name)) : fail('blockparams.err.notable'));
+
+/** Choose a size table's row for a reference: every column's parameter takes the row's value. → { ok, bp } */
+export function refSetTable(ref, bp, tableName, rowName) {
+  const tb = (bp.tables || []).find((t) => t.name === tableName), vals = tb && PB.tableValues(tb, rowName);
+  if (!vals) return { ok: false, error: 'blockparams.err.notable' };
+  let cur = ref || null;
+  for (const [name, expr] of Object.entries(vals)) {
+    const r = refSetValue(cur, bp, name, expr);
+    if (!r.ok) return r;
+    cur = r.bp;
+  }
+  return { ok: true, bp: cur };
+}
+/** The row of a size table a reference shows now (its name), or null when its values match no row. */
+export const refTableRow = (bp, ref, tableName) => PB.tableRow((bp.tables || []).find((t) => t.name === tableName), resolveBp(bp, ref).values)?.name ?? null;
+
+/**
+ * A reference's parametric grips, in world coordinates: [{ x, y, key: 'bp:<i>', shape, kind, name, drag, ux?, uy?, param?, table?, vis? }]
+ * shape: 'arrow' (linear) | 'point' (angle) | 'flip' | 'vis' (a list). [] for a block with none.
+ */
+export function refGrips(blk, e) {
+  const bp = blk?.bp;
+  if (!bp?.grips?.length) return [];
+  const m = bpInsertMatrix(e, blk), { values } = resolveBp(bp, e.bp);   // review P8: the same bits everywhere, also on a turned reference
+  const base = blk.base || { x: 0, y: 0 };
+  return PB.gripList(bp, values).map((g) => {
+    const w = mApply(m, { x: g.x, y: g.y });
+    const o = { x: w.x, y: w.y, key: 'bp:' + g.i, shape: { linear: 'arrow', angle: 'point', flip: 'flip', list: 'vis' }[g.t], kind: g.t, name: g.name, drag: g.drag };
+    for (const f of ['param', 'table', 'vis']) if (g[f]) o[f] = g[f];
+    if (g.t === 'linear') { const a = mApply(m, { x: g.x + g.ux, y: g.y + g.uy }); o.ux = a.x - w.x; o.uy = a.y - w.y; }
+    if (g.t === 'flip') { o.ux = m[0]; o.uy = m[1]; }
+    return o;
+  });
+}
+/** A dragged grip ('bp:<i>') put at the world point `to` → the reference with its new value (a new object), or null when nothing changes. */
+export function refGripMove(blk, e, key, to) {
+  const bp = blk?.bp, i = /^bp:(\d+)$/.exec(String(key))?.[1];
+  if (!bp?.grips || i === undefined) return null;
+  const inv = mInverse(bpInsertMatrix(e, blk));
+  if (!inv) return null;
+  const { values } = resolveBp(bp, e.bp);
+  const hit = PB.gripDrag(bp, +i, values, mApply(inv, to), bp.params);
+  if (!hit) return null;
+  const r = refSetValue(e.bp, bp, hit.param, formatNumber(hit.value));
+  if (!r.ok) return null;
+  const out = { ...e };
+  if (r.bp) out.bp = r.bp; else delete out.bp;
+  return out;
+}
+/** A flip grip clicked: the yes/no parameter switches. → { ok, bp } */
+export function refFlip(ref, bp, name) {
+  const v = resolveBp(bp, ref).values.get(name);
+  return refSetValue(ref, bp, name, v ? '0' : '1');
+}
+/** The list a list grip opens: { title, rows: [{ name, current, pick() → { ok, bp } }] } for a parameter's values, a size table or a visibility parameter. */
+export function refChoices(bp, ref, g) {
+  const r = resolveBp(bp, ref);
+  if (g.table) {
+    const tb = (bp.tables || []).find((t) => t.name === g.table), cur = tb && PB.tableRow(tb, r.values)?.name;
+    return tb ? { title: tb.name, rows: tb.rows.map((row) => ({ name: row.name, current: row.name === cur, pick: () => refSetTable(ref, bp, tb.name, row.name) })) } : null;
+  }
+  if (g.vis) {
+    const v = byName(bp.vis, g.vis);
+    return v ? { title: v.name, rows: statesFor(bp, v.name, ref).map((s) => ({ name: s.name, current: s.current, pick: () => refSetState(ref, bp, v.name, s.name) })) } : null;
+  }
+  const p = byName(bp.params, g.param), cur = r.values.get(g.param);
+  if (!p) return null;
+  return { title: p.name, rows: PB.listChoices(p).map((c) => ({ name: c.name, current: Number.isFinite(cur) && Math.abs(c.value - cur) < 1e-9, pick: () => refSetValue(ref, bp, p.name, c.name) })) };
+}
+/** A reference's value of a parameter as plain text for a field: its own formula, else the definition's. */
+export const refValueText = (bp, ref, name) => ref?.vals?.[name] ?? byName(bp.params, name)?.expr ?? '';
+/** A formula that is a plain number → the number, else null (a worked-out parameter). */
+export const literal0 = (src) => literal(src);
+
+/** A value set as people type it: '' (any value) | '6, 8, 10' (a list) | '300..2400' | '300..2400 step 50' | '..2400' | 'step 5'. → { ok, set } | { ok: false } */
+export function parseValueSet(src) {
+  const s = String(src ?? '').trim();
+  if (!s || /^(-|any|none)$/i.test(s)) return { ok: true, set: {} };   // a dash: any value (PBLOCK's Enter keeps the values shown)
+  const num = (x) => { const v = literal(String(x).trim()); return v === null || !Number.isFinite(v) ? null : v; };
+  const m = /^(.*?)\s*\.\.\s*(.*?)(?:\s+step\s+(.+))?$/i.exec(s) || /^()()step\s+(.+)$/i.exec(s);
+  if (m) {
+    const set = {};
+    for (const [k, x] of [['min', m[1]], ['max', m[2]], ['step', m[3]]]) { if (x === undefined || String(x).trim() === '') continue; const v = num(x); if (v === null) return { ok: false }; set[k] = v; }
+    if (set.min !== undefined && set.max !== undefined && set.max < set.min) return { ok: false };
+    if (set.step !== undefined && !(set.step > 0)) return { ok: false };
+    return { ok: true, set };
+  }
+  const list = s.split(/[,;]/).map(num);
+  return list.length && list.every((v) => v !== null) ? { ok: true, set: { list } } : { ok: false };
+}
+/** The same, written back for a field. */
+export function valueSetInput(p) {
+  if (Array.isArray(p?.list) && p.list.length) return p.list.map((v) => formatNumber(v)).join(', ');
+  const has = (k) => Number.isFinite(p?.[k]);
+  if (!has('min') && !has('max')) return has('step') ? 'step ' + formatNumber(p.step) : '';
+  return (has('min') ? formatNumber(p.min) : '') + '..' + (has('max') ? formatNumber(p.max) : '') + (has('step') ? ' step ' + formatNumber(p.step) : '');
+}
+/** One action, grip or table in a line of plain text (lists in BPARAMS and PBLOCK). */
+export function describeDyn(which, x) {
+  if (which === 'tables') return x.name + ': ' + x.cols.join(', ') + ' (' + x.rows.map((r) => r.name).join(', ') + ')';
+  if (which === 'grips') return x.t + ' ' + (x.param || x.table || x.vis || '') + ' @ ' + x.x + ', ' + x.y;
+  const rest = Object.entries(x).filter(([k]) => !['t', 'keys', 'key', 'f'].includes(k)).map(([k, v]) => k + ' = ' + v);
+  if (x.f) rest.push(...Object.entries(x.f).map(([k, v]) => k + ' = ' + v));
+  const n = x.t === 'set' || x.t === 'label' ? 1 : x.keys ? x.keys.length : null;
+  return x.t + (n === null ? '' : ' [' + n + ']') + ': ' + rest.join('; ');
 }

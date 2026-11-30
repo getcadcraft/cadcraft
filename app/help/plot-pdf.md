@@ -3,7 +3,7 @@ title: Plot to PDF
 summary: Make a PDF of a sheet at full size, or of the model at a scale or fitted to the paper, print it from the browser or from Studio, or save it as a PNG or SVG.
 section: tasks
 order: 130
-keywords: plot, print, printer, copies, png, svg, picture, pdf, publish, exportpdf, paper, scale, monochrome, grayscale, black and white, line weight, pen, page setup, plot window, plot style, plot style table, ctb, color dependent, screening, plotstyles, stylesmanager
+keywords: pagesetup, psetup, named plot style, stb, page setup manager, plot, print, printer, copies, png, svg, picture, pdf, publish, exportpdf, paper, scale, monochrome, grayscale, black and white, line weight, pen, page setup, plot window, plot style, plot style table, ctb, color dependent, screening, plotstyles, stylesmanager
 ---
 
 ## What you will make
@@ -31,6 +31,14 @@ A sheet always plots at 1:1 on its own paper. To change the paper, change it on 
 
 With two or more sheets, the {{ui:Plot to PDF}} dialog has {{ui:All sheets in one PDF}}; or type {{cmd:PUBLISH}}. {{key:Enter}} takes every sheet; `S` (Some) asks for their names, separated by commas. One PDF downloads with a page per sheet, in tab order, each at its own paper size, and a bookmark per sheet with its name. Each sheet plots with its own plot style table; a sheet with none chosen uses the one you last chose in the dialog, and the pen width you last chose.
 
+## What the PDF carries
+
+A plotted PDF is more than lines:
+
+- **Text is text.** Every text is written as real text, so you can search and copy it. When a text style names a font that is a TrueType file (for example `arial.ttf`) and the computer can hand it over, the text is written in that font and the PDF carries a small copy of it with only the letters used. The history says which fonts were embedded. In a browser, the first time a text style names a font that CadCraft does not carry itself, the browser may ask whether CadCraft may see the fonts on your computer; if you say no, that text prints in the standard font. In CadCraft Studio there is no question: it reads the TrueType fonts installed on your computer (the system font folders and your own fonts folder, and nothing else), so a text style that names Arial, Segoe UI or any other installed TrueType font is embedded. A font the computer does not have, an OpenType font with PostScript outlines, and a font whose licence does not allow embedding are not embedded: that text prints in the standard font, and the history names the font and its text style.
+- **Layers.** When the plot uses two or more drawing layers, each one is a layer in the PDF (a drawing that uses a single layer has nothing to switch, so it gets none). In a PDF reader's layers panel, turn a layer off to hide it and on to bring it back. Layers set not to plot are not in the file. The history says how many layers the PDF has.
+- **Repeated blocks are written once.** When a block is placed many times, the PDF holds one drawing of it and places it again each time, so the file is smaller and quicker to open. A block that is stretched unevenly, holds filled shapes or a hatch, or holds text and is mirrored is drawn out in full, as before; so are attribute values, which differ per block. The history says how many insertions were shared.
+
 ## Plot the model
 
 1. Click the {{ui:Model}} tab.
@@ -55,6 +63,16 @@ A model plot leaves a 5 mm margin round the edge, because most printers cannot p
 :::note
 Scales read in real units. For 1:100 to be right, set {{ui:Units}} in {{ui:Current settings}} to what one drawing unit is. A unitless drawing is taken to be in millimeters.
 :::
+
+### Drew it in inches and the plot comes out tiny
+
+A 36 × 24 rectangle on ARCH D paper at 1:1 should fill the sheet, but the dialog says "The area comes out 36 × 24 mm". The numbers in the drawing do not say whether they are millimeters or inches: the drawing's {{ui:Units}} setting does, and a drawing with {{ui:Millimeters}} or {{ui:Unitless}} plots as millimeters whatever paper you choose. Showing lengths as `3'-0"` (the {{ui:Architectural}} length format) only changes how they are written; it does not change the units.
+
+1. Click the {{ui:Model}} tab and press {{key:Esc}} so nothing is selected.
+2. In {{ui:Current settings}}, set {{ui:Units}} to {{ui:Inches}} (or {{ui:Feet}} if one unit is a foot).
+3. Open {{ui:Plot to PDF}} again: with {{ui:Scale}} 1:1 the area now comes out 914.4 × 609.6 mm (36 × 24 in) and fills the ARCH D sheet. The dialog gives the size in millimeters; 25.4 mm is 1 inch.
+
+Setting {{ui:Units}} changes no geometry. The dialog also says so when the area is a small part of the paper, and names the units it reads.
 
 ## Plot style tables
 
@@ -86,7 +104,31 @@ A colour with its own pen shows a dot in its corner, and a dot at the bottom whe
 
 The drawing keeps its tables and each sheet's choice when you save as DWG (2000 to 2018) or DXF (R12 or 2000), and opens with them again. Other programs see the name in each sheet's page setup (`office.ctb`), not the table itself. A drawing from another program whose page setup names a table such as `monochrome.ctb` plots with the built-in table of that name; for any other name the dialog says the drawing does not have it, and plots the drawing colors until you choose a table or make one with that name.
 
-To use a table in another drawing, click {{ui:Export}} in {{ui:Plot style tables}} (it saves `office.plotstyle.json`), then {{ui:Import…}} in the other drawing. {{ui:Import…}} also takes a `.ctb` file from another program: it is read from the published description of the format and **has not yet been checked against a real file**. The colour, screening and lineweight of each color are read; grayscale, pen numbers, linetypes, line ends and joins and fill styles are not, and a named table (`.stb`) is refused. Compare the first plot with what you expect, and send us the file if it is wrong.
+### Named plot styles
+
+A named table is a list of styles with names instead of 255 colors: {{ui:New named table}} in {{ui:Plot style tables}}. Type a name, click {{ui:Add style}}, and set what that style prints as (color, gray, ink, lineweight, linetype). {{ui:Normal}} is the object's own look and stays. Then:
+
+- In {{ui:Plot style}}, choose the named table for the sheet or the model.
+- In the {{ui:Layers}} dialog a {{ui:Plot style}} column appears while a named table is in use: choose a style for each layer.
+- In the right panel, {{ui:Plot style}} of an object offers the table's styles; {{ui:By layer}} uses its layer's.
+- {{cmd:PLOT}} and {{cmd:PUBLISH}} print each object with its style. Line ends, joins and fill styles belong to color tables.
+- {{ui:Export plotter file}} writes a `.stb` (named) or `.ctb` (color) file; {{ui:Import…}} reads one. DWG and DXF files keep the table, the layers' and the objects' style names, and say the drawing plots by named styles. The files are made from the published description and **have not been checked against another program's own**: please try one and tell us.
+
+### Only the colors in use
+
+A table lists 255 colors. Tick {{ui:Only colors this drawing uses}} in {{ui:Plot style tables}} to show just the colors that objects, layers and the blocks placed in the drawing plot in. All 255 stay in the table and in the file.
+
+To use a table in another drawing, click {{ui:Export}} in {{ui:Plot style tables}} (it saves `office.plotstyle.json`), then {{ui:Import…}} in the other drawing. {{ui:Import…}} also takes a `.ctb` file from another program: it is read from the published description of the format and **has not yet been checked against a real file**. The colour, screening and lineweight of each color are read; grayscale, pen numbers, linetypes, line ends and joins and fill styles are not, and a named table (`.stb`) is read as a named table. Compare the first plot with what you expect, and send us the file if it is wrong.
+
+## Page setups
+
+A page setup is a named set of the choices in this dialog: paper, orientation, what to plot, scale, offset, plot style table and line weight. It is kept in the drawing, and each sheet (and the model) has its own current one.
+
+1. In the {{ui:Plot to PDF}} dialog, set what you want, type a name in {{ui:Save as}} and click {{ui:Save as new}}. {{ui:Update}} puts the dialog's choices back into the setup chosen in {{ui:Page setup}}.
+2. Next time, choose the setup in {{ui:Page setup}}: paper, orientation, area, scale, offset and plot style table are filled in. The preview on the right shows the result as you change anything.
+3. {{ui:Manage…}} (or {{cmd:PAGESETUP}}) opens the manager to make, change, delete and copy setups, and to add paper sizes of your own with margins. {{ui:Center the plot}} turned off lets you give an offset in millimeters from the center of the printable area.
+
+DWG and DXF 2000 files keep the setups for other programs to read, as each sheet's plot settings and as named page setups. See {{cmd:PAGESETUP}}.
 
 ## Print
 

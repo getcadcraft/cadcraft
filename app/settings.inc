@@ -32,6 +32,13 @@
     <label><input type="radio" name="ccCmdDock" value="bottom"> <i class="bi bi-window-dock" aria-hidden="true"></i> <?= Lang::e('set.cmdline.dock.bottom') ?></label>
     <label><input type="radio" name="ccCmdDock" value="float"> <i class="bi bi-window-stack" aria-hidden="true"></i> <?= Lang::e('set.cmdline.dock.float') ?></label>
   </div>
+  <?php /* 0.12 (suggestion #2169): docked under the drawing only, or across the whole window (cmdline.js `width`, cadcraft.css .cc[data-cmd-width]) */ ?>
+  <p class="cc-set-range" id="cc-set-cmdwidth-l"><?= Lang::e('set.cmdline.width') ?></p>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-labelledby="cc-set-cmdwidth-l">
+    <label><input type="radio" name="ccCmdWidth" value="view"> <i class="bi bi-layout-three-columns" aria-hidden="true"></i> <?= Lang::e('set.cmdline.width.view') ?></label>
+    <label><input type="radio" name="ccCmdWidth" value="app"> <i class="bi bi-window-fullscreen" aria-hidden="true"></i> <?= Lang::e('set.cmdline.width.app') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.cmdline.width.hint') ?></p>
   <label class="cc-set-range" for="cc-set-cmdlines"><?= Lang::e('set.cmdline.lines') ?>: <output data-cmd-lines-out for="cc-set-cmdlines"></output></label>
   <input type="range" id="cc-set-cmdlines" name="ccCmdLines" min="0" max="12" step="1" value="4">
   <p><button type="button" class="btn-line btn-sm-cc" data-cmd-std><?= Lang::e('set.cmdline.std') ?></button></p>
@@ -74,6 +81,15 @@
     <label><input type="radio" name="ccKeylayoutKeypad" value="off"> <i class="bi bi-slash-circle" aria-hidden="true"></i> <?= Lang::e('keylayout.keypad.off') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('keylayout.keypad.hint') ?></p>
+</fieldset>
+<?php /* ORS2.7: a decimal comma for typed values (decimalcomma.js); off by default */ ?>
+<fieldset data-sec-group="keys" class="shell-set" data-cc-decimalcomma-set>
+  <legend><?= Lang::e('decomma.legend') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('decomma.legend') ?>">
+    <label><input type="radio" name="ccDecimalComma" value="off"> <i class="bi bi-dot" aria-hidden="true"></i> <?= Lang::e('decomma.off') ?></label>
+    <label><input type="radio" name="ccDecimalComma" value="on"> <i class="bi bi-type" aria-hidden="true"></i> <?= Lang::e('decomma.on') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('decomma.hint') ?></p>
 </fieldset>
 <?php /* My tools (0.5 DR.9): mytools-ui.js fills this — buttons of your own, their keys, JSON and CUIx import */ ?>
 <fieldset data-sec-group="keys" class="shell-set" data-mytools-settings><legend><?= Lang::e('mytools.legend') ?></legend></fieldset>
@@ -128,6 +144,14 @@
     <label><input type="radio" name="ccEmptyClick" value="keep"> <i class="bi bi-check2-circle" aria-hidden="true"></i> <?= Lang::e('set.emptyclick.keep') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.emptyclick.hint') ?></p>
+</fieldset>
+<fieldset data-sec-group="select" class="shell-set">
+  <legend><?= Lang::e('set.cyclelist') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('set.cyclelist') ?>">
+    <label><input type="radio" name="ccCycleList" value="off"> <i class="bi bi-keyboard" aria-hidden="true"></i> <?= Lang::e('set.cyclelist.off') ?></label>
+    <label><input type="radio" name="ccCycleList" value="list"> <i class="bi bi-list-ul" aria-hidden="true"></i> <?= Lang::e('set.cyclelist.list') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.cyclelist.hint') ?></p>
 </fieldset>
 <fieldset data-sec-group="select" class="shell-set">
   <legend><?= Lang::e('set.lasso') ?></legend>
@@ -253,4 +277,30 @@
     <label><input type="radio" name="ccFileKeys" value="off"> <i class="bi bi-eye-slash" aria-hidden="true"></i> <?= Lang::e('set.filekeys.off') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.filekeys.hint') ?></p>
+</fieldset>
+<?php /* ORS.19 step 1 (thumbnail-ui.js) and ORS2.10 (foreign-lock-ui.js): two switches, each read by its own module */ ?>
+<fieldset data-sec-group="files" class="shell-set">
+  <legend><?= Lang::e('set.preview') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('set.preview') ?>">
+    <label><input type="radio" name="ccPreview" value="on"> <i class="bi bi-image" aria-hidden="true"></i> <?= Lang::e('set.preview.on') ?></label>
+    <label><input type="radio" name="ccPreview" value="off"> <i class="bi bi-eye-slash" aria-hidden="true"></i> <?= Lang::e('set.preview.off') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.preview.hint') ?></p>
+</fieldset>
+<fieldset data-sec-group="files" class="shell-set">
+  <legend><?= Lang::e('set.flock') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('set.flock') ?>">
+    <label><input type="radio" name="ccForeignLocks" value="on"> <i class="bi bi-person-lock" aria-hidden="true"></i> <?= Lang::e('set.flock.on') ?></label>
+    <label><input type="radio" name="ccForeignLocks" value="off"> <i class="bi bi-eye-slash" aria-hidden="true"></i> <?= Lang::e('set.flock.off') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.flock.hint') ?></p>
+</fieldset>
+<?php /* ORS2.13: which view a saved drawing opens on */ ?>
+<fieldset data-sec-group="files" class="shell-set" data-cc-openview-set>
+  <legend><?= Lang::e('openview.legend') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('openview.legend') ?>">
+    <label><input type="radio" name="ccOpenView" value="restore"> <i class="bi bi-bookmark-check" aria-hidden="true"></i> <?= Lang::e('openview.restore') ?></label>
+    <label><input type="radio" name="ccOpenView" value="extents"> <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> <?= Lang::e('openview.extents') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('openview.hint') ?></p>
 </fieldset>

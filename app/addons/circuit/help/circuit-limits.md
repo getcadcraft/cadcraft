@@ -1,6 +1,6 @@
 ---
-title: Circuit simulation: what it does not do
-summary: What the Circuit simulation add-on does not do and how far to trust it, including that Multisim files and part models are not read.
+title: Circuit Simulator: what it does not do
+summary: What the Circuit Simulator add-on does not do and how far to trust it, including that Multisim files and part models are not read.
 section: trouble
 order: 90
 keywords: limits, not built, multisim, spice, models, accuracy
@@ -8,7 +8,9 @@ keywords: limits, not built, multisim, spice, models, accuracy
 
 ## What is not there
 
-- **Other programs' files.** Multisim files and part models are not read, and nothing here is promised about them. The add-on has its own file (Save and Open) and writes a plain text netlist of the elements.
+- **Other programs' files.** Multisim files are not read, and nothing here is promised about them. The add-on has its own file (Save and Open). SPICE netlists are read and written as text, as a subset (coupled inductors are read from K cards): current-controlled sources, transmission lines, behavioral sources, `.include`, `.lib` and expressions are named and left out. A netlist is run as text; it is not turned into a drawn schematic.
+- **Power converters.** Five ready-made circuits. Your own switching circuit, control loops, thyristors, three-phase bridges and transformers are not in the panel. Losses come from the tables you type and do not change the waveforms.
+- **IBIS.** A first check of one driver on one line without loss. Voltage-time tables, package models, crosstalk, eye diagrams and algorithmic models are not used. The reader was not tried with a maker's file.
 - **Real part models.** There is no library of real transistors, op-amps or diodes. You type the figures of the part you mean. The op-amp has no supply rails, so it never saturates, and no bandwidth limit.
 - **More analyses.** No noise, temperature sweep, Monte Carlo, Fourier or DC sweep in the panel yet.
 - **Other instruments.** The meter reads DC voltage; there is no wattmeter, signal generator window or logic analyser.

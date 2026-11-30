@@ -556,5 +556,22 @@
   "co.bad.out": "새 스트림마다 새 이름이 필요합니다. 글자로 시작하고 최대 24자이며 모델에 없는 이름이어야 합니다.",
   "co.bad.ports": "스트림마다 포트 이름을 하나씩 입력하십시오.",
   "co.bad.param": "매개변수는 세미콜론으로 구분하여 이름=값 형식으로 입력하십시오.",
-  "co.added": "공정 모델에 장치 추가: {id} ({prog}), 입력 {ins}, 출력 {outs}."
+  "co.added": "공정 모델에 장치 추가: {id} ({prog}), 입력 {ins}, 출력 {outs}.",
+  "live.h.trend": "추세",
+  "live.trend.tag": "태그",
+  "live.trend.save": "추세 저장 (CSV)",
+  "live.trend.none": "아직 그릴 값이 없습니다. 측정값을 표시하거나 장치를 읽으십시오. 장치를 읽을 때마다 추세에 추가됩니다.",
+  "live.trend.caption": "{label}: 값 {n}개, {min}부터 {max}까지 {unit}.",
+  "live.trend.gap": "선 끊김: 품질이 나쁘거나, {s} s 이상 값이 없는 경우.",
+  "live.act.fill": "도면에서 맵 채우기",
+  "live.fill.done": "도면의 태그 {n}개를 맵에 추가했습니다. 각 태그에 장치와 주소를 지정하십시오.",
+  "live.fill.none": "도면의 모든 태그가 이미 맵에 있습니다.",
+  "live.poll.label": "다음 주기로 계속 읽기",
+  "live.poll.seconds": "s",
+  "live.poll.on": "{s} s마다 장치를 읽는 중입니다. 선택을 해제하면 중지합니다.",
+  "live.poll.off": "읽기를 중지했습니다.",
+  "live.act.history": "이력 불러오기 (OPC UA)",
+  "live.hist.hours": "이전 시간",
+  "live.hist.done": "서버에서 과거 값 {n}개를 불러왔습니다.",
+  "live.hist.none": "이력을 불러오려면 CadCraft Studio의 OPC UA 연결이 필요합니다. 브라우저 페이지에서는 플랜트 서버에 접속할 수 없습니다."
 }

@@ -20,6 +20,7 @@ import { unescapeText } from './dxf-decode.js';
 import { attdef, resolveAttribs } from './attrs.js';
 import { DIM_DEFAULTS } from './dims.js';
 import { matchPaper } from './sheets.js';
+import { setupsFromFile, recFromDwgPaper } from './pagesetup.js';   // 0.12 ORS3.1
 import { tagFromXdata, parametricText, isParamBlock } from './gcons.js';
 import { isStyleBlock, payloadFrom } from './plotstyle.js';
 import { addonsFromPayload, isAddonsBlock } from './addons-file.js';   // 0.8 AL.6
@@ -36,15 +37,19 @@ import { t } from './i18n.js';
 import { fromRecord, gradFields } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { clipFromXdata } from './vpclip.js';   // ORS.16: clipped viewports
 import { vportsFrom } from './dwg-vports.js';
+import { viewStateFromRecords } from './viewstate.js';   // ORS2.13
 import { trFrom, propsFromXdata, stFromVars, stFromCodes, ccDimFrom, dstyleMap } from './dwg-props.js';
 import { dynBlockFromDwg, dynRefFromDwg, dynSource } from './dyn-blocks.js';   // 0.5 DB.2
 import { pictureBlock } from './pictures.js';   // 0.5 WL.14
+import { oleParts, oleCorners, fromB64 } from './ole.js';
 import { clipFromFilter } from './xclip.js';   // 0.5 WL.16
 import { planMatrix, toPlan, isFlipped } from './ocs.js';   // 0.6 DF.1: objects in their own coordinate system
 import { keepFrom } from './dwg-keep.js';   // 0.6.1: SPLINE / MULTILEADER kept for Save
 import { dimFromModel, dimxApply } from './dims-file.js';   // ORS.6: ordinate, arc length and jogged dimensions; a dimension's extras
 import { mleaderFromModel } from './mleader-file.js';   // ORS.15: multileaders with several leader lines or a block stay editable
-import { keptFromDwg, SOLID_TYPES } from './acis-cad.js';   // 0.7 D7.25: other programs' 3D solids, kept
+import { sortOrderOf } from './sortents.js';   // ORS.4: another program's saved draw order
+import { keptFromDwg, SOLID_TYPES } from './acis-cad.js';
+import { SURFACE_TYPES, MESH_TYPES, loadReader } from './acis-plan.js';   // 0.7 D7.25: other programs' 3D solids, kept
 import { groupTagger } from './groups.js';   // ORS.8: a file's GROUP objects become CadCraft groups
 import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: the same build, in slices on the page
 
@@ -110,12 +115,16 @@ function* importSteps(db, { versionTag = '' } = {}) {
   const lwMm = (v) => (v === -2 || v === -3 ? v : Number.isFinite(v) && v >= 0 ? v / 100 : undefined);   // 1/100 mm → mm; -1 by layer = absent
   const layerByHandle = new Map((db.tables?.layers || []).map((l) => [String(l.handle || '').toUpperCase(), l.name]));   // VP.1
   const vpOverrides = layerOverrides(db, ltName);   // VP.3: viewport handle → { layer: { color, lt, lw, tr } }
+  // ORS3.2: the named plot style a layer points at (the plot style name dictionary's placeholder), by its name; "Normal" is none
+  const psNames = new Map();
+  for (const o of db.objects || []) if ((o.type === 'ACDBDICTIONARYWDFLT' || o.type === 'DICTIONARYWDFLT') && o.entries && 'Normal' in o.entries) for (const [n, hd] of Object.entries(o.entries)) if (!/^normal$/i.test(n)) psNames.set(String(hd).toUpperCase().replace(/^0+(?=.)/, ''), n.slice(0, 64));
+  const psOf = (l) => (psNames.size && l.plotStyle ? psNames.get(String(l.plotStyle).toUpperCase().replace(/^0+(?=.)/, '')) : undefined);
   const layers = (db.tables?.layers || []).map((l) => {
     const c = l.color || {};
     const color = c.rgb !== undefined ? hex(c.rgb) : (Math.abs(c.index ?? 7) || 7);
     const lw = lwMm(l.lineweight);
     return { name: l.name, color, on: !l.off, frozen: !!l.frozen, locked: !!l.locked, plot: l.plot !== false && String(l.name).toUpperCase() !== 'DEFPOINTS',
-      linetype: ltName(l.linetype) || 'Continuous', lineweight: lw === undefined || lw === -2 ? -3 : lw, ...(l.frozenInNewViewports ? { newVpFrozen: true } : {}) };   // VP.2: frozen in new viewports
+      linetype: ltName(l.linetype) || 'Continuous', lineweight: lw === undefined || lw === -2 ? -3 : lw, ...(l.frozenInNewViewports ? { newVpFrozen: true } : {}), ...(psOf(l) ? { pstyle: psOf(l) } : {}) };   // VP.2: frozen in new viewports; ORS3.2
   });
 
   // dimension styles: the header's settings, then each named style
@@ -132,10 +141,17 @@ function* importSteps(db, { versionTag = '' } = {}) {
   // the settings for new dimensions: the header's (the current style, as the other program left it) — but in a file CadCraft wrote the
   // header holds no dimension settings, and its Standard style is what was current or parked (dimstyles.js, 0.7 D7.14)
   const ours = (db.tables?.appids || []).some((a) => /^cadcraft$/i.test(a.name || ''));
-  const dimStyle = ours && dimStyles.get('STANDARD') ? { ...dimStyles.get('STANDARD') } : hdrStyle;
+  // the current dimension style ($DIMSTYLE: a DWG names it by handle, a DXF by name; sg-2173). In another program's file the header's
+  // settings are that style with what was changed since; in CadCraft's own they are the style's own record.
+  const curDim = (db.tables?.dimstyles || []).find((d) => d.name && !(d.flags & 16) && (d.handle === H.DIMSTYLE || String(d.name).toUpperCase() === String(H.DIMSTYLE || '').toUpperCase()));
+  const curDimName = curDim && !/^standard$/i.test(curDim.name) ? String(curDim.name) : null;
+  const ownSt = ours && dimStyles.get(curDimName ? curDimName.toUpperCase() : 'STANDARD');
+  const dimStyle = ownSt ? { ...ownSt } : hdrStyle;
   for (const d of db.tables?.dimstyles || []) { const st = dimStyles.get(String(d.name).toUpperCase()); const tx = d.vars?.DIMTXSTY_NAME; if (st && tx && !/^standard$/i.test(tx)) st.txsty = String(tx); }
   // the drawing's named dimension and text styles (Properties lists them; doc.dimStyles / doc.textStyles)
   const namedDimStyles = (db.tables?.dimstyles || []).filter((d) => d.name && !/^standard$/i.test(d.name) && !(d.flags & 16)).map((d) => [String(d.name), dimStyles.get(String(d.name).toUpperCase())]);
+  // while another style is current, Standard's own record is kept beside the named ones (dimstyles.js parks it there)
+  if (curDimName && dimStyles.get('STANDARD')) namedDimStyles.push(['Standard', { ...dimStyles.get('STANDARD') }]);
   const ownFont = (s) => (s.font && !/^txt(\.shx)?$/i.test(String(s.font))) || !!s.bigFont;   // 0.8 D8.7: Standard is kept when it names a font of its own
   const textStyles = (db.tables?.styles || []).filter((s) => s.name && !s.shapeFile && !(s.flags & 1) && !(s.flags & 16) && (!/^standard$/i.test(s.name) || ownFont(s)))
     .map((s) => [/^standard$/i.test(s.name) ? 'Standard' : String(s.name), { font: String(s.font || ''), ...(s.bigFont ? { big: String(s.bigFont) } : {}), h: Number.isFinite(s.height) ? s.height : 0, wf: s.widthFactor > 0 ? s.widthFactor : 1, obl: Number.isFinite(s.oblique) ? s.oblique : 0 }]);
@@ -143,9 +159,9 @@ function* importSteps(db, { versionTag = '' } = {}) {
   // model space and every sheet are blocks too (*Model_Space, *Paper_Space…), in file order
   const blockList = db.blocks || [];
   const model = blockList.find((b) => /^\*model_space$/i.test(b.name));
-  // OLE objects in model space (0.7 D7.23): their data is kept and written back; where they sit is inside that data (not read yet, ole.js)
-  const oleKept = (model?.entities || []).filter((e) => (e.type === 'OLE2FRAME' || e.type === 'OLEFRAME') && typeof e.data === 'string' && e.data).slice(0, 500)
-    .map((e) => ({ layer: e.layer || '0', flags: e.flags | 0, mode: e.mode | 0, data: e.data }));
+  // OLE objects (0.7 D7.23): one whose data says where it sits becomes a frame block in its own space (convert → oleObject,
+  // below); the others are collected here with the space they are in, kept as they are and written back (doc.ole)
+  const oleUnplaced = new Set(), olePictures = new Map();
   const blocks = [];
   let anonN = 0;   // *L (multileaders drawn as parts) and *I (picture frames) blocks made here
   const taken = new Set(blockList.map((b) => String(b.name).toUpperCase()));
@@ -167,8 +183,10 @@ function* importSteps(db, { versionTag = '' } = {}) {
   const recordByHandle = new Map();
   for (const r of db.tables?.blockRecords || []) if (!recordByHandle.has(r.handle)) recordByHandle.set(r.handle, r);
   const recordOf = (h) => recordByHandle.get(h);
+  const sortOrd = sortOrderOf(db.objects);   // ORS.4: the sort-entities tables, one per block
   const blockByRecord = new Map(), blockByName = new Map();   // the first block of each record / name (what blockList.find gave), for multileaders
   for (const b of blockList) { if (!blockByRecord.has(b.record)) blockByRecord.set(b.record, b); if (!blockByName.has(b.name)) blockByName.set(b.name, b); }
+  let solidsInBlocks = 0;
   for (const b of blockList) {
     if (/^\*(model|paper)_space/i.test(b.name)) continue;
     if (isParamBlock(b.name)) { parametric = parametricText((b.entities || []).map(convert).filter(Boolean)); continue; }
@@ -188,28 +206,33 @@ function* importSteps(db, { versionTag = '' } = {}) {
       continue;
     }
     const ents = [], attdefs = [];
-    for (const e of b.entities || []) {
+    const bUsed = new Set(), bSolids = keptFromDwg(b.entities, color, bUsed);   // sg-2323: solids, surfaces and meshes in a block: kept on it, drawn through its references
+    solidsInBlocks += bSolids.length;
+    for (const e of sortOrd(b.record, b.entities || [])) {   // ORS.4
+      if (bUsed.has(e)) continue;
       if (e.type === 'ATTDEF') { const d = attdefOf(e); if (d) attdefs.push(d); continue; }
       const c = convert(e); if (c) ents.push(...[].concat(c));
       if (tick()) yield;
     }
+    const cons = ents.filter((x) => x.constr);   // ORS2.9: the block's construction geometry goes apart (bconstruct.js)
+    if (cons.length) { for (let i = ents.length - 1; i >= 0; i--) if (ents[i].constr) ents.splice(i, 1); }
     // a linked drawing (external reference: block flag 4 — the path field alone is not one, dynamic blocks' copies fill it
     // too) is kept as a link CadCraft has not loaded (xref.js)
     const link = b.flags & 4 ? { xref: { path: String(b.xrefPath || b.name), loaded: false } } : {};
     if (link.xref) report.xrefs = (report.xrefs || 0) + 1;
-    blocks.push({ name: b.name, base: { x: b.base?.x || 0, y: b.base?.y || 0 }, entities: link.xref ? [] : ents, ...(attdefs.length && !link.xref ? { attdefs } : {}), ...link });
+    blocks.push({ name: b.name, base: { x: b.base?.x || 0, y: b.base?.y || 0 }, entities: link.xref ? [] : ents, ...(bSolids.length && !link.xref ? { solids: bSolids } : {}), ...(attdefs.length && !link.xref ? { attdefs } : {}), ...(cons.length && !link.xref ? { constr: cons } : {}), ...link });
   }
 
   const entities = [];
   // other programs' 3D solids in model space (0.7 D7.25, acis-cad.js): kept as they came for the 3D tab and Save, not 2D objects
-  const solidsKept = keptFromDwg(model?.entities, color);
-  for (const e of model?.entities || []) {
-    if (SOLID_TYPES.has(e.type) && e.acis) continue;
+  const usedKept = new Set();
+  const solidsKept = keptFromDwg(model?.entities, color, usedKept);
+  for (const e of sortOrd(model?.record, model?.entities || [])) {   // ORS.4
+    if (usedKept.has(e)) continue;
     const c = convert(e);
     if (c) { entities.push(...[].concat(c)); report.read++; }
     if (tick()) yield;
   }
-  const solidsInBlocks = blockList.filter((b) => b !== model && !/^\*paper_space/i.test(b.name)).reduce((n, b) => n + (b.entities || []).filter((e) => SOLID_TYPES.has(e.type)).length, 0);
   // a layout whose block link is missing (D7.18) is kept: its paper space is the unclaimed *Paper_Space block, else it is empty and said so
   const allLayouts = (db.layouts || []).filter((l) => !/^model$/i.test(l.name || ''));
   const claimed = new Set(allLayouts.filter((l) => l.block).map((l) => l.block));
@@ -224,7 +247,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
   for (const b of blockList) {
     const list = paperOf.get(b.record);
     if (!list || b === model) continue;
-    for (const e of b.entities || []) { const c = convert(e); if (c) list.push(...[].concat(c)); report.paperSpace++; if (tick()) yield; }
+    for (const e of sortOrd(b.record, b.entities || [])) { const c = convert(e); if (c) list.push(...[].concat(c)); report.paperSpace++; if (tick()) yield; }   // ORS.4
   }
   // references drawn in a tilted plane (0.6 DF.1): mapped once every block is known (a shear needs a new unnamed block)
   yield;
@@ -236,6 +259,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
   const geodata = (db.objects || []).find((o) => o.type === 'GEODATA' && !o.undecoded && !o.damaged && (!msRec || !o.host || o.host === msRec.handle)) || null;
   const geoRead = readGeo({ payload: geoOwn, geodata, units: UNITS[H.INSUNITS] || '' });
   if (geoRead.why) report.notes.push(t('geo.read.' + geoRead.why, { name: geoRead.label || '?' }));
+  if (sortOrd.moved) report.notes.push(t('dwg.read.draworder', { n: sortOrd.moved }));   // ORS.4
   if (report.splines) report.notes.push(t('dwg.read.splines', { n: report.splines }));
   if (report.xrefs) report.notes.push(t('dwg.read.xrefs', { n: report.xrefs }));
   if (report.mleaderBlocks) report.notes.push(t('dwg.read.mleaderblocks', { n: report.mleaderBlocks }));
@@ -263,8 +287,25 @@ function* importSteps(db, { versionTag = '' } = {}) {
     return { name: l.name || 'Layout', paper, entities: list, ...(ss ? { plotStyle: ss.slice(0, 64) } : {}) };
   });
   if (layouts.length) report.layouts = layouts.length;
+  const spaceOf = (b) => {
+    if (b === model) return {};
+    if (!/^\*paper_space/i.test(b.name || '')) return b.flags & 4 ? null : { block: b.name };
+    const i = layoutObjs.findIndex((l) => l.block === b.record);
+    return i < 0 ? null : { layout: layoutObjs[i].name || 'Layout' };
+  };
+  const oleKept = [];
+  for (const b of oleUnplaced.size ? blockList : []) {
+    for (const e of b.entities || []) {
+      const space = oleUnplaced.has(e) && oleKept.length < 500 ? spaceOf(b) : null;
+      if (space) oleKept.push({ layer: e.layer || '0', flags: e.flags | 0, mode: e.mode | 0, data: e.data, ...space });
+    }
+  }
+  if (report.oles) report.notes.push(t('dwg.read.oles', { n: report.oles }));
+  if (report.olesDrawn) report.notes.push(t('dwg.read.oles.drawn', { n: report.olesDrawn }));
+  if (report.olesSkipped) report.notes.push(t('dwg.read.oles.skipped', { n: report.olesSkipped }));
   if (oleKept.length) report.notes.push(t('dwg.read.ole', { n: oleKept.length }));
-  if (solidsKept.length) report.notes.push(t('ccacis.app.kept', { n: solidsKept.length }));
+  { const acisN = solidsKept.filter((k) => k.acis && !k.planOnly).length; if (acisN) report.notes.push(t('ccacis.app.kept', { n: acisN })); }
+  if (solidsKept.length + solidsInBlocks) { report.notes.push(t('ccacis.app.plan', { n: solidsKept.length + solidsInBlocks })); loadReader(); }   // sg-2323: drawn on the plan as a wireframe
   if (solidsInBlocks) report.notes.push(t('ccacis.app.blocks', { n: solidsInBlocks }));
   if (unlinked) report.notes.push(t('dwg.read.layouts_nolink', { n: unlinked }));
 
@@ -272,15 +313,18 @@ function* importSteps(db, { versionTag = '' } = {}) {
   return yield* read3dFromDwgSteps(db, {   // + CadCraft's 3D model from block CADCRAFT_3D (model3d.js)
     entities, layers, blocks, layouts, dimStyle, ...(parametric ? { parametric } : {}), ...(laser ? { laser } : {}), ...(addons ? { addons } : {}), ...(classes ? { classes } : {}), ...(bparams ? { bparams } : {}), ...(tablesData ? { tablesData } : {}) /* ORS.1 */,
     // plot styles: CadCraft's own block, else the table the Model page setup names (another program's "x.ctb")
-    ...(plotStyles ? { plotStyles } : modelStyleSheet(db) ? { plotStyles: { tables: [], model: modelStyleSheet(db) } } : {}),
-    linetypes, ...(geoRead.geo ? { geo: geoRead.geo } : {}), ...(oleKept.length ? { ole: oleKept } : {}), ...(solidsKept.length ? { solids: solidsKept } : {}),
+    ...plotStylesOf(db, plotStyles, UNITS[H.INSUNITS] || ''),   // ORS3.1: + the page setups the file's plot settings make
+    linetypes, ...(geoRead.geo ? { geo: geoRead.geo } : {}), ...(oleKept.length ? { ole: oleKept } : {}), ...(olePictures.size ? { pictures: [...olePictures.values()] } : {}), ...(solidsKept.length ? { solids: solidsKept } : {}),
     meta: { version: versionTag, release: VERSIONS[versionTag] || '', units: UNITS[H.INSUNITS] || '', ...(H.INSBASE && Number.isFinite(H.INSBASE.x) ? { insbase: { x: H.INSBASE.x, y: H.INSBASE.y || 0 } } : {}),
       ...(H.LTSCALE > 0 && H.LTSCALE !== 1 ? { ltscale: H.LTSCALE } : {}),
+      ...(H.FILLMODE === 0 || H.FILLMODE === false ? { fillmode: 0 } : {}),   // ORS2.6: fills off (fillmode.js)
+      ...((db.tables?.appids || []).map((a) => a.name).filter((n) => n && !/^(acad|cadcraft)$/i.test(n)).length ? { regapps: (db.tables.appids).map((a) => a.name).filter((n) => n && !/^(acad|cadcraft)$/i.test(n)) } : {}),   // ORS2.11: the registered applications (REGAPP)
       ...lengthFormat(H), ...angleFormat(H), ...(limitsFromHeader(H.LIMMIN, H.LIMMAX, H.LIMCHECK) ? { limits: limitsFromHeader(H.LIMMIN, H.LIMMAX, H.LIMCHECK) } : {}), ...scalesFrom(db) },
     views: namedViews(db.tables?.views, layouts),
     vports: splitScreen(db.tables?.vports),
+    viewState: viewStateOfVports(db.tables?.vports),   // ORS2.13: the *Active record's centre and height (and the sheets' views kept in its xdata)
     ...ucsFrom(H, db.tables?.ucs, db.tables?.vports),   // DR.8: the current and named UCSs, the active view's twist
-    textStyles, dimStyles: namedDimStyles,
+    textStyles, dimStyles: namedDimStyles, ...(curDimName ? { dimStyleName: curDimName } : {}),
     ...(report.dynamicBlocks ? { dynSrc: dynSource(db) } : {}),   // what keeps them dynamic on save
     report,
   });
@@ -405,7 +449,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
 
   /**
    * 0.4 C6. An IMAGE → its frame (the clip boundary when clipped) with the picture's file name inside, as one unnamed
-   * block (CadCraft does not show pictures); a WIPEOUT → its frame. Pixel → world as the DXF reference has it: the
+   * block (pictures.js shows the picture once it has the file); a WIPEOUT → its frame. Pixel → world as the DXF reference has it: the
    * insertion point is the lower-left corner, u one pixel along the width, v one pixel up; boundary y runs down.
    */
   function picture(e, base) {
@@ -424,6 +468,22 @@ function* importSteps(db, { versionTag = '' } = {}) {
     blocks.push(pictureBlock(name, pic, e.clipping && Array.isArray(e.clip) && e.clip.length >= 2 ? frame.pts : null));
     report.images = (report.images || 0) + 1;
     return { type: 'insert', ...base, block: name, x: 0, y: 0, sx: 1, sy: 1, rot: 0 };
+  }
+
+  /** An embedded object → a reference to its frame block (ole.js oleParts) where its data says it sits; else nothing here
+   *  (it is kept with the drawing, above): no position is made up. */
+  function oleObject(e, base) {
+    const data = fromB64(e.data);
+    if (!oleCorners(data)) { oleUnplaced.add(e); return null; }
+    const name = freeName('*O');
+    const { block, insert, picture, pictures, vector } = oleParts({ data, dwg: { flags: e.flags | 0, mode: e.mode | 0 } }, name);
+    blocks.push(block);
+    if (picture) olePictures.set(picture.key, picture);
+    for (const pc of pictures || []) olePictures.set(pc.key, pc);
+    report.oles = (report.oles || 0) + 1;
+    if (vector?.drawn) report.olesDrawn = (report.olesDrawn || 0) + 1;   // FX.613: drawn from its metafile
+    if (vector?.skipped) report.olesSkipped = (report.olesSkipped || 0) + vector.skipped;
+    return { ...insert, ...base };
   }
 
   /**
@@ -527,7 +587,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
     }
   }
   function convertBase(e) {
-    if (e.invisible) return null;
+    if (e.invisible && !constrMarked(e)) return null;   // ORS2.9: a block's construction geometry is saved hidden, with CadCraft's mark
     const base = { layer: e.layer || '0', color: color(e), ...styleOf(e) };
     // OCS types come out in their own coordinates; inPlan() maps them to the plan (ocs.js)
     const type = /^DIMENSION_/.test(e.type) ? 'DIMENSION' : e.type;
@@ -677,7 +737,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
         return { type: type === 'XLINE' ? 'xline' : 'ray', ...base, x: e.start.x, y: e.start.y, dx: d.x / n, dy: d.y / n };   // world coordinates (no OCS)
       }
       case 'ATTDEF': return null;   // ATTDEFs are read with their block (attdefOf)
-      case 'OLE2FRAME': case 'OLEFRAME': if (e.data) return null; skip(e.type); return null;   // an object with its OLE data is kept below (0.7 D7.23)
+      case 'OLE2FRAME': case 'OLEFRAME': if (typeof e.data === 'string' && e.data) return oleObject(e, base); skip(e.type); return null;   // 0.7 D7.23
       default: skip(e.type === 'UNKNOWN' ? e.dxfName || 'UNKNOWN' : e.type); return null;
     }
   }
@@ -792,6 +852,12 @@ function angleFormat(H) {
   if (out.aunits && pr >= 0 && pr <= 8) out.auprec = pr;
   return out;
 }
+/** ORS2.13: the first *Active VPORT → the view the file was saved at ({ cx, cy, h, sheets? }) or null. */
+export function viewStateOfVports(list) {
+  const v = (list || []).find((x) => x && /^\*active$/i.test(x.name || ''));
+  if (!v) return null;
+  return viewStateFromRecords([{ cx: v.viewCenter?.x ?? v.center?.x, cy: v.viewCenter?.y ?? v.center?.y, h: v.viewHeight, sheetStrings: xdataOf(v.xdata, 'CADCRAFT').map(([, s]) => String(s)) }]);
+}
 /** The VPORT table's *Active records (a split screen) → doc.vports (panes.js shape) or null; the current one comes first. */
 export function splitScreen(list) {
   const recs = (list || []).filter((v) => v && /^\*active$/i.test(v.name || '')).map((v) => {
@@ -844,6 +910,8 @@ function color(e) {
   return null;   // ByLayer (256), none
 }
 /** The model's xdata of one application ({ APPNAME: [[code, value]…] }; names compared without case) → [[code, value]…]. */
+/** ORS2.9: an object CadCraft marked as a block's construction geometry (hidden in the file, extended data CADCRAFT "CCCONSTR"). */
+function constrMarked(e) { return xdataOf(e.xdata, 'CADCRAFT').some(([, v]) => v === 'CCCONSTR'); }
 function xdataOf(xdata, app) {
   if (!xdata || typeof xdata !== 'object') return [];
   const k = Object.keys(xdata).find((n) => n.toUpperCase() === app);
@@ -949,6 +1017,16 @@ export function sheetViewport(list) {
 }
 
 /** The plot style table a drawing's Model layout names in its page setup (0.6 DC.14), or ''. */
+/** CadCraft's own block, else the table the Model page setup names (another program's "x.ctb"); + page setups from the plot settings (0.12 ORS3.1). */
+function plotStylesOf(db, own, units) {
+  let ps = own || (modelStyleSheet(db) ? { tables: [], model: modelStyleSheet(db) } : null);
+  if (!own?.pageSetups) {
+    const pf = setupsFromFile((db.layouts || []).map((l) => ({ name: l.name || '', rec: recFromDwgPaper(l.paper) })),
+      (db.objects || []).filter((o) => o.type === 'PLOTSETTINGS' && o.plot && String(o.plot.pageSetupName || '').trim()).map((o) => ({ name: o.plot.pageSetupName, rec: o.plot })), { doc: { meta: { units } } });
+    if (pf.setups.length) ps = { tables: [], model: '', ...(ps || {}), pageSetups: { setups: pf.setups, papers: [], model: pf.model }, layoutSetups: pf.layoutSetups };
+  }
+  return ps ? { plotStyles: ps } : {};
+}
 function modelStyleSheet(db) {
   return String((db.layouts || []).find((l) => /^model$/i.test(l.name || ''))?.paper?.styleSheet || '').trim().slice(0, 64);
 }

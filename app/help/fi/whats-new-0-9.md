@@ -2,7 +2,7 @@
 title: Mitä uutta versiossa 0.9 (aiemmin)
 summary: Viivoitukset, jotka seuraavat rajaansa, tasoryhmät, pinotut kerrokset, 2D-älykkäät seinät ovien ja ikkunoiden kanssa, tekstityylit ja muotoiltu tekstieditori, kelluva komentorivi, ruudukkotartunta, kymmenen tapaa piirtää kaari sekä Asiakirjat-paneeli.
 keywords: mitä uutta 0.9, aiempi julkaisu, mitä uutta, 0.9, julkaisutiedot, muutosloki, viivoitus, assosiatiivinen viivoitus, hatchedit, pat-tiedosto, kuviotiedosto, tasoryhmät, laygroup, kerrokset, pinotut kerrokset, floorlayers, älykkäät seinät, seinä, ovi, ikkuna, seinätyökalut, tekstityyli, tyyli, mtext-editori, kappaleteksti, muotoilu, kelluva komentorivi, komentorivi, yläalue, kompakti, tartunta ruudukkoon, ruudukkotartunta, f9, kaari, asiakirjat-paneeli, uloskuittaus, uk-teräskoot, draw.io, thai-teksti, dxf r12, mitä uutta, 0.8, 0.8.1, versio, uudet ominaisuudet, automaattitäydennys, haamu, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tunnisteet, redline, yhdistäminen, git, fossil, access, piirtäminen ilman näköä, ruudunlukija, rajat, suuntimat, aunits, shx, diagram, ole, historia, vertailu, sanoin, ominaisuudet, jalat ja tuumat, venytys, kielet, syöttölaitteet, ongelmat, live, avustajat
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Tämä muuttui CadCraft 0.9:ssä verrattuna versioon 0.8.1. CadCraft on CadCraft Studio 0.9:n 2D- ja 3D-piirtosovellus ja sen kahdeksan sovellusta. 0.9 viimeistelee pohjapiirustuksen, lisää tekstityylit ja oikean tekstieditorin sekä antaa enemmän tilaa näytöllä.

@@ -9,7 +9,7 @@
  *
  * Objects: `hbundle` (world frame; the harness drawing) · `hpanel` · `hrail` · `hduct` · `hmod` (local frames). Without the add-on they are plain
  * block references that show, plot and save.
- * Commands: HWIRE · HNUM · HHARN · HEND · HROUTE · HPANEL · HRAIL · HDUCT · HMOD · HFROMTO · HCUT · HCONN · HBUNDLE · HBOM.
+ * Commands: HWIRE · HNUM · HHARN · HEND · HROUTE · HPANEL · HRAIL · HDUCT · HMOD · HFROMTO · HCUT · HCONN · HBUNDLE · HBOM · HFORM (0.12 EC.3: the full-size formboard, lib/formboard.js).
  * Exports (EXPORT): from-to list, wire list, bill of materials (CSV), all the lists as one workbook (XLSX).
  * Checks (wires with no id, wires that cannot be routed, modules overlapping on a rail or past its end, parts with no module, modules the
  * schematic does not have) are shared Problems (docs/0.8-PROBLEMS-SPEC.md).
@@ -17,15 +17,16 @@
 
 import { setT, t, ruleUnitOf, perUnit } from './lib/core.js';
 import { readSchematic, partId } from './lib/schem.js';
-import { COLORS, GAUGES, TERMINALS, cleanSpec, cleanStore, mergeSpec, formatId, highest } from './lib/spec.js';
+import { COLORS, GAUGES, TERMINALS, cleanSpec, cleanStore, mergeSpec, formatId, highest, diameterOf } from './lib/spec.js';
 import { harnessGraph, routeAll, bundleDiameter } from './lib/route.js';
 import { MODULES, moduleType, cabinetParts, cleanPanel, cleanRail, cleanDuct, cleanModule, panelEnts, railEnts, ductEnts, moduleEnts, toRail, fromRail, onRail, railChecks, snapOnRail } from './lib/cabinet.js';
 import { rowsOf, fromTo, wireList, connectorTables, bundleTable, bom, toCsv, toSheets } from './lib/lists.js';
 import { bundleEnts, tableEnts } from './lib/draw.js';
 import { writeXlsx } from './lib/xlsx.js';
+import { formboard, formboardEnts, fixtureList, pinoutList, FB_DEFAULTS, FB_LAYERS } from './lib/formboard.js';   // 0.12 EC.3
 
-export const DEFAULTS = { toolbar: false, allow: 15, loop: 0, slack: 1.1, waste: 5, packing: 0.7, idFormat: 'W{seq:03}', gauge: '1.5', color: '', type: '', end: 'ferrule', tol: 4, shape: 'chain' };
-export const LAYERS = { 'HN-HARNESS': { color: 5, lineweight: 0.5 }, 'HN-PANEL': { color: 8, lineweight: 0.35 }, 'HN-RAIL': { color: 4, lineweight: 0.35 }, 'HN-DUCT': { color: 2, lineweight: 0.25 }, 'HN-MODULE': { color: 3, lineweight: 0.25 }, 'HN-REPORT': { color: 7, lineweight: 0.18 } };
+export const DEFAULTS = { toolbar: false, allow: 15, loop: 0, slack: 1.1, waste: 5, packing: 0.7, idFormat: 'W{seq:03}', gauge: '1.5', color: '', type: '', end: 'ferrule', tol: 4, shape: 'chain', pegPitch: FB_DEFAULTS.pegPitch, forkOffset: FB_DEFAULTS.forkOffset };
+export const LAYERS = { 'HN-HARNESS': { color: 5, lineweight: 0.5 }, 'HN-PANEL': { color: 8, lineweight: 0.35 }, 'HN-RAIL': { color: 4, lineweight: 0.35 }, 'HN-DUCT': { color: 2, lineweight: 0.25 }, 'HN-MODULE': { color: 3, lineweight: 0.25 }, 'HN-REPORT': { color: 7, lineweight: 0.18 }, ...FB_LAYERS };
 const FIELDS = { I: 'i', C: 'c', G: 'g', T: 't', A: 'a', B: 'b', L: 'l', N: 'n' };
 
 export function activate(api) {
@@ -395,12 +396,78 @@ export function activate(api) {
   listCmd('HBUNDLE', ['HBU'], (x) => x.bundle);
   listCmd('HBOM', ['HB'], (x) => x.bom);
 
+  // ---------------------------------------------------------------------------------------------- HFORM: the full-size formboard (0.12 EC.3)
+  const fbWords = (fb) => ({
+    title: t('fb.title'), scale: t('fb.scale'), note: t('fb.note'), loop: t('fb.loop'), datum: t('fb.datum'),
+    fixtures: t('fb.fixtures', { supports: fb.counts.support, forks: fb.counts.fork, ends: fb.counts.end, holders: fb.counts.holder, pegs: fb.counts.pegs }),
+    pin: t('col.pin'), wire: t('col.id'), color: t('col.color'), gauge: t('col.gauge'), to: t('col.to'),
+  });
+  /** The formboard of one harness drawing (b = an entry of bundles(doc)). */
+  function formboardOf(doc, b) {
+    const A = analyse(doc), id = String(b.id), h = A.G.hs.find((x) => x.id === id);
+    if (!h) return null;
+    const usage = new Map();
+    for (const g of A.R.segments.values()) if (g.harness === id) usage.set(g.seg, { n: g.wires.length, od: g.ods.length ? bundleDiameter(g.ods, settings.packing) : 0 });
+    const pins = new Map();
+    for (const d of A.S.devices) {
+      const keys = d.role === 'terminal' ? [partId(d)] : [d.tag];
+      for (const key of keys) { if (!key) continue; const list = pins.get(key) || pins.set(key, []).get(key); if (d.role !== 'terminal') for (const p of d.pins) list.push(p.label || p.tag); }
+    }
+    return formboard({ name: h.name, id, graph: h.graph, k: h.d.k || unitsOf(doc).k, ends: h.d.ends, rows: A.rows, routes: A.R.routes, usage, pins, opts: { pegPitch: settings.pegPitch, forkOffset: settings.forkOffset } });
+  }
+  const fbLists = (fb) => [
+    fixtureList(fb, { name: t('report.fixtures'), columns: ['fixture', 'at', 'x', 'y', 'opening'].map((k) => t('col.fb.' + k)), kinds: { support: t('fb.kind.support'), fork: t('fb.kind.fork'), end: t('fb.kind.end'), holder: t('fb.kind.holder') } }),
+    pinoutList(fb, { name: t('report.pinout'), columns: ['device', 'node', 'pin', 'id', 'color', 'gauge', 'to'].map((k) => t(k === 'node' ? 'col.fb.node' : 'col.' + k)) }),
+  ];
+  cmd('HFORM', ['HFB'], async (c) => {
+    const doc = c.doc, all = bundles(doc);
+    if (!all.length) { c.print(t('err.noharn')); return; }
+    let b = all[0];
+    if (all.length > 1) {
+      const pick = await c.entity(t('ask.form.pick'));
+      b = pick && !pick.option ? all.find((x) => x.id === pick.id) : null;
+      if (!b) { c.print(t('err.notharn')); return; }
+    }
+    const fb = formboardOf(doc, b);
+    if (!fb) { c.print(t('err.notharn')); return; }
+    const { k } = unitsOf(doc);
+    // by default the board goes to the right of everything drawn so far
+    let right = -Infinity, low = Infinity;
+    for (const x of all) for (const n of x.d.nodes) { right = Math.max(right, n.x); low = Math.min(low, n.y); }
+    const def = { x: right + 200 * k, y: low };
+    const p = await c.point(t('ask.form.at'), { none: true });
+    if (p && p.option) return;
+    const at = p || def;
+    const ents = formboardEnts(fb, fbWords(fb));
+    const S = (v) => v * k;
+    ensureLayers(doc);
+    doc.change('HFORM', () => {
+      for (const e of ents) {
+        if (e.type === 'line') doc.add({ type: 'line', layer: e.layer, x1: at.x + S(e.x1), y1: at.y + S(e.y1), x2: at.x + S(e.x2), y2: at.y + S(e.y2) });
+        else if (e.type === 'circle') doc.add({ type: 'circle', layer: e.layer, cx: at.x + S(e.cx), cy: at.y + S(e.cy), r: S(e.r) });
+        else if (e.type === 'poly') doc.add({ type: 'poly', layer: e.layer, closed: e.closed, pts: e.pts.map((q) => ({ x: at.x + S(q.x), y: at.y + S(q.y), b: 0 })) });
+        else if (e.type === 'text') doc.add({ type: 'text', layer: e.layer, x: at.x + S(e.x), y: at.y + S(e.y), h: S(e.h), rot: e.rot || 0, s: e.s, ha: e.ha, va: e.va });
+      }
+    });
+    c.print(t('done.form', { name: fb.name || String(b.id), w: Math.round(fb.board.w), h: Math.round(fb.board.h), segs: fb.segs.length, pegs: fb.counts.pegs, holders: fb.counts.holder, conns: fb.connectors.length }));
+    for (const w of fb.warnings.slice(0, 10)) c.print('  ' + t('warn.form.' + w.code, w));
+    if (!fb.connectors.length) c.print('  ' + t('warn.form.noends'));
+    if (fb.segs.every((s) => !s.n)) c.print('  ' + t('warn.form.noroute'));
+  }, { noRepeat: true });
+
   // ---------------------------------------------------------------------------------------------- files
   const need = (doc) => { if (!schematic(doc).connections.length) throw new Error(t('err.noconn')); return lists(doc); };
   const csv = (id, label, pick) => api.files.exporter({ id, label: t(label), extension: 'csv', mime: 'text/csv', write: (doc) => '﻿' + toCsv(pick(need(doc))) });
   csv('harness-fromto', 'export.fromto', (x) => x.fromto);
   csv('harness-wires', 'export.wires', (x) => x.cut);
   csv('harness-bom', 'export.bom', (x) => x.bom);
+  api.files.exporter({ id: 'harness-formboard', label: t('export.formboard'), extension: 'csv', mime: 'text/csv', write: (doc) => {
+    const all = bundles(doc);
+    if (!all.length) throw new Error(t('err.noharn'));
+    let out = '';
+    for (const b of all) { const fb = formboardOf(doc, b); if (!fb) continue; for (const l of fbLists(fb)) out += toCsv({ name: l.name, columns: [(fb.name || String(b.id)) + ': ' + l.name], rows: [] }) + toCsv(l) + '\r\n'; }
+    return '\ufeff' + out;
+  } });
   api.files.exporter({
     id: 'harness-xlsx', label: t('export.xlsx'), extension: 'xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     write: async (doc) => { const L = need(doc); return writeXlsx(toSheets([L.fromto, L.cut, L.conn, L.bundle, L.bom]), { title: doc.meta?.name || t('report.fromto') }); },
@@ -444,7 +511,7 @@ export function activate(api) {
   }
 
   // ---------------------------------------------------------------------------------------------- toolbar, panel, settings
-  const ACTIONS = [['HWIRE', 'ui.wire', 'bi-plug'], ['HNUM', 'ui.num', 'bi-123'], ['HHARN', 'ui.harn', 'bi-bezier2'], ['HEND', 'ui.end', 'bi-pin-map'], ['HROUTE', 'ui.route', 'bi-signpost-split'], ['HMOD', 'ui.mod', 'bi-grid-3x2-gap'], ['HFROMTO', 'ui.fromto', 'bi-table'], ['HBOM', 'ui.bom', 'bi-card-list']];
+  const ACTIONS = [['HWIRE', 'ui.wire', 'bi-plug'], ['HNUM', 'ui.num', 'bi-123'], ['HHARN', 'ui.harn', 'bi-bezier2'], ['HEND', 'ui.end', 'bi-pin-map'], ['HROUTE', 'ui.route', 'bi-signpost-split'], ['HMOD', 'ui.mod', 'bi-grid-3x2-gap'], ['HFORM', 'ui.form', 'bi-easel'], ['HFROMTO', 'ui.fromto', 'bi-table'], ['HBOM', 'ui.bom', 'bi-card-list']];
   let bar = null;
   function showToolbar(on) {
     if (bar) { for (const x of bar) x?.remove?.(); bar = null; }
@@ -453,6 +520,22 @@ export function activate(api) {
   }
   showToolbar(settings.toolbar);
   api.onDeactivate(() => showToolbar(false));
+
+  // 0.12 EC.3.2: the Harness in 3-D add-on reads the wire list and sends routed lengths back through these two functions (an add-on may not import another add-on).
+  // ccHarnessWires() → [{ id, from, to, fromDev, toDev, gauge, color, od (mm, from the gauge), mm, how }]; ccHarnessApplyLengths([{ id, mm }]) → how many wires got a fixed length
+  // (spec field `l`, one undo step); a wire is found by its id, so number the wires first (HNUM).
+  const W = typeof window !== 'undefined' ? window : {};   // the Node tests have no window
+  W.ccHarnessWires = () => (api.doc ? analyse(api.doc).rows.map((r) => ({ id: r.id, from: r.from, to: r.to, fromDev: r.fromDev, toDev: r.toDev, gauge: r.gauge, color: r.color, od: diameterOf(r.gauge) || 0, mm: r.mm, how: r.how })) : []);
+  W.ccHarnessApplyLengths = (list) => {
+    const doc = api.doc;
+    if (!doc || !Array.isArray(list)) return 0;
+    const mm = new Map(list.filter((x) => x && x.id && Number(x.mm) > 0).map((x) => [String(x.id), Number(x.mm)]));
+    const S = schematic(doc), ups = [];
+    for (const cn of S.connections) { const id = specOf(cn).i; if (id && mm.has(id)) ups.push([cn, { l: Math.round(mm.get(id)) }]); }
+    if (ups.length) doc.change(t('cmd.h3d.label'), () => writeSpecs(doc, ups));
+    return ups.length;
+  };
+  api.onDeactivate(() => { delete W.ccHarnessWires; delete W.ccHarnessApplyLengths; });
 
   const panelBody = api.ui.panelSection({ id: 'harness', title: t('ui.group'), render: (el) => renderPanel(el) });
   if (panelBody && api.doc?.on) {
@@ -518,6 +601,8 @@ export function activate(api) {
     row(t('set.idFormat'), text('idFormat', () => settings.idFormat, (v) => { settings.idFormat = /\{seq(:\d+)?\}/.test(v) ? v.slice(0, 20) : DEFAULTS.idFormat; }));
     row(t('set.shape'), select('shape', [['chain', t('shape.chain')], ['star', t('shape.star')]], () => settings.shape, (v) => { settings.shape = v === 'star' ? 'star' : 'chain'; }));
     row(t('set.tol'), number('tol', () => settings.tol, (v) => { settings.tol = v; }));
+    row(t('set.pegPitch'), number('pegPitch', () => settings.pegPitch, (v) => { settings.pegPitch = v; }, 20));
+    row(t('set.forkOffset'), number('forkOffset', () => settings.forkOffset, (v) => { settings.forkOffset = v; }, 5));
   }
 
   // ---------------------------------------------------------------------------------------------- Properties

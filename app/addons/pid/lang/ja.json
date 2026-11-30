@@ -556,5 +556,22 @@
   "co.bad.out": "新しいストリームにはそれぞれ新しい名前が必要です。文字で始まり、24文字以内で、モデル内にない名前にしてください。",
   "co.bad.ports": "ストリームごとにポート名を1つ入力してください。",
   "co.bad.param": "パラメーターは「名前=値」の形式で、セミコロンで区切って入力してください。",
-  "co.added": "ユニット {id}（{prog}）を工程モデルに追加しました。入口: {ins}、出口: {outs}。"
+  "co.added": "ユニット {id}（{prog}）を工程モデルに追加しました。入口: {ins}、出口: {outs}。",
+  "live.h.trend": "トレンド",
+  "live.trend.tag": "タグ",
+  "live.trend.save": "トレンドを保存(CSV)",
+  "live.trend.none": "まだ描画するデータがありません。値を表示するか、機器から読み取ってください。読み取るたびにトレンドに追加されます。",
+  "live.trend.caption": "{label}: {n}件の値、{min}から{max}{unit}まで。",
+  "live.trend.gap": "線の途切れ: 品質不良、または{s}秒を超えて値がありません。",
+  "live.act.fill": "図面からマップに追加",
+  "live.fill.done": "図面から{n}件のタグをマップに追加しました。それぞれに機器とアドレスを設定してください。",
+  "live.fill.none": "図面のタグはすべてマップに登録済みです。",
+  "live.poll.label": "読み取り間隔:",
+  "live.poll.seconds": "s",
+  "live.poll.on": "{s}秒ごとに機器を読み取っています。停止するにはチェックを外してください。",
+  "live.poll.off": "読み取りを停止しました。",
+  "live.act.history": "履歴を読み込む(OPC UA)",
+  "live.hist.hours": "さかのぼる時間",
+  "live.hist.done": "サーバーから過去の値を{n}件読み込みました。",
+  "live.hist.none": "履歴の読み込みにはCadCraft StudioのOPC UA接続が必要です。ブラウザーのページからはプラントのサーバーに接続できません。"
 }

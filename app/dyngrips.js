@@ -13,15 +13,18 @@
  */
 import { insertMatrix, mApply } from './geom.js';
 import { visibilityOf } from './dyn-blocks.js';
+import { dynGripActions, dynGripHook } from './dyn-values.js';   // 0.12 DB.7: the grips of a file's dynamic block act (stretch, move, flip)
+import { refGrips, refGripMove } from './blockparams.js';   // 0.12 PB.1: a parametric block's grips (key 'bp:<i>'; `drag` true = dragged, false = clicked)
 
 const fin = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
 
 export function dynGrips(doc, e) {
   if (!e || e.type !== 'insert') return [];
   const B = doc.blocks.get(e.block);
+  if (B?.bp?.grips?.length) return refGrips(B, e);   // 0.12 PB.1 (a block has either its own parameters or a file's dynamic data, never both)
   const def = B?.dyn ? (B.dyn.def ? B : doc.blocks.get(B.dyn.of)) : null;
   if (!def) return [];
-  const m = insertMatrix(e, B), P = (p) => mApply(m, p), out = [];
+  const m = insertMatrix(e, B), P = (p) => mApply(m, p), out = [], acts = dynGripActions(doc, e);   // DB.7
   const names = new Map((def.dyn.params || []).map((p) => [p.node, p.name]));
   const vis = visibilityOf(doc, e);
   if (vis) {
@@ -33,16 +36,36 @@ export function dynGrips(doc, e) {
     const name = names.get(v.node) || v.kind;
     if (v.kind === 'linear' && fin(v.p1) && fin(v.p2)) {
       const a = P(v.p1), b = P(v.p2), L = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
-      out.push({ ...b, key: 'dyn:' + v.node + ':p2', shape: 'arrow', ux, uy, node: v.node, kind: 'linear', name });
-      out.push({ ...a, key: 'dyn:' + v.node + ':p1', shape: 'arrow', ux: -ux, uy: -uy, node: v.node, kind: 'linear', name });
+      out.push({ ...b, key: 'dyn:' + v.node + ':p2', shape: 'arrow', ux, uy, node: v.node, kind: 'linear', name, ...(acts.has('dyn:' + v.node + ':p2') ? { drag: true } : {}) });
+      out.push({ ...a, key: 'dyn:' + v.node + ':p1', shape: 'arrow', ux: -ux, uy: -uy, node: v.node, kind: 'linear', name, ...(acts.has('dyn:' + v.node + ':p1') ? { drag: true } : {}) });
     } else if (v.kind === 'flip' && fin(v.p1) && fin(v.p2)) {
       const a = P(v.p1), b = P(v.p2);
       out.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, key: 'dyn:' + v.node + ':flip', shape: 'flip', ux: b.x - a.x, uy: b.y - a.y, node: v.node, kind: 'flip', name });
+    } else if (v.kind === 'rotation' && fin(v.p2)) {   // DB.8: the end of the rotation parameter's radius, turned about its base
+      const k = 'dyn:' + v.node + ':p2';
+      out.push({ ...P(v.p2), key: k, shape: 'point', node: v.node, kind: 'rotation', name, ...(acts.has(k) ? { drag: true } : {}) });
+    } else if (v.kind === 'xy' && fin(v.p1) && fin(v.p2)) {   // DB.8: the end (the X and Y distances) and the base (the copies and the base move)
+      for (const part of ['p2', 'p1']) { const k = 'dyn:' + v.node + ':' + part; out.push({ ...P(v[part]), key: k, shape: 'point', node: v.node, kind: 'xy', name, ...(acts.has(k) ? { drag: true } : {}) }); }
+    } else if (v.kind === 'polar' && fin(v.p1)) {   // DB.8: the base, which the polar stretch follows (the end is shown by the drawing, not a grip)
+      const k = 'dyn:' + v.node + ':p1';
+      out.push({ ...P(v.p1), key: k, shape: 'point', node: v.node, kind: 'polar', name, ...(acts.has(k) ? { drag: true } : {}) });
     } else if ((v.kind === 'point' || v.kind === 'basepoint') && fin(v.point)) {
-      out.push({ ...P(v.point), key: 'dyn:' + v.node + ':pt', shape: 'point', node: v.node, kind: v.kind, name });
+      out.push({ ...P(v.point), key: 'dyn:' + v.node + ':pt', shape: 'point', node: v.node, kind: v.kind, name, ...(acts.has('dyn:' + v.node + ':pt') ? { drag: true } : {}) });
     }
   }
   return out;
 }
 
-export const dynGripActs = (key) => key === 'dyn:vis';
+export const dynGripActs = (key) => key === 'dyn:vis' || String(key).startsWith('bp:') || /^dyn:\d+:(p1|p2|pt|flip)$/.test(String(key));   // DB.7: a grip that acts for a block this reads (dynGripActions); the status line says so for the rest
+export { dynGripHook };
+
+/**
+ * 0.12 PB.1: dragging a parametric grip goes through the ordinary grip move (geom.js gripHooks), so the preview, the commit and the undo step
+ * are the ones every grip has. `doc` finds the block of the reference being dragged.
+ */
+export function paramGripHook(doc) {
+  return {
+    grips: () => null,
+    gripMove: (e, key, to) => (e?.type === 'insert' && String(key).startsWith('bp:') ? (refGripMove(doc.blocks.get(e.block), e, key, to) || { ...e }) : null),
+  };
+}

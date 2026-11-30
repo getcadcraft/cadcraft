@@ -2,7 +2,7 @@
 title: Jaunumi 0.9 (iepriekšējie)
 summary: Svītrojumi, kas seko savai kontūrai, slāņu grupas, stāvi vienā rasējumā, 2D viedās sienas ar durvīm un logiem, teksta stili un formatēts teksta redaktors, peldoša komandrinda, režģa piesaiste, desmit veidi, kā zīmēt loku, un dokumentu panelis.
 keywords: jaunumi 0.9, iepriekšējs izlaidums, jaunumi, 0.9, izlaiduma piezīmes, izmaiņu žurnāls, svītrojums, asociatīvs svītrojums, hatchedit, pat fails, rakstu fails, slāņu grupas, laygroup, stāvi, stāvi vienā rasējumā, floorlayers, viedās sienas, siena, durvis, logs, sienu rīki, teksta stils, stils, mtext redaktors, rindkopas teksts, formatēšana, peldoša komandrinda, komandrinda, augšējā josla, kompakta, piesaiste režģim, režģa piesaiste, f9, loks, dokumentu panelis, pārbaudīt, UK tērauda izmēri, draw.io, taju teksts, dxf r12, jaunumi, 0.8, 0.8.1, versija, jaunas funkcijas, automātiskā aizpildīšana, spoks, cilne, sketchfix, photosketch, autosheet, details, gridmove, autodim, birkas, redline, apvienot, git, fossil, access, zīmēšana bez redzes, ekrāna lasītājs, robežas, azimuti, aunits, shx, diagramma, ole, vēsture, salīdzināt, vārdos, rekvizīti, pēdas un collas, stiepšana, valodas, ievades ierīces, problēmas, tiešraide, palīgi
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Šī ir izmaiņu kopsavilkums CadCraft 0.9 salīdzinājumā ar 0.8.1. CadCraft ir 2D un 3D zīmēšanas lietotne CadCraft Studio 0.9 un tās astoņām lietotnēm. 0.9 pabeidz plāna zīmēšanu, pievieno teksta stilus un īstu teksta redaktoru un dod vairāk vietas ekrānā.

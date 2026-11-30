@@ -2,7 +2,7 @@
 title: Újdonságok a 0.9 verzióban (korábbi)
 summary: A határokat követő sraffozások, rétegcsoportok, egymásra épülő szintek, 2D okos falak ajtókkal és ablakokkal, szövegstílusok és formázott szövegszerkesztő, lebegő parancssor, rácsfogás, tíz módja az ívrajzolásnak és a Dokumentumok panel.
 keywords: újdonságok 0.9, korábbi kiadás, újdonságok, 0.9, kiadási megjegyzések, változásnapló, sraffozás, asszociatív sraffozás, hatchedit, pat fájl, mintafájl, rétegcsoportok, laygroup, szintek, egymásra épülő szintek, floorlayers, okos falak, fal, ajtó, ablak, falfunkciók, szövegstílus, style, mtext szerkesztő, bekezdésszöveg, formázás, lebegő parancssor, parancssor, felső terület, tömör, rácsfogás, grid snap, f9, ív, dokumentumok panel, kijelentkezés, uk acélméretek, draw.io, thai szöveg, dxf r12, újdonságok, changelog, változások, 0.8, 0.8.1, verzió, új funkciók, automatikus kiegészítés, szellem, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, címkék, redline, összevonás, git, fossil, access, vázlatolás látás nélkül, képernyőolvasó, korlátok, szögmérések, aunits, shx, diagram, ole, előzmények, összehasonlítás, szavakban, tulajdonságok, láb és hüvelyk, nyújtás, nyelvek, beviteli eszközök, problémák, live, asszisztensek
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Ez azt mutatja, mi változott a CadCraft 0.9 verziójában a 0.8.1-hez képest. A CadCraft a CadCraft Studio 0.9 és nyolc alkalmazása 2D- és 3D-rajzoló alkalmazása. A 0.9 befejezi a tervrajzi rajzolást, szövegstílusokat és valódi szövegszerkesztőt ad, és több helyet ad a képernyőn.

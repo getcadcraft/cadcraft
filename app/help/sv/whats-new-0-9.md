@@ -2,7 +2,7 @@
 title: Nyheter i 0.9 (tidigare)
 summary: Skraffer som följer sin gräns, lagergrupper, staplade våningsplan, 2D-smarta väggar med dörrar och fönster, textstilar och en formaterad texteditor, en flytande kommandorad, rutnätsfångst, tio sätt att rita en båge och panelen Dokument.
 keywords: nyheter 0.9, tidigare version, nyheter, 0.9, versionsinfo, ändringslogg, skraffering, associativ skraffering, hatchedit, pat-fil, mönsterfil, lagergrupper, laygroup, våningsplan, staplade våningsplan, floorlayers, smarta väggar, vägg, dörr, fönster, väggverktyg, textstil, stil, mtext-redigerare, styckestext, formatering, flytande kommandorad, kommandorad, övre område, kompakt, fånga till rutnät, rutnätsfångst, f9, båge, dokumentpanel, checka ut, brittiska stålprofiler, draw.io, thailändsk text, dxf r12, nyheter, ändringar, 0.8, 0.8.1, version, nya funktioner, autokomplettering, spöke, flik, sketchfix, photosketch, autosheet, details, gridmove, autodim, taggar, redline, sammanfoga, git, fossil, access, ritning utan syn, skärmläsare, gränser, bäringar, aunits, shx, diagram, ole, historik, jämför, med ord, egenskaper, fot och tum, töj, språk, inmatningsenheter, problem, live, assistenter
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Det här är vad som ändrats i CadCraft 0.9, jämfört med 0.8.1. CadCraft är den 2D- och 3D-ritappen i CadCraft Studio 0.9 och dess åtta appar. 0.9 avslutar plankonstruktionen, lägger till textstilar och en riktig texteditor, och ger mer utrymme på skärmen.

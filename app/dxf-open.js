@@ -11,7 +11,7 @@
  * dxf-decode.js is copied byte for byte into another app (tools/takeoffcraft-test/cad-sync.mjs), so it is left alone; its
  * code page table is asked through decodeDxfBytes itself (labelOf below) instead of being copied here.
  */
-import { decodeDxfBytes, dxfHeaderInfo } from './dxf-decode.js';
+import { decodeDxfBytes, dxfHeaderInfo, decoderFor, hasNativeDecoder } from './dxf-decode.js';
 import { decodeParts, TextParts } from './textin.js';
 import { isBinaryDxf, binaryDxfToText } from './dxf-binary.js';
 import { isCbor, isCborDxf, cborDxfToText } from './dxf-cbor.js';   // FX.391: the same groups saved as CBOR
@@ -41,7 +41,7 @@ export function dxfTextOf(bytes, opts = {}) {
   }
   if (isBinaryDxf(bytes)) {
     let r;
-    try { r = binaryDxfToText(bytes, { labelOf, tolerant: !!opts.tolerant }); }
+    try { r = binaryDxfToText(bytes, { labelOf, decoderFor, tolerant: !!opts.tolerant }); }
     catch (err) { if (err && err.dxfBinary) throw Object.assign(new Error(t('dxfbin.cut')), { expected: true, dxfBinary: err.dxfBinary }); throw err; }
     return { text: r.text, encoding: 'binary', binary: r.form, notes: r.notes.map((n) => t(n.key, n.vars)) };
   }
@@ -67,13 +67,14 @@ export function dxfPartsOf(bytes, opts = {}) {
   const modern = /^AC10(2[1-9]|[3-9]\d)$/.test(version) || /^AC1[1-9]\d\d$/.test(version) && version > 'AC1020';
   const label = labelOf(codepage);
   const legacy = !(modern || WESTERN.has(codepage) || label === 'windows-1252');
+  if (legacy && !hasNativeDecoder(label)) { const r = dxfTextOf(bytes, opts); return { ...r, text: new TextParts([r.text], r.encoding) }; }   // 0.12 ORS3.4: a DOS code page has no streaming decoder; one string
   const utf8 = () => { try { return decodeParts(bytes, { fatal: true }); } catch { return null; } };
   const done = (text, encoding) => ({ text, encoding, binary: false, notes: [] });
   if (!legacy) {
     const u = utf8();
     return u ? done(u, 'utf-8') : done(decodeParts(bytes, { label }), label);
   }
-  if (/^(windows-1251|windows-125[0-8]|iso-8859-\d|ibm866|windows-874)$/.test(label)) {
+  if (/^(windows-1251|windows-125[0-8]|iso-8859-\d+|ibm866|windows-874)$/.test(label)) {
     const u = utf8();
     if (u && u.parts.some((p) => /[^\x00-\x7f]/.test(p)) && !u.parts.some((p) => /[\u0080-\u00ff]{2}/.test(p))) return done(u, 'utf-8');
   }

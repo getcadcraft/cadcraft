@@ -1,0 +1,186 @@
+{
+ "format": "cadcraft-fault-exercise",
+ "version": 1,
+ "id": "f-led",
+ "title": "An LED that will not light",
+ "story": "A 5 V source drives a 330 ohm resistor and an LED. The LED should take about 9 mA and light, but it does not behave. Read the voltage across the LED and the current, then name the part and the kind of fault.",
+ "vars": {
+  "V": "5",
+  "R": "330",
+  "Rbad": "33"
+ },
+ "circuit": {
+  "parts": [
+   {
+    "id": "V1",
+    "type": "V",
+    "at": [
+     80,
+     160
+    ],
+    "values": {
+     "dc": "$V"
+    }
+   },
+   {
+    "id": "R1",
+    "type": "R",
+    "at": [
+     200,
+     120
+    ],
+    "values": {
+     "value": "$R"
+    }
+   },
+   {
+    "id": "D1",
+    "type": "LED",
+    "at": [
+     320,
+     160
+    ],
+    "rot": 1
+   },
+   {
+    "id": "G1",
+    "type": "GND",
+    "at": [
+     80,
+     240
+    ]
+   },
+   {
+    "id": "G2",
+    "type": "GND",
+    "at": [
+     320,
+     240
+    ]
+   }
+  ],
+  "wires": [
+   [
+    "V1.p",
+    "R1.a"
+   ],
+   [
+    "R1.b",
+    "D1.a"
+   ],
+   [
+    "D1.k",
+    "G2.g"
+   ],
+   [
+    "V1.n",
+    "G1.g"
+   ]
+  ],
+  "names": {
+   "R1.b": "anode"
+  }
+ },
+ "kinds": [
+  "open",
+  "short",
+  "value"
+ ],
+ "probes": [
+  {
+   "measure": "i(R1)",
+   "label": "Current through R1"
+  },
+  {
+   "measure": "vd(D1)",
+   "label": "Voltage across the LED"
+  }
+ ],
+ "faults": [
+  {
+   "part": "D1",
+   "kind": "open",
+   "why": "The LED is open: no current can flow, and the whole 5 V is across the open LED.",
+   "reads": [
+    {
+     "measure": "i(R1)",
+     "expect": "0",
+     "tol": {
+      "abs": 0.000001
+     }
+    },
+    {
+     "measure": "vd(D1)",
+     "expect": "V",
+     "tol": {
+      "abs": 0.01
+     }
+    }
+   ]
+  },
+  {
+   "part": "D1",
+   "kind": "short",
+   "why": "The LED is shorted: it drops nothing, so the resistor has the full 5 V and the current is the supply over 330 ohms.",
+   "reads": [
+    {
+     "measure": "i(R1)",
+     "expect": "V/R",
+     "tol": {
+      "rel": 0.01
+     }
+    },
+    {
+     "measure": "vd(D1)",
+     "expect": "0",
+     "tol": {
+      "abs": 0.01
+     }
+    }
+   ]
+  },
+  {
+   "part": "R1",
+   "kind": "open",
+   "why": "R1 is open: no current flows, so the LED has no voltage across it either.",
+   "reads": [
+    {
+     "measure": "i(R1)",
+     "expect": "0",
+     "tol": {
+      "abs": 0.000001
+     }
+    },
+    {
+     "measure": "vd(D1)",
+     "expect": "0",
+     "tol": {
+      "abs": 0.01
+     }
+    }
+   ]
+  },
+  {
+   "part": "R1",
+   "kind": "value",
+   "value": "$Rbad",
+   "why": "R1 has the wrong value (33 ohms instead of 330): the current is ten times too large and would burn the LED out.",
+   "reads": [
+    {
+     "measure": "i(R1)",
+     "expect": "(V-diode_drop(V,Rbad,1e-18,2))/Rbad",
+     "tol": {
+      "rel": 0.03
+     }
+    },
+    {
+     "measure": "vd(D1)",
+     "expect": "diode_drop(V,Rbad,1e-18,2)",
+     "tol": {
+      "abs": 0.03
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,168 @@
+{
+ "format": "cadcraft-lesson",
+ "version": 1,
+ "id": "opamp",
+ "title": "An op-amp inverting stage",
+ "goal": "Build an amplifier whose gain is set by two resistors, see the inverting input held near ground, and change the gain by changing one resistor.",
+ "vars": {
+  "Vin": "1",
+  "Rin": "10k",
+  "Rf": "47k",
+  "Rf2": "100k"
+ },
+ "steps": [
+  {
+   "title": "Build the stage",
+   "text": "Place a 1 V source, an input resistor R1 = 10k to the inverting input (the pin marked minus) of an op-amp, the other input to ground, and a feedback resistor R2 = 47k from the output back to the inverting input. Name the output net out. The gain is minus Rf / Rin: the output is the input times -4.7.",
+   "circuit": {
+    "parts": [
+     {
+      "id": "V1",
+      "type": "V",
+      "at": [
+       80,
+       160
+      ],
+      "values": {
+       "dc": "$Vin"
+      }
+     },
+     {
+      "id": "R1",
+      "type": "R",
+      "at": [
+       200,
+       120
+      ],
+      "values": {
+       "value": "$Rin"
+      }
+     },
+     {
+      "id": "U1",
+      "type": "OPAMP",
+      "at": [
+       360,
+       100
+      ]
+     },
+     {
+      "id": "R2",
+      "type": "R",
+      "at": [
+       370,
+       180
+      ],
+      "values": {
+       "value": "$Rf"
+      }
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       240
+      ]
+     },
+     {
+      "id": "G2",
+      "type": "GND",
+      "at": [
+       280,
+       80
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "R1.b",
+      "U1.inn"
+     ],
+     [
+      "U1.inp",
+      "G2.g"
+     ],
+     [
+      "R2.a",
+      "U1.inn"
+     ],
+     [
+      "R2.b",
+      "U1.out"
+     ],
+     [
+      "V1.p",
+      "R1.a"
+     ],
+     [
+      "V1.n",
+      "G1.g"
+     ]
+    ],
+    "names": {
+     "U1.out": "out"
+    }
+   },
+   "checks": [
+    {
+     "measure": "v(out)",
+     "label": "Output voltage",
+     "expect": "-Vin*Rf/Rin",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "Gain = - R2 / R1. Check the feedback resistor goes from the output to the minus input, and the plus input is grounded."
+    }
+   ]
+  },
+  {
+   "title": "The virtual ground",
+   "text": "With high open-loop gain, feedback keeps the two inputs at nearly the same voltage. The plus input is at ground, so the minus input sits close to ground too. Read the voltage at the minus pin of U1.",
+   "circuit": {
+    "from": "previous"
+   },
+   "checks": [
+    {
+     "measure": "v(U1.inn)",
+     "label": "Voltage at the minus input",
+     "expect": "0",
+     "tol": {
+      "abs": 0.001
+     },
+     "hint": "It should be within a millivolt of zero. If not, the feedback path is missing."
+    },
+    {
+     "measure": "i(R1)",
+     "label": "Input current",
+     "expect": "Vin/Rin",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "With the minus input at ground, the input resistor sees the whole input voltage."
+    }
+   ]
+  },
+  {
+   "title": "Change the gain",
+   "text": "Change the feedback resistor R2 to 100k. The gain becomes -10 and the output follows.",
+   "circuit": {
+    "from": "previous",
+    "set": {
+     "R2.value": "$Rf2"
+    }
+   },
+   "checks": [
+    {
+     "measure": "v(out)",
+     "label": "Output voltage",
+     "expect": "-Vin*Rf2/Rin",
+     "tol": {
+      "rel": 0.01
+     },
+     "hint": "Gain = -100k / 10k = -10, so 1 V in gives -10 V out."
+    }
+   ]
+  }
+ ]
+}

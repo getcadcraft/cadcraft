@@ -410,5 +410,16 @@
   "pv.bad.empty": "该光伏单线图没有任何部件。",
   "pv.title": "光伏单线图",
   "pv.note": "示例系数和导线表，由制作者在 BimCraft 中设定。不是合规声明：请与有资质的工程师核对并以现行规范为准。",
-  "pv.done": "光伏单线图已放置在新图纸上：{n} 个部件，{w} 条导线。请运行 ELTAG 为需要编号的部件编号。"
+  "pv.done": "光伏单线图已放置在新图纸上：{n} 个部件，{w} 条导线。请运行 ELTAG 为需要编号的部件编号。",
+  "cmd.eloneline.help": "根据原理图生成单线图：每个电气设备只画一次，并联导线画成一条线并标注根数，放在新布局上（ELOL）",
+  "ui.oneline": "单线图",
+  "oneline.title": "单线图",
+  "oneline.note": "由原理图生成，不会随之后的更改而更新。仅供绘图参考，不构成审核批准：由责任工程师核对。",
+  "oneline.supply": "电源",
+  "oneline.control": "控制",
+  "oneline.none": "原理图中尚无电气设备（断路器、熔断器、主触点、电动机、变压器），无法生成单线图。",
+  "oneline.done": "已在布局 {sheet} 上生成单线图：{devices} 个设备，{links} 条线路，{buses} 条母线，{supplies} 路进线电源。",
+  "export.exchange": "配电箱、回路、电缆和负载（电气交换，JSON）",
+  "exchange.none": "图形中尚无配电箱（ELINSTALL，配电箱），无可交换的内容。",
+  "exchange.applied": "已根据交换文件更新 {n} 个回路（其中 {unknown} 个回路不在此图形中）。"
 }

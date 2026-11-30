@@ -1,0 +1,5 @@
+- Switch the add-on on in Settings, Add-ons, then open the Board to enclosure tab.
+- Choose Example board, or open your own board file.
+- In PartCraft, choose Place the board in the part and look at the board and its components in the view.
+- Under Propose a change, move a hole a few millimeters and choose Propose; switch the side you work on, then accept or refuse it under Proposals.
+- Save the STEP file or the IDF files under Files.

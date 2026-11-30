@@ -407,5 +407,16 @@
   "pv.bad.empty": "That PV one-line has no parts.",
   "pv.title": "PV one-line",
   "pv.note": "Example factors and wire tables, set in BimCraft by the person who made this. Not a compliance statement: check with a qualified engineer and the code in force.",
-  "pv.done": "PV one-line placed on a new sheet: {n} parts, {w} wires. Run ELTAG to number the parts you want numbered."
+  "pv.done": "PV one-line placed on a new sheet: {n} parts, {w} wires. Run ELTAG to number the parts you want numbered.",
+  "cmd.eloneline.help": "A single-line diagram from the schematic: each power device once, parallel conductors as one line with their count, on a new sheet (ELOL)",
+  "ui.oneline": "Single-line diagram",
+  "oneline.title": "Single-line diagram",
+  "oneline.note": "Made from the schematic; it does not follow later changes. A drawing aid, not an approval: the engineer of record checks it.",
+  "oneline.supply": "Supply",
+  "oneline.control": "Control",
+  "oneline.none": "The schematic has no power devices yet (breakers, fuses, main contacts, motors, transformers), so there is nothing for a single-line diagram.",
+  "oneline.done": "Single-line diagram on sheet {sheet}: {devices} devices, {links} runs, {buses} busbars, {supplies} incoming supplies.",
+  "export.exchange": "Boards, circuits, cables and loads (electrical exchange, JSON)",
+  "exchange.none": "The drawing has no distribution board yet (ELINSTALL, Boards), so there is nothing to exchange.",
+  "exchange.applied": "Updated {n} circuits from the exchange file ({unknown} circuits in it are not in this drawing)."
 }

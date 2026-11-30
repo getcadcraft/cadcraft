@@ -10,6 +10,9 @@
 import { BUILTIN, LINEWEIGHTS, CAPS, JOINS, FILLS, builtinTable, findTable, penOf, setPens, cleanTable, exportTable, readTableFile, MAX_TABLES } from './plotstyle.js';
 import { linetypeNames } from './linetypes.js';
 import { readCtb } from './ctb.js';   // 0.8 DC.14: a CTB from another program
+import { NORMAL, cleanNamedStyles, styleOf, setStyle, addStyle, removeStyle, renameStyle, writeTable, readTableBytes } from './stb.js';   // 0.12 ORS3.2: named tables, STB and CTB files
+import { usedColors } from './plotstyle.js';
+import { objectStyle, setObjectStyle } from './stb.js';   // 0.12 ORS2.14: only the colours the drawing uses
 
 export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, aciHex, pickFile }) {
   const label = (name) => (BUILTIN.includes(name) ? t('plotstyle.builtin.' + name) : name);
@@ -19,6 +22,8 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
     let tables = (doc.meta.plotStyles?.tables || []).map((x) => ({ ...x, pens: { ...x.pens } }));
     let name = findTable({ meta: { plotStyles: { tables } } }, start)?.name || tables[0]?.name || 'monochrome';
     let sel = new Set([1]), anchor = 1;
+    let selStyle = NORMAL, onlyUsed = false;   // 0.12: the style being edited in a named table; ORS2.14: show only the colours in use
+    let used = null;   // ORS2.14: counted when the switch is first turned on
     const current = () => builtinTable(name) || tables.find((x) => x.name === name);
     const note = el('p', { className: 'cc-note', 'aria-live': 'polite' });
     const say = (s) => { note.textContent = s; };
@@ -26,7 +31,7 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
     const tableSel = el('select', { className: 'cc-select', id: 'cc-ps-table', dataset: { psTable: '' } });
     const btn = (key, text, title = '') => el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { psAct: key }, title }, text);
     const bar = el('div', { className: 'cc-ps-bar' }, el('label', { htmlFor: 'cc-ps-table' }, t('plotstyle.table')), tableSel,
-      btn('new', t('plotstyle.new')), btn('copy', t('plotstyle.copy')), btn('import', t('plotstyle.import'), t('plotstyle.import.title')), btn('export', t('plotstyle.export')), btn('delete', t('plotstyle.delete')));
+      btn('new', t('plotstyle.new')), btn('newnamed', t('plotstyle.newnamed'), t('plotstyle.newnamed.title')), btn('copy', t('plotstyle.copy')), btn('import', t('plotstyle.import'), t('plotstyle.import.title')), btn('export', t('plotstyle.export')), btn('exportfile', t('plotstyle.exportfile'), t('plotstyle.exportfile.title')), btn('delete', t('plotstyle.delete')));
     const lwListIn = el('input', { type: 'text', className: 'cc-input', id: 'cc-ps-lwlist', placeholder: t('plotstyle.lwlist.placeholder'), dataset: { psLwlist: '' } });
     const ltScaleIn = el('input', { type: 'number', className: 'cc-input', id: 'cc-ps-ltscale', min: '0.01', max: '100', step: 'any', dataset: { psLtscale: '' } });
     const nameIn = el('input', { type: 'text', className: 'cc-input', id: 'cc-ps-name', maxLength: 64, dataset: { psName: '' } });
@@ -70,7 +75,18 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
       el('label', { htmlFor: 'cc-ps-cap' }, t('plotstyle.cap')), capSel,
       el('label', { htmlFor: 'cc-ps-join' }, t('plotstyle.join')), joinSel,
       el('label', { htmlFor: 'cc-ps-fill' }, t('plotstyle.fill')), fillSel);
-    const body = el('div', { className: 'cc-ps-body' }, bar, meta, ro, el('div', { className: 'cc-ps-main' }, el('div', {}, grid, allBtn), pen));
+    // 0.12 ORS3.2: a named table lists styles instead of the 255 colours
+    const styleSel = el('select', { className: 'cc-select', id: 'cc-ps-stylesel', dataset: { psStyleSel: '' } });
+    const styleName = el('input', { type: 'text', className: 'cc-input', maxLength: 64, 'aria-label': t('plotstyle.style.name'), placeholder: t('plotstyle.style.name'), dataset: { psStyleName: '' } });
+    const styleBtn = (k, text) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { psStyleAct: k } }, text);
+    const styleBar = el('div', { className: 'cc-ps-bar', hidden: true, dataset: { psStyles: '' } }, el('label', { htmlFor: 'cc-ps-stylesel' }, t('plotstyle.style')), styleSel, styleName,
+      styleBtn('add', t('plotstyle.style.add')), styleBtn('rename', t('plotstyle.style.rename')), styleBtn('remove', t('plotstyle.style.remove')));
+    // ORS2.14: the switch that hides the colours nothing in the drawing uses (all 255 stay in the file)
+    const usedIn = el('input', { type: 'checkbox', id: 'cc-ps-used', dataset: { psUsed: '' } });
+    const usedRow = el('label', { className: 'cc-ds-check', htmlFor: 'cc-ps-used', title: t('plotstyle.used.title') }, usedIn, ' ' + t('plotstyle.used'));
+    const usedNote = el('p', { className: 'cc-note', hidden: true, dataset: { psUsedNote: '' } });
+    const gridBox = el('div', {}, usedRow, usedNote, grid, allBtn);
+    const body = el('div', { className: 'cc-ps-body' }, bar, styleBar, meta, ro, el('div', { className: 'cc-ps-main' }, gridBox, pen));
     const head = el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-ps-title' }, t('plotstyle.title')));
     const foot = el('div', { className: 'cc-plot-foot' }, note,
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, t('plotstyle.cancel')),
@@ -82,24 +98,26 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
     const editable = () => !builtinTable(name);
     const markCells = () => {
       const tb = current();
+      if (tb.named) return;
       cells.forEach((c, k) => {
         const i = k + 1, p = penOf(tb, i), on = sel.has(i);
+        c.hidden = onlyUsed && !!used && !used.has(i);   // ORS2.14
         c.classList.toggle('is-on', on); c.setAttribute('aria-selected', String(on));
         c.classList.toggle('is-set', !!tb.pens?.[i]);
         c.querySelector('.cc-ps-mark').textContent = p.lw !== null ? '●' : '';
       });
     };
     const renderPen = () => {
-      const tb = current(), ps = [...sel].map((i) => penOf(tb, i)), first = ps[0];
+      const tb = current(), ps = tb.named ? [styleOf(tb, selStyle)] : [...sel].map((i) => penOf(tb, i)), first = ps[0];
       const same = (k) => ps.every((p) => p[k] === first[k]);
-      penHead.textContent = sel.size === 1 ? colorLabel([...sel][0]) : t('plotstyle.selected', { n: sel.size });
+      penHead.textContent = tb.named ? selStyle : sel.size === 1 ? colorLabel([...sel][0]) : t('plotstyle.selected', { n: sel.size });
       colorSel.value = !same('color') ? 'object' : first.color === null ? 'object' : first.color === '#000000' ? '#000000' : 'pick';
       colorIn.value = first.color || '#000000'; colorIn.hidden = colorSel.value !== 'pick';
       grayIn.checked = same('gray') && first.gray; grayIn.indeterminate = !same('gray');
       screenIn.value = same('screen') ? String(first.screen) : '';
       lwSel.value = same('lw') && first.lw !== null ? String(first.lw) : '';
       for (const [sel2, key] of [[ltSel, 'lt'], [capSel, 'cap'], [joinSel, 'join'], [fillSel, 'fill']]) sel2.value = same(key) && first[key] !== null ? first[key] : '';
-      for (const x of [colorSel, colorIn, grayIn, screenIn, lwSel, ltSel, capSel, joinSel, fillSel]) x.disabled = !editable();
+      for (const x of [colorSel, colorIn, grayIn, screenIn, lwSel, ltSel, capSel, joinSel, fillSel]) x.disabled = !editable() || (!!tb.named && selStyle.toLowerCase() === NORMAL.toLowerCase());   // Normal is the object's own look
     };
     const render = () => {
       tableSel.replaceChildren(...[...BUILTIN, ...tables.map((x) => x.name)].map((n) => el('option', { value: n, selected: n === name }, label(n))));
@@ -109,10 +127,18 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
       nameIn.disabled = descIn.disabled = lwListIn.disabled = ltScaleIn.disabled = !editable();
       ro.hidden = editable();
       for (const k of ['delete']) bar.querySelector(`[data-ps-act="${k}"]`).disabled = !editable();
+      gridBox.hidden = !!tb.named; styleBar.hidden = !tb.named;
+      if (tb.named) {
+        if (!tb.styles.some((x) => x.name.toLowerCase() === selStyle.toLowerCase())) selStyle = NORMAL;
+        styleSel.replaceChildren(...tb.styles.map((x) => el('option', { value: x.name, selected: x.name === selStyle }, x.name)));
+        styleSel.value = selStyle;
+        for (const x of [styleName, ...styleBar.querySelectorAll('button')]) x.disabled = !editable();
+      }
       markCells(); renderPen();
     };
     const patchPens = (patch) => {
       if (!editable()) return;
+      if (current().named) { if (selStyle.toLowerCase() === NORMAL.toLowerCase()) return; tables = tables.map((x) => (x.name === name ? setStyle(x, selStyle, patch) : x)); markCells(); renderPen(); return; }
       tables = tables.map((x) => (x.name === name ? setPens(x, [...sel], patch) : x));
       markCells(); renderPen();
     };
@@ -135,7 +161,26 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
       tables = tables.map((x) => { if (x.name !== name) return x; const { ltScale, ...rest } = x; void ltScale; return { ...rest, ...(v && v !== 1 ? { ltScale: v } : {}) }; });
       render();
     });
-    allBtn.addEventListener('click', () => { sel = new Set(Array.from({ length: 255 }, (_, k) => k + 1)); renderPen(); markCells(); });
+    allBtn.addEventListener('click', () => { sel = new Set(Array.from({ length: 255 }, (_, k) => k + 1).filter((i) => !(onlyUsed && used && !used.has(i)))); renderPen(); markCells(); });   // ORS2.14: "all" means the colours shown
+    usedIn.addEventListener('change', () => {   // ORS2.14
+      onlyUsed = usedIn.checked;
+      if (onlyUsed && !used) used = usedColors(doc);
+      usedNote.hidden = !onlyUsed; usedNote.textContent = onlyUsed ? (used.size ? t('plotstyle.used.count', { n: used.size }) : t('plotstyle.used.none')) : '';
+      if (onlyUsed && used.size) sel = new Set([...sel].filter((i) => used.has(i))); if (!sel.size) sel = new Set(onlyUsed && used.size ? [Math.min(...used)] : [1]);
+      markCells(); renderPen();
+    });
+    styleSel.addEventListener('change', () => { selStyle = styleSel.value; renderPen(); });
+    styleBar.addEventListener('click', (ev) => {
+      const a = ev.target.closest('[data-ps-style-act]')?.dataset.psStyleAct;
+      if (!a || !editable()) return;
+      const tb = current(), nm = styleName.value.trim();
+      if (a === 'add') { const n = addStyle(tb, nm || freeStyle(tb, t('plotstyle.style.new')), nm ? null : null); if (!n) { say(t('plotstyle.err.style')); return; } tables = tables.map((x) => (x.name === name ? n : x)); selStyle = n.styles[n.styles.length - 1].name; styleName.value = ''; say(t('plotstyle.style.made', { name: selStyle })); }
+      else if (a === 'rename') { const n = renameStyle(tb, selStyle, nm); if (!n) { say(t('plotstyle.err.style')); return; } renamedStyles.push([name, selStyle, nm]); tables = tables.map((x) => (x.name === name ? n : x)); selStyle = nm; styleName.value = ''; }
+      else if (a === 'remove') { if (selStyle.toLowerCase() === NORMAL.toLowerCase()) { say(t('plotstyle.err.normal')); return; } tables = tables.map((x) => (x.name === name ? removeStyle(x, selStyle) : x)); say(t('plotstyle.style.removed', { name: selStyle })); selStyle = NORMAL; }
+      render();
+    });
+    const freeStyle = (tb, base) => { let n = base, k = 2; while (tb.styles.some((x) => x.name.toLowerCase() === n.toLowerCase())) n = base + ' ' + k++; return n; };
+    const renamedStyles = [];   // [table, from, to]: layers and objects follow a renamed style when Done
     tableSel.addEventListener('change', () => { name = tableSel.value; render(); });
     const freeName = (base) => { let n = base, k = 2; while (findTable({ meta: { plotStyles: { tables } } }, n)) n = base + ' (' + k++ + ')'; return n; };
     const addTable = (tb) => {
@@ -154,7 +199,15 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
       const act = ev.target.closest('[data-ps-act]')?.dataset.psAct;
       if (!act) return;
       if (act === 'new') addTable({ name: freeName(t('plotstyle.new.name')), description: '', pens: {} }) && say(t('plotstyle.made', { name })) ;
-      else if (act === 'copy') { const tb = current(); addTable({ name: freeName(label(tb.name) + ' ' + t('plotstyle.copy.suffix')), description: tb.description || '', pens: { ...cleanTable({ ...tb, name: 'x' }).table.pens }, ...(tb.lwList ? { lwList: [...tb.lwList] } : {}), ...(tb.ltScale ? { ltScale: tb.ltScale } : {}) }) && say(t('plotstyle.made', { name })); }
+      else if (act === 'newnamed') { selStyle = NORMAL; addTable({ ...cleanNamedStyles({ named: true, styles: [] }, 'x').table, name: freeName(t('plotstyle.newnamed.name')) }) && say(t('plotstyle.made', { name })); }
+      else if (act === 'copy') { const tb = current(); const base = cleanTable({ ...tb, name: 'x' }).table; addTable({ ...base, name: freeName(label(tb.name) + ' ' + t('plotstyle.copy.suffix')), description: tb.description || '' }) && say(t('plotstyle.made', { name })); }
+      else if (act === 'exportfile') {   // 0.12 ORS3.2: the .ctb or .stb other programs read
+        const tb = current(), r = cleanTable({ ...tb, name: editable() ? tb.name : label(tb.name) });
+        if (!r.ok) { say(t('plotstyle.err.' + r.error)); return; }
+        const file = r.table.name + (r.table.named ? '.stb' : '.ctb');
+        host.saveBlob(file, await writeTable(r.table), 'application/octet-stream');
+        say(t('plotstyle.exported', { file }));
+      }
       else if (act === 'delete' && editable()) { tables = tables.filter((x) => x.name !== name); say(t('plotstyle.deleted', { name })); name = tables[0]?.name || 'monochrome'; render(); }
       else if (act === 'export') {
         const tb = current();
@@ -163,13 +216,13 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
         host.saveBlob(r.table.name + '.plotstyle.json', exportTable(r.table), 'application/json');
         say(t('plotstyle.exported', { file: r.table.name + '.plotstyle.json' }));
       } else if (act === 'import') {
-        const f = await pickFile('.json,.ctb');
+        const f = await pickFile('.json,.ctb,.stb');
         if (!f) return;
-        if (/\.ctb$/i.test(f.name)) {   // 0.8 DC.14: read from the published description, never checked against a real file: say so
+        if (/\.(ctb|stb)$/i.test(f.name)) {   // 0.8 DC.14 / 0.12 ORS3.2: read from the published description, never checked against a real file: say so
           if (f.size > 8_000_000) { say(t('plotstyle.err.big')); return; }
-          const c = await readCtb(new Uint8Array(await f.arrayBuffer()));
+          const c = await readTableBytes(new Uint8Array(await f.arrayBuffer()), readCtb);
           if (!c.ok) { say(t('plotstyle.err.ctb.' + c.error)); return; }
-          const tb = { ...c.table, name: freeName(f.name.replace(/\.ctb$/i, '')) };
+          const tb = { ...c.table, name: freeName(f.name.replace(/\.(ctb|stb)$/i, '')) };
           if (addTable(tb)) { say(t('plotstyle.imported', { name: tb.name, file: f.name })); say(t('plotstyle.ctb.caution')); }
           return;
         }
@@ -180,6 +233,12 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
         if (addTable(tb)) say(t('plotstyle.imported', { name: tb.name, file: f.name }));
       }
     });
+    const followStyle = (from, to) => {
+      const same = (a) => String(a || '').toLowerCase() === from.toLowerCase();
+      const st = doc.layerState();
+      if (st.list.some((l) => same(l.pstyle))) { for (const l of st.list) if (same(l.pstyle)) l.pstyle = to; doc.setLayerState(st); }
+      for (const map of [doc.model, ...doc.layouts.map((x) => x.entities)]) for (const e of [...map.values()]) if (same(objectStyle(e))) doc.update(e.id, setObjectStyle(e, to), map);
+    };
     const close = (keep) => {
       dlg.close(); dlg.remove();
       if (!keep) { done(null); return; }
@@ -190,6 +249,7 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
         if (ps.model) ps.model = follow(ps.model);
         doc.change(t('plotstyle.undo'), () => {
           doc.setMeta({ plotStyles: ps });
+          for (const [, from, to] of renamedStyles) followStyle(from, to);   // ORS3.2: layers and objects follow a renamed style
           if (doc.layouts.some((l) => l.plotStyle && follow(l.plotStyle) !== l.plotStyle)) doc.setLayouts(doc.layouts.map((l) => (l.plotStyle && follow(l.plotStyle) !== l.plotStyle ? { ...l, plotStyle: follow(l.plotStyle) } : l)));
         });
         print(t('plotstyle.kept', { n: tables.length }));

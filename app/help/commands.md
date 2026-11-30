@@ -27,7 +27,8 @@ Aliases: `L`. Straight segments, each its own object.
 Aliases: `PL`. One polyline of line and arc segments.
 
 - `Specify start point`
-- `Specify next point [Arc/Close/Undo]` (Close once there are two segments)
+- `Specify next point [Arc/Close/Undo/Fill]` (Close once there are two segments)
+- `F` (Fill): None, Solid, Hatch, Brick or Timber, as WALL's fill option. A polyline you close gets that fill as its own: see {{cmd:SHAPEFILL}}. The fill stays set for the next shapes.
 - `A` switches to arcs: `Specify endpoint of arc [Line/CLose/Undo]`. Each arc continues tangent to the segment before. `L` goes back to lines, `CL` closes with an arc.
 - Enter ends; the polyline stays open.
 
@@ -52,7 +53,9 @@ Aliases: `A`.
 
 Aliases: `REC`, `RECTANGLE`. A closed polyline.
 
-- `Specify first corner point`, `Specify other corner point`. Type `@width,height` for the second corner.
+- `Specify first corner point [Fill/3Point]`, `Specify other corner point`. Type `@width,height` for the second corner.
+- `F` (Fill): None, Solid, Hatch, Brick or Timber. The rectangle comes with that fill as its own ({{cmd:SHAPEFILL}}), in one undo step.
+- `3P` (3Point): the first corner, a second point that gives the length and the angle of the first side, then a point on the other side that gives the width. The rectangle can be at any angle. For walls the same choice is on {{cmd:WALLRECT}} (it runs {{cmd:WALLROT}}).
 
 ### POLYGON
 
@@ -79,8 +82,9 @@ Aliases: `H`, `BH`, `BHATCH`; or {{ui:Hatch}} in the toolbar. Prints the current
 - `S`: `Select closed objects` (closed polylines, circles, closed ellipses).
 - `P`: `Enter a pattern name, SOLID, or ? for the list <current>`. `SC`: `Specify pattern scale`. `A`: `Specify pattern angle`.
 - `G` (Gradient): the fill is a gradient instead of a pattern. See {{cmd:GRADIENT}} for its questions.
+- `RS` (RealSize): brick or timber at real size. Brick asks the bond (Stretcher, English, Flemish, Stack), the brick length and the course height with one joint, and the joint width; timber asks the gap, board, gap, board sizes (for example `20, 50, 20, 100`). The sizes are in the drawing's units, not a scale. The starting sizes (225 x 75 with a 10 joint, and 20, 50, 20, 100) are not a checked standard: type your own. `Off` goes back to the patterns.
 
-See [Hatch and fill areas](topic:hatch).
+See [Hatch and fill areas](topic:hatch). {{cmd:HATCHLIB}} shows every pattern.
 
 ### GRADIENT
 
@@ -92,7 +96,37 @@ Aliases: `GD`. Fills an area with a gradient of one or two colors. It asks the g
 - `A`: the angle the gradient runs at. `C`: centered Yes or No (No moves the middle of the gradient to one side).
 - It refuses a color or a type it does not know, and a tint outside 0 to 1.
 
-{{cmd:HATCHEDIT}} `G` and Properties (Gradient) change a gradient later, or turn any hatch into one. A gradient is drawn on screen and plotted. DWG 2004 and later keep it as a real gradient hatch; DXF 2000 and DWG 2000 keep it for CadCraft, and other programs see a solid fill in the first color.
+{{cmd:HATCHEDIT}} `G` and Properties (Gradient) change a gradient later, or turn any hatch into one. A gradient is drawn on screen and plotted. DWG and DXF 2004 and later keep it as a real gradient hatch; DXF 2000 and DWG 2000 keep it for CadCraft, and other programs see a solid fill in the first color.
+
+### HATCHLIB
+
+Aliases: `HPAL`, `HATCHPALETTE`; or {{ui:Hatch library}} in the Draw More menu. Opens the hatch library: a small picture of every pattern. The list is the built-in patterns, brick (stretcher, English, Flemish, stack) and timber at real size, patterns from `.pat` files, your own patterns (kept in this browser) and the patterns the open drawing carries. The list can be filtered.
+
+- Pick a pattern: {{ui:Use for new hatches}} makes {{cmd:HATCH}} draw it; {{ui:Apply to selected}} changes the selected hatches to it.
+- Brick and timber show their sizes as fields (length, height and joint; or the gap and board list). They are starting sizes, not a checked standard: change them.
+- {{ui:Load .pat file}} adds a file's patterns. {{ui:Export .pat}} saves the picked pattern as a `.pat` file.
+- {{ui:Edit a copy}} opens the pattern editor: one row per family of parallel lines (angle, origin x and y, offset along, spacing across, dashes) with a live picture. Rows that are not valid are marked in red; the spacing across cannot be 0. {{ui:Save to my patterns}} keeps it in this browser. {{ui:Add to this drawing}} makes HATCH use it and gives it to the selected hatches. The drawing file keeps a pattern through the hatches that use it, so a pattern no hatch uses is not in the file.
+
+### SHAPEFILL
+
+Aliases: `SFILL`; or {{ui:Fill a shape}} in the Draw More menu. Gives closed shapes (closed polylines, rectangles, circles, ellipses) a fill of their own. Use the selection, or pick shapes; then `Fill [None/Solid/Hatch/Brick/Timber]`.
+
+- The fill is a hatch linked to the shape. Click the shape and its fill is selected with it. Move, rotate, scale or stretch the shape and the fill goes along; erase the shape and the fill goes too. Erasing the fill takes the shape with it.
+- `None` takes the fill away and keeps the shape. {{ui:Properties}} has a Fill section for the same choices and, for brick and timber, their sizes.
+- A saved file keeps a polyline and a linked hatch; nothing new is needed to open it elsewhere. A shape cut open by {{cmd:TRIM}} cannot hold a fill any more: the fill stays as a plain hatch and the command line says the link ended.
+- {{cmd:RECTANG}} and {{cmd:PLINE}} have a Fill option that does this as you draw.
+
+### MODELBG
+
+Aliases: `MBG`. Sets the color of the drawing area in model space: `Theme` (follow the page theme, the default), `White`, `Grey`, `Black` or `Custom` (type `#rrggbb` or a color word). The crosshair, the selection and crossing colors and the snap marks change color where they would not show on the one you chose. Sheets keep the theme. The choice is kept in this browser, not in the drawing; Settings has the same choice.
+
+### ORIGINMARK
+
+Aliases: `OMK`. `ON` or `OFF`: a small circle with a cross on the drawing's origin, the point 0,0 of the world coordinate system. Off by default. It is kept in this browser; Settings has the same switch. The corner axes icon is separate and shows the direction of the axes, not the origin.
+
+### FILL, FILLMODE
+
+{{cmd:FILL}} asks `Enter mode [ON/OFF]` (Enter keeps what it is now); {{cmd:FILLMODE}} is the same as a number, 1 for on and 0 for off. With fills off, solid and gradient hatches, solids and traces show as their outlines, and a polyline with width shows as its edges, so the linework under a heavy fill can be seen and a check plot uses less ink. It changes how the drawing is displayed, picked and plotted, not the objects: pattern hatches, text backgrounds and wipeouts stay as they are. Picking follows it: with fills off a click inside a solid hatch picks nothing, a click on its outline picks it. One undo step; the drawing redraws at once. The setting is saved with the drawing (the file's FILLMODE) in DWG, DXF 2000 and DXF R12. It is under View, More. {{cmd:REGEN}} is not needed.
 
 ### HATCHGENERATEBOUNDARY
 
@@ -178,6 +212,7 @@ Aliases: `M`.
 - `Select objects`
 - `Specify base point [Displacement]`, `Specify second point`
 - `D`: `Specify displacement`, typed as `dx,dy`.
+- Type a distance at `Specify second point` (for example `500`) to move that far in the direction the pointer is in. While you move walls, the preview shows the clear distance to the nearest wall that runs parallel to the one you are moving.
 
 ### COPY
 
@@ -241,7 +276,7 @@ Aliases: `LASERCUT`; or {{ui:View}} › {{ui:More}} › {{ui:Laser…}}. Opens t
 
 ### STRETCH
 
-Aliases: `S`; or {{ui:Stretch}}. `Select objects to stretch`: drag crossing windows (or type `C`) over the ends to move. `Specify base point [Displacement]`, `Specify second point`. Points inside the windows move: line ends, polyline vertices (arc segments keep their height), dimension points; circles, ellipses, text, points and blocks move whole when their center or insertion point is inside. A selection made before the command keeps the crossing windows (and lassos) that made it, so they stretch the same way. Without a window, the objects move whole.
+Aliases: `S`; or {{ui:Stretch}}. `Select objects to stretch`: drag crossing windows (or type `C`, or `CP` for a crossing polygon) over the ends to move. `Specify base point [Displacement]`, `Specify second point`. Points inside the windows move: line ends, polyline vertices (arc segments keep their height), dimension points; circles, ellipses, text, points and blocks move whole when their center or insertion point is inside. A selection made before the command keeps the crossing windows (and lassos) that made it, so they stretch the same way. Without a window, the objects move whole.
 
 ### ARRAY, ARRAYRECT, ARRAYPOLAR
 
@@ -356,7 +391,7 @@ Aliases: `BR`. `Select object` (where you click is the first point), `Specify se
 
 ### LENGTHEN
 
-Aliases: `LEN`. `Select an object to measure [DElta/Percent/Total/DYnamic]`: a pick prints `Current length` (and an arc's included angle) and asks again. `DE` asks `Enter delta length (negative shortens) [Angle]`, `P` `Enter percentage length`, `T` `Specify total length [Angle]`, `DY` drags. Then `Select an object to change [Undo]`, repeated: the end nearest the click moves. Lines, arcs and open polylines.
+Aliases: `LEN`. `Select an object to measure [DElta/Percent/Total/DYnamic]`: a pick prints `Current length` (and an arc's included angle) and asks `Enter new total length` with the current length as the default: a number sets it at once (the end nearest the pick moves), {{key:Enter}} keeps it. `DE` asks `Enter delta length (negative shortens) [Angle]`, `P` `Enter percentage length`, `T` `Specify total length [Angle]`, `DY` drags. Then `Select an object to change, <mode and amount> [Undo/DElta/Percent/Total/DYnamic]`, repeated: the end nearest the click moves; a mode letter changes the mode. The first time, {{key:Enter}} at the first prompt asks the total length rather than using a remembered one. Lines, arcs and open polylines.
 
 ### JOIN
 
@@ -450,6 +485,12 @@ Aliases: `QS`. In the browser, the {{ui:Quick select}} dialog (see [Select objec
 ### SELECTSIMILAR
 
 Aliases: `SIM`. `Select objects [SEttings]` (or the current selection): selects every object of the same type with the same layer and color (and block name, hatch pattern). `SE` asks `Turn a property on or off [LAyer/COlor/NAme/PAttern/HEight]`, repeated until {{key:Enter}}.
+
+### SELLINE, SELCRV, SELARC, SELCIRCLE, SELPOLY, SELHATCH, SELBLOCK, SELPOINT, SELDIM, SELTEXT, SELCOLOR, SELLAYER, SELDUP, SELALL, SELNONE, SELINVERT, SELLAST, SELPREV
+
+One word, no dialog: each adds every object of that kind you can edit to the current selection, and prints how many it added and how many are selected ("4 added, 4 selected."). Objects on locked, frozen or off layers are left out. {{cmd:SELLINE}} lines; {{cmd:SELCRV}} arcs, circles, ellipses, polylines and splines; {{cmd:SELARC}}, {{cmd:SELCIRCLE}}, {{cmd:SELPOLY}}, {{cmd:SELHATCH}}, {{cmd:SELBLOCK}}, {{cmd:SELPOINT}}, {{cmd:SELDIM}} and {{cmd:SELTEXT}} one kind each. {{cmd:SELCOLOR}} asks for a color (a number, `#rrggbb` or `BYLAYER`) or a click on an object, and takes every object drawn in that color, an object that takes its color from its layer included. {{cmd:SELLAYER}} asks for a layer name or a click on an object on that layer. {{cmd:SELDUP}} selects the extra copies of objects drawn twice or more (the ones {{cmd:OVERKILL}} would delete), not the first of each. {{cmd:SELALL}} adds everything; {{cmd:SELNONE}} clears the selection; {{cmd:SELINVERT}} selects what is not selected now; {{cmd:SELLAST}} adds the last object drawn; {{cmd:SELPREV}} adds the objects of the previous selection.
+
+The selection stays after the command, so the next command works on it: `SELLAYER`, `WALLS`, then `ERASE`. Because each is one word they can be typed, put in a script or a toolbar macro, and they appear under Edit. Run the same word again and it adds nothing new.
 
 ### FIND
 
@@ -554,6 +595,10 @@ Aliases: `CL`. `Select first line`, `Select second line`. Draws a line midway be
 ### DIMSCALE, DIMTXT, DIMASZ, DIMDEC, DIMGAP, DIMEXE, DIMEXO
 
 No aliases. Each asks `Enter new value for … <current>` and sets that size for **new** dimensions: overall scale, text height, arrow size, decimal places (up to 8), gap round the text, extension beyond the dimension line, offset from the origin. See [Set dimension sizes](topic:dimension-settings).
+
+### DIMFXL, DIMFXLON
+
+No aliases. Fixed length extension lines for **new** dimensions. `DIMFXLON` asks `0` (off) or `1` (on); `DIMFXL` asks for the length, counted from the dimension line back toward the object. See [Dimension settings](topic:dimension-settings).
 
 ### DIMLUNIT
 
@@ -763,9 +808,21 @@ Alias: `OFFSTD`. Says which office standard is in force for this drawing and whe
 
 Aliases: `BPM`, `BLOCKPARAMS`. Opens the Parameters manager for the block in the block editor, the selected reference's block, or the block you name (`Block name`): parameters with formulas, several visibility parameters with their states, and the selected reference's own values and states. See [Your own parameters and visibility states](topic:dynamic-blocks#your-own-parameters-and-visibility-states). `-BPARAMS` does the same on the command line: `[Parameter/Visibility/State/Assign/Reference/Done]`.
 
+### PBLOCK
+
+Aliases: `PARAMBLOCK`, `PBK`. Says what a block's parameters do, for the block in the block editor, the selected reference's block, or the block you name. `What to add [Stretch/Move/Rotate/sCale/mIrror/Array/Polar/Grip/Table/Values/remove/Done]`: each action asks for its objects (in the block editor; {{key:Enter}} takes every object), its points, and formulas over the parameters. Make the parameters first with {{cmd:BPARAMS}}. See [Parametric blocks](topic:parametric-blocks#make-your-own).
+
+### PBEXPORT
+
+Alias: `PBX`. Writes a block and its parameters as a Library item file (`name.item.json`): it asks for a name, a kind, a Library category and a sentence about it. The drawing must be in millimeters. See [Parametric blocks](topic:parametric-blocks#share-one).
+
 ### BEDIT and BCLOSE
 
 `BE`; or {{ui:Blocks}} › {{ui:More}} › {{ui:Edit block}}. `Enter block name to edit <the selected reference's block>` opens the block editor. `BCLOSE` asks `Close the block editor on "…" [Save/Discard] <Save>`; the banner's {{ui:Save block}} and {{ui:Discard changes}} do the same. Everything done in the editor is one undo step.
+
+### BCONSTRUCTION
+
+Alias: `BCONS`; or {{ui:Blocks}} › {{ui:More}} › {{ui:Construction geometry}}. Works inside the block editor ({{cmd:BEDIT}}). Select objects (a selection you already made is used), then `Make them [Construction/Normal] <Construction>`. Construction objects are drawing aids for the block: the editor shows them grey and dashed, and the placed block does not draw, pick, snap to, plot or count them. {{cmd:BCLOSE}} keeps them with the block, and the next {{cmd:BEDIT}} brings them back. `Normal` makes them ordinary objects again. Saved in a DWG as hidden objects marked with CadCraft's own extended data (other programs do not draw them, and CadCraft puts them back as construction geometry); in a DXF only the mark is kept, so other programs show them as ordinary objects. See [Dynamic blocks](topic:dynamic-blocks).
 
 ### VIEWBASE
 
@@ -773,7 +830,7 @@ Alias: `FLATSHOT`. A flat 2D view of the solids on the 3D tab: `View [Front/Top/
 
 ### PUBLISH
 
-Aliases: `-PUBLISH`; or {{ui:All sheets in one PDF}} in the {{ui:Plot to PDF}} dialog. `Sheets to plot [All/Some]`: {{key:Enter}} plots every sheet, `S` asks for names separated by commas. One PDF, a page and a bookmark per sheet. See [Every sheet in one PDF](topic:plot-pdf#every-sheet-in-one-pdf).
+Aliases: `-PUBLISH`; or {{ui:All sheets in one PDF}} in the {{ui:Plot to PDF}} dialog. `Sheets to plot [All/Some]`: {{key:Enter}} plots every sheet, `S` asks for names separated by commas. One PDF, a page and a bookmark per sheet, with a PDF layer per drawing layer. See [Every sheet in one PDF](topic:plot-pdf#every-sheet-in-one-pdf).
 
 ### SHEETSET
 
@@ -902,11 +959,29 @@ Clips a viewport that is already on the sheet. `Select viewport to clip` (or sel
 
 Aliases: `VIEWPORTS`. {{cmd:SPLIT}} is the same from a sheet too, and {{ui:View}} › {{ui:More}} › {{ui:Split side by side}}, {{ui:Split stacked}}, {{ui:Four panes}}, {{ui:One pane}} run it. On the model: `Enter number of panes [SIngle/2/3/4] <3>`; `2` asks `[Horizontal/Vertical] <Vertical>` (Vertical = side by side), `3` asks `[Left/Right] <Right>` (where the big pane goes). Each pane keeps its own view and space; a click makes a pane active. On a sheet it is {{cmd:MVIEW}}. See [Split the screen](topic:split-screen).
 
+### OPENING
+
+No aliases. `Pick a door or window in a wall`: the wall and that opening are selected (clicking an opening does the same), and Properties shows the opening on its own page: type, width, position, frame, leaf, handing, swing, angle, mullions, transom, sill. Click solid wall to go back to the wall. See [Draw smart walls, doors and windows](topic:walls-2d).
+
+### OPENINGMODE
+
+No aliases. `Follow` (the default) or `Stay`: what the doors and windows of a wall do when you stretch it. Follow keeps their distance from the wall's start; Stay keeps their place in the drawing unless they were picked with the wall. The choice is kept in this browser.
+
 ### VPVIEW
 
 No aliases. On a sheet only.
 
 - `Select viewport` (skipped if one is selected), then on the model: `Specify first corner of the window to show`, `Specify opposite corner`.
+
+### MAKEVIEWPORT
+
+Aliases: `MKVP`; or right-click a rectangle on the model and choose {{ui:Make viewport}}. Makes a viewport on a sheet from a window of the model.
+
+- The window: the rectangle (or any one object) already selected, else `Click one corner of the window to show (or Object)` and `Click the opposite corner`.
+- `Which sheet? Type its name or number, or New`: a new sheet has a border and title block and only this viewport.
+- `Scale`: `1:50`, a standard name or a number; {{key:Enter}} takes the largest standard scale at which the window fits the sheet.
+- On an existing sheet: `Click where the viewport's center goes on the sheet, or press Enter to center it`.
+- The viewport is the window's size times the scale and looks at the window's center. If it is bigger than the sheet's drawing area it is made and the history says so. One undo step. See [Set up a sheet](topic:sheets-and-viewports).
 
 ### UCS
 
@@ -938,7 +1013,17 @@ Aliases: `PRINT`, `PUBLISH`, `EXPORTPDF`; or {{key:Mod+P}}. Opens the {{ui:Plot 
 
 ### PLOTSTYLES
 
-Aliases: `STYLESMANAGER`, `PSTABLES`; or {{ui:Edit tables…}} in the {{ui:Plot to PDF}} dialog. Opens {{ui:Plot style tables}}: what each color prints as (color, gray, ink, lineweight), kept with the drawing. See [Plot style tables](topic:plot-pdf#plot-style-tables).
+Aliases: `STYLESMANAGER`, `PSTABLES`; or {{ui:Edit tables…}} in the {{ui:Plot to PDF}} dialog. Opens {{ui:Plot style tables}}: what each color prints as (color, gray, ink, lineweight), kept with the drawing. {{ui:New named table}} makes a table of styles with names instead (a layer or an object picks a style); {{ui:Import…}} takes a `.json`, `.ctb` or `.stb` file; {{ui:Export plotter file}} writes a `.ctb` or `.stb`; {{ui:Only colors this drawing uses}} hides the colors nothing in the drawing plots in. See [Plot style tables](topic:plot-pdf#plot-style-tables) and [Named plot styles](topic:plot-pdf#named-plot-styles).
+
+### PAGESETUP
+
+Aliases: `PSETUP`; also {{ui:Sheets}} › {{ui:More}} › {{ui:Page setup}} and {{ui:Manage…}} in the {{ui:Plot to PDF}} dialog. Opens the page setup manager: named sets of plot choices (paper, orientation, what to plot, scale, offset, plot style table, line weight) kept in the drawing.
+
+- {{ui:New…}} makes one, {{ui:Modify…}} changes it (or double-click its row), {{ui:Delete}} removes it, {{ui:Set current}} makes it the one the open sheet (or the model, on the model tab) plots with. Each sheet keeps its own current setup.
+- {{ui:Copy from a drawing…}} reads a DXF or DWG file and adds the page setups in it (a name already here gets "(2)"; a paper size of its own comes with it).
+- {{ui:Paper sizes you added}} lists paper sizes of your own: a name, a width and height in millimeters and the margins the printer cannot print in. They appear in every paper list. A paper a setup uses cannot be removed.
+- DWG and DXF 2000 files keep each sheet's setup as the sheet's own plot settings and the named ones as page setup objects, so other programs read them. DXF R12 has no place for them: CadCraft keeps its own copy there.
+- One undo step each. See [Plot to PDF](topic:plot-pdf#page-setups).
 
 ### CHSPACE
 
@@ -1033,6 +1118,8 @@ Alias: `ADIM`. Auto-dimension by rules. {{cmd:AUTODIM}} dimensions the selected 
 
 Alias: `GM`. Moving a grid line carries the set. {{cmd:GRIDMOVE}} moves a grid line (a line on a layer whose name says grid or axis) and what hangs on it: walls with an end on the line stretch to follow it, walls along it move whole, columns (block references and circles on the line), its bubble and tag move, and dimensions whose points sit on it measure the new spacing. Give two points (only the part across the line counts) or `Distance`. One undo step takes it all back. Done by rules on this computer.
 
+**Making a grid line.** There is no separate grid-line object: a grid line is a plain line on a grid layer. Make a layer whose name says grid or axis (for example `A-GRID`) and make it current, draw a {{cmd:LINE}}, and put its tag (A, B, 1, 2 …) as {{cmd:TEXT}} at one end, inside a circle if you want a bubble. {{cmd:WALLGRID}} (Walls › Lock to grid line) then locks a wall to it, and {{cmd:GRIDMOVE}} moves it with everything on it. {{cmd:GRID}} is a different thing: the dotted drafting grid behind the drawing.
+
 ### DETAILS
 
 Alias: `DET`. Details that find you. {{cmd:DETAILS}} keeps your firm's own details: `Add` puts a block of this drawing in the list, `List` and `Remove` manage it, and `Find` ranks them for what is selected (or for what you drew last) by the words on its layers, block names, hatch patterns and notes against each detail's name and notes, so a window head finds your sill flashing. Pick a number and a point to place it. With `Hint` on (also Settings › CadCraft), selecting something a detail matches puts one line in the status bar. The list is kept in this browser, on this computer, and that list is the one searched. `Share` puts it in your Documents folder too (`.cadcraft/firm-details.json`, with each block's drawing): `Pull` adds what your team has and you lack, `Push` adds what you have and they lack, `Both` does both, and nothing is ever removed from either side. Open the Documents folder first ({{cmd:DOCUMENTS}}); when that folder is a Team Cloud Plan folder, the whole team shares one list. A detail item in the Library panel has an **Add to my firm's details** button that puts it in the same list. Worked out on this computer by words, with no model.
@@ -1073,13 +1160,17 @@ Aliases: `LA`. Jumps to the {{ui:Layers}} panel.
 
 Layers by picking objects; also in the {{ui:Layers}} panel's {{ui:Tools}} menu. {{cmd:LAYISO}}: `Select objects on the layer(s) to be isolated`, then {{key:Enter}}: every other layer goes off. {{cmd:LAYUNISO}} turns them back on. {{cmd:LAYOFF}} and {{cmd:LAYFRZ}}: `Select an object on the layer to be turned off` (or frozen), over and over; `U` takes back the last one, {{key:Enter}} ends. {{cmd:LAYMCUR}}: `Select object whose layer will become current`. {{cmd:LAYON}} turns every layer on, {{cmd:LAYTHW}} thaws every layer. Each command is one undo step. See [Organize a drawing with layers](topic:layers#work-on-layers-by-picking-objects).
 
+### LAYERSTATE, LAS, -LAYERSTATE
+
+{{cmd:LAYERSTATE}} (`LAS`) opens the {{ui:Layer states}} dialog: the list of saved states, a name and note, {{ui:Save current layers}}, {{ui:Rename}}, {{ui:Delete}}, and {{ui:Restore}} with a tick box for each property (on or off, frozen, locked, plot, color, linetype, lineweight, frozen in new viewports, plot style, transparency, layer description, current layer) and {{ui:Turn off layers that are not in the state}}. The dialog says how many layers a restore would change. A state keeps every layer's settings under a name; a restore is one undo step, and the current layer is never turned off or frozen by it. `-LAYERSTATE` asks at the command line, for scripts: `Layer state option [? / Save / Restore / REname / Delete / DEscribe]`. Save asks the name (`?` lists), `Replace it?` when the name is taken, then a note (Enter for none). Restore asks the name, `Properties to restore [All / Choose]` (Choose takes a list such as `on, frozen, color`), and `Turn off layers that are not in the state? [Yes / No]`. The same list is in the {{ui:Layers}} panel and the {{ui:Layer manager}} as the {{ui:Layer states}} drop-down (choose a state to restore it; Save current layers as and Manage states are at the end of it). States are saved with the drawing in DXF and DWG as CadCraft's own record. See [Layer states](topic:layers#layer-states).
+
 ### NEW, OPEN, SAVE, SAVEAS, DXFOUT
 
 {{cmd:NEW}} starts an empty drawing and {{cmd:OPEN}} opens a DWG or DXF, each in its own tab over the drawing (an untouched new drawing is used instead of a new tab). Closing a tab with unsaved changes asks first. See [Split the screen](topic:split-screen).
 
 {{cmd:SAVE}} (alias `QSAVE`, also {{key:Mod+S}}) downloads a copy in the drawing's format: DWG if it was opened from a DWG, DXF if from a DXF. A new drawing uses the format last chosen in Save as in this browser, else DWG.
 
-{{cmd:SAVEAS}} (also {{key:Mod+Shift+S}}) opens the {{ui:Save a copy as}} dialog: choose {{ui:DWG}} (and its {{ui:Version}}), {{ui:DXF R12}} or {{ui:DXF 2000}}, then {{ui:Save}}. The choice sticks for this drawing and for new drawings in this browser.
+{{cmd:SAVEAS}} (also {{key:Mod+Shift+S}}) opens the {{ui:Save a copy as}} dialog: choose {{ui:DWG}} (and its {{ui:Version}}), {{ui:DXF R12}}, or {{ui:DXF 2000}} in the version you pick (2000, 2004, 2007, 2010, 2013 or 2018) as text or binary, then {{ui:Save}}. The choice sticks for this drawing and for new drawings in this browser. A drawing saved here opens on the view you left it at (Settings, {{ui:When a saved drawing opens}}); a DXF keeps the objects CadCraft does not draw: see [Files: what opens, what saves](topic:files#saving).
 
 {{cmd:DXFOUT}} always downloads a DXF R12 copy, without changing the format {{cmd:SAVE}} uses.
 
@@ -1231,6 +1322,8 @@ Alias: `TCX`. The offset crosshair for drafting with a finger, so the fingertip 
 
 Says who has a drawing open. In CadCraft Studio on a computer, opening a DWG or DXF writes a small lock file beside it (`Plan.dwg.cclock`: who, since when, which version), refreshes it every minute while the drawing is open, and removes it when the drawing is closed. Opening a drawing someone else has open says who and since when and offers {{ui:Open read-only}} (Save then asks for a new name), {{ui:Open anyway}} (the other person is told at their next refresh) or {{ui:Cancel}}. Saving over a file someone else has open asks first. A lock that has not been refreshed for five minutes is said to be stale: the other copy closed without saving or the computer is asleep.
 
+For a DWG, Studio also writes the two lock files other DWG programs use (`Plan.dwl` and `Plan.dwl2`: who, which computer, when) and removes them when the drawing is closed. When another program's pair is beside a drawing, opening it says who has it and offers the same three choices, and saving over it asks first. Their files are never changed or removed. Settings, Files, "Lock files other programs read" turns this off.
+
 {{cmd:WHOHAS}} asks `Current` (the open drawing), `File` (pick one), `FOlder` (pick a folder: every drawing in it that is open somewhere is listed), `Path` (type a full path) or `Name` (the name others see; your account's name when you are signed in). Studio can reach only folders you have chosen: for a drawing opened from a folder that was never chosen it says once that it cannot note the drawing as open; `FOlder` chooses the folder, and locks work there from then on. The lock is a note for people, not a barrier: another program can still write the file. In a browser there are no folders to look in, and the command says so.
 
 
@@ -1247,11 +1340,31 @@ Every type of object is checked for duplicates: two objects are duplicates when 
 
 It leaves alone: objects on locked layers and hidden objects. It does not merge lines with a height (Z) (exact duplicates of them still go), and it does not touch segments inside a polyline (they are not thinned), a line lying on a polyline's segment, and a closed polyline drawn the other way round.
 
+### XDLIST
+
+Aliases: `XDL`. `Select objects`, then for each object that carries extended data: its type and handle, how many bytes it can still take, and per application name every item (a number, the code, its kind and the value). CadCraft's own records (application names that start with CADCRAFT) are listed too, marked read only. Objects with none are skipped. The selection stays, so {{cmd:XDATA}} can use it.
+
+### XDATA
+
+`Select objects`, `Application name`, then `Add`, `Replace`, `Edit`, `Remove` or `List`.
+
+- `Add` and `Replace` ask for items until `Done`: `String` (text, up to 255 characters), `Real`, `Integer` (-32768 to 32767), `Long` (32-bit integer), `Point`, `lAyer` (a layer name that exists), `Handle` (the handle of an object in this drawing, in hex), `Begin` and `End` (control braces, which must match). Add puts the items after the ones already there; Replace swaps them for the application's data.
+- `Edit` lists the first object's items and asks which number to change, then for the new value of the same kind.
+- `Remove` asks for an item number, or 0 for all of the application's data.
+
+A new application name is registered first (see {{cmd:REGAPP}}); the history says so. One object holds up to 16,384 bytes of extended data (XDLIST shows what is left); a change that goes over is refused and nothing changes. CadCraft's own application names and the other program's own name cannot be written. One {{cmd:UNDO}} takes back the data and the registration. Extended data is kept in DWG and DXF files. A handle is kept while the drawing is open; handles are renumbered when a file is saved, so a routine that must find an object again should store a name or a key instead. LISP reads and writes the same data: see [Run LISP routines](topic:run-lisp).
+
+### REGAPP
+
+`Application name to register`. Registers a name so extended data can be attached under it; saved with the drawing (in a DWG or DXF it is the application table). Enter alone lists the registered names. LISP's `regapp` does the same.
+
 ### DRAWORDER
 
 Changes which objects are drawn in front. `Select objects to re-order`, {{key:Enter}}, then `Above objects`, `Under objects`, `Front` or `Back` ({{key:Enter}} = `Back`). `Above objects` and `Under objects` ask for the reference objects: the selection goes right in front of the front-most of them, or right behind the back-most. The selected objects keep their own order among themselves. One undo step. The order is saved with the drawing in DWG and DXF, where it is the order the objects are written in.
 
 On screen every object is drawn in the drawing's order, as other programs that open the file draw it: a solid hatch, a wide polyline or a text mask covers the lines and text behind it, and what is in front of it covers it. Where a line crosses a text, both show. Pictures and attached PDF pages stay under the linework. In a very large drawing whose fills and linework overlap and alternate more than 256 times, the first 256 keep their order and the rest draw their fills under the lines, so redrawing stays quick.
+
+A drawing opened from another program keeps the draw order that program saved (its sort-entities table, in DWG and DXF 2000 and later), for model space, each sheet and each block; the open report says so. A drawing saved by CadCraft carries its order as the order of its objects. An erase that is undone puts the object back where it was in the order, not in front of everything. <!-- ORS.4 -->
 
 ### TEXTTOFRONT
 
@@ -1350,3 +1463,43 @@ Older Vietnamese drawings hold their text as Western characters that only the fo
 {{cmd:LEGACYTEXT}} says how many texts it found in each encoding and asks `Convert … to Unicode?`. `Yes` rewrites every one (model, sheets, blocks, attribute values and definitions) and gives the text styles a Unicode font (Times New Roman, Arial or Courier New by the old font's kind), in one undo step. Formatting inside paragraph text is kept.
 
 When no text uses a known font (a style that lost its font name), it asks `Read selected texts as [Tcvn3/Vni/None]`: choose the encoding and select the texts. Text that is already Unicode is left alone. Dimension text overrides and multileader text are not converted.
+
+### CONIC
+
+Aliases: `CON`. Draws an exact conic arc (a piece of an ellipse, parabola or hyperbola) as one object. `Start point`, `End point`, then the `Apex`: the point where the tangents at the two ends meet. Last, `Point the curve passes through, or [Rho]`: click a point and the curve goes through it, or type `R` and a number from 0.001 to 0.999, or press {{key:Enter}} to keep the last rho (0.5 the first time). Rho is how far the middle of the curve sits from the middle of the line between start and end, as a share of the way to the apex: under 0.5 an ellipse piece (0.4142 with the apex at the corner of a square is a quarter circle), 0.5 a parabola, over 0.5 a hyperbola piece.
+
+The conic is a spline: degree 2, three control points and weights 1, w, 1 with w = rho / (1 − rho). DXF 2000 and DWG keep it as a real rational SPLINE, so other programs open it as a spline. {{ui:Properties}} shows its kind and rho; its grips move the start, the apex, the end and rho (the grip on the curve). Like every spline, offset, trim, extend, fillet, break and join do not work on it: {{cmd:EXPLODE}} it first. See [Splines and polylines](topic:splines).
+
+### TWEEN
+
+Aliases: `TW`. Makes curves in between two curves. `Select the first curve`, `Select the second curve` (a line, arc, circle, polyline or spline), then `Number of curves in between [Match/Refit]` (1 to 500). Match chooses how a point of one curve goes with a point of the other: by `Parameter` (the default: each curve is made to fit the other without changing its shape, and the curves in between are blended exactly; two circles give circles) or by `Length` (points at the same share of each curve's length are paired; the result is fitted within a tolerance). Refit fits each new curve again with fewer control points within a tolerance you give. If the two curves run opposite ways, the second is turned round so there is no twist. The new curves are splines on the first curve's layer; both curves stay.
+
+### TEXTPATH
+
+Aliases: `ARCTEXT`, `TEXTONPATH`. Sets text along a curve. `Select a line, arc, circle, polyline, spline or ellipse`, `Enter the text`, the text height (skipped when the current text style has a fixed height), then a preview and the options: Side (the letters stand above or below the curve), Offset (the gap between curve and text), Justify (Left, Center, Right, or Fit, which spreads the letters over the whole curve), SPacing (extra space between letters), Reverse (run the other way), and, on a closed curve, Point (where on the curve the text is justified; without it, the top). Press {{key:Enter}} to place it. On a circle the text starts out centered over the top, read from outside. On an open curve it reads left to right.
+
+Each letter is ordinary single-line text on the current layer in the current text style, and the letters are one group, so a click picks them all while group selection is on. DWG and DXF keep them as plain text, and they plot as they show. They do not follow the curve if you change it: erase them and run the command again. To change the wording, do the same. Right-to-left and Arabic-script text is refused because its letters join. At a sharp polyline corner letters can touch or overlap on the inner side.
+
+### PLINECONVERTMODE
+
+`Enter new value for PLINECONVERTMODE (0 Lines, 1 Arcs)`. How {{cmd:SPLINEDIT}} (convert to Polyline) and {{cmd:PEDIT}} turn a spline into a polyline. 0 (the usual) gives short line segments, as many per knot span as you type. 1 gives a polyline of arcs (bulge segments): you type a tolerance, the largest distance allowed between the curve and the polyline, and the arcs touch each other in tangent so the curve stays smooth. Arcs need far fewer segments for the same tolerance, which is what CNC, laser and router programs want. The setting lasts for the session; at the precision prompt you can also type `A` (Arcs), and at the tolerance prompt `L` (Lines).
+
+### PLINECONVERTTOL
+
+`Enter the tolerance for converting a spline to arcs (0 = from the spline's size)`. The largest distance between a spline and the polyline of arcs that replaces it when {{cmd:PLINECONVERTMODE}} is 1. 0 (the usual) means 0.01 % of the spline's size.
+
+### ETRANSMIT
+
+Aliases: `ARCHIVE`, `ETR`. Packs the open drawing and everything it uses into one zip, to send a job to a consultant or a print shop: the drawings it links (and the ones those link, as far as they go), its pictures, PDF underlays, the font files its text styles name, the plot style table file its sheets name, and a report text that lists every file. The paths inside the packed drawings are made relative, so the zip opens on another computer as it is; a path that already fits is left as written. Your drawing on disk is not changed: the pack is built from a copy saved the way {{cmd:SAVE}} would write it. A linked drawing that is loaded in CadCraft is saved inside the packed drawing.
+
+In CadCraft Studio the files are read from beside the drawing when the program is allowed to. In a browser, and for anything Studio is not allowed to read, the dialog lists the files under "Not found: pick them", with {{ui:Pick the files}} and {{ui:Pick a folder}}. A file with the same name is found anywhere in a folder you pick. Fonts that are not found are listed in the report only: they are read from the computer that opens the drawing. A DWG whose paths had to change is written again by CadCraft's DWG writer; the report says which files were.
+
+### GISIMPORT
+
+Aliases: `GIS`, `SHPIN`. Brings GIS data in. Choose a shapefile (the .shp and its .dbf, and the .prj and .shx if you have them, or a zip holding them) or a GeoJSON file. One dialog asks for: the coordinate system (use the file's numbers, or convert to a system you pick: needed for GeoJSON, which is in longitude and latitude), the scale (drawing units for one unit of the coordinates; it starts from the drawing's units), the layers (one layer for each file layer, or one for each value of a field, with a name prefix), and the attributes (extended data on each object, block attributes, both or none, and which fields).
+
+Points become points, lines become polylines (one for each part), and areas become closed polylines, outer rings and holes, ready for {{cmd:HATCH}}. Elevations are not kept: the drawing is 2D. Extended data is written under the application name CCGIS as `field=value` strings. Block attributes use a block named GIS_ and the layer's name with one invisible attribute for each field; points get the block as their symbol, lines and areas get it at their first point and centre. The whole import is one undo step. CivilCraft reads the same files with the same reader.
+
+### PREVIEWFILE
+
+Alias: `PVF`. Pick DWG or DXF files and see the preview picture saved in each, then open the one you want. Save puts a small picture of the view on screen into DWG files (all versions except 2007) and DXF 2000 and later files; turn that off in Settings, Files, "Preview picture in saved files". The History panel shows the picture of each version it keeps on this computer. Files from other programs show theirs too. Showing the pictures in the file manager (Windows Explorer, Finder) is not built yet.

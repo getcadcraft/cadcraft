@@ -2,7 +2,7 @@
 title: Šta je novo u 0.9 (ranije)
 summary: Šrafure koje prate svoju granicu, grupe slojeva, složeni spratovi, pametni 2D zidovi sa vratima i prozorima, stilovi teksta i uređivač formatiranog teksta, plutajuća komandna linija, hvatanje za mrežu, deset načina crtanja luka i panel Dokumenti.
 keywords: šta je novo 0.9, raniji izdanje, šta je novo, 0.9, beleške o izdanju, dnevnik promena, šrafura, šrafura koja prati granicu, hatchedit, datoteka šablona, pat, grupe slojeva, laygroup, spratovi, složeni spratovi, floorlayers, pametni zidovi, zid, vrata, prozor, alati za zidove, stil teksta, style, mtext, formatiran pasus, plutajuća komandna linija, komandna linija, gornja oblast, kompaktno, hvatanje za mrežu, grid snap, f9, luk, panel dokumenti, provera, čelični profili, draw.io, tajski tekst, dxf r12, šta je novo, promene, 0.8, 0.8.1, verzija, nove funkcije, automatsko dovršavanje, duh, tab, sketchfix, photosketch, autosheet, detalji, gridmove, autodim, oznake, redline, spajanje, git, fossil, access, crtanje bez vida, čitač ekrana, granice, uglovi, aunits, shx, dijagram, ole, istorija, poređenje, rečima, svojstva, stope i inči, rastezanje, jezici, ulazni uređaji, problemi, uživo, pomoćnici
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Ovo je šta se promenilo u CadCraft-u 0.9 u odnosu na 0.8.1. CadCraft je aplikacija za 2D i 3D crtanje paketa CadCraft Studio 0.9 i njegovih osam aplikacija. Verzija 0.9 završava crtanje plana, dodaje stilove teksta i pravi uređivač teksta, i daje više prostora na ekranu.

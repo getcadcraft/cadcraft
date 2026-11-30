@@ -7,11 +7,13 @@
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { sheetNumberOf } from './sheetnum.js';
+import { attachSheetTab } from './layout-tabs-ui.js';   // FX.606: right-click menu and drag to re-order
 
 export function mountCadTabs3d(ctx) {
   const { CS, ui, settings, doc, view, hideHint, print, submit, setCoords, sheetSetHere, closeMenus, applyCorner, busy, root } = ctx;
 
   // ---- model / layout tabs ----
+  const sheetCtx = { doc, print, root, applyCorner, renderTabs: () => renderTabs(), get engine() { return ctx.engine; } };
   function renderTabs() {
     const tab = (label, target, selected, title) => {
       const b = el('button', { type: 'button', role: 'tab', className: 'cc-tab', 'aria-selected': String(selected), tabIndex: selected ? 0 : -1, title }, label);
@@ -26,6 +28,7 @@ export function mountCadTabs3d(ctx) {
         renderTabs();
       });
       b.addEventListener('dblclick', () => { if (target && target !== '3d') setTimeout(() => ui.props.querySelector('#cc-sheet-name')?.focus(), 0); });
+      if (target && target !== '3d') attachSheetTab(sheetCtx, b, target);
       return b;
     };
     const lay = doc.layout || view.enteredViewport()?.lay || null, in3d = !!ctx.host.ws3d?.active && !lay;   // a viewport entered: its sheet's tab (VP.4)
@@ -46,7 +49,19 @@ export function mountCadTabs3d(ctx) {
         .finally(() => busy(null));
     }
     let ws;
-    try { ws = await CS.ws3dLoad; } catch (err) { console.error(err); CS.ws3dLoad = null; print(t('app.3d.load_failed', { why: err.message })); return null; }
+    try { ws = await CS.ws3dLoad; } catch (err) {
+      CS.ws3dLoad = null;
+      // 2026-11-29 (DOME.36, FX.536 for BimCraft): WebGL turned off or blocked: three.js's raw line is not for the person. Plain message and the link to the help topic.
+      if (/WebGL/i.test(String((err && err.message) || err))) {
+        console.warn(err);
+        print(t('view3d.nowebgl'));
+        const a = el('a', { href: '/tutorials/cadcraft/3d-view-will-not-start', target: '_blank', rel: 'noopener', dataset: { statusHelp: '3d-view-will-not-start' } }, t('view3d.nowebgl.help'));
+        a.addEventListener('click', (ev) => { const h = window.cadcraftHelp; if (h && typeof h.open === 'function') { ev.preventDefault(); h.open('3d-view-will-not-start'); } });
+        ui.history.lastElementChild?.append(' ', a);
+        return null;
+      }
+      console.error(err); print(t('app.3d.load_failed', { why: err.message })); return null;
+    }
     ctx.host.ws3d = ws;
     ws.show();
     applyCorner();

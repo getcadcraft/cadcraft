@@ -11,6 +11,8 @@
  *   radius    c = centre, p1 on the curve, loc = where the text goes
  *   diameter  c = centre, p1 on the curve, loc = where the text goes
  *   ordinate, arc, jogged — and the extras jogf / brk / insp: see dimkinds.js (1.0 ORS.6)
+ * `tp` (optional, every kind) is where its text was put by hand (the text grip, sg-1999): the middle of the text; without it
+ * the text sits where the kind and the style put it. DIMEDIT / DIMTEDIT Home take it away.
  * `text` is '' for the measured value, or an override where '<>' stands for the value.
  * `st` is the dimension style it was drawn with (see DIM_DEFAULTS; sizes × st.scale).
  * `block` names a block holding the geometry another program drew for an imported dimension;
@@ -103,6 +105,7 @@ function build(e) {
 export function dimRawParts(e) {
   const st = style(e), S = st.scale || 1;
   const txt = st.txt * S, asz = st.asz * S, exe = st.exe * S, exo = st.exo * S, gap = st.gap * S;
+  const fxl = st.fxlon ? Math.max(0, Number(st.fxl) || 0) * S : null;   // ORS2.15: DIMFXLON / DIMFXL, null = the offset rule
   const out = [];
   // each part carries its `role` (dimstyle.js styleDimParts): ext1 ext2, dim / dim1 dim2, arrow1 arrow2 (+ tip, ang), text
   const line = (a, b, role) => { if (dist(a, b) > 1e-12) out.push({ type: 'line', layer: '0', color: 0, x1: a.x, y1: a.y, x2: b.x, y2: b.y, ...(role ? { role } : {}) }); };
@@ -114,6 +117,7 @@ export function dimRawParts(e) {
   const text = (p, rot, ha, va, s) => out.push({ type: 'text', layer: '0', color: 0, x: p.x, y: p.y, h: txt, rot: normAngle(rot), s, ha, va, wf: 1, role: 'text', measure: dimMeasure(e) });
   const s = dimText(e);
   const tw = advance(s) / 1000 * txt * FONT_EM;
+  const moved = hasTextPoint(e);   // text put by hand: the lines and arcs stay whole, the text goes to e.tp (below)
 
   switch (e.kind) {
     case 'linear': case 'aligned': {
@@ -123,7 +127,8 @@ export function dimRawParts(e) {
         const L = dist(p, q);
         if (L < 1e-12) continue;
         const a = angleOf(p, q);
-        if (exo < L + exe) line(polar(p, a, Math.min(exo, L)), polar(q, a, exe), role);
+        if (fxl !== null) line(polar(q, a + Math.PI, Math.min(fxl, L)), polar(q, a, exe), role);   // ORS2.15: fixed length from the dimension line
+        else if (exo < L + exe) line(polar(p, a, Math.min(exo, L)), polar(q, a, exe), role);
       }
       const len = dist(q1, q2);
       const inside = len >= 2 * asz + 1e-12;
@@ -133,7 +138,7 @@ export function dimRawParts(e) {
       // DIMJUST 1 / 2 (st.just): the text beside the first / second extension line instead of centred
       const off = Math.min(len / 2, 2 * asz + tw / 2 + gap);
       const tm = st.just === 1 && len > 1e-12 ? polar(q1, a12, off) : st.just === 2 && len > 1e-12 ? polar(q2, a12 + Math.PI, off) : mid;
-      const fitsInLine = st.tad === 0 && len > tw + 2 * gap + (inside ? 2 * asz : 0);
+      const fitsInLine = !moved && st.tad === 0 && len > tw + 2 * gap + (inside ? 2 * asz : 0);
       if (inside) {
         if (fitsInLine) { line(q1, polar(tm, a12 + Math.PI, tw / 2 + gap), 'dim1'); line(polar(tm, a12, tw / 2 + gap), q2, 'dim2'); }
         else line(q1, q2, 'dim');
@@ -156,7 +161,7 @@ export function dimRawParts(e) {
       // meets the leg itself there is none, as in AutoCAD (Imtaar 2026-11-21: a line was drawn back along each measured edge).
       for (const [ang, P, role] of [[a0, nearestOnRay(e, a0), 'ext1'], [a1, nearestOnRay(e, a1), 'ext2']]) {
         const dP = dist(e.c, P);
-        if (R > dP + exo + 1e-9) line(polar(e.c, ang, dP + exo), polar(e.c, ang, R + exe), role);
+        if (R > dP + exo + 1e-9) line(polar(e.c, ang, fxl !== null ? R - Math.min(fxl, R - dP) : dP + exo), polar(e.c, ang, R + exe), role);   // ORS2.15 fixed length
       }
       const len = R * sweep, inside = len >= 2 * asz;
       const m = a0 + sweep / 2, ta = readable(m - Math.PI / 2);
@@ -166,7 +171,7 @@ export function dimRawParts(e) {
       const atxt = st.atxt | 0;
       const tdir = st.tih ? 0 : ta, tang = m + Math.PI / 2;
       const half = Math.abs(Math.cos(tdir - tang)) * tw / 2 + Math.abs(Math.sin(tdir - tang)) * txt / 2 + gap;
-      const onArc = atxt === 0 && inside && len >= 2 * half + 2 * asz && half < R;
+      const onArc = !moved && atxt === 0 && inside && len >= 2 * half + 2 * asz && half < R;
       if (onArc) { const h = half / R; arc(a0, m - h, 'dim1'); arc(m + h, a1, 'dim2'); }
       else arc(a0, a1, 'dim');
       const start = polar(e.c, a0, R), end = polar(e.c, a1, R);
@@ -208,9 +213,19 @@ export function dimRawParts(e) {
       }
       break;
     }
-    default: buildMore(e, { out, line, arrow, text, s, tw, txt, asz, exe, exo, gap, angularSweep, readable }); break;   // ORS.6
+    default: buildMore(e, { out, line, arrow, text, s, tw, txt, asz, exe, exo, gap, fxl, angularSweep, readable }); break;   // ORS.6
+  }
+  if (moved) {
+    // the text grip (sg-1999): the text, centred on the point it was put at; its angle stays the one the kind gave it
+    const tx = out.find((p) => p.type === 'text');
+    if (tx) { tx.x = e.tp.x; tx.y = e.tp.y; tx.ha = 'center'; tx.va = 'middle'; }
   }
   return out;
+}
+
+/** Was this dimension's text put somewhere by hand (a finite `tp`)? */
+export function hasTextPoint(e) {
+  return !!(e && e.tp && Number.isFinite(e.tp.x) && Number.isFinite(e.tp.y));
 }
 
 /**

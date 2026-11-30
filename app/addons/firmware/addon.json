@@ -1,0 +1,33 @@
+{
+  "id": "firmware",
+  "name": "Firmware",
+  "version": "0.12.0",
+  "apps": [
+    "cadcraft"
+  ],
+  "api": "1.4",
+  "license": "Apache-2.0",
+  "imports": {
+    "node": [
+      "child_process",
+      "fs",
+      "path"
+    ]
+  },
+  "licenseNote": "The add-on's own code is Apache-2.0, like the core. In CadCraft Studio it can start programs that are already on your computer (make, CMake, your C compiler, git, your flashing program) as separate programs; it never contains, links or downloads them, and no kernel code comes with the project starts.",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage",
+    "problems",
+    "engine.run",
+    "library.data"
+  ],
+  "description": "Firmware projects: C checked against a subset of MISRA C:2012 (by number, in our words), a proof of no run-time errors for a part of C, C++ and Rust checks, complexity and call graph, memory map, build problems, project starts, a debugger, safety-record pages and Linux build recipes. Building and flashing use your own programs through Studio. An aid, not a compliance claim.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "A checking aid, not a compliance tool: we do not hold the MISRA C:2012 document, so rule numbers and topics are matched from public summaries and are not checked against the standard itself; each check is a narrow reading that misses cases. Run by us on our server: make, gcc, clang, git and the GNU linker's map file. Not run by us: CMake, Ninja, GCC for Arm, every flashing program, any real board, and the real FreeRTOS and Zephyr kernels."
+}

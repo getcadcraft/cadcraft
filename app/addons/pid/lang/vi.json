@@ -556,5 +556,22 @@
   "co.bad.out": "Mỗi dòng mới cần một tên mới: bắt đầu bằng chữ cái, dài tối đa 24 ký tự, chưa có trong mô hình.",
   "co.bad.ports": "Nhập một tên cổng cho mỗi dòng.",
   "co.bad.param": "Nhập tham số theo dạng Tên=giá trị, ngăn cách bằng dấu chấm phẩy.",
-  "co.added": "Đã thêm thiết bị {id} ({prog}) vào mô hình quy trình: vào {ins}, ra {outs}."
+  "co.added": "Đã thêm thiết bị {id} ({prog}) vào mô hình quy trình: vào {ins}, ra {outs}.",
+  "live.h.trend": "Xu hướng",
+  "live.trend.tag": "Thẻ",
+  "live.trend.save": "Lưu xu hướng (CSV)",
+  "live.trend.none": "Chưa có gì để vẽ. Hiển thị số đọc hoặc đọc các thiết bị: mỗi lần đọc sẽ thêm vào xu hướng.",
+  "live.trend.caption": "{label}: {n} giá trị, từ {min} đến {max} {unit}.",
+  "live.trend.gap": "Đứt nét trên đường: chất lượng xấu, hoặc không có giá trị trong hơn {s} s.",
+  "live.act.fill": "Điền bản đồ từ bản vẽ",
+  "live.fill.done": "Đã thêm {n} thẻ từ bản vẽ vào bản đồ. Gán cho mỗi thẻ một thiết bị và một địa chỉ.",
+  "live.fill.none": "Mọi thẻ trên bản vẽ đã có trong bản đồ.",
+  "live.poll.label": "Tiếp tục đọc mỗi",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Đang đọc thiết bị mỗi {s} s. Bỏ chọn để dừng.",
+  "live.poll.off": "Đã dừng đọc.",
+  "live.act.history": "Tải lịch sử (OPC UA)",
+  "live.hist.hours": "giờ trước",
+  "live.hist.done": "Đã tải {n} giá trị trước đó từ máy chủ.",
+  "live.hist.none": "Tải lịch sử cần kết nối OPC UA của CadCraft Studio: trang trình duyệt không thể kết nối tới máy chủ nhà máy."
 }

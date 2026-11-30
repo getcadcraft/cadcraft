@@ -2,7 +2,7 @@
 title: Novità della 0.9 (precedente)
 summary: Tratteggi che seguono il loro contorno, gruppi di layer, piani sovrapposti, muri intelligenti 2D con porte e finestre, stili di testo e un editor di testo formattato, una riga di comando mobile, aggancio alla griglia, dieci modi per disegnare un arco e il pannello Documenti.
 keywords: novità 0.9, versione precedente, novità, 0.9, note di rilascio, registro modifiche, tratteggio, tratteggio associativo, hatchedit, file pat, file di motivo, gruppi di layer, laygroup, piani, piani sovrapposti, floorlayers, muri intelligenti, muro, porta, finestra, strumenti muro, stile di testo, stile, editor mtext, testo a paragrafo, formattazione, riga di comando mobile, riga di comando, area superiore, compatta, aggancio alla griglia, f9, arco, pannello documenti, check out, misure acciaio UK, draw.io, testo thai, dxf r12, cosa c'è di nuovo, cronologia, 0.8, 0.8.1, versione, nuove funzioni, completamento automatico, fantasma, scheda, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, disegno senza vista, lettore di schermo, limits, azimut, aunits, shx, diagram, ole, cronologia, confronta, a parole, proprietà, piedi e pollici, stira, lingue, dispositivi di input, problemi, live, assistenti
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Questo è ciò che è cambiato in CadCraft 0.9, rispetto alla 0.8.1. CadCraft è l'app di disegno 2D e 3D di CadCraft Studio 0.9 e delle sue otto app. La 0.9 completa il disegno in pianta, aggiunge stili di testo e un vero editor di testo, e dà più spazio sullo schermo.

@@ -556,5 +556,22 @@
   "co.bad.out": "Har bir yangi oqim uchun yangi nom kerak: harf bilan boshlanishi, 24 belgigacha boʻlishi va modelda hali boʻlmasligi kerak.",
   "co.bad.ports": "Har bir oqim uchun bitta port nomini kiriting.",
   "co.bad.param": "Parametrlarni Name=value koʻrinishida, nuqtali vergul bilan ajratib yozing.",
-  "co.added": "{id} ({prog}) bloki jarayon modeliga qoʻshildi: kirish {ins}, chiqish {outs}."
+  "co.added": "{id} ({prog}) bloki jarayon modeliga qoʻshildi: kirish {ins}, chiqish {outs}.",
+  "live.h.trend": "Trend",
+  "live.trend.tag": "Teg",
+  "live.trend.save": "Trendni saqlash (CSV)",
+  "live.trend.none": "Hali chizadigan narsa yoʻq. Koʻrsatkichlarni koʻrsating yoki qurilmalarni oʻqing: har bir oʻqish trendga qoʻshiladi.",
+  "live.trend.caption": "{label}: {n} ta qiymat, {min} dan {max} {unit} gacha.",
+  "live.trend.gap": "Chiziqdagi uzilishlar: sifati yomon yoki {s} s dan ortiq qiymat yoʻq.",
+  "live.act.fill": "Xaritani chizmadan toʻldirish",
+  "live.fill.done": "Chizmadagi {n} ta teg xaritaga qoʻshildi. Har biriga qurilma va manzil bering.",
+  "live.fill.none": "Chizmadagi barcha teglar allaqachon xaritada.",
+  "live.poll.label": "Har",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Qurilmalar har {s} s oraligʻida oʻqilmoqda. Toʻxtatish uchun belgini olib tashlang.",
+  "live.poll.off": "Oʻqish toʻxtatildi.",
+  "live.act.history": "Tarixni yuklash (OPC UA)",
+  "live.hist.hours": "soat oldin",
+  "live.hist.done": "Serverdan {n} ta oldingi qiymat yuklandi.",
+  "live.hist.none": "Tarixni yuklash uchun CadCraft Studioʼning OPC UA ulanishi kerak: brauzer sahifasi zavod serveriga ulana olmaydi."
 }

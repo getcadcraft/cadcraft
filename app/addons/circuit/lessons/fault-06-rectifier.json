@@ -1,0 +1,271 @@
+{
+ "format": "cadcraft-fault-exercise",
+ "version": 1,
+ "id": "f-rect",
+ "title": "A power supply with the wrong output",
+ "story": "A 5 V peak, 100 Hz source feeds a diode, then a 1k load with a 47u smoothing capacitor. It should give a fairly steady voltage of about 4 V with a little ripple. It does not. Run a Transient of 80 ms with a scope on out and read the highest, lowest and average voltage over the last 40 ms, then name the part and the kind of fault.",
+ "vars": {
+  "Vp": "5",
+  "f": "100",
+  "R": "1k",
+  "C": "47u",
+  "Cbad": "10u"
+ },
+ "circuit": {
+  "parts": [
+   {
+    "id": "V1",
+    "type": "VAC",
+    "at": [
+     80,
+     160
+    ],
+    "values": {
+     "off": "0",
+     "amp": "$Vp",
+     "freq": "$f"
+    }
+   },
+   {
+    "id": "D1",
+    "type": "D",
+    "at": [
+     200,
+     120
+    ]
+   },
+   {
+    "id": "R1",
+    "type": "R",
+    "at": [
+     360,
+     160
+    ],
+    "rot": 1,
+    "values": {
+     "value": "$R"
+    }
+   },
+   {
+    "id": "C1",
+    "type": "C",
+    "at": [
+     480,
+     160
+    ],
+    "rot": 1,
+    "values": {
+     "value": "$C"
+    }
+   },
+   {
+    "id": "XS1",
+    "type": "SCOPE",
+    "at": [
+     600,
+     120
+    ]
+   },
+   {
+    "id": "G1",
+    "type": "GND",
+    "at": [
+     80,
+     240
+    ]
+   },
+   {
+    "id": "G2",
+    "type": "GND",
+    "at": [
+     360,
+     240
+    ]
+   },
+   {
+    "id": "G3",
+    "type": "GND",
+    "at": [
+     480,
+     240
+    ]
+   }
+  ],
+  "wires": [
+   [
+    "V1.p",
+    "D1.a"
+   ],
+   [
+    "D1.k",
+    "R1.a"
+   ],
+   [
+    "R1.a",
+    "C1.a"
+   ],
+   [
+    "C1.a",
+    "XS1.in"
+   ],
+   [
+    "R1.b",
+    "G2.g"
+   ],
+   [
+    "C1.b",
+    "G3.g"
+   ],
+   [
+    "V1.n",
+    "G1.g"
+   ]
+  ],
+  "names": {
+   "D1.k": "out"
+  }
+ },
+ "kinds": [
+  "open",
+  "short",
+  "value"
+ ],
+ "probes": [
+  {
+   "measure": "max(v(out), 40m)",
+   "run": {
+    "tstop": "80m",
+    "tstep": "100u"
+   },
+   "label": "Highest voltage over the last 40 ms"
+  },
+  {
+   "measure": "min(v(out), 40m)",
+   "run": {
+    "tstop": "80m",
+    "tstep": "100u"
+   },
+   "label": "Lowest voltage over the last 40 ms"
+  },
+  {
+   "measure": "avg(v(out), 40m)",
+   "run": {
+    "tstop": "80m",
+    "tstep": "100u"
+   },
+   "label": "Average voltage over the last 40 ms"
+  }
+ ],
+ "faults": [
+  {
+   "part": "D1",
+   "kind": "open",
+   "why": "The diode is open: nothing reaches the load, so the output stays at zero.",
+   "reads": [
+    {
+     "measure": "max(v(out), 40m)",
+     "run": {
+      "tstop": "80m",
+      "tstep": "100u"
+     },
+     "expect": "0",
+     "tol": {
+      "abs": 0.01
+     }
+    }
+   ]
+  },
+  {
+   "part": "D1",
+   "kind": "short",
+   "why": "The diode is shorted: the load sees the alternating source itself, swinging up to +5 V and down to -5 V, with an average of about zero.",
+   "reads": [
+    {
+     "measure": "max(v(out), 40m)",
+     "run": {
+      "tstop": "80m",
+      "tstep": "100u"
+     },
+     "expect": "Vp",
+     "tol": {
+      "rel": 0.03
+     }
+    },
+    {
+     "measure": "min(v(out), 40m)",
+     "run": {
+      "tstop": "80m",
+      "tstep": "100u"
+     },
+     "expect": "-Vp",
+     "tol": {
+      "rel": 0.03
+     }
+    }
+   ]
+  },
+  {
+   "part": "C1",
+   "kind": "open",
+   "why": "The capacitor is open: nothing smooths the pulses, so the output falls to zero between peaks.",
+   "reads": [
+    {
+     "measure": "min(v(out), 40m)",
+     "run": {
+      "tstop": "80m",
+      "tstep": "100u"
+     },
+     "expect": "0",
+     "tol": {
+      "abs": 0.01
+     }
+    },
+    {
+     "measure": "max(v(out), 40m)",
+     "run": {
+      "tstop": "80m",
+      "tstep": "100u"
+     },
+     "expect": "Vp-diode_drop(Vp,R,1e-14,1)",
+     "tol": {
+      "abs": 0.06
+     }
+    }
+   ]
+  },
+  {
+   "part": "C1",
+   "kind": "value",
+   "value": "$Cbad",
+   "why": "The capacitor has the wrong value (10u instead of 47u): it holds the voltage up for much less of each cycle, so the ripple is large.",
+   "reads": [
+    {
+     "measure": "min(v(out), 40m)",
+     "run": {
+      "tstop": "80m",
+      "tstep": "100u"
+     },
+     "expect": "(Vp-diode_drop(Vp,R,1e-14,1))*exp(-(1/f)/(R*Cbad))",
+     "tol": {
+      "abs": 0.5
+     }
+    }
+   ]
+  },
+  {
+   "part": "R1",
+   "kind": "open",
+   "why": "The load is open: with nothing to draw current, the capacitor charges to the peak and stays there, so the output is steady and higher than normal.",
+   "reads": [
+    {
+     "measure": "min(v(out), 40m)",
+     "run": {
+      "tstop": "80m",
+      "tstep": "100u"
+     },
+     "above": "(Vp-diode_drop(Vp,R,1e-14,1))"
+    }
+   ]
+  }
+ ]
+}

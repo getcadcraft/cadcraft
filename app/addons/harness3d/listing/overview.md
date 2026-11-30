@@ -1,0 +1,5 @@
+The Harness in 3-D add-on routes wires and bundles of wires through an assembly in three dimensions. The assembly is read from the open part in PartCraft or from an OBJ or STL file (its bodies become boxes, or the grid cells of a size you choose), connectors are given a position, and every wire between two connectors is routed on the shortest path that keeps its bundle's radius and a clearance away from the model, with the bends checked against a minimum bend radius. The length of each wire (routed length, slack, the allowance at each end and a service loop) goes back to the wire list: in CadCraft into the Harness add-on's wire list as fixed lengths, elsewhere as a file or a CSV.
+
+It also holds a vehicle or machine electrical system with options and variants: every component and wire carries a condition over the options, each variant is a choice for each option, and each variant is resolved and checked for wires left hanging, fuses over their rating and a supply that is too small, with the copper mass, wire length, weight and a table of which variant has what.
+
+It runs in CadCraft, PartCraft and ModelCraft. It is a planning aid, not a manufacturing drawing.

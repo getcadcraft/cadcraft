@@ -1,0 +1,109 @@
+{
+ "cases": [
+  {
+   "id": "bus-pack",
+   "name": "Signal packing bit for bit, both byte orders",
+   "result": "Hand-worked frames of 12 34 56 78 9A BC DE F0: little-endian 0|16 reads 0x3412, 4|12 reads 0x341 and 12|8 across a byte reads 0x63; big-endian 7|16 reads 0x1234, 3|12 reads 0x234 and 11|8 reads 0x45; a signed 12-bit 0x800 is -2048 and 0xFFF is -1; 833 times 0.1 minus 40 is 43.3; -12.5 encodes to E7 0F and decodes back; a too-large value is clipped and flagged; a float 1.5 is 00 00 C0 3F (bin/test-bus.mjs)"
+  },
+  {
+   "id": "bus-dbc",
+   "name": "Database read, write and round trip",
+   "result": "The sample database reads without problems; a 29-bit id and a CAN FD message are recognized; attributes, value texts and comments are kept; written out and read back it is identical (bin/test-bus.mjs)"
+  },
+  {
+   "id": "bus-fd",
+   "name": "CAN FD messages and lengths",
+   "result": "A message longer than eight bytes, or whose frame-format attribute names an FD format, is CAN FD; a 29-bit id is told from an 11-bit id of the same number; the data length codes above 8 are checked against the table of lengths (bin/test-bus.mjs)"
+  },
+  {
+   "id": "bus-log",
+   "name": "Log forms read and written",
+   "result": "The candump log (4 frames, 1 bad line skipped and counted, a 29-bit CAN FD frame with its flags and a remote frame), the candump screen form, and the ASCII log (including a CAN FD line with a symbolic name, and decimal base) are read; the ASCII log and the candump log give the same frames; the simulated frames go through the writer and reader and come back the same (bin/test-bus.mjs)"
+  },
+  {
+   "id": "bus-plot",
+   "name": "Signals decoded from a log, multiplexed signals",
+   "result": "A speed raw value 0x2720 decodes to 100.16; a multiplexed message gives the cell voltage for index 0 and the cell temperature for index 1 and never both; frames are counted per id (bin/test-bus.mjs)"
+  },
+  {
+   "id": "bus-sim",
+   "name": "Simulated bus is deterministic",
+   "result": "One second of two simulated nodes gives 50 + 20 + 5 frames and none from the node under test, in time order; a 4-bit counter wraps 14, 15, 0, 1; the multiplexer walks its values; the same setup gives the same frames (bin/test-bus.mjs)"
+  },
+  {
+   "id": "bus-check",
+   "name": "Checksums against the public catalogue",
+   "result": "CRC-8 SAE J1850 gives 0x4B and CRC-8 with polynomial 0x2F gives 0xDF for the nine ASCII digits 123456789, plain CRC-8 gives 0xF4 and the reflected 0x31 form 0xA1, the catalogue's check values; XOR and sum checksums match hand sums; a clean log passes and a dropped frame and a flipped bit are found as one jump and one wrong checksum (bin/test-bus.mjs)"
+  },
+  {
+   "id": "bus-diag",
+   "name": "Diagnostic transport and services (not checked against the standards)",
+   "result": "A 3-byte message is a padded single frame; 20 bytes are a first frame 10 14 and two consecutive frames; the sequence number wraps from 15 to 0; above 4095 bytes the first frame carries a 32-bit length; flow control 30 08 14 and its separation times are read; block size 2 asks for flow control after every second frame; frames reassemble to the message and a wrong sequence number is reported; requests and answers are built and decoded by hand, including negative answers, trouble codes and a 17-character number over three frames. Proves the code does what its source comment says, not that it matches the standard (bin/test-bus.mjs)"
+  },
+  {
+   "id": "bus-xcp",
+   "name": "XCP commands and answers (not checked against the standard)",
+   "result": "A command before connect is a sequence error; the connect answer is decoded (byte order, packet sizes); short upload reads 4 bytes; set address, download and upload carry on from the address; an address outside the memory gives error 0x24; a slave with the other byte order is read correctly. Proves the code does what its source comment says, not that it matches the standard (bin/test-bus.mjs)"
+  },
+  {
+   "id": "bus-ocpp",
+   "name": "Charging-point messages",
+   "result": "Tables for 10 messages in 1.6 and 9 in 2.0.1; the example call of the public JSON specification passes; a missing required field, a text too long, a wrong type, an unknown field, a whole number and a date-time are each reported; a status valid only in 2.0.1 is refused in 1.6; broken frames, a result nobody asked for and error codes of the wrong version are reported; sessions run to a stop in both versions, energy follows 7.4 kW, and an unknown tag is answered Invalid (bin/test-bus.mjs)"
+  },
+  {
+   "id": "bus-tele",
+   "name": "Telecontrol frames (not checked against the standards)",
+   "result": "The DNP3 checksum of the nine ASCII digits 123456789 is 0xEA82, the public catalogue's check value; the widely printed reset-link frame ends in E9 21; 26 DNP3 object types and 15 IEC 104 types are built and decoded back to the values put in, including a response over three checksum blocks; one flipped bit fails the checksum; a wrong start byte, a cut-off frame and a type not decoded are said plainly (bin/test-bus.mjs)"
+  },
+  {
+   "id": "bus-iface",
+   "name": "Real interface path, against a stand-in program only",
+   "result": "The Studio run package and the run script were run against a stand-in candump program on the same computer and returned its log; an interface name with anything odd in it is refused, a missing candump is said plainly and a web page with no Studio gets Studio only; no real bus interface was tried (bin/test-bus.mjs)"
+  },
+  {
+   "id": "bus-cad",
+   "name": "Plot drawn into the open CadCraft drawing",
+   "result": "Checked in a real browser against the lab build: the plot is drawn on BUS-PLOT layers, Undo takes it back, remove clears it (tools/buslab/browser.mjs)"
+  },
+  {
+   "id": "bus-eth",
+   "name": "Capture files and the packet layers",
+   "result": "The Internet checksum of the public worked example (00 01 f2 03 f4 f5 f6 f7 gives 220d) and of the textbook IPv4 header (b861); classic pcap (microsecond, nanosecond, both byte orders), pcapng and SocketCAN files written and read back with the same packets and stamps; a cut file keeps its whole records; VLAN, IPv4, UDP and TCP read from hand-built frames; a damaged header fails its checksum; TCP segments are joined, a repeat dropped and a gap counted (bin/test-bus2.mjs)"
+  },
+  {
+   "id": "bus-someip",
+   "name": "SOME/IP and diagnostics over IP, hand-worked bytes (not checked against the standards)",
+   "result": "A request is 12 34 00 01 00 00 00 0A 01 00 00 02 01 01 00 00 AA BB with the length field 8 plus 2; a service discovery offer has a 16-byte entry and a 12-byte option and decodes back to service, instance, lifetime, address and port; a subscribe entry carries its event group and counter; a lifetime of 0 reads as a stop; routing activation, diagnostic messages with a UDS request inside, vehicle announcement and acknowledges are built and read back; a wrong inverse byte is not a header (bin/test-bus2.mjs)"
+  },
+  {
+   "id": "bus-rtframes",
+   "name": "EtherCAT and PROFINET frames, hand-worked (not checked against the standards)",
+   "result": "One logical read-write datagram is 10 10 0C 05 00 00 01 00 04 00 00 00 01 02 03 04 03 00 and reads back with its working counter; two datagrams carry the follow-on flag on the first only; a PROFINET cyclic frame carries its cycle counter and status bits at the end after padded data (bin/test-bus2.mjs)"
+  },
+  {
+   "id": "bus-v2g",
+   "name": "Charging transfer header and XML text (not checked against the standard)",
+   "result": "The discovery request is 01 FE 90 00 00 00 00 02 10 00; a discovery response gives address, port, security and transport; an EXI payload that no schema reads to the end is shown as bytes and never claimed decoded; XML messages give the message name, request or response, session and response code, and broken XML is reported, not thrown (bin/test-bus2.mjs)"
+  },
+  {
+   "id": "bus-exi",
+   "name": "EXI decoder and encoder for ISO 15118 (hand-worked bytes and round trips; not run on a real capture)",
+   "result": "The supportedAppProtocol response by hand is 80 40 00 40 and the request begins 80 00 DB AB 93 71 D3 … as in public OpenV2G material (urn:din:70121:2012:MsgDef, version 2.0, schema 1, priority 1); an ISO 15118-2 message starts 80 98 and a SessionID of 41 42 43 44 45 46 47 48 gives 80 98 02 10 50 90; a tiny schema made for the test (negative integer, 300, repeated string as a table hit, enumeration, 3-bit offset, hexBinary, optional element) matches bits worked out by hand; every ISO 15118-2 body message and every message of the four ISO 15118-20 protocols encodes and decodes back to the same tree and the same bytes; a made-up capture of two sessions decodes all 26 messages; broken, truncated or out-of-range input is refused with the reason (bin/test-bus3.mjs)"
+  },
+  {
+   "id": "bus-checks",
+   "name": "Check suites find the planted faults",
+   "result": "On a made-up capture with a fault of each kind planted, the rules find exactly them: three 0.1 ms slips of a 1 ms cycle, one working counter of 2 instead of 3, one lost run of three cycles (counter says 16 ms, the clock 4 ms), one frame with data not valid, one session id jump from 2 to 5, one request never answered and one answered with an error, one offer repeated after its lifetime, one diagnostic message never acknowledged; the clean streams pass; a suggested suite finds the same faults; the text, CSV and JUnit reports are written (bin/test-bus2.mjs)"
+  },
+  {
+   "id": "bus-a2l",
+   "name": "Description file, measuring and calibrating (not checked against the specification)",
+   "result": "The sample file reads without problems; comments, doubled quotes and hex numbers are read; 16-bit values in both byte orders, a 64-bit value above 2 to the 53 kept exact, floats, bit masks; linear (0.25 times 4000 is 1000 rpm), plain-ratio, verbal-table and interpolated-table conversions in both directions, a quadratic ratio reported as not supported; values read through XCP (short upload, and blocks of seven bytes for arrays) and calibrated with the limits checked, written and read back; a write the stand-in refuses comes back with its reason (bin/test-bus2.mjs)"
+  },
+  {
+   "id": "bus-eth-cad",
+   "name": "Ethernet, checks and calibration in the lab build",
+   "result": "Checked in a real browser against the lab build: a made-up capture is read and listed, the check suite is suggested and run and finds the planted faults, a charging XML message is read, and a description file is opened, measured, polled and calibrated (tools/buslab/browser.mjs)"
+  }
+ ]
+}

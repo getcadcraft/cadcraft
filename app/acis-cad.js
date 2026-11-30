@@ -6,59 +6,118 @@
  * The model space's solids are kept on the Doc as they came — `doc.solids` [{ type, layer, color, acis: { format,
  * version, data } }] — never edited: the 3D tab draws them read-only (cc-acis, ./acis/, a byte-identical copy of
  * lib/acis by tools/acis/sync.mjs; loaded with the 3D tab), and saving as DWG writes each one back unchanged (cc-dwg
- * writes REGION / 3DSOLID / BODY). DXF R12 has no place for them: Save says so. Solids inside blocks are counted, not
- * shown yet.
+ * writes REGION / 3DSOLID / BODY). DXF R12 has no place for them: Save says so. Since sg-2323 (suggestion #2323) the plan
+ * view draws them too, read-only, as a wireframe seen from above (acis-plan.js; walk.js and view.js draw it). The same list
+ * also keeps SURFACE objects (planOnly: drawn in plan, not written back — as before, they were dropped) and polygon /
+ * polyface meshes ({ type: 'POLYLINE_MESH' | 'POLYLINE_PFACE', mesh } — written back to DWG). Solids and meshes inside
+ * BLOCKS are kept on the block (`block.solids`, same item shape) and drawn through every reference of it; DWG save writes
+ * them back into the block (not into dynamic blocks).
  *
- *   keptFromDwg(entities, colorOf) → kept list     dwg-import.js: the model space's entities (cc-dwg's model)
- *   keptFromDxf(pairs) → { kept, inBlocks }         dxf.js: every [code, value] pair of the file
+ *   keptFromDwg(entities, colorOf) → kept list     dwg-import.js: a space's entities (cc-dwg's model; model space or one block)
+ *   keptFromDxf(pairs) → { kept, blocks: Map(name → list), inBlocks }   dxf.js: every [code, value] pair of the file
  *   cleanSolids(list) → kept list                   doc.load (a file's data: untrusted)
- *   solidMeshes(doc, cc) → { list: [{ body, layer, color }], solids, faces, drawn, notDrawn: Map }   cached per doc.solids
- *   solidsForDwg(doc, color) → cc-dwg entities      dwg-save.js (color: its CadCraft colour → cc-dwg colour)
+ *   solidMeshes(doc, cc) → { list: [{ body, layer, color }], solids, faces, drawn, notDrawn: Map }   cached per doc.solids (the 3D tab: solids only)
+ *   solidsForDwg(doc, color) → cc-dwg entities      dwg-save.js (color: its CadCraft colour → cc-dwg colour); items → entities: itemsForDwg(list, color)
+ *   solidsSaved(doc) → number                        the solids and meshes a DXF cannot hold (for the Save note)
  */
 
 import { acisFromDxf, acisFromDxfDataStorage, bytesToB64 } from './acis/dxf.js';
+import { SURFACE_TYPES, MESH_TYPES } from './acis-plan.js';
 
 export const SOLID_TYPES = new Set(['3DSOLID', 'REGION', 'BODY']);
+const PLAN_TYPES = new Set([...SOLID_TYPES, ...SURFACE_TYPES, ...MESH_TYPES]);   // everything kept for the plan wireframe
+const MAX_MESH = 3000000;   // numbers in one mesh's vertices
 const MAX_SOLIDS = 20000;
 const MAX_DATA = 96 * 1024 * 1024;   // base64 of cc-acis' 64 MB
 
 const okColor = (c) => c === null || c === undefined || (Number.isInteger(c) && c >= 0 && c <= 256) || (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c));
 
-/** cc-dwg's model-space entities → the solids to keep (with their data; empty ones are left out) */
-export function keptFromDwg(entities, colorOf) {
+const fin = (n) => (Number.isFinite(n) ? n : 0);
+
+/** a cc-dwg POLYLINE_MESH / POLYLINE_PFACE entity → the mesh we keep (vertices flat), or null */
+function meshFromDwg(e) {
+  const v = e.vertices;
+  if (!Array.isArray(v) || v.length < 3 || v.length * 3 > MAX_MESH) return null;
+  const vertices = new Array(v.length * 3);
+  for (let i = 0; i < v.length; i++) { vertices[3 * i] = fin(v[i].x); vertices[3 * i + 1] = fin(v[i].y); vertices[3 * i + 2] = fin(v[i].z); }
+  if (e.type === 'POLYLINE_PFACE') {
+    const faces = (e.faces || []).map((f) => (f.indices || f).slice(0, 4).map((x) => x | 0));
+    return faces.length ? { vertices, faces } : null;
+  }
+  const m = e.m | 0, n = e.n | 0;
+  return m > 0 && n > 0 && m * n === v.length ? { vertices, m, n, flags: e.flags | 0, curveType: e.curveType | 0, mDensity: e.mDensity | 0, nDensity: e.nDensity | 0 } : null;
+}
+
+/** cc-dwg's entities of one space (model space, or a block) → the solids, surfaces and meshes to keep (with their data; empty ones are left out) */
+export function keptFromDwg(entities, colorOf, used = null) {   // `used` (a Set) gets each entity kept, so the importer does not draw or count it again
   const out = [];
   for (const e of entities || []) {
-    if (!SOLID_TYPES.has(e?.type) || !e.acis || !e.acis.data || out.length >= MAX_SOLIDS) continue;
-    const c = colorOf(e);
-    out.push({ type: e.type, layer: String(e.layer || '0'), color: okColor(c) ? c ?? null : null, acis: { format: e.acis.format === 'sab' ? 'sab' : 'sat', version: e.acis.version, data: String(e.acis.data) } });
+    if (out.length >= MAX_SOLIDS) break;
+    if (!PLAN_TYPES.has(e?.type)) continue;
+    const c = colorOf(e), base = { type: e.type, layer: String(e.layer || '0'), color: okColor(c) ? c ?? null : null };
+    if (MESH_TYPES.has(e.type)) { const mesh = meshFromDwg(e); if (mesh) { out.push({ ...base, mesh }); used?.add(e); } continue; }
+    if (!e.acis || !e.acis.data) continue;
+    out.push({ ...base, ...(SURFACE_TYPES.has(e.type) ? { planOnly: true } : {}), acis: { format: e.acis.format === 'sab' ? 'sab' : 'sat', version: e.acis.version, data: String(e.acis.data) } });
+    used?.add(e);
   }
   return out;
 }
 
 /**
- * A DXF's solids: the ENTITIES section's top-level 3DSOLID / REGION / BODY (not paper space), their data from their own
- * group 1/3 lines (DXF ≤ 2010) or the ACDSDATA section (2013+, by handle). Solids in BLOCKS are only counted.
+ * A DXF's solids, surfaces and meshes: the ENTITIES section's top-level ones (not paper space) → `kept`, those inside BLOCKS →
+ * `blocks` (Map block name → list; model / paper space blocks left out). Solid data from their own group 1/3 lines (DXF ≤ 2010)
+ * or the ACDSDATA section (2013+, by handle); a POLYLINE with flag 16 (M×N mesh) or 64 (polyface) from its VERTEX records.
+ * `inBlocks` = how many of them sit in blocks.
  */
 export function keptFromDxf(pairs) {
-  const kept = [];
-  let inBlocks = 0, sec = '', cur = null, ds = null;
+  const kept = [], blocks = new Map();
+  let inBlocks = 0, sec = '', cur = null, ds = null, blk = null, pl = null;
   const ents = [];
   for (let i = 0; i < pairs.length; i++) {
     const [c, v0] = pairs[i];
     const v = typeof v0 === 'string' ? v0.trim() : v0;
-    if (c === 0 && v === 'SECTION') { sec = String(pairs[i + 1]?.[1] || '').trim(); i++; cur = null; continue; }
-    if (c === 0 && v === 'ENDSEC') { sec = ''; cur = null; continue; }
+    if (c === 0 && v === 'SECTION') { sec = String(pairs[i + 1]?.[1] || '').trim(); i++; cur = null; pl = null; continue; }
+    if (c === 0 && v === 'ENDSEC') { sec = ''; cur = null; pl = null; continue; }
     if (sec === 'ACDSDATA') { (ds ||= []).push(pairs[i]); continue; }
-    if (sec === 'BLOCKS' && c === 0 && SOLID_TYPES.has(v)) inBlocks++;
-    if (sec !== 'ENTITIES') continue;
-    if (c === 0) { cur = SOLID_TYPES.has(v) ? { type: v, g: [] } : null; if (cur) ents.push(cur); continue; }
-    if (cur) cur.g.push(pairs[i]);
+    if (sec !== 'ENTITIES' && sec !== 'BLOCKS') continue;
+    if (c === 0) {
+      cur = null;
+      if (sec === 'BLOCKS' && v === 'BLOCK') { blk = { name: null }; cur = blk; continue; }
+      if (sec === 'BLOCKS' && v === 'ENDBLK') { blk = null; pl = null; continue; }
+      if (v === 'VERTEX' && pl) { cur = { type: 'VERTEX', g: [], pl }; pl.verts.push(cur); continue; }
+      if (v === 'SEQEND') { pl = null; continue; }
+      pl = null;
+      if (PLAN_TYPES.has(v) && !MESH_TYPES.has(v)) { cur = { type: v, g: [], block: sec === 'BLOCKS' ? blk : null }; ents.push(cur); }
+      else if (v === 'POLYLINE') { cur = pl = { type: 'POLYLINE', g: [], verts: [], block: sec === 'BLOCKS' ? blk : null }; ents.push(cur); }
+      continue;
+    }
+    if (cur === blk && blk && cur.name === null && c === 2) { blk.name = String(v0).trim(); continue; }
+    if (cur && cur.g) cur.g.push(pairs[i]);
   }
   let store = null;
+  const count = { n: 0 };
   for (const e of ents) {
-    if (kept.length >= MAX_SOLIDS) break;
-    const val = (code) => { const p = e.g.find(([c]) => c === code); return p ? String(p[1]).trim() : undefined; };
+    if (count.n >= MAX_SOLIDS) break;
+    const val = (code, g = e.g) => { const p = g.find(([c]) => c === code); return p ? String(p[1]).trim() : undefined; };
     if (val(67) === '1') continue;   // paper space
+    let home = kept;
+    if (e.block) {
+      const bn = e.block.name;
+      if (!bn || /^\*(model|paper)_space/i.test(bn)) continue;
+      home = blocks.get(bn); if (!home) blocks.set(bn, home = []);
+    }
+    const aci = val(62), tc = val(420);
+    const color0 = tc !== undefined && Number.isFinite(+tc) ? '#' + ((+tc) & 0xffffff).toString(16).padStart(6, '0') : aci === undefined ? null : +aci === 256 ? null : Math.abs(+aci) | 0;
+    const color = okColor(color0) ? color0 : null, layer = val(8) || '0';
+    if (e.type === 'POLYLINE') {
+      const fl = parseInt(val(70) ?? '0', 10) | 0;
+      if (!(fl & (16 | 64))) continue;
+      const mesh = meshFromDxf(e, fl, val);
+      if (!mesh) continue;
+      home.push({ type: fl & 64 ? 'POLYLINE_PFACE' : 'POLYLINE_MESH', layer, color, mesh });
+      count.n++; if (e.block) inBlocks++;
+      continue;
+    }
     let acis = acisFromDxf(e.g);
     if (!acis) {
       const h = (val(5) || '').toUpperCase().replace(/^0+(?=.)/, '');
@@ -67,36 +126,69 @@ export function keptFromDxf(pairs) {
       if (b) acis = { format: isSab(b) ? 'sab' : 'sat', data: isSab(b) ? bytesToB64(b) : latin1(b) };
     }
     if (!acis) continue;
-    const aci = val(62), tc = val(420);
-    const color = tc !== undefined && Number.isFinite(+tc) ? '#' + ((+tc) & 0xffffff).toString(16).padStart(6, '0') : aci === undefined ? null : +aci === 256 ? null : Math.abs(+aci) | 0;
-    kept.push({ type: e.type, layer: val(8) || '0', color: okColor(color) ? color : null, acis });
+    home.push({ type: e.type, layer, color, ...(SURFACE_TYPES.has(e.type) ? { planOnly: true } : {}), acis });
+    count.n++; if (e.block) inBlocks++;
   }
-  return { kept, inBlocks };
+  return { kept, blocks, inBlocks };
+}
+
+/** a DXF POLYLINE mesh (flags 16 / 64) and its VERTEX records → the mesh we keep, or null */
+function meshFromDxf(e, fl, val) {
+  const num = (g, c) => { const p = g.find(([k]) => k === c); const x = p ? parseFloat(p[1]) : 0; return Number.isFinite(x) ? x : 0; };
+  const vertices = [], faces = [];
+  for (const v of e.verts) {
+    const vf = parseInt(val(70, v.g) ?? '0', 10) | 0;
+    if (fl & 64) {
+      if ((vf & 192) === 192) vertices.push(num(v.g, 10), num(v.g, 20), num(v.g, 30));
+      else if (vf & 128) faces.push([71, 72, 73, 74].map((c) => parseInt(val(c, v.g) ?? '0', 10) | 0));
+    } else if (vf & 64) vertices.push(num(v.g, 10), num(v.g, 20), num(v.g, 30));
+  }
+  if (vertices.length < 9 || vertices.length > MAX_MESH) return null;
+  if (fl & 64) return faces.length ? { vertices, faces } : null;
+  const m = parseInt(val(71) ?? '0', 10) | 0, n = parseInt(val(72) ?? '0', 10) | 0;
+  return m > 0 && n > 0 && m * n === vertices.length / 3 ? { vertices, m, n, flags: fl, curveType: parseInt(val(75) ?? '0', 10) | 0, mDensity: parseInt(val(73) ?? '0', 10) | 0, nDensity: parseInt(val(74) ?? '0', 10) | 0 } : null;
 }
 const isSab = (b) => { const h = latin1(b.subarray(0, 15)); return h === 'ACIS BinaryFile' || h === 'ASM BinaryFile4'; };
 function latin1(b) { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return s; }
 
-/** a file's kept solids, checked (types, layer names, colours, data sizes) */
+/** a mesh from a file (untrusted) → the checked mesh, or null */
+function cleanMesh(type, m) {
+  if (!m || !Array.isArray(m.vertices) || m.vertices.length < 9 || m.vertices.length > MAX_MESH || m.vertices.length % 3 || !m.vertices.every(Number.isFinite)) return null;
+  if (type === 'POLYLINE_PFACE') {
+    if (!Array.isArray(m.faces) || !m.faces.length || m.faces.length > MAX_MESH) return null;
+    const faces = m.faces.filter((f) => Array.isArray(f) && f.length <= 4 && f.every((x) => Number.isInteger(x))).map((f) => f.slice());
+    return faces.length ? { vertices: m.vertices.slice(), faces } : null;
+  }
+  const mm = m.m | 0, nn = m.n | 0;
+  if (!(mm > 0 && nn > 0) || mm * nn !== m.vertices.length / 3) return null;
+  return { vertices: m.vertices.slice(), m: mm, n: nn, flags: m.flags | 0, curveType: m.curveType | 0, mDensity: m.mDensity | 0, nDensity: m.nDensity | 0 };
+}
+
+/** a file's kept solids, surfaces and meshes, checked (types, layer names, colours, data sizes) */
 export function cleanSolids(list) {
   if (!Array.isArray(list)) return [];
   const out = [];
   let total = 0;
   for (const s of list) {
     if (out.length >= MAX_SOLIDS) break;
-    if (!s || !SOLID_TYPES.has(s.type) || !s.acis || typeof s.acis.data !== 'string' || !s.acis.data) continue;
+    if (!s || !PLAN_TYPES.has(s.type)) continue;
+    const base = { type: s.type, layer: String(s.layer ?? '0').slice(0, 255), color: okColor(s.color) ? s.color ?? null : null };
+    if (MESH_TYPES.has(s.type)) { const mesh = cleanMesh(s.type, s.mesh); if (mesh) out.push({ ...base, mesh }); continue; }
+    if (!s.acis || typeof s.acis.data !== 'string' || !s.acis.data) continue;
     total += s.acis.data.length;
     if (s.acis.data.length > MAX_DATA || total > 4 * MAX_DATA) continue;
-    out.push({ type: s.type, layer: String(s.layer ?? '0').slice(0, 255), color: okColor(s.color) ? s.color ?? null : null,
+    out.push({ ...base, ...(SURFACE_TYPES.has(s.type) ? { planOnly: true } : {}),
       acis: { format: s.acis.format === 'sab' ? 'sab' : 'sat', ...(Number.isFinite(s.acis.version) ? { version: s.acis.version } : {}), data: s.acis.data } });
   }
   return out;
 }
 
-/** every kept solid read once (cc = the ./acis/ module), kept with the doc until its solids change */
+/** every kept solid read once (cc = the ./acis/ module), kept with the doc until its solids change (the 3D tab: ACIS solids, not surfaces or meshes) */
 export function solidMeshes(doc, cc) {
   if (doc._solidMeshes && doc._solidMeshes.src === doc.solids) return doc._solidMeshes;
   const out = { src: doc.solids, list: [], solids: 0, faces: 0, drawn: 0, notDrawn: new Map() };
   for (const s of doc.solids || []) {
+    if (!s.acis || s.planOnly) continue;
     const r = cc.readAcis(s.acis);
     cc.addNotDrawn(out.notDrawn, r.notDrawn);
     out.faces += r.faces; out.drawn += r.drawn;
@@ -107,7 +199,23 @@ export function solidMeshes(doc, cc) {
   return out;
 }
 
-/** the kept solids as cc-dwg model entities, written as they came */
-export function solidsForDwg(doc, color) {
-  return (doc.solids || []).map((s) => ({ type: s.type, layer: s.layer || '0', color: color(s.color), acis: { format: s.acis.format, ...(s.acis.version !== undefined ? { version: s.acis.version } : {}), data: s.acis.data } }));
+/** kept items as cc-dwg model entities, written as they came (surfaces are not written: planOnly) */
+export function itemsForDwg(list, color) {
+  const out = [];
+  for (const s of list || []) {
+    if (s.planOnly) continue;
+    if (s.mesh) {
+      const v = [];
+      for (let i = 0; i + 2 < s.mesh.vertices.length; i += 3) v.push({ x: s.mesh.vertices[i], y: s.mesh.vertices[i + 1], z: s.mesh.vertices[i + 2] });
+      out.push(s.type === 'POLYLINE_PFACE' ? { type: s.type, layer: s.layer || '0', color: color(s.color), flags: 64, vertices: v, faces: s.mesh.faces.map((f) => f.slice()) }
+        : { type: s.type, layer: s.layer || '0', color: color(s.color), flags: s.mesh.flags, curveType: s.mesh.curveType, m: s.mesh.m, n: s.mesh.n, mDensity: s.mesh.mDensity, nDensity: s.mesh.nDensity, vertices: v });
+    } else if (s.acis) out.push({ type: s.type, layer: s.layer || '0', color: color(s.color), acis: { format: s.acis.format, ...(s.acis.version !== undefined ? { version: s.acis.version } : {}), data: s.acis.data } });
+  }
+  return out;
 }
+
+/** the kept model-space items as cc-dwg model entities */
+export function solidsForDwg(doc, color) { return itemsForDwg(doc.solids, color); }
+
+/** how many kept items a DXF cannot hold (ACIS solids and meshes; surfaces were never written) */
+export function solidsSaved(doc) { return (doc.solids || []).filter((s) => !s.planOnly).length; }

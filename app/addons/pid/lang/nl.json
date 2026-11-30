@@ -556,5 +556,22 @@
   "co.bad.out": "Elke nieuwe stroom heeft een nieuwe naam nodig: begin met een letter, maximaal 24 tekens, nog niet in het model.",
   "co.bad.ports": "Geef één poortnaam op voor elke stroom.",
   "co.bad.param": "Schrijf de parameters als Naam=waarde, gescheiden door puntkomma's.",
-  "co.added": "Unit {id} ({prog}) toegevoegd aan het procesmodel: in {ins}, uit {outs}."
+  "co.added": "Unit {id} ({prog}) toegevoegd aan het procesmodel: in {ins}, uit {outs}.",
+  "live.h.trend": "Trend",
+  "live.trend.tag": "Tag",
+  "live.trend.save": "Trend opslaan (CSV)",
+  "live.trend.none": "Er is nog niets om te tekenen. Toon waarden of lees de apparaten uit: elke keer uitlezen voegt iets toe aan de trend.",
+  "live.trend.caption": "{label}: {n} waarden, van {min} tot {max} {unit}.",
+  "live.trend.gap": "Onderbrekingen in de lijn: slechte kwaliteit, of geen waarde gedurende meer dan {s} s.",
+  "live.act.fill": "Kaart vullen vanuit de tekening",
+  "live.fill.done": "{n} tags uit de tekening aan de kaart toegevoegd. Geef elk een apparaat en een adres.",
+  "live.fill.none": "Elke tag op de tekening staat al in de kaart.",
+  "live.poll.label": "Blijven uitlezen elke",
+  "live.poll.seconds": "s",
+  "live.poll.on": "De apparaten worden elke {s} s uitgelezen. Haal het vinkje weg om te stoppen.",
+  "live.poll.off": "Uitlezen gestopt.",
+  "live.act.history": "Geschiedenis laden (OPC UA)",
+  "live.hist.hours": "uur terug",
+  "live.hist.done": "{n} eerdere waarden geladen van de server.",
+  "live.hist.none": "Geschiedenis laden vereist de OPC UA-verbinding van CadCraft Studio: een browserpagina kan geen fabrieksserver bereiken."
 }

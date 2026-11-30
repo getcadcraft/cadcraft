@@ -1,0 +1,272 @@
+{
+ "format": "cadcraft-fault-exercise",
+ "version": 1,
+ "id": "f-rc",
+ "title": "A filter that charges the wrong way",
+ "story": "A 5 V pulse feeds R1 = 10k into a node loaded by R2 = 10k and a capacitor C1 = 100n to ground. The voltage at out should rise quickly to about 2.5 V. It does not. Use the scope or Live mode to watch out (a short Transient run of 6 ms shows it), then name the part and the kind of fault.",
+ "vars": {
+  "V": "5",
+  "R1": "10k",
+  "R2": "10k",
+  "C": "100n",
+  "R1bad": "100k"
+ },
+ "circuit": {
+  "parts": [
+   {
+    "id": "V1",
+    "type": "VPULSE",
+    "at": [
+     80,
+     160
+    ],
+    "values": {
+     "v1": "0",
+     "v2": "$V",
+     "pw": "20m",
+     "per": "40m"
+    }
+   },
+   {
+    "id": "R1",
+    "type": "R",
+    "at": [
+     200,
+     120
+    ],
+    "values": {
+     "value": "$R1"
+    }
+   },
+   {
+    "id": "R2",
+    "type": "R",
+    "at": [
+     320,
+     160
+    ],
+    "rot": 1,
+    "values": {
+     "value": "$R2"
+    }
+   },
+   {
+    "id": "C1",
+    "type": "C",
+    "at": [
+     440,
+     160
+    ],
+    "rot": 1,
+    "values": {
+     "value": "$C"
+    }
+   },
+   {
+    "id": "XS1",
+    "type": "SCOPE",
+    "at": [
+     560,
+     120
+    ]
+   },
+   {
+    "id": "G1",
+    "type": "GND",
+    "at": [
+     80,
+     240
+    ]
+   },
+   {
+    "id": "G2",
+    "type": "GND",
+    "at": [
+     320,
+     240
+    ]
+   },
+   {
+    "id": "G3",
+    "type": "GND",
+    "at": [
+     440,
+     240
+    ]
+   }
+  ],
+  "wires": [
+   [
+    "V1.p",
+    "R1.a"
+   ],
+   [
+    "R1.b",
+    "R2.a"
+   ],
+   [
+    "R2.a",
+    "C1.a"
+   ],
+   [
+    "C1.a",
+    "XS1.in"
+   ],
+   [
+    "R2.b",
+    "G2.g"
+   ],
+   [
+    "C1.b",
+    "G3.g"
+   ],
+   [
+    "V1.n",
+    "G1.g"
+   ]
+  ],
+  "names": {
+   "R1.b": "out"
+  }
+ },
+ "kinds": [
+  "open",
+  "short",
+  "value"
+ ],
+ "probes": [
+  {
+   "measure": "v(out)",
+   "at": "0.25m",
+   "run": {
+    "tstop": "6m",
+    "tstep": "5u"
+   },
+   "label": "Voltage at out after 0.25 ms"
+  },
+  {
+   "measure": "v(out)",
+   "at": "5m",
+   "run": {
+    "tstop": "6m",
+    "tstep": "5u"
+   },
+   "label": "Voltage at out after 5 ms"
+  }
+ ],
+ "faults": [
+  {
+   "part": "C1",
+   "kind": "open",
+   "why": "The capacitor is open: nothing slows the output, so it jumps straight to the divider value of 2.5 V.",
+   "reads": [
+    {
+     "measure": "v(out)",
+     "at": "0.25m",
+     "run": {
+      "tstop": "6m",
+      "tstep": "5u"
+     },
+     "expect": "V*R2/(R1+R2)",
+     "tol": {
+      "rel": 0.02
+     }
+    },
+    {
+     "measure": "v(out)",
+     "at": "5m",
+     "run": {
+      "tstop": "6m",
+      "tstep": "5u"
+     },
+     "expect": "V*R2/(R1+R2)",
+     "tol": {
+      "rel": 0.02
+     }
+    }
+   ]
+  },
+  {
+   "part": "C1",
+   "kind": "short",
+   "why": "The capacitor is shorted: it ties out to ground, so the output never rises.",
+   "reads": [
+    {
+     "measure": "v(out)",
+     "at": "5m",
+     "run": {
+      "tstop": "6m",
+      "tstep": "5u"
+     },
+     "expect": "0",
+     "tol": {
+      "abs": 0.01
+     }
+    }
+   ]
+  },
+  {
+   "part": "R2",
+   "kind": "open",
+   "why": "R2 is open: the capacitor charges through R1 alone toward the full 5 V, with a time constant of R1 x C = 1 ms.",
+   "reads": [
+    {
+     "measure": "v(out)",
+     "at": "0.25m",
+     "run": {
+      "tstop": "6m",
+      "tstep": "5u"
+     },
+     "expect": "V*(1-exp(-0.25m/(R1*C)))",
+     "tol": {
+      "rel": 0.03
+     }
+    },
+    {
+     "measure": "v(out)",
+     "at": "5m",
+     "run": {
+      "tstop": "6m",
+      "tstep": "5u"
+     },
+     "expect": "V*(1-exp(-5m/(R1*C)))",
+     "tol": {
+      "rel": 0.02
+     }
+    }
+   ]
+  },
+  {
+   "part": "R1",
+   "kind": "value",
+   "value": "$R1bad",
+   "why": "R1 has the wrong value (100k instead of 10k): the output rises slowly and settles at only about 0.45 V.",
+   "reads": [
+    {
+     "measure": "v(out)",
+     "at": "0.25m",
+     "run": {
+      "tstop": "6m",
+      "tstep": "5u"
+     },
+     "expect": "V*R2/(R1bad+R2)*(1-exp(-0.25m*(1/R1bad+1/R2)/C))",
+     "tol": {
+      "rel": 0.03
+     }
+    },
+    {
+     "measure": "v(out)",
+     "at": "5m",
+     "run": {
+      "tstop": "6m",
+      "tstep": "5u"
+     },
+     "expect": "V*R2/(R1bad+R2)*(1-exp(-5m*(1/R1bad+1/R2)/C))",
+     "tol": {
+      "rel": 0.03
+     }
+    }
+   ]
+  }
+ ]
+}

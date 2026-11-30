@@ -1,0 +1,103 @@
+{
+ "format": "cadcraft-lesson-index",
+ "version": 1,
+ "lessons": [
+  {
+   "file": "01-ohms-law.json",
+   "id": "ohm",
+   "title": "Ohm's law"
+  },
+  {
+   "file": "02-series-and-parallel.json",
+   "id": "seriespar",
+   "title": "Series and parallel resistors"
+  },
+  {
+   "file": "03-voltage-divider.json",
+   "id": "divider",
+   "title": "The voltage divider and loading it"
+  },
+  {
+   "file": "04-rc-charge-time.json",
+   "id": "rc",
+   "title": "RC charge time"
+  },
+  {
+   "file": "05-diode-and-rectifier.json",
+   "id": "diode",
+   "title": "The diode and a rectifier"
+  },
+  {
+   "file": "06-led-and-its-resistor.json",
+   "id": "led",
+   "title": "An LED and its resistor"
+  },
+  {
+   "file": "07-transistor-as-a-switch.json",
+   "id": "bjt",
+   "title": "The transistor as a switch"
+  },
+  {
+   "file": "08-op-amp-inverting-stage.json",
+   "id": "opamp",
+   "title": "An op-amp inverting stage"
+  },
+  {
+   "file": "09-the-potentiometer.json",
+   "id": "pot",
+   "title": "The potentiometer"
+  },
+  {
+   "file": "10-logic-gates-and-a-truth-table.json",
+   "id": "logic",
+   "title": "Logic gates and a truth table"
+  },
+  {
+   "file": "11-flip-flop-and-counter.json",
+   "id": "seq",
+   "title": "A flip-flop and a counter with the display"
+  },
+  {
+   "file": "12-a-timer-blinking-a-lamp.json",
+   "id": "timer",
+   "title": "A timer circuit blinking a lamp"
+  }
+ ],
+ "exercises": [
+  {
+   "file": "fault-01-divider.json",
+   "id": "f-divider",
+   "title": "A divider that reads wrong"
+  },
+  {
+   "file": "fault-02-led.json",
+   "id": "f-led",
+   "title": "An LED that will not light"
+  },
+  {
+   "file": "fault-03-rc-filter.json",
+   "id": "f-rc",
+   "title": "A filter that charges the wrong way"
+  },
+  {
+   "file": "fault-04-transistor-switch.json",
+   "id": "f-bjt",
+   "title": "A transistor switch that stays off"
+  },
+  {
+   "file": "fault-05-op-amp-stage.json",
+   "id": "f-opamp",
+   "title": "An inverting stage with the wrong gain"
+  },
+  {
+   "file": "fault-06-rectifier.json",
+   "id": "f-rect",
+   "title": "A power supply with the wrong output"
+  },
+  {
+   "file": "fault-07-parallel-branches.json",
+   "id": "f-parallel",
+   "title": "One branch is not carrying its share"
+  }
+ ]
+}

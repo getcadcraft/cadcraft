@@ -2,7 +2,7 @@
 title: 0.9 मध्ये नवीन (पूर्वीचे)
 summary: स्वतःच्या बाउंडरीला अनुसरणारे हॅच, लेयर गट, रचलेले मजले, दरवाजे आणि खिडक्यांसह 2D स्मार्ट भिंती, मजकूर शैली आणि फॉरमॅट केलेला मजकूर संपादक, फ्लोटिंग कमांड लाइन, ग्रिड स्नॅप, कंस काढण्याचे दहा मार्ग आणि Documents पॅनेल.
 keywords: whats new 0.9, पूर्वीची आवृत्ती, whats new, 0.9, रिलीज नोट्स, बदलांची यादी, हॅच, associative hatch, hatchedit, pat फाइल, पॅटर्न फाइल, लेयर गट, laygroup, मजले, रचलेले मजले, floorlayers, स्मार्ट भिंती, भिंत, दरवाजा, खिडकी, भिंत साधने, मजकूर शैली, style, mtext संपादक, परिच्छेद मजकूर, फॉरमॅटिंग, फ्लोटिंग कमांड लाइन, कमांड लाइन, वरील क्षेत्र, compact, ग्रिडला स्नॅप, grid snap, f9, कंस, documents पॅनेल, check out, UK स्टील आकार, draw.io, थाई मजकूर, dxf r12, बदल, 0.8, 0.8.1, आवृत्ती, नवीन वैशिष्ट्ये, autocomplete, ghost, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, दृष्टीशिवाय ड्रॉइंग, स्क्रीन रीडर, limits, bearings, aunits, shx, diagram, ole, इतिहास, compare, शब्दांत, गुणधर्म, फूट आणि इंच, stretch, भाषा, input devices, समस्या, live, सहाय्यक
-from: 3451e64c
+from: 1c6e477a
 ---
 
 हे CadCraft 0.9 मध्ये, 0.8.1 च्या तुलनेत काय बदलले ते आहे. CadCraft हे CadCraft Studio 0.9 चे 2D आणि 3D ड्रॉइंग अॅप आहे आणि त्याच्या आठ अॅप्सपैकी एक. 0.9 प्लॅन ड्राफ्टिंग पूर्ण करते, मजकूर शैली आणि खरा मजकूर संपादक जोडते, आणि स्क्रीनवर अधिक जागा देते.

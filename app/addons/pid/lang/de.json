@@ -556,5 +556,22 @@
   "co.bad.out": "Jeder neue Strom braucht einen neuen Namen: Er muss mit einem Buchstaben beginnen, höchstens 24 Zeichen lang sein und darf im Modell noch nicht vorhanden sein.",
   "co.bad.ports": "Einen Portnamen pro Strom angeben.",
   "co.bad.param": "Parameter als Name=Wert angeben, durch Semikolons getrennt.",
-  "co.added": "Einheit {id} ({prog}) zum Prozessmodell hinzugefügt: Eingang {ins}, Ausgang {outs}."
+  "co.added": "Einheit {id} ({prog}) zum Prozessmodell hinzugefügt: Eingang {ins}, Ausgang {outs}.",
+  "live.h.trend": "Trend",
+  "live.trend.tag": "Tag",
+  "live.trend.save": "Trend speichern (CSV)",
+  "live.trend.none": "Noch nichts zum Zeichnen. Werte anzeigen oder die Geräte auslesen: Jedes Auslesen ergänzt den Trend.",
+  "live.trend.caption": "{label}: {n} Werte, von {min} bis {max} {unit}.",
+  "live.trend.gap": "Unterbrechungen in der Linie: schlechte Qualität oder kein Wert für mehr als {s} s.",
+  "live.act.fill": "Karte aus der Zeichnung füllen",
+  "live.fill.done": "{n} Tags aus der Zeichnung zur Karte hinzugefügt. Jedem ein Gerät und eine Adresse zuweisen.",
+  "live.fill.none": "Alle Tags der Zeichnung sind bereits in der Karte.",
+  "live.poll.label": "Weiter auslesen alle",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Geräte werden alle {s} s ausgelesen. Häkchen entfernen zum Beenden.",
+  "live.poll.off": "Auslesen beendet.",
+  "live.act.history": "Verlauf laden (OPC UA)",
+  "live.hist.hours": "Stunden zurück",
+  "live.hist.done": "{n} vergangene Werte vom Server geladen.",
+  "live.hist.none": "Zum Laden des Verlaufs ist die OPC-UA-Verbindung von CadCraft Studio nötig: Eine Browserseite kann keine Anlagenserver erreichen."
 }

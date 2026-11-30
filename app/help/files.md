@@ -10,7 +10,7 @@ keywords: xclip, clip, xclip boundary, bind clipped, dwg, dxf, pdf, r12, open, s
 
 | Format | Open | Save | Notes |
 |---|---|---|---|
-| DXF (text or binary, any version) | Yes | Yes, as DXF R12, DXF 2000 or DXF 2000 (binary) | A binary DXF opens like a text one and saves back as binary. |
+| DXF (text or binary, any version) | Yes | Yes, as DXF R12, or as DXF 2000, 2004, 2007, 2010, 2013 or 2018, text or binary | A binary DXF opens like a text one and saves back as binary. A DXF saves back in the version it came in. |
 | DWG | Yes | Yes, as DWG (AutoCAD 2000, 2004, 2007, 2010, 2013 or 2018) | Read and written by CadCraft's own DWG library (AutoCAD R13 to 2018 files). Your DWG is never changed. Damaged files, or versions the reader does not handle, are refused with a message. |
 | PDF | Brings a page in: as an underlay or as objects ([PDF underlays](topic:pdf-underlay)) | Yes, by plotting | Vector PDF of a sheet, or of the model at a scale. |
 
@@ -47,11 +47,21 @@ Text is drawn in one Helvetica-style font. A label that fits on one line in the 
 
 ## Saving
 
+{{ui:Close}} in the {{ui:File}} group (or the command {{cmd:CLOSE}}) closes the open drawing, asking first when it has unsaved changes; closing the last drawing leaves a new, empty one.
+
 There are three ways to save. Each one downloads a copy.
 
 - **Save**: press {{key:Mod+S}}, click {{ui:Save}}, or type `SAVE` (also `QSAVE`). It saves in the drawing's format: DWG if you opened a DWG, DXF if you opened a DXF. A DWG keeps the version it came in (a 2018 file saves as 2018). A new drawing uses the format and DWG version you last chose in Save as in this browser; if you never chose one, DWG in the AutoCAD 2000 format.
-- **Save as**: press {{key:Mod+Shift+S}}, click {{ui:Save as}}, or type `SAVEAS`. The {{ui:Save a copy as}} dialog offers {{ui:DWG}}, with a {{ui:Version}} list (AutoCAD 2018, 2013, 2010, 2007, 2004 or 2000), {{ui:DXF R12}} and {{ui:DXF 2000}}, each with the file name it will give, and the drawing's current format and version already picked. Click {{ui:Save}} to download, or {{ui:Cancel}} (or {{key:Esc}}) to save nothing; the history then says "Not saved." What you choose sticks: {{key:Mod+S}} uses it for this drawing from then on, and new drawings in this browser start with it.
+- **Save as**: press {{key:Mod+Shift+S}}, click {{ui:Save as}}, or type `SAVEAS`. The {{ui:Save a copy as}} dialog offers {{ui:DWG}}, with a {{ui:Version}} list (AutoCAD 2018, 2013, 2010, 2007, 2004 or 2000), {{ui:DXF R12}}, {{ui:DXF 2000}} (a {{ui:Version}} list for the text and one for the binary: 2018, 2013, 2010, 2007, 2004 or 2000) and the CBOR form, each with the file name it will give, and the drawing's current format and version already picked. Click {{ui:Save}} to download, or {{ui:Cancel}} (or {{key:Esc}}) to save nothing; the history then says "Not saved." What you choose sticks: {{key:Mod+S}} uses it for this drawing from then on, and new drawings in this browser start with it.
 - **DXFOUT**: type `DXFOUT`. It always downloads a DXF R12 copy, and the next {{key:Mod+S}} still saves in the drawing's own format.
+
+**Which DXF version.** The version changes what the file holds, not only its label. From 2004 a gradient hatch is a real gradient and transparency is the file's own (a 2000 file cannot carry it, and the save says so). From 2007 the text is UTF-8, so every language is written as it is; before that, characters outside the file's code page are written as `\U+` escapes, which every program reads. Newer files also carry the header settings of their version. A DXF opened here keeps what CadCraft does not draw (see below), so a version older than the one it came in drops only what that older version cannot hold.
+
+**Kept from Open to Save.** When you open a DXF, the objects CadCraft has no use for stay with the drawing and go back into the file when you save it as DXF: entities of types it does not draw (tolerances, surfaces, helixes, lights and the like), their extension dictionaries, records such as XRECORD, the other program's own dictionaries, classes, named viewports, linetypes with shapes or text, header settings, and tables it does not know. Each keeps its handle and its owner. They cannot be selected or edited here. If you delete the thing a kept object belonged to, it goes with it, and a kept object that needs a newer version than the one you save is left out; the save says how many.
+
+**Old code pages.** A DXF in an old code page (the DOS pages 437, 850, 852, 855, 857, 860, 861, 863, 864, 865, 866 and 869, the Windows pages 1250 to 1258, the Cyrillic, Greek, Turkish, Baltic, Thai, Chinese, Japanese and Korean pages, ISO 8859 and Mac Roman) opens with its text right. The Korean Johab page is not read.
+
+**The view.** A drawing saved here opens on the view you left it at, in CadCraft and in other programs: the file keeps the centre and height of the view in its active viewport record. Each sheet's own view is kept apart from the model's. {{ui:Settings}} › {{ui:When a saved drawing opens}} switches to {{ui:Zoom to the whole drawing}}. A file whose saved view does not show its drawing always opens zoomed to the whole drawing.
 
 The browser downloads `<drawing name>.dwg` or `<drawing name>.dxf`. Every save is a **new download**; the file you opened is never overwritten or changed. The history confirms it, for example "Saved a copy as Plan.dwg (DWG (AutoCAD 2018)). Your original Plan.dxf is unchanged." For a DXF it says "(DXF R12, opens in any CAD program)". The lines under it list anything that changed on the way.
 
@@ -169,6 +179,8 @@ You are offline now. Drawings save as DWG or DXF and plot normally, and DXF file
 
 Constraints and parameters (see [Constrain a drawing](topic:constraints)) are saved in both DWG and DXF. Each constrained object carries a small CadCraft note (extended data), and an unused block named `CADCRAFT_PARAMETRIC` holds the constraints and the parameter table. Other programs open the drawing normally and ignore both; they may delete the unused block when they purge. The notes refer to objects by their own key, not by the file's handles, so a program that renumbers handles does not break them. When another program has deleted or changed a constrained object, CadCraft drops the constraints on it when it opens the file and says how many. A file without them opens without constraints.
 
+Extended data a routine or another program keeps on an object (text, numbers, points, layer names, control braces) is kept in DWG and DXF and written back, with the application names the file registered. {{cmd:XDLIST}} shows it and {{cmd:XDATA}} changes it. Handles inside extended data are not kept in a saved file, because handles are renumbered.
+
 A sketch exported from a part modeler (`.json`) opens too: see [Move sketches to and from other part modelers](topic:solidworks-sketches).
 
 ## Not available yet
@@ -179,3 +191,7 @@ A sketch exported from a part modeler (`.json`) opens too: see [Move sketches to
 - Cloud saving and sync between computers.
 
 See [Not built yet](topic:not-built-yet) for the full list.
+
+## Packing a drawing, bringing in GIS data, and saved previews
+
+{{cmd:ETRANSMIT}} packs the open drawing with the drawings it links, its pictures, PDF underlays, fonts and plot style table into one zip, with relative paths, to send a job on. {{cmd:GISIMPORT}} brings a shapefile or GeoJSON file in as points, polylines and closed polylines, with the attributes on layers, extended data or block attributes. Save puts a small preview picture in DWG files (not version 2007) and DXF 2000 and later files, and {{cmd:PREVIEWFILE}} shows the pictures saved in files before you open them; Settings, Files turns the picture off. Studio also writes the `.dwl` and `.dwl2` lock files other DWG programs use beside a DWG it opens, and tells you when another program has the drawing ({{cmd:WHOHAS}}).

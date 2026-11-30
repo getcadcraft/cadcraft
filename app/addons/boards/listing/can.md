@@ -1,0 +1,16 @@
+- Make a board from a netlist (our text form, JSON, or the sheet of the Circuit Simulator add-on): parts placed, nets routed, the same result for the same placement number. Board design tab, Board. {#boards-netlist}
+- Draw the board in the drawing on PCB layers, move or turn parts there or redraw the outline, and read the drawing back; tracks that no longer fit are taken off for routing again. Board, Draw the board and Read the drawing back. {#boards-drawing}
+- Set the layer stackup and work out the impedance of a trace on any layer: microstrip, stripline, with the solder mask over an outer trace. Stackup and trace impedance. {#boards-solver-exact}
+- Work out a pair: differential, odd-mode, even-mode and common-mode impedance. Stackup and trace impedance, Gap of a pair. {#boards-solver-pair}
+- Find the trace width for a target impedance. Stackup and trace impedance, Find the width for the target. {#boards-width}
+- Run the rule check: clearance, shorts, track width, hole rings, drill sizes, hole to hole, board edge, courtyards, open nets. Rule check. {#boards-netlist}
+- Run manufacturing checks at your board house's limits: drill to copper, mask slivers, narrow copper gaps, sharp track corners, hole aspect ratio, keep-outs. Manufacturing checks. {#boards-fab}
+- Write Gerber X2 and drill files, read them back and compare them with the board. Gerber and drill files. {#boards-readback}
+- Make a panel of boards with rails, tooling holes, fiducial marks and tabs or score lines, and fit the most boards on a panel size. Panel of boards. {#boards-panel}
+- Keep a parts list with maker's part numbers and lifecycle states, see what is obsolete, at risk or looked up too long ago, and save or open it as CSV. Parts list. {#boards-bom}
+- Write the board as an ODB++ job (matrix, profile, copper, mask, paste, legend, drill with tool tables, components, netlist), read it back with a second reader, and save it as an archive. Gerber and drill files, Make the ODB++ job. {#boards-odb}
+- Find the points a flying probe or a bed of needles can reach, show the share of nets testable for opens and for shorts, and save the points as CSV. Test access. {#boards-access}
+- Group nets, check lengths and skew against tolerances, start from memory or serial-link group templates, and lengthen a short net by exactly the missing length with a serpentine. Length matching. {#boards-length}
+- Keep one parts and lifecycle file for a team in a shared folder: put a board's parts in, open a teammate's file and merge it with the newer entry winning, see conflicts. Shared parts library. {#boards-library}
+- Build the board from the circuit open in Circuit Simulator in one step: a footprint for every part kind, an outline sized to the parts, placement, routing, the rule check and the drawing, with the count and names of any nets left unrouted stated plainly. Board, Build the board. {#boards-build}
+- See the finished board in 3D: board, copper, silk outlines, holes and a simple body on every part; turn it with the pointer, zoom, standard views, and save a PNG. 3D view. {#boards-build}

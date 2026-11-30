@@ -1,0 +1,3 @@
+- A fiber network designer planning the splices of a feeder, distribution and drop cable through its closures.
+- A technician who needs a splice sheet to carry to a closure, with the tube and fiber color of every splice.
+- An engineer checking on paper that a link, with its splitters and connectors, will fit a transceiver's budget.

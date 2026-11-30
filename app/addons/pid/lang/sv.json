@@ -556,5 +556,22 @@
   "co.bad.out": "Varje ny ström behöver ett nytt namn: börja med en bokstav, högst 24 tecken, och inte redan finnas i modellen.",
   "co.bad.ports": "Ange ett portnamn för varje ström.",
   "co.bad.param": "Skriv parametrarna som Namn=värde, separerade med semikolon.",
-  "co.added": "Enhet {id} ({prog}) lades till i processmodellen: in {ins}, ut {outs}."
+  "co.added": "Enhet {id} ({prog}) lades till i processmodellen: in {ins}, ut {outs}.",
+  "live.h.trend": "Trend",
+  "live.trend.tag": "Tagg",
+  "live.trend.save": "Spara trenden (CSV)",
+  "live.trend.none": "Inget att rita än. Visa avläsningar eller läs av enheterna: varje avläsning läggs till i trenden.",
+  "live.trend.caption": "{label}: {n} värden, från {min} till {max} {unit}.",
+  "live.trend.gap": "Brott i linjen: dålig kvalitet, eller inget värde under mer än {s} s.",
+  "live.act.fill": "Fyll kartan från ritningen",
+  "live.fill.done": "{n} taggar från ritningen lades till i kartan. Ge var och en en enhet och en adress.",
+  "live.fill.none": "Varje tagg på ritningen finns redan i kartan.",
+  "live.poll.label": "Läs av enheterna var",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Läser av enheterna var {s} s. Avmarkera för att stoppa.",
+  "live.poll.off": "Avläsningen stoppades.",
+  "live.act.history": "Läs in historik (OPC UA)",
+  "live.hist.hours": "timmar tillbaka",
+  "live.hist.done": "{n} tidigare värden lästes in från servern.",
+  "live.hist.none": "Att läsa in historik kräver CadCraft Studios OPC UA-anslutning: en webbläsarsida kan inte nå en anläggningsserver."
 }

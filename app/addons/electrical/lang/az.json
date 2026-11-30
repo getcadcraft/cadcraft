@@ -410,5 +410,16 @@
   "pv.bad.empty": "Bu PV bir xətt sxemində heç bir hissə yoxdur.",
   "pv.title": "PV bir xətt sxemi",
   "pv.note": "Nümunə əmsallar və naqil cədvəlləri, bunu hazırlayan şəxs tərəfindən BimCraft-da təyin edilib. Uyğunluq bəyannaməsi deyil: ixtisaslı mühəndislə və qüvvədə olan norma ilə yoxlayın.",
-  "pv.done": "PV bir xətt sxemi yeni vərəqdə yerləşdirildi: {n} hissə, {w} naqil. Nömrələmək istədiyiniz hissələr üçün ELTAG işlədin."
+  "pv.done": "PV bir xətt sxemi yeni vərəqdə yerləşdirildi: {n} hissə, {w} naqil. Nömrələmək istədiyiniz hissələr üçün ELTAG işlədin.",
+  "cmd.eloneline.help": "Sxemdən birxətli sxem: hər güc qurğusu bir dəfə, paralel naqillər isə sayı göstərilməklə bir xətt kimi, yeni vərəqdə (ELOL)",
+  "ui.oneline": "Birxətli sxem",
+  "oneline.title": "Birxətli sxem",
+  "oneline.note": "Sxemdən hazırlanıb; sonrakı dəyişikliklərə avtomatik uyğunlaşmır. Çəkiliş köməyidir, təsdiq deyil: qeyd olunan mühəndis yoxlayır.",
+  "oneline.supply": "Qidalanma",
+  "oneline.control": "İdarəetmə",
+  "oneline.none": "Sxemdə hələ güc qurğuları yoxdur (avtomatlar, sığortalar, əsas kontaktlar, mühərriklər, transformatorlar), ona görə birxətli sxem üçün heç nə yoxdur.",
+  "oneline.done": "Birxətli sxem {sheet} vərəqində: {devices} qurğu, {links} xətt, {buses} şin, {supplies} daxil olan qidalanma.",
+  "export.exchange": "Paylayıcılar, dövrələr, kabellər və yüklər (elektrik mübadiləsi, JSON)",
+  "exchange.none": "Çertyojda hələ paylayıcı yoxdur (ELINSTALL, Paylayıcılar), ona görə mübadilə üçün heç nə yoxdur.",
+  "exchange.applied": "Mübadilə faylından {n} dövrə yeniləndi ({unknown} dövrə bu çertyojda yoxdur)."
 }

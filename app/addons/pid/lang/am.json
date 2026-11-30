@@ -556,5 +556,22 @@
   "co.bad.out": "እያንዳንዱ አዲስ ስትሪም አዲስ ስም ያስፈልገዋል: በፊደል የሚጀምር፣ እስከ 24 ፊደላት፣ በሞዴሉ ውስጥ ቀድሞ ያልተያዘ።",
   "co.bad.ports": "ለእያንዳንዱ ስትሪም አንድ የፖርት ስም ይስጡ።",
   "co.bad.param": "መለኪያዎችን እንደ Name=value ይጻፉ፣ በሴሚኮሎን የተለዩ።",
-  "co.added": "ዩኒት {id} ({prog}) ወደ ሂደት ሞዴሉ ታክሏል: ግቤት {ins}፣ ውጤት {outs}።"
+  "co.added": "ዩኒት {id} ({prog}) ወደ ሂደት ሞዴሉ ታክሏል: ግቤት {ins}፣ ውጤት {outs}።",
+  "live.h.trend": "አዝማሚያ",
+  "live.trend.tag": "ታግ",
+  "live.trend.save": "አዝማሚያውን አስቀምጥ (CSV)",
+  "live.trend.none": "ለማሳየት ገና ምንም የለም። ንባቦቹን ያሳዩ ወይም መሣሪያዎቹን ያንብቡ፤ እያንዳንዱ ንባብ ወደ አዝማሚያው ይጨምራል።",
+  "live.trend.caption": "{label}: {n} እሴቶች፤ ዝቅተኛው {min}፣ ከፍተኛው {max} {unit}።",
+  "live.trend.gap": "በመስመሩ ላይ ክፍተቶች: ጥራቱ መጥፎ ነው፣ ወይም {s} ሰከንድ በላይ ምንም እሴት የለም።",
+  "live.act.fill": "ካርታውን በንድፉ ሙላ",
+  "live.fill.done": "ከንድፉ የተገኙ {n} ታግ ወደ ካርታው ተጨምረዋል። ለእያንዳንዳቸው መሣሪያ እና አድራሻ ይስጡ።",
+  "live.fill.none": "በንድፉ ላይ ያለው እያንዳንዱ ታግ ቀድሞ በካርታው ላይ አለ።",
+  "live.poll.label": "ማንበብ ቀጥል በየ",
+  "live.poll.seconds": "ሰ",
+  "live.poll.on": "መሣሪያዎቹ በየ {s} ሰ እየተነበቡ ነው። ለማቆም ምልክቱን ያንሱ።",
+  "live.poll.off": "ማንበብ ቆሟል።",
+  "live.act.history": "ታሪክን ጫን (OPC UA)",
+  "live.hist.hours": "ወደ ኋላ ያሉ ሰዓቶች",
+  "live.hist.done": "ከአገልጋዩ {n} ያለፉ እሴቶች ተጭነዋል።",
+  "live.hist.none": "ታሪክ መጫን የCadCraft Studio የOPC UA ግንኙነት ያስፈልገዋል፤ የአሳሽ ገጽ ወደ ፋብሪካ አገልጋይ መድረስ አይችልም።"
 }

@@ -1,0 +1,4 @@
+- Switch the add-on on in Settings, Add-ons, then open the PLC programming tab. A sample project is loaded.
+- Press Check, then Start, under Check and simulate.
+- On the Operator screen press Start, flip the bottle switch a few times, and switch on Raise the lift.
+- Open Building automation plan and press Check the plan; open Messages for edge data and press Check the messages.

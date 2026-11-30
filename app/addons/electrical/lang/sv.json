@@ -410,5 +410,16 @@
   "pv.bad.empty": "Det PV-enlinjeschemat har inga delar.",
   "pv.title": "PV-enlinjeschema",
   "pv.note": "Exempelfaktorer och ledartabeller, inställda i BimCraft av den som gjorde detta. Inget intyg om att normerna följs: kontrollera med en kvalificerad ingenjör och gällande norm.",
-  "pv.done": "PV-enlinjeschemat placerades på ett nytt blad: {n} delar, {w} ledare. Kör ELTAG för att numrera de delar du vill ha numrerade."
+  "pv.done": "PV-enlinjeschemat placerades på ett nytt blad: {n} delar, {w} ledare. Kör ELTAG för att numrera de delar du vill ha numrerade.",
+  "cmd.eloneline.help": "En enlinjeschema från kopplingsschemat: varje strömkomponent en gång, parallella ledare som en linje med antal, på ett nytt blad (ELOL)",
+  "ui.oneline": "Enlinjeschema",
+  "oneline.title": "Enlinjeschema",
+  "oneline.note": "Skapat från kopplingsschemat; det följer inte senare ändringar. Ett ritningsstöd, inte ett godkännande: ansvarig konstruktör kontrollerar det.",
+  "oneline.supply": "Matning",
+  "oneline.control": "Styrning",
+  "oneline.none": "Kopplingsschemat har inga strömkomponenter ännu (brytare, säkringar, huvudkontakter, motorer, transformatorer), så det finns inget att göra ett enlinjeschema av.",
+  "oneline.done": "Enlinjeschema på blad {sheet}: {devices} komponenter, {links} förbindelser, {buses} samlingsskenor, {supplies} inkommande matningar.",
+  "export.exchange": "Centraler, kretsar, kablar och laster (elutbytesfil, JSON)",
+  "exchange.none": "Ritningen har ännu ingen elcentral (ELINSTALL, Centraler), så det finns inget att utbyta.",
+  "exchange.applied": "Uppdaterade {n} kretsar från utbytesfilen ({unknown} kretsar i den finns inte i den här ritningen)."
 }

@@ -556,5 +556,22 @@
   "co.bad.out": "Hver nýr straumur þarf nýtt heiti: byrja á bókstaf, allt að 24 stafir, ekki þegar í líkaninu.",
   "co.bad.ports": "Gefðu upp eitt tengiheiti fyrir hvern straum.",
   "co.bad.param": "Skrifaðu stillingarnar sem Heiti=gildi, aðskildar með semíkommum.",
-  "co.added": "Eining {id} ({prog}) bætt við ferlislíkanið: inn {ins}, út {outs}."
+  "co.added": "Eining {id} ({prog}) bætt við ferlislíkanið: inn {ins}, út {outs}.",
+  "live.h.trend": "Þróun",
+  "live.trend.tag": "Merki",
+  "live.trend.save": "Vista þróunina (CSV)",
+  "live.trend.none": "Ekkert til að teikna enn. Birtu mælingar eða lestu tækin: hver lestur bætist við þróunina.",
+  "live.trend.caption": "{label}: {n} gildi, frá {min} til {max} {unit}.",
+  "live.trend.gap": "Eyður í línunni: léleg gæði, eða ekkert gildi í meira en {s} s.",
+  "live.act.fill": "Fylla kortið úr teikningunni",
+  "live.fill.done": "{n} merki úr teikningunni bætt við kortið. Gefðu hverju þeirra tæki og vistfang.",
+  "live.fill.none": "Öll merki á teikningunni eru þegar á kortinu.",
+  "live.poll.label": "Halda áfram að lesa á",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Les tækin á {s} s fresti. Taktu hakið af til að stöðva.",
+  "live.poll.off": "Hætt að lesa.",
+  "live.act.history": "Hlaða sögu (OPC UA)",
+  "live.hist.hours": "klukkustundir aftur í tímann",
+  "live.hist.done": "{n} eldri gildi hlaðin inn af þjóninum.",
+  "live.hist.none": "Til að hlaða sögu þarf OPC UA tengingu CadCraft Studio: vafrasíða nær ekki í verksmiðjuþjón."
 }

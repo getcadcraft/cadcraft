@@ -5,6 +5,7 @@
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { setKeyLayoutPrefs } from './keylayout.js';
+import { setDecimalComma } from './decimalcomma.js';   // ORS2.7
 
 export function mountCadSettings(ctx) {
   const { settings } = ctx;
@@ -16,11 +17,11 @@ export function mountCadSettings(ctx) {
     ctx.settingsDlg?.querySelectorAll('input[name="ccCursor"]').forEach((r) => { r.checked = r.value === size; });
   };
 
-  const applyKeyLayout = () => setKeyLayoutPrefs({ layout: settings.keyLayout !== 'off', keypad: settings.keypadPoint !== 'off' });   // ORS.25
+  const applyKeyLayout = () => { setKeyLayoutPrefs({ layout: settings.keyLayout !== 'off', keypad: settings.keypadPoint !== 'off' }); setDecimalComma(settings.decimalComma === 'on'); };   // ORS.25, ORS2.7 (applied with the keyboard prefs: at start and on every change)
 
   const setRadio = (name, value) => {
     settings[ctx.RADIO_SETTINGS[name]] = value; persist();
-    if (name === 'ccKeylayout' || name === 'ccKeylayoutKeypad') applyKeyLayout();   // ORS.25
+    if (name === 'ccKeylayout' || name === 'ccKeylayoutKeypad' || name === 'ccDecimalComma') applyKeyLayout();   // ORS.25
     ctx.settingsDlg?.querySelectorAll('input[name="' + name + '"]').forEach((r) => { r.checked = r.value === value; });
   };
 

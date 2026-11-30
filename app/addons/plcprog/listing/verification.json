@@ -1,0 +1,79 @@
+{
+ "cases": [
+  {
+   "id": "plcprog-fbd",
+   "name": "Function block diagram against the same logic in structured text",
+   "result": "A diagram with a timer, a counter, arithmetic and a comparison gives the same value of every variable as the same logic written in structured text on each of 60 scans; a 50 ms on-delay on a 10 ms cycle switches 5 scans after its input (bin/test-plcprog.mjs)"
+  },
+  {
+   "id": "plcprog-ladder",
+   "name": "Ladder: seal-in, timer and counter against a hand-worked sequence",
+   "result": "A start and stop rung with a seal-in contact, a 30 ms timer and a counter reset by the timer follow the sequence worked by hand over 12 scans (bin/test-plcprog.mjs)"
+  },
+  {
+   "id": "plcprog-tasks",
+   "name": "Tasks on a common clock",
+   "result": "In 300 ms a 10 ms task runs 30 times and a 30 ms task 10 times; the higher-priority task runs first on a shared tick; global variables are shared (bin/test-plcprog.mjs)"
+  },
+  {
+   "id": "plcprog-force",
+   "name": "Watch and force",
+   "result": "A forced input address reaches the program and its output; a forced variable that the program writes is held, and its output address follows; removing the force gives it back (bin/test-plcprog.mjs)"
+  },
+  {
+   "id": "plcprog-plcopen",
+   "name": "PLCopen XML round trip",
+   "result": "A project with one ladder, one function block diagram and one structured text unit and three tasks is written, read and written again to the same file, and the diagram read back behaves the same on 40 scans; a hand-written diagram file with elements in another order reads correctly (bin/test-plcprog.mjs)"
+  },
+  {
+   "id": "plcprog-motion",
+   "name": "Motion blocks against the closed forms of the trapezoid",
+   "result": "A move of 100 at speed 50 with ramps of 100 takes 2.5 s, is at 12.5 after 0.5 s and at 50 after 1.25 s; a short move peaks at the square root of distance times acceleration; unequal ramps match their closed forms; the speed curve integrates to the distance; the move absolute block reports Done at 2.5 s within two scans (bin/test-plcprog.mjs)"
+  },
+  {
+   "id": "plcprog-screen",
+   "name": "Operator screen on the sample project",
+   "result": "Start latches the motor, six bottle pulses fill a case and stop it, and a typed lift target of 120 is reached in the closed-form 1.7 s (bin/test-plcprog.mjs)"
+  },
+  {
+   "id": "plcprog-ba",
+   "name": "Building automation checks on hand-worked cases",
+   "result": "65 devices on a segment break the limit of 64; 3 devices at 10 mA and one at 12 mA draw 42 mA; 200 mA over 300 m of 1.5 mm² copper drops 1.379 V; address 1/2/3 is the number 2563 in every style (bin/test-plcprog.mjs)"
+  },
+  {
+   "id": "plcprog-messages",
+   "name": "Message topic rules of MQTT 3.1.1",
+   "result": "Wildcards, an empty topic, a topic starting with $, a topic of 65536 bytes and a quality of service of 3 are refused with the rule named; 65535 bytes pass (bin/test-plcprog.mjs)"
+  },
+  {
+   "id": "plcprog-download",
+   "name": "Download to the bench controller",
+   "result": "The CRC-32 of the nine digits is CBF43926; a package passes its own check and a changed file fails the checksum; 100 cycles count to 100, a warm download keeps the count and a cold one resets it, a change while running keeps the count and runs the new body, and a type change is refused (bin/test-plcprog2.mjs)"
+  },
+  {
+   "id": "plcprog-room",
+   "name": "Alarms, trends and screens",
+   "result": "A value over its limit raises only after the delay, stays inside the deadband, needs an acknowledgement, and returns unacknowledged if it came back first; a spike shorter than the delay never alarms; a trend of 100 points cut to 10 buckets keeps the spike; the screen draws the bar half full at 50 and the handler answers over a real HTTP socket (bin/test-plcprog2.mjs)"
+  },
+  {
+   "id": "plcprog-process",
+   "name": "Objects, recipes and the redundant pair",
+   "result": "A motor with no feedback faults after 2 s; a recipe with a value over its limit is refused; a heating phase of a first-order lag ends at 220 ms; after the first of a pair fails the second takes over in 3 cycles and the count goes on from 50 (bin/test-plcprog2.mjs)"
+  },
+  {
+   "id": "plcprog-network",
+   "name": "Network load and delay",
+   "result": "A 100 byte flow every 1 ms loads a 100 Mb/s link 1.104 percent, takes 2 x 11.04 + 0.5 + 5 microseconds over two links and a switch, a hundred of them overload it, and a ring blocks one link (bin/test-plcprog2.mjs)"
+  },
+  {
+   "id": "plcprog-drive",
+   "name": "Drive sizing against closed forms",
+   "result": "A turn in 1 s with a third of the time speeding up is 90 rpm, a load of 0.011 kg m2 needs 0.311 N m, the rms is that times the square root of two thirds, and the best ratio of a pure inertia is the square root of 10 for the stated inertias (bin/test-plcprog2.mjs)"
+  },
+  {
+   "id": "plcprog-gcode",
+   "name": "G-code lengths and times",
+   "result": "A clockwise quarter circle of radius 10 is 5 pi long, 10 mm at 600 mm/min with 100 mm/s2 takes 1.1 s, 0.5 mm takes 2 sqrt(0.5/100) s, and the simulated controller streams a program in exactly the estimated time with every line answered and at most 127 characters waiting (bin/test-plcprog2.mjs)"
+  }
+ ]
+}

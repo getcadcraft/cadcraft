@@ -10,6 +10,7 @@
  */
 
 import { dimGeometry } from './dims.js';
+import { wireBoxPrims } from './acis-plan.js';   // sg-2323: the plan wireframe of solids / meshes kept on a block (their boxes count for bounds and picking)
 import { bpParts } from './blockparams.js';   // 0.10 SU.1804: the objects one reference shows
 import { leaderGeometry, leaderStyle, leaderExtrasTx, leaderStretchMore } from './leader.js';   // ORS.15: + extra leader lines, block content
 import { advance, advanceIn } from './font.js';
@@ -139,6 +140,7 @@ export function prims(e, blocks = null, depth = 0) {
       const m = insertMatrix(e, blk);
       const out = [];
       for (const c of (blk.bp ? bpParts(blk, e.bp) : blk.entities)) for (const p of prims(c, blocks, depth + 1)) out.push(...txPrim(p, m));
+      if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) out.push(...txPrim(p, m));
       // attribute text counts for picking and bounds, not for snaps
       for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const q of txPrim(p, m)) out.push({ ...q, box: true });
       return out;
@@ -565,6 +567,7 @@ export function entityBounds(e, blocks) {
     if (blk) {
       const m = insertMatrix(e, blk);
       for (const c of (blk.bp ? bpParts(blk, e.bp) : blk.entities)) for (const p of prims(c, blocks, 1)) for (const q of txPrim(p, m)) primBounds(q, b);
+      if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) for (const q of txPrim(p, m)) primBounds(q, b);
       for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const q of txPrim(p, m)) primBounds(q, b);
     }
     if (!validBounds(b)) growPt(b, e.x, e.y);
@@ -582,6 +585,7 @@ export function* entityBoundsSteps(e, blocks) {
     const m = insertMatrix(e, blk);
     let n = 0;
     for (const c of (blk.bp ? bpParts(blk, e.bp) : blk.entities)) { for (const p of prims(c, blocks, 1)) for (const q of txPrim(p, m)) primBounds(q, b); if (++n % 256 === 0) yield; }
+    if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) for (const q of txPrim(p, m)) primBounds(q, b);
     for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const q of txPrim(p, m)) primBounds(q, b);
   }
   if (!validBounds(b)) growPt(b, e.x, e.y);
@@ -810,7 +814,7 @@ export function txEntity(e, m) {
     case 'dim': {
       const out = { ...e };
       delete out.block;                     // its imported geometry no longer fits: draw it again
-      for (const k of ['p1', 'p2', 'c', 'loc']) if (e[k]) out[k] = P(e[k].x, e[k].y);
+      for (const k of ['p1', 'p2', 'c', 'loc', 'tp']) if (e[k]) out[k] = P(e[k].x, e[k].y);   // tp: text put by hand (dimtext-grip.js)
       if (e.kind === 'linear' || e.kind === 'ordinate') { const u = { x: m[0] * Math.cos(e.rot || 0) + m[2] * Math.sin(e.rot || 0), y: m[1] * Math.cos(e.rot || 0) + m[3] * Math.sin(e.rot || 0) }; out.rot = normAngle(Math.atan2(u.y, u.x)); }   // ORS.6: an ordinate dimension's datum axes turn with it
       return out;
     }
@@ -1576,7 +1580,7 @@ export function stretchEntity(e, inside, dx, dy) {
       return hit.some(Boolean) ? { ...e, pts: e.pts.map((p, i) => (hit[i] ? mv(p) : p)) } : null;
     }
     case 'dim': {
-      const keys = ['p1', 'p2', 'c', 'loc'].filter((k) => e[k] && inside(e[k]));
+      const keys = ['p1', 'p2', 'c', 'loc', 'tp'].filter((k) => e[k] && inside(e[k]));   // tp: text put by hand (dimtext-grip.js)
       if (!keys.length) return null;
       const out = { ...e };
       delete out.block;   // drawn again from its new points

@@ -1,0 +1,4 @@
+- A mechanical designer who needs the board, its holes and its tall components as bodies to design a housing around.
+- A board designer who needs to hear, in writing, that a mounting hole or a connector has to move, and to say yes or no.
+- A small team that wants the reasons for each change kept with the board instead of in mail.
+- A student learning how electrical and mechanical design hand a board back and forth.

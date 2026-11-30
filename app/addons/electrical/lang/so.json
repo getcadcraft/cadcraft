@@ -410,5 +410,16 @@
   "pv.bad.empty": "Qorshe PV hal-xariiqdaas qayb ma leh.",
   "pv.title": "Qorshe PV hal-xariiq",
   "pv.note": "Tusaalaha iyo miisaska kablaha, oo ay dejisay BimCraft qofkii samaysay tan. Ma aha caddayn u hoggaansanaanta: la xaqiiji injineer aqoon leh iyo koodka hadda shaqeeya.",
-  "pv.done": "Qorshe PV hal-xariiq xaashi cusub ayaa lagu dhigay: {n} qayb, {w} silka. Orod ELTAG si aad u lambarkiiso qaybaha aad rabto."
+  "pv.done": "Qorshe PV hal-xariiq xaashi cusub ayaa lagu dhigay: {n} qayb, {w} silka. Orod ELTAG si aad u lambarkiiso qaybaha aad rabto.",
+  "cmd.eloneline.help": "Shaxda hal-khadka ee skeemada: mid kasta oo awood ah hal mar, xariiqyada isbarbar socda hal khad oo tiradooda la socota, saxan cusub ku jira (ELOL)",
+  "ui.oneline": "Shaxda hal-khadka",
+  "oneline.title": "Shaxda hal-khadka",
+  "oneline.note": "Waxaa laga sameeyay skeemada; isbeddelada soo socda ma raacdo. Waa caawin naqshadeed, ma aha ansixin: injineerka diiwaanka ayaa hubiya.",
+  "oneline.supply": "Isgeyn",
+  "oneline.control": "Xakameyn",
+  "oneline.none": "Skeemada weli ma laha aalado awood (breakers, fuses, xiriirrada weyn, mishiinno, transformers), sidaa darteed wax shaxda hal-khadka loo sameeyo ma jiraan.",
+  "oneline.done": "Shaxda hal-khadka ee saxanka {sheet}: {devices} aalado, {links} xariiq, {buses} bas-xariiq, {supplies} isgeyn soo gala.",
+  "export.exchange": "Guddiyada, wareegyada, kable-yada iyo culeysyada (isweydaarsada korontada, JSON)",
+  "exchange.none": "Naqshaddan weli ma laha guddi qaybin (ELINSTALL, Boards), sidaa darteed wax la isweydaarsado ma jiraan.",
+  "exchange.applied": "Waxaa la cusbooneysiiyay {n} wareeg oo ka yimid faylka isweydaarsada ({unknown} wareeg oo ku jira looma helin naqshaddan)."
 }

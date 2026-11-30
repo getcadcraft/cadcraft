@@ -556,5 +556,22 @@
   "co.bad.out": "Minden új áramnak új nevet kell kapnia: betűvel kezdődjön, legfeljebb 24 karakter legyen, és ne szerepeljen már a modellben.",
   "co.bad.ports": "Adjon meg egy portnevet minden áramhoz.",
   "co.bad.param": "A paramétereket Név=érték alakban írja, pontosvesszővel elválasztva.",
-  "co.added": "A(z) {id} ({prog}) egység hozzáadva a folyamatmodellhez: bemenet {ins}, kimenet {outs}."
+  "co.added": "A(z) {id} ({prog}) egység hozzáadva a folyamatmodellhez: bemenet {ins}, kimenet {outs}.",
+  "live.h.trend": "Trend",
+  "live.trend.tag": "Címke",
+  "live.trend.save": "Trend mentése (CSV)",
+  "live.trend.none": "Még nincs mit kirajzolni. Jelenítsen meg értékeket, vagy olvassa be az eszközöket: minden olvasás hozzáadódik a trendhez.",
+  "live.trend.caption": "{label}: {n} érték, {min} és {max} {unit} között.",
+  "live.trend.gap": "Törések a vonalban: rossz minőség, vagy több mint {s} s-ig nincs érték.",
+  "live.act.fill": "Térkép feltöltése a rajzból",
+  "live.fill.done": "A rajzból {n} címke került a térképre. Adjon meg mindegyikhez egy eszközt és egy címet.",
+  "live.fill.none": "A rajzon lévő összes címke már szerepel a térképen.",
+  "live.poll.label": "Olvasás ismétlése minden",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Az eszközök olvasása {s} másodpercenként. A leállításhoz törölje a jelölést.",
+  "live.poll.off": "Az olvasás leállt.",
+  "live.act.history": "Előzmények betöltése (OPC UA)",
+  "live.hist.hours": "órára vissza",
+  "live.hist.done": "{n} korábbi érték betöltve a szerverről.",
+  "live.hist.none": "Az előzmények betöltéséhez a CadCraft Studio OPC UA-kapcsolata szükséges: a böngészőoldal nem éri el az üzemi szervert."
 }

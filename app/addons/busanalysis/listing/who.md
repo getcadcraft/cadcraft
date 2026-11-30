@@ -1,0 +1,4 @@
+- A vehicle or machine engineer who needs to read a signal database and see what a log file says, without a licence for a full bus tool.
+- A test engineer who wants the other nodes of a bus played from the database while one node is tested, with counters and checksums that are right.
+- A charging-station or substation engineer who wants to check a message by hand or watch a simulated session.
+- A student learning how a signal is packed into a frame, or how a long diagnostic message is cut into frames.

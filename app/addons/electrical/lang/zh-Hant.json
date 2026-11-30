@@ -410,5 +410,16 @@
   "pv.bad.empty": "該太陽能單線圖沒有任何組件。",
   "pv.title": "太陽能單線圖",
   "pv.note": "範例係數與導線表，由製作者在 BimCraft 中設定。不是合規聲明：請與合格工程師確認，並以現行規範為準。",
-  "pv.done": "已將太陽能單線圖置於新圖紙上：{n} 個組件、{w} 條導線。請執行 ELTAG 為需要編號的組件編號。"
+  "pv.done": "已將太陽能單線圖置於新圖紙上：{n} 個組件、{w} 條導線。請執行 ELTAG 為需要編號的組件編號。",
+  "cmd.eloneline.help": "由示意圖產生的單線圖：每個電力設備只出現一次，並聯導體合併為一條線並標示其數量，放在新配置上（ELOL）",
+  "ui.oneline": "單線圖",
+  "oneline.title": "單線圖",
+  "oneline.note": "由示意圖產生，不會隨後續變更更新。僅供繪圖參考，並非核准文件，須由負責工程師複核。",
+  "oneline.supply": "進線",
+  "oneline.control": "控制",
+  "oneline.none": "示意圖中尚無電力設備（斷路器、保險絲、主接點、馬達、變壓器），因此無法產生單線圖。",
+  "oneline.done": "單線圖已放在配置{sheet}：{devices}個設備、{links}段線路、{buses}條匯流排、{supplies}個進線。",
+  "export.exchange": "配電盤、迴路、電纜與負載（電氣交換檔，JSON）",
+  "exchange.none": "圖形中尚無配電盤（ELINSTALL 的「配電盤」），因此沒有可交換的內容。",
+  "exchange.applied": "已依交換檔更新{n}條迴路（其中{unknown}條迴路不在此圖形中）。"
 }

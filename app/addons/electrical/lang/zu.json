@@ -410,5 +410,16 @@
   "pv.bad.empty": "Lelo PV one-line alinazo izingxenye.",
   "pv.title": "Isilinganiso se-PV ngomugqa munye",
   "pv.note": "Izici zesibonelo namathebula wocingo, asethwe yi-BimCraft ngumuntu owenze lokhu. Akuyona isitatimende sokuthobela: xhumana nengcweti eyaziwayo nomthetho osebenzayo.",
-  "pv.done": "Isilinganiso se-PV ngomugqa munye sibekwe ishidi elisha: izingxenye {n}, izintambo zocingo {w}. Sebenzisa ELTAG ukunikeza amanombolo izingxenye ozifunayo."
+  "pv.done": "Isilinganiso se-PV ngomugqa munye sibekwe ishidi elisha: izingxenye {n}, izintambo zocingo {w}. Sebenzisa ELTAG ukunikeza amanombolo izingxenye ozifunayo.",
+  "cmd.eloneline.help": "Idayagremu yomugqa oyodwa evela kumdwebo wesikimu: idivayisi ngayinye yamandla kanye kanye, izintambo ezifanayo njengomugqa oyodwa nenani lazo, ishidi elisha (ELOL)",
+  "ui.oneline": "Idayagremu yomugqa oyodwa",
+  "oneline.title": "Idayagremu yomugqa oyodwa",
+  "oneline.note": "Yenziwe kusuka esikimwini; ayilandeli izinguquko ezizayo. Isisiza ukudweba, hhayi ukuvunywa: unjiniyela wokugcina uyayihlola.",
+  "oneline.supply": "Ukuhlinzeka",
+  "oneline.control": "Ukulawula",
+  "oneline.none": "Isikimu asikabi nazidivayisi zamandla (amabhreka, amafuse, oxhumana nabo abakhulu, izinjini, izinguquli), ngakho akukho okwenziwa idayagremu yomugqa oyodwa.",
+  "oneline.done": "Idayagremu yomugqa oyodwa ishidi {sheet}: amadivayisi {devices}, izintambo {links}, amabhasi {buses}, ukuhlinzeka okungenayo {supplies}.",
+  "export.exchange": "Amabhodi, amasekhethi, izintambo nemithwalo (ukushintshaniswa kukagesi, i-JSON)",
+  "exchange.none": "Umdwebo awukabi nabhodi losabalalo (ELINSTALL, Amabhodi), ngakho akukho okushintshwayo.",
+  "exchange.applied": "Amasekhethi abuyekeziwe: {n} kusuka efayeleni lokushintshana (kukhona {unknown} amasekhethi kuwo angekho kulolu dwebo)."
 }

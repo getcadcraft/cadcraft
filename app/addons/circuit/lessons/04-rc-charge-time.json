@@ -1,0 +1,187 @@
+{
+ "format": "cadcraft-lesson",
+ "version": 1,
+ "id": "rc",
+ "title": "RC charge time",
+ "goal": "Charge a capacitor through a resistor and see that the voltage reaches 63 percent of the supply after one time constant, R times C.",
+ "vars": {
+  "V": "5",
+  "R": "10k",
+  "C": "100n",
+  "C2": "200n"
+ },
+ "steps": [
+  {
+   "title": "A pulse into R and C",
+   "text": "Build a pulse source (0 to 5 V, 20 ms wide, 40 ms period), R1 = 10k in series, and C1 = 100n from the output to ground. Name the net out and put a scope on it. The time constant is R x C = 1 ms. Run Transient for 5 ms or Live and watch the capacitor charge.",
+   "live": true,
+   "circuit": {
+    "parts": [
+     {
+      "id": "V1",
+      "type": "VPULSE",
+      "at": [
+       80,
+       160
+      ],
+      "values": {
+       "v1": "0",
+       "v2": "$V",
+       "pw": "20m",
+       "per": "40m"
+      }
+     },
+     {
+      "id": "R1",
+      "type": "R",
+      "at": [
+       200,
+       120
+      ],
+      "values": {
+       "value": "$R"
+      }
+     },
+     {
+      "id": "C1",
+      "type": "C",
+      "at": [
+       320,
+       160
+      ],
+      "rot": 1,
+      "values": {
+       "value": "$C"
+      }
+     },
+     {
+      "id": "XS1",
+      "type": "SCOPE",
+      "at": [
+       440,
+       120
+      ]
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       240
+      ]
+     },
+     {
+      "id": "G2",
+      "type": "GND",
+      "at": [
+       320,
+       240
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "V1.p",
+      "R1.a"
+     ],
+     [
+      "R1.b",
+      "C1.a"
+     ],
+     [
+      "C1.a",
+      "XS1.in"
+     ],
+     [
+      "C1.b",
+      "G2.g"
+     ],
+     [
+      "V1.n",
+      "G1.g"
+     ]
+    ],
+    "names": {
+     "R1.b": "out"
+    }
+   },
+   "checks": [
+    {
+     "measure": "v(out)",
+     "at": "R*C",
+     "run": {
+      "tstep": "R*C/200"
+     },
+     "label": "Voltage at out after one time constant",
+     "expect": "V*(1-exp(-1))",
+     "tol": {
+      "rel": 0.02
+     },
+     "hint": "After one time constant R x C the capacitor has reached 1 - 1/e, about 63 percent, of the supply. Check R1 = 10k and C1 = 100n."
+    },
+    {
+     "measure": "v(out)",
+     "at": "3*R*C",
+     "run": {
+      "tstep": "R*C/200"
+     },
+     "label": "Voltage at out after three time constants",
+     "expect": "V*(1-exp(-3))",
+     "tol": {
+      "rel": 0.02
+     },
+     "hint": "After three time constants the capacitor is within 5 percent of the supply."
+    }
+   ]
+  },
+  {
+   "title": "Time to half",
+   "text": "Half the supply, 2.5 V, is reached sooner than one time constant. The closed form is R x C x ln 2. Read the crossing time off the scope or the plot.",
+   "live": true,
+   "circuit": {
+    "from": "previous"
+   },
+   "checks": [
+    {
+     "measure": "tcross(v(out), V/2)",
+     "run": {
+      "tstop": "10*R*C",
+      "tstep": "R*C/200"
+     },
+     "label": "Time for out to reach half the supply",
+     "expect": "R*C*ln(2)",
+     "tol": {
+      "rel": 0.02
+     },
+     "hint": "The time to reach half is 0.693 x R x C, about 0.69 ms here."
+    }
+   ]
+  },
+  {
+   "title": "Double the capacitor",
+   "text": "Change C1 to 200n. Twice the capacitance takes twice as long.",
+   "live": true,
+   "circuit": {
+    "from": "previous",
+    "set": {
+     "C1.value": "$C2"
+    }
+   },
+   "checks": [
+    {
+     "measure": "tcross(v(out), V/2)",
+     "run": {
+      "tstop": "10*R*C2",
+      "tstep": "R*C2/200"
+     },
+     "label": "Time for out to reach half the supply",
+     "expect": "R*C2*ln(2)",
+     "tol": {
+      "rel": 0.02
+     },
+     "hint": "The time constant is now R x 200n = 2 ms, so half the supply takes 0.693 x 2 ms."
+    }
+   ]
+  }
+ ]
+}

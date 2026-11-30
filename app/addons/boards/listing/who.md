@@ -1,0 +1,4 @@
+- An electronics engineer or a maker with a small board (tens of parts, two to six copper layers) who wants it placed, routed, checked and written out.
+- Someone who needs the impedance of a trace or a pair on a given stackup, with the method and a second figure to compare.
+- A person sending a board out who wants to know the files say what the board says before paying for it.
+- A student learning how a netlist becomes a board, what a board house checks, and what a panel is.

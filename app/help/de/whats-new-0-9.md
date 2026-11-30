@@ -2,7 +2,7 @@
 title: Neuigkeiten in 0.9 (früher)
 summary: Schraffuren, die ihrer Begrenzung folgen, Layergruppen, gestapelte Geschosse, intelligente 2D-Wände mit Türen und Fenstern, Textstile und ein formatierter Texteditor, eine schwebende Befehlszeile, Rasterfang, zehn Arten, einen Bogen zu zeichnen, und der Bereich Dokumente.
 keywords: Neuigkeiten 0.9, früheres Release, Neuigkeiten, 0.9, Versionshinweise, Änderungsprotokoll, Schraffur, assoziative Schraffur, hatchedit, pat-Datei, Musterdatei, Layergruppen, laygroup, Geschosse, gestapelte Geschosse, floorlayers, intelligente Wände, Wand, Tür, Fenster, Wandwerkzeuge, Textstil, Stil, MText-Editor, Absatztext, Formatierung, schwebende Befehlszeile, Befehlszeile, oberer Bereich, kompakt, am Raster einrasten, Rasterfang, F9, Bogen, Dokumente, Auschecken, UK-Stahlprofile, draw.io, Thai-Text, DXF R12, Neuigkeiten, Änderungen, 0.8, 0.8.1, Version, neue Funktionen, Autovervollständigung, Geist, Tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, Zeichnen ohne Sehen, Bildschirmleser, limits, Peilungen, aunits, shx, diagram, ole, Verlauf, vergleichen, in Worten, Eigenschaften, Fuß und Zoll, strecken, Sprachen, Eingabegeräte, Probleme, live, Assistenten
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Dies hat sich in CadCraft 0.9 gegenüber 0.8.1 geändert. CadCraft ist die 2D- und 3D-Zeichen-App von CadCraft Studio 0.9 und seinen acht Apps. 0.9 vollendet das Zeichnen von Grundrissen, bringt Textstile und einen echten Texteditor und schafft mehr Platz auf dem Bildschirm.

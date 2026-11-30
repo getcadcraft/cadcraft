@@ -25,7 +25,7 @@ export function mountPropsNone(ctx) {
     const nf = (id, label, kind, value, set, extra = {}) => field({ key: id, kind, label, ...extra }, value, { ...curOpts((d, v) => set(v)), id });
     const c = doc.current;
     const dimSet = (key, label, extra = {}) => nf('cc-cur-d' + key, label, extra.kind || 'len', c.dim[key], (v) => {
-      doc.current.dim = { ...doc.current.dim, [key]: key === 'dec' ? Math.min(8, Math.round(v)) : v };
+      doc.current.dim = { ...doc.current.dim, [key]: key === 'dec' ? Math.min(8, Math.round(v)) : v }; doc.touch();
       status(t('props.cur.dimset', { what: label, v: fmt(doc.current.dim[key]) }));
     }, extra);
     const layerOf = doc.layers.get(c.layer);
@@ -104,7 +104,7 @@ export function mountPropsNone(ctx) {
     sel('lay-lt', LAY, t('props.lt'), 'lt', layerOf?.linetype || 'Continuous', (v) => doc.setLayer(c.layer, { linetype: v }), { forLayer: true });
     sel('lay-lw', LAY, t('props.lw'), 'lw', layerOf?.lineweight ?? -3, (v) => doc.setLayer(c.layer, { lineweight: v }), { forLayer: true });
     const dimSet = (key, label, kind, extra = {}) => num('cur-d' + key, DIM, label, kind, c.dim[key], (v) => {
-      doc.current.dim = { ...doc.current.dim, [key]: key === 'dec' ? Math.min(8, Math.round(v)) : v };
+      doc.current.dim = { ...doc.current.dim, [key]: key === 'dec' ? Math.min(8, Math.round(v)) : v }; doc.touch();
       status(t('props.cur.dimset', { what: label, v: fmt(doc.current.dim[key]) }));
     }, extra);
     dimSet('txt', t('props.dim.txt'), 'len', { gt0: true }); dimSet('asz', t('props.dim.asz'), 'len', { min: 0 });
@@ -177,7 +177,7 @@ export function mountPropsNone(ctx) {
 
   function applyDimUnit(v) {
     if (v === 'custom') return;
-    doc.current.dim = withTextUnit(doc.current.dim, v, textUnitMm(doc.meta, doc.layout).mm);
+    doc.current.dim = withTextUnit(doc.current.dim, v, textUnitMm(doc.meta, doc.layout).mm); doc.touch();
     status(t('cmd.dimtextunit.set', { unit: v || t('props.dim.tunit.drawing') }));
   }
   /** Units in the text of new dimensions (0.6 DC.72): mm, cm, m, km or the drawing's own (dimstyle.js withTextUnit). */

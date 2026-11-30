@@ -1,0 +1,277 @@
+{
+ "format": "cadcraft-fault-exercise",
+ "version": 1,
+ "id": "f-bjt",
+ "title": "A transistor switch that stays off",
+ "story": "A 5 V input drives the base of an NPN transistor through R1 = 4.7k. The transistor should switch the 330 ohm load R2 on, pulling the collector near ground. It does not. Measure the collector and base voltages and the currents, then name the part and the kind of fault. For a transistor, say dead when it has stopped working as a whole, or open when one lead has come away (the answer then names the part, not the lead).",
+ "vars": {
+  "Vcc": "5",
+  "Vin": "5",
+  "Rb": "4.7k",
+  "Rc": "330",
+  "Is": "1e-16",
+  "Rbbad": "470k"
+ },
+ "circuit": {
+  "parts": [
+   {
+    "id": "V1",
+    "type": "V",
+    "at": [
+     80,
+     160
+    ],
+    "values": {
+     "dc": "$Vcc"
+    }
+   },
+   {
+    "id": "V2",
+    "type": "V",
+    "at": [
+     120,
+     220
+    ],
+    "values": {
+     "dc": "$Vin"
+    }
+   },
+   {
+    "id": "R2",
+    "type": "R",
+    "at": [
+     420,
+     100
+    ],
+    "rot": 1,
+    "values": {
+     "value": "$Rc"
+    }
+   },
+   {
+    "id": "Q1",
+    "type": "NPN",
+    "at": [
+     400,
+     200
+    ]
+   },
+   {
+    "id": "R1",
+    "type": "R",
+    "at": [
+     270,
+     200
+    ],
+    "values": {
+     "value": "$Rb"
+    }
+   },
+   {
+    "id": "G1",
+    "type": "GND",
+    "at": [
+     80,
+     240
+    ]
+   },
+   {
+    "id": "G2",
+    "type": "GND",
+    "at": [
+     420,
+     280
+    ]
+   },
+   {
+    "id": "G3",
+    "type": "GND",
+    "at": [
+     120,
+     300
+    ]
+   }
+  ],
+  "wires": [
+   [
+    "R2.a",
+    "V1.p"
+   ],
+   [
+    "R2.b",
+    "Q1.c"
+   ],
+   [
+    "V2.p",
+    "R1.a"
+   ],
+   [
+    "R1.b",
+    "Q1.b"
+   ],
+   [
+    "Q1.e",
+    "G2.g"
+   ],
+   [
+    "V1.n",
+    "G1.g"
+   ],
+   [
+    "V2.n",
+    "G3.g"
+   ]
+  ],
+  "names": {
+   "Q1.c": "col",
+   "Q1.b": "base"
+  }
+ },
+ "kinds": [
+  "open",
+  "short",
+  "value",
+  "dead"
+ ],
+ "probes": [
+  {
+   "measure": "v(col)",
+   "label": "Collector voltage"
+  },
+  {
+   "measure": "v(base)",
+   "label": "Base voltage"
+  },
+  {
+   "measure": "i(R1)",
+   "label": "Current through R1"
+  },
+  {
+   "measure": "i(R2)",
+   "label": "Current through R2"
+  }
+ ],
+ "faults": [
+  {
+   "part": "R1",
+   "kind": "open",
+   "why": "R1 is open: no base current can flow, so the transistor stays off. The base sits at 0 V and the collector at the supply.",
+   "reads": [
+    {
+     "measure": "v(col)",
+     "expect": "Vcc",
+     "tol": {
+      "abs": 0.05
+     }
+    },
+    {
+     "measure": "v(base)",
+     "expect": "0",
+     "tol": {
+      "abs": 0.01
+     }
+    }
+   ]
+  },
+  {
+   "part": "Q1",
+   "kind": "dead",
+   "why": "The transistor has stopped conducting: the base resistor carries almost no current, the base rises to the input voltage and the collector stays at the supply.",
+   "reads": [
+    {
+     "measure": "v(col)",
+     "expect": "Vcc",
+     "tol": {
+      "abs": 0.05
+     }
+    },
+    {
+     "measure": "v(base)",
+     "expect": "Vin",
+     "tol": {
+      "abs": 0.05
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "0",
+     "tol": {
+      "abs": 0.000001
+     }
+    }
+   ]
+  },
+  {
+   "part": "Q1",
+   "kind": "open",
+   "pin": "c",
+   "why": "The collector lead is open: base current still flows into the junction, but no load current can, so the collector sits at the supply and the load carries nothing.",
+   "reads": [
+    {
+     "measure": "v(col)",
+     "expect": "Vcc",
+     "tol": {
+      "abs": 0.05
+     }
+    },
+    {
+     "measure": "i(R2)",
+     "expect": "0",
+     "tol": {
+      "abs": 0.000001
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "(Vin-diode_drop(Vin,Rb,Is,1))/Rb",
+     "tol": {
+      "rel": 0.06
+     }
+    }
+   ]
+  },
+  {
+   "part": "R2",
+   "kind": "short",
+   "why": "The load resistor is shorted: the collector is tied to the supply, and the transistor is no longer limited by the load so it carries its gain times the base current.",
+   "reads": [
+    {
+     "measure": "v(col)",
+     "expect": "Vcc",
+     "tol": {
+      "abs": 0.05
+     }
+    },
+    {
+     "measure": "i(R2)",
+     "expect": "100*(Vin-diode_drop(Vin,Rb,Is,1))/Rb",
+     "tol": {
+      "rel": 0.08
+     }
+    }
+   ]
+  },
+  {
+   "part": "R1",
+   "kind": "value",
+   "value": "$Rbbad",
+   "why": "R1 has the wrong value (470k instead of 4.7k): the base current is a hundredth of what it should be, so the transistor is only a little on and the collector stays high.",
+   "reads": [
+    {
+     "measure": "i(R1)",
+     "expect": "(Vin-diode_drop(Vin,Rbbad,Is,1))/Rbbad",
+     "tol": {
+      "rel": 0.06
+     }
+    },
+    {
+     "measure": "v(col)",
+     "expect": "Vcc-Rc*100*(Vin-diode_drop(Vin,Rbbad,Is,1))/Rbbad",
+     "tol": {
+      "abs": 0.1
+     }
+    }
+   ]
+  }
+ ]
+}

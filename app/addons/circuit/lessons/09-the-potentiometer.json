@@ -1,0 +1,227 @@
+{
+ "format": "cadcraft-lesson",
+ "version": 1,
+ "id": "pot",
+ "title": "The potentiometer",
+ "goal": "Use a potentiometer as an adjustable voltage divider, and see how a load changes what the wiper gives.",
+ "vars": {
+  "V": "5",
+  "Rp": "10k",
+  "RL": "10k",
+  "pos1": "0.25",
+  "pos2": "0.8",
+  "pos3": "0.5"
+ },
+ "steps": [
+  {
+   "title": "A knob that sets a voltage",
+   "text": "Build a 5 V source with a potentiometer across it: the end marked b to the plus, the end marked a to ground. Name the wiper net out. Set the position to 0.25. Switch on Live and drag the knob on the sheet to see the voltage move.",
+   "live": true,
+   "circuit": {
+    "parts": [
+     {
+      "id": "V1",
+      "type": "V",
+      "at": [
+       80,
+       160
+      ],
+      "values": {
+       "dc": "$V"
+      }
+     },
+     {
+      "id": "RV1",
+      "type": "POT",
+      "at": [
+       320,
+       160
+      ],
+      "rot": 3,
+      "values": {
+       "value": "$Rp",
+       "pos": "$pos1"
+      }
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       240
+      ]
+     },
+     {
+      "id": "G2",
+      "type": "GND",
+      "at": [
+       320,
+       240
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "V1.p",
+      "RV1.b"
+     ],
+     [
+      "RV1.a",
+      "G2.g"
+     ],
+     [
+      "V1.n",
+      "G1.g"
+     ]
+    ],
+    "names": {
+     "RV1.w": "out"
+    }
+   },
+   "checks": [
+    {
+     "measure": "v(out)",
+     "label": "Wiper voltage",
+     "expect": "V*pos1",
+     "tol": {
+      "abs": 0.05
+     },
+     "hint": "The wiper gives the supply times its position, from 0 at the grounded end to the full supply at the other. Set pos to 0.25."
+    }
+   ]
+  },
+  {
+   "title": "Turn it up",
+   "text": "Turn the knob to about 0.8. You can drag it on the sheet in Live mode or type the position in the inspector.",
+   "live": true,
+   "circuit": {
+    "parts": [
+     {
+      "id": "V1",
+      "type": "V",
+      "at": [
+       80,
+       160
+      ],
+      "values": {
+       "dc": "$V"
+      }
+     },
+     {
+      "id": "RV1",
+      "type": "POT",
+      "at": [
+       320,
+       160
+      ],
+      "rot": 3,
+      "values": {
+       "value": "$Rp",
+       "pos": "$pos2"
+      }
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       240
+      ]
+     },
+     {
+      "id": "G2",
+      "type": "GND",
+      "at": [
+       320,
+       240
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "V1.p",
+      "RV1.b"
+     ],
+     [
+      "RV1.a",
+      "G2.g"
+     ],
+     [
+      "V1.n",
+      "G1.g"
+     ]
+    ],
+    "names": {
+     "RV1.w": "out"
+    }
+   },
+   "checks": [
+    {
+     "measure": "v(out)",
+     "label": "Wiper voltage",
+     "expect": "V*pos2",
+     "tol": {
+      "abs": 0.2
+     },
+     "hint": "At position 0.8 the wiper should read four fifths of the supply, 4 V."
+    }
+   ]
+  },
+  {
+   "title": "Put a load on the wiper",
+   "text": "Set the position to 0.5 and connect a 10k load RL from the wiper to ground. The load is in parallel with the lower half of the track, so the voltage falls below the unloaded half supply.",
+   "live": true,
+   "circuit": {
+    "from": "previous",
+    "set": {
+     "RV1.pos": "$pos3"
+    },
+    "add": {
+     "parts": [
+      {
+       "id": "RL",
+       "type": "R",
+       "at": [
+        200,
+        200
+       ],
+       "rot": 1,
+       "values": {
+        "value": "$RL"
+       }
+      },
+      {
+       "id": "G3",
+       "type": "GND",
+       "at": [
+        200,
+        280
+       ]
+      }
+     ],
+     "wires": [
+      [
+       "RL.a",
+       "RV1.w"
+      ],
+      [
+       "RL.b",
+       "G3.g"
+      ]
+     ]
+    }
+   },
+   "checks": [
+    {
+     "measure": "v(out)",
+     "label": "Loaded wiper voltage",
+     "expect": "V*(pos3*Rp*RL/(pos3*Rp+RL))/((1-pos3)*Rp+pos3*Rp*RL/(pos3*Rp+RL))",
+     "tol": {
+      "rel": 0.02
+     },
+     "hint": "The lower part of the track, pos x Rp, is in parallel with RL. The upper part (1 - pos) x Rp is in series with that pair."
+    }
+   ]
+  }
+ ]
+}

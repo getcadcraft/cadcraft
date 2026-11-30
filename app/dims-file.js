@@ -49,6 +49,7 @@ export function dimxOf(e) {
   if (e.brk && typeof e.brk === 'object') x.brk = e.brk;
   if (e.insp && typeof e.insp === 'object') x.insp = e.insp;
   if (e.assoc && typeof e.assoc === 'object') x.assoc = e.assoc;
+  if (e.tp && fin(e.tp.x) && fin(e.tp.y)) x.tp = [e.tp.x, e.tp.y];   // full 64-bit (JSON keeps every digit)   // the text put by hand (dimtext-grip.js, sg-1999)
   return Object.keys(x).length ? x : null;
 }
 export function dimxItems(e) {
@@ -95,9 +96,10 @@ export function dimxApply(strs, d) {
   }
   if (x.assoc && typeof x.assoc === 'object') {
     const a = {};
-    for (const k of ['p1', 'p2', 'c', 'o']) { const v = x.assoc[k]; if (v && typeof v === 'object' && TOKEN.test(String(v.t ?? '')) && (v.g === undefined || /^[a-z]{1,3}\d{0,6}$/.test(String(v.g)))) a[k] = { t: String(v.t), ...(v.g !== undefined ? { g: String(v.g) } : {}) }; }
+    for (const k of ['p1', 'p2', 'c', 'o']) { const v = x.assoc[k]; if (v && typeof v === 'object' && TOKEN.test(String(v.t ?? '')) && (v.g === undefined || /^([a-z]{1,3}\d{0,6}|wt\d{1,15})$/.test(String(v.g)))) a[k] = { t: String(v.t), ...(v.g !== undefined ? { g: String(v.g) } : {}) }; }
     if (Object.keys(a).length) o.assoc = a;
   }
+  if (Array.isArray(x.tp) && x.tp.length === 2 && fin(x.tp[0]) && fin(x.tp[1]) && Math.abs(x.tp[0]) < 1e15 && Math.abs(x.tp[1]) < 1e15) o.tp = { x: x.tp[0], y: x.tp[1] };   // sg-1999
   if (o !== d && (o.kind !== d.kind || o.jogf !== undefined || o.brk || o.insp)) delete o.block;   // CadCraft draws these itself
   return o;
 }

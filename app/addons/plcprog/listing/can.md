@@ -1,0 +1,14 @@
+- Write a project of program units, each in ladder, structured text or function block diagram, and run them in tasks with their own intervals and priorities. PLC programming tab, Project. {#plcprog-tasks}
+- Type a ladder rung or a block diagram in a short notation and see it drawn at once; in CadCraft, draw it into the drawing. Program unit. {#plcprog-ladder} {#plcprog-fbd}
+- Run the project on a simulated controller, watch every variable and force any of them. Check and simulate. {#plcprog-force}
+- Build an operator screen of lamps, buttons, switches, values, number entries and bars bound to your variables. Operator screen. {#plcprog-screen}
+- Move simulated axes with motion blocks: power, home, move absolute, move relative, move velocity, stop. Motion axes. {#plcprog-motion}
+- Save and open PLCopen XML with all three languages. Files. {#plcprog-plcopen}
+- Plan group addresses, bus lines and object lists and check them against cited limits. Building automation plan. {#plcprog-ba}
+- Define topics and payloads for edge data, check them against the MQTT 3.1.1 topic rules, and preview the payloads with live values. Messages for edge data. {#plcprog-messages}
+- Pack the project as PLCopen XML with a manifest and checksum, load it into a simulated bench controller (stop, load, check, start), change it while running, and compare it with the project. Download to a controller. {#plcprog-download}
+- Run a control room on the bench controller: tags, alarms with limits, delay, deadband and acknowledgement, trends, an overview screen and an alarm log. Control room. {#plcprog-room}
+- Place motor and valve objects made from one type each, run recipes and batches with limits and phases, and test a pair of controllers where the second takes over. Process control. {#plcprog-process}
+- Plan a plant network: the load on every link and the delay of every cyclic flow. Plant network. {#plcprog-network}
+- Size a drive for a move and pick from your own motor table. Drive sizing. {#plcprog-drive}
+- Read G-code, estimate its time and stream it to a simulated machine controller. Machine control with G-code. {#plcprog-gcode}

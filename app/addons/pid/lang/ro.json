@@ -556,5 +556,22 @@
   "co.bad.out": "Fiecare flux nou necesită un nume nou: să înceapă cu o literă, să aibă până la 24 de caractere și să nu existe deja în model.",
   "co.bad.ports": "Introduceți câte un nume de port pentru fiecare flux.",
   "co.bad.param": "Scrieți parametrii sub forma Nume=valoare, separați prin punct și virgulă.",
-  "co.added": "Unitatea {id} ({prog}) a fost adăugată în modelul de proces: intrări {ins}, ieșiri {outs}."
+  "co.added": "Unitatea {id} ({prog}) a fost adăugată în modelul de proces: intrări {ins}, ieșiri {outs}.",
+  "live.h.trend": "Tendință",
+  "live.trend.tag": "Etichetă",
+  "live.trend.save": "Salvare tendință (CSV)",
+  "live.trend.none": "Nimic de desenat încă. Afișați valorile sau citiți dispozitivele: fiecare citire adaugă la tendință.",
+  "live.trend.caption": "{label}: {n} valori, de la {min} la {max} {unit}.",
+  "live.trend.gap": "Întreruperi ale liniei: calitate proastă sau nicio valoare mai mult de {s} s.",
+  "live.act.fill": "Completare hartă din desen",
+  "live.fill.done": "{n} etichete din desen adăugate pe hartă. Atribuiți fiecăreia un dispozitiv și o adresă.",
+  "live.fill.none": "Toate etichetele din desen sunt deja pe hartă.",
+  "live.poll.label": "Continuă citirea la fiecare",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Citirea dispozitivelor la fiecare {s} s. Debifați pentru oprire.",
+  "live.poll.off": "Citire oprită.",
+  "live.act.history": "Încărcare istoric (OPC UA)",
+  "live.hist.hours": "ore în urmă",
+  "live.hist.done": "{n} valori anterioare încărcate de la server.",
+  "live.hist.none": "Încărcarea istoricului necesită conexiunea OPC UA a CadCraft Studio: o pagină de browser nu poate ajunge la un server de instalație."
 }

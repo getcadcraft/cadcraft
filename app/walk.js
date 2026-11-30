@@ -28,6 +28,12 @@
  *     out.pdf(p)                      a PDF underlay (0.7 D7.24, pdfunder.js): { file, page, m: [a b c d e f] (the page's points →
  *                                     drawing), w, h, clip: [x, y, …] (its frame), alpha, mono, contrast, layers: { id: bool } }
  *
+ *     out.segs(color, segs, m, lw, o) (optional, sg-2323) the plan wireframe of a solid or mesh the drawing keeps (acis-plan.js): a flat
+ *                                     Float64Array [x1, y1, x2, y2, …] in the object's own coordinates, `m` the placement (null = none);
+ *                                     without out.segs it comes as strokes of lines
+ *   walk(…, { solids }) = kept items (doc.solids: the model space's) drawn after the entities; a block's own `solids` are drawn with
+ *                                     every reference of it, by the same colour, layer and ByBlock rules as its objects
+ *
  * `penLt(color)` (0.7 DC.14, plot.js): the linetype a plot style table's pen gives that colour, or null; `ltTable`: the table's scale
  * for the dashes of non-ISO linetypes.
  * `plot: true` also skips layers set not to plot. `frozen` (0.5 VP.1) = a Set of upper-case layer names frozen in the
@@ -47,13 +53,17 @@ import { hatchLines } from './hatch.js';
 import { gradOf, gradientFill } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { leaderGeometry } from './leader.js';
 import { resolveLt, resolveLw, patternOf, dashPrims } from './linetypes.js';
-import { findPicture } from './pictures.js';
+import { findPicture, picturesOf } from './pictures.js';
+import { olePicture, fromB64 } from './ole.js';
 import { findPdf } from './pdfmodel.js';
 import { isIsoLinetype } from './plotstyle.js';
 import { clipOut, clipPoly } from './xclip.js';
 import { floorView } from './floors.js';   // 0.9 PLAN2D.3: stacked floors
 import { classView } from './classes.js';   // 0.8 SU.912 (sx-classes): ByClass styles, hidden classes, viewport class overrides
 import { annoView, annoVpKey } from './anno-scale-cad.js';   // ORS.26: annotative objects at several scales (a viewport shows the size for its scale)
+import { outlineOf } from './fillmode.js';   // ORS2.6
+import { constructionLook } from './bconstruct.js';   // ORS2.9
+import { wireOf } from './acis-plan.js';   // sg-2323: the plan wireframe of kept solids, surfaces and meshes
 import { runNow, ticker } from './slices.js';   // 0.11 PERF.9: walkSteps, the walk in slices
 
 /** How strongly what is outside REFEDIT's working set is drawn (0.6 DF.5). */
@@ -63,7 +73,7 @@ const COMPOSITE = new Set(['insert', 'dim', 'mleader']);   // objects that draw 
 /** 0.11 PERF.9 (perf-finish-11): walk() runs walkSteps() at once. walkSteps is the same walk as a generator: it yields now and then (also
  *  inside a block reference with many objects), so view.js can build a big drawing's picture in slices (slices.js); the output is the same. */
 export function walk(doc, entities, out, opts = {}) { runNow(walkSteps(doc, entities, out, opts)); }
-export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen = null, penLt = null, ltTable = 1, lockFade = 0 } = {}) {   // ORS.28: lockFade 0–0.9 = how much objects on locked layers fade (view.js passes it; plots never do)
+export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen = null, penLt = null, ltTable = 1, lockFade = 0, solids = null } = {}) {   // ORS.28: lockFade 0–0.9 = how much objects on locked layers fade (view.js passes it; plots never do)
   // per-viewport layer overrides (VP.3, frozenSet(vp).ovr): the layers as that viewport shows them
   const ovr = frozen && frozen.ovr;
   if (ovr && ovr.size) {
@@ -81,6 +91,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
   };
   const P = (mm, x, y) => (mm ? mApply(mm, { x, y }) : { x, y });
   const ltscale = doc.meta?.ltscale > 0 ? doc.meta.ltscale : 1;
+  const fillOff = doc.meta?.fillmode === 0;   // ORS2.6 (fillmode.js): solid and gradient fills as outlines, wide polylines as edges
   const patterns = new Map();
   const pattern = (name) => { if (!patterns.has(name)) patterns.set(name, patternOf(doc, name)); return patterns.get(name); };
   // lines in the object's own coordinates, dashed by its linetype there (so a scaled block scales its dashes), then placed
@@ -108,10 +119,30 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
   // emit(e, …): what one object draws. A reference, dimension or multileader is a generator (its parts may be many: it yields between
   // them, 0.11 PERF.9); every other object is drawn by a plain call. `e` has been through the class view already (pass()).
   const tick = ticker(32);
-  const pass = (e) => (cv ? cv(e) : e);   // 0.8 SU.912: object → class → layer (classes.js); null = not drawn
+  const pass = (e) => { if (e && e.constr) e = constructionLook(e); return cv ? cv(e) : e; };   // 0.8 SU.912: object → class → layer (classes.js); null = not drawn. ORS2.9: construction geometry in the block editor: grey and dashed
   const emit = function* (e, byBlock, parentLayer, mm, depth, blk = {}) {
     if (depth > 16 || !e) return;
     if (COMPOSITE.has(e.type)) yield* parts(e, byBlock, parentLayer, mm, depth, blk); else one(e, byBlock, parentLayer, mm, blk);
+  };
+  // sg-2323: kept solids, surfaces and meshes (acis-plan.js) as plan lines, with the layer / colour / ByBlock rules of any object
+  const solidOut = function* (items, mm, byBlock, parentLayer, blk) {
+    for (const it of items) {
+      if (!shown(it.layer === '0' && parentLayer ? parentLayer : it.layer)) continue;
+      const w = wireOf(it);
+      if (!w || !w.n) continue;
+      out.layer?.(it.layer === '0' && parentLayer ? parentLayer : it.layer);
+      const color = resolveColor(doc, it, byBlock, parentLayer), lw = resolveLw(doc, it, blk.lw, parentLayer), o = optsOf(trOf(it, blk.tr, parentLayer));
+      if (out.segs) out.segs(color, w.segs, mm, lw, o);
+      else {
+        const s = w.segs, ps = [];
+        for (let i = 0; i + 3 < s.length; i += 4) {
+          const a = P(mm, s[i], s[i + 1]), b = P(mm, s[i + 2], s[i + 3]);
+          ps.push({ k: 'L', x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+        }
+        out.stroke(color, ps, lw, o);
+      }
+      if (tick()) yield;
+    }
   };
   const parts = function* (e, byBlock, parentLayer, mm, depth, blk) {
     const color = resolveColor(doc, e, byBlock, parentLayer);
@@ -119,13 +150,15 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
     const tr = trOf(e, blk.tr, parentLayer);
     {
       {
-        let parts, m2 = mm;
+        let parts, m2 = mm, ents0 = null, att0 = null, bsol = null;   // ORS2.12: the block body and its attributes, for out.share
         if (e.type === 'insert') {
           const blk = doc.blocks.get(e.block);
           if (!blk) return;
           // the block, then its attributes (visible ones with a value; same layer and colour rules)
+          bsol = blk.solids?.length ? blk.solids : null;   // sg-2323
           const ents = blk.bp ? bpParts(blk, e.bp) : blk.entities;   // 0.10 SU.1804: several visibility parameters
           parts = blk.attdefs?.length || e.attrs ? [...ents, ...attrTexts(e, blk)] : ents;
+          ents0 = ents; att0 = parts === ents ? [] : parts.slice(ents.length);
           const im = insertMatrix(e, blk);
           m2 = mm ? mMul(mm, im) : im;
         } else parts = e.type === 'mleader' ? leaderGeometry(e) : dimParts(e, doc.blocks);   // a multileader draws itself, like a dimension
@@ -134,25 +167,29 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
         // a clipped reference (XCLIP, 0.5 WL.16): its contents pass through an output that keeps what is inside the clip
         const cp = e.type === 'insert' ? clipPoly(e) : null, outer = out;
         if (cp) out = clipOut(out, cp.map((q) => mApply(m2, q)));
+        // ORS2.12 (plotblocks.js): an output that writes a block once and places it by reference takes the body; the attributes stay ours
+        if (ents0 && !cp && out.share && out === plain && out.share({ name: e.block, body: ents0, bp: e.bp, m: m2, color, layer, inner, run: function* (sub, mm0) { const o2 = out; out = sub; try { for (const c of ents0) { if (!shown(c.layer === '0' ? layer : c.layer)) continue; yield* emit(pass(c), color, layer, mm0, depth + 1, inner); if (tick()) yield; } } finally { out = o2; } } })) parts = att0;
         try {
           for (const c of parts) {
             if (!shown(c.layer === '0' ? layer : c.layer)) continue;
             yield* emit(depth + 1 > 16 ? null : pass(c), color, layer, m2, depth + 1, e.type === 'insert' ? inner : { lt: 'Continuous', lw, tr });   // dimension and leader lines stay solid
             if (tick()) yield;
           }
+          if (bsol) yield* solidOut(bsol, m2, color, layer, inner);   // sg-2323: solids and meshes kept in the block, through this reference's placement
         } finally { out = outer; }
         return;
       }
     }
   };
   const one = (e, byBlock, parentLayer, mm, blk) => {
+    out.layer?.(e.layer === '0' && parentLayer ? parentLayer : e.layer);   // ORS3.3: the layer this object plots on (PDF layers)
     const color = resolveColor(doc, e, byBlock, parentLayer);
     const lw = resolveLw(doc, e, blk.lw, parentLayer);
     const ctx = { lt: blk.lt, layer: parentLayer };
     const tr = trOf(e, blk.tr, parentLayer), o = optsOf(tr);
     switch (e.type) {
       case 'text':
-        if (e.picName && findPicture(doc, e.s)) return;   // a picture's name stands in for it only until its file is loaded
+        if (e.picName && findPicture(doc, e.picKey || e.s)) return;   // a picture's name (an OLE preview's title) stands in for it only until it is there
         if (e.pdfName && findPdf(doc, e.s.replace(/ \(\d+\)$/, ''))) return;   // …and an underlay's
         {
           const te = mm ? txEntity(e, mm) : e;
@@ -167,8 +204,13 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
         return;
       case 'point': { const p = P(mm, e.x, e.y); out.point(color, p.x, p.y); return; }
       case 'hatch': {
+        if (fillOff && !e.wipe && (e.solid || e.xd?.CADCRAFT_GRAD) && !hatchLines(e, doc)) {   // ORS2.6: FILL off: the outline of the fill
+          const ol = outlineOf(txLoops(e.loops, mm));
+          if (ol.length) out.stroke(color, ol, lw, o);
+          return;
+        }
         if (out.gradient && e.xd?.CADCRAFT_GRAD) { const gr = gradOf(e), gf = gr && gradientFill(e.loops, gr, mm); if (gf) { out.gradient(gf, o); return; } }   // ORS.7: an output that paints gradients gets one (others: the solid fill below)
-        if (e.bg !== undefined && e.bg !== null && !e.solid) out.fill(resolveColor(doc, { ...e, color: e.bg }, byBlock, parentLayer), txLoops(e.loops, mm), true, o);   // background colour under the pattern
+        if (e.bg !== undefined && e.bg !== null && !e.solid && !fillOff) out.fill(resolveColor(doc, { ...e, color: e.bg }, byBlock, parentLayer), txLoops(e.loops, mm), true, o);   // background colour under the pattern
         const lines = hatchLines(e, doc);   // a known pattern draws its lines (hatch.js); others show as a tone, as before
         if (lines) { out.stroke(color, mm ? lines.flatMap((q) => txPrim(q, mm)) : lines, lw, o); return; }
         out.fill(color, txLoops(e.loops, mm), !!e.solid, e.wipe && e.solid && e.color === 'bg' ? { ...(o || {}), wipe: true } : o);   // DIMTFILL 1: the background; 2: its own colour
@@ -182,12 +224,18 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
         return;
       }
       case 'poly': {
+        if (e.pic && e.ole && !findPicture(doc, e.pic.file)) { const p = olePicture(fromB64(e.ole.data)); if (p) picturesOf(doc).set(p.key, p); }   // an OLE object pasted from another drawing brings its own preview
         if (e.pic && out.picture) out.picture(pictureOut(e, mm, o));
         if (e.pdf && out.pdf && !e.pdf.off) out.pdf(pdfOut(e, mm, o));
         const b = polyBands(e);
         if (!b) { strokeOf(e, prims(e, null), color, lw, mm, ctx, o); return; }
         // 0.6.1 FIX-061-PLINE-VIEW: each band and corner its own ring, all turning the same way after the transform, filled
         // so that overlaps add up (nz) — one even-odd fill of them all left holes at every corner and crossing
+        if (fillOff && b.loops.length) {   // ORS2.6: FILL off: the edges of each band and corner, not the fill
+          for (const l of txLoops(b.loops, mm)) { const ol = outlineOf([l]); if (ol.length) out.stroke(color, ol, lw, o); }
+          if (b.plain.length) strokeOf(e, b.plain, color, lw, mm, ctx, o);
+          return;
+        }
         if (b.loops.length) { const nz = { ...(o || {}), nz: true }; for (const l of txLoops(b.loops, mm)) out.fill(color, [clockwise(l)], true, nz); }
         if (b.plain.length) strokeOf(e, b.plain, color, lw, mm, ctx, o);
         return;
@@ -209,11 +257,13 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
   const fade = (o) => ({ ...(o || {}), alpha: (o?.alpha ?? 1) * REF_FADE });
   const fv = floorView(doc, frozen);   // 0.9 PLAN2D.3: other floors faded, floors turned off skipped
   const faded = re || fv ? { ...plain, stroke: (c, p, lw, o) => plain.stroke(c, p, lw, fade(o)), fill: (c, l, s, o) => plain.fill(c, l, s, o?.wipe ? o : fade(o)), text: (c, e, o) => plain.text(c, e, fade(o)),
+    ...(plain.segs ? { segs: (c, sg, mm, lw, o) => plain.segs(c, sg, mm, lw, fade(o)) } : {}),
     ...(plain.infinite ? { infinite: (c, e, lw, o) => plain.infinite(c, e, lw, fade(o)) } : {}), ...(plain.pdf ? { pdf: (p) => plain.pdf({ ...p, alpha: (p.alpha ?? 1) * REF_FADE }) } : {}), ...(plain.picture ? { picture: (p) => plain.picture({ ...p, alpha: (p.alpha ?? 1) * REF_FADE }) } : {}) } : plain;
   // ORS.5 (objhide.js): objects hidden for the session are not drawn. ORS.28 (lockedlayers.js): objects on locked layers draw faded.
   const orsHid = doc.orsHidden && doc.orsHidden.size ? doc.orsHidden : null;
   const lk = lockFade > 0 && lockFade < 1 && !plot ? 1 - lockFade : 0, lfade = (o) => ({ ...(o || {}), alpha: (o?.alpha ?? 1) * lk });
   const lockOut = lk ? { ...plain, stroke: (c, p, lw, o) => plain.stroke(c, p, lw, lfade(o)), fill: (c, l, s, o) => plain.fill(c, l, s, o?.wipe ? o : lfade(o)), text: (c, e, o) => plain.text(c, e, lfade(o)),
+    ...(plain.segs ? { segs: (c, sg, mm, lw, o) => plain.segs(c, sg, mm, lw, lfade(o)) } : {}),
     ...(plain.infinite ? { infinite: (c, e, lw, o) => plain.infinite(c, e, lw, lfade(o)) } : {}), ...(plain.pdf ? { pdf: (p) => plain.pdf({ ...p, alpha: (p.alpha ?? 1) * lk }) } : {}), ...(plain.picture ? { picture: (p) => plain.picture({ ...p, alpha: (p.alpha ?? 1) * lk }) } : {}) } : null;
   const av = annoView(doc, frozen);   // ORS.26: null unless a drawing uses annotation scale lists
   for (let e of entities) {
@@ -225,11 +275,13 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
     if (e.type === 'viewport') {
       // the view shows whatever its layer; the border follows the layer like anything else
       out.viewport?.(e);
+      out.layer?.(e.layer);   // ORS3.3
       if (shown(e.layer)) out.stroke(resolveColor(doc, e), mm2(prims(e, null), m), resolveLw(doc, e), optsOf(trOf(e, undefined, null)));
       continue;
     }
     if (shown(e.layer)) { yield* emit(pass(e), null, null, m, 0); if (tick()) yield; }
   }
+  if (solids && solids.length) { out = plain; yield* solidOut(solids, m, null, null, {}); }   // sg-2323: the space's own kept solids and meshes
 }
 
 /**

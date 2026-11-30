@@ -2,7 +2,7 @@
 title: 0.9 ގައި އާ ކަންތައް (ކުރީގެ)
 summary: ހެޗްތައް އެމީހުންގެ ބައުންޑްރީ ފޮލޯ ކުރޭ، ލޭޔަރ ގްރޫޕްތައް، ސްޓެކް ކުރެވުނު ފަރުތައް، ދޮރާއި ކުޑަދޮރާއިއެކު 2D ސްމާރޓް ފާރުތައް، ޓެކްސްޓް ސްޓައިލް އަދި ފޯމެޓް ކުރެވުނު ޓެކްސްޓް އެޑިޓަރ، ފްލޯޓިންގ ކޮމާންޑް ލައިން، ގްރިޑް ސްނެޕް، އާކް ފަދަ ގޮތްތަކެއް، އަދި Documents ޕެނަލް.
 keywords: whats new 0.9, ކުރީގެ ރިލީޒް, 0.9, ރިލީޒް ނޯޓްސް, changelog, hatch, hatchedit, pat ފައިލް, pattern file, ލޭޔަރ ގްރޫޕްތައް, laygroup, ފަރުތައް, floors, floorlayers, ސްމާރޓް ފާރުތައް, ފާރު, ދޮރު, ކުޑަދޮރު, ޓެކްސްޓް ސްޓައިލް, style, mtext, ޕެރާގްރާފް ޓެކްސްޓް, ފްލޯޓިންގ ކޮމާންޑް ލައިން, ކޮމާންޑް ލައިން, ޓޫލްބާ, ކޮމްޕެކްޓް, ގްރިޑް ސްނެޕް, f9, arc, documents, check out, UK ސްޓީލް, draw.io, thai text, dxf r12, what's new, 0.8, 0.8.1, ވާރުތަ, autocomplete, ghost, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, draft without sight, screen reader, limits, bearings, aunits, shx, diagram, ole, history, compare, properties, feet and inches, stretch, languages, input devices, problems, live, assistants
-from: 3451e64c
+from: 1c6e477a
 ---
 
 މި ބަދަލުތައް CadCraft 0.9 ގައި ބަދަލުވި ކަންތައް، 0.8.1 ނިސްބަތުން. CadCraft އަކީ CadCraft Studio 0.9 އާއި އޭގެ އަށް އެޕްސްގެ 2D ޑްރޯއިންގ އެޕް. 0.9 ޕްލޭން ޑްރާފްޓިން ނިމޭ، ޓެކްސްޓް ސްޓައިލް އަދި އާ ޓެކްސްޓް އެޑިޓަރ އިތުރު ކުރޭ، އަދި ސްކްރީނުގައި ވަރަށް ގިނަ ތަން ދެއެވެ.

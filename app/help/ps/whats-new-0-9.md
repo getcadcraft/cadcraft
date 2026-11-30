@@ -2,7 +2,7 @@
 title: په 0.9 کې نوی څه دي (پخوانی)
 summary: هاچونه چې خپل حد تعقیبوي، د لایو ګروپونه، پوړونه، 2D هوښ دېوالونه له دروازو او کړکیو سره، د متن بڼې او د متن مدیر، ځړېدونکې کمانډ کرښه، د شبکې نیول، لس لارې د قوس جوړولو، او د اسنادو پینل.
 keywords: په 0.9 کې نوی څه, پخوانی نسخه, د پخوانیو نسخو نوي, 0.9, د نسخې یادښتونه, ډېر بدلونونه, hatch, تړلی هاچ, hatchedit, pat فایل, د نمونې فایل, د لایو ګروپونه, laygroup, پوړونه, stacked floors, floorlayers, هوښ دېوالونه, دېوال, دروازه, کړکۍ, د دېوال وسیلې, د متن بڼه, style, mtext مدیر, پراګراف متن, formatting, ځړېدونکې کمانډ کرښه, کمانډ کرښه, پورتنۍ سیمه, کمپکټ, د شبکې نیول, f9, arc, د اسنادو پینل, check out, د انګلستان فولادي اندازې, draw.io, تای متن, DXF R12, د نوي څه یادښتونه, changelog, نسخې, 0.8, 0.8.1, نوي ځانګړتیاوې, autocomplete, ghost, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, د لیدلو پرته ډرافټینګ, screen reader, limits, bearings, aunits, shx, diagram, ole, history, compare, په کلمو, properties, feet and inches, stretch, ژبې, input devices, problems, live, assistants
-from: 3451e64c
+from: 1c6e477a
 ---
 
 دا هغه څه دي چې په CadCraft 0.9 کې بدل شول، د 0.8.1 سره پرتله. CadCraft د CadCraft Studio 0.9 او د هغې اته اپونو 2D او 3D ډرافټینګ اپ دی. 0.9 پلان ډرافټینګ بشپړوي، د متن بڼې او یو ریښتینی متن مدیر اضافه کوي، او سکرین ته ډېر ځای ورکوي.

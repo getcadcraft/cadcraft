@@ -182,6 +182,9 @@ export function createPropsPanel(o) {
 
   // ---- render ----
   function schedule() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); }
+  // Owner 2026-11-28: the shell's property grid (window.ccPropGrid, assets/js/app-propgrid.js) can arrive after the first draw on a slow line; the panel then drew
+  // its plain rows and kept them. Draw again the moment the grid is there (checked for 60 s, then the plain rows stay).
+  if (!window.ccPropGrid) { let n = 0; const wait = setInterval(() => { if (window.ccPropGrid) { clearInterval(wait); schedule(); } else if (++n > 300) clearInterval(wait); }, 200); }
 
   function render() {
     const focusId = ui.props.contains(document.activeElement) ? document.activeElement.id : null;

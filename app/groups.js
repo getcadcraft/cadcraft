@@ -133,8 +133,15 @@ let style = 1;
 export const pickStyle = () => style;
 export function setPickStyle(n) { style = n & 1; return style; }
 
-/** A selection grown by group: every object picked brings the rest of its selectable groups (only while pickStyle() is 1). */
+/** PLAN2D.6: more objects that belong together, each hook (doc, ids, map) → ids (fill.js: a shape and the fill it owns). Runs whatever PICKSTYLE is. */
+export const expandHooks = new Set();
 export function expandGroups(doc, ids, map = doc.entities) {
+  let list = groupsOnly(doc, ids, map);
+  for (const h of expandHooks) { try { list = h(doc, list, map); } catch (err) { console.error('expandGroups hook:', err); } }   // i18n-ignore (developer message)
+  return list;
+}
+/** A selection grown by group: every object picked brings the rest of its selectable groups (only while pickStyle() is 1). */
+function groupsOnly(doc, ids, map = doc.entities) {
   const list = [...ids];
   if (!(style & 1) || !list.length) return list;
   let groups = null;

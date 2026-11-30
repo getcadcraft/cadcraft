@@ -1,6 +1,6 @@
 ---
-title: Circuit simulation: parts and values
-summary: The parts in the Circuit simulation palette, what each value means, and how to type a value.
+title: Circuit Simulator: parts and values
+summary: The parts in the Circuit Simulator palette, what each value means, and how to type a value.
 section: reference
 order: 10
 keywords: parts, values, resistor, capacitor, inductor, diode, LED, transistor, MOSFET, op-amp, switch, source, units

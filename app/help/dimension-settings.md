@@ -22,7 +22,10 @@ Every dimension carries its own set of sizes: text height, arrow size, decimals,
 | Gap round the text | 0.625 | {{cmd:DIMGAP}} |
 | Extension past the dimension line | 1.25 | {{cmd:DIMEXE}} |
 | Offset from the object | 0.625 | {{cmd:DIMEXO}} |
+| Fixed length extension lines | off, 1 | {{cmd:DIMFXLON}}, {{cmd:DIMFXL}} |
 | Overall scale | 1 | {{cmd:DIMSCALE}} |
+
+**Fixed length extension lines.** Switched on, every extension line has the same length, counted from the dimension line back toward the object, instead of starting at the offset. The part past the dimension line ({{cmd:DIMEXE}}) is added, the length is multiplied by the overall scale, and a line never runs back past the object it belongs to. It applies to linear, aligned, angular and arc length dimensions. Set it in a dimension style (the Lines section of {{cmd:DIMSTYLE}}), for one dimension in {{ui:Properties}} ({{ui:Fixed length extension lines}} and {{ui:Extension line length}}), or for new dimensions with {{cmd:DIMFXLON}} and {{cmd:DIMFXL}}. DWG files keep it as the dimension style variables DIMFXLON and DIMFXL (and as overrides on a dimension); DXF files keep them in the same way. DWG 2000 and DXF R12 have no place for these two settings in a style record, so there the dimensions that use the style carry them.
 
 Every size is multiplied by the **overall scale**. Set the sizes as you want them on paper (2.5 mm text), and set the overall scale to the plot scale (50 for 1:50). The text is then 2.5 × 50 = 125 drawing units tall, which plots at 2.5 mm.
 

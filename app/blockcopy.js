@@ -101,7 +101,8 @@ export function applyCopy(doc, src, plan, onClash = 'rename') {
     const b = srcBlocks.get(n);
     const ents = b.entities.map(rename);
     useLayers(ents); for (const d of b.attdefs || []) layers.add(d.layer || '0');
-    doc.defineBlock({ name: renamed.get(n) || n, base: b.base, entities: ents, attdefs: b.attdefs });
+    // the whole definition (doc.defineBlock keeps only what it knows and cleans `bp`): a parametric block keeps its parameters, actions and grips (0.12 PB.1 review P2)
+    doc.defineBlock({ ...b, name: renamed.get(n) || n, base: b.base, entities: ents, attdefs: b.attdefs });
     copied++;
   }
   let name = plan.root;

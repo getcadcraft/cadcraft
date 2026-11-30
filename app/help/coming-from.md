@@ -74,7 +74,7 @@ Trim and Extend start in Quick mode: every visible object is a cutting edge or a
 
 {{key:Mod+S}}, `SAVE` and `QSAVE` download a copy in the drawing's format: a DWG you opened saves as DWG, a DXF as DXF. In the browser nothing is overwritten in place, and opened files are never changed. In CadCraft Studio, {{key:Mod+S}} writes back to the file you opened.
 
-`SAVEAS` ({{key:Mod+Shift+S}}) is a small dialog, not a file browser: pick {{ui:DWG}} (with its {{ui:Version}}, AutoCAD 2000 to 2018), {{ui:DXF R12}} or {{ui:DXF 2000}} and click {{ui:Save}}. The browser decides where the download goes. `DXFOUT` always downloads DXF R12.
+`SAVEAS` ({{key:Mod+Shift+S}}) is a small dialog, not a file browser: pick {{ui:DWG}} (with its {{ui:Version}}, AutoCAD 2000 to 2018), {{ui:DXF R12}} or {{ui:DXF 2000}} (versions 2000 to 2018, text or binary) and click {{ui:Save}}. The browser decides where the download goes. `DXFOUT` always downloads DXF R12.
 
 A DWG you opened saves in the version it came in; a new drawing saves in the AutoCAD 2000 format unless you pick another. Sheets, dimensions and hatch patterns are kept. See [Files: what opens, what saves](topic:files#saving).
 
@@ -84,7 +84,7 @@ A DWG you opened saves in the version it came in; a new drawing saves in the Aut
 - Off and freeze have the same effect in CadCraft.
 - Layers a drawing freezes in one viewport stay frozen there: on screen, in plots and when you save it as DWG or DXF.
 - A viewport that shows a layer in its own colour, linetype, lineweight or transparency keeps doing so on screen, in plots and in a saved DWG (DXF keeps the layer's own settings; the save says so). Changing those per viewport is not built yet.
-- There is no layer properties manager and no layer states; {{cmd:RENAME}}, {{cmd:LAYMRG}} and {{cmd:LAYDEL}} rename, merge and delete layers. Linetypes and lineweights are set in the right panel (see [Line weights and linetypes](topic:units-papers-scales#line-weights-and-linetypes)); {{cmd:LAYISO}}, {{cmd:LAYOFF}}, {{cmd:LAYFRZ}} and {{cmd:LAYMCUR}} work by picking.
+- The {{cmd:LAYER}} manager lists every layer with its switches, and {{cmd:LAYERSTATE}} saves and restores layer states; {{cmd:RENAME}}, {{cmd:LAYMRG}} and {{cmd:LAYDEL}} rename, merge and delete layers. Linetypes and lineweights are set in the right panel (see [Line weights and linetypes](topic:units-papers-scales#line-weights-and-linetypes)); {{cmd:LAYISO}}, {{cmd:LAYOFF}}, {{cmd:LAYFRZ}} and {{cmd:LAYMCUR}} work by picking.
 - Saving to DXF R12 writes layer names in capitals. A DWG keeps them as you typed them.
 
 ### Dimension styles

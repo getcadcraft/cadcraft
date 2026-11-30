@@ -1,6 +1,6 @@
 ---
 title: Copy, paste and duplicate
-summary: Copy objects to CadCraft's clipboard, paste them where you click or in place, duplicate with the pointer, and bring work across from another drawing or tab.
+summary: Copy objects to CadCraft's clipboard (and as a picture for other programs), paste them where you click or in place, duplicate with the pointer, and bring work across from another drawing or tab.
 section: tasks
 order: 45
 keywords: copy, cut, paste, paste in place, duplicate, clipboard, copyclip, cutclip, pasteclip, pasteorig, copybase, ctrl c, ctrl v, ctrl x, ctrl d, between drawings, another tab, base point
@@ -48,8 +48,12 @@ The clipboard keeps its copy when you open another drawing, and it is shared by 
 - The copy is not rescaled when the two drawings use different units: CadCraft says so, and you can use {{cmd:SCALE}} afterwards.
 - Viewports stay on their sheet; they are left out of a copy.
 
+## Into other programs
+
+Each copy and cut also puts a vector picture (SVG) and an image (PNG) of the objects on the system clipboard, beside CadCraft's own data. Paste into an office, drawing or illustration program and you get the drawing as it looks: lines in their colors and widths, dashes, hatch lines, solid fills, and text, with the drawing's draw order. The picture is made the way a plot is, so layers that are off or set not to show are left out, and with {{cmd:FILL}} off fills are outlines. It takes at most 20,000 objects (the command line says how many it left out); pictures and PDF pages in the copy are not in it. Pasting back into CadCraft still gives the objects, not the picture. <!-- ORS2.5 -->
+
 :::note
-The clipboard is CadCraft's own. You cannot paste CadCraft objects into another program, or paste from another program into CadCraft: save as DWG or DXF instead. A very large copy may be too big to share between tabs; the command line then says only this tab can paste it.
+What the system clipboard takes depends on the browser. CadCraft asks it which of PNG, SVG and text it accepts and writes those; if it refuses the picture the command line says so and CadCraft's own copy works as before. The browser may ask your permission the first time. In CadCraft Studio the same call goes to Studio's own web view, which may take fewer types than a browser (PNG is the most widely taken); it has not been checked on every system. To paste from another program into CadCraft, copy a picture and use {{ui:Paste a picture}}; objects from another program come in by saving as DWG or DXF. A very large copy may be too big to share between tabs; the command line then says only this tab can paste it.
 :::
 
 ## Common mistakes

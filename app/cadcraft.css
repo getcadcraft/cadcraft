@@ -990,10 +990,26 @@ html.cc-phone .cc-alignpanel { top: auto; bottom: .5rem; }
   .cc:is([data-toolbar-dock="left"], [data-toolbar-dock="right"]) .cc-tools.cc-in-styled { max-width: 22rem; }
 }
 
+/* ---- Command line under the drawing only (0.12, suggestion #2169; Settings › CadCraft › Command line › Docked width; cmdline.js sets
+   data-cmd-width="view" only while docked on a wide window). The side panels run down beside it to the status bar; the panel manager
+   (app-panels.js) reads this declared grid, so the line keeps the drawing's width as panels are resized, hidden, moved or torn off.
+   Without the attribute, and on a phone or narrow window, nothing here applies. ---- */
+@media (min-width: 761px) {
+  .cc[data-cmd-width="view"] { grid-template-areas: "tools tools tools" "left stage right" "left cmd right" "status status status"; }
+  .cc[data-cmd-width="view"][data-toolbar-dock="bottom"] { grid-template-areas: "left stage right" "left cmd right" "tools tools tools" "status status status"; }
+  .cc[data-cmd-width="view"][data-toolbar-dock="left"] { grid-template-areas: "tools left stage right" "tools left cmd right" "status status status status"; }
+  .cc[data-cmd-width="view"][data-toolbar-dock="right"] { grid-template-areas: "left stage right tools" "left cmd right tools" "status status status status"; }
+  .cc[data-cmd-width="view"] .cc-cmd { border-left: var(--pen-1) solid var(--line); border-right: var(--pen-1) solid var(--line); }
+}
+
 /* The first-drawing tour (0.7 D7.06, tour.js): a small box over the drawing, bottom right, out of the way of the command line. */
 .cc-hint-tour { margin: .5rem 0 0; }
 .cc-tour { position: absolute; right: .75rem; bottom: 4.5rem; z-index: 20; }   /* 2026-11-12: colours, width and shadow from .tour-toast (app-shell.css) */
 .cc-tour.is-done { border-color: var(--layer-green, var(--action)); }
+/* Phone (owner 2026-11-28): the tour sat over the Click / Enter touch buttons and the start card; at the top of the drawing, phone-sized type. */
+html.cc-phone .cc-tour.tour-toast { top: .5rem; bottom: auto; left: .5rem; right: .5rem; width: auto !important; max-width: none !important; font-size: .875rem; padding: .6rem .75rem; }
+html.cc-phone .cc-tour.tour-toast .cc-tour-h { font-size: .9375rem; }
+html.cc-phone .cc-tour.tour-toast .cc-tour-p { font-size: .875rem; margin-bottom: .4rem; }
 .cc-tour-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .cc-tour-n { font-size: .75rem; font-weight: 600; color: var(--ink-2); }
 .cc-tour-h { margin: .15rem 0 .25rem; font-weight: 700; font-size: 1rem; }
@@ -1031,6 +1047,8 @@ body.ws-on .ws-stage.has-doctabs > .cc-canvases.ws-fill { top: calc(var(--ws-st,
 .cc-ws-pb ul { list-style: none; margin: .1rem 0 .25rem; padding: 0 0 0 .75rem; }
 .cc-ws-pb li { display: flex; align-items: center; gap: .35rem; min-width: 0; }
 .cc-ws-pb .cc-ws-pb-go { flex: 1 1 auto; min-width: 0; text-align: left; overflow-wrap: anywhere; border-color: transparent; background: transparent; }
+.cc-ws-pb .cc-ws-pb-go { display: inline-flex; align-items: center; gap: .45rem; }   /* 0.12: icon and label of a view row (Model, 3D, sheets) as far apart as on the drawing tabs (the space between them collapsed) */
+.cc-ws-pb .cc-ws-pb-go .bi { flex: 0 0 auto; }
 .cc-ws-pb .cc-ws-pb-go[aria-current="page"] { font-weight: 700; }
 .cc-ws-pb .cc-muted { flex: 0 0 auto; white-space: nowrap; }
 .cc-ws-pb-actions { display: flex; flex-wrap: wrap; gap: .2rem; margin: .1rem 0 .25rem .75rem; }
@@ -1119,6 +1137,11 @@ body.ws-skin-pro .cc:not(.cc-fit-tight) .cc-cmd:not([data-cmd-lines="n"]) .cc-hi
 body.ws-skin-pro .cc-history { padding: .125rem .625rem; font: .71875rem/1.45 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); color: var(--pro-muted); }
 body.ws-skin-pro .cc-history li { line-height: 1.45; }
 body.ws-skin-pro .cc-history li.is-cmd { color: var(--pro-ink); }
+/* Owner 2026-11-28 (PRO-cad1 Properties: fonts and buttons too large): the Properties head buttons and notes at the panel's small size */
+body.ws-skin-pro .ws-palettes :is(.cc-pbtn, .cc-ppick) { width: 1.375rem; height: 1.375rem; min-height: 0; padding: 0; font-size: .6875rem; }
+body.ws-skin-pro .ws-palettes .cc-props-head { margin-bottom: .25rem; }
+body.ws-skin-pro .ws-palettes .cc-h { margin-bottom: .25rem; }
+body.ws-skin-pro .ws-palettes :is(.cc-note, .cc-muted) { font-size: .6875rem; }
 body.ws-skin-pro .cc-cmdline { padding: .1875rem .5rem .1875rem .625rem; gap: .375rem; background: var(--pro-band); border-top: 1px solid var(--pro-line-2); }
 body.ws-skin-pro .cc-prompt { font-size: .75rem; font-weight: 600; color: var(--pro-ink); }
 body.ws-skin-pro .cc-cmd-input { height: 1.375rem; padding: 0 .375rem; font: 500 .75rem var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); color: var(--pro-ink); background: var(--pro-field); border: 1px solid var(--pro-line); border-radius: var(--pro-r); }
@@ -1143,3 +1166,76 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
 .cc-bpm-row .cc-input { flex: 1 1 10rem; }
 .cc-note.is-bad { color: var(--layer-red); }
 @media (max-width: 40rem) { .cc-bpm-table thead { display: none; } .cc-bpm-table tr { display: grid; grid-template-columns: 1fr 1fr; } }
+
+/* ORS2.2: saved layer filters (layerfilters-ui.js) */
+.cc-lf { margin-bottom: .35rem; }
+.cc-lf-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem; align-items: center; }
+.cc-lf-count { display: block; font-size: .75rem; }
+.cc-lf-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem .5rem; padding: .4rem; margin-top: .3rem; border: 1px solid var(--cc-line, #c9ced6); border-radius: .35rem; background: #fff; font-size: .8125rem; }
+.cc-lf-form[hidden] { display: none; }
+.cc-lf-field { display: grid; gap: .15rem; min-width: 0; }
+.cc-lf-field .cc-input, .cc-lf-field .cc-select { background: #fff; width: 100%; min-width: 0; }
+.cc-lf-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+/* ORS3.8: layer states (layerstates-ui.js) */
+.cc-ls { margin-bottom: .35rem; }
+.cc-lmdlg .cc-ls { margin: 0 0 .4rem; }
+.cc-lmdlg .cc-ls .cc-lf-row { grid-template-columns: minmax(10rem, 20rem) auto; }
+.cc-lsdlg { width: min(40rem, calc(100vw - 2rem)); }
+.cc-ls-list { display: grid; grid-auto-rows: max-content; align-content: start; gap: .25rem; max-height: 12rem; overflow: auto; margin-bottom: .5rem; }
+.cc-ls-item { display: grid; text-align: left; gap: .05rem; padding: .3rem .5rem; border: 1px solid var(--cc-line, #c9ced6); border-radius: .35rem; background: #fff; cursor: pointer; }
+.cc-ls-item.is-sel { border-color: #0d6efd; background: rgba(13, 110, 253, .08); }
+.cc-ls-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem .5rem; margin-bottom: .5rem; }
+.cc-ls-form .cc-lf-actions { grid-column: 1 / -1; }
+.cc-ls-form .cc-input { background: #fff; width: 100%; min-width: 0; }
+.cc-ls-restore { border: 1px solid var(--cc-line, #c9ced6); border-radius: .35rem; padding: .4rem .5rem; margin: 0 0 .5rem; }
+.cc-ls-props { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .15rem .5rem; margin-bottom: .3rem; }
+.cc-ls-prop { display: flex; gap: .3rem; align-items: center; font-size: .8125rem; }
+.cc-lmdlg .cc-lf { margin: 0 0 .4rem; }
+.cc-lmdlg .cc-lf-row { grid-template-columns: minmax(10rem, 20rem) auto; }
+.cc-cyclelist .cc-cycle-row[aria-current="true"] { background: rgba(13, 110, 253, .12); }
+/* PLAN2D.6: the hatch library and pattern editor (hatchlib-ui.js) */
+.cc-hldlg { width: min(62rem, calc(100vw - 2rem)); }
+.cc-hl-body { display: grid; grid-template-columns: minmax(14rem, 1fr) minmax(16rem, 22rem); gap: .75rem; align-items: start; }
+.cc-hl-left { min-width: 0; }
+.cc-hl-bar { display: flex; gap: .4rem; align-items: center; margin-bottom: .5rem; flex-wrap: wrap; }
+.cc-hl-bar .cc-input { background: #fff; width: auto; }
+.cc-hl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); gap: .4rem; max-height: 26rem; overflow: auto; padding: .1rem; }
+.cc-hl-tile { display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .3rem; border: 1px solid var(--line, #c9d2da); background: #fff; border-radius: .3rem; cursor: pointer; color: inherit; }
+.cc-hl-tile.is-sel { outline: 2px solid var(--action, #1e48c8); }
+.cc-hl-prev { width: 64px; height: 64px; background: #fff; }
+.cc-hl-name { font-size: .72rem; word-break: break-all; text-align: center; }
+.cc-hl-side { min-width: 0; display: flex; flex-direction: column; gap: .4rem; }
+.cc-hl-big { width: 100%; max-width: 12.5rem; aspect-ratio: 1; background: #fff; border: 1px solid var(--line, #c9d2da); }
+.cc-hl-field { display: grid; gap: .15rem; font-size: .85rem; }
+.cc-hl-field .cc-input, .cc-hl-rows .cc-input { background: #fff; width: 100%; min-width: 0; }
+.cc-hl-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.cc-hl-rowhead, .cc-hl-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.4fr) 1.8rem; gap: .2rem; align-items: center; font-size: .72rem; }
+.cc-hl-row .cc-input { padding: .15rem .25rem; }
+.cc-hl-x { padding: .1rem .3rem; line-height: 1; }
+.cc-hl-rows .is-invalid { outline: 2px solid #b02a37; }
+@media (max-width: 760px) { .cc-hl-body { grid-template-columns: 1fr; } }
+
+/* ORS4 menu (owner 2026-11-27: File, Edit and View first). With Edit and View before Draw the toolbar took one line more between 1280 and
+   1919 px, so there those two show icons only (the name stays in the tooltip and for screen readers; Settings' "labels only" keeps words). */
+@media (min-width: 761px) and (max-width: 1919.98px) {
+  body:not([data-shell-tb="labels"]) .cc-tools > .cc-tool-group:is([data-tb-key="Edit"], [data-tb-key="View"]) .cc-tool > span {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  body:not([data-shell-tb="labels"]) .cc-tools > .cc-tool-group:is([data-tb-key="Edit"], [data-tb-key="View"]) .cc-tool { min-width: 1.9rem; padding-inline: .1rem; }
+  .cc-tools > .cc-tool-group { padding-inline: .15rem; }
+  .cc-tools > .cc-tool-group .cc-tool { padding-inline: .12rem; }
+}
+@media (min-width: 761px) and (max-width: 1365.98px) {
+  body:not([data-shell-tb="labels"]) .cc-tools > .cc-tool-group[data-tb-key="File"] .cc-tool > span {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  body:not([data-shell-tb="labels"]) .cc-tools > .cc-tool-group[data-tb-key="File"] .cc-tool { min-width: 1.9rem; }
+  body:not([data-shell-tb="labels"]) .cc-tools > .cc-tool-group:is([data-tb-key="File"], [data-tb-key="Edit"], [data-tb-key="View"]) .cc-tool { min-width: 1.75rem; padding-inline: .06rem; }
+}
+
+/* FX.606: the sheet tabs' right-click menu, rename in place, drag-to-reorder mark */
+.cc-tabmenu { max-height: none; min-width: 13rem; }
+.cc-tabmenu button .bi { width: 1.1rem; text-align: center; }
+.cc-tab-edit { width: 12rem; max-width: 60vw; background: #fff; color: #111; padding: .15rem .4rem; }
+.cc-tab.is-drop-before { box-shadow: inset 3px 0 0 var(--action); }
+.cc-tab.is-drop-after { box-shadow: inset -3px 0 0 var(--action); }

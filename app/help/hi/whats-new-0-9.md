@@ -2,7 +2,7 @@
 title: 0.9 में नया क्या है (पहले का)
 summary: जो हैच अपनी सीमा का अनुसरण करते हैं, लेयर समूह, ऊपर-नीचे रखी मंज़िलें, 2D स्मार्ट दीवारें, दरवाज़े और खिड़कियाँ, टेक्स्ट स्टाइल और फ़ॉर्मेटेड टेक्स्ट एडिटर, तैरती कमांड लाइन, ग्रिड स्नैप, चाप के दस तरीके, और Documents पैनल।
 keywords: whats new 0.9, पिछला संस्करण, earlier release, whats new, नया क्या है, 0.9, release notes, changelog, हैच, associative hatch, hatchedit, pat file, pattern file, लेयर समूह, layer groups, laygroup, फ़्लोर, floors, stacked floors, floorlayers, smart walls, दीवार, दरवाज़ा, खिड़की, wall, door, window, wall tools, टेक्स्ट स्टाइल, text style, style, mtext editor, paragraph text, फ़ॉर्मेटिंग, formatting, तैरती कमांड लाइन, floating command line, command line, top area, संक्षिप्त, compact, snap to grid, grid snap, f9, arc, documents panel, check out, UK steel sizes, draw.io, thai text, dxf r12, whats new, what's new, release notes, changelog, changes, 0.8, 0.8.1, version, new features, autocomplete, ghost, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, बिना देखे ड्राफ़्टिंग, screen reader, limits, bearings, aunits, shx, diagram, ole, history, compare, in words, properties, feet and inches, stretch, languages, input devices, problems, live, assistants
-from: 3451e64c
+from: 1c6e477a
 ---
 
 यह बताता है कि CadCraft 0.8.1 की तुलना में 0.9 में क्या बदला। CadCraft Studio 0.9 और उसके आठ ऐप्स की 2D और 3D ड्रॉइंग ऐप है। 0.9 प्लान ड्राफ़्टिंग पूरी करता है, टेक्स्ट स्टाइल और एक असली टेक्स्ट एडिटर जोड़ता है, और स्क्रीन पर ज़्यादा जगह देता है।

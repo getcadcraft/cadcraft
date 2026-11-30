@@ -6,12 +6,13 @@
  */
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
-import { parseLength, fmtAngle } from './units.js';
+import { parseLength, fmtAngle, lunitCode, unitsOf } from './units.js';
 import { setText, patchSpans } from './pointer-perf.js';
 import { activeUcs } from './ucs.js';
 import { deg, normAngle } from './geom.js';
 import { keypadPoint, insertAt as keyInsertAt, retype as keyRetype } from './keylayout.js';
 import { commandList, lookup } from './commands.js';
+import { decimalComma, numberText, typedText } from './decimalcomma.js';   // ORS2.7: a decimal comma for typed values (setting, off by default)
 
 export function mountCadCmdline(ctx) {
   const { CS, ui, settings, doc, view, updateCursorMode, fmtL } = ctx;
@@ -33,7 +34,7 @@ export function mountCadCmdline(ctx) {
     renderDyn();
   }
 
-  const parseL = (x) => parseLength(x, doc.layout ? 2 : doc.meta.lunits, doc.layout ? '' : doc.meta.units) ?? NaN;   // arithmetic too (0.6 DF.3)
+  const parseL = (x) => parseLength(decimalComma.on ? numberText(x) : x, doc.layout ? 2 : doc.meta.lunits, doc.layout ? '' : doc.meta.units) ?? NaN;   // arithmetic too (0.6 DF.3)
   const isLen = (x) => Number.isFinite(parseL(x));
 
   function setCoords(text) { CS.coordsNode = setText(ui.coords, CS.coordsNode, text); }
@@ -79,9 +80,40 @@ export function mountCadCmdline(ctx) {
     return true;
   };
 
+  /**
+   * FX.531 (Imtaar 2026-11-24: "I want a wall with thickness 4 1/2". When I entered 4 space, it took it as 4 inches"). In a drawing whose
+   * lengths show as feet and inches or fractions (architectural, fractional), a space typed right after a whole number at a prompt that takes a
+   * length (a distance, or a point by typed distance) is the space in 4 1/2" or 1'4 1/2": it stays in the line (CS.fracHeld) and the status bar
+   * says so. Then a fraction (1/2) finishes the number, and Space or Enter sends it; Space or Enter straight away sends the whole number, as
+   * before; anything else typed after the space (10 5) sends the first number and starts the next one. A click while the space is held sends
+   * the number first, then the click goes to the next prompt. Everywhere else Space is Enter, unchanged. 4-1/2" always works too.
+   */
+  function fracSpace(v) {
+    if (CS.fracHeld && !String(v).includes(' ')) CS.fracHeld = false;   // Escape or Backspace took the held space away
+    const w = ctx.engine.waiting;
+    if (!w || (w.kind !== 'distance' && w.kind !== 'point') || CS.fracHeld) return false;
+    if (![4, 5].includes(lunitCode(unitsOf(ctx.engine.doc?.meta || doc.meta || {}).lunits))) return false;
+    return /^-?(?:\d+'-?)?\d+$/.test(String(v));
+  }
+  function holdSpace() { ui.input.value += ' '; CS.fracHeld = true; ctx.status?.(t('app.frac_space')); }
+
   function submit() {
+    if (CS.fracHeld) {   // FX.531: "4 1/2" goes as it is; "4 " as 4; "10 5" as 10, then 5 at the next prompt
+      CS.fracHeld = false;
+      ctx.status?.('');   // the hint goes with the held space
+      const m = /^(\S+) (.*)$/.exec(ui.input.value), rest = m ? m[2].trim() : '';
+      if (m && rest && !/^\d+\/\d+"?$/.test(rest)) {
+        ui.input.value = m[1];
+        submit();
+        setTimeout(() => { ui.input.value = rest; submit(); }, 0);
+        return;
+      }
+      ui.input.value = ui.input.value.trimEnd();
+    }
     { const keys = ctx.physLine.hint(ui.input.value); CS.keyHintNow = keys ? { of: ui.input.value, keys } : null; }   // ORS.25
-    if (ctx.dyn.on) { ctx.dyn.ucs = activeUcs(doc); const s = ctx.dyn.commit(ui.input.value, ctx.host.cursor, ctx.engine.base, { last: ctx.engine.lastPoint, parseLen: parseL }); if (s) ui.input.value = s; }
+    let dynSent = false;   // ORS2.7: what the cursor boxes built is already in point form
+    if (ctx.dyn.on) { ctx.dyn.ucs = activeUcs(doc); const s = ctx.dyn.commit(decimalComma.on && (ctx.dyn.any || ctx.dyn.active !== 0) ? numberText(ui.input.value) : ui.input.value, ctx.host.cursor, ctx.engine.base, { last: ctx.engine.lastPoint, parseLen: parseL }); if (s) { ui.input.value = s; dynSent = true; } }
+    if (decimalComma.on && !dynSent && ctx.engine.waiting) ui.input.value = typedText(ctx.engine.waiting.kind, ui.input.value, { boxes: ctx.dyn.on });   // ORS2.7: 2,5 = 2.5; x;y; 2,5<90 (typed input only)
     if (settings.typedCoords !== 'absolute') { const rel = ctx.engine.typedRelative(ui.input.value); if (rel) ui.input.value = rel; }   // 0.9.1: x,y after the first point counts from the last point (the history shows the @)
     const v = ui.input.value;
     ui.input.value = '';
@@ -110,5 +142,5 @@ export function mountCadCmdline(ctx) {
     ui.suggest.textContent = hits.map((c) => c.name + (c.aliases.length ? ' (' + c.aliases[0] + ')' : '')).join('   ') + (exact ? ' — ' + hits[0].help : '');
   }
 
-  return { print, setPrompt, parseL, isLen, setCoords, dynPoint, renderDyn, keypadDot, submit, suggest };
+  return { print, setPrompt, parseL, isLen, setCoords, dynPoint, renderDyn, keypadDot, submit, suggest, fracSpace, holdSpace };
 }

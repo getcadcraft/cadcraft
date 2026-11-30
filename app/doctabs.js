@@ -42,7 +42,7 @@ export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, save
   tabs.switchTo = async (id, { keepView = false } = {}) => {
     const to = rec(id), from = rec(tabs.active);
     if (!to || to === from) return false;
-    if (engine.busy && !['NEW', 'OPEN'].includes(engine.running)) { engine.escape(); await engine.done; }   // NEW itself runs as a command
+    if (engine.busy && !['NEW', 'OPEN', 'CLOSE'].includes(engine.running)) { engine.escape(); await engine.done; }   // NEW itself runs as a command (and CLOSE, 0.12 FX.666)
     host.cancelEdit?.();
     host.setSelection(new Set());
     if (host.ws3d?.active) host.ws3d.hide();

@@ -1,5 +1,5 @@
 ---
-title: Circuit simulation: analyses and instruments
+title: Circuit Simulator: analyses and instruments
 summary: How to run the operating point, the transient and the AC sweep, and how to read them on the meter, the scope and the plotter.
 section: tasks
 order: 5

@@ -2,7 +2,7 @@
 title: Waxa cusub ee 0.9 (hore)
 summary: Xarriijin oo raaca xuduudkeeda, kooxaha lakabyada, dabaqyada la isku dhigay, darbiyada caqliga leh 2D oo leh albaabbo iyo daaqado, qaabka qoraalka iyo tafatiraha qoraalka, sadarka amarka oo sabbeeya, qabashada shabakadda, toban siyaabood oo qaansho loo sawiro, iyo panelka Dukumentiyada.
 keywords: waxa cusub 0.9, nooca hore, waxa cusub, 0.9, qoraallada sii-deynta, changelog, xarriijin, xarriijin la xidhiidha, hatchedit, faylka pat, faylka qaabka, kooxaha lakabyada, laygroup, dabaqyada, dabaqyada la isku dhigay, floorlayers, darbiyada caqliga leh, darbi, albaab, daaqad, qalabka darbiyada, qaabka qoraalka, style, tafatiraha mtext, qoraalka fiqraddan, qaabaynta, sadarka amarka sabbeeya, sadarka amarka, goobta sare, kooban, qabashada shabakadda, grid snap, f9, qaansho, panelka dukumentiyada, hubi-soo-qaad, cabbirrada birta UK, draw.io, qoraalka thai, dxf r12, waxa cusub, waxa cusub, qoraallada sii-deynta, changelog, isbeddelada, 0.8, 0.8.1, nooca, astaamaha cusub, dhammaystirka, ghost, tab, sketchfix, photosketch, autosheet, faahfaahin, gridmove, autodim, tags, redline, isku dar, git, fossil, access, naqshadeyn aan aragga lahayn, akhristaha shaashadda, xadka, jihooyinka, aunits, shx, diagram, ole, taariikh, isbarbardhig, erayada, sifooyinka, fiit iyo inji, fidi, luqadaha, aaladaha gelinta, dhibaatooyinka, nool, kaaliyayaasha
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Waa waxa isbedelay CadCraft 0.9, marka la barbardhigo 0.8.1. CadCraft waa app-ka naqshadda 2D iyo 3D ee CadCraft Studio 0.9 iyo sideeda app-kiisa. 0.9 wuxuu dhammaystiraa naqshadda qorshaha, wuxuuna ku daraa qaababka qoraalka iyo tafatiraha qoraalka dhab ah, wuxuuna siinayaa meel dheeraad ah shaashadda.

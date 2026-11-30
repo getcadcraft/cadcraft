@@ -556,5 +556,22 @@
   "co.bad.out": "Jokaisella uudella virralla on oltava uusi nimi: aloita kirjaimella, enintään 24 merkkiä, ei jo mallissa.",
   "co.bad.ports": "Anna yksi porttinimi jokaista virtaa kohden.",
   "co.bad.param": "Kirjoita parametrit muodossa Nimi=arvo, puolipisteillä erotettuna.",
-  "co.added": "Yksikkö {id} ({prog}) lisätty prosessimalliin: sisään {ins}, ulos {outs}."
+  "co.added": "Yksikkö {id} ({prog}) lisätty prosessimalliin: sisään {ins}, ulos {outs}.",
+  "live.h.trend": "Trendi",
+  "live.trend.tag": "Tunniste",
+  "live.trend.save": "Tallenna trendi (CSV)",
+  "live.trend.none": "Ei vielä piirrettävää. Näytä lukemat tai lue laitteet: jokainen luku lisää trendiin.",
+  "live.trend.caption": "{label}: {n} arvoa, väliltä {min}–{max} {unit}.",
+  "live.trend.gap": "Katkoja viivassa: huono laatu tai ei arvoa yli {s} s ajan.",
+  "live.act.fill": "Täytä kartta piirustuksesta",
+  "live.fill.done": "{n} tunnistetta piirustuksesta lisätty karttaan. Anna kullekin laite ja osoite.",
+  "live.fill.none": "Kaikki piirustuksen tunnisteet ovat jo kartalla.",
+  "live.poll.label": "Lue laitteita joka",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Luetaan laitteita joka {s} s. Poista valinta pysäyttääksesi.",
+  "live.poll.off": "Lukeminen pysäytetty.",
+  "live.act.history": "Lataa historia (OPC UA)",
+  "live.hist.hours": "tuntia taaksepäin",
+  "live.hist.done": "{n} aiempaa arvoa ladattu palvelimelta.",
+  "live.hist.none": "Historian lataus vaatii CadCraft Studion OPC UA -yhteyden: selainsivu ei voi yhdistää laitospalvelimeen."
 }

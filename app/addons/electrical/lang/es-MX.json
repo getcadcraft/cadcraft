@@ -1,7 +1,7 @@
 {
   "@locale": "es-MX",
-  "@name": "Español (México) — borrador",
-  "@note": "Draft translation (2026-10-15, final sweep `closing`, machine-made from en.json with tools/lang/glossary/es-MX.md). Not yet reviewed by a native speaker.",
+  "@name": "Español (México)",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "group.contacts": "Contactos",
   "group.switches": "Interruptores y botones",
   "group.coils": "Bobinas",
@@ -410,5 +410,16 @@
   "pv.bad.empty": "Ese unifilar no tiene partes.",
   "pv.title": "Unifilar fotovoltaico",
   "pv.note": "Factores y tablas de cable de ejemplo, fijados en BimCraft por quien lo hizo. No es una declaración de cumplimiento: confírmelo con un ingeniero calificado y la norma vigente.",
-  "pv.done": "Unifilar fotovoltaico puesto en una hoja nueva: {n} partes, {w} cables. Ejecute ELTAG para numerar las partes que quiera numerar."
+  "pv.done": "Unifilar fotovoltaico puesto en una hoja nueva: {n} partes, {w} cables. Ejecute ELTAG para numerar las partes que quiera numerar.",
+  "cmd.eloneline.help": "Diagrama unifilar a partir del esquema: cada dispositivo de potencia una vez, los conductores en paralelo como una sola línea con su cantidad, en una hoja nueva (ELOL)",
+  "ui.oneline": "Diagrama unifilar",
+  "oneline.title": "Diagrama unifilar",
+  "oneline.note": "Generado a partir del esquema; no se actualiza con cambios posteriores. Es una ayuda de dibujo, no una aprobación: el ingeniero responsable lo revisa.",
+  "oneline.supply": "Alimentación",
+  "oneline.control": "Control",
+  "oneline.none": "El esquema todavía no tiene dispositivos de potencia (interruptores, fusibles, contactos principales, motores, transformadores), así que no hay nada para un diagrama unifilar.",
+  "oneline.done": "Diagrama unifilar en la hoja {sheet}: {devices} dispositivos, {links} tramos, {buses} barras colectoras, {supplies} alimentaciones de entrada.",
+  "export.exchange": "Tableros, circuitos, cables y cargas (intercambio eléctrico, JSON)",
+  "exchange.none": "El dibujo todavía no tiene tablero de distribución (ELINSTALL, Tableros), así que no hay nada que intercambiar.",
+  "exchange.applied": "Se actualizaron {n} circuitos desde el archivo de intercambio ({unknown} circuitos del archivo no están en este dibujo)."
 }

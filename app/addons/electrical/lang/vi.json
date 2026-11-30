@@ -410,5 +410,16 @@
   "pv.bad.empty": "Sơ đồ một sợi PV đó không có bộ phận nào.",
   "pv.title": "Sơ đồ một sợi PV",
   "pv.note": "Hệ số và bảng dây mẫu, do người tạo ra nó đặt trong BimCraft. Không phải tuyên bố tuân thủ: hãy kiểm tra với kỹ sư có chuyên môn và quy chuẩn đang có hiệu lực.",
-  "pv.done": "Đã đặt sơ đồ một sợi PV trên một tờ mới: {n} bộ phận, {w} dây. Chạy ELTAG để đánh số các bộ phận bạn muốn đánh số."
+  "pv.done": "Đã đặt sơ đồ một sợi PV trên một tờ mới: {n} bộ phận, {w} dây. Chạy ELTAG để đánh số các bộ phận bạn muốn đánh số.",
+  "cmd.eloneline.help": "Sơ đồ đơn tuyến từ sơ đồ nguyên lý: mỗi thiết bị điện một lần, các dây song song gộp thành một đường kèm số lượng, trên tờ mới (ELOL)",
+  "ui.oneline": "Sơ đồ đơn tuyến",
+  "oneline.title": "Sơ đồ đơn tuyến",
+  "oneline.note": "Tạo từ sơ đồ nguyên lý; không theo các thay đổi sau đó. Chỉ là công cụ hỗ trợ vẽ, không phải phê duyệt: kỹ sư chịu trách nhiệm hồ sơ sẽ kiểm tra.",
+  "oneline.supply": "Nguồn cấp",
+  "oneline.control": "Điều khiển",
+  "oneline.none": "Sơ đồ nguyên lý chưa có thiết bị điện (aptomat, cầu chì, tiếp điểm chính, động cơ, máy biến áp), nên không có gì để lập sơ đồ đơn tuyến.",
+  "oneline.done": "Sơ đồ đơn tuyến trên tờ {sheet}: {devices} thiết bị, {links} đường dây, {buses} thanh cái, {supplies} nguồn cấp đầu vào.",
+  "export.exchange": "Bảng phân phối, mạch, cáp và tải (trao đổi điện, JSON)",
+  "exchange.none": "Bản vẽ chưa có bảng phân phối nào (ELINSTALL, Boards), nên không có gì để trao đổi.",
+  "exchange.applied": "Đã cập nhật {n} mạch từ tệp trao đổi ({unknown} mạch trong tệp không có trong bản vẽ này)."
 }

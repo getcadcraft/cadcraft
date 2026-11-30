@@ -69,7 +69,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
   // ---- the dialog ----
   const $ = {};
   const tab = (key, label) => { const b = el('button', { type: 'button', role: 'tab', className: 'cc-tab', 'aria-selected': 'false', dataset: { src: key } }, label); b.addEventListener('click', () => setSource(key)); return b; };
-  $.tabs = el('div', { className: 'cc-tablist', role: 'tablist', 'aria-label': t('lib.panel.library_sources') }, tab('librarycraft', 'Library'), tab('mine', t('lib.panel.mine')), tab('files', t('lib.panel.files')), tab('standard', t('lib.panel.standard')), tab('feeds', t('lib.panel.other_feeds')));
+  $.tabs = el('div', { className: 'cc-tablist', role: 'tablist', 'aria-label': t('lib.panel.library_sources') }, tab('librarycraft', 'Library'), tab('mine', t('lib.panel.mine')), tab('files', t('lib.panel.files')), tab('standard', t('lib.panel.standard')), tab('parametric', t('lib.panel.parametric')), tab('feeds', t('lib.panel.other_feeds')));
   $.feedSel = el('select', { className: 'cc-select', 'aria-label': t('lib.panel.feed'), hidden: true });
   $.feedSel.addEventListener('change', () => { if ($.feedSel.value) { source = $.feedSel.value; search(); } });
   $.q = el('input', { type: 'search', className: 'cc-input', placeholder: t('lib.panel.search_name_maker_model'), 'aria-label': t('lib.panel.search_library'), maxLength: 200 });
@@ -80,7 +80,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
   $.go = el('button', { type: 'submit', className: 'btn-line btn-sm-cc' }, t('lib.panel.search'));
   $.searchForm = el('form', { className: 'cc-lib-search' }, $.q, $.cls, $.cat, $.go);
   $.searchForm.addEventListener('submit', (e) => { e.preventDefault(); search(); });
-  $.cat.addEventListener('change', () => (source === 'files' ? render() : search()));
+  $.cat.addEventListener('change', () => (source === 'files' || source === 'parametric' ? render() : search()));
   $.cls.addEventListener('change', () => (source === 'files' ? render() : search()));
   // ---- Standard: the family, and the options the next Place uses (stdlib.js) ----
   const stdGroup = (g, label) => el('optgroup', { label }, ...STD_FAMILIES.filter((f) => f.group === g).map((f) => el('option', { value: f.key }, f.label + ' (' + f.source + ')')));
@@ -157,7 +157,55 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
     cards = [];
     if (source === 'files') render(); else if (view === 'browse') search(); else render();
   }
-  function srcKey() { return source === 'librarycraft' || source === 'files' || source === 'standard' || source === 'mine' ? source : 'feeds'; }
+  function srcKey() { return source === 'librarycraft' || source === 'files' || source === 'standard' || source === 'mine' || source === 'parametric' ? source : 'feeds'; }
+
+  // ---- Parametric blocks (0.12 PB.1) ----
+  // The Library collection "cadcraft-parametric-blocks" once it is published; until then (and offline) the copy of that collection that comes with
+  // the app (paramblocks/starter.json: Library items like any other, each with a `dynamic` section). No object list is built into the code.
+  const PARAM_COLLECTION = 'cadcraft-parametric-blocks';
+  let paramSet = null;   // { cards, from: 'library' | 'copy' }
+  async function paramLoad() {
+    if (paramSet) return paramSet;
+    const card = (it, from) => ({ key: 'pb-' + it.uuid, uuid: isUuid(it.uuid) ? it.uuid : '', slug: typeof it.slug === 'string' ? it.slug : '', name: String(it.name || ''), maker: '', model: '', license: String(it.license?.id || it.license || ''),
+      version: Number.isInteger(it.version) ? it.version : 1, category: String(it.category || ''), description: String(it.description || ''), parametric: true, from, ...(it.plan ? { item: it } : {}) });
+    try {
+      const r = await fetch(LIBRARYCRAFT + '/collections/' + PARAM_COLLECTION, { headers: { Accept: 'application/json' } });
+      const j = r.ok ? await r.json() : null, items = j?.data?.items || j?.items;
+      if (Array.isArray(items) && items.length) {
+        // the collection names its items; each one's current version and item file come from the Library (five at a time), so a card
+        // has its picture and Place needs nothing more
+        const list = items.slice(0, 500).filter((it) => isUuid(it?.uuid)), out = new Array(list.length).fill(null);
+        const one = async (it, i) => {
+          try {
+            const live = await client('librarycraft').item(it.uuid);
+            const full = await client('librarycraft').itemJson(it.uuid, +live.version || 1);
+            if (!(await problemOf(full))) out[i] = { ...card({ ...full, slug: live.slug }, 'librarycraft'), item: { ...full, provenance: { ...(full.provenance || {}), library: 'librarycraft' } } };
+          } catch { /* that one is left out */ }
+        };
+        for (let i = 0; i < list.length; i += 5) await Promise.all(list.slice(i, i + 5).map((it, k) => one(it, i + k)));
+        const cardsLive = out.filter(Boolean);
+        if (cardsLive.length) return (paramSet = { from: 'library', cards: cardsLive });
+      }
+    } catch { /* offline, or not published yet: the copy that comes with the app */ }
+    const r = await fetch(new URL('./paramblocks/starter.json', import.meta.url));
+    if (!r.ok) throw new Error(t('lib.panel.parametric.none'));
+    const j = await r.json(), good = [];
+    for (const it of Array.isArray(j?.items) ? j.items.slice(0, 500) : []) if (!(await problemOf(it))) good.push(it);
+    return (paramSet = { from: 'copy', cards: good.map((it) => card(it, 'starter')) });
+  }
+  async function paramSearch() {
+    const my = ++loading;
+    say(t('lib.panel.loading'));
+    try {
+      const set = await paramLoad();
+      if (my !== loading) return;
+      const words = $.q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      cards = set.cards.filter((c) => words.every((w) => (c.name + ' ' + c.category + ' ' + c.description).toLowerCase().includes(w)));
+      fillCategories(set.cards.map((c) => c.category));
+      say(t(set.from === 'library' ? 'lib.panel.parametric.count' : 'lib.panel.parametric.count_copy', { n: cards.length }));
+    } catch (err) { if (my !== loading) return; cards = []; say(err.message); }
+    render();
+  }
 
   // ---- Standard (stdlib.js) ----
   let stdOpts = {};
@@ -188,6 +236,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
 
   async function search() {
     if (source === 'standard') { stdSearch(); return; }
+    if (source === 'parametric') { view = 'browse'; paramSearch(); return; }
     if (source === 'files' || source === 'feeds') { render(); return; }
     view = 'browse';
     // PO.3 My objects: the person's own private objects; needs the library sign-in
@@ -334,7 +383,8 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
       if (why) { say(why); return; }
       if (card.uuid && item.uuid && item.uuid !== card.uuid) { say(t('lib.panel.library_sent_different_item')); return; }
       item = { ...item, uuid: item.uuid || card.uuid, version: item.version || card.version, provenance: { ...(item.provenance || {}), library: card.from === 'librarycraft' ? 'librarycraft' : card.from } };
-    } else if (!item.provenance?.library) item = { ...item, provenance: { ...(item.provenance || {}), library: 'file', source_file: item.provenance?.source_file || card.fileName } };
+    } else if (card.from === 'starter') item = { ...item, provenance: { ...(item.provenance || {}), library: 'librarycraft' } };   // 0.12 PB.1: the app's copy of a Library collection
+    else if (!item.provenance?.library) item = { ...item, provenance: { ...(item.provenance || {}), library: 'file', source_file: item.provenance?.source_file || card.fileName } };
     if (card.withdrawn) {
       const k = await ask({ title: t('lib.panel.withdrawn_item'), text: t('lib.panel.withdrawn_ask', { name: card.name, why: card.withdrawn }), buttons: [['cancel', t('opt.cancel'), 'btn-line'], ['go', t('lib.panel.place_anyway'), 'btn-plot']] });
       if (k !== 'go') return;
@@ -463,6 +513,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
     $.q.disabled = $.go.disabled = source === 'files';
     $.q.placeholder = source === 'standard' ? t('lib.panel.std.search') : t('lib.panel.search_name_maker_model');
     $.cat.hidden = source === 'standard';
+    $.cls.hidden = source === 'parametric';
     $.std.hidden = !(source === 'standard' && view === 'browse');
     if (!$.std.hidden) renderStdFields();
     $.pickFile.hidden = !(source === 'files' && view === 'browse');
@@ -474,7 +525,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
     if (view === 'parts') { renderParts(); return; }
     if (view === 'feeds' || (srcKey() === 'feeds' && !fl.length)) { renderFeeds(); return; }
     const cat = $.cat.value;
-    const shown = source === 'files' && cat ? cards.filter((c) => c.category === cat) : cards;
+    const shown = (source === 'files' || source === 'parametric') && cat ? cards.filter((c) => c.category === cat) : cards;
     if (!shown.length) {
       $.body.replaceChildren(el('div', { className: 'cc-lib-empty' }, source === 'files'
         ? [el('p', {}, t('lib.panel.choose_item_file_item')), el('p', { className: 'cc-note' }, t('lib.panel.files_read_here_computer'))]

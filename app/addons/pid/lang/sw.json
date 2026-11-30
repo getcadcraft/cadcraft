@@ -556,5 +556,22 @@
   "co.bad.out": "Kila mkondo mpya unahitaji jina jipya: uanze kwa herufi, uwe na herufi zisizozidi 24, na usiwe tayari kwenye modeli.",
   "co.bad.ports": "Weka jina moja la mlango kwa kila mkondo.",
   "co.bad.param": "Andika vigezo kama Jina=thamani, vikitenganishwa kwa semikoloni.",
-  "co.added": "Kitengo {id} ({prog}) kimeongezwa kwenye modeli ya mchakato: ndani {ins}, nje {outs}."
+  "co.added": "Kitengo {id} ({prog}) kimeongezwa kwenye modeli ya mchakato: ndani {ins}, nje {outs}.",
+  "live.h.trend": "Mwelekeo",
+  "live.trend.tag": "Tagi",
+  "live.trend.save": "Hifadhi mwelekeo (CSV)",
+  "live.trend.none": "Hakuna cha kuchora bado. Onyesha usomaji au soma vifaa: kila usomaji unaongeza kwenye mwelekeo.",
+  "live.trend.caption": "{label}: thamani {n}, kutoka {min} hadi {max} {unit}.",
+  "live.trend.gap": "Mapengo kwenye mstari: ubora mbaya, au hakuna thamani kwa zaidi ya {s} s.",
+  "live.act.fill": "Jaza ramani kutoka kwenye mchoro",
+  "live.fill.done": "Tagi {n} kutoka kwenye mchoro zimeongezwa kwenye ramani. Mpe kila moja kifaa na anwani.",
+  "live.fill.none": "Kila tagi kwenye mchoro tayari iko kwenye ramani.",
+  "live.poll.label": "Endelea kusoma kila",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Inasoma vifaa kila {s} s. Ondoa tiki ili kusimamisha.",
+  "live.poll.off": "Usomaji umesimamishwa.",
+  "live.act.history": "Pakia historia (OPC UA)",
+  "live.hist.hours": "masaa nyuma",
+  "live.hist.done": "Thamani {n} za zamani zimepakiwa kutoka kwenye seva.",
+  "live.hist.none": "Kupakia historia kunahitaji muunganisho wa OPC UA wa CadCraft Studio: ukurasa wa kivinjari hauwezi kufikia seva ya mtambo."
 }

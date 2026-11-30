@@ -556,5 +556,22 @@
   "co.bad.out": "每條新物流都需要新名稱：以字母開頭、最多24個字元，且不能與模型中現有名稱相同。",
   "co.bad.ports": "每條物流需對應一個埠名稱。",
   "co.bad.param": "參數請以名稱=值的格式寫出，並以分號分隔。",
-  "co.added": "已將單元{id}（{prog}）加入流程模型：進入{ins}，離開{outs}。"
+  "co.added": "已將單元{id}（{prog}）加入流程模型：進入{ins}，離開{outs}。",
+  "live.h.trend": "趨勢",
+  "live.trend.tag": "點位",
+  "live.trend.save": "儲存趨勢(CSV)",
+  "live.trend.none": "尚無可繪製的資料。顯示讀值或讀取裝置，每次讀取都會加入趨勢。",
+  "live.trend.caption": "{label}：{n}個值，範圍{min}至{max} {unit}。",
+  "live.trend.gap": "線段中斷：品質不良，或超過{s}秒沒有值。",
+  "live.act.fill": "從圖形填入地圖",
+  "live.fill.done": "已從圖形加入{n}個點位到地圖。每個點位需指定裝置與位址。",
+  "live.fill.none": "圖形上的所有點位都已在地圖中。",
+  "live.poll.label": "持續讀取，間隔",
+  "live.poll.seconds": "秒",
+  "live.poll.on": "每{s}秒讀取裝置。取消勾選即停止。",
+  "live.poll.off": "已停止讀取。",
+  "live.act.history": "載入歷史資料(OPC UA)",
+  "live.hist.hours": "回溯小時數",
+  "live.hist.done": "已從伺服器載入{n}個過去的值。",
+  "live.hist.none": "載入歷史資料需要CadCraft Studio的OPC UA連線：瀏覽器頁面無法連到廠區伺服器。"
 }

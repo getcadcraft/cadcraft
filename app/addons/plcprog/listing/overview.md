@@ -1,0 +1,3 @@
+PLC programming lets you write controller programs in the three everyday languages of the controller standard, ladder, structured text and function block diagram, and run them at once on a simulated controller. You watch every variable change, force inputs, press buttons on an operator screen bound to your variables, and move simulated axes with motion blocks. Programs go out and come in as PLCopen XML.
+
+It also plans a building automation system: group addresses, bus lines with their device counts, currents and cable lengths, and object lists, checked against limits that each say where they were read. And it defines the messages that carry your variables to an edge gateway. It is a design and learning aid: it does not load a real controller, and it is not an approval.

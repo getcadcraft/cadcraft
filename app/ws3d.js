@@ -137,14 +137,15 @@ export function createWorkspace3D({ root, doc, engine, host, print, submit, clos
   const box = el('div', { className: 'cc-3d', dataset: { view3d: '' }, hidden: true }, gl, over, el('div', { className: 'cc-3d-bar' }, tip, styleOut));
   canvases.append(box);
 
-  const view = new CadView3D(gl, over, {
+  let view;
+  try { view = new CadView3D(gl, over, {
     model: doc.model3d, cam: ws.cam,
     ui: () => {
       const o = ws.th.overlayState;
       const extra = ws.selectionLines();
       return { path: ws.th.path, sel: ws.th.sel, mouse: ws.th.mouse, overlay: extra.length ? { ...(o || {}), lines: [...(o?.lines || []), ...extra] } : o };
     },
-  }, ws);
+  }, ws); } catch (e) { box.remove(); throw e; }   // 2026-11-29 (DOME.36): no WebGL: the empty 3D box must not stay behind (the caller says why)
   ws.view3d = view;
   // a point cloud (0.5 SG.1, cloud-cad.js host.cloud) drawn with pointcloud-three.js: its lowest point on the ground, the
   // Model tab's slice as a band of the same height; pointcloud-three.js loads with the first cloud

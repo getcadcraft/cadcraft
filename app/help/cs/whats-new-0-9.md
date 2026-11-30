@@ -2,7 +2,7 @@
 title: Co je nového ve verzi 0.9 (dřívější)
 summary: Šrafy sledující svou hranici, skupiny vrstev, podlaží nad sebou, 2D chytré stěny s dveřmi a okny, textové styly a editor formátovaného textu, plovoucí příkazový řádek, přichytávání na mřížku, deset způsobů kreslení oblouku a panel Dokumenty.
 keywords: co je nového 0.9, dřívější verze, co je nového, 0.9, poznámky k vydání, seznam změn, šrafa, přidružená šrafa, hatchedit, soubor pat, soubor vzoru, skupiny vrstev, laygroup, podlaží, podlaží nad sebou, floorlayers, chytré stěny, stěna, dveře, okno, nástroje stěn, textový styl, styl, editor mtext, odstavcový text, formátování, plovoucí příkazový řádek, příkazový řádek, horní oblast, kompaktní, přichytit na mřížku, mřížka, f9, oblouk, panel dokumentů, check out, ocelové profily ve Velké Británii, draw.io, thajský text, dxf r12, co je nového, změny, 0.8, 0.8.1, verze, nové funkce, automatické doplnění, duch, karta, sketchfix, photosketch, autosheet, details, gridmove, autodim, značky, redline, sloučení, git, fossil, access, kreslení bez zraku, čtečka obrazovky, limity, azimuty, aunits, shx, diagram, ole, historie, porovnání, slovně, vlastnosti, stopy a palce, natáhnout, jazyky, vstupní zařízení, problémy, živě, asistenti
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Toto se změnilo v CadCraftu 0.9 oproti 0.8.1. CadCraft je 2D a 3D kreslicí aplikace CadCraft Studio 0.9 a jeho osmi aplikací. Verze 0.9 dokončuje půdorysné kreslení, přidává textové styly a skutečný editor textu a dává více místa na obrazovce.

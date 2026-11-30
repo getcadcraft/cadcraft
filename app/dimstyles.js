@@ -32,8 +32,8 @@ export const isStandard = (n) => /^standard$/i.test(String(n ?? STANDARD));
 export const currentName = (doc) => doc.current.dimstyle || STANDARD;
 /** Standard's settings, wherever they are right now. */
 export function standardSt(doc) {
-  const parked = doc.dimStyles.get(STANDARD);
-  return parked || (isStandard(currentName(doc)) ? doc.current.dim : { ...DIM_DEFAULTS });
+  // while Standard is current its live settings win over a copy parked earlier (sg-2173: what was typed since must be saved)
+  return isStandard(currentName(doc)) ? doc.current.dim : doc.dimStyles.get(STANDARD) || { ...DIM_DEFAULTS };
 }
 /** The stored name for a typed one (any case), or null. */
 export function findName(doc, name) {
@@ -62,7 +62,9 @@ export function listStyles(doc) {
 
 /** Park Standard's settings in the style table the first time another style is about to become current. */
 function parkStandard(doc) {
-  if (!isStandard(currentName(doc)) || doc.dimStyles.has(STANDARD)) return;
+  if (!isStandard(currentName(doc))) return;
+  const parked = doc.dimStyles.get(STANDARD);
+  if (parked && !differences(parked, doc.current.dim).length) return;
   doc.setStyle('dimStyles', STANDARD, { ...doc.current.dim });
 }
 
@@ -75,6 +77,7 @@ export function setCurrent(doc, name) {
     doc.change('DIMSTYLE', () => parkStandard(doc));
     doc.current.dim = { ...st };
     doc.current.dimstyle = n === STANDARD ? null : n;
+    doc.touch();   // the file keeps which style is current ($DIMSTYLE, sg-2173)
   }
   return { ok: true, name: n };
 }

@@ -10,7 +10,7 @@
  * the same undo step: api.drawing.afterChange), and shows its fields in the Properties panel (W2.11).
  *
  * Commands: ELSYMBOL ELWIRE ELNUMBER ELTAG ELUPDATE ELSHEET ELREPORT ELCHECK ELSTANDARD ELCABLE · ELINSTALL ELCIRCUIT
- * ELROUTE ELPANEL ELBALANCE · ELSAVEBLOCK ELDESIGNBLOCK (design blocks, 0.5 WL.35) · ELIMPORTSYM (other symbol libraries, WL.36). The modules in lib/ are DOM-free and tested in Node (test/test.mjs).
+ * ELROUTE ELPANEL ELBALANCE · ELONELINE (0.12 EC.2: a single-line diagram from the schematic) · ELSAVEBLOCK ELDESIGNBLOCK (design blocks, 0.5 WL.35) · ELIMPORTSYM (other symbol libraries, WL.36). The modules in lib/ are DOM-free and tested in Node (test/test.mjs).
  */
 
 import { setT, t } from './lib/text.js';
@@ -25,6 +25,9 @@ import { planCarriers, fillRows, carrierLayer, conduitChoices, scheduleCsv, SCHE
 import { INSTALL, INSTALL_GROUPS, installSymbol, installBlock, installBlockName, installAttrs, installation, assignCircuit, defineCircuit, cableLengths, defaultScale, mPerUnit } from './lib/install.js';
 import { panelSchedule, balancePhases, applyPhases, boardCircuits, PHASES } from './lib/panel.js';
 import { runChecks } from './lib/checks.js';
+import { electricalTools } from './lib/assistant.js';   // AC.23: read-only tools for assistants (API 1.6 api.tools.add)
+import { onelinePlan, placeOneline } from './lib/oneline.js';   // 0.12 EC.2
+import { buildExchange, applyExchange } from './lib/exchange.js';   // 0.12 EC.2 for EC.5 (the format is lib/elecx's)
 import * as DB from './lib/designblocks.js';
 import * as SL from './lib/symlib.js';
 
@@ -39,6 +42,10 @@ export function activate(api) {
   const yes = (r) => (r?.option ?? r);
   const cmd = (name, aliases, fn, extra = {}) => api.commands.add(name, aliases.filter((a) => !api.commands.has(a)), fn, { ...extra, help: extra.help || (() => t('cmd.' + name.toLowerCase() + '.help')) });
   const lastOf = { coilTag: '', circuit: '', symbol: 'contact.no', install: 'socket' };
+
+  // ---------------------------------------------------------------------------------------------- tools for assistants (AC.23)
+  // Offered only after the person ticks this add-on under Settings › Add-ons › Assistant tools from add-ons; an older CadCraft (API < 1.6) has no api.tools.
+  if (api.tools && typeof api.tools.add === 'function') for (const def of electricalTools(() => api.doc)) api.tools.add(def);
 
   // ---------------------------------------------------------------------------------------------- live updates
   api.drawing.afterChange((doc, ops) => {
@@ -608,6 +615,60 @@ export function activate(api) {
     c.print(t('pv.done', { n: lay.symbols.length, w: lay.wires.length }));
   }, { noRepeat: true });
 
+  // ---------------------------------------------------------------------------------------------- ELONELINE (0.12 EC.2)
+  // A single-line diagram from the schematic's power circuit (lib/oneline.js): plain lines and text on a new sheet, not symbols, so nothing is
+  // counted twice. It does not follow the schematic: run it again after a change.
+  cmd('ELONELINE', ['ELOL'], async (c) => {
+    const doc = c.doc, model = scan(doc);
+    const plan = onelinePlan(model, netlist(model));
+    if (!plan.counts.devices) { c.print(t('oneline.none')); return; }
+    const first = model.sheets.find((s) => s.frame);
+    const made = placeOneline(doc, plan, { title: t('oneline.title'), note: t('oneline.note'), words: { supply: t('oneline.supply'), control: t('oneline.control') },
+      values: first ? { PROJECT: first.attrs.PROJECT || '', PLANT: first.attrs.PLANT || '', LOC: first.attrs.LOC || '', DRAWN: first.attrs.DRAWN || '' } : {} });
+    doc.setSpace(made);
+    c.host.zoomExtents?.();
+    c.print(t('oneline.done', { devices: plan.counts.devices, links: plan.counts.links, buses: plan.counts.buses, supplies: plan.counts.supplies, sheet: made.name }));
+  }, { noRepeat: true });
+
+  // ---------------------------------------------------------------------------------------------- the electrical exchange (0.12 EC.2 for EC.5)
+  // Boards, circuits, cables and loads in the `cadcraft-electrical-exchange` format the Low-voltage calculation add-on defines (lib/elecx).
+  // Each board, circuit and load keeps a made id in its own add-on data, so a renamed circuit is still the same circuit on the other side;
+  // the first export writes those ids (one undo step).
+  const newXid = () => { let x = ''; for (let i = 0; i < 10; i++) x += '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 36) % 36]; return 'el-' + x; };
+  function exchangeOf(doc) {
+    const model = scan(doc), inst = installation(doc, model);
+    const pending = [], seen = new Set();
+    const idOf = (item, _kind, peek = false) => {
+      const cur = api.data.get(item.e);
+      if (cur && typeof cur.xid === 'string' && cur.xid && !seen.has(cur.xid)) { seen.add(cur.xid); return cur.xid; }
+      if (peek) return cur?.xid || '';
+      const id = newXid();
+      seen.add(id); pending.push([item, id]);
+      return id;
+    };
+    const plan = onelinePlan(model, netlist(model));
+    const schematic = { cables: model.cables.map((k) => ({ tag: k.tag, type: String(k.attrs.TYPE || ''), cores: String(k.attrs.CORES || ''), length: String(k.attrs.LENGTH || '') })),
+      devices: plan.nodes.filter((n) => n.kind !== 'bus').map((n) => ({ tag: n.tag, kind: n.kind, desc: n.desc, part: n.part })) };
+    const r = buildExchange({ doc, model, inst, lengths: cableLengths(doc, model, inst), idOf, file: doc.meta?.name || '', at: new Date().toISOString(), schematic });
+    if (r.doc && pending.length) doc.change('ELEXCHANGE', () => { for (const [item, id] of pending) { const e = doc.get(item.id, item.space.map) || item.e; doc.update(item.id, api.data.set(e, { ...(api.data.get(e) || {}), xid: id }), item.space.map); } });
+    return r;
+  }
+  function exchangeApply(doc, incoming) {
+    const inst = installation(doc, scan(doc));
+    let r = { changed: 0, unknown: 0 };
+    doc.change('ELEXCHANGE', () => { r = applyExchange(doc, inst, incoming, (item) => api.data.get(item.e)?.xid || ''); });
+    return t('exchange.applied', { n: r.changed, unknown: r.unknown });
+  }
+  api.files.exporter({ id: 'exchange', label: t('export.exchange'), extension: 'json', mime: 'application/json', write: (doc) => { const r = exchangeOf(doc); if (!r.doc) throw new Error(t('exchange.none')); return JSON.stringify(r.doc, null, 1); } });
+  if (typeof window !== 'undefined') {
+    // what the Low-voltage calculation add-on calls (docs/0.12-sessions/electro-lowvolt.md): the object, or null when the drawing has no boards
+    const give = () => (api.doc ? exchangeOf(api.doc).doc : null);
+    const take = (incoming) => (api.doc ? exchangeApply(api.doc, incoming) : '');
+    window.ccElectricalExchange = give;
+    window.ccElectricalExchangeApply = take;
+    api.onDeactivate(() => { if (window.ccElectricalExchange === give) delete window.ccElectricalExchange; if (window.ccElectricalExchangeApply === take) delete window.ccElectricalExchangeApply; });
+  }
+
   cmd('ELPANEL', [], async (c) => {
     const doc = c.doc;
     const model = scan(doc);
@@ -643,7 +704,7 @@ export function activate(api) {
   // right panel's Electrical section always has every action.
   const ACTIONS = [['ELSYMBOL', 'ui.symbol', 'bi-lightning-charge'], ['ELWIRE', 'ui.wire', 'bi-bezier2'], ['ELNUMBER', 'ui.number', 'bi-123'], ['ELCHECK', 'ui.check', 'bi-check2-square'],
     ['ELTAG', 'ui.tag'], ['ELUPDATE', 'ui.update'], ['ELSHEET', 'ui.sheet'], ['ELREPORT', 'ui.report'], ['ELCABLE', 'ui.cable'], ['ELSTANDARD', 'ui.standard'],
-    ['ELINSTALL', 'ui.install'], ['ELCIRCUIT', 'ui.circuit'], ['ELROUTE', 'ui.route'], ['ELPANEL', 'ui.panel'], ['ELBALANCE', 'ui.balance']];
+    ['ELINSTALL', 'ui.install'], ['ELCIRCUIT', 'ui.circuit'], ['ELROUTE', 'ui.route'], ['ELPANEL', 'ui.panel'], ['ELBALANCE', 'ui.balance'], ['ELONELINE', 'ui.oneline']];
   let bar = null;
   function showToolbar(on) {
     if (bar) { for (const n of bar) n?.remove?.(); bar = null; }
@@ -685,13 +746,15 @@ export function activate(api) {
     for (const g of GROUPS) {
       const det = mk('details');
       det.append(mk('summary', '', t('group.' + g)));
+      const wrap = mk('div', 'el-sym-row'); wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.25rem;margin:0.25rem 0 0.5rem';
       for (const s of SYMBOLS.filter((x) => x.group === g)) {
-        const b = mk('button', 'btn-link-cc el-sym', t('sym.' + s.key));
+        const b = mk('button', 'btn-line btn-sm-cc el-sym', t('sym.' + s.key));   // 0.12: the same small button as the actions above (btn-link-cc is the site's class: the browser's grey button showed)
         b.type = 'button';
         b.setAttribute('data-el-symbol', s.key);
         b.addEventListener('click', () => { lastOf.symbol = s.key; api.commands.run('ELSYMBOL').catch(() => {}); setTimeout(() => { if (api.engine?.waiting) api.engine.text(s.key); }, 0); });
-        det.append(b);
+        wrap.append(b);
       }
+      det.append(wrap);
       list.append(det);
     }
     el.replaceChildren(facts, acts, list);

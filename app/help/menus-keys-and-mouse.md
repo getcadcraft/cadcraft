@@ -12,7 +12,7 @@ CadCraft's commands are the same whichever way you reach them, and the command l
 
 | Style | What you get |
 |---|---|
-| {{ui:CadCraft}} | CadCraft's own toolbar: File, Draw, Modify, Annotate, Parametric, Blocks, Sheets, Edit and View, each with a {{ui:More}} menu. The start. |
+| {{ui:CadCraft}} | CadCraft's own toolbar: File, Edit, View, Draw, Modify, Walls, Annotate, Parametric, Blocks and Sheets, each with a {{ui:More}} menu. The start. |
 | {{ui:Drafting classic}} | A ribbon laid out the way classic 2D drafting programs lay theirs: a {{ui:File}} menu and quick buttons, then the tabs {{ui:Home}} (Draw, Modify, Annotation, Layers, Block, Properties, Utilities, Clipboard), {{ui:Insert}}, {{ui:Annotate}}, {{ui:Parametric}}, {{ui:View}}, {{ui:Manage}}, {{ui:Output}} and {{ui:3D}}. Type commands as always. The middle button pans; a right click is {{key:Enter}}, and dragging with the right button does nothing. |
 | {{ui:Ribbon}} | A ribbon of plain task tabs: {{ui:Draw}}, {{ui:Modify}}, {{ui:Annotate}}, {{ui:Parametric}}, {{ui:Blocks}}, {{ui:Sheets}}, {{ui:View}}, {{ui:3D}} and {{ui:Tools}}, with a {{ui:File}} menu and quick buttons on the right. The middle and right buttons pan, as in CadCraft's own style. |
 

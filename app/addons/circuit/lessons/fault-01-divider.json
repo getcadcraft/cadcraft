@@ -1,0 +1,215 @@
+{
+ "format": "cadcraft-fault-exercise",
+ "version": 1,
+ "id": "f-divider",
+ "title": "A divider that reads wrong",
+ "story": "A 10 V source feeds two resistors in series, R1 = 2k on top and R2 = 3k to ground, and the middle point is the output. It should read 6 V, but one part has failed. Measure the output and the currents, then name the part and the kind of fault.",
+ "vars": {
+  "V": "10",
+  "R1": "2k",
+  "R2": "3k",
+  "Rbad": "20k"
+ },
+ "circuit": {
+  "parts": [
+   {
+    "id": "V1",
+    "type": "V",
+    "at": [
+     80,
+     160
+    ],
+    "values": {
+     "dc": "$V"
+    }
+   },
+   {
+    "id": "R1",
+    "type": "R",
+    "at": [
+     200,
+     120
+    ],
+    "values": {
+     "value": "$R1"
+    }
+   },
+   {
+    "id": "R2",
+    "type": "R",
+    "at": [
+     320,
+     160
+    ],
+    "rot": 1,
+    "values": {
+     "value": "$R2"
+    }
+   },
+   {
+    "id": "G1",
+    "type": "GND",
+    "at": [
+     80,
+     240
+    ]
+   },
+   {
+    "id": "G2",
+    "type": "GND",
+    "at": [
+     320,
+     240
+    ]
+   }
+  ],
+  "wires": [
+   [
+    "V1.p",
+    "R1.a"
+   ],
+   [
+    "R1.b",
+    "R2.a"
+   ],
+   [
+    "R2.b",
+    "G2.g"
+   ],
+   [
+    "V1.n",
+    "G1.g"
+   ]
+  ],
+  "names": {
+   "R1.b": "out"
+  }
+ },
+ "kinds": [
+  "open",
+  "short",
+  "value"
+ ],
+ "probes": [
+  {
+   "measure": "v(out)",
+   "label": "Voltage at out"
+  },
+  {
+   "measure": "i(R1)",
+   "label": "Current through R1"
+  },
+  {
+   "measure": "i(R2)",
+   "label": "Current through R2"
+  }
+ ],
+ "faults": [
+  {
+   "part": "R1",
+   "kind": "open",
+   "why": "R1 is open: no current can flow, so R2 has no voltage across it and the output sits at 0 V.",
+   "reads": [
+    {
+     "measure": "v(out)",
+     "expect": "0",
+     "tol": {
+      "abs": 0.01
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "0",
+     "tol": {
+      "abs": 0.000001
+     }
+    }
+   ]
+  },
+  {
+   "part": "R2",
+   "kind": "open",
+   "why": "R2 is open: no current flows, R1 has no drop, and the output rises to the full 10 V.",
+   "reads": [
+    {
+     "measure": "v(out)",
+     "expect": "V",
+     "tol": {
+      "abs": 0.01
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "0",
+     "tol": {
+      "abs": 0.000001
+     }
+    }
+   ]
+  },
+  {
+   "part": "R1",
+   "kind": "short",
+   "why": "R1 is shorted: the output is tied straight to the source, so it reads 10 V, and the current is the supply over R2 alone.",
+   "reads": [
+    {
+     "measure": "v(out)",
+     "expect": "V",
+     "tol": {
+      "abs": 0.01
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "V/R2",
+     "tol": {
+      "rel": 0.01
+     }
+    }
+   ]
+  },
+  {
+   "part": "R2",
+   "kind": "short",
+   "why": "R2 is shorted: the output is tied to ground, so it reads 0 V, and the current is the supply over R1 alone.",
+   "reads": [
+    {
+     "measure": "v(out)",
+     "expect": "0",
+     "tol": {
+      "abs": 0.01
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "V/R1",
+     "tol": {
+      "rel": 0.01
+     }
+    }
+   ]
+  },
+  {
+   "part": "R1",
+   "kind": "value",
+   "value": "$Rbad",
+   "why": "R1 has the wrong value (20k instead of 2k): the current is smaller and the output is only a small fraction of the supply.",
+   "reads": [
+    {
+     "measure": "v(out)",
+     "expect": "V*R2/(Rbad+R2)",
+     "tol": {
+      "rel": 0.01
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "V/(Rbad+R2)",
+     "tol": {
+      "rel": 0.01
+     }
+    }
+   ]
+  }
+ ]
+}

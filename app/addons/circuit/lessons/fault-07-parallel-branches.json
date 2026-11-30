@@ -1,0 +1,302 @@
+{
+ "format": "cadcraft-fault-exercise",
+ "version": 1,
+ "id": "f-parallel",
+ "title": "One branch is not carrying its share",
+ "story": "A 12 V source feeds R1 = 1k, then three branches in parallel to ground: R2 = 2k, R3 = 3k and R4 = 6k. Together the branches make 1k, so the supply should give 6 mA and the junction should read 6 V. Something has failed. Read the junction voltage and the current in each part, then name the part and the kind of fault.",
+ "vars": {
+  "V": "12",
+  "R1": "1k",
+  "R2": "2k",
+  "R3": "3k",
+  "R4": "6k",
+  "R4bad": "600"
+ },
+ "circuit": {
+  "parts": [
+   {
+    "id": "V1",
+    "type": "V",
+    "at": [
+     80,
+     160
+    ],
+    "values": {
+     "dc": "$V"
+    }
+   },
+   {
+    "id": "R1",
+    "type": "R",
+    "at": [
+     200,
+     120
+    ],
+    "values": {
+     "value": "$R1"
+    }
+   },
+   {
+    "id": "R2",
+    "type": "R",
+    "at": [
+     320,
+     160
+    ],
+    "rot": 1,
+    "values": {
+     "value": "$R2"
+    }
+   },
+   {
+    "id": "R3",
+    "type": "R",
+    "at": [
+     440,
+     160
+    ],
+    "rot": 1,
+    "values": {
+     "value": "$R3"
+    }
+   },
+   {
+    "id": "R4",
+    "type": "R",
+    "at": [
+     560,
+     160
+    ],
+    "rot": 1,
+    "values": {
+     "value": "$R4"
+    }
+   },
+   {
+    "id": "G1",
+    "type": "GND",
+    "at": [
+     80,
+     240
+    ]
+   },
+   {
+    "id": "G2",
+    "type": "GND",
+    "at": [
+     320,
+     240
+    ]
+   },
+   {
+    "id": "G3",
+    "type": "GND",
+    "at": [
+     440,
+     240
+    ]
+   },
+   {
+    "id": "G4",
+    "type": "GND",
+    "at": [
+     560,
+     240
+    ]
+   }
+  ],
+  "wires": [
+   [
+    "V1.p",
+    "R1.a"
+   ],
+   [
+    "R1.b",
+    "R2.a"
+   ],
+   [
+    "R2.a",
+    "R3.a"
+   ],
+   [
+    "R3.a",
+    "R4.a"
+   ],
+   [
+    "R2.b",
+    "G2.g"
+   ],
+   [
+    "R3.b",
+    "G3.g"
+   ],
+   [
+    "R4.b",
+    "G4.g"
+   ],
+   [
+    "V1.n",
+    "G1.g"
+   ]
+  ],
+  "names": {
+   "R1.b": "par"
+  }
+ },
+ "kinds": [
+  "open",
+  "short",
+  "value"
+ ],
+ "probes": [
+  {
+   "measure": "v(par)",
+   "label": "Voltage at the junction"
+  },
+  {
+   "measure": "i(R1)",
+   "label": "Current through R1"
+  },
+  {
+   "measure": "i(R2)",
+   "label": "Current through R2"
+  },
+  {
+   "measure": "i(R3)",
+   "label": "Current through R3"
+  },
+  {
+   "measure": "i(R4)",
+   "label": "Current through R4"
+  }
+ ],
+ "faults": [
+  {
+   "part": "R2",
+   "kind": "open",
+   "why": "R2 is open: that branch carries nothing, so the parallel resistance rises to 2k and the total current falls to 4 mA.",
+   "reads": [
+    {
+     "measure": "i(R2)",
+     "expect": "0",
+     "tol": {
+      "abs": 1e-9
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "V/(R1+1/(1/R3+1/R4))",
+     "tol": {
+      "rel": 0.01
+     }
+    }
+   ]
+  },
+  {
+   "part": "R3",
+   "kind": "open",
+   "why": "R3 is open: that branch carries nothing and the total current falls to 4.8 mA.",
+   "reads": [
+    {
+     "measure": "i(R3)",
+     "expect": "0",
+     "tol": {
+      "abs": 1e-9
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "V/(R1+1/(1/R2+1/R4))",
+     "tol": {
+      "rel": 0.01
+     }
+    }
+   ]
+  },
+  {
+   "part": "R4",
+   "kind": "open",
+   "why": "R4 is open: that branch carries nothing and the total current falls to about 5.45 mA.",
+   "reads": [
+    {
+     "measure": "i(R4)",
+     "expect": "0",
+     "tol": {
+      "abs": 1e-9
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "V/(R1+1/(1/R2+1/R3))",
+     "tol": {
+      "rel": 0.01
+     }
+    }
+   ]
+  },
+  {
+   "part": "R1",
+   "kind": "short",
+   "why": "R1 is shorted: the junction gets the whole 12 V and the current in R1 doubles to 12 mA.",
+   "reads": [
+    {
+     "measure": "v(par)",
+     "expect": "V",
+     "tol": {
+      "rel": 0.01
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "V/(1/(1/R2+1/R3+1/R4))",
+     "tol": {
+      "rel": 0.01
+     }
+    }
+   ]
+  },
+  {
+   "part": "R3",
+   "kind": "short",
+   "why": "R3 is shorted: it pulls the junction down to about 0 V and R1 carries nearly the whole 12 V over 1k, 12 mA.",
+   "reads": [
+    {
+     "measure": "v(par)",
+     "expect": "0",
+     "tol": {
+      "abs": 0.01
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "V/R1",
+     "tol": {
+      "rel": 0.01
+     }
+    }
+   ]
+  },
+  {
+   "part": "R4",
+   "kind": "value",
+   "value": "$R4bad",
+   "why": "R4 has the wrong value (600 ohms instead of 6k): it takes ten times the current it should.",
+   "reads": [
+    {
+     "measure": "i(R4)",
+     "expect": "V/(R1+1/(1/R2+1/R3+1/R4bad))*(1/(1/R2+1/R3+1/R4bad))/R4bad",
+     "tol": {
+      "rel": 0.01
+     }
+    },
+    {
+     "measure": "i(R1)",
+     "expect": "V/(R1+1/(1/R2+1/R3+1/R4bad))",
+     "tol": {
+      "rel": 0.01
+     }
+    }
+   ]
+  }
+ ]
+}

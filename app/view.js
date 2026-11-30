@@ -23,6 +23,7 @@
  */
 
 import { limitsOf } from './limits.js';
+import { normalizeBg, adaptPalette } from './bgpalette.js';   // PLAN2D.7: the model background colour
 import { gridOf, MIN_PX } from './gridspec.js';   // 0.10.1: the drawing's own grid spacing and major interval   // 0.8 D8.2: the grid stays inside the drawing limits
 import {
   entityBounds, entityBoundsSteps, validBounds, emptyBounds, growPt, distToEntity, inWindow, snapPoints, prims,
@@ -38,10 +39,12 @@ import { leaderGeometry } from './leader.js';
 import { lwPixels } from './lwdisplay.js';
 import { paneRects, paneAt, paneCount, clampSplit } from './panes.js';
 import { drawPictures } from './pictures.js';
+import { wireOf, planBoxOf, loadReader, readerReady, onReader } from './acis-plan.js';   // sg-2323: plan wireframe of kept solids / meshes
 import { dynGrips } from './dyngrips.js';
 import { shiftFill, paintGradient } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { viewportOutline } from './vpclip.js';   // ORS.16: clipped viewports
 import { BoxGrid } from './pointer-perf.js';
+import { fillDist } from './fillmode.js';   // ORS2.6
 import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: the picture built in slices (prepareCache)
 import { affineMul as mul } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
@@ -87,6 +90,11 @@ export class View {
     this.W = 1; this.H = 1; this.x0 = 0; this.y0 = 0;
     this.panes = null; this.hoverPane = 0;
     this.paneShots = new WeakMap();   // pane → { canvas, key, doc, space }: its last picture while it is not active
+    onReader(() => {   // sg-2323: the reader of kept solids arrived: redraw them (a new picture version), and fit again if a fit was made without them
+      const d = this.doc; if (!d?.solids?.length && ![...(d?.blocks?.values?.() || [])].some((b) => b.solids?.length)) return;
+      d.pictureVersion = (d.pictureVersion || 0) + 1;
+      if (this._wantRefit) { this._wantRefit = false; this.fit(); } else this.invalidate(true);
+    });
     this.paneDoc = (p) => p.doc || this.doc;   // the drawing a pane shows (Q.3: cadcraft.js may hand another open one)
     this.caches = new WeakMap();  // entity Map → { version, origin, paths, fills, texts, points, viewports, bounds }
     this.views = new WeakMap();   // entity Map → { cx, cy, zoom } (each space keeps its own view)
@@ -116,16 +124,26 @@ export class View {
   theme() {
     const cs = getComputedStyle(document.documentElement);
     const t = (n, d) => cs.getPropertyValue(n).trim() || d;
-    this.colors = {
+    // PLAN2D.7 part 5: a model-space background of the person's choice (bgpalette.js). The theme's own set stays for sheets (layouts).
+    const mk = (c) => { c.isDark = luminance(c.bg) < 0.4; c.desk = mix(c.bg, c.ink, c.isDark ? 0.12 : 0.1); c.cc = new Map(); return c; };
+    const base = mk({
       bg: t('--sheet', '#f3f6f8'), ink: t('--ink', '#17202b'), ink2: t('--ink-2', '#34404e'), grid: t('--grid', '#d5dde5'),
       action: t('--action', '#1e48c8'), snap: t('--layer-orange', '#a84a00'), cross: t('--layer-green', '#17703a'),
       font: t('--font', 'system-ui, sans-serif'),
-    };
-    this.dark = luminance(this.colors.bg) < 0.4;
-    this.colors.desk = mix(this.colors.bg, this.colors.ink, this.dark ? 0.12 : 0.1);
-    this.colorCache = new Map();
+    });
+    const own = normalizeBg(this.modelBg);
+    this._modelPal = own ? mk(adaptPalette(base, own)) : base;
+    this._sheetPal = base;
     this.caches = new WeakMap();
   }
+  /** The colours in use: the person's model background in the model, the theme's on a sheet (PLAN2D.7). */
+  get colors() { return this.doc && this.doc.layout ? this._sheetPal : this._modelPal; }
+  set colors(v) { this._modelPal = this._sheetPal = v; }   // a stand-in View in the Node tests sets its own colours
+  get dark() { return this._dark !== undefined ? this._dark : this.colors.isDark; }
+  set dark(v) { this._dark = v; }
+  get colorCache() { return this.colors.cc; }
+  /** Settings › Model background: '' follows the theme, else a colour (#rrggbb). */
+  setModelBg(hex) { this.modelBg = normalizeBg(hex); this.theme(); this.invalidate(true); }
 
   /** A layer colour made readable on the current background. */
   ink(c) {
@@ -470,6 +488,12 @@ export class View {
       const eb = bounds.get(e.id);
       if (eb && validBounds(eb)) { growPt(b, eb.minX, eb.minY); growPt(b, eb.maxX, eb.maxY); }
     }
+    if (this.doc.solids?.length && this.doc.space === this.doc.model) {   // sg-2323: the kept solids and meshes seen from above (visible layers only; none until the reader is loaded, which refits)
+      if (!readerReady() && this.doc.solids.some((s) => s.acis)) { this._wantRefit = true; loadReader(); }
+      const vis = this.doc.solids.filter((s) => { const l = this.doc.layers.get(s.layer); return !l || (l.on && !l.frozen); });
+      const sb = planBoxOf(vis);
+      if (sb) { growPt(b, sb.minX, sb.minY); growPt(b, sb.maxX, sb.maxY); }
+    }
     const lay = this.doc.layout;
     if (lay) { const p = lay.paper; growPt(b, p.x0, p.y0); growPt(b, p.x0 + p.w, p.y0 + p.h); }
     return b;
@@ -591,7 +615,7 @@ export class View {
       if (!this.orsPickable(e, strict) || this.hiddenHere(e, frz)) continue;
       const b = bounds.get(e.id);
       if (!b || (!UNBOUNDED.has(e.type) && (p.x < b.minX - tol || p.x > b.maxX + tol || p.y < b.minY - tol || p.y > b.maxY + tol))) continue;
-      const d = distToEntity(e, p, this.doc.blocks);
+      const d = fillDist(this.doc, e, p, this.doc.blocks, distToEntity);   // ORS2.6: with FILL off a filled hatch is hit on its outline
       if (d <= bd) { bd = d; best = e.id; }
     }
     return best;
@@ -604,7 +628,7 @@ export class View {
       if (!this.orsPickable(e, strict) || this.hiddenHere(e, frz)) continue;
       const b = bounds.get(e.id);
       if (!b || (!UNBOUNDED.has(e.type) && (p.x < b.minX - tol || p.x > b.maxX + tol || p.y < b.minY - tol || p.y > b.maxY + tol))) continue;
-      const d = distToEntity(e, p, this.doc.blocks);
+      const d = fillDist(this.doc, e, p, this.doc.blocks, distToEntity);   // ORS2.6
       if (d <= tol) hits.push([d, e.id]);
     }
     return hits.sort((a, b) => a[0] - b[0]).map((h) => h[1]);
@@ -833,6 +857,19 @@ export class View {
           }
         }
       },
+      segs(color, sg, mm, lw, o) {   // sg-2323 (acis-plan.js): a kept solid's or mesh's plan lines, one path per colour × lineweight, no objects made
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        const a = mm ? mm[0] : 1, b = mm ? mm[1] : 0, c = mm ? mm[2] : 0, d = mm ? mm[3] : 1, e = mm ? mm[4] : 0, f = mm ? mm[5] : 0;
+        const p = pathFor(color, lw, o), ox = origin.x, oy = origin.y;
+        for (let i = 0; i + 3 < sg.length; i += 4) {
+          const ax = a * sg[i] + c * sg[i + 1] + e, ay = b * sg[i] + d * sg[i + 1] + f, bx = a * sg[i + 2] + c * sg[i + 3] + e, by = b * sg[i + 2] + d * sg[i + 3] + f;
+          if (ax < x0) x0 = ax; if (bx < x0) x0 = bx; if (ax > x1) x1 = ax; if (bx > x1) x1 = bx;
+          if (ay < y0) y0 = ay; if (by < y0) y0 = by; if (ay > y1) y1 = ay; if (by > y1) y1 = by;
+          p.moveTo(ax - ox, ay - oy); p.lineTo(bx - ox, by - oy);
+        }
+        box.x0 = x0; box.y0 = y0; box.x1 = x1; box.y1 = y1;
+        at(1, box);
+      },
       fill(color, loops, solid, o) {
         const fb = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         for (const l of loops) { const b = boxOfPts(l); fb.x0 = Math.min(fb.x0, b.x0); fb.y0 = Math.min(fb.y0, b.y0); fb.x1 = Math.max(fb.x1, b.x1); fb.y1 = Math.max(fb.y1, b.y1); }
@@ -857,7 +894,7 @@ export class View {
       mask(color, loop, o) { at(2, { ...boxOfPts(loop) }); masks.push({ color, loop, wipe: !!o?.wipe }); },   // WL.8: a text's background, over the lines and under the text
     };
     // 0.11 PERF.9: the walk as a generator (walkSteps): it pauses between objects and inside big block references; the same picture
-    yield* walkSteps(this.doc, rest, sink, { frozen, lockFade: this.orsLockFade || 0 });   // ORS.28
+    yield* walkSteps(this.doc, rest, sink, { frozen, lockFade: this.orsLockFade || 0, solids: map === this.doc.model && this.doc.solids?.length ? this.doc.solids : null });   // sg-2323: + the kept solids and meshes of model space   // ORS.28
     const layers = runs.filter((r) => r.paths.size || r.fills.size || r.masks.length || r.texts.length).map((r) => ({ paths: [...r.paths.values()], fills: [...r.fills.values()], masks: r.masks, texts: r.texts }));
     const flat = (k) => layers.length === 1 ? layers[0][k] : layers.flatMap((r) => r[k]);   // the whole picture's batches, in order (tests, perf reports)
     const cache = { version: v, origin, runs: layers, paths: flat('paths'), fills: flat('fills'), texts: flat('texts'), points, viewports, rays, pictures, pdfs, masks: flat('masks'), bounds, ms: performance.now() - t0 };
@@ -980,6 +1017,7 @@ export class View {
       if (this.grid) this.drawGrid(ctx);
       this.underlay?.(ctx, this.T, this);   // a point cloud under the drawing (0.5 SG.1, cloud-cad.js)
       if (this.pendingCache?.map !== space) this.drawCache(ctx, this.cacheOf(space, null, this.focus()), this.T);   // 0.11 PERF.9: while its picture is being built in slices, the background only
+      if (this.originMark) this.drawOriginMark(ctx);   // PLAN2D.7 part 4: a marker at the drawing's 0,0 (Settings, off by default)
       if (this.ucs !== false) this.drawUcs(ctx);   // Settings › CadCraft › Corner indicator: axis icon (default)
       return;
     }
@@ -1161,6 +1199,17 @@ export class View {
       ctx.restore();
     }
     this.gridStep = step;
+  }
+
+  /** PLAN2D.7 part 4: a small circle with a cross at the world origin (0,0), in the ink colour, kept the same size on screen. */
+  drawOriginMark(ctx) {
+    const d = this.dpr, o = this.toScreen(0, 0);
+    if (!(o.x > -20 && o.y > -20 && o.x < this.w + 20 && o.y < this.h + 20)) return;
+    ctx.save();
+    ctx.setTransform(d, 0, 0, d, d * this.x0, d * this.y0);
+    ctx.strokeStyle = this.colors.action; ctx.lineWidth = 1.25;
+    ctx.beginPath(); ctx.arc(o.x, o.y, 6, 0, TAU); ctx.moveTo(o.x - 11, o.y); ctx.lineTo(o.x + 11, o.y); ctx.moveTo(o.x, o.y - 11); ctx.lineTo(o.x, o.y + 11); ctx.stroke();
+    ctx.restore();
   }
 
   drawUcs(ctx) {

@@ -2,7 +2,7 @@
 title: Yang baru di 0.9 (sebelumnya)
 summary: Hatch yang mengikuti batasnya, grup layer, lantai bertumpuk, dinding pintar 2D dengan pintu dan jendela, gaya teks dan editor teks berformat, baris perintah mengambang, snap grid, sepuluh cara menggambar busur, dan panel Dokumen.
 keywords: yang baru 0.9, rilis sebelumnya, yang baru, 0.9, catatan rilis, changelog, hatch, hatch asosiatif, hatchedit, file pat, file pola, grup layer, laygroup, lantai, lantai bertumpuk, floorlayers, dinding pintar, dinding, pintu, jendela, alat dinding, gaya teks, style, editor mtext, teks paragraf, format, baris perintah mengambang, baris perintah, area atas, ringkas, snap ke grid, grid snap, f9, busur, panel dokumen, check out, baja inggris, draw.io, teks thai, dxf r12, yang baru, perubahan, 0.8, 0.8.1, versi, fitur baru, autocomplete, hantu, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tag, redline, gabung, git, fossil, access, gambar tanpa penglihatan, pembaca layar, batas, bearing, aunits, shx, diagram, ole, riwayat, bandingkan, dalam kata-kata, properti, kaki dan inci, regangkan, bahasa, perangkat input, masalah, live, asisten
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Ini yang berubah di CadCraft 0.9, dibandingkan dengan 0.8.1. CadCraft adalah aplikasi gambar 2D dan 3D dari CadCraft Studio 0.9 dan kedelapan aplikasinya. 0.9 menyelesaikan gambar denah, menambahkan gaya teks dan editor teks sungguhan, serta memberi lebih banyak ruang di layar.

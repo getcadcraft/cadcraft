@@ -1,0 +1,8 @@
+- Read the open part (PartCraft) or an OBJ or STL file as the assembly, as one box round each body or as the grid cells a mesh touches, and type extra boxes such as a frame or a wall.
+- Give connectors positions, and wires between them with a diameter or a cross-section.
+- Route every bundle on the shortest path round the model with a clearance, see the path in a view you turn, and read its length, its bundle diameter and whether every bend fits the minimum bend radius.
+- Get each wire's length: routed length plus slack, plus the allowance at both ends, plus a service loop.
+- Send the lengths back: into the Harness add-on's wire list in CadCraft as fixed lengths, or save a lengths file or the wire list as CSV.
+- In PartCraft and ModelCraft show the routed bundles as tubes in the 3-D view.
+- Describe a system with options and variants, resolve each variant, compare two variants, see which variant has which component and wire, and read copper mass, wire length, weight, loads against fuses and against the supply, and wires left hanging.
+- Save and open the system as a file, and the variant table as CSV.

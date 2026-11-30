@@ -5,11 +5,13 @@
  *
  * A wall is a block reference whose block holds only its faces, so object snap found the faces and nothing on the axis. The axis is
  * the wall's own record (plan2d/walls.js model: a → b), so it is offered here without drawing anything: the ends and the middle of
- * the centre line, the foot of a perpendicular from the base point, and the nearest point on it, each under the object snap kind that
- * is switched on (Endpoint, Midpoint, Perpendicular, Nearest). view.js snap() asks through view.snapWalls (set in cadcraft.js) and
+ * the centre line, the foot of a perpendicular from the base point, the nearest point on it, and where it crosses another wall's
+ * centre line or a drawn straight line (0.12, #1973), each under the object snap kind that is switched on (Endpoint, Midpoint,
+ * Perpendicular, Nearest, Intersection). view.js snap() asks through view.snapWalls (set in cadcraft.js) and
  * draws the centre line dashed while the marker is on it (the candidate's `axis`).
  *
- *   wallAxisSnaps(walls, q, r, kinds, base, label) → [{ kind, x, y, label, axis: { a, b }, wall: id }]
+ *   wallAxisSnaps(walls, q, r, kinds, base, label, segs) → [{ kind, x, y, label, axis: { a, b }, wall: id }]
+ *     segs: straight pieces of other objects near the pointer ([{ a, b }]), for intersections
  *     walls: wall models (world coordinates) · q: the pointer · r: the aperture in drawing units · kinds: Set of snap kinds
  *     base: the rubber-band base point or null · label(kind) → the marker's words ("Wall center: midpoint")
  *   wallsAtPoint(walls, p, reach) → [{ w, off, s, L, n }] every wall whose body holds p (within reach), nearest axis first
@@ -17,8 +19,20 @@
  */
 
 const lenOf = (w) => Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+const distTo = (a, b, p) => {
+  const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy, t = L2 > 0 ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2)) : 0;
+  return Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y);
+};
 
-export function wallAxisSnaps(walls, q, r, kinds, base = null, label = (k) => k) {
+/** Where two segments cross or touch (ends included), or null (parallel ones never do). */
+function cross(a, b, c, d) {
+  const rx = b.x - a.x, ry = b.y - a.y, sx = d.x - c.x, sy = d.y - c.y, den = rx * sy - ry * sx;
+  if (Math.abs(den) <= 1e-12 * Math.hypot(rx, ry) * Math.hypot(sx, sy)) return null;
+  const t = ((c.x - a.x) * sy - (c.y - a.y) * sx) / den, v = ((c.x - a.x) * ry - (c.y - a.y) * rx) / den;
+  return t >= -1e-9 && t <= 1 + 1e-9 && v >= -1e-9 && v <= 1 + 1e-9 ? { x: a.x + rx * t, y: a.y + ry * t } : null;
+}
+
+export function wallAxisSnaps(walls, q, r, kinds, base = null, label = (k) => k, segs = []) {
   const out = [];
   if (!kinds || !kinds.size) return out;
   for (const w of walls) {
@@ -38,6 +52,18 @@ export function wallAxisSnaps(walls, q, r, kinds, base = null, label = (k) => k)
       const s = Math.min(L, Math.max(0, (q.x - w.a.x) * u.x + (q.y - w.a.y) * u.y));
       add('near', { x: w.a.x + u.x * s, y: w.a.y + u.y * s });
     }
+  }
+  if (kinds.has('int')) {
+    // only centre lines that pass the pointer within reach can cross inside it
+    const close = walls.filter((w) => w && w.a && w.b && lenOf(w) > 1e-12 && distTo(w.a, w.b, q) <= r);
+    const others = segs.filter((s) => distTo(s.a, s.b, q) <= r).slice(0, 200);
+    close.forEach((w, i) => {
+      const axis = { a: { x: w.a.x, y: w.a.y }, b: { x: w.b.x, y: w.b.y } };
+      for (const o of [...close.slice(i + 1), ...others]) {
+        const p = cross(w.a, w.b, o.a, o.b);
+        if (p && Math.hypot(p.x - q.x, p.y - q.y) <= r) out.push({ kind: 'int', x: p.x, y: p.y, label: label('int'), axis, wall: w.id });
+      }
+    });
   }
   return out;
 }

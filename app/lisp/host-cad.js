@@ -15,6 +15,8 @@
  *   tblnext / tblsearch / tblobjname     textbox · osnap · redraw
  */
 import { limitsOf, limitsPatch } from '../limits.js';   // 0.8 D8.2
+import { isRegistered, registerApp, registered, room, ownOf } from '../xdata.js';   // ORS2.11
+import { propsXdata } from '../dwg-props.js';
 import { toPairs, fromPairs, matchFilter, dxfType, layerPairs, blockPairs, ltypePairs, viewPairs, namePairs, I } from './dxflist.js';
 import { lassoHits } from '../lasso.js';
 import { entityBounds, textLayout, snapPoints, SNAP_KINDS } from '../geom.js';
@@ -470,14 +472,20 @@ export class CadHost {
     if (this.doc.blockEdit && this.doc.entities.has(id)) return { e: this.doc.entities.get(id), map: this.doc.entities, space: 'Model' };
     return null;
   }
-  entget(id) {
+  /** `apps`: the application names (wildcards) of entget's optional list: their extended data comes back as the -3 group (ORS2.11). */
+  entget(id, apps = []) {
     const sub = this.subOf(id);
     if (sub) return sub.pairs;
     const f = this.find(id);
     if (!f) return null;
-    if (f.block) return toPairs(f.e, { ename: id, owner: 'B:' + f.block.name });
-    return toPairs(f.e, { ename: id, handle: this.handle(id), space: f.space });
+    const xd = Array.isArray(apps) && apps.length ? { xdApps: apps.map(String), xdOwn: ownOf(f.e, propsXdata) } : {};
+    if (f.block) return toPairs(f.e, { ename: id, owner: 'B:' + f.block.name, ...xd });
+    return toPairs(f.e, { ename: id, handle: this.handle(id), space: f.space, ...xd });
   }
+  /** ORS2.11: REGAPP → 'added' | 'exists' | { error }. */
+  regapp(name) { const r = registerApp(this.doc, name); return r.error ? r : r.added ? 'added' : 'exists'; }
+  /** ORS2.11: XDROOM → the bytes of extended data an object can still take, or null. */
+  xdroom(id) { const f = this.find(id); return f ? room(f.e) : null; }
 
   // ---- a block reference's attributes as ATTRIB objects, then a SEQEND (what entnext walks after an INSERT) ----
   /** The tags an INSERT shows as ATTRIBs: its block's non-constant definitions with a value, then values with no definition. */
@@ -528,7 +536,7 @@ export class CadHost {
     }
     const f = this.find(eref.e);
     if (!f) return { error: 'not found' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
-    const r = fromPairs(pairs, f.e, { blockExists: (n) => this.doc.blocks.has(n) });
+    const r = fromPairs(pairs, f.e, { blockExists: (n) => this.doc.blocks.has(n), isRegistered: (n) => isRegistered(this.doc, n) });   // ORS2.11
     if (r.error) return r;
     if (f.block) {
       const ents = f.block.entities.slice();
@@ -565,7 +573,7 @@ export class CadHost {
       doc.setLayer(name, { color: Math.abs(col) || 7, on: col >= 0, frozen: !!(fl & 1), locked: !!(fl & 4) });
       return { made: 'layer' };
     }
-    const r = fromPairs(pairs, null, { layer: doc.current.layer, color: doc.current.color, textHeight: doc.current.textHeight, blockExists: (n) => doc.blocks.has(n) });
+    const r = fromPairs(pairs, null, { layer: doc.current.layer, color: doc.current.color, textHeight: doc.current.textHeight, blockExists: (n) => doc.blocks.has(n), isRegistered: (n) => isRegistered(doc, n) });   // ORS2.11
     if (r.error) return r;
     if (this.making) { this.making.entities.push(r.entity); return { made: 'member' }; }
     const space = pairs.find(([c]) => c === 410)?.[1];
@@ -626,7 +634,7 @@ export class CadHost {
       case 'VIEW': return (doc.views || []).map((v) => ({ name: v.name, pairs: viewPairs(v) }));
       case 'STYLE': return [{ name: 'Standard', pairs: [...namePairs('STYLE', 'Standard'), [40, 0], [41, 1], [3, 'txt']] }];
       case 'DIMSTYLE': return [{ name: 'Standard', pairs: namePairs('DIMSTYLE', 'Standard') }];
-      case 'APPID': return ['ACAD', 'CADCRAFT'].map((n) => ({ name: n, pairs: namePairs('APPID', n) }));
+      case 'APPID': return ['ACAD', 'CADCRAFT', ...registered(doc)].map((n) => ({ name: n, pairs: namePairs('APPID', n) }));
       case 'VPORT': return [{ name: '*Active', pairs: namePairs('VPORT', '*Active') }];
       case 'UCS': return (doc.ucsNamed || []).map((u) => ({ name: u.name, pairs: [...namePairs('UCS', u.name), [10, [u.x, u.y, 0]], [11, [Math.cos(u.ang), Math.sin(u.ang), 0]], [12, [-Math.sin(u.ang), Math.cos(u.ang), 0]]] }));
       default: return null;

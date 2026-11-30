@@ -47,8 +47,16 @@ export function bparamsPayload(doc) {
     }
   }
   const text = JSON.stringify({ format: PAYLOAD, version: 1, blocks, refs }).replace(/[^\x20-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  // A file drops a space at the end of a text value (and some readers one at its start), so no piece starts or ends with one (0.12 PB.1):
+  // a piece stops before trailing spaces, and a space that would start a piece is written as its JSON escape (spaces are only inside strings).
   const points = [];
-  for (let i = 0; i < text.length; i += CHUNK) points.push([TAG + (points.length + 1) + ':' + text.slice(i, i + CHUNK)]);
+  for (let i = 0; i < text.length;) {
+    let piece = text.slice(i, i + CHUNK), used = piece.length;
+    if (i + used < text.length) { const cut = piece.replace(/ +$/, ''); if (cut.length) { piece = cut; used = cut.length; } }
+    piece = piece.replace(/^ /, '\\u0020').replace(/ $/, '\\u0020');
+    points.push([TAG + (points.length + 1) + ':' + piece]);
+    i += used;
+  }
   return points;
 }
 
@@ -71,8 +79,13 @@ export function applyBparams(doc, data) {
   const out = { blocks: 0, keys: 0, refs: 0, dropped: 0 };
   if (!data || !Array.isArray(data.blocks)) return out;
   const done = new Map();
+  // 0.12 PB.1: a DXF R12 file holds block names in capitals, so a name that is not found as written is looked up without regard to case
+  const upper = new Map();
+  for (const n of doc.blocks.keys()) { const u = String(n).toUpperCase(); upper.set(u, upper.has(u) ? null : n); }
+  const real = new Map();
+  const find = (n) => { if (typeof n !== 'string') return null; const b = doc.blocks.get(n) || doc.blocks.get(upper.get(n.toUpperCase()) ?? ''); if (b) real.set(n, b.name); return b || null; };
   for (const rb of data.blocks) {
-    const b = rb && typeof rb.name === 'string' ? doc.blocks.get(rb.name) : null;
+    const b = rb ? find(rb.name) : null;
     const bp = b && takesBp(b) ? cleanBp(rb.bp) : null;
     if (!bp) { if (rb) out.dropped++; continue; }
     b.bp = bp; out.blocks++;
@@ -81,7 +94,7 @@ export function applyBparams(doc, data) {
       const e = Number.isInteger(i) ? b.entities?.[i] : null;
       if (e && Number.isInteger(key) && key >= 0 && key <= 1e9 && String(e.type) === String(type)) { e.bpk = key; out.keys++; } else out.dropped++;
     }
-    done.set(b.name, bp);
+    done.set(rb.name, bp);
   }
   const bySpace = new Map(spaces(doc));
   const lists = new Map();
@@ -89,7 +102,7 @@ export function applyBparams(doc, data) {
     const bp = r && done.get(r.block), map = r && bySpace.get(String(r.sp ?? ''));
     if (!bp || !map || !Number.isInteger(r.i)) { out.dropped++; continue; }
     const lk = r.sp + '\u0000' + r.block;
-    if (!lists.has(lk)) lists.set(lk, [...map.values()].filter((e) => e.type === 'insert' && e.block === r.block));
+    if (!lists.has(lk)) { const nm = real.get(r.block); lists.set(lk, [...map.values()].filter((e) => e.type === 'insert' && e.block === nm)); }
     const e = lists.get(lk)[r.i], ref = e && cleanRef(r.bp, bp);
     if (e && ref && near(e.x, +r.x) && near(e.y, +r.y)) { e.bp = ref; out.refs++; } else out.dropped++;
   }

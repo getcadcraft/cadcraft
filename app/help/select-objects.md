@@ -62,6 +62,7 @@ At a `Select objects:` prompt you can also type:
 - `P` (Previous): the objects the last command worked on, if they are still there.
 - `F` (Fence): click or type points along a line; every object the line crosses is added. Press {{key:Enter}} to end the fence; `U` takes back its last point.
 - `W` (Window) or `C` (Crossing): two corners, whichever way you drag.
+- `WP` (Window polygon) or `CP` (Crossing polygon): click the corners of a polygon with any number of sides, then {{key:Enter}} to close it; `U` takes back the last corner. `WP` adds objects wholly inside the polygon, `CP` adds objects inside it or touching it. They work at every `Select objects:` prompt. At {{cmd:STRETCH}}, a `CP` is the crossing polygon: what is inside it moves, line ends and vertices inside it move, the rest stays. <!-- ORS3.5 -->
 - `R` (Remove): from now on, clicks, windows and fences take objects **out**. The prompt reads `Remove objects:`. `A` (Add) switches back.
 - `?`: the list of these in the history.
 
@@ -77,6 +78,8 @@ Where objects overlap or touch, a click takes the nearest one. To get another:
 
 Moving the pointer starts over. This works with no command running, at `Select objects:` and wherever a command asks you to pick one object.
 
+In {{ui:Settings}}, Selection cycling can be set to {{ui:List at the pointer}} (it is Tab only until you change it). Then a click where several objects lie on top of each other also opens a small list at the pointer, each row an object with its layer. Click a row, or press {{key:Tab}} or the arrow keys to move down it and {{key:Enter}} to pick; {{key:Esc}} closes the list without picking. The row you are on is highlighted in the drawing. <!-- ORS3.5 -->
+
 ## Select by a rule: Quick select
 
 {{cmd:QSELECT}} (`QS`, or {{ui:Edit}} › {{ui:More}} › {{ui:Quick select}}) selects every object that matches a rule, such as every circle with a radius under 50, or every block reference called DOOR-900.
@@ -86,6 +89,10 @@ Moving the pointer starts over. This works with no command running, at `Select o
 3. Choose {{ui:Operator}} and {{ui:Value}}. `*` matches with wildcards (`DOOR-*`); {{ui:Select all}} takes every object of the type. The count at the bottom shows how many match as you choose.
 4. {{ui:How to apply}}: include the matches, or everything else. {{ui:Apply to}} {{ui:Current selection}} narrows what you had selected; {{ui:Append to current selection}} adds to it.
 5. Click {{ui:Select}}. Then run the command you want: it uses the selection.
+
+## Select all of a kind, in one word
+
+Type {{cmd:SELLINE}}, {{cmd:SELCRV}}, {{cmd:SELDIM}}, {{cmd:SELTEXT}}, {{cmd:SELCOLOR}}, {{cmd:SELLAYER}} or {{cmd:SELDUP}} (also {{cmd:SELARC}}, {{cmd:SELCIRCLE}}, {{cmd:SELPOLY}}, {{cmd:SELHATCH}}, {{cmd:SELBLOCK}}, {{cmd:SELPOINT}}, {{cmd:SELALL}}, {{cmd:SELNONE}}, {{cmd:SELINVERT}}, {{cmd:SELLAST}}, {{cmd:SELPREV}}). Each adds to the selection and says how many it added, so you can chain them: `SELTEXT` then `SELLINE` selects the text and the lines. They are listed under Edit and work in scripts. <!-- ORS2.8 -->
 
 ## Select similar
 

@@ -1,0 +1,23 @@
+{
+  "id": "safety",
+  "name": "Safety and requirements",
+  "version": "0.12.0",
+  "apps": [
+    "cadcraft",
+    "partcraft"
+  ],
+  "api": "1.3",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage",
+    "problems"
+  ],
+  "description": "A safety file kept in your drawing or part: requirements linked down the V with coverage, ReqIF, FMEA, fault trees, FMEDA metrics, failure rates from your own numbers or a public handbook, threat analysis, process packs, file-based reviews, zones and conduits, baselines and history. An aid, not an approval.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off"
+}

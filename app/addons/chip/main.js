@@ -127,7 +127,7 @@ export async function activate(api) {
     return { ...(def ? { def } : {}), ...(lef ? { lef } : {}), ...(stil ? { stil } : {}) };
   })());
   const bridge = chipBridge(globalThis);
-  const runner = bridge ? studioRunner(bridge, { name: api.addon?.name || 'Chip design' }) : null;
+  const runner = bridge ? studioRunner(bridge, { name: api.addon?.name || 'Chip design' }) : null;   // i18n-ignore: add-on name used as a fallback label
 
   // ---------------------------------------------------------------- the panel
   if (!doc.getElementById('chip-addon-css')) { const s = Object.assign(doc.createElement('style'), { id: 'chip-addon-css', textContent: CSS }); doc.head.append(s); api.onDeactivate(() => s.remove()); }
@@ -197,8 +197,8 @@ export async function activate(api) {
     try {
       entry.handle = entry.mount(entry.body, ctx);
       // an async mount (lib/chip/fmt/ui.js) hands its { refresh } back later: keep that, so file changes reach it too
-      if (entry.handle && typeof entry.handle.then === 'function') entry.handle.then((hd) => { entry.handle = hd; }, (e) => { entry.body.textContent = t('chip.mountfailed', { why: String(e.message || e) }); api.log('panel failed', entry.id, e); });
-    } catch (e) { entry.body.textContent = t('chip.mountfailed', { why: String(e.message || e) }); api.log('panel failed', entry.id, e); }
+      if (entry.handle && typeof entry.handle.then === 'function') entry.handle.then((hd) => { entry.handle = hd; }, (e) => { entry.body.textContent = t('chip.mountfailed', { why: String(e.message || e) }); api.log('panel failed', entry.id, e); });   // i18n-ignore: developer log text
+    } catch (e) { entry.body.textContent = t('chip.mountfailed', { why: String(e.message || e) }); api.log('panel failed', entry.id, e); }   // i18n-ignore: developer log text
   };
   const addTab = (id, title, mount, { module = false } = {}) => {
     if (tabs.has(id)) id = id + '-' + tabs.size;

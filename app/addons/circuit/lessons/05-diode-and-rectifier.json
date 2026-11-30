@@ -1,0 +1,381 @@
+{
+ "format": "cadcraft-lesson",
+ "version": 1,
+ "id": "diode",
+ "title": "The diode and a rectifier",
+ "goal": "See a diode pass current one way and drop a little over half a volt, then use it to turn an alternating source into a pulsing one and smooth that with a capacitor.",
+ "vars": {
+  "V": "5",
+  "R": "1k",
+  "Vp": "5",
+  "f": "100",
+  "C": "47u"
+ },
+ "steps": [
+  {
+   "title": "Forward bias",
+   "text": "Build a 5 V source, a 1k resistor and a diode to ground, the diode pointing down (the triangle points the way the current goes). The diode takes a fixed-looking drop and the resistor takes the rest.",
+   "circuit": {
+    "parts": [
+     {
+      "id": "V1",
+      "type": "V",
+      "at": [
+       80,
+       160
+      ],
+      "values": {
+       "dc": "$V"
+      }
+     },
+     {
+      "id": "R1",
+      "type": "R",
+      "at": [
+       200,
+       120
+      ],
+      "values": {
+       "value": "$R"
+      }
+     },
+     {
+      "id": "D1",
+      "type": "D",
+      "at": [
+       320,
+       160
+      ],
+      "rot": 1
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       240
+      ]
+     },
+     {
+      "id": "G2",
+      "type": "GND",
+      "at": [
+       320,
+       240
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "V1.p",
+      "R1.a"
+     ],
+     [
+      "R1.b",
+      "D1.a"
+     ],
+     [
+      "D1.k",
+      "G2.g"
+     ],
+     [
+      "V1.n",
+      "G1.g"
+     ]
+    ],
+    "names": {
+     "R1.b": "anode"
+    }
+   },
+   "checks": [
+    {
+     "measure": "vd(D1)",
+     "label": "Voltage across the diode",
+     "expect": "diode_drop(V,R,1e-14,1)",
+     "tol": {
+      "abs": 0.01
+     },
+     "hint": "The diode equation sets the drop: a little over half a volt for a silicon junction at a few milliamps. Check the diode points toward ground."
+    },
+    {
+     "measure": "i(R1)",
+     "label": "Current through R1",
+     "expect": "(V-diode_drop(V,R,1e-14,1))/R",
+     "tol": {
+      "rel": 0.02
+     },
+     "hint": "The resistor has the supply minus the diode drop across it."
+    }
+   ]
+  },
+  {
+   "title": "Turn it round",
+   "text": "Turn the diode the other way (select it and press Rotate twice). Now it blocks: only a leak flows and the whole supply sits across the diode.",
+   "circuit": {
+    "parts": [
+     {
+      "id": "V1",
+      "type": "V",
+      "at": [
+       80,
+       160
+      ],
+      "values": {
+       "dc": "$V"
+      }
+     },
+     {
+      "id": "R1",
+      "type": "R",
+      "at": [
+       200,
+       120
+      ],
+      "values": {
+       "value": "$R"
+      }
+     },
+     {
+      "id": "D1",
+      "type": "D",
+      "at": [
+       320,
+       160
+      ],
+      "rot": 3
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       240
+      ]
+     },
+     {
+      "id": "G2",
+      "type": "GND",
+      "at": [
+       320,
+       240
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "V1.p",
+      "R1.a"
+     ],
+     [
+      "R1.b",
+      "D1.k"
+     ],
+     [
+      "D1.a",
+      "G2.g"
+     ],
+     [
+      "V1.n",
+      "G1.g"
+     ]
+    ],
+    "names": {
+     "R1.b": "anode"
+    }
+   },
+   "checks": [
+    {
+     "measure": "i(R1)",
+     "label": "Current through R1",
+     "expect": "0",
+     "tol": {
+      "abs": 1e-9
+     },
+     "hint": "A reverse-biased diode passes almost nothing. Is the triangle pointing at the resistor?"
+    },
+    {
+     "measure": "vd(D1)",
+     "label": "Voltage across the diode (anode minus cathode)",
+     "expect": "-V",
+     "tol": {
+      "abs": 0.05
+     },
+     "hint": "With no current the resistor has no drop, so the diode has the full 5 V, with the cathode higher."
+    }
+   ]
+  },
+  {
+   "title": "A half-wave rectifier",
+   "text": "Replace the source by an alternating one (peak 5 V, 100 Hz) and put the diode in series with a 1k load to ground. Name the load net out. Run Transient for 40 ms. Only the positive halves get through, each a diode drop short of the peak.",
+   "circuit": {
+    "parts": [
+     {
+      "id": "V1",
+      "type": "VAC",
+      "at": [
+       80,
+       160
+      ],
+      "values": {
+       "off": "0",
+       "amp": "$Vp",
+       "freq": "$f"
+      }
+     },
+     {
+      "id": "D1",
+      "type": "D",
+      "at": [
+       200,
+       120
+      ]
+     },
+     {
+      "id": "R1",
+      "type": "R",
+      "at": [
+       360,
+       160
+      ],
+      "rot": 1,
+      "values": {
+       "value": "$R"
+      }
+     },
+     {
+      "id": "G1",
+      "type": "GND",
+      "at": [
+       80,
+       240
+      ]
+     },
+     {
+      "id": "G2",
+      "type": "GND",
+      "at": [
+       360,
+       240
+      ]
+     }
+    ],
+    "wires": [
+     [
+      "V1.p",
+      "D1.a"
+     ],
+     [
+      "D1.k",
+      "R1.a"
+     ],
+     [
+      "R1.b",
+      "G2.g"
+     ],
+     [
+      "V1.n",
+      "G1.g"
+     ]
+    ],
+    "names": {
+     "D1.k": "out"
+    }
+   },
+   "checks": [
+    {
+     "measure": "max(v(out))",
+     "run": {
+      "tstop": "40m",
+      "tstep": "50u"
+     },
+     "label": "Highest voltage at out",
+     "expect": "Vp-diode_drop(Vp,R,1e-14,1)",
+     "tol": {
+      "abs": 0.06
+     },
+     "hint": "The peak at the load is the source peak minus the diode drop at that current."
+    },
+    {
+     "measure": "min(v(out))",
+     "run": {
+      "tstop": "40m",
+      "tstep": "50u"
+     },
+     "label": "Lowest voltage at out",
+     "expect": "0",
+     "tol": {
+      "abs": 0.01
+     },
+     "hint": "The diode stops the negative halves, so the load never goes below zero."
+    }
+   ]
+  },
+  {
+   "title": "Smooth it",
+   "text": "Put a 47u capacitor across the load. It charges on each peak and holds the voltage up between peaks, so the average rises and ripple appears. Run Transient for 80 ms and look at the last cycles.",
+   "live": true,
+   "circuit": {
+    "from": "previous",
+    "add": {
+     "parts": [
+      {
+       "id": "C1",
+       "type": "C",
+       "at": [
+        480,
+        160
+       ],
+       "rot": 1,
+       "values": {
+        "value": "$C"
+       }
+      },
+      {
+       "id": "G3",
+       "type": "GND",
+       "at": [
+        480,
+        240
+       ]
+      }
+     ],
+     "wires": [
+      [
+       "C1.a",
+       "R1.a"
+      ],
+      [
+       "C1.b",
+       "G3.g"
+      ]
+     ]
+    }
+   },
+   "checks": [
+    {
+     "measure": "avg(v(out), 40m)",
+     "run": {
+      "tstop": "80m",
+      "tstep": "50u"
+     },
+     "label": "Average voltage at out",
+     "above": "Vp/pi",
+     "hint": "Without the capacitor the average of the positive halves is the peak divided by pi, about 1.6 V. The capacitor should lift it above that."
+    },
+    {
+     "measure": "min(v(out), 40m)",
+     "run": {
+      "tstop": "80m",
+      "tstep": "50u"
+     },
+     "label": "Lowest voltage once settled",
+     "expect": "(Vp-diode_drop(Vp,R,1e-14,1))*exp(-(1/f)/(R*C))",
+     "tol": {
+      "abs": 0.45
+     },
+     "hint": "Between peaks the capacitor runs down through the load for about one period: it falls to the peak times exp(-T / (R x C)), a little lower than the real minimum because the diode starts to conduct before the next peak."
+    }
+   ]
+  }
+ ]
+}

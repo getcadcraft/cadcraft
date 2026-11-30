@@ -2,7 +2,7 @@
 title: Nouveautés de la 0.9 (version antérieure)
 summary: Hachures qui suivent leur contour, calques groupés, étages superposés, murs intelligents 2D avec portes et fenêtres, styles de texte et éditeur de texte mis en forme, ligne de commande flottante, accrochage à la grille, dix façons de tracer un arc, et le panneau Documents.
 keywords: nouveautés 0.9, version antérieure, nouveautés, 0.9, notes de version, journal des modifications, hachure, hachure associative, hachureedit, fichier pat, fichier de motif, groupes de calques, laygroup, étages, étages superposés, floorlayers, murs intelligents, mur, porte, fenêtre, outils de mur, style de texte, éditeur mtext, texte en paragraphe, mise en forme, ligne de commande flottante, ligne de commande, haut de la fenêtre, compact, accrochage à la grille, grid snap, f9, arc, panneau documents, extraction, normes d'acier britanniques, draw.io, texte thaï, dxf r12, quoi de neuf, changements, 0.8, 0.8.1, version, nouvelles fonctions, complétion automatique, fantôme, tab, sketchfix, photosketch, autosheet, détails, gridmove, autodim, étiquettes, redline, fusion, git, fossil, access, dessin sans la vue, lecteur d'écran, limites, relèvements, aunits, shx, diagramme, ole, historique, comparer, en mots, propriétés, pieds et pouces, étirer, langues, périphériques de saisie, problèmes, live, assistants
-from: 3451e64c
+from: 1c6e477a
 ---
 
 Voici ce qui a changé dans CadCraft 0.9, par rapport à la 0.8.1. CadCraft est l'application de dessin 2D et 3D de CadCraft Studio 0.9 et de ses huit applications. La 0.9 achève le dessin en plan, ajoute les styles de texte et un véritable éditeur de texte, et donne plus de place à l'écran.

@@ -38,6 +38,7 @@ import {
 import * as Arcs from './arcs/arcs.js';
 import { TYPE_NAMES, typeName, Doc } from './doc.js';
 import { formatMeasure, angularFromLines, DIM_KINDS } from './dims.js';
+import { tieToWalls } from './dims-assoc.js';
 import { textUnitOf, withTextUnit, textUnitMm } from './dimstyle.js';
 import { sheetContents, defaultPaper, makePaper, aimViewport, modelExtents, scaleLabel } from './sheets.js';
 import { defaultAttrs, attrRows, nextNumber, oneLine } from './attrs.js';
@@ -63,6 +64,9 @@ import { linkHatch, sourcesOf } from './hatch-assoc.js';   // 0.9 PLAN2D.1
 import { arrayAssocOn, setArrayAssoc, makeArray, fromPlain, explodeArray } from './arrays.js';   // ORS.2: arrays that stay editable
 import { withGradient, askGradient } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { trimHatchAt } from './hatch-trim.js';   // ORS.29: TRIM cuts a hatch
+import { fillOption, rect3Option, askFillStyle, addFilledShape, rect3, askRealHatch } from './fill-edit.js';   // PLAN2D.6 / PLAN2D.7: Fill option, 3-point rectangle, real-size hatches
+import { realProps as realHatchProps, realName } from './hatch-real.js';   // PLAN2D.6: brick and timber at real size
+import { moveAids } from './plan2d-aids-cmd.js';   // PLAN2D.7: the distance to the nearest parallel wall while a wall is moved
 import { gridOf, gridPatch } from './gridspec.js';
 import { limitsOf, insideLimits, limitsPatch, defaultLimits, CHECKED } from './limits.js';
 import { formatLength, formatArea, parseLength, readLength, readNumber, readAngle, tAngle, fmtAngle, aunitCode, isArithmetic, calcMessage, unitsOf, LUNITS, isImperialFormat, lunitCode, mmPerDrawingUnit } from './units.js';
@@ -72,6 +76,7 @@ import { installProps } from './propcmds.js';
 import { installLisp } from './lisp/install.js';
 import { isXrefRoot } from './xref.js';
 import { lassoHits, pointInPoly } from './lasso.js';
+import { polygonSelect } from './selectpoly-cmd.js';   // ORS3.5
 import { curveAt, circleTTR, circleTTT } from './tancircle.js';
 import { setVisibility, freeObjects } from './dyn-blocks.js';
 import { matchOption as matchOptionKeys, guessOption, ownKey } from './optionkeys.js';   // OPT.1: the person's own option letters, unambiguous short forms
@@ -80,6 +85,7 @@ import { openVis, closeVis, switchState, hideIds, showFi, hiddenParts, newState,
 import { activeUcs, toWorld as ucsToWorld, toUcs, vecToWorld, setUcs, threePoint, fromObject, cleanUcs, ucsData, UCS_NAME_RE } from './ucs.js';
 import { alignMatrix, alignMoves, distributeMoves } from './align.js';   // 0.6 DF.2
 import { pruneBp, cloneBp } from './blockparams.js';   // 0.10 SU.1804
+import { splitConstruction, openConstruction } from './bconstruct.js';   // ORS2.9
 import { placementOf, editedRef, syncBlock, attdefsDiffer, applyAttdefs, hasAttributes, refsOf } from './attedit.js';   // 0.6 DF.5
 import { collectPoints, formatPoints, blockTags, UNIT_FACTOR, POINT_FORMATS } from './ptexport.js';   // 0.6 DF.7
 import { offsetGap, copyArrayOffsets, COPY_ARRAY_MAX } from './edit-depth.js';   // ORS.30: OFFSETGAPTYPE, COPY's Array option
@@ -167,6 +173,9 @@ export class Engine {
     const w = this.waiting;
     if (w.kind === 'string') return this.resolve(s);
     if (w.kind === 'select' && !typed) return this.resolve(w.set);
+    // FX (customer report 2026-11-20): FROM at a point prompt, as in AutoCAD: a base point, then an offset from it
+    if (w.kind === 'point' && w.from) return this.fromText(w, typed);
+    if (w.kind === 'point' && /^_?(from|fro)$/i.test(typed)) return this.startFrom(w);
     // Enter where a point or an object is required (and there is no default) ends the command
     if (!typed && (w.kind === 'point' || w.kind === 'entity') && !w.opts.none && w.opts.default === undefined) { this.escape(); return; }
     if (!typed) return this.resolve(w.opts.none === false ? undefined : (w.opts.default !== undefined ? w.opts.default : null));
@@ -238,11 +247,58 @@ export class Engine {
     this.host.prompt(this.promptText());
   }
 
+  /**
+   * FX (customer report 2026-11-20): FROM (FRO) at any point prompt. The next point picked or typed is a base point (object snaps,
+   * snap words, tracking all work); then the offset: @dx,dy or @d<a (the @ may be left out: an offset always counts from the base), or
+   * a distance typed with the pointer showing the direction (direct distance, along a tracking line too). A click at the offset prompt
+   * takes the clicked point, as in AutoCAD. The command gets one ordinary point; Enter at either step drops FROM and asks again.
+   */
+  startFrom(w) {
+    w.from = { stage: 'base', keepBase: w.opts.base, keepEngineBase: this.base };
+    this.host.snapOnce?.(null);
+    this.host.prompt(this.promptText());
+  }
+
+  endFrom(w) {
+    if (!w.from) return;
+    w.opts.base = w.from.keepBase; this.base = w.from.keepEngineBase;
+    delete w.from;
+  }
+
+  fromPoint(w, p) {
+    if (w.from.stage === 'base') {
+      const b = { x: p.x, y: p.y };
+      w.from.stage = 'offset'; w.from.base = b;
+      w.opts.base = b; this.base = b; this.lastPoint = b;   // rubber band, ortho, polar, direct distance and @ all count from it
+      this.host.snapOnce?.(null);
+      this.host.prompt(this.promptText());
+      return;
+    }
+    this.endFrom(w);
+    if (this.outsideLimits(p)) { this.refuseOutside(); return; }
+    this.resolve({ x: p.x, y: p.y });
+  }
+
+  fromText(w, typed) {
+    if (!typed) { this.endFrom(w); this.host.prompt(this.promptText()); return; }
+    const sw = this.host.snapOnce ? snapWord(typed) : null;
+    if (sw) { this.host.snapOnce(sw.kind); this.host.print(t('cmd.snapword.of', { name: sw.name })); return; }
+    let s = typed;
+    if (w.from.stage === 'offset' && !/^\s*[@#]/.test(s) && /[,<]/.test(s)) s = '@' + s.trim();
+    const p = this.parsePoint(s);
+    if (p) return this.fromPoint(w, p);
+    const why = this.pointRefusal(s);
+    if (why) return this.refuse(why);
+    this.host.print(t(INVALID.point || 'cmd.invalid_input'));
+    this.host.prompt(this.promptText());
+  }
+
   click(point, raw = point) {
     const w = this.waiting;
     if (!w) return false;
     switch (w.kind) {
       case 'point':
+        if (w.from) { this.fromPoint(w, point); return true; }
         if (this.outsideLimits(point)) { this.refuseOutside(); return true; }
         this.resolve({ x: point.x, y: point.y, ...(point.tan ? { tan: point.tan } : {}) });
         return true;   // a deferred tangent (DR.3) rides along
@@ -387,6 +443,9 @@ export class Engine {
     if (d !== null) {
       const base = this.waiting?.opts.base || this.base;
       const cur = this.host.cursor;
+      // 0.12 (#1976): the pointer on an object snap tracking line: the distance runs along it from its acquired point (cadui-textedit.js)
+      const tr = this.host.track;
+      if (tr && d > 0 && this.waiting?.kind === 'point' && Number.isFinite(tr.ang)) return polar(tr.from, tr.ang, d);
       // 0.10.1 (#1971): a prompt for a radius (opts.radial: POLYGON, WALLPOLY) takes the number even while the pointer has not left the
       // centre (clicked, then typed): there is no direction to read, so the radius runs along the UCS X axis
       if (base && d > 0 && this.waiting?.opts.radial && (!cur || dist(base, cur) < 1e-12)) return polar(base, u ? u.ang : 0, d);
@@ -449,6 +508,7 @@ export class Engine {
   promptText() {
     const w = this.waiting;
     if (!w) return '';
+    if (w.from) return w.from.stage === 'base' ? t('cmd.from.base') + ':' : t('cmd.from.offset') + ':';   // FROM (startFrom)
     const opts = (w.opts.options || []).filter((o) => !o.hidden).map((o) => this.optionText(o));
     this.noteOptions(w.opts.options);
     const dOpt = typeof w.opts.default === 'string' ? (w.opts.options || []).find((o) => o.en === w.opts.default && o.en !== o.key) : null;   // a default given as an English label shows translated
@@ -501,7 +561,8 @@ export class Engine {
           take(fenceHits(doc.all().filter((e) => doc.editable(e)), pts, doc.blocks));
           return true;
         }
-        case '?': this.host.print(t('sel.help')); return true;
+        case 'WP': case 'CP': return polygonSelect(this, key, set, remove, take, opt);   // ORS3.5: window polygon, crossing polygon
+        case '?': this.host.print(t('sel.help')); this.host.print(t('sel.help.poly')); return true;   // ORS3.5
         default: return false;
       }
     } finally {
@@ -584,7 +645,7 @@ const opt = (key, label) => {
   return { key, label: shown.toLowerCase() === String(label).toLowerCase() ? label : shown, en: label };   // same word: keep the casing that marks the letters (CLose)
 };
 /** What "Select objects" takes besides clicks (not shown in the prompt, as in AutoCAD; ? lists them). */
-const selectOptions = () => [['P', 'sel.opt.previous'], ['F', 'sel.opt.fence'], ['W', 'sel.opt.window'], ['C', 'sel.opt.crossing'], ['R', 'sel.opt.remove'], ['A', 'sel.opt.add']]
+const selectOptions = () => [['P', 'sel.opt.previous'], ['F', 'sel.opt.fence'], ['W', 'sel.opt.window'], ['C', 'sel.opt.crossing'], ['WP', 'sel.opt.wpolygon'], ['CP', 'sel.opt.cpolygon'], ['R', 'sel.opt.remove'], ['A', 'sel.opt.add']]   // ORS3.5: WP, CP
   .map(([key, k]) => ({ key, label: t(k), hidden: true })).concat({ key: '?', label: '?', hidden: true });
 
 // ---------------------------------------------------------------------------
@@ -649,7 +710,12 @@ def('LINE', ['L'], async (c) => {
 }, { helpKey: 'cmd.line.straight_segments_each_own' });
 
 def('PLINE', ['PL'], async (c) => {
-  const start = await c.point(t('cmd.pline.specify_start_point'));
+  let start;
+  for (;;) {   // PLAN2D.6: Fill on the first prompt too (a closed polyline gets the fill; fill-edit.js)
+    start = await c.point(t('cmd.pline.specify_start_point'), { options: [fillOption()] });
+    if (start.option === 'F') { await askFillStyle(c); continue; }
+    break;
+  }
   const pts = [{ x: start.x, y: start.y, b: 0 }];
   let mode = 'line';
   let closed = false;
@@ -672,10 +738,11 @@ def('PLINE', ['PL'], async (c) => {
     c.engine.chain = mode === 'line' ? pts : null;   // EG.54: the points so far, for the ghost of the next one
     c.preview((cur) => [shape({ x: cur.x, y: cur.y, b: mode === 'arc' ? arcBulge(last, cur) : 0 })]);
     const options = mode === 'line'
-      ? [opt('A', 'Arc'), ...(pts.length > 2 ? [opt('C', 'Close')] : []), opt('U', 'Undo')]
-      : [opt('L', 'Line'), ...(pts.length > 2 ? [opt('CL', 'CLose')] : []), opt('U', 'Undo')];
+      ? [opt('A', 'Arc'), ...(pts.length > 2 ? [opt('C', 'Close')] : []), opt('U', 'Undo'), fillOption()]
+      : [opt('L', 'Line'), ...(pts.length > 2 ? [opt('CL', 'CLose')] : []), opt('U', 'Undo'), fillOption()];
     const p = await c.point(mode === 'line' ? t('cmd.line.specify_next_point') : t('cmd.pline.specify_endpoint_arc'), { base: last, options, none: true });
     if (!p) break;
+    if (p.option === 'F') { c.preview(null); await askFillStyle(c); continue; }   // PLAN2D.6
     if (p.option === 'A') { mode = 'arc'; continue; }
     if (p.option === 'L') { mode = 'line'; continue; }
     if (p.option === 'U') { if (pts.length > 1) { pts.pop(); pts[pts.length - 1].b = 0; c.engine.lastPoint = pts[pts.length - 1]; } continue; }
@@ -687,7 +754,7 @@ def('PLINE', ['PL'], async (c) => {
     last.b = mode === 'arc' ? arcBulge(last, p) : 0;
     pts.push({ x: p.x, y: p.y, b: 0 });
   }
-  if (pts.length >= 2) c.add(ent(c, { type: 'poly', pts, closed }));
+  if (pts.length >= 2) addFilledShape(c, ent(c, { type: 'poly', pts, closed }), 'PLINE');   // PLAN2D.6: a closed one takes the fill that was set
 }, { helpKey: 'cmd.pline.polyline_line_arc_segments' });
 
 /** Pick one line, arc, circle or polyline segment (also inside a block) for a tangent circle → { o, at } (tancircle.js). */
@@ -928,11 +995,23 @@ def('ARC', ['A'], async (c) => {
 }, { helpKey: 'cmd.arc.help' });
 
 def('RECTANG', ['REC', 'RECTANGLE'], async (c) => {
-  const a = await c.point(t('cmd.area.first'));
+  // PLAN2D.6 / PLAN2D.7: the first corner prompt also takes Fill (as WALL does) and 3Point (length and angle, then width; fill-edit.js)
+  let a;
+  for (;;) {
+    a = await c.point(t('cmd.area.first'), { options: [fillOption(), rect3Option()] });
+    if (a.option === 'F') { await askFillStyle(c); continue; }
+    break;
+  }
+  if (a.option === '3P') {
+    const first = await c.point(t('cmd.area.first'));
+    const shape = await rect3(c, first);
+    if (shape) addFilledShape(c, ent(c, shape), 'RECTANG');
+    return;
+  }
   c.preview((cur) => [rect(a, cur)]);
   const b = await c.point(t('cmd.rectang.specify_other_corner_point'), { base: a });
   if (Math.abs(b.x - a.x) < 1e-12 || Math.abs(b.y - a.y) < 1e-12) { c.print(t('cmd.rectang.rectangle_needs_width_height')); return; }
-  c.add(ent(c, rect(a, b)));
+  addFilledShape(c, ent(c, rect(a, b)), 'RECTANG');   // PLAN2D.6: with the fill that was set, one undo step
 }, { helpKey: 'cmd.rectang.closed_polyline_two_corners' });
 
 def('POLYGON', ['POL'], async (c) => {
@@ -944,9 +1023,11 @@ def('POLYGON', ['POL'], async (c) => {
   const k = await c.keyword(t('cmd.mea.option'), { options: [opt('I', t('cmd.polygon.inscribed_circle')), opt('C', t('cmd.polygon.circumscribed_about_circle'))], default: c.engine.lastPolyMode || 'I' });
   const mode = (k && k.option) || (typeof k === 'string' ? k : 'I');
   c.engine.lastPolyMode = mode;
+  // FX.529 (Imtaar 2026-11-20): the bottom side is always horizontal, as WALLPOLY (FX.389); the radius point only sets the size.
+  // It used to turn the polygon to follow the point, so a clicked radius gave a tilted polygon.
   const make = (cur) => {
-    const r = dist(center, cur), a = angleOf(center, cur);
-    const R = mode === 'C' ? r / Math.cos(Math.PI / sides) : r, a0 = mode === 'C' ? a + Math.PI / sides : a;
+    const r = dist(center, cur);
+    const R = mode === 'C' ? r / Math.cos(Math.PI / sides) : r, a0 = -Math.PI / 2 - Math.PI / sides;
     return { type: 'poly', closed: true, pts: Array.from({ length: sides }, (_, i) => ({ ...polar(center, a0 + i * TAU / sides, R), b: 0 })) };
   };
   c.preview((cur) => [make(cur)]);
@@ -1023,14 +1104,16 @@ def('HATCH', ['H', 'BH', 'BHATCH', '-HATCH'], async (c) => {
   c.print(t('cmd.hatch.current', { what: label() }));
   const picks = [];   // [{ loops }] — every area picked or object selected, one hatch at the end
   const make = (loops) => (S.pattern === 'GRADIENT' ? withGradient(ent(c, { type: 'hatch', loops, solid: true }), S.grad) : makePlain(loops));   // ORS.7: a gradient fill (hatch-gradient.js)
-  const makePlain = (loops) => ({ ...ent(c, { type: 'hatch', loops, solid: S.pattern === 'SOLID' }), ...(S.pattern === 'SOLID' ? {} : { pattern: S.pattern, pscale: S.scale, pangle: S.angle, piso: hatchIsMetric({}, c.doc), ...(E.hatchLib.has(S.pattern) ? { patdef: E.hatchLib.get(S.pattern).lines } : {}) }) });
+  const makePlain = (loops) => ({ ...ent(c, { type: 'hatch', loops, solid: S.pattern === 'SOLID' }), ...(S.pattern === 'SOLID' ? {} : { pattern: S.pattern, pscale: S.scale, pangle: S.angle, piso: hatchIsMetric({}, c.doc), ...(E.hatchLib.has(S.pattern) ? { patdef: E.hatchLib.get(S.pattern).lines } : {}) }), ...(S.real && S.pattern === realName(S.real) ? { ...realHatchProps(S.real), pangle: S.angle } : {}) });   // PLAN2D.6: brick and timber at real size (sizes, not a scale)
   const show = () => c.preview(() => (picks.length ? [make(picks.flatMap((p) => p.loops))] : []));
   for (;;) {
     show();
-    const p = await c.point(t('cmd.hatch.pick'), { none: true, options: [opt('S', t('opt.selectobjects')), opt('P', t('opt.pattern')), { key: 'F', label: t('opt.patfile'), en: 'patFile' }, opt('SC', t('opt.scale')), opt('A', t('opt.angle')), { key: 'AS', label: t('plan2d.opt.assoc'), en: 'ASsociative' }, { key: 'G', label: t('gradient.opt.gradient'), en: 'Gradient' } /* ORS.7 */, ...(picks.length ? [opt('U', t('opt.undo'))] : [])] });
+    const p = await c.point(t('cmd.hatch.pick'), { none: true, options: [opt('S', t('opt.selectobjects')), opt('P', t('opt.pattern')), { key: 'F', label: t('opt.patfile'), en: 'patFile' }, opt('SC', t('opt.scale')), opt('A', t('opt.angle')), { key: 'AS', label: t('plan2d.opt.assoc'), en: 'ASsociative' }, { key: 'G', label: t('gradient.opt.gradient'), en: 'Gradient' } /* ORS.7 */, { key: 'RS', label: t('sfill.opt.real'), en: 'RealSize' } /* PLAN2D.6 */, ...(c.host.hatchLibrary ? [{ key: 'LB', label: t('hatchlib.opt'), en: 'LiBrary' }] : []) /* sg-2172 */,...(picks.length ? [opt('U', t('opt.undo'))] : [])] });
     if (!p) break;
     if (p.option === 'U') { picks.pop(); continue; }
     if (p.option === 'G') { c.preview(null); S.grad = await askGradient(c, S.grad); S.pattern = 'GRADIENT'; continue; }   // ORS.7
+    if (p.option === 'LB') { c.preview(null); if (c.host.hatchLibrary) { await c.host.hatchLibrary({ engine: c.engine }); c.print(t('cmd.hatch.current', { what: label() })); } else c.print(t('hatchlib.unavailable')); continue; }   // sg-2172: pick the pattern from pictures without leaving HATCH
+    if (p.option === 'RS') { c.preview(null); await askRealHatch(c, S); continue; }   // PLAN2D.6
     if (p.option === 'AS') { S.assoc = S.assoc === false; c.print(t(S.assoc ? 'plan2d.hatch.assoc.on' : 'plan2d.hatch.assoc.off')); continue; }
     if (p.option === 'F') {
       if (!c.host.pickText) { c.print(t('cmd.hatch.pat.nofile')); continue; }
@@ -1328,7 +1411,7 @@ async function moveLike(c, copy) {
     return;
   }
   for (;;) {
-    c.preview((cur) => src.map((e) => txEntity(e, mTranslate(cur.x - base.x, cur.y - base.y))));
+    c.preview((cur) => [...src.map((e) => txEntity(e, mTranslate(cur.x - base.x, cur.y - base.y))), ...moveAids(c, src, cur, base)]);   // PLAN2D.7: distance to the nearest parallel wall
     const p = await c.point(t('cmd.mea.p2'), { base, none: true, options: copy ? [opt('A', 'Array'), opt('U', 'Undo')] : [] });   // ORS.30: Array
     if (!p) return;
     if (p.option === 'U') { undoInside(c); continue; }
@@ -1464,6 +1547,7 @@ function toClipboard(c, ids, base = null) {
   const clip = makeClip(c.doc, ids, { base });
   if (!clip) { c.print(ids.size ? t('cmd.copy.nothing_there_can_copied') : t('cmd.copy.nothing_selected')); return false; }
   const { shared } = c.engine.clipboard.put(clip);
+  c.host.systemCopy?.(c.doc, ids, clip);   // ORS2.5: also an SVG and a PNG on the system clipboard (clipexport-ui.js)
   const objects = t('cmd.n.objects', { n: clip.entities.length });
   const nBlocks = clip.blocks.filter((b) => !b.name.startsWith('*')).length;
   c.print([clip.blocks.length ? t('cmd.copy.copied.blocks', { objects, blocks: t('cmd.n.blockdefs', { n: nBlocks }) }) : t('cmd.copy.copied', { objects }),
@@ -1820,7 +1904,7 @@ def('LENGTHEN', ['LEN'], async (c) => {
     if (m === 'DE') { const v = await c.number(t('cmd.len.delta'), { default: S.delta, length: true, options: [opt('A', t('opt.angle'))] }); if (v?.option === 'A') { const a = await c.number(t('cmd.len.dangle'), { default: deg(S.dAngle || 0) }); S.dAngle = rad(a); } else if (typeof v === 'number') { S.delta = v; S.dAngle = null; } }
     if (m === 'P') { const v = await c.number(t('cmd.len.percent'), { default: S.percent }); if (v > 0) S.percent = v; else c.print(t('cmd.len.percent.bad')); }
     if (m === 'T') { const v = await c.number(t('cmd.len.total'), { default: S.total, length: true, options: [opt('A', t('opt.angle'))] }); if (v?.option === 'A') { const a = await c.number(t('cmd.len.tangle'), { default: deg(S.tAngle || Math.PI / 2) }); if (a > 0 && a < 360) S.tAngle = rad(a); } else if (v > 0) { S.total = v; S.tAngle = null; } }
-    S.mode = m;
+    S.mode = m; S.set = true;
   };
   /** The change for one object in the current mode. */
   const change = (e, pick, cur = null) => {
@@ -1848,21 +1932,44 @@ def('LENGTHEN', ['LEN'], async (c) => {
       }
     }
   };
-  // as in AutoCAD: picking here only measures; an option (or Enter: the last one) leads on to changing objects
+  /** FX (customer report 2026-11-20): the mode and its value, shown in the change prompt so nobody shortens by a forgotten Total of 1. */
+  const modeText = () => S.mode === 'DE' ? t('opt.delta') + ' ' + (S.dAngle !== null ? fmt(deg(S.dAngle)) + '°' : fmtLen(c, S.delta))
+    : S.mode === 'P' ? t('opt.percent') + ' ' + fmt(S.percent) + '%'
+    : S.mode === 'T' ? t('opt.total') + ' ' + (S.tAngle !== null ? fmt(deg(S.tAngle)) + '°' : fmtLen(c, S.total)) : t('opt.dynamic');
+  const apply = (e, point) => {
+    const r = change(e, point);
+    if (r.error) { c.print(t('cmd.len.err.' + r.error)); return false; }
+    c.doc.change('LENGTHEN', () => c.doc.update(e.id, r));
+    return true;
+  };
+  // as in AutoCAD: picking here measures; an option (or Enter: the last one) leads on to changing objects. FX (customer report
+  // 2026-11-20): after measuring, the new total length can be typed at once (the end nearest the pick moves, the other end stays)
+  let chosen = false;
   for (;;) {
     const pick = await c.entity(t('cmd.len.measure'), { options: modeOpts, none: true });
     if (!pick) break;
-    if (pick.option) { await setMode(pick.option); break; }
+    if (pick.option) { await setMode(pick.option); chosen = true; break; }
     const e = c.doc.get(pick.id);
     const L = curveLength(e);
     if (L === null) { c.print(t('cmd.len.type')); continue; }
     c.print(e.type === 'arc' ? t('cmd.len.current.arc', { l: fmtLen(c, L), a: fmt(deg(normAngle(e.a1 - e.a0) || TAU)) }) : t('cmd.len.current', { l: fmtLen(c, L) }));
+    if (!c.doc.editable(e) || (e.type === 'poly' && e.closed)) continue;
+    c.host.setSelection(new Set([e.id]));
+    const v = await c.number(t('cmd.len.newtotal'), { default: L, length: true, options: modeOpts });
+    c.host.setSelection(new Set());
+    if (v?.option) { await setMode(v.option); chosen = true; break; }
+    if (typeof v !== 'number' || Math.abs(v - L) < 1e-12) continue;   // Enter keeps the length
+    if (!(v > 0)) { c.print(t('cmd.len.err.short')); continue; }
+    S.mode = 'T'; S.total = v; S.tAngle = null; S.set = true; chosen = true;
+    apply(e, pick.point);
   }
+  if (!chosen && !S.set) await setMode(S.mode);   // never a silent Total of 1: the first time, the value is asked
   for (;;) {
     if (S.mode === 'DY') c.preview(null);
-    const pick = await c.entity(t('cmd.len.change'), { none: true, options: [opt('U', t('opt.undo'))] });
+    const pick = await c.entity(t('cmd.len.change.in', { mode: modeText() }), { none: true, options: [opt('U', t('opt.undo')), ...modeOpts] });
     if (!pick) return;
     if (pick.option === 'U') { undoInside(c); continue; }
+    if (pick.option) { await setMode(pick.option); continue; }
     const e = c.doc.get(pick.id);
     if (!c.doc.editable(e)) { c.print(t('cmd.corner.err.locked')); continue; }
     let r;
@@ -1871,9 +1978,9 @@ def('LENGTHEN', ['LEN'], async (c) => {
       const to = await c.point(t('cmd.len.dynamic'));
       c.preview(null);
       r = change(e, pick.point, to);
-    } else r = change(e, pick.point);
-    if (r.error) { c.print(t('cmd.len.err.' + r.error)); continue; }
-    c.doc.change('LENGTHEN', () => c.doc.update(e.id, r));
+      if (r.error) { c.print(t('cmd.len.err.' + r.error)); continue; }
+      c.doc.change('LENGTHEN', () => c.doc.update(e.id, r));
+    } else apply(e, pick.point);
   }
 }, { helpKey: 'cmd.len.help' });
 
@@ -2483,7 +2590,7 @@ async function placeDim(c, make, { linear = false } = {}) {
     const d = make(p, fixedRot, text);
     if (!d) { c.print(t('cmd.explode.pick_point_inside_angle')); continue; }
     c.preview(null);
-    const made = c.doc.change('DIM', () => c.doc.add(d));
+    const made = c.doc.change('DIM', () => tieToWalls(c.doc, c.doc.add(d)));   // on wall centre lines: it follows the walls (#1973)
     c.engine.lastDim = made.id;
     c.print('Dimension text = ' + formatMeasure(made));
     return made;
@@ -2634,7 +2741,7 @@ async function chain(c, baseline) {
     const p = await c.point(t('cmd.explode.specify_second_extension_line'), { none: true, base: from, options: [opt('U', 'Undo')] });
     if (!p) return;
     if (p.option === 'U') { if (n) { undoInside(c); n--; d = c.doc.get(c.engine.lastDim) || first; } else c.print(t('cmd.extend.nothing_undo_command')); continue; }
-    const made = c.doc.change('DIM', () => c.doc.add(make(p)));
+    const made = c.doc.change('DIM', () => tieToWalls(c.doc, c.doc.add(make(p))));
     c.engine.lastDim = made.id;
     c.print('Dimension text = ' + formatMeasure(made));
     d = made; n++;
@@ -2728,7 +2835,7 @@ def('DIMEDIT', ['DED', 'DIMED'], async (c) => {
   // Home: the text goes back to where the style puts it (no rotation, no sideways move) and says what the measurement says
   const list = await pickDims(c, t('cmd.dimedit.select'));
   if (!list.length) return;
-  changeDims(c, 'DIMEDIT', list, (e) => { const n = { ...e, st: { ...(e.st || {}) } }; delete n.trot; delete n.st.just; return n; });
+  changeDims(c, 'DIMEDIT', list, (e) => { const n = { ...e, st: { ...(e.st || {}) } }; delete n.trot; delete n.tp; delete n.st.just; return n; });   // tp: text put by hand (sg-1999)
   c.print(t('cmd.dimedit.done', { n: list.length }));
 }, { helpKey: 'cmd.dimedit.help' });
 
@@ -2741,7 +2848,7 @@ def('DIMTEDIT', ['DIMTED'], async (c) => {
     const a = await c.angle(t('cmd.dimedit.rotate.angle'), { default: 0 });
     changeDims(c, 'DIMTEDIT', list, (e) => { const n = { ...e }; if (a) n.trot = normAngle(a); else delete n.trot; return n; });
   } else if (o === 'H') {
-    changeDims(c, 'DIMTEDIT', list, (e) => { const n = { ...e, st: { ...(e.st || {}) } }; delete n.trot; delete n.st.just; return n; });
+    changeDims(c, 'DIMTEDIT', list, (e) => { const n = { ...e, st: { ...(e.st || {}) } }; delete n.trot; delete n.tp; delete n.st.just; return n; });   // tp: text put by hand (sg-1999)
   } else {
     const just = { L: 1, R: 2, C: 0 }[o] ?? 0;
     const lin = list.filter((e) => e.kind === 'linear' || e.kind === 'aligned');
@@ -2752,13 +2859,14 @@ def('DIMTEDIT', ['DIMTED'], async (c) => {
 }, { helpKey: 'cmd.dimtedit.help' });
 
 /** Dimension settings typed at the command line, as in AutoCAD (DIMSCALE 100, DIMTXT 2.5 …). */
-const DIMVARS = { DIMSCALE: 'scale', DIMTXT: 'txt', DIMASZ: 'asz', DIMDEC: 'dec', DIMGAP: 'gap', DIMEXE: 'exe', DIMEXO: 'exo' };   // help: cmd.dimvar.<key>
+const DIMVARS = { DIMSCALE: 'scale', DIMTXT: 'txt', DIMASZ: 'asz', DIMDEC: 'dec', DIMGAP: 'gap', DIMEXE: 'exe', DIMEXO: 'exo', DIMFXL: 'fxl', DIMFXLON: 'fxlon' };   // ORS2.15 DIMFXL, DIMFXLON; help: cmd.dimvar.<key>
 for (const [name, key] of Object.entries(DIMVARS)) {
   def(name, [], async (c) => {
     const cur = c.doc.current.dim[key];
     const v = await c.number(t('cmd.dimvar.enter', { name }), { default: cur });
     if (v === null || v === undefined || !(v >= 0) || (key === 'scale' && v === 0)) { c.print(t('cmd.dimvar.stays', { name, value: cur })); return; }
-    c.doc.current.dim = { ...c.doc.current.dim, [key]: key === 'dec' ? Math.min(8, Math.round(v)) : v };
+    c.doc.current.dim = { ...c.doc.current.dim, [key]: key === 'dec' ? Math.min(8, Math.round(v)) : key === 'fxlon' ? v !== 0 : v };   // ORS2.15: fxlon is a switch
+    if (c.doc.current.dim[key] !== cur) c.doc.touch();
     c.print(t('cmd.dimvar.set', { name, value: c.doc.current.dim[key] }));
   }, { noRepeat: true, keepSelection: true, help: () => t('cmd.dimvar.help', { what: t('cmd.dimvar.' + key) }) });
 }
@@ -2768,6 +2876,7 @@ def('DIMLUNIT', [], async (c) => {
   const v = await c.number(t('cmd.dimlunit.ask'), { default: cur });
   if (!LUNITS[v] && v !== 6) { c.print(t('cmd.dimlunit.stays', { v: cur })); return; }
   c.doc.current.dim = { ...c.doc.current.dim, lunit: lunitCode(v) };
+  if (lunitCode(v) !== cur) c.doc.touch();
   c.print(t('cmd.dimlunit.set', { v: lunitCode(v), format: lengthFormatName(v) }));
 }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.dimlunit.help' });
 
@@ -2791,6 +2900,7 @@ def('DIMTEXTUNIT', ['DTU'], async (c) => {
     c.print(t('cmd.dimtextunit.done', { n: dims.length, unit: name }));
   } else {
     c.doc.current.dim = withTextUnit(c.doc.current.dim, unit, mm);
+    if (unit !== cur) c.doc.touch();
     c.print(t('cmd.dimtextunit.set', { unit: name }));
   }
 }, { noRepeat: true, helpKey: 'cmd.dimtextunit.help' });
@@ -2801,6 +2911,12 @@ def('PLOTSTYLES', ['STYLESMANAGER', 'PSTABLES'], async (c) => {
   const name = await c.host.plotStyles(c.doc.layout?.plotStyle || c.doc.meta.plotStyles?.model || '');
   if (name) c.print(t('plotstyle.cmd.done'));
 }, { noRepeat: true, keepSelection: true, helpKey: 'plotstyle.cmd.help' });
+
+/** PAGESETUP (0.12 ORS3.1): named page setups: make, change, delete, set current per sheet, copy from another drawing, papers (pagesetup-ui.js). */
+def('PAGESETUP', ['PSETUP'], async (c) => {
+  if (!c.host.pageSetup) { c.print(t('pagesetup.cmd.browser')); return; }
+  await c.host.pageSetup();
+}, { noRepeat: true, keepSelection: true, helpKey: 'pagesetup.cmd.help' });
 
 def('POLARANG', [], async (c) => {
   const st = c.host.settings;
@@ -3276,6 +3392,7 @@ def('BEDIT', ['BE'], async (c) => {
   const vis = openVis(doc, blk);   // DB.9: a block with visibility states opens on one of them, the others kept aside
   for (const e of vis ? vis.entities : blk.entities) { const x = e.id ? e : { color: null, ...e, id: doc.nextId++ }; map.set(x.id, x); }
   for (const e of (blk.attdefs || []).map(attdefText)) { const x = { color: null, ...e, id: doc.nextId++ }; map.set(x.id, x); }
+  for (const e of openConstruction(blk)) { const x = { color: null, ...e, id: doc.nextId++ }; map.set(x.id, x); }   // ORS2.9: its construction geometry, flagged
   if (vis) delete vis.entities;
   const from = doc.layout ? doc.layout.name : null;
   c.host.setSelection(new Set());
@@ -3291,16 +3408,17 @@ def('BEDIT', ['BE'], async (c) => {
 export function closeBlockEdit(doc, save) {
   const be = doc.blockEdit;
   if (!be) return null;
-  const { entities, attdefs } = splitAttdefs([...be.map.values()]);
+  const { entities: entities0, attdefs } = splitAttdefs([...be.map.values()]);
+  const { entities, constr } = splitConstruction(entities0);   // ORS2.9: construction geometry is kept apart: placed blocks never have it
   doc.blockEdit = null;
   doc.setSpace(be.from);
   if (save) {
     const vr = be.vis ? closeVis(doc, be, entities) : null;
     if (vr?.block) {   // DB.9: still dynamic, with its states as edited; references follow renamed / deleted states
-      doc.change('BEDIT', () => doc.defineBlock({ ...vr.block, entities: vr.block.entities, ...(attdefs.length ? { attdefs } : {}) }));
+      doc.change('BEDIT', () => doc.defineBlock({ ...vr.block, entities: vr.block.entities, ...(attdefs.length ? { attdefs } : {}), ...(constr.length ? { constr } : {}) }));
       followStates(doc, be.name, vr);
     } else {
-      doc.change('BEDIT', () => doc.defineBlock({ name: be.name, base: be.base, entities, attdefs, ...(be.bp ? { bp: pruneBp(be.bp, entities) } : doc.blocks.get(be.name)?.bp ? { bp: pruneBp(cloneBp(doc.blocks.get(be.name).bp), entities) } : {}) }));
+      doc.change('BEDIT', () => doc.defineBlock({ name: be.name, base: be.base, entities, attdefs, ...(constr.length ? { constr } : {}), ...(be.bp ? { bp: pruneBp(be.bp, entities) } : doc.blocks.get(be.name)?.bp ? { bp: pruneBp(cloneBp(doc.blocks.get(be.name).bp), entities) } : {}) }));
       if (vr?.plain) be.note = 'cmd.bvstate.plain';
     }
     // 0.6 DF.5: attribute definitions changed → the references follow (values kept), in the same undo step
@@ -3701,6 +3819,7 @@ async function libraryBlock(c) {
   const r = c.doc.change('INSERT', () => ensureLibraryBlock(c.doc, pick.item, { slug: pick.slug, stretch: pick.stretch || [] }));
   if (!r.reused) c.print(r.skipped ? t('cmd.library.made.skipped', { name: r.name, item: pick.item.name, n: r.skipped }) : t('cmd.library.made', { name: r.name, item: pick.item.name }));
   if (!r.units) c.print(t('cmd.library.drawing_has_no_units'));
+  if (c.doc.blocks.get(r.name)?.bp?.grips?.length || c.doc.blocks.get(r.name)?.bp?.acts?.length) c.print(t('pb.say.placed'));   // 0.12 PB.1: a parametric block
   return { name: r.name, item: pick.item, attrs: libraryAttrs(c.doc.blocks.get(r.name), nextNumber(c.doc)) };
 }
 
@@ -3734,6 +3853,52 @@ def('LAYOUT', ['LO', 'NEWLAYOUT'], async (c) => {
   doc.setSpace(layout);
   c.print(t('cmd.layout.made', { name, paper: p.label }));
 }, { noRepeat: true, helpKey: 'cmd.layout.new_sheet_title_block' });
+
+// ---- -LAYOUT (FX.606): the sheet tabs from the command line, as AutoCAD's -LAYOUT: New, Copy, Delete, Rename, Move, Set, ?
+// (LAYOUT itself stays "a new sheet": the ribbon button, the + beside the tabs and old scripts rely on it.) layout-ops.js does the work.
+def('-LAYOUT', ['LAYOUTOPT'], async (c) => {
+  const O = await import('./layout-ops.js');
+  const doc = c.doc;
+  const named = async (prompt) => {
+    const cur = doc.layout;
+    const s = String(await c.string(prompt, { default: cur?.name }) ?? '').trim();
+    if (s === '?') { c.print(t('layoutops.list', { list: doc.layouts.map((l) => l.name).join(', ') || '-' })); return null; }
+    const lay = s ? O.sheetNamed(doc, s) : cur;
+    if (!lay) c.print(s ? t('layoutops.nosuch', { name: s }) : t('layoutops.none'));
+    return lay;
+  };
+  const k = await c.keyword(t('cmd.layouts.ask'), { options: [opt('C', 'Copy'), opt('D', 'Delete'), opt('N', 'New'), opt('R', 'Rename'), opt('M', 'Move'), opt('S', 'Set'), { key: '?', label: '?' }], default: 'S' });   // i18n-ignore (English option labels: opt() shows opt.<word>)
+  const o = String(k?.option ?? k ?? '').toUpperCase();
+  if (!o) return;
+  if (o === '?') { c.print(doc.layouts.length ? t('layoutops.list', { list: doc.layouts.map((l) => l.name).join(', ') }) : t('layoutops.none')); return; }
+  if (o === 'N') return lookup('LAYOUT').fn(c);
+  if (!doc.layouts.length) { c.print(t('layoutops.none')); return; }
+  const lay = await named(t('cmd.layouts.which'));
+  if (!lay) return;
+  if (o === 'S') { doc.setSpace(lay); c.host.applyCorner?.(); c.print(t('layoutops.set', { name: lay.name })); return; }
+  if (o === 'D') { const r = O.deleteLayout(doc, lay); c.print(r.ok ? t('props.sheet.deleted', { name: lay.name }) : t(r.error)); c.host.applyCorner?.(); return; }
+  if (o === 'C') {
+    const name = String(await c.string(t('cmd.layouts.newname', { name: O.uniqueName(doc, lay.name) }), { default: '' }) ?? '').trim();
+    const r = O.copyLayout(doc, lay, name);
+    if (!r.ok) { c.print(t(r.error)); return; }
+    doc.setSpace(r.layout); c.host.applyCorner?.();
+    c.print(t('layoutops.copied', { from: lay.name, name: r.layout.name }));
+    return;
+  }
+  if (o === 'R') {
+    const name = String(await c.string(t('cmd.layouts.rename'), { default: lay.name }) ?? '').trim();
+    const r = O.renameLayout(doc, lay, name);
+    c.print(r.ok ? t('layoutops.renamed', { name: r.layout.name }) : t(r.error));
+    return;
+  }
+  if (o === 'M') {
+    const n = doc.layouts.length;
+    const raw = String(await c.string(t('cmd.layouts.pos', { name: lay.name, n }), { default: String(doc.layouts.indexOf(lay) + 1) }) ?? '').trim();
+    const to = /^s/i.test(raw) ? 'start' : /^e/i.test(raw) ? 'end' : raw;
+    const r = O.moveLayout(doc, lay, to);
+    c.print(!r.ok ? t(r.error, { n }) : r.moved ? t('layoutops.moved', { name: lay.name, n: r.index + 1, total: n }) : t('layoutops.notmoved', { name: lay.name }));
+  }
+}, { noRepeat: true, helpKey: 'cmd.layouts.help' });
 
 def('MVIEW', ['MV'], async (c) => {
   const lay = c.doc.layout;
@@ -4321,6 +4486,7 @@ def('REDO', [], async (c) => { const l = c.doc.redo(); c.print(l ? 'Redid ' + l 
 def('LAYER', ['LA', 'DDLMODES', 'LAYERPALETTE', 'CLASSICLAYER'], async (c) => { if (c.host.layerManager) await c.host.layerManager(); else c.host.showLayers?.(); }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.layer.manager' });   // 0.9.1: the Layer manager dialog
 def('LAYERPANEL', [], async (c) => { c.host.showLayers?.(); }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.layer.show_layers_panel' });
 def('NEW', [], async (c) => { await c.host.newDrawing?.(); }, { noRepeat: true, helpKey: 'cmd.new.start_new_drawing' });
+def('CLOSE', [], async (c) => { if (c.host.tabs) { if (await c.host.tabs.close(c.host.tabs.active)) c.print(t('cmd.close.done')); } }, { noRepeat: true, helpKey: 'cmd.close.help' });   // 0.12 FX.666 (m-1711): close the open drawing (asks about unsaved changes; the last one becomes a new empty drawing)
 def('OPEN', [], async (c) => { await c.host.openFile?.(); }, { noRepeat: true, helpKey: 'cmd.open.open_dwg_dxf_computer' });
 def('SAMPLES', ['SAMPLE'], async (c) => { if (c.host.openSamples) await c.host.openSamples(); else c.print(t('cmd.samples.browser')); }, { noRepeat: true, helpKey: 'cmd.samples.help' });   // 0.6 DF.9
 def('SAVE', ['QSAVE'], async (c) => { await c.host.saveFile?.(); }, { noRepeat: true, helpKey: 'cmd.save.download_drawing_format_dwg' });

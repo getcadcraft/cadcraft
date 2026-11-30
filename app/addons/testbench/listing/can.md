@@ -1,0 +1,19 @@
+- Send SCPI commands to a simulated power supply, multimeter or oscilloscope that are wired together through a load: 5 V into 10 ohms reads 0.5 A, and a supply set past its current limit goes to constant current. Test bench tab, Instruments. {#bench-scpi}
+- Read the oscilloscope's waveform as text or as a block of bytes and plot it. Instruments, Read the oscilloscope waveform. {#bench-wave}
+- Talk to a real instrument on a private network address over one plain connection through CadCraft Studio. Instruments, Instrument on the network. {#bench-net}
+- Write a test sequence of commands, measurements, calculations and waits, with low and high limits, and run it for pass or fail on every step; stop at the first failure if you choose. Test sequence. {#bench-seq}
+- Print the report on one sheet, or save it as HTML, or save the results as CSV. Test sequence, Print the report. {#bench-report}
+- Read TDMS files and see their groups, channels, properties and values, with a plain list of what could not be read. Measurement files. {#bench-tdms}
+- Read MDF4 files with their channels, units and conversions (none, linear, rational, tables), master and virtual master channels. Measurement files. {#bench-mdf4}
+- Write small TDMS and MDF4 sample files. Measurement files. {#bench-write}
+- Get statistics (mean, RMS, standard deviation, extremes, peak to peak) and a spectrum with a rectangular, Hann, Hamming or Blackman window on any channel. Analysis. {#bench-stats}
+- Filter a channel with a moving average, a windowed low-pass, or a second-order low-pass or high-pass, and do arithmetic on channel names. Analysis. {#bench-filter}
+- Find objects on a picture by a threshold (found automatically if you leave it empty), with area, centre and box; mark edges; measure the distance between edges along a line in your own unit; find a part of the picture again by normalized correlation. Machine vision. {#bench-vision}
+- Use a picture file, the camera, or a sample picture whose answers are known. Machine vision. {#bench-camera}
+- Draw the plotted channel into the open CadCraft drawing as ordinary entities on BENCH-PLOT layers. Analysis, Draw in the drawing. {#bench-cad}
+- Write instrument addresses the VISA way (GPIB, USB, serial, VXI-11, HiSLIP, plain socket, modular) and see their parts and how each would be reached; stand-in instruments answer without hardware. Addresses. {#bench-visa}
+- Reach instruments through CadCraft Studio: a plain TCP connection, the operating system's USB test-and-measurement device on Linux, or your own Python with the pyvisa package for everything else. Addresses. {#bench-drivers}
+- Run one test sequence on many units on several stations at once, with an instrument that all stations share used by one at a time, a yield, and per-step mean, spread, Cp and Cpk. Stations. {#bench-stations}
+- Build an index over a very large channel and ask about any slice, draw it from a few hundred numbers without hiding a spike, find excursions over a level by skipping, and save the index as a small file. Large sets. {#bench-sets}
+- Train a small model in the page from labeled pictures (or learn from good parts only), see its accuracy on pictures it did not train on, inspect a picture, and save the model. Learn. {#bench-learn}
+- Read Code 128, EAN-13 and QR codes (versions 1 to 4, with error correction) and printed capital letters and digits from a picture, or make a code to try. Codes and text. {#bench-codes}

@@ -1,7 +1,7 @@
 {
   "id": "chip",
   "name": "Chip design",
-  "version": "0.9.0",
+  "version": "0.12.0",
   "apps": [
     "cadcraft"
   ],
@@ -17,7 +17,7 @@
     "problems",
     "engine.run"
   ],
-  "description": "Chip design from Verilog to layout, kept as a project with each run's tool versions and hashes. Studio runs tools you install yourself (Icarus Verilog, Verilator, Yosys, OpenROAD, KLayout, Magic, Netgen: all run by us on the sample chip), GPL ones as separate programs; nothing is bundled. Core Apache-2.0. For learning and open-silicon flows, not tape-out sign-off; no PDK or foundry claims.",
+  "description": "Chip design from Verilog to layout, kept as a project with each run's tool versions and hashes. Draw a custom layout with checks and wire parasitics, work an FPGA project, check timing, prove assertions and turn C into Verilog in the page; Studio runs tools you install yourself, as separate programs. For learning and open-silicon flows, not tape-out sign-off; no PDK or foundry claims.",
   "author": "CadCraft",
   "lang": "./lang/",
   "help": "./help/help.js",

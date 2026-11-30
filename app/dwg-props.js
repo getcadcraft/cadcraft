@@ -26,6 +26,7 @@
  *                  ccDimFrom(strings, st) reads them back (untrusted: keys and values checked).
  */
 
+import { itemsIn } from './xdata.js';   // ORS2.11
 import { DIM_DEFAULTS } from './dims.js';
 import { DIM_EXTRA, ARROWS, TOL_MODES } from './dimstyle.js';
 import { nearestAci } from './doc.js';
@@ -87,6 +88,7 @@ export function propsXdata(e, { r12 = false } = {}) {
   if (e.type === 'hatch' && !e.solid && (Number.isFinite(e.ox) || Number.isFinite(e.oy)) && (e.ox || e.oy)) cc.push('CCHORG:' + (+e.ox || 0) + ',' + (+e.oy || 0));
   if (e.type === 'hatch' && e.assoc) cc.push('CCHASSOC');   // the boundary objects are not written, so the file's own flag stays off
   if (typeof e.key === 'string' && validKey(e.key)) cc.push('CCKEY:' + e.key);   // DC.27 H4: the object's stable key (file-keys.js)
+  if (e.constr) cc.push('CCCONSTR');   // ORS2.9: construction geometry of a block (bconstruct.js)
   if (e.ann && Number.isFinite(e.as) && e.as > 0 && e.as !== 1) cc.push('CCAS:' + e.as);   // 0.10 BK.10: the annotation scale an annotative object is sized for (anno-scale-cad.js)
   if (e.ann && Array.isArray(e.asl) && e.asl.length) cc.push(...chunks('CCASL:', e.asl.filter((n) => Number.isFinite(n) && n > 0).slice(0, 32).join(',')));   // ORS.26: every annotation scale it keeps
   if (cc.length) x.CADCRAFT = cc.map((s) => [1000, s]);
@@ -109,6 +111,7 @@ export function propsFromXdata(xd) {
   const org = cc.find((s) => s.startsWith('CCHORG:'));
   if (org) { const [x, y] = org.slice(7).split(',').map(Number); if (Number.isFinite(x) && Number.isFinite(y)) { if (x) out.ox = x; if (y) out.oy = y; } }
   if (cc.includes('CCHASSOC')) out.assoc = true;
+  if (cc.includes('CCCONSTR')) out.constr = true;   // ORS2.9
   const key = cc.find((s) => s.startsWith('CCKEY:'));
   if (key && validKey(key.slice(6))) out.key = key.slice(6);
   const tr = cc.find((s) => s.startsWith('CCTR:'));
@@ -131,7 +134,8 @@ export function propsFromXdata(xd) {
   for (const [name, items] of Object.entries(xd)) {
     const up = name.toUpperCase();
     if (KNOWN_APPS.has(up) || !Array.isArray(items) || !items.length || items.some(([c]) => Number(c) === 1005)) continue;
-    keep[up] = items.map(([c, v]) => { const n = Number(c); return [n, n >= 1010 && n <= 1071 ? Number(v) : String(v)]; });
+    const own = itemsIn(items);   // ORS2.11: a point stays a point (a DWG array, or a DXF 1010/1020/1030 triple), text stays text (xdata.js)
+    if (own.length) keep[up] = own;
   }
   if (Object.keys(keep).length) out.xd = keep;
   return out;
@@ -154,6 +158,7 @@ export const DIMVARS = [
   ['aunit', 'DIMAUNIT', 275, 'int', 0], ['lunit', 'DIMLUNIT', 277, 'int', 0], ['dsep', 'DIMDSEP', 278, 'sep', 0], ['tmove', 'DIMTMOVE', 279, 'int', 0],
   ['just', 'DIMJUST', 280, 'int', 0], ['sd1', 'DIMSD1', 281, 'bool', 0], ['sd2', 'DIMSD2', 282, 'bool', 0], ['tolj', 'DIMTOLJ', 283, 'int', 0],
   ['tzin', 'DIMTZIN', 284, 'int', 0], ['altz', 'DIMALTZ', 285, 'int', 0], ['atfit', 'DIMATFIT', 289, 'int', 0],
+  ['fxl', 'DIMFXL', 49, 'real', 0], ['fxlon', 'DIMFXLON', 290, 'bool', 0],   // ORS2.15
   ['lwd', 'DIMLWD', 371, 'lw', 0], ['lwe', 'DIMLWE', 372, 'lw', 0], ['tfill', 'DIMTFILL', 69, 'int', 0], ['tfillclr', 'DIMTFILLCLR', 70, 'color', 0],
 ];
 const BY_CODE = new Map(DIMVARS.map((d) => [d[2], d]));

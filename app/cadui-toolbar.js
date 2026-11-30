@@ -18,7 +18,7 @@ export function mountCadToolbar(ctx) {
     // as in AutoCAD, Ortho and polar tracking exclude each other
     const other = settings[name] && { ortho: 'polar', polar: 'ortho' }[name];
     if (other && settings[other]) { settings[other] = false; ctx.toggles[other]?.setAttribute('aria-pressed', 'false'); }
-    if (name === 'otrack' && !settings.otrack) { ctx.acquired.length = 0; view.state.track = null; }
+    if (name === 'otrack' && !settings.otrack) { ctx.acquired.length = 0; view.state.track = null; ctx.host.track = null; }
     ctx.toggles[name].setAttribute('aria-pressed', String(settings[name]));
     if (name === 'grid') { view.grid = settings.grid; view.invalidate(true); }
     if (name === 'lwt') { view.lwDisplay = settings.lwt; view.invalidate(true); status(t(settings.lwt ? 'status.lwt.on' : 'status.lwt.off')); }

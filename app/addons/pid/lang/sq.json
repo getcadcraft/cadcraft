@@ -556,5 +556,22 @@
   "co.bad.out": "Çdo rrjedhë e re duhet emër të ri: të fillojë me një shkronjë, deri në 24 karaktere, dhe të mos jetë tashmë në model.",
   "co.bad.ports": "Jep një emër porti për çdo rrjedhë.",
   "co.bad.param": "Shkruaj parametrat si Emri=vlera, të ndarë me pikëpresje.",
-  "co.added": "Njësia {id} ({prog}) u shtua në modelin e procesit: hyrje {ins}, dalje {outs}."
+  "co.added": "Njësia {id} ({prog}) u shtua në modelin e procesit: hyrje {ins}, dalje {outs}.",
+  "live.h.trend": "Tendenca",
+  "live.trend.tag": "Etiketa",
+  "live.trend.save": "Ruaj tendencën (CSV)",
+  "live.trend.none": "Asgjë për të vizatuar ende. Shfaq leximet ose lexo pajisjet: çdo lexim shton te tendenca.",
+  "live.trend.caption": "{label}: {n} vlera, nga {min} deri {max} {unit}.",
+  "live.trend.gap": "Ndërprerje në vijë: cilësi e dobët, ose pa vlerë për më shumë se {s} s.",
+  "live.act.fill": "Mbush hartën nga vizatimi",
+  "live.fill.done": "{n} etiketa nga vizatimi u shtuan në hartë. Cakto një pajisje dhe një adresë për secilën.",
+  "live.fill.none": "Çdo etiketë në vizatim është tashmë në hartë.",
+  "live.poll.label": "Vazhdo leximin çdo",
+  "live.poll.seconds": "s",
+  "live.poll.on": "Po lexon pajisjet çdo {s} s. Hiqe shenjën për të ndaluar.",
+  "live.poll.off": "Leximi u ndal.",
+  "live.act.history": "Ngarko historikun (OPC UA)",
+  "live.hist.hours": "orë prapa",
+  "live.hist.done": "{n} vlera të kaluara u ngarkuan nga serveri.",
+  "live.hist.none": "Ngarkimi i historikut kërkon lidhjen OPC UA të CadCraft Studio: një faqe shfletuesi nuk mund të arrijë një server impianti."
 }

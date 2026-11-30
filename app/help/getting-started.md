@@ -69,7 +69,7 @@ See [Files: what opens, what saves](topic:files) for what is kept and what is co
 Saving in a browser works differently from a desktop program:
 
 - {{ui:Save}} always **downloads a new copy**. It does not overwrite the file you opened. If a file with the same name is already in your downloads folder, the browser usually adds a number, such as `Drawing1 (1).dwg`.
-- {{ui:Save}} uses the drawing's format: DWG if you opened a DWG, DXF if you opened a DXF. To choose, press {{key:Mod+Shift+S}} or click {{ui:Save as}}, then pick {{ui:DWG}} (and its version), {{ui:DXF R12}} or {{ui:DXF 2000}}. See [Saving](topic:files#saving).
+- {{ui:Save}} uses the drawing's format: DWG if you opened a DWG, DXF if you opened a DXF. To choose, press {{key:Mod+Shift+S}} or click {{ui:Save as}}, then pick {{ui:DWG}} (and its version), {{ui:DXF R12}} or {{ui:DXF 2000}} to {{ui:DXF 2018}}. See [Saving](topic:files#saving).
 - The file you opened is never changed.
 - Opening another file, or {{ui:New}}, puts it in its own tab over the drawing, so nothing you have open is closed. If you close a drawing's tab or leave the page with unsaved changes, CadCraft asks first: {{ui:Save a copy first}}, discard or {{ui:Cancel}}. Closing the browser tab shows the browser's own "Leave site?" question instead.
 

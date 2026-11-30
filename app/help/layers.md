@@ -3,7 +3,7 @@ title: Organize a drawing with layers
 summary: Create layers for walls, doors and notes, set colors, make a layer current, and turn layers off, freeze, lock or keep them from plotting.
 section: tasks
 order: 70
-keywords: layer, layers, la, current layer, freeze, thaw, lock, off, on, plot, no plot, colour, color, layer properties, layiso, layuniso, isolate, layoff, layfrz, laymcur, layon, laythw, rename, laymrg, merge, laydel, delete layer
+keywords: layer, layers, la, current layer, freeze, thaw, lock, off, on, plot, no plot, colour, color, layer properties, layiso, layuniso, isolate, layoff, layfrz, laymcur, layon, laythw, rename, laymrg, merge, laydel, delete layer, layer state, layer states, layerstate, las, save layers, restore layers
 ---
 
 ## What you will make
@@ -119,3 +119,27 @@ In {{ui:Tools}} on the Layers panel, choose {{ui:Add ready-made groups}} for a s
 To rename a group, double-click its name (or select it and press {{key:F2}}), type the new name and press {{key:Enter}}; {{key:Esc}} keeps the old one, and {{cmd:UNDO}} puts it back. {{ui:New group}} is in {{ui:Tools}} on the Layers panel.
 
 The layers themselves don't change, so other CAD programs see them as an ordinary flat list. CadCraft keeps the groups in the file.
+
+## Layer filters
+
+A filter lists the layers that match a rule, so on a drawing with hundreds of layers you see only the ones you want. Under the search box of the Layers panel (and at the top of the {{cmd:LAYER}} manager) the Layer filter drop-down starts on {{ui:All layers}}. Pick a saved filter to list only the layers that match it. The funnel button opens the rule form:
+
+- {{ui:Layer names}}: names with `*` (any run of characters) and `?` (one character), several separated by commas: `A-*, S-*` or `*-DIM`. Capitals do not matter.
+- {{ui:Color}}: a color number or `#rrggbb`, the layer's own color.
+- {{ui:Linetype}}, and {{ui:On}}, {{ui:Frozen}}, {{ui:Locked}} and {{ui:Plot}} set to Any, Yes or No.
+
+Type a {{ui:Filter name}} and choose {{ui:Save filter}}. Saving a name that exists changes that filter; {{ui:Delete filter}} removes it. The rules are checked again every time the list is drawn, so a new layer that matches joins the filter by itself, and a layer drops out when its name or switches stop matching. That is the difference from a group above, which is a list you fill by hand. The panel and the manager share the filter you picked, and a filter can be combined with the search box. Filters are kept in the file in CadCraft's own record, like groups: other programs open the drawing with all its layers and do not see the filters, and filters made in another program are not read. Making or deleting a filter is one undo step. <!-- ORS2.2 -->
+
+
+## Layer states
+
+A layer state remembers how every layer is set (on or off, frozen, locked, plot, color, linetype, lineweight, frozen in new viewports and plot style) under a name, so you can bring it back later: one state for the day's plans, one with only the structure, one for plotting. Use the {{ui:Layer states}} drop-down under the filter bar of the Layers panel (and in the {{cmd:LAYER}} manager), or type `LAYERSTATE` (`LAS`).
+
+1. Set the layers the way you want them.
+2. In the {{ui:Layer states}} drop-down choose {{ui:Save current layers as}}, type a name (and a note if you like) and choose {{ui:Save current layers}}. Saving over a name that exists asks first.
+3. Change the layers as you work.
+4. To come back, choose the state's name in the drop-down. Everything is restored at once, and {{cmd:UNDO}} takes the whole restore back in one step.
+
+Choose {{ui:Manage states}} for the dialog: the list of states with their notes, {{ui:Rename}} and {{ui:Delete}}, and the tick boxes of what a restore takes. Untick {{ui:Color}}, for example, to bring back only which layers are on and frozen. Tick {{ui:Turn off layers that are not in the state}} to switch off the layers made after the state was saved; the dialog says how many layers a restore would change. A layer deleted since the state was saved is left out, and the current layer is never turned off or frozen by a restore. Layer states are saved with the drawing, in DXF and in DWG, in CadCraft's own record.
+
+At the command line, `-LAYERSTATE` asks for the option (Save, Restore, REname, Delete, DEscribe or `?` for the list) and the name, so a script can type the answers.

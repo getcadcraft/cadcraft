@@ -410,5 +410,16 @@
   "pv.bad.empty": "Ce schéma unifilaire PV ne contient aucun élément.",
   "pv.title": "Schéma unifilaire PV",
   "pv.note": "Facteurs d'exemple et tableaux de fils, définis dans BimCraft par la personne qui a créé ceci. Pas une attestation de conformité : vérifiez avec un ingénieur qualifié et la norme en vigueur.",
-  "pv.done": "Schéma unifilaire PV placé sur une nouvelle feuille : {n} éléments, {w} fils. Lancez ELTAG pour numéroter les éléments que vous voulez numéroter."
+  "pv.done": "Schéma unifilaire PV placé sur une nouvelle feuille : {n} éléments, {w} fils. Lancez ELTAG pour numéroter les éléments que vous voulez numéroter.",
+  "cmd.eloneline.help": "Un schéma unifilaire tiré du schéma : chaque appareil de puissance une seule fois, les conducteurs en parallèle regroupés en une ligne avec leur nombre, sur une nouvelle feuille (ELOL)",
+  "ui.oneline": "Schéma unifilaire",
+  "oneline.title": "Schéma unifilaire",
+  "oneline.note": "Établi à partir du schéma ; il ne suit pas les modifications ultérieures. Outil d'aide au dessin, non une approbation : l'ingénieur responsable du projet doit le vérifier.",
+  "oneline.supply": "Alimentation",
+  "oneline.control": "Commande",
+  "oneline.none": "Le schéma ne comporte encore aucun appareil de puissance (disjoncteurs, fusibles, contacts principaux, moteurs, transformateurs) : il n'y a donc rien à représenter sur un schéma unifilaire.",
+  "oneline.done": "Schéma unifilaire sur la feuille {sheet} : {devices} appareils, {links} tronçons, {buses} jeux de barres, {supplies} alimentations entrantes.",
+  "export.exchange": "Tableaux, circuits, câbles et charges (échange électrique, JSON)",
+  "exchange.none": "Le dessin ne comporte encore aucun tableau de distribution (ELINSTALL, Tableaux) : il n'y a donc rien à échanger.",
+  "exchange.applied": "{n} circuits mis à jour à partir du fichier d'échange ({unknown} circuits qu'il contient ne figurent pas dans ce dessin)."
 }
