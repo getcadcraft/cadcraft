@@ -1,36 +1,45 @@
 ---
-title: What's new in 0.12
-summary: Page setups and plot styles, PDF with searchable text, parametric blocks, DXF 2000 to 2018, polygon selection, plan tools, shapefiles and GeoJSON, and a Simple layout.
+title: What's new in 0.12.1
+summary: A patch release to 0.12: a guided tour, menus that stay on screen, a full-screen crosshair, tear-off toolbars, the finished PRO-cad1 layout with a compact ribbon, a faster first paint and new Settings.
 section: start
 order: 5
-keywords: whats new, what's new, 0.12, release notes, changelog, changes, version, new features, page setup, plot preview, ctb, stb, plot styles, pdf, parametric blocks, dxf, binary dxf, polygon selection, quick select, hatch library, pocket door, floors, shapefile, geojson, pack, conic, simple layout
+keywords: whats new, what's new, 0.12.1, patch, release notes, changelog, changes, version, new features, guided tour, tour, start card, menus, crosshair, tear-off toolbars, pro-cad1, ribbon, compact ribbon, settings, tooltips, units, add-ons, problems panel, pen, stylus
 ---
 
-This is what changed in CadCraft 0.12, compared with 0.11. The big parts are plotting, parametric blocks and the way a selection is made.
+This is what changed in CadCraft 0.12.1, a patch release to 0.12. It switches on a set of interface features that were finished but until now ran only in our test builds. Everything in 0.12 is still there: see What's new in 0.12 (earlier).
 
-## New
+## Fixed
 
-### Plotting
+- **The start card.** There was no pointer over the start card: the card let the mouse through to the drawing under it. It now takes the mouse, as in the other seven apps; close the card to draw there.
 
-- **Page setups and plot styles.** Named page setups are saved in the drawing, there is a plot preview, you can add your own paper sizes, and CTB and named (STB) plot styles have an editor. See [Plot to PDF](topic:plot-pdf).
-- **Better PDFs.** A PDF plot carries the drawing's own fonts as searchable text, one layer per drawing layer, many sheets in one file, and writes each block once.
+## Getting around
 
-### Blocks
+- **A guided tour.** "I'm new…" walks you through the app on your first session, from the start card.
+- **Menus that stay on screen.** Menus and pop-up panels move back inside the window instead of running off an edge. When the toolbars leave the drawing too little room on a short or zoomed window, the app offers to tighten the layout (one row of tools, a folded ribbon, then icons only). Nothing changes without your Yes.
+- **Tear-off toolbars.** In the classic layout, a toolbar's "…" pulls it into its own window.
+- **A full-screen crosshair**, with its own switch in Settings.
+- **Type anywhere.** In layouts with a docked command line (Duncan, Rhino), start typing with the pointer over the drawing and the letters land in the command line, with the matching commands listed above it.
+- **Tooltips in two stages:** the tool's name and shortcut first, one line of description a moment later.
+- **Units on import.** A file with no units set asks for its units once, and the answer is kept for that file.
 
-- **Parametric blocks.** Blocks that stretch, flip, repeat and take their sizes from a table, with grips and twenty starter blocks in the Library. See [Parametric blocks](topic:parametric-blocks). Dynamic blocks from DWG files stretch, move, flip and scale from grips and Properties. See [Dynamic blocks](topic:dynamic-blocks).
+## The finished PRO-cad1 layout
 
-### Selecting and drawing
+- Smaller typed fields, fonts and close, pin and menu marks in panels; one zoom, one inset and one text size for panels and menus.
+- A panel's caret folds only its own section, and what you left open stays open next time.
+- The ribbon gets ‹ › scroll buttons when its tools run past the edge, a group's close mark that shows when you point at the group, and shorter labels. With Settings › Toolbar buttons › Icons only, the whole ribbon gets compact.
+- Menus, pop-ups and dialogs have drop shadows.
+- Pick a layout for this app only or for every app. Toolbar rows (Wrap, 1 row, Automatic) work inside a layout's tool rows.
+- The window paints faster at start: the layout's frame is drawn from the first bytes of the page and the app bar stays up while the layout loads.
 
-- **Selection.** Window and crossing polygons, a pick list for objects that lie on top of each other, and one-word commands such as select all lines, by color, by layer or duplicates. Layer filters by rule. See [Select objects](topic:select-objects).
-- **Plans.** Pocket doors and a door and window design panel, a hatch library and pattern editor with brick and timber hatches at real size, a floors panel, and a rectangle in model space made into a viewport at a chosen scale. See [Hatch and fill areas](topic:hatch) and [Floors](topic:floors).
-- **Curves.** Conic arcs, tween curves, and splines turned into polylines with arc segments. See [Splines](topic:splines).
+## Settings
 
-### Files
+- The sections sit in a new order: Interface first, then Language and units, Input, Other; Input devices is under Input.
+- Hardware specs shows the exact report the app would send before you share it.
+- The view cube sits at the top or the bottom, the same in every app.
+- One list of every "Don't show this again" and "Don't ask again", each with Show again.
 
-- **DXF.** Saved in the 2000 to 2018 versions, as text or binary, keeping objects CadCraft does not draw. See [Open DWG, save DXF](topic:open-dwg-save-dxf).
-- **Working with others.** Pack a drawing with everything it uses into one zip, bring in shapefiles and GeoJSON, and copy a selection to other programs as a vector picture. See [Copy and paste](topic:copy-paste).
+## Add-ons and more
 
-## In every app
-
-- **A Simple layout for a first session.** Few tools as big buttons, and one button that brings every tool back. See [The Simple layout](common:simple-layout).
-- **About CadCraft.** The Help menu has an About entry that opens the About dialog.
+- The add-ons on your account load in every app when you are signed in, and an add-on can no longer start twice after a reload.
+- An add-on that opens its own screen clears the start card.
+- A new version of the Problems panel, one shared pen and stylus handler, About › Report a problem that can add the steps you took, the icon set on every button, and larger icons in the browser tab.

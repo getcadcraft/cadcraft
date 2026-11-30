@@ -2,7 +2,7 @@
 title: What's new in 0.9 (earlier)
 summary: Hatches that follow their boundary, layer groups, stacked floors, 2D smart walls with doors and windows, text styles and a formatted text editor, a floating command line, grid snap, ten ways to draw an arc, and the Documents panel.
 section: start
-order: 8
+order: 9
 keywords: whats new 0.9, earlier release, whats new, 0.9, release notes, changelog, hatch, associative hatch, hatchedit, pat file, pattern file, layer groups, laygroup, floors, stacked floors, floorlayers, smart walls, wall, door, window, wall tools, text style, style, mtext editor, paragraph text, formatting, floating command line, command line, top area, compact, snap to grid, grid snap, f9, arc, documents panel, check out, uk steel sizes, draw.io, thai text, dxf r12, whats new, what's new, release notes, changelog, changes, 0.8, 0.8.1, version, new features, autocomplete, ghost, tab, sketchfix, photosketch, autosheet, details, gridmove, autodim, tags, redline, merge, git, fossil, access, draft without sight, screen reader, limits, bearings, aunits, shx, diagram, ole, history, compare, in words, properties, feet and inches, stretch, languages, input devices, problems, live, assistants
 ---
 

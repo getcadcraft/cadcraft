@@ -2,7 +2,7 @@
 title: What's new in 0.11 (earlier)
 summary: Million-object drawings that pan smoothly, faster DWG saves, autosave that writes only the change, OVERKILL, groups, isometric drafting, a UCS, more dimension types, annotative scales, your own option letters, dynamic block parameters, and the Drafting layout.
 section: start
-order: 6
+order: 7
 keywords: whats new 0.11, earlier release, whats new, what's new, 0.11, release notes, changelog, changes, version, new features, million objects, big drawings, pan, frame rate, graphics card, dwg save, autosave, overkill, isolate, hide objects, group, ungroup, groupedit, divide, measure, boundary, blend, chspace, pasteblock, region, massprop, isometric, isodraft, isocircle, ucs, user coordinate system, dimordinate, dimarc, dimjogged, qdim, dimbreak, dimspace, centermark, centerline, multileader, mleaderedit, mleaderalign, mleadercollect, annotative, annoscale, objectscale, extrim, offsetgaptype, copy array, measuregeom, burst, txt2mtxt, ncopy, flatten, breakline, laylockfade, locked layers, whohas, optionkeys, option letters, dynamic blocks, bparams, parameters manager, visibility states, drafting layout, dock, interface style, icons, theme
 ---
 

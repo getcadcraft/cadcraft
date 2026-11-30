@@ -2,7 +2,7 @@
 title: What's new in 0.10 (earlier)
 summary: Tables as real objects, a Blocks panel with pictures and smart blocks, editable and path arrays, gradient fills, fields, viewports with any outline, AUDIT and RECOVER, binary DXF, right-to-left text, a LISP editor, a touch crosshair, and plan walls that stay joined.
 section: start
-order: 7
+order: 8
 keywords: whats new 0.10, earlier release, whats new, what's new, 0.10, release notes, changelog, changes, version, new features, table, tables, tabledit, table style, formulas, merged cells, csv, spreadsheet, paste cells, blocks panel, block library, smart blocks, convert repeats, find blocks, replace blocks, data extraction, array, associative array, arraypath, path array, gradient, field, fields, hatch boundary, trim hatch, viewport, vpclip, polygonal viewport, audit, recover, damaged drawing, binary dxf, right-to-left, arabic, hebrew, vietnamese, tcvn3, vni, keyboard layout, decimal comma, keypad, lispedit, lisp editor, touch crosshair, finger, walls, disallow join, wall icons, toolbox, default policies, pro layouts, trackpad, swipe, tour
 ---
 

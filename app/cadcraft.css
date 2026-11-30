@@ -1239,3 +1239,7 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
 .cc-tab-edit { width: 12rem; max-width: 60vw; background: #fff; color: #111; padding: .15rem .4rem; }
 .cc-tab.is-drop-before { box-shadow: inset 3px 0 0 var(--action); }
 .cc-tab.is-drop-after { box-shadow: inset -3px 0 0 var(--action); }
+/* Owner 2026-11-30 (FX.634 follow-up; CadCraft was the one app left out): the start card takes the mouse like the other seven apps' do: the normal
+   pointer over its text, no click falls through to the drawing under it. Before, the card let the mouse through to the drawing, whose drawn crosshair
+   is under the card and whose own pointer is switched off (.cc-xhair-on), so over the card there was no pointer at all. */
+.cc-hint { pointer-events: auto; cursor: default; }
