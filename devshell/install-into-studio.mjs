@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BASE = '0.12.1';
-const FILES = ['dwf.js', 'plot-ui.js', 'plot.js', 'sheetset-archive.js', 'dwg-import.js', 'cadcraft.css', 'lang/en.json', 'lang/pt-BR.json'];
+const FILES = ['dwf.js', 'plot-ui.js', 'view.js', 'mtext.js', 'geom.js', 'plot.js', 'sheetset-archive.js', 'dwg-import.js', 'cadcraft.css', 'lang/en.json', 'lang/pt-BR.json'];
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(REPO, 'app');
@@ -29,7 +29,13 @@ if (!fs.existsSync(path.join(APP, 'index.html'))) fail(`No CadCraft in "${STUDIO
 if (!fs.existsSync(VER)) fail(`This Studio has CadCraft ${fs.readdirSync(path.join(APP, 'assets/apps/cadcraft')).join(', ')}, not ${BASE}: nothing changed.`);
 
 let html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
-if (html.includes('data-plot-dwf')) fail('Already installed.');
+if (html.includes('data-plot-dwf')) {   // installed before: only the modules are copied again (an update of this branch), the page stays
+  const BK = path.join(STUDIO, `backup-before-update-${new Date().toISOString().replace(/[:.]/g, '-')}`);
+  fs.mkdirSync(path.join(BK, 'lang'), { recursive: true });
+  for (const f of FILES) { if (fs.existsSync(path.join(VER, f))) fs.copyFileSync(path.join(VER, f), path.join(BK, f)); fs.copyFileSync(path.join(SRC, f), path.join(VER, f)); }
+  console.log(`Updated (the page already had the DWF dialog). Backup of the files replaced: ${BK}`);
+  process.exit(0);
+}
 
 // the page: this change's markup (from ui.inc, in English), its strings in the catalog, its keys in the printed list
 const en = JSON.parse(fs.readFileSync(path.join(SRC, 'lang/en.json'), 'utf8'));

@@ -22,12 +22,15 @@ import { unescapeText } from './dxf-decode.js';
 const CODE_RE = /^\\[fFcCHhQqTtWwAapN][^;]*;/;
 const SIMPLE = new Set(['L', 'l', 'O', 'o', 'K', 'k', 'X']);
 
-/** Raw MTEXT string → tokens [{ kind: 'text' | 'para' | 'esc' | 'code' | 'stack' | 'open' | 'close', src, plain }]. */
+/** Raw MTEXT string → tokens [{ kind: 'text' | 'tab' | 'para' | 'esc' | 'code' | 'stack' | 'open' | 'close', src, plain }]. */
 export function tokenize(raw) {
   const s = String(raw ?? '');
   const out = [];
   let i = 0, buf = '';
-  const flush = () => { if (buf) { out.push({ kind: 'text', src: buf, plain: unescapeText(buf).replace(/\^I|\t/g, ' ') }); buf = ''; } };
+  const flush = () => {   // a tab (or ^I) is a token of its own: it reads as a blank, and the layout moves the next run to a tab stop
+    for (const part of buf.split(/(\^I|\t)/)) if (part) out.push(part === '\t' || part === '^I' ? { kind: 'tab', src: part, plain: ' ' } : { kind: 'text', src: part, plain: unescapeText(part) });
+    buf = '';
+  };
   while (i < s.length) {
     const c = s[i];
     if (c === '{') { flush(); out.push({ kind: 'open', src: '{', plain: '' }); i++; continue; }
@@ -60,7 +63,7 @@ export const plainOf = (raw) => plainJoin(tokenize(raw));
 const LEAD_Q = /^\\Q[-\d.]+;/;
 export function hasFormatting(raw) {
   const toks = tokenize(String(raw ?? '').replace(LEAD_Q, ''));
-  return toks.some((t) => t.kind === 'code' || t.kind === 'stack');
+  return toks.some((t) => t.kind === 'code' || t.kind === 'stack' || t.kind === 'tab');
 }
 
 const BASE = Object.freeze({ color: null, b: false, i: false, u: false, o: false, k: false, h: null, w: null, obl: null, tr: null, font: null });
@@ -80,7 +83,11 @@ function applyCode(st, src) {
       for (const p of parts.slice(1)) { if (p === 'b1') next.b = true; else if (p === 'b0') next.b = false; else if (p === 'i1') next.i = true; else if (p === 'i0') next.i = false; }
       break;
     }
-    case 'H': case 'h': { const x = /x$/i.test(v), n = parseFloat(v); next.h = Number.isFinite(n) && n > 0 ? (x ? { rel: n } : { abs: n }) : null; break; }
+    case 'H': case 'h': {   // \H2x scales the height the text is in at that point, as AutoCAD does (\H0.6x;…\H1x; stays at 0.6), not the object's own
+      const x = /x$/i.test(v), n = parseFloat(v);
+      next.h = !(Number.isFinite(n) && n > 0) ? null : !x ? { abs: n } : st.h?.abs ? { abs: st.h.abs * n } : { rel: (st.h?.rel ?? 1) * n };
+      break;
+    }
     case 'W': case 'w': { const n = parseFloat(v); next.w = Number.isFinite(n) && n > 0 ? n : null; break; }
     case 'Q': case 'q': { const n = parseFloat(v); next.obl = Number.isFinite(n) ? n : null; break; }
     case 'T': case 't': { const n = parseFloat(v); next.tr = Number.isFinite(n) && n > 0 ? n : null; break; }
@@ -106,8 +113,9 @@ export function parse(raw) {
     if (t.kind === 'para') { segs.push({ para: true, text: '\n', st }); continue; }
     if (!t.plain) continue;
     const last = segs[segs.length - 1];
+    if (t.kind === 'tab') { segs.push({ text: ' ', st, tab: true }); continue; }
     if (t.kind === 'stack') segs.push({ text: t.plain, st, stack: { num: t.num, den: t.den, sep: t.sep } });
-    else if (last && !last.para && !last.stack && last.st === st) last.text += t.plain;
+    else if (last && !last.para && !last.stack && !last.tab && last.st === st) last.text += t.plain;
     else segs.push({ text: t.plain, st });
   }
   return { segs, plain: segs.map((g) => g.text).join('') };

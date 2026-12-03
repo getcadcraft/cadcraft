@@ -6630,6 +6630,32 @@ section('MTEXT keeps its formatting (0.7 D7.17; mtext.js)');
   ok(p.segs.some((g) => g.stack && g.stack.num === '1' && g.stack.den === '2'), 'the stacked fraction is a segment with its numerator and denominator');
   ok(run('underlined').st.u === true && run(' text').st.u === false, 'underline on and off');
   ok(Mt.parse(c.mt).segs[0].st.h?.rel === 0.5, 'a relative height (\\H0.5x)');
+  {   // AutoCAD: \Hnx scales the height in force there (a site plan's areas table: \H0.62492x; then \H1.00001x; on PALCO stays small)
+    const hs = Mt.parse('{\\H0.9x;A\\H1.143x;\\P\\H0.625x;B\\P\\H1.00001x;C}').segs.filter((g) => /\w/.test(g.text || '')).map((g) => +(g.st.h?.rel ?? 1).toFixed(3));
+    ok(hs.join() === '0.9,0.643,0.643', 'relative heights multiply the height in force, as AutoCAD reads them', hs.join());
+    ok(Mt.parse('\\H5;A\\H2x;B').segs[1].st.h?.abs === 10, 'a relative height after an absolute one is absolute');
+    const tl = G.textLayout({ type: 'text', s: 'A B', mt: 'A\tB', h: 1, x: 0, y: 0, ha: 'left', va: 'top' });
+    const rb = tl.runs?.[0]?.find((r) => r.text === 'B');
+    ok(rb && Math.abs(rb.x - 4) < 1e-9, 'a tab moves the next run to the next stop (4 × the height)', rb && rb.x);
+  }
+  {   // picking and snapping a block reference measure only its parts near the point, with the same result as all its prims
+    const blocks = new Map([['IN', { base: { x: 0, y: 0 }, entities: [{ type: 'arc', cx: 0, cy: 0, r: 1, a0: 0, a1: Math.PI / 2 }, { type: 'line', x1: 5, y1: 5, x2: 9, y2: 5 }] }],
+      ['OUT', { base: { x: 0, y: 0 }, entities: [{ type: 'insert', block: 'IN', x: 0, y: 0, rot: 0.3, sx: 2, sy: 2 }, { type: 'line', x1: 50, y1: 0, x2: 60, y2: 0 }] }]]);
+    const ref = { type: 'insert', block: 'OUT', x: 100, y: 20, rot: 1.1, sx: -1.5, sy: 1.5 };
+    let same = true, snapSame = true;
+    for (let k = 0; k < 200; k++) {
+      const q = { x: 100 + Math.sin(k) * 40, y: 20 + Math.cos(k * 1.3) * 40 };
+      let d0 = Infinity; for (const p of G.prims(ref, blocks)) d0 = Math.min(d0, G.distToPrim(p, q));
+      if (Math.abs(d0 - G.distToEntity(ref, q, blocks)) > 1e-9) same = false;
+      const r = 0.5 + (k % 7), key = (p) => p.kind + Math.round(p.x * 1e6) + ',' + Math.round(p.y * 1e6);
+      const all = G.snapPoints(ref, q, r, new Set(['end', 'mid', 'cen', 'near']), blocks, null).map(key).sort().join();
+      const pts = []; const add = (kind, p) => { if (Math.abs(p.x - q.x) <= r && Math.abs(p.y - q.y) <= r) pts.push({ kind, x: p.x, y: p.y }); };
+      for (const p of G.prims(ref, blocks)) { if (p.k === 'L') { add('end', { x: p.x1, y: p.y1 }); add('end', { x: p.x2, y: p.y2 }); add('mid', { x: (p.x1 + p.x2) / 2, y: (p.y1 + p.y2) / 2 }); } else { add('cen', { x: p.cx, y: p.cy }); add('end', G.primPoint(p, 0)); add('end', G.primPoint(p, 1)); add('mid', G.primPoint(p, 0.5)); } const n = G.primPoint(p, G.primParam(p, q)); if (Math.hypot(n.x - q.x, n.y - q.y) <= r) pts.push({ kind: 'near', x: n.x, y: n.y }); }
+      if (all !== pts.map(key).sort().join()) snapSame = false;
+    }
+    ok(same, 'the distance to a block reference is that of its nearest prim (nested, turned, mirrored, scaled)');
+    ok(snapSame, 'object snaps on a block reference are those of all its prims (arc centres too)');
+  }
   // the layout carries runs; line widths follow them
   const lay = G.textLayout(a);
   ok(lay.runs && lay.runs.length === lay.lines.length && lay.runs[0].map((r) => r.text).join('') === lay.lines[0], 'the layout has the lines as runs (same text)', lay.runs && lay.runs.map((r) => r.map((x) => x.text).join('|')).join(' // '));

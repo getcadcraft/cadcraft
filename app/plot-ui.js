@@ -228,84 +228,89 @@ export function mountPlot(ctx) {
   });
   // DWF6 ePlot (dwf.js): the same plot, its properties in their own dialog (kept with the plot's settings)
   const dwfDlg = ui.plot.ownerDocument.querySelector('[data-dwf]');
-  const dq = (k) => dwfDlg.querySelector(`[data-dwf-${k}]`);
-  const dwfUi = { vdpi: dq('vdpi'), gdpi: dq('gdpi'), cdpi: dq('cdpi'), bdpi: dq('bdpi'), list: dq('fontlist'), geom: dq('geom'), format: dq('format'), bg: dq('bg'), max: dq('max'), layers: dq('layers'), boundary: dq('boundary'), preview: dq('preview'), status: dq('status'), save: dq('save') };
-  dq('vlist').append(...VECTOR_DPI.map((v) => el('option', { value: String(v) })));
-  dq('rlist').append(...RASTER_DPI.map((v) => el('option', { value: String(v) })));
-  const fontRadios = [...dwfDlg.querySelectorAll('[data-dwf-fonts]')];
-  const dpiOf = (input, lo, hi, dflt) => { const v = Math.round(+input.value); return Number.isFinite(v) && v >= lo && v <= hi ? v : dflt; };
-  function dwfShow(o) {
-    dwfUi.vdpi.value = o.vectorDpi; dwfUi.gdpi.value = o.gradientDpi; dwfUi.cdpi.value = o.colorDpi; dwfUi.bdpi.value = o.bwDpi;
-    for (const r of fontRadios) r.checked = r.value === o.fonts;
-    for (const c of dwfUi.list.querySelectorAll('input')) c.checked = (o.fontList || []).some((n) => n.toLowerCase() === c.value.toLowerCase());
-    dwfUi.geom.checked = !!o.textAsGeometry; dwfUi.format.value = o.format; dwfUi.bg.value = o.background;
-    dwfUi.max.value = o.maxBytes > 0 ? +(o.maxBytes / 1048576).toFixed(2) : 0;
-    dwfUi.layers.checked = !!o.layers; dwfUi.boundary.checked = !!o.paperBoundary; dwfUi.preview.checked = !!o.preview;
-    dwfFontsEnabled();
-  }
-  function dwfRead() {
-    const D = DWF_DEFAULTS, mb = +dwfUi.max.value;
-    return {
-      vectorDpi: dpiOf(dwfUi.vdpi, 150, 40000, D.vectorDpi), gradientDpi: dpiOf(dwfUi.gdpi, 50, 2400, D.gradientDpi),
-      colorDpi: dpiOf(dwfUi.cdpi, 200, 2400, D.colorDpi), bwDpi: dpiOf(dwfUi.bdpi, 300, 2400, D.bwDpi),
-      fonts: fontRadios.find((r) => r.checked)?.value || D.fonts,
-      fontList: [...dwfUi.list.querySelectorAll('input:checked')].map((c) => c.value),
-      textAsGeometry: dwfUi.geom.checked, format: dwfUi.format.value, background: dwfUi.bg.value || D.background,
-      maxBytes: Number.isFinite(mb) && mb > 0 ? Math.round(mb * 1048576) : 0,
-      layers: dwfUi.layers.checked, paperBoundary: dwfUi.boundary.checked, preview: dwfUi.preview.checked,
-    };
-  }
-  function dwfFontsEnabled() { const some = fontRadios.find((r) => r.checked)?.value === 'some'; for (const c of dwfUi.list.querySelectorAll('input')) c.disabled = !some; }
-  for (const r of fontRadios) r.addEventListener('change', dwfFontsEnabled);
-  plotUi.dwf.addEventListener('click', async () => {
-    const list = plotState?.list;
-    if (!list) return;
-    const o = { ...DWF_DEFAULTS, ...(plotPrefs.dwf || {}) };
-    let names = [];
-    try { names = await dwfFontNames(list); } catch { names = []; }
-    dwfUi.list.replaceChildren(...(names.length ? names.map((n) => el('label', { class: 'cc-ds-check' }, el('input', { type: 'checkbox', value: n }), ' ' + n)) : [el('span', { class: 'cc-note' }, t('plot.dwf.fonts.empty'))]));
-    dwfShow(o);
-    dwfUi.status.textContent = '';
-    dwfDlg.showModal();
-  });
-  const dwfClose = () => { if (dwfDlg.open) dwfDlg.close(); };
-  dq('close').addEventListener('click', dwfClose);
-  dq('cancel').addEventListener('click', dwfClose);
-  dq('reset').addEventListener('click', () => dwfShow({ ...DWF_DEFAULTS }));
-  const mbText = (n) => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' MB');
-  dwfUi.save.addEventListener('click', async () => {
-    const list0 = plotState?.list;
-    if (!list0 || dwfUi.save.disabled) return;
-    const o = dwfRead();
-    plotPrefs.dwf = o; savePlotPrefs();
-    dwfUi.save.disabled = true; dwfUi.status.textContent = t('plot.making_dwf');
-    try {
-      // gradients are banded at the resolution asked for; everything else is the dialog's own plot
-      const style = findTable(doc, plotUi.style.value) || builtinTable('colour');
-      const list = displayList(doc, plotState.sheet, { style, shareBlocks: true, gradientDpi: o.gradientDpi });
-      const title = (doc.meta.name || 'Drawing1') + (doc.layout ? ' – ' + doc.layout.name : '');
-      const { bytes, report } = await toDwf(list, { ...o, pen: +plotUi.pen.value, title, names: [doc.layout ? doc.layout.name : 'Model'] });
-      const name = plotBase() + '.dwf';
-      giveFile(new Blob([bytes], { type: 'model/vnd.dwf' }), name);
-      print(t('plot.dwf.done', { name, size: mbText(bytes.length), w: fmt(list.w), h: fmt(list.h) }));
-      const emb = report.fonts.filter((f) => f.embedded).map((f) => f.family), named = report.fonts.filter((f) => !f.embedded).map((f) => f.family);
-      if (emb.length) print('  ' + t('plot.dwf.fonts_embedded', { list: emb.join(', ') }));
-      if (named.length) print('  ' + t('plot.dwf.fonts_named', { list: named.join(', ') }));
-      if (report.textsAsGeometry) print('  ' + t('plot.dwf.geometry_done', { n: report.textsAsGeometry }));
-      if (report.missing) print('  ' + t('plot.dwf.missing', { n: report.missing }));
-      if (report.pictures) print('  ' + t('plot.dwf.pictures', { n: report.pictures, dpi: report.pictureDpi, q: Math.round(report.pictureQuality * 100) }));
-      if (report.picturesDropped) print('  ' + t('app.plot.pictures_dropped', { n: report.picturesDropped }));
-      if (report.reduced && !report.over) print('  ' + t('plot.dwf.reduced', { max: mbText(o.maxBytes) }));
-      if (report.over) print('  ' + t('plot.dwf.over', { max: mbText(o.maxBytes) }));
-      dwfUi.status.textContent = '';
-      dwfClose();
-      closePlot();
-    } catch (err) {
-      dwfUi.status.textContent = t('plot.dwf.failed', { why: String(err?.message || err) });
-      print(t('plot.dwf.failed', { why: String(err?.message || err) }));
+  // a page without the dialog (one packed before it): no DWF button, and nothing else changes
+  if (!dwfDlg || !plotUi.dwf) { plotUi.dwf?.remove(); plotUi.dwf = el('button', { type: 'button' }); }
+  else mountDwf();
+  function mountDwf() {
+    const dq = (k) => dwfDlg.querySelector(`[data-dwf-${k}]`);
+    const dwfUi = { vdpi: dq('vdpi'), gdpi: dq('gdpi'), cdpi: dq('cdpi'), bdpi: dq('bdpi'), list: dq('fontlist'), geom: dq('geom'), format: dq('format'), bg: dq('bg'), max: dq('max'), layers: dq('layers'), boundary: dq('boundary'), preview: dq('preview'), status: dq('status'), save: dq('save') };
+    dq('vlist').append(...VECTOR_DPI.map((v) => el('option', { value: String(v) })));
+    dq('rlist').append(...RASTER_DPI.map((v) => el('option', { value: String(v) })));
+    const fontRadios = [...dwfDlg.querySelectorAll('[data-dwf-fonts]')];
+    const dpiOf = (input, lo, hi, dflt) => { const v = Math.round(+input.value); return Number.isFinite(v) && v >= lo && v <= hi ? v : dflt; };
+    function dwfShow(o) {
+      dwfUi.vdpi.value = o.vectorDpi; dwfUi.gdpi.value = o.gradientDpi; dwfUi.cdpi.value = o.colorDpi; dwfUi.bdpi.value = o.bwDpi;
+      for (const r of fontRadios) r.checked = r.value === o.fonts;
+      for (const c of dwfUi.list.querySelectorAll('input')) c.checked = (o.fontList || []).some((n) => n.toLowerCase() === c.value.toLowerCase());
+      dwfUi.geom.checked = !!o.textAsGeometry; dwfUi.format.value = o.format; dwfUi.bg.value = o.background;
+      dwfUi.max.value = o.maxBytes > 0 ? +(o.maxBytes / 1048576).toFixed(2) : 0;
+      dwfUi.layers.checked = !!o.layers; dwfUi.boundary.checked = !!o.paperBoundary; dwfUi.preview.checked = !!o.preview;
+      dwfFontsEnabled();
     }
-    dwfUi.save.disabled = false;
-  });
+    function dwfRead() {
+      const D = DWF_DEFAULTS, mb = +dwfUi.max.value;
+      return {
+        vectorDpi: dpiOf(dwfUi.vdpi, 150, 40000, D.vectorDpi), gradientDpi: dpiOf(dwfUi.gdpi, 50, 2400, D.gradientDpi),
+        colorDpi: dpiOf(dwfUi.cdpi, 200, 2400, D.colorDpi), bwDpi: dpiOf(dwfUi.bdpi, 300, 2400, D.bwDpi),
+        fonts: fontRadios.find((r) => r.checked)?.value || D.fonts,
+        fontList: [...dwfUi.list.querySelectorAll('input:checked')].map((c) => c.value),
+        textAsGeometry: dwfUi.geom.checked, format: dwfUi.format.value, background: dwfUi.bg.value || D.background,
+        maxBytes: Number.isFinite(mb) && mb > 0 ? Math.round(mb * 1048576) : 0,
+        layers: dwfUi.layers.checked, paperBoundary: dwfUi.boundary.checked, preview: dwfUi.preview.checked,
+      };
+    }
+    function dwfFontsEnabled() { const some = fontRadios.find((r) => r.checked)?.value === 'some'; for (const c of dwfUi.list.querySelectorAll('input')) c.disabled = !some; }
+    for (const r of fontRadios) r.addEventListener('change', dwfFontsEnabled);
+    plotUi.dwf.addEventListener('click', async () => {
+      const list = plotState?.list;
+      if (!list) return;
+      const o = { ...DWF_DEFAULTS, ...(plotPrefs.dwf || {}) };
+      let names = [];
+      try { names = await dwfFontNames(list); } catch { names = []; }
+      dwfUi.list.replaceChildren(...(names.length ? names.map((n) => el('label', { class: 'cc-ds-check' }, el('input', { type: 'checkbox', value: n }), ' ' + n)) : [el('span', { class: 'cc-note' }, t('plot.dwf.fonts.empty'))]));
+      dwfShow(o);
+      dwfUi.status.textContent = '';
+      dwfDlg.showModal();
+    });
+    const dwfClose = () => { if (dwfDlg.open) dwfDlg.close(); };
+    dq('close').addEventListener('click', dwfClose);
+    dq('cancel').addEventListener('click', dwfClose);
+    dq('reset').addEventListener('click', () => dwfShow({ ...DWF_DEFAULTS }));
+    const mbText = (n) => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' MB');
+    dwfUi.save.addEventListener('click', async () => {
+      const list0 = plotState?.list;
+      if (!list0 || dwfUi.save.disabled) return;
+      const o = dwfRead();
+      plotPrefs.dwf = o; savePlotPrefs();
+      dwfUi.save.disabled = true; dwfUi.status.textContent = t('plot.making_dwf');
+      try {
+        // gradients are banded at the resolution asked for; everything else is the dialog's own plot
+        const style = findTable(doc, plotUi.style.value) || builtinTable('colour');
+        const list = displayList(doc, plotState.sheet, { style, shareBlocks: true, gradientDpi: o.gradientDpi });
+        const title = (doc.meta.name || 'Drawing1') + (doc.layout ? ' – ' + doc.layout.name : '');
+        const { bytes, report } = await toDwf(list, { ...o, pen: +plotUi.pen.value, title, names: [doc.layout ? doc.layout.name : 'Model'] });
+        const name = plotBase() + '.dwf';
+        giveFile(new Blob([bytes], { type: 'model/vnd.dwf' }), name);
+        print(t('plot.dwf.done', { name, size: mbText(bytes.length), w: fmt(list.w), h: fmt(list.h) }));
+        const emb = report.fonts.filter((f) => f.embedded).map((f) => f.family), named = report.fonts.filter((f) => !f.embedded).map((f) => f.family);
+        if (emb.length) print('  ' + t('plot.dwf.fonts_embedded', { list: emb.join(', ') }));
+        if (named.length) print('  ' + t('plot.dwf.fonts_named', { list: named.join(', ') }));
+        if (report.textsAsGeometry) print('  ' + t('plot.dwf.geometry_done', { n: report.textsAsGeometry }));
+        if (report.missing) print('  ' + t('plot.dwf.missing', { n: report.missing }));
+        if (report.pictures) print('  ' + t('plot.dwf.pictures', { n: report.pictures, dpi: report.pictureDpi, q: Math.round(report.pictureQuality * 100) }));
+        if (report.picturesDropped) print('  ' + t('app.plot.pictures_dropped', { n: report.picturesDropped }));
+        if (report.reduced && !report.over) print('  ' + t('plot.dwf.reduced', { max: mbText(o.maxBytes) }));
+        if (report.over) print('  ' + t('plot.dwf.over', { max: mbText(o.maxBytes) }));
+        dwfUi.status.textContent = '';
+        dwfClose();
+        closePlot();
+      } catch (err) {
+        dwfUi.status.textContent = t('plot.dwf.failed', { why: String(err?.message || err) });
+        print(t('plot.dwf.failed', { why: String(err?.message || err) }));
+      }
+      dwfUi.save.disabled = false;
+    });
+  }
   // Printing (0.7 D7.20). Studio: the system's printers through the shell (paper, copies); the browser: the PDF in a hidden
   // frame and the browser's own Print dialog. Studio on a computer only: tablets have no `printers`.
   const printers = (window.cadcraftDesktop && Number(window.cadcraftDesktop.version) >= 1 && window.cadcraftDesktop.printers) || null;   // Studio on a computer
