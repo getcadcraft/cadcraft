@@ -12,7 +12,8 @@ import { t } from './i18n.js';
 import { findTable, styleNameFor, BUILTIN as PLOT_BUILTIN, builtinTable } from './plotstyle.js';
 import { DRAWING_FONT } from './view.js';
 import { pdfNotes } from './plotreport.js';   // ORS3.3 / ORS2.12
-import { mountPlotSetups } from './pagesetup-ui.js';   // ORS3.1: page setups in this dialog
+import { mountPlotSetups } from './pagesetup-ui.js';
+import { toDwf, dwfFontNames, DWF_DEFAULTS, VECTOR_DPI, RASTER_DPI } from './dwf.js';   // DWF6 ePlot   // ORS3.1: page setups in this dialog
 
 export function mountPlot(ctx) {
   const { ui, doc, host, engine, print, focusCommandLine, downloadBlob } = ctx;
@@ -25,7 +26,7 @@ export function mountPlot(ctx) {
     pen: ui.plot.querySelector('[data-plot-pen]'), dpi: ui.plot.querySelector('[data-plot-dpi]'), info: ui.plot.querySelector('[data-plot-info]'), canvas: ui.plot.querySelector('[data-plot-canvas]'),
     status: ui.plot.querySelector('[data-plot-status]'), save: ui.plot.querySelector('[data-plot-save]'), open: ui.plot.querySelector('[data-plot-open]'),
     close: ui.plot.querySelector('[data-plot-close]'),
-    png: ui.plot.querySelector('[data-plot-png]'), svg: ui.plot.querySelector('[data-plot-svg]'), print: ui.plot.querySelector('[data-plot-print]'),
+    png: ui.plot.querySelector('[data-plot-png]'), svg: ui.plot.querySelector('[data-plot-svg]'), dwf: ui.plot.querySelector('[data-plot-dwf]'), print: ui.plot.querySelector('[data-plot-print]'),
     printBox: ui.plot.querySelector('[data-plot-printbox]'), printer: ui.plot.querySelector('[data-plot-printer]'),
     printPaper: ui.plot.querySelector('[data-plot-printpaper]'), copies: ui.plot.querySelector('[data-plot-copies]'),
   };
@@ -154,14 +155,14 @@ export function mountPlot(ctx) {
     const { sheet, info } = currentSheet();
     const style = findTable(doc, plotUi.style.value);
     plotUi.info.textContent = [info, style ? '' : t('plotstyle.plot.missing', { name: plotUi.style.value })].filter(Boolean).join(' ');
-    plotUi.save.disabled = plotUi.open.disabled = plotUi.png.disabled = plotUi.svg.disabled = plotUi.print.disabled = !sheet;
+    plotUi.save.disabled = plotUi.open.disabled = plotUi.png.disabled = plotUi.svg.disabled = plotUi.dwf.disabled = plotUi.print.disabled = !sheet;
     const cv = plotUi.canvas, box = cv.parentElement.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
     cv.width = Math.round(box.width * dpr); cv.height = Math.round(box.height * dpr);
     const ctx = cv.getContext('2d');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cv.width, cv.height);
     if (!sheet) { plotState.list = null; return; }
-    if (pdfPending(doc)) { plotUi.save.disabled = plotUi.open.disabled = plotUi.png.disabled = plotUi.svg.disabled = plotUi.print.disabled = true; readPdfUnderlays(doc).then(() => updatePlot()); return; }   // 0.7 D7.24: the underlays' pages first
+    if (pdfPending(doc)) { plotUi.save.disabled = plotUi.open.disabled = plotUi.png.disabled = plotUi.svg.disabled = plotUi.dwf.disabled = plotUi.print.disabled = true; readPdfUnderlays(doc).then(() => updatePlot()); return; }   // 0.7 D7.24: the underlays' pages first
     const list = displayList(doc, sheet, { style: style || builtinTable('colour'), shareBlocks: true });   // ORS2.12: repeated blocks written once in the PDF
     plotState.list = list; plotState.sheet = sheet;
     const pad = 12 * dpr, k = Math.min((cv.width - 2 * pad) / list.w, (cv.height - 2 * pad) / list.h);
@@ -224,6 +225,86 @@ export function mountPlot(ctx) {
     print(t('plot.svg.done', { name: plotBase() + '.svg', bytes: r.text.length.toLocaleString('en-US') }));
     if (r.report.pictures) print('  ' + t('plot.pictures.left_out', { n: r.report.pictures }));
     closePlot();
+  });
+  // DWF6 ePlot (dwf.js): the same plot, its properties in their own dialog (kept with the plot's settings)
+  const dwfDlg = ui.plot.ownerDocument.querySelector('[data-dwf]');
+  const dq = (k) => dwfDlg.querySelector(`[data-dwf-${k}]`);
+  const dwfUi = { vdpi: dq('vdpi'), gdpi: dq('gdpi'), cdpi: dq('cdpi'), bdpi: dq('bdpi'), list: dq('fontlist'), geom: dq('geom'), format: dq('format'), bg: dq('bg'), max: dq('max'), layers: dq('layers'), boundary: dq('boundary'), preview: dq('preview'), status: dq('status'), save: dq('save') };
+  dq('vlist').append(...VECTOR_DPI.map((v) => el('option', { value: String(v) })));
+  dq('rlist').append(...RASTER_DPI.map((v) => el('option', { value: String(v) })));
+  const fontRadios = [...dwfDlg.querySelectorAll('[data-dwf-fonts]')];
+  const dpiOf = (input, lo, hi, dflt) => { const v = Math.round(+input.value); return Number.isFinite(v) && v >= lo && v <= hi ? v : dflt; };
+  function dwfShow(o) {
+    dwfUi.vdpi.value = o.vectorDpi; dwfUi.gdpi.value = o.gradientDpi; dwfUi.cdpi.value = o.colorDpi; dwfUi.bdpi.value = o.bwDpi;
+    for (const r of fontRadios) r.checked = r.value === o.fonts;
+    for (const c of dwfUi.list.querySelectorAll('input')) c.checked = (o.fontList || []).some((n) => n.toLowerCase() === c.value.toLowerCase());
+    dwfUi.geom.checked = !!o.textAsGeometry; dwfUi.format.value = o.format; dwfUi.bg.value = o.background;
+    dwfUi.max.value = o.maxBytes > 0 ? +(o.maxBytes / 1048576).toFixed(2) : 0;
+    dwfUi.layers.checked = !!o.layers; dwfUi.boundary.checked = !!o.paperBoundary; dwfUi.preview.checked = !!o.preview;
+    dwfFontsEnabled();
+  }
+  function dwfRead() {
+    const D = DWF_DEFAULTS, mb = +dwfUi.max.value;
+    return {
+      vectorDpi: dpiOf(dwfUi.vdpi, 150, 40000, D.vectorDpi), gradientDpi: dpiOf(dwfUi.gdpi, 50, 2400, D.gradientDpi),
+      colorDpi: dpiOf(dwfUi.cdpi, 200, 2400, D.colorDpi), bwDpi: dpiOf(dwfUi.bdpi, 300, 2400, D.bwDpi),
+      fonts: fontRadios.find((r) => r.checked)?.value || D.fonts,
+      fontList: [...dwfUi.list.querySelectorAll('input:checked')].map((c) => c.value),
+      textAsGeometry: dwfUi.geom.checked, format: dwfUi.format.value, background: dwfUi.bg.value || D.background,
+      maxBytes: Number.isFinite(mb) && mb > 0 ? Math.round(mb * 1048576) : 0,
+      layers: dwfUi.layers.checked, paperBoundary: dwfUi.boundary.checked, preview: dwfUi.preview.checked,
+    };
+  }
+  function dwfFontsEnabled() { const some = fontRadios.find((r) => r.checked)?.value === 'some'; for (const c of dwfUi.list.querySelectorAll('input')) c.disabled = !some; }
+  for (const r of fontRadios) r.addEventListener('change', dwfFontsEnabled);
+  plotUi.dwf.addEventListener('click', async () => {
+    const list = plotState?.list;
+    if (!list) return;
+    const o = { ...DWF_DEFAULTS, ...(plotPrefs.dwf || {}) };
+    let names = [];
+    try { names = await dwfFontNames(list); } catch { names = []; }
+    dwfUi.list.replaceChildren(...(names.length ? names.map((n) => el('label', { class: 'cc-ds-check' }, el('input', { type: 'checkbox', value: n }), ' ' + n)) : [el('span', { class: 'cc-note' }, t('plot.dwf.fonts.empty'))]));
+    dwfShow(o);
+    dwfUi.status.textContent = '';
+    dwfDlg.showModal();
+  });
+  const dwfClose = () => { if (dwfDlg.open) dwfDlg.close(); };
+  dq('close').addEventListener('click', dwfClose);
+  dq('cancel').addEventListener('click', dwfClose);
+  dq('reset').addEventListener('click', () => dwfShow({ ...DWF_DEFAULTS }));
+  const mbText = (n) => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' MB');
+  dwfUi.save.addEventListener('click', async () => {
+    const list0 = plotState?.list;
+    if (!list0 || dwfUi.save.disabled) return;
+    const o = dwfRead();
+    plotPrefs.dwf = o; savePlotPrefs();
+    dwfUi.save.disabled = true; dwfUi.status.textContent = t('plot.making_dwf');
+    try {
+      // gradients are banded at the resolution asked for; everything else is the dialog's own plot
+      const style = findTable(doc, plotUi.style.value) || builtinTable('colour');
+      const list = displayList(doc, plotState.sheet, { style, shareBlocks: true, gradientDpi: o.gradientDpi });
+      const title = (doc.meta.name || 'Drawing1') + (doc.layout ? ' – ' + doc.layout.name : '');
+      const { bytes, report } = await toDwf(list, { ...o, pen: +plotUi.pen.value, title, names: [doc.layout ? doc.layout.name : 'Model'] });
+      const name = plotBase() + '.dwf';
+      giveFile(new Blob([bytes], { type: 'model/vnd.dwf' }), name);
+      print(t('plot.dwf.done', { name, size: mbText(bytes.length), w: fmt(list.w), h: fmt(list.h) }));
+      const emb = report.fonts.filter((f) => f.embedded).map((f) => f.family), named = report.fonts.filter((f) => !f.embedded).map((f) => f.family);
+      if (emb.length) print('  ' + t('plot.dwf.fonts_embedded', { list: emb.join(', ') }));
+      if (named.length) print('  ' + t('plot.dwf.fonts_named', { list: named.join(', ') }));
+      if (report.textsAsGeometry) print('  ' + t('plot.dwf.geometry_done', { n: report.textsAsGeometry }));
+      if (report.missing) print('  ' + t('plot.dwf.missing', { n: report.missing }));
+      if (report.pictures) print('  ' + t('plot.dwf.pictures', { n: report.pictures, dpi: report.pictureDpi, q: Math.round(report.pictureQuality * 100) }));
+      if (report.picturesDropped) print('  ' + t('app.plot.pictures_dropped', { n: report.picturesDropped }));
+      if (report.reduced && !report.over) print('  ' + t('plot.dwf.reduced', { max: mbText(o.maxBytes) }));
+      if (report.over) print('  ' + t('plot.dwf.over', { max: mbText(o.maxBytes) }));
+      dwfUi.status.textContent = '';
+      dwfClose();
+      closePlot();
+    } catch (err) {
+      dwfUi.status.textContent = t('plot.dwf.failed', { why: String(err?.message || err) });
+      print(t('plot.dwf.failed', { why: String(err?.message || err) }));
+    }
+    dwfUi.save.disabled = false;
   });
   // Printing (0.7 D7.20). Studio: the system's printers through the shell (paper, copies); the browser: the PDF in a hidden
   // frame and the browser's own Print dialog. Studio on a computer only: tablets have no `printers`.

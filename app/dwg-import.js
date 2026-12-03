@@ -276,10 +276,12 @@ function* importSteps(db, { versionTag = '' } = {}) {
     const firstVp = sheetViewport(list);   // the sheet's own viewport (D7.18); a real viewport is never taken for it
     list = list.filter((e) => e !== firstVp);
     const mn = l.limits?.min || { x: 0, y: 0 }, mx = l.limits?.max || { x: 0, y: 0 };
-    let paper = { unit: inches ? 'in' : 'mm', x0: mn.x, y0: mn.y, w: mx.x - mn.x, h: mx.y - mn.y };
+    // the layout's own plot settings say what its paper space is measured in (0 inches, 1 mm); MEASUREMENT only when they don't
+    const pu = l.paper?.units, inch = pu === 0 ? true : pu === 1 ? false : inches;
+    let paper = { unit: inch ? 'in' : 'mm', x0: mn.x, y0: mn.y, w: mx.x - mn.x, h: mx.y - mn.y };
     const own = firstVp?.cc;
     if (own && own.w > 0 && own.h > 0) paper = { unit: own.unit, x0: own.x0, y0: own.y0, w: own.w, h: own.h };
-    else if (!(paper.w > 0 && paper.h > 0)) paper = firstVp ? { ...paper, x0: firstVp.x - firstVp.w / 2, y0: firstVp.y - firstVp.h / 2, w: firstVp.w, h: firstVp.h } : { ...paper, x0: 0, y0: 0, w: inches ? 11 : 297, h: inches ? 8.5 : 210 };
+    else if (!(paper.w > 0 && paper.h > 0)) paper = firstVp ? { ...paper, x0: firstVp.x - firstVp.w / 2, y0: firstVp.y - firstVp.h / 2, w: firstVp.w, h: firstVp.h } : { ...paper, x0: 0, y0: 0, w: inch ? 11 : 297, h: inch ? 8.5 : 210 };
     const std = matchPaper(paper.w, paper.h, paper.unit);
     if (own?.key && std?.key === own.key) paper.key = own.key;
     else if (std) paper.key = std.key;
