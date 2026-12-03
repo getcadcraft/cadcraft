@@ -66,7 +66,7 @@ export function hasFormatting(raw) {
   return toks.some((t) => t.kind === 'code' || t.kind === 'stack' || t.kind === 'tab');
 }
 
-const BASE = Object.freeze({ color: null, b: false, i: false, u: false, o: false, k: false, h: null, w: null, obl: null, tr: null, font: null });
+const BASE = Object.freeze({ color: null, b: false, i: false, u: false, o: false, k: false, h: null, w: null, obl: null, tr: null, font: null, pi: 0, pl: 0 });
 function applyCode(st, src) {
   const k = src[1], v = src.slice(2, -1);
   const next = { ...st };
@@ -86,6 +86,13 @@ function applyCode(st, src) {
     case 'H': case 'h': {   // \H2x scales the height the text is in at that point, as AutoCAD does (\H0.6x;…\H1x; stays at 0.6), not the object's own
       const x = /x$/i.test(v), n = parseFloat(v);
       next.h = !(Number.isFinite(n) && n > 0) ? null : !x ? { abs: n } : st.h?.abs ? { abs: st.h.abs * n } : { rel: (st.h?.rel ?? 1) * n };
+      break;
+    }
+    case 'p': {   // paragraph: \pi<first-line indent>,l<left indent>[,r…,t…,q…]; \pxi… is the same (drawing units, as AutoCAD lays them out)
+      for (const part of v.replace(/^x/, '').split(',')) {
+        const m = /^([il])(-?[\d.]+)$/.exec(part);
+        if (m) next[m[1] === 'i' ? 'pi' : 'pl'] = parseFloat(m[2]) || 0;
+      }
       break;
     }
     case 'W': case 'w': { const n = parseFloat(v); next.w = Number.isFinite(n) && n > 0 ? n : null; break; }

@@ -26,7 +26,7 @@ import { limitsOf } from './limits.js';
 import { normalizeBg, adaptPalette } from './bgpalette.js';   // PLAN2D.7: the model background colour
 import { gridOf, MIN_PX } from './gridspec.js';   // 0.10.1: the drawing's own grid spacing and major interval   // 0.8 D8.2: the grid stays inside the drawing limits
 import {
-  entityBounds, entityBoundsSteps, validBounds, emptyBounds, growPt, distToEntity, inWindow, snapPoints, prims, primsNear,
+  entityBounds, entityBoundsSteps, validBounds, emptyBounds, growPt, distToEntity, inWindow, snapPoints, prims, primsNear, nonzeroLoops,
   textLayout, ellipsePoints, intersect, grips as entityGrips, viewportCorners, viewportMatrix, dimParts, FONT_EM, TAU,
   UNBOUNDED, clipInfinite,
 } from './geom.js';
@@ -890,14 +890,14 @@ export class View {
         at(0, fb);
         if (!solid) touch(fb, true);   // its outline is linework too
         const f = fillFor(color, solid, o);
-        for (const l of loops) { ring(f.path, l); f.path.closePath(); }
+        for (const l of (o?.nz ? loops : nonzeroLoops(loops))) { ring(f.path, l); f.path.closePath(); }   // every fill non-zero (geom.js nonzeroLoops): objects that overlap add up
         if (!solid) { const p = pathFor(color, -3, o, loops.reduce((n, l) => n + (l.length >> 1), 0)); for (const l of loops) ring(p, l); }   // patterned: tone plus outline
       },
       gradient(g, o) {   // ORS.7 (hatch-gradient.js): a fill batch of its own, in the objects' order
         const gb = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         for (const l of g.loops) { const b = boxOfPts(l); gb.x0 = Math.min(gb.x0, b.x0); gb.y0 = Math.min(gb.y0, b.y0); gb.x1 = Math.max(gb.x1, b.x1); gb.y1 = Math.max(gb.y1, b.y1); }
         at(0, gb);
-        const path = new Path2D(); for (const l of g.loops) { ring(path, l); path.closePath(); }
+        const path = new Path2D(); for (const l of nonzeroLoops(g.loops)) { ring(path, l); path.closePath(); }
         fills.set('grad#' + fills.size, { path, grad: shiftFill(g, origin.x, origin.y), alpha: alphaOf(o) }); lastFill = null;
       },
       text(color, e, o) { const r = Math.max(1, String(e.s ?? '').length) * (e.h || 1) * 1.2 + (e.ww || 0); at(3, { x0: e.x - r, y0: e.y - r, x1: e.x + r, y1: e.y + r }); texts.push({ e, color, alpha: alphaOf(o) }); },
@@ -1088,7 +1088,7 @@ export class View {
       if (f.grad) { paintGradient(ctx, f.path, f.grad, f.alpha ?? 1); continue; }   // ORS.7
       ctx.fillStyle = f.wipe ? this.colors.bg : this.ink(f.color);
       ctx.globalAlpha = (f.wipe ? 1 : f.solid ? 0.85 : 0.18) * (f.alpha ?? 1);
-      ctx.fill(f.path, f.nz ? 'nonzero' : 'evenodd');
+      ctx.fill(f.path, 'nonzero');
     }
     ctx.globalAlpha = 1;
     for (const p of cache.paths) {

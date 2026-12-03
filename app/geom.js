@@ -295,7 +295,7 @@ export function textLayout(e0) {
   }
   const rtl = lineDirs(lines, paras);   // ORS.17: null when the text has nothing right-to-left (bidi-text.js)
   const runs = rich ? bidiRuns(richRuns(lines, e, rich), rtl, e) : null;
-  const widths = runs ? runs.map((rs) => rs.reduce((a, r) => a + r.w, 0)) : lines.map((l) => textWidth(l, e));
+  const widths = runs ? runs.map((rs) => rs.reduce((a, r) => Math.max(a, r.x + r.w), 0)) : lines.map((l) => textWidth(l, e));   // to the end of the last run (a paragraph indent counts)
   const w = Math.max(...widths, e.h * 0.4);
   const ls = LINE_SPACING * (e.ls || 1);
   // 0.9.1 (Imtaar): a line is as tall as its tallest run (\H), as in AutoCAD, so a line of bigger text no longer runs into the
@@ -314,6 +314,12 @@ export function textLayout(e0) {
 /** A tab moves the next run to the next stop at a multiple of 4 × the text's own height, AutoCAD's default stops (a table typed with
  *  tabs: its columns line up; a tab was one blank before). Custom stops (\pxt…) are not read yet. */
 const tabStop = (x, h) => { const step = 4 * h; return step > 0 ? (Math.floor(x / step + 1e-9) + 1) * step : x; };
+/** Where a line that starts at plain index i begins: its paragraph's left indent, plus the first-line indent on a paragraph's first line (\pi, \pl; drawing units). */
+function indentAt(s, own, rich, i) {
+  const p0 = i > 0 ? s.lastIndexOf('\n', i - 1) + 1 : 0, st = rich.segs[own[p0]]?.st;
+  if (!st || (!st.pi && !st.pl)) return 0;
+  return Math.max(0, (st.pl || 0) + (i === p0 || /^\s*$/.test(s.slice(p0, i)) ? st.pi || 0 : 0));
+}
 /** A stacked fraction is set at this fraction of the text height, as the other programs set it by default. */
 export const STACK_SCALE = 0.7;
 /**
@@ -330,7 +336,7 @@ function richRuns(lines, e, rich) {
     const i0 = line ? Math.max(pos, s.indexOf(line, pos)) : pos;
     if (line) pos = i0 + line.length;
     const rs = [];
-    let x = 0;
+    let x = indentAt(s, own, rich, i0);   // a paragraph's indent (\pi first line, \pl the others)
     for (let k = 0; k < line.length;) {
       const gi = own[i0 + k], g = rich.segs[gi];
       let n = 1;
@@ -342,7 +348,11 @@ function richRuns(lines, e, rich) {
       else if (g?.stack && n === g.text.length) {
         const sw = STACK_SCALE * hf * Math.max(advance(g.stack.num), advance(g.stack.den)) / 1000 * em;
         r = { text, st: g.st, x, w: sw, hf, stack: { num: g.stack.num, den: g.stack.den, sep: g.stack.sep } };
-      } else r = { text, st: g?.st, x, w: advanceIn(g?.st?.font || e.font, text) / 1000 * em * hf * wfac, hf };
+      } else {
+        const adv = advanceIn(g?.st?.font || e.font, text) / 1000 * em * hf * wfac, tr = g?.st?.tr;
+        r = { text, st: g?.st, x, w: adv, hf };
+        if (tr && tr > 0 && tr !== 1 && n > 1) r.trk = tr;   // \T tracking: AutoCAD keeps the run's length and sets the letters apart, narrower (mtext-draw.js)
+      }
       rs.push(r); x += r.w; k += n;
     }
     return rs;
@@ -353,9 +363,9 @@ function richRuns(lines, e, rich) {
 function richMeasure(e, rich) {
   const own = [];
   rich.segs.forEach((g, gi) => { for (let k = 0; k < g.text.length; k++) own.push(gi); });
-  const em = e.h * FONT_EM * (e.wf || 1);
+  const em = e.h * FONT_EM * (e.wf || 1), s = String(e.s);
   return (str, off) => {
-    let w = 0;
+    let w = indentAt(s, own, rich, off);
     for (let k = 0; k < str.length;) {
       const gi = own[off + k], g = rich.segs[gi];
       let n = 1;
@@ -2145,4 +2155,52 @@ export function explodeEntity(e, blocks) {
     });
   }
   return null;
+}
+
+const loopArea2 = (l) => { let a = 0; for (let i = 0, n = l.length; i < n; i += 2) { const j = (i + 2) % n; a += l[i] * l[j + 1] - l[j] * l[i + 1]; } return a; };
+function loopInside(l, x, y) {
+  let c = false;
+  for (let i = 0, j = l.length - 2; i < l.length; j = i, i += 2) if ((l[i + 1] > y) !== (l[j + 1] > y) && x < (l[j] - l[i]) * (y - l[i + 1]) / (l[j + 1] - l[i + 1]) + l[i]) c = !c;
+  return c;
+}
+/**
+ * Loops turned so that the viewer's non-zero fill gives what the plot means (even-odd, as the PDF's f* and the screen draw it):
+ * a loop inside an even number of others counter-clockwise, inside an odd number clockwise.
+ */
+/**
+ * A fill's loops (flat x,y arrays) turned so that the non-zero rule fills what the even-odd rule fills for this one object:
+ * outer loops counter-clockwise, a loop inside one other clockwise, and so on by depth. Fills of several objects can then share
+ * one path filled non-zero: where two objects overlap the area stays filled (even-odd cancelled it: SOLIDs that overlap to make
+ * one arrow showed holes and seams), while each hatch keeps its own holes.
+ */
+export function nonzeroLoops(loops) {
+  const ls = loops.filter((l) => l.length >= 6);
+  if (ls.length < 2) return ls.map((l) => (loopArea2(l) < 0 ? reverseLoop(l) : l));
+  const box = ls.map((l) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < l.length; i += 2) { a = Math.min(a, l[i]); b = Math.min(b, l[i + 1]); c = Math.max(c, l[i]); d = Math.max(d, l[i + 1]); } return [a, b, c, d]; });
+  return ls.map((l, i) => {
+    const x = l[0], y = l[1];
+    let depth = 0;
+    for (let j = 0; j < ls.length; j++) if (j !== i && x >= box[j][0] && x <= box[j][2] && y >= box[j][1] && y <= box[j][3] && loopInside(ls[j], x, y)) depth++;
+    const ccw = loopArea2(l) > 0;
+    return ccw === (depth % 2 === 0) ? l : reverseLoop(l);
+  });
+}
+function reverseLoop(l) { const r = new Array(l.length); for (let i = 0, n = l.length; i < n; i += 2) { r[n - 2 - i] = l[i]; r[n - 1 - i] = l[i + 1]; } return r; }
+
+/**
+ * The outline of a SOLID / TRACE from its four corners as the file lists them ([x, y] each; the 4th may be missing). The
+ * format draws them 1, 2, 4, 3; some files hold them in outline order (1, 2, 3, 4) instead, and AutoCAD shows those as the
+ * quadrilateral too: a site plan's escape-route dashes and arrows (945 of 1,816 solids) came out as bow ties. So the order
+ * that does not cross itself is taken, 1, 2, 4, 3 when both don't.
+ */
+export function solidOutline(p) {
+  const [a, b, c, d] = p;
+  if (!d || (c && d[0] === c[0] && d[1] === c[1])) return [a, b, c || d].filter(Boolean);
+  const std = [a, b, d, c];
+  const crosses = (q) => segX(q[0], q[1], q[2], q[3]) || segX(q[1], q[2], q[3], q[0]);
+  return crosses(std) && !crosses([a, b, c, d]) ? [a, b, c, d] : std;
+}
+function segX(p, q, r, s) {
+  const o = (u, v, w) => Math.sign((v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]));
+  return o(p, q, r) * o(p, q, s) < 0 && o(r, s, p) * o(r, s, q) < 0;
 }

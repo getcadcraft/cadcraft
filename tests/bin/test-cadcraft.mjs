@@ -6656,6 +6656,19 @@ section('MTEXT keeps its formatting (0.7 D7.17; mtext.js)');
     ok(same, 'the distance to a block reference is that of its nearest prim (nested, turned, mirrored, scaled)');
     ok(snapSame, 'object snaps on a block reference are those of all its prims (arc centres too)');
   }
+  {   // SOLID corners: 1, 2, 4, 3 as the format says; a file that lists them in outline order keeps its quadrilateral (no bow tie)
+    const sq = [[0, 0], [1, 0], [0, 1], [1, 1]], ring = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    ok(JSON.stringify(G.solidOutline(sq)) === JSON.stringify([[0, 0], [1, 0], [1, 1], [0, 1]]), 'a SOLID runs 1, 2, 4, 3');
+    ok(JSON.stringify(G.solidOutline(ring)) === JSON.stringify(ring), 'corners already in outline order stay in that order');
+    ok(G.solidOutline([[0, 0], [1, 0], [0, 1], [0, 1]]).length === 3, 'a SOLID with its 3rd and 4th corners the same is a triangle');
+    // fills that share one path filled non-zero: an outer loop counter-clockwise, its hole clockwise
+    const area = (l) => { let a = 0; for (let i = 0; i < l.length; i += 2) { const j = (i + 2) % l.length; a += l[i] * l[j + 1] - l[j] * l[i + 1]; } return a; };
+    const [out, hole] = G.nonzeroLoops([[0, 0, 0, 10, 10, 10, 10, 0], [2, 2, 8, 2, 8, 8, 2, 8]]);
+    ok(area(out) > 0 && area(hole) < 0, 'nonzeroLoops: outer loop counter-clockwise, the hole inside it clockwise');
+    // \pi: a paragraph's first-line indent, in drawing units
+    const ind = G.textLayout({ type: 'text', s: 'AB', mt: '\\pi5;AB', h: 1, x: 0, y: 0, ha: 'left', va: 'top' });
+    ok(ind.runs && Math.abs(ind.runs[0][0].x - 5) < 1e-9, 'a paragraph indent (\\pi5) moves its first line 5 units right', ind.runs && ind.runs[0][0].x);
+  }
   // the layout carries runs; line widths follow them
   const lay = G.textLayout(a);
   ok(lay.runs && lay.runs.length === lay.lines.length && lay.runs[0].map((r) => r.text).join('') === lay.lines[0], 'the layout has the lines as runs (same text)', lay.runs && lay.runs.map((r) => r.map((x) => x.text).join('|')).join(' // '));

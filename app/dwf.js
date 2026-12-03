@@ -24,7 +24,7 @@
  * never more than the picture's own pixels); if it still does not fit, the file is kept at that quality and the report says so.
  */
 import { flatList, plotFont, toPngBlob } from './plot.js';
-import { textLayout, FONT_EM, STACK_SCALE } from './geom.js';
+import { textLayout, FONT_EM, STACK_SCALE, nonzeroLoops } from './geom.js';
 import { subsetTtf, missingGlyphs } from './pdf-font.js';
 import { loadStyleFont, wantOf } from './pdf-textfont.js';
 import { SUBST, advance as helvAdvance } from './font.js';
@@ -187,29 +187,6 @@ class W2d {
   bytes() { return this.b.slice(0, this.n); }
 }
 
-const area2 = (l) => { let a = 0; for (let i = 0, n = l.length; i < n; i += 2) { const j = (i + 2) % n; a += l[i] * l[j + 1] - l[j] * l[i + 1]; } return a; };
-function inside(l, x, y) {
-  let c = false;
-  for (let i = 0, j = l.length - 2; i < l.length; j = i, i += 2) if ((l[i + 1] > y) !== (l[j + 1] > y) && x < (l[j] - l[i]) * (y - l[i + 1]) / (l[j + 1] - l[i + 1]) + l[i]) c = !c;
-  return c;
-}
-/**
- * Loops turned so that the viewer's non-zero fill gives what the plot means (even-odd, as the PDF's f* and the screen draw it):
- * a loop inside an even number of others counter-clockwise, inside an odd number clockwise.
- */
-function evenOdd(loops) {
-  const ls = loops.filter((l) => l.length >= 6);
-  if (ls.length < 2) return ls.map((l) => (area2(l) < 0 ? reverse(l) : l));
-  const box = ls.map((l) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < l.length; i += 2) { a = Math.min(a, l[i]); b = Math.min(b, l[i + 1]); c = Math.max(c, l[i]); d = Math.max(d, l[i + 1]); } return [a, b, c, d]; });
-  return ls.map((l, i) => {
-    const x = l[0], y = l[1];
-    let depth = 0;
-    for (let j = 0; j < ls.length; j++) if (j !== i && x >= box[j][0] && x <= box[j][2] && y >= box[j][1] && y <= box[j][3] && inside(ls[j], x, y)) depth++;
-    const ccw = area2(l) > 0;
-    return ccw === (depth % 2 === 0) ? l : reverse(l);
-  });
-}
-function reverse(l) { const r = new Array(l.length); for (let i = 0, n = l.length; i < n; i += 2) { r[n - 2 - i] = l[i]; r[n - 1 - i] = l[i + 1]; } return r; }
 
 // ------------------------------------------------------------------------------------------------- fonts
 
@@ -507,7 +484,7 @@ function sheetStream(list, opts, faces, pics, report) {
     }
     for (const f of v.fills) {
       layer(f); w.setColor(f.color, f.alpha); w.setFill(true);
-      w.contours(evenOdd(f.loops.map((l) => l.map((c) => w.X(c)))));
+      w.contours(nonzeroLoops(f.loops.map((l) => l.map((c) => w.X(c)))));
       w.setFill(false);
     }
     for (const s of v.strokes) {

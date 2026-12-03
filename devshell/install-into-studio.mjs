@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BASE = '0.12.1';
-const FILES = ['dwf.js', 'plot-ui.js', 'view.js', 'mtext.js', 'geom.js', 'plot.js', 'sheetset-archive.js', 'dwg-import.js', 'cadcraft.css', 'lang/en.json', 'lang/pt-BR.json'];
+const FILES = ['dwf.js', 'plot-ui.js', 'view.js', 'mtext.js', 'geom.js', 'plot.js', 'sheetset-archive.js', 'dwg-import.js', 'dxf.js', 'mtext-draw.js', 'cadcraft.css', 'lang/en.json', 'lang/pt-BR.json'];
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(REPO, 'app');
