@@ -104,10 +104,11 @@ async function deflateRaw(bytes) {
   } catch { return null; }
 }
 
-export async function zip(entries) {
+/** opts.prefix: bytes before the archive (a DWF's "(DWF V06.00)"; the offsets count them); opts.store: no compression. */
+export async function zip(entries, { prefix = null, store = false } = {}) {
   const enc = new TextEncoder();
   const parts = [], central = [];
-  let off = 0;
+  let off = prefix ? prefix.length : 0;
   const now = new Date();
   const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
   const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
@@ -115,7 +116,7 @@ export async function zip(entries) {
     const name = enc.encode(e.name);
     const data = e.data instanceof Uint8Array ? e.data : new Uint8Array(e.data);
     const crc = crc32(data);
-    const packed = await deflateRaw(data);
+    const packed = store ? null : await deflateRaw(data);
     const body = packed || data, method = packed ? 8 : 0;
     const h = new DataView(new ArrayBuffer(30));
     h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, method, true);
@@ -133,7 +134,7 @@ export async function zip(entries) {
   const end = new DataView(new ArrayBuffer(22));
   end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
   end.setUint32(12, cdSize, true); end.setUint32(16, off, true);
-  const all = [...parts, ...central, new Uint8Array(end.buffer)];
+  const all = [...(prefix ? [prefix] : []), ...parts, ...central, new Uint8Array(end.buffer)];
   const out = new Uint8Array(all.reduce((s, x) => s + x.length, 0));
   let at = 0;
   for (const x of all) { out.set(x, at); at += x.length; }

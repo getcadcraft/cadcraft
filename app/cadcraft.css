@@ -423,9 +423,16 @@ body:not([data-shell-tb="labels"]) .cc.cc-top-compact .cc-in-tool > span {
 .cc-plot-foot .cc-note { margin: 0 auto 0 0; }
 .cc-x { font: inherit; background: none; border: var(--pen-1) solid transparent; border-radius: var(--radius); color: var(--ink); cursor: pointer; padding: .2rem .4rem; }
 .cc-x:hover { border-color: var(--line); }
-.cc-plot-body { display: grid; grid-template-columns: 19rem minmax(0, 1fr); min-height: 0; overflow: auto; }
-.cc-plot-opts { padding: .9rem 1rem; border-right: var(--pen-1) solid var(--line); display: grid; align-content: start; gap: .9rem; }
+.cc-plot-body { display: grid; grid-template-columns: minmax(22rem, 26rem) minmax(0, 1fr); min-height: 0; overflow: auto; }
+.cc-plot-opts { padding: .9rem 1rem; border-right: var(--pen-1) solid var(--line); display: grid; align-content: start; gap: .9rem; min-width: 0; }
 .cc-plot-opts .cc-note { margin: 0; }
+/* longer words (pt-BR, de, …): a row's controls wrap inside the column instead of running under the preview */
+.cc-plot-opts .cc-row { flex-wrap: wrap; }
+.cc-plot-opts .cc-row > .cc-select, .cc-plot-opts .cc-row > .cc-input { flex: 1 1 7rem; min-width: 0; }
+.cc-plot-opts .cc-row > .btn-sm-cc { flex: 0 0 auto; white-space: nowrap; }
+.cc-plot-opts [data-plot-offset] > .cc-ds-check { flex: 1 0 100%; display: flex; align-items: center; gap: .35rem; }
+.cc-plot-opts [data-plot-offset] > .cc-input { flex: 0 1 5rem; }
+.cc-plot-opts .cc-props > .cc-select, .cc-plot-opts .cc-props > .cc-input { width: 100%; min-width: 0; }
 .cc-plot-preview { position: relative; min-height: 22rem; background: color-mix(in srgb, var(--ink) 12%, var(--sheet)); }
 .cc-plot-preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 
@@ -1243,3 +1250,18 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
    pointer over its text, no click falls through to the drawing under it. Before, the card let the mouse through to the drawing, whose drawn crosshair
    is under the card and whose own pointer is switched off (.cc-xhair-on), so over the card there was no pointer at all. */
 .cc-hint { pointer-events: auto; cursor: default; }
+
+/* DWF6 ePlot properties (plot-ui.js, dwf.js) */
+.cc-dialog[data-dwf] { width: min(46rem, 94vw); max-width: none; }
+.cc-dwf { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(92vh, 52rem); }
+.cc-dwf-body { font-size: .875rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: .9rem 1.2rem; padding: .9rem 1rem; overflow: auto; align-content: start; }
+.cc-dwf-body fieldset { margin: 0; padding: .5rem .7rem .7rem; border: var(--pen-1) solid var(--line); border-radius: 4px; min-width: 0; }
+.cc-dwf-body legend { padding: 0 .3rem; font-weight: 600; font-size: .875rem; }
+.cc-dwf-body .cc-props { grid-template-columns: minmax(0, 1fr) 7.5rem; }
+.cc-dwf-body .cc-props > .cc-input, .cc-dwf-body .cc-props > .cc-select { width: 100%; min-width: 0; }
+.cc-dwf-body #cc-dwf-format, .cc-dwf-body .cc-props > .cc-ds-check { grid-column: 1 / -1; }
+.cc-dwf-body .cc-props > input[type="color"] { padding: 0 .2rem; height: 1.9rem; }
+.cc-dwf-fonts { display: grid; gap: .35rem; align-content: start; }
+.cc-dwf-fonts .cc-ds-check, .cc-dwf-body .cc-props .cc-ds-check { display: flex; align-items: center; gap: .35rem; }
+.cc-dwf-list { display: grid; gap: .2rem; margin-left: 1.4rem; max-height: 8rem; overflow: auto; }
+.cc-dwf-body > .cc-note { grid-column: 1 / -1; margin: 0; }
