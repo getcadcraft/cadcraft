@@ -13,7 +13,7 @@
 
 import { limitsFromHeader } from './limits.js';   // 0.8 D8.2
 import { cleanScales } from './scales.js';
-import { TAU, normAngle, dist, vpModelCentre } from './geom.js';
+import { TAU, normAngle, dist, vpModelCentre, solidOutline } from './geom.js';
 import { mtextPlain, mtextRich } from './dxf.js';
 import { fromFile as splineFromFile } from './spline.js';
 import { unescapeText } from './dxf-decode.js';
@@ -643,7 +643,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
       }
       case 'SOLID': case 'TRACE': {
         const p = e.points || [];   // DXF order: the outline runs 1, 2, 4, 3
-        const c = [p[0], p[1], p[3] || p[2], p[2]].filter(Boolean).map((q) => [q.x, q.y]);
+        const c = solidOutline(p.map((q) => q && [q.x, q.y]));
         return { type: 'hatch', ...base, solid: true, loops: [[...c.flat(), ...c[0]]] };
       }
       case 'HATCH': {

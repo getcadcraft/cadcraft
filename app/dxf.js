@@ -34,7 +34,7 @@ import { underlayParts } from './pdfmodel.js';   // PDF underlays (0.7 D7.24)
 /** Append every item of `items` to `arr`. `arr.push(...items)` puts each item on the call stack and throws
  *  "Maximum call stack size exceeded" from about 70,000 entities (a 15 MB DXF): 0.9 FX.142. */
 function pushAll(arr, items) { for (let i = 0; i < items.length; i++) arr.push(items[i]); return arr; }
-import { TAU, normAngle, ellipsePoints, rad, deg, textLayout, mMul, mTranslate, mRotate, mApply, viewportCorners, explodeEntity, entityBounds, emptyBounds, validBounds, clipInfinite, attdefHidden, vpModelCentre, vpDcsCentre } from './geom.js';
+import { TAU, normAngle, solidOutline, ellipsePoints, rad, deg, textLayout, mMul, mTranslate, mRotate, mApply, viewportCorners, explodeEntity, entityBounds, emptyBounds, validBounds, clipInfinite, attdefHidden, vpModelCentre, vpDcsCentre } from './geom.js';
 import { t } from './i18n.js';
 import { fromDxfGroups, gradFields } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { clipFromXdata } from './vpclip.js';   // ORS.16: clipped viewports
@@ -886,7 +886,7 @@ const DXF_ENTITY = Object.assign(Object.create(null), {
       return { ...sp, ...base };
     } },
   "SOLID"(type, g, follow, rep, ctx, base, xd, cc, pt) { {
-      const c = [[10, 20], [11, 21], [13, 23], [12, 22]].map(([a, b]) => [num(g, a), num(g, b)]);
+      const c = solidOutline([[10, 20], [11, 21], [12, 22], [13, 23]].map(([a, b]) => [num(g, a), num(g, b)]));
       return { type: 'hatch', ...base, solid: true, loops: [[...c.flat(), ...c[0]]] };
     } },
   "HATCH"(type, g, follow, rep, ctx, base, xd, cc, pt) { {
