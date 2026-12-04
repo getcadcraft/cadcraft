@@ -26,7 +26,7 @@ import { limitsOf } from './limits.js';
 import { normalizeBg, adaptPalette } from './bgpalette.js';   // PLAN2D.7: the model background colour
 import { gridOf, MIN_PX } from './gridspec.js';   // 0.10.1: the drawing's own grid spacing and major interval   // 0.8 D8.2: the grid stays inside the drawing limits
 import {
-  entityBounds, entityBoundsSteps, validBounds, emptyBounds, growPt, distToEntity, inWindow, snapPoints, prims,
+  entityBounds, entityBoundsSteps, validBounds, emptyBounds, growPt, distToEntity, inWindow, snapPoints, prims, primsNear,
   textLayout, ellipsePoints, intersect, grips as entityGrips, viewportCorners, viewportMatrix, dimParts, FONT_EM, TAU,
   UNBOUNDED, clipInfinite,
 } from './geom.js';
@@ -66,8 +66,10 @@ setFontMeasure((family, str) => {
 /** The History compare's mark colours (history-ui.js's legend uses the same ones, cadcraft.css). */
 export const COMPARE_COLORS = { added: '#1a9850', removed: '#d73027', changed: '#e08a00' };
 
-/** FX.157: a cache's paths are 32-bit. Distance from its origin to the view centre, in CSS px, past which a point may be a pixel off (6e-8 × 1.6e5 ≈ 0.01 px). */
-export const FAR_PX = 1.6e5;
+/** FX.157: a cache's paths are 32-bit. Distance from its origin to the view centre, in CSS px, past which a point may be off by a quarter
+ *  pixel (6e-8 × 4e6 ≈ 0.24 px). Past it the whole cache is built again around the view, which takes seconds in a big drawing (a 2.6 km
+ *  site plan with 4,427 solids: 3.7 s); 1.6e5 (0.01 px) made that happen on every zoom past street level there. */
+export const FAR_PX = 4e6;
 const farFrom = (o, f) => !!f && Number.isFinite(f.x) && Number.isFinite(f.y) && Number.isFinite(f.k) && Math.hypot(f.x - o.x, f.y - o.y) * f.k > FAR_PX;
 
 /** Drawings with at least this many objects find what is under the pointer through a grid (nearEntities). */
@@ -76,6 +78,11 @@ const GRID_FROM = 400;
 const ORS_FILL_RUNS = 4000;   // ORS.4: how many in-order fill batches one cache keeps before it merges by look again
 const MOVE_SHOT_MS = 50;   // 0.11 PERF.17 / PERF.28: a full redraw slower than this → pans and wheel zooms move the last picture until they rest
 const MOVE_REST_MS = 160;   // …and this long after the last move the drawing is drawn in full again
+/** Segments one line batch (Path2D) holds before the next batch of the same look starts. A GPU canvas in Chromium (Edge's WebView2,
+ *  Chrome) that strokes one path of a few hundred thousand segments stops drawing what comes after it in that frame: a sheet's own lines,
+ *  titles and tables vanished behind its viewport (a site plan with 4,427 solids drawn as wireframes, all in one colour). Small batches are also faster to stroke: that sheet redraws
+ *  in about 28 ms with 2,500, 77 ms with 20,000 (Chrome, Windows). */
+const PATH_SEGS = 2500;
 const ORS_RUNS_MAX = 256;   // ORS.4: how many draw-order runs one cache keeps (each is fills, lines, masks, texts); past it the rest share the last run (measured cad-11: 2,000 runs made a zoomed-in redraw of 100,000 objects 2 to 4 times slower)
 export class View {
   constructor(base, over, doc) {
@@ -668,7 +675,7 @@ export class View {
     };
     for (const e of nearby) for (const c of snapPoints(e, p, r, kinds, this.doc.blocks, base)) consider(c);
     if (kinds.has('int') && nearby.length > 1) {
-      const ps = nearby.slice(0, 60).map((e) => prims(e, this.doc.blocks).filter((q) => !q.box && nearPrim(q, p, r)));
+      const ps = nearby.slice(0, 60).map((e) => primsNear(e, this.doc.blocks, p, r).filter((q) => !q.box && nearPrim(q, p, r)));
       for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
         for (const a of ps[i]) for (const b of ps[j]) for (const x of intersect(a, b)) consider({ kind: 'int', x: x.x, y: x.y });
       }
@@ -788,7 +795,9 @@ export class View {
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (mark) cells[j * GN + i] = 1; else if (cells[j * GN + i]) return true; }
       return false;
     };
-    const newRun = () => { run = { paths: new Map(), fills: new Map(), masks: [], texts: [], top: -1 }; ({ paths, fills, masks, texts } = run); runs.push(run); lastFill = null; cells.fill(0); };
+    const newRun = () => { run = { paths: new Map(), fills: new Map(), masks: [], texts: [], top: -1 }; ({ paths, fills, masks, texts } = run); runs.push(run); lastFill = null; cells.fill(0); pathNow.clear(); };
+    const pathNow = new Map();   // look → this run's batch that still has room (PATH_SEGS)
+    let pathSeq = 0;
     const at = (cat, b = null) => {
       if ((cat === 0 || cat === 2) && cat < run.top && runs.length < ORS_RUNS_MAX && (!b || touch(b, false))) newRun();
       if (cat > run.top) run.top = cat;
@@ -806,9 +815,12 @@ export class View {
     // one Path2D per colour × lineweight (mm; below 0 = default) × alpha, drawn 1 px wide unless lineweights are shown.
     // walk.js may pass a 4th argument { alpha (0–1: transparency), wipe (a fill in the background colour) } (P.5, P.6)
     const alphaOf = (o) => (o && Number.isFinite(o.alpha) ? Math.max(0, Math.min(1, o.alpha)) : 1);
-    const pathFor = (c, lw = -3, o = null) => {
+    const pathFor = (c, lw = -3, o = null, n = 1) => {   // n: the segments about to go in (PATH_SEGS)
       const w = Number.isFinite(lw) && lw >= 0 ? lw : -3, a = alphaOf(o), k = c + '|' + w + '|' + a;
-      let p = paths.get(k); if (!p) { p = { path: new Path2D(), color: c, lw: w, alpha: a }; paths.set(k, p); } return p.path;
+      let p = pathNow.get(k);
+      if (!p || (p.n > 0 && p.n + n > PATH_SEGS)) { p = { path: new Path2D(), color: c, lw: w, alpha: a, n: 0 }; paths.set(pathNow.has(k) ? k + '#' + ++pathSeq : k, p); pathNow.set(k, p); }
+      p.n += n;
+      return p.path;
     };
     let lastFill = null, fillRuns = 0;   // ORS.4
     newRun();
@@ -841,7 +853,7 @@ export class View {
           else { box.x0 = Math.min(box.x0, q.cx - q.r); box.x1 = Math.max(box.x1, q.cx + q.r); box.y0 = Math.min(box.y0, q.cy - q.r); box.y1 = Math.max(box.y1, q.cy + q.r); }
         }
         at(1, box);
-        const p = pathFor(color, lw, o);
+        const p = pathFor(color, lw, o, ps.length);
         let lx = Infinity, ly = Infinity;   // (NaN would fail every comparison and skip the first moveTo)
         for (const q of ps) {
           if (q.k === 'L') {
@@ -860,8 +872,10 @@ export class View {
       segs(color, sg, mm, lw, o) {   // sg-2323 (acis-plan.js): a kept solid's or mesh's plan lines, one path per colour × lineweight, no objects made
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         const a = mm ? mm[0] : 1, b = mm ? mm[1] : 0, c = mm ? mm[2] : 0, d = mm ? mm[3] : 1, e = mm ? mm[4] : 0, f = mm ? mm[5] : 0;
-        const p = pathFor(color, lw, o), ox = origin.x, oy = origin.y;
+        const ox = origin.x, oy = origin.y;
+        let p = null;
         for (let i = 0; i + 3 < sg.length; i += 4) {
+          if (i % (4 * PATH_SEGS) === 0) p = pathFor(color, lw, o, Math.min(PATH_SEGS, (sg.length - i) >> 2));
           const ax = a * sg[i] + c * sg[i + 1] + e, ay = b * sg[i] + d * sg[i + 1] + f, bx = a * sg[i + 2] + c * sg[i + 3] + e, by = b * sg[i + 2] + d * sg[i + 3] + f;
           if (ax < x0) x0 = ax; if (bx < x0) x0 = bx; if (ax > x1) x1 = ax; if (bx > x1) x1 = bx;
           if (ay < y0) y0 = ay; if (by < y0) y0 = by; if (ay > y1) y1 = ay; if (by > y1) y1 = by;
@@ -877,7 +891,7 @@ export class View {
         if (!solid) touch(fb, true);   // its outline is linework too
         const f = fillFor(color, solid, o);
         for (const l of loops) { ring(f.path, l); f.path.closePath(); }
-        if (!solid) { const p = pathFor(color, -3, o); for (const l of loops) ring(p, l); }   // patterned: tone plus outline
+        if (!solid) { const p = pathFor(color, -3, o, loops.reduce((n, l) => n + (l.length >> 1), 0)); for (const l of loops) ring(p, l); }   // patterned: tone plus outline
       },
       gradient(g, o) {   // ORS.7 (hatch-gradient.js): a fill batch of its own, in the objects' order
         const gb = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };

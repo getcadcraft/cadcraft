@@ -311,6 +311,9 @@ export function textLayout(e0) {
   return lay;
 }
 
+/** A tab moves the next run to the next stop at a multiple of 4 × the text's own height, AutoCAD's default stops (a table typed with
+ *  tabs: its columns line up; a tab was one blank before). Custom stops (\pxt…) are not read yet. */
+const tabStop = (x, h) => { const step = 4 * h; return step > 0 ? (Math.floor(x / step + 1e-9) + 1) * step : x; };
 /** A stacked fraction is set at this fraction of the text height, as the other programs set it by default. */
 export const STACK_SCALE = 0.7;
 /**
@@ -335,7 +338,8 @@ function richRuns(lines, e, rich) {
       const text = line.slice(k, k + n);
       const hf = heightFactor(g?.st, e.h), wfac = g?.st?.w || 1;
       let r;
-      if (g?.stack && n === g.text.length) {
+      if (g?.tab) r = { text, st: g.st, x, w: tabStop(x, e.h) - x, hf, tab: true };   // to the next tab stop
+      else if (g?.stack && n === g.text.length) {
         const sw = STACK_SCALE * hf * Math.max(advance(g.stack.num), advance(g.stack.den)) / 1000 * em;
         r = { text, st: g.st, x, w: sw, hf, stack: { num: g.stack.num, den: g.stack.den, sep: g.stack.sep } };
       } else r = { text, st: g?.st, x, w: advanceIn(g?.st?.font || e.font, text) / 1000 * em * hf * wfac, hf };
@@ -356,7 +360,8 @@ function richMeasure(e, rich) {
       const gi = own[off + k], g = rich.segs[gi];
       let n = 1;
       while (k + n < str.length && own[off + k + n] === gi) n++;
-      w += advanceIn(g?.st?.font || e.font, str.slice(k, k + n)) / 1000 * em * heightFactor(g?.st, e.h) * (g?.st?.w || 1);
+      if (g?.tab) w = tabStop(w, e.h);
+      else w += advanceIn(g?.st?.font || e.font, str.slice(k, k + n)) / 1000 * em * heightFactor(g?.st, e.h) * (g?.st?.w || 1);
       k += n;
     }
     return w;
@@ -601,9 +606,93 @@ export function distToEntity(e, q, blocks) {
     const blk = blocks?.get(e.block);
     if (blk) { const m = insertMatrix(e, blk); if (attrTexts(e, blk).some((t) => pointInPoly(q, textCorners(txEntity(t, m))))) return 0; }
   }
+  if (e.type === 'insert') return distInsert(e, q, blocks, Infinity, 0);
   let best = Infinity;
   for (const p of prims(e, blocks)) best = Math.min(best, distToPrim(p, q));
   return best;
+}
+
+/**
+ * Distance from q to a block reference, the same as the nearest of its prims() but without making them all: q goes into the
+ * block's own coordinates and only the parts whose box is nearer than the best distance so far are measured, nearest box first.
+ * Picking under the pointer ran prims() on every move: a stage of scaffolding tubes (4.3 million points in one reference) took
+ * 1.8 s a move. A reference scaled unevenly, or a block with parametric parts, is measured the old way.
+ */
+function distInsert(e, q, blocks, best, depth) {
+  const blk = blocks?.get(e.block);
+  if (!blk || depth > 16) return best;
+  const m = insertMatrix(e, blk), sc = similarityScale(m), inv = sc && !blk.bp ? mInverse(m) : null;
+  const box = inv ? blockBox(blk, blocks, 0) : null;
+  if (!box) { for (const p of prims(e, blocks, depth)) best = Math.min(best, distToPrim(p, q)); return best; }
+  const qb = mApply(inv, q), ents = blk.entities;
+  const order = [];
+  for (let i = 0; i < ents.length; i++) { const d = boxDist(box.boxes[i], qb) * sc; if (d < best) order.push([d, i]); }
+  order.sort((x, y) => x[0] - y[0]);
+  for (const [d, i] of order) {
+    if (d >= best) break;
+    const c = ents[i];
+    if (c.type === 'insert') { best = Math.min(best, distInsert(c, qb, blocks, best / sc, depth + 1) * sc); continue; }
+    for (const p of prims(c, blocks, depth + 1)) best = Math.min(best, distToPrim(p, qb) * sc);
+  }
+  if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) for (const t of txPrim(p, m)) best = Math.min(best, distToPrim(t, q));
+  for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const r of txPrim(p, m)) best = Math.min(best, distToPrim(r, q));
+  return best;
+}
+/**
+ * The prims of e that can come within r of q: for a block reference, only the parts whose box does (the same prims prims()
+ * makes for them, in the same order); everything else as prims() has it. Object snaps run on every pointer move and only keep
+ * points within the aperture, so the parts farther away never count (the scaffolding stage above: 4.3 million points a move).
+ */
+export function primsNear(e, blocks, q, r, depth = 0) {
+  if (e.type !== 'insert') return prims(e, blocks, depth);
+  const blk = blocks?.get(e.block);
+  if (!blk || depth > 16) return [];
+  const m = insertMatrix(e, blk), sc = similarityScale(m), inv = sc && !blk.bp ? mInverse(m) : null;
+  const box = inv ? blockBox(blk, blocks, 0) : null;
+  if (!box) return prims(e, blocks, depth);
+  const qb = mApply(inv, q), rb = r * Math.SQRT2 / sc, out = [];   // r√2: a snap keeps points in the square of side 2r
+  blk.entities.forEach((c, i) => { if (boxDist(box.boxes[i], qb) <= rb) for (const p of primsNear(c, blocks, qb, r / sc, depth + 1)) out.push(...txPrim(p, m)); });
+  if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) out.push(...txPrim(p, m));
+  for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const r2 of txPrim(p, m)) out.push({ ...r2, box: true });
+  return out;
+}
+/** The scale of a matrix that only turns, mirrors, moves and scales evenly; null for any other. */
+function similarityScale(m) {
+  const sx = Math.hypot(m[0], m[1]), sy = Math.hypot(m[2], m[3]);
+  if (!(sx > 0) || Math.abs(sx - sy) > 1e-9 * sx || Math.abs(m[0] * m[2] + m[1] * m[3]) > 1e-9 * sx * sx) return null;
+  return sx;
+}
+const boxDist = (b, p) => (b && validBounds(b) ? Math.hypot(Math.max(b.minX - p.x, 0, p.x - b.maxX), Math.max(b.minY - p.y, 0, p.y - b.maxY)) : Infinity);
+/** Per block object: the box of each of its objects (in the block's coordinates) and of all of them, kept while the block and the blocks it uses are the same objects. */
+const blockBoxes = new WeakMap();
+function blockBox(blk, blocks, depth) {
+  if (depth > 16 || blk.bp) return null;
+  const hit = blockBoxes.get(blk);
+  if (hit && hit.ents === blk.entities && hit.n === blk.entities.length && hit.blocks === blocks && hit.deps.every(([n, o]) => blocks.get(n) === o && blockBox(o, blocks, depth + 1))) return hit;
+  const deps = [], boxes = [], all = emptyBounds();
+  for (const c of blk.entities) {
+    let b;
+    if (c.type === 'insert') {
+      const nb = blocks.get(c.block);
+      if (nb) deps.push([c.block, nb]);
+      const inner = nb && !nb.bp ? blockBox(nb, blocks, depth + 1) : null;
+      if (inner) {
+        const mm = insertMatrix(c, nb), ib = inner.all;
+        b = emptyBounds();
+        if (validBounds(ib)) for (const [x, y] of [[ib.minX, ib.minY], [ib.maxX, ib.minY], [ib.maxX, ib.maxY], [ib.minX, ib.maxY]]) { const p = mApply(mm, { x, y }); growPt(b, p.x, p.y); }
+        for (const t of attrTexts(c, nb)) for (const p of prims(t)) for (const r of txPrim(p, mm)) primBounds(r, b);
+      } else b = entityBounds(c, blocks);
+    } else {   // its box, grown to the centres of its arcs and circles (a centre snap is there, off the curve)
+      b = entityBounds(c, blocks);
+      for (const p of prims(c, blocks, depth + 1)) if (p.k === 'A') growPt(b, p.cx, p.cy);
+    }
+    boxes.push(b);
+    if (validBounds(b)) { growPt(all, b.minX, b.minY); growPt(all, b.maxX, b.maxY); }
+  }
+  if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) primBounds(p, all);
+  const out = { ents: blk.entities, n: blk.entities.length, blocks, deps, boxes, all };
+  blockBoxes.set(blk, out);
+  return out;
 }
 
 export function pointInPoly(q, pts) {
@@ -718,7 +807,7 @@ export function snapPoints(e, q, r, kinds, blocks, base) {
     if (kinds.has('near')) { const n = primPoint(p, primParam(p, q)); if (dist(n, q) <= r) out.push({ kind: 'near', x: n.x, y: n.y }); }
     return out;
   }
-  const ps = prims(e, blocks);
+  const ps = primsNear(e, blocks, q, r);   // a block reference: only its parts near q (every point added below is within r of q)
   for (const p of ps) {
     if (p.box) continue;
     if (p.k === 'L') {
