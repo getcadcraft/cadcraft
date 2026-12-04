@@ -747,11 +747,77 @@ foreach ($__more['Draw'] as $__m) {
       <div class="cc-plot-foot">
         <span class="cc-note" data-plot-status></span>
         <button type="button" class="btn-line btn-sm-cc" data-plot-publish hidden title="<?= Lang::e('plot.publish.title') ?>"><?= Lang::e('plot.publish') ?></button>
+        <button type="button" class="btn-line btn-sm-cc" data-plot-dwf title="<?= Lang::e('plot.dwf.title') ?>"><?= Lang::e('plot.dwf') ?></button>
         <button type="button" class="btn-line btn-sm-cc" data-plot-png title="<?= Lang::e('plot.png.title') ?>"><?= Lang::e('plot.png') ?></button>
         <button type="button" class="btn-line btn-sm-cc" data-plot-svg title="<?= Lang::e('plot.svg.title') ?>"><?= Lang::e('plot.svg') ?></button>
         <button type="button" class="btn-line btn-sm-cc" data-plot-open><?= Lang::e('ui.open_print') ?></button>
         <button type="button" class="btn-line btn-sm-cc" data-plot-print><?= Lang::e('plot.print') ?></button>
         <button type="button" class="btn-plot btn-sm-cc" data-plot-save><?= Lang::e('ui.download_pdf') ?></button>
+      </div>
+    </form>
+  </dialog>
+
+  <?php /* DWF6 ePlot properties (dwf.js): resolutions, fonts, format and what the viewer shows; the file is kept under a size */ ?>
+  <dialog class="cc-dialog" data-dwf aria-labelledby="cc-dwf-h">
+    <form method="dialog" class="cc-dwf" data-dwf-form>
+      <div class="cc-plot-head">
+        <h2 class="cc-h" id="cc-dwf-h"><?= Lang::e('plot.dwf.props') ?></h2>
+        <button type="button" class="cc-x" data-dwf-close aria-label="<?= Lang::e('ui.close') ?>"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+      </div>
+      <div class="cc-dwf-body">
+        <fieldset>
+          <legend><?= Lang::e('plot.dwf.vector') ?></legend>
+          <div class="cc-props">
+            <label for="cc-dwf-vdpi"><?= Lang::e('plot.dwf.vector_dpi') ?></label>
+            <input id="cc-dwf-vdpi" class="cc-input" type="number" min="150" max="40000" step="1" list="cc-dwf-vlist" inputmode="numeric" data-dwf-vdpi>
+            <label for="cc-dwf-gdpi"><?= Lang::e('plot.dwf.gradient_dpi') ?></label>
+            <input id="cc-dwf-gdpi" class="cc-input" type="number" min="50" max="2400" step="1" list="cc-dwf-rlist" inputmode="numeric" data-dwf-gdpi>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend><?= Lang::e('plot.dwf.raster') ?></legend>
+          <div class="cc-props">
+            <label for="cc-dwf-cdpi"><?= Lang::e('plot.dwf.color_dpi') ?></label>
+            <input id="cc-dwf-cdpi" class="cc-input" type="number" min="200" max="2400" step="1" list="cc-dwf-rlist" inputmode="numeric" data-dwf-cdpi>
+            <label for="cc-dwf-bdpi"><?= Lang::e('plot.dwf.bw_dpi') ?></label>
+            <input id="cc-dwf-bdpi" class="cc-input" type="number" min="300" max="2400" step="1" list="cc-dwf-rlist" inputmode="numeric" data-dwf-bdpi>
+          </div>
+        </fieldset>
+        <datalist id="cc-dwf-vlist" data-dwf-vlist></datalist>
+        <datalist id="cc-dwf-rlist" data-dwf-rlist></datalist>
+        <fieldset class="cc-dwf-fonts">
+          <legend><?= Lang::e('plot.dwf.fonts') ?></legend>
+          <label class="cc-ds-check"><input type="radio" name="cc-dwf-fonts" value="none" data-dwf-fonts> <?= Lang::e('plot.dwf.fonts.none') ?></label>
+          <label class="cc-ds-check"><input type="radio" name="cc-dwf-fonts" value="some" data-dwf-fonts> <?= Lang::e('plot.dwf.fonts.some') ?></label>
+          <div class="cc-dwf-list" data-dwf-fontlist role="group" aria-label="<?= Lang::e('plot.dwf.fonts.list') ?>"></div>
+          <label class="cc-ds-check"><input type="radio" name="cc-dwf-fonts" value="all" data-dwf-fonts> <?= Lang::e('plot.dwf.fonts.all') ?></label>
+          <label class="cc-ds-check"><input type="checkbox" data-dwf-geom> <?= Lang::e('plot.dwf.geometry') ?></label>
+        </fieldset>
+        <fieldset>
+          <legend><?= Lang::e('plot.dwf.other') ?></legend>
+          <div class="cc-props">
+            <label for="cc-dwf-format"><?= Lang::e('plot.dwf.format') ?></label>
+            <select id="cc-dwf-format" class="cc-select" data-dwf-format>
+              <option value="compressed"><?= Lang::e('plot.dwf.format.compressed') ?></option>
+              <option value="uncompressed"><?= Lang::e('plot.dwf.format.uncompressed') ?></option>
+              <option value="ascii"><?= Lang::e('plot.dwf.format.ascii') ?></option>
+            </select>
+            <label for="cc-dwf-bg"><?= Lang::e('plot.dwf.background') ?></label>
+            <input id="cc-dwf-bg" class="cc-input" type="color" data-dwf-bg>
+            <label for="cc-dwf-max"><?= Lang::e('plot.dwf.max') ?></label>
+            <input id="cc-dwf-max" class="cc-input" type="number" min="0" max="2000" step="0.5" inputmode="decimal" data-dwf-max title="<?= Lang::e('plot.dwf.max.title') ?>">
+            <label class="cc-ds-check"><input type="checkbox" data-dwf-layers> <?= Lang::e('plot.dwf.layers') ?></label>
+            <label class="cc-ds-check"><input type="checkbox" data-dwf-boundary> <?= Lang::e('plot.dwf.boundary') ?></label>
+            <label class="cc-ds-check"><input type="checkbox" data-dwf-preview> <?= Lang::e('plot.dwf.preview') ?></label>
+          </div>
+        </fieldset>
+        <p class="cc-note" data-dwf-note><?= Lang::e('plot.dwf.note') ?></p>
+      </div>
+      <div class="cc-plot-foot">
+        <span class="cc-note" data-dwf-status></span>
+        <button type="button" class="btn-line btn-sm-cc" data-dwf-reset><?= Lang::e('plot.dwf.reset') ?></button>
+        <button type="button" class="btn-line btn-sm-cc" data-dwf-cancel><?= Lang::e('plot.dwf.cancel') ?></button>
+        <button type="button" class="btn-plot btn-sm-cc" data-dwf-save><?= Lang::e('plot.dwf.save') ?></button>
       </div>
     </form>
   </dialog>

@@ -6572,6 +6572,43 @@ section('SVG and PNG plots, printer paper (0.7 D7.20; plot.js toSvg / pngSize / 
   ok(Pl.matchPaper(['Letter', 'A4', 'A3'], 420, 297) === 'A3' && Pl.matchPaper(['Letter', 'A4'], 420, 297) === '' && Pl.matchPaper(['Tabloid'], 279.4, 431.8) === 'Tabloid', 'the printer paper that is the sheet\'s size, either way round; none → the printer\'s own');
 }
 
+section('DWF6 ePlot (dwf.js toDwf): package, stream, fonts, formats, size');
+{
+  const Dw = await load('dwf.js');
+  const { unzip } = await load('sheetset-archive.js');
+  const h = harness();
+  const d = h.doc;
+  d.change('draw', () => {
+    d.add({ type: 'line', layer: '0', x1: 0, y1: 0, x2: 200, y2: 0 });
+    d.add({ type: 'circle', layer: '0', cx: 100, cy: 30, r: 15 });
+    d.add({ type: 'arc', layer: '0', cx: 150, cy: 30, r: 15, a0: 0, a1: Math.PI * 1.5 });
+    d.add({ type: 'hatch', layer: '0', solid: true, color: 2, loops: [[10, 60, 60, 60, 60, 110, 10, 110], [25, 75, 45, 75, 45, 95, 25, 95]] });
+    d.add({ type: 'text', layer: '0', x: 70, y: 100, h: 5, s: 'Ação 1:50', rot: 0 });
+  });
+  const list = Pl.displayList(d, Pl.modelSheet(d, { area: { minX: -5, minY: -5, maxX: 205, maxY: 125 }, paper: 'iso-a4', n: 1 }));
+  const files = async (bytes) => new Map((await unzip(bytes.subarray(12))).map((f) => [f.name.split('/').pop().replace(/^.*\./, '.') === '.xml' ? f.name.split('/').pop() : f.name.replace(/^.*\./, '.'), f.data]));
+  const dec = (b) => new TextDecoder('latin1').decode(b);
+  const r = await Dw.toDwf(list, { pen: 0.25, title: 'T' });
+  ok(dec(r.bytes.subarray(0, 12)) === '(DWF V06.00)' && r.report.size === r.bytes.length, 'a DWF 6 package: the version, then the ZIP');
+  const f = await files(r.bytes);
+  ok(f.has('manifest.xml') && f.has('descriptor.xml') && f.has('.w2d') && f.has('.ef_'), 'manifest, page descriptor, 2D stream and the embedded font', [...f.keys()].join(' '));
+  ok(dec(f.get('manifest.xml')).includes('DWF-Manifest:6.0') && /<ePlot:Paper units="mm" width="297" height="210"/.test(dec(f.get('descriptor.xml'))), 'the page is A4 in millimetres');
+  const w = dec(f.get('.w2d'));
+  ok(w.startsWith('(W2D V06.00)') && w.endsWith('(EndOfDWF)') && w.includes('(PlotInfo show'), 'the stream has its header, plot info and end');
+  const eot = f.get('.ef_'), ev = new DataView(eot.buffer, eot.byteOffset, eot.byteLength);
+  ok(ev.getUint32(0, true) === eot.length && ev.getUint32(8, true) === 0x00020001 && ev.getUint16(34, true) === 0x504c, 'the font is an EOT 2.1 with its size and magic', `${ev.getUint32(0, true)} ${eot.length}`);
+  ok(r.report.texts === 1 && r.report.fonts.some((x) => x.embedded) && !r.report.over, 'one text, its font embedded, under the size', JSON.stringify(r.report));
+  const none = await Dw.toDwf(list, { fonts: 'none' }), fn = await files(none.bytes);
+  ok(!fn.has('.ef_') && none.bytes.length < r.bytes.length, 'capture none: no font in the file', `${none.bytes.length} < ${r.bytes.length}`);
+  const geo = await Dw.toDwf(list, { textAsGeometry: true });
+  ok(geo.report.textsAsGeometry === 1 && geo.report.texts === 0 && !dec((await files(geo.bytes)).get('.w2d')).includes('Ação'), 'text as geometry: outlines, no text opcode');
+  const asc = await Dw.toDwf(list, { format: 'ascii' }), wa = dec((await files(asc.bytes)).get('.w2d'));
+  ok(/ L -?\d+,-?\d+ -?\d+,-?\d+ /.test(wa) && wa.includes('(Contour 2 ') && wa.includes('(Color '), 'ASCII format: lines, the hatch with its hole and colours as ASCII opcodes');
+  const unc = await Dw.toDwf(list, { format: 'uncompressed' });
+  ok(unc.bytes.length > r.bytes.length, 'uncompressed is stored, so larger');
+  ok(dec((await files(await Dw.toDwf(list, { paperBoundary: false }).then((x) => x.bytes))).get('.w2d')).includes('(PlotInfo hide'), 'paper boundary off');
+}
+
 section('MTEXT keeps its formatting (0.7 D7.17; mtext.js)');
 {
   const Mt = await load('mtext.js');

@@ -98,7 +98,7 @@ const FILL_PATTERN = { horizontal: ['LINE', 0, 0.5], vertical: ['LINE', Math.PI 
 let cloudSource = null;
 export function setPlotCloud(fn) { cloudSource = fn; }
 
-export function displayList(doc, sheet, { mono = true, style, cloud, shareBlocks = false } = {}) {   // ORS2.12: shareBlocks = repeated blocks as shared forms (PDF writers only; see plotblocks.js)
+export function displayList(doc, sheet, { mono = true, style, cloud, shareBlocks = false, gradientDpi = 0 } = {}) {   // gradientDpi > 0: a gradient's flat bands at most a few dots wide at that resolution (DWF)   // ORS2.12: shareBlocks = repeated blocks as shared forms (PDF writers only; see plotblocks.js)
   // the point cloud under the model (FX.297): in a model plot and in each viewport, never in paper space; only the drawing it was attached to
   const pc = cloud === undefined ? cloudSource?.() : cloud;
   const cloudOf = pc && pc.has?.() && pc.visible && pc.doc === doc ? pc : null;
@@ -159,7 +159,7 @@ export function displayList(doc, sheet, { mono = true, style, cloud, shareBlocks
           for (const l of loops) for (let i = 0; i + 3 < l.length; i += 2) l2.push({ k: 'L', x1: l[i], y1: l[i + 1], x2: l[i + 2], y2: l[i + 3] });
         }
       },
-      gradient(g, o) { for (const b of gradientBands(g)) fills.push({ color: ink(b.color), loops: b.loops, alpha: alphaOf(o), layer: cur }); },   // ORS.7 (hatch-gradient.js): bands painted in order
+      gradient(g, o) { for (const b of gradientBands(g, gradientDpi > 0 ? bandsFor(g, gradientDpi) : undefined)) fills.push({ color: ink(b.color), loops: b.loops, alpha: alphaOf(o), layer: cur }); },   // ORS.7 (hatch-gradient.js): bands painted in order
       text(color, e, o) { texts.push({ color: ink(color), e, alpha: alphaOf(o), layer: cur }); },
       // a text's background mask (0.5 WL.8): the paper's white, or its own colour on a colour plot
       mask(color, loop, o) { masks.push({ color: o?.wipe || black ? '#ffffff' : ink(color), loop, layer: cur }); },
@@ -213,6 +213,14 @@ export function readPdfUnderlays(doc) { return preparePdfs(doc, pdfUnderlays(doc
 
 /** PDF bytes for a display list: { bytes, report: { missing, texts, size } }. */
 /** A stroke's width on paper (mm): its lineweight, 0 as the thinnest line (0.05 mm), the default as the plot's pen. */
+/** How many flat bands a gradient needs to show no steps at `dpi`: one band per ~4 dots across its extent on the paper, 16 to 256 (8-bit colour has no finer steps). */
+function bandsFor(g, dpi) {
+  let lo = Infinity, hi = -Infinity;
+  for (const l of g.loops || []) for (let i = 0; i + 1 < l.length; i += 2) { lo = Math.min(lo, l[i], l[i + 1]); hi = Math.max(hi, l[i], l[i + 1]); }
+  const mm = hi > lo ? hi - lo : 0;
+  return Math.max(16, Math.min(256, Math.round(mm / 25.4 * dpi / 4)));
+}
+
 const penFor = (lw, pen) => (lw >= 0 ? Math.max(lw, 0.05) : pen);
 
 export async function toPdf(list, { pen = 0.25, title = list.name, maxDpi = 0, font, layers = true } = {}) {
@@ -344,6 +352,8 @@ async function fetchFont(src, urls) {
   if (!bytes) throw new Error('the PDF font could not be loaded');   // i18n-ignore (report.fontError, for developers)
   return bytes;
 }
+/** The plot's default font (Liberation Sans, read by readTtf): what text without a TrueType style font prints in. DWF embeds it. */
+export function plotFont() { return loadFont(); }
 async function loadFont() {
   if (!fontCache) fontCache = (async () => {
     const urls = [];
