@@ -8,7 +8,7 @@ import { fontName, familyOf } from './font.js';
 import { el, fmt } from './ui-util.js';
 import { t } from './i18n.js';
 import { fillBox, formatBar, runsToMtext, buildRuns } from './mtext-edit.js';
-import { FONT_EM, textLayout, LINE_SPACING } from './geom.js';
+import { FONT_EM, fontEm, textLayout, LINE_SPACING } from './geom.js';
 import { DRAWING_FONT } from './view.js';
 import { parseLength, readNumber } from './units.js';
 
@@ -67,7 +67,7 @@ export function mountTextEdit(ctx) {
       ui.stage.append(box);
       // place it: the text's top-left corner (its own frame, horizontal on screen), at the drawing's size where readable
       const place = () => {
-        const z = view.zoom, real = st.h * z * FONT_EM;
+        const z = view.zoom, real = st.h * z * fontEm(e.font);
         const font = Math.min(160, Math.max(12, real)), k = font / real;
         unit = st.h > 0 ? font / st.h : 1;
         const lay = textLayout({ ...e, h: st.h, ls: st.ls, ww: st.ww, ha: st.ha, va: st.va, s: plainNow() || ' ', mt: undefined });

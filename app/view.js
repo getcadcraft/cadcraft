@@ -27,7 +27,7 @@ import { normalizeBg, adaptPalette } from './bgpalette.js';   // PLAN2D.7: the m
 import { gridOf, MIN_PX } from './gridspec.js';   // 0.10.1: the drawing's own grid spacing and major interval   // 0.8 D8.2: the grid stays inside the drawing limits
 import {
   entityBounds, entityBoundsSteps, validBounds, emptyBounds, growPt, distToEntity, inWindow, snapPoints, prims, primsNear, nonzeroLoops,
-  textLayout, ellipsePoints, intersect, grips as entityGrips, viewportCorners, viewportMatrix, dimParts, FONT_EM, TAU,
+  textLayout, ellipsePoints, intersect, grips as entityGrips, viewportCorners, viewportMatrix, dimParts, FONT_EM, fontEm, TAU,
   UNBOUNDED, clipInfinite,
 } from './geom.js';
 import { resolveColor } from './doc.js';
@@ -77,7 +77,9 @@ const GRID_FROM = 400;
 
 const ORS_FILL_RUNS = 4000;   // ORS.4: how many in-order fill batches one cache keeps before it merges by look again
 const MOVE_SHOT_MS = 50;   // 0.11 PERF.17 / PERF.28: a full redraw slower than this → pans and wheel zooms move the last picture until they rest
-const MOVE_REST_MS = 160;   // …and this long after the last move the drawing is drawn in full again
+const MOVE_REST_MS = 160;
+const BACKDROP_IDLE_MS = 220;
+const SHOT_REFRESH_MS = 150;   // a moved picture scaled past 1.6× either way is drawn in full again mid-gesture when a full redraw costs less than this   // the view this long at rest → the pictures under the moved one are made (buildBackdrop), one per pause   // …and this long after the last move the drawing is drawn in full again
 /** Segments one line batch (Path2D) holds before the next batch of the same look starts. A GPU canvas in Chromium (Edge's WebView2,
  *  Chrome) that strokes one path of a few hundred thousand segments stops drawing what comes after it in that frame: a sheet's own lines,
  *  titles and tables vanished behind its viewport (a site plan with 4,427 solids drawn as wireframes, all in one colour). Small batches are also faster to stroke: that sheet redraws
@@ -738,7 +740,7 @@ export class View {
    * look and an edge moves tens of pixels as you zoom. Past FAR_PX the cache is built again around the focus.
    */
   cacheOf(map, frozen = null, focus = null) {
-    const v = (map === this.doc.model ? 'm' + this.doc.modelVersion : this.doc.version) + ':' + (this.doc.pictureVersion || 0) + this.orsKey();   // a sheet-only step (a viewport's new view) keeps the model's picture   // ORS.5 / ORS.28: hidden objects and the locked-layer fade count too; pictures attached without an undo step (WL.14, cad-files) count too
+    const v = this.cacheKey(map);   // ORS.5 / ORS.28: hidden objects and the locked-layer fade count too; pictures attached without an undo step (WL.14, cad-files) count too
     const fk = frozenKey(frozen);
     let byKey = null;
     if (fk) {
@@ -756,13 +758,17 @@ export class View {
     return runNow(this.cacheSteps(map, frozen, focus, v, fk, byKey));
   }
 
+  /** What a space's picture depends on: its objects (the model's own version: a sheet-only step keeps it), pictures, hidden and faded objects. */
+  cacheKey(map) {
+    return (map === this.doc.model ? 'm' + this.doc.modelVersion : this.doc.version) + ':' + (this.doc.pictureVersion || 0) + this.orsKey();   // ORS.5 / ORS.28; WL.14
+  }
   /**
    * 0.11 PERF.9 / PERF.30 (perf-finish-11): build the open space's picture in slices of about `budget` ms (slices.js) before it is first
    * drawn, so opening a big drawing never holds the page in one task for the cache (Plans.dwg: 0.85 to 1.7 s). The same steps as cacheOf
    * (the same picture); a cacheOf that asks for it meanwhile finishes it at once. → the cache.
    */
   async prepareCache(map = this.doc.space, { budget = 40 } = {}) {
-    const v = this.doc.version + ':' + (this.doc.pictureVersion || 0) + this.orsKey(), focus = this.focus();
+    const v = this.cacheKey(map), focus = this.focus();
     const hit = this.caches.get(map);
     if (hit && hit.version === v && !farFrom(hit.origin, focus)) return hit;
     const pc = { map, v, fk: '', focus, gen: this.cacheSteps(map, null, focus, v, '', null) };
@@ -926,13 +932,16 @@ export class View {
       // moved and scaled, and is drawn in full once the movement rests (MOVE_REST_MS). A drawing that draws fast is drawn in full every frame.
       const onlyMoved = this._movePending && !this._otherBase;
       this._movePending = false; this._otherBase = false;
-      if (onlyMoved && this.moveShotFits()) this.drawMoveShot();
+      // …and a long zoom draws in full again on the way once the picture is scaled well past what it was made at, if that is cheap enough
+      const far = onlyMoved && this.moveShot && (this.zoom / this.moveShot.zoom > 1.6 || this.moveShot.zoom / this.zoom > 1.6) && Math.max(this.lastBaseMs || 0, this.drawMs || 0) < SHOT_REFRESH_MS;
+      if (onlyMoved && !far && this.moveShotFits()) this.drawMoveShot();
       else {
         clearTimeout(this._restTimer); this._restTimer = 0;
         const t0 = performance.now();
         this.renderBase();
         this.lastBaseMs = performance.now() - t0;
         this.takeMoveShot();
+        this.scheduleBackdrop();
         // what a full redraw costs is mostly the card's (1,000,000 objects: 10 ms of script, 700 ms to the next frame): measure to the next frame
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { this.drawMs = Math.max(this.lastBaseMs, performance.now() - t0); });
       }
@@ -960,20 +969,74 @@ export class View {
     const m = this.moveShot;
     return !!m && m.doc === this.doc && m.space === this.doc.space && !this.panes && !this.entered && m.key === this.moveKey() && this.zoom / m.zoom < 64 && m.zoom / this.zoom < 64;
   }
-  /** The last full picture, moved and scaled to where the view is now; the full redraw follows when the movement rests. */
+  /**
+   * The last full picture, moved and scaled to where the view is now; the full redraw follows when the movement rests. Under it the
+   * backdrops (the whole space, four times the view around it: buildBackdrop) fill what the moved picture no longer covers, so a
+   * zoom out on a big drawing no longer shows an empty sheet around a shrinking picture until it rests.
+   */
   drawMoveShot() {
-    const m = this.moveShot, ctx = this.bctx, d = this.dpr, k = this.zoom / m.zoom, p = this.toScreen(m.cx, m.cy);
+    const m = this.moveShot, ctx = this.bctx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = this.doc.layout ? this.colors.desk : this.colors.bg;
     ctx.fillRect(0, 0, this.base.width, this.base.height);
-    // a screen point q of the shot lands at p + k (q − at)
     ctx.imageSmoothingEnabled = true;
-    ctx.setTransform(k, 0, 0, k, d * (p.x - k * m.at.x + this.x0 * (1 - k)), d * (p.y - k * m.at.y + this.y0 * (1 - k)));
-    ctx.drawImage(m.canvas, 0, 0);
+    const key = m.key;
+    for (const b of this.backdrops || []) if (b.key === key && b.doc === this.doc && b.space === this.doc.space) this.drawShot(ctx, b);
+    this.drawShot(ctx, m);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.movedShots = (this.movedShots || 0) + 1;
     clearTimeout(this._restTimer);
     this._restTimer = setTimeout(() => { this._restTimer = 0; this._otherBase = true; this.invalidate(true); }, MOVE_REST_MS);
+  }
+
+  /** A picture taken at view (cx, cy, zoom), moved and scaled to where the view is now: a screen point q of it lands at p + k (q − at). */
+  drawShot(ctx, m) {
+    const d = this.dpr, k = this.zoom / m.zoom, p = this.toScreen(m.cx, m.cy);
+    ctx.setTransform(k, 0, 0, k, d * (p.x - k * m.at.x + this.x0 * (1 - k)), d * (p.y - k * m.at.y + this.y0 * (1 - k)));
+    ctx.drawImage(m.canvas, 0, 0);
+  }
+  scheduleBackdrop() {
+    clearTimeout(this._bdTimer); this._bdTimer = 0;
+    if (this.moveShot && typeof setTimeout === 'function') this._bdTimer = setTimeout(() => this.buildBackdrop(), BACKDROP_IDLE_MS);
+  }
+  /**
+   * While the view rests, one picture under the moved one (drawMoveShot) is made per pause, each a full redraw into a canvas of its own:
+   * the whole space (made again only when the drawing changes) and four times the view around where it is (again once the view has
+   * left it). Only for drawings slow enough to move a picture at all (takeMoveShot); none on split screen, in a viewport or a turned view.
+   */
+  buildBackdrop() {
+    this._bdTimer = 0;
+    if (!this.moveShot || this._restTimer || this.dirtyBase || this.panes || this.entered || this.tw || typeof document === 'undefined') return;
+    const key = this.moveKey(), doc = this.doc, space = doc.space;
+    this.backdrops = (this.backdrops || []).filter((b) => b.key === key && b.doc === doc && b.space === space);
+    const halfW = this.w / 2, halfH = this.h / 2;
+    const covers = (b) => Math.abs(this.cx - b.cx) + halfW / this.zoom <= halfW / b.zoom && Math.abs(this.cy - b.cy) + halfH / this.zoom <= halfH / b.zoom;
+    let want = null, allZ = 0;
+    const all = this.backdrops.find((b) => b.kind === 'all'), e = all ? null : this.extents();
+    const allWant = e && validBounds(e) ? { kind: 'all', cx: (e.minX + e.maxX) / 2, cy: (e.minY + e.maxY) / 2, zoom: Math.min(this.w / Math.max(e.maxX - e.minX, 1e-9), this.h / Math.max(e.maxY - e.minY, 1e-9)) * 0.95 } : null;
+    allZ = all ? all.zoom : allWant ? allWant.zoom : 0;
+    const near = this.backdrops.find((b) => b.kind === 'near');   // the nearer one first: what a zoom out shows first
+    if ((!near || !covers(near) || near.zoom > this.zoom / 2 || near.zoom < this.zoom / 8) && this.zoom / 4 > allZ * 1.5) want = { kind: 'near', cx: this.cx, cy: this.cy, zoom: this.zoom / 4 };
+    else if (allWant && allWant.zoom < this.zoom * 0.75) want = allWant;
+    if (!want) return;
+    const shot = this.renderShotAt(want.cx, want.cy, want.zoom);
+    if (!shot) return;
+    this.backdrops = this.backdrops.filter((b) => b.kind !== want.kind);
+    this.backdrops.push({ ...shot, kind: want.kind, key, doc, space });
+    this.backdrops.sort((a, b) => (a.kind === 'all' ? -1 : 1) - (b.kind === 'all' ? -1 : 1));   // the whole space first, under the rest
+    this.scheduleBackdrop();   // the next one at the next pause
+  }
+  /** A full redraw at another view into a canvas of its own, the screen's size; the view and its canvas are put back. */
+  renderShotAt(cx, cy, zoom) {
+    const c = document.createElement('canvas');
+    c.width = this.base.width; c.height = this.base.height;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    const saved = { base: this.base, bctx: this.bctx, cx: this.cx, cy: this.cy, zoom: this.zoom };
+    let at;
+    this.base = c; this.bctx = g; this.cx = cx; this.cy = cy; this.zoom = zoom;
+    try { this.renderBase(); at = this.toScreen(cx, cy); } catch { return null; } finally { Object.assign(this, saved); }
+    return { canvas: c, cx, cy, zoom, at };
   }
 
   renderBase() {
@@ -1143,7 +1206,7 @@ export class View {
       if (e.obl) ctx.transform(1, 0, -Math.tan(e.obl), 1, 0, 0);   // oblique angle (P.7): the glyphs lean right for a positive angle
       ctx.globalAlpha = alpha ?? 1;
       ctx.fillStyle = this.ink(color);
-      ctx.font = (hpx * FONT_EM).toFixed(2) + 'px ' + (familyOf(e.font, DRAWING_FONT));
+      ctx.font = (hpx * fontEm(e.font)).toFixed(2) + 'px ' + (familyOf(e.font, DRAWING_FONT));
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = e.ha === 'center' ? 'center' : e.ha === 'right' ? 'right' : 'left';
       if (lay.runs) lay.lines.forEach((_, i) => fillRichLine(ctx, lay, i, e, { scale: k, family: DRAWING_FONT, color, paint: (c) => this.ink(c) }));   // inline format codes (mtext.js)

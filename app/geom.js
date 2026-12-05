@@ -13,7 +13,7 @@ import { dimGeometry } from './dims.js';
 import { wireBoxPrims } from './acis-plan.js';   // sg-2323: the plan wireframe of solids / meshes kept on a block (their boxes count for bounds and picking)
 import { bpParts } from './blockparams.js';   // 0.10 SU.1804: the objects one reference shows
 import { leaderGeometry, leaderStyle, leaderExtrasTx, leaderStretchMore } from './leader.js';   // ORS.15: + extra leader lines, block content
-import { advance, advanceIn } from './font.js';
+import { advance, advanceIn, capOf } from './font.js';
 import { richOf, heightFactor } from './mtext.js';
 import { lineDirs, bidiRuns } from './bidi-text.js';   // ORS.17: right-to-left text
 import { viewportOutline } from './vpclip.js';   // ORS.16: a clipped viewport's outline (that file imports nothing)
@@ -259,12 +259,14 @@ function ellipsePrims(e) {
 export const LINE_SPACING = 5 / 3;  // × text height, baseline to baseline (AutoCAD's MTEXT default)
 /** Font size for a text height: CAD text height is the capital height (Helvetica's is 0.718 em). */
 export const FONT_EM = 1 / 0.718;
+/** Font size for a text height in a named face: its capitals are the height, as AutoCAD sets TrueType text (font.js capOf). */
+export const fontEm = (font) => 1 / capOf(font);
 
 /** Width of a line of a text entity's text, in drawing units (Helvetica metrics, see font.js). */
 let measureHook = null;
 /** SHX text (0.8 D8.7): a measurer (s, e) → width in drawing units, or null to leave the string to the built-in face (shx-text.js). */
 export function setTextMeasure(fn) { measureHook = fn; }
-export const textWidth = (s, e) => { const w = measureHook ? measureHook(s, e) : null; return w !== null && w !== undefined ? w : (e.font ? advanceIn(e.font, s) : advance(s)) / 1000 * e.h * FONT_EM * (e.wf || 1); };
+export const textWidth = (s, e) => { const w = measureHook ? measureHook(s, e) : null; return w !== null && w !== undefined ? w : (e.font ? advanceIn(e.font, s) : advance(s)) / 1000 * e.h * fontEm(e.font) * (e.wf || 1); };
 
 let layouts = new WeakMap();
 /** Forget every measured text (a font was loaded or removed). */
@@ -349,7 +351,7 @@ function richRuns(lines, e, rich) {
         const sw = STACK_SCALE * hf * Math.max(advance(g.stack.num), advance(g.stack.den)) / 1000 * em;
         r = { text, st: g.st, x, w: sw, hf, stack: { num: g.stack.num, den: g.stack.den, sep: g.stack.sep } };
       } else {
-        const adv = advanceIn(g?.st?.font || e.font, text) / 1000 * em * hf * wfac, tr = g?.st?.tr;
+        const adv = advanceIn(g?.st?.font || e.font, text) / 1000 * em * hf * wfac * fontEm(g?.st?.font || e.font) / FONT_EM, tr = g?.st?.tr;
         r = { text, st: g?.st, x, w: adv, hf };
         if (tr && tr > 0 && tr !== 1 && n > 1) r.trk = tr;   // \T tracking: AutoCAD keeps the run's length and sets the letters apart, narrower (mtext-draw.js)
       }
@@ -371,7 +373,7 @@ function richMeasure(e, rich) {
       let n = 1;
       while (k + n < str.length && own[off + k + n] === gi) n++;
       if (g?.tab) w = tabStop(w, e.h);
-      else w += advanceIn(g?.st?.font || e.font, str.slice(k, k + n)) / 1000 * em * heightFactor(g?.st, e.h) * (g?.st?.w || 1);
+      else w += advanceIn(g?.st?.font || e.font, str.slice(k, k + n)) / 1000 * em * heightFactor(g?.st, e.h) * (g?.st?.w || 1) * fontEm(g?.st?.font || e.font) / FONT_EM;
       k += n;
     }
     return w;

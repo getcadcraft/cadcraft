@@ -29,7 +29,7 @@ import { findPicture, pdfImage, drawPictures, readyBitmaps, decodeRaster, pngFro
 import { findPdf, pdfRefs, pdfFrame } from './pdfmodel.js';
 import { peekVector, preparePdfs } from './pdfhost.js';
 import { emitPdf } from './pdf-emit.js';
-import { textLayout, textCorners, viewportCorners, viewportMatrix, mMul, mApply, FONT_EM, emptyBounds, growPt, validBounds, primBounds, clipInfinite } from './geom.js';
+import { textLayout, textCorners, viewportCorners, viewportMatrix, mMul, mApply, FONT_EM, fontEm, emptyBounds, growPt, validBounds, primBounds, clipInfinite } from './geom.js';
 import { UNIT_MM, makePaper, sOf, nOf, scaleLabel } from './sheets.js';
 import { fillRichLine, fillPlainLine, runColor } from './mtext-draw.js';
 import { plainVisual, runVisual, hasGlyph, hasRtl } from './bidi-text.js';   // ORS.17: right-to-left text
@@ -914,7 +914,7 @@ export function drawPreview(ctx, list, { pxPerMm, pen = 0.25, font = 'Helvetica,
       ctx.fillStyle = mk.color; ctx.beginPath(); ctx.moveTo(l[0], l[1]); for (let i = 2; i + 1 < l.length; i += 2) ctx.lineTo(l[i], l[i + 1]); ctx.closePath(); ctx.fill();
     }
     for (const t of v.texts) {
-      const e = t.e, lay = textLayout(e), fs = e.h * FONT_EM * pxPerMm;
+      const e = t.e, lay = textLayout(e), fs = e.h * fontEm(e.font) * pxPerMm;
       if (fs < 0.6) continue;
       const p = { x: T[0] * e.x + T[4], y: T[3] * e.y + T[5] };
       ctx.setTransform(1, 0, 0, 1, 0, 0);

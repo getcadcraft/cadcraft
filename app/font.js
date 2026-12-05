@@ -104,3 +104,32 @@ export function advanceIn(name, s) {
   if (w !== null && w !== undefined) return w;
   return MONO.test(n) ? 600 * [...s].length : advance(s);
 }
+
+/**
+ * A typeface's capital height as a fraction of its size. AutoCAD sets a TrueType text so that its capitals are the text height,
+ * whatever the face: Calibri's capitals are 0.632 of its size, Arial's 0.716, so a Calibri text at our one Helvetica ratio came out
+ * 12 % small. In the page the face the computer really draws is measured (a missing face falls back, and so does its ratio);
+ * without a page, known faces' own ratios. null / built-in names → Helvetica's 0.718.
+ */
+const CAPS = { arial: 0.716, calibri: 0.632, verdana: 0.727, tahoma: 0.727, 'segoe ui': 0.7, 'times new roman': 0.662, georgia: 0.693, cambria: 0.667, 'courier new': 0.571, consolas: 0.638, impact: 0.79, 'century gothic': 0.72, 'arial narrow': 0.716 };
+const capCache = new Map();
+let capCanvas = null;
+export function capOf(name) {
+  const n = fontName(name);
+  if (!n) return 0.718;
+  const k = n.toLowerCase();
+  let c = capCache.get(k);
+  if (c !== undefined) return c;
+  c = CAPS[k] ?? null;
+  if (typeof document !== 'undefined') {
+    try {
+      if (!capCanvas) capCanvas = document.createElement('canvas').getContext('2d');
+      capCanvas.font = '200px ' + familyOf(n);
+      const m = capCanvas.measureText('H'), a = m.actualBoundingBoxAscent / 200;
+      if (a > 0.4 && a < 0.95) c = a;
+    } catch { /* no canvas: the table */ }
+  }
+  if (!(c > 0)) c = 0.718;
+  capCache.set(k, c);
+  return c;
+}

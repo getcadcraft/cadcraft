@@ -12,7 +12,7 @@
  * lines. Bold and italic use the canvas' own synthesis of the one family there is.
  */
 import { aciHex } from './doc.js';
-import { FONT_EM, STACK_SCALE } from './geom.js';
+import { FONT_EM, STACK_SCALE, fontEm } from './geom.js';
 import { familyOf } from './font.js';
 
 /** A run's colour: its own when it sets one, else the object's. Colour 7 (\C7) is the ink, white or black by the background as in
@@ -21,6 +21,7 @@ export function runColor(st, base, ink = 'ink') {
   const c = st?.color;
   if (!c) return base;
   if (c.rgb) return c.rgb;
+  if (c.aci === 0) return ink;   // \C0 ByBlock: a text on a sheet or in the model is outside any block, so colour 7 as AutoCAD draws it
   const h = aciHex(c.aci);
   return h === 'ink' ? (c.aci === 7 ? ink : base) : h;
 }
@@ -43,7 +44,7 @@ export function fillRichLine(ctx, lay, i, e, { scale, family, color, ink = 'ink'
   ctx.direction = 'ltr';   // ORS.17: never the page's own direction
   for (const r of lay.runs[i]) {
     const x = x0 + (r.x / wf) * scale, w = (r.w / wf) * scale;
-    const px = e.h * FONT_EM * scale * r.hf * (r.stack ? STACK_SCALE : 1);
+    const px = e.h * (r.stack ? FONT_EM : fontEm(r.st?.font || e.font)) * scale * r.hf * (r.stack ? STACK_SCALE : 1);   // a face's capitals are the height (font.js capOf)
     const st = r.st || {};
     ctx.fillStyle = paint(runColor(st, color, ink));
     ctx.font = (st.i ? 'italic ' : '') + (st.b ? 'bold ' : '') + px.toFixed(2) + 'px ' + (familyOf(st.font || e.font, family) || family);

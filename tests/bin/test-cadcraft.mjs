@@ -6674,6 +6674,9 @@ section('MTEXT keeps its formatting (0.7 D7.17; mtext.js)');
     const st7 = Mt.parse('{\\C7;A}').segs.find((g) => g.text === 'A').st;
     ok(runColor(st7, '#008020') === 'ink' && runColor(st7, '#008020', '#000000') === '#000000', '\\C7 in a green MTEXT draws white or black (the ink), not green');
     ok(runColor(Mt.parse('{\\C1;A}').segs.find((g) => g.text === 'A').st, '#008020') === '#ff0000' && runColor({}, '#008020') === '#008020', 'another \\C colour is its own; no code keeps the object\'s');
+    ok(runColor(Mt.parse('{\\C0;A}').segs.find((g) => g.text === 'A').st, '#008020') === 'ink', '\\C0 (ByBlock) in a green MTEXT on a sheet draws white or black, as AutoCAD');
+    // a face's capitals are the text height, as AutoCAD sets TrueType text: Calibri's are 0.632 of its size, so it is set larger than Arial
+    ok(Math.abs(G.fontEm('Calibri') - 1 / 0.632) < 1e-9 && Math.abs(G.fontEm(null) - G.FONT_EM) < 1e-12, 'Calibri text is sized by its own capital height');
     const { Doc, resolveColor } = await load('doc.js');
     const cd = new Doc();
     cd.layers.set('G', { name: 'G', color: 3 });
