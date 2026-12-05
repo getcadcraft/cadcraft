@@ -15,13 +15,14 @@ import { aciHex } from './doc.js';
 import { FONT_EM, STACK_SCALE } from './geom.js';
 import { familyOf } from './font.js';
 
-/** A run's colour: its own when it sets one, else the object's. */
-export function runColor(st, base) {
+/** A run's colour: its own when it sets one, else the object's. Colour 7 (\C7) is the ink, white or black by the background as in
+ *  AutoCAD, not the object's colour (a green MTEXT whose words say \C7 shows them white); `ink` is what 7 is drawn as. */
+export function runColor(st, base, ink = 'ink') {
   const c = st?.color;
   if (!c) return base;
   if (c.rgb) return c.rgb;
   const h = aciHex(c.aci);
-  return h === 'ink' ? base : h;
+  return h === 'ink' ? (c.aci === 7 ? ink : base) : h;
 }
 
 /**
@@ -34,7 +35,7 @@ export function fillPlainLine(ctx, line, x, y, rtl, i) {
   ctx.fillText(line, x, y);
 }
 
-export function fillRichLine(ctx, lay, i, e, { scale, family, color, paint = (c) => c }) {
+export function fillRichLine(ctx, lay, i, e, { scale, family, color, ink = 'ink', paint = (c) => c }) {
   const wf = e.wf || 1, W = lay.widths[i] / wf;
   const x0 = (e.ha === 'center' ? -W / 2 : e.ha === 'right' ? -W : 0) * scale;
   const y = -lay.baselines[i] * scale;
@@ -44,7 +45,7 @@ export function fillRichLine(ctx, lay, i, e, { scale, family, color, paint = (c)
     const x = x0 + (r.x / wf) * scale, w = (r.w / wf) * scale;
     const px = e.h * FONT_EM * scale * r.hf * (r.stack ? STACK_SCALE : 1);
     const st = r.st || {};
-    ctx.fillStyle = paint(runColor(st, color));
+    ctx.fillStyle = paint(runColor(st, color, ink));
     ctx.font = (st.i ? 'italic ' : '') + (st.b ? 'bold ' : '') + px.toFixed(2) + 'px ' + (familyOf(st.font || e.font, family) || family);
     const thick = Math.max(1, e.h * scale * 0.06);
     if (r.stack) {

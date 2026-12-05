@@ -379,12 +379,16 @@ function richMeasure(e, rich) {
 }
 
 /** Break one line into lines no wider than the text's wrap width (a word longer than that keeps its own line). */
+/** Our letter widths are within a few per cent of the program that wrote the file: a text it sized to its words (AutoCAD fits the width
+ *  to them) must not break on that difference, so a line may run this much past the width before it wraps. */
+const WRAP_SLACK = 1.03;
 function wrapLine(line, e, wOf = (str) => textWidth(str, e), off = 0) {
-  if (wOf(line, off) <= e.ww) return [line];
+  const ww = e.ww * WRAP_SLACK;
+  if (wOf(line, off) <= ww) return [line];
   const out = [];
   let cur = '', curOff = off, pos = off;   // where `cur` and the next word start in the whole text (a formatted text measures by place)
   for (const word of line.split(/(?<= )/)) {
-    if (cur && wOf((cur + word).trimEnd(), curOff) > e.ww) { out.push(cur.trimEnd()); cur = word.trimStart(); curOff = pos + word.length - cur.length; } else cur += word;
+    if (cur && wOf((cur + word).trimEnd(), curOff) > ww) { out.push(cur.trimEnd()); cur = word.trimStart(); curOff = pos + word.length - cur.length; } else cur += word;
     pos += word.length;
   }
   if (cur || !out.length) out.push(cur.trimEnd());
@@ -598,6 +602,22 @@ export function* entityBoundsSteps(e, blocks) {
   const b = emptyBounds(), blk = blocks?.get(e.block);
   if (blk) {
     const m = insertMatrix(e, blk);
+    // the block's own boxes (blockBox, kept per block object and shared by every reference of it) moved by the reference: no prims.
+    // Square to the axes (no turn, or a quarter turn) the moved box is exact; turned any other way, each part's box is moved, a little
+    // larger than the part. A stage block of 4.3 million points took 0.75 s here at every open.
+    const bb = !blk.bp && similarityScale(m) ? blockBox(blk, blocks, 0) : null;
+    if (bb) {
+      const square = Math.abs(m[1]) < 1e-12 * Math.abs(m[0]) || Math.abs(m[0]) < 1e-12 * Math.abs(m[1]);
+      const corners = (x) => { if (validBounds(x)) for (const [px, py] of [[x.minX, x.minY], [x.maxX, x.minY], [x.maxX, x.maxY], [x.minX, x.maxY]]) { const q = mApply(m, { x: px, y: py }); growPt(b, q.x, q.y); } };
+      if (square) corners(bb.all);
+      else {
+        for (const x of bb.boxes) corners(x);
+        if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) for (const q of txPrim(p, m)) primBounds(q, b);
+      }
+      for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const q of txPrim(p, m)) primBounds(q, b);
+      if (!validBounds(b)) growPt(b, e.x, e.y);
+      return b;
+    }
     let n = 0;
     for (const c of (blk.bp ? bpParts(blk, e.bp) : blk.entities)) { for (const p of prims(c, blocks, 1)) for (const q of txPrim(p, m)) primBounds(q, b); if (++n % 256 === 0) yield; }
     if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) for (const q of txPrim(p, m)) primBounds(q, b);

@@ -366,7 +366,7 @@ function textOut(w, t, face, geometry, report) {
     const W = lay.widths[i], x0 = e.ha === 'center' ? -W / 2 : e.ha === 'right' ? -W : 0, ly = lay.baselines[i];
     for (const r of lay.runs[i]) {
       const st = r.st || {}, size = fs * r.hf * (r.stack ? STACK_SCALE : 1), lx = x0 + r.x, thick = Math.max(0.05, e.h * 0.06);
-      const color = runColor(st, t.color);
+      const color = runColor(st, t.color, t.ink7 || '#000000');
       if (r.stack) {
         const bar = ly + 0.36 * e.h * r.hf, cw = (str) => widthOf(face, str, size) * wf;
         for (const [str, dy] of [[r.stack.num, bar + 0.12 * e.h * r.hf], [r.stack.den, bar - 0.12 * e.h * r.hf - 0.718 * size]]) {

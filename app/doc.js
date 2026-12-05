@@ -83,6 +83,7 @@ export class Doc {
     this.undoStack = [];
     this.redoStack = [];
     this.version = 0;               // bumps on every change (renderers cache on it)
+    this.paperOnlySteps = 0;        // steps that changed only sheet objects (modelVersion)
     this.savedVersion = 0;
     this.listeners = new Set();
     this.pending = null;
@@ -113,6 +114,9 @@ export class Doc {
   }
 
   get dirty() { return this.version !== this.savedVersion; }
+  /** Like `version`, but the same after a step that changed only objects on sheets (a viewport's view after panning inside it,
+   *  a note on a sheet): the model's picture is not built again for those. Any other change, undo and redo move it on. */
+  get modelVersion() { return this.version - this.paperOnlySteps; }
 
   /** A setting the file keeps changed outside an undo step (the current dimension settings, sg-2173): the drawing needs saving. */
   touch() { this.version++; this.emit(); }
@@ -248,6 +252,7 @@ export class Doc {
       this.redoStack.length = 0;
       this.liveHook?.step(step);
       this.version++;
+      if (step.ops.every((op) => op.map && !op.order && this.layouts.some((l) => l.entities === op.map))) this.paperOnlySteps++;   // sheets only (not the model, not a block being edited)
       this.emit();
       this.emitLayers();
     }
@@ -634,7 +639,7 @@ export function nearestAci(hex) {
 /** The colour an entity draws in: 'ink' or '#rrggbb'. `byBlock` is the parent insert's colour. */
 export function resolveColor(doc, e, byBlock = null, parentLayer = null) {
   let c = e.color;
-  if (c === 0) c = byBlock;
+  if (c === 0) c = byBlock ?? 7;   // ByBlock outside any block is colour 7 (white or black), as AutoCAD draws it, not the layer's
   if (c === null || c === undefined || c === 256) {
     const lname = e.layer === '0' && parentLayer ? parentLayer : e.layer;
     c = doc.layers.get(lname)?.color ?? 7;

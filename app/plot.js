@@ -133,7 +133,7 @@ export function displayList(doc, sheet, { mono = true, style, cloud, shareBlocks
       const out = {
         layer(n) { c2 = n; layersUsed.add(n); },
         stroke(color, ps, lw = -3, o) { const p = pen(color, lw); sl(p.color, p.lw, alphaOf(o), p.cap, p.join).push(...ps); },
-        text(color, e, o) { ft.push({ color: ink(color), e, alpha: alphaOf(o), layer: c2 }); },
+        text(color, e, o) { ft.push({ color: ink(color), ink7: ink('ink'), e, alpha: alphaOf(o), layer: c2 }); },
         point(color, x, y) { fp.push({ color: ink(color), x, y, layer: c2 }); },
         fill: no, gradient: no, mask: no, picture: no, pdf: no, infinite: no,
       };
@@ -160,7 +160,7 @@ export function displayList(doc, sheet, { mono = true, style, cloud, shareBlocks
         }
       },
       gradient(g, o) { for (const b of gradientBands(g, gradientDpi > 0 ? bandsFor(g, gradientDpi) : undefined)) fills.push({ color: ink(b.color), loops: b.loops, alpha: alphaOf(o), layer: cur }); },   // ORS.7 (hatch-gradient.js): bands painted in order
-      text(color, e, o) { texts.push({ color: ink(color), e, alpha: alphaOf(o), layer: cur }); },
+      text(color, e, o) { texts.push({ color: ink(color), ink7: ink('ink'), e, alpha: alphaOf(o), layer: cur }); },
       // a text's background mask (0.5 WL.8): the paper's white, or its own colour on a colour plot
       mask(color, loop, o) { masks.push({ color: o?.wipe || black ? '#ffffff' : ink(color), loop, layer: cur }); },
       point(color, x, y) { points.push({ color: ink(color), x, y, layer: cur }); },
@@ -541,7 +541,7 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null, fonts = 
       out.raw('h f');
     }
     for (const p of v.points) { out.oc(layerOf(p)); out.strokeColor(p.color); out.raw(num(p.x) + ' ' + num(p.y) + ' m ' + num(p.x) + ' ' + num(p.y) + ' l S'); }
-    for (const t of v.texts) { out.oc(layerOf(t)); out.alpha(t.alpha); missing += out.text(t.e, t.color); nTexts++; }
+    for (const t of v.texts) { out.oc(layerOf(t)); out.alpha(t.alpha); out.ink7 = t.ink7; missing += out.text(t.e, t.color); nTexts++; }
     out.oc(null);
     out.raw('Q');
   }
@@ -570,7 +570,7 @@ async function formOf(f, pen, { use = null, fonts = null, ocg = null } = {}) {
     out.raw('S');
   }
   for (const p of f.points) { out.oc(p.layer); out.strokeColor(p.color); out.raw(num(p.x) + ' ' + num(p.y) + ' m ' + num(p.x) + ' ' + num(p.y) + ' l S'); }
-  for (const t of f.texts) { out.oc(t.layer); out.alpha(t.alpha); missing += out.text(t.e, t.color); }
+  for (const t of f.texts) { out.oc(t.layer); out.alpha(t.alpha); out.ink7 = t.ink7; missing += out.text(t.e, t.color); }
   out.oc(null);
   const content = new TextEncoder().encode(out.lines.join('\n') + '\n');
   const packed = await deflate(content);
@@ -701,7 +701,7 @@ Ops.prototype.richText = function richText(e, color, lay) {
     }
     for (let k = 0; k < lay.runs[i].length; k++) {
       const r = lay.runs[i][k];
-      const st = r.st || {}, col = runColor(st, color), size = base * r.hf * (r.stack ? STACK_SCALE : 1), lx = rtlLine ? xs[k] : x0 + r.x, thick = Math.max(0.05, e.h * 0.06);
+      const st = r.st || {}, col = runColor(st, color, this.ink7 || '#000000'), size = base * r.hf * (r.stack ? STACK_SCALE : 1), lx = rtlLine ? xs[k] : x0 + r.x, thick = Math.max(0.05, e.h * 0.06);
       if (r.stack) {
         const bar = ly + 0.36 * e.h * r.hf, cw = (str) => advance(str) / 1000 * size * wf;
         put(r.stack.num, size, lx + (r.w - cw(r.stack.num)) / 2, bar + 0.12 * e.h * r.hf, st, col);
@@ -923,7 +923,7 @@ export function drawPreview(ctx, list, { pxPerMm, pen = 0.25, font = 'Helvetica,
       ctx.globalAlpha = t.alpha ?? 1;
       ctx.fillStyle = t.color; ctx.font = fs.toFixed(2) + 'px ' + (familyOf(e.font, font) || font);
       ctx.textAlign = e.ha === 'center' ? 'center' : e.ha === 'right' ? 'right' : 'left'; ctx.textBaseline = 'alphabetic';
-      if (lay.runs) lay.lines.forEach((_, i) => fillRichLine(ctx, lay, i, e, { scale: pxPerMm, family: font, color: t.color }));   // inline format codes (mtext.js)
+      if (lay.runs) lay.lines.forEach((_, i) => fillRichLine(ctx, lay, i, e, { scale: pxPerMm, family: font, color: t.color, ink: t.ink7 || '#000000' }));   // inline format codes (mtext.js)
       else lay.lines.forEach((line, i) => fillPlainLine(ctx, line, 0, -lay.baselines[i] * pxPerMm, lay.rtl, i));   // ORS.17
       ctx.setTransform(...T);
     }

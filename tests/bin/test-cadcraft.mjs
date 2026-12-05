@@ -6669,6 +6669,31 @@ section('MTEXT keeps its formatting (0.7 D7.17; mtext.js)');
     const ind = G.textLayout({ type: 'text', s: 'AB', mt: '\\pi5;AB', h: 1, x: 0, y: 0, ha: 'left', va: 'top' });
     ok(ind.runs && Math.abs(ind.runs[0][0].x - 5) < 1e-9, 'a paragraph indent (\\pi5) moves its first line 5 units right', ind.runs && ind.runs[0][0].x);
   }
+  {   // colour 7 is the ink, as AutoCAD draws it: \C7 inside a green MTEXT, and ByBlock outside any block
+    const { runColor } = await load('mtext-draw.js');
+    const st7 = Mt.parse('{\\C7;A}').segs.find((g) => g.text === 'A').st;
+    ok(runColor(st7, '#008020') === 'ink' && runColor(st7, '#008020', '#000000') === '#000000', '\\C7 in a green MTEXT draws white or black (the ink), not green');
+    ok(runColor(Mt.parse('{\\C1;A}').segs.find((g) => g.text === 'A').st, '#008020') === '#ff0000' && runColor({}, '#008020') === '#008020', 'another \\C colour is its own; no code keeps the object\'s');
+    const { Doc, resolveColor } = await load('doc.js');
+    const cd = new Doc();
+    cd.layers.set('G', { name: 'G', color: 3 });
+    ok(resolveColor(cd, { layer: 'G', color: 0 }) === 'ink' && resolveColor(cd, { layer: 'G', color: 0 }, '#ff0000') === '#ff0000', 'ByBlock outside a block is the ink (not the layer\'s green); inside, the reference\'s colour');
+    // a text AutoCAD sized to its words does not break on our few per cent of width difference
+    const w = G.textLayout({ type: 'text', s: 'one two', h: 1, x: 0, y: 0, ha: 'left', va: 'top' }).widths[0];
+    ok(G.textLayout({ type: 'text', s: 'one two', h: 1, x: 0, y: 0, ha: 'left', va: 'top', ww: w * 0.99 }).lines.length === 1, 'a width 1 % under the words keeps them on one line');
+    ok(G.textLayout({ type: 'text', s: 'one two', h: 1, x: 0, y: 0, ha: 'left', va: 'top', ww: w * 0.8 }).lines.length === 2, 'a clearly narrower width still wraps');
+    // a step that changes only a sheet (a viewport's view after panning inside it) keeps the model's version: its picture is not built again
+    const md = new Doc(), sheet = new Map();
+    md.layouts.push({ name: 'A0', paper: { w: 1189, h: 841, unit: 'mm', x0: 0, y0: 0 }, entities: sheet });
+    sheet.set(9001, { type: 'viewport', layer: '0', x: 100, y: 100, w: 50, h: 50, cx: 0, cy: 0, s: 1 });
+    md.change('draw', () => md.add({ type: 'line', layer: '0', x1: 0, y1: 0, x2: 1, y2: 1 }));
+    const m0 = md.modelVersion, v0 = md.version;
+    md.change('viewport view', () => md.update(9001, { ...sheet.get(9001), cx: 5 }, sheet));
+    ok(md.version === v0 + 1 && md.modelVersion === m0, 'a sheet-only step moves the version but not the model\'s', `${md.version} ${md.modelVersion}`);
+    md.change('draw', () => md.add({ type: 'line', layer: '0', x1: 2, y1: 2, x2: 3, y2: 3 }));
+    md.undo();
+    ok(md.modelVersion > m0 + 1, 'a model change and an undo move the model\'s version on');
+  }
   // the layout carries runs; line widths follow them
   const lay = G.textLayout(a);
   ok(lay.runs && lay.runs.length === lay.lines.length && lay.runs[0].map((r) => r.text).join('') === lay.lines[0], 'the layout has the lines as runs (same text)', lay.runs && lay.runs.map((r) => r.map((x) => x.text).join('|')).join(' // '));

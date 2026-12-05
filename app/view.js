@@ -738,7 +738,7 @@ export class View {
    * look and an edge moves tens of pixels as you zoom. Past FAR_PX the cache is built again around the focus.
    */
   cacheOf(map, frozen = null, focus = null) {
-    const v = this.doc.version + ':' + (this.doc.pictureVersion || 0) + this.orsKey();   // ORS.5 / ORS.28: hidden objects and the locked-layer fade count too; pictures attached without an undo step (WL.14, cad-files) count too
+    const v = (map === this.doc.model ? 'm' + this.doc.modelVersion : this.doc.version) + ':' + (this.doc.pictureVersion || 0) + this.orsKey();   // a sheet-only step (a viewport's new view) keeps the model's picture   // ORS.5 / ORS.28: hidden objects and the locked-layer fade count too; pictures attached without an undo step (WL.14, cad-files) count too
     const fk = frozenKey(frozen);
     let byKey = null;
     if (fk) {
@@ -890,14 +890,14 @@ export class View {
         at(0, fb);
         if (!solid) touch(fb, true);   // its outline is linework too
         const f = fillFor(color, solid, o);
-        for (const l of (o?.nz ? loops : nonzeroLoops(loops))) { ring(f.path, l); f.path.closePath(); }   // every fill non-zero (geom.js nonzeroLoops): objects that overlap add up
+        for (const l of (o?.nz ? loops : nonzeroLoops(loops))) ring(f.path, l);   // every fill non-zero (geom.js nonzeroLoops): objects that overlap add up; no closePath: a fill closes each ring itself, and Chromium's closePath cost ~20 µs a ring (1.5 s of a 6 s open)
         if (!solid) { const p = pathFor(color, -3, o, loops.reduce((n, l) => n + (l.length >> 1), 0)); for (const l of loops) ring(p, l); }   // patterned: tone plus outline
       },
       gradient(g, o) {   // ORS.7 (hatch-gradient.js): a fill batch of its own, in the objects' order
         const gb = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         for (const l of g.loops) { const b = boxOfPts(l); gb.x0 = Math.min(gb.x0, b.x0); gb.y0 = Math.min(gb.y0, b.y0); gb.x1 = Math.max(gb.x1, b.x1); gb.y1 = Math.max(gb.y1, b.y1); }
         at(0, gb);
-        const path = new Path2D(); for (const l of nonzeroLoops(g.loops)) { ring(path, l); path.closePath(); }
+        const path = new Path2D(); for (const l of nonzeroLoops(g.loops)) ring(path, l);
         fills.set('grad#' + fills.size, { path, grad: shiftFill(g, origin.x, origin.y), alpha: alphaOf(o) }); lastFill = null;
       },
       text(color, e, o) { const r = Math.max(1, String(e.s ?? '').length) * (e.h || 1) * 1.2 + (e.ww || 0); at(3, { x0: e.x - r, y0: e.y - r, x1: e.x + r, y1: e.y + r }); texts.push({ e, color, alpha: alphaOf(o) }); },
