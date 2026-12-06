@@ -70,6 +70,25 @@ import { runNow, ticker } from './slices.js';   // 0.11 PERF.9: walkSteps, the w
 export const REF_FADE = 0.3;
 const COMPOSITE = new Set(['insert', 'dim', 'mleader']);   // objects that draw other objects (walkSteps' parts())
 
+/**
+ * In a formatted text, `\C256;` is the layer's colour whatever the text's own is (AutoCAD: an orange label in a ByBlock text drew white
+ * here, the text's colour). The code is swapped for the layer's colour before the text goes out, so every output draws it. One copy per
+ * text and layer colour: entities are replaced, never mutated, so the copy's layout stays cached (geom.js textLayout).
+ */
+const BYLAYER_CODE = /\\C256;/g;
+const byLayerCopies = new WeakMap();
+export function byLayerRuns(doc, e, parentLayer = null) {
+  if (!e.mt || !e.mt.includes('\\C256;')) return e;
+  const c = doc.layers.get(e.layer === '0' && parentLayer ? parentLayer : e.layer)?.color ?? 7;
+  const hex = typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? parseInt(c.slice(1), 16) : null;
+  const code = hex !== null ? '\\c' + (((hex & 255) << 16) | (hex & 0xff00) | (hex >> 16)) + ';' : '\\C' + (Number.isInteger(c) && c > 0 && c < 256 ? c : 7) + ';';
+  const hit = byLayerCopies.get(e);
+  if (hit && hit.code === code) return hit.te;
+  const te = { ...e, mt: e.mt.replace(BYLAYER_CODE, code) };
+  byLayerCopies.set(e, { code, te });
+  return te;
+}
+
 /** 0.11 PERF.9 (perf-finish-11): walk() runs walkSteps() at once. walkSteps is the same walk as a generator: it yields now and then (also
  *  inside a block reference with many objects), so view.js can build a big drawing's picture in slices (slices.js); the output is the same. */
 export function walk(doc, entities, out, opts = {}) { runNow(walkSteps(doc, entities, out, opts)); }
@@ -210,7 +229,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
         if (e.picName && findPicture(doc, e.picKey || e.s)) return;   // a picture's name (an OLE preview's title) stands in for it only until it is there
         if (e.pdfName && findPdf(doc, e.s.replace(/ \(\d+\)$/, ''))) return;   // …and an underlay's
         {
-          const te = mm ? txEntity(e, mm) : e;
+          const own = byLayerRuns(doc, e, parentLayer), te = mm ? txEntity(own, mm) : own;
           if (e.bgm) {   // a background mask (0.5 WL.8): before the text; out.mask draws it over the linework under it
             const win = e.bgm.color === 'bg', loop = maskLoop(te, e.bgm.scale);
             const mc = win ? 'ink' : resolveColor(doc, { ...e, color: e.bgm.color }, byBlock, parentLayer);
@@ -311,7 +330,7 @@ export function maskLoop(e, scale = 1.5) {
   const lay = textLayout(e), b = lay.box, m = Math.max(0, (Number.isFinite(scale) ? scale : 1.5) - 1) * e.h;
   let x0 = b.x, x1 = b.x + b.w;
   if (e.ww > 0 && e.ww > b.w) {   // the paragraph's own width, placed as its alignment places it
-    if (e.ha === 'center') { const c = (x0 + x1) / 2; x0 = c - e.ww / 2; x1 = c + e.ww / 2; } else if (e.ha === 'right') x0 = x1 - e.ww; else x1 = x0 + e.ww;
+    x0 = e.ha === 'center' ? -e.ww / 2 : e.ha === 'right' ? -e.ww : 0; x1 = x0 + e.ww;   // from the insertion point: a paragraph with its own alignment (\pxqc) keeps the same frame
   }
   const c = Math.cos(e.rot || 0), s = Math.sin(e.rot || 0), P = (x, y) => [e.x + x * c - y * s, e.y + x * s + y * c];
   const pts = [P(x0 - m, b.y - m), P(x1 + m, b.y - m), P(x1 + m, b.y + b.h + m), P(x0 - m, b.y + b.h + m)];

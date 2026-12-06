@@ -13,6 +13,13 @@ const HELV = [
   611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833,
   556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
 ];
+// Helvetica Bold's (Arial Bold has the same widths): a bold run of a formatted text is measured as it is drawn.
+const HELV_BOLD = [
+  278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556,
+  333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667,
+  611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889,
+  611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
+];
 /** Windows-1252 codes 0x80–0x9F (the PDF's WinAnsiEncoding). */
 export const CP1252 = { '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87, 'ˆ': 0x88, '‰': 0x89, 'Š': 0x8a, '‹': 0x8b, 'Œ': 0x8c, 'Ž': 0x8e, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '˜': 0x98, '™': 0x99, 'š': 0x9a, '›': 0x9b, 'œ': 0x9c, 'ž': 0x9e, 'Ÿ': 0x9f };
 /** Widths of characters above 0x7F (by Windows-1252 code) that differ from their base letter. */
@@ -20,15 +27,15 @@ const WIDE = { 0x80: 556, 0x85: 1000, 0x89: 1000, 0x8c: 1000, 0x91: 222, 0x92: 2
 /** Characters drawn as a close Windows-1252 one (⌀ as Ø, the true minus as a hyphen …). */
 export const SUBST = { '⌀': 'Ø', '−': '-', '′': "'", '″': '"', '\t': ' ' };
 
-/** Width of one character in 1/1000 em. */
-export function charAdvance(ch) {
+/** Width of one character in 1/1000 em (bold: in the bold face). */
+export function charAdvance(ch, bold = false) {
   ch = SUBST[ch] || ch;
-  const code = ch.codePointAt(0);
-  if (code >= 32 && code < 127) return HELV[code - 32];
+  const code = ch.codePointAt(0), T = bold ? HELV_BOLD : HELV;
+  if (code >= 32 && code < 127) return T[code - 32];
   const w = CP1252[ch] !== undefined ? WIDE[CP1252[ch]] : WIDE[code];
   if (w) return w;
   const b = ch.normalize('NFD')[0].codePointAt(0);
-  if (b >= 32 && b < 127) return HELV[b - 32];
+  if (b >= 32 && b < 127) return T[b - 32];
   return code >= 0x2e80 ? 1000 : 556;   // CJK and the like: about square
 }
 
@@ -48,21 +55,21 @@ function rtlGuess(part) {
   }
   return w;
 }
-function advanceRtl(s) {
+function advanceRtl(s, bold = false) {
   let w = 0;
   for (const part of s.split(RTL_SPLIT)) {
     if (!part) continue;
-    if (RTL_RE.test(part)) { const m = measureFont ? measureFont(BUILTIN_STACK, part) : null; w += m !== null && m !== undefined ? m : rtlGuess(part); }
-    else for (const ch of part) w += charAdvance(ch);
+    if (RTL_RE.test(part)) { const m = measureFont ? measureFont(BUILTIN_STACK, part, bold) : null; w += m !== null && m !== undefined ? m : rtlGuess(part); }
+    else for (const ch of part) w += charAdvance(ch, bold);
   }
   return w;
 }
 
-/** Width of a string in 1/1000 em. */
-export function advance(s) {
-  if (RTL_RE.test(s)) return advanceRtl(s);   // ORS.17
+/** Width of a string in 1/1000 em (bold: set in the bold face). */
+export function advance(s, bold = false) {
+  if (RTL_RE.test(s)) return advanceRtl(s, bold);   // ORS.17
   let w = 0;
-  for (const ch of s) w += charAdvance(ch);
+  for (const ch of s) w += charAdvance(ch, bold);
   return w;
 }
 
@@ -94,15 +101,84 @@ export function familyOf(name, fallback) {
   return `"${n}", ${g}`;
 }
 let measureFont = null;
-/** The page installs a canvas measurer (family, string) → advance in 1/1000 em; Node has none and keeps Helvetica's widths. */
-export function setFontMeasure(fn) { measureFont = fn; }
-/** Width of a string in 1/1000 em in the named font (null / the built-in names → Helvetica's metrics). */
-export function advanceIn(name, s) {
+/** The page installs a canvas measurer (family, string, bold?) → advance in 1/1000 em; Node has none and keeps Helvetica's widths. */
+export function setFontMeasure(fn) { measureFont = fn; avgCache.clear(); }
+/** Width of a string in 1/1000 em in the named font (null / the built-in names → Helvetica's metrics); bold: in its bold face. */
+export function advanceIn(name, s, bold = false) {
   const n = fontName(name);
-  if (!n) return advance(s);
-  const w = measureFont ? measureFont(familyOf(n), s) : null;
+  if (!n) return advance(s, bold);
+  const w = measureFont ? measureFont(familyOf(n), s, bold) : null;
   if (w !== null && w !== undefined) return w;
-  return MONO.test(n) ? 600 * [...s].length : advance(s);
+  return MONO.test(n) ? 600 * [...s].length : advance(s, bold);
+}
+
+// The letters of a face's average width, as its font file gives it (OS/2 xAvgCharWidth, Windows' tmAveCharWidth): a to z and the space,
+// weighted by how often English uses them, per thousand.
+const AVG_WEIGHTS = { a: 64, b: 14, c: 27, d: 35, e: 100, f: 20, g: 14, h: 42, i: 63, j: 3, k: 6, l: 35, m: 20, n: 56, o: 56, p: 17, q: 4, r: 49, s: 56, t: 71, u: 31, v: 10, w: 18, x: 3, y: 18, z: 2, ' ': 166 };
+const avgCache = new Map();
+/**
+ * A face's average letter width in 1/1000 em (Arial 441, Arial Bold 480). AutoCAD's MTEXT tracking (\T) sets every letter (T − 1) of
+ * these further on (geom.js richRuns). In the page the face the computer draws is measured, bold as bold; without one, Helvetica's widths.
+ */
+export function avgCharOf(name, bold = false) {
+  const n = fontName(name), k = (n || '') + (bold ? '|b' : '');
+  let a = avgCache.get(k);
+  if (a !== undefined) return a;
+  a = 0;
+  for (const ch in AVG_WEIGHTS) {
+    const w = measureFont ? measureFont(n ? familyOf(n) : BUILTIN_STACK, ch, bold) : null;
+    a += AVG_WEIGHTS[ch] * (w !== null && w !== undefined && w > 0 ? w : n && MONO.test(n) ? 600 : charAdvance(ch, bold));
+  }
+  a /= 1000;
+  avgCache.set(k, a);
+  return a;
+}
+
+let measureInk = null;
+const inkCache = new Map();
+const bearCache = new Map();
+/**
+ * The page installs a canvas measurer (family | null = the built-in face, string, bold?) → the string's ink in 1/1000 em:
+ * { top: how far it rises above the baseline, l: from its start to its first ink, r: from its last ink to its end }.
+ */
+export function setInkMeasure(fn) { measureInk = fn; inkCache.clear(); bearCache.clear(); }
+/**
+ * A letter's side bearings in 1/1000 em: { l, r }, the room its face leaves before and after its ink ("1" in Arial: 109 and 183).
+ * AutoCAD sets a line of a formatted text by its ink, not by this room (geom.js textLayout). Without a page: none.
+ */
+export function bearingsOf(name, ch, bold = false) {
+  const n = fontName(name), k = (n || '') + (bold ? '|b|' : '|') + ch;
+  let b = bearCache.get(k);
+  if (b !== undefined) return b;
+  const m = measureInk && ch && /\S/.test(ch) ? measureInk(n ? familyOf(n) : null, ch, bold) : null;
+  b = m && Number.isFinite(m.l) && Number.isFinite(m.r) ? { l: m.l, r: m.r } : NO_BEARING;
+  if (bearCache.size > 20000) bearCache.clear();
+  bearCache.set(k, b);
+  return b;
+}
+const NO_BEARING = Object.freeze({ l: 0, r: 0 });
+const ABOVE = /[̀-̽̕̚-̈́͆͊-͌͐-͒͗͛]/;   // combining marks that sit above the letter
+/** Without a page: a capital with a mark above it (Á, Ã, Ê, Ç has none above) is this many capital heights tall (Arial: 1.20 to 1.30). */
+const ACCENT_RISE = 1.23;
+/**
+ * How far the tallest glyph of `s` rises above the baseline, as a multiple of the face's capital height; 1 unless a glyph is clearly
+ * taller than a capital (an accented capital). AutoCAD sets the lines of a multi-line text by this (geom.js textLayout): a line with
+ * "Á" or "Ç Ã" in it takes more room than a line without. Plain ASCII is never measured (its letters end at the capital height).
+ */
+export function inkRise(name, s) {
+  const str = String(s ?? '');
+  if (!/[^\u0000-\u007F]/.test(str)) return 1;
+  const n = fontName(name), k = (n || '') + '\u0001' + str;
+  let r = inkCache.get(k);
+  if (r !== undefined) return r;
+  r = null;
+  const top = measureInk ? measureInk(n ? familyOf(n) : null, str)?.top : null;
+  if (top > 0) r = top / 1000 / capOf(n);
+  else { for (const ch of str) { if (ch !== ch.toLowerCase() && ABOVE.test(ch.normalize('NFD'))) { r = ACCENT_RISE; break; } } }
+  if (!(r >= 1.05)) r = 1;   // overshoot of round letters, a bracket a hair taller: not a taller line
+  if (inkCache.size > 20000) inkCache.clear();
+  inkCache.set(k, r);
+  return r;
 }
 
 /**

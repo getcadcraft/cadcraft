@@ -60,6 +60,7 @@
  */
 import { nonzeroLoops, txEntity, mApply, blockExtents, validBounds } from './geom.js';
 import { shiftFill } from './hatch-gradient.js';
+import { SOLID_ALPHA } from './view.js';
 
 /** Segments one line batch (Path2D) holds before the next batch of the same look starts. A GPU canvas in Chromium (Edge's WebView2,
  *  Chrome) that strokes one path of a few hundred thousand segments stops drawing what comes after it in that frame: a sheet's own lines,
@@ -127,7 +128,7 @@ export class RunList {
   }
 
   newRun() {
-    const run = { lines: [], fills: new Map(), masks: [], texts: [], refs: [], marks: [], top: -1, fb: emptyBox(), lb: emptyBox() };
+    const run = { lines: [], fills: new Map(), masks: [], over: new Map(), mboxes: [], texts: [], refs: [], marks: [], top: -1, fb: emptyBox(), lb: emptyBox() };
     this.run = run; this.runs.push(run); this.lastFill = null; this.cells.fill(0); this.pathNow.clear(); this.chunkNow.clear();
     return run;
   }
@@ -209,10 +210,22 @@ export class RunList {
       if (q.k === 'L') { box.x0 = Math.min(box.x0, q.x1, q.x2); box.x1 = Math.max(box.x1, q.x1, q.x2); box.y0 = Math.min(box.y0, q.y1, q.y2); box.y1 = Math.max(box.y1, q.y1, q.y2); }
       else { box.x0 = Math.min(box.x0, q.cx - q.r); box.x1 = Math.max(box.x1, q.cx + q.r); box.y0 = Math.min(box.y0, q.cy - q.r); box.y1 = Math.max(box.y1, q.cy + q.r); }
     }
-    this.at(1, box);
+    const run = this.at(1, box);
     if (okBox(box)) grow(this.own, box);
-    const pb = this.pathFor(color, lw, o, ps.length, Math.hypot(box.x1 - box.x0, box.y1 - box.y0)), p = pb.path, ox = this.origin.x, oy = this.origin.y;
-    if (pb.cls < NC - 1 && okBox(box)) this.mark(pb, box);
+    // A line drawn after a text mask and across its box lies over it, as AutoCAD draws it (a frame drawn round a masked label was hidden
+    // by the label's own mask): it goes to the run's `over` lines, stroked after the masks.
+    const up = run.mboxes.length > 0 && run.mboxes.some((m) => box.x0 <= m.x1 && box.x1 >= m.x0 && box.y0 <= m.y1 && box.y1 >= m.y0);
+    let pb;
+    if (up) {
+      const w = Number.isFinite(lw) && lw >= 0 ? lw : -3, a = alphaOf(o), look = color + '|' + w + '|' + a;
+      pb = run.over.get(look);
+      if (!pb) run.over.set(look, pb = { path: new Path2D(), color, lw: w, alpha: a, n: 0 });
+      pb.n += ps.length; this.segs += ps.length;
+    } else {
+      pb = this.pathFor(color, lw, o, ps.length, Math.hypot(box.x1 - box.x0, box.y1 - box.y0));
+      if (pb.cls < NC - 1 && okBox(box)) this.mark(pb, box);
+    }
+    const p = pb.path, ox = this.origin.x, oy = this.origin.y;
     let lx = Infinity, ly = Infinity;   // (NaN would fail every comparison and skip the first moveTo)
     for (const q of ps) {
       if (q.k === 'L') {
@@ -274,7 +287,7 @@ export class RunList {
   }
   point(color, x, y) { this.points.push({ x, y, color }); }
   /** WL.8: a text's background, over the lines and under the text. */
-  mask(color, loop, o) { this.at(2, { ...this.boxOfPts(loop) }).masks.push({ color, loop, wipe: !!o?.wipe }); }
+  mask(color, loop, o) { const b = { ...this.boxOfPts(loop) }, run = this.at(2, b); run.masks.push({ color, loop, wipe: !!o?.wipe }); run.mboxes.push(b); }
 
   /**
    * A form placed through m (the block's own coordinates → this list's; `s` its scale). Each run of the form goes into a run of this
@@ -335,10 +348,10 @@ export class RunList {
    * lines, or null.
    */
   finish() {
-    return this.runs.filter((r) => r.lines.length || r.fills.size || r.masks.length || r.texts.length)
+    return this.runs.filter((r) => r.lines.length || r.fills.size || r.masks.length || r.over.size || r.texts.length)
       .map((r) => {
         const lines = r.lines.sort((a, b) => a.ord - b.ord);
-        return { lines, paths: lines.filter((e) => e.cls !== undefined), fills: [...r.fills.values()], masks: r.masks, texts: r.texts, refs: r.refs, fb: okBox(r.fb) ? r.fb : null, lb: okBox(r.lb) ? r.lb : null };
+        return { lines, paths: lines.filter((e) => e.cls !== undefined), fills: [...r.fills.values()], masks: r.masks, over: [...r.over.values()], texts: r.texts, refs: r.refs, fb: okBox(r.fb) ? r.fb : null, lb: okBox(r.lb) ? r.lb : null };
       });
   }
 }
@@ -461,7 +474,7 @@ export class RefPainter {
     if (see < 2) {
       if (see === 1 && !fr.lb && fr.look) {   // only fills, too small: its box in its colour (one with lines gets its stroke in lines())
         const B = this.B;
-        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.85 * fr.look.alpha; ctx.fillStyle = this.ink(fr.look.color);
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = SOLID_ALPHA * fr.look.alpha; ctx.fillStyle = this.ink(fr.look.color);
         ctx.fillRect(B[0], B[1], Math.max(B[2] - B[0], this.d), Math.max(B[3] - B[1], this.d));
       }
       return;
@@ -472,7 +485,7 @@ export class RefPainter {
       if (f.form) { this.fills(f, M); set = false; continue; }
       if (!set) { ctx.setTransform(M[0], M[1], M[2], M[3], M[4], M[5]); set = true; }
       ctx.fillStyle = f.wipe ? this.bg : this.ink(f.color);
-      ctx.globalAlpha = (f.wipe ? 1 : f.solid ? 0.85 : 0.18) * (f.alpha ?? 1);
+      ctx.globalAlpha = (f.wipe || f.solid ? SOLID_ALPHA : 0.18) * (f.alpha ?? 1);
       ctx.fill(f.path, 'nonzero');
     }
   }

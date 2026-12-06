@@ -27,18 +27,33 @@ export function runColor(st, base, ink = 'ink') {
 }
 
 /**
+ * AutoCAD sets a line letter by letter: it moves no pair together (AV, TA, To), so its line is the sum of its letters' widths. A canvas
+ * kerns unless told not to, which drew a line of capitals 1.9 % shorter than AutoCAD's (measured: 1861 px in AutoCAD, 1827 kerned, 1862 not).
+ */
+export const NO_KERNING = 'none';
+
+/**
+ * A formatted text's underline (\L) as AutoCAD draws it: a hairline at the foot of the letters' cell, 0.3 of the text height under the
+ * baseline, clear of a cedilla (measured on a 17-unit heading: 0.306; Arial's descent is 0.296 of its capitals) — not the thick rule
+ * close under the letters that a page draws. UNDERLINE_HAIR: its thickness on paper, in the plot's units (the thinnest rule there).
+ */
+export const UNDERLINE_DROP = 0.3, UNDERLINE_HAIR = 0.05;
+
+/**
  * One plain line of a text (1.0 ORS.17). `rtl` = the layout's lay.rtl (undefined when the text has nothing right-to-left): the line's
  * direction is set on the canvas, which then orders the letters by the Unicode bidirectional rules and joins Arabic-script letters
  * itself. The direction is always set: a page in a right-to-left language would otherwise hand its own direction to every drawing text.
  */
 export function fillPlainLine(ctx, line, x, y, rtl, i) {
   ctx.direction = rtl && rtl[i] ? 'rtl' : 'ltr';
+  ctx.fontKerning = NO_KERNING;
   ctx.fillText(line, x, y);
 }
 
 export function fillRichLine(ctx, lay, i, e, { scale, family, color, ink = 'ink', paint = (c) => c }) {
+  ctx.fontKerning = NO_KERNING;
   const wf = e.wf || 1, W = lay.widths[i] / wf;
-  const x0 = (e.ha === 'center' ? -W / 2 : e.ha === 'right' ? -W : 0) * scale;
+  const x0 = ((e.ha === 'center' ? -W / 2 : e.ha === 'right' ? -W : 0) + (lay.dx ? lay.dx[i] / wf : 0)) * scale;   // lay.dx: the paragraph's own alignment (geom.js)
   const y = -lay.baselines[i] * scale;
   ctx.textBaseline = 'alphabetic';
   ctx.direction = 'ltr';   // ORS.17: never the page's own direction
@@ -58,14 +73,12 @@ export function fillRichLine(ctx, lay, i, e, { scale, family, color, ink = 'ink'
     } else {
       ctx.textAlign = 'left';
       if (lay.rtl) ctx.direction = r.level % 2 ? 'rtl' : 'ltr';   // ORS.17: a piece of a right-to-left line; the canvas orders and joins its letters
-      if (r.trk) {   // \T tracking: the run keeps its length, its letters 1/trk as wide with the space they give up between them
-        const n = [...(r.draw ?? r.text)].length;
-        ctx.save(); ctx.translate(x, y); ctx.scale(1 / r.trk, 1);
-        ctx.letterSpacing = ((r.trk - 1) * w / n).toFixed(3) + 'px';
-        ctx.fillText(r.draw ?? r.text, 0, 0);
-        ctx.restore();
+      if (r.sp) {   // \T tracking: the letters as they are, each set this much further on (geom.js trackOf)
+        ctx.letterSpacing = ((r.sp / wf) * scale).toFixed(3) + 'px';
+        ctx.fillText(r.draw ?? r.text, x, y);
+        ctx.letterSpacing = '0px';
       } else ctx.fillText(r.draw ?? r.text, x, y);
-      if (st.u) ctx.fillRect(x, y + 0.14 * e.h * scale * r.hf, w, thick);
+      if (st.u) ctx.fillRect(x, y + UNDERLINE_DROP * e.h * scale * r.hf - 0.5, w, 1);   // a hairline: one pixel at any zoom
       if (st.o) ctx.fillRect(x, y - 1.16 * e.h * scale * r.hf, w, thick);
       if (st.k) ctx.fillRect(x, y - 0.36 * e.h * scale * r.hf, w, thick);
     }

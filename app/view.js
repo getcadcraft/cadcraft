@@ -31,8 +31,8 @@ import {
   UNBOUNDED, clipInfinite, insertMatrix, mApply, pointInPoly,
 } from './geom.js';
 import { resolveColor } from './doc.js';
-import { fillRichLine, fillPlainLine } from './mtext-draw.js';
-import { familyOf, setFontMeasure } from './font.js';
+import { fillRichLine, fillPlainLine, NO_KERNING } from './mtext-draw.js';
+import { familyOf, setFontMeasure, setInkMeasure } from './font.js';
 import { resolveLw } from './linetypes.js';
 import { walkSteps, frozenSet, frozenKey } from './walk.js';
 import { leaderGeometry } from './leader.js';
@@ -57,11 +57,23 @@ export const CURSOR_SIZES = { small: { arm: 20, box: 7, pick: 5 }, medium: { arm
 export const DRAWING_FONT = 'Helvetica, Arial, "Liberation Sans", sans-serif';
 /** Other typefaces (0.9 FX.92): the width of a string in one, measured on a canvas at 1000 px so the answer is 1/1000 em. */
 let measureCtx = null;
-setFontMeasure((family, str) => {
+setFontMeasure((family, str, bold = false) => {
   try {
     measureCtx ??= (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas')).getContext('2d');
-    measureCtx.font = '1000px ' + family;
+    measureCtx.font = (bold ? 'bold ' : '') + '1000px ' + family;
+    measureCtx.fontKerning = NO_KERNING;   // as the text is drawn (mtext-draw.js)
     return measureCtx.measureText(str).width;
+  } catch { return null; }
+});
+/** A string's ink (1/1000 em) in a face, or in the drawing's own (family null): how far it rises above the baseline (an accented capital is
+ *  taller than a capital: font.js inkRise) and the room before its first ink and after its last (font.js bearingsOf). */
+setInkMeasure((family, str, bold = false) => {
+  try {
+    measureCtx ??= (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas')).getContext('2d');
+    measureCtx.font = (bold ? 'bold ' : '') + '1000px ' + (family || DRAWING_FONT);
+    measureCtx.textAlign = 'left'; measureCtx.direction = 'ltr'; measureCtx.fontKerning = NO_KERNING;
+    const m = measureCtx.measureText(str);
+    return Number.isFinite(m.actualBoundingBoxAscent) ? { top: m.actualBoundingBoxAscent, l: -m.actualBoundingBoxLeft, r: m.width - m.actualBoundingBoxRight } : null;
   } catch { return null; }
 });
 /** The History compare's mark colours (history-ui.js's legend uses the same ones, cadcraft.css). */
@@ -96,6 +108,10 @@ function wrongKind(c, f) {
 /** Drawings with at least this many objects find what is under the pointer through a grid (nearEntities). */
 const GRID_FROM = 400;
 
+/** A solid fill (SOLID hatch, wide polyline, 2D solid) covers what is under it in its own colour, as AutoCAD draws it and as the plot
+ *  prints it: a hatch in 250,250,250 is that white on the dark background, not a grey (it was drawn 85 % opaque before the draw order). */
+export const SOLID_ALPHA = 1;
+const ORS_FILL_RUNS = 4000;   // ORS.4: how many in-order fill batches one cache keeps before it merges by look again
 const MOVE_SHOT_MS = 50;   // 0.11 PERF.17 / PERF.28: a full redraw slower than this → pans and wheel zooms move the last picture until they rest
 const MOVE_REST_MS = 160;
 const BACKDROP_IDLE_MS = 220;
@@ -834,7 +850,7 @@ export class View {
     if (forms && focus && Number.isFinite(focus.k) && list.farR * focus.k > FAR_PX) return yield* this.cacheSteps(map, frozen, focus, v, fk, byKey, list.farR);   // a form too wide for this zoom: without forms
     const layers = list.finish();
     const flat = (k) => layers.length === 1 ? layers[0][k] : layers.flatMap((r) => r[k]);   // the whole picture's batches, in order (tests, perf reports)
-    const cache = { version: v, origin, runs: layers, paths: flat('paths'), fills: flat('fills'), texts: flat('texts'), points: list.points, viewports, rays, pictures, pdfs, masks: flat('masks'), bounds, ms: performance.now() - t0,
+    const cache = { version: v, origin, runs: layers, paths: flat('paths'), fills: flat('fills'), texts: flat('texts'), points: list.points, viewports, rays, pictures, pdfs, masks: flat('masks'), over: flat('over'), bounds, ms: performance.now() - t0,
       placed: list.placed, farR: list.farR, t0: list.t0, flatFor, flatAt: flatFor ? performance.now() : 0, segs: list.segs, forms: forms ? forms.stats : null };
     if (fk) {   // the frozen-set store may have been replaced meanwhile (a sliced build): put it where cacheOf looks now
       let bk = this.frzCaches?.get(map);
@@ -1054,7 +1070,7 @@ export class View {
     if (cache.pictures?.length) drawPictures(ctx, cache.pictures, T, { doc: this.doc, dpr: d, ox: this.x0, oy: this.y0, onReady: () => this.invalidate(true) });
     ctx.setTransform(d * T[0], d * T[1], d * T[2], d * T[3], d * (T[0] * o.x + T[2] * o.y + T[4] + this.x0), d * (T[1] * o.x + T[3] * o.y + T[5] + this.y0));
     const base = [d * T[0], d * T[1], d * T[2], d * T[3], d * (T[0] * o.x + T[2] * o.y + T[4] + this.x0), d * (T[1] * o.x + T[3] * o.y + T[5] + this.y0)];
-    const layers = cache.runs ? (cache.runs.length ? cache.runs : [{ paths: [], fills: [], masks: [], texts: [] }]) : [cache];
+    const layers = cache.runs ? (cache.runs.length ? cache.runs : [{ paths: [], fills: [], masks: [], over: [], texts: [] }]) : [cache];
     const refs = cache.placed ? this.refPainter(ctx, clip) : null;   // the blocks drawn by reference (blockforms.js)
     const lod = this.lod !== false && cache.t0 ? lodLevel(cache.t0, d * k) : 0;   // objects under a pixel at this zoom: their marks, not their lines (blockforms.js)
     for (let i = 0; i < layers.length; i++) {
@@ -1082,7 +1098,7 @@ export class View {
       if (f.form) { refs.fills(f, base); ctx.setTransform(...base); continue; }   // a block's fills, where the reference is in the objects' order
       if (f.grad) { paintGradient(ctx, f.path, f.grad, f.alpha ?? 1); continue; }   // ORS.7
       ctx.fillStyle = f.wipe ? this.colors.bg : this.ink(f.color);
-      ctx.globalAlpha = (f.wipe ? 1 : f.solid ? 0.85 : 0.18) * (f.alpha ?? 1);
+      ctx.globalAlpha = (f.wipe || f.solid ? SOLID_ALPHA : 0.18) * (f.alpha ?? 1);
       ctx.fill(f.path, 'nonzero');
     }
     ctx.globalAlpha = 1;
@@ -1103,6 +1119,17 @@ export class View {
       for (const m of cache.masks) {
         ctx.fillStyle = m.wipe ? this.colors.bg : this.ink(m.color);
         ctx.beginPath(); ctx.moveTo(m.loop[0], m.loop[1]); for (let i = 2; i + 1 < m.loop.length; i += 2) ctx.lineTo(m.loop[i], m.loop[i + 1]); ctx.closePath(); ctx.fill();
+      }
+      if (cache.over?.length) {   // the lines drawn after a mask and across it: over it
+        ctx.setTransform(...base);
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        for (const p of cache.over) {
+          ctx.globalAlpha = p.alpha ?? 1;
+          ctx.strokeStyle = this.ink(p.color);
+          ctx.lineWidth = this.lwDisplay ? lwPixels(p.lw, this.paperPxPerMm()) / k : 1 / k;
+          ctx.stroke(p.path);
+        }
+        ctx.globalAlpha = 1;
       }
     }
     if (!last) { this.drawTexts(ctx, cache.texts, T); return; }
