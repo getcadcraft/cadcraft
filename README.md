@@ -12,9 +12,19 @@ The drafting table you already know how to use.
 
 CadCraft is the 2D drafting & documentation app in the [CadCraft](https://getcadcraft.com) family: Command-line drafting with layers, blocks, dimensions and layouts that plot. Opens and saves DWG and DXF.
 
-## Use it
+## Try it in a minute
 
-Use it now at https://getcadcraft.com/use/cadcraft, or install CadCraft Studio, which carries all eight apps. Your files stay on your computer either way.
+Nothing to install: it runs in the browser, and your files stay on your computer.
+
+1. Open [getcadcraft.com/use/cadcraft](https://getcadcraft.com/use/cadcraft).
+2. Type `RECTANG`, press Enter, then give two corners: `0,0` and `40,25`.
+3. You have drawn your first object from the command line. Now open a DWG or DXF of your own.
+
+Want something to run? The [examples](https://github.com/getcadcraft/examples) repository has LISP routines to load ([box-area](https://github.com/getcadcraft/examples/tree/main/examples/box-area) adds a command in three steps), command-line recipes that convert and plot drawings with no window, and an AI assistant recipe that checks, fixes and plots a drawing.
+
+## Get it
+
+CadCraft Studio carries all eight apps on the desktop. The browser edition is the same app as plain files for your own server.
 
 | Platform | Status |
 |---|---|
@@ -23,6 +33,10 @@ Use it now at https://getcadcraft.com/use/cadcraft, or install CadCraft Studio, 
 | [macOS](macos/) | In [CadCraft Studio 0.12.1](https://github.com/getcadcraft/studio/releases/tag/studio-v0.12.1) (universal disk image, signed and notarized by Apple) |
 | [Android](android/) | The Studio APK, on the [download page](https://getcadcraft.com/download#studio) |
 | [iPad](ios/) | From the App Store when it is released; not in the store yet |
+
+## The rest of the family
+
+CadCraft is one of eight apps that share one desktop program, [CadCraft Studio](https://github.com/getcadcraft/studio): [BimCraft](https://github.com/getcadcraft/bimcraft), [ModelCraft](https://github.com/getcadcraft/modelcraft), [MarkupCraft](https://github.com/getcadcraft/markupcraft), [TakeoffCraft](https://github.com/getcadcraft/takeoffcraft), [CivilCraft](https://github.com/getcadcraft/civilcraft), [DetailCraft](https://github.com/getcadcraft/detailcraft) and [PartCraft](https://github.com/getcadcraft/partcraft).
 
 ## Work on it
 
