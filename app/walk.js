@@ -13,8 +13,9 @@
  * `o` (0.4 part 2, track P; absent = opaque) = { alpha, wipe }: alpha 0–1 = 1 − transparency/100 (the object's `tr`;
  * ByLayer = its layer's `tr`, ByBlock = the reference's); `wipe: true` on a solid fill = paint it in the background
  * colour (a dimension's text background, DIMTFILL 1; white on a plot). A polyline with widths (`w`, `pts[i].sw/ew`)
- * comes as filled bands, with no centre line for those segments; a hatch's background colour (`bg`) as a solid fill
- * under it.
+ * comes as filled bands, with no centre line for those segments — one band per dash when its linetype has a pattern, as
+ * AutoCAD draws a wide dashed polyline; a hatch's background colour (`bg`) as a solid fill under it. The shapes of a
+ * complex linetype (linetypes.js) come as strokes, its texts as text.
  *     out.point(color, x, y)
  *     out.viewport(e)                 a layout viewport (its border also comes as a stroke)
  *     out.mask(color, loop, { wipe })   a text's background mask (0.5 WL.8), just before its text: a solid ring to paint
@@ -37,7 +38,8 @@
  * `penLt(color)` (0.7 DC.14, plot.js): the linetype a plot style table's pen gives that colour, or null; `ltTable`: the table's scale
  * for the dashes of non-ISO linetypes.
  * `plot: true` also skips layers set not to plot. `frozen` (0.5 VP.1) = a Set of upper-case layer names frozen in the
- * viewport being drawn (a viewport's `frz`; `frozenSet(vp)`): skipped like a frozen layer. Colours are 'ink' or '#rrggbb'.
+ * viewport being drawn (a viewport's `frz`; `frozenSet(vp)`): skipped like a frozen layer. `frozen.lts` (vpLtScale): the
+ * model's dashes cut that much longer, so a viewport shows them at their size on paper (PSLTSCALE). Colours are 'ink' or '#rrggbb'.
  * A block reference's attributes (geom.attrTexts) come out as text after its block; invisible
  * attributes are never drawn.
  */
@@ -53,7 +55,7 @@ export function setShxHook(fn) { shxHook = fn; }
 import { hatchLines } from './hatch.js';
 import { gradOf, gradientFill } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { leaderGeometry } from './leader.js';
-import { resolveLt, resolveLw, patternOf, dashPrims } from './linetypes.js';
+import { resolveLt, resolveLw, patternOf, dashPrims, dashSpans, piece, pointOn, shapesOf, shapeMarks } from './linetypes.js';
 import { findPicture, picturesOf, paintsMetafiles } from './pictures.js';
 import { olePicture, fromB64 } from './ole.js';
 import { findPdf } from './pdfmodel.js';
@@ -117,17 +119,49 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
   const P = (mm, x, y) => (mm ? mApply(mm, { x, y }) : { x, y });
   const ltscale = doc.meta?.ltscale > 0 ? doc.meta.ltscale : 1;
   const fillOff = doc.meta?.fillmode === 0;   // ORS2.6 (fillmode.js): solid and gradient fills as outlines, wide polylines as edges
-  const patterns = new Map();
+  const vpLts = frozen && frozen.lts > 0 ? frozen.lts : 1;   // PSLTSCALE (vpLtScale): dashes at their size on paper in this viewport
+  const patterns = new Map(), shapeSets = new Map();
   const pattern = (name) => { if (!patterns.has(name)) patterns.set(name, patternOf(doc, name)); return patterns.get(name); };
-  // lines in the object's own coordinates, dashed by its linetype there (so a scaled block scales its dashes), then placed
-  const strokeOf = (e, ps, color, lw, mm, ctx, o) => {
-    // a plot style table's pen may name another linetype for this colour (penLt, 0.7 DC.14) and scale the dashes of non-ISO ones (ltTable)
+  // a complex linetype's shapes and texts: { list, at (the pattern elements that carry one) } | null
+  const shapes = (name) => {
+    if (!shapeSets.has(name)) { const list = shapesOf(doc, name); shapeSets.set(name, list ? { list, at: new Set(list.map((q) => q.el)) } : null); }
+    return shapeSets.get(name);
+  };
+  // an object's linetype → { pat, sc, sh, dash (what dashPrims and polyBands take), marks }: a plot style table's pen may name another
+  // linetype for this colour (penLt, 0.7 DC.14) and scale the dashes of non-ISO ones (ltTable)
+  const ltOf = (e, color, ctx) => {
     const ltName = (penLt && penLt(color)) || resolveLt(doc, e, ctx.lt, ctx.layer);
     const pat = pattern(ltName);
-    const sc = ltscale * (e.lts > 0 ? e.lts : 1) * (pat && ltTable !== 1 && !isIsoLinetype(ltName) ? ltTable : 1);
+    if (!pat) return null;
+    const sc = ltscale * vpLts * (e.lts > 0 ? e.lts : 1) * (ltTable !== 1 && !isIsoLinetype(ltName) ? ltTable : 1);
+    const sh = shapes(ltName), marks = sh ? [] : null;
     // a polyline without linetype generation (lgen false, PLINEGEN off in the file) starts its pattern again at each vertex
-    const d = !pat ? ps : e.type === 'poly' && e.lgen === false && ps.length > 1 ? ps.flatMap((q) => dashPrims([q], pat, sc)) : dashPrims(ps, pat, sc);
-    out.stroke(color, mm ? d.flatMap((q) => txPrim(q, mm)) : d, lw, o);
+    return { pat, sc, sh, marks, dash: { each: e.type === 'poly' && e.lgen === false, ...(sh ? { at: sh.at, marks } : {}) } };
+  };
+  const place = (ps, mm) => (mm ? ps.flatMap((q) => txPrim(q, mm)) : ps);
+  // the shapes and texts of a complex linetype at the marks its dashes left (in the object's own coordinates)
+  const shapesOut = (e, lt, color, lw, mm, o) => {
+    if (!lt.marks || !lt.marks.length) return;
+    const got = shapeMarks(lt.sh.list, lt.marks, lt.sc);
+    if (got.prims.length) out.stroke(color, place(got.prims, mm), lw, o);
+    for (const q of got.texts) {
+      const st = q.style ? doc.textStyles?.get?.(q.style) : null;
+      let te = { type: 'text', layer: e.layer, x: q.x, y: q.y, h: (st && st.h > 0 ? st.h : 1) * q.k, rot: q.rot, s: q.s, ha: 'left', va: 'baseline', wf: st && st.wf > 0 ? st.wf : 1, ...(q.style ? { style: q.style } : {}) };
+      if (q.up && Math.cos(te.rot) < -1e-9) {   // kept upright: turned half round about its own middle
+        const b = textLayout(te).box, cx = b.x + b.w / 2, cy = b.y + b.h / 2, c = Math.cos(te.rot), s = Math.sin(te.rot);
+        te = { ...te, x: te.x + 2 * (cx * c - cy * s), y: te.y + 2 * (cx * s + cy * c), rot: te.rot + Math.PI };
+      }
+      if (mm) te = txEntity(te, mm);
+      const sp = shxHook ? shxHook(doc, te) : null;
+      if (sp && sp.length) { out.glyphs?.(); out.stroke(color, sp, lw, o); } else out.text(color, te, o);
+    }
+  };
+  // lines in the object's own coordinates, dashed by its linetype there (so a scaled block scales its dashes), then placed
+  const strokeOf = (e, ps, color, lw, mm, ctx, o) => {
+    const lt = ltOf(e, color, ctx);
+    if (!lt) { out.stroke(color, place(ps, mm), lw, o); return; }
+    out.stroke(color, place(dashPrims(ps, lt.pat, lt.sc, lt.dash), mm), lw, o);
+    shapesOut(e, lt, color, lw, mm, o);
   };
   const txLoops = (loops, mm) => (mm ? loops.map((l) => { const o = []; for (let i = 0; i + 1 < l.length; i += 2) { const p = mApply(mm, { x: l[i], y: l[i + 1] }); o.push(p.x, p.y); } return o; }) : loops);
   // transparency (P.5): the object's, else its layer's (ByLayer), else the reference's (ByBlock) → an alpha, or undefined
@@ -269,17 +303,17 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
         if (e.pic && e.ole && !findPicture(doc, e.pic.file)) { const p = olePicture(fromB64(e.ole.data)); if (p) picturesOf(doc).set(p.key, p); }   // an OLE object pasted from another drawing brings its own preview
         if (e.pic && out.picture && !(e.ole && /\.[ew]mf$/.test(e.pic.file) && !paintsMetafiles())) out.picture(pictureOut(e, mm, o));   // (a metafile picture only where a page can paint it: else its entities are drawn)
         if (e.pdf && out.pdf && !e.pdf.off) out.pdf(pdfOut(e, mm, o));
-        const b = polyBands(e);
-        if (!b) { strokeOf(e, prims(e, null), color, lw, mm, ctx, o); return; }
+        if (!polyWide(e)) { strokeOf(e, prims(e, null), color, lw, mm, ctx, o); return; }
+        // a wide polyline with a dashed linetype: one band per dash (the pattern laid along the polyline's own line), as AutoCAD draws it
+        const lt = ltOf(e, color, ctx);
+        const b = polyBands(e, lt ? { pattern: lt.pat, scale: lt.sc, ...lt.dash } : null);
         // 0.6.1 FIX-061-PLINE-VIEW: each band and corner its own ring, all turning the same way after the transform, filled
         // so that overlaps add up (nz) — one even-odd fill of them all left holes at every corner and crossing
         if (fillOff && b.loops.length) {   // ORS2.6: FILL off: the edges of each band and corner, not the fill
           for (const l of txLoops(b.loops, mm)) { const ol = outlineOf([l]); if (ol.length) out.stroke(color, ol, lw, o); }
-          if (b.plain.length) strokeOf(e, b.plain, color, lw, mm, ctx, o);
-          return;
-        }
-        if (b.loops.length) { const nz = { ...(o || {}), nz: true }; for (const l of txLoops(b.loops, mm)) out.fill(color, [clockwise(l)], true, nz); }
-        if (b.plain.length) strokeOf(e, b.plain, color, lw, mm, ctx, o);
+        } else if (b.loops.length) { const nz = { ...(o || {}), nz: true }; for (const l of txLoops(b.loops, mm)) out.fill(color, [clockwise(l)], true, nz); }
+        if (b.plain.length) out.stroke(color, place(b.plain, mm), lw, o);   // the segments without width: already cut into their dashes
+        if (lt) shapesOut(e, lt, color, lw, mm, o);
         return;
       }
       case 'xline': case 'ray':   // construction lines (0.5 DR.7): an output that clips them gets them whole
@@ -367,16 +401,19 @@ function pictureOut(e, mm, o) {
 /**
  * How a viewport shows the model's layers (VP.1, VP.3) → a Set of upper-case names of the layers frozen in it (`vp.frz`),
  * carrying `.ovr` = Map(upper-case layer name → { color, lt, lw, tr }) when it overrides layers (`vp.lov`); or null when
- * it shows every layer as the drawing has it.
+ * it shows every layer as the drawing has it. `lts` (vpLtScale(doc, vp), PSLTSCALE): the set's `.lts`, how much longer the
+ * model's dashes are cut for this viewport.
  */
-export function frozenSet(vp, hasFloors = false) {
+export function frozenSet(vp, hasFloors = false, lts = 0) {
   const f = vp && Array.isArray(vp.frz) ? vp.frz.filter((n) => typeof n === 'string' && n) : [];
   const lov = vp && vp.lov && typeof vp.lov === 'object' ? Object.entries(vp.lov).filter(([k, v]) => k && v && typeof v === 'object') : [];
   const vpc = vp && vp.vpc && typeof vp.vpc === 'object' && Object.keys(vp.vpc).length ? vp.vpc : null;   // 0.8 SU.912 viewport class overrides (vpclass.js)
   const flr = vp && typeof vp.flr === 'string' && vp.flr ? vp.flr : null;   // 0.9 PLAN2D.3: the one floor this viewport shows
   const an = annoVpKey(vp);   // ORS.26: null unless a drawing uses annotation scale lists
-  if (!f.length && !lov.length && !vpc && !flr && !hasFloors && !an) return null;
+  const ls = lts > 0 && Number.isFinite(lts) && Math.abs(lts - 1) > 1e-9 ? lts : 0;
+  if (!f.length && !lov.length && !vpc && !flr && !hasFloors && !an && !ls) return null;
   const set = new Set(f.map((n) => n.toUpperCase()));
+  if (ls) set.lts = ls;
   if (flr) set.flr = flr;
   if (lov.length) set.ovr = new Map(lov.map(([k, v]) => [k.toUpperCase(), v]));
   if (vpc) set.vpc = vpc;
@@ -388,63 +425,131 @@ export function frozenSet(vp, hasFloors = false) {
 export function frozenKey(set) {
   if (!set) return '';
   const o = set.ovr ? '\u0001' + JSON.stringify([...set.ovr].sort((a, b) => (a[0] < b[0] ? -1 : 1))) : '';
-  return [...set].sort().join('\n') + o + (set.vpc ? '\u0002' + JSON.stringify(set.vpc) : '') + (set.flr ? '\u0003' + set.flr : '') + (set.anno ? '\u0005' + set.anno.id + ':' + set.anno.s : '') + (!set.size && !set.ovr && !set.vpc && !set.flr && !set.anno ? '\u0004' : '');   // 0.8 SU.912
+  return [...set].sort().join('\n') + o + (set.vpc ? '\u0002' + JSON.stringify(set.vpc) : '') + (set.flr ? '\u0003' + set.flr : '') + (set.anno ? '\u0005' + set.anno.id + ':' + set.anno.s : '') + (set.lts ? '\u0006' + set.lts : '') + (!set.size && !set.ovr && !set.vpc && !set.flr && !set.anno && !set.lts ? '\u0004' : '');   // 0.8 SU.912
+}
+
+/**
+ * PSLTSCALE: how much longer the model's dashes are cut for a viewport so that they come out at their size on paper (1 / the
+ * viewport's scale), as AutoCAD draws a sheet; 0 = as the model has them. Only in a drawing whose file says so
+ * (doc.meta.psltscale 1), and only when the model draws a pattern at all: a viewport with a scale of its own keeps a picture of
+ * its own (frozenKey), which is not worth building for nothing.
+ */
+const patternUse = new WeakMap();   // doc → { v, any }
+export function vpLtScale(doc, vp) {
+  if (!doc || doc.meta?.psltscale !== 1 || !vp || !(vp.s > 0)) return 0;
+  const lts = +(1 / vp.s).toPrecision(6);   // (six digits: viewports of one scale share one picture)
+  if (Math.abs(lts - 1) < 1e-5) return 0;
+  const lov = vp.lov && typeof vp.lov === 'object' ? Object.values(vp.lov).some((o) => o && o.lt && patternOf(doc, o.lt)) : false;
+  if (!lov) {
+    const v = doc.modelVersion ?? doc.version;
+    let hit = patternUse.get(doc);
+    if (!hit || hit.v !== v) {
+      const pats = new Map(), pat = (n) => { let r = pats.get(n); if (r === undefined) pats.set(n, (r = !!patternOf(doc, n))); return r; };
+      const layers = new Map([...doc.layers.values()].map((l) => [l.name, pat(l.linetype)]));
+      const uses = (e) => (e.lt === undefined || e.lt === null ? layers.get(e.layer) === true : pat(e.lt));
+      let any = false;
+      for (const e of doc.model.values()) if (uses(e)) { any = true; break; }
+      if (!any) for (const b of doc.blocks.values()) { for (const e of b.entities || []) if (uses(e)) { any = true; break; } if (any) break; }
+      patternUse.set(doc, (hit = { v, any }));
+    }
+    if (!hit.any) return 0;
+  }
+  return lts;
 }
 
 const mm2 = (ps, m) => (m ? ps.flatMap((q) => txPrim(q, m)) : ps);
+
+/** Has this polyline any width (a global one, or a segment's)? */
+export const polyWide = (e) => (Number.isFinite(e.w) && e.w > 0) || (e.pts || []).some((p) => p.sw > 0 || p.ew > 0);
 
 /**
  * A polyline's widths (P.7: global `w`, per segment `pts[i].sw` / `ew`) → { loops (one filled band per wide segment, as
  * [x, y, …] rings), plain (prims of the segments without width) }, or null when it has no width at all. Arcs (bulges) are
  * followed in steps of at most 10°, the width changing evenly along each segment, as AutoCAD draws them.
+ * `dash` = { pattern, scale, each, at, marks } (linetypes.js dashSpans): the polyline's linetype. Its pattern is laid along the
+ * polyline's own line (segment by segment when `each`, PLINEGEN off) and every dash is a band of its own, cut square across,
+ * with the width the segment has there; the segments without width come out as their dashes; `marks` come back as
+ * { el, x, y, a } (the places of a complex linetype's shapes).
  */
-export function polyBands(e) {
+export function polyBands(e, dash = null) {
   const pts = e.pts || [];
   const g = Number.isFinite(e.w) && e.w > 0 ? e.w : 0;
   if (!g && !pts.some((p) => p.sw > 0 || p.ew > 0)) return null;
   const n = pts.length, segs = e.closed ? n : n - 1;
   const loops = [], plain = [];
-  const ends = [];   // per wide segment drawn: its index and both ends { x, y, tx, ty (travel direction), h (half width) }
+  // every segment: its primitive, widths and length (0 = a repeated vertex: no band, no corner, no part in the pattern)
+  const S = [];
   for (let i = 0; i < segs; i++) {
     const a = pts[i], q = pts[(i + 1) % n];
     const ws = Number.isFinite(a.sw) ? a.sw : g, we = Number.isFinite(a.ew) ? a.ew : g;
-    const one = prims({ type: 'poly', closed: false, pts: [{ x: a.x, y: a.y, b: a.b || 0 }, { x: q.x, y: q.y }] }, null);
-    if (!(ws > 0 || we > 0)) { plain.push(...one); continue; }
-    const p = one[0];
-    if (!p) continue;
-    // points along the segment with their unit normals (left side)
-    const along = [];
-    if (p.k === 'L') {
+    const p = prims({ type: 'poly', closed: false, pts: [{ x: a.x, y: a.y, b: a.b || 0 }, { x: q.x, y: q.y }] }, null)[0] || null;
+    const sg = { p, ws, we, wide: ws > 0 || we > 0, len: 0, sweep: 0, ccw: (a.b || 0) > 0, nx: 0, ny: 0 };
+    if (p && p.k === 'L') {
       const L = Math.hypot(p.x2 - p.x1, p.y2 - p.y1);
-      if (!(L > 1e-12)) continue;   // a repeated vertex: no band (and no corner) there
-      const nx = -(p.y2 - p.y1) / L, ny = (p.x2 - p.x1) / L;
-      along.push([p.x1, p.y1, nx, ny, 0], [p.x2, p.y2, nx, ny, 1]);
-    } else {
-      // an A primitive runs counter-clockwise from a0 to a1; the polyline may run either way
-      let sweep = (p.a1 - p.a0 + TAU) % TAU || TAU;
-      const ccw = (a.b || 0) > 0;
-      const k = Math.max(2, Math.ceil(sweep / (Math.PI / 18)));
-      for (let j = 0; j <= k; j++) {
-        const t = j / k, ang = ccw ? p.a0 + sweep * t : p.a1 - sweep * t;
-        const cx = Math.cos(ang), cy = Math.sin(ang);
-        along.push([p.cx + p.r * cx, p.cy + p.r * cy, ccw ? -cx : cx, ccw ? -cy : cy, t]);
+      if (L > 1e-12) { sg.len = L; sg.nx = -(p.y2 - p.y1) / L; sg.ny = (p.x2 - p.x1) / L; }
+    } else if (p) {   // an A primitive runs counter-clockwise from a0 to a1; the polyline may run either way
+      sg.sweep = (p.a1 - p.a0 + TAU) % TAU || TAU;
+      sg.len = p.r * sg.sweep > 1e-12 ? p.r * sg.sweep : 0;
+      // a wide arc: AutoCAD measures its dashes along the outer edge, not the centre line (measured on AutoCAD 2027: an arc of
+      // radius 8.91 and width 0.5 shows a DASHED period of 3.645 on its centre line, 3.75 × 8.91 / 9.16)
+      if (sg.len && sg.wide) sg.dlen = (p.r + (ws + we) / 4) * sg.sweep;
+    }
+    S.push(sg);
+  }
+  // the point at fraction t of a segment with its unit normal (left side)
+  const at = (sg, t) => {
+    const p = sg.p;
+    if (p.k === 'L') return [p.x1 + (p.x2 - p.x1) * t, p.y1 + (p.y2 - p.y1) * t, sg.nx, sg.ny, t];
+    const ang = sg.ccw ? p.a0 + sg.sweep * t : p.a1 - sg.sweep * t, cx = Math.cos(ang), cy = Math.sin(ang);
+    return [p.cx + p.r * cx, p.cy + p.r * cy, sg.ccw ? -cx : cx, sg.ccw ? -cy : cy, t];
+  };
+  // the dashes of the linetype: per segment, the parts [f0, f1] that are drawn (null = no pattern: every segment whole)
+  let parts = null;
+  if (dash && dash.pattern) {
+    const sp = dashSpans(S.map((sg) => sg.dlen || sg.len), dash.pattern, dash.scale, dash);
+    if (sp) {
+      parts = S.map(() => []);
+      for (const d of sp) parts[d.i].push([d.f0, d.f1]);
+      if (dash.marks) for (const m of dash.marks) Object.assign(m, pointOn(S[m.i].p, m.f));
+    }
+  }
+  const WHOLE = [[0, 1]];
+  const ends = [];   // per wide segment drawn: its index and both ends { x, y, tx, ty (travel direction), h (half width; 0 = no dash reaches that end) }
+  for (let i = 0; i < segs; i++) {
+    const sg = S[i], p = sg.p;
+    if (!sg.wide) {
+      if (!p) continue;
+      if (!parts) plain.push(p); else for (const [f0, f1] of parts[i]) plain.push(f0 <= 0 && f1 >= 1 ? p : piece(p, f0, f1));
+      continue;
+    }
+    if (!p || !sg.len) continue;   // a repeated vertex: no band (and no corner) there
+    const list = parts ? parts[i] : WHOLE;
+    for (const [f0, f1] of list) {
+      // points along the dash with their normals
+      const along = [];
+      if (p.k === 'L') along.push(at(sg, f0), at(sg, f1));
+      else {
+        const k = Math.max(f0 <= 0 && f1 >= 1 ? 2 : 1, Math.ceil(sg.sweep * (f1 - f0) / (Math.PI / 18)));
+        for (let j = 0; j <= k; j++) along.push(at(sg, f0 + (f1 - f0) * j / k));
       }
+      const left = [], right = [];
+      for (const [x, y, nx, ny, t] of along) {
+        const h = (sg.ws + (sg.we - sg.ws) * t) / 2;
+        left.push(x + nx * h, y + ny * h);
+        right.unshift(x - nx * h, y - ny * h);
+      }
+      const ring = [...left, ...right];
+      ring.push(ring[0], ring[1]);
+      loops.push(ring);
     }
-    const left = [], right = [];
-    for (const [x, y, nx, ny, t] of along) {
-      const h = (ws + (we - ws) * t) / 2;
-      left.push(x + nx * h, y + ny * h);
-      right.unshift(x - nx * h, y - ny * h);
-    }
-    const ring = [...left, ...right];
-    ring.push(ring[0], ring[1]);
-    loops.push(ring);
     // the travel direction at each end is the left normal turned a quarter clockwise
-    const f = along[0], l = along[along.length - 1];
-    ends.push({ i, start: { x: f[0], y: f[1], tx: f[3], ty: -f[2], h: ws / 2 }, end: { x: l[0], y: l[1], tx: l[3], ty: -l[2], h: we / 2 } });
+    const f = at(sg, 0), l = at(sg, 1);
+    const from0 = list.length > 0 && list[0][0] <= 1e-9, to1 = list.length > 0 && list[list.length - 1][1] >= 1 - 1e-9;
+    ends.push({ i, start: { x: f[0], y: f[1], tx: f[3], ty: -f[2], h: from0 ? sg.ws / 2 : 0 }, end: { x: l[0], y: l[1], tx: l[3], ty: -l[2], h: to1 ? sg.we / 2 : 0 } });
   }
   // 0.6.1 corners: where one wide segment meets the next, the gap on the outside is filled out to where the two outer edges
-  // meet (a mitre, as other programs draw wide polylines), or cut straight across when that is too far out (a sharp turn)
+  // meet (a mitre, as other programs draw wide polylines), or cut straight across when that is too far out (a sharp turn).
+  // Between dashes: only where a dash ends at the vertex and the next segment begins with one.
   for (let k = 0; k < ends.length; k++) {
     const A = ends[k], B = ends[k + 1] || (e.closed && ends.length > 1 ? ends[0] : null);
     if (!B || B === A || !(A.end.h > 0) || !(B.start.h > 0)) continue;

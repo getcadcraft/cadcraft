@@ -22,6 +22,7 @@
 import { cleanBp } from './blockparams.js';   // 0.10 SU.1804
 import { applyBparams } from './blockparams-file.js';   // 0.11 SU.1804: block parameters read back from DWG / DXF
 import { DIM_DEFAULTS } from './dims.js';
+import { cleanLtShapes } from './linetypes.js';
 import { afterEdit, resolveParametric } from './gcons.js';
 import { Model3D, split3d } from './model3d.js';
 import { cleanSolids } from './acis-cad.js';
@@ -70,7 +71,7 @@ export class Doc {
     this.blockEdit = null;          // the block editor (BEDIT): { name, map, base, mark, from } while it is open
     this.refEdit = null;            // editing a block in place (REFEDIT, 0.6 DF.5): { ref, name, map, ids (the working set), m, mark }
     this.layers = new Map();        // name → { name, color, on, frozen, locked, plot, linetype, lineweight } (linetypes.js)
-    this.linetypes = new Map();     // name → { name, description, pattern } that a file brought (linetypes.js; standard ones built in)
+    this.linetypes = new Map();     // name → { name, description, pattern, shapes? } that a file brought (linetypes.js; standard ones built in)
     this.textStyles = new Map();    // name → { font, h, wf, obl } — a file's text styles (STYLE table; Properties lists them; dwg-props / cad-files)
     this.dimStyles = new Map();     // name → st — a file's named dimension styles (DIMSTYLE table; a dimension's `dimstyle` names one)
     this.blocks = new Map();        // name → { name, base:{x,y}, entities[], attdefs?[] }  (attributes: geom.attrTexts)
@@ -608,7 +609,7 @@ export class Doc {
     this.current.layer = '0';
     this.current.linetype = null; this.current.lineweight = null;
     this.linetypes = new Map((Array.isArray(linetypes) ? linetypes : []).filter((l) => l && typeof l.name === 'string' && l.name && Array.isArray(l.pattern) && l.pattern.length <= 64 && l.pattern.every(Number.isFinite))
-      .map((l) => [l.name, { name: l.name, description: String(l.description || '').slice(0, 255), pattern: l.pattern.slice() }]));
+      .map((l) => { const shapes = cleanLtShapes(l.shapes); return [l.name, { name: l.name, description: String(l.description || '').slice(0, 255), pattern: l.pattern.slice(), ...(shapes ? { shapes } : {}) }]; }));   // shapes: a complex linetype's shapes and texts (linetypes.js)
     this.current.dim = { ...DIM_DEFAULTS, ...(dimStyle || {}) };
     // a file's text and dimension styles (untrusted: names and plain values only)
     const named = (m) => (m instanceof Map ? [...m] : Array.isArray(m) ? m : []).filter(([n, v]) => typeof n === 'string' && n && n.length <= 255 && v && typeof v === 'object').slice(0, 1000);

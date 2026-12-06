@@ -23,7 +23,8 @@
  *   missingFonts(doc) → [{ font, styles: [name], texts }]  styles that name a .shx font that is not loaded and are used by a text
  */
 import { ShxLibrary, idbStore, fontKey } from './shx-lib.js';
-import { charGlyph, charAdvance } from './shx.js';
+import { charGlyph, charAdvance, glyphStrokes } from './shx.js';
+import { setLtShapeSource } from './linetypes.js';
 import { setShxHook } from './walk.js';
 import { setTextMeasure, setRunFace, resetTextLayouts, textLayout, lineLeft, shxTrack, STACK_SCALE } from './geom.js';
 import { plainVisual } from './bidi-text.js';   // ORS.17: right-to-left text in a Unicode SHX font
@@ -120,6 +121,10 @@ setRunFace((e, st) => {
   if (st && st.font) return fontFor(st.font, st.shx ? 'F' : 'f');
   return activeDoc ? styleFont(activeDoc, e) : null;
 });
+
+// a complex linetype's shape (linetypes.js): from the shape file it names, when that file is loaded
+setLtShapeSource((file, n) => { const font = LIB.get(file); const g = font ? glyphStrokes(font, n) : null; return g && g.strokes.length ? g.strokes : null; });
+
 setTextMeasure((s, e) => {
   const f = activeDoc && e && typeof e === 'object' ? styleFont(activeDoc, e) : null;
   return f ? f.adv(s) * e.h * (e.wf || 1) : null;
