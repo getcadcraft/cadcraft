@@ -701,6 +701,7 @@ Ops.prototype.richText = function richText(e, color, lay) {
     }
     for (let k = 0; k < lay.runs[i].length; k++) {
       const r = lay.runs[i][k];
+      if (r.shx && e.shxDone) continue;   // drawn as strokes already (shx-text.js)
       const st = r.st || {}, col = runColor(st, color, this.ink7 || '#000000'), size = base * r.hf * (r.stack ? STACK_SCALE : 1), lx = rtlLine ? xs[k] : x0 + r.x, thick = Math.max(0.05, e.h * 0.06);
       if (r.stack) {
         const bar = ly + 0.36 * e.h * r.hf, cw = (str) => advance(str) / 1000 * size * wf;

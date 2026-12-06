@@ -7562,7 +7562,7 @@ section('SHX fonts: read, drawn as strokes, kept in styles and files (0.8 D8.7; 
   const Mk = await import(pathToFileURL(path.join(ROOT, 'tools/cadcraft-test/make-shx-fonts.mjs')).href);
   ok(Object.entries(Mk.FONTS).every(([n, mk]) => Buffer.compare(Buffer.from(mk()), fs.readFileSync(path.join(SD, n))) === 0), 'fixtures/shx/*.shx are exactly what tools/cadcraft-test/make-shx-fonts.mjs writes');
   const blk = font('cc-block.shx');
-  ok(blk.kind === 'shapes' && blk.name === 'CCBLOCK' && blk.above === 8 && blk.below === 2 && blk.shapes.size === 9, 'shapes font: header (name, above, below) and its shape table');
+  ok(blk.kind === 'shapes' && blk.name === 'CCBLOCK' && blk.above === 8 && blk.below === 2 && blk.shapes.size === 11, 'shapes font: header (name, above, below) and its shape table');
   const g = (c, f = blk) => Sx.glyphStrokes(f, c);
   ok(JSON.stringify(g(76).strokes) === '[[0,8,0,0,5,0]]' && g(76).endX === 7, 'vector bytes and displacements: L is (0,8)→(0,0)→(5,0), the pen ends at 7');
   const O = g(79).strokes[0];
@@ -7577,7 +7577,7 @@ section('SHX fonts: read, drawn as strokes, kept in styles and files (0.8 D8.7; 
   ok(Z.length > 20 && near(Math.hypot(Z[0] - Z[Z.length - 2], Z[1] - Z[Z.length - 1]), 8, 1e-6), 'fractional arc: four octants (180°) of radius 4 span a chord of 8');
   const T = Sx.textStrokes(blk, 'LL', 16);
   ok(T.advance === 28 && T.strokes.length === 2 && near(T.strokes[1][0], 14) && near(T.strokes[0][1], 16), 'text: scaled by height / above (16 high = ×2), the next letter at its advance');
-  ok(Sx.textStrokes(blk, 'L L', 8).advance === 7 + 5 + 7 && Sx.textStrokes(blk, 'Q', 8).missing === 1, 'a space advances by its shape; a code the font lacks is counted missing and leaves a gap');
+  ok(Sx.textStrokes(blk, 'L L', 8).advance === 7 + 5 + 7 && Sx.textStrokes(blk, 'Q', 8).missing === 1, 'a space advances by its shape; a code the font lacks is counted missing');
   ok(Sx.textStrokes(font('cc-pre.shx'), 'ab', 8).strokes[2][0] === 8 && Sx.textStrokes(font('cc-pre.shx'), 'ab', 8, { reverse: true }).strokes[1][0] === 4 + 0, 'reverse: the letters are laid out last to first (visual-order fonts)', JSON.stringify(Sx.textStrokes(font('cc-pre.shx'), 'ab', 8, { reverse: true }).strokes));
   const uni = font('cc-uni.shx');
   ok(uni.kind === 'unifont' && Sx.textStrokes(uni, 'اب', 8).strokes.length === 3 && Sx.textStrokes(uni, 'ل', 8).strokes.length === 2, 'unifont: code points above 255 (Arabic block) draw; a two-byte sub-shape call works', JSON.stringify(Sx.textStrokes(uni, 'اب', 8).strokes.length));
@@ -7630,7 +7630,7 @@ section('SHX fonts: read, drawn as strokes, kept in styles and files (0.8 D8.7; 
   d.change('t', () => { const e = d.all()[0]; d.update(e.id, { ...e, ha: 'center', rot: Math.PI / 2, wf: 0.5, obl: 0 }); });
   got.strokes.length = 0; walkFn(d, d.all(), out, {});
   const cx = got.strokes.flatMap((q) => [q.x1, q.x2]), cy = got.strokes.flatMap((q) => [q.y1, q.y2]);
-  ok(near(Math.min(...cx), 84, 1e-6) && near(Math.max(...cx), 100, 1e-6) && near(Math.min(...cy), 43, 1e-6) && near(Math.max(...cy), 55, 1e-6), 'centred (about the 14-wide half-width text), turned 90° and half width: the strokes follow the text\'s own placement', JSON.stringify([Math.min(...cx), Math.max(...cx), Math.min(...cy), Math.max(...cy)]));
+  ok(near(Math.min(...cx), 84, 1e-6) && near(Math.max(...cx), 100, 1e-6) && near(Math.min(...cy), 44, 1e-6) && near(Math.max(...cy), 56, 1e-6), 'centred (about the half-width text\'s ink: 14 long less the 2 of room after its last letter), turned 90° and half width: the strokes follow the text\'s own placement', JSON.stringify([Math.min(...cx), Math.max(...cx), Math.min(...cy), Math.max(...cy)]));
   T2.LIB.setReverse('cc-block', true);
   ok(T2.styleFont(d, d.all()[0])?.reverse === true, 'a reversed font reverses its text');
   T2.LIB.remove('cc-block');
@@ -7647,6 +7647,96 @@ section('SHX fonts: read, drawn as strokes, kept in styles and files (0.8 D8.7; 
   }
   const dflt = new Doc(); dflt.load(readDxf(writeDxf(new Doc()).text));
   ok(!dflt.textStyles.has('Standard'), 'a Standard style in the default font is not kept as a style of its own');
+  // ---- formatted text in loaded fonts, as AutoCAD 2027 draws it (measured there with its own fonts; here with ours) ----
+  {
+    const Mt = await load('mtext.js');
+    const Fn = await load('font.js');
+    const { UNDERLINE_DROP } = await load('mtext-draw.js');
+    ok(JSON.stringify(g(86).strokes) === '[[0,8,3,0,6,8]]' && g(86).endX === 8, 'code 0E: the command after it, with all its operands, is for vertical text only and is left out', JSON.stringify([g(86).strokes, g(86).endX]));
+    const q = Sx.textStrokes(blk, 'Q', 8);
+    ok(JSON.stringify(q.strokes) === '[[1,0,1,8]]' && q.advance === 3 && Sx.charGlyph(blk, 'Q').missing === true && !Sx.charGlyph(blk, 'L').missing && near(Sx.charAdvance(blk, 'L'), 7 / 8) && near(Sx.textAdvance(blk, 'L L', 8), 19), 'a character the font lacks is drawn as the font\'s question mark; a character\'s advance in text heights', JSON.stringify(q));
+    ok(big.ranges.length === 1 && big.ranges[0][0] === 0xa1 && big.ranges[0][1] === 0xfe && big.shapes.size === 3, 'bigfont: the header as AutoCAD writes it (entry size, shapes, lead-byte ranges), then 8-byte index entries', JSON.stringify([big.ranges, big.shapes.size]));
+    // a font with a glyph taller than a capital (a bracket: from 2 under the line to 10, with 2 units of room either side), kept as the alternate font
+    const Lb = [...Mk.UP, ...Mk.disp(0, 8), ...Mk.DOWN, ...Mk.vec(8, 12), ...Mk.vec(5, 0), ...Mk.UP, ...Mk.disp(2, 0)];
+    const tall = Mk.shapesFont({ name: 'CCTALL', above: 8, below: 2, glyphs: { 76: Lb, 40: [...Mk.UP, ...Mk.disp(2, -2), ...Mk.DOWN, ...Mk.vec(12, 4), ...Mk.UP, ...Mk.disp(2, -10)], 32: [...Mk.UP, ...Mk.disp(5, 0)] } });
+    const r = new Doc();
+    r.load({ textStyles: [['Standard', { font: 'cc-block.shx', h: 0, wf: 1, obl: 0 }], ['Plain', { font: 'arial.ttf', h: 0, wf: 1, obl: 0 }], ['Gone', { font: 'romans.shx', h: 0, wf: 1, obl: 0 }], ['Bare', { font: 'simplex', h: 0, wf: 1, obl: 0 }]], entities: [] });
+    T2.useDoc(r);
+    const rich = (mt, more = {}) => ({ type: 'text', x: 0, y: 0, h: 8, layer: '0', style: 'Plain', s: Mt.plainOf(mt), mt, ...more });
+    const plain = (s, more = {}) => ({ type: 'text', x: 0, y: 0, h: 8, layer: '0', s, ...more });
+    const draw = (e) => {
+      const got = { strokes: [], texts: [], calls: [] };
+      walkFn(r, [e], { stroke: (c, p) => { got.calls.push(c); got.strokes.push(...p); }, fill() {}, text: (c, te) => got.texts.push(te), point() {}, viewport() {} }, {});
+      const xs = got.strokes.flatMap((p) => [p.x1, p.x2]), ys = got.strokes.flatMap((p) => [p.y1, p.y2]);
+      got.box = got.strokes.length ? [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map((v) => Math.round(v * 1e6) / 1e6) : null;
+      return got;
+    };
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    // no font loaded: nothing changes
+    const mixed = '{\\Fcc-block|c0;LL} x';
+    const before = G.textLayout(rich(mixed)), b0 = draw(rich(mixed));
+    ok(!before.runs.flat().some((u) => u.shx) && !b0.strokes.length && b0.texts.length === 1 && !b0.texts[0].shxDone && T2.fontFor('cc-block', 'F') === null, 'with no font loaded a formatted text is laid out and drawn by the canvas, as before');
+
+    T2.LIB.add('cc-block.shx', bytes('cc-block.shx'));
+    // \F names a shape font's file: its run is strokes, set by the font's advances; the rest of the text stays the canvas'
+    const m1 = draw(rich(mixed)), l1 = G.textLayout(rich(mixed));
+    ok(l1.runs[0][0].shx && !l1.runs[0][1].shx && near(l1.runs[0][0].w, 14) && near(l1.runs[0][1].x, 14) && m1.strokes.length === 4 && same(m1.box, [0, 0, 12, 8]) && m1.texts.length === 1 && m1.texts[0].shxDone === true && m1.texts[0].mt === mixed, 'a run in a loaded shape font (\\Fname|c0;) is strokes, its width the font\'s advance; the text goes on to the canvas marked, for its other runs', JSON.stringify([m1.box, m1.strokes.length, m1.texts.length, l1.runs[0].map((u) => [u.x, u.w, !!u.shx])]));
+    { const d2 = new Doc(); d2.load({ textStyles: [...r.textStyles], entities: [rich(mixed), rich('{\\Fcc-block|c0;LL}', { y: 20 })] }); T2.useDoc(d2);
+      const v2 = Pl.displayList(d2, Pl.modelSheet(d2, { area: { minX: -5, minY: -20, maxX: 60, maxY: 40 } })), pdf = await Pl.toPdf(v2);
+      ok(v2.views[0].texts.length === 1 && v2.views[0].texts[0].e.shxDone === true && v2.views[0].strokes.reduce((n, q) => n + q.prims.length, 0) >= 8 && pdf.bytes.length > 500, 'plotting: the stroke runs are vectors in the display list and the PDF; only the text with a typeface run is left as text, marked', JSON.stringify([v2.views[0].texts.length, v2.views[0].strokes.length]));
+      T2.useDoc(r); }
+    const all = draw(rich('{\\Fcc-block|c0;LL}'));
+    ok(all.strokes.length === 4 && all.texts.length === 0, 'a text all in shape fonts leaves nothing for the canvas');
+    // heights, widths, tracking, the oblique angle, colours
+    ok(same(draw(rich('{\\Fcc-block|c0;L\\H2x;L}')).box, [0, 0, 17, 16]) && near(G.textLayout(rich('{\\Fcc-block|c0;L\\H2x;L}')).widths[0], 21), '\\H2x: the run is twice as tall and its advance twice as long', JSON.stringify(draw(rich('{\\Fcc-block|c0;L\\H2x;L}')).box));
+    ok(same(draw(rich('{\\Fcc-block|c0;\\W2;L}')).box, [0, 0, 10, 8]) && near(G.textLayout(rich('{\\Fcc-block|c0;\\W2;L}')).widths[0], 14), '\\W2: twice as wide', JSON.stringify(draw(rich('{\\Fcc-block|c0;\\W2;L}')).box));
+    ok(same(draw(rich('{\\Fcc-block|c0;\\T2;LL}')).box, [0, 0, 19, 8]) && near(G.textLayout(rich('{\\Fcc-block|c0;\\T2;LL}')).widths[0], 28), '\\T2: each letter\'s advance doubled, its shape kept', JSON.stringify(draw(rich('{\\Fcc-block|c0;\\T2;LL}')).box));
+    const lean = draw(rich('{\\Fcc-block|c0;\\Q45;L}'));
+    ok(same(lean.box, [0, 0, 8, 8]) && near(lean.strokes[0].x1, 8) && near(lean.strokes[0].y1, 8), '\\Q45: the run leans 45° about its baseline', JSON.stringify(lean.box));
+    const col = draw(rich('{\\Fcc-block|c0;L{\\C1;L}L}'));
+    ok(col.calls.length === 2 && col.calls[0] !== col.calls[1] && col.strokes.length === 6, 'colours: one batch of strokes per colour (\\C1 red between two letters in the text\'s own)', JSON.stringify(col.calls));
+    // stacked fractions and rules
+    const stk = draw(rich('{\\Fcc-block|c0;\\SL/L;}')), sw = G.STACK_SCALE * 7;
+    ok(stk.strokes.length === 5 && near(G.textLayout(rich('{\\Fcc-block|c0;\\SL/L;}')).widths[0], sw) && stk.strokes.some((p) => near(p.y1, p.y2) && near(p.y1, 0.36 * 8) && near(Math.abs(p.x2 - p.x1), sw)), 'a stacked fraction: both parts in strokes at the stack\'s size, with the bar between them', JSON.stringify(stk.box));
+    const und = draw(rich('{\\Fcc-block|c0;\\LLL\\l\\OL\\o\\KL}'));
+    const rules = und.strokes.filter((p) => near(p.y1, p.y2) && Math.abs(p.x2 - p.x1) > 6).map((p) => [Math.round(p.x1), Math.round(p.x2), Math.round(p.y1 * 100) / 100]);
+    ok(und.strokes.length === 8 + 3 && rules.some((u) => same(u, [0, 14, Math.round(-UNDERLINE_DROP * 800) / 100])) && rules.some((u) => same(u, [14, 21, 9.28])) && rules.some((u) => same(u, [21, 28, 2.88])), 'underline, overline and strike-through are rules along the run', JSON.stringify(rules));
+    // wrapping by the font's advances; lines 5/3 of the height apart; the first baseline a capital under the top
+    const w40 = G.textLayout(rich('{\\Fcc-block|c0;LL LL LL}', { ww: 40, va: 'top' })), w50 = G.textLayout(rich('{\\Fcc-block|c0;LL LL LL}', { ww: 50, va: 'top' })), w52 = G.textLayout(rich('{\\Fcc-block|c0;LL LL LL}', { ww: 52, va: 'top' }));
+    ok(same(w40.lines, ['LL LL', 'LL']) && w50.lines.length === 2 && w52.lines.length === 1 && near(w40.baselines[0], -8) && near(w40.baselines[0] - w40.baselines[1], 8 * 5 / 3), 'a formatted text wraps by the shape font\'s advances (52 long: wraps at 50, not at 52); lines 5/3 apart', JSON.stringify([w40.lines, w50.lines.length, w52.lines.length, w40.baselines]));
+    const p40 = G.textLayout(plain('LL LL LL', { ww: 40, va: 'top' }));
+    ok(same(p40.lines, ['LL LL', 'LL']) && near(p40.baselines[0], -8) && near(p40.widths[0], 33), 'so does a text without codes whose style\'s font is loaded');
+    const ctr = G.textLayout(rich('{\\Fcc-block|c0;\\pxqc;LL}', { ww: 40, va: 'top' })), cd = draw(rich('{\\Fcc-block|c0;\\pxqc;LL}', { ww: 40, va: 'top' }));
+    ok(near((cd.box[0] + cd.box[2]) / 2, 20) && ctr.runs[0].some((u) => u.shx), 'a centred paragraph (\\pxqc) is centred by its ink in the wrap width', JSON.stringify(cd.box));
+
+    // the font drawn in place of one that is not there (FONTALT: simplex.shx), as AutoCAD decides it
+    ok(T2.styleFont(r, plain('L', { style: 'Gone' })) === null && draw(rich('{\\Fnosuch|c0;L}')).strokes.length === 0, 'without simplex.shx a font that is not loaded stays with the built-in face');
+    T2.LIB.add('simplex.shx', tall);
+    ok(T2.FONT_ALT === 'simplex.shx' && T2.styleFont(r, plain('L', { style: 'Gone' }))?.name === 'simplex' && T2.styleFont(r, plain('L', { style: 'Bare' }))?.name === 'simplex' && T2.styleFont(r, plain('L', { style: 'Plain' })) === null && draw(plain('L', { style: 'Gone' })).strokes.length === 2, 'a style whose .shx font is not loaded is drawn in simplex.shx when that is; a style may name a font without ".shx"; a typeface\'s file is left alone');
+    ok(draw(rich('{\\Fnosuch|c0;L}')).strokes.length === 2 && draw(rich('{\\Fnosuch.shx|c0;L}')).strokes.length === 2 && draw(rich('{\\fNoSuchFace|b0|i0|c0|p34;L}')).strokes.length === 0, 'where typefaces cannot be asked for (Node): an unknown \\F file is simplex, an unknown \\f typeface stays a typeface');
+    const generic = (fam) => (/monospace$/.test(fam) ? 600 : /sans-serif$/.test(fam) ? 500 : 450);
+    Fn.setFontMeasure((fam, s) => (/^"(nosuchface|nosuch|cordiaupc)"/i.test(fam) ? generic(fam) : /^"/.test(fam) ? 432 : generic(fam)) * String(s).length);
+    T2.LIB.add('cc-pre.shx', bytes('cc-pre.shx'));   // (a change in the library: what was decided about each name is decided again)
+    ok(Fn.fontInstalled('Arial') === true && Fn.fontInstalled('CordiaUPC') === false && Fn.fontInstalled('Verdana') === true && Fn.fontInstalled('swiss.ttf') === null, 'a typeface the computer lacks measures exactly as each generic fallback; one it has does not');
+    const miss = draw(rich('{\\fCordiaUPC|b0|i0|c0|p34;L}')), have = draw(rich('{\\fVerdana|b0|i0|c0|p34;L}'));
+    ok(miss.strokes.length === 2 && miss.texts.length === 0 && have.strokes.length === 0 && have.texts.length === 1 && !have.texts[0].shxDone, 'a typeface that is not on the computer (\\fCordiaUPC) is drawn in simplex strokes; one that is stays a typeface');
+    ok(draw(rich('{\\Fverdana|c0;L}')).strokes.length === 0 && draw(rich('{\\Fnosuch|c0;L}')).strokes.length === 2 && draw(rich('{\\Fromans|c0;L}')).strokes.length === 2 && draw(rich('{\\Fcc-block|c0;L}')).strokes.length === 2, '\\Fname with no such shape font: the typeface of that name when the computer has one (\\Farial|c0; is Arial), else simplex');
+    Fn.setFontMeasure(null);
+
+    // a glyph taller than a capital (a bracket, an accented capital) and the room around the ink — the alternate font has a "(" 1.25 high
+    const sf = T2.styleFont(r, plain('L', { style: 'Bare' }));
+    ok(near(sf.rise('L(L'), 1.25) && sf.rise('LL') === 1 && same(sf.ends('(L'), [0.25, 0.25]) && same(sf.ends('L('), [0, 0.25]) && near(sf.adv('(L'), 11 / 8), 'a font\'s ink: how far a string rises above a capital, and the room before its first stroke and after its last');
+    const t1 = G.textLayout(plain('(L', { style: 'Bare', ww: 100, va: 'top' })), t2 = G.textLayout(plain('L\n(L', { style: 'Bare', va: 'top' })), t0 = G.textLayout(plain('L\nL', { style: 'Bare', va: 'top' }));
+    ok(near(t1.baselines[0], -10) && near(t0.baselines[0], -8) && near(t0.baselines[0] - t0.baselines[1], 8 * 5 / 3) && near(t2.baselines[0] - t2.baselines[1], 8 * (5 / 3 + 0.25)), 'a line with a tall glyph starts that much lower under the top, and is that much further under the line above', JSON.stringify([t1.baselines, t2.baselines]));
+    const i1 = draw(plain('(L', { style: 'Bare', ww: 100, va: 'top' })), i2 = draw(plain('(L', { style: 'Bare' })), i3 = draw(plain('L(', { style: 'Bare', ha: 'right' })), i4 = draw(plain('L(', { style: 'Bare', ha: 'center' }));
+    ok(near(i1.box[0], 0) && near(i2.box[0], 2) && near(i3.box[2], 0) && near(i4.box[2], 4.5), 'a multi-line text\'s line starts at its ink; a single-line text starts at its point, room and all, and ends (right, centre) where its last stroke does', JSON.stringify([i1.box, i2.box, i3.box, i4.box]));
+
+    // with the fonts gone everything is as it was
+    T2.LIB.clear();
+    const after = G.textLayout(rich(mixed)), a0 = draw(rich(mixed));
+    ok(same(after.widths, before.widths) && same(after.baselines, before.baselines) && !after.runs.flat().some((u) => u.shx) && !a0.strokes.length && a0.texts.length === 1 && !a0.texts[0].shxDone, 'with the fonts removed the text is laid out and drawn exactly as before they were loaded');
+    T2.useDoc(d);
+  }
 }
 
 section('OLELIST: the OLE objects a DWG carries, a copy of the picture where you say (0.8 D7.23; ole-cmd.js)');

@@ -47,7 +47,8 @@ import { resolveColor } from './doc.js';
 import { bpParts } from './blockparams.js';   // 0.10 SU.1804
 
 let shxHook = null;
-/** (doc, te) → line primitives for a text in an SHX font, or null (shx-text.js). */
+/** (doc, te, color) → null, or what of a text is drawn in SHX fonts: { parts: [{ color (null: the text's), prims }], rest: the text for
+ *  the canvas to draw what is left of it (its runs in a typeface) or null } (shx-text.js). */
 export function setShxHook(fn) { shxHook = fn; }
 import { hatchLines } from './hatch.js';
 import { gradOf, gradientFill } from './hatch-gradient.js';   // ORS.7: gradient fills
@@ -235,8 +236,12 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
             const mc = win ? 'ink' : resolveColor(doc, { ...e, color: e.bgm.color }, byBlock, parentLayer);
             if (out.mask) out.mask(mc, loop, { wipe: win }); else out.fill(mc, [loop], true, win ? { wipe: true } : undefined);
           }
-          const sp = shxHook ? shxHook(doc, te) : null;   // 0.8 D8.7: text in a loaded SHX font is drawn as strokes
-          if (sp && sp.length) { out.glyphs?.(); out.stroke(color, sp, lw, o); } else out.text(color, te, o);   // glyphs: these strokes are letters (a block form under a mirror cannot be shared: text stays readable)
+          const sp = shxHook ? shxHook(doc, te, color) : null;   // 0.8 D8.7: text in a loaded SHX font is drawn as strokes, run by run
+          if (sp) {
+            out.glyphs?.();
+            for (const part of sp.parts) if (part.prims.length) out.stroke(part.color ?? color, part.prims, lw, o);
+            if (sp.rest) out.text(color, sp.rest, o);   // its runs in a typeface
+          } else out.text(color, te, o);   // glyphs: these strokes are letters (a block form under a mirror cannot be shared: text stays readable)
         }
         return;
       case 'point': { const p = P(mm, e.x, e.y); out.point(color, p.x, p.y); return; }

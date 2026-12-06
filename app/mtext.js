@@ -80,6 +80,7 @@ function applyCode(st, src) {
     case 'F': case 'f': {
       const parts = v.split('|');
       next.font = parts[0] || null;
+      if (k === 'F' && next.font) next.shx = true; else delete next.shx;   // \F names a shape font's file (dim, txt.shx), \f a typeface (shx-text.js)
       for (const p of parts.slice(1)) { if (p === 'b1') next.b = true; else if (p === 'b0') next.b = false; else if (p === 'i1') next.i = true; else if (p === 'i0') next.i = false; }
       break;
     }
