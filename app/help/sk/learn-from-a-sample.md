@@ -2,7 +2,7 @@
 title: Učenie z ukážkového výkresu
 summary: Otvorte ukážkový dom alebo ukážku skutočného stavu v CadCraft a prejdite si jeho listy, popisové pole, kóty a hladiny.
 keywords: ukážka, ukážky, ukážkový výkres, učenie, návod, postup, popisové pole, listy, skutočný stav, architektonická súprava, otvoriť ukážku
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Čo sa naučíte

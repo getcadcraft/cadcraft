@@ -2,7 +2,7 @@
 title: 出来形点を確認
 summary: 測量班が測定した点を、図面の点やブロックと比較します。許容差の内か外か、未測定か、余分な点かを判定し、図面に目印を付けて、CSVレポートとして書き出します。
 keywords: 出来形, as built, as-built, asbuilt, 測量, survey, トータルステーション, total station, 墨出し, setting out, 杭打ち, stake out, 点ファイル, point file, csv, txt, pnezd, penzd, xyz, 許容差, tolerance, 偏差, deviation, 確認, check, 比較, compare, exportpoints, 配置点, layout points
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}}(別名 ASB)は {{cmd:EXPORTPOINTS}} の対になる機能です。図面の点を現場向けに書き出すと、測量班がそれを墨出しして施工結果を測定します。そして ASBUILT が、測量班のファイルと図面を比較します。

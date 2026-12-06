@@ -2,7 +2,7 @@
 title: Organizowanie rysunku za pomocą klas
 summary: Klasy sortują obiekty w drugi sposób, ponad warstwami (Lighting-Fixtures-Spot): pokazuj i ukrywaj je, nadawaj im kolor, typ linii, grubość linii, wypełnienie i styl tekstu, które obiekty mogą przyjmować „wg klasy”, oraz ustaw klasę, do której trafiają nowe obiekty.
 keywords: klasa, klasy, CLASSES, CLS, CLASS, wg klasy, ByClass, aktywna klasa, użycie przy tworzeniu, Brak, warstwa projektowa, skala warstwy, wysokość, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Warstwy określają, *gdzie* obiekt należy w rysunku; klasy określają, *czym* on jest. Ściana na warstwie `Level 1` może należeć do klasy `Walls-Exterior`, a lampa punktowa na warstwie `Ceiling` do klasy `Lighting-Fixtures-Spot`. Możesz jednocześnie ukryć wszystkie lampy na wszystkich warstwach albo wydrukować wszystkie zewnętrzne ściany grubszą linią, bez przenoszenia czegokolwiek między warstwami.

@@ -2,7 +2,7 @@
 title: Stahlprofile und Normteile platzieren
 summary: Zeichnen Sie Stahlprofile, Ansichten und 3D-Stäbe aus den veröffentlichten Profiltabellen, platzieren Sie Schrauben, Muttern, Scheiben, Stifte, Lager, Passfedern und Zahnräder nach ihren Normen und listen Sie sie in einer Stückliste auf.
 keywords: Stahl, Abschnitt, Profil, Form, W-Profil, Breitflansch, I-Träger, U-Profil, Winkel, HSS, Rohr, IPE, HEA, HEB, UPN, Träger, Stütze, Stab, Ansicht, AISC, EN 10365, Schraube, Mutter, Scheibe, Stift, Passstift, Lager, Passfeder, Nut, Zahnrad, ISO 4017, ISO 4014, ISO 4032, ISO 7089, ISO 2338, ISO 15, DIN 6885, ASME, Normteile, Stückliste, Materialliste, BOM, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Die {{ui:Standard}}-Registerkarte der Bibliothek enthält zwei Arten von Objekten, die direkt hier aus veröffentlichten Tabellen erstellt werden (nichts wird heruntergeladen):

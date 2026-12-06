@@ -2,7 +2,7 @@
 title: Зургийг хязгаарлах
 summary: Шугамыг хэвтээ, үзүүрийг нь нийлүүлж, хэмжээг тогтмол байлгах геометр болон хэмжээний хязгаарлалтаар хадгална; хэмжээ өөрчлөхөд зураг дагаж өөрчлөгдөнө.
 keywords: хязгаарлалт, хязгаарлалтууд, параметр, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, эрх чөлөөний зэрэг, бүрэн хязгаарлагдсан
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Та юу бүтээх вэ

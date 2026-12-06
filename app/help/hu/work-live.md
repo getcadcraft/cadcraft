@@ -2,7 +2,7 @@
 title: Egy rajzon együtt dolgozni a Live TeamWork-kel
 summary: Mi változik a CadCraft-ban, amikor a CadCraft Studio-ból Live TeamWork munkamenetben van: mások kurzorai és kijelölései, szerkesztés alatt álló objektumok, a házigazda zárai, a saját visszavonás, és csatlakozás böngészőből ugyanazon a hálózaton.
 keywords: live, live teamwork, studio live, együtt, együttműködés, közös szerkesztés, munkamenet, megosztás élőben, csatlakozás, kurzor, tartás, szerkesztés, zár, livelock, liveunlock, livehold, réteg tartása, terület tartása, lakat, visszavonás, házigazda, asszisztens, azonos fájl, sok ember, lassú, korlát, ki módosította, legutóbbi módosítások, szerkesztési napló
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Amit megtanul

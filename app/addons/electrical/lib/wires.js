@@ -16,7 +16,7 @@
  */
 
 import { ensureBlock, helperBlock } from './symbols.js';
-import { cmpNumber } from './model.js';
+import { cmpNumber, bridgeLinks } from './model.js';
 import { pathAt as pathOf } from './project.js';
 
 export const TOL = 0.05;          // drawing units (millimetres on a sheet)
@@ -72,24 +72,33 @@ class DSU {
  *   nets: [{ key, wires: [wire], pins: [{device, tag, label, x, y}], start: {sheet, path, at} }],
  *   netOfWire: Map wire uid → net, netOfPin: Map "device uid|pin tag" → net,
  *   junctions: [{space, x, y}], dangling: [{wire, x, y}], throughPins: [{device, tag, wire}] }
+ * Continuation arrows (model.links, MW.58): a wire end on an arrow's pin is connected, and arrows with one key (plant + location +
+ * name) join their nets across sheets unless joinLinks is false; netOfLink: Map link uid → net | null; net.joined = true on such a net.
  * joinTerminals: false keeps a terminal's two sides apart (the terminal plan asks what each side reaches).
  */
-export function netlist(model, { tol = TOL, joinTerminals = true } = {}) {
+export function netlist(model, { tol = TOL, joinTerminals = true, joinLinks = true } = {}) {
   const dsu = new DSU();
+  const onWire = new Set();   // continuation arrows with a wire end on their pin
   const junctions = [], dangling = [], through = [];
   const bySpace = new Map();
   for (const w of model.wires) { let s = bySpace.get(w.space.key); if (!s) bySpace.set(w.space.key, (s = { wires: [], devices: [] })); s.wires.push(w); }
   for (const d of model.devices) { let s = bySpace.get(d.space.key); if (!s) bySpace.set(d.space.key, (s = { wires: [], devices: [] })); s.devices.push(d); }
+  for (const l of model.links || []) { let s = bySpace.get(l.space.key); if (!s) bySpace.set(l.space.key, (s = { wires: [], devices: [] })); (s.links || (s.links = [])).push(l); }
   const pinKey = (d, p) => 'p:' + d.uid + '|' + p.tag;
   for (const d of model.devices) {
     for (const p of d.pins) dsu.find(pinKey(d, p));
     if (joinTerminals && d.role === 'terminal' && d.pins.length >= 2) for (const p of d.pins.slice(1)) dsu.union(pinKey(d, d.pins[0]), pinKey(d, p));
   }
+  // MW.60: a terminal ticked "bridged to the next" is one potential with the next terminal of its strip (the plan keeps the sides apart)
+  if (joinTerminals) for (const [a, n] of bridgeLinks(model).pairs) if (a.pins[0] && n.pins[0]) dsu.union(pinKey(a, a.pins[0]), pinKey(n, n.pins[0]));
   for (const [, s] of bySpace) {
     const cell = Math.max(tol * 20, 1);
     const ends = new Grid(cell), pins = new Grid(cell);
     for (const w of s.wires) { dsu.find('w:' + w.uid); ends.add(w.pts[0], { w, i: 0 }); ends.add(w.pts[w.pts.length - 1], { w, i: 1 }); }
-    for (const d of s.devices) for (const p of d.pins) pins.add(p, { d, p });
+    const linkPins = new Grid(cell);
+    for (const l of s.links || []) { dsu.find('l:' + l.uid); for (const p of l.pins) linkPins.add(p, l); }
+    const repPins = new Grid(cell);   // a second drawing's pins connect nothing, but a wire ending on one is not an open end
+    for (const d of s.devices) for (const p of d.pins) (d.rep ? repPins : pins).add(p, { d, p });
     const tol2 = tol * tol;
     const sg = new SegGrid(5);
     for (const o of s.wires) { const ss = segs(o.pts); ss.forEach(([a, b], k) => sg.add(a, b, { o, k, a, b, last: ss.length - 1 }, tol)); }
@@ -104,6 +113,7 @@ export function netlist(model, { tol = TOL, joinTerminals = true } = {}) {
         m.n++;
         for (const o of ends.near(p, tol)) if (o.w !== w || o.i !== i) { dsu.union('w:' + w.uid, 'w:' + o.w.uid); joined = true; }
         for (const { d, p: pin } of pins.near(p, tol)) { dsu.union('w:' + w.uid, pinKey(d, pin)); joined = true; m.pin = true; }
+        for (const l of linkPins.near(p, tol)) { dsu.union('w:' + w.uid, 'l:' + l.uid); onWire.add(l.uid); joined = true; m.pin = true; }
         // on another wire's middle (or this wire's own, for a loop); an inner corner of a polyline is its middle too
         const seen = new Set();
         for (const { o, k, a, b, last } of sg.at(p)) {
@@ -115,11 +125,11 @@ export function netlist(model, { tol = TOL, joinTerminals = true } = {}) {
           dsu.union('w:' + w.uid, 'w:' + o.uid); joined = true;
           m.n += 2;
         }
-        if (!joined) dangling.push({ wire: w, x: p.x, y: p.y });
+        if (!joined && !repPins.near(p, tol).length) dangling.push({ wire: w, x: p.x, y: p.y });
       }
     }
     // pins a wire passes through (not at its end)
-    for (const d of s.devices) for (const pin of d.pins) {
+    for (const d of s.devices.filter((x) => !x.rep)) for (const pin of d.pins) {
       const hit = new Set();
       for (const { o, k, a, b, last } of sg.at(pin)) {
         if (hit.has(o)) continue;
@@ -129,6 +139,10 @@ export function netlist(model, { tol = TOL, joinTerminals = true } = {}) {
     }
     for (const m of meets) if (m.n >= 3 && !m.pin) junctions.push({ space: m.space, x: m.x, y: m.y });
   }
+  // continuation arrows with one key are one potential
+  const linkGroups = new Map();
+  for (const l of model.links || []) if (l.key) { if (!linkGroups.has(l.key)) linkGroups.set(l.key, []); linkGroups.get(l.key).push(l); }
+  if (joinLinks) for (const g of linkGroups.values()) for (const l of g.slice(1)) dsu.union('l:' + g[0].uid, 'l:' + l.uid);
   // collect nets
   const nets = new Map();
   const netFor = (root) => { let n = nets.get(root); if (!n) nets.set(root, (n = { key: root, wires: [], pins: [] })); return n; };
@@ -139,6 +153,8 @@ export function netlist(model, { tol = TOL, joinTerminals = true } = {}) {
     n.pins.push({ device: d, tag: p.tag, label: p.label, x: p.x, y: p.y });
     netOfPin.set(d.uid + '|' + p.tag, n);
   }
+  const netOfLink = new Map();
+  for (const l of model.links || []) { const n = onWire.has(l.uid) ? nets.get(dsu.find('l:' + l.uid)) || null : null; netOfLink.set(l.uid, n); if (n && joinLinks && l.key && linkGroups.get(l.key).length > 1) n.joined = true; }
   const list = [...nets.values()].filter((n) => n.wires.length);
   for (const n of list) {
     let best = null;
@@ -151,7 +167,7 @@ export function netlist(model, { tol = TOL, joinTerminals = true } = {}) {
     best.path = g ? pathOf(g, best.at) : 0;
     n.start = best;
   }
-  return { nets: list, netOfWire, netOfPin, junctions, dangling, throughPins: through };
+  return { nets: list, netOfWire, netOfPin, netOfLink, junctions, dangling, throughPins: through };
 }
 
 
@@ -165,10 +181,9 @@ export function formatNumber(format, v) {
   });
 }
 
-/** Where a wire number goes on a net: the middle of its longest segment on its first sheet. → {x, y, rot, wire}. */
-export function numberSpot(net) {
+/** Where a wire number goes on a net: the middle of its longest segment on its first sheet (or on `sheet`). → {x, y, rot, wire}. */
+export function numberSpot(net, sheet = net.start.sheet) {
   let best = null;
-  const sheet = net.start.sheet;
   for (const w of net.wires) {
     if (w.sheet !== sheet && net.wires.some((x) => x.sheet === sheet)) continue;
     for (const [a, b] of segs(w.pts)) {
@@ -247,12 +262,14 @@ export function numberWires(doc, model, nl, { format = '{sheet}.{path}.{seq}', p
       used.add(value);
     }
     numbers.set(g.key, value);
-    if (!mine.length) {
-      const spot = numberSpot(g);
+    // a potential joined by continuation arrows carries its number on every sheet it is drawn on
+    const sheets = g.net.joined && per !== 'wire' ? [...new Set(g.wires.map((w) => w.sheet))].sort((a, b) => cmpNumber(a.number, b.number)) : [g.start.sheet];
+    for (const sh of sheets) {
+      if (g.net.joined ? mine.some((wn) => wn.sheet === sh) : mine.length) continue;
+      const spot = numberSpot(g, sh);
       if (!spot) continue;
       doc.add({ type: 'insert', block: 'EL_WIRENO', x: spot.x, y: spot.y, sx: 1, sy: 1, rot: spot.rot, layer, attrs: { WIRENO: value, LOCK: '' } }, spot.wire.space.map);
       r.added++;
-      continue;
     }
     for (const wn of mine) {
       if (wn.locked && wn.value) { r.kept++; continue; }

@@ -3,7 +3,7 @@ title: CadCraft settings
 summary: The settings that belong to the drafting app: cursor size, where a pasted copy hangs from the cursor, what a click does to the selection, how many rows the toolbar uses, where the command line sits and how tall it is, a compact top area, and the corner indicator.
 section: reference
 order: 5
-keywords: command line, floating command line, float, dock, one line, f2, command history, commandline, cmdline, toparea, top area, compact, cursorsize, full screen crosshair, full-screen cursor, edge to edge, toolbar rows, toolbar display, ctrl f1, settings, preferences, options, corner indicator, view cube, axis icon, ucs icon, cursor, crosshair, pick box, paste point, base point, clicking objects, selection, pickadd, shift, reset
+keywords: command line, floating command line, float, dock, one line, f2, command history, commandline, cmdline, toparea, top area, compact, cursorsize, full screen crosshair, full-screen cursor, edge to edge, toolbar rows, toolbar display, ctrl f1, settings, preferences, options, corner indicator, view cube, axis icon, ucs icon, cursor, crosshair, pick box, paste point, base point, clicking objects, selection, pickadd, shift, reset, search settings, find a setting
 ---
 
 Open {{ui:Settings}} with the gear in the app bar or {{key:Mod+,}}. The first tab, {{ui:CadCraft}}, holds the settings that belong to this app; {{ui:General}} holds the ones every app in the family shares (theme, panel text size and widths, the toolbar's look and order). CadCraft's settings exist only in the app: you change them here, and this browser remembers them. {{ui:Reset CadCraft settings}} puts every one back to the start.
@@ -88,6 +88,10 @@ The command line can stay docked under the drawing, as it always was, or float o
 
 When the window is short and the layout check offers a tighter layout, its {{ui:Yes}} also turns the command line to one line if the drawing is still short after the toolbars.
 
+## Layer by kind
+
+{{ui:Settings}} › {{ui:Drawing}} › {{ui:Layer by kind}}: the layer new dimensions, hatches, tables, revision clouds, viewports and other kinds of object go on, whatever layer is current. It is kept in the drawing. See [A layer for each kind of object](topic:layers#a-layer-for-each-kind-of-object). {{cmd:KINDLAYER}} sets it from the command line.
+
 ## Top area
 
 {{ui:CadCraft}} › {{ui:Top area}}: **Standard** (the start) or **Compact**. Compact keeps the bars above the drawing small in every menu style: the group names and the words under the icons go (the tooltips and screen readers still have them) and the buttons are tighter. It works with [Toolbar rows](topic:settings#toolbar-rows): Compact and **1 row** leave the drawing the most room. {{cmd:TOPAREA}} sets it.
@@ -112,3 +116,7 @@ Sheets show neither.
 ## Grid, Ortho and snaps
 
 These are not in the dialog: the {{ui:Grid}}, {{ui:Ortho}} and {{ui:Snap}} buttons in the status bar (or {{key:F7}}, {{key:F8}}, {{key:F3}}) and the list of object snaps beside them are remembered as you leave them. See [Snap to points on objects](topic:object-snaps).
+
+## Search the settings
+
+Type in the **Search settings** box at the top of {{ui:Settings}} (or press {{key:Ctrl+F}} while Settings is open) to find a setting without knowing which tab or section it is in. The search looks at the setting's name, its help text and the name of the section it sits in, on both tabs. Each word you type narrows the list; a section whose own name matches shows everything in it. While you search, the list of sections steps aside and every match is shown one after the other, with folded parts that hold a match opened. If nothing matches, Settings says "No settings match". Press {{key:Esc}} to clear the box (press it again to close Settings), or pick a tab to go back to the normal view.

@@ -2,7 +2,7 @@
 title: Aggiungere testo ed etichette
 summary: Inserire etichette di locali con testo a riga singola, scrivere note a capo automatico con testo multilinea digitato sul posto e modificare il testo in un secondo momento.
 keywords: testo, dtext, mtext, mleader, multileader, richiamo, revcloud, nuvola di revisione, nuvola, trova, sostituisci, trova e sostituisci, paragrafo, a capo, interlinea, etichetta, nota, annotazione, altezza, allineamento, textmask, maschera di sfondo, maschera, wipeout, rotazione, modifica testo, ddedit, textedit, carattere
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Cosa si realizza

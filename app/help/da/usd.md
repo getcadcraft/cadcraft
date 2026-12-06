@@ -2,7 +2,7 @@
 title: Eksportér 3D-modellen som USD
 summary: Skriv massive legemer fra 3D-fanen som USD til renderingsprogrammer og andet 3D-software.
 keywords: usd, usda, usdc, usdz, openusd, eksport, 3d, massive legemer, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Massive legemer på 3D-fanen kan skrives som USD.

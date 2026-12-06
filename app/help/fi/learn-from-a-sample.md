@@ -2,7 +2,7 @@
 title: Opi esimerkkipiirustuksesta
 summary: Avaa CadCraftin esimerkkitalo tai esimerkki toteumapiirustuksesta ja käy läpi sen arkit, piirustusotsikko, mitoitukset ja tasot.
 keywords: esimerkki, esimerkit, esimerkkipiirustus, opi, opas, läpikäynti, piirustusotsikko, arkit, toteumapiirustus, arkkitehtisarja, avaa esimerkki
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Mitä opit

@@ -2,7 +2,7 @@
 title: Tilføj tekst og etiketter
 summary: Placér rumetiketter med enkeltlinjetekst, skriv noter med ombrydning med afsnitstekst skrevet direkte i tegningen, og redigér tekst bagefter.
 keywords: tekst, dtext, mtext, mleader, multileader, henvisning, revcloud, revisionssky, sky, find, erstat, find og erstat, afsnit, ombryd, linjeafstand, etiket, note, notering, højde, justér, textmask, baggrundsmaske, maske, afdækning, rotation, redigér tekst, ddedit, textedit, skrifttype
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Hvad du laver

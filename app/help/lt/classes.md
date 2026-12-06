@@ -2,7 +2,7 @@
 title: Brėžinio tvarkymas naudojant klases
 summary: Klasės riša objektus antru būdu, kertant sluoksnius (Lighting-Fixtures-Spot): rodykite, slėpkite ir stilizuokite jas, suteikite spalvą, linijos tipą, linijos storį, užpildą ir teksto stilių, kuriuos objektai gali paimti „pagal klasę“, ir nustatykite klasę, į kurią patenka nauji objektai.
 keywords: klasė, klasės, CLASSES, CLS, CLASS, pagal klasę, ByClass, aktyvi klasė, naudoti kuriant, Nėra, projektinis sluoksnis, sluoksnio mastelis, aukštis, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Sluoksniai nurodo, *kur* objektas priklauso brėžinyje; klasės nurodo, *kas* jis yra. Siena sluoksnyje `Level 1` gali priklausyti klasei `Walls-Exterior`, o šviestuvas sluoksnyje `Ceiling` – klasei `Lighting-Fixtures-Spot`. Galite visus šviestuvus visuose sluoksniuose paslėpti vienu metu arba atspausdinti visas išorines sienas storesne linija, nieko nekeldami iš vieno sluoksnio į kitą.

@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kabel",
   "fiber.inv.csv.homes": "Rumah",
   "fiber.inv.done.example": "Contoh jaringan dimuat.",
+  "fiber.inv.example.name": "Kota contoh",
+  "fiber.inv.example.co": "Kantor pusat",
+  "fiber.inv.example.hub": "Hub utara",
+  "fiber.inv.example.cabinet": "Kabinet {n}",
+  "fiber.inv.example.closure": "Closure {n}",
+  "fiber.inv.example.backbone": "Backbone",
+  "fiber.inv.example.feeder": "Feeder {n}",
+  "fiber.inv.example.distribution": "Distribusi {n}",
+  "fiber.inv.example.house": "Rumah {n}",
   "fiber.inv.done.geojson.save": "Jaringan disimpan sebagai GeoJSON.",
   "fiber.inv.done.geojson.open": "Membaca {nodes} node dan {cables} kabel dari GeoJSON.",
   "fiber.inv.done.background": "Menampilkan GeoJSON itu di belakang jaringan.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON kelas N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON kelas N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON kelas E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON kelas E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON kelas E2",
+  "fiber.say.panel.example_network": "Jaringan contoh",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, serat 1",
+  "fiber.say.panel.pon_branch": "Cabang PON"
 }

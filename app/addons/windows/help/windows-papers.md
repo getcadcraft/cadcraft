@@ -8,18 +8,18 @@ keywords: cut list, bars, saw, optimisation, optimization, waste, kerf, mitre, m
 
 ## The workshop list
 
-Type {{cmd:WINLIST}}. It counts the profile pieces, the bars to saw for each profile and colour with the waste, the glass, and the hardware and gaskets. {{cmd:WINBARS}} lists every bar: which pieces on it, their angles, and what is left.
+Type {{cmd:WINLIST}}. It counts the profile pieces, the bars to saw for each profile and color with the waste, the glass, and the hardware and gaskets. {{cmd:WINBARS}} lists every bar: which pieces on it, their angles, and what is left.
 
 ## What the cut length is
 
-- **Frame, sash, bead** are mitred at 45°. The length is the long (outside) edge.
-- **PVC** corners are welded; each corner melts about 3 mm, so every welded end is cut 1.5 mm longer. Aluminium has no allowance. Beads are clipped in and are never welded.
+- **Frame, sash, bead** are mitered at 45°. The length is the long (outside) edge.
+- **PVC** corners are welded; each corner melts about 3 mm, so every welded end is cut 1.5 mm longer. Aluminum has no allowance. Beads are clipped in and are never welded.
 - **Mullions and transoms** are cut square (90°) to the opening they sit in.
 - **Steel**: every PVC frame or sash profile longer than the system's limit, and every mullion and transom, gets a steel reinforcement, shorter than the profile by a set-back at each end.
 
 ## Bars
 
-Pieces are cut from stock bars (6.5 m for the example PVC systems, 6 m steel and aluminium) with the system's saw cut and the bar ends trimmed. Each profile and colour is optimised on its own, trying every way a small job can be cut (the lower bound on bars is shown when the search finishes: if it says the result is not proven, the best found in the time allowed is used). The setting {{ui:Share mitre cuts between pieces on a bar}} lets two mitred ends that meet be one cut, which saves the profile's face width for each such pair; it is a way of sawing (the operator turns every other piece), so it is off by default.
+Pieces are cut from stock bars (6.5 m for the example PVC systems, 6 m steel and aluminum) with the system's saw cut and the bar ends trimmed. Each profile and color is optimized on its own, trying every way a small job can be cut (the lower bound on bars is shown when the search finishes: if it says the result is not proven, the best found in the time allowed is used). The setting {{ui:Share miter cuts between pieces on a bar}} lets two mitered ends that meet be one cut, which saves the profile's face width for each such pair; it is a way of sawing (the operator turns every other piece), so it is off by default.
 
 ## Files
 

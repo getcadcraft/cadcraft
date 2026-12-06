@@ -2,7 +2,7 @@
 title: Dessiner le texte avec vos polices SHX
 summary: Donnez à CadCraft un dossier de polices SHX (ou choisissez les fichiers) : les styles de texte qui les nomment sont dessinés avec elles, à l'écran et dans un tracé ou un PDF, avec la hauteur, le facteur de largeur et l'inclinaison du style.
 keywords: shx, polices, police, police de forme, grand jeu de caractères, bigfont, unifont, héritage, persan, farsi, arabe, style de texte, police manquante, police de remplacement, SHXFONTS, dossier, inverser, ordre visuel, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Les dessins provenant d'autres logiciels nomment souvent des **polices SHX** dans leurs styles de texte, et un DWG n'en contient pas. Sans la police, CadCraft dessine ce texte avec sa propre police, ce qui convient pour un texte latin ordinaire mais pas pour les anciennes polices qui associent des codes de caractères simples à d'autres formes de lettres, comme l'annotation persane héritée.

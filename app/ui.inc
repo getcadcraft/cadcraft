@@ -43,6 +43,7 @@ $__tools = [
         ['ELLIPSE', 'egg', Lang::t('ui.ellipse'), Lang::t('ui.ellipse_el')],
         ['TEXT', 'type', Lang::t('ui.text'), Lang::t('toolbar.text.title')],
         ['MTEXT', 'text-paragraph', Lang::t('toolbar.mtext'), Lang::t('toolbar.mtext.title')],
+        ['QRCODE', 'qr-code', Lang::t('toolbar.qr'), Lang::t('toolbar.qr.title')],   // MW.32 (qr-cmd.js)
         ['TEXTPATH', 'bezier2', Lang::t('toolbar.textpath'), Lang::t('toolbar.textpath.title')],   // suggestion 2177 (textpath-cmd.js)
         ['MLINE', 'list', Lang::t('toolbar.mline'), Lang::t('toolbar.mline.title')],
         ['STYLE', 'fonts', Lang::t('toolbar.style'), Lang::t('toolbar.style.title')],
@@ -194,6 +195,7 @@ $__more = [
         ['BOMTABLE', Lang::t('input.cmd.blocks.bomtable'), 'BOM'],
         ['BOMEDIT', Lang::t('input.cmd.blocks.bomedit'), 'BOMEDIT'],
         ['BOMUPDATE', Lang::t('input.cmd.blocks.bomupdate'), 'BOMUPDATE'],
+        ['CREDITS', Lang::t('input.cmd.blocks.credits'), 'CREDITS'],   // FX.750: had no button anywhere (ribbon-only); the Library credits table
         ['BOMEXPORT', Lang::t('input.cmd.blocks.bomexport'), 'BOMEXPORT'],
         ['XATTACH', Lang::t('toolbar.xattach'), 'XA'],
         ['XREF', Lang::t('toolbar.xref'), 'XR'],
@@ -230,7 +232,8 @@ $__more = [
         ['ISOLATEOBJECTS', Lang::t('toolbar.isolateobjects'), 'ISOLATE'],   // ORS.5 (objhide-cmd.js)
         ['HIDEOBJECTS', Lang::t('toolbar.hideobjects'), 'HIDEOBJECTS'],
         ['UNISOLATEOBJECTS', Lang::t('toolbar.unisolateobjects'), 'UNISOLATE'],
-        ['LAYLOCKFADE', Lang::t('toolbar.laylockfade'), 'LAYLOCKFADE'],   // ORS.28 (lockedlayers-cmd.js)
+        ['LAYLOCKFADE', Lang::t('toolbar.laylockfade'), 'LAYLOCKFADE'],
+        ['EDITFADE', Lang::t('toolbar.editfade'), 'EDITFADE'],   // MW.90 (inside-rest-cmd.js)   // ORS.28 (lockedlayers-cmd.js)
         ['LAYERSTATE', Lang::t('toolbar.layerstate'), 'LAS'],   // ORS3.8 (layerstates-cmd.js)
         ['SPLIT 2V', Lang::t('toolbar.split.2v'), 'SPLIT'],
         ['SPLIT 2H', Lang::t('toolbar.split.2h'), 'SPLIT'],
@@ -266,6 +269,7 @@ $__more = [
         ['ALIASEDIT', Lang::t('toolbar.aliasedit'), 'ALIASEDIT'],
         ['LISPEDIT', Lang::t('toolbar.lispedit'), 'VLIDE'],   // ORS.31 (lispedit-ui.js)
         ['SHORTCUTS', Lang::t('toolbar.shortcuts'), 'KEYS'],   // 0.5 WL.18
+        ['OPTIONKEYS', Lang::t('input.cmd.tools.optionkeys'), 'OPTKEYS'],   // FX.750: had no button anywhere (ribbon-only); OPT.1 option letters
         ['LASER', Lang::t('toolbar.laser'), 'LASER'],   // 0.7 SU.772: the Laser panel (laser-cad.js)
         ['FLOORS', Lang::t('plan2d.toolbar.floors'), 'FLR'],   // 0.9 PLAN2D.3: stacked floors (floors-ui.js)
         ['CLASSES', Lang::t('sx.classes.toolbar'), 'CLS'],   // 0.8 SU.912: the Classes panel (classes-ui.js)
@@ -313,6 +317,7 @@ $__more = [
         ['BREAK', Lang::t('toolbar.break'), 'BR'],
         ['LENGTHEN', Lang::t('toolbar.lengthen'), 'LEN'],
         ['OVERKILL', Lang::t('toolbar.overkill'), 'OVERKILL'],   // ORS.3 (overkill-cmd.js)
+        ['CLEANUP', Lang::t('toolbar.geomclean'), 'CLEANUP'],   // MW.25 (geomclean-cmd.js)
         ['DRAWORDER', Lang::t('toolbar.draworder'), 'DRAWORDER'],   // ORS.4 (draworder-cmd.js)
         ['TEXTTOFRONT', Lang::t('toolbar.texttofront'), 'TEXTTOFRONT'],
         ['HATCHTOBACK', Lang::t('toolbar.hatchtoback'), 'HATCHTOBACK'],
@@ -554,7 +559,7 @@ foreach ($__more['Draw'] as $__m) {
           <details class="cc-menu" data-layer-menu>
             <summary class="cc-linkbtn" title="<?= Lang::e('layers.tools.title') ?>"><i class="bi bi-sliders" aria-hidden="true"></i> <?= Lang::e('layers.tools') ?></summary>
             <div class="cc-menu-list" role="menu" aria-label="<?= Lang::e('layers.tools.title') ?>">
-              <?php foreach ([['LAYISO', 'layers.tools.iso'], ['LAYUNISO', 'layers.tools.uniso'], ['LAYOFF', 'layers.tools.off'], ['LAYFRZ', 'layers.tools.frz'], ['LAYMCUR', 'layers.tools.mcur'], null, ['LAYERSTATE', 'layerstate.tools'], null, ['LAYON', 'layers.tools.on'], ['LAYTHW', 'layers.tools.thw'], null, ['LAYGROUP N', 'plan2d.tools.group.new'], ['LAYGROUP S', 'plan2d.tools.group.std'], ['LAYGROUP P', 'plan2d.tools.group.prefix'], null, ['LAYMRG', 'layers.tools.mrg'], ['LAYDEL', 'layers.tools.del'], ['RENAME', 'layers.tools.ren']] as $__lt): ?>
+              <?php foreach ([['LAYISO', 'layers.tools.iso'], ['LAYUNISO', 'layers.tools.uniso'], ['LAYOFF', 'layers.tools.off'], ['LAYFRZ', 'layers.tools.frz'], ['LAYMCUR', 'layers.tools.mcur'], ['LAYWALK', 'layers.tools.walk'], null, ['LAYERSTATE', 'layerstate.tools'], null, ['LAYON', 'layers.tools.on'], ['LAYTHW', 'layers.tools.thw'], null, ['LAYGROUP N', 'plan2d.tools.group.new'], ['LAYGROUP S', 'plan2d.tools.group.std'], ['LAYGROUP P', 'plan2d.tools.group.prefix'], null, ['LAYMRG', 'layers.tools.mrg'], ['LAYDEL', 'layers.tools.del'], ['RENAME', 'layers.tools.ren']] as $__lt): ?>
                 <?php if (!$__lt): ?><hr><?php continue; endif; ?>
                 <button type="button" role="menuitem" data-cmd="<?= e($__lt[0]) ?>"><?= Lang::e($__lt[1]) ?> <kbd><?= e($__lt[0]) ?></kbd></button>
               <?php endforeach; ?>
@@ -596,7 +601,7 @@ foreach ($__more['Draw'] as $__m) {
           <details class="cc-menu" data-sheetset-menu>
             <summary class="cc-linkbtn" title="<?= Lang::e('sheetset.menu.title') ?>"><i class="bi bi-list-ul" aria-hidden="true"></i> <?= Lang::e('sheetset.menu') ?></summary>
             <div class="cc-menu-list" role="menu" aria-label="<?= Lang::e('sheetset.menu.title') ?>">
-              <?php foreach ([['open', 'sheetset.m.open'], ['new', 'sheetset.m.new'], null, ['add', 'sheetset.m.add'], ['newsheet', 'sheetset.m.newsheet'], ['subset', 'sheetset.m.subset'], ['rename', 'sheetset.m.rename'], ['remove', 'sheetset.m.remove'], ['renumber', 'sheetset.m.renumber'], ['numbering', 'sheetset.m.numbering'], ['props', 'sheetset.m.props'], null, ['publish', 'sheetset.m.publish'], ['publishdwg', 'sx.classes.ss.publishdwg'], ['update', 'sheetset.m.update'], ['list', 'sheetset.m.list'], ['archive', 'sheetset.m.archive'], null, ['undo', 'sheetset.m.undo'], ['redo', 'sheetset.m.redo'], ['download', 'sheetset.m.download'], ['close', 'sheetset.m.close']] as $__ss): ?>
+              <?php foreach ([['open', 'sheetset.m.open'], ['new', 'sheetset.m.new'], null, ['add', 'sheetset.m.add'], ['newsheet', 'sheetset.m.newsheet'], ['subset', 'sheetset.m.subset'], ['rename', 'sheetset.m.rename'], ['remove', 'sheetset.m.remove'], ['move', 'sheetset.m.move'], ['renumber', 'sheetset.m.renumber'], ['numbering', 'sheetset.m.numbering'], ['props', 'sheetset.m.props'], null, ['publish', 'sheetset.m.publish'], ['publishsel', 'sheetset.m.publishsel'], ['publishdwg', 'sx.classes.ss.publishdwg'], ['update', 'sheetset.m.update'], ['list', 'sheetset.m.list'], ['archive', 'sheetset.m.archive'], null, ['undo', 'sheetset.m.undo'], ['redo', 'sheetset.m.redo'], ['download', 'sheetset.m.download'], ['close', 'sheetset.m.close']] as $__ss): ?>
                 <?php if (!$__ss): ?><hr><?php continue; endif; ?>
                 <button type="button" role="menuitem" data-ss="<?= e($__ss[0]) ?>"><?= Lang::e($__ss[1]) ?></button>
               <?php endforeach; ?>
@@ -605,6 +610,7 @@ foreach ($__more['Draw'] as $__m) {
         </span>
       </div>
       <div data-sheetset-tree></div>
+      <p class="cc-note" data-sheetset-foot aria-live="polite" hidden></p>
       <p class="cc-note" data-sheetset-empty><?= Lang::e('sheetset.empty') ?></p>
     </section>
     <section class="cc-sec">
@@ -716,6 +722,15 @@ foreach ($__more['Draw'] as $__m) {
             <label for="cc-plot-scale"><?= Lang::e('ui.scale') ?></label>
             <select id="cc-plot-scale" class="cc-select" data-plot-scale></select>
           </div>
+          <div class="cc-props" data-plot-tilebox hidden>
+            <label for="cc-plot-tile"><?= Lang::e('plot.tile.label') ?></label>
+            <div class="cc-row">
+              <input id="cc-plot-tile" type="checkbox" data-plot-tile title="<?= Lang::e('plot.tile.title') ?>">
+              <label for="cc-plot-overlap"><?= Lang::e('plot.tile.overlap') ?></label>
+              <input id="cc-plot-overlap" class="cc-input" type="number" min="0" max="100" step="1" value="10" size="4" inputmode="decimal" data-plot-overlap>
+              <label class="cc-ds-check" for="cc-plot-skipempty"><input id="cc-plot-skipempty" type="checkbox" data-plot-skipempty> <?= Lang::e('plot.tile.skip_empty') ?></label>
+            </div>
+          </div>
           <div class="cc-props">
             <label for="cc-plot-style"><?= Lang::e('plotstyle.plot.label') ?></label>
             <div class="cc-row">
@@ -747,11 +762,78 @@ foreach ($__more['Draw'] as $__m) {
       <div class="cc-plot-foot">
         <span class="cc-note" data-plot-status></span>
         <button type="button" class="btn-line btn-sm-cc" data-plot-publish hidden title="<?= Lang::e('plot.publish.title') ?>"><?= Lang::e('plot.publish') ?></button>
+        <button type="button" class="btn-line btn-sm-cc" data-plot-dwf title="<?= Lang::e('plot.dwf.title') ?>"><?= Lang::e('plot.dwf') ?></button>
         <button type="button" class="btn-line btn-sm-cc" data-plot-png title="<?= Lang::e('plot.png.title') ?>"><?= Lang::e('plot.png') ?></button>
         <button type="button" class="btn-line btn-sm-cc" data-plot-svg title="<?= Lang::e('plot.svg.title') ?>"><?= Lang::e('plot.svg') ?></button>
+        <button type="button" class="btn-line btn-sm-cc" data-plot-html title="<?= Lang::e('plot.html.title') ?>"><?= Lang::e('plot.html') ?></button>
         <button type="button" class="btn-line btn-sm-cc" data-plot-open><?= Lang::e('ui.open_print') ?></button>
         <button type="button" class="btn-line btn-sm-cc" data-plot-print><?= Lang::e('plot.print') ?></button>
         <button type="button" class="btn-plot btn-sm-cc" data-plot-save><?= Lang::e('ui.download_pdf') ?></button>
+      </div>
+    </form>
+  </dialog>
+
+  <?php /* DWF6 ePlot properties (dwf.js): resolutions, fonts, format and what the viewer shows; the file is kept under a size */ ?>
+  <dialog class="cc-dialog" data-dwf aria-labelledby="cc-dwf-h">
+    <form method="dialog" class="cc-dwf" data-dwf-form>
+      <div class="cc-plot-head">
+        <h2 class="cc-h" id="cc-dwf-h"><?= Lang::e('plot.dwf.props') ?></h2>
+        <button type="button" class="cc-x" data-dwf-close aria-label="<?= Lang::e('ui.close') ?>"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+      </div>
+      <div class="cc-dwf-body">
+        <fieldset>
+          <legend><?= Lang::e('plot.dwf.vector') ?></legend>
+          <div class="cc-props">
+            <label for="cc-dwf-vdpi"><?= Lang::e('plot.dwf.vector_dpi') ?></label>
+            <input id="cc-dwf-vdpi" class="cc-input" type="number" min="150" max="40000" step="1" list="cc-dwf-vlist" inputmode="numeric" data-dwf-vdpi>
+            <label for="cc-dwf-gdpi"><?= Lang::e('plot.dwf.gradient_dpi') ?></label>
+            <input id="cc-dwf-gdpi" class="cc-input" type="number" min="50" max="2400" step="1" list="cc-dwf-rlist" inputmode="numeric" data-dwf-gdpi>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend><?= Lang::e('plot.dwf.raster') ?></legend>
+          <div class="cc-props">
+            <label for="cc-dwf-cdpi"><?= Lang::e('plot.dwf.color_dpi') ?></label>
+            <input id="cc-dwf-cdpi" class="cc-input" type="number" min="200" max="2400" step="1" list="cc-dwf-rlist" inputmode="numeric" data-dwf-cdpi>
+            <label for="cc-dwf-bdpi"><?= Lang::e('plot.dwf.bw_dpi') ?></label>
+            <input id="cc-dwf-bdpi" class="cc-input" type="number" min="300" max="2400" step="1" list="cc-dwf-rlist" inputmode="numeric" data-dwf-bdpi>
+          </div>
+        </fieldset>
+        <datalist id="cc-dwf-vlist" data-dwf-vlist></datalist>
+        <datalist id="cc-dwf-rlist" data-dwf-rlist></datalist>
+        <fieldset class="cc-dwf-fonts">
+          <legend><?= Lang::e('plot.dwf.fonts') ?></legend>
+          <label class="cc-ds-check"><input type="radio" name="cc-dwf-fonts" value="none" data-dwf-fonts> <?= Lang::e('plot.dwf.fonts.none') ?></label>
+          <label class="cc-ds-check"><input type="radio" name="cc-dwf-fonts" value="some" data-dwf-fonts> <?= Lang::e('plot.dwf.fonts.some') ?></label>
+          <div class="cc-dwf-list" data-dwf-fontlist role="group" aria-label="<?= Lang::e('plot.dwf.fonts.list') ?>"></div>
+          <label class="cc-ds-check"><input type="radio" name="cc-dwf-fonts" value="all" data-dwf-fonts> <?= Lang::e('plot.dwf.fonts.all') ?></label>
+          <label class="cc-ds-check"><input type="checkbox" data-dwf-geom> <?= Lang::e('plot.dwf.geometry') ?></label>
+        </fieldset>
+        <fieldset>
+          <legend><?= Lang::e('plot.dwf.other') ?></legend>
+          <div class="cc-props">
+            <label for="cc-dwf-format"><?= Lang::e('plot.dwf.format') ?></label>
+            <select id="cc-dwf-format" class="cc-select" data-dwf-format>
+              <option value="compressed"><?= Lang::e('plot.dwf.format.compressed') ?></option>
+              <option value="uncompressed"><?= Lang::e('plot.dwf.format.uncompressed') ?></option>
+              <option value="ascii"><?= Lang::e('plot.dwf.format.ascii') ?></option>
+            </select>
+            <label for="cc-dwf-bg"><?= Lang::e('plot.dwf.background') ?></label>
+            <input id="cc-dwf-bg" class="cc-input" type="color" data-dwf-bg>
+            <label for="cc-dwf-max"><?= Lang::e('plot.dwf.max') ?></label>
+            <input id="cc-dwf-max" class="cc-input" type="number" min="0" max="2000" step="0.5" inputmode="decimal" data-dwf-max title="<?= Lang::e('plot.dwf.max.title') ?>">
+            <label class="cc-ds-check"><input type="checkbox" data-dwf-layers> <?= Lang::e('plot.dwf.layers') ?></label>
+            <label class="cc-ds-check"><input type="checkbox" data-dwf-boundary> <?= Lang::e('plot.dwf.boundary') ?></label>
+            <label class="cc-ds-check"><input type="checkbox" data-dwf-preview> <?= Lang::e('plot.dwf.preview') ?></label>
+          </div>
+        </fieldset>
+        <p class="cc-note" data-dwf-note><?= Lang::e('plot.dwf.note') ?></p>
+      </div>
+      <div class="cc-plot-foot">
+        <span class="cc-note" data-dwf-status></span>
+        <button type="button" class="btn-line btn-sm-cc" data-dwf-reset><?= Lang::e('plot.dwf.reset') ?></button>
+        <button type="button" class="btn-line btn-sm-cc" data-dwf-cancel><?= Lang::e('plot.dwf.cancel') ?></button>
+        <button type="button" class="btn-plot btn-sm-cc" data-dwf-save><?= Lang::e('plot.dwf.save') ?></button>
       </div>
     </form>
   </dialog>

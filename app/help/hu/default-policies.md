@@ -2,7 +2,7 @@
 title: "Alapértelmezett szabályzatok: meghatározza, mivel induljon egy új rajz"
 summary: Egyszer adja meg, milyen egységgel, hosszformátummal, pontossággal, szövegmagassággal és lapmérettel induljon egy új rajz, metrikus és birodalmi munkához egyaránt, és ossza meg a szabályzatokat az irodában egy kis fájlban.
 keywords: alapértelmezés, alapértelmezések, alapértelmezett szabályzatok, szabályzat, irodai szabvány, irodai alapértelmezések, sablon, új rajz, egységek, insunits, hosszformátum, építészeti, pontosság, luprec, szövegmagasság, lapméret, a1, megosztás, export, import, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Amit csinálni fog

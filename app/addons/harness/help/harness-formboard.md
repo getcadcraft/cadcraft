@@ -35,6 +35,6 @@ The pitch, offsets and clearances are plain rules of ours, settings you can chan
 
 ## Lists for the shop
 
-In the Export dialog, **Formboard fixtures and pin-outs (CSV)** gives every peg's centre measured from the board's lower left corner (the drilling list) and the pin-out of each connector.
+In the Export dialog, **Formboard fixtures and pin-outs (CSV)** gives every peg's center measured from the board's lower left corner (the drilling list) and the pin-out of each connector.
 
 The board is a drawing aid. Check it against the real harness before you cut wire.

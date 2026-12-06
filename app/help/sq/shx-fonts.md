@@ -2,7 +2,7 @@
 title: Vizato tekst me fontet tuaja SHX
 summary: Jepni CadCraft një dosje fontesh SHX (ose zgjidhni skedarët) dhe stilet e tekstit që i emërojnë vizatohen me to, në ekran dhe në printim ose PDF, me lartësinë, faktorin e gjerësisë dhe pjerrësinë e stilit.
 keywords: shx, fonte, font, font formash, font i madh, bigfont, unifont, i trashëgimisë, persian, farsi, arabisht, stil teksti, font që mungon, font i zëvendësuar, SHXFONTS, dosje, kthe, rend vizual, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Vizatimet nga programe të tjera shpesh emërojnë **fonte SHX** te stilet e tyre të tekstit, dhe një DWG nuk i mban ato. Pa fontin, CadCraft vizaton atë tekst me fytyrën e vet, që është në rregull për tekst latin të zakonshëm, por jo për fonte të vjetra që hartëzojnë kodet e thjeshta të karaktereve në forma të tjera shkronjash, si shënimet e vjetra persiane.

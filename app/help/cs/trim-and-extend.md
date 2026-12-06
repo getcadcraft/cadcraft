@@ -2,7 +2,7 @@
 title: Oříznutí a prodloužení
 summary: Ořízněte čáry tam, kde je protínají jiné, a prodlužte je až k jiným, a to po jednom kusu nebo mnoha najednou tažením cesty přes ně.
 keywords: trimextendmode, tažení okna, trim, extend, tr, ex, rychlé oříznutí, tažení, volná ruka, cesta, plot, křížení, shift, ořezové hrany, hraniční hrany, edgemode, režim, standardní, rychlý, smazat, náhled, stěny, úklid
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Co se naučíte

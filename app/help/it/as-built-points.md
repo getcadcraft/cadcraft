@@ -2,7 +2,7 @@
 title: Verificare i punti come costruito
 summary: Leggere i punti misurati da una squadra di rilievo e confrontarli con i punti e i blocchi del disegno: entro o fuori tolleranza, non misurati, in eccesso, evidenziati nel disegno e riportati in un rapporto CSV.
 keywords: come costruito, as built, asbuilt, rilievo, stazione totale, picchettamento, stake out, file di punti, csv, txt, pnezd, penzd, xyz, tolleranza, scostamento, verifica, confronta, exportpoints, punti di tracciamento
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) è la metà complementare di {{cmd:EXPORTPOINTS}}: si esportano i punti del disegno per il campo, la squadra li picchetta e misura ciò che è stato costruito, e ASBUILT confronta il loro file con il disegno.

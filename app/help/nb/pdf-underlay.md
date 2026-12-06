@@ -2,7 +2,7 @@
 title: PDF-underlag og PDF-import
 summary: Legg en PDF-side under tegningen for å tegne over og plotte den, eller gjør sidens linjer og tekst om til tegningsobjekter.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, underlag, tegn over, importer pdf, skanning, planløsning, tone, klipp, layer, fang, åpne pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## To måter å hente inn en PDF-side

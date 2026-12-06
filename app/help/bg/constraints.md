@@ -2,7 +2,7 @@
 title: Ограничаване на чертеж
 summary: Дръжте линиите хоризонтални, краищата съвпаднали, а размерите фиксирани с геометрични и размерни ограничения, и оставете чертежа да следва, когато промените размер.
 keywords: ограничение, ограничения, параметрично, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, степени на свобода, напълно ограничен
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Какво ще създадете

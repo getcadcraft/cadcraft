@@ -2,7 +2,7 @@
 title: Görmeden çizim
 summary: Erişimi açın, CadCraft her komutu ve sonucu ekran okuyucunuz aracılığıyla seslendirir, çizimi ve imlecin yakınındakileri anlatır, imleci klavyeyle taşımanıza izin verir, her yakalama ve tutamaç için bir ses çalar ve tarayıcınızın bunu bilgisayarınızda yapabildiği yerlerde komutları sesle alır.
 keywords: erişilebilirlik, ekran okuyucu, görme engelli, az görme, NVDA, VoiceOver, JAWS, Orca, klavye imleci, sesli komutlar, konuşma, sesler, yakalama sesleri, çizimi anlat, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Erişim** ekrana bakmadan çizim yapmanızı sağlar. Siz açana kadar kapalıdır; böylece kimse yanlışlıkla etkinleştirmez.

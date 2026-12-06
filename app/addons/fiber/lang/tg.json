@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Кабелҳо",
   "fiber.inv.csv.homes": "Хонаҳо",
   "fiber.inv.done.example": "Шабакаи мисол бор шуд.",
+  "fiber.inv.example.name": "Шаҳри намунавӣ",
+  "fiber.inv.example.co": "Идораи марказӣ",
+  "fiber.inv.example.hub": "Хаби шимолӣ",
+  "fiber.inv.example.cabinet": "Шкаф {n}",
+  "fiber.inv.example.closure": "Муфта {n}",
+  "fiber.inv.example.backbone": "Магистрал",
+  "fiber.inv.example.feeder": "Фидер {n}",
+  "fiber.inv.example.distribution": "Тақсимкунӣ {n}",
+  "fiber.inv.example.house": "Хона {n}",
   "fiber.inv.done.geojson.save": "Шабака ҳамчун GeoJSON захира шуд.",
   "fiber.inv.done.geojson.open": "Аз GeoJSON {nodes} гиреҳ ва {cables} кабел хонда шуд.",
   "fiber.inv.done.background": "GeoJSON-и мазкур дар пушти шабака нишон дода мешавад.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON синфи N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON синфи N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON синфи E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON синфи E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON синфи E2",
+  "fiber.say.panel.example_network": "Шабакаи намунавӣ",
+  "fiber.say.panel.drop_7_fiber_1": "Дроп 7, толаи 1",
+  "fiber.say.panel.pon_branch": "Шохаи PON"
 }

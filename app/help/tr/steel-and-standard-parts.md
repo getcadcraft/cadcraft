@@ -2,7 +2,7 @@
 title: Çelik profilleri ve standart parçaları yerleştirin
 summary: Yayımlanmış tablolardan çelik profilleri, kesitleri ve 3B elemanları çizin; cıvataları, somunları, pulları, pimleri, rulmanları, kamaları ve dişlileri standartlarından yerleştirin ve bir parça listesinde listeleyin.
 keywords: çelik, kesit, profil, W profili, geniş flanşlı, I profili, kanal, köşebent, hss, tüp, boru, ipe, hea, heb, upn, kiriş, kolon, eleman, aisc, en 10365, cıvata, vida, somun, pul, pim, dübel, rulman, kama, kama yuvası, dişli, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, standart parçalar, parça listesi, malzeme listesi, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Kütüphanenin {{ui:Standart}} sekmesinde, yayımlanmış tablolardan burada oluşturulan iki tür şey vardır (hiçbir şey indirilmez):

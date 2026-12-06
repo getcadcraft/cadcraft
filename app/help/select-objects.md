@@ -20,6 +20,10 @@ How to choose the objects a command works on. CadCraft has two ways to work, and
 3. Hold {{key:Shift}} and click a selected object. It is taken out of the selection.
 4. Press {{key:Esc}}. Nothing is selected.
 
+:::note
+If one click selects a whole drawing or several objects at once, the object is a block or a member of a group. The status line says which, and the right panel offers {{ui:Explode}} (block) or {{ui:Ungroup}} (group) to break it up. See [Make and insert blocks](topic:blocks#when-one-click-selects-a-whole-drawing).
+:::
+
 ## Window and crossing
 
 Click once on empty space, move, and click again: a rectangle. Pressing and dragging draws a freehand lasso instead, with the same two kinds (see [Lasso selection](topic:lasso-selection); Settings can make a drag draw the rectangle). Which objects you get depends on the direction:

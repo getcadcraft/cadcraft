@@ -2,7 +2,7 @@
 title: Mover croquis hacia y desde otros modeladores de piezas
 summary: Escriba una macro que reconstruya su dibujo como un croquis con restricciones en un modelador de piezas, y abra un croquis exportado desde uno.
 keywords: croquis, macro, swb, vba, exportar, modelador de piezas, variables globales, ecuaciones, relaciones, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

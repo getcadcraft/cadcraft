@@ -1324,7 +1324,7 @@ section('Clicking an empty spot (0.6 DC.67; settings.inc, cadcraft.js)');
   // cadcraft.js and the modules its init() sections moved to (0.11 PERF.71 round two: cadui-*.js)
   const inc = fs.readFileSync(path.join(APP, 'settings.inc'), 'utf8'), js = ['cadcraft.js', ...fs.readdirSync(APP).filter((f) => /^cadui-.*\.js$/.test(f)).sort()].map((f) => fs.readFileSync(path.join(APP, f), 'utf8')).join('\n');
   ok(/name="ccEmptyClick" value="clear"/.test(inc) && /name="ccEmptyClick" value="keep"/.test(inc), 'Settings › CadCraft has Clears / Keeps the selection');
-  ok(/ccEmptyClick: 'emptyClick'/.test(js) && /setRadio\('ccEmptyClick', 'clear'\)/.test(js) && /settings\.emptyClick !== 'keep'\) \{ host\.setSelection\(new Set\(\)\)/.test(js), 'stored, reset to Clears, and read by the empty click (the browser test drives it)');
+  ok(/ccEmptyClick: 'emptyClick'/.test(js) && /setRadio\('ccEmptyClick', 'clear'\)/.test(js) && /settings\.emptyClick !== 'keep'\) \{ (?:prior = host\.selection; )?host\.setSelection\(new Set\(\)\)/.test(js), 'stored, reset to Clears, and read by the empty click (the browser test drives it)');
 }
 
 section('Totals for a selection (0.6 DF.4; seltotals.js)');
@@ -2813,6 +2813,78 @@ section('Entering a viewport: MSPACE, PSPACE, pan and zoom through it (0.5 VP.4;
 }
 
 // ---------------------------------------------------------------------------
+section('MW.90: the rest while working inside (inside-rest.js, walk.js, view.js without a canvas)');
+{
+  const IR = await load('inside-rest.js'), Wk = await load('walk.js'), { View } = await load('view.js');
+  ok(JSON.stringify(IR.cleanInside({ insideRest: 'HIDE', insideFade: 200 })) === JSON.stringify({ insideRest: 'hide', insideFade: 90 }), 'cleanInside: a mode in any case, the amount held to 5–90');
+  ok(IR.cleanInside({ insideFade: 1 }).insideFade === 5 && IR.cleanInside({ insideRest: 'x', insideFade: 'a' }).insideRest === null && IR.cleanInside(null).insideFade === 70, 'cleanInside: too small is 5, junk is not chosen, the default is 70');
+  ok(near(IR.restAlpha({}), Wk.REF_FADE), 'the default amount keeps what REFEDIT always drew (alpha = REF_FADE)', IR.restAlpha({}));
+  ok(IR.restMode({}, 'ref') === 'fade' && IR.restMode({}, 'vp') === 'show' && IR.restMode({ insideRest: 'hide' }, 'vp') === 'hide' && IR.restMode({ insideRest: 'show' }, 'ref') === 'show', 'not chosen: a block fades the rest, a viewport shows it; a choice counts for both');
+  const { doc, type } = harness();
+  await type('REC', '0,0', '10000,5000');
+  doc.meta.units = 'millimeters';
+  await type('LAYOUT');
+  const lay = doc.layout;
+  const vp1 = [...lay.entities.values()].find((e) => e.type === 'viewport');
+  await type('L', '10,10', '100,10', '');   // the note / title block stand-in, on the sheet
+  const vp2 = { ...vp1 }; delete vp2.id;
+  doc.change('vp2', () => doc.add({ ...vp2, x: vp1.x + vp1.w, locked: false }, lay.entities));
+  const ents = () => [...lay.entities.values()];
+  const mk = () => { const log = []; const sink = { stroke: (c, p, lw, o) => log.push({ k: 'stroke', a: o?.alpha ?? 1, ents: 0 }), fill: (c, l, s, o) => log.push({ k: 'fill', a: o?.alpha ?? 1 }), text: (c, e, o) => log.push({ k: 'text', a: o?.alpha ?? 1 }), viewport: (e) => log.push({ k: 'vp', id: e.id }), layer() {} }; return { log, sink }; };
+  const run = (opts) => { const m = mk(); Wk.walk(doc, ents(), m.sink, opts); return m.log; };
+  const all = run({});
+  ok(all.filter((x) => x.k === 'vp').length === 2 && all.filter((x) => x.k !== 'vp').every((x) => x.a === 1), 'no setting: both viewports and the line draw at full strength');
+  const fade = run({ rest: { hide: false, alpha: 0.3, keep: vp1.id } });
+  const strokes = fade.filter((x) => x.k === 'stroke');
+  ok(strokes.length === all.filter((x) => x.k === 'stroke').length && strokes.filter((x) => x.a === 1).length === 1 && strokes.filter((x) => near(x.a, 0.3)).length === strokes.length - 1, 'Fade: the entered viewport\'s frame stays at full alpha, the line and the other frame at 0.3', JSON.stringify(strokes.map((x) => x.a)));
+  ok(fade.filter((x) => x.k === 'vp').length === 2, 'Fade: both viewports are still handed on (the other one\'s content is drawn faded by view.js)');
+  const hide = run({ rest: { hide: true, alpha: 0.3, keep: vp1.id } });
+  ok(hide.filter((x) => x.k === 'stroke').length === 1 && hide.filter((x) => x.k === 'vp').length === 1 && hide[0].id === vp1.id || hide.some((x) => x.id === vp1.id) && hide.filter((x) => x.k === 'vp').length === 1, 'Hide: only the entered viewport is left on the sheet', JSON.stringify(hide));
+  // the plot: never passes the setting, so the whole sheet is the same as without it
+  { const fs = await import('node:fs'); const users = fs.readdirSync(APP).filter((f) => f.endsWith('.js')).filter((f) => /\b(insideOpts|refHide|inside-rest\.js)\b/.test(fs.readFileSync(path.join(APP, f), 'utf8')));
+    ok(users.every((f) => ['view.js', 'walk.js', 'inside-rest.js', 'inside-rest-ui.js', 'inside-rest-cmd.js'].includes(f)), 'plot, PDF, PNG, thumbnails and publish never ask for it: only view.js passes the options to the walk', users.join(', ')); }
+  // the cache key and the view's options
+  const v = Object.assign(Object.create(View.prototype), { doc, insideSet: {}, insideNow: null });
+  const k0 = v.orsKey();
+  v.insideNow = { map: lay.entities, id: vp1.id };
+  ok(v.orsKey() === k0 + ':v' && v.insideOpts(lay.entities).rest === undefined, 'entered, not chosen: Show, no options; the key tells it is inside');
+  v.insideSet = { insideRest: 'fade', insideFade: 80 };
+  const kf = v.orsKey(), o = v.insideOpts(lay.entities);
+  ok(kf.endsWith(':vf80') && o.rest && !o.rest.hide && near(o.rest.alpha, 0.2) && o.rest.keep === vp1.id, 'Fade 80: the key carries the mode and the amount; the walk gets alpha 0.2', JSON.stringify([kf, o]));
+  v.insideSet = { insideRest: 'hide' };
+  ok(v.orsKey() !== kf && v.insideOpts(lay.entities).rest.hide === true, 'Hide changes the key and asks the walk to skip');
+  ok(Object.keys(v.insideOpts(doc.model)).length === 0, 'another space (the model through a viewport) gets no options');
+  v.insideNow = null;
+  ok(v.orsKey() === k0, 'left: the key is the plain one again');
+  // REFEDIT: default = the old fixed factor; Hide skips and is not snapped to
+  const { doc: d2, type: ty2, host: h2 } = harness();
+  await ty2('REC', '0,0', '100,50');
+  await ty2('BLOCK', 'BX', '0,0', 'ALL', '');
+  const refs = d2.all().filter((e) => e.type === 'insert');
+  d2.change('far', () => d2.add({ type: 'line', x1: 500, y1: 500, x2: 600, y2: 500, layer: '0' }));
+  if (refs.length) {
+    h2.setSelection(new Set([refs[0].id]));
+    await ty2('REFEDIT');
+    const re = d2.refEdit;
+    ok(!!re, 'REFEDIT opened on the block reference');
+    const far = d2.all().find((e) => e.type === 'line' && e.x1 === 500);
+    const w = (opts) => { const m = mk(); Wk.walk(d2, [...d2.space.values()], m.sink, opts); return m.log; };
+    const def = w({}), farDef = def.filter((x) => x.k === 'stroke' && x.a !== 1);
+    ok(farDef.length > 0 && farDef.every((x) => near(x.a, Wk.REF_FADE)), 'REFEDIT with no options: outside objects at REF_FADE, as before this row', JSON.stringify(def.map((x) => x.a)));
+    const f2 = w({ refAlpha: IR.restAlpha({ insideFade: 90 }) });
+    ok(f2.some((x) => near(x.a, 0.1)), 'REFEDIT Fade 90: paler than the default');
+    const sh = w({ refAlpha: 1 });
+    ok(sh.every((x) => x.a === 1), 'REFEDIT Show: nothing faded');
+    const hd = w({ refHide: true });
+    ok(hd.length < def.length && !hd.some((x) => x.a !== 1), 'REFEDIT Hide: what is outside the working set is not drawn', JSON.stringify([hd.length, def.length]));
+    const v2 = Object.assign(Object.create(View.prototype), { doc: d2, insideSet: { insideRest: 'hide' } });
+    ok(v2.refHidden(far) === true && v2.refHidden(d2.get(re.ids.values().next().value) || { id: -1 }) === false, 'Hide: an outside object is not snapped to; a working-set object is');
+    v2.insideSet = {};
+    ok(v2.refHidden(far) === false, 'default: outside objects can still be snapped to');
+    await ty2('REFCLOSE', 'D');
+  }
+}
+
 section('Freezing layers in one viewport: VPLAYER, frozen in new viewports (0.5 VP.2)');
 {
   const { doc, type, host, log, click } = harness();
@@ -3449,6 +3521,31 @@ section('Layer tools (LAYISO, LAYUNISO, LAYOFF, LAYFRZ, LAYMCUR, LAYON, LAYTHW; 
   doc.on((kind) => { if (kind === 'layers') layersEvents++; });
   doc.setLayer('Doors', { color: 4 }); doc.undo();
   ok(layersEvents === 2, 'the layers panel hears about the change and about its undo', layersEvents);
+  // MW.24 LAYWALK (laywalk.js): counts, wildcards, keep-on-close, purge rules, the stub host
+  const LW = await load('laywalk.js');
+  const cnt = LW.layerCounts(doc);
+  ok(cnt.get('Walls').model === 1 && cnt.get('Walls').blocks === 1 && cnt.get('Notes').model === 1 && cnt.get('0').model === 0, 'LAYWALK counts: objects per layer, blocks apart', JSON.stringify([...cnt]));
+  ok(LW.matchLayers(['Walls', 'Doors', 'A-WALL', 'a1'], 'a*').join() === 'A-WALL,a1' && LW.matchLayers(['Walls', 'Doors'], 'DOOR?').join() === 'Doors' && LW.matchLayers(['x.y', 'xzy'], 'x.y').join() === 'x.y' && LW.matchLayers(['Walls', 'Doors'], '').length === 2, 'matchLayers: * and ? wildcards, case-blind, a dot is a dot');
+  ok(LW.walkSet(['Walls']).has('WALLS'), 'walkSet gives upper-case names');
+  doc.setLayer('Empty1', { color: 7 }); doc.setLayer('Used', { color: 7 });
+  doc.change('blkonly', () => doc.defineBlock({ name: 'B2', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: 'Used', x1: 0, y1: 0, x2: 1, y2: 0 }] }));
+  const pg = LW.purgeable(doc);
+  ok(pg.includes('Empty1') && !pg.includes('Used') && !pg.includes('0') && !pg.includes(doc.current.layer) && !pg.includes('Walls'), 'purgeable: no object anywhere; a layer used only inside a block is not empty; never 0 or the current layer', pg.join());
+  const nSteps = doc.undoStack.length;
+  const kp = LW.keepPlan(doc, ['Walls']);
+  ok(kp.on.join() === 'Walls' && kp.current === 'Walls' && kp.off.includes('Doors'), 'keepPlan: the first shown layer becomes current when the current one is not shown', JSON.stringify(kp));
+  LW.applyKeep(doc, ['Walls', 'Doors']);
+  ok(on() === 'Doors,Walls' && doc.undoStack.length === nSteps + 1 && doc.current.layer === 'Doors' || doc.current.layer === 'Walls', 'applyKeep: shown on, others off, one undo step', on() + ' ' + doc.current.layer);
+  doc.undo();
+  ok(doc.layers.get('Notes').on && doc.undoStack.length === nSteps, 'one undo brings the layers back');
+  const before2 = doc.undoStack.length;
+  const pr = LW.purgeLayers(doc, ['Empty1', '0', 'Used']);
+  ok(pr.purged.join() === 'Empty1' && pr.skipped.length === 2 && !doc.layers.has('Empty1') && doc.layers.has('Used') && doc.undoStack.length === before2 + 1, 'purgeLayers: only the empty ones, one undo step', JSON.stringify(pr));
+  doc.undo();
+  ok(doc.layers.has('Empty1'), 'undo brings the purged layer back');
+  const before3 = doc.undoStack.length, logN = log.length;
+  await run('LAYWALK');
+  ok(doc.undoStack.length === before3 && log.slice(logN).some((l) => /Walls/.test(l) && /1 objects/.test(l)) && log.slice(logN).some((l) => /Empty1.*empty/.test(l)), 'LAYWALK without a window prints the counts and changes nothing', log.slice(logN).join(' | '));
 }
 
 {
@@ -3980,6 +4077,38 @@ section('Sheet sets (track Z: sheetset.js, sheetset-io.js; fixture tools/cadcraf
   s2 = SS.renumber(s2, null, { prefix: 'X-', start: 1, digits: 2 });
   ok(SS.allSheets(s2).map((x) => x.sheet.number).join() === 'X-01,X-02,X-03,X-04,X-05,X-06,X-07', 'renumber every sheet in set order', SS.allSheets(s2).map((x) => x.sheet.number).join());
   ok((() => { try { SS.addSheet(set, { file: '', layout: 'x' }); return false; } catch (e) { return e.message === EN('sheetset.err.sheet'); } })(), 'a sheet needs a file and a layout');
+  // several sheets at once (MW.72)
+  {
+    const ids = all.slice(0, 4).map((x) => x.sheet.id);
+    let m = SS.setProps(set, ids, { DRAWNBY: 'JK' }).set;
+    const cp = SS.commonProps(m, ids.slice(0, 3));
+    ok(cp.count === 3 && cp.fields.DRAWNBY.value === 'JK' && !cp.fields.DRAWNBY.varies && cp.fields.title.varies && cp.fields.CHECKEDBY.value === '' && !cp.fields.CHECKEDBY.varies, 'commonProps: a shared field shows its value, titles that differ VARY');
+    const r1 = SS.setProps(m, ids.slice(0, 3), { CHECKEDBY: 'RM' });
+    ok(r1.changed === 3 && ids.slice(0, 3).every((i) => SS.findSheet(r1.set, i).properties.CHECKEDBY === 'RM') && !SS.findSheet(r1.set, ids[3]).properties.CHECKEDBY
+      && ids.every((i) => SS.findSheet(r1.set, i).title === SS.findSheet(m, i).title) && !('CHECKEDBY' in (SS.findSheet(m, ids[0]).properties || {})), 'setProps writes only the given key to the listed sheets; titles and the old set are untouched');
+    ok(SS.setProps(r1.set, ids.slice(0, 3), { CHECKEDBY: 'RM' }).changed === 0, 'setProps: writing the same value changes nothing');
+    const ph = SS.setProps(r1.set, ids, { Phase: 'Tender' }).set;
+    const ph2 = SS.setProps(ph, ids.slice(0, 2), { PHASE: null });
+    ok(ids.slice(2).every((i) => SS.findSheet(ph2.set, i).properties.PHASE === 'Tender') && ids.slice(0, 2).every((i) => !('PHASE' in SS.findSheet(ph2.set, i).properties)) && ph2.changed === 2, 'a field of your own on four sheets, removed (null) from two');
+    for (const k of ['number', 'file', 'layout']) ok((() => { try { SS.setProps(set, ids, { [k]: 'x' }); return false; } catch (e) { return e.message === EN('sheetset.err.multikey', { key: k }); } })(), 'setProps refuses ' + k + ' in a multi edit');
+    ok((() => { try { SS.setProps(set, ids, { '1bad': 'x' }); return false; } catch (e) { return e instanceof SS.SheetSetError; } })(), 'setProps refuses a field name that is not one');
+    const pick = [all[5].sheet.id, all[1].sheet.id, all[3].sheet.id];
+    const rn = SS.renumberSheets(set, pick, { prefix: 'A-', start: 401, step: 1 });
+    const num = (st, i) => SS.findSheet(st, i).number;
+    ok(!rn.clash && num(rn.set, all[1].sheet.id) === 'A-401' && num(rn.set, all[3].sheet.id) === 'A-402' && num(rn.set, all[5].sheet.id) === 'A-403' && num(rn.set, all[0].sheet.id) === all[0].sheet.number, 'renumber: the selection in tree order, the others untouched');
+    const taken = SS.setProps(set, [all[2].sheet.id], {}).set;
+    const clashSet = JSON.parse(JSON.stringify(taken)); SS.findSheet(clashSet, all[2].sheet.id).number = 'A-202';
+    const rc = SS.renumberSheets(clashSet, pick, { prefix: 'A-', start: 201 });
+    ok(rc.clash && rc.clash.number === 'A-202' && rc.clash.sheet.id === all[2].sheet.id && rc.set === clashSet, 'renumber into a number another sheet has: refused, the sheet named, nothing changed');
+    const mv = SS.moveSheets(set, [all[1].sheet.id, all[0].sheet.id], 'str');
+    ok(SS.findSubset(mv, 'str').sheets.slice(-2).map((x) => x.id).join() === all[0].sheet.id + ',' + all[1].sheet.id && SS.allSheets(mv).length === 6 && SS.allSheets(mv).filter((x) => x.sheet.id === all[0].sheet.id).length === 1, 'moveSheets: to a subset, in tree order, none lost or doubled');
+    ok(SS.allSheets(SS.moveSheets(set, [all[5].sheet.id], null))[0].path.length === 0, 'moveSheets: to the set itself');
+    const rm = SS.removeSheets(set, ids.slice(1, 3));
+    ok(SS.allSheets(rm).length === 4 && !SS.findSheet(rm, ids[1]) && !SS.findSheet(rm, ids[2]) && SS.allSheets(set).length === 6, 'removeSheets: the listed sheets go');
+    const back = SS.readSheetSet(SS.writeSheetSet(ph2.set)).set;
+    ok(SS.findSheet(back, ids[2]).properties.PHASE === 'Tender' && SS.findSheet(back, ids[0]).properties.CHECKEDBY === 'RM', 'multi-edited fields survive write and read');
+    ok(SS.fieldValues(ph2.set, SS.findSheet(ph2.set, ids[0])).CHECKEDBY === 'RM' && SS.fieldTag('Checked by') === 'CHECKEDBY' && SS.fieldTag('CHECKED_BY') === 'CHECKEDBY' && SS.fieldTag('Drawn_By') === 'DRAWNBY', 'a title block "Checked by" reads the field');
+  }
   ok(SS.layoutNameFor(set, all[0].sheet) === 'A-101 Level 1 floor plan' && SS.layoutNameFor({ ...set, layoutNames: 'number' }, all[0].sheet) === 'A-101' && SS.layoutNameFor({ ...set, layoutNames: 'keep' }, all[0].sheet) === 'Plan 1' && SS.sheetLabel(all[0].sheet) === 'A-101 — Level 1 floor plan',
     'layout names the set gives (number + title, number, title, keep) and the bookmark label');
   // fields (Z.3)
@@ -4842,6 +4971,35 @@ section('XCLIP: clipped block references (0.5 WL.16; xclip.js)');
     const audit = ezdxfAudit(dt);
     ok(!audit || audit.errors === 0, 'ezdxf audits that DXF without errors', audit && JSON.stringify(audit.messages));
     ok(writeDxf(d).report.notes.includes(EN('dxf.save.xclip', { n: 2 })), 'DXF R12 cannot clip: said');
+  }
+  // FX.782: clips as AutoCAD stores them (make-acad.py): the boundary in the clip's own space, the reference's inverse matrix,
+  // a clip transform that is not the identity when the clip was drawn in a turned or moved UCS; every clip is the block
+  // rectangle (10, 10)-(60, 60)
+  const RECT = '[[10,10],[60,10],[60,60],[10,60]]', r6 = (pts) => JSON.stringify(pts.map((p) => [+p.x.toFixed(6) + 0, +p.y.toFixed(6) + 0]));
+  for (const [tag, read] of [['DWG 2000', () => importDwg(readDwg(new Uint8Array(fs.readFileSync(path.join(FX, 'xclip-acad-2000.dwg')))), { versionTag: 'x' })],
+    ['DWG 2018', () => importDwg(readDwg(new Uint8Array(fs.readFileSync(path.join(FX, 'xclip-acad-2018.dwg')))), { versionTag: 'x' })],
+    ['DXF', () => readDxf(fs.readFileSync(path.join(FX, 'xclip-acad.dxf'), 'utf8'))]]) {
+    if (!fs.existsSync(path.join(FX, 'xclip-acad.dxf'))) continue;
+    const x = new Doc(); x.load(read());
+    const at = (px, py = 500) => [...x.model.values()].find((e) => e.type === 'insert' && near(e.x, px, 1e-6) && near(e.y, py, 1e-6));
+    const clipAt = (px, py) => { const e = at(px, py); return e && e.clip ? r6(e.clip.pts) : 'none'; };
+    ok(clipAt(1000) === RECT, tag + ': a world clip on a moved, scaled, turned reference lands on the block (inverse block matrix)', clipAt(1000));
+    ok(clipAt(2000) === RECT && clipAt(3000) === RECT, tag + ': a clip drawn in a turned / moved UCS lands on the block (the clip transform, inverted)', clipAt(2000) + ' ' + clipAt(3000));
+    ok(clipAt(4000) === RECT && clipAt(7000) === RECT && clipAt(9000) === RECT && clipAt(10000) === RECT, tag + ': with attributes, mirrored (X scale -1; extrusion 0,0,-1), and a block with a base point', [4000, 7000, 9000, 10000].map((v) => clipAt(v)).join(' '));
+    ok(clipAt(5000) === RECT && clipAt(5150) === '[[-140,10],[-90,10],[-90,60],[-140,60]]' && clipAt(5000, 650) === '[[10,-140],[60,-140],[60,-90],[10,-90]]' && clipAt(5150, 650) === '[[-140,-140],[-90,-140],[-90,-90],[-140,-90]]',
+      tag + ': an array reference (MINSERT) keeps its one clip: each cell gets it moved back by its offset', [clipAt(5000), clipAt(5150), clipAt(5000, 650), clipAt(5150, 650)].join(' '));
+    const off = at(6000), on = at(4000), spanOf = (e) => { const xs = []; walkFn(x, [e], { stroke: (c, ps) => { for (const q of ps) if (q.k === 'L') xs.push(q.x1, q.x2); }, text() {}, fill() {} }); return Math.max(...xs) - Math.min(...xs); };
+    ok(off && off.clip?.off === true && r6(off.clip.pts) === RECT && near(spanOf(off), 100, 1e-6) && near(spanOf(on), 50, 1e-6), tag + ': a clip that is switched off (XCLIP OFF) is kept and cuts nothing; one that is on cuts', off && JSON.stringify([off.clip, spanOf(off), spanOf(on)]));
+    const nest = x.blocks.get('OUTER') && [...(x.blocks.get('OUTER').entities.values ? x.blocks.get('OUTER').entities.values() : x.blocks.get('OUTER').entities)].find((e) => e.type === 'insert');
+    const sheetRef = x.layouts.flatMap((l) => [...l.entities.values()]).find((e) => e.type === 'insert' && e.block === 'PLAN');
+    ok(nest && nest.clip && r6(nest.clip.pts) === RECT && sheetRef && sheetRef.clip && r6(sheetRef.clip.pts) === RECT, tag + ': a clipped reference inside a block and one on a sheet');
+    if (tag === 'DWG 2018') {
+      for (const [how, back] of [['DWG 2018', () => importDwg(readDwg(saveDwg(x, { version: '2018' }).bytes), { versionTag: 'x' })], ['DXF 2000', () => readDxf(writeDxf2000(x).text)]]) {
+        const y = new Doc(); y.load(back());
+        const refs = [...y.model.values()].filter((e) => e.type === 'insert' && e.clip), o2 = refs.find((e) => near(e.x, 6000, 1e-6));
+        ok(refs.length === 12 && o2 && o2.clip.off === true && refs.filter((e) => e.clip.off).length === 1, 'saved as ' + how + ' by CadCraft: all twelve clips come back, the switched-off one still off', JSON.stringify([refs.length, o2 && o2.clip.off]));
+      }
+    }
   }
 }
 
@@ -6572,6 +6730,45 @@ section('SVG and PNG plots, printer paper (0.7 D7.20; plot.js toSvg / pngSize / 
   ok(Pl.matchPaper(['Letter', 'A4', 'A3'], 420, 297) === 'A3' && Pl.matchPaper(['Letter', 'A4'], 420, 297) === '' && Pl.matchPaper(['Tabloid'], 279.4, 431.8) === 'Tabloid', 'the printer paper that is the sheet\'s size, either way round; none → the printer\'s own');
 }
 
+section('DWF6 ePlot (dwf.js toDwf): package, stream, fonts, formats, size');   // PR getcadcraft/cadcraft#13 (Jordanalexz)
+{
+  const Dw = await load('dwf.js');
+  const { unzip } = await load('sheetset-archive.js');
+  const h = harness();
+  const d = h.doc;
+  d.change('draw', () => {
+    d.add({ type: 'line', layer: '0', x1: 0, y1: 0, x2: 200, y2: 0 });
+    d.add({ type: 'circle', layer: '0', cx: 100, cy: 30, r: 15 });
+    d.add({ type: 'arc', layer: '0', cx: 150, cy: 30, r: 15, a0: 0, a1: Math.PI * 1.5 });
+    d.add({ type: 'hatch', layer: '0', solid: true, color: 2, loops: [[10, 60, 60, 60, 60, 110, 10, 110], [25, 75, 45, 75, 45, 95, 25, 95]] });
+    d.add({ type: 'text', layer: '0', x: 70, y: 100, h: 5, s: 'Ação 1:50', rot: 0 });
+  });
+  const list = Pl.displayList(d, Pl.modelSheet(d, { area: { minX: -5, minY: -5, maxX: 205, maxY: 125 }, paper: 'iso-a4', n: 1 }));
+  const files = async (bytes) => new Map((await unzip(bytes.subarray(12))).map((f) => [f.name.split('/').pop().replace(/^.*\./, '.') === '.xml' ? f.name.split('/').pop() : f.name.replace(/^.*\./, '.'), f.data]));
+  const dec = (b) => new TextDecoder('latin1').decode(b);
+  const r = await Dw.toDwf(list, { pen: 0.25, title: 'T' });
+  ok(dec(r.bytes.subarray(0, 12)) === '(DWF V06.00)' && r.report.size === r.bytes.length, 'a DWF 6 package: the version, then the ZIP');
+  const f = await files(r.bytes);
+  ok(f.has('manifest.xml') && f.has('descriptor.xml') && f.has('.w2d') && f.has('.ef_'), 'manifest, page descriptor, 2D stream and the embedded font', [...f.keys()].join(' '));
+  ok(dec(f.get('manifest.xml')).includes('DWF-Manifest:6.0') && /<ePlot:Paper units="mm" width="297" height="210"/.test(dec(f.get('descriptor.xml'))), 'the page is A4 in millimeters');
+  const w = dec(f.get('.w2d'));
+  ok(w.startsWith('(W2D V06.00)') && w.endsWith('(EndOfDWF)') && w.includes('(PlotInfo show'), 'the stream has its header, plot info and end');
+  const eot = f.get('.ef_'), ev = new DataView(eot.buffer, eot.byteOffset, eot.byteLength);
+  ok(ev.getUint32(0, true) === eot.length && ev.getUint32(8, true) === 0x00020001 && ev.getUint16(34, true) === 0x504c, 'the font is an EOT 2.1 with its size and magic', `${ev.getUint32(0, true)} ${eot.length}`);
+  ok(r.report.texts === 1 && r.report.fonts.some((x) => x.embedded) && !r.report.over, 'one text, its font embedded, under the size', JSON.stringify(r.report));
+  const none = await Dw.toDwf(list, { fonts: 'none' }), fn = await files(none.bytes);
+  ok(!fn.has('.ef_') && none.bytes.length < r.bytes.length, 'capture none: no font in the file', `${none.bytes.length} < ${r.bytes.length}`);
+  const geo = await Dw.toDwf(list, { textAsGeometry: true });
+  ok(geo.report.textsAsGeometry === 1 && geo.report.texts === 0 && !dec((await files(geo.bytes)).get('.w2d')).includes('Ação'), 'text as geometry: outlines, no text opcode');
+  const asc = await Dw.toDwf(list, { format: 'ascii' }), wa = dec((await files(asc.bytes)).get('.w2d'));
+  ok(/ L -?\d+,-?\d+ -?\d+,-?\d+ /.test(wa) && wa.includes('(Contour 2 ') && wa.includes('(Color '), 'ASCII format: lines, the hatch with its hole and colors as ASCII opcodes');
+  const unc = await Dw.toDwf(list, { format: 'uncompressed' });
+  ok(unc.bytes.length > r.bytes.length, 'uncompressed is stored, so larger');
+  ok(dec((await files(await Dw.toDwf(list, { paperBoundary: false }).then((x) => x.bytes))).get('.w2d')).includes('(PlotInfo hide'), 'paper boundary off');
+  // the gradient bands asked for by resolution (plot.js displayList gradientDpi)
+  ok(typeof Pl.plotFont === 'function', 'plot.js exports plotFont for the DWF fonts');
+}
+
 section('MTEXT keeps its formatting (0.7 D7.17; mtext.js)');
 {
   const Mt = await load('mtext.js');
@@ -6593,6 +6790,47 @@ section('MTEXT keeps its formatting (0.7 D7.17; mtext.js)');
   ok(p.segs.some((g) => g.stack && g.stack.num === '1' && g.stack.den === '2'), 'the stacked fraction is a segment with its numerator and denominator');
   ok(run('underlined').st.u === true && run(' text').st.u === false, 'underline on and off');
   ok(Mt.parse(c.mt).segs[0].st.h?.rel === 0.5, 'a relative height (\\H0.5x)');
+  {   // PR getcadcraft/cadcraft#14 (Jordanalexz). AutoCAD: \Hnx scales the height in force there (a site plan's areas table: \H0.62492x; then \H1.00001x; on PALCO stays small)
+    const hs = Mt.parse('{\\H0.9x;A\\H1.143x;\\P\\H0.625x;B\\P\\H1.00001x;C}').segs.filter((g) => /\w/.test(g.text || '')).map((g) => +(g.st.h?.rel ?? 1).toFixed(3));
+    ok(hs.join() === '0.9,0.643,0.643', 'relative heights multiply the height in force, as AutoCAD reads them', hs.join());
+    ok(Mt.parse('\\H5;A\\H2x;B').segs[1].st.h?.abs === 10, 'a relative height after an absolute one is absolute');
+    const tl = G.textLayout({ type: 'text', s: 'A B', mt: 'A\tB', h: 1, x: 0, y: 0, ha: 'left', va: 'top' });
+    const rb = tl.runs?.[0]?.find((r) => r.text === 'B');
+    ok(rb && Math.abs(rb.x - 4) < 1e-9, 'a tab moves the next run to the next stop (4 × the height)', rb && rb.x);
+  }
+  {   // picking and snapping a block reference measure only its parts near the point, with the same result as all its prims
+    const blocks = new Map([['IN', { base: { x: 0, y: 0 }, entities: [{ type: 'arc', cx: 0, cy: 0, r: 1, a0: 0, a1: Math.PI / 2 }, { type: 'line', x1: 5, y1: 5, x2: 9, y2: 5 }] }],
+      ['OUT', { base: { x: 0, y: 0 }, entities: [{ type: 'insert', block: 'IN', x: 0, y: 0, rot: 0.3, sx: 2, sy: 2 }, { type: 'line', x1: 50, y1: 0, x2: 60, y2: 0 }] }]]);
+    const ref = { type: 'insert', block: 'OUT', x: 100, y: 20, rot: 1.1, sx: -1.5, sy: 1.5 };
+    let same = true, snapSame = true;
+    for (let k = 0; k < 200; k++) {
+      const q = { x: 100 + Math.sin(k) * 40, y: 20 + Math.cos(k * 1.3) * 40 };
+      let d0 = Infinity; for (const p of G.prims(ref, blocks)) d0 = Math.min(d0, G.distToPrim(p, q));
+      if (Math.abs(d0 - G.distToEntity(ref, q, blocks)) > 1e-9) same = false;
+      const r = 0.5 + (k % 7), key = (p) => p.kind + Math.round(p.x * 1e6) + ',' + Math.round(p.y * 1e6);
+      const all = G.snapPoints(ref, q, r, new Set(['end', 'mid', 'cen', 'near']), blocks, null).map(key).sort().join();
+      const pts = []; const add = (kind, p) => { if (Math.abs(p.x - q.x) <= r && Math.abs(p.y - q.y) <= r) pts.push({ kind, x: p.x, y: p.y }); };
+      for (const p of G.prims(ref, blocks)) { if (p.k === 'L') { add('end', { x: p.x1, y: p.y1 }); add('end', { x: p.x2, y: p.y2 }); add('mid', { x: (p.x1 + p.x2) / 2, y: (p.y1 + p.y2) / 2 }); } else { add('cen', { x: p.cx, y: p.cy }); add('end', G.primPoint(p, 0)); add('end', G.primPoint(p, 1)); add('mid', G.primPoint(p, 0.5)); } const n = G.primPoint(p, G.primParam(p, q)); if (Math.hypot(n.x - q.x, n.y - q.y) <= r) pts.push({ kind: 'near', x: n.x, y: n.y }); }
+      if (all !== pts.map(key).sort().join()) snapSame = false;
+    }
+    ok(same, 'the distance to a block reference is that of its nearest prim (nested, turned, mirrored, scaled)');
+    ok(snapSame, 'object snaps on a block reference are those of all its prims (arc centres too)');
+  }
+  {   // SOLID corners: 1, 2, 4, 3 as the format says; a file that lists them in outline order keeps its quadrilateral (no bow tie)
+    const sq = [[0, 0], [1, 0], [0, 1], [1, 1]], ring = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    ok(JSON.stringify(G.solidOutline(sq)) === JSON.stringify([[0, 0], [1, 0], [1, 1], [0, 1]]), 'a SOLID runs 1, 2, 4, 3');
+    ok(JSON.stringify(G.solidOutline(ring)) === JSON.stringify(ring), 'corners already in outline order stay in that order');
+    ok(G.solidOutline([[0, 0], [1, 0], [0, 1], [0, 1]]).length === 3, 'a SOLID with its 3rd and 4th corners the same is a triangle');
+    // fills that share one path filled non-zero: an outer loop counter-clockwise, its hole clockwise
+    const area = (l) => { let a = 0; for (let i = 0; i < l.length; i += 2) { const j = (i + 2) % l.length; a += l[i] * l[j + 1] - l[j] * l[i + 1]; } return a; };
+    const [out, hole] = G.nonzeroLoops([[0, 0, 0, 10, 10, 10, 10, 0], [2, 2, 8, 2, 8, 8, 2, 8]]);
+    ok(area(out) > 0 && area(hole) < 0, 'nonzeroLoops: outer loop counter-clockwise, the hole inside it clockwise');
+    // \pi: a paragraph's first-line indent, in drawing units
+    const ind = G.textLayout({ type: 'text', s: 'AB', mt: '\\pi5;AB', h: 1, x: 0, y: 0, ha: 'left', va: 'top' });
+    ok(ind.runs && Math.abs(ind.runs[0][0].x - 5) < 1e-9, 'a paragraph indent (\\pi5) moves its first line 5 units right', ind.runs && ind.runs[0][0].x);
+    // \T tracking and a joined-run batch stay out of this pure-node test (they draw on a canvas): see the browser check
+    ok(G.solidOutline([[0, 0], [1, 0], [1, 1]]).length === 3, 'a SOLID with only three corners listed does not throw (ours: 3-corner guard)');
+  }
   // the layout carries runs; line widths follow them
   const lay = G.textLayout(a);
   ok(lay.runs && lay.runs.length === lay.lines.length && lay.runs[0].map((r) => r.text).join('') === lay.lines[0], 'the layout has the lines as runs (same text)', lay.runs && lay.runs.map((r) => r.map((x) => x.text).join('|')).join(' // '));
@@ -7645,7 +7883,7 @@ section('GDSII viewer spike: a layout read, flattened and drawn (0.8 SU.752; gds
   const h = harness();
   h.host.pickGds = async () => ({ name: 'cc-test.gds', bytes });
   await h.type('GDSIN');
-  ok(h.doc.layers.has('GDS 1') && h.doc.layers.has('GDS 2/5') && h.doc.count() === 21 && h.doc.undoStack.length === 1 && h.log.some((l) => /Drew 21 shapes on 3 layers from cc-test\.gds, cell TOP, in micrometres/.test(l)), 'GDSIN draws the layout in one undo step and says what it drew');
+  ok(h.doc.layers.has('GDS 1') && h.doc.layers.has('GDS 2/5') && h.doc.count() === 21 && h.doc.undoStack.length === 1 && h.log.some((l) => /Drew 21 shapes on 3 layers from cc-test\.gds, cell TOP, in micrometers/.test(l)), 'GDSIN draws the layout in one undo step and says what it drew');
   const area = h.doc.all().find((x) => x.type === 'poly' && x.closed);
   ok(area && near(Math.abs(Dm0(area)), 32, 1e-6), 'a placed shape measures as the layout says: the first boundary is 4 × 8 µm = 32 µm²', String(area && Dm0(area)));
   function Dm0(p) { let s = 0; for (let i = 0; i < p.pts.length; i++) { const a = p.pts[i], c = p.pts[(i + 1) % p.pts.length]; s += a.x * c.y - c.x * a.y; } return s / 2; }
@@ -7800,6 +8038,39 @@ section('Text styles and fonts (0.9 FX.92; textstyles.js, mtext-edit.js, font.js
   ok(Me.runsToMtext([{ text: 'plain', st: {} }, { para: true }, { text: 'text', st: {} }], {}).mt === null, 'text with no formatting stays plain (no mt)');
   const rich = { type: 'text', x: 0, y: 0, h: 2.5, s: v.s, mt: v.mt, ha: 'left', va: 'baseline', wf: 1 };
   ok(textLayout(rich).runs && textLayout(rich).runs[0][0].w > 0, 'the layout measures the runs of a formatted text');
+}
+
+// ---- FX.831: the font dropdown's lists (font-list.js, DOM-free) ----
+{
+  const FL = await load('font-list.js');
+  const Fn2 = await load('font.js');
+  const TS2 = await load('textstyles.js');
+  const dirty = '  Ar"ial{};|\n ' + 'x'.repeat(200);
+  ok(FL.cleanFontName('  Ar"ial{};|\n ') === 'Arial' && FL.cleanFontName('x'.repeat(200)).length === 80 && FL.cleanFontName(null) === '', 'font dropdown: a typed name is sanitised like textstyles.js and capped at 80');
+  const dd = new Doc(); TS2.newStyle(dd, 'N', 'Standard'); TS2.modifyStyle(dd, 'N', { font: dirty });
+  ok(dd.textStyles.get('N').font === FL.cleanFontName(dirty), 'font dropdown: cleanFontName and textstyles.js store the same name');
+  const sys = FL.systemFamilies([{ family: 'Zapf' }, { family: 'arial' }, { family: 'Arial', style: 'Bold' }, { family: 'Arial' }, { family: ' ' }, null, { family: 'Alegreya' }, 'Zapf']);
+  ok(JSON.stringify(sys) === JSON.stringify(['Alegreya', 'arial', 'Zapf']), 'font dropdown: computer fonts are families, deduped (case-insensitive) and sorted', JSON.stringify(sys));
+  ok(FL.systemFamilies(undefined).length === 0 && FL.systemFamilies('x').length === 0, 'font dropdown: no list, no families');
+  const g = FL.buildFontGroups({ builtin: '', builtinLabel: 'Built-in face', shx: ['cc-block.shx'], common: Fn2.FONT_LIST, system: ['Arial', 'Zapf', 'georgia', 'Alegreya'] });
+  ok(g.map((x) => x.key).join() === 'builtin,shx,common,system', 'font dropdown: groups in order Built-in, SHX, Common, This computer', g.map((x) => x.key).join());
+  ok(g[0].items.length === 1 && g[0].items[0].value === '' && g[0].items[0].label === 'Built-in face', 'font dropdown: Built-in is the empty value');
+  ok(g[2].items.length === Fn2.FONT_LIST.length && g[2].items[0].face.includes('sans-serif') && g[2].items.find((i) => i.value === 'Georgia').face.includes('serif'), 'font dropdown: common fonts carry their own face with the generic fallback');
+  ok(g[3].items.map((i) => i.value).join() === 'Zapf,Alegreya', 'font dropdown: a computer font already in Common is not listed twice', g[3].items.map((i) => i.value).join());
+  ok(!g[1].items[0].face, 'font dropdown: an SHX font has no CSS face');
+  ok(FL.buildFontGroups({ builtinLabel: 'B', common: Fn2.FONT_LIST }).map((x) => x.key).join() === 'builtin,common', 'font dropdown: empty groups (no SHX, no computer fonts) are left out');
+  const gm = FL.buildFontGroups({ builtin: 'Arial', builtinLabel: 'Style font', common: Fn2.FONT_LIST });
+  ok(gm[1].items.length === Fn2.FONT_LIST.length - 1 && gm[0].items[0].value === 'Arial', "font dropdown: the editor's style font is listed once, as the default");
+  const flat = FL.flatItems(g);
+  ok(flat.length === 1 + 1 + Fn2.FONT_LIST.length + 2, 'font dropdown: flatItems is every option in order');
+  const ix = FL.typeAhead(flat, 0, 'ti'), iy = FL.typeAhead(flat, ix, 'c');
+  ok(flat[ix].label === 'Times New Roman' && flat[iy].label !== flat[ix].label && FL.typeAhead(flat, 0, 'qqq') === -1 && FL.typeAhead([], 0, 'a') === -1, 'font dropdown: type-ahead finds the next font that starts with the letters');
+  // The Studio bridge, faked: systemFonts() entries as the desktop shell hands them over (a Studio window cannot be run here).
+  const fake = { systemFonts: async () => [{ id: 1, family: 'Noto Serif', style: 'Regular' }, { id: 2, family: 'Noto Serif', style: 'Bold' }, { id: 3, family: 'Fira Code', style: 'Regular' }] };
+  const fam = FL.systemFamilies(await fake.systemFonts());
+  ok(fam.join() === 'Fira Code,Noto Serif', 'font dropdown: a fake Studio bridge gives sorted, deduped families', fam.join());
+  const gs = FL.buildFontGroups({ builtinLabel: 'B', common: Fn2.FONT_LIST, system: fam }), last = gs[gs.length - 1];
+  ok(last.key === 'system' && last.items[1].face.startsWith('"Noto Serif"') && last.items[0].face.startsWith('"Fira Code"'), 'font dropdown: bridge fonts show in their own face');
 }
 
 section('ARC: the eleven methods (0.9 FX.137; lib/arcs, arcs.js)');
@@ -8301,6 +8572,96 @@ if (!args.includes('--no-readers') && fs.existsSync(path.join(APP, 'dwg-save.js'
   const { runDwgSaveChecks } = await import(pathToFileURL(path.join(ROOT, 'tools/cadcraft-test/dwg-save-check.mjs')).href);
   const r = await runDwgSaveChecks({ ok, root: ROOT, app: APP, samples: DWG, verbose: VERBOSE });
   if (r.skipped) console.log('  skipped: ' + r.skipped);
+}
+
+section('A layer for each kind of new object (MW.71; kind-layers.js)');
+{
+  const KL = await load('kind-layers.js');
+  const { saveDwg } = await load('dwg-save.js');
+  const { writeDxf2000 } = await load('dxf2000.js');
+  const { readDwg: rd } = await load('dwg/read.js');
+  const h = harness();
+  const { doc, type } = h;
+  const setT = (t) => doc.change('t', () => doc.setMeta({ kindLayers: t }));
+  const layerOf = (type_) => doc.all().filter((e) => e.type === type_).pop()?.layer;
+  // no table: everything on the current layer, as before
+  await type('L', '0,0', '10,0', '');
+  await type('DIMALIGNED', '0,0', '10,0', '5,5');
+  ok(layerOf('line') === '0' && layerOf('dim') === '0', 'no table: line and dimension on the current layer');
+  ok(KL.layerForNew(doc, 'dimension') === '0' && KL.layerForNew(doc, 'viewport', 'Viewports') === 'Viewports', 'no table: layerForNew gives the current layer, or the kind\'s old default');
+  // the table: typed names, layer made once, with the look the table holds
+  setT({ dimension: { layer: 'A-DIMS', color: 3 }, hatch: { layer: 'A-HATCH' }, leader: { layer: 'A-LDR' }, text: { layer: 'A-TEXT' }, cloud: { layer: 'A-CLOUD' }, centermark: { layer: 'A-CM' }, centerline: { layer: 'A-CL' } });
+  ok(!doc.layers.has('A-DIMS'), 'the table alone does not make the layer');
+  await type('L', '0,20', '10,20', '');
+  ok(layerOf('line') === '0', 'a line stays on the current layer');
+  await type('DIMALIGNED', '0,0', '10,0', '5,5');
+  const d1 = doc.all().filter((e) => e.type === 'dim').pop();
+  ok(d1.layer === 'A-DIMS' && doc.layers.has('A-DIMS') && doc.layers.get('A-DIMS').color === 3, 'dimension on A-DIMS; layer made with the table\'s colour', d1.layer);
+  ok(doc.current.layer === '0', 'the current layer is still 0');
+  await type('DIMALIGNED', '0,0', '20,0', '5,5');
+  ok([...doc.layers.keys()].filter((n) => n === 'A-DIMS').length === 1, 'the layer is made only once');
+  await type('MLD', '0,0', '20,10', 'TYPICAL', '');
+  ok(layerOf('mleader') === 'A-LDR', 'leader on its layer');
+  await type('REVCLOUD', 'A', '5', '0,0', '20,10');
+  const cl = doc.all().filter((e) => e.type === 'poly').pop();
+  ok(cl && cl.layer === 'A-CLOUD', 'revision cloud on its layer', cl?.layer);
+  // hatch a closed shape
+  const h2 = harness();
+  h2.doc.change('t', () => h2.doc.setMeta({ kindLayers: { hatch: { layer: 'A-HATCH' } } }));
+  await h2.type('REC', '0,0', '10,10');
+  await h2.type('H', '5,5', '');
+  const ht = h2.doc.all().filter((e) => e.type === 'hatch').pop();
+  ok(ht && ht.layer === 'A-HATCH', 'hatch on A-HATCH', ht?.layer);
+  // table and pictures through their own add functions
+  const T = await load('tables.js'), C = await load('tables-cad.js');
+  const h3 = harness();
+  h3.doc.change('t', () => h3.doc.setMeta({ kindLayers: { table: { layer: 'A-TBL' } } }));
+  const tb = C.addTable(h3.doc, T.newTable({ rows: 1, cols: 1 }), { x: 0, y: 0 });
+  ok(tb && h3.doc.get(tb.id)?.layer === 'A-TBL' && h3.doc.layers.has('A-TBL'), 'table on its layer');
+  const tb2 = C.addTable(h3.doc, T.newTable({ rows: 1, cols: 1 }), { x: 0, y: 50 }, { layer: 'Named' });
+  ok(h3.doc.get(tb2.id)?.layer === 'Named', 'an object made WITH a layer named keeps it');
+  // viewport in a layout
+  const h4 = harness();
+  h4.doc.change('t', () => h4.doc.setMeta({ kindLayers: { viewport: { layer: 'VP-NOPRINT', plot: false } } }));
+  ok(KL.layerForNew(h4.doc, 'viewport', 'Viewports') === 'VP-NOPRINT', 'viewport kind: the table wins over the old default');
+  h4.doc.change('x', () => h4.doc.add({ type: 'viewport', layer: KL.layerForNew(h4.doc, 'viewport', 'Viewports'), x: 0, y: 0, w: 10, h: 10, cx: 0, cy: 0, s: 1 }));
+  ok(h4.doc.layers.get('VP-NOPRINT')?.plot === false, 'the layer made for viewports does not print');
+  // copy keeps the layer
+  await type('CO', 'ALL', '', '0,0', '100,0', '');
+  const dims = doc.all().filter((e) => e.type === 'dim');
+  ok(dims.filter((e) => e.layer === 'A-DIMS').length === 4 && dims.filter((e) => e.layer === '0').length === 2, 'copy keeps each object\'s layer (copied dimensions stay on A-DIMS, not re-ruled)', dims.map((e) => e.layer).join());
+  // back to the current layer
+  setT(undefined);
+  await type('DIMALIGNED', '0,0', '30,0', '5,5');
+  ok(doc.all().filter((e) => e.type === 'dim').pop().layer === '0', 'Current layer again: the next dimension is on 0');
+  // undo of a dimension: the dimension goes, the layer stays
+  setT({ dimension: { layer: 'A-D2' } });
+  const n0 = doc.count();
+  await type('DIMALIGNED', '0,0', '40,0', '5,5');
+  doc.undo();
+  ok(doc.count() === n0 && doc.layers.has('A-D2'), 'undo removes the dimension; the layer made for it stays');
+  // cleaning (an untrusted file)
+  ok(KL.cleanKindLayers({ dimension: { layer: 'a/b' }, bogus: { layer: 'X' }, hatch: 'H1', text: { layer: 'T', color: 999 } }) && Object.keys(KL.cleanKindLayers({ dimension: { layer: 'a/b' }, bogus: { layer: 'X' }, hatch: 'H1', text: { layer: 'T', color: 999 } })).join() === 'text,hatch', 'a bad layer name and an unknown kind are dropped');
+  ok(KL.cleanKindLayers(null) === null && KL.cleanKindLayers([]) === null && KL.cleanKindLayers({}) === null, 'empty or odd input: no table');
+  // round trips of the table: DXF R12, DXF 2000, DWG 2000–2018
+  const src = new Doc();
+  src.change('t', () => src.add({ type: 'line', layer: '0', x1: 0, y1: 0, x2: 5, y2: 5 }));
+  const table = { dimension: { layer: 'A-DIMS', color: 3, lt: 'DASHED' }, hatch: { layer: 'A-HATCH' }, viewport: { layer: 'Vp ünï', plot: false }, xref: { layer: 'XR' }, picture: { layer: 'IMG' }, centermark: { layer: 'CM' } };
+  src.change('t', () => src.setMeta({ kindLayers: table }));
+  const want = JSON.stringify(KL.cleanKindLayers(table));
+  const rt = [['DXF R12', () => readDxf(writeDxf(src).text)], ['DXF 2000', () => readDxf(writeDxf2000(src).text)],
+    ...['2000', '2004', '2007', '2010', '2013', '2018'].map((v) => ['DWG ' + v, async () => importDwg(rd(saveDwg(src, { version: v }).bytes), { versionTag: 'x' })])];
+  for (const [label, read] of rt) {
+    let b; try { b = new Doc(); b.load(await read()); } catch (e) { ok(false, label + ': table round trip', String(e)); continue; }
+    ok(JSON.stringify(b.meta.kindLayers) === want, label + ': the table comes back as set', JSON.stringify(b.meta.kindLayers));
+    ok(b.all().length === 1, label + ': the drawing itself is unchanged');
+  }
+  const none = new Doc(); none.change('t', () => none.add({ type: 'line', layer: '0', x1: 0, y1: 0, x2: 1, y2: 1 }));
+  const nb = new Doc(); nb.load(readDxf(writeDxf2000(none).text));
+  ok(nb.meta.kindLayers === undefined && !writeDxf2000(none).text.includes('CADCRAFT_KINDLAYERS'), 'a drawing with no table writes no record and reads back with none');
+  // UI helper
+  const Ui = await load('kind-layers-ui.js');
+  ok(Ui.withKind(null, 'dimension', 'X', true).dimension.plot === false && Ui.withKind({ dimension: { layer: 'X' } }, 'dimension', '', false) === null, 'settings rows: set with Not printed, empty puts it back to Current layer');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

@@ -22,9 +22,9 @@ Type {{cmd:MEPSCALE}} and give the scale the drawing will be printed at, for exa
 
 ## Services
 
-A service is a layer with a colour, a linetype and a short tag. {{cmd:MEPSERVICE}} then `?` lists them: heating flow and return (HF, HR), chilled water flow and return (CHF, CHR), domestic cold, hot and circulation (DCW, DHW, DHC), waste and soil (W, S), gas (G), fire (F), refrigerant (REF), condensate (CD), supply, return and extract air (SA, RA, EA). Type a tag to draw in that service. `A` adds your own service: its tag, name, layer, colour number and linetype. The layer is made the first time you draw in the service.
+A service is a layer with a color, a linetype and a short tag. {{cmd:MEPSERVICE}} then `?` lists them: heating flow and return (HF, HR), chilled water flow and return (CHF, CHR), domestic cold, hot and circulation (DCW, DHW, DHC), waste and soil (W, S), gas (G), fire (F), refrigerant (REF), condensate (CD), supply, return and extract air (SA, RA, EA). Type a tag to draw in that service. `A` adds your own service: its tag, name, layer, color number and linetype. The layer is made the first time you draw in the service.
 
-The layer names, colours and linetypes are a starting set, not a layer standard. Rename the layers or add services to match your office.
+The layer names, colors and linetypes are a starting set, not a layer standard. Rename the layers or add services to match your office.
 
 ## A small heating plan, step by step
 

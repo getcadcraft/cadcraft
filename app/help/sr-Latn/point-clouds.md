@@ -2,7 +2,7 @@
 title: Trasiranje izvedenog stanja preko oblaka tačaka
 summary: Priključite laserski sken (LAS, LAZ, E57, PLY, PCD, PTX, PTS ili XYZ) ispod crteža, napravite presek osnove kroz njega i crtajte zidove, vrata i stubove uz hvatanje za njegove tačke.
 keywords: oblak tačaka, pointcloudattach, pcattach, pointcloud, pc, laserski sken, sken, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, izvedeno stanje, as-built, geodetsko snimanje, presek, presek osnove, čvor, hvatanje, trasiranje, postojeće stanje
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Šta ćete napraviti

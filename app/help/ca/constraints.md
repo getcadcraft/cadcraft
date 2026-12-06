@@ -2,7 +2,7 @@
 title: Restringeix un dibuix
 summary: Mantén les línies horitzontals, els extrems junts i les mides fixes amb restriccions geomètriques i dimensionals, i deixa que el dibuix segueixi quan canvieu una mida.
 keywords: restricció, restriccions, paramètric, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, graus de llibertat, totalment restringit
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Què crearàs

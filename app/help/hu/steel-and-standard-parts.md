@@ -2,7 +2,7 @@
 title: Acélszelvények és szabványos alkatrészek elhelyezése
 summary: Rajzoljon acélszelvényeket, homlokzatokat és 3D elemeket a közzétett szelvénytáblázatokból, helyezzen el csavarokat, anyákat, alátéteket, csapokat, csapágyakat, reteszeket és fogaskerekeket a szabványaik szerint, és sorolja fel őket alkatrészlistában.
 keywords: acél, szelvény, profil, alak, W-alak, széles öv, I-gerenda, U-szelvény, szögacél, hss, cső, pipe, ipe, hea, heb, upn, gerenda, oszlop, elem, homlokzat, aisc, en 10365, csavar, anya, alátét, csap, tüske, csapágy, retesz, horony, fogaskerék, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, szabványos alkatrészek, alkatrészlista, anyagjegyzék, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 A könyvtár {{ui:Standard}} lapján kétféle elem található, amelyeket itt, közzétett táblázatokból állítottak elő (semmi nem töltődik le):

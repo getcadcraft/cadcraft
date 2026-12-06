@@ -2,7 +2,7 @@
 title: Skipuleggðu teikningu með flokkum
 summary: Flokkar raða hlutum á annan hátt, þvert yfir lög (`Lighting-Fixtures-Spot`): sýndu og feldu þá, gefðu þeim lit, línugerð, línuþykkt, fyllingu og textastíl sem hlutir geta tekið „eftir flokki“, og veldu flokkinn sem nýir hlutir fara í.
 keywords: flokkur, flokkar, CLASSES, CLS, CLASS, eftir flokki, ByClass, virkur flokkur, notað við gerð, Ekkert, hönnunarlag, mælikvarði lags, hæð, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Lög segja *hvar* hlutur á heima í teikningunni; flokkar segja *hvað* hann er. Veggur á laginu `Level 1` getur verið í flokknum `Walls-Exterior`, og loftljós á laginu `Ceiling` í flokknum `Lighting-Fixtures-Spot`. Þú getur falið öll ljós á öllum lögum í einu, eða prentað alla ytri veggi þykkari, án þess að færa neitt á milli laga.

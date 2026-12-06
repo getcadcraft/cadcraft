@@ -2,7 +2,7 @@
 title: 3D মডেল USD হিসেবে রপ্তানি করুন
 summary: 3D ট্যাবের সলিডগুলো রেন্ডারিং প্রোগ্রাম ও অন্য 3D সফটওয়্যারের জন্য USD হিসেবে লিখুন।
 keywords: usd, usda, usdc, usdz, openusd, রপ্তানি, 3d, সলিড, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D ট্যাবের সলিডগুলো USD হিসেবে লেখা যায়।

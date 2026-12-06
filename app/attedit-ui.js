@@ -207,6 +207,6 @@ export function installAttEdit({ root, stage, doc, engine, host, el, t, print, f
       });
       return b;
     };
-    bar.replaceChildren(el('span', {}, t('refedit.banner', { name: re.name })), btn(t('refedit.save'), true), btn(t('refedit.discard'), false));
+    bar.replaceChildren(el('span', {}, t('refedit.banner', { name: re.name })), btn(t('refedit.save'), true), btn(t('refedit.discard'), false), ...(host.insideSwitch ? [host.insideSwitch('ref')] : []));   // MW.90: Show / Fade / Hide the rest
   };
 }

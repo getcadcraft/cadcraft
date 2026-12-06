@@ -2,7 +2,7 @@
 title: Ce s-a schimbat între două versiuni, în cuvinte
 summary: Comparați două versiuni ale unui desen în Istoric și obțineți o listă simplă: unde pe foaie, cât de mare, ce a fost adăugat, eliminat sau modificat și cuvintele care s-au schimbat.
 keywords: modificări, changes, comparare, compare, revizii, revisions, istoric, history, ce s-a schimbat, what changed, listare în cuvinte, list in words, versiune, version, diferență, difference, text modificat, text changed
-from: 96171a90
+from: be928819
 ---
 
 Deschideți {{ui:History}}, alegeți o versiune și alegeți {{ui:Compare}}. Lângă marcajele de pe desen există un buton, {{ui:List in words}}.

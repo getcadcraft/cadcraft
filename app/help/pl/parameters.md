@@ -2,7 +2,7 @@
 title: Używanie parametrów i równań
 summary: Nazywaj wymiary, steruj nimi wyrażeniami takimi jak width / 2 i wpisz liczbę przy sterowanym wymiarze, aby zmienić to, co nim steruje.
 keywords: parametry, par, menedżer parametrów, równania, wyrażenia, zmienne, dwukierunkowe, zamiar projektowy, parametr użytkownika, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Jedna tabela dla każdego wymiaru

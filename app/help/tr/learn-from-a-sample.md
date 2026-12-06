@@ -2,7 +2,7 @@
 title: Örnek bir çizimden öğrenin
 summary: CadCraft'ın örnek evini veya örnek uygulanmış projesini açın ve sayfalarında, künyesinde, ölçülendirmelerinde ve katmanlarında gezinin.
 keywords: örnek, örnekler, örnek çizim, öğren, eğitim, adım adım, künye, sayfalar, uygulanmış proje, mimari takım, bir örnek aç
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Neyi öğreneceksiniz

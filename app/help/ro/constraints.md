@@ -2,7 +2,7 @@
 title: Constrângerea unui desen
 summary: Mențineți liniile orizontale, capetele unite și dimensiunile fixe cu constrângeri geometrice și dimensionale, iar desenul urmează când schimbați o dimensiune.
 keywords: constrângere, constrângeri, parametric, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, grade de libertate, complet constrâns
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Ce veți realiza

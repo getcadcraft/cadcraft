@@ -2,7 +2,7 @@
 title: Organizzare un disegno con le classi
 summary: Le classi ordinano gli oggetti in un secondo modo, trasversalmente ai layer (Lighting-Fixtures-Spot): mostrarle e nasconderle, assegnare loro colore, tipo di linea, spessore, riempimento e stile di testo che gli oggetti possono prendere "per classe", e impostare la classe in cui vanno i nuovi oggetti.
 keywords: classe, classi, CLASSES, CLS, CLASS, per classe, ByClass, classe attiva, usa alla creazione, Nessuna, layer di progetto, scala del layer, quota, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 I layer indicano *dove* un oggetto appartiene nel disegno; le classi indicano *che cosa* è. Un muro sul layer `Level 1` può stare nella classe `Walls-Exterior`, un apparecchio a spot sul layer `Ceiling` nella classe `Lighting-Fixtures-Spot`. È possibile nascondere tutti gli apparecchi di illuminazione su tutti i layer in una sola volta, oppure stampare più spessi tutti i muri esterni, senza spostare nulla da un layer all'altro.

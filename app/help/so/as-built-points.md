@@ -2,7 +2,7 @@
 title: Hubi barta as-built
 summary: Akhri barta ay kooxda sahanka cabbirtay oo ka barbardhig barta iyo bloogyada naqshadda: gudaha ama dibadda dulqaadka, aan la cabbirin, dheeraad — lagu calaamadeeyay naqshadda oo lagu qoray warbixin CSV ah.
 keywords: as built, as-built, asbuilt, sahan, total station, dhigista, stake out, faylka barta, csv, txt, pnezd, penzd, xyz, dulqaad, tolerance, kala duwanaansho, hubi, barbardhig, exportpoints, barta qorshaha
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (magac kale ASB) waa qaybta kale ee {{cmd:EXPORTPOINTS}}: waxaad u dhoofisaa barta naqshadda goobta, kooxda ayaa dhigta oo cabbirta wixii la dhisay, ASBUILT ayaa barbardhigaa faylkooda naqshadda.

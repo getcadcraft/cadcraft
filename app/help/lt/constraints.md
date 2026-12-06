@@ -2,7 +2,7 @@
 title: Brėžinio apribojimų taikymas
 summary: Laikykite linijas horizontalias, galus sujungtus ir matmenis fiksuotus geometriniais ir matmeniniais apribojimais, o brėžinys seks, kai pakeisite matmenį.
 keywords: apribojimas, apribojimai, parametrinis, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, laisvės laipsniai, visiškai apribotas
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Ką sukursite

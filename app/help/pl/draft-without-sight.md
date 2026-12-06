@@ -2,7 +2,7 @@
 title: Rysowanie bez wzroku
 summary: Włącz Dostęp, a CadCraft przez czytnik ekranu odczyta każde polecenie i wynik, opisze rysunek i to, co jest blisko kursora, pozwoli przesuwać kursor klawiaturą, odtworzy dźwięk dla każdego przyciągania i uchwytu oraz przyjmie polecenia głosowe, o ile przeglądarka potrafi to robić na Twoim komputerze.
 keywords: dostępność, czytnik ekranu, niewidomy, słabowidzący, NVDA, VoiceOver, JAWS, Orca, kursor klawiaturowy, polecenia głosowe, mowa, dźwięki, dźwięki przyciągania, opisz rysunek, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Dostęp** pozwala rysować bez patrzenia na ekran. Jest wyłączony, dopóki go nie włączysz, więc nikt nie dostanie go przypadkiem.

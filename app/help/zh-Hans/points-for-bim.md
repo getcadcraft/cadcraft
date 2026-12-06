@@ -2,7 +2,7 @@
 title: 供 BIM 程序使用的点
 summary: 将点以及带有描述的块插入点导出为 BIM 和测量程序可导入的 CSV 或 TXT 文件。
 keywords: exportpoints, 导出点, 点, csv, txt, pnezd, penzd, xyz, 测量点, 坐标, bim, 放样, 点文件, 北坐标, 东坐标, 高程
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## 将完成的内容

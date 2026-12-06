@@ -2,7 +2,7 @@
 title: "ນະໂຍບາຍເລີ່ມຕົ້ນ: ກຳນົດສິ່ງທີ່ແບບແຕ້ມໃໝ່ຈະເລີ່ມດ້ວຍ"
 summary: ກຳນົດຄັ້ງດຽວວ່າແບບແຕ້ມໃໝ່ຈະເລີ່ມດ້ວຍຫົວໜ່ວຍ, ຮູບແບບຄວາມຍາວ, ຄວາມແມ່ນຍຳ, ຄວາມສູງຂໍ້ຄວາມ ແລະ ກະດາດແຜ່ນໃດ, ທັງສຳລັບວຽກແບບເມຕຣິກ ແລະ ແບບອິມພີເຣຍລ, ແລະ ແບ່ງປັນນະໂຍບາຍໃນທົ່ວຫ້ອງການເປັນໄຟລ໌ນ້ອຍໆ.
 keywords: default, defaults, default policies, policy, office standard, office defaults, template, new drawing, units, insunits, length format, architectural, precision, luprec, text height, sheet paper, a1, share, export, import, json, ຄ່າເລີ່ມຕົ້ນ, ນະໂຍບາຍ, ມາດຕະຖານຫ້ອງການ, ແມ່ແບບ, ແບບແຕ້ມໃໝ່, ຫົວໜ່ວຍ, ຮູບແບບຄວາມຍາວ, ຄວາມແມ່ນຍຳ, ຄວາມສູງຂໍ້ຄວາມ, ກະດາດແຜ່ນ, ແບ່ງປັນ, ນຳອອກ, ນຳເຂົ້າ
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## ສິ່ງທີ່ທ່ານຈະເຮັດ

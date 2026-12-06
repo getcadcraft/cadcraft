@@ -41,7 +41,7 @@
   "cmd.window.help": "Placer des fenêtres et des portes : choisissez le coin inférieur gauche ; les options règlent la taille, la disposition, le système de profilés, la couleur et le vitrage.",
   "cmd.winlist.help": "La liste d'atelier : pièces de profilé et barres à scier, vitrage, quincaillerie et joints, problèmes.",
   "cmd.winbars.help": "Les barres à scier : quelles pièces et quels angles sur quelle barre, et ce qu'il reste de chacune.",
-  "ask.win.at": "Coin inférieur gauche de {kind} ({size}, disposition {layout}, {system}, {colour}) [Taille (Size)/Disposition (Layout)/Système (sYstem)/Couleur (Colour)/Genre (Kind)/Vitrage (Glass)] <Entrée pour terminer> :",
+  "ask.win.at": "Coin inférieur gauche de {kind} ({size}, présentation {layout}, {system}, {colour}) [Taille (S)/Présentation (L)/Système (Y)/Couleur/Type (K)/Vitrage (G)] <Entrée pour terminer> :",
   "ask.win.size": "Dimensions extérieures du dormant, largeur x hauteur en {unit} :",
   "ask.win.layout": "Disposition : colonnes reliées par |, cellules depuis le haut reliées par /, chacune F L R TL TR ou T, ~hauteur, @largeur (TL|TR, F~600/TL@900|TR) :",
   "ask.win.system": "Système de profilés — {list} :",

@@ -2,7 +2,7 @@
 title: Hujjatlar: olish, qayta koʻrib chiqishlar va chiqarish
 summary: Loyiha jildidagi chizmalarni nazorat qiling: faylni boshqa hech kim oʻzgartira olmasligi uchun oling, yangi qayta koʻrib chiqish sifatida qaytarib joylang, koʻrib chiqishga yuboring va tasdiqlovchining ismi bilan chiqaring; tarix, nima nimani ishlatishi, materiallar roʻyxati va qayta koʻrib chiqishni koʻrsatadigan shtamplar.
 keywords: loyiha sozlamalari, tasdiqlovchilar, administratorlar, qayta koʻrib chiqish harflari, ASME, faqat oʻqish, qayta koʻrib chiqishlarni solishtirish, nusxani ochish, partcraft, bimcraft, documents, DOCUMENTS, DOCS, ombor, hujjatlar boshqaruvi, pdm, olish, qaytarib joylash, checkout, checkin, qulflash, qayta koʻrib chiqish, rev, qayta koʻrib chiqish harfi, chiqarish, chiqarilgan, tasdiqlash, tasdiq, koʻrib chiqish, eskirgan, qayerda ishlatilgan, bom, materiallar roʻyxati, shtamp, revizya bloki, loyiha jildi
-from: ee938722
+from: 28c2471f
 ---
 
 ## Nima yasaysiz

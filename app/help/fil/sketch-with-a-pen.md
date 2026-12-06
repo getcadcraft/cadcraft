@@ -2,7 +2,7 @@
 title: Mag-sketch gamit ang panulat at makakuha ng tumpak na geometry
 summary: Gumuhit nang malaya gamit ang panulat, mouse o daliri at nagiging malinis na linya, bilog, arko, rectangle o polyline ang bawat stroke pagkaangat ng panulat, nakadikit sa kung ano na ang nakaguhit, at may sukat na handang i-type ibabaw.
 keywords: sketch, pen, stylus, freehand, finger, linisin, tumpak, snap, SKETCHLIVE, SKETCHFIX, sukat, i-type ibabaw, pressure, lineweight, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Simulan ang {{cmd:SKETCHLIVE}} (o piliin ang **Draw › More › Sketch with a pen**) at gumuhit ng stroke sa pamamagitan ng pagpindot at pag-drag. Kapag inangat mo ang panulat, binabasa ng CadCraft kung ano ang ibig mong sabihin at inilalagay ito sa drawing:

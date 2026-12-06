@@ -2,7 +2,7 @@
 title: Dokumen: semak keluar, semakan dan keluaran
 summary: Kawal lukisan dalam folder projek: semak keluar fail supaya tiada orang lain mengubahnya, semak masuk sebagai semakan baharu, hantar untuk semakan dan keluarkan dengan nama pelulus; sejarah, apa yang menggunakan apa, senarai bahan dan blok tajuk yang menunjukkan semakan.
 keywords: tetapan projek, pelulus, pentadbir, huruf semakan, ASME, baca sahaja, bandingkan semakan, buka salinan, partcraft, bimcraft, dokumen, DOCUMENTS, DOCS, peti simpanan, pengurusan dokumen, pdm, semak keluar, semak masuk, kunci, semakan, rev, huruf semakan, keluaran, dikeluarkan, luluskan, kelulusan, kajian semula, usang, di mana digunakan, bom, senarai bahan, blok tajuk, blok semakan, folder projek
-from: ee938722
+from: 28c2471f
 ---
 
 ## Apa yang anda akan hasilkan

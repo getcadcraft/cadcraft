@@ -2,7 +2,7 @@
 title: Нуқтаҳо барои барномаҳои BIM
 summary: Нуқтаҳо ва нуқтаҳои дарҷи блокҳоро бо тавсиф ба файли CSV ё TXT содир кунед, ки барномаҳои BIM ва геодезия воридот мекунанд.
 keywords: exportpoints, export points, points, csv, txt, pnezd, penzd, xyz, нуқтаҳо, нуқтаҳои геодезӣ, координатаҳо, bim, ҷойгиркунӣ, файли нуқтаҳо, шимолӣ, шарқӣ, баландӣ, northing, easting, elevation
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Чӣ месозед

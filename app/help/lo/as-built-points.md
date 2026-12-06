@@ -2,7 +2,7 @@
 title: ກວດສອບຈຸດຕາມທີ່ສ້າງຈິງ (as-built)
 summary: ອ່ານຈຸດທີ່ທີມສຳຫຼວດວັດໄດ້ ແລ້ວປຽບທຽບກັບຈຸດ ແລະບລັອກຂອງແບບແຕ້ມ: ຢູ່ໃນ ຫຼືນອກຄ່າຄວາມເບ່ຍງເບນ, ບໍ່ໄດ້ວັດ, ເກີນ — ໝາຍໄວ້ໃນແບບແຕ້ມ ແລະບັນທຶກເປັນລາຍງານ CSV.
 keywords: as built, as-built, asbuilt, ສຳຫຼວດ, survey, total station, ການວາງຈຸດ, setting out, stake out, ໄຟລ໌ຈຸດ, point file, csv, txt, pnezd, penzd, xyz, ຄ່າຄວາມເບ່ຍງເບນ, tolerance, deviation, ກວດສອບ, check, ປຽບທຽບ, compare, exportpoints, ຈຸດວາງແຜນ, layout points
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (ນາມແຝງ ASB) ແມ່ນອີກເຄິ່ງໜຶ່ງຂອງ {{cmd:EXPORTPOINTS}}: ທ່ານສົ່ງອອກຈຸດຂອງແບບແຕ້ມໄປໃຫ້ພາກສະໜາມ, ທີມວາງຈຸດເຫຼົ່ານັ້ນ ແລະວັດສິ່ງທີ່ສ້າງຈິງ, ແລະ ASBUILT ຈະປຽບທຽບໄຟລ໌ຂອງພວກເຂົາກັບແບບແຕ້ມ.

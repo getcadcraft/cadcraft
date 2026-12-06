@@ -2,7 +2,7 @@
 title: Viewport class ပြင်ဆင်ချက်များ
 summary: စာရွက်ပေါ်တွင် class တစ်ခုကို ဖျောက်ခြင်း သို့မဟုတ် viewport တစ်ခုတည်းတွင်သာ အခြားအရောင်၊ lineweight သို့မဟုတ် fill ပေးခြင်း; model နှင့် အခြား viewport များသည် မပြောင်းပါ။
 keywords: viewport, class ပြင်ဆင်ချက်, viewport ပြင်ဆင်ချက်, viewport တွင် class ဖျောက်ရန်, စာရွက်, layout, VPLAYER, plot, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 စာရွက်တစ်ခုသည် မကြာခဏ model တစ်ခုကိုပင် တစ်ကြိမ်ထက်ပို ပြသသည်: furniture ပါသော plan နှင့် ထိုအရာမပါသော plan၊ သို့မဟုတ် မီးလင်းမှုပုံဆွဲတွင် မီးများသာ အရောင်ရှိသော ပုံ။ viewport class ပြင်ဆင်ချက်သည် [class](topic:classes) တစ်ခု ပြသပုံကို **ထို viewport တစ်ခုတည်းတွင်သာ** ပြောင်းသည်။

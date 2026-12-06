@@ -2,7 +2,7 @@
 title: Live TeamWork ဖြင့် ပုံဆွဲတစ်ခုကို အတူတကွ လုပ်ခြင်း
 summary: CadCraft Studio မှ Live TeamWork session တွင် ရှိနေစဉ် CadCraft တွင် ပြောင်းလဲမှုများ: အခြားသူများ၏ cursor နှင့် ရွေးချယ်မှုများ၊ တစ်စုံတစ်ဦး တည်းဖြတ်နေသော objects များ၊ host ၏ lock များ၊ သင့်ကိုယ်ပိုင် undo နှင့် တူညီသော network ပေါ်ရှိ browser မှ ပါဝင်ခြင်း။
 keywords: live, live teamwork, studio live, အတူတကွ, ပူးပေါင်းဆောင်ရွက်, ပူးတွဲတည်းဖြတ်, session, live မျှဝေ, ပေါင်း, cursor, ထိန်းထား, တည်းဖြတ်နေ, lock, livelock, liveunlock, livehold, layer ထိန်းရန်, နေရာ ထိန်းရန်, padlock, undo, host, အကူအညီပေးသူ, တူညီသော ဖိုင်, လူများစွာ, နှေးကွေး, ကန့်သတ်ချက်, ဘယ်သူ ပြောင်းသလဲ, မကြာသေးမီ ပြင်ဆင်မှုများ, ပြင်ဆင်မှု မှတ်တမ်း
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## သင် လေ့လာရမည့်အရာများ

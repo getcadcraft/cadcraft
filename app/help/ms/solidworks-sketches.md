@@ -2,7 +2,7 @@
 title: Pindahkan lakaran ke dan dari pemodel bahagian lain
 summary: Tulis makro yang membina semula lukisan anda sebagai satu lakaran berkekangan dalam pemodel bahagian, dan buka lakaran yang dieksport daripadanya.
 keywords: lakaran, makro, swb, vba, eksport, pemodel bahagian, pembolehubah global, persamaan, hubungan, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

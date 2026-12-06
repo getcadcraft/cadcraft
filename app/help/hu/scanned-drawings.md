@@ -2,7 +2,7 @@
 title: Beolvasott rajzok és a nyomkövetés
 summary: Hozzon be egy beolvasott lapot, méretezze és egyenesítse, tisztítsa meg, törölje részeit, fogjon a vonalaihoz, és alakítsa vonalakká és ívekké.
 keywords: beolvasás, beolvasott rajz, raszter, tiff, jpeg, png, léptékezés, igazítás, egyenesítés (deskew), pöttyök eltávolítása (despeckle), küszöbérték, fekete-fehér, kivágás, törlés, nyomkövetés, vektorizálás, fogás, ívek, sraffozás, papíralapú rajzok, régi rajzok, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## A papírlaptól a rajzelemekig

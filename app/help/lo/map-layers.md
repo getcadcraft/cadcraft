@@ -2,7 +2,7 @@
 title: ວາງເລເຢີແຜນທີ່ໃຕ້ແບບແຕ້ມ
 summary: ສະແດງແຜນທີ່ຖະໜົນ, ຮູບທາງອາກາດ ຫຼື ຮູບທີ່ມີ world file ຢູ່ໃຕ້ພື້ນທີ່ໂມເດວ, ຈັດວາງຕາມລະບົບພິກັດຂອງແບບແຕ້ມ.
 keywords: ແຜນທີ່, map, map layers, ເລເຢີແຜນທີ່, maplayers, ml, geomap, basemap, ທາງອາກາດ, ດາວທຽມ, tiles, xyz, wms, wmts, ບໍລິການແຜນທີ່, world file, ລະບົບພິກັດ, epsg, state plane, utm, georeference, ຜັງບໍລິເວນ, ຕຳແໜ່ງພູມສາດ, ຂໍ້ມູນພູມສາດ, ບັນທຶກແລ້ວ, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## ສິ່ງທີ່ທ່ານຈະສ້າງ

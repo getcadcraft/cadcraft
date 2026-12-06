@@ -2,7 +2,7 @@
 title: Använd parametrar och ekvationer
 summary: Namnge storlekar, styr dem med uttryck som bredd / 2, och skriv ett tal på en styrd storlek för att ändra det som styr den.
 keywords: parametrar, par, parameterhanterare, ekvationer, uttryck, variabler, tvåvägs, konstruktionsavsikt, användarparameter, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## En tabell för alla storlekar

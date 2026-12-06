@@ -52,7 +52,7 @@ else {
   const w = est.rows.filter((x) => x.kind === 'component' && x.name === 'Pipe weight').reduce((s, x) => s + x.qty, 0);
   ok(!est.errors && rel(w, S.totals.weight, 1e-6), 'steel pipe weight from the assemblies: ' + w.toFixed(2) + ' lb = the schedule\'s ' + S.totals.weight.toFixed(2));
   const sc = st.sheets[Object.keys(st.sheets)[0]].scale;
-  ok(TU.matchPreset(sc.ftPerUnit, 1)?.label === r.scale, 'TakeoffCraft recognises the scale');
+  ok(TU.matchPreset(sc.ftPerUnit, 1)?.label === r.scale, 'TakeoffCraft recognizes the scale');
 }
 
 section('MQ.5: the pipe assemblies as a TakeoffCraft pack');

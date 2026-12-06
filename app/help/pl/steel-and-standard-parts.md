@@ -2,7 +2,7 @@
 title: Umieszczanie profili stalowych i części standardowych
 summary: Rysuj profile stalowe, widoki z boku i elementy 3D z opublikowanych tablic przekrojów, umieszczaj śruby, nakrętki, podkładki, kołki, łożyska, wpusty i koła zębate zgodnie z ich normami oraz zestawiaj je w liście części.
 keywords: stal, przekrój, profil, kształt, kształt W, szerokostopowy, dwuteownik, ceownik, kątownik, hss, rura, ipe, hea, heb, upn, belka, słup, element, widok z boku, aisc, en 10365, śruba, nakrętka, podkładka, kołek, łożysko, wpust, rowek na wpust, koło zębate, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, części standardowe, lista części, zestawienie materiałów, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Karta {{ui:Standardowy}} w bibliotece zawiera dwa rodzaje elementów, tworzonych tutaj z opublikowanych tablic (nic nie jest pobierane):

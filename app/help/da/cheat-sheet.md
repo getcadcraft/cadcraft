@@ -2,7 +2,7 @@
 title: Snydeark: de 40 hverdagskommandoer
 summary: Én side med de 40 kommandoer, du bruger mest, deres korte navne og de taster, der sparer tid. Hent den som PDF for at printe den.
 keywords: snydeark, hurtig reference, kommandoer, aliasser, korte navne, begynder, slet, beskær, udskriv, pdf, genveje
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Skriv det korte navn (aliasset) og tryk på Enter, eller klik på værktøjet. Esc annullerer. Enter på en tom linje gentager den sidste kommando.

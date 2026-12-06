@@ -2,7 +2,7 @@
 title: Přepsání tříd výřezu
 summary: Na listu skryjte třídu nebo jí v jediném výřezu dejte jinou barvu, tloušťku čáry nebo výplň; model a ostatní výřezy zůstanou beze změny.
 keywords: výřez, přepsání třídy, přepsání výřezu, skrýt třídu ve výřezu, list, rozvržení, VPLAYER, vykreslit, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 List často zobrazuje stejný model víckrát: půdorys s nábytkem a půdorys bez něj, nebo plán osvětlení, kde jsou barevná jen svítidla. Přepsání třídy výřezu změní, jak se jedna [třída](topic:classes) zobrazuje **jen v tomto výřezu**.

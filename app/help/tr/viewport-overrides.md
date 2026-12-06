@@ -2,7 +2,7 @@
 title: Görünüm penceresi sınıf geçersiz kılmaları
 summary: Bir sayfada, bir sınıfı yalnızca bir görünüm penceresinde gizleyin ya da ona başka bir renk, çizgi kalınlığı ya da dolgu verin; model ve diğer görünüm pencereleri olduğu gibi kalır.
 keywords: görünüm penceresi, sınıf geçersiz kılma, görünüm penceresi geçersiz kılma, sınıfı görünüm penceresinde gizle, sayfa, düzen, VPLAYER, çıktı, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Bir sayfa, aynı modeli çoğu zaman birden fazla gösterir: mobilyalı bir plan ile mobilyasız bir plan ya da yalnızca armatürlerin renkli olduğu bir aydınlatma planı gibi. Bir görünüm penceresi sınıf geçersiz kılması, bir [sınıf](topic:classes) öğesinin yalnızca **o görünüm penceresinde** nasıl gösterildiğini değiştirir.

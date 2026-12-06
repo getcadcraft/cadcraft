@@ -818,5 +818,11 @@
   "rf.say.owndata.summary_polygons": "{name}: {out} polígonos de exclusão e {inn} polígonos de inclusão",
   "rf.say.owndata.bit_rate_swing": "taxa de bits {bit} bit/s, swing {swing} V",
   "rf.say.owndata.marked_checked": "marcado como \"verificado conforme a norma\" no seu arquivo: essa é a sua declaração, não a nossa",
-  "rf.say.owndata.marked_not_checked": "marcado como \"não verificado conforme a norma\" (checked no)"
+  "rf.say.owndata.marked_not_checked": "marcado como \"não verificado conforme a norma\" (checked no)",
+  "rf.ch.stage.filter": "Filtro",
+  "rf.ch.stage.lna": "LNA",
+  "rf.ch.stage.mixer": "Misturador",
+  "rf.ch.stage.if": "Amplificador de FI",
+  "rf.mk.typed.name": "Meu barramento",
+  "rf.mk.typed.source": "minha cópia da especificação"
 }

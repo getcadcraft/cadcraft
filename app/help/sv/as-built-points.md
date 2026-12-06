@@ -2,7 +2,7 @@
 title: Kontrollera uppmätta punkter
 summary: Läs de punkter en mätgrupp mätt in och jämför dem med ritningens punkter och block: inom eller utanför en tolerans, ej uppmätta, extra. Markeras i ritningen och skrivs som en CSV-rapport.
 keywords: as built, as-built, asbuilt, uppmätt, mätning, totalstation, utsättning, sätta ut, punktfil, csv, txt, pnezd, penzd, xyz, tolerans, avvikelse, kontrollera, jämför, exportpoints, utsättningspunkter
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) är den andra halvan av {{cmd:EXPORTPOINTS}}: du exporterar ritningens punkter till fältet, mätgruppen sätter ut dem och mäter vad som byggts. ASBUILT jämför sedan deras fil med ritningen.

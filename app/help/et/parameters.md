@@ -2,7 +2,7 @@
 title: Kasuta parameetreid ja valemeid
 summary: Nimeta mõõtmed, juhi neid avaldistega nagu width / 2 ja sisesta juhitavale mõõdule arv, et muuta seda, mis seda juhib.
 keywords: parameetrid, par, parameetrite haldur, valemid, avaldised, muutujad, kahesuunaline, konstruktsioonikavatsus, kasutaja parameeter, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Üks tabel kõigile mõõtmetele

@@ -2,7 +2,7 @@
 title: Placér stålprofiler og standarddele
 summary: Tegn stålprofiler, kote og 3D-profiler ud fra de publicerede profiltabeller, placér bolte, møtrikker, skiver, stifter, lejer, kiler og tandhjul efter deres standarder, og opliste dem i en stykliste.
 keywords: stål, profil, snit, form, w-profil, bredflange, dobbelt-T, kanal, vinkel, hss, rør, pipe, ipe, hea, heb, upn, bjælke, søjle, profil, kote, aisc, en 10365, bolt, skrue, møtrik, skive, stift, dorn, leje, kile, kilespor, tandhjul, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, standarddele, stykliste, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Fanen {{ui:Standard}} i biblioteket har to slags ting, lavet her ud fra publicerede tabeller (intet hentes):

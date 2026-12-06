@@ -2,7 +2,7 @@
 title: Capes de mapa sota el dibuix
 summary: Mostreu mapes de carrers, imatges aèries o una imatge amb un fitxer de món sota l'espai model, col·locats pel sistema de coordenades del dibuix.
 keywords: mapa, capes de mapa, maplayers, ml, geomap, mapa base, aeri, satèl·lit, rajoles, xyz, wms, wmts, servei de mapes, fitxer de món, sistema de coordenades, epsg, state plane, utm, georeferència, plànol de situació, geolocalització, ubicació geogràfica, geodades, desat, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Què crearu

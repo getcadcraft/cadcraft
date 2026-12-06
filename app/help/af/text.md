@@ -2,7 +2,7 @@
 title: Voeg teks en etikette by
 summary: Plaas kameretikette met enkelreëlteks, skryf omloop-notas met paragraafteks wat direk op die tekening getik word, en wysig teks daarna.
 keywords: teks, dtext, mtext, mleader, multileader, leier, revcloud, hersieningswolk, wolk, soek, vervang, soek en vervang, paragraaf, omloop, lynspasiëring, etiket, nota, annotasie, hoogte, justeer, textmask, agtergrondmasker, masker, wipeout, rotasie, wysig teks, ddedit, textedit, lettertipe
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Wat jy gaan maak

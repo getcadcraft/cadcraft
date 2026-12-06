@@ -2,7 +2,7 @@
 title: 用文字说明两个版本之间的变化
 summary: 在历史记录中比较图形的两个版本，并获得一份简明列表：位置、大小、添加、删除或更改的内容，以及更改的文字。
 keywords: changes, 更改, compare, 比较, revisions, 修订, history, 历史记录, what changed, 变化内容, list in words, 以文字列出, version, 版本, difference, 差异, text changed, 文字更改
-from: 96171a90
+from: be928819
 ---
 
 打开{{ui:History}}，选择一个版本，然后选择{{ui:Compare}}。在图形上的标记旁边有一个按钮：{{ui:List in words}}。

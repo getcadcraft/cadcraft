@@ -2,7 +2,7 @@
 title: Tombol sendiri (Alat saya)
 summary: Tambahkan tombol bilah alat yang menjalankan makro Anda sendiri, beri tombol pintasan, bagikan sebagai file, dan bawa tombol dari file kustomisasi CUIx.
 keywords: alat saya, tombol kustom, tombol bilah alat, makro, cui, cuix, kustomisasi, menu, tombol pintasan, pintasan keyboard, diesel, ^c^c, impor tombol, ekspor tombol
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Yang akan Anda pelajari

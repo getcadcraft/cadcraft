@@ -155,7 +155,7 @@ section('AP.2 pattern pieces: from CadCraft geometry, untrusted data, drawing, g
   const v = role('notch').find((e) => e.type === 'poly');
   ok(v && near(v.pts[0].x, 110) && near(v.pts[1].x, 104) && near(v.pts[1].y, 25) && near(Math.abs(v.pts[0].y - v.pts[2].y), 3), 'a V notch: 3 mm wide at the cut line, its point 6 mm in', JSON.stringify(v && v.pts));
   ok(role('notch').length === 4, 'a T notch is a slit and its crossbar');
-  ok(role('grain').length === 3 && role('fold').length === 1 && role('fold')[0].lt === 'CENTER', 'grain line with two arrowheads; fold line in centre linetype');
+  ok(role('grain').length === 3 && role('fold').length === 1 && role('fold')[0].lt === 'CENTER', 'grain line with two arrowheads; fold line in center linetype');
   ok(role('drill').length === 3 && role('button').length === 2 && role('hole').length === 3 && role('line').length === 1, 'drill hole (circle + cross), button, buttonhole (with end bars), internal line');
   const labels = role('label').map((e) => e.s);
   ok(JSON.stringify(labels) === JSON.stringify(['Front', 'Style B101', 'Size M', 'Cut 2 on fold', 'Linen']), 'the label: name, style, size, how many to cut (on the fold), fabric', JSON.stringify(labels));

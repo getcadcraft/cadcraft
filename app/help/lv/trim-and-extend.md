@@ -2,7 +2,7 @@
 title: Apgriešana un pagarināšana
 summary: Nogrieziet līnijas atpakaļ tur, kur tās krusto citas, un pagariniet tās, lai tās sasniegtu citas — pa vienam gabalam vai daudzus uzreiz, velkot ceļu cauri tiem.
 keywords: trimextendmode, loga vilkšana, apgriest, pagarināt, tr, ex, ātrā apgriešana, vilkšana, brīvroku, ceļš, žogs, krustošanās, shift, griešanas malas, robežmalas, edgemode, režīms, standarta, ātrais, dzēst, priekšskatījums, sienas, tīrīšana
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Ko jūs iemācīsieties

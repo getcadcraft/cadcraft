@@ -2,7 +2,7 @@
 title: กำหนดข้อจำกัดให้แบบ
 summary: ทำให้เส้นอยู่ในแนวนอน ปลายจุดชนกัน และขนาดคงที่ ด้วยข้อจำกัดเชิงเรขาคณิตและเชิงมิติ แล้วให้แบบปรับตามเมื่อคุณเปลี่ยนขนาด
 keywords: ข้อจำกัด, constraint, constraints, พาราเมตริก, parametric, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, องศาอิสระ, degrees of freedom, ถูกจำกัดครบ, fully constrained
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## สิ่งที่คุณจะสร้าง

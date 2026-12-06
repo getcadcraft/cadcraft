@@ -2,7 +2,7 @@
 title: د نقطې ورېځې پر سر جوړ شوې کرښې ټریس کول
 summary: د لیزر سکین (LAS, LAZ, E57, PLY, PCD, PTX, PTS یا XYZ) ضمیمه کړئ، د هغې له لارې د پلان یوه ټوټه پرې کړئ، او د هغې په ټکو د شیانو نیولو سره دېوالونه، دروازې او ستونونه رسم کړئ.
 keywords: نقطه ورېځه, pointcloudattach, pcattach, pointcloud, pc, لیزر سکین, سکین, laser scan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, جوړ شوی, as-built, سروې, ټوټه, د پلان پرې, نوډ, نیول, ټریس, اوسني حالات
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## تاسو به څه جوړ کړئ

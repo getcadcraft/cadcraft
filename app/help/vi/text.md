@@ -2,7 +2,7 @@
 title: Thêm văn bản và nhãn
 summary: Đặt nhãn phòng bằng văn bản một dòng, viết ghi chú ngắt dòng bằng văn bản đoạn gõ ngay tại chỗ, và sửa văn bản sau đó.
 keywords: văn bản, dtext, mtext, mleader, multileader, đường dẫn, revcloud, đám mây sửa đổi, đám mây, tìm, thay thế, tìm và thay thế, đoạn văn, ngắt dòng, khoảng dòng, nhãn, ghi chú, chú thích, chiều cao, căn lề, textmask, mặt nạ nền, mặt nạ, wipeout, xoay, sửa văn bản, ddedit, textedit, phông chữ
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Bạn sẽ tạo gì

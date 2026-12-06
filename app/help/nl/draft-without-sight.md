@@ -2,7 +2,7 @@
 title: Tekenen zonder zicht
 summary: Zet Toegang aan en CadCraft leest elke opdracht en elk resultaat voor via uw schermlezer, beschrijft de tekening en wat er bij de cursor ligt, laat u de cursor met het toetsenbord verplaatsen, speelt een geluid af voor elke snap en grip, en neemt opdrachten via spraak aan waar uw browser dat op uw computer kan.
 keywords: toegankelijkheid, schermlezer, blind, slechtziend, NVDA, VoiceOver, JAWS, Orca, toetsenbordcursor, spraakopdrachten, spraak, geluiden, snapgeluiden, tekening beschrijven, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Toegang** laat u tekenen zonder het scherm te zien. Het staat uit tot u het aanzet, zodat niemand het per ongeluk krijgt.

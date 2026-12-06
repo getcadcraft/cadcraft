@@ -2,7 +2,7 @@
 title: ड्रॉइंगला बंधन घाला
 summary: भूमितीय आणि मापाच्या बंधनांनी रेषा आडव्या, टोके एकत्र आणि मापे निश्चित ठेवा, आणि मापात बदल केल्यावर ड्रॉइंग त्यानुसार बदलू द्या.
 keywords: बंधन, बंधने, पॅरामेट्रिक, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, मुक्तता अंश, पूर्णपणे बंधित
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## तुम्ही काय तयार कराल

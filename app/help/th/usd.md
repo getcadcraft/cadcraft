@@ -2,7 +2,7 @@
 title: ส่งออกโมเดล 3D เป็น USD
 summary: เขียนของแข็งของแท็บ 3D เป็น USD สำหรับโปรแกรมเรนเดอร์และซอฟต์แวร์ 3D อื่น ๆ
 keywords: usd, usda, usdc, usdz, openusd, ส่งออก, 3d, ของแข็ง, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 ของแข็งบนแท็บ 3D เขียนเป็น USD ได้

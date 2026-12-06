@@ -10,7 +10,7 @@ If your symbols already live in a DWG or DXF drawing as blocks, you can bring th
 
 1. Type {{cmd:ELIMPORTSYM}} (or `ELIS`) and choose the drawing.
 2. Choose **Suggested types** to import every block whose name says what it is (`RELAY_COIL` is a coil, `PB_NO` a pushbutton, `FUSE_2A` a fuse …), or **One by one** to say for each block which symbol type it is, or skip it.
-3. Say whether the library is drawn in millimetres or inches. Inch libraries are scaled to millimetres, the unit Electrical draws in.
+3. Say whether the library is drawn in millimeters or inches. Inch libraries are scaled to millimeters, the unit Electrical draws in.
 
 Each block then acts as the type you chose: it gets a tag from the path grid, wires connect to it, coils carry the contact mirror and it shows up in the lists. Place them with {{cmd:ELSYMBOL}} › **Imported**. They are kept in this browser for every drawing.
 

@@ -2,7 +2,7 @@
 title: Vie 3D-malli USD-muodossa
 summary: Kirjoita 3D-välilehden kiintokappaleet USD-muodossa renderöintiohjelmille ja muille 3D-ohjelmille.
 keywords: usd, usda, usdc, usdz, openusd, vienti, 3d, kiintokappaleet, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D-välilehden kiintokappaleet voidaan kirjoittaa USD-muodossa.

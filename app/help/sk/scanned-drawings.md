@@ -2,7 +2,7 @@
 title: Naskenované výkresy a trasovanie
 summary: Vložte naskenovaný list, zmerajte a narovnajte ho, vyčistite, vymažte jeho časti, uchopte k jeho čiaram a potom ho trasujte na čiary a oblúky.
 keywords: sken, naskenovaný výkres, rastrový, tiff, jpeg, png, mierka, zarovnať, narovnať, odstrániť škvrny, prahovanie, čiernobiele, orez, vymazať, trasovať, vektorizovať, uchopiť, oblúky, šrafovanie, papierové výkresy, staré výkresy, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Od papierového listu k objektom výkresu

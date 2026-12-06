@@ -2,7 +2,7 @@
 title: Organizuj crtež pomoću klasa
 summary: Klase razvrstavaju objekte na drugi način, preko slojeva (Lighting-Fixtures-Spot): prikazuj i sakrivaj ih, daj im boju, vrstu linije, debljinu, ispunu i stil teksta koje objekti mogu preuzeti „po klasi“, i postavi klasu u koju idu novi objekti.
 keywords: klasa, klase, CLASSES, CLS, CLASS, po klasi, ByClass, aktivna klasa, koristi pri kreiranju, Nijedna, projektni sloj, razmjera sloja, kota, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Slojevi kažu *gdje* objekat pripada u crtežu; klase kažu *šta* je. Zid na sloju `Level 1` može biti u klasi `Walls-Exterior`, a spot svjetiljka na sloju `Ceiling` u klasi `Lighting-Fixtures-Spot`. Možeš sakriti svako svjetlo na svim slojevima odjednom ili nacrtati svaki vanjski zid debljim, bez premještanja ičega između slojeva.

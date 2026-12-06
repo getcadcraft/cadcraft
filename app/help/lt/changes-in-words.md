@@ -2,7 +2,7 @@
 title: Žodžiais aprašyti, kas pasikeitė tarp dviejų versijų
 summary: Palyginkite dvi brėžinio versijas Istorijoje ir gaukite paprastą sąrašą: kur lape, koks didelis, kas pridėta, pašalinta ar pakeista ir kokie žodžiai pasikeitė.
 keywords: pakeitimai, palyginti, peržiūros, istorija, kas pasikeitė, išvardyti žodžiais, versija, skirtumas, tekstas pakeistas
-from: 96171a90
+from: be928819
 ---
 
 Atverkite {{ui:History}}, pasirinkite versiją ir pasirinkite {{ui:Compare}}. Šalia brėžinio žymų yra mygtukas {{ui:List in words}}.

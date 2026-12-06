@@ -2,7 +2,7 @@
 title: እንደተሠሩ ነጥቦችን ፈትሽ
 summary: ቅየሳ ቡድኑ የለካቸውን ነጥቦች አንብብና ከንድፉ ነጥቦችና ብሎኮች ጋር አወዳድር፦ በመቻቻል ውስጥ ወይም ውጭ፣ ያልተለካ፣ ተጨማሪ — በንድፉ ላይ ምልክት ተደርጎባቸው እንደ CSV ሪፖርት ይጻፋሉ።
 keywords: እንደተሠራ, as built, as-built, asbuilt, ቅየሳ, survey, total station, ማስቀመጥ, setting out, stake out, የነጥብ ፋይል, csv, txt, pnezd, penzd, xyz, መቻቻል, tolerance, ልዩነት, deviation, ፈትሽ, check, አወዳድር, compare, exportpoints, የአቀማመጥ ነጥቦች
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (ተለዋጭ ASB) የ{{cmd:EXPORTPOINTS}} ሌላኛው ግማሽ ነው፦ የንድፉን ነጥቦች ለመስክ ሥራ ይልካሉ፣ ቡድኑ ያስቀምጣቸዋል እና የተሠራውን ይለካል፣ ASBUILT ደግሞ ፋይላቸውን ከንድፉ ጋር ያወዳድራል።

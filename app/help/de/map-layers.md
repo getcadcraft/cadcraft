@@ -2,7 +2,7 @@
 title: Kartenlayer unter der Zeichnung
 summary: Zeigt Straßenkarten, Luftbilder oder ein Bild mit Weltdatei unter dem Modellbereich, platziert nach dem Koordinatensystem der Zeichnung.
 keywords: Karte, Kartenlayer, maplayers, ml, geomap, Basiskarte, Luftbild, Satellit, Kacheln, xyz, wms, wmts, Kartendienst, Weltdatei, Koordinatensystem, EPSG, State Plane, UTM, georeferenzieren, Lageplan, Geolokalisierung, geografische Lage, Geodaten, gespeichert, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Was Sie erstellen

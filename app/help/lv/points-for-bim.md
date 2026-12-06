@@ -2,7 +2,7 @@
 title: Punkti BIM programmām
 summary: Eksportējiet punktus un bloku ievietošanas punktus ar aprakstu uz CSV vai TXT failu, ko BIM un uzmērīšanas programmas importē.
 keywords: exportpoints, eksportēt punktus, punkti, csv, txt, pnezd, penzd, xyz, uzmērīšanas punkti, koordinātas, bim, nospraušana, punktu fails, ziemeļi, austrumi, augstums
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Ko jūs izveidosiet

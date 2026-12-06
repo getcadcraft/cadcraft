@@ -2,7 +2,7 @@
 title: PDF ከስር ማስቀመጥና PDF ማስመጣት
 summary: የPDF ገጽን ከስዕልዎ በታች አስቀምጠው ለመከታተልና ለማተም፣ ወይም የገጹን መስመሮችና ጽሑፍ ወደ ስዕል ነገሮች ይቀይሩ።
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, ከስር, መከታተል, pdf ማስመጣት, ስካን, የወለል ፕላን, ማደብዘዝ, ቁረጥ, ንብርብሮች, ስናፕ, pdf ክፈት
-from: aa301d0f
+from: d7648609
 ---
 
 ## PDF ገጽ ለማምጣት ሁለት መንገዶች

@@ -2,7 +2,7 @@
 title: Ku dar qoraal iyo calaamado
 summary: Ku dheji qoraalka hal-xariiq si aad calaamadaha qolalka u dhigto, ku qor faallo dherer leh oo ku duubma ballaca, kadibna tafatir qoraalka.
 keywords: qoraal, dtext, mtext, mleader, multileader, hoggaan, revcloud, calaamadda dib-u-eegista, daruur, raadi, beddel, raadi oo beddel, faqrad, duubis, masaafada xariiqyada, calaamad, faallo, sharaxaad, dherer, isku toosi, textmask, maaska, wipeout, wareejin, tafatir qoraal, ddedit, textedit, font
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Waxa aad samayn doontid

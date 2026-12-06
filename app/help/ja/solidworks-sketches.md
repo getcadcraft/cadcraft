@@ -2,7 +2,7 @@
 title: スケッチを他の部品モデラーとの間で移動する
 summary: 図面を1つの拘束されたスケッチとして再構築するマクロを作成し、部品モデラーで作成したスケッチを開きます。
 keywords: スケッチ, マクロ, swb, vba, エクスポート, 部品モデラー, グローバル変数, 方程式, 関係, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

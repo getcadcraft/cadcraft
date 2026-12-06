@@ -2,7 +2,7 @@
 title: HVAC: pressione nell'intera rete di canali
 summary: DUCTNET segue i canali disegnati a partire dal ventilatore, calcola la pressione persa verso ogni estremità libera, il percorso critico, la serranda necessaria a ogni altra estremità e la pressione del ventilatore.
 keywords: rete, pressione, percorso critico, pressione del ventilatore, serranda, bilanciamento, perdita nei raccordi, DUCTNET, DNET, pressione statica, sistema
-from: b6f568fe
+from: 0868933a
 ---
 
 {{cmd:DUCTSIZE}} dimensiona una sola tratta. {{cmd:DUCTNET}} (`DNET`) analizza l'intero sistema disegnato.

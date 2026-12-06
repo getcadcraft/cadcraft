@@ -2,7 +2,7 @@
 title: Rasējuma kārtošana ar klasēm
 summary: Klases kārto objektus otrā veidā, pāri slāņiem (Lighting-Fixtures-Spot): rādiet un slēpiet tās, piešķiriet krāsu, līniju tipu, līnijas platumu, aizpildījumu un teksta stilu, ko objekti var ņemt "pēc klases", un iestatiet klasi, kurā ievieto jaunus objektus.
 keywords: klase, klases, CLASSES, CLS, CLASS, pēc klases, ByClass, aktīvā klase, lietot veidojot, None, projektēšanas slānis, slāņa mērogs, augstuma atzīme, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Slāņi norāda, *kur* objekts atrodas rasējumā; klases norāda, *kas* tas ir. Siena slānī `Level 1` var atrasties klasē `Walls-Exterior`, bet griestu slānī `Ceiling` esošs punktveida gaismeklis — klasē `Lighting-Fixtures-Spot`. Jūs varat vienlaikus paslēpt visus gaismekļus visos slāņos vai izdrukāt visas ārsienas treknāk, nepārvietojot neko starp slāņiem.

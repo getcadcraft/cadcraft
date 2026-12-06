@@ -25,7 +25,7 @@ export function activate(api) {
       const root = document.createElement('div');
       root.setAttribute('data-boards-panel', '');
       body.append(root);
-      ctx.panel = mountPanel(root, { t: api.t, storage: api.storage, download, problems: source, actions: host.actions, sources: host.sources, notes: host.notes, takeoff: host.takeoff });
+      ctx.panel = mountPanel(root, { t: api.t, storage: api.storage, download, problems: source, actions: host.actions, sources: host.sources, notes: host.notes, takeoff: host.takeoff, view: host.view });
     },
   });
   window.ccBoards = ctx;

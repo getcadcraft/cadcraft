@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kebo",
   "fiber.inv.csv.homes": "Nyumba",
   "fiber.inv.done.example": "Mtandao wa mfano umepakiwa.",
+  "fiber.inv.example.name": "Mji wa mfano",
+  "fiber.inv.example.co": "Ofisi kuu",
+  "fiber.inv.example.hub": "Kitovu cha Kaskazini",
+  "fiber.inv.example.cabinet": "Kabati {n}",
+  "fiber.inv.example.closure": "Kifungio {n}",
+  "fiber.inv.example.backbone": "Uti wa mgongo",
+  "fiber.inv.example.feeder": "Mlisho {n}",
+  "fiber.inv.example.distribution": "Usambazaji {n}",
+  "fiber.inv.example.house": "Nyumba {n}",
   "fiber.inv.done.geojson.save": "Mtandao umehifadhiwa kama GeoJSON.",
   "fiber.inv.done.geojson.open": "Nodi {nodes} na kebo {cables} zimesomwa kutoka GeoJSON.",
   "fiber.inv.done.background": "GeoJSON hiyo inaonyeshwa nyuma ya mtandao.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON daraja N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON daraja N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON daraja E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON daraja E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON daraja E2",
+  "fiber.say.panel.example_network": "Mtandao wa mfano",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, nyuzi 1",
+  "fiber.say.panel.pon_branch": "Tawi la PON"
 }

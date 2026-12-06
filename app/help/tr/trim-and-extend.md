@@ -2,7 +2,7 @@
 title: Kırpma ve uzatma
 summary: Çizgileri, onları kesen diğer çizgilerin olduğu yerde geri kesin ve diğerlerine ulaşacak şekilde uzatın; tek tek ya da içinden geçen bir yolu sürükleyerek birçok parçayı birden.
 keywords: trimextendmode, pencere sürükleme, kırp, uzat, tr, ex, hızlı kırpma, sürükle, serbest çizim, yol, çit, kesişen, shift, kesici kenarlar, sınır kenarları, edgemode, mod, standart, hızlı, sil, önizleme, duvarlar, temizleme
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Neler öğreneceksiniz

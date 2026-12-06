@@ -2,7 +2,7 @@
 title: Kendi SHX yazı tiplerinizle metin çizin
 summary: CadCraft'a bir SHX yazı tipi klasörü verin (ya da dosyaları seçin); bu yazı tiplerini adlandıran metin stilleri ekranda ve çıktıda, stilin yüksekliği, genişlik oranı ve eğimiyle çizilir.
 keywords: shx, yazı tipleri, yazı tipi, şekil yazı tipi, büyük yazı tipi, bigfont, unifont, eski, farsça, farsi, arapça, arabic, metin stili, eksik yazı tipi, yazı tipi yerine geçti, SHXFONTS, klasör, ters, görsel sıra, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Diğer programlardan gelen çizimler metin stillerinde **SHX yazı tipleri** adlandırır ve bir DWG bunları taşımaz. Yazı tipi olmadan CadCraft o metni kendi yüzüyle çizer; bu sıradan Latin metin için uygundur ama düz karakter kodlarını başka harf şekillerine eşleyen eski yazı tipleri için (eski Farsça açıklama gibi) uygun değildir.

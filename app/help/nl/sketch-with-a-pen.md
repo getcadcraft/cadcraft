@@ -2,7 +2,7 @@
 title: Schetsen met een pen en precieze geometrie krijgen
 summary: Teken vrij met een pen, muis of vinger, en elke streek wordt een nette lijn, cirkel, boog, rechthoek of polylijn zodra u de pen optilt, aan wat al getekend is gesnapt, met de grootte klaar om over te typen.
 keywords: schetsen, pen, stylus, vrij, vinger, opruimen, precies, snap, SKETCHLIVE, SKETCHFIX, grootte, overtypen, druk, lijndikte, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Start {{cmd:SKETCHLIVE}} (of kies **Tekenen › Meer › Schetsen met een pen**) en teken een streek door te drukken en te slepen. Wanneer u de pen optilt, leest CadCraft wat u bedoelde en zet het in de tekening:

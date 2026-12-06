@@ -2,7 +2,7 @@
 title: Nakładanie więzów na rysunek
 summary: Utrzymuj linie w poziomie, końce razem i wymiary stałe za pomocą więzów geometrycznych i wymiarowych, a rysunek będzie podążał za zmianą wymiaru.
 keywords: więzy, więzy geometryczne, parametryczne, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, stopnie swobody, pełne więzy
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Co wykonasz

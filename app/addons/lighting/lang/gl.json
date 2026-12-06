@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "obj.fixture": "Aparello de iluminación",
   "obj.position": "Posición de iluminación",
   "type.profile": "Perfil",

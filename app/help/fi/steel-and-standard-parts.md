@@ -2,7 +2,7 @@
 title: Sijoita teräsprofiileja ja vakio-osia
 summary: Piirrä teräsprofiileja, korkeuksia ja 3D-sauvoja julkaistuista profiilitaulukoista, sijoita pultteja, muttereita, aluslevyjä, tappeja, laakereita, kiiloja ja hammaspyöriä standardeistaan ja luettele ne osaluettelossa.
 keywords: teräs, profiili, poikkileikkaus, muoto, W-profiili, leveälaippainen, I-palkki, kanava, kulmarauta, HSS, putki, pipe, IPE, HEA, HEB, UPN, palkki, pilari, sauva, korkeus, aisc, en 10365, pultti, ruuvi, mutteri, aluslevy, tappi, tuki, laakeri, kiila, ura, hammaspyörä, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, vakio-osat, osaluettelo, materiaaliluettelo, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Kirjaston {{ui:Vakio}}-välilehdellä on kahdenlaisia asioita, jotka luodaan tässä julkaistuista taulukoista (mitään ei ladata):

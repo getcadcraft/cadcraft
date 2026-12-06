@@ -2,7 +2,7 @@
 title: Het 3D-model exporteren als USD
 summary: De volumes van het 3D-tabblad schrijven als USD voor renderprogramma's en andere 3D-software.
 keywords: usd, usda, usdc, usdz, openusd, exporteren, 3d, volumes, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 De volumes op het 3D-tabblad kunnen als USD worden geschreven.

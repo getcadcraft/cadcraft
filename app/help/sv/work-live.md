@@ -2,7 +2,7 @@
 title: Arbeta med en ritning tillsammans med Live TeamWork
 summary: Vad som ändras i CadCraft när du är i en Live TeamWork-session från CadCraft Studio: andras markörer och markeringar, objekt som någon redigerar, värdens lås, din egen ångra-funktion, och att ansluta från en webbläsare på samma nätverk.
 keywords: live, live teamwork, studio live, tillsammans, samarbeta, samredigera, session, dela live, anslut, markör, hållen, redigeras, lås, livelock, liveunlock, livehold, håll lager, håll område, hänglås, ångra, värd, assistent, samma fil, många personer, långsam, gräns, vem ändrade, senaste ändringar, redigeringslogg
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Vad du lär dig

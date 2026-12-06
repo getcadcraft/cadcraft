@@ -1,0 +1,4 @@
+- Switch on Fluid power and OpenModelica link in Settings, Add-ons. Place an example circuit with Fluid power and run it.
+- Open the OpenModelica link palette and press Save as Modelica. Open the .mo file in OpenModelica, run the model Circuit and save the result as CSV.
+- Press Open a result file and choose that CSV. The Results palette shows the OpenModelica curves dashed over ours; read the table of largest differences.
+- In CadCraft Studio with OpenModelica on your computer, press Check OpenModelica, then Run on OpenModelica to do the same in one click.

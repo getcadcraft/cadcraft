@@ -2,7 +2,7 @@
 title: Eskizləri digər detal modelləşdiricilərinə və onlardan köçürün
 summary: Çertyojunuzu detal modelləşdiricidə bir məhdudlaşdırılmış eskiz kimi yenidən quran makro yazın və ondan ixrac olunmuş eskizi açın.
 keywords: eskiz, makro, swb, vba, ixrac, detal modelləşdirici, qlobal dəyişənlər, tənliklər, əlaqələr, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

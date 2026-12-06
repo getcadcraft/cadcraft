@@ -2,7 +2,7 @@
 title: Substitucións de clases por ventá
 summary: Nunha folla, ocultar unha clase ou darlle outra cor, grosor ou recheo só nunha ventá; o modelo e as demais ventás quedan como están.
 keywords: ventá, substitución de clase, substitución de ventá, ocultar clase en ventá, folla, disposición, VPLAYER, imprimir, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Unha folla adoita mostrar o mesmo modelo máis dunha vez: unha planta cos mobles e outra sen eles, ou un plano de iluminación onde só as luces están en cor. Unha substitución de clase en ventá cambia o modo en que unha [clase](topic:classes) se mostra **só nesa ventá**.

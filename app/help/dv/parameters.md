@@ -2,7 +2,7 @@
 title: ޕެރަމީޓަރތައް އަދި ހާސްތައް ބޭނުން ކުރޭ
 summary: ސައިޒްތަކަށް ނަން ދޭ، width / 2 ފަދަ އެކްސްޕްރެޝަންތަކުން ހަދާ، އަދި ޑްރައިވްކުރެވޭ ސައިޒެއްގެ މައްޗަށް ނަންބަރު ޓައިޕްކޮށް ޑްރައިވް ކުރާ ކަންތައް ބަދަލުކުރޭ.
 keywords: parameters, par, parameters manager, equations, expressions, variables, two-way, design intent, user parameter, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## ހުރިހާ ސައިޒަކަށް އެއް ޓޭބަލް

@@ -2,7 +2,7 @@
 title: Amaphoyinti wezinhlelo ze-BIM
 summary: Thumela amaphoyinti, namaphoyinti okufakwa kwamabhulokhi anencazelo, ku-CSV noma ifayela le-TXT okungeniswa yizinhlelo ze-BIM nezinhlelo zokuhlola.
 keywords: exportpoints, export points, points, csv, txt, pnezd, penzd, xyz, survey points, coordinates, bim, setting out, point file, northing, easting, elevation, thumela amaphoyinti, amaphoyinti okuhlola, izixhumanisi, ifayela lephoyinti, northing, easting, ukuphakama
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Okuzokwenza

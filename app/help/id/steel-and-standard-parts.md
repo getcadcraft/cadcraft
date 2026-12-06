@@ -2,7 +2,7 @@
 title: Pasang profil baja dan suku cadang standar
 summary: Gambar profil baja, elevasi, dan batang 3D dari tabel profil yang dipublikasikan, pasang baut, mur, ring, pin, bantalan, pasak, dan roda gigi dari standarnya, lalu daftarkan dalam daftar part.
 keywords: baja, profil, bentuk, W, flensa lebar, balok-I, kanal, siku, hss, tabung, pipa, ipe, hea, heb, upn, balok, kolom, batang, elevasi, aisc, en 10365, baut, sekrup, mur, ring, pin, pasak, bantalan, kunci, alur pasak, roda gigi, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, suku cadang standar, daftar part, daftar material, BOM, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Tab {{ui:Standar}} di pustaka memiliki dua jenis barang, dibuat langsung di sini dari tabel yang dipublikasikan (tidak ada yang diunduh):

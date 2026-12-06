@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "duct.name": "Tramo de conduto",
   "table.name": "Cuadro de condutos",
   "table.title": "Cuadro de condutos",

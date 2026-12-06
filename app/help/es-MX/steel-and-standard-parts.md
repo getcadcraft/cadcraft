@@ -2,7 +2,7 @@
 title: Colocar secciones de acero y piezas normalizadas
 summary: Dibuje secciones de acero, elevaciones y miembros 3D a partir de las tablas de secciones publicadas, coloque tornillos, tuercas, arandelas, pasadores, rodamientos, chavetas y engranes según sus normas, y enumérelos en una lista de piezas.
 keywords: acero, sección, perfil, forma, perfil W, ala ancha, viga en I, canal, ángulo, HSS, tubo, tubería, IPE, HEA, HEB, UPN, viga, columna, miembro, elevación, aisc, en 10365, perno, tornillo, tuerca, arandela, pasador, espiga, rodamiento, chaveta, chavetero, engrane, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, piezas normalizadas, lista de piezas, lista de materiales, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 La pestaña {{ui:Estándar}} de la biblioteca tiene dos tipos de elementos, creados aquí mismo a partir de tablas publicadas (no se descarga nada):

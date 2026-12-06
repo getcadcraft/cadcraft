@@ -2,7 +2,7 @@
 title: Tubazioni: portata e pressione in un'alimentazione idrica
 summary: PIPENET segue le tubazioni di alimentazione disegnate a partire dalla sorgente, somma le unità di apparecchio indicate a ogni estremità libera e trova la portata, la velocità e la perdita di pressione verso ciascun apparecchio.
 keywords: alimentazione, acqua, unità di apparecchio, richiesta, portata, velocità, perdita di pressione, hazen-williams, PIPENET, PNET, prevalenza statica, calda, fredda
-from: ece38a8e
+from: e36ed438
 ---
 
 Digitare {{cmd:PIPENET}} (`PNET`) e fare clic sull'estremità di una tratta dove arriva l'alimentazione.

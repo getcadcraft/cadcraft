@@ -2,7 +2,7 @@
 title: Gescannte Zeichnungen und das Nachzeichnen
 summary: Ein gescanntes Blatt einfügen, skalieren und gerade richten, bereinigen, Teile davon löschen, an seinen Linien einrasten und es in Linien und Bögen nachzeichnen.
 keywords: scan, gescannte Zeichnung, Raster, tiff, jpeg, png, Maßstab, ausrichten, geradestellen, Flecken, Schwellenwert, schwarzweiß, zuschneiden, löschen, nachzeichnen, vektorisieren, einrasten, Bögen, Schraffur, Papierzeichnungen, alte Zeichnungen, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Vom Papierblatt zu Zeichnungsobjekten

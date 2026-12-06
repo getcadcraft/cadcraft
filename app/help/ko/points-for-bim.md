@@ -2,7 +2,7 @@
 title: BIM 프로그램용 점
 summary: 점과 설명이 있는 블록의 삽입점을 BIM 및 측량 프로그램이 가져올 수 있는 CSV 또는 TXT 파일로 내보냅니다.
 keywords: exportpoints, 점 내보내기, 점, csv, txt, pnezd, penzd, xyz, 측량 점, 좌표, bim, 시공 기준, 점 파일, northing, easting, 표고
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## 만들 것

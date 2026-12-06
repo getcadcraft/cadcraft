@@ -2,7 +2,7 @@
 title: "Standardpolitikker: angiv hvad en ny tegning starter med"
 summary: "Angiv én gang, hvilke enheder, længdeformat, præcision, teksthøjde og arkpapir en ny tegning starter med, til metrisk og til imperialt arbejde, og del politikkerne på kontoret som en lille fil."
 keywords: standard, standarder, standardpolitikker, politik, kontorstandard, kontorstandarder, skabelon, ny tegning, enheder, insunits, længdeformat, arkitekt, præcision, luprec, teksthøjde, arkpapir, a1, del, eksporter, importer, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Hvad du gør

@@ -2,7 +2,7 @@
 title: Tegn som-udførte linjer over en punktsky
 summary: Tilknyt en laserscanning (LAS, LAZ, E57, PLY, PCD, PTX, PTS eller XYZ) under tegningen, skær et plansnit igennem den, og tegn vægge, døre og søjler med objektfang på dens punkter.
 keywords: punktsky, pointcloudattach, pcattach, pointcloud, pc, laserscanning, scanning, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, som-udført, som udført, opmåling, udsnit, plansnit, knudepunkt, fang, tegn over, eksisterende forhold
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Hvad du laver

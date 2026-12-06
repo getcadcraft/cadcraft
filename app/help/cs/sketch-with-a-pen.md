@@ -2,7 +2,7 @@
 title: Kreslení perem a získání přesné geometrie
 summary: Kreslete volnou rukou perem, myší nebo prstem a každý tah se při zvednutí pera změní v čistou úsečku, kružnici, oblouk, obdélník nebo mnohočáru, přichycenou k tomu, co je už nakresleno, s velikostí připravenou k přepsání.
 keywords: skica, pero, stylus, volná ruka, prst, vyčistit, přesný, přichytit, SKETCHLIVE, SKETCHFIX, velikost, přepsat, tlak, tloušťka čáry, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Spusťte {{cmd:SKETCHLIVE}} (nebo zvolte **Kreslení › Více › Kreslit perem**) a nakreslete tah stisknutím a tažením. Když pero zvednete, CadCraft přečte, co jste měli na mysli, a vloží to do výkresu:

@@ -2,7 +2,7 @@
 title: BIM ပရိုဂရမ်များအတွက် အမှတ်များ
 summary: အမှတ်များနှင့် description ပါသော block များ၏ insertion point များကို BIM နှင့် survey ပရိုဂရမ်များ သွင်းနိုင်သော CSV သို့မဟုတ် TXT ဖိုင်သို့ export လုပ်ရန်။
 keywords: exportpoints, export points, points, csv, txt, pnezd, penzd, xyz, survey points, coordinates, bim, setting out, point file, northing, easting, elevation
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## ဘာကို ဖန်တီးမလဲ

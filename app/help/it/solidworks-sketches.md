@@ -2,7 +2,7 @@
 title: Spostare gli schizzi da e verso altri modellatori di parti
 summary: Scrivere una macro che ricostruisce il disegno come un unico schizzo vincolato in un modellatore di parti, e aprire uno schizzo esportato da uno di questi.
 keywords: schizzo, macro, swb, vba, esportazione, modellatore di parti, variabili globali, equazioni, relazioni, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

@@ -2,7 +2,7 @@
 title: Saját SHX-betűtípusokkal való szövegrajzolás
 summary: Adjon meg a CadCraftnak egy SHX-betűtípus-mappát (vagy válassza ki a fájlokat), és a nevükkel hivatkozó szövegstílusok a betűtípusokkal rajzolódnak ki a képernyőn, nyomtatásban és PDF-ben, a stílus magasságával, szélességi tényezőjével és dőlésszögével.
 keywords: shx, betűtípus, betűtípusok, alakzatos betűtípus, big font, bigfont, unifont, örökölt, perzsa, farszi, arab, szövegstílus, hiányzó betűtípus, helyettesített betűtípus, SHXFONTS, mappa, fordított, vizuális sorrend, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Más programokkal készült rajzok gyakran **SHX-betűtípusokat** neveznek meg a szövegstílusaikban, a DWG pedig nem tartalmazza azokat. A betűtípus nélkül a CadCraft a szöveget a saját betűképével rajzolja ki, ez hétköznapi latin szövegnél rendben van, de olyan régi betűtípusoknál nem, amelyek egyszerű karakterkódokat más betűformákra képeznek le, például régi perzsa feliratozásnál.

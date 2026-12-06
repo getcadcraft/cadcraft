@@ -2,7 +2,7 @@
 title: Dir amb paraules què ha canviat entre dues versions
 summary: Comparar dues versions d'un dibuix a l'Historial i obtenir una llista senzilla: on és al full, quina mida té, què s'ha afegit, eliminat o canviat, i les paraules que han canviat.
 keywords: canvis, compara, revisions, historial, què ha canviat, llista en paraules, versió, diferència, text canviat
-from: 96171a90
+from: be928819
 ---
 
 Obriu {{ui:Historial}}, trieu una versió i escolliu {{ui:Compara}}. Al costat de les marques del dibuix hi ha un botó, {{ui:Llista en paraules}}.

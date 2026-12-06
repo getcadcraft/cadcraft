@@ -2,7 +2,7 @@
 title: Snap em pontos de objetos
 summary: Use snaps de objeto, Orto e a grade para escolher com precisão extremidades, pontos médios, centros e interseções com o mouse.
 keywords: snap de objeto, osnap, extremidade, ponto médio, centro, interseção, perpendicular, quadrante, mais próximo, nó, inserção, orto, grade, f3, f8, f7, rastreamento polar, polar, polarang, rastreamento de snap de objeto, otrack, rastreamento, f10, f11
-from: 0f7319f0
+from: 165d035a
 ---
 
 ## O que você vai fazer

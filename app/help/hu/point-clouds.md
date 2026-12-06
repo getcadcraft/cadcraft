@@ -2,7 +2,7 @@
 title: Kivitelezett vonalak felrajzolása pontfelhőn
 summary: Csatoljon lézerszkennelést (LAS, LAZ, E57, PLY, PCD, PTX, PTS vagy XYZ) a rajz alá, vágjon át rajta alaprajzi szeletet, és rajzoljon falakat, ajtókat és oszlopokat a pontjaira illesztve.
 keywords: pontfelhő, pointcloudattach, pcattach, pointcloud, pc, lézerszkennelés, szkennelés, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, kivitelezett állapot, kivitelezett, felmérés, szelet, alaprajzi metszet, csomópont, fogás, felrajzolás, meglévő állapot
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Mit fog létrehozni

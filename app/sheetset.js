@@ -29,6 +29,8 @@
  *   moveSheet(set, id, { subset, at }) · updateSheet(set, id, patch) · addSubset(set, name, { parent }) ·
  *   renameSubset(set, id, name) · removeSubset(set, id) (its sheets move up) · renumber(set, ids, { prefix, start, step,
  *   digits }) · setProperties(set, props)
+ *   Several sheets (MW.72): commonProps(set, ids) · setProps(set, ids, changes) → { set, changed } · renumberSheets(set, ids, opts) →
+ *   { set, clash } · moveSheets(set, ids, subset) · removeSheets(set, ids)
  *   Numbering from fields (0.5 WL.10): set.numbering = { rule: '{DISCIPLINE}-{LEVEL}{SEQ:2}', start: 1, auto: true }.
  *   numberByRule(set, numbering?) → a new set, every sheet numbered by the rule: {FIELD} from the sheet's own properties,
  *   then the set's, then SUBSET (the subset the sheet is in); {SEQ} / {SEQ:n} counts up from `start` among the sheets whose
@@ -307,6 +309,106 @@ export function numberByRule(set, numbering = set.numbering) {
   }
   return n;
 }
+// ---------------------------------------------------------------------------- several sheets at once (MW.72)
+
+/** The fields a multi edit offers first (besides the title and description); a sheet keeps them among its own fields. */
+export const MULTI_FIELDS = ['REVISION', 'DATE', 'DRAWNBY', 'CHECKEDBY'];
+const MULTI_REFUSED = ['number', 'file', 'layout', 'id'];
+const pickIds = (set, ids) => { const want = new Set(ids || []); return allSheets(set).filter((x) => want.has(x.sheet.id)).map((x) => x.sheet); };
+
+/**
+ * What the listed sheets share: { count, fields: { title, description, REVISION, …, your own: { value, varies } } }. A field
+ * that reads the same on every sheet has that value; one that differs (or is missing on some) is `varies: true` with value ''.
+ */
+export function commonProps(set, ids) {
+  const list = pickIds(set, ids);
+  const fields = {};
+  const keys = ['title', 'description', ...MULTI_FIELDS];
+  for (const s of list) for (const k of Object.keys(s.properties || {})) if (!keys.includes(k)) keys.push(k);
+  for (const k of keys) {
+    const vals = list.map((s) => (k === 'title' || k === 'description' ? s[k] || '' : s.properties && k in s.properties ? s.properties[k] : null));
+    const first = vals[0];
+    const same = vals.every((v) => v === first);
+    fields[k] = same ? { value: first ?? '', varies: false } : { value: '', varies: true };
+  }
+  return { count: list.length, fields };
+}
+
+/**
+ * Write ONLY the keys in `changes` to every listed sheet: 'title', 'description', or a field's name (a value of null removes
+ * a field). number, file and layout are refused (one sheet at a time). → { set, changed } — changed = sheets that now differ.
+ */
+export function setProps(set, ids, changes) {
+  for (const k of Object.keys(changes || {})) if (MULTI_REFUSED.includes(k)) fail('sheetset.err.multikey', { key: k });
+  const n = clone(set);
+  let changed = 0;
+  const want = new Set(ids || []);
+  for (const { sheet } of allSheets(n)) {
+    if (!want.has(sheet.id)) continue;
+    const before = JSON.stringify(sheet);
+    sheet.properties = sheet.properties || {};
+    for (const [k, v] of Object.entries(changes)) {
+      if (k === 'title') sheet.title = str(v);
+      else if (k === 'description') sheet.description = str(v, LIMITS.text, true);
+      else {
+        const key = String(k).toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+        if (!PROP_KEY.test(key)) fail('sheetset.err.fieldname', { key: k });
+        if (v === null) delete sheet.properties[key];
+        else if (key in sheet.properties || Object.keys(sheet.properties).length < LIMITS.props) sheet.properties[key] = str(v, LIMITS.text);
+        else fail('sheetset.err.toomany', { sheet: sheetLabel(sheet) });
+      }
+    }
+    if (JSON.stringify(sheet) !== before) changed++;
+  }
+  return { set: n, changed };
+}
+
+/**
+ * Number the listed sheets in tree order: prefix + start, start + step … (zero-padded to `digits`). A number another sheet
+ * (not in the list) already has refuses the lot: → { set (unchanged), clash: { sheet, number } }; else { set, clash: null }.
+ */
+export function renumberSheets(set, ids, { prefix = '', start = 1, step = 1, digits = 0 } = {}) {
+  const want = new Set(ids || []);
+  const stepN = Number.isFinite(+step) && +step ? +step : 1;
+  let k = Number.isFinite(+start) ? +start : 1;
+  const plan = new Map();
+  for (const { sheet } of allSheets(set)) {
+    if (!want.has(sheet.id)) continue;
+    plan.set(sheet.id, str(prefix + String(k).padStart(Math.max(0, digits | 0), '0')));
+    k += stepN;
+  }
+  const taken = new Map(allSheets(set).filter((x) => !want.has(x.sheet.id) && x.sheet.number).map((x) => [x.sheet.number, x.sheet]));
+  for (const { sheet } of allSheets(set)) {
+    const num = plan.get(sheet.id);
+    if (num !== undefined && taken.has(num)) return { set, clash: { sheet: taken.get(num), number: num } };
+  }
+  const n = clone(set);
+  for (const { sheet } of allSheets(n)) if (plan.has(sheet.id)) sheet.number = plan.get(sheet.id);
+  return { set: n, clash: null };
+}
+
+/** The listed sheets into a subset (null = the set's own list), at its end, in tree order. */
+export function moveSheets(set, ids, subsetId = null) {
+  const n = clone(set);
+  const want = new Set(ids || []);
+  const moving = pickIds(n, ids);
+  if (!moving.length || (subsetId && !findSubset(n, subsetId))) return n;
+  const drop = (sheets) => { for (let i = sheets.length - 1; i >= 0; i--) if (want.has(sheets[i].id)) sheets.splice(i, 1); };
+  const walk = (sheets, subsets) => { drop(sheets); for (const g of subsets) walk(g.sheets, g.subsets); };
+  walk(n.sheets, n.subsets);
+  (subsetId ? findSubset(n, subsetId).sheets : n.sheets).push(...moving);
+  return n;
+}
+
+/** The listed sheets out of the set (their drawings are not touched). */
+export function removeSheets(set, ids) {
+  const n = clone(set);
+  const want = new Set(ids || []);
+  const walk = (sheets, subsets) => { for (let i = sheets.length - 1; i >= 0; i--) if (want.has(sheets[i].id)) sheets.splice(i, 1); for (const g of subsets) walk(g.sheets, g.subsets); };
+  walk(n.sheets, n.subsets);
+  return n;
+}
+
 export function setProperties(set, p) { const n = clone(set); n.properties = props(p, [], 'set'); return n; }
 
 // ---------------------------------------------------------------------------- fields (Z.3)
@@ -322,6 +424,10 @@ const ALIASES = {
   PROJECTNUMBER: ['PROJECT_NO', 'PROJECTNO', 'PROJECT_NUMBER', 'JOB_NO', 'JOBNO'],
   SHEETCOUNT: ['SHEETS', 'SHEET_COUNT', 'TOTAL_SHEETS'],
   SHEETINDEX: ['SHEET_OF', 'SHEET_INDEX'],
+  REVISION: ['REV', 'REVISION_NO'],   // MW.72: the sheet's own standard fields, set in one go for several sheets
+  DATE: ['ISSUE_DATE', 'ISSUEDATE'],
+  DRAWNBY: ['DRAWN_BY', 'DRAWN'],
+  CHECKEDBY: ['CHECKED_BY', 'CHECKED'],
 };
 const ALIAS_OF = new Map(Object.entries(ALIASES).flatMap(([f, list]) => [[f, f], ...list.map((a) => [a, f])]));
 /** The field an attribute tag stands for ('SHEET_NO' → 'SHEETNUMBER'); a set or sheet property name stands for itself. */

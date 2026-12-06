@@ -38,7 +38,7 @@ Names start with a letter or `_` and hold letters, digits and `_`. Function name
 | `if(a > b, x, y)` | a choice |
 | `pi` | 3.14159… |
 
-Numbers may carry a unit: `25mm`, `1in`, `2'`, `90deg`. Lengths with a unit are turned into millimetres, so use units only in drawings measured in millimetres; elsewhere type plain numbers.
+Numbers may carry a unit: `25mm`, `1in`, `2'`, `90deg`. Lengths with a unit are turned into millimeters, so use units only in drawings measured in millimeters; elsewhere type plain numbers.
 
 ## At the command line
 

@@ -2,7 +2,7 @@
 title: 為圖形加上限制條件
 summary: 以幾何與標註限制條件讓線條保持水平、端點相接、尺寸固定，並在你修改尺寸時讓圖形跟著調整。
 keywords: 限制條件, 限制, 參數化, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, 自由度, 完全限制
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## 你會做出什麼

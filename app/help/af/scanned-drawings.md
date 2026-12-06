@@ -2,7 +2,7 @@
 title: Geskandeerde tekeninge en naspoor
 summary: Bring 'n geskandeerde blad in, skaal en reghoekig maak dit, maak dit skoon, vee dele daarvan uit, vang op sy lyne en spoor dit na lyne en boë.
 keywords: skandeer, geskandeerde tekening, raster, tiff, jpeg, png, skaal, belyn, reghoekig maak, vlekke, drempel, swart en wit, sny, uitvee, naspoor, vektoriseer, vang, boë, arsering, papiertekeninge, ou tekeninge, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Van 'n papierblad na tekenvoorwerpe

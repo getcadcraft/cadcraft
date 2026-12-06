@@ -2,7 +2,7 @@
 title: Zeichnung mit Klassen ordnen
 summary: Klassen sortieren Objekte auf eine zweite Art, über Layer hinweg (Lighting-Fixtures-Spot): Sie können sie ein- und ausblenden, ihnen Farbe, Linientyp, Linienstärke, Füllung und Textstil geben, die Objekte „nach Klasse“ übernehmen können, und die Klasse festlegen, in die neue Objekte kommen.
 keywords: Klasse, Klassen, CLASSES, CLS, CLASS, nach Klasse, ByClass, aktive Klasse, bei Erstellung verwenden, None, Entwurfslayer, Layer-Maßstab, Höhe, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Layer sagen, *wo* ein Objekt in der Zeichnung liegt; Klassen sagen, *was* es ist. Eine Wand auf dem Layer `Level 1` kann in der Klasse `Walls-Exterior` liegen, ein Spotlicht auf dem Layer `Ceiling` in der Klasse `Lighting-Fixtures-Spot`. Sie können alle Leuchten auf allen Layern gleichzeitig ausblenden oder alle Außenwände stärker plotten, ohne etwas zwischen Layern zu verschieben.

@@ -2,7 +2,7 @@
 title: Eksport model 3D sebagai USD
 summary: Tulis pepejal tab 3D sebagai USD untuk program pemaparan dan perisian 3D lain.
 keywords: usd, usda, usdc, usdz, openusd, eksport, 3d, pepejal, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Pepejal tab 3D boleh ditulis sebagai USD.

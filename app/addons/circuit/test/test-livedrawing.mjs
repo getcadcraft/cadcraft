@@ -103,7 +103,7 @@ section('2. a switch changed mid-run: the same numbers, and the closed-form RC a
   ok(sd.changes().length === 0, 'put back to what the drawing holds: no change left to keep');
 }
 
-section('3. wires coloured by net, the current of each drawn segment, the state of the lamp and the LED');
+section('3. wires colored by net, the current of each drawn segment, the state of the lamp and the LED');
 {
   const { s, sw } = lamps(), d = docOf(s), before = hashDoc(d);
   const sd = LD.createLiveDrawing(srcOf(d), { dt: 1e-5 });
@@ -113,7 +113,7 @@ section('3. wires coloured by net, the current of each drawn segment, the state 
   let fr = sd.frame();
   const ledEnt = sd.model.parts.find((q) => q.type === 'LED').id, lampEnt = sd.model.parts.find((q) => q.type === 'LAMP').id;
   ok(fr.ind.get(ledEnt)?.on === false && fr.ind.get(lampEnt)?.on === false, 'switch open: the LED and the lamp are dark');
-  ok(fr.wires.size === sd.model.wires.length && [...fr.wires.values()].every((w) => /^#[0-9a-f]{6}$/.test(w.color)), 'every drawn wire has a colour (' + fr.wires.size + ' wires)');
+  ok(fr.wires.size === sd.model.wires.length && [...fr.wires.values()].every((w) => /^#[0-9a-f]{6}$/.test(w.color)), 'every drawn wire has a color (' + fr.wires.size + ' wires)');
   sd.toggle(swC.id, 'closed');
   for (let i = 0; i < 200; i++) sd.sim.step();
   fr = sd.frame();
@@ -123,8 +123,8 @@ section('3. wires coloured by net, the current of each drawn segment, the state 
   // a wire on the out net has that net's colour and voltage; a wire on the supply is another colour
   const byNode = new Map();
   for (const w of fr.wires.values()) { if (!byNode.has(w.node)) byNode.set(w.node, new Set()); byNode.get(w.node).add(w.color); }
-  ok([...byNode.values()].every((c) => c.size === 1), 'all drawn wires of one net share one colour (' + byNode.size + ' nets)');
-  ok(byNode.size >= 3, 'different nets get different colours or at least are told apart as nets');
+  ok([...byNode.values()].every((c) => c.size === 1), 'all drawn wires of one net share one color (' + byNode.size + ' nets)');
+  ok(byNode.size >= 3, 'different nets get different colors or at least are told apart as nets');
   const wOut = [...fr.wires.values()].find((w) => w.node === outNode);
   ok(wOut && Math.abs(wOut.volts - vOut) < 1e-12, 'a wire on "out" reports the voltage of "out"');
   // currents: the supply current runs through the switch; the drawn segment next to the switch carries it

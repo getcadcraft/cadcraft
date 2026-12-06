@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kabler",
   "fiber.inv.csv.homes": "Boliger",
   "fiber.inv.done.example": "Eksempelnettverket er lastet inn.",
+  "fiber.inv.example.name": "Eksempelby",
+  "fiber.inv.example.co": "Sentralkontor",
+  "fiber.inv.example.hub": "Nordre knutepunkt",
+  "fiber.inv.example.cabinet": "Skap {n}",
+  "fiber.inv.example.closure": "Skjøtehylse {n}",
+  "fiber.inv.example.backbone": "Stamnett",
+  "fiber.inv.example.feeder": "Tilførsel {n}",
+  "fiber.inv.example.distribution": "Distribusjon {n}",
+  "fiber.inv.example.house": "Hus {n}",
   "fiber.inv.done.geojson.save": "Nettverket er lagret som GeoJSON.",
   "fiber.inv.done.geojson.open": "Leste {nodes} noder og {cables} kabler fra GeoJSON.",
   "fiber.inv.done.background": "Viser GeoJSON-filen bak nettverket.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON-klasse N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON-klasse N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON-klasse E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON-klasse E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON-klasse E2",
+  "fiber.say.panel.example_network": "Eksempelnettverk",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, fiber 1",
+  "fiber.say.panel.pon_branch": "PON-gren"
 }

@@ -2,7 +2,7 @@
 title: Isticmaal halbeegyo iyo isla-siminno
 summary: Magacyo u bixi cabbirrada, ku wadi tibaaxyo sida width / 2, oo qor tiro cabbir la wadayo si aad u beddesho waxa wadaya.
 keywords: halbeegyo, par, maareeyaha halbeegyada, isla-siminno, tibaaxyo, doorsoomayaal, labo-jihayn, ujeedada naqshadda, halbeeg isticmaale, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Hal miis oo dhan cabbirrada

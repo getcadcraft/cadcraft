@@ -2,7 +2,7 @@
 title: Opisz słowami, co zmieniło się między dwiema wersjami
 summary: Porównaj dwie wersje rysunku w Historii i otrzymaj zwykłą listę: gdzie na arkuszu, jak duże, co dodano, usunięto lub zmieniono oraz które słowa się zmieniły.
 keywords: zmiany, porównaj, rewizje, historia, co się zmieniło, lista słowami, wersja, różnica, zmieniony tekst
-from: 96171a90
+from: be928819
 ---
 
 Otwórz {{ui:History}}, wybierz wersję i wybierz {{ui:Compare}}. Obok znaczników na rysunku jest przycisk {{ui:List in words}}.

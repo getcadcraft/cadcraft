@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "კაბელები",
   "fiber.inv.csv.homes": "სახლები",
   "fiber.inv.done.example": "მაგალითი ქსელი ჩაიტვირთა.",
+  "fiber.inv.example.name": "მაგალითის ქალაქი",
+  "fiber.inv.example.co": "ცენტრალური ოფისი",
+  "fiber.inv.example.hub": "ჩრდილოეთის ჰაბი",
+  "fiber.inv.example.cabinet": "კარადა {n}",
+  "fiber.inv.example.closure": "მუფტა {n}",
+  "fiber.inv.example.backbone": "მაგისტრალი",
+  "fiber.inv.example.feeder": "ფიდერი {n}",
+  "fiber.inv.example.distribution": "განაწილება {n}",
+  "fiber.inv.example.house": "სახლი {n}",
   "fiber.inv.done.geojson.save": "ქსელი შენახულია როგორც GeoJSON.",
   "fiber.inv.done.geojson.open": "GeoJSON-იდან წაკითხულია {nodes} კვანძი და {cables} კაბელი.",
   "fiber.inv.done.background": "ქსელის უკან ნაჩვენებია ეს GeoJSON.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON კლასი N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON კლასი N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON კლასი E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON კლასი E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON კლასი E2",
+  "fiber.say.panel.example_network": "მაგალითის ქსელი",
+  "fiber.say.panel.drop_7_fiber_1": "აბონენტური ხაზი 7, ბოჭკო 1",
+  "fiber.say.panel.pon_branch": "PON ტოტი"
 }

@@ -2,7 +2,7 @@
 title: Greitoji nuoroda: 40 kasdienių komandų
 summary: Vienas puslapis su 40 dažniausiai naudojamų komandų, jų trumpaisiais pavadinimais ir klavišais, kurie padeda sutaupyti laiko. Atsisiųskite jį kaip PDF spausdinimui.
 keywords: greitoji nuoroda, trumpa santrauka, komandos, pseudonimai, trumpieji pavadinimai, pradedantysis, erase, trim, spausdinti, pdf, spartieji klavišai
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Įveskite trumpąjį pavadinimą (pseudonimą) ir paspauskite Enter arba spustelėkite įrankį. Esc atšaukia. Enter tuščioje eilutėje pakartoja paskutinę komandą.

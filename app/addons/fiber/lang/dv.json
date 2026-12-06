@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "ކޭބަލްތައް",
   "fiber.inv.csv.homes": "ގެތައް",
   "fiber.inv.done.example": "މިސާލް ނެޓްވޯކް ލޯޑުކުރެވިއްޖެ.",
+  "fiber.inv.example.name": "މިސާލު ޓައުން",
+  "fiber.inv.example.co": "ސެންޓްރަލް އޮފީސް",
+  "fiber.inv.example.hub": "އުތުރު ހަބް",
+  "fiber.inv.example.cabinet": "ކެބިނެޓް {n}",
+  "fiber.inv.example.closure": "ކްލޯޒަރ {n}",
+  "fiber.inv.example.backbone": "ބެކްބޯން",
+  "fiber.inv.example.feeder": "ފީޑަރ {n}",
+  "fiber.inv.example.distribution": "ޑިސްޓްރިބިއުޝަން {n}",
+  "fiber.inv.example.house": "ގެ {n}",
   "fiber.inv.done.geojson.save": "ނެޓްވޯކް GeoJSON ގެ ގޮތުގައި ރައްކާކުރެވިއްޖެ.",
   "fiber.inv.done.geojson.open": "GeoJSON އިން ނޯޑް {nodes} އަދި ކޭބަލް {cables} ކިޔެވިއްޖެ.",
   "fiber.inv.done.background": "ނެޓްވޯކުގެ ފަހަތުގައި އެ GeoJSON ދައްކަމުން.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON ކްލާސް N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON ކްލާސް N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON ކްލާސް E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON ކްލާސް E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON ކްލާސް E2",
+  "fiber.say.panel.example_network": "މިސާލު ނެޓްވޯކް",
+  "fiber.say.panel.drop_7_fiber_1": "ޑްރޮޕް 7، ފައިބަރު 1",
+  "fiber.say.panel.pon_branch": "PON ބްރާންޗް"
 }

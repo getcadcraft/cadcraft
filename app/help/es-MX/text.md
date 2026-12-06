@@ -2,7 +2,7 @@
 title: Añadir texto y etiquetas
 summary: Coloque etiquetas de espacios con texto de una línea, escriba notas con ajuste de línea usando texto de párrafo escrito directamente en el dibujo y edite el texto después.
 keywords: text, dtext, mtext, mleader, multileader, leader, revcloud, nube de revisión, cloud, buscar, reemplazar, buscar y reemplazar, párrafo, ajuste, interlineado, etiqueta, nota, anotación, altura, justificar, textmask, máscara de fondo, máscara, wipeout, rotación, editar texto, ddedit, textedit, fuente
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Lo que creará

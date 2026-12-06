@@ -2,7 +2,7 @@
 title: Společná práce na jednom výkresu s Live TeamWork
 summary: Co se mění v CadCraft, když jste v relaci Live TeamWork z CadCraft Studio: kurzory a výběry ostatních, objekty, které někdo upravuje, zámky hostitele, vaše vlastní zpět a připojení z prohlížeče na stejné síti.
 keywords: live, live teamwork, studio live, společně, spolupráce, společná úprava, relace, sdílet živě, připojit, kurzor, podržení, úprava, zámek, livelock, liveunlock, livehold, podržet vrstvu, podržet oblast, visací zámek, zpět, hostitel, asistent, stejný soubor, mnoho lidí, pomalé, limit, kdo změnil, poslední úpravy, záznam úprav
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Co se naučíte

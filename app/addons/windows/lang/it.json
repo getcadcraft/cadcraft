@@ -41,7 +41,7 @@
   "cmd.window.help": "Posiziona finestre e porte: scegliere l'angolo inferiore sinistro; le opzioni impostano dimensione, composizione, sistema di profili, colore e vetro.",
   "cmd.winlist.help": "L'elenco di officina: pezzi di profilo e barre da tagliare, vetro, ferramenta e guarnizioni, problemi.",
   "cmd.winbars.help": "Le barre da tagliare: quali pezzi e angoli su quale barra, e cosa resta di ciascuna.",
-  "ask.win.at": "Angolo inferiore sinistro della {kind} ({size}, composizione {layout}, {system}, {colour}) [Dimensione (S)/Layout (L)/Sistema (Y)/Colore (C)/Tipo (K)/Vetro (G)] (Invio per terminare):",
+  "ask.win.at": "Specificare l'angolo inferiore sinistro ({kind}, {size}, layout {layout}, {system}, {colour}) [Dimensione (S)/Layout/Sistema (Y)/Colore (C)/Tipo (K)/Vetro (G)] (Invio per terminare):",
   "ask.win.size": "Dimensione esterna del telaio, larghezza x altezza in {unit}:",
   "ask.win.layout": "Composizione: colonne unite da |, celle dall'alto unite da /, ciascuna F L R TL TR o T, ~altezza, @larghezza (TL|TR, F~600/TL@900|TR):",
   "ask.win.system": "Sistema di profili — {list}:",

@@ -2,7 +2,7 @@
 title: Skanerlangan chizmalar va vektorlashtirish
 summary: Skanerlangan varaqni kiriting, masshtablang va tekislang, tozalang, qismlarini oʻchiring, uning chiziqlariga ilashing va uni chiziq va yoylarga vektorlashtiring.
 keywords: skan, skanerlangan chizma, raster, tiff, jpeg, png, masshtab, tekislash, deskew, despeckle, threshold, qora-oq, kesish, oʻchirish, trace, vektorlashtirish, ilashish, yoylar, shtrixlash, qogʻoz chizmalar, eski chizmalar, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Qogʻoz varaqdan chizma obyektlarigacha

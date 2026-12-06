@@ -2,7 +2,7 @@
 title: İki versiya arasında nəyin dəyişdiyini sözlə deyin
 summary: Tarixçədə çertyojun iki versiyasını müqayisə edin və sadə siyahı alın: vərəqdə harada, nə qədər böyük, nə əlavə edildi, silindi və ya dəyişdi, və hansı sözlər dəyişdi.
 keywords: dəyişikliklər, müqayisə, düzəlişlər, tarixçə, nə dəyişdi, sözlərlə siyahı, versiya, fərq, mətn dəyişdi
-from: 96171a90
+from: be928819
 ---
 
 {{ui:Tarixçə}} açın, versiya seçin və {{ui:Müqayisə et}} seçin. İşarələrin yanında bir düymə var: {{ui:Sözlərlə siyahı}}.

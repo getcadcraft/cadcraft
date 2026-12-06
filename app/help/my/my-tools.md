@@ -2,7 +2,7 @@
 title: ကိုယ်ပိုင်ခလုတ်များ (My tools)
 summary: ကိုယ်ပိုင် macro များကို run သော toolbar ခလုတ်များ ထည့်ပါ၊ ၎င်းတို့အား shortcut key ပေးပါ၊ ဖိုင်အဖြစ် မျှဝေပါ၊ နှင့် CUIx customization ဖိုင်မှ ခလုတ်များ ယူပါ။
 keywords: my tools, ကိုယ်ပိုင်ခလုတ်များ, toolbar ခလုတ်များ, macro, macros, cui, cuix, စိတ်ကြိုက်ပြင်ရန်, menu, shortcut keys, ဖြတ်လမ်းကီးများ, diesel, ^c^c, ခလုတ်များ သွင်းရန်, ခလုတ်များ ထုတ်ရန်
-from: 36618802
+from: dad2ecc0
 ---
 
 ## သင် လေ့လာမည့်အရာ

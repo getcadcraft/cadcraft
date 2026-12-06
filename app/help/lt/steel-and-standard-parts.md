@@ -2,7 +2,7 @@
 title: Įdėkite plieno profilius ir standartines detales
 summary: Nubraižykite plieno profilius, kraštinius vaizdus ir 3D elementus pagal paskelbtas profilių lenteles, įdėkite varžtus, veržles, poveržles, kaiščius, guolius, raktus ir krumpliaračius pagal jų standartus bei išvardykite juos detalių sąraše.
 keywords: plienas, profilis, forma, W forma, plačiasparnis, dvitėjis, kanalas, kampinis, HSS, vamzdis, ipe, hea, heb, upn, sija, kolona, elementas, kraštinis vaizdas, aisc, en 10365, varžtas, sraigtas, veržlė, poveržlė, kaištis, įvorė, guolis, raktas, rakto griovelis, krumpliaratis, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, standartinės detalės, detalių sąrašas, specifikacija, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Bibliotekos skirtuke {{ui:Standartinis}} yra du tipų dalykai, sukurti čia pat pagal paskelbtas lenteles (nieko neatsisiunčiama):

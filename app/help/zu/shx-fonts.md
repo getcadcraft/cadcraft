@@ -2,7 +2,7 @@
 title: Dweba umbhalo ngamafonti akho e-SHX
 summary: Nika i-CadCraft ifolda yamafonti e-SHX (noma khetha amafayela) bese izitayela zombhalo ezibiza wona ziyadwetshwa ngawo, esikrinini nasekuphrintweni noma ku-PDF, nobude besitayela, isilinganiso sobubanzi nokuthambekela.
 keywords: shx, amafonti, ifonti, shape font, bigfont, unifont, legacy, persian, farsi, arabic, isitayela sombhalo, ifonti elingekho, ifonti elishintshiwe, ukuhleleka okubonakalayo, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Imidwebo evela ezinye izinhlelo ivame ukubiza **amafonti e-SHX** ezitayelweni zawo zombhalo, kodwa i-DWG ayiwagcini. Ngaphandle kwefonti, i-CadCraft idweba lowo mbhalo ngobuso bayo, okulungile umbhalo wesiLatini ojwayelekile kodwa hhayi amafonti endala akhombisa izinhlamvu ezibhalwe ngamakhodi wazo ngezinye izinhlamvu, njengezimpawu zasendulo zesiPheresiya.

@@ -2,7 +2,7 @@
 title: Hambisa amasikethi kuya nakusuka kwezinye izimodeli zezingxenye
 summary: Bhala imacro eyakha kabusha umdwebo wakho njengesikethi esinemibandela esisodwa kumodeli yengxenye, bese uvula isikethi esikhishwe kwesinye.
 keywords: isikethi, macro, swb, vba, export, imodeli yengxenye, okuguquguqukayo komhlaba wonke, izibalo, ubudlelwano, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

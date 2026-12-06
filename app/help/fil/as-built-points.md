@@ -2,7 +2,7 @@
 title: Suriin ang as-built points
 summary: Basahin ang mga punto na sinukat ng survey crew at ihambing ang mga ito sa mga punto at block ng drawing: nasa loob o labas ng tolerance, hindi sinukat, o sobra — minarkahan sa drawing at isinulat bilang CSV report.
 keywords: as built, as-built, asbuilt, survey, total station, setting out, stake out, point file, csv, txt, pnezd, penzd, xyz, tolerance, deviation, check, compare, exportpoints, layout points
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) ang kabilang kalahati ng {{cmd:EXPORTPOINTS}}: ie-export mo ang mga punto ng drawing para sa field, itinatakda ng crew ang mga ito at sinusukat ang naitayo, at ihahambing ng ASBUILT ang file nila sa drawing.

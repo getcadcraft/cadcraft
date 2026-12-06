@@ -74,7 +74,7 @@ export async function workerRunner(session) {
       if (!w) return;
       w.terminate();
       w = null;
-      for (const [id, r] of runs) { runs.delete(id); r({ ok: false, cancel: true, error: 'Function cancelled' }); }
+      for (const [id, r] of runs) { runs.delete(id); r({ ok: false, cancel: true, error: 'Function canceled' }); }
     },
   };
 }

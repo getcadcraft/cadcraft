@@ -2,7 +2,7 @@
 title: Dokumentet: marrja për redaktim, rishikimet dhe lëshimi
 summary: Mbaji nën kontroll vizatimet e një dosjeje projekti: merr një skedar për redaktim, që askush tjetër ta ndryshojë, regjistroje si rishikim të ri, dërgoje për shqyrtim dhe lëshoje me emrin e miratuesit; historiku, çfarë përdor çfarë, një listë materialesh dhe blloqet e titullit që tregojnë rishikimin.
 keywords: cilësimet e projektit, miratuesit, administratorët, shkronjat e rishikimit, ASME, vetëm për lexim, krahaso rishikimet, hap kopje, partcraft, bimcraft, documents, DOCUMENTS, DOCS, depo, menaxhimi i dokumenteve, pdm, merr për redaktim, regjistro, checkout, checkin, kyçje, rishikim, rev, shkronjë rishikimi, lëshim, lëshuar, miratoje, miratim, shqyrtim, vjetëroje, ku përdoret, bom, listë materialesh, bllok titulli, bllok rishikimi, dosje projekti
-from: ee938722
+from: 28c2471f
 ---
 
 ## Çfarë do të bëni

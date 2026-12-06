@@ -41,7 +41,7 @@
   "cmd.window.help": "Posicione janelas e portas: selecione o canto inferior esquerdo; as opções definem o tamanho, a configuração, o sistema de perfis, a cor e o vidro.",
   "cmd.winlist.help": "A lista da oficina: peças de perfil e barras a serrar, vidro, ferragens e guarnições, problemas.",
   "cmd.winbars.help": "As barras a serrar: quais peças e ângulos em cada barra, e o que sobra de cada uma.",
-  "ask.win.at": "Canto inferior esquerdo da {kind} ({size}, configuração {layout}, {system}, {colour}) [Tamanho (S)/Configuração (L)/sistema (Y)/Cor (C)/Tipo (K)/Vidro (G)] (Enter: concluir):",
+  "ask.win.at": "Canto inferior esquerdo de {kind} ({size}, layout {layout}, {system}, {colour}) [Tamanho (S)/Layout (L)/Sistema (Y)/Cor (C)/Tipo (K)/Vidro (G)] < Enter para concluir >:",
   "ask.win.size": "Tamanho externo do marco, largura x altura em {unit}:",
   "ask.win.layout": "Configuração: colunas unidas por |, células de cima para baixo unidas por /, cada uma F L R TL TR ou T, ~altura, @largura (TL|TR, F~600/TL@900|TR):",
   "ask.win.system": "Sistema de perfis — {list}:",

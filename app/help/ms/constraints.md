@@ -2,7 +2,7 @@
 title: Kekang lukisan
 summary: Kekalkan garisan mengufuk, hujung bersatu dan saiz tetap dengan kekangan geometri dan dimensi, dan biarkan lukisan mengikut apabila anda menukar saiz.
 keywords: kekangan, mengekang, parametrik, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, darjah kebebasan, dikekang sepenuhnya
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Apa yang akan anda hasilkan

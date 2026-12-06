@@ -972,6 +972,7 @@ function siteEdges(model, plan, name, opts = {}) {
   if (DXF_UNITS[plan.insUnits]) { units = DXF_UNITS[plan.insUnits][0]; k = DXF_UNITS[plan.insUnits][1]; }
   const segs = [], polys = [];
   const solidDefs = [], acisND = [];   // 0.7 D7.25: other programs' solids (case 'acis')
+  let acisTris = 0, acisLimited = null;   // MW.88: triangles of the curved faces drawn, and the first read the triangle limit stepped down
   let acdsMap = null;
   const MAX_SEGS = 2000000, MAX_TEXT_SEGS = 400000;
   let textSegs = 0;
@@ -1093,7 +1094,12 @@ function siteEdges(model, plan, name, opts = {}) {
             data = opts.acis.acisFromDxf(e.groups);
             if (!data && e.handle) { acdsMap ??= opts.acis.acisFromDxfDataStorage(plan.acds || []); data = acdsMap.get(e.handle.replace(/^0+(?=.)/, '')) || null; }
           }
-          const r = opts.acis.readAcis(data);
+          // MW.88: opts.acisCollect (an array) only gathers each solid's data (for the fineness dialog's estimate); opts.acisQuality
+          // = 'coarse' | 'normal' | 'fine' | {angle, sag, maxEdge} is how finely the curved faces are drawn (none = Normal)
+          if (opts.acisCollect) { if (data) opts.acisCollect.push(data); break; }
+          const r = opts.acis.readAcis(data, opts.acisQuality ? { quality: opts.acisQuality } : {});
+          acisTris += r.triangles || 0;
+          if (r.limited) acisLimited ??= r;
           for (const x of r.notDrawn) acisND.push(x);
           for (const b of r.bodies) solidDefs.push(acisGroup(model, b, (p) => { const a = T(m, p); return [a[0] * k, a[1] * k, (p[2] || 0) * k]; }, e.type));
           break;
@@ -1137,6 +1143,8 @@ function siteEdges(model, plan, name, opts = {}) {
     report.solids = solidDefs.length;
     report.solidsClosed = solidDefs.filter((d) => solidInfo(d).closed).length;
     report.acisNotDrawn = acisND;   // [{reason, what, n}] for cc-acis' notDrawnText
+    report.acisTriangles = acisTris;   // MW.88
+    report.acisLimited = acisLimited ? { asked: acisLimited.asked, used: acisLimited.used, limited: true } : null;
   }
   return { def, report, units };
 }

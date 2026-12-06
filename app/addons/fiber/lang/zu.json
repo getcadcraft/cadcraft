@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Amakhebula",
   "fiber.inv.csv.homes": "Izindlu",
   "fiber.inv.done.example": "Inethiwekhi yesibonelo ilayishiwe.",
+  "fiber.inv.example.name": "Idolobha lesibonelo",
+  "fiber.inv.example.co": "Ihhovisi elikhulu",
+  "fiber.inv.example.hub": "Isikhungo sasenyakatho",
+  "fiber.inv.example.cabinet": "Ikhabhinethi {n}",
+  "fiber.inv.example.closure": "Ivalo {n}",
+  "fiber.inv.example.backbone": "Umgogodla",
+  "fiber.inv.example.feeder": "Isiphakelo {n}",
+  "fiber.inv.example.distribution": "Ukusabalalisa {n}",
+  "fiber.inv.example.house": "Indlu {n}",
   "fiber.inv.done.geojson.save": "Inethiwekhi ilondoloze njenge-GeoJSON.",
   "fiber.inv.done.geojson.open": "Kufundwe izinodi ezingu-{nodes} namakhebula angu-{cables} ku-GeoJSON.",
   "fiber.inv.done.background": "Kubonisa lelo GeoJSON ngemuva kwenethiwekhi.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "I-XG-PON class N1",
   "fiber.inv.cls.xgpon-n2": "I-XG-PON class N2",
   "fiber.inv.cls.xgpon-e1": "I-XG-PON class E1",
-  "fiber.inv.cls.xgpon-e2": "I-XG-PON class E2"
+  "fiber.inv.cls.xgpon-e2": "I-XG-PON class E2",
+  "fiber.say.panel.example_network": "Inethiwekhi yesibonelo",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, ifayibha 1",
+  "fiber.say.panel.pon_branch": "Igatsha le-PON"
 }

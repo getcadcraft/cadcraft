@@ -2,7 +2,7 @@
 title: Apprendre à partir d'un dessin exemple
 summary: Ouvrir la maison exemple ou l'exemple de récolement de CadCraft et parcourir ses feuilles, son cartouche, ses cotes et ses calques.
 keywords: exemple, exemples, dessin exemple, apprendre, tutoriel, pas à pas, cartouche, feuilles, récolement, jeu d'architecture, ouvrir un exemple
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Ce que vous allez apprendre

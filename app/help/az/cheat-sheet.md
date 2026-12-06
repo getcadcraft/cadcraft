@@ -2,7 +2,7 @@
 title: Qısa məlumat vərəqi: gündəlik 40 əmr
 summary: Ən çox istifadə edəcəyiniz 40 əmr, onların qısa adları və vaxta qənaət edən düymələr bir səhifədə. Çap etmək üçün PDF kimi yükləyin.
 keywords: qısa məlumat vərəqi, sürətli istinad, əmrlər, ləqəblər, qısa adlar, başlanğıc, silmə, kəsmə, çap, pdf, qısayollar
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Qısa adı (ləqəbi) yazın və Enter basın, ya da alətə klikləyin. Esc ləğv edir. Boş sətirdə Enter son əmri təkrarlayır.

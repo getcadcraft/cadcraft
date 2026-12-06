@@ -2,7 +2,7 @@
 title: PDF-onderleggers en PDF-import
 summary: Zet een PDF-pagina onder uw tekening om te traceren en af te drukken, of maak de lijnen en tekst van de pagina tot tekenobjecten.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, onderlegger, traceren, pdf importeren, scan, plattegrond, vervagen, begrenzen, lagen, snap, pdf openen
-from: aa301d0f
+from: d7648609
 ---
 
 ## Twee manieren om een PDF-pagina binnen te halen

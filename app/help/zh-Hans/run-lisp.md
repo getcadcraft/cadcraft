@@ -2,7 +2,7 @@
 title: 运行 LISP 程序
 summary: CadCraft 的 LISP 能运行什么（函数、提示、命令、对象、对话框、vla 对象），如何在命令行中输入 LISP，以及目前尚未提供的内容。
 keywords: lisp, 程序, lsp, dcl, 对话框, 命令, defun, entget, ssget, vla, vlax, vl, getpoint, 错误, 兼容性, 能运行什么
-from: 336e83bb
+from: 5b604f8f
 ---
 
 ## 你将学到

@@ -2,7 +2,7 @@
 title: Rohrleitungen: Durchfluss und Druck in einer Wasserversorgung
 summary: PIPENET folgt den gezeichneten Versorgungsrohren von der Quelle, addiert die Entnahmeeinheiten, die Sie an jedem freien Ende nennen, und ermittelt Durchfluss, Geschwindigkeit und den Druckverlust zu jedem Sanitärobjekt.
 keywords: Versorgung, Wasser, Entnahmeeinheiten, Bedarf, Durchfluss, Geschwindigkeit, Druckverlust, hazen-williams, PIPENET, PNET, statische Höhe, warm, kalt
-from: ece38a8e
+from: e36ed438
 ---
 
 {{cmd:PIPENET}} (`PNET`) eingeben und auf das Ende eines Rohrstrangs klicken, an dem die Versorgung einläuft.

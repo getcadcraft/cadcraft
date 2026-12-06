@@ -1,0 +1,4 @@
+- A hydraulic or pneumatic designer who wants a second opinion on a circuit from a second solver before relying on a number.
+- An engineer whose company works in Modelica and needs the circuit as a file, or as an FMU for a larger model.
+- A student learning how two solvers treat the same equations, with the difference table showing where they part.
+- Anyone with a Modelica model of their own who wants to run it and look at its variables without leaving CadCraft Studio.

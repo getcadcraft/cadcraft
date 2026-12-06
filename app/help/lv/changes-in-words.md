@@ -2,7 +2,7 @@
 title: Aprakstīt vārdos, kas mainījās starp divām versijām
 summary: Salīdziniet divas rasējuma versijas vēsturē un saņemiet vienkāršu sarakstu: kur lapā, cik lielas, kas pievienots, noņemts vai mainīts, un kuri vārdi mainījās.
 keywords: izmaiņas, salīdzināt, pārskatījumi, vēsture, kas mainījās, uzskaitīt vārdos, versija, atšķirība, teksts mainīts
-from: 96171a90
+from: be928819
 ---
 
 Atveriet {{ui:History}} (vēsture), izvēlieties versiju un izvēlieties {{ui:Compare}} (salīdzināt). Blakus atzīmēm uz rasējuma ir poga {{ui:List in words}} (uzskaitīt vārdos).

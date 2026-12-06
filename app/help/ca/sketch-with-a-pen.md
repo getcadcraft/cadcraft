@@ -2,7 +2,7 @@
 title: Croquis amb un llapis i obtenció de geometria precisa
 summary: Dibuixa a mà alçada amb un llapis, ratolí o dit, i cada traç es converteix en una línia, cercle, arc, rectangle o polilínia nets en aixecar el llapis, cargolat a allò que ja està dibuixat, amb la mida a punt per escriure-hi a sobre.
 keywords: croquis, llapis, llapis tàctil, mà alçada, dit, neteja, precís, pas, SKETCHLIVE, SKETCHFIX, mida, escriure a sobre, pressió, gruix de línia, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Inicia {{cmd:SKETCHLIVE}} (o tria **Dibuix › Més › Croquis amb un llapis**) i dibuixa un traç prement i arrossegant. En aixecar el llapis, CadCraft llegeix el que volies dir i ho posa al dibuix:

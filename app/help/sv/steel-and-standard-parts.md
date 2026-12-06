@@ -2,7 +2,7 @@
 title: Placera stålprofiler och standarddelar
 summary: Rita stålprofiler, höjder och 3D-element från publicerade profiltabeller, placera bultar, muttrar, brickor, stift, lager, kilar och kugghjul efter deras standarder, och lista dem i en styckelista.
 keywords: stål, profil, sektion, form, W-profil, bredflänsad, I-balk, U-profil, vinkelstål, hss, rör, pipe, ipe, hea, heb, upn, balk, pelare, element, höjd, aisc, en 10365, bult, skruv, mutter, bricka, stift, dorn, lager, kil, kilspår, kugghjul, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, standarddelar, styckelista, materialförteckning, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Bibliotekets flik {{ui:Standard}} har två slags saker, gjorda här direkt från publicerade tabeller (inget laddas ner):

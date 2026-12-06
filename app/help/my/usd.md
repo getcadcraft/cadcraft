@@ -2,7 +2,7 @@
 title: 3D မော်ဒယ်ကို USD အဖြစ် ထုတ်ယူခြင်း
 summary: 3D tab ၏ solid များကို rendering ပရိုဂရမ်များနှင့် အခြား 3D software များအတွက် USD အဖြစ် ရေးပါ။
 keywords: usd, usda, usdc, usdz, openusd, ထုတ်ယူ, 3d, solid များ, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D tab ၏ solid များကို USD အဖြစ် ရေးနိုင်သည်။

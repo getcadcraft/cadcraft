@@ -2,7 +2,7 @@
 title: Gooy oo fidi
 summary: Xariiqyada dib u gooy meelaha kuwa kale ay ku gudbaan, oo dheer ku dheefsii si ay u kulmaan kuwa kale, mid mid ama dhowr isku mar iyada oo aad jid ka jiidayso iyaga.
 keywords: trimextendmode, daaqad jiid, gooy, fidi, tr, ex, gooy degdeg ah, jiid, gacanta xor ah, jid, daaq, xadadka gooyga, shift, xadadka xadka, edgemode, mode, caadi, tirtir, derbiyada, nadiifin
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Waxa aad baran doontid

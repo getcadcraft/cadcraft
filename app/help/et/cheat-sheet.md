@@ -2,7 +2,7 @@
 title: Kiirviide: 40 igapäevast käsku
 summary: Üks leht 40 kõige sagedamini kasutatava käsuga, nende lühinimedega ja klahvidega, mis säästavad aega. Laadi see PDF-ina alla ja prindi.
 keywords: kiirviide, kiirjuhend, käsud, lühinimed, alias, algaja, kustuta, lõika, prindi, pdf, otseteed
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Sisesta lühinimi (alias) ja vajuta {{key:Enter}} või klõpsa tööriista. {{key:Esc}} tühistab. Tühjal real {{key:Enter}} kordab viimast käsku.

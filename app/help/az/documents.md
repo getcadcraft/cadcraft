@@ -2,7 +2,7 @@
 title: Sənədlər: götürmə, baxışlar və buraxılış
 summary: Layihə qovluğundakı çertyojları nəzarət altında saxlayın: fayl başqası tərəfindən dəyişdirilməsin deyə onu götürün, yeni baxış kimi qaytarın, nəzərdən keçirməyə göndərin və təsdiq edənin adı ilə buraxın; tarixçə, nəyin nəyi istifadə etdiyi, materialların siyahısı və baxışı göstərən başlıq blokları.
 keywords: layihə parametrləri, təsdiq edənlər, adminlər, baxış hərfləri, ASME, yalnız oxumaq üçün, baxışları müqayisə et, nüsxəni aç, partcraft, bimcraft, documents, DOCUMENTS, DOCS, depo, sənəd idarəetməsi, pdm, götür, qaytar, checkout, checkin, kilid, baxış, rev, baxış hərfi, buraxılış, buraxılmış, təsdiq et, təsdiq, nəzərdən keçirmə, köhnəlmiş, harada istifadə olunur, bom, materialların siyahısı, başlıq bloku, baxış bloku, layihə qovluğu
-from: ee938722
+from: 28c2471f
 ---
 
 ## Nə yaradacaqsınız

@@ -2,7 +2,7 @@
 title: Nyatakan dalam perkataan apa yang berubah antara dua versi
 summary: Bandingkan dua versi lukisan dalam Sejarah dan dapatkan senarai biasa: di mana pada helaian, berapa besar, apa yang ditambah, dibuang atau diubah, dan perkataan yang berubah.
 keywords: perubahan, bandingkan, semakan, sejarah, apa yang berubah, senarai dalam perkataan, versi, perbezaan, teks berubah
-from: 96171a90
+from: be928819
 ---
 
 Buka {{ui:History}} (Sejarah), pilih satu versi dan pilih {{ui:Compare}} (Bandingkan). Di sebelah tanda pada lukisan ada satu butang, {{ui:List in words}} (Senaraikan dalam perkataan).

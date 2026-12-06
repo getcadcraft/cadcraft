@@ -2,7 +2,7 @@
 title: Skets met 'n pen en kry presiese meetkunde
 summary: Teken vryhand met 'n pen, muis of vinger en elke streep word 'n skoon lyn, sirkel, boog, reghoek of polilyn wanneer jy die pen optel, vasgevang aan wat reeds geteken is, met sy grootte gereed om oor te tik.
 keywords: skets, pen, stilus, vryhand, vinger, skoonmaak, presies, vasvang, SKETCHLIVE, SKETCHFIX, grootte, oortik, druk, lynwydte, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Begin {{cmd:SKETCHLIVE}} (of kies **Teken › Meer › Skets met 'n pen**) en teken 'n streep deur te druk en te sleep. Wanneer jy die pen optel, lees CadCraft wat jy bedoel het en sit dit in die tekening:

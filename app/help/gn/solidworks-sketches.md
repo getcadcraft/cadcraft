@@ -2,7 +2,7 @@
 title: Mudá bocetos ha otros modeladores de piezas
 summary: Ejapo macro ojapóva dibujo nde pyahu boceto restringido peteĩ modelador de piezas-pe, ha ejepyrũ boceto ojeexportáva peteĩ upegui.
 keywords: boceto, macro, swb, vba, exportación, modelador de piezas, variables globales, ecuaciones, relaciones, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

@@ -2,7 +2,7 @@
 title: PDF fon va PDF import
 summary: Chizmangiz ostiga PDF sahifani qoʻying va uni kuzatish hamda chop etish uchun ishlating, yoki sahifadagi chiziq va matnni chizma obyektlariga aylantiring.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, fon, kuzatish, pdf import, skan, qavat rejasi, xiralashtirish, klip, qatlamlar, ilashish, pdf ochish
-from: aa301d0f
+from: d7648609
 ---
 
 ## PDF sahifani kiritishning ikki usuli

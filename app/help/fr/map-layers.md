@@ -2,7 +2,7 @@
 title: Couches cartographiques sous le dessin
 summary: Affichez des plans de rues, des photos aériennes ou une image avec un fichier monde sous l'espace objet, positionnés par le système de coordonnées du dessin.
 keywords: carte, couches cartographiques, maplayers, ml, geomap, fond de plan, aérien, satellite, tuiles, xyz, wms, wmts, service de cartes, fichier monde, système de coordonnées, epsg, state plane, utm, géoréférencement, plan de site, géolocalisation, position géographique, géodonnées, enregistré, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Ce que vous allez réaliser

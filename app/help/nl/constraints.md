@@ -2,7 +2,7 @@
 title: Een tekening beperken
 summary: Houd lijnen horizontaal, uiteinden samen en maten vast met geometrische en dimensionele beperkingen, en laat de tekening meebewegen wanneer u een maat wijzigt.
 keywords: beperking, beperkingen, parametrisch, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, vrijheidsgraden, volledig beperkt
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Wat u gaat maken

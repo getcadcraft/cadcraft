@@ -2,7 +2,7 @@
 title: تتبّع الخطوط كما نُفّذت فوق سحابة نقاط
 summary: أرفِق مسحًا بالليزر (LAS، LAZ، E57، PLY، PCD، PTX، PTS أو XYZ) أسفل الرسم، واقطع منه شريحة مسقطية، وارسم الجدران والأبواب والأعمدة بالتقاط الكائن على نقاطه.
 keywords: سحابة نقاط, pointcloudattach, pcattach, pointcloud, pc, مسح ليزري, scan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, كما هو على الأرض, as-built, as built, مسح, شريحة, قطع مسقطي, عقدة, التقاط, تتبع, الظروف القائمة
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## ما ستنشئه

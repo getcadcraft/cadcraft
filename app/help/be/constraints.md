@@ -2,7 +2,7 @@
 title: Задаць абмежаванні чарцяжу
 summary: Трымайце лініі гарызантальнымі, канцы разам і памеры фіксаванымі з дапамогай геаметрычных і памерных абмежаванняў, і чарцёж будзе ісці за зменай памеру.
 keywords: абмежаванне, абмежаванні, параметрычнае, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, ступені свабоды, цалкам абмежаваны
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Што вы пабудуеце

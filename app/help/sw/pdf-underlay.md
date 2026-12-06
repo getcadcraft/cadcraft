@@ -2,7 +2,7 @@
 title: Mandharinyuma ya PDF na uingizaji wa PDF
 summary: Weka ukurasa wa PDF chini ya mchoro wako ili kuufuatilia na kuuchapisha, au geuza mistari na maandishi ya ukurasa kuwa vitu vya mchoro.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, mandharinyuma, fuatilia, ingiza pdf, skani, mpango wa sakafu, fifiza, kata, tabaka, nasa, fungua pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Njia mbili za kuleta ukurasa wa PDF

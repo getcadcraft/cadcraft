@@ -2,7 +2,7 @@
 title: Urejanje risbe z razredi
 summary: Razredi razvrščajo objekte na drug način, čez sloje (Lighting-Fixtures-Spot): prikažite in skrijte jih, dajte jim barvo, tip črte, debelino, polnilo in slog besedila, ki ga objekti lahko prevzamejo »po razredu«, ter nastavite razred, v katerega gredo novi objekti.
 keywords: razred, razredi, CLASSES, CLS, CLASS, po razredu, ByClass, aktivni razred, uporabi pri ustvarjanju, Brez, načrtovalni sloj, merilo sloja, kota višine, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Sloji povedo, *kje* objekt pripada v risbi; razredi povedo, *kaj* je. Stena na sloju `Level 1` je lahko v razredu `Walls-Exterior`, svetilka na stropu `Ceiling` pa v razredu `Lighting-Fixtures-Spot`. Vse luči na vseh slojih lahko skrijete hkrati ali zunanje stene natisnete debelejše, ne da bi kaj premaknili med sloji.

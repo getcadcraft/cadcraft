@@ -1,0 +1,4 @@
+- A hydraulic or pneumatic designer who wants to see a circuit work before it is built: cylinder speeds, relief valve behavior, pressure peaks.
+- A student learning how valves, pumps, accumulators and throttles act together, on circuits they draw themselves.
+- A mechanical engineer who needs the pressure and flow numbers for an actuator sizing check, with the assumptions written down.
+- An engineer who keeps the circuit diagram in the same drawing as the machine.

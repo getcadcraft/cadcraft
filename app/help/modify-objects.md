@@ -3,7 +3,7 @@ title: Move, copy, rotate, scale, mirror, stretch and array
 summary: Lay out furniture in a room with the basic modify commands, using base points, typed distances and undo.
 section: tasks
 order: 40
-keywords: move, copy, rotate, scale, mirror, stretch, array, join, matchprop, match properties, painter, arrayrect, arraypolar, polar array, erase, explode, undo, redo, base point, displacement, modify, align, distribute, line up, space evenly
+keywords: move, copy, rotate, scale, mirror, stretch, array, join, matchprop, match properties, painter, arrayrect, arraypolar, polar array, erase, explode, undo, redo, base point, displacement, modify, align, distribute, line up, space evenly, cleanup, gap, near miss, tiny gap, almost level, almost plumb, angle error, repair gaps
 ---
 
 ## What you will make
@@ -135,7 +135,7 @@ over the drawing. Select objects, then:
 
 - pick what to line up with in {{ui:Align to}} (the whole selection, the first or the last object you picked, or a point
   you click) and click {{ui:Left}}, {{ui:Center}}, {{ui:Right}}, {{ui:Top}}, {{ui:Middle}} or {{ui:Bottom}};
-- or pick {{ui:Equal gaps}} or {{ui:Equal centres}} and click {{ui:Across}} or {{ui:Up and down}}: the outer two objects
+- or pick {{ui:Equal gaps}} or {{ui:Equal centers}} and click {{ui:Across}} or {{ui:Up and down}}: the outer two objects
   stay, the rest are spaced evenly between them (three objects at least).
 
 Each click is one undo step, and the selection stays, so you can try another. Each object counts by its bounding box, in the
@@ -145,6 +145,18 @@ UCS when one is set. On the command line the same is {{cmd:ALIGNTO}} and {{cmd:D
 
 - {{cmd:ERASE}} (`E`, or {{key:Delete}}) removes the selected objects.
 - {{cmd:EXPLODE}} (`X`) breaks a polyline into lines and arcs, a block reference into its objects, and a dimension into lines, arrowheads and text. Exploded dimensions no longer measure themselves.
+
+## Find and repair small gaps and angle errors
+
+A drawing from another office can look right and still not behave: a hatch will not fill, a join stops halfway. The cause is often two ends that are 0.02 apart, or a wall line that is 0.3° off level. {{cmd:CLEANUP}} finds them.
+
+1. Type {{cmd:CLEANUP}} (or open Modify > Find small gaps and angle errors). A small window opens; it does not block the drawing.
+2. Leave **Gap up to** and **Angle up to** empty to use the defaults (worked out from the size of the drawing; the gray text shows them), or type your own. A typed value always wins. Press **Scan**.
+3. The list is grouped: gap (two ends that almost meet), stops short, runs past, almost level, almost plumb, almost parallel, almost square. Each has a ring in the drawing. Scanning changes nothing: there is no undo step and the drawing is not marked changed.
+4. Click a line in the list. The view zooms to it and the repair is drawn as a green dashed preview. Where there are two or more ways to repair it, a list under the line lets you choose (for a gap: both ends to the corner where the lines cross, both ends to the middle, or one end onto the other).
+5. Tick the ones you want and press **Fix ticked**, or press **Fix all**. One press is one undo step. The list is scanned again after a repair. **Skip** takes a finding off the list.
+
+Exact joins and exact angles are never listed, and a gap or angle larger than the one you set is never touched. Findings on locked layers are listed as locked and never repaired. Block contents and linked drawings are not looked into, and splines and ellipses are not checked; the window says how many it left out. Not yet tested: sheets, linked drawings, touch screens and Studio windows.
 
 ## Common mistakes
 

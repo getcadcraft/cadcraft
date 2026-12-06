@@ -2,7 +2,7 @@
 title: Typistä ja pidennä
 summary: Katkaise viivat takaisin kohdista, joissa muut viivat leikkaavat niitä, ja pidennä niitä kohtaamaan muut, yksi kappale kerrallaan tai monta kerralla vetämällä polku niiden läpi.
 keywords: trimextendmode, ikkunaveto, typistä, pidennä, tr, ex, pikatypistys, veto, vapaakätinen, polku, aita, leikkaava, shift, leikkausreunat, rajareunat, edgemode, tila, vakio, pika, poista, esikatselu, seinät, siivous
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Mitä opit

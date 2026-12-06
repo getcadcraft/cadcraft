@@ -2,7 +2,7 @@
 title: Rysuj tekst własnymi czcionkami SHX
 summary: Podaj CadCraft folder czcionek SHX (albo wskaż pliki), a style tekstu, które je nazywają, będą rysowane nimi — na ekranie, w wydruku i w PDF — z wysokością, współczynnikiem szerokości i pochyleniem stylu.
 keywords: shx, czcionki, czcionka, czcionka kształtów, big font, bigfont, unifont, legacy, perski, farsi, arabski, styl tekstu, brakująca czcionka, zastąpiona czcionka, SHXFONTS, folder, odwróć, kolejność wizualna, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Rysunki z innych programów często nazywają **czcionki SHX** w swoich stylach tekstu, a DWG ich nie przechowuje. Bez czcionki CadCraft rysuje ten tekst własnym krojem, co wystarcza dla zwykłego tekstu łacińskiego, ale nie dla starych czcionek, które przypisują zwykłym kodom znaków inne kształty liter, jak stare perskie adnotacje.

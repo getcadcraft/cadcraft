@@ -2,7 +2,7 @@
 title: Nuskenuoti brėžiniai ir atsekimas
 summary: Įkelkite nuskenuotą lapą, nustatykite mastelį ir kampą, išvalykite jį, ištrinkite jo dalis, prisilipkite prie jo linijų ir atsekite jas į linijas bei lankus.
 keywords: nuskenavimas, nuskenuotas brėžinys, rastras, tiff, jpeg, png, mastelis, lygiavimas, ištiesinimas, triukšmo šalinimas, slenkstis, juodai baltas, kirpimas, trynimas, atsekimas, vektorizavimas, prilipimas, lankai, brūkšniavimas, popieriniai brėžiniai, seni brėžiniai, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Nuo popierinio lapo iki brėžinio objektų

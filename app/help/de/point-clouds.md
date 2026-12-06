@@ -2,7 +2,7 @@
 title: Ist-Linien über einer Punktwolke nachzeichnen
 summary: Einen Laserscan (LAS, LAZ, E57, PLY, PCD, PTX, PTS oder XYZ) unter der Zeichnung anhängen, einen Grundrissschnitt hindurchlegen und Wände, Türen und Stützen mit Objektfang auf deren Punkten zeichnen.
 keywords: Punktwolke, pointcloudattach, pcattach, pointcloud, pc, Laserscan, Scan, Lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, Ist-Zustand, Ist, Vermessung, Schnittscheibe, Grundrissschnitt, Knoten, Fang, nachzeichnen, Bestandsaufnahme
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Was Sie erstellen

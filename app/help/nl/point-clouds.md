@@ -2,7 +2,7 @@
 title: As-built-lijnen traceren over een puntenwolk
 summary: Koppel een laserscan (LAS, LAZ, E57, PLY, PCD, PTX, PTS of XYZ) onder de tekening, snijd er een plattegrondsnede doorheen en teken wanden, deuren en kolommen met objectsnap op de punten ervan.
 keywords: puntenwolk, pointcloudattach, pcattach, pointcloud, pc, laserscan, scan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-built, as built, opmeting, snede, plattegrondsnede, knoop, snap, traceren, bestaande situatie
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Wat u gaat maken

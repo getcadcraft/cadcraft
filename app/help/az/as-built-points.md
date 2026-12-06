@@ -2,7 +2,7 @@
 title: İcra olunmuş nöqtələrin yoxlanılması
 summary: Topoqrafik qrupun ölçdüyü nöqtələri oxuyun və onları çertyojun nöqtələri və blokları ilə müqayisə edin: tolerans daxilində və ya kənarda, ölçülməyib, əlavə — çertyojda işarələnmiş və CSV hesabat kimi yazılmış.
 keywords: as built, as-built, asbuilt, planalma, ümumi stansiya, planlaşdırma, kazıqla işarələmə, nöqtə faylı, csv, txt, pnezd, penzd, xyz, tolerans, kənarlaşma, yoxlama, müqayisə, exportpoints, planlaşdırma nöqtələri
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (ləqəb ASB) {{cmd:EXPORTPOINTS}}-in digər yarısıdır: çertyojun nöqtələrini sahə üçün ixrac edirsiniz, qrup onları yerinə qoyur və icra olunanı ölçür, ASBUILT isə onların faylını çertyojla müqayisə edir.

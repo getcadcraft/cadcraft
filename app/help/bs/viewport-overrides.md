@@ -2,7 +2,7 @@
 title: Izmjene klasa u prozoru
 summary: Na listu sakrij klasu ili joj daj drugu boju, debljinu ili ispunu samo u jednom prozoru; model i ostali prozori ostaju isti.
 keywords: prozor, izmjena klase, izmjena prozora, sakrij klasu u prozoru, list, raspored, VPLAYER, iscrtavanje, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 List često prikazuje isti model više puta: plan s namještajem i plan bez njega, ili plan rasvjete na kojem su u boji samo svjetla. Izmjena klase u prozoru mijenja kako se jedna [klasa](topic:classes) prikazuje **samo u tom prozoru**.

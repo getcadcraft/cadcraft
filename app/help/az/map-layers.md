@@ -2,7 +2,7 @@
 title: Çertyojun altında xəritə qatları
 summary: Küçə xəritələrini, hava şəkillərini və ya dünya faylı olan şəkli model məkanının altında göstərin; çertyojun koordinat sistemi ilə yerləşdirilir.
 keywords: xəritə, xəritə qatları, maplayers, ml, geomap, əsas xəritə, hava, peyk, tayllar, xyz, wms, wmts, xəritə xidməti, dünya faylı, koordinat sistemi, epsg, dövlət müstəvisi, utm, georeferens, situasiya planı, coğrafi yer, geoməlumat, saxlanılmış, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Nə yaradacaqsınız

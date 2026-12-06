@@ -2,7 +2,7 @@
 title: Recortar y extender
 summary: Corte líneas donde otras las cruzan y alárguelas hasta encontrar otras, una pieza por vez o muchas a la vez arrastrando un trayecto sobre ellas.
 keywords: trimextendmode, arrastre por ventana, recortar, extender, tr, ex, recorte rápido, arrastrar, a mano alzada, trayecto, valla, cruce, shift, bordes de corte, bordes de límite, edgemode, modo, estándar, rápido, borrar, vista previa, muros, limpieza
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Lo que va a aprender

@@ -2,7 +2,7 @@
 title: Organizar un plano con clases
 summary: Las clases ordenan los objetos de otra forma, a través de las capas (Iluminación-Luminarias-Spot): mostrarlas y ocultarlas, darles color, tipo de línea, grosor de línea, relleno y estilo de texto que los objetos pueden tomar "por clase", y elegir la clase en la que se crean los objetos nuevos.
 keywords: clase, clases, CLASES, CLS, CLASE, por clase, ByClass, clase activa, usar al crear, Ninguna, capa de diseño, escala de capa, elevación, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Las capas indican *dónde* pertenece un objeto en el plano; las clases indican *qué* es. Un muro en la capa `Nivel 1` puede estar en la clase `Muros-Exterior`, y un spot en la capa `Cielorraso` en la clase `Iluminación-Luminarias-Spot`. Podés ocultar todas las luminarias de todas las capas a la vez, o plotear todos los muros exteriores con más grosor, sin mover nada entre capas.

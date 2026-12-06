@@ -2,7 +2,7 @@
 title: Kreslenie bez zraku
 summary: Zapnite Prístup a CadCraft bude cez čítačku obrazovky hovoriť každý príkaz a výsledok, opisovať výkres a to, čo je pri kurzore, umožní posúvať kurzor klávesnicou, prehrá zvuk pri každom uchopení a úchyte a prijíma príkazy hlasom, ak to váš prehliadač na vašom počítači dokáže.
 keywords: prístupnosť, čítačka obrazovky, nevidiaci, slabozrakí, NVDA, VoiceOver, JAWS, Orca, klávesový kurzor, hlasové príkazy, reč, zvuky, zvuky uchopenia, opísať výkres, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Prístup** vám umožňuje kresliť bez pohľadu na obrazovku. Je vypnutý, kým ho nezapnete, takže ho nikto nezapne omylom.

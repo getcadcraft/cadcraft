@@ -2,7 +2,7 @@
 title: "Sera chaguo-msingi: weka mwanzo wa mchoro mpya"
 summary: Sema mara moja vitengo, muundo wa urefu, usahihi, urefu wa maandishi na karatasi ya laha ambayo mchoro mpya unaanza nayo, kwa kazi ya metriki na ya kifalme, kisha shiriki sera ofisini kote kama faili dogo.
 keywords: chaguo-msingi, sera chaguo-msingi, sera, kiwango cha ofisi, chaguo za ofisi, kiolezo, mchoro mpya, vitengo, insunits, muundo wa urefu, usanifu majengo, usahihi, luprec, urefu wa maandishi, karatasi ya laha, a1, shiriki, hamisha, ingiza, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Utakachofanya

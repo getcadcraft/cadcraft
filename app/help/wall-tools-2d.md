@@ -3,7 +3,7 @@ title: Wall shapes, cuts, offsets and locks for 2D walls
 summary: Draw walls as rectangles, polygons and arcs, split and rejoin them, move them by a dimension, and lock one wall to another or to a grid line. The same tools as BimCraft's walls.
 section: tasks
 order: 74
-keywords: wall, walls toolbar, wall buttons, WALLRECT, WALLROT, WALLPOLY, WALLARC, WALLTAN, WALLPICK, WALLTRACE, WALLSPLIT, WALLSPLITGAP, WALLDISJOIN, WALLJOINSTYLE, join style, mitre, butt, square off, padlock, grip, drag end, rotate, WALLDELSEG, WALLREJOIN, WALLJOIN, WJ, join two walls, extend walls to meet, WALLDIM, WALLOFFSET, WALLSTRETCH, WALLHOLD, WALLHOLDDIM, WALLGRID, WALLUNHOLD, WALLHOLDS, WALLJOINS, join, disallow join, lock, grid line, split, gap, offset, location line
+keywords: wall, walls toolbar, wall buttons, WALLRECT, WALLROT, WALLPOLY, WALLARC, WALLTAN, WALLPICK, WALLTRACE, WALLSPLIT, WALLSPLITGAP, WALLDISJOIN, WALLJOINSTYLE, join style, mitre, butt, square off, padlock, grip, drag end, rotate, WALLDELSEG, WALLREJOIN, WALLJOIN, WJ, join two walls, extend walls to meet, WALLDIM, WALLOFFSET, WALLSTRETCH, WALLHOLD, WALLHOLDDIM, WALLGRID, WALLUNHOLD, WALLHOLDS, WALLJOINS, join, disallow join, lock, grid line, split, gap, offset, location line, miter
 ---
 
 These tools work on the 2D walls from `WALL` (see "Draw smart walls, doors and windows in 2D"). They use the same rules as the wall tools in BimCraft, so a wall behaves alike in both.
@@ -21,7 +21,7 @@ When a wall end lands on another wall, CadCraft saves that join with both walls.
 
 - Walls joined to a wall you move follow it and stay joined. Their ends slide along their own lines, so nothing turns.
 - Drag one end of a wall by its grip and the wall joined there keeps its direction too. Its end slides along its own line to meet the dragged wall, so the dragged end lands on that line, not always under the cursor. The preview shows where. A wall that butts into the dragged wall follows along its own line. Dragging the end straight along the wall changes its length, and the wall joined there moves with it.
-- `ROTATE` on a joined wall works the same way: the ends of its neighbours slide along their own lines to the turned wall.
+- `ROTATE` on a joined wall works the same way: the ends of its neighbors slide along their own lines to the turned wall.
 - To move a corner, select both walls that meet there and drag the grip on the corner. Both walls stay on the corner and both turn. Walls further along stay as they were.
 - Hold {{key:Alt}} when you click the grip's new place to break the joins on purpose: the wall goes where you put it and nothing follows.
 - If a drag would turn a joined wall back through its own far end, it is refused and nothing changes.
@@ -32,13 +32,13 @@ When a wall end lands on another wall, CadCraft saves that join with both walls.
 
 ## Join style of a corner
 
-A corner where two walls meet end to end is drawn as a mitre unless you choose another style.
+A corner where two walls meet end to end is drawn as a miter unless you choose another style.
 
-- `WALLJOINSTYLE` ({{ui:Join style}} in the {{ui:Walls}} group): click the corner. Each click goes to the next style: {{ui:Mitre}}, {{ui:Butt}}, {{ui:Square off}}, then {{ui:Mitre}} again. Type `T` to switch which of the two walls runs through at the corner you clicked last. Press {{key:Enter}} to finish. One run of the command is one undo step.
+- `WALLJOINSTYLE` ({{ui:Join style}} in the {{ui:Walls}} group): click the corner. Each click goes to the next style: {{ui:Miter}}, {{ui:Butt}}, {{ui:Square off}}, then {{ui:Miter}} again. Type `T` to switch which of the two walls runs through at the corner you clicked last. Press {{key:Enter}} to finish. One run of the command is one undo step.
 - {{ui:Butt}}: one wall runs through to the far face of the other, and the other stops against its side. {{ui:Square off}}: the same, but the wall that runs through ends square to itself. At a right angle the two look alike.
 - In Properties of a wall: {{ui:Join style at start}}, {{ui:Join style at end}}, and {{ui:Runs through at start}}, {{ui:Runs through at end}}.
 - The style is saved with both walls and travels in DWG and DXF files. A copy of a wall starts without it.
-- A T join has no style to choose: the wall whose side is met runs through. A corner where three or more walls meet stays a mitre. So does a very sharp corner (under about 30 degrees) and two walls in one line.
+- A T join has no style to choose: the wall whose side is met runs through. A corner where three or more walls meet stays a miter. So does a very sharp corner (under about 30 degrees) and two walls in one line.
 
 ## Draw wall shapes
 
@@ -46,8 +46,8 @@ Each one makes the walls in one undo step, with the corners joined. In `WALL`, `
 
 - `WALLRECT` (`WR`): two opposite corners, like `RECTANG`. Its `3P` (3Point) option is `WALLROT`.
 - `WALLROT`: the first side, then how far out the other side goes, for a rectangle at any angle.
-- `WALLPOLY` (`WP`): the number of sides (3 to 64), the centre, `I` for inscribed or `C` for circumscribed, then the radius, like `POLYGON`: click it, or type it (a typed radius runs toward the pointer, or along X when the pointer is still on the centre).
-- `WALLARC` (`WARC`): centre, start, end. `D` turns the arc the other way.
+- `WALLPOLY` (`WP`): the number of sides (3 to 64), the center, `I` for inscribed or `C` for circumscribed, then the radius, like `POLYGON`: click it, or type it (a typed radius runs toward the pointer, or along X when the pointer is still on the center).
+- `WALLARC` (`WARC`): center, start, end. `D` turns the arc the other way.
 - `WALLTAN`: click near the end of a wall, then the end of the arc, which leaves along that wall.
 - `WALLPICK`: click a line or polyline and say whether to take the lines joined to it as well.
 - `WALLTRACE`: click inside a closed area of lines and walls to put walls round the smallest one.
@@ -63,25 +63,25 @@ Plan walls are straight, so an arc is drawn as short straight walls of 15 degree
 
 ## Join two walls
 
-- `WALLJOIN` (`WJ`, {{ui:Join walls}}): click two walls, each on the part you want to keep. Both walls run to the point where their centre lines meet and make a corner, as FILLET with radius 0 does for lines. When that point lies well inside one wall, the other wall ends on it and makes a T. Walls that cross are trimmed back to the corner. A "Disallow join" on an end that moves is taken off. Doors and windows stay where they are; if one would no longer fit on its wall, the join is refused.
+- `WALLJOIN` (`WJ`, {{ui:Join walls}}): click two walls, each on the part you want to keep. Both walls run to the point where their center lines meet and make a corner, as FILLET with radius 0 does for lines. When that point lies well inside one wall, the other wall ends on it and makes a T. Walls that cross are trimmed back to the corner. A "Disallow join" on an end that moves is taken off. Doors and windows stay where they are; if one would no longer fit on its wall, the join is refused.
 
 ## Move walls by distance
 
 - `WALLDIM` ({{ui:Edit by dimension}}): click a linear or aligned dimension that runs from one wall to another, then type the new value. The wall at the far end moves square to itself, the wall at the first end holds, and the walls joined to it follow. The dimension's far point moves with its wall, so the dimension shows the value you typed. When an end of the dimension is on a door or window (a jamb, its middle, or the end of an open door leaf), that door or window slides along its wall by the difference, and the wall at the other end holds. Measure from the door or window to a wall to place it exactly.
 - `WALLOFFSET` (`WO`): click a wall, then the side to move it to (`D` types a distance, `C` makes a copy instead).
 - `WALLSTRETCH`: a window round the wall ends, then a base point and a second point.
-- In Properties, a typed {{ui:Length}} keeps the start and takes the wall joined at the far end with it, and a new {{ui:Thickness}} grows away from the {{ui:Location line}} you chose (the left face, the right face or the centre).
+- In Properties, a typed {{ui:Length}} keeps the start and takes the wall joined at the far end with it, and a new {{ui:Thickness}} grows away from the {{ui:Location line}} you chose (the left face, the right face or the center).
 
-## Dimension between wall centre lines
+## Dimension between wall center lines
 
-A wall's centre line is not drawn, but object snap finds it. With object snap on ({{key:F3}}), move the pointer over the middle of a wall's thickness: the marker reads `Wall center: endpoint` or `Wall center: midpoint`, and the centre line shows as a dashed line while the marker is on it. With {{ui:Perpendicular}} or {{ui:Nearest}} switched on in the object snap list, those work on the centre line too.
+A wall's center line is not drawn, but object snap finds it. With object snap on ({{key:F3}}), move the pointer over the middle of a wall's thickness: the marker reads `Wall center: endpoint` or `Wall center: midpoint`, and the center line shows as a dashed line while the marker is on it. With {{ui:Perpendicular}} or {{ui:Nearest}} switched on in the object snap list, those work on the center line too.
 
 1. Start `DIMLINEAR` (or `DIMALIGNED`).
 2. Click the first wall where the marker reads `Wall center: midpoint` or `Wall center: endpoint`.
 3. Click the second wall the same way, then click where the dimension line goes.
 4. To change the distance, start `WALLDIM`, click the dimension and type the new value. The second wall moves.
 
-The centre-line snap works in every command that asks for a point.
+The center-line snap works in every command that asks for a point.
 
 ## Lock walls
 
@@ -95,4 +95,4 @@ A lock stays with the wall in the file. If you move one locked wall, the other f
 
 ## What is not here yet
 
-Locks use the centre lines of the walls. Walls here do not have layers, so there is no layer priority at a junction, and the walls do not curve (see arcs above). Nobody has tried these tools on a large drawing, and they have not been checked in another CAD program.
+Locks use the center lines of the walls. Walls here do not have layers, so there is no layer priority at a junction, and the walls do not curve (see arcs above). Nobody has tried these tools on a large drawing, and they have not been checked in another CAD program.

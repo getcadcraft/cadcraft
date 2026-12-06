@@ -2,7 +2,7 @@
 title: Skenirane risbe in sledenje
 summary: Vstavite skenirani list, ga umerite in poravnajte, očistite, izbrišete dele, se prilepite na njegove črte in ga sledite v črte in loke.
 keywords: skeniranje, skenirana risba, rastrska, tiff, jpeg, png, merilo, poravnava, izravnava, odstranjevanje pik, prag, črno-belo, obrezovanje, brisanje, sledenje, vektorizacija, lovljenje, loki, šrafura, papirnate risbe, stare risbe, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Od papirnatega lista do objektov risbe

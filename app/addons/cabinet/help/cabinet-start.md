@@ -24,7 +24,7 @@ The whole run is one undo step.
 
 ## Units
 
-A drawing in inches, feet or yards uses inch rules (3/4 in carcass, 1/8 in gaps); any other drawing uses millimetre rules (18 mm carcass, 3 mm gaps). In a drawing in metres, type `0.6` for a 600 mm cabinet.
+A drawing in inches, feet or yards uses inch rules (3/4 in carcass, 1/8 in gaps); any other drawing uses millimeter rules (18 mm carcass, 3 mm gaps). In a drawing in meters, type `0.6` for a 600 mm cabinet.
 
 ## Files open anywhere
 

@@ -2,7 +2,7 @@
 title: Qabyo aan aragti lahayn
 summary: Shid Helitaanka oo CadCraft wuxuu ku sheegaa amar kasta iyo natiijo kasta akhriyaha shaashadda, wuxuu sharaxaa naqshadda iyo waxa u dhow kursorka, wuxuu kuu oggolaanayaa inaad kursorka furayaasha ku dhaqaajiso, wuxuu ciyaa cod kasta oo snap iyo grip, wuxuuna aqbalaa amarro codka ah meel browser-kaagu ku sameyn karo kombuutarkaaga.
 keywords: helitaan, akhriyaha shaashadda, indho la'aan, aragti yar, kursorka furayaasha, amarrada codka, hadal, codadka, codadka snap, sharax naqshadda, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE, NVDA, VoiceOver, JAWS, Orca
-from: 2468e100
+from: fee67f3b
 ---
 
 **Helitaan** wuxuu kuu oggolaanayaa inaad naqshad sameyso adigoo aan shaashadda arag. Waa damaan ilaa aad shidayso, si uusan qof ula kulmin si lama filaan ah.

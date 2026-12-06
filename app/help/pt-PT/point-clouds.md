@@ -2,7 +2,7 @@
 title: Traçar linhas as-built sobre uma nuvem de pontos
 summary: Anexe uma digitalização a laser (LAS, LAZ, E57, PLY, PCD, PTX, PTS ou XYZ) por baixo do desenho, faça um corte em planta através dela e desenhe paredes, portas e pilares com snap a objetos nos seus pontos.
 keywords: nuvem de pontos, pointcloudattach, pcattach, pointcloud, pc, digitalização a laser, scan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-built, as built, levantamento, fatia, corte em planta, nó, snap, traçar, condições existentes
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## O que vai criar

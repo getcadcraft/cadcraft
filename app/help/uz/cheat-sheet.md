@@ -2,7 +2,7 @@
 title: Shpargalka: kundalik 40 ta buyruq
 summary: Eng koʻp ishlatiladigan 40 ta buyruq, ularning qisqa nomlari va vaqtni tejaydigan tugmalar bitta sahifada. Chop etish uchun PDF sifatida yuklab oling.
 keywords: shpargalka, tezkor maʼlumot, buyruqlar, aliaslar, qisqa nomlar, boshlovchi, erase, trim, print, pdf, tezkor tugmalar
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Qisqa nomini (aliasini) yozing va {{key:Enter}} ni bosing yoki asbobni bosing. {{key:Esc}} bekor qiladi. Boʻsh buyruq qatorida {{key:Enter}} oxirgi buyruqni takrorlaydi.

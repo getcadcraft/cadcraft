@@ -24,6 +24,7 @@ Shortcuts are shown for your computer. On a Mac, every {{key:Mod}} shortcut belo
 | Key | What it does |
 |---|---|
 | {{key:Mod+Z}} | Undo the last command |
+| {{key:Alt+M}} | Open the [marking menu](topic:marking-menu), if you switched it on in Settings |
 | {{key:Mod+Y}} or {{key:Mod+Shift+Z}} | Redo |
 | {{key:Mod+A}} | Select every object you can edit on the open tab ({{cmd:SELECTALL}}). If you have typed something at the command line, it selects that text instead |
 | {{key:Delete}} | Erase the selected objects ({{cmd:ERASE}}), unless you have typed something at the command line |

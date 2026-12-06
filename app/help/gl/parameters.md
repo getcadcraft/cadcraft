@@ -2,7 +2,7 @@
 title: Usar parámetros e ecuacións
 summary: Dea nome aos tamaños, dirixa o debuxo con expresións como width / 2, e escriba un número nun tamaño dirixido para cambiar o que o dirixe.
 keywords: parámetros, par, xestor de parámetros, ecuacións, expresións, variables, bidireccional, intención de deseño, parámetro de usuario, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Unha táboa para todos os tamaños

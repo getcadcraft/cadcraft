@@ -8,7 +8,7 @@ keywords: profile system, profiles, pvc, aluminium, aluminum, thermal break, wel
 
 ## The generic examples
 
-The add-on brings three systems: Generic PVC 70 mm, Generic PVC 60 mm and Generic aluminium 50 mm with thermal break. **They are examples with round, plausible numbers, not any maker's profile data.** Before you cut anything, put in your own system with your maker's real numbers.
+The add-on brings three systems: Generic PVC 70 mm, Generic PVC 60 mm and Generic aluminum 50 mm with thermal break. **They are examples with round, plausible numbers, not any maker's profile data.** Before you cut anything, put in your own system with your maker's real numbers.
 
 ## What a system holds
 
@@ -16,11 +16,11 @@ The add-on brings three systems: Generic PVC 70 mm, Generic PVC 60 mm and Generi
 - **Sash overlap** and **sash gap**: a sash is its pane plus 2 × (overlap − gap).
 - **Glass gap**: the glass is the sash's sight line plus 2 × (seat − gap).
 - **Bead less**: a bead's long edge is the glass edge less this much.
-- **Weld**: what a welded PVC corner melts in all (0 for aluminium).
+- **Weld**: what a welded PVC corner melts in all (0 for aluminum).
 - **Bar**: stock length, saw cut, and the trim taken off both ends.
 - **Steel**: code, the set-back at each end, and the length over which a profile takes steel.
 - **Hardware**: one locking point per this much sash perimeter; the sash height over which a turn sash takes a third hinge; packers per pane.
-- **Colours**.
+- **Colors**.
 
 ## Add your own
 

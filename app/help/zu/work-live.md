@@ -2,7 +2,7 @@
 title: Sebenza emdwebeni munye ndawonye nge-Live TeamWork
 summary: Lokho okushintshayo ku-CadCraft uma useseseshini ye-Live TeamWork evela ku-CadCraft Studio: amakhesha nokukhethwa kwabanye bantu, izinto abanye abazihlelayo, ukukhiya komsingathi, ukuhlehlisa kwakho, nokujoyina kusiphequluli esisemnothweni ofanayo.
 keywords: live, live teamwork, studio live, ndawonye, sebenzisana, ukuhlelela ndawonye, iseshini, yabelana, joyina, ikhesha, bambekile, ukuhlela, ukukhiya, livelock, liveunlock, livehold, bamba ungqimba, bamba indawo, ikhiye, hlehlisa, umsingathi, umsizi, ifayela elifanayo, abantu abaningi, kancane, umkhawulo, ubani owashintsha, izinguquko zakamuva, irekhodi lokuhlela
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Okuzofunda

@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "ケーブル",
   "fiber.inv.csv.homes": "住宅",
   "fiber.inv.done.example": "サンプルネットワークを読み込みました。",
+  "fiber.inv.example.name": "サンプルの町",
+  "fiber.inv.example.co": "中央局",
+  "fiber.inv.example.hub": "北ハブ",
+  "fiber.inv.example.cabinet": "キャビネット{n}",
+  "fiber.inv.example.closure": "クロージャ{n}",
+  "fiber.inv.example.backbone": "バックボーン",
+  "fiber.inv.example.feeder": "フィーダー{n}",
+  "fiber.inv.example.distribution": "分配{n}",
+  "fiber.inv.example.house": "住宅{n}",
   "fiber.inv.done.geojson.save": "ネットワークをGeoJSONとして保存しました。",
   "fiber.inv.done.geojson.open": "GeoJSONから、ノード{nodes}件とケーブル{cables}本を読み込みました。",
   "fiber.inv.done.background": "そのGeoJSONをネットワークの背面に表示しています。",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PONクラスN1",
   "fiber.inv.cls.xgpon-n2": "XG-PONクラスN2",
   "fiber.inv.cls.xgpon-e1": "XG-PONクラスE1",
-  "fiber.inv.cls.xgpon-e2": "XG-PONクラスE2"
+  "fiber.inv.cls.xgpon-e2": "XG-PONクラスE2",
+  "fiber.say.panel.example_network": "サンプルネットワーク",
+  "fiber.say.panel.drop_7_fiber_1": "ドロップ7, ファイバー1",
+  "fiber.say.panel.pon_branch": "PON分岐"
 }

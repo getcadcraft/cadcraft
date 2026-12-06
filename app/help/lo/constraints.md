@@ -2,7 +2,7 @@
 title: ຈຳກັດແບບແຕ້ມ
 summary: ຮັກສາເສັ້ນໃຫ້ຢູ່ແນວນອນ, ປາຍຈຸດໃຫ້ຕິດກັນ ແລະ ຂະໜາດໃຫ້ຄົງທີ່ດ້ວຍຂໍ້ຈຳກັດທາງເລຂາຄະນິດ ແລະ ຂະໜາດ, ແລະ ໃຫ້ແບບແຕ້ມປັບຕາມເມື່ອທ່ານປ່ຽນຂະໜາດ.
 keywords: ຂໍ້ຈຳກັດ, ຈຳກັດ, parametric, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, ອົງສາອິດສະຫຼະ, ຈຳກັດຄົບຖ້ວນ
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## ສິ່ງທີ່ທ່ານຈະສ້າງ

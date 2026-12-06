@@ -2,7 +2,7 @@
 title: U dhoofi naqshadaha qaybaha moodelada kale iyo ka soo celi
 summary: Qor macro dib u dhisa naqshaddaada sida hal sawir xannibaad leh oo qayb moodel ah, oo fur sawir laga dhoofiyay mid.
 keywords: sawir, macro, swb, vba, dhoofin, qayb moodel, doorsoomayaasha caalamiga ah, isleegyada, xiriirrada, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

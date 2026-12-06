@@ -2,7 +2,7 @@
 title: Punktar fyrir BIM-forrit
 summary: Fluttu út punkta, og innsetningarpunkta blokka með lýsingu, í CSV- eða TXT-skrá sem BIM- og mælingaforrit lesa.
 keywords: exportpoints, flytja út punkta, punktar, csv, txt, pnezd, penzd, xyz, mælipunktar, hnit, bim, staðsetning, punktaskrá, norðurhnit, austurhnit, hæð
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Hvað þú munt gera

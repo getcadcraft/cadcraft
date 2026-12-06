@@ -2,7 +2,7 @@
 title: 도면에 구속조건 적용
 summary: 기하 구속조건과 치수 구속조건으로 선을 수평으로 유지하고, 끝점을 맞추고, 크기를 고정합니다. 치수를 바꾸면 도면이 따라갑니다.
 keywords: 구속조건, 구속, 매개변수, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, 자유도, 완전 구속
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## 만들 내용

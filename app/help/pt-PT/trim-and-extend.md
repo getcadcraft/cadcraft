@@ -2,7 +2,7 @@
 title: Aparar e prolongar
 summary: Recorte linhas onde outras as cruzam e prolongue-as até encontrarem outras, uma peça de cada vez ou muitas de uma vez, arrastando um percurso sobre elas.
 keywords: trimextendmode, arrastar janela, aparar, prolongar, tr, ex, aparar rápido, arrastar, à mão livre, percurso, vedação, cruzamento, Shift, arestas de corte, arestas de limite, edgemode, modo, padrão, rápido, apagar, pré-visualização, paredes, limpeza
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## O que vai aprender

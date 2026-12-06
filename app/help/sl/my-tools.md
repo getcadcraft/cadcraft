@@ -2,7 +2,7 @@
 title: Lastni gumbi (Moja orodja)
 summary: Dodajte gumbe orodne vrstice, ki zaženejo vaše lastne makre, jim dodelite bližnjične tipke, jih delite kot datoteko in prenesete gumbe iz datoteke CUIx za prilagajanje.
 keywords: moja orodja, gumbi po meri, gumbi orodne vrstice, makro, makri, cui, cuix, prilagajanje, meni, bližnjične tipke, diesel, ^c^c, uvoz gumbov, izvoz gumbov
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Kaj se boste naučili

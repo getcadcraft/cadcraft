@@ -7,7 +7,7 @@
  *   clipOut(out, poly)          a walk.js output that passes on only what lies inside `poly` (world coordinates): lines
  *                               and arcs cut at the boundary, fills cut to it, texts and points kept when their insertion
  *                               point is inside — so screen, plots and extents all clip without knowing about clips
- *   clipFromFilter(o)           a SPATIAL_FILTER (cc-dwg model / DXF) → { pts } or null
+ *   clipFromFilter(o)           a SPATIAL_FILTER (cc-dwg model / DXF) → { pts[, off] } or null (off: kept, cuts nothing)
  *   filterOf(clip)              → SPATIAL_FILTER fields (block coordinates, identity matrices, as ezdxf writes them)
  *   clipEntities(doc, ents, poly) a block's objects cut to a clip in its own coordinates (WL.17)
  *   installXclip(def, opt)      XCLIP (XC): New boundary (Rectangular / Polygonal), Delete — one undo step
@@ -140,33 +140,55 @@ export function worldClip(ref, block, m = null) {
   return ref.clip.pts.map((p) => mApply(M, p));
 }
 
-/** A usable clip polygon of a reference, or null. */
-export function clipPoly(ref) {
+/**
+ * A usable clip polygon of a reference, or null. A clip that is switched off (`clip.off`, as XCLIP OFF leaves it in a file)
+ * cuts nothing, so it is no polygon here; `kept` asks for it all the same (the savers, which write it back switched off).
+ */
+export function clipPoly(ref, kept = false) {
+  if (!kept && ref && ref.clip && ref.clip.off) return null;
   const pts = ref && ref.clip && Array.isArray(ref.clip.pts) ? ref.clip.pts.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)) : [];
   return pts.length >= 3 ? pts : null;
 }
 
 /**
- * SPATIAL_FILTER → { pts } in block coordinates: its boundary (2 points = a rectangle) through the clip bound transform
- * and the inverse block transform (both 3 × 4, rows). Spec gap: which way those apply is not written down; in every file
- * we can make (ezdxf, then the ODA converter) both are the identity and the boundary is in block coordinates.
+ * SPATIAL_FILTER → { pts[, off] } in block coordinates. The boundary (2 points = a rectangle) is in the clip's own space:
+ * the clip bound transform takes world points INTO that space, so its inverse brings the boundary back to the world as it
+ * was when the clip was made, and the inverse block transform takes that into the block (FX.782). A clip drawn in the
+ * world UCS has an identity clip transform; one drawn in a turned or moved UCS does not. Both are 3 × 4, rows.
+ * The on/off flag (group 71; `displayBoundary` in cc-dwg) 0 = the clip is kept but cuts nothing.
  */
 export function clipFromFilter(o) {
   const ps = Array.isArray(o?.points) ? o.points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) : [];
   if (ps.length < 2) return null;
   const mat = (a) => (Array.isArray(a) && a.length === 12 && a.every(Number.isFinite) ? a : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]);
-  const T = mat(o.clipTransform), I = mat(o.inverseBlockTransform);
-  const ap = (m, p) => ({ x: m[0] * p.x + m[1] * p.y + m[3], y: m[4] * p.x + m[5] * p.y + m[7] });
-  let pts = ps.length === 2 ? [ps[0], { x: ps[1].x, y: ps[0].y }, ps[1], { x: ps[0].x, y: ps[1].y }] : ps;
-  pts = pts.map((p) => ap(I, ap(T, p)));
-  return { pts: pts.map((p) => ({ x: p.x, y: p.y })) };
+  const [a, b, c, tx, d, e, f, ty, g, h, i, tz] = mat(o.clipTransform), I = mat(o.inverseBlockTransform);
+  const det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+  const toWorld = Math.abs(det) > 1e-300
+    ? (p) => { const x = p.x - tx, y = p.y - ty, z = -tz; return { x: ((e * i - f * h) * x + (c * h - b * i) * y + (b * f - c * e) * z) / det, y: ((f * g - d * i) * x + (a * i - c * g) * y + (c * d - a * f) * z) / det, z: ((d * h - e * g) * x + (b * g - a * h) * y + (a * e - b * d) * z) / det }; }
+    : (p) => ({ x: p.x, y: p.y, z: 0 });
+  const toBlock = (w) => ({ x: I[0] * w.x + I[1] * w.y + I[2] * w.z + I[3], y: I[4] * w.x + I[5] * w.y + I[6] * w.z + I[7] });
+  const box = ps.length === 2 ? [ps[0], { x: ps[1].x, y: ps[0].y }, ps[1], { x: ps[0].x, y: ps[1].y }] : ps;
+  const pts = box.map((p) => toBlock(toWorld(p)));
+  if (!pts.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) return null;
+  return { pts, ...(o.displayBoundary === 0 ? { off: true } : {}) };
+}
+
+/**
+ * One cell of an array reference (MINSERT) read as its own reference: the array's clip is one polygon over all cells, so
+ * each cell's copy is moved back by the cell's offset in block units (`_cell`, set by the readers; removed here).
+ */
+export function cellClip(clip, e) {
+  const k = e && e._cell;
+  if (e) delete e._cell;
+  if (!clip || !k || (!k.x && !k.y)) return clip;
+  return { ...clip, pts: clip.pts.map((p) => ({ x: p.x - k.x, y: p.y - k.y })) };
 }
 
 /** A clip → SPATIAL_FILTER fields (cc-dwg model; dxf2000.js writes the same). */
 export function filterOf(clip) {
   const id = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
   return { type: 'SPATIAL_FILTER', points: clip.pts.map((p) => ({ x: p.x, y: p.y })), extrusion: { x: 0, y: 0, z: 1 }, origin: { x: 0, y: 0, z: 0 },
-    displayBoundary: 1, frontClip: null, backClip: null, inverseBlockTransform: id, clipTransform: [...id] };
+    displayBoundary: clip.off ? 0 : 1, frontClip: null, backClip: null, inverseBlockTransform: id, clipTransform: [...id] };
 }
 
 /**

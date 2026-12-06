@@ -2,7 +2,7 @@
 title: 用笔徒手绘制并获得精确几何图形
 summary: 用笔、鼠标或手指徒手绘制，每一笔在抬笔时都会变为整洁的直线、圆、圆弧、矩形或多段线，并与已有图形对齐，其尺寸可直接输入覆盖。
 keywords: 草图, 笔, 手写笔, 徒手, 手指, 整理, 精确, 捕捉, SKETCHLIVE, SKETCHFIX, 尺寸, 直接输入覆盖, 压力, 线宽, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 启动 {{cmd:SKETCHLIVE}}（或选择 **绘图 › 更多 › 用笔绘草图**），然后按下并拖动以绘制一笔。抬起笔时，CadCraft 会读取你的意图，并将其放入图形中：

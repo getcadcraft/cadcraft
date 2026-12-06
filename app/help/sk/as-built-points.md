@@ -2,7 +2,7 @@
 title: Kontrola skutočne zameraných bodov
 summary: Čítajte body, ktoré zamerala geodetická skupina, a porovnajte ich s bodmi a blokmi výkresu: v tolerancii alebo mimo nej, nezamerané, nadbytočné. Označené vo výkrese a zapísané ako správa CSV.
 keywords: as built, as-built, asbuilt, zameranie, geodetické meranie, totálna stanica, vytyčenie, súbor bodov, csv, txt, pnezd, penzd, xyz, tolerancia, odchýlka, kontrola, porovnať, exportpoints, body vytyčenia
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) je druhá polovica {{cmd:EXPORTPOINTS}}: body výkresu exportujete do terénu, skupina ich vytýči, zameria, čo bolo postavené, a ASBUILT porovná ich súbor s výkresom.

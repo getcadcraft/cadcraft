@@ -2,7 +2,7 @@
 title: Peteĩ plano ojoguápe Live TeamWork-pe
 summary: Mba'épa ojambue CadCraft-pe Live TeamWork sesión-pe CadCraft Studio-gui: ambue persona kurso ha eskoge, objeto ojeporúva, anfitrión bloqueo, nde deshacer, ha ojoaplo navegador ndive mismo red-pe.
 keywords: live, live teamwork, studio live, juntos, colaborar, co-editar, sesión, compartir en vivo, unirse, cursor, retenido, editando, bloqueo, livelock, liveunlock, livehold, retener capa, retener área, candado, deshacer, anfitrión, asistente, mismo archivo, muchas personas, lento, límite, quién cambió, ediciones recientes, registro de ediciones
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Mba'e ndeaprendeha

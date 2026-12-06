@@ -33,6 +33,6 @@ Many old Persian and Arabic SHX fonts hold letters already shaped for the screen
 
 ## What is not covered yet
 
-- Text with inline format codes (colours, stacks in an MTEXT) stays in the built-in face.
+- Text with inline format codes (colors, stacks in an MTEXT) stays in the built-in face.
 - Big fonts (the double-byte kind) fill in for codes the main font lacks, but a text in an East Asian code page that CadCraft has already turned into Unicode is not mapped back to the font's double-byte codes.
 - The font reader follows the published description of the format and was tested on fonts made for CadCraft. If one of yours draws wrongly, send us the font and the drawing.

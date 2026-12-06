@@ -2,7 +2,7 @@
 title: Obrisovanje črt kot zgrajeno nad oblakom točk
 summary: Pripnite laserski posnetek (LAS, LAZ, E57, PLY, PCD, PTX, PTS ali XYZ) pod risbo, prerežite tloris skozi njega in narišite zidove, vrata in stebre z lovljenjem objektov na njegove točke.
 keywords: oblak točk, pointcloudattach, pcattach, pointcloud, pc, laserski posnetek, posnetek, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, kot zgrajeno, dejansko stanje, izmera, rez, rez tlorisa, vozlišče, lovljenje, obris, obstoječe stanje
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Kaj boste naredili

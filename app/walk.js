@@ -42,6 +42,7 @@
  * attributes are never drawn.
  */
 
+import { adjustOf, colourNeutral } from './picture-adjust.js';
 import { prims, txPrim, txEntity, insertMatrix, ellipsePoints, mMul, mApply, dimParts, attrTexts, textLayout, TAU } from './geom.js';
 import { resolveColor } from './doc.js';
 import { bpParts } from './blockparams.js';   // 0.10 SU.1804
@@ -73,7 +74,7 @@ const COMPOSITE = new Set(['insert', 'dim', 'mleader']);   // objects that draw 
 /** 0.11 PERF.9 (perf-finish-11): walk() runs walkSteps() at once. walkSteps is the same walk as a generator: it yields now and then (also
  *  inside a block reference with many objects), so view.js can build a big drawing's picture in slices (slices.js); the output is the same. */
 export function walk(doc, entities, out, opts = {}) { runNow(walkSteps(doc, entities, out, opts)); }
-export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen = null, penLt = null, ltTable = 1, lockFade = 0, solids = null } = {}) {   // ORS.28: lockFade 0–0.9 = how much objects on locked layers fade (view.js passes it; plots never do)
+export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen = null, penLt = null, ltTable = 1, lockFade = 0, solids = null, refAlpha = REF_FADE, refHide = false, rest = null } = {}) {   // MW.90: refAlpha / refHide = how REFEDIT draws what is outside its working set, rest = { hide, alpha, keep } the rest of a sheet while a viewport is entered (view.js only; plots never pass them)   // ORS.28: lockFade 0–0.9 = how much objects on locked layers fade (view.js passes it; plots never do)
   // per-viewport layer overrides (VP.3, frozenSet(vp).ovr): the layers as that viewport shows them
   const ovr = frozen && frozen.ovr;
   if (ovr && ovr.size) {
@@ -84,7 +85,9 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
     }
     doc = Object.assign(Object.create(Object.getPrototypeOf(doc)), doc, { layers });
   }
+  const peek = frozen && frozen.peek;   // MW.24 LAYWALK: a Set of upper-case names that are the only ones drawn, whatever the layer table says (view only)
   const shown = (name) => {
+    if (peek) return peek.has(String(name).toUpperCase());
     if (frozen && frozen.size && frozen.has(String(name).toUpperCase())) return false;
     const l = doc.layers.get(name);
     return !l || (l.on && !l.frozen && (!plot || l.plot !== false));
@@ -254,11 +257,14 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
   // REFEDIT (0.6 DF.5): the reference being edited is not drawn, everything outside the working set is drawn faded
   const re = doc.refEdit || null;   // only the edited space's own objects are touched (re.map.get(e.id) === e below)
   const plain = out;
-  const fade = (o) => ({ ...(o || {}), alpha: (o?.alpha ?? 1) * REF_FADE });
-  const fv = floorView(doc, frozen);   // 0.9 PLAN2D.3: other floors faded, floors turned off skipped
-  const faded = re || fv ? { ...plain, stroke: (c, p, lw, o) => plain.stroke(c, p, lw, fade(o)), fill: (c, l, s, o) => plain.fill(c, l, s, o?.wipe ? o : fade(o)), text: (c, e, o) => plain.text(c, e, fade(o)),
+  // MW.90: one faded sink for each strength (REFEDIT's, the other floors', the rest of a sheet while a viewport is entered)
+  const fadedBy = (k) => { const fade = (o) => ({ ...(o || {}), alpha: (o?.alpha ?? 1) * k }); return { ...plain, stroke: (c, p, lw, o) => plain.stroke(c, p, lw, fade(o)), fill: (c, l, s, o) => plain.fill(c, l, s, o?.wipe ? o : fade(o)), text: (c, e, o) => plain.text(c, e, fade(o)),
     ...(plain.segs ? { segs: (c, sg, mm, lw, o) => plain.segs(c, sg, mm, lw, fade(o)) } : {}),
-    ...(plain.infinite ? { infinite: (c, e, lw, o) => plain.infinite(c, e, lw, fade(o)) } : {}), ...(plain.pdf ? { pdf: (p) => plain.pdf({ ...p, alpha: (p.alpha ?? 1) * REF_FADE }) } : {}), ...(plain.picture ? { picture: (p) => plain.picture({ ...p, alpha: (p.alpha ?? 1) * REF_FADE }) } : {}) } : plain;
+    ...(plain.infinite ? { infinite: (c, e, lw, o) => plain.infinite(c, e, lw, fade(o)) } : {}), ...(plain.pdf ? { pdf: (p) => plain.pdf({ ...p, alpha: (p.alpha ?? 1) * k }) } : {}), ...(plain.picture ? { picture: (p) => plain.picture({ ...p, alpha: (p.alpha ?? 1) * k }) } : {}) }; };
+  const fv = floorView(doc, frozen);   // 0.9 PLAN2D.3: other floors faded, floors turned off skipped
+  const refK = refAlpha > 0 && refAlpha <= 1 ? refAlpha : REF_FADE;
+  const faded = re ? fadedBy(refK) : fv ? fadedBy(REF_FADE) : plain, fadedFloor = fv ? (refK === REF_FADE || !re ? faded : fadedBy(REF_FADE)) : plain;
+  const restOut = rest && !rest.hide ? fadedBy(rest.alpha > 0 && rest.alpha < 1 ? rest.alpha : REF_FADE) : null;
   // ORS.5 (objhide.js): objects hidden for the session are not drawn. ORS.28 (lockedlayers.js): objects on locked layers draw faded.
   const orsHid = doc.orsHidden && doc.orsHidden.size ? doc.orsHidden : null;
   const lk = lockFade > 0 && lockFade < 1 && !plot ? 1 - lockFade : 0, lfade = (o) => ({ ...(o || {}), alpha: (o?.alpha ?? 1) * lk });
@@ -268,10 +274,11 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
   const av = annoView(doc, frozen);   // ORS.26: null unless a drawing uses annotation scale lists
   for (let e of entities) {
     if (orsHid && orsHid.has(e.id)) continue;   // ORS.5
-    if (re && re.map.get(e.id) === e) { if (e.id === re.ref) continue; out = re.ids.has(e.id) ? plain : faded; } else out = plain;
+    if (re && re.map.get(e.id) === e) { if (e.id === re.ref) continue; if (refHide && !re.ids.has(e.id)) continue; out = re.ids.has(e.id) ? plain : faded; } else out = plain;   // MW.90: refHide skips what is outside the working set
+    if (rest && e.id !== rest.keep) { if (rest.hide) continue; out = restOut; }   // MW.90: the rest of the sheet while a viewport is entered (its own frame stays)
     if (av && e.ann) { e = av(e); if (!e) continue; }   // ORS.26: the size for this viewport's scale, or not shown there
     if (lockOut && out === plain && doc.layers.get(e.layer)?.locked) out = lockOut;   // ORS.28
-    if (fv && e.type !== 'viewport') { const f = fv(e); if (f === 2) continue; if (f === 1) out = faded; }
+    if (fv && e.type !== 'viewport') { const f = fv(e); if (f === 2) continue; if (f === 1) out = fadedFloor; }
     if (e.type === 'viewport') {
       // the view shows whatever its layer; the border follows the layer like anything else
       out.viewport?.(e);
@@ -318,7 +325,8 @@ function pictureOut(e, mm, o) {
   const u = vec(p.ux, p.uy), v = vec(p.vx, p.vy);
   const clip = [];
   for (const q of e.pts) { const r = mm ? mApply(mm, q) : q; clip.push(r.x, r.y); }
-  return { file: p.file, place: { x: at.x, y: at.y, ux: u.x, uy: u.y, vx: v.x, vy: v.y, w: p.w, h: p.h }, clip, alpha: (o?.alpha ?? 1) * (1 - (Number.isFinite(p.fade) ? Math.max(0, Math.min(100, p.fade)) / 100 : 0)) };
+  return { file: p.file, place: { x: at.x, y: at.y, ux: u.x, uy: u.y, vx: v.x, vy: v.y, w: p.w, h: p.h }, clip, alpha: (o?.alpha ?? 1) * (1 - (Number.isFinite(p.fade) ? Math.max(0, Math.min(100, p.fade)) / 100 : 0)),
+    ...(colourNeutral(p) ? {} : { adj: adjustOf(p) }) };   // MW.87: brightness, contrast, saturation, hue (fade is in alpha)
 }
 
 /**
@@ -345,7 +353,7 @@ export function frozenSet(vp, hasFloors = false) {
 export function frozenKey(set) {
   if (!set) return '';
   const o = set.ovr ? '\u0001' + JSON.stringify([...set.ovr].sort((a, b) => (a[0] < b[0] ? -1 : 1))) : '';
-  return [...set].sort().join('\n') + o + (set.vpc ? '\u0002' + JSON.stringify(set.vpc) : '') + (set.flr ? '\u0003' + set.flr : '') + (set.anno ? '\u0005' + set.anno.id + ':' + set.anno.s : '') + (!set.size && !set.ovr && !set.vpc && !set.flr && !set.anno ? '\u0004' : '');   // 0.8 SU.912
+  return (set.peek ? '\u0006' + [...set.peek].sort().join('\n') + '\u0006' : '') + [...set].sort().join('\n') + o + (set.vpc ? '\u0002' + JSON.stringify(set.vpc) : '') + (set.flr ? '\u0003' + set.flr : '') + (set.anno ? '\u0005' + set.anno.id + ':' + set.anno.s : '') + (!set.size && !set.ovr && !set.vpc && !set.flr && !set.anno && !set.peek ? '\u0004' : '');   // 0.8 SU.912
 }
 
 const mm2 = (ps, m) => (m ? ps.flatMap((q) => txPrim(q, m)) : ps);

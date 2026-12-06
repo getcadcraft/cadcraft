@@ -1,18 +1,18 @@
 ---
 title: History: versions and what changed
-summary: See the versions of a drawing (copies Studio keeps when you save, and the cloud's), open or restore one, and compare two with what changed shown in colour.
+summary: See the versions of a drawing (copies Studio keeps when you save, and the cloud's), give one a name, open or restore one, and compare two with what changed shown in color.
 section: tasks
 order: 135
-keywords: history, versions, version history, restore, previous version, undo a save, compare, compare drawings, dwgcompare, changes, added, removed, changed, snapshot, backup, cloud versions
+keywords: name a version, named version, milestone, rename version, history, versions, version history, restore, previous version, undo a save, compare, compare drawings, dwgcompare, changes, added, removed, changed, snapshot, backup, cloud versions
 ---
 
 ## What you will make
 
-A look at an earlier version of a drawing, and a list of what is different from now: what was added, what was removed and what changed, marked in colour on the drawing.
+A look at an earlier version of a drawing, and a list of what is different from now: what was added, what was removed and what changed, marked in color on the drawing.
 
 ## Open History
 
-Type `HISTORY` (or `HIST`) and press {{key:Enter}}, or choose {{ui:History…}} in the {{ui:More}} menu of the {{ui:View}} group. The panel opens beside the drawing and stays open while you work, so you can pan and zoom the drawing with the colours on it.
+Type `HISTORY` (or `HIST`) and press {{key:Enter}}, or choose {{ui:History…}} in the {{ui:More}} menu of the {{ui:View}} group. The panel opens beside the drawing and stays open while you work, so you can pan and zoom the drawing with the colors on it.
 
 History works in CadCraft Studio. In a browser, the panel only says so.
 
@@ -22,6 +22,17 @@ History works in CadCraft Studio. In a browser, the panel only says so.
 - **In the cloud.** When you open a drawing from your cloud files in Studio, the panel also lists {{ui:In the cloud}}: every version the cloud holds, with its number, who saved it and the note. The panel only reads them. CadCraft does not send its own saves to the cloud yet, so these are the versions saved from other devices and the web. Sign in again in Studio if it says the sign-in ran out.
 
 A drawing you have not saved yet has no copies: save it first.
+
+## Name a version
+
+A version you name is one you can find, compare and restore later by its name.
+
+- To name the drawing as it is now, type a name in {{ui:Name this drawing as it is now}} (for example, Issued for permit) and click {{ui:Keep with this name}}. If the drawing is the same as the newest copy, that copy gets the name; if you have changed it since, Studio keeps a new copy with the name. This needs a drawing that has a file in Studio: save it first.
+- To name a version in the list, click {{ui:Name}} on it, type the name and click {{ui:Save name}}. {{ui:Rename}} changes a name; {{ui:Remove name}} takes it off. Removing a name never removes the version: it stays in History like any other.
+- A name shows in place of "Saved here", and in {{ui:Compare with}}, so you can compare two named versions: choose one in {{ui:Compare with}}, then click {{ui:Compare}} on the other. {{ui:Show named versions only}} hides the rest of the list.
+- Studio drops the oldest unnamed copies past the 25-copy and 400 MB limits, but it never drops a named copy for those limits. A copy that loses its name is under the limits again.
+- Names are at most 80 characters, on one line.
+- The cloud's versions can be named too. The cloud stores the name next to the version, so every computer and every team member who can see the drawing sees it. Naming needs permission to change the drawing: someone who can only view it sees the names but cannot set them. If the cloud cannot be reached when you name one, the name waits on this computer, the row says so, and History sends it the next time it opens online.
 
 ## Open or restore a version
 
@@ -36,9 +47,9 @@ A drawing you have not saved yet has no copies: save it first.
    - **green** objects were added,
    - **red** objects were removed (they are in the older version only),
    - **orange** objects changed: the new shape is solid and the old one dashed.
-4. {{ui:Show on the drawing}} turns the colours off and on; {{ui:Clear the colours}} takes the result away. Closing the panel clears them too.
+4. {{ui:Show on the drawing}} turns the colors off and on; {{ui:Clear the colors}} takes the result away. Closing the panel clears them too.
 
-The list says what changed in a changed object: its text, that it moved, its shape, its layer, colour, linetype or lineweight. Each sheet is compared on its own; the colours show on the sheet that is open.
+The list says what changed in a changed object: its text, that it moved, its shape, its layer, color, linetype or lineweight. Each sheet is compared on its own; the colors show on the sheet that is open.
 
 :::note
 A drawing has no lasting number for each object, so CadCraft matches objects by what they are: the same object on both sides is unchanged; an object of the same type and layer that lies within its own size of an old one is the same object, changed; whatever is left is added or removed. An object moved far from where it was shows as removed in one place and added in the other. A block reference counts the content of its block.

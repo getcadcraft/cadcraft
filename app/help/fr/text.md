@@ -2,7 +2,7 @@
 title: Ajouter du texte et des étiquettes
 summary: Placer des étiquettes de pièce avec du texte sur une ligne, rédiger des notes à retour à la ligne avec du texte paragraphe saisi sur place, et modifier le texte ensuite.
 keywords: texte, dtext, mtext, mleader, multileader, repère, revcloud, nuage de révision, cloud, rechercher, remplacer, rechercher et remplacer, paragraphe, retour à la ligne, interligne, étiquette, note, annotation, hauteur, justifier, textmask, masque de fond, masque, wipeout, rotation, modifier le texte, ddedit, textedit, police
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Ce que vous allez créer

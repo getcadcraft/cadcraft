@@ -2,7 +2,7 @@
 title: Joonistamine ilma nägemiseta
 summary: Lülita Juurdepääs sisse ja CadCraft ütleb iga käsu ja tulemuse ekraanilugeja kaudu, kirjeldab joonist ja seda, mis on kursori lähedal, lubab kursorit klaviatuuriga liigutada, mängib iga haakepunkti ja haardepunkti jaoks heli ning võtab käske vastu häälega, kui su brauser seda su arvutis oskab.
 keywords: juurdepääsetavus, ekraanilugeja, pime, nägemispuue, NVDA, VoiceOver, JAWS, Orca, klaviatuurikursor, häälkäsud, kõne, helid, haakepunkti helid, joonise kirjeldus, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Juurdepääs** lubab joonistada ilma ekraani nägemata. See on väljas, kuni selle sisse lülitad, nii et keegi ei saa seda kogemata.

@@ -2,7 +2,7 @@
 title: Weka tabaka za ramani chini ya mchoro
 summary: Onyesha ramani za mitaa, picha za angani au picha yenye faili la dunia chini ya nafasi ya modeli, zikiwekwa kwa mfumo wa kuratibu wa mchoro.
 keywords: ramani, tabaka za ramani, maplayers, ml, geomap, ramani ya msingi, angani, setilaiti, vigae, xyz, wms, wmts, huduma ya ramani, faili la dunia, mfumo wa kuratibu, epsg, state plane, utm, georeference, mpango wa eneo, geolocation, eneo la kijiografia, geodata, imehifadhiwa, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Utakachotengeneza

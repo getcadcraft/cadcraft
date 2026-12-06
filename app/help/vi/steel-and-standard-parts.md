@@ -2,7 +2,7 @@
 title: Đặt thép hình và chi tiết tiêu chuẩn
 summary: Vẽ tiết diện thép, mặt đứng và thanh 3D từ các bảng tiết diện đã công bố, đặt bu lông, đai ốc, vòng đệm, chốt, ổ trục, then và bánh răng theo tiêu chuẩn của chúng, rồi liệt kê trong danh sách chi tiết.
 keywords: thép, tiết diện, hồ sơ, hình dạng, thép hình W, dầm chữ I, thép chữ C, thép góc, hss, ống, ipe, hea, heb, upn, dầm, cột, thanh, mặt đứng, aisc, en 10365, bu lông, vít, đai ốc, vòng đệm, chốt, ổ trục, then, rãnh then, bánh răng, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, chi tiết tiêu chuẩn, danh sách chi tiết, bảng kê vật tư, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Tab {{ui:Chuẩn}} của thư viện có hai loại mục, được tạo ngay tại đây từ các bảng đã công bố (không tải xuống gì):

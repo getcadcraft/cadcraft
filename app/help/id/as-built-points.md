@@ -2,7 +2,7 @@
 title: Periksa titik as-built
 summary: Baca titik yang diukur tim survei dan bandingkan dengan titik dan blok gambar: dalam atau di luar toleransi, tidak diukur, dan lebih — ditandai di gambar dan ditulis sebagai laporan CSV.
 keywords: as built, as-built, asbuilt, survei, total station, pematokan, setting out, stake out, file titik, csv, txt, pnezd, penzd, xyz, toleransi, deviasi, periksa, bandingkan, exportpoints, titik tata letak
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) adalah separuh lainnya dari {{cmd:EXPORTPOINTS}}: Anda mengekspor titik gambar untuk lapangan, regu menandainya dan mengukur apa yang telah dibangun, dan ASBUILT membandingkan file mereka dengan gambar.

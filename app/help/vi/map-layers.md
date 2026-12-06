@@ -2,7 +2,7 @@
 title: Lớp bản đồ dưới bản vẽ
 summary: Hiển thị bản đồ đường phố, ảnh trên không hoặc một hình ảnh kèm tệp thế giới dưới không gian mô hình, được đặt theo hệ tọa độ của bản vẽ.
 keywords: bản đồ, lớp bản đồ, maplayers, ml, geomap, bản đồ nền, ảnh vệ tinh, ảnh trên không, ô bản đồ, xyz, wms, wmts, dịch vụ bản đồ, tệp thế giới, hệ tọa độ, epsg, state plane, utm, định vị địa lý, mặt bằng tổng thể, vị trí địa lý, dữ liệu địa lý, đã lưu, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Bạn sẽ tạo gì

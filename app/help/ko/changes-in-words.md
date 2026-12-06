@@ -2,7 +2,7 @@
 title: 두 버전의 변경 사항을 글로 설명하기
 summary: 기록에서 도면의 두 버전을 비교하고 평이한 목록을 받습니다. 시트의 어느 위치인지, 얼마나 큰지, 무엇이 추가, 삭제, 변경되었는지, 바뀐 문자가 무엇인지 보여 줍니다.
 keywords: 변경 사항, changes, 비교, compare, 개정, revisions, 기록, history, 무엇이 바뀌었나, what changed, 글로 목록 보기, list in words, 버전, version, 차이, difference, 문자 변경, text changed
-from: 96171a90
+from: be928819
 ---
 
 {{ui:기록}}을 열고 버전을 고른 다음 {{ui:비교}}를 선택합니다. 도면의 표시 옆에 {{ui:글로 목록 보기}} 버튼이 있습니다.

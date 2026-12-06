@@ -2,7 +2,7 @@
 title: Dodavanje teksta i oznaka
 summary: Postavi oznake prostorija jednorednim tekstom, napiši napomene koje se prelamaju pasus-tekstom upisanim direktno na crtež, i kasnije uređuj tekst.
 keywords: tekst, dtext, mtext, mleader, multileader, vodilica, revcloud, revizioni oblak, oblak, pronađi, zamijeni, pronađi i zamijeni, pasus, prelamanje, razmak redova, oznaka, napomena, anotacija, visina, poravnanje, textmask, maska pozadine, maska, wipeout, rotacija, uredi tekst, ddedit, textedit, font
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Šta ćeš napraviti

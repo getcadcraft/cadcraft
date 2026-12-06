@@ -2,7 +2,7 @@
 title: 3D ماڈل کو USD کے طور پر ایکسپورٹ کریں
 summary: 3D ٹیب کے سولڈز کو رینڈرنگ پروگراموں اور دوسرے 3D سافٹ ویئر کے لیے USD کے طور پر لکھیں۔
 keywords: usd, usda, usdc, usdz, openusd, ایکسپورٹ, export, 3d, سولڈز, solids, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D ٹیب کے سولڈز USD کے طور پر لکھے جا سکتے ہیں۔

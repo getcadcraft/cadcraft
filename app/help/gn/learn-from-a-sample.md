@@ -2,7 +2,7 @@
 title: Aprender con un plano de ejemplo
 summary: Ejeabre CadCraft-pe ejemplo casa térã ejemplo conforme a obra, ha eheka hojas, title block, cotas ha capas.
 keywords: ejemplo, ejemplos, plano de ejemplo, aprender, tutorial, recorrido, title block, hojas, conforme a obra, conjunto arquitectónico, abrir un ejemplo
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Mba'e ndejeikuaa

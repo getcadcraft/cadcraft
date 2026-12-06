@@ -2,7 +2,7 @@
 title: Çizimi sınıflarla düzenleyin
 summary: Sınıflar nesneleri katmanların üzerinden ikinci bir yolla sıralar (Lighting-Fixtures-Spot): bunları gösterin ve gizleyin, renk, çizgi tipi, çizgi kalınlığı, dolgu ve metin stili verin; nesneler bunları "sınıfa göre" alabilir ve yeni nesnelerin gireceği sınıfı belirleyin.
 keywords: sınıf, sınıflar, CLASSES, CLS, CLASS, sınıfa göre, ByClass, etkin sınıf, oluştururken kullan, Yok, tasarım katmanı, katman ölçeği, kot, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Katmanlar bir nesnenin çizimde *nerede* durduğunu; sınıflar ise *ne* olduğunu belirtir. `Level 1` katmanındaki bir duvar `Walls-Exterior` sınıfında olabilir; `Ceiling` katmanındaki bir spot ışık ise `Lighting-Fixtures-Spot` sınıfında olabilir. Katmanlar arasında hiçbir şeyi taşımadan, tüm katmanlardaki bütün ışıkları aynı anda gizleyebilir ya da bütün dış duvarları daha kalın çizgiyle çıktı alabilirsiniz.

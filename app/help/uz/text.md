@@ -2,7 +2,7 @@
 title: Matn va yorliqlar qoʻshish
 summary: Xona yorliqlarini bir qatorli matn bilan joylashtiring, qator oʻraydigan izohlarni joyida yozilgan abzats matni bilan yozing va keyin matnni tahrirlang.
 keywords: matn, dtext, mtext, mleader, multileader, yetakchi, revcloud, revizion bulut, bulut, topish, almashtirish, topish va almashtirish, abzats, oʻrash, qator oraligʻi, yorliq, izoh, izohlash, balandlik, hizalash, textmask, fon niqobi, niqob, wipeout, aylantirish, matnni tahrirlash, ddedit, textedit, shrift
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Nima yasaysiz

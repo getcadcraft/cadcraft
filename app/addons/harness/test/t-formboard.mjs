@@ -17,7 +17,7 @@ section('Formboard: every segment at its true length');
   // a drawing in units of half a millimetre (k = 2 units per mm): 200 units drawn = 100 mm
   const g2 = R.harnessGraph({ k: 2, nodes: [{ id: 'A', x: 40, y: 20 }, { id: 'B', x: 240, y: 20 }], segs: [{ id: 'S1', a: 'A', b: 'B', len: null }] });
   const L2 = F.layoutTrue(g2, 2);
-  ok(near(L2.pos.get('A').x, 20) && near(L2.pos.get('A').y, 10) && near(L2.pos.get('B').x, 120), 'drawing units are turned into millimetres (k = 2): 200 units is 100 mm');
+  ok(near(L2.pos.get('A').x, 20) && near(L2.pos.get('A').y, 10) && near(L2.pos.get('B').x, 120), 'drawing units are turned into millimeters (k = 2): 200 units is 100 mm');
   // a 3-4-5 triangle whose third side is typed 600: it closes a loop, laid 500 apart
   const g3 = R.harnessGraph({ k: 1, nodes: [{ id: 'N1', x: 0, y: 0 }, { id: 'N2', x: 300, y: 0 }, { id: 'N3', x: 300, y: 400 }], segs: [{ id: 'S1', a: 'N1', b: 'N2' }, { id: 'S2', a: 'N2', b: 'N3' }, { id: 'S3', a: 'N3', b: 'N1', len: 600 }] });
   const fb3 = F.formboard({ graph: g3 });
@@ -46,7 +46,7 @@ section('Formboard: fixtures');
   const forks = fb.fixtures.filter((f) => f.kind === 'fork');
   ok(forks.length === 3 && forks.every((f) => near(Math.hypot(f.x - 1000, f.y), 25)), 'the branch point gets a fork on each of its three segments, 25 mm out');
   const f1 = forks.find((f) => f.ref === 'N2/S1'), pegs = F.pegsOf(f1);
-  ok(near(f1.gap, 10 + 2 * 1 + 4) && near(Math.abs(pegs[0].y - pegs[1].y), 16) && near(pegs[0].x, 975), 'a peg pair opens to the bundle diameter plus 1 mm each side (centres 16 mm apart for a 10 mm bundle and 4 mm pegs)');
+  ok(near(f1.gap, 10 + 2 * 1 + 4) && near(Math.abs(pegs[0].y - pegs[1].y), 16) && near(pegs[0].x, 975), 'a peg pair opens to the bundle diameter plus 1 mm each side (centers 16 mm apart for a 10 mm bundle and 4 mm pegs)');
   ok(fb.fixtures.filter((f) => f.kind === 'end').length === 3 && fb.counts.pegs === (4 + 1 + 3 + 3) * 2 && fb.counts.holder === 0, 'three loose ends get an end peg pair; 22 pegs in all', JSON.stringify(fb.counts));
   // a bend of 90 degrees gets a fork each side; a straight-through node none
   const gb = R.harnessGraph({ k: 1, nodes: [{ id: 'A', x: 0, y: 0 }, { id: 'B', x: 100, y: 0 }, { id: 'C', x: 200, y: 0 }, { id: 'D', x: 200, y: 100 }], segs: [{ id: 'S1', a: 'A', b: 'B' }, { id: 'S2', a: 'B', b: 'C' }, { id: 'S3', a: 'C', b: 'D' }] });
@@ -80,8 +80,8 @@ section('Formboard: connector faces and pin-out tables');
   ok(x1.table.x + x1.table.w <= x1.x - x1.w / 2 && x2.table.x >= x2.x + x2.w / 2, 'and the pin-out table beyond the face, clear of it');
   ok(fb.counts.holder === 2 && fb.fixtures.filter((f) => f.kind === 'end').length === 0, 'a node with a connector gets a holder instead of an end peg');
   const pin = F.pinoutList(fb);
-  ok(pin.rows.length === 4 && pin.rows[0].join('|') === '-X1|N1|1|W1|RD|1.5|-X2:A', 'the pin-out list: device, node, pin, wire, colour, gauge, to', pin.rows[0].join('|'));
-  const ents = F.formboardEnts(fb, { title: 'formboard', pin: 'Pin', wire: 'Wire', color: 'Colour', gauge: 'Gauge', to: 'To' });
+  ok(pin.rows.length === 4 && pin.rows[0].join('|') === '-X1|N1|1|W1|RD|1.5|-X2:A', 'the pin-out list: device, node, pin, wire, color, gauge, to', pin.rows[0].join('|'));
+  const ents = F.formboardEnts(fb, { title: 'formboard', pin: 'Pin', wire: 'Wire', color: 'Color', gauge: 'Gauge', to: 'To' });
   ok(ents.some((e) => e.type === 'text' && e.s === 'H1: formboard') && ents.some((e) => e.type === 'text' && e.s === '-X1') && ents.some((e) => e.type === 'text' && e.s === 'S1  500') && ents.some((e) => e.type === 'text' && e.s === '2 × Ø4.9'), 'the drawing names the board, the connectors, each segment with its length, and the wires and diameter of each bundle');
 }
 

@@ -2,7 +2,7 @@
 title: Landela imigqa yokwakhiwe phezu kwefu lamaphoyinti
 summary: Hambisa ifayela loskeni lwelaser (LAS, LAZ, E57, PLY, PCD, PTX, PTS noma XYZ) ngaphansi komdwebo, sika isiqephu sepulani kulo, bese udweba udonga, iminyango nezinsika ngokubamba amaphoyinti alo nge-object snap.
 keywords: ifu lamaphoyinti, pointcloudattach, pcattach, pointcloud, pc, uskeni lwelaser, uskeni, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, okwakhiwe, okwakhiwe ngempela, ukuhlola umhlaba, isiqephu, ukusika ipulani, inodi, snap, landela, izimo ezikhona
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Okuzokwakhiwa

@@ -2,7 +2,7 @@
 title: Klasse-afwijkingen per viewport
 summary: Verberg op een blad een klasse of geef die in één viewport een andere kleur, lijndikte of vulling; het model en de andere viewports blijven zoals ze zijn.
 keywords: viewport, klasse-afwijking, viewport-afwijking, klasse verbergen in viewport, blad, indeling, VPLAYER, plotten, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Een blad toont vaak hetzelfde model meer dan één keer: een plattegrond met het meubilair en een plattegrond zonder, of een verlichtingsplan waarin alleen de lampen in kleur staan. Een klasse-afwijking per viewport verandert hoe één [klasse](topic:classes) eruitziet, **alleen in die viewport**.

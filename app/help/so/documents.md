@@ -2,7 +2,7 @@
 title: Dukumentiyada: soo qaadis, noocyada iyo sii deyn
 summary: Ilaali naqshadaha galka mashruuca: soo qaad fayl si qof kale uusan u beddelin, soo celi sida nooc cusub, u dir dib-u-eegis oo sii deyso magac ansixiye; taariikhda, waxa isticmaala waxa, liiska alaabta, iyo xidhmooyinka xaashida oo muujiya nooca.
 keywords: dejinta mashruuca, ansixiyayaasha, maamulayaasha, xarfaha noocyada, ASME, kaliya-akhri, isbarbar dhig noocyada, nuqul furan, partcraft, bimcraft, documents, DOCUMENTS, DOCS, kayd, maamulka dukumentiyada, pdm, soo qaad, soo celi, qufulka, nooc, rev, xarfaha noocyada, sii deyn, la sii daayay, ansixi, dib-u-eegis, duugoobay, meesha la isticmaalo, bom, liiska alaabta, xidhmada xaashida, xidhmada dib-u-eegista, galka mashruuca
-from: ee938722
+from: 28c2471f
 ---
 
 ## Waxa aad samayn doonto

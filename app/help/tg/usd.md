@@ -2,7 +2,7 @@
 title: Содироти модели 3D ҳамчун USD
 summary: Ҷисмҳои тартиби 3D-ро ҳамчун USD барои барномаҳои рендеринг ва дигар нармафзорҳои 3D нависед.
 keywords: usd, usda, usdc, usdz, openusd, export, 3d, solids, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Ҷисмҳои варақаи 3D-ро метавон ҳамчун USD навишт.

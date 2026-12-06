@@ -2,7 +2,7 @@
 title: Desenhos digitalizados e o traçado
 summary: Trazer uma folha digitalizada, escalá-la e endireitá-la, limpá-la, apagar partes dela, fazer snap às suas linhas e traçá-la em linhas e arcos.
 keywords: digitalização, desenho digitalizado, raster, tiff, jpeg, png, escala, alinhar, endireitar, remover pontos, limiar, preto e branco, recortar, apagar, traçar, vetorizar, snap, arcos, trama, desenhos em papel, desenhos antigos, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Da folha de papel aos objetos de desenho

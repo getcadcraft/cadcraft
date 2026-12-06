@@ -2,7 +2,7 @@
 title: 以類別整理圖形
 summary: 類別會以另一種方式（跨越圖層）為物件分類（Lighting-Fixtures-Spot）：可顯示、隱藏、指定色彩、線型、線寬、填滿與文字樣式，物件可「隨類別」採用，並可設定新物件所屬的類別。
 keywords: 類別, classes, CLASSES, CLS, CLASS, 隨類別, ByClass, 目前類別, 建立時採用, 無, 設計圖層, 圖層比例, 高程, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 圖層說明物件在圖形中*位於何處*；類別說明物件*是什麼*。位於圖層 `Level 1` 的牆可以屬於類別 `Walls-Exterior`，位於圖層 `Ceiling` 的射燈可以屬於類別 `Lighting-Fixtures-Spot`。可以一次隱藏所有圖層上的所有燈具，或將所有外牆的列印線寬加粗，而無需在圖層之間移動任何物件。

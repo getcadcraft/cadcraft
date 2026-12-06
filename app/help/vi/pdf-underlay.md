@@ -2,7 +2,7 @@
 title: Lớp nền PDF và nhập PDF
 summary: Đặt một trang PDF dưới bản vẽ để vẽ theo và in, hoặc biến các đường và văn bản của trang thành đối tượng bản vẽ.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, lớp nền, vẽ theo, nhập pdf, quét, mặt bằng, làm mờ, cắt, lớp, bắt điểm, mở pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Hai cách đưa một trang PDF vào

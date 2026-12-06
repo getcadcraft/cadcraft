@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "الكابلات",
   "fiber.inv.csv.homes": "المنازل",
   "fiber.inv.done.example": "حُمّلت شبكة المثال.",
+  "fiber.inv.example.name": "مدينة تجريبية",
+  "fiber.inv.example.co": "المقسم المركزي",
+  "fiber.inv.example.hub": "المحور الشمالي",
+  "fiber.inv.example.cabinet": "خزانة {n}",
+  "fiber.inv.example.closure": "علبة الوصل {n}",
+  "fiber.inv.example.backbone": "العمود الفقري",
+  "fiber.inv.example.feeder": "خط التغذية {n}",
+  "fiber.inv.example.distribution": "خط التوزيع {n}",
+  "fiber.inv.example.house": "منزل {n}",
   "fiber.inv.done.geojson.save": "حُفظت الشبكة كملف GeoJSON.",
   "fiber.inv.done.geojson.open": "قُرئت {nodes} عُقدة و{cables} كابلاً من ملف GeoJSON.",
   "fiber.inv.done.background": "يُعرض ملف GeoJSON هذا خلف الشبكة.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON الفئة N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON الفئة N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON الفئة E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON الفئة E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON الفئة E2",
+  "fiber.say.panel.example_network": "شبكة تجريبية",
+  "fiber.say.panel.drop_7_fiber_1": "كابل التوصيل 7، الليف 1",
+  "fiber.say.panel.pon_branch": "فرع PON"
 }

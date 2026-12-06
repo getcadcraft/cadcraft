@@ -2,7 +2,7 @@
 title: Brzi pregled: 40 svakodnevnih komandi
 summary: Jedna strana sa 40 komandi koje ćete najčešće koristiti, njihovim kratkim nazivima i tasterima koji štede vreme. Preuzmite je kao PDF za štampanje.
 keywords: brzi pregled, brza referenca, komande, aliasi, kratki nazivi, početnik, izbriši, obreži, štampanje, pdf, prečice
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Ukucajte kratki naziv (alias) i pritisnite Enter, ili kliknite alatku. Esc otkazuje. Enter na praznom redu ponavlja poslednju komandu.

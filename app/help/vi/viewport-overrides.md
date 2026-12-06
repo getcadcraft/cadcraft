@@ -2,7 +2,7 @@
 title: Ghi đè lớp của khung nhìn
 summary: Trên một tờ, ẩn một lớp hoặc đổi cho nó màu, độ dày nét hoặc tô khác chỉ trong một khung nhìn; mô hình và các khung nhìn khác giữ nguyên.
 keywords: khung nhìn, ghi đè lớp (class), ghi đè khung nhìn, ẩn lớp trong khung nhìn, tờ, bố cục, VPLAYER, in, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Một tờ thường hiển thị cùng một mô hình hơn một lần: một mặt bằng có nội thất và một mặt bằng không có, hoặc một bản vẽ chiếu sáng nơi chỉ có đèn được tô màu. Ghi đè lớp của khung nhìn thay đổi cách một [lớp](topic:classes) hiển thị **chỉ trong khung nhìn đó**.

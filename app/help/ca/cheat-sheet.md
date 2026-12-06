@@ -2,7 +2,7 @@
 title: Full de referència ràpida: les 40 ordres de cada dia
 summary: Una pàgina amb les 40 ordres que fareu servir més, els seus noms curts i les tecles que estalvien temps. Descarregueu-la en PDF per imprimir-la.
 keywords: full de referència ràpida, referència ràpida, ordres, àlies, noms curts, principiant, esborra, retalla, imprimeix, pdf, dreceres
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Escriviu el nom curt (l'àlies) i premeu Enter, o feu clic a l'eina. Esc cancel·la. Enter en una línia buida repeteix l'última ordre.

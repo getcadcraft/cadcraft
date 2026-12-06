@@ -2,7 +2,7 @@
 title: Kartlag under tegningen
 summary: Vis gatekart, flyfoto eller et bilde med en verdensfil under modellrommet, plassert etter tegningens koordinatsystem.
 keywords: kart, kartlag, maplayers, ml, geomap, bakgrunnskart, flyfoto, satellitt, fliser, xyz, wms, wmts, kartjeneste, verdensfil, koordinatsystem, epsg, state plane, utm, georeferering, situasjonsplan, geolokasjon, geografisk plassering, geodata, lagret, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Det du lager

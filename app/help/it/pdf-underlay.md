@@ -2,7 +2,7 @@
 title: Sottofondi PDF e importazione PDF
 summary: Mettere una pagina PDF sotto il disegno per tracciarla e stamparla, oppure trasformare linee e testo della pagina in oggetti del disegno.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, sottofondo, traccia, importa pdf, scansione, pianta, sfuma, ritaglio, layer, snap, apri pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Due modi per portare una pagina PDF nel disegno

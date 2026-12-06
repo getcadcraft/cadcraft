@@ -2,7 +2,7 @@
 title: Usar parâmetros e equações
 summary: Dê nomes a dimensões, controle-as com expressões como largura / 2, e digite um número em uma dimensão conduzida para alterar o que a conduz.
 keywords: parâmetros, par, gerenciador de parâmetros, equações, expressões, variáveis, bidirecional, intenção de projeto, parâmetro do usuário, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Uma tabela para todas as dimensões

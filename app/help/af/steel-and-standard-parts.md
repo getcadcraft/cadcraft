@@ -2,7 +2,7 @@
 title: Plaas staalprofiele en standaardonderdele
 summary: Teken staalprofiele, aansigte en 3D-lede uit die gepubliseerde profieltabelle, plaas boute, moere, ringe, penne, lagers, sleutels en ratte volgens hul standaarde, en lys hulle in 'n onderdeellys.
 keywords: staal, profiel, vorm, W-vorm, breëflens, I-balk, kanaal, hoek, hss, buis, pyp, ipe, hea, heb, upn, balk, kolom, lid, aansig, aisc, en 10365, bout, skroef, moer, ring, pen, dowel, lager, sleutel, sleutelgleuf, rat, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, standaardonderdele, onderdeellys, materiaallys, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Die biblioteek se {{ui:Standaard}}-oortjie het twee soorte goed, hier gemaak uit gepubliseerde tabelle (niks word afgelaai nie):

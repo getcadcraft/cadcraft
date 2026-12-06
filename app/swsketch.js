@@ -225,7 +225,7 @@ export function docToSwb(doc, { name = 'Drawing1' } = {}) {
     "' Run it in SolidWorks: Tools, Macro, Run, then choose this file. It makes a new part with one sketch on the Front Plane:",
     "' " + out.lines + ' lines, ' + out.arcs + ' arcs, ' + out.circles + ' circles, ' + out.points + ' points, ' + out.relations + ' relations, ' + out.dimensions + ' dimensions, ' + out.globals + ' global variables, ' + out.equations + ' equations.',
     "' Not yet tested in SolidWorks. Failures are written to " + safe(name) + "-cadcraft.log next to this macro; the macro carries on.",
-    "' Units: the part uses the drawing's length unit; the API takes metres, so every coordinate below is in metres.",
+    "' Units: the part uses the drawing's length unit; the API takes meters, so every coordinate below is in meters.",
     'Option Explicit',
     'Dim swApp As Object',
     'Dim swModel As Object',

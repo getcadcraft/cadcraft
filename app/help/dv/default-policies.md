@@ -2,7 +2,7 @@
 title: "ޑިފޯލްޓް ޕޮލިސީތައް: އައު ޑްރޯއިންގ ކޮން ކަމެއް ފެށޭނީ ކަނޑައަޅާ"
 summary: އައު ޑްރޯއިންގ ފެށޭނީ ކޮން ޔުނިޓް، ދިގުމިން ފޯމެޓް، ޕްރިސިޝަން، ޓެކްސްޓް އުސް އަދި ޝީޓް ޕޭޕަރާއި ކަމުގައި ކިތަންމެ ފަހަރަށް ކަނޑައަޅާ، މެޓްރިކަށް އަދި އިމްޕީރިއަލަށް، އަދި އޮފީހުގައި ޕޮލިސީތައް ފަހަރާ ކުޑަ ފައިލަކަށް ޝެއާކުރޭ.
 keywords: default, defaults, default policies, policy, office standard, office defaults, template, new drawing, units, insunits, length format, architectural, precision, luprec, text height, sheet paper, a1, share, export, import, json, ޑިފޯލްޓް, ޕޮލިސީ, ޔުނިޓް, ޕޭޕަރ, ޝެއާ
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## ތިޔަ ކުރާ ކަންތައް

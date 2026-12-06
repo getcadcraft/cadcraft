@@ -2,7 +2,7 @@
 title: Két verzió közötti változások szavakban
 summary: Hasonlítson össze két verziót a rajz előzményeiben, és kapjon egyszerű listát: hol van a lapon, mekkora, mi került hozzá, mi távolodott el vagy változott, és mely szavak változtak.
 keywords: változások, összehasonlítás, revíziók, előzmények, mi változott, listázás szavakkal, verzió, különbség, szöveg változott
-from: 96171a90
+from: be928819
 ---
 
 Nyissa meg az {{ui:Előzmények}} lapot, válasszon egy verziót, és válassza az {{ui:Összehasonlítás}} gombot. A rajzon lévő jelölések mellett van egy gomb: {{ui:Lista szavakkal}}.

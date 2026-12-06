@@ -2,7 +2,7 @@
 title: Dokumendid: väljavõtmine, revisjonid ja väljastamine
 summary: Hoia projektikausta joonised kontrolli all. Võta fail välja, et keegi teine seda ei muudaks, kontrolli see sisse uue revisjonina, saada ülevaatamisele ja väljasta kinnitaja nimega. Ajalugu, mis mida kasutab, materjalide loend ja tiitelplokid, mis näitavad revisjoni.
 keywords: projekti sätted, kinnitajad, administraatorid, revisjonitähed, ASME, ainult lugemiseks, revisjonide võrdlus, koopia avamine, partcraft, bimcraft, dokumendid, DOCUMENTS, DOCS, hoidla, dokumendihaldus, pdm, väljavõtmine, sisse kontrollimine, lukustus, revisjon, rev, revisjonitäht, väljastamine, väljastatud, kinnitamine, ülevaatus, aegunud, kus kasutatud, bom, materjalide loend, tiitelplokk, redaktsiooniplokk, projektikaust
-from: ee938722
+from: 28c2471f
 ---
 
 ## Mida sa valmistad

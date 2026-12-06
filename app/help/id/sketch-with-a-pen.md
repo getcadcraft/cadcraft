@@ -2,7 +2,7 @@
 title: Sketsa dengan pena dan dapatkan geometri yang presisi
 summary: Gambar bebas dengan pena, mouse, atau jari, dan setiap goresan menjadi garis, lingkaran, busur, persegi panjang, atau polyline yang rapi saat Anda mengangkat pena, di-snap ke yang sudah tergambar, dengan ukurannya siap diketik ulang.
 keywords: sketsa, pena, stylus, bebas, jari, bersihkan, presisi, snap, SKETCHLIVE, SKETCHFIX, ukuran, ketik ulang, tekanan, tebal garis, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Mulai {{cmd:SKETCHLIVE}} (atau pilih **Gambar › Lainnya › Sketsa dengan pena**) lalu gambar satu goresan dengan menekan dan menyeret. Saat Anda mengangkat pena, CadCraft membaca apa yang Anda maksud dan memasukkannya ke gambar:

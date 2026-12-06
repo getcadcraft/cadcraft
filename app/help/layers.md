@@ -3,7 +3,7 @@ title: Organize a drawing with layers
 summary: Create layers for walls, doors and notes, set colors, make a layer current, and turn layers off, freeze, lock or keep them from plotting.
 section: tasks
 order: 70
-keywords: layer, layers, la, current layer, freeze, thaw, lock, off, on, plot, no plot, colour, color, layer properties, layiso, layuniso, isolate, layoff, layfrz, laymcur, layon, laythw, rename, laymrg, merge, laydel, delete layer, layer state, layer states, layerstate, las, save layers, restore layers
+keywords: layer, layers, la, current layer, freeze, thaw, lock, off, on, plot, no plot, colour, color, layer properties, layiso, layuniso, isolate, layoff, layfrz, laymcur, layon, laythw, rename, laymrg, merge, laydel, delete layer, layer state, layer states, layerstate, las, save layers, restore layers, laywalk, layer walk, walk layers, step through layers, empty layers, purge empty layers
 ---
 
 ## What you will make
@@ -90,6 +90,19 @@ You do not need to know a layer's name: pick an object on it. Type the command, 
 
 The current layer is never turned off or frozen this way: the history says so, and you can make another layer current with {{cmd:LAYMCUR}} first. Picking a block reference uses the reference's own layer.
 
+## Walk through the layers
+
+Someone sends you a drawing with eighty layers and you want to know what is on each. Type {{cmd:LAYWALK}}, or open {{ui:Tools}} › {{ui:Layer walk}} in the {{ui:Layers}} panel. A small window lists every layer with its object count; layers with no object anywhere are marked empty. The window stays open while you work: the command line, zoom and pan keep working.
+
+- Click a layer, or press {{key:Down}} and {{key:Up}}: the drawing shows that layer alone. Layers that are off or frozen are shown too while you walk (that is the point). {{key:Ctrl}} or {{key:Shift}} click, or {{key:Shift}} with the arrows, shows several.
+- Type a filter such as `a*` (`*` and `?` stand for any text and any one letter, capitals do not matter) to list only the layers that match.
+- {{ui:Select objects}} asks for objects in the drawing and marks their layers in the list.
+- Tick empty layers and press {{ui:Purge ticked}} to delete them in one undo step. Layer 0, the current layer and the layers of a linked drawing cannot be ticked.
+- Walking changes only what you see: the Layers panel switches do not move, there is no undo step and the drawing is not marked as changed. Plots, sheets and saved files never use it.
+- {{ui:Close}} or {{key:Esc}}: with {{ui:Restore on exit}} ticked (the default) the drawing looks as before. Untick it and the layers shown are turned on and all others off, as one undo step; the current layer is never turned off (if it is not shown, the first shown layer becomes current).
+
+Not tried yet: the Layer walk with Studio windows, touch screens, sheets and viewports, and linked drawings. It shows the model space.
+
 ## Rename, merge and delete layers
 
 - {{cmd:RENAME}}: type `LA`, the old name and the new one. Every object on the layer follows. (`B` renames a block the same way, with every reference to it.)
@@ -101,6 +114,20 @@ Each is one undo step. All three are in {{ui:Tools}} at the top of the {{ui:Laye
 1. Click one wall line, then type `LAYISO` and press {{key:Enter}}. Only Walls stays on.
 2. Draw or change what you need on Walls.
 3. Type `LAYUNISO` and press {{key:Enter}}. Doors and Notes come back.
+
+## A layer for each kind of object
+
+Draw dimensions on A-DIMS, hatches on A-HATCH and layout viewports on a layer that does not print, without changing the current layer before each command.
+
+1. Open {{ui:Settings}} › {{ui:Drawing}} › {{ui:Layer by kind}}. Every row starts on {{ui:Current layer}}, so a drawing behaves as before.
+2. Type a layer name for a kind, or pick one from the list. A name that does not exist is fine: the layer is made the first time an object of that kind is drawn. Tick {{ui:Not printed}} for a layer made for viewports, say.
+3. Draw as usual. A new dimension goes on its layer, the current layer stays as it was.
+
+The kinds are dimensions, leaders, text, tables, hatches, revision clouds, layout viewports, center marks, centerlines, images and external references. {{cmd:KINDLAYER}} does the same from the command line.
+
+- Only **new** objects are ruled. Objects already drawn, copies, pasted objects and objects a script makes with a layer named are not moved.
+- It is one undo step, and kept in the drawing (DWG and DXF). Undoing a dimension removes the dimension; the layer made for it stays. Setting a kind back to {{ui:Current layer}} sends the next object to the current layer again.
+- Not tried yet: drawings saved by other programs with such settings, and Studio windows. Not built: a layer per dimension style, rules by object size.
 
 ## Common mistakes
 

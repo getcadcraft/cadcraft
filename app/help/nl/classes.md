@@ -2,7 +2,7 @@
 title: Een tekening ordenen met klassen
 summary: Klassen ordenen objecten op een tweede manier, over lagen heen (`Lighting-Fixtures-Spot`): toon en verberg ze, geef ze een kleur, lijntype, lijndikte, vulling en tekststijl die objecten "volgens klasse" kunnen overnemen, en stel de klasse in waarin nieuwe objecten komen.
 keywords: klasse, klassen, CLASSES, CLS, CLASS, volgens klasse, ByClass, actieve klasse, gebruiken bij maken, Geen, ontwerplaag, laagschaal, hoogte, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Lagen geven aan *waar* een object in de tekening hoort; klassen geven aan *wat* het is. Een wand op laag `Level 1` kan in klasse `Walls-Exterior` zitten, een spotlamp op laag `Ceiling` in klasse `Lighting-Fixtures-Spot`. U kunt in één keer elke lamp op elke laag verbergen, of elke buitenwand zwaarder laten plotten, zonder iets naar een andere laag te verplaatsen.

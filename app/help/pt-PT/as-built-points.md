@@ -2,7 +2,7 @@
 title: Verificar pontos as-built
 summary: Leia os pontos medidos por uma equipa de topografia e compare-os com os pontos e blocos do desenho: dentro ou fora de uma tolerância, não medidos, extra — assinalados no desenho e escritos como relatório CSV.
 keywords: as built, as-built, asbuilt, levantamento, estação total, implantação, locação, ficheiro de pontos, csv, txt, pnezd, penzd, xyz, tolerância, desvio, verificar, comparar, exportpoints, pontos de implantação
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) é a outra metade de {{cmd:EXPORTPOINTS}}: exporta os pontos do desenho para o terreno, a equipa implanta-os e mede o que foi construído, e o ASBUILT compara o ficheiro deles com o desenho.

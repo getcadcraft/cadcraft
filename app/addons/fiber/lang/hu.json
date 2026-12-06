@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kábelek",
   "fiber.inv.csv.homes": "Lakások",
   "fiber.inv.done.example": "A mintahálózat betöltve.",
+  "fiber.inv.example.name": "Példaváros",
+  "fiber.inv.example.co": "Központi csomópont",
+  "fiber.inv.example.hub": "Északi csomópont",
+  "fiber.inv.example.cabinet": "Kabinet {n}",
+  "fiber.inv.example.closure": "Lezáró doboz {n}",
+  "fiber.inv.example.backbone": "Gerinchálózat",
+  "fiber.inv.example.feeder": "Feeder {n}",
+  "fiber.inv.example.distribution": "Elosztó {n}",
+  "fiber.inv.example.house": "Ház {n}",
   "fiber.inv.done.geojson.save": "A hálózat GeoJSON-ként mentve.",
   "fiber.inv.done.geojson.open": "{nodes} csomópont és {cables} kábel beolvasva a GeoJSON-fájlból.",
   "fiber.inv.done.background": "Ez a GeoJSON jelenik meg a hálózat mögött.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON N1 osztály",
   "fiber.inv.cls.xgpon-n2": "XG-PON N2 osztály",
   "fiber.inv.cls.xgpon-e1": "XG-PON E1 osztály",
-  "fiber.inv.cls.xgpon-e2": "XG-PON E2 osztály"
+  "fiber.inv.cls.xgpon-e2": "XG-PON E2 osztály",
+  "fiber.say.panel.example_network": "Példahálózat",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, szál 1",
+  "fiber.say.panel.pon_branch": "PON-ág"
 }

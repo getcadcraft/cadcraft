@@ -2,7 +2,7 @@
 title: Folha de consulta: os 40 comandos do dia a dia
 summary: Uma página com os 40 comandos que mais vai usar, os seus nomes curtos e as teclas que poupam tempo. Transfira-a em PDF para imprimir.
 keywords: folha de consulta, referência rápida, comandos, alias, nomes curtos, principiante, apagar, aparar, imprimir, pdf, atalhos
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Escreva o nome curto (o alias) e prima Enter, ou clique na ferramenta. Esc cancela. Enter numa linha vazia repete o último comando.

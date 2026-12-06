@@ -2,7 +2,7 @@
 title: Dibujos escaneados y el calco
 summary: Inserte una hoja escaneada, escálela y enderécela, límpiela, borre partes de ella, ajuste las referencias a sus líneas y calque sus líneas y arcos.
 keywords: escaneo, dibujo escaneado, ráster, tiff, jpeg, png, escala, alinear, enderezar, eliminar motas, umbral, blanco y negro, recortar, borrar, calco, vectorizar, referencia, arcos, sombreado, dibujos en papel, dibujos antiguos, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Del papel a objetos de dibujo

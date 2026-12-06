@@ -2,7 +2,7 @@
 title: Klassåsidosättningar i vyport
 summary: På ett blad, dölj en klass eller ge den en annan färg, linjetjocklek eller fyllning i endast en vyport; modellen och de andra vyportarna förblir som de är.
 keywords: vyport, klassåsidosättning, vyportsåsidosättning, dölj klass i vyport, blad, layout, VPLAYER, plot, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Ett blad visar ofta samma modell mer än en gång: en plan med möblerna och en plan utan dem, eller en belysningsplan där bara lamporna har färg. En klassåsidosättning i vyport ändrar hur en [klass](topic:classes) visas **i endast den vyporten**.

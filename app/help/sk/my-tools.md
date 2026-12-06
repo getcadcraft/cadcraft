@@ -2,7 +2,7 @@
 title: Vlastné tlačidlá (Moje nástroje)
 summary: Pridajte tlačidlá panela nástrojov, ktoré spúšťajú vaše vlastné makrá, priraďte im klávesové skratky, zdieľajte ich ako súbor a preneste tlačidlá zo súboru prispôsobenia CUIx.
 keywords: moje nástroje, vlastné tlačidlá, tlačidlá panela nástrojov, makro, makrá, cui, cuix, prispôsobiť, ponuka, klávesové skratky, diesel, ^c^c, import tlačidiel, export tlačidiel
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Čo sa naučíte

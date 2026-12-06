@@ -2,7 +2,7 @@
 title: PDF-aluskihid ja PDF-i import
 summary: Aseta PDF-lehekülg joonise alla, et seda üle joonistada ja trükkida, või muuda lehe jooned ja tekst joonise objektideks.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, aluskiht, üle joonistamine, impordi pdf, skaneering, korruseplaan, hääbumine, lõikamine, kihid, püüdmine, ava pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Kaks viisi PDF-lehe sisseviimiseks

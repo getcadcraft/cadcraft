@@ -2,7 +2,7 @@
 title: Mācieties no parauga rasējuma
 summary: Atveriet CadCraft paraugu māju vai izpildīto (as-built) paraugu un izejiet cauri tā lapām, titulblokam, izmēriem un slāņiem.
 keywords: paraugs, paraugi, piemēra rasējums, mācīties, apmācība, pamācība, titulbloks, lapas, izpildītais, arhitektūras komplekts, atvērt paraugu
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Ko iemācīsieties

@@ -2,7 +2,7 @@
 title: Adicionar texto e etiquetas
 summary: Colocar etiquetas de compartimento com texto de uma linha, escrever notas com quebra de linha em texto de parágrafo escrito no próprio local e editar o texto depois.
 keywords: texto, dtext, mtext, mleader, multileader, chamada, revcloud, nuvem de revisão, nuvem, localizar, substituir, localizar e substituir, parágrafo, quebra de linha, espaçamento entre linhas, etiqueta, nota, anotação, altura, justificar, textmask, máscara de fundo, máscara, wipeout, rotação, editar texto, ddedit, textedit, tipo de letra
-from: 4b76be99
+from: 30d43808
 ---
 
 ## O que vai criar

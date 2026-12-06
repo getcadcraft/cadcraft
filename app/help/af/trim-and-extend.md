@@ -2,7 +2,7 @@
 title: Sny en verleng
 summary: Sny lyne terug waar ander daaroor kruis en verleng hulle om ander te ontmoet, een stuk op 'n slag of baie tegelyk deur 'n pad deur hulle te sleep.
 keywords: trimextendmode, vensterslepe, sny, verleng, tr, ex, vinnige sny, sleep, vryhand, pad, heining, kruising, shift, snyrande, grensrande, edgemode, modus, standaard, vinnig, vee uit, voorskou, mure, opruiming
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Wat jy sal leer

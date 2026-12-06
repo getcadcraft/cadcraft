@@ -2,7 +2,7 @@
 title: Prijenos skica prema drugim modelatorima dijelova i natrag
 summary: Napišite makro koji ponovno izgrađuje vaš crtež kao jednu ograničenu skicu u modelatoru dijelova i otvorite skicu izvezenu iz njega.
 keywords: skica, makro, swb, vba, izvoz, modelator dijelova, globalne varijable, jednadžbe, relacije, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

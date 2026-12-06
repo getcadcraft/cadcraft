@@ -2,7 +2,7 @@
 title: Rajoita piirustus
 summary: Pidä viivat vaakasuorina, päät yhdessä ja mitat kiinteinä geometrisilla ja mittarajoitteilla, ja anna piirustuksen seurata, kun muutat mittaa.
 keywords: rajoite, rajoitteet, parametrinen, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, vapausasteet, täysin rajoitettu
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Mitä teet

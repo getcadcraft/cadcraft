@@ -2,7 +2,7 @@
 title: Folla de referencia: os 40 comandos de uso diario
 summary: Unha páxina cos 40 comandos que máis vai usar, os seus nomes curtos e as teclas que aforran tempo. Descárguea en PDF para imprimila.
 keywords: folla de referencia, referencia rápida, comandos, alias, nomes curtos, principiante, borrar, recortar, imprimir, pdf, atallos
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Escriba o nome curto (o alias) e prema Enter, ou prema na ferramenta. Esc cancela. Enter nunha liña baleira repite o último comando.

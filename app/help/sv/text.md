@@ -2,7 +2,7 @@
 title: Lägg till text och etiketter
 summary: Placera rumsetiketter med enradig text, skriv inslagna noteringar med styckestext som skrivs direkt på plats och redigera texten efteråt.
 keywords: text, dtext, mtext, mleader, multileader, hänvisning, flerhänvisning, revcloud, revisionsmoln, moln, sök, ersätt, sök och ersätt, stycke, radbrytning, radavstånd, etikett, notering, annotering, höjd, justera, textmask, bakgrundsmask, mask, täckyta, rotation, redigera text, ddedit, textedit, typsnitt
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Vad du gör

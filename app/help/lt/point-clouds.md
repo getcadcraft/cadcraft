@@ -2,7 +2,7 @@
 title: Kaip pastatyta linijų atsekimas per taškų debesį
 summary: Prikabinkite lazerinį skenavimą (LAS, LAZ, E57, PLY, PCD, PTX, PTS arba XYZ) po brėžiniu, nupjaukite per jį plano pjūvį ir braižykite sienas, duris bei kolonas prisegdami objektus prie jo taškų.
 keywords: taškų debesis, pointcloudattach, pcattach, pointcloud, pc, lazerinis skenavimas, skenavimas, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, kaip pastatyta, kaip pastatyta, geodezinis matavimas, pjūvis, plano pjūvis, mazgas, fiksavimas, atsekti, esama būklė
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Ką sukursite

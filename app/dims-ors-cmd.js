@@ -31,7 +31,10 @@ const def = commandRegistry.add, opt = commandRegistry.option;
 installDimAssoc(Doc);   // tied dimensions follow their objects; automatic breaks stay true
 const P = (p) => ({ x: p.x, y: p.y });
 const kw = (k, d) => (k && k.option) || (typeof k === 'string' ? k : d);
-const ent = (c, e) => ({ layer: c.doc.current.layer, color: c.doc.current.color, ...c.doc.currentStyle(), ...e });
+import { KINDS } from './kind-layers.js';
+import { setKindTable } from './kind-layers-ui.js';
+import { layerForNew } from './kind-layers.js';   // MW.71
+const ent = (c, e) => ({ layer: layerForNew(c.doc, e.attdef ? null : ({ dim: 'dimension', mleader: 'leader', text: 'text', hatch: 'hatch' })[e.type]), color: c.doc.current.color, ...c.doc.currentStyle(), ...e });
 const dimEnt = (c, e) => ent(c, { type: 'dim', text: '', st: { ...c.doc.current.dim }, ...(c.doc.current.dimstyle ? { dimstyle: c.doc.current.dimstyle } : {}), ...e });
 const isDim = (e) => !!e && e.type === 'dim' && !!e.kind;
 /** The dimensions among what is selected (or asked for) that can be edited. */
@@ -319,7 +322,7 @@ def('CENTERMARK', ['CM', 'DIMCENTER', 'DCE'], async (c) => {
     const e = c.doc.get(pick.id), k = curveUnder(e, pick.point, c.doc.blocks);
     if (!k) { c.print(t('dimx.cm.only')); continue; }
     const lines = centerMarkLines(k.c, k.r, { size, over, rot });
-    c.doc.change('CENTERMARK', () => { lines.forEach((l, i) => c.doc.add(ent(c, { ...l, ...(i >= 2 ? centerLt() : {}) }))); });
+    c.doc.change('CENTERMARK', () => { lines.forEach((l, i) => c.doc.add(ent(c, { layer: layerForNew(c.doc, 'centermark'), ...l, ...(i >= 2 ? centerLt() : {}) }))); });
     n++;
   }
   if (n) c.print(t('dimx.cm.done', { n }));
@@ -342,6 +345,20 @@ def('CENTERLINE', ['CL'], async (c) => {
   const st = c.doc.current.dim, over = 1.4 * (st.asz || 2.5) * (st.scale || 1);
   const l = centerLineOf(a, b, over);
   if (!l) { c.print(t('dimx.cl.none')); return; }
-  c.doc.change('CENTERLINE', () => c.doc.add(ent(c, { ...l, ...centerLt() })));
+  c.doc.change('CENTERLINE', () => c.doc.add(ent(c, { layer: layerForNew(c.doc, 'centerline'), ...l, ...centerLt() })));
   c.print(t('dimx.cl.done'));
 }, { help: () => t('dimx.cl.help') });
+
+// ---- KINDLAYER (MW.71): the layer for each kind of new object, from the command line ----
+def('KINDLAYER', ['LAYERBYKIND'], async (c) => {
+  const table = c.doc.meta.kindLayers || {};
+  for (const k of KINDS) c.print(t('kindlayers.line', { kind: t('kindlayers.kind.' + k), layer: table[k]?.layer ?? t('kindlayers.current') }));
+  const pick = await c.keyword(t('kindlayers.ask.kind'), { options: [...KINDS.map((k) => opt(k.slice(0, 2).toUpperCase() + k.slice(2), t('kindlayers.kind.' + k)))], none: true });
+  const key = pick?.option || pick;
+  const kind = KINDS.find((k) => k.toLowerCase() === String(key || '').toLowerCase());
+  if (!kind) return;
+  const name = (await c.string(t('kindlayers.ask.layer'), { default: table[kind]?.layer ?? '' })).trim();
+  if (name && !setKindTable(c.doc, kind, name, table[kind]?.plot === false)) { c.print(t('kindlayers.bad')); return; }
+  if (!name) setKindTable(c.doc, kind, '', false);
+  c.print(t('kindlayers.set', { kind: t('kindlayers.kind.' + kind), layer: name || t('kindlayers.current') }));
+}, { helpKey: 'kindlayers.help', noRepeat: true });

@@ -2,7 +2,7 @@
 title: Puncte pentru programele BIM
 summary: Exportați punctele, și punctele de inserare ale blocurilor cu o descriere, într-un fișier CSV sau TXT pe care le importă programele BIM și de topografie.
 keywords: exportpoints, exportare puncte, puncte, csv, txt, pnezd, penzd, xyz, puncte topografice, coordonate, bim, trasare pe teren, fișier de puncte, nord, est, cotă
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Ce veți realiza

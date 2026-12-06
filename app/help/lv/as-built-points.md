@@ -2,7 +2,7 @@
 title: Pārbaudīt izpildmērījuma punktus
 summary: Nolasiet punktus, ko mērnieku brigāde izmērīja, un salīdziniet tos ar rasējuma punktiem un blokiem: tolerances robežās vai ārpus tām, nenomērīts, papildu — atzīmēts rasējumā un saglabāts kā CSV atskaite.
 keywords: izpildmērījums, as built, as-built, asbuilt, mērījums, kopējā stacija, nospraušana, punktu fails, csv, txt, pnezd, penzd, xyz, tolerance, novirze, pārbaude, salīdzināt, exportpoints, izkārtojuma punkti
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (aizstājvārds ASB) ir otra puse {{cmd:EXPORTPOINTS}}: jūs eksportējat rasējuma punktus lauka darbam, brigāde tos nospraudīs un izmērīs, ko uzbūvēja, un ASBUILT salīdzina viņu failu ar rasējumu.

@@ -6,7 +6,7 @@
  */
 import { t } from './i18n.js';
 import { TYPE_NAMES } from './doc.js';
-import { expandGroups } from './groups.js';
+import { expandGroups, clickGroups } from './groups.js';
 import { wallGripClick, wallGripCommit } from './walls-cmd.js';
 import { pickAtClick } from './plan2d-open.js';   // PLAN2D.5
 import { dynGripActs } from './dyngrips.js';
@@ -89,6 +89,11 @@ export function mountCadCycleGrips(ctx) {
       const gids = expandGroups(doc, [id]);   // ORS.8: the object's selectable groups come with it (PICKSTYLE 1)
       if (host.shift && s.has(id)) for (const k of gids) s.delete(k); else for (const k of gids) s.add(k);
       host.setSelection(s);
+      if (!host.shift) {   // FX.723 (m-1743): say why one click took more than one object, and what takes it apart
+        const pe = doc.get(id), pg = gids.length > 1 ? clickGroups(pe)[0] : null;
+        if (pg) status(t('sel.hint.group', { n: gids.length, name: pg.name }));
+        else if (pe?.type === 'insert' && !doc.blocks.get(pe.block)?.xref) status(t('sel.hint.block'));
+      }
       if (!host.shift && s.size === 1 && s.has(id)) { const nm = pickAtClick(doc.get(id), raw, 3 / view.zoom); if (nm) status(t('plan2d.prop.opening.picked', { name: nm })); }   // PLAN2D.5: a click on a door or window picks it
       return;
     }

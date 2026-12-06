@@ -2,7 +2,7 @@
 title: Eskizlarni boshqa detal modellashtiruvchilarga va ulardan oʻtkazish
 summary: Chizmani detal modellashtiruvchida bogʻlangan bitta eskizga qayta quruvchi makros yozing va undan eksport qilingan eskizni oching.
 keywords: eskiz, makros, swb, vba, eksport, detal modellashtiruvchi, global oʻzgaruvchilar, tenglamalar, munosabatlar, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

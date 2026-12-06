@@ -815,5 +815,11 @@
  "rf.say.owndata.summary_polygons": "{name}: {out} keep-out and {inn} keep-in polygons",
  "rf.say.owndata.bit_rate_swing": "bit rate {bit} bit/s, swing {swing} V",
  "rf.say.owndata.marked_checked": "marked \"checked against the standard\" in your file: that is your statement, not ours",
- "rf.say.owndata.marked_not_checked": "marked \"not checked against the standard\" (checked no)"
+ "rf.say.owndata.marked_not_checked": "marked \"not checked against the standard\" (checked no)",
+ "rf.ch.stage.filter": "Filter",
+ "rf.ch.stage.lna": "LNA",
+ "rf.ch.stage.mixer": "Mixer",
+ "rf.ch.stage.if": "IF amplifier",
+ "rf.mk.typed.name": "My bus",
+ "rf.mk.typed.source": "my copy of the specification"
 }

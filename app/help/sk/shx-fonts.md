@@ -2,7 +2,7 @@
 title: Kreslenie textu vlastnými fontmi SHX
 summary: Dajte CadCraft priečinok fontov SHX (alebo vyberte súbory) a štýly textu, ktoré ich menujú, sa budú kresliť v nich, na obrazovke aj pri tlači alebo v PDF, so výškou štýlu, pomerom šírky a sklonom.
 keywords: shx, fonty, font, tvarový font, veľký font, bigfont, unifont, starý, perzský, arabský, štýl textu, chýbajúci font, nahradený font, SHXFONTS, priečinok, obrátiť, vizuálne poradie, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Výkresy z iných programov často menujú **fonty SHX** vo svojich štýloch textu, a DWG ich neobsahuje. Bez fontu CadCraft kreslí ten text vo svojom vlastnom písme, čo je v poriadku pre bežný latinský text, ale nie pre staré fonty, ktoré mapujú obyčajné kódy znakov na iné tvary písmen, napríklad starú perzskú anotáciu.

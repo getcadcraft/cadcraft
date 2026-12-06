@@ -2,7 +2,7 @@
 title: Dokumenti: uzimanje na uređivanje, revizije i izdanje
 summary: Držite crteže mape projekta pod kontrolom: uzmite datoteku na uređivanje da je nitko drugi ne mijenja, vratite je kao novu reviziju, pošaljite na pregled i izdajte uz ime odobravatelja; povijest, što šta koristi, sastavnica i zaglavlja koja prikazuju reviziju.
 keywords: postavke projekta, odobravatelji, administratori, oznake revizija, ASME, samo za čitanje, usporedba revizija, otvori kopiju, partcraft, bimcraft, documents, DOCUMENTS, DOCS, trezor, upravljanje dokumentima, pdm, uzmi na uređivanje, vrati u trezor, checkout, checkin, zaključaj, revizija, rev, oznaka revizije, izdanje, izdano, odobri, odobrenje, pregled, zastarjelo, gdje se koristi, bom, sastavnica, zaglavlje, blok revizija, mapa projekta
-from: ee938722
+from: 28c2471f
 ---
 
 ## Što ćete izraditi

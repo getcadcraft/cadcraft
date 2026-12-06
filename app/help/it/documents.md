@@ -2,7 +2,7 @@
 title: Documenti: check-out, revisioni e rilascio
 summary: Tenere sotto controllo i disegni di una cartella di progetto: fare il check-out di un file perché nessun altro lo modifichi, fare il check-in come nuova revisione, inviarlo in revisione e rilasciarlo con il nome di un approvatore; cronologia, usi, distinta base e cartigli che mostrano la revisione.
 keywords: impostazioni del progetto, approvatori, amministratori, lettere di revisione, ASME, sola lettura, confronta revisioni, apri copia, partcraft, bimcraft, documenti, DOCUMENTS, DOCS, archivio, gestione documenti, pdm, check-out, check-in, checkout, checkin, blocca, revisione, rev, lettera di revisione, rilascio, rilasciato, approva, approvazione, verifica, obsoleto, dove è usato, bom, distinta base, cartiglio, tabella delle revisioni, cartella di progetto
-from: ee938722
+from: 28c2471f
 ---
 
 ## Cosa si ottiene

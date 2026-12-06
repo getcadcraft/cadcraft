@@ -2,7 +2,7 @@
 title: Pangkas dan perpanjang
 summary: Potong garis mundur di tempat garis lain memotongnya dan panjangkan agar bertemu dengan garis lain, satu per satu atau banyak sekaligus dengan menyeret jalur melewatinya.
 keywords: trimextendmode, seret jendela, pangkas, perpanjang, tr, ex, pangkas cepat, seret, bebas, jalur, pagar, silang, shift, tepi potong, tepi batas, edgemode, mode, standar, cepat, hapus, pratinjau, dinding, pembersihan
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Yang akan Anda pelajari

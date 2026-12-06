@@ -2,7 +2,7 @@
 title: Tumia vigezo na milinganyo
 summary: Taja vipimo, viendeshe kwa misemo kama upana / 2, na uandike namba kwenye kipimo kinachoendeshwa ili kubadilisha kinachokiendesha.
 keywords: vigezo, par, meneja wa vigezo, milinganyo, misemo, vigeu, njia mbili, nia ya muundo, kigezo cha mtumiaji, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Jedwali moja kwa kila kipimo

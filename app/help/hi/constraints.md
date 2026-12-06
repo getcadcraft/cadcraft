@@ -2,7 +2,7 @@
 title: ड्रॉइंग पर बाधाएँ लगाएँ
 summary: ज्यामितीय और आयामी बाधाओं से लाइनें क्षैतिज, सिरे मिले हुए और आकार तय रखें, और आकार बदलने पर ड्रॉइंग उसके अनुसार बदले।
 keywords: बाधा, बाधाएँ, पैरामीट्रिक, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, स्वतंत्रता की कोटि, पूरी तरह बाधित
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## आप क्या बनाएँगे

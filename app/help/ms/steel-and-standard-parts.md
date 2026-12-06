@@ -2,7 +2,7 @@
 title: Letakkan keratan keluli dan bahagian piawai
 summary: Lukis keratan keluli, dongakan dan ahli 3D daripada jadual keratan yang diterbitkan, letakkan bolt, nat, washer, pin, galas, kunci dan gear daripada piawaian mereka, dan senaraikannya dalam senarai bahagian.
 keywords: keluli, keratan, profil, bentuk, bentuk w, sayap lebar, i-beam, saluran, sudut, hss, tiub, paip, ipe, hea, heb, upn, rasuk, tiang, anggota, dongakan, aisc, en 10365, bolt, skru, nat, washer, pin, dowel, galas, kunci, alur kunci, gear, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, bahagian piawai, senarai bahagian, bil bahan, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Tab {{ui:Standard}} dalam pustaka ada dua jenis benda, dibuat di sini daripada jadual yang diterbitkan (tiada apa yang dimuat turun):

@@ -2,7 +2,7 @@
 title: 文字とラベルを追加
 summary: 単一行の文字で部屋のラベルを配置し、段落の文字で幅に合わせて折り返す注記を入力し、後から文字を編集します。
 keywords: 文字, dtext, mtext, mleader, multileader, 引出線, revcloud, 雲マーク, 雲, 検索, 置換, 検索と置換, 段落, 折り返し, 行間, ラベル, 注記, 注釈, 高さ, 位置合わせ, textmask, 背景マスク, マスク, ワイプアウト, 回転, 文字を編集, ddedit, textedit, フォント
-from: 4b76be99
+from: 30d43808
 ---
 
 ## 作成する内容

@@ -2,7 +2,7 @@
 title: מעקב אחר קווים כפי שנבנה מעל ענן נקודות
 summary: צרפו סריקת לייזר (LAS, LAZ, E57, PLY, PCD, PTX, PTS או XYZ) מתחת לשרטוט, חתכו בו חתך תוכנית, ושרטטו קירות, דלתות ועמודים בנעיצה לאובייקטים על הנקודות שלו.
 keywords: ענן נקודות, pointcloudattach, pcattach, pointcloud, pc, סריקת לייזר, סריקה, LiDAR, las, laz, e57, ply, pcd, ptx, xyz, pts, כפי שנבנה, מצב בנוי, מדידה, חתך, חתך תוכנית, צומת, נעיצה, מעקב, מצב קיים
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## מה תיצרו

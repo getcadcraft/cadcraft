@@ -21,7 +21,7 @@ An as-built floor plan: the walls of a scanned building drawn as lines and polyl
 
 1. Type {{cmd:POINTCLOUD}} (or `PC`), then `S` for {{ui:Slice}}. Only a thin band 1.2 m above the cloud's lowest point shows: walls, door openings and columns read like a floor plan.
 2. `H` sets the height of the cut, `T` its thickness (in drawing units). {{key:Enter}} ends the command.
-3. Turn on object snap ({{key:F3}}) with {{ui:Node}} among the snaps. Draw with {{cmd:LINE}} or {{cmd:PLINE}}: the cursor snaps to the slice's points, labelled "Point cloud". The drawing's own endpoints, midpoints and centers win over the cloud, so closing a polyline lands on its first point.
+3. Turn on object snap ({{key:F3}}) with {{ui:Node}} among the snaps. Draw with {{cmd:LINE}} or {{cmd:PLINE}}: the cursor snaps to the slice's points, labeled "Point cloud". The drawing's own endpoints, midpoints and centers win over the cloud, so closing a polyline lands on its first point.
 4. Change the cut height to trace another level, then turn the slice off (`S` again) to see the whole cloud.
 
 ## More options

@@ -25,6 +25,7 @@
 import { t } from './i18n.js';
 import { insertMatrix, mApply } from './geom.js';
 import { readTiff, isTiff } from './raster/tiff.js';
+import { adjustKey, adjustPixels, colourNeutral, colourFn } from './picture-adjust.js';   // MW.87
 
 export const PIC_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', bmp: 'image/bmp', gif: 'image/gif', tif: 'image/tiff', tiff: 'image/tiff' };
 const MAX_BYTES = 64 * 1024 * 1024, MAX_PIXELS = 100e6;
@@ -89,7 +90,7 @@ export function picturePlacement(ref, block) {
   const at = mApply(m, { x: p.x, y: p.y });
   const vec = (x, y) => ({ x: m[0] * x + m[2] * y, y: m[1] * x + m[3] * y });
   const u = vec(p.ux, p.uy), v = vec(p.vx, p.vy);
-  const out = { file: p.file, insert: at, u, v, size: { x: p.w, y: p.h }, fade: Number.isFinite(p.fade) ? p.fade : 0, ...(p.transparent ? { transparent: true } : {}) };
+  const out = { file: p.file, insert: at, u, v, size: { x: p.w, y: p.h }, fade: Number.isFinite(p.fade) ? p.fade : 0, ...Object.fromEntries(['brightness', 'contrast', 'saturation', 'hue'].filter((k) => Number.isFinite(p[k])).map((k) => [k, p[k]])), ...(p.transparent ? { transparent: true } : {}) };
   if (p.clipped) {
     const det = u.x * v.y - u.y * v.x;
     if (Math.abs(det) > 1e-300) {
@@ -529,23 +530,45 @@ function shrink(img, w2, h2) {
  * denser than that: then a PNG is shrunk to it (a JPEG stays as it is, said in `kept`). `mmW`, `mmH` = its printed size.
  * → { w, h, filter, data, colors, smask?: { data }, shrunk?, kept? } | null
  */
-export async function pdfImage(rec, { maxDpi = 0, mmW = 0, mmH = 0 } = {}) {
+export async function pdfImage(rec, { maxDpi = 0, mmW = 0, mmH = 0, adj = null } = {}) {
   if (!rec) return null;
-  if (rec.mime === 'image/jpeg') {
+  const tone = adj && !colourNeutral(adj) ? adj : null;   // MW.87: only a picture with a colour change is decoded and re-encoded
+  if (rec.mime === 'image/jpeg' && !tone) {
     const s = jpegInfo(rec.bytes);
     if (!s || ![1, 3, 4].includes(s.components)) return null;
     const dense = maxDpi > 0 && mmW > 0 && s.w / (mmW / 25.4) > maxDpi * 1.01;
     // four components = CMYK, printed as the PDF's DeviceCMYK (no profile); a file with Adobe's marker holds inverted values (FX.613)
     return { w: s.w, h: s.h, filter: 'DCTDecode', data: rec.bytes, colors: s.components, ...(s.components === 4 && s.adobe ? { invert: true } : {}), ...(dense ? { kept: true } : {}) };
   }
-  let img = rec.mime === 'image/png' ? await decodePng(rec.bytes) : decodeRaster(rec);   // BMP, GIF, TIFF go in as their pixels
+  let img = rec.mime === 'image/png' ? await decodePng(rec.bytes) : rec.mime === 'image/jpeg' ? await decodeJpegPixels(rec) : decodeRaster(rec);   // BMP, GIF, TIFF go in as their pixels
   if (!img) return null;
+  if (tone) img = toned(img, tone);
   let shrunk = false;
   if (maxDpi > 0 && mmW > 0 && mmH > 0) {
     const w2 = Math.max(1, Math.round(maxDpi * mmW / 25.4)), h2 = Math.max(1, Math.round(maxDpi * mmH / 25.4));
     if (w2 < img.w && h2 < img.h) { img = shrink(img, w2, h2); shrunk = true; }
   }
   return { w: img.w, h: img.h, filter: 'FlateDecode', data: await deflate(img.rgb), colors: 3, ...(img.alpha ? { smask: { data: await deflate(img.alpha) } } : {}), ...(shrunk ? { shrunk } : {}) };
+}
+
+/** MW.87: a JPEG as pixels (the browser decodes it; no decoder of our own), or null where there is no browser. */
+async function decodeJpegPixels(rec) {
+  if (typeof createImageBitmap !== 'function') return null;
+  try {
+    const bm = await createImageBitmap(new Blob([rec.bytes], { type: rec.mime })), w = bm.width, h = bm.height;
+    const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(bm, 0, 0);
+    const d = cx.getImageData(0, 0, w, h).data, rgb = new Uint8Array(w * h * 3);
+    for (let k = 0; k < w * h; k++) { rgb[k * 3] = d[k * 4]; rgb[k * 3 + 1] = d[k * 4 + 1]; rgb[k * 3 + 2] = d[k * 4 + 2]; }
+    return { w, h, rgb, alpha: null };
+  } catch { return null; }
+}
+/** MW.87: decoded pixels with the colour adjustment (the same matrix as the screen); alpha untouched. */
+function toned(img, adj) {
+  const fn = colourFn(adj), rgb = new Uint8Array(img.rgb.length);
+  for (let k = 0; k < img.w * img.h; k++) { const o = fn(img.rgb[k * 3], img.rgb[k * 3 + 1], img.rgb[k * 3 + 2]); rgb[k * 3] = o[0]; rgb[k * 3 + 1] = o[1]; rgb[k * 3 + 2] = o[2]; }
+  return { ...img, rgb };
 }
 
 // ---------------------------------------------------------------------------------------------- the screen
@@ -587,6 +610,23 @@ export function pictureBitmap(rec, onReady) {
   return null;
 }
 
+/** MW.87: the bitmap with the colour adjustment applied (cached per picture; the last setting only, so dragging a slider holds one copy). */
+const adjusted = new WeakMap();
+const MAX_ADJ_PX = 4e6;   // beyond this the adjusted copy for the screen is made smaller
+export function adjustedBitmap(rec, bm, adj) {
+  const key = adjustKey(adj), got = adjusted.get(rec);
+  if (got && got.key === key && got.src === bm) return got.canvas;
+  const k = Math.min(1, Math.sqrt(MAX_ADJ_PX / (bm.width * bm.height))), w = Math.max(1, Math.round(bm.width * k)), h = Math.max(1, Math.round(bm.height * k));
+  const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  cx.drawImage(bm, 0, 0, w, h);
+  const id = cx.getImageData(0, 0, w, h);
+  adjustPixels(id.data, adj);
+  cx.putImageData(id, 0, 0);
+  adjusted.set(rec, { key, src: bm, canvas: cv });
+  return cv;
+}
+
 /**
  * Draw pictures on a canvas: `list` = what walk.js reported ([{ file, place: {x, y, ux, uy, vx, vy, w, h}, clip: [x, y, …],
  * alpha }] in drawing coordinates), T = drawing → CSS px ([a b c d e f]), (ox, oy) the pane's offset, dpr the device
@@ -595,8 +635,9 @@ export function pictureBitmap(rec, onReady) {
 export function drawPictures(ctx, list, T, { doc, files, dpr = 1, ox = 0, oy = 0, onReady } = {}) {
   for (const p of list || []) {
     const rec = files ? files.get(p.file) : findPicture(doc, p.file);   // `files`: a plot's display list brings its own
-    const bm = pictureBitmap(rec, onReady);
+    let bm = pictureBitmap(rec, onReady);
     if (!bm) continue;
+    if (p.adj) bm = adjustedBitmap(rec, bm, p.adj);   // MW.87
     const q = p.place, M = (x, y) => [T[0] * x + T[2] * y + T[4] + ox, T[1] * x + T[3] * y + T[5] + oy];
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -3,7 +3,7 @@ title: Set up a sheet with a title block and viewports
 summary: Make a sheet (layout) with a border and title block, set the viewport scale, add a second viewport for a detail, and fill in the title block.
 section: tasks
 order: 120
-keywords: copy layout, move layout, reorder layout tabs, rename layout, delete layout, duplicate sheet, -layout, layout, sheet, paper space, viewport, mview, vpview, makeviewport, mkvp, make viewport, rectangle, right-click, title block, scale, paper size, border, vports, plot scale, mspace, pspace, model space, enter viewport, double-click viewport
+keywords: editfade, fade the rest, hide the rest, dim other viewports, refedit fade, copy layout, move layout, reorder layout tabs, rename layout, delete layout, duplicate sheet, -layout, layout, sheet, paper space, viewport, mview, vpview, makeviewport, mkvp, make viewport, rectangle, right-click, title block, scale, paper size, border, vports, plot scale, mspace, pspace, model space, enter viewport, double-click viewport
 ---
 
 ## What you will make
@@ -115,6 +115,14 @@ You are back on the sheet. The viewport keeps the view you left it with; {{key:M
 :::note
 A viewport whose display is locked ({{ui:Display locked}} in Properties) keeps its view: inside it, pan and zoom move the whole sheet instead. A viewport that is turned off cannot be entered.
 :::
+
+### Fade or hide the rest of the sheet
+
+While you are inside a viewport, the title block, the notes and the other viewports can be pale or gone, so you see only what you are working on. The bar at the top says you are working inside and has three buttons: {{ui:Show}} (as it always was), {{ui:Fade}} and {{ui:Hide}}. Use the arrow keys to move between them. Your own viewport and the paper stay.
+
+Type {{cmd:EDITFADE}} to see the state, or {{cmd:EDITFADE}} `80` to fade the rest by 80 percent (5 to 90). Settings › CadCraft › {{ui:The rest while working inside}} sets the same choice and the amount, and {{ui:Reset}} puts the defaults back. The choice is kept for you, not saved in the drawing.
+
+The same choice applies when you edit a block where it sits ({{cmd:REFEDIT}}). With {{ui:Hide}}, objects outside the block are not drawn and cannot be snapped to. Plots, PDF and image exports and thumbnails are never faded or hidden.
 
 ## Label a view with its name
 

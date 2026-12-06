@@ -2,7 +2,7 @@
 title: Risanje besedila v vaših pisavah SHX
 summary: Dodajte CadCraftu mapo pisav SHX (ali izberite datoteke), in besedilo v slogih, ki jih poimenujejo, se riše v njih na zaslonu, pri izrisu in v PDF-ju, z višino, faktorjem širine in nagibom sloga.
 keywords: shx, pisave, pisava, pisava oblik, velika pisava, bigfont, unifont, starejša, perzijska, farsi, arabska, slog besedila, manjkajoča pisava, zamenjana pisava, SHXFONTS, mapa, obrni, vizualni vrstni red, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Risbe iz drugih programov v slogih besedila pogosto navajajo **pisave SHX**, DWG pa jih ne vsebuje. Brez pisave CadCraft to besedilo riše v svoji lastni pisavi, kar je v redu za običajno latinsko besedilo, ne pa za stare pisave, ki navadne kode znakov preslikajo v druge oblike črk, kot je starejše perzijsko označevanje.

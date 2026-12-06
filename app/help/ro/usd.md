@@ -2,7 +2,7 @@
 title: Exportul modelului 3D ca USD
 summary: Scrieți solidele din fila 3D ca USD, pentru programele de randare și alt software 3D.
 keywords: usd, usda, usdc, usdz, openusd, export, 3d, solide, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Solidele din fila 3D pot fi scrise ca USD.

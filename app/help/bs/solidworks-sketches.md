@@ -2,7 +2,7 @@
 title: Prebaci skice u druge modelere dijelova i iz njih
 summary: Napiši makro koji ponovo gradi tvoj crtež kao jednu skicu sa ograničenjima u modeleru dijelova, i otvori skicu izvezenu iz jednog.
 keywords: skica, makro, swb, vba, izvoz, modeler dijelova, globalne varijable, jednačine, odnosi, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

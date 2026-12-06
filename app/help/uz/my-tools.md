@@ -2,7 +2,7 @@
 title: Oʻzingizning tugmalaringiz (Mening asboblarim)
 summary: Oʻz makroslaringizni ishga tushiradigan asboblar paneli tugmalarini qoʻshing, ularga tezkor tugmalar bering, ularni fayl sifatida ulashing va CUIx sozlash faylidan tugmalarni olib keling.
 keywords: mening asboblarim, maxsus tugmalar, asboblar paneli tugmalari, makros, makroslar, cui, cuix, sozlash, menyu, tezkor tugmalar, klaviatura yorliqlari, diesel, ^c^c, tugmalarni import qilish, tugmalarni eksport qilish
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Nima oʻrganasiz

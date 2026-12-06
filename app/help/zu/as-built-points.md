@@ -2,7 +2,7 @@
 title: Hlola amaphoyinti okwakhiwe
 summary: Funda amaphoyinti ithimba lokuhlola umhlaba alilinganisile bese uwaqhathanisa namaphoyinti namabhulokhi omdwebo: angaphakathi noma angaphandle kwe-tolerance, angakalinganiswa, engeziwe — amakhonkco emdwebeni nombiko we-CSV.
 keywords: okwakhiwe, as built, as-built, asbuilt, ukuhlola umhlaba, total station, ukubeka ngokulandelana, ukumaka indawo, ifayela lamaphoyinti, csv, txt, pnezd, penzd, xyz, tolerance, ukuphambuka, hlola, qhathanisa, exportpoints, amaphoyinti okuhlela
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (i-alias ASB) iyingxenye yesibili ye-{{cmd:EXPORTPOINTS}}: uthumela amaphoyinti omdwebo ensimini, ithimba liwabeka ngokulandelana bese lilinganisa okwakhiwe, ASBUILT iqhathanisa ifayela labo nomdwebo.

@@ -2,7 +2,7 @@
 title: İki sürüm arasındaki değişiklikleri sözcüklerle anlatın
 summary: Geçmiş bölümünde bir çizimin iki sürümünü karşılaştırın ve düz bir liste alın: sayfada nerede, ne kadar büyük, neyin eklendiği, kaldırıldığı ya da değiştiği ve hangi sözcüklerin değiştiği.
 keywords: değişiklikler, karşılaştır, revizyonlar, geçmiş, neyin değiştiği, sözcüklerle listele, sürüm, fark, metin değişti
-from: 96171a90
+from: be928819
 ---
 
 {{ui:Geçmiş}} bölümünü açın, bir sürüm seçin ve {{ui:Karşılaştır}} seçeneğini belirleyin. Çizimdeki işaretlerin yanında {{ui:Sözcüklerle listele}} adlı bir düğme vardır.

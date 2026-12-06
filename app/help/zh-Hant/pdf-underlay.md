@@ -2,7 +2,7 @@
 title: PDF 底圖與 PDF 匯入
 summary: 將 PDF 頁面放在圖形下方以描圖與列印，或將頁面的線條與文字轉為圖形物件。
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, 底圖, 描圖, 匯入pdf, 掃描, 平面圖, 淡化, 裁剪, 圖層, 鎖點, 開啟pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## 匯入 PDF 頁面的兩種方式

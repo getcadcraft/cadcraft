@@ -2,7 +2,7 @@
 title: Dokumenter: udtjekning, revisioner og udgivelse
 summary: Hold styr på tegningerne i en projektmappe: tjek en fil ud, så ingen andre ændrer den, tjek den ind som en ny revision, send den til gennemgang og udgiv den med en godkenders navn; historik, hvad der bruger hvad, en stykliste og tegningshoveder, der viser revisionen.
 keywords: projektindstillinger, godkendere, administratorer, revisionsbogstaver, ASME, skrivebeskyttet, sammenlign revisioner, åbn kopi, partcraft, bimcraft, dokumenter, DOCUMENTS, DOCS, arkiv, dokumenthåndtering, pdm, tjek ud, tjek ind, udtjekning, indtjekning, lås, revision, rev, revisionsbogstav, udgivelse, udgivet, godkend, godkendelse, gennemgang, forældet, hvor brugt, bom, stykliste, tegningshoved, revisionsfelt, projektmappe
-from: ee938722
+from: 28c2471f
 ---
 
 ## Hvad du laver

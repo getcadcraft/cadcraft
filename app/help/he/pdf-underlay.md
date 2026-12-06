@@ -2,7 +2,7 @@
 title: רקע PDF וייבוא PDF
 summary: הניחו עמוד PDF מתחת לשרטוט כדי לעקוב אחריו ולהדפיסו, או הפכו את הקווים והטקסט של העמוד לאובייקטים של השרטוט.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, רקע, מעקב, ייבוא pdf, סריקה, תוכנית קומה, דהייה, חיתוך, שכבות, נעיצה, פתיחת pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## שתי דרכים להביא עמוד PDF

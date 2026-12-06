@@ -2,7 +2,7 @@
 title: "Izinqubomgomo zokuzenzakalela: setha okuqala ngakho umdwebo omusha"
 summary: Shono kanye ukuthi amayunithi, ifomethi yobude, ukunemba, ukuphakama kombhalo kanye nephepha leshidi umdwebo omusha oqala ngawo, ngemisebenzi ye-Metric ne-Imperial, bese wabelana ngezinqubomgomo ngeofisi njengefayela elincane.
 keywords: okuzenzakalelayo, izinqubomgomo zokuzenzakalela, inqubomgomo, izinqubomgomo, izindinganiso zeofisi, izindinganiso zeofisi, isifanekiso, umdwebo omusha, amayunithi, insunits, ifomethi yobude, ezokwakha, ukunemba, luprec, ukuphakama kombhalo, iphepha leshidi, a1, yabelana, thumela, ngenisa, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Okuzokwenza

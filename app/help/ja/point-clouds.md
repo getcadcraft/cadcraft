@@ -2,7 +2,7 @@
 title: 点群上に出来形の線をトレースする
 summary: レーザースキャン（LAS、LAZ、E57、PLY、PCD、PTX、PTS、XYZ）を図面の下に取り付け、その中を平面で切断して、点にオブジェクトスナップを使い、壁、ドア、柱を描きます。
 keywords: 点群, pointcloudattach, pcattach, pointcloud, pc, レーザースキャン, スキャン, LiDAR, LAS, LAZ, E57, PLY, PCD, PTX, XYZ, PTS, 出来形, 測量, スライス, 平面切断, 節点, スナップ, トレース, 現況
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## 作成するもの

@@ -2,7 +2,7 @@
 title: Flytja þrívíddarlíkanið út sem USD
 summary: Skrifa föst efni flipans 3D sem USD fyrir myndgerðarforrit og annan þrívíddarhugbúnað.
 keywords: usd, usda, usdc, usdz, openusd, útflutningur, 3d, föst efni, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Föst efni flipans 3D má skrifa sem USD.

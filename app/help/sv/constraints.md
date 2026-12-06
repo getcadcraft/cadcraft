@@ -2,7 +2,7 @@
 title: Lägg villkor på en ritning
 summary: Håll linjer horisontella, ändpunkter ihop och storlekar fasta med geometriska och måttbaserade villkor, och låt ritningen följa när du ändrar en storlek.
 keywords: villkor, parametrisk, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, frihetsgrader, helt villkorad
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Vad du ska göra

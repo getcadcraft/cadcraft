@@ -2,7 +2,7 @@
 title: Puska: a 40 leggyakoribb parancs
 summary: Egy oldal a leggyakrabban használt 40 paranccsal, azok rövid nevével és az időt spóroló billentyűkkel. Töltse le PDF-ként nyomtatáshoz.
 keywords: puska, gyorsreferencia, parancsok, álnevek, rövid nevek, kezdő, törlés, vágás, nyomtatás, pdf, billentyűparancsok
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Írja be a rövid nevet (az álnevet), és nyomja meg az Entert, vagy kattintson az eszközre. Az Esc megszakít. Az Enter üres soron az utolsó parancsot ismétli.

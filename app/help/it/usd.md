@@ -2,7 +2,7 @@
 title: Esportare il modello 3D in USD
 summary: Scrivere i solidi della scheda 3D in USD per programmi di rendering e altro software 3D.
 keywords: usd, usda, usdc, usdz, openusd, esporta, 3d, solidi, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 I solidi della scheda 3D possono essere scritti come USD.

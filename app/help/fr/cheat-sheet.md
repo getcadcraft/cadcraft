@@ -2,7 +2,7 @@
 title: Aide-mémoire : les 40 commandes de tous les jours
 summary: Une page avec les 40 commandes que vous utiliserez le plus, leurs noms courts et les touches qui font gagner du temps. Téléchargez-la en PDF pour l'imprimer.
 keywords: aide-mémoire, référence rapide, commandes, alias, noms courts, débutant, effacer, ajuster, imprimer, pdf, raccourcis
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Saisissez le nom court (l'alias) et appuyez sur Entrée, ou cliquez sur l'outil. Échap annule. Entrée sur une ligne vide répète la dernière commande.

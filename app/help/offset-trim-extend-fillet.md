@@ -41,6 +41,17 @@ Press {{key:Enter}} at the distance prompt to use the last distance again. Type 
 
 {{cmd:OFFSET}} works on lines, arcs, circles and polylines. Offsetting a closed polyline offsets the whole outline, corners included.
 
+## A slot or a wall outline in one step
+
+When you have a center line and want the outline round it, you do not need to offset twice and close the ends by hand.
+
+1. Draw a line (or arc, or polyline).
+2. Type `O` and press {{key:Enter}}, type the half width (for example `5`) and press {{key:Enter}}.
+3. Type `B` and press {{key:Enter}} (Both sides: On), then `C` and press {{key:Enter}}, then `R` for round ends or `F` for flat ends.
+4. Click the line. One closed polyline appears round it: a slot with round ends, or a rectangle with flat ends. Hatch fills it because it is closed.
+
+With the cap set to `N` you get the two parallel copies and no ends. OFFSETGAPTYPE still decides the corners of a polyline. Press `B` again to turn Both off and go back to picking a side. Closed shapes give an inside and an outside copy. Splines and ellipses are not offset.
+
 ## Clean up the outer corners with Fillet
 
 {{cmd:FILLET}} joins two lines at a corner: it trims or extends both so they meet. With a radius of 0 the corner is square.
@@ -85,7 +96,7 @@ First draw the two door jambs across the bottom wall, then trim the wall lines b
 You now have two short lines crossing the bottom wall 900 apart.
 
 7. Type `TR` and press {{key:Enter}}. The history says `Current settings: Quick mode, edges: No extend`.
-8. Click the inner bottom line between the two jambs. That piece disappears. (Rest the pointer on it first: the piece that will go turns grey and dashed.)
+8. Click the inner bottom line between the two jambs. That piece disappears. (Rest the pointer on it first: the piece that will go turns gray and dashed.)
 9. Click the outer bottom line between the two jambs. That piece disappears too.
 10. Click the part of each jamb that sticks out above the wall, and the part below it.
 11. Press {{key:Enter}} to end the command.

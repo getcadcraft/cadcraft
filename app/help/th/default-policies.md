@@ -2,7 +2,7 @@
 title: "นโยบายค่าเริ่มต้น: กำหนดสิ่งที่แบบใหม่เริ่มต้นด้วย"
 summary: กำหนดครั้งเดียวว่าแบบใหม่จะเริ่มด้วยหน่วย รูปแบบความยาว ความแม่นยำ ความสูงข้อความ และกระดาษของแผ่นใดบ้าง ทั้งสำหรับงานเมตริกและอิมพีเรียล และแชร์นโยบายทั่วสำนักงานเป็นไฟล์เล็ก ๆ
 keywords: default, defaults, ค่าเริ่มต้น, default policies, นโยบาย, policy, มาตรฐานสำนักงาน, office standard, office defaults, แม่แบบ, template, แบบใหม่, new drawing, หน่วย, units, insunits, รูปแบบความยาว, length format, architectural, ความแม่นยำ, precision, luprec, ความสูงข้อความ, text height, กระดาษแผ่น, sheet paper, a1, แชร์, share, ส่งออก, export, นำเข้า, import, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## สิ่งที่คุณจะทำ

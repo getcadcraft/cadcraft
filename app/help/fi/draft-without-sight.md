@@ -2,7 +2,7 @@
 title: Piirtäminen ilman näköä
 summary: Kun Saavutettavuus on päällä, CadCraft lukee jokaisen komennon ja tuloksen ruudunlukijan kautta, kuvailee piirustuksen ja kohdistimen lähellä olevat kohteet, antaa siirtää kohdistinta näppäimistöllä, toistaa äänen jokaiselle tartunnalle ja otteelle sekä ottaa komentoja vastaan äänellä, kun selaimesi pystyy siihen tietokoneellasi.
 keywords: saavutettavuus, ruudunlukija, sokea, heikkonäköinen, NVDA, VoiceOver, JAWS, Orca, näppäimistökohdistin, äänikomennot, puhe, äänet, tartuntaäänet, kuvaile piirustus, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Saavutettavuus** antaa sinun piirtää ilman, että näet ruudun. Se on pois päältä, kunnes kytket sen päälle, joten kukaan ei saa sitä vahingossa.

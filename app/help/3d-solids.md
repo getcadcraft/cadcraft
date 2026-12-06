@@ -86,14 +86,28 @@ A view cube sits at the top right of the 3D tab: click a face, edge or corner to
 
 ## Solids from other programs
 
-A drawing from another program can hold 3D solids, regions and bodies (3DSOLID, REGION, BODY: the other program keeps their shape as ACIS data). CadCraft shows the ones in model space on the 3D tab, in their layer's colour and with their own edges, the first time you open the tab; the command line then says how many were drawn.
+A drawing from another program can hold 3D solids, regions and bodies (3DSOLID, REGION, BODY: the other program keeps their shape as ACIS data). CadCraft shows the ones in model space on the 3D tab, in their layer's color and with their own edges, the first time you open the tab; the command line then says how many were drawn.
 
 - They show as they are: you cannot select, move or change them. Layers that are off or frozen hide them.
 - Saving as DWG writes each one back unchanged, in any DWG version, so the other program gets them again. DXF files do not keep them: CadCraft writes them into DWG only, and says so when you save as DXF.
 - Drawn: flat faces, and faces on cylinders, cones, spheres, tori and simple spline surfaces, with straight, round and spline edges. A face on any other kind of surface, or one CadCraft cannot lay out, is not guessed at: it is left out and listed, for example "Not drawn yet (3D solids): 2 faces on spline-surface (sweepsur), a surface not drawn yet."
 - Solids inside blocks are not shown yet; "About this file" counts them.
 
-Curved faces are drawn as small flat pieces, about 7.5° apart, so a curved solid looks a little faceted up close.
+Curved faces are drawn as small flat pieces, so a curved solid can look a little faceted up close; you choose how fine below.
+
+### How finely curved faces are drawn
+
+Curved faces are drawn as small flat pieces. The choice is {{ui:Curved faces of solids from other programs}} in [CadCraft settings](topic:settings): **Coarse** (15° between pieces, fewer triangles, a lighter drawing), **Normal** (7.5°, as before), **Fine** (3.75°, rounder, heavier) or **Custom**, where you set three limits and the finest one wins on each face:
+
+- the angle between neighboring pieces, in degrees;
+- the distance from the true face, in the file's units (0 means no limit): a small round gets few pieces under this limit and many under the angle limit;
+- the longest edge of a piece, in the file's units (0 means no limit).
+
+Flat faces never change. Neighboring faces always meet without gaps, at every setting.
+
+When a drawing with such solids opens, the open options ask the same question and say about how many triangles the choice comes to. On the 3D tab, {{ui:Draw solids again}} changes it without reopening and shows the triangles before and after. The plan lines, hidden-line views on a sheet and the STL, OBJ and GLB you export from the 3D group use the same choice (the solids from other programs are in those files too). If a very fine choice would pass 2 million triangles for one solid, CadCraft says "Limit reached", names the setting it used instead and leaves no face out.
+
+The choice is kept in this app's settings, not in the drawing; a finer choice makes a heavier drawing that is slower to open, draw and export. It is not offered for STEP or other 3D formats, and not per solid.
 
 ## Save and export
 

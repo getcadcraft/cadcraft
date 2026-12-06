@@ -22,7 +22,7 @@
  */
 
 import { acisFromDxf, acisFromDxfDataStorage, bytesToB64 } from './acis/dxf.js';
-import { SURFACE_TYPES, MESH_TYPES } from './acis-plan.js';
+import { SURFACE_TYPES, MESH_TYPES, acisQuality } from './acis-plan.js';
 
 export const SOLID_TYPES = new Set(['3DSOLID', 'REGION', 'BODY']);
 const PLAN_TYPES = new Set([...SOLID_TYPES, ...SURFACE_TYPES, ...MESH_TYPES]);   // everything kept for the plan wireframe
@@ -185,11 +185,14 @@ export function cleanSolids(list) {
 
 /** every kept solid read once (cc = the ./acis/ module), kept with the doc until its solids change (the 3D tab: ACIS solids, not surfaces or meshes) */
 export function solidMeshes(doc, cc) {
-  if (doc._solidMeshes && doc._solidMeshes.src === doc.solids) return doc._solidMeshes;
-  const out = { src: doc.solids, list: [], solids: 0, faces: 0, drawn: 0, notDrawn: new Map() };
+  const qk = JSON.stringify(acisQuality()) + '|' + (globalThis.ccAcisMaxTriangles || 0);   // MW.88: the fineness chosen; another one meshes the solids again
+  if (doc._solidMeshes && doc._solidMeshes.src === doc.solids && doc._solidMeshes.qk === qk) return doc._solidMeshes;
+  const out = { src: doc.solids, qk, id: (solidMeshes.n = (solidMeshes.n || 0) + 1), list: [], solids: 0, faces: 0, drawn: 0, triangles: 0, limited: null, notDrawn: new Map() };
   for (const s of doc.solids || []) {
     if (!s.acis || s.planOnly) continue;
-    const r = cc.readAcis(s.acis);
+    const r = cc.readAcis(s.acis, { quality: acisQuality(), ...(globalThis.ccAcisMaxTriangles > 0 ? { maxTriangles: globalThis.ccAcisMaxTriangles } : {}) });   // ccAcisMaxTriangles: a test hook for a smaller triangle limit (per solid)
+    out.triangles += r.triangles || 0;
+    if (r.limited && !out.limited) out.limited = { asked: r.asked, used: r.used, limited: true };
     cc.addNotDrawn(out.notDrawn, r.notDrawn);
     out.faces += r.faces; out.drawn += r.drawn;
     if (r.bodies.length) out.solids++;

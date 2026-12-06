@@ -58,6 +58,10 @@ Opening a drawing while the window holds only a new, untouched drawing uses that
 
 To compare two revisions, tile them side by side, then click {{ui:Link the panes' views}} (the link icon at the end of the tabs), or choose it in {{ui:View}} › {{ui:More}}, or type {{cmd:LINKVIEWS}} and `ON`. Now a pan or zoom in one pane moves every pane showing the model (or every pane showing a sheet) to the same place, so the two drawings stay lined up. {{cmd:LINKVIEWS}} `OFF` lets each pane move on its own again.
 
+## Four panes from the Multi-view style
+
+The {{ui:Multi-view}} interface style opens the drawing in four panes for you: {{ui:Settings}} › {{ui:Global}} › {{ui:Interface style}} › {{ui:Pick a style}} › {{ui:Multi-view}}. It is the same as {{cmd:VPORTS}} `4`, so each pane has its own pan and zoom and there is no view cube. Pick another style to go back to one pane. The other apps have this style too; see {{ui:Four views at once (Multi-view)}} in each app's help.
+
 ## Common mistakes
 
 - **My click did nothing.** It made that pane active. Click again to pick or draw.

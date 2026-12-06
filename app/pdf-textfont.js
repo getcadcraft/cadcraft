@@ -63,6 +63,12 @@ async function localFonts() {
   return localCache;
 }
 
+/** The browser's own font list (queryLocalFonts), asked once and shared with the font dropdown (FX.831): null = no such API, [] = refused. */
+export async function listLocalFonts() {
+  if (typeof globalThis.queryLocalFonts !== 'function') return null;
+  return localFonts();
+}
+
 const asBytes = (b) => (b instanceof Uint8Array ? b : b instanceof ArrayBuffer ? new Uint8Array(b) : ArrayBuffer.isView(b) ? new Uint8Array(b.buffer, b.byteOffset, b.byteLength) : null);
 
 /** The embedding bits of the font's OS/2 table (fsType): 2 = restricted licence (never embed), 0x100 = no subsetting (we subset). */

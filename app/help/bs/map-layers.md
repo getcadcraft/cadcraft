@@ -2,7 +2,7 @@
 title: Slojevi karte ispod crteža
 summary: Prikaži uličnu kartu, aerofotografiju ili sliku sa svjetskom datotekom ispod prostora modela, postavljenu prema koordinatnom sistemu crteža.
 keywords: karta, slojevi karte, maplayers, ml, geomap, osnovna karta, aerofoto, satelit, pločice, xyz, wms, wmts, servis karte, svjetska datoteka, koordinatni sistem, epsg, state plane, utm, georeferenciranje, situacioni plan, geolokacija, geografska lokacija, geopodaci, sačuvano, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Šta ćeš napraviti

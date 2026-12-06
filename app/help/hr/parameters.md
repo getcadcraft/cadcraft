@@ -2,7 +2,7 @@
 title: Koristite parametre i jednadžbe
 summary: Imenujte veličine, upravljajte njima izrazima poput width / 2 i upišite broj na vođenoj veličini da promijenite ono što je pokreće.
 keywords: parametri, par, upravitelj parametara, jednadžbe, izrazi, varijable, dvosmjerno, namjera dizajna, korisnički parametar, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Jedna tablica za sve veličine

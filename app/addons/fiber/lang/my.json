@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "ကေဘယ်များ",
   "fiber.inv.csv.homes": "အိမ်များ",
   "fiber.inv.done.example": "ကွန်ယက် နမူနာ တင်ပြီးပြီ။",
+  "fiber.inv.example.name": "နမူနာမြို့",
+  "fiber.inv.example.co": "ဗဟိုရုံး",
+  "fiber.inv.example.hub": "မြောက်ပိုင်း ဟပ်",
+  "fiber.inv.example.cabinet": "ကက်ဘိနက် {n}",
+  "fiber.inv.example.closure": "ကလိုဇာ {n}",
+  "fiber.inv.example.backbone": "ဘက်ဘုံး",
+  "fiber.inv.example.feeder": "ဖီးဒါ {n}",
+  "fiber.inv.example.distribution": "ဖြန့်ဝေ {n}",
+  "fiber.inv.example.house": "အိမ် {n}",
   "fiber.inv.done.geojson.save": "ကွန်ယက်ကို GeoJSON အဖြစ် သိမ်းပြီးပြီ။",
   "fiber.inv.done.geojson.open": "GeoJSON မှ node {nodes} ခုနှင့် ကေဘယ် {cables} ခု ဖတ်ပြီးပြီ။",
   "fiber.inv.done.background": "ထို GeoJSON ကို ကွန်ယက်နောက်ခံတွင် ပြနေသည်။",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON အတန်း N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON အတန်း N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON အတန်း E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON အတန်း E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON အတန်း E2",
+  "fiber.say.panel.example_network": "နမူနာကွန်ရက်",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7၊ ဖိုက်ဘာ 1",
+  "fiber.say.panel.pon_branch": "PON ခွဲ"
 }

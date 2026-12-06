@@ -2,7 +2,7 @@
 title: Belgeler: teslim alma, revizyonlar ve yayın
 summary: Bir proje klasöründeki çizimleri denetim altında tutun: bir dosyayı başkasının değiştirmemesi için teslim alın, yeni bir revizyon olarak geri teslim edin, inceleme için gönderin ve bir onaylayanın adıyla yayımlayın; geçmiş, neyin neyi kullandığı, bir malzeme listesi ve revizyonu gösteren künyeler.
 keywords: proje ayarları, onaylayanlar, yöneticiler, revizyon harfleri, ASME, salt okunur, revizyonları karşılaştır, kopyayı aç, partcraft, bimcraft, documents, DOCUMENTS, DOCS, kasa, belge yönetimi, pdm, teslim al, geri teslim et, check out, check in, checkout, checkin, kilitle, revizyon, rev, revizyon harfi, yayın, yayımlandı, onayla, onay, incele, eskimiş, nerede kullanılıyor, bom, malzeme listesi, künye, revizyon bloğu, proje klasörü
-from: ee938722
+from: 28c2471f
 ---
 
 ## Ne üreteceksiniz

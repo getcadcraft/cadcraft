@@ -2,7 +2,7 @@
 title: Modificaciones de clases en ventanas gráficas
 summary: En una hoja, ocultar una clase o darle otro color, grosor o relleno solo en una ventana gráfica; el modelo y las demás ventanas gráficas no cambian.
 keywords: ventana gráfica, modificación de clase, modificación de ventana gráfica, ocultar clase en ventana gráfica, hoja, disposición, VPLAYER, trazar, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Una hoja a menudo muestra el mismo modelo más de una vez: una planta con el mobiliario y otra sin él, o un plano de iluminación donde solo las luces tienen color. Una modificación de clase en una ventana gráfica cambia cómo se muestra una [clase](topic:classes) **solo en esa ventana gráfica**.

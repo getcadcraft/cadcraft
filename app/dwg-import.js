@@ -8,12 +8,12 @@
  * Dimensions become CadCraft dimensions (shown from their own blocks until edited) where their
  * defining points can be read, else block references as before. Splines become polylines.
  * Layouts (paper space) come in with their viewports. Unknown types are counted, never guessed.
- * Saving goes out as DXF (dxf.js) — writing DWG is not built yet.
+ * Saving: DWG through dwg-save.js (cc-dwg's writer, ./dwg/write.js), DXF through dxf.js.
  */
 
 import { limitsFromHeader } from './limits.js';   // 0.8 D8.2
 import { cleanScales } from './scales.js';
-import { TAU, normAngle, dist, vpModelCentre } from './geom.js';
+import { TAU, normAngle, dist, vpModelCentre, solidOutline } from './geom.js';
 import { mtextPlain, mtextRich } from './dxf.js';
 import { fromFile as splineFromFile } from './spline.js';
 import { unescapeText } from './dxf-decode.js';
@@ -23,6 +23,7 @@ import { matchPaper } from './sheets.js';
 import { setupsFromFile, recFromDwgPaper } from './pagesetup.js';   // 0.12 ORS3.1
 import { tagFromXdata, parametricText, isParamBlock } from './gcons.js';
 import { isStyleBlock, payloadFrom } from './plotstyle.js';
+import { kindLayersFromPayload, isKindLayersBlock } from './kind-layers.js';   // MW.71
 import { addonsFromPayload, isAddonsBlock } from './addons-file.js';   // 0.8 AL.6
 import { laserFromPayload, isLaserBlock } from './laser-file.js';   // 0.7 SU.772: the Laser panel's settings, block CADCRAFT_LASER
 import { bparamsFromPayload, isBparamsBlock } from './blockparams-file.js';   // 0.11 SU.1804: block CADCRAFT_BPARAMS
@@ -42,7 +43,7 @@ import { trFrom, propsFromXdata, stFromVars, stFromCodes, ccDimFrom, dstyleMap }
 import { dynBlockFromDwg, dynRefFromDwg, dynSource } from './dyn-blocks.js';   // 0.5 DB.2
 import { pictureBlock } from './pictures.js';   // 0.5 WL.14
 import { oleParts, oleCorners, fromB64 } from './ole.js';
-import { clipFromFilter } from './xclip.js';   // 0.5 WL.16
+import { clipFromFilter, cellClip } from './xclip.js';   // 0.5 WL.16
 import { planMatrix, toPlan, isFlipped } from './ocs.js';   // 0.6 DF.1: objects in their own coordinate system
 import { keepFrom } from './dwg-keep.js';   // 0.6.1: SPLINE / MULTILEADER kept for Save
 import { dimFromModel, dimxApply } from './dims-file.js';   // ORS.6: ordinate, arc length and jogged dimensions; a dimension's extras
@@ -173,6 +174,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
   let parametric = null;   // CadCraft's constraints (gcons.js): block CADCRAFT_PARAMETRIC
   let plotStyles = null;   // CadCraft's plot style tables: block CADCRAFT_PLOTSTYLES
   let laser = null;   // the Laser panel's settings: block CADCRAFT_LASER (laser-file.js, 0.7 SU.772)
+  let kindLayers = null;   // MW.71: block CADCRAFT_KINDLAYERS (kind-layers.js)
   let addons = null;   // which add-ons the data came from: block CADCRAFT_ADDONS (addons-file.js, 0.8 AL.6)
   let bparams = null;   // block parameters: block CADCRAFT_BPARAMS (blockparams-file.js, 0.11 SU.1804)
   let classes = null;   // classes, design layers, viewport class overrides: block CADCRAFT_CLASSES (classes-file.js, 0.8 SU.912)
@@ -192,6 +194,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
     if (isParamBlock(b.name)) { parametric = parametricText((b.entities || []).map(convert).filter(Boolean)); continue; }
     if (isStyleBlock(b.name)) { plotStyles = payloadFrom((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // plot style tables (0.6 DC.14, plotstyle.js)
     if (isLaserBlock(b.name)) { laser = laserFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // 0.7 SU.772
+    if (isKindLayersBlock(b.name)) { kindLayers = kindLayersFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // MW.71
     if (isAddonsBlock(b.name)) { addons = addonsFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // 0.8 AL.6
     if (isBparamsBlock(b.name)) { bparams = bparamsFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // 0.11 SU.1804
     if (isClassesBlock(b.name)) { classes = classesFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // 0.8 SU.912
@@ -276,10 +279,12 @@ function* importSteps(db, { versionTag = '' } = {}) {
     const firstVp = sheetViewport(list);   // the sheet's own viewport (D7.18); a real viewport is never taken for it
     list = list.filter((e) => e !== firstVp);
     const mn = l.limits?.min || { x: 0, y: 0 }, mx = l.limits?.max || { x: 0, y: 0 };
-    let paper = { unit: inches ? 'in' : 'mm', x0: mn.x, y0: mn.y, w: mx.x - mn.x, h: mx.y - mn.y };
+    // the layout's own plot settings say what its paper space is measured in (0 inches, 1 mm); MEASUREMENT only when they don't (PR getcadcraft/cadcraft#13)
+    const pu = l.paper?.units, inch = pu === 0 ? true : pu === 1 ? false : inches;
+    let paper = { unit: inch ? 'in' : 'mm', x0: mn.x, y0: mn.y, w: mx.x - mn.x, h: mx.y - mn.y };
     const own = firstVp?.cc;
     if (own && own.w > 0 && own.h > 0) paper = { unit: own.unit, x0: own.x0, y0: own.y0, w: own.w, h: own.h };
-    else if (!(paper.w > 0 && paper.h > 0)) paper = firstVp ? { ...paper, x0: firstVp.x - firstVp.w / 2, y0: firstVp.y - firstVp.h / 2, w: firstVp.w, h: firstVp.h } : { ...paper, x0: 0, y0: 0, w: inches ? 11 : 297, h: inches ? 8.5 : 210 };
+    else if (!(paper.w > 0 && paper.h > 0)) paper = firstVp ? { ...paper, x0: firstVp.x - firstVp.w / 2, y0: firstVp.y - firstVp.h / 2, w: firstVp.w, h: firstVp.h } : { ...paper, x0: 0, y0: 0, w: inch ? 11 : 297, h: inch ? 8.5 : 210 };
     const std = matchPaper(paper.w, paper.h, paper.unit);
     if (own?.key && std?.key === own.key) paper.key = own.key;
     else if (std) paper.key = std.key;
@@ -311,7 +316,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
 
   yield;
   return yield* read3dFromDwgSteps(db, {   // + CadCraft's 3D model from block CADCRAFT_3D (model3d.js)
-    entities, layers, blocks, layouts, dimStyle, ...(parametric ? { parametric } : {}), ...(laser ? { laser } : {}), ...(addons ? { addons } : {}), ...(classes ? { classes } : {}), ...(bparams ? { bparams } : {}), ...(tablesData ? { tablesData } : {}) /* ORS.1 */,
+    entities, layers, blocks, layouts, dimStyle, ...(parametric ? { parametric } : {}), ...(laser ? { laser } : {}), ...(addons ? { addons } : {}), ...(kindLayers ? { kindLayers } : {}), ...(classes ? { classes } : {}), ...(bparams ? { bparams } : {}), ...(tablesData ? { tablesData } : {}) /* ORS.1 */,
     // plot styles: CadCraft's own block, else the table the Model page setup names (another program's "x.ctb")
     ...plotStylesOf(db, plotStyles, UNITS[H.INSUNITS] || ''),   // ORS3.1: + the page setups the file's plot settings make
     linetypes, ...(geoRead.geo ? { geo: geoRead.geo } : {}), ...(oleKept.length ? { ole: oleKept } : {}), ...(olePictures.size ? { pictures: [...olePictures.values()] } : {}), ...(solidsKept.length ? { solids: solidsKept } : {}),
@@ -463,7 +468,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
     const def = imageDefs.get(e.def);
     const file = String(def?.fileName || '').trim() || 'image';
     // the picture's placement on its frame (pictures.js): lower-left corner, one pixel along and up, its size in pixels
-    const pic = { file, x: p.x, y: p.y, ux: u.x, uy: u.y, vx: v.x, vy: v.y, w, h, ...(e.fade > 0 ? { fade: e.fade } : {}), ...(e.displayFlags & 8 ? { transparent: true } : {}) };
+    const pic = { file, x: p.x, y: p.y, ux: u.x, uy: u.y, vx: v.x, vy: v.y, w, h, ...(e.fade > 0 ? { fade: e.fade } : {}), ...(Number.isFinite(e.brightness) && e.brightness !== 50 ? { brightness: e.brightness } : {}), ...(Number.isFinite(e.contrast) && e.contrast !== 50 ? { contrast: e.contrast } : {}), ...ccAdjOf(e), ...(e.displayFlags & 8 ? { transparent: true } : {}) };
     const name = freeName('*I');
     blocks.push(pictureBlock(name, pic, e.clipping && Array.isArray(e.clip) && e.clip.length >= 2 ? frame.pts : null));
     report.images = (report.images || 0) + 1;
@@ -545,10 +550,10 @@ function* importSteps(db, { versionTag = '' } = {}) {
     }
     if (one && one.type === 'text' && e.extDict && (e.type === 'TEXT' || e.type === 'MTEXT' || e.type === 'ATTRIB')) { const fs = dwgFieldSource(e, db, objByH); if (fs) one._fieldSrc = fs; }   // ORS.22 (fields-cad.js): a field another program wrote, where CadCraft has the same field
     if (e.type === 'INSERT' && e.dyn && one && one.type === 'insert') { const d = dynRefFromDwg(e); if (d) one.dyn = d; }   // a dynamic block reference (0.5 DB.2)
-    if (e.type === 'INSERT' && e.extDict && one && one.type === 'insert') {   // XCLIP (0.5 WL.16): xdict → ACAD_FILTER → SPATIAL
-      const f = objByH.get(String(objByH.get(String(objByH.get(String(e.extDict))?.entries?.ACAD_FILTER))?.entries?.SPATIAL));
+    if ((e.type === 'INSERT' || e.type === 'MINSERT') && one && one.type === 'insert') {   // XCLIP (0.5 WL.16): xdict → ACAD_FILTER → SPATIAL
+      const f = e.extDict ? objByH.get(String(objByH.get(String(objByH.get(String(e.extDict))?.entries?.ACAD_FILTER))?.entries?.SPATIAL)) : null;
       const clip = f && f.type === 'SPATIAL_FILTER' ? clipFromFilter(f) : null;
-      if (clip) one.clip = clip;
+      for (const x of [].concat(c)) if (x && x.type === 'insert') { const k = cellClip(clip, x); if (k) x.clip = k; }   // FX.782: every cell of an array reference
     }
     return c;
   }
@@ -643,7 +648,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
       }
       case 'SOLID': case 'TRACE': {
         const p = e.points || [];   // DXF order: the outline runs 1, 2, 4, 3
-        const c = [p[0], p[1], p[3] || p[2], p[2]].filter(Boolean).map((q) => [q.x, q.y]);
+        const c = solidOutline(p.map((q) => q && [q.x, q.y]));
         return { type: 'hatch', ...base, solid: true, loops: [[...c.flat(), ...c[0]]] };
       }
       case 'HATCH': {
@@ -673,7 +678,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
         const c = Math.cos(ins.rot), s = Math.sin(ins.rot);
         for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
           const dx = k * (e.colSpacing || 0), dy = r * (e.rowSpacing || 0);
-          out.push({ ...ins, x: ins.x + dx * c - dy * s, y: ins.y + dx * s + dy * c });
+          out.push({ ...ins, x: ins.x + dx * c - dy * s, y: ins.y + dx * s + dy * c, ...(dx || dy ? { _cell: { x: dx / ins.sx, y: dy / ins.sy } } : {}) });
         }
         // attribute values go on the (first) reference; resolveAttribs places them on its block
         out[0]._attribs = [];
@@ -1035,4 +1040,14 @@ function modelStyleSheet(db) {
 function scalesFrom(db) {
   const list = cleanScales((db.objects || []).filter((o) => o.type === 'SCALE' && !o.undecoded && !o.damaged).map((o) => ({ name: o.name, paper: o.paperUnits, drawing: o.drawingUnits, unit: o.unitScale })));
   return list.length ? { scales: list } : {};
+}
+
+/** MW.87: a picture's saturation and hue, which a DWG has no field for, from CADCRAFT's own xdata on the IMAGE ("CCADJ:sat=…;hue=…"). */
+function ccAdjOf(e) {
+  const s = xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => String(v)).find((v) => v.startsWith('CCADJ:'));
+  if (!s) return {};
+  const m = /sat=(-?[\d.]+);hue=(-?[\d.]+)/.exec(s), out = {};
+  if (m && +m[1] !== 100 && +m[1] >= 0 && +m[1] <= 200) out.saturation = +m[1];
+  if (m && +m[2] !== 0 && Math.abs(+m[2]) <= 180) out.hue = +m[2];
+  return out;
 }

@@ -24,9 +24,9 @@ Print at **100 %** or **actual size**. "Fit to page" shrinks the pattern. Measur
 
 Each size starts with a **cover page**: a test square (10 cm, or 4 in in a drawing in inches) and a map of the pages. Then one page per tile that has part of the pattern on it.
 
-- Pages are named by **row letter** (from the top) and **column number**: `A1`, `A2`, `B1`. Each page names its neighbours.
+- Pages are named by **row letter** (from the top) and **column number**: `A1`, `A2`, `B1`. Each page names its neighbors.
 - Trim each page on its outer line. The dashed lines show where the next page overlaps.
-- Lay the pages out by their names, overlap them so the **diamonds** meet (each diamond is labelled with the two pages it joins, `A1|A2`), and tape.
+- Lay the pages out by their names, overlap them so the **diamonds** meet (each diamond is labeled with the two pages it joins, `A1|A2`), and tape.
 
 ## Full size
 

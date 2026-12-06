@@ -2,7 +2,7 @@
 title: Ограничения чертежа
 summary: Держите линии горизонтальными, концы совмещенными, а размеры фиксированными с помощью геометрических и размерных ограничений, и пусть чертеж следует за изменением размера.
 keywords: ограничение, ограничения, параметрика, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, степени свободы, полностью ограничен
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Что вы создадите

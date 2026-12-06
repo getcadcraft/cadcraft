@@ -2,7 +2,7 @@
 title: Egna knappar (Mina verktyg)
 summary: Lägg till verktygsfältsknappar som kör egna makron, ge dem kortkommandon, dela dem som en fil och hämta knappar från en CUIx-anpassningsfil.
 keywords: mina verktyg, egna knappar, verktygsfältsknappar, makro, makron, cui, cuix, anpassa, anpassning, meny, kortkommandon, tangentbordsgenvägar, diesel, ^c^c, importera knappar, exportera knappar
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Vad du lär dig

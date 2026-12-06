@@ -2,7 +2,7 @@
 title: Učení z ukázkového výkresu
 summary: Otevřete ukázkový dům nebo ukázku skutečného provedení z CadCraftu a projděte jejich listy, razítko, kóty a vrstvy.
 keywords: ukázka, ukázky, ukázkový výkres, učit se, návod, postup, razítko, listy, skutečné provedení, architektonická sada, otevřít ukázku
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Co se naučíte

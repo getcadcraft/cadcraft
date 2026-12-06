@@ -2,7 +2,7 @@
 title: Dokumenter: sjekk ut, revisjoner og utgivelse
 summary: Hold kontroll over tegningene i en prosjektmappe: sjekk ut en fil slik at ingen andre endrer den, sjekk den inn som en ny revisjon, send den til gjennomgang og gi den ut med navnet til en godkjenner; historikk, hva som bruker hva, en stykkliste og tegningshoder som viser revisjonen.
 keywords: prosjektinnstillinger, godkjennere, administratorer, revisjonsbokstaver, ASME, skrivebeskyttet, sammenlign revisjoner, åpne kopi, partcraft, bimcraft, documents, DOCUMENTS, DOCS, vault, dokumenthåndtering, pdm, sjekk ut, sjekk inn, utsjekking, innsjekking, lås, revisjon, rev, revisjonsbokstav, utgivelse, utgitt, godkjenning, godkjenn, gjennomgang, foreldet, hvor brukt, bom, stykkliste, tegningshode, revisjonsfelt, prosjektmappe
-from: ee938722
+from: 28c2471f
 ---
 
 ## Hva du skal lage

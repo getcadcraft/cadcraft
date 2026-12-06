@@ -2,7 +2,7 @@
 title: Ограничување на цртеж
 summary: Одржувај линии хоризонтални, крајни точки заедно и мерки фиксни со геометриски и димензионални ограничувања, и нека цртежот следи кога ќе промениш мерка.
 keywords: constraint, constraints, parametric, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, ограничување, ограничувања, параметарски, степени на слобода, целосно ограничено
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Што ќе направиш

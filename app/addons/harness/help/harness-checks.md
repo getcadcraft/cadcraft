@@ -12,7 +12,7 @@ The checks appear in the Problems panel and update when you change the drawing.
 
 - **Wires with no id.** A note. Fix: {{cmd:HNUM}} numbers them.
 - **Wires with no length.** A warning, shown once the drawing has a harness or a cabinet device: their devices are not tied to a harness node, not both in the cabinet, and no length was typed.
-- **Devices overlapping on a rail**, or **a device past the end of its rail.** A warning. Devices count as on a rail when their centre is within the rail's width.
+- **Devices overlapping on a rail**, or **a device past the end of its rail.** A warning. Devices count as on a rail when their center is within the rail's width.
 - **Schematic devices not in the cabinet yet.** A note, once any device is placed. Field devices (motors, lamps, switches, push buttons) are not expected in the cabinet.
 - **Cabinet devices the schematic does not have.** A warning: the tag on the device does not match any tag in the schematic.
 

@@ -2,7 +2,7 @@
 title: Maglagay ng steel section at mga standard part
 summary: Gumuhit ng steel section, elevation at 3D member mula sa mga nailathalang section table, maglagay ng bolt, nut, washer, pin, bearing, key at gear ayon sa kanilang pamantayan, at ilista ang mga ito sa parts list.
 keywords: bakal, section, profile, shape, w shape, wide flange, i-beam, channel, angle, hss, tube, pipe, ipe, hea, heb, upn, biga, beam, haligi, column, member, elevation, aisc, en 10365, bolt, screw, nut, washer, pin, dowel, bearing, key, keyway, gear, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, standard parts, listahan ng parts, parts list, bill of materials, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Ang tab na {{ui:Standard}} ng library ay may dalawang uri ng bagay, na ginawa rito mismo mula sa mga nailathalang table (walang dina-download):

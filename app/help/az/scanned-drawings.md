@@ -2,7 +2,7 @@
 title: Skan edilmiş çertyojlar və izləmə
 summary: Skan edilmiş vərəqi daxil edin, miqyaslayın və düzləşdirin, təmizləyin, bir hissəsini silin, onun xətlərinə tutun və xətlər və qövslər şəklində izləyin.
 keywords: skan, skan edilmiş çertyoj, rastr, tiff, jpeg, png, miqyas, hizalama, düzləşdirmə, nöqtələrin silinməsi, hədd, ağ-qara, kəsmə, silmə, izləmə, vektorlaşdırma, tutma, qövslər, ştrixlama, kağız çertyojlar, köhnə çertyojlar, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Kağız vərəqdən çertyoj obyektlərinə

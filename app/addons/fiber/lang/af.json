@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kabels",
   "fiber.inv.csv.homes": "Huise",
   "fiber.inv.done.example": "Het die voorbeeldnetwerk gelaai.",
+  "fiber.inv.example.name": "Voorbeelddorp",
+  "fiber.inv.example.co": "Sentrale kantoor",
+  "fiber.inv.example.hub": "Noordelike hub",
+  "fiber.inv.example.cabinet": "Kas {n}",
+  "fiber.inv.example.closure": "Sluiting {n}",
+  "fiber.inv.example.backbone": "Ruggraat",
+  "fiber.inv.example.feeder": "Voedinglyn {n}",
+  "fiber.inv.example.distribution": "Verspreiding {n}",
+  "fiber.inv.example.house": "Huis {n}",
   "fiber.inv.done.geojson.save": "Het die netwerk as GeoJSON gestoor.",
   "fiber.inv.done.geojson.open": "{nodes} knope en {cables} kabels uit die GeoJSON gelees.",
   "fiber.inv.done.background": "Wys daardie GeoJSON agter die netwerk.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON-klas N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON-klas N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON-klas E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON-klas E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON-klas E2",
+  "fiber.say.panel.example_network": "Voorbeeldnetwerk",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, vesel 1",
+  "fiber.say.panel.pon_branch": "PON-tak"
 }

@@ -2,7 +2,7 @@
 title: Sprawdzanie punktów powykonawczych
 summary: Odczytaj punkty zmierzone przez ekipę pomiarową i porównaj je z punktami oraz blokami rysunku: w tolerancji lub poza nią, niezmierzone, dodatkowe — zaznaczone na rysunku i zapisane jako raport CSV.
 keywords: as built, as-built, asbuilt, powykonawcze, geodezja, tachimetr, wytyczanie, tyczenie, plik punktów, csv, txt, pnezd, penzd, xyz, tolerancja, odchyłka, sprawdzanie, porównanie, exportpoints, punkty do wytyczenia
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) to druga połowa {{cmd:EXPORTPOINTS}}: eksportujesz punkty rysunku dla terenu, ekipa je wytycza i mierzy to, co zostało wykonane, a ASBUILT porównuje ich plik z rysunkiem.

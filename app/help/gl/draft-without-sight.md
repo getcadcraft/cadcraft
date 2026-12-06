@@ -2,7 +2,7 @@
 title: Debuxo sen vista
 summary: Con Acceso activado, CadCraft di en voz alta cada comando e resultado a través do seu lector de pantalla, describe o debuxo e o que hai preto do cursor, permite mover o cursor co teclado, reproduce un son por cada enganche e cada pinza, e recibe comandos por voz onde o seu navegador o poida facer no seu computador.
 keywords: accesibilidade, lector de pantalla, cego, baixa visión, NVDA, VoiceOver, JAWS, Orca, cursor do teclado, comandos por voz, fala, sons, sons de enganche, describir debuxo, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Acceso** permítelle debuxar sen ver a pantalla. Está desactivado ata que o active, para que ninguén o active por erro.

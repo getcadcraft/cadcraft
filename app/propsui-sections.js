@@ -5,7 +5,7 @@
  * accessors for the variables createPropsPanel() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { t } from './i18n.js';
-import { VARIES, applyValue, pointLabel, valueOf, addedSections, sectionLabel } from './propdefs.js';
+import { VARIES, applyValue, pointLabel, valueOf, addedSections, firstSections, sectionLabel } from './propdefs.js';
 import { editAngle } from './units.js';
 import { editText } from './propexpr.js';
 import { lookup } from './commands.js';
@@ -46,7 +46,8 @@ export function mountPropsSections(ctx) {
     const by = new Map();
     for (const d of defs) { if (!by.has(d.sec)) by.set(d.sec, []); by.get(d.sec).push(d); }
     const out = [];
-    for (const key of [...ctx.ALL_SECTIONS, ...addedSections()]) {
+    const top = firstSections();
+    for (const key of [...top, ...ctx.ALL_SECTIONS, ...addedSections().filter((k) => !top.includes(k))]) {
       const ds = by.get(key) || [];
       const more = extras[key] || [];
       if (!ds.length && !more.length) continue;

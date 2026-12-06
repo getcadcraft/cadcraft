@@ -2,7 +2,7 @@
 title: Kontrollo pikat as-built
 summary: Lexo pikat që ekipi i matjes ka matur dhe krahasoi me pikat dhe blloqet e vizatimit: brenda ose jashtë një tolerance, të pamatura, shtesë — të shënuara në vizatim dhe të shkruara si raport CSV.
 keywords: as built, as-built, asbuilt, matje, stacion total, vendosje, vendos në terren, skedar pikash, csv, txt, pnezd, penzd, xyz, tolerancë, devijim, kontroll, krahaso, exportpoints, pika vendosjeje
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) është gjysma tjetër e {{cmd:EXPORTPOINTS}}: eksporton pikat e vizatimit për terren, ekipi i vendos ato dhe mat çfarë është ndërtuar, dhe ASBUILT krahason skedarin e tyre me vizatimin.

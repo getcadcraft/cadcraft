@@ -2,7 +2,7 @@
 title: Panga mchoro kwa madarasa
 summary: Madarasa hupanga vitu kwa njia ya pili, kuvuka tabaka (Lighting-Fixtures-Spot): yaonyeshe na uyafiche, yape rangi, aina ya mstari, unene wa mstari, kujaza na mtindo wa maandishi ambavyo vitu vinaweza kuchukua "kwa darasa", na uweke darasa ambalo vitu vipya huingia.
 keywords: darasa, madarasa, CLASSES, CLS, CLASS, kwa darasa, ByClass, darasa linalotumika, tumia wakati wa kuunda, Hakuna, tabaka la usanifu, skeli ya tabaka, mwinuko, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Tabaka zinasema *kitu kiko wapi* kwenye mchoro; madarasa yanasema *kitu ni nini*. Ukuta uliopo kwenye tabaka `Level 1` unaweza kuwa katika darasa `Walls-Exterior`, na taa ya doa kwenye tabaka `Ceiling` katika darasa `Lighting-Fixtures-Spot`. Unaweza kuficha taa zote kwenye kila tabaka kwa mara moja, au kuchapisha kila ukuta wa nje kwa mstari mzito zaidi, bila kuhamisha chochote kati ya matabaka.

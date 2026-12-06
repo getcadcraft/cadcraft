@@ -2,7 +2,7 @@
 title: Kalemle eskiz çizin ve kesin geometri elde edin
 summary: Kalem, fare ya da parmakla serbest el çizin; her vuruş kalemi kaldırdığınızda temiz bir doğru, daire, yay, dikdörtgen ya da çoklu çizgi olur, zaten çizilmiş olanlara yakalanır ve üzerine yazabileceğiniz bir boyutla gelir.
 keywords: eskiz, kalem, kalem ucu, serbest el, parmak, temizle, kesin, yakalama, sketchlive, sketchfix, boyut, üzerine yaz, basınç, çizgi kalınlığı, Apple Pencil, penpressure
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 {{cmd:SKETCHLIVE}}'ı başlatın (ya da **Çiz › Daha fazla › Kalemle eskiz çiz**'i seçin) ve basarak sürükleyerek bir vuruş çizin. Kalemi kaldırdığınızda CadCraft ne demek istediğinizi okur ve çizime koyar:

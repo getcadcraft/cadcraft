@@ -2,7 +2,7 @@
 title: Novietojiet tērauda profilus un standartdetaļas
 summary: Zīmējiet tērauda profilus, fasādes un 3D elementus no publicētajām profilu tabulām, novietojiet skrūves, uzgriežņus, paplāksnes, tapas, gultņus, atslēgas un zobratus pēc to standartiem un uzskaitiet tos detaļu sarakstā.
 keywords: tērauds, profils, griezums, forma, W forma, platu flanšu, I sija, kanāls, leņķis, HSS, caurule, pipe, ipe, hea, heb, upn, sija, kolonna, elements, fasāde, aisc, en 10365, skrūve, bultskrūve, uzgrieznis, paplāksne, tapa, gultnis, atslēga, rieva, zobrats, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, standartdetaļas, detaļu saraksts, specifikācija, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Bibliotēkas {{ui:Standarta}} cilnē ir divu veidu lietas, kas šeit izveidotas no publicētām tabulām (nekas netiek lejupielādēts):

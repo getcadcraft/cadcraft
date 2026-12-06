@@ -2,7 +2,7 @@
 title: Vẽ văn bản bằng phông chữ SHX của bạn
 summary: Cho CadCraft một thư mục phông chữ SHX (hoặc chọn các tệp), và các kiểu văn bản đặt tên chúng sẽ được vẽ bằng các phông đó, trên màn hình và khi in hoặc xuất PDF, với chiều cao, hệ số độ rộng và độ nghiêng của kiểu.
 keywords: shx, phông chữ, phông, phông hình dạng, big font, bigfont, unifont, cũ, ba tư, farsi, ả rập, kiểu văn bản, thiếu phông, phông bị thay thế, SHXFONTS, thư mục, đảo chiều, thứ tự hiển thị, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Các bản vẽ từ chương trình khác thường đặt tên **phông chữ SHX** trong kiểu văn bản của chúng, và tệp DWG không mang theo các phông đó. Nếu không có phông, CadCraft vẽ văn bản đó bằng kiểu chữ riêng của nó, điều này ổn với văn bản Latin thông thường nhưng không ổn với các phông cũ ánh xạ mã ký tự thông thường sang các hình chữ cái khác, chẳng hạn chú thích tiếng Ba Tư kiểu cũ.

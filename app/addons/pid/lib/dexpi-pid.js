@@ -187,7 +187,7 @@ export function fromDexpi(dexpi, { symL = 4, perMm = 1, fmt = DEFAULT_FORMAT } =
   const un = [...lost.unmapped.entries()];
   P('dexpi.class.unmapped', 'note', un.reduce((a, [, n]) => a + n, 0), 'item(s) have a DEXPI class with no symbol and were not placed: ' + un.map(([c, n]) => c + ' ×' + n).slice(0, 10).join(', ') + '.');
   P('dexpi.layout.grid', 'note', lost.noPos, 'item(s) came without a position and were laid out in a grid below the drawing.');
-  P('dexpi.line.nocenter', 'warning', lost.noCenter, 'piping segment(s) have no centre line and were not drawn as lines.');
+  P('dexpi.line.nocenter', 'warning', lost.noCenter, 'piping segment(s) have no center line and were not drawn as lines.');
   P('dexpi.signal.notdrawn', 'note', lost.signal, 'signal line(s) (information flows) were not drawn; the instruments they join are placed.');
   P('dexpi.line.snapped', 'note', snapped, 'line end(s) were moved onto the nearest symbol connection.');
   P('dexpi.item.bad', 'warning', lost.bad, 'item(s) could not be made into valid symbols or lines.');

@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kablaha",
   "fiber.inv.csv.homes": "Guryaha",
   "fiber.inv.done.example": "Shabakadda tusaalaha ayaa la soo rarey.",
+  "fiber.inv.example.name": "Magaalo tusaale ah",
+  "fiber.inv.example.co": "Xafiiska dhexe",
+  "fiber.inv.example.hub": "Xarunta waqooyi",
+  "fiber.inv.example.cabinet": "Kabiinad {n}",
+  "fiber.inv.example.closure": "Xidhe {n}",
+  "fiber.inv.example.backbone": "Dhabarka",
+  "fiber.inv.example.feeder": "Feeder {n}",
+  "fiber.inv.example.distribution": "Qaybin {n}",
+  "fiber.inv.example.house": "Guri {n}",
   "fiber.inv.done.geojson.save": "Shabakada waxaa lagu kaydiyay GeoJSON.",
   "fiber.inv.done.geojson.open": "{nodes} nuqad iyo {cables} kable ayaa laga akhriyay GeoJSON.",
   "fiber.inv.done.background": "GeoJSON-kaas ayaa lagu tusayaa gadaasha shabakada.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON fasalka N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON fasalka N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON fasalka E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON fasalka E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON fasalka E2",
+  "fiber.say.panel.example_network": "Shabakad tusaale ah",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, fiber 1",
+  "fiber.say.panel.pon_branch": "Laanta PON"
 }

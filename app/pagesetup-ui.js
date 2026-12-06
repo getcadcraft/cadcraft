@@ -230,7 +230,8 @@ export function mountPlotSetups({ ui, doc, host, el, t, print, plotUi, getWindow
   }
   /** The dialog's choices as a setup state. */
   const read = () => ({ paper: plotUi.paper.value, orient: plotUi.orient.value, area: doc.layout ? 'layout' : plotUi.area.value, window: plotUi.area.value === 'window' ? getWindow() : null,
-    scale: plotUi.scale.value ? +plotUi.scale.value : null, center: centre.checked, ox: num(ox.value), oy: num(oy.value), style: plotUi.style.value, pen: +plotUi.pen.value });
+    scale: plotUi.scale.value ? +plotUi.scale.value : null, center: centre.checked, ox: num(ox.value), oy: num(oy.value), style: plotUi.style.value, pen: +plotUi.pen.value,
+    tile: !!plotUi.tile?.checked, overlap: plotUi.overlap ? num(plotUi.overlap.value) : 10, skipEmpty: !!plotUi.skipEmpty?.checked });   // MW.61
   function write(s, withStyle = true) {   // withStyle: false when the dialog only opens (the sheet's or the model's own table choice stays)
     if (!doc.layout) {
       if ([...plotUi.paper.options].some((o) => o.value === s.paper)) plotUi.paper.value = s.paper;
@@ -239,6 +240,7 @@ export function mountPlotSetups({ ui, doc, host, el, t, print, plotUi, getWindow
       if (s.area === 'window' && s.window) setWindow(s.window); else setWindow(null);
       if (plotUi.scale && s.scale !== undefined) { const v = s.scale ? String(s.scale) : ''; if (![...plotUi.scale.options].some((o) => o.value === v) && s.scale) plotUi.scale.append(el('option', { value: v }, '1:' + Number(s.scale.toPrecision(6)))); plotUi.scale.value = v; }
       centre.checked = s.center; ox.value = String(s.ox); oy.value = String(s.oy); sync();
+      if (plotUi.tile) { plotUi.tile.checked = !!s.tile && !!s.scale; if (plotUi.overlap) plotUi.overlap.value = String(s.overlap ?? 10); if (plotUi.skipEmpty) plotUi.skipEmpty.checked = !!s.skipEmpty; }   // MW.61
     }
     if (!withStyle) return;
     if (s.pen && [...plotUi.pen.options].some((o) => +o.value === s.pen)) plotUi.pen.value = String(s.pen);

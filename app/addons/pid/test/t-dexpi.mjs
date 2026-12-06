@@ -32,7 +32,7 @@ if (files.includes('C05V01-SAG.EX01.XML')) {
   const m = D.readDexpi(fs.readFileSync(path.join(CORPUS, 'C05V01-SAG.EX01.XML'), 'utf8'));
   const r = DP.fromDexpi(m, { symL: 4, perMm: 1 });
   const bySym = {}; for (const s of r.symbols) bySym[s.data.sym] = (bySym[s.data.sym] || 0) + 1;
-  ok(r.lines.length === 5, 'C05: five piping segments with a centre line become five lines', String(r.lines.length));
+  ok(r.lines.length === 5, 'C05: five piping segments with a center line become five lines', String(r.lines.length));
   ok(bySym.globe === 2 && bySym.ball === 1, 'C05: two globe valves and a ball valve', JSON.stringify(bySym));
   ok(r.symbols.find((s) => s.data.sym === 'ball' && s.data.act === 'diaphragm'), 'C05: the actuator inside the ball valve is the valve\'s actuator, not a symbol');
   ok(r.symbols.filter((s) => SY.SYMBOLS[s.data.sym].group === 'equip').length === 2 && bySym['vessel-v'] === 1 && bySym['pump-cf'] === 1 && bySym['inst-field'] === 4, 'C05: a vessel, a pump and four instruments', JSON.stringify(bySym));

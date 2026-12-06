@@ -2,7 +2,7 @@
 title: Tracer les lignes de récolement sur un nuage de points
 summary: Attachez un scan laser (LAS, LAZ, E57, PLY, PCD, PTX, PTS ou XYZ) sous le dessin, découpez-y une coupe en plan et dessinez murs, portes et poteaux avec l'accrochage aux objets sur ses points.
 keywords: nuage de points, pointcloudattach, pcattach, pointcloud, pc, scan laser, scan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, récolement, as-built, relevé, coupe, coupe en plan, nœud, accrochage, tracer, conditions existantes
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Ce que vous allez produire

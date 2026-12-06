@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kablolar",
   "fiber.inv.csv.homes": "Konutlar",
   "fiber.inv.done.example": "Örnek ağ yüklendi.",
+  "fiber.inv.example.name": "Örnek kasaba",
+  "fiber.inv.example.co": "Merkez ofis",
+  "fiber.inv.example.hub": "Kuzey merkezi",
+  "fiber.inv.example.cabinet": "Dolap {n}",
+  "fiber.inv.example.closure": "Kapatma kutusu {n}",
+  "fiber.inv.example.backbone": "Omurga",
+  "fiber.inv.example.feeder": "Besleme {n}",
+  "fiber.inv.example.distribution": "Dağıtım {n}",
+  "fiber.inv.example.house": "Ev {n}",
   "fiber.inv.done.geojson.save": "Ağ GeoJSON olarak kaydedildi.",
   "fiber.inv.done.geojson.open": "GeoJSON'dan {nodes} düğüm ve {cables} kablo okundu.",
   "fiber.inv.done.background": "Bu GeoJSON, ağın arkasında gösteriliyor.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON sınıf N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON sınıf N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON sınıf E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON sınıf E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON sınıf E2",
+  "fiber.say.panel.example_network": "Örnek ağ",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, fiber 1",
+  "fiber.say.panel.pon_branch": "PON dalı"
 }

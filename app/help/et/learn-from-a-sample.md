@@ -2,7 +2,7 @@
 title: Õppimine näidisjoonise põhjal
 summary: Ava CadCrafti näidismaja või näidis teostusjoonis ja käi läbi selle lehed, tiitelplokk, mõõdud ja kihid.
 keywords: näidis, näidised, näitejoonis, õpi, õpetus, läbikäik, tiitelplokk, lehed, teostusjoonis, arhitektuurikomplekt, ava näidis
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Mida õpid

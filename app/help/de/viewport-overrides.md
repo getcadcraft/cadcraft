@@ -2,7 +2,7 @@
 title: Klassen-Überschreibungen im Ansichtsfenster
 summary: Auf einem Blatt eine Klasse in nur einem Ansichtsfenster ausblenden oder ihr eine andere Farbe, Linienstärke oder Füllung geben; das Modell und die anderen Ansichtsfenster bleiben unverändert.
 keywords: ansichtsfenster, klassen-überschreibung, ansichtsfenster-überschreibung, klasse im ansichtsfenster ausblenden, blatt, layout, VPLAYER, plotten, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Ein Blatt zeigt oft dasselbe Modell mehrfach: einen Grundriss mit den Möbeln und einen ohne, oder einen Beleuchtungsplan, in dem nur die Leuchten farbig sind. Eine Klassen-Überschreibung im Ansichtsfenster ändert, wie eine [Klasse](topic:classes) **nur in diesem Ansichtsfenster** dargestellt wird.

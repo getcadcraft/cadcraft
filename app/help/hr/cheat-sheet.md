@@ -2,7 +2,7 @@
 title: Podsjetnik: 40 svakodnevnih naredbi
 summary: Jedna stranica s 40 naredbi koje ćete najčešće koristiti, njihovim kratkim nazivima i tipkama koje štede vrijeme. Preuzmite je kao PDF za ispis.
 keywords: podsjetnik, brza referenca, naredbe, aliasi, kratki nazivi, početnik, izbriši, skrati, ispis, pdf, prečaci
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Upišite kratki naziv (alias) i pritisnite Enter ili kliknite alat. Esc odustaje. Enter na praznom retku ponavlja posljednju naredbu.

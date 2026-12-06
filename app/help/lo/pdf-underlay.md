@@ -2,7 +2,7 @@
 title: PDF underlay ແລະ ການນຳເຂົ້າ PDF
 summary: ວາງໜ້າ PDF ໄວ້ລຸ່ມແບບແຕ້ມເພື່ອຕາມຮອຍ ແລະ ພິມ, ຫຼື ປ່ຽນເສັ້ນ ແລະ ຂໍ້ຄວາມຂອງໜ້ານັ້ນເປັນວັດຖຸໃນແບບແຕ້ມ.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, underlay, ຕາມຮອຍ, ນຳເຂົ້າ pdf, ສະແກນ, ແຜນຜັງຊັ້ນ, ຈາງ, ຕັດ, ເລເຢີ, ຈັບ, ເປີດ pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## ສອງວິທີນຳໜ້າ PDF ເຂົ້າມາ

@@ -2,7 +2,7 @@
 title: Skissaðu með penna og fáðu nákvæma rúmfræði
 summary: Teiknaðu frjálshendis með penna, mús eða fingri og hvert strok verður hrein lína, hringur, bogi, rétthyrningur eða fjöllína þegar þú lyftir pennanum, smellt við það sem þegar er teiknað, með stærðina tilbúna til að slá yfir.
 keywords: skissa, penni, penni á skjá, frjálshendis, fingur, hreinsa, nákvæm, smella, SKETCHLIVE, SKETCHFIX, stærð, slá yfir, þrýstingur, línuþykkt, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Ræstu {{cmd:SKETCHLIVE}} (eða veldu **Teikna › Meira › Skissa með penna**) og teiknaðu strok með því að ýta og draga. Þegar þú lyftir pennanum les CadCraft hvað þú áttir við og setur það í teikninguna:

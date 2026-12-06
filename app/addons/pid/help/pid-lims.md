@@ -17,6 +17,6 @@ Open **Connect your lab system** in the add-on panel.
 5. **Check the settings** works anywhere and puts anything wrong into the Problems list.
 6. **Test the connection** works inside CadCraft Studio only. It reaches the system, lists samples, reads one and its results, and tells you which step failed. In a browser tab it says so and sends nothing.
 
-"Send calculated values back" is off by default and only a web service can use it. Values sent back are labelled calculated.
+"Send calculated values back" is off by default and only a web service can use it. Values sent back are labeled calculated.
 
 What is not here: a check against a real lab system has not been done by us, so the field names and paths are yours to confirm. Exported files are read by the lab-system calculator (`lims`), not by this panel.

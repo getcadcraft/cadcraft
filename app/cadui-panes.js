@@ -43,6 +43,7 @@ export function mountCadPanes(ctx) {
     renderTabs(); applyCorner(); refreshGrips(); scheduleProps();
     print(t(vp.locked ? 'vp.enter.locked' : 'vp.enter.done'));
     root.classList.add('is-in-viewport');
+    host.insideBanner?.(true);   // MW.90
     ctx.renderLayers();
     return true;
   }
@@ -59,6 +60,7 @@ export function mountCadPanes(ctx) {
     host.setSelection(new Set());
     view.leaveViewport();
     root.classList.remove('is-in-viewport');
+    host.insideBanner?.(false);   // MW.90
     ctx.renderLayers();
     renderTabs(); applyCorner(); refreshGrips(); scheduleProps();
     return true;

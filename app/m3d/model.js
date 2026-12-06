@@ -3316,6 +3316,15 @@ export function cleanStoreys(list) {
   }
   return out.sort((a, b) => a.elevation - b.elevation);
 }
+/** MW.23: the photo of a matched scene: a picture data URL (png, jpeg, webp, at most 4 MB of text), its pixel size, backdrop opacity and the marks to edit the match. */
+function cleanPhoto(p) {
+  if (!p || typeof p !== 'object' || typeof p.data !== 'string' || p.data.length > 4e6 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(p.data)) return null;
+  if (!Number.isInteger(p.iw) || !Number.isInteger(p.ih) || p.iw < 1 || p.ih < 1 || p.iw > 16384 || p.ih > 16384) return null;
+  let match = null;
+  if (p.match && typeof p.match === 'object') { try { const j = JSON.stringify(p.match); if (j.length < 20000) match = JSON.parse(j); } catch { match = null; } }
+  return { data: p.data, iw: p.iw, ih: p.ih, opacity: typeof p.opacity === 'number' && Number.isFinite(p.opacity) ? Math.min(1, Math.max(0, p.opacity)) : 1, ...(match ? { match } : {}) };
+}
+
 export function cleanScene(s) {
   if (!s || typeof s !== 'object') return null;
   const c = s.cam || {};
@@ -3335,7 +3344,8 @@ export function cleanScene(s) {
     // a locked camera (0.6 DC.64): Update keeps it; only written when set, so unlocked scenes save as before
     ...(s.lock === true ? { lock: true } : {}),
     name: cleanText(s.name, 80) || 'Scene',  // i18n-ignore: a fallback name only for a broken file
-    cam: { eye: c.eye.slice(), target: c.target.slice(), fov: num(c.fov, 10, 120, 35), persp: c.persp !== false, height: num(c.height, 1e-6, 1e7, 10) },
+    cam: { eye: c.eye.slice(), target: c.target.slice(), fov: num(c.fov, 10, 120, 35), persp: c.persp !== false, height: num(c.height, 1e-6, 1e7, 10), ...(isPt(c.up) && dist(c.up, [0, 0, 0]) > 1e-9 ? { up: norm(c.up) } : {}) },
+    ...(cleanPhoto(s.photo) ? { photo: cleanPhoto(s.photo) } : {}),   // MW.23: a matched photo kept with the scene
     style: {
       mode: STYLE_MODES.includes(st.mode) ? st.mode : 'shaded',
       edges: st.edges !== false,

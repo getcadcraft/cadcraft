@@ -2,7 +2,7 @@
 title: Sinflar bilan chizmani tartiblash
 summary: Sinflar obyektlarni qatlamlar boʻylab ikkinchi usulda tartiblaydi (Yoritish-Armatura-Nuqta): ularni koʻrsating va yashiring, rang, chiziq turi, qalinlik, toʻldirish va matn uslubini bering, obyektlar ularni "sinf boʻyicha" olishi mumkin va yangi obyektlar qaysi sinfga tushishini belgilang.
 keywords: sinf, sinflar, SINFLAR, CLS, CLASS, sinf boʻyicha, ByClass, faol sinf, yaratishda qoʻllash, Yoʻq, loyiha qatlami, qatlam masshtabi, balandlik, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Qatlamlar obyekt chizmada *qayerga* tegishli ekanini bildiradi; sinflar esa u *nima* ekanini bildiradi. `Qavat 1` qatlamidagi devor `Devorlar-Tashqi` sinfida boʻlishi mumkin, `Shift` qatlamidagi nuqtaviy chiroq esa `Yoritish-Armatura-Nuqta` sinfida. Siz barcha chiroqlarni barcha qatlamlarda bir vaqtning oʻzida yashirishingiz yoki tashqi devorlarni qalinroq chop etishingiz mumkin, hech narsani qatlamlar orasida koʻchirmasdan.

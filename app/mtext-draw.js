@@ -56,7 +56,13 @@ export function fillRichLine(ctx, lay, i, e, { scale, family, color, paint = (c)
     } else {
       ctx.textAlign = 'left';
       if (lay.rtl) ctx.direction = r.level % 2 ? 'rtl' : 'ltr';   // ORS.17: a piece of a right-to-left line; the canvas orders and joins its letters
-      ctx.fillText(r.draw ?? r.text, x, y);
+      if (r.trk) {   // \T tracking: the run keeps its length, its letters 1/trk as wide with the space they give up between them
+        const n = [...(r.draw ?? r.text)].length;
+        ctx.save(); ctx.translate(x, y); ctx.scale(1 / r.trk, 1);
+        ctx.letterSpacing = ((r.trk - 1) * w / n).toFixed(3) + 'px';
+        ctx.fillText(r.draw ?? r.text, 0, 0);
+        ctx.restore();
+      } else ctx.fillText(r.draw ?? r.text, x, y);
       if (st.u) ctx.fillRect(x, y + 0.14 * e.h * scale * r.hf, w, thick);
       if (st.o) ctx.fillRect(x, y - 1.16 * e.h * scale * r.hf, w, thick);
       if (st.k) ctx.fillRect(x, y - 0.36 * e.h * scale * r.hf, w, thick);

@@ -2,7 +2,7 @@
 title: Vložení ocelových profilů a normalizovaných dílů
 summary: Nakreslete ocelové profily, pohledy a 3D prvky z publikovaných tabulek profilů, vložte šrouby, matice, podložky, kolíky, ložiska, pera a ozubená kola podle jejich norem a vypište je do seznamu dílů.
 keywords: ocel, profil, průřez, tvar, tvar W, široká příruba, I-nosník, U-profil, úhelník, HSS, trubka, potrubí, IPE, HEA, HEB, UPN, nosník, sloup, prvek, pohled, aisc, en 10365, šroub, matice, podložka, kolík, čep, ložisko, pero, drážka pro pero, ozubené kolo, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, normalizované díly, seznam dílů, kusovník, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Karta {{ui:Standardní}} v knihovně obsahuje dva druhy položek, vytvořené přímo zde z publikovaných tabulek (nic se nestahuje):

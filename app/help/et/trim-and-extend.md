@@ -2,7 +2,7 @@
 title: Lõikamine ja pikendamine
 summary: Lõika jooned tagasi, kus teised neid ristuvad, ja pikenda neid, et jõuda teisteni, ükshaaval või mitu korraga, lohistades läbi nende raja.
 keywords: trimextendmode, akna lohistamine, lõikamine, pikendamine, tr, ex, kiirlõikamine, lohistamine, vabakäe, rada, piirdeaed, ristumine, shift, lõikeservad, piirservad, edgemode, režiim, standard, kiire, kustutamine, eelvaade, seinad, puhastus
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Mida õpid

@@ -2,7 +2,7 @@
 title: Ograničavanje crteža
 summary: Drži linije vodoravno, krajeve zajedno i mere stalne pomoću geometrijskih i dimenzionalnih veza, pa crtež prati promenu kada promeniš meru.
 keywords: veza, veze, parametarski, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, stepeni slobode, potpuno ograničeno
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Šta ćeš napraviti

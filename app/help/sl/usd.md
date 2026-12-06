@@ -2,7 +2,7 @@
 title: Izvozite 3D model kot USD
 summary: Zapišite trdna telesa zavihka 3D kot USD za programe za upodabljanje in drugo 3D programsko opremo.
 keywords: usd, usda, usdc, usdz, openusd, izvoz, 3d, trdna telesa, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Trdna telesa zavihka 3D lahko zapišete kot USD.

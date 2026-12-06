@@ -2,7 +2,7 @@
 title: Dibuixeu text amb les vostres fonts SHX
 summary: Doneu a CadCraft una carpeta de fonts SHX (o trieu els fitxers) i els estils de text que les anomenen es dibuixen amb elles, a la pantalla i en un traçat o PDF, amb l'alçada, el factor d'amplada i la inclinació de l'estil.
 keywords: shx, fonts, font, font de forma, big font, bigfont, unifont, antiga, persa, farsi, àrab, estil de text, font que falta, font substituïda, SHXFONTS, carpeta, invertit, ordre visual, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Els dibuixos d'altres programes sovint anomenen **fonts SHX** als seus estils de text, i un DWG no les porta. Sense la font, CadCraft dibuixa aquest text amb el seu propi tipus de lletra, cosa que és bé per al text llatí corrent però no per a les fonts antigues que assignen codis de caràcter simples a altres formes de lletra, com les anotacions perses antigues.

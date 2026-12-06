@@ -2,7 +2,7 @@
 title: Botons propis (Les meves eines)
 summary: Afegiu botons a la barra d'eines que executen les vostres pròpies macros, assigneu-los tecles d'accés directe, compartiu-los com a fitxer i porteu-hi botons d'un fitxer de personalització CUIx.
 keywords: les meves eines, botons personalitzats, botons de la barra d'eines, macro, macros, cui, cuix, personalitza, personalitzar, menú, tecles d'accés directe, dreceres de teclat, diesel, ^c^c, importa botons, exporta botons
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Què aprendreu

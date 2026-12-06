@@ -2,7 +2,7 @@
 title: Ejapo texto SHX fuente propia
 summary: Omoĩ CadCraft-pe SHX fuente carpeta (térã archivo ejepe'a), texto estilo ojeporu fuente-gui, pantalla, trazado térã PDF-pe, altura, ancho factor ha inclinación ndive.
 keywords: shx, fuentes, fuente, fuente forma, big font, bigfont, unifont, legacy, persa, farsi, árabe, estilo de texto, fuente faltante, fuente sustituida, SHXFONTS, carpeta, reverse, orden visual, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Otros programa dibujo-gui **SHX fuentes** texto estilo-pe oñemoĩ, DWG-pe ndoguerekói. Fuente ndaipórirõ, CadCraft texto propio cara-pe ojapo: Latin texto porã, ha'e pero fuente viejo caracter ndaipóri, persa anotación legacy-pe.

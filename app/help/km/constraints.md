@@ -2,7 +2,7 @@
 title: កំណត់លក្ខខណ្ឌគំនូរ
 summary: រក្សាបន្ទាត់ឱ្យនៅផ្ដេក ចុងឱ្យជួបគ្នា និងទំហំឱ្យនៅថេរ ដោយប្រើការកំណត់លក្ខខណ្ឌធរណីមាត្រ និងវិមាត្រ ហើយឱ្យគំនូរធ្វើតាមនៅពេលអ្នកប្ដូរទំហំ។
 keywords: ការកំណត់លក្ខខណ្ឌ, លក្ខខណ្ឌ, ប៉ារ៉ាម៉ែត្រ, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, ដឺក្រេនៃសេរីភាព, កំណត់លក្ខខណ្ឌពេញលេញ
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## អ្វីដែលអ្នកនឹងបង្កើត

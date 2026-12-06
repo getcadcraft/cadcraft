@@ -2,7 +2,7 @@
 title: Tahák: 40 každodenních příkazů
 summary: Jedna strana se 40 příkazy, které použijete nejčastěji, jejich zkratkami a klávesami, které šetří čas. Stáhněte si ji jako PDF k tisku.
 keywords: tahák, rychlý přehled, příkazy, zkratky, aliasy, začátečník, smazat, oříznout, tisk, pdf, klávesové zkratky
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Napište zkratku (alias) a stiskněte Enter, nebo klikněte na nástroj. Esc zruší. Enter na prázdném řádku zopakuje poslední příkaz.

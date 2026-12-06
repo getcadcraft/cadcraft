@@ -2,7 +2,7 @@
 title: Dweba ngepeni uthole ijiyomethri echaniwe
 summary: Dweba ngesandla ngepeni, ngemouse noma ngomunwe, isiteroko ngasinye sibe umugqa, indilinga, umnsalo, unxantathu noma iphola-layini ehlanzekile lapho uphakamisa khona ipeni, ibanjwe kulokho okusele kudwetshiwe, nosayizi walo ulungele ukuthayipha phezu kwawo.
 keywords: isikethi, ipeni, stylus, ngesandla, umunwe, hlanza, chanekile, bamba, SKETCHLIVE, SKETCHFIX, usayizi, thayipha phezu, ingcindezi, ubukhulu bomugqa, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Qala {{cmd:SKETCHLIVE}} (noma khetha **Dweba › Okuningi › Sketch with a pen**) bese udweba isiteroko ngokucindezela nokudonsa. Uma uphakamisa ipeni, i-CadCraft ifunda ebekwe yikho bese iyifaka emdwebeni:

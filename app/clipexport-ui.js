@@ -12,6 +12,19 @@
  *   typesFor(supports) → ['image/png', 'image/svg+xml', 'text/plain'] filtered      (DOM-free, tested)
  */
 import { selectionSvg } from './clipexport.js';
+import { sniffPicture } from './pictures.js';
+
+/** FX.764: what the last Copy wrote as a picture, kept beside CadCraft's own clipboard, so a paste can tell its own picture from another program's. */
+export const OWN_KEY = 'cadcraft.sysclip';
+export function noteOwnPicture(storage, clip, w, h, now = Date.now()) {
+  try { storage?.setItem(OWN_KEY, JSON.stringify({ id: String(clip?.id || ''), w, h, at: now })); } catch { /* nothing to do */ }
+}
+/** Is a picture of w x h pixels on the system clipboard the one CadCraft's newest copy wrote? (Browsers re-encode a PNG, so the size is what is compared.) */
+export function isOwnPicture(storage, ownClip, w, h) {
+  let r = null;
+  try { r = JSON.parse(storage?.getItem(OWN_KEY) || 'null'); } catch { r = null; }
+  return !!(r && ownClip && r.id && r.id === ownClip.id && r.w === w && r.h === h);
+}
 
 export const WANT = ['image/png', 'image/svg+xml', 'text/plain'];
 /** The wanted types a browser accepts: `supports(type)` is ClipboardItem.supports; without it only the long-standing ones are asked for. */
@@ -56,6 +69,7 @@ export function installSystemCopy({ host, t, print, text = () => '' }) {
         try {
           await navigator.clipboard.write([new ClipboardItem(Object.fromEntries(types.map((ty) => [ty, have[ty]])))]);
           host.systemCopied = { types, at: Date.now() };
+          if (types.includes('image/png')) { try { const b = new Uint8Array(await have['image/png'].arrayBuffer()); const sz = sniffPicture(b); if (sz) noteOwnPicture(window.localStorage, clip, sz.w, sz.h); } catch { /* none */ } }   // FX.764
           print(t('clipexport.done', { types: types.map((ty) => ({ 'image/png': 'PNG', 'image/svg+xml': 'SVG', 'text/plain': t('clipexport.text') })[ty]).join(', ') }));
           return;
         } catch { /* refused: fewer types, then give up quietly */ }

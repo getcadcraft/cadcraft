@@ -2,7 +2,7 @@
 title: Dokumentai: paėmimas, revizijos ir išleidimas
 summary: Valdykite projekto aplanko brėžinius: paimkite failą, kad niekas kitas jo nekeistų, grąžinkite jį kaip naują reviziją, siųskite peržiūrai ir išleiskite su tvirtintojo vardu; istorija, kas ką naudoja, medžiagų sąrašas ir antraštės blokai, rodantys reviziją.
 keywords: projekto parametrai, tvirtintojai, administratoriai, revizijų raidės, ASME, tik skaitymui, palyginti revizijas, atidaryti kopiją, partcraft, bimcraft, documents, DOCUMENTS, DOCS, saugykla, dokumentų valdymas, pdm, paėmimas, grąžinimas, checkout, checkin, užraktas, revizija, rev, revizijos raidė, išleidimas, išleista, patvirtinti, patvirtinimas, peržiūra, pasenęs, kur naudojama, bom, medžiagų sąrašas, antraštės blokas, redakcijų blokas, projekto aplankas
-from: ee938722
+from: 28c2471f
 ---
 
 ## Ką sukursite

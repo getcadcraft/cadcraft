@@ -2,7 +2,7 @@
 title: 无视觉绘图
 summary: 开启无障碍后，CadCraft 会通过屏幕阅读器朗读每个命令和结果，描述图形以及光标附近的内容，允许使用键盘移动光标，并为每次捕捉和夹点播放声音；在浏览器能够实现的情况下，还可以通过语音输入命令。
 keywords: 无障碍, 屏幕阅读器, 盲人, 低视力, NVDA, VoiceOver, JAWS, Orca, 键盘光标, 语音命令, 语音, 声音, 捕捉声音, 描述图形, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **无障碍**让你无需看屏幕即可绘图。它默认关闭，因此不会被他人意外开启。

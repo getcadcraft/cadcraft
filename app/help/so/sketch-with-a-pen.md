@@ -2,7 +2,7 @@
 title: Ku sawir qalin oo hel joomitari sax ah
 summary: Ku sawir gacanta qalin, mouse ama farta, mid kasta oo jiid ah wuxuu noqdaa xariiq, goobo, qaansho, afar-geesle ama polilayn nadiif ah marka aad qalinka kor qaaddo, oo ku qabsata waxa horay loo sawiray, iyadoo cabbirkiisu diyaar yahay in lagu qoro.
 keywords: sawir, qalin, stylus, gacan-bilaa, farta, nadiifi, sax, qabo, SKETCHLIVE, SKETCHFIX, cabbir, ku qor dhexdiisa, cadaadis, ballaca xariiqda, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Bilow {{cmd:SKETCHLIVE}} (ama dooro **Sawir › Wax dheeraad ah › Sawir qalin**) oo sawir jiid adoo riixaya. Marka aad qalinka kor qaaddo, CadCraft wuxuu akhrinayaa waxa aad ula jeedday oo wuxuu dhigaa naqshadda:

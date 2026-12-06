@@ -2,7 +2,7 @@
 title: Usar parámetros y ecuaciones
 summary: Nombrá medidas, controlalas con expresiones como ancho / 2, y escribí un número en una medida controlada para cambiar lo que la controla.
 keywords: parámetros, par, administrador de parámetros, ecuaciones, expresiones, variables, bidireccional, intención de diseño, parámetro de usuario, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Una tabla para cada medida

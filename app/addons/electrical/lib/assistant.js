@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* i18n-ignore-file: tool names, titles, descriptions and schemas are read by assistants (English by design, like the tool names); a person sees the add-on's own words, which come from lang/en.json. */
 /**
  * assistant.js — the Electrical add-on's tools for assistants (AC.23; add-on API 1.6 `api.tools.add`, ADDONS-SPEC § 11).
  * Every tool only READS the open drawing, through functions the add-on already has: the same scan, circuit table, checks and parts
@@ -7,11 +8,12 @@
  * They appear to an assistant as addon_electrical_<name> only after the person ticks "Let assistants use Electrical" in
  * Settings › Add-ons.
  */
-import { scan } from './model.js';
+import { scan, flagOn } from './model.js';
 import { installation } from './install.js';
 import { panelSchedule } from './panel.js';
 import { runChecks } from './checks.js';
 import { partsList } from './reports.js';
+import { isExternal, isRep, polesOf, functionOf } from './devices.js';
 
 const MAX_TEXT = 200;
 const txt = (v) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').slice(0, MAX_TEXT);
@@ -33,11 +35,11 @@ export function electricalTools(doc) {
     { name: 'devices_list', group: 'read', title: 'List schematic devices',
       description: 'The devices of the electrical schematic (symbols placed with the Electrical add-on: coils, contacts, motors, terminals, PLC points …): tag, full tag, symbol, role, sheet and place, maker and part number when set. Filter by role or by text in the tag.',
       inputSchema: input({ role: S({ description: 'Only this role (coil, contact, device, terminal, plc …).' }), tag: S({ description: 'Only devices whose tag contains this text (case-insensitive).' }) }),
-      outputSchema: output({ tag: { type: 'string' }, fullTag: { type: 'string' }, symbol: { type: 'string' }, role: { type: 'string' }, sheet: { type: 'string' }, place: { type: 'string' }, maker: { type: 'string' }, part: { type: 'string' } }),
+      outputSchema: output({ tag: { type: 'string' }, fullTag: { type: 'string' }, symbol: { type: 'string' }, role: { type: 'string' }, sheet: { type: 'string' }, place: { type: 'string' }, maker: { type: 'string' }, part: { type: 'string' }, external: { type: 'boolean' }, secondDrawing: { type: 'boolean' }, poles: { type: 'integer' }, functionText: { type: 'string' }, bridgedToNext: { type: 'boolean' } }),
       run: async (a = {}) => {
         const d = need(), m = scan(d), q = String(a.tag || '').toLowerCase();
         const rows = m.devices.filter((x) => (!a.role || x.role === a.role) && (!q || String(x.tag).toLowerCase().includes(q)))
-          .map((x) => ({ tag: txt(x.tag), fullTag: txt(x.fullTag), symbol: txt(x.sym), role: txt(x.role), sheet: txt(x.sheet?.number), place: txt(x.place), maker: txt(x.attrs?.MFR), part: txt(x.attrs?.PART) }));
+          .map((x) => ({ tag: txt(x.tag), fullTag: txt(x.fullTag), symbol: txt(x.sym), role: txt(x.role), sheet: txt(x.sheet?.number), place: txt(x.place), maker: txt(x.attrs?.MFR), part: txt(x.attrs?.PART), external: isExternal(x), secondDrawing: isRep(x), poles: polesOf(x), functionText: functionOf(m, x), bridgedToNext: flagOn(x.attrs?.BRIDGE) }));
         return page(rows, a);
       } },
     { name: 'circuits_list', group: 'read', title: 'List circuits and boards',

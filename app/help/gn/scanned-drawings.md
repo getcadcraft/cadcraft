@@ -2,7 +2,7 @@
 title: Escaneado plano ha trazado
 summary: Omoĩ peteĩ hoja escaneada, escala ha cuadrado, ombojeguáva, omboguejy peteĩ parte, ejepe'a líneas ndive ha trazarlo líneas ha arcos-pe.
 keywords: escaneo, plano escaneado, raster, tiff, jpeg, png, escala, alinear, enderezar, eliminar manchas, umbral, blanco y negro, recortar, borrar, trazar, vectorizar, ajuste, arcos, sombreado, planos en papel, planos viejos, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Papel hoja-gui objetos ojehai

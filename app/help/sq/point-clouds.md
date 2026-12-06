@@ -2,7 +2,7 @@
 title: Gjurmo vijat e ndërtimit të përfunduar mbi një re pikash
 summary: Bashkëngjit një skanim lazer (LAS, LAZ, E57, PLY, PCD, PTX, PTS ose XYZ) nën vizatim, pritni një prerje plani përmes tij dhe vizatoni mure, dyer dhe kolona me kapje objekti mbi pikat e tij.
 keywords: re pikash, pointcloudattach, pcattach, pointcloud, pc, skanim lazer, skanim, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, siç është ndërtuar, siç u ndërtua, rilevim, prerje, prerje plani, nyja, kapje, gjurmo, kushtet ekzistuese
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Çfarë do të krijoni

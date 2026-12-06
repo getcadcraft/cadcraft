@@ -11,7 +11,7 @@
  * In the model pane: the active floor draws as usual; other floors that are on draw faded and can be snapped to but not edited;
  * floors that are off are gone. A viewport shows one floor (its `flr`) or, with none, every floor that is on, unfaded.
  *
- *   APP · cleanFloors(v) · floorsOf(doc) · floorIdOf(e) · floorOf(doc, e) (resolved id) · withFloor(e, id)
+ *   APP · DEFAULT_NAMES · floorLabel(f, t) (display name) · cleanFloors(v) · floorsOf(doc) · floorIdOf(e) · floorOf(doc, e) (resolved id) · withFloor(e, id)
  *   shownByFloor(doc, e) · editableOnFloor(doc, e) · floorView(doc, frozen) (walk.js)
  *   enableFloors · addFloor · renameFloor · setFloorOn · setActiveFloor · setFloorElev · moveFloor · moveFloorTo · deleteFloor
  *   floorState · setFloorState (0.12 PLAN2D.8: on = the floor you draw on, pass = faded and snappable, off) · copyToFloor · setFloorOf
@@ -93,7 +93,15 @@ const nextId = (F) => { let n = 1; const ids = new Set(F.list.map((f) => f.id));
 const copyF = (F) => ({ list: F.list.map((f) => ({ ...f })), active: F.active });
 
 /** The first step: a table with this first floor; everything drawn so far is on it. */
-export function enableFloors(doc, names = ['Ground floor', 'First floor'], label = 'FLOORS') {
+/** The stored default names, by id. The saved file keeps them as written; a person sees them through floorLabel() in their language. */
+export const DEFAULT_NAMES = { f1: 'Ground floor', f2: 'First floor' };   // i18n-ignore: stored default names; floorLabel() reads plan2d.floors.ground / .first for display
+/** What to show for a floor: its stored name, except an untouched default name, which is shown in the page's language. `t` is the page's t(). */
+export function floorLabel(f, t) {
+  if (!f) return '';
+  if (typeof t === 'function' && DEFAULT_NAMES[f.id] === f.name) return t(f.id === 'f1' ? 'plan2d.floors.ground' : 'plan2d.floors.first');
+  return f.name;
+}
+export function enableFloors(doc, names = [DEFAULT_NAMES.f1, DEFAULT_NAMES.f2], label = 'FLOORS') {
   if (floorsOf(doc)) return floorsOf(doc);
   const list = names.map((name, i) => ({ id: 'f' + (i + 1), name, elev: 0, on: true }));
   put(doc, label, { list, active: list[0].id });
@@ -103,7 +111,7 @@ export function addFloor(doc, name, label = 'FLOORS') {
   const clean = String(name ?? '').replace(CTRL, '').trim().slice(0, 64);
   if (!clean) return null;
   const F = floorsOf(doc);
-  if (!F) { enableFloors(doc, ['Ground floor', clean], label); const G = floorsOf(doc); setActiveFloor(doc, G.list[1].id, label); return G.list[1]; }
+  if (!F) { enableFloors(doc, [DEFAULT_NAMES.f1, clean], label); const G = floorsOf(doc); setActiveFloor(doc, G.list[1].id, label); return G.list[1]; }
   if (F.list.length >= MAX) return null;
   const next = copyF(F), f = { id: nextId(F), name: clean, elev: 0, on: true };
   next.list.push(f); next.active = f.id;

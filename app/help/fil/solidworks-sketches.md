@@ -2,7 +2,7 @@
 title: Ilipat ang mga sketch papunta at mula sa ibang part modeler
 summary: Sumulat ng macro na muling bumubuo ng iyong drawing bilang isang constrained sketch sa part modeler, at magbukas ng sketch na na-export mula roon.
 keywords: sketch, macro, swb, vba, export, part modeler, global variables, equations, relations, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

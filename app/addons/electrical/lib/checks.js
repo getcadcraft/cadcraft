@@ -9,6 +9,8 @@
  *   through        a wire runs through a symbol's connection (the symbol is shorted)
  *   no-coil        a contact whose tag has no coil
  *   no-contact     a coil none of whose contacts is drawn (a warning, not an error)
+ *                  (no-coil and no-contact skip a contact or coil ticked External)
+ *   rep-alone      a second drawing (REP) whose full tag has no full drawing anywhere (a warning)
  *   mirror-full    more contacts than the coil's mirror shows
  *   overload       a circuit drawing more current than its breaker allows (above 80 % = a warning)
  *   no-circuit     an installation device on no circuit
@@ -16,15 +18,20 @@
  *   no-rcd         a circuit feeding socket outlets with no residual-current device of 30 mA or less named (a planning reminder)
  *   cable-cores    a cable marker crossing more wires than its CORES
  *   wireno-orphan  a wire number on no wire
+ *   link-alone     a continuation arrow whose name no other arrow has (an error); link-noname an arrow with no name (an error);
+ *                  link-loose an arrow on no wire (a warning); link-numbers a potential joined by arrows with two different locked wire numbers (a warning)
+ *   bridge-end     a terminal ticked "bridged to the next" that is the last of its strip (a warning, MW.60)
+ *   pe-both        a net named both PE and PEN (a warning, MW.59)
  */
 
 import { t } from './text.js';
 import { netlist, wirenoNets } from './wires.js';
-import { devicesByTag, XREF_LINES, contactLines } from './devices.js';
+import { devicesByTag, XREF_LINES, contactLines, isExternal } from './devices.js';
 import { installation, currentOf, rcdMilliamps, hasSocket } from './install.js';
 import { cableCores } from './reports.js';
-import { placeOrder } from './model.js';
+import { placeOrder, bridgeLinks } from './model.js';
 import { pathAt } from './project.js';
+import { protectiveNets } from './protective.js';
 
 export const LEVELS = ['error', 'warning'];
 export const OVERLOAD_WARN = 0.8;
@@ -42,23 +49,27 @@ export function runChecks(doc, model, { nl = netlist(model), overloadWarn = OVER
     const bySym = new Map();
     for (const d of g.others) if (UNIQUE_SYMS.has(d.sym)) { if (!bySym.has(d.sym)) bySym.set(d.sym, []); bySym.get(d.sym).push(d); }
     for (const list of bySym.values()) if (list.length > 1) add('dup-tag', 'error', { tag: g.fullTag, place: list.map((d) => d.place).join(', ') }, list);
-    if (g.contacts.length && !g.coils.length && !g.others.length) add('no-coil', 'error', { tag: g.fullTag, place: g.contacts.map((d) => d.place).join(', ') }, g.contacts);
-    if (g.coils.length && !g.contacts.length) add('no-contact', 'warning', { tag: g.fullTag, place: g.coils[0].place }, g.coils);
+    const live = g.contacts.filter((d) => !isExternal(d));   // a contact ticked External has its coil elsewhere on purpose
+    if (live.length && !g.coils.length && !g.others.length) add('no-coil', 'error', { tag: g.fullTag, place: live.map((d) => d.place).join(', ') }, live);
+    if (g.coils.length && !g.contacts.length && !g.coils.every(isExternal)) add('no-contact', 'warning', { tag: g.fullTag, place: g.coils[0].place }, g.coils);
     const lines = g.contacts.reduce((n, c) => n + contactLines(c).length, 0);
     if (g.coils.length && lines > XREF_LINES) add('mirror-full', 'warning', { tag: g.fullTag, n: lines, max: XREF_LINES, place: g.coils[0].place }, g.coils);
   }
+  // a second drawing needs its full drawing somewhere
+  for (const d of model.devices) if (d.rep && d.fullTag && !groups.has(d.fullTag)) add('rep-alone', 'warning', { tag: d.fullTag, place: d.place }, [d]);
   // terminals with one number in one strip
   const termNo = new Map();
-  for (const d of model.devices.filter((x) => x.role === 'terminal' && x.fullTag)) {
+  for (const d of model.devices.filter((x) => x.role === 'terminal' && x.fullTag && !x.rep)) {
     const k = d.fullTag + ':' + String(d.attrs.P1 || '').trim();
     if (!String(d.attrs.P1 || '').trim()) continue;
     if (!termNo.has(k)) termNo.set(k, []);
     termNo.get(k).push(d);
   }
   for (const [k, list] of termNo) if (list.length > 1) add('dup-tag', 'error', { tag: k, place: list.map((d) => d.place).join(', ') }, list);
+  for (const d of bridgeLinks(model).last) add('bridge-end', 'warning', { tag: d.fullTag, no: String(d.attrs.P1 || '').trim() || '?', place: d.place }, [d]);
   // PLC addresses
   const addr = new Map();
-  for (const d of model.devices.filter((x) => x.role === 'plc')) { const a = String(d.attrs.ADDR || '').trim().toUpperCase(); if (!a) continue; if (!addr.has(a)) addr.set(a, []); addr.get(a).push(d); }
+  for (const d of model.devices.filter((x) => x.role === 'plc' && !x.rep)) { const a = String(d.attrs.ADDR || '').trim().toUpperCase(); if (!a) continue; if (!addr.has(a)) addr.set(a, []); addr.get(a).push(d); }
   for (const [a, list] of addr) if (list.length > 1) add('dup-addr', 'error', { addr: a, place: list.map((d) => d.place).join(', ') }, list);
   for (const d of model.devices) if (!d.tag && ['coil', 'device', 'plc', 'terminal', 'contact'].includes(d.role)) add('no-tag', d.role === 'contact' ? 'error' : 'warning', { what: t('sym.' + d.sym), place: d.place }, [d]);
   // wires
@@ -66,6 +77,23 @@ export function runChecks(doc, model, { nl = netlist(model), overloadWarn = OVER
   for (const x of nl.throughPins) add('through', 'error', { tag: x.device.tag || t('sym.' + x.device.sym), pin: x.tag, place: x.device.place }, [x.device, x.wire]);
   const owners = wirenoNets(model, nl);
   for (const wn of model.wirenos) if (!owners.get(wn.uid)) add('wireno-orphan', 'warning', { value: wn.value, place: wn.place }, [wn]);
+  // continuation arrows (MW.58)
+  const byKey = new Map();
+  for (const l of model.links || []) {
+    if (!l.key) { add('link-noname', 'error', { place: l.place }, [l]); continue; }
+    if (!byKey.has(l.key)) byKey.set(l.key, []);
+    byKey.get(l.key).push(l);
+  }
+  for (const list of byKey.values()) if (list.length === 1) add('link-alone', 'error', { name: list[0].name, place: list[0].place }, list);
+  for (const l of model.links || []) if (!nl.netOfLink?.get(l.uid)) add('link-loose', 'warning', { name: l.name || t('none'), place: l.place }, [l]);
+  const lockedOn = new Map();
+  for (const wn of model.wirenos) { const n = owners.get(wn.uid); if (n?.joined && wn.locked && wn.value) { if (!lockedOn.has(n)) lockedOn.set(n, []); lockedOn.get(n).push(wn); } }
+  for (const list of lockedOn.values()) {
+    const vals = [...new Set(list.map((w) => w.value))];
+    if (vals.length > 1) add('link-numbers', 'warning', { numbers: vals.join(', '), place: list.map((w) => w.place).join(', ') }, list);
+  }
+  // a potential named both PE and PEN (MW.59)
+  for (const [n, k] of protectiveNets(model, nl)) if (k === 'both') add('pe-both', 'warning', { place: n.start?.sheet ? n.start.sheet.number + '.' + (n.start.path || '') : '' }, [n.wires[0]]);
   // cables
   for (const c of model.cables) {
     const want = parseInt(c.attrs.CORES, 10);

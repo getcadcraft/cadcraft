@@ -2,7 +2,7 @@
 title: د as-built نقطو وڅېړئ
 summary: هغه نقطې ولولئ چې د سروې ډلې اندازه کړي دي، او هغه د نقشې نقطو او بلاکونو سره پرتله کړئ: د زغم دننه یا بهر، نه اندازه شوي، اضافي — په نقشه کې نښه شوي او د CSV راپور په توګه لیکل شوي.
 keywords: as built, as-built, asbuilt, سروې, total station, setting out, stake out, د نقطو فایل, csv, txt, pnezd, penzd, xyz, زغم, انحراف, پرتله, exportpoints, د ترتیب نقطې
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (مستعار ASB) د {{cmd:EXPORTPOINTS}} بله نیمايي ده: تاسو د نقشې نقطې د ډګر لپاره صادروئ، ډله یې ترتیبوي او هغه اندازه کوي چې جوړ شوي، او ASBUILT د دوی فایل د نقشې سره پرتله کوي.

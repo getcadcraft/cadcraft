@@ -2,7 +2,7 @@
 title: Beperk 'n tekening
 summary: Hou lyne horisontaal, punte saam en groottes vas met meetkundige en dimensionele beperkings, en laat die tekening volg wanneer jy 'n grootte verander.
 keywords: beperking, beperkings, parametries, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, vryheidsgrade, volledig beperk
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Wat jy gaan maak

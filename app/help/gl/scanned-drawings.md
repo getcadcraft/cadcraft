@@ -2,7 +2,7 @@
 title: Debuxos escaneados e o trazado
 summary: Traer unha folla escaneada, escalala e endereitala, limpala, borrar partes dela, enganchar ás súas liñas e trazala en liñas e arcos.
 keywords: escaneo, debuxo escaneado, ráster, tiff, jpeg, png, escala, aliñar, endereitar, eliminar motas, limiar, preto e branco, recortar, borrar, trazar, vectorizar, enganche, arcos, trama, debuxos en papel, debuxos antigos, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Dunha folla de papel a obxectos do debuxo

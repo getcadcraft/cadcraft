@@ -2,7 +2,7 @@
 title: Bæta við texta og merkimiðum
 summary: Settu inn merkimiða herbergja með eins línu texta, skrifaðu athugasemdir sem vefjast með málsgreinatexta sem er skrifaður beint á teikninguna, og breyttu texta síðar.
 keywords: texti, dtext, mtext, mleader, multileader, vísir, revcloud, endurskoðunarský, ský, finna, skipta út, finna og skipta út, málsgrein, vefja, línubil, merkimiði, athugasemd, skýring, hæð, jöfnun, textagríma, bakgrunnsgríma, gríma, þurrkun, snúningur, breyta texta, ddedit, textedit, leturgerð
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Hvað þú býrð til

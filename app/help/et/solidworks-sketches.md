@@ -2,7 +2,7 @@
 title: Teisalda visandid teistesse detailimodelleerijatesse ja tagasi
 summary: Kirjuta makro, mis koostab sinu joonise ühe seotud visandina detailimodelleerijas, ja ava seal eksporditud visand.
 keywords: visand, makro, swb, vba, eksport, detailimodelleerija, globaalsed muutujad, võrrandid, seosed, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

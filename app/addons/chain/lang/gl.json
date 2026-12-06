@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "cmd.chains.help": "Lista a táboa de cadeas de rolos: números de cadea con paso, diámetro do rolo, ancho interior e altura da placa, e cantos catálogos coinciden.",
   "cmd.chainsources.help": "Mostra os catálogos públicos dos que se leron as dimensións da cadea.",
   "cmd.sprocket.help": "Debuxa un piñón para unha cadea de rolos a partir dun número de cadea e dun número de dentes: contorno do dente, círculo primitivo, liñas de centro e furado.",

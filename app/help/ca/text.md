@@ -2,7 +2,7 @@
 title: Afegeix text i etiquetes
 summary: Col·loca etiquetes de sala amb text d'una sola línia, escriu notes ajustades amb text de paràgraf escrit directament al dibuix i edita el text després.
 keywords: text, dtext, mtext, mleader, multileader, línia de crida, revcloud, núvol de revisió, núvol, cerca, reemplaça, cerca i reemplaça, paràgraf, ajust, interlineat, etiqueta, nota, anotació, alçada, justifica, textmask, màscara de fons, màscara, wipeout, rotació, edita el text, ddedit, textedit, tipus de lletra
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Què obtindreu

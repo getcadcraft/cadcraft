@@ -2,7 +2,7 @@
 title: Izingqimba zemephu ngaphansi komdwebo
 summary: Bonisa amamephu emigwaqo, izithombe zasemoyeni noma isithombe esine-world file ngaphansi kwesikhala semodeli, sibekwe uhlelo lokuxhumanisa lomdwebo.
 keywords: imephu, izingqimba zemephu, maplayers, ml, geomap, basemap, asemoyeni, satellite, tiles, xyz, wms, wmts, isevisi yemephu, world file, uhlelo lokuxhumanisa, epsg, state plane, utm, georeference, isakhiwo sesayithi, indawo yejografi, geodata, kulondoloziwe, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Okuzokwenza

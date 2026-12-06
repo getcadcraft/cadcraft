@@ -2,7 +2,7 @@
 title: "Draft nang walang paningin"
 summary: "I-on ang Access at sinasabi ng CadCraft ang bawat command at resulta sa pamamagitan ng iyong screen reader, inilalarawan ang drawing at kung ano ang malapit sa cursor, hinahayaan kang ilipat ang cursor gamit ang keyboard, nagpapatugtog ng tunog sa bawat snap at grip, at tumatanggap ng command sa boses kung kaya ito ng iyong browser sa iyong computer."
 keywords: accessibility, screen reader, bulag, mahinang paningin, NVDA, VoiceOver, JAWS, Orca, keyboard cursor, command sa boses, speech, tunog, snap sounds, describe drawing, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 Hinahayaan ka ng **Access** na gumuhit nang hindi nakikita ang screen. Naka-off ito hanggang i-on mo, kaya walang makakakuha nito nang hindi sinasadya.

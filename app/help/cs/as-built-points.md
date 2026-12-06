@@ -2,7 +2,7 @@
 title: Kontrola skutečně provedených bodů
 summary: Načtěte body, které zaměřila geodetická skupina, a porovnejte je s body a bloky výkresu: uvnitř nebo mimo toleranci, neměřené, přebytečné. Body jsou vyznačeny ve výkresu a porovnání je uloženo jako protokol CSV.
 keywords: skutečné provedení, as built, as-built, asbuilt, zaměření, totální stanice, vytyčení, vytyčit, soubor bodů, csv, txt, pnezd, penzd, xyz, tolerance, odchylka, kontrola, porovnání, exportpoints, body rozvržení
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) je druhá polovina {{cmd:EXPORTPOINTS}}: body výkresu exportujete pro terén, skupina je vytyčí a změří, co bylo postaveno, a ASBUILT porovná jejich soubor s výkresem.

@@ -94,7 +94,7 @@ function linearTail(buf, ver, end) {
 function valueSet(r) {
   const min = r.BD(), max = r.BD(), inc = r.BD(), n = count(r.BL(), 64), list = [];
   for (let i = 0; i < n; i++) list.push(r.BD());
-  if (![min, max, inc, ...list].every(fin) || inc < 0) throw new Error('value set');
+  if (![min, max, inc, ...list].every(fin) || inc < 0) throw new Error('value set');   // i18n-ignore: developer assertion in the binary DWG reader (corrupt record), not a person's text
   return { min, max, inc, list };
 }
 /**

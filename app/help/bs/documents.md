@@ -2,7 +2,7 @@
 title: Dokumenti: odjava, revizije i izdavanje
 summary: Držite crteže projektnog foldera pod kontrolom: odjavite datoteku da je niko drugi ne mijenja, prijavite je kao novu reviziju, pošaljite na pregled i izdajte uz ime odobravatelja; historija, šta koristi šta, specifikacija materijala i naslovni blokovi koji prikazuju reviziju.
 keywords: postavke projekta, odobravatelji, administratori, oznake revizija, ASME, samo za čitanje, uporedi revizije, otvori kopiju, partcraft, bimcraft, documents, DOCUMENTS, DOCS, trezor, upravljanje dokumentima, pdm, odjava, prijava, check out, check in, checkout, checkin, zaključavanje, revizija, rev, oznaka revizije, izdavanje, izdato, odobri, odobrenje, pregled, zastarjelo, gdje se koristi, bom, specifikacija materijala, naslovni blok, blok revizija, projektni folder
-from: ee938722
+from: 28c2471f
 ---
 
 ## Šta ćete napraviti

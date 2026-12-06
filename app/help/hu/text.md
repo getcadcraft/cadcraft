@@ -2,7 +2,7 @@
 title: Szöveg és feliratok hozzáadása
 summary: Helyiségfeliratok elhelyezése egysoros szöveggel, tördelt megjegyzések írása helyben gépelt bekezdésszöveggel, és a szöveg utólagos szerkesztése.
 keywords: szöveg, dtext, mtext, mleader, multileader, vezetővonal, revcloud, revíziófelhő, felhő, keresés, csere, keresés és csere, bekezdés, tördelés, sortávolság, felirat, megjegyzés, jegyzet, magasság, igazítás, textmask, háttérmaszk, maszk, wipeout, kitakarás, elforgatás, szöveg szerkesztése, ddedit, textedit, betűtípus
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Amit létrehoz

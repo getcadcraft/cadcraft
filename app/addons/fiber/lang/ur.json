@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "کیبلز",
   "fiber.inv.csv.homes": "گھر",
   "fiber.inv.done.example": "نیٹ ورک کی مثال لوڈ ہو گئی۔",
+  "fiber.inv.example.name": "مثالی قصبہ",
+  "fiber.inv.example.co": "مرکزی دفتر",
+  "fiber.inv.example.hub": "شمالی ہب",
+  "fiber.inv.example.cabinet": "کیبنٹ {n}",
+  "fiber.inv.example.closure": "کلوژر {n}",
+  "fiber.inv.example.backbone": "بیک بون",
+  "fiber.inv.example.feeder": "فیڈر {n}",
+  "fiber.inv.example.distribution": "ڈسٹری بیوشن {n}",
+  "fiber.inv.example.house": "مکان {n}",
   "fiber.inv.done.geojson.save": "نیٹ ورک GeoJSON کے طور پر محفوظ ہو گیا۔",
   "fiber.inv.done.geojson.open": "GeoJSON سے {nodes} نوڈز اور {cables} کیبلیں پڑھی گئیں۔",
   "fiber.inv.done.background": "نیٹ ورک کے پیچھے وہ GeoJSON دکھایا جا رہا ہے۔",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON کلاس N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON کلاس N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON کلاس E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON کلاس E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON کلاس E2",
+  "fiber.say.panel.example_network": "مثالی نیٹ ورک",
+  "fiber.say.panel.drop_7_fiber_1": "ڈراپ 7، فائبر 1",
+  "fiber.say.panel.pon_branch": "PON برانچ"
 }

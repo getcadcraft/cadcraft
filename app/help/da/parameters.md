@@ -2,7 +2,7 @@
 title: Brug parametre og ligninger
 summary: Navngiv mål, styr dem med udtryk som width / 2, og skriv et tal på et styret mål for at ændre det, der styrer det.
 keywords: parametre, par, parameterhåndtering, ligninger, udtryk, variabler, tovejs, designhensigt, brugerparameter, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Én tabel for alle mål

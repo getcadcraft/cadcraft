@@ -2,7 +2,7 @@
 title: Postavljanje čeličnih profila i standardnih dijelova
 summary: Nacrtajte čelične profile, poglede sa strane i 3D štapove iz objavljenih tablica profila, postavite vijke, matice, podloške, zatike, ležajeve, klinove i zupčanike prema njihovim normama te ih navedite u popisu dijelova.
 keywords: čelik, presjek, profil, oblik, w profil, široka prirubnica, i-profil, u-profil, kutnik, hss, cijev, ipe, hea, heb, upn, greda, stup, štap, pogled, aisc, en 10365, vijak, matica, podložak, zatik, ležaj, klin, utor za klin, zupčanik, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, standardni dijelovi, popis dijelova, sastavnica, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Kartica {{ui:Standardno}} knjižnice ima dvije vrste stavki, izrađene ovdje iz objavljenih tablica (ništa se ne preuzima):

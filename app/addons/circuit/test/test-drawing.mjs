@@ -162,7 +162,7 @@ section('Blocks: every part, its pins, its attributes, its layers');
   const bb = B.partBlock('AND');
   ok(bb.entities.some((e) => e.type === 'arc') && bb.entities.some((e) => e.type === 'line' || e.type === 'poly'), 'a gate glyph becomes lines and an exact arc');
   const arc = bb.entities.find((e) => e.type === 'arc');
-  ok(arc && Math.abs(arc.cx) < 1e-9 && Math.abs(arc.cy) < 1e-9 && arc.r === 24 && Math.abs(arc.a1 - arc.a0 - Math.PI) < 1e-9, 'the AND arc is centred on the gate, radius 24, half a circle', JSON.stringify(arc));
+  ok(arc && Math.abs(arc.cx) < 1e-9 && Math.abs(arc.cy) < 1e-9 && arc.r === 24 && Math.abs(arc.a1 - arc.a0 - Math.PI) < 1e-9, 'the AND arc is centered on the gate, radius 24, half a circle', JSON.stringify(arc));
   // pins of every part at every rotation: the drawing's pins equal the sheet's (rotate clockwise on screen)
   let pinBad = [];
   for (const type of types) for (let rot = 0; rot < 4; rot++) {

@@ -2,7 +2,7 @@
 title: 在其他零件建模軟體之間移動草圖
 summary: 撰寫巨集，將圖形重建為零件建模軟體中一個有限制條件的草圖，並開啟從其他軟體匯出的草圖。
 keywords: 草圖, 巨集, swb, vba, 匯出, 零件建模軟體, 全域變數, 方程式, 關係, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

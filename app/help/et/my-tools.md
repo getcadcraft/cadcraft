@@ -2,7 +2,7 @@
 title: Oma nupud (Minu tööriistad)
 summary: Lisa tööriistaribale nuppe, mis käivitavad sinu makrosid, anna neile kiirklahve, jaga neid failina ja too nupud CUIx-kohandusfailist.
 keywords: minu tööriistad, kohandatud nupud, tööriistariba nupud, makro, makrod, cui, cuix, kohanda, menüü, kiirklahvid, klahvikombinatsioonid, diesel, ^c^c, impordi nupud, ekspordi nupud
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Mida õpid

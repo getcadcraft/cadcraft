@@ -2,7 +2,7 @@
 title: Punkte für BIM-Programme
 summary: Exportieren Sie Punkte und die Einfügepunkte von Blöcken mit Beschreibung in eine CSV- oder TXT-Datei, die BIM- und Vermessungsprogramme importieren.
 keywords: exportpoints, Punkte exportieren, Punkte, csv, txt, pnezd, penzd, xyz, Vermessungspunkte, Koordinaten, bim, Absteckung, Punktdatei, Hochwert, Rechtswert, Höhe
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Was Sie erstellen

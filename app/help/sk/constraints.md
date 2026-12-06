@@ -2,7 +2,7 @@
 title: Zviazanie výkresu väzbami
 summary: Udržiavajte čiary vodorovné, konce spojené a rozmery pevné pomocou geometrických a rozmerových väzieb; keď zmeníte rozmer, výkres sa prispôsobí.
 keywords: väzba, väzby, parametrické, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, stupne voľnosti, plne zviazaný
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Čo vytvoríte

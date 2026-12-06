@@ -2,7 +2,7 @@
 title: 將 3D 模型匯出為 USD
 summary: 將 3D 索引標籤中的實體寫出為 USD，供算圖程式與其他 3D 軟體使用。
 keywords: usd, usda, usdc, usdz, openusd, 匯出, 3d, 實體, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D 索引標籤中的實體可以寫成 USD。

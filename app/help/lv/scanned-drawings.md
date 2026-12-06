@@ -2,7 +2,7 @@
 title: Skenēti rasējumi un trase
 summary: Ievietojiet skenētu lapu, nomērogojiet un izlīdziniet to, notīriet, apgrieziet vai izdzēsiet tās daļas, piesaistieties tās līnijām un izsekojiet to līnijās un lokos.
 keywords: skenēt, skenēts rasējums, rastrs, tiff, jpeg, png, mērogs, izlīdzināt, taisnot, troksnis, slieksnis, melnbalts, apgriezt, dzēst, trase, vektorizēt, piesaiste, loki, svītrojums, papīra rasējumi, vecie rasējumi, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## No papīra lapas līdz zīmējuma objektiem

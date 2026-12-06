@@ -2,7 +2,7 @@
 title: 修剪和延伸
 summary: 在其他线条相交处将线条剪回，或延长至与其他线条相交，可以逐段进行，也可以通过拖动路径一次处理多段。
 keywords: trimextendmode, 窗口拖动, 修剪, 延伸, tr, ex, 快速修剪, 拖动, 徒手, 路径, 栏选, 交叉, shift, 剪切边, 边界边, edgemode, 模式, 标准, 快速, 删除, 预览, 墙, 清理
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## 学习内容

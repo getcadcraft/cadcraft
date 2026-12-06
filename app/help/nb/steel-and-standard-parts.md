@@ -2,7 +2,7 @@
 title: Plasser stålprofiler og standarddeler
 summary: Tegn stålprofiler, fasader og 3D-staver fra de publiserte profiltabellene, plasser bolter, muttere, skiver, stifter, lager, kiler og tannhjul fra standardene deres, og list dem i en stykkliste.
 keywords: stål, profil, seksjon, form, W-profil, bredflens, I-bjelke, U-profil, vinkelprofil, HSS, rør, pipe, IPE, HEA, HEB, UPN, bjelke, søyle, stav, fasade, AISC, EN 10365, bolt, skrue, mutter, skive, stift, dorn, lager, kile, kilespor, tannhjul, ISO 4017, ISO 4014, ISO 4032, ISO 7089, ISO 2338, ISO 15, DIN 6885, ASME, standarddeler, stykkliste, mengdeliste, bom, stålstav, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Biblioteket har to typer ting under fanen {{ui:Standard}}, laget her fra publiserte tabeller (ingenting lastes ned):

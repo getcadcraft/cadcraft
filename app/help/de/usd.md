@@ -2,7 +2,7 @@
 title: 3D-Modell als USD exportieren
 summary: Die Volumenkörper der 3D-Registerkarte als USD für Renderprogramme und andere 3D-Software schreiben.
 keywords: usd, usda, usdc, usdz, openusd, Export, 3D, Volumenkörper, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Die Volumenkörper der 3D-Registerkarte können als USD geschrieben werden.

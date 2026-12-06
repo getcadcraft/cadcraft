@@ -2,7 +2,7 @@
 title: Colocar perfiles de acero y piezas estándar
 summary: Dibuje perfiles de acero, alzados y miembros 3D a partir de las tablas de perfiles publicadas, coloque tornillos, tuercas, arandelas, pasadores, rodamientos, chavetas y engranajes según sus normas, y enumérelos en una lista de piezas.
 keywords: acero, perfil, sección, forma, perfil W, ala ancha, doble T, canal, ángulo, HSS, tubo, tubería, IPE, HEA, HEB, UPN, viga, pilar, miembro, alzado, AISC, EN 10365, tornillo, perno, tuerca, arandela, pasador, espiga, rodamiento, chaveta, chavetero, engranaje, ISO 4017, ISO 4014, ISO 4032, ISO 7089, ISO 2338, ISO 15, DIN 6885, ASME, piezas estándar, lista de piezas, lista de materiales, LdM, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 La pestaña {{ui:Estándar}} de la biblioteca tiene dos tipos de elementos, creados aquí mismo a partir de tablas publicadas (no se descarga nada):

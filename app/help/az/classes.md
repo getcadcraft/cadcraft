@@ -2,7 +2,7 @@
 title: Çertyojları siniflərlə təşkil edin
 summary: Siniflər obyektləri qatlardan kənar ikinci üsulla çeşidləyir (Lighting-Fixtures-Spot): onları göstərin və gizlədin, rəng, xətt tipi, xətt qalınlığı, doldurma və mətn üslubu verin ki, obyektlər bunları "sinfə görə" götürə bilsin, və yeni obyektlərin hansı sinifdə olacağını təyin edin.
 keywords: sinif, siniflər, CLASSES, CLS, CLASS, sinfə görə, ByClass, cari sinif, yaradarkən istifadə et, Heç biri, dizayn qatı, qat miqyası, yüksəklik, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Qatlar obyektin çertyojda *harada* olduğunu bildirir; siniflər isə *nə* olduğunu. `Level 1` qatındakı divar `Walls-Exterior` sinifində ola bilər, `Ceiling` qatındakı projektor isə `Lighting-Fixtures-Spot` sinifində. Hər işığı bütün qatlarda eyni anda gizlədə bilərsiniz, və ya bütün xarici divarları qalınlaşdırıb çap edə bilərsiniz, heç nəyi qatlar arasında köçürmədən.

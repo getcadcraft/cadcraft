@@ -83,8 +83,8 @@ A DWG you opened saves in the version it came in; a new drawing saves in the Aut
 - Every layer change (on, freeze, lock, color, plot, linetype, lineweight, current layer) is one undo step.
 - Off and freeze have the same effect in CadCraft.
 - Layers a drawing freezes in one viewport stay frozen there: on screen, in plots and when you save it as DWG or DXF.
-- A viewport that shows a layer in its own colour, linetype, lineweight or transparency keeps doing so on screen, in plots and in a saved DWG (DXF keeps the layer's own settings; the save says so). Changing those per viewport is not built yet.
-- The {{cmd:LAYER}} manager lists every layer with its switches, and {{cmd:LAYERSTATE}} saves and restores layer states; {{cmd:RENAME}}, {{cmd:LAYMRG}} and {{cmd:LAYDEL}} rename, merge and delete layers. Linetypes and lineweights are set in the right panel (see [Line weights and linetypes](topic:units-papers-scales#line-weights-and-linetypes)); {{cmd:LAYISO}}, {{cmd:LAYOFF}}, {{cmd:LAYFRZ}} and {{cmd:LAYMCUR}} work by picking.
+- A viewport that shows a layer in its own color, linetype, lineweight or transparency keeps doing so on screen, in plots and in a saved DWG (DXF keeps the layer's own settings; the save says so). Changing those per viewport is not built yet.
+- The {{cmd:LAYER}} manager lists every layer with its switches, and {{cmd:LAYERSTATE}} saves and restores layer states; {{cmd:RENAME}}, {{cmd:LAYMRG}} and {{cmd:LAYDEL}} rename, merge and delete layers. Linetypes and lineweights are set in the right panel (see [Line weights and linetypes](topic:units-papers-scales#line-weights-and-linetypes)); {{cmd:LAYISO}}, {{cmd:LAYOFF}}, {{cmd:LAYFRZ}} and {{cmd:LAYMCUR}} work by picking; {{cmd:LAYWALK}} steps through the layers one at a time.
 - Saving to DXF R12 writes layer names in capitals. A DWG keeps them as you typed them.
 
 ### Dimension styles
@@ -93,7 +93,7 @@ A DWG you opened saves in the version it came in; a new drawing saves in the Aut
 
 ### Plotting is simpler
 
-Plot style tables work by color, as CTB files do: Monochrome, Colour and Grayscale are built in, you can make your own, and each sheet keeps its table. Reading CTB files is built from the published description and has only been tried on files we made; named plot style tables (STB) and page setups are not built yet. Lines print at their lineweight, the others at one pen width. Sheets plot at 1:1 on their own paper; the model plots at a chosen scale or fitted. See [Plot to PDF](topic:plot-pdf).
+Plot style tables work by color, as CTB files do: Monochrome, Color and Grayscale are built in, you can make your own, and each sheet keeps its table. Reading CTB files is built from the published description and has only been tried on files we made; named plot style tables (STB) and page setups are not built yet. Lines print at their lineweight, the others at one pen width. Sheets plot at 1:1 on their own paper; the model plots at a chosen scale or fitted. See [Plot to PDF](topic:plot-pdf).
 
 ### Working inside a viewport
 

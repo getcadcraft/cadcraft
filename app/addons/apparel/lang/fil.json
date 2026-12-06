@@ -28,7 +28,7 @@
   "opt.all": "Lahat ng gilid",
   "rule.follow": "Sundan",
   "rule.square": "Square",
-  "rule.mitre": "Mitre",
+  "rule.mitre": "Miter",
   "rule.reverse": "Baligtad (nakatiklop pabalik)",
   "done.seam.net": "Walang seam allowance: net pattern.",
   "done.seam.edge": "Seam allowance sa gilid na iyon: {w}.",

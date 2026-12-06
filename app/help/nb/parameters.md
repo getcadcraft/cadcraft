@@ -2,7 +2,7 @@
 title: Bruk parametere og ligninger
 summary: Gi størrelser navn, styr dem med uttrykk som bredde / 2, og skriv et tall på en styrt størrelse for å endre det som styrer den.
 keywords: parametere, par, parameterbehandling, ligninger, uttrykk, variabler, toveis, konstruksjonsintensjon, brukerparameter, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Én tabell for alle størrelser

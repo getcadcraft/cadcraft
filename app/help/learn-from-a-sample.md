@@ -9,7 +9,7 @@ keywords: sample, samples, example drawing, learn, tutorial, walkthrough, title 
 ## What you will learn
 
 How a finished set is built: model space, sheets with viewports at a scale, a title block with attributes, dimensions in feet and
-inches and in millimetres, layers. The samples are CadCraft's own and free to use for anything (CC0).
+inches and in millimeters, layers. The samples are CadCraft's own and free to use for anything (CC0).
 
 ## Open a sample
 
@@ -38,8 +38,8 @@ inches and in millimetres, layers. The samples are CadCraft's own and free to us
 
 ## The as-built
 
-Open {{ui:Sample as-built}} the same way. The grey dots on `SCAN-SLICE` are a slice of a scan; the walls on `AB-WALL` were
-traced over them. The east wall is 35 mm out of square: the dimensions say so twice, in millimetres (`AB-DIMS-MM`) and in feet
+Open {{ui:Sample as-built}} the same way. The gray dots on `SCAN-SLICE` are a slice of a scan; the walls on `AB-WALL` were
+traced over them. The east wall is 35 mm out of square: the dimensions say so twice, in millimeters (`AB-DIMS-MM`) and in feet
 and inches (`AB-DIMS-FTIN`, the same lengths through a measurement scale). The red clouds on `REV-1` mark what the survey found.
 
 ## Next

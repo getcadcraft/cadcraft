@@ -2,7 +2,7 @@
 title: Susun lukisan dengan kelas
 summary: Kelas menyusun objek dengan cara kedua, merentasi lapisan (Lighting-Fixtures-Spot): tunjuk dan sembunyikannya, berikan warna, jenis garisan, ketebalan garisan, isian dan gaya teks yang objek boleh ambil "mengikut kelas", dan tetapkan kelas tempat objek baharu masuk.
 keywords: kelas, kelas, CLASSES, CLS, CLASS, mengikut kelas, ByClass, kelas aktif, guna semasa mencipta, None, lapisan reka bentuk, skala lapisan, dongakan, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Lapisan menyatakan *di mana* objek tergolong dalam lukisan; kelas menyatakan *apa* ia. Dinding pada lapisan `Level 1` boleh berada dalam kelas `Walls-Exterior`, dan lampu tempat pada lapisan `Ceiling` dalam kelas `Lighting-Fixtures-Spot`. Anda boleh menyembunyikan setiap lampu pada setiap lapisan sekaligus, atau mencetak setiap dinding luar lebih tebal, tanpa memindahkan apa-apa antara lapisan.

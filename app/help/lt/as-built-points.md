@@ -2,7 +2,7 @@
 title: Tikrinti faktinius (as-built) taškus
 summary: Skaitykite geodezistų grupės išmatuotus taškus ir lyginkite juos su brėžinio taškais bei blokais: ar patenka į toleranciją, ar ne, nepamatuoti ir papildomi taškai – pažymima brėžinyje ir įrašoma kaip CSV ataskaita.
 keywords: as built, as-built, asbuilt, geodezija, matavimai, visa stotis, išdėstymas, nužymėjimas, taškų failas, csv, txt, pnezd, penzd, xyz, tolerancija, nuokrypis, tikrinimas, palyginti, exportpoints, išdėstymo taškai
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (sinonimas ASB) yra {{cmd:EXPORTPOINTS}} antroji pusė: eksportuojate brėžinio taškus lauko darbams, grupė juos išdėsto ir išmatuoja tai, kas pastatyta, o ASBUILT palygina jų failą su brėžiniu.

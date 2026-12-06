@@ -30,6 +30,7 @@
 import { addPicture, freePictureName, pictureBlock, pictureFrame, picturesOf, pictureKey, sniffPicture } from './pictures.js';
 import { AREA_KEY, cleanAreaClip, sizeMm } from './areaclip.js';
 import { unitScale } from './pdfmodel.js';
+import { layerForNew } from './kind-layers.js';   // MW.71
 
 const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg' };
 
@@ -61,7 +62,7 @@ export function placePastedPicture(doc, bytes, { at = { x: 0, y: 0 }, width = nu
   const blockName = freePictureName(doc);
   const ref = doc.change(label, () => {
     doc.defineBlock(pictureBlock(blockName, pic));
-    return doc.add({ type: 'insert', layer: layer ?? doc.current.layer, color: null, block: blockName, x: at.x, y: at.y, sx: 1, sy: 1, rot: Number.isFinite(rot) ? rot : 0 });
+    return doc.add({ type: 'insert', layer: layer ?? layerForNew(doc, 'picture'), color: null, block: blockName, x: at.x, y: at.y, sx: 1, sy: 1, rot: Number.isFinite(rot) ? rot : 0 });
   });
   return { ok: true, name, w: rec.w, h: rec.h, width: W, id: ref?.id };
 }

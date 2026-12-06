@@ -2,7 +2,7 @@
 title: Legg til tekst og etiketter
 summary: Plasser rometiketter med enlinjetekst, skriv innpakkede merknader med avsnittstekst skrevet direkte på tegningen, og rediger tekst etterpå.
 keywords: tekst, dtext, mtext, mleader, multileader, hjelpelinje, revcloud, revisjonssky, sky, finn, erstatt, finn og erstatt, avsnitt, bryt, linjeavstand, etikett, merknad, annotering, høyde, justering, textmask, bakgrunnsmaske, maske, maskering, rotasjon, rediger tekst, ddedit, textedit, skrift
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Hva du lager

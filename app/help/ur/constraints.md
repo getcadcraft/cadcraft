@@ -2,7 +2,7 @@
 title: ڈرائنگ کو پابند کریں
 summary: جیومیٹرک اور ڈائمینشنل پابندیوں سے لائنیں افقی، سرے ایک ساتھ اور سائز مقررہ رکھیں، اور سائز بدلنے پر ڈرائنگ کو اس کے مطابق ہونے دیں۔
 keywords: پابندی, پابندیاں, پیرامیٹرک, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, آزادی کے درجات, مکمل طور پر پابند
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## آپ کیا بنائیں گے

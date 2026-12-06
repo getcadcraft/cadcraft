@@ -2,7 +2,7 @@
 title: Inserir perfils d'acer i peces estàndard
 summary: Dibuixar seccions d'acer, alçats i barres 3D a partir de les taules de seccions publicades, inserir cargols, femelles, volanderes, passadors, coixinets, claus i engranatges segons les seves normes, i llistar-los en una llista de peces.
 keywords: acer, secció, perfil, forma, forma W, biga d'ala ampla, biga I, canal, angle, HSS, tub, canonada, IPE, HEA, HEB, UPN, biga, pilar, barra, alçat, aisc, en 10365, cargol, femella, volandera, passador, coixinet, clau, ranura de clau, engranatge, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, peces estàndard, llista de peces, llista de materials, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 La pestanya {{ui:Estàndard}} de la biblioteca té dos tipus d'elements, fets aquí mateix a partir de taules publicades (no es baixa res):

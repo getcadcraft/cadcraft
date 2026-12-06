@@ -2,7 +2,7 @@
 title: Gambar hasil pindaian dan trace
 summary: Masukkan lembar hasil pindaian, skalakan dan sikukan, bersihkan, hapus sebagiannya, snap ke garisnya, dan trace menjadi garis dan busur.
 keywords: pindaian, gambar hasil pindaian, raster, tiff, jpeg, png, skala, sejajarkan, deskew, hapus bintik, ambang batas, hitam putih, potong, hapus, trace, vektorisasi, snap, busur, hatch, gambar kertas, gambar lama, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Dari lembar kertas menjadi objek gambar

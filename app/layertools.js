@@ -8,6 +8,7 @@
  *   LAYOFF     turn off the layer of each object you pick (U takes the last one back)
  *   LAYFRZ     freeze the layer of each object you pick (U takes the last one back)
  *   LAYMCUR    make the layer of the object you pick (or the selected one) current
+ *   LAYWALK    step through the layers one at a time (laywalk.js, laywalk-ui.js)
  *   LAYON      turn every layer on · LAYTHW  thaw every layer
  *   LINETYPE (LT) / LWEIGHT (LW)   the linetype / lineweight new objects get · LTSCALE (LTS)  the drawing's linetype scale
  *   LAYMRG     merge layers into a target (their objects move; model, sheets, blocks) · LAYDEL  delete a layer and its objects
@@ -24,8 +25,10 @@ import { t } from './i18n.js';
 import { linetypeNames, ltLabel, lwLabel, LINEWEIGHTS } from './linetypes.js';
 import { countBlocks, countsCsv, attributesCsv } from './count.js';
 import { attachXref, detachXref, bindXref, xrefs, isXrefRoot } from './xref.js';
+import { layerForNew } from './kind-layers.js';   // MW.71
 import { installFlatView } from './flatview.js';
 import { clipPoly, clipEntities } from './xclip.js';
+import { installLayerWalk } from './laywalk.js';
 import { findTable, styleNameFor, builtinTable } from './plotstyle.js';
 
 /** The layer an object you picked counts as on (a block reference: its own layer, as AutoCAD without the nested option). */
@@ -140,6 +143,7 @@ function forEachObject(doc, fn) {
 }
 
 export function installLayerTools(def, opt) {
+  installLayerWalk(def);   // LAYWALK (MW.24, laywalk.js)
   installFlatView(def, opt);   // VIEWBASE (FLATSHOT): flat views of the solids — 0.4 C18 (flatview.js)
   def('LAYISO', [], async (c) => {
     const ids = await c.select(t('cmd.layiso.select'));
@@ -273,7 +277,7 @@ export function installLayerTools(def, opt) {
     if (r.note) c.print(r.note);
     const at = await c.point(t('xref.at', { name: r.name }), { default: { x: 0, y: 0 } });
     if (!at) { c.doc.undo(); c.print(t('xref.cancel')); return; }
-    c.doc.change('XATTACH', () => c.doc.add({ type: 'insert', layer: c.doc.current.layer, color: null, block: r.name, x: at.x, y: at.y, sx: r.scale, sy: r.scale, rot: 0 }));
+    c.doc.change('XATTACH', () => c.doc.add({ type: 'insert', layer: layerForNew(c.doc, 'xref'), color: null, block: r.name, x: at.x, y: at.y, sx: r.scale, sy: r.scale, rot: 0 }));
     c.doc.squash(mark, 'XATTACH');
     c.print(t('xref.attached', { name: r.name, file: got.fileName, n: c.doc.blocks.get(r.name).entities.length, layers: r.layers }));
   }

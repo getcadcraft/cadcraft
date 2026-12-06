@@ -2,7 +2,7 @@
 title: Leidingwerk: stroming en druk in een watertoevoer
 summary: PIPENET volgt de getekende toevoerleidingen vanaf de bron, telt de aansluitwaarden op die u bij elk vrij uiteinde opgeeft, en bepaalt de stroming, snelheid en het drukverlies naar elk sanitair toestel.
 keywords: toevoer, water, aansluitwaarden, vraag, stroming, snelheid, drukverlies, hazen-williams, PIPENET, PNET, statische opvoerhoogte, warm, koud
-from: ece38a8e
+from: e36ed438
 ---
 
 Typ {{cmd:PIPENET}} (`PNET`) en klik op het uiteinde van een leidingstrang waar de toevoer binnenkomt.

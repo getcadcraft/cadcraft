@@ -12,4 +12,4 @@ The routes drawn with {{cmd:ELROUTE}} (lines and polylines on layers starting `E
 - {{ui:Od}}: the outside diameter of a cable type, exactly as written in the circuits' cable field (for example `3x2.5`), from the maker. Without it the fill is not judged and the cable types are listed. It is never guessed.
 - {{ui:Run}}: each circuit with a board is one cable, routed from the board to its farthest device along the shortest way through the routes. It prints the cable schedule (length with 10% slack and 1 m at each end), the fill of every sized tray and conduit with the next trade size that would hold the cables, and saves the schedule as CSV.
 
-Fill limits are the usual 53 / 31 / 40 % for one / two / more cables in a conduit and 50 % in a tray. They are labelled defaults; the code in force decides. A device with no continuous route from the board is listed and given no length.
+Fill limits are the usual 53 / 31 / 40 % for one / two / more cables in a conduit and 50 % in a tray. They are labeled defaults; the code in force decides. A device with no continuous route from the board is listed and given no length.

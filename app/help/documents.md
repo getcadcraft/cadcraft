@@ -64,7 +64,7 @@ Choose {{ui:Save settings}}. The change is written in the log with who made it.
 Choose a file's name to see:
 
 - {{ui:History}}: every event, newest first, with who, which computer and when.
-- {{ui:Revisions}}: each revision kept. A copy of every revision is in the vault (the same content is kept once). {{ui:Open copy}} opens that revision as a plain copy that cannot overwrite the vault's file. {{ui:Compare with}} lists what was added, removed and changed between that revision and the one before it (or any other you choose), and colours it on the drawing.
+- {{ui:Revisions}}: each revision kept. A copy of every revision is in the vault (the same content is kept once). {{ui:Open copy}} opens that revision as a plain copy that cannot overwrite the vault's file. {{ui:Compare with}} lists what was added, removed and changed between that revision and the one before it (or any other you choose), and colors it on the drawing.
 - {{ui:Uses}}: the drawings it links to (xrefs), the documents an IFC model points to, the parts of a PartCraft assembly.
 - {{ui:Used by}}: every file in the vault that uses this one.
 

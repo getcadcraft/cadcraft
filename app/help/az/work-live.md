@@ -2,7 +2,7 @@
 title: Bir çertyoj üzərində birlikdə işləmək: Canlı TeamWork ilə
 summary: CadCraft Studio-dan Canlı TeamWork sessiyasında olarkən CadCraft-da nə dəyişir: başqalarının kursorları və seçimləri, kimsənin redaktə etdiyi obyektlər, host-un kilidləri, sizin geri qaytarmanız və eyni şəbəkədə brauzerdən qoşulmaq.
 keywords: canlı, canlı teamwork, studio canlı, birlikdə, əməkdaşlıq, birgə redaktə, sessiya, canlı paylaş, qoşul, kursor, saxlanılmış, redaktə, kilid, livelock, liveunlock, livehold, qatı saxla, sahəni saxla, asma kilid, geri qaytar, host, köməkçi, eyni fayl, çox adam, yavaş, limit, kim dəyişdi, son redaktələr, redaktə jurnalı
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Nəyi öyrənəcəksiniz

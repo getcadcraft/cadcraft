@@ -2,7 +2,7 @@
 title: Илова кардани матн ва нишонаҳо
 summary: Бо матни якхатӣ нишонаҳои ҳуҷраро ҷойгир кунед, бо матни абзац, ки дар ҷо навишта мешавад, ёддоштҳои печидаро нависед ва баъдан матнро таҳрир кунед.
 keywords: text, dtext, mtext, mleader, multileader, leader, revcloud, revision cloud, cloud, find, replace, find and replace, paragraph, wrap, line spacing, label, note, annotation, height, justify, textmask, background mask, mask, wipeout, rotation, edit text, ddedit, textedit, font
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Чӣ хоҳед сохт

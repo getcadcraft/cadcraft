@@ -10,7 +10,7 @@ keywords: dwg, open in other programs, compatibility, does it open, audit, truev
 
 {{ui:Save}} writes a real DWG, in the version the drawing came in or the one you choose in {{ui:Save as}}: AutoCAD 2000, 2004,
 2007, 2010, 2013 or 2018. Nothing is converted behind your back: the history lists anything that changed on the way (for
-example a true colour written as the nearest standard colour in a 2000 DWG).
+example a true color written as the nearest standard color in a 2000 DWG).
 
 ## Where it has been opened
 

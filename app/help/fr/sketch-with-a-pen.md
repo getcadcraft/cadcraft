@@ -2,7 +2,7 @@
 title: Dessiner au stylet et obtenir une géométrie précise
 summary: Dessinez à main levée avec un stylet, une souris ou un doigt : chaque trait devient une ligne, un cercle, un arc, un rectangle ou une polyligne nette au moment où vous levez le stylet, accroché à ce qui est déjà dessiné, avec sa taille prête à être retapée.
 keywords: croquis, stylet, plume, main levée, doigt, nettoyer, précis, accrochage, SKETCHLIVE, SKETCHFIX, taille, retaper par-dessus, pression, épaisseur de ligne, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Lancez {{cmd:SKETCHLIVE}} (ou choisissez **Dessiner › Plus › Dessiner au stylet**), puis tracez un trait en appuyant et en glissant. Lorsque vous levez le stylet, CadCraft comprend ce que vous vouliez dire et le place dans le dessin :

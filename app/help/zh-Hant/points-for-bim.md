@@ -2,7 +2,7 @@
 title: 供 BIM 程式使用的點
 summary: 將點，以及帶有描述之區塊的插入點，匯出為 BIM 與測量程式可匯入的 CSV 或 TXT 檔案。
 keywords: exportpoints, 匯出點, points, 點, csv, txt, pnezd, penzd, xyz, 測量點, 座標, bim, 放樣, 點檔案, 北座標, 東座標, 高程
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## 製作目標

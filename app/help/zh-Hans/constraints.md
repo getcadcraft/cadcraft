@@ -2,7 +2,7 @@
 title: 为图形添加约束
 summary: 用几何约束和标注约束使线保持水平、端点保持重合、尺寸保持固定；修改尺寸时，图形随之变化。
 keywords: 约束, 参数化, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, 自由度, 完全约束
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## 你将制作的图形

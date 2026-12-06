@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Cabluri",
   "fiber.inv.csv.homes": "Locuințe",
   "fiber.inv.done.example": "Rețeaua exemplu a fost încărcată.",
+  "fiber.inv.example.name": "Oraș exemplu",
+  "fiber.inv.example.co": "Centrală",
+  "fiber.inv.example.hub": "Hub nord",
+  "fiber.inv.example.cabinet": "Cabinet {n}",
+  "fiber.inv.example.closure": "Mufă {n}",
+  "fiber.inv.example.backbone": "Backbone",
+  "fiber.inv.example.feeder": "Feeder {n}",
+  "fiber.inv.example.distribution": "Distribuție {n}",
+  "fiber.inv.example.house": "Casă {n}",
   "fiber.inv.done.geojson.save": "Rețeaua a fost salvată ca GeoJSON.",
   "fiber.inv.done.geojson.open": "Citite {nodes} noduri și {cables} cabluri din GeoJSON.",
   "fiber.inv.done.background": "Se afișează acest GeoJSON în spatele rețelei.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON clasa N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON clasa N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON clasa E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON clasa E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON clasa E2",
+  "fiber.say.panel.example_network": "Rețea exemplu",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, fibra 1",
+  "fiber.say.panel.pon_branch": "Ramură PON"
 }

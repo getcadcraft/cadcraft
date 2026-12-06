@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kabeliai",
   "fiber.inv.csv.homes": "Būstai",
   "fiber.inv.done.example": "Pavyzdinis tinklas įkeltas.",
+  "fiber.inv.example.name": "Pavyzdinis miestas",
+  "fiber.inv.example.co": "Centrinė ryšių stotis",
+  "fiber.inv.example.hub": "Šiaurinis mazgas",
+  "fiber.inv.example.cabinet": "Spintelė {n}",
+  "fiber.inv.example.closure": "Sujungimo dėžė {n}",
+  "fiber.inv.example.backbone": "Magistralė",
+  "fiber.inv.example.feeder": "Maitinimo linija {n}",
+  "fiber.inv.example.distribution": "Paskirstymo linija {n}",
+  "fiber.inv.example.house": "Namas {n}",
   "fiber.inv.done.geojson.save": "Tinklas įrašytas kaip GeoJSON.",
   "fiber.inv.done.geojson.open": "Iš GeoJSON perskaityta mazgų: {nodes}, kabelių: {cables}.",
   "fiber.inv.done.background": "Už tinklo rodomas tas GeoJSON.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON N1 klasė",
   "fiber.inv.cls.xgpon-n2": "XG-PON N2 klasė",
   "fiber.inv.cls.xgpon-e1": "XG-PON E1 klasė",
-  "fiber.inv.cls.xgpon-e2": "XG-PON E2 klasė"
+  "fiber.inv.cls.xgpon-e2": "XG-PON E2 klasė",
+  "fiber.say.panel.example_network": "Pavyzdinis tinklas",
+  "fiber.say.panel.drop_7_fiber_1": "Abonentinė šaka 7, šviesolaidis 1",
+  "fiber.say.panel.pon_branch": "PON šaka"
 }

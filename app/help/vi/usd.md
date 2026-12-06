@@ -2,7 +2,7 @@
 title: Xuất mô hình 3D dưới dạng USD
 summary: Ghi các khối rắn của thẻ 3D thành USD cho các chương trình dựng hình và phần mềm 3D khác.
 keywords: usd, usda, usdc, usdz, openusd, xuất, 3d, khối rắn, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Các khối rắn của thẻ 3D có thể được ghi thành USD.

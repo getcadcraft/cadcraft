@@ -2,7 +2,7 @@
 title: ตามรอยเส้นตามที่สร้างจริงทับจุดกลุ่มเมฆ
 summary: แนบการสแกนเลเซอร์ (LAS, LAZ, E57, PLY, PCD, PTX, PTS หรือ XYZ) ไว้ใต้แบบ ตัดแปลนผ่านกลุ่มเมฆ แล้ววาดผนัง ประตู และเสา โดยใช้สแนปวัตถุกับจุดของกลุ่มเมฆ
 keywords: จุดกลุ่มเมฆ, pointcloudattach, pcattach, pointcloud, pc, สแกนเลเซอร์, สแกน, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, ตามที่สร้างจริง, as-built, as built, การสำรวจ, ตัด, ตัดแปลน, โหนด, สแนป, ตามรอย, สภาพที่มีอยู่
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## สิ่งที่จะสร้าง

@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kabeļi",
   "fiber.inv.csv.homes": "Mājas",
   "fiber.inv.done.example": "Tīkla piemērs ielādēts.",
+  "fiber.inv.example.name": "Piemēra pilsēta",
+  "fiber.inv.example.co": "Centrālais birojs",
+  "fiber.inv.example.hub": "Ziemeļu mezgls",
+  "fiber.inv.example.cabinet": "Skapis {n}",
+  "fiber.inv.example.closure": "Slēgums {n}",
+  "fiber.inv.example.backbone": "Magistrāle",
+  "fiber.inv.example.feeder": "Barošanas līnija {n}",
+  "fiber.inv.example.distribution": "Sadales līnija {n}",
+  "fiber.inv.example.house": "Māja {n}",
   "fiber.inv.done.geojson.save": "Tīkls saglabāts kā GeoJSON.",
   "fiber.inv.done.geojson.open": "No GeoJSON nolasīti {nodes} mezgli un {cables} kabeļi.",
   "fiber.inv.done.background": "Aiz tīkla rāda šo GeoJSON.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON klase N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON klase N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON klase E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON klase E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON klase E2",
+  "fiber.say.panel.example_network": "Piemēra tīkls",
+  "fiber.say.panel.drop_7_fiber_1": "Pieslēgums 7, šķiedra 1",
+  "fiber.say.panel.pon_branch": "PON zars"
 }

@@ -2,7 +2,7 @@
 title: Presun náčrtov do iných modelárov súčiastok a späť
 summary: Napíšte makro, ktoré prestaví váš výkres ako jeden viazaný náčrt v modelári súčiastok, a otvorte náčrt exportovaný z neho.
 keywords: náčrt, makro, swb, vba, export, modelár súčiastok, globálne premenné, rovnice, vzťahy, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

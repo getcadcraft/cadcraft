@@ -2,7 +2,7 @@
 title: Phác thảo bằng bút và nhận hình học chính xác
 summary: Vẽ tự do bằng bút, chuột hoặc ngón tay, và mỗi nét thành một đường thẳng, hình tròn, cung, hình chữ nhật hoặc đa tuyến sạch khi bạn nhấc bút, bắt vào những gì đã vẽ, với kích thước sẵn sàng để gõ đè lên.
 keywords: phác thảo, bút, bút cảm ứng, tự do, ngón tay, làm sạch, chính xác, bắt điểm, SKETCHLIVE, SKETCHFIX, kích thước, gõ đè, áp lực, độ dày nét, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Bắt đầu {{cmd:SKETCHLIVE}} (hoặc chọn **Vẽ › Thêm › Phác thảo bằng bút**) và vẽ một nét bằng cách nhấn và kéo. Khi bạn nhấc bút, CadCraft đọc điều bạn muốn và đưa nó vào bản vẽ:

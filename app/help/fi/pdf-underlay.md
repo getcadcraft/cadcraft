@@ -2,7 +2,7 @@
 title: PDF-pohjakuvat ja PDF-tuonti
 summary: Aseta PDF-sivu piirustuksen alle jäljitettäväksi ja tulostettavaksi, tai muuta sivun viivat ja teksti piirustuskohteiksi.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, pohjakuva, jäljitä, tuo pdf, skannaus, pohjapiirros, himmennys, rajaus, tasot, tartunta, avaa pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Kaksi tapaa tuoda PDF-sivu

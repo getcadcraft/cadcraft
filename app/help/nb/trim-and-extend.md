@@ -2,7 +2,7 @@
 title: Trim og forleng
 summary: Kapp linjer tilbake der andre krysser dem, og forleng dem til å møte andre, ett stykke om gangen eller mange på én gang ved å dra en bane gjennom dem.
 keywords: trimextendmode, vindusdrag, trim, forleng, tr, ex, hurtigtrim, dra, frihånd, bane, gjerde, kryssing, shift, kuttekanter, grensekanter, edgemode, modus, standard, hurtig, slett, forhåndsvisning, vegger, opprydding
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Det du lærer

@@ -2,7 +2,7 @@
 title: Klasseoverstyringer for visningsområder
 summary: På et ark: skjul en klasse, eller gi den en annen farge, linjevekt eller fyll i ett visningsområde bare. Modellen og de andre visningsområdene forblir som de er.
 keywords: visningsområde, klasseoverstyring, visningsoverstyring, skjul klasse i visningsområde, ark, layout, VPLAYER, plott, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Et ark viser ofte den samme modellen mer enn én gang: en plan med møbler og en plan uten, eller en belysningsplan der bare lysene er i farge. En klasseoverstyring for visningsområdet endrer hvordan én [klasse](topic:classes) vises, **bare i det visningsområdet**.

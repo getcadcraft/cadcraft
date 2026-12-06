@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Կաբելներ",
   "fiber.inv.csv.homes": "Տներ",
   "fiber.inv.done.example": "Օրինակ ցանցը բեռնված է։",
+  "fiber.inv.example.name": "Օրինակ քաղաք",
+  "fiber.inv.example.co": "Կենտրոնական գրասենյակ",
+  "fiber.inv.example.hub": "Հյուսիսային հանգույց",
+  "fiber.inv.example.cabinet": "Պահարան {n}",
+  "fiber.inv.example.closure": "Փակում {n}",
+  "fiber.inv.example.backbone": "Հիմնական գիծ",
+  "fiber.inv.example.feeder": "Ֆիդեր {n}",
+  "fiber.inv.example.distribution": "Բաշխիչ {n}",
+  "fiber.inv.example.house": "Տուն {n}",
   "fiber.inv.done.geojson.save": "Ցանցը պահված է որպես GeoJSON։",
   "fiber.inv.done.geojson.open": "GeoJSON-ից կարդացվել է {nodes} հանգույց և {cables} կաբել։",
   "fiber.inv.done.background": "Այդ GeoJSON-ը ցույց է տրվում ցանցի ետևում։",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON դաս N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON դաս N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON դաս E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON դաս E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON դաս E2",
+  "fiber.say.panel.example_network": "Օրինակ ցանց",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, մանրաթել 1",
+  "fiber.say.panel.pon_branch": "PON ճյուղ"
 }

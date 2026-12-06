@@ -52,7 +52,7 @@ try {
     for (let i = 0; i < d.length; i += 4) { const r = d[i], gg = d[i + 1], b = d[i + 2]; if (Math.max(r, gg, b) - Math.min(r, gg, b) > 40) { colored++; cols.add((r >> 5) + ',' + (gg >> 5) + ',' + (b >> 5)); } }
     return { w: cv.width, h: cv.height, colored, colors: cols.size };
   });
-  ok(px.colored > 1500 && px.colors > 3, 'the Plot preview shows the point cloud in its colours', JSON.stringify(px));
+  ok(px.colored > 1500 && px.colors > 3, 'the Plot preview shows the point cloud in its colors', JSON.stringify(px));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'plot-cloud.png') });
   const grab = async (sel) => { const [dl] = await Promise.all([page.waitForEvent('download'), page.click(sel)]); return fs.readFileSync(await dl.path()); };
   const svg = (await grab('[data-plot-svg]')).toString('utf8');

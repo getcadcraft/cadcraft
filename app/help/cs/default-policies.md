@@ -2,7 +2,7 @@
 title: "Výchozí zásady: nastavte, s čím začíná nový výkres"
 summary: Jednou určete, s jakými jednotkami, formátem délek, přesností, výškou textu a papírem listu začíná nový výkres, pro metrickou i imperiální práci, a sdílejte zásady v kanceláři jako malý soubor.
 keywords: výchozí, výchozí zásady, zásada, kancelářský standard, kancelářské výchozí hodnoty, šablona, nový výkres, jednotky, insunits, formát délek, stavební, přesnost, luprec, výška textu, papír listu, a1, sdílet, export, import, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Co uděláte

@@ -2,7 +2,7 @@
 title: A rajz rendszerezése osztályokkal
 summary: Az osztályok egy második módon rendezik az objektumokat, rétegeken átívelve (Lighting-Fixtures-Spot): megjeleníti és elrejti őket, adhat nekik színt, vonaltípust, vonalvastagságot, kitöltést és szövegstílust, amelyet az objektumok „osztály szerint” átvehetnek, és beállíthatja, melyik osztályba kerüljenek az új objektumok.
 keywords: osztály, osztályok, CLASSES, CLS, CLASS, osztály szerint, ByClass, aktív osztály, létrehozáskor használ, Nincs, tervezési réteg, rétegskála, magasság, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 A rétegek azt mutatják meg, *hol* van egy objektum a rajzon; az osztályok azt, hogy *mi* az. A `Level 1` rétegen lévő fal lehet a `Walls-Exterior` osztályban, a `Ceiling` rétegen lévő spotlámpa pedig a `Lighting-Fixtures-Spot` osztályban. Egyszerre elrejtheti az összes lámpát minden rétegen, vagy vastagabbra nyomtathatja az összes külső falat anélkül, hogy bármit áthelyezne rétegek között.

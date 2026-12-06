@@ -2,7 +2,7 @@
 title: Parametre ve denklemleri kullanın
 summary: Boyutlara ad verin, width / 2 gibi ifadelerle yönlendirin ve yönlendirilen bir boyuta bir sayı yazarak onu yönlendireni değiştirin.
 keywords: parametreler, par, parametre yöneticisi, denklemler, ifadeler, değişkenler, iki yönlü, tasarım amacı, kullanıcı parametresi, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Her boyut için tek bir tablo

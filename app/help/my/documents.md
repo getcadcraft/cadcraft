@@ -2,7 +2,7 @@
 title: Documents: Check out၊ revisions နှင့် release
 summary: ပရောဂျက်ဖိုင်တွဲရှိ ပုံဆွဲများကို ထိန်းချုပ်ပါ။ တစ်ဦးတည်းသာ ပြောင်းလဲနိုင်စေရန် ဖိုင်ကို check out လုပ်ပါ၊ revision အသစ်အဖြစ် check in လုပ်ပါ၊ သုံးသပ်ရန် ပို့ပြီး အတည်ပြုသူ၏ အမည်ဖြင့် release လုပ်ပါ။ မှတ်တမ်း၊ အသုံးပြုမှု၊ ပစ္စည်းစာရင်းနှင့် revision ပြသသော title block များလည်း ပါဝင်သည်။
 keywords: ပရောဂျက်ဆက်တင်များ, အတည်ပြုသူများ, admin များ, revision အက္ခရာများ, ASME, ဖတ်ရန်သာ, revision များ နှိုင်းယှဉ်ခြင်း, မိတ္တူဖွင့်ရန်, partcraft, bimcraft, documents, DOCUMENTS, DOCS, vault, document စီမံခန့်ခွဲမှု, pdm, check out, check in, checkout, checkin, လော့ခ်, revision, rev, revision အက္ခရာ, release, released, အတည်ပြုရန်, အတည်ပြုချက်, သုံးသပ်ရန်, ဟောင်းနွမ်း, အသုံးပြုရာနေရာ, bom, ပစ္စည်းစာရင်း, title block, ပြင်ဆင်မှုဘလောက်, ပရောဂျက်ဖိုင်တွဲ
-from: ee938722
+from: 28c2471f
 ---
 
 ## ဖန်တီးရမည့်အရာ

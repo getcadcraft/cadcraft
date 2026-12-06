@@ -2,7 +2,7 @@
 title: Mga override ng class sa viewport
 summary: Sa isang sheet, itago ang isang class o bigyan ito ng ibang kulay, lineweight o fill sa isang viewport lamang; nananatiling pareho ang modelo at ang iba pang viewport.
 keywords: viewport, class override, viewport override, itago ang class sa viewport, sheet, layout, VPLAYER, plot, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Madalas magpakita ang isang sheet ng parehong modelo nang higit sa isang beses: isang plano na may muwebles at isang plano na wala nito, o isang lighting plan kung saan may kulay lamang ang mga ilaw. Binabago ng viewport class override kung paano lumalabas ang isang [class](topic:classes) **sa viewport na iyon lamang**.

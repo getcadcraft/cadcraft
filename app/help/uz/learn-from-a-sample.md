@@ -2,7 +2,7 @@
 title: Namuna chizmadan oʻrganish
 summary: CadCraftning namunaviy uyini yoki namunaviy as-built chizmasini oching va uning varaqlari, sarlavha bloki, oʻlchamlari va qatlamlari boʻylab yuring.
 keywords: namuna, namunalar, misol chizma, oʻrganish, qoʻllanma, yoʻriqnoma, sarlavha bloki, varaqlar, as-built, arxitektura toʻplami, namunani ochish
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Nimalarni oʻrganasiz

@@ -2,7 +2,7 @@
 title: Trasarea liniilor as-built peste un nor de puncte
 summary: Atașați o scanare laser (LAS, LAZ, E57, PLY, PCD, PTX, PTS sau XYZ) sub desen, tăiați o secțiune în plan prin ea și desenați pereți, uși și stâlpi cu agățare la obiect pe punctele sale.
 keywords: nor de puncte, pointcloudattach, pcattach, pointcloud, pc, scanare laser, scanare, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-built, as built, ridicare topografică, secțiune, tăiere în plan, nod, agățare, trasare, situația existentă
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Ce veți realiza

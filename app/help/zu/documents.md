@@ -2,7 +2,7 @@
 title: Amadokhumenti: phuma, izinguqulo nokukhishwa
 summary: Lawula amadrowing efolda yephrojekthi: phuma ifayela ukuze kungabikho omunye oliguqulayo, lingenise njengenguqulo entsha, lithumele ukuze libukwe bese ulikhipha ngegama lomvumi; umlando, okusetshenziswa yikho, uhlu lwezinto, namabhulokhi esihloko abonisa inguqulo.
 keywords: izilungiselelo zephrojekthi, abavumi, abalawuli, izinhlamvu zezinguqulo, ASME, ukufundwa kuphela, qhathanisa izinguqulo, vula ikhopi, partcraft, bimcraft, documents, DOCUMENTS, DOCS, vault, ukuphatha amadokhumenti, pdm, phuma, ngenisa, checkout, checkin, khiya, inguqulo, rev, inhlamvu yenguqulo, khipha, ikhishiwe, vuma, ukubuka, ukuvunywa, ingasasetshenziswa, lapho kusetshenziswa, bom, uhlu lwezinto, ibhulokhi yesihloko, ibhulokhi yokuguqulwa, ifolda yephrojekthi
-from: ee938722
+from: 28c2471f
 ---
 
 ## Okuzokwenza

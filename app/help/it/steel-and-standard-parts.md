@@ -2,7 +2,7 @@
 title: Inserire profili in acciaio e parti standard
 summary: Disegnare profili in acciaio, sezioni e aste 3D dalle tabelle dei profili pubblicate, inserire bulloni, dadi, rondelle, spine, cuscinetti, linguette e ingranaggi dalle loro norme, ed elencarli in una distinta dei componenti.
 keywords: acciaio, profilo, sezione, forma, profilo W, trave a flange larghe, trave a I, canale, angolare, hss, tubo, ipe, hea, heb, upn, trave, pilastro, asta, prospetto, aisc, en 10365, bullone, vite, dado, rondella, spina, perno, cuscinetto, linguetta, sede della linguetta, ingranaggio, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, parti standard, distinta dei componenti, distinta base, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 La scheda {{ui:Standard}} della libreria contiene due tipi di elementi, creati qui dalle tabelle pubblicate (nulla viene scaricato):

@@ -2,7 +2,7 @@
 title: ຈຸດສຳລັບໂປຣແກຣມ BIM
 summary: ສົ່ງອອກຈຸດ, ແລະ ຈຸດແຊກຂອງ block ພ້ອມຄຳອະທິບາຍ, ເປັນໄຟລ໌ CSV ຫຼື TXT ທີ່ໂປຣແກຣມ BIM ແລະ ສຳຫຼວດນຳເຂົ້າໄດ້.
 keywords: exportpoints, export points, points, csv, txt, pnezd, penzd, xyz, survey points, coordinates, bim, setting out, point file, northing, easting, elevation, ສົ່ງອອກຈຸດ, ຈຸດສຳຫຼວດ, ພິກັດ, ຈຸດ, ໄຟລ໌ຈຸດ, ຄວາມສູງ, ການວາງຈຸດ
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## ສິ່ງທີ່ທ່ານຈະສ້າງ

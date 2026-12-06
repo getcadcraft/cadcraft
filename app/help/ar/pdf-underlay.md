@@ -2,7 +2,7 @@
 title: خلفيات PDF واستيراد PDF
 summary: ضع صفحة PDF تحت رسمك لتتبّعها وطباعتها، أو حوّل خطوط الصفحة ونصوصها إلى كائنات رسم.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, خلفية, تتبّع, استيراد pdf, مسح ضوئي, مخطط طابق, تلاشي, قصّ, طبقات, انجذاب, فتح pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## طريقتان لإدراج صفحة PDF

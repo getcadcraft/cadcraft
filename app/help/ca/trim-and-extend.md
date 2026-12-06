@@ -2,7 +2,7 @@
 title: Retalla i allarga
 summary: Talleu les línies fins on les creuen altres i allargueu-les fins que arribin a altres, una peça cada vegada o moltes alhora arrossegant un camí a través d'elles.
 keywords: trimextendmode, arrossegament de finestra, retalla, allarga, tr, ex, retall ràpid, arrossega, a mà alçada, camí, tanca, intersecció, shift, arestes de tall, arestes de límit, edgemode, mode, estàndard, ràpid, esborra, previsualització, murs, neteja
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Què aprendràs

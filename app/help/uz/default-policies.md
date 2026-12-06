@@ -2,7 +2,7 @@
 title: "Standart siyosatlar: yangi chizma nimadan boshlanishini belgilang"
 summary: Yangi chizma qaysi birliklar, uzunlik formati, aniqlik, matn balandligi va varaq qogʻozi bilan boshlanishini bir marta belgilang, metrik va imperial ishlar uchun, hamda siyosatlarni idora boʻylab kichik fayl sifatida ulashing.
 keywords: standart, standartlar, standart siyosatlar, siyosat, idora standarti, idora standartlari, shablon, yangi chizma, birliklar, insunits, uzunlik formati, arxitektura, aniqlik, luprec, matn balandligi, varaq qogʻozi, a1, ulashish, eksport, import, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Nima qilasiz

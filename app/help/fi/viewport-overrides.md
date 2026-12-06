@@ -2,7 +2,7 @@
 title: Näkymäruudun luokkaohitukset
 summary: Piirustusarkilla piilota luokka tai anna sille toinen väri, viivanpaksuus tai täyttö vain yhdessä näkymäruudussa; malli ja muut näkymäruudut pysyvät ennallaan.
 keywords: näkymäruutu, luokkaohitus, näkymäruudun ohitus, piilota luokka näkymäruudussa, arkki, asettelu, VPLAYER, plotti, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Piirustusarkki näyttää usein saman mallin useammin kuin kerran: pohjapiirros huonekaluineen ja ilman niitä tai valaistussuunnitelma, jossa vain valaisimet ovat värillisiä. Näkymäruudun luokkaohitus muuttaa sitä, miten yksi [luokka](topic:classes) näkyy **vain tässä näkymäruudussa**.

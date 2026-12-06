@@ -2,7 +2,7 @@
 title: Gambar teks dengan font SHX milik Anda
 summary: Berikan CadCraft folder font SHX (atau pilih filenya), dan gaya teks yang menyebutkan namanya akan digambar dengan font itu, di layar dan dalam plot atau PDF, dengan tinggi, faktor lebar dan kemiringan gaya.
 keywords: shx, font, font bentuk, big font, bigfont, unifont, lama, persian, farsi, arab, gaya teks, font hilang, font diganti, SHXFONTS, folder, balik, urutan visual, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Gambar dari program lain sering menyebutkan **font SHX** di gaya teks mereka, dan DWG tidak menyimpannya. Tanpa font itu, CadCraft menggambar teks tersebut dengan wajah bawaannya sendiri, yang baik untuk teks Latin biasa tetapi tidak untuk font lama yang memetakan kode karakter biasa ke bentuk huruf lain, seperti anotasi Persia lama.

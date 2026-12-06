@@ -2,7 +2,7 @@
 title: Usare parametri ed equazioni
 summary: Assegnare nomi alle quote, guidarle con espressioni come larghezza / 2, e digitare un numero su una quota guidata per modificare ciò che la guida.
 keywords: parametri, par, gestore parametri, equazioni, espressioni, variabili, bidirezionale, intento di progetto, parametro utente, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Una tabella per ogni quota

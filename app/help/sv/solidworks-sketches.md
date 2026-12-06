@@ -2,7 +2,7 @@
 title: Flytta skisser till och från andra delmodellerare
 summary: Skriv ett makro som bygger om din ritning som en villkorad skiss i en delmodellerare, och öppna en skiss som exporterats från en.
 keywords: skiss, makro, swb, vba, export, delmodellerare, globala variabler, ekvationer, relationer, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

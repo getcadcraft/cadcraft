@@ -2,7 +2,7 @@
 title: 3Dモデルを USDとして書き出す
 summary: 3Dタブのソリッドを、レンダリングプログラムや他の 3D ソフトウェア向けに USDとして書き出します。
 keywords: usd, usda, usdc, usdz, openusd, 書き出し, 3d, ソリッド, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3Dタブのソリッドは USDとして書き出せます。

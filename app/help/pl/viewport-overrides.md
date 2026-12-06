@@ -2,7 +2,7 @@
 title: Nadpisania klas okna widokowego
 summary: Na arkuszu ukryj klasę albo nadaj jej inny kolor, grubość linii lub wypełnienie tylko w jednym oknie widokowym; model i pozostałe okna pozostają bez zmian.
 keywords: okno widokowe, nadpisanie klasy, nadpisanie okna widokowego, ukryj klasę w oknie widokowym, arkusz, układ, VPLAYER, wydruk, plot, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Arkusz często pokazuje ten sam model więcej niż raz: rzut z meblami i rzut bez nich albo plan oświetlenia, na którym w kolorze są tylko oprawy. Nadpisanie klasy okna widokowego zmienia sposób, w jaki jedna [klasa](topic:classes) jest pokazywana **tylko w tym oknie widokowym**.

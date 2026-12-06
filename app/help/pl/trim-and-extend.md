@@ -2,7 +2,7 @@
 title: Przycinanie i wydłużanie
 summary: Przycinaj linie tam, gdzie przecinają je inne, i wydłużaj je, aż dotkną innych, po jednym kawałku naraz albo wielu naraz, przeciągając przez nie ścieżkę.
 keywords: trimextendmode, przeciąganie okna, przytnij, wydłuż, tr, ex, szybkie przycinanie, przeciąganie, odręcznie, ścieżka, płot, przecięcie, shift, krawędzie tnące, krawędzie graniczne, edgemode, tryb, standardowy, szybki, usuń, podgląd, ściany, czyszczenie
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Czego się nauczysz

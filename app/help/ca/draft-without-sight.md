@@ -2,7 +2,7 @@
 title: Dibuixa sense veure
 summary: Activeu l'Accés i CadCraft diu cada ordre i resultat a través del lector de pantalla, descriu el dibuix i el que hi ha prop del cursor, us deixa moure el cursor amb el teclat, reprodueix un so per a cada referència a objectes i cada nansa, i accepta ordres per veu quan el navegador ho pot fer en el vostre ordinador.
 keywords: accessibilitat, lector de pantalla, cec, baixa visió, NVDA, VoiceOver, JAWS, Orca, cursor de teclat, ordres per veu, parla, sons, sons de referència, descriu el dibuix, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Accés** us permet dibuixar sense veure la pantalla. Està desactivat fins que l'activeu, perquè ningú no l'obtingui per accident.

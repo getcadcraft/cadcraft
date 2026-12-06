@@ -2,7 +2,7 @@
 title: Prerje dhe zgjatje
 summary: Pres vijat prapa aty ku të tjerat i kryqëzojnë dhe zgjat ato për t'u takuar me të tjerat, një pjesë në çdo herë ose shumë njëherësh duke tërhequr një shteg përmes tyre.
 keywords: trimextendmode, tërheqje dritareje, pres, zgjat, tr, ex, prerje e shpejtë, tërhiq, dorë e lirë, shteg, kornizë, kryqëzim, shift, skajet prerëse, skajet kufi, edgemode, mënyrë, standarde, e shpejtë, fshi, pamje paraprake, muret, pastrim
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Çfarë do të mësosh

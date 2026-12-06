@@ -2,7 +2,7 @@
 title: "Politici implicite: stabiliți cu ce pornește un desen nou"
 summary: Spuneți o dată ce unități, format de lungime, precizie, înălțime de text și hârtie de foaie pornește un desen nou, pentru lucrări metrice și imperiale, și partajați politicile în tot biroul ca un fișier mic.
 keywords: implicit, implicite, valori implicite, politici implicite, politică, standard de birou, șablon, desen nou, unități, insunits, format lungime, arhitectural, precizie, luprec, înălțime text, hârtie foaie, a1, partajare, export, import, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Ce veți face

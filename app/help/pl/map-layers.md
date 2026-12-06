@@ -2,7 +2,7 @@
 title: Warstwy mapy pod rysunkiem
 summary: Pokaż mapy ulic, zdjęcia lotnicze lub obraz z plikiem georeferencyjnym pod przestrzenią modelu, umieszczone według układu współrzędnych rysunku.
 keywords: mapa, warstwy mapy, maplayers, ml, geomapa, podkład mapowy, lotnicze, satelita, kafelki, xyz, wms, wmts, usługa mapowa, plik georeferencyjny, układ współrzędnych, epsg, state plane, utm, georeferencja, plan sytuacyjny, geolokalizacja, położenie geograficzne, geodane, zapisane, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Co zrobisz

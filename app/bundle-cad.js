@@ -60,7 +60,7 @@ export function loadStandards(doc, manifest, { combination = null, label = 'Plot
     for (const set of sets) {
       const pens = {};
       for (const p of set.pens) if (p.color || p.weight !== null) pens[p.index] = { ...(p.color ? { color: p.color } : {}), ...(p.weight !== null ? { lw: p.weight } : {}) };
-      const r = cleanTable({ name: 'Archicad - ' + set.name, description: 'Pen set "' + set.name + '" from a project bundle (pen n = objects of colour n)', pens });
+      const r = cleanTable({ name: 'Archicad - ' + set.name, description: 'Pen set "' + set.name + '" from a project bundle (pen n = objects of colour n)', pens });   // i18n-ignore: stored description of the plot-style table made from the pen set, saved in the drawing
       if (!r.ok || !Object.keys(r.table.pens).length) { notes.push({ key: 'bundle.cad.std.penset', vars: { name: set.name } }); continue; }
       if (findTable({ meta: { plotStyles: { tables } } }, r.table.name) || tables.length >= MAX_TABLES) { notes.push({ key: 'bundle.cad.std.pentaken', vars: { name: r.table.name } }); continue; }
       tables.push(r.table);

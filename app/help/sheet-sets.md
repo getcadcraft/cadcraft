@@ -77,6 +77,19 @@ A title block gets its text from the set when its attributes are tagged with a f
 
 Select the cover sheet in the list and choose {{ui:Put the sheet list on this sheet}}. A table of every sheet (number and title, under its subset) goes in the sheet's upper left corner. {{ui:Update drawings}} and {{ui:Publish to PDF}} keep it up to date. It is one block, `CC_SHEETLIST`: move it like any block reference.
 
+## Change several sheets at once
+
+Click a sheet, then **Shift+click** another to take every sheet between them (in the order the tree shows), or **Ctrl+click** (Cmd+click on a Mac) to add or take away one. With the keyboard: **Shift+Arrow** extends the selection, **Ctrl+A** takes all the sheets of the subset you are in, **Esc** goes back to the one sheet. Shift+click on a subset selects its sheets. The panel foot says how many are selected, for example "12 selected".
+
+With several sheets selected, the menu works on all of them as one step you can undo:
+
+- {{ui:Rename and renumber…}} (or F2, or Enter) opens one window for the lot, headed "12 sheets". A field that has the same value on every sheet shows it; a field that differs shows *Varies* and is changed only if you type in it. Title, description, revision, issue date, drawn by, checked by and your own fields can be changed; the number, the file and the layout cannot, because each sheet has its own. To give your own field to every sheet write `PHASE = Tender` in the list; to take it away from all of them write `PHASE =` with nothing after the sign.
+- {{ui:Renumber sheets…}} offers *The selected sheets*: they are numbered in the order of the tree. If a number is already used by a sheet outside the selection, nothing changes and the history names that sheet.
+- {{ui:Move selected sheets to a subset…}} and {{ui:Remove}} move or remove them together. Removing leaves the drawings alone.
+- {{ui:Publish only the selected sheets}} makes one PDF with just those pages.
+
+A title block shows the fields through attributes tagged `CHECKEDBY` (also `CHECKED_BY`), `DRAWNBY`, `REVISION` and `DATE`; {{ui:Update drawings}} writes them in.
+
 ## Publish the set
 
 {{ui:Publish to PDF}} makes one PDF with a page per sheet, in the set's order, at each sheet's own paper size, with a bookmark per sheet ("A-101 — Floor plan"). With a subset selected, CadCraft asks whether to publish just that subset. The title blocks in the PDF are filled from the set even before you update the drawings; the drawings themselves are not changed by publishing. The PDF downloads.

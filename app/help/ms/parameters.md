@@ -2,7 +2,7 @@
 title: Gunakan parameter dan persamaan
 summary: Namakan saiz, pacu dengan ungkapan seperti width / 2, dan taip nombor pada saiz yang dipacu untuk mengubah apa yang memacunya.
 keywords: parameters, par, pengurus parameter, persamaan, equations, ungkapan, expressions, pembolehubah, variables, dua hala, niat reka bentuk, design intent, parameter pengguna, user parameter, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Satu jadual untuk setiap saiz

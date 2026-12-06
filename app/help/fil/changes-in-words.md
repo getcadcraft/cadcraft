@@ -2,7 +2,7 @@
 title: Sabihin sa salita kung ano ang nagbago sa pagitan ng dalawang bersyon
 summary: Ihambing ang dalawang bersyon ng drawing sa Kasaysayan at makakuha ng payak na listahan: saan sa sheet, gaano kalaki, ano ang idinagdag, inalis o binago, at ang mga salitang nagbago.
 keywords: mga pagbabago, ihambing, mga rebisyon, kasaysayan, ano ang nagbago, ilista sa salita, bersyon, pagkakaiba, nagbago ang teksto
-from: 96171a90
+from: be928819
 ---
 
 Buksan ang {{ui:Kasaysayan}}, pumili ng isang bersyon, at piliin ang {{ui:Ikumpara}}. Sa tabi ng mga marka sa drawing ay may button, ang {{ui:Ilista sa salita}}.

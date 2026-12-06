@@ -2,7 +2,7 @@
 title: 3B modeli USD olarak dışa aktarın
 summary: 3B sekmesindeki katıları render programları ve diğer 3B yazılımlar için USD olarak yazın.
 keywords: usd, usda, usdc, usdz, openusd, dışa aktar, 3b, katılar, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3B sekmesindeki katılar USD olarak yazılabilir.

@@ -2,7 +2,7 @@
 title: Staalprofielen en standaardonderdelen plaatsen
 summary: Teken staalprofielen, aanzichten en 3D-staven uit de gepubliceerde profieltabellen, plaats bouten, moeren, sluitringen, pennen, lagers, sleutels en tandwielen volgens hun normen, en zet ze in een onderdelenlijst.
 keywords: staal, profiel, doorsnede, vorm, W-profiel, brede flens, I-balk, U-profiel, hoekprofiel, HSS, buis, pijp, ipe, hea, heb, upn, balk, kolom, staaf, aanzicht, aisc, en 10365, bout, schroef, moer, sluitring, pen, lager, sleutel, groef, tandwiel, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, standaardonderdelen, onderdelenlijst, stuklijst, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Het tabblad {{ui:Standaard}} van de bibliotheek heeft twee soorten items, hier gemaakt uit gepubliceerde tabellen (er wordt niets gedownload):

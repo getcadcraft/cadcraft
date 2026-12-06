@@ -2,7 +2,7 @@
 title: Uspořádání výkresu pomocí tříd
 summary: Třídy třídí objekty podruhé, napříč vrstvami (Lighting-Fixtures-Spot): zobrazte je a skryjte, dejte jim barvu, typ čáry, tloušťku, výplň a styl textu, které mohou objekty převzít „podle třídy“, a nastavte třídu, do které se zařadí nové objekty.
 keywords: třída, třídy, CLASSES, CLS, CLASS, podle třídy, ByClass, aktivní třída, použít při vytvoření, None, návrhová vrstva, měřítko vrstvy, výška, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Vrstvy říkají, *kde* objekt v kresbě je; třídy říkají, *čím* je. Stěna na vrstvě `Level 1` může být ve třídě `Walls-Exterior`, bodové světlo na vrstvě `Ceiling` ve třídě `Lighting-Fixtures-Spot`. Můžete naráz skrýt všechna světla na všech vrstvách nebo vykreslit všechny vnější stěny tlustěji, aniž byste cokoli přesouvali mezi vrstvami.

@@ -2,7 +2,7 @@
 title: 배관: 급수의 유량과 압력
 summary: PIPENET는 그려진 급수관을 수원에서부터 따라가며, 각 열린 끝에 입력한 기구 종류나 기구 단위를 더하고, 기구마다 유량, 유속, 손실 압력을 구합니다.
 keywords: 급수, 물, 기구 단위, 수요, 유량, 유속, 압력 손실, hazen-williams, PIPENET, PNET, 정수두, 온수, 냉수
-from: ece38a8e
+from: e36ed438
 ---
 
 {{cmd:PIPENET}} (`PNET`) 명령을 입력하고, 급수가 들어오는 구간의 끝을 클릭합니다.

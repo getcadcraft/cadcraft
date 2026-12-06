@@ -52,6 +52,20 @@ const CSS = `
 .bd-3d{display:block;width:100%;height:auto;aspect-ratio:640/440;border-radius:4px;background:#e9edf2;touch-action:none;cursor:grab;outline-offset:2px}
 .bd-3d:active{cursor:grabbing}
 .bd-stmt{border-left:3px solid currentColor;padding:.1rem .5rem;margin:.3rem 0}
+.bd-tree{height:16rem;overflow:auto;position:relative;border:1px solid var(--line,#7a8796);border-radius:4px;outline-offset:2px}
+.bd-tree-in{position:relative;width:100%}
+.bd-tr{position:absolute;left:0;right:0;height:1.5rem;line-height:1.5rem;display:flex;align-items:center;gap:.3rem;white-space:nowrap;overflow:hidden;cursor:pointer;padding-right:.4rem;box-sizing:border-box}
+.bd-tr:hover{background:rgba(128,128,128,.14)}
+.bd-tr.is-sel{background:rgba(37,99,235,.22)}
+.bd-tr.is-cur{outline:2px solid currentColor;outline-offset:-2px}
+.bd-tr .bd-tw{flex:none;width:.9rem;text-align:center;font-size:.8em}
+.bd-tr .bd-tl{overflow:hidden;text-overflow:ellipsis}
+.bd-tr .bd-tn{margin-left:auto;opacity:.75;font-variant-numeric:tabular-nums;font-size:.85em;flex:none}
+.bd-tr.is-head{font-weight:600}
+.bd-tr input{width:auto;flex:none}
+.bd-menu{position:fixed;z-index:3000;background:#fff;color:#111;border:1px solid #7a8796;border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.3);padding:.2rem 0;min-width:11rem}
+.bd-menu button{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:.25rem .7rem;cursor:pointer}
+.bd-menu button:hover,.bd-menu button:focus{background:rgba(37,99,235,.18);outline:none}
 .bd-tag{display:inline-block;border-radius:999px;padding:0 .4rem;font-size:.75em;border:1px solid currentColor}
 `;
 const fx = (v, dp = 2) => (Number.isFinite(v) ? Number(v).toLocaleString('en-US', { maximumFractionDigits: dp, minimumFractionDigits: 0 }) : '–');
@@ -99,12 +113,12 @@ export function mountPanel(root, host) {
   const put = (k, v) => { try { host.storage.set(k, v); } catch { /* storage is a convenience */ } };
 
   // ---------------------------------------------------------------- state
-  const S = { board: null, report: null, unrouted: null, build: null, view3: get('view3', { yaw: 0.6, pitch: 0.95, zoom: 1 }), scene3: null, scene3Key: '', stackup: null, cap: get('cap', {}), panelOpts: get('panel', {}), fields: get('fields', {}), size: get('size', { width: '', height: '', copper: 2, seed: 1 }),
+  const S = { board: null, circuit: get('circuit', null), report: null, unrouted: null, build: null, view3: get('view3', { yaw: 0.6, pitch: 0.95, zoom: 1 }), scene3: null, scene3Key: '', stackup: null, cap: get('cap', {}), panelOpts: get('panel', {}), fields: get('fields', {}), size: get('size', { width: '', height: '', copper: 2, seed: 1 }),
     imp: get('imp', { layer: '', w: 0.3, s: 0, target: 50 }), impResult: null, probe: get('probe', {}), access: null, groups: get('groups', []), eps: get('eps', 3.2), tol: get('tol', {}), lenRes: null, plib: get('plib', null), libBy: get('libby', ''), libConf: [], libNote: '', odb: null, newGroup: { name: '', nets: '', tolerance: '' }, widthResult: null, drc: null, fab: null, files: null, compare: null, panel: null, panelFiles: null, busy: '' };
   { const j = get('board', null); if (j) { const r = E.readBoard(j); if (r.board) S.board = r.board; } }
   { const j = get('stackup', null), c = j ? E.cleanStackup(j) : null; S.stackup = c && c.stackup.layers.length ? c.stackup : null; }
   const ensureStackup = () => { if (!S.stackup || E.copperLayers(S.stackup).length !== (S.board ? S.board.copper : 2)) S.stackup = E.exampleStackup(S.board ? S.board.copper : 2, S.board ? S.board.thickness : 1.6); if (!E.copperLayers(S.stackup).includes(S.imp.layer)) S.imp.layer = E.copperLayers(S.stackup)[0]; };
-  const keep = () => { put('board', S.board ? S.board.toJSON() : null); put('stackup', S.stackup); put('cap', S.cap); put('panel', S.panelOpts); put('fields', S.fields); put('size', S.size); put('imp', S.imp); put('probe', S.probe); put('groups', S.groups); put('eps', S.eps); put('tol', S.tol); put('plib', S.plib); put('libby', S.libBy); };
+  const keep = () => { put('board', S.board ? S.board.toJSON() : null); put('stackup', S.stackup); put('cap', S.cap); put('panel', S.panelOpts); put('fields', S.fields); put('size', S.size); put('imp', S.imp); put('probe', S.probe); put('groups', S.groups); put('circuit', S.circuit); put('eps', S.eps); put('tol', S.tol); put('plib', S.plib); put('libby', S.libBy); };
   const stale = () => { S.drc = S.fab = S.files = S.compare = S.panel = S.panelFiles = null; S.build = null; S.unrouted = null; };
   const today = () => new Date().toISOString().slice(0, 10);
   const base = () => (S.board ? S.board.name.replace(/[^A-Za-z0-9_.-]/g, '_') : 'board');
@@ -139,7 +153,7 @@ export function mountPanel(root, host) {
   function setNetlist(netlist, label) {
     const w = Number(S.size.width) > 0 ? Number(S.size.width) : 0, h = Number(S.size.height) > 0 ? Number(S.size.height) : 0;
     const r = E.buildBoard(netlist, { width: w, height: h, copper: [1, 2, 4, 6].includes(Number(S.size.copper)) ? Number(S.size.copper) : 2, seed: Number(S.size.seed) || 1 });
-    S.board = r.board; S.report = r.report; stale(); S.unrouted = r.report.failed.slice(); ensureStackup(); keep();
+    S.board = r.board; S.circuit = null; S.report = r.report; stale(); S.unrouted = r.report.failed.slice(); ensureStackup(); keep();
     return t('boards.built', { name: label || r.board.name, parts: r.report.placed, nets: r.report.nets, routed: r.report.routed, failed: r.report.failed.length });
   }
   let tkBoards = '1';   // boards to build, for the parts list sent to TakeoffCraft
@@ -152,7 +166,7 @@ export function mountPanel(root, host) {
       const c = E.cleanNetlist(r.netlist); if (!c.netlist || !c.netlist.parts.length) throw new Error(t('boards.file.bad'));
       const w = Number(S.size.width) > 0 ? Number(S.size.width) : 0, h = Number(S.size.height) > 0 ? Number(S.size.height) : 0, t0 = Date.now();
       const b = E.buildCircuitBoard(c.netlist, { width: w, height: h, copper: [1, 2, 4, 6].includes(Number(S.size.copper)) ? Number(S.size.copper) : 2, seed: Number(S.size.seed) || 1 });
-      S.board = b.board; S.report = { ...b.report, problems: b.report.problems }; stale(); ensureStackup(); S.drc = { problems: b.report.drc }; pushProblems(); S.unrouted = b.report.unrouted.slice();
+      S.board = b.board; S.circuit = { name: String(r.label || c.netlist.name || 'circuit') }; S.report = { ...b.report, problems: b.report.problems }; stale(); ensureStackup(); S.drc = { problems: b.report.drc }; pushProblems(); S.unrouted = b.report.unrouted.slice();
       S.build = { name: r.label || b.board.name, parts: b.report.parts, routable: b.report.routable, routed: b.report.routed, unrouted: b.report.unrouted, size: b.report.size, errors: b.report.errors, warnings: b.report.warnings, attempts: b.report.attempts.length, supply: r.supply || null, packages: r.packages || [], placeholders: r.placeholders || [], unconnected: r.unconnected || [], ms: Date.now() - t0 };
       keep(); let drawn = '';
       const draw = (host.actions || []).find((a) => a.id === 'draw'); if (draw) { try { drawn = ' ' + await draw.run(ctx()); } catch (e) { drawn = ' ' + t('boards.b3d.notdrawn', { why: String((e && e.message) || e).slice(0, 120) }); } }
@@ -160,7 +174,7 @@ export function mountPanel(root, host) {
     },
     netlistText(text, name = '') {
       const s = String(text); let r;
-      if (/^\s*\{/.test(s)) { let j = null; try { j = JSON.parse(s); } catch { j = null; } if (j && j.format === 'cc-board') { const b = E.readBoard(j); if (!b.board) throw new Error(t('boards.file.bad')); S.board = b.board; S.report = null; stale(); ensureStackup(); keep(); return t('boards.file.board', { name: b.board.name, parts: b.board.parts.length }); } r = E.cleanNetlist(j); }
+      if (/^\s*\{/.test(s)) { let j = null; try { j = JSON.parse(s); } catch { j = null; } if (j && j.format === 'cc-board') { const b = E.readBoard(j); if (!b.board) throw new Error(t('boards.file.bad')); S.board = b.board; S.circuit = null; S.report = null; stale(); ensureStackup(); keep(); return t('boards.file.board', { name: b.board.name, parts: b.board.parts.length }); } r = E.cleanNetlist(j); }
       else r = E.readNetlistText(s);
       if (!r.netlist || !r.netlist.parts.length) throw new Error(t('boards.file.bad'));
       if (name && r.netlist.name === 'board') r.netlist.name = name.replace(/\.[a-z.]+$/i, '').replace(/[^\w .-]/g, '').slice(0, 60) || 'board';
@@ -463,7 +477,194 @@ export function mountPanel(root, host) {
     body.append(el('p', { className: 'bd-note' }, t('boards.lib.note')));
   }
 
-  const RENDER = { board: renderBoard, view3d: renderView3d, stackup: renderStackup, drc: (b) => renderChecks(b, 'drc'), fab: (b) => renderChecks(b, 'fab'), files: renderFiles, panel: renderPanel, bom: renderBom, access: renderAccess, length: renderLength, library: renderLibrary };
+
+  // ---------------------------------------------------------------- the browser: sheets, parts, nets, layers, problems (MW.89)
+  // Built once, kept across render(); only the rows in view exist as elements. No polling: the drawing's selection arrives through host.view.onSelection.
+  const BR = { text: '', tree: null, view: null, folded: new Set(['problems', 'layers', 'groups']), sel: new Set(), cur: null, anchor: null, rows: [], tagged: null, ids: null, only: null, fromTree: false, off: null, dom: null, menu: null };
+  const BR_RH = 24;
+  const brLabel = (r) => r.label;
+  function brRebuild() {
+    BR.tagged = null; BR.ids = null;
+    if (!S.board) { BR.tree = null; return; }
+    const probs = [...(S.drc ? S.drc.problems : []), ...(S.fab ? S.fab.problems : [])].filter((p) => p.severity !== 'info').map((p) => ({ ...p, message: words(p) }));
+    BR.tree = E.browse.browseTree(S.board, { circuit: S.circuit || null, problems: probs, groups: (S.groups || []).map((g) => ({ name: g.name, nets: Array.isArray(g.nets) ? g.nets : String(g.nets || '').split(/[ ,]+/).filter(Boolean) })) });
+    if (host.view) { BR.tagged = E.browse.tagEnts(S.board); BR.ids = host.view.match(BR.tagged); }
+  }
+  function brRows() {
+    const tr = BR.text.trim() ? E.browse.filterTree(BR.tree, BR.text) : BR.tree, rows = [];
+    const head = (key, label, n) => { rows.push({ id: 'head:' + key, kind: 'head', key, level: 1, label, n, fold: true, open: !BR.folded.has(key) }); return !BR.folded.has(key); };
+    const partRow = (p, level) => ({ id: p.id, kind: 'part', level, label: p.ref + (p.value ? '  ' + p.value : ''), n: p.package || '', title: [p.ref, p.value, p.package, p.side].filter(Boolean).join(' · ') });
+    const byId = new Map(tr.parts.map((p) => [p.id, p]));
+    if (tr.sheets.length && head('sheets', t('boards.br.sheets'), tr.sheets.length)) for (const sh of tr.sheets) {
+      const open = !BR.folded.has(sh.id); rows.push({ id: sh.id, kind: 'sheet', level: 2, label: sh.name, n: sh.parts.length, fold: true, open });
+      if (open) for (const pid of sh.parts) if (byId.has(pid)) rows.push({ ...partRow(byId.get(pid), 3), id: pid, sheetOf: sh.id });
+    }
+    if (head('parts', t('boards.br.parts'), tr.parts.length)) for (const p of tr.parts) rows.push(partRow(p, 2));
+    if (head('nets', t('boards.br.nets'), tr.nets.length)) for (const n of tr.nets) rows.push({ id: n.id, kind: 'net', level: 2, label: n.name, n: t('boards.br.netinfo', { pads: n.pads, routed: n.routed ? n.routed.n : '–', of: n.routed ? n.routed.of : '–', len: fx(n.length, 1) }), title: n.name });
+    if (tr.groups.length && head('groups', t('boards.br.groups'), tr.groups.length)) for (const g of tr.groups) rows.push({ id: g.id, kind: 'group', level: 2, label: g.name, n: g.nets.length });
+    if (head('layers', t('boards.br.layers'), tr.layers.length)) for (const l of tr.layers) rows.push({ id: l.id, kind: 'layer', level: 2, label: l.name, n: l.count });
+    if (head('problems', t('boards.br.problems'), tr.problems.length)) for (const p of tr.problems) rows.push({ id: p.id, kind: 'problem', level: 2, label: p.message, n: '', sev: p.severity });
+    return rows;
+  }
+  const brRowEl = (r, i) => {
+    const sel = BR.sel.has(r.id), n = el('div', { className: 'bd-tr' + (r.kind === 'head' ? ' is-head' : '') + (sel ? ' is-sel' : '') + (BR.cur === r.id ? ' is-cur' : ''), role: 'treeitem', id: 'bd-tr-' + i, 'aria-level': r.level, 'aria-selected': r.kind === 'head' ? null : String(sel), 'aria-expanded': r.fold ? String(!!r.open) : null, 'data-br-id': r.id, 'data-br-kind': r.kind, title: r.title || r.label });
+    n.style.top = (i * BR_RH) + 'px'; n.style.paddingLeft = (r.level - 1) * 0.9 + 0.3 + 'rem';
+    n.append(el('span', { className: 'bd-tw', 'aria-hidden': 'true' }, r.fold ? (r.open ? '▾' : '▸') : ''));
+    if (r.kind === 'layer') { const on = host.view ? host.view.layerOn(r.label) : true; const cb = el('input', { type: 'checkbox', tabindex: '-1', 'data-br-layer': r.label, 'aria-label': t('boards.br.layer.show', { name: r.label }), checked: on }); cb.addEventListener('click', (e) => e.stopPropagation()); cb.addEventListener('change', () => { if (host.view) host.view.setLayer(r.label, cb.checked); }); n.append(cb); }
+    if (r.kind === 'problem') n.append(el('i', { className: 'bi ' + (r.sev === 'error' ? 'bi-x-octagon bd-err' : 'bi-exclamation-triangle bd-warn'), 'aria-hidden': 'true' }));
+    n.append(el('span', { className: 'bd-tl' }, brLabel(r)), r.n !== '' && r.n !== undefined ? el('span', { className: 'bd-tn' }, String(r.n)) : null);
+    return n;
+  };
+  function brPaint() {
+    const D_ = BR.dom; if (!D_) return;
+    const top = D_.tree.scrollTop, h = D_.tree.clientHeight || 384, a = Math.max(0, Math.floor(top / BR_RH) - 4), b = Math.min(BR.rows.length, Math.ceil((top + h) / BR_RH) + 4);
+    D_.inner.style.height = BR.rows.length * BR_RH + 'px';
+    const kids = []; for (let i = a; i < b; i++) kids.push(brRowEl(BR.rows[i], i));
+    D_.inner.replaceChildren(...kids);
+    const ci = BR.cur ? BR.rows.findIndex((r) => r.id === BR.cur) : -1;
+    if (ci >= 0) D_.tree.setAttribute('aria-activedescendant', 'bd-tr-' + ci); else D_.tree.removeAttribute('aria-activedescendant');
+  }
+  function brUpdate() {
+    const D_ = BR.dom; if (!D_) return;
+    D_.empty.hidden = !!S.board; D_.tools.hidden = D_.tree.hidden = !S.board; D_.note.hidden = true;
+    if (!S.board) return;
+    BR.rows = brRows();
+    const keep_ = new Set(BR.rows.map((r) => r.id)); for (const id of [...BR.sel]) if (!keep_.has(id) && !BR.tree.parts.some((p) => p.id === id) && !BR.tree.nets.some((n) => n.id === id)) BR.sel.delete(id);
+    if (BR.cur && !keep_.has(BR.cur)) BR.cur = null;
+    D_.note.hidden = !!BR.ids; if (!BR.ids) D_.note.textContent = t('boards.br.nomatch');
+    D_.clear.hidden = !BR.only; D_.dimnote.hidden = !BR.only; if (BR.only) D_.dimnote.textContent = t('boards.br.dimnote', { net: BR.only.slice(4) });
+    D_.count.textContent = t('boards.br.counts', { parts: BR.tree.counts.parts, nets: BR.tree.counts.nets, layers: BR.tree.counts.layers });
+    brPaint();
+  }
+  /** Drawn objects (CadCraft ids) that stand for these tree ids. */
+  function brDrawn(idsList) {
+    if (!BR.ids || !BR.tagged) return [];
+    const out = new Set();
+    for (const id of idsList) {
+      const [kind, ...rest] = id.split(':'), name = rest.join(':'); let list = [id];
+      if (kind === 'sheet') list = (BR.tree.sheets.find((s) => s.id === id) || { parts: [] }).parts;
+      else if (kind === 'group') list = (BR.tree.groups.find((g) => g.id === id) || { nets: [] }).nets.map(E.browse.netId);
+      else if (kind === 'problem') { const p = BR.tree.problems.find((x) => x.id === id); list = p ? [...p.parts, ...p.nets] : []; }
+      for (const x of list) for (const i of E.browse.entitiesOf(BR.tagged, x)) out.add(BR.ids[i]);
+    }
+    return [...out];
+  }
+  function brBox(idsList) {
+    let b = null;
+    for (const id of idsList) {
+      const bx = id.startsWith('problem:') ? E.browse.extentOfProblem(S.board, BR.tree, id) : id.startsWith('sheet:') ? (BR.tree.sheets.find((s) => s.id === id) || { parts: [] }).parts.reduce((a, pid) => mergeBox(a, E.browse.extentOf(S.board, pid)), null) : id.startsWith('group:') ? (BR.tree.groups.find((g) => g.id === id) || { nets: [] }).nets.reduce((a, n) => mergeBox(a, E.browse.extentOf(S.board, E.browse.netId(n))), null) : E.browse.extentOf(S.board, id);
+      b = mergeBox(b, bx);
+    }
+    return b;
+  }
+  const mergeBox = (a, b) => (!a ? b : !b ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
+  function brShow(idsList, zoom) {
+    if (!host.view || !idsList.length) return;
+    const real = idsList.filter((i) => !i.startsWith('layer:'));
+    BR.fromTree = true;
+    try {
+      if (BR.ids) host.view.select(brDrawn(real));
+      if (zoom) { let b = brBox(real); if (b) { const pad = Math.max(2, 0.15 * Math.max(b[2] - b[0], b[3] - b[1])); b = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad]; host.view.zoom(b); } }
+    } finally { BR.fromTree = false; }
+  }
+  function brPick(i, e) {
+    const r = BR.rows[i]; if (!r) return;
+    BR.cur = r.id;
+    if (r.kind === 'head') { brToggle(r, undefined); return; }
+    if (e && e.shiftKey && BR.anchor) {
+      const a = BR.rows.findIndex((x) => x.id === BR.anchor); BR.sel = new Set();
+      for (let k = Math.min(a, i); k <= Math.max(a, i); k++) if (BR.rows[k] && BR.rows[k].kind !== 'head' && BR.rows[k].kind !== 'layer') BR.sel.add(BR.rows[k].id);
+    } else if (e && (e.ctrlKey || e.metaKey)) { if (BR.sel.has(r.id)) BR.sel.delete(r.id); else BR.sel.add(r.id); BR.anchor = r.id; }
+    else { BR.sel = new Set([r.id]); BR.anchor = r.id; }
+    brPaint();
+    brShow([...BR.sel], true);
+  }
+  function brToggle(r, want) {
+    const key = r.kind === 'head' ? r.key : r.id, open = want === undefined ? BR.folded.has(key) : want;
+    if (open) BR.folded.delete(key); else BR.folded.add(key);
+    BR.rows = brRows(); brPaint();
+  }
+  function brClose() { if (BR.menu) { BR.menu.remove(); BR.menu = null; } }
+  function brMenu(i, e) {
+    const r = BR.rows[i]; if (!r || r.kind === 'head') return;
+    e.preventDefault(); brClose(); BR.cur = r.id; if (!BR.sel.has(r.id)) { BR.sel = new Set([r.id]); BR.anchor = r.id; } brPaint();
+    const items = [];
+    if (r.kind !== 'layer') items.push([t('boards.br.zoom'), () => brShow([r.id], true)]);
+    if (r.kind === 'net') items.push([t('boards.br.only'), () => brOnly(r.id)]);
+    if (BR.only) items.push([t('boards.br.clear'), () => brOnly(null)]);
+    items.push([t('boards.br.copy'), async () => { const name = r.kind === 'problem' ? r.label : r.id.slice(r.id.indexOf(':') + 1); try { await navigator.clipboard.writeText(name); say(t('boards.br.copied', { name }), 'bd-good'); } catch { say(t('boards.br.copyfail'), 'bd-warn'); } }]);
+    const m = el('div', { className: 'bd-menu', role: 'menu', 'aria-label': t('boards.br.menu') }, items.map(([label, fn], k) => el('button', { type: 'button', role: 'menuitem', 'data-br-menu': k, onclick: () => { brClose(); fn(); } }, label)));
+    m.style.left = Math.min(e.clientX, innerWidth - 190) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - 40 * items.length) + 'px';
+    document.body.append(m); BR.menu = m; m.querySelector('button').focus();
+    m.addEventListener('keydown', (k) => { const bs = [...m.querySelectorAll('button')], c = bs.indexOf(document.activeElement); if (k.key === 'ArrowDown') { bs[(c + 1) % bs.length].focus(); k.preventDefault(); } else if (k.key === 'ArrowUp') { bs[(c - 1 + bs.length) % bs.length].focus(); k.preventDefault(); } else if (k.key === 'Escape') { brClose(); BR.dom.tree.focus(); } });
+    setTimeout(() => document.addEventListener('pointerdown', (ev) => { if (BR.menu && !BR.menu.contains(ev.target)) brClose(); }, { once: true }), 0);
+  }
+  /** Show only one net: every other drawn object is coloured grey until cleared (null). */
+  function brOnly(netId) {
+    if (!host.view || !BR.ids) return;
+    BR.only = netId || null;
+    if (!netId) host.view.dim(null);
+    else { const keepIx = new Set(E.browse.entitiesOf(BR.tagged, netId)); host.view.dim(BR.ids.filter((_, k) => !keepIx.has(k) && BR.tagged[k].layer !== 'PCB-OUTLINE')); }
+    brUpdate();
+    if (netId) say(t('boards.br.dimnote', { net: netId.slice(4) }), 'bd-note');
+  }
+  function brKey(e) {
+    const i = BR.cur ? BR.rows.findIndex((r) => r.id === BR.cur) : -1, last = BR.rows.length - 1;
+    const go = (k) => { k = Math.max(0, Math.min(last, k)); BR.cur = BR.rows[k].id; if (!e.shiftKey || !BR.anchor) BR.anchor = BR.cur; brScrollTo(k); brPaint(); };
+    if (!BR.rows.length) return;
+    if (e.key === 'ArrowDown') { go(i + 1); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { go(i < 0 ? 0 : i - 1); e.preventDefault(); }
+    else if (e.key === 'Home') { go(0); e.preventDefault(); }
+    else if (e.key === 'End') { go(last); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { const r = BR.rows[i]; if (r && r.fold && !r.open) brToggle(r, true); else if (r && r.fold) go(i + 1); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft') { const r = BR.rows[i]; if (r && r.fold && r.open) brToggle(r, false); else if (r) { for (let k = i - 1; k >= 0; k--) if (BR.rows[k].level < r.level) { go(k); break; } } e.preventDefault(); }
+    else if (e.key === 'Enter' || e.key === ' ') { const r = BR.rows[i]; if (!r) return; e.preventDefault(); if (r.kind === 'head') brToggle(r); else if (e.key === ' ' && r.kind === 'layer') { const cb = BR.dom.inner.querySelector('[data-br-id="' + CSS.escape(r.id) + '"] input'); if (cb) cb.click(); } else { BR.sel = e.key === 'Enter' && !(e.ctrlKey || e.metaKey) ? new Set([r.id]) : (BR.sel.has(r.id) ? (BR.sel.delete(r.id), BR.sel) : BR.sel.add(r.id)); BR.anchor = r.id; brPaint(); if (r.kind !== 'layer') brShow([...BR.sel], e.key === 'Enter'); } }
+    else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { const n = BR.dom.inner.querySelector('[data-br-id="' + CSS.escape(BR.cur || '') + '"]'); const rc = (n || BR.dom.tree).getBoundingClientRect(); brMenu(i, { preventDefault() {}, clientX: rc.left + 30, clientY: rc.bottom }); e.preventDefault(); }
+    else if (e.key === 'Escape') { if (BR.only) brOnly(null); }
+  }
+  function brScrollTo(k) { const T = BR.dom.tree, y = k * BR_RH; if (y < T.scrollTop) T.scrollTop = y; else if (y + BR_RH > T.scrollTop + T.clientHeight) T.scrollTop = y + BR_RH - T.clientHeight; }
+  /** The drawing's selection changed (host.view.onSelection): mark the matching lines and scroll the first into view. */
+  function brFromDrawing(ids) {
+    if (BR.fromTree || !BR.dom || !BR.tagged || !S.board) return;
+    if (!BR.ids) { BR.ids = host.view.match(BR.tagged); if (!BR.ids) return; }
+    const at = new Map(BR.ids.map((d, i) => [d, i])), marked = [];
+    for (const d of ids) { const i = at.get(d); if (i === undefined) continue; const id = E.browse.idOfEntity(BR.tagged, i); if (id && !marked.includes(id)) marked.push(id); }
+    BR.sel = new Set(marked);
+    if (!marked.length) { brPaint(); return; }
+    if (BR.text) { BR.text = ''; BR.dom.search.value = ''; }
+    const first = marked[0], sect = first.startsWith('net:') ? 'nets' : 'parts'; BR.folded.delete(sect);
+    BR.rows = brRows();
+    const k = BR.rows.findIndex((r) => r.id === first);
+    if (k >= 0) { BR.cur = first; BR.anchor = first; brScrollTo(k); }
+    brPaint();
+  }
+  function brMount(body) {
+    if (!BR.dom) {
+      const search = el('input', { type: 'search', 'data-boards': 'br-search', 'aria-label': t('boards.br.search'), placeholder: t('boards.br.search.ph'), autocomplete: 'off' });
+      search.addEventListener('input', () => { BR.text = search.value; BR.rows = BR.tree ? brRows() : []; BR.dom.tree.scrollTop = 0; brUpdateCounts(); brPaint(); });
+      const clear = el('button', { type: 'button', className: 'bd-btn', 'data-boards-act': 'br-clear', onclick: () => brOnly(null) }, t('boards.br.clear'));
+      const tree = el('div', { className: 'bd-tree', role: 'tree', tabindex: '0', 'aria-label': t('boards.br.tree'), 'aria-multiselectable': 'true', 'data-boards-tree': '' });
+      const inner = el('div', { className: 'bd-tree-in' }); tree.append(inner);
+      tree.addEventListener('scroll', () => { BR.scroll = tree.scrollTop; brPaint(); });
+      tree.addEventListener('keydown', brKey);
+      tree.addEventListener('click', (e) => { const n = e.target.closest('[data-br-id]'); if (!n) return; const i = BR.rows.findIndex((r) => r.id === n.getAttribute('data-br-id')); if (e.target.classList.contains('bd-tw') && BR.rows[i].fold) { BR.cur = BR.rows[i].id; brToggle(BR.rows[i]); return; } brPick(i, e); tree.focus({ preventScroll: true }); });
+      tree.addEventListener('dblclick', (e) => { const n = e.target.closest('[data-br-id]'); if (!n) return; const r = BR.rows.find((x) => x.id === n.getAttribute('data-br-id')); if (r && r.fold && r.kind !== 'head') brToggle(r); });
+      tree.addEventListener('contextmenu', (e) => { const n = e.target.closest('[data-br-id]'); if (!n) return; brMenu(BR.rows.findIndex((r) => r.id === n.getAttribute('data-br-id')), e); });
+      BR.dom = { search, clear, tree, inner, empty: el('p', { className: 'bd-note' }, t('boards.br.none')), note: el('p', { className: 'bd-note bd-warn', role: 'status', 'data-boards-out': 'br-nomatch' }), dimnote: el('p', { className: 'bd-note', 'data-boards-out': 'br-dim' }), count: el('p', { className: 'bd-note', 'data-boards-out': 'br-count' }), tools: el('div', { className: 'bd-row' }) };
+      BR.dom.tools.append(search, clear);
+      if (host.view) BR.off = host.view.onSelection(brFromDrawing);
+    }
+    body.append(BR.dom.empty, BR.dom.tools, BR.dom.count, BR.dom.note, BR.dom.dimnote, BR.dom.tree, el('p', { className: 'bd-note' }, t('boards.br.keys')));
+    brRebuild(); BR.dom.tree.scrollTop = BR.scroll || 0; brUpdate();
+  }
+  function brUpdateCounts() {
+    if (!BR.tree) return;
+    const tr = BR.text.trim() ? E.browse.filterTree(BR.tree, BR.text) : BR.tree;
+    BR.dom.count.textContent = t('boards.br.counts', { parts: tr.counts.parts, nets: tr.counts.nets, layers: tr.counts.layers });
+  }
+  const renderBrowser = (body) => brMount(body);
+
+  const RENDER = { board: renderBoard, browser: renderBrowser, view3d: renderView3d, stackup: renderStackup, drc: (b) => renderChecks(b, 'drc'), fab: (b) => renderChecks(b, 'fab'), files: renderFiles, panel: renderPanel, bom: renderBom, access: renderAccess, length: renderLength, library: renderLibrary };
   const wrap = el('div', { className: 'bd-panel' }, el('p', { className: 'bd-note' }, t('boards.notice')), status, Object.keys(RENDER).map((id) => section(id, id === 'board')));
   root.append(wrap);
   function render() { const keepFocus = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-boards'); for (const [id, body] of sections) { body.replaceChildren(); try { RENDER[id](body); } catch (e) { body.append(el('p', { className: 'bd-err' }, t('boards.failed', { why: String(e.message || e).slice(0, 160) }))); } } if (keepFocus) { const f = root.querySelector('[data-boards="' + keepFocus + '"]'); if (f) f.focus(); } }
@@ -473,7 +674,7 @@ export function mountPanel(root, host) {
   const api = {
     board: () => S.board, boardJson: () => (S.board ? S.board.toJSON() : null), state: () => S,
     /** Load a cc-board object (from the Board to enclosure add-on, a file or a test). */
-    setBoard(json, label) { const r = E.readBoard(json); if (!r.board) return false; S.board = r.board; S.report = null; stale(); ensureStackup(); keep(); say(t('boards.file.board', { name: label || r.board.name, parts: r.board.parts.length }), 'bd-good'); render(); return true; },
+    setBoard(json, label) { const r = E.readBoard(json); if (!r.board) return false; S.board = r.board; S.circuit = null; S.report = null; stale(); ensureStackup(); keep(); say(t('boards.file.board', { name: label || r.board.name, parts: r.board.parts.length }), 'bd-good'); render(); return true; },
     /** Run a job by name (the buttons do the same): example, drc, fab, files, panel, impedance, width … → the status text. */
     async run(what, ...args) { const msg = await J[what](...args); say(msg, 'bd-good'); render(); return msg; },
     set(patch) { for (const [k, v] of Object.entries(patch)) { if (k in S.imp) S.imp[k] = v; else if (k in S.size) S.size[k] = v; } keep(); render(); },
@@ -483,7 +684,9 @@ export function mountPanel(root, host) {
     refresh: render,
     /** The 3D view's canvas and scene (tests, a lab pass): { canvas, scene } or null while the section is closed or there is no board. */
     view3d() { const c = root.querySelector('[data-boards-3d]'); return c ? { canvas: c, scene: S.scene3, view: S.view3 } : null; },
-    unmount() { document.getElementById('bd-panel-css')?.remove(); wrap.remove(); },
+    /** The browser's state and calls (tests, a lab pass). */
+    browser: { rows: () => BR.rows.slice(), selected: () => [...BR.sel], tree: () => BR.tree, only: () => BR.only, matched: () => !!BR.ids },
+    unmount() { try { if (BR.only && host.view) host.view.dim(null); } catch { /* the drawing is gone */ } try { BR.off && BR.off(); } catch { /* gone */ } brClose(); document.getElementById('bd-panel-css')?.remove(); wrap.remove(); },
   };
   return api;
 }

@@ -383,6 +383,9 @@ export function clipExtents(clip) {
 /** The point the copy hangs from while it follows the cursor. */
 export function basePoint(clip, mode = 'lower-left') {
   if (clip.base) return { x: clip.base.x, y: clip.base.y };
+  // FX.765: one TEXT or MTEXT hangs on the pointer by its insertion point (its extents reach below it with more lines)
+  const only = clip.entities.length === 1 ? clip.entities[0] : null;
+  if (only && only.type === 'text' && Number.isFinite(only.x) && Number.isFinite(only.y)) return { x: only.x, y: only.y };
   const b = clipExtents(clip);
   if (!b) return { x: 0, y: 0 };
   return mode === 'center' ? { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 } : { x: b.minX, y: b.minY };

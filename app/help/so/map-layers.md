@@ -2,7 +2,7 @@
 title: Lakabyada khariidadda ee hoosta naqshadda
 summary: Muuji khariidadda waddooyinka, sawirada hawada ama sawir leh world file hoosta model space, oo lagu meeleeyay nidaamka isku-xirka naqshadda.
 keywords: khariidad, lakabyada khariidadda, maplayers, ml, geomap, basemap, sawirka hawada, satellite, tiles, xyz, wms, wmts, adeegga khariidadda, world file, nidaamka isku-xirka, epsg, state plane, utm, georeference, qorshaha goobta, booska, booska juqraafiga, xogta juqraafiga, la kaydiyay, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Waxa aad samayn doontid

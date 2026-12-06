@@ -2,7 +2,7 @@
 title: Traçar linhas como construído sobre uma nuvem de pontos
 summary: Anexe um escaneamento a laser (LAS, LAZ, E57, PLY, PCD, PTX, PTS ou XYZ) sob o desenho, faça um corte em planta através dele e desenhe paredes, portas e pilares com snap de objeto sobre os seus pontos.
 keywords: nuvem de pontos, pointcloudattach, pcattach, pointcloud, pc, escaneamento a laser, escaneamento, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, como construído, as-built, levantamento, fatia, corte em planta, nó, snap, traçar, condições existentes
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## O que você vai criar

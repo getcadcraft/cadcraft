@@ -2,7 +2,7 @@
 title: 문서: 체크아웃, 개정 및 릴리스
 summary: 프로젝트 폴더의 도면을 관리합니다. 파일을 체크아웃해 다른 사람이 바꾸지 못하게 하고, 새 개정으로 체크인하고, 검토를 요청하고, 승인자 이름으로 릴리스합니다. 기록, 사용 관계, 부품표, 개정을 표시하는 표제란을 확인할 수 있습니다.
 keywords: 프로젝트 설정, 승인자, 관리자, 개정 문자, ASME, 읽기 전용, 개정 비교, 사본 열기, partcraft, bimcraft, documents, DOCUMENTS, DOCS, vault, 문서 관리, pdm, 체크아웃, 체크인, checkout, checkin, 잠금, revision, rev, 개정 문자, release, 릴리스, 승인, approval, 검토, 폐기, 사용 위치, bom, 부품표, 표제란, 개정 블록, 프로젝트 폴더
-from: ee938722
+from: 28c2471f
 ---
 
 ## 만들 결과

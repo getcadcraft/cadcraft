@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * main.js — the MEP drafting add-on for CadCraft (0.9.1, suggestion 1493): 2D building-services drafting the way symbol tools
+ * main.js — the MEP drafting add-on for CadCraft (0.9.3 adds the draw-time options window, round and register terminals, wall-hung boiler, manifold, TRV and lockshield, MEPSCHEM; first built 0.9.1, suggestion 1493): 2D building-services drafting the way symbol tools
  * do it. Pipe and duct runs on service layers (single line, double line, flexible), symbols that cut into the run and heal it
  * again, equipment with connection points, tags, a legend and a count schedule.
  *
@@ -10,10 +10,12 @@
  * shows, plots, edits and saves as it is; a DXF or DWG carries plain geometry and blocks on the right layers.
  *
  * Commands: MEPSERVICE · MEPPIPE · MEPDUCT · MEPSYM · MEPEQUIP · MEPTAG · MEPSIZETAG · MEPFLOW · MEPLEGEND · MEPSCHED ·
- * MEPSELECT · MEPSCALE.  Export (EXPORT): the count schedule as CSV.
+ * MEPSELECT · MEPSCALE · MEPSCHEM (a flow diagram from the connections).  Export (EXPORT): the count schedule as CSV.
  * The engine is lib/mep2d (shared, DOM-free, tested in Node: tools/mep2d/test-mep2d.mjs); this file is the CadCraft adapter.
  */
 import * as M from './lib/mep2d/index.js';
+import { optionsPanel } from './options.js';
+import { sizeSection } from './lib/mep/sizing.js';   // FX.816: the HVAC engine's equal-friction sizing (tools/mep/sync.mjs copies it here)
 
 export const DEFAULTS = {
   toolbar: false, svc: 'HF', ductSvc: 'SA', lines: 'single', ductKind: 'rect', elbow: 'radius',
@@ -21,12 +23,14 @@ export const DEFAULTS = {
   scale: { mm: 50, in: 48 },      // the drawing scale 1:n that symbols and text are sized for
   symMm: 6, textMm: 2.5,          // a symbol's length and the text height on paper, in millimetres
   sym: 'ball', eq: 'radiator', eqSize: {}, tagScheme: 'kind', services: [],
+  pipeZ: 300, ductZ: 2700,        // run heights above the floor in mm, kept in each run's record for the 3D reader (0.9.3)
+  eqZ: {},                        // the mounting height typed per equipment key, mm (else equipMount)
 };
 export const EQUIP_LAYER = 'M-EQPM';
 export const ANNO_LAYER = 'M-ANNO';
 export const LEGEND_BLOCK = 'MEP_LEGEND';
 export const SCHEDULE_BLOCK = 'MEP_SCHEDULE';
-const AIR_TERMINALS = new Set(['diffuser', 'linear', 'grille']);
+const AIR_TERMINALS = new Set(['diffuser', 'linear', 'grille', 'diffuser_round', 'register']);
 const UNIT_M = { '': 0.001, inches: 0.0254, feet: 0.3048, millimeters: 0.001, centimeters: 0.01, meters: 1, yards: 0.9144 };
 /** 'in' for a drawing in inches or feet, else 'mm'. */
 export const sizeUnitOf = (doc) => (['inches', 'feet', 'yards'].includes(String(doc?.meta?.units || '')) ? 'in' : 'mm');
@@ -39,6 +43,7 @@ export function activate(api) {
   const settings = { ...structuredClone(DEFAULTS), ...stored };
   for (const k of ['pipeSize', 'ductSize', 'roundSize', 'scale']) settings[k] = { ...DEFAULTS[k], ...(stored[k] || {}) };
   settings.eqSize = { ...(stored.eqSize || {}) };
+  settings.eqZ = { ...(stored.eqZ || {}) };
   settings.services = Array.isArray(stored.services) ? stored.services : [];
   const save = () => api.storage.set('settings', settings);
   const opt = (k, l) => api.commands.option(k, l);
@@ -81,7 +86,7 @@ export function activate(api) {
     for (const e of pieces(doc)) {
       if (e.type !== 'insert' || e.mep.role !== 'equip' || !M.EQUIPMENT[e.mep.eq] || !e.mep.p) continue;
       const built = M.buildEquipment(e.mep.eq, e.mep.p, k);
-      for (const p of built.ports) if (p.use === use) out.push({ ...M.throughInsert(e, p), eq: e });
+      for (const p of built.ports) if (p.use === use) out.push({ ...M.throughInsert(e, p), name: p.name, eq: e });
     }
     return out;
   }
@@ -149,6 +154,20 @@ export function activate(api) {
     c.print(t('done.scale', { n: v, sym: fmt(y.S), text: fmt(y.H) }));
   }, { noRepeat: true, keepSelection: true });
   const fmt = (v) => String(Math.round(v * 1000) / 1000);
+  /** FX.816: a duct size prompt takes a size ("400", "400x250") or an airflow ("400 l/s", "0.4 m3/s", "800 cfm"). The friction rate is the HVAC add-on's starting rate (0.8 Pa/m, 0.1 in. w.g./100 ft). */
+  const FRICTION = { mm: 0.8, in: 0.1 };
+  const ductInput = (text, kind, u) => M.resolveDuctInput(text, { kind, unit: u, cur: kind === 'rect' ? settings.ductSize[u] : settings.roundSize[u], rate: FRICTION[u], sizeSection });
+  /** The plain sentence saying which way the typed text was taken. */
+  const tookText = (r, u) => (r.took === 'airflow'
+    ? t('done.duct.airflow', { said: r.said, label: r.label, unit: u, rate: fmt(FRICTION[u]), ru: t(u === 'mm' ? 'unit.rate.mm' : 'unit.rate.in'), v: fmt(r.v), vu: u === 'mm' ? 'm/s' : 'fpm' })
+    : r.kept ? t('done.duct.width', { label: r.label, unit: u, h: r.kept }) : t('done.duct.size', { label: r.label, unit: u }));
+  /** FX.816: a blank file has no units. On the first pipe or duct, set millimetres and say so (undo takes it back). */
+  function ensureUnits(c) {
+    const doc = c.doc;
+    if (String(doc.meta && doc.meta.units || '') !== '' || typeof doc.setMeta !== 'function') return;
+    try { doc.change('UNITS', () => doc.setMeta({ units: 'millimeters' })); } catch { return; }
+    c.print(t('units.set'));
+  }
 
   // ---------------------------------------------------------------------------------------------- MEPPIPE, MEPDUCT
   /** What the current settings make of a run: { def (without points), label } or null with a message printed. */
@@ -157,22 +176,33 @@ export function activate(api) {
     const sz = M.parsePipeSize(settings.pipeSize[z.u], z.u === 'mm') || M.parsePipeSize(DEFAULTS.pipeSize[z.u], z.u === 'mm');
     const svc = svcOf(settings.svc) || services()[0];
     const w = (sz.od * z.k) / 2;
-    return { z, svc, sz, def: { k: 'pipe', mode: settings.lines === 'double' ? 'double' : 'single', svc: svc.tag, size: sz.label, w, elbow: 'radius', R: 3 * w }, label: sz.label + ' ' + svc.tag };
+    return { z, svc, sz, def: { k: 'pipe', mode: settings.lines === 'double' ? 'double' : 'single', svc: svc.tag, size: sz.label, w, elbow: 'radius', R: 3 * w, z: Number(settings.pipeZ) }, label: sz.label + ' ' + svc.tag };
   }
   function ductSetup(doc) {
     const z = sizes(doc), kind = ['rect', 'round', 'flex'].includes(settings.ductKind) ? settings.ductKind : 'rect';
     const svc = svcOf(settings.ductSvc) || services().find((s) => s.use === 'duct');
     const sz = kind === 'rect' ? (M.parseDuctSize(settings.ductSize[z.u]) || M.parseDuctSize(DEFAULTS.ductSize[z.u])) : (M.parseDuctSize('Ø' + settings.roundSize[z.u]) || M.parseDuctSize('Ø' + DEFAULTS.roundSize[z.u]));
     const width = (sz.shape === 'rect' ? sz.w : sz.d) * z.toMm * z.k;
-    return { z, svc, sz, kind, def: { k: 'duct', mode: kind === 'flex' ? 'flex' : 'double', svc: svc.tag, size: sz.label, w: width / 2, elbow: settings.elbow === 'mitre' ? 'mitre' : 'radius', R: width }, label: sz.label + ' ' + svc.tag + (kind === 'flex' ? ' ' + t('duct.flex') : '') };
+    return { z, svc, sz, kind, def: { k: 'duct', kind, z: Number(settings.ductZ), mode: kind === 'flex' ? 'flex' : 'double', svc: svc.tag, size: sz.label, w: width / 2, elbow: settings.elbow === 'mitre' ? 'mitre' : 'radius', R: width }, label: sz.label + ' ' + svc.tag + (kind === 'flex' ? ' ' + t('duct.flex') : '') };
   }
+
+  /** An equipment record's uid (made when a run first connects to an older item that has none). */
+  const uids = new WeakMap();
+  const uidOf = (e) => { if (e.mep.uid) return e.mep.uid; if (!uids.has(e)) uids.set(e, 'e' + M.newRunId().slice(1)); return uids.get(e); };
+  const giveUid = (doc, e) => { if (e.mep.uid) return; const cur = doc.get(e.id); if (cur) doc.update(e.id, api.data.set(cur, { ...dataOf(cur), uid: uidOf(e) })); };
+  const opts = optionsPanel(api, { t, settings, save, services, svcName, ductInput, tookText });
+  api.onDeactivate(() => opts.dispose());
 
   async function drawRun(c, what) {
     const doc = c.doc;
+    ensureUnits(c);
     let set = what === 'pipe' ? pipeSetup(doc) : ductSetup(doc);
     const pts = [];
+    // the draw-time options window: a change writes the settings and re-reads them here, for the next segment, like a typed option
+    opts.open(what, set.z.u, () => { set = what === 'pipe' ? pipeSetup(doc) : ductSetup(doc); });
     let startHit = null, endHit = null, startPort = null, endPort = null;
     c.preview((cur) => (pts.length && cur ? M.buildRun({ ...set.def, id: 'preview', pts: [...pts, [cur.x, cur.y]] }) : []));
+    try {
     for (;;) {
       const first = !pts.length;
       const options = first
@@ -195,13 +225,13 @@ export function activate(api) {
           if (!M.parsePipeSize(s, u === 'mm')) { c.print(t('err.pipe.size')); continue; }
           settings.pipeSize[u] = s;
         } else if (set.kind === 'rect') {
-          const s = await typed(c, t('ask.duct.size', { unit: u }), settings.ductSize[u]);
-          if (M.parseDuctSize(s)?.shape !== 'rect') { c.print(t('err.duct.size')); continue; }
-          settings.ductSize[u] = s;
+          const r = ductInput(await typed(c, t('ask.duct.size', { unit: u }), settings.ductSize[u]), 'rect', u);
+          if (r.error) { c.print(t(r.error === 'sized' ? 'err.duct.sized' : 'err.duct.size')); continue; }
+          settings.ductSize[u] = r.size; c.print(tookText(r, u));
         } else {
-          const s = (await typed(c, t('ask.duct.dia', { unit: u }), settings.roundSize[u])).replace(/^(ø|Ø|d)\s*/i, '');
-          if (!(Number(s) > 0)) { c.print(t('err.duct.size')); continue; }
-          settings.roundSize[u] = s;
+          const r = ductInput(await typed(c, t('ask.duct.dia', { unit: u }), settings.roundSize[u]), 'round', u);
+          if (r.error) { c.print(t(r.error === 'sized' ? 'err.duct.sized' : 'err.duct.size')); continue; }
+          settings.roundSize[u] = r.size; c.print(tookText(r, u));
         }
         save();
       } else if (r.option === 'L') {
@@ -214,7 +244,7 @@ export function activate(api) {
         const s = await typed(c, t('ask.duct.elbow'), settings.elbow === 'mitre' ? 'M' : 'R');
         settings.elbow = /^m/i.test(s) ? 'mitre' : 'radius'; save();
       } else if (r.option === 'U') { pts.pop(); endHit = null; endPort = null; continue; }
-      if (r.option) { set = what === 'pipe' ? pipeSetup(doc) : ductSetup(doc); continue; }
+      if (r.option) { set = what === 'pipe' ? pipeSetup(doc) : ductSetup(doc); opts.refresh(); continue; }
       let p = { x: r.x, y: r.y };
       // onto an equipment connection point, else onto a run that is already there (a branch)
       const tol = Math.max(set.z.S * 0.4, set.def.w);
@@ -228,6 +258,7 @@ export function activate(api) {
       if (first) { startHit = hit; startPort = port; } else { endHit = hit; endPort = port; }
       if (!first && (hit || port)) break;   // it ended on something: the run is done
     }
+    } finally { opts.close(); }
     c.preview(null);
     if (pts.length < 2) return;
     const id = M.newRunId(), def = { ...set.def, id };
@@ -243,11 +274,23 @@ export function activate(api) {
       }
       def.capS = !startHit && !startPort; def.capE = !endHit && !endPort;
     }
+    if (def.mode === 'flex') {
+      // a flexible duct stops at the edge of the main it starts or ends on, on the side it comes from
+      for (const [hit, i, j] of [[startHit, 0, 1], [endHit, pts.length - 1, pts.length - 2]]) {
+        if (!hit || !(hit.w > 0)) continue;
+        const n = { x: -hit.dir.y, y: hit.dir.x }, side = Math.sign((pts[j][0] - hit.c.x) * n.x + (pts[j][1] - hit.c.y) * n.y) || 1;
+        pts[i] = [hit.c.x + n.x * side * hit.w, hit.c.y + n.y * side * hit.w];
+      }
+    }
+    // what each end was snapped to (equipment port by the equipment's uid, or another run): the schematic reads this, never the geometry
+    const endOf = (port, hit) => (port ? { eq: uidOf(port.eq), port: port.name } : hit ? { run: hit.r } : null);
+    def.ends = [endOf(startPort, startHit), endOf(endPort, endHit)];
     def.pts = pts;
     const ents = M.buildRun(def);
     if (!ents.length) { c.print(t('err.run')); return; }
     const made = [];
     doc.change(what === 'pipe' ? 'MEPPIPE' : 'MEPDUCT', () => {
+      for (const pt of [startPort, endPort]) if (pt) giveUid(doc, pt.eq);
       ensureService(doc, set.svc);
       for (const res of extra) apply(doc, res);
       for (const e of ents) made.push(doc.add(toDoc(def.mode === 'flex' ? { ...e, lt: 'Continuous' } : { ...e, lts: set.z.lts }, set.svc.layer)));
@@ -390,7 +433,7 @@ export function activate(api) {
     for (;;) {
       const p = sizeOf();
       c.preview((cur) => (cur ? M.placeEnts(M.buildEquipment(key, p, z.k).ents, cur, ang, 1) : []));
-      const r = await c.point(t('ask.eq.place', { eq: eqName(key), size: M.equipSizeLabel(key, p) }), { none: true, options: [opt('K', t('opt.kind')), opt('Z', t('opt.size')), opt('A', t('opt.angle'))] });
+      const r = await c.point(t('ask.eq.place', { eq: eqName(key), size: M.equipSizeLabel(key, p) }), { none: true, options: [opt('K', t('opt.kind')), opt('Z', t('opt.size')), opt('H', t('opt.mount')), opt('A', t('opt.angle'))] });
       c.preview(null);
       if (!r) break;
       if (r.option === 'K') { await ask(); continue; }
@@ -398,6 +441,12 @@ export function activate(api) {
         const s = await typed(c, t('ask.eq.size', { params: M.EQUIPMENT[key].params.filter((x) => x[0]).map((x) => t('param.' + x[0])).join(' x ') }), M.equipSizeLabel(key, p));
         if (!M.parseEquipSize(key, s)) { c.print(t('err.eq.size')); continue; }
         settings.eqSize[key] = s; save();
+        continue;
+      }
+      if (r.option === 'H') {
+        const s = await typed(c, t('ask.eq.mount'), String(settings.eqZ[key] ?? M.equipMount(key)));
+        if (!(Number(s) >= 0 && Number(s) < 100000)) { c.print(t('err.eq.mount')); continue; }
+        settings.eqZ[key] = Number(s); save();
         continue;
       }
       if (r.option === 'A') { const a = await c.angle(t('ask.angle'), { default: ang }); if (Number.isFinite(Number(a))) ang = Number(a); continue; }
@@ -411,7 +460,7 @@ export function activate(api) {
         if (air && svc) ensureService(doc, svc); else ensureLayer(doc, EQUIP_LAYER, 7);
         const ins = { type: 'insert', block: name, x: r.x, y: r.y, sx: 1, sy: 1, rot: ang, layer, attrs: { TAG: tag, TYPE: eqName(key), SIZE: size, SERVICE: svc?.tag || '' } };
         ins.attloc = tagLoc(ins, built.box.maxY, z.H);
-        doc.add(api.data.set(ins, { role: 'equip', eq: key, p, svc: svc?.tag || '', size }));
+        doc.add(api.data.set(ins, { role: 'equip', eq: key, p, params: M.equipParams(key, p), uid: 'e' + M.newRunId().slice(1), z: Number(settings.eqZ[key] ?? M.equipMount(key)), svc: svc?.tag || '', size }));
       });
       n++;
       c.print(t('done.eq', { eq: eqName(key), tag, size }));
@@ -542,9 +591,64 @@ export function activate(api) {
   }, { noRepeat: true });
   api.files.exporter({ id: 'mep-schedule', label: t('export.csv'), extension: 'csv', mime: 'text/csv', write: (doc) => { const { rows, head } = scheduleData(doc); if (!rows.length) throw new Error(t('err.nothing')); return '﻿' + M.scheduleCsv(rows, head); } });
 
+  // ---------------------------------------------------------------------------------------------- MEPSCHEM: a flow diagram from the connections
+  const SCHEM_LAYER = 'M-SCHEM';
+  /** The box a list of drawing entities fills (inserts by their point, lines and polylines by their points). */
+  function boxOf(ents) {
+    const b = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+    const put = (x, y) => { if (Number.isFinite(x) && Number.isFinite(y)) { b.minX = Math.min(b.minX, x); b.maxX = Math.max(b.maxX, x); b.minY = Math.min(b.minY, y); b.maxY = Math.max(b.maxY, y); } };
+    for (const e of ents) {
+      if (Array.isArray(e.pts)) for (const q of e.pts) put(q.x, q.y);
+      if (e.x1 !== undefined) { put(e.x1, e.y1); put(e.x2, e.y2); }
+      if (e.cx !== undefined) { put(e.cx - e.r, e.cy - e.r); put(e.cx + e.r, e.cy + e.r); }
+      if (e.x !== undefined && e.y !== undefined) put(e.x, e.y);
+    }
+    return Number.isFinite(b.minX) ? b : null;
+  }
+  /** The model the engine's schematic reads, from the selected pieces: equipment, runs (by their records), the symbols cut into them. */
+  function schematicModel(doc, ids) {
+    const sel = new Set(ids), all = pieces(doc);
+    const chosen = all.filter((e) => sel.has(e.id));
+    const items = [], runs = new Map(), runIds = new Set();
+    for (const e of chosen) {
+      const d = e.mep;
+      if (e.type === 'insert' && d.role === 'equip' && M.EQUIPMENT[d.eq]) items.push({ uid: d.uid || 'id:' + e.id, key: d.eq, tag: e.attrs?.TAG || '', label: eqName(d.eq), p: d.p || M.parseEquipSize(d.eq, ''), id: e.id });
+      else if (d.r && ['cl', 'edge', 'elbow', 'joint', 'end'].includes(d.role)) { runIds.add(d.r); if (!runs.has(d.r) || (!runs.get(d.r).ends && d.ends)) runs.set(d.r, { r: d.r, k: d.k, svc: d.svc, size: d.size, ends: d.ends || [null, null] }); }
+    }
+    const inline = all.filter((e) => e.mep.role === 'sym' && runIds.has(e.mep.r) && M.SYMBOLS[e.mep.sym]).map((e) => ({ r: e.mep.r, sym: e.mep.sym }));
+    return { items, runs: [...runs.values()], inline, chosen };
+  }
+  cmd('MEPSCHEM', ['MSM'], async (c) => {
+    const doc = c.doc, z = sizes(doc);
+    let ids = api.selection();
+    if (!ids.length) { ids = pieces(doc).map((e) => e.id); c.print(t('schem.all')); }
+    const model = schematicModel(doc, ids);
+    if (!model.items.length) { c.print(t('err.schem.none')); return; }
+    const base = boxOf(model.chosen) || { minX: 0, maxX: 0, minY: 0, maxY: 0 };
+    // beside the selection, or on a point the person picks (any place of the drawing: a clear area, another sheet's space)
+    const at = await c.point(t('ask.schem.place'), { none: true });
+    if (at && at.option) return;
+    const origin = at ? { x: at.x, y: at.y } : { x: base.maxX + 8 * z.H, y: base.maxY };
+    const { ents, report } = M.buildSchematic(model, { H: z.H, origin });
+    if (!ents.length) { c.print(t('err.schem.none')); return; }
+    const un = report.unconnected, names = [...un.items.map((i) => i.tag), ...un.runs.map((r) => (r.size ? r.size + ' ' : '') + r.svc + ' (' + t('schem.reason.' + r.reason) + ')')];
+    doc.change('MEPSCHEM', () => {
+      ensureLayer(doc, SCHEM_LAYER, 7);
+      for (const e of ents) {
+        const { sch, svc, r, ...plain } = e;
+        const s = svc ? svcOf(svc) : null;
+        if (s) ensureService(doc, s);
+        doc.add({ ...plain, layer: s ? s.layer : SCHEM_LAYER, ...(sch === 'run' && s ? { lts: z.lts } : {}) });
+      }
+      if (names.length && report.box) doc.add({ type: 'text', x: report.box.minX, y: report.box.minY - 2 * z.H, h: z.H * 0.8, rot: 0, s: t('schem.note', { list: names.join(', ') }), ha: 'left', va: 'middle', layer: SCHEM_LAYER });
+    });
+    c.print(t('done.schem', { n: report.nodes, runs: report.runs }));
+    if (names.length) c.print(t('schem.unconnected', { list: names.join(', ') }));
+  }, { noRepeat: true, keepSelection: true });
+
   // ---------------------------------------------------------------------------------------------- toolbar, panel, settings
   const ACTIONS = [['MEPPIPE', 'ui.pipe', 'bi-bezier2'], ['MEPDUCT', 'ui.duct', 'bi-distribute-vertical'], ['MEPSYM', 'ui.sym', 'bi-hourglass'], ['MEPEQUIP', 'ui.equip', 'bi-box'],
-    ['MEPSERVICE', 'ui.service'], ['MEPTAG', 'ui.tag'], ['MEPSIZETAG', 'ui.sizetag'], ['MEPFLOW', 'ui.flow'], ['MEPLEGEND', 'ui.legend'], ['MEPSCHED', 'ui.sched'], ['MEPSELECT', 'ui.select'], ['MEPSCALE', 'ui.scale']];
+    ['MEPSERVICE', 'ui.service'], ['MEPTAG', 'ui.tag'], ['MEPSIZETAG', 'ui.sizetag'], ['MEPFLOW', 'ui.flow'], ['MEPLEGEND', 'ui.legend'], ['MEPSCHED', 'ui.sched'], ['MEPSCHEM', 'ui.schem'], ['MEPSELECT', 'ui.select'], ['MEPSCALE', 'ui.scale']];
   let bar = null;
   function showToolbar(on) {
     if (bar) { for (const x of bar) x?.remove?.(); bar = null; }

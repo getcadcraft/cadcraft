@@ -2,7 +2,7 @@
 title: Īsā atsauce: 40 ikdienas komandas
 summary: Viena lappuse ar 40 komandām, ko lietosiet visbiežāk, to īsajiem nosaukumiem un taupīgajiem taustiņiem. Lejupielādējiet to kā PDF, lai izdrukātu.
 keywords: īsā atsauce, ātrā atsauce, komandas, aizstājvārdi, īsie nosaukumi, iesācējam, dzēst, apgriezt, drukāt, pdf, īsceļi
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Ierakstiet īso nosaukumu (aizstājvārdu) un nospiediet Enter vai noklikšķiniet uz rīka. Esc atceļ. Enter tukšā rindā atkārto pēdējo komandu.

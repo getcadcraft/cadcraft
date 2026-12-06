@@ -2,7 +2,7 @@
 title: Beskriv i ord vad som ändrats mellan två versioner
 summary: Jämför två versioner av en ritning i Historik och få en enkel lista: var på bladet, hur stort, vad som lagts till, tagits bort eller ändrats, och vilka ord som ändrats.
 keywords: ändringar, jämför, revisioner, historik, vad som ändrats, lista i ord, version, skillnad, text ändrad
-from: 96171a90
+from: be928819
 ---
 
 Öppna {{ui:Historik}}, välj en version och välj {{ui:Jämför}}. Bredvid markeringarna på ritningen finns en knapp, {{ui:Lista med ord}}.

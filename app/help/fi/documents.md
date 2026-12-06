@@ -2,7 +2,7 @@
 title: Asiakirjat: uloskuittaus, revisiot ja julkaisu
 summary: Pidä projektikansion piirustukset hallinnassa: kuittaa tiedosto ulos, jotta muut eivät muuta sitä, kuittaa se sisään uutena revisiona, lähetä tarkastettavaksi ja julkaise hyväksyjän nimellä. Mukana historia, käyttösuhteet, osaluettelo ja piirustusotsikot, jotka näyttävät revision.
 keywords: projektin asetukset, hyväksyjät, ylläpitäjät, revisiokirjaimet, ASME, vain luku, vertaa revisioita, avaa kopio, partcraft, bimcraft, asiakirjat, DOCUMENTS, DOCS, holvi, asiakirjanhallinta, pdm, uloskuittaus, sisäänkuittaus, checkout, checkin, lukitse, revisio, rev, revisiokirjain, julkaisu, julkaistu, hyväksy, hyväksyntä, tarkastus, vanhentunut, missä käytetään, bom, osaluettelo, piirustusotsikko, revisiolohko, projektikansio
-from: ee938722
+from: 28c2471f
 ---
 
 ## Mitä teet

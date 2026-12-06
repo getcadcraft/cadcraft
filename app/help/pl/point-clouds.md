@@ -2,7 +2,7 @@
 title: Odrysuj linie powykonawcze na chmurze punktów
 summary: Dołącz skan laserowy (LAS, LAZ, E57, PLY, PCD, PTX, PTS lub XYZ) pod rysunkiem, wytnij w nim przekrój planu i rysuj ściany, drzwi i kolumny z przyciąganiem do jego punktów.
 keywords: chmura punktów, pointcloudattach, pcattach, pointcloud, pc, skan laserowy, skan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, powykonawczy, as-built, as built, geodezja, przekrój, cięcie planu, węzeł, przyciąganie, odrysuj, istniejący stan
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Co powstanie

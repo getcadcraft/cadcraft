@@ -2,7 +2,7 @@
 title: Colocar perfis de aço e peças normalizadas
 summary: Desenhe perfis de aço, alçados e barras 3D a partir das tabelas de perfis publicadas, coloque parafusos, porcas, anilhas, cavilhas, rolamentos, chavetas e engrenagens a partir das suas normas, e liste-os numa lista de peças.
 keywords: aço, perfil, secção, forma, perfil W, banzo largo, perfil em I, cantoneira, canal, HSS, tubo, ipe, hea, heb, upn, viga, pilar, barra, alçado, aisc, en 10365, parafuso, parafuso de cabeça, porca, anilha, cavilha, rolamento, chaveta, rasgo de chaveta, engrenagem, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, peças normalizadas, lista de peças, lista de materiais, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 O separador {{ui:Normal}} da biblioteca tem dois tipos de itens, criados aqui mesmo a partir de tabelas publicadas (nada é transferido):

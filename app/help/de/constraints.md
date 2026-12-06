@@ -2,7 +2,7 @@
 title: Zeichnung mit Abhängigkeiten versehen
 summary: Linien waagerecht halten, Enden zusammenhalten und Größen mit geometrischen und Bemaßungs-Abhängigkeiten festlegen, und die Zeichnung der Änderung einer Größe folgen lassen.
 keywords: Abhängigkeit, Abhängigkeiten, parametrisch, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, Freiheitsgrade, vollständig bestimmt
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Was Sie erstellen

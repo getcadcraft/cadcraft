@@ -2,7 +2,7 @@
 title: 配管: 給水での流量と圧力
 summary: PIPENET は、描かれた給水管を水源からたどり、各自由端に入力された器具ユニットを合計して、各器具への流量、流速、失われる圧力を求めます。
 keywords: 給水, 水, 器具ユニット, 需要量, 流量, 流速, 圧力損失, hazen-williams, PIPENET, PNET, 静水頭, 温水, 冷水
-from: ece38a8e
+from: e36ed438
 ---
 
 {{cmd:PIPENET}} (`PNET`) と入力し、給水が入ってくる経路の端をクリックします。

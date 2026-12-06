@@ -2,7 +2,7 @@
 title: "Standaardbeleide: stel waarmee 'n nuwe tekening begin"
 summary: Sê eenmalig watter eenhede, lengteformaat, presisie, tekshoogte en bladpapier 'n nuwe tekening mee begin, vir metriese en imperiale werk, en deel die beleide oor die kantoor as 'n klein lêer.
 keywords: verstek, verstekke, standaardbeleide, beleid, kantoorstandaard, kantoorverstekke, sjabloon, nuwe tekening, eenhede, insunits, lengteformaat, argitektonies, presisie, luprec, teksthoogte, bladpapier, a1, deel, uitvoer, invoer, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Wat jy gaan doen

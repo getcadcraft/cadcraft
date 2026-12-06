@@ -2,7 +2,7 @@
 title: Crtaj tekst sopstvenim SHX fontovima
 summary: Daj CadCraft-u fasciklu SHX fontova (ili izaberi datoteke), i stilovi teksta koji ih imenuju crtaju se u njima, na ekranu i u štampi ili PDF-u, sa visinom stila, faktorom širine i nagibom.
 keywords: shx, fontovi, font, oblični font, veliki font, bigfont, unifont, nasleđe, persijski, farsi, arapski, stil teksta, nedostajući font, zamenjen font, SHXFONTS, fascikla, obrnuto, vizuelni redosled, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Crteži iz drugih programa često imenuju **SHX fontove** u svojim stilovima teksta, a DWG ne nosi same fontove. Bez fonta, CadCraft crta taj tekst svojim licem, što je u redu za običan latinički tekst, ali ne i za stare fontove koji obične kodove karaktera preslikavaju u druge oblike slova, kao što je nasleđena persijska anotacija.

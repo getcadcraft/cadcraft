@@ -2,7 +2,7 @@
 title: Sobreposições PDF e importação de PDF
 summary: Coloque uma página PDF por baixo do desenho para a traçar e imprimir, ou transforme as linhas e o texto da página em objetos do desenho.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, sobreposição, traçar, importar pdf, digitalização, planta, esmaecer, recortar, camadas, snap, abrir pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Duas formas de trazer uma página PDF

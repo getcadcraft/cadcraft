@@ -2,7 +2,7 @@
 title: Polad kəsiklərini və standart detalları yerləşdirin
 summary: Polad kəsiklərini, fasadları və 3D elementləri dərc olunmuş kəsik cədvəllərindən çəkin, boltları, qaykaları, şaybaları, pinləri, podşipnikləri, açarları və dişliləri standartlarından yerləşdirin və onları detallar siyahısında sadalayın.
 keywords: polad, kəsik, profil, forma, W forma, geniş flanşlı, I-profil, kanal, bucaq, hss, boru, pipe, ipe, hea, heb, upn, tir, sütun, element, fasad, aisc, en 10365, bolt, vint, qayka, şayba, pin, dowel, podşipnik, açar, açar yuvası, dişli, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, standart detallar, detallar siyahısı, material siyahısı, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Kitabxananın **{{ui:Standart}}** sekmesində iki növ şey var, burada dərc olunmuş cədvəllərdən yaradılır (heç nə yüklənmir):

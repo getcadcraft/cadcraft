@@ -2,7 +2,7 @@
 title: Tekstas jūsų SHX šriftais
 summary: Nurodykite CadCraft SHX šriftų aplanką (arba pasirinkite failus), ir teksto stiliai, kurie juos pavadina, bus rodomi tais šriftais ekrane, spausdinant ir PDF, su stiliaus aukščiu, pločio koeficientu ir pokrypiu.
 keywords: shx, šriftai, šriftas, formos šriftas, didysis šriftas, bigfont, unifont, senas, persų, farsi, arabų, teksto stilius, trūkstamas šriftas, pakeistas šriftas, SHXFONTS, aplankas, atvirkščiai, vizualinė tvarka, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Brėžiniuose iš kitų programų teksto stiliuose dažnai nurodomi **SHX šriftai**, o DWG jų neįtraukia. Be šrifto CadCraft tekstą piešia savo šriftu, kas tinka įprastam lotyniškam tekstui, bet ne senoms šriftams, kurie paprastus simbolių kodus susieja su kitomis raidžių formomis, pavyzdžiui, senoms persų kalbos anotacijoms.

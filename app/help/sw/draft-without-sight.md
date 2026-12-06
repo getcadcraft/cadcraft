@@ -2,7 +2,7 @@
 title: Rasimu bila kuona
 summary: Washa Ufikiaji na CadCraft inatamka kila amri na matokeo kupitia kisoma skrini chako, inaeleza mchoro na kilicho karibu na kiashiria, inakuruhusu kusogeza kiashiria kwa kibodi, inacheza sauti kwa kila kunasa na mpini, na inapokea amri kwa sauti pale kivinjari chako kinapoweza kufanya hivyo kwenye kompyuta yako.
 keywords: ufikiaji, kisoma skrini, kipofu, uoni hafifu, NVDA, VoiceOver, JAWS, Orca, kiashiria cha kibodi, amri za sauti, usemi, sauti, sauti za kunasa, eleza mchoro, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Ufikiaji** unakuwezesha kuchora bila kuona skrini. Umezimwa hadi uuwashe, ili asiwepo mtu anayeupata kwa bahati mbaya.

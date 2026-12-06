@@ -13,7 +13,7 @@ Move one job across without redrawing it. The add-on reads two kinds of file and
 | File | Direction | What comes over |
 |---|---|---|
 | DEXPI plant model (ProteusXML, `.xml`) | in and out | equipment with tags and nozzles, piping network systems and their segments, valves and in-line parts, instrumentation, line data, connections, positions |
-| Stream table (`.csv` or `.xlsx`) | in | stream names, temperature, pressure, vapour fraction, flows, composition, as a table on the sheet |
+| Stream table (`.csv` or `.xlsx`) | in | stream names, temperature, pressure, vapor fraction, flows, composition, as a table on the sheet |
 
 Use the `IMPORT` command and pick the file type, or `EXPORT` for DEXPI. Everything the reader could not bring is listed once, by kind, in the Problems panel under "Imported files".
 
@@ -44,4 +44,4 @@ A table has no topology: it does not bring the flowsheet itself, only the stream
 
 ## Sending a job back
 
-`EXPORT` and choose "DEXPI plant model". Each line number becomes a piping network system, each drawn piece of line a segment with its centre line, equipment gets a nozzle at every connection, and the valve's actuator is written inside the valve. The class names follow the DEXPI test cases; the file is for exchange, not an engineering approval.
+`EXPORT` and choose "DEXPI plant model". Each line number becomes a piping network system, each drawn piece of line a segment with its center line, equipment gets a nozzle at every connection, and the valve's actuator is written inside the valve. The class names follow the DEXPI test cases; the file is for exchange, not an engineering approval.

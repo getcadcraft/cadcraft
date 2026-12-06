@@ -2,7 +2,7 @@
 title: Uporaba parametrov in enačb
 summary: Poimenujte mere, jih vodite z izrazi, kot je width / 2, in na vodeni meri vtipkajte število, da spremenite, kar jo vodi.
 keywords: parametri, par, upravitelj parametrov, enačbe, izrazi, spremenljivke, dvosmerno, namen zasnove, uporabniški parameter, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Ena tabela za vse mere

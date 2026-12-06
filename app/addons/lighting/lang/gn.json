@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "obj.fixture": "Luminaria",
   "obj.position": "Posición de iluminación",
   "type.profile": "Perfil",

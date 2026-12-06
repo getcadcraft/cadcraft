@@ -2,7 +2,7 @@
 title: Térképrétegek a rajz alatt
 summary: Utcatérképek, légifelvételek vagy világfájllal ellátott kép megjelenítése a modelltér alatt, a rajz koordináta-rendszere szerint elhelyezve.
 keywords: térkép, térképrétegek, maplayers, ml, geomap, alaptérkép, légifelvétel, műholdkép, csempék, xyz, wms, wmts, térképszolgáltatás, világfájl, koordináta-rendszer, epsg, state plane, utm, georeferálás, helyszínrajz, földrajzi helymeghatározás, földrajzi hely, geoadat, mentve, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Amit elkészít

@@ -2,7 +2,7 @@
 title: Izingaphansi ze-PDF nokungenisa i-PDF
 summary: Beka ikhasi le-PDF ngaphansi komdwebo ukuze ulilandele futhi uliphrinte, noma uguqule imigqa nombhalo wekhasi ube yizinto zomdwebo.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, underlay, ingaphansi, trace, landela, import pdf, ngenisa i-pdf, scan, iskani, floor plan, ipulani, fade, nciphisa ukukhanya, clip, hlaba, layers, izingqimba, snap, bamba, open pdf, vula i-pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Izindlela ezimbili zokuletha ikhasi le-PDF

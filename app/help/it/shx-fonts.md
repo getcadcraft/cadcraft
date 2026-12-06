@@ -2,7 +2,7 @@
 title: Disegnare il testo con i propri font SHX
 summary: Indicare a CadCraft una cartella di font SHX (o sceglierne i file) e gli stili di testo che li nominano vengono disegnati con essi, a schermo e in stampa o PDF, con altezza, fattore di larghezza e inclinazione dello stile.
 keywords: shx, font, font a forme, big font, bigfont, unifont, legacy, persiano, farsi, arabo, stile di testo, font mancante, font sostituito, SHXFONTS, cartella, inverti, ordine visivo, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Molti disegni di altri programmi nominano **font SHX** negli stili di testo, e un DWG non ne contiene le copie. Senza il font, CadCraft disegna quel testo con il proprio carattere, il che va bene per il testo latino ordinario ma non per i vecchi font che associano codici di caratteri semplici ad altre forme di lettere, come le vecchie annotazioni in persiano.

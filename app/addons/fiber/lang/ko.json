@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "케이블",
   "fiber.inv.csv.homes": "가입자",
   "fiber.inv.done.example": "예제 네트워크를 불러왔습니다.",
+  "fiber.inv.example.name": "예시 마을",
+  "fiber.inv.example.co": "중앙 국사",
+  "fiber.inv.example.hub": "북부 허브",
+  "fiber.inv.example.cabinet": "캐비닛 {n}",
+  "fiber.inv.example.closure": "접속 함체 {n}",
+  "fiber.inv.example.backbone": "백본",
+  "fiber.inv.example.feeder": "피더 {n}",
+  "fiber.inv.example.distribution": "분배 {n}",
+  "fiber.inv.example.house": "주택 {n}",
   "fiber.inv.done.geojson.save": "네트워크를 GeoJSON으로 저장했습니다.",
   "fiber.inv.done.geojson.open": "GeoJSON에서 노드 {nodes}개와 케이블 {cables}개를 읽었습니다.",
   "fiber.inv.done.background": "이 GeoJSON을 네트워크 뒤에 표시합니다.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON 등급 N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON 등급 N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON 등급 E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON 등급 E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON 등급 E2",
+  "fiber.say.panel.example_network": "예시 네트워크",
+  "fiber.say.panel.drop_7_fiber_1": "드롭 7, 광섬유 1",
+  "fiber.say.panel.pon_branch": "PON 분기"
 }

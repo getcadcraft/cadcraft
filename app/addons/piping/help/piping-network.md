@@ -12,4 +12,4 @@ For each free end it asks what is there: a fixture kind (`wc`, `lav`, `sink`, `s
 
 It prints, for every fixture, the fixture units it carries, the pressure lost from the source (friction by Hazen–Williams, fittings, and the climb or fall of the pipe: a pipe that falls along the way it is drawn gains pressure when fed from its low end) and what is left of the supply pressure. Runs that are too small for their flow (fast) are listed.
 
-**Demand** uses a default curve from fixture units to flow that is a labelled example. Type the curve of the code in force in the engine's settings before you rely on the flows. Fitting losses are rounded defaults. Loops are ignored. Check results with your engineer. {{ui:Export}} › Supply network writes every run to CSV.
+**Demand** uses a default curve from fixture units to flow that is a labeled example. Type the curve of the code in force in the engine's settings before you rely on the flows. Fitting losses are rounded defaults. Loops are ignored. Check results with your engineer. {{ui:Export}} › Supply network writes every run to CSV.

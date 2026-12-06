@@ -2,7 +2,7 @@
 title: Dùng tham số và phương trình
 summary: Đặt tên cho các kích thước, điều khiển chúng bằng biểu thức như width / 2, và gõ một số trên kích thước bị điều khiển để đổi thứ đang điều khiển nó.
 keywords: tham số, par, trình quản lý tham số, phương trình, biểu thức, biến, hai chiều, ý đồ thiết kế, tham số người dùng, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Một bảng cho mọi kích thước

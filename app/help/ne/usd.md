@@ -2,7 +2,7 @@
 title: 3D मोडेललाई USD मा निर्यात गर्नुहोस्
 summary: 3D ट्याबका ठोस वस्तु रेन्डरिङ कार्यक्रम र अन्य 3D सफ्टवेयरका लागि USD मा लेख्नुहोस्।
 keywords: usd, usda, usdc, usdz, openusd, निर्यात, 3d, ठोस, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D ट्याबका ठोस वस्तु USD का रूपमा लेख्न सकिन्छ।

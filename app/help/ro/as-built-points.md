@@ -2,7 +2,7 @@
 title: Verificarea punctelor as-built
 summary: Citiți punctele măsurate de o echipă de topografie și comparați-le cu punctele și blocurile desenului: în sau în afara unei toleranțe, nemăsurate, în plus — marcate în desen și scrise ca raport CSV.
 keywords: as built, as-built, asbuilt, topografie, survey, stație totală, total station, trasare, setting out, stake out, fișier de puncte, point file, csv, txt, pnezd, penzd, xyz, toleranță, tolerance, abatere, deviation, verificare, check, comparare, compare, exportpoints, puncte de proiect, layout points
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) este cealaltă jumătate a {{cmd:EXPORTPOINTS}}: exportați punctele desenului pentru teren, echipa le trasează și măsoară ce a fost construit, iar ASBUILT compară fișierul lor cu desenul.

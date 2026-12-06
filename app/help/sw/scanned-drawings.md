@@ -2,7 +2,7 @@
 title: Michoro iliyochanganuliwa na ufuatiliaji
 summary: Leta karatasi iliyochanganuliwa, ipime na uinyooshe, isafishe, futa sehemu zake, nasa kwenye mistari yake na uifuatilie kuwa mistari na matao.
 keywords: skani, mchoro uliochanganuliwa, raster, tiff, jpeg, png, skeli, panga, nyoosha, ondoa madoa, kizingiti, nyeusi na nyeupe, punguza, futa, fuatilia, vectorize, nasa, matao, uwekaji kivuli, michoro ya karatasi, michoro ya zamani, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Kutoka karatasi halisi hadi vitu vya mchoro

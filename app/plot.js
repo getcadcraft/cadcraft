@@ -25,6 +25,7 @@
  */
 
 import { walk, frozenSet } from './walk.js';
+import { adjustKey, colourNeutral } from './picture-adjust.js';
 import { findPicture, pdfImage, drawPictures, readyBitmaps, decodeRaster, pngFromPixels } from './pictures.js';
 import { findPdf, pdfRefs, pdfFrame } from './pdfmodel.js';
 import { peekVector, preparePdfs } from './pdfhost.js';
@@ -98,7 +99,7 @@ const FILL_PATTERN = { horizontal: ['LINE', 0, 0.5], vertical: ['LINE', Math.PI 
 let cloudSource = null;
 export function setPlotCloud(fn) { cloudSource = fn; }
 
-export function displayList(doc, sheet, { mono = true, style, cloud, shareBlocks = false } = {}) {   // ORS2.12: shareBlocks = repeated blocks as shared forms (PDF writers only; see plotblocks.js)
+export function displayList(doc, sheet, { mono = true, style, cloud, shareBlocks = false, gradientDpi = 0 } = {}) {   // gradientDpi > 0: a gradient's flat bands at most a few dots wide at that resolution (DWF)   // ORS2.12: shareBlocks = repeated blocks as shared forms (PDF writers only; see plotblocks.js)
   // the point cloud under the model (FX.297): in a model plot and in each viewport, never in paper space; only the drawing it was attached to
   const pc = cloud === undefined ? cloudSource?.() : cloud;
   const cloudOf = pc && pc.has?.() && pc.visible && pc.doc === doc ? pc : null;
@@ -159,7 +160,7 @@ export function displayList(doc, sheet, { mono = true, style, cloud, shareBlocks
           for (const l of loops) for (let i = 0; i + 3 < l.length; i += 2) l2.push({ k: 'L', x1: l[i], y1: l[i + 1], x2: l[i + 2], y2: l[i + 3] });
         }
       },
-      gradient(g, o) { for (const b of gradientBands(g)) fills.push({ color: ink(b.color), loops: b.loops, alpha: alphaOf(o), layer: cur }); },   // ORS.7 (hatch-gradient.js): bands painted in order
+      gradient(g, o) { for (const b of gradientBands(g, gradientDpi > 0 ? bandsFor(g, gradientDpi) : undefined)) fills.push({ color: ink(b.color), loops: b.loops, alpha: alphaOf(o), layer: cur }); },   // ORS.7 (hatch-gradient.js): bands painted in order
       text(color, e, o) { texts.push({ color: ink(color), e, alpha: alphaOf(o), layer: cur }); },
       // a text's background mask (0.5 WL.8): the paper's white, or its own colour on a colour plot
       mask(color, loop, o) { masks.push({ color: o?.wipe || black ? '#ffffff' : ink(color), loop, layer: cur }); },
@@ -210,6 +211,14 @@ export function readPdfUnderlays(doc) { return preparePdfs(doc, pdfUnderlays(doc
 
 // ---------------------------------------------------------------------------
 // PDF
+
+/** How many flat bands a gradient needs to show no steps at `dpi`: one band per ~4 dots across its extent on the paper, 16 to 256 (8-bit colour has no finer steps). (DWF export, PR getcadcraft/cadcraft#13 by Jordanalexz.) */
+function bandsFor(g, dpi) {
+  let lo = Infinity, hi = -Infinity;
+  for (const l of g.loops || []) for (let i = 0; i + 1 < l.length; i += 2) { lo = Math.min(lo, l[i], l[i + 1]); hi = Math.max(hi, l[i], l[i + 1]); }
+  const mm = hi > lo ? hi - lo : 0;
+  return Math.max(16, Math.min(256, Math.round(mm / 25.4 * dpi / 4)));
+}
 
 /** PDF bytes for a display list: { bytes, report: { missing, texts, size } }. */
 /** A stroke's width on paper (mm): its lineweight, 0 as the thinnest line (0.05 mm), the default as the plot's pen. */
@@ -344,6 +353,8 @@ async function fetchFont(src, urls) {
   if (!bytes) throw new Error('the PDF font could not be loaded');   // i18n-ignore (report.fontError, for developers)
   return bytes;
 }
+/** The plot's default font (Liberation Sans, read by readTtf): what text without a TrueType style font prints in. DWF embeds it. */
+export function plotFont() { return loadFont(); }
 async function loadFont() {
   if (!fontCache) fontCache = (async () => {
     const urls = [];
@@ -455,13 +466,14 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null, fonts = 
       const q = p.place, mmW = Math.hypot(q.ux, q.uy) * q.w, mmH = Math.hypot(q.vx, q.vy) * q.h;
       const rec = list.pictureFiles?.get(p.file);
       const key = rec ? rec : null;
-      let k = images.findIndex((im) => im.rec === key && im.maxDpi === maxDpi);
+      const ak = p.adj && !colourNeutral(p.adj) ? adjustKey(p.adj) : '';   // MW.87
+      let k = images.findIndex((im) => im.rec === key && im.maxDpi === maxDpi && (im.ak || '') === ak);
       if (k < 0) {
-        const img = await pdfImage(rec, { maxDpi, mmW, mmH });
+        const img = await pdfImage(rec, { maxDpi, mmW, mmH, adj: p.adj });
         if (!img) { if (rec) dropped++; continue; }   // FX.613: a picture the file holds but the PDF cannot take is counted, and the report says so
         if (img.shrunk) shrunk++;
         if (img.kept) kept++;
-        k = images.push({ ...img, rec: key, maxDpi }) - 1;
+        k = images.push({ ...img, rec: key, maxDpi, ak }) - 1;
       }
       if (!xobjects.has(k)) xobjects.set(k, '/Im' + k);
       out.oc(layerOf(p));   // ORS3.3
@@ -969,9 +981,11 @@ const svgLoops = (loops) => loops.filter((l) => l.length >= 6).map((l) => { let 
  * fills keep their holes, text is `<text>` in the drawing font (the viewer's own font for letters it lacks).
  * → { text, report: { texts, pictures, shown } } (`pictures`: how many were left out; `shown`: how many are in the file).
  */
-export function toSvg(list, { pen = 0.25, title = list.name, font = 'Helvetica, Arial, sans-serif' } = {}) {
+export function toSvg(list, { pen = 0.25, title = list.name, font = 'Helvetica, Arial, sans-serif', byLayer = false } = {}) {
   list = flatList(list);   // ORS2.12
   const out = [];
+  let lays = null;   // MW.49 byLayer: each view's elements gathered per drawing layer, then written as <g data-layer="…"> (default off: the file is the same as ever)
+  const put = (layer, s) => { if (!lays) { out.push(s); return; } let a = lays.get(layer); if (!a) lays.set(layer, (a = [])); a.push(s); };
   let texts = 0, pictures = 0, shown = 0;
   const imageIds = new Map();   // picture file → the id of its one <image> in <defs>, or null
   out.push(`<?xml version="1.0" encoding="UTF-8"?>`);
@@ -982,7 +996,9 @@ export function toSvg(list, { pen = 0.25, title = list.name, font = 'Helvetica, 
     const clip = v.clip && v.clip.length >= 3;
     if (clip) out.push(`<clipPath id="v${vi}"><path d="M${v.clip.map((p) => num(p.x) + ' ' + num(p.y)).join('L')}Z"/></clipPath>`);
     out.push(`<g transform="matrix(1 0 0 -1 0 ${num(list.h)})"${clip ? ` clip-path="url(#v${vi})"` : ''}>`);
+    lays = byLayer ? new Map() : null;
     (v.pictures || []).forEach((p, pi) => {   // under the linework, clipped to the frame
+      if (byLayer) { pictures++; return; }   // the web page leaves pictures out and counts them
       const rec = list.pictureFiles?.get(p.file);
       if (rec && !imageIds.has(rec)) {
         const data = svgImageData(rec), id = data ? 'img' + imageIds.size : null;
@@ -1002,13 +1018,13 @@ export function toSvg(list, { pen = 0.25, title = list.name, font = 'Helvetica, 
       const w = num(v.cloud.cell * 1.04);
       for (const g of v.cloud.groups) { const d = []; for (let i = 0; i + 1 < g.pts.length; i += 2) d.push(`M${num(g.pts[i])} ${num(g.pts[i + 1])}h${w}v${w}h-${w}z`); out.push(`<path d="${d.join('')}" fill="${g.color}"/>`); }
     }
-    for (const f of v.fills) { const d = svgLoops(f.loops); if (d) out.push(`<path d="${d}" fill="${f.color}" fill-rule="evenodd"${svgOpacity(f.alpha).replace('opacity', 'fill-opacity')}/>`); }
+    for (const f of v.fills) { const d = svgLoops(f.loops); if (d) put(f.layer, `<path d="${d}" fill="${f.color}" fill-rule="evenodd"${svgOpacity(f.alpha).replace('opacity', 'fill-opacity')}/>`); }
     for (const s of v.strokes) {
       const d = svgPath(s.prims);
-      if (d) out.push(`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${num(penFor(s.lw, pen))}" stroke-linecap="${s.cap || 'round'}" stroke-linejoin="${s.join || 'round'}"${svgOpacity(s.alpha).replace('opacity', 'stroke-opacity')}/>`);
+      if (d) put(s.layer, `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${num(penFor(s.lw, pen))}" stroke-linecap="${s.cap || 'round'}" stroke-linejoin="${s.join || 'round'}"${svgOpacity(s.alpha).replace('opacity', 'stroke-opacity')}/>`);
     }
-    for (const mk of v.masks || []) { const d = svgLoops([mk.loop]); if (d) out.push(`<path d="${d}" fill="${mk.color}"/>`); }
-    for (const p of v.points) out.push(`<path d="M${num(p.x)} ${num(p.y)}L${num(p.x)} ${num(p.y)}" fill="none" stroke="${p.color}" stroke-width="${num(pen)}" stroke-linecap="round"/>`);
+    for (const mk of v.masks || []) { const d = svgLoops([mk.loop]); if (d) put(mk.layer, `<path d="${d}" fill="${mk.color}"/>`); }
+    for (const p of v.points) put(p.layer, `<path d="M${num(p.x)} ${num(p.y)}L${num(p.x)} ${num(p.y)}" fill="none" stroke="${p.color}" stroke-width="${num(pen)}" stroke-linecap="round"/>`);
     for (const t of v.texts) {
       const e = t.e, lay = textLayout(e), fs = e.h * FONT_EM, wf = e.wf || 1;
       const anchor = e.ha === 'center' ? 'middle' : e.ha === 'right' ? 'end' : 'start';
@@ -1018,9 +1034,10 @@ export function toSvg(list, { pen = 0.25, title = list.name, font = 'Helvetica, 
         if (!line) return;
         texts++;
         const rl = !!(lay.rtl && lay.rtl[i]);   // ORS.17: a right-to-left line; start and end swap sides with the direction
-        out.push(`<text transform="${tf}" x="0" y="${num(-lay.baselines[i])}" font-family="${xml(font)}" font-size="${num(fs)}" text-anchor="${rl ? (anchor === 'start' ? 'end' : anchor === 'end' ? 'start' : anchor) : anchor}"${rl ? ' direction="rtl"' : ''} fill="${t.color}"${svgOpacity(t.alpha)} xml:space="preserve">${xml(line)}</text>`);
+        put(t.layer, `<text transform="${tf}" x="0" y="${num(-lay.baselines[i])}" font-family="${xml(font)}" font-size="${num(fs)}" text-anchor="${rl ? (anchor === 'start' ? 'end' : anchor === 'end' ? 'start' : anchor) : anchor}"${rl ? ' direction="rtl"' : ''} fill="${t.color}"${svgOpacity(t.alpha)} xml:space="preserve">${xml(line)}</text>`);
       });
     }
+    if (lays) { for (const [name, items] of lays) out.push(`<g data-layer="${xml(name)}">`, ...items, '</g>'); lays = null; }
     out.push('</g>');
   });
   out.push('</svg>');

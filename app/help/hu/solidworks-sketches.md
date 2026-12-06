@@ -2,7 +2,7 @@
 title: Vázlatok mozgatása más alkatrész-modellezők felé és onnan
 summary: Írjon makrót, amely a rajzát egyetlen korlátozott vázlatként újraépíti egy alkatrész-modellezőben, és nyisson meg onnan exportált vázlatot.
 keywords: vázlat, makró, swb, vba, exportálás, alkatrész-modellező, globális változók, egyenletek, kapcsolatok, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

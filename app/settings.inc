@@ -91,6 +91,22 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('decomma.hint') ?></p>
 </fieldset>
+<fieldset data-sec-group="keys" class="shell-set" data-markmenu-settings>
+  <legend><?= Lang::e('ui.settings.markmenu') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('ui.settings.markmenu') ?>">
+    <label><input type="radio" name="ccMarkMenu" value="off"> <i class="bi bi-circle" aria-hidden="true"></i> <?= Lang::e('ui.settings.markmenu.off') ?></label>
+    <label><input type="radio" name="ccMarkMenu" value="on"> <i class="bi bi-record-circle" aria-hidden="true"></i> <?= Lang::e('ui.settings.markmenu.on') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('ui.settings.markmenu.hint') ?></p>
+  <label class="cc-mm-ctx"><?= Lang::e('ui.settings.markmenu.ring') ?>
+    <select name="ccMarkCtx">
+      <option value="none"><?= Lang::e('markmenu.ctx.none') ?></option>
+      <option value="sel"><?= Lang::e('markmenu.ctx.sel') ?></option>
+    </select></label>
+  <div class="cc-mm-grid" data-mm-grid role="group" aria-label="<?= Lang::e('ui.settings.markmenu.ring') ?>"></div>
+  <p class="shell-hint-text"><?= Lang::e('ui.settings.markmenu.slots.hint') ?></p>
+  <p class="cc-set-btns"><button type="button" class="btn-line btn-sm-cc" data-mm-reset><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> <?= Lang::e('ui.settings.markmenu.reset') ?></button></p>
+</fieldset>
 <?php /* My tools (0.5 DR.9): mytools-ui.js fills this — buttons of your own, their keys, JSON and CUIx import */ ?>
 <fieldset data-sec-group="keys" class="shell-set" data-mytools-settings><legend><?= Lang::e('mytools.legend') ?></legend></fieldset>
 <fieldset data-sec-group="pointer" data-sec-group-label="<?= Lang::e('set.group.pointer') ?>" class="shell-set" data-cc-settings>
@@ -175,6 +191,19 @@
     <label><input type="radio" name="ccOrsLockPick" value="on"> <i class="bi bi-cursor" aria-hidden="true"></i> <?= Lang::e('lockfade.set.pick.on') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('lockfade.set.hint') ?></p>
+</fieldset>
+<?php /* MW.90: the rest while working inside (inside-rest-ui.js) */ ?>
+<fieldset data-sec-group="select" class="shell-set" data-inside-set>
+  <legend><?= Lang::e('inside.set.legend') ?></legend>
+  <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('inside.set.legend') ?>">
+    <label><input type="radio" name="ccInsideRest" value="default"> <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> <?= Lang::e('inside.default') ?></label>
+    <label><input type="radio" name="ccInsideRest" value="show"> <i class="bi bi-circle-fill" aria-hidden="true"></i> <?= Lang::e('inside.show') ?></label>
+    <label><input type="radio" name="ccInsideRest" value="fade"> <i class="bi bi-circle-half" aria-hidden="true"></i> <?= Lang::e('inside.fade') ?></label>
+    <label><input type="radio" name="ccInsideRest" value="hide"> <i class="bi bi-circle" aria-hidden="true"></i> <?= Lang::e('inside.hide') ?></label>
+  </div>
+  <label class="cc-set-range" for="cc-set-inside-fade"><?= Lang::e('inside.set.amount') ?>: <output data-inside-fade-out for="cc-set-inside-fade"></output></label>
+  <input type="range" id="cc-set-inside-fade" name="ccInsideFade" min="5" max="90" step="5" value="70">
+  <p class="shell-hint-text"><?= Lang::e('inside.set.hint') ?></p>
 </fieldset>
 <fieldset data-sec-group="select" class="shell-set">
   <legend><?= Lang::e('set.seltotals') ?></legend>
@@ -303,4 +332,8 @@
     <label><input type="radio" name="ccOpenView" value="extents"> <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i> <?= Lang::e('openview.extents') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('openview.hint') ?></p>
+</fieldset>
+<?php /* MW.71: a layer for each kind of new object, kept in the drawing (kind-layers-ui.js fills it) */ ?>
+<fieldset data-sec-group="drawing" data-sec-group-label="<?= Lang::e('kindlayers.group') ?>" class="shell-set" data-cc-kindlayers>
+  <legend><?= Lang::e('kindlayers.legend') ?></legend>
 </fieldset>

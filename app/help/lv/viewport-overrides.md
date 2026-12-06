@@ -2,7 +2,7 @@
 title: Skata loga klašu izmaiņas
 summary: Lapā paslēpt klasi vai piešķirt tai citu krāsu, līnijas biezumu vai aizpildījumu tikai vienā skata logā; modelis un citi skata logi paliek, kādi bija.
 keywords: skata logs, skata loga izmaiņa, klases izmaiņa, paslēpt klasi skata logā, lapa, izkārtojums, VPLAYER, plotēt, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Lapā bieži tas pats modelis tiek rādīts vairāk nekā vienu reizi: plāns ar mēbelēm un plāns bez tām, vai apgaismojuma plāns, kur krāsā ir tikai gaismekļi. Skata loga klases izmaiņa maina, kā viena [klase](topic:classes) tiek rādīta **tikai šajā skata logā**.

@@ -2,7 +2,7 @@
 title: Koʻrinish oynasi sinf istisnolari
 summary: Varaqda sinfni yashiring yoki uni faqat bitta koʻrinish oynasida boshqa rang, chiziq qalinligi yoki toʻldirish bilan bering; model va boshqa koʻrinish oynalari oʻzgarmaydi.
 keywords: koʻrinish oynasi, sinf istisnosi, koʻrinish oynasi istisnosi, sinfni koʻrinish oynasida yashirish, varaq, joylashuv, VPLAYER, chop etish, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Varaqda bir xil model koʻpincha bir necha marta koʻrsatiladi: mebelli reja va mebelsiz reja, yoki faqat chiroqlari rangli yoritish rejasi. Koʻrinish oynasi sinf istisnosi bitta [sinf](topic:classes) qanday koʻrinishini **faqat shu koʻrinish oynasida** oʻzgartiradi.

@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Καλώδια",
   "fiber.inv.csv.homes": "Κατοικίες",
   "fiber.inv.done.example": "Φορτώθηκε το παράδειγμα δικτύου.",
+  "fiber.inv.example.name": "Παράδειγμα πόλης",
+  "fiber.inv.example.co": "Κεντρικό γραφείο",
+  "fiber.inv.example.hub": "Κόμβος Βορρά",
+  "fiber.inv.example.cabinet": "Ντουλάπι {n}",
+  "fiber.inv.example.closure": "Κουτί σύνδεσης {n}",
+  "fiber.inv.example.backbone": "Κορμός δικτύου",
+  "fiber.inv.example.feeder": "Γραμμή τροφοδοσίας {n}",
+  "fiber.inv.example.distribution": "Δίκτυο διανομής {n}",
+  "fiber.inv.example.house": "Κατοικία {n}",
   "fiber.inv.done.geojson.save": "Το δίκτυο αποθηκεύτηκε ως GeoJSON.",
   "fiber.inv.done.geojson.open": "Διαβάστηκαν {nodes} κόμβοι και {cables} καλώδια από το GeoJSON.",
   "fiber.inv.done.background": "Το GeoJSON εμφανίζεται πίσω από το δίκτυο.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON, κλάση N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON, κλάση N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON, κλάση E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON, κλάση E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON, κλάση E2",
+  "fiber.say.panel.example_network": "Παραδειγματικό δίκτυο",
+  "fiber.say.panel.drop_7_fiber_1": "Παροχή 7, ίνα 1",
+  "fiber.say.panel.pon_branch": "Κλάδος PON"
 }

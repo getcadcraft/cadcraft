@@ -2,7 +2,7 @@
 title: PDF下敷きとPDFの読み込み
 summary: PDFのページを図面の下に置いてトレースおよび印刷するか、ページの線と文字を図面オブジェクトに変換します。
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, 下敷き, トレース, PDF読み込み, スキャン, 平面図, フェード, クリップ, レイヤー, スナップ, PDFを開く
-from: aa301d0f
+from: d7648609
 ---
 
 ## PDFページを取り込む2つの方法

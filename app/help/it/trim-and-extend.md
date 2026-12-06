@@ -2,7 +2,7 @@
 title: Rifilare ed estendere
 summary: Accorciare le linee fino alle linee che le attraversano e allungarle fino a toccarne altre, un pezzo alla volta o molti insieme trascinando un percorso attraverso di esse.
 keywords: trimextendmode, trascinamento a finestra, rifila, estendi, tr, ex, rifila rapida, trascina, mano libera, percorso, recinto, intersezione, shift, bordi di taglio, bordi di contorno, edgemode, modalità, standard, rapida, cancella, anteprima, muri, pulizia
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Cosa si imparerà

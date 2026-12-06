@@ -2,7 +2,7 @@
 title: Opišite riječima šta se promijenilo između dvije verzije
 summary: Uporedite dvije verzije crteža u Historiji i dobijte jednostavan spisak: gdje na listu, koliko veliko, šta je dodato, uklonjeno ili promijenjeno, i koje riječi su se promijenile.
 keywords: promjene, changes, uporedi, compare, revizije, revisions, historija, history, šta se promijenilo, what changed, popis riječima, list in words, verzija, version, razlika, difference, tekst promijenjen, text changed
-from: 96171a90
+from: be928819
 ---
 
 Otvorite {{ui:History}}, izaberite verziju i odaberite {{ui:Compare}}. Pored oznaka na crtežu nalazi se dugme {{ui:List in words}}.

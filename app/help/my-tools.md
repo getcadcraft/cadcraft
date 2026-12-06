@@ -41,7 +41,7 @@ A macro is what you would type at the command line, with a few signs:
 Examples:
 
 - `^C^C_line;0,0;@100,0;;` draws a 100-long line from the origin.
-- `^C^C_circle;\25;` asks you for the centre, then draws a circle of radius 25 there.
+- `^C^C_circle;\25;` asks you for the center, then draws a circle of radius 25 there.
 - `^C^C_turnright` turns the view 90° right.
 
 ## Shortcut keys

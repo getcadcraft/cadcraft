@@ -2,7 +2,7 @@
 title: Trim at extend
 summary: Putulin ang mga linya pabalik kung saan sila tinatawiran ng iba, at pahabain ang mga ito para magtagpo sa iba, isa-isang piraso o marami nang sabay sa pamamagitan ng pag-drag ng path sa mga ito.
 keywords: trimextendmode, pag-drag ng window, trim, extend, tr, ex, mabilis na trim, drag, freehand, path, fence, pag-cross, shift, cutting edges, boundary edges, edgemode, mode, standard, mabilis, burahin, preview, mga pader, paglilinis
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Ano ang matututunan mo

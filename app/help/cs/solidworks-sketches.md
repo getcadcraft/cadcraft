@@ -2,7 +2,7 @@
 title: Přesun skic do jiných modelářů dílů a zpět
 summary: Napište makro, které přestaví váš výkres jako jednu vázanou skicu v modeláři dílů, a otevřete skicu exportovanou z modeláře dílů.
 keywords: skica, makro, swb, vba, export, modelář dílů, globální proměnné, rovnice, vztahy, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

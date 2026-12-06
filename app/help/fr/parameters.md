@@ -2,7 +2,7 @@
 title: Utiliser les paramètres et les équations
 summary: Nommez des cotes, pilotez-les avec des expressions comme largeur / 2, et saisissez un nombre sur une cote pilotée pour modifier ce qui la pilote.
 keywords: paramètres, par, gestionnaire de paramètres, équations, expressions, variables, bidirectionnel, intention de conception, paramètre utilisateur, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Un seul tableau pour toutes les cotes

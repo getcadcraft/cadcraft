@@ -34,7 +34,7 @@ import { underlayParts } from './pdfmodel.js';   // PDF underlays (0.7 D7.24)
 /** Append every item of `items` to `arr`. `arr.push(...items)` puts each item on the call stack and throws
  *  "Maximum call stack size exceeded" from about 70,000 entities (a 15 MB DXF): 0.9 FX.142. */
 function pushAll(arr, items) { for (let i = 0; i < items.length; i++) arr.push(items[i]); return arr; }
-import { TAU, normAngle, ellipsePoints, rad, deg, textLayout, mMul, mTranslate, mRotate, mApply, viewportCorners, explodeEntity, entityBounds, emptyBounds, validBounds, clipInfinite, attdefHidden, vpModelCentre, vpDcsCentre } from './geom.js';
+import { TAU, normAngle, solidOutline, ellipsePoints, rad, deg, textLayout, mMul, mTranslate, mRotate, mApply, viewportCorners, explodeEntity, entityBounds, emptyBounds, validBounds, clipInfinite, attdefHidden, vpModelCentre, vpDcsCentre } from './geom.js';
 import { t } from './i18n.js';
 import { fromDxfGroups, gradFields } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { clipFromXdata } from './vpclip.js';   // ORS.16: clipped viewports
@@ -47,6 +47,7 @@ import { isXrefRoot } from './xref.js';
 import { extrasFrom, EXTRA_TYPES, maskOf } from './dwg-import.js';
 import { forFile, parametricText, refKeyIn, isParamBlock, PARAM_BLOCK } from './gcons.js';
 import { isStyleBlock, payloadFrom, payloadStrings, STYLE_BLOCK } from './plotstyle.js';
+import { kindLayersPayload, kindLayersFromPayload, isKindLayersBlock, KIND_LAYERS_BLOCK } from './kind-layers.js';   // MW.71
 import { addonsPayload, addonsFromPayload, isAddonsBlock, ADDONS_BLOCK } from './addons-file.js';   // 0.8 AL.6
 import { laserPayload, laserFromPayload, isLaserBlock, LASER_BLOCK } from './laser-file.js';   // 0.7 SU.772: the Laser panel's settings, block CADCRAFT_LASER
 import { bparamsPayload, bparamsFromPayload, isBparamsBlock, BPARAMS_BLOCK } from './blockparams-file.js';   // 0.11 SU.1804 (cad-11): block parameters, block CADCRAFT_BPARAMS
@@ -65,7 +66,7 @@ import { itemsOutDxf } from './xdata.js';   // ORS2.11
 import { trFrom, trWord, propsFromXdata, propsXdata, stFromCodes, stFromVars, ccDimFrom, dstyleItems, ccDimItems, r12DimstyleItems } from './dwg-props.js';
 import { dimFromCodes, dimxApply, dimxItems, dimR12, moreUsable } from './dims-file.js';   // ORS.6: ordinate, arc length and jogged dimensions; a dimension's extras
 import { pictureRefs } from './pictures.js';
-import { clipFromFilter } from './xclip.js';
+import { clipFromFilter, cellClip } from './xclip.js';
 import { planMatrix, toPlan, isFlipped } from './ocs.js';   // 0.6 DF.1: objects in their own coordinate system
 import { linesOf, startsWithText, lengthOf, partsOf, V8_MAX_STRING } from './textin.js';   // 0.10 PERF.20: the text may come as parts, never one file-sized string
 import { fileGroupFromDxf, applyFileGroups } from './groups.js';   // ORS.8: a file's GROUP objects become CadCraft groups
@@ -352,6 +353,7 @@ export function readDxf(text) {
         if (isParamBlock(name)) { out.parametric = parametricText(ents); continue; }   // CadCraft's constraints (gcons.js)
         if (isStyleBlock(name)) { const ps = payloadFrom(ents); if (ps) out.plotStyles = ps; continue; }   // plot style tables (0.6 DC.14)
         if (isLaserBlock(name)) { const lz = laserFromPayload(ents); if (lz) out.laser = lz; continue; }   // the Laser panel's settings (0.7 SU.772)
+        if (isKindLayersBlock(name)) { const kl = kindLayersFromPayload(ents); if (kl) out.kindLayers = kl; continue; }   // MW.71
         if (isAddonsBlock(name)) { const ad = addonsFromPayload(ents); if (ad) out.addons = ad; continue; }   // 0.8 AL.6
         if (name.toUpperCase() === DIMSTYLES_BLOCK) {   // the styles' extras (0.9 FX.130); older files carry them as xdata in the DIMSTYLE record, read above
           for (const e of ents) {
@@ -428,7 +430,8 @@ export function readDxf(text) {
           const k0 = g.findIndex(([c]) => c === 70), pts = [];
           for (let k = k0 + 1; k + 1 < g.length && g[k][0] === 10; k += 2) pts.push({ x: parseFloat(g[k][1]), y: parseFloat(g[k + 1][1]) });
           const m = g.filter(([c]) => c === 40).map(([, v]) => parseFloat(v));
-          filterByH.set(hd, { points: pts, ...(m.length === 24 ? { inverseBlockTransform: m.slice(0, 12), clipTransform: m.slice(12) } : {}) });
+          const on = parseInt(val(g, 71) ?? '1', 10);   // FX.782: 0 = switched off; a front clip distance is one more group 40 before the two matrices
+          filterByH.set(hd, { points: pts, displayBoundary: on === 0 ? 0 : 1, ...(m.length >= 24 ? { inverseBlockTransform: m.slice(-24, -12), clipTransform: m.slice(-12) } : {}) });
         }
       } else i++;
     }
@@ -482,10 +485,10 @@ export function readDxf(text) {
   function resolveClips() {
     const lists = [out.entities, paperRaw, ...paperBlocks.values(), ...out.blocks.map((b) => b.entities), ...out.layouts.map((l) => l.entities)];
     for (const list of lists) for (const e of list || []) {
-      if (!e || !e._xd) continue;
-      const f = filterByH.get(dictByH.get(dictByH.get(e._xd)?.ACAD_FILTER || '')?.SPATIAL || '');
+      if (!e || (!e._xd && !e._cell)) continue;
+      const f = e._xd ? filterByH.get(dictByH.get(dictByH.get(e._xd)?.ACAD_FILTER || '')?.SPATIAL || '') : null;
       delete e._xd;
-      const c = f ? clipFromFilter(f) : null;
+      const c = cellClip(f ? clipFromFilter(f) : null, e);
       if (c) e.clip = c;
     }
   }
@@ -886,7 +889,7 @@ const DXF_ENTITY = Object.assign(Object.create(null), {
       return { ...sp, ...base };
     } },
   "SOLID"(type, g, follow, rep, ctx, base, xd, cc, pt) { {
-      const c = [[10, 20], [11, 21], [13, 23], [12, 22]].map(([a, b]) => [num(g, a), num(g, b)]);
+      const c = solidOutline([[10, 20], [11, 21], [12, 22], [13, 23]].map(([a, b]) => [num(g, a), num(g, b)]));
       return { type: 'hatch', ...base, solid: true, loops: [[...c.flat(), ...c[0]]] };
     } },
   "HATCH"(type, g, follow, rep, ctx, base, xd, cc, pt) { {
@@ -905,7 +908,7 @@ const DXF_ENTITY = Object.assign(Object.create(null), {
       const out = [];
       if (cols * rows > 1) {
         const dc = num(g, 44), dr = num(g, 45), m = mMul(mTranslate(ins.x, ins.y), mRotate(ins.rot));
-        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const p = mApply(m, { x: c * dc, y: r * dr }); out.push({ ...ins, x: p.x, y: p.y }); }
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const p = mApply(m, { x: c * dc, y: r * dr }); out.push({ ...ins, x: p.x, y: p.y, ...(c || r ? { _cell: { x: c * dc / (ins.sx || 1), y: r * dr / (ins.sy || 1) } } : {}) }); }
       } else out.push(ins);
       // attribute values go on the (first) reference; attrs.js resolveAttribs places them on its block
       out[0]._attribs = [];
@@ -1187,6 +1190,8 @@ export function writeDxf(doc) {
   if (psPts) used.add(STYLE_BLOCK);
   const lzPts = laserPayload(doc);   // the Laser panel's settings (0.7 SU.772): block CADCRAFT_LASER
   if (lzPts) used.add(LASER_BLOCK);
+  const klPts = kindLayersPayload(doc);   // MW.71: block CADCRAFT_KINDLAYERS
+  if (klPts) used.add(KIND_LAYERS_BLOCK);
   const adPts = addonsPayload(doc);   // which add-ons the data came from (0.8 AL.6): block CADCRAFT_ADDONS
   if (adPts) used.add(ADDONS_BLOCK);
   const clPts = classesPayload(doc);   // classes, design layers, viewport class overrides (0.8 SU.912): block CADCRAFT_CLASSES
@@ -1378,6 +1383,9 @@ export function writeDxf(doc) {
   });
   if (lzPts) block(LASER_BLOCK, { x: 0, y: 0 }, [], () => {
     for (const strs of lzPts) { w(0, 'POINT'); w(8, '0'); w(10, '0.0'); w(20, '0.0'); w(30, '0.0'); w(1001, 'CADCRAFT'); for (const t of strs) w(1000, t); }
+  });
+  if (klPts) block(KIND_LAYERS_BLOCK, { x: 0, y: 0 }, [], () => {   // MW.71
+    for (const strs of klPts) { w(0, 'POINT'); w(8, '0'); w(10, '0.0'); w(20, '0.0'); w(30, '0.0'); w(1001, 'CADCRAFT'); for (const t of strs) w(1000, t); }
   });
   if (adPts) block(ADDONS_BLOCK, { x: 0, y: 0 }, [], () => {   // 0.8 AL.6
     for (const strs of adPts) { w(0, 'POINT'); w(8, '0'); w(10, '0.0'); w(20, '0.0'); w(30, '0.0'); w(1001, 'CADCRAFT'); for (const t of strs) w(1000, t); }

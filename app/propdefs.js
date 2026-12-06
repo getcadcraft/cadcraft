@@ -534,13 +534,15 @@ export function groupsOf(ents) {
 // ---------------------------------------------------------------------------- sections from outside (P.13)
 
 const ADDED = new Map();   // key → { key, label, types, defs }
-export function addSection({ key, label, types = null, defs }) {
+export function addSection({ key, label, types = null, defs, first = false }) {
   if (typeof key !== 'string' || !/^[a-z][a-z0-9.-]{1,63}$/.test(key) || SECTIONS.includes(key)) throw new Error('addSection: a new section key (a-z, 0-9, ".", "-")');   // i18n-ignore (developer error)
   if (typeof defs !== 'function') throw new Error('addSection: defs(ents, ctx) → descriptors');   // i18n-ignore (developer error)
-  ADDED.set(key, { key, label: String(label || key), types: Array.isArray(types) ? [...types] : null, defs });
+  ADDED.set(key, { key, label: String(label || key), types: Array.isArray(types) ? [...types] : null, defs, first: !!first });
   return () => ADDED.delete(key);
 }
 export const addedSections = () => [...ADDED.keys()];
+/** FX.812: sections an add-on asked to show above every other (the selected part's own parameters) */
+export const firstSections = () => [...ADDED.values()].filter((a) => a.first).map((a) => a.key);
 export const sectionLabel = (key) => (ADDED.has(key) ? ADDED.get(key).label : t('props.sec.' + key));
 const KINDS = new Set(['len', 'ang', 'num', 'int', 'area', 'text', 'textarea', 'bool', 'choice', 'layer', 'color', 'lt', 'lw', 'tr', 'mat', 'ro', 'ro-len', 'ro-area']);
 function addedDefs(types, c) {

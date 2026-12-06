@@ -2,7 +2,7 @@
 title: 在点云上描绘竣工线
 summary: 将激光扫描（LAS、LAZ、E57、PLY、PCD、PTX、PTS或XYZ）附着到图形下方，穿过它剖切出平面切片，并对其点使用对象捕捉绘制墙、门和柱。
 keywords: 点云, pointcloudattach, pcattach, pointcloud, pc, 激光扫描, 扫描, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, 竣工, as-built, as built, 测量, 切片, 平面剖切, 节点, 捕捉, 描图, 现状条件
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## 你将制作的内容

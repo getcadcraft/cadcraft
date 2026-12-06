@@ -53,7 +53,7 @@ export const SYSTEMS = {
     colours: ['White', 'Anthracite'],
   },
   'alu-tb50': {
-    id: 'alu-tb50', name: 'Generic aluminium 50 mm, thermal break', material: 'alu',
+    id: 'alu-tb50', name: 'Generic aluminum 50 mm, thermal break', material: 'alu',
     bar: { length: 6000, kerf: 3, trimStart: 5, trimEnd: 5 },
     weld: 0, sashOverlap: 9, sashGap: 3, glassGap: 3, beadLess: 3,
     profiles: {

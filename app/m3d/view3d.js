@@ -29,6 +29,8 @@ import { Camera } from './camera.js';
 import { dimLayout, dimTextBox, dimText, dimTextSize, sectionLayout } from './infer.js';
 import { formatLength } from './units.js';
 import { viewImage } from './viewimage.js';
+import { stereoEyes, StereoPass } from './stereo-view.js';   // 0.13 MW.44
+import { floorGridLines } from './view-floor-mc.js';   // 0.13 ORS4.33
 
 const KIND_COLOR = {
   end: '--layer-green', mid: '--layer-cyan', center: '--layer-blue', edge: '--layer-red', face: '--layer-blue', guide: '--ink-2', guidept: '--ink-2',
@@ -796,7 +798,25 @@ export class View3D {
       neg.computeLineDistances();
       this.extras.add(neg);
     };
-    if (!u.present) { axis([1, 0, 0], this.c.red); axis([0, 1, 0], this.c.green); axis([0, 0, 1], this.c.blue); }
+    if (!u.present && !u.hideAxes) { axis([1, 0, 0], this.c.red); axis([0, 1, 0], this.c.green); axis([0, 0, 1], this.c.blue); }
+    // 0.13 ORS4.33: the floor grid (a square of lines on the drawing floor; the two through the origin drawn stronger)
+    if (u.floorGrid && !u.present) {
+      const fg = floorGridLines(R * 1.2), segs = (from, to) => {
+        const pts = [];
+        for (let i = from; i < to; i += 4) {
+          const l = fg.lines;
+          pts.push(new THREE.Vector3(...apply(am, [l[i], l[i + 1], 0])), new THREE.Vector3(...apply(am, [l[i + 2], l[i + 3], 0])));
+        }
+        return new THREE.BufferGeometry().setFromPoints(pts);
+      };
+      const cut = fg.lines.length - 8;
+      const fine = new THREE.LineSegments(segs(0, cut), this.xmat('floor', () => new THREE.LineBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false })));
+      this.xmat('floor').color.set(this.c.grid);
+      const strong = new THREE.LineSegments(segs(cut, fg.lines.length), this.xmat('floor0', () => new THREE.LineBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false })));
+      this.xmat('floor0').color.set(this.c.ink2);
+      this.floorStep = fg.step;
+      this.extras.add(fine, strong);
+    } else this.floorStep = 0;
     // guide lines
     const gm = this.xmat('guide', () => new THREE.LineDashedMaterial({ color: this.c.ink2, transparent: true, opacity: 0.75 }));
     gm.color.set(this.c.ink2); gm.dashSize = R / 120; gm.gapSize = R / 160;
@@ -870,6 +890,7 @@ export class View3D {
     ctx2d.drawImage(g, 0, 0);
   }
   draw() {
+    const t0 = this.onFrame ? performance.now() : 0;   // 0.13 MW.117: the Speed meter's hook; unset = one check
     const u = this.ui();
     const key = this.model.version + '|' + u.path.join('/') + '|' + JSON.stringify(this.style) + '|' + u.sel.map((s) => s.t + s.id).join(',') + '|' + this.c.bg + '|' + !!u.present + '|' + !!u.hideRest + '|' + !!u.showHidden;
     if (key !== this.builtFor) { this.build(); this.builtFor = key; }
@@ -883,8 +904,23 @@ export class View3D {
     tc.updateMatrixWorld(true);
     tc.projectionMatrix.fromArray(this.cam.proj());
     tc.projectionMatrixInverse.copy(tc.projectionMatrix).invert();
-    this.renderer.render(this.scene, tc);
+    this.drawScene(tc);
     this.drawOverlay(u);
+    this.onFrame?.(t0, performance.now());
+  }
+
+  /**
+   * 0.13 MW.44: the red and cyan 3D view. `view.stereo = {on, strength, depth, tone}` is how you look, not part of `style` (a slider move must not
+   * rebuild the meshes) and not saved: strength = the eye distance as a share of the usual (focus / 30), depth = the zero-offset distance as a
+   * share of the distance to the orbit point, tone 'grey' | 'colour'. Needs a perspective camera; picking and the overlay keep using the middle camera.
+   */
+  stereoOn() { return !!(this.stereo && this.stereo.on && this.cam.persp); }
+  drawScene(tc) {
+    if (!this.stereoOn()) { this.renderer.render(this.scene, tc); return; }
+    const st = this.stereo, focus = this.cam.distance * (Number.isFinite(st.depth) && st.depth > 0 ? st.depth : 1);
+    const eyes = stereoEyes(this.cam, { focus, eye: focus / 30 * (Number.isFinite(st.strength) ? st.strength : 1) });
+    this.stereoPass ||= new StereoPass(THREE, this.renderer);
+    this.stereoPass.render(this.scene, tc, eyes, st.tone);
   }
 
   /**
@@ -896,7 +932,7 @@ export class View3D {
     const u = this.ui();
     return viewImage({
       renderer: this.renderer, scale, type, quality,
-      render: () => this.renderer.render(this.scene, this.tcam),
+      render: () => this.drawScene(this.tcam),
       drawOverlay: (g, pr) => {
         const over = this.over, dpr = this.dpr, tmp = document.createElement('canvas');
         tmp.width = g.canvas.width; tmp.height = g.canvas.height;
@@ -1135,6 +1171,11 @@ export class View3D {
       } else if (s.t === 'd') {
         const dm = this.model.dims?.get(s.id);
         if (dm) this.drawDim(g, dimLayout(this.model, dm, this.cam), color, dashed ? 1.5 : 2);
+      } else if (s.t === 'v') {   // 0.13 MW.10: a corner picked with the selection filter: a ball (a ring while only hovered)
+        const q = this.cam.project(s.p);
+        if (!q) continue;
+        g.setLineDash([]); g.lineWidth = width; g.strokeStyle = color; g.fillStyle = color;
+        g.beginPath(); g.arc(q[0], q[1], dashed ? 6 : 5, 0, Math.PI * 2); if (dashed) g.stroke(); else g.fill();
       } else if (s.t === 'g') {
         const gd = this.model.guides.get(s.id);
         if (!gd) continue;

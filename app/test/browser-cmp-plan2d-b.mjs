@@ -382,7 +382,7 @@ const ROWS = {
     if (vis) {
       await page.selectOption('#cc-modelbg', 'grey'); await wait(250);
       const g = await bgPx();
-      ok(Math.abs(g[0] - 128) <= 2 && g[0] === g[1], 'choosing Grey in Settings greys the drawing area', JSON.stringify(g));
+      ok(Math.abs(g[0] - 128) <= 2 && g[0] === g[1], 'choosing Gray in Settings grays the drawing area', JSON.stringify(g));
       await page.selectOption('#cc-modelbg', 'theme'); await wait(150);
     }
     await page.keyboard.press('Escape'); await wait(200);

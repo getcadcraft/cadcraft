@@ -2,7 +2,7 @@
 title: Descrivere a parole le differenze tra due versioni
 summary: Confrontare due versioni di un disegno nella Cronologia e ottenere un elenco semplice: dove si trova sul foglio, quanto è grande, che cosa è stato aggiunto, rimosso o modificato, e le parole cambiate.
 keywords: modifiche, confronta, revisioni, cronologia, che cosa è cambiato, elenca a parole, versione, differenza, testo modificato
-from: 96171a90
+from: be928819
 ---
 
 Aprire {{ui:Cronologia}}, scegliere una versione e selezionare {{ui:Confronta}}. Accanto ai segni sul disegno compare un pulsante, {{ui:Elenca a parole}}.

@@ -2,7 +2,7 @@
 title: Jejak garisan seperti dibina atas awan titik
 summary: Lampirkan imbasan laser (LAS, LAZ, E57, PLY, PCD, PTX, PTS atau XYZ) di bawah lukisan, potong hirisan pelan melaluinya, dan lukis dinding, pintu serta tiang dengan snap objek pada titiknya.
 keywords: awan titik, pointcloudattach, pcattach, pointcloud, pc, imbasan laser, imbasan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, seperti dibina, as built, tinjauan, hirisan, potong pelan, nod, snap, jejak, keadaan sedia ada
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Apa yang akan anda hasilkan

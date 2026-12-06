@@ -1,0 +1,299 @@
+{
+  "format": "cadcraft-openmodelica-pin",
+  "version": 1,
+  "note": "The one OpenModelica copy this add-on version was tested with. The add-on contains none of it and CadCraft hosts none of it: every file below is fetched from the address shown, from the OpenModelica project (or, for Ubuntu system libraries, the Ubuntu archive), and checked against its size and SHA-256 before anything is unpacked. A newer add-on version carries a newer pin.",
+  "project": {
+    "name": "OpenModelica",
+    "site": "https://openmodelica.org/"
+  },
+  "licence": {
+    "name": "The OpenModelica project's licence (OSMC-License.txt in its source repository)",
+    "url": "https://github.com/OpenModelica/OpenModelica/blob/master/OSMC-License.txt"
+  },
+  "testedWith": "1.27.2",
+  "platforms": {
+    "linux-x64": {
+      "label": "Linux, 64-bit",
+      "version": "1.27.2",
+      "kind": "unpack",
+      "program": "root/usr/bin/omc",
+      "maxUnpackedBytes": 600000000,
+      "checksumsPublishedBy": [
+        "https://build.openmodelica.org/apt/dists/jammy/release/binary-amd64/Packages (Size and SHA256 of the four OpenModelica files)",
+        "https://archive.ubuntu.com/ubuntu/dists/jammy/main/binary-amd64/Packages.gz and the jammy-updates and universe indexes (the Ubuntu files)"
+      ],
+      "needs": [
+        {
+          "kind": "command",
+          "names": [
+            "clang"
+          ],
+          "label": "the C compiler \"clang\""
+        },
+        {
+          "kind": "command",
+          "names": [
+            "make"
+          ],
+          "label": "the program \"make\""
+        },
+        {
+          "kind": "library",
+          "names": [
+            "libblas.so.3"
+          ],
+          "label": "the BLAS library (libblas3)"
+        },
+        {
+          "kind": "library",
+          "names": [
+            "liblapack.so.3"
+          ],
+          "label": "the LAPACK library (liblapack3)"
+        },
+        {
+          "kind": "library",
+          "names": [
+            "libexpat.so.1"
+          ],
+          "label": "libexpat (libexpat1)"
+        },
+        {
+          "kind": "library",
+          "names": [
+            "libcurl.so.4"
+          ],
+          "label": "libcurl (libcurl4)"
+        },
+        {
+          "kind": "library",
+          "names": [
+            "libgfortran.so.5"
+          ],
+          "label": "libgfortran (libgfortran5)"
+        },
+        {
+          "kind": "library",
+          "names": [
+            "libquadmath.so.0"
+          ],
+          "label": "libquadmath (libquadmath0)"
+        },
+        {
+          "kind": "library",
+          "names": [
+            "libuuid.so.1"
+          ],
+          "label": "libuuid (libuuid1)"
+        }
+      ],
+      "after": [
+        {
+          "op": "link-system-lib",
+          "name": "libblas.so",
+          "find": [
+            "/usr/lib/x86_64-linux-gnu/blas/libblas.so.3",
+            "/usr/lib/x86_64-linux-gnu/libblas.so.3",
+            "/lib/x86_64-linux-gnu/libblas.so.3",
+            "/usr/lib64/libblas.so.3",
+            "/usr/lib/libblas.so.3"
+          ],
+          "into": "root/linklibs"
+        },
+        {
+          "op": "link-system-lib",
+          "name": "liblapack.so",
+          "find": [
+            "/usr/lib/x86_64-linux-gnu/lapack/liblapack.so.3",
+            "/usr/lib/x86_64-linux-gnu/liblapack.so.3",
+            "/lib/x86_64-linux-gnu/liblapack.so.3",
+            "/usr/lib64/liblapack.so.3",
+            "/usr/lib/liblapack.so.3"
+          ],
+          "into": "root/linklibs"
+        },
+        {
+          "op": "link-system-lib",
+          "name": "libexpat.so",
+          "find": [
+            "/usr/lib/x86_64-linux-gnu/libexpat.so.1",
+            "/lib/x86_64-linux-gnu/libexpat.so.1",
+            "/usr/lib64/libexpat.so.1",
+            "/usr/lib/libexpat.so.1"
+          ],
+          "into": "root/linklibs"
+        }
+      ],
+      "files": [
+        {
+          "name": "omc-common_1.27.2-1_all.deb",
+          "url": "https://build.openmodelica.org/apt/pool/contrib-jammy/omc-common_1.27.2-1_all.deb",
+          "bytes": 671978,
+          "sha256": "6c5b7f2501852eb48d7e46f2987f738821a569bbff2c7239389f1106eb4f8abc",
+          "unpack": "deb",
+          "from": "OpenModelica project apt repository (release channel, jammy)"
+        },
+        {
+          "name": "libomcsimulation_1.27.2-1_amd64.deb",
+          "url": "https://build.openmodelica.org/apt/pool/contrib-jammy/libomcsimulation_1.27.2-1_amd64.deb",
+          "bytes": 10858268,
+          "sha256": "ac091ef8cd400ed7c3b7d849d50424aba82ea7d4868ef33872b0e9fc12196921",
+          "unpack": "deb",
+          "from": "OpenModelica project apt repository (release channel, jammy)"
+        },
+        {
+          "name": "libomc_1.27.2-1_amd64.deb",
+          "url": "https://build.openmodelica.org/apt/pool/contrib-jammy/libomc_1.27.2-1_amd64.deb",
+          "bytes": 7690218,
+          "sha256": "8060cc2b40718fe09bfb1c570c79a84e0b42f98c0a6cd012d42adaaa6fcc62f1",
+          "unpack": "deb",
+          "from": "OpenModelica project apt repository (release channel, jammy)"
+        },
+        {
+          "name": "omc_1.27.2-1_amd64.deb",
+          "url": "https://build.openmodelica.org/apt/pool/contrib-jammy/omc_1.27.2-1_amd64.deb",
+          "bytes": 120532,
+          "sha256": "e342307422b23cc3ec119652a840ceb1db9a3099dff4fea779f9977d1c1f82ec",
+          "unpack": "deb",
+          "from": "OpenModelica project apt repository (release channel, jammy)"
+        },
+        {
+          "name": "cmake-data_3.22.1-1ubuntu1.22.04.2_all.deb",
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/c/cmake/cmake-data_3.22.1-1ubuntu1.22.04.2_all.deb",
+          "bytes": 1912796,
+          "sha256": "0009fa5659c702cb654f868a6d1e7ebd4f8d230092df2f086a32aab2fa00b9ba",
+          "unpack": "deb",
+          "from": "Ubuntu 22.04 archive"
+        },
+        {
+          "name": "cmake_3.22.1-1ubuntu1.22.04.2_amd64.deb",
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/c/cmake/cmake_3.22.1-1ubuntu1.22.04.2_amd64.deb",
+          "bytes": 5010038,
+          "sha256": "55a46b2f9bbc8899ae6772f0313ca2dd88801a514feaa488c88094c4fafa83c5",
+          "unpack": "deb",
+          "from": "Ubuntu 22.04 archive"
+        },
+        {
+          "name": "libaec0_1.0.6-1_amd64.deb",
+          "url": "https://archive.ubuntu.com/ubuntu/pool/universe/liba/libaec/libaec0_1.0.6-1_amd64.deb",
+          "bytes": 20132,
+          "sha256": "55f884476a610f8a2c5b7826959b44dfe523b5c2a0347585c28639c97e34aafd",
+          "unpack": "deb",
+          "from": "Ubuntu 22.04 archive"
+        },
+        {
+          "name": "libarchive13_3.6.0-1ubuntu1.9_amd64.deb",
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/liba/libarchive/libarchive13_3.6.0-1ubuntu1.9_amd64.deb",
+          "bytes": 367752,
+          "sha256": "979865c53912b227b8d65d208cd5810bcc3c535a042203a68eb1337dadd6d6c4",
+          "unpack": "deb",
+          "from": "Ubuntu 22.04 archive"
+        },
+        {
+          "name": "libblas-dev_3.10.0-2ubuntu1_amd64.deb",
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/l/lapack/libblas-dev_3.10.0-2ubuntu1_amd64.deb",
+          "bytes": 163792,
+          "sha256": "8244ba58aad181963a3858a641568cd60c9973de16797d01c7e07e1ce2d868c6",
+          "unpack": "deb",
+          "from": "Ubuntu 22.04 archive"
+        },
+        {
+          "name": "libexpat1-dev_2.4.7-1ubuntu0.11_amd64.deb",
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/e/expat/libexpat1-dev_2.4.7-1ubuntu0.11_amd64.deb",
+          "bytes": 156616,
+          "sha256": "a76946d0bada90a47a4a96a628a8202b563170d256f4ddf50931e03446621d8c",
+          "unpack": "deb",
+          "from": "Ubuntu 22.04 archive",
+          "omit": [
+            "./usr/lib/x86_64-linux-gnu/libexpat.so"
+          ],
+          "omitWhy": "the package links libexpat.so to an absolute path on the system (/lib/x86_64-linux-gnu/libexpat.so.1.8.7), which this add-on never unpacks; the link name is made by the step below from the computer's own libexpat1"
+        },
+        {
+          "name": "libhdf5-103-1_1.10.7+repack-4ubuntu2_amd64.deb",
+          "url": "https://archive.ubuntu.com/ubuntu/pool/universe/h/hdf5/libhdf5-103-1_1.10.7+repack-4ubuntu2_amd64.deb",
+          "bytes": 1294662,
+          "sha256": "0e2ea8acee333ad1a63cf64b8b0435b2a2e4575bad7336bffe326745b21850be",
+          "unpack": "deb",
+          "from": "Ubuntu 22.04 archive"
+        },
+        {
+          "name": "libjsoncpp25_1.9.5-3_amd64.deb",
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/libj/libjsoncpp/libjsoncpp25_1.9.5-3_amd64.deb",
+          "bytes": 79966,
+          "sha256": "8844bfab4691b56cf49e741b65389147b03168bef4254b31ae97ad679d199a78",
+          "unpack": "deb",
+          "from": "Ubuntu 22.04 archive"
+        },
+        {
+          "name": "liblapack-dev_3.10.0-2ubuntu1_amd64.deb",
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/l/lapack/liblapack-dev_3.10.0-2ubuntu1_amd64.deb",
+          "bytes": 4773640,
+          "sha256": "37ea7dc25f82a26aeaf6220f50892c823d29aa23d303d2f7bdb4912d50eca92e",
+          "unpack": "deb",
+          "from": "Ubuntu 22.04 archive"
+        },
+        {
+          "name": "libomniorb4-2_4.2.5-1_amd64.deb",
+          "url": "https://archive.ubuntu.com/ubuntu/pool/universe/o/omniorb-dfsg/libomniorb4-2_4.2.5-1_amd64.deb",
+          "bytes": 1212914,
+          "sha256": "ed8039b622d18096c2dad7fe4d6eeb6f885b45b0bb2541a62d7f9bc28ae95890",
+          "unpack": "deb",
+          "from": "Ubuntu 22.04 archive"
+        },
+        {
+          "name": "libomnithread4_4.2.5-1_amd64.deb",
+          "url": "https://archive.ubuntu.com/ubuntu/pool/universe/o/omniorb-dfsg/libomnithread4_4.2.5-1_amd64.deb",
+          "bytes": 12654,
+          "sha256": "fa1900a4968d27ccdacd1a8f02ffa4f76b9d3320442bf0e9383981d63efb9038",
+          "unpack": "deb",
+          "from": "Ubuntu 22.04 archive"
+        },
+        {
+          "name": "librhash0_1.4.2-1ubuntu1_amd64.deb",
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/r/rhash/librhash0_1.4.2-1ubuntu1_amd64.deb",
+          "bytes": 124594,
+          "sha256": "7355f23816c15acd96072a292823f7e33232ae29e794d69e694c7ddf2043ba2f",
+          "unpack": "deb",
+          "from": "Ubuntu 22.04 archive"
+        },
+        {
+          "name": "libsz2_1.0.6-1_amd64.deb",
+          "url": "https://archive.ubuntu.com/ubuntu/pool/universe/liba/libaec/libsz2_1.0.6-1_amd64.deb",
+          "bytes": 5354,
+          "sha256": "da2011ac840f6a6cff634d606b6cadb5456d576e5f601eea4acd7e8bfbbd7c01",
+          "unpack": "deb",
+          "from": "Ubuntu 22.04 archive"
+        },
+        {
+          "name": "libuv1_1.43.0-1ubuntu0.1_amd64.deb",
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/libu/libuv1/libuv1_1.43.0-1ubuntu0.1_amd64.deb",
+          "bytes": 92708,
+          "sha256": "42f5ebc9d1770e2589444d326d2adadd1308cdcf2974b629f80150e4159e9c79",
+          "unpack": "deb",
+          "from": "Ubuntu 22.04 archive"
+        }
+      ]
+    },
+    "windows-x64": {
+      "label": "Windows, 64-bit",
+      "version": "1.27.1",
+      "kind": "installer",
+      "versionNote": "The OpenModelica project publishes no 1.27.2 installer for Windows; 1.27.1 is the newest one.",
+      "checksumsPublishedBy": [
+        "https://build.openmodelica.org/omc/builds/windows/releases/1.27/1/64bit/OpenModelica-v1.27.1-64bit.exe.md5sum (an MD5 only; the SHA-256 below was computed from the downloaded file, whose MD5 equals the published one)"
+      ],
+      "files": [
+        {
+          "name": "OpenModelica-v1.27.1-64bit.exe",
+          "url": "https://build.openmodelica.org/omc/builds/windows/releases/1.27/1/64bit/OpenModelica-v1.27.1-64bit.exe",
+          "bytes": 1641607496,
+          "sha256": "b7479c752e11648e7859341f986aa981a400ef3071e8e718101a8375037eaa8d",
+          "md5": "d3852e01a89a49845e6be63a64462639",
+          "unpack": "installer",
+          "from": "OpenModelica project (official 64-bit installer)"
+        }
+      ]
+    }
+  }
+}

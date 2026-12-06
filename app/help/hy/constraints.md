@@ -2,7 +2,7 @@
 title: Սահմանափակել գծագիրը
 summary: Պահեք գծերը հորիզոնական, ծայրերը միացված և չափերը ֆիքսված՝ երկրաչափական և չափային սահմանափակումներով, և թույլ տվեք, որ գծագիրը հետևի, երբ փոխում եք չափը։
 keywords: սահմանափակում, սահմանափակումներ, պարամետրային, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, ազատության աստիճաններ, լրիվ սահմանափակված
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Ինչ կստեղծեք

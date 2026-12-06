@@ -2,7 +2,7 @@
 title: Vinna saman að einni teikningu með Live TeamWork
 summary: Hvað breytist í CadCraft meðan þú ert í Live TeamWork-lotu frá CadCraft Studio: bendlar og val annarra, hlutir sem einhver er að breyta, læsingar gestgjafans, þín eigin afturköllun og tenging úr vafra á sama neti.
 keywords: live, live teamwork, studio live, saman, vinna saman, samvinna, lota, deila í beinni, tengja, bendill, haldið, breyting, læsing, livelock, liveunlock, livehold, halda lagi, halda svæði, lás, afturkalla, gestgjafi, aðstoðarmaður, sama skrá, margir, hægur, takmörk, hver breytti, nýlegar breytingar, breytingaskrá
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Hvað þú lærir

@@ -2,7 +2,7 @@
 title: Izvoz 3D modela kao USD
 summary: Zapišite puna tijela s kartice 3D kao USD za programe za renderiranje i drugi 3D softver.
 keywords: usd, usda, usdc, usdz, openusd, izvoz, 3d, puna tijela, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Puna tijela s kartice 3D mogu se zapisati kao USD.

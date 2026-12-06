@@ -2,7 +2,7 @@
 title: PDF 底图与 PDF 导入
 summary: 将 PDF 页面放在图形下方以便描图和打印，或把页面中的线条和文字转换为图形对象。
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, 底图, 描图, 导入PDF, 扫描, 平面图, 淡化, 裁剪, 图层, 捕捉, 打开PDF
-from: aa301d0f
+from: d7648609
 ---
 
 ## 两种导入 PDF 页面的方式

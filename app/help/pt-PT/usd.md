@@ -2,7 +2,7 @@
 title: Exportar o modelo 3D como USD
 summary: Guardar os sólidos do separador 3D em USD para programas de renderização e outro software 3D.
 keywords: usd, usda, usdc, usdz, openusd, exportar, 3d, sólidos, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Os sólidos do separador 3D podem ser guardados como USD.

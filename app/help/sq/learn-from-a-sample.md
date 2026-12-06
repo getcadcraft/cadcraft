@@ -2,7 +2,7 @@
 title: Mëso nga një vizatim shembull
 summary: Hap shtëpinë shembull ose as-built të CadCraft dhe ecën nëpër fletët, blloqet e titullit, përmasat dhe shtresat e tij.
 keywords: shembull, shembuj, vizatim shembull, mëso, mësim, udhëzues, bllok titulli, fletë, as-built, grup arkitekturor, hap një shembull
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Çfarë do të mësosh

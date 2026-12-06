@@ -2,7 +2,6 @@
   "@locale": "es-MX",
   "@name": "Español (México)",
   "@note": "Draft translation, not yet reviewed by a native speaker",
-  "@about": "Windows and doors add-on (0.8 SU.874). Words of the add-on only; part names are keys of lib/model.js.",
   "warn.barcode": {
     "one": "1 etiqueta no tuvo espacio para un código de barras legible; lleva su clave escrita.",
     "other": "{n} etiquetas no tuvieron espacio para un código de barras legible; llevan su clave escrita."
@@ -42,7 +41,7 @@
   "cmd.window.help": "Coloca ventanas y puertas: elija la esquina inferior izquierda; las opciones fijan tamaño, distribución, sistema de perfiles, color y vidrio.",
   "cmd.winlist.help": "La lista del taller: piezas de perfil y barras por cortar, vidrio, herrajes y juntas, problemas.",
   "cmd.winbars.help": "Las barras por cortar: qué piezas y ángulos en cada barra y qué sobra de cada una.",
-  "ask.win.at": "Esquina inferior izquierda de la {kind} ({size}, distribución {layout}, {system}, {colour}) [Tamaño/Distribución/sIstema/Color/Tipo/Vidrio] <Enter para terminar>:",
+  "ask.win.at": "Precise la esquina inferior izquierda de {kind} ({size}, presentación {layout}, {system}, {colour}) [Size/Layout/sYstem/Color/Kind/Glass] 〈Enter para terminar〉:",
   "ask.win.size": "Tamaño exterior del marco, ancho x alto en {unit}:",
   "ask.win.layout": "Distribución: columnas unidas con |, celdas de arriba hacia abajo unidas con /, cada una F L R TL TR o T, ~alto, @ancho (TL|TR, F~600/TL@900|TR):",
   "ask.win.system": "Sistema de perfiles — {list}:",

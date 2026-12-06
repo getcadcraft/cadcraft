@@ -2,7 +2,7 @@
 title: Kesish va choʻzish
 summary: Chiziqlarni boshqalar kesishgan joyda qisqartiring va boshqalarga yetguncha choʻzing, bitta-bitta yoki bir nechtasini yoʻl sudrab bir vaqtda.
 keywords: trimextendmode, oyna sudrash, kesish, choʻzish, tr, ex, tez kesish, sudrash, erkin, yoʻl, toʻsiq, kesishish, shift, kesuvchi chegaralar, chegara chiziqlari, edgemode, rejim, standart, tez, oʻchirish, oldindan koʻrish, devorlar, tozalash
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Nimani oʻrganasiz

@@ -2,7 +2,7 @@
 title: Skizzen zu anderen Bauteil-Modellierern und zurück verschieben
 summary: Schreiben Sie ein Makro, das Ihre Zeichnung als eine Skizze mit Abhängigkeiten in einem Bauteil-Modellierer neu aufbaut, und öffnen Sie eine daraus exportierte Skizze.
 keywords: Skizze, Makro, swb, vba, Export, Bauteil-Modellierer, globale Variablen, Gleichungen, Beziehungen, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

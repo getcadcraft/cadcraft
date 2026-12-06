@@ -2,7 +2,7 @@
 title: 3D މޮޑެލް USD އަށް އެކްސްޕޯޓް ކުރޭ
 summary: 3D ޓެބުގެ ސޮލިޑްތައް ރެންޑަރިންގ ޕްރޮގްރާމްތަކަށާއި އެހެން 3D ސޮފްޓްވެއާތަކަށް USD ގެ ގޮތުން ލިޔޭ.
 keywords: usd, usda, usdc, usdz, openusd, export, 3d, solids, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D ޓެބުގެ ސޮލިޑްތައް USD ގެ ގޮތުން ލިޔެވިދާނެއެވެ.

@@ -2,7 +2,7 @@
 title: Radi na jednom crtežu zajedno uz Live TeamWork
 summary: Šta se mijenja u CadCraftu dok si u sesiji Live TeamWork iz CadCraft Studija: tuđi kursori i izbori, objekti koje neko uređuje, zaključavanja domaćina, tvoje vlastito poništavanje, i pridruživanje iz preglednika na istoj mreži.
 keywords: live, live teamwork, studio live, zajedno, zajednički rad, uređivanje zajedno, sesija, podijeli uživo, pridruži se, kursor, zadržano, uređivanje, zaključaj, livelock, liveunlock, livehold, zadrži sloj, zadrži područje, lokot, poništi, domaćin, asistent, ista datoteka, mnogo ljudi, sporo, ograničenje, ko je promijenio, nedavne izmjene, dnevnik izmjena
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Šta ćeš naučiti

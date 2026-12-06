@@ -2,7 +2,7 @@
 title: Live TeamWork bilan bitta chizmada birgalikda ishlash
 summary: CadCraft Studio dagi Live TeamWork seansida nima oʻzgaradi: boshqa odamlarning kursorlari va tanlovlari, kimdir tahrirlayotgan obyektlar, xostning qulflari, sizning ortga qaytarishingiz va bir xil tarmoqdagi brauzerdan qoʻshilish.
 keywords: live, live teamwork, studio live, birga, hamkorlik, birgalikda tahrirlash, seans, jonli ulashish, qoʻshilish, kursor, ushlab turilgan, tahrirlanmoqda, qulf, livelock, liveunlock, livehold, qatlamni ushlab turish, hudud ushlab turish, ortga qaytarish, xost, yordamchi, bir xil fayl, koʻp odam, sekin, cheklov, kim oʻzgartirdi, soʻnggi tahrirlar, tahrirlar jurnali
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Nimalarni oʻrganasiz

@@ -2,7 +2,7 @@
 title: Exporter le modèle 3D en USD
 summary: Écrire les solides de l'onglet 3D en USD pour les logiciels de rendu et les autres logiciels 3D.
 keywords: usd, usda, usdc, usdz, openusd, exporter, 3d, solides, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Les solides de l'onglet 3D peuvent être écrits en USD.

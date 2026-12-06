@@ -2,7 +2,7 @@
 title: Tambah teks dan label
 summary: Letakkan label bilik dengan teks satu baris, tulis nota berlilit dengan teks perenggan yang ditaip terus, dan sunting teks kemudian.
 keywords: teks, dtext, mtext, mleader, multileader, petunjuk, revcloud, awan semakan, awan, cari, ganti, cari dan ganti, perenggan, lilit, jarak baris, label, nota, anotasi, tinggi, jajar, textmask, topeng latar belakang, topeng, wipeout, putaran, sunting teks, ddedit, textedit, fon
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Apa yang anda akan hasilkan

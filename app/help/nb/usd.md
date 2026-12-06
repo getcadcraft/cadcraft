@@ -2,7 +2,7 @@
 title: Eksporter 3D-modellen som USD
 summary: Skriv volumlegemene på 3D-fanen som USD for gjengivelsesprogrammer og annen 3D-programvare.
 keywords: usd, usda, usdc, usdz, openusd, eksport, 3d, volumlegemer, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D-fanens volumlegemer kan skrives som USD.

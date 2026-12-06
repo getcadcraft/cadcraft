@@ -3,7 +3,7 @@ title: Lighting plots: getting started
 summary: What the Lighting plots add-on does in CadCraft, how to switch it on, and how to hang your first fixtures on a position.
 section: start
 order: 1
-keywords: lighting, lighting plot, stage, theatre, fixture, instrument, position, pipe, truss, channel, dimmer, DMX, gel, unit number, add-on
+keywords: lighting, lighting plot, stage, theatre, fixture, instrument, position, pipe, truss, channel, dimmer, DMX, gel, unit number, add-on, theater
 ---
 
 ## What it is
@@ -17,7 +17,7 @@ It is off until you switch it on: {{ui:Settings}} › {{ui:General}} › {{ui:Ad
 1. Type {{cmd:LPOS}}. Give the position a name (`1E`), choose its kind (Pipe, Truss, Boom or Floor line), click its points and press Enter.
 2. Type {{cmd:LFIX}}, choose a fixture type, and click where each fixture goes. A fixture within the distance set in the add-on's settings of a position hangs on it. Type {{ui:S}} (Spread), click a position and give a number to space that many fixtures evenly along it.
 3. Type {{cmd:LNUM}} and press Enter. Unit numbers run along each position from the point you drew first, starting again at 1 on each. Type {{ui:C}} first to give channels as well, from the number you choose.
-4. Select fixtures and type {{cmd:LSET}} to set the purpose, colour, channel, address, wattage or a note. For the channel, address and unit, `101+` numbers the selection in a row from 101, left to right (`101+2` counts by two).
+4. Select fixtures and type {{cmd:LSET}} to set the purpose, color, channel, address, wattage or a note. For the channel, address and unit, `101+` numbers the selection in a row from 101, left to right (`101+2` counts by two).
 5. Type {{cmd:LSCHED}} or {{cmd:LHOOK}} to print the schedule or the hookup, and click a point to draw it as a table in the drawing. {{cmd:LLEGEND}} draws the legend.
 
 ## Classes

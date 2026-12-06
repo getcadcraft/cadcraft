@@ -2,7 +2,7 @@
 title: Traça les línies de l'obra acabada sobre un núvol de punts
 summary: Adjunteu un escaneig làser (LAS, LAZ, E57, PLY, PCD, PTX, PTS o XYZ) sota el dibuix, feu-hi un tall de planta i dibuixeu murs, portes i pilars amb la referència a objectes sobre els seus punts.
 keywords: núvol de punts, pointcloudattach, pcattach, pointcloud, pc, escaneig làser, escaneig, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, obra acabada, as built, topografia, tall, tall de planta, node, referència, traça, condicions existents
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Què obtindreu

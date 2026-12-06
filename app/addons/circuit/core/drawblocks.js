@@ -217,17 +217,25 @@ export function partAttrs(type, { tag = '', values = {}, pick = {} } = {}) {
 }
 
 /**
- * Attribute text that would read upside down on a part turned past 90 degrees is given its own place (attloc) turned half round,
- * anchored on the other corner, so it covers the same spot and reads upright (the way Electrical does it).
+ * Attribute text on a turned part gets its own place (attloc) so it always reads upright: the text keeps its own direction on the
+ * drawing (CL.10, owner polish list: a part turned a quarter turn had its value text standing on end). It covers the same spot: the
+ * anchor is chosen from the side of the point the text body lies on once the part is turned (left of the point, right of it, above,
+ * below), so the text stays clear of the symbol the way it was drawn.
  */
 export function uprightAttloc(blk, rot = 0) {
   const r = (((rot % TAU) + TAU) % TAU), out = {};
+  if (r < 1e-9 || TAU - r < 1e-9) return null;
+  const norm = (a) => { let x = ((a % TAU) + TAU) % TAU; if (x > Math.PI + 1e-9) x -= TAU; return x; };
   for (const d of blk?.attdefs || []) {
     if (d.invisible || d.constant) continue;
-    if (Math.cos(r + (d.rot || 0)) > -1e-9) continue;
-    const ha = { left: 'right', right: 'left' }[d.ha || 'left'] || 'center';
-    const va = { top: 'bottom', bottom: 'top', baseline: 'top' }[d.va || 'baseline'] || 'middle';
-    out[d.tag] = { x: d.x, y: d.y, h: d.h, rot: (d.rot || 0) + Math.PI, ha, va, wf: d.wf || 1, layer: d.layer ?? '0', color: d.color ?? null, invisible: false };
+    const dr = d.rot || 0;
+    // direction the text body lies in from its anchor, in block terms (before the part is turned)
+    const dx = { left: 1, right: -1 }[d.ha || 'left'] || 0, dy = { top: -1, bottom: 1, baseline: 1 }[d.va || 'baseline'] || 0;
+    const c = Math.cos(dr), s = Math.sin(dr), bx = dx * c - dy * s, by = dx * s + dy * c;
+    const co = Math.cos(r), si = Math.sin(r), wx = bx * co - by * si, wy = bx * si + by * co;
+    const ha = wx > 0.5 ? 'left' : wx < -0.5 ? 'right' : 'center';
+    const va = wy > 0.5 ? 'bottom' : wy < -0.5 ? 'top' : 'middle';
+    out[d.tag] = { x: d.x, y: d.y, h: d.h, rot: norm(dr - r), ha, va, wf: d.wf || 1, layer: d.layer ?? '0', color: d.color ?? null, invisible: false };
   }
   return Object.keys(out).length ? out : null;
 }

@@ -2,7 +2,7 @@
 title: Ishidi lesisheshayo: imiyalo engu-40 yansuku zonke
 summary: Ikhasi elilodwa elinemiyalo engu-40 oyoyisebenzisa kakhulu, amagama ayo amafushane, nezinkinobho ezisindisa isikhathi. Yilanyelele njenge-PDF ukuze uyiphrinte.
 keywords: ishidi lesisheshayo, ireferensi esheshayo, imiyalo, ama-alias, amagama amafushane, oqalayo, susa, sika, phrinta, pdf, izinqamuleli
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Bhala igama elifushane (i-alias) bese ucindezela Enter, noma uchofoze ithuluzi. Esc iyakhansela. I-Enter emugqeni ongenalutho iphinda umyalo wokugcina.

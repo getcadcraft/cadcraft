@@ -2,7 +2,7 @@
 title: Wspólna praca nad jednym rysunkiem w Live TeamWork
 summary: Co zmienia się w CadCraft, gdy jesteś w sesji Live TeamWork z CadCraft Studio: kursory i zaznaczenia innych osób, obiekty, które ktoś edytuje, blokady hosta, Twoje własne cofanie oraz dołączanie z przeglądarki w tej samej sieci.
 keywords: live, live teamwork, studio live, razem, współpraca, współedycja, sesja, udostępnij na żywo, dołącz, kursor, wstrzymany, edycja, blokada, livelock, liveunlock, livehold, wstrzymaj warstwę, wstrzymaj obszar, kłódka, cofnij, host, asystent, ten sam plik, wiele osób, wolno, limit, kto zmienił, ostatnie zmiany, dziennik edycji
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Czego się nauczysz

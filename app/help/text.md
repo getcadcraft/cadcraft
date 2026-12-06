@@ -119,7 +119,7 @@ A dimension's measured value is not text, so it is never replaced: in `<> TYP.`,
 ## Hide the lines behind a label
 
 1. Select the texts, type {{cmd:TEXTMASK}} and press {{key:Enter}}.
-2. `B` paints the drawing's background behind them; `C` asks for a colour number. `O` takes the mask away.
+2. `B` paints the drawing's background behind them; `C` asks for a color number. `O` takes the mask away.
 3. `Border offset factor`: {{key:Enter}} keeps 1.5, half a text height round the text.
 
 The mask covers lines under the text, on screen and when you plot. DWG 2004 or later and DXF 2000 keep it; the 2000 DWG format and DXF R12 cannot, and the save says so.

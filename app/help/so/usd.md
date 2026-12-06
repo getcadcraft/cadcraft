@@ -2,7 +2,7 @@
 title: U dhoofi moodelka 3D sida USD
 summary: Qor walxaha adag ee tab-ka 3D sida USD si loo sawiro barnaamijyada iyo software-ka 3D kale.
 keywords: usd, usda, usdc, usdz, openusd, dhoofin, 3d, walxaha adag, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Walxaha adag ee tab-ka 3D waxaa loo qori karaa USD.

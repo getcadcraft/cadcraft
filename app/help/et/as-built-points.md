@@ -2,7 +2,7 @@
 title: Tegelike punktide kontroll
 summary: Loe punktid, mille mõõdistusmeeskond on mõõtnud, ja võrdle neid joonise punktide ja plokkidega: tolerantsi sees või väljas, mõõtmata, lisa — märgitud joonisele ja salvestatud CSV-aruandena.
 keywords: tegelik teostus, as-built, as built, asbuilt, mõõdistus, total station, paigaldamine, märkimine, punktifail, csv, txt, pnezd, penzd, xyz, tolerants, kõrvalekalle, kontroll, võrdle, exportpoints, paigutuspunktid
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) on {{cmd:EXPORTPOINTS}} teine pool: sa eksporditakse joonise punktid välitööks, meeskond seab need maastikule ja mõõdab, mis on ehitatud, ning ASBUILT võrdleb nende faili joonisega.

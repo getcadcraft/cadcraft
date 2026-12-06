@@ -2,7 +2,7 @@
 title: 自訂按鈕（我的工具）
 summary: 新增可執行自訂巨集的工具列按鈕，為按鈕指定快速鍵，以檔案形式分享，並從 CUIx 自訂檔匯入按鈕。
 keywords: 我的工具, 自訂按鈕, 工具列按鈕, 巨集, macro, macros, cui, cuix, 自訂, customize, customise, 功能表, 快速鍵, 鍵盤快速鍵, diesel, ^c^c, 匯入按鈕, 匯出按鈕
-from: 36618802
+from: dad2ecc0
 ---
 
 ## 學習內容

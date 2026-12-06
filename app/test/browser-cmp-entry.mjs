@@ -143,7 +143,7 @@ const ROWS = {
     ok(await cc(() => JSON.parse(localStorage.getItem('cadcraft.settings') || '{}').decimalComma === 'on'), 'the choice is saved');
     await type('CIRCLE'); await type('0;0'); await type('2,5');
     const c = (await ents()).filter((e) => e.type === 'circle');
-    ok(c.length === 1 && c[0].cx === 0 && c[0].cy === 0 && c[0].r === 2.5, 'on: CIRCLE centre 0;0, radius 2,5 = 2.5', JSON.stringify(c[0]));
+    ok(c.length === 1 && c[0].cx === 0 && c[0].cy === 0 && c[0].r === 2.5, 'on: CIRCLE center 0;0, radius 2,5 = 2.5', JSON.stringify(c[0]));
     await type('LINE'); await type('1,5;2,5'); await type('@3,5<90'); await enter();
     l = (await ents()).filter((e) => e.type === 'line');
     const k = l.find((e) => e.x1 === 1.5);

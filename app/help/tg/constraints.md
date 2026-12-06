@@ -2,7 +2,7 @@
 title: Маҳдуд кардани нақша
 summary: Хатҳоро уфуқӣ, нуқтаҳоро якҷоя ва андозаҳоро собит нигоҳ доред бо маҳдудиятҳои геометрӣ ва андозавӣ, ва нақша пас аз тағйири андоза худ тағйир ёбад.
 keywords: маҳдудият, маҳдудиятҳо, параметрӣ, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, дараҷаҳои озодӣ, пурра маҳдуд
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Чӣ месозед

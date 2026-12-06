@@ -2,7 +2,7 @@
 title: Risanje brez vida
 summary: Vklopite Dostop in CadCraft vsak ukaz in rezultat pove prek bralnika zaslona, opiše risbo in to, kar je blizu kazalke, omogoča premikanje kazalke s tipkovnico, predvaja zvok za vsako lovljenje in ročico ter sprejema ukaze z glasom, kjer to vaš brskalnik zmore na vašem računalniku.
 keywords: dostopnost, bralnik zaslona, slepota, slabovidnost, NVDA, VoiceOver, JAWS, Orca, tipkovna kazalka, glasovni ukazi, govor, zvoki, zvoki lovljenja, opiši risbo, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Dostop** vam omogoča risanje, ne da bi videli zaslon. Je izklopljen, dokler ga ne vklopite, da ga kdo ne dobi po naključju.

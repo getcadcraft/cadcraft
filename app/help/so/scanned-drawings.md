@@ -2,7 +2,7 @@
 title: Naqshadaha skaanka ah iyo raadinta
 summary: Keen xaashi skaanka ah, u dhig miisaan oo geesood ka dhig, nadiifi, jar qaybo ka mid ah, ka tirtir qaybo, ku qabo khadadka oo u beddel khadad iyo qaansooyin.
 keywords: skaan, naqshad skaanka ah, raster, tiff, jpeg, png, miisaan, isku hagaaji, deskew, despeckle, threshold, madow iyo cad, jar, tirtir, raadin, vectorize, snap, qaansooyin, xarriijin, naqshado duug ah, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Xaashi warqad ah ilaa walxaha naqshadda

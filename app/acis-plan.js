@@ -16,6 +16,7 @@
  *   wireBoxPrims(items) → [{ k: 'L', … box: true }]   the boxes of their wireframes, for bounds and picking (geom.js)
  *   planBoxOf(items) → { minX, minY, maxX, maxY } | null
  *   meshWire(mesh) → wire                   a mesh's edges (an M×N mesh with its closed flags; a polyface without its invisible edges)
+ *   acisChoice() / setAcisChoice(choice) / acisQuality() / onAcisChoice(fn)   how finely curved faces are drawn (MW.88; plan lines made again on a change)
  *   planCounts(items) → { solids, surfaces, meshes }
  */
 
@@ -33,7 +34,24 @@ export function loadReader() {
 }
 
 const EMPTY = { segs: new Float64Array(0), n: 0, box: null };
-const wires = new WeakMap();
+let wires = new WeakMap();
+
+// MW.88: how finely the curved faces of solids are drawn: the person's choice (Settings › CadCraft, lib/acis/ui.js cleanChoice
+// shape), never written into a drawing. Plan lines, hidden-line views and the 3D tab (and its STL / OBJ / GLB export) all read it.
+let choice = { preset: 'normal', angle: 7.5, sag: 0, maxEdge: 0 };
+const choiceListeners = new Set();
+export const acisChoice = () => choice;
+/** the choice as readAcis' `quality`: 'coarse' | 'normal' | 'fine' | { angle, sag, maxEdge } */
+export function acisQuality() { return choice.preset === 'custom' ? { angle: choice.angle, sag: choice.sag, maxEdge: choice.maxEdge } : choice.preset; }
+export function setAcisChoice(c) {
+  const next = { preset: ['coarse', 'normal', 'fine', 'custom'].includes(c?.preset) ? c.preset : 'normal', angle: Number.isFinite(+c?.angle) && +c.angle >= 0.5 && +c.angle <= 90 ? +c.angle : 7.5, sag: Number.isFinite(+c?.sag) && +c.sag > 0 ? +c.sag : 0, maxEdge: Number.isFinite(+c?.maxEdge) && +c.maxEdge > 0 ? +c.maxEdge : 0 };
+  if (JSON.stringify(next) === JSON.stringify(choice)) return false;
+  choice = next;
+  wires = new WeakMap();   // plan lines are made again at the new fineness
+  for (const f of [...choiceListeners]) { try { f(choice); } catch (err) { console.error(err); } }
+  return true;
+}
+export function onAcisChoice(fn) { choiceListeners.add(fn); return () => choiceListeners.delete(fn); }
 
 /** Segments collected once: duplicates (and the ones that fall to a point) dropped, ends matched within `q`. */
 class Segs {
@@ -148,7 +166,7 @@ export function wireOf(item) {
   else if (item.acis) {
     if (!cc) return null;
     let r = null;
-    try { r = cc.readAcis(item.acis); } catch { r = null; }
+    try { r = cc.readAcis(item.acis, { quality: acisQuality() }); } catch { r = null; }
     w = r && r.bodies?.length ? bodiesWire(r.bodies) : EMPTY;
   } else w = EMPTY;
   wires.set(item, w);

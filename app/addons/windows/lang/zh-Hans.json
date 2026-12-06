@@ -40,7 +40,7 @@
   "cmd.window.help": "放置窗和门：拾取左下角；通过选项设置尺寸、布局、型材系统、颜色和玻璃。",
   "cmd.winlist.help": "加工清单：型材件和待锯切的型材条、玻璃、五金和密封条、问题。",
   "cmd.winbars.help": "待锯切的型材条：每根型材条上有哪些件和角度，以及各剩余多少。",
-  "ask.win.at": "{kind}的左下角（{size}，布局{layout}，{system}，{colour}）[尺寸(S)/布局(L)/系统(Y)/颜色(C)/种类(K)/玻璃(G)] <按 Enter 键结束>：",
+  "ask.win.at": "指定{kind}的左下角（{size}，布局{layout}，{system}，{colour}）[尺寸(S)/布局(L)/系统(Y)/颜色(C)/类型(K)/玻璃(G)] <按Enter键结束>：",
   "ask.win.size": "框的外形尺寸，宽 x 高，单位为{unit}：",
   "ask.win.layout": "布局：列用 | 连接，从上到下的格用 / 连接，每格为 F L R TL TR 或 T，~高度，@宽度（TL|TR、F~600/TL@900|TR）：",
   "ask.win.system": "型材系统：{list}：",

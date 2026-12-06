@@ -2,7 +2,7 @@
 title: Desene scanate și vectorizarea
 summary: Aduceți o planșă scanată, scalați-o și aliniați-o, curățați-o, ștergeți părți din ea, prindeți-vă de liniile ei și vectorizați-o în linii și arce.
 keywords: scanare, desen scanat, raster, tiff, jpeg, png, scară, aliniere, îndreptare, curățare de pete, prag, alb-negru, decupare, ștergere, vectorizare, agățare, arce, hașură, desene pe hârtie, desene vechi, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## De la o planșă de hârtie la obiecte de desen

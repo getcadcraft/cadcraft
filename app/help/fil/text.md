@@ -2,7 +2,7 @@
 title: Magdagdag ng teksto at label
 summary: Maglagay ng label ng silid gamit ang single-line text, sumulat ng nakabalot na note gamit ang paragraph text na tinype sa mismong lugar, at i-edit ang teksto pagkatapos.
 keywords: teksto, dtext, mtext, mleader, multileader, leader, revcloud, revision cloud, cloud, hanapin, palitan, hanapin at palitan, paragraph, wrap, line spacing, label, note, annotation, taas, justify, textmask, background mask, mask, wipeout, rotation, i-edit ang teksto, ddedit, textedit, font
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Ano ang gagawin mo

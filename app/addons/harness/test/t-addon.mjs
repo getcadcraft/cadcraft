@@ -48,7 +48,7 @@ const n1 = doc.undoStack.length;
 await type('HWIRE', 'C', 'rd', 'G', '2.5', '');
 fr = await rowsOf('harness-fromto');
 const rowF1 = fr.find((r) => r[1] === '-F1:2');
-ok(rowF1 && rowF1[3] === 'RD' && rowF1[4] === '2.5', 'HWIRE: colour RD and gauge 2.5 on the selected wire', JSON.stringify(rowF1));
+ok(rowF1 && rowF1[3] === 'RD' && rowF1[4] === '2.5', 'HWIRE: color RD and gauge 2.5 on the selected wire', JSON.stringify(rowF1));
 ok(doc.undoStack.length === n1 + 1, 'the whole command is one undo step');
 doc.undo();
 fr = await rowsOf('harness-fromto');
@@ -69,9 +69,9 @@ ok(fr.filter((r) => r[5] === 'H05V-K').length === 2 && fr.filter((r) => r[6] ===
   const wire = doc.get(F.w.x1s1.id);
   const pd = P.defsFor('line', [wire], {});
   const fc = pd.find((x) => x.key === 'harness:c'), fg = pd.find((x) => x.key === 'harness:g'), fi = pd.find((x) => x.key === 'harness:i');
-  ok(fc && fg && fi && fi.get(wire) === 'W003' && fg.get(wire) === '1.5', 'Properties on a wire: id, colour, gauge, type, ends, length, note', JSON.stringify(pd.map((x) => x.key).filter((k) => /^harness/.test(k))));
+  ok(fc && fg && fi && fi.get(wire) === 'W003' && fg.get(wire) === '1.5', 'Properties on a wire: id, color, gauge, type, ends, length, note', JSON.stringify(pd.map((x) => x.key).filter((k) => /^harness/.test(k))));
   const u = doc.undoStack.length;
-  ok(P.applyValue(doc, fc, [wire], 'bu').ok && doc.undoStack.length === u + 1, 'colour set in Properties, one undo step');
+  ok(P.applyValue(doc, fc, [wire], 'bu').ok && doc.undoStack.length === u + 1, 'color set in Properties, one undo step');
   fr = await rowsOf('harness-fromto');
   ok(fr.find((r) => r[0] === 'W003')[3] === 'BU', 'and it is in the list');
 }

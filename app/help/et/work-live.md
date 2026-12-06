@@ -2,7 +2,7 @@
 title: Ühe joonise koostöö Live TeamWorkiga
 summary: Mis muutub CadCraftis, kui oled CadCraft Studios Live TeamWorki seansis: teiste inimeste kursorid ja valikud, objektid, mida keegi redigeerib, korraldaja lukud, sinu enda tagasivõtmine ning ühinemine brauserist samas võrgus.
 keywords: live, live teamwork, studio live, koos, koostöö, samaaegne redigeerimine, seanss, jaga live, ühine, kursor, hoitud, redigeerimine, lukk, livelock, liveunlock, livehold, kihi hoidmine, ala hoidmine, tagasivõtmine, korraldaja, assistent, sama fail, palju inimesi, aeglane, piirang, kes muutis, viimased muudatused, muudatuste logi
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Mida sa õpid

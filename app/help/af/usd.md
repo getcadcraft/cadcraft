@@ -2,7 +2,7 @@
 title: Voer die 3D-model uit as USD
 summary: Skryf die 3D-oortjie se soliede liggame as USD vir weergawe-programme en ander 3D-sagteware.
 keywords: usd, usda, usdc, usdz, openusd, uitvoer, 3d, soliede liggame, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Die 3D-oortjie se soliede liggame kan as USD geskryf word.

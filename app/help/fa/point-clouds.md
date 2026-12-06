@@ -2,7 +2,7 @@
 title: ردیابی خطوط اجرا شده روی ابر نقاط
 summary: یک اسکن لیزری (LAS، LAZ، E57، PLY، PCD، PTX، PTS یا XYZ) را زیر نقشه پیوست کنید، یک برش پلان از آن بگیرید، و دیوار‌ها، در‌ها و ستون‌ها را با اسنپ به شیء روی نقاطش بکشید.
 keywords: ابر نقاط، pointcloudattach، pcattach، pointcloud، pc، اسکن لیزری، اسکن، lidar، las، laz، e57، ply، pcd، ptx، xyz، pts، as-built، اجرا شده، نقشه‌برداری، برش، برش پلان، گره، اسنپ، ردیابی، شرایط موجود
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## آنچه خواهید ساخت

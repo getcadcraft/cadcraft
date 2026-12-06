@@ -2,7 +2,7 @@
 title: Hamisha modeli ya 3D kama USD
 summary: Andika yabisi za kichupo cha 3D kama USD kwa programu za uonyeshaji na programu nyingine za 3D.
 keywords: usd, usda, usdc, usdz, openusd, hamisha, 3d, yabisi, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Yabisi za kichupo cha 3D zinaweza kuandikwa kama USD.

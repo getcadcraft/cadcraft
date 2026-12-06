@@ -2,7 +2,7 @@
 title: Eksporto modelin 3D si USD
 summary: Shkruaj solidet e skedës 3D si USD për programet e renderimit dhe programet e tjera 3D.
 keywords: usd, usda, usdc, usdz, openusd, eksporto, 3d, solide, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Solidet e skedës 3D mund të shkruhen si USD.

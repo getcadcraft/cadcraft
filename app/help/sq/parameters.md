@@ -2,7 +2,7 @@
 title: Përdor parametrat dhe ekuacionet
 summary: Emëro përmasat, drejtoji me shprehje si width / 2, dhe shkruaj një numër te një përmasë e udhëhequr për të ndryshuar atë që e udhëheq.
 keywords: parametra, par, menaxheri i parametrave, ekuacione, shprehje, ndryshore, dy-drejtimësh, qëllimi i projektimit, parametër përdoruesi, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Një tabelë për çdo përmasë

@@ -2,7 +2,7 @@
 title: Nukta kwa programu za BIM
 summary: Hamisha nukta, na nukta za kuingiza za bloku zenye maelezo, kwenda faili ya CSV au TXT ambayo programu za BIM na upimaji huingiza.
 keywords: exportpoints, hamisha nukta, nukta, csv, txt, pnezd, penzd, xyz, nukta za upimaji, kuratibu, bim, kuweka alama, faili ya nukta, kaskazini, mashariki, mwinuko
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Unachotengeneza

@@ -2,7 +2,7 @@
 title: 添加文字和标注
 summary: 用单行文字放置房间标注，用段落文字输入自动换行的备注，并在之后编辑文字。
 keywords: 文字, dtext, mtext, mleader, multileader, 引线, revcloud, 修订云线, 云线, 查找, 替换, 查找和替换, 段落, 换行, 行距, 标签, 备注, 注释, 高度, 对正, textmask, 背景遮罩, 遮罩, 遮挡, 旋转, 编辑文字, ddedit, textedit, 字体
-from: 4b76be99
+from: 30d43808
 ---
 
 ## 将要制作的内容

@@ -2,7 +2,7 @@
 title: Vazby ve výkresu
 summary: Držte čáry vodorovně, konce u sebe a velikosti pevné pomocí geometrických a rozměrových vazeb a nechte výkres, aby se při změně velikosti přizpůsobil.
 keywords: vazba, vazby, parametrické, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, stupně volnosti, plně svázáno
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Co vytvoříte

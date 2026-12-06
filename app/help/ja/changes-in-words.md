@@ -2,7 +2,7 @@
 title: 2つのバージョンの違いを文章で説明する
 summary: 履歴で図面の2つのバージョンを比較し、わかりやすい一覧を取得します。シート上の位置、大きさ、追加、削除、変更されたもの、変わった文字を表示します。
 keywords: 変更点, changes, 比較, compare, 改訂, revisions, 履歴, history, 何が変わったか, what changed, 文章で一覧表示, list in words, バージョン, version, 差分, difference, 文字の変更, text changed
-from: 96171a90
+from: be928819
 ---
 
 {{ui:履歴}}を開き、バージョンを選んで {{ui:比較}}を選びます。図面上の印の横に、{{ui:文章で一覧表示}}のボタンがあります。

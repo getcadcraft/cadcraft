@@ -2,7 +2,7 @@
 title: Organizar um desenho com classes
 summary: As classes ordenam os objetos de uma segunda forma, transversalmente às camadas (Iluminação-Luminárias-Foco): mostre-as e oculte-as, dê-lhes cor, tipo de linha, espessura de linha, trama e estilo de texto que os objetos podem herdar "por classe", e defina a classe em que entram os novos objetos.
 keywords: classe, classes, CLASSES, CLS, CLASS, por classe, ByClass, classe ativa, usar na criação, Nenhuma, camada de projeto, escala da camada, cota de nível, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 As camadas indicam *onde* um objeto pertence no desenho; as classes indicam *o que* ele é. Uma parede na camada `Piso 1` pode estar na classe `Paredes-Exterior`, e um foco de teto na camada `Teto` pode estar na classe `Iluminação-Luminárias-Foco`. Pode ocultar todas as luminárias em todas as camadas de uma só vez, ou fazer com que todas as paredes exteriores saiam com traço mais grosso na impressão, sem mover nada entre camadas.

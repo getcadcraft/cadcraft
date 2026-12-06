@@ -2,7 +2,7 @@
 title: Skaneeritud joonised ja jälgimine
 summary: Too sisse skaneeritud leht, sea mõõtkava ja nurk, puhasta, kustuta osi, kinnitu selle joontele ning jälgi see joonteks ja kaarteks.
 keywords: skaneering, skaneeritud joonis, rasterpilt, tiff, jpeg, png, mõõtkava, joonda, nurga korrigeerimine, täppide eemaldamine, lävi, must ja valge, lõika, kustuta, jälgi, vektoriseeri, püüdmine, kaared, viirutus, paberjoonised, vanad joonised, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Paberlehest joonise objektideks

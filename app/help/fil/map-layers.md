@@ -2,7 +2,7 @@
 title: Mga map layer sa ilalim ng drawing
 summary: Ipakita ang mga street map, aerial na larawan o larawang may world file sa ilalim ng model space, na nakalagay ayon sa coordinate system ng drawing.
 keywords: map, map layers, maplayers, ml, geomap, basemap, aerial, satellite, tiles, xyz, wms, wmts, map service, world file, coordinate system, epsg, state plane, utm, georeference, site plan, geolocation, geographic location, geodata, saved, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Ano ang gagawin mo

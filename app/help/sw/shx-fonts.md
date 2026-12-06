@@ -2,7 +2,7 @@
 title: Chora maandishi kwa fonti zako za SHX
 summary: Mpe CadCraft folda ya fonti za SHX (au uchague faili zake), na mitindo ya maandishi inayotaja fonti hizo itachorwa kwazo, kwenye skrini na kwenye chapisho au PDF, kwa urefu, kipengele cha upana na mteremko wa mtindo.
 keywords: shx, fonti, font, fonti ya umbo, fonti kubwa, bigfont, unifont, ya zamani, kiajemi, farsi, kiarabu, mtindo wa maandishi, fonti inayokosekana, fonti imebadilishwa, SHXFONTS, folda, geuza, mpangilio wa kuona, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Michoro kutoka programu nyingine mara nyingi hutaja **fonti za SHX** kwenye mitindo yao ya maandishi, na DWG haibebi fonti hizo. Bila fonti, CadCraft inachora maandishi hayo kwa umbo lake lenyewe, jambo ambalo ni sawa kwa maandishi ya kawaida ya Kilatini lakini si kwa fonti za zamani zinazopanga herufi kwa misimbo ya kawaida kwenye maumbo mengine ya herufi, kama maelezo ya zamani ya Kiajemi.

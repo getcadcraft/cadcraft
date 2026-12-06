@@ -2,7 +2,7 @@
 title: HVAC: presión en toda la red de ductos
 summary: DUCTNET sigue los ductos dibujados desde el ventilador, calcula la presión perdida hasta cada extremo libre, la ruta crítica, la compuerta que necesita cada otro extremo y la presión del ventilador.
 keywords: red, presión, ruta crítica, presión del ventilador, compuerta, balanceo, pérdida en accesorios, DUCTNET, DNET, presión estática, sistema
-from: b6f568fe
+from: 0868933a
 ---
 
 {{cmd:DUCTSIZE}} dimensiona un solo tramo. {{cmd:DUCTNET}} (`DNET`) revisa todo el sistema dibujado.

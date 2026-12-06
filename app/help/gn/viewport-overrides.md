@@ -2,7 +2,7 @@
 title: Ventana gráfica-pe clase anulaciones
 summary: Hoja-pe, ocultá peteĩ clase térã omoĩ ambue color, grosor térã relleno peteĩ ventana gráfica-pe añónte; modelo ha ambue ventana gráfica oĩmba'eicha.
 keywords: ventana gráfica, anulación de clase, anulación de ventana gráfica, ocultar clase en ventana gráfica, hoja, diseño, VPLAYER, plotear, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Hoja heta jey ohechakuaa mismo modelo: peteĩ plano mobiliario ndive ha ambue mobiliario'ỹ, térã iluminación plano oĩva color-pe luces añónte. Ventana gráfica clase anulación ombovaerã peteĩ [clase](topic:classes) **kóva ventana gráfica-pe añónte**.

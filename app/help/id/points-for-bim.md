@@ -2,7 +2,7 @@
 title: Titik untuk program BIM
 summary: Ekspor titik, dan titik sisip blok dengan deskripsi, ke file CSV atau TXT yang diimpor program BIM dan survei.
 keywords: exportpoints, ekspor titik, titik, csv, txt, pnezd, penzd, xyz, titik survei, koordinat, bim, setting out, file titik, northing, easting, elevasi
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Yang akan Anda buat

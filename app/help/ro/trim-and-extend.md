@@ -2,7 +2,7 @@
 title: Tăiere și prelungire
 summary: Tăiați liniile până la cele pe care le intersectează și prelungiți-le până ating altele, câte una sau mai multe deodată, trăgând o cale prin ele.
 keywords: trimextendmode, tragere cu fereastră, tăiere, prelungire, tr, ex, tăiere rapidă, tragere, mână liberă, cale, gard, intersectare, shift, muchii de tăiere, muchii de delimitare, edgemode, mod, standard, rapid, ștergere, previzualizare, pereți, curățare
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Ce veți învăța

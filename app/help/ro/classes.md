@@ -2,7 +2,7 @@
 title: Organizarea unui desen cu clase
 summary: Clasele ordonează obiectele a doua oară, peste straturi (Lighting-Fixtures-Spot): le afișați și le ascundeți, le dați o culoare, un tip de linie, o grosime de linie, o umplere și un stil de text pe care obiectele le pot prelua „după clasă” și stabiliți clasa în care intră obiectele noi.
 keywords: clasă, clase, CLASSES, CLS, CLASS, după clasă, ByClass, clasă activă, utilizare la creare, Fără clasă, strat de proiectare, scară strat, elevație, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Straturile indică *unde* aparține un obiect în desen; clasele indică *ce* este el. Un perete de pe stratul `Level 1` poate fi în clasa `Walls-Exterior`, iar un corp de iluminat de tavan de pe stratul `Ceiling` poate fi în clasa `Lighting-Fixtures-Spot`. Puteți ascunde toate corpurile de iluminat de pe toate straturile deodată sau puteți trasa mai gros toți pereții exteriori, fără să mutați nimic între straturi.

@@ -2,7 +2,7 @@
 title: 3D मॉडेल USD म्हणून निर्यात करा
 summary: 3D टॅबवरील सॉलिड्स रेंडरिंग प्रोग्राम आणि इतर 3D सॉफ्टवेअरसाठी USD म्हणून लिहा.
 keywords: usd, usda, usdc, usdz, openusd, निर्यात, 3d, सॉलिड्स, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D टॅबचे सॉलिड्स USD म्हणून लिहिता येतात.

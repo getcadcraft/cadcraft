@@ -2,7 +2,7 @@
 title: Ku bar naqshad tusaale ah
 summary: Fur guriga tusaalaha ah ee CadCraft ama tusaalaha as-built oo mari xaashiyadooda, title block-ka, cabbiradooda iyo lakabyadooda.
 keywords: tusaale, tusaalayaal, naqshad tusaale, bar, casharka, hagid, title block, xaashiyo, as-built, qorshaha guryaha, fur tusaale
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Waxa aad baran doontaa

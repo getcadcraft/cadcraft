@@ -2,7 +2,7 @@
 title: ဘောပင်ဖြင့် ပုံဖော်ပြီး တိကျသော ပုံသဏ္ဍာန် ရယူရန်
 summary: ဘောပင်၊ မောက်စ် သို့မဟုတ် လက်ချောင်းဖြင့် လက်ဖြင့် ဆွဲပါ၊ stroke တစ်ခုစီ ဘောပင် ထောင်သည့်အခါ သန့်ရှင်းသော line၊ circle၊ arc၊ စတုဂံ သို့မဟုတ် polyline ဖြစ်လာ၊ ရှိပြီးသား ပုံဆွဲချက်နှင့် ကပ်၊ အရွယ်အစားကို ထပ်ရိုက်နိုင်။
 keywords: sketch, pen, stylus, freehand, finger, clean up, precise, snap, SKETCHLIVE, SKETCHFIX, size, type over, pressure, lineweight, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 {{cmd:SKETCHLIVE}} ကို စတင် (သို့မဟုတ် **ဆွဲရန် › နောက်ထပ် › ဘောပင်ဖြင့် ပုံဖော်ရန်** ကို ရွေး) ပြီး ဖိ၍ ဆွဲခြင်းဖြင့် stroke တစ်ခု ဆွဲ။ ဘောပင်ကို ထောင်လိုက်သည့်အခါ CadCraft က သင်ဆိုလိုသည်ကို ဖတ်၍ drawing ထဲ ထည့်သည်:

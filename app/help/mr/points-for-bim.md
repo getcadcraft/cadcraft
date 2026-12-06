@@ -2,7 +2,7 @@
 title: BIM प्रोग्रामसाठी बिंदू
 summary: बिंदू, आणि विवरणासह ब्लॉकचे घालण्याचे बिंदू, CSV किंवा TXT फाइलमध्ये निर्यात करा, जी BIM आणि सर्वेक्षण प्रोग्राम आयात करतात.
 keywords: exportpoints, बिंदू निर्यात करा, export points, points, csv, txt, pnezd, penzd, xyz, सर्वेक्षण बिंदू, निर्देशांक, bim, सेटिंग आउट, बिंदू फाइल, northing, easting, elevation
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## तुम्ही काय बनवाल

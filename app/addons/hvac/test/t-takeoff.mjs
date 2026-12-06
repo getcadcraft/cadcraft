@@ -67,7 +67,7 @@ else {
   const sc = st.sheets[Object.keys(st.sheets)[0]].scale;
   const TU = await tc('units.js');
   const pre = TU.matchPreset(sc.ftPerUnit, 1);
-  ok(pre && pre.label === r.scale, 'TakeoffCraft recognises the scale as its own preset ' + (pre?.label || '—'), JSON.stringify(sc));
+  ok(pre && pre.label === r.scale, 'TakeoffCraft recognizes the scale as its own preset ' + (pre?.label || '—'), JSON.stringify(sc));
   ok(sc.cal && rel(Math.hypot(sc.cal.b[0] - sc.cal.a[0], sc.cal.b[1] - sc.cal.a[1]) * sc.ftPerUnit, sc.cal.ft, 1e-9), 'its scale carries a check line: the longest piece measures what it is', JSON.stringify(sc));
 }
 

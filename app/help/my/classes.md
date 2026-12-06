@@ -2,7 +2,7 @@
 title: ပုံဆွဲကို အတန်း (class) ဖြင့် စီစဉ်ခြင်း
 summary: အတန်းများက အရာဝတ္ထုများကို လေယာများကို ဖြတ်၍ ဒုတိယနည်းဖြင့် စီပေးသည် (Lighting-Fixtures-Spot): ပြသခြင်း၊ ဖုံးခြင်း၊ အရောင်၊ linetype၊ lineweight၊ fill နှင့် text style ပေးခြင်း၊ အရာဝတ္ထုများက "by class" ဖြင့် ယူနိုင်ပြီး အသစ်ဖန်တီးသော အရာများ ဝင်မည့် အတန်းကို သတ်မှတ်ခြင်း။
 keywords: class, classes, CLASSES, CLS, CLASS, by class, ByClass, active class, use at creation, None, design layer, layer scale, elevation, Vectorworks, အတန်း, အတန်းများ, လေယာ
-from: 672de9cb
+from: 99f6b371
 ---
 
 လေယာများက အရာဝတ္ထု *ဘယ်နေရာ* ရှိသည်ကို ပြောပြပြီး အတန်းများက ၎င်း *ဘာ* ဖြစ်သည်ကို ပြောပြသည်။ လေယာ `Level 1` ပေါ်ရှိ နံရံတစ်ခုသည် အတန်း `Walls-Exterior` ထဲတွင် ရှိနိုင်ပြီး လေယာ `Ceiling` ပေါ်ရှိ spot မီး တစ်ခုသည် အတန်း `Lighting-Fixtures-Spot` ထဲတွင် ရှိနိုင်သည်။ လေယာတစ်ခုမှ တစ်ခုသို့ မရွှေ့ဘဲ လေယာအားလုံးရှိ မီးအားလုံးကို တစ်ပြိုင်နက် ဖုံးနိုင်သည်၊ သို့မဟုတ် ပြင်ပနံရံအားလုံးကို ပိုထူစွာ plot နိုင်သည်။

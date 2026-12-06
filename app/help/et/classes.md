@@ -2,7 +2,7 @@
 title: Korralda joonis klasside abil
 summary: Klassid sorteerivad objekte teist moodi, kihtide üle (Valgustid-Lauavalgusti): näita ja peida neid, anna neile värv, joontüüp, joonepaksus, täide ja tekstistiil, mida objektid saavad võtta „klassi järgi“, ning määra klass, kuhu uued objektid lähevad.
 keywords: klass, klassid, CLASSES, CLS, CLASS, klassi järgi, ByClass, aktiivne klass, kasuta loomisel, puudub, projekteerimiskiht, kihi mõõtkava, kõrgus, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Kihid ütlevad *kus* objekt joonisel asub; klassid ütlevad *mis* ta on. Seina kihil `Level 1` võib olla klassis `Walls-Exterior`, lae kihil `Ceiling` olev laelamp klassis `Lighting-Fixtures-Spot`. Saad peita kõik valgustid kõigil kihtidel korraga või joonistada kõik välisseinad paksemalt, ilma objekte kihtide vahel teisaldamata.

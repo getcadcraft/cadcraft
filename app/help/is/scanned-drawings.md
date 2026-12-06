@@ -2,7 +2,7 @@
 title: Skannaðar teikningar og rakning
 summary: Settu inn skannað blað, skalaðu það og réttu það, hreinsaðu það, eyddu hlutum úr því, smelltu á línur þess og raktu það í línur og boga.
 keywords: skanni, skönnuð teikning, raster, tiff, jpeg, png, mælikvarði, jafna, rétta, hreinsa, þröskuldur, svart og hvítt, klippa, eyða, rekja, vigra, smella, bogar, skygging, pappírsteikningar, gamlar teikningar, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Frá pappírsblaði í teikningarhluti

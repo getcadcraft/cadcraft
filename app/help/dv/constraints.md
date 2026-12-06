@@ -2,7 +2,7 @@
 title: ޑްރޯއިންގ ކޮންސްޓްރެއިން ކުރޭ
 summary: ރޮނގުތައް ހޮރިޒޮންޓަލް ނުވަތަ ވަރޓިކަލް ކޮށް، ކޮޅުތައް ހަމަ ކޮށް، ސައިޒްތައް ބަހައްޓާ ޖިއޮމެޓްރިކް އަދި ޑައިމެންޝަނަލް ކޮންސްޓްރެއިންތަކުން ހިންގާ، އަދި ސައިޒެއް ބަދަލުކުރާއިރު ޑްރޯއިންގ އެކަމަށް ތަބާވޭ.
 keywords: ކޮންސްޓްރެއިން, ކޮންސްޓްރެއިންތައް, ޕެރަމެޓްރިކް, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, ދަރަޖަތައް, ފުރިހަމަ ކޮންސްޓްރެއިން
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## ތިޔަ ހަދާނެ އެއްޗެހި

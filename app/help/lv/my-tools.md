@@ -2,7 +2,7 @@
 title: Jūsu pašu pogas (Mani rīki)
 summary: Pievienojiet rīkjoslas pogas, kas palaiž jūsu makro, piešķiriet tām īsinājumtaustiņus, kopīgojiet tās kā failu un pārnesiet pogas no CUIx pielāgošanas faila.
 keywords: mani rīki, pielāgotas pogas, rīkjoslas pogas, makro, cui, cuix, pielāgot, izvēlne, īsinājumtaustiņi, tastatūras īsinājumi, diesel, ^c^c, importēt pogas, eksportēt pogas
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Ko jūs uzzināsiet

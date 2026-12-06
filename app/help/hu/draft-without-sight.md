@@ -2,7 +2,7 @@
 title: Rajzolás látás nélkül
 summary: Kapcsolja be az Access funkciót, és a CadCraft minden parancsot és eredményt felolvas a képernyőolvasón keresztül, leírja a rajzot és a kurzor közelében lévő elemeket, lehetővé teszi a kurzor billentyűzettel való mozgatását, hangot játszik le minden fogásnál és fogópontnál, és hangparancsokat fogad el ott, ahol a böngészője ezt a számítógépén meg tudja tenni.
 keywords: akadálymentesítés, képernyőolvasó, vak, gyengénlátó, NVDA, VoiceOver, JAWS, Orca, billentyűs kurzor, hangparancsok, beszéd, hangok, fogáshangok, rajz leírása, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 Az **Access** lehetővé teszi a rajzolást anélkül, hogy látná a képernyőt. Addig ki van kapcsolva, amíg be nem kapcsolja, így senki sem kapja meg véletlenül.

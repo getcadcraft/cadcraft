@@ -3,7 +3,7 @@ title: Set dimension sizes, decimals and scale
 summary: Choose text height, arrow size, decimals and overall scale for new dimensions, change existing ones, and understand how dimension styles work in CadCraft.
 section: tasks
 order: 100
-keywords: dimension style, dimstyle, dimscale, dimtxt, dimasz, dimdec, dimgap, dimexe, dimexo, overall scale, decimals, arrow size, annotation scale, dimtextunit, units in the text, mm, cm, m, km, millimetres, metres, dimlfac, dimpost
+keywords: dimension style, dimstyle, dimscale, dimtxt, dimasz, dimdec, dimgap, dimexe, dimexo, overall scale, decimals, arrow size, annotation scale, dimtextunit, units in the text, mm, cm, m, km, millimetres, metres, dimlfac, dimpost, millimeters, meters
 ---
 
 ## What you will learn
@@ -40,7 +40,7 @@ Either way below changes only dimensions you make afterwards.
 ### In the Current settings panel
 
 1. Press {{key:Esc}} so nothing is selected. On the {{ui:Model}} tab the right panel reads {{ui:Current settings}}.
-2. Scroll down the panel to {{ui:New dimensions}}, past the layer, colour, units and {{ui:Layer 0}} rows (on a small screen
+2. Scroll down the panel to {{ui:New dimensions}}, past the layer, color, units and {{ui:Layer 0}} rows (on a small screen
    it starts below the bottom edge). Click in {{ui:Overall scale}}, type `50` and press {{key:Enter}}.
 3. Set {{ui:Text height}}, {{ui:Arrow size}} and {{ui:Decimals}} the same way if you want other values.
 
@@ -59,15 +59,15 @@ New dimensions use the drawing's length format: set it with {{ui:Length format}}
 
 ## Dimensions in mm, cm, m or km
 
-A dimension measures in drawing units. It can write that length in millimetres, centimetres, metres or kilometres instead, with the unit after the number: a 1250 mm wall reads `1250 mm`, `125 cm`, `1.25 m` or `0.00125 km`.
+A dimension measures in drawing units. It can write that length in millimeters, centimeters, meters or kilometers instead, with the unit after the number: a 1250 mm wall reads `1250 mm`, `125 cm`, `1.25 m` or `0.00125 km`.
 
-1. Set the drawing's {{ui:Units}} in {{ui:Current settings}} first (see [Units, paper sizes and scales](topic:units-papers-scales#drawing-units)), so CadCraft knows what one drawing unit is. A unitless drawing is read as millimetres, and {{cmd:DIMTEXTUNIT}} says so.
+1. Set the drawing's {{ui:Units}} in {{ui:Current settings}} first (see [Units, paper sizes and scales](topic:units-papers-scales#drawing-units)), so CadCraft knows what one drawing unit is. A unitless drawing is read as millimeters, and {{cmd:DIMTEXTUNIT}} says so.
 2. For new dimensions: press {{key:Esc}} so nothing is selected, and under {{ui:New dimensions}} choose {{ui:Units in the text}}: {{ui:Drawing units}}, `mm`, `cm`, `m` or `km`.
 3. For dimensions you already made: select them, and in {{ui:Properties}} › {{ui:Primary units}} choose {{ui:Units in the text}}.
 
 Or type {{cmd:DIMTEXTUNIT}} (`DTU`) and answer `D`, `MM`, `CM`, `M` or `KM`: with dimensions selected it changes them (one undo step), with nothing selected it sets new dimensions.
 
-{{ui:Decimals}} ({{cmd:DIMDEC}}) still sets how many decimal places show: with metres and 3 decimals, 1234 mm reads `1.234 m`. The text is written as a decimal number. On a sheet, dimensions measure in the sheet's paper unit (millimetres or inches).
+{{ui:Decimals}} ({{cmd:DIMDEC}}) still sets how many decimal places show: with meters and 3 decimals, 1234 mm reads `1.234 m`. The text is written as a decimal number. On a sheet, dimensions measure in the sheet's paper unit (millimeters or inches).
 
 A saved DWG or DXF keeps the choice as the dimension's measurement scale (DIMLFAC) and a suffix (DIMPOST, ` m`), so other programs show the same text. If you change the drawing's {{ui:Units}} later, dimensions written in mm, cm, m or km are refitted, so they keep saying the right length. {{ui:Set by hand (scale or suffix)}} means the dimension's {{ui:Measurement scale}} or suffix was set some other way; choose a unit to replace them.
 

@@ -2,7 +2,7 @@
 title: Cheat sheet: ang 40 karaniwang command
 summary: Isang pahina na may 40 command na pinakagagamitin mo, ang kanilang maikling pangalan, at ang mga key na nakakatipid ng oras. I-download ito bilang PDF para i-print.
 keywords: cheat sheet, mabilis na sanggunian, commands, alias, maikling pangalan, baguhan, burahin, trim, print, pdf, shortcuts
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 I-type ang maikling pangalan (ang alias) at pindutin ang Enter, o i-click ang tool. Kinakansela ng Esc. Ang Enter sa walang lamang linya ay inuulit ang huling command.

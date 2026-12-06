@@ -2,7 +2,7 @@
 title: Mbivendosjet e klasave të dritares së pamjes
 summary: Në një fletë, fshihni një klasë ose i jepni një ngjyrë, trashësi vije ose mbushje tjetër vetëm në një dritare pamjeje; modeli dhe dritaret e tjera mbeten siç janë.
 keywords: dritare pamjeje, mbivendosje klase, mbivendosje dritare pamjeje, fshih klasën në dritare pamjeje, fletë, paraqitje, VPLAYER, plotim, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Një fletë shpesh shfaq të njëjtin model më shumë se një herë: një plan me mobiljet dhe një plan pa to, ose një plan ndriçimi ku vetëm dritat janë me ngjyrë. Një mbivendosje klase e dritares së pamjes ndryshon mënyrën se si një [klasë](topic:classes) shfaqet **vetëm në atë dritare pamjeje**.

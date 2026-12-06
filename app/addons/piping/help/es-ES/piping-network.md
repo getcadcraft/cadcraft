@@ -2,7 +2,7 @@
 title: Tuberías: caudal y presión en el suministro de agua
 summary: PIPENET sigue las tuberías de suministro dibujadas desde la fuente, suma las unidades de aparato que indique en cada extremo libre y calcula el caudal, la velocidad y la presión perdida hasta cada aparato.
 keywords: suministro, agua, unidades de aparato, demanda, caudal, velocidad, pérdida de presión, hazen-williams, PIPENET, PNET, altura estática, agua caliente, agua fría
-from: ece38a8e
+from: e36ed438
 ---
 
 Escriba {{cmd:PIPENET}} (`PNET`) y haga clic en el extremo de un tramo por donde entra el suministro.

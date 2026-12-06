@@ -818,5 +818,11 @@
   "rf.say.owndata.summary_polygons": "{name}：{out} 个禁区多边形和 {inn} 个允许区多边形",
   "rf.say.owndata.bit_rate_swing": "比特率{bit} bit/s，摆幅{swing} V",
   "rf.say.owndata.marked_checked": "文件中标记为“已按标准检查”：这是文件的声明，并非我们核验的结果",
-  "rf.say.owndata.marked_not_checked": "标记为“未按标准检查”（checked no）"
+  "rf.say.owndata.marked_not_checked": "标记为“未按标准检查”（checked no）",
+  "rf.ch.stage.filter": "滤波器",
+  "rf.ch.stage.lna": "LNA",
+  "rf.ch.stage.mixer": "混频器",
+  "rf.ch.stage.if": "中频放大器",
+  "rf.mk.typed.name": "我的总线",
+  "rf.mk.typed.source": "我的规格说明副本"
 }

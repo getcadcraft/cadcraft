@@ -2,7 +2,7 @@
 title: Transférer des esquisses vers et depuis d'autres modeleurs de pièces
 summary: Écrivez une macro qui reconstruit votre dessin sous forme d'une esquisse contrainte dans un modeleur de pièces, et ouvrez une esquisse exportée depuis un tel modeleur.
 keywords: esquisse, macro, swb, vba, export, modeleur de pièces, variables globales, équations, relations, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

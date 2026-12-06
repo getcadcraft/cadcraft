@@ -2,7 +2,7 @@
 title: Hoja rápida: 40 comando ojeporúva ára ha ára
 summary: Peteĩ hoja hendive 40 comando ojeporúva hetaiterei, hendive nombre corto ha tecla ohorýva tiempo. Eipapa PDF-pe imprimi haguã.
 keywords: hoja rápida, referencia, comandos, alias, nombres cortos, iniciante, borrar, recortar, imprimir, pdf, atajos
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Emoñe'ẽ nombre corto (alias) ha ejapo Enter, térã ejapo clic herramienta-pe. Esc ombotyre. Enter línea vacía-pe ombohasa último comando.

@@ -2,7 +2,7 @@
 title: Skissa med penna och få exakt geometri
 summary: Rita frihand med penna, mus eller finger, och varje streck blir en ren linje, cirkel, båge, rektangel eller polylinje när du lyfter pennan, fångad till det som redan är ritat, med sin storlek redo att skrivas över.
 keywords: skiss, skissa, penna, pekpenna, frihand, finger, städa upp, exakt, fångst, SKETCHLIVE, SKETCHFIX, storlek, skriv över, tryck, linjetjocklek, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Starta {{cmd:SKETCHLIVE}} (eller välj **{{ui:Rita}} › {{ui:Mer}} › {{ui:Skissa med penna}}**) och rita ett streck genom att trycka och dra. När du lyfter pennan läser CadCraft vad du menade och lägger det i ritningen:

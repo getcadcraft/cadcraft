@@ -2,7 +2,7 @@
 title: Lacak garis as-built di atas point cloud
 summary: Pasang pemindaian laser (LAS, LAZ, E57, PLY, PCD, PTX, PTS atau XYZ) di bawah gambar, potong irisan denah melaluinya, lalu gambar dinding, pintu, dan kolom dengan object snap pada titik-titiknya.
 keywords: point cloud, pointcloudattach, pcattach, pointcloud, pc, pemindaian laser, pemindaian, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-built, as built, survei, irisan, potongan denah, node, snap, lacak, kondisi eksisting
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Yang akan Anda buat

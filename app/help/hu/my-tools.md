@@ -2,7 +2,7 @@
 title: Saját gombok (Saját eszközök)
 summary: Adjon hozzá eszköztári gombokat, amelyek saját makróit futtatják, rendeljen hozzájuk billentyűparancsokat, ossza meg őket fájlként, és hozzon át gombokat egy CUIx testreszabó fájlból.
 keywords: saját eszközök, egyéni gombok, eszköztári gombok, makró, makrók, cui, cuix, testreszabás, menü, billentyűparancsok, billentyűkombinációk, diesel, ^c^c, gombok importálása, gombok exportálása
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Amit megtanul

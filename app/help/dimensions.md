@@ -20,7 +20,7 @@ With the CadCraft menu style (the one CadCraft starts with), the dimension tools
 - Or type the command at the command line under the drawing and press {{key:Enter}}: `DLI` (linear), `DAL` (aligned), `DAN` (angular), `DRA` (radius), `DDI` (diameter), `DCO` (continue), `DBA` (baseline).
 - On a narrow screen the toolbar is one row: swipe it sideways to reach {{ui:Annotate}}.
 
-To show the lengths in millimetres, centimetres, metres or kilometres, see [Dimensions in mm, cm, m or km](topic:dimension-settings#dimensions-in-mm-cm-m-or-km).
+To show the lengths in millimeters, centimeters, meters or kilometers, see [Dimensions in mm, cm, m or km](topic:dimension-settings#dimensions-in-mm-cm-m-or-km).
 
 ## Draw something to dimension
 

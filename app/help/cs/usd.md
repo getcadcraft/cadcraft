@@ -2,7 +2,7 @@
 title: Export 3D modelu do USD
 summary: Zapište tělesa z karty 3D jako USD pro renderovací programy a jiný 3D software.
 keywords: usd, usda, usdc, usdz, openusd, export, 3d, tělesa, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Tělesa z karty 3D lze zapsat jako USD.

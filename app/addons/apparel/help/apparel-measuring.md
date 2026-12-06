@@ -22,4 +22,4 @@ The two pieces are sewn face to face, so the second edge is walked from its far 
 
 ## Piece table
 
-{{cmd:PIECETABLE}} lists every pattern piece (or only the selected ones) in every size: the sew line and cut line perimeter and area. {{ui:CSV}} downloads it for a spreadsheet; {{cmd:EXPORT}} offers the same file as {{ui:Apparel piece table (CSV)}}. Areas are in square centimetres, or square inches in a drawing in inches.
+{{cmd:PIECETABLE}} lists every pattern piece (or only the selected ones) in every size: the sew line and cut line perimeter and area. {{ui:CSV}} downloads it for a spreadsheet; {{cmd:EXPORT}} offers the same file as {{ui:Apparel piece table (CSV)}}. Areas are in square centimeters, or square inches in a drawing in inches.

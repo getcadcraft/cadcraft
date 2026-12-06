@@ -2,7 +2,7 @@
 title: Dokumenty: rezervácia, revízie a schválenie
 summary: Majte výkresy projektového priečinka pod kontrolou: rezervujte súbor, aby ho nikto iný nemenil, vráťte ho ako novú revíziu, pošlite ho na kontrolu a schváľte menom schvaľovateľa; história, väzby medzi súbormi, kusovník a popisové polia, ktoré zobrazujú revíziu.
 keywords: nastavenia projektu, schvaľovatelia, správcovia, písmená revízií, ASME, iba na čítanie, porovnať revízie, otvoriť kópiu, partcraft, bimcraft, dokumenty, DOCUMENTS, DOCS, trezor, správa dokumentov, pdm, rezervácia, vrátiť, checkout, checkin, zámok, revízia, rev, písmeno revízie, schválenie, kontrola, zastaraný, kde sa používa, bom, kusovník, popisové pole, revízna tabuľka, projektový priečinok
-from: ee938722
+from: 28c2471f
 ---
 
 ## Čo vytvoríte

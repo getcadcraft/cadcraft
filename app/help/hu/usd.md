@@ -2,7 +2,7 @@
 title: A 3D modell exportálása USD formátumban
 summary: A 3D lap testeit USD formátumban írja ki renderelő programokhoz és más 3D szoftverekhez.
 keywords: usd, usda, usdc, usdz, openusd, exportálás, 3d, testek, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 A 3D lap testei USD formátumban is kiírhatók.

@@ -2,7 +2,7 @@
 title: Tubulação: vazão e pressão em uma alimentação de água
 summary: O PIPENET segue os tubos de alimentação desenhados a partir da fonte, soma as unidades de aparelho que você informa em cada extremidade livre e encontra a vazão, a velocidade e a pressão perdida até cada aparelho.
 keywords: alimentação, água, unidades de aparelho, demanda, vazão, velocidade, perda de pressão, hazen-williams, PIPENET, PNET, altura estática, quente, fria
-from: ece38a8e
+from: e36ed438
 ---
 
 Digite {{cmd:PIPENET}} (`PNET`) e clique na extremidade de um trecho por onde entra a alimentação.

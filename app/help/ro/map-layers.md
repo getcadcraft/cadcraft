@@ -2,7 +2,7 @@
 title: Straturi de hartă sub desen
 summary: Afișați hărți stradale, imagini aeriene sau o imagine cu un world file sub spațiul model, așezate după sistemul de coordonate al desenului.
 keywords: hartă, straturi de hartă, maplayers, ml, geomap, strat de bază, aerian, satelit, dale, xyz, wms, wmts, serviciu de hărți, world file, sistem de coordonate, epsg, state plane, utm, georeferențiere, plan de amplasament, geolocalizare, locație geografică, geodate, salvat, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Ce veți crea

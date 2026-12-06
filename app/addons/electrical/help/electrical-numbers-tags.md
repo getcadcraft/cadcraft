@@ -8,7 +8,7 @@ keywords: electrical, wire number, elnumber, eln, numbering, scheme, tag, eltag,
 
 ## Number the wires
 
-Type {{cmd:ELNUMBER}} (`ELN`) and press {{key:Enter}}. Every connected net gets one number, placed beside its longest wire on its first sheet. Run it again after changes: numbers that are still right stay, new nets get new ones, and numbers left on no wire are removed.
+Type {{cmd:ELNUMBER}} (`ELN`) and press {{key:Enter}}. Every connected net gets one number, placed beside its longest wire on its first sheet. A potential joined by continuation arrows (see Draw a schematic) is one net with one number, and the number is placed on every sheet it is drawn on. Run it again after changes: numbers that are still right stay, new nets get new ones, and numbers left on no wire are removed.
 
 The scheme is set with `F`, or in {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Electrical}}:
 

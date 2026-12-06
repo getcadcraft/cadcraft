@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "כבלים",
   "fiber.inv.csv.homes": "בתים",
   "fiber.inv.done.example": "רשת הדוגמה נטענה.",
+  "fiber.inv.example.name": "עיר לדוגמה",
+  "fiber.inv.example.co": "מרכז ראשי",
+  "fiber.inv.example.hub": "צומת צפוני",
+  "fiber.inv.example.cabinet": "ארון {n}",
+  "fiber.inv.example.closure": "סגירה {n}",
+  "fiber.inv.example.backbone": "עמוד שדרה",
+  "fiber.inv.example.feeder": "מזין {n}",
+  "fiber.inv.example.distribution": "הפצה {n}",
+  "fiber.inv.example.house": "בית {n}",
   "fiber.inv.done.geojson.save": "הרשת נשמרה כ-GeoJSON.",
   "fiber.inv.done.geojson.open": "נקראו {nodes} צמתים ו-{cables} כבלים מקובץ ה-GeoJSON.",
   "fiber.inv.done.background": "מוצג GeoJSON הזה מאחורי הרשת.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON, מחלקה N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON, מחלקה N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON, מחלקה E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON, מחלקה E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON, מחלקה E2",
+  "fiber.say.panel.example_network": "רשת לדוגמה",
+  "fiber.say.panel.drop_7_fiber_1": "דרופ 7, סיב 1",
+  "fiber.say.panel.pon_branch": "ענף PON"
 }

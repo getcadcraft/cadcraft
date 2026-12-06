@@ -2,7 +2,7 @@
 title: Sê in woorde wat tussen twee weergawes verander het
 summary: Vergelyk twee weergawes van 'n tekening in Geskiedenis en kry 'n eenvoudige lys: waar op die blad, hoe groot, wat bygevoeg, verwyder of verander is, en die woorde wat verander het.
 keywords: veranderinge, vergelyk, hersienings, geskiedenis, wat verander het, lys in woorde, weergawe, verskil, teks verander
-from: 96171a90
+from: be928819
 ---
 
 Open {{ui:Geskiedenis}}, kies 'n weergawe en kies {{ui:Vergelyk}}. Langs die merke op die tekening is daar 'n knoppie, {{ui:Lys in woorde}}.

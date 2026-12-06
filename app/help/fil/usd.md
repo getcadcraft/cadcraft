@@ -2,7 +2,7 @@
 title: I-export ang 3D model bilang USD
 summary: Isulat ang mga solid ng 3D tab bilang USD para sa mga rendering program at iba pang 3D software.
 keywords: usd, usda, usdc, usdz, openusd, export, 3d, solids, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Maaaring isulat bilang USD ang mga solid ng 3D tab.

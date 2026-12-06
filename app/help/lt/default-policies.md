@@ -2,7 +2,7 @@
 title: "Numatytosios politikos: nustatykite, nuo ko prasideda naujas brėžinys"
 summary: Vieną kartą nurodykite, kokie vienetai, ilgio formatas, tikslumas, teksto aukštis ir lapo popierius prasideda naujas brėžinys, metriniam ir coliniam darbui, ir bendrinkite politikas visame biure kaip mažą failą.
 keywords: numatytasis, numatytosios, numatytosios politikos, politika, biuro standartas, biuro numatytosios reikšmės, šablonas, naujas brėžinys, vienetai, insunits, ilgio formatas, architektūrinis, tikslumas, luprec, teksto aukštis, lapo popierius, a1, bendrinti, eksportuoti, importuoti, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Ką darysite

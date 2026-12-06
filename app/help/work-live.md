@@ -14,15 +14,15 @@ What you see and what happens to your edits while several people work on one dra
 
 Draw and edit as usual. Your own edits show at once, even before the others have them, and theirs appear on your screen a moment after they make them. Every command works: drawing, modifying, layers, blocks, sheets, dimensions, constraints.
 
-Two people can change the same object. When you change different things, such as the colour and an end point of one line, both changes are kept. When you change the same thing, the later change wins.
+Two people can change the same object. When you change different things, such as the color and an end point of one line, both changes are kept. When you change the same thing, the later change wins.
 
-What stays yours alone: the current layer, colour and text height for new objects, your dimension settings, your view, split screen and UCS. The drawing is shared; how you look at it is not.
+What stays yours alone: the current layer, color and text height for new objects, your dimension settings, your view, split screen and UCS. The drawing is shared; how you look at it is not.
 
 ## Other people on your drawing
 
-- **Cursors:** each person's pointer shows with their name in their own colour, and the command they are running. You see the cursors of people working near what is on your screen.
-- **Selections:** what someone has selected is outlined in their colour.
-- **Being edited:** an object someone has selected carries a label such as "Ana is editing". You can still change its colour or move it, but you can't delete, explode or retype it until they let go. Selecting it tells you who has it.
+- **Cursors:** each person's pointer shows with their name in their own color, and the command they are running. You see the cursors of people working near what is on your screen.
+- **Selections:** what someone has selected is outlined in their color.
+- **Being edited:** an object someone has selected carries a label such as "Ana is editing". You can still change its color or move it, but you can't delete, explode or retype it until they let go. Selecting it tells you who has it.
 - **Who changed it last:** select one object that someone else changed in this session and the command line says who, and what the change was ("Ben changed that last: CIRCLE."). Studio's Live panel lists every recent edit under {{ui:Recent edits}}. Nothing of this is saved in the drawing: it lasts as long as the session.
 
 ## Hold a layer or an area while you work there
@@ -31,7 +31,7 @@ On a big drawing with several people, say which part is yours for now:
 
 1. Type `LIVEHOLD` and press {{key:Enter}}.
 2. Choose `L` and type a layer name (Enter keeps the current layer), or choose `A` and pick two corners of an area.
-3. Other people's edits on that layer, or to objects in that area, are taken back and they are told you are working there. You see your area as a dashed frame; others see it in your colour with your name, and the layers you hold are listed at the top left of their drawing.
+3. Other people's edits on that layer, or to objects in that area, are taken back and they are told you are working there. You see your area as a dashed frame; others see it in your color with your name, and the layers you hold are listed at the top left of their drawing.
 4. `LIVEHOLD`, then `R`, releases everything you hold. Leaving the session releases it too.
 
 Anyone in the session can hold, the host included; the host's locks still apply on top. A hold is never saved in the file.

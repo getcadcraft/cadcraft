@@ -2,7 +2,7 @@
 title: Funda kumdwebo wesampuli
 summary: Vula indlu yesampuli ye-CadCraft noma i-as-built yesampuli bese uhamba ngamashidi, ibhulokhi yesihloko, izilinganiso nezingqimba.
 keywords: sampuli, izampuli, umdwebo wesibonelo, funda, isifundo, ibhulokhi yesihloko, amashidi, as-built, isethi yezakhiwo, vula isampuli
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Okuzofunda

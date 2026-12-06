@@ -2,7 +2,7 @@
 title: Mokykitės iš pavyzdinio brėžinio
 summary: Atidarykite CadCraft pavyzdinį namą arba pavyzdinį kaip pastatyta brėžinį ir apžiūrėkite jo lapus, antraštės bloką, matmenis ir sluoksnius.
 keywords: pavyzdys, pavyzdžiai, pavyzdinis brėžinys, mokytis, pamoka, instrukcija, antraštės blokas, lapai, kaip pastatyta, architektūrinis rinkinys, atverti pavyzdį
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Ko išmoksite

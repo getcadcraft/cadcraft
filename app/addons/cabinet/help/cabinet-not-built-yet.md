@@ -13,4 +13,4 @@ keywords: limits, not built, missing, roadmap, cabinets, g-code, drilling, face 
 - **Face-frame cabinets.** Only frameless boxes are built for now.
 - **Corner cabinets, end panels, fillers and worktops** as parts of their own. A gap ({{ui:G}} in {{cmd:CABINET}}) leaves the space.
 - **QR codes** on the labels (a Code 128 bar code is there).
-- **Bar optimisation for profiles** (lengths cut from bars): that comes with the window builder.
+- **Bar optimization for profiles** (lengths cut from bars): that comes with the window builder.

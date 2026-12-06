@@ -2,7 +2,7 @@
 title: Trabalhe em um desenho junto com o Live TeamWork
 summary: O que muda no CadCraft enquanto você está em uma sessão Live TeamWork pelo CadCraft Studio: cursores e seleções de outras pessoas, objetos que alguém está editando, os travamentos do anfitrião, o seu próprio desfazer e a entrada por um navegador na mesma rede.
 keywords: live, live teamwork, studio live, juntos, colaborar, coedição, sessão, compartilhar live, unir, cursor, retido, editando, travamento, livelock, liveunlock, livehold, reter camada, reter área, cadeado, desfazer, anfitrião, assistente, mesmo arquivo, muitas pessoas, lento, limite, quem alterou, edições recentes, registro de edições
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## O que você vai aprender

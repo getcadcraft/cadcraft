@@ -2,7 +2,7 @@
 title: Mabadiliko ya madarasa kwa kila mwonekano
 summary: Kwenye karatasi, ficha darasa au lipe rangi, unene wa mstari au kujaza nyingine katika mwonekano mmoja tu. Modeli na mionekano mingine vinabaki kama ilivyo.
 keywords: mwonekano, mabadiliko ya darasa, mabadiliko ya mwonekano, ficha darasa kwenye mwonekano, karatasi, mpangilio, VPLAYER, chapisha, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Karatasi mara nyingi huonyesha modeli moja zaidi ya mara moja: mpango wenye samani na mpango usio nazo, au mpango wa taa ambapo taa tu ndizo zenye rangi. Mabadiliko ya darasa la mwonekano hubadilisha jinsi [darasa](topic:classes) moja linavyoonekana **katika mwonekano huo pekee**.

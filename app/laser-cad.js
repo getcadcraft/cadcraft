@@ -21,6 +21,12 @@ import { prims, insertMatrix, mMul, mApply, TAU } from './geom.js';
 import { pictureFrame, findPicture, pictureBitmap } from './pictures.js';
 import { mmPerDrawingUnit } from './units.js';
 
+// MW.28: "My settings" of the Laser panel live in this browser (localStorage "cc-laser-settings", one list for CadCraft and PartCraft,
+// like the units choice): never in the drawing, never on the server.
+const PRESETS_KEY = 'cc-laser-settings';
+const readPresets = () => { try { const v = JSON.parse(globalThis.localStorage?.getItem(PRESETS_KEY) || 'null'); return Array.isArray(v?.presets) ? v.presets : []; } catch { return []; } };
+const writePresets = (list) => { try { globalThis.localStorage?.setItem(PRESETS_KEY, JSON.stringify({ v: 1, presets: list })); } catch { /* private window: the list lasts until the panel closes */ } };
+
 const EPS = 1e-6;
 const SKIP = { text: 'text', mtext: 'text', attdef: 'text', dim: 'dimension', mleader: 'leader', leader: 'leader', point: 'point', xline: 'xline', ray: 'xline' };
 const near = (a, b) => Math.abs(a.x - b.x) <= EPS * Math.max(1, Math.abs(a.x)) && Math.abs(a.y - b.y) <= EPS * Math.max(1, Math.abs(a.y));
@@ -188,6 +194,8 @@ export function installLaser({ stage, doc, host, el, t, print, ask, focusCommand
     print: (text) => print(text),
     fileName,
     confirm: async (text) => (await ask({ title: t('cclaser.title'), text, buttons: [['ok', t('cclaser.go'), 'btn-plot'], ['cancel', t('cclaser.cancel'), 'btn-line']] })) === 'ok',
+    presets: readPresets,
+    setPresets: (list) => { writePresets(list); schedule(); },
     serial: typeof navigator !== 'undefined' ? navigator.serial : undefined,
     rerender: () => schedule(),
   });

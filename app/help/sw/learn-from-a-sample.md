@@ -2,7 +2,7 @@
 title: Jifunze kutoka kwa mchoro wa mfano
 summary: Fungua sampuli ya nyumba ya CadCraft au sampuli ya as-built, kisha pitia karatasi zake, kichwa cha mchoro, vipimo na tabaka.
 keywords: sampuli, mifano, mchoro wa mfano, jifunze, mafunzo, mwongozo, kichwa cha mchoro, karatasi, as-built, seti ya usanifu, fungua sampuli
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Utajifunza nini

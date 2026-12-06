@@ -2,7 +2,7 @@
 title: In woorden zeggen wat er tussen twee versies veranderde
 summary: Vergelijk twee versies van een tekening in Geschiedenis en krijg een platte lijst: waar op het blad, hoe groot, wat is toegevoegd, verwijderd of gewijzigd, en de woorden die zijn veranderd.
 keywords: wijzigingen, vergelijken, revisies, geschiedenis, wat er veranderde, opsommen in woorden, versie, verschil, tekst gewijzigd
-from: 96171a90
+from: be928819
 ---
 
 Open {{ui:Geschiedenis}}, kies een versie en kies {{ui:Vergelijken}}. Naast de markeringen op de tekening is er een knop, {{ui:Opsommen in woorden}}.

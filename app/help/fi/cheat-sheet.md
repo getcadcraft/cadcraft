@@ -2,7 +2,7 @@
 title: Pikaohje: 40 arkikomentoa
 summary: Yksi sivu 40 eniten käyttämästäsi komennosta, niiden lyhyistä nimistä ja aikaa säästävistä näppäimistä. Lataa se PDF:nä tulostettavaksi.
 keywords: pikaohje, pikaopas, komennot, aliakset, lyhyet nimet, aloittelija, poista, typistä, tulosta, pdf, pikanäppäimet
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Kirjoita lyhyt nimi (alias) ja paina Enter tai napsauta työkalua. Esc peruuttaa. Enter tyhjällä rivillä toistaa viimeisen komennon.

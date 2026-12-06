@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kabellar",
   "fiber.inv.csv.homes": "Uylar",
   "fiber.inv.done.example": "Namuna tarmogʻi yuklandi.",
+  "fiber.inv.example.name": "Namunaviy shahar",
+  "fiber.inv.example.co": "Markaziy ofis",
+  "fiber.inv.example.hub": "Shimoliy xab",
+  "fiber.inv.example.cabinet": "Shkaf {n}",
+  "fiber.inv.example.closure": "Mufta {n}",
+  "fiber.inv.example.backbone": "Asosiy magistral",
+  "fiber.inv.example.feeder": "Fider {n}",
+  "fiber.inv.example.distribution": "Taqsimlash {n}",
+  "fiber.inv.example.house": "Uy {n}",
   "fiber.inv.done.geojson.save": "Tarmoq GeoJSON sifatida saqlandi.",
   "fiber.inv.done.geojson.open": "GeoJSON dan {nodes} ta tugun va {cables} ta kabel oʻqildi.",
   "fiber.inv.done.background": "Bu GeoJSON tarmoq orqasida koʻrsatilmoqda.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON N1 sinfi",
   "fiber.inv.cls.xgpon-n2": "XG-PON N2 sinfi",
   "fiber.inv.cls.xgpon-e1": "XG-PON E1 sinfi",
-  "fiber.inv.cls.xgpon-e2": "XG-PON E2 sinfi"
+  "fiber.inv.cls.xgpon-e2": "XG-PON E2 sinfi",
+  "fiber.say.panel.example_network": "Namunaviy tarmoq",
+  "fiber.say.panel.drop_7_fiber_1": "Ulanish 7, tola 1",
+  "fiber.say.panel.pon_branch": "PON tarmoq shoxi"
 }

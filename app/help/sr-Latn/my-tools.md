@@ -2,7 +2,7 @@
 title: Sopstvena dugmad (Moji alati)
 summary: Dodaj dugmad na traku sa alatima koja pokreću tvoje makroe, dodeli im prečice, podeli ih kao datoteku i prenesi dugmad iz CUIx datoteke za prilagođavanje.
 keywords: moji alati, prilagođena dugmad, dugmad na traci, makro, makroi, cui, cuix, prilagodi, meni, prečice, tasterske prečice, diesel, ^c^c, uvoz dugmadi, izvoz dugmadi
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Šta ćeš naučiti

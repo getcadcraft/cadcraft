@@ -2,7 +2,7 @@
 title: Omoĩ acero perfiles ha piezas normalizadas
 summary: Ojapo acero perfiles, elevaciones ha 3D elementos publicado tablas rupi, omoĩ pernos, tuercas, arandelas, pasadores, rodamientos, chavetas ha engranajes estándar rupi, ha ojapo lista piezas-pe.
 keywords: acero, sección, perfil, forma, perfil W, ala ancha, viga doble T, canal, ángulo, hss, tubo, caño, ipe, hea, heb, upn, viga, columna, elemento, elevación, aisc, en 10365, perno, tornillo, tuerca, arandela, pasador, rodamiento, chaveta, ranura, engranaje, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, piezas normalizadas, lista de piezas, lista de materiales, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Biblioteca-pe {{ui:Standard}} pestaña-pe oguereko mokõi tipo, publicado tablas rupi ojapóva (nada ndojeheka):

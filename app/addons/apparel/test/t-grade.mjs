@@ -75,7 +75,7 @@ ok(JSON.stringify(dirty.sizes) === JSON.stringify({ list: ['S', 'M', 'L'], base:
 // nest view: every other size drawn on the base, each in its own colour
 const nest = PC.drawPiece({ ...g, nest: true, sa: { w: 10, e: {}, k: {} } }, { t });
 const ns = nest.filter((e) => e.role === 'nest');
-ok(ns.length === 4 && new Set(ns.map((e) => e.color)).size === 4 && ns.map((e) => e.size).join() === 'XS,S,L,XL', 'nest view: four more sizes, four colours', ns.map((e) => e.size + ':' + e.color).join());
+ok(ns.length === 4 && new Set(ns.map((e) => e.color)).size === 4 && ns.map((e) => e.size).join() === 'XS,S,L,XL', 'nest view: four more sizes, four colors', ns.map((e) => e.size + ':' + e.color).join());
 const xlCut = ns.find((e) => e.size === 'XL');
 ok(xlCut && xlCut.pts.some((q) => near(q.x, 280) && near(q.y, -10)), 'the XL cut line in the nest is the XL sew line with the allowance (side waist 270 + 10)', show(xlCut.pts.slice(0, 4)));
 ok(!PC.drawPiece(g, { t }).some((e) => e.role === 'nest'), 'nest view off: only the base');

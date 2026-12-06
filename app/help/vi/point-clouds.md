@@ -2,7 +2,7 @@
 title: Vẽ theo các đường hoàn công trên đám điểm
 summary: Gắn một bản quét laser (LAS, LAZ, E57, PLY, PCD, PTX, PTS hoặc XYZ) bên dưới bản vẽ, cắt một lát mặt bằng qua nó, rồi vẽ tường, cửa và cột với bắt điểm đối tượng trên các điểm của nó.
 keywords: đám điểm, point cloud, pointcloudattach, pcattach, pointcloud, pc, quét laser, bản quét, scan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, hoàn công, as-built, as built, khảo sát, lát cắt, cắt mặt bằng, nút, bắt điểm, vẽ theo, điều kiện hiện trạng
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Bạn sẽ tạo gì

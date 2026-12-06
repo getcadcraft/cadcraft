@@ -24,7 +24,7 @@ Both readers were written from public descriptions of the formats and tested onl
 
 ## Pictures
 
-The vision tools work on grey values. Distances are only as good as your pixel size; type the size of one pixel in your own unit to read lengths. They find shapes on a clean picture; they are basics, not an inspection system.
+The vision tools work on gray values. Distances are only as good as your pixel size; type the size of one pixel in your own unit to read lengths. They find shapes on a clean picture; they are basics, not an inspection system.
 
 ## In CadCraft
 

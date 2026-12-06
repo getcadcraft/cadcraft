@@ -74,6 +74,37 @@ export function makeHost(api) {
         return t('boards.takeoff.sent', { lines: m.lines });
       },
     },
+    /**
+     * What the Browser section needs from the drawing (MW.89). Nothing is stored with the drawn objects: the board's own drawing order (lib/browse.js tagEnts)
+     * is matched against the PCB- objects of the drawing in the order they were added, so it still matches after save and reopen. null when the drawing
+     * no longer holds the same board (drawn again, or objects added or removed on PCB- layers): the panel then says "draw the board again".
+     */
+    view: typeof api.select === 'function' && typeof api.zoomTo === 'function' && typeof api.onSelection === 'function' ? {
+      match(tagged) {
+        const d = doc(); if (!d) return null;
+        const mine = d.all().filter(isBoard);
+        if (mine.length !== tagged.length) return null;
+        for (let i = 0; i < mine.length; i++) if (mine[i].layer !== tagged[i].layer) return null;
+        return mine.map((e) => e.id);
+      },
+      select: (ids) => api.select(ids),
+      selected: () => api.selection(),
+      zoom(box) { const d = doc(), k = 1 / mmPerUnit(d); api.zoomTo({ min: { x: box[0] * k, y: box[1] * k }, max: { x: box[2] * k, y: box[3] * k } }); },
+      onSelection: (fn) => api.onSelection(fn),
+      layerOn(name) { const l = doc() && doc().layers.get(name); return l ? !!(l.on && !l.frozen) : true; },
+      setLayer(name, on) { const d = doc(); if (d && d.layers.has(name)) { d.setLayer(name, { on: !!on }); if (typeof api.redraw === 'function') api.redraw(); } },
+      /** Colour every listed drawn object grey (the others keep theirs) until dim(null): one undo step each way. The colours are kept here, not in the drawing. */
+      dim(ids) {
+        const d = doc(); if (!d) return 0;
+        const was = this._was || (this._was = new Map());
+        d.change(t('boards.br.dim.label'), () => {
+          for (const [id, color] of [...was]) { const e = d.get(id); if (e) d.update(id, { ...e, color }); was.delete(id); }
+          if (ids) for (const id of ids) { const e = d.get(id); if (e && !was.has(id)) { was.set(id, e.color === undefined ? null : e.color); d.update(id, { ...e, color: '#9aa3ad' }); } }
+        });
+        if (typeof api.redraw === 'function') api.redraw();
+        return ids ? ids.length : 0;
+      },
+    } : null,
     actions: [
       { id: 'draw', label: t('boards.cad.draw'), async run(ctx) {
         const d = doc(); if (!d) throw new Error(t('boards.cad.nodoc')); if (!ctx.board) throw new Error(t('boards.noboard'));

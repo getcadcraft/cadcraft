@@ -54,7 +54,7 @@ Move, rotate, scale, grips and the Properties panel all keep the constraints: wh
 | {{cmd:GCPARALLEL}}, {{cmd:GCPERPENDICULAR}}, {{cmd:GCCOLLINEAR}} | two lines parallel, square or on one line |
 | {{cmd:GCCOINCIDENT}} | two points together; `O`: a point on a line, circle or arc |
 | {{cmd:GCTANGENT}} | a line and a circle or arc, or two of them, touching |
-| {{cmd:GCCONCENTRIC}}, {{cmd:GCEQUAL}} | two circles or arcs on one centre; two lengths or two radii equal |
+| {{cmd:GCCONCENTRIC}}, {{cmd:GCEQUAL}} | two circles or arcs on one center; two lengths or two radii equal |
 | {{cmd:GCSYMMETRIC}} | two points, lines or circles mirrored across a line |
 | {{cmd:GCFIX}} | a point (click near it) or a whole object (`O`) where it is |
 | {{cmd:DCLINEAR}}, {{cmd:DCHORIZONTAL}}, {{cmd:DCVERTICAL}}, {{cmd:DCALIGNED}} | a distance |

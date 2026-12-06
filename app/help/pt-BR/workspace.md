@@ -2,7 +2,7 @@
 title: A tela do CadCraft
 summary: Um tour por cada barra, painel e guia do aplicativo de desenho, pelo nome que eles têm na tela.
 keywords: tela, interface, barra de ferramentas, faixa de opções, painéis, linha de comando, barra de status, guias, guias de layout, propriedades, painel de camadas, tour
-from: 3ed450ac
+from: bc3b2644
 ---
 
 A tela tem sete partes. De cima para baixo: a barra do aplicativo, a barra de ferramentas, a área de desenho com um painel em cada lado, as guias abaixo do desenho, a linha de comando e a barra de status.

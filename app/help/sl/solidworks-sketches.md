@@ -2,7 +2,7 @@
 title: Premikanje skic v druge programe za modeliranje delov in iz njih
 summary: Napišite makro, ki risbo ponovno ustvari kot eno omejeno skico v programu za modeliranje delov, in odprite skico, izvoženo iz njega.
 keywords: skica, makro, swb, vba, izvoz, modeler delov, globalne spremenljivke, enačbe, relacije, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

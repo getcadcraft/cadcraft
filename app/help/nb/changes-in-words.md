@@ -2,7 +2,7 @@
 title: Beskriv med ord hva som endret seg mellom to versjoner
 summary: Sammenlign to versjoner av en tegning i Historikk og få en enkel liste: hvor på arket, hvor store, hva som ble lagt til, fjernet eller endret, og ordene som endret seg.
 keywords: endringer, sammenlign, revisjoner, historikk, hva som endret seg, list i ord, versjon, forskjell, tekst endret
-from: 96171a90
+from: be928819
 ---
 
 Åpne {{ui:Historikk}}, velg en versjon og velg {{ui:Sammenlign}}. Ved siden av merkene på tegningen er det en knapp, {{ui:List i ord}}.

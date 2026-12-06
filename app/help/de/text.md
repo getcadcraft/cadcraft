@@ -2,7 +2,7 @@
 title: Text und Beschriftungen hinzufügen
 summary: Raumbeschriftungen mit einzeiligem Text setzen, umbrechende Notizen mit direkt im Plan eingegebenem Absatztext schreiben und Text anschließend bearbeiten.
 keywords: Text, dtext, mtext, mleader, multileader, Führungslinie, revcloud, Revisionswolke, Wolke, suchen, ersetzen, Suchen und Ersetzen, Absatz, Umbruch, Zeilenabstand, Beschriftung, Notiz, Anmerkung, Höhe, Ausrichtung, textmask, Hintergrundmaske, Maske, Abdeckung, Drehung, Text bearbeiten, ddedit, textedit, Schrift
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Was Sie erstellen

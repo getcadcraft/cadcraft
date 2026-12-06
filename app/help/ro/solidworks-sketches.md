@@ -2,7 +2,7 @@
 title: Mutați schițe către și de la alți modelatori de piese
 summary: Scrieți o macro care reconstruiește desenul ca o schiță constrânsă într-un modelator de piese și deschideți o schiță exportată dintr-unul.
 keywords: schiță, macro, swb, vba, export, modelator de piese, variabile globale, ecuații, relații, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

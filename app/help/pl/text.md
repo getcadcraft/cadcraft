@@ -2,7 +2,7 @@
 title: Dodawanie tekstu i etykiet
 summary: Umieszczaj etykiety pomieszczeń jako tekst jednowierszowy, pisz zawijane notatki jako tekst akapitowy wpisywany bezpośrednio na rysunku i edytuj tekst później.
 keywords: tekst, dtext, mtext, mleader, multileader, odnośnik, revcloud, chmura rewizji, chmura, znajdź, zamień, znajdź i zamień, akapit, zawijanie, interlinia, etykieta, notatka, adnotacja, wysokość, wyrównanie, textmask, maska tła, maska, wymazanie, obrót, edycja tekstu, ddedit, textedit, czcionka
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Co powstanie

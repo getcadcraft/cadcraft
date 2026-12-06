@@ -2,7 +2,7 @@
 title: BIM dasturlari uchun nuqtalar
 summary: Nuqtalarni va tavsifli bloklarning kiritish nuqtalarini CSV yoki TXT faylga eksport qiling, uni BIM va geodezik dasturlar import qiladi.
 keywords: exportpoints, nuqtalarni eksport qilish, nuqtalar, csv, txt, pnezd, penzd, xyz, geodezik nuqtalar, koordinatalar, bim, joylashtirish, nuqta fayli, shimoliy koordinata, sharqiy koordinata, balandlik
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Nima yaratasiz

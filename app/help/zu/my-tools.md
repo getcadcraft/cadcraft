@@ -2,7 +2,7 @@
 title: Izinkinobho zakho (Amathuluzi ami)
 summary: Engeza izinkinobho zethuluzi ezisebenzisa ama-macro akho, unikeze izinkinobho okhiye bezinqamuleli, zabelane nazo njengefayela, uletha izinkinobho kusuka efayelini lokwenza ngokwezifiso le-CUIx.
 keywords: amathuluzi ami, izinkinobho zokwenza ngokwezifiso, izinkinobho zethuluzi, macro, ama-macro, cui, cuix, yenza ngokwezifiso, imenyu, okhiye bezinqamuleli, izinqamuleli zekhibhodi, diesel, ^c^c, ngenisa izinkinobho, thumela izinkinobho
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Okuzokufunda

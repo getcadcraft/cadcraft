@@ -2,7 +2,7 @@
 title: Mapové vrstvy pod výkresom
 summary: Zobrazte mapy ulíc, letecké snímky alebo obrázok so svetovým súborom pod priestorom modelu, umiestnené podľa súradnicového systému výkresu.
 keywords: mapa, mapové vrstvy, maplayers, ml, geomapa, podklad, letecký, satelit, dlaždice, xyz, wms, wmts, služba máp, svetový súbor, súradnicový systém, epsg, state plane, utm, georeferencovanie, situačný plán, geolokácia, zemepisná poloha, geodáta, uložené, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Čo vytvoríte

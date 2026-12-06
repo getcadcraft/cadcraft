@@ -2,7 +2,7 @@
 title: Exportar el modelo 3D como USD
 summary: Escriba los sólidos de la pestaña 3D como USD para programas de render y otro software 3D.
 keywords: usd, usda, usdc, usdz, openusd, exportar, 3d, sólidos, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Los sólidos de la pestaña 3D se pueden escribir como USD.

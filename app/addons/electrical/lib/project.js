@@ -91,6 +91,17 @@ export function pathAt(grid, p) {
   return Math.min(grid.cols, Math.floor((q.x - grid.gx0) / colw) + 1);
 }
 
+/** The paths [first, last] a span from p0 to p1 covers on a frame (ends outside the grid count as the first or last path); the right end lying exactly on a column line stays in the path to its left. */
+export function pathSpan(grid, p0, p1) {
+  const col = (p, isEnd) => {
+    const q = apply(grid.inv, p.x, p.y), colw = (grid.gx1 - grid.gx0) / grid.cols;
+    const x = Math.max(grid.gx0, Math.min(grid.gx1, q.x)) - (isEnd ? 1e-6 : 0);
+    return Math.max(1, Math.min(grid.cols, Math.floor((x - grid.gx0) / colw) + 1));
+  };
+  const a = col(p0, false), b = col(p1, true);
+  return [Math.min(a, b), Math.max(a, b)];
+}
+
 export const inBox = (box, p, pad = 0) => p.x >= box[0] - pad && p.x <= box[2] + pad && p.y >= box[1] - pad && p.y <= box[3] + pad;
 
 /** "3.5" — a sheet and path, as cross-references and lists print it ("3" when the path is unknown). */

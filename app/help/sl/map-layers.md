@@ -2,7 +2,7 @@
 title: Kartni sloji pod risbo
 summary: Prikažite zemljevide ulic, zračne posnetke ali sliko s svetovno datoteko pod modelnim prostorom, postavljene glede na koordinatni sistem risbe.
 keywords: zemljevid, kartni sloji, maplayers, ml, geomap, osnovni zemljevid, zračni posnetek, satelit, ploščice, xyz, wms, wmts, storitev zemljevida, world file, koordinatni sistem, epsg, državna ravnina, utm, georeferenciranje, situacija, geolokacija, zemljepisna lega, geopodatki, shranjeno, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Kaj boste naredili

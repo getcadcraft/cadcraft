@@ -2,7 +2,7 @@
 title: "Politikat e parazgjedhura: cakto me çfarë fillon një vizatim"
 summary: Thuaj një herë me cilat njësi, format gjatësie, saktësi, lartësi teksti dhe letër fletësh nis një vizatim i ri, për punë metrike dhe imperiale, dhe ndaj politikat me gjithë zyrën si një skedar i vogël.
 keywords: parazgjedhje, politikë, politika, standard zyre, parazgjedhjet e zyrës, shabllon, vizatim i ri, njësi, insunits, format gjatësie, arkitekturore, saktësi, luprec, lartësi teksti, letra e fletës, a1, ndaj, eksporto, importo, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Çfarë do të bëni

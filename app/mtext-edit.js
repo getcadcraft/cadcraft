@@ -12,7 +12,8 @@
  * runsToMtext / buildRuns' pure half run in Node (bin/test-cadcraft.mjs); the rest needs a DOM.
  */
 import { parse } from './mtext.js';
-import { fontName, familyOf, FONT_LIST } from './font.js';
+import { fontName, familyOf } from './font.js';
+import { createFontPicker } from './font-picker.js';
 import { aciHex } from './doc.js';
 
 const escText = (s) => s.replace(/\\/g, '\\\\').replace(/\{/g, '\\{').replace(/\}/g, '\\}');
@@ -116,9 +117,9 @@ export function fillBox(box, e, doc = document) {
 export function formatBar({ box, base, t, el, ha, onAlign, onChange, sizeUnits }) {
   const run = (cmd, v) => { box.focus(); document.execCommand('styleWithCSS', false, true); document.execCommand(cmd, false, v); onChange(); sync(); };
   const tog = (key, label, title, cmd, cls) => { const b = el('button', { type: 'button', className: 'cc-te-fmt ' + (cls || ''), title, 'aria-label': title, 'aria-pressed': 'false', dataset: { teFmt: key } }, label); b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('click', () => run(cmd)); return b; };
-  const fonts = [[base || '', t('tedit.font.default')], ...FONT_LIST.map(([n]) => [n, n])];
-  const fontSel = el('select', { className: 'cc-select cc-te-font', title: t('tedit.font'), 'aria-label': t('tedit.font'), dataset: { teFont: '' } }, ...fonts.map(([v, l]) => el('option', { value: v, style: v ? 'font-family:' + familyOf(v) : '' }, l)));
-  fontSel.addEventListener('change', () => { run('fontName', fontSel.value || (base ? base : 'Helvetica')); });
+  const fontPick = createFontPicker({ el, t, value: base || '', builtinValue: base || '', label: t('tedit.font'), hook: 'teFont', builtinLabel: t('tedit.font.default'), onPick: (v) => { run('fontName', v || (base ? base : 'Helvetica')); } });
+  const fontSel = fontPick.root;
+  fontSel.classList.add('cc-te-font');
   const size = el('input', { type: 'text', inputMode: 'decimal', className: 'cc-input cc-te-size', title: t('tedit.size.title'), 'aria-label': t('tedit.size'), dataset: { teSize: '' } });
   size.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); box.focus(); } });   // leaving the box fires its one 'change' (FX.94: a hand-fired one as well applied the size twice)
   size.addEventListener('change', () => { const v = parseFloat(String(size.value).replace(',', '.')); if (v > 0) sizeUnits(v, box.ownerDocument.getSelection()); sync(); });

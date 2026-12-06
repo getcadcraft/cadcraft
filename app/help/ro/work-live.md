@@ -2,7 +2,7 @@
 title: Lucrul la un desen împreună, cu Live TeamWork
 summary: Ce se schimbă în CadCraft cât timp sunteți într-o sesiune Live TeamWork din CadCraft Studio: cursoarele și selecțiile altora, obiectele pe care le editează cineva, blocările gazdei, propria anulare și alăturarea dintr-un browser din aceeași rețea.
 keywords: live, live teamwork, studio live, împreună, colaborare, editare comună, sesiune, partajare live, alăturare, cursor, menținut, editare, blocare, livelock, liveunlock, livehold, menținere strat, menținere zonă, lacăt, anulare, gazdă, asistent, același fișier, mulți oameni, lent, limită, cine a modificat, modificări recente, jurnal de modificări
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Ce veți învăța

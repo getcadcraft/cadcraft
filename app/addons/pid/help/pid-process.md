@@ -15,7 +15,7 @@ A process model is a flowsheet (units, streams, the property package) plus the l
 Type **PIDPROC**:
 
 - **Link and run** ties what it can, solves the flowsheet and counts errors and warnings. Anything where the drawing and the flowsheet disagree (a line that enters other equipment, a size that differs between the P&ID and the 3D pipe, equipment missing on either side, a velocity over the limit) is listed and shown in the Problems panel.
-- **Stream table** draws a table you can place on the sheet: each stream with its line, from and to, temperature, pressure, vapour fraction, flows, line velocity and drop, and the main mole fractions. It stays current as the model or the drawing changes.
+- **Stream table** draws a table you can place on the sheet: each stream with its line, from and to, temperature, pressure, vapor fraction, flows, line velocity and drop, and the main mole fractions. It stays current as the model or the drawing changes.
 - **Change a line size** asks for a line number and a new size, reruns the hydraulics, and writes the size on every piece of that line. The line number follows the size, and the link follows the number.
 - **Control lists** counts the tags, the I/O channels and the loops.
 

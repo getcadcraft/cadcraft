@@ -2,7 +2,7 @@
 title: Ikki versiya orasidagi oʻzgarishlarni soʻzlar bilan aytish
 summary: Tarixda chizmaning ikki versiyasini solishtiring va oddiy roʻyxat oling: varaqda qayerda, qanchalik katta, nima qoʻshilgan, olib tashlangan yoki oʻzgargan va oʻzgargan soʻzlar.
 keywords: oʻzgarishlar, solishtirish, revizyonlar, tarix, nima oʻzgardi, soʻzlar bilan roʻyxat, versiya, farq, matn oʻzgardi
-from: 96171a90
+from: be928819
 ---
 
 {{ui:History}} ni oching, versiyani tanlang va {{ui:Compare}} ni tanlang. Chizmadagi belgilar yonida {{ui:List in words}} tugmasi bor.

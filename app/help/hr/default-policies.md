@@ -2,7 +2,7 @@
 title: "Zadane politike: postavite s čime počinje novi crtež"
 summary: Jednom odredite koje jedinice, oblik duljine, preciznost, visinu teksta i papir lista novi crtež počinje, za metričke i za imperijalne radove, i podijelite politike u uredu kao malu datoteku.
 keywords: zadano, zadane, zadane politike, politika, uredski standard, uredske zadane vrijednosti, predložak, novi crtež, jedinice, insunits, oblik duljine, arhitektonsko, preciznost, luprec, visina teksta, papir lista, a1, dijeljenje, izvoz, uvoz, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Što ćete raditi

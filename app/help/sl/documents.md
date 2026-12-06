@@ -2,7 +2,7 @@
 title: Dokumenti: izposoja, revizije in izdaja
 summary: Nadzorujte risbe v projektni mapi: datoteko izposodite, da je nihče drug ne spremeni, jo vrnite kot novo revizijo, pošljite v pregled in izdajte z imenom odobritelja; zgodovina, kaj uporablja kaj, kosovnica in glave risb, ki prikazujejo revizijo.
 keywords: nastavitve projekta, odobritelji, skrbniki, črke revizij, ASME, samo za branje, primerjava revizij, odpri kopijo, partcraft, bimcraft, documents, DOCUMENTS, DOCS, trezor, upravljanje dokumentov, pdm, izposodi, vrni, checkout, checkin, zaklep, revizija, rev, črka revizije, izdaja, izdano, odobri, odobritev, pregled, zastarelo, kje se uporablja, bom, kosovnica, glava risbe, blok revizij, projektna mapa
-from: ee938722
+from: 28c2471f
 ---
 
 ## Kaj boste naredili

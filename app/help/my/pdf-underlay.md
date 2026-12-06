@@ -2,7 +2,7 @@
 title: PDF underlay နှင့် PDF သွင်းခြင်း
 summary: ပုံဆွဲအောက်တွင် PDF စာမျက်နှာတစ်ခုကို ထားပြီး ခြေရာခံ၍ ပလော့ရန်၊ သို့မဟုတ် စာမျက်နှာ၏ မျဉ်းများနှင့် စာသားများကို ပုံဆွဲအရာဝတ္ထုများအဖြစ် ပြောင်းရန်။
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, underlay, ခြေရာခံ, pdf သွင်းရန်, scan, floor plan, မှိန်ရန်, clip, လေယာများ, snap, pdf ဖွင့်ရန်
-from: aa301d0f
+from: d7648609
 ---
 
 ## PDF စာမျက်နှာကို သွင်းရန် နည်းနှစ်မျိုး

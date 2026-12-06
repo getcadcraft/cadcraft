@@ -2,7 +2,7 @@
 title: Parameter und Gleichungen verwenden
 summary: Maße benennen, mit Ausdrücken wie width / 2 steuern und eine Zahl in ein gesteuertes Maß eingeben, um das zu ändern, was es steuert.
 keywords: parameter, par, parameter-manager, gleichungen, ausdrücke, variablen, zweiseitig, konstruktionsabsicht, benutzerparameter, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Eine Tabelle für jedes Maß

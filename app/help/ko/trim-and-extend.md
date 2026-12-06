@@ -2,7 +2,7 @@
 title: 자르기와 연장
 summary: 다른 선과 교차하는 지점에서 선을 잘라내고, 다른 선에 닿도록 늘입니다. 한 번에 한 조각씩 또는 경로를 끌어 여러 조각을 한꺼번에 처리할 수 있습니다.
 keywords: trimextendmode, 윈도우 끌기, trim, extend, tr, ex, 빠른 자르기, 끌기, 자유형, 경로, 울타리, 걸침, shift, 절단 모서리, 경계 모서리, edgemode, 모드, 표준, 빠른, 지우기, 미리 보기, 벽, 정리
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## 배울 내용

@@ -2,7 +2,7 @@
 title: Gamitin ang parameter at equation
 summary: Bigyan ng pangalan ang mga sukat, kontrolin ang mga ito gamit ang expression gaya ng width / 2, at mag-type ng numero sa isang kinokontrol na sukat para baguhin ang nagkokontrol dito.
 keywords: parameters, par, parameters manager, equations, expressions, variables, two-way, design intent, user parameter, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Isang talaan para sa bawat sukat

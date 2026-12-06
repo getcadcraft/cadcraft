@@ -17,7 +17,7 @@ export class LispError extends Error {
   constructor(message, extra = {}) { super(message); this.name = 'LispError'; Object.assign(this, extra); }
 }
 /** (exit) / (quit) and a cancelled prompt: *error* hears these messages as AutoLISP's own. */
-export const MSG_CANCEL = 'Function cancelled';
+export const MSG_CANCEL = 'Function canceled';
 export const MSG_QUIT = 'quit / exit abort';
 
 export class Sym {

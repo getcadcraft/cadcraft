@@ -2,7 +2,7 @@
 title: Base PDF ha importación PDF
 summary: Omoĩ página PDF dibujo guýpe para calcar ha trazar, térã ojapo línea ha texto ojoguáva objetos de dibujo-pe.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, base, calcar, importar pdf, escaneo, plano de piso, desvanecer, recorte, capas, ajustar, abrir pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Mokõi tape ojeike PDF página

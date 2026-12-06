@@ -2,7 +2,7 @@
 title: Mengatur gambar dengan kelas
 summary: Kelas mengurutkan objek dengan cara kedua, lintas layer (Lighting-Fixtures-Spot): tampilkan dan sembunyikan, beri warna, jenis garis, tebal garis, isian, dan gaya teks yang bisa diambil objek menurut kelas, dan atur kelas tempat objek baru masuk.
 keywords: kelas, classes, CLASSES, CLS, CLASS, menurut kelas, ByClass, kelas aktif, gunakan saat pembuatan, None, layer desain, skala layer, elevasi, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Layer menyatakan *di mana* sebuah objek berada dalam gambar; kelas menyatakan *apa* objek itu. Dinding di layer `Level 1` bisa berada di kelas `Walls-Exterior`, dan lampu sorot di layer `Ceiling` bisa berada di kelas `Lighting-Fixtures-Spot`. Anda dapat menyembunyikan setiap lampu di setiap layer sekaligus, atau mencetak setiap dinding luar lebih tebal, tanpa memindahkan apa pun antar layer.

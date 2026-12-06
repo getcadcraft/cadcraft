@@ -18,6 +18,8 @@ import { runOp, runTran, runAc } from './sim.js';
 import { toDeck } from './netlist.js';
 import { exampleSheet } from './example.js';
 import { renderResult } from './resultsui.js';
+import { mountMeters } from './meterview.js';
+import { eng } from './charts.js';
 import { readDrawing, selectedPart, writeSymbolAttrs, propDefs, clearCircuit, boxOf } from './panelsdata.js';
 import { holdsCircuit, extentsOf, placeSheet } from './filesdrawing.js';
 import { activeFault } from './learncore.js';
@@ -127,7 +129,7 @@ export function mountPanels(api, { t, words, storage, base }) {
         b.addEventListener('click', (e) => { const d = D(); if (d && d.parts) d.parts.start(type, { many: e.detail >= 2 }); });   // one click = one part; the second click of a double-click turns Keep placing on
         partBtns.set(type, b); kids.push(b);
       }
-      const det = h('details', { class: 'cr-fold', 'data-cr-pal-group': g }, [h('summary', {}, [h('span', { text: t('group.' + g) }), icon('chevron-right')]), h('div', { class: 'cr-foldbody' }, [h('div', { class: 'cr-row' }, kids)])]);
+      const det = h('details', { class: 'cr-fold', 'data-cr-pal-group': g }, [h('summary', {}, [h('span', { text: t('group.' + g) })]), h('div', { class: 'cr-foldbody' }, [h('div', { class: 'cr-row' }, kids)])]);
       if (['passive', 'source', 'semi'].includes(g)) det.open = true;
       return det;
     });
@@ -152,6 +154,17 @@ export function mountPanels(api, { t, words, storage, base }) {
 
   // ================================================================ simulate and results
   let lastRun = null, resultsBox = null, resultsNote = null;
+  // meter readings drawn beside the METER parts on the main drawing after an operating point (CL.10); gone when the drawing changes or the add-on goes
+  let meterView = null;
+  const meters = () => { if (!meterView) { const v = window.cadcraft && window.cadcraft.doc === api.doc ? window.cadcraft.view : null; if (v && v.over && typeof document !== 'undefined') meterView = mountMeters({ view: v }); } return meterView; };
+  const paintMeters = () => {
+    const mv = meters(); if (!mv) return;
+    if (!lastRun || lastRun.stale || !lastRun.res.ok || lastRun.kind !== 'op' || !lastRun.res.meters.length) { mv.clear(); return; }
+    const list = [];
+    for (const m of lastRun.res.meters) { const ent = lastRun.entityOf && lastRun.entityOf.get(m.sym); const e = ent !== undefined ? api.doc.get(ent) : null; if (e) list.push({ tag: m.tag, x: e.x, y: e.y, text: eng(m.v, 'V') }); }
+    mv.show(list);
+  };
+  dead.push(() => { if (meterView) { meterView.destroy(); meterView = null; } });
   const showResults = () => {
     if (!resultsBox) return;
     resultsBox.textContent = '';
@@ -165,8 +178,8 @@ export function mountPanels(api, { t, words, storage, base }) {
     const val = (k) => args[k].value.trim();
     const res = !sh.symbols.length ? { ok: false, problems: [{ key: 'run.empty', vars: {} }] }
       : kind === 'op' ? runOp(sh) : kind === 'tran' ? runTran(sh, { tstop: val('tstop'), tstep: val('tstep') }) : runAc(sh, { fstart: val('fstart'), fstop: val('fstop'), perDecade: val('perDecade') });
-    lastRun = { res, sheet: sh, read: r.problems, kind, stale: false };
-    showResults();
+    lastRun = { res, sheet: sh, read: r.problems, kind, stale: false, entityOf: r.entityOf };
+    showResults(); paintMeters();
     if (handles.results) handles.results.show();
     return res;
   };
@@ -277,7 +290,7 @@ export function mountPanels(api, { t, words, storage, base }) {
 
   // the drawing changed: read it again, check it, tell the pick section (after a short wait, so a drag is one read)
   let wait = 0;
-  const afterEdit = () => { wait = 0; recheck(); if (lastRun && !lastRun.stale) { lastRun.stale = true; showResults(); } ping(); };
+  const afterEdit = () => { wait = 0; recheck(); if (lastRun && !lastRun.stale) { lastRun.stale = true; showResults(); paintMeters(); } ping(); };
   const off = api.doc.on((kind) => { if (kind === 'layers') return; dirty = true; edited++; clearTimeout(wait); wait = setTimeout(afterEdit, 120); });
   dead.push(off, () => clearTimeout(wait));
 

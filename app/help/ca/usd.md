@@ -2,7 +2,7 @@
 title: Exporta el model 3D com a USD
 summary: Escriu els sòlids de la pestanya 3D com a USD per a programes de renderitzat i altre programari 3D.
 keywords: usd, usda, usdc, usdz, openusd, exporta, 3d, sòlids, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Els sòlids de la pestanya 3D es poden escriure com a USD.

@@ -2,7 +2,7 @@
 title: Karatasi ya muhtasari: amri 40 za kila siku
 summary: Ukurasa mmoja wenye amri 40 utakazotumia zaidi, majina yao mafupi, na vitufe vinavyookoa muda. Pakua kama PDF ili uchapishe.
 keywords: karatasi ya muhtasari, marejeo ya haraka, amri, majina mbadala, majina mafupi, mwanzilishi, futa, kata, chapisha, pdf, njia za mkato
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Andika jina fupi (alias) kisha ubonyeze Enter, au bofya zana. Esc inaghairi. Enter kwenye mstari tupu hurudia amri ya mwisho.

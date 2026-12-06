@@ -2,7 +2,7 @@
 title: Teikna texta með eigin SHX-leturgerðum
 summary: Gefðu CadCraft möppu með SHX-leturgerðum (eða veldu skrárnar) og textastílarnir sem nefna þær eru teiknaðir með þeim, á skjánum og í prentun eða PDF-skrá, með hæð, breiddarstuðli og halla stílsins.
 keywords: shx, leturgerðir, leturgerð, formleturgerð, stór leturgerð, bigfont, unifont, arfur, persneska, farsi, arabíska, textastíll, vantar leturgerð, leturgerð skipt út, SHXFONTS, mappa, öfugt, sjónræn röð, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Teikningar frá öðrum forritum nefna oft **SHX-leturgerðir** í textastílum sínum, og DWG-skrá geymir þær ekki. Án leturgerðarinnar teiknar CadCraft þann texta með eigin letri, sem er í lagi fyrir venjulegan latneskan texta en ekki fyrir gamlar leturgerðir sem varpa venjulegum stafakóðum á aðra bókstafi, eins og gamlar persneskar athugasemdir.

@@ -2,7 +2,7 @@
 title: Organizácia výkresu pomocou tried
 summary: Triedy usporiadajú objekty druhým spôsobom, naprieč hladinami (Lighting-Fixtures-Spot): zobrazovanie a skrývanie, farba, typ čiary, hrúbka, výplň a textový štýl, ktoré môžu objekty prevziať „podľa triedy“, a nastavenie triedy, do ktorej sa zaraďujú nové objekty.
 keywords: trieda, triedy, CLASSES, CLS, CLASS, podľa triedy, ByClass, aktívna trieda, použiť pri vytváraní, Žiadna, návrhová hladina, mierka hladiny, výška, pohľad, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Hladiny určujú *kde* sa objekt nachádza vo výkrese; triedy určujú *čo* to je. Stena na hladine `Level 1` môže byť v triede `Walls-Exterior`, bodové svietidlo na hladine `Ceiling` v triede `Lighting-Fixtures-Spot`. Môžete naraz skryť každé svietidlo na každej hladine alebo vykresliť každú vonkajšiu stenu hrubšie, bez presúvania čohokoľvek medzi hladinami.

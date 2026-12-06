@@ -2,7 +2,7 @@
 title: Käytä parametreja ja yhtälöitä
 summary: Nimeä mitat, ohjaa niitä lausekkeilla kuten leveys / 2 ja kirjoita luku ohjattuun mittaan muuttaaksesi sitä ohjaavaa.
 keywords: parametrit, par, parametrien hallinta, yhtälöt, lausekkeet, muuttujat, kaksisuuntainen, suunnitteluaikomus, käyttäjäparametri, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Yksi taulukko kaikille mitoille

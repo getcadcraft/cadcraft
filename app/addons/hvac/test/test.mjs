@@ -125,7 +125,7 @@ section('Runs: untrusted data, fittings at turns, transitions, branches (drawing
   const Lm = D.layoutDuct({ ...L, elbow: 'mitred' });
   ok(near(Lm.elbows[0].T, 12) && near(Lm.pieces[0].s1, 228), 'a mitered elbow takes W/2 · tan(θ/2) = 12 off each side');
   const mEnts = D.drawDuct({ ...L, elbow: 'mitred' });
-  ok(mEnts.some((e) => e.type === 'line' && near(e.x1, 252) && near(e.y1, -12) && near(e.x2, 228) && near(e.y2, 12) || (near(e.x2, 252) && near(e.y2, -12) && near(e.x1, 228) && near(e.y1, 12))), 'the mitre line runs corner to corner, (252, −12) to (228, 12)');
+  ok(mEnts.some((e) => e.type === 'line' && near(e.x1, 252) && near(e.y1, -12) && near(e.x2, 228) && near(e.y2, 12) || (near(e.x2, 252) && near(e.y2, -12) && near(e.x1, 228) && near(e.y1, 12))), 'the miter line runs corner to corner, (252, −12) to (228, 12)');
 
   // a size change on a straight: 24 × 12 then 18 × 12 → transition length 3 / tan 15° = 11.196 in
   const T = run({ pts: [[0, 0], [120, 0], [240, 0]], segs: [{ s: 'rect', w: 24, h: 12 }, { s: 'rect', w: 18, h: 12 }] });

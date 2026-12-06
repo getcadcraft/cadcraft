@@ -2,7 +2,7 @@
 title: Butoane proprii (Instrumentele mele)
 summary: Adăugați butoane pe bara de instrumente care rulează propriile macrocomenzi, atribuiți-le taste de scurtătură, partajați-le ca fișier și aduceți butoane dintr-un fișier de personalizare CUIx.
 keywords: instrumentele mele, butoane personalizate, bare de instrumente, macro, macrocomenzi, cui, cuix, personalizare, meniu, taste de scurtătură, scurtături de la tastatură, diesel, ^c^c, import butoane, export butoane
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Ce veți învăța

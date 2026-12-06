@@ -2,7 +2,7 @@
 title: Gebruik parameters en vergelykings
 summary: Noem groottes, dryf hulle aan met uitdrukkings soos width / 2, en tik 'n getal op 'n aangedrewe grootte om te verander wat dit aandryf.
 keywords: parameters, par, parameterbestuurder, vergelykings, uitdrukkings, veranderlikes, tweerigting, ontwerpvoorneme, gebruikerparameter, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Een tabel vir elke grootte

@@ -2,7 +2,7 @@
 title: Ukushintsha kwamaklasi esibonelo
 summary: Ku-shidi, fihla iklasi noma uyinike omunye umbala, ububanzi womugqa noma ukugcwaliswa esibonelweni esisodwa kuphela; imodeli namanye amasibonelo ahlala njengawo.
 keywords: isibonelo, ukushintsha kwesibonelo, ukushintsha kweklasi, fihla iklasi kwesibonelo, ishidi, isakhiwo, VPLAYER, plot, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Ishidi lingavame ukubonisa imodeli efanayo ngaphezu kwesisodwa: ipulani enefenitsha nepulani ngaphandle kwayo, noma ipulani yokukhanya lapho okukhanya kuphela kunombala. Ukushintsha kweklasi yesibonelo kushintsha indlela [iklasi](topic:classes) eboniswa ngayo **kuleso sibonelo kuphela**.

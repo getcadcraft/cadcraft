@@ -2,7 +2,7 @@
 title: Opis sprememb med dvema različicama z besedami
 summary: Primerjajte dve različici risbe v Zgodovini in dobite preprost seznam: kje na listu, kako velike, kaj je bilo dodano, odstranjeno ali spremenjeno ter katere besede so se spremenile.
 keywords: spremembe, primerjaj, revizije, zgodovina, kaj se je spremenilo, navedi z besedami, različica, razlika, besedilo spremenjeno
-from: 96171a90
+from: be928819
 ---
 
 Odprite {{ui:History}}, izberite različico in izberite {{ui:Compare}}. Ob oznakah na risbi je gumb {{ui:List in words}}.

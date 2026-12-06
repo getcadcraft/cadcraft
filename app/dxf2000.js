@@ -308,7 +308,7 @@ export function writeDxf2000(doc, opts = {}) {
     w(0, type); w(5, own);
     const kx = KP && !e.xclip?.pts?.length ? KP.xd.get('E' + own.replace(/^0+(?=.)/, '').toUpperCase()) : null;   // ORS3.4: a kept extension dictionary
     if (kx) { w(102, '{ACAD_XDICTIONARY'); w(360, kx); w(102, '}'); }
-    if (e.xclip?.pts?.length >= 3) { const c = { own, xd: h(), d2: h(), sf: h(), pts: e.xclip.pts }; clips.push(c); w(102, '{ACAD_XDICTIONARY'); w(360, c.xd); w(102, '}'); }
+    if (e.xclip?.pts?.length >= 3) { const c = { own, xd: h(), d2: h(), sf: h(), pts: e.xclip.pts, off: !!e.xclip.off }; clips.push(c); w(102, '{ACAD_XDICTIONARY'); w(360, c.xd); w(102, '}'); }
     w(330, owner); w(100, 'AcDbEntity');
     if (paper) w(67, 1);
     w(8, enc(layerName(e.layer || '0')));
@@ -533,7 +533,7 @@ export function writeDxf2000(doc, opts = {}) {
     dict(c.d2, c.xd, [['SPATIAL', c.sf]]);
     w(0, 'SPATIAL_FILTER'); w(5, c.sf); w(102, '{ACAD_REACTORS'); w(330, c.d2); w(102, '}'); w(330, c.d2); w(100, 'AcDbFilter'); w(100, 'AcDbSpatialFilter');
     w(70, c.pts.length); for (const p of c.pts) { w(10, f(p.x)); w(20, f(p.y)); }
-    w(210, '0.0'); w(220, '0.0'); w(230, '1.0'); w(11, '0.0'); w(21, '0.0'); w(31, '0.0'); w(71, 1); w(72, 0); w(73, 0);
+    w(210, '0.0'); w(220, '0.0'); w(230, '1.0'); w(11, '0.0'); w(21, '0.0'); w(31, '0.0'); w(71, c.off ? 0 : 1); w(72, 0); w(73, 0);
     for (let k = 0; k < 2; k++) for (let i = 0; i < 12; i++) w(40, i % 5 === 0 ? '1.0' : '0.0');   // 3 × 4 identity, twice
   }
   if (geo) {

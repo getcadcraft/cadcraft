@@ -2,7 +2,7 @@
 title: Görünüş pəncərəsi sinif dəyişiklikləri
 summary: Vərəqdə sinfi gizlədin və ya yalnız bir görünüş pəncərəsində ona başqa rəng, xətt qalınlığı və ya doldurma verin; model və digər görünüş pəncərələri olduğu kimi qalır.
 keywords: görünüş pəncərəsi, sinif dəyişikliyi, görünüş pəncərəsi dəyişikliyi, sinfi görünüş pəncərəsində gizlət, vərəq, tərtibat, VPLAYER, çap, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Vərəq tez-tez eyni modeli bir neçə dəfə göstərir: mebeli olan plan və onsuz plan, ya da yalnız işıqların rəngli olduğu işıqlandırma planı. Görünüş pəncərəsi sinif dəyişikliyi [sinifin](topic:classes) necə göründüyünü **yalnız həmin görünüş pəncərəsində** dəyişir.

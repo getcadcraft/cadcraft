@@ -2,7 +2,7 @@
 title: Parametrų ir lygčių naudojimas
 summary: Įvardykite dydžius, valdykite juos išraiškomis, kaip width / 2, ir įveskite skaičių valdomame dydyje, kad pakeistumėte tai, kas jį valdo.
 keywords: parametrai, par, parametrų tvarkytuvas, lygtys, išraiškos, kintamieji, dvikryptis, projekto paskirtis, vartotojo parametras, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Viena lentelė visiems dydžiams

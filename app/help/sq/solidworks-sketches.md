@@ -2,7 +2,7 @@
 title: Zhvendos skicat në dhe nga modelues të tjerë pjesësh
 summary: Shkruaj një makro që ndërton vizatimin tënd si një skicë të vetme të kufizuar në një modelues pjesësh, dhe hap një skicë të eksportuar nga një i tillë.
 keywords: skicë, makro, swb, vba, eksport, modelues pjesësh, variabla globale, ekuacione, relacione, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

@@ -2,7 +2,7 @@
 title: Pridanie textu a popisov
 summary: Umiestnite popisky miestností jednoriadkovým textom, napíšte zalamované poznámky odsekovým textom priamo na mieste a neskôr upravte text.
 keywords: text, dtext, mtext, mleader, multileader, vynášacia čiara, revcloud, revízny oblak, oblak, nájsť, nahradiť, nájsť a nahradiť, odsek, zalomenie, riadkovanie, popisok, poznámka, anotácia, výška, zarovnanie, textmask, maska pozadia, maska, wipeout, otočenie, upraviť text, ddedit, textedit, písmo
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Čo vytvoríte

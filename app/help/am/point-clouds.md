@@ -2,7 +2,7 @@
 title: በነጥብ ደመና ላይ እንደተገነባ መስመሮችን መከታተል
 summary: የሌዘር ስካን (LAS, LAZ, E57, PLY, PCD, PTX, PTS ወይም XYZ) ከንድፉ በታች ያያይዙ፣ በእሱ በኩል የፕላን ቁራጭ ይቁረጡ፣ እና በነጥቦቹ ላይ የነገር ስናፕን በመጠቀም ግድግዳዎችን፣ በሮችን እና ኮለኖችን ይሳሉ።
 keywords: ነጥብ ደመና, pointcloudattach, pcattach, pointcloud, pc, የሌዘር ስካን, ስካን, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, እንደተገነባ, as built, ቅየሳ, ቁራጭ, የፕላን መቁረጥ, ኖድ, ስናፕ, መከታተል, ያለው ሁኔታ
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## የምትሰሩት

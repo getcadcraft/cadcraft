@@ -2,7 +2,7 @@
 title: పాఠ్యం మరియు లేబుల్‌లు జోడించండి
 summary: సింగిల్-లైన్ పాఠ్యంతో గది లేబుల్‌లు ఉంచండి, పేరా పాఠ్యంతో చుట్టే నోట్‌లు స్థలంలోనే టైప్ చేయండి, తర్వాత పాఠ్యాన్ని సవరించండి.
 keywords: text, dtext, mtext, mleader, multileader, leader, revcloud, revision cloud, cloud, find, replace, find and replace, paragraph, wrap, line spacing, label, note, annotation, height, justify, textmask, background mask, mask, wipeout, rotation, edit text, ddedit, textedit, font, పాఠ్యం, లేబుల్, నోట్, ఎత్తు, సమలేఖనం, ఫాంట్
-from: 4b76be99
+from: 30d43808
 ---
 
 ## మీరు ఏమి తయారు చేస్తారు

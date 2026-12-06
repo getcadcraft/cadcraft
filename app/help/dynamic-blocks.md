@@ -45,7 +45,7 @@ Moving or changing objects in {{cmd:BEDIT}} keeps a block with visibility states
 
 ## Construction geometry in the block editor
 
-Guide lines you draw only to build a block (a frame to stretch, a line to mirror about) can be marked in {{cmd:BEDIT}}: select them and type {{cmd:BCONSTRUCTION}}. They show grey and dashed while you edit, and the placed block does not draw, pick, snap to, plot or count them. Saving the block keeps them with it, and {{cmd:BEDIT}} brings them back. In a DWG they are saved hidden and marked with CadCraft's own extended data, so other programs do not draw them; in a DXF only the mark is kept, so other programs show them as ordinary objects.
+Guide lines you draw only to build a block (a frame to stretch, a line to mirror about) can be marked in {{cmd:BEDIT}}: select them and type {{cmd:BCONSTRUCTION}}. They show gray and dashed while you edit, and the placed block does not draw, pick, snap to, plot or count them. Saving the block keeps them with it, and {{cmd:BEDIT}} brings them back. In a DWG they are saved hidden and marked with CadCraft's own extended data, so other programs do not draw them; in a DXF only the mark is kept, so other programs show them as ordinary objects.
 
 ## Your own parameters and visibility states
 

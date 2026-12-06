@@ -204,7 +204,7 @@ const ROWS = {
     const files = [];
     for (const [format, version] of kinds) files.push([format, version, await saveAs(format, version)]);
     const txt = textOf(files[0][2].bytes), vp = activeVport(txt);
-    ok(near(+vp[12], v0.cx, 1e-9) && near(+vp[22], v0.cy, 1e-9) && near(+vp[40], hUnits, 1e-9), 'the DXF file holds the view on screen in its active viewport: centre (12 and 22) and height (40)', JSON.stringify(vp));
+    ok(near(+vp[12], v0.cx, 1e-9) && near(+vp[22], v0.cy, 1e-9) && near(+vp[40], hUnits, 1e-9), 'the DXF file holds the view on screen in its active viewport: center (12 and 22) and height (40)', JSON.stringify(vp));
     for (const [format, version, f] of files) {
       await fresh();
       await open(f.file);

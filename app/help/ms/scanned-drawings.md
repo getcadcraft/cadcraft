@@ -2,7 +2,7 @@
 title: Lukisan imbasan dan surihan
 summary: Bawa masuk helaian imbasan, skalakan dan luruskan sudutnya, bersihkan, padam sebahagian daripadanya, lekapkan pada garisnya dan surih menjadi garisan dan lengkok.
 keywords: imbas, lukisan imbasan, raster, tiff, jpeg, png, skala, jajar, luruskan sudut, buang bintik, ambang, hitam putih, potong, padam, surih, vektor, snap, lengkok, lorekan, lukisan kertas, lukisan lama, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Daripada helaian kertas kepada objek lukisan

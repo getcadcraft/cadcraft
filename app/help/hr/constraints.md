@@ -2,7 +2,7 @@
 title: Ograničavanje crteža
 summary: Držite linije vodoravnima, krajeve spojenima i veličine fiksnima geometrijskim i kotnim ograničenjima te pustite crtež da slijedi kad promijenite neku veličinu.
 keywords: ograničenje, ograničenja, parametarski, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, stupanj slobode, potpuno ograničeno
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Što ćete izraditi

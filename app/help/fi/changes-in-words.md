@@ -2,7 +2,7 @@
 title: Kerro sanoin, mikä muuttui kahden version välillä
 summary: Vertaa piirustuksen kahta versiota Historiassa ja saat selkeän luettelon: missä arkilla, kuinka suuri, mikä lisättiin, poistettiin tai muuttui ja mitkä sanat muuttuivat.
 keywords: muutokset, vertaa, revisiot, historia, mikä muuttui, luettele sanoin, versio, ero, teksti muuttui
-from: 96171a90
+from: be928819
 ---
 
 Avaa {{ui:Historia}}, valitse versio ja valitse {{ui:Vertaa}}. Piirustuksen merkintöjen vieressä on painike {{ui:Luettele sanoin}}.

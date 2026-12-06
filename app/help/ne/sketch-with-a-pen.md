@@ -2,7 +2,7 @@
 title: कलमले स्केच गर्नुहोस् र सटीक ज्यामिति पाउनुहोस्
 summary: कलम, माउस वा औँलाले फ्रिहान्ड कोर्नुहोस् र हरेक स्ट्रोक कलम उठाउँदा सफा रेखा, वृत्त, चाप, आयत वा पोलिलाइन बन्छ, पहिल्यै कोरिएका कुरामा स्न्याप हुँदै, यसको साइज टाइप गर्न तयार।
 keywords: स्केच, sketch, कलम, pen, stylus, फ्रिहान्ड, freehand, औँला, finger, सफा गर्नु, clean up, सटीक, precise, स्न्याप, snap, SKETCHLIVE, SKETCHFIX, साइज, size, माथि टाइप, type over, दबाब, pressure, लाइनवेट, lineweight, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 {{cmd:SKETCHLIVE}} सुरु गर्नुहोस् (वा **Draw › More › Sketch with a pen** छान्नुहोस्), र थिचेर तान्दै स्ट्रोक कोर्नुहोस्। कलम उठाउँदा CadCraft ले तपाईंले के चाहनुभएको थियो पढ्छ र त्यसलाई ड्रइङमा राख्छ:

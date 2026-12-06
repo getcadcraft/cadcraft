@@ -2,7 +2,7 @@
 title: Kontroller oppmålte punkter
 summary: Les punktene et måleparti har målt, og sammenlign dem med tegningens punkter og blokker. Se om de er innenfor eller utenfor en toleranse, ikke målt eller ekstra. Merk dem i tegningen og skriv en CSV-rapport.
 keywords: as built, as-built, asbuilt, oppmålt, oppmåling, totalstasjon, utsetting, stake out, punktfil, csv, txt, pnezd, penzd, xyz, toleranse, avvik, kontroll, sammenlign, exportpoints, utsettingspunkter
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) er den andre halvdelen av {{cmd:EXPORTPOINTS}}. Du eksporterer tegningens punkter til felten. Målepartiet setter dem ut og måler det som er bygget. ASBUILT sammenligner filen deres med tegningen.

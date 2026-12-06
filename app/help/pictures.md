@@ -47,7 +47,7 @@ With nothing but CadCraft objects on the clipboard, {{key:Mod+V}} pastes those, 
 
 How big it lands:
 
-- **The sheet had a drawing scale:** at its real size, in the drawing's units (a 1:50 detail of a 2 m stair is 2 m long in a metre drawing, 78.74 in an inch drawing). Nothing more is asked.
+- **The sheet had a drawing scale:** at its real size, in the drawing's units (a 1:50 detail of a 2 m stair is 2 m long in a meter drawing, 78.74 in an inch drawing). Nothing more is asked.
 - **The sheet had no scale:** CadCraft says its size on paper and asks for a scale: type `100` for a 1:100 sheet, press {{key:Enter}} for the paper size, or type `P`, click two points on the pasted picture and type how far apart they really are (as {{cmd:SCANSCALE}} does). The lower-left corner stays where you put it.
 
 A drawing with no units takes millimeters, as a PDF underlay does. An overlay keeps its paper see-through and starts as faded as it was copied; outside a circle or a freeform shape is see-through too. The pasted area is a picture like any other: move, rotate, scale, clip or erase it, and the whole paste is one undo step. Saved as a DWG it is an IMAGE with its fade and transparency.
@@ -71,6 +71,28 @@ In a PDF, SVG or PNG the pictures print at the place they have on screen. If a p
 
 1. Type {{cmd:IMAGECLIP}} (or `ICL`) and select the picture.
 2. Choose `R` and click two corners, or `P` and click the points of a polygon, then {{key:Enter}}. `D` removes the clip.
+
+## Adjust a picture
+
+Select one or more pictures and type {{cmd:IMAGEADJUST}} (or `IAD`). Choose **Brightness**, **Contrast**, **Fade**, **Saturation** or **Hue**, type a value and press Enter; press Enter on an empty line to finish.
+
+| Setting | Range | Unchanged |
+|---|---|---|
+| Brightness | 0 to 100 | 50 |
+| Contrast | 0 to 100 | 50 |
+| Fade | 0 to 100 | 0 |
+| Saturation | 0 to 200 % | 100 |
+| Hue | -180 to 180 degrees | 0 |
+
+A value outside its range is refused with a line that says the range; nothing changes. **Reset** puts one setting, or **All**, back to the picture as it came. Several pictures are set together. Each change is one undo step.
+
+Brightness and contrast follow CadCraft's own curve: another program may show the same numbers slightly lighter or darker. A DWG keeps brightness, contrast and fade in the picture's own fields; saturation and hue are kept as CadCraft's own data, which other programs ignore. A drawing with no adjustments saves as it did before.
+
+With one or more pictures selected, the {{ui:Properties}} panel has an **Adjust picture** part: five rows, each with a slider, a typed value and its own **Reset**, and **Reset all**. The picture follows the slider while you drag, and the whole drag is one undo step. When pictures have different values, the row shows **Mixed** until you set it.
+
+A picture with an adjustment is plotted to PDF as you see it on screen (it is stored again with the colors changed); a picture without one is plotted exactly as before. A picture with an adjustment keeps it when clipped, see-through or pasted.
+
+Not kept in DXF: a DXF saves a picture as its frame only, with or without adjustments. Not built: adjusting what a sheet viewport shows, curves and levels, sharpening. PDF underlays keep their own Fade and Contrast.
 
 ## Plot pictures
 

@@ -2,7 +2,7 @@
 title: Thuaj me fjalë çfarë ndryshoi mes dy versioneve
 summary: Krahaso dy versione të një vizatimi në Historik dhe merr një listë të thjeshtë: ku në fletë, sa e madhe, çfarë u shtua, u hoq ose u ndryshua, dhe fjalët që ndryshuan.
 keywords: ndryshime, krahaso, rishikime, historiku, çfarë ndryshoi, listo me fjalë, version, ndryshim, teksti u ndryshua
-from: 96171a90
+from: be928819
 ---
 
 Hap {{ui:Historiku}}, zgjidh një version dhe zgjidh {{ui:Krahaso}}. Pranë shenjave mbi vizatim ka një buton, {{ui:Listo me fjalë}}.

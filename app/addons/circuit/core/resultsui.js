@@ -22,7 +22,7 @@ export function renderResult(doc, box, res, sheet, { t, words, onReadings = () =
       for (const [id, i] of cur) tc.append(h('tr', { 'data-cr-cur': sheet.symbol(id).tag }, [h('td', { text: sheet.symbol(id).tag }), h('td', { class: 'n', text: eng(i, 'A') })]));
       box.append(tc, h('p', { class: 'cr-note', text: t('res.currentnote') }));
     }
-    if (res.meters.length) {   // meter readings are listed here; they are not drawn on the drawing (an add-on has no overlay on the canvas for a reading)
+    if (res.meters.length) {   // meter readings are listed here and drawn beside the meter by meterview.js (panels.js)
       const tm = h('table', { class: 'cr-table', 'data-cr-table': 'meters' }, [h('caption', { text: t('circuit.pal.res.meters') })]);
       for (const m of res.meters) tm.append(h('tr', { 'data-cr-meter': m.tag }, [h('td', { text: m.tag }), h('td', { class: 'n', text: eng(m.v, 'V') })]));
       box.append(tm, h('p', { class: 'cr-note', text: t('circuit.pal.res.metersnote') }));

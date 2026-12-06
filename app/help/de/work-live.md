@@ -2,7 +2,7 @@
 title: Gemeinsam an einer Zeichnung arbeiten mit Live TeamWork
 summary: Was sich in CadCraft ändert, während Sie in einer Live-TeamWork-Sitzung aus CadCraft Studio sind: Cursor und Auswahlen anderer Personen, Objekte, die jemand bearbeitet, die Sperren des Hosts, Ihr eigenes Rückgängig und das Beitreten aus einem Browser im selben Netzwerk.
 keywords: live, live teamwork, studio live, gemeinsam, zusammenarbeiten, gleichzeitig bearbeiten, sitzung, live teilen, beitreten, cursor, gehalten, bearbeiten, sperre, livelock, liveunlock, livehold, layer halten, bereich halten, vorhängeschloss, rückgängig, host, assistent, gleiche datei, viele personen, langsam, grenze, wer hat geändert, letzte änderungen, änderungsprotokoll
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Was Sie lernen werden

@@ -13,7 +13,7 @@ keywords: limits, not built, multisim, spice, models, accuracy
 - **IBIS.** A first check of one driver on one line without loss. Voltage-time tables, package models, crosstalk, eye diagrams and algorithmic models are not used. The reader was not tried with a maker's file.
 - **Real part models.** There is no library of real transistors, op-amps or diodes. You type the figures of the part you mean. The op-amp has no supply rails, so it never saturates, and no bandwidth limit.
 - **More analyses.** No noise, temperature sweep, Monte Carlo, Fourier or DC sweep in the panel yet.
-- **Other instruments.** The meter reads DC voltage; there is no wattmeter, signal generator window or logic analyser.
+- **Other instruments.** The meter reads DC voltage; there is no wattmeter, signal generator window or logic analyzer.
 - **Boards.** Printed circuit boards are not part of this add-on.
 
 ## How far to trust it

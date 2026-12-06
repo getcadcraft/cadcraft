@@ -109,5 +109,17 @@ const out = (d) => { const r = PD.readDrawing(d); const op = SIM.runOp(r.sheet);
   ok(missing.length === 0, 'every text key the panels use is in en.json', missing.slice(0, 8).join(' '));
 }
 
+// CL.10 polish: the value text of a turned part always reads upright (world angle of the text = 0), at every quarter turn
+{
+  const DB = await mine('core/drawblocks.js');
+  const blk = DB.partBlock('R', {});
+  ok(DB.uprightAttloc(blk, 0) === null, 'upright text: an unturned part needs no own text places');
+  for (const q of [1, 2, 3]) {
+    const up = DB.uprightAttloc(blk, q * Math.PI / 2);
+    const worlds = up ? Object.values(up).map((a) => { let w = (q * Math.PI / 2 + a.rot) % (2 * Math.PI); if (w < 0) w += 2 * Math.PI; return Math.min(w, 2 * Math.PI - w); }) : [];
+    ok(up && worlds.length > 0 && worlds.every((w) => w < 1e-9), 'upright text: a part turned ' + q * 90 + ' degrees has every value upright on the drawing', JSON.stringify(worlds));
+  }
+}
+
 console.log(`\n${pass} passed, ${fail} failed (${((Date.now() - T0) / 1000).toFixed(1)} s)`);
 process.exit(fail ? 1 : 0);

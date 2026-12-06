@@ -2,7 +2,7 @@
 title: Änderungen zwischen zwei Versionen in Worten beschreiben
 summary: Vergleichen Sie zwei Versionen einer Zeichnung im Verlauf und erhalten Sie eine einfache Liste: wo auf dem Blatt, wie groß, was hinzugefügt, entfernt oder geändert wurde und welche Wörter sich geändert haben.
 keywords: Änderungen, changes, vergleichen, compare, Revisionen, revisions, Verlauf, history, was sich geändert hat, what changed, In Worten auflisten, list in words, Version, version, Unterschied, difference, Text geändert, text changed
-from: 96171a90
+from: be928819
 ---
 
 Öffnen Sie {{ui:History}}, wählen Sie eine Version und klicken Sie auf {{ui:Compare}}. Neben den Markierungen auf der Zeichnung gibt es eine Schaltfläche, {{ui:List in words}}.

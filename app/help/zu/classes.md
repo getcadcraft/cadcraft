@@ -2,7 +2,7 @@
 title: Hlela umdwebo ngamaklasi
 summary: Amaklasi ahlela izinto ngendlela yesibili, kuwo wonke amangqimba (Lighting-Fixtures-Spot): wabonisa futhi wawafihla, wawanikeza umbala, uhlobo lomugqa, ukuthungwa, ubukhulu bomugqa kanye nesitayela sombhalo izinto ezingawuthatha "ngeklasi", futhi usethe iklasi izinto ezintsha okuyo.
 keywords: iklasi, amaklasi, CLASSES, CLS, CLASS, ngeklasi, ByClass, iklasi esebenzayo, sebenzisa ekudalweni, None, ungqimba lokuklama, isikali sungqimba, ukuphakama, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Amangqimba athi *lapho* into ingena khona emdwebeni; amaklasi athi *yini* leyo nto. Udonga oseqhule `Level 1` lungaba eklasini `Walls-Exterior`, nesibani esiphezulu esiseqhule `Ceiling` singaba eklasini `Lighting-Fixtures-Spot`. Ungafihla zonke izibani kuzo zonke amangqimba ngesikhathi esisodwa, noma ushicilele zonke izindonga zangaphandle zibe nzima kakhudlwana, ngaphandle kokuthutha lutho phakathi kwamangqimba.

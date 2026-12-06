@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "کیبلونه",
   "fiber.inv.csv.homes": "کورونه",
   "fiber.inv.done.example": "د شبکې مثال پورته شو.",
+  "fiber.inv.example.name": "نمونه ښار",
+  "fiber.inv.example.co": "مرکزي دفتر",
+  "fiber.inv.example.hub": "شمالي هب",
+  "fiber.inv.example.cabinet": "کابینټ {n}",
+  "fiber.inv.example.closure": "بند {n}",
+  "fiber.inv.example.backbone": "اصلي لاین",
+  "fiber.inv.example.feeder": "فیډر {n}",
+  "fiber.inv.example.distribution": "ویش {n}",
+  "fiber.inv.example.house": "کور {n}",
   "fiber.inv.done.geojson.save": "شبکه د GeoJSON په توګه وساتل شوه.",
   "fiber.inv.done.geojson.open": "د GeoJSON څخه {nodes} نوډونه او {cables} کیبلونه ولوستل شول.",
   "fiber.inv.done.background": "دا GeoJSON د شبکې شا ته ښودل کیږي.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON ټولګی N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON ټولګی N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON ټولګی E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON ټولګی E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON ټولګی E2",
+  "fiber.say.panel.example_network": "نمونه شبکه",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7، فایبر 1",
+  "fiber.say.panel.pon_branch": "PON څانګه"
 }

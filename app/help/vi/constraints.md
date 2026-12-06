@@ -2,7 +2,7 @@
 title: Ràng buộc bản vẽ
 summary: Giữ đường thẳng nằm ngang, các đầu nối với nhau và kích thước cố định bằng ràng buộc hình học và ràng buộc kích thước, để bản vẽ tự thay đổi khi bạn đổi một kích thước.
 keywords: ràng buộc, các ràng buộc, tham số, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, bậc tự do, ràng buộc đầy đủ
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Bạn sẽ tạo gì

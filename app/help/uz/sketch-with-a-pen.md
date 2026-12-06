@@ -2,7 +2,7 @@
 title: Qalam bilan eskiz chizing va aniq geometriya oling
 summary: Qalam, sichqoncha yoki barmoq bilan erkin chizing: har bir chiziq qalamni koʻtarganda toza chiziq, aylana, yoy, toʻrtburchak yoki polichiziqqa aylanadi, chizilganlarga ilashtiriladi va oʻlchami ustiga yozish uchun tayyor turadi.
 keywords: eskiz, qalam, stilus, erkin, barmoq, tozalash, aniq, ilashish, SKETCHLIVE, SKETCHFIX, oʻlcham, ustiga yozish, bosim, chiziq qalinligi, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 {{cmd:SKETCHLIVE}} ni boshlang (yoki **Chizish › Koʻproq › Qalam bilan eskiz** ni tanlang) va bosib sudrash orqali bitta chiziq chizing. Qalamni koʻtarganingizda CadCraft nima nazarda tutganingizni oʻqiydi va uni chizmaga qoʻyadi:

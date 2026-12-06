@@ -2,7 +2,7 @@
 title: Skicirajte s pisalom in dobite natančno geometrijo
 summary: Riši proste poteze s pisalom, miško ali prstom, vsaka poteza pa postane čista črta, krog, lok, pravokotnik ali polilinija, ko dvignete pisalo, pripeta na to, kar je že narisano, njena velikost pa je pripravljena za prepis.
 keywords: skica, pisalo, pisalo na dotik, prosto, prst, očistite, natančno, lovljenje, SKETCHLIVE, SKETCHFIX, velikost, prepis, pritisk, debelina črte, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Zaženite {{cmd:SKETCHLIVE}} (ali izberite {{ui:Risanje}} › {{ui:Več}} › Skiciraj s pisalom) in narišite potezo s pritiskom in vlečenjem. Ko dvignete pisalo, CadCraft prebere, kaj ste mislili, in to da v risbo:

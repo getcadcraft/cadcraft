@@ -2,7 +2,7 @@
 title: Organizar un debuxo con clases
 summary: As clases ordenan os obxectos dun segundo modo, por enriba das capas (Lighting-Fixtures-Spot): mostralas e ocultalas, darlles cor, tipo de liña, grosor, recheo e estilo de texto que os obxectos poden tomar "por clase", e definir a clase na que entran os obxectos novos.
 keywords: clase, clases, CLASSES, CLS, CLASS, por clase, ByClass, clase activa, usar na creación, Ningunha, capa de deseño, escala de capa, elevación, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 As capas indican *onde* pertence un obxecto no debuxo; as clases indican *que* é. Un muro na capa `Level 1` pode estar na clase `Walls-Exterior`, e un foco de luz na capa `Ceiling` na clase `Lighting-Fixtures-Spot`. Pode ocultar todas as luces de todas as capas de golpe, ou trazar todos os muros exteriores máis grosos, sen mover nada entre capas.

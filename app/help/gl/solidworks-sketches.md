@@ -2,7 +2,7 @@
 title: Mover esbozos desde e cara a outros modeladores de pezas
 summary: Escriba unha macro que reconstrúa o seu debuxo como un esbozo con restricións nun modelador de pezas, e abra un esbozo exportado desde un deles.
 keywords: esbozo, macro, swb, vba, exportar, modelador de pezas, variables globais, ecuacións, relacións, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

@@ -2,7 +2,7 @@
 title: Climatização: pressão em toda a rede de dutos
 summary: DUCTNET segue os dutos desenhados a partir do ventilador e encontra a perda de pressão até cada extremidade livre, o caminho crítico, o damper que cada outra extremidade precisa e a pressão do ventilador.
 keywords: rede, pressão, caminho crítico, pressão do ventilador, damper, balanceamento, perda em conexões, DUCTNET, DNET, pressão estática, sistema
-from: b6f568fe
+from: 0868933a
 ---
 
 {{cmd:DUCTSIZE}} dimensiona um trecho. {{cmd:DUCTNET}} (`DNET`) analisa todo o sistema desenhado.

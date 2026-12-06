@@ -251,7 +251,7 @@ const ROWS = {
     await type('M'); await type('L'); await type('3');
     e = await ents();
     const made = e.filter((x) => x.type === 'spline');
-    ok(made.length === 3 && made.every((x) => x.layer === 'SHAPE' && x.color === 5), 'Match › Length: three splines, on the first curve\'s layer and colour', JSON.stringify(made.map((x) => [x.layer, x.color])));
+    ok(made.length === 3 && made.every((x) => x.layer === 'SHAPE' && x.color === 5), 'Match › Length: three splines, on the first curve\'s layer and color', JSON.stringify(made.map((x) => [x.layer, x.color])));
     ok(/arc length/.test(await lastLines(3)), 'the line says arc length', await lastLines(3));
     await type('U');
     await type('TWEEN'); await clickAt(50, 0); await clickAt(50, 0);

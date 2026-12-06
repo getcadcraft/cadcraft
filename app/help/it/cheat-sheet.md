@@ -2,7 +2,7 @@
 title: Scheda riassuntiva: i 40 comandi di uso quotidiano
 summary: Una pagina con i 40 comandi usati più spesso, i loro nomi brevi e i tasti che fanno risparmiare tempo. Scaricarla in PDF per stamparla.
 keywords: scheda riassuntiva, riferimento rapido, comandi, alias, nomi brevi, principianti, cancella, rifila, stampa, pdf, scorciatoie
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Digitare il nome breve (l'alias) e premere Invio, oppure fare clic sullo strumento. Esc annulla. Invio su una riga vuota ripete l'ultimo comando.

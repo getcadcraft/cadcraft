@@ -2,7 +2,7 @@
 title: Engeza umbhalo namalebula
 summary: Beka amalebula amagumbi ngombhalo womugqa owodwa, bhala amanothi agoqayo ngombhalo wesigaba obhalwa endaweni, bese uhlela umbhalo ngemuva kwalokho.
 keywords: umbhalo, dtext, mtext, mleader, multileader, leader, umugqa oqondisayo, revcloud, revision cloud, umjikelo wokuqaphela, ifu, thola, shintsha, thola futhi ushintshe, isigaba, goqa, ukuhlukaniswa kwemigqa, ilebula, inothi, ukuchaza, ukuphakama, linganisa, textmask, imaski yangemuva, imaski, wipeout, ukujikeleza, hlela umbhalo, ddedit, textedit, ifonti
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Okuzokwenza

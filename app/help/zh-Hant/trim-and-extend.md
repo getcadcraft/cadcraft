@@ -2,7 +2,7 @@
 title: 修剪與延伸
 summary: 在其他線條交叉處剪短線條，或延長線條以與其他線條相交，可一次處理一段，也可拖曳路徑一次處理多段。
 keywords: trimextendmode, 視窗拖曳, 修剪, 延伸, tr, ex, 快速修剪, 拖曳, 徒手, 路徑, 圍籬, 交叉, shift, 修剪邊界, 邊界, edgemode, 模式, 標準, 快速, 刪除, 預覽, 牆, 清理
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## 你將學到的內容

@@ -2,7 +2,7 @@
 title: Documentos: rexistro en saída, revisións e liberación
 summary: Manteña baixo control os debuxos dunha carpeta de proxecto: rexistre un ficheiro en saída para que ninguén máis o cambie, rexístreo en entrada como unha nova revisión, envíeo a revisión e libéreo co nome dun aprobador; historial, que usa que, unha lista de materiais e cadros de título que mostran a revisión.
 keywords: configuración do proxecto, aprobadores, administradores, letras de revisión, ASME, só lectura, comparar revisións, abrir copia, partcraft, bimcraft, documents, DOCUMENTS, DOCS, arquivo, xestión de documentos, pdm, rexistro en saída, rexistro en entrada, checkout, checkin, bloqueo, revisión, rev, letra de revisión, liberación, liberado, aprobar, aprobación, revisión, obsoleto, onde se usa, bom, lista de materiais, cadro de título, cadro de revisións, carpeta do proxecto
-from: ee938722
+from: 28c2471f
 ---
 
 ## Que vai crear

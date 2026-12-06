@@ -2,7 +2,7 @@
 title: 실측 점 검사
 summary: 측량팀이 측정한 점을 읽고 도면의 점, 블록과 비교합니다. 허용 오차 안팎, 미측정, 추가 점을 표시해 도면에 나타내고 CSV 보고서로 씁니다.
 keywords: 실측 점, as built, as-built, asbuilt, 측량, survey, 토털 스테이션, total station, 현장 배치, setting out, stake out, 점 파일, point file, csv, txt, pnezd, penzd, xyz, 허용 오차, tolerance, 편차, deviation, 검사, check, 비교, compare, exportpoints, 배치 점, layout points
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}}(별칭 ASB)는 {{cmd:EXPORTPOINTS}}의 짝입니다. 도면의 점을 현장용으로 내보내면 측량팀이 점을 배치하고 실제로 시공된 위치를 측정합니다. ASBUILT는 그 파일을 도면과 비교합니다.

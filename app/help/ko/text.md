@@ -2,7 +2,7 @@
 title: 문자와 라벨 추가
 summary: 한 줄 문자로 방 라벨을 배치하고, 여러 줄 문자를 그 자리에서 입력해 줄 바꿈되는 메모를 쓰며, 나중에 문자를 편집합니다.
 keywords: 문자, dtext, mtext, mleader, multileader, 지시선, revcloud, 수정 구름, 구름, 찾기, 바꾸기, 찾아 바꾸기, 여러 줄, 줄 바꿈, 줄 간격, 라벨, 메모, 주석, 높이, 정렬, textmask, 배경 마스크, 마스크, wipeout, 회전, 문자 편집, ddedit, textedit, 글꼴
-from: 4b76be99
+from: 30d43808
 ---
 
 ## 만들 결과물

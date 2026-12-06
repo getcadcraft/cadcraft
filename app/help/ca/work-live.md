@@ -2,7 +2,7 @@
 title: Treballeu junts en un dibuix amb Live TeamWork
 summary: Què canvia a CadCraft mentre sou en una sessió Live TeamWork des de CadCraft Studio: els cursors i les seleccions dels altres, els objectes que algú edita, els bloquejos de l'amfitrió, el vostre propi desfer, i unir-vos des d'un navegador a la mateixa xarxa.
 keywords: live, live teamwork, studio live, junts, col·laborar, coedició, sessió, comparteix en directe, uneix, cursor, retingut, editant, bloqueig, livelock, liveunlock, livehold, retenció de capa, retenció d'àrea, cadenat, desfer, amfitrió, assistent, mateix fitxer, moltes persones, lent, límit, qui ha canviat, edicions recents, registre d'edicions
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Què aprendreu

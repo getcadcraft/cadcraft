@@ -2,7 +2,7 @@
 title: "Обмеження для креслення"
 summary: "Тримайте лінії горизонтальними, кінці разом, а розміри сталими за допомогою геометричних і розмірних обмежень, і дайте кресленню слідувати за зміною розміру."
 keywords: "обмеження, параметричне, constraint, constraints, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, ступені свободи, повністю обмежено"
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Що ви створите

@@ -22,7 +22,7 @@ keywords: 3D, 3D view, build the board, from a circuit, unrouted, board, circuit
 
 With Circuit Simulator added and a circuit drawn, choose **Build the board**. One click gives each part a footprint by its kind (a resistor is a chip 0805 as a start, a transistor is a SOT-23, an op-amp a SOT-23-5, a source a two-pin header), sizes the outline round the parts, places them, routes the nets, runs the rule check and draws the board in your drawing. Ground symbols and junction dots become nets; meters, scopes and plots stay on the sheet.
 
-The statement under the board says how many nets were routed and, when some were not, how many were left and **their names**. The router tries each net in turn and does not always finish: make the board larger, use more copper layers, move parts, choose **Route again**, or connect those nets by hand. A part kind with no entry in the footprint table still lands on the board as a pin header with a grey box for a body, and is listed so that you pick its real footprint. Pad order on transistors and op-amps follows the order commonly drawn for small packages; it varies by maker, so check it against your part. The op-amp's two supply pads are on no net, because the symbol has no supply pins.
+The statement under the board says how many nets were routed and, when some were not, how many were left and **their names**. The router tries each net in turn and does not always finish: make the board larger, use more copper layers, move parts, choose **Route again**, or connect those nets by hand. A part kind with no entry in the footprint table still lands on the board as a pin header with a gray box for a body, and is listed so that you pick its real footprint. Pad order on transistors and op-amps follows the order commonly drawn for small packages; it varies by maker, so check it against your part. The op-amp's two supply pads are on no net, because the symbol has no supply pins.
 
 ### Supply pads, picked packages, and the parts list
 
@@ -43,6 +43,19 @@ One line for each part and each net. A line that starts with `#` is a comment.
     net GND U1:1 R1:2
 
 Footprints in the example library: R0402, R0603, R0805, R1206, C0603, C0805, SOIC-8, SOIC-14, DIP-8, DIP-14, HDR-1x2, HDR-1x4, HDR-1x6, HDR-2x5, SOT-23, SOT-23-5, QFP-32, AXIAL-7.62. They are simple example land patterns, not from a standard.
+
+## Find a part or a net: the browser
+
+Open **Browser** under the panel. It lists the circuit sheets (when the board was built from a circuit), the parts, the nets, the net groups from length matching, the layers and the problems found by the last rule check, each with a count. Type in the search box to keep only the lines that match a reference, a value, a package or a net name; clear it and everything returns.
+
+- **Click a line** to select what it stands for in the drawing and zoom to it. A net selects all its pads and traces. Hold **Ctrl** to add or remove lines, **Shift** to take a range.
+- **Pick in the drawing** and the line for that trace, pad or part is marked in the list and scrolled into view.
+- The tick beside a layer shows or hides that layer in the drawing.
+- A line under **Problems** zooms to the place of the finding. Run the rule check first.
+- **Right-click** a line: Zoom to, Copy name, and for a net **Show only this net**. That colors every other drawn object gray in the drawing (one undo step, and the page says so); **Clear** puts the colors back.
+- With the keyboard: the arrow keys walk the list, Right and Left open and close a group, Enter selects and zooms, Space adds a line to the selection, Esc clears "only this net".
+
+The list is matched to the drawing by the order the board was drawn in, so it keeps working after you save and reopen. If you add or remove objects on the board layers, or draw another board, the page says to draw the board again. Selecting a part on the circuit sheet from here is not built: the list names the sheet, and a click selects on the board only. You cannot rename nets or change values from the list.
 
 ## Good to know
 

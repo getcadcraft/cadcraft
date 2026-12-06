@@ -2,7 +2,7 @@
 title: Botones propios (Mis herramientas)
 summary: Añada botones a la barra de herramientas que ejecutan sus propias macros, asígneles teclas de atajo, compártalos como archivo y traiga botones desde un archivo de personalización CUIx.
 keywords: mis herramientas, botones personalizados, botones de barra de herramientas, macro, macros, cui, cuix, personalizar, menú, teclas de atajo, atajos de teclado, diesel, ^c^c, importar botones, exportar botones
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Qué va a aprender

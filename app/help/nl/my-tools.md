@@ -2,7 +2,7 @@
 title: Eigen knoppen (Mijn gereedschappen)
 summary: Voeg werkbalkknoppen toe die uw eigen macro's uitvoeren, geef ze sneltoetsen, deel ze als bestand, en zet knoppen over uit een CUIx-aanpassingsbestand.
 keywords: mijn gereedschappen, eigen knoppen, werkbalkknoppen, macro, macro's, cui, cuix, aanpassen, menu, sneltoetsen, toetsenbordsneltoetsen, diesel, ^c^c, knoppen importeren, knoppen exporteren
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Wat u leert

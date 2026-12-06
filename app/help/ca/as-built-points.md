@@ -2,7 +2,7 @@
 title: Comprovar els punts replantejats
 summary: Llegir els punts que ha mesurat una brigada topogràfica i comparar-los amb els punts i blocs del dibuix: dins o fora d'una tolerància, no mesurats, sobrants; marcats al dibuix i escrits en un informe CSV.
 keywords: as built, as-built, asbuilt, topografia, estació total, replanteig, fitxer de punts, csv, txt, pnezd, penzd, xyz, tolerància, desviació, comprovar, comparar, exportpoints, punts de replanteig
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (àlies ASB) és l'altra meitat de {{cmd:EXPORTPOINTS}}: exporteu els punts del dibuix per al camp, la brigada els replanteja i mesura el que s'ha construït, i ASBUILT compara el seu fitxer amb el dibuix.
