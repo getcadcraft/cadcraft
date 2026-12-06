@@ -84,6 +84,7 @@ export class Doc {
     this.redoStack = [];
     this.version = 0;               // bumps on every change (renderers cache on it)
     this.paperOnlySteps = 0;        // steps that changed only sheet objects (modelVersion)
+    this.objectOnlySteps = 0;       // steps that changed only objects in the model or on sheets, their order, or which layers show (defsVersion)
     this.savedVersion = 0;
     this.listeners = new Set();
     this.pending = null;
@@ -117,6 +118,15 @@ export class Doc {
   /** Like `version`, but the same after a step that changed only objects on sheets (a viewport's view after panning inside it,
    *  a note on a sheet): the model's picture is not built again for those. Any other change, undo and redo move it on. */
   get modelVersion() { return this.version - this.paperOnlySteps; }
+  /** Like `version`, but the same after a step (also undone or redone) that changed only objects in the model or on sheets, their draw
+   *  order, or which layers are on, thawed, locked or plotted: what a block draws as (its objects, the layers' colours, linetypes and
+   *  lineweights, styles, settings) is then what it was, so the screen keeps the blocks it has built (view.js, blockforms.js). Every
+   *  other way the version moves (a block, a layer's look, a style, a setting, touch(), a load) moves this too. */
+  get defsVersion() { return this.version - this.objectOnlySteps; }
+  static objectsOnly(step) {
+    const look = (st) => JSON.stringify(st.list.map((l) => ({ ...l, on: 0, frozen: 0, locked: 0, plot: 0, newVpFrozen: 0 })));
+    return !!step && step.ops.length > 0 && step.ops.every((op) => !!op.map || !!op.order || (!!op.layerState && look(op.before) === look(op.after)));
+  }
 
   /** A setting the file keeps changed outside an undo step (the current dimension settings, sg-2173): the drawing needs saving. */
   touch() { this.version++; this.emit(); }
@@ -255,6 +265,7 @@ export class Doc {
       // sheets only (not the model, not a block being edited). A block that is NEW in this step and that nothing in the model or in another
       // block names is a sheet's too (a picture pasted on a sheet defines one): the model's picture, which every viewport draws, is kept
       if (step.ops.every((op) => (op.map ? !op.order && this.layouts.some((l) => l.entities === op.map) : !!op.block && !op.before && !this.modelNames(op.block)))) this.paperOnlySteps++;
+      if (Doc.objectsOnly(step)) this.objectOnlySteps++;   // no block, layer look, style or setting changed (defsVersion)
       this.emit();
       this.emitLayers();
     }
@@ -455,7 +466,7 @@ export class Doc {
     this.rollback(step.ops);
     this.redoStack.push(step);
     this.liveHook?.undone(step, 'undo');
-    this.afterHistory();
+    this.afterHistory(step);
     return step.label;
   }
   redo() {
@@ -465,11 +476,12 @@ export class Doc {
     for (const op of step.ops) this.apply(op, true);
     this.undoStack.push(step);
     this.liveHook?.undone(step, 'redo');
-    this.afterHistory();
+    this.afterHistory(step);
     return step.label;
   }
-  afterHistory() {
+  afterHistory(step = null) {
     this.version++;
+    if (Doc.objectsOnly(step)) this.objectOnlySteps++;
     if (this.spaceLost) { this.spaceLost = false; this.emit('space'); }
     this.emit();
     this.emitLayers();

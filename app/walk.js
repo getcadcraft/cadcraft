@@ -84,11 +84,16 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
     }
     doc = Object.assign(Object.create(Object.getPrototypeOf(doc)), doc, { layers });
   }
+  let sharer = null;   // the output that may take a block by reference (out.share): the walk's own, or a form's collector while its body is walked
+  // `seen` (blockforms.js): while the body of a shared block is walked, every layer asked about → shown or not: what its form depends on
+  let seen = null;
   const shown = (name) => {
-    if (frozen && frozen.size && frozen.has(String(name).toUpperCase())) return false;
-    const l = doc.layers.get(name);
-    return !l || (l.on && !l.frozen && (!plot || l.plot !== false));
+    let r = false;
+    if (!(frozen && frozen.size && frozen.has(String(name).toUpperCase()))) { const l = doc.layers.get(name); r = !l || (l.on && !l.frozen && (!plot || l.plot !== false)); }
+    if (seen) seen.set(name, r);
+    return r;
   };
+  const asked = (map) => { if (seen) for (const [k, v] of map) seen.set(k, v); };   // a form taken as it is: the layers it was built on count for the form around it
   const P = (mm, x, y) => (mm ? mApply(mm, { x, y }) : { x, y });
   const ltscale = doc.meta?.ltscale > 0 ? doc.meta.ltscale : 1;
   const fillOff = doc.meta?.fillmode === 0;   // ORS2.6 (fillmode.js): solid and gradient fills as outlines, wide polylines as edges
@@ -168,7 +173,19 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
         const cp = e.type === 'insert' ? clipPoly(e) : null, outer = out;
         if (cp) out = clipOut(out, cp.map((q) => mApply(m2, q)));
         // ORS2.12 (plotblocks.js): an output that writes a block once and places it by reference takes the body; the attributes stay ours
-        if (ents0 && !cp && out.share && out === plain && out.share({ name: e.block, body: ents0, bp: e.bp, m: m2, color, layer, inner, run: function* (sub, mm0) { const o2 = out; out = sub; try { for (const c of ents0) { if (!shown(c.layer === '0' ? layer : c.layer)) continue; yield* emit(pass(c), color, layer, mm0, depth + 1, inner); if (tick()) yield; } } finally { out = o2; } } })) parts = att0;
+        // The screen's block forms (blockforms.js) work the same way, and go further: `share` may be a generator (a big body is walked in
+        // slices; its result is the answer), the collector it hands to `run` may share too (a block inside the block stays a reference),
+        // and `run`'s third argument collects the layers the body asked about (`shown` asks about one; `asked` adds a kept form's).
+        if (ents0 && !cp && out.share && out === sharer) {
+          const run = function* (sub, mm0, ask = null) {
+            const o2 = out, s2 = sharer, a2 = seen;
+            out = sub; sharer = sub.share ? sub : null; if (ask) seen = ask;
+            try { for (const c of ents0) { if (!shown(c.layer === '0' ? layer : c.layer)) continue; yield* emit(pass(c), color, layer, mm0, depth + 1, inner); if (tick()) yield; } }
+            finally { out = o2; sharer = s2; seen = a2; if (ask && a2) for (const [k, v] of ask) a2.set(k, v); }
+          };
+          const took = out.share({ name: e.block, body: ents0, bp: e.bp, m: m2, color, layer, inner, shown, asked, run });
+          if (took && typeof took.next === 'function' ? yield* took : took) parts = att0;
+        }
         try {
           for (const c of parts) {
             if (!shown(c.layer === '0' ? layer : c.layer)) continue;
@@ -200,7 +217,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
             if (out.mask) out.mask(mc, loop, { wipe: win }); else out.fill(mc, [loop], true, win ? { wipe: true } : undefined);
           }
           const sp = shxHook ? shxHook(doc, te) : null;   // 0.8 D8.7: text in a loaded SHX font is drawn as strokes
-          if (sp && sp.length) out.stroke(color, sp, lw, o); else out.text(color, te, o);
+          if (sp && sp.length) { out.glyphs?.(); out.stroke(color, sp, lw, o); } else out.text(color, te, o);   // glyphs: these strokes are letters (a block form under a mirror cannot be shared: text stays readable)
         }
         return;
       case 'point': { const p = P(mm, e.x, e.y); out.point(color, p.x, p.y); return; }
@@ -255,6 +272,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
   // REFEDIT (0.6 DF.5): the reference being edited is not drawn, everything outside the working set is drawn faded
   const re = doc.refEdit || null;   // only the edited space's own objects are touched (re.map.get(e.id) === e below)
   const plain = out;
+  sharer = plain;
   const fade = (o) => ({ ...(o || {}), alpha: (o?.alpha ?? 1) * REF_FADE });
   const fv = floorView(doc, frozen);   // 0.9 PLAN2D.3: other floors faded, floors turned off skipped
   const faded = re || fv ? { ...plain, stroke: (c, p, lw, o) => plain.stroke(c, p, lw, fade(o)), fill: (c, l, s, o) => plain.fill(c, l, s, o?.wipe ? o : fade(o)), text: (c, e, o) => plain.text(c, e, fade(o)),
