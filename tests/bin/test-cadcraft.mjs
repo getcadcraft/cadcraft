@@ -4093,7 +4093,7 @@ section('Linetypes and lineweights (0.4 C8; linetypes.js)');
   const ring = G.prims({ type: 'circle', cx: 0, cy: 0, r: 10 }, null);
   const c1 = LT.dashPrims(ring, LT.STANDARD.CENTER, 1), total = 2 * Math.PI * 10;
   ok(Math.abs(c1.reduce((s, q) => s + len(q), 0) / total - 0.75) < 0.03, 'CENTER round a circle: three quarters of it is drawn (1.25 + 0.25 of every 2.0)', c1.reduce((s, q) => s + len(q), 0) / total);
-  ok(LT.dashPrims([{ k: 'L', x1: 0, y1: 0, x2: 1, y2: 0 }], LT.STANDARD.DOT, 1).length === 4, 'DOT: a dot every 0.25');
+  ok(LT.dashPrims([{ k: 'L', x1: 0, y1: 0, x2: 1, y2: 0 }], LT.STANDARD.DOT, 1).length === 5, 'DOT: a dot every 0.25, one at each end of the line');
   ok(LT.dashPrims([{ k: 'L', x1: 0, y1: 0, x2: 1e6, y2: 0 }], LT.STANDARD.HIDDEN, 1).length === 1, 'a pattern too fine to see draws the line continuous');
   const d = new Doc();
   d.meta.units = 'millimeters';
@@ -5134,12 +5134,14 @@ section('SPLINE and MULTILEADER kept through Save; wide and dashed polylines dra
   // PLINEGEN: a polyline whose file says "no linetype generation" starts its pattern again at each vertex
   const dash = new Doc();
   dash.load({ linetypes: [{ name: 'DASHED', pattern: [1, -1] }], entities: [
-    { type: 'poly', layer: '0', color: 7, lt: 'DASHED', closed: false, pts: [{ x: 0, y: 0 }, { x: 0.75, y: 0 }, { x: 1.5, y: 0 }] },
-    { type: 'poly', layer: '0', color: 7, lt: 'DASHED', closed: false, lgen: false, pts: [{ x: 0, y: 10 }, { x: 0.75, y: 10 }, { x: 1.5, y: 10 }] }] });
+    { type: 'poly', layer: '0', color: 7, lt: 'DASHED', closed: false, pts: [{ x: 0, y: 0 }, { x: 3, y: 0 }, { x: 6, y: 0 }] },
+    { type: 'poly', layer: '0', color: 7, lt: 'DASHED', closed: false, lgen: false, pts: [{ x: 0, y: 10 }, { x: 3, y: 10 }, { x: 6, y: 10 }] }] });
   const dashed = [];
   walkFn(dash, dash.model.values(), { stroke(c, ps) { dashed.push(...ps); }, fill() {}, text() {}, point() {} });
   const lenAt = (y) => dashed.filter((q) => q.k === 'L' && near(q.y1, y)).reduce((s, q) => s + Math.hypot(q.x2 - q.x1, q.y2 - q.y1), 0);
-  ok(near(lenAt(0), 1, 1e-9) && near(lenAt(10), 1.5, 1e-9), 'linetype generation on: the pattern runs on (1 of 1.5 drawn); off (lgen false): it starts again at the vertex (all 1.5 drawn)', `${lenAt(0)} / ${lenAt(10)}`);
+  const meets = (y) => dashed.some((q) => near(q.y1, y) && near(q.x2, 3)) && dashed.some((q) => near(q.y1, y) && near(q.x1, 3));   // a dash ends at the vertex and one begins there
+  ok(near(lenAt(0), 3, 1e-9) && near(lenAt(10), 4, 1e-9) && !meets(0) && meets(10),
+    'linetype generation on: the pattern runs on through the vertex (3 of 6 drawn, a gap at the vertex); off (lgen false): it is laid out again on each segment (4 of 6 drawn, a dash at both ends of each)', `${lenAt(0)} / ${lenAt(10)}`);
   const lw = { tables: { layers: [] }, blocks: [{ name: '*Model_Space', entities: [
     { type: 'LWPOLYLINE', layer: '0', plinegen: false, closed: false, vertices: [{ x: 0, y: 0, bulge: 0 }, { x: 1, y: 0, bulge: 0 }] },
     { type: 'LWPOLYLINE', layer: '0', plinegen: true, closed: false, vertices: [{ x: 0, y: 1, bulge: 0, startWidth: 0.5, endWidth: 0.5 }, { x: 1, y: 1, bulge: 0 }], constantWidth: 2 },
@@ -5515,7 +5517,7 @@ section('Plot style tables, the rest: linetype, line end and join, fill style, l
   const txt = pdfTool('pdftotext', bytes);
   ok(bytes.length > 300 && txt !== undefined, 'the PDF is written');
   // ltTable: DASHED dashes twice as long under a scale of 2, an ISO linetype untouched
-  const dashLen = (tb) => { const l = Pl.displayList(d, Pl.modelSheet(d, { area: { minX: -5, minY: -5, maxX: 105, maxY: 85 }, paper: 'iso-a4', n: 1 }), { style: tb }); const s = l.views[0].strokes.find((x) => x.color === '#ff0000'); const q = s.prims[0]; return Math.hypot(q.x2 - q.x1, q.y2 - q.y1); };
+  const dashLen = (tb) => { const l = Pl.displayList(d, Pl.modelSheet(d, { area: { minX: -5, minY: -5, maxX: 105, maxY: 85 }, paper: 'iso-a4', n: 1 }), { style: tb }); const s = l.views[0].strokes.find((x) => x.color === '#ff0000'); const q = s.prims[1]; return Math.hypot(q.x2 - q.x1, q.y2 - q.y1); };   // (the second dash: the first and last are cut to centre the pattern)
   const base = { name: 'a', pens: { 1: { ...Ps.DEFAULT_PEN, lt: 'DASHED' } } };
   const l1 = dashLen(base), l2 = dashLen({ ...base, ltScale: 2 });
   ok(Math.abs(l2 / l1 - 2) < 0.01, 'a linetype scale of 2 doubles the dashes of a non-ISO linetype', l1 + ' → ' + l2);
@@ -8742,6 +8744,126 @@ section('Blocks drawn by reference on screen: built once, the same picture; leve
       ok(off.t0 === 0 && BF.lodLevel(off.t0, 1e-6) === 0 && off.finish()[0].lines.every((e) => e.lvl === undefined), 'level of detail off: no marks, everything drawn at any zoom');
     }
   } finally { if (keepPath2D === undefined) delete globalThis.Path2D; else globalThis.Path2D = keepPath2D; }
+}
+
+section('As AutoCAD draws them: colours as they are; dashes centred on each run; wide dashed polylines; shapes in a linetype; PSLTSCALE (view.js ink, linetypes.js dashSpans, walk.js polyBands / vpLtScale)');
+{
+  const { View } = await load('view.js');
+  const LT = await load('linetypes.js');
+  const Wk = await load('walk.js');
+  const { saveDwg } = await load('dwg-save.js');
+  const { readDwg } = await load('dwg/read.js');
+  // --- colours: nothing is lightened or darkened for the background; colour 7 alone follows it
+  const pals = { _modelPal: { ink: '#ffffff', bg: '#212830', isDark: true }, _sheetPal: { ink: '#000000', bg: '#ffffff', isDark: false } };
+  const onModel = Object.assign(Object.create(View.prototype), { doc: { layout: null } }, pals), onPaper = Object.assign(Object.create(View.prototype), { doc: { layout: {} } }, pals);
+  ok(onModel.ink('#0000a5') === '#0000a5' && onModel.ink('#1b6b00') === '#1b6b00' && onModel.ink('#000000') === '#000000', 'on the dark model a dark blue, a dark green and a true black are drawn as they are (they were lightened)', [onModel.ink('#0000a5'), onModel.ink('#1b6b00')].join(' '));
+  ok(onPaper.ink('#ffff00') === '#ffff00' && onPaper.ink('#ffffff') === '#ffffff', 'on white paper a yellow and a true white are drawn as they are (they were darkened)', onPaper.ink('#ffff00'));
+  ok(onModel.ink('ink') === '#ffffff' && onPaper.ink('ink') === '#000000', 'colour 7 alone follows the background: white on the dark model, black on paper');
+
+  // --- the pattern centred on a run (the lengths are those of a real drawing, measured on AutoCAD 2027's screen)
+  const line = (L) => [{ k: 'L', x1: 0, y1: 0, x2: L, y2: 0 }], xs = (ps) => ps.map((q) => [q.x1, q.x2]);
+  const D5 = [0.5, -0.25];   // DASHED, drawn at a linetype scale of 5: dashes 2.5, gaps 1.25
+  const a = xs(LT.dashPrims(line(19.1595), D5, 5));
+  ok(a.length === 6 && near(a[0][0], 0) && near(a[0][1], 1.45475, 1e-4) && near(a[1][0], 2.70475, 1e-4) && near(a[1][1] - a[1][0], 2.5) && near(a[5][1], 19.1595) && near(a[5][1] - a[5][0], 1.45475, 1e-4),
+    'DASHED ×5 on 19.1595: five whole patterns centred on it, a dash of 1.455 at each end (half a dash + half of what is left over)', JSON.stringify(a));
+  const b = xs(LT.dashPrims(line(10.4928), D5, 5));
+  ok(b.length === 3 && near(b[0][1], 2.7464, 1e-4) && near(b[1][1] - b[1][0], 2.5) && near(b[2][0], 10.4928 - 2.7464, 1e-4), 'on 10.4928: two patterns, the end dashes 2.746 (longer than a dash)', JSON.stringify(b));
+  const short = line(2.8557);
+  ok(LT.dashPrims(short, D5, 5).length === 1 && LT.dashPrims(short, D5, 5)[0] === short[0], 'a line shorter than one pattern is drawn whole');
+  const two = [{ k: 'L', x1: 0, y1: 0, x2: 6.0682, y2: 0 }, { k: 'L', x1: 6.0682, y1: 0, x2: 10.207, y2: 0 }], T = [0.9, -0.08, -0.08];
+  const gaps = (ps) => ps.filter((q, i) => i > 0 && !near(q.x1, ps[i - 1].x2, 1e-9)).length;
+  const run1 = LT.dashPrims(two, T, 1), runs2 = LT.dashPrims(two, T, 1, { each: true });
+  ok(gaps(run1) === 9 && near(run1[0].x2, 0.7835, 1e-4) && gaps(runs2) === 8 && runs2.some((q) => near(q.x2, 6.0682)) && runs2.some((q) => near(q.x1, 6.0682)),
+    'a polyline of 6.07 + 4.14 with a pattern of 1.06: one run holds nine patterns (linetype generation on); each segment its own run holds five and three, a dash at the vertex on both sides', gaps(run1) + ' / ' + gaps(runs2));
+  ok(LT.dashSpans([4, 0, 4], [1, -1], 1).every((d) => d.i !== 1) && LT.dashSpans([1e6], [0.25, -0.125], 1) === null, 'a repeated vertex takes no part; a pattern too fine to see is not laid out');
+
+  // --- a complex linetype: a shape (the square of FENCELINE2) and a text in the pattern
+  const cx = new Doc();
+  cx.load({ linetypes: [
+    { name: 'FENCE', pattern: [0.25, -0.1, -0.1, 1], shapes: [{ el: 1, n: 132, file: 'ltypeshp.shx', x: -0.1, y: 0, s: 0.1, r: 0 }, { el: 99, n: 132 }, { el: 2, n: 0 }, 'junk'] },
+    { name: 'XX', pattern: [1, -0.5], shapes: [{ el: 1, text: 'X', style: 'LT', x: -0.4, y: -0.1, s: 0.5, r: 0 }] }],
+  textStyles: [['LT', { font: 'romans.shx', h: 2, wf: 1 }]],
+  entities: [
+    { type: 'poly', layer: '0', color: 5, lt: 'FENCE', lts: 2, lgen: false, closed: false, pts: [{ x: 0, y: 0 }, { x: 14.2519, y: 0 }] },
+    { type: 'line', layer: '0', color: 1, lt: 'XX', x1: 0, y1: 10, x2: 0, y2: 14 }] });
+  ok(cx.linetypes.get('FENCE').shapes.length === 1 && cx.linetypes.get('FENCE').shapes[0].n === 132 && cx.linetypes.get('XX').shapes[0].text === 'X', 'a linetype keeps its shapes and texts on load; what is not one is dropped');
+  const got = { blue: [], texts: [] };
+  walkFn(cx, cx.model.values(), { stroke(c, ps) { if (c === '#0000ff') got.blue.push(...ps); }, fill() {}, text(c, e) { got.texts.push(e); }, point() {} });
+  const onLine = got.blue.filter((q) => q.y1 === 0 && q.y2 === 0), box = got.blue.filter((q) => q.y1 !== 0 || q.y2 !== 0);
+  const bx = box.slice(0, 5).flatMap((q) => [q.x1, q.x2]), by = box.slice(0, 5).flatMap((q) => [q.y1, q.y2]);
+  ok(onLine.length === 5 && near(onLine[0].x2, 1.57595, 1e-4) && near(onLine[1].x1, 1.97595, 1e-4) && near(onLine[4].x2, 14.2519),
+    'FENCELINE2 ×2 on 14.2519: four patterns, the line cut 0.4 at each square', JSON.stringify(xs(onLine)));
+  ok(box.length === 20 && near(Math.min(...bx), 1.57595, 1e-4) && near(Math.max(...bx), 1.97595, 1e-4) && near(Math.min(...by), -0.2) && near(Math.max(...by), 0.2),
+    'and four squares of 0.4 (shape 132 of ltypeshp, two units at a scale of 0.1 × 2), each in its gap with the line through its middle', box.length + ' ' + JSON.stringify([Math.min(...bx), Math.max(...bx), Math.min(...by), Math.max(...by)]));
+  ok(got.texts.length === 2 && got.texts.every((e) => e.s === 'X' && e.style === 'LT' && near(e.h, 1) && near(e.rot, Math.PI / 2) && near(e.x, 0.1)) && near(got.texts[0].y, 11.1) && near(got.texts[1].y, 12.6),
+    'a text in a pattern: at the end of its element, moved by its offset along and across the line, turned with the line, its height the style\'s × its scale', JSON.stringify(got.texts.map((e) => [e.x, e.y, e.h, e.rot])));
+  ok(LT.ltShapeStrokes('ltypeshp.shx', 133)[0].length === 50 && LT.ltShapeStrokes('other.shx', 132) === null && LT.ltShapeStrokes('ltypeshp.shx', 7) === null, 'the shapes linetypes usually name are built in (ltypeshp); another file\'s shapes are drawn once it is loaded');
+  const imp = importDwg({ tables: { layers: [], styles: [{ handle: 'AB', name: '', font: 'ltypeshp.shx' }, { handle: 'AC', name: 'LT', font: 'romans.shx', height: 0.6 }],
+    linetypes: [{ handle: '20', name: 'FENCELINE2', description: 'f', elements: [{ length: 0.25 }, { length: -0.1, flags: 4, shape: 132, style: 'AB', offset: { x: -0.1, y: 0 }, scale: 0.1, rotation: 0 }, { length: -0.1 }, { length: 1 }] },
+      { handle: '21', name: 'XX', description: '', elements: [{ length: 1 }, { length: -0.5, flags: 10, shape: 0, style: 'AC', offset: { x: -0.2, y: -0.1 }, scale: 0.25, rotation: 0, text: 'X' }] }] },
+  blocks: [{ name: '*Model_Space', entities: [] }], layouts: [], objects: [], header: { PSLTSCALE: 1 } });
+  const s0 = imp.linetypes[0].shapes?.[0], s1 = imp.linetypes[1].shapes?.[0];
+  ok(s0 && s0.el === 1 && s0.n === 132 && s0.file === 'ltypeshp.shx' && s0.x === -0.1 && s0.s === 0.1 && s1 && s1.text === 'X' && s1.style === 'LT' && s1.up === true && imp.meta.psltscale === 1,
+    'DWG: a linetype\'s shape (its file through the STYLE it names) and text (its style) are read, and PSLTSCALE', JSON.stringify([s0, s1, imp.meta.psltscale]));
+  const dxfText = ['0', 'SECTION', '2', 'HEADER', '9', '$PSLTSCALE', '70', '1', '0', 'ENDSEC', '0', 'SECTION', '2', 'TABLES',
+    '0', 'TABLE', '2', 'LTYPE', '70', '1', '0', 'LTYPE', '2', 'FENCE', '70', '0', '3', 'fence', '72', '65', '73', '4', '40', '1.45',
+    '49', '0.25', '74', '0', '49', '-0.1', '74', '4', '75', '132', '340', '2A', '46', '0.1', '50', '0.0', '44', '-0.1', '45', '0.0', '49', '-0.1', '74', '0', '49', '1.0', '74', '0', '0', 'ENDTAB',
+    '0', 'TABLE', '2', 'STYLE', '70', '1', '0', 'STYLE', '5', '2A', '2', '', '70', '1', '40', '0.0', '41', '1.0', '50', '0.0', '71', '0', '42', '0.2', '3', 'ltypeshp.shx', '4', '', '0', 'ENDTAB',
+    '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', '0', 'ENDSEC', '0', 'EOF', ''].join('\n');
+  const rdx = readDxf(dxfText), sx = rdx.linetypes?.[0]?.shapes?.[0];
+  ok(rdx.meta.psltscale === 1 && rdx.linetypes[0].pattern.length === 4 && sx && sx.el === 1 && sx.n === 132 && sx.file === 'ltypeshp.shx' && sx.x === -0.1 && sx.s === 0.1,
+    'DXF: the same (74 / 75 / 340 / 46 / 44 after the dash they belong to; the STYLE table read later gives the file), and $PSLTSCALE', JSON.stringify([rdx.meta.psltscale, rdx.linetypes?.[0]]));
+
+  // --- a wide polyline with a dashed linetype: one band per dash
+  const wd = new Doc();
+  wd.load({ linetypes: [{ name: 'D', pattern: [1, -1] }], entities: [
+    { type: 'poly', layer: '0', color: 2, lt: 'D', w: 0.5, lgen: false, closed: false, pts: [{ x: 0, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 3 }] },
+    { type: 'poly', layer: '0', color: 3, lt: 'D', w: 0.5, closed: false, pts: [{ x: 0, y: 10 }, { x: 3, y: 10 }, { x: 3, y: 13 }] },
+    { type: 'poly', layer: '0', color: 4, w: 0.5, closed: false, pts: [{ x: 0, y: 20 }, { x: 3, y: 20 }, { x: 3, y: 23 }] }] });
+  const bands = new Map(), lines = [];
+  const area = (l) => { let s = 0; for (let i = 0; i + 3 < l.length; i += 2) s += l[i] * l[i + 3] - l[i + 2] * l[i + 1]; return Math.abs(s / 2); };
+  walkFn(wd, wd.model.values(), { stroke(c, ps) { lines.push(...ps); }, fill(c, loops, solid, o) { if (!bands.has(c)) bands.set(c, []); bands.get(c).push({ a: area(loops[0]), nz: !!o?.nz, solid }); }, text() {}, point() {} });
+  const sum = (c) => bands.get(c).reduce((s, x) => s + x.a, 0);
+  ok(bands.get('#ffff00').length === 5 && near(sum('#ffff00'), 4 * 0.5 + 0.0625, 1e-9) && bands.get('#ffff00').every((x) => x.nz && x.solid),
+    'PLINEGEN off: each segment of 3 shows a dash of 1 at both ends: four bands 0.5 wide, and the corner filled where two dashes meet', bands.get('#ffff00').length + ' ' + sum('#ffff00'));
+  ok(bands.get('#00ff00').length === 4 && near(sum('#00ff00'), 1.5, 1e-9), 'linetype generation on: the pattern runs through the vertex: bands of 0.5, 1, 1 and 0.5, no corner (the vertex lies in a gap)', bands.get('#00ff00').length + ' ' + sum('#00ff00'));
+  ok(bands.get('#00ffff').length === 3 && near(sum('#00ffff'), 3 + 0.0625, 1e-9) && lines.length === 0, 'without a pattern: the two whole bands and their corner, as before; a wide polyline has no centre line', bands.get('#00ffff').length + ' ' + lines.length);
+  const taper = Wk.polyBands({ type: 'poly', closed: false, pts: [{ x: 0, y: 0, sw: 0, ew: 3 }, { x: 3, y: 0 }] }, { pattern: [1, -1], scale: 1, each: true });
+  const ys = taper.loops.map((l) => Math.max(...l.filter((_, i) => i % 2)));
+  ok(taper.loops.length === 2 && near(ys[0], 0.5) && near(ys[1], 1.5), 'a dash of a tapered segment is as wide as the segment is there', JSON.stringify(ys));
+  // (AutoCAD 2027, measured: an arc of radius 8.912 and 1.6616 rad, 0.5 wide, DASHED ×5: on the centre line dashes 0–1.33, 2.54–4.96, … 13.48–14.81)
+  const arcR = 8.912173539220758, arcA = 4 * Math.atan(0.441060294701);
+  const wideArc = Wk.polyBands({ type: 'poly', closed: false, w: 0.5, pts: [{ x: -arcR, y: 0, b: 0.441060294701 }, { x: arcR * Math.cos(Math.PI + arcA), y: arcR * Math.sin(Math.PI + arcA) }] }, { pattern: [0.5, -0.25], scale: 5, each: true });
+  const arcEnds = wideArc.loops.map((l) => { const k = l.length / 2 - 1, m = k / 2; const ang = (x, y) => (Math.atan2(y, x) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return [ang(l[0], l[1]) * arcR, ang(l[2 * (m - 1)], l[2 * (m - 1) + 1]) * arcR]; });
+  ok(arcEnds.length === 5 && near(arcEnds[0][1], 1.324, 2e-3) && near(arcEnds[1][0], 2.540, 2e-3) && near(arcEnds[1][1], 4.972, 2e-3) && near(arcEnds[4][0], 14.808 - 1.324, 2e-3),
+    'a wide arc: its dashes are measured along the outer edge, so five of them where the centre line would hold four', JSON.stringify(arcEnds));
+  const mixed = Wk.polyBands({ type: 'poly', closed: false, pts: [{ x: 0, y: 0, sw: 1, ew: 1 }, { x: 3, y: 0, sw: 0, ew: 0 }, { x: 6, y: 0 }] }, { pattern: [1, -1], scale: 1, each: false });
+  ok(mixed.loops.length === 2 && mixed.plain.length === 2 && near(mixed.plain[0].x1, 3.5) && near(mixed.plain[1].x2, 6), 'a segment without width comes out as its dashes, the pattern running on from the wide one', JSON.stringify(mixed.plain));
+
+  // --- PSLTSCALE: a viewport draws the model's dashes at their size on paper
+  const { doc: pd, type: ptype } = harness();
+  pd.meta.units = 'millimeters';
+  pd.linetypes.set('D', { name: 'D', description: '', pattern: [40, -40] });
+  pd.change('setup', () => pd.add({ type: 'line', layer: '0', color: 1, lt: 'D', x1: 0, y1: 0, x2: 1000, y2: 0 }));
+  await ptype('LAYOUT');
+  const lay = pd.layouts[0], vp0 = [...lay.entities.values()].find((e) => e.type === 'viewport');
+  pd.change('scale', () => pd.update(vp0.id, { ...vp0, s: 0.25 }, lay.entities));
+  const vp = lay.entities.get(vp0.id);
+  const dashes = () => { const dl = Pl.displayList(pd, Pl.layoutSheet(pd, lay), { mono: false }); return dl.views[0].strokes.reduce((n, st) => n + st.prims.length, 0); };
+  ok(Wk.vpLtScale(pd, vp) === 0 && dashes() === 13, 'a drawing of our own: the dashes of the model as the model has them (thirteen on the line), whatever the viewport\'s scale', Wk.vpLtScale(pd, vp) + ' ' + dashes());
+  pd.change('psltscale', () => pd.setMeta({ psltscale: 1 }));
+  ok(Wk.vpLtScale(pd, vp) === 4 && Pl.layoutSheet(pd, lay).views[0].frozen.lts === 4 && dashes() === 4,
+    'PSLTSCALE 1 (a file said so): in a viewport at 1:4 the dashes are cut four times as long, 40 on the paper as in the model tab (four on the line)', Wk.vpLtScale(pd, vp) + ' ' + dashes());
+  ok(Wk.vpLtScale(pd, { ...vp, s: 1 }) === 0 && Wk.vpLtScale(pd, { ...vp, s: 0.9999998 }) === 0 && Wk.vpLtScale(pd, { ...vp, s: 1 / 3 }) === 3, 'a viewport at 1:1 keeps the model\'s own picture; the scale is rounded so viewports of one scale share one');
+  pd.change('solid', () => { for (const e of [...pd.model.values()]) pd.update(e.id, { ...e, lt: undefined }, pd.model); });
+  ok(Wk.vpLtScale(pd, vp) === 0, 'a model that draws no pattern: no picture of its own per viewport scale');
+  ok(Wk.frozenSet({}, false, 0) === null && Wk.frozenSet({}, false, 1) === null && Wk.frozenSet({}, false, 4).lts === 4 && Wk.frozenKey(Wk.frozenSet({}, false, 4)) !== Wk.frozenKey(Wk.frozenSet({}, false, 3)) && Wk.frozenKey(Wk.frozenSet({}, false, 4)) !== '',
+    'frozenSet carries the viewport\'s dash scale, and frozenKey tells two scales apart (a picture each)');
+  const lens = (frozen) => { const o = []; walkFn(cx, [{ type: 'line', layer: '0', color: 1, lt: 'XX', x1: 0, y1: 0, x2: 30, y2: 0 }], { stroke(c, ps) { o.push(...ps); }, fill() {}, text() {}, point() {} }, { frozen }); return o[1].x2 - o[1].x1; };
+  ok(near(lens(null), 1) && near(lens(Wk.frozenSet({}, false, 4)), 4), 'walk: the set\'s scale multiplies the linetype scale');
+  const hdr = (d) => readDwg(saveDwg(d, { version: '2018' }).bytes).header.PSLTSCALE;
+  const own = new Doc(), theirs = new Doc(); theirs.load({ meta: { psltscale: 1 } });
+  ok(!hdr(own) && !!hdr(theirs), 'saved as DWG: PSLTSCALE 0 for a drawing of our own (other programs then show its sheets as CadCraft does), 1 kept for a file that had it', hdr(own) + ' ' + hdr(theirs));
 }
 
 section('OPT.2: a kept file follows the account (account-keep.js): one section of the account settings document, newest wins');

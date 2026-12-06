@@ -18,8 +18,8 @@
  * `v.lwDisplay` (status bar LWT, LWDISPLAY; off by default) draws lineweights by lwdisplay.js `lwPixels`: screen
  * weights in the model, true paper widths on a sheet (viewports included); off, every line is 1 px.
  *
- * Colours follow the page theme (html[data-space] paper/model): ACI 7 is the ink colour, pale
- * colours are darkened on paper and dark ones lightened on a dark screen so every layer reads.
+ * Colours follow the page theme (html[data-space] paper/model) for the background only: ACI 7 is the ink colour (white on a
+ * dark screen, black on paper); every other colour is drawn as it is, whatever the background, as AutoCAD draws them.
  */
 
 import { limitsOf } from './limits.js';
@@ -34,7 +34,7 @@ import { resolveColor } from './doc.js';
 import { fillRichLine, fillPlainLine, NO_KERNING } from './mtext-draw.js';
 import { familyOf, setFontMeasure, setInkMeasure } from './font.js';
 import { resolveLw } from './linetypes.js';
-import { walkSteps, frozenSet, frozenKey } from './walk.js';
+import { walkSteps, frozenSet, frozenKey, vpLtScale } from './walk.js';
 import { leaderGeometry } from './leader.js';
 import { lwPixels, MAX_PX } from './lwdisplay.js';
 import { paneRects, paneAt, paneCount, clampSplit } from './panes.js';
@@ -165,7 +165,7 @@ export class View {
     const cs = getComputedStyle(document.documentElement);
     const t = (n, d) => cs.getPropertyValue(n).trim() || d;
     // PLAN2D.7 part 5: a model-space background of the person's choice (bgpalette.js). The theme's own set stays for sheets (layouts).
-    const mk = (c) => { c.isDark = luminance(c.bg) < 0.4; c.desk = mix(c.bg, c.ink, c.isDark ? 0.12 : 0.1); c.cc = new Map(); return c; };
+    const mk = (c) => { c.isDark = luminance(c.bg) < 0.4; c.desk = mix(c.bg, c.ink, c.isDark ? 0.12 : 0.1); return c; };
     const base = mk({
       bg: t('--sheet', '#f3f6f8'), ink: t('--ink', '#17202b'), ink2: t('--ink-2', '#34404e'), grid: t('--grid', '#d5dde5'),
       action: t('--action', '#1e48c8'), snap: t('--layer-orange', '#a84a00'), cross: t('--layer-green', '#17703a'),
@@ -181,20 +181,14 @@ export class View {
   set colors(v) { this._modelPal = this._sheetPal = v; }   // a stand-in View in the Node tests sets its own colours
   get dark() { return this._dark !== undefined ? this._dark : this.colors.isDark; }
   set dark(v) { this._dark = v; }
-  get colorCache() { return this.colors.cc; }
   /** Settings › Model background: '' follows the theme, else a colour (#rrggbb). */
   setModelBg(hex) { this.modelBg = normalizeBg(hex); this.theme(); this.invalidate(true); }
 
-  /** A layer colour made readable on the current background. */
-  ink(c) {
-    if (c === 'ink') return this.colors.ink;
-    let v = this.colorCache.get(c);
-    if (v) return v;
-    const L = luminance(c);
-    v = !this.dark && L > 0.55 ? mix(c, '#000000', Math.min(0.55, (L - 0.4))) : this.dark && L < 0.12 ? mix(c, '#ffffff', 0.45) : c;
-    this.colorCache.set(c, v);
-    return v;
-  }
+  /**
+   * The colour a drawing colour is painted in. As AutoCAD: every colour as it is, on any background (a dark blue stays dark on the
+   * dark model, a yellow stays yellow on white paper); only colour 7 ('ink') follows the background, white on dark and black on light.
+   */
+  ink(c) { return c === 'ink' ? this.colors.ink : c; }
 
   resize() {
     const r = this.base.parentElement.getBoundingClientRect();
@@ -469,7 +463,9 @@ export class View {
     return sx >= Math.min(f[0].x, f[2].x) && sx <= Math.max(f[0].x, f[2].x) && sy >= Math.min(f[0].y, f[2].y) && sy <= Math.max(f[0].y, f[2].y);
   }
   /** Layers frozen in the entered viewport (upper case), or null: they are neither drawn nor picked there. */
-  enteredFrozen() { return this.entered ? frozenSet(this.enteredViewport()?.vp, !!this.doc.meta?.floors) : null; }
+  enteredFrozen() { return this.entered ? this.vpFrozen(this.enteredViewport()?.vp) : null; }
+  /** How a viewport shows the model (walk.js frozenSet): its frozen layers and overrides, and its dashes at their size on paper (PSLTSCALE). */
+  vpFrozen(vp) { return frozenSet(vp, !!this.doc.meta?.floors, vpLtScale(this.doc, vp)); }
   /** Draw the sheet with the entered viewport (renderBase, in the active pane). */
   renderEntered(ctx) {
     const ev = this.enteredViewport();
@@ -1045,7 +1041,7 @@ export class View {
     if (cache.viewports.length) {
       for (const vp of cache.viewports) {
         if (vp.on === false) continue;   // a viewport turned off (P.7) shows its frame only
-        const model = this.cacheOf(this.doc.model, frozenSet(vp, !!this.doc.meta?.floors), { x: vp.cx, y: vp.cy, k: this.zoom * (vp.s || 1) });   // without the layers frozen in this viewport (VP.1)
+        const model = this.cacheOf(this.doc.model, this.vpFrozen(vp), { x: vp.cx, y: vp.cy, k: this.zoom * (vp.s || 1) });   // without the layers frozen in this viewport (VP.1)
         const M = this.vpOverride?.id === vp.id ? this.vpOverride.M : viewportMatrix(vp);   // the entered one as it shows now (VP.4)
         const c = viewportOutline(vp).map((q) => this.toScreen(q.x, q.y));   // ORS.16: clipped to its outline
         ctx.save();

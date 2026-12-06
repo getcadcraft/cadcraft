@@ -13,7 +13,8 @@
  *   missingFonts(doc) → [{ font, styles: [name], texts }]  styles that name a .shx font that is not loaded and are used by a text
  */
 import { ShxLibrary, idbStore } from './shx-lib.js';
-import { textStrokes, textAdvance } from './shx.js';
+import { textStrokes, textAdvance, glyphStrokes } from './shx.js';
+import { setLtShapeSource } from './linetypes.js';
 import { setShxHook } from './walk.js';
 import { setTextMeasure, resetTextLayouts, textLayout } from './geom.js';
 import { richOf } from './mtext.js';
@@ -41,6 +42,9 @@ export function styleFont(doc, e) {
 }
 
 LIB.onChange(() => resetTextLayouts());
+
+// a complex linetype's shape (linetypes.js): from the shape file it names, when that file is loaded
+setLtShapeSource((file, n) => { const font = LIB.get(file); const g = font ? glyphStrokes(font, n) : null; return g && g.strokes.length ? g.strokes : null; });
 
 setTextMeasure((s, e) => {
   const f = activeDoc && e && typeof e === 'object' ? styleFont(activeDoc, e) : null;

@@ -150,6 +150,7 @@ export function writeDxf2000(doc, opts = {}) {
   if (hd.LIMMIN && hd.LIMMAX) { w(9, '$LIMMIN'); w(10, f(hd.LIMMIN.x)); w(20, f(hd.LIMMIN.y)); w(9, '$LIMMAX'); w(10, f(hd.LIMMAX.x)); w(20, f(hd.LIMMAX.y)); w(9, '$LIMCHECK'); w(70, hd.LIMCHECK ? 1 : 0); }   // 0.8 D8.2
   if (hd.PLIMMIN && hd.PLIMMAX) { w(9, '$PLIMMIN'); w(10, f(hd.PLIMMIN.x)); w(20, f(hd.PLIMMIN.y)); w(9, '$PLIMMAX'); w(10, f(hd.PLIMMAX.x)); w(20, f(hd.PLIMMAX.y)); }   // paper space limits (0.8 D8.2 rest)
   w(9, '$LTSCALE'); w(40, f(hd.LTSCALE || 1));
+  if (hd.PSLTSCALE !== undefined) { w(9, '$PSLTSCALE'); w(70, hd.PSLTSCALE ? 1 : 0); }
   if (hd.FILLMODE === 0) { w(9, '$FILLMODE'); w(70, 0); }   // ORS2.6 (fillmode.js): fills off
   w(9, '$CLAYER'); w(8, '0');
   w(9, '$TILEMODE'); w(70, 1);
