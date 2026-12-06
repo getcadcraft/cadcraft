@@ -28,7 +28,7 @@ import { gridOf, MIN_PX } from './gridspec.js';   // 0.10.1: the drawing's own g
 import {
   entityBounds, entityBoundsSteps, validBounds, emptyBounds, growPt, distToEntity, inWindow, snapPoints, prims, primsNear, nonzeroLoops,
   textLayout, ellipsePoints, intersect, grips as entityGrips, viewportCorners, viewportMatrix, dimParts, FONT_EM, fontEm, TAU,
-  UNBOUNDED, clipInfinite,
+  UNBOUNDED, clipInfinite, insertMatrix, mApply, pointInPoly,
 } from './geom.js';
 import { resolveColor } from './doc.js';
 import { fillRichLine, fillPlainLine } from './mtext-draw.js';
@@ -38,7 +38,7 @@ import { walkSteps, frozenSet, frozenKey } from './walk.js';
 import { leaderGeometry } from './leader.js';
 import { lwPixels } from './lwdisplay.js';
 import { paneRects, paneAt, paneCount, clampSplit } from './panes.js';
-import { drawPictures } from './pictures.js';
+import { drawPictures, paintsMetafiles } from './pictures.js';
 import { wireOf, planBoxOf, loadReader, readerReady, onReader } from './acis-plan.js';   // sg-2323: plan wireframe of kept solids / meshes
 import { dynGrips } from './dyngrips.js';
 import { shiftFill, paintGradient } from './hatch-gradient.js';   // ORS.7: gradient fills
@@ -70,6 +70,15 @@ export const COMPARE_COLORS = { added: '#1a9850', removed: '#d73027', changed: '
  *  pixel (6e-8 × 4e6 ≈ 0.24 px). Past it the whole cache is built again around the view, which takes seconds in a big drawing (a 2.6 km
  *  site plan with 4,427 solids: 3.7 s); 1.6e5 (0.01 px) made that happen on every zoom past street level there. */
 export const FAR_PX = 4e6;
+/** Distance from q to an entity, as geom.js distToEntity, but an OLE object shown as its picture (ole.js) is hit anywhere on the picture:
+ *  the picture is the object, and what is inside it (a table's cells) cannot be picked apart. */
+function distToObject(e, q, blocks) {
+  if (e.type === 'insert') {
+    const blk = blocks?.get(e.block), fr = blk?.entities?.[0];
+    if (fr && fr.ole && fr.pic && fr.pts?.length >= 3) { const m = insertMatrix(e, blk); if (pointInPoly(q, fr.pts.map((p) => mApply(m, p)))) return 0; }
+  }
+  return distToEntity(e, q, blocks);
+}
 const farFrom = (o, f) => !!f && Number.isFinite(f.x) && Number.isFinite(f.y) && Number.isFinite(f.k) && Math.hypot(f.x - o.x, f.y - o.y) * f.k > FAR_PX;
 
 /** Drawings with at least this many objects find what is under the pointer through a grid (nearEntities). */
@@ -624,7 +633,7 @@ export class View {
       if (!this.orsPickable(e, strict) || this.hiddenHere(e, frz)) continue;
       const b = bounds.get(e.id);
       if (!b || (!UNBOUNDED.has(e.type) && (p.x < b.minX - tol || p.x > b.maxX + tol || p.y < b.minY - tol || p.y > b.maxY + tol))) continue;
-      const d = fillDist(this.doc, e, p, this.doc.blocks, distToEntity);   // ORS2.6: with FILL off a filled hatch is hit on its outline
+      const d = fillDist(this.doc, e, p, this.doc.blocks, distToObject);   // ORS2.6: with FILL off a filled hatch is hit on its outline
       if (d <= bd) { bd = d; best = e.id; }
     }
     return best;
@@ -637,7 +646,7 @@ export class View {
       if (!this.orsPickable(e, strict) || this.hiddenHere(e, frz)) continue;
       const b = bounds.get(e.id);
       if (!b || (!UNBOUNDED.has(e.type) && (p.x < b.minX - tol || p.x > b.maxX + tol || p.y < b.minY - tol || p.y > b.maxY + tol))) continue;
-      const d = fillDist(this.doc, e, p, this.doc.blocks, distToEntity);   // ORS2.6
+      const d = fillDist(this.doc, e, p, this.doc.blocks, distToObject);   // ORS2.6
       if (d <= tol) hits.push([d, e.id]);
     }
     return hits.sort((a, b) => a[0] - b[0]).map((h) => h[1]);
@@ -1314,6 +1323,10 @@ export class View {
 
   traceEntity(ctx, e) {
     if (UNBOUNDED.has(e.type)) { const s = this.screenRay(e); if (s) { ctx.moveTo(s[0].x, s[0].y); ctx.lineTo(s[1].x, s[1].y); } return; }
+    if (e.type === 'insert') {   // an OLE object shown as its picture (ole.js): its frame; the parts of its metafile are not what is on screen
+      const blk = this.doc.blocks.get(e.block), fr = blk?.entities?.[0];
+      if (fr?.ole && fr.pic && blk.entities[1]?.mfp && paintsMetafiles()) { const m = insertMatrix(e, blk); e = { type: 'poly', closed: true, pts: fr.pts.map((p) => ({ ...mApply(m, p), b: 0 })) }; }
+    }
     const ps = e.type === 'ellipse' ? ellipseAsPrims(e) : prims(e, this.doc.blocks);
     for (const q of ps) {
       if (q.k === 'L') { const a = this.toScreen(q.x1, q.y1), b = this.toScreen(q.x2, q.y2); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }

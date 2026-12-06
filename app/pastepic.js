@@ -14,6 +14,12 @@
  *                                         lower-left corner), width (drawing units; default: the picture's pixels), stem,
  *                                         layer, rot (radians), fade (0–100), transparent (the PNG has see-through parts:
  *                                         a DWG's IMAGE says so), label (the undo step's name) }; `id` = the reference
+ *   placeEmbeddedPicture(doc, img, opt)   the same, but the picture is kept INSIDE the drawing, as other CAD programs keep a
+ *                                         pasted picture: an OLE object (a static picture: ole.js olePictureData) in a block
+ *                                         "*O<n>". A DWG, a DXF and a CadCraft file carry it; no file beside the drawing.
+ *                                         img = { w, h, rgb } (rows top first); opt { at, width, layer, rot, label } →
+ *                                         { ok, embedded: true, w, h, width, id } | { error }. Over EMBED_MAX_PIXELS → an
+ *                                         error (the caller pastes it the linked way then)
  *   picturesToSave(doc, file)             → the pasted pictures the drawing still uses that have not been written beside
  *                                         `file` yet [{ name, bytes, mime }]; marks them written
  *
@@ -29,6 +35,7 @@
  */
 import { addPicture, freePictureName, pictureBlock, pictureFrame, picturesOf, pictureKey, sniffPicture } from './pictures.js';
 import { AREA_KEY, cleanAreaClip, sizeMm } from './areaclip.js';
+import { olePictureData, oleParts, oleFrame } from './ole.js';
 import { unitScale } from './pdfmodel.js';
 
 const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg' };
@@ -64,6 +71,29 @@ export function placePastedPicture(doc, bytes, { at = { x: 0, y: 0 }, width = nu
     return doc.add({ type: 'insert', layer: layer ?? doc.current.layer, color: null, block: blockName, x: at.x, y: at.y, sx: 1, sy: 1, rot: Number.isFinite(rot) ? rot : 0 });
   });
   return { ok: true, name, w: rec.w, h: rec.h, width: W, id: ref?.id };
+}
+
+/** The most pixels a picture kept inside the drawing may have: it is stored unpacked (3 bytes a pixel), as an OLE picture is. */
+export const EMBED_MAX_PIXELS = 9e6;
+
+export function placeEmbeddedPicture(doc, img, { at = { x: 0, y: 0 }, width = null, layer = null, rot = 0, label = 'PASTE PICTURE' } = {}) {
+  const w = img?.w | 0, h = img?.h | 0;
+  if (w * h > EMBED_MAX_PIXELS) return { error: 'pic.paste.toobig' };
+  if (!(w > 0 && h > 0) || !(img.rgb?.length >= w * h * 3)) return { error: 'pic.paste.notpicture' };
+  const W = width > 0 ? width : w, H = W * h / w;
+  let n = 1, item = 1;
+  while (doc.blocks.has('*O' + n)) n++;
+  for (const b of doc.blocks.values()) if (oleFrame(b)) item++;
+  // the frame's corners in the block's own coordinates (upper left, upper right, lower right, lower left); the reference puts it at `at`
+  const data = olePictureData({ w, h, rgb: img.rgb }, [{ x: 0, y: H }, { x: W, y: H }, { x: W, y: 0 }, { x: 0, y: 0 }], { item });
+  const { block, insert, picture } = oleParts({ data, dwg: { flags: 2, mode: 0 } }, '*O' + n);
+  if (!picture) return { error: 'pic.paste.notpicture' };
+  picturesOf(doc).set(picture.key, picture);
+  const ref = doc.change(label, () => {
+    doc.defineBlock(block);
+    return doc.add({ ...insert, layer: layer ?? doc.current.layer, color: null, x: at.x, y: at.y, rot: Number.isFinite(rot) ? rot : 0 });
+  });
+  return { ok: true, embedded: true, w, h, width: W, id: ref?.id };
 }
 
 export function picturesToSave(doc, file) {

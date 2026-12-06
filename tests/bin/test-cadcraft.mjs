@@ -7593,6 +7593,117 @@ section('CTB import: a colour-dependent table from a file (0.8 DC.14; ctb.js —
   ok(out.color === '#8080ff' && out.lw === 0.5, 'a red (colour 1) stroke plots blue at 50 % screening (#8080ff) and 0.50 mm with the imported table', JSON.stringify(out));
 }
 
+section('A pasted picture kept inside the drawing; an OLE object\'s metafile painted as it is (ole.js, metafile.js, pastepic.js)');
+{
+  const PP = await load('pastepic.js');
+  const Ole = await load('ole.js');
+  const Mf = await load('metafile.js');
+  const Pic = await load('pictures.js');
+  const { saveDwg } = await load('dwg-save.js');
+  const { readDwg } = await load('dwg/read.js');
+  // --- a compound file written here is read back stream for stream (small streams, big ones, names in any order)
+  const many = [];
+  for (let i = 0; i < 11; i++) many.push({ path: 'S' + 'x'.repeat(i % 4) + i, data: Uint8Array.from({ length: i * 900 + (i % 3) }, (_, k) => (k * 7 + i) & 255) });
+  const back = Ole.readCfb(Ole.writeCfb(many));
+  ok(back && back.size === many.length && many.every((m) => { const g = back.get(m.path); return g && g.length === m.data.length && g.every((v, k) => v === m.data[k]); }), 'writeCfb: eleven streams, small and big, read back the same');
+  // --- a picture as an OLE object: the static "Picture (Enhanced Metafile)" class, its frame's corners, the bitmap inside
+  const img = { w: 3, h: 2, rgb: Uint8Array.from([255, 0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30, 40, 50, 60, 70, 80, 90]) };
+  const corners = [{ x: 0, y: 20 }, { x: 30, y: 20 }, { x: 30, y: 0 }, { x: 0, y: 0 }];
+  const data = Ole.olePictureData(img, corners, { item: 4 });
+  const cfb = data.subarray(128), streams = Ole.readCfb(cfb), dvh = new DataView(data.buffer);
+  ok(data[0] === 0x81 && data[1] === 0x55 && dvh.getUint32(124, true) === cfb.length && dvh.getUint32(110, true) === 4 && dvh.getUint16(98, true) === 3000 && dvh.getUint16(100, true) === 2000,
+    'olePictureData: the position header (81 55, the size of the frame, the item number, the length of the compound file)');
+  ok(streams && ['\x01Ole', '\x01CompObj', 'CONTENTS'].every((n) => streams.has(n)) && Ole.oleTitle(cfb) === 'Picture (Enhanced Metafile)', 'its compound file has the three streams of a static picture and names its class');
+  const got = Ole.oleCorners(data);
+  ok(got && got.every((c, i) => nearPt(c, corners[i].x, corners[i].y)), 'the corners are read back');
+  const con = streams.get('CONTENTS'), cdv = new DataView(con.buffer, con.byteOffset, con.byteLength);
+  ok(cdv.getUint32(0, true) === 108 && cdv.getUint32(4, true) === 1 && cdv.getUint32(112, true) === 1 && cdv.getUint32(112 + 48, true) === con.length - 112, 'CONTENTS: the header\'s size, the header, then the whole metafile');
+  const prev = Ole.olePreview(cfb), off = prev ? new DataView(prev.bytes.buffer, prev.bytes.byteOffset).getUint32(10, true) : 0;
+  ok(prev && prev.w === 3 && prev.h === 2 && prev.mime === 'image/bmp' && [...prev.bytes.subarray(off, off + 3)].join() === '30,20,10' && [...prev.bytes.subarray(off + 12, off + 15)].join() === '0,0,255',
+    'the bitmap inside is read back pixel for pixel (bottom row first, blue green red)', JSON.stringify(prev && [prev.w, prev.h, prev.mime]));
+  // --- pasted into a drawing: one undo step, an OLE block, saved in the DWG and read back where it was put
+  const d = new Doc();
+  const steps = d.undoStack.length;
+  const r = PP.placeEmbeddedPicture(d, img, { at: { x: 10, y: 20 }, width: 30 });
+  const ref = d.all().find((e) => e.type === 'insert'), fr = Ole.oleFrame(d.blocks.get(ref?.block));
+  ok(r.ok && r.embedded && ref?.block === '*O1' && nearPt(ref, 10, 20) && fr?.pic && fr.ole.dwg && d.pictures.has(fr.pic.file) && d.undoStack.length === steps + 1, 'placeEmbeddedPicture: an OLE picture block at the point, its picture with the drawing, one undo step', JSON.stringify(r));
+  ok(PP.picturesToSave(d, 'x.dwg').length === 0, 'no file is written beside the drawing for it');
+  ok(PP.placeEmbeddedPicture(d, { w: 4000, h: 4000, rgb: new Uint8Array(0) }).error === 'pic.paste.toobig' && PP.placeEmbeddedPicture(d, { w: 2, h: 2, rgb: new Uint8Array(3) }).error === 'pic.paste.notpicture', 'a picture too big to keep inside, or without its pixels, is refused');
+  for (const v of ['2018', '2000']) {
+    const sv = saveDwg(d, { version: v }), m = readDwg(sv.bytes);
+    const b = new Doc(); b.load(importDwg(m, { versionTag: 'x' }));
+    const ref2 = b.all().find((e) => e.type === 'insert'), fr2 = Ole.oleFrame(b.blocks.get(ref2?.block));
+    const xs = fr2 ? fr2.pts.map((q) => q.x + ref2.x) : [], ys = fr2 ? fr2.pts.map((q) => q.y + ref2.y) : [];
+    ok(sv.report?.counts?.OLE2FRAME === 1 && fr2?.pic && fr2.pic.w === 3 && fr2.pic.h === 2 && near(Math.min(...xs), 10) && near(Math.max(...xs), 40) && near(Math.min(...ys), 20) && near(Math.max(...ys), 40) && b.pictures.has(fr2.pic.file),
+      'DWG ' + v + ': saved as an OLE2FRAME and read back with its picture, 30 × 20 at (10, 20)', JSON.stringify([xs, ys]));
+  }
+  // --- a picture pasted on a sheet leaves the model's picture alone (the display cache of the model is kept: view.js cacheKey)
+  const s2 = new Doc();
+  s2.change('t', () => { s2.add({ type: 'line', x1: 0, y1: 0, x2: 1, y2: 0 }); s2.setLayouts([{ name: 'A0', paper: { w: 1189, h: 841, unit: 'mm', x0: 0, y0: 0 }, entities: new Map() }]); });
+  s2.setSpace('A0');
+  const mv = s2.modelVersion;
+  PP.placeEmbeddedPicture(s2, img, { at: { x: 5, y: 5 }, width: 30 });
+  const onSheet = s2.modelVersion === mv && s2.space.size === 1;
+  s2.setSpace(null);
+  PP.placeEmbeddedPicture(s2, img, { at: { x: 5, y: 5 }, width: 30 });
+  ok(onSheet && s2.modelVersion === mv + 1, 'pasted on a sheet: the model\'s version stays; pasted in the model: it moves', JSON.stringify([mv, s2.modelVersion, onSheet]));
+  // --- an enhanced metafile: clips, a shaded rectangle, a font by name, a device whose pixels are not square
+  const cat = (...l) => { const o = new Uint8Array(l.reduce((n, x) => n + x.length, 0)); let at = 0; for (const x of l) { o.set(x, at); at += x.length; } return o; };
+  const s32 = (...v) => { const o = new Uint8Array(4 * v.length), dv = new DataView(o.buffer); v.forEach((x, i) => dv.setInt32(4 * i, x | 0, true)); return o; };
+  const emr = (type, body) => cat(s32(type, 8 + body.length), body);
+  const u16s = (t) => { const o = new Uint8Array(2 * t.length); for (let i = 0; i < t.length; i++) { o[2 * i] = t.charCodeAt(i) & 255; o[2 * i + 1] = t.charCodeAt(i) >> 8; } return o; };
+  const hdr = () => { const b = new Uint8Array(80), dv = new DataView(b.buffer);
+    dv.setInt32(8, 399, true); dv.setInt32(12, 199, true); dv.setInt32(24, 10000, true); dv.setInt32(28, 10000, true);   // bounds 400 × 200 px; frame 100 × 100 mm
+    dv.setUint32(32, 0x464d4520, true); dv.setUint32(36, 0x10000, true); dv.setUint32(48, 1, true); dv.setUint16(52, 1, true);
+    dv.setInt32(64, 400, true); dv.setInt32(68, 200, true); dv.setInt32(72, 100, true); dv.setInt32(76, 100, true);   // the device: 400 × 200 px on 100 × 100 mm
+    return emr(1, b); };
+  const font = (ih, h, weight, italic, face) => { const lf = new Uint8Array(92), dv = new DataView(lf.buffer); dv.setInt32(0, h, true); dv.setInt32(16, weight, true); lf[20] = italic; lf.set(u16s(face), 28); return emr(82, cat(s32(ih), lf)); };
+  const text = (x, y, t, dx) => emr(84, cat(s32(0, 0, -1, -1), s32(1), new Uint8Array(8), s32(x, y), s32(t.length, 76, 0), s32(0, 0, 0, 0), s32(76 + 2 * t.length + (t.length & 1 ? 2 : 0)), u16s(t), new Uint8Array(t.length & 1 ? 2 : 0), s32(...dx)));
+  const vert = (x, y, cr, cg, cb) => { const o = new Uint8Array(16), dv = new DataView(o.buffer); dv.setInt32(0, x, true); dv.setInt32(4, y, true); dv.setUint16(8, cr << 8, true); dv.setUint16(10, cg << 8, true); dv.setUint16(12, cb << 8, true); return o; };
+  const emf = cat(hdr(),
+    emr(33, new Uint8Array(0)), emr(30, s32(10, 10, 50, 50)), emr(43, s32(0, 0, 100, 100)), emr(34, s32(-1)),   // save, clip, a rectangle, restore
+    emr(118, cat(s32(0, 0, 0, 0), s32(2, 1, 0), vert(100, 20, 0, 0, 255), vert(200, 60, 255, 255, 255), s32(0, 1))),   // a rectangle shaded blue to white, left to right
+    font(1, -24, 700, 1, 'Calibri'), emr(37, s32(1)), emr(22, s32(0)),
+    text(120, 100, 'Hi', [14, 6]),
+    emr(33, new Uint8Array(0)), emr(30, s32(0, 0, 10, 10)), emr(30, s32(20, 20, 30, 30)), emr(43, s32(0, 0, 100, 100)), emr(34, s32(-1)),   // two clips that share nothing: the rectangle is not drawn
+    emr(14, new Uint8Array(12)));
+  const mf = Mf.readMetafile(emf);
+  const [rc, gr, tx] = mf?.items || [];
+  ok(mf && mf.items.length === 3 && mf.skippedCount === 0 && near(mf.rect.x1, 400) && near(mf.rect.y1, 200), 'EMF: every record read, nothing left out; a frame of 100 × 100 mm is 400 × 200 of this device\'s pixels', JSON.stringify(mf && [mf.items.length, mf.skipped, mf.rect]));
+  ok(rc?.t === 'poly' && JSON.stringify(rc.clip) === '[[10,10,50,50]]' && !gr?.clip && !tx?.clip, 'IntersectClipRect clips what follows, RestoreDC ends it; what is wholly clipped away is not kept');
+  ok(gr?.t === 'grad' && gr.c0 === '#0000ff' && gr.c1 === '#ffffff' && gr.vert === false && gr.x0 === 100 && gr.x1 === 200, 'GradientFill (rectangles): the two colours and the direction');
+  ok(tx?.t === 'text' && tx.font === 'Calibri' && tx.bold && tx.italic && tx.size === 24 && tx.adv === 20 && tx.va === 'top' && tx.rx === 120 && tx.ry === 100, 'text: the font\'s name, weight and slant, its height, where it starts, and how wide the record says it is', JSON.stringify(tx));
+  ok(/^"Calibri", "Carlito"/.test(Mf.metafileFontFamily('Calibri')) && /sans-serif$/.test(Mf.metafileFontFamily('Calibri')), 'a font is asked for by name, then by its metric twin, then by kind', Mf.metafileFontFamily('Calibri'));
+  // painted on a canvas (a recording stand-in): white first, the clip, the shading, the text in its font
+  const calls = [];
+  const grads = [];
+  const ctx = new Proxy({ measureText: () => ({ width: 16, fontBoundingBoxAscent: 75, fontBoundingBoxDescent: 25 }), createLinearGradient: (...a) => { const g = { at: a, stops: [], addColorStop(o, c) { this.stops.push(c); } }; grads.push(g); return g; } }, {
+    get: (t, k) => (k in t ? t[k] : (...a) => { calls.push([k, ...a]); }),
+    set: (t, k, v) => { t[k] = v; calls.push(['=' + String(k), v]); return true; },
+  });
+  const res = Mf.paintMetafile(ctx, mf, { px: 2 });
+  const names = calls.map((c) => c[0]);
+  const fontSet = calls.find((c) => c[0] === '=font' && /Calibri/.test(c[1]) && / 24(\.0+)?px/.test(c[1]));
+  ok(calls.some((c) => c[0] === '=fillStyle' && c[1] === '#ffffff') && names.includes('clip') && grads.length === 1 && grads[0].stops.join() === '#0000ff,#ffffff' && near(grads[0].at[0], 100) && near(grads[0].at[2], 200),
+    'paintMetafile: a white ground, the clip, the shading from blue to white across the rectangle', JSON.stringify([grads, names.slice(0, 30)]));
+  ok(fontSet && /italic/.test(fontSet[1]) && /bold|700/.test(fontSet[1]) && calls.some((c) => c[0] === 'fillText' && c[1] === 'Hi') && res.texts === 1, 'the text is written in its own font, bold and slanted, 24 px high', JSON.stringify([fontSet, res]));
+  ok(names.indexOf('save') >= 0 && names.filter((n) => n === 'save').length === names.filter((n) => n === 'restore').length, 'every save is restored');
+  // the object's picture is the metafile itself; without a canvas (here) its parts are drawn instead, each naming that picture
+  const oleData = cat(Uint8Array.from([0x81, 0x55]), new Uint8Array(126), Ole.writeCfb([{ path: 'CONTENTS', data: cat(s32(108), emf) }]));
+  const odv = new DataView(oleData.buffer); [[0, 50], [100, 50], [100, 0], [0, 0]].forEach(([x, y], i) => { odv.setFloat64(2 + 24 * i, x, true); odv.setFloat64(10 + 24 * i, y, true); });
+  const parts = Ole.oleParts({ data: oleData, dwg: { flags: 2, mode: 0 } }, '*O9');
+  const pframe = parts.block.entities[0], rest = parts.block.entities.slice(1);
+  ok(parts.picture?.mime === 'image/emf' && /\.emf$/.test(parts.picture.key) && parts.picture.w === 400 && parts.picture.h === 200 && pframe.pic?.file === parts.picture.key && parts.vector?.drawn === 3,
+    'an OLE object that cached a metafile: its picture is that metafile, 400 × 200', JSON.stringify([parts.picture?.key, parts.picture?.w, parts.picture?.h, parts.vector]));
+  ok(rest.length >= 3 && rest.every((e) => e.mf === true && e.mfp === parts.picture.key), 'its parts are in the block too, each naming the picture that stands for them');
+  const od = new Doc();
+  Pic.picturesOf(od).set(parts.picture.key, parts.picture);
+  od.change('t', () => { od.defineBlock(parts.block); od.add({ ...parts.insert, layer: '0' }); });
+  let nText = 0, nPic = 0;
+  walkFn(od, [...od.model.values()], { stroke() {}, fill() {}, point() {}, text() { nText++; }, picture() { nPic++; } });
+  ok(Pic.paintsMetafiles() === false && nText === 1 && nPic === 0, 'where nothing can paint a metafile (Node) the parts are drawn and the metafile picture is not handed out', JSON.stringify([Pic.paintsMetafiles(), nText, nPic]));
+}
+
 section('Text to diagram: Mermaid, PlantUML, D2, a from-to list → blocks and connectors (0.8 SU.883; diagram.js, diagram-cmd.js)');
 {
   const Dg = await load('diagram.js');

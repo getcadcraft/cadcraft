@@ -499,9 +499,9 @@ await section('Windows metafiles that draw: WMF and EMF records read into pens, 
 });
 
 await section('Metafile features that are not drawn are counted, never guessed (FX.613)', () => {
-  const grad = emr(118, new Uint8Array(40)), clip = emr(30, new Uint8Array(16));
+  const grad = emr(118, cat(new Uint8Array(24), s32(2))), clip = emr(67, s32(5));   // shaded triangles, a clip to a path (rectangles shaded and clipped to are drawn: test-cadcraft.mjs)
   const mf = Mf.readMetafile(sampleEmf([grad, grad, clip]));
-  ok(mf && mf.skippedCount === 3 && mf.skipped.GradientFill === 2 && /IntersectClipRect/.test(Object.keys(mf.skipped).join()), 'EMF: two gradients and a clip counted by name', JSON.stringify(mf?.skipped));
+  ok(mf && mf.skippedCount === 3 && mf.skipped.GradientFill === 2 && /SelectClipPath/.test(Object.keys(mf.skipped).join()), 'EMF: two triangle gradients and a path clip counted by name', JSON.stringify(mf?.skipped));
   const w = Mf.readMetafile(sampleWmf([wmfRec2(0x0415, i16s(0, 0, 1, 1)), wmfRec2(0x0cfe, new Uint8Array(2))]));
   ok(w && w.skippedCount === 2 && Object.keys(w.skipped).some((k) => /clipping/.test(k)), 'WMF: a clip and an unknown record counted', JSON.stringify(w?.skipped));
   ok(Mf.readMetafile(emfHdr()) === null && Mf.readMetafile(cat(emfHdr(), emr(118, new Uint8Array(40)), emr(14, new Uint8Array(12)))) === null, 'a metafile that draws nothing we can show: null (the labelled frame stays)');
@@ -520,13 +520,13 @@ await section('An OLE object that cached a metafile that draws: drawn on screen,
     { name: '*Paper_Space', record: 'P1', entities: [] }], layouts: [{ name: 'Model', tabOrder: 0 }] }, { version: 'AC1032' }).bytes);
   const drawing = importDwg(model, { versionTag: 'AC1032' });
   const doc = new Doc(); doc.load(drawing);
-  ok(drawing.report.olesDrawn === 1 && drawing.report.notes.some((n) => /drawn from the metafile/.test(n)), 'the report says one object was drawn from its metafile', drawing.report.notes.join(' | '));
+  ok(drawing.report.olesDrawn === 1 && drawing.report.notes.some((n) => /from the metafile/.test(n)), 'the report says one object was drawn from its metafile', drawing.report.notes.join(' | '));
   ok(Ole.olePreview(bytes) === null, 'it is no single bitmap (the older reader still shows a frame for it)');
   const ins = oleInsertsOf(doc);
   ok(ins.length === 1, 'placed', String(ins.length));
   const blk = doc.blocks.get(ins[0].block);
   ok(blk.entities.some((e) => e.type === 'text' && e.s === 'Hello') && !blk.entities.some((e) => e.picName), 'its text is there, no "(OLE)" label over it');
-  ok(doc.pictures?.size === 1, 'the bitmap inside it is kept as a picture of the drawing', String(doc.pictures?.size));
+  ok(doc.pictures?.size === 2 && [...doc.pictures.keys()].filter((k) => /\.wmf$/.test(k)).length === 1, 'the metafile (the picture a page paints) and the bitmap inside it are kept as pictures of the drawing', String(doc.pictures?.size));
   const list = Pl.displayList(doc, { w: 0, h: 0, views: [{ clip: null, m: null, entities: doc.model.values() }] });
   ok(list.views[0].pictures.length === 1 && list.views[0].texts.some((t) => t.e.s === 'Hello'), 'the plot list has the bitmap and the text', JSON.stringify([list.views[0].pictures.length, list.views[0].texts.length]));
   // the sheet shows the object: world (90..210, 45..115) → 120 × 70 mm

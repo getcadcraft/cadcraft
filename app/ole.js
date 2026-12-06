@@ -5,7 +5,8 @@
  * A drawing keeps an embedded object (a picture from a paint program, a spreadsheet, a document …) as an OLE2FRAME: the
  * object's own OLE2 data, which is a compound file (MS-CFB). The file also usually holds a cached picture of how the object
  * looked, which is what can be shown without the program that made it. This module reads the compound file and finds that
- * picture; CadCraft never runs, edits or inserts OLE objects.
+ * picture; CadCraft never runs or edits OLE objects. It writes one kind: a picture pasted into the drawing, kept inside it as
+ * a static "Picture (Enhanced Metafile)" object (what a picture pasted in other CAD programs is).
  *
  *   readCfb(bytes)                   → Map(path → Uint8Array) of the streams, or null (not a compound file; cut off)
  *   findCfb(bytes)                   → the compound file inside a blob (it may follow a small header of the drawing program's)
@@ -13,7 +14,13 @@
  *                                      PNG / JPEG / GIF / BMP file inside any stream (what a packaged picture is), and the
  *                                      presentation streams "\x02OlePres000…" when they hold a device-independent bitmap
  *                                      (clipboard format 8; it is wrapped as a BMP file) or a metafile that only wraps one
- *                                      bitmap (metafileBitmap). A metafile that draws anything itself is not drawn.
+ *                                      bitmap (metafileBitmap).
+ *   oleMetafile(bytes) / olePicture(data)  a metafile that DRAWS (a spreadsheet range, a chart): olePicture gives it as the
+ *                                      object's picture ({ key "….emf", bytes, mime, w, h, mf }); a page paints it as it is
+ *                                      (pictures.js, metafile.js paintMetafile), Node draws the entities made of it
+ *   writeCfb(streams, { clsid })     → a compound file with those streams
+ *   bitmapEmf(img)                   → an enhanced metafile that is one bitmap ({ w, h, rgb })
+ *   olePictureData(img, corners)     → the data of an OLE2FRAME for that picture
  *   metafileBitmap(bytes)            → that bitmap from a WMF / EMF, or null
  *   oleCorners(bytes) / oleWithCorners(bytes, pts)  where an OLE2FRAME's data says the frame lies, and the same moved
  *   oleTitle(bytes)                  → the object's type name from its "\x01CompObj" stream ("Bitmap Image"), or ''
@@ -323,7 +330,7 @@ export function oleMetafile(bytes) {
     if (!body) continue;
     for (const cand of [body, body.length > 28 ? body.subarray(4) : null, body.length > 36 ? body.subarray(8) : null]) {
       const mf = cand && readMetafile(cand);
-      if (mf) return { mf, how: n };
+      if (mf) return { mf, how: n, bytes: cand };
     }
   }
   return null;
@@ -338,6 +345,145 @@ export function oleTitle(bytes) {
   const len = dv.getUint32(28, true);
   if (len < 1 || len > 256 || 32 + len > s.length) return '';
   return new TextDecoder('windows-1252').decode(s.subarray(32, 32 + len)).replace(/\0.*$/s, '').trim();
+}
+
+// ---------------------------------------------------------------------------------------------- writing an object
+// A picture pasted into a drawing is kept INSIDE the drawing, as other CAD programs keep one: an OLE2FRAME whose data is a
+// compound file with a static picture — the class "Picture (Enhanced Metafile)", the same three streams a picture pasted
+// in AutoCAD has ("\x01Ole", "\x01CompObj", "CONTENTS") — and the metafile is one StretchDIBits of the bitmap. Written
+// from [MS-CFB], [MS-OLEDS] and [MS-EMF]; what the reader above reads back is the same bitmap (olePreview → metafileBitmap).
+
+const u32le = (...v) => { const o = new Uint8Array(4 * v.length), dv = new DataView(o.buffer); v.forEach((x, i) => dv.setUint32(4 * i, x >>> 0, true)); return o; };
+const joinBytes = (...l) => { const o = new Uint8Array(l.reduce((s, x) => s + x.length, 0)); let at = 0; for (const x of l) { o.set(x, at); at += x.length; } return o; };
+
+/**
+ * A compound file ([MS-CFB] version 3, 512-byte sectors) with `streams` = [{ path (a name, no folders), data }] in its root
+ * storage; `clsid` (16 bytes) is the root's class. Streams under 4096 bytes go in the mini stream, as the format wants.
+ */
+export function writeCfb(streams, { clsid = null } = {}) {
+  const S = 512, M = 64, CUT = 4096, FATSECT = 0xfffffffd, DIFSECT = 0xfffffffc;
+  const list = streams.map((s) => ({ name: String(s.path).slice(0, 31), data: s.data instanceof Uint8Array ? s.data : new Uint8Array(s.data || []) }));
+  // the directory is a tree ordered by name length, then by upper-case name: built balanced from the sorted list
+  const up = (s) => s.toUpperCase();
+  const order = list.map((_, i) => i).sort((a, b) => list[a].name.length - list[b].name.length || (up(list[a].name) < up(list[b].name) ? -1 : up(list[a].name) > up(list[b].name) ? 1 : 0));
+  const left = new Array(list.length).fill(FREESECT), right = new Array(list.length).fill(FREESECT), red = new Array(list.length).fill(false);
+  const depthMax = Math.floor(Math.log2(Math.max(1, list.length)));
+  const build = (lo, hi, depth) => {   // → the entry (1-based id) at the root of order[lo..hi]
+    if (lo > hi) return FREESECT;
+    const mid = (lo + hi) >> 1, i = order[mid];
+    left[i] = build(lo, mid - 1, depth + 1); right[i] = build(mid + 1, hi, depth + 1);
+    red[i] = depth === depthMax && depth > 0 && list.length !== (2 << depthMax) - 1;   // the last, incomplete level is red: every path then has as many black entries
+    return i + 1;
+  };
+  const rootChild = build(0, list.length - 1, 0);
+  // the mini stream (small streams, 64-byte sectors) and the big streams (512-byte sectors)
+  const small = list.filter((s) => s.data.length < CUT), big = list.filter((s) => s.data.length >= CUT);
+  const miniFat = [];
+  let miniLen = 0;
+  for (const s of small) {
+    const n = Math.ceil(s.data.length / M);
+    s.start = n ? miniLen / M : ENDOFCHAIN;
+    for (let i = 0; i < n; i++) miniFat.push(i === n - 1 ? ENDOFCHAIN : miniLen / M + i + 1);
+    miniLen += n * M;
+  }
+  const nDir = Math.ceil((list.length + 1) / 4), nMiniFat = Math.ceil(miniFat.length / 128), nMini = Math.ceil(miniLen / S);
+  const nBig = big.reduce((n, s) => n + Math.ceil(s.data.length / S), 0), nData = nDir + nMiniFat + nMini + nBig;
+  let nFat = 1, nDif = 0;
+  for (;;) { const f = Math.ceil((nData + nFat + nDif) / 128), d = f > 109 ? Math.ceil((f - 109) / 127) : 0; if (f === nFat && d === nDif) break; nFat = f; nDif = d; }
+  const total = nFat + nDif + nData, out = new Uint8Array((total + 1) * S), dv = new DataView(out.buffer);
+  const fat = new Uint32Array(nFat * 128).fill(FREESECT);
+  for (let i = 0; i < nFat; i++) fat[i] = FATSECT;
+  for (let i = 0; i < nDif; i++) fat[nFat + i] = DIFSECT;
+  let at = nFat + nDif;
+  const run = (n) => { const first = at; for (let i = 0; i < n; i++) fat[at + i] = i === n - 1 ? ENDOFCHAIN : at + i + 1; at += n; return n ? first : ENDOFCHAIN; };
+  const dirStart = run(nDir), miniFatStart = run(nMiniFat), miniStart = run(nMini);
+  for (const s of big) { s.start = run(Math.ceil(s.data.length / S)); out.set(s.data, (s.start + 1) * S); }
+  // the header
+  out.set(MAGIC, 0);
+  dv.setUint16(24, 0x3e, true); dv.setUint16(26, 3, true); dv.setUint16(28, 0xfffe, true); dv.setUint16(30, 9, true); dv.setUint16(32, 6, true);
+  dv.setUint32(44, nFat, true); dv.setUint32(48, dirStart, true); dv.setUint32(56, CUT, true);
+  dv.setUint32(60, miniFatStart, true); dv.setUint32(64, nMiniFat, true); dv.setUint32(68, nDif ? nFat : ENDOFCHAIN, true); dv.setUint32(72, nDif, true);
+  for (let i = 0; i < 109; i++) dv.setUint32(76 + 4 * i, i < nFat ? i : FREESECT, true);
+  for (let d = 0; d < nDif; d++) {   // the sector numbers of the FAT past the header's 109, 127 a sector, then the next sector of this list
+    const o = (nFat + d + 1) * S;
+    for (let i = 0; i < 127; i++) { const k = 109 + d * 127 + i; dv.setUint32(o + 4 * i, k < nFat ? k : FREESECT, true); }
+    dv.setUint32(o + 508, d + 1 < nDif ? nFat + d + 1 : ENDOFCHAIN, true);
+  }
+  for (let i = 0; i < fat.length; i++) dv.setUint32(S + 4 * i, fat[i], true);
+  // the directory: the root entry (it owns the mini stream), then the streams
+  const entry = (id, name, type, o) => {
+    const p = (dirStart + 1) * S + 128 * id;
+    for (let i = 0; i < name.length; i++) dv.setUint16(p + 2 * i, name.charCodeAt(i), true);
+    dv.setUint16(p + 64, 2 * name.length + 2, true); out[p + 66] = type; out[p + 67] = o.red ? 0 : 1;
+    dv.setUint32(p + 68, o.left ?? FREESECT, true); dv.setUint32(p + 72, o.right ?? FREESECT, true); dv.setUint32(p + 76, o.child ?? FREESECT, true);
+    if (o.clsid) out.set(o.clsid.subarray(0, 16), p + 80);
+    dv.setUint32(p + 116, o.start, true); dv.setUint32(p + 120, o.size, true);
+  };
+  for (let id = 0; id < nDir * 4; id++) { const p = (dirStart + 1) * S + 128 * id; dv.setUint32(p + 68, FREESECT, true); dv.setUint32(p + 72, FREESECT, true); dv.setUint32(p + 76, FREESECT, true); }
+  entry(0, 'Root Entry', 5, { child: rootChild, clsid, start: miniStart, size: miniLen });
+  list.forEach((s, i) => entry(i + 1, s.name, 2, { left: left[i], right: right[i], red: red[i], start: s.start, size: s.data.length }));
+  for (let i = 0; i < miniFat.length; i++) dv.setUint32((miniFatStart + 1) * S + 4 * i, miniFat[i], true);
+  for (let i = miniFat.length; i < nMiniFat * 128; i++) dv.setUint32((miniFatStart + 1) * S + 4 * i, FREESECT, true);
+  let mo = 0;
+  for (const s of small) { out.set(s.data, (miniStart + 1) * S + mo); mo += Math.ceil(s.data.length / M) * M; }
+  return out;
+}
+
+/**
+ * An enhanced metafile that is one bitmap: `img` = { w, h, rgb (rows top first, 3 bytes a pixel) }. Its natural size is the
+ * bitmap at 96 pixels an inch, or smaller when that would pass 600 mm (the frame in the drawing gives the size shown).
+ */
+export function bitmapEmf(img) {
+  const { w, h, rgb } = img, stride = (w * 3 + 3) & ~3;
+  const dib = new Uint8Array(40 + stride * h), dd = new DataView(dib.buffer);
+  dd.setUint32(0, 40, true); dd.setInt32(4, w, true); dd.setInt32(8, h, true); dd.setUint16(12, 1, true); dd.setUint16(14, 24, true); dd.setUint32(20, stride * h, true);
+  dd.setInt32(24, 3780, true); dd.setInt32(28, 3780, true);   // 96 a inch, in pixels a metre
+  for (let y = 0; y < h; y++) {   // a bitmap's rows go bottom first, each pixel blue, green, red
+    let o = 40 + (h - 1 - y) * stride, i = y * w * 3;
+    for (let x = 0; x < w; x++, o += 3, i += 3) { dib[o] = rgb[i + 2]; dib[o + 1] = rgb[i + 1]; dib[o + 2] = rgb[i]; }
+  }
+  // the reference device: 1920 × 1080 pixels at 96 a inch, unless the picture would then be over 600 mm
+  const pxMm = Math.max(96 / 25.4, Math.max(w, h) / 600), devW = 1920, devH = 1080, mmW = Math.round(devW / pxMm), mmH = Math.round(devH / pxMm);
+  const hdr = new Uint8Array(108), hv = new DataView(hdr.buffer);
+  const bits = 8 + 72 + dib.length, size = 108 + bits + 20;
+  hv.setUint32(0, 1, true); hv.setUint32(4, 108, true);
+  hv.setInt32(16, w - 1, true); hv.setInt32(20, h - 1, true);                                             // bounds (device units, inclusive)
+  hv.setInt32(32, Math.round(w * 100 * mmW / devW), true); hv.setInt32(36, Math.round(h * 100 * mmH / devH), true);   // frame, 0.01 mm
+  hv.setUint32(40, 0x464d4520, true); hv.setUint32(44, 0x10000, true); hv.setUint32(48, size, true); hv.setUint32(52, 3, true); hv.setUint16(56, 1, true);
+  hv.setInt32(72, devW, true); hv.setInt32(76, devH, true); hv.setInt32(80, mmW, true); hv.setInt32(84, mmH, true);
+  hv.setInt32(100, mmW * 1000, true); hv.setInt32(104, mmH * 1000, true);
+  // StretchDIBits: bounds, destination, source, where the bitmap's header and bits are in the record, colours as they are, copy, size
+  const rec = joinBytes(u32le(81, bits, 0, 0, w - 1, h - 1, 0, 0, 0, 0, w, h, 80, 40, 120, dib.length - 40, 0, 0x00cc0020, w, h), dib);
+  return joinBytes(hdr, rec, u32le(14, 20, 0, 16, 20));
+}
+
+const CLSID_STATIC_METAFILE = Uint8Array.from([0x19, 3, 0, 0, 0, 0, 0, 0, 0xc0, 0, 0, 0, 0, 0, 0, 0x46]);   // {00000319-0000-0000-C000-000000000046}
+
+/**
+ * The data of an OLE2FRAME for a picture: a static "Picture (Enhanced Metafile)" object holding `img` ({ w, h, rgb }) with
+ * its frame at `corners` ([upper left, upper right, lower right, lower left], drawing units). `item`: its number among the
+ * drawing's objects (1 for the first). The 128 bytes before the compound file are as a drawing written by AutoCAD 2018 or
+ * later has them for such a picture: 81 55, the corners, the frame's width and height in 0.01 of a unit (two 16-bit numbers), the
+ * item number, and the length of the compound file; the bytes between are the ones those files have.
+ */
+export function olePictureData(img, corners, { item = 1 } = {}) {
+  const emf = bitmapEmf(img);
+  const user = new TextEncoder().encode('Picture (Enhanced Metafile)\0');
+  const compObj = joinBytes(Uint8Array.from([1, 0, 0xfe, 0xff, 3, 10, 0, 0, 0xff, 0xff, 0xff, 0xff]), CLSID_STATIC_METAFILE, u32le(user.length), user,
+    u32le(0xffffffff, 14, 0, 0x71b239f4, 0, 0, 0));   // the clipboard format 14 (an enhanced metafile), no reserved text; the same three in Unicode: none
+  const cfb = writeCfb([
+    { path: '\x01Ole', data: u32le(0x02000001, 0, 0, 0, 0) },
+    { path: 'CONTENTS', data: joinBytes(u32le(108), emf.subarray(0, 108), emf) },   // the size of the metafile's header, that header, then the whole metafile
+    { path: '\x01CompObj', data: compObj },
+  ], { clsid: CLSID_STATIC_METAFILE });
+  const head = new Uint8Array(128), dv = new DataView(head.buffer);
+  head[0] = 0x81; head[1] = 0x55;
+  corners.forEach((p, i) => { dv.setFloat64(2 + 24 * i, p.x, true); dv.setFloat64(10 + 24 * i, p.y, true); dv.setFloat64(18 + 24 * i, p.z || 0, true); });
+  const side = (a, b) => Math.min(65535, Math.max(1, Math.round(100 * Math.hypot(b.x - a.x, b.y - a.y))));
+  dv.setUint16(98, side(corners[0], corners[1]), true); dv.setUint16(100, side(corners[0], corners[3]), true);
+  head[107] = 1; dv.setUint32(110, Math.max(1, item | 0), true); head[120] = 1;
+  dv.setUint32(124, cfb.length, true);
+  return joinBytes(head, cfb);
 }
 
 // ---------------------------------------------------------------------------------------------- the object in the drawing
@@ -410,13 +556,25 @@ export function oleWithCorners(bytes, pts) {
 function previewKey(prev) {
   let h = 0x811c9dc5;
   for (let i = 0; i < prev.bytes.length; i++) h = Math.imul(h ^ prev.bytes[i], 0x01000193);
-  return 'ole-' + (h >>> 0).toString(16) + '-' + prev.bytes.length + '.' + ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/bmp': 'bmp' }[prev.mime] || 'bin');
+  return 'ole-' + (h >>> 0).toString(16) + '-' + prev.bytes.length + '.' + ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/bmp': 'bmp', 'image/emf': 'emf', 'image/wmf': 'wmf' }[prev.mime] || 'bin');
 }
 
-/** An object's data → its preview as doc.pictures keeps it ({ key, name, bytes, mime, w, h }), or null. */
+/**
+ * An object's data → its preview as doc.pictures keeps it ({ key, name, bytes, mime, w, h }), or null. The picture is the
+ * bitmap the object cached, else the metafile it cached (what a spreadsheet range, a document or a chart keeps): then `mf`
+ * is what the metafile draws (metafile.js readMetafile) and `w` × `h` its size in the metafile's own pixels; pictures.js
+ * paints it from that at any zoom (paintMetafile), so it shows as the program that made it drew it.
+ */
 export function olePicture(data) {
   const prev = olePreview(data);
-  if (!prev) return null;
+  if (!prev) {
+    const found = oleMetafile(data);
+    if (!found) return null;
+    const { mf } = found, mime = mf.kind === 'emf' ? 'image/emf' : 'image/wmf';
+    const rec = { bytes: found.bytes, mime, w: Math.max(1, Math.round(mf.rect.x1 - mf.rect.x0)), h: Math.max(1, Math.round(mf.rect.y1 - mf.rect.y0)), mf };
+    const key = previewKey(rec);
+    return { key, name: key, ...rec };
+  }
   let w = prev.w, h = prev.h;
   if (prev.mime === 'image/jpeg') { const j = jpegInfo(prev.bytes); w = j?.w || 0; h = j?.h || 0; }
   if (!(w > 0 && h > 0)) return null;
@@ -447,10 +605,13 @@ export function oleParts(o, name) {
   const w = Math.max(Math.hypot(lr.x - ll.x, lr.y - ll.y), 1e-9), h = Math.max(Math.hypot(ul.x - ll.x, ul.y - ll.y), 1e-9);
   const rot = Math.atan2(lr.y - ll.y, lr.x - ll.x);
   const title = oleTitle(data) || String(o.title || '').trim() || 'OLE';
+  // the object's own picture: the bitmap it cached, or (FX.613) the metafile it cached. A page paints the metafile as it is — its
+  // colours, fonts, clips and shading on white (pictures.js, metafile.js paintMetafile) — so the frame shows what the program that
+  // made the object drew. Where nothing can paint (Node: the tests, the tools without a screen) the entities made of it are drawn
+  // instead: they are in the block too, each naming the picture that stands for them (`mfp`; walk.js draws one or the other).
   const picture = olePicture(data);
-  // FX.613: no single bitmap, but a metafile that draws: its drawing fills the frame (the object stays the frame; these only show it)
-  const found = picture ? null : oleMetafile(data);
-  const vec = found ? metafileParts(found.mf, c, 'olemf') : null;
+  const mf = picture?.mf || null;
+  const vec = mf ? metafileParts(mf, c, 'olemf', picture.key) : null;
   const drawn = vec && vec.entities.length ? vec : null;
   const th = Math.max(1e-9, Math.min(h / 6, w / Math.max(6, title.length + 6)));
   const frame = { type: 'poly', layer: '0', color: 0, closed: true, pts: [ll, lr, ur, ul].map((p) => ({ x: p.x, y: p.y, b: 0 })),
@@ -459,8 +620,8 @@ export function oleParts(o, name) {
   const k = th * 0.4, k2 = th * 0.5;
   const label = { type: 'text', layer: '0', color: 0, x: ll.x + Math.cos(rot) * k - Math.sin(rot) * k2, y: ll.y + Math.sin(rot) * k + Math.cos(rot) * k2, h: th, rot: (rot + 2 * Math.PI) % (2 * Math.PI),
     s: picture ? title : title + ' (OLE)', ha: 'left', va: 'baseline', ...(picture ? { picName: true, picKey: picture.key } : {}) };
-  if (drawn) return { block: { name, base: { x: 0, y: 0 }, entities: [frame, ...drawn.entities] }, insert: { type: 'insert', block: name, x: 0, y: 0, sx: 1, sy: 1, rot: 0 }, picture: null, pictures: drawn.pictures, vector: { drawn: drawn.drawn, skipped: drawn.skippedCount, names: drawn.skipped } };
-  return { block: { name, base: { x: 0, y: 0 }, entities: [frame, label] }, pictures: [], vector: found ? { drawn: 0, skipped: found.mf.skippedCount, names: found.mf.skipped } : null, insert: { type: 'insert', block: name, x: 0, y: 0, sx: 1, sy: 1, rot: 0 }, picture };
+  if (drawn) return { block: { name, base: { x: 0, y: 0 }, entities: [frame, ...drawn.entities] }, insert: { type: 'insert', block: name, x: 0, y: 0, sx: 1, sy: 1, rot: 0 }, picture, pictures: drawn.pictures, vector: { drawn: drawn.drawn, skipped: drawn.skippedCount, names: drawn.skipped } };
+  return { block: { name, base: { x: 0, y: 0 }, entities: [frame, label] }, pictures: [], vector: mf ? { drawn: 0, skipped: mf.skippedCount, names: mf.skipped } : null, insert: { type: 'insert', block: name, x: 0, y: 0, sx: 1, sy: 1, rot: 0 }, picture };
 }
 
 /** What a saved OLE2FRAME needs from a reference to an OLE block: corners (upper left, lower right) in world coordinates, and

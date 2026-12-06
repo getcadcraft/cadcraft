@@ -53,7 +53,7 @@ import { hatchLines } from './hatch.js';
 import { gradOf, gradientFill } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { leaderGeometry } from './leader.js';
 import { resolveLt, resolveLw, patternOf, dashPrims } from './linetypes.js';
-import { findPicture, picturesOf } from './pictures.js';
+import { findPicture, picturesOf, paintsMetafiles } from './pictures.js';
 import { olePicture, fromB64 } from './ole.js';
 import { findPdf } from './pdfmodel.js';
 import { isIsoLinetype } from './plotstyle.js';
@@ -182,6 +182,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
     }
   };
   const one = (e, byBlock, parentLayer, mm, blk) => {
+    if (e.mfp && paintsMetafiles() && findPicture(doc, e.mfp)) return;   // a part of an OLE object's metafile: the object's picture shows the whole of it (ole.js oleParts)
     out.layer?.(e.layer === '0' && parentLayer ? parentLayer : e.layer);   // ORS3.3: the layer this object plots on (PDF layers)
     const color = resolveColor(doc, e, byBlock, parentLayer);
     const lw = resolveLw(doc, e, blk.lw, parentLayer);
@@ -225,7 +226,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
       }
       case 'poly': {
         if (e.pic && e.ole && !findPicture(doc, e.pic.file)) { const p = olePicture(fromB64(e.ole.data)); if (p) picturesOf(doc).set(p.key, p); }   // an OLE object pasted from another drawing brings its own preview
-        if (e.pic && out.picture) out.picture(pictureOut(e, mm, o));
+        if (e.pic && out.picture && !(e.ole && /\.[ew]mf$/.test(e.pic.file) && !paintsMetafiles())) out.picture(pictureOut(e, mm, o));   // (a metafile picture only where a page can paint it: else its entities are drawn)
         if (e.pdf && out.pdf && !e.pdf.off) out.pdf(pdfOut(e, mm, o));
         const b = polyBands(e);
         if (!b) { strokeOf(e, prims(e, null), color, lw, mm, ctx, o); return; }

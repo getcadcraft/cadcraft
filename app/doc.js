@@ -252,7 +252,9 @@ export class Doc {
       this.redoStack.length = 0;
       this.liveHook?.step(step);
       this.version++;
-      if (step.ops.every((op) => op.map && !op.order && this.layouts.some((l) => l.entities === op.map))) this.paperOnlySteps++;   // sheets only (not the model, not a block being edited)
+      // sheets only (not the model, not a block being edited). A block that is NEW in this step and that nothing in the model or in another
+      // block names is a sheet's too (a picture pasted on a sheet defines one): the model's picture, which every viewport draws, is kept
+      if (step.ops.every((op) => (op.map ? !op.order && this.layouts.some((l) => l.entities === op.map) : !!op.block && !op.before && !this.modelNames(op.block)))) this.paperOnlySteps++;
       this.emit();
       this.emitLayers();
     }
@@ -489,6 +491,13 @@ export class Doc {
     return m;
   }
   /** Inserts (and dimensions) that use a block, in any space or inside other blocks. */
+  /** Does the model, or any other block, hold a reference to block `name`? (Sheets are not looked at.) */
+  modelNames(name) {
+    for (const e of this.model.values()) if (e.block === name) return true;
+    for (const b of this.blocks.values()) if (b.name !== name) for (const e of b.entities) if (e.block === name) return true;
+    return false;
+  }
+
   blockUses(name) {
     let n = 0;
     for (const e of this.everyEntity()) if (e.block === name) n++;

@@ -25,7 +25,7 @@
  */
 
 import { walk, frozenSet } from './walk.js';
-import { findPicture, pdfImage, drawPictures, readyBitmaps, decodeRaster, pngFromPixels } from './pictures.js';
+import { findPicture, pdfImage, drawPictures, readyBitmaps, decodeRaster, pngFromPixels, metafileOf, metafileDataUri } from './pictures.js';
 import { findPdf, pdfRefs, pdfFrame } from './pdfmodel.js';
 import { peekVector, preparePdfs } from './pdfhost.js';
 import { emitPdf } from './pdf-emit.js';
@@ -945,6 +945,7 @@ function base64(bytes) {
 /** A picture's file as an SVG carries it (a data URI): PNG, JPEG and GIF as they are; BMP and TIFF as a PNG. → text | null */
 function svgImageData(rec) {
   if (rec.mime === 'image/png' || rec.mime === 'image/jpeg' || rec.mime === 'image/gif') return 'data:' + rec.mime + ';base64,' + base64(rec.bytes);
+  if (metafileOf(rec)) return metafileDataUri(rec);   // an OLE object's metafile: painted, as a PNG
   const img = decodeRaster(rec);
   return img ? 'data:image/png;base64,' + base64(pngFromPixels(img)) : null;
 }
