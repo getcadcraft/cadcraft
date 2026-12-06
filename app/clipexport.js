@@ -12,7 +12,7 @@
  *   in pixels of the picture; text is drawn as <text> in a sans-serif font; pictures and PDF underlays are left out.
  */
 import { walk } from './walk.js';
-import { entityBounds, validBounds, emptyBounds, growPt, textLayout, FONT_EM } from './geom.js';
+import { entityBounds, validBounds, emptyBounds, growPt, textLayout, lineLeft, FONT_EM } from './geom.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const num = (v) => (Number.isFinite(v) ? +v.toFixed(5) : 0);
@@ -79,7 +79,7 @@ export function selectionSvg(doc, ids, opts = {}) {
       const lay = textLayout(e), em = e.h * FONT_EM * (e.wf || 1), c = Math.cos(e.rot || 0), s = Math.sin(e.rot || 0);
       lay.lines.forEach((line, i) => {
         if (!String(line).trim()) return;
-        const w = lay.widths[i] ?? 0, lx = e.ha === 'center' ? -w / 2 : e.ha === 'right' ? -w : 0, ly = lay.baselines[i] ?? 0;
+        const lx = lineLeft(lay, i, e), ly = lay.baselines[i] ?? 0;
         const wx = e.x + lx * c - ly * s, wy = e.y + lx * s + ly * c;
         const deg = -((e.rot || 0) * 180) / Math.PI;
         parts.push('<text transform="translate(' + X(wx) + ' ' + Y(wy) + ') rotate(' + num(deg) + ')" font-family="Helvetica, Arial, sans-serif" font-size="' + num(em) + '" fill="' + col(color) + '"' + (e.obl ? ' font-style="italic"' : '') + op(o) + '>' + esc(line) + '</text>');

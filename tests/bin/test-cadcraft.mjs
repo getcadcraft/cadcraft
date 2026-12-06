@@ -6685,6 +6685,94 @@ section('MTEXT keeps its formatting (0.7 D7.17; mtext.js)');
     const w = G.textLayout({ type: 'text', s: 'one two', h: 1, x: 0, y: 0, ha: 'left', va: 'top' }).widths[0];
     ok(G.textLayout({ type: 'text', s: 'one two', h: 1, x: 0, y: 0, ha: 'left', va: 'top', ww: w * 0.99 }).lines.length === 1, 'a width 1 % under the words keeps them on one line');
     ok(G.textLayout({ type: 'text', s: 'one two', h: 1, x: 0, y: 0, ha: 'left', va: 'top', ww: w * 0.8 }).lines.length === 2, 'a clearly narrower width still wraps');
+    // a paragraph's own alignment (\pxqc): "120" over "120" in a circle — an MTEXT attached top left, 5.357 wide, its lines centred in that width
+    const tag = { type: 'text', x: 100, y: 50, h: 1.152, s: '120\n120', mt: '\\pxqc;{\\C1;120\\P120}', ha: 'left', va: 'top', ww: 5.357, font: 'Arial' };
+    const tl = G.textLayout(tag), mid = (i) => G.lineLeft(tl, i, tag) + tl.widths[i] / 2;
+    ok(Mt.parse(tag.mt).segs[0].st.pq === 'center' && tl.dx && near(mid(0), 5.357 / 2) && near(mid(1), 5.357 / 2), '\\pxqc centres each line in the text\'s width, though it is attached top left', JSON.stringify(tl.dx));
+    ok(near(tl.box.x + tl.box.w / 2, 5.357 / 2) && near(tl.box.w, tl.widths[0]), '…and its box is where the lines are');
+    const qr = { ...tag, mt: '\\pxqr;{\\C1;120\\P120}' }, rl = G.textLayout(qr);
+    ok(near(G.lineLeft(rl, 0, qr) + rl.widths[0], 5.357), '\\pxqr sets them at the right edge of the width');
+    const qc = { ...tag, ha: 'center', mt: '\\pxql;{\\C1;120\\P120}' }, cl = G.textLayout(qc);
+    ok(near(G.lineLeft(cl, 0, qc), -5.357 / 2), '\\pxql in a text attached top centre: the lines start at the left edge of its width');
+    const two = { ...tag, s: 'AB\nCD', mt: '\\pxqc;AB\\P\\pxql;CD' }, t2 = G.textLayout(two);
+    ok(t2.dx[0] > 1 && t2.dx[1] === 0, 'each paragraph keeps its own alignment', JSON.stringify(t2.dx));
+    ok(!G.textLayout({ ...tag, mt: '{\\C1;120\\P120}' }).dx, 'a text without the code is laid out as before');
+    // \T tracking, as AutoCAD 2027 sets it (a sheet's title in Arial Bold at \T1.3 is 1.223 times as long as without; "TOTAL Wcs: 1.251 unid." at
+    // \T1.4 gains 0.19 em a letter): the letters keep their shape and each is set (T − 1) average letter widths of the face further on
+    const Fn = await load('font.js');
+    ok(Math.abs(Fn.avgCharOf('Arial') - 441.6) < 1 && Math.abs(Fn.avgCharOf('Arial', true) - 479) < 1.5, 'a face\'s average letter width: Arial 0.441 em, Arial Bold 0.48 em', JSON.stringify([Fn.avgCharOf('Arial'), Fn.avgCharOf('Arial', true)]));
+    const title = { type: 'text', x: 0, y: 0, h: 4.95, s: 'PROJETO TÉCNICO DE SEGURANÇA CONTRA INCÊNDIO', ha: 'left', va: 'top', ww: 400 };
+    const wT = (mt) => { const l = G.textLayout({ ...title, mt }); return { w: l.widths[0], r: l.runs[0][0] }; };
+    const t10 = wT('{\\fArial|b1|i0|c0|p34;PROJETO TÉCNICO DE SEGURANÇA CONTRA INCÊNDIO}'), t13 = wT('{\\fArial|b1|i0|c0|p34;\\T1.3;PROJETO TÉCNICO DE SEGURANÇA CONTRA INCÊNDIO}');
+    ok(Math.abs(t13.w / t10.w - 1.228) < 0.008 && !t10.r.sp && near(t13.r.sp * 44, t13.w - t10.w), '\\T1.3 makes a line of Arial Bold capitals 1.23 times as long: 0.3 of an average letter after each', JSON.stringify([t13.w / t10.w, t13.r.sp]));
+    const t07 = wT('{\\fArial|b1|i0|c0|p34;\\T0.75;PROJETO TÉCNICO DE SEGURANÇA CONTRA INCÊNDIO}');
+    ok(t07.w < t10.w && t07.r.sp < 0, 'tracking under 1 closes the letters up');
+    const narrow = G.textLayout({ ...title, ww: t10.w * 1.1, mt: '{\\fArial|b1|i0|c0|p34;\\T1.3;PROJETO TÉCNICO DE SEGURANÇA CONTRA INCÊNDIO}' });
+    ok(narrow.lines.length === 2, 'a tracked line wraps by its tracked length');
+    // a bold run is measured in the bold face: "unid." in Arial Bold is 2389/1000 em, in Arial 2168
+    const bw = (mt) => G.textLayout({ type: 'text', x: 0, y: 0, h: 1, s: 'unid.', mt, ha: 'left', va: 'top' }).widths[0];
+    ok(Math.abs(bw('{\\fArial|b1|i0|c0|p34;unid.}') / bw('{\\fArial|b0|i0|c0|p34;unid.}') - 2389 / 2168) < 0.002 && Fn.advance("unid.", true) === 2389 && Fn.advance("unid.") === 2168, 'bold text is as wide as its bold letters');
+    // \px…: the paragraph's indents and tab stops count in text heights. A sheet's numbered notes, 2.976 high: \pxi-1.5,l3,t3,3.55 —
+    // AutoCAD 2027 sets "1." 4.4 units in, the words after the tab and the wrapped lines 8.9 in; \pi4.7 without the x is 4.7 units
+    const note = { type: 'text', x: 0, y: 0, h: 2.976, s: '1. Projeto segue decreto e legislação local do estado\n2. Este', mt: '\\A1;\\pxi-1.50002,l2.99999,t2.99999,3.54581;1.\tProjeto segue decreto e legislação local do estado{\\A0;\\P2.\tEste}', ha: 'left', va: 'top', ww: 60 };
+    const nl = G.textLayout(note), nst = Mt.parse(note.mt).segs[0].st;
+    ok(nst.px === true && nst.pi === -1.50002 && nst.pl === 2.99999 && JSON.stringify(nst.pt) === '[2.99999,3.54581]', '\\pxi-1.5,l3,t3,3.55: indents and two tab stops, in text heights', JSON.stringify([nst.px, nst.pi, nst.pl, nst.pt]));
+    ok(nl.lines.length >= 3 && Math.abs(nl.runs[0][0].x - 1.49997 * 2.976) < 1e-6 && Math.abs(nl.runs[0][2].x - 2.99999 * 2.976) < 1e-6 && Math.abs(nl.runs[1][0].x - 2.99999 * 2.976) < 1e-6, 'the number 1.5 heights in, the words at the tab stop 3 heights in, the wrapped line under them', JSON.stringify(nl.runs.slice(0, 2).map((r) => r.map((q) => q.x))));
+    ok(Math.abs(nl.runs[nl.runs.length - 1][0].x - 1.49997 * 2.976) < 1e-6 && Math.abs(nl.runs[nl.runs.length - 1][2].x - 2.99999 * 2.976) < 1e-6, 'the next paragraph keeps them');
+    const sticky = G.textLayout({ type: 'text', x: 0, y: 0, h: 1.12, s: '\nSHOW', mt: '\\pxi12.6;{\\P\\pi3.95774,ql;SHOW}', ha: 'left', va: 'top', ww: 28 });
+    ok(Math.abs(sticky.runs[1][0].x - 3.95774 * 1.12) < 1e-6, 'after a \\px paragraph, a \\pi paragraph still counts in text heights', sticky.runs[1][0].x);
+    const absInd = G.textLayout({ type: 'text', x: 0, y: 0, h: 4.95, s: 'AB', mt: '\\A1;\\pi4.7075;AB', ha: 'left', va: 'top', ww: 200 });
+    ok(Math.abs(absInd.runs[0][0].x - 4.7075) < 1e-9, '\\pi without the x stays in drawing units');
+    const tabs2 = G.textLayout({ type: 'text', x: 0, y: 0, h: 1, s: 'a b c d', mt: '\\pt2,3.5;a\tb\tc\td', ha: 'left', va: 'top' });
+    ok(near(tabs2.runs[0][2].x, 2) && near(tabs2.runs[0][4].x, 3.5) && near(tabs2.runs[0][6].x, 8), 'own tab stops first, then the default ones every 4 heights', JSON.stringify(tabs2.runs[0].map((q) => q.x)));
+    // a long paragraph wraps where AutoCAD wraps it: a line 1.3 % over the width does not stay (it did, with 3 % of room)
+    const wOne = G.textLayout({ type: 'text', s: 'aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk llll mmmm nnnn oooo pppp', h: 1, x: 0, y: 0, ha: 'left', va: 'top' }).widths[0];
+    ok(G.textLayout({ type: 'text', s: 'aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk llll mmmm nnnn oooo pppp', h: 1, x: 0, y: 0, ha: 'left', va: 'top', ww: wOne / 1.02 }).lines.length === 2, 'a long line 2 % over its width wraps');
+    ok(G.textLayout({ type: 'text', s: 'aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk llll mmmm nnnn oooo pppp', h: 1, x: 0, y: 0, ha: 'left', va: 'top', ww: wOne - 0.3 }).lines.length === 1, '…and one 0.3 of a height over stays');
+    // the colours of the numbers, as AutoCAD 2027 draws them on its screen (sampled from solid fills, wide lines and text): the darker
+    // shades of a hue are 165, 127, 76 and 38 of 255, not the 204, 153, 127 and 76 its colour dialog names
+    const { aciHex: aci } = await load('doc.js');
+    ok(aci(92) === '#00a500' && aci(94) === '#007f00' && aci(142) === '#007ca5' && aci(172) === '#0000a5', 'colours 92, 94, 142 and 172 are AutoCAD\'s screen colours', [92, 94, 142, 172].map(aci).join(' '));
+    ok(aci(1) === '#ff0000' && aci(30) === '#ff7f00' && aci(11) === '#ff7f7f' && aci(21) === '#ff9f7f' && aci(16) === '#4c0000' && aci(19) === '#261313' && aci(253) === '#828282' && aci(7) === 'ink', 'full colours, tints, the darkest shades and the greys', [1, 30, 11, 21, 16, 19, 253].map(aci).join(' '));
+    // a formatted text's lines are set by their ink, as AutoCAD sets them: "1" over "Proj." over "Geral", centred, have their strokes centred
+    // (the room Arial leaves beside "1" is 0.109 em before and 0.183 after); the page measures the ink, here a stand-in does
+    Fn.setInkMeasure((family, str) => ({ top: 716, l: str === '1' ? 109 : str === 'P' ? 76 : 0, r: str === '1' ? 183 : str === '.' ? 87 : 0 }));
+    try {
+      const u = 1.152 * G.fontEm('Arial') / 1000;   // 1/1000 em of this text in drawing units
+      const sheet = { ...tag, s: '1\nProj.', mt: '\\pxqc;{\\C1;1\\PProj.}' }, sl = G.textLayout(sheet), inkMid = (i, l, r) => G.lineLeft(sl, i, sheet) + (l * u + sl.widths[i] - r * u) / 2;
+      ok(near(inkMid(0, 109, 183), 5.357 / 2) && near(inkMid(1, 76, 87), 5.357 / 2), 'centred lines: the middle of the ink is the middle of the width', JSON.stringify(sl.dx));
+      const lft = { ...tag, s: '1', mt: '{\\C1;1}' }, ll = G.textLayout(lft);
+      ok(near(G.lineLeft(ll, 0, lft) + 109 * u, 0), 'a left line starts with its first stroke at the edge', JSON.stringify(ll.dx));
+      const rgt = { ...tag, ha: 'right', s: '1', mt: '{\\C1;1}' }, rl2 = G.textLayout(rgt);
+      ok(near(G.lineLeft(rl2, 0, rgt) + rl2.widths[0] - 183 * u, 0), 'a right line ends with its last stroke at the edge');
+      const trk = { ...tag, s: '1', mt: '\\pxqr;{\\T2;1}' }, tl2 = G.textLayout(trk);
+      ok(near(G.lineLeft(tl2, 0, trk) + tl2.widths[0] - 183 * u - tl2.runs[0][0].sp, 5.357), '…and the room tracking adds after the last letter is not part of the line');
+      const plainOne = { type: 'text', x: 0, y: 0, h: 1.152, s: '1', ha: 'center', va: 'top', font: 'Arial' };
+      ok(!G.textLayout(plainOne).dx, 'a single-line text keeps its place');
+    } finally { Fn.setInkMeasure(null); }
+    ok(!G.textLayout({ ...tag, s: '1', mt: '{\\C1;1}' }).dx, 'without a page to measure the ink, lines are set by their letters\' widths');
+    const Wk = await load('walk.js');
+    const ml = Wk.maskLoop(tag, 1), xs = ml.filter((_, i) => i % 2 === 0);
+    ok(near(Math.min(...xs), 100) && near(Math.max(...xs), 105.357), 'its background mask keeps the text\'s own width');
+    // a line drawn after a masked text lies over the mask (a frame drawn round a masked label showed in AutoCAD and was hidden here)
+    {
+      const { View, SOLID_ALPHA } = await load('view.js');
+      ok(SOLID_ALPHA === 1, 'a solid fill is drawn in its own colour, opaque (a 250,250,250 disc is white, not grey)');
+      const had = globalThis.Path2D;
+      if (!had) globalThis.Path2D = class { moveTo() {} lineTo() {} arc() {} closePath() {} rect() {} };
+      try {
+        const vd = new Doc();
+        vd.change('t', () => {
+        vd.add({ type: 'line', layer: '0', x1: -5, y1: -1, x2: 15, y2: -1 });   // under the label: hidden by its mask
+        vd.add({ type: 'text', layer: '0', x: 0, y: 0, h: 1, s: 'SE-AV', ha: 'left', va: 'top', ww: 6, mt: '\\pxqc;SE-AV', bgm: { color: 'bg', scale: 1.2 } });
+        vd.add({ type: 'poly', layer: '0', closed: true, pts: [{ x: -0.15, y: 0.15, b: 0 }, { x: 6.15, y: 0.15, b: 0 }, { x: 6.15, y: -1.15, b: 0 }, { x: -0.15, y: -1.15, b: 0 }] });   // its frame, drawn after it, inside the mask
+        vd.add({ type: 'line', layer: '0', x1: 50, y1: 0, x2: 60, y2: 0 });   // away from the mask: with the other lines
+        });
+        const vv = Object.assign(Object.create(View.prototype), { doc: vd, caches: new WeakMap(), cx: 0, cy: 0, zoom: 1, w: 800, h: 600, x0: 0, y0: 0, tw: 0, state: { selection: new Set() }, invalidate() {} });
+        const cache = vv.cacheOf(vd.model);
+        ok(cache.runs.length === 1 && cache.masks.length === 1 && cache.paths.length === 1 && cache.over.length === 1 && cache.over[0].n === 4 && cache.paths[0].n === 2, 'the frame drawn after a masked text is stroked over its mask; the line before it stays under, a line elsewhere is not moved', JSON.stringify(cache.runs.map((r) => [r.fills.length, r.paths.length, r.masks.length, r.over.length, r.texts.length])));
+      } finally { if (!had) delete globalThis.Path2D; }
+    }
     // a step that changes only a sheet (a viewport's view after panning inside it) keeps the model's version: its picture is not built again
     const md = new Doc(), sheet = new Map();
     md.layouts.push({ name: 'A0', paper: { w: 1189, h: 841, unit: 'mm', x0: 0, y0: 0 }, entities: sheet });
@@ -8025,15 +8113,35 @@ section('0.9.1: typed coordinates count from the last point, MTEXT lines as tall
   const plain = G.textLayout({ ...base });
   ok(near(plain.baselines[0], -2.5) && near(plain.baselines[1], -2.5 - 2.5 * G.LINE_SPACING) && near(plain.box.h, 2.5 * (1 + G.LINE_SPACING)), 'plain text lays out as before');
   const big = G.textLayout({ ...base, mt: 'FIRST LINE\\P{\\H3x;SECOND LINE}' });
-  ok(near(big.baselines[0], -2.5) && near(big.baselines[1], -2.5 - 7.5 * G.LINE_SPACING), 'a line of 3x text sits 3x the spacing below the line above', JSON.stringify(big.baselines));
+  // As AutoCAD 2027 sets the lines (measured on its screen): from one baseline to the next = a third of the upper line's height + a third
+  // of the text's own height + the lower line's height. Lines at the text's own height are 5/3 apart, as before.
+  ok(near(big.baselines[0], -2.5) && near(big.baselines[1], -2.5 - 2.5 * (1 / 3 + 1 / 3 + 3)), 'a line of 3x text sits its own height plus the gap of the line above below it', JSON.stringify(big.baselines));
   ok(big.baselines[0] - big.baselines[1] > 7.5, 'the bigger second line clears the first (it overlapped before)');
-  ok(near(big.box.h, 2.5 + 7.5 * G.LINE_SPACING) && near(big.box.y, -big.box.h), 'the box grows with it');
+  ok(near(big.box.h, 2.5 + 2.5 * (2 / 3 + 3)) && near(big.box.y, -big.box.h), 'the box grows with it');
   const top = G.textLayout({ ...base, va: 'baseline', mt: '{\\H3x;FIRST LINE}\\PSECOND LINE' });
-  ok(near(top.baselines[0], 0) && near(top.baselines[1], -2.5 * G.LINE_SPACING) && near(top.box.y + top.box.h, 7.5), 'a bigger first line: its top is 3x up, the next line keeps its own spacing', JSON.stringify(top.baselines));
+  ok(near(top.baselines[0], 0) && near(top.baselines[1], -2.5 * (3 / 3 + 1 / 3 + 1)) && near(top.box.y + top.box.h, 7.5), 'a bigger first line: its top is 3x up, the next line sits its gap lower', JSON.stringify(top.baselines));
   const mid = G.textLayout({ ...base, va: 'middle', mt: 'FIRST LINE\\P{\\H3x;SECOND LINE}' });
   ok(near(mid.box.y, -mid.box.h / 2), 'middle justification centres the real height');
   const mix = G.textLayout({ ...base, s: 'ab CD ef\nnext', mt: 'ab {\\H2x;CD} ef\\Pnext' });
-  ok(near(mix.baselines[0], -5) && near(mix.baselines[0] - mix.baselines[1], 2.5 * G.LINE_SPACING), 'part of a line bigger: that line is as tall as its tallest text', JSON.stringify(mix.baselines));
+  ok(near(mix.baselines[0], -5) && near(mix.baselines[0] - mix.baselines[1], 2.5 * (2 / 3 + 1 / 3 + 1)), 'part of a line bigger: that line is as tall as its tallest text, and the next line sits a third of it lower', JSON.stringify(mix.baselines));
+  {
+    // AutoCAD 2027, a table cell in Arial 0.3 high, middle centre: "EXTINTOR DE INCÊNDIO" over "TIPO CARRETA" 1.795 heights apart, "CUIDADO RISCO"
+    // over "DE INCÊNDIO" the same — a line with an accented capital takes half the accent's height more, above it and below it
+    const cellA = G.textLayout({ type: 'text', x: 0, y: 0, h: 0.3, s: 'EXTINTOR DE INCÊNDIO\nTIPO CARRETA', ha: 'center', va: 'middle', font: 'Arial' });
+    const cellB = G.textLayout({ type: 'text', x: 0, y: 0, h: 0.3, s: 'CUIDADO RISCO\nDE INCÊNDIO', ha: 'center', va: 'middle', font: 'Arial' });
+    const pitch = (l, k = 0) => l.baselines[k] - l.baselines[k + 1];
+    ok(Math.abs(pitch(cellA) / 0.3 - 1.795) < 0.03 && near(pitch(cellA), pitch(cellB)), 'a line with an accented capital is set further from its neighbour, above or below', JSON.stringify([pitch(cellA) / 0.3, pitch(cellB) / 0.3]));
+    ok(Math.abs(cellA.baselines[0] / 0.3 - 0.358) < 0.04 && Math.abs(cellB.baselines[0] / 0.3 - 0.474) < 0.04, '…and middle counts the accent above the first line and below the last', JSON.stringify([cellA.baselines[0] / 0.3, cellB.baselines[0] / 0.3]));
+    // five lines at \H0.55556x of a 0.45 text (0.25 high), top left: first baseline 0.279 below the top, lines 2.15 / 2.04 / 2.06 / 2.16 heights apart
+    const five = G.textLayout({ type: 'text', x: 0, y: 0, h: 0.45, s: 'INDENTIFICAÇÃO DA \nLOTAÇÃO MAXIMA \nADMITIDA NO RECINTO \nDE REUNIÃO DE \nPÚBLICO', mt: '\\A1;\\pi0.48139;{\\H0.55556x;\\C0;INDENTIFICAÇÃO DA \\P\\pi0.67179;LOTAÇÃO MAXIMA \\P\\pi0.25986;ADMITIDA NO RECINTO \\P\\pi0.87617;DE REUNIÃO DE \\P\\pi1.48583;PÚBLICO}', ha: 'left', va: 'top', ww: 4.4623, font: 'Arial' });
+    const p5 = [0, 1, 2, 3].map((k) => pitch(five, k) / 0.25);
+    ok(five.lines.length === 5 && Math.abs(-five.baselines[0] - 0.279) < 0.004 && [2.15, 2.037, 2.056, 2.16].every((v, k) => Math.abs(p5[k] - v) < 0.03), 'smaller text in a taller text: the gap keeps a third of the text\'s own height', JSON.stringify([five.baselines[0], p5]));
+    const one = G.textLayout({ type: 'text', x: 0, y: 0, h: 1, wf: 1, s: 'PÚBLICO', ha: 'left', va: 'top' });
+    ok(near(one.baselines[0], -1) && near(one.box.h, 1), 'a single-line text is not moved by its accent');
+    // a blank left at a bigger height at the end of a line (a sign: 0.18 text, the blank 2.1 times): AutoCAD sets the lines 2.258 and 2.93 heights apart
+    const sign = G.textLayout({ type: 'text', x: 0, y: 0, h: 0.18, s: 'REVEILLON 2023 / 2024\nLOTAÇÃO MÁXIMA PERMITIDA  \n75.000 PESSOAS ', mt: '\\A1;{\\H1.11111x;\\C7;\\c16579836;REVEILLON 2023 / 2024\\P\\H0.9x;LOTAÇÃO MÁXIMA PERMITIDA \\H2.10124x; \\H0.47591x;\\P75.000 PESSOAS\\Ftxt|c0;\\H1.70483x; }', ha: 'center', va: 'middle' });
+    ok(Math.abs(pitch(sign, 0) / 0.18 - 2.258) < 0.03 && Math.abs(pitch(sign, 1) / 0.18 - 2.93) < 0.13, 'a taller blank at the end of a line moves the lines apart by part of its height, not all of it', JSON.stringify([pitch(sign, 0) / 0.18, pitch(sign, 1) / 0.18]));
+  }
   const wrap = G.textLayout({ type: 'text', s: 'aaa bbb ccc ddd', mt: 'aaa {\\H3x;bbb ccc} ddd', h: 2.5, ls: 1, ww: 30, ha: 'left', va: 'top', x: 0, y: 0 });
   ok(wrap.lines.length === 2 && wrap.lines[0] === 'aaa bbb' && wrap.widths.every((w) => w <= 30), 'wrapping measures bigger runs at their own size', JSON.stringify([wrap.lines, wrap.widths]));
 }

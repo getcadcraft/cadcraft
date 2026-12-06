@@ -292,7 +292,7 @@ export function maskLoop(e, scale = 1.5) {
   const lay = textLayout(e), b = lay.box, m = Math.max(0, (Number.isFinite(scale) ? scale : 1.5) - 1) * e.h;
   let x0 = b.x, x1 = b.x + b.w;
   if (e.ww > 0 && e.ww > b.w) {   // the paragraph's own width, placed as its alignment places it
-    if (e.ha === 'center') { const c = (x0 + x1) / 2; x0 = c - e.ww / 2; x1 = c + e.ww / 2; } else if (e.ha === 'right') x0 = x1 - e.ww; else x1 = x0 + e.ww;
+    x0 = e.ha === 'center' ? -e.ww / 2 : e.ha === 'right' ? -e.ww : 0; x1 = x0 + e.ww;   // from the insertion point: a paragraph with its own alignment (\pxqc) keeps the same frame
   }
   const c = Math.cos(e.rot || 0), s = Math.sin(e.rot || 0), P = (x, y) => [e.x + x * c - y * s, e.y + x * s + y * c];
   const pts = [P(x0 - m, b.y - m), P(x1 + m, b.y - m), P(x1 + m, b.y + b.h + m), P(x0 - m, b.y + b.h + m)];

@@ -66,7 +66,7 @@ export function hasFormatting(raw) {
   return toks.some((t) => t.kind === 'code' || t.kind === 'stack' || t.kind === 'tab');
 }
 
-const BASE = Object.freeze({ color: null, b: false, i: false, u: false, o: false, k: false, h: null, w: null, obl: null, tr: null, font: null, pi: 0, pl: 0 });
+const BASE = Object.freeze({ color: null, b: false, i: false, u: false, o: false, k: false, h: null, w: null, obl: null, tr: null, font: null, pi: 0, pl: 0, pq: null, px: false, pt: null });
 function applyCode(st, src) {
   const k = src[1], v = src.slice(2, -1);
   const next = { ...st };
@@ -88,11 +88,21 @@ function applyCode(st, src) {
       next.h = !(Number.isFinite(n) && n > 0) ? null : !x ? { abs: n } : st.h?.abs ? { abs: st.h.abs * n } : { rel: (st.h?.rel ?? 1) * n };
       break;
     }
-    case 'p': {   // paragraph: \pi<first-line indent>,l<left indent>[,r…,t…,q…]; \pxi… is the same (drawing units, as AutoCAD lays them out)
+    case 'p': {   // paragraph: \pi<first-line indent>,l<left indent>,q<l|c|r|j|d alignment>,t<tab stop>,<tab stop>…
+      // \px…: from here on the text's indents and tab stops count in text heights, not drawing units (as \H1.5x is a height in text
+      // heights). Measured in AutoCAD 2027: \pxi-1.5,l3,t3 in a text 2.98 high sets its numbers 4.4 in and its words 8.9 in; the
+      // paragraphs after a \px one keep counting so (\pxi12.6; … \P\pi3.96; in a text 1.12 high: 4.4 in); \pi4.7 alone is 4.7 units.
+      if (v[0] === 'x') next.px = true;
+      let tabs = null;
       for (const part of v.replace(/^x/, '').split(',')) {
-        const m = /^([il])(-?[\d.]+)$/.exec(part);
+        const m = /^([il])(-?[\d.]+)$/.exec(part), q = /^q([lcrjd])$/.exec(part), t = /^t[a-z]?(-?[\d.]+)$/.exec(part);
         if (m) next[m[1] === 'i' ? 'pi' : 'pl'] = parseFloat(m[2]) || 0;
+        if (q) next.pq = q[1] === 'c' ? 'center' : q[1] === 'r' ? 'right' : 'left';   // \pxqc: the lines centred in the text's width, whatever its attachment point; justified and distributed are set left
+        if (t) { tabs = [parseFloat(t[1])]; next.pt = tabs; }   // the paragraph's own tab stops, from the text's left edge; the numbers after it are more of them
+        else if (tabs && /^-?[\d.]+$/.test(part)) tabs.push(parseFloat(part));
+        else tabs = null;
       }
+      if (next.pt && next.pt !== st.pt) next.pt = Object.freeze(next.pt.filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b));
       break;
     }
     case 'W': case 'w': { const n = parseFloat(v); next.w = Number.isFinite(n) && n > 0 ? n : null; break; }

@@ -32,7 +32,7 @@ import {
 } from './geom.js';
 import { resolveColor } from './doc.js';
 import { fillRichLine, fillPlainLine } from './mtext-draw.js';
-import { familyOf, setFontMeasure } from './font.js';
+import { familyOf, setFontMeasure, setInkMeasure } from './font.js';
 import { resolveLw } from './linetypes.js';
 import { walkSteps, frozenSet, frozenKey } from './walk.js';
 import { leaderGeometry } from './leader.js';
@@ -56,11 +56,22 @@ export const CURSOR_SIZES = { small: { arm: 20, box: 7, pick: 5 }, medium: { arm
 export const DRAWING_FONT = 'Helvetica, Arial, "Liberation Sans", sans-serif';
 /** Other typefaces (0.9 FX.92): the width of a string in one, measured on a canvas at 1000 px so the answer is 1/1000 em. */
 let measureCtx = null;
-setFontMeasure((family, str) => {
+setFontMeasure((family, str, bold = false) => {
   try {
     measureCtx ??= (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas')).getContext('2d');
-    measureCtx.font = '1000px ' + family;
+    measureCtx.font = (bold ? 'bold ' : '') + '1000px ' + family;
     return measureCtx.measureText(str).width;
+  } catch { return null; }
+});
+/** A string's ink (1/1000 em) in a face, or in the drawing's own (family null): how far it rises above the baseline (an accented capital is
+ *  taller than a capital: font.js inkRise) and the room before its first ink and after its last (font.js bearingsOf). */
+setInkMeasure((family, str, bold = false) => {
+  try {
+    measureCtx ??= (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas')).getContext('2d');
+    measureCtx.font = (bold ? 'bold ' : '') + '1000px ' + (family || DRAWING_FONT);
+    measureCtx.textAlign = 'left'; measureCtx.direction = 'ltr';
+    const m = measureCtx.measureText(str);
+    return Number.isFinite(m.actualBoundingBoxAscent) ? { top: m.actualBoundingBoxAscent, l: -m.actualBoundingBoxLeft, r: m.width - m.actualBoundingBoxRight } : null;
   } catch { return null; }
 });
 /** The History compare's mark colours (history-ui.js's legend uses the same ones, cadcraft.css). */
@@ -75,6 +86,9 @@ const farFrom = (o, f) => !!f && Number.isFinite(f.x) && Number.isFinite(f.y) &&
 /** Drawings with at least this many objects find what is under the pointer through a grid (nearEntities). */
 const GRID_FROM = 400;
 
+/** A solid fill (SOLID hatch, wide polyline, 2D solid) covers what is under it in its own colour, as AutoCAD draws it and as the plot
+ *  prints it: a hatch in 250,250,250 is that white on the dark background, not a grey (it was drawn 85 % opaque before the draw order). */
+export const SOLID_ALPHA = 1;
 const ORS_FILL_RUNS = 4000;   // ORS.4: how many in-order fill batches one cache keeps before it merges by look again
 const MOVE_SHOT_MS = 50;   // 0.11 PERF.17 / PERF.28: a full redraw slower than this → pans and wheel zooms move the last picture until they rest
 const MOVE_REST_MS = 160;
@@ -786,7 +800,7 @@ export class View {
     // drawing's order and is covered by what comes after. Lines and texts inside one run keep their batches (one Path2D per look), so a
     // drawing without fills stays one run. After ORS_RUNS_MAX runs the rest share the last one (the old look: fills under the lines).
     const runs = [];
-    let run = null, paths = null, fills = null, texts = null, masks = null;
+    let run = null, paths = null, fills = null, texts = null, masks = null, over = null;
     // Only an opaque item that really lies over something drawn before it in the run splits it: the run keeps a coarse grid (GN × GN over the
     // drawing's extents) of the cells its lines and texts touch; a fill or mask whose box touches none of them joins the run (nothing it
     // could cover is in it). So a drawing whose hatches sit apart from the linework drawn before them stays one run.
@@ -801,13 +815,19 @@ export class View {
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (mark) cells[j * GN + i] = 1; else if (cells[j * GN + i]) return true; }
       return false;
     };
-    const newRun = () => { run = { paths: new Map(), fills: new Map(), masks: [], texts: [], top: -1 }; ({ paths, fills, masks, texts } = run); runs.push(run); lastFill = null; cells.fill(0); pathNow.clear(); };
+    const newRun = () => { run = { paths: new Map(), fills: new Map(), masks: [], over: new Map(), texts: [], top: -1 }; ({ paths, fills, masks, over, texts } = run); runs.push(run); lastFill = null; cells.fill(0); pathNow.clear(); mboxes.length = 0; };
     const pathNow = new Map();   // look → this run's batch that still has room (PATH_SEGS)
+    // The boxes of this run's text masks. A line drawn after a mask and across its box lies over it, as AutoCAD draws it (a frame drawn
+    // round a masked label was hidden by the label's own mask): it goes to the run's `over` lines, stroked after the masks.
+    const mboxes = [];
     let pathSeq = 0;
+    const overMask = (b) => { for (const m of mboxes) if (b.x0 <= m.x1 && b.x1 >= m.x0 && b.y0 <= m.y1 && b.y1 >= m.y0) return true; return false; };
     const at = (cat, b = null) => {
       if ((cat === 0 || cat === 2) && cat < run.top && runs.length < ORS_RUNS_MAX && (!b || touch(b, false))) newRun();
       if (cat > run.top) run.top = cat;
       if ((cat === 1 || cat === 3) && b) touch(b, true);
+      if (cat === 2 && b) mboxes.push({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 });
+      return cat === 1 && !!b && mboxes.length > 0 && overMask(b);
     };
     const ext = emptyBounds();
     for (const e of map.values()) {
@@ -821,10 +841,10 @@ export class View {
     // one Path2D per colour × lineweight (mm; below 0 = default) × alpha, drawn 1 px wide unless lineweights are shown.
     // walk.js may pass a 4th argument { alpha (0–1: transparency), wipe (a fill in the background colour) } (P.5, P.6)
     const alphaOf = (o) => (o && Number.isFinite(o.alpha) ? Math.max(0, Math.min(1, o.alpha)) : 1);
-    const pathFor = (c, lw = -3, o = null, n = 1) => {   // n: the segments about to go in (PATH_SEGS)
-      const w = Number.isFinite(lw) && lw >= 0 ? lw : -3, a = alphaOf(o), k = c + '|' + w + '|' + a;
+    const pathFor = (c, lw = -3, o = null, n = 1, up = false) => {   // n: the segments about to go in (PATH_SEGS); up: over the run's text masks
+      const w = Number.isFinite(lw) && lw >= 0 ? lw : -3, a = alphaOf(o), k = c + '|' + w + '|' + a + (up ? '|^' : '');
       let p = pathNow.get(k);
-      if (!p || (p.n > 0 && p.n + n > PATH_SEGS)) { p = { path: new Path2D(), color: c, lw: w, alpha: a, n: 0 }; paths.set(pathNow.has(k) ? k + '#' + ++pathSeq : k, p); pathNow.set(k, p); }
+      if (!p || (p.n > 0 && p.n + n > PATH_SEGS)) { p = { path: new Path2D(), color: c, lw: w, alpha: a, n: 0 }; (up ? over : paths).set(pathNow.has(k) ? k + '#' + ++pathSeq : k, p); pathNow.set(k, p); }
       p.n += n;
       return p.path;
     };
@@ -858,8 +878,7 @@ export class View {
           if (q.k === 'L') { box.x0 = Math.min(box.x0, q.x1, q.x2); box.x1 = Math.max(box.x1, q.x1, q.x2); box.y0 = Math.min(box.y0, q.y1, q.y2); box.y1 = Math.max(box.y1, q.y1, q.y2); }
           else { box.x0 = Math.min(box.x0, q.cx - q.r); box.x1 = Math.max(box.x1, q.cx + q.r); box.y0 = Math.min(box.y0, q.cy - q.r); box.y1 = Math.max(box.y1, q.cy + q.r); }
         }
-        at(1, box);
-        const p = pathFor(color, lw, o, ps.length);
+        const p = pathFor(color, lw, o, ps.length, at(1, box));
         let lx = Infinity, ly = Infinity;   // (NaN would fail every comparison and skip the first moveTo)
         for (const q of ps) {
           if (q.k === 'L') {
@@ -915,9 +934,9 @@ export class View {
     };
     // 0.11 PERF.9: the walk as a generator (walkSteps): it pauses between objects and inside big block references; the same picture
     yield* walkSteps(this.doc, rest, sink, { frozen, lockFade: this.orsLockFade || 0, solids: map === this.doc.model && this.doc.solids?.length ? this.doc.solids : null });   // sg-2323: + the kept solids and meshes of model space   // ORS.28
-    const layers = runs.filter((r) => r.paths.size || r.fills.size || r.masks.length || r.texts.length).map((r) => ({ paths: [...r.paths.values()], fills: [...r.fills.values()], masks: r.masks, texts: r.texts }));
+    const layers = runs.filter((r) => r.paths.size || r.fills.size || r.masks.length || r.over.size || r.texts.length).map((r) => ({ paths: [...r.paths.values()], fills: [...r.fills.values()], masks: r.masks, over: [...r.over.values()], texts: r.texts }));
     const flat = (k) => layers.length === 1 ? layers[0][k] : layers.flatMap((r) => r[k]);   // the whole picture's batches, in order (tests, perf reports)
-    const cache = { version: v, origin, runs: layers, paths: flat('paths'), fills: flat('fills'), texts: flat('texts'), points, viewports, rays, pictures, pdfs, masks: flat('masks'), bounds, ms: performance.now() - t0 };
+    const cache = { version: v, origin, runs: layers, paths: flat('paths'), fills: flat('fills'), texts: flat('texts'), points, viewports, rays, pictures, pdfs, masks: flat('masks'), over: flat('over'), bounds, ms: performance.now() - t0 };
     if (fk) {   // the frozen-set store may have been replaced meanwhile (a sliced build): put it where cacheOf looks now
       let bk = this.frzCaches?.get(map);
       if (!bk || bk.version !== v) { bk = byKey && byKey.version === v ? byKey : { version: v, caches: new Map() }; this.frzCaches.set(map, bk); }
@@ -1134,23 +1153,23 @@ export class View {
     if (cache.pictures?.length) drawPictures(ctx, cache.pictures, T, { doc: this.doc, dpr: d, ox: this.x0, oy: this.y0, onReady: () => this.invalidate(true) });
     ctx.setTransform(d * T[0], d * T[1], d * T[2], d * T[3], d * (T[0] * o.x + T[2] * o.y + T[4] + this.x0), d * (T[1] * o.x + T[3] * o.y + T[5] + this.y0));
     const base = [d * T[0], d * T[1], d * T[2], d * T[3], d * (T[0] * o.x + T[2] * o.y + T[4] + this.x0), d * (T[1] * o.x + T[3] * o.y + T[5] + this.y0)];
-    const layers = cache.runs ? (cache.runs.length ? cache.runs : [{ paths: [], fills: [], masks: [], texts: [] }]) : [cache];
+    const layers = cache.runs ? (cache.runs.length ? cache.runs : [{ paths: [], fills: [], masks: [], over: [], texts: [] }]) : [cache];
     for (let i = 0; i < layers.length; i++) {
       if (i) ctx.setTransform(...base);
-      this.drawRun(ctx, layers[i], T, k, d, i === layers.length - 1 ? cache : null);
+      this.drawRun(ctx, layers[i], T, k, d, i === layers.length - 1 ? cache : null, base);
     }
   }
 
   /** One draw-order run (ORS.4): its fills, its lines, its text masks, its texts; the last run also draws the points and construction lines
    *  (screen-fixed marks, over everything as before). */
-  drawRun(ctx, cache, T, k, d, last) {
+  drawRun(ctx, cache, T, k, d, last, base) {
     const own = cache;
     ctx.lineWidth = 1 / k;
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (const f of cache.fills) {
       if (f.grad) { paintGradient(ctx, f.path, f.grad, f.alpha ?? 1); continue; }   // ORS.7
       ctx.fillStyle = f.wipe ? this.colors.bg : this.ink(f.color);
-      ctx.globalAlpha = (f.wipe ? 1 : f.solid ? 0.85 : 0.18) * (f.alpha ?? 1);
+      ctx.globalAlpha = (f.wipe || f.solid ? SOLID_ALPHA : 0.18) * (f.alpha ?? 1);
       ctx.fill(f.path, 'nonzero');
     }
     ctx.globalAlpha = 1;
@@ -1166,6 +1185,17 @@ export class View {
       for (const m of cache.masks) {
         ctx.fillStyle = m.wipe ? this.colors.bg : this.ink(m.color);
         ctx.beginPath(); ctx.moveTo(m.loop[0], m.loop[1]); for (let i = 2; i + 1 < m.loop.length; i += 2) ctx.lineTo(m.loop[i], m.loop[i + 1]); ctx.closePath(); ctx.fill();
+      }
+      if (cache.over?.length) {   // the lines drawn after a mask and across it: over it
+        ctx.setTransform(...base);
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        for (const p of cache.over) {
+          ctx.globalAlpha = p.alpha ?? 1;
+          ctx.strokeStyle = this.ink(p.color);
+          ctx.lineWidth = this.lwDisplay ? lwPixels(p.lw, this.paperPxPerMm()) / k : 1 / k;
+          ctx.stroke(p.path);
+        }
+        ctx.globalAlpha = 1;
       }
     }
     if (!last) { this.drawTexts(ctx, cache.texts, T); return; }

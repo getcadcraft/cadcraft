@@ -13,7 +13,7 @@ import { dimGeometry } from './dims.js';
 import { wireBoxPrims } from './acis-plan.js';   // sg-2323: the plan wireframe of solids / meshes kept on a block (their boxes count for bounds and picking)
 import { bpParts } from './blockparams.js';   // 0.10 SU.1804: the objects one reference shows
 import { leaderGeometry, leaderStyle, leaderExtrasTx, leaderStretchMore } from './leader.js';   // ORS.15: + extra leader lines, block content
-import { advance, advanceIn, capOf } from './font.js';
+import { advance, advanceIn, avgCharOf, bearingsOf, capOf, inkRise } from './font.js';
 import { richOf, heightFactor } from './mtext.js';
 import { lineDirs, bidiRuns } from './bidi-text.js';   // ORS.17: right-to-left text
 import { viewportOutline } from './vpclip.js';   // ORS.16: a clipped viewport's outline (that file imports nothing)
@@ -303,25 +303,112 @@ export function textLayout(e0) {
   // 0.9.1 (Imtaar): a line is as tall as its tallest run (\H), as in AutoCAD, so a line of bigger text no longer runs into the
   // line above it. Text without height codes has every factor 1 and lays out exactly as before.
   const hf = lines.map((_, k) => (runs && runs[k].length ? Math.max(...runs[k].map((r) => r.hf || 1)) : 1));
-  const first = e.h * hf[0];
+  // A multi-line text's lines as AutoCAD sets them (measured in AutoCAD 2027): each line has a cell as tall as its tallest glyph — an
+  // accented capital is about 1.23 capitals — with the capitals' band in the middle of it, and between two cells a gap of a third of
+  // the upper line's height plus a third of the text's own. Lines of plain capitals at one height are 5/3 apart, as before.
+  const multi = lines.length > 1 || e.ww > 0 || !!rich;
+  const cell = lines.map((line, k) => lineCell(line, runs ? runs[k] : null, e, hf[k], multi));
+  const first = e.h * cell[0].a;
   let h = first;
-  const drops = hf.map((f, k) => (k ? (h += e.h * f * ls) - first : 0));   // each baseline below the first one
-  const x = e.ha === 'center' ? -w / 2 : e.ha === 'right' ? -w : 0;
+  const drops = hf.map((f, k) => {   // each baseline below the first one
+    if (!k) return 0;
+    const more = cell[k - 1].d + (hf[k - 1] + 1 - 2 * f) / 3 + (cell[k].a - f);   // 0 for plain lines at the text's own height
+    h += e.h * f * ls + (more ? e.h * more * (e.ls || 1) : 0);
+    return h - first;
+  });
+  const foot = e.h * cell[cell.length - 1].d;   // the last cell ends below its baseline when its tallest glyph is taller than a capital
+  h += foot;
+  let x = e.ha === 'center' ? -w / 2 : e.ha === 'right' ? -w : 0, bw = w;
   const top = e.va === 'top' ? 0 : e.va === 'middle' ? h / 2 : e.va === 'bottom' ? h : first;
-  lay = { lines, widths, box: { x, y: top - h, w, h }, baselines: drops.map((d) => top - first - d), ...(runs ? { runs } : {}), ...(rtl ? { rtl } : {}) };
+  // A paragraph with its own alignment (\pxqc, \pxqr, \pxql): its lines are set in the text's frame — the wrap width, or the widest
+  // line — whatever the attachment point says. `dx` is how far each line moves from where the attachment alone would put it.
+  // AutoCAD sets a line of a formatted text by its ink: the room the face leaves before the first letter and after the last one is
+  // not part of the line ("1" centred sits where its stroke is centred; a left line's first stroke is at the edge). `ends`: that room.
+  const pq = rich ? paraAligns(lines, e, rich) : null;
+  const ends = runs ? runs.map((rs, k) => (rtl && rtl[k] ? null : lineEnds(rs, e))) : null;
+  let dx = null;
+  if (pq || (ends && ends.some((b) => b && (b[0] || b[1])))) {
+    const F = e.ww > 0 ? e.ww : w, f0 = e.ha === 'center' ? -F / 2 : e.ha === 'right' ? -F : 0;
+    const own = (W) => (e.ha === 'center' ? -W / 2 : e.ha === 'right' ? -W : 0);
+    dx = widths.map((W, k) => {
+      if (!lines[k]) return 0;
+      const a = (pq && pq[k]) || (e.ha === 'center' || e.ha === 'right' ? e.ha : 'left'), b = (ends && ends[k]) || [0, 0];
+      return (pq && pq[k] ? f0 + (a === 'center' ? (F - W) / 2 : a === 'right' ? F - W : 0) - own(W) : 0) + (a === 'center' ? (b[1] - b[0]) / 2 : a === 'right' ? b[1] : -b[0]);
+    });
+    const l = widths.map((W, k) => own(W) + dx[k]);
+    x = Math.min(...l); bw = Math.max(Math.max(...l.map((v, k) => v + widths[k])) - x, e.h * 0.4);
+  }
+  lay = { lines, widths, box: { x, y: top - h, w: bw, h }, baselines: drops.map((d) => top - first - d), ...(runs ? { runs } : {}), ...(rtl ? { rtl } : {}), ...(dx ? { dx } : {}) };
   if (e0 && typeof e0 === 'object') layouts.set(e0, lay);
   return lay;
 }
 
-/** A tab moves the next run to the next stop at a multiple of 4 × the text's own height, AutoCAD's default stops (a table typed with
- *  tabs: its columns line up; a tab was one blank before). Custom stops (\pxt…) are not read yet. */
-const tabStop = (x, h) => { const step = 4 * h; return step > 0 ? (Math.floor(x / step + 1e-9) + 1) * step : x; };
-/** Where a line that starts at plain index i begins: its paragraph's left indent, plus the first-line indent on a paragraph's first line (\pi, \pl; drawing units). */
-function indentAt(s, own, rich, i) {
+/** The room before a line's first ink and after its last, in drawing units: [before, after] (font.js bearingsOf; a blank end has none). */
+function lineEnds(rs, e) {
+  const of = (r, last) => {
+    if (!r || r.tab || r.stack || !r.text) return 0;
+    const cs = [...r.text], ch = cs[last ? cs.length - 1 : 0];
+    if (!/\S/.test(ch)) return 0;
+    const b = bearingsOf(r.st?.font || e.font, ch, !!r.st?.b);
+    return (last ? b.r : b.l) / 1000 * e.h * (e.wf || 1) * r.hf * (r.st?.w || 1) * fontEm(r.st?.font || e.font) + (last ? r.sp || 0 : 0);   // tracking: nothing after the last letter
+  };
+  return [of(rs[0], false), of(rs[rs.length - 1], true)];
+}
+
+/**
+ * A line's cell in a multi-line text, in text heights: `a` from its top down to the baseline, `d` from the baseline down to its end.
+ * A run whose tallest glyph is r capitals tall (font.js inkRise) at height factor f takes f·(1 + r)/2 above the baseline and f·(r − 1)/2
+ * below; a line takes the most of its runs. A run of blanks taller than the line's letters counts 0.74 f above and 0.25 f below
+ * (a trailing blank left at another height: its line and the next one move apart in AutoCAD by about that much).
+ */
+function lineCell(line, rs, e, f, multi) {
+  if (!multi) return { a: f, d: 0 };
+  if (!rs) { const r = inkRise(e.font, line); return { a: (1 + r) / 2, d: (r - 1) / 2 }; }
+  let a = 0, d = 0, tall = 0;
+  for (const r of rs) {
+    if (r.tab || !/\S/.test(r.text)) continue;
+    const k = r.hf || 1, rise = r.stack ? 1 : inkRise(r.st?.font || e.font, r.text);
+    a = Math.max(a, k * (1 + rise) / 2); d = Math.max(d, k * (rise - 1) / 2); tall = Math.max(tall, k);
+  }
+  if (!tall) return { a: f, d: 0 };   // a line of blanks: its own height
+  for (const r of rs) {
+    const k = r.hf || 1;
+    if ((r.tab || !/\S/.test(r.text)) && k > tall) { a = Math.max(a, 0.74 * k); d = Math.max(d, 0.25 * k); }
+  }
+  return { a, d };
+}
+
+/** A paragraph's indents and tab stops are in drawing units, or in text heights once a \px code said so (mtext.js). → the factor. */
+const paraUnit = (st, h) => (st?.px ? h : 1);
+/** A tab moves the next run to the paragraph's next own stop (\pt3,6: st.pt), and past the last of them to the next stop at a multiple of
+ *  4 × the text's own height, AutoCAD's default stops (a table typed with tabs: its columns line up; a tab was one blank before). */
+const tabStop = (x, h, st = null) => {
+  if (st?.pt) { const k = paraUnit(st, h); for (const t of st.pt) if (t * k > x + 1e-9) return t * k; }
+  const step = 4 * h;
+  return step > 0 ? (Math.floor(x / step + 1e-9) + 1) * step : x;
+};
+/** Where a line that starts at plain index i begins: its paragraph's left indent, plus the first-line indent on a paragraph's first line (\pi, \pl). */
+function indentAt(s, own, rich, i, h) {
   const p0 = i > 0 ? s.lastIndexOf('\n', i - 1) + 1 : 0, st = rich.segs[own[p0]]?.st;
   if (!st || (!st.pi && !st.pl)) return 0;
-  return Math.max(0, (st.pl || 0) + (i === p0 || /^\s*$/.test(s.slice(p0, i)) ? st.pi || 0 : 0));
+  return Math.max(0, (st.pl || 0) + (i === p0 || /^\s*$/.test(s.slice(p0, i)) ? st.pi || 0 : 0)) * paraUnit(st, h);
 }
+/** Each line's paragraph alignment ('left' | 'center' | 'right' | null = by the attachment point), or null when no paragraph of the text sets one (\pxq…). */
+function paraAligns(lines, e, rich) {
+  if (!rich.segs.some((g) => g.st?.pq)) return null;
+  const own = [];
+  rich.segs.forEach((g, gi) => { for (let k = 0; k < g.text.length; k++) own.push(gi); });
+  const s = String(e.s);
+  let pos = 0;
+  return lines.map((line) => {
+    const i0 = line ? Math.max(pos, s.indexOf(line, pos)) : pos;
+    if (line) pos = i0 + line.length;
+    const p0 = i0 > 0 ? s.lastIndexOf('\n', i0 - 1) + 1 : 0;
+    return rich.segs[own[p0]]?.st?.pq || null;
+  });
+}
+/** Where line i of a laid-out text starts, in the text's own frame: by its alignment, moved by its paragraph's own (lay.dx). */
+export const lineLeft = (lay, i, e, W = lay.widths[i] ?? 0) => (e.ha === 'center' ? -W / 2 : e.ha === 'right' ? -W : 0) + (lay.dx ? lay.dx[i] || 0 : 0);
 /** A stacked fraction is set at this fraction of the text height, as the other programs set it by default. */
 export const STACK_SCALE = 0.7;
 /**
@@ -338,7 +425,7 @@ function richRuns(lines, e, rich) {
     const i0 = line ? Math.max(pos, s.indexOf(line, pos)) : pos;
     if (line) pos = i0 + line.length;
     const rs = [];
-    let x = indentAt(s, own, rich, i0);   // a paragraph's indent (\pi first line, \pl the others)
+    let x = indentAt(s, own, rich, i0, e.h);   // a paragraph's indent (\pi first line, \pl the others)
     for (let k = 0; k < line.length;) {
       const gi = own[i0 + k], g = rich.segs[gi];
       let n = 1;
@@ -346,14 +433,14 @@ function richRuns(lines, e, rich) {
       const text = line.slice(k, k + n);
       const hf = heightFactor(g?.st, e.h), wfac = g?.st?.w || 1;
       let r;
-      if (g?.tab) r = { text, st: g.st, x, w: tabStop(x, e.h) - x, hf, tab: true };   // to the next tab stop
+      if (g?.tab) r = { text, st: g.st, x, w: tabStop(x, e.h, g.st) - x, hf, tab: true };   // to the next tab stop
       else if (g?.stack && n === g.text.length) {
         const sw = STACK_SCALE * hf * Math.max(advance(g.stack.num), advance(g.stack.den)) / 1000 * em;
         r = { text, st: g.st, x, w: sw, hf, stack: { num: g.stack.num, den: g.stack.den, sep: g.stack.sep } };
       } else {
-        const adv = advanceIn(g?.st?.font || e.font, text) / 1000 * em * hf * wfac * fontEm(g?.st?.font || e.font) / FONT_EM, tr = g?.st?.tr;
-        r = { text, st: g?.st, x, w: adv, hf };
-        if (tr && tr > 0 && tr !== 1 && n > 1) r.trk = tr;   // \T tracking: AutoCAD keeps the run's length and sets the letters apart, narrower (mtext-draw.js)
+        const unit = em * hf * wfac * fontEm(g?.st?.font || e.font) / FONT_EM / 1000, sp = trackOf(g?.st, e.font);
+        r = { text, st: g?.st, x, w: (advanceIn(g?.st?.font || e.font, text, !!g?.st?.b) + sp * [...text].length) * unit, hf };
+        if (sp) r.sp = sp * unit;   // \T tracking: this much more after every letter (mtext-draw.js, plot.js)
       }
       rs.push(r); x += r.w; k += n;
     }
@@ -361,19 +448,26 @@ function richRuns(lines, e, rich) {
   });
 }
 
+/**
+ * MTEXT tracking (\T1.3): how much further on every letter of the run is set, in 1/1000 em; 0 without the code. AutoCAD keeps the letters
+ * as they are and adds (T − 1) average letter widths of the face after each (measured in AutoCAD 2027 on Arial Bold at \T1.3 and \T1.4:
+ * 0.144 and 0.19 em a letter, the face's average width being 0.48 em), so the line grows; under 1 the letters close up.
+ */
+const trackOf = (st, font) => (st?.tr > 0 && st.tr !== 1 ? (st.tr - 1) * avgCharOf(st.font || font, !!st.b) : 0);
+
 /** A measurer (str, off) → width for a formatted text: `str` sits at `off` in the plain text, each character in its own run's height, width and font. */
 function richMeasure(e, rich) {
   const own = [];
   rich.segs.forEach((g, gi) => { for (let k = 0; k < g.text.length; k++) own.push(gi); });
   const em = e.h * FONT_EM * (e.wf || 1), s = String(e.s);
   return (str, off) => {
-    let w = indentAt(s, own, rich, off);
+    let w = indentAt(s, own, rich, off, e.h);
     for (let k = 0; k < str.length;) {
       const gi = own[off + k], g = rich.segs[gi];
       let n = 1;
       while (k + n < str.length && own[off + k + n] === gi) n++;
-      if (g?.tab) w = tabStop(w, e.h);
-      else w += advanceIn(g?.st?.font || e.font, str.slice(k, k + n)) / 1000 * em * heightFactor(g?.st, e.h) * (g?.st?.w || 1) * fontEm(g?.st?.font || e.font) / FONT_EM;
+      if (g?.tab) w = tabStop(w, e.h, g.st);
+      else { const part = str.slice(k, k + n); w += (advanceIn(g?.st?.font || e.font, part, !!g?.st?.b) + trackOf(g?.st, e.font) * [...part].length) / 1000 * em * heightFactor(g?.st, e.h) * (g?.st?.w || 1) * fontEm(g?.st?.font || e.font) / FONT_EM; }
       k += n;
     }
     return w;
@@ -381,11 +475,13 @@ function richMeasure(e, rich) {
 }
 
 /** Break one line into lines no wider than the text's wrap width (a word longer than that keeps its own line). */
-/** Our letter widths are within a few per cent of the program that wrote the file: a text it sized to its words (AutoCAD fits the width
- *  to them) must not break on that difference, so a line may run this much past the width before it wraps. */
-const WRAP_SLACK = 1.03;
+/** Our line lengths are a little off those of the program that wrote the file (it counts a line from its first ink to its last, and
+ *  rounds its own way): a text it sized to its words (AutoCAD fits the width to them) must not break on that difference, so a line may
+ *  run a little past the width before it wraps: half a per cent and 0.3 of the text's height, never more than 3 %. More than that made
+ *  long paragraphs keep a word AutoCAD takes to the next line (a sheet's notes: 25 lines for AutoCAD's 27). */
+const WRAP_SLACK = 1.03, WRAP_SLACK_PART = 0.005, WRAP_SLACK_H = 0.3;
 function wrapLine(line, e, wOf = (str) => textWidth(str, e), off = 0) {
-  const ww = e.ww * WRAP_SLACK;
+  const ww = e.ww + Math.min(e.ww * (WRAP_SLACK - 1), e.ww * WRAP_SLACK_PART + e.h * WRAP_SLACK_H);
   if (wOf(line, off) <= ww) return [line];
   const out = [];
   let cur = '', curOff = off, pos = off;   // where `cur` and the next word start in the whole text (a formatted text measures by place)

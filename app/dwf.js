@@ -24,7 +24,7 @@
  * never more than the picture's own pixels); if it still does not fit, the file is kept at that quality and the report says so.
  */
 import { flatList, plotFont, toPngBlob } from './plot.js';
-import { textLayout, FONT_EM, STACK_SCALE, nonzeroLoops } from './geom.js';
+import { textLayout, lineLeft, FONT_EM, STACK_SCALE, nonzeroLoops } from './geom.js';
 import { subsetTtf, missingGlyphs } from './pdf-font.js';
 import { loadStyleFont, wantOf } from './pdf-textfont.js';
 import { SUBST, advance as helvAdvance } from './font.js';
@@ -363,7 +363,7 @@ function textOut(w, t, face, geometry, report) {
     return;
   }
   lay.lines.forEach((_, i) => {
-    const W = lay.widths[i], x0 = e.ha === 'center' ? -W / 2 : e.ha === 'right' ? -W : 0, ly = lay.baselines[i];
+    const x0 = lineLeft(lay, i, e), ly = lay.baselines[i];
     for (const r of lay.runs[i]) {
       const st = r.st || {}, size = fs * r.hf * (r.stack ? STACK_SCALE : 1), lx = x0 + r.x, thick = Math.max(0.05, e.h * 0.06);
       const color = runColor(st, t.color, t.ink7 || '#000000');

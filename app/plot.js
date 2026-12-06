@@ -29,7 +29,7 @@ import { findPicture, pdfImage, drawPictures, readyBitmaps, decodeRaster, pngFro
 import { findPdf, pdfRefs, pdfFrame } from './pdfmodel.js';
 import { peekVector, preparePdfs } from './pdfhost.js';
 import { emitPdf } from './pdf-emit.js';
-import { textLayout, textCorners, viewportCorners, viewportMatrix, mMul, mApply, FONT_EM, fontEm, emptyBounds, growPt, validBounds, primBounds, clipInfinite } from './geom.js';
+import { textLayout, lineLeft, textCorners, viewportCorners, viewportMatrix, mMul, mApply, FONT_EM, fontEm, emptyBounds, growPt, validBounds, primBounds, clipInfinite } from './geom.js';
 import { UNIT_MM, makePaper, sOf, nOf, scaleLabel } from './sheets.js';
 import { fillRichLine, fillPlainLine, runColor } from './mtext-draw.js';
 import { plainVisual, runVisual, hasGlyph, hasRtl } from './bidi-text.js';   // ORS.17: right-to-left text
@@ -672,8 +672,8 @@ Ops.prototype.richText = function richText(e, color, lay) {
   const at = (lx, ly) => ({ x: e.x + lx * c - ly * s, y: e.y + lx * s + ly * c });   // a point in the text's own frame (mm)
   let missing = 0;
   lay.lines.forEach((_, i) => {
-    const W = lay.widths[i], x0 = e.ha === 'center' ? -W / 2 : e.ha === 'right' ? -W : 0, ly = lay.baselines[i];
-    const put = (str, size, lx, ly2, st, col, want = 0) => {   // want: the width the screen gives this piece
+    const W = lay.widths[i], x0 = lineLeft(lay, i, e), ly = lay.baselines[i];
+    const put = (str, size, lx, ly2, st, col, want = 0, sp = 0) => {   // want: the width the screen gives this piece's letters; sp: more after each letter (\T tracking)
       if (!str) return;
       const enc = this.enc(str);
       missing += enc.missing;
@@ -682,7 +682,7 @@ Ops.prototype.richText = function richText(e, color, lay) {
       const p = at(lx, ly2), k = size * (Math.tan(e.obl || 0) + (st?.i ? 0.2126 : 0)) * wf;
       this.fillColor(col);
       if (st?.b) { this.strokeColor(col); this.raw(num(size * 0.03) + ' w'); }
-      this.raw('BT /' + this.fkey() + ' 1 Tf ' + (st?.b ? '2 Tr ' : '0 Tr ') + [size * wx * c, size * wx * s, k * c - size * s, k * s + size * c, p.x, p.y].map(num).join(' ') + ' Tm '+ (this.use ? (enc.ops || '<' + enc.hex + '> Tj') : '(' + enc.str + ') Tj') + ' ET');   // i18n-ignore: PDF operators
+      this.raw('BT /' + this.fkey() + ' 1 Tf ' + (st?.b ? '2 Tr ' : '0 Tr ') + (sp ? num(sp / (size * wx)) + ' Tc ' : '') + [size * wx * c, size * wx * s, k * c - size * s, k * s + size * c, p.x, p.y].map(num).join(' ') + ' Tm '+ (this.use ? (enc.ops || '<' + enc.hex + '> Tj') : '(' + enc.str + ') Tj') + (sp ? ' 0 Tc' : '') + ' ET');   // i18n-ignore: PDF operators
     };
     const rule = (lx, ly2, w, col, thick) => {
       const a = at(lx, ly2), b = at(lx + w, ly2);
@@ -696,7 +696,7 @@ Ops.prototype.richText = function richText(e, color, lay) {
     if (rtlLine) {
       let x = 0;
       for (let k = 0; k < lay.runs[i].length; k++) { const r = lay.runs[i][k]; xs.push(x); x += r.stack ? r.w : this.enc(vis[k]).width / 1000 * base * r.hf * wf; }
-      const shift = e.ha === 'center' ? -x / 2 : e.ha === 'right' ? -x : 0;
+      const shift = lineLeft(lay, i, e, x);
       for (let k = 0; k < xs.length; k++) xs[k] += shift;
     }
     for (let k = 0; k < lay.runs[i].length; k++) {
@@ -708,7 +708,7 @@ Ops.prototype.richText = function richText(e, color, lay) {
         put(r.stack.den, size, lx + (r.w - cw(r.stack.den)) / 2, bar - 0.12 * e.h * r.hf - 0.718 * size, st, col);
         if (r.stack.sep !== '^') rule(lx, bar, r.w, col, thick);
       } else {
-        put(vis ? vis[k] : r.text, size, lx, ly, st, col, rtlLine ? 0 : r.w / (st.w || 1));
+        put(vis ? vis[k] : r.text, size, lx, ly, st, col, rtlLine ? 0 : (r.w - (r.sp || 0) * [...r.text].length) / (st.w || 1), rtlLine ? 0 : r.sp || 0);
         if (st.u) rule(lx, ly - 0.14 * e.h * r.hf, r.w, col, thick);
         if (st.o) rule(lx, ly + 1.16 * e.h * r.hf, r.w, col, thick);
         if (st.k) rule(lx, ly + 0.36 * e.h * r.hf, r.w, col, thick);
