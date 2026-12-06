@@ -36,7 +36,7 @@ import { familyOf, setFontMeasure } from './font.js';
 import { resolveLw } from './linetypes.js';
 import { walkSteps, frozenSet, frozenKey } from './walk.js';
 import { leaderGeometry } from './leader.js';
-import { lwPixels } from './lwdisplay.js';
+import { lwPixels, MAX_PX } from './lwdisplay.js';
 import { paneRects, paneAt, paneCount, clampSplit } from './panes.js';
 import { drawPictures } from './pictures.js';
 import { wireOf, planBoxOf, loadReader, readerReady, onReader } from './acis-plan.js';   // sg-2323: plan wireframe of kept solids / meshes
@@ -47,6 +47,7 @@ import { BoxGrid } from './pointer-perf.js';
 import { fillDist } from './fillmode.js';   // ORS2.6
 import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: the picture built in slices (prepareCache)
 import { affineMul as mul } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { RunList, BlockForms, RefPainter, lodLevel } from './blockforms.js';   // the picture's batches; blocks built once and drawn by reference
 
 const SNAP_PRIORITY = { end: 0, int: 0, mid: 1, cen: 1, quad: 2, node: 0, ins: 1, perp: 2, tan: 2, near: 9 };
 /** Cursor sizes (Settings → Cursor): crosshair arm, pick box side and pick tolerance, in screen px. `full` (0.8 D8.14,
@@ -71,20 +72,25 @@ export const COMPARE_COLORS = { added: '#1a9850', removed: '#d73027', changed: '
  *  site plan with 4,427 solids: 3.7 s); 1.6e5 (0.01 px) made that happen on every zoom past street level there. */
 export const FAR_PX = 4e6;
 const farFrom = (o, f) => !!f && Number.isFinite(f.x) && Number.isFinite(f.y) && Number.isFinite(f.k) && Math.hypot(f.x - o.x, f.y - o.y) * f.k > FAR_PX;
+/** The same for the blocks a picture draws by reference (blockforms.js): a form's points are kept from the form's own centre, so at a zoom
+ *  where its widest one (`farR`, drawing units) is wider than FAR_PX the picture is built without forms (`flatFor` = that width), around
+ *  the view as above; with forms again once the zoom is back under half of that and nothing has asked for the other for a while. */
+const FLAT_HOLD_MS = 500;
+function wrongKind(c, f) {
+  if (!f || !Number.isFinite(f.k)) return false;
+  if (!c.flatFor) return c.farR * f.k > FAR_PX;
+  const now = performance.now();
+  if (c.flatFor * f.k >= FAR_PX / 2) { c.flatAt = now; return false; }
+  return now - (c.flatAt || 0) > FLAT_HOLD_MS;
+}
 
 /** Drawings with at least this many objects find what is under the pointer through a grid (nearEntities). */
 const GRID_FROM = 400;
 
-const ORS_FILL_RUNS = 4000;   // ORS.4: how many in-order fill batches one cache keeps before it merges by look again
 const MOVE_SHOT_MS = 50;   // 0.11 PERF.17 / PERF.28: a full redraw slower than this → pans and wheel zooms move the last picture until they rest
 const MOVE_REST_MS = 160;
 const BACKDROP_IDLE_MS = 220;
 const SHOT_REFRESH_MS = 150;   // a moved picture scaled past 1.6× either way is drawn in full again mid-gesture when a full redraw costs less than this   // the view this long at rest → the pictures under the moved one are made (buildBackdrop), one per pause   // …and this long after the last move the drawing is drawn in full again
-/** Segments one line batch (Path2D) holds before the next batch of the same look starts. A GPU canvas in Chromium (Edge's WebView2,
- *  Chrome) that strokes one path of a few hundred thousand segments stops drawing what comes after it in that frame: a sheet's own lines,
- *  titles and tables vanished behind its viewport (a site plan with 4,427 solids drawn as wireframes, all in one colour). Small batches are also faster to stroke: that sheet redraws
- *  in about 28 ms with 2,500, 77 ms with 20,000 (Chrome, Windows). */
-const PATH_SEGS = 2500;
 const ORS_RUNS_MAX = 256;   // ORS.4: how many draw-order runs one cache keeps (each is fills, lines, masks, texts); past it the rest share the last run (measured cad-11: 2,000 runs made a zoomed-in redraw of 100,000 objects 2 to 4 times slower)
 export class View {
   constructor(base, over, doc) {
@@ -704,7 +710,9 @@ export class View {
     if (all) {
       n = 1 + this.doc.layouts.length;
       this.caches = new WeakMap(); this.frzCaches = new WeakMap(); this.paneShots = new WeakMap();
+      this.forms?.drop();
     } else {
+      this.forms?.drop(this.doc);
       this.caches.delete(this.doc.space);
       this.frzCaches?.delete(this.doc.space);
       if (this.doc.layout) { this.caches.delete(this.doc.model); this.frzCaches?.delete(this.doc.model); n = 2; }
@@ -748,10 +756,10 @@ export class View {
       byKey = this.frzCaches.get(map);
       if (!byKey || byKey.version !== v) { byKey = { version: v, caches: new Map() }; this.frzCaches.set(map, byKey); }
       const h = byKey.caches.get(fk);
-      if (h && !farFrom(h.origin, focus)) return h;
+      if (h && !farFrom(h.origin, focus) && !wrongKind(h, focus)) return h;
     }
     const hit = fk ? null : this.caches.get(map);
-    if (hit && hit.version === v && !farFrom(hit.origin, focus)) return hit;
+    if (hit && hit.version === v && !farFrom(hit.origin, focus) && !wrongKind(hit, focus)) return hit;
     // 0.11 PERF.9: a sliced build of this very picture is under way (prepareCache): finish it now rather than build it twice
     const pc = this.pendingCache;
     if (pc && pc.map === map && pc.v === v && pc.fk === fk && !farFrom(pc.focus, focus)) { this.pendingCache = null; return runNow(pc.gen) || this.cacheOf(map, frozen, focus); }
@@ -770,45 +778,17 @@ export class View {
   async prepareCache(map = this.doc.space, { budget = 40 } = {}) {
     const v = this.cacheKey(map), focus = this.focus();
     const hit = this.caches.get(map);
-    if (hit && hit.version === v && !farFrom(hit.origin, focus)) return hit;
+    if (hit && hit.version === v && !farFrom(hit.origin, focus) && !wrongKind(hit, focus)) return hit;
     const pc = { map, v, fk: '', focus, gen: this.cacheSteps(map, null, focus, v, '', null) };
     this.pendingCache = pc;
     try { await runSliced(pc.gen, { budget }); } finally { if (this.pendingCache === pc) this.pendingCache = null; this.invalidate(true); }
     return this.caches.get(map);
   }
 
-  *cacheSteps(map, frozen, focus, v, fk, byKey) {
+  *cacheSteps(map, frozen, focus, v, fk, byKey, flatFor = 0) {
     const tick = ticker(32);
     const t0 = performance.now();
-    const points = [], viewports = [], bounds = new Map(), pictures = [], pdfs = [];
-    // ORS.4 (true draw order, cad-11): the picture is a list of runs, each drawn fills → lines → text masks → texts. An opaque item (a fill
-    // or a text's mask) that comes after lines or texts already in the run starts a new run, so it covers exactly what is before it in the
-    // drawing's order and is covered by what comes after. Lines and texts inside one run keep their batches (one Path2D per look), so a
-    // drawing without fills stays one run. After ORS_RUNS_MAX runs the rest share the last one (the old look: fills under the lines).
-    const runs = [];
-    let run = null, paths = null, fills = null, texts = null, masks = null;
-    // Only an opaque item that really lies over something drawn before it in the run splits it: the run keeps a coarse grid (GN × GN over the
-    // drawing's extents) of the cells its lines and texts touch; a fill or mask whose box touches none of them joins the run (nothing it
-    // could cover is in it). So a drawing whose hatches sit apart from the linework drawn before them stays one run.
-    const GN = 64, cells = new Uint8Array(GN * GN);
-    let gx0 = 0, gy0 = 0, gw = 1, gh = 1;   // set from the extents below, before the walk
-    const cl = (v, n) => (v < 0 ? 0 : v >= n ? n - 1 : v | 0);
-    const box = { x0: 0, y0: 0, x1: 0, y1: 0 };
-    const boxOfPts = (l, step = 2) => { box.x0 = box.y0 = Infinity; box.x1 = box.y1 = -Infinity; for (let i = 0; i + 1 < l.length; i += step) { const x = l[i], y = l[i + 1]; if (x < box.x0) box.x0 = x; if (x > box.x1) box.x1 = x; if (y < box.y0) box.y0 = y; if (y > box.y1) box.y1 = y; } return box; };
-    const touch = (b, mark) => {   // mark the cells of box b (mark) or say whether any is marked (test)
-      if (!(b.x1 >= b.x0) || !(b.y1 >= b.y0)) return false;
-      const i0 = cl(Math.floor((b.x0 - gx0) / gw), GN), i1 = cl(Math.floor((b.x1 - gx0) / gw), GN), j0 = cl(Math.floor((b.y0 - gy0) / gh), GN), j1 = cl(Math.floor((b.y1 - gy0) / gh), GN);
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (mark) cells[j * GN + i] = 1; else if (cells[j * GN + i]) return true; }
-      return false;
-    };
-    const newRun = () => { run = { paths: new Map(), fills: new Map(), masks: [], texts: [], top: -1 }; ({ paths, fills, masks, texts } = run); runs.push(run); lastFill = null; cells.fill(0); pathNow.clear(); };
-    const pathNow = new Map();   // look → this run's batch that still has room (PATH_SEGS)
-    let pathSeq = 0;
-    const at = (cat, b = null) => {
-      if ((cat === 0 || cat === 2) && cat < run.top && runs.length < ORS_RUNS_MAX && (!b || touch(b, false))) newRun();
-      if (cat > run.top) run.top = cat;
-      if ((cat === 1 || cat === 3) && b) touch(b, true);
-    };
+    const viewports = [], bounds = new Map(), pictures = [], pdfs = [];
     const ext = emptyBounds();
     for (const e of map.values()) {
       const b = e.type === 'insert' ? yield* entityBoundsSteps(e, this.doc.blocks) : entityBounds(e, this.doc.blocks);   // 0.11 PERF.9: a big reference pauses too
@@ -818,30 +798,6 @@ export class View {
     }
     let origin = validBounds(ext) ? { x: (ext.minX + ext.maxX) / 2, y: (ext.minY + ext.maxY) / 2 } : { x: 0, y: 0 };
     if (farFrom(origin, focus)) origin = { x: focus.x, y: focus.y };   // the extents' centre is too far from what is on screen: build around the view
-    // one Path2D per colour × lineweight (mm; below 0 = default) × alpha, drawn 1 px wide unless lineweights are shown.
-    // walk.js may pass a 4th argument { alpha (0–1: transparency), wipe (a fill in the background colour) } (P.5, P.6)
-    const alphaOf = (o) => (o && Number.isFinite(o.alpha) ? Math.max(0, Math.min(1, o.alpha)) : 1);
-    const pathFor = (c, lw = -3, o = null, n = 1) => {   // n: the segments about to go in (PATH_SEGS)
-      const w = Number.isFinite(lw) && lw >= 0 ? lw : -3, a = alphaOf(o), k = c + '|' + w + '|' + a;
-      let p = pathNow.get(k);
-      if (!p || (p.n > 0 && p.n + n > PATH_SEGS)) { p = { path: new Path2D(), color: c, lw: w, alpha: a, n: 0 }; paths.set(pathNow.has(k) ? k + '#' + ++pathSeq : k, p); pathNow.set(k, p); }
-      p.n += n;
-      return p.path;
-    };
-    let lastFill = null, fillRuns = 0;   // ORS.4
-    newRun();
-    const fillFor = (c, solid, o = null) => {
-      // nz: rings that add up (a wide polyline's bands, walk.js polyBands) — filled nonzero, so where they overlap nothing cancels
-      const a = alphaOf(o), wipe = !!o?.wipe, nz = !!o?.nz, k = c + (solid ? '' : '~') + '|' + a + (wipe ? '|w' : '') + (nz ? '|nz' : '');
-      // ORS.4 (draw order): fills come out in the objects' order — a new batch whenever the look changes (up to ORS_FILL_RUNS batches,
-      // then batches of one look merge as before) — so a fill brought to the front really covers the fill behind it
-      if (lastFill && lastFill.k === k) return lastFill.p;
-      let p = fillRuns < ORS_FILL_RUNS ? null : fills.get(k);
-      if (!p) { p = { path: new Path2D(), color: c, solid, alpha: a, wipe, nz }; fills.set(fillRuns < ORS_FILL_RUNS ? k + '#' + fillRuns++ : k, p); }
-      lastFill = { k, p };
-      return p;
-    };
-    const ring = (path, l) => { path.moveTo(l[0] - origin.x, l[1] - origin.y); for (let i = 2; i + 1 < l.length; i += 2) path.lineTo(l[i] - origin.x, l[i + 1] - origin.y); };
     // construction lines (DR.6) never go into the cached paths: drawCache clips each one to the screen every time
     const rays = [], rest = [];
     for (const e of map.values()) {
@@ -850,74 +806,27 @@ export class View {
       rays.push({ e, color: resolveColor(this.doc, e), lw: resolveLw(this.doc, e) });
     }
     yield;
-    if (validBounds(ext)) { gx0 = ext.minX; gy0 = ext.minY; gw = Math.max(ext.maxX - ext.minX, 1e-9) / GN; gh = Math.max(ext.maxY - ext.minY, 1e-9) / GN; }
+    // ORS.4 (true draw order, cad-11): the picture is a list of runs, each drawn fills → lines → text masks → texts (blockforms.js RunList:
+    // one Path2D per colour × lineweight × alpha, kept from `origin`; an opaque item that lies over lines or texts already in the run starts
+    // a new run; after ORS_RUNS_MAX runs the rest share the last one). walk.js may pass a 4th argument { alpha (0–1: transparency), wipe (a
+    // fill in the background colour) } (P.5, P.6).
+    const list = new RunList({ origin, ext, maxRuns: ORS_RUNS_MAX, lod: this.lod !== false });
+    // a block is built once and each reference of it is one record in the picture (blockforms.js); `flatFor`: not at this zoom (wrongKind)
+    const forms = this.blockForms !== false && !flatFor && typeof Path2D !== 'undefined' ? (this.forms ||= new BlockForms()).session(this.doc, frozen, { lod: this.lod !== false }) : null;
     const sink = {
-      stroke(color, ps, lw, o) {
-        box.x0 = box.y0 = Infinity; box.x1 = box.y1 = -Infinity;
-        for (const q of ps) {
-          if (q.k === 'L') { box.x0 = Math.min(box.x0, q.x1, q.x2); box.x1 = Math.max(box.x1, q.x1, q.x2); box.y0 = Math.min(box.y0, q.y1, q.y2); box.y1 = Math.max(box.y1, q.y1, q.y2); }
-          else { box.x0 = Math.min(box.x0, q.cx - q.r); box.x1 = Math.max(box.x1, q.cx + q.r); box.y0 = Math.min(box.y0, q.cy - q.r); box.y1 = Math.max(box.y1, q.cy + q.r); }
-        }
-        at(1, box);
-        const p = pathFor(color, lw, o, ps.length);
-        let lx = Infinity, ly = Infinity;   // (NaN would fail every comparison and skip the first moveTo)
-        for (const q of ps) {
-          if (q.k === 'L') {
-            if (Math.abs(q.x1 - lx) > 1e-12 || Math.abs(q.y1 - ly) > 1e-12) p.moveTo(q.x1 - origin.x, q.y1 - origin.y);
-            p.lineTo(q.x2 - origin.x, q.y2 - origin.y); lx = q.x2; ly = q.y2;
-          } else {
-            const sx = q.cx + q.r * Math.cos(q.rev ? q.a1 : q.a0), sy = q.cy + q.r * Math.sin(q.rev ? q.a1 : q.a0);
-            if (Math.abs(sx - lx) > 1e-9 || Math.abs(sy - ly) > 1e-9) p.moveTo(sx - origin.x, sy - origin.y);
-            if (q.rev) p.arc(q.cx - origin.x, q.cy - origin.y, q.r, q.a1, q.a0, true);
-            else p.arc(q.cx - origin.x, q.cy - origin.y, q.r, q.a0, q.a1, false);
-            const ea = q.rev ? q.a0 : q.a1;
-            lx = q.cx + q.r * Math.cos(ea); ly = q.cy + q.r * Math.sin(ea);
-          }
-        }
-      },
-      segs(color, sg, mm, lw, o) {   // sg-2323 (acis-plan.js): a kept solid's or mesh's plan lines, one path per colour × lineweight, no objects made
-        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-        const a = mm ? mm[0] : 1, b = mm ? mm[1] : 0, c = mm ? mm[2] : 0, d = mm ? mm[3] : 1, e = mm ? mm[4] : 0, f = mm ? mm[5] : 0;
-        const ox = origin.x, oy = origin.y;
-        let p = null;
-        for (let i = 0; i + 3 < sg.length; i += 4) {
-          if (i % (4 * PATH_SEGS) === 0) p = pathFor(color, lw, o, Math.min(PATH_SEGS, (sg.length - i) >> 2));
-          const ax = a * sg[i] + c * sg[i + 1] + e, ay = b * sg[i] + d * sg[i + 1] + f, bx = a * sg[i + 2] + c * sg[i + 3] + e, by = b * sg[i + 2] + d * sg[i + 3] + f;
-          if (ax < x0) x0 = ax; if (bx < x0) x0 = bx; if (ax > x1) x1 = ax; if (bx > x1) x1 = bx;
-          if (ay < y0) y0 = ay; if (by < y0) y0 = by; if (ay > y1) y1 = ay; if (by > y1) y1 = by;
-          p.moveTo(ax - ox, ay - oy); p.lineTo(bx - ox, by - oy);
-        }
-        box.x0 = x0; box.y0 = y0; box.x1 = x1; box.y1 = y1;
-        at(1, box);
-      },
-      fill(color, loops, solid, o) {
-        const fb = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-        for (const l of loops) { const b = boxOfPts(l); fb.x0 = Math.min(fb.x0, b.x0); fb.y0 = Math.min(fb.y0, b.y0); fb.x1 = Math.max(fb.x1, b.x1); fb.y1 = Math.max(fb.y1, b.y1); }
-        at(0, fb);
-        if (!solid) touch(fb, true);   // its outline is linework too
-        const f = fillFor(color, solid, o);
-        for (const l of (o?.nz ? loops : nonzeroLoops(loops))) ring(f.path, l);   // every fill non-zero (geom.js nonzeroLoops): objects that overlap add up; no closePath: a fill closes each ring itself, and Chromium's closePath cost ~20 µs a ring (1.5 s of a 6 s open)
-        if (!solid) { const p = pathFor(color, -3, o, loops.reduce((n, l) => n + (l.length >> 1), 0)); for (const l of loops) ring(p, l); }   // patterned: tone plus outline
-      },
-      gradient(g, o) {   // ORS.7 (hatch-gradient.js): a fill batch of its own, in the objects' order
-        const gb = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-        for (const l of g.loops) { const b = boxOfPts(l); gb.x0 = Math.min(gb.x0, b.x0); gb.y0 = Math.min(gb.y0, b.y0); gb.x1 = Math.max(gb.x1, b.x1); gb.y1 = Math.max(gb.y1, b.y1); }
-        at(0, gb);
-        const path = new Path2D(); for (const l of nonzeroLoops(g.loops)) ring(path, l);
-        fills.set('grad#' + fills.size, { path, grad: shiftFill(g, origin.x, origin.y), alpha: alphaOf(o) }); lastFill = null;
-      },
-      text(color, e, o) { const r = Math.max(1, String(e.s ?? '').length) * (e.h || 1) * 1.2 + (e.ww || 0); at(3, { x0: e.x - r, y0: e.y - r, x1: e.x + r, y1: e.y + r }); texts.push({ e, color, alpha: alphaOf(o) }); },
-      point(color, x, y) { points.push({ x, y, color }); },
+      ...list.sink(),
       viewport(e) { viewports.push(e); },
-      picture(p) { pictures.push(p); },
-      pdf(p) { pdfs.push(p); },   // 0.7 D7.24 (pdfunder.js): a PDF page under the linework, drawn by view.pdfPaint   // WL.14 (cad-files' pictures.js): drawn under the linework
-      mask(color, loop, o) { at(2, { ...boxOfPts(loop) }); masks.push({ color, loop, wipe: !!o?.wipe }); },   // WL.8: a text's background, over the lines and under the text
+      picture(p) { pictures.push(p); },   // WL.14 (cad-files' pictures.js): drawn under the linework
+      pdf(p) { pdfs.push(p); },   // 0.7 D7.24 (pdfunder.js): a PDF page under the linework, drawn by view.pdfPaint
     };
+    if (forms) sink.share = (info) => forms.take(info, list);
     // 0.11 PERF.9: the walk as a generator (walkSteps): it pauses between objects and inside big block references; the same picture
     yield* walkSteps(this.doc, rest, sink, { frozen, lockFade: this.orsLockFade || 0, solids: map === this.doc.model && this.doc.solids?.length ? this.doc.solids : null });   // sg-2323: + the kept solids and meshes of model space   // ORS.28
-    const layers = runs.filter((r) => r.paths.size || r.fills.size || r.masks.length || r.texts.length).map((r) => ({ paths: [...r.paths.values()], fills: [...r.fills.values()], masks: r.masks, texts: r.texts }));
+    if (forms && focus && Number.isFinite(focus.k) && list.farR * focus.k > FAR_PX) return yield* this.cacheSteps(map, frozen, focus, v, fk, byKey, list.farR);   // a form too wide for this zoom: without forms
+    const layers = list.finish();
     const flat = (k) => layers.length === 1 ? layers[0][k] : layers.flatMap((r) => r[k]);   // the whole picture's batches, in order (tests, perf reports)
-    const cache = { version: v, origin, runs: layers, paths: flat('paths'), fills: flat('fills'), texts: flat('texts'), points, viewports, rays, pictures, pdfs, masks: flat('masks'), bounds, ms: performance.now() - t0 };
+    const cache = { version: v, origin, runs: layers, paths: flat('paths'), fills: flat('fills'), texts: flat('texts'), points: list.points, viewports, rays, pictures, pdfs, masks: flat('masks'), bounds, ms: performance.now() - t0,
+      placed: list.placed, farR: list.farR, t0: list.t0, flatFor, flatAt: flatFor ? performance.now() : 0, segs: list.segs, forms: forms ? forms.stats : null };
     if (fk) {   // the frozen-set store may have been replaced meanwhile (a sliced build): put it where cacheOf looks now
       let bk = this.frzCaches?.get(map);
       if (!bk || bk.version !== v) { bk = byKey && byKey.version === v ? byKey : { version: v, caches: new Map() }; this.frzCaches.set(map, bk); }
@@ -1119,7 +1028,9 @@ export class View {
         ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); for (const q of c.slice(1)) ctx.lineTo(q.x, q.y); ctx.closePath();
         ctx.clip();
         this.underlay?.(ctx, mul(this.T, M), this);   // the point cloud through the viewport too (SG.1)
-        this.drawCache(ctx, model, mul(this.T, M));
+        const cb = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+        for (const q of c) { cb.x0 = Math.min(cb.x0, q.x); cb.y0 = Math.min(cb.y0, q.y); cb.x1 = Math.max(cb.x1, q.x); cb.y1 = Math.max(cb.y1, q.y); }
+        this.drawCache(ctx, model, mul(this.T, M), cb);
         ctx.restore();
       }
     }
@@ -1128,38 +1039,55 @@ export class View {
   }
 
   /** Stroke and fill a cache through T (world → CSS px). */
-  drawCache(ctx, cache, T) {
+  drawCache(ctx, cache, T, clip = null) {   // clip { x0, y0, x1, y1 } (CSS px in the pane): nothing outside it shows (a viewport's box)
     const d = this.dpr, o = cache.origin, k = Math.hypot(T[0], T[1]);
     if (cache.pdfs?.length && this.pdfPaint) this.pdfPaint(ctx, cache.pdfs, T, { dpr: d, ox: this.x0, oy: this.y0, zoom: k, onReady: () => this.invalidate(true) });
     if (cache.pictures?.length) drawPictures(ctx, cache.pictures, T, { doc: this.doc, dpr: d, ox: this.x0, oy: this.y0, onReady: () => this.invalidate(true) });
     ctx.setTransform(d * T[0], d * T[1], d * T[2], d * T[3], d * (T[0] * o.x + T[2] * o.y + T[4] + this.x0), d * (T[1] * o.x + T[3] * o.y + T[5] + this.y0));
     const base = [d * T[0], d * T[1], d * T[2], d * T[3], d * (T[0] * o.x + T[2] * o.y + T[4] + this.x0), d * (T[1] * o.x + T[3] * o.y + T[5] + this.y0)];
     const layers = cache.runs ? (cache.runs.length ? cache.runs : [{ paths: [], fills: [], masks: [], texts: [] }]) : [cache];
+    const refs = cache.placed ? this.refPainter(ctx, clip) : null;   // the blocks drawn by reference (blockforms.js)
+    const lod = this.lod !== false && cache.t0 ? lodLevel(cache.t0, d * k) : 0;   // objects under a pixel at this zoom: their marks, not their lines (blockforms.js)
     for (let i = 0; i < layers.length; i++) {
       if (i) ctx.setTransform(...base);
-      this.drawRun(ctx, layers[i], T, k, d, i === layers.length - 1 ? cache : null);
+      this.drawRun(ctx, layers[i], T, k, d, i === layers.length - 1 ? cache : null, base, refs, lod);
     }
+  }
+
+  /** What draws a picture's block references on ctx (blockforms.js): colours and lineweights as the view shows them, nothing outside the
+   *  pane (and `clip`, CSS px in the pane) drawn. */
+  refPainter(ctx, clip = null) {
+    const d = this.dpr, lwOn = this.lwDisplay, ppm = lwOn ? this.paperPxPerMm() : 0, m = (lwOn ? Math.max(MAX_PX, 2.2 * ppm) : 1) + 2;   // the widest stroke
+    const x0 = Math.max(0, clip ? clip.x0 : 0) - m, y0 = Math.max(0, clip ? clip.y0 : 0) - m, x1 = Math.min(this.w, clip ? clip.x1 : this.w) + m, y1 = Math.min(this.h, clip ? clip.y1 : this.h) + m;
+    return new RefPainter(ctx, { ink: (c) => this.ink(c), bg: this.colors.bg, lw: lwOn ? (w) => lwPixels(w, ppm) : () => 1, d, lod: this.lod !== false,
+      clip: { x0: d * (x0 + this.x0), y0: d * (y0 + this.y0), x1: d * (x1 + this.x0), y1: d * (y1 + this.y0) } });
   }
 
   /** One draw-order run (ORS.4): its fills, its lines, its text masks, its texts; the last run also draws the points and construction lines
    *  (screen-fixed marks, over everything as before). */
-  drawRun(ctx, cache, T, k, d, last) {
+  drawRun(ctx, cache, T, k, d, last, base = null, refs = null, lod = 0) {
     const own = cache;
     ctx.lineWidth = 1 / k;
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (const f of cache.fills) {
+      if (f.form) { refs.fills(f, base); ctx.setTransform(...base); continue; }   // a block's fills, where the reference is in the objects' order
       if (f.grad) { paintGradient(ctx, f.path, f.grad, f.alpha ?? 1); continue; }   // ORS.7
       ctx.fillStyle = f.wipe ? this.colors.bg : this.ink(f.color);
       ctx.globalAlpha = (f.wipe ? 1 : f.solid ? 0.85 : 0.18) * (f.alpha ?? 1);
       ctx.fill(f.path, 'nonzero');
     }
     ctx.globalAlpha = 1;
-    for (const p of cache.paths) {
+    // the lines, chunk by chunk in the order they were begun (blockforms.js): a batch, the marks that stand for the objects under a pixel
+    // at this zoom (level `lod`), or a piece of a block drawn by reference, through its own matrix
+    for (const p of cache.lines || cache.paths) {
+      if (p.item) { refs.piece(p, base, d * k); ctx.setTransform(...base); continue; }
+      if (p.lvl !== undefined ? p.lvl !== lod : p.cls < lod) continue;
       ctx.globalAlpha = p.alpha ?? 1;
       ctx.strokeStyle = this.ink(p.color);
       ctx.lineWidth = this.lwDisplay ? lwPixels(p.lw, this.paperPxPerMm()) / k : 1 / k;
       ctx.stroke(p.path);
     }
+    if (refs && cache.refs?.length) refs.flush();   // the references too small to draw
     ctx.globalAlpha = 1;
     if (cache.masks?.length) {   // text background masks (WL.8): over the lines, under the text
       ctx.setTransform(d * T[0], d * T[1], d * T[2], d * T[3], d * (T[4] + this.x0), d * (T[5] + this.y0));
@@ -1181,12 +1109,15 @@ export class View {
       ctx.beginPath(); ctx.moveTo(s[0].x, s[0].y); ctx.lineTo(s[1].x, s[1].y); ctx.stroke();
     }
     ctx.lineWidth = 1;
+    // one stroke per stretch of points of one colour, not one per point (the 7,600 points in the blocks of a stage)
+    let crosses = null, of = null;
     for (const p of cache.points) {
       const s = ap(T, p.x, p.y);
       if (s.x < -5 || s.y < -5 || s.x > this.w + 5 || s.y > this.h + 5) continue;
-      ctx.strokeStyle = this.ink(p.color);
-      ctx.beginPath(); ctx.moveTo(s.x - 3, s.y); ctx.lineTo(s.x + 3, s.y); ctx.moveTo(s.x, s.y - 3); ctx.lineTo(s.x, s.y + 3); ctx.stroke();
+      if (p.color !== of) { if (crosses) { ctx.strokeStyle = this.ink(of); ctx.stroke(crosses); } crosses = new Path2D(); of = p.color; }
+      crosses.moveTo(s.x - 3, s.y); crosses.lineTo(s.x + 3, s.y); crosses.moveTo(s.x, s.y - 3); crosses.lineTo(s.x, s.y + 3);
     }
+    if (crosses) { ctx.strokeStyle = this.ink(of); ctx.stroke(crosses); }
     this.drawTexts(ctx, own.texts, T);
   }
 

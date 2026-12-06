@@ -178,6 +178,7 @@ export function installBlocksPanel({ root, doc, engine, host, view, print, el, i
   // ---- this drawing's blocks ----
   let lastSig = '';
   function render() {
+    stale = false;
     const all = namedBlocks(doc);
     if (emptyEl) emptyEl.hidden = all.length > 0;
     const hits = recentFirst(filterNames(all, filter.value), state.recent);
@@ -196,6 +197,18 @@ export function installBlocksPanel({ root, doc, engine, host, view, print, el, i
     listEl.replaceChildren(...rows);
   }
   let lastThumbs = [];
+  // The host's refresh (every edit, and the opening of a drawing) does not make the pictures while nobody can see the list: a folded or
+  // hidden panel waits until it shows, an open one until the page is idle (a drawing of 200 blocks: 0.4 s of its opening). What the
+  // person does in the panel itself (the filter, list / grid, BLOCKSPALETTE) still draws it at once.
+  let stale = false, idle = 0;
+  const laidOut = () => listEl.getClientRects().length > 0;
+  const lazy = typeof requestIdleCallback === 'function' && typeof IntersectionObserver === 'function';
+  function renderSoon() {
+    if (!lazy) { render(); return; }
+    stale = true;
+    if (laidOut() && !idle) idle = requestIdleCallback(() => { idle = 0; if (stale && laidOut()) render(); }, { timeout: 150 });
+  }
+  if (lazy) new IntersectionObserver((es) => { if (stale && es.some((e) => e.isIntersecting)) render(); }).observe(listEl);
 
   // recently placed: every undo step that added a reference
   const seenSteps = new WeakSet();
@@ -319,13 +332,14 @@ export function installBlocksPanel({ root, doc, engine, host, view, print, el, i
   renderLibs();
 
   return {
-    render,
+    render: renderSoon,
     renderLibs,
     /** BLOCKSPALETTE: bring the panel into view and put the cursor in its filter. */
     show() {
       sec.hidden = false;
       sec.querySelector('.cc-sec-head[data-af="closed"]')?.click();   // the shell's fold (app-settings.js): a closed section opens
       sec.scrollIntoView({ block: 'nearest' });
+      if (stale) render();
       filter.focus({ preventScroll: true });
     },
     /** Add a drawing already read as a library (tests; a host that has the file some other way). */

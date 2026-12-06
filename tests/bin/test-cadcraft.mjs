@@ -8306,6 +8306,193 @@ section('OPT.3: letters of your own never collide with what a prompt already rea
   } finally { Ok.applyOptionKeys('', { lookup: null }); }
 }
 
+// ---------------------------------------------------------------------------
+section('Blocks drawn by reference on screen: built once, the same picture; level of detail (blockforms.js, view.js without a canvas)');
+{
+  const { View } = await load('view.js');
+  const BF = await load('blockforms.js');
+  const { runNow } = await load('slices.js');
+  const keepPath2D = globalThis.Path2D;
+  // a Path2D that keeps its numbers (triples: 0 moveTo, 1 lineTo, 2 an arc's centre, 3 its radius), and a canvas that records what is
+  // stroked and filled, through which matrix, how wide and in which colour
+  globalThis.Path2D = class { constructor() { this.ops = []; } moveTo(x, y) { this.ops.push(0, x, y); } lineTo(x, y) { this.ops.push(1, x, y); } arc(cx, cy, r) { this.ops.push(2, cx, cy, 3, r, 0); } };
+  try {
+    const canvas = () => {
+      const st = { m: [1, 0, 0, 1, 0, 0], lineWidth: 1, strokeStyle: '', fillStyle: '', globalAlpha: 1 }, strokes = [], fills = [];
+      const ctx = new Proxy(st, {
+        get(t, k) {
+          if (k === 'setTransform') return (a, b, c, d, e, f) => { t.m = [a, b, c, d, e, f]; };
+          if (k === 'stroke') return (p) => { if (p) strokes.push({ p, m: t.m, w: t.lineWidth * Math.hypot(t.m[0], t.m[1]), look: t.strokeStyle + '|' + t.globalAlpha }); };
+          if (k === 'fill') return (p) => { if (p && p.ops) fills.push({ p, m: t.m, look: t.fillStyle + '|' + t.globalAlpha.toFixed(3) }); };
+          return k in t ? t[k] : () => {};
+        },
+        set(t, k, v) { t[k] = v; return true; },
+      });
+      return { ctx, strokes, fills };
+    };
+    // what was drawn, per look (and stroke width in device px): how many segments, their length, where they are (moments of their middles)
+    const sums = (list) => {
+      const by = new Map();
+      for (const { p, m, w, look } of list) {
+        const key = look + (w === undefined ? '' : '|' + w.toFixed(3)), o = p.ops;
+        let s = by.get(key), lx = 0, ly = 0;
+        if (!s) by.set(key, s = [0, 0, 0, 0, 0, 0, 0, 0]);
+        for (let i = 0; i < o.length; i += 3) {
+          if (o[i] === 3) { s[7] += o[i + 1] * Math.hypot(m[0], m[1]); continue; }
+          const x = m[0] * o[i + 1] + m[2] * o[i + 2] + m[4], y = m[1] * o[i + 1] + m[3] * o[i + 2] + m[5];
+          if (o[i] === 1) { const mx = (lx + x) / 2, my = (ly + y) / 2; s[0]++; s[1] += Math.hypot(x - lx, y - ly); s[2] += mx; s[3] += my; s[4] += mx * mx; s[5] += my * my; s[6] += mx * my; }
+          else if (o[i] === 2) { s[0] += 1e6; s[2] += x; s[3] += y; }
+          lx = x; ly = y;
+        }
+      }
+      return by;
+    };
+    const same = (A, B) => A.size === B.size && [...A].every(([k, a]) => { const b = B.get(k); return !!b && a.every((v, i) => Math.abs(v - b[i]) <= 1e-7 * Math.max(1, Math.abs(v))); });
+    const why = (A, B) => 'looks ' + A.size + ' / ' + B.size + ' ' + [...A].filter(([k, a]) => !B.get(k) || a.some((v, i) => Math.abs(v - B.get(k)[i]) > 1e-7 * Math.max(1, Math.abs(v)))).slice(0, 2).map(([k, a]) => k + ' ' + a.map((v) => +v.toFixed(3)) + ' <> ' + (B.get(k) || []).map((v) => +v.toFixed(3))).join(' ; ');
+    const texts = (c) => c.texts.map((t) => [t.color, t.e.s, t.e.x.toFixed(6), t.e.y.toFixed(6), (t.e.h || 0).toFixed(6), (((t.e.rot || 0) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI)).toFixed(6)].join('|')).sort().join('\n');
+    const points = (c) => c.points.map((p) => [p.color, p.x.toFixed(6), p.y.toFixed(6)].join('|')).sort().join('\n');
+
+    // a part of 400 lines on three kinds of layer and colour, a fill, a text, a point, a circle and bolts (a block of 240 lines: twice as
+    // a reference inside the part, one of them mirrored, and once stretched)
+    let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const lines = (n, o) => Array.from({ length: n }, () => { const x = rnd() * 100, y = rnd() * 100; return { type: 'line', x1: x, y1: y, x2: x + rnd() * 8 - 4, y2: y + rnd() * 8 - 4, ...o }; });
+    const doc = new Doc();
+    doc.addLayer({ name: 'A', color: 1 }); doc.addLayer({ name: 'B', color: 5 }); doc.addLayer({ name: 'Det', color: 3 });
+    doc.blocks.set('BOLT', { name: 'BOLT', base: { x: 0, y: 0 }, entities: lines(240, { layer: '0', color: 0 }).map((e) => ({ ...e, x1: e.x1 / 20, y1: e.y1 / 20, x2: e.x2 / 20, y2: e.y2 / 20 })) });
+    doc.blocks.set('PART', { name: 'PART', base: { x: 0, y: 0 }, entities: [
+      ...lines(150, { layer: '0', color: null }), ...lines(150, { layer: 'Det', color: null, lw: 0.5 }), ...lines(100, { layer: '0', color: 0 }),
+      { type: 'hatch', layer: 'Det', color: 2, solid: true, loops: [[10, 10, 40, 10, 40, 30, 10, 30, 10, 10]] },
+      { type: 'text', layer: '0', color: null, x: 5, y: 5, h: 0.01, rot: 0, s: 'P-1', ha: 'left', va: 'baseline' },
+      { type: 'point', layer: '0', color: null, x: 50, y: 50 },
+      { type: 'circle', layer: '0', color: null, cx: 60, cy: 60, r: 3 },
+      { type: 'insert', layer: '0', color: null, block: 'BOLT', x: 10, y: 10, sx: 1, sy: 1, rot: 0.3 },
+      { type: 'insert', layer: 'Det', color: 6, block: 'BOLT', x: 70, y: 20, sx: -0.5, sy: 0.5, rot: 0 },
+      { type: 'insert', layer: '0', color: null, block: 'BOLT', x: 30, y: 80, sx: 1, sy: 2, rot: 0 },
+    ] });
+    doc.change('draw', () => {
+      doc.add({ type: 'line', layer: 'A', x1: -400, y1: -50, x2: 500, y2: 400 }, doc.model);
+      doc.add({ type: 'line', layer: 'B', x1: -400, y1: 400, x2: 500, y2: -50 }, doc.model);
+      doc.add({ type: 'insert', layer: 'A', block: 'PART', x: 0, y: 0, sx: 1, sy: 1, rot: 0 }, doc.model);
+      doc.add({ type: 'insert', layer: 'B', block: 'PART', x: 200, y: 50, sx: -2, sy: 2, rot: 0.5 }, doc.model);
+      doc.add({ type: 'insert', layer: 'A', block: 'PART', x: -300, y: 0, sx: 1, sy: 3, rot: 0 }, doc.model);
+      doc.add({ type: 'insert', layer: 'A', color: 4, block: 'PART', x: 0, y: 250, sx: 1, sy: 1, rot: 0 }, doc.model);
+    });
+    const pal = () => ({ ink: '#ffffff', bg: '#000000', cc: new Map(), isDark: true });
+    const mkView = (o) => Object.assign(Object.create(View.prototype), { doc, caches: new WeakMap(), frzCaches: new WeakMap(), w: 2000, h: 1600, x0: 0, y0: 0, dpr: 2, _dark: true, _modelPal: pal(), _sheetPal: pal(), lwDisplay: false, invalidate() {}, paperPxPerMm: () => 4 }, o);
+    const build = (v) => runNow(v.cacheSteps(doc.model, null, null, v.cacheKey(doc.model), '', null));
+    const draw = (v, cache, k = 1, cx = 50, cy = 150) => { const c = canvas(); v.drawCache(c.ctx, cache, [k, 0, 0, -k, v.w / 2 - k * cx, v.h / 2 + k * cy]); return c; };
+    const vFlat = mkView({ blockForms: false, lod: false }), vForms = mkView({ lod: false }), vLod = mkView({});
+    const flat = build(vFlat), forms = build(vForms);
+    ok(!flat.placed && forms.placed === 3 && forms.forms.placed === 9 && forms.segs === flat.segs && flat.segs > 3000, 'three references of the part are placed as built blocks, the stretched one is expanded as before; as many segments either way', JSON.stringify([flat.placed, forms.placed, forms.forms, flat.segs, forms.segs]));
+    ok(forms.paths.reduce((n, p) => n + p.n, 0) < flat.segs / 2,'the picture itself holds a fraction of the segments (the rest is in the blocks, once)');
+    const dF = draw(vFlat, flat), dB = draw(vForms, forms);
+    ok(same(sums(dF.strokes), sums(dB.strokes)), 'the same lines are stroked: every colour and width in pixels, as many segments, as long, in the same places', why(sums(dF.strokes), sums(dB.strokes)));
+    ok(same(sums(dF.fills), sums(dB.fills)) && dF.fills.length > 0, 'the same fills', why(sums(dF.fills), sums(dB.fills)));
+    ok(texts(flat) === texts(forms) && flat.texts.length === 4 && points(flat) === points(forms) && flat.points.length === 4, 'the same texts and points, each through its reference');
+    ok(dB.strokes.every((s) => Math.abs(s.w - 2) < 1e-9), 'a line of a reference scaled 2 is as wide in pixels as any other (1 px at 2 device px per px)');
+    vFlat.lwDisplay = vForms.lwDisplay = true;
+    const wF = sums(draw(vFlat, flat).strokes), wB = sums(draw(vForms, forms).strokes);
+    ok(same(wF, wB) && new Set([...wB.keys()].map((k) => k.split('|').pop())).size > 1, 'lineweights shown: the same widths in pixels as expanded, whatever the reference\'s scale', why(wF, wB));
+    vFlat.lwDisplay = vForms.lwDisplay = false;
+    // draw order: the part's red lines (ByLayer on 0, reference on the red layer) belong with the red line drawn before the blue one
+    {
+      const base = dB.strokes[0].m, own = forms.runs[0].lines.filter((e) => e.cls !== undefined);
+      const iBlue = dB.strokes.findIndex((s) => s.p === own[1].path), iPiece = dB.strokes.findIndex((s) => s.m[4] !== base[4] || s.m[0] !== base[0]);
+      ok(own[0].ord < own[1].ord && iPiece > 0 && iPiece < iBlue && dB.strokes[iPiece].look === dB.strokes[0].look && dB.strokes.slice(iBlue).some((s) => s.m[4] !== base[4]),
+        'a reference\'s lines of a look are drawn with the picture\'s lines of that look begun before it, not after all of them', JSON.stringify([iPiece, iBlue]));
+    }
+    // off the screen: nothing of a reference is sent; too small to see: one stroke each
+    {
+      const ownN = forms.runs.reduce((n, r) => n + r.paths.length, 0);
+      const far = draw(vForms, forms, 1, 1e6, 1e6);
+      ok(far.strokes.length === ownN && far.fills.length === forms.fills.filter((f) => !f.form).length, 'references off the screen: only the picture\'s own batches are sent', far.strokes.length + ' / ' + ownN);
+      const lod = build(vLod), tiny = draw(vLod, lod, 1e-4, 50, 150);
+      const base = tiny.strokes[0].m, isM = (m, q) => m.every((x, i) => x === q[i]), dots = tiny.strokes.filter((s) => isM(s.m, [1, 0, 0, 1, 0, 0]));
+      ok(lod.placed === 3 && dots.length > 0 && dots.reduce((n, s) => n + s.p.ops.length / 6, 0) <= 12 && tiny.strokes.every((s) => isM(s.m, [1, 0, 0, 1, 0, 0]) || isM(s.m, base) || isM(s.m, [2, 0, 0, 2, 0, 0])),
+        'references smaller than a pixel: a short stroke each, in screen pixels', JSON.stringify([dots.length, tiny.strokes.length]));
+      ok(tiny.strokes.reduce((n, s) => n + s.p.ops.length / 6, 0) < 60, 'and the whole picture at that zoom is a few dozen strokes, not thousands', String(tiny.strokes.reduce((n, s) => n + s.p.ops.length / 6, 0)));
+      vLod.w = vLod.h = vFlat.w = vFlat.h = 4e6;   // (a pane wide enough to hold it all at 1,000 px per unit)
+      const near = sums(draw(vLod, lod, 1000).strokes), nearF = sums(draw(vFlat, flat, 1000).strokes);
+      vLod.w = vFlat.w = 2000; vLod.h = vFlat.h = 1600;
+      ok(same(near, nearF), 'with level of detail on, a zoom where every object is larger than a pixel draws the full picture', why(near, nearF));
+    }
+    // built once: an edit of the model, a layer turned off and on, a layer's colour
+    {
+      const first = forms.forms.built;
+      doc.change('MOVE', () => { const e = [...doc.model.values()].find((q) => q.type === 'line'); doc.update(e.id, { ...e, x1: e.x1 - 1 }, doc.model); });
+      const again = build(vForms);
+      ok(first >= 3 && again.forms.built === 0 && again.forms.kept >= 3 && again.placed === 3, 'after an edit of the model no block is built again', JSON.stringify([first, again.forms]));
+      const setLayer = (name, o) => doc.change('LAYER', () => { const s = doc.layerState(); doc.setLayerState({ list: s.list.map((l) => (l.name === name ? { ...l, ...o } : l)), current: s.current }); });
+      setLayer('Det', { on: false });
+      const offB = build(vForms), offF = build(vFlat);
+      ok(offB.forms.built >= 1 && offB.segs < forms.segs && same(sums(draw(vFlat, offF).strokes), sums(draw(vForms, offB).strokes)), 'a layer inside the block turned off: the blocks that asked about it are built without it; the same picture as expanded', JSON.stringify(offB.forms));
+      setLayer('Det', { on: true });
+      const onB = build(vForms);
+      ok(onB.forms.built === 0 && onB.segs === forms.segs, 'turned on again: the blocks built before are used again', JSON.stringify(onB.forms));
+      setLayer('A', { color: 2 });
+      const colB = build(vForms), colF = build(vFlat);
+      ok(colB.forms.built >= 3 && same(sums(draw(vFlat, colF).strokes), sums(draw(vForms, colB).strokes)), 'a layer\'s colour changed: every block is built again, in the new colour', JSON.stringify(colB.forms));
+    }
+    // walk.js's `share` as plots use it (ORS2.12): a plain true or false, a collector that shares nothing
+    {
+      const bodies = [];
+      let own = 0;
+      const sink = { stroke() { own++; }, fill() {}, text() {}, point() {}, share(info) {
+        if (info.name !== 'PART') return false;
+        let n = 0;
+        for (const _ of info.run({ stroke() { n++; }, fill() {}, text() {}, point() {} }, null)) { /* a generator: run to its end */ }
+        bodies.push(n);
+        return true;
+      } };
+      walkFn(doc, [...doc.model.values()], sink);
+      ok(own === 2 && bodies.length === 4 && bodies.every((n) => n === 400 + 3 * 240 + 1), 'an output whose share answers true takes each body once through run, the blocks inside it drawn out; nothing of the reference is drawn twice', JSON.stringify([own, bodies]));
+    }
+    // doc.defsVersion: what the built blocks are kept by
+    {
+      const d2 = new Doc(); d2.addLayer({ name: 'L', color: 1 });
+      const v0 = d2.defsVersion; let id = null;
+      d2.change('LINE', () => { id = d2.add({ type: 'line', layer: 'L', x1: 0, y1: 0, x2: 1, y2: 1 }, d2.model); });
+      d2.change('MOVE', () => { const e = [...d2.model.values()][0]; d2.update(e.id, { ...e, x2: 5 }, d2.model); });
+      const s = d2.layerState();
+      d2.change('LAYOFF', () => d2.setLayerState({ list: s.list.map((l) => (l.name === 'L' ? { ...l, on: false, frozen: true } : l)), current: s.current }));
+      d2.undo(); d2.undo(); d2.redo();
+      const v1 = d2.defsVersion;
+      d2.change('LAYCOL', () => d2.setLayerState({ list: s.list.map((l) => (l.name === 'L' ? { ...l, color: 3 } : l)), current: s.current }));
+      const v2 = d2.defsVersion;
+      d2.undo();
+      ok(v1 === v0 && v2 !== v1 && d2.defsVersion !== v2 && d2.version > 6, 'drawing, moving, undo, redo and layers on or off leave defsVersion; a layer\'s colour (and its undo) moves it', JSON.stringify([v0, v1, v2, d2.defsVersion, d2.version]));
+    }
+    // the order of the lines in a run: chunks of a look, in the order they were begun (what one batch per look was)
+    {
+      const seg = (n, x = 0) => Array.from({ length: n }, (_, i) => ({ k: 'L', x1: x + i, y1: 0, x2: x + i + 500, y2: 900 }));
+      const ext = { minX: 0, minY: 0, maxX: 1000, maxY: 1000 };
+      const a = new BF.RunList({ ext, lod: false });
+      a.stroke('a', seg(10), -3, null); a.stroke('b', seg(10), -3, null); a.stroke('a', seg(10), -3, null);
+      const b = new BF.RunList({ ext, lod: false });
+      b.stroke('a', seg(2000), -3, null); b.stroke('b', seg(1), -3, null); b.stroke('a', seg(1000), -3, null);
+      const tell = (l) => l.finish()[0].lines.map((e) => e.color + e.n).join(' ');
+      ok(tell(a) === 'a20 b10' && tell(b) === 'a2000 b1 a1000' && BF.PATH_SEGS === 2500, 'lines of a look join its open batch; a full batch (2,500 segments) is followed by a new one, drawn after what was begun meanwhile', tell(a) + ' / ' + tell(b));
+      // level of detail: 500 specks along a line, a line across the picture, another look after them
+      const l = new BF.RunList({ ext });
+      l.stroke('r', [{ k: 'L', x1: 0, y1: 0, x2: 1000, y2: 1000 }], -3, null);
+      for (let i = 0; i < 500; i++) l.stroke('r', [{ k: 'L', x1: i, y1: 5, x2: i + 0.01, y2: 5.01 }], -3, null);
+      l.stroke('g', [{ k: 'L', x1: 0, y1: 10, x2: 900, y2: 10 }], -3, null);
+      l.stroke('t', [{ k: 'L', x1: 2, y1: 2, x2: 2.01, y2: 2.01 }], -3, { alpha: 0.5 });
+      const run = l.finish()[0], at = (L) => run.lines.filter((e) => (e.lvl !== undefined ? e.lvl === L : e.cls >= L));
+      const n = (es, mark) => es.filter((e) => (e.lvl !== undefined) === mark).reduce((s, e) => s + e.n, 0);
+      const L1 = BF.lodLevel(l.t0, 1), L100 = BF.lodLevel(l.t0, 0.01);
+      ok(BF.lodLevel(l.t0, 1000) === 0 && n(at(0), false) === 503 && n(at(0), true) === 0, 'zoomed in (a speck is 14 px): every segment, no marks');
+      ok(L1 > 0 && n(at(L1), false) === 3 && n(at(L1), true) === 500, 'at 1 px per unit the 500 specks (0.014 px) are one mark each; the long lines and the see-through one are drawn in full', JSON.stringify([L1, n(at(L1), false), n(at(L1), true)]));
+      ok(L100 > L1 && n(at(L100), true) >= 10 && n(at(L100), true) <= 40, 'at 100 units per px: one mark per half pixel of them', String(n(at(L100), true)));
+      const iG = run.lines.findIndex((e) => e.color === 'g');
+      ok(run.lines.every((e, i) => e.color !== 'r' || i < iG), 'the marks are drawn in their look\'s place in the order (before the look begun after it)');
+      const off = new BF.RunList({ ext, lod: false });
+      off.stroke('r', [{ k: 'L', x1: 0, y1: 0, x2: 0.01, y2: 0.01 }], -3, null);
+      ok(off.t0 === 0 && BF.lodLevel(off.t0, 1e-6) === 0 && off.finish()[0].lines.every((e) => e.lvl === undefined), 'level of detail off: no marks, everything drawn at any zoom');
+    }
+  } finally { if (keepPath2D === undefined) delete globalThis.Path2D; else globalThis.Path2D = keepPath2D; }
+}
+
 section('OPT.2: a kept file follows the account (account-keep.js): one section of the account settings document, newest wins');
 {
   const K = await load('account-keep.js');
