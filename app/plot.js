@@ -31,7 +31,7 @@ import { peekVector, preparePdfs } from './pdfhost.js';
 import { emitPdf } from './pdf-emit.js';
 import { textLayout, lineLeft, textCorners, viewportCorners, viewportMatrix, mMul, mApply, FONT_EM, fontEm, emptyBounds, growPt, validBounds, primBounds, clipInfinite } from './geom.js';
 import { UNIT_MM, makePaper, sOf, nOf, scaleLabel } from './sheets.js';
-import { fillRichLine, fillPlainLine, runColor } from './mtext-draw.js';
+import { fillRichLine, fillPlainLine, runColor, UNDERLINE_DROP, UNDERLINE_HAIR } from './mtext-draw.js';
 import { plainVisual, runVisual, hasGlyph, hasRtl } from './bidi-text.js';   // ORS.17: right-to-left text
 import { STACK_SCALE } from './geom.js';
 import { CP1252, SUBST, charAdvance, advance, familyOf, fontName } from './font.js';
@@ -709,7 +709,7 @@ Ops.prototype.richText = function richText(e, color, lay) {
         if (r.stack.sep !== '^') rule(lx, bar, r.w, col, thick);
       } else {
         put(vis ? vis[k] : r.text, size, lx, ly, st, col, rtlLine ? 0 : (r.w - (r.sp || 0) * [...r.text].length) / (st.w || 1), rtlLine ? 0 : r.sp || 0);
-        if (st.u) rule(lx, ly - 0.14 * e.h * r.hf, r.w, col, thick);
+        if (st.u) rule(lx, ly - UNDERLINE_DROP * e.h * r.hf, r.w, col, UNDERLINE_HAIR);
         if (st.o) rule(lx, ly + 1.16 * e.h * r.hf, r.w, col, thick);
         if (st.k) rule(lx, ly + 0.36 * e.h * r.hf, r.w, col, thick);
       }

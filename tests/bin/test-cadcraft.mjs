@@ -6725,10 +6725,32 @@ section('MTEXT keeps its formatting (0.7 D7.17; mtext.js)');
     ok(Math.abs(absInd.runs[0][0].x - 4.7075) < 1e-9, '\\pi without the x stays in drawing units');
     const tabs2 = G.textLayout({ type: 'text', x: 0, y: 0, h: 1, s: 'a b c d', mt: '\\pt2,3.5;a\tb\tc\td', ha: 'left', va: 'top' });
     ok(near(tabs2.runs[0][2].x, 2) && near(tabs2.runs[0][4].x, 3.5) && near(tabs2.runs[0][6].x, 8), 'own tab stops first, then the default ones every 4 heights', JSON.stringify(tabs2.runs[0].map((q) => q.x)));
-    // a long paragraph wraps where AutoCAD wraps it: a line 1.3 % over the width does not stay (it did, with 3 % of room)
-    const wOne = G.textLayout({ type: 'text', s: 'aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk llll mmmm nnnn oooo pppp', h: 1, x: 0, y: 0, ha: 'left', va: 'top' }).widths[0];
-    ok(G.textLayout({ type: 'text', s: 'aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk llll mmmm nnnn oooo pppp', h: 1, x: 0, y: 0, ha: 'left', va: 'top', ww: wOne / 1.02 }).lines.length === 2, 'a long line 2 % over its width wraps');
-    ok(G.textLayout({ type: 'text', s: 'aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk llll mmmm nnnn oooo pppp', h: 1, x: 0, y: 0, ha: 'left', va: 'top', ww: wOne - 0.3 }).lines.length === 1, '…and one 0.3 of a height over stays');
+    // a long paragraph wraps where AutoCAD wraps it: a line longer than the width by more than an eighth of the text height loses its last
+    // word (measured: 0.10 of a height over stays, 0.14 over wraps; there was 3 % of room). The line is counted in Arial's size.
+    {
+      const s16 = 'aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk llll mmmm nnnn oooo pppp';
+      const len = G.textLayout({ type: 'text', s: s16, h: 1, x: 0, y: 0, ha: 'left', va: 'top' }).widths[0] * (0.718 / 0.7163);
+      const lines = (ww, h = 1) => G.textLayout({ type: 'text', s: s16, h, x: 0, y: 0, ha: 'left', va: 'top', ww }).lines.length;
+      ok(lines(len / 1.02) === 2, 'a long line 2 % over its width wraps', len);
+      ok(lines(len) === 1 && lines(len - 0.10) === 1 && lines(len - 0.14) === 2, 'a line 0.10 of a height over its width stays, one 0.14 over wraps', JSON.stringify([lines(len), lines(len - 0.10), lines(len - 0.14)]));
+      ok(lines(2 * len - 0.20, 2) === 1 && lines(2 * len - 0.28, 2) === 2, '…whatever the height', JSON.stringify([lines(2 * len - 0.20, 2), lines(2 * len - 0.28, 2)]));
+      ok(G.textLayout({ type: 'text', s: 'aaaa bbbb   ', h: 1, x: 0, y: 0, ha: 'left', va: 'top', ww: G.textLayout({ type: 'text', s: 'aaaa bbbb', h: 1, x: 0, y: 0, ha: 'left', va: 'top' }).widths[0] * (0.718 / 0.7163) }).lines.length === 1, 'the blanks at a line\'s end do not wrap it');
+    }
+    {
+      // AutoCAD kerns nothing: a line of text is the sum of its letters, so the canvas is told not to move pairs together
+      const MD = await load('mtext-draw.js'), seen = [];
+      const fake = { fillText() { seen.push(this.fontKerning); }, set font(v) {}, measureText: () => ({ width: 0 }) };
+      MD.fillPlainLine(fake, 'AVENIDA', 0, 0, null, 0);
+      const e = { type: 'text', s: 'AV TA', mt: '{\\C1;AV TA}', h: 1, x: 0, y: 0, ha: 'left', va: 'top', ww: 50 };
+      MD.fillRichLine(fake, G.textLayout(e), 0, e, { scale: 1, family: 'sans-serif', color: '#f00' });
+      ok(seen.length >= 2 && seen.every((k) => k === 'none') && MD.NO_KERNING === 'none', 'a drawing\'s text is drawn without kerning, plain or formatted', JSON.stringify(seen));
+      // \L: AutoCAD's underline is a hairline at the foot of the letters' cell, 0.3 of the height under the baseline (it was a thick rule at 0.14)
+      const rects = [], fake2 = { fillText() {}, fillRect(x, y, w, h) { rects.push([x, y, w, h]); }, set font(v) {} };
+      const ul = { type: 'text', s: 'GERAL', mt: '{\\L\\C1;GERAL}', h: 2, x: 0, y: 0, ha: 'left', va: 'baseline', ww: 50 };
+      const layU = G.textLayout(ul);
+      MD.fillRichLine(fake2, layU, 0, ul, { scale: 10, family: 'sans-serif', color: '#f00' });
+      ok(rects.length === 1 && near(rects[0][1] + 0.5, -layU.baselines[0] * 10 + 0.3 * 2 * 10) && rects[0][3] === 1 && near(rects[0][2], layU.widths[0] * 10), 'an underline is a hairline 0.3 of the height under the baseline, as long as the text', JSON.stringify(rects));
+    }
     // the colours of the numbers, as AutoCAD 2027 draws them on its screen (sampled from solid fills, wide lines and text): the darker
     // shades of a hue are 165, 127, 76 and 38 of 255, not the 204, 153, 127 and 76 its colour dialog names
     const { aciHex: aci } = await load('doc.js');
@@ -6754,6 +6776,16 @@ section('MTEXT keeps its formatting (0.7 D7.17; mtext.js)');
     const Wk = await load('walk.js');
     const ml = Wk.maskLoop(tag, 1), xs = ml.filter((_, i) => i % 2 === 0);
     ok(near(Math.min(...xs), 100) && near(Math.max(...xs), 105.357), 'its background mask keeps the text\'s own width');
+    {
+      // \C256 inside a formatted text is the layer's colour, whatever the text's own (AutoCAD draws an orange label; it drew white here)
+      const layers = new Map([['SIGNS', { color: 30 }], ['TRUE', { color: '#ff8000' }]]), dl = { layers };
+      const lab = { type: 'text', layer: 'SIGNS', color: 0, s: 'F-S3', mt: '{\\fArial|b1|i0|c0|p34;\\C256;F-S3}', x: 0, y: 0, h: 1, ha: 'left', va: 'top', ww: 4 };
+      const out1 = Wk.byLayerRuns(dl, lab);
+      ok(out1.mt === '{\\fArial|b1|i0|c0|p34;\\C30;F-S3}' && lab.mt.includes('\\C256;') && Wk.byLayerRuns(dl, lab) === out1, 'a \\C256 run of a text takes its layer\'s colour (one copy, the text itself untouched)', out1.mt);
+      ok(Wk.byLayerRuns(dl, { ...lab, layer: 'TRUE' }).mt.includes('\\c33023;') && Wk.byLayerRuns(dl, { ...lab, layer: '0' }, 'SIGNS').mt.includes('\\C30;'), '…a true colour too, and on layer 0 in a block the insert\'s layer', Wk.byLayerRuns(dl, { ...lab, layer: 'TRUE' }).mt);
+      const plain = { ...lab, mt: '{\\C1;F-S3}' };
+      ok(Wk.byLayerRuns(dl, plain) === plain, 'a text without the code goes out as it is');
+    }
     // a line drawn after a masked text lies over the mask (a frame drawn round a masked label showed in AutoCAD and was hidden here)
     {
       const { View, SOLID_ALPHA } = await load('view.js');

@@ -13,7 +13,7 @@ import { dimGeometry } from './dims.js';
 import { wireBoxPrims } from './acis-plan.js';   // sg-2323: the plan wireframe of solids / meshes kept on a block (their boxes count for bounds and picking)
 import { bpParts } from './blockparams.js';   // 0.10 SU.1804: the objects one reference shows
 import { leaderGeometry, leaderStyle, leaderExtrasTx, leaderStretchMore } from './leader.js';   // ORS.15: + extra leader lines, block content
-import { advance, advanceIn, avgCharOf, bearingsOf, capOf, inkRise } from './font.js';
+import { advance, advanceIn, avgCharOf, bearingsOf, capOf, fontName, inkRise } from './font.js';
 import { richOf, heightFactor } from './mtext.js';
 import { lineDirs, bidiRuns } from './bidi-text.js';   // ORS.17: right-to-left text
 import { viewportOutline } from './vpclip.js';   // ORS.16: a clipped viewport's outline (that file imports nothing)
@@ -475,18 +475,22 @@ function richMeasure(e, rich) {
 }
 
 /** Break one line into lines no wider than the text's wrap width (a word longer than that keeps its own line). */
-/** Our line lengths are a little off those of the program that wrote the file (it counts a line from its first ink to its last, and
- *  rounds its own way): a text it sized to its words (AutoCAD fits the width to them) must not break on that difference, so a line may
- *  run a little past the width before it wraps: half a per cent and 0.3 of the text's height, never more than 3 %. More than that made
- *  long paragraphs keep a word AutoCAD takes to the next line (a sheet's notes: 25 lines for AutoCAD's 27). */
-const WRAP_SLACK = 1.03, WRAP_SLACK_PART = 0.005, WRAP_SLACK_H = 0.3;
+/**
+ * A line wraps where AutoCAD wraps it: when its letters (their widths added, no pair moved together, the blanks at its end left out)
+ * are longer than the text's width by more than an eighth of the text's height. Measured on AutoCAD 2027: a line 0.10 of a height over
+ * stays whole, lines 0.14 and 0.15 over lose their last word; a text AutoCAD sized to its words has the width of its longest line.
+ * The built-in face is counted in Arial's size: AutoCAD sets Arial's capitals (0.7163 of its size) to the text height, ours are
+ * Helvetica's 0.718, so our line is 0.24 % short. (There was 3 % of room, then half a per cent: a sheet's notes kept words AutoCAD
+ * takes to the next line, 25 lines for its 27.)
+ */
+const WRAP_ROOM_H = 0.12, ARIAL_FIT = 0.718 / 0.7163;
 function wrapLine(line, e, wOf = (str) => textWidth(str, e), off = 0) {
-  const ww = e.ww + Math.min(e.ww * (WRAP_SLACK - 1), e.ww * WRAP_SLACK_PART + e.h * WRAP_SLACK_H);
-  if (wOf(line, off) <= ww) return [line];
+  const ww = e.ww + e.h * WRAP_ROOM_H, k = fontName(e.font) ? 1 : ARIAL_FIT;
+  if (wOf(line.trimEnd(), off) * k <= ww) return [line];
   const out = [];
   let cur = '', curOff = off, pos = off;   // where `cur` and the next word start in the whole text (a formatted text measures by place)
   for (const word of line.split(/(?<= )/)) {
-    if (cur && wOf((cur + word).trimEnd(), curOff) > ww) { out.push(cur.trimEnd()); cur = word.trimStart(); curOff = pos + word.length - cur.length; } else cur += word;
+    if (cur && wOf((cur + word).trimEnd(), curOff) * k > ww) { out.push(cur.trimEnd()); cur = word.trimStart(); curOff = pos + word.length - cur.length; } else cur += word;
     pos += word.length;
   }
   if (cur || !out.length) out.push(cur.trimEnd());

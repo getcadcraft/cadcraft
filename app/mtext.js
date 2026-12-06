@@ -71,7 +71,7 @@ function applyCode(st, src) {
   const k = src[1], v = src.slice(2, -1);
   const next = { ...st };
   switch (k) {
-    case 'C': { const n = parseInt(v, 10); next.color = n >= 0 && n < 256 ? { aci: n } : null; break; }   // 0 = ByBlock (mtext-draw.js runColor); 256 ByLayer = the object's
+    case 'C': { const n = parseInt(v, 10); next.color = n >= 0 && n < 256 ? { aci: n } : null; break; }   // 0 = ByBlock (mtext-draw.js runColor); 256 ByLayer: the layer's, put in by walk.js byLayerRuns (here: the object's)
     case 'c': {
       const n = parseInt(v, 10);
       if (Number.isFinite(n) && n >= 0 && n <= 0xffffff) { const r = n & 255, g = (n >> 8) & 255, b = (n >> 16) & 255; next.color = { rgb: '#' + [r, g, b].map((x) => x.toString(16).padStart(2, '0')).join('') }; }

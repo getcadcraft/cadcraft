@@ -31,7 +31,7 @@ import {
   UNBOUNDED, clipInfinite,
 } from './geom.js';
 import { resolveColor } from './doc.js';
-import { fillRichLine, fillPlainLine } from './mtext-draw.js';
+import { fillRichLine, fillPlainLine, NO_KERNING } from './mtext-draw.js';
 import { familyOf, setFontMeasure, setInkMeasure } from './font.js';
 import { resolveLw } from './linetypes.js';
 import { walkSteps, frozenSet, frozenKey } from './walk.js';
@@ -60,6 +60,7 @@ setFontMeasure((family, str, bold = false) => {
   try {
     measureCtx ??= (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas')).getContext('2d');
     measureCtx.font = (bold ? 'bold ' : '') + '1000px ' + family;
+    measureCtx.fontKerning = NO_KERNING;   // as the text is drawn (mtext-draw.js)
     return measureCtx.measureText(str).width;
   } catch { return null; }
 });
@@ -69,7 +70,7 @@ setInkMeasure((family, str, bold = false) => {
   try {
     measureCtx ??= (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas')).getContext('2d');
     measureCtx.font = (bold ? 'bold ' : '') + '1000px ' + (family || DRAWING_FONT);
-    measureCtx.textAlign = 'left'; measureCtx.direction = 'ltr';
+    measureCtx.textAlign = 'left'; measureCtx.direction = 'ltr'; measureCtx.fontKerning = NO_KERNING;
     const m = measureCtx.measureText(str);
     return Number.isFinite(m.actualBoundingBoxAscent) ? { top: m.actualBoundingBoxAscent, l: -m.actualBoundingBoxLeft, r: m.width - m.actualBoundingBoxRight } : null;
   } catch { return null; }

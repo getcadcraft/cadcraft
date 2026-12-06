@@ -29,7 +29,7 @@ import { subsetTtf, missingGlyphs } from './pdf-font.js';
 import { loadStyleFont, wantOf } from './pdf-textfont.js';
 import { SUBST, advance as helvAdvance } from './font.js';
 import { readyBitmaps, pictureBitmap } from './pictures.js';
-import { runColor } from './mtext-draw.js';
+import { runColor, UNDERLINE_DROP } from './mtext-draw.js';
 import { zip } from './sheetset-archive.js';
 
 export const VECTOR_DPI = Object.freeze([150, 200, 300, 400, 600, 1200, 2400, 4800]);
@@ -378,7 +378,7 @@ function textOut(w, t, face, geometry, report) {
       }
       const got = widthOf(face, r.text, size) * wf, p = at(lx, ly);
       putText(w, face, r.text, { x: p.x, y: p.y, size, rot, wx: wf * fit(r.w, got), obl: e.obl, italic: st.i, color, alpha: t.alpha }, geometry, report);
-      if (st.u) rule(lx, ly - 0.14 * e.h * r.hf, r.w, color, thick);
+      if (st.u) rule(lx, ly - UNDERLINE_DROP * e.h * r.hf, r.w, color, 0);   // a hairline: the thinnest line the file has
       if (st.o) rule(lx, ly + 1.16 * e.h * r.hf, r.w, color, thick);
       if (st.k) rule(lx, ly + 0.36 * e.h * r.hf, r.w, color, thick);
     }
