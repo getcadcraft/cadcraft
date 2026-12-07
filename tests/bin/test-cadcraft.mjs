@@ -9838,5 +9838,24 @@ section('Picking a block reference scaled unevenly or flat (sx 1, sy 0) measures
   ok(worst < 1e-6, 'sixty points: the same nearest distance as measuring every prim', worst);
 }
 
+section('Picking in a block of thousands of parts goes through a grid of their boxes (geom.js boxGrid): the same distance as measuring every prim');
+{
+  const doc = new Doc();
+  const parts = []; for (let i = 0; i < 3000; i++) { const x = (i * 7.31) % 400, y = (i * 3.77) % 250; parts.push(i % 5 ? { type: 'line', layer: '0', x1: x, y1: y, x2: x + 1 + (i % 3), y2: y + (i % 4) * 0.5 } : { type: 'circle', layer: '0', cx: x, cy: y, r: 0.7 }); }
+  parts.push({ type: 'line', layer: '0', x1: -50, y1: -50, x2: 450, y2: 300 });   // spans the grid: loose
+  doc.change('blk', () => { doc.defineBlock({ name: 'FIELD', base: { x: 0, y: 0 }, entities: parts }); });
+  let a, b; doc.change('ins', () => { a = doc.add({ type: 'insert', layer: '0', block: 'FIELD', x: 1000, y: 500, rot: 0.2, sx: 0.5, sy: 0.5 }).id; b = doc.add({ type: 'insert', layer: '0', block: 'FIELD', x: -300, y: 0, rot: 0, sx: 1, sy: 2 }).id; });
+  let worst = 0;
+  for (const id of [a, b]) {
+    const e = doc.get(id), all = G.prims(e, doc.blocks);
+    for (let i = 0; i < 80; i++) {
+      const q = id === a ? { x: 900 + (i * 13.7) % 350, y: 400 + (i * 9.3) % 300 } : { x: -400 + (i * 17.1) % 600, y: -100 + (i * 11.9) % 700 };
+      let m = Infinity; for (const p of all) m = Math.min(m, G.distToPrim(p, q));
+      worst = Math.max(worst, Math.abs(G.distToEntity(e, q, doc.blocks) - m));
+    }
+  }
+  ok(worst < 1e-6, 'uniform and uneven scale, pointer inside and outside the block: the same nearest distance', worst);
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

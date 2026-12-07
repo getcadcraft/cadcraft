@@ -1478,7 +1478,7 @@ export class View {
     const M = ctx.getTransform(), K = (this.outlines ||= {}), c = K[slot];
     const ids = ents.map((e) => e.id).join(','), look = [ctx.strokeStyle, lw, ctx.getLineDash().join(' '), ctx.canvas.width, ctx.canvas.height, M.a, M.d, M.e, M.f].join('|');
     const same = !!c && c.ids === ids && c.look === look && c.ver === this.doc.version && c.doc === this.doc && c.space === this.doc.space && c.tw === this.tw && c.w === this.w && c.h === this.h;
-    const show = (P) => { ctx.save(); ctx.setTransform(P); ctx.drawImage(c.canvas, 0, 0); ctx.restore(); };
+    const show = (P, cv = c.canvas) => { ctx.save(); ctx.setTransform(P); ctx.drawImage(cv, 0, 0); ctx.restore(); };
     if (same && c.cx === this.cx && c.cy === this.cy && c.zoom === this.zoom) { show(new DOMMatrix()); return; }
     if (same && performance.now() - (this.movedAt || 0) < MOVE_REST_MS - 10) {   // moving: the kept outline, moved and scaled (pane px → device px: M)
       const k = this.zoom / c.zoom, A = new DOMMatrix([k, 0, 0, k, this.w / 2 - (c.w / 2) * k + (c.cx - this.cx) * this.zoom, this.h / 2 - (c.h / 2) * k - (c.cy - this.cy) * this.zoom]);
@@ -1497,7 +1497,7 @@ export class View {
     this.traceMinPx = px; try { trace(g); } finally { this.traceMinPx = 0; }
     K[slot] = { canvas: cv, ids, look, ver: this.doc.version, doc: this.doc, space: this.doc.space, tw: this.tw, w: this.w, h: this.h, cx: this.cx, cy: this.cy, zoom: this.zoom };
     // drawn once into its own canvas and shown from there: a big path stroked on every frame is sent to the card again every frame (WebView2: 170 ms a frame)
-    show(new DOMMatrix());
+    show(new DOMMatrix(), cv);
   }
   /** Would the outline of `ents` with parts under minPx as marks stay under OUTLINE_MAX segments? (Counts, stopping at the limit.) */
   outlineFits(ents, minPx) {

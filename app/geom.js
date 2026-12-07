@@ -816,6 +816,30 @@ function distFlat(e, blk, box, M, q, blocks, best, depth) {
   for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const r of txPrim(p, M)) best = Math.min(best, distToPrim(r, q));
   return best;
 }
+/** distBlock: a block with more parts than this measures them through a grid of their boxes (boxGrid), not one by one. */
+const GRID_MIN = 512;
+/**
+ * A grid over a block's part boxes (blockBox), kept with them: about 4 parts a cell, each part in every cell its box touches
+ * (a part spanning more than a quarter of the grid is 'loose', always measured). Picking in a block of 370,000 parts
+ * measured every box on each pointer move (140 ms); the grid measures those near the pointer.
+ */
+function boxGrid(box) {
+  if (box.grid !== undefined) return box.grid;
+  const all = box.all, n = box.boxes.length;
+  if (!all || !validBounds(all)) return (box.grid = null);
+  const W = Math.max(all.maxX - all.minX, 1e-9), H = Math.max(all.maxY - all.minY, 1e-9), side = Math.sqrt((W * H) / Math.max(1, n / 4));
+  const nx = Math.max(1, Math.min(2048, Math.ceil(W / side))), ny = Math.max(1, Math.min(2048, Math.ceil(H / side))), cw = W / nx, ch = H / ny;
+  const cells = new Array(nx * ny), loose = [];
+  for (let k = 0; k < n; k++) {
+    const b = box.boxes[k];
+    if (!b || !validBounds(b)) { loose.push(k); continue; }
+    const i0 = Math.max(0, Math.floor((b.minX - all.minX) / cw)), i1 = Math.min(nx - 1, Math.floor((b.maxX - all.minX) / cw));
+    const j0 = Math.max(0, Math.floor((b.minY - all.minY) / ch)), j1 = Math.min(ny - 1, Math.floor((b.maxY - all.minY) / ch));
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > Math.max(16, (nx * ny) / 16)) { loose.push(k); continue; }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) (cells[j * nx + i] ||= []).push(k);
+  }
+  return (box.grid = { nx, ny, cw, ch, x0: all.minX, y0: all.minY, cells, loose, seen: new Uint32Array(n), stamp: 0 });
+}
 /** The smallest stretch of m's linear part (its smaller singular value): no distance shrinks by more through m. */
 function minStretch(m) {
   const [a, b, c, d] = m, E = (a * a + b * b + c * c + d * d) / 2, det = Math.abs(a * d - b * c);
@@ -837,16 +861,34 @@ function distBlock(e, blk, M, q, blocks, best, depth) {
     return best;
   }
   const qb = mApply(inv, q), ents = blk.entities;
-  const order = [];
-  for (let i = 0; i < ents.length; i++) { const d = boxDist(box.boxes[i], qb) * smin; if (d < best) order.push([d, i]); }
-  order.sort((x, y) => x[0] - y[0]);
-  for (const [d, i] of order) {
-    if (d >= best) break;
+  const measure = (i) => {
     const c = ents[i], nb = c.type === 'insert' ? blocks.get(c.block) : null;
-    if (nb && depth < 16) { best = Math.min(best, distBlock(c, nb, mMul(M, insertMatrix(c, nb)), q, blocks, best, depth + 1)); continue; }
-    if (c.type === 'insert') continue;
+    if (nb && depth < 16) { best = Math.min(best, distBlock(c, nb, mMul(M, insertMatrix(c, nb)), q, blocks, best, depth + 1)); return; }
+    if (c.type === 'insert') return;
     if (sc) { for (const p of prims(c, blocks, depth + 1)) best = Math.min(best, distToPrim(p, qb) * sc); }
     else for (const p of prims(c, blocks, depth + 1)) for (const t of txPrim(p, M)) best = Math.min(best, distToPrim(t, q));
+  };
+  const grid = ents.length > GRID_MIN ? boxGrid(box) : null;
+  if (grid) {   // a block of many parts: the parts in the grid cells round qb, ring by ring, until a ring is farther than the best so far
+    const { nx, ny, cw, ch, x0, y0, cells, loose } = grid, seen = grid.seen, stamp = ++grid.stamp;
+    const visit = (i) => { if (seen[i] === stamp) return; seen[i] = stamp; const d = boxDist(box.boxes[i], qb) * smin; if (d < best) measure(i); };
+    for (const i of loose) visit(i);
+    const ci = Math.max(0, Math.min(nx - 1, Math.floor((qb.x - x0) / cw))), cj = Math.max(0, Math.min(ny - 1, Math.floor((qb.y - y0) / ch)));   // outside: from the nearest cell (no part is nearer qb than its projection on the grid is)
+    const outside = Math.hypot(Math.max(x0 - qb.x, 0, qb.x - (x0 + nx * cw)), Math.max(y0 - qb.y, 0, qb.y - (y0 + ny * ch)));
+    const maxR = Math.max(ci, nx - 1 - ci, cj, ny - 1 - cj, 0);
+    for (let r = 0; r <= maxR; r++) {
+      if (Math.max(outside, (r - 1) * Math.min(cw, ch)) * smin >= best) break;
+      for (let j = cj - r; j <= cj + r; j++) {
+        if (j < 0 || j >= ny) continue;
+        const edge = j === cj - r || j === cj + r;
+        for (let i = ci - r; i <= ci + r; i += edge || r === 0 ? 1 : 2 * r) { if (i < 0 || i >= nx) continue; const cell = cells[j * nx + i]; if (cell) for (const k of cell) visit(k); }
+      }
+    }
+  } else {
+    const order = [];
+    for (let i = 0; i < ents.length; i++) { const d = boxDist(box.boxes[i], qb) * smin; if (d < best) order.push([d, i]); }
+    order.sort((x, y) => x[0] - y[0]);
+    for (const [d, i] of order) { if (d >= best) break; measure(i); }
   }
   if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) for (const t of txPrim(p, M)) best = Math.min(best, distToPrim(t, q));
   for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const r of txPrim(p, M)) best = Math.min(best, distToPrim(r, q));
