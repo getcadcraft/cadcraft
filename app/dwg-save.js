@@ -91,6 +91,11 @@ const ROW = { top: 0, middle: 1, bottom: 2 }, COL = { left: 0, center: 1, right:
 const DIM_TYPE = { linear: 0, aligned: 1, diameter: 3, radius: 4, angular: 5 };
 const ISLAND = { normal: 0, outer: 1, ignore: 2 };
 const P = (x, y, z = 0) => ({ x, y, z });
+// A block reference seen edge-on (a 3D insert flattened to the plane) has a scale factor of zero, or next to zero. AutoCAD
+// refuses the whole drawing for one such INSERT ("Drawing file is not valid" — found with AutoCAD 2027), so it is
+// saved with the smallest factor AutoCAD takes: the block still draws as a line.
+const INS_MIN = 1e-9;
+const insScale = (v) => (!Number.isFinite(v) ? 1 : Math.abs(v) >= INS_MIN ? v : v < 0 ? -INS_MIN : INS_MIN);
 
 /**
  * modelOnly: return the cc-dwg model instead of writing it ({ model, counts }) — dxf2000.js writes it as an R2000 DXF;
@@ -178,6 +183,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   };
   if (ds?.dropped) note('dynDropped', ds.dropped);
   let dimN = 0;
+  const docBlockNames = new Set([...(doc.blocks?.keys?.() || [])].map((n) => String(n).toUpperCase()));
 
   /** One CadCraft entity → cc-dwg model entities (most give one). */
   function conv(e) {
@@ -275,7 +281,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
           clipRef = { handle: ih, extDict: xd };
         }
         return [{
-          ...base, type: 'INSERT', block: e.block, insert: P(e.x, e.y, z), scale: { x: e.sx ?? 1, y: e.sy ?? 1, z: Number.isFinite(e.sz) && e.sz !== 0 ? e.sz : 1 }, rotation: e.rot || 0,
+          ...base, type: 'INSERT', block: e.block, insert: P(e.x, e.y, z), scale: { x: insScale(e.sx ?? 1), y: insScale(e.sy ?? 1), z: insScale(Number.isFinite(e.sz) && e.sz !== 0 ? e.sz : 1) }, rotation: e.rot || 0,
           // an attribute its visibility state hides (FIX-061-DYN-ATTRS): the object flagged invisible, as AutoCAD keeps it, while
           // the block stays dynamic; an invisible attribute (flag 1) when the block is saved plain
           attribs: atts.map((t) => { const keep = t.hidden && !!ds?.blocks.get(e.block); return { ...textFields(t, oneLine(t.s ?? '')), layer: t.layer || e.layer || '0', color: color(t.color), tag: t.tag, flags: t.invisible || (t.hidden && !keep) ? 1 : 0, ...(keep ? { invisible: true } : {}) }; }),
@@ -384,7 +390,10 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   /** A dimension → DIMENSION (its points in DXF meaning) + the unnamed block that draws it. */
   function dimension(e, base) {
     const own = e.block && doc.blocks.get(e.block);
-    const name = '*D' + ++dimN;
+    // a name no block of the drawing has: a file's own "*D106" that something else still inserts would be written twice
+    // (in a DXF: one handle on two BLOCK_RECORDs, and AutoCAD discards the drawing)
+    let name;
+    do name = '*D' + ++dimN; while (docBlockNames.has(name.toUpperCase()));
     blocks.push({ name, base: P(0, 0), entities: (own ? own.entities : dimGeometry(e)).flatMap(conv) });
     note('dim');
     const st = { ...DIM_DEFAULTS, ...(e.st || {}) };
@@ -601,9 +610,21 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     }
     for (const [name, lh] of ltH) usedLt.add(name), ltHandles.set(name, lh);
   }
-  const linetypes = [...usedLt].map((name) => {
-    const own = doc.linetypes?.get(name), pattern = patternOf(doc, name) || [];
-    return { name, ...(ltHandles.has(name) ? { handle: ltHandles.get(name) } : {}), description: own?.description || name, patternLength: pattern.reduce((a, v) => a + Math.abs(v), 0), elements: pattern.map((length) => ({ length })) };
+  // every linetype the drawing uses, and every one its file brought (used or not, as AutoCAD keeps them). A complex linetype's
+  // shapes and texts (linetypes.js `shapes`) go with the dash they belong to: flags (1 own angle, 2 text, 4 shape, 8 upright
+  // text), the shape's number and file or the text and its style, scale, angle and offset; cc-dwg and dxf2000.js write them
+  const ltSeen = new Set();
+  const ltNamesOut = [...usedLt, ...(doc.linetypes?.keys?.() || [])].filter((n) => !/^(bylayer|byblock|continuous)$/i.test(n) && !ltSeen.has(n.toUpperCase()) && ltSeen.add(n.toUpperCase()));
+  const linetypes = ltNamesOut.map((name) => {
+    const own = doc.linetypes?.get(name) || [...(doc.linetypes?.values?.() || [])].find((l) => l.name.toUpperCase() === name.toUpperCase());
+    const pattern = (own ? own.pattern : patternOf(doc, name)) || [];
+    const elements = pattern.map((length, el) => {
+      const q = (own?.shapes || []).find((x) => x.el === el);
+      if (!q) return { length };
+      const at = { offset: { x: q.x || 0, y: q.y || 0 }, scale: q.s > 0 ? q.s : 1, rotation: q.r || 0 }, fl = (q.abs ? 1 : 0) | (q.up ? 8 : 0);
+      return q.n > 0 ? { length, flags: (fl & 1) | 4, shape: q.n, shapeFile: q.file || 'ltypeshp.shx', ...at } : { length, flags: fl | 2, shape: 0, text: String(q.text ?? ''), styleName: textStyle(q.style || 'Standard'), ...at };
+    });
+    return { name, ...(ltHandles.has(name) ? { handle: ltHandles.get(name) } : {}), description: own ? own.description || '' : name, patternLength: pattern.reduceRight((a, v) => a + Math.abs(v), 0) /* summed from the last dash back, as AutoCAD does: the same number to the last digit */, elements };
   });
   if (doc.meta.ltscale > 0 && doc.meta.ltscale !== 1) header.LTSCALE = doc.meta.ltscale;
   header.PSLTSCALE = doc.meta.psltscale === 1 ? 1 : 0;   // dashes in a viewport as CadCraft draws them: at their size on paper only when the drawing says so (walk.js vpLtScale)

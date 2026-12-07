@@ -192,7 +192,7 @@ export function cleanLtShapes(list) {
   for (const q of list.slice(0, 64)) {
     if (!q || !Number.isInteger(q.el) || q.el < 0 || q.el > 63) continue;
     const base = { el: q.el, x: fin(q.x, 0), y: fin(q.y, 0), s: q.s > 0 && Number.isFinite(q.s) ? q.s : 1, r: fin(q.r, 0), ...(q.abs ? { abs: true } : {}), ...(q.up ? { up: true } : {}) };
-    if (typeof q.text === 'string' && q.text) out.push({ ...base, text: q.text.slice(0, 64), style: typeof q.style === 'string' ? q.style.slice(0, 255) : '' });
+    if (typeof q.text === 'string' && (q.text || !Number.isInteger(q.n))) out.push({ ...base, text: q.text.slice(0, 64), style: typeof q.style === 'string' ? q.style.slice(0, 255) : '' });
     else if (Number.isInteger(q.n) && q.n > 0 && q.n < 65536) out.push({ ...base, n: q.n, file: typeof q.file === 'string' ? q.file.slice(0, 255) : '' });
   }
   return out.length ? out : null;

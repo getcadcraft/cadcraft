@@ -224,7 +224,7 @@ export function readDxf(text) {
     const shapes = [];
     for (const q of own) {
       const st = styleFiles.get(q.h || ''), at = { el: q.el, x: q.x || 0, y: q.y || 0, s: q.s > 0 ? q.s : 1, r: q.r || 0, ...(q.fl & 1 ? { abs: true } : {}), ...(q.fl & 8 ? { up: true } : {}) };
-      if (q.fl & 4) { if (q.n > 0) shapes.push({ ...at, n: q.n, file: st?.font || '' }); } else if (q.text) shapes.push({ ...at, text: q.text, style: st?.name || '' });
+      if (q.fl & 4) { if (q.n > 0) shapes.push({ ...at, n: q.n, file: st?.font || '' }); } else shapes.push({ ...at, text: q.text || '', style: st?.name || '' });   // a text dash keeps its place even when its string is empty
     }
     if (shapes.length) lt.shapes = shapes;
   }
@@ -329,8 +329,8 @@ export function readDxf(text) {
             else if (c === 46) cur.s = parseFloat(v); else if (c === 50) cur.r = rad(parseFloat(v) || 0); else if (c === 44) cur.x = parseFloat(v); else if (c === 45) cur.y = parseFloat(v); else if (c === 9) cur.text = decodeText(v.trim());
           }
         }
-        if (name && pattern.length && !/^(continuous|bylayer|byblock)$/i.test(name)) {
-          const lt = { name, description: val(g, 3) || '', pattern }, own = shp.filter((q) => q.fl & 6);
+        if (name && !/^(continuous|bylayer|byblock)$/i.test(name) && !(parseInt(val(g, 70) ?? '0', 10) & 16)) {   // without dashes too: a continuous line under a name of its own
+          const lt = { name, description: decodeText(val(g, 3) || ''), pattern }, own = shp.filter((q) => q.fl & 6);
           (out.linetypes ||= []).push(lt);
           if (own.length) ltShapesRaw.push([lt, own]);
         }

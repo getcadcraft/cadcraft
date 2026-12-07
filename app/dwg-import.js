@@ -118,11 +118,12 @@ function* importSteps(db, { versionTag = '' } = {}) {
       if (!(fl & 6)) return;
       const st = styleByHandle.get(String(x.style ?? '').toUpperCase());
       const at = { el, x: +x.offset?.x || 0, y: +x.offset?.y || 0, s: x.scale > 0 ? x.scale : 1, r: +x.rotation || 0, ...(fl & 1 ? { abs: true } : {}), ...(fl & 8 ? { up: true } : {}) };
-      if (fl & 4) { if (x.shape > 0) out.push({ ...at, n: x.shape | 0, file: String(st?.font || '') }); } else if (x.text) out.push({ ...at, text: String(x.text), style: String(st?.name || '') });
+      if (fl & 4) { if (x.shape > 0) out.push({ ...at, n: x.shape | 0, file: String(st?.font || '') }); } else out.push({ ...at, text: String(x.text ?? ''), style: String(st?.name || '') });   // a text dash keeps its place even when its string is empty
     });
     return out;
   };
-  const linetypes = (db.tables?.linetypes || []).filter((l) => l.name && !/^(byblock|bylayer|continuous)$/i.test(l.name) && (l.elements || []).length)
+  // (a linetype without dashes, a continuous line under another name, is kept too: its name and description are the file's)
+  const linetypes = (db.tables?.linetypes || []).filter((l) => l.name && !/^(byblock|bylayer|continuous)$/i.test(l.name) && !(l.flags & 16))
     .map((l) => { const shapes = ltShapes(l); return { name: l.name, description: l.description || '', pattern: (l.elements || []).map((x) => +x.length || 0), ...(shapes.length ? { shapes } : {}) }; });
   const ltName = (v) => (v === undefined || v === null || v === '' ? null : ltByHandle.get(String(v).toUpperCase()) || String(v));
   const lwMm = (v) => (v === -2 || v === -3 ? v : Number.isFinite(v) && v >= 0 ? v / 100 : undefined);   // 1/100 mm → mm; -1 by layer = absent

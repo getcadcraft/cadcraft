@@ -466,7 +466,7 @@ function buildModelParts(model, records, ctx, buildErrors) {
       patternLength: r.patternLength,
       elements: r.elements.map((e, i) => {
         const o = { length: e.length };
-        if (e.flags) { o.flags = e.flags; o.shape = e.shape; o.style = hx(r._h.shapes[i]); o.offset = e.offset; o.scale = e.scale; o.rotation = e.rotation; if (e.text !== undefined) o.text = e.text; }
+        if (e.flags) { o.flags = e.flags; o.shape = e.flags & 2 ? 0 : e.shape; /* a text's number is only where its string sits in the record */ o.style = hx(r._h.shapes[i]); o.offset = e.offset; o.scale = e.scale; o.rotation = e.rotation; if (e.text !== undefined) o.text = e.text; }
         return o;
       }),
     });
