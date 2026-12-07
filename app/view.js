@@ -48,6 +48,7 @@ import { fillDist } from './fillmode.js';   // ORS2.6
 import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: the picture built in slices (prepareCache)
 import { affineMul as mul } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { RunList, BlockForms, RefPainter, lodLevel } from './blockforms.js';   // the picture's batches; blocks built once and drawn by reference
+import { GlPaint } from './glpaint.js';   // the picture's lines and fills drawn by the graphics card (WebGL2), where there is one
 
 const SNAP_PRIORITY = { end: 0, int: 0, mid: 1, cen: 1, quad: 2, node: 0, ins: 1, perp: 2, tan: 2, near: 9 };
 /** Cursor sizes (Settings → Cursor): crosshair arm, pick box side and pick tolerance, in screen px. `full` (0.8 D8.14,
@@ -104,6 +105,9 @@ function wrongKind(c, f) {
   if (c.flatFor * f.k >= FAR_PX / 2) { c.flatAt = now; return false; }
   return now - (c.flatAt || 0) > FLAT_HOLD_MS;
 }
+/** Is picture c the one to draw for a view centred on f? `geo`: the graphics card draws (glpaint.js) — its pictures keep every point in
+ *  full (glgeom.js), so one is right at any zoom and is never built again around the view. */
+const fits = (c, f, geo) => !!c.geo === geo && (geo || (!farFrom(c.origin, f) && !wrongKind(c, f)));
 
 /** Drawings with at least this many objects find what is under the pointer through a grid (nearEntities). */
 const GRID_FROM = 400;
@@ -757,6 +761,20 @@ export class View {
   /** What the view is centred on, for cacheOf (FX.157). */
   focus() { return { x: this.cx, y: this.cy, k: this.zoom }; }
 
+  /**
+   * The graphics card's painter (glpaint.js), or null: the canvas draws, as before. `view.gl = false` turns it off; there is none
+   * without WebGL2 (and float render targets), while its context is lost, and after it failed once (glFailed).
+   */
+  glPainter() {
+    if (this.gl === false || this.glFailed) return null;
+    if (this._gl === undefined) this._gl = GlPaint.make({ onChange: () => this.invalidate(true) });
+    return this._gl && this._gl.ok ? this._gl : null;
+  }
+  glOn() { return !!this.glPainter(); }
+  /** For reports and tests: the card, and what it drew since the last call. */
+  glInfo() { return this._gl ? this._gl.info() : null; }
+  glStats() { const st = this._gl?.stats; if (!st) return null; const o = { ...st }; for (const k in st) st[k] = 0; return o; }
+
   /** ORS.5 / ORS.28: what the picture depends on besides the drawing's version: the session's hidden objects (objhide.js) and the locked-layer fade (lockedlayers.js). */
   orsKey() { return ':' + (this.doc.orsHiddenVersion || 0) + ':' + (this.orsLockFade || 0); }
   /** ORS.28: may a click reach this object? What can be edited; and, when the setting allows it and no command is asking (`strict`), objects held back by a locked layer alone. */
@@ -774,20 +792,20 @@ export class View {
    */
   cacheOf(map, frozen = null, focus = null) {
     const v = this.cacheKey(map);   // ORS.5 / ORS.28: hidden objects and the locked-layer fade count too; pictures attached without an undo step (WL.14, cad-files) count too
-    const fk = frozenKey(frozen);
+    const fk = frozenKey(frozen), geo = this.glOn();
     let byKey = null;
     if (fk) {
       if (!this.frzCaches) this.frzCaches = new WeakMap();
       byKey = this.frzCaches.get(map);
       if (!byKey || byKey.version !== v) { byKey = { version: v, caches: new Map() }; this.frzCaches.set(map, byKey); }
       const h = byKey.caches.get(fk);
-      if (h && !farFrom(h.origin, focus) && !wrongKind(h, focus)) return h;
+      if (h && fits(h, focus, geo)) return h;
     }
     const hit = fk ? null : this.caches.get(map);
-    if (hit && hit.version === v && !farFrom(hit.origin, focus) && !wrongKind(hit, focus)) return hit;
+    if (hit && hit.version === v && fits(hit, focus, geo)) return hit;
     // 0.11 PERF.9: a sliced build of this very picture is under way (prepareCache): finish it now rather than build it twice
     const pc = this.pendingCache;
-    if (pc && pc.map === map && pc.v === v && pc.fk === fk && !farFrom(pc.focus, focus)) { this.pendingCache = null; return runNow(pc.gen) || this.cacheOf(map, frozen, focus); }
+    if (pc && pc.map === map && pc.v === v && pc.fk === fk && pc.geo === geo && (geo || !farFrom(pc.focus, focus))) { this.pendingCache = null; return runNow(pc.gen) || this.cacheOf(map, frozen, focus); }
     return runNow(this.cacheSteps(map, frozen, focus, v, fk, byKey));
   }
 
@@ -801,10 +819,10 @@ export class View {
    * (the same picture); a cacheOf that asks for it meanwhile finishes it at once. → the cache.
    */
   async prepareCache(map = this.doc.space, { budget = 40 } = {}) {
-    const v = this.cacheKey(map), focus = this.focus();
+    const v = this.cacheKey(map), focus = this.focus(), geo = this.glOn();
     const hit = this.caches.get(map);
-    if (hit && hit.version === v && !farFrom(hit.origin, focus) && !wrongKind(hit, focus)) return hit;
-    const pc = { map, v, fk: '', focus, gen: this.cacheSteps(map, null, focus, v, '', null) };
+    if (hit && hit.version === v && fits(hit, focus, geo)) return hit;
+    const pc = { map, v, fk: '', focus, geo, gen: this.cacheSteps(map, null, focus, v, '', null) };
     this.pendingCache = pc;
     try { await runSliced(pc.gen, { budget }); } finally { if (this.pendingCache === pc) this.pendingCache = null; this.invalidate(true); }
     return this.caches.get(map);
@@ -812,7 +830,7 @@ export class View {
 
   *cacheSteps(map, frozen, focus, v, fk, byKey, flatFor = 0) {
     const tick = ticker(32);
-    const t0 = performance.now();
+    const t0 = performance.now(), geo = this.glOn();   // geo: batches as numbers for the graphics card (glgeom.js), not canvas paths
     const viewports = [], bounds = new Map(), pictures = [], pdfs = [];
     const ext = emptyBounds();
     for (const e of map.values()) {
@@ -822,7 +840,7 @@ export class View {
       if (tick()) yield;
     }
     let origin = validBounds(ext) ? { x: (ext.minX + ext.maxX) / 2, y: (ext.minY + ext.maxY) / 2 } : { x: 0, y: 0 };
-    if (farFrom(origin, focus)) origin = { x: focus.x, y: focus.y };   // the extents' centre is too far from what is on screen: build around the view
+    if (!geo && farFrom(origin, focus)) origin = { x: focus.x, y: focus.y };   // the extents' centre is too far from what is on screen: build around the view
     // construction lines (DR.6) never go into the cached paths: drawCache clips each one to the screen every time
     const rays = [], rest = [];
     for (const e of map.values()) {
@@ -835,9 +853,9 @@ export class View {
     // one Path2D per colour × lineweight × alpha, kept from `origin`; an opaque item that lies over lines or texts already in the run starts
     // a new run; after ORS_RUNS_MAX runs the rest share the last one). walk.js may pass a 4th argument { alpha (0–1: transparency), wipe (a
     // fill in the background colour) } (P.5, P.6).
-    const list = new RunList({ origin, ext, maxRuns: ORS_RUNS_MAX, lod: this.lod !== false });
+    const list = new RunList({ origin, ext, maxRuns: ORS_RUNS_MAX, lod: this.lod !== false, geo });
     // a block is built once and each reference of it is one record in the picture (blockforms.js); `flatFor`: not at this zoom (wrongKind)
-    const forms = this.blockForms !== false && !flatFor && typeof Path2D !== 'undefined' ? (this.forms ||= new BlockForms()).session(this.doc, frozen, { lod: this.lod !== false }) : null;
+    const forms = this.blockForms !== false && !flatFor && (geo || typeof Path2D !== 'undefined') ? (this.forms ||= new BlockForms()).session(this.doc, frozen, { lod: this.lod !== false, geo }) : null;
     const sink = {
       ...list.sink(),
       viewport(e) { viewports.push(e); },
@@ -847,11 +865,11 @@ export class View {
     if (forms) sink.share = (info) => forms.take(info, list);
     // 0.11 PERF.9: the walk as a generator (walkSteps): it pauses between objects and inside big block references; the same picture
     yield* walkSteps(this.doc, rest, sink, { frozen, lockFade: this.orsLockFade || 0, solids: map === this.doc.model && this.doc.solids?.length ? this.doc.solids : null });   // sg-2323: + the kept solids and meshes of model space   // ORS.28
-    if (forms && focus && Number.isFinite(focus.k) && list.farR * focus.k > FAR_PX) return yield* this.cacheSteps(map, frozen, focus, v, fk, byKey, list.farR);   // a form too wide for this zoom: without forms
+    if (forms && !geo && focus && Number.isFinite(focus.k) && list.farR * focus.k > FAR_PX) return yield* this.cacheSteps(map, frozen, focus, v, fk, byKey, list.farR);   // a form too wide for this zoom: without forms
     const layers = list.finish();
     const flat = (k) => layers.length === 1 ? layers[0][k] : layers.flatMap((r) => r[k]);   // the whole picture's batches, in order (tests, perf reports)
     const cache = { version: v, origin, runs: layers, paths: flat('paths'), fills: flat('fills'), texts: flat('texts'), points: list.points, viewports, rays, pictures, pdfs, masks: flat('masks'), over: flat('over'), bounds, ms: performance.now() - t0,
-      placed: list.placed, farR: list.farR, t0: list.t0, flatFor, flatAt: flatFor ? performance.now() : 0, segs: list.segs, forms: forms ? forms.stats : null };
+      placed: list.placed, farR: list.farR, t0: list.t0, flatFor, flatAt: flatFor ? performance.now() : 0, segs: list.segs, forms: forms ? forms.stats : null, geo, pages: list.pages };
     if (fk) {   // the frozen-set store may have been replaced meanwhile (a sliced build): put it where cacheOf looks now
       let bk = this.frzCaches?.get(map);
       if (!bk || bk.version !== v) { bk = byKey && byKey.version === v ? byKey : { version: v, caches: new Map() }; this.frzCaches.set(map, bk); }
@@ -1065,6 +1083,16 @@ export class View {
 
   /** Stroke and fill a cache through T (world → CSS px). */
   drawCache(ctx, cache, T, clip = null) {   // clip { x0, y0, x1, y1 } (CSS px in the pane): nothing outside it shows (a viewport's box)
+    if (cache.geo) {   // a picture kept for the graphics card: glpaint.js draws it (the same runs, in the same order)
+      let ok = false;
+      try { ok = !!this._gl?.ok && this._gl.drawCache(this, ctx, cache, T, clip); } catch (err) { console.warn('glpaint: failed, the canvas draws from now on —', err?.message || err); this.glFailed = true; }
+      if (!ok) {   // the card is gone: the pictures are built for the canvas and drawn in the next frame (asked for once this redraw is over: it forgets what was asked during it)
+        if (this._gl?.ok) this.glFailed = true;   // …or it would not draw onto this canvas: it is not asked again
+        this.caches = new WeakMap(); this.frzCaches = new WeakMap();
+        queueMicrotask(() => this.invalidate(true));
+      }
+      return;
+    }
     const d = this.dpr, o = cache.origin, k = Math.hypot(T[0], T[1]);
     if (cache.pdfs?.length && this.pdfPaint) this.pdfPaint(ctx, cache.pdfs, T, { dpr: d, ox: this.x0, oy: this.y0, zoom: k, onReady: () => this.invalidate(true) });
     if (cache.pictures?.length) drawPictures(ctx, cache.pictures, T, { doc: this.doc, dpr: d, ox: this.x0, oy: this.y0, onReady: () => this.invalidate(true) });
