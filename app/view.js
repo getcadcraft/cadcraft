@@ -936,6 +936,7 @@ export class View {
       this._movePending = false; this._otherBase = false;
       // …and a long zoom draws in full again on the way once the picture is scaled well past what it was made at, if that is cheap enough
       const far = onlyMoved && this.moveShot && (this.zoom / this.moveShot.zoom > 1.6 || this.moveShot.zoom / this.zoom > 1.6) && Math.max(this.lastBaseMs || 0, this.drawMs || 0) < SHOT_REFRESH_MS;
+      if (onlyMoved) this.movedAt = performance.now();   // strokeOutline: the view is moving
       if (onlyMoved && this.glMoveFits(far)) this.renderGlMove();
       else if (onlyMoved && !far && this.moveShotFits()) this.drawMoveShot();
       else {
@@ -1460,6 +1461,30 @@ export class View {
     for (const t of attrTexts(e, blk)) this.traceLocal(ctx, t, M);
     return true;
   }
+  /**
+   * Stroke the outline of `ents` (hover, selection), traced once for a view and kept (a Path2D in pane px): a pointer move with
+   * the view still draws it again without tracing. While the view moves it is the kept outline moved and scaled to where the view
+   * is, and it is traced again once the view rests (MOVE_REST_MS), so a big block is traced once per stop, not on every frame.
+   */
+  strokeOutline(ctx, slot, ents, lw) {
+    const trace = () => { ctx.lineWidth = lw; ctx.beginPath(); for (const e of ents) this.traceEntity(ctx, e); ctx.stroke(); };
+    if (typeof Path2D === 'undefined' || !ents.length) { trace(); return; }
+    const K = (this.outlines ||= {}), c = K[slot], ids = ents.map((e) => e.id).join(',');
+    const same = !!c && c.ids === ids && c.ver === this.doc.version && c.doc === this.doc && c.space === this.doc.space && c.tw === this.tw && c.w === this.w && c.h === this.h;
+    if (same && c.cx === this.cx && c.cy === this.cy && c.zoom === this.zoom) { ctx.lineWidth = lw; ctx.stroke(c.path); return; }
+    if (same && performance.now() - (this.movedAt || 0) < MOVE_REST_MS - 10) {   // moving: the kept outline, moved and scaled
+      const k = this.zoom / c.zoom;
+      ctx.save(); ctx.transform(k, 0, 0, k, this.w / 2 - (c.w / 2) * k + (c.cx - this.cx) * this.zoom, this.h / 2 - (c.h / 2) * k - (c.cy - this.cy) * this.zoom);
+      ctx.lineWidth = lw / k; ctx.stroke(c.path); ctx.restore();
+      clearTimeout(this._outlineTimer); this._outlineTimer = setTimeout(() => this.invalidate(), MOVE_REST_MS);   // traced again where the view rests
+      return;
+    }
+    const path = new Path2D();
+    for (const e of ents) this.traceEntity(path, e);
+    K[slot] = { path, ids, ver: this.doc.version, doc: this.doc, space: this.doc.space, tw: this.tw, w: this.w, h: this.h, cx: this.cx, cy: this.cy, zoom: this.zoom };
+    ctx.lineWidth = lw; ctx.stroke(path);
+  }
+
   /** One object of a block, its primitives kept (in the block's coordinates), through M (block → pane px). */
   traceLocal(ctx, c, M) {
     let ps = localPrims.get(c);
@@ -1545,15 +1570,14 @@ export class View {
     // hover
     if (full && st.hover && !st.selection.has(st.hover) && !st.preview.some((e) => e.ghost)) {   // TRIM / EXTEND show the piece, not the object
       const e = this.doc.get(st.hover);
-      if (e) { ctx.strokeStyle = this.colors.action; ctx.lineWidth = 3; ctx.globalAlpha = 0.45; ctx.beginPath(); this.traceEntity(ctx, e); ctx.stroke(); ctx.globalAlpha = 1; }
+      if (e) { ctx.strokeStyle = this.colors.action; ctx.globalAlpha = 0.45; this.strokeOutline(ctx, 'hover', [e], 3); ctx.globalAlpha = 1; }
     }
     // selection: dashed in the action colour, with grips
     if (st.selection.size) {
       ctx.strokeStyle = this.colors.action; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
-      ctx.beginPath();
-      let n = 0;
-      for (const id of st.selection) { const e = this.doc.get(id); if (e && ++n <= 5000) this.traceEntity(ctx, e); }
-      ctx.stroke();
+      const sel = [];
+      for (const id of st.selection) { const e = this.doc.get(id); if (e && sel.push(e) >= 5000) break; }
+      this.strokeOutline(ctx, 'sel', sel, 2);
       ctx.setLineDash([]);
       if (full && st.grips.length) {
         const gh = this.coarse ? 7 : 4;   // grips for a finger (S.8) are bigger

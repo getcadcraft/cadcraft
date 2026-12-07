@@ -9816,5 +9816,27 @@ section('A block reference outlined (hover, selection) walks its nested blocks: 
   ok(tiny.ops.length > 0 && tiny.ops.length <= 8 && tiny.ops.every((o) => o[0] !== 'A'), 'under a pixel: dots only', tiny.ops.length);
 }
 
+section('Picking a block reference scaled unevenly or flat (sx 1, sy 0) measures only the parts near the pointer, the same distance as all its prims (geom.js distBlock / distFlat)');
+{
+  const doc = new Doc();
+  doc.change('blk', () => {
+    doc.defineBlock({ name: 'TUBE', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 3, y2: 1 }, { type: 'arc', layer: '0', cx: 1, cy: 1, r: 1, a0: 0, a1: 2 }, { type: 'circle', layer: '0', cx: 4, cy: 0, r: 0.5 }] });
+    doc.defineBlock({ name: 'RIG', base: { x: 0, y: 0 }, entities: [
+      { type: 'insert', layer: '0', block: 'TUBE', x: 0, y: 0, rot: 0.4, sx: 2, sy: 0.5 },
+      { type: 'insert', layer: '0', block: 'TUBE', x: 10, y: 2, rot: 0, sx: 1, sy: 0 },
+      { type: 'insert', layer: '0', block: 'TUBE', x: -5, y: 6, rot: 1.1, sx: -0.01, sy: 1.6e-18 },
+      { type: 'line', layer: '0', x1: -8, y1: -3, x2: 12, y2: -3 }] });
+  });
+  let id; doc.change('ins', () => { id = doc.add({ type: 'insert', layer: '0', block: 'RIG', x: 100, y: 50, rot: 0.3, sx: 1.5, sy: 3 }).id; });
+  const e = doc.get(id), B = doc.blocks;
+  let worst = 0;
+  for (let i = 0; i < 60; i++) {
+    const q = { x: 80 + (i * 7.3) % 45, y: 30 + (i * 5.9) % 45 };
+    let all = Infinity; for (const p of G.prims(e, B)) all = Math.min(all, G.distToPrim(p, q));
+    worst = Math.max(worst, Math.abs(G.distToEntity(e, q, B) - all));
+  }
+  ok(worst < 1e-6, 'sixty points: the same nearest distance as measuring every prim', worst);
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

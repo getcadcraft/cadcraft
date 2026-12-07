@@ -78,6 +78,8 @@ export class Doc {
     this.textStyles = new Map();    // name → { font, h, wf, obl } — a file's text styles (STYLE table; Properties lists them; dwg-props / cad-files)
     this.dimStyles = new Map();     // name → st — a file's named dimension styles (DIMSTYLE table; a dimension's `dimstyle` names one)
     this.blocks = new Map();        // name → { name, base:{x,y}, entities[], attdefs?[] }  (attributes: geom.attrTexts)
+    // blocks.gen: changes whenever a block is set or removed or the drawing changes, so what is kept per block (geom.js blockBox) is checked once per change, not on every pointer move
+    { let n = 0; const m = this.blocks; for (const k of ['set', 'delete', 'clear']) { const f = m[k]; m[k] = function (...a) { n++; return f.apply(this, a); }; } Object.defineProperty(m, 'gen', { get: () => this.version + ':' + n }); }
     this.ole = [];                  // OLE objects a DWG held that CadCraft does not show: [{ layer, flags, mode, data (base64) }], written back on save (0.7 D7.23, ole.js)
     this.solids = [];               // other programs' 3D solids (ACIS): [{ type, layer, color, acis }], shown read-only on the 3D tab, written back on save (0.7 D7.25, acis-cad.js)
     this.nextId = 1;

@@ -787,21 +787,69 @@ export function distToEntity(e, q, blocks) {
 function distInsert(e, q, blocks, best, depth) {
   const blk = blocks?.get(e.block);
   if (!blk || depth > 16) return best;
-  const m = insertMatrix(e, blk), sc = similarityScale(m), inv = sc && !blk.bp ? mInverse(m) : null;
-  const box = inv ? blockBox(blk, blocks, 0) : null;
-  if (!box) { for (const p of prims(e, blocks, depth)) best = Math.min(best, distToPrim(p, q)); return best; }
-  const qb = mApply(inv, q), ents = blk.entities;
-  const order = [];
-  for (let i = 0; i < ents.length; i++) { const d = boxDist(box.boxes[i], qb) * sc; if (d < best) order.push([d, i]); }
+  return distBlock(e, blk, insertMatrix(e, blk), q, blocks, best, depth);
+}
+/**
+ * distBlock through a transform that flattens (a scale of 0 one way: AutoCAD draws such a reference as a line): no way back into
+ * the block's coordinates, so each part's box goes out to the world instead (its corners through M) and only parts whose box there
+ * is nearer than the best are measured, in the world.
+ */
+function distFlat(e, blk, box, M, q, blocks, best, depth) {
+  const ents = blk.entities, order = [];
+  for (let i = 0; i < ents.length; i++) {
+    const b = box.boxes[i];
+    if (!b || !validBounds(b)) { order.push([0, i]); continue; }
+    const w = emptyBounds();
+    for (const [x, y] of [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]]) growPt(w, M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]);
+    const d = boxDist(w, q);
+    if (d < best) order.push([d, i]);
+  }
   order.sort((x, y) => x[0] - y[0]);
   for (const [d, i] of order) {
     if (d >= best) break;
-    const c = ents[i];
-    if (c.type === 'insert') { best = Math.min(best, distInsert(c, qb, blocks, best / sc, depth + 1) * sc); continue; }
-    for (const p of prims(c, blocks, depth + 1)) best = Math.min(best, distToPrim(p, qb) * sc);
+    const c = ents[i], nb = c.type === 'insert' ? blocks.get(c.block) : null;
+    if (nb && depth < 16) { best = Math.min(best, distBlock(c, nb, mMul(M, insertMatrix(c, nb)), q, blocks, best, depth + 1)); continue; }
+    if (c.type === 'insert') continue;
+    for (const p of prims(c, blocks, depth + 1)) for (const t of txPrim(p, M)) best = Math.min(best, distToPrim(t, q));
   }
-  if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) for (const t of txPrim(p, m)) best = Math.min(best, distToPrim(t, q));
-  for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const r of txPrim(p, m)) best = Math.min(best, distToPrim(r, q));
+  if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) for (const t of txPrim(p, M)) best = Math.min(best, distToPrim(t, q));
+  for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const r of txPrim(p, M)) best = Math.min(best, distToPrim(r, q));
+  return best;
+}
+/** The smallest stretch of m's linear part (its smaller singular value): no distance shrinks by more through m. */
+function minStretch(m) {
+  const [a, b, c, d] = m, E = (a * a + b * b + c * c + d * d) / 2, det = Math.abs(a * d - b * c);
+  return Math.sqrt(Math.max(0, E - Math.sqrt(Math.max(0, E * E - det * det))));
+}
+/**
+ * distInsert for reference e of blk through M (blk's coordinates → world, nested references included): q goes into the block's
+ * coordinates, a part's box nearer than the best so far (through M's smallest stretch) is measured, nearest first. Through a
+ * similarity a part is measured in the block's coordinates; a reference scaled unevenly (sx ≠ sy, anywhere in the nesting)
+ * measures only those parts' prims in the world, instead of all of them (the stage's unevenly scaled trusses: 1 s a move).
+ */
+function distBlock(e, blk, M, q, blocks, best, depth) {
+  const sc = similarityScale(M), smin = sc || minStretch(M), inv = smin > 1e-12 && !blk.bp ? mInverse(M) : null;
+  const box = !blk.bp ? blockBox(blk, blocks, 0) : null;
+  if (box && !inv) return distFlat(e, blk, box, M, q, blocks, best, depth);
+  if (!box) {   // parametric parts: its prims, through what is above it
+    const up = depth ? mMul(M, mInverse(insertMatrix(e, blk)) || [1, 0, 0, 1, 0, 0]) : null;
+    for (const p of prims(e, blocks, depth)) { if (!up) { best = Math.min(best, distToPrim(p, q)); continue; } for (const t of txPrim(p, up)) best = Math.min(best, distToPrim(t, q)); }
+    return best;
+  }
+  const qb = mApply(inv, q), ents = blk.entities;
+  const order = [];
+  for (let i = 0; i < ents.length; i++) { const d = boxDist(box.boxes[i], qb) * smin; if (d < best) order.push([d, i]); }
+  order.sort((x, y) => x[0] - y[0]);
+  for (const [d, i] of order) {
+    if (d >= best) break;
+    const c = ents[i], nb = c.type === 'insert' ? blocks.get(c.block) : null;
+    if (nb && depth < 16) { best = Math.min(best, distBlock(c, nb, mMul(M, insertMatrix(c, nb)), q, blocks, best, depth + 1)); continue; }
+    if (c.type === 'insert') continue;
+    if (sc) { for (const p of prims(c, blocks, depth + 1)) best = Math.min(best, distToPrim(p, qb) * sc); }
+    else for (const p of prims(c, blocks, depth + 1)) for (const t of txPrim(p, M)) best = Math.min(best, distToPrim(t, q));
+  }
+  if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) for (const t of txPrim(p, M)) best = Math.min(best, distToPrim(t, q));
+  for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const r of txPrim(p, M)) best = Math.min(best, distToPrim(r, q));
   return best;
 }
 /**
@@ -837,8 +885,11 @@ const boxDist = (b, p) => (b && validBounds(b) ? Math.hypot(Math.max(b.minX - p.
 const blockBoxes = new WeakMap();
 function blockBox(blk, blocks, depth) {
   if (depth > 16 || blk.bp) return null;
-  const hit = blockBoxes.get(blk);
-  if (hit && hit.ents === blk.entities && hit.n === blk.entities.length && hit.blocks === blocks && hit.deps.every(([n, o]) => blocks.get(n) === o && blockBox(o, blocks, depth + 1))) return hit;
+  const hit = blockBoxes.get(blk), gen = blocks?.gen;
+  if (hit && hit.ents === blk.entities && hit.n === blk.entities.length && hit.blocks === blocks) {
+    if (gen !== undefined && hit.gen === gen) return hit;   // checked since the drawing last changed (doc.js blocks.gen): not again on every pointer move
+    if (hit.deps.every(([n, o]) => blocks.get(n) === o && blockBox(o, blocks, depth + 1))) { hit.gen = gen; return hit; }
+  }
   const deps = [], boxes = [], all = emptyBounds();
   for (const c of blk.entities) {
     let b;
@@ -860,7 +911,7 @@ function blockBox(blk, blocks, depth) {
     if (validBounds(b)) { growPt(all, b.minX, b.minY); growPt(all, b.maxX, b.maxY); }
   }
   if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) primBounds(p, all);
-  const out = { ents: blk.entities, n: blk.entities.length, blocks, deps, boxes, all };
+  const out = { ents: blk.entities, n: blk.entities.length, blocks, deps, boxes, all, gen: blocks?.gen };
   blockBoxes.set(blk, out);
   return out;
 }
