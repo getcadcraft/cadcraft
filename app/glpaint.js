@@ -29,6 +29,11 @@
  * fills summed and painted one by one took 8 ms, a run at a time 5 ms. Fills whose boxes overlap cannot share their sums, so `acc`
  * has CHANNELS: a fill takes the first channel free under its box, and the wave ends when none is (or the canvas has to draw).
  *
+ * A ZOOM UNDER WAY. What costs the canvas time at every new zoom is its texts and metafile pictures (glyphs at a new size), not the
+ * card's lines. While a zoom is under way view.js asks for the lines alone (view.glPart 'lines') and lays over and under them the
+ * texts and the pictures of the last full redraw, each on a canvas of its own (`layers`, from the calls that redraw made: `begin` /
+ * `end`), moved and scaled; at rest the picture is drawn in full as ever.
+ *
  * WHEN IT IS NOT USED. No WebGL2, no float render targets, a software renderer, a lost context or any error: view.js draws with the
  * canvas code as before (GlPaint.make → null, `ok` false). view.gl = false turns it off.
  */
@@ -403,15 +408,16 @@ export class GlPaint {
     this.size(cv.width, cv.height);
     this.now = performance.now();
     const d = view.dpr, o = cache.origin, k = Math.hypot(T[0], T[1]), W = cv.width, H = cv.height;
-    if (cache.pdfs?.length && view.pdfPaint) view.pdfPaint(ctx, cache.pdfs, T, { dpr: d, ox: view.x0, oy: view.y0, zoom: k, onReady: () => view.invalidate(true) });
-    if (cache.pictures?.length) drawPictures(ctx, cache.pictures, T, { doc: view.doc, dpr: d, ox: view.x0, oy: view.y0, onReady: () => view.invalidate(true) });
+    const bare = view.glPart === 'lines';   // a zoom under way: the card's part alone (the texts and pictures are laid on by view.js, as they last were)
+    if (this.rec && !bare) this.rec.push({ cache, T: [T[0], T[1], T[2], T[3], T[4], T[5]], clip });
+    if (!bare) this.pictures(view, ctx, cache, T, k);
     const base = [d * T[0], d * T[1], d * T[2], d * T[3], d * (T[0] * o.x + T[2] * o.y + T[4] + view.x0), d * (T[1] * o.x + T[3] * o.y + T[5] + view.y0)];
     const lwOn = !!view.lwDisplay, ppm = lwOn ? view.paperPxPerMm() : 0, mg = ((lwOn ? Math.max(MAX_PX, 2.2 * ppm + 1) : 1) + 2) * d;   // the widest stroke
     const cl = (v, n) => (v < 0 ? 0 : v > n ? n : v);
     const css = { x0: Math.max(0, clip ? clip.x0 : 0), y0: Math.max(0, clip ? clip.y0 : 0), x1: Math.min(view.w, clip ? clip.x1 : view.w), y1: Math.min(view.h, clip ? clip.y1 : view.h) };   // what shows, CSS px in the pane
     const rect = { x0: cl(Math.floor(d * (css.x0 + view.x0)), W), y0: cl(Math.floor(d * (css.y0 + view.y0)), H), x1: cl(Math.ceil(d * (css.x1 + view.x0)), W), y1: cl(Math.ceil(d * (css.y1 + view.y0)), H) };   // …and on the canvas
     const runs = cache.runs, last = runs.length ? runs[runs.length - 1] : null;
-    const tail = () => view.drawRun(ctx, { fills: [], lines: [], paths: [], masks: [], over: [], refs: [], texts: last ? last.texts : [] }, T, k, d, cache, base, null, 0);   // construction lines, points, the last run's texts
+    const tail = () => view.drawRun(ctx, { fills: [], lines: [], paths: [], masks: [], over: [], refs: [], texts: last && !bare ? last.texts : [] }, T, k, d, cache, base, null, 0);   // construction lines, points, the last run's texts
     if (rect.x1 <= rect.x0 || rect.y1 <= rect.y0) { tail(); return true; }
     const F = this.F = {
       view, ctx, T, rect, css, d, lwOn, ppm, pending: [], pend: new Set(),
@@ -440,7 +446,7 @@ export class GlPaint {
         for (const m of run.masks) this.fillBatch(m.g, base, this.fillColor(m.wipe ? null : m.color, 1));
         if (run.over?.length) for (const p of run.over) this.batch(p.g, base);
       }
-      if (run !== last && run.texts.length && this.textsShow(run.texts, T, k)) { F.pending.push(run); F.pend.add(run.seq); }
+      if (run !== last && !bare && run.texts.length && this.textsShow(run.texts, T, k)) { F.pending.push(run); F.pend.add(run.seq); }
     }
     this.flush();
     if (this.fresh) {   // pages went to the card in this redraw: did they fit? (asked once then, not every redraw: the answer waits for the card)
@@ -453,9 +459,49 @@ export class GlPaint {
     return true;
   }
 
+  /** A picture's PDF pages and pictures (the canvas draws them, under the linework). */
+  pictures(view, ctx, cache, T, k) {
+    const d = view.dpr;
+    if (cache.pdfs?.length && view.pdfPaint) view.pdfPaint(ctx, cache.pdfs, T, { dpr: d, ox: view.x0, oy: view.y0, zoom: k, onReady: () => view.invalidate(true) });
+    if (cache.pictures?.length) drawPictures(ctx, cache.pictures, T, { doc: view.doc, dpr: d, ox: view.x0, oy: view.y0, onReady: () => view.invalidate(true) });
+  }
+  /** A full redraw of the view's own canvas begins / is over: its calls are kept (`calls`), for `layers`; `uploaded`: pages went to the card in it. */
+  begin() { this.rec = []; this.up0 = this.stats.uploads; }
+  end() { this.calls = this.rec; this.rec = null; this.layerOf = null; this.uploaded = this.stats.uploads !== this.up0; }
+  /**
+   * What the canvas drew in the last full redraw, on two canvases the size of the view's (made once per redraw, when first asked for):
+   * → { under: its PDF pages and pictures, over: its texts } (null: there are none). A viewport's are cut to its box. view.js shows them
+   * moved and scaled while a zoom is under way.
+   */
+  layers(view, like) {
+    if (this.layerOf) return this.layerOf;
+    const d = view.dpr, W = like.width, H = like.height, got = { under: null, over: null };
+    const on = (key) => {
+      if (got[key]) return got[key].getContext('2d');
+      const c = this[key + 'Cv'] ||= document.createElement('canvas');
+      if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+      const g = c.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+      got[key] = c;
+      return g;
+    };
+    const cut = (g, clip) => { g.save(); if (clip) { g.setTransform(d, 0, 0, d, d * view.x0, d * view.y0); g.beginPath(); g.rect(clip.x0, clip.y0, clip.x1 - clip.x0, clip.y1 - clip.y0); g.clip(); } };
+    for (const { cache, T, clip } of this.calls || []) {
+      const k = Math.hypot(T[0], T[1]);
+      if ((cache.pdfs?.length && view.pdfPaint) || cache.pictures?.length) { const g = on('under'); cut(g, clip); this.pictures(view, g, cache, T, k); g.restore(); }
+      if (cache.runs.some((r) => r.texts.length && this.textsShow(r.texts, T, k, clip || null))) {
+        const g = on('over'); cut(g, clip);
+        for (const r of cache.runs) if (r.texts.length) view.drawTexts(g, r.texts, T);
+        g.restore();
+      }
+    }
+    for (const key of ['under', 'over']) if (!got[key] && this[key + 'Cv']) { this[key + 'Cv'].width = this[key + 'Cv'].height = 0; this[key + 'Cv'] = null; }   // (its memory given back)
+    return (this.layerOf = got);
+  }
+
   /** Will view.drawTexts draw any of these (tall enough to read, on the canvas)? */
-  textsShow(texts, T, k) {
-    const c = this.F.css;
+  textsShow(texts, T, k, box = undefined) {
+    const c = box === undefined ? this.F.css : box || { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
     for (const { e } of texts) {
       const hpx = e.h * k;
       if (hpx < 1.5) continue;

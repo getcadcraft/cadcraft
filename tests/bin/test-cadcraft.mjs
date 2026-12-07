@@ -9081,6 +9081,20 @@ section('The picture for the graphics card: records, cover, pages; the painter w
     ok(orderC === orderG && orderC.length >= 3 && waves.every((w) => !w.includes('cover') || w[0] === 'sums') && kinds.indexOf('lines') < kinds.indexOf('composite') && kinds.lastIndexOf('composite') < kinds.lastIndexOf('texts')
       && kinds.lastIndexOf('lines') < kinds.lastIndexOf('composite') && dG.ev.filter((e) => e.kind === 'texts').flatMap((e) => e.s).filter((t) => t === 'P-1').length === 3,
       'fills and lines reach the card in the order the canvas draws them, run by run (a wave sums its fills first, then paints fills and lines in turn); the picture of the card is on the canvas before the texts that follow it', orderC + ' / ' + orderG + ' : ' + kinds.join(' '));
+    {   // a zoom under way: the card's part alone, and the texts of the last full redraw on a canvas of their own
+      vG._gl.begin(); const full = draw(vG, cG); vG._gl.end();
+      vG.glPart = 'lines'; const bare = draw(vG, cG); vG.glPart = undefined;
+      const count = (d, kind) => d.ev.filter((e) => e.kind === kind && (kind !== 'texts' || e.s.length)).length, textsOf = (list) => list.filter((e) => e.kind === 'texts').flatMap((e) => e.s).sort().join('|');
+      const made = [], create = document.createElement;
+      document.createElement = () => { const c = canvas(), el = { width: 0, height: 0, getContext: () => c.ctx }; made.push(el); return el; };
+      ev.length = 0;
+      const l1 = vG._gl.layers(vG, { width: 4000, height: 3200 }), drawn = textsOf(ev), l2 = vG._gl.layers(vG, { width: 4000, height: 3200 });
+      document.createElement = create;
+      ok(count(bare, 'texts') === 0 && count(full, 'texts') > 0 && count(bare, 'lines') === count(full, 'lines') && count(bare, 'cover') === count(full, 'cover') && same(ofCard(vG, bare.ev), sG)
+        && l1.under === null && made.length === 1 && l1.over === made[0] && l1.over.width === 4000 && l1.over.height === 3200 && drawn.length > 0 && drawn === textsOf(full.ev) && l2 === l1,
+        'a zoom under way (view.glPart "lines"): the card draws the same lines and fills, the canvas no text; the texts of the last full redraw go once onto a canvas of their own (no pictures here: none kept)',
+        JSON.stringify([count(bare, 'texts'), count(full, 'texts'), count(bare, 'lines'), count(full, 'lines'), l1.under, made.length, drawn === textsOf(full.ev), l2 === l1]));
+    }
     const far = draw(vG, cG, 1, 1e6, 1e6), zoomed = draw(vG, cG, 40, 50, 300);
     const nFar = [...ofCard(vG, far.ev).values()].reduce((n, s) => n + s[0], 0), nZoom = [...ofCard(vG, zoomed.ev).values()].reduce((n, s) => n + s[0], 0), nAll = [...sG.values()].reduce((n, s) => n + s[0], 0);
     ok(nFar <= 2 && far.ev.every((e) => e.kind !== 'cover') && nZoom > 0 && nZoom < nAll / 2, 'off the screen nothing of a block or a fill is sent; zoomed in on one block, a fraction of the picture', nFar + ' ' + nZoom + ' of ' + nAll);

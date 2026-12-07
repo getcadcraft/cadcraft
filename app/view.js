@@ -123,6 +123,7 @@ export const SHEET_LOOK = Object.freeze({ paper: '#ffffff', ink: '#000000', desk
 const ORS_FILL_RUNS = 4000;   // ORS.4: how many in-order fill batches one cache keeps before it merges by look again
 const MOVE_SHOT_MS = 50;   // 0.11 PERF.17 / PERF.28: a full redraw slower than this → pans and wheel zooms move the last picture until they rest
 const MOVE_REST_MS = 160;
+const GL_MOVE_MS = 24;   // the card draws the lines (glpaint.js): a full redraw slower than this → a zoom shows the lines live and the texts and pictures as they last were, until it rests
 const BACKDROP_IDLE_MS = 220;
 const SHOT_REFRESH_MS = 150;   // a moved picture scaled past 1.6× either way is drawn in full again mid-gesture when a full redraw costs less than this   // the view this long at rest → the pictures under the moved one are made (buildBackdrop), one per pause   // …and this long after the last move the drawing is drawn in full again
 const ORS_RUNS_MAX = 256;   // ORS.4: how many draw-order runs one cache keeps (each is fills, lines, masks, texts); past it the rest share the last run (measured cad-11: 2,000 runs made a zoomed-in redraw of 100,000 objects 2 to 4 times slower)
@@ -897,16 +898,24 @@ export class View {
       this._movePending = false; this._otherBase = false;
       // …and a long zoom draws in full again on the way once the picture is scaled well past what it was made at, if that is cheap enough
       const far = onlyMoved && this.moveShot && (this.zoom / this.moveShot.zoom > 1.6 || this.moveShot.zoom / this.zoom > 1.6) && Math.max(this.lastBaseMs || 0, this.drawMs || 0) < SHOT_REFRESH_MS;
-      if (onlyMoved && !far && this.moveShotFits()) this.drawMoveShot();
+      if (onlyMoved && this.glMoveFits(far)) this.renderGlMove();
+      else if (onlyMoved && !far && this.moveShotFits()) this.drawMoveShot();
       else {
         clearTimeout(this._restTimer); this._restTimer = 0;
-        const t0 = performance.now();
-        this.renderBase();
+        const t0 = performance.now(), gl = this.glOn() ? this._gl : null, was = this.lastFull;
+        gl?.begin();
+        try { this.renderBase(); } finally { gl?.end(); }
         this.lastBaseMs = performance.now() - t0;
         this.takeMoveShot();
         this.scheduleBackdrop();
+        const full = this.lastFull = gl && !this.panes && !this.entered ? { key: this.moveKey(), doc: this.doc, space: this.doc.space, cx: this.cx, cy: this.cy, zoom: this.zoom, at: this.toScreen(this.cx, this.cy) } : null;
         // what a full redraw costs is mostly the card's (1,000,000 objects: 10 ms of script, 700 ms to the next frame): measure to the next frame
-        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { this.drawMs = Math.max(this.lastBaseMs, performance.now() - t0); });
+        // …and on the card, a redraw at another zoom that is slow with nothing new sent to it is the canvas's texts at their new size: two running, and it is said of this picture (glMoveFits) until one is fast again
+        const zoomed = !!full && !!was && was.key === full.key && was.zoom !== full.zoom && !gl.uploaded;
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
+          this.drawMs = Math.max(this.lastBaseMs, performance.now() - t0);
+          if (zoomed) { this.slowRuns = this.drawMs > GL_MOVE_MS ? (this.slowRuns || 0) + 1 : 0; this.slowKey = this.slowRuns >= 2 ? full.key : null; }
+        });
       }
       this.dirtyBase = false;
     }
@@ -917,6 +926,39 @@ export class View {
   moveKey() {
     return [this.doc.version, this.doc.pictureVersion || 0, this.orsKey(), this.tw || 0, this.base.width, this.base.height, this.dpr, this.w, this.h, this.x0, this.y0, this.grid, this.lwDisplay, this.ucs,
       this.colors?.bg, this.colors?.ink, this.colors?.desk, this.underlayKey?.() ?? ''].join('|');
+  }
+  /**
+   * A zoom under way on a picture the card draws (glpaint.js), whose full redraw is slow (GL_MOVE_MS: the canvas's texts and metafile
+   * pictures at every new size): may the lines be drawn live, sharp in every frame, with the texts and pictures of the last full redraw
+   * moved and scaled over and under them? The full redraw follows when the movement rests. `view.glMove = false` turns it off.
+   */
+  glMoveFits(far = false) {
+    const f = this.lastFull;
+    if (!f || this.glMove === false || this.noMoveShot || this.panes || this.entered || f.doc !== this.doc || f.space !== this.doc.space || !(this.zoom / f.zoom < 4096 && f.zoom / this.zoom < 4096)) return false;
+    if (!this.glOn() || f.key === this.glSlowKey || f.key !== this.moveKey()) return false;
+    return (this.zoom !== f.zoom && f.key === this.slowKey) || (!far && this.moveShotFits());   // …or wherever the whole last picture would be shown moved (a slow redraw)
+  }
+  renderGlMove() {
+    const f = this.lastFull;
+    let l = { under: null, over: null };
+    try { l = this._gl.layers(this, this.base); } catch (err) { console.warn('glpaint: no texts while zooming —', err?.message || err); this.glMove = false; }   // (this frame: the lines alone; then as before)
+    this.glPart = 'lines';
+    this.glShots = { under: l.under && { ...f, canvas: l.under }, over: l.over && { ...f, canvas: l.over } };
+    const t0 = performance.now();
+    try { this.renderBase(); } finally { this.glPart = undefined; this.glShots = null; }
+    this.glMoves = (this.glMoves || 0) + 1;
+    // lines the card itself is slow at (three such frames running): the whole last picture moved, as before
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { this.glSlow = performance.now() - t0 > MOVE_SHOT_MS ? (this.glSlow || 0) + 1 : 0; if (this.glSlow >= 3) this.glSlowKey = f.key; });
+    clearTimeout(this._restTimer);
+    this._restTimer = setTimeout(() => { this._restTimer = 0; this._otherBase = true; this.invalidate(true); }, MOVE_REST_MS);
+  }
+  /** A zoom under way (renderGlMove): the last full redraw's pictures ('under') or texts ('over'), where they are now. */
+  drawGlShot(ctx, which) {
+    const m = this.glShots?.[which];
+    if (!m) return;
+    ctx.imageSmoothingEnabled = true;
+    this.drawShot(ctx, m);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
   takeMoveShot() {
     const ok = Math.max(this.lastBaseMs || 0, this.drawMs || 0) > MOVE_SHOT_MS && !this.panes && !this.entered && typeof document !== 'undefined' && !this.noMoveShot;
@@ -1049,13 +1091,14 @@ export class View {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const lay = this.doc.layouts.find((l) => l.entities === space) || null;
     this.spaceLayout = lay;
-    try { this.drawSpace(ctx, space, lay); } finally { this.spaceLayout = undefined; }
+    try { this.drawSpace(ctx, space, lay); if (this.glShots) this.drawGlShot(ctx, 'over'); } finally { this.spaceLayout = undefined; }
   }
   drawSpace(ctx, space, lay) {
     if (!lay) {
       this.fillPane(ctx, this.colors.bg);
       if (this.grid) this.drawGrid(ctx);
       this.underlay?.(ctx, this.T, this);   // a point cloud under the drawing (0.5 SG.1, cloud-cad.js)
+      if (this.glShots) this.drawGlShot(ctx, 'under');
       if (this.pendingCache?.map !== space) this.drawCache(ctx, this.cacheOf(space, null, this.focus()), this.T);   // 0.11 PERF.9: while its picture is being built in slices, the background only
       if (this.originMark) this.drawOriginMark(ctx);   // PLAN2D.7 part 4: a marker at the drawing's 0,0 (Settings, off by default)
       if (this.ucs !== false) this.drawUcs(ctx);   // Settings › CadCraft › Corner indicator: axis icon (default)
@@ -1073,6 +1116,7 @@ export class View {
     ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
     ctx.strokeStyle = col.edge || col.ink2; ctx.lineWidth = 1;
     ctx.strokeRect(Math.round(a.x) + 0.5, Math.round(a.y) + 0.5, Math.round(b.x - a.x), Math.round(b.y - a.y));
+    if (this.glShots) this.drawGlShot(ctx, 'under');
     const cache = this.cacheOf(space, null, this.focus());
     if (cache.viewports.length) {
       for (const vp of cache.viewports) {
