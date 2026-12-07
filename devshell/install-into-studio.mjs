@@ -52,7 +52,7 @@ const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : nu
 const STUDIO = path.resolve(opt('--studio') || path.join(process.env.LOCALAPPDATA || '', 'CadCraft Studio'));
 const APP = path.join(STUDIO, 'app/apps/cadcraft');
 const PAGE = path.join(APP, 'index.html');
-const VER = path.join(APP, 'assets/apps/cadcraft', BASE);
+const VER = [BASE, BASE.replace(/\.0$/, '')].map((v) => path.join(APP, 'assets/apps/cadcraft', v)).find((d) => fs.existsSync(d)) || path.join(APP, 'assets/apps/cadcraft', BASE);   // the packer names 0.13.0's folder 0.13
 const DRY = args.includes('--dry-run');
 const fail = (why) => { console.error(why); process.exit(1); };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
