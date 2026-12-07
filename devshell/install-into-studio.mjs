@@ -35,7 +35,7 @@ const FILES = [...NEW,
   'view.js', 'walk.js', 'geom.js', 'doc.js', 'cadcraft.js', 'cadui-toolbar.js', 'drawaids-ui.js', 'lwdisplay.js', 'linetypes.js', 'hatch-gradient.js', 'blocks-panel.js',   // the view, colours, lineweights and sheets as AutoCAD shows them
   'mtext.js', 'mtext-draw.js', 'text-edit.js', 'font.js', 'shx.js', 'shx-text.js',   // MTEXT layout, SHX fonts
   'metafile.js', 'ole.js', 'pastepic.js', 'pictures.js', 'cadui-keys-paste.js', 'clipexport.js',   // OLE objects drawn from their metafile, pictures pasted as OLE
-  'plot.js', 'dwf.js',   // plots and the DWF file
+  'plot.js', 'dwf.js', 'plot-ui.js',   // plots and the DWF file (plot-ui.js: the DWF made from the dialog was empty, in the release too)
   'dwg-import.js', 'dwg-save.js', 'dxf.js', 'dxf2000.js', 'dxfver.js',
   'dwg/container-write.js', 'dwg/lz-r2004-write.js', 'dwg/objects-read.js', 'dwg/objects-write.js', 'dwg/r2007-write.js', 'dwg/r2007.js', 'dwg/read.js', 'dwg/write.js',
   'help/help.js', 'help/help.en.c8.js', 'help/help.en.search.js', 'help/help.sr-Cyrl.c8.js', 'help/help.sr-Cyrl.search.js',   // one row of "Not built yet"
