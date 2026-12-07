@@ -406,7 +406,7 @@ export class GlPaint {
     if (cache.pdfs?.length && view.pdfPaint) view.pdfPaint(ctx, cache.pdfs, T, { dpr: d, ox: view.x0, oy: view.y0, zoom: k, onReady: () => view.invalidate(true) });
     if (cache.pictures?.length) drawPictures(ctx, cache.pictures, T, { doc: view.doc, dpr: d, ox: view.x0, oy: view.y0, onReady: () => view.invalidate(true) });
     const base = [d * T[0], d * T[1], d * T[2], d * T[3], d * (T[0] * o.x + T[2] * o.y + T[4] + view.x0), d * (T[1] * o.x + T[3] * o.y + T[5] + view.y0)];
-    const lwOn = !!view.lwDisplay, ppm = lwOn ? view.paperPxPerMm() : 0, mg = ((lwOn ? Math.max(MAX_PX, 2.2 * ppm) : 1) + 2) * d;   // the widest stroke
+    const lwOn = !!view.lwDisplay, ppm = lwOn ? view.paperPxPerMm() : 0, mg = ((lwOn ? Math.max(MAX_PX, 2.2 * ppm + 1) : 1) + 2) * d;   // the widest stroke
     const cl = (v, n) => (v < 0 ? 0 : v > n ? n : v);
     const css = { x0: Math.max(0, clip ? clip.x0 : 0), y0: Math.max(0, clip ? clip.y0 : 0), x1: Math.min(view.w, clip ? clip.x1 : view.w), y1: Math.min(view.h, clip ? clip.y1 : view.h) };   // what shows, CSS px in the pane
     const rect = { x0: cl(Math.floor(d * (css.x0 + view.x0)), W), y0: cl(Math.floor(d * (css.y0 + view.y0)), H), x1: cl(Math.ceil(d * (css.x1 + view.x0)), W), y1: cl(Math.ceil(d * (css.y1 + view.y0)), H) };   // …and on the canvas

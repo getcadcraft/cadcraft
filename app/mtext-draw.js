@@ -58,6 +58,7 @@ export function fillRichLine(ctx, lay, i, e, { scale, family, color, ink = 'ink'
   ctx.textBaseline = 'alphabetic';
   ctx.direction = 'ltr';   // ORS.17: never the page's own direction
   for (const r of lay.runs[i]) {
+    if (r.shx && e.shxDone) continue;   // drawn as strokes already (shx-text.js)
     const x = x0 + (r.x / wf) * scale, w = (r.w / wf) * scale;
     const px = e.h * (r.stack ? FONT_EM : fontEm(r.st?.font || e.font)) * scale * r.hf * (r.stack ? STACK_SCALE : 1);   // a face's capitals are the height (font.js capOf)
     const st = r.st || {};

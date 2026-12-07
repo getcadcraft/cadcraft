@@ -20,7 +20,7 @@
  *   a form     the reference's matrix (inside its parent) only turns, mirrors, moves and scales evenly; the block has no parametric
  *              parts; its body is lines, fills, points, text and other references; it draws at least MIN_SEGS segments.
  *              One form per (block, the reference's resolved colour, layer, linetype, lineweight, transparency, the viewport's
- *              layer and class overrides) and per answer of the layers its body asked about (shown or not): two viewports that
+ *              layer and class overrides, and — for a block that draws dashes — the viewport's dash scale) and per answer of the layers its body asked about (shown or not): two viewports that
  *              freeze different layers share every form whose layers they show alike.
  *   expanded   a reference scaled unevenly; a clipped one (XCLIP); a faded one (REFEDIT, a locked layer); a block with parametric
  *              parts; a body with a gradient, a text mask, a picture, a PDF underlay or a construction line; text drawn as SHX
@@ -66,6 +66,7 @@
  */
 import { nonzeroLoops, txEntity, mApply, blockExtents, validBounds } from './geom.js';
 import { shiftFill } from './hatch-gradient.js';
+import { patternOf } from './linetypes.js';
 import { SOLID_ALPHA } from './view.js';
 import { GeoPath, packGeo, BoxIndex, lookId } from './glgeom.js';   // the batches as numbers for the graphics card (glpaint.js)
 
@@ -441,6 +442,30 @@ function makeForm(list, name) {
 /** What a viewport changes besides which layers show (walk.js frozenSet): its layer and class overrides. */
 const ctxOf = (f) => (!f ? '' : (f.ovr ? '\u0001' + JSON.stringify([...f.ovr].sort((a, b) => (a[0] < b[0] ? -1 : 1))) : '') + (f.vpc ? '\u0002' + JSON.stringify(f.vpc) : ''));
 
+/**
+ * Does a reference draw dashes? Then a viewport that cuts the model's dashes to their size on paper (PSLTSCALE, walk.js vpLtScale:
+ * the set's `lts`) needs a form of its own for it; every other block keeps one form for all viewports. Asked per block (and the
+ * blocks inside it) once per store: an object's own linetype, or its layer's, has a pattern.
+ */
+function drawsDashes(S, info) {
+  const doc = S.doc, st = S.store;
+  if (!st.pats) { st.pats = new Map(); st.layerPat = new Map([...doc.layers.values()].map((l) => [l.name, !!patternOf(doc, l.linetype)])); st.blockPat = new Map(); }
+  const pat = (n) => { let r = st.pats.get(n); if (r === undefined) st.pats.set(n, (r = !!patternOf(doc, n))); return r; };
+  const body = (name, depth) => {
+    let r = st.blockPat.get(name);
+    if (r !== undefined) return r;
+    st.blockPat.set(name, false);   // a block that holds itself
+    r = false;
+    for (const e of doc.blocks.get(name)?.entities || []) {
+      if (e.lt === undefined || e.lt === null ? st.layerPat.get(e.layer) === true : pat(e.lt)) { r = true; break; }
+      if (e.type === 'insert' && depth < 16 && body(e.block, depth + 1)) { r = true; break; }
+    }
+    st.blockPat.set(name, r);
+    return r;
+  };
+  return pat(info.inner.lt) || st.layerPat.get(info.layer) === true || body(info.name, 0);
+}
+
 /** The forms of the drawings a view shows. */
 export class BlockForms {
   constructor() { this.byBlocks = new WeakMap(); }   // a drawing's `blocks` table (it moves with the drawing in doc.swapContent) → { key, forms }
@@ -454,7 +479,7 @@ export class BlockForms {
   /** One build of a picture of `doc` as a viewport with `frozen` shows it → { take(info, list): walk.js's `share` for a RunList, stats }.
    *  `lod` false: forms without size classes and marks; `why(reason, block name)`: told of every reference not placed (diagnostics). */
   session(doc, frozen = null, { lod = true, why = null, geo = false } = {}) {   // geo: forms for the card (records, not canvas paths)
-    const S = { doc, store: this.store(doc), ctx: ctxOf(frozen) + (lod ? '' : '\u0003') + (geo ? '\u0006' : ''), lod, geo: !!geo, building: new Set(), stats: { placed: 0, built: 0, kept: 0, flat: 0 }, why };
+    const S = { doc, store: this.store(doc), ctx: ctxOf(frozen) + (lod ? '' : '\u0003') + (geo ? '\u0007' : ''), lts: frozen && frozen.lts > 0 ? frozen.lts : 0, lod, geo: !!geo, building: new Set(), stats: { placed: 0, built: 0, kept: 0, flat: 0 }, why };
     return { stats: S.stats, take: (info, list) => this.take(S, info, list) };
   }
   /** → true when the reference was placed as a form (a generator: a body not yet built is walked here, in slices). */
@@ -463,7 +488,7 @@ export class BlockForms {
     if (!blk || blk.bp || info.bp || !m) { S.why?.('bp', info.name); return false; }
     const sx = Math.hypot(m[0], m[1]), sy = Math.hypot(m[2], m[3]);
     if (!(sx > 0) || !Number.isFinite(sx) || Math.abs(sx - sy) > 1e-9 * sx || Math.abs(m[0] * m[2] + m[1] * m[3]) > 1e-9 * sx * sx) { S.why?.('scale', info.name); return false; }
-    const key = info.name + '\u0000' + info.color + '\u0000' + info.layer + '\u0000' + info.inner.lt + '\u0000' + info.inner.lw + '\u0000' + info.inner.tr + '\u0000' + S.ctx;
+    const key = info.name + '\u0000' + info.color + '\u0000' + info.layer + '\u0000' + info.inner.lt + '\u0000' + info.inner.lw + '\u0000' + info.inner.tr + '\u0000' + S.ctx + (S.lts && drawsDashes(S, info) ? '\u0006' + S.lts : '');
     let vars = S.store.forms.get(key), v = null;
     if (vars) for (const c of vars) { let same = true; for (const [name, r] of c.vis) if (info.shown(name) !== r) { same = false; break; } if (same) { v = c; break; } }
     if (v) { info.asked?.(v.vis); if (v.form) S.stats.kept++; }

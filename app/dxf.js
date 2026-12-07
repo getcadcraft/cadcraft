@@ -107,6 +107,8 @@ export function readDxf(text) {
   const blockRecords = new Map();         // handle → block name (R2000+)
   let ownFile = false;   // CadCraft wrote it (APPID CADCRAFT)
   const styleHandles = new Map();         // STYLE handle → name (a DIMSTYLE's text style, 340)
+  const styleFiles = new Map();           // STYLE handle → { name, font }: what a complex linetype's shape or text names (340)
+  const ltShapesRaw = [];                 // [linetype, its shapes and texts as read], until the STYLE table is known
   const layoutObjs = [];                  // LAYOUT objects (R2000+)
   const namedPlot = [];                  // PLOTSETTINGS objects: named page setups (0.12 ORS3.1)
   const paperBlocks = new Map();          // *Paper_SpaceN → raw entity list
@@ -218,6 +220,14 @@ export function readDxf(text) {
     const own = ownFile && (cur ? cur[1] : std);
     if (own) out.dimStyle = { ...own };
   }
+  for (const [lt, own] of ltShapesRaw) {   // a complex linetype's shapes and texts, now that the STYLE table is read
+    const shapes = [];
+    for (const q of own) {
+      const st = styleFiles.get(q.h || ''), at = { el: q.el, x: q.x || 0, y: q.y || 0, s: q.s > 0 ? q.s : 1, r: q.r || 0, ...(q.fl & 1 ? { abs: true } : {}), ...(q.fl & 8 ? { up: true } : {}) };
+      if (q.fl & 4) { if (q.n > 0) shapes.push({ ...at, n: q.n, file: st?.font || '' }); } else shapes.push({ ...at, text: q.text || '', style: st?.name || '' });   // a text dash keeps its place even when its string is empty
+    }
+    if (shapes.length) lt.shapes = shapes;
+  }
   split3d(out);   // 3DFACEs → out.faces3d (the 3D tab), never 2D objects
   return out;
 
@@ -247,7 +257,9 @@ export function readDxf(text) {
         else if (varName === '$DWGCODEPAGE' && c === 3) dxfCodepage = v.trim();
         else if (varName === '$INSUNITS' && c === 70) out.meta.units = UNITS[+v] || '';
         else if (varName === '$LTSCALE' && c === 40 && parseFloat(v) > 0 && parseFloat(v) !== 1) out.meta.ltscale = parseFloat(v);
+        else if (varName === '$PSLTSCALE' && c === 70 && +v === 1) out.meta.psltscale = 1;   // dashes in a viewport at their size on paper (walk.js vpLtScale)
         else if (varName === '$FILLMODE' && c === 70 && +v === 0) out.meta.fillmode = 0;   // ORS2.6: fills off (fillmode.js)
+        else if (varName === '$LWDISPLAY' && c === 290) out.meta.lwdisplay = +v ? 1 : 0;   // the drawing's own lineweight display (lwdisplay.js)
         else if (varName === '$AUNITS' && c === 70 && [1, 2, 3, 4].includes(+v)) out.meta.aunits = +v;   // the angle format (units.js AUNITS, 0.8 SU.932)
         else if (varName === '$LUNITS' && c === 70 && +v >= 1 && +v <= 5 && +v !== 2) out.meta.lunits = +v;   // the length format (units.js codes)
         else if (HEADER_DIMVARS[varName]) out.dimStyle[HEADER_DIMVARS[varName]] = parseFloat(v);
@@ -300,15 +312,29 @@ export function readDxf(text) {
         const g = group();
         const name = val(g, 2), fl = parseInt(val(g, 70) ?? '0', 10);
         if (val(g, 5)) styleHandles.set(val(g, 5).toUpperCase(), name);
+        if (val(g, 5)) styleFiles.set(val(g, 5).toUpperCase(), { name: name || '', font: val(g, 3) || '' });
         const std = /^standard$/i.test(name || ''), sf = val(g, 3) || '', sbig = val(g, 4) || '';
         // Standard is kept only when it names a font of its own (0.8 D8.7: legacy text is often in Standard); its name is written Standard
         if (name && !(fl & 1) && !(fl & 16) && (!std || ((sf && !/^txt(\.shx)?$/i.test(sf)) || sbig))) (out.textStyles ||= []).push([std ? 'Standard' : name, { font: sf, ...(sbig ? { big: sbig } : {}), h: num(g, 40), wf: num(g, 41, 1) || 1, obl: rad(num(g, 50)) }]);
       } else if (t === 'LTYPE') {
-        // linetypes (0.4 C8): the dash lengths (49); shapes and text in a pattern are left out
+        // linetypes (0.4 C8): the dash lengths (49). A complex linetype's shape or text follows its dash: 74 flags (1 own
+        // angle, 2 text, 4 shape), 75 shape number, 340 its STYLE (a shape file or a text style), 46 scale, 50 angle, 44 / 45
+        // offset, 9 the text → `shapes` (linetypes.js); the STYLE table comes later in the file, so the names are filled in at the end
         i++;
         const g = group();
-        const name = val(g, 2), pattern = g.filter(([c]) => c === 49).map(([, v]) => parseFloat(v)).filter(Number.isFinite);
-        if (name && pattern.length && !/^(continuous|bylayer|byblock)$/i.test(name)) (out.linetypes ||= []).push({ name, description: val(g, 3) || '', pattern });
+        const name = val(g, 2), pattern = [], shp = [];
+        let cur = null;
+        for (const [c, v] of g) {
+          if (c === 49) { const x = parseFloat(v); cur = null; if (Number.isFinite(x)) { pattern.push(x); cur = { el: pattern.length - 1, fl: 0 }; shp.push(cur); } } else if (cur) {
+            if (c === 74) cur.fl = parseInt(v, 10) | 0; else if (c === 75) cur.n = parseInt(v, 10) | 0; else if (c === 340) cur.h = v.trim().toUpperCase();
+            else if (c === 46) cur.s = parseFloat(v); else if (c === 50) cur.r = rad(parseFloat(v) || 0); else if (c === 44) cur.x = parseFloat(v); else if (c === 45) cur.y = parseFloat(v); else if (c === 9) cur.text = decodeText(v.trim());
+          }
+        }
+        if (name && !/^(continuous|bylayer|byblock)$/i.test(name) && !(parseInt(val(g, 70) ?? '0', 10) & 16)) {   // without dashes too: a continuous line under a name of its own
+          const lt = { name, description: decodeText(val(g, 3) || ''), pattern }, own = shp.filter((q) => q.fl & 6);
+          (out.linetypes ||= []).push(lt);
+          if (own.length) ltShapesRaw.push([lt, own]);
+        }
       } else if (t === 'VIEW') {
         // named views (doc.views): centre, width, height; a paper-space one goes on the first sheet (DXF does not say which)
         i++;

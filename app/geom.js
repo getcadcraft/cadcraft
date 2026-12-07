@@ -268,6 +268,15 @@ let measureHook = null;
 export function setTextMeasure(fn) { measureHook = fn; }
 export const textWidth = (s, e) => { const w = measureHook ? measureHook(s, e) : null; return w !== null && w !== undefined ? w : (e.font ? advanceIn(e.font, s) : advance(s)) / 1000 * e.h * fontEm(e.font) * (e.wf || 1); };
 
+let faceHook = null;
+/**
+ * Stroke (SHX) fonts in a text's runs: (e, st) → the face a run is drawn in — { adv(str) → its width in text heights, capitals 1 high }
+ * — or null for the canvas' own faces. `st` is the run's style (its \F / \f font) or null for the text's own font (shx-text.js). A run
+ * drawn so is marked `shx` in the layout: its width, the line's wrap and the strokes all come from the one font.
+ */
+export function setRunFace(fn) { faceHook = fn; resetTextLayouts(); }
+const faceOf = (e, st) => (faceHook ? faceHook(e, st || null) : null);
+
 let layouts = new WeakMap();
 /** Forget every measured text (a font was loaded or removed). */
 export function resetTextLayouts() { layouts = new WeakMap(); }
@@ -325,7 +334,10 @@ export function textLayout(e0) {
   // AutoCAD sets a line of a formatted text by its ink: the room the face leaves before the first letter and after the last one is
   // not part of the line ("1" centred sits where its stroke is centred; a left line's first stroke is at the edge). `ends`: that room.
   const pq = rich ? paraAligns(lines, e, rich) : null;
-  const ends = runs ? runs.map((rs, k) => (rtl && rtl[k] ? null : lineEnds(rs, e))) : null;
+  // A text in a stroke font (SHX): a multi-line text's line is set by its ink at both ends too; a single-line text starts at its point,
+  // room and all, and is centred or set right by where its last stroke ends (measured in AutoCAD 2027 on romans.shx and simplex.shx).
+  const pf = runs || rtl ? null : faceOf(e, null);
+  const ends = runs ? runs.map((rs, k) => (rtl && rtl[k] ? null : lineEnds(rs, e))) : pf ? lines.map((l) => plainEnds(l, pf, e, multi)) : null;
   let dx = null;
   if (pq || (ends && ends.some((b) => b && (b[0] || b[1])))) {
     const F = e.ww > 0 ? e.ww : w, f0 = e.ha === 'center' ? -F / 2 : e.ha === 'right' ? -F : 0;
@@ -343,12 +355,18 @@ export function textLayout(e0) {
   return lay;
 }
 
+/** The same for a line of a text without format codes in a stroke font. */
+function plainEnds(line, pf, e, multi) {
+  const b = pf.ends(line), k = e.h * (e.wf || 1);
+  return [multi ? b[0] * k : 0, b[1] * k];
+}
 /** The room before a line's first ink and after its last, in drawing units: [before, after] (font.js bearingsOf; a blank end has none). */
 function lineEnds(rs, e) {
   const of = (r, last) => {
     if (!r || r.tab || r.stack || !r.text) return 0;
     const cs = [...r.text], ch = cs[last ? cs.length - 1 : 0];
     if (!/\S/.test(ch)) return 0;
+    if (r.shx) return r.shx.ends(ch)[last ? 1 : 0] * e.h * (e.wf || 1) * r.hf * (r.st?.w || 1);   // a stroke font's own room
     const b = bearingsOf(r.st?.font || e.font, ch, !!r.st?.b);
     return (last ? b.r : b.l) / 1000 * e.h * (e.wf || 1) * r.hf * (r.st?.w || 1) * fontEm(r.st?.font || e.font) + (last ? r.sp || 0 : 0);   // tracking: nothing after the last letter
   };
@@ -360,15 +378,21 @@ function lineEnds(rs, e) {
  * A run whose tallest glyph is r capitals tall (font.js inkRise) at height factor f takes f·(1 + r)/2 above the baseline and f·(r − 1)/2
  * below; a line takes the most of its runs. A run of blanks taller than the line's letters counts 0.74 f above and 0.25 f below
  * (a trailing blank left at another height: its line and the next one move apart in AutoCAD by about that much).
+ * A run in a stroke font (SHX) takes what its tallest glyph rises above the baseline — a bracket or an accented capital of simplex.shx is
+ * 25/21 of a capital — and nothing below: measured in AutoCAD 2027, a first line with "(" starts 0.19 of a height lower, a second line
+ * with one is 0.19 further from the first, and commas in a line move nothing.
  */
 function lineCell(line, rs, e, f, multi) {
   if (!multi) return { a: f, d: 0 };
+  const pf = rs ? null : faceOf(e, null);
+  if (pf) return { a: pf.rise(line), d: 0 };
   if (!rs) { const r = inkRise(e.font, line); return { a: (1 + r) / 2, d: (r - 1) / 2 }; }
   let a = 0, d = 0, tall = 0;
   for (const r of rs) {
     if (r.tab || !/\S/.test(r.text)) continue;
-    const k = r.hf || 1, rise = r.stack ? 1 : inkRise(r.st?.font || e.font, r.text);
-    a = Math.max(a, k * (1 + rise) / 2); d = Math.max(d, k * (rise - 1) / 2); tall = Math.max(tall, k);
+    const k = r.hf || 1, rise = r.stack ? 1 : r.shx ? r.shx.rise(r.text) : inkRise(r.st?.font || e.font, r.text);
+    if (r.shx) a = Math.max(a, k * rise); else { a = Math.max(a, k * (1 + rise) / 2); d = Math.max(d, k * (rise - 1) / 2); }
+    tall = Math.max(tall, k);
   }
   if (!tall) return { a: f, d: 0 };   // a line of blanks: its own height
   for (const r of rs) {
@@ -432,12 +456,15 @@ function richRuns(lines, e, rich) {
       while (k + n < line.length && own[i0 + k + n] === gi) n++;
       const text = line.slice(k, k + n);
       const hf = heightFactor(g?.st, e.h), wfac = g?.st?.w || 1;
+      const face = g?.tab ? null : faceOf(e, g?.st), hs = e.h * (e.wf || 1) * hf;   // a stroke font: widths in text heights
       let r;
       if (g?.tab) r = { text, st: g.st, x, w: tabStop(x, e.h, g.st) - x, hf, tab: true };   // to the next tab stop
       else if (g?.stack && n === g.text.length) {
-        const sw = STACK_SCALE * hf * Math.max(advance(g.stack.num), advance(g.stack.den)) / 1000 * em;
+        const sw = face ? STACK_SCALE * hs * Math.max(face.adv(g.stack.num), face.adv(g.stack.den)) : STACK_SCALE * hf * Math.max(advance(g.stack.num), advance(g.stack.den)) / 1000 * em;
         r = { text, st: g.st, x, w: sw, hf, stack: { num: g.stack.num, den: g.stack.den, sep: g.stack.sep } };
-      } else {
+        if (face) r.shx = face;
+      } else if (face) r = { text, st: g?.st, x, w: face.adv(text) * shxTrack(g?.st) * hs * wfac, hf, shx: face };
+      else {
         const unit = em * hf * wfac * fontEm(g?.st?.font || e.font) / FONT_EM / 1000, sp = trackOf(g?.st, e.font);
         r = { text, st: g?.st, x, w: (advanceIn(g?.st?.font || e.font, text, !!g?.st?.b) + sp * [...text].length) * unit, hf };
         if (sp) r.sp = sp * unit;   // \T tracking: this much more after every letter (mtext-draw.js, plot.js)
@@ -454,19 +481,23 @@ function richRuns(lines, e, rich) {
  * 0.144 and 0.19 em a letter, the face's average width being 0.48 em), so the line grows; under 1 the letters close up.
  */
 const trackOf = (st, font) => (st?.tr > 0 && st.tr !== 1 ? (st.tr - 1) * avgCharOf(st.font || font, !!st.b) : 0);
+/** Tracking in a stroke font, which has no average width of its own: every letter's advance times T (the letters as they are). Not measured in AutoCAD. */
+export const shxTrack = (st) => (st?.tr > 0 ? st.tr : 1);
 
 /** A measurer (str, off) → width for a formatted text: `str` sits at `off` in the plain text, each character in its own run's height, width and font. */
 function richMeasure(e, rich) {
   const own = [];
   rich.segs.forEach((g, gi) => { for (let k = 0; k < g.text.length; k++) own.push(gi); });
-  const em = e.h * FONT_EM * (e.wf || 1), s = String(e.s);
+  const em = e.h * FONT_EM * (e.wf || 1), s = String(e.s), fit = wrapFit(e, true);
   return (str, off) => {
     let w = indentAt(s, own, rich, off, e.h);
     for (let k = 0; k < str.length;) {
       const gi = own[off + k], g = rich.segs[gi];
       let n = 1;
       while (k + n < str.length && own[off + k + n] === gi) n++;
+      const face = g?.tab ? null : faceOf(e, g?.st);
       if (g?.tab) w = tabStop(w, e.h, g.st);
+      else if (face) w += face.adv(str.slice(k, k + n)) * shxTrack(g?.st) * e.h * (e.wf || 1) * heightFactor(g?.st, e.h) * (g?.st?.w || 1) / fit;   // (its own widths: not fitted to Arial's)
       else { const part = str.slice(k, k + n); w += (advanceIn(g?.st?.font || e.font, part, !!g?.st?.b) + trackOf(g?.st, e.font) * [...part].length) / 1000 * em * heightFactor(g?.st, e.h) * (g?.st?.w || 1) * fontEm(g?.st?.font || e.font) / FONT_EM; }
       k += n;
     }
@@ -484,8 +515,10 @@ function richMeasure(e, rich) {
  * takes to the next line, 25 lines for its 27.)
  */
 const WRAP_ROOM_H = 0.12, ARIAL_FIT = 0.718 / 0.7163;
-function wrapLine(line, e, wOf = (str) => textWidth(str, e), off = 0) {
-  const ww = e.ww + e.h * WRAP_ROOM_H, k = fontName(e.font) ? 1 : ARIAL_FIT;
+const wrapFit = (e, rich) => (fontName(e.font) || (!rich && faceOf(e, null)) ? 1 : ARIAL_FIT);   // a stroke font is counted in its own widths
+function wrapLine(line, e, wOf = null, off = 0) {
+  const ww = e.ww + e.h * WRAP_ROOM_H, k = wrapFit(e, !!wOf);
+  wOf ||= (str) => textWidth(str, e);
   if (wOf(line.trimEnd(), off) * k <= ww) return [line];
   const out = [];
   let cur = '', curOff = off, pos = off;   // where `cur` and the next word start in the whole text (a formatted text measures by place)

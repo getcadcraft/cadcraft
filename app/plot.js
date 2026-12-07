@@ -24,7 +24,7 @@
  * Layers set not to plot are left out; viewport frames follow their layer.
  */
 
-import { walk, frozenSet } from './walk.js';
+import { walk, frozenSet, vpLtScale } from './walk.js';
 import { findPicture, pdfImage, drawPictures, readyBitmaps, decodeRaster, pngFromPixels, metafileOf, metafileDataUri } from './pictures.js';
 import { findPdf, pdfRefs, pdfFrame } from './pdfmodel.js';
 import { peekVector, preparePdfs } from './pdfhost.js';
@@ -60,7 +60,7 @@ export function layoutSheet(doc, layout) {
   for (const e of layout.entities.values()) {
     if (e.type !== 'viewport' || e.on === false) continue;   // a viewport turned off plots its frame only (P.7)
     // the layers frozen in this viewport are left out of its view (VP.1)
-    views.push({ cloud: true, clip: viewportOutline(e).map((q) => mApply(toMm, q)) /* ORS.16: its outline */, m: mMul(toMm, viewportMatrix(e)), entities: doc.model.values(), frozen: frozenSet(e, !!doc.meta?.floors) });
+    views.push({ cloud: true, clip: viewportOutline(e).map((q) => mApply(toMm, q)) /* ORS.16: its outline */, m: mMul(toMm, viewportMatrix(e)), entities: doc.model.values(), frozen: frozenSet(e, !!doc.meta?.floors, vpLtScale(doc, e)) });
   }
   views.push({ clip: null, m: toMm, entities: layout.entities.values() });
   return { w: p.w * k, h: p.h * k, views, name: layout.name };
@@ -701,6 +701,7 @@ Ops.prototype.richText = function richText(e, color, lay) {
     }
     for (let k = 0; k < lay.runs[i].length; k++) {
       const r = lay.runs[i][k];
+      if (r.shx && e.shxDone) continue;   // drawn as strokes already (shx-text.js)
       const st = r.st || {}, col = runColor(st, color, this.ink7 || '#000000'), size = base * r.hf * (r.stack ? STACK_SCALE : 1), lx = rtlLine ? xs[k] : x0 + r.x, thick = Math.max(0.05, e.h * 0.06);
       if (r.stack) {
         const bar = ly + 0.36 * e.h * r.hf, cw = (str) => advance(str) / 1000 * size * wf;

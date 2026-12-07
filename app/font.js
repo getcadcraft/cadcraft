@@ -102,7 +102,31 @@ export function familyOf(name, fallback) {
 }
 let measureFont = null;
 /** The page installs a canvas measurer (family, string, bold?) → advance in 1/1000 em; Node has none and keeps Helvetica's widths. */
-export function setFontMeasure(fn) { measureFont = fn; avgCache.clear(); }
+export function setFontMeasure(fn) { measureFont = fn; avgCache.clear(); hereCache.clear(); }
+const hereCache = new Map();
+const PROBE = 'mmmmmmmmmmlliWQ@10';   // i18n-ignore: letters to measure, not words
+/**
+ * Is a typeface on this computer? true / false, or null where nothing can be measured (Node) and for a file's name ("swiss.ttf" is not a
+ * family's name). A face that is not there is drawn in the page's own fallback, so its letters measure exactly as that fallback's, whatever
+ * the fallback is: the face is there when it measures unlike at least one of three. The built-in names are always there.
+ */
+export function fontInstalled(name) {
+  const n = fontName(name);
+  if (!n) return true;
+  if (!measureFont || /\.(ttf|ttc|otf|pfb)$/i.test(String(name).trim())) return null;
+  const k = n.toLowerCase();
+  let here = hereCache.get(k);
+  if (here !== undefined) return here;
+  here = null;
+  for (const g of ['monospace', 'serif', 'sans-serif']) {   // i18n-ignore: CSS generic families
+    const a = measureFont('"' + n + '", ' + g, PROBE), b = measureFont(g, PROBE);
+    if (!(a > 0) || !(b > 0)) { here = null; break; }
+    here = Math.abs(a - b) > 0.5;
+    if (here) break;
+  }
+  hereCache.set(k, here);
+  return here;
+}
 /** Width of a string in 1/1000 em in the named font (null / the built-in names → Helvetica's metrics); bold: in its bold face. */
 export function advanceIn(name, s, bold = false) {
   const n = fontName(name);

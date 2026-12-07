@@ -365,6 +365,7 @@ function textOut(w, t, face, geometry, report) {
   lay.lines.forEach((_, i) => {
     const x0 = lineLeft(lay, i, e), ly = lay.baselines[i];
     for (const r of lay.runs[i]) {
+      if (r.shx && e.shxDone) continue;   // drawn as strokes already (shx-text.js)
       const st = r.st || {}, size = fs * r.hf * (r.stack ? STACK_SCALE : 1), lx = x0 + r.x, thick = Math.max(0.05, e.h * 0.06);
       const color = runColor(st, t.color, t.ink7 || '#000000');
       if (r.stack) {
