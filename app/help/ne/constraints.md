@@ -2,7 +2,7 @@
 title: ड्रइङमा बाधा लगाउनुहोस्
 summary: ज्यामितीय र आयामिक बाधाले रेखा तेर्सो, छेउ जोडिएका र नाप स्थिर राख्नुहोस्, र नाप बदल्दा ड्रइङ आफैं पछ्याउन दिनुहोस्।
 keywords: बाधा, बाधाहरू, प्यारामेट्रिक, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, बाधा पट्टी, स्वतन्त्रताका डिग्री, पूर्ण रूपमा बाधित
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## तपाईंले के बनाउनुहुन्छ

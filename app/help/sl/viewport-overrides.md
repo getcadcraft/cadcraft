@@ -2,7 +2,7 @@
 title: Preglasitve razredov v poglednem oknu
 summary: Na listu skrijte razred ali mu v enem samem poglednem oknu dodelite drugo barvo, debelino črte ali polnilo; model in drugi pogledi ostanejo nespremenjeni.
 keywords: pogledno okno, preglasitev razreda, preglasitev poglednega okna, skrij razred v poglednem oknu, list, postavitev, VPLAYER, izris, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 List pogosto prikazuje isti model večkrat: tloris s pohištvom in tloris brez njega ali načrt razsvetljave, kjer so v barvi samo svetila. Preglasitev razreda v poglednem oknu spremeni, kako se en [razred](topic:classes) prikazuje **samo v tem poglednem oknu**.

@@ -2,7 +2,7 @@
 title: Teks in jou eie SHX-lettertipes
 summary: Gee CadCraft 'n gids met SHX-lettertipes (of kies die lêers) en die teksstyle wat hulle noem word in hulle geteken, op die skerm en in 'n plot of PDF, met die styl se hoogte, breedtefaktor en skuinshoek.
 keywords: shx, lettertipes, lettertipe, vormlettertipe, groot lettertipe, bigfont, unifont, verouderd, persies, farsi, arabies, teksstyl, ontbrekende lettertipe, lettertipe vervang, SHXFONTS, gids, omkeer, visuele volgorde, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Tekeninge van ander programme noem dikwels **SHX-lettertipes** in hul teksstyle, en 'n DWG hou nie self daardie lettertipes nie. Sonder die lettertipe teken CadCraft daardie teks in sy eie letter, wat goed is vir gewone Latynse teks maar nie vir ou lettertipes wat gewone karakterkodes na ander letter-vorms afbeeld nie, soos verouderde Persiese annoteringsteks.

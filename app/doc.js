@@ -34,6 +34,7 @@ import { t } from './i18n.js';
 import { cleanPlotStyles } from './plotstyle.js';
 import { cleanGeo } from './geodwg.js';   // 0.6 GEO-DWG
 import { cleanAddons } from './addons-file.js';   // 0.8 AL.6
+import { cleanKindLayers, ensureLayer } from './kind-layers.js';   // MW.71
 import { keptJob } from './laser-file.js';   // 0.7 SU.772
 import { shownByFloor, editableOnFloor } from './floors.js';   // 0.9 PLAN2D.3: stacked floors
 import { applyClassData } from './classes-file.js';   // 0.8 SU.912 (sx-classes): classes, design layers, viewport class overrides
@@ -51,6 +52,8 @@ import { shownByClass } from './classes.js';   // 0.8 SU.912: an object in a hid
 import { newKey, validKey } from './file-keys.js';
 import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: load() in slices (loadAsync)
 
+const LOG_OPS_MAX = 20000;   // 0.13 PERF.28: a step with more operations than this is logged as "everything changed" (noteVersion)
+const LOG_KEEP = 64;         // …and this many versions are kept
 export class Doc {
   /** (doc, ops) → void, run inside every change before it is recorded (add-ons, docs/ADDONS-SPEC.md §5.4); static, so a
    *  drawing swapped in from another tab (swapContent) keeps them. */
@@ -86,6 +89,7 @@ export class Doc {
     this.version = 0;               // bumps on every change (renderers cache on it)
     this.paperOnlySteps = 0;        // steps that changed only sheet objects (modelVersion)
     this.objectOnlySteps = 0;       // steps that changed only objects in the model or on sheets, their order, or which layers show (defsVersion)
+    this.changeLog = new Map();     // 0.13 PERF.28: version → the objects an edit changed ({ map → Set of ids }), or null when it was more than objects (noteVersion)
     this.savedVersion = 0;
     this.listeners = new Set();
     this.pending = null;
@@ -131,6 +135,37 @@ export class Doc {
 
   /** A setting the file keeps changed outside an undo step (the current dimension settings, sg-2173): the drawing needs saving. */
   touch() { this.version++; this.emit(); }
+
+  /**
+   * 0.13 PERF.28: say what the version just reached changed, so the picture cache (view.js) can rebuild only the objects that moved. `ops` = the step's operations
+   * (change, undo, redo). A step made only of objects added, changed or removed is logged as { map → Set of ids }; anything else (layers, blocks, styles, order,
+   * 3D, a very big step) as null = "everything". A version raised anywhere else (load, touch, live) has no entry: changedSince answers "everything" for it.
+   */
+  noteVersion(ops) {
+    let d = null;
+    if (ops && ops.length && ops.length <= LOG_OPS_MAX) {
+      d = new Map();
+      for (const op of ops) {
+        if (!op.map || op.id === undefined || op.order || op.layouts || op.parametric || op.m3d || op.units || op.meta || op.views || op.layerState || op.style || op.block) { d = null; break; }
+        let ids = d.get(op.map); if (!ids) d.set(op.map, ids = new Set()); ids.add(op.id);
+      }
+    }
+    this.changeLog.set(this.version, d);
+    if (this.changeLog.size > LOG_KEEP) this.changeLog.delete(this.changeLog.keys().next().value);
+  }
+  /** The ids on `map` that versions after `version` up to now changed, as a Set; null = more than that (rebuild everything). */
+  changedSince(version, map) {
+    if (!(version < this.version)) return null;
+    const out = new Set();
+    for (let v = version + 1; v <= this.version; v++) {
+      if (!this.changeLog.has(v)) return null;
+      const d = this.changeLog.get(v);
+      if (!d) return null;
+      const ids = d.get(map);
+      if (ids) for (const id of ids) out.add(id);
+    }
+    return out;
+  }
 
   /**
    * Trade drawings with another Doc (several drawings open, 0.4 part 2 Q.3; doctabs.js): every field moves except the
@@ -267,6 +302,7 @@ export class Doc {
       // block names is a sheet's too (a picture pasted on a sheet defines one): the model's picture, which every viewport draws, is kept
       if (step.ops.every((op) => (op.map ? !op.order && this.layouts.some((l) => l.entities === op.map) : !!op.block && !op.before && !this.modelNames(op.block)))) this.paperOnlySteps++;
       if (Doc.objectsOnly(step)) this.objectOnlySteps++;   // no block, layer look, style or setting changed (defsVersion)
+      this.noteVersion(step.ops);
       this.emit();
       this.emitLayers();
     }
@@ -279,7 +315,7 @@ export class Doc {
     ent.id = this.nextId++;
     if (this.stableKeys) ent.key = newKey();   // a copy (...e) never shares its original's key
     delete ent.handle;   // nor the handle its original came with from a DXF (FX.240); the next DXF save gives it one
-    this.layer(ent.layer);
+    if (!this.layers.has(ent.layer)) ensureLayer(this, ent.layer);   // MW.71: a layer made for a kind of object takes the look its table holds
     map.set(ent.id, ent);
     if (this.refEdit && map === this.refEdit.map) this.refEdit.ids.add(ent.id);   // drawn while editing in place: it joins the working set
     this.pending.ops.push({ map, id: ent.id, before: null, after: ent });
@@ -483,6 +519,7 @@ export class Doc {
   afterHistory(step = null) {
     this.version++;
     if (Doc.objectsOnly(step)) this.objectOnlySteps++;
+    this.noteVersion(step ? step.ops : null);   // 0.13 PERF.28
     if (this.spaceLost) { this.spaceLost = false; this.emit('space'); }
     this.emit();
     this.emitLayers();
@@ -524,7 +561,7 @@ export class Doc {
    *  (open-ui.js) keep the page busy meanwhile. */
   load(input = {}) { return runNow(this.loadSteps(input)); }
   loadAsync(input = {}, { budget = 40 } = {}) { return runSliced(this.loadSteps(input), { budget }); }
-  *loadSteps({ entities = [], layers = [], blocks = [], layouts = [], meta = {}, dimStyle = null, parametric = null, report = null, views = [], linetypes = [], vports = null, textStyles = null, dimStyles = null, dimStyleName = null, ucs = null, viewTwist = 0, plotStyles = null, geo = null, ole = null, pictures = null, solids = null, laser = null, addons = null } = {}) {
+  *loadSteps({ entities = [], layers = [], blocks = [], layouts = [], meta = {}, dimStyle = null, parametric = null, report = null, views = [], linetypes = [], vports = null, textStyles = null, dimStyles = null, dimStyleName = null, ucs = null, viewTwist = 0, plotStyles = null, geo = null, ole = null, pictures = null, solids = null, laser = null, addons = null, kindLayers = null } = {}) {
     if (this.liveHook) this.liveHook.replaced();   // another drawing replaces the live one here: the session ends for this window
     this.viewTwist = Number.isFinite(viewTwist) && Math.abs(viewTwist) <= 100 ? viewTwist : 0;
     // the file's UCS (DR.8, cad-files): { current: {x, y, ang} | null, named: [{ name, x, y, ang }] } — checked like any file data
@@ -598,6 +635,9 @@ export class Doc {
     delete this.meta.addons;
     const adIn = cleanAddons(addons ?? meta.addons);   // which add-ons the drawing's data came from (0.8 AL.6, addons-file.js; untrusted)
     if (adIn) this.meta.addons = adIn;
+    delete this.meta.kindLayers;
+    const klIn = cleanKindLayers(kindLayers ?? meta.kindLayers);   // MW.71: a layer for each kind of new object (kind-layers.js; untrusted)
+    if (klIn) this.meta.kindLayers = klIn;
     delete this.meta.geo;
     const geoIn = cleanGeo(geo ?? meta.geo);   // the coordinate system and map layers kept with the drawing (0.6 GEO-DWG, geodwg.js; untrusted)
     if (geoIn) this.meta.geo = geoIn;

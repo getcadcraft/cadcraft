@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kaapelit",
   "fiber.inv.csv.homes": "Kodit",
   "fiber.inv.done.example": "Esimerkkiverkko ladattu.",
+  "fiber.inv.example.name": "Esimerkkikaupunki",
+  "fiber.inv.example.co": "Keskuskonttori",
+  "fiber.inv.example.hub": "Pohjoinen solmu",
+  "fiber.inv.example.cabinet": "Kaappi {n}",
+  "fiber.inv.example.closure": "Jatkoskotelo {n}",
+  "fiber.inv.example.backbone": "Runkoverkko",
+  "fiber.inv.example.feeder": "Syöttökaapeli {n}",
+  "fiber.inv.example.distribution": "Jakokaapeli {n}",
+  "fiber.inv.example.house": "Talo {n}",
   "fiber.inv.done.geojson.save": "Verkko tallennettu GeoJSON-tiedostona.",
   "fiber.inv.done.geojson.open": "Luettiin {nodes} solmua ja {cables} kaapelia GeoJSON-tiedostosta.",
   "fiber.inv.done.background": "GeoJSON näytetään verkon taustalla.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON-luokka N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON-luokka N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON-luokka E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON-luokka E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON-luokka E2",
+  "fiber.say.panel.example_network": "Esimerkkiverkko",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, kuitu 1",
+  "fiber.say.panel.pon_branch": "PON-haara"
 }

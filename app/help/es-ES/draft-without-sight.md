@@ -2,7 +2,7 @@
 title: Dibujar sin ver
 summary: Active Acceso y CadCraft comunica por el lector de pantalla cada comando y cada resultado, describe el dibujo y lo que hay cerca del cursor, le permite mover el cursor con el teclado, reproduce un sonido por cada ajuste y cada agarre, y acepta comandos por voz cuando su navegador puede hacerlo en su equipo.
 keywords: accesibilidad, lector de pantalla, ciego, baja visión, NVDA, VoiceOver, JAWS, Orca, cursor del teclado, comandos por voz, voz, sonidos, sonidos de ajuste, describir dibujo, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Acceso** le permite dibujar sin ver la pantalla. Está desactivado hasta que lo active, para que nadie lo tenga por accidente.

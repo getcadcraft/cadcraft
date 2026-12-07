@@ -2,7 +2,7 @@
 title: Aprèn amb un dibuix de mostra
 summary: Obriu la casa de mostra o l'as-built de mostra de CadCraft i recorreu els seus fulls, el caixetí, les cotes i les capes.
 keywords: mostra, mostres, dibuix d'exemple, aprèn, tutorial, recorregut pas a pas, caixetí, fulls, as-built, joc arquitectònic, obre una mostra
-from: aa1f960a
+from: c0300af8
 ---
 
 ## El que aprendreu

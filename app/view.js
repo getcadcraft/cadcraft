@@ -37,6 +37,7 @@ import { fillRichLine, fillPlainLine, NO_KERNING } from './mtext-draw.js';
 import { familyOf, setFontMeasure, setInkMeasure } from './font.js';
 import { resolveLw } from './linetypes.js';
 import { walkSteps, frozenSet, frozenKey, vpLtScale } from './walk.js';
+import { restMode, restAlpha, insideKey } from './inside-rest.js';   // MW.90: what the rest looks like while you work inside
 import { leaderGeometry } from './leader.js';
 import { lwPixels, MAX_PX } from './lwdisplay.js';
 import { paneRects, paneAt, paneCount, clampSplit } from './panes.js';
@@ -84,7 +85,8 @@ export const COMPARE_COLORS = { added: '#1a9850', removed: '#d73027', changed: '
 
 /** FX.157: a cache's paths are 32-bit. Distance from its origin to the view centre, in CSS px, past which a point may be off by a quarter
  *  pixel (6e-8 × 4e6 ≈ 0.24 px). Past it the whole cache is built again around the view, which takes seconds in a big drawing (a 2.6 km
- *  site plan with 4,427 solids: 3.7 s); 1.6e5 (0.01 px) made that happen on every zoom past street level there. */
+ *  site plan with 4,427 solids: 3.7 s); 1.6e5 (0.01 px) made that happen on every zoom past street level there.
+ *  (Contributed by Jordanalexz, PR getcadcraft/cadcraft#14.) */
 export const FAR_PX = 4e6;
 /** Distance from q to an entity, as geom.js distToEntity, but an OLE object shown as its picture (ole.js) is hit anywhere on the picture:
  *  the picture is the object, and what is inside it (a table's cells) cannot be picked apart. */
@@ -139,6 +141,7 @@ export class View {
     // { layout, fx, fy, active, list: [{ space, cx, cy, zoom, rect, doc? }] }
     this.W = 1; this.H = 1; this.x0 = 0; this.y0 = 0;
     this.panes = null; this.hoverPane = 0;
+    this.insideSet = {}; this.insideNow = null;   // MW.90: insideRest / insideFade (inside-rest.js); the entered viewport while renderEntered runs
     this.paneShots = new WeakMap();   // pane → { canvas, key, doc, space }: its last picture while it is not active
     onReader(() => {   // sg-2323: the reader of kept solids arrived: redraw them (a new picture version), and fit again if a fit was made without them
       const d = this.doc; if (!d?.solids?.length && ![...(d?.blocks?.values?.() || [])].some((b) => b.solids?.length)) return;
@@ -493,8 +496,9 @@ export class View {
     const keep = this.vs;
     const P = this.paperView();
     this.vpOverride = { id: ev.vp.id, M: this.enteredMatrix() };
+    this.insideNow = { map: ev.lay.entities, id: ev.vp.id };   // MW.90
     Object.assign(this, { cx: P.cx, cy: P.cy, zoom: P.zoom, tw: P.tw || 0 });
-    try { this.renderSpace(ctx, ev.lay.entities); } finally { Object.assign(this, keep); this.vpOverride = null; }
+    try { this.renderSpace(ctx, ev.lay.entities); } finally { Object.assign(this, keep); this.vpOverride = null; this.insideNow = null; }
   }
 
   // ---- coordinates ----
@@ -663,6 +667,14 @@ export class View {
     return out;
   }
 
+  /** FX.812: an add-on can say "a click anywhere inside this insert's box picks it" (symbols are mostly empty space). fn(entity, doc) → bool. → remove() */
+  addInsidePicker(fn) { (this.insidePickers || (this.insidePickers = new Set())).add(fn); return () => this.insidePickers.delete(fn); }
+  insideHit(e, p, b) {
+    if (e.type !== 'insert' || !this.insidePickers || !this.insidePickers.size) return false;
+    if (p.x < b.minX || p.x > b.maxX || p.y < b.minY || p.y > b.maxY) return false;
+    for (const f of this.insidePickers) { try { if (f(e, this.doc)) return true; } catch { /* an add-on's mistake never breaks picking */ } }
+    return false;
+  }
   pick(p, px = this.cursorSpec().pick, strict = false) {   // ORS.28: strict = never an object on a locked layer
     const tol = px / this.zoom, frz = this.enteredFrozen();
     let best = null, bd = tol;
@@ -671,7 +683,8 @@ export class View {
       if (!this.orsPickable(e, strict) || this.hiddenHere(e, frz)) continue;
       const b = bounds.get(e.id);
       if (!b || (!UNBOUNDED.has(e.type) && (p.x < b.minX - tol || p.x > b.maxX + tol || p.y < b.minY - tol || p.y > b.maxY + tol))) continue;
-      const d = fillDist(this.doc, e, p, this.doc.blocks, distToObject);   // ORS2.6: with FILL off a filled hatch is hit on its outline
+      let d = fillDist(this.doc, e, p, this.doc.blocks, distToObject);   // ORS2.6: with FILL off a filled hatch is hit on its outline
+      if (d > tol && this.insideHit(e, p, b)) d = tol * 0.99;   // FX.812: a click inside a symbol picks it, but a line nearer the click still wins
       if (d <= bd) { bd = d; best = e.id; }
     }
     return best;
@@ -684,7 +697,8 @@ export class View {
       if (!this.orsPickable(e, strict) || this.hiddenHere(e, frz)) continue;
       const b = bounds.get(e.id);
       if (!b || (!UNBOUNDED.has(e.type) && (p.x < b.minX - tol || p.x > b.maxX + tol || p.y < b.minY - tol || p.y > b.maxY + tol))) continue;
-      const d = fillDist(this.doc, e, p, this.doc.blocks, distToObject);   // ORS2.6
+      let d = fillDist(this.doc, e, p, this.doc.blocks, distToObject);   // ORS2.6
+      if (d > tol && this.insideHit(e, p, b)) d = tol * 0.99;   // FX.812
       if (d <= tol) hits.push([d, e.id]);
     }
     return hits.sort((a, b) => a[0] - b[0]).map((h) => h[1]);
@@ -709,7 +723,7 @@ export class View {
     const bounds = this.ensureCache().bounds;
     const nearby = [], frz = this.enteredFrozen();
     for (const e of this.nearEntities(p, r)) {
-      if (!this.doc.visible(e) || this.hiddenHere(e, frz)) continue;
+      if (!this.doc.visible(e) || this.hiddenHere(e, frz) || this.refHidden(e)) continue;
       const b = bounds.get(e.id);
       if (!b || (UNBOUNDED.has(e.type) ? distToEntity(e, p, null) > r : (p.x < b.minX - r || p.x > b.maxX + r || p.y < b.minY - r || p.y > b.maxY + r))) continue;
       nearby.push(e);
@@ -770,6 +784,18 @@ export class View {
     return Math.hypot(this.T[0], this.T[1]) / (lay.paper?.unit === 'in' ? 25.4 : 1);
   }
 
+  /** MW.24 LAYWALK: show only these layers (Set of names) in the model view, whatever the layer table says; null = as the drawing has it. A view override: no undo step, never plotted or saved. */
+  setPeek(names) {
+    this.peek = names && names.size ? new Set([...names].map((n) => String(n).toUpperCase())) : (names ? new Set() : null);
+    this._peekSet = null;
+    this.invalidate(true);
+  }
+  peekSet() {
+    if (!this.peek) return null;
+    if (!this._peekSet) { const s = new Set(); s.peek = this.peek; this._peekSet = s; }
+    return this._peekSet;
+  }
+
   /** What the view is centred on, for cacheOf (FX.157). */
   focus() { return { x: this.cx, y: this.cy, k: this.zoom }; }
 
@@ -788,7 +814,16 @@ export class View {
   glStats() { const st = this._gl?.stats; if (!st) return null; const o = { ...st }; for (const k in st) st[k] = 0; return o; }
 
   /** ORS.5 / ORS.28: what the picture depends on besides the drawing's version: the session's hidden objects (objhide.js) and the locked-layer fade (lockedlayers.js). */
-  orsKey() { return ':' + (this.doc.orsHiddenVersion || 0) + ':' + (this.orsLockFade || 0); }
+  orsKey() { return ':' + (this.doc.orsHiddenVersion || 0) + ':' + (this.orsLockFade || 0) + (this.doc.refEdit ? ':r' + insideKey(this.insideSet, 'ref') : '') + (this.insideNow ? ':v' + insideKey(this.insideSet, 'vp') : ''); }   // MW.90: the rest while inside counts too
+  /** MW.90: the options walkSteps takes for how the rest of `map` looks while a block is edited in place or a sheet viewport is entered (never for plots). */
+  insideOpts(map) {
+    const S = this.insideSet, o = {}, re = this.doc.refEdit, now = this.insideNow;
+    if (re && map === re.map) { const m = restMode(S, 'ref'); if (m === 'hide') o.refHide = true; else o.refAlpha = m === 'show' ? 1 : restAlpha(S); }
+    if (now && map === now.map) { const m = restMode(S, 'vp'); if (m !== 'show') o.rest = { hide: m === 'hide', alpha: restAlpha(S), keep: now.id }; }
+    return o;
+  }
+  /** MW.90: with Hide, what REFEDIT leaves outside its working set is not snapped to either. */
+  refHidden(e) { return !!this.doc.refEdit && restMode(this.insideSet, 'ref') === 'hide' && this.doc.refFaded(e); }
   /** ORS.28: may a click reach this object? What can be edited; and, when the setting allows it and no command is asking (`strict`), objects held back by a locked layer alone. */
   orsPickable(e, strict = false) { return this.doc.editable(e) || (!strict && !!this.orsPickLocked && this.doc.lockedOnly(e)); }
 
@@ -876,7 +911,7 @@ export class View {
     };
     if (forms) sink.share = (info) => forms.take(info, list);
     // 0.11 PERF.9: the walk as a generator (walkSteps): it pauses between objects and inside big block references; the same picture
-    yield* walkSteps(this.doc, rest, sink, { screen: true, frozen, lockFade: this.orsLockFade || 0, solids: map === this.doc.model && this.doc.solids?.length ? this.doc.solids : null });   // sg-2323: + the kept solids and meshes of model space   // ORS.28
+    yield* walkSteps(this.doc, rest, sink, { screen: true, frozen, lockFade: this.orsLockFade || 0, solids: map === this.doc.model && this.doc.solids?.length ? this.doc.solids : null, ...(frozen ? {} : this.insideOpts(map)) });   // sg-2323: + the kept solids and meshes of model space   // ORS.28   // MW.90: + how the rest looks while you work inside
     if (forms && !geo && focus && Number.isFinite(focus.k) && list.farR * focus.k > FAR_PX) return yield* this.cacheSteps(map, frozen, focus, v, fk, byKey, list.farR);   // a form too wide for this zoom: without forms
     const layers = list.finish();
     const flat = (k) => layers.length === 1 ? layers[0][k] : layers.flatMap((r) => r[k]);   // the whole picture's batches, in order (tests, perf reports)
@@ -925,7 +960,7 @@ export class View {
   /** What the last full picture depends on besides where the view is (a moved picture is shown only while all of it is the same). */
   moveKey() {
     return [this.doc.version, this.doc.pictureVersion || 0, this.orsKey(), this.tw || 0, this.base.width, this.base.height, this.dpr, this.w, this.h, this.x0, this.y0, this.grid, this.lwDisplay, this.ucs,
-      this.colors?.bg, this.colors?.ink, this.colors?.desk, this.underlayKey?.() ?? ''].join('|');
+      this.colors?.bg, this.colors?.ink, this.colors?.desk, this.underlayKey?.() ?? '', frozenKey(this.peekSet())].join('|');   // (MW.24: + the layers a layer walk shows)
   }
   /**
    * A zoom under way on a picture the card draws (glpaint.js), whose full redraw is slow (GL_MOVE_MS: the canvas's texts and metafile
@@ -1099,7 +1134,7 @@ export class View {
       if (this.grid) this.drawGrid(ctx);
       this.underlay?.(ctx, this.T, this);   // a point cloud under the drawing (0.5 SG.1, cloud-cad.js)
       if (this.glShots) this.drawGlShot(ctx, 'under');
-      if (this.pendingCache?.map !== space) this.drawCache(ctx, this.cacheOf(space, null, this.focus()), this.T);   // 0.11 PERF.9: while its picture is being built in slices, the background only
+      if (this.pendingCache?.map !== space) this.drawCache(ctx, this.cacheOf(space, space === this.doc.model ? this.peekSet() : null, this.focus()), this.T);   // MW.24: a layer walk shows the model through its own set   // 0.11 PERF.9: while its picture is being built in slices, the background only
       if (this.originMark) this.drawOriginMark(ctx);   // PLAN2D.7 part 4: a marker at the drawing's 0,0 (Settings, off by default)
       if (this.ucs !== false) this.drawUcs(ctx);   // Settings › CadCraft › Corner indicator: axis icon (default)
       return;
@@ -1132,6 +1167,11 @@ export class View {
         const cb = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         for (const q of c) { cb.x0 = Math.min(cb.x0, q.x); cb.y0 = Math.min(cb.y0, q.y); cb.x1 = Math.max(cb.x1, q.x); cb.y1 = Math.max(cb.y1, q.y); }
         this.drawCache(ctx, model, mul(this.T, M), cb);
+        if (this.insideNow && this.insideNow.map === space && vp.id !== this.insideNow.id && restMode(this.insideSet, 'vp') === 'fade') {   // MW.90: another viewport's content, paled with the rest: the paper colour over it
+          ctx.setTransform(d, 0, 0, d, d * this.x0, d * this.y0);   // (drawCache leaves its own transform; the box below is in CSS px of the pane)
+          ctx.globalAlpha = 1 - restAlpha(this.insideSet); ctx.fillStyle = this.colors.bg;
+          const xs = c.map((q) => q.x), ys = c.map((q) => q.y); ctx.fillRect(Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+        }
         ctx.restore();
       }
     }

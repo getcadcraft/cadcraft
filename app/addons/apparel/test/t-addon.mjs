@@ -106,7 +106,7 @@ await type('FOLDLINE', '1,150');
 host.setSelection(new Set([pc.id]));
 await type('INTLINE', 'C', '40,300', '60,220', '80,300', '');
 d = dataOf(doc.get(pc.id));
-ok(d.drills.length === 2 && d.buttons.length === 2 && d.buttons[0][2] === 15 && d.holes.length === 1 && near(d.holes[0][2], 20) && near(d.holes[0][0], 170), 'DRILL, BUTTON (15 mm), BUTTONHOLE (20 long, centred)', JSON.stringify([d.drills, d.buttons, d.holes]));
+ok(d.drills.length === 2 && d.buttons.length === 2 && d.buttons[0][2] === 15 && d.holes.length === 1 && near(d.holes[0][2], 20) && near(d.holes[0][0], 170), 'DRILL, BUTTON (15 mm), BUTTONHOLE (20 long, centered)', JSON.stringify([d.drills, d.buttons, d.holes]));
 ok(d.fold && near(d.fold.a[0], 0) && near(d.fold.b[0], 0) && d.lines.length === 1 && d.lines[0].p[1][2] === 1, 'FOLDLINE on the left edge; INTLINE as a curve (a dart)', JSON.stringify([d.fold, d.lines]));
 const labels = doc.blocks.get(doc.get(pc.id).block).entities.filter((e) => e.type === 'text').map((e) => e.s);
 ok(labels.includes('Cut 1 on fold'), 'the label says the piece is cut on the fold', labels.join(' | '));

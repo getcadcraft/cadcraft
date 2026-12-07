@@ -2,7 +2,7 @@
 title: Trazar liñas tal como construídas sobre unha nube de puntos
 summary: Anexar unha exploración láser (LAS, LAZ, E57, PLY, PCD, PTX, PTS ou XYZ) baixo o debuxo, cortar unha planta a través dela e debuxar muros, portas e piares con referencia a obxectos sobre os seus puntos.
 keywords: nube de puntos, pointcloudattach, pcattach, pointcloud, pc, exploración láser, escaneado, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, tal como construído, as-built, as built, levantamento, corte, corte en planta, nodo, referencia a obxectos, trazar, condicións existentes
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Que vai facer

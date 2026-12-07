@@ -2,7 +2,7 @@
 title: Athuga mælingarpunkta eins og byggt var
 summary: Lestu punktana sem mælingaráhöfn mældi og berðu þá saman við punkta og blokkir teikningarinnar: innan eða utan vikmarka, ómældir, umframpunktar — merktir á teikningunni og skrifaðir sem CSV-skýrsla.
 keywords: eins og byggt var, as-built, asbuilt, mæling, heildarstöð, útsetning, setja út, punktaskrá, csv, txt, pnezd, penzd, xyz, vikmörk, frávik, athuga, bera saman, exportpoints, útsetningarpunktar
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (samheiti ASB) er hinn helmingur {{cmd:EXPORTPOINTS}}: þú flytur út punkta teikningarinnar fyrir vettvanginn, áhöfnin setur þá út og mælir það sem var byggt, og ASBUILT ber skrá þeirra saman við teikninguna.

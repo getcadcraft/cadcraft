@@ -2,7 +2,7 @@
 title: Færa skissur til og frá öðrum hlutalíkanaforritum
 summary: Skrifaðu fjölva sem endurbyggir teikninguna þína sem eina skorðaða skissu í hlutalíkanaforriti, og opnaðu skissu sem flutt var út úr slíku forriti.
 keywords: skissa, fjölvi, swb, vba, útflutningur, hlutalíkanaforrit, hnattbreytur, jöfnur, tengsl, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

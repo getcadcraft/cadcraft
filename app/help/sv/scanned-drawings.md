@@ -2,7 +2,7 @@
 title: Skannade ritningar och spårning
 summary: Ta in ett skannat blad, skala och räta upp det, rensa det, sudda bort delar av det, fånga dess linjer och spåra det till linjer och bågar.
 keywords: skanning, skannad ritning, raster, tiff, jpeg, png, skala, justera, räta upp, ta bort prickar, tröskel, svartvit, beskär, sudda, spåra, vektorisera, fångst, bågar, skraffering, pappersritningar, gamla ritningar, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Från ett pappersblad till ritningsobjekt

@@ -2,7 +2,7 @@
 title: Vendos profile çeliku dhe pjesë standarde
 summary: Vizato profile çeliku, prerje dhe elemente 3D nga tabelat e publikuara të profileve, vendos bulona, dado, rondele, kunja, rulmentë, çelësa dhe ingranazhe sipas standardeve të tyre, dhe listoji në një listë pjesësh.
 keywords: çelik, profil, prerje, formë, formë W, flanxhë e gjerë, I-trarë, kanal, këndore, hss, tub, tubacion, ipe, hea, heb, upn, trarë, kolonë, element, kotë, aisc, en 10365, bulon, vidë, dado, rondele, kunjë, kunjë cilindrik, rulment, çelës, rrjedhë çelësi, ingranazh, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, pjesë standarde, listë pjesësh, listë materialesh, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Skeda {{ui:Standard}} e bibliotekës ka dy lloje gjërash, të bëra këtu nga tabela të publikuara (asgjë nuk shkarkohet):

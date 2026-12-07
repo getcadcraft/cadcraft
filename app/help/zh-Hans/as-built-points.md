@@ -2,7 +2,7 @@
 title: 检查竣工点
 summary: 读取测量队测得的点，并将它们与图形中的点和块进行比较：是否在公差范围之内或之外、未测量、额外的点——在图形中标记，并输出为CSV报告。
 keywords: as built, as-built, asbuilt, 竣工, 测量, survey, 全站仪, total station, 放样, setting out, stake out, 点文件, point file, csv, txt, pnezd, penzd, xyz, 公差, tolerance, 偏差, deviation, 检查, check, 比较, compare, exportpoints, 布局点, layout points
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}}（别名ASB）是{{cmd:EXPORTPOINTS}}的另一半：你将图形中的点导出供现场使用，测量队放样并测量实际建成的结果，然后ASBUILT将他们的文件与图形进行比较。

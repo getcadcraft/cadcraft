@@ -2,7 +2,7 @@
 title: ඇඳීමක් සීමා කරන්න
 summary: ජ්‍යාමිතික සහ මානමය සීමා සමඟ රේඛා තිරසව තබාගන්න, කෙළවර එකට තබාගන්න සහ ප්‍රමාණ ස්ථිර කරන්න, ප්‍රමාණයක් වෙනස් කළ විට ඇඳීම ඒ අනුව වෙනස් වේ.
 keywords: සීමාව, සීමා, පරාමිතික, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, නිදහස් අංශ, සම්පූර්ණයෙන් සීමා කළ
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## ඔබ නිර්මාණය කරන දේ

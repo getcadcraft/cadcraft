@@ -2,7 +2,7 @@
 title: Unidades, tamanhos de papel e escalas
 summary: O que as unidades do desenho significam no CadCraft, os tamanhos de papel para folhas e plotagens, todas as escalas padrão, e como os tamanhos de texto e de cota se relacionam com a escala de plotagem.
 keywords: unidades, milímetros, polegadas, pés, pés e polegadas, arquitetônico, engenharia, fracionário, frações, lunits, formato de comprimento, precisão, metros, tamanho de papel, a3, a1, arch d, ansi, tabloid, letter, escala, 1:100, 1/4 polegada, escala arquitetônica, escala de engenharia, insunits
-from: 3e3ec8e3
+from: 89adeaee
 ---
 
 ## Unidades do desenho

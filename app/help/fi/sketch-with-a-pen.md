@@ -2,7 +2,7 @@
 title: Piirrä kynällä ja saa tarkka geometria
 summary: Piirrä vapaasti kynällä, hiirellä tai sormella, ja jokainen vetäisy muuttuu siistiksi viivaksi, ympyräksi, kaareksi, suorakulmioksi tai murtoviivaksi kynän noston jälkeen, tarttuen siihen, mikä on jo piirretty, ja sen koko on valmis kirjoitettavaksi päälle.
 keywords: luonnos, kynä, vapaamuotoinen, sormi, siisti, tarkka, tartunta, SKETCHLIVE, SKETCHFIX, koko, kirjoita päälle, paine, viivanpaksuus, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Käynnistä {{cmd:SKETCHLIVE}} (tai valitse **Piirrä › Lisää › Piirrä kynällä**) ja piirrä vetäisy painamalla ja vetämällä. Kun nostat kynän, CadCraft lukee, mitä tarkoitit, ja laittaa sen piirustukseen:

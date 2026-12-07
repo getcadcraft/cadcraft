@@ -2,7 +2,7 @@
 title: Klassetilsidesættelser i viewport
 summary: Skjul en klasse på et ark, eller giv den en anden farve, linjetykkelse eller udfyldning i kun ét viewport; modellen og de andre viewports forbliver, som de er.
 keywords: viewport, klassetilsidesættelse, viewport-tilsidesættelse, skjul klasse i viewport, ark, layout, VPLAYER, plot, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Et ark viser ofte den samme model mere end én gang: en plan med møblerne og en plan uden dem, eller en belysningsplan, hvor kun lyskilderne er i farve. En klassetilsidesættelse i viewport ændrer, hvordan én [klasse](topic:classes) vises, **kun i dette viewport**.

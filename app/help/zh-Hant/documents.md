@@ -2,7 +2,7 @@
 title: 文件：簽出、修訂版與發佈
 summary: 管理專案資料夾中的圖形：將檔案簽出，讓其他人無法變更；以新修訂版簽入，送審，並由核准者發佈。查看紀錄、使用關係與材料清單，以及在標題欄中顯示修訂版。
 keywords: 專案設定, 核准者, 管理員, 修訂字母, ASME, 唯讀, 比較修訂版, 開啟複本, partcraft, bimcraft, documents, DOCUMENTS, DOCS, 文件庫, 文件管理, pdm, 簽出, 簽入, checkout, checkin, 鎖定, 修訂, rev, 修訂字母, 發佈, released, 核准, approve, 審閱, obsolete, 使用位置, bom, 材料清單, 標題欄, 修訂欄, 專案資料夾
-from: ee938722
+from: 28c2471f
 ---
 
 ## 你將完成的內容

@@ -2,7 +2,7 @@
 title: Skenirani crteži i praćenje
 summary: Uvezite skenirani list, zadajte mu mjerilo i poravnajte ga, očistite, izbrišite dijelove, hvatajte na njegove linije i pratite ga u linije i lukove.
 keywords: skeniranje, skenirani crtež, raster, tiff, jpeg, png, mjerilo, poravnaj, ispravi nagib, ukloni točkice, prag, crno-bijelo, obreži, izbriši, praćenje, vektoriziraj, hvatanje, lukovi, šrafura, papirnati crteži, stari crteži, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Od papirnatog lista do objekata crteža

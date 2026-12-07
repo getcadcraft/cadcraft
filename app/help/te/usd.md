@@ -2,7 +2,7 @@
 title: 3D మోడల్‌ను USD గా ఎగుమతి చేయండి
 summary: 3D ట్యాబ్ యొక్క సాలిడ్‌లను రెండరింగ్ ప్రోగ్రామ్‌లు మరియు ఇతర 3D సాఫ్ట్‌వేర్ కోసం USD గా రాయండి.
 keywords: usd, usda, usdc, usdz, openusd, export, 3d, solids, usdout, export3d, ఎగుమతి, 3D, సాలిడ్‌లు
-from: 68748934
+from: a649e18a
 ---
 
 3D ట్యాబ్ యొక్క సాలిడ్‌లను USD గా రాయవచ్చు.

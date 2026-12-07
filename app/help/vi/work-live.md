@@ -2,7 +2,7 @@
 title: Làm việc cùng nhau trên một bản vẽ với Live TeamWork
 summary: Những gì thay đổi trong CadCraft khi bạn ở trong một phiên Live TeamWork từ CadCraft Studio: con trỏ và vùng chọn của người khác, các đối tượng người khác đang chỉnh sửa, khóa của máy chủ, hoàn tác của riêng bạn, và tham gia từ trình duyệt trong cùng mạng.
 keywords: live, live teamwork, studio live, cùng nhau, cộng tác, đồng chỉnh sửa, phiên, chia sẻ live, tham gia, con trỏ, đang giữ, đang chỉnh sửa, khóa, livelock, liveunlock, livehold, giữ lớp, giữ vùng, ổ khóa, hoàn tác, máy chủ, trợ lý, cùng tệp, nhiều người, chậm, giới hạn, ai đã thay đổi, chỉnh sửa gần đây, nhật ký chỉnh sửa
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Bạn sẽ học được gì

@@ -2,7 +2,7 @@
 title: Boutons personnalisés (Mes outils)
 summary: Ajoutez des boutons de barre d'outils qui exécutent vos propres macros, attribuez-leur des touches de raccourci, partagez-les dans un fichier et importez des boutons depuis un fichier de personnalisation CUIx.
 keywords: mes outils, boutons personnalisés, boutons de barre d'outils, macro, macros, cui, cuix, personnaliser, personnalisation, menu, touches de raccourci, raccourcis clavier, diesel, ^c^c, importer des boutons, exporter des boutons
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Ce que vous allez apprendre

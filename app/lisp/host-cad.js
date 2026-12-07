@@ -250,7 +250,7 @@ export class CadHost {
         if (strict) throw new Error(t('lisp.cmd.nopause'));
         const n = this.nested;
         while (this.nested === n && E.waiting === wait && !n.done) await new Promise((r) => setTimeout(r, 30));
-        if (n.error && (n.error.name === 'Cancel' || n.error.cancel)) { const e = new Error('Function cancelled'); e.cancel = true; throw e; }   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
+        if (n.error && (n.error.name === 'Cancel' || n.error.cancel)) { const e = new Error('Function canceled'); e.cancel = true; throw e; }   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
         if (!n.done) await this.settle(wait);
         continue;
       }

@@ -2,7 +2,7 @@
 title: Decir con palabras qué cambió entre dos versiones
 summary: Compará dos versiones de un plano en el historial y obtené una lista simple: dónde está en la hoja, qué tamaño tiene, qué se agregó, quitó o cambió, y las palabras que cambiaron.
 keywords: cambios, comparar, revisiones, historial, qué cambió, listar en palabras, versión, diferencia, texto cambiado
-from: 96171a90
+from: be928819
 ---
 
 Abrí {{ui:Historial}}, elegí una versión y elegí {{ui:Comparar}}. Junto a las marcas del plano hay un botón, {{ui:Listar en palabras}}.

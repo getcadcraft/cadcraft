@@ -2,7 +2,7 @@
 title: Skuif skisse na en van ander onderdeelmodelleerders
 summary: Skryf 'n makro wat jou tekening herbou as een beperkte skets in 'n onderdeelmodelleerder, en maak 'n skets oop wat van een uitgevoer is.
 keywords: skets, makro, swb, vba, uitvoer, onderdeelmodelleerder, globale veranderlikes, vergelykings, verhoudings, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

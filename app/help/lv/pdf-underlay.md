@@ -2,7 +2,7 @@
 title: PDF pamatnes un PDF importēšana
 summary: Novietojiet PDF lapu zem rasējuma, lai to pārzīmētu un izdrukātu, vai pārvērtiet lapas līnijas un tekstu rasējuma objektos.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, pamatne, pārzīmēt, importēt pdf, skenējums, stāva plāns, izbalināt, apgriezt, slāņi, piesaiste, atvērt pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Divi veidi, kā ievietot PDF lapu

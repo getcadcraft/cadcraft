@@ -2,7 +2,7 @@
 title: Izmene klasa u prozoru pogleda
 summary: Na listu sakrijte klasu ili joj dajte drugu boju, debljinu linije ili ispunu samo u jednom prozoru pogleda; model i ostali prozori ostaju kakvi jesu.
 keywords: prozor pogleda, izmena klase, izmena prozora pogleda, sakrij klasu u prozoru, list, raspored, VPLAYER, štampa, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Na listu se često vidi isti model više puta: plan sa nameštajem i plan bez njega, ili plan rasvete gde su samo svetiljke u boji. Izmena klase u prozoru pogleda menja kako se jedna [klasa](topic:classes) prikazuje **samo u tom prozoru pogleda**.

@@ -2,7 +2,7 @@
 title: Parameters en vergelijkingen gebruiken
 summary: Geef afmetingen namen, stuur ze aan met uitdrukkingen zoals width / 2, en typ een getal op een aangestuurde maat om te wijzigen wat hem aanstuurt.
 keywords: parameters, par, parameterbeheer, vergelijkingen, uitdrukkingen, variabelen, tweerichtings, ontwerpintentie, gebruikersparameter, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Eén tabel voor elke maat

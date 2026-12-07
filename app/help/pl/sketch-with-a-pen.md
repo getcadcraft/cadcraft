@@ -2,7 +2,7 @@
 title: Szkicuj piórem i uzyskaj dokładną geometrię
 summary: Rysuj odręcznie piórem, myszą albo palcem, a każdy pociągnięcie staje się czystą linią, okręgiem, łukiem, prostokątem albo polilinią, gdy podnosisz pióro, przyciągniętą do tego, co już narysowano, z rozmiarem gotowym do nadpisania.
 keywords: szkic, pióro, rysik, odręczny, palec, uporządkuj, dokładny, przyciąganie, SKETCHLIVE, SKETCHFIX, rozmiar, nadpisz, nacisk, grubość linii, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Uruchom {{cmd:SKETCHLIVE}} (albo wybierz **Rysuj › Więcej › Szkicuj piórem**) i narysuj pociągnięcie, naciskając i przeciągając. Gdy podniesiesz pióro, CadCraft odczytuje, co miałeś na myśli, i umieszcza to w rysunku:

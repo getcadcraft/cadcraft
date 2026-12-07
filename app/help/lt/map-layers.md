@@ -2,7 +2,7 @@
 title: Žemėlapio sluoksniai po brėžiniu
 summary: Rodykite gatvių žemėlapius, oro nuotraukas ar paveikslėlį su pasaulio failu po modelio erdve, išdėstytus pagal brėžinio koordinačių sistemą.
 keywords: žemėlapis, žemėlapio sluoksniai, maplayers, ml, geomap, pagrindinis žemėlapis, oro nuotrauka, palydovinė nuotrauka, plytelės, xyz, wms, wmts, žemėlapio paslauga, pasaulio failas, koordinačių sistema, epsg, valstybinė plokštumos sistema, utm, georeferencija, situacijos planas, geolokacija, geografinė vieta, geoduomenys, išsaugota, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Ką sukursite

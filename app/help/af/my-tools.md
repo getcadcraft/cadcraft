@@ -2,7 +2,7 @@
 title: Eie knoppies (My gereedskap)
 summary: Voeg werkbalkknoppies by wat jou eie makro's uitvoer, gee hulle sneltoetse, deel hulle as 'n lêer, en bring knoppies oor uit 'n CUIx-aanpassingslêer.
 keywords: my gereedskap, pasgemaakte knoppies, werkbalkknoppies, makro, makro's, cui, cuix, pasmaak, kieslys, sneltoetse, klavierkortpaaie, diesel, ^c^c, knoppies invoer, knoppies uitvoer
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Wat jy sal leer

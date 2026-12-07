@@ -2,7 +2,7 @@
 title: Tekst tekenen in uw eigen SHX-lettertypen
 summary: Geef CadCraft een map met SHX-lettertypen (of kies de bestanden), dan worden de tekststijlen die ze noemen erin getekend, op het scherm en bij het plotten of in een PDF, met de hoogte, breedtefactor en schuinstand van de stijl.
 keywords: shx, lettertypen, lettertype, vormlettertype, bigfont, grote lettertypen, unifont, legacy, perzisch, farsi, arabisch, tekststijl, ontbrekend lettertype, lettertype vervangen, SHXFONTS, map, omkeren, visuele volgorde, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Tekeningen van andere programma's noemen vaak **SHX-lettertypen** in hun tekststijlen, en een DWG bevat ze niet. Zonder het lettertype tekent CadCraft die tekst in zijn eigen letter. Dat is prima voor gewone Latijnse tekst, maar niet voor oude lettertypen die gewone tekencodes aan andere lettervormen koppelen, zoals oude Perzische annotatie.

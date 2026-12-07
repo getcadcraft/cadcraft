@@ -2,7 +2,7 @@
 title: Învățați dintr-un desen exemplu
 summary: Deschideți casa exemplu sau exemplul as-built al CadCraft și parcurgeți planșele, cartușul, cotele și straturile.
 keywords: exemplu, exemple, desen exemplu, învățare, tutorial, parcurs, cartuș, planșe, as-built, set arhitectural, deschidere exemplu
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Ce veți învăța

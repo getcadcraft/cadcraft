@@ -36,12 +36,12 @@ A corner with no rule stays where it is. A curve point with no rule moves in pro
 
 ## Nest view
 
-{{ui:Nest}} (or the panel's {{ui:Nest view}} switch) draws every size on the base, each in its own colour, so you can check the grading. Change the base size and every size follows.
+{{ui:Nest}} (or the panel's {{ui:Nest view}} switch) draws every size on the base, each in its own color, so you can check the grading. Change the base size and every size follows.
 
 ## The grade rule library
 
 Rules you use again and again (a shoulder, a side seam) can be kept by name. The library is yours: it stays in this browser and works in every drawing.
 
 - **Save:** in the {{ui:Grading}} panel, type a name and choose {{ui:Save}}; or {{cmd:GRADERULE}} › {{ui:Save}} and click the point.
-- **Apply:** choose a saved rule in the panel and {{ui:Apply}} it to the point shown; or {{cmd:GRADERULE}} › {{ui:Apply}}, type its name and click the points. A rule saved for other sizes is matched by size name and measured from the piece's base size; sizes the rule does not have stay where the base is. Rules saved in millimetres work in a drawing in inches, and the other way round.
+- **Apply:** choose a saved rule in the panel and {{ui:Apply}} it to the point shown; or {{cmd:GRADERULE}} › {{ui:Apply}}, type its name and click the points. A rule saved for other sizes is matched by size name and measured from the piece's base size; sizes the rule does not have stay where the base is. Rules saved in millimeters work in a drawing in inches, and the other way round.
 - **Export / Import:** {{cmd:GRADERULE}} › {{ui:Export}} writes the library as JSON (everything) or as a RUL file (the rules that share one size range); {{ui:Import}} reads either, so another program's rule table becomes rules you can apply.

@@ -2,7 +2,7 @@
 title: 3D 모델을 USD로 내보내기
 summary: 3D 탭의 솔리드를 렌더링 프로그램 및 다른 3D 소프트웨어용 USD로 씁니다.
 keywords: usd, usda, usdc, usdz, openusd, 내보내기, 3d, 솔리드, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D 탭의 솔리드를 USD로 쓸 수 있습니다.

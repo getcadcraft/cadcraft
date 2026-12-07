@@ -2,7 +2,7 @@
 title: Izmantot parametrus un vienādojumus
 summary: Nosauciet izmērus, vadiet tos ar izteiksmēm kā platums / 2 un ierakstiet skaitli vadāmam izmēram, lai mainītu to, kas to vada.
 keywords: parametri, par, parametru pārvaldnieks, vienādojumi, izteiksmes, mainīgie, divvirzienu, dizaina nolūks, lietotāja parametrs, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Viena tabula visiem izmēriem

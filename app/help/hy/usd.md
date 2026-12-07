@@ -2,7 +2,7 @@
 title: Արտահանել 3D մոդելը USD-ով
 summary: Գրել 3D ներդիրի ծավալները որպես USD՝ ռենդերի ծրագրերի և այլ 3D ծրագրերի համար։
 keywords: usd, usda, usdc, usdz, openusd, արտահանում, 3d, ծավալներ, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D ներդիրի ծավալները կարող են գրվել որպես USD։

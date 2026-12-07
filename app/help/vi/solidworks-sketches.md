@@ -2,7 +2,7 @@
 title: Chuyển phác thảo sang và từ các trình mô hình hóa chi tiết khác
 summary: Viết macro dựng lại bản vẽ thành một phác thảo có ràng buộc trong trình mô hình hóa chi tiết, và mở một phác thảo đã xuất từ đó.
 keywords: phác thảo, macro, swb, vba, xuất, trình mô hình hóa chi tiết, biến toàn cục, phương trình, quan hệ, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

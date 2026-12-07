@@ -2,7 +2,7 @@
 title: Vizatimet e skanuara dhe gjurmimi
 summary: Sill një fletë të skanuar, shkallëzoje dhe drejtoje, pastroje, fshi pjesë të saj, kapu te vijat e saj dhe gjurmoje në vija dhe harqe.
 keywords: skanim, vizatim i skanuar, raster, tiff, jpeg, png, shkallë, rreshtim, drejtim, heqje pikash, prag, bardh e zi, prerje, fshi, gjurmim, vektorizim, kapje, harqe, vijëzim, vizatime letre, vizatime të vjetra, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Nga një fletë letre te objektet e vizatimit

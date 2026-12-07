@@ -2,7 +2,7 @@
 title: 打开 DWG，编辑并保存副本
 summary: 打开别人发给你的 DWG，检查哪些内容成功引入，做一处修改，并将副本以 DWG 或 DXF 形式发回。
 keywords: dwg, dxf, 打开, 导入, 导出, 保存, r12, 往返, 顾问, xref, 检查图形, saveas, 另存为, dwg 保存, 格式
-from: f4acb263
+from: 57ecac82
 ---
 
 ## 你将做什么

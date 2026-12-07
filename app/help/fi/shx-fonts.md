@@ -2,7 +2,7 @@
 title: Piirrä teksti omilla SHX-fonteilla
 summary: Anna CadCraftille kansio SHX-fontteja (tai valitse tiedostot), ja tekstityylit, jotka nimeävät ne, piirretään niillä näytöllä sekä plotissa tai PDF:ssä, tyylin korkeudella, leveyskertoimella ja kallistuksella.
 keywords: shx, fontit, fontti, muotofontti, iso fontti, bigfont, unifont, perintö, persia, farsi, arabia, tekstityyli, puuttuva fontti, fontti korvattu, SHXFONTS, kansio, käännä, visuaalinen järjestys, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Piirustukset muista ohjelmista nimeävät usein tekstityyleissään **SHX-fontteja**, eikä DWG-tiedosto kanna niitä mukanaan. Ilman fonttia CadCraft piirtää tuon tekstin omalla kasvollaan, mikä on kunnossa tavalliselle latinankieliselle tekstille, mutta ei vanhoille fonteille, jotka kuvaavat tavallisia merkkikoodeja muille kirjainmuodoille, kuten vanhat persialaiset merkintäfontit.

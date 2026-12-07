@@ -2,7 +2,7 @@
 title: Hamisha michoro kwenda na kutoka kwa programu nyingine za modeli ya sehemu
 summary: Andika makro inayojenga upya mchoro wako kama mchoro mmoja wenye vikwazo katika programu ya modeli ya sehemu, na ufungue mchoro uliohamishwa kutoka huko.
 keywords: mchoro, makro, swb, vba, hamisha, modeli ya sehemu, vigezo vya kimataifa, milinganyo, mahusiano, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

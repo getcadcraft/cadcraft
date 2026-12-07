@@ -75,6 +75,7 @@ import { installLayerTools } from './layertools.js';
 import { installProps } from './propcmds.js';
 import { installLisp } from './lisp/install.js';
 import { isXrefRoot } from './xref.js';
+import { layerForNew } from './kind-layers.js';   // MW.71
 import { lassoHits, pointInPoly } from './lasso.js';
 import { polygonSelect } from './selectpoly-cmd.js';   // ORS3.5
 import { curveAt, circleTTR, circleTTT } from './tancircle.js';
@@ -88,9 +89,9 @@ import { pruneBp, cloneBp } from './blockparams.js';   // 0.10 SU.1804
 import { splitConstruction, openConstruction } from './bconstruct.js';   // ORS2.9
 import { placementOf, editedRef, syncBlock, attdefsDiffer, applyAttdefs, hasAttributes, refsOf } from './attedit.js';   // 0.6 DF.5
 import { collectPoints, formatPoints, blockTags, UNIT_FACTOR, POINT_FORMATS } from './ptexport.js';   // 0.6 DF.7
-import { offsetGap, copyArrayOffsets, COPY_ARRAY_MAX } from './edit-depth.js';   // ORS.30: OFFSETGAPTYPE, COPY's Array option
+import { offsetGap, offsetBoth, copyArrayOffsets, COPY_ARRAY_MAX } from './edit-depth.js';   // ORS.30: OFFSETGAPTYPE, COPY's Array option
 import { isoState } from './isodraft.js';   // ORS.10: ELLIPSE offers Isocircle while isometric drafting is on
-import { expandGroups } from './groups.js';   // ORS.8: a pick or a window brings the rest of a selectable group (PICKSTYLE)
+import { expandGroups, clickGroups } from './groups.js';   // ORS.8: a pick or a window brings the rest of a selectable group (PICKSTYLE)
 
 /** FX.34: the object snap words AutoCAD takes at a point prompt: three letters or more of the name (mid, midp, end, cen, int, per …). */
 const SNAP_WORDS = [['end', 'endpoint'], ['mid', 'midpoint'], ['cen', 'center'], ['qua', 'quadrant', 'quad'], ['int', 'intersection'], ['per', 'perpendicular', 'perp'],
@@ -667,7 +668,8 @@ export function lookup(name) {
 // else `help` (a function, or words)
 export function commandList() { return [...COMMANDS.values()].filter((c) => !c.hidden).map((c) => ({ name: c.name, aliases: c.aliases, help: (typeof c.help === 'function' ? c.help() : c.helpKey ? t(c.helpKey) : c.help) || '' })); }
 
-const ent = (c, e) => ({ layer: c.doc.current.layer, color: c.doc.current.color, ...c.doc.currentStyle(), ...e });
+const KIND_OF_TYPE = { dim: 'dimension', mleader: 'leader', text: 'text', hatch: 'hatch' };   // MW.71: the kind a command's new object belongs to (kind-layers.js)
+const ent = (c, e) => ({ layer: layerForNew(c.doc, e.attdef ? null : KIND_OF_TYPE[e.type]), color: c.doc.current.color, ...c.doc.currentStyle(), ...e });
 
 // ---- draw ----
 
@@ -1275,7 +1277,7 @@ def('REVCLOUD', ['RC'], async (c) => {
   const S = E.revcloud;
   const types = { R: 'opt.rectangular', P: 'opt.polygonal', F: 'opt.freehand' };
   c.print(t('cmd.rc.now', { arc: fmtLen(c, S.arc), type: t(types[S.type]) }));
-  const cloud = (pts, closed, reverse = false) => ({ ...ent(c, revcloud(pts, closed, S.arc, reverse)) });
+  const cloud = (pts, closed, reverse = false) => ({ ...ent(c, { layer: layerForNew(c.doc, 'cloud'), ...revcloud(pts, closed, S.arc, reverse) }) });
   for (;;) {
     const p = await c.point(t('cmd.rc.first'), { options: [opt('A', t('opt.arclength')), opt('O', t('opt.object')), opt('R', t('opt.rectangular')), opt('P', t('opt.polygonal')), opt('F', t('opt.freehand'))] });
     if (p.option === 'A') { const v = await c.distance(t('cmd.rc.arc'), { default: S.arc }); if (v > 0) S.arc = v; continue; }
@@ -1516,7 +1518,7 @@ def('EXPORTPOINTS', ['EXPPTS'], async (c) => {
   }
   const fmt = kw(await c.keyword(t('cmd.exportpoints.format'), { options: [opt('PNEZD', 'PNEZD'), opt('PENZD', 'PENZD'), opt('XYZ', 'XYZ')], default: c.engine.ptFormat || 'PNEZD' }), 'PNEZD');
   const per = mmPerDrawingUnit(doc.meta.lunits, doc.meta.units);
-  const unitOpts = [opt('D', 'Drawing'), ...(per ? [opt('M', 'Metres'), opt('F', 'Feet')] : [])];
+  const unitOpts = [opt('D', 'Drawing'), ...(per ? [opt('M', 'Meters'), opt('F', 'Feet')] : [])];
   const un = kw(await c.keyword(t(per ? 'cmd.exportpoints.units' : 'cmd.exportpoints.units.none'), { options: unitOpts, default: 'D' }), 'D');
   const factor = UNIT_FACTOR(per, un === 'M' ? 'metres' : un === 'F' ? 'feet' : 'drawing') ?? 1;
   const u = activeUcs(doc);
@@ -2092,11 +2094,42 @@ def('OFFSET', ['O'], async (c) => {
   const through = d === 'Through' || d?.option === 'T';
   if (!through) { if (!(d > 0)) return; c.engine.lastOffset = d; } else c.engine.lastOffset = 'Through';
   c.host.setSelection(new Set());
+  const capName = () => t('cmd.offset.cap.' + (c.engine.offsetCap || 'none'));
+  const stateText = () => t('cmd.offset.state', { both: t(c.engine.offsetBoth ? 'cmd.offset.on' : 'cmd.offset.off'), cap: capName() });
+  let said = false;
   for (;;) {
-    const pick = await c.entity(t('cmd.offset.select_object_offset'), { none: true });
+    const both = !!c.engine.offsetBoth && !through;   // MW.31: with Through there is no Both (one point decides the distance and the side)
+    if (c.engine.offsetBoth && through && !said) { c.print(t('cmd.offset.both_through')); said = true; }
+    if (both) {   // the result under the pointer, before the click
+      const tol = c.host.pickRadius?.() ?? 1;
+      c.preview((cur) => {
+        let best = null, bd = tol;
+        for (const x of c.doc.all()) {
+          if (!['line', 'circle', 'arc', 'poly'].includes(x.type) || !c.doc.visible(x)) continue;
+          for (const q of prims(x)) { const k = dist(cur, primPoint(q, closestT(q, cur))); if (k <= bd) { bd = k; best = x; } }
+        }
+        return best ? (offsetBoth(best, d, c.engine.offsetGapType | 0, c.engine.offsetCap || 'none').entities) : [];
+      });
+    }
+    const pick = await c.entity(t('cmd.offset.select_object_offset') + ' [' + stateText() + ']', { none: true, options: through ? [] : [opt('B', 'Both'), opt('C', 'Cap')] });
+    if (both) c.preview(null);
     if (!pick) return;
+    if (pick.option === 'B') { c.engine.offsetBoth = !c.engine.offsetBoth; c.print(stateText()); continue; }
+    if (pick.option === 'C') {
+      const k = await c.keyword(t('cmd.offset.cap.ask'), { options: [opt('N', 'None'), opt('F', 'Flat'), opt('R', 'Round')], default: ({ none: 'N', flat: 'F', round: 'R' })[c.engine.offsetCap || 'none'] });
+      const v = typeof k === 'string' ? k.toUpperCase() : k?.option;
+      if (v === 'N' || v === 'F' || v === 'R') { c.engine.offsetCap = { N: 'none', F: 'flat', R: 'round' }[v]; c.print(stateText()); }
+      continue;
+    }
     const e = c.doc.get(pick.id);
     if (!['line', 'circle', 'arc', 'poly'].includes(e.type)) { c.print(t('cmd.offset.cannot_offset_object')); continue; }
+    if (both) {
+      const r = offsetBoth(e, d, c.engine.offsetGapType | 0, c.engine.offsetCap || 'none');
+      if (!r.ok) { c.print(t(r.why === 'far' ? 'cmd.offset.cannot_offset_far' : 'cmd.offset.cannot_offset_object')); continue; }
+      if (r.capsIgnored && !c.engine.offsetCapSaid) { c.print(t('cmd.offset.caps_closed')); c.engine.offsetCapSaid = true; }
+      c.doc.change('OFFSET', () => { for (const o of r.entities) { const n = { ...o }; delete n.id; c.doc.add(n); } });
+      continue;
+    }
     c.host.setSelection(new Set([e.id]));
     const distFor = (p) => (through ? Math.min(...prims(e).map((q) => dist(p, primPoint(q, closestT(q, p))))) : d);
     c.preview((cur) => { const o = offsetGap(e, distFor(cur), cur, c.engine.offsetGapType | 0); return o ? [o] : []; });   // ORS.30: the corner gap setting (OFFSETGAPTYPE)
@@ -2564,7 +2597,8 @@ def('EXPLODE', ['X'], async (c) => {
   });
   c.host.setSelection(new Set());
   for (const name of linked) c.print(t('cmd.xref.readonly', { name }));
-  if (n || !linked.size) c.print(n ? n + ' exploded' : t('cmd.explode.only_polylines_block_references'));
+  const grouped = !n && [...(ids || [])].some((id) => clickGroups(c.doc.get(id)).length);   // FX.723 (m-1743): a group is not a block: say what takes it apart
+  if (n || !linked.size) c.print(n ? n + ' exploded' : t(grouped ? 'cmd.explode.grouped' : 'cmd.explode.only_polylines_block_references'));
 }, { helpKey: 'cmd.explode.break_polylines_blocks_dimensions' });
 
 // ---- dimensions ----
@@ -3910,9 +3944,9 @@ def('MVIEW', ['MV'], async (c) => {
   const w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
   if (w < 1e-9 || h < 1e-9) { c.print(t('cmd.mview.viewport_needs_width_height')); return; }
   const aim = aimViewport(c.doc, lay.paper.unit, w, h, modelExtents(c.doc));
-  if (!c.doc.layers.has('Viewports')) c.doc.addLayer({ name: 'Viewports', color: 8, plot: false });
+  if (!c.doc.layers.has('Viewports') && layerForNew(c.doc, 'viewport', 'Viewports') === 'Viewports') c.doc.addLayer({ name: 'Viewports', color: 8, plot: false });
   const frz = [...c.doc.layers.values()].filter((l) => l.newVpFrozen).map((l) => l.name);   // layers frozen in new viewports (VP.2)
-  c.doc.change('MVIEW', () => c.doc.add({ type: 'viewport', layer: 'Viewports', color: null, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w, h, cx: aim.cx, cy: aim.cy, s: aim.s, ...(frz.length ? { frz } : {}) }));
+  c.doc.change('MVIEW', () => c.doc.add({ type: 'viewport', layer: layerForNew(c.doc, 'viewport', 'Viewports'), color: null, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w, h, cx: aim.cx, cy: aim.cy, s: aim.s, ...(frz.length ? { frz } : {}) }));
   c.print(t('cmd.mview.made', { scale: scaleLabel(c.doc, lay.paper.unit, aim.s) }));
 }, { helpKey: 'cmd.mview.viewport_onto_model_layout' });
 
@@ -4240,6 +4274,13 @@ def('PLOT', ['PRINT', 'PUBLISH', 'EXPORTPDF'], async (c) => {
   if (!c.host.plot) { c.print(t('cmd.plot.plotting_needs_browser')); return; }
   await c.host.plot(c);
 }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.plot.plot_pdf_layout_model' });
+
+// MW.49: the plotted drawing as one web page: the Plot dialog opens on the sheet or the model, and its Web page button saves the file
+def('HTMLOUT', ['WEBPAGE'], async (c) => {
+  if (!c.host.plot) { c.print(t('cmd.plot.plotting_needs_browser')); return; }
+  c.print(t('cmd.htmlout.hint'));
+  await c.host.plot(c);
+}, { noRepeat: true, keepSelection: true, helpKey: 'cmd.htmlout.help' });
 
 // ---- inquiry ----
 

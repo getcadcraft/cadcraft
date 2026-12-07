@@ -2,7 +2,7 @@
 title: Ekspor model 3D sebagai USD
 summary: Tulis solid dari tab 3D sebagai USD untuk program rendering dan perangkat lunak 3D lainnya.
 keywords: usd, usda, usdc, usdz, openusd, ekspor, 3d, solid, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Solid dari tab 3D dapat ditulis sebagai USD.

@@ -2,7 +2,7 @@
 title: Dibuixos escanejats i el traçat
 summary: Inseriu un full escanejat, escaleu-lo i quadreu-lo, netegeu-lo, esborreu-ne parts, ajusteu-vos a les seves línies i traceu-lo en línies i arcs.
 keywords: escaneig, dibuix escanejat, ràster, tiff, jpeg, png, escala, alinea, quadra, elimina taques, llindar, blanc i negre, retalla, esborra, traça, vectoritza, referència, arcs, trama, dibuixos en paper, dibuixos antics, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Del full de paper als objectes del dibuix

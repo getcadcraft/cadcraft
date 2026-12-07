@@ -2,7 +2,7 @@
 title: Öz düymələriniz (Mənim alətlərim)
 summary: Öz makrolarınızı işlədən alət panelinə düymələr əlavə edin, onlara qısayol düymələri verin, onları fayl kimi paylaşın və CUIx fayl xüsusiləşdirməsindən düymələri gətirin.
 keywords: mənim alətlərim, fərdi düymələr, alət paneli düymələri, makro, makrolar, cui, cuix, fərdiləşdir, menyu, qısayol düymələri, klaviatura qısayolları, diesel, ^c^c, düymələri idxal et, düymələri ixrac et
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Nə öyrənəcəksiniz

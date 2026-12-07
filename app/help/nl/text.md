@@ -2,7 +2,7 @@
 title: Tekst en labels toevoegen
 summary: Plaats ruimtelabels met enkele-regel-tekst, schrijf omlopende notities met alineatekst die u ter plaatse typt, en bewerk tekst achteraf.
 keywords: tekst, dtext, mtext, mleader, multileader, leider, revcloud, revisiewolk, wolk, zoeken, vervangen, zoeken en vervangen, alinea, terugloop, regelafstand, label, notitie, annotatie, hoogte, uitlijnen, textmask, achtergrondmasker, masker, wipeout, rotatie, tekst bewerken, ddedit, textedit, lettertype
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Wat u gaat maken

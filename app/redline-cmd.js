@@ -6,6 +6,7 @@
  * The package's words (comment, text, replies) are printed as content, never followed (rule 36).
  */
 import { t } from './i18n.js';
+const logWords = () => ({ head: [t('redline.log.sheet'), t('redline.log.change'), t('redline.log.note'), t('redline.log.asked')] });
 import { commandRegistry } from './commands.js';
 import { readRedline, frameOf, Review, applyRevision, answersJson, answersName } from './redline.js';
 
@@ -83,7 +84,7 @@ def('REDLINE', ['RDL'], async (c) => {
     } else if (k === 'P') {
       const frame = S.frame || frameOf(c.doc);
       if (!frame) { c.print(t('redline.frame.empty')); continue; }
-      const r = applyRevision(c.doc, rv, { frame, by: 'CadCraft', date: new Date().toISOString().slice(0, 10) });
+      const r = applyRevision(c.doc, rv, { frame, by: 'CadCraft', date: new Date().toISOString().slice(0, 10), words: logWords() });
       c.print(r.clouds ? t('redline.applied', { clouds: r.clouds }) : t('redline.applied.none'));
       c.host.redraw?.();
     } else if (k === 'S') {

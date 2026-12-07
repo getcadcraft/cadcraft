@@ -13,7 +13,7 @@ section('Bars for a job');
   const models = J.jobModels([item({ no: 'W01', w: 1200, h: 1400, layout: 'TL|TL' }), item({ no: 'W02', w: 900, h: 1000, layout: 'F' }), item({ no: 'W03', w: 1800, h: 1400, layout: 'TL|F|TR' })]);
   const b = J.barsJob(models);
   const g = (name) => b.result.groups.find((x) => x.group === name);
-  ok(b.result.groups.map((x) => x.group).sort().join('|') === ['B24 White', 'F70 White', 'M82 White', 'S77 White', PVC.steel.code].sort().join('|'), 'one optimisation per profile and colour (frame, sash, bead, mullion, steel)');
+  ok(b.result.groups.map((x) => x.group).sort().join('|') === ['B24 White', 'F70 White', 'M82 White', 'S77 White', PVC.steel.code].sort().join('|'), 'one optimization per profile and color (frame, sash, bead, mullion, steel)');
   // the frame pieces in hand: W01 1203 ×2, 1403 ×2 ... every piece of the group is on exactly one bar
   const frame = g('F70 White');
   const need = models.flatMap((m) => m.pieces.filter((p) => p.group === 'F70 White')).reduce((a, p) => a + p.qty, 0);
@@ -26,7 +26,7 @@ section('Bars for a job');
   ok(b.seq.length === b.pieces.reduce((a, p) => a + p.qty, 0) && b.seq.map((s) => s.order).join() === b.seq.map((_, i) => i + 1).join(), 'the sawing order numbers every piece once');
   ok(new Set(b.seq.map((s) => s.pieceId)).size === b.seq.length, 'piece ids are different (.1 .2 for a quantity)');
   const shared = J.barsJob(models, { share: true });
-  ok(shared.result.groups.find((x) => x.group === 'F70 White').bars_n <= frame.bars_n && shared.result.bars_n <= b.result.bars_n, 'sharing mitre cuts never needs more bars');
+  ok(shared.result.groups.find((x) => x.group === 'F70 White').bars_n <= frame.bars_n && shared.result.bars_n <= b.result.bars_n, 'sharing miter cuts never needs more bars');
   const glass = J.glassList(models);
   ok(glass.reduce((a, x) => a + x.qty, 0) === 2 + 1 + 3, 'glass: 2 + 1 + 3 panes', String(glass.reduce((a, x) => a + x.qty, 0)));
   const csv = J.cutCsv(models, { word: (k) => k });

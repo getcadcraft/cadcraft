@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kabely",
   "fiber.inv.csv.homes": "Domácnosti",
   "fiber.inv.done.example": "Příkladová síť byla načtena.",
+  "fiber.inv.example.name": "Ukázkové město",
+  "fiber.inv.example.co": "Ústředna",
+  "fiber.inv.example.hub": "Severní uzel",
+  "fiber.inv.example.cabinet": "Skříň {n}",
+  "fiber.inv.example.closure": "Spojka {n}",
+  "fiber.inv.example.backbone": "Páteř",
+  "fiber.inv.example.feeder": "Feeder {n}",
+  "fiber.inv.example.distribution": "Distribuce {n}",
+  "fiber.inv.example.house": "Dům {n}",
   "fiber.inv.done.geojson.save": "Síť uložena jako GeoJSON.",
   "fiber.inv.done.geojson.open": "Z GeoJSONu načteno {nodes} uzlů a {cables} kabelů.",
   "fiber.inv.done.background": "Tento GeoJSON se zobrazuje pod sítí.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON, třída N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON, třída N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON, třída E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON, třída E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON, třída E2",
+  "fiber.say.panel.example_network": "Ukázková síť",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, vlákno 1",
+  "fiber.say.panel.pon_branch": "Větev PON"
 }

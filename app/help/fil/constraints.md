@@ -2,7 +2,7 @@
 title: I-constrain ang drawing
 summary: Panatilihing pahalang ang mga linya, magkadikit ang mga dulo at nakapirmi ang mga sukat gamit ang geometric at dimensional na constraint, at hayaang sumunod ang drawing kapag binago mo ang isang sukat.
 keywords: constraint, constraints, parametric, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, mga degree of freedom, ganap na naka-constrain
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Ano ang gagawin mo

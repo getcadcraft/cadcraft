@@ -2,7 +2,7 @@
 title: Braižymas be regėjimo
 summary: Įjunkite Prieigą, ir CadCraft kiekvieną komandą ir rezultatą perskaitys per ekrano skaitytuvą, apibūdins brėžinį ir tai, kas yra šalia žymeklio, leis perkelti žymeklį klaviatūra, paleis garsą kiekvienam fiksavimo taškui ir rankenėlei ir priims komandas balsu, kai jūsų naršyklė tai gali padaryti jūsų kompiuteryje.
 keywords: prieiga, ekrano skaitytuvas, aklas, silpnaregis, NVDA, VoiceOver, JAWS, Orca, klaviatūros žymeklis, komandos balsu, kalba, garsai, fiksavimo garsai, apibūdinti brėžinį, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Prieiga** leidžia braižyti nematant ekrano. Ji išjungta, kol ją įjungsite, kad niekas jos atsitiktinai nesuaktyvintų.

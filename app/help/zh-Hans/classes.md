@@ -2,7 +2,7 @@
 title: 使用类别组织图形
 summary: 类别从另一个维度对对象进行分类，跨越图层（例如 Lighting-Fixtures-Spot）：可显示或隐藏类别，为类别设置颜色、线型、线宽、填充和文字样式（对象可选择“随类别”），并设置新对象所放入的类别。
 keywords: 类别, CLASSES, CLS, CLASS, 随类别, ByClass, 当前类别, 创建时使用, 无, 设计图层, 图层比例, 标高, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 图层说明对象在图形中*位于何处*；类别说明对象*是什么*。位于图层 `Level 1` 上的墙可以属于类别 `Walls-Exterior`，位于图层 `Ceiling` 上的射灯可以属于类别 `Lighting-Fixtures-Spot`。你可以一次隐藏所有图层上的全部灯具，也可以在不移动任何对象到其他图层的情况下，将所有外墙以更粗的线宽打印。

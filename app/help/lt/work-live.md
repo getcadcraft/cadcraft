@@ -2,7 +2,7 @@
 title: Darbas su vienu brėžiniu kartu naudojant Live TeamWork
 summary: Kas keičiasi CadCraft programoje, kai esate Live TeamWork sesijoje iš CadCraft Studio: kitų žmonių žymekliai ir pasirinkimai, objektai, kuriuos kas nors redaguoja, šeimininko užraktai, jūsų pačių anuliavimas ir prisijungimas iš naršyklės tame pačiame tinkle.
 keywords: live, live teamwork, studio live, kartu, bendradarbiauti, bendras redagavimas, sesija, dalintis gyvai, prisijungti, žymeklis, laikoma, redaguojama, užraktas, livelock, liveunlock, livehold, laikyti sluoksnį, laikyti sritį, spynelė, anuliavimas, šeimininkas, asistentas, tas pats failas, daug žmonių, lėtas, riba, kas pakeitė, naujausi pakeitimai, keitimų žurnalas
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Ką išmoksite

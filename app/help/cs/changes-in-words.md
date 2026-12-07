@@ -2,7 +2,7 @@
 title: Slovně popište změny mezi dvěma verzemi
 summary: Porovnejte dvě verze výkresu v Historii a získejte prostý seznam: kde na listu, jak velké, co bylo přidáno, odebráno nebo změněno, a která slova se změnila.
 keywords: změny, porovnat, revize, historie, co se změnilo, vypsat slovy, verze, rozdíl, změněný text
-from: 96171a90
+from: be928819
 ---
 
 Otevřete {{ui:Historie}}, vyberte verzi a zvolte {{ui:Porovnat}}. Vedle značek na výkresu je tlačítko {{ui:Vypsat slovy}}.

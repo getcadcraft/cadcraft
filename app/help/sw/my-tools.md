@@ -2,7 +2,7 @@
 title: Vitufe vyako mwenyewe (Zana zangu)
 summary: Ongeza vitufe vya upau wa zana vinavyoendesha makro zako mwenyewe, vipe ufunguo wa njia ya mkato, vishiriki kama faili, na uletee vitufe kutoka faili ya ubinafsishaji ya CUIx.
 keywords: zana zangu, vitufe maalum, vitufe vya upau wa zana, makro, cui, cuix, kubinafsisha, menyu, ufunguo wa njia ya mkato, funguo za kibodi, diesel, ^c^c, leta vitufe, hamisha vitufe
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Utakachojifunza

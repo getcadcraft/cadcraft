@@ -2,7 +2,7 @@
 title: Zamjene klasa u viewportu
 summary: Na listu sakrijte klasu ili joj dajte drugu boju, debljinu linije ili ispunu samo u jednom viewportu; model i ostali viewporti ostaju kakvi jesu.
 keywords: viewport, zamjena klase, zamjena viewporta, sakrij klasu u viewportu, list, layout, VPLAYER, plotanje, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Na listu se često isti model prikazuje više puta: tlocrt s namještajem i tlocrt bez njega ili plan rasvjete na kojem su samo svjetiljke u boji. Zamjena klase u viewportu mijenja kako se jedna [klasa](topic:classes) prikazuje **samo u tom viewportu**.

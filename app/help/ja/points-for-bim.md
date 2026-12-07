@@ -2,7 +2,7 @@
 title: BIMプログラム向けの点
 summary: 点、および説明付きのブロックの挿入点を、BIMおよび測量プログラムが読み込めるCSVまたはTXTファイルに書き出します。
 keywords: exportpoints, 点を書き出し, 点, csv, txt, pnezd, penzd, xyz, 測量点, 座標, bim, 墨出し, 点ファイル, 北距, 東距, 標高
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## 作成するもの

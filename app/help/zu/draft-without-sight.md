@@ -2,7 +2,7 @@
 title: Ukudweba ngaphandle kokubona
 summary: Vula i-Access bese i-CadCraft ichaza wonke imiyalo nemiphumela ngesikrini sakho sokufunda, ichaze idrowing nalokho okuseduze kwekhesa, ivumele ukuhambisa ikhesa ngekhibhodi, idlale umsindo ngakunye wesnap negrip, futhi ilalele imiyalo ngezwi uma isiphequluli sakho singakwenza lokho kukhompyutha yakho.
 keywords: ukufinyeleleka, isikrini sokufunda, abayizimpumputhe, ukubona kancane, NVDA, VoiceOver, JAWS, Orca, ikhesa lekhibhodi, imiyalo ngezwi, inkulumo, imisindo, imisindo ye-snap, chaza idrowing, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Access** ikuvumela ukudweba ungaboni isikrini. Ivaliwe uze uyivule, ukuze ingabi nomuntu ayithola ngephutha.

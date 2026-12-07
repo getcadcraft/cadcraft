@@ -2,7 +2,7 @@
 title: Executar rotinas LISP
 summary: O que o LISP do CadCraft executa (funções, prompts, comandos, objetos, diálogos, objetos vla), como digitar LISP na linha de comando e o que ainda não tem.
 keywords: lisp, rotina, lsp, dcl, diálogo, comando, defun, entget, ssget, vla, vlax, vl, getpoint, erro, compatibilidade, o que funciona
-from: 336e83bb
+from: 5b604f8f
 ---
 
 ## O que você vai aprender

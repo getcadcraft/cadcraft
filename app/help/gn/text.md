@@ -2,7 +2,7 @@
 title: Agregar texto y etiquetas
 summary: Colocar etiquetas de ambiente con texto de una línea, escribir notas con ajuste de línea con texto de párrafo escrito en el lugar, y editar el texto después.
 keywords: texto, dtext, mtext, mleader, multileader, leader, revcloud, nube de revisión, nube, buscar, reemplazar, buscar y reemplazar, párrafo, ajuste, interlineado, etiqueta, nota, anotación, altura, justificar, textmask, máscara de fondo, máscara, wipeout, rotación, editar texto, ddedit, textedit, fuente
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Lo que va a crear

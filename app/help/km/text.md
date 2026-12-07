@@ -2,7 +2,7 @@
 title: បន្ថែមអត្ថបទ និងស្លាក
 summary: ដាក់ស្លាកបន្ទប់ដោយអត្ថបទបន្ទាត់តែមួយ សរសេរកំណត់ចំណាំបត់ដោយអត្ថបទកថាខណ្ឌដែលវាយនៅកន្លែង ហើយកែអត្ថបទនៅពេលក្រោយ។
 keywords: អត្ថបទ, dtext, mtext, mleader, multileader, leader, revcloud, revision cloud, cloud, ស្វែងរក, ជំនួស, ស្វែងរក និងជំនួស, កថាខណ្ឌ, បត់, ចន្លោះបន្ទាត់, ស្លាក, កំណត់ចំណាំ, ចំណារពន្យល់, កម្ពស់, តម្រឹម, textmask, background mask, mask, wipeout, ការបង្វិល, កែអត្ថបទ, ddedit, textedit, font
-from: 4b76be99
+from: 30d43808
 ---
 
 ## អ្វីដែលអ្នកនឹងបង្កើត

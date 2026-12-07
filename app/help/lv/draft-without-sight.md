@@ -2,7 +2,7 @@
 title: Zīmēšana bez redzes
 summary: Ieslēdziet piekļuvi, un CadCraft caur jūsu ekrāna lasītāju nolasa katru komandu un rezultātu, apraksta rasējumu un to, kas atrodas tuvu kursoram, ļauj pārvietot kursoru ar tastatūru, atskaņo skaņu katrai piesaistei un satvērējam un pieņem komandas balsī, ja jūsu pārlūkprogramma to var darīt jūsu datorā.
 keywords: pieejamība, ekrāna lasītājs, neredzīgs, vāja redze, NVDA, VoiceOver, JAWS, Orca, tastatūras kursors, balss komandas, runa, skaņas, piesaistes skaņas, aprakstīt rasējumu, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Piekļuve** ļauj zīmēt, neredzot ekrānu. Tā ir izslēgta, līdz to ieslēdzat, lai to neiegūtu nejauši.

@@ -2,7 +2,7 @@
 title: Punten voor BIM-programma's
 summary: Exporteer punten, en de invoegpunten van blokken met een beschrijving, naar een CSV- of TXT-bestand dat BIM- en opmetingsprogramma's kunnen importeren.
 keywords: exportpoints, punten exporteren, punten, csv, txt, pnezd, penzd, xyz, opmetingspunten, coördinaten, bim, uitzetten, puntbestand, northing, easting, hoogte
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Wat u gaat maken

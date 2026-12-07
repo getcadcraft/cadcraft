@@ -2,7 +2,7 @@
 title: Habayn naqshadda fasalada
 summary: Fasalladu waxay walaxyada u kala soocaan siyaabo labaad, lakabyada dhexdooda (Lighting-Fixtures-Spot): muuji iyo qari, midab, nooca khadka, ballaca, buuxin iyo nooca qoraalka ee walaxyada ay ka qaadan karaan "fasal ahaan", iyo fasalka walaxyada cusub ku jira.
 keywords: fasal, fasalada, CLASSES, CLS, CLASS, fasal ahaan, ByClass, fasalka firfircoon, markii la isticmaalo, Midna, lakabka naqshadda, miisaanka lakabka, sare-kor, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Lakabyadu waxay sheegaan *meesha* uu walaxdu ku jirto naqshadda; fasalladu waxay sheegaan *waa maxay* walaxdu. Derbi ku jira lakabka `Level 1` wuxuu ku jiri karaa fasalka `Walls-Exterior`, iftiin saqafka ku jira lakabka `Ceiling` wuxuu ku jiri karaa fasalka `Lighting-Fixtures-Spot`. Waxaad qari kartaa dhammaan iftiinka dhammaan lakabyada hal mar, ama derbiyada dibadda oo dhan ka dhigi kartaa kuwo culus, adigoo midna lakab uga guurin lakab kale.

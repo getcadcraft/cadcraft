@@ -22,7 +22,7 @@ Run the pinch calculator first, then {{cmd:PIDHEN}}. It asks for the smallest te
 
 ## Live values
 
-{{cmd:PIDLIVE}} puts readings beside the tagged symbols, coloured by state (ok, high, low, stale, bad), on layers LIVE-OK, LIVE-HIGH and so on; a new reading replaces the old labels in one undo step. Give the readings as CSV with the header `tag,time,value,quality`, or press Enter to read Studio's plant connection (the browser alone cannot reach a plant). Read only: nothing here controls anything, and nothing here is an alarm system.
+{{cmd:PIDLIVE}} puts readings beside the tagged symbols, colored by state (ok, high, low, stale, bad), on layers LIVE-OK, LIVE-HIGH and so on; a new reading replaces the old labels in one undo step. Give the readings as CSV with the header `tag,time,value,quality`, or press Enter to read Studio's plant connection (the browser alone cannot reach a plant). Read only: nothing here controls anything, and nothing here is an alarm system.
 
 ## Tube sheet and plume
 

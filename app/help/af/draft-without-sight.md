@@ -2,7 +2,7 @@
 title: Teken sonder sig
 summary: Skakel Toegang aan en CadCraft sê elke opdrag en resultaat deur jou skermleser, beskryf die tekening en wat naby die kruisdraad is, laat jou die kruisdraad met die sleutelbord beweeg, speel 'n klank vir elke vasklik en greep, en neem opdragte per stem waar jou blaaier dit op jou rekenaar kan doen.
 keywords: toeganklikheid, skermleser, blind, swaksiende, NVDA, VoiceOver, JAWS, Orca, sleutelbordkruisdraad, stemopdragte, spraak, klanke, vasklikklanke, beskryf tekening, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Toegang** laat jou toe om sonder om die skerm te sien te teken. Dit is af totdat jy dit aanskakel, sodat niemand dit per ongeluk kry nie.

@@ -2,7 +2,7 @@
 title: Punkter för BIM-program
 summary: Exportera punkter, och blockreferensernas infogningspunkter med en beskrivning, till en CSV- eller TXT-fil som BIM- och mätprogram importerar.
 keywords: exportpoints, exportera punkter, punkter, csv, txt, pnezd, penzd, xyz, mätpunkter, koordinater, bim, utsättning, punktfil, nordvärde, östvärde, höjd
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Vad du skapar

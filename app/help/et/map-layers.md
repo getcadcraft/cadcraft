@@ -2,7 +2,7 @@
 title: Kaardikihid joonise all
 summary: Näita tänavakaarte, õhufotosid või pilti maailmafailiga mudeliruumi all, paigutatuna joonise koordinaatsüsteemi järgi.
 keywords: kaart, kaardikihid, maplayers, ml, geokaart, aluskaart, aerofoto, satelliit, plaadid, xyz, wms, wmts, kaarditeenus, maailmafail, koordinaatsüsteem, epsg, riigi tasandikoordinaadid, utm, georefereerimine, asendiplaan, geolokatsioon, geograafiline asukoht, geoandmed, salvestatud, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Mida sa valmistad

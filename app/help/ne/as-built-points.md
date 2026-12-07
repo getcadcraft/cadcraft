@@ -2,7 +2,7 @@
 title: As-built बिन्दुहरू जाँच गर्नुहोस्
 summary: सर्भे टोलीले नापेका बिन्दुहरू पढ्नुहोस् र तिनलाई ड्रइङका बिन्दु र ब्लकसँग तुलना गर्नुहोस्: सहनशीलता भित्र वा बाहिर, नमापिएका, अतिरिक्त। ड्रइङमा चिन्ह लगाइन्छ र CSV प्रतिवेदनको रूपमा लेखिन्छ।
 keywords: as built, as-built, asbuilt, survey, total station, setting out, stake out, point file, csv, txt, pnezd, penzd, xyz, tolerance, deviation, check, compare, exportpoints, layout points, सर्भे, सहनशीलता, विचलन, जाँच, तुलना, बिन्दु फाइल, लेआउट बिन्दु
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (उपनाम ASB) {{cmd:EXPORTPOINTS}} को अर्को आधा हो: तपाईंले ड्रइङका बिन्दुहरू फिल्डका लागि निर्यात गर्नुहुन्छ, टोलीले तिनलाई सेट आउट गर्छ र बनाइएको कुरा नाप्छ, र ASBUILT ले तिनीहरूको फाइललाई ड्रइङसँग तुलना गर्छ।

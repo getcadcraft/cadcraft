@@ -2,7 +2,7 @@
 title: Recortar y alargar
 summary: Recorte líneas hasta donde las cruzan otras y alárguelas hasta encontrarlas, una pieza a la vez o muchas a la vez arrastrando un trazo sobre ellas.
 keywords: trimextendmode, arrastre de ventana, recortar, alargar, tr, ex, recorte rápido, arrastrar, a mano alzada, trazo, borde, captura, shift, aristas de corte, bordes de límite, edgemode, modo, estándar, rápido, borrar, vista previa, muros, limpieza
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Lo que va a aprender

@@ -33,4 +33,4 @@ The part uses the drawing's length unit. Text, blocks, hatches, dimensions and s
 2. In CadCraft, choose {{ui:Open}} and pick that `.json` file.
 3. When the part has several sketches, choose one.
 
-The sketch becomes the drawing, in millimetres: its lines, arcs, circles and points, its relations as constraints, its dimensions as dimensional constraints named as they were (`D1`, `D2` …), its global variables as parameters, and the equations on its dimensions as their expressions. The history lists what was not carried over, such as relations CadCraft does not have. Where the sketch sits in the part is not kept: it is drawn flat, as seen on its plane.
+The sketch becomes the drawing, in millimeters: its lines, arcs, circles and points, its relations as constraints, its dimensions as dimensional constraints named as they were (`D1`, `D2` …), its global variables as parameters, and the equations on its dimensions as their expressions. The history lists what was not carried over, such as relations CadCraft does not have. Where the sketch sits in the part is not kept: it is drawn flat, as seen on its plane.

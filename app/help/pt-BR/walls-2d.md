@@ -2,7 +2,7 @@
 title: Desenhar paredes, portas e janelas inteligentes em 2D
 summary: Desenhe paredes como uma polilinha, una-as com limpeza e insira portas e janelas, cada uma com seu próprio projeto. Tudo em 2D, sem modelo 3D.
 keywords: parede, paredes, WALL, WA, porta, PORTA, DOOR, DR, janela, WINDOW, WN, DELOPENING, OPENING, OPENINGMODE, porta de correr embutida, batente, montante, travessa, peitoril, abertura, parede inteligente, planta baixa, giro, dobradiça, vão
-from: f0daa0f9
+from: 507597c4
 ---
 
 As paredes aqui são objetos de desenho 2D. Elas não criam um modelo 3D, então uma planta fica tão leve quanto um desenho de linhas. Para um modelo de edificação, use o BimCraft.

@@ -2,7 +2,7 @@
 title: Dicir con palabras que cambiou entre dúas versións
 summary: Compare dúas versións dun debuxo en Historial e obteña unha lista simple: onde está na folla, de que tamaño, que se engadiu, quitou ou cambiou, e as palabras que cambiaron.
 keywords: cambios, comparar, revisións, historial, que cambiou, lista en palabras, versión, diferenza, texto cambiado
-from: 96171a90
+from: be928819
 ---
 
 Abra {{ui:Historial}}, escolla unha versión e seleccione {{ui:Comparar}}. Xunto ás marcas do debuxo hai un botón, {{ui:Listar en palabras}}.

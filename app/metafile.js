@@ -84,7 +84,7 @@ function newDrawer(k, ky = k) {
     rect0 = { x0: Math.min(a[0], b[0]), y0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), y1: Math.max(a[1], b[1]) };
   };
   const push = (it) => {
-    if (items.length >= MAX_ITEMS) { skip('too many items'); return; }
+    if (items.length >= MAX_ITEMS) { skip('too many items'); return; }   // i18n-ignore: skip-reason key of a diagnostic map; only counts reach the report
     if (dc.clip) { if (!dc.clip.length) return; it.clip = dc.clip; }   // drawn where nothing shows: not an item; else the item carries its clip (paintMetafile)
     noteRect(); items.push(it); drawn++;
   };
@@ -187,9 +187,9 @@ function newDrawer(k, ky = k) {
       ...(f.ul ? { ul: true } : {}), ...(f.so ? { so: true } : {}), ...(adv ? { adv } : {}), ...(tclip ? { tclip } : {}) });
   };
   const image = (info, destX, destY, destW, destH) => {
-    if (!info || bitmaps >= MAX_BITMAPS) { skip('bitmap (too many)'); return; }
+    if (!info || bitmaps >= MAX_BITMAPS) { skip('bitmap (too many)'); return; }   // i18n-ignore: skip-reason key of a diagnostic map; only counts reach the report
     bitmapBytes += info.bytes.length;
-    if (bitmapBytes > MAX_BITMAP_BYTES) { skip('bitmap (too big)'); return; }
+    if (bitmapBytes > MAX_BITMAP_BYTES) { skip('bitmap (too big)'); return; }   // i18n-ignore: skip-reason key of a diagnostic map; only counts reach the report
     bitmaps++;
     const a = dev(destX, destY), b = dev(destX + destW, destY + destH);
     if (![...a, ...b].every(Number.isFinite)) return;
@@ -298,7 +298,7 @@ function readEmf(b) {
           } else {
             const o = D.objs.get(h);
             if (o?.pen) d.pen = { ...o.pen };
-            else if (o && 'brush' in o) { if (o.brush === undefined) { D.skip('patterned brush'); d.brush = null; } else d.brush = o.brush; }
+            else if (o && 'brush' in o) { if (o.brush === undefined) { D.skip('patterned brush'); d.brush = null; } else d.brush = o.brush; }   // i18n-ignore: skip-reason key of a diagnostic map; only counts reach the report
             else if (o?.font) d.font = { em: Math.abs(o.font.h) * (o.font.h > 0 ? 0.8 : 1) || 12, ang: o.font.ang, bold: o.font.bold, italic: o.font.italic,
               raw: Math.abs(o.font.h) || 12, cell: o.font.h > 0, name: o.font.name, ul: o.font.ul, so: o.font.so };
           }
@@ -407,7 +407,7 @@ function readEmf(b) {
           const bmp = dibAt(p, u32(p + 84), u32(p + 88), u32(p + 92), u32(p + 96), size);
           if (bmp) D.image(bmp, i32(p + 24), i32(p + 28), i32(p + 32), i32(p + 36));
           else if (u32(p + 40) === 0xf00021 && d.brush) D.shape([[i32(p + 24), i32(p + 28)], [i32(p + 24) + i32(p + 32), i32(p + 28)], [i32(p + 24) + i32(p + 32), i32(p + 28) + i32(p + 36)], [i32(p + 24), i32(p + 28) + i32(p + 36)]], true, { stroke: false });
-          else D.skip(EMF_NAMES[type] + ' without a bitmap');
+          else D.skip(EMF_NAMES[type] + ' without a bitmap');   // i18n-ignore: skip-reason key of a diagnostic map; only counts reach the report
           break;
         }
         // records with no drawing effect we need
@@ -416,7 +416,7 @@ function readEmf(b) {
           break;
         default: D.skip(EMF_NAMES[type] || ('record ' + type));
       }
-    } catch (err) { D.skip('damaged record ' + type); }
+    } catch (err) { D.skip('damaged record ' + type); }   // i18n-ignore: skip-reason key of a diagnostic map; only counts reach the report
     p += size;
     if (ended) break;
   }
@@ -483,7 +483,7 @@ function readWmf(b) {
           const o = objs[u16(q)];
           if (!o) break;
           if (o.pen) d.pen = { ...o.pen };
-          else if ('brush' in o && !o.other) { if (o.brush === undefined) { D.skip('patterned brush'); d.brush = null; } else d.brush = o.brush; }
+          else if ('brush' in o && !o.other) { if (o.brush === undefined) { D.skip('patterned brush'); d.brush = null; } else d.brush = o.brush; }   // i18n-ignore: skip-reason key of a diagnostic map; only counts reach the report
           else if (o.font) d.font = { ...o.font };
           break;
         }
@@ -526,7 +526,7 @@ function readWmf(b) {
         }
         case 0x0f43: { if (size < 28 + 40) break; D.image(dibAt(p + 28, p + size), i16(p + 26), i16(p + 24), i16(p + 22), i16(p + 20)); break; }
         case 0x0b41: { if (size < 26 + 40) break; D.image(dibAt(p + 26, p + size), i16(p + 24), i16(p + 22), i16(p + 20), i16(p + 18)); break; }
-        case 0x0940: { if (size <= 22 + 40) { D.skip('DibBitBlt without a bitmap'); break; } D.image(dibAt(p + 22, p + size), i16(p + 20), i16(p + 18), i16(p + 16), i16(p + 14)); break; }
+        case 0x0940: { if (size <= 22 + 40) { D.skip('DibBitBlt without a bitmap'); break; } D.image(dibAt(p + 22, p + size), i16(p + 20), i16(p + 18), i16(p + 16), i16(p + 14)); break; }   // i18n-ignore: skip-reason key of a diagnostic map; only counts reach the report
         case 0x0d33: { if (size < 24 + 40) break; D.image(dibAt(p + 24, p + size), i16(p + 22), i16(p + 20), i16(p + 18), i16(p + 16)); break; }
         case 0x0104: case 0x0107: case 0x0035: case 0x0234: case 0x0626: case 0x0410: case 0x0412: case 0x0211: case 0x020f: case 0x0105: case 0x0231: case 0x0108: case 0x020a: case 0x0149:
           break;
@@ -534,7 +534,7 @@ function readWmf(b) {
         case 0x0415: case 0x012c: D.skip((WMF_NAMES[fn] || 'clip') + ' (clipping)'); break;
         default: D.skip(WMF_NAMES[fn] || ('record 0x' + fn.toString(16)));
       }
-    } catch (err) { D.skip('damaged record 0x' + fn.toString(16)); }
+    } catch (err) { D.skip('damaged record 0x' + fn.toString(16)); }   // i18n-ignore: skip-reason key of a diagnostic map; only counts reach the report
     p += size;
     if (ended) break;
   }
@@ -568,7 +568,7 @@ export function readMetafile(bytes) {
 function bitmapKey(key, i, bmp) {
   let h = 0x811c9dc5;
   for (let j = 0; j < bmp.bytes.length; j += Math.max(1, bmp.bytes.length >> 12)) h = Math.imul(h ^ bmp.bytes[j], 0x01000193);
-  return `${key}-${i}-${(h >>> 0).toString(16)}.bmp`;
+  return `${key}-${i}-${(h >>> 0).toString(16)}.bmp`;   // i18n-ignore: a file name of an extracted picture
 }
 
 /**

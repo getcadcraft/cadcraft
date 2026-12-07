@@ -133,6 +133,13 @@ let style = 1;
 export const pickStyle = () => style;
 export function setPickStyle(n) { style = n & 1; return style; }
 
+/** FX.723 (m-1743): the named or unnamed groups that make a click on this object select more than it: its selectable groups while
+ * pickStyle() is 1, without a 2D region's own group (*R…). The selection hints and the Properties note ask this. */
+export function clickGroups(e) {
+  if (!(style & 1)) return [];
+  return groupsOf(e).filter((g) => g.selectable !== false && !g.name.startsWith('*R'));
+}
+
 /** PLAN2D.6: more objects that belong together, each hook (doc, ids, map) → ids (fill.js: a shape and the fill it owns). Runs whatever PICKSTYLE is. */
 export const expandHooks = new Set();
 export function expandGroups(doc, ids, map = doc.entities) {

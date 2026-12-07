@@ -16,12 +16,13 @@ export function facts(doc) {
   const nl = W.netlist(m);
   return {
     sheets: m.sheets.map((s) => s.number + ':' + s.title + ':' + s.plant).join('|'),
-    devices: m.devices.map((d) => [d.sym, d.meta.std, d.fullTag, d.place, d.pins.map((p) => p.label).join('/'), d.attrs.XREF || '', d.attrs.XREF1 || '', d.attrs.DESC || '', d.attrs.MFR || '', d.attrs.PART || ''].join(';')).sort().join('\n'),
+    devices: m.devices.map((d) => [d.sym, d.meta.std, d.fullTag, d.place, d.pins.map((p) => p.label).join('/'), d.attrs.XREF || '', d.attrs.XREF1 || '', d.attrs.DESC || '', d.attrs.MFR || '', d.attrs.PART || '', d.attrs.EXT || '', d.attrs.REP || '', d.attrs.POLES || '', d.attrs.PMARK || ''].join(';')).sort().join('\n'),
     wires: m.wires.length,
     nets: nl.nets.length,
     dots: m.dots.length,
     wirenos: m.wirenos.map((w) => w.value + (w.locked ? '!' : '')).sort().join(' '),
     junctions: nl.junctions.length,
+    mw60: m.devices.map((d) => [d.fullTag, d.attrs.P1 || '', d.attrs.DESC2 || '', d.attrs.DESC3 || '', d.attrs.DESC4 || '', d.attrs.BRIDGE || '', d.attrs.BMARK || ''].join(';')).sort().join('|') + ' # ' + m.functexts.map((f) => f.lines.join('/') + '@' + f.span + ':' + f.e.attrs.W).join('|') + ' # ' + (W.netlist(m).nets.length),
   };
 }
 globalThis.__elTest.facts = facts;
@@ -61,7 +62,26 @@ section('Files: a schematic in DXF and DWG, read back with no add-on code');
   const { readDwg } = await load('dwg/read.js');
   for (const std of ['iec', 'ansi']) {
     const doc = sampleSchematic(std);
+    // MW.48: the three fields are plain attributes: they come back from DXF and DWG
+    doc.change('mw48', () => {
+      const dv = M.scan(doc).devices;
+      const set = (d, a) => doc.update(d.id, { ...d.e, attrs: { ...d.e.attrs, ...a } }, d.space.map);
+      set(dv.find((d) => d.sym === 'contact.no'), { EXT: '1', DESC2: 'line two', DESC3: 'line three' });
+      set(dv.find((d) => d.sym === 'pushbutton.no'), { REP: '1' });
+      set(dv.find((d) => d.sym === 'coil'), { POLES: '2' });
+      // MW.60: two terminals bridged and a free function text over paths 2 to 3 of the first sheet
+      const sh = M.scan(doc).sheets[0];
+      for (const [n, x, br] of [['1', 100, '1'], ['2', 110, '']]) {
+        const blk = S.symbolBlock('terminal', std); S.ensureBlock(doc, blk);
+        doc.add({ type: 'insert', block: blk.name, x, y: 100, sx: 1, sy: 1, rot: 0, layer: 'EL-SYMBOL', attrs: S.symbolAttrs('terminal', { TAG: '-X7', P1: n, BRIDGE: br }) }, sh.space.map);
+      }
+      S.ensureBlock(doc, S.helperBlock('functext'));
+      doc.add({ type: 'insert', block: 'EL_FUNCTEXT', x: 62, y: 250, sx: 1, sy: 1, rot: 0, layer: 'EL-SYMBOL', attrs: { TEXT: 'Emergency stop', TEXT2: 'door', TEXT3: '', TEXT4: '', W: '70' } }, sh.space.map);
+      D.updateXrefs(doc, M.scan(doc));
+    });
     const want = facts(doc);
+    ok(/line two;line three/.test(want.mw60) && /-X7;1;;;;1;\]/.test(want.mw60) && /Emergency stop\/door@2,3:70/.test(want.mw60), std + ': the sample carries function text lines, a bridge and a free text', want.mw60);
+    ok(/;1;;;/.test(want.devices) && /;;;2;\/\//.test(want.devices) && /;;1;;/.test(want.devices), std + ': the sample carries External, Second drawing and Poles', want.devices.split('\n').filter((x) => /;1;|;2;/.test(x)).join(' || '));
     ok(want.dots >= 2 && want.wirenos.split(' ').length === want.nets && /CT-9A-24V/.test(want.devices), std + ': the sample has dots, numbers and parts', JSON.stringify({ dots: want.dots, nets: want.nets }));
     const outs = [];
     const dxf = writeDxf(doc); outs.push(['DXF R12', () => readDxf(dxf.text ?? dxf), dxf.text ?? dxf]);

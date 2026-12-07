@@ -41,7 +41,7 @@
   "cmd.window.help": "Coloque ventanas y puertas: designe la esquina inferior izquierda; las opciones fijan el tamaño, la distribución, el sistema de perfiles, el color y el vidrio.",
   "cmd.winlist.help": "La lista de taller: piezas de perfil y barras que serrar, vidrio, herrajes y juntas, problemas.",
   "cmd.winbars.help": "Las barras que serrar: qué piezas y ángulos en cada barra, y qué sobra de cada una.",
-  "ask.win.at": "Esquina inferior izquierda de {kind} ({size}, distribución {layout}, {system}, {colour}) [Tamaño (S)/Distribución (L)/Sistema (Y)/Color (C)/Tipo (K)/Vidrio (G)] (Intro para terminar):",
+  "ask.win.at": "Esquina inferior izquierda de {kind} ({size}, disposición {layout}, {system}, {colour}) [Size/Layout/sYstem/Color/Kind/Glass] ‹Intro para terminar›:",
   "ask.win.size": "Tamaño exterior del marco, ancho x alto en {unit}:",
   "ask.win.layout": "Distribución: columnas unidas con |, celdas desde arriba unidas con /, cada una F L R TL TR o T, ~altura, @ancho (TL|TR, F~600/TL@900|TR):",
   "ask.win.system": "Sistema de perfiles — {list}:",

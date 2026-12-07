@@ -2,7 +2,7 @@
 title: Ku sheeg erey ahaan waxa u kala beddelay laba nooc
 summary: Barbardhig laba nooc oo naqshad ah taariikhda oo hel liis caadi ah: meesha xaashiga, sida ay u weyn tahay, waxa lagu daray, laga saaray ama lagu beddelay, iyo ereyada la beddelay.
 keywords: isbeddel, barbardhig, nooco, taariikhda, waxa u beddelay, liis ku erey, nooc, kala duwanaansho, qoraalka la beddelay
-from: 96171a90
+from: be928819
 ---
 
 Fur {{ui:Taariikhda}}, dooro nooc oo guji {{ui:Isbarbar dhig}}. Calaamadaha naqshadda ku yaal waxa jira badhan, {{ui:Ku liis erey ahaan}}.

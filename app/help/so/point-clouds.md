@@ -2,7 +2,7 @@
 title: Raac khadadka sida la dhisay ee daruurta barta
 summary: Ku lifaaq skaan laser ah (LAS, LAZ, E57, PLY, PCD, PTX, PTS ama XYZ) hoosta naqshadda, gooy jeex qorshe oo ka mid ah, oo sawir darbiyada, albaabada iyo tiirarka adigoo isku xidhaya barta skaanka.
 keywords: daruurta barta, pointcloudattach, pcattach, pointcloud, pc, skaan laser, skaan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, sida la dhisay, as built, sahan dhul, jeex, gooyn qorshe, nood, isku xidh, raac, xaaladaha jira
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Waxa aad samayn doontid

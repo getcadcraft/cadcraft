@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "cmd.chains.help": "Ehechauka rodillo cadena tabla: cadena números paso, rodillo diámetro, ancho interno ha placa altura, ha mboy catálogo ojoayhúva.",
   "cmd.chainsources.help": "Ehechauka catálogo público oñeguerekovaekue cadena medidakuéra.",
   "cmd.sprocket.help": "Ehai piñón rodillo cadena para cadena número ha diente cantidad: diente contorno, paso círculo, eje central ha agujero.",

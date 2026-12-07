@@ -2,7 +2,7 @@
 title: ጽሑፍን በራስዎ SHX ፎንቶች ይሳሉ
 summary: የSHX ፎንቶች አቃፊ ስጡ (ወይም ፋይሎቹን ምረጡ)፤ እነሱን የሚጠቅሱ የጽሑፍ ስታይሎች በእነሱ ይሳላሉ፣ በማያ ላይ፣ በህትመትና በPDF፣ በስታይሉ ቁመት፣ ስፋት ምጥጥንና ዘንበል።
 keywords: shx, ፎንቶች, font, shape font, big font, bigfont, unifont, legacy, ፋርሲ, persian, farsi, ዓረብኛ, arabic, የጽሑፍ ስታይል, text style, የጎደለ ፎንት, missing font, ተተክቷል ፎንት, font substituted, SHXFONTS, አቃፊ, ገልብጥ, visual order, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 ከሌሎች ፕሮግራሞች የመጡ ስዕሎች በጽሑፍ ስታይላቸው ውስጥ **SHX ፎንቶች** ይጠቅሳሉ፣ DWG ግን እነሱን አይይዝም። ፎንቱ ከሌለ CadCraft ጽሑፉን በራሱ ፊት ይስላል፤ ይህ ለተራ የላቲን ጽሑፍ ጥሩ ነው፣ ነገር ግን የቁምፊ ኮዶችን ወደ ሌላ ፊደል ቅርጾች ለሚያስቀምጡ የድሮ ፎንቶች (ለምሳሌ የቆየ የፋርሲ ማብራሪያ) አይሆንም።

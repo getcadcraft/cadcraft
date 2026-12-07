@@ -2,7 +2,7 @@
 title: Fons PDF i importació de PDF
 summary: Posa una pàgina PDF sota el dibuix per calcar-la i traçar-la, o converteix les línies i el text de la pàgina en objectes de dibuix.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, fons, calc, importa pdf, escaneig, planta, esvaeix, retall, capes, pas, obre pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Dues maneres d'incorporar una pàgina PDF

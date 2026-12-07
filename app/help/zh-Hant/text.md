@@ -2,7 +2,7 @@
 title: 加入文字與標籤
 summary: 以單行文字放置房間標籤，以原位輸入的段落文字撰寫自動換行的附註，並可之後再編輯文字。
 keywords: 文字, dtext, mtext, mleader, multileader, leader, revcloud, revision cloud, 雲形, 尋找, 取代, 尋找與取代, 段落, 換行, 行距, 標籤, 附註, 註解, 高度, 對齊, textmask, 背景遮色, 遮色, wipeout, 旋轉, 編輯文字, ddedit, textedit, 字型
-from: 4b76be99
+from: 30d43808
 ---
 
 ## 你將完成的工作

@@ -2,7 +2,7 @@
 title: Documents: vyřazení, revize a vydání
 summary: Udržujte výkresy ve složce projektu pod kontrolou: vyřaďte soubor, aby ho nikdo jiný neměnil, zařaďte ho jako novou revizi, pošlete ho ke kontrole a vydejte ho se jménem schvalovatele; historie, co co používá, kusovník a razítka, která ukazují revizi.
 keywords: nastavení projektu, schvalovatelé, správci, písmena revizí, ASME, jen pro čtení, porovnat revize, otevřít kopii, partcraft, bimcraft, documents, DOCUMENTS, DOCS, trezor, správa dokumentů, pdm, vyřadit, zařadit, check out, check in, checkout, checkin, zamknout, revize, rev, písmeno revize, vydání, vydáno, schválit, schválení, kontrola, zastaralý, kde se používá, bom, kusovník, razítko, tabulka revizí, složka projektu
-from: ee938722
+from: 28c2471f
 ---
 
 ## Co vytvoříte

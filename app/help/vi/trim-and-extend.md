@@ -2,7 +2,7 @@
 title: Cắt và kéo dài
 summary: Cắt các đường bị các đường khác cắt ngang và kéo dài chúng cho chạm đến đường khác, từng đoạn một hoặc nhiều đoạn cùng lúc bằng cách kéo một đường đi qua chúng.
 keywords: trimextendmode, kéo cửa sổ, cắt, kéo dài, tr, ex, cắt nhanh, kéo, tự do, đường đi, hàng rào, chọn cắt, shift, cạnh cắt, cạnh biên, edgemode, chế độ, chuẩn, xóa, xem trước, tường, dọn dẹp
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Bạn sẽ học gì

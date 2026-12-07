@@ -2,7 +2,7 @@
 title: Vincolare un disegno
 summary: Mantenere le linee orizzontali, le estremità unite e le misure fisse con vincoli geometrici e dimensionali, e far seguire il disegno quando si cambia una misura.
 keywords: vincolo, vincoli, parametrico, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, gradi di libertà, completamente vincolato
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Cosa si realizza

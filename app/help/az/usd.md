@@ -2,7 +2,7 @@
 title: 3D modeli USD kimi ixrac edin
 summary: 3D səkməsinin cisimlərini render proqramları və digər 3D proqram təminatı üçün USD kimi yazın.
 keywords: usd, usda, usdc, usdz, openusd, ixrac, 3d, cisimlər, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D səkməsinin cisimləri USD kimi yazıla bilər.

@@ -2,7 +2,7 @@
 title: Organizo një vizatim me klasa
 summary: Klasat i rendisin objektet në një mënyrë të dytë, përtej shtresave (Lighting-Fixtures-Spot): shfaqi dhe fshihi, jepu një ngjyrë, lloj vije, trashësi, mbushje dhe stil teksti që objektet mund t'i marrin "sipas klasës", dhe cakto klasën ku hyjnë objektet e reja.
 keywords: klasë, klasa, CLASSES, CLS, CLASS, sipas klasës, ByClass, klasa aktive, përdorim në krijim, None, shtresë projektimi, shkalla e shtresës, kota, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Shtresat tregojnë *ku* i përket një objekti në vizatim; klasat tregojnë *çfarë* është. Një mur në shtresën `Level 1` mund të jetë në klasën `Walls-Exterior`, një dritë spot në shtresën `Ceiling` mund të jetë në klasën `Lighting-Fixtures-Spot`. Mund t'i fshehësh të gjitha dritat në të gjitha shtresat njëherësh, ose ta vizatosh çdo mur të jashtëm më të trashë, pa zhvendosur asgjë midis shtresave.

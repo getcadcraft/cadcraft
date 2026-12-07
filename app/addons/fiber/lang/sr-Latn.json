@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kablovi",
   "fiber.inv.csv.homes": "Domaćinstva",
   "fiber.inv.done.example": "Primer mreže je učitan.",
+  "fiber.inv.example.name": "Primer grad",
+  "fiber.inv.example.co": "Centrala",
+  "fiber.inv.example.hub": "Severni čvor",
+  "fiber.inv.example.cabinet": "Ormarić {n}",
+  "fiber.inv.example.closure": "Spojnica {n}",
+  "fiber.inv.example.backbone": "Magistrala",
+  "fiber.inv.example.feeder": "Glavni vod {n}",
+  "fiber.inv.example.distribution": "Distribucija {n}",
+  "fiber.inv.example.house": "Kuća {n}",
   "fiber.inv.done.geojson.save": "Mreža je sačuvana kao GeoJSON.",
   "fiber.inv.done.geojson.open": "Pročitano je {nodes} čvorova i {cables} kablova iz GeoJSON-a.",
   "fiber.inv.done.background": "Taj GeoJSON se prikazuje iza mreže.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON klasa N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON klasa N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON klasa E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON klasa E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON klasa E2",
+  "fiber.say.panel.example_network": "Primer mreže",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, vlakno 1",
+  "fiber.say.panel.pon_branch": "PON grana"
 }

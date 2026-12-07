@@ -2,7 +2,7 @@
 title: Skjöl: útskráning, endurskoðanir og útgáfa
 summary: Hafðu teikningar verkefnamöppunnar undir stjórn: skráðu skrá út svo enginn annar breyti henni, skráðu hana inn sem nýja endurskoðun, sendu hana í yfirferð og gefðu út með nafni samþykkjanda; saga, hvað notar hvað, efnislisti og titilreitir sem sýna endurskoðunina.
 keywords: stillingar verkefnis, samþykkjendur, stjórnendur, endurskoðunarstafir, ASME, skrivarið, bera saman endurskoðanir, opna afrit, partcraft, bimcraft, skjöl, DOCUMENTS, DOCS, safn, skjalastjórnun, pdm, skrá út, skrá inn, checkout, checkin, læsing, endurskoðun, rev, endurskoðunarstafur, útgáfa, gefið út, samþykkja, yfirferð, úrelt, hvar notað, bom, efnislisti, titilreitur, endurskoðunarreitur, verkefnamappa
-from: ee938722
+from: 28c2471f
 ---
 
 ## Það sem þú býrð til

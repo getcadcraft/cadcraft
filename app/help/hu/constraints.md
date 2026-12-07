@@ -2,7 +2,7 @@
 title: Rajz kényszerezése
 summary: Tartsa a vonalakat vízszintesen, a végpontokat egybeesően és a méreteket rögzítetten geometriai és méretkényszerekkel, és hagyja, hogy a rajz kövesse a méret változását.
 keywords: kényszer, kényszerek, paraméteres, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, szabadsági fokok, teljesen kényszerezett
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Mit fog készíteni

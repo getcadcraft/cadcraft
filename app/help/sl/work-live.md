@@ -2,7 +2,7 @@
 title: Delo z eno risbo skupaj z Live TeamWork
 summary: Kaj se v CadCraftu spremeni med sejo Live TeamWork v CadCraft Studiu: kazalci in izbori drugih ljudi, objekti, ki jih nekdo ureja, zaklepi gostitelja, vaša razveljavitev ter pridružitev iz brskalnika v istem omrežju.
 keywords: v živo, live teamwork, studio v živo, skupaj, sodelovanje, sodelovalno urejanje, seja, deli v živo, pridruži se, kazalec, zadržano, urejanje, zaklep, livelock, liveunlock, livehold, zadrži sloj, zadrži območje, ključavnica, razveljavi, gostitelj, pomočnik, ista datoteka, veliko ljudi, počasno, omejitev, kdo je spremenil, nedavne spremembe, dnevnik urejanj
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Kaj se boste naučili

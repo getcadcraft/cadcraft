@@ -2,7 +2,7 @@
 title: Documents: extracció, revisions i publicació
 summary: Mantingueu sota control els dibuixos d'una carpeta de projecte: extraieu un fitxer perquè ningú més el canviï, retorneu-lo com a revisió nova, envieu-lo a revisió i publiqueu-lo amb el nom d'un aprovador; historial, què utilitza què, una llista de materials i caixetins que mostren la revisió.
 keywords: configuració del projecte, aprovadors, administradors, lletres de revisió, ASME, només lectura, compara revisions, obre la còpia, partcraft, bimcraft, documents, DOCUMENTS, DOCS, caixa forta, gestió de documents, pdm, extreu, retorna, checkout, checkin, bloqueig, revisió, rev, lletra de revisió, publica, publicat, aprova, aprovació, revisa, obsolet, on s'utilitza, bom, llista de materials, caixetí, bloc de revisions, carpeta del projecte
-from: ee938722
+from: 28c2471f
 ---
 
 ## Què obtindreu

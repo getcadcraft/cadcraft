@@ -20,7 +20,9 @@
 import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
 import { addPicture, freePictureName, pictureBlock, pictureFrame, picCorners, findPicture, picturesOf, pictureKey, addPickedPictures, loadPicturesFrom, missingPictures } from './pictures.js';
+import { adjustOf, checkValue, withAdjust, isNeutral, KEYS, RANGES, NEUTRAL } from './picture-adjust.js';   // MW.87
 import { insertMatrix, mApply } from './geom.js';
+import { layerForNew } from './kind-layers.js';   // MW.71
 import { mmPerUnit } from './blockcopy.js';   // 0.10 BK.8: a picture's remembered width is kept in mm
 import { placePastedPicture, readAreaClip, areaTakesPaste, areaSize, areaPlacement, areaBytes } from './pastepic.js';
 
@@ -57,7 +59,7 @@ def('IMAGEATTACH', ['IAT', 'IMAGEATT'], async (c) => {
   const name = freePictureName(c.doc);
   c.doc.change('IMAGEATTACH', () => {
     c.doc.defineBlock(pictureBlock(name, pic));
-    c.doc.add({ type: 'insert', layer: c.doc.current.layer, color: null, block: name, x: at.x, y: at.y, sx: 1, sy: 1, rot: a });
+    c.doc.add({ type: 'insert', layer: layerForNew(c.doc, 'picture'), color: null, block: name, x: at.x, y: at.y, sx: 1, sy: 1, rot: a });
   });
   c.print(t('pic.attached', { file: rec.name, w: rec.w, h: rec.h }));
 }, { help: () => t('pic.help.attach') });
@@ -184,5 +186,65 @@ def('PASTEAREA', ['PAREA'], async (c) => {
   const wh = { w: fmt(width), h: fmt(width * clip.px[1] / clip.px[0]), units, file: r.name };
   c.print(t(clip.overlay ? 'area.pasted.overlay' : 'area.pasted', { ...wh, fade: areaPlacement(clip).fade }));
 }, { keepSelection: true, help: () => t('area.help'), takesPaste: (c, cadClip) => areaTakesPaste(readAreaClip(areaStore(c)), cadClip) });
+
+// ---- IMAGEADJUST (MW.87): brightness, contrast, fade, saturation, hue — each with its own reset ----
+
+/** Sets (or, with `patch[key] = NEUTRAL[key]`, resets) the adjustments of the pictures `refs`: one undo step. Returns how many changed. */
+export function adjustPictures(doc, refs, patch, label = 'IMAGEADJUST') {
+  const list = refs.filter((ref) => isPicture(doc, ref));
+  if (!list.length) return 0;
+  const users = new Map();   // block name → how many references use it
+  const count = (m) => { for (const e of m.values()) if (e.type === 'insert') users.set(e.block, (users.get(e.block) || 0) + 1); };
+  count(doc.model); for (const l of doc.layouts) count(l.entities);
+  for (const b of doc.blocks.values()) for (const e of b.entities) if (e.type === 'insert') users.set(e.block, (users.get(e.block) || 0) + 1);
+  doc.change(label, () => {
+    for (const ref of list) {
+      const blk = doc.blocks.get(ref.block), fr = pictureFrame(blk);
+      const name = (users.get(blk.name) || 0) > 1 ? freePictureName(doc) : blk.name;   // a block other references share gets its own copy first
+      const nf = { ...fr, pic: withAdjust(fr.pic, patch) };
+      doc.defineBlock({ ...blk, name, entities: blk.entities.map((e) => (e === fr ? nf : e)) });
+      if (name !== blk.name) { users.set(blk.name, users.get(blk.name) - 1); doc.update(ref.id, { ...ref, block: name }); }
+    }
+  });
+  doc.pictureVersion = (doc.pictureVersion || 0) + 1;
+  return list.length;
+}
+
+const ADJ_OPTS = { B: 'brightness', C: 'contrast', F: 'fade', S: 'saturation', H: 'hue' };
+def('IMAGEADJUST', ['IAD'], async (c) => {
+  const ids = await c.select(t('pic.adj.select'));
+  const refs = [...(ids || [])].map((id) => c.doc.get(id)).filter((e) => isPicture(c.doc, e));
+  if (!refs.length) { c.print(t('pic.notpicture')); return; }
+  const show = () => {
+    const rows = refs.map((r) => adjustOf(pictureFrame(c.doc.blocks.get(c.doc.get(r.id).block)).pic));
+    const val = (k) => (rows.every((a) => a[k] === rows[0][k]) ? String(rows[0][k]) : t('pic.adj.mixed'));
+    c.print(t('pic.adj.now', { n: refs.length, brightness: val('brightness'), contrast: val('contrast'), fade: val('fade'), saturation: val('saturation'), hue: val('hue') }));
+  };
+  show();
+  for (;;) {
+    const k = await c.keyword(t('pic.adj.prompt'), { options: [opt('B', t('pic.adj.brightness')), opt('C', t('pic.adj.contrast')), opt('F', t('pic.adj.fade')), opt('S', t('pic.adj.saturation')), opt('H', t('pic.adj.hue')), opt('R', t('pic.adj.reset'))], none: true });
+    const o = k?.option ?? k;
+    if (!o) return;
+    const live = () => refs.map((r) => c.doc.get(r.id)).filter(Boolean);
+    if (o === 'R') {
+      const w = await c.keyword(t('pic.adj.reset.which'), { options: [opt('A', t('pic.adj.all')), opt('B', t('pic.adj.brightness')), opt('C', t('pic.adj.contrast')), opt('F', t('pic.adj.fade')), opt('S', t('pic.adj.saturation')), opt('H', t('pic.adj.hue'))], default: 'A' });
+      const wo = w?.option ?? w;
+      if (!wo) continue;
+      const patch = {};
+      for (const key of wo === 'A' ? KEYS : [ADJ_OPTS[wo]]) patch[key] = NEUTRAL[key];
+      adjustPictures(c.doc, live(), patch);
+      c.host.redraw?.();
+      c.print(t('pic.adj.done')); show();
+      continue;
+    }
+    const key = ADJ_OPTS[o], [lo, hi] = RANGES[key];
+    const v = await c.number(t('pic.adj.value', { what: t('pic.adj.' + key), lo, hi, neutral: NEUTRAL[key] }), { default: NEUTRAL[key] });
+    if (typeof v !== 'number') continue;
+    if (checkValue(key, v) === null) { c.print(t('pic.adj.refused', { what: t('pic.adj.' + key), v: String(v), lo, hi })); continue; }
+    adjustPictures(c.doc, live(), { [key]: v });
+    c.host.redraw?.();
+    c.print(t('pic.adj.done')); show();
+  }
+}, { keepSelection: true, help: () => t('pic.help.adjust') });
 
 export { picCorners };

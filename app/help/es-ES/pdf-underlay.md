@@ -2,7 +2,7 @@
 title: Subyacentes PDF e importación de PDF
 summary: Coloque una página PDF bajo su dibujo para calcarla y trazarla, o convierta las líneas y el texto de la página en objetos de dibujo.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, subyacente, calcar, importar pdf, escaneado, planta, atenuación, recorte, capas, referencia, abrir pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Dos formas de incorporar una página PDF

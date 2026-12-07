@@ -2,7 +2,7 @@
 title: Gunakan parameter dan persamaan
 summary: Beri nama ukuran, gerakkan dengan ekspresi seperti width / 2, dan ketik angka pada ukuran yang digerakkan untuk mengubah apa yang menggerakkannya.
 keywords: parameter, par, pengelola parameter, persamaan, ekspresi, variabel, dua arah, maksud desain, parameter pengguna, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Satu tabel untuk setiap ukuran

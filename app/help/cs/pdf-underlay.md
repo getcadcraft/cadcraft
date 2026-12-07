@@ -2,7 +2,7 @@
 title: PDF podklady a import PDF
 summary: Položte stránku PDF pod výkres, abyste ji mohli obtáhnout a vykreslit, nebo převeďte čáry a text stránky na objekty výkresu.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, podklad, obtáhnout, import pdf, sken, půdorys, ztlumení, oříznutí, vrstvy, přichytávání, otevřít pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Dva způsoby, jak vložit stránku PDF

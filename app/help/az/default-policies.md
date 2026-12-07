@@ -2,7 +2,7 @@
 title: "Standart siyasətlər: yeni çertyojun nədən başlayacağını təyin edin"
 summary: Yeni çertyojun hansı vahidlərlə, uzunluq formatı, dəqiqlik, mətn hündürlüyü və vərəq kağızı ilə başlayacağını metrik və imperial iş üçün bir dəfə deyin, siyasətləri isə ofis daxilində kiçik fayl kimi paylaşın.
 keywords: standart, standartlar, standart siyasətlər, siyasət, ofis standartı, ofis standartları, şablon, yeni çertyoj, vahidlər, insunits, uzunluq formatı, memarlıq, dəqiqlik, luprec, mətn hündürlüyü, vərəq kağızı, a1, paylaşma, ixrac, idxal, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Nə edəcəksiniz

@@ -2,7 +2,7 @@
 title: "Politiche predefinite: impostare con cosa inizia un nuovo disegno"
 summary: Stabilire una volta quali unità, formato delle lunghezze, precisione, altezza del testo e carta del foglio inizia un nuovo disegno, per lavori metrici e imperiali, e condividere le politiche in ufficio con un piccolo file.
 keywords: predefinito, predefiniti, politiche predefinite, politica, standard di ufficio, predefiniti di ufficio, modello, nuovo disegno, unità, insunits, formato delle lunghezze, architettura, precisione, luprec, altezza del testo, carta del foglio, a1, condividi, esporta, importa, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Obiettivo

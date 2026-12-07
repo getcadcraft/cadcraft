@@ -2,7 +2,7 @@
 title: "نقشه محدودول"
 summary: "لیکې، عمودي کرښې، نږدې پای ټکي او ثابتې اندازې د هندسي او اندازوي محدودیتونو سره وساتئ، او کله چې اندازه بدلوئ، نقشه ورسره تعقیب شي."
 keywords: "محدودیت، محدودیتونه، پیرامیټري, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, د آزادۍ درجې, په بشپړه توګه محدود"
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## هغه څه چې به جوړ کړئ

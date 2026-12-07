@@ -2,7 +2,7 @@
 title: Punkty dla programów BIM
 summary: Eksportuj punkty oraz punkty wstawienia bloków z opisem do pliku CSV lub TXT, który importują programy BIM i geodezyjne.
 keywords: exportpoints, eksport punktów, punkty, csv, txt, pnezd, penzd, xyz, punkty geodezyjne, współrzędne, bim, wytyczanie, plik punktów, północ, wschód, rzędna
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Co powstanie

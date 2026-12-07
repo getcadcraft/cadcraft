@@ -31,6 +31,7 @@
   "phone": true,
   "propgrid": true,
   "devices": true,
+  "whatcan": "whatcan-cadcraft.js",
   "calc": true,
   "reasons": true,
   "teamwork": true,
@@ -48,7 +49,7 @@
     "layouts": [
       "docked",
       "toolbox",
-      "autorev", "duncan", "vector", "sketch", "rhino", "pro-cad1", "pro-cad2", "pro-cad3", "pro-cad4", "drafting", "simple-cadcraft"
+      "autorev", "duncan", "vector", "sketch", "rhino", "pro-cad1", "pro-cad2", "pro-cad3", "pro-cad4", "drafting", "simple"
     ],
     "adapter": "workspace-cadcraft.js"
   },

@@ -2,7 +2,7 @@
 title: Skiciranje olovkom i precizna geometrija
 summary: Crtajte slobodnom rukom olovkom, mišem ili prstom, a svaki potez postaje čista linija, kružnica, luk, pravokutnik ili polilinija kad podignete olovku, poravnat s onim što je već nacrtano, s veličinom spremnom za prepisivanje.
 keywords: skica, olovka, pisaljka, slobodna ruka, prst, očisti, precizno, hvatanje, SKETCHLIVE, SKETCHFIX, veličina, prepiši, pritisak, debljina linije, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Pokrenite {{cmd:SKETCHLIVE}} (ili odaberite **Crtanje › Više › Skiciraj olovkom**) i nacrtajte potez pritiskom i povlačenjem. Kad podignete olovku, CadCraft pročita što ste mislili i stavlja to u crtež:

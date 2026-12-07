@@ -2,7 +2,7 @@
 title: Hitri pregled: 40 vsakdanjih ukazov
 summary: Ena stran z 40 ukazi, ki jih boste uporabljali najpogosteje, njihovimi kratkimi imeni in tipkami, ki prihranijo čas. Prenesite jo kot PDF za tiskanje.
 keywords: hitri pregled, referenca, ukazi, aliasi, kratka imena, začetnik, izbriši, prirezi, natisni, pdf, bližnjice
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Vnesite kratko ime (alias) in pritisnite Enter ali kliknite orodje. Esc prekliče. Enter v prazni vrstici ponovi zadnji ukaz.

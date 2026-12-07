@@ -6,11 +6,12 @@
  *   sideOf(edge, p)                         → +1 | −1: which side of the cutting edge p is on (a closed edge: +1 outside, −1 inside)
  *   extrimPlan(entities, edge, side, blocks) → [{ id, keep: [entities] }]   everything crossing the edge, trimmed on the side of `side`
  *   offsetGap(e, d, side, gapType)          → geom.offsetEntity, with a polyline's outer corners extended (0), filleted (1) or chamfered (2)
+ *   offsetBoth(e, d, gapType, cap)          → { ok, entities, why, capsIgnored }: both sides at once; an open line, arc or polyline with cap 'flat' / 'round' becomes ONE closed polyline
  *   copyArrayOffsets(base, p, n, fit)       → [{ dx, dy }] for copies 1 … n − 1 (p = the first copy's place, or with fit the last one's)
  *   quickMeasure(entities, cur, { blocks, ang, reach }) → { hits: { right, up, left, down }, spanX, spanY, angles: [{ at, a }] }
  *   quickGhosts(m, cur, { fmt, h, ang })    → preview objects (rays and their lengths as text) for c.preview
  */
-import { TAU, dist, prims, primPoint, primParam, distToPrim, intersect, offsetEntity, trimSplit, pieceEntity, trimResult, pathOf, pointInPoly, polyPrims, UNBOUNDED, primLength } from './geom.js';
+import { TAU, dist, prims, primPoint, primParam, distToPrim, intersect, offsetEntity, trimSplit, pieceEntity, trimResult, pathOf, pointInPoly, polyPrims, UNBOUNDED, primLength, bulgeArc } from './geom.js';
 
 export const EXTRIM_EDGES = new Set(['line', 'arc', 'circle', 'poly', 'ellipse', 'spline', 'xline', 'ray']);
 const TRIMMABLE = new Set(['line', 'arc', 'circle', 'poly', 'xline', 'ray']);
@@ -114,6 +115,63 @@ export function offsetGap(e, d, side, gapType = 0) {
     pts.push({ ...p1, b: gapType === 1 ? Math.tan(turn / 4) : 0 }, { ...p2, b: R.pts[i].b || 0 });
   }
   return { ...R, pts };
+}
+
+// ---------------------------------------------------------------------------
+// OFFSET › Both (MW.31)
+
+/** A line, arc or polyline as polyline points { x, y, b } (an arc becomes one bulge segment). */
+function asPoints(e) {
+  if (e.type === 'poly') return e.pts.map((p) => ({ x: p.x, y: p.y, b: p.b || 0 }));
+  if (e.type === 'line') return [{ x: e.x1, y: e.y1, b: 0 }, { x: e.x2, y: e.y2, b: 0 }];
+  const p = prims(e)[0], a = primPoint(p, 0), z = primPoint(p, 1);
+  return [{ x: a.x, y: a.y, b: Math.tan((p.a1 - p.a0) / 4) }, { x: z.x, y: z.y, b: 0 }];
+}
+
+/** Direction of travel at the start (atEnd false) or end of the segment p → q with bulge b. */
+function tangentAt(p, q, b, atEnd) {
+  let tx, ty;
+  if (Math.abs(b) < 1e-12) { tx = q.x - p.x; ty = q.y - p.y; } else {
+    const a = bulgeArc(p, q, b), at = atEnd ? q : p, rx = at.x - a.cx, ry = at.y - a.cy;
+    tx = -ry; ty = rx;                       // counter-clockwise
+    if (b < 0) { tx = -tx; ty = -ty; }
+  }
+  const L = Math.hypot(tx, ty) || 1;
+  return { x: tx / L, y: ty / L };
+}
+
+/**
+ * OFFSET with Both: the copies on each side of e, d away. cap 'none' gives the two copies; 'flat' / 'round' on an OPEN line, arc or
+ * polyline give one closed polyline (side one forward, an end, side two back, the other end; a round end is a half circle,
+ * bulge ±1, bulging away from the object). A closed polyline or a circle gives its inside and outside copy, no caps (capsIgnored).
+ * It calls offsetGap twice, so the gap types and the refusals are OFFSET's own: one side that cannot be made → ok false, nothing.
+ */
+export function offsetBoth(e, d, gapType = 0, cap = 'none') {
+  const ps = prims(e);
+  if (!['line', 'arc', 'circle', 'poly'].includes(e.type) || !ps.length || !(d > 0)) return { ok: false, entities: [], why: 'object' };
+  const p = ps[0], m = primPoint(p, 0.5);
+  const n = p.k === 'L' ? { x: -(p.y2 - p.y1), y: p.x2 - p.x1 } : { x: m.x - p.cx, y: m.y - p.cy };
+  const nl = Math.hypot(n.x, n.y) || 1, h = 1e-4 * Math.max(1, d);
+  const sa = { x: m.x + n.x / nl * h, y: m.y + n.y / nl * h }, sb = { x: m.x - n.x / nl * h, y: m.y - n.y / nl * h };
+  const A = offsetGap(e, d, sa, gapType), B = offsetGap(e, d, sb, gapType);
+  if (!A || !B) return { ok: false, entities: [], why: 'far' };
+  const closedObj = e.type === 'circle' || (e.type === 'poly' && e.closed);
+  if (cap === 'none' || closedObj) return { ok: true, entities: [A, B], capsIgnored: closedObj && cap !== 'none' };
+  const a = asPoints(A), b = asPoints(B), na = a.length, nb = b.length;
+  // end tangents of the object itself, from the first copy's own segments (same directions as the object's)
+  const tEnd = tangentAt(a[na - 2], a[na - 1], a[na - 2].b, true), tStart = tangentAt(a[0], a[1], a[0].b, false);
+  const capB = (from, to, t) => {            // bulge of the end from→to, bulging along t
+    if (cap === 'flat') return 0;
+    return ((to.x - from.x) * t.y - (to.y - from.y) * t.x) < 0 ? 1 : -1;
+  };
+  const pts = a.map((q) => ({ ...q }));
+  pts[na - 1].b = capB(a[na - 1], b[nb - 1], tEnd);
+  for (let j = 0; j < nb; j++) {
+    const i = nb - 1 - j;
+    pts.push({ x: b[i].x, y: b[i].y, b: i > 0 ? -b[i - 1].b : capB(b[0], a[0], { x: -tStart.x, y: -tStart.y }) });
+  }
+  const { x1, y1, x2, y2, cx, cy, r, a0, a1, ...rest } = A;   // the shape fields of a line or arc do not belong on a polyline
+  return { ok: true, entities: [{ ...rest, type: 'poly', closed: true, pts }] };
 }
 
 // ---------------------------------------------------------------------------

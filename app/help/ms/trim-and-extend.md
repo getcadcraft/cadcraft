@@ -2,7 +2,7 @@
 title: Pangkas dan panjangkan
 summary: Potong garisan ke belakang di tempat garisan lain menyilang, dan panjangkannya untuk bertemu garisan lain, satu keping pada satu masa atau banyak sekaligus dengan menyeret laluan melaluinya.
 keywords: trimextendmode, seret tetingkap, pangkas, panjangkan, tr, ex, pangkas pantas, seret, bentuk bebas, laluan, pagar, silang, shift, tepi pemotong, tepi sempadan, edgemode, mod, standard, pantas, padam, pratonton, dinding, pembersihan
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Apa yang akan anda pelajari

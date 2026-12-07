@@ -2,7 +2,7 @@
 title: ნახაზის შეზღუდვა
 summary: შეინარჩუნეთ ხაზები ჰორიზონტალურად, ბოლოები ერთად და ზომები ფიქსირებული გეომეტრიული და ზომითი შეზღუდვებით; ზომის შეცვლისას ნახაზი მის მიყოლებით იცვლება.
 keywords: შეზღუდვა, შეზღუდვები, პარამეტრული, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, თავისუფლების ხარისხები, სრულად შეზღუდული
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## რას შექმნით

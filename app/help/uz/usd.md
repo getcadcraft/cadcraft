@@ -2,7 +2,7 @@
 title: 3D modelni USD sifatida eksport qilish
 summary: 3D varagidagi qattiq jismlarni renderlash dasturlari va boshqa 3D dasturlar uchun USD sifatida yozing.
 keywords: usd, usda, usdc, usdz, openusd, eksport, 3d, qattiq jismlar, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D varagidagi qattiq jismlarni USD sifatida yozish mumkin.

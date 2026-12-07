@@ -1,0 +1,49 @@
+{
+ "cases": [
+  {
+   "id": "fp-engine",
+   "name": "The engine against closed forms and hand calculations",
+   "result": "Orifice equation, Hagen-Poiseuille and Blasius lines, a dead-headed pump through a relief valve with volume and energy conservation, the natural frequency of a mass on trapped oil (Merritt), cylinder speed and pressure, time to the end stop, friction against a double integral, motor speed and torque, accumulator volumes by p V^n = const, check valve cracking, every centre of the 4/3 valve, ISO 6358 reservoir charging with mass conservation and a pneumatic stroke time (bin/test-fluidpower.mjs, 184 checks)"
+  },
+  {
+   "id": "fp-symbols",
+   "name": "Every part has a symbol with the catalogue's ports",
+   "result": "The 26 part types each have a symbol whose ports are exactly the catalogue's, on the grid, each the end of a drawn stub; block names fit DXF R12; the 4/3 valve's four centre pictures differ (bin/test-fluidpower-diagram.mjs, 174 checks)"
+  },
+  {
+   "id": "fp-reader",
+   "name": "Lines and ports read into nets",
+   "result": "A line to a port and a second line ending on its middle give one net; two lines that cross with no end there are not joined; a line passing over ports joins them; a dashed pilot line joins like a working line; a part turned a quarter turn has its ports where its geometry says; a prime mover against a pump makes the shaft net and logs it; hostile blocks and tags are cut or refused (bin/test-fluidpower-diagram.mjs, 174 checks)"
+  },
+  {
+   "id": "fp-roundtrip",
+   "name": "A saved drawing reads back the same circuit",
+   "result": "Each of the three example circuits, saved as DXF R12, DXF 2000 and DWG 2000 and 2018 and opened again, reads back to the identical circuit description (bin/test-fluidpower-diagram.mjs, 174 checks)"
+  },
+  {
+   "id": "fp-same-numbers",
+   "name": "The drawing gives the numbers of a hand-built circuit",
+   "result": "The first example read from the drawing and the same circuit built with the engine's own builders agree sample for sample to 1e-6 of the peak pressure, with the same events, and the extension time equals the stroke over the pump flow divided by the piston area to 3 percent (bin/test-fluidpower-diagram.mjs, 174 checks)"
+  },
+  {
+   "id": "fp-checks",
+   "name": "Problems name the part and mark it",
+   "result": "A pump with no prime mover, a port that joins nothing, a duplicate tag and a value outside its range are each refused or reported with the part named and the objects on the drawing in the problem (bin/test-fluidpower-diagram.mjs, 174 checks)"
+  },
+  {
+   "id": "fp-units",
+   "name": "Units convert exactly",
+   "result": "SI to the units shown and back is exact to 1e-12 for every default, minimum and maximum of every parameter in both unit systems; 1e7 Pa is 100 bar, 5e-4 m3/s is 30 L/min, 20 cm3/rev is 3.183e-6 m3/rad (bin/test-fluidpower-diagram.mjs, 174 checks)"
+  },
+  {
+   "id": "fp-live",
+   "name": "Movement leaves the drawing alone",
+   "result": "Building the Live frames changes no entity, block or undo step of the drawing; the piston fraction equals the series position over the stroke, the active valve square follows the spool, and the arrows at a cylinder's ports point with the flow (bin/test-fluidpower-diagram.mjs, 174 checks)"
+  },
+  {
+   "id": "fp-browser",
+   "name": "In the lab build, in a real browser",
+   "result": "The browser check switches the add-on on, loads an example, runs it, reads a cylinder position and a pressure from the page and compares them with the Node engine, runs each of the three examples in a background worker, plays the movement and finds the drawing unchanged, saves DXF and DWG files and reads them back, stops a long run, places a part and a line by command, and finds no console error (tools/fluidpower/browser.mjs, 95 checks)"
+  }
+ ]
+}

@@ -2,7 +2,7 @@
 title: Eksportuoti 3D modelį kaip USD
 summary: Įrašykite 3D skirtuko kietuosius kūnus kaip USD atvaizdavimo programoms ir kitai 3D programinei įrangai.
 keywords: usd, usda, usdc, usdz, openusd, eksportas, 3d, kietieji kūnai, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D skirtuko kietuosius kūnus galima įrašyti kaip USD.

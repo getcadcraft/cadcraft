@@ -2,7 +2,7 @@
 title: Organisér en tegning med klasser
 summary: Klasser sorterer objekter på en anden måde, på tværs af lag (Lighting-Fixtures-Spot): vis og skjul dem, giv dem en farve, linjetype, linjetykkelse, udfyldning og tekststil, som objekter kan tage "efter klasse", og angiv den klasse, nye objekter placeres i.
 keywords: klasse, klasser, CLASSES, CLS, CLASS, efter klasse, ByClass, aktiv klasse, brug ved oprettelse, Ingen, designlag, lagskala, kote, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Lag siger *hvor* et objekt hører til i tegningen; klasser siger *hvad* det er. En væg på lag `Level 1` kan være i klassen `Walls-Exterior`, og en spotlampe på lag `Ceiling` i klassen `Lighting-Fixtures-Spot`. Du kan skjule alle lamper på alle lag på én gang, eller plotte alle ydervægge tykkere, uden at flytte noget mellem lag.

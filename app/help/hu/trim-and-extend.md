@@ -2,7 +2,7 @@
 title: Vágás és nyújtás
 summary: Vágja vissza a vonalakat, ahol mások keresztezik azokat, és nyújtsa meg őket, hogy másokhoz érjenek, egyesével vagy sokat egyszerre, egy útvonal húzásával rajtuk keresztül.
 keywords: trimextendmode, ablakhúzás, vágás, nyújtás, tr, ex, gyors vágás, húzás, szabadkézi, útvonal, kerítés, keresztező, shift, vágóélek, határélek, élmód, mód, szabványos, gyors, törlés, előnézet, falak, tisztítás
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Amit megtanul

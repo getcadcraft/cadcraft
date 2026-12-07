@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Cáp",
   "fiber.inv.csv.homes": "Hộ",
   "fiber.inv.done.example": "Đã tải mạng ví dụ.",
+  "fiber.inv.example.name": "Thị trấn mẫu",
+  "fiber.inv.example.co": "Trung tâm chuyển mạch",
+  "fiber.inv.example.hub": "Hub phía Bắc",
+  "fiber.inv.example.cabinet": "Tủ {n}",
+  "fiber.inv.example.closure": "Hộp nối {n}",
+  "fiber.inv.example.backbone": "Backbone",
+  "fiber.inv.example.feeder": "Feeder {n}",
+  "fiber.inv.example.distribution": "Phân phối {n}",
+  "fiber.inv.example.house": "Nhà {n}",
   "fiber.inv.done.geojson.save": "Đã lưu mạng dưới dạng GeoJSON.",
   "fiber.inv.done.geojson.open": "Đã đọc {nodes} nút và {cables} cáp từ GeoJSON.",
   "fiber.inv.done.background": "Đang hiển thị GeoJSON đó phía sau mạng.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON lớp N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON lớp N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON lớp E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON lớp E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON lớp E2",
+  "fiber.say.panel.example_network": "Mạng mẫu",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, sợi 1",
+  "fiber.say.panel.pon_branch": "Nhánh PON"
 }

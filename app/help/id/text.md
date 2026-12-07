@@ -2,7 +2,7 @@
 title: Tambahkan teks dan label
 summary: Letakkan label ruangan dengan teks satu baris, tulis catatan yang dibungkus dengan teks paragraf yang diketik langsung di gambar, dan edit teks setelahnya.
 keywords: teks, dtext, mtext, mleader, multileader, leader, revcloud, awan revisi, cloud, cari, ganti, cari dan ganti, paragraf, bungkus, spasi baris, label, catatan, anotasi, tinggi, rata, textmask, masker latar belakang, masker, wipeout, rotasi, edit teks, ddedit, textedit, font
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Yang akan Anda buat

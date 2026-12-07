@@ -2,7 +2,7 @@
 title: "ডিফল্ট নীতি: নতুন ড্রয়িং কী দিয়ে শুরু হবে তা ঠিক করুন"
 summary: একবার বলে দিন নতুন ড্রয়িং কোন একক, দৈর্ঘ্যের বিন্যাস, নির্ভুলতা, টেক্সটের উচ্চতা ও শিটের কাগজ দিয়ে শুরু হবে, মেট্রিক ও ইম্পেরিয়াল কাজের জন্য আলাদাভাবে, এবং নীতিগুলো অফিস জুড়ে একটি ছোট ফাইল হিসেবে ভাগ করুন।
 keywords: ডিফল্ট, default, defaults, ডিফল্ট নীতি, default policies, নীতি, policy, অফিস মান, office standard, অফিস ডিফল্ট, office defaults, টেমপ্লেট, template, নতুন ড্রয়িং, new drawing, একক, units, insunits, দৈর্ঘ্যের বিন্যাস, length format, স্থাপত্য, architectural, নির্ভুলতা, precision, luprec, টেক্সটের উচ্চতা, text height, শিটের কাগজ, sheet paper, a1, ভাগ, share, রপ্তানি, export, আমদানি, import, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## আপনি যা করবেন

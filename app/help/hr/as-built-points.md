@@ -2,7 +2,7 @@
 title: Provjera točaka izvedenog stanja
 summary: Pročitajte točke koje je ekipa izmjerila i usporedite ih s točkama i blokovima crteža: unutar ili izvan tolerancije, nije izmjereno, višak. Označite ih u crtežu i zapišite kao CSV izvještaj.
 keywords: izvedeno stanje, as built, as-built, asbuilt, geodetska izmjera, ukupna stanica, iskolčenje, datoteka točaka, csv, txt, pnezd, penzd, xyz, tolerancija, odstupanje, provjera, usporedba, exportpoints, točke za iskolčenje
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) druga je polovica naredbe {{cmd:EXPORTPOINTS}}: izvezete točke crteža za teren, ekipa ih iskolči i izmjeri što je izvedeno, a ASBUILT uspoređuje njihovu datoteku s crtežom.

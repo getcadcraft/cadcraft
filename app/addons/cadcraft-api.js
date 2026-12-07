@@ -6,7 +6,7 @@
  *
  *   api = { ...sharedApi (ui.toolbarGroup, ui.panelSection, ui.settingsSection, files.importer / exporter),
  *           commands: { add, option, has, run }, toolbar: { group, menuItem }, props: { section },
- *           doc, engine, print, selection, select, redraw, drawing: { afterChange }, data: { get, set },
+ *           doc, engine, print, selection, select, onSelection(fn) → stop, zoomTo({min,max}), redraw, drawing: { afterChange }, data: { get, set },
  *           objects: { define, create, update, is, kindOf, dataOf, refresh },
  *           solids: { set, remove, apply, keys } (0.5, cad-mep: solids on the 3D tab kept in step with the drawing) }
  * Everything an add-on registers is taken away again when it is switched off (api.onDeactivate).
@@ -258,6 +258,23 @@ export function makeCadcraftApi(base, addon, ctx) {
     print: (s) => ctx.print?.(String(s)),
     selection: () => [...(ctx.host?.selection || [])],
     select: (ids) => ctx.host?.setSelection?.(new Set(ids)),
+    /** fn(ids) with a copy of the selected ids after each change; → a function that stops it. Gone when the add-on is removed or switched off. */
+    onSelection(fn) {
+      if (typeof fn !== 'function') throw new Error('onSelection: a function');   // i18n-ignore (developer error)
+      if (typeof ctx.host?.onSelectionChange !== 'function') return () => {};
+      const h = () => { try { fn([...(ctx.host.selection || [])]); } catch (err) { console.warn('add-on selection listener:', err); } };   // i18n-ignore (developer message)
+      const off = ctx.host.onSelectionChange(h);
+      let gone = false;
+      const remove = () => { if (gone) return; gone = true; if (typeof off === 'function') off(); };
+      track(remove);
+      return remove;
+    },
+    /** Zoom the view to a box { min: {x, y}, max: {x, y} } in drawing units. */
+    zoomTo(box) {
+      const ok = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
+      if (!box || !ok(box.min) || !ok(box.max)) throw new Error('zoomTo: a box { min: {x, y}, max: {x, y} } with finite numbers');   // i18n-ignore (developer error)
+      ctx.host?.zoomWindow?.({ x: box.min.x, y: box.min.y }, { x: box.max.x, y: box.max.y });
+    },
     redraw: () => ctx.redraw?.(),
   };
 }

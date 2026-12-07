@@ -2,7 +2,7 @@
 title: "Predvolené zásady: nastavte, s čím sa začína nový výkres"
 summary: Raz určite, s akými jednotkami, formátom dĺžky, presnosťou, výškou textu a formátom papiera listu sa začína nový výkres, pre metrickú aj imperiálnu prácu, a zdieľajte zásady v kancelárii ako malý súbor.
 keywords: predvolené, predvolené hodnoty, predvolené zásady, zásada, kancelársky štandard, kancelárske predvolené hodnoty, šablóna, nový výkres, jednotky, insunits, formát dĺžky, architektonický, presnosť, luprec, výška textu, papier listu, a1, zdieľať, export, import, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Čo budete robiť

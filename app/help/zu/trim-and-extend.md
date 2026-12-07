@@ -2,7 +2,7 @@
 title: Sika futhi welula
 summary: Sika imigqa emuva lapho abanye bayiqamba khona futhi welula ukuze uhlangane nabanye, isiqephu esisodwa ngesikhathi noma ezinengi ngesikhathi esisodwa ngokudonsa indlela ngazo.
 keywords: trimextendmode, ukudonsa iwindi, trim, extend, tr, ex, ukusika okusheshayo, donsa, ngesandla, indlela, ukuvimbela, ukuhlanganisa, shift, imiphetho yokusika, imiphetho yomkhawulo, edgemode, imodi, ejwayelekile, esheshayo, sula, ukubuka kuqala, izindonga, ukuhlanza
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Okuzofunda

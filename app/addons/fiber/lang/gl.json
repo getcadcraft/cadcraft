@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "fiber.name": "Redes de fibra",
   "fiber.notice": "Axuda para planificar, non unha aprobación nin un certificado. Un orzamento de perdas indica se unha ligazón funciona sobre o papel: medir a ligazón xa construída. As cifras das Recomendacións da UIT-T léronse nas propias Recomendacións; as cifras de normas que non temos están marcadas como «non comprobadas coa norma». As súas propias cifras prevalecen sempre.",
   "fiber.f.name": "Nome da rede",
@@ -254,6 +256,15 @@
   "fiber.inv.csv.cables": "Cables",
   "fiber.inv.csv.homes": "Vivendas",
   "fiber.inv.done.example": "Cargouse a rede de exemplo.",
+  "fiber.inv.example.name": "Vila de exemplo",
+  "fiber.inv.example.co": "Central",
+  "fiber.inv.example.hub": "Nodo norte",
+  "fiber.inv.example.cabinet": "Armario {n}",
+  "fiber.inv.example.closure": "Caixa de empalme {n}",
+  "fiber.inv.example.backbone": "Dorsal",
+  "fiber.inv.example.feeder": "Alimentador {n}",
+  "fiber.inv.example.distribution": "Distribución {n}",
+  "fiber.inv.example.house": "Vivenda {n}",
   "fiber.inv.done.geojson.save": "A rede gardouse como GeoJSON.",
   "fiber.inv.done.geojson.open": "Leron {nodes} nodos e {cables} cables do GeoJSON.",
   "fiber.inv.done.background": "Mostrando ese GeoJSON por detrás da rede.",
@@ -286,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON clase N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON clase N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON clase E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON clase E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON clase E2",
+  "fiber.say.panel.example_network": "Rede de exemplo",
+  "fiber.say.panel.drop_7_fiber_1": "Acometida 7, fibra 1",
+  "fiber.say.panel.pon_branch": "Ramal PON"
 }

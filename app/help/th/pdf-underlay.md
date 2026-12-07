@@ -2,7 +2,7 @@
 title: PDF underlay และการนำเข้า PDF
 summary: วางหน้า PDF ใต้แบบของคุณเพื่อลอกแนวและพล็อต หรือเปลี่ยนเส้นและข้อความของหน้านั้นให้เป็นวัตถุในแบบ
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, underlay, ลอกแนว, นำเข้า pdf, สแกน, ผังพื้น, จาง, ตัด, เลเยอร์, สแนป, เปิด pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## สองวิธีนำหน้า PDF เข้ามา

@@ -2,7 +2,7 @@
 title: Ucz się z przykładowego rysunku
 summary: Otwórz przykładowy dom CadCraft albo przykładowy stan wykonany i przejdź przez jego arkusze, tabliczkę rysunkową, wymiary i warstwy.
 keywords: przykład, przykłady, przykładowy rysunek, nauka, samouczek, przewodnik, tabliczka rysunkowa, arkusze, stan wykonany, zestaw architektoniczny, otwórz przykład
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Czego się nauczysz

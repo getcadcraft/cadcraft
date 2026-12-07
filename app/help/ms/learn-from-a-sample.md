@@ -2,7 +2,7 @@
 title: Belajar daripada lukisan sampel
 summary: Buka rumah sampel atau sampel as-built CadCraft dan lalui helaian, blok tajuk, dimensi dan lapisannya.
 keywords: sampel, lukisan contoh, belajar, tutorial, panduan langkah demi langkah, blok tajuk, helaian, as-built, set arkitek, buka sampel
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Apa yang akan anda pelajari

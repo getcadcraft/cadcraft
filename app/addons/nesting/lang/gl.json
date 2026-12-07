@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "cmd.nest.help": "Dispoña os contornos pechados seleccionados (polilíneas, círculos, cos seus buracos) en placas ou nun rolo e debuxe as follas xunto ao debuxo.",
   "ask.select": "Seleccione os contornos pechados para aniñar",
   "err.none": "Nada que aniñar: seleccione polilíneas pechadas ou círculos.",

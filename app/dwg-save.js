@@ -47,6 +47,7 @@ import { trWord, propsXdata, varsOf, dstyleItems, ccDimItems } from './dwg-props
 import { payloadStrings, STYLE_BLOCK, styleSheetName } from './plotstyle.js';
 import { layoutPlotFields, namedForFile } from './pagesetup.js';   // 0.12 ORS3.1
 import { usesNamedStyles } from './stb.js';   // 0.12 ORS3.2
+import { kindLayersPayload, KIND_LAYERS_BLOCK } from './kind-layers.js';   // MW.71
 import { addonsPayload, ADDONS_BLOCK } from './addons-file.js';   // 0.8 AL.6
 import { laserPayload, laserFromPayload, isLaserBlock, LASER_BLOCK } from './laser-file.js';   // 0.7 SU.772: the Laser panel's settings, block CADCRAFT_LASER
 import { bparamsPayload, BPARAMS_BLOCK } from './blockparams-file.js';   // 0.11 SU.1804 (cad-11): block parameters, block CADCRAFT_BPARAMS
@@ -250,9 +251,10 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
         if (ole) note('oleFrame');   // an object that came from a DXF (or a block with more drawn in it) is saved as its frame
         const pic = !modelOnly && blk ? picturePlacement(e, blk) : null;
         if (pic) {   // a picture: IMAGE (+ its IMAGEDEF), clipped to its frame when it has a clip
-          note('picture');
+          note('picture');   // MW.87: brightness, contrast in the IMAGE; saturation and hue (no DWG field) in CADCRAFT's xdata
           return [{ ...base, type: 'IMAGE', insert: P(pic.insert.x, pic.insert.y, z), u: P(pic.u.x, pic.u.y), v: P(pic.v.x, pic.v.y), size: pic.size, def: picDef(pic.file, pic.size),
-            displayFlags: 7 | (pic.transparent ? 8 : 0), brightness: 50, contrast: 50, fade: pic.fade | 0, ...(pic.clip ? { clipping: true, clipType: 2, clip: pic.clip } : { clipping: false, clip: [] }) }];
+            displayFlags: 7 | (pic.transparent ? 8 : 0), brightness: pic.brightness ?? 50, contrast: pic.contrast ?? 50, fade: pic.fade | 0,
+            ...(pic.saturation !== undefined || pic.hue !== undefined ? { xdata: { CADCRAFT: [[1000, 'CCADJ:sat=' + (pic.saturation ?? 100) + ';hue=' + (pic.hue ?? 0)]] } } : {}), ...(pic.clip ? { clipping: true, clipType: 2, clip: pic.clip } : { clipping: false, clip: [] }) }];
         }
         const pdfp = blk ? pdfPlacement(e, blk) : null;
         if (pdfp) {   // a PDF underlay: PDFUNDERLAY (+ its PDFDEFINITION)
@@ -264,9 +266,9 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
         // written into it — dyn-blocks.js)
         const dr = e.dyn && ds ? ds.ref(e) : null;
         // a clipped reference (XCLIP, WL.16): xdict → ACAD_FILTER → SPATIAL → SPATIAL_FILTER (DXF 2000 writes it from `xclip`)
-        const cp = clipPoly(e);
+        const cp = clipPoly(e, true), cpOff = !!e.clip?.off;   // FX.782: a clip that is switched off is written back switched off
         let clipRef = null;
-        if (cp && modelOnly) clipRef = { xclip: { pts: cp } };
+        if (cp && modelOnly) clipRef = { xclip: { pts: cp, off: cpOff } };
         else if (cp && dr?.extDict) note('clipDyn');
         else if (cp) {
           const fh = () => 'CC' + (0x7F000000 + clipObjects.length).toString(16).toUpperCase() + 'X';
@@ -277,7 +279,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
           clipObjects.splice(clipObjects.length - 3, 3,
             { handle: xd, owner: ih, reactors: [ih], type: 'DICTIONARY', entries: { ACAD_FILTER: d2 }, hardOwner: 1, cloning: 1 },
             { handle: d2, owner: xd, reactors: [xd], type: 'DICTIONARY', entries: { SPATIAL: sf }, hardOwner: 1, cloning: 1 },
-            { ...filterOf({ pts: cp }), handle: sf, owner: d2, reactors: [d2] });
+            { ...filterOf({ pts: cp, off: cpOff }), handle: sf, owner: d2, reactors: [d2] });
           clipRef = { handle: ih, extDict: xd };
         }
         return [{
@@ -513,6 +515,8 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   // the Laser panel's settings (0.7 SU.772, laser-file.js): block CADCRAFT_LASER, the same way (DWG 2000–2018 and DXF 2000)
   const lzPts = laserPayload(doc);
   if (lzPts) blocks.push({ name: LASER_BLOCK, base: P(0, 0), entities: lzPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
+  const klPts = kindLayersPayload(doc);   // MW.71 (kind-layers.js): block CADCRAFT_KINDLAYERS, the same way
+  if (klPts) blocks.push({ name: KIND_LAYERS_BLOCK, base: P(0, 0), entities: klPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
   const adPts = addonsPayload(doc);   // 0.8 AL.6 (addons-file.js): block CADCRAFT_ADDONS, the same way
   if (adPts) blocks.push({ name: ADDONS_BLOCK, base: P(0, 0), entities: adPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
   const clPts = classesPayload(doc);   // 0.8 SU.912 (classes-file.js): block CADCRAFT_CLASSES, the same way

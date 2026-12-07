@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Кабельдер",
   "fiber.inv.csv.homes": "Үйлөр",
   "fiber.inv.done.example": "Тармактын мисалы жүктөлдү.",
+  "fiber.inv.example.name": "Үлгүү шаар",
+  "fiber.inv.example.co": "Борбордук станция",
+  "fiber.inv.example.hub": "Түндүк хаб",
+  "fiber.inv.example.cabinet": "Шкаф {n}",
+  "fiber.inv.example.closure": "Муфта {n}",
+  "fiber.inv.example.backbone": "Негизги магистраль",
+  "fiber.inv.example.feeder": "Фидер {n}",
+  "fiber.inv.example.distribution": "Бөлүштүрүү {n}",
+  "fiber.inv.example.house": "Үй {n}",
   "fiber.inv.done.geojson.save": "Тармак GeoJSON катары сакталды.",
   "fiber.inv.done.geojson.open": "GeoJSON дан {nodes} түйүн жана {cables} кабель окулду.",
   "fiber.inv.done.background": "Бул GeoJSON тармактын артында көрсөтүлүп жатат.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON классы N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON классы N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON классы E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON классы E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON классы E2",
+  "fiber.say.panel.example_network": "Үлгүү тармак",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, жипче 1",
+  "fiber.say.panel.pon_branch": "PON бутагы"
 }

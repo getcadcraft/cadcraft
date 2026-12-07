@@ -2,7 +2,7 @@
 title: Dokumenti: preuzimanje, revizije i izdavanje
 summary: Držite crteže projektne fascikle pod kontrolom: preuzmite datoteku da je niko drugi ne menja, vratite je kao novu reviziju, pošaljite na pregled i izdajte uz ime odobravaoca; istorija, šta koristi šta, specifikacija materijala i naslovni blokovi koji prikazuju reviziju.
 keywords: podešavanja projekta, odobravaoci, administratori, slova revizija, ASME, samo za čitanje, uporedi revizije, otvori kopiju, partcraft, bimcraft, dokumenti, DOCUMENTS, DOCS, trezor, upravljanje dokumentima, pdm, preuzimanje, vraćanje, checkout, checkin, zaključavanje, revizija, rev, slovo revizije, izdanje, izdato, odobravanje, odobrenje, pregled, zastarelo, gde se koristi, bom, specifikacija materijala, naslovni blok, blok revizije, projektna fascikla
-from: ee938722
+from: 28c2471f
 ---
 
 ## Šta ćete napraviti

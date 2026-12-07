@@ -2,7 +2,7 @@
 title: Fleta referuese: 40 komandat e përditshme
 summary: Një faqe me 40 komandat që do të përdorësh më shumë, emrat e tyre të shkurtër dhe tastet që kursejnë kohë. Shkarkoje si PDF për ta printuar.
 keywords: fleta referuese, referim i shpejtë, komanda, alias, emra të shkurtër, fillestar, fshi, prerje, printo, pdf, shkurtesa
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Shkruaj emrin e shkurtër (aliasin) dhe shtyp Enter, ose kliko veglën. Esc anulon. Enter në një rresht bosh përsërit komandën e fundit.

@@ -1036,7 +1036,7 @@
  "circuit.pal.res.none": "Run an operating point, transient or AC sweep from the Simulate palette.",
  "circuit.pal.res.stale": "The drawing changed after this run. Run it again.",
  "circuit.pal.res.meters": "Meter readings",
- "circuit.pal.res.metersnote": "Meter readings are listed here; they are not drawn on the drawing.",
+ "circuit.pal.res.metersnote": "Meter readings are listed here and shown beside the meter on the drawing until the drawing is changed.",
  "circuit.pal.live.start": "Start",
  "circuit.pal.live.keep": "Keep and stop",
  "circuit.pal.live.keep.tip": "Write the switch positions and turned values onto the drawing (one undo step) and stop.",

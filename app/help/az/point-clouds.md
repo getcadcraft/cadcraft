@@ -2,7 +2,7 @@
 title: Nöqtə buludu üzərində faktiki xətləri izləyin
 summary: Lazer skanını (LAS, LAZ, E57, PLY, PCD, PTX, PTS və ya XYZ) çertyojun altına əlavə edin, onun vasitəsilə plan kəsiyi çıxarın və nöqtələrinə obyekt tutması ilə divarları, qapıları və sütunları çəkin.
 keywords: nöqtə buludu, pointcloudattach, pcattach, pointcloud, pc, lazer skanı, skan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-built, as built, planalma, kəsik, plan kəsiyi, düyün, tutma, izləmə, mövcud şərait
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Nə yaradacaqsınız

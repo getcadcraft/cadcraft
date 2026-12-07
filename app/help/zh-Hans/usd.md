@@ -2,7 +2,7 @@
 title: 将三维模型导出为 USD
 summary: 将三维标签页中的实体写入为 USD，供渲染程序和其他三维软件使用。
 keywords: usd, usda, usdc, usdz, openusd, 导出, 三维, 实体, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 三维标签页中的实体可以写入为 USD。

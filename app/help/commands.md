@@ -323,7 +323,8 @@ Aliases: `O`. Lines, arcs, circles and polylines.
 Where a polyline moves outward and its straight segments come apart at a corner, {{cmd:OFFSETGAPTYPE}} decides how the gap is closed.
 
 - `Specify offset distance [Through] <last distance, or Through>`
-- `Select object to offset`, then `Specify point on side to offset` (or, with Through, `Specify through point`), repeated until Enter.
+- `Select object to offset [Both sides: Off, Cap: None] [Both/Cap]` (not offered with Through): `B` turns Both on or off, `C` picks the end caps `N` None, `F` Flat or `R` Round. With Both on there is no side prompt: a pick makes the copy on each side at once, shown under the pointer first. An open line, arc or polyline with Flat or Round caps becomes ONE closed polyline (a slot or a wall outline; the round ends are half circles). With None you get the two copies. A closed polyline or a circle gives its inside and outside copy and no caps. If one side cannot be made (the distance is bigger than a radius or an inner corner), `Cannot offset that far` and nothing is added. One undo step per pick; both settings are kept for the session. Both is not used with Through because one point already gives the distance and the side. Not tried yet: splines and ellipses (OFFSET does not take them), polylines with width, tight curves whose result crosses itself.
+- Without Both: `Select object to offset`, then `Specify point on side to offset` (or, with Through, `Specify through point`), repeated until Enter.
 
 ### OFFSETGAPTYPE
 
@@ -341,7 +342,7 @@ Where a polyline moves outward and its straight segments come apart at a corner,
 
 Aliases: `TR`. Prints `Current settings: Quick mode (TRIMEXTENDMODE 1), edges: No extend, dragging draws a path` first. In Quick mode every visible object is a cutting edge, and an object nothing crosses is erased; in Standard mode it asks `Select cutting edges (Enter = every object)` first and cuts only at those.
 
-- `Select object to trim or shift-select to extend [cuTting edges/Fence/Crossing/mOde/Edge/eRase/Undo]`, repeated: click the piece to remove (it shows grey and dashed while the pointer rests on it), drag a path through several pieces (all go in one step), or click two empty spots for a fence between them. {{key:Shift}} extends instead. `T` chooses cutting edges (Standard mode), `F` asks fence points, `C` two window corners (pieces partly inside go), `O` asks `Enter a trim mode option [Quick/Standard]`, `E` asks `Enter an implied edge extension mode [Extend/No extend]` (EDGEMODE), `R` erases objects you select, `U` undoes the last pick or drag. Enter ends. See [Trim and extend](topic:trim-and-extend).
+- `Select object to trim or shift-select to extend [cuTting edges/Fence/Crossing/mOde/Edge/eRase/Undo]`, repeated: click the piece to remove (it shows gray and dashed while the pointer rests on it), drag a path through several pieces (all go in one step), or click two empty spots for a fence between them. {{key:Shift}} extends instead. `T` chooses cutting edges (Standard mode), `F` asks fence points, `C` two window corners (pieces partly inside go), `O` asks `Enter a trim mode option [Quick/Standard]`, `E` asks `Enter an implied edge extension mode [Extend/No extend]` (EDGEMODE), `R` erases objects you select, `U` undoes the last pick or drag. Enter ends. See [Trim and extend](topic:trim-and-extend).
 
 - A click on a hatch cuts the hatch: the cutting edges split the hatched area, and the piece you clicked is taken away (no drawn outline is left where it was). The hatch keeps its pattern or gradient; a hatch that was linked to its boundary is not linked afterwards, because it no longer fills it. It says so when no cutting edge splits the hatch there, when the click is off the hatch, and when nothing would be left (use {{cmd:ERASE}}). A dragged path or fence does not cut hatches.
 
@@ -822,7 +823,7 @@ Alias: `PBX`. Writes a block and its parameters as a Library item file (`name.it
 
 ### BCONSTRUCTION
 
-Alias: `BCONS`; or {{ui:Blocks}} › {{ui:More}} › {{ui:Construction geometry}}. Works inside the block editor ({{cmd:BEDIT}}). Select objects (a selection you already made is used), then `Make them [Construction/Normal] <Construction>`. Construction objects are drawing aids for the block: the editor shows them grey and dashed, and the placed block does not draw, pick, snap to, plot or count them. {{cmd:BCLOSE}} keeps them with the block, and the next {{cmd:BEDIT}} brings them back. `Normal` makes them ordinary objects again. Saved in a DWG as hidden objects marked with CadCraft's own extended data (other programs do not draw them, and CadCraft puts them back as construction geometry); in a DXF only the mark is kept, so other programs show them as ordinary objects. See [Dynamic blocks](topic:dynamic-blocks).
+Alias: `BCONS`; or {{ui:Blocks}} › {{ui:More}} › {{ui:Construction geometry}}. Works inside the block editor ({{cmd:BEDIT}}). Select objects (a selection you already made is used), then `Make them [Construction/Normal] <Construction>`. Construction objects are drawing aids for the block: the editor shows them gray and dashed, and the placed block does not draw, pick, snap to, plot or count them. {{cmd:BCLOSE}} keeps them with the block, and the next {{cmd:BEDIT}} brings them back. `Normal` makes them ordinary objects again. Saved in a DWG as hidden objects marked with CadCraft's own extended data (other programs do not draw them, and CadCraft puts them back as construction geometry); in a DXF only the mark is kept, so other programs show them as ordinary objects. See [Dynamic blocks](topic:dynamic-blocks).
 
 ### VIEWBASE
 
@@ -1011,6 +1012,10 @@ Aliases: `PS`; or double-click outside the viewport, or click a tab under the dr
 
 Aliases: `PRINT`, `PUBLISH`, `EXPORTPDF`; or {{key:Mod+P}}. Opens the {{ui:Plot to PDF}} dialog. See [Plot to PDF](topic:plot-pdf).
 
+### HTMLOUT
+
+Alias: `WEBPAGE`. Opens the {{ui:Plot to PDF}} dialog, where {{ui:Download web page}} saves the plotted sheet or model as one `.html` file that opens offline in any browser. See [Save as a web page](topic:plot-pdf#save-as-a-web-page).
+
 ### PLOTSTYLES
 
 Aliases: `STYLESMANAGER`, `PSTABLES`; or {{ui:Edit tables…}} in the {{ui:Plot to PDF}} dialog. Opens {{ui:Plot style tables}}: what each color prints as (color, gray, ink, lineweight), kept with the drawing. {{ui:New named table}} makes a table of styles with names instead (a layer or an object picks a style); {{ui:Import…}} takes a `.json`, `.ctb` or `.stb` file; {{ui:Export plotter file}} writes a `.ctb` or `.stb`; {{ui:Only colors this drawing uses}} hides the colors nothing in the drawing plots in. See [Plot style tables](topic:plot-pdf#plot-style-tables) and [Named plot styles](topic:plot-pdf#named-plot-styles).
@@ -1064,7 +1069,7 @@ Aliases: `AA`; or {{ui:View}} › {{ui:More}} › {{ui:Area}}. Prints the area a
 
 Aliases: `MEA`. `Enter an option [Distance/Radius/Angle/ARea] <Distance>`; after each measurement it asks again, with `eXit` the default.
 
-`Quick` measures round the pointer as you move it: the distance to the nearest object to the right, above, left and below (along the axes of the current UCS), drawn as you go, and the angle where two of those neighbours are straight and meet. A click writes the four distances, the clear width and height and the angles to the history; Enter goes back to the options. It reads what is on screen.
+`Quick` measures round the pointer as you move it: the distance to the nearest object to the right, above, left and below (along the axes of the current UCS), drawn as you go, and the angle where two of those neighbors are straight and meet. A click writes the four distances, the clear width and height and the angles to the history; Enter goes back to the options. It reads what is on screen.
 
 - `D`: two points, as {{cmd:DIST}}.
 - `R`: `Select arc or circle`; prints the radius and diameter.
@@ -1100,7 +1105,7 @@ Aliases: `PDFATT` for {{cmd:PDFATTACH}}, `PDFIM` for {{cmd:PDFIMPORT}}. {{cmd:PD
 
 ### AUTOCOMPLETE
 
-Alias: `AUTOC`. Drawing autocomplete: with no command running, a grey ghost shows what your drawing's own patterns say comes next. {{cmd:AUTOCOMPLETE}} turns it `On` or `Off` (also Settings › CadCraft) or `Show`s what it would suggest now. **Tab** draws the ghost as one undo step, **Esc** dismisses it until the drawing changes. It finds three things in the newest objects: the next copy of something drawn twice or more at an even step (studs, columns, a stair's riser and tread), the next steps of a polyline stair, and the missing side of a room or wall chain. In the middle of {{cmd:LINE}} or {{cmd:PLINE}} the ghost is the **next point**: the next step of a stair (riser, tread, riser…), the fourth corner of a rectangle, the point that closes it, or one more equal step. Bring the cursor near it and press **Tab**, as if you had clicked there; carry on or press Enter. Worked out on this computer by rules, with no model.
+Alias: `AUTOC`. Drawing autocomplete: with no command running, a gray ghost shows what your drawing's own patterns say comes next. {{cmd:AUTOCOMPLETE}} turns it `On` or `Off` (also Settings › CadCraft) or `Show`s what it would suggest now. **Tab** draws the ghost as one undo step, **Esc** dismisses it until the drawing changes. It finds three things in the newest objects: the next copy of something drawn twice or more at an even step (studs, columns, a stair's riser and tread), the next steps of a polyline stair, and the missing side of a room or wall chain. In the middle of {{cmd:LINE}} or {{cmd:PLINE}} the ghost is the **next point**: the next step of a stair (riser, tread, riser…), the fourth corner of a rectangle, the point that closes it, or one more equal step. Bring the cursor near it and press **Tab**, as if you had clicked there; carry on or press Enter. Worked out on this computer by rules, with no model.
 
 ### AUTOSHEET
 
@@ -1108,7 +1113,7 @@ Alias: `ASH`. Sheets that lay themselves out. {{cmd:AUTOSHEET}} takes the pieces
 
 ### PHOTOSKETCH
 
-Alias: `PSK`. Sketch photo to drawing. Choose a photo (JPEG, PNG or TIFF) of a hand sketch on a sheet of paper. {{cmd:PHOTOSKETCH}} finds the sheet's four corners, straightens the perspective, takes the paper size you name (`Paper`, or the nearest standard one) and the `Scale` of the sketch (1 : n), then traces the pen lines into lines, arcs and circles, a layer for each pen colour (black, red, blue, green). If it cannot find the paper's edge it takes the whole photo as the sheet and says so. Lettering is left out. One undo step. Done on this computer with classic image processing, no model, nothing sent anywhere. See also the scanned-drawing commands.
+Alias: `PSK`. Sketch photo to drawing. Choose a photo (JPEG, PNG or TIFF) of a hand sketch on a sheet of paper. {{cmd:PHOTOSKETCH}} finds the sheet's four corners, straightens the perspective, takes the paper size you name (`Paper`, or the nearest standard one) and the `Scale` of the sketch (1 : n), then traces the pen lines into lines, arcs and circles, a layer for each pen color (black, red, blue, green). If it cannot find the paper's edge it takes the whole photo as the sheet and says so. Lettering is left out. One undo step. Done on this computer with classic image processing, no model, nothing sent anywhere. See also the scanned-drawing commands.
 
 ### AUTODIM
 
@@ -1160,6 +1165,10 @@ Aliases: `LA`. Jumps to the {{ui:Layers}} panel.
 
 Layers by picking objects; also in the {{ui:Layers}} panel's {{ui:Tools}} menu. {{cmd:LAYISO}}: `Select objects on the layer(s) to be isolated`, then {{key:Enter}}: every other layer goes off. {{cmd:LAYUNISO}} turns them back on. {{cmd:LAYOFF}} and {{cmd:LAYFRZ}}: `Select an object on the layer to be turned off` (or frozen), over and over; `U` takes back the last one, {{key:Enter}} ends. {{cmd:LAYMCUR}}: `Select object whose layer will become current`. {{cmd:LAYON}} turns every layer on, {{cmd:LAYTHW}} thaws every layer. Each command is one undo step. See [Organize a drawing with layers](topic:layers#work-on-layers-by-picking-objects).
 
+### LAYWALK
+
+Opens the Layer walk window (also {{ui:Tools}} › {{ui:Layer walk}} in the {{ui:Layers}} panel): the layers with their object counts; {{key:Up}} and {{key:Down}} show one layer at a time without changing the drawing. {{ui:Select objects}} marks the layers of the objects you pick; {{ui:Purge ticked}} deletes empty layers (one undo step); {{ui:Restore on exit}} decides whether the layers stay as shown when you close. Without a window it lists the counts at the command line. See [Organize a drawing with layers](topic:layers#walk-through-the-layers).
+
 ### LAYERSTATE, LAS, -LAYERSTATE
 
 {{cmd:LAYERSTATE}} (`LAS`) opens the {{ui:Layer states}} dialog: the list of saved states, a name and note, {{ui:Save current layers}}, {{ui:Rename}}, {{ui:Delete}}, and {{ui:Restore}} with a tick box for each property (on or off, frozen, locked, plot, color, linetype, lineweight, frozen in new viewports, plot style, transparency, layer description, current layer) and {{ui:Turn off layers that are not in the state}}. The dialog says how many layers a restore would change. A state keeps every layer's settings under a name; a restore is one undo step, and the current layer is never turned off or frozen by it. `-LAYERSTATE` asks at the command line, for scripts: `Layer state option [? / Save / Restore / REname / Delete / DEscribe]`. Save asks the name (`?` lists), `Replace it?` when the name is taken, then a note (Enter for none). Restore asks the name, `Properties to restore [All / Choose]` (Choose takes a list such as `on, frozen, color`), and `Turn off layers that are not in the state? [Yes / No]`. The same list is in the {{ui:Layers}} panel and the {{ui:Layer manager}} as the {{ui:Layer states}} drop-down (choose a state to restore it; Save current layers as and Manage states are at the end of it). States are saved with the drawing in DXF and DWG as CadCraft's own record. See [Layer states](topic:layers#layer-states).
@@ -1210,7 +1219,7 @@ New dimensions follow it. One undo step. Same as {{ui:Length format}} and {{ui:P
 Aliases: `GDS`. View an IC layout (a GDSII stream file): lab spike, for viewing and measuring only.
 
 - A file picker takes a `.gds` file; with several top cells, `Enter the top cell to draw`.
-- Every layer and datatype becomes a drawing layer (`GDS 1`, `GDS 2/5`), references and arrays are placed flat, in the file's user unit (usually micrometres). One undo step. Nothing is simulated or checked and the file is not written back.
+- Every layer and datatype becomes a drawing layer (`GDS 1`, `GDS 2/5`), references and arrays are placed flat, in the file's user unit (usually micrometers). One undo step. Nothing is simulated or checked and the file is not written back.
 
 ### DIAGRAM
 
@@ -1262,6 +1271,10 @@ Aliases: `AP`; or {{ui:View}} › {{ui:More}} › {{ui:Load application…}}. Th
 
 {{cmd:ALIASEDIT}} (or {{ui:View}} › {{ui:More}} › {{ui:Edit aliases…}}) opens your aliases file (`ALIAS, *COMMAND` lines); {{ui:Save}} applies it. {{cmd:REINIT}} applies it again. See [Edit command aliases](topic:command-aliases).
 
+### MARKMENU
+
+Opens the marking menu, a ring of up to eight commands at the pointer (the key is {{key:Alt+M}}). It is off until you switch it on in {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Marking menu}}; typed while it is off, the command says so. See [Marking menu](topic:marking-menu).
+
 ### OPTIONKEYS
 
 Aliases: `OPTKEYS`; or {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Option letters}} › {{ui:Edit…}}. Opens your option letters file (`COMMAND.OPTION, LETTERS` lines, such as `ARRAY.PO, P`); {{ui:Save}} applies it and {{cmd:REINIT}} applies it again. See [Give command options your own letters](topic:option-letters).
@@ -1306,11 +1319,11 @@ Say what lies close to the cursor, nearest first, each with its distance and the
 
 ### SAYSEL
 
-Say what is selected, one sentence per object (line length, ends and angle; circle radius and centre; text as written).
+Say what is selected, one sentence per object (line length, ends and angle; circle radius and center; text as written).
 
 ### VOICE
 
-Turn spoken commands on or off. They are recognised on this computer; where the browser cannot do that, voice stays off unless you choose the browser's online service in Settings.
+Turn spoken commands on or off. They are recognized on this computer; where the browser cannot do that, voice stays off unless you choose the browser's online service in Settings.
 
 ### TOUCHCROSSHAIR
 
@@ -1339,6 +1352,34 @@ Deletes duplicate objects and tidies overlapping lines and arcs, for drawings th
 Every type of object is checked for duplicates: two objects are duplicates when their geometry is the same within the tolerance and their layer, color, linetype, linetype scale, lineweight, thickness, transparency and height match (less the ones you ignore). Lines and open polylines also match when drawn the other way round. The first object in the draw order stays and keeps its own properties. The command reports how many objects it checked and deleted: duplicates, overlapping pieces merged, pieces joined end to end. One {{cmd:UNDO}} takes it all back. The settings last until you close the drawing window.
 
 It leaves alone: objects on locked layers and hidden objects. It does not merge lines with a height (Z) (exact duplicates of them still go), and it does not touch segments inside a polyline (they are not thinned), a line lying on a polyline's segment, and a closed polyline drawn the other way round.
+
+### CLEANUP
+
+Finds ends that almost meet and lines that are almost level, plumb, parallel or square, and repairs the ones you choose. Aliases: none. With the window (the normal case) {{cmd:CLEANUP}} opens it: two tolerance fields, **Scan**, the list of findings, and **Fix ticked**, **Fix all** and **Skip**. Without a window (a script) it lists the counts by kind on the command line, with options `Gap`, `Angle`, `Kinds`, then {{key:Enter}} to list or `Fixall`.
+
+- gap: two free ends closer than the gap but not equal. Repairs: both ends to the corner where the two lines would cross, both ends to the middle, or either end onto the other.
+- stops short / runs past: an end within the gap of another object's body. Repairs: extend it onto the object, or trim it back to it.
+- almost level / almost plumb: a line, or a straight polyline segment, within the angle of horizontal or vertical (in the current UCS). Repair: turn it about its middle or about either end; ends joined to other lines move with it.
+- almost parallel / almost square: a line within the angle of parallel or a right angle to a line it shares an end with. Repair: the shorter line turns about the shared end.
+
+Exact differences are never findings, a gap or angle larger than the tolerance is never touched, and the angle is held to 10° at most. Locked layers are reported and left alone; block contents, linked drawings, splines and ellipses are not checked. Polyline vertices move with the bulges of their neighbors kept. Fix all is one undo step. See also {{cmd:OVERKILL}} (duplicates and overlaps) and {{cmd:AUDIT}} (damaged objects).
+
+### QRCODE
+
+Places a QR code for a text or a link as ordinary geometry. Aliases: none. {{cmd:QRCODE}} asks `Text or link`, then shows the settings and asks for the insertion point (the lower-left corner of the whole square), with a preview that follows the cursor, and the rotation angle. Options, typed or picked before the point:
+
+- `Ecc`: the error correction level, L, M, Q or H (it starts at M). A higher level survives more damage and makes a larger code.
+- `Size`: the side of the whole square, **margin included**. With the margin on, the dark part is smaller: for a 29 × 29 code (version 3) and a Size of 30, the dark part is 30 × 29/37 wide.
+- `Module`: the side of one small square instead. A version 3 code at Module 1 without margin is 29 × 29.
+- `Margin`: the 4 light squares round the code, on or off (on at the start).
+- `Outline`: closed polylines instead of filled squares. A laser engraves fills, not outlines, so leave this off for engraving.
+- `Invert`: swaps dark and light over the whole square, margin included.
+
+The text is kept as UTF-8 text; versions 1 to 10 are made, the smallest that fits (up to 271 bytes at level L, 119 at level H). A longer text is refused with the number of bytes that fit. The code is one block reference on the current layer, holding one filled shape per row of dark squares, so it plots, exports and engraves like any drawing. The settings last for the session.
+
+To change a code, select it and run {{cmd:QRCODE}} again: the old text is offered, the place, size and turn stay, and the new pattern replaces the old in one undo step. {{cmd:EXPLODE}} turns it into plain filled shapes (it can then no longer be changed). In a DXF or DWG the code is geometry that any program opens; CadCraft also keeps the text and settings with it, so it can be changed again when the file comes back. Not covered: scanning a plotted or engraved code with a phone at small sizes (test one before you rely on it), kanji mode, micro codes, texts beyond version 10. "QR code" is a registered mark of its owner.
+
+See also {{cmd:TEXT}} and [Send a drawing to a laser](topic:laser-cutting).
 
 ### XDLIST
 
@@ -1383,6 +1424,10 @@ This is for the session only: nothing about it is saved with the drawing, it is 
 ### HIDEOBJECTS
 
 Hides the selected objects until {{cmd:UNISOLATEOBJECTS}}. The same rules as {{cmd:ISOLATEOBJECTS}}: for the session only, not saved, not an undo step.
+
+### HISTORY
+
+Aliases: `HIST`; or {{ui:View}} › {{ui:More}} › {{ui:History…}}. The History panel (CadCraft Studio): the versions of this drawing that Studio kept on this computer when you opened and saved it, and the cloud's versions of a drawing opened from there. For each: {{ui:Open}} (own tab), {{ui:Restore}} (asks first; the drawing as it is now is kept), {{ui:Compare}} (what was added, removed and changed, in color on the drawing), and {{ui:Name}} / {{ui:Rename}} / {{ui:Remove name}}. {{ui:Name this drawing as it is now}} keeps the drawing under a name you choose; a named version is never dropped for the copy and size limits, and removing a name never removes the version. See [History: versions and what changed](topic:history#name-a-version).
 
 ### UNISOLATEOBJECTS
 
@@ -1430,7 +1475,7 @@ Draws a line with a break symbol, for a view that is cut short. It says the curr
 
 ### AUDIT
 
-Checks the open drawing for damage and repairs it. {{cmd:AUDIT}} looks at every object in the model, on the sheets and inside blocks, and at the layer table, and lists what it finds by kind:
+Checks the open drawing for damage and repairs it. For ends that almost meet and lines that are a fraction of a degree off, see {{cmd:CLEANUP}}. {{cmd:AUDIT}} looks at every object in the model, on the sheets and inside blocks, and at the layer table, and lists what it finds by kind:
 
 - numbers that are not finite or are absurdly large;
 - objects with no size: a line of no length, a circle of no radius, a polyline with one place, text with no letters or height, a block reference of zero scale;
@@ -1498,7 +1543,7 @@ In CadCraft Studio the files are read from beside the drawing when the program i
 
 Aliases: `GIS`, `SHPIN`. Brings GIS data in. Choose a shapefile (the .shp and its .dbf, and the .prj and .shx if you have them, or a zip holding them) or a GeoJSON file. One dialog asks for: the coordinate system (use the file's numbers, or convert to a system you pick: needed for GeoJSON, which is in longitude and latitude), the scale (drawing units for one unit of the coordinates; it starts from the drawing's units), the layers (one layer for each file layer, or one for each value of a field, with a name prefix), and the attributes (extended data on each object, block attributes, both or none, and which fields).
 
-Points become points, lines become polylines (one for each part), and areas become closed polylines, outer rings and holes, ready for {{cmd:HATCH}}. Elevations are not kept: the drawing is 2D. Extended data is written under the application name CCGIS as `field=value` strings. Block attributes use a block named GIS_ and the layer's name with one invisible attribute for each field; points get the block as their symbol, lines and areas get it at their first point and centre. The whole import is one undo step. CivilCraft reads the same files with the same reader.
+Points become points, lines become polylines (one for each part), and areas become closed polylines, outer rings and holes, ready for {{cmd:HATCH}}. Elevations are not kept: the drawing is 2D. Extended data is written under the application name CCGIS as `field=value` strings. Block attributes use a block named GIS_ and the layer's name with one invisible attribute for each field; points get the block as their symbol, lines and areas get it at their first point and center. The whole import is one undo step. CivilCraft reads the same files with the same reader.
 
 ### PREVIEWFILE
 

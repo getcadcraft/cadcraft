@@ -2,7 +2,7 @@
 title: Restringir um desenho
 summary: "Mantenha linhas na horizontal, extremos juntos e medidas fixas com restrições geométricas e dimensionais, e deixe o desenho acompanhar quando alterar uma medida."
 keywords: restrição, restrições, paramétrico, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, graus de liberdade, totalmente restringido
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## O que vai criar

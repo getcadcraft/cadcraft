@@ -67,11 +67,11 @@ export function mountCadCorner(ctx) {
   }
 
   /** A small in-page dialog; resolves with the chosen button's key ('cancel' on Esc). */
-  function ask({ title, text, buttons }) {
+  function ask({ title, text, body, buttons }) {   // body: an element instead of the text (MW.88)
     return new Promise((done) => {
       const dlg = el('dialog', { className: 'cc-dialog cc-ask', 'aria-labelledby': 'cc-ask-h' },
         el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-ask-h' }, title)),
-        el('p', { className: 'cc-ask-text' }, text),
+        body ? el('div', { className: 'cc-ask-text' }, body) : el('p', { className: 'cc-ask-text' }, text),
         el('div', { className: 'cc-plot-foot' }, ...buttons.map(([key, label, cls]) =>
           el('button', { type: 'button', className: cls + ' btn-sm-cc', dataset: { key } }, label))));
       let result = 'cancel';

@@ -44,7 +44,7 @@ import { gripHooks as geomGripHooks } from './geom.js';   // 0.12 PB.1: a parame
 import { sheetNumberOf } from './sheetnum.js';
 import { openCompare } from './compare-ui.js';
 import { openHistory } from './history-ui.js';           // 0.7 D7.31: the History panel
-import { LocalHistory, CloudHistory } from './drawing-history.js';
+import { LocalHistory, CloudHistory, VersionLabels } from './drawing-history.js';   // ORS5.1: VersionLabels
 import { installShortcuts } from './keys-ui.js';
 import { installAlignPanel } from './align-ui.js';   // 0.6 DF.2: the Align and distribute panel
 import { installCmdLine } from './cmdline.js';   // 0.9 SU.1083: the command line docks or floats, one line + the F2 history
@@ -143,14 +143,21 @@ import { installEtransmitUi } from './etransmit-ui.js';   // ORS2.1
 import './thumbnail-cmd.js';   // ORS.19 step 1: PREVIEWFILE
 import { installThumbnailUi } from './thumbnail-ui.js';   // ORS.19 step 1
 import { installDrawingLock } from './drawing-lock-ui.js';   // ORS.27
+import { setFontSources } from './font-picker.js';   // 0.13 FX.831: the one font dropdown (Text style dialog, MTEXT editor)
 import { installSystemFonts } from './pdf-systemfonts.js';   // ORS3.3: the PDF plot embeds fonts installed on this computer (Studio only)
 import './overkill-cmd.js';   // ORS.3: OVERKILL
+import './qr-cmd.js';   // MW.32: QRCODE
+import './geomclean-cmd.js';   // MW.25: CLEANUP
 import './draworder-cmd.js';   // ORS.4: DRAWORDER, TEXTTOFRONT, HATCHTOBACK
 import './objhide-cmd.js';   // ORS.5: ISOLATEOBJECTS, HIDEOBJECTS, UNISOLATEOBJECTS
 import './lockedlayers-cmd.js';   // ORS.28: LAYLOCKFADE
 import './layerstates-cmd.js';   // ORS3.8: LAYERSTATE, -LAYERSTATE
-import { installLayerStates } from './layerstates-ui.js';   // ORS3.8: the Layer states dialog
+import { installLayerStates } from './layerstates-ui.js';
+import { installGeomCleanUi } from './geomclean-ui.js';   // MW.25: the CLEANUP window
+import { installLayerWalkUi } from './laywalk-ui.js';   // MW.24: the LAYWALK window   // ORS3.8: the Layer states dialog
 import './cleanup-tools-cmd.js';   // ORS.12: BURST, TXT2MTXT, NCOPY, FLATTEN, BREAKLINE
+import { installInsideUi } from './inside-rest-ui.js';   // MW.90: the rest while working inside (Settings, banners)
+import './inside-rest-cmd.js';   // MW.90: EDITFADE
 import { installCleanupUi } from './cleanup-ui.js';   // ORS.5 / ORS.28: the Settings fields and the status bar's "hidden" button
 import './draft-small-cmd.js';   // ORS.9: DIVIDE, MEASURE, BOUNDARY, BLEND, CHSPACE, PASTEBLOCK, BLOCKREPLACE, MINSERT
 import './edit-depth-cmd.js';   // ORS.30: EXTRIM, OFFSETGAPTYPE, MEASUREGEOM Quick
@@ -172,7 +179,7 @@ import './credits-cmd.js';   // CREDITS: the Library credits as a table in the d
 import './tags-cmd.js';   // TAGS: block attributes as tags that feed schedules (0.8 SU.915)
 import './bomzones-cmd.js';   // BOMZONE BOMTABLE BOMEDIT BOMUPDATE BOMEXPORT: live bills of materials by zone (0.9.1)
 import { tablesDoubleClick, tablesLooksLikeCells, tablesSetPaste } from './tables-cmd.js';   // ORS.1: TABLE TABLEDIT TABLESTYLE TABLEEXPORT DATALINK DATALINKUPDATE TABLEPASTE
-import { installSystemCopy } from './clipexport-ui.js';   // ORS2.5: Copy also puts an SVG and a PNG on the system clipboard
+import { installSystemCopy, isOwnPicture } from './clipexport-ui.js';   // ORS2.5: Copy also puts an SVG and a PNG on the system clipboard
 import { installTablesUi } from './tables-ui.js';   // ORS.1: the cell editor over the drawing
 import './dataextract-cmd.js';   // ORS.11: DATAEXTRACTION COUNTTABLE
 import './fields-cmd.js';   // ORS.22: FIELD UPDATEFIELD DWGPROPS
@@ -220,6 +227,8 @@ import { mountTextEdit } from './text-edit.js';
 import { mountBlocks } from './blocks-ui.js';
 import { mountOpen } from './open-ui.js';
 import { mountCadSettings } from './cadui-settings.js';
+import { mountMarkMenuCad, cleanRings } from './markmenu-cad.js';   // 0.13 MW.22: the marking menu (a ring of commands at the pointer; key Alt+M and MARKMENU)
+import { mountKindLayersUi } from './kind-layers-ui.js';   // MW.71
 import { mountCadCmdline } from './cadui-cmdline.js';
 import { mountCadToolbar } from './cadui-toolbar.js';
 import { mountCadPointer } from './cadui-pointer.js';
@@ -235,6 +244,8 @@ import { mountCadPanes } from './cadui-panes.js';
 import { mountCadMyTools } from './cadui-mytools.js';
 import { mountCadTabs3d } from './cadui-tabs3d.js';
 import { mountCadCorner } from './cadui-corner.js';
+import { setAcisChoice, onAcisChoice } from './acis-plan.js';   // MW.88: how finely curved faces of solids from other programs are drawn
+import { qualityControls, cleanChoice } from './acis/ui.js';
 
 const root = document.querySelector('[data-cadcraft]');
 /** The library needs getcadcraft.com's API: off in the self-hosted browser edition (devshell `#cc-edition` {library: false}). */
@@ -282,6 +293,8 @@ function init(root) {
     keyLayout: saved.keyLayout === 'off' ? 'off' : 'on', keypadPoint: saved.keypadPoint === 'off' ? 'off' : 'on',   // ORS.25: commands read by physical key on a non-Latin layout; the keypad decimal key types a point
     typedCoords: saved.typedCoords === 'absolute' ? 'absolute' : 'relative',   // a typed x,y after the first point: from the last point (as AutoCAD's dynamic input) or from the origin (0.9.1)
     cycleList: saved.cycleList === 'list' ? 'list' : 'off',   // ORS3.5: a click where objects overlap: Tab steps through them (off), or a list opens at the pointer too
+    acisQuality: cleanChoice(saved.acisQuality),   // MW.88: curved faces of solids from other programs: Coarse / Normal / Fine / Custom (acis-plan.js); never written into the DWG
+    markMenu: saved.markMenu === 'on' ? 'on' : 'off', markRings: cleanRings(saved.markRings),   // 0.13 MW.22: the marking menu, off until switched on; the person's slot edits per context
     emptyClick: saved.emptyClick === 'keep' ? 'keep' : 'clear',   // a click on an empty spot: clears the selection, or keeps it (Esc clears; 0.6 DC.67)
   };
   const { persist, setCursor, applyKeyLayout, setRadio } = mountCadSettings({
@@ -292,6 +305,7 @@ function init(root) {
   });
 
   Doc.fileKeys = settings.fileKeys !== 'off';
+  setAcisChoice(settings.acisQuality);
   const doc = new Doc();
   doc.meta.units = newDrawingUnits();   // 0.7 UNITS: the starred length unit ($INSUNITS), else none as before
   const view = new View(ui.base, ui.over, doc);
@@ -305,9 +319,17 @@ function init(root) {
   // Cursor size lives in the shared Settings dialog (app-settings.inc includes this build's settings.inc).
   const settingsDlg = document.querySelector('[data-app-settings]');
   // Paste point and what a click does to the selection: two radio groups in the same panel.
-  const RADIO_SETTINGS = { ccPaste: 'pasteBase', ccPick: 'pick', ccCorner: 'corner', ccLasso: 'lasso', ccTabs: 'tabs', ccSelTotals: 'selTotals', ccTrimDrag: 'trimDrag', ccEmptyClick: 'emptyClick', ccCycleList: 'cycleList', ccTypedCoords: 'typedCoords', ccKeylayout: 'keyLayout', ccKeylayoutKeypad: 'keypadPoint', ccDecimalComma: 'decimalComma', ccOpenView: 'openView', ccPointer: 'pointer', ccAutocomplete: 'autocomplete', ccDetails: 'details', ccFileKeys: 'fileKeys', ccToolbarRows: 'toolbarRows', ccToolbarDock: 'toolbarDock', ccTopArea: 'topArea' };
+  const RADIO_SETTINGS = { ccPaste: 'pasteBase', ccPick: 'pick', ccCorner: 'corner', ccLasso: 'lasso', ccTabs: 'tabs', ccSelTotals: 'selTotals', ccTrimDrag: 'trimDrag', ccEmptyClick: 'emptyClick', ccCycleList: 'cycleList', ccTypedCoords: 'typedCoords', ccKeylayout: 'keyLayout', ccKeylayoutKeypad: 'keypadPoint', ccDecimalComma: 'decimalComma', ccMarkMenu: 'markMenu', ccOpenView: 'openView', ccPointer: 'pointer', ccAutocomplete: 'autocomplete', ccDetails: 'details', ccFileKeys: 'fileKeys', ccToolbarRows: 'toolbarRows', ccToolbarDock: 'toolbarDock', ccTopArea: 'topArea' };
   applyKeyLayout();
+  let acisCtl = null;
+  onAcisChoice((c) => { settings.acisQuality = c; persist(); acisCtl?.set(c); view.invalidate(true); });   // MW.88: also when the 3D tab's Draw solids again or the open options change it
   if (settingsDlg) {
+    acisCtl = qualityControls({ value: settings.acisQuality, idPrefix: 'ccAcisQ', onChange: (c) => setAcisChoice(c) });
+    const acisFs = document.createElement('fieldset');
+    acisFs.className = 'shell-set'; acisFs.dataset.ccAcisQuality = '';
+    acisFs.append(acisCtl.el);
+    settingsDlg.addEventListener('cc-settings-reset', () => setAcisChoice(null));
+    (settingsDlg.querySelector('input[name="ccCursor"]')?.closest('fieldset') || settingsDlg.querySelector('fieldset'))?.after(acisFs);
     settingsDlg.querySelectorAll('input[name="ccCursor"]').forEach((r) => { r.checked = r.value === settings.cursor; });
     for (const [name, key] of Object.entries(RADIO_SETTINGS)) settingsDlg.querySelectorAll('input[name="' + name + '"]').forEach((r) => { r.checked = r.value === settings[key]; });
     settingsDlg.addEventListener('change', (e) => {
@@ -324,7 +346,8 @@ function init(root) {
       if (e.target.name === 'ccTopArea') applyTopArea();
     });
     settingsDlg.addEventListener('cc-settings-reset', () => { setCursor('medium'); setRadio('ccPaste', 'lower-left'); setRadio('ccPick', 'add'); setRadio('ccCorner', 'auto'); setRadio('ccLasso', 'lasso'); setRadio('ccTabs', 'full'); setRadio('ccSelTotals', 'on'); setRadio('ccTrimDrag', 'path'); setRadio('ccEmptyClick', 'clear'); setRadio('ccCycleList', 'off'); setRadio('ccTypedCoords', 'relative'); setRadio('ccPointer', 'auto'); setPointerMode('auto'); setRadio('ccAutocomplete', 'on'); setRadio('ccDetails', 'on'); setRadio('ccFileKeys', 'on'); Doc.fileKeys = true; setRadio('ccToolbarRows', 'auto'); applyToolbarRows(); setRadio('ccToolbarDock', 'top'); applyToolbarDock(); setRadio('ccTopArea', 'standard'); applyTopArea(); applyCorner(); renderTabs(); renderSelTotals(); });
-    settingsDlg.addEventListener('cc-settings-reset', () => { setRadio('ccKeylayout', 'on'); setRadio('ccKeylayoutKeypad', 'on'); setRadio('ccDecimalComma', 'off'); setRadio('ccOpenView', 'restore'); });   // ORS.25, ORS2.7
+    mountKindLayersUi({ settingsDlg, doc, t });   // MW.71: Settings › Drawing › Layer by kind
+    settingsDlg.addEventListener('cc-settings-reset', () => { setRadio('ccKeylayout', 'on'); setRadio('ccKeylayoutKeypad', 'on'); setRadio('ccDecimalComma', 'off'); setRadio('ccOpenView', 'restore'); setRadio('ccMarkMenu', 'off'); });   // ORS.25, ORS2.7, MW.22
   }
 
   // The clipboard: this tab's copy + localStorage, so another tab can paste (storage may be off: memory only).
@@ -516,6 +539,7 @@ function init(root) {
     const segs = kinds.has('int') ? nearby.filter((e) => e.type === 'line' || e.type === 'poly').slice(0, 60).flatMap((e) => prims(e)).filter((q) => q.k === 'L').map((q) => ({ a: { x: q.x1, y: q.y1 }, b: { x: q.x2, y: q.y2 } })) : [];
     return wallAxisSnaps(ws, p, r, kinds, base, (k) => t('plan2d.snap.axis.' + k), segs); };
   const engine = new Engine(doc, host);
+  installInsideUi({ stage: ui.stage, view, host, settings, saved, persist, settingsDlg });   // MW.90
   installCleanupUi({ root, doc, view, host, engine, settings, saved, persist, settingsDlg });   // ORS.5 / ORS.28 / ORS.12
   mountUndoHook({ doc, engine, host });   // 0.8 EG.77: tells the window (Studio's project-level undo) each finished step
   shxUseDoc(doc);
@@ -859,11 +883,27 @@ function init(root) {
   }
   host.touchCrosshair = installTouchCrosshair({ root, over: ui.over, view, el, t, status, toggles: root.querySelector('.cc-toggles'), settingsDlg, onTouch: useTouch, onNavigate: () => rememberView('pan') });   // ORS.20: the offset crosshair for fingers (touch-crosshair-ui.js)
   const padDetector = new PadDetector();
+  // m-1737: a mouse whose wheel scrolls smoothly (many small steps, as a trackpad sends) cannot be told from a trackpad, so its wheel
+  // pans. Say once where to change that: a run of straight up-and-down scrolling with no sideways part and no pinch seen in this session.
+  const padHint = { n: 0, last: 0, off: false };
+  try { padHint.off = !!localStorage.getItem('cadcraft.padhint'); } catch { /* storage off: once per session */ }
+  const padHintStep = (e) => {
+    if (padHint.off) return;
+    if (e.ctrlKey || e.deltaX) { padHint.off = true; return; }   // a pinch or a sideways swipe: a trackpad, its owner knows
+    const now = e.timeStamp || 0;
+    padHint.n = now - padHint.last > 1500 ? 1 : padHint.n + 1; padHint.last = now;
+    if (padHint.n < 12) return;
+    padHint.off = true;
+    try { localStorage.setItem('cadcraft.padhint', '1'); } catch { /* shown once in this session */ }
+    status(t('status.wheel.pans'));
+  };
   ui.over.addEventListener('wheel', (e) => {
     e.preventDefault();
     paneFromEvent(e);   // split screen: the wheel zooms the pane under the pointer
     const p = pos(e);
+    if (e.ctrlKey) padHintStep(e);
     if (padDetector.isSwipe(e)) {   // D7.56: a trackpad's two-finger swipe pans (the content follows the fingers); a pinch and a mouse wheel zoom
+      padHintStep(e);
       rememberView('pan');
       view.panBy(-e.deltaX, -e.deltaY);
       if (CS.lastRaw) moveCursor(view.toWorld(p.x, p.y));
@@ -1109,7 +1149,16 @@ function init(root) {
     }
     if (!item && !ours) return;
     e.preventDefault();
-    if (item) pastePicture(item.getAsFile()); else editKey('PASTECLIP');
+    if (!item) { editKey('PASTECLIP'); return; }
+    // FX.764: the picture Copy itself put on the system clipboard is not pasted back as a picture: CadCraft's own objects are pasted
+    const file = item.getAsFile();
+    (async () => {
+      try {
+        const sz = sniffPicture(new Uint8Array(await file.arrayBuffer()));
+        if (sz && isOwnPicture(CS.clipStore, clipboard.get().clip, sz.w, sz.h)) { editKey('PASTECLIP'); return; }
+      } catch { /* a picture it is */ }
+      pastePicture(file);
+    })();
   }, true);
   const { pastePicture, pastePictureFromApi, editKey } = mountCadKeysPaste({
     CS, doc, view, print, status, closeMenus, host, engine,
@@ -1295,12 +1344,14 @@ function init(root) {
   onDefaults(() => { if (!tabs.pristine()) return; doc.meta.units = newDrawingUnits(); applyNewDrawingPolicy(doc); try { renderInfo(); } catch (e) { /* the status bar is not up yet */ } });
 
   view.onLeaveRequest = () => leaveViewport();
-  view.onEnteredLost = () => { view.entered = null; root.classList.remove('is-in-viewport'); renderTabs(); applyCorner(); };
+  view.onEnteredLost = () => { view.entered = null; root.classList.remove('is-in-viewport'); host.insideBanner?.(false); renderTabs(); applyCorner(); };
   host.myTools = installMyTools({ root, engine, el, t, ask, print, status, lookup: (c) => !!lookup(c), toggle, getvar: getvarForMacro,
     download: (name, text, mime) => fileHost.download(text, name, mime), focusCommandLine, takenElsewhere: () => new Map(host.shortcuts ? host.shortcuts.keys() : []) });
   // keyboard shortcuts for any command (0.5 WL.18; keys-ui.js): SHORTCUTS / View › More; never a My tools key
   host.shortcuts = installShortcuts({ root, engine, el, t, print, status, lookup: (c) => !!lookup(c), focusCommandLine,
     takenByTools: () => new Map([...keyMap(host.myTools.data())].map(([k, v]) => [k, v.tool.label])) });
+  // the marking menu (0.13 MW.22; markmenu-cad.js): off until Settings turns it on; opens by Alt+M and MARKMENU, never by the right button
+  mountMarkMenuCad({ root, ui, engine, host, settings, persist, status, submit, focusCommandLine, settingsDlg });
   // the Align and distribute panel (0.6 DF.2; ALIGNPANEL, Modify › More)
   installAlignPanel({ root, stage: ui.stage, engine, host, el, t, print, focusCommandLine });
   // the Laser panel (0.7 SU.772; LASER, View › More): laser-cad.js + lib/laser's copy in laser/, loaded on first use
@@ -1346,6 +1397,8 @@ function init(root) {
   host.pickOfficeFile = async () => { try { const [f] = await fileHost.openFile({ types: [{ description: t('office.file.type'), extensions: ['.json'] }] }); return f || null; } catch { return null; } };   // 0.11 BK.181: OFFICESTANDARD Import
   installLayerManager({ root, doc, host, el, t, print, focusCommandLine, swatch, toHex6, nearestBasic, colorLabel });   // 0.9.1: LAYER's dialog (one place for all layer work)
   installLayerStates({ root, doc, host, el, t, print, focusCommandLine });   // ORS3.8: LAYERSTATE's dialog
+  installGeomCleanUi({ root, doc, host, view, engine, el, t, print, focusCommandLine });   // MW.25: CLEANUP's window (not modal)
+  installLayerWalkUi({ root, doc, host, view, engine, el, t, print, focusCommandLine });   // MW.24: LAYWALK's window (not modal)
   installBomDialog({ root, doc, host, el, t, print, focusCommandLine });   // 0.9.1: BOMEDIT's dialog (bomzones-ui.js)
   // the menu styles (0.5 IP.3, input-cadcraft.js + the shell's app-input-ui.js): their messages go to the status bar, and
   // letters stay CadCraft's while a command runs or something is typed at the command line
@@ -1362,6 +1415,7 @@ function init(root) {
   const deskBridge = window.cadcraftDesktop && Number(window.cadcraftDesktop.version) >= 1 ? window.cadcraftDesktop : null;
   const localHist = deskBridge && globalThis.indexedDB ? new LocalHistory() : null;
   const cloudHist = deskBridge?.cloud ? new CloudHistory(deskBridge.cloud) : null;
+  const versionLabels = new VersionLabels();   // ORS5.1
   host.stampAddons = stampAddons;
   host.offerAddons = offerAddons;
   host.setCompareMarks = (marks) => { view.compareMarks = marks; view.invalidate(false); };   // 0.8 SU.1058: vault revision compare (marks from history-ui.js marksOf)
@@ -1370,6 +1424,8 @@ function init(root) {
     let off = null;
     const clearMarks = () => { view.compareMarks = null; view.invalidate(false); off?.(); off = null; };
     const p = openHistory({ root, el, t, doc, print, ask, local: localHist, cloud: cloudHist, cloudRef: () => doc.meta.cloud || null, localKey: historyKey,
+      labels: cloudHist ? versionLabels : null,   // ORS5.1: names for the cloud's versions, kept on this computer
+      nameNow: localHist ? async (label) => { const key = historyKey(); if (!key) return null; const cur = currentBytes(); return localHist.nameCurrent({ key, name: doc.meta.name, bytes: cur.bytes, format: cur.format, label }); } : null,   // ORS5.1
       readBytes: async (bytes, name) => { const d = new Doc(); d.load((await drawingOf(bytes, name)).drawing); return d; },
       currentDrawing: async () => { const c = currentBytes(); const d = new Doc(); d.load((await drawingOf(c.bytes, 'current.' + (c.format === 'dwg' ? 'dwg' : 'dxf'))).drawing); return d; },
       openCopy: async (bytes, name) => { await openLocal(new File([bytes], name)); },
@@ -1455,6 +1511,7 @@ function init(root) {
   // drawing back where it came from on the desktop (in the browser it stays a download).
   const fileHost = getHost({ app: 'cadcraft' });
   installSystemFonts({ desktop: fileHost.desktop });   // ORS3.3: Studio gives the PDF plot its installed fonts; a browser has no such bridge, nothing changes
+  setFontSources({ desktop: fileHost.desktop, shxNames: () => SHX_LIB.list().map((i) => i.name) });   // FX.831: the dropdown's SHX group and, in Studio, the computer's fonts
   host.drawingLock = installDrawingLock({ host, fileHost, doc, t, print, ask, version: new URL(import.meta.url).pathname.split('/').slice(-2, -1)[0] || null });   // ORS.27: who has a drawing open (drawing-lock-ui.js; Studio only)
   host.etransmit = installEtransmitUi({ root, el, t, doc, print, fileHost, exportSet: () => exportSet, hostFile: () => saveTargets.get(doc.meta.hostFile) || null, focusCommandLine });   // ORS2.1: pack the drawing with what it uses (etransmit-ui.js)
   host.thumbnail = installThumbnailUi({ root, el, t, doc, canvases: [ui.base], openFile: (f) => openLocal(f), focusCommandLine });   // ORS.19 step 1: the preview picture Save embeds, PREVIEWFILE (thumbnail-ui.js)

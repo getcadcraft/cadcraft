@@ -2,7 +2,7 @@
 title: 3D моделийг USD-ээр экспортлох
 summary: 3D табын солидуудыг рендер програмууд болон бусад 3D програмд зориулж USD-ээр бичнэ.
 keywords: usd, usda, usdc, usdz, openusd, экспорт, 3d, солид, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D табын солидуудыг USD хэлбэрээр бичиж болно.

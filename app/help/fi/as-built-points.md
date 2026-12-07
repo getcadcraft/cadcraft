@@ -2,7 +2,7 @@
 title: Tarkista toteutuneet pisteet
 summary: Lue pisteet, jotka mittausryhmä mittasi, ja vertaa niitä piirustuksen pisteisiin ja lohkoihin: toleranssin sisällä tai ulkopuolella, mittaamatta tai ylimääräisinä. Merkitse ne piirustukseen ja kirjoita CSV-raportti.
 keywords: toteutunut, as built, as-built, asbuilt, mittaus, kokonaisasema, kohdistus, pistetiedosto, csv, txt, pnezd, penzd, xyz, toleranssi, poikkeama, tarkistus, vertaa, exportpoints, asettelupisteet
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) on toinen puoli komennosta {{cmd:EXPORTPOINTS}}. Vie piirustuksen pisteet kentälle, ryhmä asettaa ne maastoon ja mittaa, mitä rakennettiin, ja ASBUILT vertaa heidän tiedostoaan piirustukseen.

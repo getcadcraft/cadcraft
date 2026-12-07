@@ -2,7 +2,7 @@
 title: قيّد الرسم
 summary: أبقِ الخطوط أفقية والنهايات متلاقية والأحجام ثابتة بالقيود الهندسية والبُعدية، ودع الرسم يتبع التغيير عند تعديل أي حجم.
 keywords: قيد, قيود, بارامتري, درجات الحرية, مقيّد بالكامل, constraint, constraints, parametric, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## ما ستنشئه

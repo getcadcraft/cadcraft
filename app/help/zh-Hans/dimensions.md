@@ -2,7 +2,7 @@
 title: 为平面图标注尺寸
 summary: 添加线性、对齐、角度、半径和直径标注，使用“连续”和“基线”串联标注，并修改标注文字。
 keywords: 标注, dim, dimlinear, dli, dimaligned, dimangular, dimradius, dimdiameter, dimcontinue, dimbaseline, 链式, 串, 注释, 标注工具, 位置, 查找, 工具栏, 测量, mm, cm, m, km, 单位, 文字夹点, 移动标注文字, dimtedit, 角度文字, 弧内文字
-from: eb011e2a
+from: 7468323b
 ---
 
 ## 你将制作什么

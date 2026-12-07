@@ -2,7 +2,7 @@
 title: Sostituzioni di classe nel viewport
 summary: In una tavola, nascondere una classe o assegnarle un altro colore, spessore di linea o riempimento in un solo viewport; il modello e gli altri viewport restano invariati.
 keywords: viewport, sostituzione di classe, sostituzione viewport, nascondi classe nel viewport, tavola, layout, VPLAYER, stampa, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Una tavola spesso mostra più volte lo stesso modello: una pianta con gli arredi e una senza, oppure una pianta dell'illuminazione in cui solo le luci sono colorate. Una sostituzione di classe nel viewport cambia il modo in cui una [classe](topic:classes) appare **solo in quel viewport**.

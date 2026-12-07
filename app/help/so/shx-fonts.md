@@ -2,7 +2,7 @@
 title: Qor qoraal fonts SHX kaaga
 summary: Siiso CadCraft galka fonts SHX ah (ama dooro faylalka) iyo style-yada qoraalka ee magacaabaya; qoraalkaas shaashadda, daabacaadda iyo PDF-ka ayaa lagu rasmeeyaa iyaga, iyadoo la adeegsanayo dhererka style-ka, cabbirka ballaca iyo jiifka.
 keywords: shx, fonts, font, shape font, big font, bigfont, unifont, dhaqameed, faarsi, carabi, text style, font maqan, font beddelay, SHXFONTS, galka, rog, dalbashada muuqaalka, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Naqshado ka yimid barnaamijyo kale badanaa waxay magacaabaan **fonts SHX** style-yada qoraalkooda, DWG-na ma qaado. Fontka la'aantiis CadCraft wuxuu qoraalkaas ku rasmeeyaa xarfihiisa, taasoo wanaagsan qoraalka Laatiinka caadiga ah, laakiin uma wanaagsana fonts-ka hore oo koodhadka xarfaha fudud u rogaya xaashi kale, sida qoraalka faarsiga dhaqameed.

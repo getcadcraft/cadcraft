@@ -2,7 +2,7 @@
 title: Useu paràmetres i equacions
 summary: Doneu noms a les mides, controleu-les amb expressions com `width / 2`, i escriviu un número en una mida controlada per canviar el que la controla.
 keywords: paràmetres, par, gestor de paràmetres, equacions, expressions, variables, bidireccional, intenció de disseny, paràmetre d'usuari, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Una taula per a cada mida

@@ -41,7 +41,7 @@
   "cmd.window.help": "Fenster und Türen platzieren: die untere linke Ecke wählen; Optionen legen Größe, Aufteilung, Profilsystem, Farbe und Glas fest.",
   "cmd.winlist.help": "Die Werkstattliste: Profilteile und Stangen zum Sägen, Glas, Beschläge und Dichtungen, Probleme.",
   "cmd.winbars.help": "Die zu sägenden Stangen: welche Teile und Winkel auf welcher Stange und was von jeder übrig bleibt.",
-  "ask.win.at": "Untere linke Ecke von {kind} ({size}, Aufteilung {layout}, {system}, {colour}) [Größe (Z)/Layout (L)/System (Y)/Farbe (C)/Art (K)/Glas (G)] (Enter zum Beenden):",
+  "ask.win.at": "Untere linke Ecke des {kind} angeben ({size}, Layout {layout}, {system}, {colour}) [Größe (S)/Layout/System (Y)/Farbe (C)/Art (K)/Glas (G)] (Enter zum Beenden):",
   "ask.win.size": "Außenmaß des Rahmens, Breite x Höhe in {unit}:",
   "ask.win.layout": "Layout: Spalten durch | verbunden, Zellen von oben durch / verbunden, jede F L R TL TR oder T, ~Höhe, @Breite (TL|TR, F~600/TL@900|TR):",
   "ask.win.system": "Profilsystem — {list}:",

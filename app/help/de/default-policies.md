@@ -2,7 +2,7 @@
 title: "Standardrichtlinien: festlegen, womit eine neue Zeichnung beginnt"
 summary: Legen Sie einmal fest, mit welchen Einheiten, welchem Längenformat, welcher Genauigkeit, welcher Texthöhe und welchem Blattpapier eine neue Zeichnung beginnt, für metrische und für imperiale Arbeit, und teilen Sie die Richtlinien im Büro als kleine Datei.
 keywords: Standard, Standards, Standardrichtlinien, Richtlinie, Büro-Standard, Büro-Vorgabe, Vorlage, neue Zeichnung, insunits, Längenformat, Architektur, Genauigkeit, luprec, Texthöhe, Blattpapier, A1, teilen, exportieren, importieren, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Was Sie tun

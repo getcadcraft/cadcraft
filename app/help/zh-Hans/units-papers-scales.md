@@ -2,7 +2,7 @@
 title: 单位、纸张尺寸和比例
 summary: CadCraft 中图形单位的含义，图纸和打印的纸张尺寸，所有标准比例，以及文字和标注尺寸与打印比例的关系。
 keywords: 单位, 毫米, 英寸, 英尺, 英尺和英寸, 建筑, 工程, 分数, 分数, lunits, 长度格式, 精度, 米, 纸张尺寸, a3, a1, arch d, ansi, tabloid, letter, 比例, 1:100, 1/4 英寸, 建筑比例, 工程比例, insunits
-from: 3e3ec8e3
+from: 89adeaee
 ---
 
 ## 图形单位

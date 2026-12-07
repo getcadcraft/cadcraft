@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Cables",
   "fiber.inv.csv.homes": "Habitatges",
   "fiber.inv.done.example": "S'ha carregat la xarxa d'exemple.",
+  "fiber.inv.example.name": "Poble d'exemple",
+  "fiber.inv.example.co": "Central",
+  "fiber.inv.example.hub": "Nus nord",
+  "fiber.inv.example.cabinet": "Armari {n}",
+  "fiber.inv.example.closure": "Tancament {n}",
+  "fiber.inv.example.backbone": "Troncal",
+  "fiber.inv.example.feeder": "Alimentador {n}",
+  "fiber.inv.example.distribution": "Distribució {n}",
+  "fiber.inv.example.house": "Casa {n}",
   "fiber.inv.done.geojson.save": "S'ha desat la xarxa com a GeoJSON.",
   "fiber.inv.done.geojson.open": "S'han llegit {nodes} nodes i {cables} cables del GeoJSON.",
   "fiber.inv.done.background": "Es mostra aquest GeoJSON darrere la xarxa.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON classe N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON classe N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON classe E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON classe E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON classe E2",
+  "fiber.say.panel.example_network": "Xarxa d'exemple",
+  "fiber.say.panel.drop_7_fiber_1": "Escomesa 7, fibra 1",
+  "fiber.say.panel.pon_branch": "Branca PON"
 }

@@ -2,7 +2,7 @@
 title: Сызбаны шектеу
 summary: Сызықтарды көлденең, ұштарын бірге және өлшемдерін бекітілген күйде ұстау үшін геометриялық және өлшемдік шектеулерді қолданыңыз; өлшемді өзгерткенде сызба соған ілеседі.
 keywords: шектеу, шектеулер, параметрлік, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, еркіндік дәрежелері, толық шектелген
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Не жасайсыз

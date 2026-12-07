@@ -2,7 +2,7 @@
 title: Podklady PDF a import PDF
 summary: Umiestnite stranu PDF pod výkres, aby ste ju mohli obkresliť a vykresliť, alebo premeňte čiary a text strany na objekty výkresu.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, podklad, obkresliť, importovať pdf, sken, pôdorys, vyblednutie, orezanie, hladiny, uchopenie, otvoriť pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Dva spôsoby, ako vložiť stranu PDF

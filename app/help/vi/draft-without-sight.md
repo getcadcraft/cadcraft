@@ -2,7 +2,7 @@
 title: Vẽ không cần nhìn
 summary: Bật Truy cập để CadCraft đọc to mọi lệnh và kết quả qua trình đọc màn hình, mô tả bản vẽ và những gì nằm gần con trỏ, cho phép di chuyển con trỏ bằng bàn phím, phát âm thanh cho mỗi điểm bắt và grip, và nhận lệnh bằng giọng nói ở nơi trình duyệt của bạn làm được điều đó trên máy tính.
 keywords: trợ năng, trình đọc màn hình, người mù, thị lực kém, NVDA, VoiceOver, JAWS, Orca, con trỏ bàn phím, lệnh bằng giọng nói, giọng nói, âm thanh, âm thanh điểm bắt, mô tả bản vẽ, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Truy cập** cho phép bạn vẽ mà không cần nhìn màn hình. Nó tắt cho đến khi bạn bật lên, để không ai vô tình có được nó.

@@ -2,7 +2,7 @@
 title: Paiguta terasprofiilid ja standardosad
 summary: Joonista terasprofiilid, kõrgusmärgid ja 3D-elemendid avaldatud profiilitabelitest, paiguta polte, mutreid, seibe, tihvte, laagreid, võtmeid ja hammasrattaid nende standardite järgi ning loetle need detailide loendis.
 keywords: teras, profiil, lõige, kuju, W-profiil, laiajalg, I-tala, kanal, nurk, hss, toru, pipe, ipe, hea, heb, upn, tala, post, element, kõrgusmärk, aisc, en 10365, polt, kruvi, mutter, seib, tihvt, varras, laager, võti, võtmesoon, hammasratas, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, standardosad, detailide loend, materjaliloend, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Teegi vahekaardil {{ui:Standard}} on kahte liiki asju, mis on tehtud siin avaldatud tabelitest (midagi ei laadita alla):

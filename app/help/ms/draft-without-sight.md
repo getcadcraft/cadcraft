@@ -2,7 +2,7 @@
 title: Lukis tanpa penglihatan
 summary: Hidupkan Akses dan CadCraft menyebut setiap arahan dan hasil melalui pembaca skrin anda, menerangkan lukisan dan apa yang berdekatan dengan kursor, membolehkan anda menggerakkan kursor dengan papan kekunci, memainkan bunyi untuk setiap snap dan grip, dan menerima arahan melalui suara di mana pelayar anda boleh berbuat demikian pada komputer anda.
 keywords: kebolehcapaian, pembaca skrin, buta, penglihatan rendah, NVDA, VoiceOver, JAWS, Orca, kursor papan kekunci, arahan suara, pertuturan, bunyi, bunyi snap, huraikan lukisan, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Akses** membolehkan anda melukis tanpa melihat skrin. Ia dimatikan sehingga anda menghidupkannya, supaya tiada sesiapa mendapatnya secara tidak sengaja.

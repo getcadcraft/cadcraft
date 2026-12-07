@@ -2,7 +2,7 @@
 title: PDF-onderlae en PDF-invoer
 summary: Plaas 'n PDF-bladsy onder jou tekening om oor te trek en te plot, of verander die bladsy se lyne en teks in tekeningvoorwerpe.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, onderlaag, oortrek, invoer pdf, skandering, vloerplan, verbleek, knip, lae, vasvang, maak pdf oop
-from: aa301d0f
+from: d7648609
 ---
 
 ## Twee maniere om 'n PDF-bladsy in te bring

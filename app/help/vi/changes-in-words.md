@@ -2,7 +2,7 @@
 title: Mô tả bằng lời những thay đổi giữa hai phiên bản
 summary: So sánh hai phiên bản của bản vẽ trong Lịch sử và nhận một danh sách đơn giản: nằm ở đâu trên tờ, lớn cỡ nào, đã thêm, bỏ hoặc thay đổi gì, và những chữ nào đã đổi.
 keywords: thay đổi, so sánh, bản sửa đổi, lịch sử, đã thay đổi gì, liệt kê bằng lời, phiên bản, khác biệt, văn bản đã đổi
-from: 96171a90
+from: be928819
 ---
 
 Mở {{ui:Lịch sử}}, chọn một phiên bản và chọn {{ui:So sánh}}. Bên cạnh các dấu trên bản vẽ có một nút, {{ui:Liệt kê bằng lời}}.

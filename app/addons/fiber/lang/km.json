@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "ខ្សែកាប",
   "fiber.inv.csv.homes": "លំនៅដ្ឋាន",
   "fiber.inv.done.example": "បានផ្ទុកបណ្ដាញឧទាហរណ៍។",
+  "fiber.inv.example.name": "ទីក្រុងឧទាហរណ៍",
+  "fiber.inv.example.co": "ការិយាល័យកណ្ដាល",
+  "fiber.inv.example.hub": "ហាប់ខាងជើង",
+  "fiber.inv.example.cabinet": "ទូ {n}",
+  "fiber.inv.example.closure": "ប្រអប់បិទជិត {n}",
+  "fiber.inv.example.backbone": "ខ្សែឆ្អឹងខ្នង",
+  "fiber.inv.example.feeder": "ខ្សែផ្គត់ផ្គង់ {n}",
+  "fiber.inv.example.distribution": "ការចែកចាយ {n}",
+  "fiber.inv.example.house": "ផ្ទះ {n}",
   "fiber.inv.done.geojson.save": "បានរក្សាទុកបណ្ដាញជា GeoJSON។",
   "fiber.inv.done.geojson.open": "បានអាន ចំណុចភ្ជាប់ {nodes} និងខ្សែកាប {cables} ពី GeoJSON។",
   "fiber.inv.done.background": "កំពុងបង្ហាញ GeoJSON នោះនៅខាងក្រោយបណ្ដាញ។",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON ថ្នាក់ N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON ថ្នាក់ N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON ថ្នាក់ E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON ថ្នាក់ E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON ថ្នាក់ E2",
+  "fiber.say.panel.example_network": "បណ្ដាញឧទាហរណ៍",
+  "fiber.say.panel.drop_7_fiber_1": "ខ្សែចុះ 7, សរសៃ 1",
+  "fiber.say.panel.pon_branch": "សាខា PON"
 }

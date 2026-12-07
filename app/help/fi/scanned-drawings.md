@@ -2,7 +2,7 @@
 title: Skannatut piirustukset ja jäljitys
 summary: Tuo skannattu arkki, skaalaa ja suorista se, siivoa, poista siitä osia, tartu sen viivoihin ja jäljitä se viivoiksi ja kaariksi.
 keywords: skannaus, skannattu piirustus, rasteri, tiff, jpeg, png, mittakaava, kohdistus, suoristus, pilkkujen poisto, kynnysarvo, mustavalkoinen, rajaus, poisto, jäljitys, vektorointi, tartunta, kaaret, viivoitus, paperipiirustukset, vanhat piirustukset, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Paperiarkista piirustuskohteiksi

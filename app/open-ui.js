@@ -93,6 +93,20 @@ export function mountOpen(ctx) {
 
   /** `recovered` (dwg-autosave.js): the copy's name, source file and save format; the drawing opens unsaved, and a failure throws. */
   function openLocal(file, recovered = null, hf = null) { return oneAtATime(() => openLocalNow(file, recovered, hf)); }
+  /** MW.88: the open options for a DWG / DXF that holds solids from other programs: how finely their curved faces are drawn, with the triangles that comes to. The choice is the Settings one. */
+  async function chooseSolidFineness(drawing) {
+    const solids = (drawing.solids || []).filter((x) => x.acis && !x.planOnly);
+    if (!solids.length) return;
+    const [ui, cc, plan] = await Promise.all([import('./acis/ui.js'), import('./acis/index.js'), import('./acis-plan.js')]);
+    const estimateAll = async (c) => { await new Promise((r) => setTimeout(r, 0)); const q = ui.qualityOf(c); let n = 0; for (const x of solids) n += cc.estimateAcis(x.acis, q); return n; };
+    const ctl = ui.qualityControls({ value: plan.acisChoice(), idPrefix: 'ccOpenQ', estimate: estimateAll });
+    busy(null);
+    const body = el('div', { dataset: { acisOpenQuality: '' } }, el('p', {}, t('ccacis.q.import.text', { n: solids.length })), ctl.el);
+    await ask({ title: t('ccacis.q.import.h'), body, buttons: [['go', t('ccacis.q.open.go'), 'btn-plot']] });
+    plan.setAcisChoice(ctl.get());
+    busy('Opening…');
+  }
+
   async function openLocalNow(file, recovered, hf = null) {   // hf: the HostFile the shell handed over (Recent files), when there is one
     const ext = (file.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
     if (isCloudFile(file.name)) {   // a point cloud goes under the drawing, at its own coordinates (SG.1); a scanner's own file gets its card (0.6 PF)
@@ -112,6 +126,7 @@ export function mountOpen(ctx) {
     try {
       const t0 = performance.now();
       const { drawing, format, bytes } = await readDrawing(file, ext);
+      await chooseSolidFineness(drawing);   // MW.88: a file with solids from other programs asks how finely their curved faces are drawn
       if (!tabs.pristine()) await tabs.add({ name: file.name.replace(/\.[^.]+$/, '') });   // its own tab, as AutoCAD (doctabs.js)
       // 0.11 PERF.9 / PERF.30 (perf-finish-11): the drawing goes in, and its picture is built, in slices: the page keeps painting and
       // taking input while a big drawing opens (it was one task of 2.7 to 5.6 s after the read)

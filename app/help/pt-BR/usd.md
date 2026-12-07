@@ -2,7 +2,7 @@
 title: Exportar o modelo 3D como USD
 summary: Escreva os sólidos da guia 3D como USD para programas de renderização e outros softwares 3D.
 keywords: usd, usda, usdc, usdz, openusd, exportar, 3d, sólidos, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Os sólidos da guia 3D podem ser escritos como USD.

@@ -2,7 +2,7 @@
 title: Setja inn stálsnið og staðlaða hluti
 summary: Teiknaðu stálsnið, útlit og 3D-bita úr birtum sniðatöflum, settu bolta, rær, skífur, pinna, legur, lykla og tannhjól inn eftir stöðlum þeirra, og settu þá á hlutalista.
 keywords: stál, snið, prófíll, lögun, W-lögun, breiðflansa, I-bitar, rás, horn, HSS, rör, pípa, IPE, HEA, HEB, UPN, bitar, súlur, bitahluti, útlit, aisc, en 10365, bolti, skrúfa, rær, skífa, pinni, lega, lykill, lykilrauf, tannhjól, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, staðlaðir hlutar, hlutalisti, efnisyfirlit, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Flipinn {{ui:Staðlaður (S)}} í {{ui:Safn}} hefur tvenns konar hluti, búna til hér úr birtum töflum (ekkert er sótt):

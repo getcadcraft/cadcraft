@@ -34,7 +34,7 @@ const WALL = (id, group, icon, cmd, ccic) => C(id, group, icon, T('Walls', cmd),
 
 // ORS (builder draft): the registry ids these rows add, by menu group; both ribbon styles spread them into their More lists
 const ORS_DRAFT = {
-  draw: ['draw.divide', 'draw.measure-along', 'draw.boundary', 'draw.blend', 'draw.region'],   // ORS.9, ORS.13
+  draw: ['draw.divide', 'draw.measure-along', 'draw.boundary', 'draw.blend', 'draw.region', 'draw.qr'],   // ORS.9, ORS.13, MW.32
   modify: ['modify.chspace', 'modify.extrim', 'modify.offsetgaptype', 'modify.group', 'modify.ungroup', 'modify.groupedit', 'modify.pickstyle'],   // ORS.9, ORS.30, ORS.8
   blocks: ['blocks.pasteblock', 'blocks.blockreplace', 'blocks.minsert'],   // ORS.9
   tools: ['tools.isodraft', 'tools.isoplane', 'tools.massprop'],   // ORS.10, ORS.13
@@ -51,14 +51,14 @@ ORS_ARRAYS.draw.push('draw.conic'); ORS_ARRAYS.modify.push('modify.tween');   //
 const ORS_DIMS = { dims: ['annotate.dimordinate', 'annotate.dimarc', 'annotate.dimjogged', 'annotate.dimjogline', 'annotate.qdim', 'annotate.dimbreak', 'annotate.dimspace', 'annotate.diminspect', 'annotate.dimoverride', 'annotate.dimreassociate', 'annotate.dimdisassociate', 'annotate.centermark', 'annotate.centerline'], notes: ['annotate.mleaderedit', 'annotate.mleaderalign', 'annotate.mleadercollect', 'annotate.objectscale', 'annotate.annoallvisible'] };
 // ORS (lead, 2026-11-12): the rest of the Owner Research Suggested commands (builders cleanup, tables, textio, touch), so both ribbon
 // styles reach them through the same More lists (bin/test-app-input.mjs: every command reachable from the style's menus)
-ORS_DRAFT.modify.push('modify.overkill', 'modify.draworder', 'modify.texttofront', 'modify.hatchtoback', 'modify.flatten');
+ORS_DRAFT.modify.push('modify.overkill', 'modify.geomclean', 'modify.draworder', 'modify.texttofront', 'modify.hatchtoback', 'modify.flatten');
 ORS_DIMS.dims.push('annotate.txt2mtxt', 'annotate.breakline', 'annotate.legacytext', 'annotate.table', 'annotate.tabledit', 'annotate.tablestyle', 'annotate.tableexport',
   'annotate.tablepaste', 'annotate.datalink', 'annotate.datalinkupdate', 'annotate.field', 'annotate.updatefield', 'annotate.dwgprops');
 ORS_DRAFT.blocks.push('blocks.burst', 'blocks.ncopy', 'blocks.dataextraction', 'blocks.counttable');
 ORS_DRAFT.tools.push('tools.xdlist', 'tools.xdata', 'tools.regapp');   // ORS2.11
 // cmp-integration: the eighteen select words (one "Select" panel menu), and the comparison build's other new commands
 const SEL_WORDS = ['edit.selline', 'edit.selcrv', 'edit.selarc', 'edit.selcircle', 'edit.selpoly', 'edit.selhatch', 'edit.selblock', 'edit.selpoint', 'edit.seldim', 'edit.seltext', 'edit.selcolor', 'edit.sellayer', 'edit.seldup', 'edit.selall', 'edit.selnone', 'edit.selinvert', 'edit.sellast', 'edit.selprev'];
-ORS_DRAFT.tools.push('view.isolateobjects', 'view.hideobjects', 'view.unisolateobjects', 'view.laylockfade', 'view.touch-crosshair', 'file.whohas', 'file.audit', 'file.recover');
+ORS_DRAFT.tools.push('view.isolateobjects', 'view.hideobjects', 'view.unisolateobjects', 'view.laylockfade', 'view.editfade', 'view.touch-crosshair', 'file.whohas', 'file.audit', 'file.recover');
 
 
 export const COMMANDS = [
@@ -171,6 +171,8 @@ export const COMMANDS = [
   C('modify.break', 'modify', 'bi-scissors', T('Modify', 'BREAK'), tab),
   C('modify.lengthen', 'modify', 'bi-arrows', T('Modify', 'LENGTHEN'), tab),
   C('modify.overkill', 'modify', 'bi-intersect', T('Modify', 'OVERKILL'), tab),   // ORS.3
+  C('draw.qr', 'draw', 'bi-qr-code', T('Draw', 'QRCODE'), tab),   // MW.32
+  C('modify.geomclean', 'modify', 'bi-bullseye', T('Modify', 'CLEANUP'), tab),   // MW.25
   C('modify.draworder', 'modify', 'bi-layers-half', T('Modify', 'DRAWORDER'), tab),   // ORS.4
   C('modify.texttofront', 'modify', 'bi-front', T('Modify', 'TEXTTOFRONT'), tab),   // ORS.4
   C('modify.hatchtoback', 'modify', 'bi-back', T('Modify', 'HATCHTOBACK'), tab),   // ORS.4
@@ -365,6 +367,7 @@ export const COMMANDS = [
   C('view.fill', 'view', 'bi-paint-bucket', T('View', 'FILL'), tab),   // ORS2.6
   C('view.unisolateobjects', 'view', 'bi-eye-fill', T('View', 'UNISOLATEOBJECTS'), tab),   // ORS.5
   C('view.laylockfade', 'view', 'bi-lock', T('View', 'LAYLOCKFADE'), tab),   // ORS.28
+  C('view.editfade', 'view', 'bi-circle-half', T('View', 'EDITFADE'), tab),   // MW.90
   C('view.touch-crosshair', 'view', 'bi-hand-index', T('View', 'TOUCHCROSSHAIR'), tab),   // ORS.20: the offset crosshair for fingers
   C('view.modelbg', 'view', 'bi-palette2', T('View', 'MODELBG'), tab),   // PLAN2D.7: the model space background color
   C('view.originmark', 'view', 'bi-record-circle', T('View', 'ORIGINMARK'), tab),   // PLAN2D.7: a marker at the drawing's 0,0
@@ -518,7 +521,7 @@ export const STYLES = {
       ]),
       rtab('insert', [['block', ['blocks.bedit', 'blocks.attdef', 'blocks.eattedit', 'blocks.battman', 'blocks.refedit']], ['reference', ['blocks.xattach', 'blocks.xref']], ['library', ['blocks.library', 'blocks.credits']], ['pointcloud', ['view.pcattach', 'view.pointcloud']], ['data', ['blocks.count', 'blocks.credits', 'blocks.tags', 'blocks.diagram', 'blocks.gds', 'blocks.ole', 'blocks.delblocks', 'blocks.exportpoints', ...ORS_DRAFT.blocks, ...ORS_BLOCKS.blocks]], ['bom', ['blocks.bomzone', 'blocks.bomtable', 'blocks.bomedit', 'blocks.bomupdate', 'blocks.bomexport']], ['map', ['view.maplayers']]]),
       TAB_WALLS(),
-      rtab('annotate', [['text', ['draw.text', 'draw.mtext', 'draw.textstyle', 'draw.textpath', 'edit.find']], ['dimensions', ['annotate.dimaligned', 'annotate.dimangular', 'annotate.dimradius', 'annotate.dimdiameter', 'annotate.dimcontinue', 'annotate.dimbaseline', ...ORS_DIMS.dims], MIXED], ['markup', ['annotate.revcloud', 'annotate.redline', ...ORS_DIMS.notes]]]),
+      rtab('annotate', [['text', ['draw.text', 'draw.mtext', 'draw.qr', 'draw.textstyle', 'draw.textpath', 'edit.find']], ['dimensions', ['annotate.dimaligned', 'annotate.dimangular', 'annotate.dimradius', 'annotate.dimdiameter', 'annotate.dimcontinue', 'annotate.dimbaseline', ...ORS_DIMS.dims], MIXED], ['markup', ['annotate.revcloud', 'annotate.redline', ...ORS_DIMS.notes]]]),
       rtab('parametric', [['geometric', [L('param.auto'), L('param.geom'), ...GEOM, 'param.bars-show', 'param.bars-hide']], ['dimensional', ['param.dim', ...DCONS, 'param.dcdisplay'], MIXED], ['manage', ['param.delete', 'param.parameters', 'param.swbout']]]),
       rtab('view', [['navigate', ['view.extents', 'view.window', 'view.previous', 'view.zoomin', 'view.zoomout']], ['viewports', ['view.split-2v', 'view.split-2h', 'view.split-4', 'view.split-1', 'view.linkviews'], MIXED], ['coordinates', ['view.turn-left', 'view.turn-right', 'view.turn-world', 'view.ucs', 'view.ucs-object', 'view.ucs-world']], ['model', ['view.model', 'view.3d', 'view.open3d', 'view.autosheet']], ['aids', AIDS, MIXED], ['show', ['view.fill', 'view.modelbg', 'view.originmark']]]),
       rtab('manage', [['customization', ['tools.appload', 'tools.aliasedit', 'tools.optionkeys', ...ORS_BLOCKS.tools, 'tools.shortcuts']], ['compare', ['tools.compare', 'tools.history', 'tools.documents', 'tools.classes', 'tools.floors']]]),

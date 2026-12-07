@@ -7,7 +7,7 @@
  * follow the pool if you change it — draw again ("Remove the pool drawing" first). Nothing is drawn in 3D here; the IFC file from the panel is
  * the 3D model. Millimetres are converted to the drawing's own units.
  */
-import { LAYERS, sheetEnts } from './lib/drawings.js';
+import { LAYERS, sheetEnts, extent } from './lib/drawings.js';
 import { formatFtIn } from './lib/units.js';
 
 const MM = { millimeters: 1, centimeters: 10, meters: 1000, kilometers: 1e6, inches: 25.4, feet: 304.8, yards: 914.4 };
@@ -36,13 +36,20 @@ export function makeHost(api) {
       { id: 'draw', label: t('pool.cad.draw'), async run(result) {
         const d = doc(); if (!d) throw new Error(t('pool.cad.nodoc'));
         const k = 1 / mmPerUnit(d), cur = (d.current && d.current.dim) || {};
-        const ents = toCad(sheetEnts(result, words(), result.design.units === 'imperial' ? formatFtIn : null), { k, at: result.at || [0, 0], dimStyle: { ...cur, scale: (150 * k) / (cur.txt || 2.5) } });
+        const sheet = sheetEnts(result, words(), result.design.units === 'imperial' ? formatFtIn : null), at = result.at || [0, 0];
+        const ents = toCad(sheet, { k, at, dimStyle: { ...cur, scale: (150 * k) / (cur.txt || 2.5) } });
         let n = 0;
         d.change(t('pool.cad.draw.label'), () => {
           for (const [name, l] of Object.entries(LAYERS)) if (!d.layers.has(name)) d.addLayer({ name, ...l });
           for (const e of ents) { d.add(e); n++; }
         });
         if (typeof api.redraw === 'function') api.redraw();
+        // FX.815: bring the finished sheet into view (the whole of it, tables included), so none of it is off screen
+        try {
+          const b = extent(sheet), v = typeof window !== 'undefined' && window.cadcraft ? window.cadcraft.host || window.cadcraft : null;
+          if (v && typeof v.zoomWindow === 'function') v.zoomWindow({ x: at[0] + b[0] * k, y: at[1] + b[1] * k }, { x: at[0] + b[2] * k, y: at[1] + b[3] * k });
+          else if (v && typeof v.zoomExtents === 'function') v.zoomExtents();
+        } catch { /* the drawing is made; the view is a convenience */ }
         return t('pool.cad.drawn', { n });
       } },
       { id: 'remove', label: t('pool.cad.remove'), async run() {

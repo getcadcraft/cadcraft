@@ -14,7 +14,7 @@ How {{cmd:TRIM}} and {{cmd:EXTEND}} work, and the fast ways to use them: drag th
 
 1. Draw a long horizontal line and two short lines across it.
 2. Type `TR` and press {{key:Enter}}. The history says `Current settings: Quick mode, edges: No extend`.
-3. Rest the pointer on the long line between the two short ones. That piece turns grey and dashed: it is what will go.
+3. Rest the pointer on the long line between the two short ones. That piece turns gray and dashed: it is what will go.
 4. Click. The piece disappears.
 5. Press {{key:Enter}} to end the command.
 
@@ -26,7 +26,7 @@ In Quick mode (the default) every visible object is a cutting edge, so you never
 2. Type `TR` and press {{key:Enter}}.
 3. Press the mouse button above the long line, to the left of the first vertical line, and drag across all ten above the long line.
 
-While you drag, the path shows as a dashed line, and every piece it has crossed turns grey. Let go: all ten top pieces are trimmed in one step. Type `U` and press {{key:Enter}} to put them all back at once.
+While you drag, the path shows as a dashed line, and every piece it has crossed turns gray. Let go: all ten top pieces are trimmed in one step. Type `U` and press {{key:Enter}} to put them all back at once.
 
 :::tip
 You can also click two empty spots: the line between them works like a dragged path. Type `F` (Fence) to click a run of points instead, then press {{key:Enter}}.
@@ -40,7 +40,7 @@ Drag a finger the same way. A tap on a piece trims it.
 
 1. Draw a vertical line, and five short horizontal lines to its left that stop before it.
 2. Type `TR` and press {{key:Enter}}.
-3. Hold {{key:Shift}}. Rest the pointer on a short line: the part it would grow by shows grey and dashed.
+3. Hold {{key:Shift}}. Rest the pointer on a short line: the part it would grow by shows gray and dashed.
 4. Still holding {{key:Shift}}, drag down through the five short lines.
 
 All five now run to the vertical line. {{key:Shift}} works the other way round in {{cmd:EXTEND}} (`EX`): a click extends, a {{key:Shift}}+click trims. Extend lengthens the end nearest where you click or where the path crosses.

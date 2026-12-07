@@ -2,7 +2,7 @@
 title: Desenare fără vedere
 summary: Activați Access și CadCraft spune fiecare comandă și rezultat prin cititorul de ecran, descrie desenul și ce se află lângă cursor, lasă cursorul să fie mutat de la tastatură, redă un sunet pentru fiecare agățare și mâner și primește comenzi vocale acolo unde browserul poate face asta pe calculator.
 keywords: accesibilitate, cititor de ecran, nevăzător, vedere slabă, NVDA, VoiceOver, JAWS, Orca, cursor de la tastatură, comenzi vocale, vorbire, sunete, sunete de agățare, descrie desenul, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Access** permite desenarea fără a vedea ecranul. Este dezactivat până la pornire, ca nimeni să nu-l obțină din greșeală.

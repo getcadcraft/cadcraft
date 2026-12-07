@@ -2,7 +2,7 @@
 title: Recortar e estender
 summary: Recorte liñas ata onde outras as cruzan e alóngueas ata que toquen outras, unha peza de cada vez ou moitas á vez arrastrando un camiño por elas.
 keywords: trimextendmode, arrastre por xanela, recortar, estender, tr, ex, recorte rápido, arrastrar, á man alzada, camiño, valado, cruzamento, shift, bordos de corte, bordos de límite, edgemode, modo, estándar, rápido, borrar, vista previa, muros, limpeza
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Que vai aprender

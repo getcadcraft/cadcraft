@@ -2,7 +2,7 @@
 title: Teksta rakstīšana ar jūsu SHX fontiem
 summary: Dodiet CadCraft SHX fontu mapi (vai izvēlieties failus), un teksta stili, kas tos nosauc, tiek zīmēti ar tiem ekrānā, drukā un PDF, ar stila augstumu, platuma koeficientu un slīpumu.
 keywords: shx, fonti, font, formas fonts, lielais fonts, bigfont, unifont, vecais, persiešu, farsi, arābu, teksta stils, trūkstošs fonts, aizstāts fonts, SHXFONTS, mape, pagriezt, vizuālā kārtība, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Zīmējumi no citām programmām bieži nosauc **SHX fontus** savos teksta stilos, un DWG tos nesatur. Bez fonta CadCraft zīmē šo tekstu savā fontā, kas ir labi parastam latīņu tekstam, bet nav piemērots vecajiem fontiem, kas parastos rakstzīmju kodus attēlo kā citas burtu formas, piemēram, vecajām persiešu anotācijām.

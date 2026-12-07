@@ -2,7 +2,7 @@
 title: မြေပုံလေယာများကို ပုံဆွဲအောက်တွင် ထားရန်
 summary: လမ်းမြေပုံများ၊ လေကြောင်းပုံများ သို့မဟုတ် world file ပါသော ပုံကို model space အောက်တွင် ပြပါ၊ ပုံဆွဲ၏ coordinate system ဖြင့် နေရာချထားသည်။
 keywords: map, map layers, maplayers, ml, geomap, basemap, လေကြောင်းပုံ, aerial, satellite, tiles, xyz, wms, wmts, map service, world file, coordinate system, epsg, state plane, utm, georeference, site plan, တည်နေရာ, geographic location, geodata, သိမ်းထား, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## သင် ဖန်တီးမည့်အရာ

@@ -2,7 +2,7 @@
 title: Dhig qaybaha birta iyo qaybaha caadiga ah
 summary: Sawir qaybaha birta, joogga iyo xubinta 3D ee ka yimid miisaska qaybaha ee la daabacay, dhig boolt, nut, washer, bin, bearing, furayaasha iyo gears iyagoo ku salaysan heerarkooda, oo ku liiska qaybaha ku diiwaan geli.
 keywords: bir, qayb, qaab, shape, w shape, flange, i-beam, channel, angle, hss, tuubo, pipe, ipe, hea, heb, upn, beam, tiir, xubin, muuqaal dhinac, aisc, en 10365, boolt, laydh, nut, washer, bin, dowel, bearing, furaha, keyway, gear, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, qaybaha caadiga ah, liiska qaybaha, bill of materials, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Tab-ka {{ui:Caadi}} ee maktabadda wuxuu leeyahay laba nooc oo shay, oo halkan laga sameeyay miisaska la daabacay (wax lagu soo dejiyo ma jiro):

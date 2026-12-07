@@ -2,7 +2,7 @@
 title: Taškai BIM programoms
 summary: Eksportuokite taškus ir blokų įterpimo taškus su aprašymu į CSV arba TXT failą, kurį importuoja BIM ir geodezijos programos.
 keywords: exportpoints, eksportuoti taškus, taškai, csv, txt, pnezd, penzd, xyz, geodeziniai taškai, koordinatės, bim, nužymėjimas, taškų failas, šiaurinė koordinatė, rytinė koordinatė, aukštis
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Ką sukursite

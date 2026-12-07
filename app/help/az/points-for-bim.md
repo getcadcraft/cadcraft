@@ -2,7 +2,7 @@
 title: BIM proqramları üçün nöqtələr
 summary: Nöqtələri, və təsvirli blokların daxiletmə nöqtələrini, BIM və geodeziya proqramlarının idxal etdiyi CSV və ya TXT fayla ixrac edin.
 keywords: exportpoints, nöqtələri ixrac et, nöqtələr, csv, txt, pnezd, penzd, xyz, geodeziya nöqtələri, koordinatlar, bim, nöqtələrin qoyulması, nöqtə faylı, şimal koordinatı, şərq koordinatı, hündürlük
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Nəyi hazırlayacaqsınız

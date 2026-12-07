@@ -2,7 +2,7 @@
 title: Sarili mong button (My tools)
 summary: Magdagdag ng toolbar button na nagpapatakbo ng sarili mong macro, bigyan sila ng shortcut key, i-share bilang file, at dalhin ang mga button mula sa CUIx customization file.
 keywords: my tools, custom buttons, toolbar buttons, macro, macros, cui, cuix, customize, customise, menu, shortcut keys, keyboard shortcuts, diesel, ^c^c, i-import ang mga button, i-export ang mga button
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Ano ang matututunan mo

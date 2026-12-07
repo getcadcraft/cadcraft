@@ -2,7 +2,7 @@
 title: Spor som-bygget-linjer over en punktsky
 summary: Legg inn en laserskanning (LAS, LAZ, E57, PLY, PCD, PTX, PTS eller XYZ) under tegningen, lag et plansnitt gjennom den, og tegn vegger, dører og søyler med objektfang på punktene.
 keywords: punktsky, pointcloudattach, pcattach, pointcloud, pc, laserskanning, skanning, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, som bygget, som-bygget, oppmåling, snitt, plansnitt, node, fang, spor, eksisterende forhold
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Resultat

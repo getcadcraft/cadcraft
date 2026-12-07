@@ -2,7 +2,7 @@
 title: Adăugarea textului și a etichetelor
 summary: Plasați etichete de cameră cu text dintr-un singur rând, scrieți note încadrate cu text de paragraf tastat direct pe desen și editați textul ulterior.
 keywords: text, dtext, mtext, mleader, multileader, leader, revcloud, revision cloud, nor, găsire, înlocuire, găsire și înlocuire, paragraf, încadrare, interlinie, etichetă, notă, adnotare, înălțime, aliniere, textmask, mască de fundal, mască, mascare, rotire, editare text, ddedit, textedit, font
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Ce veți realiza

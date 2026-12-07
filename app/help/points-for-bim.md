@@ -20,7 +20,7 @@ A point file: one line per point, with its number, northing, easting, elevation 
    example `ITEM`), or anything else to use each block's name.
 4. Choose the columns: `PNEZD` (point, northing, easting, elevation, description: the usual one), `PENZD` (easting
    before northing) or `XYZ` (only the coordinates).
-5. Choose the units: `D` as drawn, or `M` metres or `F` feet (only when the drawing's units are set: Properties ›
+5. Choose the units: `D` as drawn, or `M` meters or `F` feet (only when the drawing's units are set: Properties ›
    {{ui:Units}} with nothing selected).
 6. With a UCS set, choose `W` world or `U` UCS coordinates (see [UCS and a turned view](topic:ucs-and-turned-view)).
 7. Choose `C` for a comma-separated `.csv` or `T` for a tab-separated `.txt`, and the first point number.

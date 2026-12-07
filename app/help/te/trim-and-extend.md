@@ -2,7 +2,7 @@
 title: ట్రిమ్ మరియు ఎక్స్‌టెండ్
 summary: ఇతర గీతలు వాటిని దాటే చోట లైన్‌లను వెనక్కి కత్తిరించండి, మరియు ఇతరాలను కలవడానికి పొడిగించండి; ఒక్కొక్కటి చొప్పున, లేదా మార్గాన్ని లాగి అనేకం ఒకేసారి.
 keywords: trimextendmode, window drag, trim, extend, tr, ex, quick trim, drag, freehand, path, fence, crossing, shift, cutting edges, boundary edges, edgemode, mode, standard, quick, erase, preview, walls, cleanup, ట్రిమ్, ఎక్స్‌టెండ్, విండో, మార్గం, అంచులు, మోడ్, ప్రామాణికం, త్వరిత, తొలగించు
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## మీరు ఏమి నేర్చుకుంటారు

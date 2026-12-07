@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "光纜",
   "fiber.inv.csv.homes": "住宅",
   "fiber.inv.done.example": "已載入範例網路。",
+  "fiber.inv.example.name": "範例城鎮",
+  "fiber.inv.example.co": "中央機房",
+  "fiber.inv.example.hub": "北側匯集點",
+  "fiber.inv.example.cabinet": "機櫃{n}",
+  "fiber.inv.example.closure": "接續盒{n}",
+  "fiber.inv.example.backbone": "主幹線路",
+  "fiber.inv.example.feeder": "饋線{n}",
+  "fiber.inv.example.distribution": "配線{n}",
+  "fiber.inv.example.house": "住戶{n}",
   "fiber.inv.done.geojson.save": "已將網路儲存為 GeoJSON。",
   "fiber.inv.done.geojson.open": "已從 GeoJSON 讀取{nodes}個節點與{cables}條光纜。",
   "fiber.inv.done.background": "已在網路後方顯示該 GeoJSON。",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON N1級",
   "fiber.inv.cls.xgpon-n2": "XG-PON N2級",
   "fiber.inv.cls.xgpon-e1": "XG-PON E1級",
-  "fiber.inv.cls.xgpon-e2": "XG-PON E2級"
+  "fiber.inv.cls.xgpon-e2": "XG-PON E2級",
+  "fiber.say.panel.example_network": "範例網路",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7，光纖 1",
+  "fiber.say.panel.pon_branch": "PON 分支"
 }

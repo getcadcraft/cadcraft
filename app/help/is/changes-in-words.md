@@ -2,7 +2,7 @@
 title: Lýstu í orðum hvað breyttist á milli tveggja útgáfa
 summary: Berðu saman tvær útgáfur teikningar í Sögu og fáðu látlausan lista: hvar á blaðinu, hversu stórt, hvað var bætt við, fjarlægt eða breytt, og orðin sem breyttust.
 keywords: breytingar, bera saman, útgáfur, saga, hvað breyttist, listi í orðum, útgáfa, munur, texti breyttist
-from: 96171a90
+from: be928819
 ---
 
 Opnaðu {{ui:Saga}}, veldu útgáfu og veldu {{ui:Bera saman}}. Við hlið merkjanna á teikningunni er hnappur, {{ui:Listi í orðum}}.

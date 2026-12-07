@@ -2,7 +2,7 @@
 title: Yfirskriftir flokka í sýniglugga
 summary: Á blaði, feldu flokk eða gefðu honum annan lit, línuþykkt eða fyllingu í einum sýniglugga eingöngu; líkanið og hinir sýniglugganir haldast eins og þeir eru.
 keywords: sýniglugga, yfirskrift flokks, yfirskrift sýniglugga, fela flokk í sýniglugga, blað, skipulag, VPLAYER, prenta, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Blað sýnir oft sama líkanið oftar en einu sinni: grunnmynd með húsgögnum og grunnmynd án þeirra, eða lýsingarteikning þar sem aðeins ljósin eru í lit. Yfirskrift flokks í sýniglugga breytir því hvernig einn [flokkur](topic:classes) birtist **aðeins í þeim sýniglugga**.

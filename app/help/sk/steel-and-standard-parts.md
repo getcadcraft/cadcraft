@@ -2,7 +2,7 @@
 title: Umiestnenie oceľových profilov a normovaných súčiastok
 summary: Nakreslite oceľové profily, výškové body a 3D prvky z uverejnených tabuliek profilov, umiestnite skrutky, matice, podložky, kolíky, ložiská, perá a ozubené kolesá podľa ich noriem a vypíšte ich do zoznamu súčiastok.
 keywords: oceľ, profil, prierez, tvar, tvar W, širokopásový nosník, I-nosník, U-profil, uholník, HSS, rúra, potrubie, pipe, ipe, hea, heb, upn, nosník, stĺp, prvok, výškový bod, aisc, en 10365, skrutka, šróba, matica, podložka, kolík, ložisko, pero, drážka pre pero, ozubené koleso, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, normované súčiastky, zoznam súčiastok, kusovník, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Karta {{ui:Štandardný}} knižnice má dva druhy položiek, vytvorené tu z uverejnených tabuliek (nič sa nesťahuje):

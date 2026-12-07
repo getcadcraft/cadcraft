@@ -2,7 +2,7 @@
 title: Shtresat e hartës nën vizatim
 summary: Shfaqni harta rrugësh, fotografi ajrore ose një figurë me një skedar botë nën hapësirën e modelit, të vendosura sipas sistemit koordinativ të vizatimit.
 keywords: hartë, shtresat e hartës, maplayers, ml, geomap, basemap, ajror, satelitor, pllaka, xyz, wms, wmts, shërbim hartash, skedar botë, sistem koordinativ, epsg, state plane, utm, georeferencim, plan vendi, gjeolokacion, vendndodhje gjeografike, gjeodata, ruajtur, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Çfarë do të krijoni

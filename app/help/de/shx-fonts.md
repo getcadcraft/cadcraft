@@ -2,7 +2,7 @@
 title: Text in Ihren eigenen SHX-Schriften zeichnen
 summary: Geben Sie CadCraft einen Ordner mit SHX-Schriften (oder wählen Sie die Dateien), und die Textstile, die diese Schriften nennen, werden darin gezeichnet, auf dem Bildschirm sowie beim Plotten und in der PDF, mit der Höhe, dem Breitenfaktor und der Schräge des Stils.
 keywords: shx, Schriften, Schrift, Formschrift, Big Font, bigfont, unifont, Legacy, Persisch, Farsi, Arabisch, Textstil, fehlende Schrift, ersetzte Schrift, SHXFONTS, Ordner, umkehren, visuelle Reihenfolge, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Zeichnungen aus anderen Programmen nennen in ihren Textstilen oft **SHX-Schriften**, und eine DWG enthält sie nicht. Ohne die Schrift zeichnet CadCraft diesen Text in seiner eigenen Schrift. Das ist für gewöhnlichen lateinischen Text in Ordnung, aber nicht für alte Schriften, die einfache Zeichencodes auf andere Buchstabenformen abbilden, etwa ältere persische Anmerkungsschriften.

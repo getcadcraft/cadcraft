@@ -2,7 +2,7 @@
 title: "Chính sách mặc định: thiết lập những gì bản vẽ mới bắt đầu với"
 summary: Khai báo một lần đơn vị, định dạng độ dài, độ chính xác, chiều cao văn bản và giấy của tờ mà bản vẽ mới bắt đầu với, cho công việc hệ mét và hệ Anh, và chia sẻ các chính sách trong văn phòng dưới dạng một tệp nhỏ.
 keywords: mặc định, các mặc định, chính sách mặc định, chính sách, tiêu chuẩn văn phòng, mặc định văn phòng, mẫu, bản vẽ mới, đơn vị, insunits, định dạng độ dài, kiến trúc, độ chính xác, luprec, chiều cao văn bản, giấy của tờ, a1, chia sẻ, xuất, nhập, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Bạn sẽ làm gì

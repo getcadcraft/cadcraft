@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "piece.name": "Pieza de patrón",
   "piece.default": "Pieza {n}",
   "label.style": "Estilo {style}",

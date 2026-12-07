@@ -2,7 +2,7 @@
 title: Fuatilia mistari ya hali halisi juu ya wingu la nukta
 summary: Ambatanisha skani ya leza (LAS, LAZ, E57, PLY, PCD, PTX, PTS au XYZ) chini ya mchoro, kata kipande cha mpango kupitia humo, kisha chora kuta, milango na nguzo ukinasa kwenye nukta zake.
 keywords: wingu la nukta, pointcloudattach, pcattach, pointcloud, pc, skani ya leza, skani, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, hali halisi, kama ilivyojengwa, upimaji, kipande, kata mpango, nodi, kunasa, fuatilia, hali iliyopo
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Utakachotengeneza

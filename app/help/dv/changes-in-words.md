@@ -2,7 +2,7 @@
 title: ދެ ވަރަށް މެދު ބަދަލުތައް ބަސްތަކުން ކިޔާ
 summary: ހިސްޓަރީގައި ދެ ވާރުތަ ކޮމްޕެއާ ކޮށް ސާފު ލިސްޓެއް ލިބޭ: ޝީޓުގައި ކޮތަން، ކިހިނެއް ބޮޑުގޮތް، ކޮންކޮން އިތުރުވި، ފޮހެލި ނުވަތަ ބަދަލުވި، އަދި ބަދަލުވި ބަސްތައް.
 keywords: changes, compare, revisions, history, what changed, list in words, version, difference, text changed
-from: 96171a90
+from: be928819
 ---
 
 {{ui:History}} ހުޅުވާ، ވާރުތައެއް ހޮވާ، އަދި {{ui:Compare}} ހޮވާ. ޑްރޯއިންގުގެ ނިޝާންތަކުގެ ކައިރީގައި ބަޓަނެއް ހުރެއެވެ: {{ui:List in words}}.

@@ -2,7 +2,7 @@
 title: PDF altlıkları ve PDF içe aktarma
 summary: Çizgilerinizin altına bir PDF sayfası koyun ve izleyip çıktı alın ya da sayfanın çizgilerini ve metnini çizim nesnelerine dönüştürün.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, altlık, izle, pdf içe aktar, tarama, kat planı, soluklaştır, kırpma, katmanlar, yakala, pdf aç
-from: aa301d0f
+from: d7648609
 ---
 
 ## PDF sayfası getirmenin iki yolu

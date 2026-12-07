@@ -2,7 +2,7 @@
 title: Vlastita dugmad (Moji alati)
 summary: Dodajte dugmad na traku alata koja pokreću vaše makroe, dajte im prečice, dijelite ih kao datoteku i prenesite dugmad iz CUIx datoteke za prilagođavanje.
 keywords: moji alati, prilagođena dugmad, dugmad na traci alata, makro, makroi, cui, cuix, prilagodi, meni, prečice, tipkovne prečice, diesel, ^c^c, uvoz dugmadi, izvoz dugmadi
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Šta ćete naučiti

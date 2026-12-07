@@ -2,7 +2,7 @@
 title: Çizimin altına harita katmanları ekleyin
 summary: Sokak haritalarını, hava fotoğraflarını ya da bir dünya dosyalı resmi model uzayının altında gösterin; çizimin koordinat sistemine göre yerleştirilirler.
 keywords: harita, harita katmanları, maplayers, ml, geomap, temel harita, hava, uydu, karolar, xyz, wms, wmts, harita servisi, dünya dosyası, koordinat sistemi, epsg, state plane, utm, coğrafi referans, arsa planı, coğrafi konum, coğrafi veri, kaydedilmiş, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Ne yapacaksınız

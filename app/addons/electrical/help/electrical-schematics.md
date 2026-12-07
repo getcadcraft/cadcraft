@@ -3,7 +3,7 @@ title: Draw a schematic
 summary: Place symbols, draw wires between their connections, and let junctions, cross-references and tags follow as you work.
 section: tasks
 order: 10
-keywords: electrical, schematic, symbol, elsymbol, els, elwire, elw, wire, junction, dot, contact, coil, connection, pin, rotate, terminal, elupdate, elcable, cable
+keywords: protective, PE, PEN, earth, dash-dot, line type, elprotect, electrical, schematic, continuation arrow, ellink, continue on another sheet, symbol, elsymbol, els, elwire, elw, wire, junction, dot, contact, coil, connection, pin, rotate, terminal, elupdate, elcable, cable
 ---
 
 ## Sheets and paths
@@ -33,6 +33,34 @@ How wires connect:
 - A terminal joins its top and bottom.
 
 Junction dots and cross-references update by themselves after every change, inside the same undo step. {{cmd:ELUPDATE}} does it on demand (for a drawing edited elsewhere, or with {{ui:Update cross-references as you draw}} switched off).
+
+## Continue a potential on another sheet
+
+A line such as L1 often runs along the top of one sheet and on along the top of the next. Give each end a continuation arrow with the same name, and it is one potential.
+
+1. Draw the wire on each sheet to the edge.
+2. Type {{cmd:ELLINK}} (`ELL`), click the wire end, and type the name (`L1`). The names already used are listed. The arrow points on, away from the wire.
+3. Do the same at the other end, on the other sheet, with the same name.
+4. {{cmd:ELUPDATE}} fills each arrow's second line with where the others are (`2.4`: sheet 2, path 4). A third arrow of that name on a third sheet lists the other two.
+
+Arrows join when plant, location and name are the same, compared without regard to case (`L1` and `l1` are one). The plant and location are the sheet frame's, unless the arrow's own FUNC and LOC attributes are set; the same name under another plant is a different potential. An arrow on a wire end is not an open end. Wire numbers, the terminal plan, the cable list and {{cmd:ELCHECK}} read the joined potential as one. Wires are not joined by their number alone, and arrows do not reach into another drawing file.
+
+## Protective conductors
+
+Wires of a protective earth (PE) or PEN potential can be drawn dash-dot (PE) or dashed (PEN) without picking a line type for each piece, so a reader sees which conductor is protective. {{cmd:ELUPDATE}} does it.
+
+A potential counts as PE when it touches an earth symbol, or a pin, terminal number, wire number or continuation arrow is named PE, or one of its wires lies on a wire layer with PE in its name (`EL-WIRE-PE`; `EL-WIRE-GNYE`, green-yellow, counts too). PEN works the same by the name PEN. Names are read as whole words without regard to case: `PE` and `PE1` count, `OPEN` and `SPEED` do not; `EL-WIRE-BU-1.5` is not PE.
+
+- A new drawing (first {{cmd:ELSHEET}}) starts with this on. A drawing made before keeps its wires as they are until you switch it on: the Electrical panel shows one line with an {{ui:On}} button, or type {{cmd:ELPROTECT}} (`ELPE`) and choose {{ui:On}}. The same command sets the line type for PE and PEN (the drawing's standard types, such as DASHDOT, DASHED, CENTER) and switches off. The setting is kept with the drawing, on its first sheet frame, so a drawing needs a sheet first.
+- Update changes every wire piece of the potential, across T junctions, and says how many it changed. A wire whose line type you set by hand is left alone and counted ("1 left as set by hand").
+- A wire Update changed goes back to ByLayer when its potential is no longer PE or PEN, or when the setting is switched off. Undo of Update restores every line type.
+- A potential named both PE and PEN is a warning in {{cmd:ELCHECK}}; its wires take the PEN line type.
+
+Not built: a line type for the neutral, and setting the green-yellow color by itself. Line type scale on very small sheets is not checked.
+
+## Function text
+
+The function text of a device is on its symbol; {{cmd:ELFUNCTEXT}} puts one text over several paths. See "Electrical symbols" for both and for bridged terminals.
 
 ## Cross-references
 

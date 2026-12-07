@@ -2,7 +2,7 @@
 title: Ajuster et prolonger
 summary: Raccourcissez des lignes jusqu'aux lignes qui les croisent et allongez-les jusqu'à les rejoindre, une pièce à la fois ou plusieurs à la fois en faisant glisser un chemin à travers elles.
 keywords: trimextendmode, glissement de fenêtre, trim, extend, ajuster, prolonger, tr, ex, ajustement rapide, glisser, main levée, chemin, clôture, capture, maj, arêtes de coupe, arêtes limites, edgemode, mode, standard, rapide, effacer, aperçu, murs, nettoyage
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Ce que vous allez apprendre

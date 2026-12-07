@@ -2,7 +2,7 @@
 title: Vizatimi pa shikim
 summary: Ndize Qasjen dhe CadCraft lexon çdo komandë dhe rezultat nëpërmjet lexuesit të ekranit tuaj, përshkruan vizatimin dhe ç'ka pranë kursorit, lë të lëvizni kursorin me tastierë, luan një tingull për çdo kapje dhe dorëzim, dhe pranon komanda me zë aty ku shfletuesi juaj mund ta bëjë këtë në kompjuterin tuaj.
 keywords: qasje, lexues ekrani, i verbër, shikim i dobët, NVDA, VoiceOver, JAWS, Orca, kursor me tastierë, komanda me zë, të folur, tinguj, tinguj kapjeje, përshkruaj vizatimin, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Qasja** ju lejon të vizatoni pa e parë ekranin. Është e fikur derisa ta ndizni, që askush ta marrë pa dashje.

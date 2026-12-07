@@ -2,7 +2,7 @@
 title: Točke za BIM programe
 summary: Izvezite točke i točke umetanja blokova s opisom u CSV ili TXT datoteku koju uvoze BIM i geodetski programi.
 keywords: exportpoints, export points, točke, izvezi točke, csv, txt, pnezd, penzd, xyz, geodetske točke, koordinate, bim, iskolčavanje, datoteka točaka, sjever, istok, kota
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Što ćete napraviti

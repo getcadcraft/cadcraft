@@ -33,7 +33,7 @@ def('ASBUILT', ['ASB'], async (c) => {
   const match = kw(await c.keyword(t('fieldpts.cad.match'), { options: [opt('N', 'Number'), opt('E', 'Nearest')], default: c.engine.abMatch || 'N' }), 'N');
   const start = match === 'N' ? await c.number(t('fieldpts.cad.start'), { default: c.engine.abStart ?? 1 }) : 1;
   const per = mmPerDrawingUnit(doc.meta.lunits, doc.meta.units);
-  const un = kw(await c.keyword(t(per ? 'cmd.exportpoints.units' : 'cmd.exportpoints.units.none'), { options: [opt('D', 'Drawing'), ...(per ? [opt('M', 'Metres'), opt('F', 'Feet')] : [])], default: c.engine.abUnits || 'D' }), 'D');
+  const un = kw(await c.keyword(t(per ? 'cmd.exportpoints.units' : 'cmd.exportpoints.units.none'), { options: [opt('D', 'Drawing'), ...(per ? [opt('M', 'Meters'), opt('F', 'Feet')] : [])], default: c.engine.abUnits || 'D' }), 'D');
   const factor = UNIT_FACTOR(per, un === 'M' ? 'metres' : un === 'F' ? 'feet' : 'drawing') ?? 1;
   const u = activeUcs(doc);
   const inUcs = u ? kw(await c.keyword(t('cmd.exportpoints.ucs'), { options: [opt('W', 'World'), opt('U', 'Ucs')], default: 'W' }), 'W') === 'U' : false;

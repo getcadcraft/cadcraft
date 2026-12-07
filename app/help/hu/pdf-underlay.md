@@ -2,7 +2,7 @@
 title: PDF-alátétek és PDF-importálás
 summary: Helyezzen egy PDF-oldalt a rajz alá, hogy átrajzolhassa és kinyomtathassa, vagy alakítsa az oldal vonalait és szövegét rajzobjektumokká.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, alátét, átrajzolás, pdf importálása, beolvasás, alaprajz, halványítás, levágás, rétegek, fogás, PDF megnyitása
-from: aa301d0f
+from: d7648609
 ---
 
 ## Két mód egy PDF-oldal behozatalához

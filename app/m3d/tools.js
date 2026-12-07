@@ -90,6 +90,7 @@ export class Tools {
     this.tool.move({ ...ev, dragging, from: this.downAt });
   }
   up(ev) {
+    if (this.host.clarifyHolding?.()) { this.downAt = null; if ('start' in this.tool) this.tool.start = null; return; }   // 0.13 MW.12: this press opened the clarify list; it is not a click
     const dragged = !!this.downAt && Math.hypot(ev.x - this.downAt.x, ev.y - this.downAt.y) >= DRAG;
     const from = this.downAt;
     this.downAt = null;
@@ -195,8 +196,12 @@ export class Tools {
     return bb;
   }
   /** What a click picks: a dimension (drawn on top) first, then geometry and guides. */
-  pickAt(ev) {
+  pickAt(ev, filtered = false) {
     const r = this.touch ? 14 : this.host.pickRadius?.() ?? 7;   // the pick box's reach (cursor-mc.js CURSOR_SIZES)
+    // 0.13 MW.10: the Select tool asks for the selection filter's kinds (host.selAllow(): null while the filter is off). Dimensions and
+    // section planes are not faces, edges, vertices or objects, so they are passed over while it is on.
+    const allow = filtered ? this.host.selAllow?.() || null : null;
+    if (allow) return pick(this.host.scene(), this.host.cam, ev.x, ev.y, { path: this.host.path, radius: r, allow });
     return pickDim(this.host.model, this.host.cam, ev.x, ev.y, (m) => formatLength(m, this.host.units), this.touch ? 14 : r - 1) || pickSection(this.host.model, this.host.cam, ev.x, ev.y, this.touch ? 14 : r - 1) || pick(this.host.scene(), this.host.cam, ev.x, ev.y, { path: this.host.path, radius: r });
   }
   /** What the selection divides (0.7 MC-DIVIDE): one edge → {edge}, the edges of one curve → {curve, edge}, else null. */
@@ -279,7 +284,8 @@ class SelectTool extends Tool {
       this.h.overlay({ rect: { x0: this.start.x, y0: this.start.y, x1: ev.x, y1: ev.y, crossing: ev.x < this.start.x } });
       return;
     }
-    const s = this.T.pickAt(ev);
+    if (this.h.clarifyOpen?.()) return;   // 0.13 MW.12: the clarify list is lighting its own row
+    const s = this.T.pickAt(ev, true);
     this.h.overlay(s ? { hover: s } : null);
   }
   up(ev) {
@@ -288,15 +294,15 @@ class SelectTool extends Tool {
     if (!start) return;
     let found;
     if (ev.dragged) {
-      found = pickWindow(this.h.scene(), this.h.cam, { x0: start.x, y0: start.y, x1: ev.x, y1: ev.y }, ev.x < start.x, { path: this.h.path });
+      found = pickWindow(this.h.scene(), this.h.cam, { x0: start.x, y0: start.y, x1: ev.x, y1: ev.y }, ev.x < start.x, { path: this.h.path, allow: this.h.selAllow?.() || null });
       this.busy = false;
       this.h.overlay(null);
       this.combine(found, ev);
       return;
     }
-    const s = this.T.pickAt(ev);
+    const s = this.T.pickAt(ev, true);
     const def = this.T.ctx().def;
-    if (ev.count >= 3 && s && s.t !== 'i' && s.t !== 'g' && s.t !== 'd' && s.t !== 's') { this.h.setSel(connected(def, [s])); return; }
+    if (ev.count >= 3 && s && s.t !== 'i' && s.t !== 'g' && s.t !== 'd' && s.t !== 's' && s.t !== 'v') { this.h.setSel(connected(def, [s])); return; }
     if (ev.count === 2) {
       if (!s) { if (this.h.path.length) this.h.closeContext(); return; }
       if (s.t === 'i') { this.h.openContext([...this.h.path, s.id]); return; }

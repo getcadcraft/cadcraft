@@ -2,7 +2,7 @@
 title: Beddelada fasalka muuqaalka
 summary: Xaashi dhexdiisa, qari fasal ama bixi midab, ballac ama buuxin kale muuqaal keliya; moodeelka iyo muuqaalada kale waa sidii ay ahaayeen.
 keywords: muuqaal, beddel fasal, beddelka muuqaalka, qari fasal muuqaalka, xaashi, qaabeyn, VPLAYER, daabac, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Xaashi badanaa wuxuu tusaa isla moodeelka dhowr jeer: qorshe leh alaabta guriga iyo qorshe aan lahayn, ama qorshe iftiinka oo keliya iftiinku midab leeyahay. Beddelka fasalka muuqaalka wuxuu bedelaa sida [fasal](topic:classes) u muuqato **muuqaalkan keliya**.

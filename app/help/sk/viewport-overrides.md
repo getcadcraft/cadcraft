@@ -2,7 +2,7 @@
 title: Prepísanie triedy vo výreze
 summary: Na liste skryte triedu alebo jej v jednom výreze nastavte inú farbu, hrúbku čiary alebo výplň; model a ostatné výrezy zostávajú nezmenené.
 keywords: výrez, prepísanie triedy, prepísanie výrezu, skryť triedu vo výreze, list, rozloženie, VPLAYER, vykresliť, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 List často zobrazuje ten istý model viackrát: pôdorys s nábytkom a pôdorys bez neho alebo svetelný plán, kde sú farebné iba svetlá. Prepísanie triedy vo výreze mení, ako sa jedna [trieda](topic:classes) zobrazuje **iba v tom výreze**.

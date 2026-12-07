@@ -2,7 +2,7 @@
 title: Dokumen: check out, revisi, dan rilis
 summary: Kendalikan gambar di folder proyek: check out file agar tidak ada yang lain mengubahnya, check in sebagai revisi baru, kirim untuk ditinjau, dan rilis dengan nama penyetuju; riwayat, apa yang memakai apa, daftar material, dan kepala gambar yang menampilkan revisi.
 keywords: pengaturan proyek, penyetuju, admin, huruf revisi, ASME, hanya baca, bandingkan revisi, buka salinan, partcraft, bimcraft, documents, DOCUMENTS, DOCS, vault, manajemen dokumen, pdm, check out, check in, checkout, checkin, kunci, revisi, rev, huruf revisi, rilis, dirilis, setujui, persetujuan, tinjau, usang, di mana dipakai, bom, daftar material, kepala gambar, blok revisi, folder proyek
-from: ee938722
+from: 28c2471f
 ---
 
 ## Yang akan Anda buat

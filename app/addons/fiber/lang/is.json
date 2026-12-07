@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Strengir",
   "fiber.inv.csv.homes": "Heimili",
   "fiber.inv.done.example": "Dæmið um netið er hlaðið.",
+  "fiber.inv.example.name": "Dæmibær",
+  "fiber.inv.example.co": "Aðalstöð",
+  "fiber.inv.example.hub": "Norðurmiðstöð",
+  "fiber.inv.example.cabinet": "Skápur {n}",
+  "fiber.inv.example.closure": "Lokun {n}",
+  "fiber.inv.example.backbone": "Burðarnet",
+  "fiber.inv.example.feeder": "Aðallína {n}",
+  "fiber.inv.example.distribution": "Dreifing {n}",
+  "fiber.inv.example.house": "Hús {n}",
   "fiber.inv.done.geojson.save": "Netið vistað sem GeoJSON.",
   "fiber.inv.done.geojson.open": "Las hnúta: {nodes} og strengi: {cables} úr GeoJSON.",
   "fiber.inv.done.background": "Sýni GeoJSON-skrána undir netinu.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON flokkur N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON flokkur N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON flokkur E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON flokkur E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON flokkur E2",
+  "fiber.say.panel.example_network": "Dæmisnet",
+  "fiber.say.panel.drop_7_fiber_1": "Tenging 7, ljósleiðari 1",
+  "fiber.say.panel.pon_branch": "PON-grein"
 }

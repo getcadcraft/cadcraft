@@ -2,7 +2,7 @@
 title: پوائنٹ کلاؤڈ پر as-built لائنیں ٹریس کریں
 summary: ڈرائنگ کے نیچے لیزر اسکین (LAS، LAZ، E57، PLY، PCD، PTX، PTS یا XYZ) منسلک کریں، اس میں سے پلان کا قاش کاٹیں، اور اس کے نقطوں پر آبجیکٹ اسنیپ کے ساتھ دیواریں، دروازے اور ستون بنائیں۔
 keywords: پوائنٹ کلاؤڈ, pointcloudattach, pcattach, pointcloud, pc, لیزر اسکین, اسکین, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-built, as built, سروے, قاش, پلان کٹ, نوڈ, اسنیپ, ٹریس, موجودہ حالات
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## آپ کیا بنائیں گے

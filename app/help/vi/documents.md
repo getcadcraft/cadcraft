@@ -2,7 +2,7 @@
 title: Tài liệu: check out, sửa đổi và phát hành
 summary: Kiểm soát bản vẽ trong thư mục dự án: check out một tệp để không ai khác thay đổi nó, check in như một lần sửa đổi mới, gửi duyệt và phát hành với tên người phê duyệt; có lịch sử, cho biết cái gì dùng cái gì, bảng kê vật tư và khung tên thể hiện lần sửa đổi.
 keywords: cài đặt dự án, người phê duyệt, quản trị viên, ký hiệu sửa đổi, ASME, chỉ đọc, so sánh các lần sửa đổi, mở bản sao, partcraft, bimcraft, documents, DOCUMENTS, DOCS, kho, quản lý tài liệu, pdm, check out, check in, checkout, checkin, khóa, sửa đổi, rev, ký hiệu sửa đổi, phát hành, đã phát hành, phê duyệt, duyệt, xem xét, lỗi thời, nơi được dùng, bom, bảng kê vật tư, khung tên, bảng sửa đổi, thư mục dự án
-from: ee938722
+from: 28c2471f
 ---
 
 ## Bạn sẽ tạo gì

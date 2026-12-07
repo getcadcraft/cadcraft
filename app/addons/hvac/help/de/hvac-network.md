@@ -2,7 +2,7 @@
 title: RLT: Druck im gesamten Kanalnetz
 summary: DUCTNET verfolgt die gezeichneten Kanäle vom Ventilator aus, ermittelt den Druckverlust bis zu jedem freien Ende, den kritischen Pfad, die Klappe, die jedes andere Ende benötigt, und den Ventilatordruck.
 keywords: Netz, Druck, kritischer Pfad, Ventilatordruck, Klappe, Abgleich, Formstückverlust, DUCTNET, DNET, statischer Druck, System
-from: b6f568fe
+from: 0868933a
 ---
 
 {{cmd:DUCTSIZE}} bemisst einen Strang. {{cmd:DUCTNET}} (`DNET`) betrachtet das gesamte gezeichnete System.

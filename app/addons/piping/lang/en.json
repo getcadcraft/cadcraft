@@ -242,6 +242,6 @@
   "net.short": " (short of what is needed)",
   "net.sizes": "{n} runs are too small for their flow (fast) or much bigger than needed: {list}.",
   "net.beyond": "Some demand is beyond the end of the demand curve. Type the curve of your code to go further.",
-  "net.defaults": "Demand uses a labelled default curve and the fitting losses are rounded defaults. Check with your engineer before you rely on them.",
+  "net.defaults": "Demand uses a labeled default curve and the fitting losses are rounded defaults. Check with your engineer before you rely on them.",
   "net.export": "Supply network (CSV)"
 }

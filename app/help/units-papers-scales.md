@@ -13,7 +13,7 @@ You draw at full size, in drawing units. What one unit stands for is the drawing
 1. Press {{key:Esc}} so nothing is selected, on the {{ui:Model}} tab.
 2. In {{ui:Current settings}}, choose {{ui:Units}}: {{ui:Unitless}}, {{ui:Millimeters}}, {{ui:Centimeters}}, {{ui:Meters}}, {{ui:Inches}} or {{ui:Feet}}.
 
-Dimensions can write their lengths in millimetres, centimetres, metres or kilometres whatever the drawing unit: see [Dimensions in mm, cm, m or km](topic:dimension-settings#dimensions-in-mm-cm-m-or-km).
+Dimensions can write their lengths in millimeters, centimeters, meters or kilometers whatever the drawing unit: see [Dimensions in mm, cm, m or km](topic:dimension-settings#dimensions-in-mm-cm-m-or-km).
 
 Changing the units resizes nothing. It changes how scales are read on sheets and in plots, and which scales are offered. A drawing opened from a DWG or DXF keeps the units stored in the file; the {{ui:Drawing}} section of the left panel shows them.
 
@@ -101,7 +101,7 @@ Draw the model at full size and let CadCraft do the sums above for you.
 1. Select the text or the dimensions that should keep their size on paper. In Properties tick {{ui:Annotative}}. {{ui:Size on paper}} then reads, for example, `2.5 mm at 1:50`.
 2. Type {{cmd:ANNOSCALE}} and the scale the drawing will be printed at, such as `1:100`.
 
-Every annotative text and dimension is resized so it prints at the same size at the new scale: 2.5 mm text is 125 tall in a millimetre drawing at 1:50 and 250 tall at 1:100. A paragraph's width changes with it; a dimension's text, arrows and gaps change together (its overall scale). It is one undo step, and objects that are not annotative are never changed.
+Every annotative text and dimension is resized so it prints at the same size at the new scale: 2.5 mm text is 125 tall in a millimeter drawing at 1:50 and 250 tall at 1:100. A paragraph's width changes with it; a dimension's text, arrows and gaps change together (its overall scale). It is one undo step, and objects that are not annotative are never changed.
 
 The setting is saved in DWG and DXF: other programs read the annotative flag, and CadCraft also keeps the scale each object is sized for.
 

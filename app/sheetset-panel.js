@@ -19,7 +19,7 @@
 
 import {
   readSheetSet, writeSheetSet, newSheetSet, allSheets, sheetLabel, findSheet, findSubset, addSheet, removeSheet, moveSheet,
-  updateSheet, addSubset, renameSubset, removeSubset, renumber, setProperties, layoutNameFor, EXT, SheetSetError, numberByRule, ruleProblem,
+  updateSheet, addSubset, renameSubset, removeSubset, renumber, setProperties, commonProps, setProps, renumberSheets, moveSheets, removeSheets, MULTI_FIELDS, layoutNameFor, EXT, SheetSetError, numberByRule, ruleProblem,
 } from './sheetset.js';
 import { layoutsIn, publishSet, updateDrawings, openDrawing, addSheetList } from './sheetset-io.js';
 import { saveDwg } from './dwg-save.js';
@@ -79,7 +79,7 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet }
   const sec = root.querySelector('[data-sheetset-sec]');
   if (!sec) return null;
   const tree = sec.querySelector('[data-sheetset-tree]'), empty = sec.querySelector('[data-sheetset-empty]'), menu = sec.querySelector('[data-sheetset-menu]');
-  const state = { set: null, folder: null, setFile: '', writable: false, undo: [], redo: [], sel: null, busy: false };
+  const state = { set: null, folder: null, setFile: '', writable: false, undo: [], redo: [], sel: null, ids: [], anchor: null, busy: false };   // MW.72: `sel` stays the one focused item; `ids` the sheets selected together (empty unless two or more)
   const canPickFolder = typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
 
   // ---- dialogs ----
@@ -90,7 +90,7 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet }
         const input = f.choices
           ? el('select', { id, className: 'select-cc', dataset: { key: f.key } }, ...f.choices.map(([v, label]) => el('option', { value: v, selected: v === f.value }, label)))
           : f.multi ? el('textarea', { id, className: 'cc-input', rows: 5, dataset: { key: f.key } }, f.value ?? '')
-            : el('input', { id, className: 'cc-input', type: f.type || 'text', value: f.value ?? '', dataset: { key: f.key }, autocomplete: 'off', ...(f.max ? { maxLength: f.max } : {}) });
+            : el('input', { id, className: 'cc-input', type: f.type || 'text', value: f.value ?? '', dataset: { key: f.key }, autocomplete: 'off', ...(f.placeholder ? { placeholder: f.placeholder } : {}), ...(f.max ? { maxLength: f.max } : {}) });
         return el('label', { className: 'cc-ss-field', for: id }, el('span', {}, f.label), input, f.hint ? el('small', { className: 'cc-note' }, f.hint) : null);
       });
       let result = null;
@@ -155,7 +155,7 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet }
     try { text = new TextDecoder().decode(await folder.read(setFile)); } catch (err) { print(t('sheetset.open.failed', { file: setFile, why: err.message })); return false; }
     let r;
     try { r = readSheetSet(text); } catch (err) { print(t('sheetset.open.failed', { file: setFile, why: err instanceof SheetSetError ? err.message : String(err) })); return false; }
-    Object.assign(state, { set: r.set, folder, setFile, writable: folder.writable ?? !!folder.write, undo: [], redo: [], sel: null, unsaved: false });
+    Object.assign(state, { set: r.set, folder, setFile, writable: folder.writable ?? !!folder.write, undo: [], redo: [], sel: null, ids: [], anchor: null, unsaved: false });
     print(t('sheetset.opened', { name: r.set.name, n: allSheets(r.set).length, folder: folder.name }));
     for (const n of r.notes) print('  ' + n);
     if (!state.writable) print(t('sheetset.readonly'));
@@ -203,13 +203,13 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet }
     if (!folder) return;
     const set = { ...newSheetSet(v.name), properties: { ...(v.PROJECTNAME ? { PROJECTNAME: v.PROJECTNAME } : {}), ...(v.PROJECTNUMBER ? { PROJECTNUMBER: v.PROJECTNUMBER } : {}) } };
     const file = v.name.trim().replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120) + EXT;
-    Object.assign(state, { set, folder, setFile: file, writable: !!folder.write, undo: [], redo: [], sel: null, unsaved: false });
+    Object.assign(state, { set, folder, setFile: file, writable: !!folder.write, undo: [], redo: [], sel: null, ids: [], anchor: null, unsaved: false });
     await saveSet();
     print(t('sheetset.created', { name: set.name, file, folder: folder.name }));
     render();
   }
   function closeSet() {
-    Object.assign(state, { set: null, folder: null, setFile: '', undo: [], redo: [], sel: null, unsaved: false });
+    Object.assign(state, { set: null, folder: null, setFile: '', undo: [], redo: [], sel: null, ids: [], anchor: null, unsaved: false });
     render();
   }
   function downloadSet() {
@@ -220,6 +220,67 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet }
   }
 
   // ---- menu actions ----
+  // ---- several sheets selected together (MW.72) ----
+  /** The sheets the actions work on: the list when two or more are selected, else the one focused sheet. */
+  const selIds = () => (state.ids.length > 1 ? state.ids : state.sel?.kind === 'sheet' ? [state.sel.id] : []);
+  const isMulti = () => state.ids.length > 1;
+  const sheetsUnder = (subsetId) => (state.set ? allSheets(state.set).filter((x) => !subsetId || x.path.some((g) => g.id === subsetId)).map((x) => x.sheet.id) : []);
+  const parseFields = (text) => { const out = new Map(); for (const line of String(text || '').split('\n')) { const m = /^\s*([A-Za-z][A-Za-z0-9_ ]{0,63})\s*=\s*(.*)$/.exec(line); if (m) out.set(m[1].trim().toUpperCase().replace(/\s+/g, '_'), m[2].trim()); } return out; };
+  async function propertiesMulti() {
+    const ids = selIds();
+    const { count, fields } = commonProps(state.set, ids);
+    const varies = t('sheetset.multi.varies');
+    const field = (key, label, extra = {}) => ({ key, label, value: fields[key].value, ...(fields[key].varies ? { placeholder: varies } : {}), max: 255, ...extra });
+    const own = Object.keys(fields).filter((k) => k !== 'title' && k !== 'description' && !MULTI_FIELDS.includes(k));
+    const ownText = own.map((k) => k + ' = ' + (fields[k].varies ? varies : fields[k].value)).join('\n');
+    const v = await formDialog({ title: t('sheetset.multi.title', { n: count }), text: t('sheetset.multi.text'), fields: [
+      field('title', t('sheetset.f.title')),
+      field('description', t('sheetset.f.description'), { multi: true }),
+      field('REVISION', t('sheetset.f.revision')),
+      field('DATE', t('sheetset.f.date')),
+      field('DRAWNBY', t('sheetset.f.drawnby')),
+      field('CHECKEDBY', t('sheetset.f.checkedby')),
+      { key: 'fields', label: t('sheetset.f.sheetfields'), value: ownText, multi: true, hint: t('sheetset.multi.clear') },
+    ] });
+    if (!v) return;
+    const changes = {};
+    for (const k of ['title', 'description']) if (v[k] !== fields[k].value) changes[k] = v[k];
+    for (const k of MULTI_FIELDS) if (v[k] !== fields[k].value) changes[k] = v[k] === '' ? null : v[k];
+    const was = parseFields(ownText);
+    for (const [k, val] of parseFields(v.fields)) {
+      if (val === varies || was.get(k) === val) continue;
+      changes[k] = val === '' ? null : val;
+    }
+    if (!Object.keys(changes).length) { print(t('sheetset.multi.nothing')); return; }
+    try {
+      const r = setProps(state.set, ids, changes);
+      edit(r.set, t('sheetset.multi.done', { changed: r.changed, n: count }));
+    } catch (err) { print(err instanceof SheetSetError ? err.message : String(err)); }
+  }
+  async function moveSel() {
+    const ids = selIds();
+    if (!ids.length) { print(t('sheetset.publish.sel.none')); return; }
+    const items = [['', t('sheetset.move.top')]];
+    const walk = (list, depth) => { for (const g of list) { items.push([g.id, '\u00a0\u00a0'.repeat(depth) + g.name]); walk(g.subsets, depth + 1); } };
+    walk(state.set.subsets, 0);
+    const pick = await pickList({ title: t('sheetset.move.title'), text: t('sheetset.move.text', { n: ids.length }), items, multi: false });
+    if (!pick) return;
+    edit(moveSheets(state.set, ids, pick[0] || null), t('sheetset.move.done', { n: ids.length }));
+  }
+  async function publishSel() {
+    const ids = selIds();
+    if (!ids.length) { print(t('sheetset.publish.sel.none')); return; }
+    busy(true);
+    print(t('sheetset.publish.sel.working', { n: ids.length }));
+    try {
+      const r = await publishSet(state.set, state.folder, { ids });
+      for (const n of r.report.notes) print('  ' + n);
+      if (!r.bytes) { print(t('sheetset.publish.nothing')); return; }
+      const name = state.set.name.replace(/[\\/:*?"<>|]+/g, '-') + ' - ' + t('sheetset.multi.title', { n: ids.length }) + '.pdf';
+      host?.download ? host.download(new Blob([r.bytes], { type: 'application/pdf' }), name) : null;
+      print(t('sheetset.publish.done', { n: r.report.pages, file: name }));
+    } catch (err) { print(t('sheetset.publish.failed', { why: err.message })); } finally { busy(false); }
+  }
   const selectedSubset = () => (state.sel?.kind === 'subset' ? state.sel.id : state.sel?.kind === 'sheet' ? allSheets(state.set).find((x) => x.sheet.id === state.sel.id)?.path.slice(-1)[0]?.id || null : null);
   async function addSheets() {
     const files = (await state.folder.list()).filter((p) => /\.(dwg|dxf)$/i.test(p));
@@ -276,6 +337,7 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet }
   async function renameSel() {
     const sel = state.sel;
     if (!sel) return;
+    if (isMulti()) { await propertiesMulti(); return; }
     if (sel.kind === 'subset') {
       const g = findSubset(state.set, sel.id);
       const v = await formDialog({ title: t('sheetset.rename.subset'), fields: [{ key: 'name', label: t('sheetset.f.name'), value: g.name, max: 255 }] });
@@ -301,15 +363,21 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet }
   async function removeSel() {
     const sel = state.sel;
     if (!sel || sel.kind === 'set') return;
+    if (isMulti()) {
+      const ids = selIds();
+      const k = await ask({ title: t('sheetset.remove.multi.title'), text: t('sheetset.remove.multi.text', { n: ids.length }), buttons: [['cancel', t('sheetset.cancel'), 'btn-line'], ['ok', t('sheetset.remove'), 'btn-plot']] });
+      if (k === 'ok') { state.sel = null; state.ids = []; edit(removeSheets(state.set, ids), t('sheetset.remove.multi.done', { n: ids.length })); }
+      return;
+    }
     if (sel.kind === 'subset') {
       const g = findSubset(state.set, sel.id);
       const k = await ask({ title: t('sheetset.remove.subset.title'), text: t('sheetset.remove.subset.text', { name: g.name }), buttons: [['cancel', t('sheetset.cancel'), 'btn-line'], ['ok', t('sheetset.remove'), 'btn-plot']] });
-      if (k === 'ok') { state.sel = null; edit(removeSubset(state.set, g.id)); }
+      if (k === 'ok') { state.sel = null; state.ids = []; edit(removeSubset(state.set, g.id)); }
       return;
     }
     const s = findSheet(state.set, sel.id);
     const k = await ask({ title: t('sheetset.remove.sheet.title'), text: t('sheetset.remove.sheet.text', { sheet: sheetLabel(s), file: s.file }), buttons: [['cancel', t('sheetset.cancel'), 'btn-line'], ['ok', t('sheetset.remove'), 'btn-plot']] });
-    if (k === 'ok') { state.sel = null; edit(removeSheet(state.set, s.id), t('sheetset.remove.done', { sheet: sheetLabel(s) })); }
+    if (k === 'ok') { state.sel = null; state.ids = []; edit(removeSheet(state.set, s.id), t('sheetset.remove.done', { sheet: sheetLabel(s) })); }
   }
   // WL.10: a numbering rule from fields ({DISCIPLINE}-{LEVEL}{SEQ:2}), applied now and (optionally) after every edit
   async function numberingDlg() {
@@ -330,14 +398,21 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet }
   }
   async function renumberDlg() {
     const inSub = selectedSubset();
+    const picked = selIds();
     const v = await formDialog({ title: t('sheetset.renumber.title'), text: t('sheetset.renumber.text'), fields: [
-      { key: 'which', label: t('sheetset.renumber.which'), value: inSub ? 'subset' : 'all', choices: [['all', t('sheetset.renumber.all')], ...(inSub ? [['subset', t('sheetset.renumber.subset', { name: findSubset(state.set, inSub).name })]] : [])] },
+      { key: 'which', label: t('sheetset.renumber.which'), value: picked.length > 1 ? 'sel' : inSub ? 'subset' : 'all', choices: [['all', t('sheetset.renumber.all')], ...(picked.length > 1 ? [['sel', t('sheetset.renumber.sel', { n: picked.length })]] : []), ...(inSub ? [['subset', t('sheetset.renumber.subset', { name: findSubset(state.set, inSub).name })]] : [])] },
       { key: 'prefix', label: t('sheetset.renumber.prefix'), value: 'A-', max: 40 },
       { key: 'start', label: t('sheetset.renumber.start'), value: '101', type: 'number' },
       { key: 'step', label: t('sheetset.renumber.step'), value: '1', type: 'number' },
       { key: 'digits', label: t('sheetset.renumber.digits'), value: '0', type: 'number' },
     ] });
     if (!v) return;
+    if (v.which === 'sel') {   // MW.72: only the selected sheets, in tree order; a number already in the way refuses the lot
+      const r = renumberSheets(state.set, picked, { prefix: v.prefix, start: +v.start, step: +v.step, digits: +v.digits });
+      if (r.clash) { print(t('sheetset.renumber.clash', { sheet: sheetLabel(r.clash.sheet), number: r.clash.number })); return; }
+      edit(r.set, t('sheetset.renumber.done'));
+      return;
+    }
     const ids = v.which === 'subset' ? allSheets(state.set).filter((x) => x.path.some((g) => g.id === inSub)).map((x) => x.sheet.id) : null;
     edit(renumber(state.set, ids, { prefix: v.prefix, start: +v.start, step: +v.step, digits: +v.digits }), t('sheetset.renumber.done'));
   }
@@ -430,7 +505,7 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet }
   function busy(on) { state.busy = on; sec.classList.toggle('is-busy', on); sec.setAttribute('aria-busy', String(on)); }
 
   const actions = {
-    open: openSet, new: newSet, close: closeSet, add: addSheets, newsheet: newSheet, subset: newSubset, rename: renameSel, remove: removeSel,
+    open: openSet, new: newSet, close: closeSet, add: addSheets, newsheet: newSheet, subset: newSubset, rename: renameSel, remove: removeSel, move: moveSel, publishsel: publishSel,
     renumber: renumberDlg, numbering: numberingDlg, props: properties, publish, update, list: sheetList, archive, undo, redo, download: downloadSet,
     publishdwg: async () => { const { publishDwgAction } = await import('./publish-set.js'); await publishDwgAction({ state, inSub: selectedSubset(), findSubset, ask, print, t, host, busy }); },   // 0.8 SU.912 (sx-classes): DWG per sheet, + PDF
   };
@@ -445,8 +520,10 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet }
 
   // ---- the tree ----
   let drag = null;
+  const isOn = (kind, id) => !!(state.sel && state.sel.kind === kind && state.sel.id === id) || (kind === 'sheet' && state.ids.includes(id));
   function row(kind, id, label, sub, depth, extra = {}) {
-    const li = el('li', { role: 'treeitem', className: 'cc-ss-' + kind + (state.sel && state.sel.kind === kind && state.sel.id === id ? ' is-sel' : ''), tabIndex: -1, 'aria-level': String(depth), 'aria-selected': String(!!(state.sel && state.sel.kind === kind && state.sel.id === id)), dataset: { kind, id }, ...extra },
+    const on = isOn(kind, id);
+    const li = el('li', { role: 'treeitem', className: 'cc-ss-' + kind + (on ? ' is-sel' : ''), tabIndex: -1, 'aria-level': String(depth), 'aria-selected': String(on), dataset: { kind, id }, ...extra },
       el('span', { className: 'cc-ss-label' }, label), sub ? el('span', { className: 'cc-ss-sub' }, sub) : null);
     return li;
   }
@@ -457,8 +534,9 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet }
       const a = b.dataset.ss;
       b.disabled = (!s && !['open', 'new'].includes(a)) || (a === 'undo' && !state.undo.length) || (a === 'redo' && !state.redo.length) || (a === 'download' && !state.unsaved) || ((a === 'update' || a === 'newsheet' || a === 'list') && !state.writable);
     }
-    if (!s) { tree.replaceChildren(); return; }
-    const ul = el('ul', { role: 'tree', className: 'cc-ss-tree', 'aria-label': t('sheetset.tree') });
+    if (!s) { tree.replaceChildren(); showFoot(); return; }
+    const had = tree.contains(document.activeElement) ? document.activeElement.dataset?.id : null;   // keep the keyboard where it was across the redraw
+    const ul = el('ul', { role: 'tree', className: 'cc-ss-tree', 'aria-multiselectable': 'true', 'aria-label': t('sheetset.tree') });
     const top = row('set', 'set', s.name, state.folder?.name + (state.writable ? '' : ' · ' + t('sheetset.readonly.short')) + (state.unsaved ? ' · ' + t('sheetset.unsaved') : ''), 1, { 'aria-expanded': 'true' });   // i18n-ignore (a separator)
     const grp = el('ul', { role: 'group' });
     const sheets = (list, into, depth) => { for (const sh of list) into.append(row('sheet', sh.id, sheetLabel(sh), sh.file + ' › ' + sh.layout, depth, { draggable: 'true', title: sh.description || '' })); };
@@ -479,21 +557,66 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet }
     tree.replaceChildren(ul);
     const cur = tree.querySelector('.is-sel') || tree.querySelector('[role=treeitem]');
     if (cur) cur.tabIndex = 0;
+    if (had) tree.querySelector('[data-id="' + CSS.escape(had) + '"]')?.focus();
+    showFoot();
   }
   const itemOf = (e) => e.target.closest?.('[role=treeitem]');
-  /** Select a row in place (no redraw: a double-click's second click must find the same row). */
-  function selectRow(li) {
-    for (const x of tree.querySelectorAll('[role=treeitem]')) { const on = x === li; x.classList.toggle('is-sel', on); x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; }
-    state.sel = { kind: li.dataset.kind, id: li.dataset.id };
-    li.focus();
+  const foot = sec.querySelector('[data-sheetset-foot]');
+  function showFoot() { if (!foot) return; const n = state.ids.length; foot.hidden = n < 2; foot.textContent = n > 1 ? t('sheetset.sel.count', { n }) : ''; }
+  const treeItems = () => [...tree.querySelectorAll('[role=treeitem]')];
+  function paint(focusLi) {
+    for (const x of treeItems()) { const on = isOn(x.dataset.kind, x.dataset.id); x.classList.toggle('is-sel', on); x.setAttribute('aria-selected', String(on)); x.tabIndex = x === focusLi ? 0 : -1; }
+    showFoot();
+    focusLi?.focus();
   }
-  tree.addEventListener('click', (e) => { const li = itemOf(e); if (li) selectRow(li); });
+  /**
+   * Select a row in place (no redraw: a double-click's second click must find the same row). mode: 'one' (plain click),
+   * 'toggle' (Ctrl/Cmd+click: add or take away one sheet), 'range' (Shift+click or Shift+Arrow: from the anchor to here, in tree
+   * order; a subset with Shift takes its sheets). A subset on its own stays a single selection.
+   */
+  function selectRow(li, mode = 'one') {
+    const kind = li.dataset.kind, id = li.dataset.id;
+    if (mode === 'toggle' && kind === 'sheet') {
+      const cur = selIds();
+      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+      const order = allSheets(state.set).map((x) => x.sheet.id);
+      const sorted = next.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      state.ids = sorted.length > 1 ? sorted : [];
+      state.sel = { kind: 'sheet', id: cur.includes(id) && sorted.length ? sorted[sorted.length - 1] : id };
+      state.anchor = id;
+    } else if (mode === 'range' && kind === 'subset') {
+      const ids = sheetsUnder(id);
+      state.ids = ids.length > 1 ? ids : [];
+      state.sel = ids.length === 1 ? { kind: 'sheet', id: ids[0] } : { kind, id };
+    } else if (mode === 'range' && kind === 'sheet') {
+      const order = allSheets(state.set).map((x) => x.sheet.id);
+      const a = order.indexOf(state.anchor && order.includes(state.anchor) ? state.anchor : state.sel?.kind === 'sheet' ? state.sel.id : id), b = order.indexOf(id);
+      const ids = order.slice(Math.min(a, b), Math.max(a, b) + 1);
+      state.ids = ids.length > 1 ? ids : [];
+      state.sel = { kind, id };
+      if (!state.anchor) state.anchor = order[a];
+    } else {
+      state.ids = [];
+      state.sel = { kind, id };
+      state.anchor = kind === 'sheet' ? id : null;
+    }
+    paint(li);
+  }
+  tree.addEventListener('click', (e) => { const li = itemOf(e); if (li) selectRow(li, e.shiftKey ? 'range' : e.ctrlKey || e.metaKey ? 'toggle' : 'one'); });
   tree.addEventListener('dblclick', (e) => { const li = itemOf(e); if (li?.dataset.kind === 'sheet') openSel(li.dataset.id); else if (li) renameSel(); });
   tree.addEventListener('keydown', (e) => {
     const items = [...tree.querySelectorAll('[role=treeitem]')];
     const li = itemOf(e);
     const i = items.indexOf(li);
-    const go = (j) => { const x = items[Math.max(0, Math.min(items.length - 1, j))]; if (x) selectRow(x); };
+    const go = (j, extend = false) => {
+      const x = items[Math.max(0, Math.min(items.length - 1, j))];
+      if (!x) return;
+      if (!extend) { selectRow(x); return; }
+      let k = items.indexOf(x);
+      const dir = j >= i ? 1 : -1;
+      while (items[k] && items[k].dataset.kind !== 'sheet') k += dir;   // Shift+Arrow extends over sheets only
+      if (items[k]) selectRow(items[k], 'range');
+    };
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && li?.dataset.kind === 'sheet') {
       e.preventDefault();
       const x = allSheets(state.set).find((y) => y.sheet.id === li.dataset.id);
@@ -503,11 +626,23 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet }
       return;
     }
     switch (e.key) {
-      case 'ArrowDown': e.preventDefault(); go(i + 1); break;
-      case 'ArrowUp': e.preventDefault(); go(i - 1); break;
+      case 'ArrowDown': e.preventDefault(); go(i + 1, e.shiftKey); break;
+      case 'ArrowUp': e.preventDefault(); go(i - 1, e.shiftKey); break;
+      case 'a': case 'A':
+        if (!(e.ctrlKey || e.metaKey)) break;
+        e.preventDefault();
+        if (li) {   // every sheet of the subset in focus (a sheet: the subset it is in; none: the whole set)
+          const own = li.dataset.kind === 'subset' ? li.dataset.id : li.dataset.kind === 'sheet' ? allSheets(state.set).find((x) => x.sheet.id === li.dataset.id)?.path.slice(-1)[0]?.id || null : null;
+          const ids = sheetsUnder(own);
+          state.ids = ids.length > 1 ? ids : [];
+          if (li.dataset.kind === 'sheet') state.anchor = state.anchor || li.dataset.id;
+          paint(li);
+        }
+        break;
+      case 'Escape': if (state.ids.length) { e.preventDefault(); state.ids = []; if (li?.dataset.kind === 'sheet') state.sel = { kind: 'sheet', id: li.dataset.id }; paint(li); } break;
       case 'Home': e.preventDefault(); go(0); break;
       case 'End': e.preventDefault(); go(items.length - 1); break;
-      case 'Enter': e.preventDefault(); if (li?.dataset.kind === 'sheet') openSel(li.dataset.id); else renameSel(); break;
+      case 'Enter': e.preventDefault(); if (li?.dataset.kind === 'sheet' && !isMulti()) openSel(li.dataset.id); else renameSel(); break;
       case 'F2': e.preventDefault(); renameSel(); break;
       case 'Delete': e.preventDefault(); removeSel(); break;
       default: break;

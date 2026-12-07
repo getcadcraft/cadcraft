@@ -2,7 +2,7 @@
 title: 3D modeļa eksportēšana kā USD
 summary: Ierakstiet 3D cilnes cietos ķermeņus kā USD rendera programmām un citai 3D programmatūrai.
 keywords: usd, usda, usdc, usdz, openusd, eksportēt, 3d, cietie ķermeņi, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D cilnes cietos ķermeņus var ierakstīt kā USD.

@@ -2,7 +2,7 @@
 title: Beka izigaba zensimbi nezingxenye ezijwayelekile
 summary: Dweba izigaba zensimbi, izinhlangothi nezilungu ezi-3D kusuka etafuleni elishicilelwe lezigaba, beka izikulufo, amanathi, amawashari, izikhonkwane, amabheringi, izinkasa nezigiya ngokwamazinga awo, bese uzihlela ohlwini lwezingxenye.
 keywords: insimbi, isigaba, iphrofayili, ishepu, w shape, wide flange, i-beam, ichaneli, i-angle, hss, ithyubhu, ipayipi, ipe, hea, heb, upn, ibhimu, insika, ilunga, ukuphakama, aisc, en 10365, izikulufo, inathi, iwashari, isikhonkwane, ibheringi, inkasa, igiya, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, izingxenye ezijwayelekile, uhlu lwezingxenye, bill of materials, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Ethebhini le-{{ui:Standard}} lomtapo kukhona izinhlobo ezimbili zezinto, zenziwe lapha ngokusekelwe kumathebula ashicilelwe (akukho okulandwayo):

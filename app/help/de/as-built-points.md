@@ -2,7 +2,7 @@
 title: Ist-Punkte prüfen
 summary: Lesen Sie die Punkte, die ein Vermessungstrupp gemessen hat, und vergleichen Sie sie mit den Punkten und Blöcken der Zeichnung: innerhalb oder außerhalb einer Toleranz, nicht gemessen, überzählig – in der Zeichnung markiert und als CSV-Bericht geschrieben.
 keywords: Ist-Maß, Ist, as-built, as built, asbuilt, Vermessung, survey, Totalstation, total station, Absteckung, abstecken, setting out, stake out, Punktdatei, point file, csv, txt, pnezd, penzd, xyz, Toleranz, tolerance, Abweichung, deviation, prüfen, check, vergleichen, compare, exportpoints, Layoutpunkte, layout points
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (Alias ASB) ist die andere Hälfte von {{cmd:EXPORTPOINTS}}: Sie exportieren die Punkte der Zeichnung für das Feld, der Trupp steckt sie ab und misst, was tatsächlich gebaut wurde, und ASBUILT vergleicht deren Datei mit der Zeichnung.

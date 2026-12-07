@@ -2,7 +2,7 @@
 title: Ucrtavanje izvedenog stanja preko oblaka točaka
 summary: Priložite lasersko skeniranje (LAS, LAZ, E57, PLY, PCD, PTX, PTS ili XYZ) ispod crteža, izrežite tlocrtni isječak kroz njega i ucrtajte zidove, vrata i stupove uz hvatanje objekata na njegove točke.
 keywords: oblak točaka, pointcloudattach, pcattach, pointcloud, pc, lasersko skeniranje, skeniranje, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, izvedeno stanje, snimanje, isječak, rez tlocrta, čvor, hvatanje, ucrtavanje, postojeće stanje
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Što ćete izraditi

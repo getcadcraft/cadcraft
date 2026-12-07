@@ -2,7 +2,7 @@
 title: Çertyoju məhdudlaşdırın
 summary: Həndəsi və ölçü məhdudiyyətləri ilə xətləri üfüqi, uclarını birlikdə və ölçüləri sabit saxlayın; ölçünü dəyişdikdə çertyoj da ardınca dəyişsin.
 keywords: məhdudiyyət, məhdudiyyətlər, parametrik, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, sərbəstlik dərəcələri, tam məhdudlaşdırılmış
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Nə yaradacaqsınız

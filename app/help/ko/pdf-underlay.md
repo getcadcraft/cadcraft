@@ -2,7 +2,7 @@
 title: PDF 언더레이와 PDF 가져오기
 summary: 도면 아래에 PDF 페이지를 놓고 추적하여 플롯하거나, 페이지의 선과 문자를 도면 객체로 바꿉니다.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, 언더레이, 추적, PDF 가져오기, 스캔, 평면도, 흐리기, 클립, 도면층, 스냅, PDF 열기
-from: aa301d0f
+from: d7648609
 ---
 
 ## PDF 페이지를 가져오는 두 가지 방법

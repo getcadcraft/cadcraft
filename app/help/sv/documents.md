@@ -2,7 +2,7 @@
 title: Dokument: utcheckning, revisioner och utgivning
 summary: Håll ordning på ritningarna i en projektmapp. Checka ut en fil så att ingen annan ändrar den, checka in den som en ny revision, skicka den på granskning och ge ut den med godkännarens namn. Historik, vad som använder vad, en stycklista och ritningshuvuden som visar revisionen.
 keywords: projektinställningar, godkännare, administratörer, revisionsbokstäver, ASME, skrivskyddad, jämför revisioner, öppna kopia, partcraft, bimcraft, documents, DOCUMENTS, DOCS, valv, dokumenthantering, pdm, checka ut, checka in, utcheckning, incheckning, lås, revision, rev, revisionsbokstav, utgivning, utgiven, godkänn, godkännande, granskning, föråldrad, var används, bom, stycklista, ritningshuvud, revisionsruta, projektmapp
-from: ee938722
+from: 28c2471f
 ---
 
 ## Vad du skapar

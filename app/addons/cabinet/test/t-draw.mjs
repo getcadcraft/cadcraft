@@ -33,7 +33,7 @@ section('Plan and front view');
   const wall = D.planEnts(M.cleanCabinet({ type: 'wall' }, R), R, 1);
   ok(wall.filter((e) => e.type === 'line').length === 2, 'plan: a wall cabinet is crossed');
   const pm = D.planEnts(cab, R, 0.001);
-  ok(near(pm[0].pts[2].x, 0.6) && near(pm[0].pts[2].y, 0.56), 'in a metre drawing (k = 0.001) the same cabinet is 0.6 × 0.56');
+  ok(near(pm[0].pts[2].x, 0.6) && near(pm[0].pts[2].y, 0.56), 'in a meter drawing (k = 0.001) the same cabinet is 0.6 × 0.56');
   const pair = D.planEnts(M.cleanCabinet({ type: 'base', w: 800 }, R), R, 1);
   ok(pair.filter((e) => e.type === 'poly').length === 3, 'plan: a pair of doors = two fronts');
 

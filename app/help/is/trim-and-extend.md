@@ -2,7 +2,7 @@
 title: Klippa og lengja
 summary: Klipptu línur til baka þar sem aðrar skerast og lengdu þær til að mæta öðrum, eitt stykki í einu eða mörg í einu með því að draga slóð í gegnum þau.
 keywords: trimextendmode, gluggadráttur, klippa, lengja, tr, ex, hraðklipping, dráttur, frjáls teikning, slóð, girðing, skerast, shift, skurðarbrúnir, mörk, edgemode, hamur, staðall, hraður, eyða, forskoðun, veggir, hreinsun
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Það sem þú lærir

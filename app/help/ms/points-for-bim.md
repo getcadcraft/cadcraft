@@ -2,7 +2,7 @@
 title: Titik untuk program BIM
 summary: Eksport titik, dan titik sisipan blok dengan huraian, kepada fail CSV atau TXT yang diimport oleh program BIM dan perisian tinjauan.
 keywords: eksport titik, exportpoints, exppts, titik, csv, txt, pnezd, penzd, xyz, titik tinjauan, koordinat, bim, penandaan tapak, fail titik, northing, easting, aras
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Apa yang akan anda hasilkan

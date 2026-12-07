@@ -2,7 +2,7 @@
 title: Skico me stilolaps dhe merr gjeometri të saktë
 summary: Vizato me dorë të lirë me stilolaps, mi ose gisht dhe çdo vijë bëhet një vijë, rreth, hark, drejtkëndësh ose polivijë e pastër kur e ngre stilolapsin, e kapur te ajo që është tashmë e vizatuar, me madhësinë gati për ta shkruar mbi të.
 keywords: skicë, stilolaps, stilus, dorë e lirë, gisht, pastro, saktë, kap, SKETCHLIVE, SKETCHFIX, madhësi, shkruaj mbi, presion, trashësi vije, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Nis {{cmd:SKETCHLIVE}} (ose zgjidh **Vizato › Më shumë › Skico me stilolaps**) dhe vizato një vijë duke shtypur dhe zvarritur. Kur e ngre stilolapsin, CadCraft lexon atë që dove dhe e vendos në vizatim:

@@ -2,7 +2,7 @@
 title: Teksti ja siltide lisamine
 summary: Aseta ruumide sildid üherealise tekstiga, kirjuta murduvad märkused paigas oleva lõigutekstiga ja muuda teksti hiljem.
 keywords: tekst, dtext, mtext, mleader, multileader, viiktekst, revcloud, pilvkontuur, pilv, otsi, asenda, otsi ja asenda, lõik, murdmine, reavahe, silt, märkus, märkused, kõrgus, joondus, textmask, taustamask, mask, wipeout, pööre, redigeeri teksti, ddedit, textedit, kirjatüüp
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Mida sa valmistad

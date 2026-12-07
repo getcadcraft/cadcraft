@@ -2,7 +2,7 @@
 title: "אילוץ שרטוט"
 summary: "שמרו על קווים אופקיים, קצוות מחוברים וגדלים קבועים עם אילוצים גאומטריים ואילוצי מידה, ותנו לשרטוט לעקוב אחרי השינוי כשמשנים גודל."
 keywords: אילוץ, אילוצים, פרמטרי, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, דרגות חופש, מאולץ במלואו
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## מה תיצרו

@@ -2,7 +2,7 @@
 title: Kəsmək və uzatmaq
 summary: Xətləri onları kəsən digərlərinə qədər kəsin və digərlərinə çatmaq üçün uzadın, bir-bir və ya yola sürükləyərək bir çox parçanı birdən.
 keywords: trimextendmode, pəncərə ilə sürükləmə, kəsmək, uzatmaq, tr, ex, sürətli kəsmə, sürükləmə, sərbəst əl, yol, çəpər, kəsişmə, shift, kəsən kənarlar, sərhəd kənarları, edgemode, rejim, standart, sürətli, silmək, önizləmə, divarlar, təmizləmə
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Nəyi öyrənəcəksiniz

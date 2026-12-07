@@ -2,7 +2,7 @@
 title: Apkarpyti ir pratęsti
 summary: Apkarpykite linijas iki vietos, kur jas kerta kitos, ir pailginkite jas, kad susijungtų su kitomis – po vieną gabalėlį arba daug iš karto, vilkdami kelią per jas.
 keywords: trimextendmode, lango vilkimas, apkarpyti, pratęsti, tr, ex, greitas apkarpymas, vilkimas, laisva ranka, kelias, tvora, kirtimas, shift, pjovimo briaunos, ribinės briaunos, edgemode, režimas, standartinis, greitas, ištrinti, peržiūra, sienos, valymas
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Ką sužinosite

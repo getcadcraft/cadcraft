@@ -2,7 +2,7 @@
 title: Spiekbrief: die 40 gewone opdragte
 summary: 'n Bladsy met die 40 opdragte wat jy die meeste sal gebruik, hul kort name, en die sleutels wat tyd bespaar. Laai dit as 'n PDF af om te druk.
 keywords: spiekbrief, vinnige verwysing, opdragte, aliasse, kort name, beginner, vee uit, snoei, druk, pdf, kortpaaie
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Tik die kort naam (die alias) en druk Enter, of klik op die gereedskap. Esc kanselleer. Enter op 'n leë reël herhaal die laaste opdrag.

@@ -2,7 +2,7 @@
 title: 在點雲上描繪竣工線
 summary: 將雷射掃描（LAS、LAZ、E57、PLY、PCD、PTX、PTS 或 XYZ）附加在圖面下方，從中切出平面切片，並以物件鎖點沿其點繪製牆、門與柱。
 keywords: 點雲, pointcloudattach, pcattach, pointcloud, pc, 雷射掃描, scan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, 竣工, as-built, as built, 測量, 切片, 平面切割, node, 鎖點, trace, 現況條件
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## 產出內容

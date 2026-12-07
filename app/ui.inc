@@ -43,6 +43,7 @@ $__tools = [
         ['ELLIPSE', 'egg', Lang::t('ui.ellipse'), Lang::t('ui.ellipse_el')],
         ['TEXT', 'type', Lang::t('ui.text'), Lang::t('toolbar.text.title')],
         ['MTEXT', 'text-paragraph', Lang::t('toolbar.mtext'), Lang::t('toolbar.mtext.title')],
+        ['QRCODE', 'qr-code', Lang::t('toolbar.qr'), Lang::t('toolbar.qr.title')],   // MW.32 (qr-cmd.js)
         ['TEXTPATH', 'bezier2', Lang::t('toolbar.textpath'), Lang::t('toolbar.textpath.title')],   // suggestion 2177 (textpath-cmd.js)
         ['MLINE', 'list', Lang::t('toolbar.mline'), Lang::t('toolbar.mline.title')],
         ['STYLE', 'fonts', Lang::t('toolbar.style'), Lang::t('toolbar.style.title')],
@@ -194,6 +195,7 @@ $__more = [
         ['BOMTABLE', Lang::t('input.cmd.blocks.bomtable'), 'BOM'],
         ['BOMEDIT', Lang::t('input.cmd.blocks.bomedit'), 'BOMEDIT'],
         ['BOMUPDATE', Lang::t('input.cmd.blocks.bomupdate'), 'BOMUPDATE'],
+        ['CREDITS', Lang::t('input.cmd.blocks.credits'), 'CREDITS'],   // FX.750: had no button anywhere (ribbon-only); the Library credits table
         ['BOMEXPORT', Lang::t('input.cmd.blocks.bomexport'), 'BOMEXPORT'],
         ['XATTACH', Lang::t('toolbar.xattach'), 'XA'],
         ['XREF', Lang::t('toolbar.xref'), 'XR'],
@@ -230,7 +232,8 @@ $__more = [
         ['ISOLATEOBJECTS', Lang::t('toolbar.isolateobjects'), 'ISOLATE'],   // ORS.5 (objhide-cmd.js)
         ['HIDEOBJECTS', Lang::t('toolbar.hideobjects'), 'HIDEOBJECTS'],
         ['UNISOLATEOBJECTS', Lang::t('toolbar.unisolateobjects'), 'UNISOLATE'],
-        ['LAYLOCKFADE', Lang::t('toolbar.laylockfade'), 'LAYLOCKFADE'],   // ORS.28 (lockedlayers-cmd.js)
+        ['LAYLOCKFADE', Lang::t('toolbar.laylockfade'), 'LAYLOCKFADE'],
+        ['EDITFADE', Lang::t('toolbar.editfade'), 'EDITFADE'],   // MW.90 (inside-rest-cmd.js)   // ORS.28 (lockedlayers-cmd.js)
         ['LAYERSTATE', Lang::t('toolbar.layerstate'), 'LAS'],   // ORS3.8 (layerstates-cmd.js)
         ['SPLIT 2V', Lang::t('toolbar.split.2v'), 'SPLIT'],
         ['SPLIT 2H', Lang::t('toolbar.split.2h'), 'SPLIT'],
@@ -266,6 +269,7 @@ $__more = [
         ['ALIASEDIT', Lang::t('toolbar.aliasedit'), 'ALIASEDIT'],
         ['LISPEDIT', Lang::t('toolbar.lispedit'), 'VLIDE'],   // ORS.31 (lispedit-ui.js)
         ['SHORTCUTS', Lang::t('toolbar.shortcuts'), 'KEYS'],   // 0.5 WL.18
+        ['OPTIONKEYS', Lang::t('input.cmd.tools.optionkeys'), 'OPTKEYS'],   // FX.750: had no button anywhere (ribbon-only); OPT.1 option letters
         ['LASER', Lang::t('toolbar.laser'), 'LASER'],   // 0.7 SU.772: the Laser panel (laser-cad.js)
         ['FLOORS', Lang::t('plan2d.toolbar.floors'), 'FLR'],   // 0.9 PLAN2D.3: stacked floors (floors-ui.js)
         ['CLASSES', Lang::t('sx.classes.toolbar'), 'CLS'],   // 0.8 SU.912: the Classes panel (classes-ui.js)
@@ -313,6 +317,7 @@ $__more = [
         ['BREAK', Lang::t('toolbar.break'), 'BR'],
         ['LENGTHEN', Lang::t('toolbar.lengthen'), 'LEN'],
         ['OVERKILL', Lang::t('toolbar.overkill'), 'OVERKILL'],   // ORS.3 (overkill-cmd.js)
+        ['CLEANUP', Lang::t('toolbar.geomclean'), 'CLEANUP'],   // MW.25 (geomclean-cmd.js)
         ['DRAWORDER', Lang::t('toolbar.draworder'), 'DRAWORDER'],   // ORS.4 (draworder-cmd.js)
         ['TEXTTOFRONT', Lang::t('toolbar.texttofront'), 'TEXTTOFRONT'],
         ['HATCHTOBACK', Lang::t('toolbar.hatchtoback'), 'HATCHTOBACK'],
@@ -554,7 +559,7 @@ foreach ($__more['Draw'] as $__m) {
           <details class="cc-menu" data-layer-menu>
             <summary class="cc-linkbtn" title="<?= Lang::e('layers.tools.title') ?>"><i class="bi bi-sliders" aria-hidden="true"></i> <?= Lang::e('layers.tools') ?></summary>
             <div class="cc-menu-list" role="menu" aria-label="<?= Lang::e('layers.tools.title') ?>">
-              <?php foreach ([['LAYISO', 'layers.tools.iso'], ['LAYUNISO', 'layers.tools.uniso'], ['LAYOFF', 'layers.tools.off'], ['LAYFRZ', 'layers.tools.frz'], ['LAYMCUR', 'layers.tools.mcur'], null, ['LAYERSTATE', 'layerstate.tools'], null, ['LAYON', 'layers.tools.on'], ['LAYTHW', 'layers.tools.thw'], null, ['LAYGROUP N', 'plan2d.tools.group.new'], ['LAYGROUP S', 'plan2d.tools.group.std'], ['LAYGROUP P', 'plan2d.tools.group.prefix'], null, ['LAYMRG', 'layers.tools.mrg'], ['LAYDEL', 'layers.tools.del'], ['RENAME', 'layers.tools.ren']] as $__lt): ?>
+              <?php foreach ([['LAYISO', 'layers.tools.iso'], ['LAYUNISO', 'layers.tools.uniso'], ['LAYOFF', 'layers.tools.off'], ['LAYFRZ', 'layers.tools.frz'], ['LAYMCUR', 'layers.tools.mcur'], ['LAYWALK', 'layers.tools.walk'], null, ['LAYERSTATE', 'layerstate.tools'], null, ['LAYON', 'layers.tools.on'], ['LAYTHW', 'layers.tools.thw'], null, ['LAYGROUP N', 'plan2d.tools.group.new'], ['LAYGROUP S', 'plan2d.tools.group.std'], ['LAYGROUP P', 'plan2d.tools.group.prefix'], null, ['LAYMRG', 'layers.tools.mrg'], ['LAYDEL', 'layers.tools.del'], ['RENAME', 'layers.tools.ren']] as $__lt): ?>
                 <?php if (!$__lt): ?><hr><?php continue; endif; ?>
                 <button type="button" role="menuitem" data-cmd="<?= e($__lt[0]) ?>"><?= Lang::e($__lt[1]) ?> <kbd><?= e($__lt[0]) ?></kbd></button>
               <?php endforeach; ?>
@@ -596,7 +601,7 @@ foreach ($__more['Draw'] as $__m) {
           <details class="cc-menu" data-sheetset-menu>
             <summary class="cc-linkbtn" title="<?= Lang::e('sheetset.menu.title') ?>"><i class="bi bi-list-ul" aria-hidden="true"></i> <?= Lang::e('sheetset.menu') ?></summary>
             <div class="cc-menu-list" role="menu" aria-label="<?= Lang::e('sheetset.menu.title') ?>">
-              <?php foreach ([['open', 'sheetset.m.open'], ['new', 'sheetset.m.new'], null, ['add', 'sheetset.m.add'], ['newsheet', 'sheetset.m.newsheet'], ['subset', 'sheetset.m.subset'], ['rename', 'sheetset.m.rename'], ['remove', 'sheetset.m.remove'], ['renumber', 'sheetset.m.renumber'], ['numbering', 'sheetset.m.numbering'], ['props', 'sheetset.m.props'], null, ['publish', 'sheetset.m.publish'], ['publishdwg', 'sx.classes.ss.publishdwg'], ['update', 'sheetset.m.update'], ['list', 'sheetset.m.list'], ['archive', 'sheetset.m.archive'], null, ['undo', 'sheetset.m.undo'], ['redo', 'sheetset.m.redo'], ['download', 'sheetset.m.download'], ['close', 'sheetset.m.close']] as $__ss): ?>
+              <?php foreach ([['open', 'sheetset.m.open'], ['new', 'sheetset.m.new'], null, ['add', 'sheetset.m.add'], ['newsheet', 'sheetset.m.newsheet'], ['subset', 'sheetset.m.subset'], ['rename', 'sheetset.m.rename'], ['remove', 'sheetset.m.remove'], ['move', 'sheetset.m.move'], ['renumber', 'sheetset.m.renumber'], ['numbering', 'sheetset.m.numbering'], ['props', 'sheetset.m.props'], null, ['publish', 'sheetset.m.publish'], ['publishsel', 'sheetset.m.publishsel'], ['publishdwg', 'sx.classes.ss.publishdwg'], ['update', 'sheetset.m.update'], ['list', 'sheetset.m.list'], ['archive', 'sheetset.m.archive'], null, ['undo', 'sheetset.m.undo'], ['redo', 'sheetset.m.redo'], ['download', 'sheetset.m.download'], ['close', 'sheetset.m.close']] as $__ss): ?>
                 <?php if (!$__ss): ?><hr><?php continue; endif; ?>
                 <button type="button" role="menuitem" data-ss="<?= e($__ss[0]) ?>"><?= Lang::e($__ss[1]) ?></button>
               <?php endforeach; ?>
@@ -605,6 +610,7 @@ foreach ($__more['Draw'] as $__m) {
         </span>
       </div>
       <div data-sheetset-tree></div>
+      <p class="cc-note" data-sheetset-foot aria-live="polite" hidden></p>
       <p class="cc-note" data-sheetset-empty><?= Lang::e('sheetset.empty') ?></p>
     </section>
     <section class="cc-sec">
@@ -716,6 +722,15 @@ foreach ($__more['Draw'] as $__m) {
             <label for="cc-plot-scale"><?= Lang::e('ui.scale') ?></label>
             <select id="cc-plot-scale" class="cc-select" data-plot-scale></select>
           </div>
+          <div class="cc-props" data-plot-tilebox hidden>
+            <label for="cc-plot-tile"><?= Lang::e('plot.tile.label') ?></label>
+            <div class="cc-row">
+              <input id="cc-plot-tile" type="checkbox" data-plot-tile title="<?= Lang::e('plot.tile.title') ?>">
+              <label for="cc-plot-overlap"><?= Lang::e('plot.tile.overlap') ?></label>
+              <input id="cc-plot-overlap" class="cc-input" type="number" min="0" max="100" step="1" value="10" size="4" inputmode="decimal" data-plot-overlap>
+              <label class="cc-ds-check" for="cc-plot-skipempty"><input id="cc-plot-skipempty" type="checkbox" data-plot-skipempty> <?= Lang::e('plot.tile.skip_empty') ?></label>
+            </div>
+          </div>
           <div class="cc-props">
             <label for="cc-plot-style"><?= Lang::e('plotstyle.plot.label') ?></label>
             <div class="cc-row">
@@ -750,6 +765,7 @@ foreach ($__more['Draw'] as $__m) {
         <button type="button" class="btn-line btn-sm-cc" data-plot-dwf title="<?= Lang::e('plot.dwf.title') ?>"><?= Lang::e('plot.dwf') ?></button>
         <button type="button" class="btn-line btn-sm-cc" data-plot-png title="<?= Lang::e('plot.png.title') ?>"><?= Lang::e('plot.png') ?></button>
         <button type="button" class="btn-line btn-sm-cc" data-plot-svg title="<?= Lang::e('plot.svg.title') ?>"><?= Lang::e('plot.svg') ?></button>
+        <button type="button" class="btn-line btn-sm-cc" data-plot-html title="<?= Lang::e('plot.html.title') ?>"><?= Lang::e('plot.html') ?></button>
         <button type="button" class="btn-line btn-sm-cc" data-plot-open><?= Lang::e('ui.open_print') ?></button>
         <button type="button" class="btn-line btn-sm-cc" data-plot-print><?= Lang::e('plot.print') ?></button>
         <button type="button" class="btn-plot btn-sm-cc" data-plot-save><?= Lang::e('ui.download_pdf') ?></button>

@@ -17,7 +17,7 @@ Opening a PDF with {{ui:Open}} asks which of the two you want.
 
 1. Type `PDFATTACH` (or `PDFATT`) and choose the PDF. If it has several pages, type the page number.
 2. Click the insertion point (the page's lower-left corner).
-3. Press {{key:Enter}} for the page's true size, or type the scale: drawing units per PDF point (a point is 1/72 inch, so 0.3528 in a millimetre drawing).
+3. Press {{key:Enter}} for the page's true size, or type the scale: drawing units per PDF point (a point is 1/72 inch, so 0.3528 in a millimeter drawing).
 4. Press {{key:Enter}} for no turn, or type an angle.
 
 The page is an object like a block reference: move, rotate, scale, copy, erase and put it on a layer. Switch its layer off and it disappears. Zoom in and the page is drawn again sharply.
@@ -44,6 +44,6 @@ A DWG or DXF 2000 keeps the underlay as a link: the file's name, the page, where
 2. Click where the page's lower-left corner goes.
 3. Press {{key:Enter}} for true size, type a scale, or choose **Two points**: the page is drawn at true size, then you click two points of a distance you know and type the real distance; everything is scaled to match.
 
-Lines become lines and polylines, circles and arcs are recognised, filled shapes become solid hatches, and text becomes text on a layer ending in `-TEXT`. It is one undo step. Pictures in the PDF are not imported: attach the page instead. A scan (a page that is only a picture) has no lines to import.
+Lines become lines and polylines, circles and arcs are recognized, filled shapes become solid hatches, and text becomes text on a layer ending in `-TEXT`. It is one undo step. Pictures in the PDF are not imported: attach the page instead. A scan (a page that is only a picture) has no lines to import.
 
 PDFs are read as untrusted files: no scripts run, and a very large page is cut short and said so.

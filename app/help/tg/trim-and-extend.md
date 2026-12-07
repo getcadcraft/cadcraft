@@ -2,7 +2,7 @@
 title: Бурдан ва дароз кардан
 summary: Хатҳоро дар ҷоҳое, ки дигарон аз онҳо мегузаранд, бурида, то ба дигарон расидан дароз кунед, як-як пора ё якбора бо кашидани роҳе тавассути онҳо.
 keywords: trimextendmode, window drag, trim, extend, tr, ex, quick trim, drag, freehand, path, fence, crossing, shift, cutting edges, boundary edges, edgemode, mode, standard, quick, erase, preview, walls, cleanup
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Чиро меомӯзед

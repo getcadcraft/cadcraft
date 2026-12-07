@@ -2,7 +2,7 @@
 title: នាំចេញម៉ូដែល 3D ជា USD
 summary: សរសេរវត្ថុរឹងនៃផ្ទាំង 3D ជា USD សម្រាប់កម្មវិធីរេនឌ័រ និងកម្មវិធី 3D ផ្សេងទៀត។
 keywords: usd, usda, usdc, usdz, openusd, នាំចេញ, 3d, វត្ថុរឹង, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 វត្ថុរឹងនៃផ្ទាំង 3D អាចត្រូវបានសរសេរជា USD។

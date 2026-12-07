@@ -2,7 +2,7 @@
 title: Eskizleri diğer parça modelleyicilere taşıyın ve onlardan alın
 summary: Çiziminizi bir parça modelleyicide tek bir kısıtlı eskize dönüştüren bir makro yazın ve birinden dışa aktarılmış bir eskizi açın.
 keywords: eskiz, makro, swb, vba, dışa aktarma, parça modelleyici, genel değişkenler, denklemler, ilişkiler, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

@@ -2,7 +2,7 @@
 title: Piirrä toteutuneet viivat pistepilven päälle
 summary: Liitä laserskannaus (LAS, LAZ, E57, PLY, PCD, PTX, PTS tai XYZ) piirustuksen alle, leikkaa siitä pohjapiirroksen viipale ja piirrä seinät, ovet ja pilarit kohteen tartunnalla sen pisteisiin.
 keywords: pistepilvi, pointcloudattach, pcattach, pointcloud, pc, laserskannaus, skannaus, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, toteutunut, toteutunut tila, mittaus, viipale, pohjapiirroksen leikkaus, solmu, tartunta, jäljitys, nykytila
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Mitä teet

@@ -2,7 +2,7 @@
 title: "Podrazumevane politike: određivanje šta novi crtež počinje sa"
 summary: Jednom odredi koje jedinice, format dužine, tačnost, visinu teksta i papir lista novi crtež počinje sa, za metričke i imperijalne radove, i podeli politike u kancelariji kao malu datoteku.
 keywords: podrazumevano, podrazumevane politike, politika, kancelarijski standard, kancelarijske podrazumevane vrednosti, šablon, novi crtež, jedinice, insunits, format dužine, arhitektonski, tačnost, luprec, visina teksta, papir lista, a1, deljenje, izvoz, uvoz, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Šta ćeš uraditi

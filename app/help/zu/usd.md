@@ -2,7 +2,7 @@
 title: Hlinzeka imodeli ye-3D njenge-USD
 summary: Bhala izinto eziqinile zethebhu ye-3D njenge-USD zezinhlelo zokwenza ukubonakala nezinye izinhlelo ze-3D.
 keywords: usd, usda, usdc, usdz, openusd, hlinzeka, 3d, izinto eziqinile, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Izinto eziqinile zethebhu ye-3D zingabhalwa njenge-USD.

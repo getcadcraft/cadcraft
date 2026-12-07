@@ -2,7 +2,7 @@
 title: "ပုံကို ကန့်သတ်ချက်များဖြင့် ကန့်သတ်ရန်"
 summary: "ဂျီသြမေတြီနှင့် အတိုင်းအတာ ကန့်သတ်ချက်များဖြင့် မျဉ်းများကို အလျားလိုက်၊ အဆုံးများကို ပေါင်းစည်းထား၊ အရွယ်အစားများကို ပုံသေထားပါ၊ အရွယ်အစား ပြောင်းသောအခါ ပုံက လိုက်ပြောင်းစေသည်။"
 keywords: "constraint, constraints, parametric, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, အတိုင်းအတာ, ကန့်သတ်ချက်ဘား, လွတ်လပ်မှု အဆင့်များ, အပြည့်အဝ ကန့်သတ်ထား"
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## ဖန်တီးမည့်အရာ

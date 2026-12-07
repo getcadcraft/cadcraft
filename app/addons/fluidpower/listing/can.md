@@ -1,0 +1,10 @@
+- Place any of 26 part types on the main drawing, hydraulic and pneumatic, by one click. Parts palette. {#fp-symbols}
+- Join the ports with square lines; junctions are marked, crossings are not joined. Parts palette, Line. {#fp-reader}
+- Read the drawing into a circuit description and refuse what cannot run, naming the part: an open port, a pump with no prime mover, a value out of its range. Run palette, Check. {#fp-checks}
+- Edit every parameter of a part in Properties in bar, L/min, mm and kg or in psi, gpm, in and lb, with each field's meaning and range. Properties. {#fp-units}
+- Set the medium, the end time, the valve command tables and the loads. Run palette. {#fp-browser}
+- Run the circuit in the background with progress and Stop, and read pressures, flows, positions, speeds, forces and the event list. Run palette, Run; Results palette. {#fp-browser}
+- Move a cursor over the plots and read every value at that time; save the series or the events as CSV. Results palette. {#fp-browser}
+- Watch the cylinders, valves and pressures move on the drawing at the cursor time, and put the drawing back exactly as it was. Results palette, Movement. {#fp-live}
+- Start from three example circuits. Parts palette, Example circuits. {#fp-roundtrip}
+- Compare a result from another tool with ours on one plot (the OpenModelica link add-on does this). Results palette. {#fp-browser}

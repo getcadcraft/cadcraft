@@ -2,7 +2,7 @@
 title: Teikning án sjónar
 summary: Kveiktu á Aðgengi og CadCraft les hverja skipun og niðurstöðu upp í gegnum skjálesarann þinn, lýsir teikningunni og því sem er nálægt bendlinum, leyfir þér að færa bendilinn með lyklaborðinu, spilar hljóð fyrir hvern smell og grip, og tekur við skipunum með rödd þar sem vafrinn þinn getur það á tölvunni þinni.
 keywords: aðgengi, skjálesari, blindur, lítil sjón, NVDA, VoiceOver, JAWS, Orca, lyklaborðsbendill, raddskipanir, tal, hljóð, smellhljóð, lýsa teikningu, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Aðgengi** gerir þér kleift að teikna án þess að sjá skjáinn. Það er slökkt þar til þú kveikir á því, svo enginn fær það óvart.

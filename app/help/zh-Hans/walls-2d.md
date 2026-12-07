@@ -2,7 +2,7 @@
 title: 在二维中绘制智能墙、门和窗
 summary: 像多段线一样绘制墙，使其干净地相接，并放入门和窗，每个都有自己的设计。全部为二维，没有三维模型。
 keywords: 墙, 墙体, WALL, WA, 门, DOOR, DR, 窗, WINDOW, WN, DELOPENING, OPENING, OPENINGMODE, 推拉门, 门框, 竖梃, 横档, 窗台, 开启方向, 合页, 智能墙, 平面图, 开启, 铰链, 开口
-from: f0daa0f9
+from: 507597c4
 ---
 
 此处的墙是二维绘图对象。它们不生成三维模型，因此平面图和线条图一样轻巧。若要建立建筑模型，请使用 BimCraft。

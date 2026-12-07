@@ -2,7 +2,7 @@
 title: Substituições de classes na viewport
 summary: Numa folha, ocultar uma classe ou dar-lhe outra cor, espessura de linha ou preenchimento numa só viewport; o modelo e as outras viewports mantêm-se como estão.
 keywords: viewport, substituição de classe, substituição de viewport, ocultar classe na viewport, folha, layout, VPLAYER, imprimir, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Uma folha mostra muitas vezes o mesmo modelo mais do que uma vez: uma planta com o mobiliário e uma planta sem ele, ou um plano de iluminação em que só as luminárias estão coloridas. Uma substituição de classe numa viewport altera o modo como uma [classe](topic:classes) é mostrada **apenas nessa viewport**.

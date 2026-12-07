@@ -2,7 +2,7 @@
 title: Fusklapp: de 40 vanligaste kommandona
 summary: En sida med de 40 kommandon du använder mest, deras korta namn och de tangenter som sparar tid. Ladda ner den som PDF för att skriva ut.
 keywords: fusklapp, snabbreferens, kommandon, alias, korta namn, nybörjare, radera, trimma, skriv ut, pdf, kortkommandon
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Skriv det korta namnet (aliaset) och tryck på Enter, eller klicka på verktyget. Esc avbryter. Enter på en tom rad upprepar det senaste kommandot.

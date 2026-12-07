@@ -2,7 +2,7 @@
 title: Siirrä luonnoksia muihin osamallintimiin ja takaisin
 summary: Kirjoita makro, joka rakentaa piirustuksesi yhdeksi rajoitetuksi luonnokseksi osamallintimessa, ja avaa osamallintimesta viety luonnos.
 keywords: luonnos, makro, swb, vba, vienti, osamallintin, yleiset muuttujat, yhtälöt, suhteet, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

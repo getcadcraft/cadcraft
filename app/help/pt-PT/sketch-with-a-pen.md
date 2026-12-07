@@ -2,7 +2,7 @@
 title: Desenhar à mão com uma caneta e obter geometria precisa
 summary: Desenhe à mão livre com uma caneta, rato ou dedo e cada traço torna-se uma linha, círculo, arco, retângulo ou polilinha limpos ao levantar a caneta, encaixados ao que já está desenhado, com o seu tamanho pronto a ser escrito por cima.
 keywords: esboço, caneta, stylus, mão livre, dedo, limpar, preciso, snap, SKETCHLIVE, SKETCHFIX, tamanho, escrever por cima, pressão, espessura de linha, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Inicie {{cmd:SKETCHLIVE}} (ou escolha **Desenhar › Mais › Desenhar à mão com uma caneta**) e desenhe um traço premindo e arrastando. Ao levantar a caneta, o CadCraft lê o que pretendia e coloca-o no desenho:

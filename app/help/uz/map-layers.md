@@ -2,7 +2,7 @@
 title: Chizma ostidagi xarita qatlamlari
 summary: Koʻcha xaritalari, aerofotosuratlar yoki dunyo fayli bilan rasmni model fazosi ostida koʻrsating, chizma koordinatalar tizimi boʻyicha joylashtirilgan holda.
 keywords: xarita, xarita qatlamlari, maplayers, ml, geomap, asosiy xarita, aerofoto, sunʼiy yoʻldosh, plitkalar, xyz, wms, wmts, xarita xizmati, dunyo fayli, koordinatalar tizimi, epsg, shtat tekisligi, utm, georeferens, joy rejasi, geolokatsiya, geografik joy, geomaʼlumotlar, saqlangan, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Nima yaratasiz

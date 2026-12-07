@@ -2,7 +2,7 @@
 title: Bản vẽ quét và truy vết
 summary: Đưa một tờ quét vào, căn tỷ lệ và vuông góc, làm sạch, xóa một phần, bắt điểm vào các đường của nó và truy vết thành đường thẳng và cung tròn.
 keywords: quét, bản vẽ quét, raster, tiff, jpeg, png, tỷ lệ, căn chỉnh, nắn góc, khử đốm, ngưỡng, đen trắng, cắt xén, xóa, truy vết, vector hóa, bắt điểm, cung tròn, tô bóng, bản vẽ giấy, bản vẽ cũ, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Từ tờ giấy đến đối tượng bản vẽ

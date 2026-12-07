@@ -2,7 +2,7 @@
 title: Ayusin ang drawing gamit ang mga class
 summary: Inaayos ng class ang mga object sa ikalawang paraan, sa ibabaw ng mga layer (Lighting-Fixtures-Spot): ipakita at itago ang mga ito, bigyan ng kulay, linetype, lineweight, fill at istilo ng teksto na maaaring kunin ng mga object na "ayon sa class", at itakda ang class kung saan mapupunta ang mga bagong object.
 keywords: class, classes, CLASSES, CLS, CLASS, ayon sa class, ByClass, aktibong class, gamitin sa paggawa, Wala, design layer, layer scale, elevation, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Sinasabi ng mga layer kung *saan* nabibilang ang isang object sa drawing; sinasabi ng mga class kung *ano* ito. Ang wall sa layer `Level 1` ay maaaring nasa class `Walls-Exterior`, at ang spot light sa layer `Ceiling` ay maaaring nasa class `Lighting-Fixtures-Spot`. Maaari mong itago ang bawat ilaw sa bawat layer nang sabay-sabay, o gawing mas makapal sa plot ang bawat exterior wall, nang hindi inililipat ang alinman sa pagitan ng mga layer.

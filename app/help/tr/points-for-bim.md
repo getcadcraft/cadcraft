@@ -2,7 +2,7 @@
 title: BIM programları için noktalar
 summary: Noktaları ve açıklamalı blokların ekleme noktalarını, BIM ve ölçüm programlarının içe aktardığı bir CSV ya da TXT dosyasına dışa aktarın.
 keywords: exportpoints, noktaları dışa aktar, exportpoints, noktalar, csv, txt, pnezd, penzd, xyz, ölçüm noktaları, koordinatlar, bim, aplikasyon, nokta dosyası, kuzey, doğu, kot
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Ne yapacaksınız

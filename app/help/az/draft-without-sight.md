@@ -2,7 +2,7 @@
 title: Görmədən çertyoj çəkmək
 summary: Girişi yandırın və CadCraft hər əmri və nəticəni ekran oxuyucunuz vasitəsilə səsləndirir, çertyojı və kursorun yaxınlığındakı şeyləri təsvir edir, kursoru klaviaturayla hərəkət etdirməyə imkan verir, hər tutma və tutacaq üçün səs çalır və brauzerinizin kompüterinizdə bacardığı yerdə səslə əmrləri qəbul edir.
 keywords: əlçatanlıq, ekran oxuyucu, kor, zəif görmə, NVDA, VoiceOver, JAWS, Orca, klaviatura kursoru, səsli əmrlər, nitq, səslər, tutma səsləri, çertyojı təsvir et, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Giriş** görmədən çertyoj çəkməyə imkan verir. Siz yandırana qədər söndürülüdür, belə ki, heç kim təsadüfən əldə etməsin.

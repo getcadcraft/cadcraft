@@ -2,7 +2,7 @@
 title: PDF-undirlög og PDF-innflutningur
 summary: Settu PDF-síðu undir teikninguna til að rekja hana og prenta, eða breyttu línum og texta síðunnar í teikniþætti.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, undirlag, rekja, flytja inn pdf, skönnun, grunnmynd, dofna, klippa, lög, smellifesta, opna pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Tvær leiðir til að sækja PDF-síðu

@@ -2,7 +2,7 @@
 title: Helaian rujukan pantas: 40 arahan harian
 summary: Satu halaman dengan 40 arahan yang paling kerap anda gunakan, nama pendek, dan kekunci yang menjimatkan masa. Muat turun sebagai PDF untuk dicetak.
 keywords: helaian rujukan pantas, rujukan pantas, arahan, alias, nama pendek, pemula, padam, pangkas, cetak, pdf, pintasan
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Taip nama pendek (alias) dan tekan Enter, atau klik alat tersebut. Esc membatalkan. Enter pada baris kosong mengulang arahan terakhir.

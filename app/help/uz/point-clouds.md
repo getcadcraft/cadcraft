@@ -2,7 +2,7 @@
 title: Nuqtaviy bulut ustida ijro etilgan chiziqlarni iz olish
 summary: Lazer skanerlashni (LAS, LAZ, E57, PLY, PCD, PTX, PTS yoki XYZ) chizma ostiga biriktiring, unda reja kesimini oʻtkazing va uning nuqtalarida tutish yordamida devorlar, eshiklar va ustunlarni chizing.
 keywords: nuqtaviy bulut, pointcloudattach, pcattach, pointcloud, pc, lazer skanerlash, skanerlash, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, ijro etilgan, ijro etilgan holat, geodezik oʻlchash, kesim, reja kesimi, tugun, tutish, iz olish, mavjud sharoit
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Nima yasaysiz

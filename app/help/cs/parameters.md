@@ -2,7 +2,7 @@
 title: Používání parametrů a rovnic
 summary: Pojmenujte rozměry, řiďte je výrazy jako šířka / 2 a napište číslo do řízeného rozměru, abyste změnili to, co jej řídí.
 keywords: parametry, par, správce parametrů, rovnice, výrazy, proměnné, obousměrný, záměr návrhu, uživatelský parametr, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Jedna tabulka pro všechny rozměry

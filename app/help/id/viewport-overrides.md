@@ -2,7 +2,7 @@
 title: Penimpaan kelas viewport
 summary: Di lembar, sembunyikan kelas atau beri warna, tebal garis, atau isian lain di satu viewport saja; model dan viewport lainnya tetap seperti semula.
 keywords: viewport, penimpaan kelas, penimpaan viewport, sembunyikan kelas di viewport, lembar, layout, VPLAYER, plot, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Sebuah lembar sering menampilkan model yang sama lebih dari sekali: denah dengan furnitur dan denah tanpa furnitur, atau denah pencahayaan yang hanya lampunya diberi warna. Penimpaan kelas viewport mengubah cara satu [kelas](topic:classes) tampil **hanya di viewport itu**.

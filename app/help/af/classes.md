@@ -2,7 +2,7 @@
 title: Organiseer 'n tekening met klasse
 summary: Klasse sorteer voorwerpe op 'n tweede manier, oor lae heen (Lighting-Fixtures-Spot): wys en versteek hulle, gee hulle 'n kleur, lyntipe, lynwydte, vulling en teksstyl wat voorwerpe volgens klas kan neem, en stel die klas in waarin nuwe voorwerpe gaan.
 keywords: klas, klasse, CLASSES, CLS, CLASS, volgens klas, ByClass, aktiewe klas, gebruik by skepping, Geen, ontwerplaag, laagskaal, aansig, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Lae sê *waar* 'n voorwerp in die tekening hoort; klasse sê *wat* dit is. 'n Muur op laag `Level 1` kan in klas `Walls-Exterior` wees, 'n spotlig op laag `Ceiling` in klas `Lighting-Fixtures-Spot`. Jy kan elke lig op elke laag in een slag wegsteek, of elke buitemuur swaarder laat druk, sonder om iets tussen lae te skuif.

@@ -2,7 +2,7 @@
 title: Underlay PDF dan impor PDF
 summary: Letakkan halaman PDF di bawah gambar Anda untuk ditelusuri dan diplot, atau ubah garis dan teks halaman menjadi objek gambar.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, underlay, telusuri, impor pdf, pindai, denah lantai, pudar, clip, layer, snap, buka pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Dua cara membawa halaman PDF

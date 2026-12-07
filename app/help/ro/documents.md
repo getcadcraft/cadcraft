@@ -2,7 +2,7 @@
 title: Documente, extragere, revizii și lansare
 summary: Țineți sub control desenele unui dosar de proiect. Extrageți un fișier ca nimeni altcineva să nu-l modifice, depuneți-l ca revizie nouă, trimiteți-l spre verificare și lansați-l cu numele unui aprobator. Istoric, ce folosește ce, listă de materiale și cartușe care arată revizia.
 keywords: setările proiectului, aprobatori, administratori, litere de revizie, ASME, doar citire, compararea reviziilor, deschidere copie, partcraft, bimcraft, documents, DOCUMENTS, DOCS, depozit, gestionarea documentelor, pdm, extragere, depunere, checkout, checkin, blocare, revizie, rev, literă de revizie, lansare, lansat, aprobare, verificare, învechit, unde este folosit, bom, listă de materiale, cartuș, bloc de revizii, dosar de proiect
-from: ee938722
+from: 28c2471f
 ---
 
 ## Ce se realizează

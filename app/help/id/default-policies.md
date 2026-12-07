@@ -2,7 +2,7 @@
 title: "Kebijakan default: atur isi awal gambar baru"
 summary: Tentukan sekali satuan, format panjang, presisi, tinggi teks, dan kertas lembar yang dimulai oleh gambar baru, untuk pekerjaan metrik dan imperial, dan bagikan kebijakan ke seluruh kantor sebagai file kecil.
 keywords: default, defaults, kebijakan default, default policies, kebijakan, policy, standar kantor, office standard, default kantor, office defaults, template, gambar baru, new drawing, satuan, units, insunits, format panjang, length format, arsitektural, architectural, presisi, precision, luprec, tinggi teks, text height, kertas lembar, sheet paper, a1, bagikan, share, ekspor, export, impor, import, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Yang akan Anda lakukan

@@ -2,7 +2,7 @@
 title: Parameter နှင့် equation များကို သုံးခြင်း
 summary: အရွယ်အစားများကို နာမည်ပေးပါ၊ width / 2 ကဲ့သို့ expression များဖြင့် မောင်းပါ၊ နှင့် မောင်းနေသော အရွယ်အစားတစ်ခုပေါ် ဂဏန်းရိုက်၍ ၎င်းကို မောင်းသည့်အရာကို ပြောင်းပါ။
 keywords: parameters, par, parameters manager, equations, expressions, variables, two-way, design intent, user parameter, fx, parameter, equation, expression, ကိန်းရှင်များ, ဒီဇိုင်းရည်ရွယ်ချက်
-from: 650b9844
+from: 0dd40416
 ---
 
 ## အရွယ်အစားတိုင်းအတွက် ဇယားတစ်ခု

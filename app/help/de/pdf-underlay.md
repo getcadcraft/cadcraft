@@ -2,7 +2,7 @@
 title: PDF-Unterlagen und PDF-Import
 summary: Legen Sie eine PDF-Seite unter Ihre Zeichnung, um sie nachzuzeichnen und zu plotten, oder wandeln Sie Linien und Text der Seite in Zeichnungsobjekte um.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, Unterlage, nachzeichnen, PDF importieren, Scan, Grundriss, abblenden, Ausschnitt, Layer, Fang, PDF öffnen
-from: aa301d0f
+from: d7648609
 ---
 
 ## Zwei Wege, eine PDF-Seite einzubinden

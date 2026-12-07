@@ -2,7 +2,7 @@
 title: Parametrlar va tenglamalardan foydalanish
 summary: Oʻlchamlarga nom bering, ularni width / 2 kabi ifodalar bilan boshqaring va boshqariladigan oʻlchamga son kiritib, uni boshqaradigan narsani oʻzgartiring.
 keywords: parametrlar, par, parametrlar menejeri, tenglamalar, ifodalar, oʻzgaruvchilar, ikki tomonlama, loyiha niyati, foydalanuvchi parametri, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Har bir oʻlcham uchun bitta jadval

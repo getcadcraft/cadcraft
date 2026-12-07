@@ -2,7 +2,7 @@
 title: Schițați cu un creion și obțineți geometrie precisă
 summary: Desenați liber cu un creion, mouse sau deget, iar fiecare traseu devine o linie, un cerc, un arc, un dreptunghi sau o polilinie curată la ridicarea creionului, lipită de ce este deja desenat, cu dimensiunea gata de suprascris.
 keywords: schiță, creion, stilus, mână liberă, deget, curățare, precis, agățare, SKETCHLIVE, SKETCHFIX, dimensiune, suprascriere, presiune, grosime de linie, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Porniți {{cmd:SKETCHLIVE}} (sau alegeți **Desen › Mai multe › Schițare cu creionul**) și desenați un traseu apăsând și trăgând. La ridicarea creionului, CadCraft înțelege ce ați vrut și îl pune în desen:

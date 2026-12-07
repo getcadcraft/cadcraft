@@ -2,7 +2,7 @@
 title: Gumuhit ng text gamit ang sarili mong SHX font
 summary: Bigyan ang CadCraft ng folder ng SHX font (o piliin ang mga file), at ang mga text style na nagbabanggit sa mga ito ay iguguhit gamit ang mga ito, sa screen at sa plot o PDF, kasama ang taas, width factor at slant ng style.
 keywords: shx, font, shape font, big font, bigfont, unifont, legacy, persian, farsi, arabic, text style, nawawalang font, pinalitang font, SHXFONTS, folder, baliktarin, visual order, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Madalas banggitin ng mga drawing mula sa ibang program ang **SHX font** sa kanilang text style, at hindi dinadala ng DWG ang mga ito. Kapag walang font, iguguhit ng CadCraft ang text gamit ang sarili nitong mukha, na maayos para sa karaniwang Latin na text pero hindi para sa mga lumang font na nagmamapa ng simpleng character code sa ibang hugis ng letra, gaya ng lumang Persian annotation.

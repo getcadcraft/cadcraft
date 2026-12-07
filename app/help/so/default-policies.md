@@ -2,7 +2,7 @@
 title: "Siyaasadaha caadiga ah: dejinta waxa sawir cusub ku bilaabmo"
 summary: Mar mar dheh unugyada, qaabka dherarka, saxnaanta, dherer qoraalka iyo warqadda xaashida ay sawir cusub ku bilaabato, metric iyo imperial labadaba, oo siyaasadaha xafiiska ku wadaag fayl yar.
 keywords: default, defaults, siyaasadaha caadiga ah, siyaasad, xeerka xafiiska, xafiiska caadiga ah, template, sawir cusub, unugyo, insunits, qaabka dherarka, architectural, saxnaan, luprec, dherer qoraalka, warqadda xaashida, a1, wadaag, export, import, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Waxa aad samayn doontid

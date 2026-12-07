@@ -2,7 +2,7 @@
 title: Nézetablak-osztályok felülbírálása
 summary: Rajzlapon egy osztályt elrejthet, vagy más színt, vonalvastagságot vagy kitöltést adhat neki csak egy nézetablakban; a modell és a többi nézetablak nem változik.
 keywords: nézetablak, osztály felülbírálása, nézetablak felülbírálása, osztály elrejtése nézetablakban, rajzlap, elrendezés, VPLAYER, plottolás, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Egy rajzlap gyakran többször mutatja ugyanazt a modellt: egy alaprajz a bútorokkal, és egy másik bútorok nélkül, vagy egy világítási terv, ahol csak a lámpák színesek. A nézetablak-osztály felülbírálás úgy módosítja, hogy egy [osztály](topic:classes) hogyan látszik, **csak ebben a nézetablakban**.

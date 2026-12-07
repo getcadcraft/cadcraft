@@ -12,7 +12,7 @@ keywords: electrical, installation, plan, socket, outlet, switch, luminaire, lig
 2. Choose a group and a symbol: socket outlets (also data, telephone and television outlets), switches and sensors (key and time switches, thermostat), luminaires (also exit signs), detectors and alarms (smoke and heat detectors, manual call point, sounder), other (junction box, appliance, fan, water heater, cooker, EV charging point, energy meter), or a distribution board or sub-board.
 3. Give the circuit (for example `C3`), then click each place; `R` turns the symbol. {{key:Enter}} ends.
 
-Symbols are drawn at the plan's scale: 1:50 for a plan in millimetres, or what you set in {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Electrical}} › {{ui:Plan symbol scale}}. Each symbol carries a planning load in watts (a socket 200 W, a luminaire 60 W …) that you change in {{ui:Properties}}.
+Symbols are drawn at the plan's scale: 1:50 for a plan in millimeters, or what you set in {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Electrical}} › {{ui:Plan symbol scale}}. Each symbol carries a planning load in watts (a socket 200 W, a luminaire 60 W …) that you change in {{ui:Properties}}.
 
 Library items placed in the drawing count too when they have electrical data (kilowatts, or amps and volts): put them on a circuit with {{cmd:ELCIRCUIT}}.
 
@@ -24,7 +24,7 @@ The RCD text is yours to word, but include the trip current in `mA`: {{cmd:ELCHE
 
 ## Cable lengths
 
-Draw the routes cables take (trays, conduits, along walls) with {{cmd:ELROUTE}}, or on any layer whose name starts with `EL-ROUTE`. A circuit's cable runs from its board along the shortest routes to each of its devices; a run two devices share is counted once. A device joins the routes when it is within half a metre of one. Half a metre is added at each device and a metre at the board.
+Draw the routes cables take (trays, conduits, along walls) with {{cmd:ELROUTE}}, or on any layer whose name starts with `EL-ROUTE`. A circuit's cable runs from its board along the shortest routes to each of its devices; a run two devices share is counted once. A device joins the routes when it is within half a meter of one. Half a meter is added at each device and a meter at the board.
 
 ## The panel schedule
 

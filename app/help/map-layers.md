@@ -43,7 +43,7 @@ What other programs see:
 | DWG 2000, 2004 or 2007, DXF R12 | CadCraft only (CadCraft says so when you save) | CadCraft only |
 
 - **Checked:** the ODA File Converter reads the location with no errors, and a DXF library (ezdxf) reads the EPSG code and the placement exactly.
-- **Not checked yet:** whether other drafting programs recognise the system from its EPSG code. A program that keeps its own list of systems under other names may show the drawing with no location.
+- **Not checked yet:** whether other drafting programs recognize the system from its EPSG code. A program that keeps its own list of systems under other names may show the drawing with no location.
 - Other programs show a block named `CADCRAFT_GEO` in the block list. It is CadCraft's own copy of the system and the layers; it is never placed in the drawing. Leave it there.
 
 ## Drawings from other programs

@@ -2,7 +2,7 @@
 title: ສົ່ງອອກໂມເດວ 3D ເປັນ USD
 summary: ຂຽນວັດຖຸແຂງຂອງແຖບ 3D ເປັນ USD ສຳລັບໂປຣແກຣມເຣັນເດີ ແລະ ຊອບແວ 3D ອື່ນໆ.
 keywords: usd, usda, usdc, usdz, openusd, ສົ່ງອອກ, 3d, ວັດຖຸແຂງ, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 ວັດຖຸແຂງຂອງແຖບ 3D ສາມາດຂຽນເປັນ USD ໄດ້.

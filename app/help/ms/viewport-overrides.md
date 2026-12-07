@@ -2,7 +2,7 @@
 title: Penggantian kelas viewport
 summary: Pada helaian, sembunyikan kelas atau berikan warna, ketebalan garisan atau isian lain dalam satu viewport sahaja; model dan viewport lain kekal seperti sedia ada.
 keywords: viewport, penggantian kelas, penggantian viewport, sembunyi kelas dalam viewport, helaian, layout, VPLAYER, plot, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Helaian sering menunjukkan model yang sama lebih daripada sekali: pelan dengan perabot dan pelan tanpanya, atau pelan pencahayaan di mana hanya lampu berwarna. Penggantian kelas viewport menukar cara satu [kelas](topic:classes) ditunjukkan **dalam viewport itu sahaja**.

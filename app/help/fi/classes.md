@@ -2,7 +2,7 @@
 title: Järjestä piirustus luokilla
 summary: Luokat lajittelevat kohteet tasojen yli toisella tavalla (Lighting-Fixtures-Spot): näytä ja piilota ne, anna niille väri, viivatyyppi, viivanpaksuus, täyttö ja tekstityyli, jotka kohteet voivat ottaa ”luokan mukaan”, ja aseta luokka, johon uudet kohteet menevät.
 keywords: luokka, luokat, CLASSES, CLS, CLASS, luokan mukaan, ByClass, aktiivinen luokka, käytä luodessa, Ei luokkaa, suunnittelutaso, tason mittakaava, korkeus, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Tasot kertovat, *missä* kohde on piirustuksessa; luokat kertovat, *mikä* se on. Seinä tasolla `Level 1` voi kuulua luokkaan `Walls-Exterior`, ja tasolla `Ceiling` oleva kattovalaisin luokkaan `Lighting-Fixtures-Spot`. Voit piilottaa kaikki valaisimet kaikilla tasoilla kerralla tai tulostaa kaikki ulkoseinät paksumpina siirtämättä mitään tasojen välillä.

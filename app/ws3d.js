@@ -25,6 +25,8 @@ import { mountViewCube, mountAxisIcon } from './m3d/viewcube.js';
 import { cameraCubeOptions } from './m3d/viewcube-camera.js';
 import * as acisLib from './acis/index.js';   // cc-acis (0.7 D7.25): loads with the 3D tab
 import { solidMeshes } from './acis-cad.js';
+import { acisChoice, setAcisChoice, onAcisChoice } from './acis-plan.js';
+import { qualityControls, qualityOf, qualityName, limitNote } from './acis/ui.js';   // MW.88
 import { aciHex } from './doc.js';
 
 import { t, has } from './i18n.js';
@@ -47,7 +49,7 @@ class CadView3D extends View3D {
     const sm = this.ws.solidMeshes?.();
     const doc = this.ws.doc;
     const layerState = sm ? sm.list.map((x) => { const l = doc.layers.get(x.layer); return l ? (l.on && !l.frozen ? 1 : 0) + ':' + l.color : '1:7'; }).join(',') : '';
-    const key = (sm ? sm.list.length : 0) + '|' + this.ws.k + '|' + this.style.mode + '|' + this.style.edges + '|' + this.c.ink + '|' + this.c.front + '|' + this.c.bg + '|' + layerState;
+    const key = (sm ? sm.id + ':' + sm.list.length : 0) + '|' + this.ws.k + '|' + this.style.mode + '|' + this.style.edges + '|' + this.c.ink + '|' + this.c.front + '|' + this.c.bg + '|' + layerState;
     if (key === this.solidsKey) return;
     this.solidsKey = key;
     for (const o of [...this.solidGroup.children]) { this.solidGroup.remove(o); o.geometry?.dispose(); o.material?.dispose(); }
@@ -134,7 +136,9 @@ export function createWorkspace3D({ root, doc, engine, host, print, submit, clos
   const over = el('canvas', { className: 'cc-3d-over', 'aria-label': t('ws3d.3d_view_drawing_middle') });
   const tip = el('span', { className: 'cc-3d-tip', 'aria-live': 'polite' });
   const styleOut = el('span', { className: 'cc-3d-style' });
-  const box = el('div', { className: 'cc-3d', dataset: { view3d: '' }, hidden: true }, gl, over, el('div', { className: 'cc-3d-bar' }, tip, styleOut));
+  // MW.88: "Draw solids again" — shown while the drawing holds solids from other programs
+  const againBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc cc-3d-again', dataset: { solidsAgain: '' }, hidden: true }, t('ccacis.q.again'));
+  const box = el('div', { className: 'cc-3d', dataset: { view3d: '' }, hidden: true }, gl, over, el('div', { className: 'cc-3d-bar' }, tip, styleOut, againBtn));
   canvases.append(box);
 
   let view;
@@ -175,7 +179,9 @@ export function createWorkspace3D({ root, doc, engine, host, print, submit, clos
   ws.cloud3d = () => cloud3d;   // for tests
   // other programs' 3D solids (0.7 D7.25, acis-cad.js): read once when first shown; what was drawn and what not, said once
   let solidsSaid = null;
+  const hasSolids = () => (doc.solids || []).some((x) => x.acis && !x.planOnly);
   ws.solidMeshes = () => {
+    againBtn.hidden = !hasSolids();
     if (!doc.solids?.length) return null;
     const sm = solidMeshes(doc, acisLib);
     if (solidsSaid !== sm) {
@@ -185,6 +191,36 @@ export function createWorkspace3D({ root, doc, engine, host, print, submit, clos
     }
     return sm;
   };
+  /** MW.88: draw the solids again at another fineness without reopening; { before, after, limited, used } (triangles) */
+  ws.redrawSolids = (choice) => {
+    const before = hasSolids() ? solidMeshes(doc, acisLib).triangles : 0;
+    setAcisChoice(choice);
+    const sm = hasSolids() ? solidMeshes(doc, acisLib) : null;
+    view.builtFor = null;   // the solids are built again at the new fineness
+    view.invalidate();
+    return { before, after: sm ? sm.triangles : 0, limited: sm?.limited || null, choice: acisChoice() };
+  };
+  againBtn.addEventListener('click', () => {
+    const solids = doc.solids.filter((x) => x.acis && !x.planOnly);
+    const ctl = qualityControls({ value: acisChoice(), idPrefix: 'ccAgainQ', estimate: async (c) => { await new Promise((r) => setTimeout(r, 0)); const q = qualityOf(c); let n = 0; for (const x of solids) n += acisLib.estimateAcis(x.acis, q); return n; } });
+    const out = el('p', { className: 'cc-note', role: 'status', dataset: { solidsAgainResult: '' } }, t('ccacis.q.used', { used: qualityName({ name: acisChoice().preset === 'custom' ? '' : acisChoice().preset, angle: acisChoice().angle, sag: acisChoice().sag, maxEdge: acisChoice().maxEdge }), n: solidMeshes(doc, acisLib).triangles.toLocaleString('en-US') }));
+    const dlg = el('dialog', { className: 'cc-dialog cc-solids-again', 'aria-labelledby': 'cc-sa-h', dataset: { solidsAgainDialog: '' } },
+      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-sa-h' }, t('ccacis.q.again.h'))),
+      el('div', { className: 'cc-al-body' }, ctl.el, out),
+      el('div', { className: 'cc-plot-foot' },
+        el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { solidsAgainApply: '' }, onclick: () => {
+          const r = ws.redrawSolids(ctl.get());
+          const used = r.limited ? r.limited.used : { name: r.choice.preset === 'custom' ? '' : r.choice.preset, angle: r.choice.angle, sag: r.choice.sag, maxEdge: r.choice.maxEdge };
+          const say = t('ccacis.q.again.done', { used: qualityName(used), before: r.before.toLocaleString('en-US'), after: r.after.toLocaleString('en-US') }) + (r.limited ? ' ' + limitNote(r.limited) : '');
+          out.textContent = say; print(say);
+        } }, t('ccacis.q.again.apply')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { solidsAgainClose: '' }, onclick: () => dlg.close() }, t('appload.close'))));
+    dlg.addEventListener('keydown', (e) => e.stopPropagation());
+    dlg.addEventListener('close', () => dlg.remove());
+    root.append(dlg);
+    dlg.showModal();
+  });
+  onAcisChoice(() => { if (view) { view.builtFor = null; view.invalidate(); } });   // Settings changed it: the solids are built again
   ws.solidsBox = () => {
     const sm = doc.solids?.length ? solidMeshes(doc, acisLib) : null;
     if (!sm || !sm.list.length) return null;

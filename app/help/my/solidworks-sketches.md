@@ -2,7 +2,7 @@
 title: "Sketch များကို အခြား part modeler များသို့ နှင့် မှ ရွှေ့ခြင်း"
 summary: "ပုံဆွဲကို part modeler တွင် constrained sketch တစ်ခုအဖြစ် ပြန်တည်ဆောက်သော macro ရေးပြီး အခြားမှ ပို့ထားသော sketch ကို ဖွင့်ပါ။"
 keywords: "sketch, macro, swb, vba, export, part modeler, global variables, ညီမျှခြင်းများ, ဆက်စပ်မှုများ, cadcraft-sw-export, swbout"
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

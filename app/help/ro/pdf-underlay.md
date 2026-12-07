@@ -2,7 +2,7 @@
 title: Substraturi PDF și importul PDF
 summary: Puneți o pagină PDF sub desen ca s-o calcați și s-o trasați, sau transformați liniile și textul paginii în obiecte de desen.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, substrat, calchiere, import pdf, scanare, plan de etaj, estompare, decupare, straturi, agățare, deschidere pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Două moduri de a aduce o pagină PDF

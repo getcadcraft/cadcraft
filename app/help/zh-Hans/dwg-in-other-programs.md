@@ -2,7 +2,7 @@
 title: 在其他程序中打开 CadCraft 的 DWG
 summary: 哪些程序打开过 CadCraft 保存的 DWG，检查了哪些内容，以及某个程序报错时该怎么办。
 keywords: dwg, 在其他程序中打开, 兼容性, 能否打开, 审核, trueview, 其他 CAD 程序, dxf, 检查, 另存为 dwg
-from: 8bd9d0c3
+from: 52387fef
 ---
 
 ## CadCraft 写入的内容

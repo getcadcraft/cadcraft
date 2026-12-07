@@ -2,7 +2,7 @@
 title: Postavitev jeklenih profilov in standardnih delov
 summary: Narišite jeklene profile, poglede in 3D elemente iz objavljenih tabel profilov, postavite vijake, matice, podložke, zatiče, ležaje, pera in zobnike po standardih ter jih navedite v seznamu delov.
 keywords: jeklo, prerez, profil, oblika, profil W, široka prirobnica, I-nosilec, C-profil, kotnik, HSS, cev, pipe, IPE, HEA, HEB, UPN, nosilec, steber, element, pogled, AISC, EN 10365, vijak, matica, podložka, zatič, ležaj, pero, utor za pero, zobnik, ISO 4017, ISO 4014, ISO 4032, ISO 7089, ISO 2338, ISO 15, DIN 6885, ASME, standardni deli, seznam delov, kosovnica, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Zavihek {{ui:Standardno}} v knjižnici ima dve vrsti elementov, ustvarjenih kar tu iz objavljenih tabel (nič se ne prenese):

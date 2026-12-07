@@ -2,7 +2,7 @@
 title: Leren van een voorbeeldtekening
 summary: Open het voorbeeldhuis of het voorbeeld as-built van CadCraft en loop door de bladen, het titelblok, de maatvoering en de lagen.
 keywords: voorbeeld, voorbeelden, voorbeeldtekening, leren, handleiding, rondleiding, titelblok, bladen, as-built, architectonische set, een voorbeeld openen
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Wat u leert

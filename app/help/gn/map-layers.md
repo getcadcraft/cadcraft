@@ -2,7 +2,7 @@
 title: Capas de mapa bajo el plano
 summary: Mostrá mapas de calles, imágenes aéreas o una imagen con archivo de mundo bajo el espacio del modelo, ubicados según el sistema de coordenadas del plano.
 keywords: mapa, capas de mapa, maplayers, ml, geomap, mapa base, aéreo, satélite, teselas, xyz, wms, wmts, servicio de mapas, archivo de mundo, sistema de coordenadas, epsg, plano estatal, utm, georreferenciar, plan de sitio, geolocalización, ubicación geográfica, geodatos, guardado, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Lo que vas a hacer

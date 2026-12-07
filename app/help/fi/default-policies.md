@@ -2,7 +2,7 @@
 title: "Oletuskäytännöt: määritä, mistä uusi piirustus alkaa"
 summary: Määritä kerran, mitkä yksiköt, pituuden muoto, tarkkuus, tekstin korkeus ja arkin paperi uusi piirustus alkaa käyttää metrisille ja imperiaalisille töille, ja jaa käytännöt toimiston kesken pienenä tiedostona.
 keywords: oletus, oletukset, oletuskäytännöt, käytäntö, toimiston standardi, toimiston oletukset, mallipohja, uusi piirustus, yksiköt, insunits, pituuden muoto, arkkitehtuuri, tarkkuus, luprec, tekstin korkeus, arkin paperi, a1, jako, vienti, tuonti, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Mitä teet

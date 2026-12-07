@@ -22,7 +22,7 @@ This is what changed in CadCraft 0.9, compared with 0.8.1. CadCraft is the 2D an
 ### Text
 
 - **Text styles.** {{cmd:STYLE}} (`ST`), or {{ui:Text style}} on the {{ui:Draw}} toolbar: named styles with a font, height, width factor and slant. See [Set the font and size of text with text styles](topic:text-styles).
-- **A formatted paragraph text editor.** {{cmd:MTEXT}}, {{cmd:TEXTEDIT}} or a double-click on text opens a box with font, size, bold, italic, underline, strike-through, colour, alignment and the degree, plus-minus and diameter signs, plus {{ui:OK}} and {{ui:Cancel}}. See [Format paragraph text](topic:format-paragraph-text).
+- **A formatted paragraph text editor.** {{cmd:MTEXT}}, {{cmd:TEXTEDIT}} or a double-click on text opens a box with font, size, bold, italic, underline, strike-through, color, alignment and the degree, plus-minus and diameter signs, plus {{ui:OK}} and {{ui:Cancel}}. See [Format paragraph text](topic:format-paragraph-text).
 - **A diagram from draw.io XML.** {{cmd:DIAGRAM}} (`T2D`) also reads pasted draw.io XML. See [Draw a diagram from text](topic:text-to-diagram).
 - **Thai text in a PDF plot.** It printed as question marks before.
 
@@ -32,7 +32,7 @@ This is what changed in CadCraft 0.9, compared with 0.8.1. CadCraft is the 2D an
 - **Object snap menu.** Right-click {{ui:Snap}} in the status bar, or type {{cmd:OSNAP}}.
 - **Snap to grid.** The {{ui:Grid snap}} button in the status bar, or {{key:F9}}: picked points go to the nearest grid point when no object snap took the point.
 - **Arc in ten ways, and Continue.** {{ui:Arc}} on the {{ui:Draw}} toolbar or {{cmd:ARC}}: 3-point, the Start/Center/End family and the Center/Start/End family, and Continue (press {{key:Enter}} at the start point) from the last line, arc or polyline.
-- **The Documents panel.** {{cmd:DOCUMENTS}} (`DOCS`) or {{ui:Documents…}} in the {{ui:More}} menu of the {{ui:View}} group: revision, state and check-out for every drawing in a project folder. It opens as a centred dialog. See [Documents](topic:documents).
+- **The Documents panel.** {{cmd:DOCUMENTS}} (`DOCS`) or {{ui:Documents…}} in the {{ui:More}} menu of the {{ui:View}} group: revision, state and check-out for every drawing in a project folder. It opens as a centered dialog. See [Documents](topic:documents).
 
 ### Files
 
@@ -71,7 +71,7 @@ This is what changed in CadCraft 0.8 and 0.8.1, compared with 0.7. 0.8 (1 Novemb
 
 **Drawing that finishes your thought**
 
-- **A ghost shows what comes next.** With no command running, a grey dashed ghost shows what your drawing's own patterns say comes next: the next stud at the same spacing, the next step of a stair, the missing wall of a room. Press {{key:Tab}} to draw it as one undo step, or {{key:Esc}} to dismiss it. It looks only at the newest objects, so it stays smooth on a big drawing. Turn it off in {{ui:Settings}} › {{ui:CadCraft}} or with {{cmd:AUTOCOMPLETE}} `Off`.
+- **A ghost shows what comes next.** With no command running, a gray dashed ghost shows what your drawing's own patterns say comes next: the next stud at the same spacing, the next step of a stair, the missing wall of a room. Press {{key:Tab}} to draw it as one undo step, or {{key:Esc}} to dismiss it. It looks only at the newest objects, so it stays smooth on a big drawing. Turn it off in {{ui:Settings}} › {{ui:CadCraft}} or with {{cmd:AUTOCOMPLETE}} `Off`.
 - **The next point while you draw a line.** In the middle of {{cmd:LINE}} or {{cmd:PLINE}} the ghost is the next point: the next step of a stair, the fourth corner of a rectangle, or the point that closes it. Bring the cursor near it and press {{key:Tab}}, as if you had clicked there.
 - **Pen sketches become precise geometry.** {{cmd:SKETCHFIX}}: draw rough strokes with a pen, mouse or finger and each one becomes a clean line, circle, arc, rectangle or polyline, snapped to what is already drawn. See [Sketch with a pen and get precise geometry](topic:sketch-with-a-pen).
 - **A photo of a sketch becomes a drawing.** {{cmd:PHOTOSKETCH}} (`PSK`) finds the paper in a photo, straightens the perspective, applies the paper size and scale you give, and traces the pen lines onto a layer for each pen color. Lettering is not traced.

@@ -2,7 +2,7 @@
 title: Punktid BIM-programmidele
 summary: Ekspordi punktid ja plokkide sisestuspunktid kirjeldusega CSV- või TXT-faili, mida BIM- ja mõõdistustarkvara impordib.
 keywords: exportpoints, ekspordi punktid, punktid, csv, txt, pnezd, penzd, xyz, mõõdistuspunktid, koordinaadid, bim, märkimine, punktifail, põhjakoordinaat, idakoordinaat, kõrgus
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Mida sa valmistad

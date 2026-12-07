@@ -2,7 +2,7 @@
 title: Joonista tekst oma SHX-fontidega
 summary: Anna CadCraft'ile SHX-fontide kaust (või vali failid) ja tekstistiilid, mis nimetavad neid, joonistatakse nendega ekraanil ning plotis või PDF-is, koos stiili kõrguse, laiusteguri ja kaldega.
 keywords: shx, fondid, font, kuju-font, big font, bigfont, unifont, pärand, persia, farsi, araabia, tekstistiil, puuduv font, asendatud font, SHXFONTS, kaust, pööra, visuaalne järjekord, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Teistelt programmidelt pärit joonised nimetavad oma tekstistiilides sageli **SHX-fonte**, ja DWG ei kanna neid kaasas. Ilma fondita joonistab CadCraft selle teksti oma kujuga, mis on korras tavalise ladina teksti puhul, kuid mitte vanade fontide puhul, mis kaardistavad tavalised märgikoodid teiste tähtede kujudeks, näiteks pärandiga persia märkuste puhul.

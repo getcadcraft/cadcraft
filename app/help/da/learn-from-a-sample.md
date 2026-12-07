@@ -2,7 +2,7 @@
 title: Lær af en eksempeltegning
 summary: Åbn CadCrafts eksempelhus eller eksempel på som udført, og gå gennem dets ark, tegningshoved, målsætninger og lag.
 keywords: eksempel, eksempler, eksempeltegning, lær, vejledning, gennemgang, tegningshoved, ark, som udført, arkitektsæt, åbn et eksempel
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Det her lærer du

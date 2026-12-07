@@ -2,7 +2,7 @@
 title: Punto-kuéra BIM programa-kuéra-pe
 summary: Exportar punto-kuéra, ha bloque-kuéra inserción punto descripción ndive, CSV térã TXT archivo-pe BIM ha relevamiento programa-kuéra oikeva.
 keywords: exportpoints, exportar puntos, puntos, csv, txt, pnezd, penzd, xyz, puntos de relevamiento, coordenadas, bim, replanteo, archivo de puntos, norte, este, elevación
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Mba'e rejapóta

@@ -2,7 +2,7 @@
 title: "Políticas predeterminadas: definir con qué empieza un dibujo nuevo"
 summary: Indique una vez qué unidades, formato de longitud, precisión, altura de texto y papel de hoja tiene un dibujo nuevo, para trabajo métrico y en pulgadas, y comparta las políticas en la oficina como un pequeño archivo.
 keywords: predeterminado, predeterminados, políticas predeterminadas, política, estándar de oficina, valores de oficina, plantilla, dibujo nuevo, unidades, insunits, formato de longitud, arquitectónicas, precisión, luprec, altura de texto, papel de hoja, a1, compartir, exportar, importar, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Lo que hará

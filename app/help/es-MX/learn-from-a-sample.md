@@ -2,7 +2,7 @@
 title: Aprender con un dibujo de ejemplo
 summary: Abra la casa de ejemplo o el levantamiento de ejemplo de CadCraft y recorra sus hojas, cuadro de rotulación, cotas y capas.
 keywords: ejemplo, ejemplos, dibujo de ejemplo, aprender, tutorial, recorrido, cuadro de rotulación, hojas, levantamiento, juego de planos de arquitectura, abrir un ejemplo
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Qué aprenderá

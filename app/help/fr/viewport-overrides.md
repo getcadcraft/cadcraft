@@ -2,7 +2,7 @@
 title: Remplacements de classe par fenêtre de présentation
 summary: Sur une feuille, masquer une classe ou lui donner une autre couleur, épaisseur de ligne ou remplissage dans une seule fenêtre de présentation ; le modèle et les autres fenêtres ne changent pas.
 keywords: fenêtre de présentation, remplacement de classe, remplacement de fenêtre, masquer une classe dans la fenêtre, feuille, présentation, VPLAYER, tracer, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Une feuille montre souvent le même modèle plus d'une fois : un plan avec le mobilier et un plan sans, ou un plan d'éclairage où seuls les luminaires sont en couleur. Un remplacement de classe de fenêtre de présentation modifie l'affichage d'une [classe](topic:classes) **dans cette fenêtre seulement**.

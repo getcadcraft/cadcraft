@@ -2,7 +2,7 @@
 title: Skraćivanje i produženje
 summary: Skrati linije do mesta gde ih seku druge i produži ih do drugih, jedan po jedan deo ili mnogo odjednom prevlačenjem putanje kroz njih.
 keywords: trimextendmode, prozor prevlačenja, skrati, produži, tr, ex, brzo skraćivanje, prevlačenje, slobodna ruka, putanja, ograda, ukrštanje, shift, rezne ivice, granične ivice, edgemode, režim, standardni, brzi, brisanje, pregled, zidovi, čišćenje
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Šta ćeš naučiti

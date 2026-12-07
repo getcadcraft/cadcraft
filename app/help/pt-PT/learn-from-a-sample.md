@@ -2,7 +2,7 @@
 title: Aprender com um desenho de exemplo
 summary: Abra a casa de exemplo ou o as-built de exemplo do CadCraft e percorra as suas folhas, legenda, cotas e camadas.
 keywords: exemplo, exemplos, desenho de exemplo, aprender, tutorial, passo a passo, legenda, folhas, as-built, conjunto de arquitetura, abrir um exemplo
-from: aa1f960a
+from: c0300af8
 ---
 
 ## O que vai aprender

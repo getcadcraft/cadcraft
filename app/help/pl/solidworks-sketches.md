@@ -2,7 +2,7 @@
 title: Przenoszenie szkiców do innych modelerów części i z nich
 summary: Napisz makro, które odtwarza rysunek jako jeden szkic z więzami w modelerze części, i otwórz szkic wyeksportowany z części.
 keywords: szkic, makro, swb, vba, eksport, modeler części, zmienne globalne, równania, relacje, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

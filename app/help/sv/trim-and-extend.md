@@ -2,7 +2,7 @@
 title: Trimma och förläng
 summary: Klipp av linjer där andra korsar dem, och förläng dem till andra, en bit i taget eller många på en gång genom att dra en bana genom dem.
 keywords: trimextendmode, fönsterdragning, trimma, förläng, tr, ex, snabbtrimning, dra, frihand, bana, staket, korsande, shift, skärkanter, gränskanter, edgemode, läge, standard, snabb, radera, förhandsvisning, väggar, städning
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Vad du lär dig

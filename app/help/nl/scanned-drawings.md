@@ -2,7 +2,7 @@
 title: Gescande tekeningen en de trace
 summary: Een gescande tekening inbrengen, schalen en recht zetten, opschonen, delen ervan wissen, op de lijnen ervan snappen en die omzetten in lijnen en bogen.
 keywords: scan, gescande tekening, raster, tiff, jpeg, png, schaal, uitlijnen, rechtzetten, stippen verwijderen, drempelwaarde, zwart-wit, bijsnijden, wissen, trace, vectoriseren, snap, bogen, arcering, papieren tekeningen, oude tekeningen, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Van een papieren blad naar tekenobjecten

@@ -2,7 +2,7 @@
 title: Pārvietojiet skices uz citiem detaļu modelētājiem un no tiem
 summary: Uzrakstiet makro, kas no jūsu rasējuma atjauno vienu ierobežotu skici detaļu modelētājā, un atveriet tur eksportētu skici.
 keywords: skice, makro, swb, vba, eksports, detaļu modelētājs, globālie mainīgie, vienādojumi, sakarības, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

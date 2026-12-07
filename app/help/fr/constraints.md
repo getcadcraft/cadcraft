@@ -2,7 +2,7 @@
 title: Contraindre un dessin
 summary: Garder les lignes horizontales, les extrémités réunies et les cotes fixes avec des contraintes géométriques et dimensionnelles, et laisser le dessin suivre lorsque vous modifiez une cote.
 keywords: contrainte, contraintes, paramétrique, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, degrés de liberté, entièrement contraint
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Ce que vous allez réaliser

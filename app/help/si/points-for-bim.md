@@ -2,7 +2,7 @@
 title: BIM වැඩසටහන් සඳහා ලක්ෂ්‍ය
 summary: ලක්ෂ්‍ය, සහ විස්තරයක් සහිත බ්ලොක්වල ඇතුළු කිරීමේ ලක්ෂ්‍ය, BIM සහ මිනුම් වැඩසටහන් ආයාත කරන CSV හෝ TXT ගොනුවට අපනයනය කරන්න.
 keywords: exportpoints, export points, points, csv, txt, pnezd, penzd, xyz, මිනුම් ලක්ෂ්‍ය, ඛණ්ඩාංක, bim, setting out, ලක්ෂ්‍ය ගොනුව, northing, easting, උන්නතාංශය
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## ඔබ සාදන දේ

@@ -2,7 +2,7 @@
 title: As-built-punten controleren
 summary: Lees de punten die een meetploeg heeft opgemeten en vergelijk ze met de punten en blokken van de tekening: binnen of buiten een tolerantie, niet gemeten, extra — gemarkeerd in de tekening en opgeslagen als CSV-rapport.
 keywords: as built, as-built, asbuilt, opmeting, totaalstation, uitzetten, punten uitzetten, puntenbestand, csv, txt, pnezd, penzd, xyz, tolerantie, afwijking, controleren, vergelijken, exportpoints, uitzetpunten
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) is de tegenhanger van {{cmd:EXPORTPOINTS}}: u exporteert de punten van de tekening voor het veld, de ploeg zet ze uit en meet wat er is gebouwd, en ASBUILT vergelijkt hun bestand met de tekening.

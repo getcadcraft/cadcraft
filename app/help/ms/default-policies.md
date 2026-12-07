@@ -2,7 +2,7 @@
 title: "Dasar lalai: tetapkan apa yang bermula dengan lukisan baharu"
 summary: Nyatakan sekali unit, format panjang, kejituan, ketinggian teks dan kertas helaian yang bermula dengan lukisan baharu, untuk kerja metrik dan imperial, dan kongsi dasar merentasi pejabat sebagai fail kecil.
 keywords: lalai, dasar lalai, dasar, dasar pejabat, standard pejabat, lalai pejabat, templat, lukisan baharu, unit, insunits, format panjang, seni bina, kejituan, luprec, ketinggian teks, kertas helaian, a1, kongsi, eksport, import, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Apa yang akan anda lakukan

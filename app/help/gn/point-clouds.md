@@ -2,7 +2,7 @@
 title: Trazar líneas as-built sobre una nube de puntos
 summary: Adjuntá un escaneo láser (LAS, LAZ, E57, PLY, PCD, PTX, PTS o XYZ) bajo el plano, cortá una planta a través de él y dibujá muros, puertas y columnas con ajuste a objetos sobre sus puntos.
 keywords: nube de puntos, pointcloudattach, pcattach, pointcloud, pc, escaneo láser, escaneo, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-built, as built, relevamiento, corte, corte de planta, nodo, ajuste, trazar, condiciones existentes
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Lo que vas a hacer

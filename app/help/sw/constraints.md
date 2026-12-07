@@ -2,7 +2,7 @@
 title: Weka vizuizi kwenye mchoro
 summary: Weka mistari ikiwa mlalo, ncha zikiwa pamoja na vipimo vikiwa vimerekebishwa kwa vizuizi vya kijiometri na vya kipimo, na mchoro ufuate unapobadilisha kipimo.
 keywords: kizuizi, vizuizi, vigezo, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, digrii za uhuru, imefungwa kikamilifu
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Utakachotengeneza

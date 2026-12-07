@@ -2,7 +2,7 @@
 title: Skitsér med en pen og få præcis geometri
 summary: Tegn frihånd med en pen, mus eller finger, og hver streg bliver til en ren linje, cirkel, bue, rektangel eller polylinje, når du løfter pennen, fanget til det, der allerede er tegnet, med sin størrelse klar til at skrive over.
 keywords: skitse, pen, griffel, frihånd, finger, rydde op, præcis, fang, SKETCHLIVE, SKETCHFIX, størrelse, skriv over, tryk, linjetykkelse, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Start {{cmd:SKETCHLIVE}} (eller vælg **Tegn › Mere › Skitsér med en pen**) og tegn en streg ved at trykke og trække. Når du løfter pennen, læser CadCraft, hvad du mente, og sætter det ind i tegningen:

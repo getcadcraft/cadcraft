@@ -2,7 +2,7 @@
 title: Batasi gambar
 summary: Jaga garis tetap horizontal, ujung-ujungnya tetap bertemu, dan ukurannya tetap dengan batasan geometris dan dimensi, lalu biarkan gambar mengikuti saat Anda mengubah sebuah ukuran.
 keywords: batasan, constraint, constraints, parametrik, parametric, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, derajat kebebasan, terbatasi penuh
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Yang akan Anda buat

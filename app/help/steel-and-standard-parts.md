@@ -18,7 +18,7 @@ Everything here is shared under CC0: use it for anything, no credit needed.
 1. Open the library ({{ui:Library}} in the Blocks group, or type `LIB`) and click the {{ui:Standard}} tab.
 2. Pick the family in the first list, for example {{ui:W shapes}}. Type in the search box to narrow the sizes: `W12` shows every W12.
 3. In {{ui:Place as}}, choose:
-   - {{ui:Section}}: the cross-section, with its centre at the insertion point.
+   - {{ui:Section}}: the cross-section, with its center at the insertion point.
    - {{ui:Elevation}}: the member seen from the side, as long as {{ui:Length (mm)}} says, from the middle of its left end.
    - {{ui:3D member}}: a solid on the 3D tab (below).
 4. Click {{ui:Place}} on the size's card, then click where it goes, as for any library item.

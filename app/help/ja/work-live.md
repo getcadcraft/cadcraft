@@ -2,7 +2,7 @@
 title: Live TeamWork で 1 つの図面を共同編集する
 summary: CadCraft Studio の Live TeamWork セッション中に CadCraft で何が変わるか。ほかの人のカーソルと選択、編集中のオブジェクト、ホストのロック、自分の元に戻す操作、同じネットワーク上のブラウザーからの参加方法を説明します。
 keywords: live, live teamwork, studio live, 一緒に, 共同作業, 共同編集, セッション, ライブで共有, 参加, カーソル, 保持, 編集中, ロック, livelock, liveunlock, livehold, レイヤーの保持, 領域の保持, 南京錠, 元に戻す, ホスト, アシスタント, 同じファイル, 多人数, 遅い, 上限, 誰が変更したか, 最近の編集, 編集ログ
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## 学べること

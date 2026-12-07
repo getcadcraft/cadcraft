@@ -2,7 +2,7 @@
 title: Rita utan syn
 summary: Slå på Åtkomst så säger CadCraft varje kommando och resultat genom din skärmläsare, beskriver ritningen och vad som finns nära markören, låter dig flytta markören med tangentbordet, spelar ett ljud för varje fångst och handtag och tar emot kommandon med röst där din webbläsare kan det på din dator.
 keywords: tillgänglighet, skärmläsare, blind, nedsatt syn, NVDA, VoiceOver, JAWS, Orca, tangentbordsmarkör, röstkommandon, tal, ljud, fångstljud, beskriv ritning, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Åtkomst** låter dig rita utan att se skärmen. Den är av tills du slår på den, så att ingen får den av misstag.

@@ -2,7 +2,7 @@
 title: Pulsanti personalizzati (I miei strumenti)
 summary: Aggiungere pulsanti della barra degli strumenti che eseguono le proprie macro, assegnare loro tasti di scelta rapida, condividerli come file e importare pulsanti da un file di personalizzazione CUIx.
 keywords: i miei strumenti, pulsanti personalizzati, barra degli strumenti, macro, cui, cuix, personalizza, menu, tasti di scelta rapida, scorciatoie da tastiera, diesel, ^c^c, importa pulsanti, esporta pulsanti
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Cosa si impara

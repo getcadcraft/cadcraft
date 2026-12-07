@@ -1,0 +1,10 @@
+- Save the circuit on the drawing as one self-contained Modelica file, with any problems with the circuit shown first. Save as Modelica. {#ml-writer}
+- Read a result file (CSV or MAT) from a run you made in your own OpenModelica and show it in the Fluid power Results palette, labeled OpenModelica. Open a result file. {#ml-result-files}
+- Overlay our engine's result for the same drawing and read a table of the largest difference per series, biggest first. Open a result file. {#ml-browser}
+- In CadCraft Studio, find the OpenModelica on your computer, show its version, or say plainly that none was found and where to get it. Check OpenModelica, Choose the program. {#ml-run-code}
+- In CadCraft Studio, run the circuit on OpenModelica with progress, Stop and a log, and see the result next to ours with the drawing moving along. Run on OpenModelica. {#ml-run-code}
+- In CadCraft Studio, export the circuit as an FMU (FMI 2.0, model exchange, co-simulation or both) and save it where you choose. Export FMU. {#ml-run-code}
+- In CadCraft Studio, run any Modelica file of your own with its library files and plot any of its variables, with no diagram needed. Run a Modelica file. {#ml-run-code}
+- In a browser, do everything that needs no program on your computer: the Studio buttons are off with one plain sentence. {#ml-browser}
+- In CadCraft Studio, get one OpenModelica version for the add-on to use: it names the size and the servers, shows you the project's licence link, and Studio asks before anything is downloaded; every file is checked against a fingerprint the add-on carries before it is opened. Get OpenModelica. {#ml-pin}
+- In CadCraft Studio, update our copy when a newer add-on carries a newer version, or remove it; your own OpenModelica keeps working, and a setting says which one is used when you have both. Update, Remove our copy. {#ml-pin}

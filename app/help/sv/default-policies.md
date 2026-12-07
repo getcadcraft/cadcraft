@@ -2,7 +2,7 @@
 title: "Standardpolicyer: ange vad en ny ritning börjar med"
 summary: Ange en gång vilka enheter, längdformat, precision, texthöjd och bladpapper en ny ritning börjar med, för metriskt och imperiskt arbete, och dela policyerna i kontoret som en liten fil.
 keywords: standard, standardvärden, standardpolicyer, policy, kontorsstandard, kontorets standardvärden, mall, ny ritning, enheter, insunits, längdformat, arkitekt, precision, luprec, texthöjd, bladpapper, a1, dela, exportera, importera, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Vad du gör

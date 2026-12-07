@@ -2,7 +2,7 @@
 title: অঙ্কন সীমাবদ্ধ করুন
 summary: জ্যামিতিক ও মাত্রাগত সীমাবদ্ধতা দিয়ে রেখা অনুভূমিক রাখুন, প্রান্ত একসঙ্গে রাখুন ও মাপ স্থির রাখুন, এবং কোনো মাপ বদলালে অঙ্কন সেটি অনুসরণ করুক।
 keywords: কনস্ট্রেইন্ট, সীমাবদ্ধতা, প্যারামেট্রিক, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, স্বাধীনতার মাত্রা, সম্পূর্ণভাবে সীমাবদ্ধ
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## আপনি যা বানাবেন

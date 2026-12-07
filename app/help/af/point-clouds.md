@@ -2,7 +2,7 @@
 title: Spoor as-gebou-lyne oor 'n puntwolk
 summary: Heg 'n laserskandering (LAS, LAZ, E57, PLY, PCD, PTX, PTS of XYZ) onder die tekening aan, sny 'n plansnit daardeur, en teken mure, deure en kolomme met voorwerpsnap op sy punte.
 keywords: puntwolk, pointcloudattach, pcattach, pointcloud, pc, laserskandering, skandering, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-gebou, as gebou, opmeting, snit, plansnit, knoop, snap, spoor, bestaande toestande
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Wat jy gaan maak

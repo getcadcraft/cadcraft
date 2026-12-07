@@ -2,7 +2,7 @@
 title: Exportera 3D-modellen som USD
 summary: Skriv solider från 3D-fliken som USD för renderingsprogram och annan 3D-programvara.
 keywords: usd, usda, usdc, usdz, openusd, export, 3d, solider, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Solider på 3D-fliken kan skrivas som USD.

@@ -2,7 +2,7 @@
 title: "Documents: I-check out, mga revision at release"
 summary: "Panatilihing kontrolado ang mga drawing sa project folder: i-check out ang file para walang ibang makabago nito, i-check in ito bilang bagong revision, ipadala para sa review at i-release na may pangalan ng approver; kasama ang kasaysayan, kung ano ang gumagamit ng ano, bill of materials, at mga title block na nagpapakita ng revision."
 keywords: mga setting ng project, approvers, admins, mga letra ng revision, ASME, read-only, ikumpara ang mga revision, buksan ang kopya, partcraft, bimcraft, documents, DOCUMENTS, DOCS, vault, document management, pdm, check out, check in, checkout, checkin, lock, revision, rev, letra ng revision, release, released, approve, approval, review, obsolete, saan ginamit, bom, bill of materials, title block, revision block, project folder
-from: ee938722
+from: 28c2471f
 ---
 
 ## Ang gagawin mo

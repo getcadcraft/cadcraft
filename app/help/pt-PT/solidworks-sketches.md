@@ -2,7 +2,7 @@
 title: Mover esboços de e para outros modeladores de peças
 summary: Escreva uma macro que reconstrói o seu desenho como um único esboço com restrições num modelador de peças, e abra um esboço exportado de um modelador.
 keywords: esboço, macro, swb, vba, exportar, modelador de peças, variáveis globais, equações, relações, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

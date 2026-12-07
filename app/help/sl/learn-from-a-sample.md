@@ -2,7 +2,7 @@
 title: Učenje z vzorčno risbo
 summary: Odprite vzorčno hišo ali vzorec dejanskega stanja v CadCraftu in si oglejte liste, glavo risbe, kote in sloje.
 keywords: vzorec, vzorci, primer risbe, učenje, učbenik, vodnik, glava risbe, listi, dejansko stanje, arhitekturni komplet, odpri vzorec
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Kaj se boste naučili

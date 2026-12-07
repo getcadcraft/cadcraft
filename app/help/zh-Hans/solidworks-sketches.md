@@ -2,7 +2,7 @@
 title: 在其他零件建模软件之间移动草图
 summary: 编写宏，将图形重建为零件建模软件中一个带约束的草图，并打开从其中导出的草图。
 keywords: 草图, 宏, swb, vba, 导出, 零件建模软件, 全局变量, 方程, 关系, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

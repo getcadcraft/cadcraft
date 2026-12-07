@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kaablid",
   "fiber.inv.csv.homes": "Kodud",
   "fiber.inv.done.example": "Näidisvõrk laaditud.",
+  "fiber.inv.example.name": "Näidislinn",
+  "fiber.inv.example.co": "Keskkontor",
+  "fiber.inv.example.hub": "Põhjakeskus",
+  "fiber.inv.example.cabinet": "Kapp {n}",
+  "fiber.inv.example.closure": "Sulgur {n}",
+  "fiber.inv.example.backbone": "Selgroovõrk",
+  "fiber.inv.example.feeder": "Toitekaabel {n}",
+  "fiber.inv.example.distribution": "Jaotuskaabel {n}",
+  "fiber.inv.example.house": "Maja {n}",
   "fiber.inv.done.geojson.save": "Võrk salvestati GeoJSON-ina.",
   "fiber.inv.done.geojson.open": "GeoJSON-ist loeti {nodes} sõlme ja {cables} kaablit.",
   "fiber.inv.done.background": "Võrgu taga kuvatakse see GeoJSON.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON klass N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON klass N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON klass E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON klass E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON klass E2",
+  "fiber.say.panel.example_network": "Näidisvõrk",
+  "fiber.say.panel.drop_7_fiber_1": "Liitumine 7, kiud 1",
+  "fiber.say.panel.pon_branch": "PON-haru"
 }

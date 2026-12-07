@@ -2,7 +2,7 @@
 title: Décrire en mots les différences entre deux versions
 summary: Comparez deux versions d'un dessin dans l'Historique et obtenez une liste simple : où sur la feuille, quelle taille, ce qui a été ajouté, supprimé ou modifié, et les mots modifiés.
 keywords: modifications, comparer, révisions, historique, ce qui a changé, lister en toutes lettres, version, différence, texte modifié
-from: 96171a90
+from: be928819
 ---
 
 Ouvrez {{ui:Historique}}, choisissez une version et sélectionnez {{ui:Comparer}}. À côté des repères sur le dessin se trouve un bouton, {{ui:Lister en toutes lettres}}.

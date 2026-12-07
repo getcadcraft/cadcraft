@@ -2,7 +2,7 @@
 title: Chaza ngamagama okushintshile phakathi kwezinguqulo ezimbili
 summary: Qhathanisa izinguqulo ezimbili zomdwebo kwi-Umlando bese uthola uhlu olulula: kuphi eshidini, kumkhulu kangakanani, yini eyengezwe, esusiwe noma eshintshiwe, namagama ashintshile.
 keywords: izinguquko, qhathanisa, ukubuyekezwa, umlando, okushintshile, uhlu ngamagama, inguqulo, umehluko, umbhalo oshintshiwe
-from: 96171a90
+from: be928819
 ---
 
 Vula {{ui:Umlando}}, khetha inguqulo bese ukhetha {{ui:Qhathanisa}}. Eduze kwezimaka emdwebeni kukhona inkinobho, {{ui:Uhlu ngamagama}}.

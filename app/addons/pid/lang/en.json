@@ -399,7 +399,7 @@
   "cmd.pidpfd.help": "Draw the process flow diagram of the process model: units in columns by flow, streams with their names, temperature and pressure, recycles over the top, and the stream table under it.",
   "cmd.pidhen.help": "Draw the heat-exchanger network grid from stream data (pinch design): hot streams on top, cold below, the pinch line, matches with their duties, heaters and coolers.",
   "cmd.pidnode.help": "Draw a HAZOP node boundary with two corners. The equipment tags and line numbers inside it fill the node, and it is saved with the drawing.",
-  "cmd.pidlive.help": "Put the plant's values beside the tagged symbols, coloured by state: from a historian CSV (tag,time,value,quality) or from Studio's plant connection. Read only.",
+  "cmd.pidlive.help": "Put the plant's values beside the tagged symbols, colored by state: from a historian CSV (tag,time,value,quality) or from Studio's plant connection. Read only.",
   "cmd.pidtubesheet.help": "Draw the tube sheet of an exchanger from the exchanger calculator's input: the shell, every tube, the pass lane.",
   "cmd.pidplume.help": "Draw the plume contours of the stack in the air calculator on the sheet, with the stack, the wind arrow and a note that this is a screening, not a permit model.",
   "pfd.ask": "Lower left corner of the diagram (Enter to cancel)",

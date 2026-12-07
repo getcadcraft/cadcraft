@@ -2,7 +2,7 @@
 title: Lærðu af sýnishornsteikningu
 summary: Opnaðu sýnishornshús CadCraft eða sýnishorn af skráningu eins og byggt var, og farðu yfir blöðin, titilblokkina, málsetningar og lögin.
 keywords: sýnishorn, dæmi, dæmiteikning, læra, kennsla, yfirferð, titilblokk, blöð, eins og byggt var, arkitektasett, opna sýnishorn
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Það sem þú lærir

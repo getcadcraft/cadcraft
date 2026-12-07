@@ -2,7 +2,7 @@
 title: Orezanie a predĺženie
 summary: Orežte čiary tam, kde ich pretínajú iné, a predĺžte ich, aby dosiahli iné, po jednom kuse alebo naraz viacero ťahaním dráhy cez ne.
 keywords: trimextendmode, ťahanie okna, trim, extend, tr, ex, rýchle orezanie, ťahanie, voľná ruka, dráha, ohrada, prekríženie, shift, hrany rezu, hraničné hrany, edgemode, režim, štandardný, rýchly, zmazať, náhľad, steny, vyčistenie
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Čo sa naučíte

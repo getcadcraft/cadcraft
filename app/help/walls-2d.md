@@ -13,12 +13,12 @@ Walls here are 2D drafting objects. They make no 3D model, so a plan stays as li
 Type `WALL` (`WA`), or choose {{ui:Wall}} in the {{ui:More}} menu of the {{ui:Draw}} group, then click points as you would for a polyline. Press {{key:Enter}} to finish, or type `C` to close the room.
 
 - `T` sets the thickness.
-- `J` says what your clicks follow: the centre of the wall, or its left or right face.
+- `J` says what your clicks follow: the center of the wall, or its left or right face.
 - `F` sets the fill: none, solid or hatch.
 
 The wall you are drawing shows its own length beside it on the preview. When you move a wall with {{cmd:MOVE}}, the preview shows the clear distance to the nearest wall that runs parallel to it; type a distance (for example `500`) to move that far in the direction the pointer is in.
 
-Corners mitre by themselves. A wall that ends within another wall's thickness joins it in a clean T, and walls that cross open up to each other. The joins are saved with the walls. For rectangles, polygons, arcs, splitting, locks and the rest, see "Wall shapes, cuts, offsets and locks for 2D walls".
+Corners miter by themselves. A wall that ends within another wall's thickness joins it in a clean T, and walls that cross open up to each other. The joins are saved with the walls. For rectangles, polygons, arcs, splitting, locks and the rest, see "Wall shapes, cuts, offsets and locks for 2D walls".
 
 ## Add doors and windows
 

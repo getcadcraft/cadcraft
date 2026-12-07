@@ -2,7 +2,7 @@
 title: "Políticas predeterminadas: definir con qué empieza un plano"
 summary: Peteĩ jey ojeʼẽ mba'e unidades, longitud formato, precisión, texto altura ha hoja papel plano pyahu ojepyrũ, métrico ha imperial trabajo-pe, ha oficina-pe políticas archivo pequeño rupive ojeporta.
 keywords: predeterminado, predeterminados, políticas predeterminadas, política, estándar de oficina, predeterminados de oficina, plantilla, plano nuevo, unidades, insunits, formato de longitud, arquitectónico, precisión, luprec, altura de texto, papel de hoja, a1, compartir, exportar, importar, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Mba'e reñapo

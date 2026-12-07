@@ -2,7 +2,7 @@
 title: Kiểm tra điểm hoàn công
 summary: Đọc các điểm mà tổ khảo sát đo được và so sánh với các điểm và khối của bản vẽ: trong hay ngoài dung sai, chưa đo, thừa — được đánh dấu trong bản vẽ và ghi thành báo cáo CSV.
 keywords: hoàn công, as built, as-built, asbuilt, khảo sát, máy toàn đạc, bố trí, đóng cọc, tệp điểm, csv, txt, pnezd, penzd, xyz, dung sai, độ lệch, kiểm tra, so sánh, exportpoints, điểm bố trí
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (bí danh ASB) là nửa còn lại của {{cmd:EXPORTPOINTS}}: bạn xuất các điểm của bản vẽ cho hiện trường, tổ đặt dấu theo chúng và đo những gì đã thi công, rồi ASBUILT so sánh tệp của họ với bản vẽ.

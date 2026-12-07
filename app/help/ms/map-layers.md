@@ -2,7 +2,7 @@
 title: Letakkan lapisan peta di bawah lukisan
 summary: Tunjukkan peta jalan, gambar udara atau gambar dengan fail dunia di bawah ruang model, diletakkan mengikut sistem koordinat lukisan.
 keywords: peta, lapisan peta, maplayers, ml, geomap, basemap, udara, satelit, jubin, xyz, wms, wmts, perkhidmatan peta, fail dunia, sistem koordinat, epsg, state plane, utm, georujukan, pelan tapak, geolokasi, lokasi geografi, geodata, disimpan, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Apa yang akan anda hasilkan

@@ -2,7 +2,7 @@
 title: Rekja eins og byggt línur yfir punktský
 summary: Tengdu leysiskönnun (LAS, LAZ, E57, PLY, PCD, PTX, PTS eða XYZ) undir teikninguna, skerðu grunnsnið í gegnum hana og teiknaðu veggi, hurðir og súlur með smellifestingu á punktum hennar.
 keywords: punktský, pointcloudattach, pcattach, pointcloud, pc, leysiskönnun, skönnun, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, eins og byggt, as-built, mæling, sneið, grunnsnið, hnútur, smellifesting, rekja, núverandi aðstæður
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Hvað þú býrð til

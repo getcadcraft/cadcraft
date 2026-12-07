@@ -28,7 +28,7 @@
   "opt.all": "All edges",
   "rule.follow": "Follow",
   "rule.square": "Square",
-  "rule.mitre": "Mitre",
+  "rule.mitre": "Miter",
   "rule.reverse": "Reverse (turned back)",
   "done.seam.net": "No seam allowance: a net pattern.",
   "done.seam.edge": "Seam allowance on that edge: {w}.",

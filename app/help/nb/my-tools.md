@@ -2,7 +2,7 @@
 title: Egne knapper (Mine verktøy)
 summary: Legg til verktøylinjeknapper som kjører egne makroer, gi dem hurtigtaster, del dem som en fil, og hent knapper fra en CUIx-tilpasningsfil.
 keywords: mine verktøy, egne knapper, verktøylinjeknapper, makro, makroer, cui, cuix, tilpass, meny, hurtigtaster, tastatursnarveier, diesel, ^c^c, importer knapper, eksporter knapper
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Hva du lærer

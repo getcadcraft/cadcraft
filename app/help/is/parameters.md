@@ -2,7 +2,7 @@
 title: Notaðu breytur og jöfnur
 summary: Gefðu stærðum heiti, stýrðu þeim með segðum eins og breidd / 2, og skrifaðu tölu á stýrða stærð til að breyta því sem stýrir henni.
 keywords: breytur, par, breytustjóri, jöfnur, segðir, breytuheiti, tvíátta, hönnunarásetningur, notandabreyta, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Ein tafla fyrir allar stærðir

@@ -2,7 +2,7 @@
 title: "Privzeta pravila: nastavite, s čim se začne nova risba"
 summary: "Enkrat določite, s katerimi enotami, formatom dolžin, natančnostjo, višino besedila in papirjem lista se začne nova risba, za metrično in imperialno delo, ter pravila delite po pisarni kot majhno datoteko."
 keywords: privzeto, privzeta pravila, pravilo, pisarniški standard, pisarniške privzete vrednosti, predloga, nova risba, enote, insunits, format dolžin, arhitekturni, natančnost, luprec, višina besedila, papir lista, a1, deli, izvoz, uvoz, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Kaj boste naredili

@@ -2,7 +2,7 @@
 title: PDF underlay at pag-import ng PDF
 summary: Ilagay ang PDF page sa ilalim ng drawing para i-trace at i-plot ito, o gawing drawing object ang mga linya at teksto ng page.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, underlay, i-trace, i-import ang pdf, scan, floor plan, kupas, clip, mga layer, snap, buksan ang pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Dalawang paraan ng pagpasok ng PDF page

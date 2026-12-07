@@ -2,7 +2,7 @@
 title: Gambar tanpa melihat
 summary: Nyalakan Akses dan CadCraft membacakan setiap perintah dan hasilnya lewat pembaca layar Anda, menjelaskan gambar dan apa yang ada di dekat kursor, memungkinkan Anda memindahkan kursor dengan keyboard, memainkan suara untuk setiap snap dan grip, serta menerima perintah lewat suara jika peramban Anda dapat melakukannya di komputer Anda.
 keywords: aksesibilitas, pembaca layar, tunanetra, penglihatan rendah, NVDA, VoiceOver, JAWS, Orca, kursor keyboard, perintah suara, ucapan, suara, suara snap, jelaskan gambar, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Akses** memungkinkan Anda menggambar tanpa melihat layar. Akses mati sampai Anda menyalakannya, sehingga tidak ada yang mendapatkannya secara tidak sengaja.

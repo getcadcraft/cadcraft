@@ -2,7 +2,7 @@
 title: Folosirea parametrilor și a ecuațiilor
 summary: Denumiți dimensiunile, conduceți-le cu expresii precum width / 2 și tastați un număr pe o dimensiune condusă pentru a schimba ce o conduce.
 keywords: parametri, par, manager de parametri, ecuații, expresii, variabile, bidirecțional, intenția de proiectare, parametru utilizator, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Un tabel pentru fiecare dimensiune

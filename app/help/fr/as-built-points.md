@@ -2,7 +2,7 @@
 title: Vérifier les points de récolement
 summary: Lire les points mesurés par une équipe de relevé et les comparer aux points et blocs du dessin : dans ou hors d'une tolérance, non mesurés, en trop — marqués dans le dessin et écrits dans un rapport CSV.
 keywords: récolement, as built, as-built, asbuilt, relevé, station totale, implantation, piquetage, fichier de points, csv, txt, pnezd, penzd, xyz, tolérance, écart, contrôle, comparer, exportpoints, points d'implantation
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) est l'autre moitié de {{cmd:EXPORTPOINTS}} : vous exportez les points du dessin pour le terrain, l'équipe les implante et mesure ce qui a été construit, puis ASBUILT compare leur fichier avec le dessin.

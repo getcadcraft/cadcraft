@@ -2,7 +2,7 @@
 title: Organice un dibujo con clases
 summary: Las clases ordenan los objetos de otra manera, a través de las capas (Lighting-Fixtures-Spot): muéstrelas y ocúltelas, asígneles un color, tipo de línea, grosor de línea, relleno y estilo de texto que los objetos puedan tomar «por clase», y configure la clase en la que van los objetos nuevos.
 keywords: clase, clases, CLASSES, CLS, CLASS, por clase, ByClass, clase activa, usar al crear, Ninguna, capa de diseño, escala de capa, elevación, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Las capas indican *dónde* pertenece un objeto en el dibujo; las clases indican *qué* es. Un muro en la capa `Level 1` puede estar en la clase `Walls-Exterior`, y una luminaria de foco en la capa `Ceiling` en la clase `Lighting-Fixtures-Spot`. Puede ocultar todas las luminarias de todas las capas a la vez, o trazar todos los muros exteriores con más grosor, sin mover nada entre capas.

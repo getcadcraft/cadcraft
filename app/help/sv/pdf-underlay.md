@@ -2,7 +2,7 @@
 title: PDF-underlägg och PDF-import
 summary: Lägg en PDF-sida under din ritning för att spåra och plotta den, eller gör sidans linjer och text till ritningsobjekt.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, underlägg, spåra, importera pdf, skanning, planritning, tona ut, klipp, lager, fångst, öppna pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Två sätt att hämta in en PDF-sida

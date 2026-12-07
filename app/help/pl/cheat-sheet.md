@@ -2,7 +2,7 @@
 title: Ściągawka: 40 codziennych poleceń
 summary: Jedna strona z 40 poleceniami, których użyjesz najczęściej, ich skróconymi nazwami i klawiszami, które oszczędzają czas. Pobierz ją jako PDF do wydrukowania.
 keywords: ściągawka, szybka pomoc, polecenia, aliasy, skrócone nazwy, początkujący, usuń, przytnij, drukuj, pdf, skróty klawiszowe
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Wpisz skróconą nazwę (alias) i naciśnij Enter albo naciśnij narzędzie. Esc anuluje. Enter w pustym wierszu powtarza ostatnie polecenie.

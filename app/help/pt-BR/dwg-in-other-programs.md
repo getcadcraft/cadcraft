@@ -2,7 +2,7 @@
 title: Abrir um DWG do CadCraft em outros programas
 summary: Em quais programas um DWG salvo pelo CadCraft foi aberto, o que é verificado e o que fazer quando algum deles reclamar.
 keywords: dwg, abrir em outros programas, compatibilidade, abre?, auditoria, trueview, outros programas CAD, dxf, verificar, salvar como dwg
-from: 8bd9d0c3
+from: 52387fef
 ---
 
 ## O que o CadCraft grava

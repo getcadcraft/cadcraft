@@ -28,6 +28,7 @@
  */
 import { textWidth, insertMatrix, mInverse, mApply, mMul, mTranslate, mRotate, mScale, gripHooks } from './geom.js';
 import { plainOf } from './mtext.js';
+import { layerForNew } from './kind-layers.js';   // MW.71
 import { cleanTable, layout, cellAt, pack, unpack, packHead, toCsv, tableRows, display, fromFileTable, toFileTable, setColWidth, setRowHeight, LIMITS } from './tables.js';
 
 export const TABLE_APP = 'CADCRAFT_TABLE';
@@ -125,7 +126,7 @@ export function addTable(doc, rec, at, { rot = 0, layer = null, label = 'TABLE' 
   return doc.change(label, () => {
     const name = freeBlock(doc);
     doc.defineBlock({ name, base: { x: 0, y: 0 }, entities: [] });
-    const ent = doc.add({ type: 'insert', block: name, x: at.x, y: at.y, sx: 1, sy: 1, rot, ...(layer ? { layer } : {}) });
+    const ent = doc.add({ type: 'insert', block: name, x: at.x, y: at.y, sx: 1, sy: 1, rot, layer: layer || layerForNew(doc, 'table') });
     return writeTable(doc, ent, doc.space, clean);
   });
 }

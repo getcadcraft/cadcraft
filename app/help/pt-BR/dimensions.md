@@ -2,7 +2,7 @@
 title: Cotar uma planta
 summary: Adicione cotas lineares, alinhadas, angulares, de raio e de diâmetro, encadeie-as com Contínua e Linha de base, e substitua o texto.
 keywords: cota, cotar, dimlinear, dli, dimaligned, dimangular, dimradius, dimdiameter, dimcontinue, dimbaseline, encadear, cadeia, anotar, ferramenta de cota, onde, encontrar, barra de ferramentas, medir, mm, cm, m, km, unidades, grip do texto, mover texto da cota, dimtedit, texto angular, texto dentro do arco
-from: eb011e2a
+from: 7468323b
 ---
 
 ## O que você vai fazer

@@ -2,7 +2,7 @@
 title: Scannede tegninger og sporing
 summary: Hent et scannet ark ind, skalér og ret det op, rens det, slet dele af det, fang til dets linjer og spor det om til linjer og buer.
 keywords: scan, scannet tegning, raster, tiff, jpeg, png, skalér, justér, ret op, fjern pletter, tærskel, sort-hvid, beskær, slet, spor, vektorisér, fang, buer, skravering, papirtegninger, gamle tegninger, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Fra et papirark til tegningsobjekter

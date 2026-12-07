@@ -2,7 +2,7 @@
 title: Taranmış çizimler ve izleme
 summary: Taranmış bir sayfayı içe aktarın, ölçekleyin ve doğrultun, temizleyin, bölümlerini silin, çizgilerine yakalayın ve çizgi ve yaylara izleyin.
 keywords: tarama, taranmış çizim, raster, tiff, jpeg, png, ölçek, hizala, doğrultma, lekelerden arındırma, eşik, siyah beyaz, kırp, sil, izle, vektörleştir, yakala, yaylar, taralama, kâğıt çizimler, eski çizimler, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Kâğıt sayfadan çizim nesnelerine

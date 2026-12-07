@@ -2,7 +2,7 @@
 title: Sebenzisa amapharamitha nezibalo
 summary: Taja izilinganiso ngamagama, zishayele ngezingcaphuno ezinjengo `width / 2`, bese uthayipha inombolo ezilinganisweni ezishayelwayo ukuze ushintshe okushayelayo.
 keywords: amapharamitha, par, umphathi wamapharamitha, izibalo, izingcaphuno, okuguquguqukayo, okuhamba ngombili, inhloso yokwakha, ipharamitha yomsebenzisi, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Ithebula elilodwa lazo zonke izilinganiso

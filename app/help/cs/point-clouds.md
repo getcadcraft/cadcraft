@@ -2,7 +2,7 @@
 title: Obkreslit skutečné provedení nad mračnem bodů
 summary: Připojte laserový sken (LAS, LAZ, E57, PLY, PCD, PTX, PTS nebo XYZ) pod výkres, proveďte jeho řez půdorysem a kreslete stěny, dveře a sloupy s uchopením k jeho bodům.
 keywords: mračno bodů, pointcloudattach, pcattach, pointcloud, pc, laserový sken, sken, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, skutečné provedení, as-built, zaměření, řez, řez půdorysem, uzel, uchopení, obkreslit, stávající stav
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Co vytvoříte

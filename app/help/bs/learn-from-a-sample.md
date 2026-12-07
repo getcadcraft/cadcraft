@@ -2,7 +2,7 @@
 title: Učenje na primjeru crteža
 summary: Otvorite CadCraft-ov primjer kuće ili primjer as-built i prođite kroz njegove listove, natpisni blok, kote i slojeve.
 keywords: primjer, primjeri, primjer crteža, učenje, vodič, obilazak, natpisni blok, listovi, as-built, set za arhitekturu, otvori primjer
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Šta ćete naučiti

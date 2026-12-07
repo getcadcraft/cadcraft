@@ -2,7 +2,7 @@
 title: Flýtiyfirlit: 40 algengar skipanir
 summary: Ein síða með 40 skipunum sem þú notar oftast, stuttu heitunum þeirra og lyklunum sem spara tíma. Sæktu hana sem PDF til prentunar.
 keywords: flýtiyfirlit, flýtivísun, skipanir, samheiti, stutt heiti, byrjandi, eyða, stytta, prenta, pdf, flýtilyklar
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Sláðu inn stutta heitið (samheitið) og ýttu á Enter, eða smelltu á tólið. Esc hættir við. Enter á auðri línu endurtekur síðustu skipun.

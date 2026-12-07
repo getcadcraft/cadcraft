@@ -61,6 +61,8 @@ Type `S` instead to set a scale factor; it applies to both directions. The scale
 
 Select a block reference. In the right panel you can change its {{ui:X}}, {{ui:Y}}, {{ui:Scale X}}, {{ui:Scale Y}} and {{ui:Rotation}}. A negative {{ui:Scale X}} flips it.
 
+To edit a block where it sits, with the rest of the drawing faded, shown or hidden as you choose, see [Edit a title block where it is](topic:attributes#edit-a-title-block-where-it-is-refedit) and [Fade or hide the rest of the sheet](topic:sheets-and-viewports#fade-or-hide-the-rest-of-the-sheet).
+
 ## Redefine a block
 
 To change every door at once, make a block with the same name:
@@ -84,6 +86,12 @@ Type {{cmd:COUNT}} (or {{ui:Blocks}} › {{ui:More}} › {{ui:Count blocks}}), t
 
 Unnamed blocks (dimensions, tables) and references inside other blocks are not counted. Cells that start like a formula (`=`, `+`, `-`, `@`) get a leading `'` so a spreadsheet shows them as text.
 
+## When one click selects a whole drawing
+
+A drawing that came in as one block, such as an imported DWG, selects as one object: a click anywhere on it picks all of it. The status line says why ("A block: its objects select as one. Explode (X) breaks it up."), and the right panel shows a note under its heading: "This is a block (name): several objects that select and move as one. Explode breaks it into its separate objects." with an {{ui:Explode}} button. Press it, or type {{cmd:EXPLODE}}, and a click then picks one object. It is one undo step.
+
+Objects in a named group select together in the same way. The status line says how many objects were picked and in which group ("N objects selected, in group name. UNGROUP takes it apart."), and the panel note says "These objects are in a group (name), so one click selects all of them." with an {{ui:Ungroup}} button. {{ui:Ungroup}} or {{cmd:UNGROUP}} takes the group apart (one undo step) and a click then picks one object. {{cmd:EXPLODE}} on grouped objects answers that they are in a group, not a block, and points to {{cmd:UNGROUP}}; {{cmd:PICKSTYLE}} set to `0` lets a click pick one object without taking the group apart.
+
 ## Explode and purge
 
 - {{cmd:EXPLODE}} (`X`) turns a selected block reference back into separate objects. The definition stays.
@@ -96,6 +104,10 @@ A name can be up to 255 characters and can contain spaces, but it cannot start w
 ## Write a block or objects to a file of their own
 
 Type `W` ({{cmd:WBLOCK}}) and choose **Objects**, **Block** or **Entire drawing**. The result is a new DWG or DXF holding only the layers, styles and blocks it uses, with your base point as its origin. For objects you can keep them, turn them into a block, or delete them from this drawing.
+
+## A QR code is a block too
+
+{{cmd:QRCODE}} places a QR code as a block reference of filled shapes on the current layer: select it and run `QRCODE` again to change its text, or {{cmd:EXPLODE}} it to plain shapes. See [QRCODE](topic:commands).
 
 ## Common mistakes
 

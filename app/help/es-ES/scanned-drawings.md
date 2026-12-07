@@ -2,7 +2,7 @@
 title: Dibujos escaneados y el trazado
 summary: Insertar una hoja escaneada, escalarla y enderezarla, limpiarla, borrar partes de ella, ajustarse a sus líneas y trazarla en líneas y arcos.
 keywords: escaneo, dibujo escaneado, ráster, tiff, jpeg, png, escala, alinear, enderezar, eliminar motas, umbral, blanco y negro, recortar, borrar, trazar, vectorizar, referencia, arcos, sombreado, dibujos en papel, dibujos antiguos, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## De una hoja de papel a objetos de dibujo

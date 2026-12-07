@@ -2,7 +2,7 @@
 title: Documentos: reserva, revisiones y liberación
 summary: Mantenga bajo control los dibujos de una carpeta de proyecto: reserve un archivo para que nadie más lo modifique, devuélvalo como nueva revisión, envíelo a revisión y libérelo con el nombre de un aprobador; historial, qué usa qué, una lista de materiales y cajetines que muestran la revisión.
 keywords: ajustes del proyecto, aprobadores, administradores, letras de revisión, ASME, solo lectura, comparar revisiones, abrir copia, partcraft, bimcraft, documentos, DOCUMENTS, DOCS, depósito, gestión de documentos, pdm, reservar, devolver, check out, check in, checkout, checkin, bloqueo, revisión, rev, letra de revisión, liberación, liberado, aprobar, aprobación, revisar, obsoleto, dónde se usa, bom, lista de materiales, cajetín, cuadro de revisiones, carpeta del proyecto
-from: ee938722
+from: 28c2471f
 ---
 
 ## Qué creará

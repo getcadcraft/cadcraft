@@ -2,7 +2,7 @@
 title: Abrir um DWG, editá-lo e salvar uma cópia
 summary: Abra um desenho que alguém enviou, verifique o que chegou, faça uma alteração e envie de volta uma cópia como DWG ou DXF.
 keywords: dwg, dxf, abrir, importar, exportar, salvar, r12, ida e volta, consultor, xref, verificar desenho, saveas, salvar como, salvar dwg, formato
-from: f4acb263
+from: 57ecac82
 ---
 
 ## O que você vai fazer

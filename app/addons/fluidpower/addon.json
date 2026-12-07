@@ -1,0 +1,23 @@
+{
+  "id": "fluidpower",
+  "name": "Fluid power",
+  "version": "0.13.1",
+  "apps": [
+    "cadcraft"
+  ],
+  "api": "1.3",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "commands",
+    "panel",
+    "problems",
+    "storage"
+  ],
+  "description": "Draw a hydraulic or pneumatic circuit with ISO 1219-1 style symbols on the main drawing, check it and run it on our own solver: pressures, flows, cylinder positions and events. An aid, not an approval.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "Our own engine, written from textbook formulas and checked against closed forms; nothing from a maker is bundled and no other simulator was read or run for it. Symbols follow the usual ISO 1219-1 conventions and flow follows the usual ISO 6358 conventions, and neither standard was read in the original, so neither is checked against the standard. Lumped models: no wave propagation in lines, no temperature or heat transfer, no cavitation or air release, no spool dynamics or flow forces, no leakage of closed valves; a pump turns through a shaft net that needs a prime mover (draw a motor symbol M against the pump). The circuit is the drawing (blocks FP_<type> on the layers FP-PART, FP-LINE, FP-PILOT and FP-NET) and is read back from it for every check and run, so it saves as DWG or DXF with the drawing. The run takes place in a Web Worker and can be stopped. The movement on the drawing is an overlay at the cursor time: it never edits the drawing. An engineering aid, not an approval: have a licensed engineer review the circuit and the results."
+}

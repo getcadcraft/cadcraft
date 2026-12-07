@@ -2,7 +2,7 @@
 title: "Sjálfgefnar reglur: stilltu hvað ný teikning byrjar með"
 summary: Segðu einu sinni hvaða einingar, lengdarsnið, nákvæmni, textahæð og blaðpappír ný teikning byrjar með, fyrir metrakerfi og enskt kerfi, og deildu reglunum um skrifstofuna sem lítilli skrá.
 keywords: sjálfgefið, sjálfgefnar, sjálfgefnar reglur, regla, skrifstofustaðall, skrifstofusjálfgefið, sniðmát, ný teikning, einingar, insunits, lengdarsnið, byggingarlist, nákvæmni, luprec, textahæð, blaðpappír, a1, deila, útflutningur, innflutningur, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Hvað þú gerir

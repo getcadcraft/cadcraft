@@ -2,7 +2,7 @@
 title: Engadir texto e etiquetas
 summary: Colocar etiquetas de cuartos con texto dunha liña, escribir notas con axuste de liñas con texto de parágrafo escrito no lugar e editar o texto despois.
 keywords: texto, dtext, mtext, mleader, multileader, referencia, revcloud, núbem de revisión, núbem, buscar, substituír, buscar e substituír, parágrafo, axuste, interlineado, etiqueta, nota, anotación, altura, xustificar, textmask, máscara de fondo, máscara, wipeout, rotación, editar texto, ddedit, textedit, tipo de letra
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Que vai crear

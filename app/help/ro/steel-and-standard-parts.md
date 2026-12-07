@@ -2,7 +2,7 @@
 title: Plasarea profilelor de oțel și a pieselor standard
 summary: Desenați profile de oțel, elevații și bare 3D din tabelele de profile publicate, plasați șuruburi, piulițe, șaibe, știfturi, rulmenți, pene și roți dințate după standardele lor și listați-le într-o listă de piese.
 keywords: oțel, secțiune, profil, formă, profil W, flanșă lată, grindă I, canal, cornier, HSS, tub, țeavă, ipe, hea, heb, upn, grindă, stâlp, bară, elevație, aisc, en 10365, șurub, bulon, piuliță, șaibă, știft, rulment, pană, canal de pană, roată dințată, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, piese standard, listă de piese, listă de materiale, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Fila {{ui:Standard}} din bibliotecă are două feluri de lucruri, făcute chiar aici din tabele publicate (nimic nu se descarcă):

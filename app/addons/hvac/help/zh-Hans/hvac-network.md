@@ -2,7 +2,7 @@
 title: 暖通：整个风管管网中的压力
 summary: DUCTNET从风机开始沿绘制的风管计算，求出每个自由端损失的压力、关键路径、其余各端所需的风阀以及风机压力。
 keywords: 管网, 压力, 关键路径, 风机压力, 风阀, 平衡, 管件损失, DUCTNET, DNET, 静压, 系统
-from: b6f568fe
+from: 0868933a
 ---
 
 {{cmd:DUCTSIZE}}对单个风管段定尺寸。{{cmd:DUCTNET}}（`DNET`）针对整个已绘制的系统。

@@ -50,6 +50,10 @@
     "panelbuild",
     "harness3d",
     "waterworks",
-    "dome-spec-se"
+    "dome-spec-se",
+    "fluidpower",
+    "modelicalink",
+    "fluidpower3d",
+    "python"
   ]
 }

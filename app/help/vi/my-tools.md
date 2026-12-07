@@ -2,7 +2,7 @@
 title: Nút của riêng bạn (Công cụ của tôi)
 summary: Thêm nút thanh công cụ chạy macro của riêng bạn, gán phím tắt, chia sẻ dưới dạng tệp, và đưa các nút từ tệp tùy chỉnh CUIx sang.
 keywords: công cụ của tôi, nút tùy chỉnh, nút thanh công cụ, macro, macros, cui, cuix, tùy chỉnh, menu, phím tắt, diesel, ^c^c, nhập nút, xuất nút
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Bạn sẽ học gì

@@ -2,7 +2,7 @@
 title: Dodajanje besedila in oznak
 summary: Postavite oznake prostorov z enovrstičnim besedilom, napišite prelomljene opombe z odstavčnim besedilom, vtipkanim na mestu, in pozneje uredite besedilo.
 keywords: besedilo, dtext, mtext, mleader, multileader, vodilka, revcloud, revizijski oblak, oblak, poišči, zamenjaj, poišči in zamenjaj, odstavek, prelom, razmik vrstic, oznaka, opomba, označba, višina, poravnava, textmask, maska ozadja, maska, izbris, zasuk, uredi besedilo, ddedit, textedit, pisava
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Kaj boste naredili

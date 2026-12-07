@@ -2,7 +2,7 @@
 title: Rodymo srities klasių perrašymai
 summary: Lape paslėpkite klasę arba jai nustatykite kitą spalvą, linijos storį ar užpildą tik vienoje rodymo srityje; modelis ir kitos rodymo sritys lieka tokie patys.
 keywords: rodymo sritis, klasės perrašymas, rodymo srities perrašymas, paslėpti klasę rodymo srityje, lapas, išdėstymas, VPLAYER, spausdinimas, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Lape dažnai rodomas tas pats modelis daugiau nei vieną kartą: planas su baldais ir planas be jų arba apšvietimo planas, kuriame spalva pažymėtos tik šviesos. Rodymo srities klasės perrašymas pakeičia, kaip viena [klasė](topic:classes) rodoma **tik toje rodymo srityje**.

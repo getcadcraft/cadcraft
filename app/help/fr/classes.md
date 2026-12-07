@@ -2,7 +2,7 @@
 title: Organiser un dessin avec des classes
 summary: Les classes trient les objets d'une seconde façon, à travers les calques (Éclairage-Luminaires-Spot) : les afficher ou les masquer, leur donner une couleur, un type de ligne, une épaisseur, un remplissage et un style de texte que les objets peuvent prendre « par classe », et choisir la classe dans laquelle les nouveaux objets sont créés.
 keywords: classe, classes, CLASSES, CLS, CLASS, par classe, ByClass, classe active, utiliser à la création, Aucune, calque de conception, échelle de calque, altitude, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Les calques indiquent *où* un objet se trouve dans le dessin ; les classes indiquent *ce qu'il est*. Un mur sur le calque `Niveau 1` peut appartenir à la classe `Murs-Extérieurs`, un spot placé sur le calque `Plafond` à la classe `Éclairage-Luminaires-Spot`. Vous pouvez masquer tous les luminaires de tous les calques d'un seul coup, ou tracer tous les murs extérieurs plus épais, sans rien déplacer d'un calque à l'autre.

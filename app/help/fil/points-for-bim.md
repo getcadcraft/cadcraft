@@ -2,7 +2,7 @@
 title: Mga point para sa BIM program
 summary: I-export ang mga point, at ang insertion point ng mga block na may paglalarawan, sa CSV o TXT file na ini-import ng BIM at survey program.
 keywords: exportpoints, i-export ang points, points, csv, txt, pnezd, penzd, xyz, survey points, coordinates, bim, setting out, point file, northing, easting, elevation
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Ano ang gagawin mo

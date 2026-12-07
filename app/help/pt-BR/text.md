@@ -2,7 +2,7 @@
 title: Adicionar texto e rótulos
 summary: Coloque rótulos de ambientes com texto de uma linha, escreva notas com quebra de linha usando texto de parágrafo digitado no lugar e edite o texto depois.
 keywords: texto, dtext, mtext, mleader, multileader, chamada, revcloud, nuvem de revisão, nuvem, localizar, substituir, localizar e substituir, parágrafo, quebra, espaçamento de linha, rótulo, nota, anotação, altura, justificar, textmask, máscara de fundo, máscara, wipeout, rotação, editar texto, ddedit, textedit, fonte
-from: 4b76be99
+from: 30d43808
 ---
 
 ## O que você vai criar

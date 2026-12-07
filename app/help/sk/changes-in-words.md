@@ -2,7 +2,7 @@
 title: Opíšte slovami, čo sa zmenilo medzi dvoma verziami
 summary: Porovnajte dve verzie výkresu v histórii a získajte jednoduchý zoznam: kde na liste, aký veľký, čo bolo pridané, odstránené alebo zmenené a ktoré slová sa zmenili.
 keywords: zmeny, porovnať, revízie, história, čo sa zmenilo, zoznam slovami, verzia, rozdiel, zmenený text
-from: 96171a90
+from: be928819
 ---
 
 Otvorte {{ui:História}}, vyberte verziu a zvoľte {{ui:Porovnať}}. Vedľa značiek na výkrese je tlačidlo {{ui:Zoznam slovami}}.

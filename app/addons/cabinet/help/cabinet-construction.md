@@ -10,7 +10,7 @@ keywords: construction, frameless, 32 mm system, carcass, back, groove, toe kick
 
 Every cabinet is a box of panels: the sides run the full height of the box, the bottom (and on wall and tall cabinets the top) sits between the sides, and a base cabinet has two rails across the top instead of a top panel, so the worktop can be fixed through them. The back sits in grooves in the sides and the bottom. Base and tall cabinets stand on adjustable legs with a plinth board in front. Doors and drawer fronts cover the box (full overlay) with an even gap all round.
 
-What a 600 mm base cabinet (870 high, 560 deep) is made of with the millimetre rules:
+What a 600 mm base cabinet (870 high, 560 deep) is made of with the millimeter rules:
 
 | Part | Size (mm) | Edge banding |
 |---|---|---|

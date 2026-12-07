@@ -2,7 +2,7 @@
 title: Restringir un plano
 summary: Mantené las líneas horizontales, los extremos juntos y los tamaños fijos con restricciones geométricas y dimensionales, y dejá que el plano siga el cambio cuando modifiques un tamaño.
 keywords: restricción, restricciones, paramétrico, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, grados de libertad, totalmente restringido
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Mba'e ojapóta

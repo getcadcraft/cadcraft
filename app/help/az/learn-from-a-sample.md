@@ -2,7 +2,7 @@
 title: Nümunə çertyojdan öyrənin
 summary: CadCraft-ın nümunə evini və ya nümunə as-built-ini açın və vərəqlərini, ştampını, ölçülərini və qatlarını gəzin.
 keywords: nümunə, nümunələr, nümunə çertyoj, öyrən, dərslik, təlimat, ştamp, vərəqlər, as-built, memarlıq dəsti, nümunə aç
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Nə öyrənəcəksiniz

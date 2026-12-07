@@ -2,7 +2,7 @@
 title: Kirjelda sõnadega, mis muutus kahe versiooni vahel
 summary: Võrdle joonise kahte versiooni ajaloos ja saa lihtne loend: kus lehel, kui suur, mis lisati, eemaldati või muudeti ning muutunud sõnad.
 keywords: muudatused, changes, võrdle, compare, versioonid, revisjonid, ajalugu, history, mis muutus, loetle sõnadena, list in words, versioon, erinevus, tekst muudetud
-from: 96171a90
+from: be928819
 ---
 
 Ava {{ui:Ajalugu}}, vali versioon ja vali {{ui:Võrdle}}. Märkide kõrval joonisel on nupp {{ui:Loetle sõnadena}}.

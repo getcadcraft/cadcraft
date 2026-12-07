@@ -2,7 +2,7 @@
 title: Kartes slāņi zem zīmējuma
 summary: Rādiet ielu kartes, aerofotogrāfijas vai attēlu ar pasaules failu zem modeļa telpas, novietotas pēc zīmējuma koordinātu sistēmas.
 keywords: karte, kartes slāņi, maplayers, ml, geomap, pamatkarte, aerofotogrāfija, satelīts, flīzes, xyz, wms, wmts, kartes pakalpojums, pasaules fails, koordinātu sistēma, epsg, state plane, utm, georeferencēšana, situācijas plāns, ģeolokācija, ģeogrāfiskā atrašanās vieta, ģeodati, saglabāts, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Ko izveidosiet

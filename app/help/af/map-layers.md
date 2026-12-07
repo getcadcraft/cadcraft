@@ -2,7 +2,7 @@
 title: Plaas kaartlae onder die tekening
 summary: Wys straatkaarte, lugfoto's of 'n prent met 'n wêreldlêer onder die modelruimte, geplaas volgens die tekening se koördinaatstelsel.
 keywords: kaart, kaartlae, maplayers, ml, geomap, basiskaart, lugfoto, satelliet, teëls, xyz, wms, wmts, kaartdiens, wêreldlêer, koördinaatstelsel, epsg, state plane, utm, georeferensie, terreinplan, geolokasie, geografiese ligging, geodata, gestoor, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Wat jy gaan maak

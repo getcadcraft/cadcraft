@@ -2,7 +2,7 @@
 title: Ucrtaj stvarno stanje preko oblaka tačaka
 summary: Priključi laserski sken (LAS, LAZ, E57, PLY, PCD, PTX, PTS ili XYZ) ispod crteža, zasijeci tlocrtni presjek kroz njega i crtaj zidove, vrata i stubove uz hvatanje za objekte na njegovim tačkama.
 keywords: oblak tačaka, pointcloudattach, pcattach, pointcloud, pc, laserski sken, sken, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, stvarno stanje, as built, geodetsko snimanje, presjek, tlocrtni presjek, čvor, hvatanje, ucrtavanje, postojeće stanje
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Šta ćete napraviti

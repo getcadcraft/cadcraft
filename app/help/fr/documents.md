@@ -2,7 +2,7 @@
 title: "Documents : réservation, révisions et publication"
 summary: "Gardez sous contrôle les dessins d'un dossier de projet : réservez un fichier pour que personne d'autre ne le modifie, rendez-le comme nouvelle révision, envoyez-le en revue et publiez-le avec le nom d'un approbateur ; historique, utilisations, nomenclature et cartouches qui affichent la révision."
 keywords: paramètres du projet, approbateurs, administrateurs, lettres de révision, ASME, lecture seule, comparer les révisions, ouvrir une copie, partcraft, bimcraft, documents, DOCUMENTS, DOCS, coffre, gestion documentaire, pdm, réserver, rendre, check out, check in, checkout, checkin, verrouillage, révision, rev, lettre de révision, publication, publié, approuver, approbation, revue, obsolète, où utilisé, bom, nomenclature, cartouche, tableau des révisions, dossier de projet
-from: ee938722
+from: 28c2471f
 ---
 
 ## Ce que vous allez réaliser

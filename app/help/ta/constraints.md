@@ -2,7 +2,7 @@
 title: வரைபடத்தைக் கட்டுப்படுத்து
 summary: வடிவியல் மற்றும் அளவுக் கட்டுப்பாடுகளுடன் கோடுகளைச் சமதளமாகவும், முனைகளை ஒன்றாகவும், அளவுகளை நிலையாகவும் வைத்திருங்கள்; ஓர் அளவை மாற்றும்போது வரைபடம் பின்தொடரட்டும்.
 keywords: கட்டுப்பாடு, கட்டுப்பாடுகள், அளபுரு, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, சுதந்திர அளவுகள், முழுமையாகக் கட்டுப்படுத்தப்பட்டது
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## நீங்கள் உருவாக்குவது

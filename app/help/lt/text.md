@@ -2,7 +2,7 @@
 title: Teksto ir žymų pridėjimas
 summary: Įdėkite patalpų žymas vienos eilutės tekstu, parašykite lūžtančias pastabas pastraipos tekstu tiesiai brėžinyje ir vėliau redaguokite tekstą.
 keywords: tekstas, dtext, mtext, mleader, multileader, nuoroda, revcloud, revizijos debesėlis, debesėlis, rasti, pakeisti, rasti ir pakeisti, pastraipa, lūžis, eilučių tarpas, žyma, pastaba, anotavimas, aukštis, lygiuoti, textmask, fono kaukė, kaukė, wipeout, pasukimas, redaguoti tekstą, ddedit, textedit, šriftas
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Kas bus sukurta

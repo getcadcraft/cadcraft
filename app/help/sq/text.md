@@ -2,7 +2,7 @@
 title: Shto tekst dhe etiketa
 summary: Vendos etiketa dhomash me tekst një rreshti, shkruaj shënime me rreshta të mbështjellë me tekst paragrafi të shkruar në vend, dhe redakto tekstin më pas.
 keywords: tekst, dtext, mtext, mleader, multileader, udhëheqës, revcloud, re revizioni, re, gjej, zëvendëso, gjej dhe zëvendëso, paragraf, mbështjellje, hapësira e rreshtit, etiketë, shënim, anotim, lartësi, drejtim, textmask, maskë teksti, maskë, wipeout, rrotullim, redakto tekst, ddedit, textedit, font
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Çfarë do të bësh

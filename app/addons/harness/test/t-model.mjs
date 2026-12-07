@@ -5,7 +5,7 @@ const C = await mine('lib/core.js'), SP = await mine('lib/spec.js'), RT = await 
 C.setT(C.lookupFrom(EN));
 
 section('Specifications');
-ok(JSON.stringify(SP.cleanSpec({ i: ' W1\u0007', c: 'rd', g: '1.5', a: 'ferrule', b: 'bogus', l: -4, zz: 1 })) === '{"i":"W1","c":"RD","g":"1.5","a":"ferrule"}', 'a spec keeps only known, clean fields (colour upper-cased, a bad end or length dropped)');
+ok(JSON.stringify(SP.cleanSpec({ i: ' W1\u0007', c: 'rd', g: '1.5', a: 'ferrule', b: 'bogus', l: -4, zz: 1 })) === '{"i":"W1","c":"RD","g":"1.5","a":"ferrule"}', 'a spec keeps only known, clean fields (color upper-cased, a bad end or length dropped)');
 ok(Object.keys(SP.cleanStore({ w: { k1: { i: 'W1' }, k2: {}, k3: 'x' } }).w).join() === 'k1' && Object.keys(SP.cleanStore(null).w).length === 0, 'a store drops empty and bad entries');
 const m = SP.mergeSpec({ c: 'BU' }, { color: 'BK', gauge: '1.5', type: 'H05V-K', end: 'ferrule' });
 ok(m.c === 'BU' && m.g === '1.5' && m.t === 'H05V-K' && m.a === 'ferrule' && m.l === null, 'defaults fill what a spec leaves out');
@@ -35,7 +35,7 @@ ok(R.routes.get('1').how === 'harness' && near(R.routes.get('1').mm, 700 + 35) &
 ok(near(R.routes.get('2').mm, 600 + 35), 'N1 → N4 along S1, S3');
 ok(R.routes.get('3').how === 'length' && R.routes.get('3').mm === 250, 'a typed length wins');
 ok(R.routes.get('4').how === null && R.routes.get('4').mm === null, 'a device with no node has no length');
-ok(R.routes.get('5').how === 'cabinet' && near(R.routes.get('5').base, 150 * 1.1) && near(R.routes.get('5').mm, 150 * 1.1 + 35), 'in the cabinet: Manhattan distance between module centres × slack, plus allowances');
+ok(R.routes.get('5').how === 'cabinet' && near(R.routes.get('5').base, 150 * 1.1) && near(R.routes.get('5').mm, 150 * 1.1 + 35), 'in the cabinet: Manhattan distance between module centers × slack, plus allowances');
 const seg1 = R.segments.get('h1/S1');
 ok(seg1.wires.join() === 'W1,W2' && seg1.ods.length === 2, 'segment S1 carries W1 and W2 (the typed-length wire is in no segment)');
 
@@ -51,7 +51,7 @@ ok(on.map((x) => x.d.tag).join() === 'A,B,C', 'modules on a rail, in order; one 
 const ck = CB.railChecks(rail, on);
 ok(ck.filter((c) => c.code === 'overlap').length === 1 && ck.find((c) => c.code === 'overlap').ids.join() === '1,2' && ck.filter((c) => c.code === 'past').map((c) => c.ids[0]).join() === '3', 'A and B overlap by 5 mm; C hangs 5 mm past the end');
 ok(near(CB.freeLength(rail, on), 300 - 90), 'free length: the rail less its modules');
-ok(near(CB.snapOnRail(rail, on.slice(0, 1), 30, 48), 50) && near(CB.snapOnRail(rail, [], 30, 2), 15) && near(CB.snapOnRail(rail, [], 30, 400), 285), 'a module snaps flush to its neighbour (within 3 mm) and stays on the rail');
+ok(near(CB.snapOnRail(rail, on.slice(0, 1), 30, 48), 50) && near(CB.snapOnRail(rail, [], 30, 2), 15) && near(CB.snapOnRail(rail, [], 30, 400), 285), 'a module snaps flush to its neighbor (within 3 mm) and stays on the rail');
 const sch = { devices: [
   { tag: '-F1', role: 'device', sym: 'breaker', attrs: { MFR: 'Volta', PART: 'B16' }, uid: 'a', space: {} }, { tag: '-K1', role: 'contact', sym: 'contact.no', attrs: {}, uid: 'b' }, { tag: '-K1', role: 'coil', sym: 'coil', attrs: { PART: 'C9' }, uid: 'c' },
   { tag: '-X1', role: 'terminal', sym: 'terminal', attrs: { P1: '1' }, uid: 'd' }, { tag: '-X1', role: 'terminal', sym: 'terminal', attrs: { P1: '2' }, uid: 'e' }, { tag: '-M1', role: 'device', sym: 'motor.3ph', attrs: {}, uid: 'f' },
@@ -68,12 +68,12 @@ ok(ft.columns[0] === 'Wire' && ft.rows[0][0] === 'W1' && ft.rows[0][1] === '-A:1
 ok(ft.rows[3][8] === '' , 'a wire with no length has an empty cell');
 const cut = LS.wireList(rows, { waste: 10 });
 const totalRows = cut.rows.filter((r) => r[0] === '');
-ok(totalRows.length === 2 && /5 wires|4 wires|1 wires/.test(totalRows[0][7] + totalRows[1][7]) && totalRows.some((r) => /% waste/.test(r[8])), 'wire list: per-wire lines, then a total per colour / gauge / type with the waste');
+ok(totalRows.length === 2 && /5 wires|4 wires|1 wires/.test(totalRows[0][7] + totalRows[1][7]) && totalRows.some((r) => /% waste/.test(r[8])), 'wire list: per-wire lines, then a total per color / gauge / type with the waste');
 const cn = LS.connectorTables(rows);
 ok(cn.rows.filter((r) => r[0] === '-A').length === 3 && cn.rows[0][0] === '-A', 'connector tables: every pin of -A with its wire');
 const bm = LS.bom({ rows, parts, rails: [{ len: 300 }, { len: 300 }], ducts: [{ w: 40, depth: 60, len: 500 }], panels: [{ name: 'CP1', w: 600, h: 800, depth: 250 }], modules: [], harnesses: [{ id: 'H', mm: 1850 }], waste: 5 });
 const sec = (name) => bm.rows.filter((r) => r[0] === name);
-ok(sec('Wire').length === 2 && sec('Rail')[0][3] === '2' && sec('Duct').length === 1 && sec('Enclosure')[0][2] === '600 × 800 × 250' && sec('Harness')[0][3] === '1.85', 'BOM: wire groups, 2 rails of 300, a duct, the enclosure, the harness length in metres');
+ok(sec('Wire').length === 2 && sec('Rail')[0][3] === '2' && sec('Duct').length === 1 && sec('Enclosure')[0][2] === '600 × 800 × 250' && sec('Harness')[0][3] === '1.85', 'BOM: wire groups, 2 rails of 300, a duct, the enclosure, the harness length in meters');
 ok(sec('Wire end').some((r) => r[1] === 'Ferrule' && r[2] === '1.5' && r[3] === '8') && sec('Device').some((r) => /Volta B16/.test(r[1])), 'BOM: ferrules per gauge (4 wires × 2 ends), devices by maker and part');
 const csv = LS.toCsv({ columns: ['a'], rows: [['=1+1'], ['-4'], ['x,"y"']] });
 ok(csv === "a\r\n'=1+1\r\n-4\r\n\"x,\"\"y\"\"\"\r\n", 'CSV: a cell that looks like a formula is text; a plain negative number stays a number', JSON.stringify(csv));

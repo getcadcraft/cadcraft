@@ -2,7 +2,7 @@
 title: Sắp xếp bản vẽ bằng class
 summary: Class sắp xếp đối tượng theo cách thứ hai, xuyên qua các lớp (Lighting-Fixtures-Spot): hiển thị và ẩn, tô màu, đặt kiểu đường, độ dày nét, tô bóng và kiểu văn bản mà đối tượng có thể lấy "theo class", và đặt class cho đối tượng mới.
 keywords: class, classes, CLASSES, CLS, CLASS, theo class, ByClass, class đang hoạt động, dùng khi tạo, None, lớp thiết kế, tỷ lệ lớp, cao độ, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Lớp cho biết *đối tượng nằm ở đâu* trong bản vẽ; class cho biết *đối tượng là gì*. Một bức tường ở lớp `Level 1` có thể thuộc class `Walls-Exterior`, còn một đèn spot ở lớp `Ceiling` thuộc class `Lighting-Fixtures-Spot`. Bạn có thể ẩn mọi đèn ở mọi lớp cùng lúc, hoặc vẽ đậm mọi tường ngoài, mà không cần chuyển đối tượng nào sang lớp khác.

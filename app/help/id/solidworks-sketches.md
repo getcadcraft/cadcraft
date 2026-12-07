@@ -2,7 +2,7 @@
 title: Pindahkan sketsa ke dan dari pemodel part lain
 summary: Tulis makro yang membangun ulang gambar Anda sebagai satu sketsa dengan batasan di pemodel part, dan buka sketsa yang diekspor dari salah satunya.
 keywords: sketsa, makro, swb, vba, ekspor, pemodel part, variabel global, persamaan, relasi, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

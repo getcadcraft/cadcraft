@@ -2,7 +2,7 @@
 title: Dibujar texto con sus propias fuentes SHX
 summary: Dé a CadCraft una carpeta de fuentes SHX (o elija los archivos), y los estilos de texto que las nombran se dibujan con ellas, en pantalla y en un trazado o PDF, con la altura, el factor de anchura y la inclinación del estilo.
 keywords: shx, fuentes, fuente, fuente de forma, fuente grande, bigfont, unifont, heredada, persa, farsi, árabe, estilo de texto, fuente que falta, fuente sustituida, SHXFONTS, carpeta, invertir, orden visual, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Los dibujos de otros programas suelen nombrar **fuentes SHX** en sus estilos de texto, y un DWG no las incluye. Sin la fuente, CadCraft dibuja ese texto con su propio tipo de letra, lo que sirve para el texto latino normal pero no para las fuentes antiguas que asignan códigos de carácter simples a otras formas de letra, como las anotaciones persas heredadas.

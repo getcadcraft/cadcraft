@@ -2,7 +2,7 @@
 title: Kontroleer soos-gebou-punte
 summary: Lees die punte wat 'n opmeterspan gemeet het en vergelyk hulle met die tekening se punte en blokke: binne of buite 'n toleransie, nie gemeet nie, ekstra — gemerk in die tekening en as 'n CSV-verslag geskryf.
 keywords: soos gebou, soos-gebou, asbuilt, opmeting, totaalstasie, uitsetting, uitsteek, puntlêer, csv, txt, pnezd, penzd, xyz, toleransie, afwyking, kontrole, vergelyk, exportpoints, uitlegpunte
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) is die ander helfte van {{cmd:EXPORTPOINTS}}: jy voer die tekening se punte vir die veld uit, die span stel dit uit en meet wat gebou is, en ASBUILT vergelyk hul lêer met die tekening.

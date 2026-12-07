@@ -2,7 +2,7 @@
 title: Rajzolás tollal és pontos geometria
 summary: Szabadkézzel rajzoljon tollal, egérrel vagy ujjal: minden vonásból tiszta vonal, kör, ív, téglalap vagy polivonal lesz, amint felemeli a tollat, a meglévő rajzhoz igazítva, méretét pedig átírhatja.
 keywords: vázlat, toll, érintőceruza, szabadkézi, ujj, tisztítás, pontos, fogás, SKETCHLIVE, SKETCHFIX, méret, átírás, nyomás, vonalvastagság, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Indítsa el a {{cmd:SKETCHLIVE}} parancsot (vagy válassza a **Rajzolás › Továbbiak › Rajzolás tollal** menüpontot), és húzzon egy vonást a nyomva tartott és mozgatott mutatóval. Amikor felemeli a tollat, a CadCraft értelmezi a szándékát, és a rajzba teszi:

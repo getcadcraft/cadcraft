@@ -6,10 +6,11 @@
  * pass-through (faded, snappable) and off. Drag a row's handle to put a floor in another place; click a name to rename it.
  * Move or copy the selection to a floor. The rules are in floors.js.
  */
-import { floorsOf, floorOf, floorState, setFloorState, enableFloors, addFloor, renameFloor, setFloorElev, moveFloor, moveFloorTo, deleteFloor, setFloorOf, copyToFloor, floorsToLayers } from './floors.js';
+import { floorLabel, floorsOf, floorOf, floorState, setFloorState, enableFloors, addFloor, renameFloor, setFloorElev, moveFloor, moveFloorTo, deleteFloor, setFloorOf, copyToFloor, floorsToLayers } from './floors.js';
 
 export function installFloorsPanel({ section, statusBtn, stage, doc, host, el, t, print, ask, focusCommandLine }) {
   let node = section || null, body = null, timer = 0, dragId = null;
+  const nm = (f) => floorLabel(f, t);
   const L = t('plan2d.floors.undo');
   const count = () => { const m = new Map(); if (floorsOf(doc)) for (const e of doc.model.values()) { const id = floorOf(doc, e); m.set(id, (m.get(id) || 0) + 1); } return m; };
   const selection = () => [...(host.selection || [])].filter((id) => doc.model.get(id));
@@ -17,11 +18,11 @@ export function installFloorsPanel({ section, statusBtn, stage, doc, host, el, t
 
   function stateButtons(f, F) {
     const cur = floorState(doc, f.id), active = F.active === f.id;
-    return el('span', { className: 'cc-flr-states', role: 'group', 'aria-label': t('plan2d.floors.states') + ' ' + f.name },
+    return el('span', { className: 'cc-flr-states', role: 'group', 'aria-label': t('plan2d.floors.states') + ' ' + nm(f) },
       ...STATES.map(([k, icon]) => el('button', {
         type: 'button', className: 'cc-flr-st' + (cur === k ? ' is-set' : ''), 'aria-pressed': String(cur === k), disabled: active && k !== 'on',
-        title: t('plan2d.floors.state.' + k + '.title'), 'aria-label': t('plan2d.floors.state.' + k) + ' ' + f.name, dataset: { floorState: k, floorId: f.id },
-        onclick: () => { if (setFloorState(doc, f.id, k, L) && k === 'on') print(t('plan2d.floor.now', { name: f.name })); },
+        title: t('plan2d.floors.state.' + k + '.title'), 'aria-label': t('plan2d.floors.state.' + k) + ' ' + nm(f), dataset: { floorState: k, floorId: f.id },
+        onclick: () => { if (setFloorState(doc, f.id, k, L) && k === 'on') print(t('plan2d.floor.now', { name: nm(f) })); },
       }, el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }))));
   }
 
@@ -29,15 +30,15 @@ export function installFloorsPanel({ section, statusBtn, stage, doc, host, el, t
     const active = F.active === f.id, st = floorState(doc, f.id);
     const li = el('li', { className: 'cc-flr-row is-' + st + (active ? ' is-active' : ''), draggable: false, dataset: { floor: f.id, floorIndex: String(i) } },
       el('span', {
-        className: 'cc-flr-grip', tabIndex: 0, role: 'button', title: t('plan2d.floors.drag'), 'aria-label': t('plan2d.floors.drag') + ' ' + f.name, dataset: { floorGrip: f.id },
+        className: 'cc-flr-grip', tabIndex: 0, role: 'button', title: t('plan2d.floors.drag'), 'aria-label': t('plan2d.floors.drag') + ' ' + nm(f), dataset: { floorGrip: f.id },
         onpointerdown: () => { li.draggable = true; },
         onkeydown: (ev) => { if (ev.altKey && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) { ev.preventDefault(); moveFloor(doc, f.id, ev.key === 'ArrowUp' ? -1 : 1, L); } },
       }, el('i', { className: 'bi bi-grip-vertical', 'aria-hidden': 'true' })),
       stateButtons(f, F),
-      el('input', { type: 'text', className: 'cc-input cc-flr-name', value: f.name, maxLength: 64, 'aria-label': t('plan2d.floors.name'), dataset: { floorName: f.id }, onchange: (ev) => { if (!renameFloor(doc, f.id, ev.target.value, L)) ev.target.value = f.name; } }),
+      el('input', { type: 'text', className: 'cc-input cc-flr-name', value: nm(f), maxLength: 64, 'aria-label': t('plan2d.floors.name'), dataset: { floorName: f.id }, onchange: (ev) => { if (!renameFloor(doc, f.id, ev.target.value, L)) ev.target.value = nm(f); } }),
       el('span', { className: 'cc-cls-n tabular', title: t('plan2d.floors.count', { n: uses.get(f.id) || 0 }) }, String(uses.get(f.id) || 0)),
-      el('button', { type: 'button', className: 'cc-cls-eye', title: t('plan2d.floors.delete'), 'aria-label': t('plan2d.floors.delete') + ' ' + f.name, dataset: { floorDelete: f.id }, onclick: async () => {
-        const k = await ask({ title: t('plan2d.floors.delete'), text: t('plan2d.floors.delete.text', { name: f.name, n: uses.get(f.id) || 0 }), buttons: [['cancel', t('plan2d.floors.cancel'), 'btn-line'], ['ok', t('plan2d.floors.delete'), 'btn-plot']] });
+      el('button', { type: 'button', className: 'cc-cls-eye', title: t('plan2d.floors.delete'), 'aria-label': t('plan2d.floors.delete') + ' ' + nm(f), dataset: { floorDelete: f.id }, onclick: async () => {
+        const k = await ask({ title: t('plan2d.floors.delete'), text: t('plan2d.floors.delete.text', { name: nm(f), n: uses.get(f.id) || 0 }), buttons: [['cancel', t('plan2d.floors.cancel'), 'btn-line'], ['ok', t('plan2d.floors.delete'), 'btn-plot']] });
         if (k === 'ok') deleteFloor(doc, f.id, L);
       } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' })));
     li.addEventListener('dragstart', (ev) => { dragId = f.id; ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setData('text/plain', f.id); } catch { /* some engines refuse */ } li.classList.add('is-dragging'); });
@@ -52,7 +53,7 @@ export function installFloorsPanel({ section, statusBtn, stage, doc, host, el, t
     if (!statusBtn) return;
     const F = floorsOf(doc), a = F?.list.find((f) => f.id === F.active);
     statusBtn.hidden = !F;
-    if (a) statusBtn.querySelector('[data-floors-status-name]').textContent = a.name;
+    if (a) statusBtn.querySelector('[data-floors-status-name]').textContent = nm(a);
   }
 
   /** The panel is drawn again from the drawing: the control that had the cursor gets it back (found by its data attributes). */
@@ -76,14 +77,14 @@ export function installFloorsPanel({ section, statusBtn, stage, doc, host, el, t
     }
     const uses = count(), n = selection().length;
     const nameIn = el('input', { type: 'text', className: 'cc-input', maxLength: 64, placeholder: t('plan2d.floors.new.ph'), 'aria-label': t('plan2d.floors.new.ph'), dataset: { floorNew: '' } });
-    const pick = el('select', { className: 'cc-select', 'aria-label': t('plan2d.floors.to'), dataset: { floorTo: '' } }, ...F.list.map((f) => el('option', { value: f.id }, f.name)));
+    const pick = el('select', { className: 'cc-select', 'aria-label': t('plan2d.floors.to'), dataset: { floorTo: '' } }, ...F.list.map((f) => el('option', { value: f.id }, nm(f))));
     const active = F.list.find((f) => f.id === F.active);
     body.replaceChildren(
       el('ul', { className: 'cc-flr-list', dataset: { floorList: '' }, 'aria-label': t('plan2d.floors.title') }, ...F.list.map((f, i) => row(f, F, uses, i))),
-      el('form', { className: 'cc-cls-new', dataset: { floorForm: '' }, onsubmit: (ev) => { ev.preventDefault(); const f = addFloor(doc, nameIn.value, L); if (f) print(t('plan2d.floor.now', { name: f.name })); } }, nameIn, el('button', { type: 'submit', className: 'btn-line btn-sm-cc' }, t('plan2d.floors.add'))),
+      el('form', { className: 'cc-cls-new', dataset: { floorForm: '' }, onsubmit: (ev) => { ev.preventDefault(); const f = addFloor(doc, nameIn.value, L); if (f) print(t('plan2d.floor.now', { name: nm(f) })); } }, nameIn, el('button', { type: 'submit', className: 'btn-line btn-sm-cc' }, t('plan2d.floors.add'))),
       el('p', { className: 'cc-note' }, t('plan2d.floors.note')),
       el('details', { className: 'cc-cls-design' }, el('summary', {}, t('plan2d.floors.more')),
-        el('label', { className: 'cc-cls-f' }, el('span', {}, t('plan2d.floors.elev', { name: active.name })),
+        el('label', { className: 'cc-cls-f' }, el('span', {}, t('plan2d.floors.elev', { name: nm(active) })),
           el('input', { type: 'number', step: 'any', className: 'cc-input', value: active.elev, dataset: { floorElev: '' }, onchange: (ev) => setFloorElev(doc, active.id, Number(ev.target.value), L) })),
         el('h3', {}, t('plan2d.floors.sel', { n })),
         el('div', { className: 'cc-cls-actions' }, pick,

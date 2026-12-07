@@ -1,6 +1,6 @@
 ---
 title: Plot to PDF
-summary: Make a PDF of a sheet at full size, or of the model at a scale or fitted to the paper, print it from the browser or from Studio, or save it as a PNG or SVG.
+summary: Make a PDF of a sheet at full size, or of the model at a scale or fitted to the paper, print it from the browser or from Studio, save it as a PNG or SVG, or save it as one web page.
 section: tasks
 order: 130
 keywords: pagesetup, psetup, named plot style, stb, page setup manager, plot, print, printer, copies, png, svg, picture, pdf, publish, exportpdf, paper, scale, monochrome, grayscale, black and white, line weight, pen, page setup, plot window, plot style, plot style table, ctb, color dependent, screening, plotstyles, stylesmanager
@@ -19,7 +19,7 @@ The PDF is made inside your browser; nothing is uploaded. It is a vector PDF: li
 
 The {{ui:Plot to PDF}} dialog opens. It says which sheet it plots and on what paper, "at full size … as you see it". The preview on the right shows the sheet.
 
-3. In {{ui:Plot style}}, choose {{ui:Monochrome (black)}} for black lines, {{ui:Colour (as drawn)}} to keep the colors, {{ui:Grayscale}}, or a table of your own (see [Plot style tables](topic:plot-pdf#plot-style-tables)). The sheet keeps this choice: it is saved with the drawing.
+3. In {{ui:Plot style}}, choose {{ui:Monochrome (black)}} for black lines, {{ui:Color (as drawn)}} to keep the colors, {{ui:Grayscale}}, or a table of your own (see [Plot style tables](topic:plot-pdf#plot-style-tables)). The sheet keeps this choice: it is saved with the drawing.
 4. In {{ui:Line weight}}, choose a pen width from 0.13 mm to 0.70 mm. Lines with the default lineweight print at this width; lines with their own lineweight (layer or object, or their color's pen in the table) print at that.
 5. Click {{ui:Download PDF}}.
 
@@ -35,7 +35,7 @@ With two or more sheets, the {{ui:Plot to PDF}} dialog has {{ui:All sheets in on
 
 A plotted PDF is more than lines:
 
-- **Text is text.** Every text is written as real text, so you can search and copy it. When a text style names a font that is a TrueType file (for example `arial.ttf`) and the computer can hand it over, the text is written in that font and the PDF carries a small copy of it with only the letters used. The history says which fonts were embedded. In a browser, the first time a text style names a font that CadCraft does not carry itself, the browser may ask whether CadCraft may see the fonts on your computer; if you say no, that text prints in the standard font. In CadCraft Studio there is no question: it reads the TrueType fonts installed on your computer (the system font folders and your own fonts folder, and nothing else), so a text style that names Arial, Segoe UI or any other installed TrueType font is embedded. A font the computer does not have, an OpenType font with PostScript outlines, and a font whose licence does not allow embedding are not embedded: that text prints in the standard font, and the history names the font and its text style.
+- **Text is text.** Every text is written as real text, so you can search and copy it. When a text style names a font that is a TrueType file (for example `arial.ttf`) and the computer can hand it over, the text is written in that font and the PDF carries a small copy of it with only the letters used. The history says which fonts were embedded. In a browser, the first time a text style names a font that CadCraft does not carry itself, the browser may ask whether CadCraft may see the fonts on your computer; if you say no, that text prints in the standard font. In CadCraft Studio there is no question: it reads the TrueType fonts installed on your computer (the system font folders and your own fonts folder, and nothing else), so a text style that names Arial, Segoe UI or any other installed TrueType font is embedded. A font the computer does not have, an OpenType font with PostScript outlines, and a font whose license does not allow embedding are not embedded: that text prints in the standard font, and the history names the font and its text style.
 - **Layers.** When the plot uses two or more drawing layers, each one is a layer in the PDF (a drawing that uses a single layer has nothing to switch, so it gets none). In a PDF reader's layers panel, turn a layer off to hide it and on to bring it back. Layers set not to plot are not in the file. The history says how many layers the PDF has.
 - **Repeated blocks are written once.** When a block is placed many times, the PDF holds one drawing of it and places it again each time, so the file is smaller and quicker to open. A block that is stretched unevenly, holds filled shapes or a hatch, or holds text and is mirrored is drawn out in full, as before; so are attribute values, which differ per block. The history says how many insertions were shared.
 
@@ -80,7 +80,7 @@ A plot style table says what each of the 255 standard drawing colors prints as, 
 
 | Table | Prints |
 |---|---|
-| {{ui:Colour (as drawn)}} | Every object in its own color. |
+| {{ui:Color (as drawn)}} | Every object in its own color. |
 | {{ui:Monochrome (black)}} | Every color black: the usual choice for drawings. |
 | {{ui:Grayscale}} | Every color as its gray, so colors stay apart on a black-and-white printer. |
 
@@ -88,9 +88,9 @@ To make your own, for example red lines thick and black, everything else thin:
 
 1. In the {{ui:Plot to PDF}} dialog, click {{ui:Edit tables…}} (or type {{cmd:PLOTSTYLES}}).
 2. Click {{ui:New}}, and type a name such as `office` in {{ui:Name}}. To start from a built-in table instead, choose it in {{ui:Table}} and click {{ui:Copy}}.
-3. Click a color in the grid. {{key:Shift}}+click selects a range of colors, {{key:Mod}}+click adds one more, and {{ui:Select every colour}} takes them all.
+3. Click a color in the grid. {{key:Shift}}+click selects a range of colors, {{key:Mod}}+click adds one more, and {{ui:Select every color}} takes them all.
 4. Set what the selected colors print as:
-   - {{ui:Prints in}}: {{ui:Its own colour}}, {{ui:Black}} or {{ui:Another colour…}}.
+   - {{ui:Prints in}}: {{ui:Its own color}}, {{ui:Black}} or {{ui:Another color…}}.
    - {{ui:As a gray}}: the color as its gray.
    - {{ui:Ink (%)}}: 100 is full ink, 50 is half way to white (screening), for background lines.
    - {{ui:Lineweight}}: {{ui:Its own lineweight}} keeps the object's or layer's lineweight; a value prints every line of that color at that width.
@@ -100,7 +100,7 @@ To make your own, for example red lines thick and black, everything else thin:
    The table itself has two more settings: {{ui:Lineweights}}, the widths it knows (a printed line goes to the nearest of them), and {{ui:Linetype scale}}, a factor on the dashes of every linetype that is not an ISO one.
 5. Click {{ui:Done}}. The table is kept in the drawing, and the sheet (or the model) now plots with it. {{ui:Cancel}} drops the changes.
 
-A colour with its own pen shows a dot in its corner, and a dot at the bottom when it sets a lineweight. An object with a true color (not one of the 255) uses the pen of the nearest standard color.
+A color with its own pen shows a dot in its corner, and a dot at the bottom when it sets a lineweight. An object with a true color (not one of the 255) uses the pen of the nearest standard color.
 
 The drawing keeps its tables and each sheet's choice when you save as DWG (2000 to 2018) or DXF (R12 or 2000), and opens with them again. Other programs see the name in each sheet's page setup (`office.ctb`), not the table itself. A drawing from another program whose page setup names a table such as `monochrome.ctb` plots with the built-in table of that name; for any other name the dialog says the drawing does not have it, and plots the drawing colors until you choose a table or make one with that name.
 
@@ -118,7 +118,7 @@ A named table is a list of styles with names instead of 255 colors: {{ui:New nam
 
 A table lists 255 colors. Tick {{ui:Only colors this drawing uses}} in {{ui:Plot style tables}} to show just the colors that objects, layers and the blocks placed in the drawing plot in. All 255 stay in the table and in the file.
 
-To use a table in another drawing, click {{ui:Export}} in {{ui:Plot style tables}} (it saves `office.plotstyle.json`), then {{ui:Import…}} in the other drawing. {{ui:Import…}} also takes a `.ctb` file from another program: it is read from the published description of the format and **has not yet been checked against a real file**. The colour, screening and lineweight of each color are read; grayscale, pen numbers, linetypes, line ends and joins and fill styles are not, and a named table (`.stb`) is read as a named table. Compare the first plot with what you expect, and send us the file if it is wrong.
+To use a table in another drawing, click {{ui:Export}} in {{ui:Plot style tables}} (it saves `office.plotstyle.json`), then {{ui:Import…}} in the other drawing. {{ui:Import…}} also takes a `.ctb` file from another program: it is read from the published description of the format and **has not yet been checked against a real file**. The color, screening and lineweight of each color are read; grayscale, pen numbers, linetypes, line ends and joins and fill styles are not, and a named table (`.stb`) is read as a named table. Compare the first plot with what you expect, and send us the file if it is wrong.
 
 ## Page setups
 
@@ -148,6 +148,30 @@ If your browser blocks the new tab, CadCraft downloads the PDF instead and says 
 
 {{ui:Download PNG}} saves the plotted sheet as a picture at 300 dpi (lowered only when a very large sheet would be bigger than the browser can make; the history says so). {{ui:Download SVG}} saves it as a scalable drawing in millimeters, with the lines and text of the plot. Both come from the same plot as the PDF, with the same plot style, line weight and area. Pictures placed in the drawing are in the PDF only; the history says how many were left out.
 
+## Save as a web page
+
+{{ui:Download web page}} (or the command `HTMLOUT`, which opens this dialog) saves the plotted sheet as one `.html` file. Send it to someone who has no CAD program: it opens in any browser, offline, and fetches nothing. The file holds the drawing as a picture made of lines, the text, a viewer and the drawing's file name; it holds nothing about you or your computer.
+
+In the page: drag (or one finger) to pan, use the wheel or two fingers to zoom at the pointer, {{ui:Fit}} shows the whole sheet again. Lines keep their screen width when you zoom. The list of layers has a tick for each one, and {{ui:All}} and {{ui:None}}. {{ui:Measure}} reads the distance between two clicks, with the two parts across and up, in the drawing's units; it snaps to the nearest end, corner or center within 10 pixels, and Esc ends it. Keys: `+` and `-` zoom, `0` fits, the arrow keys pan. A line at the foot of the page gives the drawing name, the date, the units and the scale.
+
+- It comes from the same plot as the PDF, with the same plot style, line weight and area. From a sheet, distances use the scale of the first viewport (the page says when the viewports differ).
+- Pictures placed in the drawing are left out; the page and the history say how many. The PDF has them.
+- Measuring snaps to at most 200,000 points; when a drawing has more, the page and the history say so. Very large drawings make a large file and a slow page.
+- Not in the page: 3D, editing, several sheets in one file.
+
+## Print at full size over several pages
+
+A part longer than your paper can still be a full-size template. Choose a scale (for example 1:1), and the {{ui:Tile over pages}} tick appears under it; it is not there for {{ui:Fit to paper}} or a sheet (layout). The info line then reads, for example, "4 × 2 = 8 pages of ISO A4", and the preview draws the page grid over the whole drawing with each page's name (A1 is the top left, A2 the next one to the right, B1 the first one below).
+
+1. Tick {{ui:Tile over pages}}. {{ui:Overlap (mm)}} is how much neighboring pages share (10 by default). Tick {{ui:Leave out empty pages}} to skip pages with nothing on them (an L-shaped part has one); they are hatched in the preview.
+2. {{ui:Download PDF}} writes one PDF with a page for each tile. Each page has dashed trim lines, a registration cross in a small circle where trim lines meet (the same cross is printed on both neighbors, inside the overlap), its name and "page k of n" in the margin. Page 1 also has a 100 mm ruler and a small map of the pages.
+3. **Print at 100 %, not fit to page.** Measure the ruler on page 1: it must be 100 mm. If it is not, the printer scaled the page.
+4. Cut along the trim lines, put the crosses on top of each other, and tape the pages together.
+
+- The pages have a 10 mm margin all round for the marks and labels. The page count is limited to 200: choose a larger paper or a smaller scale when the window says so.
+- Tiled plots are PDF only: PNG, SVG and the web page are not offered while the tick is on. {{ui:Tile over pages}}, the overlap and the empty-page choice are remembered with the others, and a page setup keeps them with its scale.
+- Pictures and point clouds are not tiled: a page with one is never called empty.
+
 ## Pictures
 
 Pictures print at their own resolution, under the lines. {{ui:Pictures}} in the dialog caps them at 600, 300 or 150 dpi for a smaller file. Lines, text and hatches always stay sharp (vector), and transparency stays transparency. See [Pictures in a drawing](topic:pictures).
@@ -158,7 +182,7 @@ The dialog remembers your last paper, orientation, scale and line weight in this
 
 ## Common mistakes
 
-- **The PDF is blank or the buttons are grey.** There is nothing to plot (an empty model), or {{ui:A window…}} is chosen and no window is picked yet ("Pick the window to plot.").
+- **The PDF is blank or the buttons are gray.** There is nothing to plot (an empty model), or {{ui:A window…}} is chosen and no window is picked yet ("Pick the window to plot.").
 - **Text shows "?" in the PDF.** Text in Polish, Czech, Cyrillic, Greek and the other scripts of Europe prints as itself: the PDF then carries the letters it needs (from the Liberation Sans font, which has Helvetica's widths), and the text can still be selected and searched. Chinese, Japanese and Korean text prints as itself too: when a drawing has it, the plot fetches a larger font (about 10 MB, once) and the PDF carries only the characters used, so it needs a connection the first time (not in an offline copy that was saved before). Hebrew prints from the same embedded font as Latin text, and Arabic, Persian and Urdu text makes the plot fetch one more font (under 1 MB, once); right-to-left lines are ordered and their letters joined (see [Text](topic:text)). Rare ideographs outside those fonts, and scripts that need complex shaping such as Hindi, print as "?", and the history counts them.
 - **All lines are the same thickness.** Their lineweight is the default: give layers or objects a {{ui:Lineweight}} in the right panel (see [Line weights and linetypes](topic:units-papers-scales#line-weights-and-linetypes)), or set lineweights per color in a [plot style table](topic:plot-pdf#plot-style-tables).
 - **"(not in this drawing)" next to the plot style.** The drawing came from another program and names a table it does not include. Choose one of the tables, or make one with that name.

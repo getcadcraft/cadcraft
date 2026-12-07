@@ -2,7 +2,7 @@
 title: Live TeamWork ile tek bir çizim üzerinde birlikte çalışın
 summary: CadCraft Studio'dan bir Live TeamWork oturumundayken CadCraft'ta neler değişir: diğer kişilerin imleçleri ve seçimleri, birinin düzenlediği nesneler, ev sahibinin kilitleri, kendi geri almanız ve bir tarayıcıdan aynı ağda katılma.
 keywords: canlı, live teamwork, studio canlı, birlikte, işbirliği, birlikte düzenleme, oturum, canlı paylaş, katıl, imleç, tutulan, düzenleme, kilit, livelock, liveunlock, livehold, katman tut, alan tut, asma kilit, geri al, ev sahibi, asistan, aynı dosya, çok kişi, yavaş, sınır, kim değiştirdi, son düzenlemeler, düzenleme günlüğü
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Neleri öğreneceksiniz

@@ -358,7 +358,13 @@ export function install3d(def, opt, lookup) {
   // ---- files ----
   async function export3d(c, kind) {
     const m3 = c.doc.model3d;
-    if (m3.empty) { c.print(t('cmd3d.export3d.3d_model_empty_make')); return; }
+    // MW.88: the read-only solids from other programs go into STL, OBJ and GLB too, at the fineness chosen in Settings
+    let others = [];
+    if (c.doc.solids?.length && (kind === 'stl' || kind === 'obj' || kind === 'glb')) {
+      const [ex, cc] = await Promise.all([import('./acis-export.js'), import('./acis/index.js')]);
+      others = ex.solidTriangles(c.doc, cc, m3.k);
+    }
+    if (m3.empty && !others.length) { c.print(t('cmd3d.export3d.3d_model_empty_make')); return; }
     const io = await import('./m3d/io.js');
     const name = (c.doc.meta.name || 'Drawing1') + '.' + kind;
     let data, mime;
@@ -371,9 +377,11 @@ export function install3d(def, opt, lookup) {
       c.print(t('usd.done', { name, n: r.report.objects }));
       return;
     }
-    if (kind === 'glb') { data = io.exportGLB(m3); mime = 'model/gltf-binary'; }
-    else if (kind === 'obj') { data = io.exportOBJ(m3); mime = 'text/plain'; }
-    else { data = io.exportSTL(m3); mime = 'model/stl'; }
+    const ex2 = others.length ? await import('./acis-export.js') : null;
+    if (kind === 'glb') { data = io.exportGLB(m3); if (ex2) data = ex2.addToGLB(data, others); mime = 'model/gltf-binary'; }
+    else if (kind === 'obj') { data = io.exportOBJ(m3); if (ex2) data = ex2.addToOBJ(data, others); mime = 'text/plain'; }
+    else { data = io.exportSTL(m3); if (ex2) data = ex2.addToSTL(data, others); mime = 'model/stl'; }
+    if (ex2) c.print(t('ccacis.q.export', { n: ex2.countTriangles(others).toLocaleString('en-US') }));
     if (!c.host.saveBlob) { c.print(t('cmd3d.export3d.downloading_not_available_here')); return; }
     c.host.saveBlob(name, data, mime);
     c.print(t('cmd3d.export3d.saved_' + (kind === 'stl' ? 'stl' : kind === 'glb' ? 'glb' : 'obj'), { name }));

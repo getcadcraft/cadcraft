@@ -2,7 +2,7 @@
 title: Capas de mapa baixo o debuxo
 summary: Mostre mapas de rúas, fotos aéreas ou unha imaxe cun ficheiro de mundo baixo o espazo do modelo, colocadas segundo o sistema de coordenadas do debuxo.
 keywords: mapa, capas de mapa, maplayers, ml, xeomapa, mapa base, aéreo, satélite, teselas, xyz, wms, wmts, servizo de mapas, ficheiro de mundo, sistema de coordenadas, epsg, state plane, utm, xeorreferenciar, plano de situación, xeolocalización, localización xeográfica, xeodatos, gardado, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## O que vai facer

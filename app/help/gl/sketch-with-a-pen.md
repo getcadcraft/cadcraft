@@ -2,7 +2,7 @@
 title: Esbozar a lapis e obter xeometría precisa
 summary: Debuxe a man alzada cun lapis, rato ou dedo e cada trazo convértese nunha liña, círculo, arco, rectángulo ou polilínea limpa ao levantar o lapis, enganchada ao que xa está debuxado, co seu tamaño listo para escribir enriba.
 keywords: esbozo, lapis, estilete, man alzada, dedo, limpar, preciso, enganche, SKETCHLIVE, SKETCHFIX, tamaño, escribir enriba, presión, grosor de liña, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Inicie {{cmd:SKETCHLIVE}} (ou escolla **Debuxar › Máis › Esbozar a lapis**) e debuxe un trazo premendo e arrastrando. Ao levantar o lapis, CadCraft le o que quixo dicir e pono no debuxo:

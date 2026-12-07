@@ -1,0 +1,4 @@
+- Switch the add-on on in Settings, Add-ons. The Parts, Run and Results palettes appear.
+- In Parts, open Example circuits, choose Cylinder with a 4/3 valve and relief valve, and press Place.
+- In Run, press Check, then Run. In Results, read the cylinder position and the pressures; click an event to move the cursor.
+- Press Movement to see the cylinder, the valve and the pressures move on the drawing.

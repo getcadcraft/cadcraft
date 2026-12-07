@@ -2,7 +2,7 @@
 title: Pikat për programet BIM
 summary: Eksporto pikat, dhe pikat e futjes së blloqeve me një përshkrim, në një skedar CSV ose TXT që importojnë programet BIM dhe të rilevimit.
 keywords: exportpoints, eksporto pikat, pika, csv, txt, pnezd, penzd, xyz, pika rilevimi, koordinata, bim, vendosje, skedar pikash, veri, lindje, lartësi
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Çfarë do të bësh

@@ -2,7 +2,7 @@
 title: Bijsnijden en verlengen
 summary: Snij lijnen terug waar andere ze kruisen en verleng ze tot ze andere raken, één stuk tegelijk of veel tegelijk door een pad door ze heen te slepen.
 keywords: trimextendmode, vensterslepen, bijsnijden, verlengen, tr, ex, snel bijsnijden, slepen, vrije hand, pad, hekje, kruisvenster, shift, snijkanten, grensranden, edgemode, modus, standaard, snel, wissen, voorbeeld, wanden, opschonen
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Wat u leert

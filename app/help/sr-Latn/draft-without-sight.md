@@ -2,7 +2,7 @@
 title: Crtanje bez vida
 summary: Uključite Pristup i CadCraft izgovara svaku naredbu i rezultat preko čitača ekrana, opisuje crtež i ono što je blizu kursora, omogućava pomeranje kursora tastaturom, pušta zvuk za svako hvatanje i ručicu i prima naredbe glasom tamo gde ih vaš pregledač može prepoznati na vašem računaru.
 keywords: pristupačnost, čitač ekrana, slepilo, slab vid, NVDA, VoiceOver, JAWS, Orca, kursor sa tastature, glasovne naredbe, govor, zvuci, zvuci hvatanja, opiši crtež, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Pristup** vam omogućava da crtate bez gledanja u ekran. Isključen je dok ga ne uključite, pa ga niko ne dobije slučajno.

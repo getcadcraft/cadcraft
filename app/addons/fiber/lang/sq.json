@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kabllot",
   "fiber.inv.csv.homes": "Shtëpitë",
   "fiber.inv.done.example": "Rrjeti shembull u ngarkua.",
+  "fiber.inv.example.name": "Qytet shembull",
+  "fiber.inv.example.co": "Qendra qendrore",
+  "fiber.inv.example.hub": "Qendra veriore",
+  "fiber.inv.example.cabinet": "Kabinet {n}",
+  "fiber.inv.example.closure": "Mbyllje {n}",
+  "fiber.inv.example.backbone": "Shtylla kryesore",
+  "fiber.inv.example.feeder": "Linja e furnizimit {n}",
+  "fiber.inv.example.distribution": "Shpërndarje {n}",
+  "fiber.inv.example.house": "Shtëpi {n}",
   "fiber.inv.done.geojson.save": "Rrjeti u ruajt si GeoJSON.",
   "fiber.inv.done.geojson.open": "U lexuan {nodes} nyje dhe {cables} kabllo nga GeoJSON.",
   "fiber.inv.done.background": "Po shfaqet ai GeoJSON pas rrjetit.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON klasa N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON klasa N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON klasa E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON klasa E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON klasa E2",
+  "fiber.say.panel.example_network": "Rrjet shembull",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, fibra 1",
+  "fiber.say.panel.pon_branch": "Dega PON"
 }

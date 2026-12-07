@@ -92,7 +92,7 @@ if (want('ors4')) {
   let c;
   const lines = mk((d) => { for (let i = 0; i < 50; i++) { d.add(L(i, 1 + (i % 3))); d.add(T('t' + i)); } });
   c = view(lines).cacheOf(lines.model);
-  ok(c.runs.length === 1 && c.paths.length === 3 && c.texts.length === 50, 'lines and texts without fills: one run, one batch per colour', c.runs.length + ' runs');
+  ok(c.runs.length === 1 && c.paths.length === 3 && c.texts.length === 50, 'lines and texts without fills: one run, one batch per color', c.runs.length + ' runs');
   const mixed = mk((d) => { d.add(L(0)); d.add(H(5)); d.add(L(1)); d.add(T('a')); d.add(H(3)); d.add(L(2)); });
   c = view(mixed).cacheOf(mixed.model);
   ok(c.runs.length === 3, 'line, fill, line, text, fill, line: three runs (each fill after lines starts one)', c.runs.map((r) => r.fills.length + 'f' + r.paths.length + 'p' + r.texts.length + 't').join(' | '));
@@ -153,7 +153,7 @@ if (want('bk181')) {
   const plan = RD.layerPlan(OC.officeOf(d).standard, [...d.layers.keys()]);
   ok(plan.add.length === 2, 'two office layers are missing');
   d.change('OFFICESTANDARD', () => { const st = d.layerState(); for (const l of plan.add) st.list.push({ name: l.name, color: /^#[0-9a-f]{6}$/i.test(String(l.color || '')) ? l.color : 7, on: true, frozen: false, locked: false, plot: true, linetype: 'Continuous', lineweight: -3 }); d.setLayerState(st); });
-  ok(d.layers.size === before + 2 && d.layers.get('A-WALL').color === '#112233', 'added, with the office colour');
+  ok(d.layers.size === before + 2 && d.layers.get('A-WALL').color === '#112233', 'added, with the office color');
   d.undo();
   ok(d.layers.size === before, 'one undo takes them away');
 }

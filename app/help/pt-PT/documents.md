@@ -2,7 +2,7 @@
 title: Documentos: check-out, revisões e libertação
 summary: Manter sob controlo os desenhos de uma pasta de projeto: fazer check-out de um ficheiro para que ninguém mais o altere, fazer check-in como uma nova revisão, enviá-lo para revisão e libertá-lo com o nome de um aprovador; histórico, o que utiliza o quê, uma lista de materiais e legendas que mostram a revisão.
 keywords: definições do projeto, aprovadores, administradores, letras de revisão, ASME, só de leitura, comparar revisões, abrir cópia, partcraft, bimcraft, documents, DOCUMENTS, DOCS, cofre, gestão documental, pdm, check out, check in, checkout, checkin, bloquear, revisão, rev, letra de revisão, libertação, libertado, aprovar, aprovação, verificação, obsoleto, onde é utilizado, bom, lista de materiais, legenda, quadro de revisões, pasta do projeto
-from: ee938722
+from: 28c2471f
 ---
 
 ## O que vai criar

@@ -2,7 +2,7 @@
 title: Poʻlat kesimlar va standart detallarni joylashtirish
 summary: Nashr etilgan jadvallardan poʻlat kesimlar, kota va 3D elementlarni chizing, standartlaridan boltlar, gaykalar, shaybalar, pinlar, podshipniklar, shponkalar va tishli gʻildiraklarni joylashtiring va ularni detallar roʻyxatida sanab chiqing.
 keywords: poʻlat, kesim, profil, shakl, w profil, keng flanets, i-nur, shvelyer, burchak, hss, quvur, pipe, ipe, hea, heb, upn, nur, ustun, element, kota, aisc, en 10365, bolt, vint, gayka, shayba, pin, shponka, podshipnik, shponka ariqchasi, tishli gʻildirak, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, standart detallar, detallar roʻyxati, materiallar roʻyxati, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Kutubxonaning {{ui:Standart}} yorligʻida ikki xil narsa bor. Ularning hammasi bu yerda nashr etilgan jadvallardan yaratiladi (hech narsa yuklab olinmaydi):

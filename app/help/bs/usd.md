@@ -2,7 +2,7 @@
 title: Izvoz 3D modela kao USD
 summary: Zapiši čvrsta tijela sa 3D kartice kao USD za programe za renderovanje i drugi 3D softver.
 keywords: usd, usda, usdc, usdz, openusd, izvoz, 3d, čvrsta tijela, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Čvrsta tijela sa 3D kartice mogu se zapisati kao USD.

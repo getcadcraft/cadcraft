@@ -2,7 +2,7 @@
 title: Dizer em palavras o que mudou entre duas versões
 summary: Compare duas versões de um desenho em Histórico e obtenha uma lista simples: onde na folha, de que tamanho, o que foi adicionado, removido ou alterado, e as palavras que mudaram.
 keywords: alterações, comparar, revisões, histórico, o que mudou, listar em palavras, versão, diferença, texto alterado
-from: 96171a90
+from: be928819
 ---
 
 Abra {{ui:Histórico}}, escolha uma versão e clique em {{ui:Comparar}}. Ao lado das marcas no desenho há um botão, {{ui:Listar em palavras}}.

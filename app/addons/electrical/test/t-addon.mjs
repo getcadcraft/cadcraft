@@ -113,7 +113,7 @@ section('The add-on in CadCraft: loader, commands, live updates, Properties (W2.
   ok(doc.layouts.length === before + 1 && doc.layouts.at(-1).name === 'Sheet list', 'ELREPORT puts the sheet list on a new sheet');
   // CSV exporters through EXPORT
   const exps = started.exporters().filter((e) => e.addon === 'electrical');
-  ok(exps.filter((e) => e.extension === '.csv').length === 4 && exps.length === 5 && exps.filter((e) => e.extension === '.json').map((e) => e.id).join().endsWith('exchange'), 'four CSV exporters for EXPORT, and the electrical exchange file (0.12 EC.2: was exactly four before it)');
+  ok(exps.filter((e) => e.extension === '.csv').length === 6 && exps.filter((e) => e.extension === '.xlsx').length === 1 && exps.length === 8 && exps.filter((e) => e.extension === '.json').map((e) => e.id).join().endsWith('exchange'), 'six CSV exporters and one Excel workbook for EXPORT (MW.40: was four CSV), and the electrical exchange file');
   const parts = await exps.find((e) => /parts/.test(e.id)).write(doc);
   ok(parts.startsWith('﻿') && /-K9/.test(parts), 'the parts list as CSV');
   // ELCABLE on the sheet: a line across the fuse's wires + its tag
@@ -162,7 +162,7 @@ section('The add-on in CadCraft: loader, commands, live updates, Properties (W2.
   inst = IN.installation(doc, M.scan(doc));
   ok(new Set([inst.circuits.get('C1').phase, inst.circuits.get('C2').phase]).size === 2, 'ELBALANCE puts the two circuits on different phases', [inst.circuits.get('C1').phase, inst.circuits.get('C2').phase].join());
   const sockets = M.scan(doc).installs.filter((i) => i.sym === 'socket');
-  ok(sockets.length === 2 && sockets.every((i) => Math.abs(i.e.sx - 50) < 1e-9), 'plan symbols at 1:50 in a millimetre drawing');
+  ok(sockets.length === 2 && sockets.every((i) => Math.abs(i.e.sx - 50) < 1e-9), 'plan symbols at 1:50 in a millimeter drawing');
   // ELSTANDARD converts
   doc.setSpace(doc.layouts[0]);
   await type('ELSTANDARD', 'A');

@@ -2,7 +2,7 @@
 title: HVAC: 덕트 네트워크 전체의 압력
 summary: DUCTNET는 팬에서 그려진 덕트를 따라가며, 각 자유 끝단에서 잃는 압력, 임계 경로, 다른 끝단에 필요한 댐퍼, 팬 압력을 구합니다.
 keywords: 네트워크, 압력, 임계 경로, 팬 압력, 댐퍼, 밸런싱, 피팅 손실, DUCTNET, DNET, 정압, 계통
-from: b6f568fe
+from: 0868933a
 ---
 
 {{cmd:DUCTSIZE}}는 구간 하나의 크기를 정합니다. {{cmd:DUCTNET}}(`DNET`)는 그려진 시스템 전체를 살펴봅니다.

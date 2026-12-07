@@ -2,7 +2,7 @@
 title: 设置标注尺寸、小数位数和比例
 summary: 为新标注设置文字高度、箭头大小、小数位数和总比例，修改已有标注，并了解标注样式在 CadCraft 中的工作方式。
 keywords: 标注样式, dimstyle, dimscale, dimtxt, dimasz, dimdec, dimgap, dimexe, dimexo, 总比例, 小数位数, 箭头大小, 注释比例, dimtextunit, 文字中的单位, mm, cm, m, km, 毫米, 米, dimlfac, dimpost
-from: a280824a
+from: 4bff20b9
 ---
 
 ## 你将学到

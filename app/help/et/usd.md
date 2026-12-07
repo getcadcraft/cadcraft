@@ -2,7 +2,7 @@
 title: Ekspordi 3D-mudel USD-na
 summary: Kirjuta 3D-vahelehe tahked USD-na renderdamise programmide ja teiste 3D-tarkvarade jaoks.
 keywords: usd, usda, usdc, usdz, openusd, eksport, 3d, tahked, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D-vahelehe tahkeid saab kirjutada USD-na.

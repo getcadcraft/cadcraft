@@ -2,7 +2,7 @@
 title: Parametrlərdən və tənliklərdən istifadə
 summary: Ölçüləri adlandırın, width / 2 kimi ifadələrlə idarə edin və idarə olunan ölçüdə rəqəm yazaraq onu idarə edəni dəyişin.
 keywords: parametrlər, par, parametrlər meneceri, tənliklər, ifadələr, dəyişənlər, ikitərəfli, dizayn niyyəti, istifadəçi parametri, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Hər ölçü üçün bir cədvəl

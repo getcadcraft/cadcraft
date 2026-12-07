@@ -2,7 +2,7 @@
 title: Hoja de referencia: los 40 comandos de todos los días
 summary: Una página con los 40 comandos que más usará, sus nombres cortos y las teclas que ahorran tiempo. Descárguela como PDF para imprimirla.
 keywords: hoja de referencia, referencia rápida, comandos, alias, nombres cortos, principiante, borrar, recortar, imprimir, pdf, atajos
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Escriba el nombre corto (el alias) y pulse Intro, o haga clic en la herramienta. Esc cancela. Intro en una línea vacía repite el último comando.

@@ -2,7 +2,7 @@
 title: Dokumente: Auschecken, Revisionen und Freigabe
 summary: Die Zeichnungen eines Projektordners unter Kontrolle halten: eine Datei auschecken, damit niemand sie ändern kann, als neue Revision einchecken, zur Prüfung senden und mit dem Namen eines Genehmigers freigeben; außerdem Verlauf, Verwendungen, eine Stückliste und Schriftfelder, die die Revision anzeigen.
 keywords: Projekteinstellungen, Genehmiger, Administratoren, Revisionsbuchstaben, ASME, schreibgeschützt, Revisionen vergleichen, Kopie öffnen, partcraft, bimcraft, documents, DOCUMENTS, DOCS, Tresor, Dokumentenverwaltung, pdm, auschecken, einchecken, checkout, checkin, sperren, Revision, rev, Revisionsbuchstabe, freigeben, freigegeben, genehmigen, Genehmigung, Prüfung, veraltet, Verwendungsstelle, bom, Stückliste, Schriftfeld, Revisionsblock, Projektordner
-from: ee938722
+from: 28c2471f
 ---
 
 ## Was Sie erstellen

@@ -2,7 +2,7 @@
 title: Debuxar texto coas túas fontes SHX
 summary: Dea a CadCraft un cartafol de fontes SHX (ou escolla os ficheiros) e os estilos de texto que as nomean debúxanse con elas, na pantalla e na impresión ou PDF, coa altura, o factor de ancho e a inclinación do estilo.
 keywords: shx, fontes, fonte, fonte de forma, big font, bigfont, unifont, herdado, persa, farsi, árabe, estilo de texto, fonte que falta, fonte substituída, SHXFONTS, cartafol, inverter, orde visual, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Os debuxos doutros programas adoitan nomear **fontes SHX** nos seus estilos de texto, e un DWG non as inclúe. Sen a fonte, CadCraft debuxa ese texto coa súa propia tipografía, o que está ben para o texto latino corrente, pero non para as fontes antigas que asignan códigos de carácter simples a outras formas de letra, como as anotacións persas herdadas.

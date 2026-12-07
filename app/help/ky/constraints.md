@@ -2,7 +2,7 @@
 title: Чиймени чектөө
 summary: Геометриялык жана өлчөмдүк чектөөлөр менен сызыктарды горизонталдуу, учтарын кошо жана өлчөмдөрүн бекем кармаңыз; өлчөмдү өзгөрткөндө чийме ага ылайык өзгөрөт.
 keywords: чектөө, чектөөлөр, параметрдик, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, erkindik даражалары, толук чектелген
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Сиз эмне жасайсыз

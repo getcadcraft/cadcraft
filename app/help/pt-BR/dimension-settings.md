@@ -2,7 +2,7 @@
 title: Definir tamanhos, casas decimais e escala das cotas
 summary: Escolha a altura do texto, o tamanho das setas, as casas decimais e a escala geral das novas cotas, altere as existentes e entenda como funcionam os estilos de cota no CadCraft.
 keywords: estilo de cota, dimstyle, dimscale, dimtxt, dimasz, dimdec, dimgap, dimexe, dimexo, escala geral, casas decimais, tamanho da seta, escala de anotação, dimtextunit, unidades no texto, mm, cm, m, km, milímetros, metros, dimlfac, dimpost
-from: a280824a
+from: 4bff20b9
 ---
 
 ## O que você vai aprender

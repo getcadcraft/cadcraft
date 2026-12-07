@@ -2,7 +2,7 @@
 title: Capas de mapa bajo el dibujo
 summary: Muestre mapas de calles, imágenes aéreas o una imagen con archivo de mundo bajo el espacio del modelo, colocadas según el sistema de coordenadas del dibujo.
 keywords: mapa, capas de mapa, maplayers, ml, geomapa, mapa base, aéreo, satélite, teselas, xyz, wms, wmts, servicio de mapas, archivo de mundo, sistema de coordenadas, epsg, state plane, utm, georreferenciar, plano de situación, geolocalización, ubicación geográfica, geodatos, guardado, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Lo que creará

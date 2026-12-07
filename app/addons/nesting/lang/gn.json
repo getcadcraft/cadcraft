@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "cmd.nest.help": "Anidar los contornos cerrados seleccionados (polilíneas, círculos, con sus huecos) sobre placas o un rollo y dibujar las hojas junto al plano.",
   "ask.select": "Seleccione los contornos cerrados para anidar",
   "err.none": "Nada para anidar: seleccione polilíneas o círculos cerrados.",

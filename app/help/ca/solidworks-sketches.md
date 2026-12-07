@@ -2,7 +2,7 @@
 title: Moure croquis cap a altres modeladors de peces i des d'ells
 summary: Escriure una macro que reconstrueix el vostre dibuix com un sol croquis restringit en un modelador de peces, i obrir un croquis exportat des d'un d'aquests.
 keywords: croquis, macro, swb, vba, exportar, modelador de peces, variables globals, equacions, relacions, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

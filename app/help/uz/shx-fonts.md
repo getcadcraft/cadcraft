@@ -2,7 +2,7 @@
 title: Oʻz SHX shriftlaringizda matn chizish
 summary: CadCraft ga SHX shriftlar papkasini bering (yoki fayllarni tanlang); ularni nomlagan matn uslublari ekranda, chop etishda va PDF da oʻsha shriftlarda chiziladi, uslubning balandligi, kenglik koeffitsienti va qiyaligi bilan.
 keywords: shx, shriftlar, shrift, shakl shrifti, katta shrift, bigfont, unifont, eski, fors, arab, matn uslubi, yoʻq shrift, shrift almashtirildi, SHXFONTS, papka, teskari, vizual tartib, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Chizmalar boshqa dasturlardan **SHX shriftlar** ni matn uslublarida koʻrsatadi, DWG esa ularni oʻzida saqlamaydi. Shrift boʻlmasa, CadCraft matnni oʻz shriftida chizadi. Bu oddiy lotin matnlari uchun yaxshi, lekin oddiy belgi kodlarini boshqa harf shakllariga moslaydigan eski shriftlar uchun emas, masalan eski fors izohlari.

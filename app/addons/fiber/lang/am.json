@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "ኬብሎች",
   "fiber.inv.csv.homes": "ቤቶች",
   "fiber.inv.done.example": "ምሳሌ አውታረ መረቡ ተጭኗል።",
+  "fiber.inv.example.name": "ምሳሌ ከተማ",
+  "fiber.inv.example.co": "ማዕከላዊ ቢሮ",
+  "fiber.inv.example.hub": "ሰሜናዊ ሃብ",
+  "fiber.inv.example.cabinet": "ካቢኔ {n}",
+  "fiber.inv.example.closure": "ክሎዠር {n}",
+  "fiber.inv.example.backbone": "ባክቦን",
+  "fiber.inv.example.feeder": "ፊደር {n}",
+  "fiber.inv.example.distribution": "ዲስትሪቢዩሽን {n}",
+  "fiber.inv.example.house": "ቤት {n}",
   "fiber.inv.done.geojson.save": "አውታረ መረቡ እንደ GeoJSON ተቀምጧል።",
   "fiber.inv.done.geojson.open": "ከGeoJSON {nodes} ኖዶችና {cables} ኬብሎች ተነበቡ።",
   "fiber.inv.done.background": "ይህ GeoJSON ከአውታረ መረቡ ጀርባ እየታየ ነው።",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON ክፍል N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON ክፍል N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON ክፍል E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON ክፍል E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON ክፍል E2",
+  "fiber.say.panel.example_network": "ምሳሌ አውታረ መረብ",
+  "fiber.say.panel.drop_7_fiber_1": "ድሮፕ 7፣ ፋይበር 1",
+  "fiber.say.panel.pon_branch": "PON ቅርንጫፍ"
 }

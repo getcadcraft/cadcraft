@@ -2,7 +2,7 @@
 title: Izsekot as-built līnijas pār punktu mākoni
 summary: Pievienojiet lāzerskenējumu (LAS, LAZ, E57, PLY, PCD, PTX, PTS vai XYZ) rasējuma pamatā, izgrieziet plāna griezumu caur to un zīmējiet sienas, durvis un kolonnas, izmantojot objektu piesaisti tā punktiem.
 keywords: punktu mākonis, pointcloudattach, pcattach, pointcloud, pc, lāzerskenēšana, skenēšana, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-built, as built, uzmērījums, griezums, plāna griezums, mezgls, piesaiste, izsekot, esošais stāvoklis
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Ko izveidosiet

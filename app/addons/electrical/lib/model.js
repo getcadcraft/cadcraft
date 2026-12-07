@@ -8,6 +8,8 @@
  *                 tag, func, loc, fullTag }]
  *     wires:   [{ uid, id, space, e, pts: [{x,y}], sheet, layer }]      lines and polylines on a wire layer
  *     wirenos: [{ uid, id, space, e, value, locked, at: {x,y}, sheet }]
+ *     links:   [{ uid, id, space, e, name, key, pins: [{tag, x, y}], at, sheet, path, place }]   continuation arrows (MW.58)
+ *     functexts: [{ uid, id, space, e, lines, at, end, span: [firstPath, lastPath] | null, sheet, path, place }]   free function texts (MW.60)
  *     dots:    [{ uid, id, space, e, at }]   cables: [{ uid, id, space, e, tag, a, b, sheet, attrs }]
  *     spaces:  [{ key, name, map, layout }]
  *   }
@@ -18,7 +20,7 @@
  */
 
 import { readMeta, pinsOf } from './symbols.js';
-import { frameGrid, pathAt, inBox, placeLabel, spacesOf } from './project.js';
+import { frameGrid, pathAt, pathSpan, inBox, placeLabel, spacesOf } from './project.js';
 
 export const WIRE_LAYER_RE = /^EL-WIRE/i;
 export const isWireLayer = (name) => WIRE_LAYER_RE.test(String(name || ''));
@@ -34,6 +36,9 @@ export function wirePoints(e) {
   return null;
 }
 
+/** An attribute used as a tick: '1', 'y', 'yes', 'true'. */
+export const flagOn = (v) => /^(1|y|yes|true)$/i.test(String(v ?? '').trim());
+
 /** Full IEC 81346 designation: "=A1+S2-K3" (parts that are empty are left out). */
 export function fullTag(func, loc, tag) {
   const f = String(func || '').trim(), l = String(loc || '').trim(), g = String(tag || '').trim();
@@ -42,10 +47,16 @@ export function fullTag(func, loc, tag) {
   return pre(f, '=') + pre(l, '+') + pre(g, '-');
 }
 
+/** What joins two continuation arrows: plant + location + name, compared without case ('' = no name: joins nothing). */
+export function linkKey(func, loc, name) {
+  const n = String(name || '').trim().toLowerCase();
+  return n ? [func, loc, n].map((x) => String(x || '').trim().toLowerCase()).join('\u0001') : '';
+}
+
 export function scan(doc) {
   const spaces = spacesOf(doc);
   const blocks = doc?.blocks instanceof Map ? doc.blocks : new Map();
-  const out = { spaces, sheets: [], devices: [], wires: [], wirenos: [], dots: [], cables: [], installs: [], circuits: [], routes: [] };
+  const out = { spaces, sheets: [], devices: [], wires: [], wirenos: [], links: [], functexts: [], dots: [], cables: [], installs: [], circuits: [], routes: [] };
   // frames first: they decide sheets
   const framed = new Map();   // space key → [sheet]
   for (const sp of spaces) {
@@ -91,6 +102,20 @@ export function scan(doc) {
         const w = where(sheetFor(sp, at), at);
         const a = e.attrs || {};
         if (meta.role === 'wireno') { out.wirenos.push({ uid, id: e.id, space: sp, e, value: String(a.WIRENO ?? ''), locked: /^(1|y|yes|true)$/i.test(String(a.LOCK || '')), at, ...w }); continue; }
+        if (meta.role === 'link') {
+          const name = String(a.NAME ?? '').trim();
+          const func = String(a.FUNC || '').trim() || w.sheet.plant, loc = String(a.LOC || '').trim() || w.sheet.loc;
+          out.links.push({ uid, id: e.id, space: sp, e, name, func, loc, key: linkKey(func, loc, name), pins: pinsOf(e, blk, meta), attrs: a, at, ...w });
+          continue;
+        }
+        if (meta.role === 'functext') {
+          // MW.60: a free function text over a group of current paths: TEXT…TEXT4 (one line each), W = the width it covers
+          const lines = ['TEXT', 'TEXT2', 'TEXT3', 'TEXT4'].map((k) => String(a[k] ?? '').trim()).filter(Boolean);
+          const sh = w.sheet, wd = Math.abs(Number(a.W) || 0) * Math.abs(e.sx ?? 1), rot = e.rot || 0;
+          const end = { x: e.x + wd * Math.cos(rot), y: e.y + wd * Math.sin(rot) };
+          out.functexts.push({ uid, id: e.id, space: sp, e, lines, at, end, attrs: a, span: sh.grid ? pathSpan(sh.grid, at, end) : null, ...w });
+          continue;
+        }
         if (meta.role === 'dot') { out.dots.push({ uid, id: e.id, space: sp, e, at, ...w }); continue; }
         if (meta.role === 'cable') {
           const fence = cableFence(sp.map, at);
@@ -106,7 +131,7 @@ export function scan(doc) {
         const func = String(a.FUNC || '').trim() || sheet.plant, loc = String(a.LOC || '').trim() || sheet.loc;
         const tag = String(a.TAG || '').trim();
         out.devices.push({ uid, id: e.id, space: sp, e, blk, meta, sym: meta.sym || '', role: meta.role, kind: meta.kind || '', at, ...w,
-          pins: pinsOf(e, blk, meta), tag, func, loc, fullTag: fullTag(func, loc, tag), attrs: a });
+          pins: pinsOf(e, blk, meta), tag, func, loc, fullTag: fullTag(func, loc, tag), attrs: a, rep: flagOn(a.REP), ext: flagOn(a.EXT) });
         continue;
       }
       if ((e.type === 'line' || e.type === 'poly') && isWireLayer(e.layer)) {
@@ -149,3 +174,26 @@ export function placeOrder(a, b) {
 
 /** The Map an item lives in. */
 export const mapOf = (item) => item.space.map;
+
+/** Natural order of strings with numbers in them ("2" < "10"). */
+const natural = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true });
+
+/** The terminals of a drawing in the terminal plan's order: strip, then number, then place. Second drawings are left out. */
+export function terminalsInOrder(model) {
+  const terms = model.devices.filter((d) => d.role === 'terminal' && !d.rep);
+  return terms.sort((a, b) => natural(a.fullTag, b.fullTag) || natural(a.attrs.P1 || '', b.attrs.P1 || '') || placeOrder(a, b));
+}
+
+/**
+ * MW.60 bridges: BRIDGE = 1 on a terminal joins it to the next terminal of its strip (the plan's own order). → {next: Map terminal uid → next terminal
+ * (every bridged terminal that has a next one in its strip), pairs: [[terminal, next]], last: bridged terminals with no next one}.
+ */
+export function bridgeLinks(model) {
+  const list = terminalsInOrder(model), next = new Map(), last = [], pairs = [];
+  list.forEach((d, i) => {
+    if (!flagOn(d.attrs.BRIDGE)) return;
+    const n = list[i + 1];
+    if (n && n.fullTag === d.fullTag) { next.set(d.uid, n); pairs.push([d, n]); } else last.push(d);
+  });
+  return { next, last, pairs };
+}

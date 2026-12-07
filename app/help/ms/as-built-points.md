@@ -2,7 +2,7 @@
 title: Semak titik as-built
 summary: Baca titik yang diukur oleh kru ukur dan bandingkannya dengan titik dan blok lukisan: dalam atau luar toleransi, tidak diukur, lebihan. Ditandakan dalam lukisan dan ditulis sebagai laporan CSV.
 keywords: as built, as-built, asbuilt, ukur, stesen jumlah, penandaan tapak, fail titik, csv, txt, pnezd, penzd, xyz, toleransi, sisihan, semak, bandingkan, exportpoints, titik susun atur
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) ialah separuh lagi bagi {{cmd:EXPORTPOINTS}}: anda mengeksport titik lukisan untuk lapangan, kru menanda titik itu dan mengukur apa yang dibina, dan ASBUILT membandingkan fail mereka dengan lukisan.

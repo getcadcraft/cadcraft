@@ -2,7 +2,7 @@
 title: "Vaikepoliitikad: määra, millega uus joonis algab"
 summary: Määra kord kõik, millise ühikute, pikkusvormingu, täpsuse, teksti kõrguse ja lehepaberiga uus joonis algab, nii meetrilise kui tollidega töö jaoks, ja jaga poliitikaid kontoris väikese failina.
 keywords: vaikimisi, vaikimisi poliitikad, poliitika, kontori standard, kontori vaikeväärtused, mall, uus joonis, ühikud, insunits, pikkuse vorming, arhitektuurne, täpsus, luprec, teksti kõrgus, lehe paber, a1, jagamine, eksport, import, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Mida sa teed

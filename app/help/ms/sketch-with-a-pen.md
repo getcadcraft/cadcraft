@@ -2,7 +2,7 @@
 title: Lakar dengan pen dan dapatkan geometri tepat
 summary: Lukis secara bebas dengan pen, tetikus atau jari dan setiap goresan menjadi garisan, bulatan, lengkok, segi empat tepat atau polygaris yang kemas apabila anda mengangkat pen, dilekapkan kepada apa yang sudah dilukis, dengan saiznya sedia untuk ditaip ganti.
 keywords: lakar, pen, stilus, bebas, jari, kemas, tepat, snap, SKETCHLIVE, SKETCHFIX, saiz, taip ganti, tekanan, ketebalan garisan, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Mulakan {{cmd:SKETCHLIVE}} (atau pilih **Draw › More › Sketch with a pen**) dan lukis satu goresan dengan menekan dan menyeret. Apabila anda mengangkat pen, CadCraft membaca apa yang anda maksudkan dan meletakkannya dalam lukisan:

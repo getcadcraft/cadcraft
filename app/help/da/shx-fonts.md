@@ -2,7 +2,7 @@
 title: Tegn tekst i dine egne SHX-skrifttyper
 summary: Giv CadCraft en mappe med SHX-skrifttyper (eller vælg filerne), og tekststilene, der navngiver dem, tegnes i dem, på skærmen og i en plot eller PDF, med stilens højde, breddefaktor og hældning.
 keywords: shx, skrifttyper, skrifttype, formskrifttype, big font, bigfont, unifont, legacy, persisk, farsi, arabisk, tekststil, manglende skrifttype, skrifttype erstattet, SHXFONTS, mappe, omvendt, visuel rækkefølge, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Tegninger fra andre programmer navngiver ofte **SHX-skrifttyper** i deres tekststile, og en DWG medbringer dem ikke. Uden skrifttypen tegner CadCraft teksten i sin egen skrift, hvilket er fint for almindelig latinsk tekst, men ikke for gamle skrifttyper, der afbilder almindelige tegnkoder som andre bogstavformer, såsom ældre persisk annoteringstekst.

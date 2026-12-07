@@ -2,7 +2,7 @@
 title: Exportar o modelo 3D como USD
 summary: Escriba os sólidos da lapela 3D como USD para programas de render e outro software 3D.
 keywords: usd, usda, usdc, usdz, openusd, exportar, 3d, sólidos, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Os sólidos da lapela 3D pódense escribir como USD.

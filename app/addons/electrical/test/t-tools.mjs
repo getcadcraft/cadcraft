@@ -67,6 +67,7 @@ section('AC.23 assistant tools from the Electrical add-on (grant, answers, bad a
   const before = doc.undoStack.length, ver = doc.version;
   const dev = await d.call('addon_electrical_devices_list', {});
   ok(!dev.isError && dev.structuredContent.total === 3 && dev.structuredContent.rows.some((r) => r.tag === '-K1' && r.role === 'coil') && dev.structuredContent.rows.filter((r) => r.role === 'contact').length === 2, 'devices_list: the coil and both contacts of the drawing', JSON.stringify(dev.structuredContent));
+  ok(dev.structuredContent.rows.every((r) => r.external === false && r.secondDrawing === false && r.poles === 0), 'devices_list: the External, second drawing and poles fields', JSON.stringify(dev.structuredContent.rows[0]));
   const dev2 = await d.call('addon_electrical_devices_list', { role: 'coil' });
   ok(dev2.structuredContent.total === 1 && dev2.structuredContent.rows[0].tag === '-K1', 'devices_list with a role filter', JSON.stringify(dev2.structuredContent));
   const cir = await d.call('addon_electrical_circuits_list', {});

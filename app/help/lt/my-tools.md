@@ -2,7 +2,7 @@
 title: Jūsų mygtukai (Mano įrankiai)
 summary: Pridėkite įrankių juostos mygtukus, kurie vykdo jūsų makrokomandas, suteikite jiems spartiuosius klavišus, dalinkitės jais kaip failu ir perkelkite mygtukus iš CUIx tinkinimo failo.
 keywords: mano įrankiai, pasirinktiniai mygtukai, įrankių juostos mygtukai, makrokomanda, makrokomandos, cui, cuix, tinkinti, meniu, spartieji klavišai, klaviatūros spartieji klavišai, diesel, ^c^c, importuoti mygtukus, eksportuoti mygtukus
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Ką išmoksite

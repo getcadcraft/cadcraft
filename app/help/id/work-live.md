@@ -2,7 +2,7 @@
 title: Bekerja pada satu gambar bersama, dengan Live TeamWork
 summary: Apa yang berubah di CadCraft saat Anda berada dalam sesi Live TeamWork dari CadCraft Studio: kursor dan pilihan orang lain, objek yang sedang disunting seseorang, kunci host, urungkan milik Anda sendiri, dan bergabung dari peramban di jaringan yang sama.
 keywords: live, live teamwork, live studio, bersama, kolaborasi, sunting bersama, sesi, bagikan live, gabung, kursor, tahan, menyunting, kunci, livelock, liveunlock, livehold, tahan layer, tahan area, gembok, urungkan, host, asisten, berkas yang sama, banyak orang, lambat, batas, siapa yang mengubah, suntingan terbaru, log suntingan
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Yang akan Anda pelajari

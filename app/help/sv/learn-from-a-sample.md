@@ -2,7 +2,7 @@
 title: Lär dig av en exempelritning
 summary: Öppna CadCrafts exempelhus eller exempel som byggt och gå igenom dess blad, ritningshuvud, mått och lager.
 keywords: exempel, exempelritning, lära, handledning, genomgång, ritningshuvud, blad, som byggt, arkitektursats, öppna ett exempel
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Det här lär du dig

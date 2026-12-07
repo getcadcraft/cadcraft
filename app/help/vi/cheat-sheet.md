@@ -2,7 +2,7 @@
 title: Bảng tra nhanh: 40 lệnh dùng hằng ngày
 summary: Một trang với 40 lệnh bạn sẽ dùng nhiều nhất, tên viết tắt của chúng và các phím giúp tiết kiệm thời gian. Tải về dạng PDF để in.
 keywords: bảng tra nhanh, tra cứu nhanh, lệnh, bí danh, tên viết tắt, người mới, xóa, cắt, in, pdf, phím tắt
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Gõ tên viết tắt (bí danh) rồi nhấn Enter, hoặc nhấp vào công cụ. Esc để hủy. Enter trên dòng trống sẽ lặp lại lệnh vừa rồi.

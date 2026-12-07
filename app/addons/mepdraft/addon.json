@@ -1,7 +1,7 @@
 {
   "id": "mepdraft",
   "name": "MEP drafting",
-  "version": "0.9.1",
+  "version": "0.9.4",
   "apps": [
     "cadcraft"
   ],
@@ -15,7 +15,7 @@
     "settings",
     "files"
   ],
-  "description": "2D building-services drafting: pipe and duct runs on service layers (single line, double line, flexible duct), valves and accessories that cut into the run and heal it again, equipment in plan with connection points, tags, a legend and a count schedule. Everything is ordinary geometry and blocks, so DXF and DWG carry it as it is.",
+  "description": "2D building-services drafting: pipe and duct runs (single, double line, flexible) with a draw-time options window, valves that cut into the run, equipment with connection points (radiators, boilers, manifolds, air terminals), tags, a legend, a count schedule and a flow schematic made from the connections.",
   "author": "CadCraft",
   "lang": "./lang/",
   "help": "./help/help.js",

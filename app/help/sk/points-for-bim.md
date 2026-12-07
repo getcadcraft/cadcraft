@@ -2,7 +2,7 @@
 title: Body pre BIM programy
 summary: Exportujte body a vkladacie body blokov s popisom do súboru CSV alebo TXT, ktorý importujú BIM a geodetické programy.
 keywords: exportpoints, export bodov, body, csv, txt, pnezd, penzd, xyz, geodetické body, súradnice, bim, vytyčovanie, súbor bodov, sever, východ, výška
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Čo vytvoríte

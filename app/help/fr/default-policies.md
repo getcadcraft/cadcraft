@@ -2,7 +2,7 @@
 title: "Règles par défaut : régler ce avec quoi démarre un nouveau dessin"
 summary: Indiquer une fois les unités, le format de longueur, la précision, la hauteur du texte et le papier des feuilles avec lesquels démarre un nouveau dessin, pour le travail métrique comme impérial, et partager ces règles dans le bureau sous forme d'un petit fichier.
 keywords: défaut, défauts, règles par défaut, règle, standard de bureau, valeurs par défaut du bureau, gabarit, nouveau dessin, unités, insunits, format de longueur, architecturales, précision, luprec, hauteur du texte, papier de feuille, a1, partager, exporter, importer, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Ce que vous allez faire

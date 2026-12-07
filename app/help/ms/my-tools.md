@@ -2,7 +2,7 @@
 title: Butang milik anda (Alatan saya)
 summary: Tambah butang bar alat yang menjalankan makro anda sendiri, beri kekunci pintasan, kongsi sebagai fail, dan bawa butang masuk dari fail penyesuaian CUIx.
 keywords: alatan saya, butang tersuai, butang bar alat, makro, macros, cui, cuix, sesuaikan, customize, customise, menu, kekunci pintasan, papan kekunci, diesel, ^c^c, import butang, eksport butang
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Apa yang akan anda pelajari

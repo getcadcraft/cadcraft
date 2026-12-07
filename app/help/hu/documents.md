@@ -2,7 +2,7 @@
 title: Dokumentumok, kivétel, revíziók és kiadás
 summary: Tartsa a projektmappa rajzait kézben, azaz vegyen ki egy fájlt, hogy más ne módosíthassa, adja vissza új revízióként, küldje felülvizsgálatra, és adja ki a jóváhagyó nevével. Előzmények, függőségek, anyagjegyzék és a revíziót mutató rajzfejek is tartoznak hozzá.
 keywords: projektbeállítások, jóváhagyók, adminisztrátorok, revíziójelek, ASME, csak olvasható, revíziók összehasonlítása, másolat megnyitása, partcraft, bimcraft, documents, DOCUMENTS, DOCS, tár, vault, dokumentumkezelés, pdm, kivétel, visszaadás, check out, check in, checkout, checkin, zárolás, revízió, rev, revíziójel, kiadás, kiadott, jóváhagyás, felülvizsgálat, elavult, hol használják, bom, anyagjegyzék, rajzfej, revíziótábla, projektmappa
-from: ee938722
+from: 28c2471f
 ---
 
 ## Amit létrehoz

@@ -2,7 +2,7 @@
 title: PDF podloge i uvoz PDF-a
 summary: Stavite stranicu PDF-a ispod crteža da je ocrtate i ispišete, ili pretvorite linije i tekst stranice u objekte crteža.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, podloga, ocrtavanje, uvoz pdf, skeniranje, tlocrt, blijedjenje, isječak, slojevi, hvatanje, otvori pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Dva načina za uvoz stranice PDF-a

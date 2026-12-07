@@ -2,7 +2,7 @@
 title: Fonds PDF et import de PDF
 summary: Placez une page PDF sous votre dessin pour la décalquer et la tracer, ou transformez ses lignes et son texte en objets de dessin.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, fond, décalquer, importer pdf, scan, plan d'étage, estomper, découper, calques, accrochage, ouvrir pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Deux façons d'intégrer une page PDF

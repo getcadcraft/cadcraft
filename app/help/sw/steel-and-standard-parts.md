@@ -2,7 +2,7 @@
 title: Weka sehemu za chuma na sehemu za kawaida
 summary: Chora sehemu za chuma, miinuko na wanachama wa 3D kutoka jedwali zilizochapishwa, weka boliti, nati, washa, pini, fani, funguo na gia kutoka viwango vyake, na zioreshe kwenye orodha ya sehemu.
 keywords: chuma, sehemu, wasifu, umbo, umbo W, flensi pana, I-beam, chaneli, pembe, hss, tyubu, bomba, ipe, hea, heb, upn, boriti, nguzo, mwanachama, miinuko, aisc, en 10365, boliti, skrubu, nati, washa, pini, dowel, fani, funguo, shimo la funguo, gia, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, sehemu za kawaida, orodha ya sehemu, bili ya vifaa, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 Kichupo cha {{ui:Standard}} cha maktaba kina aina mbili za vitu, vilivyotengenezwa hapa hapa kutoka jedwali zilizochapishwa (hakuna kinachopakuliwa):

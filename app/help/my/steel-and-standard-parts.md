@@ -2,7 +2,7 @@
 title: "သံမဏိ section များနှင့် စံ အစိတ်အပိုင်းများ နေရာချခြင်း"
 summary: "ထုတ်ပြန်ထားသော ဇယားများမှ သံမဏိ section၊ elevation နှင့် 3D member များကို ဆွဲပြီး၊ စံများအရ bolt၊ nut၊ washer၊ pin၊ bearing၊ key နှင့် gear များကို နေရာချကာ parts list တွင် စာရင်းပြုစုပါ။"
 keywords: "သံမဏိ, section, profile, shape, w shape, wide flange, i-beam, channel, angle, hss, tube, pipe, ipe, hea, heb, upn, beam, column, member, elevation, aisc, en 10365, bolt, screw, nut, washer, pin, dowel, bearing, key, keyway, gear, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, standard parts, parts list, bill of materials, bom, steelmember, partslist"
-from: 547c1048
+from: 37da9113
 ---
 
 စာကြည့်တိုက်၏ {{ui:Standard}} tab တွင် အမျိုးအစား နှစ်မျိုး ရှိသည်၊ ၎င်းတို့ကို ဤနေရာတွင် ထုတ်ပြန်ထားသော ဇယားများမှ တိုက်ရိုက် ဖန်တီးထားသည် (ဘာမျှ ဒေါင်းလုဒ် မဆွဲရ):

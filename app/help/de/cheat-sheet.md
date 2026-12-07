@@ -2,7 +2,7 @@
 title: Spickzettel: die 40 Befehle für den Alltag
 summary: Eine Seite mit den 40 Befehlen, die Sie am häufigsten nutzen, ihren Kurznamen und den Tasten, die Zeit sparen. Als PDF zum Ausdrucken herunterladen.
 keywords: Spickzettel, Kurzübersicht, Befehle, Aliase, Kurznamen, Einsteiger, löschen, stutzen, drucken, PDF, Tastenkürzel
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Den Kurznamen (den Alias) eingeben und Enter drücken oder das Werkzeug anklicken. Esc bricht ab. Enter in einer leeren Zeile wiederholt den letzten Befehl.

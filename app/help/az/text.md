@@ -2,7 +2,7 @@
 title: Mətn və etiketlər əlavə edin
 summary: Tək sətirli mətnlə otaq etiketləri yerləşdirin, yerində yazılan abzas mətni ilə enə sarınan qeydlər yazın və sonra mətni redaktə edin.
 keywords: mətn, dtext, mtext, mleader, multileader, istinad, revcloud, düzəliş buludu, bulud, tap, əvəz et, tap və əvəz et, abzas, sarınma, sətirarası interval, etiket, qeyd, şərh, hündürlük, düzləşdirmə, textmask, fon maskası, maska, wipeout, fırlanma, mətni redaktə et, ddedit, textedit, şrift
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Nə yaradacaqsınız

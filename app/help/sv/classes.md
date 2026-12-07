@@ -2,7 +2,7 @@
 title: Ordna en ritning med klasser
 summary: Klasser sorterar objekt på ett andra sätt, över lager (Belysning-Armatur-Spot): visa och dölj dem, ge dem en färg, linjetyp, linjetjocklek, fyllning och textstil som objekt kan ta "enligt klass", och ange vilken klass nya objekt hamnar i.
 keywords: klass, klasser, CLASSES, CLS, CLASS, enligt klass, ByClass, aktiv klass, använd vid skapande, Ingen, designlager, lagerskala, höjd, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Lager anger *var* ett objekt hör hemma i ritningen; klasser anger *vad* det är. En vägg på lagret `Våning 1` kan ligga i klassen `Väggar-Exteriör`, och en spotlight på lagret `Tak` i klassen `Belysning-Armatur-Spot`. Du kan dölja alla lampor på alla lager samtidigt, eller plotta alla yttervägger tjockare, utan att flytta något mellan lager.

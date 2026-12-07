@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "obj.cab": "Mueble",
   "obj.elev": "Vista frontal del mueble",
   "type.base": "Base",

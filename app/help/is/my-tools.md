@@ -2,7 +2,7 @@
 title: Eigin hnappar (Mín verkfæri)
 summary: Bættu við tækjastikuhnöppum sem keyra þín eigin fjölvi, gefðu þeim flýtilykla, deildu þeim sem skrá og fluttu hnappa inn úr CUIx-sérsniðningarskrá.
 keywords: mín verkfæri, sérsniðnir hnappar, tækjastikuhnappar, fjölvi, fjölvar, cui, cuix, sérsníða, valmynd, flýtilyklar, lyklaborðsflýtileiðir, diesel, ^c^c, flytja inn hnappa, flytja út hnappa
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Það sem þú lærir

@@ -2,7 +2,7 @@
 title: Desenarea textului cu fonturile SHX proprii
 summary: Dați CadCraft un dosar de fonturi SHX (sau alegeți fișierele), iar stilurile de text care le numesc sunt desenate cu ele, pe ecran și la trasare sau în PDF, cu înălțimea, factorul de lățime și înclinarea stilului.
 keywords: shx, fonturi, font, font de forme, big font, bigfont, unifont, vechi, persană, farsi, arabă, stil de text, font lipsă, font înlocuit, SHXFONTS, dosar, inversare, ordine vizuală, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Desenele din alte programe numesc adesea **fonturi SHX** în stilurile lor de text, iar un DWG nu le conține. Fără font, CadCraft desenează acel text cu propriul caracter, ceea ce este bine pentru textul latin obișnuit, dar nu și pentru fonturile vechi care leagă coduri simple de caractere de alte forme de litere, cum ar fi anotările vechi în persană.

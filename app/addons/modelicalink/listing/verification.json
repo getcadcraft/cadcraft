@@ -1,0 +1,44 @@
+{
+ "cases": [
+  {
+   "id": "ml-writer",
+   "name": "The Modelica file is the circuit",
+   "result": "The circuit description of a drawing is written as one self-contained package that holds every part, needs no library, and is refused with the problem named when a port is on no net or the package name is not an identifier (bin/test-modelicalink.mjs, bin/test-fluidpower-modelica.mjs)"
+  },
+  {
+   "id": "ml-against-om",
+   "name": "The same circuit on a real OpenModelica",
+   "result": "Two circuits (a reservoir charged through an orifice, and a pump, relief valve, 4/2 valve and cylinder against 5 kN with an end stop) written by the add-on, run by the real OpenModelica 1.27.2 through the add-on's own run code, read back and compared with our engine at tight tolerance: the largest difference per series is in the table below and under the stated limits (3e-4 and 2e-3 of full scale); a changed load or parameter is seen clearly (bin/test-modelicalink.mjs)"
+  },
+  {
+   "id": "ml-result-files",
+   "name": "Result files read back",
+   "result": "A CSV and a MAT file written by the real OpenModelica are read, give the same numbers, and map to our series names; text that is not a result file is refused with a problem and no exception (bin/test-modelicalink.mjs)"
+  },
+  {
+   "id": "ml-run-code",
+   "name": "The Studio run code with a stand-in for Studio",
+   "result": "A stand-in for Studio's program bridge unpacks the package the add-on built and starts the real run script with Node against the real OpenModelica: the version is reported, a missing program gives a plain message with where to get it, progress runs to 1, an FMU (model exchange and co-simulation) comes back, a model of your own with a library file runs and gives its closed-form value, a model with an error returns its log, and Stop ends the process. Studio itself, its consent dialog and Windows and macOS were not run (bin/test-modelicalink.mjs)"
+  },
+  {
+   "id": "ml-browser",
+   "name": "In the lab build, in a real browser",
+   "result": "With Fluid power and the link on, the first example is placed, saved as Modelica (the text holds its parts), a result file is opened, the overlay shows both sources and the table of largest differences holds numbers, the Studio buttons are off with the one sentence, a message with a button shows when Fluid power is off, and no console error appears (tools/modelicalink/browser.mjs)"
+  },
+  {
+   "id": "ml-pin",
+   "name": "Our own copy: the pin and what is refused",
+   "result": "The pin file lists 18 files for Linux (OpenModelica 1.27.2: four from the OpenModelica project's apt repository, fourteen Ubuntu system libraries and headers) and the official 1.27.1 installer for Windows, each with an https address on an allowed host, a size and a SHA-256. Against a small local test server with tiny fixture packages: a file with the wrong SHA-256 or size, a redirect to another host, a redirect loop, and thirteen kinds of package that try to leave the folder (a ../ name, an absolute name, links that point out or reach out through other links, a device file) are all refused before anything is unpacked; a download killed in the middle leaves the old copy in use and no half-unpacked folder; a stalled download times out; a new copy that does not start is not switched to; an update switches only after the new copy answers; Remove deletes only what the add-on kept. 105 checks in bin/test-modelicalink-pin.mjs, no internet."
+  },
+  {
+   "id": "ml-pin-real",
+   "name": "Our own copy: one real download on Linux",
+   "result": "On one Linux computer (Ubuntu 22.04), from an empty folder: the add-on's get script, through a stand-in for Studio's bridge, downloaded the 18 pinned files (34.6 MB) from build.openmodelica.org and archive.ubuntu.com in 24 s, checked every size and SHA-256 against the pin before unpacking, unpacked 144 MB, started the new copy (OpenModelica 1.27.2) and switched to it. The charging circuit then ran on that copy alone in 1.2 s and agreed with our engine to 1.3e-5 of full scale at tight tolerances; the same get again downloaded nothing; Remove left an empty folder. 15 checks in bin/test-modelicalink-pin-real.mjs."
+  },
+  {
+   "id": "ml-not-checked",
+   "name": "What is not checked",
+   "result": "Not run against Studio itself (its second question for downloads and its folder for the add-on are written and unit-tested, not compiled here); not run on Windows or macOS; the Windows installer (1.27.1, 1.64 GB) was downloaded once and its SHA-256 recorded, never run; the Linux copy needs the computer's own C compiler, make and system libraries and was run on Ubuntu 22.04 only; the Ubuntu files may leave their archive when Ubuntu replaces them, then a newer add-on carries a new pin; the OpenModelica licence was not read in full; no comparison with measurements from real components; FMU import not built; the standards behind Fluid power (ISO 1219-1, ISO 6358) were not read in the original"
+  }
+ ]
+}

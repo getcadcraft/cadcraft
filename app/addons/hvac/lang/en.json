@@ -190,6 +190,6 @@
   "net.unreached": "not joined to the fan",
   "net.damper": ", damper takes {v}",
   "net.sizes": "{n} sections are small for their airflow, fast, or too flat: {list}.",
-  "net.defaults": "Fitting losses use labelled default coefficients, not a fitting database, and ignore stack effect. Check with your engineer before you rely on them.",
+  "net.defaults": "Fitting losses use labeled default coefficients, not a fitting database, and ignore stack effect. Check with your engineer before you rely on them.",
   "net.export": "Duct network pressure (CSV)"
 }

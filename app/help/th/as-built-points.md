@@ -2,7 +2,7 @@
 title: ตรวจจุดตามที่สร้างจริง
 summary: อ่านจุดที่ทีมสำรวจวัดไว้ แล้วเทียบกับจุดและบล็อกของแบบ ว่าอยู่ในหรือนอกค่าความคลาดเคลื่อน ยังไม่ได้วัด หรือเกินมา พร้อมทำเครื่องหมายในแบบและเขียนรายงาน CSV
 keywords: as built, as-built, asbuilt, การสำรวจ, survey, total station, กล้องโททอล, setting out, stake out, การปักหมุด, point file, ไฟล์จุด, csv, txt, pnezd, penzd, xyz, ความคลาดเคลื่อน, tolerance, deviation, ตรวจสอบ, check, เปรียบเทียบ, compare, exportpoints, layout points, จุดแปลน
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (ชื่อย่อ ASB) เป็นอีกครึ่งหนึ่งของ {{cmd:EXPORTPOINTS}} คุณส่งออกจุดของแบบไปให้ทีมภาคสนาม ทีมปักหมุดตามจุดและวัดสิ่งที่สร้างจริง แล้ว ASBUILT จะเทียบไฟล์ของทีมกับแบบ

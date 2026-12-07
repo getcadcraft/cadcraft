@@ -2,7 +2,7 @@
 title: Imidwebo eskenwe nokuthola
 summary: Letha ishidi eskenwe, lilinganise futhi liqondise, ilihlanze, susa izingxenye zalo, bamba emigqeni yalo bese uyithola ibe yimigqa nama-arc.
 keywords: skena, umdwebo oskeniwe, raster, tiff, jpeg, png, isikali, qondanisa, deskew, despeckle, threshold, mnyama nomhlophe, sika, sula, thola, vectorize, bamba, ama-arc, hatching, imidwebo yamaphepha, imidwebo endala, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Kusuka ephepheni kuya kuzinto zomdwebo

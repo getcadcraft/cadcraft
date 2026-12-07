@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "கேபிள்கள்",
   "fiber.inv.csv.homes": "வீடுகள்",
   "fiber.inv.done.example": "எடுத்துக்காட்டு நெட்வொர்க் ஏற்றப்பட்டது.",
+  "fiber.inv.example.name": "எடுத்துக்காட்டு நகரம்",
+  "fiber.inv.example.co": "மைய அலுவலகம்",
+  "fiber.inv.example.hub": "வடக்கு மையம்",
+  "fiber.inv.example.cabinet": "பெட்டி {n}",
+  "fiber.inv.example.closure": "மூடல் {n}",
+  "fiber.inv.example.backbone": "முதுகெலும்பு",
+  "fiber.inv.example.feeder": "ஃபீடர் {n}",
+  "fiber.inv.example.distribution": "விநியோகம் {n}",
+  "fiber.inv.example.house": "வீடு {n}",
   "fiber.inv.done.geojson.save": "நெட்வொர்க் GeoJSON ஆக சேமிக்கப்பட்டது.",
   "fiber.inv.done.geojson.open": "GeoJSON இலிருந்து {nodes} முனைகளும் {cables} கேபிள்களும் படிக்கப்பட்டன.",
   "fiber.inv.done.background": "அந்த GeoJSON நெட்வொர்க்கின் பின்னணியில் காட்டப்படுகிறது.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON வகை N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON வகை N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON வகை E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON வகை E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON வகை E2",
+  "fiber.say.panel.example_network": "எடுத்துக்காட்டு வலையமைப்பு",
+  "fiber.say.panel.drop_7_fiber_1": "டிராப் 7, ஃபைபர் 1",
+  "fiber.say.panel.pon_branch": "PON கிளை"
 }

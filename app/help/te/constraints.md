@@ -2,7 +2,7 @@
 title: డ్రాయింగ్‌ను నియంత్రించు
 summary: జ్యామితీయ మరియు కొలత కన్‌స్ట్రెయింట్‌లతో రేఖలను అడ్డంగా ఉంచండి, చివరలను కలిపి ఉంచండి మరియు పరిమాణాలను స్థిరంగా ఉంచండి; ఒక పరిమాణాన్ని మార్చినప్పుడు డ్రాయింగ్ దాన్ని అనుసరించేలా చేయండి.
 keywords: కన్‌స్ట్రెయింట్, కన్‌స్ట్రెయింట్‌లు, పారామెట్రిక్, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, స్వేచ్ఛా డిగ్రీలు, పూర్తిగా నియంత్రించబడింది
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## మీరు తయారు చేసేది

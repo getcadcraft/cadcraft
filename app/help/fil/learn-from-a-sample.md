@@ -2,7 +2,7 @@
 title: Matuto mula sa sample na drawing
 summary: Buksan ang sample na bahay ng CadCraft o ang sample as-built nito, at tingnan ang mga sheet, title block, dimension, at layer nito.
 keywords: sample, mga sample, halimbawang drawing, matuto, tutorial, walkthrough, title block, sheets, as-built, architectural set, magbukas ng sample
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Ano ang matututunan mo

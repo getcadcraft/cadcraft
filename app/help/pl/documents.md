@@ -2,7 +2,7 @@
 title: Dokumenty, wypożyczanie, rewizje i wydanie
 summary: Pilnuj rysunków w folderze projektu. Wypożycz plik, aby nikt inny go nie zmieniał, zwróć go jako nową rewizję, wyślij do przeglądu i wydaj z nazwiskiem zatwierdzającego. Historia, zależności, zestawienie materiałów i tabliczki rysunkowe pokazujące rewizję.
 keywords: ustawienia projektu, zatwierdzający, administratorzy, litery rewizji, ASME, tylko do odczytu, porównaj rewizje, otwórz kopię, partcraft, bimcraft, dokumenty, DOCUMENTS, DOCS, repozytorium, zarządzanie dokumentami, pdm, wypożyczenie, zwrot, blokada, rewizja, rev, litera rewizji, wydanie, wydany, zatwierdź, zatwierdzenie, przegląd, nieaktualny, gdzie używany, bom, zestawienie materiałów, tabliczka rysunkowa, tabela rewizji, folder projektu
-from: ee938722
+from: 28c2471f
 ---
 
 ## Co powstanie

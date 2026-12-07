@@ -11,11 +11,11 @@ import { addSection } from './propdefs.js';
 import { Doc } from './doc.js';
 import { PATTERNS } from './hatch.js';
 import { gradOf, withGradient, askGradient } from './hatch-gradient.js';   // ORS.7
-import { floorsOf, floorOf, withFloor, addFloor, enableFloors, setActiveFloor, setFloorOf, copyToFloor, floorsToLayers, installFloorHook } from './floors.js';
+import { floorLabel, floorsOf, floorOf, withFloor, addFloor, enableFloors, setActiveFloor, setFloorOf, copyToFloor, floorsToLayers, installFloorHook } from './floors.js';
 import { isLinked, linkHatch, linkOf, unlinkHatch, installHatchHook } from './hatch-assoc.js';
 import { addGroup, deleteGroup, groupByPrefix, addStandardSet, groupOfLayer, groupsOf, setLayerGroup } from './layergroups.js';
 
-const findFloor = (doc, s) => { const n = String(s ?? '').trim().toLowerCase(); return floorsOf(doc)?.list.find((f) => f.name.toLowerCase() === n || f.id === n) || null; };
+const findFloor = (doc, s) => { const n = String(s ?? '').trim().toLowerCase(); return floorsOf(doc)?.list.find((f) => f.name.toLowerCase() === n || floorLabel(f, t).toLowerCase() === n || f.id === n) || null; };
 const selected = (c) => [...(c.host.selection || [])].filter((id) => c.doc.model.get(id));
 
 export function installPlanCommands(def) {
@@ -23,14 +23,14 @@ export function installPlanCommands(def) {
     { keepSelection: true, noRepeat: true, help: () => t('plan2d.floors.help') });
   def('FLOOR', [], async (c) => {
     const F = floorsOf(c.doc);
-    const typed = String(await c.string(t('plan2d.floor.ask', { cur: F ? F.list.find((f) => f.id === F.active).name : '—' }), { raw: true }) ?? '').trim();
+    const typed = String(await c.string(t('plan2d.floor.ask', { cur: F ? floorLabel(F.list.find((f) => f.id === F.active), t) : '—' }), { raw: true }) ?? '').trim();
     if (!typed) return;
     const word = typed.toLowerCase();
-    if (word === '?') { for (const f of floorsOf(c.doc)?.list || []) c.print('  ' + f.name + (f.id === F.active ? ' *' : '') + (f.on ? '' : ' (' + t('plan2d.floor.off') + ')')); return; }
+    if (word === '?') { for (const f of floorsOf(c.doc)?.list || []) c.print('  ' + floorLabel(f, t) + (f.id === F.active ? ' *' : '') + (f.on ? '' : ' (' + t('plan2d.floor.off') + ')')); return; }
     if (word === 'new' || word === 'n') {
       const name = String(await c.string(t('plan2d.floor.name'), { raw: true }) ?? '').trim();
       const f = name && addFloor(c.doc, name, 'FLOOR');
-      if (f) c.print(t('plan2d.floor.now', { name: f.name }));
+      if (f) c.print(t('plan2d.floor.now', { name: floorLabel(f, t) }));
       return;
     }
     if (word === 'move' || word === 'm' || word === 'copy' || word === 'c') {
@@ -39,13 +39,13 @@ export function installPlanCommands(def) {
       const f = findFloor(c.doc, await c.string(t('plan2d.floor.which'), { raw: true }));
       if (!f) { c.print(t('plan2d.floor.unknown')); return; }
       const n = word[0] === 'm' ? setFloorOf(c.doc, ids, f.id, 'FLOOR') : copyToFloor(c.doc, ids, f.id, 'FLOOR').length;
-      c.print(t('plan2d.floor.moved', { n, name: f.name }));
+      c.print(t('plan2d.floor.moved', { n, name: floorLabel(f, t) }));
       return;
     }
     const f = findFloor(c.doc, typed);
     if (!f) { c.print(t('plan2d.floor.unknown')); return; }
     setActiveFloor(c.doc, f.id, 'FLOOR');
-    c.print(t('plan2d.floor.now', { name: f.name }));
+    c.print(t('plan2d.floor.now', { name: floorLabel(f, t) }));
   }, { keepSelection: true, help: () => t('plan2d.floor.help') });
   def('FLOORLAYERS', [], async (c) => {
     if (!floorsOf(c.doc)) { c.print(t('plan2d.floor.nofloors')); return; }
@@ -106,7 +106,7 @@ function floorSection() {
     defs: (ents, ctx) => {
       const doc = ctx.doc, F = floorsOf(doc);
       if (!F) return [];
-      const opts = () => F.list.map((f) => [f.id, f.name]);
+      const opts = () => F.list.map((f) => [f.id, floorLabel(f, t)]);
       if (ents.every((e) => e.type === 'viewport')) return [{ key: 'vp', kind: 'choice', label: t('plan2d.prop.floor.vp'), choices: () => [['', t('plan2d.prop.floor.all')], ...opts()], get: (e) => e.flr || '', set: (e, v) => { const n = { ...e }; if (v) n.flr = v; else delete n.flr; return n; } }];
       if (!doc.inModel || ents.some((e) => e.type === 'viewport')) return [];
       return [{ key: 'f', kind: 'choice', label: t('plan2d.prop.floor'), choices: opts, get: (e) => floorOf(doc, e), set: (e, v) => withFloor(e, v) }];

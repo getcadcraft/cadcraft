@@ -2,7 +2,7 @@
 title: Dessins numérisés et tracé
 summary: Importer une feuille numérisée, la mettre à l'échelle et la redresser, la nettoyer, effacer des parties, s'accrocher à ses lignes et la tracer en lignes et arcs.
 keywords: numérisation, dessin numérisé, matriciel, raster, tiff, jpeg, png, échelle, aligner, redressement, suppression des taches, seuil, noir et blanc, recadrage, effacer, tracé, vectoriser, accrochage, arcs, hachures, dessins sur papier, anciens dessins, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## D'une feuille papier aux objets du dessin

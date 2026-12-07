@@ -30,8 +30,8 @@ ok(c.checks.length === 2 && c.checks.every((x) => x.ok === false || x.key === 'u
 const h = L.runLux({ fixtures: [fx(1, 0, 0, 'profile', { height: 2000 })], library: lib, polygon: poly, mountMm: 4000, llf: 1 });
 ok(h.res.stats.max > a.res.stats.max * 3.5, 'a fixture\'s own height wins over the mounting height');
 const k2 = L.runLux({ fixtures: [{ id: 1, x: 0, y: 0, d: { type: 'profile', k: 0.1 } }], library: lib, polygon: poly, mountMm: 4000, llf: 1 });
-ok(k2.res && k2.luminaires === 1, 'drawing units per millimetre (k) are honoured');
-ok(L.areaOf([{ x: 100, y: 200 }], 0.1)[0].join() === '1000,2000', 'area points convert to millimetres');
+ok(k2.res && k2.luminaires === 1, 'drawing units per millimeter (k) are honored');
+ok(L.areaOf([{ x: 100, y: 200 }], 0.1)[0].join() === '1000,2000', 'area points convert to millimeters');
 const ents = L.luxEntities(a.res, 1, { max: 10 });
 ok(ents.length > 0 && ents.length <= 10 && ents.every((e) => e.type === 'text' && e.layer === 'LX-LUX'), 'values are written as text on LX-LUX, capped');
 ok(typeof L.RESULT_NOTE === 'string' && /Direct illuminance only/.test(L.RESULT_NOTE), 'the direct-light-only note travels with the numbers');

@@ -2,7 +2,7 @@
 title: I-trace ang as-built na linya sa ibabaw ng point cloud
 summary: Ikabit ang laser scan (LAS, LAZ, E57, PLY, PCD, PTX, PTS o XYZ) sa ilalim ng drawing, gupitin dito ang plan slice, at gumuhit ng mga pader, pinto at haligi gamit ang object snap sa mga punto nito.
 keywords: point cloud, pointcloudattach, pcattach, pointcloud, pc, laser scan, scan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-built, as built, survey, slice, hiwa ng plano, node, snap, trace, kasalukuyang kondisyon
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Ano ang gagawin mo

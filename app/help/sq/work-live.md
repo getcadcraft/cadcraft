@@ -2,7 +2,7 @@
 title: Punoni bashkë mbi një vizatim me Live TeamWork
 summary: Çfarë ndryshon në CadCraft kur jeni në një sesion Live TeamWork nga CadCraft Studio: kursorët dhe përzgjedhjet e të tjerëve, objektet që dikush i redakton, kyçjet e pritësit, anulimi juaj, dhe bashkimi nga një shfletues në të njëjtin rrjet.
 keywords: live, live teamwork, studio live, së bashku, bashkëpunim, bashkëredaktim, sesion, ndaj live, bashkohu, kursor, mbajtur, redaktim, kyçje, livelock, liveunlock, livehold, mbaj shtresën, mbaj zonën, katenac, zhbëj, pritës, asistent, i njëjti skedar, shumë njerëz, ngadalë, kufi, kush ndryshoi, ndryshimet e fundit, regjistri i redaktimeve
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Çfarë do të mësoni

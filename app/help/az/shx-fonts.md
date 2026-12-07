@@ -2,7 +2,7 @@
 title: SHX şriftləri ilə öz mətnlərinizi çəkin
 summary: CadCraft-a SHX şriftləri qovluğunu verin (və ya faylları seçin) və onları adlandıran mətn üslubları ekranda, çap və PDF-də həmin şriftlərlə çəkilir, üslubun hündürlüyü, en nisbəti və əyilməsi ilə.
 keywords: shx, şriftlər, şrift, forma şrifti, böyük şrift, bigfont, unifont, köhnə, fars, farsca, ərəb, mətn üslubu, itkin şrift, əvəz edilmiş şrift, SHXFONTS, qovluq, tərs, vizual sıra, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Digər proqramlardan olan çertyojlar mətn üslublarında **SHX şriftlərini** adlandırır və DWG onları saxlamır. Şrift olmadan CadCraft həmin mətni öz şəklində çəkir; bu adi Latın mətni üçün yaxşıdır, lakin simvol kodlarını başqa hərflərin formasına xəritələyən köhnə şriftlər üçün, məsələn köhnə fars qeyd şrifti üçün yaxşı deyil.

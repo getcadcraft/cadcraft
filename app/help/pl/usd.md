@@ -2,7 +2,7 @@
 title: Eksport modelu 3D jako USD
 summary: Zapisz bryły z karty 3D jako USD dla programów do renderowania i innego oprogramowania 3D.
 keywords: usd, usda, usdc, usdz, openusd, eksport, 3d, bryły, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 Bryły z karty 3D można zapisać jako USD.

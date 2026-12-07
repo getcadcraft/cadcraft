@@ -2,7 +2,7 @@
 title: "Noklusējuma politikas: iestatiet, ar ko sākas jauns zīmējums"
 summary: Vienreiz pasakiet, ar kādām vienībām, garuma formātu, precizitāti, teksta augstumu un lapas papīru sākas jauns zīmējums, metriskajam un imperiālajam darbam, un dalieties ar politikām visā birojā kā nelielu failu.
 keywords: noklusējums, noklusējumi, noklusējuma politikas, politika, biroja standarts, biroja noklusējumi, veidne, jauns zīmējums, vienības, insunits, garuma formāts, arhitektūras, precizitāte, luprec, teksta augstums, lapas papīrs, a1, dalīties, eksportēt, importēt, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Ko jūs darīsiet

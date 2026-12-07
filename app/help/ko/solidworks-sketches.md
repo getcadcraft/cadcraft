@@ -2,7 +2,7 @@
 title: 다른 파트 모델러와 스케치 주고받기
 summary: 도면을 구속된 하나의 스케치로 다시 만드는 매크로를 작성하고, 다른 파트 모델러에서 내보낸 스케치를 엽니다.
 keywords: 스케치, 매크로, swb, vba, 내보내기, 파트 모델러, 전역 변수, 방정식, 관계, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

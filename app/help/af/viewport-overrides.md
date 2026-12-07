@@ -2,7 +2,7 @@
 title: Aansigvenster-klasoorskrywings
 summary: Verberg 'n klas op 'n blad of gee dit 'n ander kleur, lyndikte of vulling in een aansigvenster alleen; die model en die ander aansigvensters bly soos hulle is.
 keywords: aansigvenster, klasoorskrywing, aansigvensteroorskrywing, verberg klas in aansigvenster, blad, uitleg, VPLAYER, plot, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 'n Blad wys dikwels dieselfde model meer as een keer: 'n plan met die meubels en 'n plan sonder dit, of 'n beligtingsplan waar slegs die ligte in kleur is. 'n Aansigvenster-klasoorskrywing verander hoe een [klas](topic:classes) wys, **in daardie aansigvenster alleen**.

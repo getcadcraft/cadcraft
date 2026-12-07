@@ -2,7 +2,7 @@
 title: Barta barnaamijyada BIM
 summary: Dhoofi barta, iyo barta gelinta bloogyada oo leh sharaxaad, faylka CSV ama TXT oo barnaamijyada BIM iyo sahanka ku soo geli karaan.
 keywords: exportpoints, dhoofi barta, barta, csv, txt, pnezd, penzd, xyz, barta sahanka, isku-xidhka, bim, habaynta, faylka barta, waqooyi, bari, sare
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Waxa aad samayn doontid

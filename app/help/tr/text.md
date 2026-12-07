@@ -2,7 +2,7 @@
 title: Metin ve etiket ekleme
 summary: Tek satırlı metinle oda etiketleri yerleştirin, yerinde yazılan paragraf metniyle genişliğine göre kırılan notlar yazın ve metni sonradan düzenleyin.
 keywords: metin, dtext, mtext, mleader, multileader, leader, revcloud, revizyon bulutu, bulut, bul, değiştir, bul ve değiştir, paragraf, kırma, satır aralığı, etiket, not, açıklama, yükseklik, hizala, textmask, arka plan maskesi, maske, wipeout, döndürme, metni düzenle, ddedit, textedit, yazı tipi
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Ne yapacaksınız

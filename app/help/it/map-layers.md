@@ -2,7 +2,7 @@
 title: Mostrare i layer cartografici sotto il disegno
 summary: Mostrare mappe stradali, immagini aeree o un'immagine con un file world sotto lo spazio modello, collocate dal sistema di coordinate del disegno.
 keywords: mappa, layer cartografici, maplayers, ml, geomap, mappa di base, aerea, satellite, tessere, xyz, wms, wmts, servizio di mappe, world file, sistema di coordinate, epsg, state plane, utm, georeferenziazione, planimetria, geolocalizzazione, posizione geografica, geodati, salvato, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Cosa si realizza

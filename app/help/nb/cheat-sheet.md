@@ -2,7 +2,7 @@
 title: Jukselapp: de 40 daglige kommandoene
 summary: Én side med de 40 kommandoene du bruker mest, kortnavnene deres og tastene som sparer tid. Last den ned som PDF for å skrive den ut.
 keywords: jukselapp, hurtigreferanse, kommandoer, aliaser, kortnavn, nybegynner, slett, trim, skriv ut, pdf, snarveier
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Skriv kortnavnet (aliaset) og trykk Enter, eller klikk verktøyet. Esc avbryter. Enter på en tom linje gjentar forrige kommando.

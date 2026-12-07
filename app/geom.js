@@ -782,6 +782,7 @@ export function distToEntity(e, q, blocks) {
  * block's own coordinates and only the parts whose box is nearer than the best distance so far are measured, nearest box first.
  * Picking under the pointer ran prims() on every move: a stage of scaffolding tubes (4.3 million points in one reference) took
  * 1.8 s a move. A reference scaled unevenly, or a block with parametric parts, is measured the old way.
+ * (Contributed by Jordanalexz, PR getcadcraft/cadcraft#14.)
  */
 function distInsert(e, q, blocks, best, depth) {
   const blk = blocks?.get(e.block);
@@ -2321,14 +2322,11 @@ function loopInside(l, x, y) {
   return c;
 }
 /**
- * Loops turned so that the viewer's non-zero fill gives what the plot means (even-odd, as the PDF's f* and the screen draw it):
- * a loop inside an even number of others counter-clockwise, inside an odd number clockwise.
- */
-/**
  * A fill's loops (flat x,y arrays) turned so that the non-zero rule fills what the even-odd rule fills for this one object:
  * outer loops counter-clockwise, a loop inside one other clockwise, and so on by depth. Fills of several objects can then share
  * one path filled non-zero: where two objects overlap the area stays filled (even-odd cancelled it: SOLIDs that overlap to make
  * one arrow showed holes and seams), while each hatch keeps its own holes.
+ * (Contributed by Jordanalexz, PR getcadcraft/cadcraft#14.)
  */
 export function nonzeroLoops(loops) {
   const ls = loops.filter((l) => l.length >= 6);
@@ -2352,7 +2350,7 @@ function reverseLoop(l) { const r = new Array(l.length); for (let i = 0, n = l.l
  */
 export function solidOutline(p) {
   const [a, b, c, d] = p;
-  if (!d || (c && d[0] === c[0] && d[1] === c[1])) return [a, b, c || d].filter(Boolean);
+  if (!c || !d || (d[0] === c[0] && d[1] === c[1])) return [a, b, c || d].filter(Boolean);
   const std = [a, b, d, c];
   const crosses = (q) => segX(q[0], q[1], q[2], q[3]) || segX(q[1], q[2], q[3], q[0]);
   return crosses(std) && !crosses([a, b, c, d]) ? [a, b, c, d] : std;

@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Кабелі",
   "fiber.inv.csv.homes": "Дамы",
   "fiber.inv.done.example": "Прыклад сеткі загружаны.",
+  "fiber.inv.example.name": "Горад-прыклад",
+  "fiber.inv.example.co": "Цэнтральны офіс",
+  "fiber.inv.example.hub": "Паўночны вузел",
+  "fiber.inv.example.cabinet": "Шафа {n}",
+  "fiber.inv.example.closure": "Муфта {n}",
+  "fiber.inv.example.backbone": "Магістраль",
+  "fiber.inv.example.feeder": "Фідэр {n}",
+  "fiber.inv.example.distribution": "Размеркаванне {n}",
+  "fiber.inv.example.house": "Дом {n}",
   "fiber.inv.done.geojson.save": "Сетка захавана як GeoJSON.",
   "fiber.inv.done.geojson.open": "Прачытана вузлоў: {nodes}, кабеляў: {cables} з GeoJSON.",
   "fiber.inv.done.background": "Паказваецца гэты GeoJSON за сеткай.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON клас N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON клас N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON клас E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON клас E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON клас E2",
+  "fiber.say.panel.example_network": "Сетка-прыклад",
+  "fiber.say.panel.drop_7_fiber_1": "Адгалінаванне 7, валакно 1",
+  "fiber.say.panel.pon_branch": "Галінка PON"
 }

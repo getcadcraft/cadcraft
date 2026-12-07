@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Mga cable",
   "fiber.inv.csv.homes": "Mga home",
   "fiber.inv.done.example": "Na-load ang halimbawang network.",
+  "fiber.inv.example.name": "Halimbawang bayan",
+  "fiber.inv.example.co": "Central office",
+  "fiber.inv.example.hub": "North hub",
+  "fiber.inv.example.cabinet": "Cabinet {n}",
+  "fiber.inv.example.closure": "Closure {n}",
+  "fiber.inv.example.backbone": "Backbone",
+  "fiber.inv.example.feeder": "Feeder {n}",
+  "fiber.inv.example.distribution": "Distribution {n}",
+  "fiber.inv.example.house": "Bahay {n}",
   "fiber.inv.done.geojson.save": "Na-save ang network bilang GeoJSON.",
   "fiber.inv.done.geojson.open": "Nabasa ang {nodes} na node at {cables} na cable mula sa GeoJSON.",
   "fiber.inv.done.background": "Ipinapakita ang GeoJSON na iyon sa likod ng network.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON class N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON class N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON class E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON class E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON class E2",
+  "fiber.say.panel.example_network": "Halimbawang network",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, fiber 1",
+  "fiber.say.panel.pon_branch": "PON branch"
 }

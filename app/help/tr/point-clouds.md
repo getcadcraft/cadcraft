@@ -2,7 +2,7 @@
 title: Nokta bulutu üzerinde as-built çizgileri izleme
 summary: Bir lazer taraması (LAS, LAZ, E57, PLY, PCD, PTX, PTS veya XYZ) çizimin altına ekleyin, içinden bir plan kesiti alın ve noktalarında nesne yakalama ile duvarları, kapıları ve kolonları çizin.
 keywords: nokta bulutu, pointcloudattach, pcattach, pointcloud, pc, lazer taraması, tarama, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-built, as built, ölçme, kesit, plan kesiti, düğüm, yakalama, izleme, mevcut koşullar
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Ne yapacaksınız

@@ -2,7 +2,7 @@
 title: Badhanno aad leedahay (Qalabkayga)
 summary: Ku dar badhamada toolbar-ka oo socda macros-kaaga, siiso furayaasha gaagaaban, la wadaag fayl ahaan, oo ka soo qaad badhamada faylka habaynta CUIx.
 keywords: qalabkayga, badhamo gaar ah, toolbar, macro, macros, cui, cuix, habee, habayn, menu, furayaasha gaagaaban, furayaasha kiiboodhka, diesel, ^c^c, soo geli badhamada, dhoofi badhamada
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Waxa aad baran doontid

@@ -2,7 +2,7 @@
 title: "Varsayılan politikalar: yeni bir çizimin neyle başlayacağını belirleyin"
 summary: Yeni bir çizimin hangi birimler, uzunluk biçimi, hassasiyet, metin yüksekliği ve sayfa kâğıdıyla başlayacağını bir kez belirleyin; metrik ve emperyal işler için ayrı ayrı belirleyin ve politikaları küçük bir dosya olarak ofis genelinde paylaşın.
 keywords: varsayılan, varsayılanlar, varsayılan politikalar, politika, ofis standardı, ofis varsayılanları, şablon, yeni çizim, birimler, insunits, uzunluk biçimi, mimari, hassasiyet, luprec, metin yüksekliği, sayfa kâğıdı, a1, paylaş, dışa aktar, içe aktar, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Ne yapacaksınız

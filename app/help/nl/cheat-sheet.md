@@ -2,7 +2,7 @@
 title: Spiekbriefje: de 40 dagelijkse opdrachten
 summary: Eén pagina met de 40 opdrachten die u het meest gebruikt, hun korte namen en de toetsen die tijd besparen. Download het als pdf om af te drukken.
 keywords: spiekbriefje, snelle referentie, opdrachten, aliassen, korte namen, beginner, wissen, bijsnijden, afdrukken, pdf, sneltoetsen
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Typ de korte naam (de alias) en druk op Enter, of klik op het gereedschap. Esc annuleert. Enter op een lege regel herhaalt de laatste opdracht.

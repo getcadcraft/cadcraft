@@ -2,7 +2,7 @@
 title: Rita text med egna SHX-typsnitt
 summary: Ge CadCraft en mapp med SHX-typsnitt (eller välj filerna) och textstilarna som anger dem ritas i dem, på skärmen och i en plot eller PDF, med stilens höjd, breddfaktor och lutning.
 keywords: shx, typsnitt, formtypsnitt, big font, bigfont, unifont, äldre, persiska, farsi, arabiska, textstil, saknat typsnitt, ersatt typsnitt, SHXFONTS, mapp, omvänd, visuell ordning, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Ritningar från andra program anger ofta **SHX-typsnitt** i sina textstilar, och en DWG innehåller dem inte. Utan typsnittet ritar CadCraft texten i sitt eget typsnitt, vilket är bra för vanlig latinsk text men inte för gamla typsnitt som mappar vanliga teckenkoder till andra bokstavsformer, till exempel äldre persiska anteckningar.

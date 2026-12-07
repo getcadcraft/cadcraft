@@ -2,7 +2,7 @@
 title: Eigene Schaltflächen (Meine Werkzeuge)
 summary: Symbolleisten-Schaltflächen hinzufügen, die eigene Makros ausführen, ihnen Tastenkürzel geben, sie als Datei teilen und Schaltflächen aus einer CUIx-Anpassungsdatei übernehmen.
 keywords: meine werkzeuge, eigene schaltflächen, symbolleiste, makro, makros, cui, cuix, anpassen, menü, tastenkürzel, tastaturkürzel, diesel, ^c^c, schaltflächen importieren, schaltflächen exportieren
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Was Sie lernen

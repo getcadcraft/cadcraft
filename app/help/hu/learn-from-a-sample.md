@@ -2,7 +2,7 @@
 title: Tanulás egy mintarajzból
 summary: Nyissa meg a CadCraft mintaházát vagy a minta kivitelezés utáni felmérést, és járja végig a rajzlapjait, a rajzfejet, a méreteket és a rétegeket.
 keywords: minta, minták, példarajz, tanulás, oktatóanyag, végigvezetés, rajzfej, rajzlapok, kivitelezés utáni felmérés, építészeti készlet, minta megnyitása
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Amit megtanul

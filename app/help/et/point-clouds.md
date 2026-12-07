@@ -2,7 +2,7 @@
 title: Joonista tegelik teostus punktipilve kohale
 summary: Lisa laserskaneering (LAS, LAZ, E57, PLY, PCD, PTX, PTS või XYZ) joonise alla, lõika sellest välja plaanilõige ja joonista seinad, uksed ja postid selle punktide objektihaarangu abil.
 keywords: punktipilv, pointcloudattach, pcattach, pointcloud, pc, laserskaneering, skaneering, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, tegelik teostus, mõõdistus, lõige, plaanilõige, sõlm, haarang, jälgi, olemasolev olukord
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Mida sa valmistad

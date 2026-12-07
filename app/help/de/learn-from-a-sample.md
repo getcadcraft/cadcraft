@@ -2,7 +2,7 @@
 title: An einer Beispielzeichnung lernen
 summary: Das Beispielhaus oder die Beispiel-Bestandsaufnahme von CadCraft öffnen und durch Blätter, Schriftfeld, Bemaßungen und Layer gehen.
 keywords: Beispiel, Beispiele, Beispielzeichnung, lernen, Tutorial, Schritt-für-Schritt-Anleitung, Schriftfeld, Blätter, Bestandsaufnahme, Architektursatz, Beispiel öffnen
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Was Sie lernen

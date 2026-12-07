@@ -2,7 +2,7 @@
 title: Çizimi kısıtlama
 summary: Çizgileri yatay tutun, uçları birleşik tutun ve ölçüleri geometrik ve boyutsal kısıtlamalarla sabit tutun; bir ölçüyü değiştirdiğinizde çizimin buna uymasını sağlayın.
 keywords: kısıtlama, kısıtlamalar, parametrik, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, serbestlik dereceleri, tam kısıtlı
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Ne yapacaksınız

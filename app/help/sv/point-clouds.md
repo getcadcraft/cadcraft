@@ -2,7 +2,7 @@
 title: Spåra as-built-linjer över ett punktmoln
 summary: Bifoga en laserskanning (LAS, LAZ, E57, PLY, PCD, PTX, PTS eller XYZ) under ritningen, skär ett plansnitt genom den och rita väggar, dörrar och pelare med objektfångst mot dess punkter.
 keywords: punktmoln, pointcloudattach, pcattach, pointcloud, pc, laserskanning, skanning, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-built, as built, mätning, skiva, plansnitt, nod, fångst, spåra, befintliga förhållanden
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Det du skapar

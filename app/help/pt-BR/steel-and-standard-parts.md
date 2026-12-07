@@ -2,7 +2,7 @@
 title: Posicionar perfis de aço e peças padronizadas
 summary: Desenhe perfis de aço, elevações e barras 3D a partir das tabelas de seções publicadas, posicione parafusos, porcas, arruelas, pinos, rolamentos, chavetas e engrenagens a partir de suas normas e liste-os em uma lista de peças.
 keywords: aço, seção, perfil, forma, perfil W, mesa larga, perfil I, canal, cantoneira, HSS, tubo, cano, ipe, hea, heb, upn, viga, pilar, barra, elevação, aisc, en 10365, parafuso, porca, arruela, pino, rolamento, chaveta, rasgo de chaveta, engrenagem, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, peças padronizadas, lista de peças, lista de materiais, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 A guia {{ui:Padrão}} da biblioteca tem dois tipos de itens, criados aqui mesmo a partir de tabelas publicadas (nada é baixado):

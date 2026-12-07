@@ -21,7 +21,7 @@
  *
  * Roles: coil (a relay/contactor/timer coil: the device's "main" part, carries the contact mirror) · contact (a
  * contact driven by a coil of the same tag) · device (anything else with a tag) · terminal · plc · earth · and the
- * helpers wireno (a wire number), dot (a junction dot), frame (a sheet frame, project.js), install (installation
+ * helpers wireno (a wire number), functext (MW.60: a function text over a group of paths), link (a continuation arrow, MW.58), dot (a junction dot), frame (a sheet frame, project.js), install (installation
  * plan symbols, install.js).
  */
 
@@ -281,9 +281,44 @@ export function symbolBlock(key, std = 'iec') {
     const n = attdefs.find((d) => d.tag === 'P1'); Object.assign(n, { x: 1.4, y: 0.9, h: 1.6 });
     const b = attdefs.find((d) => d.tag === 'P2'); Object.assign(b, { invisible: true });
   }
+  attdefs.push(...fieldDefs(s.poles || s.role === 'terminal' || s.role === 'plc' ? 0 : 1, left, s.role));
   attdefs.push(ad(META_TAG, 0, 0, 1, { invisible: true, constant: true,
     def: writeMeta({ sym: s.key, std, role: s.role, kind: s.kind, poles: s.poles, pins: s.pins.map(([tag, x, y]) => ({ tag, x, y })) }) }));
   return { name: blockName(key, std), base: { x: 0, y: 0 }, entities, attdefs };
+}
+
+/**
+ * The three fields every device symbol can carry (MW.48): EXT (a contact or coil whose counterpart is outside this drawing)
+ * and REP (a second drawing of a device drawn in full elsewhere) are invisible ticks ('1'); POLES (a whole number 1 to 9)
+ * is shown above the tag, with PMARK (the slanted strokes, written by ELUPDATE) to its left. A multi-pole symbol has no
+ * POLES / PMARK (it draws its poles). `left` = the x the TAG text ends at.
+ */
+export function fieldDefs(withPoles = 1, left = -3, role = '') {
+  // MW.60: lines 2 to 4 of the function text (an attribute holds one line), below DESC; a terminal also gets BRIDGE (invisible tick:
+  // bridged to the next terminal of its strip) and BMARK (the small mark ELUPDATE writes while it is ticked)
+  const out = [2, 3, 4].map((n) => ad('DESC' + n, left, -2.6 - (n - 1) * 1.9, PIN_TEXT_H, { ha: 'right', prompt: t('prompt.function-text-line', { n }) }));
+  if (role === 'terminal') out.push(ad('BRIDGE', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.bridge') }), ad('BMARK', 2.6, -2.4, 1.6, { prompt: t('prompt.bridge-mark') }));
+  out.push(ad('EXT', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.external') }), ad('REP', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.second-drawing') }));
+  if (withPoles) {
+    const y = 0.6 + TAG_TEXT_H + 1.2;
+    out.push(ad('POLES', left, y, PIN_TEXT_H, { ha: 'right', prompt: t('prompt.poles') }), ad('PMARK', left - 4, y, TAG_TEXT_H, { ha: 'right', prompt: t('prompt.pole-mark') }));
+  }
+  return out;
+}
+
+/**
+ * Give a block definition made before MW.48 the fields above (inside a change). The strokes and number go where the TAG
+ * text of that block ends. → true when the block was changed.
+ */
+export function addFieldDefs(doc, name) {
+  const blk = doc.blocks.get(name), meta = readMeta(blk);
+  if (!blk || !meta || meta.role === 'frame' || !blk.attdefs) return false;
+  const have = new Set(blk.attdefs.map((a) => a.tag));
+  const tagDef = blk.attdefs.find((a) => a.tag === 'TAG');
+  const want = fieldDefs(meta.poles || !tagDef || meta.role === 'terminal' || meta.role === 'plc' ? 0 : 1, tagDef ? tagDef.x : -3, meta.role).filter((a) => !have.has(a.tag));
+  if (!want.length || !tagDef) return false;
+  doc.defineBlock({ ...blk, attdefs: [...blk.attdefs.filter((a) => !(a.tag === META_TAG && a.constant)), ...want, ...blk.attdefs.filter((a) => a.tag === META_TAG && a.constant)] });
+  return true;
 }
 
 /** The attribute values a newly placed symbol starts with (pin labels from the symbol). */
@@ -294,6 +329,7 @@ export function symbolAttrs(key, values = {}) {
   if (s?.role === 'contact') out.XREF = '';
   if (s?.role === 'coil') for (let i = 1; i <= 8; i++) out['XREF' + i] = '';
   if (s?.role === 'plc') out.ADDR = '';
+  if (s?.role === 'terminal') out.BRIDGE = '';
   return { ...out, ...values };
 }
 
@@ -304,9 +340,27 @@ export function helperBlock(kind) {
       attdefs: [ad('WIRENO', 0, 0.6, PIN_TEXT_H, { ha: 'center', prompt: t('prompt.wire-number') }), ad('LOCK', 0, 0, 1, { invisible: true, prompt: t('prompt.keep-this-number') }),
         ad(META_TAG, 0, 0, 1, { invisible: true, constant: true, def: writeMeta({ sym: 'wireno', role: 'wireno' }) })] };
   }
+  if (kind === 'functext') {
+    // MW.60: a function text placed once over a group of current paths. TEXT…TEXT4 are its lines (an attribute holds one line),
+    // W the width (drawing units) it covers from its left end; ELFUNCTEXT also draws the line it spans. The same in both standards.
+    return { name: 'EL_FUNCTEXT', base: { x: 0, y: 0 }, entities: [L(0, -1, 0, 1)].map((e) => ({ layer: '0', color: null, ...e })),
+      attdefs: [ad('TEXT', 1.5, -3.5, TAG_TEXT_H, { prompt: t('prompt.function-text-line', { n: 1 }) }), ad('TEXT2', 1.5, -6.7, TAG_TEXT_H, { prompt: t('prompt.function-text-line', { n: 2 }) }),
+        ad('TEXT3', 1.5, -9.9, TAG_TEXT_H, { prompt: t('prompt.function-text-line', { n: 3 }) }), ad('TEXT4', 1.5, -13.1, TAG_TEXT_H, { prompt: t('prompt.function-text-line', { n: 4 }) }),
+        ad('W', 0, 0, 1, { invisible: true, prompt: t('prompt.functext-width') }),
+        ad(META_TAG, 0, 0, 1, { invisible: true, constant: true, def: writeMeta({ sym: 'functext', role: 'functext' }) })] };
+  }
   if (kind === 'dot') {
     return { name: 'EL_DOT', base: { x: 0, y: 0 }, entities: [{ layer: '0', color: null, ...DISC(0, 0, 0.6) }],
       attdefs: [ad(META_TAG, 0, 0, 1, { invisible: true, constant: true, def: writeMeta({ sym: 'dot', role: 'dot' }) })] };
+  }
+  if (kind === 'link') {
+    // MW.58: a continuation arrow. One pin at the wire end (0,0); the open arrow runs along +x, away from the wire. NAME is the
+    // potential's name, TO says where the other arrows of that name are (written by ELUPDATE); FUNC / LOC set the plant and
+    // location the name belongs to (empty: the sheet's). The same in both standards.
+    return { name: 'EL_LINK', base: { x: 0, y: 0 }, entities: [L(0, 0, 6, 0), L(6, 0, 4.4, 1.2), L(6, 0, 4.4, -1.2)].map((e) => ({ layer: '0', color: null, ...e })),
+      attdefs: [ad('NAME', 3, 1.8, TAG_TEXT_H, { ha: 'center', prompt: t('prompt.link-name') }), ad('TO', 3, -3.2, PIN_TEXT_H, { ha: 'center', prompt: t('prompt.link-to') }),
+        ad('FUNC', 3, -5, PIN_TEXT_H, { invisible: true }), ad('LOC', 3, -5, PIN_TEXT_H, { invisible: true }),
+        ad(META_TAG, 0, 0, 1, { invisible: true, constant: true, def: writeMeta({ sym: 'link', role: 'link', pins: [{ tag: 'P1', x: 0, y: 0 }] }) })] };
   }
   if (kind === 'cable') {
     // a cable's tag, placed (unscaled) at the end of the line on layer EL-CABLE drawn across the wires it carries — that line

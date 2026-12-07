@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Кабелиуд",
   "fiber.inv.csv.homes": "Айл өрхүүд",
   "fiber.inv.done.example": "Жишээ сүлжээ ачаалагдлаа.",
+  "fiber.inv.example.name": "Жишээ хот",
+  "fiber.inv.example.co": "Төв станц",
+  "fiber.inv.example.hub": "Хойд төв цэг",
+  "fiber.inv.example.cabinet": "Шкаф {n}",
+  "fiber.inv.example.closure": "Муфт {n}",
+  "fiber.inv.example.backbone": "Үндсэн сүлжээ",
+  "fiber.inv.example.feeder": "Фидер {n}",
+  "fiber.inv.example.distribution": "Тархалт {n}",
+  "fiber.inv.example.house": "Байшин {n}",
   "fiber.inv.done.geojson.save": "Сүлжээг GeoJSON-оор хадгаллаа.",
   "fiber.inv.done.geojson.open": "GeoJSON-оос {nodes} зангилаа, {cables} кабель уншлаа.",
   "fiber.inv.done.background": "Сүлжээний ард тэр GeoJSON-г харуулж байна.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON анги N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON анги N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON анги E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON анги E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON анги E2",
+  "fiber.say.panel.example_network": "Жишээ сүлжээ",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, утас 1",
+  "fiber.say.panel.pon_branch": "PON салбар"
 }

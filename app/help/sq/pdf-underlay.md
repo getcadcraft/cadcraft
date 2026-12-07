@@ -2,7 +2,7 @@
 title: Nënshtresat PDF dhe importimi i PDF
 summary: Vendos një faqe PDF nën vizatimin tënd për ta gjurmuar dhe printuar, ose kthe vijat dhe tekstin e faqes në objekte vizatimi.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, nënshtresë, gjurmo, importo pdf, skanim, planimetri, zbeh, kufizo, shtresat, kapje, hap pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Dy mënyra për të sjellë një faqe PDF

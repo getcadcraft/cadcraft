@@ -66,7 +66,7 @@ Allowing an add-on works only for the version you ticked: when the add-on is upd
 
 ## You stay in charge
 
-- **Every action is one undo step**, labelled with the assistant's name for it, for example "Assistant: LINE". Press {{key:Mod+Z}} to take back the assistant's last action as a whole.
+- **Every action is one undo step**, labeled with the assistant's name for it, for example "Assistant: LINE". Press {{key:Mod+Z}} to take back the assistant's last action as a whole.
 - **You see what it does.** Its commands appear in the command history with **[Assistant]** in front, and the drawing redraws as it works.
 - **It waits for you.** While you are in the middle of a command, the assistant can read but not change the drawing; it is told to try again when you are done.
 - **You know when one is connected.** A button in the app bar names the assistant while it is connected. Click it to see what it may do, or to **Disconnect** it.
@@ -79,7 +79,7 @@ Allowing an add-on works only for the version you ticked: when the add-on is upd
 | `app_info`, `drawing_describe`, `view_describe` | Read | The drawing's name, units, layers, blocks, sheets; what is on screen |
 | `files_list`, `drawing_open` | Read | Studio: the files in your folders; open one in this window |
 | `objects_list`, `object_get`, `selection_get` | Read | Objects with their geometry, length and area (or only how many, by type and layer); the selection |
-| `drawing_check` | Read | Rules such as allowed layers, nothing on layer 0, colours ByLayer, text heights |
+| `drawing_check` | Read | Rules such as allowed layers, nothing on layer 0, colors ByLayer, text heights |
 | `view_screenshot` | Read | A picture of the drawing as shown |
 | `command_run` | Edit | Types at the command line: `LINE 0,0 @100,0 @0,50 ` reads as you would type it (a space ends an answer), or a list with one answer each. It can leave a command open and carry on in its next call |
 | `script_run` | Edit | A script (`.scr`) or a LISP file, as {{ui:APPLOAD}} loads it |
@@ -100,6 +100,10 @@ The CadCraft MCP server (`cadcraft-mcp`) and command line (`cadcraft`) run CadCr
 :::note
 If `npx @getcadcraft/mcp` says the package is not found, it has not been published yet. News on getcadcraft.com will say when it is.
 :::
+
+## On a server with no display
+
+Studio can run on a Linux computer with no screen: `cadcraft-studio --headless --root ~/drawings --allow read,edit,save,export`. Settings do not need to be opened and no folder needs picking: the apps come on by themselves. Your assistant opens CadCraft with `studio_apps_open`, opens a DWG or DXF from the `--root` folder (`drawing_open`), reads and checks it, runs commands (`command_run`) and saves it back into that folder. It can reach only that folder, and only what `--allow` names. The full steps, the command line and how an assistant connects are in Studio's help: **Run Studio on a server with no display** (on Studio's home window, press {{key:F1}}).
 
 ## If something doesn't work
 

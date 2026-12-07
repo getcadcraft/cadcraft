@@ -1,6 +1,6 @@
 ---
 title: Organize a drawing with classes
-summary: Classes sort objects a second way, across layers (Lighting-Fixtures-Spot): show and hide them, give them a colour, linetype, lineweight, fill and text style that objects can take "by class", and set the class new objects go in.
+summary: Classes sort objects a second way, across layers (Lighting-Fixtures-Spot): show and hide them, give them a color, linetype, lineweight, fill and text style that objects can take "by class", and set the class new objects go in.
 section: tasks
 order: 71
 keywords: class, classes, CLASSES, CLS, CLASS, by class, ByClass, active class, use at creation, None, design layer, layer scale, elevation, Vectorworks
@@ -23,24 +23,24 @@ The number at the end of each row is how many objects are in that class (in the 
 
 ## Put objects in a class
 
-Select the objects, pick a class in the panel and choose {{ui:Set class}}. Tick {{ui:By class}} first to make them take their colour, linetype, lineweight, fill and text style from the class. You can also:
+Select the objects, pick a class in the panel and choose {{ui:Set class}}. Tick {{ui:By class}} first to make them take their color, linetype, lineweight, fill and text style from the class. You can also:
 
 - type `CLASS` with objects selected and enter a class name (a new name makes the class);
 - type `CLASS` with nothing selected to set the active class; `?` lists the classes with their counts;
-- use the {{ui:Class}} section of the Properties panel: the class, and a {{ui:… by class}} switch for colour, linetype and lineweight (fill for hatches, text style for text);
+- use the {{ui:Class}} section of the Properties panel: the class, and a {{ui:… by class}} switch for color, linetype and lineweight (fill for hatches, text style for text);
 - select by class with `QSELECT`: choose the property {{ui:Class}}.
 
 {{ui:Select its objects}} selects every object of the picked class on the open sheet (or in the model).
 
 ## How an object draws: object, class, layer
 
-An object's colour, linetype, lineweight, fill and text style can be **by class**, the way they can be by layer. CadCraft looks in this order:
+An object's color, linetype, lineweight, fill and text style can be **by class**, the way they can be by layer. CadCraft looks in this order:
 
 1. The object's own value, unless that value is by class.
 2. The class's value, when the object takes it by class and the class has one.
 3. The layer's value.
 
-A class whose colour (or linetype …) is {{ui:Not set}} passes the object on to its layer. Pick a class and set its {{ui:Color}}, {{ui:Linetype}}, {{ui:Lineweight}}, {{ui:Fill (hatches)}} and {{ui:Text style}} below the buttons. Tick {{ui:Use at creation}} to make new objects drawn in that class take all of them by class.
+A class whose color (or linetype …) is {{ui:Not set}} passes the object on to its layer. Pick a class and set its {{ui:Color}}, {{ui:Linetype}}, {{ui:Lineweight}}, {{ui:Fill (hatches)}} and {{ui:Text style}} below the buttons. Tick {{ui:Use at creation}} to make new objects drawn in that class take all of them by class.
 
 Each change in the panel is one undo step.
 
@@ -56,7 +56,7 @@ Under {{ui:Design layers}} each layer can carry a scale (`1:50`) and an elevatio
 
 ## In DWG and DXF files
 
-Classes are kept in every DWG version CadCraft saves and in DXF (R12 and 2000). Each object's class is its own extended data (application `CADCRAFT_CLASS`), so AutoCAD and other programs keep it with the object. The class list, colours and visibility are kept in one unused block named `CADCRAFT_CLASSES`; if another program purges that block, CadCraft still finds every object's class and the classes come back with default settings.
+Classes are kept in every DWG version CadCraft saves and in DXF (R12 and 2000). Each object's class is its own extended data (application `CADCRAFT_CLASS`), so AutoCAD and other programs keep it with the object. The class list, colors and visibility are kept in one unused block named `CADCRAFT_CLASSES`; if another program purges that block, CadCraft still finds every object's class and the classes come back with default settings.
 
 Other programs do not know about classes: they draw each object with its own or its layer's values.
 

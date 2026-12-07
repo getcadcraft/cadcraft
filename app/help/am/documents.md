@@ -2,7 +2,7 @@
 title: ሰነዶች: መውጣት, ክለሳዎች እና ይፋ ማድረግ
 summary: የፕሮጀክት አቃፊ ስዕሎችን ይቆጣጠሩ: ፋይል ሌላ ሰው እንዳይቀይረው ያውጡት, እንደ አዲስ ክለሳ መልሰው ያስገቡ, ለግምገማ ይላኩ እና በአጽዳቂ ስም ይፋ ያድርጉት; ታሪክ፣ ምን ምን እንደሚጠቀም፣ የቁሳቁስ ዝርዝር፣ እና ክለሳውን የሚያሳዩ የርዕስ ብሎኮች።
 keywords: የፕሮጀክት ቅንብሮች, አጽዳቂዎች, አስተዳዳሪዎች, የክለሳ ፊደላት, ASME, ለማንበብ ብቻ, ክለሳዎችን አነጻጽር, ቅጂ ክፈት, partcraft, bimcraft, documents, DOCUMENTS, DOCS, vault, ቮልት, ሰነድ አስተዳደር, pdm, check out, check in, checkout, checkin, lock, revision, rev, revision letter, release, released, approve, approval, review, obsolete, where used, bom, bill of materials, title block, revision block, project folder
-from: ee938722
+from: 28c2471f
 ---
 
 ## የሚያዘጋጁት

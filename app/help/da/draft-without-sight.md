@@ -2,7 +2,7 @@
 title: Tegn uden syn
 summary: Slå Adgang til, og CadCraft siger hver kommando og hvert resultat op via din skærmlæser, beskriver tegningen og det, der er nær markøren, lader dig flytte markøren med tastaturet, afspiller en lyd for hvert objektfang og greb og tager kommandoer med stemmen, hvor din browser kan det på din computer.
 keywords: tilgængelighed, skærmlæser, blind, svagtseende, NVDA, VoiceOver, JAWS, Orca, tastaturmarkør, stemmekommandoer, tale, lyde, objektfangslyde, beskriv tegning, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Adgang** lader dig tegne uden at se skærmen. Den er slået fra, indtil du slår den til, så ingen får den ved et uheld.

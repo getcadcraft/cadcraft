@@ -2,7 +2,7 @@
 title: Kartlager under ritningen
 summary: Visa gatukartor, flygbilder eller en bild med en världsfil under modellrummet, placerade efter ritningens koordinatsystem.
 keywords: karta, kartlager, maplayers, ml, geomap, bakgrundskarta, flygbild, satellit, rutor, xyz, wms, wmts, kartitjänst, världsfil, koordinatsystem, epsg, state plane, utm, georeferens, situationsplan, geolokalisering, geografisk plats, geodata, sparad, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Vad du ska skapa

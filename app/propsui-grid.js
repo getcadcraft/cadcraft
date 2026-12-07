@@ -4,7 +4,7 @@
  * mountPropsGrid(ctx) is called once by createPropsPanel(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables createPropsPanel() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
-import { VARIES, sectionLabel, pointLabel, valueOf } from './propdefs.js';
+import { VARIES, sectionLabel, pointLabel, valueOf, firstSections } from './propdefs.js';
 import { t } from './i18n.js';
 import { ltLabel, linetypeNames, lwLabel, LINEWEIGHTS } from './linetypes.js';
 import { el } from './ui-util.js';
@@ -125,8 +125,10 @@ export function mountPropsGrid(mc) {
   /** The panel's body for one group: the grid where the shell has it, else the sections as before. */
   function bodyOf(defs, ents, opts, extras) {
     if (!gridOn()) return sectionsOf(defs, ents, opts, extras);
-    const g = gridOf(defs, ents, opts);
-    return [...g.nodes, ...sectionsOf(g.left, ents, opts, extras)];
+    // FX.812: a section an add-on asked to show first (the part's own parameters) goes above the grid
+    const top = new Set(firstSections()), firstDefs = defs.filter((d) => top.has(d.sec));
+    const g = gridOf(firstDefs.length ? defs.filter((d) => !top.has(d.sec)) : defs, ents, opts);
+    return [...(firstDefs.length ? sectionsOf(firstDefs, ents, opts, {}) : []), ...g.nodes, ...sectionsOf(g.left, ents, opts, extras)];
   }
 
   return { gridOn, selSpec, K, selRow, numRow, bodyOf };

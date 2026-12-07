@@ -2,7 +2,7 @@
 title: PDF altlıqları və PDF idxalı
 summary: Çertyojunuzun altına PDF səhifəsi qoyun ki, onu izləyib çap edəsiniz, və ya səhifənin xətlərini və mətnini çertyoj obyektlərinə çevirin.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, altlıq, izləmə, pdf idxal et, skan, mərtəbə planı, solğunlaşdırma, kəsmə, qat, tutma, pdf aç
-from: aa301d0f
+from: d7648609
 ---
 
 ## PDF səhifəsini gətirməyin iki yolu

@@ -2,7 +2,7 @@
 title: Paraméterek és egyenletek használata
 summary: Nevezzen el méreteket, vezérelje őket olyan kifejezésekkel, mint a width / 2, és írjon be számot egy vezérelt méretre, hogy megváltoztassa, ami vezérli.
 keywords: paraméterek, par, paraméterkezelő, egyenletek, kifejezések, változók, kétirányú, tervezési szándék, felhasználói paraméter, fx
-from: 650b9844
+from: 0dd40416
 ---
 
 ## Egy táblázat minden mérethez

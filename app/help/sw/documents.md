@@ -2,7 +2,7 @@
 title: Nyaraka: kuchukua kwa kuhariri, matoleo na kutolewa
 summary: Dhibiti michoro ya folda ya mradi: chukua faili kwa kuhariri ili hakuna mtu mwingine abadilishe, rejesha kama toleo jipya, peleka kwa ukaguzi na uitoe kwa jina la mwidhinishaji; historia, kinachotumia nini, orodha ya vifaa, na vichwa vya michoro vinavyoonyesha toleo.
 keywords: mipangilio ya mradi, waidhinishaji, wasimamizi, herufi za matoleo, ASME, kusoma tu, linganisha matoleo, fungua nakala, partcraft, bimcraft, nyaraka, DOCUMENTS, DOCS, hazina, usimamizi wa nyaraka, pdm, chukua kwa kuhariri, rejesha, kuchukua, kurejesha, kufunga, toleo, rev, herufi ya toleo, kutolewa, imetolewa, idhinisha, ukaguzi, imepitwa na wakati, inapotumika, orodha ya vifaa, bom, kichwa cha mchoro, kizuizi cha marekebisho, folda ya mradi
-from: ee938722
+from: 28c2471f
 ---
 
 ## Utakachotengeneza

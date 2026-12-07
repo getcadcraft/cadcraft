@@ -2,7 +2,7 @@
 title: Učenje na primeru crteža
 summary: Otvorite primer kuće ili primer izvedenog stanja i prođite kroz listove, tablicu natpisa, kote i slojeve.
 keywords: primer, primeri, primer crteža, učenje, vodič, obilazak, tablica natpisa, listovi, izvedeno stanje, arhitektonski set, otvori primer
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Šta ćete naučiti

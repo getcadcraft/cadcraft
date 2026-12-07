@@ -2,7 +2,7 @@
 title: Mga scanned drawing at ang trace
 summary: Mag-import ng scanned na sheet, i-scale at i-square ito, linisin, burahin ang ilang bahagi, mag-snap sa mga linya nito at i-trace ito bilang mga linya at arko.
 keywords: scan, scanned drawing, raster, tiff, jpeg, png, scale, align, deskew, despeckle, threshold, itim at puti, crop, erase, trace, vectorize, snap, arko, hatching, mga drawing sa papel, mga lumang drawing, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Mula sa papel na sheet tungo sa mga drawing object

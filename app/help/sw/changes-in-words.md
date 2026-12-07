@@ -2,7 +2,7 @@
 title: Eleza kwa maneno kilichobadilika kati ya matoleo mawili
 summary: Linganisha matoleo mawili ya mchoro kwenye Historia na upate orodha wazi: mahali karatasini, ukubwa wake, kilichoongezwa, kilichoondolewa au kubadilishwa, na maneno yaliyobadilika.
 keywords: mabadiliko, linganisha, marekebisho, historia, kilichobadilika, orodhesha kwa maneno, toleo, tofauti, maandishi yaliyobadilika
-from: 96171a90
+from: be928819
 ---
 
 Fungua {{ui:History}}, chagua toleo kisha uchague {{ui:Compare}}. Kando ya alama kwenye mchoro kuna kitufe, {{ui:List in words}}.

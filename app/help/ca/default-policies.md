@@ -2,7 +2,7 @@
 title: "Polítiques per defecte: definiu amb què comença un dibuix nou"
 summary: Indiqueu una vegada amb quines unitats, format de longitud, precisió, alçada de text i paper de full comença un dibuix nou, tant per a treball mètric com imperial, i compartiu les polítiques per tota l'oficina com un petit fitxer.
 keywords: per defecte, valors per defecte, polítiques per defecte, política, estàndard d'oficina, valors per defecte de l'oficina, plantilla, dibuix nou, unitats, insunits, format de longitud, arquitectònic, precisió, luprec, alçada de text, paper de full, a1, compartir, exportar, importar, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Què farà

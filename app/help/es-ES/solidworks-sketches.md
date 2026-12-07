@@ -2,7 +2,7 @@
 title: Pasar bocetos a otros modeladores de piezas y desde ellos
 summary: Escriba una macro que reconstruya su dibujo como un boceto con restricciones en un modelador de piezas, y abra un boceto exportado desde uno.
 keywords: boceto, macro, swb, vba, exportar, modelador de piezas, variables globales, ecuaciones, relaciones, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

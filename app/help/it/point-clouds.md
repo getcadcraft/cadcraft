@@ -2,7 +2,7 @@
 title: Ricalca linee come costruito su una nuvola di punti
 summary: Collega una scansione laser (LAS, LAZ, E57, PLY, PCD, PTX, PTS o XYZ) sotto il disegno, tagliane una sezione in pianta e disegna muri, porte e pilastri con snap a oggetto sui suoi punti.
 keywords: nuvola di punti, pointcloudattach, pcattach, pointcloud, pc, scansione laser, scansione, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, come costruito, rilievo effettivo, rilievo, sezione, taglio in pianta, nodo, snap, ricalco, stato di fatto
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Cosa si realizza

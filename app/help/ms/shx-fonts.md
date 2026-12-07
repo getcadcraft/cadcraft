@@ -2,7 +2,7 @@
 title: Lukis teks dengan fon SHX anda sendiri
 summary: Berikan CadCraft satu folder fon SHX (atau pilih fail) dan gaya teks yang menamakannya akan dilukis dengannya, pada skrin dan dalam plot atau PDF, dengan tinggi, faktor lebar dan kecondongan gaya.
 keywords: shx, fon, font, fon bentuk, big font, bigfont, unifont, warisan, persia, farsi, arab, gaya teks, fon hilang, fon digantikan, SHXFONTS, folder, terbalik, susunan visual, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Lukisan daripada program lain sering menamakan **fon SHX** dalam gaya teks mereka, dan DWG tidak membawanya. Tanpa fon itu, CadCraft melukis teks tersebut dengan rupa sendirinya, yang memadai untuk teks Latin biasa tetapi tidak untuk fon lama yang memetakan kod aksara biasa kepada bentuk huruf lain, seperti anotasi Persia warisan.

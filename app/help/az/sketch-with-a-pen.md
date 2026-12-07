@@ -2,7 +2,7 @@
 title: Qələmlə eskiz çəkin və dəqiq həndəsə alın
 summary: Qələm, siçan və ya barmaqla sərbəst çəkin: hər vuruş qələmi qaldırdıqda təmiz xətt, çevrə, qövs, düzbucaqlı və ya polixətt olur, çertyojda artıq olanlara tutulur və ölçüsü üzərinə yazmaq üçün hazırdır.
 keywords: eskiz, qələm, stilus, sərbəst, barmaq, təmizləmə, dəqiq, tutma, SKETCHLIVE, SKETCHFIX, ölçü, üzərinə yaz, təzyiq, xətt qalınlığı, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 {{cmd:SKETCHLIVE}} başladın (və ya **Çəkmə › Daha çox › Qələmlə eskiz çək** seçin) və basıb sürükləməklə vuruş çəkin. Qələmi qaldırdıqda CadCraft nə istədiyinizi oxuyur və çertyoja qoyur:

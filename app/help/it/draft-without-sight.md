@@ -2,7 +2,7 @@
 title: Disegnare senza vista
 summary: Attivando Accesso, CadCraft legge ad alta voce ogni comando e risultato tramite lo screen reader, descrive il disegno e ciò che si trova vicino al cursore, consente di spostare il cursore da tastiera, riproduce un suono per ogni snap e grip e accetta comandi vocali dove il browser può farlo sul proprio computer.
 keywords: accessibilità, screen reader, non vedenti, ipovisione, NVDA, VoiceOver, JAWS, Orca, cursore da tastiera, comandi vocali, parlato, suoni, suoni di snap, descrivi disegno, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Accesso** consente di disegnare senza vedere lo schermo. È disattivato finché non lo si attiva, così nessuno lo ottiene per sbaglio.

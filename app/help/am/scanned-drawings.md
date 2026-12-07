@@ -2,7 +2,7 @@
 title: የተቃኙ ስዕሎችና ትሬስ (trace)
 summary: የተቃኘ ሉህ አስገባ፣ ስኬልና ካሬ አድርገው፣ አጽዳው፣ የተወሰኑ ክፍሎቹን አጥፋ፣ ከመስመሮቹ ጋር ተጣበቅ እና ወደ መስመሮችና ቅስቶች ተከታተለው።
 keywords: scan, የተቃኘ ስዕል, raster, tiff, jpeg, png, ስኬል, ማሰለፍ, deskew, despeckle, threshold, ጥቁርና ነጭ, መከርከም, ማጥፋት, trace, vectorize, snap, ቅስቶች, ሀችንግ, የወረቀት ስዕሎች, የድሮ ስዕሎች, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## ከወረቀት ሉህ ወደ ስዕል ነገሮች

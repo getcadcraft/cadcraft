@@ -2,7 +2,7 @@
 title: 以筆繪草圖並取得精確的幾何
 summary: 以筆、滑鼠或手指自由繪製，每一筆在抬起時都會成為乾淨的直線、圓、圓弧、矩形或聚合線，並貼齊已繪製的內容，尺寸可直接輸入覆蓋。
 keywords: 草圖, 筆, 觸控筆, 自由繪製, 手指, 清理, 精確, 貼齊, SKETCHLIVE, SKETCHFIX, 尺寸, 直接輸入覆蓋, 壓力, 線寬, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 輸入 {{cmd:SKETCHLIVE}}（或選擇 **繪製 › 更多 › 以筆繪草圖**），然後按住並拖曳以繪製一筆。抬起筆時，CadCraft 會判讀你的意圖，並將其放入圖形中：

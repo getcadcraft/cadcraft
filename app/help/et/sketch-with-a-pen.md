@@ -2,7 +2,7 @@
 title: Visandamine pliiatsiga ja täpse geomeetria saamine
 summary: Joonista pliiatsi, hiire või sõrmega vabakäe ja iga joon muutub puhtaks joooneks, ringiks, kaareks, ristkülikuks või polyjooneks, kui tõstad pliiatsi, joonisele püütuna, suurus valmis ülekirjutamiseks.
 keywords: visand, pliiats, vabakäe, sõrm, puhasta, täpne, püüdmine, SKETCHLIVE, SKETCHFIX, suurus, üle kirjutada, rõhk, joonepaksus, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Käivita {{cmd:SKETCHLIVE}} (või vali **Joonista › Veel › Visand pliiatsiga**) ja joonista joon vajutades ja lohistades. Kui tõstad pliiatsi, loeb CadCraft, mida mõtlesid, ja paneb selle joonisele:

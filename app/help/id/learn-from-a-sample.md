@@ -2,7 +2,7 @@
 title: Belajar dari gambar contoh
 summary: Buka contoh rumah atau contoh as-built CadCraft dan telusuri lembar, kepala gambar, dimensi, dan layer-nya.
 keywords: contoh, contoh gambar, belajar, tutorial, panduan langkah demi langkah, kepala gambar, lembar, as-built, set arsitektur, buka contoh
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Yang akan Anda pelajari

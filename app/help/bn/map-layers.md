@@ -2,7 +2,7 @@
 title: ড্রয়িংয়ের নিচে ম্যাপ লেয়ার
 summary: রাস্তার মানচিত্র, আকাশ-ছবি বা world file সহ একটি ছবি মডেল স্পেসের নিচে বসান, ড্রয়িংয়ের স্থানাঙ্ক ব্যবস্থা অনুযায়ী।
 keywords: মানচিত্র, map, map layers, maplayers, ml, geomap, basemap, আকাশ-ছবি, aerial, স্যাটেলাইট, satellite, tiles, xyz, wms, wmts, মানচিত্র সেবা, world file, স্থানাঙ্ক ব্যবস্থা, coordinate system, epsg, state plane, utm, georeference, সাইট প্ল্যান, geolocation, ভৌগোলিক অবস্থান, geodata, সংরক্ষিত, saved, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## আপনি যা তৈরি করবেন

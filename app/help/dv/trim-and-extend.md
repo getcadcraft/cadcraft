@@ -2,7 +2,7 @@
 title: ކަނޑުމާއި ދިގުކުރުން
 summary: ލައިންތައް އެހެން ލައިންތަކާ ކްރޮސްވާ ތަނުން ކަނޑުން ފުރާޅުކުރޭ، އަދި އެހެންތަކާ ގުޅުމަށް ދިގުކުރޭ، އެއް އެއްކޮށް ނުވަތަ ގިނަ ތަންތަން އެއްފަހަރާ ޕާތެއް ހިއްލައިގެން.
 keywords: trimextendmode, window drag, trim, extend, tr, ex, quick trim, drag, freehand, path, fence, crossing, shift, cutting edges, boundary edges, edgemode, mode, standard, quick, erase, preview, walls, cleanup
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## ތިއްބެވި ކަންތައް

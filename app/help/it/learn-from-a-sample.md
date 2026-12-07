@@ -2,7 +2,7 @@
 title: Imparare da un disegno di esempio
 summary: Aprire la casa di esempio o l'esempio come costruito di CadCraft e scorrerne le tavole, il cartiglio, le quote e i layer.
 keywords: esempio, esempi, disegno di esempio, imparare, tutorial, guida passo passo, cartiglio, tavole, come costruito, set architettonico, aprire un esempio
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Cosa si impara

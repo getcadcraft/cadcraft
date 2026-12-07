@@ -20,7 +20,7 @@ The ends of a stroke are pulled onto the nearest end of what is already drawn, s
 
 ## Type over the size
 
-After each stroke the command line shows its size (a line's **length**, a circle's or arc's **radius**, a rectangle's **width**) as the default. Press {{key:Enter}} to keep it, or type a number or a length such as `12'6"` to replace it. A line keeps its first end, a circle its centre, a rectangle its first corner.
+After each stroke the command line shows its size (a line's **length**, a circle's or arc's **radius**, a rectangle's **width**) as the default. Press {{key:Enter}} to keep it, or type a number or a length such as `12'6"` to replace it. A line keeps its first end, a circle its center, a rectangle its first corner.
 
 Press {{key:Enter}} on an empty prompt to finish, or type `U` to take the last stroke back. The whole session is one undo step.
 

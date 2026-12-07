@@ -2,7 +2,7 @@
 title: 펜으로 스케치하고 정밀한 형상 얻기
 summary: 펜, 마우스 또는 손가락으로 자유롭게 그리면, 펜을 떼는 순간 각 획이 깔끔한 선, 원, 호, 사각형 또는 폴리선이 되며, 이미 그려진 것에 맞춰지고, 크기는 덮어써서 입력할 수 있습니다.
 keywords: 스케치, 펜, 스타일러스, 자유형, 손가락, 정리, 정밀, 맞춤, SKETCHLIVE, SKETCHFIX, 크기, 덮어쓰기, 압력, 선가중치, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 {{cmd:SKETCHLIVE}}를 시작하고 (또는 **Draw › More › Sketch with a pen**을 고르고), 누르고 끌어서 획을 그립니다. 펜을 떼면 CadCraft는 여러분이 의도한 것을 읽고 도면에 넣습니다:

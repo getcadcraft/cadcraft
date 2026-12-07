@@ -2,7 +2,7 @@
 title: Croquizar con lápiz y obtener geometría precisa
 summary: Dibuje a mano alzada con un lápiz, ratón o dedo y cada trazo se vuelve una línea, círculo, arco, rectángulo o polilínea limpios al levantar el lápiz, ajustados a lo ya dibujado, con su tamaño listo para escribir encima.
 keywords: croquis, croquizar, lápiz, lápiz óptico, mano alzada, dedo, limpiar, precisar, referencia, SKETCHLIVE, SKETCHFIX, tamaño, escribir encima, presión, grosor de línea, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Inicie {{cmd:SKETCHLIVE}} (o elija **Dibujo › Más › Croquizar con lápiz**) y dibuje un trazo presionando y arrastrando. Al levantar el lápiz, CadCraft interpreta lo que quiso y lo pone en el dibujo:

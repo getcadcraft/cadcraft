@@ -2,7 +2,7 @@
 title: Mit dem Stift skizzieren und präzise Geometrie erhalten
 summary: Mit Stift, Maus oder Finger frei zeichnen, und jeder Strich wird beim Abheben des Stifts zu einer sauberen Linie, einem Kreis, Bogen, Rechteck oder einer Polylinie, am bereits Gezeichneten gefangen, mit seiner Größe bereit zum Überschreiben.
 keywords: skizzieren, Stift, Eingabestift, Freihand, Finger, aufräumen, präzise, fangen, SKETCHLIVE, SKETCHFIX, Größe, überschreiben, Druck, Linienstärke, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Starten Sie {{cmd:SKETCHLIVE}} (oder wählen Sie **Zeichnen › Mehr › Mit dem Stift skizzieren**) und zeichnen Sie einen Strich, indem Sie drücken und ziehen. Wenn Sie den Stift abheben, liest CadCraft, was Sie meinten, und setzt es in die Zeichnung:

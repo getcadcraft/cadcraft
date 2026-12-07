@@ -2,7 +2,7 @@
 title: "Omejevanje risbe"
 summary: "Črte držite vodoravne, krajišča skupaj in mere fiksne z geometrijskimi in kotnimi omejitvami ter pustite, da risba sledi, ko spremenite mero."
 keywords: omejitev, omejitve, parametrično, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, prostostne stopnje, popolnoma omejeno
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Kaj boste naredili

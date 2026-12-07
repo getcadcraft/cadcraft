@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "สายเคเบิล",
   "fiber.inv.csv.homes": "บ้าน",
   "fiber.inv.done.example": "โหลดเครือข่ายตัวอย่างแล้ว",
+  "fiber.inv.example.name": "เมืองตัวอย่าง",
+  "fiber.inv.example.co": "สำนักงานกลาง",
+  "fiber.inv.example.hub": "ฮับทิศเหนือ",
+  "fiber.inv.example.cabinet": "ตู้ {n}",
+  "fiber.inv.example.closure": "กล่องต่อ {n}",
+  "fiber.inv.example.backbone": "เส้นหลัก",
+  "fiber.inv.example.feeder": "สายป้อน {n}",
+  "fiber.inv.example.distribution": "สายกระจาย {n}",
+  "fiber.inv.example.house": "บ้าน {n}",
   "fiber.inv.done.geojson.save": "บันทึกเครือข่ายเป็น GeoJSON แล้ว",
   "fiber.inv.done.geojson.open": "อ่านโหนด {nodes} โหนดและสายเคเบิล {cables} สายจาก GeoJSON แล้ว",
   "fiber.inv.done.background": "แสดง GeoJSON นั้นเป็นพื้นหลังของเครือข่ายแล้ว",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON คลาส N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON คลาส N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON คลาส E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON คลาส E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON คลาส E2",
+  "fiber.say.panel.example_network": "เครือข่ายตัวอย่าง",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, ไฟเบอร์ 1",
+  "fiber.say.panel.pon_branch": "สาขา PON"
 }

@@ -2,7 +2,7 @@
 title: Pisteet BIM-ohjelmille
 summary: Vie pisteet ja lohkojen lisäyspisteet kuvauksineen CSV- tai TXT-tiedostoon, jonka BIM- ja mittausohjelmat tuovat.
 keywords: exportpoints, vie pisteet, pisteet, csv, txt, pnezd, penzd, xyz, mittauspisteet, koordinaatit, bim, maastoon merkintä, pistetiedosto, pohjoinen, itä, korkeus
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Mitä teet

@@ -2,7 +2,7 @@
 title: የ3D ሞዴልን እንደ USD ላክ
 summary: የ3D ትሩ ጠጣሮች ለማቅረቢያ ፕሮግራሞችና ለሌሎች 3D ሶፍትዌሮች እንደ USD ጻፍ።
 keywords: usd, usda, usdc, usdz, openusd, ላክ, 3d, ጠጣሮች, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 የ3D ትሩ ጠጣሮች እንደ USD ሊጻፉ ይችላሉ።

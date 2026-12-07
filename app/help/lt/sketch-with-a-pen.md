@@ -2,7 +2,7 @@
 title: Skicuokite rašikliu ir gaukite tikslią geometriją
 summary: Piešiama laisvai rašikliu, pele ar pirštu, ir kiekvienas brūkšnys tampa švaria linija, apskritimu, lanku, stačiakampiu ar polilinija, kai pakeliate rašiklį, prisegta prie to, kas jau nubrėžta, su dydžiu, paruoštu perrašyti.
 keywords: skicavimas, rašiklis, stilius, laisvas piešimas, pirštas, išvalyti, tikslus, prilipimas, SKETCHLIVE, SKETCHFIX, dydis, perrašyti, spaudimas, linijos storis, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Paleiskite {{cmd:SKETCHLIVE}} (arba pasirinkite **Braižymas › Daugiau › Skicuoti rašikliu**) ir nubrėžkite brūkšnį paspausdami ir vilkdami. Kai pakeliate rašiklį, CadCraft supranta, ką norėjote, ir įdeda į brėžinį:

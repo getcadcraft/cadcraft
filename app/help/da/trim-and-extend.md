@@ -2,7 +2,7 @@
 title: Beskær og forlæng
 summary: Skær linjer af, hvor andre krydser dem, og forlæng dem, så de møder andre, ét stykke ad gangen eller mange på én gang ved at trække en sti gennem dem.
 keywords: trimextendmode, vinduestræk, beskær, forlæng, tr, ex, hurtig beskæring, træk, frihånd, sti, hegn, kryds, shift, skærekanter, grænsekanter, edgemode, tilstand, standard, hurtig, slet, forhåndsvisning, vægge, oprydning
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Hvad du lærer

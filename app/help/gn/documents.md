@@ -2,7 +2,7 @@
 title: Documentos: retiro, revisiones y liberación
 summary: Mantenga bajo control los planos de una carpeta de proyecto: retire un archivo para que nadie más lo cambie, devuélvalo como nueva revisión, envíelo a revisión y libérelo con el nombre de quien aprueba; historial, qué usa qué, una lista de materiales y cajetines que muestran la revisión.
 keywords: configuración de proyecto, aprobadores, administradores, letras de revisión, ASME, solo lectura, comparar revisiones, abrir copia, partcraft, bimcraft, documentos, DOCUMENTS, DOCS, depósito, gestión de documentos, pdm, retirar, devolver, retiro, devolución, bloqueo, revisión, rev, letra de revisión, liberar, liberado, aprobar, aprobación, revisar, obsoleto, dónde se usa, bom, lista de materiales, cajetín, cajetín de revisión, carpeta del proyecto
-from: ee938722
+from: 28c2471f
 ---
 
 ## Lo que va a crear

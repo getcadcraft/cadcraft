@@ -2,7 +2,7 @@
 title: "Begræns en tegning"
 summary: "Hold linjer vandrette, endepunkter sammen og mål faste med geometriske og dimensionelle begrænsninger, og lad tegningen følge med, når du ændrer et mål."
 keywords: begrænsning, begrænsninger, parametrisk, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, frihedsgrader, fuldt begrænset
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Hvad du laver

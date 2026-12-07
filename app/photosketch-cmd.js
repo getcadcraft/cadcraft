@@ -22,7 +22,7 @@ def('PHOTOSKETCH', ['PSK'], async (c) => {
   if (!sniffScan(bytes)) { c.print(t('scan.err.not_scan', { detail: f.name })); return; }
   const S = { paper: 'auto', scale: 1, colours: true };
   for (;;) {
-    const k = keyOf(await c.keyword(t('psk.prompt', { paper: S.paper === 'auto' ? t('autosheet.auto') : S.paper, scale: S.scale, colours: t(S.colours ? 'auto.on' : 'auto.off') }), { options: [opt('P', 'Paper'), opt('S', 'Scale'), opt('C', 'Colours'), opt('R', 'Run')], default: 'R' }));
+    const k = keyOf(await c.keyword(t('psk.prompt', { paper: S.paper === 'auto' ? t('autosheet.auto') : S.paper, scale: S.scale, colours: t(S.colours ? 'auto.on' : 'auto.off') }), { options: [opt('P', 'Paper'), opt('S', 'Scale'), opt('C', 'Colors'), opt('R', 'Run')], default: 'R' }));
     if (!k) return;
     if (k === 'R') break;
     if (k === 'P') { const v = String(await c.string(t('autosheet.prompt.paper'), { default: S.paper }) || '').trim().toLowerCase(); if (v === 'auto' || PAPERS.some((p) => p.key === v)) S.paper = v; else c.print(t('autosheet.paper.unknown', { keys: PAPERS.map((p) => p.key).join(', ') })); }

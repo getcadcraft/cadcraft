@@ -2,7 +2,7 @@
 title: Aprender cun debuxo de exemplo
 summary: Abra a casa de exemplo ou o as-built de exemplo de CadCraft e repase as súas follas, a cartela, as cotas e as capas.
 keywords: exemplo, exemplos, debuxo de exemplo, aprender, titorial, percorrido, cartela, follas, as-built, conxunto arquitectónico, abrir un exemplo
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Que vai aprender

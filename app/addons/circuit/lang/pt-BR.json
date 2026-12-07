@@ -1038,7 +1038,7 @@
   "circuit.pal.res.none": "Execute um ponto de operação, transitório ou varredura CA pela paleta Simular.",
   "circuit.pal.res.stale": "O desenho mudou depois desta execução. Execute-a novamente.",
   "circuit.pal.res.meters": "Leituras de medidores",
-  "circuit.pal.res.metersnote": "As leituras dos medidores são listadas aqui; elas não são desenhadas no desenho.",
+  "circuit.pal.res.metersnote": "As leituras dos medidores são listadas aqui e exibidas ao lado do medidor no desenho até que o desenho seja alterado.",
   "circuit.pal.live.start": "Iniciar",
   "circuit.pal.live.keep": "Manter e parar",
   "circuit.pal.live.keep.tip": "Gravar as posições das chaves e os valores ajustados no desenho (uma etapa de desfazer) e parar.",

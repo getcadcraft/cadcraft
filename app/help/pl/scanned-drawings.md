@@ -2,7 +2,7 @@
 title: Zeskanowane rysunki i wektoryzacja
 summary: Wstaw zeskanowany arkusz, ustaw jego skalę i wyprostuj go, oczyść, wymaż jego fragmenty, przyciągaj do jego linii i przekształć go w linie i łuki.
 keywords: skan, zeskanowany rysunek, rastrowy, tiff, jpeg, png, skala, wyrównaj, prostowanie, usuwanie plamek, próg, czarno-biały, przytnij, wymaż, obrys, wektoryzacja, przyciąganie, łuki, kreskowanie, rysunki papierowe, stare rysunki, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Od arkusza papieru do obiektów rysunku

@@ -2,7 +2,7 @@
 title: Desenhar texto com suas próprias fontes SHX
 summary: Dê ao CadCraft uma pasta de fontes SHX (ou escolha os arquivos) e os estilos de texto que as citam são desenhados com elas, na tela e em uma plotagem ou PDF, com a altura, o fator de largura e a inclinação do estilo.
 keywords: shx, fontes, fonte, fonte de formas, big font, bigfont, unifont, legado, persa, farsi, árabe, estilo de texto, fonte ausente, fonte substituída, SHXFONTS, pasta, inverter, ordem visual, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Desenhos de outros programas costumam citar **fontes SHX** em seus estilos de texto, e um DWG não as contém. Sem a fonte, o CadCraft desenha esse texto com a sua própria face. Isso é adequado para texto latino comum, mas não para fontes antigas que associam códigos de caracteres simples a outras formas de letras, como as anotações persas antigas.

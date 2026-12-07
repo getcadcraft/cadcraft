@@ -2,7 +2,7 @@
 title: Kortlag under tegningen
 summary: Vis vejkort, flyfotos eller et billede med en verdensfil under modelrummet, placeret efter tegningens koordinatsystem.
 keywords: kort, kortlag, maplayers, ml, geomap, baggrundskort, flyfoto, satellit, fliser, xyz, wms, wmts, kortservice, verdensfil, koordinatsystem, epsg, state plane, utm, georeferencering, situationsplan, geolokation, geografisk placering, geodata, gemt, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Hvad du skal lave

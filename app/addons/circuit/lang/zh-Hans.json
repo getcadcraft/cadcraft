@@ -1038,7 +1038,7 @@
   "circuit.pal.res.none": "请从“仿真”面板运行工作点、瞬态或交流扫描。",
   "circuit.pal.res.stale": "运行后图纸已更改。请重新运行。",
   "circuit.pal.res.meters": "仪表读数",
-  "circuit.pal.res.metersnote": "仪表读数列在此处，不绘制在图纸上。",
+  "circuit.pal.res.metersnote": "读数列在此处，并在图纸上显示于电表旁，直至图纸更改。",
   "circuit.pal.live.start": "开始",
   "circuit.pal.live.keep": "保留并停止",
   "circuit.pal.live.keep.tip": "将开关位置和设定值写到图纸上（一步撤销）并停止。",

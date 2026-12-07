@@ -2,7 +2,7 @@
 title: Comprobar os puntos as-built
 summary: Lea os puntos que medeu unha brigada de topografía e compárea cos puntos e bloques do debuxo: dentro ou fóra dunha tolerancia, sen medir, extra; márquea no debuxo e gárdaa como informe CSV.
 keywords: as built, as-built, asbuilt, levantamento, estación total, replanteo, replantear, ficheiro de puntos, csv, txt, pnezd, penzd, xyz, tolerancia, desviación, comprobar, comparar, exportpoints, puntos de replanteo
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) é a outra metade de {{cmd:EXPORTPOINTS}}: exporta os puntos do debuxo para o campo, a brigada os replanta e mide o que se construíu, e ASBUILT compara o seu ficheiro co debuxo.

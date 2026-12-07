@@ -2,7 +2,7 @@
 title: PDF-underlag og PDF-import
 summary: Læg en PDF-side under din tegning for at spore og plotte den, eller gør sidens linjer og tekst til tegningsobjekter.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, underlag, spor, importér pdf, scanning, plantegning, udtoning, klip, lag, fang, åbn pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## To måder at hente en PDF-side ind

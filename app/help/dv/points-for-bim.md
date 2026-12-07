@@ -2,7 +2,7 @@
 title: BIM ޕްރޮގްރާމްތަކަށް ނުކުތާ
 summary: ނުކުތާ އެކްސްޕޯޓް ކުރޭ، އަދި ބްލޮކްތަކުގެ އިންސާރޝަން ނުކުތާ ތަފްސީލާއެކު، CSV ނުވަތަ TXT ފައިލަކަށް، BIM އަދި ސާވޭ ޕްރޮގްރާމްތައް އިމްޕޯޓް ކުރާ.
 keywords: exportpoints, export points, points, csv, txt, pnezd, penzd, xyz, survey points, coordinates, bim, setting out, point file, northing, easting, elevation, ނުކުތާ, އެކްސްޕޯޓް, ކޯޑިނޭޓް
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## ތިޔަބޭފުޅާ ހަދާނެ އެއްޗެއް

@@ -2,7 +2,7 @@
 title: 使用即時協作與他人共同處理同一張圖形
 summary: 在 CadCraft Studio 中加入即時協作工作階段時，CadCraft 會有哪些變化：他人的游標與選取集、他人正在編輯的物件、主持人的鎖定、自己的復原，以及如何從同一網路的瀏覽器加入。
 keywords: 即時協作, live teamwork, studio live, 共同, 協作, 共同編輯, 工作階段, 分享即時協作, 加入, 游標, 保持, 編輯, 鎖定, livelock, liveunlock, livehold, 保持圖層, 保持區域, 掛鎖, 復原, 主持人, 助理, 同一檔案, 多人, 緩慢, 限制, 誰變更, 最近的編輯, 編輯紀錄
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## 學習內容

@@ -2,7 +2,7 @@
 title: Hoos-dhigga PDF iyo soo gelinta PDF
 summary: Ku dheji bog PDF hoosta naqshadda si aad u raad-raacdo oo u daabacdo, ama u beddel xariiqyada iyo qoraalka bogga walxo naqshadeed.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, hoos-dhig, raad-raac, soo geli pdf, iskaan, qorshaha dabaqa, qallajin, gooy, lakabyada, snap, fur pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Laba habood oo PDF soo geli

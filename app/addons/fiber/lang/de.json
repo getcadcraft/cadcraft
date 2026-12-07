@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "Kabel",
   "fiber.inv.csv.homes": "Hausanschlüsse",
   "fiber.inv.done.example": "Beispielnetz geladen.",
+  "fiber.inv.example.name": "Beispielstadt",
+  "fiber.inv.example.co": "Zentralstelle",
+  "fiber.inv.example.hub": "Nord-Hub",
+  "fiber.inv.example.cabinet": "Verteiler {n}",
+  "fiber.inv.example.closure": "Muffe {n}",
+  "fiber.inv.example.backbone": "Backbone",
+  "fiber.inv.example.feeder": "Zubringer {n}",
+  "fiber.inv.example.distribution": "Verteilung {n}",
+  "fiber.inv.example.house": "Haus {n}",
   "fiber.inv.done.geojson.save": "Netz als GeoJSON gespeichert.",
   "fiber.inv.done.geojson.open": "{nodes} Knoten und {cables} Kabel aus der GeoJSON-Datei gelesen.",
   "fiber.inv.done.background": "Diese GeoJSON-Datei wird hinter dem Netz angezeigt.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON-Klasse N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON-Klasse N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON-Klasse E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON-Klasse E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON-Klasse E2",
+  "fiber.say.panel.example_network": "Beispielnetz",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, Faser 1",
+  "fiber.say.panel.pon_branch": "PON-Zweig"
 }

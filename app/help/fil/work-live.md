@@ -2,7 +2,7 @@
 title: Gumawa sa iisang drawing nang sabay gamit ang Live TeamWork
 summary: Ano ang nagbabago sa CadCraft habang nasa Live TeamWork session ka mula sa CadCraft Studio: mga cursor at selection ng ibang tao, mga object na ine-edit ng isang tao, ang mga lock ng host, ang sarili mong undo, at pagsali mula sa browser sa parehong network.
 keywords: live, live teamwork, studio live, magkasama, collaborate, co-edit, session, i-share ang live, join, cursor, hawak, editing, lock, livelock, liveunlock, livehold, hawakan ang layer, hawakan ang area, padlock, undo, host, assistant, parehong file, maraming tao, mabagal, limit, sino ang nagbago, kamakailang edit, edit log
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Ano ang matututunan mo

@@ -2,7 +2,7 @@
 title: "Mga Default Policy: itakda kung ano ang sisimulan ng bagong drawing"
 summary: Sabihin nang isang beses kung aling units, length format, precision, taas ng text at sheet paper ang sisimulan ng bagong drawing, para sa metric at imperial na trabaho, at ibahagi ang mga policy sa buong opisina bilang maliit na file.
 keywords: default, defaults, default policies, policy, pamantayan ng opisina, default ng opisina, template, bagong drawing, units, insunits, length format, architectural, precision, luprec, taas ng text, sheet paper, a1, ibahagi, export, import, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Ano ang gagawin mo

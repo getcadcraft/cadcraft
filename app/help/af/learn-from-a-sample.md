@@ -2,7 +2,7 @@
 title: Leer uit 'n voorbeeldtekening
 summary: Maak CadCraft se voorbeeldhuis of voorbeeld soos-gebou oop en loop deur sy blaaie, titelblok, mate en lae.
 keywords: voorbeeld, voorbeelde, voorbeeldtekening, leer, stapsgewyse gids, toer, titelblok, blaaie, soos-gebou, argitektoniese stel, maak 'n voorbeeld oop
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Wat jy sal leer

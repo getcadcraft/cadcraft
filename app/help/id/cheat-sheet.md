@@ -2,7 +2,7 @@
 title: Lembar contekan: 40 perintah sehari-hari
 summary: Satu halaman berisi 40 perintah yang paling sering Anda pakai, nama pendeknya, dan tombol yang menghemat waktu. Unduh sebagai PDF untuk dicetak.
 keywords: lembar contekan, referensi cepat, perintah, alias, nama pendek, pemula, hapus, pangkas, cetak, pdf, pintasan
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Ketik nama pendek (alias) lalu tekan Enter, atau klik alatnya. Esc membatalkan. Enter pada baris kosong mengulang perintah terakhir.

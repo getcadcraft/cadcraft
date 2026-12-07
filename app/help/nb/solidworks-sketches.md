@@ -2,7 +2,7 @@
 title: Flytt skisser til og fra andre delmodelleringsprogrammer
 summary: Skriv en makro som bygger tegningen på nytt som én betinget skisse i et delmodelleringsprogram, og åpne en skisse eksportert fra et slikt program.
 keywords: skisse, makro, swb, vba, eksport, delmodellerer, globale variabler, ligninger, relasjoner, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

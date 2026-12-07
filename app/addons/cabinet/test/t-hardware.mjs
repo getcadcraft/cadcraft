@@ -24,7 +24,7 @@ section('Drilling: the 32 mm system');
   ok(pins.every((h) => (h.x - 64) % 32 === 0), 'every pin hole sits on the 32 mm grid');
   const plates = side.holes.filter((h) => h.kind === 'plate');
   ok(plates.length === 4 && plates.every((h) => h.side === 'left' && h.y === 523 && grid.includes(h.x)) && plates[1].x - plates[0].x === 32, 'two hinge plates: pairs of system holes 32 apart, front line, left side only (door hinged left)', JSON.stringify(plates));
-  ok(door.holes.length === 2 && door.holes.every((h) => h.kind === 'cup' && h.d === 35 && h.depth === 12.5 && h.y === 22.5), 'two cups Ø35 × 12.5, centre 22.5 from the hinge edge (5 + 17.5)');
+  ok(door.holes.length === 2 && door.holes.every((h) => h.kind === 'cup' && h.d === 35 && h.depth === 12.5 && h.y === 22.5), 'two cups Ø35 × 12.5, center 22.5 from the hinge edge (5 + 17.5)');
   ok(door.holes[0].x === 100 && door.holes[1].x === 617, 'cups 100 mm from each end of the 717 mm door');
   const pair = HW.drillPlan(cabOf({ type: 'base', w: 800 }), R);
   ok(pair.find((p) => p.role === 'door').note === 'mirrored' && pair.find((p) => p.role === 'door').qty === 2, 'a pair of doors: one part of two, the second mirrored');
@@ -77,7 +77,7 @@ section('Side view and 3D boxes');
   const notch = D.sideEnts(M.cleanCabinet({ type: 'base' }, M.rulesFor('mm', { kick: 'notch' })), M.rulesFor('mm', { kick: 'notch' }), 1);
   ok(notch[0].pts.length === 6, 'a notched kick: the side is a six-sided outline');
   const mm = D.sideEnts(b, R, 0.001);
-  ok(near(mm.find((x) => x.type === 'poly').pts[2].x, 0.56), 'scaled to a metre drawing');
+  ok(near(mm.find((x) => x.type === 'poly').pts[2].x, 0.56), 'scaled to a meter drawing');
 
   const boxes = SO.boxesOf(b, R);
   const vol = boxes.reduce((a, bx) => a + (bx.x1 - bx.x0) * (bx.y1 - bx.y0) * (bx.z1 - bx.z0), 0);

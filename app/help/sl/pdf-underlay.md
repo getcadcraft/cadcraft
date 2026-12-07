@@ -2,7 +2,7 @@
 title: Podlage PDF in uvoz PDF
 summary: Postavite stran PDF pod svojo risbo, da jo obrišete in izrišete, ali pretvorite črte in besedilo strani v objekte risbe.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, podlaga, obris, uvozi pdf, skeniranje, tloris, zbledi, obreži, sloji, lovljenje, odpri pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Dva načina za uvoz strani PDF

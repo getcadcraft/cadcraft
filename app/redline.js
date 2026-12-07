@@ -6,7 +6,7 @@
  *   frameOf(doc, { box })                → { x0, y0, x1, y1 }      the drawing area the sheet's visible area maps onto (the given box, else the drawing's extents)
  *   toDrawing(item, frame)               → { box, pts, centre }    the item's `frac` geometry in drawing units (lower-left origin, y up)
  *   class Review(pkg)                    decisions: accept / reject / done / reopen per item id, with a note; counts(); answers({ by })
- *   applyRevision(doc, review, { frame, revision, by, date, layer, logAt, arc }) → { clouds, log, ids }
+ *   applyRevision(doc, review, { frame, revision, by, date, layer, logAt, arc, words: { head: [4 column titles of the log] } }) → { clouds, log, ids }
  *        one undo step "Redline to revision": a revision cloud round each accepted/done item, and a revision log (a ruled table of
  *        what was accepted) on its own layers. Rejected and open items change nothing in the drawing.
  *   answersJson(answers)                 → text of `*.redline-answers.json`
@@ -139,7 +139,7 @@ const LAYER_CLOUD = 'REV-CLOUD', LAYER_LOG = 'REV-LOG';
  * The drawing changes for the accepted and done items: a cloud round each item's box (grown by `pad`), and a revision log table.
  * The cloud size follows the drawing's dimension text height unless `arc` is given.
  */
-export function applyRevision(doc, review, { frame, revision = review.pkg.revision || '', by = 'CadCraft', date = '', layer = LAYER_CLOUD, logAt = null, arc = null, pad = null, label = 'Redline to revision' } = {}) {
+export function applyRevision(doc, review, { frame, revision = review.pkg.revision || '', by = 'CadCraft', date = '', layer = LAYER_CLOUD, logAt = null, arc = null, pad = null, label = 'Redline to revision', words = null } = {}) {
   if (!frame) return { clouds: 0, log: 0, ids: [] };
   const dim = doc.current?.dim || {};
   const base = (dim.txt || 2.5) * (dim.scale || 1);
@@ -164,7 +164,7 @@ export function applyRevision(doc, review, { frame, revision = review.pkg.revisi
     const origin = logAt || { x: frame.x1 + base * 10, y: frame.y1 };
     const w = [8, 40, 28, 14].map((k) => k * th * 0.9);
     const rowH = th * 1.8, W = w.reduce((a, b) => a + b, 0);
-    const head = ['Sheet', 'Change', 'Note', 'Asked by'];
+    const head = words?.head || ['Sheet', 'Change', 'Note', 'Asked by'];   // i18n-ignore: English for Node and callers with no words; the command and the agent pass redline.log.* in the page's language
     const table = [head, ...rows];
     const H = rowH * (table.length + 1);
     const L = (x1, y1, x2, y2) => { ids.push(doc.add({ type: 'line', layer: LAYER_LOG, x1, y1, x2, y2 }).id); log++; };

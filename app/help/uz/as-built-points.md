@@ -2,7 +2,7 @@
 title: As-built nuqtalarni tekshirish
 summary: Geodezik guruh oʻlchagan nuqtalarni oʻqing va ularni chizmaning nuqtalari va bloklari bilan solishtiring: ruxsat etilgan chetlanish ichida yoki tashqarida, oʻlchanmagan, ortiqcha — chizmada belgilanadi va CSV hisobot sifatida yoziladi.
 keywords: as built, as-built, asbuilt, survey, total station, nuqtalarni joylash, nuqtalarni qoʻyish, nuqtalar fayli, csv, txt, pnezd, penzd, xyz, ruxsat etilgan chetlanish, chetlanish, tekshirish, solishtirish, exportpoints, joylash nuqtalari
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (taxallus ASB) — {{cmd:EXPORTPOINTS}} ning ikkinchi qismi: chizmaning nuqtalarini dala uchun eksport qilasiz, guruh ularni joylaydi va qurilganini oʻlchaydi, ASBUILT esa ularning faylini chizma bilan solishtiradi.

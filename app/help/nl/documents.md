@@ -2,7 +2,7 @@
 title: Documenten: uitchecken, revisies en vrijgave
 summary: Houd de tekeningen van een projectmap onder controle: check een bestand uit zodat niemand anders het wijzigt, check het in als nieuwe revisie, stuur het ter beoordeling en geef het vrij met de naam van een goedkeurder; geschiedenis, wat wat gebruikt, een stuklijst en titelblokken die de revisie tonen.
 keywords: projectinstellingen, goedkeurders, beheerders, revisieletters, ASME, alleen-lezen, revisies vergelijken, kopie openen, partcraft, bimcraft, documenten, DOCUMENTS, DOCS, kluis, documentbeheer, pdm, uitchecken, inchecken, checkout, checkin, vergrendelen, revisie, rev, revisieletter, vrijgeven, vrijgegeven, goedkeuren, goedkeuring, beoordeling, verouderd, waar gebruikt, stuklijst, bill of materials, titelblok, revisieblok, projectmap
-from: ee938722
+from: 28c2471f
 ---
 
 ## Wat u gaat maken

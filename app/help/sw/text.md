@@ -2,7 +2,7 @@
 title: Ongeza maandishi na lebo
 summary: Weka lebo za vyumba kwa maandishi ya mstari mmoja, andika maelezo yanayofunga kwa maandishi ya aya yaliyoandikwa papo hapo, kisha uhariri maandishi baadaye.
 keywords: maandishi, dtext, mtext, mleader, multileader, kiongozi, revcloud, wingu la marekebisho, wingu, tafuta, badilisha, tafuta na ubadilishe, aya, kufunga, nafasi ya mistari, lebo, maelezo, ufafanuzi, kimo, pangilia, textmask, kinyago cha mandharinyuma, kinyago, wipeout, mzunguko, hariri maandishi, ddedit, textedit, fonti
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Utakachotengeneza

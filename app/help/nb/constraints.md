@@ -2,7 +2,7 @@
 title: Legg til betingelser i en tegning
 summary: Hold linjer vannrette, endepunkter sammen og mål faste med geometriske og målbetingelser, og la tegningen følge med når du endrer et mål.
 keywords: betingelse, betingelser, parametrisk, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, frihetsgrader, fullt betinget
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Hva du lager

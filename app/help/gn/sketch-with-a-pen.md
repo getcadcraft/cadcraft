@@ -2,7 +2,7 @@
 title: Bosquejar con lápiz y obtener geometría precisa
 summary: Dibujá a mano alzada con lápiz, mouse o dedo y cada trazo se vuelve una línea, círculo, arco, rectángulo o polilínea limpia al levantar el lápiz, ajustada a lo ya dibujado, con su tamaño listo para escribir encima.
 keywords: boceto, lápiz, stylus, mano alzada, dedo, limpiar, precisa, ajuste, SKETCHLIVE, SKETCHFIX, tamaño, escribir encima, presión, grosor de línea, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Iniciá {{cmd:SKETCHLIVE}} (térã ehai **Dibujar › Más › Boceto con lápiz**) ha dibujá peteĩ trazo presionando y arrastrando. Cuando levantás el lápiz, CadCraft ointerpreta lo que quisiste ha oponé plano-pe:

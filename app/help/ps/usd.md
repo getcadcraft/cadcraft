@@ -2,7 +2,7 @@
 title: د 3D ماډل صادرول د USD په توګه
 summary: د 3D ټب جامد شیان د USD په توګه ولیکئ، د رینډر پروګرامونو او نورو 3D سافټویرونو لپاره.
 keywords: usd, usda, usdc, usdz, openusd, صادرول, 3d, جامد شیان, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 د 3D ټب جامد شیان د USD په توګه لیکل کېدای شي.

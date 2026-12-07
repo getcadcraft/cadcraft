@@ -2,7 +2,7 @@
 title: "Políticas predefinidas: defina com o que começa um desenho novo"
 summary: "Indique uma vez as unidades, o formato de comprimento, a precisão, a altura do texto e o papel da folha com que começa um desenho novo, para trabalho métrico e em polegadas, e partilhe as políticas pelo escritório num pequeno ficheiro."
 keywords: predefinido, predefinidos, políticas predefinidas, política, padrão do escritório, predefinições do escritório, modelo, novo desenho, unidades, insunits, formato de comprimento, arquitetónico, precisão, luprec, altura do texto, papel da folha, a1, partilhar, exportar, importar, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## O que vai fazer

@@ -2,7 +2,7 @@
 title: Teksta un uzrakstu pievienošana
 summary: Novietojiet telpu uzrakstus ar vienrindas tekstu, rakstiet ietītas piezīmes ar rindkopas tekstu, ierakstītu tieši vietā, un vēlāk rediģējiet tekstu.
 keywords: teksts, dtext, mtext, mleader, multileader, norāde, revcloud, revīzijas mākonis, mākonis, atrast, aizstāt, atrast un aizstāt, rindkopa, ietīšana, rindu atstarpe, uzraksts, piezīme, anotācija, augstums, izlīdzināt, textmask, fona maska, maska, wipeout, pagriešana, rediģēt tekstu, ddedit, textedit, fonts
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Ko jūs izveidosiet

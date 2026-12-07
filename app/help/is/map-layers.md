@@ -2,7 +2,7 @@
 title: Kortlög undir teikningunni
 summary: Sýndu götukort, loftmyndir eða mynd með heimsskrá undir líkanrýminu, staðsett eftir hnitakerfi teikningarinnar.
 keywords: kort, kortlög, maplayers, ml, geomap, grunnkort, loftmynd, gervihnöttur, flísar, xyz, wms, wmts, kortaþjónusta, heimsskrá, hnitakerfi, epsg, state plane, utm, landfræðileg staðsetning, lóðarskipulag, staðsetning, landfræðigögn, vistað, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Hvað þú býrð til

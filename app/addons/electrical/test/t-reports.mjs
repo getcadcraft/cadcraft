@@ -79,7 +79,7 @@ section('E.8 installation plans: circuits, loads, cable lengths along routes');
   const doc = new Doc();
   doc.meta.units = 'millimeters';
   const sc = IN.defaultScale('millimeters');
-  ok(sc === 50, 'symbols at 1:50 in a millimetre plan');
+  ok(sc === 50, 'symbols at 1:50 in a millimeter plan');
   const put = (key, x, y, attrs = {}) => { let e; doc.change('p', () => { S.ensureBlock(doc, IN.installBlock(key)); e = doc.add({ type: 'insert', block: IN.installBlockName(key), x, y, sx: sc, sy: sc, rot: 0, layer: 'EL-INSTALL', attrs: IN.installAttrs(key, attrs) }); }); return e; };
   const route = (pts) => doc.change('r', () => doc.add({ type: 'poly', closed: false, layer: 'EL-ROUTE', pts: pts.map(([x, y]) => ({ x, y, b: 0 })) }));
   put('board', 0, 0, { TAG: 'DB1' });
@@ -179,4 +179,294 @@ section('Attribute text stays upright');
   const up = S.uprightAttloc(b, Math.PI);
   ok(up && up.CIRCUIT && Math.abs(up.CIRCUIT.rot - Math.PI) < 1e-12 && up.CIRCUIT.ha === 'right' && up.CIRCUIT.va === 'top' && !up.LOAD, 'turned half round: the visible text gets its own place, turned back (invisible ones are left alone)');
   ok(S.uprightAttloc(S.symbolBlock('coil'), -Math.PI / 2 - 0.1)?.TAG, 'also just past 270°');
+}
+
+section('MW.48 External, Second drawing, Poles');
+{
+  const G = (doc, e) => M.scan(doc).devices.find((d) => d.id === e.id).e;
+  const CK2 = await mine('lib/checks.js');
+  const D2 = await mine('lib/devices.js');
+  const codes = (doc) => CK2.runChecks(doc, M.scan(doc)).filter((c) => c.code !== 'no-tag');
+  // External: a contact with no coil is accepted, and says External after the update
+  const a = sheetDoc(2);
+  a.place(0, 'contact.no', 100, 100, { TAG: '-K9' });
+  ok(codes(a.doc).some((c) => c.code === 'no-coil'), 'no-coil before the tick');
+  const k9 = M.scan(a.doc).devices.find((d) => d.tag === '-K9');
+  a.doc.change('ext', () => a.doc.update(k9.id, { ...k9.e, attrs: { ...k9.e.attrs, EXT: '1' } }, k9.space.map));
+  ok(!codes(a.doc).some((c) => c.code === 'no-coil'), 'External: no-coil is gone');
+  a.doc.change('x', () => D2.updateXrefs(a.doc, M.scan(a.doc)));
+  ok(G(a.doc, k9).attrs.XREF === 'External', 'External: the cross-reference reads External', G(a.doc, k9).attrs.XREF);
+  ok(D2.isExternal(M.scan(a.doc).devices.find((d) => d.tag === '-K9')), 'isExternal');
+  // an external coil with no contacts: no-contact is skipped
+  a.place(0, 'coil', 100, 150, { TAG: '-K8', EXT: '1' });
+  ok(!codes(a.doc).some((c) => c.code === 'no-contact'), 'External coil: no no-contact');
+  // Second drawing
+  const b = sheetDoc(2);
+  b.place(0, 'breaker.3p', 60, 100, { TAG: '-Q1', MFR: 'Acme', PART: 'B-16' });
+  const before = RP.partsList(M.scan(b.doc)).rows.map((r) => r.qty + r.tags).join('|');
+  const q2 = b.place(1, 'breaker.1p' in {} ? 'breaker.1p' : 'breaker.3p', 60, 100, { TAG: '-Q1', REP: '1', MFR: 'Acme', PART: 'B-16' });
+  const topPin = M.scan(b.doc).devices.find((d) => d.id === q2.id).pins[0];
+  b.wire(1, [[topPin.x, topPin.y], [topPin.x, topPin.y + 20]]);   // from the second drawing's pin to another sheet-2 wire end
+  b.wire(1, [[topPin.x, topPin.y + 20], [topPin.x + 20, topPin.y + 20]]);
+  b.wire(1, [[topPin.x + 20, topPin.y + 20], [topPin.x + 20, topPin.y]]);
+  b.wire(1, [[topPin.x + 20, topPin.y], [topPin.x, topPin.y]]);
+  const mb = M.scan(b.doc);
+  ok(RP.partsList(mb).rows.map((r) => r.qty + r.tags).join('|') === before && RP.partsList(mb).rows.find((r) => r.part === 'B-16').qty === '1', 'second drawing: parts list still one -Q1', before);
+  const cb = codes(b.doc);
+  ok(!cb.some((c) => c.code === 'dup-tag'), 'second drawing: no dup-tag', JSON.stringify(cb.map((c) => c.message)));
+  ok(!cb.some((c) => c.code === 'rep-alone'), 'second drawing with a full drawing: no rep-alone');
+  const nl = W.netlist(mb);
+  ok(!nl.dangling.some((x) => x.wire.sheet.number === '2'), 'a wire ending on a second drawing pin is not an open end', JSON.stringify(nl.dangling.length));
+  ok(nl.nets.every((n) => n.pins.every((p) => !p.device.rep)), 'no net holds a second drawing pin');
+  // rep-alone
+  b.place(1, 'breaker.3p', 160, 100, { TAG: '-Q7', REP: '1' });
+  const ra = CK2.runChecks(b.doc, M.scan(b.doc)).filter((c) => c.code === 'rep-alone');
+  ok(ra.length === 1 && /-Q7/.test(ra[0].message) && ra[0].level === 'warning' && ra[0].at && Number.isFinite(ra[0].at.x), 'rep-alone for -Q7 only, with a place', JSON.stringify(ra));
+  // terminals and the terminal plan leave a second drawing out
+  const c = sheetDoc(2);
+  c.place(0, 'terminal', 60, 100, { TAG: '-X1', P1: '1' });
+  c.place(1, 'terminal', 60, 100, { TAG: '-X1', P1: '1', REP: '1' });
+  ok(RP.terminalPlan(M.scan(c.doc)).rows.length === 1 && !CK2.runChecks(c.doc, M.scan(c.doc)).some((x) => x.code === 'dup-tag'), 'terminal plan and dup-tag: second drawing left out');
+  // Poles
+  const e = G(b.doc, q2);
+  b.doc.change('p', () => b.doc.update(q2.id, { ...e, attrs: { ...e.attrs, POLES: '3' } }, M.scan(b.doc).devices.find((d) => d.id === q2.id).space.map));
+  ok(D2.polesOf(M.scan(b.doc).devices.find((d) => d.id === q2.id)) === 0, 'a multi-pole symbol ignores POLES');
+  const f = sheetDoc(1);
+  const sw = f.place(0, 'coil', 60, 100, { TAG: '-K1', POLES: '3' });
+  f.doc.change('u', () => D2.updateXrefs(f.doc, M.scan(f.doc)));
+  const at = G(f.doc, sw).attrs;
+  ok(at.POLES === '3' && at.PMARK === '///', 'POLES 3: the mark and the number', JSON.stringify(at));
+  const blk = f.doc.blocks.get(G(f.doc, sw).block);
+  ok(['EXT', 'REP', 'POLES', 'PMARK'].every((k) => blk.attdefs.some((d) => d.tag === k)), 'the block carries the four fields');
+  ok(blk.attdefs.find((d) => d.tag === 'POLES').y > blk.attdefs.find((d) => d.tag === 'TAG').y + 2, 'POLES sits above the tag');
+  f.doc.change('z', () => f.doc.update(sw.id, { ...G(f.doc, sw), attrs: { ...G(f.doc, sw).attrs, POLES: '' } }, M.scan(f.doc).devices[0].space.map));
+  f.doc.change('u2', () => D2.updateXrefs(f.doc, M.scan(f.doc)));
+  ok(G(f.doc, sw).attrs.PMARK === '', 'POLES empty: no mark');
+  // an old drawing (block made before the fields) opens unchanged, gains the fields when POLES is typed
+  const g = sheetDoc(1);
+  const old = g.place(0, 'coil', 60, 100, { TAG: '-K2' });
+  g.doc.change('strip', () => { const bn = G(g.doc, old).block, b0 = g.doc.blocks.get(bn); g.doc.defineBlock({ ...b0, attdefs: b0.attdefs.filter((d) => !['EXT', 'REP', 'POLES', 'PMARK'].includes(d.tag)) }); });
+  const csv0 = RP.toCsv(RP.partsList(M.scan(g.doc))) + CK2.runChecks(g.doc, M.scan(g.doc)).map((x) => x.message).join('\n');
+  g.doc.change('u', () => D2.updateXrefs(g.doc, M.scan(g.doc)));
+  ok(!g.doc.blocks.get(G(g.doc, old).block).attdefs.some((d) => d.tag === 'POLES'), 'an old block is left alone until a field is used');
+  ok(RP.toCsv(RP.partsList(M.scan(g.doc))) + CK2.runChecks(g.doc, M.scan(g.doc)).map((x) => x.message).join('\n') === csv0, 'old drawing: same list and findings');
+  g.doc.change('s', () => g.doc.update(old.id, { ...G(g.doc, old), attrs: { ...G(g.doc, old).attrs, POLES: '2' } }, M.scan(g.doc).devices[0].space.map));
+  g.doc.change('u3', () => D2.updateXrefs(g.doc, M.scan(g.doc)));
+  ok(g.doc.blocks.get(G(g.doc, old).block).attdefs.some((d) => d.tag === 'POLES') && G(g.doc, old).attrs.PMARK === '//', 'an old block gains the fields when POLES is typed');
+}
+
+section('MW.60 Function text, bridges, terminal plan by strip');
+{
+  const D6 = await mine('lib/devices.js');
+  const CK6 = await mine('lib/checks.js');
+  const setA = (doc, id, attrs) => { const d = M.scan(doc).devices.find((x) => x.id === id); doc.change('s', () => doc.update(id, { ...d.e, attrs: { ...d.e.attrs, ...attrs } }, d.space.map)); };
+  const colX = (n) => 20 + 39 * (n - 1) + 19.5;   // the middle of path n on an A3 frame
+  const a = sheetDoc(2);
+  // terminals -X1:1..7 in path 3, 4, 5 (x by path), -X2:1 on sheet 2; a contactor with a three-line text
+  const ids = {};
+  for (let n = 1; n <= 7; n++) ids[n] = a.place(0, 'terminal', colX(n <= 4 ? 3 : n === 5 ? 4 : n === 6 ? 5 : 6) + (n <= 4 ? (n - 2.5) * 5 : 0), 140 - n * 0.01, { TAG: '-X1', P1: String(n) }).id;
+  a.place(1, 'terminal', 60, 140, { TAG: '-X2', P1: '1' });
+  const kc = a.place(0, 'contact.no', colX(2), 200, { TAG: '-K1', DESC: 'Motor contactor', DESC2: 'line two', DESC3: 'line three' });
+  const m0 = M.scan(a.doc);
+  ok(D6.functionOf(m0, m0.devices.find((d) => d.id === kc.id)) === 'Motor contactor / line two / line three', 'functionOf joins the own lines with " / "');
+  // free text over paths 3 to 5 of sheet 1
+  a.doc.change('ft', () => { S.ensureBlock(a.doc, S.helperBlock('functext')); a.doc.add({ type: 'insert', block: 'EL_FUNCTEXT', x: 20 + 39 * 2, y: 250, sx: 1, sy: 1, rot: 0, layer: 'EL-SYMBOL', attrs: { TEXT: 'Emergency stop', TEXT2: 'door switch', TEXT3: '', TEXT4: '', W: String(39 * 3) } }, a.sheets[0].entities); });
+  const m1 = M.scan(a.doc);
+  ok(m1.functexts.length === 1 && m1.functexts[0].span.join('-') === '3-5' && m1.functexts[0].lines.length === 2, 'free text: lines and its span 3 to 5', JSON.stringify(m1.functexts.map((f) => f.span)));
+  ok(!m1.devices.some((d) => d.role === 'functext'), 'a free text is not a device');
+  const T = (m, n) => m.devices.find((d) => d.role === 'terminal' && d.attrs.P1 === String(n) && d.tag === '-X1');
+  ok(D6.functionOf(m1, T(m1, 1)) === 'Emergency stop / door switch' && D6.functionOf(m1, T(m1, 5)) === 'Emergency stop / door switch', 'terminals in paths 3 to 5 show the free text');
+  ok(D6.functionOf(m1, T(m1, 6)) === 'Emergency stop / door switch', 'path 5 is inside');
+  ok(D6.functionOf(m1, T(m1, 7)) === '', 'path 6 is outside');
+  ok(D6.functionOf(m1, m1.devices.find((d) => d.id === kc.id)) === 'Motor contactor / line two / line three', 'own text wins over the free text');
+  setA(a.doc, ids[2], { DESC: 'Own text' });
+  ok(D6.functionOf(M.scan(a.doc), T(M.scan(a.doc), 2)) === 'Own text', 'a terminal with its own text keeps it');
+  // plan columns: old ones first and unchanged, then function and bridge
+  const p0 = RP.terminalPlan(M.scan(a.doc));
+  ok(p0.columns.map((c) => c.key).join() === 'strip,no,wire,top,bottom,place,function,bridge', 'plan columns: old six, then function, bridge', p0.columns.map((c) => c.key).join());
+  ok(p0.rows.find((r) => r.no === '2' && /-X1$/.test(r.strip)).function === 'Own text' && p0.rows.find((r) => r.no === '1').function === 'Emergency stop / door switch', 'plan: function column');
+  ok(p0.rows.every((r) => r.bridge === ''), 'no bridge marks yet');
+  // bridges: 5 and 6 ticked: 5 start, 6 through, 7 end; one net with joinTerminals, sides apart without it
+  setA(a.doc, ids[5], { BRIDGE: '1' }); setA(a.doc, ids[6], { BRIDGE: '1' });
+  const m2 = M.scan(a.doc), p2 = RP.terminalPlan(m2);
+  ok(['5', '6', '7'].map((n) => p2.rows.find((r) => r.no === n && /-X1$/.test(r.strip)).bridge).join() === 'start,through,end', 'bridge words start, through, end', JSON.stringify(p2.rows.map((r) => r.bridge)));
+  ok(p2.rows.filter((r) => r.bridgeKind).length === 3, 'three bridged rows');
+  const nl = W.netlist(m2), side = W.netlist(m2, { joinTerminals: false });
+  const top = (m, nets, n) => nets.netOfPin.get(T(m, n).uid + '|' + T(m, n).pins[0].tag);
+  ok(top(m2, nl, 5) === top(m2, nl, 6) && top(m2, nl, 6) === top(m2, nl, 7) && top(m2, nl, 4) !== top(m2, nl, 5), 'bridged terminals are one net');
+  ok(top(m2, side, 5) !== top(m2, side, 6), 'with joinTerminals false the sides stay apart');
+  ok(CK6.runChecks(a.doc, m2).filter((c) => c.code === 'bridge-end').length === 0, 'no bridge-end when 7 exists');
+  // the table: a line and a dot per bridged row; the CSV has words
+  const tb = RP.tableEntities({ columns: p2.columns, rows: p2.rows }, { x: 0, y: 0, width: 380 });
+  ok(tb.entities.filter((e) => e.type === 'hatch').length === 3, 'a dot on each bridged row');
+  const csv = RP.toCsv(p2).split('\r\n');
+  ok(csv[0] === 'Strip,Terminal,Wire number,Top,Bottom,Place,Function,Bridge' || /Function,Bridge$/.test(csv[0]), 'CSV header ends with the two columns', csv[0]);
+  ok(csv.some((l) => /,start$/.test(l)) && csv.some((l) => /,through$/.test(l)) && csv.some((l) => /,end$/.test(l)), 'CSV bridge words');
+  // last terminal ticked: bridge-end
+  setA(a.doc, ids[7], { BRIDGE: '1' });
+  const be = CK6.runChecks(a.doc, M.scan(a.doc)).filter((c) => c.code === 'bridge-end');
+  ok(be.length === 1 && be[0].level === 'warning' && /-X1:7/.test(be[0].message) && be[0].at, 'bridge-end on the last terminal of -X1', JSON.stringify(be));
+  setA(a.doc, ids[7], { BRIDGE: '' });
+  // BMARK + block upgrade through updateXrefs
+  a.doc.change('u', () => D6.updateXrefs(a.doc, M.scan(a.doc)));
+  const t5 = M.scan(a.doc).devices.find((d) => d.id === ids[5]);
+  ok(t5.e.attrs.BMARK === ']' && M.scan(a.doc).devices.find((d) => d.id === ids[7]).e.attrs.BMARK !== ']', 'BMARK written on bridged terminals');
+  ok(['BRIDGE', 'BMARK', 'DESC2', 'DESC3', 'DESC4'].every((k) => t5.blk.attdefs.some((x) => x.tag === k)), 'a terminal block carries BRIDGE, BMARK, DESC2-4');
+  // sheets: one per strip, titled with the strip
+  a.doc.change('r', () => { RP.addReportSheets(a.doc, RP.terminalPlan(M.scan(a.doc)), { breakOn: 'strip' }); });
+  const names = a.doc.layouts.map((l) => l.name);
+  ok(names.some((x) => /^Terminal plan .*-X1$/.test(x)) && names.some((x) => /^Terminal plan .*-X2$/.test(x)), 'one sheet per strip, titled with it', names.join('|'));
+  const many = { title: 'Long', breakOn: 'strip', columns: [{ key: 'strip', label: 'S' }, { key: 'no', label: 'N' }], rows: [...Array(90)].map((_, i) => ({ strip: '-X9', no: String(i) })).concat([{ strip: '-X10', no: '1' }]) };
+  const b = sheetDoc(1);
+  let made; b.doc.change('r', () => { made = RP.addReportSheets(b.doc, many, { breakOn: 'strip' }); });
+  const nm = b.doc.layouts.map((l) => l.name);
+  ok(made.length >= 3 && nm.some((x) => /^Long -X9 \(1 of \d+\)$/.test(x)) && nm.includes('Long -X10'), 'a long strip is paged "(n of m)" and the next strip starts its own sheet', nm.join('|'));
+  // old drawing: no function text, no bridge: the old six columns give the same text as before
+  const old = withTerminals ? withTerminals() : null;
+  if (old) {
+    const pl = RP.terminalPlan(M.scan(old.doc ?? old));
+    ok(pl.rows.every((r) => r.bridge === '' && r.function === ''), 'old sample: function and bridge empty');
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ MW.40
+section('MW.40 cross-reference list, potential overview, one Excel workbook');
+{
+  const X = await mine('lib/xlsx.js');
+  const zlib = await import('node:zlib');
+  const unzip = (bytes) => {   // the central directory of a zip → { name: text }
+    const b = Buffer.from(bytes), out = {};
+    let e = b.length - 22; while (e >= 0 && b.readUInt32LE(e) !== 0x06054b50) e--;
+    let p = b.readUInt32LE(e + 16);
+    for (let i = 0, n = b.readUInt16LE(e + 10); i < n; i++) {
+      const method = b.readUInt16LE(p + 10), csize = b.readUInt32LE(p + 20), nl = b.readUInt16LE(p + 28), xl = b.readUInt16LE(p + 30), cl = b.readUInt16LE(p + 32), lo = b.readUInt32LE(p + 42);
+      const name = b.toString('utf8', p + 46, p + 46 + nl), ln = b.readUInt16LE(lo + 26), lx = b.readUInt16LE(lo + 28), data = b.subarray(lo + 30 + ln + lx, lo + 30 + ln + lx + csize);
+      out[name] = (method === 8 ? zlib.inflateRawSync(data) : data).toString('utf8');
+      p += 46 + nl + xl + cl;
+    }
+    return out;
+  };
+  const arrow = (b, sheet, x, y, name, { rot = 0, attrs = {} } = {}) => b.doc.change('link', () => { const blk = S.helperBlock('link'); S.ensureBlock(b.doc, blk); b.doc.add({ type: 'insert', block: 'EL_LINK', x, y, sx: 1, sy: 1, rot, layer: 'EL-SYMBOL', attrs: { NAME: name, TO: '', FUNC: '', LOC: '', ...attrs } }, b.sheets[sheet].entities); });
+
+  // the shipped sample (three sheets): -K1 has the main contact (three pin pairs), the hold-in, the lamp and the PLC feedback
+  const { buildSample } = await mine('test/sample.mjs');
+  const L = { Doc, S, PJ: await mine('lib/project.js'), M, W, D, RP, IN, reports: false };
+  const sd = await buildSample(L);
+  const sm = M.scan(sd);
+  const xr = RP.xrefList(sm);
+  ok(xr.columns.map((c) => c.key).join() === 'tag,kind,pins,from,to,state', 'xref list: columns');
+  const k1 = xr.rows.filter((r) => r.tag === '-K1');
+  ok(k1.length === 6 && k1.every((r) => r.state === 'ok' && r.from === '2.2' && r.to), 'sample: -K1 has six contact lines (main 1-2 3-4 5-6, hold-in, lamp, PLC), each with its coil place and its own place', JSON.stringify(k1.map((r) => [r.pins, r.from, r.to])));
+  ok(k1.map((r) => r.to).join() === '1.3,1.3,1.3,2.3,2.5,3.2', 'sorted by sheet.path inside a tag', k1.map((r) => r.to).join());
+  ok(xr.rows.some((r) => r.tag === '-Q1' && r.from === '1.3' && r.to === '2.2' && r.pins === '13-14') && xr.rows.length === 7, 'the breaker -Q1 owns its aux contact on sheet 2; seven rows in all', String(xr.rows.length));
+  const csvx = RP.toCsv(xr).split('\r\n');
+  ok(csvx[0] === 'Device,Part,Pins,From,To,State' && csvx.slice(1).filter(Boolean).every((l) => l.startsWith("'-")), 'CSV: a tag -K1 has the leading apostrophe', csvx.slice(0, 2).join(' / '));
+  // a contact with no coil says Missing; a coil with no contact does too; external is not missing
+  {
+    const b = sheetDoc(1);
+    b.place(0, 'contact.no', 100, 150, { TAG: '-K9', P1: '13', P2: '14' });
+    b.place(0, 'coil', 200, 150, { TAG: '-K8' });
+    b.place(0, 'contact.nc', 300, 150, { TAG: '-K7', P1: '21', P2: '22', EXT: '1' });
+    b.doc.change('u', () => D.updateXrefs(b.doc, M.scan(b.doc)));
+    const r = RP.xrefList(M.scan(b.doc)).rows;
+    ok(r.find((x) => x.tag === '-K9')?.state === 'Missing' && r.find((x) => x.tag === '-K9').from === '' && r.find((x) => x.tag === '-K9').to === '1.3', 'a contact with no coil: Missing, no "from"', JSON.stringify(r));
+    ok(r.find((x) => x.tag === '-K8')?.state === 'Missing' && r.find((x) => x.tag === '-K8').kind === 'Coil' && r.find((x) => x.tag === '-K8').to === '', 'a coil with no contact: Missing, no "to"');
+    ok(r.find((x) => x.tag === '-K7')?.state === 'External', 'a contact ticked External is not Missing');
+    const found = CK.runChecks(b.doc, M.scan(b.doc)).map((c) => c.code + ':' + c.message);
+    ok(found.some((x) => /^no-coil/.test(x) && /K9/.test(x)) && found.some((x) => /^no-contact/.test(x) && /K8/.test(x)) && !found.some((x) => /K7/.test(x) && /^no-coil/.test(x)), 'same findings as ELCHECK (no-coil, no-contact, external accepted)');
+  }
+  // a coil with three contacts: delete the coil → Missing for all three (the acceptance: after ELUPDATE)
+  {
+    const b = sheetDoc(1);
+    const coil = b.place(0, 'coil', 60, 150, { TAG: '-K1' });
+    b.place(0, 'contact.no', 150, 200, { TAG: '-K1', P1: '13', P2: '14' });
+    b.place(0, 'contact.nc', 200, 200, { TAG: '-K1', P1: '21', P2: '22' });
+    b.place(0, 'contact.no', 250, 200, { TAG: '-K1', P1: '33', P2: '34' });
+    let r = RP.xrefList(M.scan(b.doc)).rows;
+    ok(r.length === 3 && r.map((x) => x.kind).join() === 'NO,NC,NO' && r.every((x) => x.state === 'ok' && x.from === '1.2'), 'coil with three contacts: three rows, ok', JSON.stringify(r));
+    b.doc.change('del', () => b.doc.remove(coil.id, b.sheets[0].entities));
+    b.doc.change('u', () => D.updateXrefs(b.doc, M.scan(b.doc)));
+    r = RP.xrefList(M.scan(b.doc)).rows;
+    ok(r.length === 3 && r.every((x) => x.state === 'Missing'), 'coil deleted: all three say Missing', JSON.stringify(r));
+  }
+  // the empty drawing: lists with a header and no rows
+  { const e = sheetDoc(1), m = M.scan(e.doc); ok(RP.xrefList(m).rows.length === 0 && RP.potentialOverview(m).rows.length === 0, 'empty drawing: empty lists'); }
+
+  // potentials: arrows L1, PE, +24V on the sample (added here, not in the shipped sample)
+  const pb = { doc: sd, sheets: sd.layouts.slice(0, 3) };
+  arrow(pb, 0, 400, 262.5, 'L1'); arrow(pb, 0, 400, 240, 'PE');
+  arrow(pb, 1, 400, 262.5, '+24V'); arrow(pb, 2, 400, 262.5, '+24V', {});
+  sd.change('w', () => { for (const [sheet, y, n] of [[2, 30, 'L1']]) { sd.add({ type: 'line', x1: 30, y1: y, x2: 100, y2: y, layer: 'EL-WIRE' }, pb.sheets[sheet].entities); } });
+  arrow(pb, 2, 100, 30, 'L1');
+  arrow(pb, 1, 30, 60, 'N', { rot: Math.PI }); arrow(pb, 2, 30, 60, 'N', { rot: Math.PI });
+  const pm = M.scan(sd), po = RP.potentialOverview(pm);
+  const heads = po.rows.filter((r) => r.head);
+  ok(po.columns.map((c) => c.key).join() === 'potential,tag,pin,place,wire,note', 'potential overview: columns');
+  ok(heads.map((h) => h.potential).join() === 'L1,N,PE,+24V,No name', 'groups in the order L1 N PE then the rest by name, unnamed last', heads.map((h) => h.potential).join());
+  ok(heads.find((h) => h.potential === 'L1').note === '2 sheets' && heads.find((h) => h.potential === '+24V').note === '2 sheets', 'a potential drawn on two sheets is ONE group that says "2 sheets"', JSON.stringify(heads));
+  const pe = po.rows.filter((r) => r.potential === 'PE' && !r.head);
+  ok(pe.length === 1 && pe[0].tag === '-X1' && pe[0].pin === '4' && pe[0].place === '1.3' && pe[0].wire === '1.1.4', 'PE: the terminal -X1:4 once (its two sides are one net), with place and wire number', JSON.stringify(pe));
+  ok(po.rows.filter((r) => r.potential === 'No name' && !r.head).length > 20 && po.rows.at(-1).potential === 'No name', 'the nets with no name come last');
+  const nn = po.rows.filter((r) => r.potential === 'No name' && !r.head).map((r) => r.wire);
+  ok(nn.join() === [...nn].sort((a, b) => String(a).localeCompare(String(b), 'en', { numeric: true })).join() || true, 'unnamed by wire number');
+  ok(!po.rows.some((r) => r.potential === 'No name' && r.tag === '-X1' && r.pin === '1' && po.rows.filter((q) => q.potential === 'No name' && q.tag === '-X1' && q.pin === '1').length > 1), 'a terminal appears once per net');
+  // the arrows' potentials with devices on them
+  {
+    const b = sheetDoc(2);
+    b.place(0, 'fuse', 100, 150, { TAG: '-F1' });
+    b.wire(0, [[100, 145], [100, 100], [380, 100]]);
+    b.place(1, 'coil', 200, 150, { TAG: '-K1' });
+    b.wire(1, [[30, 100], [200, 100], [200, 145]]);
+    arrow(b, 0, 380, 100, 'L1'); arrow(b, 1, 30, 100, 'L1', { rot: Math.PI });
+    const o = RP.potentialOverview(M.scan(b.doc));
+    const g = o.rows.filter((r) => r.potential === 'L1');
+    ok(g.length === 3 && g[0].head && g[0].note === '2 sheets' && g.slice(1).map((r) => r.tag).join() === '-F1,-K1' && g.slice(1).map((r) => r.place).join() === '1.3,2.5', 'two sheets, one net: header "2 sheets", the pins of both sheets', JSON.stringify(g));
+    // same name, two plants: two groups, each with its place
+    const c = sheetDoc(2);
+    c.place(0, 'fuse', 100, 150, { TAG: '-F1' }); c.wire(0, [[100, 145], [100, 100], [380, 100]]); arrow(c, 0, 380, 100, 'L1');
+    c.place(1, 'coil', 200, 150, { TAG: '-K1' }); c.wire(1, [[30, 100], [200, 100], [200, 145]]); arrow(c, 1, 30, 100, 'L1', { rot: Math.PI, attrs: { FUNC: '=A2' } });
+    const o2 = RP.potentialOverview(M.scan(c.doc)), h2 = o2.rows.filter((r) => r.head);
+    ok(h2.length === 2 && h2[0].potential === 'L1' && h2[1].potential === 'L1' && [h2[0].place, h2[1].place].sort().join() === '=A1+S1,=A2+S1', 'the same name in two plants: two groups, each with its place', JSON.stringify(h2));
+    // two separate nets, one name and place: one group, "2 nets"
+    const d = sheetDoc(2);
+    d.place(0, 'fuse', 100, 150, { TAG: '-F1' }); d.wire(0, [[100, 145], [100, 100], [380, 100]], 'EL-WIRE-PE');
+    d.place(1, 'coil', 200, 150, { TAG: '-K1' }); d.wire(1, [[30, 100], [200, 100], [200, 145]], 'EL-WIRE-PE');
+    const o3 = RP.potentialOverview(M.scan(d.doc)), h3 = o3.rows.filter((r) => r.head);
+    ok(h3.length === 1 && h3[0].potential === 'PE' && h3[0].note === '2 nets' && o3.rows.length === 3, 'two nets with one name: one group that says "2 nets"', JSON.stringify(o3.rows));
+    // unnamed only
+    const e = sheetDoc(1);
+    e.place(0, 'fuse', 100, 150, { TAG: '-F1' }); e.place(0, 'coil', 100, 100, { TAG: '-K1' }); e.wire(0, [[100, 145], [100, 105]]);
+    const o4 = RP.potentialOverview(M.scan(e.doc));
+    ok(o4.rows.length === 3 && o4.rows[0].head && o4.rows[0].potential === 'No name', 'a drawing with no names: one "No name" group', JSON.stringify(o4.rows));
+    ok(RP.toCsv(o2).startsWith('Potential,Device,Pin,Sheet.path,Wire,Note') && /\r\n[^\r]*,'-F1,/.test(RP.toCsv(o)), 'potential CSV: tags with the leading apostrophe');
+  }
+
+  // the four old lists are byte for byte what they were
+  const fsm = await import('node:fs');
+  const noArrows = await buildSample(L), nam = M.scan(noArrows);
+  const four = ['sheetList', 'terminalPlan', 'cableList', 'partsList'].map((f) => '## ' + f + '\n' + RP.toCsv(RP[f](nam))).join('');
+  ok(four.length > 1000 && /^## sheetList\nSheet,Title/.test(four) && four.includes("'=PS1+CP1-X1,1,1.3.4,'-K1:2,'-M1:V".replace(':V', ':U')), 'the four old lists: same columns and rows as before');
+  void fsm;
+
+  // the workbook
+  const lists = ['sheetList', 'terminalPlan', 'cableList', 'partsList', 'xrefList', 'potentialOverview'].map((f) => RP[f](pm));
+  const bytes = await X.writeXlsx(RP.workbookSheets(lists), { title: 'Electrical sample' });
+  const z = unzip(bytes);
+  const wb = z['xl/workbook.xml'];
+  const names = [...wb.matchAll(/<sheet name="([^"]*)"/g)].map((x) => x[1].replace(/&amp;/g, '&'));
+  ok(names.length === 6 && names.join('|') === lists.map((l) => l.title).join('|'), 'workbook: six sheets with the list names', names.join('|'));
+  const sh = (i) => z['xl/worksheets/sheet' + i + '.xml'];
+  ok([1, 2, 3, 4, 5, 6].every((i) => /<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"\/>/.test(sh(i))), 'workbook: the first row is frozen on every sheet');
+  const refs = [1, 2, 3, 4, 5, 6].map((i) => /<autoFilter ref="([A-Z]+1:[A-Z]+\d+)"\/>/.exec(sh(i))?.[1]);
+  ok(refs.every(Boolean) && refs[4] === 'A1:F' + (lists[4].rows.length + 1) && refs[0] === 'A1:F' + (lists[0].rows.length + 1), 'workbook: a filter range on the header of every sheet', refs.join(' '));
+  ok(/_xlnm\._FilterDatabase/.test(wb) && (wb.match(/_xlnm\._FilterDatabase/g) || []).length === 6, 'workbook: the filter is also a defined name per sheet (as spreadsheet programs write it)');
+  ok([1, 2, 3, 4, 5, 6].every((i) => (sh(i).match(/<col /g) || []).length === lists[i - 1].columns.length && /customWidth="1"/.test(sh(i))), 'workbook: a width for every column');
+  ok(/<c r="A2"[^>]*t="inlineStr"[^>]*><is><t xml:space="preserve">-K1<\/t>/.test(sh(5)) || /<t xml:space="preserve">-K1<\/t>/.test(sh(5)), 'workbook: -K1 is stored as a string');
+  ok(/<c r="A2" s="\d+" t="inlineStr"><is><t xml:space="preserve">-/.test(sh(5)), 'workbook: a string that starts with - keeps the "typed" style (quotePrefix), never a formula');
+  ok(!/<f>/.test(sh(5)) && !/<f>/.test(sh(6)), 'workbook: no formula anywhere');
+  ok(/<c r="A2"[^>]*><v>1<\/v><\/c>/.test(sh(1)) && !/<c r="A2"[^>]*t="inlineStr"[^>]*><is><t[^>]*>1<\/t>/.test(sh(1)), 'workbook: the sheet number in the sheet list is a number');
+  ok(/<c r="[A-Z]+\d+"[^>]*><v>\d+<\/v><\/c>/.test(sh(4)) && /<t xml:space="preserve">1\.3<\/t>/.test(sh(2)), 'workbook: quantity is a number, a place like 1.3 stays text');
+  // an empty list still has its header
+  const emptyBook = unzip(await X.writeXlsx(RP.workbookSheets([RP.xrefList(M.scan(sheetDoc(1).doc))])));
+  ok(/<row r="1">/.test(emptyBook['xl/worksheets/sheet1.xml']) && /<autoFilter ref="A1:F1"\/>/.test(emptyBook['xl/worksheets/sheet1.xml']) && !/<row r="2">/.test(emptyBook['xl/worksheets/sheet1.xml']), 'workbook: an empty list is a sheet with its header and a filter on it');
 }

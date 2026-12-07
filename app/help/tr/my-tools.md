@@ -2,7 +2,7 @@
 title: Kendi düğmeleriniz (Araçlarım)
 summary: Kendi makrolarınızı çalıştıran araç çubuğu düğmeleri ekleyin, onlara kısayol tuşları verin, bunları bir dosya olarak paylaşın ve bir CUIx özelleştirme dosyasından düğmeleri getirin.
 keywords: araçlarım, özel düğmeler, araç çubuğu düğmeleri, makro, makrolar, cui, cuix, özelleştir, menü, kısayol tuşları, klavye kısayolları, diesel, ^c^c, düğmeleri içe aktar, düğmeleri dışa aktar
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Öğreneceğiniz şeyler

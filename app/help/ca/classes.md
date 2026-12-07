@@ -2,7 +2,7 @@
 title: Organitza un dibuix amb classes
 summary: Les classes ordenen els objectes d'una segona manera, a través de les capes (Lighting-Fixtures-Spot): mostra'ls i amaga'ls, dona'ls un color, tipus de línia, gruix de línia, farciment i estil de text que els objectes poden prendre «per classe», i defineix la classe on van els objectes nous.
 keywords: classe, classes, CLASSES, CLS, CLASS, per classe, ByClass, classe activa, usa en crear, Cap, capa de disseny, escala de capa, elevació, Vectorworks
-from: 672de9cb
+from: 99f6b371
 ---
 
 Les capes indiquen *on* pertany un objecte al dibuix; les classes indiquen *què* és. Un mur de la capa `Level 1` pot estar a la classe `Walls-Exterior`, i un llum puntual de la capa `Ceiling` a la classe `Lighting-Fixtures-Spot`. Pots amagar tots els llums de totes les capes d'una vegada, o fer que tots els murs exteriors surtin més gruixuts en el traçat, sense moure res entre capes.

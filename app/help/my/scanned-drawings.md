@@ -2,7 +2,7 @@
 title: စကင်ဖတ်ထားသော ပုံဆွဲများနှင့် trace
 summary: စကင်ဖတ်ထားသော စာရွက်တစ်ရွက်ကို ထည့်ပါ၊ အတိုင်းအတာချပြီး စတုရန်းဖြစ်အောင် ညှိပါ၊ သန့်စင်ပါ၊ အပိုင်းအစများကို ဖျက်ပါ၊ ၎င်း၏ မျဉ်းများသို့ snap လုပ်ပြီး မျဉ်းနှင့် အဝိုင်းအဖြစ် trace လုပ်ပါ။
 keywords: စကင်, စကင်ဖတ်ထားသော ပုံဆွဲ, raster, tiff, jpeg, png, အတိုင်းအတာ, align, deskew, despeckle, threshold, အဖြူအမည်း, crop, erase, trace, vectorize, snap, arcs, hatching, စက္ကူပုံဆွဲများ, ဟောင်းသော ပုံဆွဲများ, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## စက္ကူစာရွက်မှ ပုံဆွဲ object များအထိ

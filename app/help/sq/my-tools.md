@@ -2,7 +2,7 @@
 title: Butona të tuajt (Veglat e mia)
 summary: Shto butona në shiritin e veglave që ekzekutojnë makrot e tua, jepu atyre tasta shkurtoresh, ndaji si skedar dhe merr butona nga një skedar personalizimi CUIx.
 keywords: veglat e mia, butona të personalizuar, butona të shiritit, makro, makrot, cui, cuix, personalizo, meny, tasta shkurtoresh, diesel, ^c^c, importo butona, eksporto butona
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Çfarë do të mësosh

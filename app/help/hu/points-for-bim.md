@@ -2,7 +2,7 @@
 title: Pontok BIM-programokhoz
 summary: Pontok és a leírással ellátott blokkok beszúrási pontjainak exportálása CSV vagy TXT fájlba, amelyet BIM- és felmérőprogramok importálnak.
 keywords: exportpoints, pontok exportálása, pontok, csv, txt, pnezd, penzd, xyz, felmérési pontok, koordináták, bim, kitűzés, pontfájl, északi koordináta, keleti koordináta, magasság
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Amit elkészít

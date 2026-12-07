@@ -2,7 +2,7 @@
 title: Werk aan een tekening saam met Live TeamWork
 summary: Wat in CadCraft verander terwyl jy in 'n Live TeamWork-sessie vanaf CadCraft Studio is: ander mense se wysers en seleksies, voorwerpe wat iemand wysig, die gasheer se slotte, jou eie ontdoen, en aansluiting vanaf 'n blaaier op dieselfde netwerk.
 keywords: live, live teamwork, studio live, saam, samewerk, saam wysig, sessie, deel live, sluit aan, wyser, vashou, wysig, slot, livelock, liveunlock, livehold, laag vashou, gebied vashou, hangslot, ontdoen, gasheer, assistent, dieselfde lêer, baie mense, stadig, limiet, wie het verander, onlangse wysigings, wysigingslogboek
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Wat jy sal leer

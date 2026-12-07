@@ -2,7 +2,7 @@
 title: Vlastní tlačítka (Moje nástroje)
 summary: Přidávejte tlačítka na panel nástrojů, která spouštějí vlastní makra, přiřaďte jim klávesové zkratky, sdílejte je jako soubor a převezměte tlačítka ze souboru úprav CUIx.
 keywords: moje nástroje, vlastní tlačítka, tlačítka panelu nástrojů, makro, makra, cui, cuix, přizpůsobit, nabídka, klávesové zkratky, zkratky, diesel, ^c^c, importovat tlačítka, exportovat tlačítka
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Co se naučíte

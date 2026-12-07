@@ -2,7 +2,7 @@
 title: Subxacentes PDF e importación de PDF
 summary: Coloque unha páxina PDF baixo o debuxo para calcala e trazala, ou converta as liñas e o texto da páxina en obxectos do debuxo.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, subxacente, calcar, importar pdf, escaneo, planta, esvaecer, recortar, capas, enganche, abrir pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Dúas formas de traer unha páxina PDF

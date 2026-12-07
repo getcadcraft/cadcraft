@@ -2,7 +2,7 @@
 title: Botóns propios (As miñas ferramentas)
 summary: Engada botóns á barra de ferramentas que executan as súas propias macros, asígnelles teclas de atallo, compártaos como ficheiro e traia botóns dun ficheiro de personalización CUIx.
 keywords: as miñas ferramentas, botóns personalizados, botóns da barra de ferramentas, macro, macros, cui, cuix, personalizar, menú, teclas de atallo, atallos de teclado, diesel, ^c^c, importar botóns, exportar botóns
-from: 36618802
+from: dad2ecc0
 ---
 
 ## O que vai aprender

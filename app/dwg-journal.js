@@ -136,7 +136,7 @@ export function applyEntries(doc, entries) {
 /** The deltas of a recovered copy, oldest first, as one list of entries. */
 export function foldEntries(segments = []) {
   const out = [];
-  for (const s of segments) { if (!s || s.kind !== DELTA_KIND) throw new Error('Not a drawing change.'); out.push(...s.entries); }
+  for (const s of segments) { if (!s || s.kind !== DELTA_KIND) throw new Error('Not a drawing change.'); out.push(...s.entries); }   // i18n-ignore: developer assertion on a corrupt journal segment, not a person's text
   return out;
 }
 export const DELTA_KIND = 'cadcraft-dwg-delta';

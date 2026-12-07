@@ -90,11 +90,11 @@ The step is 90° until you change it: type {{cmd:POLARANG}}, press {{key:Enter}}
 
 With {{ui:Polar}} on as well, acquired points track at every polar angle. Up to seven points are kept, until the command ends. {{key:Shift}} turns tracking off for one click, like snaps.
 
-A distance typed while the pointer is on a tracking line goes along that line from the acquired point, not from the last point: in {{cmd:LINE}}, rest on a corner, move up from it and type `25` to start the line 25 above the corner. It works the same for the first point of a command (a circle's centre, a wall's start) and for every later point.
+A distance typed while the pointer is on a tracking line goes along that line from the acquired point, not from the last point: in {{cmd:LINE}}, rest on a corner, move up from it and type `25` to start the line 25 above the corner. It works the same for the first point of a command (a circle's center, a wall's start) and for every later point.
 
 ## A point at a distance from another point (From)
 
-Type `FROM` (or `FRO`) at any prompt that asks for a point to place the point at a set distance from a point you pick, such as a circle's centre 300 along a line from where two lines meet:
+Type `FROM` (or `FRO`) at any prompt that asks for a point to place the point at a set distance from a point you pick, such as a circle's center 300 along a line from where two lines meet:
 
 1. Start the command, for example `C` for a circle, and type `FROM` at `Specify center point`.
 2. At `Base point (FROM)`, click the point to measure from. Snaps work here, and so do snap words such as `INT` or `END`.

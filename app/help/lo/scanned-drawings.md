@@ -2,7 +2,7 @@
 title: ແບບແຕ້ມທີ່ສະແກນ ແລະ ການ trace
 summary: ນຳເອົາແຜ່ນທີ່ສະແກນເຂົ້າມາ, ປັບມາດຕາສ່ວນ ແລະ ຄວາມຕັ້ງສາກ, ເຮັດຄວາມສະອາດ, ລຶບບາງສ່ວນ, ຈັບເສັ້ນຂອງມັນ ແລະ trace ເປັນເສັ້ນ ແລະ ເສັ້ນໂຄ້ງ.
 keywords: scan, ແບບແຕ້ມທີ່ສະແກນ, scanned drawing, raster, tiff, jpeg, png, ມາດຕາສ່ວນ, scale, ຈັດແນວ, align, deskew, despeckle, threshold, ຂາວດຳ, black and white, crop, ລຶບ, erase, trace, vectorize, snap, ເສັ້ນໂຄ້ງ, arcs, hatching, ແບບເຈ້ຍ, paper drawings, ແບບເກົ່າ, old drawings, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## ຈາກແຜ່ນເຈ້ຍ ໄປເປັນວັດຖຸແບບແຕ້ມ

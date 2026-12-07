@@ -2,7 +2,7 @@
 title: 図面に拘束を付ける
 summary: 幾何拘束と寸法拘束で線を水平に保ち、端点を揃え、寸法を固定します。寸法を変更すると図面もそれに従います。
 keywords: 拘束, 拘束条件, パラメトリック, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, 自由度, 完全拘束
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## 作るもの

@@ -2,7 +2,7 @@
 title: Przyciski własne (Moje narzędzia)
 summary: Dodawaj przyciski na pasku narzędzi, które uruchamiają własne makra, nadawaj im klawisze skrótu, udostępniaj je jako plik i przenoś przyciski z pliku dostosowania CUIx.
 keywords: moje narzędzia, własne przyciski, przyciski na pasku narzędzi, makro, makra, cui, cuix, dostosuj, menu, klawisze skrótu, skróty klawiszowe, diesel, ^c^c, importuj przyciski, eksportuj przyciski
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Czego się nauczysz

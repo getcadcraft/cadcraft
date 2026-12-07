@@ -2,7 +2,7 @@
 title: Lisää teksti ja tunnisteet
 summary: Sijoita huonetunnisteet yksirivisellä tekstillä, kirjoita rivittyviä huomautuksia kappaleentekstinä paikan päällä ja muokkaa tekstiä jälkikäteen.
 keywords: teksti, dtext, mtext, mleader, multileader, viitenuoli, revcloud, revisiopilvi, pilvi, etsi, korvaa, etsi ja korvaa, kappale, rivitys, riviväli, tunniste, huomautus, merkintä, korkeus, tasaus, textmask, taustanaamio, naamio, peite, kierto, muokkaa tekstiä, ddedit, textedit, fontti
-from: 4b76be99
+from: 30d43808
 ---
 
 ## Mitä teet

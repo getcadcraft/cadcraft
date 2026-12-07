@@ -2,7 +2,7 @@
 title: Punte vir BIM-programme
 summary: Voer punte, en die invoegpunte van blokke met 'n beskrywing, uit na 'n CSV- of TXT-lêer wat BIM- en opmetingsprogramme invoer.
 keywords: exportpoints, uitvoer punte, punte, csv, txt, pnezd, penzd, xyz, opmetingspunte, koördinate, bim, uitsit, puntlêer, noord, oos, hoogte
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Wat jy gaan maak

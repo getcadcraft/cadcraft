@@ -2,7 +2,7 @@
 title: Schetsen naar en van andere onderdeelmodelleurs verplaatsen
 summary: Schrijf een macro die uw tekening opnieuw opbouwt als één beperkte schets in een onderdeelmodelleur, en open een schets die daaruit is geëxporteerd.
 keywords: schets, macro, swb, vba, export, onderdeelmodelleur, globale variabelen, vergelijkingen, relaties, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

@@ -2,7 +2,7 @@
 title: உரையையும் லேபிள்களையும் சேர்
 summary: ஒற்றை வரி உரையுடன் அறை லேபிள்களை வை, பத்தி உரையை அது இருக்கும் இடத்திலேயே தட்டச்சு செய்து மடிக்கப்பட்ட குறிப்புகளை எழுது, பின்னர் உரையைத் திருத்து.
 keywords: text, dtext, mtext, mleader, multileader, வழிகாட்டி, revcloud, revision cloud, திருத்த மேகம், cloud, மேகம், find, replace, கண்டறி, மாற்று, கண்டறிந்து மாற்று, paragraph, பத்தி, wrap, மடிப்பு, line spacing, வரி இடைவெளி, label, லேபிள், note, குறிப்பு, annotation, குறிப்புரை, height, உயரம், justify, சீரமை, textmask, background mask, பின்புல மறைப்பு, mask, மறைப்பு, wipeout, அழிப்பு, rotation, சுழற்சி, edit text, உரையைத் திருத்து, ddedit, textedit, font, எழுத்துரு
-from: 4b76be99
+from: 30d43808
 ---
 
 ## நீங்கள் என்ன உருவாக்குவீர்கள்

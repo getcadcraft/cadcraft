@@ -136,6 +136,9 @@ body:not([data-shell-tb="labels"]) .cc.cc-top-compact .cc-in-tool > span {
 .cc-h { font-size: var(--fs-sm); font-weight: 700; font-stretch: 112%; margin: 0 0 .5rem; }
 .cc-sec-head .cc-h { margin: 0; }
 .cc-note, .cc-muted { color: var(--ink-2); font-size: .875rem; margin: .5rem 0 0; }
+/* FX.723 (m-1743): Properties says why objects select together (a block, a group) and offers the button that takes them apart */
+.cc-why { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; margin: .5rem 0 .75rem; padding: .5rem .625rem; border: 1px solid var(--ws-line, var(--line, currentColor)); border-radius: .25rem; }
+.cc-why .cc-note { margin: 0; }
 .cc-linkbtn { font: inherit; font-size: .875rem; font-weight: 600; color: var(--action); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .cc-linkbtn:hover { text-decoration-thickness: 2px; }
 .cc-sec-tools { display: inline-flex; align-items: baseline; gap: .75rem; }
@@ -330,6 +333,8 @@ body:not([data-shell-tb="labels"]) .cc.cc-top-compact .cc-in-tool > span {
 .cc-bedit > span { white-space: nowrap; }
 .cc-bedit > .cc-select { width: auto; max-width: 12rem; padding: .15rem .35rem; }   /* the visibility state (DB.9) */
 .cc-bedit > .cc-te-btn { white-space: nowrap; }
+.cc-inside-switch { display: inline-flex; gap: .25rem; }   /* MW.90: Show / Fade / Hide the rest */
+.cc-inside-switch > .cc-te-btn { white-space: nowrap; }
 .cc-te { position: absolute; z-index: 4; display: flex; flex-direction: column; gap: .25rem; }   /* MTEXT / TEXTEDIT in place */
 .cc-te-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .45rem; padding: .3rem .45rem; font-size: .8125rem;
@@ -415,6 +420,17 @@ body:not([data-shell-tb="labels"]) .cc.cc-top-compact .cc-in-tool > span {
   border-radius: var(--radius);
 }
 .cc-dialog::backdrop { background: color-mix(in srgb, var(--ink) 35%, transparent); }
+/* Compact type in every dialog, the shell Settings size (owner 2026-12-03, after CivilCraft FX.806): labels, fields and buttons
+   took the page's base size (up to 125% on wide screens). Touch screens keep finger-sized buttons. */
+.cc-dialog { font-size: .8125rem; line-height: 1.4; }
+.cc-dialog :is(label, input, select, textarea) { font-size: .8125rem; }
+@media (pointer: fine) { .cc-dialog .btn-sm-cc { min-height: 2rem; padding: .3rem .75rem; font-size: .8125rem; } }
+/* One close button size in every dialog's title bar (owner 2026-12-03: "not consistent ... the same universal size"):
+   a 1.5rem square with a .8125rem x (owner: "large and ugly", made smaller), wherever the app drew it; finger-sized on touch screens. */
+.cc-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.5rem; height: 1.5rem; min-width: 1.5rem; min-height: 1.5rem; padding: 0; margin: 0 -.25rem 0 auto; font-size: .8125rem; line-height: 1; color: var(--ink); background: transparent; border: var(--pen-1) solid transparent; border-radius: var(--radius); cursor: pointer; }
+.cc-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child):hover { border-color: var(--line); background: var(--sheet); }
+.cc-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) > .bi { font-size: .8125rem; line-height: 1; }
+@media (pointer: coarse) { .cc-dialog [class*="-head"] button:has(> .bi-x-lg:only-child, > .bi-x:only-child) { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; min-height: 2.25rem; } }
 .cc-plot { display: flex; flex-direction: column; max-height: calc(100vh - 2.5rem); }
 .cc-plot-head, .cc-plot-foot { display: flex; align-items: center; gap: .75rem; padding: .65rem 1rem; }
 .cc-plot-head { justify-content: space-between; border-bottom: var(--pen-1) solid var(--line); }
@@ -639,6 +655,9 @@ html.cc-phone .cc-seltotals { display: none; }
 .cc-3d-over { cursor: crosshair; touch-action: none; }
 .cc-3d-over.is-orbit { cursor: grab; }
 .cc-3d-bar { position: absolute; left: 5.5rem; right: .5rem; bottom: .35rem; display: flex; justify-content: space-between; gap: 1rem; pointer-events: none; font-size: .75rem; color: var(--ink-2); }
+.cc-3d-again { pointer-events: auto; }
+.ccacis-q { display: grid; gap: .35rem; }
+.ccacis-q-custom { display: grid; grid-template-columns: 1fr 8rem; gap: .25rem .5rem; align-items: center; }
 .cc-3d-tip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cc-3d-style { flex: 0 0 auto; }
 .cc-menu-list button[aria-checked="true"]::after { content: "✓"; }
@@ -1251,7 +1270,7 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
    is under the card and whose own pointer is switched off (.cc-xhair-on), so over the card there was no pointer at all. */
 .cc-hint { pointer-events: auto; cursor: default; }
 
-/* DWF6 ePlot properties (plot-ui.js, dwf.js) */
+/* DWF6 ePlot properties (plot-ui.js, dwf.js; PR getcadcraft/cadcraft#13) */
 .cc-dialog[data-dwf] { width: min(46rem, 94vw); max-width: none; }
 .cc-dwf { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(92vh, 52rem); }
 .cc-dwf-body { font-size: .875rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: .9rem 1.2rem; padding: .9rem 1rem; overflow: auto; align-content: start; }
@@ -1265,3 +1284,53 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
 .cc-dwf-fonts .cc-ds-check, .cc-dwf-body .cc-props .cc-ds-check { display: flex; align-items: center; gap: .35rem; }
 .cc-dwf-list { display: grid; gap: .2rem; margin-left: 1.4rem; max-height: 8rem; overflow: auto; }
 .cc-dwf-body > .cc-note { grid-column: 1 / -1; margin: 0; }
+/* MW.24: the Layer walk window (laywalk-ui.js), not modal */
+.cc-laywalk { position: fixed; right: 1rem; top: 5rem; z-index: 60; width: min(21rem, calc(100vw - 2rem)); display: grid; gap: .4rem; padding: .6rem; background: #fff; border: 1px solid var(--cc-line, #c9ced6); border-radius: .5rem; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
+.cc-lw-list { display: grid; grid-auto-rows: max-content; align-content: start; gap: .2rem; max-height: 16rem; overflow: auto; }
+.cc-lw-list:focus-visible { outline: 2px solid #0d6efd; outline-offset: 1px; }
+.cc-lw-item { display: grid; grid-template-columns: auto 1fr; column-gap: .4rem; padding: .25rem .4rem; border: 1px solid var(--cc-line, #c9ced6); border-radius: .3rem; background: #fff; cursor: pointer; }
+.cc-lw-item { align-content: start; line-height: 1.25; }
+.cc-lw-item > * { margin: 0; }
+.cc-lw-item .cc-note { grid-column: 2; }
+.cc-lw-item.is-sel { border-color: #0d6efd; background: rgba(13, 110, 253, .08); }
+.cc-lw-item.is-empty .cc-lw-name { opacity: .7; font-style: italic; }
+.cc-laywalk .cc-input { background: #fff; width: 100%; min-width: 0; }
+/* MW.25 CLEANUP window */
+.cc-geomclean { position: fixed; right: 1rem; top: 5rem; z-index: 60; width: min(24rem, calc(100vw - 2rem)); display: grid; gap: .4rem; padding: .6rem; background: #fff; border: 1px solid var(--cc-line, #c9ced6); border-radius: .5rem; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
+.cc-gc-tol { display: grid; grid-template-columns: 1fr 1fr auto; gap: .4rem; align-items: end; }
+.cc-gc-tol label { display: grid; gap: .15rem; font-size: .85rem; }
+.cc-gc-list { display: grid; grid-auto-rows: max-content; align-content: start; gap: .2rem; max-height: 18rem; overflow: auto; }
+.cc-gc-list:focus-visible { outline: 2px solid #0d6efd; outline-offset: 1px; }
+.cc-gc-head { font-weight: 600; font-size: .85rem; margin-top: .3rem; }
+.cc-gc-item { display: grid; grid-template-columns: auto 1fr; column-gap: .4rem; row-gap: .2rem; padding: .25rem .4rem; border: 1px solid var(--cc-line, #c9ced6); border-radius: .3rem; background: #fff; cursor: pointer; line-height: 1.25; }
+.cc-gc-item.is-sel { border-color: #d6336c; background: #fff0f6; }
+.cc-gc-item.is-locked { opacity: .65; }
+.cc-gc-choice { grid-column: 2; }
+
+/* 0.13 MW.22: Settings › Marking menu: the eight slots laid out as a compass */
+.cc-mm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0;max-width:30rem}
+.cc-mm-grid select{width:100%;min-width:0}
+.cc-mm-ctx{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+
+/* Font dropdown (0.13 FX.831; font-picker.js): Text style dialog and MTEXT editor */
+.cc-fp { position: relative; display: inline-block; min-width: 0; max-width: 100%; }
+.cc-ts-field .cc-fp { display: block; }
+.cc-fp-btn { display: flex; align-items: center; justify-content: space-between; gap: .4rem; width: 100%; text-align: left; cursor: pointer; }
+.cc-fp-face { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cc-fp-caret { flex: 0 0 auto; font-size: .7rem; color: var(--ink-2); }
+.cc-fp-list { position: fixed; z-index: 60; overflow-y: auto; padding: .2rem; font-size: .875rem; color: var(--ink); background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
+.cc-fp-list[hidden], .cc-fp-other[hidden], .cc-fp-note[hidden] { display: none; }
+.cc-fp-list:focus { outline: none; }
+.cc-fp-head { padding: .3rem .5rem .1rem; font-size: .75rem; font-weight: 600; color: var(--ink-2); }
+.cc-fp-opt { padding: .25rem .6rem; border-radius: var(--radius); cursor: pointer; white-space: nowrap; font-size: .9375rem; }
+.cc-fp-opt.is-sel { font-weight: 700; }
+.cc-fp-opt.is-sel::after { content: " \2713"; font-weight: 400; }
+.cc-fp-opt.is-active { background: var(--sheet); outline: var(--pen-1) solid var(--ink); outline-offset: -1px; }
+.cc-fp-otheropt { margin-top: .2rem; border-top: var(--pen-1) solid var(--line); border-radius: 0 0 var(--radius) var(--radius); font-size: .875rem; }
+.cc-fp-local { display: block; width: 100%; margin: .1rem 0; padding: .25rem .6rem; font: inherit; font-size: .875rem; text-align: left; color: var(--ink); background: none; border: var(--pen-1) dashed var(--ink-2); border-radius: var(--radius); cursor: pointer; }
+.cc-fp-local:hover { background: var(--sheet); }
+.cc-fp-msg { padding: .3rem .6rem; font-size: .8125rem; color: var(--ink-2); white-space: normal; max-width: 18rem; }
+.cc-fp-other { display: block; margin-top: .25rem; width: 100%; }
+.cc-te-fbar .cc-fp.cc-te-font { width: 10rem; }
+.cc-te-fbar .cc-fp-btn { padding: .15rem .35rem; }
+.cc-te-fbar .cc-fp-other { position: absolute; z-index: 5; }

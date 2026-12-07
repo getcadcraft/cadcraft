@@ -2,7 +2,7 @@
 title: Excepcions de classe per finestra gràfica
 summary: En un full, amagueu una classe o doneu-li un altre color, gruix de línia o farciment només en una finestra gràfica; el model i les altres finestres es mantenen com estan.
 keywords: finestra gràfica, excepció de classe, excepció de finestra gràfica, amagar classe en finestra gràfica, full, presentació, VPLAYER, traçat, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Un full sovint mostra el mateix model més d'una vegada: un plànol amb el mobiliari i un plànol sense ell, o un plànol d'il·luminació on només els llums són en color. Una excepció de classe de finestra gràfica canvia com es mostra una [classe](topic:classes) **només en aquesta finestra gràfica**.

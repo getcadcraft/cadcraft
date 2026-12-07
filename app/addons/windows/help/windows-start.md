@@ -1,6 +1,6 @@
 ---
 title: Windows and doors: place and lay out
-summary: Place a window or door by its frame size, set its layout of panes and openings, choose the profile system and colour.
+summary: Place a window or door by its frame size, set its layout of panes and openings, choose the profile system and color.
 section: tasks
 order: 1
 keywords: window, door, pvc, aluminium, aluminum, profile, frame, sash, mullion, transom, tilt and turn, layout, elevation
@@ -12,10 +12,10 @@ Type {{cmd:WINDOW}} (or `WIN`). Click the lower left corner of the window's oute
 
 - {{ui:Size}}: the outer size of the frame, `1500x1200` (in the drawing's units).
 - {{ui:Layout}}: the panes and how they open (below).
-- {{ui:System}}: the profile system (the three that come with the add-on are generic examples). {{ui:Colour}} and {{ui:Glass}} (the build as it is written on your order, such as `4/16/4`).
+- {{ui:System}}: the profile system (the three that come with the add-on are generic examples). {{ui:Color}} and {{ui:Glass}} (the build as it is written on your order, such as `4/16/4`).
 - {{ui:Kind}}: window or door. A door has a threshold profile along the bottom and a square cut where its sides meet it.
 
-Press Enter to finish. Change anything later in Properties: size, layout, system, colour, glass.
+Press Enter to finish. Change anything later in Properties: size, layout, system, color, glass.
 
 ## Layout
 

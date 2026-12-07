@@ -2,7 +2,7 @@
 title: Kagua nukta za kama-zilivyojengwa
 summary: Soma nukta ambazo timu ya upimaji ilipima na uzilinganishe na nukta na bloku za mchoro: ndani au nje ya uvumilivu, zisizopimwa, za ziada — zimewekwa alama kwenye mchoro na kuandikwa kama ripoti ya CSV.
 keywords: kama-zilivyojengwa, as built, as-built, asbuilt, upimaji, total station, kuweka mipaka, kuweka vigingi, faili ya nukta, csv, txt, pnezd, penzd, xyz, uvumilivu, tofauti, kagua, linganisha, exportpoints, nukta za mpangilio
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (kifupisho ASB) ni nusu nyingine ya {{cmd:EXPORTPOINTS}}: unahamisha nukta za mchoro kwa ajili ya uwanjani, timu inazipanga na kupima kilichojengwa, na ASBUILT inalinganisha faili yao na mchoro.

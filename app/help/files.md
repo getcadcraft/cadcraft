@@ -13,6 +13,7 @@ keywords: xclip, clip, xclip boundary, bind clipped, dwg, dxf, pdf, r12, open, s
 | DXF (text or binary, any version) | Yes | Yes, as DXF R12, or as DXF 2000, 2004, 2007, 2010, 2013 or 2018, text or binary | A binary DXF opens like a text one and saves back as binary. A DXF saves back in the version it came in. |
 | DWG | Yes | Yes, as DWG (AutoCAD 2000, 2004, 2007, 2010, 2013 or 2018) | Read and written by CadCraft's own DWG library (AutoCAD R13 to 2018 files). Your DWG is never changed. Damaged files, or versions the reader does not handle, are refused with a message. |
 | PDF | Brings a page in: as an underlay or as objects ([PDF underlays](topic:pdf-underlay)) | Yes, by plotting | Vector PDF of a sheet, or of the model at a scale. |
+| Web page (HTML) | No | Yes, by plotting | One `.html` file of a sheet or the model that opens offline in any browser, with pan, zoom, a layer list and a distance measure ([Plot to PDF](topic:plot-pdf#save-as-a-web-page)). |
 
 Each drawing you open (or start with {{ui:New}}) gets its own tab over the drawing area; a new drawing nobody has touched yet is used instead of adding a tab. Click a tab to switch, its {{ui:×}} to close it (CadCraft asks first if there are unsaved changes), or tile the open drawings side by side: see [Split the screen](topic:split-screen).
 
@@ -61,7 +62,7 @@ There are three ways to save. Each one downloads a copy.
 
 **Old code pages.** A DXF in an old code page (the DOS pages 437, 850, 852, 855, 857, 860, 861, 863, 864, 865, 866 and 869, the Windows pages 1250 to 1258, the Cyrillic, Greek, Turkish, Baltic, Thai, Chinese, Japanese and Korean pages, ISO 8859 and Mac Roman) opens with its text right. The Korean Johab page is not read.
 
-**The view.** A drawing saved here opens on the view you left it at, in CadCraft and in other programs: the file keeps the centre and height of the view in its active viewport record. Each sheet's own view is kept apart from the model's. {{ui:Settings}} › {{ui:When a saved drawing opens}} switches to {{ui:Zoom to the whole drawing}}. A file whose saved view does not show its drawing always opens zoomed to the whole drawing.
+**The view.** A drawing saved here opens on the view you left it at, in CadCraft and in other programs: the file keeps the center and height of the view in its active viewport record. Each sheet's own view is kept apart from the model's. {{ui:Settings}} › {{ui:When a saved drawing opens}} switches to {{ui:Zoom to the whole drawing}}. A file whose saved view does not show its drawing always opens zoomed to the whole drawing.
 
 The browser downloads `<drawing name>.dwg` or `<drawing name>.dxf`. Every save is a **new download**; the file you opened is never overwritten or changed. The history confirms it, for example "Saved a copy as Plan.dwg (DWG (AutoCAD 2018)). Your original Plan.dxf is unchanged." For a DXF it says "(DXF R12, opens in any CAD program)". The lines under it list anything that changed on the way.
 
@@ -129,7 +130,7 @@ To keep working on a drawing over several days, save as DXF and open that DXF ne
 
 ## Linked drawings (external references)
 
-{{cmd:XATTACH}} (`XA`, or {{ui:Blocks}} › {{ui:More}} › {{ui:Link a drawing (xref)}}) links another DWG or DXF: pick the file, then click where it goes ({{key:Enter}} puts it at 0,0). It comes in as one block named after the file, at the right scale when the two drawings have different units. Its layers and blocks keep their names with the link's name in front — `Plan|Walls`, `Plan|Door` — so they never mix with yours: turn the linked layers on and off, freeze or lock them like your own. A link is read-only: change the other drawing and reload it. What you set on a link's layers (colour, linetype, lineweight, on/off, freeze, lock, plot) is kept when you reload it, when you save the drawing as DWG while the link is still a link, and when another drawing links this one.
+{{cmd:XATTACH}} (`XA`, or {{ui:Blocks}} › {{ui:More}} › {{ui:Link a drawing (xref)}}) links another DWG or DXF: pick the file, then click where it goes ({{key:Enter}} puts it at 0,0). It comes in as one block named after the file, at the right scale when the two drawings have different units. Its layers and blocks keep their names with the link's name in front — `Plan|Walls`, `Plan|Door` — so they never mix with yours: turn the linked layers on and off, freeze or lock them like your own. A link is read-only: change the other drawing and reload it. What you set on a link's layers (color, linetype, lineweight, on/off, freeze, lock, plot) is kept when you reload it, when you save the drawing as DWG while the link is still a link, and when another drawing links this one.
 
 {{cmd:XREF}} (`XR`): `?` lists the links (loaded or not, which file, how many references); `A` attaches; `R` reloads one from its file (pick the file again: the browser cannot reach your folders on its own); `B` binds one (it becomes ordinary blocks and layers named `Plan$0$Walls`); `D` detaches one (its references and layers go). Each is one undo step.
 

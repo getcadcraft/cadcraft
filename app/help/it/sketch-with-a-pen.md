@@ -2,7 +2,7 @@
 title: Schizzare con una penna e ottenere geometria precisa
 summary: Disegnare a mano libera con una penna, il mouse o un dito, e ogni tratto diventa una linea, un cerchio, un arco, un rettangolo o una polilinea puliti quando si solleva la penna, agganciati a ciò che è già disegnato, con la dimensione pronta per essere sovrascritta.
 keywords: schizzo, penna, pennino, mano libera, dito, pulire, preciso, snap, SKETCHLIVE, SKETCHFIX, dimensione, digitare sopra, pressione, spessore di linea, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Avviare {{cmd:SKETCHLIVE}} (oppure scegliere **Disegna › Altro › Schizzo con penna**) e disegnare un tratto premendo e trascinando. Quando si solleva la penna, CadCraft legge ciò che si intendeva e lo mette nel disegno:

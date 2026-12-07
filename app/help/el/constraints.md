@@ -2,7 +2,7 @@
 title: Περιορισμός ενός σχεδίου
 summary: Κρατήστε τις γραμμές οριζόντιες, τα άκρα ενωμένα και τις διαστάσεις σταθερές με γεωμετρικούς περιορισμούς και περιορισμούς διαστάσεων, και αφήστε το σχέδιο να ακολουθεί όταν αλλάζετε μια διάσταση.
 keywords: περιορισμός, περιορισμοί, παραμετρικό, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, βαθμοί ελευθερίας, πλήρως περιορισμένο
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Τι θα δημιουργήσετε

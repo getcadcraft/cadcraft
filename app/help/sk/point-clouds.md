@@ -2,7 +2,7 @@
 title: Trasovanie skutočného stavu nad mračnom bodov
 summary: Pripojte laserové skenovanie (LAS, LAZ, E57, PLY, PCD, PTX, PTS alebo XYZ) pod výkres, vytvorte rez pôdorysu a kreslite steny, dvere a stĺpy s prichytením na jeho body.
 keywords: mračno bodov, pointcloudattach, pcattach, pointcloud, pc, laserové skenovanie, skenovanie, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, skutočné vyhotovenie, as-built, as built, prieskum, rez, rez pôdorysu, uzol, prichytenie, trasovanie, jestvujúce podmienky
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## Čo vytvoríte

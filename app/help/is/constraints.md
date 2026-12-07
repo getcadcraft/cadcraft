@@ -2,7 +2,7 @@
 title: Þvinga teikningu
 summary: Haltu línum láréttum, endum saman og stærðum föstum með rúmfræðilegum og málþvingunum, og láttu teikninguna fylgja þegar þú breytir stærð.
 keywords: þvingun, þvinganir, breytur, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, frelsisgráður, fullþvingað
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Hvað þú gerir

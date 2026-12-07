@@ -2,7 +2,7 @@
 title: Zjednodušená príručka: 40 bežných príkazov
 summary: Jedna strana so 40 príkazmi, ktoré použijete najčastejšie, s ich krátkymi názvami a klávesmi, ktoré šetria čas. Stiahnite si ju ako PDF na tlač.
 keywords: zjednodušená príručka, rýchly prehľad, príkazy, aliasy, krátke názvy, začiatočník, zmazať, orezať, tlač, pdf, skratky
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Napíšte krátky názov (alias) a stlačte Enter alebo kliknite na nástroj. Esc zruší príkaz. Enter na prázdnom riadku zopakuje posledný príkaz.

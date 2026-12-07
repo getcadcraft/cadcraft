@@ -29,7 +29,7 @@
  */
 
 export const LINES_MAX = 12;
-export const DEFAULTS = Object.freeze({ dock: 'bottom', lines: null, fx: 0.5, fy: 0.92, w: null, width: 'app' });
+export const DEFAULTS = Object.freeze({ dock: 'bottom', lines: null, fx: 0.5, fy: 0.92, w: null, width: 'app', widthChosen: false });
 const W_MIN = 24, W_MAX = 160;   // rem
 
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
@@ -40,6 +40,7 @@ export function cleanState(v) {
   if (!v || typeof v !== 'object') return s;
   if (v.dock === 'float' || v.dock === 'bottom') s.dock = v.dock;
   if (v.width === 'view' || v.width === 'app') s.width = v.width;
+  if (v.widthChosen === true) s.widthChosen = true;   // 0.13 LY.1: the person set the docked width themselves (Settings), so the layout's `commandline.span` does not decide it
   if (v.lines === null || (Number.isInteger(v.lines) && v.lines >= 0 && v.lines <= LINES_MAX)) s.lines = v.lines;
   const fx = num(v.fx, 0, 1), fy = num(v.fy, 0, 1), w = num(v.w, W_MIN, W_MAX);
   if (fx !== null) s.fx = fx;
@@ -50,9 +51,10 @@ export function cleanState(v) {
 /** The state as stored, or null when it is the default (nothing to keep). */
 export function storedForm(s) {
   const d = DEFAULTS;
-  if (s.dock === d.dock && s.lines === d.lines && s.w === d.w && s.fx === d.fx && s.fy === d.fy && s.width === d.width) return null;
+  if (s.dock === d.dock && s.lines === d.lines && s.w === d.w && s.fx === d.fx && s.fy === d.fy && s.width === d.width && s.widthChosen === d.widthChosen) return null;
   const out = { dock: s.dock, lines: s.lines, fx: Math.round(s.fx * 1000) / 1000, fy: Math.round(s.fy * 1000) / 1000, w: s.w };
-  if (s.width !== d.width) out.width = s.width;
+  if (s.width !== d.width || s.widthChosen) out.width = s.width;
+  if (s.widthChosen) out.widthChosen = true;
   return out;
 }
 /** Next line count for a key on the height handle. */
@@ -99,7 +101,9 @@ export function installCmdLine(o) {
   function apply() {
     bar.dataset.cmdDock = floating() ? 'float' : 'bottom';
     // 0.12 (#2169): docked under the drawing only; the panel manager re-reads the declared grid on a resize, so tell it
-    const under = st.width === 'view' && !floating() && !phone();
+    // 0.13 LY.1: a layout can ask for the line under the drawing alone (body[data-ws-cmd-span="drawing"], event cc-ws-cmdspan); a width the person chose in Settings stays theirs
+    const width = st.widthChosen ? st.width : (document.body.dataset.wsCmdSpan === 'drawing' ? 'view' : st.width);
+    const under = width === 'view' && !floating() && !phone();
     if (under !== (root.dataset.cmdWidth === 'view')) {
       if (under) root.dataset.cmdWidth = 'view'; else delete root.dataset.cmdWidth;
       requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
@@ -138,7 +142,7 @@ export function installCmdLine(o) {
 
   function set(p, quiet) {
     const was = { ...st };
-    st = cleanState({ ...st, ...p });
+    st = cleanState({ ...st, ...p, ...('width' in p ? { widthChosen: true } : {}) });
     if (st.lines) lastLines = st.lines;
     apply();
     save();   // the drawing measures itself again (view.js observes its box)
@@ -382,6 +386,7 @@ export function installCmdLine(o) {
   let wasPhone = phone();
   new MutationObserver(() => { if (phone() !== wasPhone) { wasPhone = phone(); setOpen(false); apply(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });   // phone ↔ desktop
   window.addEventListener('storage', (e) => { if (e.key === KEY) { st = load(); apply(); } });
+  window.addEventListener('cc-ws-cmdspan', () => apply());   // 0.13 LY.1: the layout's command line span changed
   apply();
 
   return {

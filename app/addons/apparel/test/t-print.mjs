@@ -47,7 +47,7 @@ ok(prims.some((q) => (near(q.x1, 10, 1e-6) && near(q.y1, 77, 1e-6)) || (near(q.x
 ok(C1.list.views[0].clip && near(C1.list.views[0].clip[2].x, 200) && near(C1.list.views[0].clip[2].y, 279), 'each tile is clipped to its printable area');
 const texts = (p) => p.list.views.flatMap((v) => v.texts.map((x) => x.e.s));
 ok(texts(M.find((p) => p.tile === 'A1')).some((s) => s === 'A1|A2') && texts(M.find((p) => p.tile === 'A2')).some((s) => s === 'A1|A2'), 'match marks: A1 and A2 both carry the A1|A2 diamonds');
-ok(texts(M.find((p) => p.tile === 'B2')).some((s) => /^Page B2, size M/.test(s) && /above A2/.test(s) && /left B1/.test(s) && /right B3/.test(s) && /below C2/.test(s)), 'each tile names itself and its neighbours', texts(M.find((p) => p.tile === 'B2')).find((s) => /^Page/.test(s)));
+ok(texts(M.find((p) => p.tile === 'B2')).some((s) => /^Page B2, size M/.test(s) && /above A2/.test(s) && /left B1/.test(s) && /right B3/.test(s) && /below C2/.test(s)), 'each tile names itself and its neighbors', texts(M.find((p) => p.tile === 'B2')).find((s) => /^Page/.test(s)));
 // the cover: a 100 mm square
 const cv = M[0].list.views.at(-1);
 const sq = cv.strokes.flatMap((s) => s.prims).filter((q) => q.k === 'L' && near(Math.hypot(q.x2 - q.x1, q.y2 - q.y1), 100, 1e-9));

@@ -2,7 +2,7 @@
 title: Aparar e estender
 summary: Corte linhas de volta onde outras as cruzam e alongue-as até encontrar outras, uma peça de cada vez ou muitas de uma vez, arrastando um caminho sobre elas.
 keywords: trimextendmode, janela de arrasto, aparar, estender, tr, ex, aparar rápido, arrastar, à mão livre, caminho, cerca, cruzamento, shift, arestas de corte, arestas de limite, edgemode, modo, padrão, rápido, apagar, pré-visualização, paredes, limpeza
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## O que você vai aprender

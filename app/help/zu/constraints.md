@@ -2,7 +2,7 @@
 title: Bopha umdwebo
 summary: Gcina imigqa iseqondile, izinhlangothi zihlangene kanye nosayizi usungulwe ngezibopho zejiyomethri nezobukhulu, bese umdwebo ulandela uma ushintsha usayizi.
 keywords: ukubopha, izibopho, amapharamitha, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, amadigri enkululeko, ukubopha okugcwele
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Okuzokwenza

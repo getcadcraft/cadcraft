@@ -2,7 +2,7 @@
 title: Colocar perfís de aceiro e pezas normalizadas
 summary: Debuxe perfís de aceiro, alzados e elementos 3D a partir das táboas de perfís publicadas, coloque parafusos, porcas, arandelas, pasadores, rodamentos, chavetas e engrenaxes segundo as súas normas, e engádaos a unha lista de pezas.
 keywords: aceiro, perfil, sección, forma, forma W, ala ancha, perfil en I, canle, cantoneira, HSS, tubo, tubaxe, ipe, hea, heb, upn, viga, piar, elemento, alzado, aisc, en 10365, parafuso, porca, arandela, pasador, rodamento, chaveta, chavetero, engrenaxe, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, pezas normalizadas, lista de pezas, lista de materiais, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 A pestana {{ui:Estándar}} da biblioteca ten dous tipos de cousas, feitas aquí mesmo a partir de táboas publicadas (non se descarga nada):

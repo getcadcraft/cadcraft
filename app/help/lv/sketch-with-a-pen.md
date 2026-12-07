@@ -2,7 +2,7 @@
 title: Skicēšana ar pildspalvu un precīza ģeometrija
 summary: Zīmējiet brīvroku ar pildspalvu, peli vai pirkstu, un katrs vilciens kļūst par tīru līniju, riņķi, loku, taisnstūri vai polilīniju, kad paceļat pildspalvu, piesaistīts jau zīmētajam, ar izmēru, ko var pārrakstīt.
 keywords: skice, pildspalva, irbulis, brīvroka, pirksts, sakārtot, precīzs, piesaiste, SKETCHLIVE, SKETCHFIX, izmērs, pārrakstīt, spiediens, līnijas platums, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Sāciet {{cmd:SKETCHLIVE}} (vai izvēlieties **Zīmēšana › Vairāk › Skicēt ar pildspalvu**) un zīmējiet vilcienu, nospiežot un velkot. Kad paceļat pildspalvu, CadCraft nolasa, ko jūs domājāt, un ieliek to rasējumā:

@@ -2,7 +2,7 @@
 title: Perkelkite eskizus į detalių modeliavimo įrankius ir iš jų
 summary: Parašykite makrokomandą, kuri perkuria jūsų brėžinį kaip vieną apribotą eskizą detalių modeliavimo įrankyje, ir atverkite eskizą, eksportuotą iš jo.
 keywords: eskizas, makrokomanda, swb, vba, eksportas, detalių modeliavimo įrankis, globalieji kintamieji, lygtys, ryšiai, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

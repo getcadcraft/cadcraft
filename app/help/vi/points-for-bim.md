@@ -2,7 +2,7 @@
 title: Điểm cho chương trình BIM
 summary: Xuất các điểm, và điểm chèn của các khối có mô tả, ra tệp CSV hoặc TXT mà các chương trình BIM và khảo sát nhập được.
 keywords: exportpoints, xuất điểm, điểm, csv, txt, pnezd, penzd, xyz, điểm khảo sát, tọa độ, bim, bố trí, tệp điểm, bắc, đông, cao độ
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Bạn sẽ tạo

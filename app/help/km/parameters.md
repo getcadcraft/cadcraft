@@ -2,7 +2,7 @@
 title: ប្រើប៉ារ៉ាម៉ែត្រ និងសមីការ
 summary: ដាក់ឈ្មោះទំហំ បញ្ជាពួកវាដោយកន្សោមដូចជា width / 2 ហើយវាយលេខលើទំហំដែលត្រូវបានបញ្ជា ដើម្បីផ្លាស់ប្ដូរអ្វីដែលបញ្ជាវា។
 keywords: parameters, par, parameters manager, equations, expressions, variables, two-way, design intent, user parameter, fx, ប៉ារ៉ាម៉ែត្រ, សមីការ, កន្សោម, អថេរ, ចេតនារចនា
-from: 650b9844
+from: 0dd40416
 ---
 
 ## តារាងតែមួយសម្រាប់ទំហំទាំងអស់

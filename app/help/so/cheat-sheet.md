@@ -2,7 +2,7 @@
 title: Xaashi kooban: 40 amarka maalinlaha ah
 summary: Hal bog oo leh 40 amarka aad inta badan isticmaali doonto, magacyadooda gaaban, iyo furayaasha wakhtiga badbaadiya. Waad soo dejisan kartaa PDF si aad u daabacdo.
 keywords: xaashi kooban, tixraac degdeg ah, amarro, magacyo gaaban, bilaabe, tirtir, jarid, daabac, pdf, furayaasha gaagaaban
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Ku qor magaca gaaban (alias) oo taabo Enter, ama guji qalabka. Esc waa joojiyaa. Enter sadar madhan ku riix wuxuu ku celinayaa amarkii ugu dambeeyay.

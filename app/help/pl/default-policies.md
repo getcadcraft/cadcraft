@@ -2,7 +2,7 @@
 title: "Domyślne zasady: ustaw, z czym zaczyna się nowy rysunek"
 summary: Określ raz, z jakimi jednostkami, formatem długości, precyzją, wysokością tekstu i papierem arkusza zaczyna się nowy rysunek, dla prac metrycznych i calowych, i udostępniaj zasady w biurze jako mały plik.
 keywords: domyślne, wartości domyślne, domyślne zasady, zasada, standard biura, domyślne biura, szablon, nowy rysunek, jednostki, insunits, format długości, architektoniczny, precyzja, luprec, wysokość tekstu, papier arkusza, a1, udostępnij, eksport, import, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Co zrobisz

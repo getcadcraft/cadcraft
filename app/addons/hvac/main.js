@@ -292,6 +292,7 @@ export function activate(api) {
     const u = unitOf(doc), o = netOpts();
     return analyzeNetwork({ ducts: runsIn(doc).map((r) => ({ id: r.eid, data: r.data })), source, rate: o.rate ?? (u === 'in' ? 0.8172 : 0.8), method: o.method, equipDp: o.equipDp });
   };
+  // i18n-ignore: unit symbol (inches of water gauge)
   const pa = (v, u) => (u === 'in' ? fmtNum(inWg(v), 3) + ' in wg' : fmtNum(v, 1) + ' Pa');
   cmd('DUCTNET', ['DNET'], async (c) => {
     const doc = c.doc, u = unitOf(doc);
@@ -299,6 +300,7 @@ export function activate(api) {
     const p = await c.point(t('net.fan'), { options: [opt('M', t('net.opt.method')), opt('E', t('net.opt.equip'))] });
     if (!p) return;
     if (p.option === 'M') { const r = await c.keyword(t('net.method'), { options: [opt('F', t('net.method.friction')), opt('V', t('net.method.velocity'))], default: 'F' }); settings.netMethod = (r?.option ?? r) === 'V' ? 'velocity' : 'friction'; save(); c.print(t('net.method.set', { m: t('net.method.' + settings.netMethod) })); return; }
+    // i18n-ignore: unit symbol (inches of water gauge)
     if (p.option === 'E') { const v = Number(await c.number(t('net.equip', { unit: u === 'in' ? 'in wg' : 'Pa' }), { default: u === 'in' ? inWg(settings.equipPa || 0) : (settings.equipPa || 0) })); if (Number.isFinite(v) && v >= 0) { settings.equipPa = u === 'in' ? v * 249.08891 : v; save(); c.print(t('net.equip.set', { v: pa(settings.equipPa, u) })); } return; }
     const a = runNet(doc, p);
     if (!a.ok) { c.print(t('net.err.' + a.why)); return; }

@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "warn.barcode": {
     "one": "1 etiqueta no tuvo espacio para un código de barras legible; su id está escrito en ella.",
     "other": "{n} etiquetas no tuvieron espacio para un código de barras legible; sus ids están escritos en ellas."

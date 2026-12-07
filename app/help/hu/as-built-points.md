@@ -2,7 +2,7 @@
 title: Megvalósult pontok ellenőrzése
 summary: Olvassa be a mérőcsapat által felmért pontokat, és hasonlítsa össze őket a rajz pontjaival és blokkjaival: tűrésen belül vagy kívül, nem mért és többlet pontok — jelölve a rajzon és CSV-jelentésként mentve.
 keywords: as built, as-built, asbuilt, felmérés, totálállomás, kitűzés, pontok kitűzése, pontfájl, csv, txt, pnezd, penzd, xyz, tűrés, eltérés, ellenőrzés, összehasonlítás, exportpoints, kitűzési pontok
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) az {{cmd:EXPORTPOINTS}} párja: a rajz pontjait exportálja a terepi munkához, a csapat kitűzi őket, megméri, ami megépült, az ASBUILT pedig összehasonlítja a fájlukat a rajzzal.

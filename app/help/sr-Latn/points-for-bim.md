@@ -2,7 +2,7 @@
 title: Tačke za BIM programe
 summary: Izvezi tačke, i tačke umetanja blokova sa opisom, u CSV ili TXT fajl koji BIM i geodetski programi uvoze.
 keywords: exportpoints, izvoz tačaka, tačke, csv, txt, pnezd, penzd, xyz, geodetske tačke, koordinate, bim, obeležavanje na terenu, fajl tačaka, sever, istok, visina
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Šta ćeš napraviti

@@ -44,7 +44,7 @@ The history says how many references were updated.
 A title block on a sheet often sits inside a block. To change its lines or texts without leaving the sheet:
 
 1. Select the title block, then {{ui:Blocks}} › {{ui:More}} › {{ui:Edit in place}} (or type {{cmd:REFEDIT}}).
-2. Its contents become ordinary objects where they are; everything else is faded and cannot be changed.
+2. Its contents become ordinary objects where they are; everything else cannot be changed, and is faded unless you chose to show or hide it ({{cmd:EDITFADE}}, or the buttons in the bar).
 3. Change, erase or draw: new objects become part of the block.
 4. Click {{ui:Save the block}} in the bar at the top (or type {{cmd:REFCLOSE}} and `S`). Every reference shows the change,
    and one {{key:Mod+Z}} undoes the whole edit. {{ui:Discard}} leaves the block as it was.

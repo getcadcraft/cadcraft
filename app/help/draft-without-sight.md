@@ -50,13 +50,13 @@ These five read the drawing and print an answer; they change nothing.
 
 ## Sounds for snaps and grips
 
-Turn on **Snap and grip sounds** in Settings. Each snap kind has its own pitch and sound, so you can tell an endpoint from a midpoint, a centre, an intersection and the rest, and a grip has a double tick. The sound pans left or right to follow the cursor across the screen. The sounds are made on your computer; nothing is downloaded.
+Turn on **Snap and grip sounds** in Settings. Each snap kind has its own pitch and sound, so you can tell an endpoint from a midpoint, a center, an intersection and the rest, and a grip has a double tick. The sound pans left or right to follow the cursor across the screen. The sounds are made on your computer; nothing is downloaded.
 
 ## Commands by voice
 
 Turn on **Commands by voice** in Settings. Say a command name ("line", "circle", "move"), then say numbers as you would read them: "point three hundred comma four hundred", "distance twelve hundred", "angle forty five". "Enter", "cancel", "undo" and "redo" do what they say. What was heard is spoken back, and a phrase that is not a command is reported, not guessed.
 
-**Where the speech is recognised.** CadCraft has no speech service of its own and sends no audio anywhere. It asks your browser to recognise speech on this computer. If your browser can, the choice is **On this computer** and no audio leaves it. If it cannot, voice stays off unless you choose **Browser online service**, which lets the browser send audio to its maker's speech service. Settings says which applies before you decide.
+**Where the speech is recognized.** CadCraft has no speech service of its own and sends no audio anywhere. It asks your browser to recognize speech on this computer. If your browser can, the choice is **On this computer** and no audio leaves it. If it cannot, voice stays off unless you choose **Browser online service**, which lets the browser send audio to its maker's speech service. Settings says which applies before you decide.
 
 ## What it does not do yet
 

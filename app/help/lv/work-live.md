@@ -2,7 +2,7 @@
 title: Darbs pie viena rasējuma kopā ar Live TeamWork
 summary: Kas mainās CadCraft, kamēr atrodaties Live TeamWork sesijā no CadCraft Studio: citu cilvēku kursori un atlases, objekti, ko kāds rediģē, saimnieka bloķējumi, jūsu pašu atsaukšana un pievienošanās no pārlūkprogrammas tajā pašā tīklā.
 keywords: live, live teamwork, studio live, kopā, sadarbība, kopīga rediģēšana, sesija, kopīgot tiešraidē, pievienoties, kursors, turēt, rediģē, bloķējums, livelock, liveunlock, livehold, slāņa turēšana, apgabala turēšana, piekaramā atslēga, atsaukt, saimnieks, asistents, tas pats fails, daudz cilvēku, lēns, ierobežojums, kas mainīja, pēdējās izmaiņas, rediģēšanas žurnāls
-from: 0497d2a3
+from: f43d5102
 ---
 
 ## Ko jūs uzzināsiet

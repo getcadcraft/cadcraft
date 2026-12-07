@@ -2,7 +2,7 @@
 title: Koʻrmasdan chizish
 summary: Access ni yoqing, shunda CadCraft har bir buyruq va natijani ekran oʻqish dasturi orqali aytadi, chizma va kursor yaqinidagi narsalarni tasvirlaydi, kursorni klaviatura bilan surishga imkon beradi, har bir tutish va ushlagich uchun ovoz chiqaradi va brauzeringiz kompyuterda qila oladigan joyda buyruqlarni ovoz bilan qabul qiladi.
 keywords: kirish imkoniyati, ekran oʻqish dasturi, koʻr emas, kam koʻrish, NVDA, VoiceOver, JAWS, Orca, klaviatura kursori, ovoz buyruqlari, nutq, ovozlar, tutish ovozlari, chizmani tasvirlash, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Access** ekranni koʻrmasdan chizish imkonini beradi. U yoqilmaguncha oʻchiq turadi, shuning uchun hech kim uni tasodifan olmaydi.

@@ -2,7 +2,7 @@
 title: Proverite stvarno izvedene tačke
 summary: Pročitajte tačke koje je ekipa izmerila na terenu i uporedite ih s tačkama i blokovima crteža: unutar ili van tolerancije, nije izmereno, višak — označeno na crtežu i upisano u CSV izveštaj.
 keywords: stvarno izvedeno, as-built, asbuilt, geodetsko snimanje, totalna stanica, iskolčavanje, obeležavanje, datoteka tačaka, csv, txt, pnezd, penzd, xyz, tolerancija, odstupanje, provera, uporedi, exportpoints, tačke za iskolčavanje
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) je druga polovina {{cmd:EXPORTPOINTS}}: izvezete tačke crteža za teren, ekipa ih obeleži na terenu i izmeri šta je izgrađeno, a ASBUILT upoređuje njihovu datoteku sa crtežom.

@@ -2,7 +2,7 @@
 title: Stutzen und Dehnen
 summary: Linien dort zurückschneiden, wo andere sie kreuzen, und bis zu anderen verlängern, einzeln oder viele auf einmal, indem Sie einen Pfad durch sie ziehen.
 keywords: trimextendmode, Fenster ziehen, stutzen, dehnen, tr, ex, Schnellstutzen, ziehen, Freihand, Pfad, Zaun, Kreuzen, Shift, Schneidkanten, Grenzkanten, edgemode, Modus, Standard, Schnell, löschen, Vorschau, Wände, Bereinigung
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Was Sie lernen

@@ -2,7 +2,7 @@
 title: Dokumenti: izņemšana, pārskatījumi un izlaišana
 summary: Kontrolējiet projekta mapes rasējumus: izņemiet failu, lai neviens cits to nemainītu, atgrieziet to kā jaunu pārskatījumu, nosūtiet pārskatīšanai un izlaidiet ar apstiprinātāja vārdu. Pieejama vēsture, saiknes starp failiem, materiālu saraksts un titulbloki, kas rāda pārskatījumu.
 keywords: projekta iestatījumi, apstiprinātāji, administratori, pārskatījumu burti, ASME, tikai lasīšanai, salīdzināt pārskatījumus, atvērt kopiju, partcraft, bimcraft, documents, DOCUMENTS, DOCS, glabātuve, dokumentu pārvaldība, pdm, izņemšana, atgriešana, izņemt, atgriezt, bloķēt, pārskatījums, rev, pārskatījuma burts, izlaišana, izlaists, apstiprināt, apstiprinājums, pārskatīšana, novecojis, kur izmantots, bom, materiālu saraksts, titulbloks, pārskatījumu bloks, projekta mape
-from: ee938722
+from: 28c2471f
 ---
 
 ## Ko jūs izveidosiet

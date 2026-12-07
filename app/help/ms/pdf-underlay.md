@@ -2,7 +2,7 @@
 title: Underlay PDF dan import PDF
 summary: Letakkan halaman PDF di bawah lukisan anda untuk dijejak dan diplot, atau tukarkan garisan dan teks halaman itu kepada objek lukisan.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, underlay, jejak, import pdf, imbasan, pelan tingkat, pudar, klip, lapisan, snap, buka pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Dua cara membawa masuk halaman PDF

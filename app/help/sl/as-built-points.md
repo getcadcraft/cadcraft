@@ -2,7 +2,7 @@
 title: Preverjanje točk dejanskega stanja
 summary: Preberite točke, ki jih je izmerila geodetska ekipa, in jih primerjajte s točkami in bloki risbe: znotraj ali zunaj tolerance, neizmerjene, odvečne – označene v risbi in zapisane kot poročilo CSV.
 keywords: dejansko stanje, as built, as-built, asbuilt, geodetska izmera, tahimeter, zakoličba, datoteka točk, csv, txt, pnezd, penzd, xyz, toleranca, odstopanje, preverjanje, primerjava, exportpoints, točke postavitve
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (alias ASB) je drugi del {{cmd:EXPORTPOINTS}}: točke risbe izvozite za teren, ekipa jih zakoliči in izmeri, kar je bilo zgrajeno, ASBUILT pa primerja njihovo datoteko z risbo.

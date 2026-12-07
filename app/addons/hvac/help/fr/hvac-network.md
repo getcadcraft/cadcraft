@@ -2,7 +2,7 @@
 title: CVC : pression dans tout le réseau de gaines
 summary: DUCTNET suit les gaines dessinées depuis le ventilateur, calcule la perte de pression jusqu'à chaque extrémité libre, le chemin critique, le registre nécessaire à chaque autre extrémité et la pression du ventilateur.
 keywords: réseau, pression, chemin critique, pression du ventilateur, registre, équilibrage, perte de charge singulière, DUCTNET, DNET, pression statique, système
-from: b6f568fe
+from: 0868933a
 ---
 
 {{cmd:DUCTSIZE}} dimensionne un seul tronçon. {{cmd:DUCTNET}} (`DNET`) examine tout le réseau dessiné.

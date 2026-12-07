@@ -17,7 +17,7 @@ Open the **Calculators** section of the add-on panel, or type {{cmd:PIDCALC}} (`
 
 | Calculator | What it does |
 |---|---|
-| flash, vlle, purefluid | Pressure-temperature flash, bubble and dew points for a mixture; the three-phase flash (vapour and two liquids, activity models); pure-fluid properties from CoolProp, loaded the first time you ask |
+| flash, vlle, purefluid | Pressure-temperature flash, bubble and dew points for a mixture; the three-phase flash (vapor and two liquids, activity models); pure-fluid properties from CoolProp, loaded the first time you ask |
 | flowsheet, column, reactor | Steady-state units with recycles, shortcut column, conversion reactor |
 | dynamics, tune | Tanks, valves and controllers over time with a trend chart; controller tuning from a step test |
 | batch, batchbal, ferment | A batch recipe schedule with equipment occupancy; a batch mass balance; Monod fermentation |
@@ -52,7 +52,7 @@ Not built yet: a form for each input (the box takes JSON), saving a calculation 
 
 **Not engineer-reviewed.** The vessel, pipe stress, relief, consequence and area calculators say so on every result and in the Problems; one engineer will review the five together before any number is used for design.
 
-**Site plan and 3D.** After the consequence calculator the **Site plan (GeoJSON)** and **Site plan (DXF)** buttons save the zones in metres for CivilCraft's Import; {{cmd:PIDCONSEQ}} draws them on the sheet (layers CONSEQ-1, CONSEQ-2 and so on). In BimCraft's Plant panel the same zones become solids in the model.
+**Site plan and 3D.** After the consequence calculator the **Site plan (GeoJSON)** and **Site plan (DXF)** buttons save the zones in meters for CivilCraft's Import; {{cmd:PIDCONSEQ}} draws them on the sheet (layers CONSEQ-1, CONSEQ-2 and so on). In BimCraft's Plant panel the same zones become solids in the model.
 
 **Sources from the drawing.** With the area calculator, **Sources from the drawing** reads pumps, vessels, valves and other symbols of the drawing as release sources, grade by what each is (seals and stems secondary, vents primary); {{cmd:PIDSOURCES}} does the same from the command line and asks which substance each service holds. The assumptions are listed in the Problems.
 

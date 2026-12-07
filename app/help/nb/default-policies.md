@@ -2,7 +2,7 @@
 title: "Standardregler: angi hva en ny tegning starter med"
 summary: Angi én gang hvilke enheter, lengdeformat, presisjon, teksthøyde og arkpapir en ny tegning starter med, for metrisk og for imperisk arbeid, og del reglene på kontoret som en liten fil.
 keywords: standard, standardverdier, standardregler, regel, kontorstandard, kontorstandardverdier, mal, ny tegning, enheter, insunits, lengdeformat, arkitekt, presisjon, luprec, teksthøyde, arkpapir, a1, del, eksporter, importer, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Hva du gjør

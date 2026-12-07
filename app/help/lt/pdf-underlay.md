@@ -2,7 +2,7 @@
 title: PDF pagrindai ir PDF importas
 summary: Padėkite PDF puslapį po brėžiniu, kad galėtumėte jį perbraižyti ir spausdinti, arba paverskite puslapio linijas ir tekstą brėžinio objektais.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, pagrindas, perbraižyti, importuoti pdf, nuskaitymas, aukšto planas, išblukinimas, iškarpa, sluoksniai, prilipimas, atverti pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Du būdai įkelti PDF puslapį

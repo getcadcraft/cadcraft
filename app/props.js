@@ -25,6 +25,7 @@ import { TYPE_NAMES, typeName } from './doc.js';
 import { lookup, setLengthFormat, setAngleFormat, angleFormatName, lengthFormatLabel, lengthFormatName, isAttdefText } from './commands.js';
 import { formatLength, formatArea, unitsOf, LUNITS, fmtAngle, editAngle, aunitCode } from './units.js';
 import { selectionTotals } from './seltotals.js';   // 0.6 DF.4
+import { clickGroups, ungroup } from './groups.js';   // FX.723 (m-1743): the note that says why objects select together
 import { linetypeNames, ltLabel, lwLabel, LINEWEIGHTS } from './linetypes.js';
 import { hatchLines } from './hatch.js';
 import { tableSummary } from './tables-cad.js';   // ORS.1
@@ -43,6 +44,7 @@ import { mountPropsExtra } from './propsui-extra.js';
 import { mountPropsNone } from './propsui-none.js';
 import { mountPropsQuick } from './propsui-quick.js';
 import { mountPropsChoose } from './propsui-choose.js';
+import { pictureSection, pictureDragging } from './propsui-picture.js';   // MW.87
 
 const ALL_SECTIONS = ['sheet', 'current', ...SECTIONS, 'attrs', 'library', 'view'];
 const MATS = ['ByBlock', 'Global'];
@@ -187,6 +189,7 @@ export function createPropsPanel(o) {
   if (!window.ccPropGrid) { let n = 0; const wait = setInterval(() => { if (window.ccPropGrid) { clearInterval(wait); schedule(); } else if (++n > 300) clearInterval(wait); }, 200); }
 
   function render() {
+    if (pictureDragging()) return;   // MW.87: a picture slider is being dragged; the panel is drawn again when it is let go
     const focusId = ui.props.contains(document.activeElement) ? document.activeElement.id : null;
     const focusRow = ui.props.contains(document.activeElement) ? document.activeElement.getAttribute('data-pg-row') : null;
     const ids = [...host.selection].filter((id) => doc.get(id));
@@ -204,7 +207,8 @@ export function createPropsPanel(o) {
       const opts = fieldOpts(gents, 'cc-p-');
       const defs = shownIn('panel', groupKey, defsFor(groupKey, gents, { doc, vertex: ctxFor(gents).vertex }));
       const extras = gents.length === 1 ? extrasFor(gents[0]) : {};
-      body = [head(groups, groupKey), ...(ents.length > 1 ? [totalsSection(ents, groups)] : []), ...bodyOf(defs, gents, opts, extras)];
+      body = [head(groups, groupKey), ...whyNote(ents), ...(ents.length > 1 ? [totalsSection(ents, groups)] : []), ...bodyOf(defs, gents, opts, extras)];
+      { const pa = pictureSection({ doc, pr, schedule, note, host }, gents); if (pa) body.push(pa); }   // MW.87
       if (groupKey === 'all') body.push(el('p', { className: 'cc-note' }, groups.filter((x) => x.key !== 'all').map((x) => x.n + ' ' + x.label.toLowerCase()).join(', ')));
     }
     ui.props.replaceChildren(...body, live, dividerCtl.el);
@@ -212,6 +216,25 @@ export function createPropsPanel(o) {
     renderQuick(ents);
     if (focusRow) ui.props.querySelector('[data-pg-row="' + CSS.escape(focusRow) + '"]')?.focus();
     else if (focusId) ui.props.querySelector('#' + CSS.escape(focusId))?.focus();
+  }
+
+  // ---- FX.723 (m-1743): why these objects select together (one block, or a group) and the button that takes them apart ----
+  function whyNote(ents) {
+    const btn = (label, data, fn) => { const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { [data]: '' } }, label); b.addEventListener('click', fn); return b; };
+    const box = (text, b) => [el('div', { className: 'cc-why', dataset: { propsWhy: '' } }, el('p', { className: 'cc-note' }, text), b)];
+    if (ents.length === 1) {
+      const e = ents[0];
+      if (e.type !== 'insert' || !doc.editable(e) || doc.blocks.get(e.block)?.xref || tableSummary(doc, e)) return [];
+      return box(t('props.why.block', { name: e.block }), btn(t('props.why.explode'), 'whyExplode', () => engine.run('EXPLODE')));
+    }
+    const names = [];
+    for (const e of ents) for (const g of clickGroups(e)) if (!names.includes(g.name)) names.push(g.name);
+    if (!names.length) return [];
+    const label = (n) => (n.startsWith('*') ? t('groups.unnamed', { name: n }) : n);
+    return box(t('props.why.group', { n: names.length, list: names.slice(0, 6).map(label).join(', ') }), btn(t('props.why.ungroup'), 'whyUngroup', () => {
+      doc.change('UNGROUP', () => { for (const n of names) ungroup(doc, n); });
+      status(t('props.why.ungrouped'));
+    }));
   }
 
   // ---- a multiple selection's totals (0.6 DF.4, seltotals.js): count by type, total length, total area ----

@@ -2,7 +2,7 @@
 title: "Standaardbeleid: bepaal waarmee een nieuwe tekening begint"
 summary: Bepaal eenmaal met welke eenheden, lengteformaat, precisie, teksthoogte en bladpapier een nieuwe tekening begint, voor metrisch en voor imperiaal werk, en deel het beleid over het kantoor als een klein bestand.
 keywords: standaard, standaarden, standaardbeleid, beleid, kantoornorm, kantoorstandaarden, sjabloon, nieuwe tekening, eenheden, insunits, lengteformaat, architectonisch, precisie, luprec, teksthoogte, bladpapier, a1, delen, exporteren, importeren, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Wat u gaat doen

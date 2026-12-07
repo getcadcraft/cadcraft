@@ -2,7 +2,7 @@
 title: Kopya kâğıdı: günlük kullanılan 40 komut
 summary: En çok kullanacağınız 40 komutun, kısa adlarının ve zaman kazandıran tuşların yer aldığı tek sayfa. Yazdırmak için PDF olarak indirin.
 keywords: kopya kâğıdı, hızlı başvuru, komutlar, takma adlar, kısa adlar, yeni başlayan, sil, kırp, yazdır, pdf, kısayollar
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Kısa adı (takma adı) yazıp Enter'a basın veya aracı tıklayın. Esc iptal eder. Boş bir satırda Enter son komutu yineler.

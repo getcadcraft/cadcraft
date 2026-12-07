@@ -2,6 +2,7 @@
 /* i18n-ignore-file — file-format tokens and developer codes; the sentences a person reads are text keys (plot.dwf.*). */
 /**
  * dwf.js — a plot as a DWF 6 ePlot (.dwf): the same display list the PDF, PNG and SVG are made from (plot.js displayList).
+ * Contributed by Jordanalexz (pull request getcadcraft/cadcraft#13), Apache-2.0.
  *
  * A DWF 6 file is "(DWF V06.00)" followed by a ZIP archive: manifest.xml, and per sheet a section folder with its descriptor.xml,
  * its 2D graphics stream (.w2d), embedded fonts (.ef_) and an optional thumbnail (.png). The graphics stream is the WHIP! format:

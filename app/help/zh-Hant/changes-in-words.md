@@ -2,7 +2,7 @@
 title: 以文字說明兩個版本之間的變更
 summary: 在歷程中比較圖形的兩個版本，並取得一份簡明清單：位於圖紙的何處、大小為何、新增、刪除或變更了什麼，以及變更的文字。
 keywords: changes, 變更, compare, 比較, revisions, 修訂, history, 歷程, what changed, 變更內容, list in words, 以文字列出, version, 版本, difference, 差異, text changed, 文字變更
-from: 96171a90
+from: be928819
 ---
 
 開啟{{ui:History}}，選取一個版本，然後選擇{{ui:Compare}}。在圖形上的標記旁邊會有一個按鈕：{{ui:List in words}}。

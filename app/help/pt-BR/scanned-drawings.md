@@ -2,7 +2,7 @@
 title: Desenhos escaneados e o traçado
 summary: Trazer uma folha escaneada, escalá-la e alinhá-la, limpá-la, apagar partes dela, prender-se às suas linhas e traçá-la em linhas e arcos.
 keywords: escaneamento, desenho escaneado, raster, tiff, jpeg, png, escala, alinhar, endireitar, remover manchas, limiar, preto e branco, recortar, apagar, traçar, vetorizar, snap, arcos, hachura, desenhos em papel, desenhos antigos, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Da folha de papel aos objetos do desenho

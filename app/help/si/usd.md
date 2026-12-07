@@ -2,7 +2,7 @@
 title: 3D ආකෘතිය USD ලෙස අපනයනය
 summary: 3D ටැබයේ ඝන වස්තු රෙන්ඩර් කිරීමේ වැඩසටහන් සහ අනෙකුත් 3D මෘදුකාංග සඳහා USD ලෙස ලියන්න.
 keywords: usd, usda, usdc, usdz, openusd, අපනයනය, 3d, ඝන වස්තු, usdout, export3d
-from: 68748934
+from: a649e18a
 ---
 
 3D ටැබයේ ඝන වස්තු USD ලෙස ලිවිය හැක.

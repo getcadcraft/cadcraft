@@ -2,7 +2,7 @@
 title: HVAC: drukverlies in het hele kanaalnetwerk
 summary: DUCTNET volgt de getekende kanalen vanaf de ventilator, bepaalt het drukverlies naar elk vrij uiteinde, het kritieke traject, de spjeld die elk ander uiteinde nodig heeft en de ventilatordruk.
 keywords: netwerk, druk, kritiek traject, ventilatordruk, spjeld, afregelen, drukverlies fitting, DUCTNET, DNET, statische druk, systeem
-from: b6f568fe
+from: 0868933a
 ---
 
 {{cmd:DUCTSIZE}} dimensioneert één strang. {{cmd:DUCTNET}} (`DNET`) kijkt naar het hele getekende systeem.

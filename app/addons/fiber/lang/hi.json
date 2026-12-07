@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "केबल",
   "fiber.inv.csv.homes": "घर",
   "fiber.inv.done.example": "उदाहरण नेटवर्क लोड हो गया.",
+  "fiber.inv.example.name": "उदाहरण कस्बा",
+  "fiber.inv.example.co": "केंद्रीय कार्यालय",
+  "fiber.inv.example.hub": "उत्तरी हब",
+  "fiber.inv.example.cabinet": "कैबिनेट {n}",
+  "fiber.inv.example.closure": "क्लोज़र {n}",
+  "fiber.inv.example.backbone": "बैकबोन",
+  "fiber.inv.example.feeder": "फ़ीडर {n}",
+  "fiber.inv.example.distribution": "डिस्ट्रीब्यूशन {n}",
+  "fiber.inv.example.house": "हाउस {n}",
   "fiber.inv.done.geojson.save": "नेटवर्क GeoJSON के रूप में सहेजा गया.",
   "fiber.inv.done.geojson.open": "GeoJSON से {nodes} नोड और {cables} केबल पढ़े गए.",
   "fiber.inv.done.background": "नेटवर्क के पीछे वह GeoJSON दिखाया जा रहा है.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON वर्ग N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON वर्ग N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON वर्ग E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON वर्ग E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON वर्ग E2",
+  "fiber.say.panel.example_network": "उदाहरण नेटवर्क",
+  "fiber.say.panel.drop_7_fiber_1": "ड्रॉप 7, फ़ाइबर 1",
+  "fiber.say.panel.pon_branch": "PON शाखा"
 }

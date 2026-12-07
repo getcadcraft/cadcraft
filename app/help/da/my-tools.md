@@ -2,7 +2,7 @@
 title: Egne knapper (Mine værktøjer)
 summary: Tilføj værktøjslinjeknapper, der kører dine egne makroer, giv dem genvejstaster, del dem som en fil, og hent knapper over fra en CUIx-tilpasningsfil.
 keywords: mine værktøjer, egne knapper, værktøjslinjeknapper, makro, makroer, cui, cuix, tilpas, menu, genvejstaster, tastaturgenveje, diesel, ^c^c, importér knapper, eksportér knapper
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Hvad du lærer

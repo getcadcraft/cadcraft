@@ -2,7 +2,7 @@
 title: Vlastiti gumbi (Moji alati)
 summary: Dodajte gumbe na alatnu traku koji pokreću vaše makronaredbe, dodijelite im tipke prečaca, dijelite ih kao datoteku i prenesite gumbe iz datoteke za prilagodbu CUIx.
 keywords: moji alati, prilagođeni gumbi, gumbi alatne trake, makro, makronaredbe, cui, cuix, prilagodba, izbornik, tipke prečaca, prečaci tipkovnice, diesel, ^c^c, uvoz gumba, izvoz gumba
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Što ćete naučiti

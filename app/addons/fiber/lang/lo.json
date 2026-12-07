@@ -256,6 +256,15 @@
   "fiber.inv.csv.cables": "ສາຍ",
   "fiber.inv.csv.homes": "ເຮືອນ",
   "fiber.inv.done.example": "ໂຫຼດເຄືອຂ່າຍຕົວຢ່າງແລ້ວ.",
+  "fiber.inv.example.name": "ເມືອງຕົວຢ່າງ",
+  "fiber.inv.example.co": "ສຳນັກງານກາງ",
+  "fiber.inv.example.hub": "ສູນກາງເໜືອ",
+  "fiber.inv.example.cabinet": "ຕູ້ {n}",
+  "fiber.inv.example.closure": "ກ່ອງປິດ {n}",
+  "fiber.inv.example.backbone": "ແກນຫຼັກ",
+  "fiber.inv.example.feeder": "ສາຍປ້ອນ {n}",
+  "fiber.inv.example.distribution": "ການແຈກຢາຍ {n}",
+  "fiber.inv.example.house": "ເຮືອນ {n}",
   "fiber.inv.done.geojson.save": "ບັນທຶກເຄືອຂ່າຍເປັນ GeoJSON ແລ້ວ.",
   "fiber.inv.done.geojson.open": "ອ່ານ {nodes} ຈຸດ ແລະ {cables} ສາຍຈາກ GeoJSON ແລ້ວ.",
   "fiber.inv.done.background": "ກຳລັງສະແດງ GeoJSON ນັ້ນເປັນພື້ນຫຼັງຂອງເຄືອຂ່າຍ.",
@@ -288,5 +297,8 @@
   "fiber.inv.cls.xgpon-n1": "XG-PON ຄລາສ N1",
   "fiber.inv.cls.xgpon-n2": "XG-PON ຄລາສ N2",
   "fiber.inv.cls.xgpon-e1": "XG-PON ຄລາສ E1",
-  "fiber.inv.cls.xgpon-e2": "XG-PON ຄລາສ E2"
+  "fiber.inv.cls.xgpon-e2": "XG-PON ຄລາສ E2",
+  "fiber.say.panel.example_network": "ເຄືອຂ່າຍຕົວຢ່າງ",
+  "fiber.say.panel.drop_7_fiber_1": "Drop 7, ໄຟເບີ 1",
+  "fiber.say.panel.pon_branch": "ສາຂາ PON"
 }

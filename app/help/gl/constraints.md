@@ -2,7 +2,7 @@
 title: Restrinxir un debuxo
 summary: Manteña as liñas horizontais, os extremos xuntos e os tamaños fixos con restricións xeométricas e dimensionais, e deixe que o debuxo siga cando cambie un tamaño.
 keywords: restrición, restricións, paramétrico, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, graos de liberdade, totalmente restrinxido
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## O que vai facer

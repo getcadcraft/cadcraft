@@ -2,7 +2,7 @@
 title: Desenho sem visão
 summary: Ligue o Acesso e o CadCraft fala cada comando e resultado pelo seu leitor de tela, descreve o desenho e o que está perto do cursor, permite mover o cursor com o teclado, toca um som para cada snap e grip, e aceita comandos por voz quando o seu navegador consegue fazer isso no seu computador.
 keywords: acessibilidade, leitor de tela, cego, baixa visão, NVDA, VoiceOver, JAWS, Orca, cursor do teclado, comandos por voz, fala, sons, sons de snap, descrever desenho, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Acesso** permite desenhar sem ver a tela. Ele fica desligado até você ligá-lo, para que ninguém o ative por acidente.

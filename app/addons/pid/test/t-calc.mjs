@@ -14,7 +14,7 @@ for (let n = 1; n <= 27; n++) if (n !== 4) ok(covered.has('CH.' + n), `a calcula
 const R = {};
 for (const c of CALC.list()) { R[c.id] = await CALC.run(c.id); ok(R[c.id].ok && R[c.id].lines.length > 0, `${c.id}: runs from its sample input and gives results`, R[c.id].problems.map((p) => p.text).join('; ')); }
 ok(R.flowsheet.lines.some((l) => l.k === 'converged' && l.v === 'true'), 'flowsheet: converged');
-ok(R.flowsheet.lines.find((l) => l.k === 'v').v.includes('vapour 1.000'), 'flowsheet: the flash vapour is all vapour');
+ok(R.flowsheet.lines.find((l) => l.k === 'v').v.includes('vapour 1.000'), 'flowsheet: the flash vapor is all vapor');
 const nmin = R.column.lines.find((l) => l.k === 'units.C1.Nmin').v; near('column: Fenske Nmin for benzene/toluene at 99 % recoveries ≈ 10.1 stages', nmin, 10.15, 0.01);
 near('hammer: Joukowsky rise rho a dV = 998 x 1000 x 2', R.hammer.lines.find((l) => l.k === 'joukowsky').v, 1.996e6, 1e-9);
 near('lopa: mitigated frequency = 0.1 x 0.5 x 0.1 x 0.01 = 5e-5', R.lopa.lines.find((l) => /fMitigated/.test(l.k)).v, 5e-5, 1e-6);
@@ -27,7 +27,7 @@ ok(typeof R.mixing.lines[1].v === 'number' && R.mixing.lines[1].v > 0, 'mixing: 
 ok(R.exchanger.problems.some((p) => /needs/.test(p.text)) && /<circle/.test(R.exchanger.svg), 'exchanger: area shortfall is a Problem, tube sheet drawn');
 ok(/<svg|<rect/.test(R.batch.svg), 'batch: the occupancy chart is drawn');
 ok(R.vessel.text.includes('not an engineering approval'), 'vessel: the data sheet carries the approval line');
-ok(R.engine.lines.some((l) => l.k.includes('GPL-3.0') && l.v === 'refused') && R.engine.lines.some((l) => l.k.includes('BSD-3') && l.v === 'allowed'), 'engines: the licence gate refuses GPL and allows BSD');
+ok(R.engine.lines.some((l) => l.k.includes('GPL-3.0') && l.v === 'refused') && R.engine.lines.some((l) => l.k.includes('BSD-3') && l.v === 'allowed'), 'engines: the license gate refuses GPL and allows BSD');
 ok(R.consequence.zones.length === 2, 'consequence: two zones for two levels');
 // CH.17-CH.27 (the environment, chemistry and plant-data engines behind the same panel)
 near('area: a secondary release at 1 m gives a Zone 2 radius from the dilution volume (hypothetical volume sphere)', Number(R.area.lines[0].v.match(/radius ([\d.]+)/)[1]), 0.9337, 1e-3);

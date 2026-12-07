@@ -2,7 +2,7 @@
 title: Disegni scansionati e tracciamento
 summary: Inserire un foglio scansionato, scalarlo e squadrarlo, ripulirlo, cancellarne parti, agganciarsi alle sue linee e tracciarlo in linee e archi.
 keywords: scansione, disegno scansionato, raster, tiff, jpeg, png, scala, allinea, raddrizza, elimina macchie, soglia, bianco e nero, ritaglia, cancella, traccia, vettorializza, snap, archi, tratteggio, disegni su carta, disegni vecchi, scanattach, scantrace
-from: 36227e5b
+from: 29d4b764
 ---
 
 ## Da un foglio di carta a oggetti di disegno

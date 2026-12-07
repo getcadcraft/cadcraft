@@ -2,7 +2,7 @@
 title: "Стандардни политики: постави со што почнува нов цртеж"
 summary: Кажи еднаш со кои единици, формат на должина, прецизност, висина на текст и хартија на лист почнува нов цртеж, за метрична и за империјална работа, и сподели ги политиките низ канцеларијата како мала датотека.
 keywords: default, defaults, default policies, policy, office standard, office defaults, template, new drawing, units, insunits, length format, architectural, precision, luprec, text height, sheet paper, a1, share, export, import, json, стандардно, стандарди, стандардни политики, политика, канцелариски стандард, шаблон, нов цртеж, единици, insunits, формат на должина, архитектонски, прецизност, luprec, висина на текст, хартија на лист, a1, сподели, извези, увези, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## Што ќе направиш

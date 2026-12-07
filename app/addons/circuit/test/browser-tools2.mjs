@@ -143,7 +143,7 @@ try {
   near(val(await row('wc', 'hi')), exactHi, 1e-4, 'worst-case high = the exact corner (R1 low, R2 high)'); near(val(await row('wc', 'lo')), exactLo, 1e-4, 'worst-case low'); near(val(await row('wc', 'count')), 4, 1e-9, 'four corners run');
   await set('spread', 'mode', 'mc'); await set('spread', 'n', '300'); await set('spread', 'seed', '5'); await set('spread', 'lo', '2.45'); await set('spread', 'hi', '2.55'); await click('[data-cr-spread-act="run"]');
   const mean = val(await row('mc', 'mean')), sd = val(await row('mc', 'std')), yld = val(await row('mc', 'yield'));
-  near(mean, 2.5, 5e-3, 'Monte Carlo mean of the divider is 2.5 V'); near(sd, Math.sqrt((25 / 16) * 2 * 0.05 ** 2 / 3), 0.1, 'spread matches the linearised theory (10 % for 300 runs)'); ok(yld > 40 && yld < 98, 'the yield inside 2.45 to 2.55 V is a share between (' + yld + ' %)');
+  near(mean, 2.5, 5e-3, 'Monte Carlo mean of the divider is 2.5 V'); near(sd, Math.sqrt((25 / 16) * 2 * 0.05 ** 2 / 3), 0.1, 'spread matches the linearized theory (10 % for 300 runs)'); ok(yld > 40 && yld < 98, 'the yield inside 2.45 to 2.55 V is a share between (' + yld + ' %)');
   ok(await page.evaluate(() => !!document.querySelector('[data-cr-hist]') && document.querySelectorAll('[data-cr-hist] rect[data-count]').length === 20), 'a 20-bar histogram is drawn');
   const first = await row('mc', 'mean'); await click('[data-cr-spread-act="run"]'); ok((await row('mc', 'mean')) === first, 'the same seed repeats the run exactly');
   await shot('spread', 'circuit2-spread.png');

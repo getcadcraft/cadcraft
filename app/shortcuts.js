@@ -21,6 +21,7 @@ export const RESERVED = new Set([
   'Ctrl+Shift+F', 'Ctrl+,', 'Ctrl+N', 'Ctrl+T', 'Ctrl+W', 'Ctrl+Shift+T', 'Ctrl+Shift+N', 'Ctrl+Shift+W', 'Ctrl+Q', 'Ctrl+R', 'Ctrl+Shift+R', 'Ctrl+L', 'Ctrl+F',
   'Ctrl+Tab', 'Ctrl+Shift+Tab', 'Ctrl+PageUp', 'Ctrl+PageDown', 'Alt+Left', 'Alt+Right', 'Alt+F4', 'Ctrl+0', 'Ctrl+=', 'Ctrl+-',
   'F1', 'F3', 'F7', 'F8', 'F10', 'F11', 'F12',
+  'Alt+M',   // 0.13 MW.22: opens the marking menu
 ]);
 
 /** A key combination in its one written form, or null. */

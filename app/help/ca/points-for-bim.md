@@ -2,7 +2,7 @@
 title: Punts per a programes BIM
 summary: Exporta punts, i els punts d'inserció de blocs amb una descripció, a un fitxer CSV o TXT que importen els programes BIM i de topografia.
 keywords: exportpoints, exporta punts, punts, csv, txt, pnezd, penzd, xyz, punts topogràfics, coordenades, bim, replanteig, fitxer de punts, nord, est, cota
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## Què crearàs

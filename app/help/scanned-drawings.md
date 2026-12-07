@@ -32,10 +32,10 @@ With {{cmd:RASTERSNAP}} on (the default), object snaps also find the lines of a 
 - **Arcs:** off makes lines only.
 - **Leftovers:** what the trace left alone is drawn as boxes on a layer you can switch off, or not drawn.
 
-The trace finds the centre of each stroke, follows it, fits straight lines and circular arcs to it, joins runs that were cut where another line crossed, makes nearly level and nearly plumb lines exactly level and plumb, and closes corners. **Text and hatching stay as raster:** pieces the size of lettering are set aside, and bundles of short parallel lines are taken for hatching and set aside.
+The trace finds the center of each stroke, follows it, fits straight lines and circular arcs to it, joins runs that were cut where another line crossed, makes nearly level and nearly plumb lines exactly level and plumb, and closes corners. **Text and hatching stay as raster:** pieces the size of lettering are set aside, and bundles of short parallel lines are taken for hatching and set aside.
 
 When it finishes it says how many lines and arcs it made, the tolerance, and how many pieces it left as raster. **That is what the pixels gave, to that tolerance, and it is not a claim that the result is right.** Compare it with the sheet: a trace can miss a faint line, join two lines that lie very close, or draw a line where there is only a stain. Clean the scan first (squared, black and white, specks gone) and the result is much better.
 
 ## What it does not read
 
-TIFF files stored in tiles, BigTIFF, TIFF with JPEG or deflate compression, Group 3 fax coding and colours kept in separate planes are refused with a message; save them again as strips with LZW, PackBits, Group 4 or no compression. Interlaced PNG files are refused too. Files over 128 MB or 100 million pixels are refused, and a trace window can hold at most 64 million pixels.
+TIFF files stored in tiles, BigTIFF, TIFF with JPEG or deflate compression, Group 3 fax coding and colors kept in separate planes are refused with a message; save them again as strips with LZW, PackBits, Group 4 or no compression. Interlaced PNG files are refused too. Files over 128 MB or 100 million pixels are refused, and a trace window can hold at most 64 million pixels.

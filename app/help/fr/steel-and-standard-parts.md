@@ -2,7 +2,7 @@
 title: Placer des profilés en acier et des pièces normalisées
 summary: Dessinez des profilés en acier, des élévations et des éléments 3D à partir des tableaux de profilés publiés, placez boulons, écrous, rondelles, goupilles, roulements, clavettes et engrenages selon leurs normes, et répertoriez-les dans une liste de pièces.
 keywords: acier, profilé, section, forme, profilé W, poutrelle à larges ailes, double T, fer en U, cornière, HSS, tube, tuyau, IPE, HEA, HEB, UPN, poutre, poteau, élément, élévation, aisc, en 10365, boulon, vis, écrou, rondelle, goupille, cheville, roulement, clavette, rainure de clavette, engrenage, iso 4017, iso 4014, iso 4032, iso 7089, iso 2338, iso 15, din 6885, asme, pièces normalisées, liste de pièces, nomenclature, bom, steelmember, partslist
-from: 547c1048
+from: 37da9113
 ---
 
 La rubrique {{ui:Standard}} de la bibliothèque propose deux types d'éléments, créés ici même à partir de tableaux publiés (rien n'est téléchargé) :

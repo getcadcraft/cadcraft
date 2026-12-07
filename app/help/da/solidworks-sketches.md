@@ -2,7 +2,7 @@
 title: Flyt skitser til og fra andre delmodellere
 summary: Skriv en makro, der genopbygger din tegning som én begrænset skitse i en delmodellerer, og åbn en skitse eksporteret fra en.
 keywords: skitse, makro, swb, vba, eksport, delmodellerer, globale variable, ligninger, relationer, cadcraft-sw-export, swbout
-from: 3071ddd8
+from: 0495d8b0
 ---
 
 :::warning

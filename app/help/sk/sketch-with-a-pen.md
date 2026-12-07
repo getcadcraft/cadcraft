@@ -2,7 +2,7 @@
 title: Kreslenie perom a získanie presnej geometrie
 summary: Kreslite voľnou rukou perom, myšou alebo prstom a každý ťah sa pri zdvihnutí pera stane čistou čiarou, kružnicou, oblúkom, obdĺžnikom alebo lomenou čiarou, prichytenou k tomu, čo je už nakreslené, s veľkosťou pripravenou na prepísanie.
 keywords: náčrt, pero, rysik, voľná ruka, prst, vyčistiť, presné, uchopenie, SKETCHLIVE, SKETCHFIX, veľkosť, prepísať, tlak, hrúbka čiary, Apple Pencil, PENPRESSURE
-from: bfb4027b
+from: 9cfae0dd
 ---
 
 Spustite {{cmd:SKETCHLIVE}} (alebo vyberte **Kreslenie › Viac › Kresliť perom**) a nakreslite ťah stlačením a ťahaním. Keď pero zdvihnete, CadCraft prečíta, čo ste mali na mysli, a vloží to do výkresu:

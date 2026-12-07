@@ -2,7 +2,7 @@
 title: "Políticas padrão: defina com o que um novo desenho começa"
 summary: "Diga uma vez qual unidade, formato de comprimento, precisão, altura de texto e papel de folha um novo desenho usa, para trabalhos métricos e imperiais, e compartilhe as políticas com o escritório como um pequeno arquivo."
 keywords: padrão, padrões, políticas padrão, política, padrão do escritório, padrões do escritório, modelo, novo desenho, unidades, insunits, formato de comprimento, arquitetônico, precisão, luprec, altura do texto, papel da folha, a1, compartilhar, exportar, importar, json
-from: 7b80fd13
+from: a24eb5dd
 ---
 
 ## O que você vai fazer

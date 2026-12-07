@@ -2,7 +2,7 @@
 title: Kukatia na kurefusha
 summary: Kata mistari nyuma pale mingine inapoivuka na urefushe ili ikutane na mingine, kipande kimoja kwa wakati au vingi kwa mara moja kwa kuburuta njia kupitia.
 keywords: trimextendmode, kuburuta dirisha, trim, extend, tr, ex, kukatia haraka, buruta, mkono huru, njia, fence, kuvuka, shift, kingo za kukatia, kingo za mipaka, edgemode, hali, kawaida, haraka, futa, hakiki, kuta, usafishaji
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Utakachojifunza

@@ -2,7 +2,7 @@
 title: Zeichnen ohne Sicht
 summary: Schalten Sie **Zugang** ein, und CadCraft spricht jeden Befehl und jedes Ergebnis über Ihren Bildschirmleser, beschreibt die Zeichnung und das, was nahe am Cursor liegt, lässt Sie den Cursor mit der Tastatur bewegen, spielt für jeden Fang und Griff einen Ton und nimmt Befehle per Sprache entgegen, wo Ihr Browser das auf Ihrem Computer kann.
 keywords: Barrierefreiheit, Bildschirmleser, blind, Sehschwäche, NVDA, VoiceOver, JAWS, Orca, Tastaturcursor, Sprachbefehle, Sprache, Töne, Fangtöne, Zeichnung beschreiben, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **Zugang** lässt Sie zeichnen, ohne den Bildschirm zu sehen. Er ist ausgeschaltet, bis Sie ihn einschalten, damit ihn niemand versehentlich erhält.

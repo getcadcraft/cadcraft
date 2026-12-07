@@ -2,7 +2,7 @@
 title: ວາດເສັ້ນຕາມສະພາບຈິງເທິງກ້ອນຈຸດ
 summary: ແນບການສະແກນເລເຊີ (LAS, LAZ, E57, PLY, PCD, PTX, PTS ຫຼື XYZ) ໄວ້ໃຕ້ແບບແຕ້ມ, ຕັດແຜນຜັງຜ່ານມັນ, ແລ້ວວາດຝາ, ປະຕູ ແລະ ເສົາ ໂດຍໃຊ້ການຈັບຈຸດວັດຖຸ (object snap) ໃສ່ຈຸດຂອງມັນ.
 keywords: ກ້ອນຈຸດ, pointcloudattach, pcattach, pointcloud, pc, ການສະແກນເລເຊີ, scan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, ຕາມສະພາບຈິງ, as built, ການສຳຫຼວດ, ການຕັດ, ການຕັດແຜນຜັງ, node, snap, ຕາມຮອຍ, ສະພາບເດີມ
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## ສິ່ງທີ່ທ່ານຈະສ້າງ

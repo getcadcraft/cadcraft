@@ -1,0 +1,36 @@
+{
+  "id": "modelicalink",
+  "name": "OpenModelica link",
+  "version": "0.14.1",
+  "apps": [
+    "cadcraft"
+  ],
+  "api": "1.4",
+  "imports": {
+    "node": [
+      "child_process",
+      "fs",
+      "path",
+      "crypto",
+      "https",
+      "http",
+      "url"
+    ]
+  },
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "panel",
+    "files",
+    "storage",
+    "engine.run",
+    "engine.fetch"
+  ],
+  "description": "Save a Fluid power circuit as one Modelica file, read a result file from your own OpenModelica and compare it with our engine, and in CadCraft Studio run the circuit, export an FMU or run a Modelica file of your own on OpenModelica: on our own copy, which this add-on downloads from the OpenModelica project after you agree, or on one you already have. An aid, not an approval.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "Works with the Fluid power add-on and needs it: the circuit is read from its drawing. The Modelica file is written by our own code with the same equations as our engine and checked against OpenModelica 1.27.2 on ten circuits; the comparison table shows where the two differ. A result file is read, not trusted: columns that are missing are named. In CadCraft Studio a run starts OpenModelica as a separate program with a small script that comes with this add-on, after Studio's own one-time question; a Modelica model is code and can call other programs, so run only files you trust. Permission engine.fetch: in Studio only, after Studio's second question that names the servers, the add-on's script downloads the one OpenModelica version listed in its pin file from build.openmodelica.org (and, for Linux system libraries, archive.ubuntu.com), checks every file's size and SHA-256 before it unpacks or runs anything, and keeps it in a folder that belongs to the add-on; it never runs the Windows installer for you. Studio cannot stop that script from using other addresses, so review checks the script and the list. The Windows copy is the newest installer the OpenModelica project publishes, 1.27.1, which we have not run. Not run against Studio itself in this build track, and not run on Windows or macOS. FMU export builds a Linux, Windows or macOS binary for the computer it was built on; FMU import is not offered. An engineering aid, not an approval.",
+  "licenseNote": "The add-on's own code is Apache-2.0, like the core. It contains nothing of OpenModelica, and CadCraft does not host it. In CadCraft Studio, only after you agree, the add-on can download one pinned OpenModelica version from the OpenModelica project's own servers (for Linux system libraries, the Ubuntu archive), check it and keep it in a folder of its own, or use a copy you already have; either way OpenModelica runs as a separate program. OpenModelica is a project of the Open Source Modelica Consortium and has its own licence, which applies to those files; you are shown a link to it before the download. We have not read that licence in full and make no claim about what it allows. This add-on is not affiliated with or endorsed by the Open Source Modelica Consortium; the name is used only to say what it works with."
+}

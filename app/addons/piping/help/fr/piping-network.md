@@ -2,7 +2,7 @@
 title: Tuyauterie : débit et pression dans une alimentation en eau
 summary: PIPENET suit les tuyaux d'alimentation dessinés depuis la source, additionne les unités d'appareil que vous indiquez à chaque extrémité libre, et calcule le débit, la vitesse et la perte de pression jusqu'à chaque appareil.
 keywords: alimentation, eau, unités d'appareil, demande, débit, vitesse, perte de pression, hazen-williams, PIPENET, PNET, pression statique, chaud, froid
-from: ece38a8e
+from: e36ed438
 ---
 
 Tapez {{cmd:PIPENET}} (`PNET`) puis cliquez sur l'extrémité d'un tronçon par laquelle arrive l'alimentation.

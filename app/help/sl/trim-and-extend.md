@@ -2,7 +2,7 @@
 title: Prirezovanje in podaljševanje
 summary: Prirežite črte nazaj tam, kjer jih križajo druge, in jih podaljšajte do drugih, po en kos naenkrat ali več hkrati z vlečenjem poti čez njih.
 keywords: trimextendmode, okensko vlečenje, prirezi, podaljšaj, tr, ex, hitro prirezovanje, vlečenje, prostoročno, pot, ograja, sekanje, shift, rezalni robovi, robovi meje, edgemode, način, standardno, hitro, izbriši, predogled, stene, čiščenje
-from: 25fbc5bd
+from: d015ffbe
 ---
 
 ## Kaj boste spoznali

@@ -2,7 +2,7 @@
 title: Omat painikkeet (Omat työkalut)
 summary: Lisää työkalupalkkiin painikkeita, jotka suorittavat omia makroja, anna niille pikanäppäimiä, jaa ne tiedostona ja tuo painikkeita CUIx-mukautustiedostosta.
 keywords: omat työkalut, mukautetut painikkeet, työkalupalkin painikkeet, makro, makrot, cui, cuix, mukauta, valikko, pikanäppäimet, näppäinoikotiet, diesel, ^c^c, tuo painikkeet, vie painikkeet
-from: 36618802
+from: dad2ecc0
 ---
 
 ## Mitä opit

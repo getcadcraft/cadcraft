@@ -2,7 +2,7 @@
 title: Học từ một bản vẽ mẫu
 summary: Mở ngôi nhà mẫu hoặc bản vẽ hoàn công mẫu của CadCraft và đi qua các tờ, khung tên, kích thước và lớp của nó.
 keywords: mẫu, các mẫu, bản vẽ ví dụ, học, hướng dẫn, đi qua từng bước, khung tên, tờ, hoàn công, bộ bản vẽ kiến trúc, mở một mẫu
-from: aa1f960a
+from: c0300af8
 ---
 
 ## Bạn sẽ học được gì

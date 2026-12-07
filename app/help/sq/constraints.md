@@ -2,7 +2,7 @@
 title: Kufizo një vizatim
 summary: Mbaj vijat horizontale, skajet bashkë dhe përmasat fikse me kufizime gjeometrike dhe përmasore, dhe lëre vizatimin të ndjekë kur ndryshon një përmasë.
 keywords: kufizim, kufizime, parametrike, geomconstraint, gcon, dimconstraint, dcon, gchorizontal, gcvertical, gcparallel, gcperpendicular, gccoincident, gctangent, gcequal, gcfix, gcsymmetric, gccollinear, gcconcentric, dclinear, dchorizontal, dcvertical, dcaligned, dcradius, dcdiameter, dcangular, dcconvert, autoconstrain, delconstraint, constraintbar, cbar, dcdisplay, shkallë lirie, plotësisht i kufizuar
-from: f8f21fa4
+from: 05dbffcb
 ---
 
 ## Çfarë do të bëni

@@ -8,7 +8,7 @@ keywords: cut list, cutting list, edge banding, banding, nesting, nest, sheets, 
 
 ## The cut list
 
-Type {{cmd:CABLIST}}. CadCraft lists how many pieces each material takes, the area to cut and about how many sheets that is, and how many metres (or feet) of each edge banding the job needs. {{cmd:EXPORT}} › {{ui:Cabinet cut list (CSV)}} saves every part as a row for a spreadsheet: its id (`B01-03` = cabinet B01, part 3), name, cabinet, material, thickness, finished size, quantity, grain, the banding on each edge (L1 and L2 run along the length, W1 and W2 along the width; L1 is the front edge) and the cut size.
+Type {{cmd:CABLIST}}. CadCraft lists how many pieces each material takes, the area to cut and about how many sheets that is, and how many meters (or feet) of each edge banding the job needs. {{cmd:EXPORT}} › {{ui:Cabinet cut list (CSV)}} saves every part as a row for a spreadsheet: its id (`B01-03` = cabinet B01, part 3), name, cabinet, material, thickness, finished size, quantity, grain, the banding on each edge (L1 and L2 run along the length, W1 and W2 along the width; L1 is the front edge) and the cut size.
 
 ## Nesting
 

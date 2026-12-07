@@ -2,7 +2,7 @@
 title: Puntos para programas BIM
 summary: Exporte os puntos, e os puntos de inserción dos bloques con descrición, a un ficheiro CSV ou TXT que importan os programas BIM e de levantamento.
 keywords: exportpoints, exportar puntos, puntos, csv, txt, pnezd, penzd, xyz, puntos de levantamento, coordenadas, bim, replanteo, ficheiro de puntos, norte, este, cota
-from: d80e2d53
+from: 06f7b4b2
 ---
 
 ## O que vai facer

@@ -2,7 +2,7 @@
 title: 無視覺製圖
 summary: 開啟無障礙模式後，CadCraft 會透過螢幕閱讀器朗讀每個指令與結果，描述圖形以及游標附近的內容，讓你用鍵盤移動游標，為每個鎖點與夾點播放音效，並在瀏覽器支援的情況下，以語音接收指令。
 keywords: 無障礙, 螢幕閱讀器, 盲人, 低視力, NVDA, VoiceOver, JAWS, Orca, 鍵盤游標, 語音指令, 語音, 音效, 鎖點音效, 描述圖形, ACCESS, DESCRIBE, WHEREAMI, NEARBY, SAYSEL, VOICE
-from: 2468e100
+from: fee67f3b
 ---
 
 **無障礙模式**讓你不必看螢幕也能繪圖。預設為關閉，因此不會有人誤開啟。

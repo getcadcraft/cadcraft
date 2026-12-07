@@ -2,7 +2,7 @@
 title: Kreslení textu ve vlastních písmech SHX
 summary: Dejte CadCraftu složku písem SHX (nebo vyberte soubory) a styly textu, které je pojmenovávají, se kreslí v nich, na obrazovce i při vykreslení nebo v PDF, s výškou stylu, faktorem šířky a sklonem.
 keywords: shx, písma, písmo, tvarová písma, big font, bigfont, unifont, starší, perština, farsí, arabština, styl textu, chybějící písmo, písmo nahrazeno, SHXFONTS, složka, obrátit, vizuální pořadí, simplex, isocp
-from: 14b0a4ab
+from: 02adb5fa
 ---
 
 Výkresy z jiných programů často uvádějí **písma SHX** ve svých stylech textu, a DWG je neobsahuje. Bez písma kreslí CadCraft ten text vlastním řezem, což stačí pro běžný latinkový text, ale ne pro stará písma, která mapují prosté kódy znaků na jiné tvary písmen, jako starší perské popisky.

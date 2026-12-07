@@ -72,10 +72,10 @@ Each tab keeps its own zoom and pan. See [Set up a sheet](topic:sheets-and-viewp
 
 The panel on the right changes with what is selected.
 
-- **Nothing selected, on the {{ui:Model}} tab:** the heading reads {{ui:Current settings}}. Here you set the {{ui:Layer}}, {{ui:Colour}} and {{ui:Text height}} for new objects, the drawing {{ui:Units}}, and the sizes for new dimensions ({{ui:Text height}}, {{ui:Arrow size}}, {{ui:Decimals}}, {{ui:Overall scale}}).
+- **Nothing selected, on the {{ui:Model}} tab:** the heading reads {{ui:Current settings}}. Here you set the {{ui:Layer}}, {{ui:Color}} and {{ui:Text height}} for new objects, the drawing {{ui:Units}}, and the sizes for new dimensions ({{ui:Text height}}, {{ui:Arrow size}}, {{ui:Decimals}}, {{ui:Overall scale}}).
 - **Nothing selected, on a sheet:** the heading reads "Sheet:" and the sheet name. You can rename the sheet, change its {{ui:Paper}} and {{ui:Orientation}}, {{ui:Plot this sheet}} or {{ui:Delete this sheet}}. The settings for new objects follow below.
 - **One object selected:** its type as the heading (Line, Circle, Text, Dimension, Viewport …), then its layer, color and geometry. Type a new value and press {{key:Enter}} to change it.
-- **Several objects selected:** how many, and their common {{ui:Layer}} and {{ui:Colour}}. Changing either changes them all. "Varies" means they differ.
+- **Several objects selected:** how many, and their common {{ui:Layer}} and {{ui:Color}}. Changing either changes them all. "Varies" means they differ.
 
 See [Edit with grips and Properties](topic:grips-and-properties).
 

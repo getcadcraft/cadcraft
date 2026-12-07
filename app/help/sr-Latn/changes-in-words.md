@@ -2,7 +2,7 @@
 title: Opišite rečima šta se promenilo između dve verzije
 summary: Uporedite dve verzije crteža u Istoriji i dobijte običan spisak: gde je na listu, koliko je veliko, šta je dodato, uklonjeno ili promenjeno, i koje su se reči promenile.
 keywords: promene, uporedi, revizije, istorija, šta se promenilo, ispiši rečima, verzija, razlika, tekst promenjen
-from: 96171a90
+from: be928819
 ---
 
 Otvorite {{ui:Istorija}}, izaberite verziju i izaberite {{ui:Uporedi}}. Pored oznaka na crtežu nalazi se dugme {{ui:Ispiši rečima}}.

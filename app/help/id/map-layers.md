@@ -2,7 +2,7 @@
 title: Layer peta di bawah gambar
 summary: Tampilkan peta jalan, foto udara, atau gambar dengan world file di bawah ruang model, diposisikan oleh sistem koordinat gambar.
 keywords: peta, layer peta, maplayers, ml, geomap, peta dasar, basemap, udara, satelit, tiles, xyz, wms, wmts, layanan peta, map service, world file, sistem koordinat, epsg, state plane, utm, georeferensi, denah tapak, geolokasi, lokasi geografis, geodata, tersimpan, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## Yang akan Anda buat

@@ -2,7 +2,7 @@
 title: 점군 위에 실측선 추적하기
 summary: 도면 아래에 레이저 스캔 파일(LAS, LAZ, E57, PLY, PCD, PTX, PTS 또는 XYZ)을 첨부하고, 평면 단면을 잘라 그 점에 객체 스냅을 걸어 벽, 문, 기둥을 그립니다.
 keywords: 포인트 클라우드, pointcloudattach, pcattach, pointcloud, pc, 레이저 스캔, 스캔, 라이다, las, laz, e57, ply, pcd, ptx, xyz, pts, 실측, 준공 도면, 측량, 단면, 평면 절단, 노드, 스냅, 추적, 현황 조건
-from: b0e0aae5
+from: a0b80d3c
 ---
 
 ## 만들 결과물

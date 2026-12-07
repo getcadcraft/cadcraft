@@ -2,7 +2,7 @@
 title: Vaateakna klassi erandid
 summary: Lehel peida klass või anna sellele ühes vaateaknas teine värv, joone paksus või täide; mudel ja teised vaateaknad jäävad samaks.
 keywords: vaateaken, klassi erand, vaateakna erand, peida klass vaateaknas, leht, paigutus, VPLAYER, plot, Vectorworks
-from: c1a2b51f
+from: a2737af3
 ---
 
 Leht näitab sageli sama mudelit mitu korda: plaani koos mööbliga ja plaani ilma selleta, või valgustusplaani, kus värviliselt on ainult valgustid. Vaateakna klassi erand muudab ühe [klassi](topic:classes) kuvamist **ainult selles vaateaknas**.

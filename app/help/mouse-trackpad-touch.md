@@ -14,7 +14,22 @@ CadCraft is designed for a mouse with a wheel. Everything also works with a trac
 - **Pan:** hold the wheel down and drag, or drag with the right button.
 - **Zoom to everything:** double-click the wheel, or click {{ui:Extents}}.
 - **Back to the view before:** click {{ui:Previous}} in the View group, or type `Z`, {{key:Enter}}, `P`, {{key:Enter}}. A run of wheel steps counts as one view, so one {{ui:Previous}} undoes it. Save views you come back to with {{cmd:NAMEDVIEW}} (`NV`).
-- **Enter:** right-click.
+- **Enter:** right-click. The optional [marking menu](topic:marking-menu) does not change this: it opens with {{key:Alt+M}} or the command {{cmd:MARKMENU}}.
+
+### The wheel pans instead of zooming
+
+Some mice scroll smoothly: the wheel sends many small steps, as two fingers on a trackpad do. This is common on a Mac, with a mouse whose own software has a smooth scrolling setting, and with a mouse that has a touch surface in place of a wheel. CadCraft cannot tell such a wheel from a trackpad, so the wheel moves the drawing up and down and does not zoom.
+
+To make it zoom:
+
+1. Open {{ui:Settings}} ({{key:Mod+,}}).
+2. Under {{ui:Global}}, open {{ui:Input devices}}.
+3. On the {{ui:Trackpad}} card, set {{ui:Two-finger scroll}} to {{ui:Zoom}}.
+4. If the wheel now zooms the wrong way, tick {{ui:Reverse the direction}} on the same card.
+
+The setting applies to every app. A trackpad's two-finger scroll then zooms too; a pinch still zooms as before. You can also turn smooth scrolling off in the mouse's own software, and the wheel zooms in steps again.
+
+Holding the wheel down and dragging pans with either setting. If it does not, check in the mouse's own software that the wheel button is set to a middle click.
 
 ## Trackpad
 

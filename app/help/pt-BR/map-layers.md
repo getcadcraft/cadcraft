@@ -2,7 +2,7 @@
 title: Camadas de mapa sob o desenho
 summary: Mostre mapas de ruas, imagens aéreas ou uma imagem com arquivo world file sob o espaço modelo, posicionados pelo sistema de coordenadas do desenho.
 keywords: mapa, camadas de mapa, maplayers, ml, geomap, mapa base, aérea, satélite, mosaicos, xyz, wms, wmts, serviço de mapas, world file, sistema de coordenadas, epsg, state plane, utm, georreferenciar, planta de situação, geolocalização, localização geográfica, geodados, salvo, dwg, dxf
-from: f103045f
+from: 622c13aa
 ---
 
 ## O que você vai criar

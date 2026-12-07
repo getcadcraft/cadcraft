@@ -2,7 +2,7 @@
 title: 管道：供水中的流量与压力
 summary: PIPENET 沿已绘制的供水管从水源向下游追踪，汇总你在每个自由端指定的卫生器具当量数，并求出各卫生器具处的流量、流速和压力损失。
 keywords: 供水, 水, 卫生器具当量, 需水量, 流量, 流速, 压力损失, hazen-williams, PIPENET, PNET, 静水头, 热水, 冷水
-from: ece38a8e
+from: e36ed438
 ---
 
 输入{{cmd:PIPENET}}（`PNET`），然后单击供水接入处的管段端点。

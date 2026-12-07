@@ -60,10 +60,10 @@ const log = [];
 const host = {
   cursor: { x: 0, y: 0 }, selection: new Set(),
   print: (s) => log.push(String(s)), prompt: () => {},
-  setSelection: (s) => { host.selection = new Set(s); }, preview: () => {},
+  setSelection: (s) => { host.selection = new Set(s); for (const f of [...host.selL]) f(); }, selL: new Set(), onSelectionChange(fn) { host.selL.add(fn); return () => host.selL.delete(fn); }, preview: () => {},
   pickAt: (p) => { let best = null, bd = 0.5; for (const e of doc.all()) { const d = G.distToEntity(e, p, doc.blocks); if (d < bd) { bd = d; best = e.id; } } return best; },
   pickWindow: (w, crossing) => doc.all().filter((e) => G.inWindow(e, w, crossing, doc.blocks)).map((e) => e.id),
-  zoomExtents: () => {}, zoomWindow: () => {},
+  zoomExtents: () => {}, zoomWindow: (a, b) => { host.zoomed = [a, b]; },
   props: { schedule: () => { host.propsScheduled = (host.propsScheduled || 0) + 1; } },
 };
 const eng = new Cmd.Engine(doc, host);
@@ -255,6 +255,34 @@ try { api.data.set(doc.get(pipe.id), 1); } catch (e) { threw = e; }
 ok(threw, 'api.data.set on one of its own objects is refused (objects.update)');
 const untagged = api.data.set(doc.get(ln.id), null);
 ok(!untagged.xd, 'null takes it off');
+
+section('api.onSelection and api.zoomTo');
+{
+  const got = [];
+  const stop = api.onSelection((ids) => got.push(ids));
+  const bad = api.onSelection(() => { throw new Error('listener fails'); });
+  host.setSelection(new Set([1, 2]));
+  ok(got.length === 1 && got[0].length === 2 && got[0][0] === 1, 'onSelection fires once per change with the ids');
+  got[0].push(99);
+  host.setSelection(new Set([3]));
+  ok(got.length === 2 && got[1].length === 1 && host.selection.size === 1, 'a copy: changing it does not touch the selection; a throwing listener does not stop the others');
+  stop();
+  host.setSelection(new Set([4]));
+  ok(got.length === 2, 'the stop function works');
+  const before = host.selL.size;
+  await started.loader.setEnabled('test.pipes', false);
+  ok(host.selL.size < before, 'the add-on\'s listeners are gone when it is switched off');
+  await started.loader.setEnabled('test.pipes', true);
+  threw = null;
+  try { api.zoomTo({ min: { x: NaN, y: 0 }, max: { x: 1, y: 1 } }); } catch (e) { threw = e; }
+  ok(threw, 'a non-finite box is refused');
+  threw = null;
+  try { api.zoomTo(null); } catch (e) { threw = e; }
+  ok(threw, 'no box is refused');
+  host.zoomed = null;
+  api.zoomTo({ min: { x: 1, y: 2 }, max: { x: 3, y: 4 } });
+  ok(host.zoomed && host.zoomed[0].x === 1 && host.zoomed[1].y === 4, 'zoomTo calls host.zoomWindow(min, max)');
+}
 
 // IMPORT / EXPORT
 section('IMPORT and EXPORT');

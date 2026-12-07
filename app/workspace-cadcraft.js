@@ -32,7 +32,7 @@ const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true });
 
 export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t, setCurrent, open3d, insertBlock, status, statusEl }) {
   const stage = root.querySelector('[data-stage]');
-  const base = await fromInput({ app: 'cadcraft', root, stage, map: MAP, status: statusEl, say: (text) => status(text || ''),
+  const base = await fromInput({ app: 'cadcraft', root, stage, map: MAP, more: true, status: statusEl, say: (text) => status(text || ''),
     panels: { left: root.querySelector('.cc-left'), right: root.querySelector('.cc-right') } });
   if (!base) return null;
   const I = window.ccInput;
@@ -40,6 +40,8 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
   const cid = (id) => MAP[id] || id;
   const target = (c) => (c && c.sel ? root.querySelector(c.sel) || document.querySelector(c.sel) : null);
   const lazy3d = (c) => !!c?.in3d && !target(c);   // a 3D tool before the 3D tab has opened once: built, it opens the tab first
+  // FX.750: a command with no button anywhere (CREDITS, OPTIONKEYS: ribbon-only in the registry) runs by its typed name, as the command line would: it counts as built
+  const typedName = (c) => (c && c.tab && !c.in3d && !c.optional && !c.keyOnly && !target(c) ? (/\[data-cmd="([^"]+)"\]\s*$/.exec(c.sel || '') || [])[1] || '' : '');
   let api = null, ctx = null, loads = 0, lastView = null;
   const soon = () => api?.refresh();
 
@@ -133,7 +135,7 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
   const tool = (id, block) => {
     const c = reg.get(cid(id));
     const r = base.tool(id, block);
-    return lazy3d(c) ? { ...r, built: true } : r;
+    return lazy3d(c) || typedName(c) ? { ...r, built: true } : r;
   };
   // ---- 0.11 UI.25: the reverse channel (ccState.select / reveal / highlight). Refs: an entity id, 'entity:<id>' or { kind: 'entity', id } (a Problems line)
   const entOf = (id) => doc.get(id) || (/^\d+$/.test(id) ? doc.get(Number(id)) : null) || null;   // refs carry strings; the drawing's ids may be numbers
@@ -157,25 +159,30 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
     endTool() { if (engine.busy) engine.escape(); },
     ribbon: () => base.ribbon().map((tb) => ({ ...tb, groups: tb.groups.map((g) => {
       const keep = (id) => { const c = reg.get(id); return !(c?.optional && !c.in3d && !target(c)); };   // "Open in 3D" only where that app takes the drawing
-      return { ...g, large: g.large.filter(keep), stacks: g.stacks.map((s) => s.filter(keep)).filter((s) => s.length) };
-    }).filter((g) => g.large.length || g.stacks.length) })).filter((tb) => tb.groups.length),
+      const more = (g.more || []).filter(keep);   // FX.750: the rest of the group (its splits' other tools, the panel's More list) under the group's arrow
+      return { ...g, large: g.large.filter(keep), stacks: g.stacks.map((s) => s.filter(keep)).filter((s) => s.length), more };
+    }).filter((g) => g.large.length || g.stacks.length || g.more.length) })).filter((tb) => tb.groups.length),
     // a group's More menu stays out of the toolbox, except the wall tools': every one of them is a tool of the Walls group (0.9 WT.1, walls-plan-10).
     // 0.10 (owner 2026-11-11, "smaller toolbars is better"): in a layout with a toolbox column the toolbar is not shown as well (toolbarIn below; the
     // engine marks the toolbar data-ws-in="toolbox"), and then the column is the one place for tools: each group's More menu becomes the
     // group's More button in the column (`more`), a named list beside it.
-    toolbarIn: ['toolbox'],
+    toolbarIn: ['toolbox'], rowsMore: true,
     toolbox: () => {
-      const whole = base.toolbar?.()?.dataset.wsIn === 'toolbox';
+      // FX.750: also whenever the layout hides the app's toolbar (tool rows, a tool palette): the group's More menu would otherwise have no button at all
+      const tbEl = base.toolbar?.(), whole = tbEl?.dataset.wsIn === 'toolbox' || (!!tbEl && (tbEl.hidden || getComputedStyle(tbEl).display === 'none'));
       const inMenu = (id) => { const b = target(reg.get(id)); return b?.getAttribute('role') === 'menuitem' && !b.closest('[data-tb-key="Walls"]'); };
       // ORS4 menu: the toolbar now reads File, Edit, View, then the tools; each group keeps the id it had (saved docks and a person's own layout name it)
       const els = [...(base.toolbar?.()?.querySelectorAll('[role="group"]') || [])], WAS = ['File', 'Draw', 'Modify', 'Walls', 'Annotate', 'Parametric', 'Blocks', 'Sheets', 'Edit', 'View'];
       const same = (g) => { const at = WAS.indexOf(els[Number(g.id.slice(2))]?.dataset.tbKey); return at < 0 ? g : { ...g, id: 'tb' + at }; };
-      return base.toolbox().map(same).map((g) => ({ ...g, tools: g.tools.filter((id) => !inMenu(id)), ...(whole ? { more: g.tools.filter(inMenu) } : {}) })).filter((g) => g.tools.length || g.more?.length);
+      // FX.750: commands that have a ribbon place but no control in the app toolbar go under their own group's More button, in every tool column and tool row
+      const LOOSE = { blocks: 'tb6', tools: 'tb9' }, loose = (gid) => [...reg.values()].filter((c) => LOOSE[c.group] === gid && !c.keyOnly && !c.in3d && !c.optional && !target(c)).map((c) => c.id);
+      return base.toolbox().map(same).map((g) => { const more = [...(whole ? g.tools.filter(inMenu) : []), ...loose(g.id)];
+        return { ...g, tools: g.tools.filter((id) => !inMenu(id)), ...(more.length ? { more } : {}) }; }).filter((g) => g.tools.length || g.more?.length);
     },
     tool,
     can(id, block) {
       const c = reg.get(cid(id));
-      if (lazy3d(c)) return { enabled: true, reason: '' };
+      if (lazy3d(c) || (typedName(c) && cad.shortcuts)) return { enabled: true, reason: '' };
       const r = base.can(id, block);
       const b = target(c);
       if (!r.enabled && b?.disabled && !doc.count() && c?.id !== 'edit.undo' && c?.id !== 'edit.redo') return { enabled: false, reason: t('ws.why.empty') };
@@ -184,6 +191,7 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
     },
     async run(id, block, button) {
       const c = reg.get(cid(id));
+      if (typedName(c) && cad.shortcuts) { if (on3d()) go('model'); await cad.shortcuts.run(typedName(c)); soon(); return; }
       if (lazy3d(c)) { await open3d(); for (let i = 0; i < 60 && !target(c); i++) await new Promise((r) => setTimeout(r, 50)); }
       return I.run(cid(id));
     },

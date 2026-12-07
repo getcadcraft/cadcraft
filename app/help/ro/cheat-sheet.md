@@ -2,7 +2,7 @@
 title: Fișă rapidă: cele 40 de comenzi uzuale
 summary: O pagină cu cele 40 de comenzi pe care le veți folosi cel mai des, numele lor scurte și tastele care economisesc timp. Descărcați-o ca PDF pentru a o imprima.
 keywords: fișă rapidă, referință rapidă, comenzi, alias-uri, nume scurte, începător, ștergere, tăiere, imprimare, pdf, scurtături de taste
-from: 2d40edc4
+from: 8547dd2e
 ---
 
 Tastați numele scurt (aliasul) și apăsați Enter sau faceți clic pe unealtă. Esc anulează. Enter pe o linie goală repetă ultima comandă.

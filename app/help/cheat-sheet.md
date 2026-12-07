@@ -16,7 +16,7 @@ Type the short name (the alias) and press Enter, or click the tool. Esc cancels.
 |---|---|---|
 | `L` | {{cmd:LINE}} | Draw straight lines |
 | `PL` | {{cmd:PLINE}} | Draw a connected line and arc chain |
-| `C` | {{cmd:CIRCLE}} | Draw a circle (centre and radius) |
+| `C` | {{cmd:CIRCLE}} | Draw a circle (center and radius) |
 | `A` | {{cmd:ARC}} | Draw an arc |
 | `REC` | {{cmd:RECTANG}} | Draw a rectangle from two corners |
 | `POL` | {{cmd:POLYGON}} | Draw a regular polygon |

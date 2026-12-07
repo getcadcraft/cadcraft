@@ -2,7 +2,7 @@
 title: As-built noktalarını denetleyin
 summary: Bir ölçü ekibinin ölçtüğü noktaları okuyun ve bunları çizimin nokta ve bloklarıyla karşılaştırın: tolerans içinde ya da dışında, ölçülmemiş, fazla. Çizimde işaretlenir ve bir CSV raporu olarak yazılır.
 keywords: as built, as-built, asbuilt, ölçü, toplam istasyon, aplikasyon, kazık çakma, nokta dosyası, csv, txt, pnezd, penzd, xyz, tolerans, sapma, denetim, karşılaştır, exportpoints, yerleşim noktaları
-from: f7c35208
+from: 87cf7c98
 ---
 
 {{cmd:ASBUILT}} (takma adı ASB), {{cmd:EXPORTPOINTS}} komutunun diğer yarısıdır: çizimin noktalarını saha için dışa aktarırsınız, ekip bunları sahaya aplike eder ve inşa edileni ölçer; ASBUILT da onların dosyasını çizimle karşılaştırır.

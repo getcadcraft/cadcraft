@@ -2,7 +2,7 @@
 title: Podkłady PDF i import PDF
 summary: Umieść stronę PDF pod rysunkiem, aby ją obrysować i wydrukować, albo zamień linie i tekst strony na obiekty rysunku.
 keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, podkład, obrys, import pdf, skan, rzut kondygnacji, wygaszanie, przycięcie, warstwy, przyciąganie, otwórz pdf
-from: aa301d0f
+from: d7648609
 ---
 
 ## Dwa sposoby wczytania strony PDF

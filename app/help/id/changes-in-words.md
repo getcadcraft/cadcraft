@@ -2,7 +2,7 @@
 title: Jelaskan dalam kata-kata apa yang berubah antara dua versi
 summary: Bandingkan dua versi gambar di Riwayat dan dapatkan daftar biasa: di mana pada lembar, seberapa besar, apa yang ditambahkan, dihapus atau diubah, dan kata-kata yang berubah.
 keywords: perubahan, bandingkan, revisi, riwayat, apa yang berubah, daftar dalam kata-kata, versi, perbedaan, teks berubah
-from: 96171a90
+from: be928819
 ---
 
 Buka {{ui:Riwayat}}, pilih versi dan pilih {{ui:Bandingkan}}. Di samping tanda pada gambar ada tombol, {{ui:Daftar dalam kata-kata}}.

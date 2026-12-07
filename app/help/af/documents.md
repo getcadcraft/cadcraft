@@ -2,7 +2,7 @@
 title: Dokumente: uitneem, hersienings en vrystelling
 summary: Hou die tekeninge in 'n projekvouer onder beheer: neem 'n lêer uit sodat niemand anders dit kan verander nie, lewer dit in as 'n nuwe hersiening, stuur dit vir nasien en stel dit vry met die naam van 'n goedkeurder; geskiedenis, wat wat gebruik, 'n materiaallys, en titelblokke wat die hersiening wys.
 keywords: projekinstellings, goedkeurders, admins, hersieningsletters, ASME, leesalleen, vergelyk hersienings, maak kopie oop, partcraft, bimcraft, dokumente, DOKUMENTE, DOKS, kluis, dokumentbestuur, pdm, uitneem, inlewer, checkout, checkin, sluit, hersiening, rev, hersieningsletter, vrystelling, vrygestel, keur goed, goedkeuring, nasien, verouderd, waar gebruik, bom, materiaallys, titelblok, hersieningsblok, projekvouer
-from: ee938722
+from: 28c2471f
 ---
 
 ## Wat jy gaan maak
