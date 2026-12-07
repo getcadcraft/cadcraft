@@ -125,6 +125,8 @@ export const SHEET_LOOK = Object.freeze({ paper: '#ffffff', ink: '#000000', desk
 const ORS_FILL_RUNS = 4000;   // ORS.4: how many in-order fill batches one cache keeps before it merges by look again
 const MOVE_SHOT_MS = 50;   // 0.11 PERF.17 / PERF.28: a full redraw slower than this → pans and wheel zooms move the last picture until they rest
 const MOVE_REST_MS = 160;
+/** The most segments a hover or selection outline is drawn with (strokeOutline): past it a huge block's small parts become marks. */
+const OUTLINE_MAX = 30000;
 const GL_MOVE_MS = 24;   // the card draws the lines (glpaint.js): a full redraw slower than this → a zoom shows the lines live and the texts and pictures as they last were, until it rests
 const BACKDROP_IDLE_MS = 220;
 const SHOT_REFRESH_MS = 150;   // a moved picture scaled past 1.6× either way is drawn in full again mid-gesture when a full redraw costs less than this   // the view this long at rest → the pictures under the moved one are made (buildBackdrop), one per pause   // …and this long after the last move the drawing is drawn in full again
@@ -1433,7 +1435,7 @@ export class View {
     const blocks = this.doc.blocks, blk = blocks.get(e.block);
     if (!blk || blk.bp || !blockChildBoxes(blk, blocks)) return false;
     const z = this.zoom, S = [z, 0, 0, -z, this.w / 2 - this.cx * z, this.h / 2 + this.cy * z];   // world → pane px (no view turn)
-    const W = this.w + 8, H = this.h + 8;
+    const W = this.w + 8, H = this.h + 8, minPx = this.traceMinPx || 1.5;
     const walk = (blk, M, depth) => {   // M: block → pane px
       const boxes = blockChildBoxes(blk, blocks), ents = blk.entities;
       for (let i = 0; i < ents.length; i++) {
@@ -1445,7 +1447,11 @@ export class View {
             if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
           }
           if (x1 < -8 || y1 < -8 || x0 > W || y0 > H) continue;   // off the pane
-          if (x1 - x0 < 1.5 && y1 - y0 < 1.5) { const x = (x0 + x1) / 2, y = (y0 + y1) / 2; ctx.moveTo(x - 0.5, y); ctx.lineTo(x + 0.5, y); continue; }   // under a pixel: a dot
+          if (x1 - x0 < minPx && y1 - y0 < minPx) {   // under a pixel: a dot; under minPx (a huge block, outlineFits): its box
+            if (x1 - x0 < 3 && y1 - y0 < 3) { const x = (x0 + x1) / 2, y = (y0 + y1) / 2; ctx.moveTo(x - 0.5, y); ctx.lineTo(x + 0.5, y); }
+            else { ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y1); ctx.lineTo(x0, y1); ctx.lineTo(x0, y0); }
+            continue;
+          }
         }
         const nb = c.type === 'insert' ? blocks.get(c.block) : null;
         if (nb && !nb.bp && depth < 16 && blockChildBoxes(nb, blocks)) {
@@ -1467,22 +1473,38 @@ export class View {
    * is, and it is traced again once the view rests (MOVE_REST_MS), so a big block is traced once per stop, not on every frame.
    */
   strokeOutline(ctx, slot, ents, lw) {
-    const trace = () => { ctx.lineWidth = lw; ctx.beginPath(); for (const e of ents) this.traceEntity(ctx, e); ctx.stroke(); };
-    if (typeof Path2D === 'undefined' || !ents.length) { trace(); return; }
-    const K = (this.outlines ||= {}), c = K[slot], ids = ents.map((e) => e.id).join(',');
-    const same = !!c && c.ids === ids && c.ver === this.doc.version && c.doc === this.doc && c.space === this.doc.space && c.tw === this.tw && c.w === this.w && c.h === this.h;
-    if (same && c.cx === this.cx && c.cy === this.cy && c.zoom === this.zoom) { ctx.lineWidth = lw; ctx.stroke(c.path); return; }
-    if (same && performance.now() - (this.movedAt || 0) < MOVE_REST_MS - 10) {   // moving: the kept outline, moved and scaled
-      const k = this.zoom / c.zoom;
-      ctx.save(); ctx.transform(k, 0, 0, k, this.w / 2 - (c.w / 2) * k + (c.cx - this.cx) * this.zoom, this.h / 2 - (c.h / 2) * k - (c.cy - this.cy) * this.zoom);
-      ctx.lineWidth = lw / k; ctx.stroke(c.path); ctx.restore();
+    const trace = (g) => { g.lineWidth = lw; g.beginPath(); for (const e of ents) this.traceEntity(g, e); g.stroke(); };
+    if (typeof document === 'undefined' || typeof ctx.getTransform !== 'function' || !ents.length) { trace(ctx); return; }
+    const M = ctx.getTransform(), K = (this.outlines ||= {}), c = K[slot];
+    const ids = ents.map((e) => e.id).join(','), look = [ctx.strokeStyle, lw, ctx.getLineDash().join(' '), ctx.canvas.width, ctx.canvas.height, M.a, M.d, M.e, M.f].join('|');
+    const same = !!c && c.ids === ids && c.look === look && c.ver === this.doc.version && c.doc === this.doc && c.space === this.doc.space && c.tw === this.tw && c.w === this.w && c.h === this.h;
+    const show = (P) => { ctx.save(); ctx.setTransform(P); ctx.drawImage(c.canvas, 0, 0); ctx.restore(); };
+    if (same && c.cx === this.cx && c.cy === this.cy && c.zoom === this.zoom) { show(new DOMMatrix()); return; }
+    if (same && performance.now() - (this.movedAt || 0) < MOVE_REST_MS - 10) {   // moving: the kept outline, moved and scaled (pane px → device px: M)
+      const k = this.zoom / c.zoom, A = new DOMMatrix([k, 0, 0, k, this.w / 2 - (c.w / 2) * k + (c.cx - this.cx) * this.zoom, this.h / 2 - (c.h / 2) * k - (c.cy - this.cy) * this.zoom]);
+      show(M.multiply(A).multiply(M.inverse()));
       clearTimeout(this._outlineTimer); this._outlineTimer = setTimeout(() => this.invalidate(), MOVE_REST_MS);   // traced again where the view rests
       return;
     }
-    const path = new Path2D();
-    for (const e of ents) this.traceEntity(path, e);
-    K[slot] = { path, ids, ver: this.doc.version, doc: this.doc, space: this.doc.space, tw: this.tw, w: this.w, h: this.h, cx: this.cx, cy: this.cy, zoom: this.zoom };
-    ctx.lineWidth = lw; ctx.stroke(path);
+    // a huge block outlined in full is hundreds of thousands of segments: parts smaller than minPx become marks, so it stays under OUTLINE_MAX
+    let px = 1.5;
+    for (const t of [1.5, 4, 12, 40, Infinity]) { px = t; if (this.outlineFits(ents, t)) break; }
+    const cv = c?.canvas || document.createElement('canvas');
+    if (cv.width !== ctx.canvas.width || cv.height !== ctx.canvas.height) { cv.width = ctx.canvas.width; cv.height = ctx.canvas.height; }
+    const g = cv.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(M);
+    g.strokeStyle = ctx.strokeStyle; g.setLineDash(ctx.getLineDash()); g.lineJoin = ctx.lineJoin; g.lineCap = ctx.lineCap; g.globalAlpha = 1;
+    this.traceMinPx = px; try { trace(g); } finally { this.traceMinPx = 0; }
+    K[slot] = { canvas: cv, ids, look, ver: this.doc.version, doc: this.doc, space: this.doc.space, tw: this.tw, w: this.w, h: this.h, cx: this.cx, cy: this.cy, zoom: this.zoom };
+    // drawn once into its own canvas and shown from there: a big path stroked on every frame is sent to the card again every frame (WebView2: 170 ms a frame)
+    show(new DOMMatrix());
+  }
+  /** Would the outline of `ents` with parts under minPx as marks stay under OUTLINE_MAX segments? (Counts, stopping at the limit.) */
+  outlineFits(ents, minPx) {
+    let n = 0; const STOP = {}, over = () => { if (++n > OUTLINE_MAX) throw STOP; };
+    const g = { moveTo: over, lineTo: over, arc: () => { n += 8; over(); } };
+    this.traceMinPx = minPx;
+    try { for (const e of ents) this.traceEntity(g, e); return true; } catch (err) { if (err === STOP) return false; throw err; } finally { this.traceMinPx = 0; }
   }
 
   /** One object of a block, its primitives kept (in the block's coordinates), through M (block → pane px). */
