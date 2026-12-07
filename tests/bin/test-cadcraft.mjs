@@ -8744,6 +8744,250 @@ section('Blocks drawn by reference on screen: built once, the same picture; leve
   } finally { if (keepPath2D === undefined) delete globalThis.Path2D; else globalThis.Path2D = keepPath2D; }
 }
 
+section('The picture for the graphics card: records, cover, pages; the painter with a stand-in card (glgeom.js, glpaint.js, blockforms.js, view.js)');
+{
+  const G = await load('glgeom.js');
+  const { GeoPath, packGeo, BoxIndex, SUB } = G;
+  const f32 = Math.fround, PI = Math.PI;
+  // ---- records: lines (two 32-bit parts a number, from the lesser end), arcs in quarter pieces, a fill's closed rings with their boxes
+  {
+    const [a0, s0] = G.arcSweep(0, PI / 2), [a1, s1] = G.arcSweep(0, PI / 2, true), [, s2] = G.arcSweep(0, 2 * PI), [, s3] = G.arcSweep(1, 1), [a4, s4] = G.arcSweep(0, -PI / 2), [a5, s5] = G.arcSweep(PI / 2, 0, true);
+    ok(near(a0, 0) && near(s0, PI / 2) && near(a1, -1.5 * PI) && near(s1, 1.5 * PI) && near(s2, 2 * PI) && s3 === 0 && near(a4, 0) && near(s4, 1.5 * PI) && near(a5, 0) && near(s5, PI / 2),
+      'an arc as the canvas reads it: clockwise or counterclockwise, the long way round, a whole circle, nothing', JSON.stringify([a0, s0, a1, s1, s2, s3, a4, s4, a5, s5]));
+    const X = 1e7 + 0.123456789, Y = -3e6 - 0.987654321;
+    const p = new GeoPath(); p.look = 7; p.moveTo(X, Y); p.lineTo(X + 5, Y + 2);
+    const q = new GeoPath(); q.look = 7; q.moveTo(X + 5, Y + 2); q.lineTo(X, Y);
+    const a = p.a;
+    ok(p.n === 1 && a[0] === f32(X) && a[1] === f32(Y) && near(a[0] + a[4], X, 1e-6) && near(a[1] + a[5], Y, 1e-6) && near(a[2], 5, 1e-5) && near(a[3], 2, 1e-5) && a[6] === 7 && a[7] === 0,
+      'a line ten million units from the origin is kept to a millionth of a unit (32 bits alone: half a unit)', JSON.stringify([a[0] + a[4] - X, a[1] + a[5] - Y, Math.abs(f32(X) - X)]));
+    ok(Array.from(q.a.subarray(0, 8)).join() === Array.from(a.subarray(0, 8)).join(), 'the same line drawn the other way round is the same record');
+    const t = new GeoPath(); t.look = 1;
+    t.moveTo(100.1, 50.3); t.lineTo(110.1, 50.3);                 // a line
+    t.moveTo(110.1, 50.3); t.lineTo(100.1, 50.3);                 // again, the other way
+    t.moveTo(100.1 + 1e-13, 50.3); t.lineTo(110.1, 50.3);         // again, worked out a little differently
+    t.moveTo(100.1, 50.3 + 1e-4); t.lineTo(110.1, 50.3 + 1e-4);   // another line, a ten-thousandth away
+    t.arc(0, 0, 5, 0, 2 * PI); t.arc(0, 0, 5, 0, 2 * PI);         // a circle, twice
+    t.moveTo(0, 0); t.lineTo(1, 1);
+    t.done();
+    ok(t.n === 7 && t.a[7] === 0 && near(t.a[8 + 1] + t.a[8 + 5], 50.3001, 1e-9) && t.a[2 * 8 + 7] > 0 && t.a[5 * 8 + 7] > 0 && t.a[6 * 8 + 7] === 0 && t.done().n === 7,
+      'a batch loses the lines and arcs it has twice (a canvas strokes a batch as one shape; the card would blend a doubled line bolder); a line a hair away stays', String(t.n));
+    const c = new GeoPath(); c.look = 3; c.arc(100, 50, 20, 0, 2 * PI);
+    const starts = [0, 1, 2, 3].map((j) => c.a[j * 8 + 3]);
+    ok(c.n === 4 && [0, 1, 2, 3].every((j) => c.a[j * 8] === 100 && c.a[j * 8 + 1] === 50 && c.a[j * 8 + 2] === 20 && near(c.a[j * 8 + 7], PI / 2, 1e-6) && c.a[j * 8 + 6] === 3)
+      && near(starts[0], 0) && near(starts[1], PI / 2, 1e-6) && near(Math.abs(starts[2]), PI, 1e-6) && near(starts[3], -PI / 2, 1e-6) && c.x0 === 80 && c.x1 === 120 && c.y0 === 30 && c.y1 === 70,
+      'a circle is four quarter arcs (centre, radius, start, sweep): round at any zoom, no polygon', JSON.stringify(starts));
+    const c2 = new GeoPath(); c2.arc(0, 0, 5, 0, 100 * PI / 180);
+    const c3 = new GeoPath(); c3.arc(0, 0, 5, PI / 2, 0, true);
+    ok(c2.n === 2 && near(c2.a[7], 50 * PI / 180, 1e-6) && near(c2.a[8 + 3], 50 * PI / 180, 1e-6) && c3.n === 1 && near(c3.a[3], 0) && near(c3.a[7], PI / 2, 1e-6), 'an arc longer than a quarter turn is cut in equal pieces; counterclockwise is the same arc from its other end');
+    const f = new GeoPath(true);
+    f.moveTo(1, 1); f.lineTo(5, 1); f.lineTo(5, 5); f.lineTo(5, 5); f.lineTo(1, 5);   // left open; one edge of no length
+    f.moveTo(10, 10); f.lineTo(12, 10); f.lineTo(11, 13); f.lineTo(10, 10);           // closed by hand
+    f.done();
+    const edge = (i) => Array.from(f.a.subarray(i * 16, i * 16 + 4)).join(), box = (i) => Array.from(f.a.subarray(i * 16 + 8, i * 16 + 12)).join();
+    ok(f.n === 14 && edge(0) === '1,1,5,1' && edge(2) === '5,5,1,5' && edge(3) === '1,5,1,1' && [0, 1, 2, 3].every((i) => box(i) === '1,1,5,5') && edge(4) === '10,10,12,10' && edge(6) === '11,13,10,10' && [4, 5, 6].every((i) => box(i) === '10,10,12,13'),
+      'a fill: every ring closed, an edge of no length dropped, each edge followed by its ring\'s box', f.n + ' ' + edge(3) + ' ' + box(4));
+  }
+  // ---- the shaders' arithmetic: a pixel's cover by an edge (exact area, non-zero rule), by a stroke, the distance to an arc
+  {
+    const cover = (p, px, py) => { let s = 0; for (let i = 0; i < p.n; i += 2) { const o = i * 8, a = p.a; s += G.edgeCover(a[o] + a[o + 4], a[o + 1] + a[o + 5], a[o + 2] + a[o + 6], a[o + 3] + a[o + 7], px, py); } return s; };
+    const sq = new GeoPath(true); sq.moveTo(0.25, 0); sq.lineTo(2.5, 0); sq.lineTo(2.5, 3); sq.lineTo(0.25, 3); sq.done();
+    ok(near(Math.abs(cover(sq, 1.5, 1.5)), 1) && near(Math.abs(cover(sq, 0.5, 1.5)), 0.75) && near(Math.abs(cover(sq, 2.5, 1.5)), 0.5) && near(cover(sq, 3.5, 1.5), 0) && near(cover(sq, -0.5, 1.5), 0) && near(cover(sq, 1.5, 3.5), 0) && near(cover(sq, 30.5, 1.5), 0),
+      'a ring\'s edges add up to the share of each pixel inside it: 1 inside, the exact part on an edge, 0 outside (to the right of it the edges cancel)', [cover(sq, 1.5, 1.5), cover(sq, 0.5, 1.5), cover(sq, 2.5, 1.5), cover(sq, 3.5, 1.5)].join(' '));
+    const tri = new GeoPath(true); tri.moveTo(0.3, 0.2); tri.lineTo(7.6, 1.1); tri.lineTo(3.2, 6.7); tri.done();
+    let area = 0; for (let y = 0; y < 8; y++) for (let x = 0; x < 9; x++) area += Math.abs(cover(tri, x + 0.5, y + 0.5));
+    ok(near(area, 22.42, 1e-5), 'summed over the pixels a triangle\'s cover is its area: nothing is lost or doubled on a slanted edge', String(area));
+    const two = new GeoPath(true); two.moveTo(0, 0); two.lineTo(6, 0); two.lineTo(6, 6); two.lineTo(0, 6); two.moveTo(2, 2); two.lineTo(8, 2); two.lineTo(8, 8); two.lineTo(2, 8); two.done();
+    const hole = new GeoPath(true); hole.moveTo(0, 0); hole.lineTo(6, 0); hole.lineTo(6, 6); hole.lineTo(0, 6); hole.moveTo(2, 2); hole.lineTo(2, 4); hole.lineTo(4, 4); hole.lineTo(4, 2); hole.done();
+    ok(near(Math.abs(cover(two, 3.5, 3.5)), 2) && Math.min(Math.abs(cover(two, 3.5, 3.5)), 1) === 1 && near(Math.abs(cover(two, 0.5, 0.5)), 1) && near(cover(hole, 2.5, 2.5), 0) && near(Math.abs(cover(hole, 0.5, 0.5)), 1),
+      'the non-zero rule as a canvas fill: rings that overlap count once (the sum is capped at 1), a ring turned the other way is a hole');
+    const ink = (hw) => { let s = 0; for (let d = -4; d <= 4; d += 0.001) s += G.lineCover(hw, d) * 0.001; return s; };
+    ok(G.lineCover(0.5, 0) === 1 && G.lineCover(0.5, 0.5) === 0.5 && G.lineCover(0.5, -0.5) === 0.5 && G.lineCover(0.5, 1) === 0 && G.lineCover(1.5, 0) === 1 && near(G.lineCover(1.5, 1.5), 0.5) && near(G.lineCover(0.25, 0), 0.5)
+      && near(ink(0.25), 0.5, 2e-3) && near(ink(0.5), 1, 2e-3) && near(ink(1.3), 2.6, 2e-3), 'a stroke covers each pixel by the share of it inside the stroke: across it the cover adds up to the width, for a thin line too (it fades, it does not break up)');
+    ok(near(G.arcDist(0, 2, 10), 2) && near(G.arcDist(0, -3, 10), 3) && near(G.arcDist(6, -2, 10), 0, 1e-12) && near(G.arcDist(3, 0.5, 1e9), 0.5, 1e-6) && near(G.arcDist(3, -0.5, 1e12), 0.5, 1e-6),
+      'the distance from a pixel to an arc, right for a radius of a billion pixels too (deep zoom on a circle)');
+    // the view's own point is taken away from each part before anything is multiplied: what is on screen is right far from the origin
+    const P = [1000, 0, 0, -1000, -5e9 + 700, 2e9 + 300], Xw = 5000000.737, Yw = 1999999.412;   // 1000 px per unit; the point belongs at (1437, 888)
+    const e = G.eyeOf(P, 1200, 650), g = new GeoPath(); g.moveTo(Xw, Yw); g.lineTo(Xw + 1, Yw);
+    const rx = f32(f32(g.a[0] - e[0]) + f32(g.a[4] - e[2])), ry = f32(f32(g.a[1] - e[1]) + f32(g.a[5] - e[3]));
+    const sx = 1200 + f32(f32(P[0]) * rx), sy = 650 + f32(f32(P[3]) * ry), naive = f32(f32(P[0]) * f32(Xw)) + f32(P[4]);
+    ok(near(sx, 1437, 0.01) && near(sy, 888, 0.01) && Math.abs(naive - 1437) > 50, 'five million units from the origin at 1000 px a unit: the card\'s 32-bit sums put a point within 1/100 px (32 bits alone: hundreds of px off)', [sx, sy, naive].join(' '));
+    ok(G.cssRgb('#fff').join() === '1,1,1,1' && G.cssRgb('#f26722').map((v) => Math.round(v * 255)).join() === '242,103,34,255' && G.cssRgb('rgba(255, 0, 51, 0.5)').join() === '1,0,0.2,0.5' && G.cssRgb('#12345678')[3] === 0x78 / 255 && G.cssRgb('teal') === null && G.cssRgb('#12') === null,
+      'colours as the card takes them');
+  }
+  // ---- pages: batches end to end, fills from an even record, long batches in parts with a box each; what a redraw sends
+  {
+    const mk = (n, look) => { const p = new GeoPath(); p.look = look; let s = 11 + n; const r = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; for (let i = 0; i < n; i++) { const x = r() * 1000, y = r() * 1000; p.moveTo(x, y); p.lineTo(x + r() * 6 + 0.1, y + r() * 6 - 3); } return p; };
+    const ring = new GeoPath(true); ring.moveTo(1, 1); ring.lineTo(5, 1); ring.lineTo(5, 5); ring.lineTo(1, 5);
+    const A = { path: mk(10, 1) }, B0 = { path: mk(3, 1) }, F = { path: ring }, B = { path: mk(2000, 2) }, E = { path: new GeoPath() };
+    const src = B.path.a.slice(0, 2000 * 8), sumOf = (a, n, k) => { let s = 0; for (let j = 0; j < n; j++) s += a[j * 8 + k]; return s; };
+    const pages = packGeo([A, B0, F, B, E], { pageRows: 1 });
+    ok(pages.length === 2 && A.g.page === pages[0] && A.g.first === 0 && A.g.count === 10 && B0.g.first === 10 && F.g.first === 14 && F.g.count === 8 && B.g.page === pages[1] && B.g.first === 0 && B.g.count === 2000 && E.g === null && pages[1].rows === 2 && pages[0].data.length === 1024 * 8,
+      'batches lie end to end in pages (a texture each); a fill starts at an even record; a batch too long for the page left gets the next; an empty one none', JSON.stringify([pages.length, B0.g.first, F.g.first, B.g.first, pages[1].rows]));
+    const d = pages[1].data, subs = B.g.subs;
+    let inside = true, areaSum = 0;
+    for (let j = 0; j < 2000; j++) { const o = j * 8, s = ((j / SUB) | 0) * 4, x1 = d[o] + d[o + 4], y1 = d[o + 1] + d[o + 5], x2 = x1 + d[o + 2], y2 = y1 + d[o + 3]; if (Math.min(x1, x2) < subs[s] - 1e-3 || Math.max(x1, x2) > subs[s + 2] + 1e-3 || Math.min(y1, y2) < subs[s + 1] - 1e-3 || Math.max(y1, y2) > subs[s + 3] + 1e-3) inside = false; }
+    for (let s = 0; s < subs.length; s += 4) areaSum += (subs[s + 2] - subs[s]) * (subs[s + 3] - subs[s + 1]);
+    ok(subs.length === Math.ceil(2000 / SUB) * 4 && inside && near(sumOf(d, 2000, 0), sumOf(src, 2000, 0), 1e-2) && near(sumOf(d, 2000, 2), sumOf(src, 2000, 2), 1e-3) && areaSum / (subs.length / 4) < 0.6 * 1000 * 1000 && A.g.subs === null,
+      'a long batch is put in order along a curve through the plane and cut in parts with a box each: the same records, each inside its part\'s box, the parts compact', (areaSum / (subs.length / 4) / 1e6).toFixed(3));
+    const I = [1, 0, 0, 1, 0, 0], out = [], clip = { x0: 0, y0: 0, x1: 120, y1: 120 };
+    const n = G.seenRanges(B.g, I, clip, out);
+    const inRange = (j) => { for (let i = 0; i < out.length; i += 2) if (j >= out[i] && j < out[i] + out[i + 1]) return true; return false; };
+    let all = true, crossing = 0;
+    for (let j = 0; j < 2000; j++) { const o = j * 8, x1 = d[o] + d[o + 4], y1 = d[o + 1] + d[o + 5], x2 = x1 + d[o + 2], y2 = y1 + d[o + 3]; if (Math.max(x1, x2) >= 0 && Math.min(x1, x2) <= 120 && Math.max(y1, y2) >= 0 && Math.min(y1, y2) <= 120) { crossing++; if (!inRange(j)) all = false; } }
+    const whole = [], none = [5, 5], joined = [];
+    const nWhole = G.seenRanges(B.g, I, { x0: -10, y0: -10, x1: 2000, y1: 2000 }, whole), nNone = G.seenRanges(B.g, I, { x0: 5000, y0: 0, x1: 6000, y1: 100 }, none);
+    G.seenRanges(A.g, I, { x0: -10, y0: -10, x1: 2000, y1: 2000 }, joined); G.seenRanges(B0.g, I, { x0: -10, y0: -10, x1: 2000, y1: 2000 }, joined);
+    const twice = []; G.seenRanges(B.g, [2, 0, 0, 2, 0, 0], { x0: 0, y0: 0, x1: 240, y1: 240 }, twice);
+    ok(n > 0 && n < 2000 && crossing > 0 && all && nWhole === 2000 && whole.join() === '0,2000' && nNone === 0 && none.join() === '5,5' && joined.join() === '0,13' && twice.join() === out.join(),
+      'a redraw sends the card only the parts whose box touches the screen (the whole batch as one range when it is all on it, nothing when it is off); neighbours are one range', n + ' of 2000, ' + crossing + ' cross');
+    const ix = new BoxIndex(0, 0, 100, 100, 8), b = (x0, y0, x1, y1) => ({ x0, y0, x1, y1 });
+    ix.add(b(10, 10, 20, 20), 0); ix.add(b(15, 15, 40, 40), 2); ix.add(b(80, 80, 90, 90), 5);
+    const set = ix.hits(b(18, 18, 19, 19), 9);
+    ok(ix.hit(b(18, 18, 19, 19), 3) === 2 && ix.hit(b(18, 18, 19, 19), 2) === 0 && ix.hit(b(18, 18, 19, 19), 0) === -1 && ix.hit(b(50, 50, 60, 60), 9) === -1 && ix.hit(b(85, 85, 200, 200), 9) === 5 && set.size === 2 && set.has(0) && set.has(2) && ix.hits(b(50, 50, 60, 60), 9) === null,
+      'which earlier runs\' texts a box lies over (the painter puts those texts on the canvas first)');
+  }
+  // ---- the painter itself, on a card that only writes down what it is told; the canvas path beside it
+  const { View } = await load('view.js');
+  const { runNow } = await load('slices.js');
+  const GP = await load('glpaint.js');
+  const kept = { Path2D: globalThis.Path2D, document: globalThis.document, GL: globalThis.WebGL2RenderingContext, warn: console.warn };
+  const ev = [];   // what happened, in order: { kind: 'sums' | 'cover' | 'lines' | 'composite' | 'texts', … }
+  class Card {}
+  const newCard = () => {
+    const K = new Map([['NO_ERROR', 0], ['TEXTURE0', 0x84C0], ['TEXTURE1', 0x84C1], ['TEXTURE2', 0x84C2], ['TEXTURE3', 0x84C3], ['TEXTURE4', 0x84C4]]);
+    const st = { unit: 0, bound: [], prog: null, lost: false };
+    const fns = {
+      getExtension: (n) => (n === 'WEBGL_multi_draw' ? md : n === 'EXT_color_buffer_float' ? {} : null),
+      getParameter: () => 16384, getError: () => 0, isContextLost: () => st.lost,
+      getShaderParameter: () => true, getProgramParameter: () => true, checkFramebufferStatus: () => gl.FRAMEBUFFER_COMPLETE,
+      createProgram: () => ({ u: {}, names: new Set() }), createTexture: () => ({ data: null, rows: [] }), createShader: () => ({}), createFramebuffer: () => ({}), createVertexArray: () => ({}),
+      getUniformLocation: (p, name) => { p.names.add(name); return { p, name }; },
+      useProgram: (p) => { st.prog = p; },
+      uniform1i: (l, v) => { l.p.u[l.name] = v; }, uniform1f: (l, v) => { l.p.u[l.name] = v; }, uniform2f: (l, a, b) => { l.p.u[l.name] = [a, b]; },
+      activeTexture: (u) => { st.unit = u - 0x84C0; }, bindTexture: (t, tex) => { st.bound[st.unit] = tex; },
+      texImage2D: (t, lv, f, w, h, b, fm, ty, data) => { const x = st.bound[st.unit]; if (x) { x.data = data || null; x.rows = []; } },
+      texSubImage2D: (t, lv, x, y, w, h, fm, ty, data) => { const tx = st.bound[st.unit]; if (st.unit === 0) tx.data = data; else if (st.unit === 3) tx.rows[y] = Float32Array.from(data.subarray(0, w * h * 4)); else tx.data = Float32Array.from(data.subarray(0, w * h * 4)); },
+      drawArrays: (mode, first, count) => {   // the fills' boxes painted from their sums: fills first/6 … of the wave's row
+        const p = st.prog;
+        if (!p.names.has('uAcc')) return;
+        const base = p.u.uDraw | 0, q = st.bound[3].rows[Math.floor(base / GP.FQ)], fills = [];
+        for (let i = first / 6; i < (first + count) / 6; i++) { const o = i * GP.PT * 4; fills.push({ box: Array.from(q.subarray(o + 8, o + 12)), col: Array.from(q.subarray(o + 12, o + 16)), ch: q[o + 16], solid: q[o + 17] }); }
+        ev.push({ kind: 'cover', fills });
+      },
+    };
+    const md = { multiDrawArraysWEBGL(mode, firsts, fo, counts, co, n) {
+      const p = st.prog, base = p.u.uDraw | 0;
+      if (!p.names.has('uLooks')) { let edges = 0; for (let j = 0; j < n; j++) edges += counts[co + j] / 6; ev.push({ kind: 'sums', edges }); return; }
+      const page = st.bound[0].data, par = st.bound[4].data, draws = [];
+      for (let j = 0; j < n; j++) { const first = firsts[fo + j] / 6, count = counts[co + j] / 6; if (count) draws.push({ M: Array.from(par.subarray((base + j) * 8, (base + j) * 8 + 4)), recs: Float32Array.from(page.subarray(first * 8, (first + count) * 8)) }); }
+      ev.push({ kind: 'lines', draws });
+    } };
+    const gl = new Proxy(new Card(), { get(t, k) { if (typeof k !== 'string') return undefined; if (fns[k]) return fns[k]; if (/^[A-Z][A-Z0-9_]*$/.test(k)) { if (!K.has(k)) K.set(k, 1000 + K.size); return K.get(k); } return () => {}; } });
+    return { width: 16, height: 16, card: st, getContext: (kind) => (kind === 'webgl2' ? gl : null), addEventListener() {} };
+  };
+  globalThis.Path2D = class { constructor() { this.ops = []; } moveTo(x, y) { this.ops.push(0, x, y); } lineTo(x, y) { this.ops.push(1, x, y); } arc(cx, cy, r) { this.ops.push(2, cx, cy, 3, r, 0); } };
+  globalThis.document = { createElement: () => newCard() };
+  globalThis.WebGL2RenderingContext = Card;
+  try {
+    const canvas = () => {
+      const st = { m: [1, 0, 0, 1, 0, 0], lineWidth: 1, strokeStyle: '', fillStyle: '', globalAlpha: 1, canvas: { width: 4000, height: 3200 } }, strokes = [], fills = [], order = [];
+      const ctx = new Proxy(st, {
+        get(t, k) {
+          if (k === 'setTransform') return (a, b, c, d, e, f) => { t.m = [a, b, c, d, e, f]; };
+          if (k === 'stroke') return (p) => { if (p) { strokes.push({ p, m: t.m, look: t.strokeStyle + '|' + t.globalAlpha }); order.push('S'); } };
+          if (k === 'fill') return (p) => { if (p && p.ops) { fills.push({ alpha: t.globalAlpha }); order.push('F'); } };
+          if (k === 'drawImage') return () => { ev.push({ kind: 'composite' }); };
+          return k in t ? t[k] : () => {};
+        },
+        set(t, k, v) { t[k] = v; return true; },
+      });
+      return { ctx, strokes, fills, order };
+    };
+    const pal = () => ({ ink: '#ffffff', bg: '#000000', cc: new Map(), isDark: true });
+    const mkView = (doc, o) => Object.assign(Object.create(View.prototype), { doc, caches: new WeakMap(), frzCaches: new WeakMap(), w: 2000, h: 1600, x0: 0, y0: 0, dpr: 2, _dark: true, _modelPal: pal(), _sheetPal: pal(), lwDisplay: false, lod: false, invalidate() {},
+      paperPxPerMm: () => 4, drawTexts(ctx, texts) { ev.push({ kind: 'texts', s: texts.map((t) => t.e.s) }); } }, o);
+    const build = (v) => runNow(v.cacheSteps(v.doc.model, null, null, v.cacheKey(v.doc.model), '', null));
+    const draw = (v, cache, k = 1, cx = 50, cy = 150) => { const c = canvas(); ev.length = 0; v.drawCache(c.ctx, cache, [k, 0, 0, -k, v.w / 2 - k * cx, v.h / 2 + k * cy]); return { ...c, ev: ev.slice() }; };
+    // per colour: how many segments, how long in device px, and the arcs' radii — from what the canvas stroked, and from what the card was sent
+    const add = (by, key) => { let s = by.get(key); if (!s) by.set(key, s = [0, 0, 0]); return s; };
+    const ofCanvas = (strokes) => { const by = new Map(); for (const { p, m, look } of strokes) { const s = add(by, look), o = p.ops; let lx = 0, ly = 0; for (let i = 0; i < o.length; i += 3) { if (o[i] === 3) { s[2] += o[i + 1] * Math.hypot(m[0], m[1]); continue; } const x = m[0] * o[i + 1] + m[2] * o[i + 2] + m[4], y = m[1] * o[i + 1] + m[3] * o[i + 2] + m[5]; if (o[i] === 1) { s[0]++; s[1] += Math.hypot(x - lx, y - ly); } lx = x; ly = y; } } return by; };
+    const ofCard = (v, list) => { const by = new Map(); for (const e of list) if (e.kind === 'lines') for (const { M, recs: a } of e.draws) { const sc = Math.hypot(M[0], M[1]); for (let o = 0; o < a.length; o += 8) { const lk = G.looks[a[o + 6]], s = add(by, v.ink(lk.color) + '|' + (lk.alpha ?? 1)); if (a[o + 7] > 0) s[2] += a[o + 2] * a[o + 7] * sc / (2 * PI); else { s[0]++; s[1] += Math.hypot(M[0] * a[o + 2] + M[2] * a[o + 3], M[1] * a[o + 2] + M[3] * a[o + 3]); } } } return by; };
+    const same = (A, B) => A.size === B.size && [...A].every(([k, a]) => { const b = B.get(k); return !!b && a[0] === b[0] && a.every((v, i) => Math.abs(v - b[i]) <= 1e-5 * Math.max(1, Math.abs(v))); });
+    const why = (A, B) => 'looks ' + A.size + ' / ' + B.size + ' ' + [...A].filter(([k, a]) => !B.get(k) || a.some((v, i) => Math.abs(v - B.get(k)[i]) > 1e-5 * Math.max(1, Math.abs(v)))).slice(0, 2).map(([k, a]) => k + ' ' + a.map((v) => +v.toFixed(3)) + ' <> ' + (B.get(k) || []).map((v) => +v.toFixed(3))).join(' ; ');
+    let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const lines = (n, o) => Array.from({ length: n }, () => { const x = rnd() * 100, y = rnd() * 100; return { type: 'line', x1: x, y1: y, x2: x + rnd() * 8 - 4, y2: y + rnd() * 8 - 4, ...o }; });
+    const doc = new Doc();
+    doc.addLayer({ name: 'A', color: 1 }); doc.addLayer({ name: 'B', color: 5 }); doc.addLayer({ name: 'Det', color: 3 });
+    doc.blocks.set('BOLT', { name: 'BOLT', base: { x: 0, y: 0 }, entities: lines(240, { layer: '0', color: 0 }).map((e) => ({ ...e, x1: e.x1 / 20, y1: e.y1 / 20, x2: e.x2 / 20, y2: e.y2 / 20 })) });
+    doc.blocks.set('PART', { name: 'PART', base: { x: 0, y: 0 }, entities: [
+      ...lines(150, { layer: '0', color: null }), ...lines(150, { layer: 'Det', color: null, lw: 0.5 }), ...lines(100, { layer: '0', color: 0 }),
+      { type: 'hatch', layer: 'Det', color: 2, solid: true, loops: [[10, 10, 40, 10, 40, 30, 10, 30, 10, 10]] },
+      { type: 'text', layer: '0', color: null, x: 5, y: 5, h: 4, rot: 0, s: 'P-1', ha: 'left', va: 'baseline' },
+      { type: 'circle', layer: '0', color: null, cx: 60, cy: 60, r: 3 },
+      { type: 'insert', layer: '0', color: null, block: 'BOLT', x: 10, y: 10, sx: 1, sy: 1, rot: 0.3 },
+      { type: 'insert', layer: 'Det', color: 6, block: 'BOLT', x: 70, y: 20, sx: -0.5, sy: 0.5, rot: 0 },
+    ] });
+    doc.change('draw', () => {
+      doc.add({ type: 'line', layer: 'A', x1: -400, y1: -50, x2: 500, y2: 400 }, doc.model);
+      doc.add({ type: 'line', layer: 'B', x1: -400, y1: 400, x2: 500, y2: -50 }, doc.model);
+      doc.add({ type: 'insert', layer: 'A', block: 'PART', x: 0, y: 0, sx: 1, sy: 1, rot: 0 }, doc.model);
+      doc.add({ type: 'insert', layer: 'B', block: 'PART', x: 200, y: 50, sx: -2, sy: 2, rot: 0.5 }, doc.model);
+      doc.add({ type: 'insert', layer: 'A', color: 4, block: 'PART', x: 0, y: 250, sx: 1, sy: 1, rot: 0 }, doc.model);
+      doc.add({ type: 'hatch', layer: 'A', color: 2, solid: true, loops: [[300, -300, 340, -300, 340, -270, 300, -270, 300, -300]] }, doc.model);
+    });
+    const vC = mkView(doc, { gl: false }), vG = mkView(doc, {});
+    const cC = build(vC), cG = build(vG);
+    const own = cG.runs.flatMap((r) => r.lines.filter((e) => !e.item && e.lvl === undefined));
+    ok(!vC.glOn() && !cC.geo && vG.glOn() && cG.geo === true && cG.pages.length >= 1 && cG.placed === cC.placed && cG.placed === 3 && cG.segs === cC.segs && own.length > 0 && own.every((e) => e.path === null && e.g && e.g.page && e.g.count > 0) && cC.runs[0].lines.some((e) => e.path && e.path.ops),
+      'view.gl = false: the picture is built for the canvas as before; with a card it is built once as records in pages, the same blocks placed, as many segments', JSON.stringify([vC.glOn(), !!cC.geo, vG.glOn(), cG.geo, cG.pages && cG.pages.length, cG.placed, cC.placed, cG.segs, cC.segs]));
+    const dC = draw(vC, cC), dG = draw(vG, cG);
+    const sC = ofCanvas(dC.strokes), sG = ofCard(vG, dG.ev);
+    ok(same(sC, sG) && sC.size >= 4 && [...sC.values()].reduce((n, s) => n + s[0], 0) > 2000 && [...sC.values()].some((s) => s[2] > 0), 'the card is sent what the canvas strokes: per colour as many segments, as long in device pixels, the same circles — its own lines and every placed block\'s, each through its matrix', why(sC, sG));
+    const coverG = dG.ev.filter((e) => e.kind === 'cover').flatMap((e) => e.fills), sumsG = dG.ev.filter((e) => e.kind === 'sums').reduce((n, e) => n + e.edges, 0);
+    ok(dC.fills.length === 4 && coverG.length === 4 && sumsG === 16 && coverG.every((f) => f.solid === 0 && near(f.col[3], dC.fills[0].alpha, 1e-6) && f.box[2] > f.box[0] && f.box[3] > f.box[1]) && dG.strokes.length === 0 && dG.fills.length === 0,
+      'the same fills, in the canvas\'s colour and strength: their edges summed (four a rectangle), then each one\'s box painted; the canvas itself strokes and fills nothing', JSON.stringify([dC.fills.length, coverG.length, sumsG, coverG[0] && coverG[0].col]));
+    const kinds = dG.ev.map((e) => e.kind), turns = (list) => list.join('').replace(/F+/g, 'F').replace(/S+/g, 'S');
+    const orderC = turns(dC.order), orderG = turns(dG.ev.flatMap((e) => (e.kind === 'cover' ? e.fills.map(() => 'F') : e.kind === 'lines' ? ['S'] : [])));
+    const waves = kinds.filter((k) => k !== 'texts').join(' ').split('composite').map((w) => w.trim().split(' ').filter(Boolean));
+    ok(orderC === orderG && orderC.length >= 3 && waves.every((w) => !w.includes('cover') || w[0] === 'sums') && kinds.indexOf('lines') < kinds.indexOf('composite') && kinds.lastIndexOf('composite') < kinds.lastIndexOf('texts')
+      && kinds.lastIndexOf('lines') < kinds.lastIndexOf('composite') && dG.ev.filter((e) => e.kind === 'texts').flatMap((e) => e.s).filter((t) => t === 'P-1').length === 3,
+      'fills and lines reach the card in the order the canvas draws them, run by run (a wave sums its fills first, then paints fills and lines in turn); the picture of the card is on the canvas before the texts that follow it', orderC + ' / ' + orderG + ' : ' + kinds.join(' '));
+    const far = draw(vG, cG, 1, 1e6, 1e6), zoomed = draw(vG, cG, 40, 50, 300);
+    const nFar = [...ofCard(vG, far.ev).values()].reduce((n, s) => n + s[0], 0), nZoom = [...ofCard(vG, zoomed.ev).values()].reduce((n, s) => n + s[0], 0), nAll = [...sG.values()].reduce((n, s) => n + s[0], 0);
+    ok(nFar <= 2 && far.ev.every((e) => e.kind !== 'cover') && nZoom > 0 && nZoom < nAll / 2, 'off the screen nothing of a block or a fill is sent; zoomed in on one block, a fraction of the picture', nFar + ' ' + nZoom + ' of ' + nAll);
+    // deep zoom: the same picture serves any zoom and place (the canvas one is built again around a far view)
+    const g0 = vG.cacheOf(doc.model, null, null), gFar = vG.cacheOf(doc.model, null, { x: 5e8, y: 5e8, k: 1e6 }), c0 = vC.cacheOf(doc.model, null, null), cFar = vC.cacheOf(doc.model, null, { x: 5e8, y: 5e8, k: 1e6 });
+    ok(gFar === g0 && cFar !== c0 && !cFar.geo, 'far from the picture\'s origin at a deep zoom: the card\'s picture is not built again (the canvas\'s is, around the view)');
+    // texts under later objects: put on the canvas before the card's picture of what lies over them
+    const docOf = (hx) => { const d2 = new Doc(); d2.change('draw', () => { d2.add({ type: 'line', layer: '0', x1: -50, y1: -50, x2: 400, y2: -50 }, d2.model); d2.add({ type: 'text', layer: '0', color: 1, x: 0, y: 0, h: 10, rot: 0, s: 'UNDER', ha: 'left', va: 'baseline' }, d2.model); d2.add({ type: 'hatch', layer: '0', color: 3, solid: true, loops: [[hx - 5, -5, hx + 60, -5, hx + 60, 20, hx - 5, 20, hx - 5, -5]] }, d2.model); }); return d2; };
+    const vOver = mkView(docOf(0), {}), vAway = mkView(docOf(250), {}), cOver = build(vOver), cAway = build(vAway);
+    const eOver = draw(vOver, cOver, 2, 100, 0).ev, eAway = draw(vAway, cAway, 2, 100, 0).ev;
+    const at = (list, f) => list.findIndex(f), isText = (e) => e.kind === 'texts' && e.s.includes('UNDER'), isCover = (e) => e.kind === 'cover';
+    const tRun = cOver.runs.find((r) => r.texts.some((t) => t.e.s === 'UNDER')), fRun = cOver.runs.find((r) => r.fills.length);
+    ok(tRun && fRun && fRun.seq > tRun.seq && Array.isArray(fRun.under) && fRun.under.includes(tRun.seq) && cAway.runs.every((r) => !r.under || !r.under.length),
+      'a fill drawn after a text and over it knows the text\'s run lies under it; a fill elsewhere lies over nothing', JSON.stringify([cOver.runs.map((r) => r.under), cAway.runs.map((r) => r.under)]));
+    ok(at(eOver, isText) >= 0 && at(eOver, isText) < at(eOver, isCover) && at(eAway, isCover) >= 0 && at(eAway, isCover) < at(eAway, isText) && eAway.filter((e) => e.kind === 'composite').length === 1,
+      'so that text is on the canvas before the fill over it is laid on; with nothing over a text the card\'s picture goes down once, the texts after it', eOver.map((e) => e.kind).join(' ') + ' / ' + eAway.map((e) => e.kind).join(' '));
+    // the card goes away: the canvas draws
+    vG._gl.canvas.card.lost = true;
+    draw(vG, cG);
+    const lostOn = vG.glOn(), lostFailed = !!vG.glFailed, lostGeo = !!build(vG).geo;
+    vG._gl.canvas.card.lost = false; vG._gl.init();
+    const backOn = vG.glOn();
+    console.warn = () => {};
+    const vT = mkView(doc, {}), cT = build(vT);
+    vT._gl.drawCache = () => { throw new Error('test'); };
+    draw(vT, cT);
+    console.warn = kept.warn;
+    const rebuilt = build(vT), again = draw(vT, rebuilt);
+    ok(!lostOn && !lostFailed && !lostGeo && backOn && vT.glFailed === true && !vT.glOn() && !rebuilt.geo && again.strokes.length > 0 && same(ofCanvas(again.strokes), sC),
+      'a lost context: the pictures are built for the canvas until it is back; an error in the painter: the canvas draws from then on, the same picture', JSON.stringify([lostOn, lostFailed, lostGeo, backOn, vT.glFailed, again.strokes.length]));
+  } finally {
+    console.warn = kept.warn;
+    for (const [k, g] of [['Path2D', 'Path2D'], ['document', 'document'], ['GL', 'WebGL2RenderingContext']]) { if (kept[k] === undefined) delete globalThis[g]; else globalThis[g] = kept[k]; }
+  }
+}
+
 section('OPT.2: a kept file follows the account (account-keep.js): one section of the account settings document, newest wins');
 {
   const K = await load('account-keep.js');
