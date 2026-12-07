@@ -34,8 +34,6 @@ const encU = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[\x00-\x1f
 const RESERVED = new Set(['*MODEL_SPACE', '*PAPER_SPACE']);
 /** sg-2166: DIMSTYLE groups that came with AutoCAD 2007 (DIMTFILL 69, DIMTFILLCLR 70; sg-2172: DIMFXL 49, DIMFXLON 290): never in an R2000 record, where 70 is the record's flags. */
 const DXF2007_DIMCODES = new Set([69, 70, 49, 290]);
-/** ORS3.4: do a kept linetype record's dash lengths (49) equal these elements' (within 1e-9 of their size)? */
-const sameDashes = (g, els) => { const d = g.filter((p) => p[0] === 49).map((p) => parseFloat(p[1])); return d.length === (els || []).length && d.every((x, i) => Math.abs(x - els[i].length) <= 1e-9 * (1 + Math.abs(x))); };
 
 /**
  * `opts.version` ('2000' default | '2004' | '2007' | '2010' | '2013' | '2018'): the DXF version written (dxfver.js says what differs);
@@ -103,7 +101,7 @@ export function writeDxf2000(doc, opts = {}) {
   const layerName = (n) => layerNames.get(n) || String(n || '0').replace(/\|/g, '$0$');
   const blockName = (n) => String(n).replace(/\|/g, '$0$');
   const ltNames = new Set(['BYLAYER', 'BYBLOCK', 'CONTINUOUS', ...(model.tables.linetypes || []).map((l) => l.name.toUpperCase())]);
-  const ltName = (n) => (!n || /^bylayer$/i.test(n) ? null : /^byblock$/i.test(n) ? 'ByBlock' : /^continuous$/i.test(n) ? 'Continuous' : ltNames.has(String(n).toUpperCase()) ? n : null);
+  const ltName = (n) => (!n || /^bylayer$/i.test(n) ? null : /^byblock$/i.test(n) ? 'ByBlock' : /^continuous$/i.test(n) ? 'Continuous' : ltNames.has(String(n).toUpperCase()) ? enc(n) : null);
   const apps = new Set(['ACAD', 'CADCRAFT']);
   const collectApps = (ents) => { for (const e of ents || []) { for (const k of Object.keys(e.xdata || {})) apps.add(k.toUpperCase()); collectApps(e.attribs); } };
   for (const b of blocks) collectApps(b.entities);
@@ -172,18 +170,20 @@ export function writeDxf2000(doc, opts = {}) {
   w(0, 'ENDSEC');
   sink = body;
   w(0, 'SECTION'); w(2, 'CLASSES');
+  // a CLASS record counts its objects (91) from 2004 on; an R2000 file must not carry the group (AutoCAD: "Group 280 expected", and the drawing is discarded)
+  const c91 = V.num > 1015;
   // sg-2166: the classes of the objects every file here holds (the plot-style dictionary, its placeholder, the layouts), as AutoCAD lists them
-  for (const [dxf, cpp] of [['ACDBDICTIONARYWDFLT', 'AcDbDictionaryWithDefault'], ['ACDBPLACEHOLDER', 'AcDbPlaceHolder'], ['LAYOUT', 'AcDbLayout']]) { w(0, 'CLASS'); w(1, dxf); w(2, cpp); w(3, 'ObjectDBX Classes'); w(90, 0); w(91, 0); w(280, 0); w(281, 0); }
+  for (const [dxf, cpp] of [['ACDBDICTIONARYWDFLT', 'AcDbDictionaryWithDefault'], ['ACDBPLACEHOLDER', 'AcDbPlaceHolder'], ['LAYOUT', 'AcDbLayout']]) { w(0, 'CLASS'); w(1, dxf); w(2, cpp); w(3, 'ObjectDBX Classes'); w(90, 0); if (c91) w(91, 0); w(280, 0); w(281, 0); }
   if ((model.objects || []).some((o) => o.type === 'PDFDEFINITION')) {   // PDF underlays (0.7 D7.24): the classes a reader needs to take them
-    w(0, 'CLASS'); w(1, 'PDFDEFINITION'); w(2, 'AcDbPdfDefinition'); w(3, 'ObjectDBX Classes'); w(90, 1153); w(91, 0); w(280, 0); w(281, 0);
-    w(0, 'CLASS'); w(1, 'PDFUNDERLAY'); w(2, 'AcDbPdfReference'); w(3, 'ObjectDBX Classes'); w(90, 4095); w(91, 0); w(280, 0); w(281, 1);
+    w(0, 'CLASS'); w(1, 'PDFDEFINITION'); w(2, 'AcDbPdfDefinition'); w(3, 'ObjectDBX Classes'); w(90, 1153); if (c91) w(91, 0); w(280, 0); w(281, 0);
+    w(0, 'CLASS'); w(1, 'PDFUNDERLAY'); w(2, 'AcDbPdfReference'); w(3, 'ObjectDBX Classes'); w(90, 4095); if (c91) w(91, 0); w(280, 0); w(281, 1);
   }
-  if (model.pageSetups?.length) { w(0, 'CLASS'); w(1, 'PLOTSETTINGS'); w(2, 'AcDbPlotSettings'); w(3, 'ObjectDBX Classes'); w(90, 0); w(91, 0); w(280, 0); w(281, 0); }   // ORS3.1: named page setups
-  if (model.scales?.length) { w(0, 'CLASS'); w(1, 'SCALE'); w(2, 'AcDbScale'); w(3, 'ObjectDBX Classes'); w(90, 1153); w(91, 0); w(280, 0); w(281, 0); }   // the scale list (0.7 D7.19)
-  if (geo) { w(0, 'CLASS'); w(1, 'GEODATA'); w(2, 'AcDbGeoData'); w(3, 'ObjectDBX Classes'); w(90, 4095); w(280, 0); w(281, 0); }
+  if (model.pageSetups?.length) { w(0, 'CLASS'); w(1, 'PLOTSETTINGS'); w(2, 'AcDbPlotSettings'); w(3, 'ObjectDBX Classes'); w(90, 0); if (c91) w(91, 0); w(280, 0); w(281, 0); }   // ORS3.1: named page setups
+  if (model.scales?.length) { w(0, 'CLASS'); w(1, 'SCALE'); w(2, 'AcDbScale'); w(3, 'ObjectDBX Classes'); w(90, 1153); if (c91) w(91, 0); w(280, 0); w(281, 0); }   // the scale list (0.7 D7.19)
+  if (geo) { w(0, 'CLASS'); w(1, 'GEODATA'); w(2, 'AcDbGeoData'); w(3, 'ObjectDBX Classes'); w(90, 4095); if (c91) w(91, 0); w(280, 0); w(281, 0); }
   if (KP) {   // ORS3.4: the file's other classes (those of its kept objects), as they were
     const own = new Set(['ACDBDICTIONARYWDFLT', 'ACDBPLACEHOLDER', 'LAYOUT', 'PDFDEFINITION', 'PDFUNDERLAY', 'SCALE', 'GEODATA']);
-    for (const c of KP.classes) { const nm = String(c.find((p) => p[0] === 1)?.[1] ?? '').trim().toUpperCase(); if (own.has(nm)) continue; w(0, 'CLASS'); for (const [k, v] of c) w(k, typeof v === 'string' ? enc(v) : v); }
+    for (const c of KP.classes) { const nm = String(c.find((p) => p[0] === 1)?.[1] ?? '').trim().toUpperCase(); if (own.has(nm)) continue; w(0, 'CLASS'); const has91 = c.some((p) => p[0] === 91); for (const [k, v] of c) { if (k === 91 && !c91) continue; if (k === 280 && c91 && !has91) w(91, 0); w(k, typeof v === 'string' ? enc(v) : v); } }
   }
   w(0, 'ENDSEC');
 
@@ -212,15 +212,34 @@ export function writeDxf2000(doc, opts = {}) {
     if (KP) for (const r of KP.vports) emitRaw(w, r, mapPtr, { ...rawOpts, owner: H.vportT });   // ORS3.4
   });
   const lts = model.tables.linetypes || [];
+  // text styles (P.7): Standard and every one the drawing keeps or an object names. A style gets its handle when it is first asked
+  // for: a complex linetype names its text style (340) before the STYLE table is written
+  const stylesIn = (model.tables.styles || []).filter((x) => x.name && !/^standard$/i.test(x.name));
+  const stdIn = (model.tables.styles || []).find((x) => /^standard$/i.test(x.name || ''));   // 0.8 D8.7: Standard's own font
+  const styleH = new Map([['STANDARD', H.style]]);
+  const styleKeys = new Set(stylesIn.map((x) => x.name.toUpperCase()));
+  const styleHOf = (name) => { const k = String(name ?? '').toUpperCase(); if (!styleKeys.has(k)) return H.style; if (!styleH.has(k)) styleH.set(k, h()); return styleH.get(k); };
+  // shape files: a STYLE record without a name, flagged 1, whose font is the file (what a linetype's shapes name)
+  const shapeH = new Map();   // upper-case file name → [handle, file name]
+  const shapeHOf = (file) => { const fn = String(file || 'ltypeshp.shx'), k = fn.toUpperCase(); if (!shapeH.has(k)) shapeH.set(k, [h(), fn]); return shapeH.get(k)[0]; };
   table('LTYPE', H.ltypeT, 3 + lts.length, () => {
     // i18n-ignore: file data (the table's own descriptions), not words on screen
     for (const [eh, n, d] of [[H.byBlock, 'ByBlock', ''], [H.byLayer, 'ByLayer', ''], [H.cont, 'Continuous', 'Solid line']]) { entry('LTYPE', eh, H.ltypeT, 'AcDbLinetypeTableRecord', n); w(3, d); w(72, 65); w(73, 0); w(40, '0.0'); }
+    // a linetype's numbers with every digit they have (not the 15 of the rest of the file): read again they are the same numbers,
+    // and AutoCAD shows the pattern length it shows for the DWG
+    const fx = (n) => { if (!Number.isFinite(n) || Math.abs(n) < 1e-12) return '0.0'; const t = String(n); return /[.eE]/.test(t) ? t : t + '.0'; };
     for (const l of lts) {
-      // ORS3.4: a linetype the file drew with shapes or text comes back as the file had it, while its dashes are what they were
-      const rawLt = KP && KP.ltypes.find((r) => String(r.g.find((p) => p[0] === 2)?.[1] ?? '').trim().toUpperCase() === String(l.name).toUpperCase() && sameDashes(r.g, l.elements));
-      if (rawLt) { emitRaw(w, rawLt, mapPtr, { ...rawOpts, owner: H.ltypeT }); continue; }
-      entry('LTYPE', h(), H.ltypeT, 'AcDbLinetypeTableRecord', l.name); w(3, enc(l.description || l.name)); w(72, 65); w(73, l.elements.length); w(40, f(l.patternLength));
-      for (const x of l.elements) { w(49, f(x.length)); w(74, 0); }
+      entry('LTYPE', h(), H.ltypeT, 'AcDbLinetypeTableRecord', enc(l.name)); w(3, enc(l.description ?? '')); w(72, 65); w(73, l.elements.length); w(40, fx(l.patternLength));
+      for (const x of l.elements) {
+        // a dash, then what it carries, in the order AutoCAD writes them: 74 flags (1 own angle, 2 text, 4 shape, 8 upright text),
+        // 75 the shape's number (0 for a text), 340 the shape file's or the text's STYLE, 46 scale, 50 angle, 44 / 45 offset, 9 the text
+        const fl = x.flags | 0;
+        w(49, fx(x.length)); w(74, fl & 6 ? fl : 0);
+        if (!(fl & 6)) continue;
+        w(75, fl & 2 ? 0 : x.shape | 0); w(340, fl & 2 ? styleHOf(x.styleName) : shapeHOf(x.shapeFile));
+        w(46, fx(x.scale ?? 1)); w(50, f(deg(x.rotation || 0))); w(44, fx(x.offset?.x || 0)); w(45, fx(x.offset?.y || 0));
+        if (fl & 2) w(9, enc(x.text ?? ''));
+      }
     }
   });
   const ls = model.tables.layers || [];
@@ -241,17 +260,15 @@ export function writeDxf2000(doc, opts = {}) {
       w(390, l.plotStyleName ? psNamed(l.plotStyleName) : H.psN);   // sg-2166: the plot style name (AutoCAD wants a real object here, never a null handle); ORS3.2: a layer's named style
     }
   });
-  // text styles (P.7): Standard and every one the drawing keeps or an object names
-  const stylesIn = (model.tables.styles || []).filter((x) => x.name && !/^standard$/i.test(x.name));
-  const stdIn = (model.tables.styles || []).find((x) => /^standard$/i.test(x.name || ''));   // 0.8 D8.7: Standard's own font
-  const styleH = new Map([['STANDARD', H.style], ...stylesIn.map((x) => [x.name.toUpperCase(), h()])]);
+  for (const x of stylesIn) styleHOf(x.name);
   KM.style = styleH;   // ORS3.4
-  table('STYLE', H.styleT, 1 + stylesIn.length, () => {
+  table('STYLE', H.styleT, 1 + stylesIn.length + shapeH.size, () => {
     entry('STYLE', H.style, H.styleT, 'AcDbTextStyleTableRecord', 'Standard'); w(40, '0.0'); w(41, '1.0'); w(50, '0.0'); w(71, 0); w(42, '2.5'); w(3, enc(stdIn?.font || 'txt')); w(4, enc(stdIn?.bigFont || ''));
     for (const x of stylesIn) {
       entry('STYLE', styleH.get(x.name.toUpperCase()), H.styleT, 'AcDbTextStyleTableRecord', enc(x.name));
       w(40, f(x.height || 0)); w(41, f(x.widthFactor || 1)); w(50, f(deg(x.oblique || 0))); w(71, 0); w(42, '2.5'); w(3, enc(x.font || 'txt')); w(4, enc(x.bigFont || ''));
     }
+    for (const [sh, file] of shapeH.values()) { entry('STYLE', sh, H.styleT, 'AcDbTextStyleTableRecord', '', 1); w(40, '0.0'); w(41, '1.0'); w(50, '0.0'); w(71, 0); w(42, '2.5'); w(3, enc(file)); w(4, ''); }
   });
   const views = model.tables.views || [];
   table('VIEW', H.viewT, views.length, () => {

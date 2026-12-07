@@ -9031,6 +9031,125 @@ section('As AutoCAD draws them: colours as they are; dashes centred on each run;
   ok(!hdr(own) && !!hdr(theirs), 'saved as DWG: PSLTSCALE 0 for a drawing of our own (other programs then show its sheets as CadCraft does), 1 kept for a file that had it', hdr(own) + ' ' + hdr(theirs));
 }
 
+section('Saved as AutoCAD takes it: complex linetypes kept in DWG (every version) and DXF 2000+; what AutoCAD 2027 refused in our files (dwg-save.js, dwg/write.js, dwg/objects-write.js, dxf2000.js, dxfver.js, dwg/container-write.js, dwg/lz-r2004-write.js, dwg/r2007-write.js, dwg/r2007.js)');
+{
+  const { saveDwg } = await load('dwg-save.js');
+  const { readDwg } = await load('dwg/read.js');
+  const { writeDxf2000 } = await load('dxf2000.js');
+  const { readContainer } = await load('dwg/container-read.js');
+  const CW = await load('dwg/container-write.js');
+  const LZ = await load('dwg/lz-r2004-write.js');
+  const R7 = await load('dwg/r2007-write.js');
+  const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const VERSIONS = ['2000', '2004', '2007', '2010', '2013', '2018'];
+
+  // --- linetypes with shapes and texts: every way a dash can carry one (relative, own angle, upright; a second text; letters outside ASCII)
+  const LTS = [
+    { name: 'FENCE', description: 'Fence ----[]----', pattern: [0.25, -0.1, -0.1, 1], shapes: [{ el: 1, n: 132, file: 'ltypeshp.shx', x: -0.1, y: 0, s: 0.1, r: 0 }] },
+    { name: 'TILT', description: '', pattern: [0.5, -0.2, -0.2, 1], shapes: [{ el: 1, n: 133, file: 'ltypeshp.shx', x: -0.1, y: 0.05, s: 0.1, r: Math.PI / 6, abs: true }] },
+    { name: 'GAS', description: 'Gas ----GAS----', pattern: [0.5, -0.2, -0.25], shapes: [{ el: 1, text: 'GAS', style: 'LT', x: -0.1, y: -0.05, s: 0.1, r: 0 }] },
+    { name: 'MIX', description: 'GRADES DE AÇO', pattern: [0.5, -0.3, -0.3, -0.2, 0, -0.1], shapes: [
+      { el: 1, text: 'AÇO', style: 'LT', x: -0.25, y: -0.05, s: 0.1, r: 0, up: true }, { el: 2, n: 132, file: 'ltypeshp.shx', x: -0.2, y: 0, s: 0.1, r: 0 },
+      { el: 3, text: 'é2', style: 'Standard', x: -0.15, y: 0.02, s: 0.12, r: Math.PI / 18, abs: true }] },
+    { name: 'UP30', description: 'upright, turned', pattern: [0.5, -0.2, -0.2], shapes: [{ el: 1, text: 'UP', style: 'LT', x: -0.1, y: -0.05, s: 0.1, r: Math.PI / 6, up: true }] },
+    { name: 'PLAIN', description: 'dash dot', pattern: [0.5, -0.25, 0, -0.25] },
+    { name: 'SPARE', description: 'on no entity', pattern: [1, -0.5], shapes: [{ el: 1, n: 131, file: 'ltypeshp.shx', x: -0.3, y: 0, s: 0.2, r: Math.PI / 4 }] }];
+  const mk = () => {
+    const d = new Doc();
+    d.load({ meta: { psltscale: 1 }, linetypes: LTS, textStyles: [['LT', { font: 'romans.shx', h: 0, wf: 1 }]],
+      entities: LTS.filter((l) => l.name !== 'SPARE').map((l, i) => ({ type: 'line', layer: '0', lt: l.name, x1: 0, y1: i, x2: 20, y2: i })) });
+    return d;
+  };
+  const sigOf = (rd) => (l) => JSON.stringify([l.name, l.description || '', l.pattern.map(rd), (l.shapes || []).map((q) => [q.el, q.n || 0, q.n ? q.file : '', q.n ? null : q.text, q.n ? '' : q.style, rd(q.x), rd(q.y), rd(q.s), rd(q.r), !!q.abs, !!q.up])]);
+  const sigs = (list, sig) => LTS.map((l) => { const g = list.find((x) => x.name === l.name); return g ? sig(g) : 'no ' + l.name; }).join('\n');
+  const exact = sigOf((v) => v), round = sigOf((v) => Math.round(v * 1e9) / 1e9);
+  const lts0 = [...mk().linetypes.values()];
+  ok(sigs(lts0, exact).split('\n').every((s) => !s.startsWith('no ')) && lts0.find((l) => l.name === 'MIX').shapes.length === 3, 'seven linetypes of our own: shapes turned with the line or by their own angle, texts relative, own angle and upright, two texts in one');
+  const dwgBad = [], rawBad = [];
+  for (const version of VERSIONS) {
+    const m = readDwg(saveDwg(mk(), { version }).bytes), imp = importDwg(m);
+    const back = new Doc(); back.load(imp);
+    if (sigs([...back.linetypes.values()], exact) !== sigs(lts0, exact) || imp.meta.psltscale !== 1) dwgBad.push(version + ': ' + sigs([...back.linetypes.values()], exact));
+    // as the file has them
+    const st = m.tables.styles, shp = st.filter((s) => !s.name && s.font === 'ltypeshp.shx'), lt = (n) => m.tables.linetypes.find((l) => l.name === n);
+    const hOf = (n) => st.find((s) => s.name === n)?.handle;
+    const fence = lt('FENCE')?.elements[1], gas = lt('GAS')?.elements[1], mix = lt('MIX')?.elements || [], tilt = lt('TILT')?.elements[1], up = lt('UP30')?.elements[1];
+    const good = shp.length === 1 && (shp[0].flags & 1) === 1 && st.filter((s) => s.name).every((s) => !(s.flags & 1))
+      && fence && fence.flags === 4 && fence.shape === 132 && fence.style === shp[0].handle && fence.scale === 0.1 && fence.offset.x === -0.1
+      && tilt.flags === 5 && tilt.shape === 133 && tilt.rotation === Math.PI / 6
+      && gas.flags === 2 && gas.shape === 0 && gas.text === 'GAS' && gas.style === hOf('LT')
+      && mix[1]?.flags === 10 && mix[1].text === 'AÇO' && mix[2]?.flags === 4 && mix[3]?.flags === 3 && mix[3].text === 'é2' && mix[3].style === hOf('Standard') && mix[0].flags === undefined
+      && up.flags === 10 && up.rotation === Math.PI / 6
+      && lt('MIX').patternLength === [0.5, 0.3, 0.3, 0.2, 0, 0.1].reduceRight((a, v) => a + v, 0) && lt('TILT').description === '' && lt('SPARE')?.elements[1].shape === 131;
+    if (!good) rawBad.push(version + ': ' + JSON.stringify([shp, lt('MIX'), lt('GAS')]));
+  }
+  ok(!dwgBad.length, 'DWG 2000, 2004, 2007, 2010, 2013, 2018: saved and read again, each linetype is what it was — shape number and file, text and style, scale, angle (own / upright), offsets, description, and PSLTSCALE', dwgBad.join(' | ').slice(0, 900));
+  ok(!rawBad.length, 'in the file: flags 4 shape / 2 text / +1 own angle / +8 upright; a shape names the unnamed STYLE of its file (the only one marked "shape file"), a text its text style; the pattern length summed as AutoCAD sums it; a linetype no entity uses is written too',
+    rawBad.join(' | ').slice(0, 900));
+  const dxfBad = [];
+  let dxf2000 = null, dxf2018 = null, dxf2013 = null;
+  const pairs = (text) => { const t = text.replace(/\r/g, '').split('\n'), p = []; for (let i = 0; i + 1 < t.length; i += 2) p.push([t[i].trim(), t[i + 1]]); return p; };
+  for (const version of VERSIONS) {
+    const { text } = writeDxf2000(mk(), { version });
+    if (version === '2000') dxf2000 = pairs(text); else if (version === '2018') dxf2018 = pairs(text); else if (version === '2013') dxf2013 = pairs(text);
+    const rd = readDxf(text), back = new Doc(); back.load(rd);
+    if (sigs([...back.linetypes.values()], round) !== sigs(lts0, round) || rd.meta.psltscale !== 1) dxfBad.push(version + ': ' + sigs([...back.linetypes.values()], round));
+  }
+  ok(!dxfBad.length, 'DXF 2000 … 2018: the same', dxfBad.join(' | ').slice(0, 900));
+  const recs = (p, type) => { const out = []; let cur = null; for (const [c, v] of p) { if (c === '0') { cur = v === type ? [] : null; if (cur) out.push(cur); } else if (cur) cur.push([c, v.trim()]); } return out; };
+  const ltRec = (p, n) => recs(p, 'LTYPE').find((r) => r.some(([c, v]) => c === '2' && v === n)), stRec = (p, h) => recs(p, 'STYLE').find((r) => r.some(([c, v]) => c === '5' && v === h));
+  const g = (r, c) => r.filter((x) => x[0] === c).map((x) => x[1]);
+  const fenceD = ltRec(dxf2000, 'FENCE'), mixD = ltRec(dxf2000, 'MIX'), shapeSt = stRec(dxf2000, g(fenceD, '340')[0]), txtSt = stRec(dxf2000, g(mixD, '340')[0]);
+  ok(same(g(fenceD, '74'), ['0', '4', '0', '0']) && same(g(fenceD, '75'), ['132']) && same(g(fenceD, '46'), ['0.1']) && same(g(fenceD, '44'), ['-0.1']) && g(fenceD, '9').length === 0
+    && same(g(mixD, '74'), ['0', '10', '4', '3', '0', '0']) && same(g(mixD, '75'), ['0', '132', '0']) && g(mixD, '9').length === 2 && Math.abs(parseFloat(g(mixD, '50')[2]) - 10) < 1e-9
+    && shapeSt && g(shapeSt, '2')[0] === '' && g(shapeSt, '70')[0] === '1' && g(shapeSt, '3')[0] === 'ltypeshp.shx' && txtSt && g(txtSt, '2')[0] === 'LT',
+  'DXF: after a dash 74, then 75 / 340 / 46 / 50 / 44 / 45 (and 9 for a text); the shape\'s 340 is an unnamed STYLE with flag 1 and the file, the text\'s its style', JSON.stringify([fenceD, shapeSt]).slice(0, 700));
+  const order = fenceD.map((x) => x[0]), at = order.indexOf('75');
+  ok(same(order.slice(at - 2, at + 6), ['49', '74', '75', '340', '46', '50', '44', '45']), 'the groups of a shape in AutoCAD\'s order', order.join(' '));
+
+  // --- what AutoCAD 2027 refused, or its AUDIT reported, in files CadCraft wrote
+  const src = Uint8Array.from({ length: 300 }, (_, i) => i % 7);
+  ok([{}, { literalOnly: true }].every((o) => { const z = LZ.compressR2004(src, o); return same([...z.subarray(z.length - 3)], [0x11, 0, 0]) && same([...LZ.decompressR2004ForTest(z, 300)], [...src]); }),
+    'DWG 2004 … 2018: a compressed stream ends 11 00 00 ("Drawing file is not valid" with the 11 alone)');
+  const c15 = CW.classesSection(new Uint8Array(4), 'AC1015'), endMark = [...c15.subarray(c15.length - 16)];
+  ok(['AC1018', 'AC1021', 'AC1024', 'AC1027', 'AC1032'].every((v) => { const c = CW.classesSection(new Uint8Array(4), v); return same([...c.subarray(c.length - 24, c.length - 8)], endMark) && c.subarray(c.length - 8).every((x) => x === 0); })
+    && c15.subarray(c15.length - 8).some((x) => x !== 0), 'the classes section: eight zero bytes after its end mark from 2004 on (none in 2000)');
+  const c91 = (p) => { let k = '', n = 0, with91 = 0; for (const [c, v] of p) { if (c === '0') { k = v; if (v === 'CLASS') n++; } else if (k === 'CLASS' && c === '91') with91++; } return [n, with91]; };
+  const maint = (p) => { const i = p.findIndex(([c, v]) => c === '9' && v === '$ACADMAINTVER'); return i < 0 ? '' : p[i + 1][0]; };
+  ok(c91(dxf2000)[0] > 0 && c91(dxf2000)[1] === 0 && c91(dxf2018)[0] === c91(dxf2018)[1] && maint(dxf2018) === '90' && maint(dxf2013) === '70',
+    'DXF: a CLASS of a 2000 file has no group 91 (2004 and later have it); $ACADMAINTVER is group 90 in 2018, 70 before', JSON.stringify([c91(dxf2000), c91(dxf2018), maint(dxf2018), maint(dxf2013)]));
+  const bd = new Doc();
+  bd.load({ blocks: [{ name: 'A', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 1, y2: 1 }] }, { name: 'B', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 1, y2: 1 }] },
+    { name: '*D1', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 2, y2: 0 }] }],
+  entities: [
+    { type: 'insert', layer: '0', block: 'A', x: 0, y: 0, sx: 1, sy: 1, rot: 0 },
+    { type: 'insert', layer: '0', block: 'B', x: 0, y: 0, sx: 2, sy: 1, rot: 0 }, { type: 'insert', layer: '0', block: 'B', x: 5, y: 0, sx: 1, sy: 0, rot: 0 }, { type: 'insert', layer: '0', block: 'B', x: 9, y: 0, sx: -1e-18, sy: 1, rot: 0 },
+    { type: 'insert', layer: '0', block: '*D1', x: 0, y: 9, sx: 1, sy: 1, rot: 0 },
+    { type: 'dim', kind: 'aligned', p1: { x: 0, y: 0 }, p2: { x: 10, y: 0 }, loc: { x: 5, y: 3 }, rot: 0, text: '', st: { ...Dm.DIM_DEFAULTS } }] });
+  const bm = readDwg(saveDwg(bd, { version: '2018' }).bytes), ms = bm.blocks.find((b) => /^\*model_space$/i.test(b.name)).entities;
+  const scales = ms.filter((e) => e.type === 'INSERT' && e.block === 'B').map((e) => [e.scale.x, e.scale.y]);
+  ok(same(scales.flat(), [2, 1, 1, 1e-9, -1e-9, 1]), 'a block seen edge-on (a scale of 0, or next to it) is saved with the smallest scale AutoCAD takes, its sign kept: one such INSERT made AutoCAD refuse the drawing', JSON.stringify(scales));
+  const recNames = bm.tables.blockRecords.map((r) => r.name), dimBlock = ms.find((e) => /^DIMENSION/.test(e.type))?.block;
+  ok(recNames.filter((n) => /^\*D\d+$/.test(n)).every((n) => n === '*D' + recNames.indexOf(n)) && recNames.filter((n) => /^\*D/.test(n)).length === 2 && dimBlock === '*D' + recNames.indexOf(dimBlock) && bm.blocks.find((b) => b.name === dimBlock)?.entities.length > 1,
+    'an unnamed block is stored as its bare prefix ("*D") and numbered by its place in the block table, as AutoCAD numbers it (AUDIT: "Invalid anonymous name" for a stored "*D106"); the dimension still finds its block', JSON.stringify([recNames, dimBlock]));
+  ok(bm.tables.blockRecords.filter((r) => /^[AB]$/.test(r.name)).every((r) => r.scalable === 0 && r.explodable === true), 'a block is saved as one that may be scaled unequally (the byte said "uniform only" for every block; AUDIT: "scale invalid")', JSON.stringify(bm.tables.blockRecords.map((r) => [r.name, r.scalable])));
+  const bp = pairs(writeDxf2000(bd, { version: '2018' }).text), hs = [], bn = [];
+  { let k = ''; for (const [c, v] of bp) { if (c === '0') k = v; else if (c === '5') hs.push(v.trim()); else if (c === '2' && k === 'BLOCK_RECORD') bn.push(v.trim()); } }
+  ok(new Set(hs).size === hs.length && new Set(bn).size === bn.length && bn.filter((n) => /^\*D/.test(n)).length === 2, 'a dimension\'s block takes a name no block of the drawing has (a file\'s own "*D1" was written twice in a DXF, with one handle: AutoCAD discarded the drawing)', bn.join(' '));
+  // R2007: a page of "encoding 1" (summary info, preview) carries Reed-Solomon parity that counts the header's padding table
+  const b7 = saveDwg(bd, { version: '2007' }).bytes, sum = readContainer(b7).sections['AcDb:SummaryInfo'], pageAt = new DataView(b7.buffer, b7.byteOffset).getUint32(0x20, true);
+  const n8 = (sum.length + 7) & ~7, nb = Math.ceil(n8 / 251), pt = new R7.RandomEncoder(0x5A17C0DEn).padding, full = new Uint8Array(nb * 251);
+  full.set(sum); for (let i = n8; i < full.length; i++) full[i] = pt[(i - n8) % pt.length];
+  const parity = []; for (let k = 0; k < nb; k++) parity.push(...R7.RS_DATA.enc(full, k * 251, 251));
+  ok(same([...b7.subarray(pageAt, pageAt + sum.length)], [...sum]) && same([...b7.subarray(pageAt + n8, pageAt + n8 + parity.length)], parity) && same([...b7.subarray(pageAt + n8 + parity.length, pageAt + n8 + parity.length + 8)], [...pt.subarray(0, 8)]),
+    'DWG 2007: the summary page is its data, then the Reed-Solomon parity of each 251 bytes (the last block completed with the header seed\'s padding table), then that table — AutoCAD refused the file without the parity');
+  const odaFile = path.join(ROOT, 'tools', 'cadcraft-test', 'fixtures', 'xclip', 'xclip-2007.dwg');   // written by an ODA program
+  if (fs.existsSync(odaFile)) {
+    const info = new TextDecoder('utf-16le').decode(readContainer(new Uint8Array(fs.readFileSync(odaFile))).sections['AcDb:AppInfo'] || new Uint8Array(0));
+    ok(info.includes('AppInfoDataList') && info.includes('application or an ODA licensed application') && info.includes('build_version="0.0"'), 'reading a 2007 file: such a page is read whole (four bytes were dropped after each 251)', info.replace(/[^\x20-\x7e]/g, '.').slice(0, 200));
+  }
+}
+
 section('OPT.2: a kept file follows the account (account-keep.js): one section of the account settings document, newest wins');
 {
   const K = await load('account-keep.js');

@@ -78,6 +78,6 @@ export function versionHeader(w, V, skip = new Set()) {
   for (const [min, name, groups, from2010] of VARS) {
     if (min > V.num || skip.has(name)) continue;
     w(9, name);
-    for (const [c, v] of (from2010 && V.num >= 1024 ? from2010 : groups)) w(c, v);
+    for (const [c, v] of (from2010 && V.num >= 1024 ? from2010 : groups)) w(name === '$ACADMAINTVER' && V.num >= 1032 ? 90 : c, v);   // a 32-bit group from 2018 on: with 70 AutoCAD stops at the header ("Error in drawing header")
   }
 }
