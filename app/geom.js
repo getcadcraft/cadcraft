@@ -828,6 +828,8 @@ function similarityScale(m) {
   if (!(sx > 0) || Math.abs(sx - sy) > 1e-9 * sx || Math.abs(m[0] * m[2] + m[1] * m[3]) > 1e-9 * sx * sx) return null;
   return sx;
 }
+/** The box of each of a block's objects in its own coordinates (blockBox, kept per block), or null (parametric parts, nested too deep). */
+export function blockChildBoxes(blk, blocks) { const b = blk && !blk.bp ? blockBox(blk, blocks, 0) : null; return b ? b.boxes : null; }
 /** The box of all a block's objects in its own coordinates (blockBox, kept per block), or null (parametric parts, nested too deep). */
 export function blockExtents(blk, blocks) { const b = blk ? blockBox(blk, blocks, 0) : null; return b ? b.all : null; }
 const boxDist = (b, p) => (b && validBounds(b) ? Math.hypot(Math.max(b.minX - p.x, 0, p.x - b.maxX), Math.max(b.minY - p.y, 0, p.y - b.maxY)) : Infinity);

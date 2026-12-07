@@ -9794,5 +9794,27 @@ section('A layer for each kind of new object (MW.71; kind-layers.js)');
   ok(Ui.withKind(null, 'dimension', 'X', true).dimension.plot === false && Ui.withKind({ dimension: { layer: 'X' } }, 'dimension', '', false) === null, 'settings rows: set with Not printed, empty puts it back to Current layer');
 }
 
+section('A block reference outlined (hover, selection) walks its nested blocks: off the pane skipped, under a pixel a dot (view.js traceInsert)');
+{
+  const { View } = await load('view.js');
+  const doc = new Doc();
+  doc.change('blk', () => {
+    doc.defineBlock({ name: 'BOLT', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 1, y2: 0 }, { type: 'arc', layer: '0', cx: 0, cy: 0, r: 1, a0: 0, a1: Math.PI / 2 }] });
+    doc.defineBlock({ name: 'TRUSS', base: { x: 0, y: 0 }, entities: [{ type: 'insert', layer: '0', block: 'BOLT', x: 10, y: 0, rot: 0.5, sx: 2, sy: 2 }, { type: 'insert', layer: '0', block: 'BOLT', x: 0, y: 10, rot: 0, sx: -1, sy: 1 }, { type: 'circle', layer: '0', cx: 5, cy: 5, r: 3 }, { type: 'line', layer: '0', x1: 0, y1: 0, x2: 20, y2: 0 }] });
+  });
+  let id; doc.change('ins', () => { id = doc.add({ type: 'insert', layer: '0', block: 'TRUSS', x: 100, y: 50, rot: 0.3, sx: 1.5, sy: 1.5 }).id; });
+  const e = doc.get(id);
+  const rec = () => { const ops = []; return { ops, moveTo: (x, y) => ops.push(['M', x, y]), lineTo: (x, y) => ops.push(['L', x, y]), arc: (x, y, r) => ops.push(['A', x, y, r]) }; };
+  const v = Object.assign(Object.create(View.prototype), { doc, cx: 110, cy: 60, zoom: 20, tw: 0, w: 1000, h: 700, x0: 0, y0: 0 });
+  const walked = rec(); v.traceEntity(walked, e);
+  const flat = rec(); v.traceInsert = () => false; v.traceEntity(flat, e); delete v.traceInsert;
+  const key = (ops, k) => ops.filter((o) => o[0] === k).map((o) => o.slice(1).map((n) => n.toFixed(2)).join(',')).sort().join(';');
+  ok(key(walked.ops, 'L') === key(flat.ops, 'L') && key(walked.ops, 'A') === key(flat.ops, 'A') && walked.ops.length > 6, 'all on the pane: the same lines and arcs as the whole expansion', walked.ops.length + ' / ' + flat.ops.length);
+  const off = rec(); Object.assign(v, { cx: 5000, cy: 5000 }); v.traceEntity(off, e);
+  ok(off.ops.length === 0, 'off the pane: nothing traced', off.ops.length);
+  const tiny = rec(); Object.assign(v, { cx: 110, cy: 60, zoom: 0.01 }); v.traceEntity(tiny, e);
+  ok(tiny.ops.length > 0 && tiny.ops.length <= 8 && tiny.ops.every((o) => o[0] !== 'A'), 'under a pixel: dots only', tiny.ops.length);
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

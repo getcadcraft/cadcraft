@@ -30,7 +30,7 @@ import { gridOf, MIN_PX } from './gridspec.js';   // 0.10.1: the drawing's own g
 import {
   entityBounds, entityBoundsSteps, validBounds, emptyBounds, growPt, distToEntity, inWindow, snapPoints, prims, primsNear, nonzeroLoops,
   textLayout, ellipsePoints, intersect, grips as entityGrips, viewportCorners, viewportMatrix, dimParts, FONT_EM, fontEm, TAU,
-  UNBOUNDED, clipInfinite, insertMatrix, mApply, pointInPoly,
+  UNBOUNDED, clipInfinite, insertMatrix, mApply, pointInPoly, mMul, txPrim, blockChildBoxes, attrTexts,
 } from './geom.js';
 import { resolveColor } from './doc.js';
 import { fillRichLine, fillPlainLine, NO_KERNING } from './mtext-draw.js';
@@ -42,7 +42,7 @@ import { leaderGeometry } from './leader.js';
 import { lwPixels, MAX_PX } from './lwdisplay.js';
 import { paneRects, paneAt, paneCount, clampSplit } from './panes.js';
 import { drawPictures, paintsMetafiles } from './pictures.js';
-import { wireOf, planBoxOf, loadReader, readerReady, onReader } from './acis-plan.js';   // sg-2323: plan wireframe of kept solids / meshes
+import { wireOf, planBoxOf, loadReader, readerReady, onReader, wireBoxPrims } from './acis-plan.js';   // sg-2323: plan wireframe of kept solids / meshes
 import { dynGrips } from './dyngrips.js';
 import { shiftFill, paintGradient } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { viewportOutline } from './vpclip.js';   // ORS.16: clipped viewports
@@ -129,6 +129,9 @@ const GL_MOVE_MS = 24;   // the card draws the lines (glpaint.js): a full redraw
 const BACKDROP_IDLE_MS = 220;
 const SHOT_REFRESH_MS = 150;   // a moved picture scaled past 1.6× either way is drawn in full again mid-gesture when a full redraw costs less than this   // the view this long at rest → the pictures under the moved one are made (buildBackdrop), one per pause   // …and this long after the last move the drawing is drawn in full again
 const ORS_RUNS_MAX = 256;   // ORS.4: how many draw-order runs one cache keeps (each is fills, lines, masks, texts); past it the rest share the last run (measured cad-11: 2,000 runs made a zoomed-in redraw of 100,000 objects 2 to 4 times slower)
+/** traceLocal: each block object's primitives, in its block's coordinates. */
+const localPrims = new WeakMap();
+
 export class View {
   constructor(base, over, doc) {
     this.base = base; this.over = over; this.doc = doc;
@@ -1411,12 +1414,64 @@ export class View {
       const blk = this.doc.blocks.get(e.block), fr = blk?.entities?.[0];
       if (fr?.ole && fr.pic && blk.entities[1]?.mfp && paintsMetafiles()) { const m = insertMatrix(e, blk); e = { type: 'poly', closed: true, pts: fr.pts.map((p) => ({ ...mApply(m, p), b: 0 })) }; }
     }
+    if (e.type === 'insert' && !this.tw && this.traceInsert(ctx, e)) return;
     const ps = e.type === 'ellipse' ? ellipseAsPrims(e) : prims(e, this.doc.blocks);
     for (const q of ps) {
       if (q.k === 'L') { const a = this.toScreen(q.x1, q.y1), b = this.toScreen(q.x2, q.y2); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
       else { const c = this.toScreen(q.cx, q.cy), s = this.toScreen(q.cx + q.r * Math.cos(q.a0), q.cy + q.r * Math.sin(q.a0)); ctx.moveTo(s.x, s.y); ctx.arc(c.x, c.y, q.r * this.zoom, -q.a0 + this.tw, -q.a1 + this.tw, true); }
     }
     if (e.type === 'point') { const s = this.toScreen(e.x, e.y); ctx.moveTo(s.x - 4, s.y - 4); ctx.lineTo(s.x + 4, s.y + 4); ctx.moveTo(s.x - 4, s.y + 4); ctx.lineTo(s.x + 4, s.y - 4); }
+  }
+
+  /**
+   * A block reference's outline (hover, selection) as traceEntity draws it, walked through its nested blocks: what is off the pane is
+   * skipped and what is under a pixel is a dot, so a reference of millions of segments (a stage) costs what shows. Each object's
+   * primitives are kept in its block's coordinates. false: not a block this can walk (parametric parts): traceEntity does it.
+   */
+  traceInsert(ctx, e) {
+    const blocks = this.doc.blocks, blk = blocks.get(e.block);
+    if (!blk || blk.bp || !blockChildBoxes(blk, blocks)) return false;
+    const z = this.zoom, S = [z, 0, 0, -z, this.w / 2 - this.cx * z, this.h / 2 + this.cy * z];   // world → pane px (no view turn)
+    const W = this.w + 8, H = this.h + 8;
+    const walk = (blk, M, depth) => {   // M: block → pane px
+      const boxes = blockChildBoxes(blk, blocks), ents = blk.entities;
+      for (let i = 0; i < ents.length; i++) {
+        const c = ents[i], b = boxes?.[i];
+        if (b && validBounds(b)) {
+          let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+          for (const [bx, by] of [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]]) {
+            const x = M[0] * bx + M[2] * by + M[4], y = M[1] * bx + M[3] * by + M[5];
+            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+          }
+          if (x1 < -8 || y1 < -8 || x0 > W || y0 > H) continue;   // off the pane
+          if (x1 - x0 < 1.5 && y1 - y0 < 1.5) { const x = (x0 + x1) / 2, y = (y0 + y1) / 2; ctx.moveTo(x - 0.5, y); ctx.lineTo(x + 0.5, y); continue; }   // under a pixel: a dot
+        }
+        const nb = c.type === 'insert' ? blocks.get(c.block) : null;
+        if (nb && !nb.bp && depth < 16 && blockChildBoxes(nb, blocks)) {
+          const m = mMul(M, insertMatrix(c, nb));
+          walk(nb, m, depth + 1);
+          for (const t of attrTexts(c, nb)) this.traceLocal(ctx, t, m);
+        } else this.traceLocal(ctx, c, M);
+      }
+      if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) this.tracePrim(ctx, p, M);
+    };
+    const M = mMul(S, insertMatrix(e, blk));
+    walk(blk, M, 0);
+    for (const t of attrTexts(e, blk)) this.traceLocal(ctx, t, M);
+    return true;
+  }
+  /** One object of a block, its primitives kept (in the block's coordinates), through M (block → pane px). */
+  traceLocal(ctx, c, M) {
+    let ps = localPrims.get(c);
+    if (!ps || ps.blocks !== this.doc.blocks) { ps = c.type === 'ellipse' ? ellipseAsPrims(c) : prims(c, this.doc.blocks); ps.blocks = this.doc.blocks; localPrims.set(c, ps); }
+    for (const q of ps) this.tracePrim(ctx, q, M);
+  }
+  tracePrim(ctx, q, M) {
+    if (q.k === 'L') { ctx.moveTo(M[0] * q.x1 + M[2] * q.y1 + M[4], M[1] * q.x1 + M[3] * q.y1 + M[5]); ctx.lineTo(M[0] * q.x2 + M[2] * q.y2 + M[4], M[1] * q.x2 + M[3] * q.y2 + M[5]); return; }
+    for (const r of txPrim(q, M)) {   // M flips y: the arc's angles come out of txPrim in pane px, drawn as they are
+      if (r.k === 'L') { ctx.moveTo(r.x1, r.y1); ctx.lineTo(r.x2, r.y2); }
+      else { ctx.moveTo(r.cx + r.r * Math.cos(r.a0), r.cy + r.r * Math.sin(r.a0)); ctx.arc(r.cx, r.cy, r.r, r.a0, r.a1, false); }
+    }
   }
 
   /** The History compare's colours on the drawing: removed (red), added (green), changed (orange: the old shape dashed, the new solid). */
