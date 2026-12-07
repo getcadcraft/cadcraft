@@ -259,6 +259,7 @@ export function readDxf(text) {
         else if (varName === '$LTSCALE' && c === 40 && parseFloat(v) > 0 && parseFloat(v) !== 1) out.meta.ltscale = parseFloat(v);
         else if (varName === '$PSLTSCALE' && c === 70 && +v === 1) out.meta.psltscale = 1;   // dashes in a viewport at their size on paper (walk.js vpLtScale)
         else if (varName === '$FILLMODE' && c === 70 && +v === 0) out.meta.fillmode = 0;   // ORS2.6: fills off (fillmode.js)
+        else if (varName === '$LWDISPLAY' && c === 290) out.meta.lwdisplay = +v ? 1 : 0;   // the drawing's own lineweight display (lwdisplay.js)
         else if (varName === '$AUNITS' && c === 70 && [1, 2, 3, 4].includes(+v)) out.meta.aunits = +v;   // the angle format (units.js AUNITS, 0.8 SU.932)
         else if (varName === '$LUNITS' && c === 70 && +v >= 1 && +v <= 5 && +v !== 2) out.meta.lunits = +v;   // the length format (units.js codes)
         else if (HEADER_DIMVARS[varName]) out.dimStyle[HEADER_DIMVARS[varName]] = parseFloat(v);

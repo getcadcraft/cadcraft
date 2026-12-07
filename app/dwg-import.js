@@ -334,6 +334,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
       ...(H.LTSCALE > 0 && H.LTSCALE !== 1 ? { ltscale: H.LTSCALE } : {}),
       ...(H.PSLTSCALE === 1 || H.PSLTSCALE === true ? { psltscale: 1 } : {}),   // a viewport draws the model's dashes at their size on paper (walk.js vpLtScale)
       ...(H.FILLMODE === 0 || H.FILLMODE === false ? { fillmode: 0 } : {}),   // ORS2.6: fills off (fillmode.js)
+      ...(H.LWDISPLAY === 1 || H.LWDISPLAY === 0 ? { lwdisplay: H.LWDISPLAY } : {}),   // the drawing's own lineweight display (lwdisplay.js; the status bar's LWT follows it)
       ...((db.tables?.appids || []).map((a) => a.name).filter((n) => n && !/^(acad|cadcraft)$/i.test(n)).length ? { regapps: (db.tables.appids).map((a) => a.name).filter((n) => n && !/^(acad|cadcraft)$/i.test(n)) } : {}),   // ORS2.11: the registered applications (REGAPP)
       ...lengthFormat(H), ...angleFormat(H), ...(limitsFromHeader(H.LIMMIN, H.LIMMAX, H.LIMCHECK) ? { limits: limitsFromHeader(H.LIMMIN, H.LIMMAX, H.LIMCHECK) } : {}), ...scalesFrom(db) },
     views: namedViews(db.tables?.views, layouts),

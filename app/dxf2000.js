@@ -152,6 +152,7 @@ export function writeDxf2000(doc, opts = {}) {
   w(9, '$LTSCALE'); w(40, f(hd.LTSCALE || 1));
   if (hd.PSLTSCALE !== undefined) { w(9, '$PSLTSCALE'); w(70, hd.PSLTSCALE ? 1 : 0); }
   if (hd.FILLMODE === 0) { w(9, '$FILLMODE'); w(70, 0); }   // ORS2.6 (fillmode.js): fills off
+  if ((hd.LWDISPLAY === 1 || hd.LWDISPLAY === 0) && V.num >= 1015) { w(9, '$LWDISPLAY'); w(290, hd.LWDISPLAY); }   // lineweights shown on screen or not (lwdisplay.js)
   w(9, '$CLAYER'); w(8, '0');
   w(9, '$TILEMODE'); w(70, 1);
   if (typeof hd.DIMSTYLE === 'string' && hd.DIMSTYLE) { w(9, '$DIMSTYLE'); w(2, /^standard$/i.test(hd.DIMSTYLE) ? 'Standard' : enc(hd.DIMSTYLE)); }   // the current dimension style (sg-2173)

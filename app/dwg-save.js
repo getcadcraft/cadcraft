@@ -608,6 +608,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   if (doc.meta.ltscale > 0 && doc.meta.ltscale !== 1) header.LTSCALE = doc.meta.ltscale;
   header.PSLTSCALE = doc.meta.psltscale === 1 ? 1 : 0;   // dashes in a viewport as CadCraft draws them: at their size on paper only when the drawing says so (walk.js vpLtScale)
   if (doc.meta.fillmode === 0) header.FILLMODE = 0;   // ORS2.6 (fillmode.js): fills off
+  if (doc.meta.lwdisplay === 1 || doc.meta.lwdisplay === 0) header.LWDISPLAY = doc.meta.lwdisplay;   // lineweights shown on screen or not (lwdisplay.js): kept with the drawing, as AutoCAD keeps it
   header.DIMSTYLE = dimStyleName(currentName(doc));   // the current dimension style, so it is still current on reopen (sg-2173)
   const dimstylesT = [{ name: 'Standard', vars: dsVars(standardSt(doc)) }, ...[...dimStylesOut.values()].filter((d) => !/^standard$/i.test(d.name))];   // before the styles: DIMTXSTY adds its text style
   const model = {

@@ -37,6 +37,8 @@
  *
  * `penLt(color)` (0.7 DC.14, plot.js): the linetype a plot style table's pen gives that colour, or null; `ltTable`: the table's scale
  * for the dashes of non-ISO linetypes.
+ * `screen: true` (view.js): a wide polyline's bands also come with their edges as hairline strokes (lineweight 0), as AutoCAD shows
+ * them on screen, so one thinner than a pixel is still a full line; a plot draws the bands alone.
  * `plot: true` also skips layers set not to plot. `frozen` (0.5 VP.1) = a Set of upper-case layer names frozen in the
  * viewport being drawn (a viewport's `frz`; `frozenSet(vp)`): skipped like a frozen layer. `frozen.lts` (vpLtScale): the
  * model's dashes cut that much longer, so a viewport shows them at their size on paper (PSLTSCALE). Colours are 'ink' or '#rrggbb'.
@@ -95,7 +97,7 @@ export function byLayerRuns(doc, e, parentLayer = null) {
 /** 0.11 PERF.9 (perf-finish-11): walk() runs walkSteps() at once. walkSteps is the same walk as a generator: it yields now and then (also
  *  inside a block reference with many objects), so view.js can build a big drawing's picture in slices (slices.js); the output is the same. */
 export function walk(doc, entities, out, opts = {}) { runNow(walkSteps(doc, entities, out, opts)); }
-export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen = null, penLt = null, ltTable = 1, lockFade = 0, solids = null } = {}) {   // ORS.28: lockFade 0–0.9 = how much objects on locked layers fade (view.js passes it; plots never do)
+export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen = null, penLt = null, ltTable = 1, lockFade = 0, solids = null, screen = false } = {}) {   // ORS.28: lockFade 0–0.9 = how much objects on locked layers fade (view.js passes it; plots never do)
   // per-viewport layer overrides (VP.3, frozenSet(vp).ovr): the layers as that viewport shows them
   const ovr = frozen && frozen.ovr;
   if (ovr && ovr.size) {
@@ -311,7 +313,13 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
         // so that overlaps add up (nz) — one even-odd fill of them all left holes at every corner and crossing
         if (fillOff && b.loops.length) {   // ORS2.6: FILL off: the edges of each band and corner, not the fill
           for (const l of txLoops(b.loops, mm)) { const ol = outlineOf([l]); if (ol.length) out.stroke(color, ol, lw, o); }
-        } else if (b.loops.length) { const nz = { ...(o || {}), nz: true }; for (const l of txLoops(b.loops, mm)) out.fill(color, [clockwise(l)], true, nz); }
+        } else if (b.loops.length) {
+          const nz = { ...(o || {}), nz: true }, tl = txLoops(b.loops, mm);
+          for (const l of tl) out.fill(color, [clockwise(l)], true, nz);
+          // on screen AutoCAD also draws each band's edge as a hairline (measured on AutoCAD 2027: a band 18.2 px wide covers 19.3):
+          // a width under a pixel still shows as a full line instead of fading away; a lineweight never applies to it
+          if (screen) for (const l of tl) { const ol = outlineOf([l]); if (ol.length) out.stroke(color, ol, 0, o); }
+        }
         if (b.plain.length) out.stroke(color, place(b.plain, mm), lw, o);   // the segments without width: already cut into their dashes
         if (lt) shapesOut(e, lt, color, lw, mm, o);
         return;

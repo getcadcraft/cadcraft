@@ -4141,11 +4141,48 @@ section('Linetypes and lineweights (0.4 C8; linetypes.js)');
 
 section('Lineweight display: LWT, LWDISPLAY (lwdisplay.js)');
 {
-  const { lwPixels, MAX_PX } = await load('lwdisplay.js');
+  const { lwPixels, MAX_PX, lwDisplayOf } = await load('lwdisplay.js');
   ok(lwPixels(0) === 1 && lwPixels(0.13) === 1 && lwPixels(0.25) === 1 && lwPixels(-3) === 1 && lwPixels(undefined) === 1, 'on screen: 0.25 mm or less, and the default weight, are 1 px');
-  ok(lwPixels(0.5) === 2 && lwPixels(0.7) === 2.8 && lwPixels(2.11) === 8.44, 'above 0.25 mm in proportion: 0.5 mm = 2 px, 2.11 mm = 8.44 px');
-  ok(lwPixels(50) === MAX_PX, 'never wider than ' + MAX_PX + ' px on screen');
-  ok(near(lwPixels(0.5, 10), 5) && lwPixels(0.5, 1) === 2 && lwPixels(0.13, 0.5) === 1, 'on a sheet: the true paper width (0.5 mm at 10 px/mm = 5 px), never thinner than the screen weight');
+  // the widths AutoCAD 2027 shows in model space with LWDISPLAY on (one line per lineweight, measured on its screen)
+  const acadModel = { 0: 1, 0.05: 1, 0.09: 1, 0.13: 1, 0.15: 1, 0.18: 1, 0.2: 1, 0.25: 1, 0.3: 3, 0.35: 3, 0.4: 5, 0.5: 5, 0.53: 5, 0.6: 7, 0.7: 7, 0.8: 9, 0.9: 9, 1: 11, 1.06: 11, 1.2: 13, 1.4: 13, 1.58: 15, 2: 15, 2.11: 15 };
+  const offM = Object.entries(acadModel).filter(([mm, px]) => lwPixels(+mm) !== px).map(([mm, px]) => mm + ': ' + lwPixels(+mm) + ' not ' + px);
+  ok(!offM.length, 'in the model every lineweight is as many pixels as AutoCAD shows (0.30 = 3, 0.50 = 5, 1.00 = 11, 2.11 = 15), whatever the zoom', offM.join(', '));
+  ok(lwPixels(50) === MAX_PX && MAX_PX === 15, 'never wider than ' + MAX_PX + ' px in the model');
+  // …and on a sheet at 13.829 px per paper mm (the same lines in a layout): the width on paper, to the nearest pixel, made odd upwards
+  const acadSheet = { 0: 1, 0.05: 1, 0.09: 1, 0.13: 3, 0.15: 3, 0.18: 3, 0.2: 3, 0.25: 3, 0.3: 5, 0.35: 5, 0.4: 7, 0.5: 7, 0.53: 7, 0.6: 9, 0.7: 11, 0.8: 11, 0.9: 13, 1: 15, 1.06: 15, 1.2: 17, 1.4: 19, 1.58: 23, 2: 29, 2.11: 29 };
+  const ppm = 1134 / 82, offS = Object.entries(acadSheet).filter(([mm, px]) => lwPixels(+mm, ppm) !== px).map(([mm, px]) => mm + ': ' + lwPixels(+mm, ppm) + ' not ' + px);
+  ok(!offS.length, 'on a sheet a lineweight is its width on paper as AutoCAD shows it (0.25 mm at 13.8 px/mm = 3 px, 2.11 mm = 29 px)', offS.join(', '));
+  ok(lwPixels(0.35, 3.78) === 1 && lwPixels(0.4, 3.78) === 3 && lwPixels(1, 3.78) === 5 && lwPixels(2, 3.78) === 9 && lwPixels(-3, 3.78) === 1, 'zoomed out (3.78 px/mm) the same lines are thinner: 0.35 = 1, 0.40 = 3, 1.00 = 5, 2.00 = 9 px, never under 1 px');
+  ok(lwDisplayOf({ lwdisplay: 1 }) === true && lwDisplayOf({ lwdisplay: 0 }) === false && lwDisplayOf({}) === null && lwDisplayOf(null) === null, 'lwDisplayOf: the drawing\'s own LWDISPLAY, or null when it says nothing');
+  {
+    // the drawing keeps LWDISPLAY: DXF and DWG, read and written
+    const { writeDxf2000 } = await load('dxf2000.js');
+    const { saveDwg } = await load('dwg-save.js');
+    const { readDwg } = await load('dwg/read.js');
+    const d = new Doc();
+    d.change('t', () => d.add({ type: 'line', x1: 0, y1: 0, x2: 10, y2: 0, lw: 0.5 }));
+    const viaDxf = (doc) => readDxf(writeDxf2000(doc).text).meta.lwdisplay, viaDwg = (doc, v) => importDwg(readDwg(saveDwg(doc, { version: v }).bytes), { versionTag: 'x' }).meta.lwdisplay;
+    const none = viaDxf(d);
+    d.meta.lwdisplay = 0;
+    const off = [viaDxf(d), viaDwg(d, '2000'), viaDwg(d, '2018')];
+    d.meta.lwdisplay = 1;
+    const on = [viaDxf(d), viaDwg(d, '2000'), viaDwg(d, '2018')];
+    ok(none === undefined && JSON.stringify(off) === '[0,0,0]' && JSON.stringify(on) === '[1,1,1]', 'LWDISPLAY is saved with the drawing and read back (DXF 2000, DWG 2000 and 2018): off = 0, on = 1; the DXF of a new drawing says nothing, as before', JSON.stringify([none, off, on]));
+    ok(/\$LWDISPLAY\r?\n290\r?\n1\r?\n/.test(writeDxf2000(d).text.replace(/ /g, '')), 'DXF: $LWDISPLAY 290 1 when lineweights are shown');
+    ok(readDxf('0\nSECTION\n2\nHEADER\n9\n$LWDISPLAY\n290\n1\n0\nENDSEC\n0\nEOF\n').meta.lwdisplay === 1 && readDxf('0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n0\nEOF\n').meta.lwdisplay === undefined, 'a DXF header with $LWDISPLAY sets it; one without says nothing (the LWT button stays as it is)');
+  }
+  {
+    // a polyline with a width: its bands, and on screen their edges as hairlines (as AutoCAD draws them), never its lineweight
+    const Wk = await load('walk.js');
+    const d = new Doc();
+    d.change('t', () => { d.add({ type: 'poly', pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 5 }], w: 0.1, lw: 2.11 }); d.add({ type: 'poly', pts: [{ x: 0, y: 20 }, { x: 10, y: 20 }], lw: 2.11 }); });
+    const run = (opts) => { const fills = [], strokes = []; Wk.walk(d, [...d.model.values()], { stroke: (c, ps, lw) => strokes.push({ n: ps.length, lw }), fill: (c, loops, solid) => fills.push({ loops, solid }), text() {}, point() {} }, opts); return { fills, strokes }; };
+    const plot = run({}), scr = run({ screen: true });
+    ok(plot.fills.length >= 2 && plot.strokes.length === 1 && plot.strokes[0].lw === 2.11, 'a plot: the wide polyline is its filled bands alone; the one without width is a stroke of its lineweight', JSON.stringify(plot.strokes));
+    const edges = scr.strokes.filter((q) => q.lw === 0);
+    ok(scr.fills.length === plot.fills.length && edges.length === scr.fills.length && edges.every((q) => q.n >= 3) && scr.strokes.filter((q) => q.lw === 2.11).length === 1,
+      'on screen each band also brings its edge as a hairline (lineweight 0, 1 px): a width under a pixel is still a full line, and the 2.11 mm lineweight is not applied to it', JSON.stringify(scr.strokes));
+  }
   const { lookup } = await load('commands.js');
   ok(lookup('LWDISPLAY')?.name === 'LWDISPLAY' && lookup('LWT')?.name === 'LWDISPLAY', 'LWDISPLAY (alias LWT) is a command');
   const { host, type, log } = harness();
@@ -8849,6 +8886,44 @@ section('As AutoCAD draws them: colours as they are; dashes centred on each run;
   ok(onModel.ink('#0000a5') === '#0000a5' && onModel.ink('#1b6b00') === '#1b6b00' && onModel.ink('#000000') === '#000000', 'on the dark model a dark blue, a dark green and a true black are drawn as they are (they were lightened)', [onModel.ink('#0000a5'), onModel.ink('#1b6b00')].join(' '));
   ok(onPaper.ink('#ffff00') === '#ffff00' && onPaper.ink('#ffffff') === '#ffffff', 'on white paper a yellow and a true white are drawn as they are (they were darkened)', onPaper.ink('#ffff00'));
   ok(onModel.ink('ink') === '#ffffff' && onPaper.ink('ink') === '#000000', 'colour 7 alone follows the background: white on the dark model, black on paper');
+  {
+    // a sheet as AutoCAD shows a layout: white paper, colour 7 black, a grey desk — on the dark theme and on the light one; the model keeps the theme
+    const { SHEET_LOOK } = await load('view.js');
+    const css = (vars) => { globalThis.getComputedStyle = () => ({ getPropertyValue: (n) => vars[n] || '' }); };
+    const hadDoc = 'document' in globalThis, hadCs = globalThis.getComputedStyle;
+    if (!hadDoc) globalThis.document = { documentElement: {} };
+    try {
+      const dark = { '--sheet': '#1D232B', '--ink': '#E8EEF4', '--ink-2': '#C3CDD8', '--grid': '#36414E', '--action': '#6EA8FF', '--layer-orange': '#FF9A3C', '--layer-green': '#4BD37B' };
+      const light = { '--sheet': '#F3F6F8', '--ink': '#17202B', '--ink-2': '#34404E', '--grid': '#D5DDE5', '--action': '#1E48C8', '--layer-orange': '#A84A00', '--layer-green': '#17703A' };
+      const lay = { name: 'A1' }, mk = (o) => Object.assign(Object.create(View.prototype), { doc: { layout: null }, invalidate() {} }, o);
+      for (const [name, vars] of [['dark', dark], ['light', light]]) {
+        css(vars);
+        const v = mk({}); v.theme();
+        const m = v.colors; v.doc = { layout: lay }; const sh = v.colors;
+        ok(m.bg === vars['--sheet'] && m.ink === vars['--ink'] && v.ink.call({ colors: m }, 'ink') === vars['--ink'], name + ' theme: the model keeps the theme\'s background and ink', JSON.stringify([m.bg, m.ink]));
+        ok(sh.bg === '#ffffff' && sh.ink === '#000000' && sh.desk === SHEET_LOOK.desk && sh.desk === '#8a8a8a' && sh.edge && sh.shadow && sh.isDark === false && v.ink('ink') === '#000000',
+          name + ' theme: a sheet is white paper on AutoCAD\'s grey desk, with a dark edge and a shadow; colour 7 is black (wipeouts and text masks take the paper\'s white)', JSON.stringify(sh));
+        const { contrast } = await load('bgpalette.js');
+        ok(['action', 'snap', 'cross', 'ink2'].every((k) => contrast(sh[k], '#ffffff') >= 3), name + ' theme: the selection, snap, crossing and frame colours read on the white paper', JSON.stringify([sh.action, sh.snap, sh.cross, sh.ink2]));
+        v.setSheetBg('');
+        ok(v.colors.bg === vars['--sheet'] && v.colors.ink === vars['--ink'] && !v.colors.shadow, name + ' theme: "Follow the theme" gives the theme\'s own sheet back', JSON.stringify([v.colors.bg, v.colors.ink]));
+        v.setSheetBg(undefined);
+        ok(v.colors.bg === '#ffffff', name + ' theme: …and white again');
+      }
+      css(dark);
+      const v = mk({}); v.theme();
+      // split screen: the pane being drawn decides, not the open space; a viewport entered from a sheet is still that sheet
+      v.doc = { layout: lay }; v.spaceLayout = null;
+      ok(v.colors.bg === '#1D232B', 'split screen: a model pane beside an open sheet keeps the model\'s dark background');
+      v.doc = { layout: null }; v.spaceLayout = lay;
+      ok(v.colors.bg === '#ffffff', 'split screen: a sheet pane beside the open model is white paper');
+      v.spaceLayout = undefined; v.entered = { id: 1 }; v.enteredViewport = () => ({ lay, vp: {} });
+      ok(v.colors.bg === '#ffffff' && v.colors.ink === '#000000', 'in a viewport entered from a sheet the crosshair and the rubber band are still drawn for white paper');
+      const DA = await load('drawaids-ui.js');
+      ok(DA.cleanPrefs({}).paper === 'white' && DA.cleanPrefs({ paper: 'theme' }).paper === 'theme' && DA.cleanPrefs({ paper: 'x' }).paper === 'white' && DA.sheetOf({ paper: 'white' }) === undefined && DA.sheetOf({ paper: 'theme' }) === '',
+        'Settings › Sheet paper: white as AutoCAD is the default, "Follow the theme" is kept as an option');
+    } finally { if (!hadDoc) delete globalThis.document; if (hadCs) globalThis.getComputedStyle = hadCs; else delete globalThis.getComputedStyle; }
+  }
 
   // --- the pattern centred on a run (the lengths are those of a real drawing, measured on AutoCAD 2027's screen)
   const line = (L) => [{ k: 'L', x1: 0, y1: 0, x2: L, y2: 0 }], xs = (ps) => ps.map((q) => [q.x1, q.x2]);

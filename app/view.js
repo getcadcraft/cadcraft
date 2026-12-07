@@ -13,12 +13,14 @@
  *
  * In a layout the coordinates are paper units: the sheet is drawn on a desk tone, each viewport
  * shows the model (its cached paths, re-used through a transform and a clip), and the layout's
- * own entities go on top. Each space keeps its own zoom and pan.
+ * own entities go on top. Each space keeps its own zoom and pan. A sheet looks as AutoCAD shows a layout (SHEET_LOOK,
+ * measured on AutoCAD 2027): white paper with a dark edge and a soft shadow on a grey desk, colour 7 black — in the
+ * viewports too — whatever the theme; `setSheetBg('')` gives the theme's own sheet back (Settings, drawaids-ui.js).
  *
- * `v.lwDisplay` (status bar LWT, LWDISPLAY; off by default) draws lineweights by lwdisplay.js `lwPixels`: screen
- * weights in the model, true paper widths on a sheet (viewports included); off, every line is 1 px.
+ * `v.lwDisplay` (status bar LWT, LWDISPLAY; off by default, a drawing brings its own) draws lineweights by lwdisplay.js
+ * `lwPixels`: AutoCAD's fixed pixel steps in the model, paper widths on a sheet (viewports included); off, every line is 1 px.
  *
- * Colours follow the page theme (html[data-space] paper/model) for the background only: ACI 7 is the ink colour (white on a
+ * Colours follow the page theme (html[data-space] paper/model) for the model's background only: ACI 7 is the ink colour (white on a
  * dark screen, black on paper); every other colour is drawn as it is, whatever the background, as AutoCAD draws them.
  */
 
@@ -111,6 +113,9 @@ const GRID_FROM = 400;
 /** A solid fill (SOLID hatch, wide polyline, 2D solid) covers what is under it in its own colour, as AutoCAD draws it and as the plot
  *  prints it: a hatch in 250,250,250 is that white on the dark background, not a grey (it was drawn 85 % opaque before the draw order). */
 export const SOLID_ALPHA = 1;
+/** A sheet as AutoCAD shows a layout (measured on AutoCAD 2027, default colours): the paper white, colour 7 black, the desk round it
+ *  138,138,138, the paper's edge near black, and a soft shadow round it (the desk 8 % darker at the edge, gone 8 px out). */
+export const SHEET_LOOK = Object.freeze({ paper: '#ffffff', ink: '#000000', desk: '#8a8a8a', edge: '#141414', shadow: 'rgba(0,0,0,0.16)', blur: 10 });
 const ORS_FILL_RUNS = 4000;   // ORS.4: how many in-order fill batches one cache keeps before it merges by look again
 const MOVE_SHOT_MS = 50;   // 0.11 PERF.17 / PERF.28: a full redraw slower than this → pans and wheel zooms move the last picture until they rest
 const MOVE_REST_MS = 160;
@@ -173,16 +178,26 @@ export class View {
     });
     const own = normalizeBg(this.modelBg);
     this._modelPal = own ? mk(adaptPalette(base, own)) : base;
-    this._sheetPal = base;
+    // a sheet: AutoCAD's white paper (SHEET_LOOK) unless the person chose the theme's own sheet ('') or another paper colour
+    const paper = this.sheetBg === undefined ? SHEET_LOOK.paper : normalizeBg(this.sheetBg);
+    this._sheetPal = !paper ? base : paper === SHEET_LOOK.paper
+      ? Object.assign(mk(adaptPalette(base, paper)), { ink: SHEET_LOOK.ink, desk: SHEET_LOOK.desk, edge: SHEET_LOOK.edge, shadow: SHEET_LOOK.shadow })
+      : mk(adaptPalette(base, paper));
     this.caches = new WeakMap();
   }
-  /** The colours in use: the person's model background in the model, the theme's on a sheet (PLAN2D.7). */
-  get colors() { return this.doc && this.doc.layout ? this._sheetPal : this._modelPal; }
+  /** The colours in use: the person's model background in the model (PLAN2D.7), the sheet's on a sheet — the space being drawn
+   *  (split screen: each pane its own), else the open one; a viewport entered from a sheet is still that sheet. */
+  get colors() {
+    const lay = this.spaceLayout !== undefined ? this.spaceLayout : this.entered ? this.enteredViewport()?.lay : this.doc?.layout;
+    return lay ? this._sheetPal : this._modelPal;
+  }
   set colors(v) { this._modelPal = this._sheetPal = v; }   // a stand-in View in the Node tests sets its own colours
   get dark() { return this._dark !== undefined ? this._dark : this.colors.isDark; }
   set dark(v) { this._dark = v; }
   /** Settings › Model background: '' follows the theme, else a colour (#rrggbb). */
   setModelBg(hex) { this.modelBg = normalizeBg(hex); this.theme(); this.invalidate(true); }
+  /** Settings › Sheet paper: undefined or 'white' = as AutoCAD shows a layout (SHEET_LOOK), '' = the theme's own sheet, else a colour. */
+  setSheetBg(hex) { this.sheetBg = hex === undefined || hex === null ? undefined : normalizeBg(hex); this.theme(); this.invalidate(true); }
 
   /**
    * The colour a drawing colour is painted in. As AutoCAD: every colour as it is, on any background (a dark blue stays dark on the
@@ -842,7 +857,7 @@ export class View {
     };
     if (forms) sink.share = (info) => forms.take(info, list);
     // 0.11 PERF.9: the walk as a generator (walkSteps): it pauses between objects and inside big block references; the same picture
-    yield* walkSteps(this.doc, rest, sink, { frozen, lockFade: this.orsLockFade || 0, solids: map === this.doc.model && this.doc.solids?.length ? this.doc.solids : null });   // sg-2323: + the kept solids and meshes of model space   // ORS.28
+    yield* walkSteps(this.doc, rest, sink, { screen: true, frozen, lockFade: this.orsLockFade || 0, solids: map === this.doc.model && this.doc.solids?.length ? this.doc.solids : null });   // sg-2323: + the kept solids and meshes of model space   // ORS.28
     if (forms && focus && Number.isFinite(focus.k) && list.farR * focus.k > FAR_PX) return yield* this.cacheSteps(map, frozen, focus, v, fk, byKey, list.farR);   // a form too wide for this zoom: without forms
     const layers = list.finish();
     const flat = (k) => layers.length === 1 ? layers[0][k] : layers.flatMap((r) => r[k]);   // the whole picture's batches, in order (tests, perf reports)
@@ -883,7 +898,7 @@ export class View {
   /** What the last full picture depends on besides where the view is (a moved picture is shown only while all of it is the same). */
   moveKey() {
     return [this.doc.version, this.doc.pictureVersion || 0, this.orsKey(), this.tw || 0, this.base.width, this.base.height, this.dpr, this.w, this.h, this.x0, this.y0, this.grid, this.lwDisplay, this.ucs,
-      this.colors?.bg, this.colors?.ink, this.underlayKey?.() ?? ''].join('|');
+      this.colors?.bg, this.colors?.ink, this.colors?.desk, this.underlayKey?.() ?? ''].join('|');
   }
   takeMoveShot() {
     const ok = Math.max(this.lastBaseMs || 0, this.drawMs || 0) > MOVE_SHOT_MS && !this.panes && !this.entered && typeof document !== 'undefined' && !this.noMoveShot;
@@ -1029,13 +1044,16 @@ export class View {
       return;
     }
     // a layout: the sheet on the desk, the model through each viewport, then the sheet's own lines
-    const d = this.dpr, p = lay.paper;
-    this.fillPane(ctx, this.colors.desk);
+    const d = this.dpr, p = lay.paper, col = this.colors;
+    this.fillPane(ctx, col.desk);
     const a = this.toScreen(p.x0, p.y0 + p.h), b = this.toScreen(p.x0 + p.w, p.y0);
     ctx.setTransform(d, 0, 0, d, d * this.x0, d * this.y0);
-    ctx.fillStyle = this.colors.bg;
+    ctx.fillStyle = col.bg;
+    // the paper's soft shadow (SHEET_LOOK), only while an edge of the paper is in the pane
+    const m = SHEET_LOOK.blur + 2, edgeSeen = a.x > -m || a.y > -m || b.x < this.w + m || b.y < this.h + m;
+    if (col.shadow && edgeSeen) { ctx.save(); ctx.shadowColor = col.shadow; ctx.shadowBlur = SHEET_LOOK.blur * d; ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.restore(); }
     ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-    ctx.strokeStyle = this.colors.ink2; ctx.lineWidth = 1;
+    ctx.strokeStyle = col.edge || col.ink2; ctx.lineWidth = 1;
     ctx.strokeRect(Math.round(a.x) + 0.5, Math.round(a.y) + 0.5, Math.round(b.x - a.x), Math.round(b.y - a.y));
     const cache = this.cacheOf(space, null, this.focus());
     if (cache.viewports.length) {
@@ -1078,7 +1096,7 @@ export class View {
   /** What draws a picture's block references on ctx (blockforms.js): colours and lineweights as the view shows them, nothing outside the
    *  pane (and `clip`, CSS px in the pane) drawn. */
   refPainter(ctx, clip = null) {
-    const d = this.dpr, lwOn = this.lwDisplay, ppm = lwOn ? this.paperPxPerMm() : 0, m = (lwOn ? Math.max(MAX_PX, 2.2 * ppm) : 1) + 2;   // the widest stroke
+    const d = this.dpr, lwOn = this.lwDisplay, ppm = lwOn ? this.paperPxPerMm() : 0, m = (lwOn ? Math.max(MAX_PX, 2.2 * ppm + 1) : 1) + 2;   // the widest stroke
     const x0 = Math.max(0, clip ? clip.x0 : 0) - m, y0 = Math.max(0, clip ? clip.y0 : 0) - m, x1 = Math.min(this.w, clip ? clip.x1 : this.w) + m, y1 = Math.min(this.h, clip ? clip.y1 : this.h) + m;
     return new RefPainter(ctx, { ink: (c) => this.ink(c), bg: this.colors.bg, lw: lwOn ? (w) => lwPixels(w, ppm) : () => 1, d, lod: this.lod !== false,
       clip: { x0: d * (x0 + this.x0), y0: d * (y0 + this.y0), x1: d * (x1 + this.x0), y1: d * (y1 + this.y0) } });

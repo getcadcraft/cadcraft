@@ -1131,7 +1131,7 @@ export function encodeHeader(H, hv, ctx) {
       case 'B': w.B(v ? 1 : 0); break;
       case 'BS': w.BS(v | 0); break;
       case 'BL':
-        if (name === 'FLAGS') w.BL(29 | 0x200 | 0x800 | (val('PSTYLEMODE', 1) ? 0x2000 : 0));   // CELWEIGHT ByLayer, LWDISPLAY off, EXTNAMES
+        if (name === 'FLAGS') w.BL(29 | (val('LWDISPLAY', 0) ? 0 : 0x200) | 0x800 | (val('PSTYLEMODE', 1) ? 0x2000 : 0));   // CELWEIGHT ByLayer, LWDISPLAY (bit set = off), EXTNAMES
         else w.BL(v | 0);
         break;
       case 'BLL': w.BLL(v || 0); break;
