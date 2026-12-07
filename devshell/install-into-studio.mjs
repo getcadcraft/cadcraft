@@ -18,6 +18,7 @@ const BASE = '0.12.1';
 const FILES = ['dwf.js', 'plot-ui.js', 'view.js', 'mtext.js', 'geom.js', 'plot.js', 'sheetset-archive.js', 'dwg-import.js', 'dxf.js', 'mtext-draw.js', 'doc.js', 'font.js', 'text-edit.js',
   'blockforms.js', 'blocks-panel.js', 'cadui-keys-paste.js', 'clipexport.js', 'hatch-gradient.js', 'metafile.js', 'ole.js', 'pastepic.js', 'pictures.js', 'walk.js', 'dwg-save.js', 'dxf2000.js', 'linetypes.js', 'shx-text.js', 'shx.js',
   'lwdisplay.js', 'drawaids-ui.js', 'cadcraft.js', 'cadui-toolbar.js', 'dwg/objects-write.js',   // the sheet as AutoCAD shows a layout; lineweights as AutoCAD shows them
+  'dxfver.js', 'dwg/container-write.js', 'dwg/lz-r2004-write.js', 'dwg/objects-read.js', 'dwg/r2007-write.js', 'dwg/r2007.js', 'dwg/read.js', 'dwg/write.js',
   'cadcraft.css', 'lang/en.json', 'lang/pt-BR.json'];
 /** Words of this branch that are not in the DWF dialog: the page keeps its English in a catalog of its own. */
 const MORE_KEYS = (k) => k.startsWith('drawaids.') || k === 'status.lwt.title';
