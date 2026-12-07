@@ -1,94 +1,183 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * install-into-studio.mjs — put this branch's DWF export into an installed CadCraft Studio (Windows), so it can be used
+ * install-into-studio.mjs — put this branch's work into an installed CadCraft Studio (Windows), so it can be used
  * before a release carries it.
  *
- *   node devshell/install-into-studio.mjs [--studio "<folder of CadCraft Studio.exe>"]
+ *   node devshell/install-into-studio.mjs [--studio "<folder of CadCraft Studio.exe>"] [--dry-run] [--running-ok]
+ *   node devshell/install-into-studio.mjs --restore "<backup folder>" [--studio "<folder>"]
+ *   node devshell/install-into-studio.mjs --check
  *
- * Only for the Studio release this branch was made on (BASE below): its files are those of that release plus this change.
- * It copies the changed modules, styles and language files into the installed app, adds the DWF button and dialog to the
- * packed page (in English; the page's own language boot translates them by key) and keeps a backup of everything it
- * replaces beside the install. Close Studio first; open it again afterwards. A Studio update replaces the files again.
+ * Only for the Studio release this branch is merged with (BASE below): the branch is that release plus its own changes, so
+ * the installed app becomes the branch's app when the files that differ (FILES) are copied over it. The release's page
+ * already holds every button and dialog this branch uses (the DWF button and dialog came with 0.13.0), so the page only
+ * gets the English words this branch adds or changes, in its catalog; other languages come from the copied lang/ files.
+ *
+ * Nothing is changed unless everything is as expected: the version folder, every file to replace, the page and its
+ * catalog are checked first. What is replaced goes to a backup folder beside the install (backup-before-branch-<time>),
+ * with a list (backup.json); --restore puts that backup back and removes the files that were added. If a copy fails half
+ * way, the backup is put back at once. --dry-run only says what would be done. --check (for whoever changes this branch)
+ * compares FILES with git: every file under app/ that differs from the release's tag must be listed.
+ *
+ * Close Studio first; open it again afterwards. A Studio update replaces the files again: update, then run this again
+ * from the branch made for that release.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const BASE = '0.12.1';
-const FILES = ['dwf.js', 'plot-ui.js', 'view.js', 'mtext.js', 'geom.js', 'plot.js', 'sheetset-archive.js', 'dwg-import.js', 'dxf.js', 'mtext-draw.js', 'doc.js', 'font.js', 'text-edit.js',
-  'blockforms.js', 'blocks-panel.js', 'cadui-keys-paste.js', 'clipexport.js', 'hatch-gradient.js', 'metafile.js', 'ole.js', 'pastepic.js', 'pictures.js', 'walk.js', 'dwg-save.js', 'dxf2000.js', 'linetypes.js', 'shx-text.js', 'shx.js',
-  'lwdisplay.js', 'drawaids-ui.js', 'cadcraft.js', 'cadui-toolbar.js', 'dwg/objects-write.js',   // the sheet as AutoCAD shows a layout; lineweights as AutoCAD shows them
-  'dxfver.js', 'dwg/container-write.js', 'dwg/lz-r2004-write.js', 'dwg/objects-read.js', 'dwg/r2007-write.js', 'dwg/r2007.js', 'dwg/read.js', 'dwg/write.js',
-  'glgeom.js', 'glpaint.js',   // the view's lines and fills drawn by the graphics card
-  'cadcraft.css', 'lang/en.json', 'lang/pt-BR.json'];
-/** Words of this branch that are not in the DWF dialog: the page keeps its English in a catalog of its own. */
-const MORE_KEYS = (k) => k.startsWith('drawaids.') || k === 'status.lwt.title';
+const BASE = '0.13.0';
+const TAG = 'cadcraft-v' + BASE;
+/** Files of this branch the release does not have. */
+const NEW = ['blockforms.js', 'glgeom.js', 'glpaint.js'];   // block forms and levels of detail; the view's lines and fills drawn by the graphics card
+/** Every file under app/ that differs from the release (git diff --name-only cadcraft-v0.13.0 -- app), but for the sources a packed app does not hold (.md, .inc). */
+const FILES = [...NEW,
+  'view.js', 'walk.js', 'geom.js', 'doc.js', 'cadcraft.js', 'cadui-toolbar.js', 'drawaids-ui.js', 'lwdisplay.js', 'linetypes.js', 'hatch-gradient.js', 'blocks-panel.js',   // the view, colours, lineweights and sheets as AutoCAD shows them
+  'mtext.js', 'mtext-draw.js', 'text-edit.js', 'font.js', 'shx.js', 'shx-text.js',   // MTEXT layout, SHX fonts
+  'metafile.js', 'ole.js', 'pastepic.js', 'pictures.js', 'cadui-keys-paste.js', 'clipexport.js',   // OLE objects drawn from their metafile, pictures pasted as OLE
+  'plot.js', 'dwf.js',   // plots and the DWF file
+  'dwg-import.js', 'dwg-save.js', 'dxf.js', 'dxf2000.js', 'dxfver.js',
+  'dwg/container-write.js', 'dwg/lz-r2004-write.js', 'dwg/objects-read.js', 'dwg/objects-write.js', 'dwg/r2007-write.js', 'dwg/r2007.js', 'dwg/read.js', 'dwg/write.js',
+  'help/help.js', 'help/help.en.c8.js', 'help/help.en.search.js', 'help/help.sr-Cyrl.c8.js', 'help/help.sr-Cyrl.search.js',   // one row of "Not built yet"
+  'lang/en.json', 'lang/pt-BR.json'];
+/** What the edition packer leaves out of a packed app (devshell/edition.mjs): sources rendered into the page or compiled already. */
+const NOT_PACKED = /^(ui|settings)\.inc$|\.md$|(^|\/)\.|^addons\/[^/]+\/test(\/|$)/;
+/** Sources that become the page's markup: this script does not change markup, so they must be the release's own. */
+const MARKUP = /^(ui|settings)\.inc$/;
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(REPO, 'app');
-const arg = process.argv.indexOf('--studio');
-const STUDIO = arg > 0 ? process.argv[arg + 1] : path.join(process.env.LOCALAPPDATA || '', 'CadCraft Studio');
+const args = process.argv.slice(2);
+const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
+const STUDIO = path.resolve(opt('--studio') || path.join(process.env.LOCALAPPDATA || '', 'CadCraft Studio'));
 const APP = path.join(STUDIO, 'app/apps/cadcraft');
+const PAGE = path.join(APP, 'index.html');
 const VER = path.join(APP, 'assets/apps/cadcraft', BASE);
+const DRY = args.includes('--dry-run');
 const fail = (why) => { console.error(why); process.exit(1); };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const sameFile = (a, b) => { try { return fs.readFileSync(a).equals(fs.readFileSync(b)); } catch { return false; } };   // a missing file is never the same
+const copyTo = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); };
 
-if (!fs.existsSync(path.join(APP, 'index.html'))) fail(`No CadCraft in "${STUDIO}" (give the folder with --studio).`);
-if (!fs.existsSync(VER)) fail(`This Studio has CadCraft ${fs.readdirSync(path.join(APP, 'assets/apps/cadcraft')).join(', ')}, not ${BASE}: nothing changed.`);
-
-let html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
-const en = JSON.parse(fs.readFileSync(path.join(SRC, 'lang/en.json'), 'utf8'));
-const backupDirs = (BK) => { for (const f of FILES) fs.mkdirSync(path.dirname(path.join(BK, f)), { recursive: true }); };
-/** The page's own English catalog with this branch's other words (MORE_KEYS) → the page, or null when it has them all. */
-const withWords = (page) => {
-  let changed = false;
-  const out = page.replace(/(<script type="application\/json" id="cc-lang">)([\s\S]*?)(<\/script>)/, (_, a, j, c) => {
-    const o = JSON.parse(j);
-    for (const k of Object.keys(en).filter(MORE_KEYS)) if (o.strings[k] !== en[k]) { o.strings[k] = en[k]; changed = true; }
-    return a + JSON.stringify(o).replace(/</g, '\\u003c') + c;
-  });
-  return changed ? out : null;
-};
-if (html.includes('data-plot-dwf')) {   // installed before: the modules are copied again (an update of this branch); the page only gets the words it lacks
-  const BK = path.join(STUDIO, `backup-before-update-${new Date().toISOString().replace(/[:.]/g, '-')}`);
-  backupDirs(BK);
-  for (const f of FILES) { if (fs.existsSync(path.join(VER, f))) fs.copyFileSync(path.join(VER, f), path.join(BK, f)); fs.copyFileSync(path.join(SRC, f), path.join(VER, f)); }
-  const page = withWords(html);
-  if (page) { fs.copyFileSync(path.join(APP, 'index.html'), path.join(BK, 'index.html')); fs.writeFileSync(path.join(APP, 'index.html'), page); }
-  console.log(`Updated (the page already had the DWF dialog). Backup of the files replaced: ${BK}`);
+if (args.includes('--check')) {
+  const r = spawnSync('git', ['diff', '--name-only', TAG, '--', 'app'], { cwd: REPO, encoding: 'utf8' });
+  if (r.status !== 0) fail(`git could not compare with the tag ${TAG} (fetch it first): ${(r.stderr || '').trim()}`);
+  const all = r.stdout.split(/\r?\n/).filter(Boolean).map((f) => f.replace(/^app\//, ''));
+  const want = all.filter((f) => !NOT_PACKED.test(f));
+  const markup = all.filter((f) => MARKUP.test(f));
+  const missing = want.filter((f) => !FILES.includes(f)), extra = FILES.filter((f) => !want.includes(f));
+  const notNew = NEW.filter((f) => spawnSync('git', ['cat-file', '-e', `${TAG}:app/${f}`], { cwd: REPO }).status === 0);
+  if (missing.length) console.error(`Differ from ${TAG} but are not in FILES: ${missing.join(', ')}`);
+  if (extra.length) console.error(`In FILES but the same as ${TAG}: ${extra.join(', ')}`);
+  if (notNew.length) console.error(`In NEW but ${TAG} has them: ${notNew.join(', ')}`);
+  if (markup.length) console.error(`The page's markup differs from ${TAG} (${markup.join(', ')}): this script does not change markup.`);
+  if (missing.length || extra.length || notNew.length || markup.length) process.exit(1);
+  console.log(`FILES holds the ${FILES.length} files that differ from ${TAG}; the page's markup is the release's.`);
   process.exit(0);
 }
 
-// the page: this change's markup (from ui.inc, in English), its strings in the catalog, its keys in the printed list
-const inc = fs.readFileSync(path.join(SRC, 'ui.inc'), 'utf8').split('\r\n').join('\n');
-const used = [];
-const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-const php = (x) => x.replace(/<\?php[\s\S]*?\?>\n?/g, '').replace(/<\?= Lang::e\('([^']+)'\) \?>/g, (_, k) => { used.push(k); return esc(en[k]); });
-const btn = php(inc.match(/ *<button[^\n]*data-plot-dwf[^\n]*\n/)[0]);
-const dlg = php(inc.match(/ *<dialog class="cc-dialog" data-dwf[\s\S]*?<\/dialog>\n/)[0]);
-const nl = html.includes('\r\n') ? '\r\n' : '\n';
-const fix = (s) => s.split('\n').join(nl);
-let n = 0;
-html = html.replace(/( *<button[^\n]*data-plot-png)/, (m) => { n++; return fix(btn) + m; });
-html = html.replace(/( *<footer class="cc-status")/, (m) => { n++; return fix(dlg + '\n') + m; });
-const keys = Object.keys(en).filter((k) => k.startsWith('plot.dwf') || k === 'plot.making_dwf' || MORE_KEYS(k));
-html = html.replace(/(<script type="application\/json" id="cc-lang">)([\s\S]*?)(<\/script>)/, (_, a, j, c) => {
-  n++; const o = JSON.parse(j); for (const k of keys) o.strings[k] = en[k];
-  return a + JSON.stringify(o).replace(/</g, '\\u003c') + c;
-});
-html = html.replace(/(<script type="application\/json" id="cc-lang-printed">)([\s\S]*?)(<\/script>)/, (_, a, j, c) => {
-  n++; const list = JSON.parse(j);
-  const iPng = list.findIndex((p) => p[0] === 'plot.png.title');
-  list.splice(iPng < 0 ? list.length : iPng, 0, ...used.slice(0, 2).map((k) => [k]));   // the button, before the PNG one
-  const iFoot = list.findIndex((p) => p[0] === 'ui.status');
-  list.splice(iFoot < 0 ? list.length : iFoot, 0, ...used.slice(2).map((k) => [k]));   // the dialog, before the status bar
-  return a + JSON.stringify(list).replace(/</g, '\\u003c') + c;
-});
-if (n !== 4) fail(`The page is not as expected (${n} of 4 places found): nothing changed.`);
+if (!fs.existsSync(PAGE)) fail(`No CadCraft in "${STUDIO}" (give the folder of CadCraft Studio.exe with --studio). Nothing changed.`);
+if (!fs.existsSync(VER)) {
+  const has = fs.existsSync(path.dirname(VER)) ? fs.readdirSync(path.dirname(VER)).join(', ') : 'no version folder';
+  fail(`This Studio has CadCraft ${has}, not ${BASE}. This branch is made for ${BASE}: update Studio to ${BASE} first. Nothing changed.`);
+}
+/** Is the Studio in this folder open? (Windows; a copy of the folder without the program is never "open".) */
+function studioRuns() {
+  if (process.platform !== 'win32' || !fs.existsSync(path.join(STUDIO, 'CadCraft Studio.exe'))) return false;
+  const r = spawnSync('tasklist', ['/FI', 'IMAGENAME eq CadCraft Studio.exe', '/FO', 'CSV', '/NH'], { encoding: 'utf8' });
+  return r.status === 0 && /CadCraft Studio\.exe/i.test(r.stdout || '');
+}
+if (!DRY && !args.includes('--running-ok') && studioRuns()) fail('CadCraft Studio is open: close it first, then run this again. Nothing changed.');
 
-const BK = path.join(STUDIO, `backup-before-dwf-${new Date().toISOString().replace(/[:.]/g, '-')}`);
-backupDirs(BK);
-fs.copyFileSync(path.join(APP, 'index.html'), path.join(BK, 'index.html'));
-for (const f of FILES) if (fs.existsSync(path.join(VER, f))) fs.copyFileSync(path.join(VER, f), path.join(BK, f));
-for (const f of FILES) fs.copyFileSync(path.join(SRC, f), path.join(VER, f));
-fs.writeFileSync(path.join(APP, 'index.html'), html);
-console.log(`Installed. Backup (index.html → ${APP}, the rest → ${VER}): ${BK}`);
+/** Put a backup back: the replaced files and the page as they were, the added files removed. → what it did, in words */
+function putBack(BK) {
+  const list = JSON.parse(fs.readFileSync(path.join(BK, 'backup.json'), 'utf8'));
+  for (const f of list.replaced) if (!sameFile(path.join(BK, f), path.join(VER, f))) fs.copyFileSync(path.join(BK, f), path.join(VER, f));   // only what was changed: a file that could not be written is as it was
+  for (const f of list.added) fs.rmSync(path.join(VER, f), { force: true });
+  if (list.page && !sameFile(path.join(BK, 'index.html'), PAGE)) fs.copyFileSync(path.join(BK, 'index.html'), PAGE);
+  return `${list.replaced.length} files put back, ${list.added.length} removed${list.page ? ', the page put back' : ''}`;
+}
+
+if (args.includes('--restore')) {
+  const BK = path.resolve(opt('--restore') || '');
+  if (!opt('--restore') || !fs.existsSync(path.join(BK, 'backup.json'))) fail(`"${BK}" is not a backup made by this script (no backup.json in it). Nothing changed.`);
+  let list;
+  try { list = JSON.parse(fs.readFileSync(path.join(BK, 'backup.json'), 'utf8')); } catch (e) { fail(`The list in "${BK}" cannot be read (${e.message}). Nothing changed.`); }
+  if (list.base !== BASE || !Array.isArray(list.replaced) || !Array.isArray(list.added)) fail(`That backup is for CadCraft ${list.base}, not ${BASE}. Nothing changed.`);
+  const gone = [...list.replaced, ...(list.page ? ['index.html'] : [])].filter((f) => !fs.existsSync(path.join(BK, f)));
+  if (gone.length) fail(`The backup lacks ${gone.length} of its files (${gone.slice(0, 5).join(', ')}). Nothing changed.`);
+  console.log(`Restored from ${BK}: ${putBack(BK)}.`);
+  process.exit(0);
+}
+
+// ---- what there is to do, found before anything is changed
+const noSrc = FILES.filter((f) => !fs.existsSync(path.join(SRC, f)));
+if (noSrc.length) fail(`This checkout lacks ${noSrc.join(', ')}: run the script from the whole branch. Nothing changed.`);
+const noDst = FILES.filter((f) => !NEW.includes(f) && !fs.existsSync(path.join(VER, f)));
+if (noDst.length) fail(`The installed CadCraft ${BASE} lacks files that release has (${noDst.slice(0, 8).join(', ')}${noDst.length > 8 ? ', …' : ''}): it is not laid out as expected. Nothing changed.`);
+const todo = FILES.filter((f) => !sameFile(path.join(SRC, f), path.join(VER, f)));
+
+/** The page's English catalog as the release writes it (PHP's json_encode with its HEX flags: no <, >, &, ' or " inside a string, so "</script>" can never be in it). */
+const pageJson = (o) => JSON.stringify(o).replace(/\\(.)/g, (m, c) => (c === '"' ? '\\u0022' : m)).replace(/</g, '\\u003C').replace(/>/g, '\\u003E').replace(/&/g, '\\u0026').replace(/'/g, '\\u0027')
+  .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+const CATALOG = /(<script type="application\/json" id="cc-lang">)([\s\S]*?)(<\/script>)/;
+const PRINTED = /<script type="application\/json" id="cc-lang-printed">([\s\S]*?)<\/script>/;
+const pageBytes = fs.readFileSync(PAGE);
+const html = pageBytes.toString('utf8');
+if (!Buffer.from(html, 'utf8').equals(pageBytes)) fail('The page is not UTF-8 text: it is not as expected. Nothing changed.');
+if (!html.includes('data-plot-dwf')) fail(`The page has no DWF button, so it is not the page of CadCraft ${BASE}. Nothing changed.`);
+const at = html.match(CATALOG);
+if (!at) fail('The page has no catalog of English words (script id="cc-lang"): it is not as expected. Nothing changed.');
+let cat;
+try { cat = JSON.parse(at[2]); } catch (e) { fail(`The page's catalog of words cannot be read (${e.message}). Nothing changed.`); }
+if (!cat || typeof cat.strings !== 'object' || !cat.strings || Array.isArray(cat.strings)) fail('The page\'s catalog has no "strings": it is not as expected. Nothing changed.');
+
+const en = JSON.parse(fs.readFileSync(path.join(SRC, 'lang/en.json'), 'utf8'));
+let enWas = {};
+try { enWas = JSON.parse(fs.readFileSync(path.join(VER, 'lang/en.json'), 'utf8')); } catch (e) { fail(`The installed lang/en.json cannot be read (${e.message}). Nothing changed.`); }
+// A word goes into the page when the page lacks it or holds what the installed en.json holds; a word the page words
+// in its own way (neither the installed file's nor this branch's) is left as it is and named.
+const words = [], kept = [];
+for (const k of Object.keys(en)) {
+  if (k.startsWith('@') || same(cat.strings[k], en[k])) continue;
+  if (k in cat.strings && !same(cat.strings[k], enWas[k])) { kept.push(k); continue; }
+  cat.strings[k] = en[k]; words.push(k);
+}
+let page = null;
+if (words.length) {
+  page = html.slice(0, at.index) + at[1] + pageJson(cat) + at[3] + html.slice(at.index + at[0].length);
+  const back = page.match(CATALOG);   // read it back as the browser will
+  if (!back || !same(JSON.parse(back[2]), cat) || page.split('</script>').length !== html.split('</script>').length) fail('The changed page does not read back as written. Nothing changed.');
+}
+let printed = [];
+try { const p = html.match(PRINTED); if (p) { const list = JSON.parse(p[1]); printed = words.filter((k) => list.some((e) => e && e[0] === k)); } } catch { /* a list this script does not need */ }
+
+const added = todo.filter((f) => !fs.existsSync(path.join(VER, f))), replaced = todo.filter((f) => !added.includes(f));
+console.log(`CadCraft ${BASE} in ${STUDIO}`);
+console.log(`  files: ${replaced.length} to replace, ${added.length} to add, ${FILES.length - todo.length} already this branch's`);
+console.log(`  page:  ${words.length ? `${words.length} English words to put in its catalog (${words.join(', ')})` : 'has every word already'}`);
+if (kept.length) console.log(`  note:  ${kept.length} words the page words in its own way are left as they are (${kept.slice(0, 6).join(', ')}${kept.length > 6 ? ', …' : ''})`);
+if (printed.length) console.log(`  note:  ${printed.join(', ')} ${printed.length > 1 ? 'are' : 'is'} also written in the page itself, in English as the release had ${printed.length > 1 ? 'them' : 'it'}`);
+if (!todo.length && !page) { console.log('Already installed: nothing to do.'); process.exit(0); }
+if (DRY) { console.log('Dry run: nothing changed.'); process.exit(0); }
+
+// ---- the backup, then the change; a failure half way puts the backup back
+const BK = path.join(STUDIO, `backup-before-branch-${new Date().toISOString().replace(/[:.]/g, '-')}`);
+try {
+  for (const f of replaced) copyTo(path.join(VER, f), path.join(BK, f));
+  if (page) copyTo(PAGE, path.join(BK, 'index.html'));
+  fs.mkdirSync(BK, { recursive: true });
+  fs.writeFileSync(path.join(BK, 'backup.json'), JSON.stringify({ format: 'cadcraft-branch-backup', base: BASE, at: new Date().toISOString(), studio: STUDIO, replaced, added, page: !!page, words }, null, 2) + '\n');
+} catch (e) { fail(`The backup could not be written (${e.message}). Nothing changed.`); }
+try {
+  for (const f of todo) copyTo(path.join(SRC, f), path.join(VER, f));
+  if (page) fs.writeFileSync(PAGE, page);
+  const wrong = FILES.filter((f) => !sameFile(path.join(SRC, f), path.join(VER, f)));
+  if (wrong.length) throw new Error(`${wrong.length} files did not arrive (${wrong.slice(0, 5).join(', ')})`);
+} catch (e) {
+  let undone;
+  try { undone = putBack(BK); } catch (e2) { fail(`The install failed (${e.message}) and the backup could not be put back (${e2.message}). Put it back by hand: index.html → ${APP}, the rest → ${VER}, from ${BK}`); }
+  fail(`The install failed (${e.message}). The backup was put back (${undone}): Studio is as it was. Is Studio closed?`);
+}
+console.log(`Installed. Backup: ${BK}`);
+console.log(`To go back: node devshell/install-into-studio.mjs --restore "${BK}"`);
