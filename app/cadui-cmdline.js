@@ -64,7 +64,12 @@ export function mountCadCmdline(ctx) {
     const s0 = view.toScreen(view.state.cursor.x, view.state.cursor.y), cv = ui.base.parentElement, s = { x: s0.x + view.x0 + cv.offsetLeft, y: s0.y + view.y0 + cv.offsetTop };   // split screen: from the pane to the stage (the drawing may sit inset: document tabs, a workspace layout's blocks)
     if (dynChanged || !CS.dynSize) CS.dynSize = { bw: ctx.dynBox.offsetWidth || 160, bh: ctx.dynBox.offsetHeight || 24, sw: ui.stage.clientWidth, sh: ui.stage.clientHeight };   // measured when the words change, not on every move
     const { bw, bh, sw, sh } = CS.dynSize;
-    const left = Math.max(4, Math.min(sw - bw - 4, s.x + 18)) + 'px', top = Math.max(4, Math.min(sh - bh - 4, s.y + 18)) + 'px';
+    // An object snap's label is drawn on the drawing 10–28 px under its marker (view.js drawSnap): the box goes under the label, or
+    // above the marker when there is no room under it, so the two never cover each other
+    const sn = view.state.snap, m = sn ? view.toScreen(sn.x, sn.y) : null, my = m ? m.y + view.y0 + cv.offsetTop : 0;
+    let y = m ? Math.max(s.y + 18, my + 32) : s.y + 18;
+    if (m && y + bh > sh - 4) y = my - 12 - bh;
+    const left = Math.max(4, Math.min(sw - bw - 4, s.x + 18)) + 'px', top = Math.max(4, Math.min(sh - bh - 4, y)) + 'px';
     if (ctx.dynBox.style.left !== left) ctx.dynBox.style.left = left;
     if (ctx.dynBox.style.top !== top) ctx.dynBox.style.top = top;
   }
