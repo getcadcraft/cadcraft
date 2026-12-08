@@ -28,6 +28,7 @@ export function mountCadCorner(ctx) {
     ctx.cube2d.setVisible(settings.corner === 'cube' && doc.inModel && !view.entered && !ctx.host.ws3d?.active);   // not on a sheet, nor in a viewport entered
     ctx.host.ws3d?.setCorner(settings.corner === 'auto' ? 'cube' : settings.corner);
     view.invalidate(true);
+    ctx.afterCorner?.();   // the status bar's MODEL / PAPER (space-toggle.js)
   }
 
   /** A download of bytes or text made here (3D exports). */
