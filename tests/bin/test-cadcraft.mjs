@@ -4882,6 +4882,27 @@ section('Pictures: IMAGEATTACH, IMAGE, IMAGECLIP, saving and plotting (0.5 WL.14
   ok(kh.log.some((l) => l === EN('pic.added', { n: 1 })) && Pc.findPicture(kh.doc, kf.pic.file), 'IMAGE takes a file whose name contains the one the drawing names (exports add a prefix)', kh.log.slice(-3).join(' | '));
   const kseen = []; walkFn(kh.doc, [...kh.doc.everyEntity()].filter((e) => e.type === 'insert' && Pc.pictureFrame(kh.doc.blocks.get(e.block))), { stroke: () => {}, text: (c, e) => kseen.push(e.s), picture: (p) => kseen.push(p) });
   ok(kseen.some((x) => typeof x === 'object') && !kseen.includes('example-logo.png'), 'then it draws as the picture, without the stand-in name');
+  // corner grips (pictureGripHook): a corner scales the picture about the opposite one, keeping its proportions
+  {
+    const G = await load('geom.js');
+    const doc = { blocks: new Map() };
+    const pic = { file: 'a.png', x: 0, y: 0, ux: 1, uy: 0, vx: 0, vy: 1, w: 40, h: 30 };
+    doc.blocks.set('*I1', Pc.pictureBlock('*I1', pic));
+    const hook = Pc.pictureGripHook(doc), e = { type: 'insert', block: '*I1', x: 100, y: 50, sx: 2, sy: 2, rot: 0 };
+    const gs = hook.grips(e), at = (k) => gs.find((g) => g.key === k);
+    ok(gs.length === 4 && at('p') && !at('pic0') && at('pic2').x === 180 && at('pic2').y === 110, 'a picture has its insertion point and three more corner grips (the lower-left is the insertion point)', JSON.stringify(gs));
+    const big = hook.gripMove(e, 'pic2', { x: 260, y: 170 });   // the diagonal doubled: twice the size, lower-left stays
+    ok(big.x === 100 && big.y === 50 && big.sx === 4 && big.sy === 4, 'dragging the upper-right corner out along the diagonal doubles it, about the lower-left', JSON.stringify(big));
+    const off = hook.gripMove(e, 'pic2', { x: 140, y: 200 });   // off the diagonal: the projection sets the scale, both axes alike
+    ok(Math.abs(off.sx - off.sy) < 1e-12 && off.sx > 0, 'off the diagonal: still the same scale in x and y', JSON.stringify(off));
+    const lo = hook.gripMove(e, 'pic1', { x: 140, y: 80 });   // lower-right (180, 50) halfway to the fixed upper-left (100, 110): half
+    ok(Math.abs(lo.sx - 1) < 1e-12 && Math.abs(lo.x - 100) < 1e-9 && Math.abs(lo.y - 80) < 1e-9, 'the lower-right corner scales about the upper-left: the insertion point moves', JSON.stringify(lo));
+    ok(hook.gripMove(e, 'pic2', { x: 0, y: 0 }).sx > 0, 'dragged past the fixed corner: the scale stays above zero');
+    ok(hook.grips({ type: 'insert', block: 'X', x: 0, y: 0 }) === null && hook.gripMove(e, 'p', { x: 1, y: 1 }) === null, 'other blocks, and the insertion grip, are left to the usual grips');
+    G.gripHooks.add(hook);
+    ok(G.grips(e).length === 4 && G.gripMove(e, 'pic2', { x: 260, y: 170 }).sx === 4, 'through geom.js grips / gripMove once the hook is added');
+    G.gripHooks.delete(hook);
+  }
 }
 
 section('Background masks behind text: TEXTMASK (0.5 WL.8; walk.js maskLoop, MTEXT background)');

@@ -47,6 +47,39 @@ export function picCorners(pic) {
 }
 
 /**
+ * Corner grips on a picture (and an OLE object's preview), as AutoCAD's: besides the insertion point, each corner of the
+ * picture has a grip; dragging one scales the picture, the same in x and y, about the opposite corner (the distance along the
+ * diagonal sets the scale, so the picture keeps its proportions and nothing but the reference's scale and point changes).
+ * For geom.js gripHooks: cadcraft.js adds pictureGripHook(doc).
+ */
+export function pictureGripHook(doc) {
+  const cornersOf = (e) => {
+    if (e?.type !== 'insert' || e.cols > 1 || e.rows > 1) return null;
+    const blk = doc.blocks.get(e.block), fr = pictureFrame(blk);
+    if (!fr) return null;
+    const m = insertMatrix(e, blk);
+    return picCorners(fr.pic).map((q) => mApply(m, q));
+  };
+  return {
+    grips(e) {
+      const cs = cornersOf(e);
+      if (!cs) return null;
+      const tol = 1e-9 * Math.max(1, Math.hypot(cs[2].x - cs[0].x, cs[2].y - cs[0].y));
+      return [{ x: e.x, y: e.y, key: 'p' }, ...cs.map((q, i) => ({ ...q, key: 'pic' + i })).filter((q) => Math.hypot(q.x - e.x, q.y - e.y) > tol)];
+    },
+    gripMove(e, key, to) {
+      if (!/^pic[0-3]$/.test(String(key))) return null;
+      const cs = cornersOf(e);
+      if (!cs) return null;
+      const i = +key.slice(3), o = cs[(i + 2) % 4], d = { x: cs[i].x - o.x, y: cs[i].y - o.y }, dd = d.x * d.x + d.y * d.y;
+      if (!(dd > 0)) return null;
+      const k = Math.max(1e-6, ((to.x - o.x) * d.x + (to.y - o.y) * d.y) / dd);   // along the diagonal; never through the fixed corner
+      return { ...e, x: o.x + (e.x - o.x) * k, y: o.y + (e.y - o.y) * k, sx: (e.sx ?? 1) * k, sy: (e.sy ?? 1) * k, ...(e.sz !== undefined ? { sz: e.sz * k } : {}) };
+    },
+  };
+}
+
+/**
  * The block for a picture: frame (the clip polygon in block coordinates, or the picture's own rectangle) + the name.
  * → { name, base, entities }
  */
