@@ -35,6 +35,13 @@ const DWG = opt('--dwg', '/var/www/CADCRAFT/testfiles/dwg-samples');
 const VERBOSE = args.includes('--verbose');
 const APP = path.join(ROOT, 'public_html/assets/apps/cadcraft', BUILD);
 const load = (f) => import(pathToFileURL(path.join(APP, f)).href);
+// The page's import map for proj4 (crs.js imports it by that name): the same file the browser gets. Set before the first
+// module loads, as bin/test-cadcraft-pack.mjs does: Node 22 does not apply a hook registered after loading has begun.
+{
+  const { registerHooks } = await import('node:module');
+  const imports = JSON.parse(fs.readFileSync(path.join(APP, 'manifest.json'), 'utf8')).imports || {};
+  registerHooks({ resolve(spec, ctx, next) { const m = spec === 'proj4' && imports[spec]; return m ? { url: pathToFileURL(path.join(ROOT, 'public_html', m)).href, shortCircuit: true } : next(spec, ctx); } });
+}
 
 const I18n = await load('i18n.js');
 I18n.init({ strings: JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8')) });   // before any module prints text
@@ -1302,9 +1309,6 @@ section('The coordinate system and map layers in the file (0.6 GEO-DWG; geodwg.j
       'a 0.5 browser\'s layers and system move into the open drawing (said once); the browser keeps only the internet switch', store.get('cadcraft.maps'));
     delete globalThis.localStorage;
     // a location read as longitude / latitude goes onto the system's grid (crs.js with proj4, as bin/test-maplayers.mjs loads it)
-    const { registerHooks } = await import('node:module');
-    const manifest = JSON.parse(fs.readFileSync(path.join(APP, 'manifest.json'), 'utf8'));
-    registerHooks({ resolve(spec, ctx, next) { const m = spec === 'proj4' && manifest.imports?.[spec]; return m ? { url: pathToFileURL(path.join(ROOT, 'public_html', m)).href, shortCircuit: true } : next(spec, ctx); } });
     const hadDoc = 'document' in globalThis;
     if (!hadDoc) globalThis.document = { createElement: () => ({ dataset: {}, setAttribute() {}, append() {}, addEventListener() {} }) };   // the attribution line is made, never shown here
     const C = await load('crs.js');
@@ -1662,7 +1666,8 @@ section('A copied area pasted at its true size (0.8 D8.15; PASTEAREA, pastepic.j
 }
 
 section('EXPORTPOINTS: points for BIM and survey programs (0.6 DF.7; ptexport.js)');
-{
+if (!fs.existsSync(path.join(ROOT, 'public_html/assets/apps/civilcraft/dev/points.js'))) console.log('  (civilcraft/dev not in this checkout — the read-back by CivilCraft\'s point reader is skipped)');   // a one-app clone (npm test)
+else {
   const PX = await load('ptexport.js');
   const CP = await import(pathToFileURL(path.join(ROOT, 'public_html/assets/apps/civilcraft/dev/points.js')).href);   // CivilCraft's own reader
   const h = harness();
@@ -5104,8 +5109,10 @@ section('A twisted viewport is saved so every reader shows the same area (CAD-TW
   const { saveDwg } = await load('dwg-save.js');
   const { writeDxf2000 } = await load('dxf2000.js');
   const BIM = path.join(ROOT, 'public_html/assets/apps/bimcraft/dev');
-  const { compileDrawing } = await import(pathToFileURL(path.join(BIM, 'dwg-compile.js')).href);
-  const { readDxfModel } = await import(pathToFileURL(path.join(BIM, 'dxf-model.js')).href);
+  const haveBim = fs.existsSync(path.join(BIM, 'dwg-compile.js'));   // not in a one-app clone (npm test): BimCraft's reading is skipped there
+  if (!haveBim) console.log('  (bimcraft/dev not in this checkout — BimCraft\'s reading of the saved viewport is skipped)');
+  const { compileDrawing } = haveBim ? await import(pathToFileURL(path.join(BIM, 'dwg-compile.js')).href) : {};
+  const { readDxfModel } = haveBim ? await import(pathToFileURL(path.join(BIM, 'dxf-model.js')).href) : {};
   const tw = 0.3, look = { x: 50, y: 40 };
   const d = new Doc();
   d.change('x', () => d.add({ type: 'line', layer: '0', color: null, x1: 0, y1: 0, x2: 100, y2: 80 }));
@@ -5121,11 +5128,11 @@ section('A twisted viewport is saved so every reader shows the same area (CAD-TW
     ok(raw && nearPt(raw.viewCenter, want.x, want.y, 1e-9) && near(raw.twist, tw, 1e-9), 'DWG ' + v + ': VIEWPORT view centre written in display coordinates (the model point turned by the twist)', JSON.stringify(raw?.viewCenter));
     const b = new Doc(); b.load(importDwg(db, { versionTag: 'x' }));
     ok(cadOk(b), 'DWG ' + v + ': CadCraft reopens it on the same model point, scale and twist');
-    const bm = bimOk(db); ok(!bm, 'DWG ' + v + ': BimCraft\'s reader (lib/dwg + dwg-compile.js) shows the same area with the same twist', bm);
+    const bm = haveBim ? bimOk(db) : ''; if (haveBim) ok(!bm, 'DWG ' + v + ': BimCraft\'s reader (lib/dwg + dwg-compile.js) shows the same area with the same twist', bm);
   }
   const t2 = writeDxf2000(d).text;
   { const b = new Doc(); b.load(readDxf(t2)); ok(cadOk(b), 'DXF 2000: CadCraft reopens it the same'); }
-  { const bm = bimOk(readDxfModel(t2)); ok(!bm, 'DXF 2000: BimCraft shows the same area with the same twist', bm); }
+  if (haveBim) { const bm = bimOk(readDxfModel(t2)); ok(!bm, 'DXF 2000: BimCraft shows the same area with the same twist', bm); }
   { const b = new Doc(); b.load(readDxf(writeDxf(d).text)); ok(cadOk(b), 'DXF R12: CadCraft reopens it the same (ACAD MVIEW centre in display coordinates too)'); }
   // a third reader: ezdxf's own model → paper transform puts the model point on the viewport centre, model +X turned by the twist
   const py = path.join(ROOT, 'tools/cadcraft-test/venv/bin/python');

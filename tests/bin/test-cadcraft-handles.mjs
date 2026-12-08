@@ -26,7 +26,15 @@ I18n.init({ strings: JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 
 const { Doc } = await load('doc.js');
 const { readDxf } = await load('dxf.js');
 const { writeDxf2000 } = await load('dxf2000.js');
-const { dxfObjects } = await import(pathToFileURL(path.join(ROOT, 'public_html/assets/apps/supercadcraft/dev/super-registry-read.js')).href);
+// SuperCad's reader is not in a one-app clone (npm test): there the same handles are read straight from the ENTITIES section.
+const SUPER_READ = path.join(ROOT, 'public_html/assets/apps/supercadcraft/dev/super-registry-read.js');
+const haveSuper = fs.existsSync(SUPER_READ);
+if (!haveSuper) console.log('  (supercadcraft/dev not in this checkout — the project list is read from the file\'s ENTITIES section here)');
+const entityHandles = (text) => {
+  const sec = /\r?\n {2}2\r?\nENTITIES\r?\n([\s\S]*?)\r?\n {2}0\r?\nENDSEC/.exec(text);
+  return sec ? [...sec[1].matchAll(/(?:^|\r?\n) {2}5\r?\n([0-9A-Fa-f]{1,16})(?=\r?\n)/g)].map((m) => ({ native_id: 'm1:' + m[1].toUpperCase() })) : [];
+};
+const dxfObjects = haveSuper ? (await import(pathToFileURL(SUPER_READ).href)).dxfObjects : entityHandles;
 
 let pass = 0, fail = 0;
 const ok = (cond, name, extra = '') => { if (cond) { pass++; if (VERBOSE) console.log('  ok  ' + name); } else { fail++; console.log('  FAIL ' + name + (extra ? ' — ' + extra : '')); } };

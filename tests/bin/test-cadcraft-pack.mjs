@@ -156,7 +156,8 @@ if (want('gis')) {
   for (const f of ['shapefile.js', 'dbf.js', 'geojson.js', 'gis-geom.js']) {
     const lib = fs.readFileSync(path.join(ROOT, 'lib/gis-read', f));
     ok(Buffer.compare(lib, fs.readFileSync(path.join(APP, f))) === 0, 'cadcraft ' + f + ' is the lib copy');
-    ok(Buffer.compare(lib, fs.readFileSync(path.join(ROOT, 'public_html/assets/apps/civilcraft/dev', f))) === 0, 'civilcraft ' + f + ' is the lib copy');
+    const civil = path.join(ROOT, 'public_html/assets/apps/civilcraft/dev', f);   // not in a one-app clone (npm test)
+    if (fs.existsSync(civil)) ok(Buffer.compare(lib, fs.readFileSync(civil)) === 0, 'civilcraft ' + f + ' is the lib copy');
   }
 }
 

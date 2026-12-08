@@ -202,7 +202,7 @@ await section('A drawing\'s IMAGE files are taken from its own folder only', asy
   const f = (n) => Pc.pictureInListing(n, listing);
   ok(f('C:\\jobs\\x\\LOGO.png') === 'logo.PNG' && f('Z:\\p\\images\\photo.jpg') === 'images/photo.jpg' && f('photo.jpg') === 'images/photo.jpg' && f('..\\..\\secret\\logo.png') === 'logo.PNG' && f('\\\\server\\share\\logo.png') === 'logo.PNG', 'matched by their last parts against the listing');
   ok(f('..\\..\\etc\\passwd') === null && f('notes.txt') === null && f('/etc/shadow.png') === null && f('') === null, 'nothing outside the listing, nothing that is not a picture');
-  const png = new Uint8Array(fs.readFileSync(path.join(APP, '../../../img/brand', fs.readdirSync(path.join(APP, '../../../img/brand')).find((x) => x.endsWith('.png')))));
+  const png = new Uint8Array(fs.readFileSync(path.join(ROOT, 'fixtures/dwg/example-logo.png')))   /* any PNG; a fixture, so a one-app clone has it */;
   const doc = load2(readDwg(new Uint8Array(fs.readFileSync(path.join(ROOT, 'fixtures/dwg/kitchen-equipment.dwg')))));
   const read = [];
   const folder = { list: async () => ['sub/example-logo.png'], read: async (rel) => { read.push(rel); return png; } };
@@ -328,7 +328,7 @@ await section('Pictures the PDF used to leave out: 1-, 2- and 4-bit PNGs, interl
 
 await section('Missing picture files: listed by name, asked for as files or as a folder (FX.613)', async () => {
   const { offerMissingPictures, folderFromFiles } = await load('pictures-offer.js');
-  const png = new Uint8Array(fs.readFileSync(path.join(APP, '../../../img/brand', fs.readdirSync(path.join(APP, '../../../img/brand')).find((x) => x.endsWith('.png')))));
+  const png = new Uint8Array(fs.readFileSync(path.join(ROOT, 'fixtures/dwg/example-logo.png')))   /* any PNG; a fixture, so a one-app clone has it */;
   const fresh = () => { const d = new Doc(); d.load({ entities: [] }); d.change('S', () => { ['C:\\jobs\\a\\logo.png', 'D:\\x\\site-plan.jpg', 'E:\\old\\scan.jp2'].forEach((f, i) => { d.defineBlock(Pc.pictureBlock('*I' + (i + 1), { file: f, x: 0, y: 0, ux: 1, uy: 0, vx: 0, vy: 1, w: 8, h: 8 })); d.add({ type: 'insert', layer: '0', block: '*I' + (i + 1), x: i * 10, y: 0, sx: 1, sy: 1, rot: 0 }); }); }); return d; };
   const run = async (answer, opts = {}) => {
     const doc = fresh(), said = [], asked = [];
