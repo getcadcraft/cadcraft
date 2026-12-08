@@ -127,6 +127,9 @@ const MOVE_SHOT_MS = 50;   // 0.11 PERF.17 / PERF.28: a full redraw slower than 
 const MOVE_REST_MS = 160;
 /** The most segments a hover or selection outline is drawn with (strokeOutline): past it a huge block's small parts become marks. */
 const OUTLINE_MAX = 30000;
+/** Past OUTLINE_MAX at every step, a block whose own big parts are that many (a city's streets: 90,000 visible segments) is outlined
+ *  up to this many (traced once per stop into its own canvas: 15–30 ms), and past it as its box (strokeOutline). */
+const OUTLINE_HARD = 250000;
 const GL_MOVE_MS = 24;   // the card draws the lines (glpaint.js): a full redraw slower than this → a zoom shows the lines live and the texts and pictures as they last were, until it rests
 const BACKDROP_IDLE_MS = 220;
 const SHOT_REFRESH_MS = 150;   // a moved picture scaled past 1.6× either way is drawn in full again mid-gesture when a full redraw costs less than this   // the view this long at rest → the pictures under the moved one are made (buildBackdrop), one per pause   // …and this long after the last move the drawing is drawn in full again
@@ -1436,6 +1439,14 @@ export class View {
     if (!blk || blk.bp || !blockChildBoxes(blk, blocks)) return false;
     const z = this.zoom, S = [z, 0, 0, -z, this.w / 2 - this.cx * z, this.h / 2 + this.cy * z];   // world → pane px (no view turn)
     const W = this.w + 8, H = this.h + 8, minPx = this.traceMinPx || 1.5;
+    if (minPx === Infinity) {   // past OUTLINE_HARD (strokeOutline): the reference's box, one rectangle
+      const b = entityBounds(e, blocks);
+      if (validBounds(b)) {
+        const p = [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY], [b.minX, b.minY]].map(([x, y]) => [S[0] * x + S[2] * y + S[4], S[1] * x + S[3] * y + S[5]]);
+        ctx.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) ctx.lineTo(p[i][0], p[i][1]);
+      }
+      return true;
+    }
     const walk = (blk, M, depth) => {   // M: block → pane px
       const boxes = blockChildBoxes(blk, blocks), ents = blk.entities;
       for (let i = 0; i < ents.length; i++) {
@@ -1487,8 +1498,11 @@ export class View {
       return;
     }
     // a huge block outlined in full is hundreds of thousands of segments: parts smaller than minPx become marks, so it stays under OUTLINE_MAX
-    let px = 1.5;
-    for (const t of [1.5, 4, 12, 40, Infinity]) { px = t; if (this.outlineFits(ents, t)) break; }
+    let px = Infinity;
+    // A block whose big parts alone pass that (a city's streets) takes the same steps again up to OUTLINE_HARD, and past it is drawn as its
+    // box (px Infinity: traceInsert). Never each of its parts as its own box: that drew every street as a band across the drawing.
+    const STEPS = [1.5, 4, 12, 40];
+    for (const max of [OUTLINE_MAX, OUTLINE_HARD]) { const t = STEPS.find((x) => this.outlineFits(ents, x, max)); if (t) { px = t; break; } }
     const cv = c?.canvas || document.createElement('canvas');
     if (cv.width !== ctx.canvas.width || cv.height !== ctx.canvas.height) { cv.width = ctx.canvas.width; cv.height = ctx.canvas.height; }
     const g = cv.getContext('2d');
@@ -1499,9 +1513,9 @@ export class View {
     // drawn once into its own canvas and shown from there: a big path stroked on every frame is sent to the card again every frame (WebView2: 170 ms a frame)
     show(new DOMMatrix(), cv);
   }
-  /** Would the outline of `ents` with parts under minPx as marks stay under OUTLINE_MAX segments? (Counts, stopping at the limit.) */
-  outlineFits(ents, minPx) {
-    let n = 0; const STOP = {}, over = () => { if (++n > OUTLINE_MAX) throw STOP; };
+  /** Would the outline of `ents` with parts under minPx as marks stay under `max` segments? (Counts, stopping at the limit.) */
+  outlineFits(ents, minPx, max = OUTLINE_MAX) {
+    let n = 0; const STOP = {}, over = () => { if (++n > max) throw STOP; };
     const g = { moveTo: over, lineTo: over, arc: () => { n += 8; over(); } };
     this.traceMinPx = minPx;
     try { for (const e of ents) this.traceEntity(g, e); return true; } catch (err) { if (err === STOP) return false; throw err; } finally { this.traceMinPx = 0; }

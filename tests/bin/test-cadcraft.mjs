@@ -9865,6 +9865,22 @@ section('A block reference outlined (hover, selection) walks its nested blocks: 
   ok(tiny.ops.length > 0 && tiny.ops.length <= 8 && tiny.ops.every((o) => o[0] !== 'A'), 'under a pixel: dots only', tiny.ops.length);
 }
 
+section('A block whose big parts alone pass the outline limit (the streets of a city) is outlined in full up to OUTLINE_HARD, and past it as its box, never each part as a box (view.js strokeOutline)');
+{
+  const { View } = await load('view.js');
+  const doc = new Doc();
+  const streets = (n) => Array.from({ length: n }, (_, i) => ({ type: 'line', layer: '0', x1: 0, y1: i * 0.01, x2: 1000, y2: i * 0.01 }));
+  doc.change('blk', () => { doc.defineBlock({ name: 'CITY', base: { x: 0, y: 0 }, entities: streets(40000) }); doc.defineBlock({ name: 'HUGE', base: { x: 0, y: 0 }, entities: streets(200000) }); });
+  let a, b; doc.change('ins', () => { a = doc.add({ type: 'insert', layer: '0', block: 'CITY', x: 0, y: 0 }).id; b = doc.add({ type: 'insert', layer: '0', block: 'HUGE', x: 0, y: 0 }).id; });
+  const v = Object.assign(Object.create(View.prototype), { doc, cx: 500, cy: 1000, zoom: 0.33, tw: 0, w: 1000, h: 700, x0: 0, y0: 0 });
+  const city = doc.get(a), huge = doc.get(b);
+  ok(!v.outlineFits([city], 40) && v.outlineFits([city], 40, 250000), 'every street longer than 40 px: past OUTLINE_MAX, under OUTLINE_HARD (drawn in full)');
+  ok(!v.outlineFits([huge], 40, 250000), 'past OUTLINE_HARD at every step');
+  const ops = []; v.traceMinPx = Infinity; try { v.traceEntity({ moveTo: (x, y) => ops.push([x, y]), lineTo: (x, y) => ops.push([x, y]), arc: () => ops.push(null) }, huge); } finally { v.traceMinPx = 0; }
+  const xs = ops.map((o) => o?.[0]), ys = ops.map((o) => o?.[1]), d = (u, w) => Math.abs(u - w) < 1e-6;
+  ok(ops.length === 5 && d(Math.min(...xs), 500 - 500 * 0.33 + 0) && d(Math.max(...xs), 500 + 500 * 0.33) && d(Math.max(...ys) - Math.min(...ys), 1999.99 * 0.33), 'past it: one rectangle, the box of the reference', ops.length);
+}
+
 section('Picking a block reference scaled unevenly or flat (sx 1, sy 0) measures only the parts near the pointer, the same distance as all its prims (geom.js distBlock / distFlat)');
 {
   const doc = new Doc();
