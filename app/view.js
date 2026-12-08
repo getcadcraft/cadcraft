@@ -36,7 +36,7 @@ import { resolveColor } from './doc.js';
 import { fillRichLine, fillPlainLine, NO_KERNING } from './mtext-draw.js';
 import { familyOf, setFontMeasure, setInkMeasure } from './font.js';
 import { resolveLw } from './linetypes.js';
-import { walkSteps, frozenSet, frozenKey, vpLtScale } from './walk.js';
+import { walkSteps, frozenSet, frozenKey, vpLtScale, polyWide, polyBands } from './walk.js';
 import { restMode, restAlpha, insideKey } from './inside-rest.js';   // MW.90: what the rest looks like while you work inside
 import { leaderGeometry } from './leader.js';
 import { lwPixels, MAX_PX } from './lwdisplay.js';
@@ -91,11 +91,41 @@ export const FAR_PX = 4e6;
 /** Distance from q to an entity, as geom.js distToEntity, but an OLE object shown as its picture (ole.js) is hit anywhere on the picture:
  *  the picture is the object, and what is inside it (a table's cells) cannot be picked apart. */
 function distToObject(e, q, blocks) {
+  if (e.type === 'poly' && polyWide(e)) return Math.min(distToEntity(e, q, blocks), wideDist(e, q));
   if (e.type === 'insert') {
     const blk = blocks?.get(e.block), fr = blk?.entities?.[0];
     if (fr && fr.ole && fr.pic && fr.pts?.length >= 3) { const m = insertMatrix(e, blk); if (pointInPoly(q, fr.pts.map((p) => mApply(m, p)))) return 0; }
   }
   return distToEntity(e, q, blocks);
+}
+/** Half the widest width of a polyline with widths (global `w`, segments' `sw` / `ew`), else 0: how far its band reaches past its line. */
+export function wideHalf(e) {
+  if (e?.type !== 'poly' || !polyWide(e)) return 0;
+  let w = Number.isFinite(e.w) && e.w > 0 ? e.w : 0;
+  for (const p of e.pts || []) w = Math.max(w, p.sw > 0 ? p.sw : 0, p.ew > 0 ? p.ew : 0);
+  return w / 2;
+}
+const bandCache = new WeakMap();   // entity → its bands' rings (entities are replaced, never changed, when edited)
+/** Distance from q to the band a polyline with widths is drawn as (0 inside it), as walk.js polyBands draws it: a click anywhere on a thick
+ *  polyline picks it, not only near its centre line. */
+function wideDist(e, q) {
+  let loops = bandCache.get(e);
+  if (!loops) { try { loops = polyBands(e)?.loops || []; } catch { loops = []; } bandCache.set(e, loops); }
+  let best = Infinity;
+  for (const r of loops) {
+    const n = r.length / 2;
+    if (n < 3) continue;
+    let inside = false;
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const xi = r[2 * i], yi = r[2 * i + 1], xj = r[2 * j], yj = r[2 * j + 1];
+      if ((yi > q.y) !== (yj > q.y) && q.x < ((xj - xi) * (q.y - yi)) / (yj - yi) + xi) inside = !inside;
+      const dx = xi - xj, dy = yi - yj, L = dx * dx + dy * dy;
+      const t = L ? Math.max(0, Math.min(1, ((q.x - xj) * dx + (q.y - yj) * dy) / L)) : 0;
+      best = Math.min(best, Math.hypot(q.x - (xj + t * dx), q.y - (yj + t * dy)));
+    }
+    if (inside) return 0;
+  }
+  return best;
 }
 const farFrom = (o, f) => !!f && Number.isFinite(f.x) && Number.isFinite(f.y) && Number.isFinite(f.k) && Math.hypot(f.x - o.x, f.y - o.y) * f.k > FAR_PX;
 /** The same for the blocks a picture draws by reference (blockforms.js): a form's points are kept from the form's own centre, so at a zoom
@@ -886,7 +916,9 @@ export class View {
     const viewports = [], bounds = new Map(), pictures = [], pdfs = [];
     const ext = emptyBounds();
     for (const e of map.values()) {
-      const b = e.type === 'insert' ? yield* entityBoundsSteps(e, this.doc.blocks) : entityBounds(e, this.doc.blocks);   // 0.11 PERF.9: a big reference pauses too
+      let b = e.type === 'insert' ? yield* entityBoundsSteps(e, this.doc.blocks) : entityBounds(e, this.doc.blocks);   // 0.11 PERF.9: a big reference pauses too
+      const wh = wideHalf(e);   // a polyline with widths reaches past its line: picked, culled and fitted by its band
+      if (wh > 0 && validBounds(b)) b = { minX: b.minX - wh, minY: b.minY - wh, maxX: b.maxX + wh, maxY: b.maxY + wh };
       bounds.set(e.id, b);
       if (validBounds(b) && this.doc.visible(e)) { growPt(ext, b.minX, b.minY); growPt(ext, b.maxX, b.maxY); }
       if (tick()) yield;
