@@ -148,8 +148,8 @@ export function createPropsPanel(o) {
 
 
 
-  const { gridOn, selSpec, K, selRow, numRow, bodyOf } = mountPropsGrid({
-    doc, note, show, read, ctxFor, sectionsOf, o,
+  const { gridOn, selSpec, K, selRow, numRow, bodyOf, colorPick } = mountPropsGrid({
+    doc, note, show, read, ctxFor, sectionsOf, o, schedule: () => schedule(),
     get NUMERIC_KINDS() { return NUMERIC_KINDS; },
     get MATS() { return MATS; },
   });
@@ -255,7 +255,7 @@ export function createPropsPanel(o) {
 
 
   const { renderNone } = mountPropsNone({
-    doc, ui, status, view, host, engine, pr, note, show, controls, fieldOpts, gridOn, selSpec, selRow, numRow, K, head, schedule, o,
+    doc, ui, status, view, host, engine, pr, note, show, controls, fieldOpts, gridOn, selSpec, selRow, numRow, K, head, schedule, o, colorPick,
     get UNIT_KEYS() { return UNIT_KEYS; },
   });
 
