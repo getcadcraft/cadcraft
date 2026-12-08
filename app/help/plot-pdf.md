@@ -112,13 +112,13 @@ A named table is a list of styles with names instead of 255 colors: {{ui:New nam
 - In the {{ui:Layers}} dialog a {{ui:Plot style}} column appears while a named table is in use: choose a style for each layer.
 - In the right panel, {{ui:Plot style}} of an object offers the table's styles; {{ui:By layer}} uses its layer's.
 - {{cmd:PLOT}} and {{cmd:PUBLISH}} print each object with its style. Line ends, joins and fill styles belong to color tables.
-- {{ui:Export plotter file}} writes a `.stb` (named) or `.ctb` (color) file; {{ui:Import…}} reads one. DWG and DXF files keep the table, the layers' and the objects' style names, and say the drawing plots by named styles. The files are made from the published description and **have not been checked against another program's own**: please try one and tell us.
+- {{ui:Export plotter file}} writes a `.stb` (named) or `.ctb` (color) file; {{ui:Import…}} reads one. DWG and DXF files keep the table, the layers' and the objects' style names, and say the drawing plots by named styles. The files are laid out like another program's own: a `.ctb` exported from CadCraft was opened and plotted by that program, with the colors, gray, screening and lineweights it holds.
 
 ### Only the colors in use
 
 A table lists 255 colors. Tick {{ui:Only colors this drawing uses}} in {{ui:Plot style tables}} to show just the colors that objects, layers and the blocks placed in the drawing plot in. All 255 stay in the table and in the file.
 
-To use a table in another drawing, click {{ui:Export}} in {{ui:Plot style tables}} (it saves `office.plotstyle.json`), then {{ui:Import…}} in the other drawing. {{ui:Import…}} also takes a `.ctb` file from another program: it is read from the published description of the format and **has not yet been checked against a real file**. The color, screening and lineweight of each color are read; grayscale, pen numbers, linetypes, line ends and joins and fill styles are not, and a named table (`.stb`) is read as a named table. Compare the first plot with what you expect, and send us the file if it is wrong.
+To use a table in another drawing, click {{ui:Export}} in {{ui:Plot style tables}} (it saves `office.plotstyle.json`), then {{ui:Import…}} in the other drawing. {{ui:Import…}} also takes a `.ctb` or `.stb` file from another program, such as its monochrome, grayscale and screening tables. The color, gray, screening, lineweight and line end and join of each color are read; pen numbers, linetypes and fill styles are not, and a named table (`.stb`) is read as a named table. Compare the first plot with what you expect, and send us the file if it is wrong.
 
 ## Page setups
 

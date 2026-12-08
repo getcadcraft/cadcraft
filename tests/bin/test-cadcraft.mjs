@@ -7982,7 +7982,7 @@ section('OLELIST: the OLE objects a DWG carries, a copy of the picture where you
   ok(saved.blocks.find((b) => /model/i.test(b.name)).entities.filter((e) => e.type === 'OLE2FRAME').length === 2, 'saving a DWG still writes the two kept OLE objects');
 }
 
-section('CTB import: a colour-dependent table from a file (0.8 DC.14; ctb.js — read from the published description, no real CTB seen)');
+section('CTB import and export: colour and named tables laid out as other programs write them (0.8 DC.14; ctb.js, stb.js)');
 {
   const { readCtb, parseBlocks } = await load('ctb.js');
   const mk = await import(pathToFileURL(path.join(ROOT, 'tools/cadcraft-test/make-ctb.mjs')).href);
@@ -8009,6 +8009,37 @@ section('CTB import: a colour-dependent table from a file (0.8 DC.14; ctb.js —
   const Ps = await load('plotstyle.js');
   const out = Ps.applyPen({ ...r.table, name: 'x' }, '#ff0000', -3);
   ok(out.color === '#8080ff' && out.lw === 0.5, 'a red (colour 1) stroke plots blue at 50 % screening (#8080ff) and 0.50 mm with the imported table', JSON.stringify(out));
+  // AutoCAD's own layout (as in AutoCAD 2027's monochrome.ctb / Grayscale.ctb): aci_table holds only names, the pens are plot_style
+  // blocks, strings have no closing quote, color_policy bit 4 = assigned colour and bit 2 = gray, custom_lineweight_table.
+  const acadCtb = ['description="', 'aci_table_available=TRUE', 'aci_table{', ' 0="Color_1', ' 1="Color_2', ' 2="Color_3', '}', 'plot_style{',
+    ' 0{', '  name="Color_1', '  color=-16777216', '  color_policy=5', '  screen=100', '  lineweight=0', '  end_style=4', '  join_style=5', ' }',
+    ' 1{', '  name="Color_2', '  color=-1', '  color_policy=3', '  screen=50', '  lineweight=2', '  end_style=4', '  join_style=5', ' }',
+    ' 2{', '  name="Color_3', '  color=-1006632961', '  color_policy=1', '  screen=100', '  lineweight=0', '  end_style=4', '  join_style=5', ' }',
+    '}', 'custom_lineweight_table{', ' 0=0.0', ' 1=0.05', ' 2=0.09', '}', ''].join('\r\n');
+  const { readTableBytes } = await load('stb.js');
+  const ra = await readTableBytes(new Uint8Array(Buffer.from(acadCtb, 'latin1')), readCtb);
+  ok(ra.ok && ra.kind === 'colour', 'an AutoCAD .ctb (pens in plot_style, aci_table_available=TRUE) is read as a colour table, not a named one', JSON.stringify(ra).slice(0, 200));
+  ok(ra.table?.pens[1]?.color === '#000000' && ra.table.pens[2]?.gray === true && !ra.table.pens[2]?.color && ra.table.pens[2]?.screen === 50 && ra.table.pens[2]?.lw === 0.09 && !ra.table.pens[3],
+    'colour 1 black (policy 5, 0xFF000000), colour 2 gray at 50 % and 0.09 mm (policy 3, row 2), colour 3 as drawn (policy 1)', JSON.stringify(ra.table?.pens));
+  const acadStb = acadCtb.replace('aci_table_available=TRUE', 'aci_table_available=FALSE').replace(/aci_table\{[^}]*\}\r\n/, '').replace(/Color_1/g, 'Normal').replace(/Color_2/g, 'Style_1');
+  const rs = await readTableBytes(new Uint8Array(Buffer.from(acadStb, 'latin1')), readCtb);
+  ok(rs.ok && rs.kind === 'named' && rs.table.styles.some((s) => s.name === 'Style_1' && s.gray && s.screen === 50), 'an AutoCAD .stb: names without the stray quote, gray from the policy', JSON.stringify(rs.table?.styles));
+  // Export: AutoCAD's header and layout (AutoCAD 2027 plotted such a file as written: red → blue 0.50 mm, green → gray at 50 %)
+  const { writeTable, tableText } = await load('stb.js');
+  const mine = { name: 'x', description: 'd', pens: { 1: { color: '#0000ff', lw: 0.5 }, 3: { gray: true, screen: 50 } } };
+  const wb = Buffer.from(await writeTable(mine));
+  const H = 'PIAFILEVERSION_2.0,CTBVER1,compress\r\npmzlibcodec', raw = wb.subarray(H.length + 12);
+  const adl = (u) => { let a = 1, c = 0; for (const x of u) { a = (a + x) % 65521; c = (c + a) % 65521; } return ((c << 16) | a) >>> 0; };
+  const zl = await import('node:zlib');
+  ok(wb.subarray(0, H.length).toString('latin1') === H && wb.readUInt32LE(H.length) === adl(raw) && wb.readUInt32LE(H.length + 4) === zl.inflateSync(raw).length && wb.readUInt32LE(H.length + 8) === raw.length,
+    'a .ctb is written with AutoCAD\'s header: CTBVER1, Adler-32 of the compressed body, its length, the compressed length');
+  const tx = tableText(mine);
+  ok(/\naci_table\{\n 0="Color_1\n/.test(tx) && /\n 0\{\n  name="Color_1\n[^}]*color=-1023409921\n  mode_color=-1023409921\n  color_policy=5\n[^}]*lineweight=13\n/.test(tx) && /\n 2\{\n  name="Color_3\n[^}]*color=-1\n  color_policy=3\n  [^}]*screen=50\n/.test(tx) && /\ncustom_lineweight_table\{\n 0=0\.0\n 1=0\.05\n/.test(tx),
+    'the text: names in aci_table, pens in plot_style, color_policy 5 / 3, lineweight row 13 = 0.50 mm, custom_lineweight_table', tx.slice(0, 300));
+  const back = await readTableBytes(new Uint8Array(wb), readCtb);
+  ok(back.ok && back.kind === 'colour' && JSON.stringify(back.table.pens) === JSON.stringify(Ps.cleanTable(mine).table.pens), 'what is written reads back the same', JSON.stringify(back.table?.pens));
+  const nb = await readTableBytes(await writeTable({ name: 'n', named: true, description: '', styles: [{ name: 'Normal' }, { name: 'Gray 30', gray: true, screen: 30 }] }), readCtb);
+  ok(nb.ok && nb.kind === 'named' && nb.table.styles.some((s) => s.name === 'Gray 30' && s.gray && s.screen === 30), 'a named table writes STBVER1 and reads back', JSON.stringify(nb));
 }
 
 section('A pasted picture kept inside the drawing; an OLE object\'s metafile painted as it is (ole.js, metafile.js, pastepic.js)');
