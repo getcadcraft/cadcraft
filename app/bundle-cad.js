@@ -11,7 +11,7 @@
 import { openBundle } from './bundle/read.js';
 import { takesFor } from './bundle/plan.js';
 import { layersFor, lineTypesFor, penSetsFor } from './bundle/standards.js';
-import { cleanTable, findTable, MAX_TABLES } from './plotstyle.js';
+import { cleanTable, MAX_TABLES } from './plotstyle.js';
 
 const MAX_DWG = 200 * 1024 * 1024;
 
@@ -62,7 +62,7 @@ export function loadStandards(doc, manifest, { combination = null, label = 'Plot
       for (const p of set.pens) if (p.color || p.weight !== null) pens[p.index] = { ...(p.color ? { color: p.color } : {}), ...(p.weight !== null ? { lw: p.weight } : {}) };
       const r = cleanTable({ name: 'Archicad - ' + set.name, description: 'Pen set "' + set.name + '" from a project bundle (pen n = objects of colour n)', pens });   // i18n-ignore: stored description of the plot-style table made from the pen set, saved in the drawing
       if (!r.ok || !Object.keys(r.table.pens).length) { notes.push({ key: 'bundle.cad.std.penset', vars: { name: set.name } }); continue; }
-      if (findTable({ meta: { plotStyles: { tables } } }, r.table.name) || tables.length >= MAX_TABLES) { notes.push({ key: 'bundle.cad.std.pentaken', vars: { name: r.table.name } }); continue; }
+      if (tables.some((x) => String(x.name).replace(/\.ctb$/i, '').toLowerCase() === String(r.table.name).replace(/\.ctb$/i, '').toLowerCase()) || tables.length >= MAX_TABLES) { notes.push({ key: 'bundle.cad.std.pentaken', vars: { name: r.table.name } }); continue; }
       tables.push(r.table);
       plotStyles++;
     }

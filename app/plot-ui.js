@@ -11,7 +11,7 @@ import { tilePlan, tileSheets, tileMarks, MAX_PAGES, TILE_MARGIN } from './plot-
 import { toHtmlPage, drawingScale } from './htmlpage.js';   // MW.49: the drawing as one web page
 import { fieldsAuto } from './fields-ui.js';
 import { t } from './i18n.js';
-import { findTable, styleNameFor, BUILTIN as PLOT_BUILTIN, builtinTable } from './plotstyle.js';
+import { findTable, styleNameFor, BUILTIN as PLOT_BUILTIN, builtinTable, tableNames, tablesWith } from './plotstyle.js';
 import { DRAWING_FONT } from './view.js';
 import { pdfNotes } from './plotreport.js';   // ORS3.3 / ORS2.12
 import { mountPlotSetups } from './pagesetup-ui.js';   // ORS3.1: page setups in this dialog
@@ -98,7 +98,7 @@ export function mountPlot(ctx) {
   const defaultPlotStyle = () => (findTable(doc, plotPrefs.style) ? findTable(doc, plotPrefs.style).name : plotPrefs.ink === 'color' ? 'colour' : 'monochrome');
   function fillPlotStyles() {
     const own = styleNameFor(doc, doc.layout), cur = own || defaultPlotStyle(), found = findTable(doc, cur);
-    const names = [...PLOT_BUILTIN, ...(doc.meta.plotStyles?.tables || []).map((x) => x.name)];
+    const names = [...PLOT_BUILTIN, ...tableNames(doc).filter((x) => !x.builtin).map((x) => x.name)];   // the drawing's, then this computer's library
     plotUi.style.replaceChildren(...names.map((n) => el('option', { value: n }, PLOT_BUILTIN.includes(n) ? t('plotstyle.builtin.' + n) : n)),
       ...(found ? [] : [el('option', { value: cur }, t('plotstyle.plot.missing_option', { name: cur }))]));
     plotUi.style.value = found ? found.name : cur;
@@ -106,9 +106,10 @@ export function mountPlot(ctx) {
   function setPlotStyle(name) {
     const lay = doc.layout;
     if (styleNameFor(doc, lay) === name) return;
+    const tables = tablesWith(doc, name) || doc.meta.plotStyles?.tables || [];   // a table from this computer's library goes into the drawing
     doc.change(t('plotstyle.undo.assign'), () => {
-      if (lay) doc.setLayouts(doc.layouts.map((l) => (l === lay ? { ...l, plotStyle: name } : l)));
-      else doc.setMeta({ plotStyles: { tables: doc.meta.plotStyles?.tables || [], model: name } });
+      if (lay) { doc.setLayouts(doc.layouts.map((l) => (l === lay ? { ...l, plotStyle: name } : l))); if (tables !== (doc.meta.plotStyles?.tables || [])) doc.setMeta({ plotStyles: { ...(doc.meta.plotStyles || {}), tables } }); }
+      else doc.setMeta({ plotStyles: { ...(doc.meta.plotStyles || {}), tables, model: name } });
     });
   }
   plotUi.pick.addEventListener('click', () => pickPlotWindow());
