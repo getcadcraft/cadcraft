@@ -2375,6 +2375,8 @@
   "layoutops.moved": "Folha “{name}” movida para a posição {n} de {total}.",
   "layoutops.notmoved": "A folha “{name}” já está nessa posição.",
   "layoutops.set": "A folha “{name}” está aberta.",
+  "cmd.model.open": "O modelo está aberto.",
+  "cmd.model.help": "Abre o modelo, como clicar na aba dele.",
   "layoutops.none": "Ainda não há folhas. LAYOUT cria uma.",
   "layoutops.list": "Folhas, na ordem das guias: {list}.",
   "layoutops.nosuch": "Não há folha chamada “{name}”.",

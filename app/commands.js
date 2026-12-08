@@ -3871,7 +3871,10 @@ def('PURGE', ['PU'], async (c) => {
 
 // ---- layouts and plotting ----
 
-def('LAYOUT', ['LO', 'NEWLAYOUT'], async (c) => {
+// NEWLAYOUT: a new sheet at once (the ribbon button and the + beside the tabs). LAYOUT typed at the command line asks for
+// -LAYOUT's options first, Enter = New, so "LAYOUT Set A1" in a script opens the sheet A1 instead of making a sheet and
+// reading "S" as STRETCH; a bare "LAYOUT" + Enter still makes a new sheet.
+def('NEWLAYOUT', [], async (c) => {
   const doc = c.doc;
   let n = doc.layouts.length + 1;
   while (doc.layouts.some((l) => l.name === 'Layout' + n)) n++;
@@ -3889,10 +3892,13 @@ def('LAYOUT', ['LO', 'NEWLAYOUT'], async (c) => {
 }, { noRepeat: true, helpKey: 'cmd.layout.new_sheet_title_block' });
 
 // ---- -LAYOUT (FX.606): the sheet tabs from the command line, as AutoCAD's -LAYOUT: New, Copy, Delete, Rename, Move, Set, ?
-// (LAYOUT itself stays "a new sheet": the ribbon button, the + beside the tabs and old scripts rely on it.) layout-ops.js does the work.
-def('-LAYOUT', ['LAYOUTOPT'], async (c) => {
-  const O = await import('./layout-ops.js');
+// (Enter = Set; LAYOUT asks the same with Enter = New.) layout-ops.js does the work.
+def('-LAYOUT', ['LAYOUTOPT'], (c) => sheetOptions(c, 'S'), { noRepeat: true, helpKey: 'cmd.layouts.help' });
+def('LAYOUT', ['LO'], (c) => sheetOptions(c, 'N'), { noRepeat: true, helpKey: 'cmd.layout.new_sheet_title_block' });
+
+async function sheetOptions(c, dflt) {
   const doc = c.doc;
+  let O = null;   // layout-ops.js, loaded once an option needs it (the question comes first, so typed-ahead answers meet it)
   const named = async (prompt) => {
     const cur = doc.layout;
     const s = String(await c.string(prompt, { default: cur?.name }) ?? '').trim();
@@ -3901,12 +3907,12 @@ def('-LAYOUT', ['LAYOUTOPT'], async (c) => {
     if (!lay) c.print(s ? t('layoutops.nosuch', { name: s }) : t('layoutops.none'));
     return lay;
   };
-  const k = await c.keyword(t('cmd.layouts.ask'), { options: [opt('C', 'Copy'), opt('D', 'Delete'), opt('N', 'New'), opt('R', 'Rename'), opt('M', 'Move'), opt('S', 'Set'), { key: '?', label: '?' }], default: 'S' });   // i18n-ignore (English option labels: opt() shows opt.<word>)
-  const o = String(k?.option ?? k ?? '').toUpperCase();
-  if (!o) return;
+  const k = await c.keyword(t('cmd.layouts.ask'), { options: [opt('C', 'Copy'), opt('D', 'Delete'), opt('N', 'New'), opt('R', 'Rename'), opt('M', 'Move'), opt('S', 'Set'), { key: '?', label: '?' }], default: dflt });   // i18n-ignore (English option labels: opt() shows opt.<word>)
+  const o = String(k?.option ?? k ?? '').toUpperCase() || dflt;
   if (o === '?') { c.print(doc.layouts.length ? t('layoutops.list', { list: doc.layouts.map((l) => l.name).join(', ') }) : t('layoutops.none')); return; }
-  if (o === 'N') return lookup('LAYOUT').fn(c);
+  if (o === 'N') return lookup('NEWLAYOUT').fn(c);
   if (!doc.layouts.length) { c.print(t('layoutops.none')); return; }
+  O = await import('./layout-ops.js');
   const lay = await named(t('cmd.layouts.which'));
   if (!lay) return;
   if (o === 'S') { doc.setSpace(lay); c.host.applyCorner?.(); c.print(t('layoutops.set', { name: lay.name })); return; }
@@ -3932,7 +3938,7 @@ def('-LAYOUT', ['LAYOUTOPT'], async (c) => {
     const r = O.moveLayout(doc, lay, to);
     c.print(!r.ok ? t(r.error, { n }) : r.moved ? t('layoutops.moved', { name: lay.name, n: r.index + 1, total: n }) : t('layoutops.notmoved', { name: lay.name }));
   }
-}, { noRepeat: true, helpKey: 'cmd.layouts.help' });
+}
 
 def('MVIEW', ['MV'], async (c) => {
   const lay = c.doc.layout;
@@ -4237,6 +4243,13 @@ def('PSPACE', ['PS'], async (c) => {
   c.host.leaveViewport();
   c.print(t('cmd.pspace.done'));
 }, { noRepeat: true, helpKey: 'cmd.pspace.help' });
+// MODEL: open the model, as its tab does (a viewport entered on a sheet is left first; not an edit: not undone)
+def('MODEL', [], async (c) => {
+  if (c.host.viewportEntered?.()) c.host.leaveViewport();
+  c.doc.setSpace(null);
+  c.host.applyCorner?.();
+  c.print(t('cmd.model.open'));
+}, { noRepeat: true, helpKey: 'cmd.model.help' });
 
 // ---- VIEWLABEL (0.5 WL.11): a view title or callout on a sheet that shows its viewport's view name as a live field: the text
 // carries `field: { k: 'vpview', vp }` and an edit hook rewrites it in the same undo step whenever that viewport's name changes.

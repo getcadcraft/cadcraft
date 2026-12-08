@@ -362,7 +362,19 @@ section('Objects as DXF lists');
   r = await lisp(h, '(setvar "CLAYER" "NOLAYER")');
   ok(!r.ok && /rejected/.test(r.error), 'setvar refuses a layer that does not exist', r.error);
   r = await lisp(h, '(setvar "CTAB" "x")');
+  ok(!r.ok && /rejected/.test(r.error), 'setvar CTAB refuses a name that is no sheet', r.error);
+  r = await lisp(h, '(setvar "ACADVER" "x")');
   ok(!r.ok, 'setvar refuses a read-only variable');
+  h.doc.change('lay', () => h.doc.setLayouts([...h.doc.layouts, { name: 'A1', paper: { w: 1700, h: 594, unit: 'mm', x0: 0, y0: 0 }, entities: new Map() }]));
+  r = await lisp(h, '(setvar "CTAB" "a1") (list (getvar "CTAB") (getvar "TILEMODE"))');
+  ok(r.text === '("A1" 0)' && h.doc.layout?.name === 'A1', 'setvar CTAB opens a sheet by its name (without case)', r.text);
+  r = await lisp(h, '(setvar "TILEMODE" 1) (list (getvar "CTAB") (getvar "TILEMODE"))');
+  ok(r.text === '("Model" 1)' && h.doc.inModel, 'setvar TILEMODE 1 opens the model', r.text);
+  r = await lisp(h, '(setvar "TILEMODE" 0) (getvar "CTAB")');
+  ok(r.text === '"A1"', 'setvar TILEMODE 0 opens the sheet that was open last', r.text);
+  r = await lisp(h, '(setvar "CTAB" "Model") (getvar "CTAB")');
+  ok(r.text === '"Model"' && h.doc.inModel, 'setvar CTAB "Model" opens the model', r.text);
+  h.doc.change('lay', () => h.doc.setLayouts(h.doc.layouts.filter((l) => l.name !== 'A1')));
 }
 
 // ---------------------------------------------------------------------------

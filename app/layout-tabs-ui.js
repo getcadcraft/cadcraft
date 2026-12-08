@@ -26,7 +26,7 @@ export function attachSheetTab(ctx, b, lay) {
     left: () => { say(moveLayout(doc, lay, 'left')); rerender(); },
     right: () => { say(moveLayout(doc, lay, 'right')); rerender(); },
     last: () => { say(moveLayout(doc, lay, 'end')); rerender(); },
-    new: () => ctx.engine.run('LAYOUT'),
+    new: () => ctx.engine.run('NEWLAYOUT'),
   };
 
   function renameInline() {

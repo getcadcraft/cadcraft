@@ -710,7 +710,7 @@ section('Split screen: panes and VPORTS (panes.js; 0.4 part 2 Q.1)');
   ok(asked.join() === '2h,3r,4,single', 'VPORTS 2 Horizontal, 3 (Right by default), 4, SIngle', asked.join());
   await h.type('VPORTS', '2V');
   ok(asked[asked.length - 1] === '2v' && h.log.includes(EN('cmd.vports.done', { n: 2 })), 'the menu\'s one-step form (2V) and what it says');
-  await h.type('REC', '0,0', '100,50', 'LAYOUT');
+  await h.type('REC', '0,0', '100,50', 'LAYOUT', '');
   const before = h.doc.layout.entities.size;
   await h.type('VPORTS', '300,200', '380,260');
   ok(h.doc.layout.entities.size === before + 1 && [...h.doc.layout.entities.values()].filter((e) => e.type === 'viewport').length === 2 && asked.length === 5, 'on a sheet VPORTS makes a viewport (MVIEW), as in AutoCAD');
@@ -2688,12 +2688,32 @@ section('Clipboard: copy, cut, paste, paste in place, duplicate');
 }
 
 // ---------------------------------------------------------------------------
+section('LAYOUT with options (a script answers it as -LAYOUT)');
+{
+  const { doc, type } = harness();
+  await type('REC', '0,0', '100,50');
+  doc.meta.units = 'millimeters';
+  await type('LAYOUT', '');
+  await type('LAYOUT', 'N');
+  ok(doc.layouts.length === 2 && doc.layout === doc.layouts[1], 'LAYOUT + Enter and LAYOUT New each make a sheet and open it', doc.layouts.length);
+  const first = doc.layouts[0].name, n = doc.model.size;
+  await type('LAYOUT', 'S', first.toLowerCase());
+  ok(doc.layouts.length === 2 && doc.layout === doc.layouts[0], 'LAYOUT Set <name> opens that sheet (name without case) instead of making one', doc.layout?.name);
+  ok(doc.model.size === n && !doc.layouts.some((l) => /^Layout3$/.test(l.name)), 'and its "S" is not read as a command of its own (STRETCH)');
+  await type('NEWLAYOUT');
+  ok(doc.layouts.length === 3 && doc.layout === doc.layouts[2], 'NEWLAYOUT (the New sheet buttons) makes a sheet at once');
+  await type('-LAYOUT', '', first);
+  ok(doc.layout === doc.layouts[0], '-LAYOUT + Enter is still Set');
+  await type('MODEL');
+  ok(doc.inModel && doc.layouts.length === 3, 'MODEL opens the model');
+}
+
 section('Layouts and viewports');
 {
   const { doc, type, click, host: host0, log: log0 } = harness();
   await type('REC', '0,0', '10000,5000');
   doc.meta.units = 'millimeters';
-  await type('LAYOUT');
+  await type('LAYOUT', '');
   const lay = doc.layouts[0];
   ok(lay && doc.layout === lay && lay.paper.key === 'iso-a3' && lay.paper.w === 420, 'LAYOUT makes an A3 sheet and opens it');
   const vp = [...lay.entities.values()].find((e) => e.type === 'viewport');
@@ -2735,7 +2755,7 @@ section('Entering a viewport: MSPACE, PSPACE, pan and zoom through it (0.5 VP.4;
   const { doc, type, host, log } = harness();
   await type('REC', '0,0', '10000,5000');
   doc.meta.units = 'millimeters';
-  await type('LAYOUT');
+  await type('LAYOUT', '');
   const lay = doc.layout;
   const vp = [...lay.entities.values()].find((e) => e.type === 'viewport');
   // a View without canvases: the coordinate and state methods only
@@ -2828,7 +2848,7 @@ section('MW.90: the rest while working inside (inside-rest.js, walk.js, view.js 
   const { doc, type } = harness();
   await type('REC', '0,0', '10000,5000');
   doc.meta.units = 'millimeters';
-  await type('LAYOUT');
+  await type('LAYOUT', '');
   const lay = doc.layout;
   const vp1 = [...lay.entities.values()].find((e) => e.type === 'viewport');
   await type('L', '10,10', '100,10', '');   // the note / title block stand-in, on the sheet
@@ -2895,7 +2915,7 @@ section('Freezing layers in one viewport: VPLAYER, frozen in new viewports (0.5 
   const { doc, type, host, log, click } = harness();
   await type('REC', '0,0', '1000,500');
   doc.change('lay', () => { doc.addLayer({ name: 'A-Wall' }); doc.addLayer({ name: 'A-Door' }); doc.addLayer({ name: 'E-Light' }); });
-  await type('LAYOUT');
+  await type('LAYOUT', '');
   await type('MV', '300,200', '400,280');
   const vps = () => [...doc.layout.entities.values()].filter((e) => e.type === 'viewport');
   const [v1, v2] = vps();
@@ -3055,7 +3075,7 @@ section('View labels with the viewport\'s view name (0.5 WL.11)');
   const { doc, type, host, log } = harness();
   await type('REC', '0,0', '1000,500');
   doc.change('views', () => doc.setViews([{ name: 'Kitchen', cx: 250, cy: 125, w: 500, h: 250 }]));
-  await type('LAYOUT');
+  await type('LAYOUT', '');
   const vp = [...doc.layout.entities.values()].find((e) => e.type === 'viewport');
   host.selection = new Set([vp.id]);
   await type('VPVIEW', 'V', 'kitchen');
@@ -3305,7 +3325,7 @@ section('UCS and a turned view: UCS, PLAN, TURNLEFT / TURNRIGHT / TURNWORLD (0.5
     await type('PLAN', '');
     ok(near(turns.pop(), G.rad(270)), 'PLAN (Current ucs) turns it back to the UCS');
     doc.setSpace(null);
-    await type('LAYOUT');
+    await type('LAYOUT', '');
     const n = doc.ucsPrev.length;
     await type('UCS', 'Z', '10');
     ok(doc.ucsPrev.length === n, 'on a sheet UCS says it works on the Model tab and changes nothing');
@@ -4402,8 +4422,8 @@ section('Layers frozen in one viewport (0.5 VP.1)');
     doc.add({ type: 'line', layer: 'Notes', color: null, x1: 0, y1: 200, x2: 1000, y2: 200 });
   });
   doc.meta.units = 'millimeters';
-  await type('LAYOUT');
-  await type('LAYOUT');   // a second sheet: R12 keeps it as a block, its viewports as frames with CadCraft's xdata
+  await type('LAYOUT', '');
+  await type('LAYOUT', '');   // a second sheet: R12 keeps it as a block, its viewports as frames with CadCraft's xdata
   const vps = doc.layouts.map((l) => [...l.entities.values()].find((e) => e.type === 'viewport'));
   ok(vps.length === 2 && vps.every(Boolean), 'two sheets, each with a viewport');
   for (const [i, l] of doc.layouts.entries()) doc.change('frz', () => doc.update(vps[i].id, { ...vps[i], frz: ['Notes'] }, l.entities));
@@ -5399,7 +5419,7 @@ async function pdfCheck(bytes, name) {
   // a layout: viewport content clipped to the viewport, the frame left out (layer does not plot)
   const { doc: d2, type } = harness();
   await type('REC', '0,0', '1000,500');
-  await type('LAYOUT');
+  await type('LAYOUT', '');
   const lsheet = Pl.layoutSheet(d2, d2.layouts[0]);
   ok(lsheet.views.length === 2 && lsheet.views[0].clip.length === 4 && near(lsheet.w, 420), 'a sheet: one clipped view per viewport, then the paper');
   const llist = Pl.displayList(d2, lsheet);
@@ -6008,7 +6028,7 @@ async function readModel(bytes) {
   await type('I', 'Bolt Ø10', '600,0');
   await type('DIMTXT', '3.5');
   await type('DLI', '500,0', '600,0', '550,30');
-  await type('LAYOUT'); await type('LAYOUT');
+  await type('LAYOUT', ''); await type('LAYOUT', '');
   doc.setSpace(doc.layouts[1]);
   doc.change('rename', () => doc.setLayouts(doc.layouts.map((l, i) => (i === 1 ? { ...l, name: 'Détails 2' } : l))));
   doc.setSpace(null);
@@ -9470,7 +9490,7 @@ section('As AutoCAD draws them: colours as they are; dashes centred on each run;
   pd.meta.units = 'millimeters';
   pd.linetypes.set('D', { name: 'D', description: '', pattern: [40, -40] });
   pd.change('setup', () => pd.add({ type: 'line', layer: '0', color: 1, lt: 'D', x1: 0, y1: 0, x2: 1000, y2: 0 }));
-  await ptype('LAYOUT');
+  await ptype('LAYOUT', '');
   const lay = pd.layouts[0], vp0 = [...lay.entities.values()].find((e) => e.type === 'viewport');
   pd.change('scale', () => pd.update(vp0.id, { ...vp0, s: 0.25 }, lay.entities));
   const vp = lay.entities.get(vp0.id);
