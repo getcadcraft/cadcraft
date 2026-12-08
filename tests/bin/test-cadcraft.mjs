@@ -6586,6 +6586,11 @@ section('Layouts that open empty or lose a viewport (0.7 D7.18; dwg-import.js sh
   const r2 = importDwg(mk([{ name: '*Paper_Space', record: 'B1', entities: [vp('V1', 100, 75, 200, 150, 1500), vp('V2', 60, 60, 40, 30, 300)] }],
     [{ name: 'L1', block: 'B1', tabOrder: 1, limits: { min: { x: 0, y: 0 }, max: { x: 200, y: 150 } }, paper: {} }]), { versionTag: 'x' });
   ok(r2.layouts[0].entities.length === 1 && near(r2.layouts[0].entities[0].w, 40), 'an overall viewport with another scale: the first one covering all the others is taken as the sheet');
+  // AutoCAD's own listed first, 1:1 on itself but sized by the last zoom (covers nothing): the sheet's, not a window on model space
+  const vps = (h, x, y, w, hh, vh, cx, cy) => ({ ...vp(h, x, y, w, hh, vh), viewCenter: { x: cx, y: cy } });
+  const r6 = importDwg(mk([{ name: '*Paper_Space', record: 'B1', entities: [vps('V1', 1474.4, 357.8, 620.7, 272.8, 272.8, 1474.4, 357.8), vps('V2', 944, 325, 1449, 441, 286.5, 564.8, -170.3), vps('V3', 337, 54, 219, 87, 201, 1682.6, 387.7)] }],
+    [{ name: 'L1', block: 'B1', tabOrder: 1, limits: { min: { x: 0, y: 0 }, max: { x: 2000, y: 700 } }, paper: {} }]), { versionTag: 'x' });
+  ok(r6.layouts[0].entities.length === 2 && r6.layouts[0].entities.every((e) => !near(e.s, 1)), "AutoCAD's own viewport, 1:1 on itself but covering nothing, is the sheet's: the two real ones stay, no 1:1 window on model space");
   // a lone viewport at another scale is a real one
   const r3 = importDwg(mk([{ name: '*Paper_Space', record: 'B1', entities: [vp('V1', 100, 75, 100, 80, 800)] }],
     [{ name: 'L1', block: 'B1', tabOrder: 1, paper: {} }]), { versionTag: 'x' });
