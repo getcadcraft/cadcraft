@@ -1339,3 +1339,30 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
 .cc-te-fbar .cc-fp.cc-te-font { width: 10rem; }
 .cc-te-fbar .cc-fp-btn { padding: .15rem .35rem; }
 .cc-te-fbar .cc-fp-other { position: absolute; z-index: 5; }
+
+/* the Hatch panel HATCH opens (hatch-panel.js): floating, the drawing stays usable beside it */
+.cc-hp { position: fixed; z-index: 40; width: min(30rem, calc(100vw - 1rem)); max-height: calc(100vh - 6rem); display: flex; flex-direction: column; box-shadow: 0 6px 24px rgba(0, 0, 0, .3); }
+.cc-hp[hidden] { display: none; }
+.cc-hp-head { cursor: move; user-select: none; touch-action: none; }
+.cc-hp-head .cc-h { display: flex; align-items: center; gap: .4rem; }
+.cc-hp-body { padding: .5rem .75rem; display: flex; flex-direction: column; gap: .5rem; overflow: auto; min-height: 0; }
+.cc-hp-row { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.cc-hp-label { min-width: 4.5rem; font-size: .75rem; opacity: .8; }
+.cc-hp-muted { font-size: .75rem; opacity: .7; }
+.cc-hp-seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.cc-hp-seg button { border: 0; background: transparent; color: inherit; padding: .3rem .6rem; display: inline-flex; gap: .3rem; align-items: center; font: inherit; cursor: pointer; }
+.cc-hp-seg button.is-on { background: var(--action, #1e48c8); color: #fff; }
+.cc-hp-chips { display: flex; gap: .3rem; flex-wrap: wrap; }
+.cc-hp-chip { border: 1px solid var(--line); border-radius: 1rem; padding: .1rem .55rem; background: transparent; color: inherit; font: inherit; font-size: .75rem; cursor: pointer; display: inline-flex; gap: .25rem; align-items: center; }
+.cc-hp-chip.is-on { background: var(--action, #1e48c8); border-color: transparent; color: #fff; }
+.cc-hp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr)); gap: .3rem; max-height: 15rem; overflow: auto; padding: .1rem; }
+.cc-hp-recent { display: flex; gap: .3rem; flex-wrap: wrap; flex: 1; }
+.cc-hp-tile { display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .25rem .1rem; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+.cc-hp-tile:hover { border-color: var(--line); }
+.cc-hp-tile.is-on { border-color: var(--action, #1e48c8); background: color-mix(in srgb, var(--action, #1e48c8) 16%, transparent); }
+.cc-hp-prev { width: 48px; height: 48px; border: 1px solid rgba(0, 0, 0, .25); border-radius: 2px; background: #fff; }
+.cc-hp-tile.is-small .cc-hp-prev { width: 32px; height: 32px; }
+.cc-hp-name { font-size: .6875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.cc-hp-props { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: .35rem .5rem; align-items: center; }
+.cc-hp-props :is(input, select, button) { width: 100%; min-width: 0; }
+.cc-hp-status { margin-right: auto; font-size: .75rem; opacity: .8; }

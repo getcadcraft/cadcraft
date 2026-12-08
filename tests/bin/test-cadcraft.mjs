@@ -1928,6 +1928,32 @@ section('Hatch (HATCH, hatch.js)');
   await type('H', 'P', '?', '');
   ok(log.some((l) => l.includes('ANSI31 — ')), 'P ? lists the patterns');
 }
+{   // the Hatch panel (hatch-panel.js): HATCH opens it and closes it, -HATCH does not; its settings reach the hatch
+  const { doc, host, eng, type, click } = harness();
+  const seen = [];
+  host.hatchPanel = ({ engine, refresh, count }) => { const p = { opened: true, closed: null, modes: [], update() { p.n = count(); }, mode(m) { p.modes.push(m); }, close(kept) { p.closed = kept; } }; seen.push(p); p.engine = engine; p.refresh = refresh; return p; };
+  await type('REC', '0,0', '10,10', 'REC', '20,0', '30,10');
+  await type('H', 'P', 'ANSI31');
+  ok(seen.length === 1 && seen[0].closed === null, 'HATCH opens its panel');
+  Object.assign(eng.hatch, { color: 1, tr: 40, island: 'ignore', separate: true });
+  await type('S', 'ALL', '');
+  ok(seen[0].modes.join() === 'select,pick' && seen[0].n === 2, 'Select objects: the panel is told the mode, each object is one area', JSON.stringify({ modes: seen[0].modes, n: seen[0].n }));
+  await type('O', '3,4', '');
+  const hs = doc.all().filter((e) => e.type === 'hatch');
+  ok(hs.length === 2 && hs.every((h) => h.color === 1 && h.tr === 40 && h.island === 'ignore' && h.ox === 3 && h.oy === 4 && h.loops.length === 1), 'one hatch per area, with the panel\'s colour, transparency, islands and origin', JSON.stringify(hs.map((h) => ({ c: h.color, tr: h.tr, i: h.island, ox: h.ox, n: h.loops.length }))));
+  ok(seen[0].closed === true, 'the panel closes when HATCH ends, told a hatch was made');
+  delete eng.hatch.color; eng.hatch.tr = 0; eng.hatch.separate = false;
+  await type('H');
+  await click(25, 5);
+  await click(5, 5);
+  await type('');
+  const h3 = doc.all().filter((e) => e.type === 'hatch').pop();
+  ok(doc.all().filter((e) => e.type === 'hatch').length === 3 && h3.loops.length === 2 && h3.tr === undefined && h3.color === doc.current.color, 'without them: one hatch of both areas, the current colour, no transparency', JSON.stringify({ tr: h3.tr, c: h3.color }));
+  await type('-HATCH');
+  ok(seen.length === 2, '-HATCH (the command line only) does not open the panel', seen.length);
+  await type('\u001b');
+  eng.escape();
+}
 
 // ---------------------------------------------------------------------------
 section('STRETCH and ARRAY');

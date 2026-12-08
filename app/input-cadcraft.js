@@ -101,6 +101,7 @@ export const COMMANDS = [
   C('draw.textpath', 'draw', 'bi-bezier2', T('Draw', 'TEXTPATH'), tab),   // suggestion 2177
   C('draw.mline', 'draw', 'bi-list', T('Draw', 'MLINE'), tab),
   C('draw.hatch', 'draw', 'bi-grid-3x3', T('Draw', 'HATCH'), tab),
+  C('draw.hatchsel', 'draw', 'bi-bounding-box-circles', T('Draw', 'HATCH S'), tab),   // HATCH straight into Select objects (AutoCAD's Boundaries › Select); cadcraft.js adds the button
   C('draw.gradient', 'draw', 'bi-shadows', T('Draw', 'GRADIENT'), tab),   // ORS.7
   C('draw.hatchlib', 'draw', 'bi-grid-3x3-gap', T('Draw', 'HATCHLIB'), tab),   // PLAN2D.6: the hatch library and pattern editor
   C('draw.shapefill', 'draw', 'bi-paint-bucket', T('Draw', 'SHAPEFILL'), tab),   // PLAN2D.6: a closed shape that owns its fill
@@ -475,6 +476,7 @@ const ARCS = { split: ['draw.arc', 'draw.arc-3p', 'draw.arc-sce', 'draw.arc-sca'
 const CIRCLES = { split: ['draw.circle', 'draw.circle-ttr', 'draw.circle-ttt'], size: 'lg' };
 // the classic Home tab's Dimension button: Linear first, Aligned and the other dimensions in its list (the face is the one used last), as AutoCAD's
 const DIMS = { split: ['annotate.dimlinear', 'annotate.dimaligned', 'annotate.dimangular', 'annotate.dimarc', 'annotate.dimradius', 'annotate.dimdiameter', 'annotate.dimjogged', 'annotate.dimordinate'], size: 'lg' };
+const HATCHES = { split: ['draw.hatch', 'draw.hatchsel'] };   // pick points inside, or select the closed objects that bound it
 // 0.9 WT.1 (walls-plan-10): the Walls tab of both ribbon styles, its panels the wall tool specification's blocks (Draw, Cut, Set and modify, Hold, Join)
 const TAB_WALLS = () => rtab('walls', [
   ['walls.draw', [L('wall.line'), 'wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace', 'draw.door', 'draw.window', 'draw.opening', 'draw.openingmode']],
@@ -511,7 +513,7 @@ export const STYLES = {
     tabs: [
       // the classic Home tab (0.7 WS.8): the four drawing tools large, the rest small and stacked, so the tab fits one screen
       rtab('home', [
-        ['draw', [L('draw.line'), L('draw.pline'), CIRCLES, ARCS, 'draw.rectang', 'draw.polygon', 'draw.ellipse', 'draw.hatch'], { more: ['draw.hatchlib', 'draw.shapefill', 'draw.point', 'draw.circle-ttr', 'draw.circle-ttt', 'draw.xline', 'draw.ray', 'draw.sketchlive', 'draw.sketchfix', 'draw.mline', 'draw.wall', 'draw.door', 'draw.window', ...ORS_DRAFT.draw, ...ORS_ARRAYS.draw] }],
+        ['draw', [L('draw.line'), L('draw.pline'), CIRCLES, ARCS, 'draw.rectang', 'draw.polygon', 'draw.ellipse', HATCHES], { more: ['draw.hatchlib', 'draw.shapefill', 'draw.point', 'draw.circle-ttr', 'draw.circle-ttt', 'draw.xline', 'draw.ray', 'draw.sketchlive', 'draw.sketchfix', 'draw.mline', 'draw.wall', 'draw.door', 'draw.window', ...ORS_DRAFT.draw, ...ORS_ARRAYS.draw] }],
         ['modify', [L('modify.move'), 'modify.rotate', 'modify.scale', 'modify.mirror', 'modify.stretch', 'modify.array', L('modify.trim'), 'modify.extend', 'modify.fillet', 'modify.chamfer', 'modify.offset', 'modify.join', 'modify.explode', L('modify.erase'), 'modify.copy'], { more: ['modify.break', 'modify.lengthen', 'modify.align', 'modify.alignpanel', ...ORS_DRAFT.modify, ...ORS_ARRAYS.modify] }],
         ['annotation', [L('draw.mtext'), DIMS, 'annotate.mleader']],
         ['layers', [L('layers.manager'), CTL('layers'), 'layers.off', 'layers.frz', 'layers.mcur'], { more: LAYERS.filter((x) => !['layers.manager', 'layers.off', 'layers.frz', 'layers.mcur'].includes(x)) }],
@@ -544,7 +546,7 @@ export const STYLES = {
         ['lines', [L('draw.line'), 'draw.pline', 'draw.mline', 'draw.xline', 'draw.ray'], { more: ['draw.point', 'draw.sketchlive', 'draw.sketchfix', ...ORS_DRAFT.draw, ...ORS_ARRAYS.draw] }],
         ['shapes', [CIRCLES, ARCS, 'draw.rectang', 'draw.polygon', 'draw.ellipse']],
         ['text', [L('draw.text'), 'draw.mtext', 'draw.textstyle', 'draw.textpath']],
-        ['fill', ['draw.hatch', 'draw.hatchlib', 'draw.shapefill']],
+        ['fill', [HATCHES, 'draw.hatchlib', 'draw.shapefill']],
         ['plan', ['draw.wall', 'draw.door', 'draw.window', 'draw.opening', 'draw.openingmode']],
       ]),
       rtab('modify', [

@@ -133,6 +133,7 @@ export class Engine {
     if (this.running) { this.escape(); await this.done; }
     if (!cmd.noRepeat) this.last = cmd.name;
     this.running = cmd.name;
+    this.invoked = String(name).toUpperCase();   // as typed: -HATCH is the command line only, HATCH opens its panel
     this.host.onCommand?.(cmd.name);
     this.host.print(t('cmd.echo', { name: cmd.name }));
     const mark = this.doc.mark();
@@ -1105,72 +1106,91 @@ def('HATCH', ['H', 'BH', 'BHATCH', '-HATCH'], async (c) => {
   const label = () => (S.pattern === 'SOLID' ? t('cmd.hatch.solid') : S.pattern + ', ' + t('cmd.hatch.scaleangle', { scale: fmt(S.scale), angle: fmt(deg(S.angle)) }));
   c.print(t('cmd.hatch.current', { what: label() }));
   const picks = [];   // [{ loops }] — every area picked or object selected, one hatch at the end
-  const make = (loops) => (S.pattern === 'GRADIENT' ? withGradient(ent(c, { type: 'hatch', loops, solid: true }), S.grad) : makePlain(loops));   // ORS.7: a gradient fill (hatch-gradient.js)
+  const make = (loops) => withPanel(S.pattern === 'GRADIENT' ? withGradient(ent(c, { type: 'hatch', loops, solid: true }), S.grad) : makePlain(loops));   // ORS.7: a gradient fill (hatch-gradient.js)
+  // the Hatch panel's settings (hatch-panel.js): colour and transparency (absent: the current ones), islands, the pattern's origin
+  const withPanel = (h) => {
+    const o = { ...h };
+    if (S.color !== undefined) o.color = S.color;
+    if (S.tr !== undefined) { if (S.tr > 0) o.tr = S.tr; else delete o.tr; }
+    if (S.island) o.island = S.island;
+    if (Number.isFinite(S.ox) && Number.isFinite(S.oy) && !o.solid) { o.ox = S.ox; o.oy = S.oy; }
+    return o;
+  };
   const makePlain = (loops) => ({ ...ent(c, { type: 'hatch', loops, solid: S.pattern === 'SOLID' }), ...(S.pattern === 'SOLID' ? {} : { pattern: S.pattern, pscale: S.scale, pangle: S.angle, piso: hatchIsMetric({}, c.doc), ...(E.hatchLib.has(S.pattern) ? { patdef: E.hatchLib.get(S.pattern).lines } : {}) }), ...(S.real && S.pattern === realName(S.real) ? { ...realHatchProps(S.real), pangle: S.angle } : {}) });   // PLAN2D.6: brick and timber at real size (sizes, not a scale)
-  const show = () => c.preview(() => (picks.length ? [make(picks.flatMap((p) => p.loops))] : []));
-  for (;;) {
-    show();
-    const p = await c.point(t('cmd.hatch.pick'), { none: true, options: [opt('S', t('opt.selectobjects')), opt('P', t('opt.pattern')), { key: 'F', label: t('opt.patfile'), en: 'patFile' }, opt('SC', t('opt.scale')), opt('A', t('opt.angle')), { key: 'AS', label: t('plan2d.opt.assoc'), en: 'ASsociative' }, { key: 'G', label: t('gradient.opt.gradient'), en: 'Gradient' } /* ORS.7 */, { key: 'RS', label: t('sfill.opt.real'), en: 'RealSize' } /* PLAN2D.6 */, ...(c.host.hatchLibrary ? [{ key: 'LB', label: t('hatchlib.opt'), en: 'LiBrary' }] : []) /* sg-2172 */,...(picks.length ? [opt('U', t('opt.undo'))] : [])] });
-    if (!p) break;
-    if (p.option === 'U') { picks.pop(); continue; }
-    if (p.option === 'G') { c.preview(null); S.grad = await askGradient(c, S.grad); S.pattern = 'GRADIENT'; continue; }   // ORS.7
-    if (p.option === 'LB') { c.preview(null); if (c.host.hatchLibrary) { await c.host.hatchLibrary({ engine: c.engine }); c.print(t('cmd.hatch.current', { what: label() })); } else c.print(t('hatchlib.unavailable')); continue; }   // sg-2172: pick the pattern from pictures without leaving HATCH
-    if (p.option === 'RS') { c.preview(null); await askRealHatch(c, S); continue; }   // PLAN2D.6
-    if (p.option === 'AS') { S.assoc = S.assoc === false; c.print(t(S.assoc ? 'plan2d.hatch.assoc.on' : 'plan2d.hatch.assoc.off')); continue; }
-    if (p.option === 'F') {
-      if (!c.host.pickText) { c.print(t('cmd.hatch.pat.nofile')); continue; }
-      const file = await c.host.pickText({ accept: '.pat' });
-      if (!file) continue;
-      const r = parsePat(file.text);
-      if (!r.patterns.length) { c.print(t('cmd.hatch.pat.none', { name: file.name })); continue; }
-      for (const q of r.patterns) E.hatchLib.set(q.name, { description: q.description, lines: q.lines });
-      if (r.skipped) c.print(t('cmd.hatch.pat.skipped', { n: r.skipped }));
-      c.print(t('cmd.hatch.pat.loaded', { n: r.patterns.length, name: file.name }));
-      let pick = r.patterns[0].name;
-      if (r.patterns.length > 1) {
-        c.print(r.patterns.map((q) => q.name + (q.description ? ' — ' + q.description : '')).join('\n'));
+  let panel = null;
+  const show = () => { panel?.update(); c.preview(() => (picks.length ? (S.separate ? picks.map((p) => make(p.loops)) : [make(picks.flatMap((p) => p.loops))]) : [])); };
+  if (c.host.hatchPanel && !String(E.invoked || '').startsWith('-')) panel = c.host.hatchPanel({ engine: E, refresh: () => show(), count: () => picks.length });
+  let kept = false;
+  try {
+    for (;;) {
+      show();
+      const p = await c.point(t('cmd.hatch.pick'), { none: true, options: [opt('S', t('opt.selectobjects')), opt('P', t('opt.pattern')), { key: 'F', label: t('opt.patfile'), en: 'patFile' }, opt('SC', t('opt.scale')), opt('A', t('opt.angle')), { key: 'AS', label: t('plan2d.opt.assoc'), en: 'ASsociative' }, { key: 'G', label: t('gradient.opt.gradient'), en: 'Gradient' } /* ORS.7 */, { key: 'RS', label: t('sfill.opt.real'), en: 'RealSize' } /* PLAN2D.6 */, ...(c.host.hatchLibrary ? [{ key: 'LB', label: t('hatchlib.opt'), en: 'LiBrary' }] : []) /* sg-2172 */,{ key: 'O', label: t('cmd.hatch.opt.origin'), en: 'Origin' }, ...(picks.length ? [opt('U', t('opt.undo'))] : [])] });
+      if (!p) break;
+      if (p.option === 'U') { picks.pop(); continue; }
+      if (p.option === 'O') { c.preview(null); const q = await c.point(t('cmd.hatch.origin'), { none: true }); if (q && Number.isFinite(q.x)) { S.ox = q.x; S.oy = q.y; } continue; }   // the pattern's origin (AutoCAD's Set Origin)
+      if (p.option === 'G') { c.preview(null); S.grad = await askGradient(c, S.grad); S.pattern = 'GRADIENT'; continue; }   // ORS.7
+      if (p.option === 'LB') { c.preview(null); if (c.host.hatchLibrary) { await c.host.hatchLibrary({ engine: c.engine }); c.print(t('cmd.hatch.current', { what: label() })); } else c.print(t('hatchlib.unavailable')); continue; }   // sg-2172: pick the pattern from pictures without leaving HATCH
+      if (p.option === 'RS') { c.preview(null); await askRealHatch(c, S); continue; }   // PLAN2D.6
+      if (p.option === 'AS') { S.assoc = S.assoc === false; c.print(t(S.assoc ? 'plan2d.hatch.assoc.on' : 'plan2d.hatch.assoc.off')); continue; }
+      if (p.option === 'F') {
+        if (!c.host.pickText) { c.print(t('cmd.hatch.pat.nofile')); continue; }
+        const file = await c.host.pickText({ accept: '.pat' });
+        if (!file) continue;
+        const r = parsePat(file.text);
+        if (!r.patterns.length) { c.print(t('cmd.hatch.pat.none', { name: file.name })); continue; }
+        for (const q of r.patterns) E.hatchLib.set(q.name, { description: q.description, lines: q.lines });
+        if (r.skipped) c.print(t('cmd.hatch.pat.skipped', { n: r.skipped }));
+        c.print(t('cmd.hatch.pat.loaded', { n: r.patterns.length, name: file.name }));
+        let pick = r.patterns[0].name;
+        if (r.patterns.length > 1) {
+          c.print(r.patterns.map((q) => q.name + (q.description ? ' — ' + q.description : '')).join('\n'));
+          for (;;) {
+            const v = (await c.string(t('cmd.hatch.pat.which'), { default: pick })).trim().toUpperCase();
+            if (!v || E.hatchLib.has(v)) { if (v) pick = v; break; }
+            c.print(t('cmd.hatch.unknown', { name: v }));
+          }
+        }
+        S.pattern = pick;
+        c.print(t('cmd.hatch.current', { what: label() }));
+        continue;
+      }
+      if (p.option === 'P') {
         for (;;) {
-          const v = (await c.string(t('cmd.hatch.pat.which'), { default: pick })).trim().toUpperCase();
-          if (!v || E.hatchLib.has(v)) { if (v) pick = v; break; }
+          const v = (await c.string(t('cmd.hatch.pattern'), { default: S.pattern })).trim().toUpperCase();
+          if (!v) break;
+          if (v === '?') { c.print(['SOLID', ...patternNames(), ...[...E.hatchLib.keys()].filter((n) => !PATTERNS[n])].map((n) => n + ' — ' + (E.hatchLib.has(n) ? (E.hatchLib.get(n).description || t('cmd.hatch.pat.fromfile')) : PATTERNS[n] ? t('hatch.pat.' + n.toLowerCase()) : t('cmd.hatch.solid'))).join('\n')); continue; }
+          if (v === 'SOLID' || v === 'S' || PATTERNS[v] || E.hatchLib.has(v)) { S.pattern = v === 'S' ? 'SOLID' : v; break; }
           c.print(t('cmd.hatch.unknown', { name: v }));
         }
+        continue;
       }
-      S.pattern = pick;
-      c.print(t('cmd.hatch.current', { what: label() }));
-      continue;
-    }
-    if (p.option === 'P') {
-      for (;;) {
-        const v = (await c.string(t('cmd.hatch.pattern'), { default: S.pattern })).trim().toUpperCase();
-        if (!v) break;
-        if (v === '?') { c.print(['SOLID', ...patternNames(), ...[...E.hatchLib.keys()].filter((n) => !PATTERNS[n])].map((n) => n + ' — ' + (E.hatchLib.has(n) ? (E.hatchLib.get(n).description || t('cmd.hatch.pat.fromfile')) : PATTERNS[n] ? t('hatch.pat.' + n.toLowerCase()) : t('cmd.hatch.solid'))).join('\n')); continue; }
-        if (v === 'SOLID' || v === 'S' || PATTERNS[v] || E.hatchLib.has(v)) { S.pattern = v === 'S' ? 'SOLID' : v; break; }
-        c.print(t('cmd.hatch.unknown', { name: v }));
+      if (p.option === 'SC') { const v = await c.number(t('cmd.hatch.scale'), { default: S.scale }); if (v > 0) S.scale = v; continue; }
+      if (p.option === 'A') { const v = await c.angle(t('cmd.hatch.angle'), { default: S.angle, ucs: true }); S.angle = normAngle(v || 0); continue; }
+      if (p.option === 'S') {
+        c.preview(null);
+        panel?.mode('select');
+        let ids;
+        try { ids = await c.select(t('cmd.hatch.select'), { fresh: true }); } finally { panel?.mode('pick'); }
+        const loops = [];
+        let skipped = 0;
+        for (const id of ids) { const l = loopsOf(c.doc.get(id)); if (l) loops.push(...l); else skipped++; }
+        if (skipped) c.print(t('cmd.hatch.notclosed', { n: skipped }));
+        if (loops.length) { for (const id of ids) { const l = loopsOf(c.doc.get(id)); if (l) picks.push({ loops: l, ids: [id] }); } }   // one area per object: "One hatch per area" and Undo take them one by one
+        continue;
       }
-      continue;
+      const within = c.host.viewExtents?.() || null;
+      const r = boundaryAt(c.doc.all().filter((e) => c.doc.visible(e)), p, c.doc.blocks, { within });
+      if (r.error) { c.print(t('cmd.hatch.err.' + r.error)); continue; }
+      picks.push({ ...r, seed: { x: p.x, y: p.y }, ids: sourcesOf(c.doc.all().filter((e) => c.doc.visible(e)), r.loops, c.doc.blocks) });   // 0.9 PLAN2D.1: what bounds it
     }
-    if (p.option === 'SC') { const v = await c.number(t('cmd.hatch.scale'), { default: S.scale }); if (v > 0) S.scale = v; continue; }
-    if (p.option === 'A') { const v = await c.angle(t('cmd.hatch.angle'), { default: S.angle, ucs: true }); S.angle = normAngle(v || 0); continue; }
-    if (p.option === 'S') {
-      c.preview(null);
-      const ids = await c.select(t('cmd.hatch.select'), { fresh: true });
-      const loops = [];
-      let skipped = 0;
-      for (const id of ids) { const l = loopsOf(c.doc.get(id)); if (l) loops.push(...l); else skipped++; }
-      if (skipped) c.print(t('cmd.hatch.notclosed', { n: skipped }));
-      if (loops.length) picks.push({ loops, ids: [...ids].filter((id) => loopsOf(c.doc.get(id))) });
-      continue;
-    }
-    const within = c.host.viewExtents?.() || null;
-    const r = boundaryAt(c.doc.all().filter((e) => c.doc.visible(e)), p, c.doc.blocks, { within });
-    if (r.error) { c.print(t('cmd.hatch.err.' + r.error)); continue; }
-    picks.push({ ...r, seed: { x: p.x, y: p.y }, ids: sourcesOf(c.doc.all().filter((e) => c.doc.visible(e)), r.loops, c.doc.blocks) });   // 0.9 PLAN2D.1: what bounds it
-  }
-  c.preview(null);
-  if (!picks.length) return;
-  const h = make(picks.flatMap((p) => p.loops));
-  if (!h.solid && !hatchLines(h, c.doc)) c.print(t('cmd.hatch.dense'));
-  c.doc.change('HATCH', () => { const a = c.doc.add(h); if (S.assoc !== false) linkHatch(c.doc, a, picks); });
+    c.preview(null);
+    if (!picks.length) return;
+    const groups = S.separate ? picks.map((p) => [p]) : [picks];   // the panel's "One hatch per area"
+    const hs = groups.map((g) => make(g.flatMap((p) => p.loops)));
+    if (!hs[0].solid && !hatchLines(hs[0], c.doc)) c.print(t('cmd.hatch.dense'));
+    c.doc.change('HATCH', () => { hs.forEach((h, i) => { const a = c.doc.add(h); if (S.assoc !== false) linkHatch(c.doc, a, groups[i]); }); });
+    kept = true;
+  } finally { panel?.close(kept); }
 }, { helpKey: 'cmd.hatch.help' });
 
 // ---- STYLE: text styles (0.9 FX.92; textstyles.js) — the dialog, or -STYLE on the command line ----
