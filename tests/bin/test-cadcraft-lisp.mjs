@@ -308,6 +308,17 @@ section('Objects as DXF lists');
   ok(r.text === '"NEW"' && doc.layers.has('NEW'), 'entmake a line on a new layer', r.text);
   r = await lisp(h, '(entmake \'((0 . "TEXT") (10 0.0 0.0 0.0) (40 . 3.0) (1 . "made"))) (cdr (assoc 1 (entget (entlast))))');
   ok(r.text === '"made"', 'entmake text');
+  doc.change('style', () => doc.setStyle('textStyles', 'Tab_Arial_B', { font: 'arialbd.ttf', h: 0, wf: 1, obl: 0 }));
+  r = await lisp(h, '(entmake \'((0 . "TEXT") (10 0.0 0.0 0.0) (40 . 3.0) (1 . "styled") (7 . "TAB_ARIAL_B"))) (list (cdr (assoc 7 (entget (entlast)))) (cdr (assoc 1 (entget (entlast)))))');
+  ok(r.text === '("Tab_Arial_B" "styled")' && doc.all().some((e) => e.s === 'styled' && e.style === 'Tab_Arial_B'), 'entmake text takes its style from group 7 (the table\'s spelling)', r.text);
+  r = await lisp(h, '(entmake \'((0 . "TEXT") (10 0.0 0.0 0.0) (40 . 3.0) (1 . "nostyle") (7 . "NOSUCH")))');
+  ok(r.text === 'nil' && !doc.all().some((e) => e.s === 'nostyle'), 'entmake text with a style the drawing does not have makes nothing', r.text);
+  r = await lisp(h, '(entmake \'((0 . "MTEXT") (100 . "AcDbEntity") (100 . "AcDbMText") (10 0.0 0.0 0.0) (40 . 2.5) (41 . 50.0) (7 . "Tab_Arial_B") (1 . "{\\\\fArial|b1;\\\\C1;RED}\\\\Pnext")))'
+    + ' (list (cdr (assoc 0 (entget (entlast)))) (cdr (assoc 1 (entget (entlast)))) (cdr (assoc 7 (entget (entlast)))))');
+  const mt = doc.all().find((e) => e.s === 'RED\nnext');
+  ok(mt && mt.mt === '{\\fArial|b1;\\C1;RED}\\Pnext' && r.text === '("MTEXT" "{\\\\fArial|b1;\\\\C1;RED}\\\\Pnext" "Tab_Arial_B")', 'entmake MTEXT keeps its formatting codes (mt) and its style; the plain text is the text', r.text);
+  r = await lisp(h, '(entmod (subst (cons 1 "{\\\\C3;GREEN}") (assoc 1 (entget (entlast))) (entget (entlast)))) (cdr (assoc 1 (entget (entlast))))');
+  ok(r.text === '"{\\\\C3;GREEN}"' && mt && doc.get(mt.id)?.s === 'GREEN', 'entmod MTEXT: new codes, new plain text', r.text);
   r = await lisp(h, '(entmake \'((0 . "LWPOLYLINE") (90 . 2) (70 . 0) (10 0.0 0.0) (10 5.0 5.0))) (cdr (assoc 0 (entget (entlast))))');
   ok(r.text === '"LWPOLYLINE"', 'entmake a polyline');
   r = await lisp(h, '(entmake \'((0 . "BLOCK") (2 . "MB") (10 0.0 0.0 0.0) (70 . 0))) (entmake \'((0 . "CIRCLE") (10 0.0 0.0 0.0) (40 . 1.0))) (entmake \'((0 . "ENDBLK")))');
