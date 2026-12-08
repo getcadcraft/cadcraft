@@ -155,6 +155,23 @@ section('Geometry');
   const snaps = G.snapPoints(L(0, 0, 10, 0), { x: 4.9, y: 0.1 }, 0.5, new Set(['end', 'mid']));
   ok(snaps.length === 1 && snaps[0].kind === 'mid', 'midpoint snap');
   ok(G.inWindow(L(1, 1, 2, 2), { minX: 0, minY: 0, maxX: 3, maxY: 3 }, false) && !G.inWindow(L(1, 1, 5, 2), { minX: 0, minY: 0, maxX: 3, maxY: 3 }, false) && G.inWindow(L(1, 1, 5, 2), { minX: 0, minY: 0, maxX: 3, maxY: 3 }, true), 'window vs crossing');
+
+  // a block with a polyline whose arc is nearly straight: the arc's centre is kilometres away. A reference's extents (the view's
+  // ZOOM Extents, which takes them from entityBoundsSteps and the block's kept box) are the polyline's, not out to that centre.
+  {
+    const flat = { type: 'poly', layer: '0', closed: false, pts: [{ x: 0, y: 0, b: 1e-6 }, { x: 10, y: 0 }] };
+    const inner = { name: 'IN', entities: [flat] }, outer = { name: 'OUT', entities: [{ type: 'insert', layer: '0', block: 'IN', x: 0, y: 0 }] };
+    const blocks = new Map([['IN', inner], ['OUT', outer]]);
+    const drain = (it) => { let r = it.next(); while (!r.done) r = it.next(); return r.value; };
+    for (const [ins, what] of [[{ type: 'insert', layer: '0', block: 'IN', x: 100, y: 50 }, 'a reference'],
+      [{ type: 'insert', layer: '0', block: 'IN', x: 100, y: 50, rot: 0.3 }, 'a turned reference'],
+      [{ type: 'insert', layer: '0', block: 'OUT', x: 100, y: 50 }, 'a nested reference']]) {
+      const plain = G.entityBounds(ins, blocks), steps = drain(G.entityBoundsSteps(ins, blocks));
+      ok(Math.abs(steps.minY - plain.minY) < 1 && Math.abs(steps.maxY - plain.maxY) < 1 && steps.maxX - steps.minX < 20,
+        `extents of ${what}: a nearly straight arc's far centre stays out`, JSON.stringify(steps));
+    }
+    ok(G.blockExtents(inner, blocks).maxY - G.blockExtents(inner, blocks).minY < 1, 'blockExtents: the same, the centre stays out');
+  }
 }
 
 // ---------------------------------------------------------------------------

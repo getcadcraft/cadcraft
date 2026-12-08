@@ -744,9 +744,9 @@ export function* entityBoundsSteps(e, blocks) {
     if (bb) {
       const square = Math.abs(m[1]) < 1e-12 * Math.abs(m[0]) || Math.abs(m[0]) < 1e-12 * Math.abs(m[1]);
       const corners = (x) => { if (validBounds(x)) for (const [px, py] of [[x.minX, x.minY], [x.maxX, x.minY], [x.maxX, x.maxY], [x.minX, x.maxY]]) { const q = mApply(m, { x: px, y: py }); growPt(b, q.x, q.y); } };
-      if (square) corners(bb.all);
+      if (square) corners(bb.ext);
       else {
-        for (const x of bb.boxes) corners(x);
+        for (const x of bb.extBoxes) corners(x);
         if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) for (const q of txPrim(p, m)) primBounds(q, b);
       }
       for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const q of txPrim(p, m)) primBounds(q, b);
@@ -921,9 +921,13 @@ function similarityScale(m) {
 /** The box of each of a block's objects in its own coordinates (blockBox, kept per block), or null (parametric parts, nested too deep). */
 export function blockChildBoxes(blk, blocks) { const b = blk && !blk.bp ? blockBox(blk, blocks, 0) : null; return b ? b.boxes : null; }
 /** The box of all a block's objects in its own coordinates (blockBox, kept per block), or null (parametric parts, nested too deep). */
-export function blockExtents(blk, blocks) { const b = blk ? blockBox(blk, blocks, 0) : null; return b ? b.all : null; }
+export function blockExtents(blk, blocks) { const b = blk ? blockBox(blk, blocks, 0) : null; return b ? b.ext : null; }
 const boxDist = (b, p) => (b && validBounds(b) ? Math.hypot(Math.max(b.minX - p.x, 0, p.x - b.maxX), Math.max(b.minY - p.y, 0, p.y - b.maxY)) : Infinity);
-/** Per block object: the box of each of its objects (in the block's coordinates) and of all of them, kept while the block and the blocks it uses are the same objects. */
+/**
+ * Per block object: the box of each of its objects (in the block's coordinates) and of all of them, kept while the block and the blocks it
+ * uses are the same objects. `boxes` / `all` reach the centres of arcs and circles too (a centre snap is there, off the curve); `extBoxes` /
+ * `ext` are the objects' own extents. A polyline's nearly straight arc has its centre kilometres away, so extents never use `all`.
+ */
 const blockBoxes = new WeakMap();
 function blockBox(blk, blocks, depth) {
   if (depth > 16 || blk.bp) return null;
@@ -932,28 +936,34 @@ function blockBox(blk, blocks, depth) {
     if (gen !== undefined && hit.gen === gen) return hit;   // checked since the drawing last changed (doc.js blocks.gen): not again on every pointer move
     if (hit.deps.every(([n, o]) => blocks.get(n) === o && blockBox(o, blocks, depth + 1))) { hit.gen = gen; return hit; }
   }
-  const deps = [], boxes = [], all = emptyBounds();
+  const deps = [], boxes = [], all = emptyBounds(), extBoxes = [], ext = emptyBounds();
   for (const c of blk.entities) {
-    let b;
+    let b, eb;
     if (c.type === 'insert') {
       const nb = blocks.get(c.block);
       if (nb) deps.push([c.block, nb]);
       const inner = nb && !nb.bp ? blockBox(nb, blocks, depth + 1) : null;
       if (inner) {
-        const mm = insertMatrix(c, nb), ib = inner.all;
-        b = emptyBounds();
-        if (validBounds(ib)) for (const [x, y] of [[ib.minX, ib.minY], [ib.maxX, ib.minY], [ib.maxX, ib.maxY], [ib.minX, ib.maxY]]) { const p = mApply(mm, { x, y }); growPt(b, p.x, p.y); }
-        for (const t of attrTexts(c, nb)) for (const p of prims(t)) for (const r of txPrim(p, mm)) primBounds(r, b);
-      } else b = entityBounds(c, blocks);
+        const mm = insertMatrix(c, nb);
+        const moved = (ib) => {
+          const r = emptyBounds();
+          if (validBounds(ib)) for (const [x, y] of [[ib.minX, ib.minY], [ib.maxX, ib.minY], [ib.maxX, ib.maxY], [ib.minX, ib.maxY]]) { const p = mApply(mm, { x, y }); growPt(r, p.x, p.y); }
+          for (const t of attrTexts(c, nb)) for (const p of prims(t)) for (const q of txPrim(p, mm)) primBounds(q, r);
+          return r;
+        };
+        b = moved(inner.all);
+        eb = moved(inner.ext);
+      } else b = eb = entityBounds(c, blocks);
     } else {   // its box, grown to the centres of its arcs and circles (a centre snap is there, off the curve)
-      b = entityBounds(c, blocks);
-      for (const p of prims(c, blocks, depth + 1)) if (p.k === 'A') growPt(b, p.cx, p.cy);
+      b = eb = entityBounds(c, blocks);
+      for (const p of prims(c, blocks, depth + 1)) if (p.k === 'A') { if (b === eb) b = { ...eb }; growPt(b, p.cx, p.cy); }
     }
-    boxes.push(b);
+    boxes.push(b); extBoxes.push(eb);
     if (validBounds(b)) { growPt(all, b.minX, b.minY); growPt(all, b.maxX, b.maxY); }
+    if (validBounds(eb)) { growPt(ext, eb.minX, eb.minY); growPt(ext, eb.maxX, eb.maxY); }
   }
-  if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) primBounds(p, all);
-  const out = { ents: blk.entities, n: blk.entities.length, blocks, deps, boxes, all, gen: blocks?.gen };
+  if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) { primBounds(p, all); primBounds(p, ext); }
+  const out = { ents: blk.entities, n: blk.entities.length, blocks, deps, boxes, all, extBoxes, ext, gen: blocks?.gen };
   blockBoxes.set(blk, out);
   return out;
 }
