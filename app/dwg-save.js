@@ -370,7 +370,12 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
       const [a, b, c, d = c] = rings[0];
       return [{ ...base, type: 'SOLID', points: [P(a.x, a.y, z), P(b.x, b.y, z), P(d.x, d.y, z), P(c.x, c.y, z)], ...(z ? { elevation: z } : {}) }];   // SOLID corners run 1, 2, 4, 3
     }
-    const loops = rings.map((r, i) => ({ flags: i ? 0 : 1, polyline: { closed: true, vertices: r.map((p) => ({ x: p.x, y: p.y, bulge: 0 })) } }));
+    // every loop inside no other loop is external (flag 1); one inside another is an island (0). Only the first was external, so a hatch
+    // of several apart areas (a street's crossings, one object) showed one area in AutoCAD and the rest not at all (its Outer style
+    // fills from external loops only); CadCraft, which fills even-odd, showed them all.
+    const inRing = (q, r) => { let c = false; for (let a = 0, b = r.length - 1; a < r.length; b = a++) { const p1 = r[a], p2 = r[b]; if ((p1.y > q.y) !== (p2.y > q.y) && q.x < ((p2.x - p1.x) * (q.y - p1.y)) / (p2.y - p1.y) + p1.x) c = !c; } return c; };
+    const inner = (i) => { const r = rings[i], b = r.find((p) => p.x !== r[0].x || p.y !== r[0].y) || r[0], q = { x: (r[0].x + b.x) / 2, y: (r[0].y + b.y) / 2 }; return rings.some((o, j) => j !== i && inRing(q, o)); };   // a point on its first edge of some length
+    const loops = rings.map((r, i) => ({ flags: i === 0 || !inner(i) ? 1 : 0, polyline: { closed: true, vertices: r.map((p) => ({ x: p.x, y: p.y, bulge: 0 })) } }));
     const more = { ...(z ? { elevation: z } : {}), style: ISLAND[e.island] ?? 0 };   // island detection (P.7): normal 0, outer 1, ignore 2
     if (e.solid) return [{ ...base, type: 'HATCH', pattern: 'SOLID', solid: true, loops, ...more, ...(grad ? { gradient: toRecord(grad) } : {}) }];
     const lines = patternLines(e);
