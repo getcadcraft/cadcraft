@@ -297,6 +297,8 @@ function* importSteps(db, { versionTag = '' } = {}) {
     const pu = l.paper?.units, inch = pu === 0 ? true : pu === 1 ? false : inches;
     let paper = { unit: inch ? 'in' : 'mm', x0: mn.x, y0: mn.y, w: mx.x - mn.x, h: mx.y - mn.y };
     const own = firstVp?.cc;
+    const pp = own ? null : plotPaper(l.paper, inch);
+    if (pp && !limitsHold(paper, l.extents)) paper = { ...paper, ...pp };   // limits AutoCAD never set (12 × 9) that miss the sheet: the paper its plot settings name
     if (own && own.w > 0 && own.h > 0) paper = { unit: own.unit, x0: own.x0, y0: own.y0, w: own.w, h: own.h };
     else if (!(paper.w > 0 && paper.h > 0)) paper = firstVp ? { ...paper, x0: firstVp.x - firstVp.w / 2, y0: firstVp.y - firstVp.h / 2, w: firstVp.w, h: firstVp.h } : { ...paper, x0: 0, y0: 0, w: inch ? 11 : 297, h: inch ? 8.5 : 210 };
     const std = matchPaper(paper.w, paper.h, paper.unit);
@@ -1040,6 +1042,35 @@ export function sheetViewport(list) {
   const v0 = vps[0], self = v0 && Math.abs(v0.s - 1) <= 1e-6 && !v0.tw && Math.hypot(v0.cx - v0.x, v0.cy - v0.y) <= 1e-6 * Math.max(1, v0.w, v0.h, Math.abs(v0.x), Math.abs(v0.y));
   if (vps.length > 1 && self) return v0;
   return vps.length > 1 && all(v0) ? v0 : undefined;
+}
+
+/**
+ * A layout's paper from its plot settings (DWG LAYOUT): the size (stored in mm, turned by its rotation, in the sheet's unit and
+ * at its plot scale) and where it lies: a window plot (type 4) lays it on the window (centred on it when the settings say so),
+ * a layout plot (type 5) has it start its margins and plot origin before 0,0; other types centre it on the window. → { w, h, x0, y0 } | null
+ */
+export function plotPaper(p, inch) {
+  if (!p || !(p.w > 0) || !(p.h > 0)) return null;
+  const turn = p.rotation === 1 || p.rotation === 3, k = (inch ? 1 / 25.4 : 1) / (p.plotScale > 0 ? p.plotScale : 1);
+  const w = (turn ? p.h : p.w) * k, h = (turn ? p.w : p.h) * k;
+  const wn = p.windowMin, wx = p.windowMax, win = wn && wx && wx.x > wn.x && wx.y > wn.y;
+  if (p.plotType === 4 && win) {
+    if (p.flags & 4) return { w, h, x0: (wn.x + wx.x) / 2 - w / 2, y0: (wn.y + wx.y) / 2 - h / 2 };   // centred
+    return { w, h, x0: wn.x, y0: wn.y };
+  }
+  if (p.plotType === 5 || !win) {
+    const m = p.margins || {}, o = p.origin || { x: 0, y: 0 };
+    return { w, h, x0: -((turn ? m.bottom : m.left) || 0) * k - (o.x || 0) * k, y0: -((turn ? m.left : m.bottom) || 0) * k - (o.y || 0) * k };
+  }
+  return { w, h, x0: (wn.x + wx.x) / 2 - w / 2, y0: (wn.y + wx.y) / 2 - h / 2 };
+}
+/** Do the layout's limits hold what is drawn on it (its extents)? No extents: they stand. */
+function limitsHold(paper, ext) {
+  if (!(paper.w > 0 && paper.h > 0)) return false;
+  const a = ext?.min, b = ext?.max;
+  if (!a || !b || !(b.x > a.x) || !(b.y > a.y)) return true;
+  const tol = 0.02 * Math.max(paper.w, paper.h, b.x - a.x, b.y - a.y);
+  return a.x >= paper.x0 - tol && a.y >= paper.y0 - tol && b.x <= paper.x0 + paper.w + tol && b.y <= paper.y0 + paper.h + tol;
 }
 
 /** The plot style table a drawing's Model layout names in its page setup (0.6 DC.14), or ''. */

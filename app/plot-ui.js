@@ -6,7 +6,8 @@
  */
 import { PAPERS, paperByKey, scaleList } from './sheets.js';
 import { el, fmt } from './ui-util.js';
-import { PEN_WIDTHS, layoutSheet, extentsOf, modelSheet, pdfPending, readPdfUnderlays, displayList, drawPreview, toPdf, toPdfPages, toPngBlob, toSvg, matchPaper } from './plot.js';
+import { PEN_WIDTHS, layoutSheet, extentsOf, modelSheet, pdfPending, readPdfUnderlays, displayList, displayListSteps, drawPreview, drawPreviewSteps, toPdf, toPdfPages, toPngBlob, toSvg, matchPaper } from './plot.js';
+import { runSliced } from './slices.js';   // the preview in slices
 import { tilePlan, tileSheets, tileMarks, MAX_PAGES, TILE_MARGIN } from './plot-tiles.js';   // MW.61: full size over several pages
 import { toHtmlPage, drawingScale } from './htmlpage.js';   // MW.49: the drawing as one web page
 import { fieldsAuto } from './fields-ui.js';
@@ -200,6 +201,7 @@ export function mountPlot(ctx) {
   }
 
   function updatePlot() {
+    previewJob?.abort();   // a preview still being made for the old settings
     plotUi.pick.hidden = plotUi.area.value !== 'window';
     plotUi.tileBox.hidden = !tileAllowed();   // MW.61: Fit to paper or a layout: no tick
     const tiling = tileOn();
@@ -217,14 +219,24 @@ export function mountPlot(ctx) {
     ctx.clearRect(0, 0, cv.width, cv.height);
     if (!sheet) { plotState.list = null; return; }
     if (pdfPending(doc)) { plotUi.save.disabled = plotUi.open.disabled = plotUi.png.disabled = plotUi.svg.disabled = plotUi.dwf.disabled = plotUi.html.disabled = plotUi.print.disabled = true; readPdfUnderlays(doc).then(() => updatePlot()); return; }   // 0.7 D7.24: the underlays' pages first
-    const list = displayList(doc, sheet, { style: style || builtinTable('colour'), shareBlocks: true });   // ORS2.12: repeated blocks written once in the PDF
-    plotState.list = list; plotState.sheet = sheet;
-    const pad = 12 * dpr, k = Math.min((cv.width - 2 * pad) / list.w, (cv.height - 2 * pad) / list.h);
-    const ox = (cv.width - list.w * k) / 2, oy = (cv.height - list.h * k) / 2;
-    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(ox + 3 * dpr, oy + 3 * dpr, list.w * k, list.h * k);
-    drawPreview(ctx, list, { pxPerMm: k, pen: +plotUi.pen.value, font: DRAWING_FONT, ox, oy, onReady: () => { if (plotState?.list === list) updatePlot(); } });   // a picture has decoded: draw it
-    ctx.strokeStyle = '#555'; ctx.lineWidth = 1; ctx.strokeRect(ox + 0.5, oy + 0.5, list.w * k - 1, list.h * k - 1);
+    // the list and its preview in slices (a full sheet: 1.5 s that held the page as the dialog opened); a newer update stops this one.
+    // The plot buttons wait for the list (they plot what the preview made).
+    const job = previewJob = new AbortController(), st = plotState;
+    const btns = [plotUi.save, plotUi.open, plotUi.png, plotUi.svg, plotUi.dwf, plotUi.html, plotUi.print];
+    for (const b of btns) b.disabled = true;
+    plotState.list = null;
+    runSliced(displayListSteps(doc, sheet, { style: style || builtinTable('colour'), shareBlocks: true }), { budget: 30, signal: job.signal }).then((list) => {   // ORS2.12: repeated blocks written once in the PDF
+      if (job.signal.aborted || plotState !== st) return null;
+      plotState.list = list; plotState.sheet = sheet;
+      for (const b of btns) b.disabled = false;
+      const pad = 12 * dpr, k = Math.min((cv.width - 2 * pad) / list.w, (cv.height - 2 * pad) / list.h);
+      const ox = (cv.width - list.w * k) / 2, oy = (cv.height - list.h * k) / 2;
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(ox + 3 * dpr, oy + 3 * dpr, list.w * k, list.h * k);
+      return runSliced(drawPreviewSteps(ctx, list, { pxPerMm: k, pen: +plotUi.pen.value, font: DRAWING_FONT, ox, oy, onReady: () => { if (plotState?.list === list) updatePlot(); } }), { budget: 30, signal: job.signal })   // a picture has decoded: draw it
+        .then(() => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.strokeStyle = '#555'; ctx.lineWidth = 1; ctx.strokeRect(ox + 0.5, oy + 0.5, list.w * k - 1, list.h * k - 1); });
+    }).catch((err) => { if (err?.name !== 'AbortError') throw err; });
   }
+  let previewJob = null;
 
   /** Tile over pages: the plan from the area, the grid in the info line and the preview. */
   function updateTiled() {

@@ -695,16 +695,23 @@ function shadeHex(h, s, shade) {
 
 /** Nearest ACI (1–255) for a '#rrggbb' — used when writing R12 DXF, which has no true colour. */
 export function nearestAci(hex) {
+  const key = String(hex).toLowerCase(), hit = nearestMemo.get(key);
+  if (hit !== undefined) return hit;
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const [r, g, b] = rgb(hex);
+  ACI_RGB ||= Array.from({ length: 256 }, (_, i) => (i ? rgb(aciHex(i) === 'ink' ? '#ffffff' : aciHex(i)) : null));
   let best = 7, bd = Infinity;
   for (let i = 1; i <= 255; i++) {
-    const c = aciHex(i) === 'ink' ? '#ffffff' : aciHex(i);
-    const [r2, g2, b2] = rgb(c), d = (r - r2) ** 2 + (g - g2) ** 2 + (b - b2) ** 2;
+    const [r2, g2, b2] = ACI_RGB[i], d = (r - r2) ** 2 + (g - g2) ** 2 + (b - b2) ** 2;
     if (d < bd) { bd = d; best = i; }
   }
+  if (nearestMemo.size > 4096) nearestMemo.clear();
+  nearestMemo.set(key, best);
   return best;
 }
+/** nearestAci's answers by colour, and the 255 colours as numbers: a plot asks for every object's colour (pen tables), 300 ms on a sheet of 1,000 objects. */
+const nearestMemo = new Map();
+let ACI_RGB = null;
 
 /** The colour an entity draws in: 'ink' or '#rrggbb'. `byBlock` is the parent insert's colour. */
 export function resolveColor(doc, e, byBlock = null, parentLayer = null) {

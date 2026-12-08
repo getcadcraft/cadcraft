@@ -6720,6 +6720,15 @@ section('Layouts that open empty or lose a viewport (0.7 D7.18; dwg-import.js sh
   const r6 = importDwg(mk([{ name: '*Paper_Space', record: 'B1', entities: [vps('V1', 1474.4, 357.8, 620.7, 272.8, 272.8, 1474.4, 357.8), vps('V2', 944, 325, 1449, 441, 286.5, 564.8, -170.3), vps('V3', 337, 54, 219, 87, 201, 1682.6, 387.7)] }],
     [{ name: 'L1', block: 'B1', tabOrder: 1, limits: { min: { x: 0, y: 0 }, max: { x: 2000, y: 700 } }, paper: {} }]), { versionTag: 'x' });
   ok(r6.layouts[0].entities.length === 2 && r6.layouts[0].entities.every((e) => !near(e.s, 1)), "AutoCAD's own viewport, 1:1 on itself but covering nothing, is the sheet's: the two real ones stay, no 1:1 window on model space");
+  // limits AutoCAD left at 12 × 9 that miss the sheet: the paper its plot settings name (a window plot, centred on the window)
+  const pw = { name: 'UserDefinedMetric (1800.00 x 594.00MM)', w: 1800, h: 594, units: 1, rotation: 0, plotType: 4, plotScale: 1, flags: 692, windowMin: { x: 191.13, y: -7.26 }, windowMax: { x: 1990.63, y: 586.74 } };
+  const r7 = importDwg(mk([{ name: '*Paper_Space', record: 'B1', entities: [] }],
+    [{ name: 'F1', block: 'B1', tabOrder: 1, limits: { min: { x: 0, y: 0 }, max: { x: 12, y: 9 } }, extents: { min: { x: 190.5, y: -7.3 }, max: { x: 1990.7, y: 586.8 } }, paper: pw }]), { versionTag: 'x' });
+  const p7 = r7.layouts[0].paper;
+  ok(p7.unit === 'mm' && near(p7.w, 1800) && near(p7.h, 594) && near(p7.x0, 190.88, 0.01) && near(p7.y0, -7.26, 0.01), 'limits left at 12 × 9 that miss the drawing: the sheet is the 1800 × 594 mm paper its plot settings name, laid on the plot window');
+  const r8 = importDwg(mk([{ name: '*Paper_Space', record: 'B1', entities: [] }],
+    [{ name: 'L1', block: 'B1', tabOrder: 1, limits: { min: { x: 0, y: 0 }, max: { x: 420, y: 297 } }, extents: { min: { x: 10, y: 10 }, max: { x: 400, y: 280 } }, paper: { ...pw, w: 297, h: 210 } }]), { versionTag: 'x' });
+  ok(near(r8.layouts[0].paper.w, 420) && near(r8.layouts[0].paper.h, 297), 'limits that hold the drawing still give the sheet');
   // a lone viewport at another scale is a real one
   const r3 = importDwg(mk([{ name: '*Paper_Space', record: 'B1', entities: [vp('V1', 100, 75, 100, 80, 800)] }],
     [{ name: 'L1', block: 'B1', tabOrder: 1, paper: {} }]), { versionTag: 'x' });
