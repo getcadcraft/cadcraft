@@ -359,6 +359,11 @@ body:not([data-shell-tb="labels"]) .cc.cc-top-compact .cc-in-tool > span {
   color: var(--ink); background: var(--sheet); border: 0; outline: var(--pen-1) dashed var(--ink-2); white-space: pre-wrap; overflow-wrap: break-word;
 }
 .cc-te-ta:focus-visible { outline: var(--pen-2) solid var(--ink); }
+.cc-te-area { position: relative; align-self: flex-start; }
+.cc-te-grip { position: absolute; top: 0; bottom: 0; right: -.6rem; width: .6rem; cursor: ew-resize; touch-action: none; }
+.cc-te-grip.is-left { right: auto; left: -.6rem; }
+.cc-te-grip::after { content: ''; position: absolute; top: 50%; left: .15rem; width: .3rem; height: min(2rem, 80%); transform: translateY(-50%); background: var(--ink-2); border-radius: 2px; }
+.cc-te-grip:hover::after { background: var(--ink); }
 .cc-hint ul { margin: 0; padding-left: 1.1rem; }
 .cc-hint li + li { margin-top: .2rem; }
 .cc kbd { font-family: inherit; font-size: .8125rem; font-weight: 700; padding: 0 .3rem; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); }

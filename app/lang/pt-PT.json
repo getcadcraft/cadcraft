@@ -248,6 +248,7 @@
   "tedit.spacing": "Espaçamento entre linhas",
   "tedit.width": "Largura",
   "tedit.width.title": "Dividir o texto em linhas nesta largura; 0 = sem divisão",
+  "tedit.grip.title": "Arraste para definir a largura em que o texto quebra; duplo clique: sem quebra",
   "tedit.just": "Justificar",
   "tedit.ok": "OK",
   "tedit.ok.title": "Guardar o texto (Ctrl+Enter, ou clique fora)",
