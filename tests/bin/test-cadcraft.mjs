@@ -236,6 +236,13 @@ function harness() {
   const tx = doc.all().slice(-2);
   ok(tx.length === 2 && tx[0].s === 'Hello, world' && tx[1].s === 'Second line' && tx[1].y < 0, 'TEXT keeps spaces and commas; Enter starts the next line');
   ok(!eng.running, 'empty line ends TEXT');
+  const just = [];
+  for (const k of ['ML', 'MR', 'BC', 'TR', 'C', 'M']) {
+    await type('DT', 'J', k, '5,5', '2.5', '0', k, '');
+    const e = doc.all().pop();
+    just.push(e.s === k ? e.ha + '/' + e.va : 'none');
+  }
+  ok(just.join(' ') === 'left/middle right/middle center/bottom right/top center/baseline center/middle', 'TEXT Justify takes the nine corners and middles (ML, MR, BC, TR …) besides L, C, R and M', just.join(' '));
 }
 {
   const { doc, type, click, host, eng } = harness();

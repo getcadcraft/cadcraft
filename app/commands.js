@@ -1074,10 +1074,10 @@ def('TEXT', ['DT', 'DTEXT'], async (c) => {
   const p = await c.point(t('cmd.attdef.at'), { options: [opt('J', 'Justify')] });
   let ha = 'left', va = 'baseline', at = p;
   if (p.option === 'J') {
-    const j = await c.keyword(t('cmd.mea.option'), { options: [opt('L', 'Left'), opt('C', 'Center'), opt('R', 'Right'), opt('M', 'Middle'), opt('TL', 'TL'), opt('MC', 'MC')], default: 'L' });
-    const k = j?.option || 'L';
-    ha = { L: 'left', C: 'center', R: 'right', M: 'center', TL: 'left', MC: 'center' }[k];
-    va = { M: 'middle', MC: 'middle', TL: 'top' }[k] || 'baseline';
+    // the nine corners and middles (TL … BR, as MTEXT's) besides Left, Center, Right and Middle on the baseline line
+    const j = await c.keyword(t('cmd.mea.option'), { options: [opt('L', 'Left'), opt('C', 'Center'), opt('R', 'Right'), opt('M', 'Middle'), ...Object.keys(MTEXT_JUST).map((key) => opt(key, key))], default: 'L' });
+    const k = String(j?.option || 'L').toUpperCase();
+    [ha, va] = MTEXT_JUST[k] || [{ C: 'center', R: 'right', M: 'center' }[k] || 'left', k === 'M' ? 'middle' : 'baseline'];
     at = await c.point(t('cmd.text.specify_insertion_point_text'));
   }
   const sty = TS.newTextProps(c.doc), fixed = TS.styleOf(c.doc, TS.currentName(c.doc))?.h || 0;   // 0.9 FX.92: the current text style
