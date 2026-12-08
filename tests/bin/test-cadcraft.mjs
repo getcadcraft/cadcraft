@@ -172,6 +172,11 @@ section('Geometry');
     }
     ok(G.blockExtents(inner, blocks).maxY - G.blockExtents(inner, blocks).minY < 1, 'blockExtents: the same, the centre stays out');
   }
+  {   // a hatch of two loops far apart: a crossing window in the empty space between them does not take it; inside a loop it does
+    const H = { type: 'hatch', layer: '0', pattern: 'ANSI31', loops: [[0, 0, 10, 0, 10, 10, 0, 10], [100, 0, 110, 0, 110, 10, 100, 10]] };
+    ok(!G.inWindow(H, { minX: 40, minY: 2, maxX: 60, maxY: 8 }, true) && G.inWindow(H, { minX: 2, minY: 2, maxX: 8, maxY: 8 }, true) && G.inWindow(H, { minX: 5, minY: 2, maxX: 15, maxY: 8 }, true) && G.inWindow(H, { minX: -5, minY: -5, maxX: 115, maxY: 15 }, false),
+      'crossing a hatch of apart loops: not between them, yes inside a loop or across its edge; a window round it all takes it');
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -999,7 +999,10 @@ export function inWindow(e, w, crossing, blocks) {
     if (s.x >= w.minX && s.x <= w.maxX && s.y >= w.minY && s.y <= w.maxY) return true;
     for (const ed of edges) if (intersect(p, ed).length) return true;
   }
-  if (e.type === 'text' || e.type === 'hatch') return true;   // the window sits inside its box
+  if (e.type === 'text') return true;   // the window sits inside its box
+  // a hatch only when the window sits inside its area, as a click inside it picks it (distToEntity): a hatch of several apart
+  // loops (a street's crossings in one object) has a box mostly empty, and a crossing window anywhere in it took the hatch along
+  if (e.type === 'hatch') { const c = { x: (w.minX + w.maxX) / 2, y: (w.minY + w.maxY) / 2 }; return (e.loops || []).some((l) => pointInFlat(c, l)); }
   return false;
 }
 
