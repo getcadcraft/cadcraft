@@ -46,7 +46,7 @@ import { loadStyleFont } from './pdf-textfont.js';   // ORS3.3: the font a text 
 import { escXml as xml } from './util.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { BlockForms, countBlocks, ABORT } from './plotblocks.js';   // ORS2.12: repeated blocks written once
 import { frozenKey } from './walk.js';
-import { txPrim, txEntity } from './geom.js';
+import { txPrim, txEntity, entityBounds, mInverse } from './geom.js';
 
 export const PEN_WIDTHS = [0.13, 0.18, 0.25, 0.35, 0.5, 0.7];
 const MARGIN = 5;   // mm round a model plot (most printers cannot print to the edge)
@@ -58,10 +58,24 @@ export function layoutSheet(doc, layout) {
   const p = layout.paper, k = UNIT_MM[p.unit];
   const toMm = [k, 0, 0, k, -p.x0 * k, -p.y0 * k];
   const views = [];
+  // each viewport walks only the model objects whose box meets the model area it shows (a sheet of four viewports on a drawing with a
+  // stage of 4 million scaffolding lines off to the side walked all of it four times: 17.8 million segments, out of memory). Each box is
+  // found once for every viewport; an object without one (a construction line, an empty block) is always walked.
+  let all = null;
+  const boxes = new Map();
+  const boxOf = (e) => { let b = boxes.get(e); if (b === undefined) { try { b = entityBounds(e, doc.blocks); } catch { b = null; } boxes.set(e, b); } return b; };
+  const seenBy = (vp) => {
+    all ??= [...doc.model.values()];
+    const inv = mInverse(viewportMatrix(vp)), w = emptyBounds();
+    for (const q of viewportOutline(vp)) { const p = mApply(inv, q); growPt(w, p.x, p.y); }
+    if (!validBounds(w)) return all;
+    const pad = Math.max(w.maxX - w.minX, w.maxY - w.minY) * 0.01;   // a thick line or a dash just outside still shows its edge
+    return all.filter((e) => { const b = boxOf(e); return !b || !validBounds(b) || !(b.maxX < w.minX - pad || b.minX > w.maxX + pad || b.maxY < w.minY - pad || b.minY > w.maxY + pad); });
+  };
   for (const e of layout.entities.values()) {
     if (e.type !== 'viewport' || e.on === false) continue;   // a viewport turned off plots its frame only (P.7)
     // the layers frozen in this viewport are left out of its view (VP.1)
-    views.push({ cloud: true, clip: viewportOutline(e).map((q) => mApply(toMm, q)) /* ORS.16: its outline */, m: mMul(toMm, viewportMatrix(e)), entities: doc.model.values(), frozen: frozenSet(e, !!doc.meta?.floors, vpLtScale(doc, e)) });
+    views.push({ cloud: true, clip: viewportOutline(e).map((q) => mApply(toMm, q)) /* ORS.16: its outline */, m: mMul(toMm, viewportMatrix(e)), entities: seenBy(e), frozen: frozenSet(e, !!doc.meta?.floors, vpLtScale(doc, e)) });
   }
   views.push({ clip: null, m: toMm, entities: layout.entities.values() });
   return { w: p.w * k, h: p.h * k, views, name: layout.name };
@@ -662,7 +676,9 @@ class Ops {
       const lx = e.ha === 'center' ? -w / 2 : e.ha === 'right' ? -w : 0, ly = lay.baselines[i];
       const x = e.x + lx * c - ly * s, y = e.y + lx * s + ly * c;
       const k = e.obl ? fs * Math.tan(e.obl) * wf : 0;   // oblique angle (P.7): x leans by tan(angle) per unit of height, widened like the letters (as on screen)
-      this.raw('BT /' + this.fkey() + ' 1 Tf ' + [fs * wx * c, fs * wx * s, k * c - fs * s, k * s + fs * c, x, y].map(num).join(' ') + ' Tm '+ (this.use ? (enc.ops || '<' + enc.hex + '> Tj') : '(' + enc.str + ') Tj') + ' ET');   // i18n-ignore: PDF operators
+      // '0 Tr': the render mode is graphics state and outlives ET: after a bold run of a formatted text (richText's '2 Tr') a plain text
+      // came out filled and outlined in that run's colour
+      this.raw('BT /' + this.fkey() + ' 1 Tf 0 Tr ' + [fs * wx * c, fs * wx * s, k * c - fs * s, k * s + fs * c, x, y].map(num).join(' ') + ' Tm '+ (this.use ? (enc.ops || '<' + enc.hex + '> Tj') : '(' + enc.str + ') Tj') + ' ET');   // i18n-ignore: PDF operators
     });
     return missing;
   }
