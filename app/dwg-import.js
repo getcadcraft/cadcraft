@@ -108,10 +108,24 @@ function* importSteps(db, { versionTag = '' } = {}) {
   const report = { read: 0, skipped: {}, paperSpace: 0, notes: [], splines: 0 };
   const skip = (t) => { report.skipped[t] = (report.skipped[t] || 0) + 1; };
 
-  // linetypes (0.4 C8): the table's patterns (simple dashes; shapes and text in a pattern are left out), names by handle
+  // linetypes (0.4 C8): the table's patterns, names by handle. A complex linetype's shapes and texts come as `shapes`
+  // (linetypes.js): each belongs to a pattern element (`el`) and names its shape file or text style through a STYLE record
   const ltByHandle = new Map((db.tables?.linetypes || []).map((l) => [String(l.handle || '').toUpperCase(), l.name]));
-  const linetypes = (db.tables?.linetypes || []).filter((l) => l.name && !/^(byblock|bylayer|continuous)$/i.test(l.name) && (l.elements || []).length)
-    .map((l) => ({ name: l.name, description: l.description || '', pattern: (l.elements || []).map((x) => +x.length || 0) }));
+  const styleByHandle = new Map((db.tables?.styles || []).map((s) => [String(s.handle || '').toUpperCase(), s]));
+  const ltShapes = (l) => {
+    const out = [];
+    (l.elements || []).forEach((x, el) => {
+      const fl = x.flags | 0;
+      if (!(fl & 6)) return;
+      const st = styleByHandle.get(String(x.style ?? '').toUpperCase());
+      const at = { el, x: +x.offset?.x || 0, y: +x.offset?.y || 0, s: x.scale > 0 ? x.scale : 1, r: +x.rotation || 0, ...(fl & 1 ? { abs: true } : {}), ...(fl & 8 ? { up: true } : {}) };
+      if (fl & 4) { if (x.shape > 0) out.push({ ...at, n: x.shape | 0, file: String(st?.font || '') }); } else out.push({ ...at, text: String(x.text ?? ''), style: String(st?.name || '') });   // a text dash keeps its place even when its string is empty
+    });
+    return out;
+  };
+  // (a linetype without dashes, a continuous line under another name, is kept too: its name and description are the file's)
+  const linetypes = (db.tables?.linetypes || []).filter((l) => l.name && !/^(byblock|bylayer|continuous)$/i.test(l.name) && !(l.flags & 16))
+    .map((l) => { const shapes = ltShapes(l); return { name: l.name, description: l.description || '', pattern: (l.elements || []).map((x) => +x.length || 0), ...(shapes.length ? { shapes } : {}) }; });
   const ltName = (v) => (v === undefined || v === null || v === '' ? null : ltByHandle.get(String(v).toUpperCase()) || String(v));
   const lwMm = (v) => (v === -2 || v === -3 ? v : Number.isFinite(v) && v >= 0 ? v / 100 : undefined);   // 1/100 mm → mm; -1 by layer = absent
   const layerByHandle = new Map((db.tables?.layers || []).map((l) => [String(l.handle || '').toUpperCase(), l.name]));   // VP.1
@@ -322,7 +336,9 @@ function* importSteps(db, { versionTag = '' } = {}) {
     linetypes, ...(geoRead.geo ? { geo: geoRead.geo } : {}), ...(oleKept.length ? { ole: oleKept } : {}), ...(olePictures.size ? { pictures: [...olePictures.values()] } : {}), ...(solidsKept.length ? { solids: solidsKept } : {}),
     meta: { version: versionTag, release: VERSIONS[versionTag] || '', units: UNITS[H.INSUNITS] || '', ...(H.INSBASE && Number.isFinite(H.INSBASE.x) ? { insbase: { x: H.INSBASE.x, y: H.INSBASE.y || 0 } } : {}),
       ...(H.LTSCALE > 0 && H.LTSCALE !== 1 ? { ltscale: H.LTSCALE } : {}),
+      ...(H.PSLTSCALE === 1 || H.PSLTSCALE === true ? { psltscale: 1 } : {}),   // a viewport draws the model's dashes at their size on paper (walk.js vpLtScale)
       ...(H.FILLMODE === 0 || H.FILLMODE === false ? { fillmode: 0 } : {}),   // ORS2.6: fills off (fillmode.js)
+      ...(H.LWDISPLAY === 1 || H.LWDISPLAY === 0 ? { lwdisplay: H.LWDISPLAY } : {}),   // the drawing's own lineweight display (lwdisplay.js; the status bar's LWT follows it)
       ...((db.tables?.appids || []).map((a) => a.name).filter((n) => n && !/^(acad|cadcraft)$/i.test(n)).length ? { regapps: (db.tables.appids).map((a) => a.name).filter((n) => n && !/^(acad|cadcraft)$/i.test(n)) } : {}),   // ORS2.11: the registered applications (REGAPP)
       ...lengthFormat(H), ...angleFormat(H), ...(limitsFromHeader(H.LIMMIN, H.LIMMAX, H.LIMCHECK) ? { limits: limitsFromHeader(H.LIMMIN, H.LIMMAX, H.LIMCHECK) } : {}), ...scalesFrom(db) },
     views: namedViews(db.tables?.views, layouts),

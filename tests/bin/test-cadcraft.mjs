@@ -4227,7 +4227,7 @@ section('Linetypes and lineweights (0.4 C8; linetypes.js)');
   const ring = G.prims({ type: 'circle', cx: 0, cy: 0, r: 10 }, null);
   const c1 = LT.dashPrims(ring, LT.STANDARD.CENTER, 1), total = 2 * Math.PI * 10;
   ok(Math.abs(c1.reduce((s, q) => s + len(q), 0) / total - 0.75) < 0.03, 'CENTER round a circle: three quarters of it is drawn (1.25 + 0.25 of every 2.0)', c1.reduce((s, q) => s + len(q), 0) / total);
-  ok(LT.dashPrims([{ k: 'L', x1: 0, y1: 0, x2: 1, y2: 0 }], LT.STANDARD.DOT, 1).length === 4, 'DOT: a dot every 0.25');
+  ok(LT.dashPrims([{ k: 'L', x1: 0, y1: 0, x2: 1, y2: 0 }], LT.STANDARD.DOT, 1).length === 5, 'DOT: a dot every 0.25, one at each end of the line');
   ok(LT.dashPrims([{ k: 'L', x1: 0, y1: 0, x2: 1e6, y2: 0 }], LT.STANDARD.HIDDEN, 1).length === 1, 'a pattern too fine to see draws the line continuous');
   const d = new Doc();
   d.meta.units = 'millimeters';
@@ -4275,11 +4275,48 @@ section('Linetypes and lineweights (0.4 C8; linetypes.js)');
 
 section('Lineweight display: LWT, LWDISPLAY (lwdisplay.js)');
 {
-  const { lwPixels, MAX_PX } = await load('lwdisplay.js');
+  const { lwPixels, MAX_PX, lwDisplayOf } = await load('lwdisplay.js');
   ok(lwPixels(0) === 1 && lwPixels(0.13) === 1 && lwPixels(0.25) === 1 && lwPixels(-3) === 1 && lwPixels(undefined) === 1, 'on screen: 0.25 mm or less, and the default weight, are 1 px');
-  ok(lwPixels(0.5) === 2 && lwPixels(0.7) === 2.8 && lwPixels(2.11) === 8.44, 'above 0.25 mm in proportion: 0.5 mm = 2 px, 2.11 mm = 8.44 px');
-  ok(lwPixels(50) === MAX_PX, 'never wider than ' + MAX_PX + ' px on screen');
-  ok(near(lwPixels(0.5, 10), 5) && lwPixels(0.5, 1) === 2 && lwPixels(0.13, 0.5) === 1, 'on a sheet: the true paper width (0.5 mm at 10 px/mm = 5 px), never thinner than the screen weight');
+  // the widths AutoCAD 2027 shows in model space with LWDISPLAY on (one line per lineweight, measured on its screen)
+  const acadModel = { 0: 1, 0.05: 1, 0.09: 1, 0.13: 1, 0.15: 1, 0.18: 1, 0.2: 1, 0.25: 1, 0.3: 3, 0.35: 3, 0.4: 5, 0.5: 5, 0.53: 5, 0.6: 7, 0.7: 7, 0.8: 9, 0.9: 9, 1: 11, 1.06: 11, 1.2: 13, 1.4: 13, 1.58: 15, 2: 15, 2.11: 15 };
+  const offM = Object.entries(acadModel).filter(([mm, px]) => lwPixels(+mm) !== px).map(([mm, px]) => mm + ': ' + lwPixels(+mm) + ' not ' + px);
+  ok(!offM.length, 'in the model every lineweight is as many pixels as AutoCAD shows (0.30 = 3, 0.50 = 5, 1.00 = 11, 2.11 = 15), whatever the zoom', offM.join(', '));
+  ok(lwPixels(50) === MAX_PX && MAX_PX === 15, 'never wider than ' + MAX_PX + ' px in the model');
+  // …and on a sheet at 13.829 px per paper mm (the same lines in a layout): the width on paper, to the nearest pixel, made odd upwards
+  const acadSheet = { 0: 1, 0.05: 1, 0.09: 1, 0.13: 3, 0.15: 3, 0.18: 3, 0.2: 3, 0.25: 3, 0.3: 5, 0.35: 5, 0.4: 7, 0.5: 7, 0.53: 7, 0.6: 9, 0.7: 11, 0.8: 11, 0.9: 13, 1: 15, 1.06: 15, 1.2: 17, 1.4: 19, 1.58: 23, 2: 29, 2.11: 29 };
+  const ppm = 1134 / 82, offS = Object.entries(acadSheet).filter(([mm, px]) => lwPixels(+mm, ppm) !== px).map(([mm, px]) => mm + ': ' + lwPixels(+mm, ppm) + ' not ' + px);
+  ok(!offS.length, 'on a sheet a lineweight is its width on paper as AutoCAD shows it (0.25 mm at 13.8 px/mm = 3 px, 2.11 mm = 29 px)', offS.join(', '));
+  ok(lwPixels(0.35, 3.78) === 1 && lwPixels(0.4, 3.78) === 3 && lwPixels(1, 3.78) === 5 && lwPixels(2, 3.78) === 9 && lwPixels(-3, 3.78) === 1, 'zoomed out (3.78 px/mm) the same lines are thinner: 0.35 = 1, 0.40 = 3, 1.00 = 5, 2.00 = 9 px, never under 1 px');
+  ok(lwDisplayOf({ lwdisplay: 1 }) === true && lwDisplayOf({ lwdisplay: 0 }) === false && lwDisplayOf({}) === null && lwDisplayOf(null) === null, 'lwDisplayOf: the drawing\'s own LWDISPLAY, or null when it says nothing');
+  {
+    // the drawing keeps LWDISPLAY: DXF and DWG, read and written
+    const { writeDxf2000 } = await load('dxf2000.js');
+    const { saveDwg } = await load('dwg-save.js');
+    const { readDwg } = await load('dwg/read.js');
+    const d = new Doc();
+    d.change('t', () => d.add({ type: 'line', x1: 0, y1: 0, x2: 10, y2: 0, lw: 0.5 }));
+    const viaDxf = (doc) => readDxf(writeDxf2000(doc).text).meta.lwdisplay, viaDwg = (doc, v) => importDwg(readDwg(saveDwg(doc, { version: v }).bytes), { versionTag: 'x' }).meta.lwdisplay;
+    const none = viaDxf(d);
+    d.meta.lwdisplay = 0;
+    const off = [viaDxf(d), viaDwg(d, '2000'), viaDwg(d, '2018')];
+    d.meta.lwdisplay = 1;
+    const on = [viaDxf(d), viaDwg(d, '2000'), viaDwg(d, '2018')];
+    ok(none === undefined && JSON.stringify(off) === '[0,0,0]' && JSON.stringify(on) === '[1,1,1]', 'LWDISPLAY is saved with the drawing and read back (DXF 2000, DWG 2000 and 2018): off = 0, on = 1; the DXF of a new drawing says nothing, as before', JSON.stringify([none, off, on]));
+    ok(/\$LWDISPLAY\r?\n290\r?\n1\r?\n/.test(writeDxf2000(d).text.replace(/ /g, '')), 'DXF: $LWDISPLAY 290 1 when lineweights are shown');
+    ok(readDxf('0\nSECTION\n2\nHEADER\n9\n$LWDISPLAY\n290\n1\n0\nENDSEC\n0\nEOF\n').meta.lwdisplay === 1 && readDxf('0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n0\nEOF\n').meta.lwdisplay === undefined, 'a DXF header with $LWDISPLAY sets it; one without says nothing (the LWT button stays as it is)');
+  }
+  {
+    // a polyline with a width: its bands, and on screen their edges as hairlines (as AutoCAD draws them), never its lineweight
+    const Wk = await load('walk.js');
+    const d = new Doc();
+    d.change('t', () => { d.add({ type: 'poly', pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 5 }], w: 0.1, lw: 2.11 }); d.add({ type: 'poly', pts: [{ x: 0, y: 20 }, { x: 10, y: 20 }], lw: 2.11 }); });
+    const run = (opts) => { const fills = [], strokes = []; Wk.walk(d, [...d.model.values()], { stroke: (c, ps, lw) => strokes.push({ n: ps.length, lw }), fill: (c, loops, solid) => fills.push({ loops, solid }), text() {}, point() {} }, opts); return { fills, strokes }; };
+    const plot = run({}), scr = run({ screen: true });
+    ok(plot.fills.length >= 2 && plot.strokes.length === 1 && plot.strokes[0].lw === 2.11, 'a plot: the wide polyline is its filled bands alone; the one without width is a stroke of its lineweight', JSON.stringify(plot.strokes));
+    const edges = scr.strokes.filter((q) => q.lw === 0);
+    ok(scr.fills.length === plot.fills.length && edges.length === scr.fills.length && edges.every((q) => q.n >= 3) && scr.strokes.filter((q) => q.lw === 2.11).length === 1,
+      'on screen each band also brings its edge as a hairline (lineweight 0, 1 px): a width under a pixel is still a full line, and the 2.11 mm lineweight is not applied to it', JSON.stringify(scr.strokes));
+  }
   const { lookup } = await load('commands.js');
   ok(lookup('LWDISPLAY')?.name === 'LWDISPLAY' && lookup('LWT')?.name === 'LWDISPLAY', 'LWDISPLAY (alias LWT) is a command');
   const { host, type, log } = harness();
@@ -5299,12 +5336,14 @@ section('SPLINE and MULTILEADER kept through Save; wide and dashed polylines dra
   // PLINEGEN: a polyline whose file says "no linetype generation" starts its pattern again at each vertex
   const dash = new Doc();
   dash.load({ linetypes: [{ name: 'DASHED', pattern: [1, -1] }], entities: [
-    { type: 'poly', layer: '0', color: 7, lt: 'DASHED', closed: false, pts: [{ x: 0, y: 0 }, { x: 0.75, y: 0 }, { x: 1.5, y: 0 }] },
-    { type: 'poly', layer: '0', color: 7, lt: 'DASHED', closed: false, lgen: false, pts: [{ x: 0, y: 10 }, { x: 0.75, y: 10 }, { x: 1.5, y: 10 }] }] });
+    { type: 'poly', layer: '0', color: 7, lt: 'DASHED', closed: false, pts: [{ x: 0, y: 0 }, { x: 3, y: 0 }, { x: 6, y: 0 }] },
+    { type: 'poly', layer: '0', color: 7, lt: 'DASHED', closed: false, lgen: false, pts: [{ x: 0, y: 10 }, { x: 3, y: 10 }, { x: 6, y: 10 }] }] });
   const dashed = [];
   walkFn(dash, dash.model.values(), { stroke(c, ps) { dashed.push(...ps); }, fill() {}, text() {}, point() {} });
   const lenAt = (y) => dashed.filter((q) => q.k === 'L' && near(q.y1, y)).reduce((s, q) => s + Math.hypot(q.x2 - q.x1, q.y2 - q.y1), 0);
-  ok(near(lenAt(0), 1, 1e-9) && near(lenAt(10), 1.5, 1e-9), 'linetype generation on: the pattern runs on (1 of 1.5 drawn); off (lgen false): it starts again at the vertex (all 1.5 drawn)', `${lenAt(0)} / ${lenAt(10)}`);
+  const meets = (y) => dashed.some((q) => near(q.y1, y) && near(q.x2, 3)) && dashed.some((q) => near(q.y1, y) && near(q.x1, 3));   // a dash ends at the vertex and one begins there
+  ok(near(lenAt(0), 3, 1e-9) && near(lenAt(10), 4, 1e-9) && !meets(0) && meets(10),
+    'linetype generation on: the pattern runs on through the vertex (3 of 6 drawn, a gap at the vertex); off (lgen false): it is laid out again on each segment (4 of 6 drawn, a dash at both ends of each)', `${lenAt(0)} / ${lenAt(10)}`);
   const lw = { tables: { layers: [] }, blocks: [{ name: '*Model_Space', entities: [
     { type: 'LWPOLYLINE', layer: '0', plinegen: false, closed: false, vertices: [{ x: 0, y: 0, bulge: 0 }, { x: 1, y: 0, bulge: 0 }] },
     { type: 'LWPOLYLINE', layer: '0', plinegen: true, closed: false, vertices: [{ x: 0, y: 1, bulge: 0, startWidth: 0.5, endWidth: 0.5 }, { x: 1, y: 1, bulge: 0 }], constantWidth: 2 },
@@ -5680,7 +5719,7 @@ section('Plot style tables, the rest: linetype, line end and join, fill style, l
   const txt = pdfTool('pdftotext', bytes);
   ok(bytes.length > 300 && txt !== undefined, 'the PDF is written');
   // ltTable: DASHED dashes twice as long under a scale of 2, an ISO linetype untouched
-  const dashLen = (tb) => { const l = Pl.displayList(d, Pl.modelSheet(d, { area: { minX: -5, minY: -5, maxX: 105, maxY: 85 }, paper: 'iso-a4', n: 1 }), { style: tb }); const s = l.views[0].strokes.find((x) => x.color === '#ff0000'); const q = s.prims[0]; return Math.hypot(q.x2 - q.x1, q.y2 - q.y1); };
+  const dashLen = (tb) => { const l = Pl.displayList(d, Pl.modelSheet(d, { area: { minX: -5, minY: -5, maxX: 105, maxY: 85 }, paper: 'iso-a4', n: 1 }), { style: tb }); const s = l.views[0].strokes.find((x) => x.color === '#ff0000'); const q = s.prims[1]; return Math.hypot(q.x2 - q.x1, q.y2 - q.y1); };   // (the second dash: the first and last are cut to centre the pattern)
   const base = { name: 'a', pens: { 1: { ...Ps.DEFAULT_PEN, lt: 'DASHED' } } };
   const l1 = dashLen(base), l2 = dashLen({ ...base, ltScale: 2 });
   ok(Math.abs(l2 / l1 - 2) < 0.01, 'a linetype scale of 2 doubles the dashes of a non-ISO linetype', l1 + ' → ' + l2);
@@ -6838,6 +6877,154 @@ section('MTEXT keeps its formatting (0.7 D7.17; mtext.js)');
     // \T tracking and a joined-run batch stay out of this pure-node test (they draw on a canvas): see the browser check
     ok(G.solidOutline([[0, 0], [1, 0], [1, 1]]).length === 3, 'a SOLID with only three corners listed does not throw (ours: 3-corner guard)');
   }
+  {   // colour 7 is the ink, as AutoCAD draws it: \C7 inside a green MTEXT, and ByBlock outside any block
+    const { runColor } = await load('mtext-draw.js');
+    const st7 = Mt.parse('{\\C7;A}').segs.find((g) => g.text === 'A').st;
+    ok(runColor(st7, '#008020') === 'ink' && runColor(st7, '#008020', '#000000') === '#000000', '\\C7 in a green MTEXT draws white or black (the ink), not green');
+    ok(runColor(Mt.parse('{\\C1;A}').segs.find((g) => g.text === 'A').st, '#008020') === '#ff0000' && runColor({}, '#008020') === '#008020', 'another \\C colour is its own; no code keeps the object\'s');
+    ok(runColor(Mt.parse('{\\C0;A}').segs.find((g) => g.text === 'A').st, '#008020') === 'ink', '\\C0 (ByBlock) in a green MTEXT on a sheet draws white or black, as AutoCAD');
+    // a face's capitals are the text height, as AutoCAD sets TrueType text: Calibri's are 0.632 of its size, so it is set larger than Arial
+    ok(Math.abs(G.fontEm('Calibri') - 1 / 0.632) < 1e-9 && Math.abs(G.fontEm(null) - G.FONT_EM) < 1e-12, 'Calibri text is sized by its own capital height');
+    const { Doc, resolveColor } = await load('doc.js');
+    const cd = new Doc();
+    cd.layers.set('G', { name: 'G', color: 3 });
+    ok(resolveColor(cd, { layer: 'G', color: 0 }) === 'ink' && resolveColor(cd, { layer: 'G', color: 0 }, '#ff0000') === '#ff0000', 'ByBlock outside a block is the ink (not the layer\'s green); inside, the reference\'s colour');
+    // a text AutoCAD sized to its words does not break on our few per cent of width difference
+    const w = G.textLayout({ type: 'text', s: 'one two', h: 1, x: 0, y: 0, ha: 'left', va: 'top' }).widths[0];
+    ok(G.textLayout({ type: 'text', s: 'one two', h: 1, x: 0, y: 0, ha: 'left', va: 'top', ww: w * 0.99 }).lines.length === 1, 'a width 1 % under the words keeps them on one line');
+    ok(G.textLayout({ type: 'text', s: 'one two', h: 1, x: 0, y: 0, ha: 'left', va: 'top', ww: w * 0.8 }).lines.length === 2, 'a clearly narrower width still wraps');
+    // a paragraph's own alignment (\pxqc): "120" over "120" in a circle — an MTEXT attached top left, 5.357 wide, its lines centred in that width
+    const tag = { type: 'text', x: 100, y: 50, h: 1.152, s: '120\n120', mt: '\\pxqc;{\\C1;120\\P120}', ha: 'left', va: 'top', ww: 5.357, font: 'Arial' };
+    const tl = G.textLayout(tag), mid = (i) => G.lineLeft(tl, i, tag) + tl.widths[i] / 2;
+    ok(Mt.parse(tag.mt).segs[0].st.pq === 'center' && tl.dx && near(mid(0), 5.357 / 2) && near(mid(1), 5.357 / 2), '\\pxqc centres each line in the text\'s width, though it is attached top left', JSON.stringify(tl.dx));
+    ok(near(tl.box.x + tl.box.w / 2, 5.357 / 2) && near(tl.box.w, tl.widths[0]), '…and its box is where the lines are');
+    const qr = { ...tag, mt: '\\pxqr;{\\C1;120\\P120}' }, rl = G.textLayout(qr);
+    ok(near(G.lineLeft(rl, 0, qr) + rl.widths[0], 5.357), '\\pxqr sets them at the right edge of the width');
+    const qc = { ...tag, ha: 'center', mt: '\\pxql;{\\C1;120\\P120}' }, cl = G.textLayout(qc);
+    ok(near(G.lineLeft(cl, 0, qc), -5.357 / 2), '\\pxql in a text attached top centre: the lines start at the left edge of its width');
+    const two = { ...tag, s: 'AB\nCD', mt: '\\pxqc;AB\\P\\pxql;CD' }, t2 = G.textLayout(two);
+    ok(t2.dx[0] > 1 && t2.dx[1] === 0, 'each paragraph keeps its own alignment', JSON.stringify(t2.dx));
+    ok(!G.textLayout({ ...tag, mt: '{\\C1;120\\P120}' }).dx, 'a text without the code is laid out as before');
+    // \T tracking, as AutoCAD 2027 sets it (a sheet's title in Arial Bold at \T1.3 is 1.223 times as long as without; "TOTAL Wcs: 1.251 unid." at
+    // \T1.4 gains 0.19 em a letter): the letters keep their shape and each is set (T − 1) average letter widths of the face further on
+    const Fn = await load('font.js');
+    ok(Math.abs(Fn.avgCharOf('Arial') - 441.6) < 1 && Math.abs(Fn.avgCharOf('Arial', true) - 479) < 1.5, 'a face\'s average letter width: Arial 0.441 em, Arial Bold 0.48 em', JSON.stringify([Fn.avgCharOf('Arial'), Fn.avgCharOf('Arial', true)]));
+    const title = { type: 'text', x: 0, y: 0, h: 4.95, s: 'PROJETO TÉCNICO DE SEGURANÇA CONTRA INCÊNDIO', ha: 'left', va: 'top', ww: 400 };
+    const wT = (mt) => { const l = G.textLayout({ ...title, mt }); return { w: l.widths[0], r: l.runs[0][0] }; };
+    const t10 = wT('{\\fArial|b1|i0|c0|p34;PROJETO TÉCNICO DE SEGURANÇA CONTRA INCÊNDIO}'), t13 = wT('{\\fArial|b1|i0|c0|p34;\\T1.3;PROJETO TÉCNICO DE SEGURANÇA CONTRA INCÊNDIO}');
+    ok(Math.abs(t13.w / t10.w - 1.228) < 0.008 && !t10.r.sp && near(t13.r.sp * 44, t13.w - t10.w), '\\T1.3 makes a line of Arial Bold capitals 1.23 times as long: 0.3 of an average letter after each', JSON.stringify([t13.w / t10.w, t13.r.sp]));
+    const t07 = wT('{\\fArial|b1|i0|c0|p34;\\T0.75;PROJETO TÉCNICO DE SEGURANÇA CONTRA INCÊNDIO}');
+    ok(t07.w < t10.w && t07.r.sp < 0, 'tracking under 1 closes the letters up');
+    const narrow = G.textLayout({ ...title, ww: t10.w * 1.1, mt: '{\\fArial|b1|i0|c0|p34;\\T1.3;PROJETO TÉCNICO DE SEGURANÇA CONTRA INCÊNDIO}' });
+    ok(narrow.lines.length === 2, 'a tracked line wraps by its tracked length');
+    // a bold run is measured in the bold face: "unid." in Arial Bold is 2389/1000 em, in Arial 2168
+    const bw = (mt) => G.textLayout({ type: 'text', x: 0, y: 0, h: 1, s: 'unid.', mt, ha: 'left', va: 'top' }).widths[0];
+    ok(Math.abs(bw('{\\fArial|b1|i0|c0|p34;unid.}') / bw('{\\fArial|b0|i0|c0|p34;unid.}') - 2389 / 2168) < 0.002 && Fn.advance("unid.", true) === 2389 && Fn.advance("unid.") === 2168, 'bold text is as wide as its bold letters');
+    // \px…: the paragraph's indents and tab stops count in text heights. A sheet's numbered notes, 2.976 high: \pxi-1.5,l3,t3,3.55 —
+    // AutoCAD 2027 sets "1." 4.4 units in, the words after the tab and the wrapped lines 8.9 in; \pi4.7 without the x is 4.7 units
+    const note = { type: 'text', x: 0, y: 0, h: 2.976, s: '1. Projeto segue decreto e legislação local do estado\n2. Este', mt: '\\A1;\\pxi-1.50002,l2.99999,t2.99999,3.54581;1.\tProjeto segue decreto e legislação local do estado{\\A0;\\P2.\tEste}', ha: 'left', va: 'top', ww: 60 };
+    const nl = G.textLayout(note), nst = Mt.parse(note.mt).segs[0].st;
+    ok(nst.px === true && nst.pi === -1.50002 && nst.pl === 2.99999 && JSON.stringify(nst.pt) === '[2.99999,3.54581]', '\\pxi-1.5,l3,t3,3.55: indents and two tab stops, in text heights', JSON.stringify([nst.px, nst.pi, nst.pl, nst.pt]));
+    ok(nl.lines.length >= 3 && Math.abs(nl.runs[0][0].x - 1.49997 * 2.976) < 1e-6 && Math.abs(nl.runs[0][2].x - 2.99999 * 2.976) < 1e-6 && Math.abs(nl.runs[1][0].x - 2.99999 * 2.976) < 1e-6, 'the number 1.5 heights in, the words at the tab stop 3 heights in, the wrapped line under them', JSON.stringify(nl.runs.slice(0, 2).map((r) => r.map((q) => q.x))));
+    ok(Math.abs(nl.runs[nl.runs.length - 1][0].x - 1.49997 * 2.976) < 1e-6 && Math.abs(nl.runs[nl.runs.length - 1][2].x - 2.99999 * 2.976) < 1e-6, 'the next paragraph keeps them');
+    const sticky = G.textLayout({ type: 'text', x: 0, y: 0, h: 1.12, s: '\nSHOW', mt: '\\pxi12.6;{\\P\\pi3.95774,ql;SHOW}', ha: 'left', va: 'top', ww: 28 });
+    ok(Math.abs(sticky.runs[1][0].x - 3.95774 * 1.12) < 1e-6, 'after a \\px paragraph, a \\pi paragraph still counts in text heights', sticky.runs[1][0].x);
+    const absInd = G.textLayout({ type: 'text', x: 0, y: 0, h: 4.95, s: 'AB', mt: '\\A1;\\pi4.7075;AB', ha: 'left', va: 'top', ww: 200 });
+    ok(Math.abs(absInd.runs[0][0].x - 4.7075) < 1e-9, '\\pi without the x stays in drawing units');
+    const tabs2 = G.textLayout({ type: 'text', x: 0, y: 0, h: 1, s: 'a b c d', mt: '\\pt2,3.5;a\tb\tc\td', ha: 'left', va: 'top' });
+    ok(near(tabs2.runs[0][2].x, 2) && near(tabs2.runs[0][4].x, 3.5) && near(tabs2.runs[0][6].x, 8), 'own tab stops first, then the default ones every 4 heights', JSON.stringify(tabs2.runs[0].map((q) => q.x)));
+    // a long paragraph wraps where AutoCAD wraps it: a line longer than the width by more than an eighth of the text height loses its last
+    // word (measured: 0.10 of a height over stays, 0.14 over wraps; there was 3 % of room). The line is counted in Arial's size.
+    {
+      const s16 = 'aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk llll mmmm nnnn oooo pppp';
+      const len = G.textLayout({ type: 'text', s: s16, h: 1, x: 0, y: 0, ha: 'left', va: 'top' }).widths[0] * (0.718 / 0.7163);
+      const lines = (ww, h = 1) => G.textLayout({ type: 'text', s: s16, h, x: 0, y: 0, ha: 'left', va: 'top', ww }).lines.length;
+      ok(lines(len / 1.02) === 2, 'a long line 2 % over its width wraps', len);
+      ok(lines(len) === 1 && lines(len - 0.10) === 1 && lines(len - 0.14) === 2, 'a line 0.10 of a height over its width stays, one 0.14 over wraps', JSON.stringify([lines(len), lines(len - 0.10), lines(len - 0.14)]));
+      ok(lines(2 * len - 0.20, 2) === 1 && lines(2 * len - 0.28, 2) === 2, '…whatever the height', JSON.stringify([lines(2 * len - 0.20, 2), lines(2 * len - 0.28, 2)]));
+      ok(G.textLayout({ type: 'text', s: 'aaaa bbbb   ', h: 1, x: 0, y: 0, ha: 'left', va: 'top', ww: G.textLayout({ type: 'text', s: 'aaaa bbbb', h: 1, x: 0, y: 0, ha: 'left', va: 'top' }).widths[0] * (0.718 / 0.7163) }).lines.length === 1, 'the blanks at a line\'s end do not wrap it');
+    }
+    {
+      // AutoCAD kerns nothing: a line of text is the sum of its letters, so the canvas is told not to move pairs together
+      const MD = await load('mtext-draw.js'), seen = [];
+      const fake = { fillText() { seen.push(this.fontKerning); }, set font(v) {}, measureText: () => ({ width: 0 }) };
+      MD.fillPlainLine(fake, 'AVENIDA', 0, 0, null, 0);
+      const e = { type: 'text', s: 'AV TA', mt: '{\\C1;AV TA}', h: 1, x: 0, y: 0, ha: 'left', va: 'top', ww: 50 };
+      MD.fillRichLine(fake, G.textLayout(e), 0, e, { scale: 1, family: 'sans-serif', color: '#f00' });
+      ok(seen.length >= 2 && seen.every((k) => k === 'none') && MD.NO_KERNING === 'none', 'a drawing\'s text is drawn without kerning, plain or formatted', JSON.stringify(seen));
+      // \L: AutoCAD's underline is a hairline at the foot of the letters' cell, 0.3 of the height under the baseline (it was a thick rule at 0.14)
+      const rects = [], fake2 = { fillText() {}, fillRect(x, y, w, h) { rects.push([x, y, w, h]); }, set font(v) {} };
+      const ul = { type: 'text', s: 'GERAL', mt: '{\\L\\C1;GERAL}', h: 2, x: 0, y: 0, ha: 'left', va: 'baseline', ww: 50 };
+      const layU = G.textLayout(ul);
+      MD.fillRichLine(fake2, layU, 0, ul, { scale: 10, family: 'sans-serif', color: '#f00' });
+      ok(rects.length === 1 && near(rects[0][1] + 0.5, -layU.baselines[0] * 10 + 0.3 * 2 * 10) && rects[0][3] === 1 && near(rects[0][2], layU.widths[0] * 10), 'an underline is a hairline 0.3 of the height under the baseline, as long as the text', JSON.stringify(rects));
+    }
+    // the colours of the numbers, as AutoCAD 2027 draws them on its screen (sampled from solid fills, wide lines and text): the darker
+    // shades of a hue are 165, 127, 76 and 38 of 255, not the 204, 153, 127 and 76 its colour dialog names
+    const { aciHex: aci } = await load('doc.js');
+    ok(aci(92) === '#00a500' && aci(94) === '#007f00' && aci(142) === '#007ca5' && aci(172) === '#0000a5', 'colours 92, 94, 142 and 172 are AutoCAD\'s screen colours', [92, 94, 142, 172].map(aci).join(' '));
+    ok(aci(1) === '#ff0000' && aci(30) === '#ff7f00' && aci(11) === '#ff7f7f' && aci(21) === '#ff9f7f' && aci(16) === '#4c0000' && aci(19) === '#261313' && aci(253) === '#828282' && aci(7) === 'ink', 'full colours, tints, the darkest shades and the greys', [1, 30, 11, 21, 16, 19, 253].map(aci).join(' '));
+    // a formatted text's lines are set by their ink, as AutoCAD sets them: "1" over "Proj." over "Geral", centred, have their strokes centred
+    // (the room Arial leaves beside "1" is 0.109 em before and 0.183 after); the page measures the ink, here a stand-in does
+    Fn.setInkMeasure((family, str) => ({ top: 716, l: str === '1' ? 109 : str === 'P' ? 76 : 0, r: str === '1' ? 183 : str === '.' ? 87 : 0 }));
+    try {
+      const u = 1.152 * G.fontEm('Arial') / 1000;   // 1/1000 em of this text in drawing units
+      const sheet = { ...tag, s: '1\nProj.', mt: '\\pxqc;{\\C1;1\\PProj.}' }, sl = G.textLayout(sheet), inkMid = (i, l, r) => G.lineLeft(sl, i, sheet) + (l * u + sl.widths[i] - r * u) / 2;
+      ok(near(inkMid(0, 109, 183), 5.357 / 2) && near(inkMid(1, 76, 87), 5.357 / 2), 'centred lines: the middle of the ink is the middle of the width', JSON.stringify(sl.dx));
+      const lft = { ...tag, s: '1', mt: '{\\C1;1}' }, ll = G.textLayout(lft);
+      ok(near(G.lineLeft(ll, 0, lft) + 109 * u, 0), 'a left line starts with its first stroke at the edge', JSON.stringify(ll.dx));
+      const rgt = { ...tag, ha: 'right', s: '1', mt: '{\\C1;1}' }, rl2 = G.textLayout(rgt);
+      ok(near(G.lineLeft(rl2, 0, rgt) + rl2.widths[0] - 183 * u, 0), 'a right line ends with its last stroke at the edge');
+      const trk = { ...tag, s: '1', mt: '\\pxqr;{\\T2;1}' }, tl2 = G.textLayout(trk);
+      ok(near(G.lineLeft(tl2, 0, trk) + tl2.widths[0] - 183 * u - tl2.runs[0][0].sp, 5.357), '…and the room tracking adds after the last letter is not part of the line');
+      const plainOne = { type: 'text', x: 0, y: 0, h: 1.152, s: '1', ha: 'center', va: 'top', font: 'Arial' };
+      ok(!G.textLayout(plainOne).dx, 'a single-line text keeps its place');
+    } finally { Fn.setInkMeasure(null); }
+    ok(!G.textLayout({ ...tag, s: '1', mt: '{\\C1;1}' }).dx, 'without a page to measure the ink, lines are set by their letters\' widths');
+    const Wk = await load('walk.js');
+    const ml = Wk.maskLoop(tag, 1), xs = ml.filter((_, i) => i % 2 === 0);
+    ok(near(Math.min(...xs), 100) && near(Math.max(...xs), 105.357), 'its background mask keeps the text\'s own width');
+    {
+      // \C256 inside a formatted text is the layer's colour, whatever the text's own (AutoCAD draws an orange label; it drew white here)
+      const layers = new Map([['SIGNS', { color: 30 }], ['TRUE', { color: '#ff8000' }]]), dl = { layers };
+      const lab = { type: 'text', layer: 'SIGNS', color: 0, s: 'F-S3', mt: '{\\fArial|b1|i0|c0|p34;\\C256;F-S3}', x: 0, y: 0, h: 1, ha: 'left', va: 'top', ww: 4 };
+      const out1 = Wk.byLayerRuns(dl, lab);
+      ok(out1.mt === '{\\fArial|b1|i0|c0|p34;\\C30;F-S3}' && lab.mt.includes('\\C256;') && Wk.byLayerRuns(dl, lab) === out1, 'a \\C256 run of a text takes its layer\'s colour (one copy, the text itself untouched)', out1.mt);
+      ok(Wk.byLayerRuns(dl, { ...lab, layer: 'TRUE' }).mt.includes('\\c33023;') && Wk.byLayerRuns(dl, { ...lab, layer: '0' }, 'SIGNS').mt.includes('\\C30;'), '…a true colour too, and on layer 0 in a block the insert\'s layer', Wk.byLayerRuns(dl, { ...lab, layer: 'TRUE' }).mt);
+      const plain = { ...lab, mt: '{\\C1;F-S3}' };
+      ok(Wk.byLayerRuns(dl, plain) === plain, 'a text without the code goes out as it is');
+    }
+    // a line drawn after a masked text lies over the mask (a frame drawn round a masked label showed in AutoCAD and was hidden here)
+    {
+      const { View, SOLID_ALPHA } = await load('view.js');
+      ok(SOLID_ALPHA === 1, 'a solid fill is drawn in its own colour, opaque (a 250,250,250 disc is white, not grey)');
+      const had = globalThis.Path2D;
+      if (!had) globalThis.Path2D = class { moveTo() {} lineTo() {} arc() {} closePath() {} rect() {} };
+      try {
+        const vd = new Doc();
+        vd.change('t', () => {
+        vd.add({ type: 'line', layer: '0', x1: -5, y1: -1, x2: 15, y2: -1 });   // under the label: hidden by its mask
+        vd.add({ type: 'text', layer: '0', x: 0, y: 0, h: 1, s: 'SE-AV', ha: 'left', va: 'top', ww: 6, mt: '\\pxqc;SE-AV', bgm: { color: 'bg', scale: 1.2 } });
+        vd.add({ type: 'poly', layer: '0', closed: true, pts: [{ x: -0.15, y: 0.15, b: 0 }, { x: 6.15, y: 0.15, b: 0 }, { x: 6.15, y: -1.15, b: 0 }, { x: -0.15, y: -1.15, b: 0 }] });   // its frame, drawn after it, inside the mask
+        vd.add({ type: 'line', layer: '0', x1: 50, y1: 0, x2: 60, y2: 0 });   // away from the mask: with the other lines
+        });
+        const vv = Object.assign(Object.create(View.prototype), { doc: vd, caches: new WeakMap(), cx: 0, cy: 0, zoom: 1, w: 800, h: 600, x0: 0, y0: 0, tw: 0, state: { selection: new Set() }, invalidate() {} });
+        const cache = vv.cacheOf(vd.model);
+        ok(cache.runs.length === 1 && cache.masks.length === 1 && cache.over.length === 1 && cache.over[0].n === 4 && cache.paths.reduce((n, p) => n + p.n, 0) === 2, 'the frame drawn after a masked text is stroked over its mask; the line before it stays under, a line elsewhere is not moved', JSON.stringify(cache.runs.map((r) => [r.fills.length, r.paths.length, r.masks.length, r.over.length, r.texts.length])));
+      } finally { if (!had) delete globalThis.Path2D; }
+    }
+    // a step that changes only a sheet (a viewport's view after panning inside it) keeps the model's version: its picture is not built again
+    const md = new Doc(), sheet = new Map();
+    md.layouts.push({ name: 'A0', paper: { w: 1189, h: 841, unit: 'mm', x0: 0, y0: 0 }, entities: sheet });
+    sheet.set(9001, { type: 'viewport', layer: '0', x: 100, y: 100, w: 50, h: 50, cx: 0, cy: 0, s: 1 });
+    md.change('draw', () => md.add({ type: 'line', layer: '0', x1: 0, y1: 0, x2: 1, y2: 1 }));
+    const m0 = md.modelVersion, v0 = md.version;
+    md.change('viewport view', () => md.update(9001, { ...sheet.get(9001), cx: 5 }, sheet));
+    ok(md.version === v0 + 1 && md.modelVersion === m0, 'a sheet-only step moves the version but not the model\'s', `${md.version} ${md.modelVersion}`);
+    md.change('draw', () => md.add({ type: 'line', layer: '0', x1: 2, y1: 2, x2: 3, y2: 3 }));
+    md.undo();
+    ok(md.modelVersion > m0 + 1, 'a model change and an undo move the model\'s version on');
+  }
   // the layout carries runs; line widths follow them
   const lay = G.textLayout(a);
   ok(lay.runs && lay.runs.length === lay.lines.length && lay.runs[0].map((r) => r.text).join('') === lay.lines[0], 'the layout has the lines as runs (same text)', lay.runs && lay.runs.map((r) => r.map((x) => x.text).join('|')).join(' // '));
@@ -7583,7 +7770,7 @@ section('SHX fonts: read, drawn as strokes, kept in styles and files (0.8 D8.7; 
   const Mk = await import(pathToFileURL(path.join(ROOT, 'tools/cadcraft-test/make-shx-fonts.mjs')).href);
   ok(Object.entries(Mk.FONTS).every(([n, mk]) => Buffer.compare(Buffer.from(mk()), fs.readFileSync(path.join(SD, n))) === 0), 'fixtures/shx/*.shx are exactly what tools/cadcraft-test/make-shx-fonts.mjs writes');
   const blk = font('cc-block.shx');
-  ok(blk.kind === 'shapes' && blk.name === 'CCBLOCK' && blk.above === 8 && blk.below === 2 && blk.shapes.size === 9, 'shapes font: header (name, above, below) and its shape table');
+  ok(blk.kind === 'shapes' && blk.name === 'CCBLOCK' && blk.above === 8 && blk.below === 2 && blk.shapes.size === 11, 'shapes font: header (name, above, below) and its shape table');
   const g = (c, f = blk) => Sx.glyphStrokes(f, c);
   ok(JSON.stringify(g(76).strokes) === '[[0,8,0,0,5,0]]' && g(76).endX === 7, 'vector bytes and displacements: L is (0,8)→(0,0)→(5,0), the pen ends at 7');
   const O = g(79).strokes[0];
@@ -7598,7 +7785,7 @@ section('SHX fonts: read, drawn as strokes, kept in styles and files (0.8 D8.7; 
   ok(Z.length > 20 && near(Math.hypot(Z[0] - Z[Z.length - 2], Z[1] - Z[Z.length - 1]), 8, 1e-6), 'fractional arc: four octants (180°) of radius 4 span a chord of 8');
   const T = Sx.textStrokes(blk, 'LL', 16);
   ok(T.advance === 28 && T.strokes.length === 2 && near(T.strokes[1][0], 14) && near(T.strokes[0][1], 16), 'text: scaled by height / above (16 high = ×2), the next letter at its advance');
-  ok(Sx.textStrokes(blk, 'L L', 8).advance === 7 + 5 + 7 && Sx.textStrokes(blk, 'Q', 8).missing === 1, 'a space advances by its shape; a code the font lacks is counted missing and leaves a gap');
+  ok(Sx.textStrokes(blk, 'L L', 8).advance === 7 + 5 + 7 && Sx.textStrokes(blk, 'Q', 8).missing === 1, 'a space advances by its shape; a code the font lacks is counted missing');
   ok(Sx.textStrokes(font('cc-pre.shx'), 'ab', 8).strokes[2][0] === 8 && Sx.textStrokes(font('cc-pre.shx'), 'ab', 8, { reverse: true }).strokes[1][0] === 4 + 0, 'reverse: the letters are laid out last to first (visual-order fonts)', JSON.stringify(Sx.textStrokes(font('cc-pre.shx'), 'ab', 8, { reverse: true }).strokes));
   const uni = font('cc-uni.shx');
   ok(uni.kind === 'unifont' && Sx.textStrokes(uni, 'اب', 8).strokes.length === 3 && Sx.textStrokes(uni, 'ل', 8).strokes.length === 2, 'unifont: code points above 255 (Arabic block) draw; a two-byte sub-shape call works', JSON.stringify(Sx.textStrokes(uni, 'اب', 8).strokes.length));
@@ -7651,7 +7838,7 @@ section('SHX fonts: read, drawn as strokes, kept in styles and files (0.8 D8.7; 
   d.change('t', () => { const e = d.all()[0]; d.update(e.id, { ...e, ha: 'center', rot: Math.PI / 2, wf: 0.5, obl: 0 }); });
   got.strokes.length = 0; walkFn(d, d.all(), out, {});
   const cx = got.strokes.flatMap((q) => [q.x1, q.x2]), cy = got.strokes.flatMap((q) => [q.y1, q.y2]);
-  ok(near(Math.min(...cx), 84, 1e-6) && near(Math.max(...cx), 100, 1e-6) && near(Math.min(...cy), 43, 1e-6) && near(Math.max(...cy), 55, 1e-6), 'centred (about the 14-wide half-width text), turned 90° and half width: the strokes follow the text\'s own placement', JSON.stringify([Math.min(...cx), Math.max(...cx), Math.min(...cy), Math.max(...cy)]));
+  ok(near(Math.min(...cx), 84, 1e-6) && near(Math.max(...cx), 100, 1e-6) && near(Math.min(...cy), 44, 1e-6) && near(Math.max(...cy), 56, 1e-6), 'centred (about the half-width text\'s ink: 14 long less the 2 of room after its last letter), turned 90° and half width: the strokes follow the text\'s own placement', JSON.stringify([Math.min(...cx), Math.max(...cx), Math.min(...cy), Math.max(...cy)]));
   T2.LIB.setReverse('cc-block', true);
   ok(T2.styleFont(d, d.all()[0])?.reverse === true, 'a reversed font reverses its text');
   T2.LIB.remove('cc-block');
@@ -7668,6 +7855,96 @@ section('SHX fonts: read, drawn as strokes, kept in styles and files (0.8 D8.7; 
   }
   const dflt = new Doc(); dflt.load(readDxf(writeDxf(new Doc()).text));
   ok(!dflt.textStyles.has('Standard'), 'a Standard style in the default font is not kept as a style of its own');
+  // ---- formatted text in loaded fonts, as AutoCAD 2027 draws it (measured there with its own fonts; here with ours) ----
+  {
+    const Mt = await load('mtext.js');
+    const Fn = await load('font.js');
+    const { UNDERLINE_DROP } = await load('mtext-draw.js');
+    ok(JSON.stringify(g(86).strokes) === '[[0,8,3,0,6,8]]' && g(86).endX === 8, 'code 0E: the command after it, with all its operands, is for vertical text only and is left out', JSON.stringify([g(86).strokes, g(86).endX]));
+    const q = Sx.textStrokes(blk, 'Q', 8);
+    ok(JSON.stringify(q.strokes) === '[[1,0,1,8]]' && q.advance === 3 && Sx.charGlyph(blk, 'Q').missing === true && !Sx.charGlyph(blk, 'L').missing && near(Sx.charAdvance(blk, 'L'), 7 / 8) && near(Sx.textAdvance(blk, 'L L', 8), 19), 'a character the font lacks is drawn as the font\'s question mark; a character\'s advance in text heights', JSON.stringify(q));
+    ok(big.ranges.length === 1 && big.ranges[0][0] === 0xa1 && big.ranges[0][1] === 0xfe && big.shapes.size === 3, 'bigfont: the header as AutoCAD writes it (entry size, shapes, lead-byte ranges), then 8-byte index entries', JSON.stringify([big.ranges, big.shapes.size]));
+    // a font with a glyph taller than a capital (a bracket: from 2 under the line to 10, with 2 units of room either side), kept as the alternate font
+    const Lb = [...Mk.UP, ...Mk.disp(0, 8), ...Mk.DOWN, ...Mk.vec(8, 12), ...Mk.vec(5, 0), ...Mk.UP, ...Mk.disp(2, 0)];
+    const tall = Mk.shapesFont({ name: 'CCTALL', above: 8, below: 2, glyphs: { 76: Lb, 40: [...Mk.UP, ...Mk.disp(2, -2), ...Mk.DOWN, ...Mk.vec(12, 4), ...Mk.UP, ...Mk.disp(2, -10)], 32: [...Mk.UP, ...Mk.disp(5, 0)] } });
+    const r = new Doc();
+    r.load({ textStyles: [['Standard', { font: 'cc-block.shx', h: 0, wf: 1, obl: 0 }], ['Plain', { font: 'arial.ttf', h: 0, wf: 1, obl: 0 }], ['Gone', { font: 'romans.shx', h: 0, wf: 1, obl: 0 }], ['Bare', { font: 'simplex', h: 0, wf: 1, obl: 0 }]], entities: [] });
+    T2.useDoc(r);
+    const rich = (mt, more = {}) => ({ type: 'text', x: 0, y: 0, h: 8, layer: '0', style: 'Plain', s: Mt.plainOf(mt), mt, ...more });
+    const plain = (s, more = {}) => ({ type: 'text', x: 0, y: 0, h: 8, layer: '0', s, ...more });
+    const draw = (e) => {
+      const got = { strokes: [], texts: [], calls: [] };
+      walkFn(r, [e], { stroke: (c, p) => { got.calls.push(c); got.strokes.push(...p); }, fill() {}, text: (c, te) => got.texts.push(te), point() {}, viewport() {} }, {});
+      const xs = got.strokes.flatMap((p) => [p.x1, p.x2]), ys = got.strokes.flatMap((p) => [p.y1, p.y2]);
+      got.box = got.strokes.length ? [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map((v) => Math.round(v * 1e6) / 1e6) : null;
+      return got;
+    };
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    // no font loaded: nothing changes
+    const mixed = '{\\Fcc-block|c0;LL} x';
+    const before = G.textLayout(rich(mixed)), b0 = draw(rich(mixed));
+    ok(!before.runs.flat().some((u) => u.shx) && !b0.strokes.length && b0.texts.length === 1 && !b0.texts[0].shxDone && T2.fontFor('cc-block', 'F') === null, 'with no font loaded a formatted text is laid out and drawn by the canvas, as before');
+
+    T2.LIB.add('cc-block.shx', bytes('cc-block.shx'));
+    // \F names a shape font's file: its run is strokes, set by the font's advances; the rest of the text stays the canvas'
+    const m1 = draw(rich(mixed)), l1 = G.textLayout(rich(mixed));
+    ok(l1.runs[0][0].shx && !l1.runs[0][1].shx && near(l1.runs[0][0].w, 14) && near(l1.runs[0][1].x, 14) && m1.strokes.length === 4 && same(m1.box, [0, 0, 12, 8]) && m1.texts.length === 1 && m1.texts[0].shxDone === true && m1.texts[0].mt === mixed, 'a run in a loaded shape font (\\Fname|c0;) is strokes, its width the font\'s advance; the text goes on to the canvas marked, for its other runs', JSON.stringify([m1.box, m1.strokes.length, m1.texts.length, l1.runs[0].map((u) => [u.x, u.w, !!u.shx])]));
+    { const d2 = new Doc(); d2.load({ textStyles: [...r.textStyles], entities: [rich(mixed), rich('{\\Fcc-block|c0;LL}', { y: 20 })] }); T2.useDoc(d2);
+      const v2 = Pl.displayList(d2, Pl.modelSheet(d2, { area: { minX: -5, minY: -20, maxX: 60, maxY: 40 } })), pdf = await Pl.toPdf(v2);
+      ok(v2.views[0].texts.length === 1 && v2.views[0].texts[0].e.shxDone === true && v2.views[0].strokes.reduce((n, q) => n + q.prims.length, 0) >= 8 && pdf.bytes.length > 500, 'plotting: the stroke runs are vectors in the display list and the PDF; only the text with a typeface run is left as text, marked', JSON.stringify([v2.views[0].texts.length, v2.views[0].strokes.length]));
+      T2.useDoc(r); }
+    const all = draw(rich('{\\Fcc-block|c0;LL}'));
+    ok(all.strokes.length === 4 && all.texts.length === 0, 'a text all in shape fonts leaves nothing for the canvas');
+    // heights, widths, tracking, the oblique angle, colours
+    ok(same(draw(rich('{\\Fcc-block|c0;L\\H2x;L}')).box, [0, 0, 17, 16]) && near(G.textLayout(rich('{\\Fcc-block|c0;L\\H2x;L}')).widths[0], 21), '\\H2x: the run is twice as tall and its advance twice as long', JSON.stringify(draw(rich('{\\Fcc-block|c0;L\\H2x;L}')).box));
+    ok(same(draw(rich('{\\Fcc-block|c0;\\W2;L}')).box, [0, 0, 10, 8]) && near(G.textLayout(rich('{\\Fcc-block|c0;\\W2;L}')).widths[0], 14), '\\W2: twice as wide', JSON.stringify(draw(rich('{\\Fcc-block|c0;\\W2;L}')).box));
+    ok(same(draw(rich('{\\Fcc-block|c0;\\T2;LL}')).box, [0, 0, 19, 8]) && near(G.textLayout(rich('{\\Fcc-block|c0;\\T2;LL}')).widths[0], 28), '\\T2: each letter\'s advance doubled, its shape kept', JSON.stringify(draw(rich('{\\Fcc-block|c0;\\T2;LL}')).box));
+    const lean = draw(rich('{\\Fcc-block|c0;\\Q45;L}'));
+    ok(same(lean.box, [0, 0, 8, 8]) && near(lean.strokes[0].x1, 8) && near(lean.strokes[0].y1, 8), '\\Q45: the run leans 45° about its baseline', JSON.stringify(lean.box));
+    const col = draw(rich('{\\Fcc-block|c0;L{\\C1;L}L}'));
+    ok(col.calls.length === 2 && col.calls[0] !== col.calls[1] && col.strokes.length === 6, 'colours: one batch of strokes per colour (\\C1 red between two letters in the text\'s own)', JSON.stringify(col.calls));
+    // stacked fractions and rules
+    const stk = draw(rich('{\\Fcc-block|c0;\\SL/L;}')), sw = G.STACK_SCALE * 7;
+    ok(stk.strokes.length === 5 && near(G.textLayout(rich('{\\Fcc-block|c0;\\SL/L;}')).widths[0], sw) && stk.strokes.some((p) => near(p.y1, p.y2) && near(p.y1, 0.36 * 8) && near(Math.abs(p.x2 - p.x1), sw)), 'a stacked fraction: both parts in strokes at the stack\'s size, with the bar between them', JSON.stringify(stk.box));
+    const und = draw(rich('{\\Fcc-block|c0;\\LLL\\l\\OL\\o\\KL}'));
+    const rules = und.strokes.filter((p) => near(p.y1, p.y2) && Math.abs(p.x2 - p.x1) > 6).map((p) => [Math.round(p.x1), Math.round(p.x2), Math.round(p.y1 * 100) / 100]);
+    ok(und.strokes.length === 8 + 3 && rules.some((u) => same(u, [0, 14, Math.round(-UNDERLINE_DROP * 800) / 100])) && rules.some((u) => same(u, [14, 21, 9.28])) && rules.some((u) => same(u, [21, 28, 2.88])), 'underline, overline and strike-through are rules along the run', JSON.stringify(rules));
+    // wrapping by the font's advances; lines 5/3 of the height apart; the first baseline a capital under the top
+    const w40 = G.textLayout(rich('{\\Fcc-block|c0;LL LL LL}', { ww: 40, va: 'top' })), w50 = G.textLayout(rich('{\\Fcc-block|c0;LL LL LL}', { ww: 50, va: 'top' })), w52 = G.textLayout(rich('{\\Fcc-block|c0;LL LL LL}', { ww: 52, va: 'top' }));
+    ok(same(w40.lines, ['LL LL', 'LL']) && w50.lines.length === 2 && w52.lines.length === 1 && near(w40.baselines[0], -8) && near(w40.baselines[0] - w40.baselines[1], 8 * 5 / 3), 'a formatted text wraps by the shape font\'s advances (52 long: wraps at 50, not at 52); lines 5/3 apart', JSON.stringify([w40.lines, w50.lines.length, w52.lines.length, w40.baselines]));
+    const p40 = G.textLayout(plain('LL LL LL', { ww: 40, va: 'top' }));
+    ok(same(p40.lines, ['LL LL', 'LL']) && near(p40.baselines[0], -8) && near(p40.widths[0], 33), 'so does a text without codes whose style\'s font is loaded');
+    const ctr = G.textLayout(rich('{\\Fcc-block|c0;\\pxqc;LL}', { ww: 40, va: 'top' })), cd = draw(rich('{\\Fcc-block|c0;\\pxqc;LL}', { ww: 40, va: 'top' }));
+    ok(near((cd.box[0] + cd.box[2]) / 2, 20) && ctr.runs[0].some((u) => u.shx), 'a centred paragraph (\\pxqc) is centred by its ink in the wrap width', JSON.stringify(cd.box));
+
+    // the font drawn in place of one that is not there (FONTALT: simplex.shx), as AutoCAD decides it
+    ok(T2.styleFont(r, plain('L', { style: 'Gone' })) === null && draw(rich('{\\Fnosuch|c0;L}')).strokes.length === 0, 'without simplex.shx a font that is not loaded stays with the built-in face');
+    T2.LIB.add('simplex.shx', tall);
+    ok(T2.FONT_ALT === 'simplex.shx' && T2.styleFont(r, plain('L', { style: 'Gone' }))?.name === 'simplex' && T2.styleFont(r, plain('L', { style: 'Bare' }))?.name === 'simplex' && T2.styleFont(r, plain('L', { style: 'Plain' })) === null && draw(plain('L', { style: 'Gone' })).strokes.length === 2, 'a style whose .shx font is not loaded is drawn in simplex.shx when that is; a style may name a font without ".shx"; a typeface\'s file is left alone');
+    ok(draw(rich('{\\Fnosuch|c0;L}')).strokes.length === 2 && draw(rich('{\\Fnosuch.shx|c0;L}')).strokes.length === 2 && draw(rich('{\\fNoSuchFace|b0|i0|c0|p34;L}')).strokes.length === 0, 'where typefaces cannot be asked for (Node): an unknown \\F file is simplex, an unknown \\f typeface stays a typeface');
+    const generic = (fam) => (/monospace$/.test(fam) ? 600 : /sans-serif$/.test(fam) ? 500 : 450);
+    Fn.setFontMeasure((fam, s) => (/^"(nosuchface|nosuch|cordiaupc)"/i.test(fam) ? generic(fam) : /^"/.test(fam) ? 432 : generic(fam)) * String(s).length);
+    T2.LIB.add('cc-pre.shx', bytes('cc-pre.shx'));   // (a change in the library: what was decided about each name is decided again)
+    ok(Fn.fontInstalled('Arial') === true && Fn.fontInstalled('CordiaUPC') === false && Fn.fontInstalled('Verdana') === true && Fn.fontInstalled('swiss.ttf') === null, 'a typeface the computer lacks measures exactly as each generic fallback; one it has does not');
+    const miss = draw(rich('{\\fCordiaUPC|b0|i0|c0|p34;L}')), have = draw(rich('{\\fVerdana|b0|i0|c0|p34;L}'));
+    ok(miss.strokes.length === 2 && miss.texts.length === 0 && have.strokes.length === 0 && have.texts.length === 1 && !have.texts[0].shxDone, 'a typeface that is not on the computer (\\fCordiaUPC) is drawn in simplex strokes; one that is stays a typeface');
+    ok(draw(rich('{\\Fverdana|c0;L}')).strokes.length === 0 && draw(rich('{\\Fnosuch|c0;L}')).strokes.length === 2 && draw(rich('{\\Fromans|c0;L}')).strokes.length === 2 && draw(rich('{\\Fcc-block|c0;L}')).strokes.length === 2, '\\Fname with no such shape font: the typeface of that name when the computer has one (\\Farial|c0; is Arial), else simplex');
+    Fn.setFontMeasure(null);
+
+    // a glyph taller than a capital (a bracket, an accented capital) and the room around the ink — the alternate font has a "(" 1.25 high
+    const sf = T2.styleFont(r, plain('L', { style: 'Bare' }));
+    ok(near(sf.rise('L(L'), 1.25) && sf.rise('LL') === 1 && same(sf.ends('(L'), [0.25, 0.25]) && same(sf.ends('L('), [0, 0.25]) && near(sf.adv('(L'), 11 / 8), 'a font\'s ink: how far a string rises above a capital, and the room before its first stroke and after its last');
+    const t1 = G.textLayout(plain('(L', { style: 'Bare', ww: 100, va: 'top' })), t2 = G.textLayout(plain('L\n(L', { style: 'Bare', va: 'top' })), t0 = G.textLayout(plain('L\nL', { style: 'Bare', va: 'top' }));
+    ok(near(t1.baselines[0], -10) && near(t0.baselines[0], -8) && near(t0.baselines[0] - t0.baselines[1], 8 * 5 / 3) && near(t2.baselines[0] - t2.baselines[1], 8 * (5 / 3 + 0.25)), 'a line with a tall glyph starts that much lower under the top, and is that much further under the line above', JSON.stringify([t1.baselines, t2.baselines]));
+    const i1 = draw(plain('(L', { style: 'Bare', ww: 100, va: 'top' })), i2 = draw(plain('(L', { style: 'Bare' })), i3 = draw(plain('L(', { style: 'Bare', ha: 'right' })), i4 = draw(plain('L(', { style: 'Bare', ha: 'center' }));
+    ok(near(i1.box[0], 0) && near(i2.box[0], 2) && near(i3.box[2], 0) && near(i4.box[2], 4.5), 'a multi-line text\'s line starts at its ink; a single-line text starts at its point, room and all, and ends (right, centre) where its last stroke does', JSON.stringify([i1.box, i2.box, i3.box, i4.box]));
+
+    // with the fonts gone everything is as it was
+    T2.LIB.clear();
+    const after = G.textLayout(rich(mixed)), a0 = draw(rich(mixed));
+    ok(same(after.widths, before.widths) && same(after.baselines, before.baselines) && !after.runs.flat().some((u) => u.shx) && !a0.strokes.length && a0.texts.length === 1 && !a0.texts[0].shxDone, 'with the fonts removed the text is laid out and drawn exactly as before they were loaded');
+    T2.useDoc(d);
+  }
 }
 
 section('OLELIST: the OLE objects a DWG carries, a copy of the picture where you say (0.8 D7.23; ole-cmd.js)');
@@ -7732,6 +8009,117 @@ section('CTB import: a colour-dependent table from a file (0.8 DC.14; ctb.js —
   const Ps = await load('plotstyle.js');
   const out = Ps.applyPen({ ...r.table, name: 'x' }, '#ff0000', -3);
   ok(out.color === '#8080ff' && out.lw === 0.5, 'a red (colour 1) stroke plots blue at 50 % screening (#8080ff) and 0.50 mm with the imported table', JSON.stringify(out));
+}
+
+section('A pasted picture kept inside the drawing; an OLE object\'s metafile painted as it is (ole.js, metafile.js, pastepic.js)');
+{
+  const PP = await load('pastepic.js');
+  const Ole = await load('ole.js');
+  const Mf = await load('metafile.js');
+  const Pic = await load('pictures.js');
+  const { saveDwg } = await load('dwg-save.js');
+  const { readDwg } = await load('dwg/read.js');
+  // --- a compound file written here is read back stream for stream (small streams, big ones, names in any order)
+  const many = [];
+  for (let i = 0; i < 11; i++) many.push({ path: 'S' + 'x'.repeat(i % 4) + i, data: Uint8Array.from({ length: i * 900 + (i % 3) }, (_, k) => (k * 7 + i) & 255) });
+  const back = Ole.readCfb(Ole.writeCfb(many));
+  ok(back && back.size === many.length && many.every((m) => { const g = back.get(m.path); return g && g.length === m.data.length && g.every((v, k) => v === m.data[k]); }), 'writeCfb: eleven streams, small and big, read back the same');
+  // --- a picture as an OLE object: the static "Picture (Enhanced Metafile)" class, its frame's corners, the bitmap inside
+  const img = { w: 3, h: 2, rgb: Uint8Array.from([255, 0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30, 40, 50, 60, 70, 80, 90]) };
+  const corners = [{ x: 0, y: 20 }, { x: 30, y: 20 }, { x: 30, y: 0 }, { x: 0, y: 0 }];
+  const data = Ole.olePictureData(img, corners, { item: 4 });
+  const cfb = data.subarray(128), streams = Ole.readCfb(cfb), dvh = new DataView(data.buffer);
+  ok(data[0] === 0x81 && data[1] === 0x55 && dvh.getUint32(124, true) === cfb.length && dvh.getUint32(110, true) === 4 && dvh.getUint16(98, true) === 3000 && dvh.getUint16(100, true) === 2000,
+    'olePictureData: the position header (81 55, the size of the frame, the item number, the length of the compound file)');
+  ok(streams && ['\x01Ole', '\x01CompObj', 'CONTENTS'].every((n) => streams.has(n)) && Ole.oleTitle(cfb) === 'Picture (Enhanced Metafile)', 'its compound file has the three streams of a static picture and names its class');
+  const got = Ole.oleCorners(data);
+  ok(got && got.every((c, i) => nearPt(c, corners[i].x, corners[i].y)), 'the corners are read back');
+  const con = streams.get('CONTENTS'), cdv = new DataView(con.buffer, con.byteOffset, con.byteLength);
+  ok(cdv.getUint32(0, true) === 108 && cdv.getUint32(4, true) === 1 && cdv.getUint32(112, true) === 1 && cdv.getUint32(112 + 48, true) === con.length - 112, 'CONTENTS: the header\'s size, the header, then the whole metafile');
+  const prev = Ole.olePreview(cfb), off = prev ? new DataView(prev.bytes.buffer, prev.bytes.byteOffset).getUint32(10, true) : 0;
+  ok(prev && prev.w === 3 && prev.h === 2 && prev.mime === 'image/bmp' && [...prev.bytes.subarray(off, off + 3)].join() === '30,20,10' && [...prev.bytes.subarray(off + 12, off + 15)].join() === '0,0,255',
+    'the bitmap inside is read back pixel for pixel (bottom row first, blue green red)', JSON.stringify(prev && [prev.w, prev.h, prev.mime]));
+  // --- pasted into a drawing: one undo step, an OLE block, saved in the DWG and read back where it was put
+  const d = new Doc();
+  const steps = d.undoStack.length;
+  const r = PP.placeEmbeddedPicture(d, img, { at: { x: 10, y: 20 }, width: 30 });
+  const ref = d.all().find((e) => e.type === 'insert'), fr = Ole.oleFrame(d.blocks.get(ref?.block));
+  ok(r.ok && r.embedded && ref?.block === '*O1' && nearPt(ref, 10, 20) && fr?.pic && fr.ole.dwg && d.pictures.has(fr.pic.file) && d.undoStack.length === steps + 1, 'placeEmbeddedPicture: an OLE picture block at the point, its picture with the drawing, one undo step', JSON.stringify(r));
+  ok(PP.picturesToSave(d, 'x.dwg').length === 0, 'no file is written beside the drawing for it');
+  ok(PP.placeEmbeddedPicture(d, { w: 4000, h: 4000, rgb: new Uint8Array(0) }).error === 'pic.paste.toobig' && PP.placeEmbeddedPicture(d, { w: 2, h: 2, rgb: new Uint8Array(3) }).error === 'pic.paste.notpicture', 'a picture too big to keep inside, or without its pixels, is refused');
+  for (const v of ['2018', '2000']) {
+    const sv = saveDwg(d, { version: v }), m = readDwg(sv.bytes);
+    const b = new Doc(); b.load(importDwg(m, { versionTag: 'x' }));
+    const ref2 = b.all().find((e) => e.type === 'insert'), fr2 = Ole.oleFrame(b.blocks.get(ref2?.block));
+    const xs = fr2 ? fr2.pts.map((q) => q.x + ref2.x) : [], ys = fr2 ? fr2.pts.map((q) => q.y + ref2.y) : [];
+    ok(sv.report?.counts?.OLE2FRAME === 1 && fr2?.pic && fr2.pic.w === 3 && fr2.pic.h === 2 && near(Math.min(...xs), 10) && near(Math.max(...xs), 40) && near(Math.min(...ys), 20) && near(Math.max(...ys), 40) && b.pictures.has(fr2.pic.file),
+      'DWG ' + v + ': saved as an OLE2FRAME and read back with its picture, 30 × 20 at (10, 20)', JSON.stringify([xs, ys]));
+  }
+  // --- a picture pasted on a sheet leaves the model's picture alone (the display cache of the model is kept: view.js cacheKey)
+  const s2 = new Doc();
+  s2.change('t', () => { s2.add({ type: 'line', x1: 0, y1: 0, x2: 1, y2: 0 }); s2.setLayouts([{ name: 'A0', paper: { w: 1189, h: 841, unit: 'mm', x0: 0, y0: 0 }, entities: new Map() }]); });
+  s2.setSpace('A0');
+  const mv = s2.modelVersion;
+  PP.placeEmbeddedPicture(s2, img, { at: { x: 5, y: 5 }, width: 30 });
+  const onSheet = s2.modelVersion === mv && s2.space.size === 1;
+  s2.setSpace(null);
+  PP.placeEmbeddedPicture(s2, img, { at: { x: 5, y: 5 }, width: 30 });
+  ok(onSheet && s2.modelVersion === mv + 1, 'pasted on a sheet: the model\'s version stays; pasted in the model: it moves', JSON.stringify([mv, s2.modelVersion, onSheet]));
+  // --- an enhanced metafile: clips, a shaded rectangle, a font by name, a device whose pixels are not square
+  const cat = (...l) => { const o = new Uint8Array(l.reduce((n, x) => n + x.length, 0)); let at = 0; for (const x of l) { o.set(x, at); at += x.length; } return o; };
+  const s32 = (...v) => { const o = new Uint8Array(4 * v.length), dv = new DataView(o.buffer); v.forEach((x, i) => dv.setInt32(4 * i, x | 0, true)); return o; };
+  const emr = (type, body) => cat(s32(type, 8 + body.length), body);
+  const u16s = (t) => { const o = new Uint8Array(2 * t.length); for (let i = 0; i < t.length; i++) { o[2 * i] = t.charCodeAt(i) & 255; o[2 * i + 1] = t.charCodeAt(i) >> 8; } return o; };
+  const hdr = () => { const b = new Uint8Array(80), dv = new DataView(b.buffer);
+    dv.setInt32(8, 399, true); dv.setInt32(12, 199, true); dv.setInt32(24, 10000, true); dv.setInt32(28, 10000, true);   // bounds 400 × 200 px; frame 100 × 100 mm
+    dv.setUint32(32, 0x464d4520, true); dv.setUint32(36, 0x10000, true); dv.setUint32(48, 1, true); dv.setUint16(52, 1, true);
+    dv.setInt32(64, 400, true); dv.setInt32(68, 200, true); dv.setInt32(72, 100, true); dv.setInt32(76, 100, true);   // the device: 400 × 200 px on 100 × 100 mm
+    return emr(1, b); };
+  const font = (ih, h, weight, italic, face) => { const lf = new Uint8Array(92), dv = new DataView(lf.buffer); dv.setInt32(0, h, true); dv.setInt32(16, weight, true); lf[20] = italic; lf.set(u16s(face), 28); return emr(82, cat(s32(ih), lf)); };
+  const text = (x, y, t, dx) => emr(84, cat(s32(0, 0, -1, -1), s32(1), new Uint8Array(8), s32(x, y), s32(t.length, 76, 0), s32(0, 0, 0, 0), s32(76 + 2 * t.length + (t.length & 1 ? 2 : 0)), u16s(t), new Uint8Array(t.length & 1 ? 2 : 0), s32(...dx)));
+  const vert = (x, y, cr, cg, cb) => { const o = new Uint8Array(16), dv = new DataView(o.buffer); dv.setInt32(0, x, true); dv.setInt32(4, y, true); dv.setUint16(8, cr << 8, true); dv.setUint16(10, cg << 8, true); dv.setUint16(12, cb << 8, true); return o; };
+  const emf = cat(hdr(),
+    emr(33, new Uint8Array(0)), emr(30, s32(10, 10, 50, 50)), emr(43, s32(0, 0, 100, 100)), emr(34, s32(-1)),   // save, clip, a rectangle, restore
+    emr(118, cat(s32(0, 0, 0, 0), s32(2, 1, 0), vert(100, 20, 0, 0, 255), vert(200, 60, 255, 255, 255), s32(0, 1))),   // a rectangle shaded blue to white, left to right
+    font(1, -24, 700, 1, 'Calibri'), emr(37, s32(1)), emr(22, s32(0)),
+    text(120, 100, 'Hi', [14, 6]),
+    emr(33, new Uint8Array(0)), emr(30, s32(0, 0, 10, 10)), emr(30, s32(20, 20, 30, 30)), emr(43, s32(0, 0, 100, 100)), emr(34, s32(-1)),   // two clips that share nothing: the rectangle is not drawn
+    emr(14, new Uint8Array(12)));
+  const mf = Mf.readMetafile(emf);
+  const [rc, gr, tx] = mf?.items || [];
+  ok(mf && mf.items.length === 3 && mf.skippedCount === 0 && near(mf.rect.x1, 400) && near(mf.rect.y1, 200), 'EMF: every record read, nothing left out; a frame of 100 × 100 mm is 400 × 200 of this device\'s pixels', JSON.stringify(mf && [mf.items.length, mf.skipped, mf.rect]));
+  ok(rc?.t === 'poly' && JSON.stringify(rc.clip) === '[[10,10,50,50]]' && !gr?.clip && !tx?.clip, 'IntersectClipRect clips what follows, RestoreDC ends it; what is wholly clipped away is not kept');
+  ok(gr?.t === 'grad' && gr.c0 === '#0000ff' && gr.c1 === '#ffffff' && gr.vert === false && gr.x0 === 100 && gr.x1 === 200, 'GradientFill (rectangles): the two colours and the direction');
+  ok(tx?.t === 'text' && tx.font === 'Calibri' && tx.bold && tx.italic && tx.size === 24 && tx.adv === 20 && tx.va === 'top' && tx.rx === 120 && tx.ry === 100, 'text: the font\'s name, weight and slant, its height, where it starts, and how wide the record says it is', JSON.stringify(tx));
+  ok(/^"Calibri", "Carlito"/.test(Mf.metafileFontFamily('Calibri')) && /sans-serif$/.test(Mf.metafileFontFamily('Calibri')), 'a font is asked for by name, then by its metric twin, then by kind', Mf.metafileFontFamily('Calibri'));
+  // painted on a canvas (a recording stand-in): white first, the clip, the shading, the text in its font
+  const calls = [];
+  const grads = [];
+  const ctx = new Proxy({ measureText: () => ({ width: 16, fontBoundingBoxAscent: 75, fontBoundingBoxDescent: 25 }), createLinearGradient: (...a) => { const g = { at: a, stops: [], addColorStop(o, c) { this.stops.push(c); } }; grads.push(g); return g; } }, {
+    get: (t, k) => (k in t ? t[k] : (...a) => { calls.push([k, ...a]); }),
+    set: (t, k, v) => { t[k] = v; calls.push(['=' + String(k), v]); return true; },
+  });
+  const res = Mf.paintMetafile(ctx, mf, { px: 2 });
+  const names = calls.map((c) => c[0]);
+  const fontSet = calls.find((c) => c[0] === '=font' && /Calibri/.test(c[1]) && / 24(\.0+)?px/.test(c[1]));
+  ok(calls.some((c) => c[0] === '=fillStyle' && c[1] === '#ffffff') && names.includes('clip') && grads.length === 1 && grads[0].stops.join() === '#0000ff,#ffffff' && near(grads[0].at[0], 100) && near(grads[0].at[2], 200),
+    'paintMetafile: a white ground, the clip, the shading from blue to white across the rectangle', JSON.stringify([grads, names.slice(0, 30)]));
+  ok(fontSet && /italic/.test(fontSet[1]) && /bold|700/.test(fontSet[1]) && calls.some((c) => c[0] === 'fillText' && c[1] === 'Hi') && res.texts === 1, 'the text is written in its own font, bold and slanted, 24 px high', JSON.stringify([fontSet, res]));
+  ok(names.indexOf('save') >= 0 && names.filter((n) => n === 'save').length === names.filter((n) => n === 'restore').length, 'every save is restored');
+  // the object's picture is the metafile itself; without a canvas (here) its parts are drawn instead, each naming that picture
+  const oleData = cat(Uint8Array.from([0x81, 0x55]), new Uint8Array(126), Ole.writeCfb([{ path: 'CONTENTS', data: cat(s32(108), emf) }]));
+  const odv = new DataView(oleData.buffer); [[0, 50], [100, 50], [100, 0], [0, 0]].forEach(([x, y], i) => { odv.setFloat64(2 + 24 * i, x, true); odv.setFloat64(10 + 24 * i, y, true); });
+  const parts = Ole.oleParts({ data: oleData, dwg: { flags: 2, mode: 0 } }, '*O9');
+  const pframe = parts.block.entities[0], rest = parts.block.entities.slice(1);
+  ok(parts.picture?.mime === 'image/emf' && /\.emf$/.test(parts.picture.key) && parts.picture.w === 400 && parts.picture.h === 200 && pframe.pic?.file === parts.picture.key && parts.vector?.drawn === 3,
+    'an OLE object that cached a metafile: its picture is that metafile, 400 × 200', JSON.stringify([parts.picture?.key, parts.picture?.w, parts.picture?.h, parts.vector]));
+  ok(rest.length >= 3 && rest.every((e) => e.mf === true && e.mfp === parts.picture.key), 'its parts are in the block too, each naming the picture that stands for them');
+  const od = new Doc();
+  Pic.picturesOf(od).set(parts.picture.key, parts.picture);
+  od.change('t', () => { od.defineBlock(parts.block); od.add({ ...parts.insert, layer: '0' }); });
+  let nText = 0, nPic = 0;
+  walkFn(od, [...od.model.values()], { stroke() {}, fill() {}, point() {}, text() { nText++; }, picture() { nPic++; } });
+  ok(Pic.paintsMetafiles() === false && nText === 1 && nPic === 0, 'where nothing can paint a metafile (Node) the parts are drawn and the metafile picture is not handed out', JSON.stringify([Pic.paintsMetafiles(), nText, nPic]));
 }
 
 section('Text to diagram: Mermaid, PlantUML, D2, a from-to list → blocks and connectors (0.8 SU.883; diagram.js, diagram-cmd.js)');
@@ -8199,15 +8587,35 @@ section('0.9.1: typed coordinates count from the last point, MTEXT lines as tall
   const plain = G.textLayout({ ...base });
   ok(near(plain.baselines[0], -2.5) && near(plain.baselines[1], -2.5 - 2.5 * G.LINE_SPACING) && near(plain.box.h, 2.5 * (1 + G.LINE_SPACING)), 'plain text lays out as before');
   const big = G.textLayout({ ...base, mt: 'FIRST LINE\\P{\\H3x;SECOND LINE}' });
-  ok(near(big.baselines[0], -2.5) && near(big.baselines[1], -2.5 - 7.5 * G.LINE_SPACING), 'a line of 3x text sits 3x the spacing below the line above', JSON.stringify(big.baselines));
+  // As AutoCAD 2027 sets the lines (measured on its screen): from one baseline to the next = a third of the upper line's height + a third
+  // of the text's own height + the lower line's height. Lines at the text's own height are 5/3 apart, as before.
+  ok(near(big.baselines[0], -2.5) && near(big.baselines[1], -2.5 - 2.5 * (1 / 3 + 1 / 3 + 3)), 'a line of 3x text sits its own height plus the gap of the line above below it', JSON.stringify(big.baselines));
   ok(big.baselines[0] - big.baselines[1] > 7.5, 'the bigger second line clears the first (it overlapped before)');
-  ok(near(big.box.h, 2.5 + 7.5 * G.LINE_SPACING) && near(big.box.y, -big.box.h), 'the box grows with it');
+  ok(near(big.box.h, 2.5 + 2.5 * (2 / 3 + 3)) && near(big.box.y, -big.box.h), 'the box grows with it');
   const top = G.textLayout({ ...base, va: 'baseline', mt: '{\\H3x;FIRST LINE}\\PSECOND LINE' });
-  ok(near(top.baselines[0], 0) && near(top.baselines[1], -2.5 * G.LINE_SPACING) && near(top.box.y + top.box.h, 7.5), 'a bigger first line: its top is 3x up, the next line keeps its own spacing', JSON.stringify(top.baselines));
+  ok(near(top.baselines[0], 0) && near(top.baselines[1], -2.5 * (3 / 3 + 1 / 3 + 1)) && near(top.box.y + top.box.h, 7.5), 'a bigger first line: its top is 3x up, the next line sits its gap lower', JSON.stringify(top.baselines));
   const mid = G.textLayout({ ...base, va: 'middle', mt: 'FIRST LINE\\P{\\H3x;SECOND LINE}' });
   ok(near(mid.box.y, -mid.box.h / 2), 'middle justification centres the real height');
   const mix = G.textLayout({ ...base, s: 'ab CD ef\nnext', mt: 'ab {\\H2x;CD} ef\\Pnext' });
-  ok(near(mix.baselines[0], -5) && near(mix.baselines[0] - mix.baselines[1], 2.5 * G.LINE_SPACING), 'part of a line bigger: that line is as tall as its tallest text', JSON.stringify(mix.baselines));
+  ok(near(mix.baselines[0], -5) && near(mix.baselines[0] - mix.baselines[1], 2.5 * (2 / 3 + 1 / 3 + 1)), 'part of a line bigger: that line is as tall as its tallest text, and the next line sits a third of it lower', JSON.stringify(mix.baselines));
+  {
+    // AutoCAD 2027, a table cell in Arial 0.3 high, middle centre: "EXTINTOR DE INCÊNDIO" over "TIPO CARRETA" 1.795 heights apart, "CUIDADO RISCO"
+    // over "DE INCÊNDIO" the same — a line with an accented capital takes half the accent's height more, above it and below it
+    const cellA = G.textLayout({ type: 'text', x: 0, y: 0, h: 0.3, s: 'EXTINTOR DE INCÊNDIO\nTIPO CARRETA', ha: 'center', va: 'middle', font: 'Arial' });
+    const cellB = G.textLayout({ type: 'text', x: 0, y: 0, h: 0.3, s: 'CUIDADO RISCO\nDE INCÊNDIO', ha: 'center', va: 'middle', font: 'Arial' });
+    const pitch = (l, k = 0) => l.baselines[k] - l.baselines[k + 1];
+    ok(Math.abs(pitch(cellA) / 0.3 - 1.795) < 0.03 && near(pitch(cellA), pitch(cellB)), 'a line with an accented capital is set further from its neighbour, above or below', JSON.stringify([pitch(cellA) / 0.3, pitch(cellB) / 0.3]));
+    ok(Math.abs(cellA.baselines[0] / 0.3 - 0.358) < 0.04 && Math.abs(cellB.baselines[0] / 0.3 - 0.474) < 0.04, '…and middle counts the accent above the first line and below the last', JSON.stringify([cellA.baselines[0] / 0.3, cellB.baselines[0] / 0.3]));
+    // five lines at \H0.55556x of a 0.45 text (0.25 high), top left: first baseline 0.279 below the top, lines 2.15 / 2.04 / 2.06 / 2.16 heights apart
+    const five = G.textLayout({ type: 'text', x: 0, y: 0, h: 0.45, s: 'INDENTIFICAÇÃO DA \nLOTAÇÃO MAXIMA \nADMITIDA NO RECINTO \nDE REUNIÃO DE \nPÚBLICO', mt: '\\A1;\\pi0.48139;{\\H0.55556x;\\C0;INDENTIFICAÇÃO DA \\P\\pi0.67179;LOTAÇÃO MAXIMA \\P\\pi0.25986;ADMITIDA NO RECINTO \\P\\pi0.87617;DE REUNIÃO DE \\P\\pi1.48583;PÚBLICO}', ha: 'left', va: 'top', ww: 4.4623, font: 'Arial' });
+    const p5 = [0, 1, 2, 3].map((k) => pitch(five, k) / 0.25);
+    ok(five.lines.length === 5 && Math.abs(-five.baselines[0] - 0.279) < 0.004 && [2.15, 2.037, 2.056, 2.16].every((v, k) => Math.abs(p5[k] - v) < 0.03), 'smaller text in a taller text: the gap keeps a third of the text\'s own height', JSON.stringify([five.baselines[0], p5]));
+    const one = G.textLayout({ type: 'text', x: 0, y: 0, h: 1, wf: 1, s: 'PÚBLICO', ha: 'left', va: 'top' });
+    ok(near(one.baselines[0], -1) && near(one.box.h, 1), 'a single-line text is not moved by its accent');
+    // a blank left at a bigger height at the end of a line (a sign: 0.18 text, the blank 2.1 times): AutoCAD sets the lines 2.258 and 2.93 heights apart
+    const sign = G.textLayout({ type: 'text', x: 0, y: 0, h: 0.18, s: 'REVEILLON 2023 / 2024\nLOTAÇÃO MÁXIMA PERMITIDA  \n75.000 PESSOAS ', mt: '\\A1;{\\H1.11111x;\\C7;\\c16579836;REVEILLON 2023 / 2024\\P\\H0.9x;LOTAÇÃO MÁXIMA PERMITIDA \\H2.10124x; \\H0.47591x;\\P75.000 PESSOAS\\Ftxt|c0;\\H1.70483x; }', ha: 'center', va: 'middle' });
+    ok(Math.abs(pitch(sign, 0) / 0.18 - 2.258) < 0.03 && Math.abs(pitch(sign, 1) / 0.18 - 2.93) < 0.13, 'a taller blank at the end of a line moves the lines apart by part of its height, not all of it', JSON.stringify([pitch(sign, 0) / 0.18, pitch(sign, 1) / 0.18]));
+  }
   const wrap = G.textLayout({ type: 'text', s: 'aaa bbb ccc ddd', mt: 'aaa {\\H3x;bbb ccc} ddd', h: 2.5, ls: 1, ww: 30, ha: 'left', va: 'top', x: 0, y: 0 });
   ok(wrap.lines.length === 2 && wrap.lines[0] === 'aaa bbb' && wrap.widths.every((w) => w <= 30), 'wrapping measures bigger runs at their own size', JSON.stringify([wrap.lines, wrap.widths]));
 }
@@ -8480,6 +8888,728 @@ section('OPT.3: letters of your own never collide with what a prompt already rea
   } finally { Ok.applyOptionKeys('', { lookup: null }); }
 }
 
+// ---------------------------------------------------------------------------
+section('Blocks drawn by reference on screen: built once, the same picture; level of detail (blockforms.js, view.js without a canvas)');
+{
+  const { View } = await load('view.js');
+  const BF = await load('blockforms.js');
+  const { runNow } = await load('slices.js');
+  const keepPath2D = globalThis.Path2D;
+  // a Path2D that keeps its numbers (triples: 0 moveTo, 1 lineTo, 2 an arc's centre, 3 its radius), and a canvas that records what is
+  // stroked and filled, through which matrix, how wide and in which colour
+  globalThis.Path2D = class { constructor() { this.ops = []; } moveTo(x, y) { this.ops.push(0, x, y); } lineTo(x, y) { this.ops.push(1, x, y); } arc(cx, cy, r) { this.ops.push(2, cx, cy, 3, r, 0); } };
+  try {
+    const canvas = () => {
+      const st = { m: [1, 0, 0, 1, 0, 0], lineWidth: 1, strokeStyle: '', fillStyle: '', globalAlpha: 1 }, strokes = [], fills = [];
+      const ctx = new Proxy(st, {
+        get(t, k) {
+          if (k === 'setTransform') return (a, b, c, d, e, f) => { t.m = [a, b, c, d, e, f]; };
+          if (k === 'stroke') return (p) => { if (p) strokes.push({ p, m: t.m, w: t.lineWidth * Math.hypot(t.m[0], t.m[1]), look: t.strokeStyle + '|' + t.globalAlpha }); };
+          if (k === 'fill') return (p) => { if (p && p.ops) fills.push({ p, m: t.m, look: t.fillStyle + '|' + t.globalAlpha.toFixed(3) }); };
+          return k in t ? t[k] : () => {};
+        },
+        set(t, k, v) { t[k] = v; return true; },
+      });
+      return { ctx, strokes, fills };
+    };
+    // what was drawn, per look (and stroke width in device px): how many segments, their length, where they are (moments of their middles)
+    const sums = (list) => {
+      const by = new Map();
+      for (const { p, m, w, look } of list) {
+        const key = look + (w === undefined ? '' : '|' + w.toFixed(3)), o = p.ops;
+        let s = by.get(key), lx = 0, ly = 0;
+        if (!s) by.set(key, s = [0, 0, 0, 0, 0, 0, 0, 0]);
+        for (let i = 0; i < o.length; i += 3) {
+          if (o[i] === 3) { s[7] += o[i + 1] * Math.hypot(m[0], m[1]); continue; }
+          const x = m[0] * o[i + 1] + m[2] * o[i + 2] + m[4], y = m[1] * o[i + 1] + m[3] * o[i + 2] + m[5];
+          if (o[i] === 1) { const mx = (lx + x) / 2, my = (ly + y) / 2; s[0]++; s[1] += Math.hypot(x - lx, y - ly); s[2] += mx; s[3] += my; s[4] += mx * mx; s[5] += my * my; s[6] += mx * my; }
+          else if (o[i] === 2) { s[0] += 1e6; s[2] += x; s[3] += y; }
+          lx = x; ly = y;
+        }
+      }
+      return by;
+    };
+    const same = (A, B) => A.size === B.size && [...A].every(([k, a]) => { const b = B.get(k); return !!b && a.every((v, i) => Math.abs(v - b[i]) <= 1e-7 * Math.max(1, Math.abs(v))); });
+    const why = (A, B) => 'looks ' + A.size + ' / ' + B.size + ' ' + [...A].filter(([k, a]) => !B.get(k) || a.some((v, i) => Math.abs(v - B.get(k)[i]) > 1e-7 * Math.max(1, Math.abs(v)))).slice(0, 2).map(([k, a]) => k + ' ' + a.map((v) => +v.toFixed(3)) + ' <> ' + (B.get(k) || []).map((v) => +v.toFixed(3))).join(' ; ');
+    const texts = (c) => c.texts.map((t) => [t.color, t.e.s, t.e.x.toFixed(6), t.e.y.toFixed(6), (t.e.h || 0).toFixed(6), (((t.e.rot || 0) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI)).toFixed(6)].join('|')).sort().join('\n');
+    const points = (c) => c.points.map((p) => [p.color, p.x.toFixed(6), p.y.toFixed(6)].join('|')).sort().join('\n');
+
+    // a part of 400 lines on three kinds of layer and colour, a fill, a text, a point, a circle and bolts (a block of 240 lines: twice as
+    // a reference inside the part, one of them mirrored, and once stretched)
+    let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const lines = (n, o) => Array.from({ length: n }, () => { const x = rnd() * 100, y = rnd() * 100; return { type: 'line', x1: x, y1: y, x2: x + rnd() * 8 - 4, y2: y + rnd() * 8 - 4, ...o }; });
+    const doc = new Doc();
+    doc.addLayer({ name: 'A', color: 1 }); doc.addLayer({ name: 'B', color: 5 }); doc.addLayer({ name: 'Det', color: 3 });
+    doc.blocks.set('BOLT', { name: 'BOLT', base: { x: 0, y: 0 }, entities: lines(240, { layer: '0', color: 0 }).map((e) => ({ ...e, x1: e.x1 / 20, y1: e.y1 / 20, x2: e.x2 / 20, y2: e.y2 / 20 })) });
+    doc.blocks.set('PART', { name: 'PART', base: { x: 0, y: 0 }, entities: [
+      ...lines(150, { layer: '0', color: null }), ...lines(150, { layer: 'Det', color: null, lw: 0.5 }), ...lines(100, { layer: '0', color: 0 }),
+      { type: 'hatch', layer: 'Det', color: 2, solid: true, loops: [[10, 10, 40, 10, 40, 30, 10, 30, 10, 10]] },
+      { type: 'text', layer: '0', color: null, x: 5, y: 5, h: 0.01, rot: 0, s: 'P-1', ha: 'left', va: 'baseline' },
+      { type: 'point', layer: '0', color: null, x: 50, y: 50 },
+      { type: 'circle', layer: '0', color: null, cx: 60, cy: 60, r: 3 },
+      { type: 'insert', layer: '0', color: null, block: 'BOLT', x: 10, y: 10, sx: 1, sy: 1, rot: 0.3 },
+      { type: 'insert', layer: 'Det', color: 6, block: 'BOLT', x: 70, y: 20, sx: -0.5, sy: 0.5, rot: 0 },
+      { type: 'insert', layer: '0', color: null, block: 'BOLT', x: 30, y: 80, sx: 1, sy: 2, rot: 0 },
+    ] });
+    doc.change('draw', () => {
+      doc.add({ type: 'line', layer: 'A', x1: -400, y1: -50, x2: 500, y2: 400 }, doc.model);
+      doc.add({ type: 'line', layer: 'B', x1: -400, y1: 400, x2: 500, y2: -50 }, doc.model);
+      doc.add({ type: 'insert', layer: 'A', block: 'PART', x: 0, y: 0, sx: 1, sy: 1, rot: 0 }, doc.model);
+      doc.add({ type: 'insert', layer: 'B', block: 'PART', x: 200, y: 50, sx: -2, sy: 2, rot: 0.5 }, doc.model);
+      doc.add({ type: 'insert', layer: 'A', block: 'PART', x: -300, y: 0, sx: 1, sy: 3, rot: 0 }, doc.model);
+      doc.add({ type: 'insert', layer: 'A', color: 4, block: 'PART', x: 0, y: 250, sx: 1, sy: 1, rot: 0 }, doc.model);
+    });
+    const pal = () => ({ ink: '#ffffff', bg: '#000000', cc: new Map(), isDark: true });
+    const mkView = (o) => Object.assign(Object.create(View.prototype), { doc, caches: new WeakMap(), frzCaches: new WeakMap(), w: 2000, h: 1600, x0: 0, y0: 0, dpr: 2, _dark: true, _modelPal: pal(), _sheetPal: pal(), lwDisplay: false, invalidate() {}, paperPxPerMm: () => 4 }, o);
+    const build = (v) => runNow(v.cacheSteps(doc.model, null, null, v.cacheKey(doc.model), '', null));
+    const draw = (v, cache, k = 1, cx = 50, cy = 150) => { const c = canvas(); v.drawCache(c.ctx, cache, [k, 0, 0, -k, v.w / 2 - k * cx, v.h / 2 + k * cy]); return c; };
+    const vFlat = mkView({ blockForms: false, lod: false }), vForms = mkView({ lod: false }), vLod = mkView({});
+    const flat = build(vFlat), forms = build(vForms);
+    ok(!flat.placed && forms.placed === 3 && forms.forms.placed === 9 && forms.segs === flat.segs && flat.segs > 3000, 'three references of the part are placed as built blocks, the stretched one is expanded as before; as many segments either way', JSON.stringify([flat.placed, forms.placed, forms.forms, flat.segs, forms.segs]));
+    ok(forms.paths.reduce((n, p) => n + p.n, 0) < flat.segs / 2,'the picture itself holds a fraction of the segments (the rest is in the blocks, once)');
+    const dF = draw(vFlat, flat), dB = draw(vForms, forms);
+    ok(same(sums(dF.strokes), sums(dB.strokes)), 'the same lines are stroked: every colour and width in pixels, as many segments, as long, in the same places', why(sums(dF.strokes), sums(dB.strokes)));
+    ok(same(sums(dF.fills), sums(dB.fills)) && dF.fills.length > 0, 'the same fills', why(sums(dF.fills), sums(dB.fills)));
+    ok(texts(flat) === texts(forms) && flat.texts.length === 4 && points(flat) === points(forms) && flat.points.length === 4, 'the same texts and points, each through its reference');
+    ok(dB.strokes.every((s) => Math.abs(s.w - 2) < 1e-9), 'a line of a reference scaled 2 is as wide in pixels as any other (1 px at 2 device px per px)');
+    vFlat.lwDisplay = vForms.lwDisplay = true;
+    const wF = sums(draw(vFlat, flat).strokes), wB = sums(draw(vForms, forms).strokes);
+    ok(same(wF, wB) && new Set([...wB.keys()].map((k) => k.split('|').pop())).size > 1, 'lineweights shown: the same widths in pixels as expanded, whatever the reference\'s scale', why(wF, wB));
+    vFlat.lwDisplay = vForms.lwDisplay = false;
+    // draw order: the part's red lines (ByLayer on 0, reference on the red layer) belong with the red line drawn before the blue one
+    {
+      const base = dB.strokes[0].m, own = forms.runs[0].lines.filter((e) => e.cls !== undefined);
+      const iBlue = dB.strokes.findIndex((s) => s.p === own[1].path), iPiece = dB.strokes.findIndex((s) => s.m[4] !== base[4] || s.m[0] !== base[0]);
+      ok(own[0].ord < own[1].ord && iPiece > 0 && iPiece < iBlue && dB.strokes[iPiece].look === dB.strokes[0].look && dB.strokes.slice(iBlue).some((s) => s.m[4] !== base[4]),
+        'a reference\'s lines of a look are drawn with the picture\'s lines of that look begun before it, not after all of them', JSON.stringify([iPiece, iBlue]));
+    }
+    // off the screen: nothing of a reference is sent; too small to see: one stroke each
+    {
+      const ownN = forms.runs.reduce((n, r) => n + r.paths.length, 0);
+      const far = draw(vForms, forms, 1, 1e6, 1e6);
+      ok(far.strokes.length === ownN && far.fills.length === forms.fills.filter((f) => !f.form).length, 'references off the screen: only the picture\'s own batches are sent', far.strokes.length + ' / ' + ownN);
+      const lod = build(vLod), tiny = draw(vLod, lod, 1e-4, 50, 150);
+      const base = tiny.strokes[0].m, isM = (m, q) => m.every((x, i) => x === q[i]), dots = tiny.strokes.filter((s) => isM(s.m, [1, 0, 0, 1, 0, 0]));
+      ok(lod.placed === 3 && dots.length > 0 && dots.reduce((n, s) => n + s.p.ops.length / 6, 0) <= 12 && tiny.strokes.every((s) => isM(s.m, [1, 0, 0, 1, 0, 0]) || isM(s.m, base) || isM(s.m, [2, 0, 0, 2, 0, 0])),
+        'references smaller than a pixel: a short stroke each, in screen pixels', JSON.stringify([dots.length, tiny.strokes.length]));
+      ok(tiny.strokes.reduce((n, s) => n + s.p.ops.length / 6, 0) < 60, 'and the whole picture at that zoom is a few dozen strokes, not thousands', String(tiny.strokes.reduce((n, s) => n + s.p.ops.length / 6, 0)));
+      vLod.w = vLod.h = vFlat.w = vFlat.h = 4e6;   // (a pane wide enough to hold it all at 1,000 px per unit)
+      const near = sums(draw(vLod, lod, 1000).strokes), nearF = sums(draw(vFlat, flat, 1000).strokes);
+      vLod.w = vFlat.w = 2000; vLod.h = vFlat.h = 1600;
+      ok(same(near, nearF), 'with level of detail on, a zoom where every object is larger than a pixel draws the full picture', why(near, nearF));
+    }
+    // built once: an edit of the model, a layer turned off and on, a layer's colour
+    {
+      const first = forms.forms.built;
+      doc.change('MOVE', () => { const e = [...doc.model.values()].find((q) => q.type === 'line'); doc.update(e.id, { ...e, x1: e.x1 - 1 }, doc.model); });
+      const again = build(vForms);
+      ok(first >= 3 && again.forms.built === 0 && again.forms.kept >= 3 && again.placed === 3, 'after an edit of the model no block is built again', JSON.stringify([first, again.forms]));
+      const setLayer = (name, o) => doc.change('LAYER', () => { const s = doc.layerState(); doc.setLayerState({ list: s.list.map((l) => (l.name === name ? { ...l, ...o } : l)), current: s.current }); });
+      setLayer('Det', { on: false });
+      const offB = build(vForms), offF = build(vFlat);
+      ok(offB.forms.built >= 1 && offB.segs < forms.segs && same(sums(draw(vFlat, offF).strokes), sums(draw(vForms, offB).strokes)), 'a layer inside the block turned off: the blocks that asked about it are built without it; the same picture as expanded', JSON.stringify(offB.forms));
+      setLayer('Det', { on: true });
+      const onB = build(vForms);
+      ok(onB.forms.built === 0 && onB.segs === forms.segs, 'turned on again: the blocks built before are used again', JSON.stringify(onB.forms));
+      setLayer('A', { color: 2 });
+      const colB = build(vForms), colF = build(vFlat);
+      ok(colB.forms.built >= 3 && same(sums(draw(vFlat, colF).strokes), sums(draw(vForms, colB).strokes)), 'a layer\'s colour changed: every block is built again, in the new colour', JSON.stringify(colB.forms));
+    }
+    // walk.js's `share` as plots use it (ORS2.12): a plain true or false, a collector that shares nothing
+    {
+      const bodies = [];
+      let own = 0;
+      const sink = { stroke() { own++; }, fill() {}, text() {}, point() {}, share(info) {
+        if (info.name !== 'PART') return false;
+        let n = 0;
+        for (const _ of info.run({ stroke() { n++; }, fill() {}, text() {}, point() {} }, null)) { /* a generator: run to its end */ }
+        bodies.push(n);
+        return true;
+      } };
+      walkFn(doc, [...doc.model.values()], sink);
+      ok(own === 2 && bodies.length === 4 && bodies.every((n) => n === 400 + 3 * 240 + 1), 'an output whose share answers true takes each body once through run, the blocks inside it drawn out; nothing of the reference is drawn twice', JSON.stringify([own, bodies]));
+    }
+    // doc.defsVersion: what the built blocks are kept by
+    {
+      const d2 = new Doc(); d2.addLayer({ name: 'L', color: 1 });
+      const v0 = d2.defsVersion; let id = null;
+      d2.change('LINE', () => { id = d2.add({ type: 'line', layer: 'L', x1: 0, y1: 0, x2: 1, y2: 1 }, d2.model); });
+      d2.change('MOVE', () => { const e = [...d2.model.values()][0]; d2.update(e.id, { ...e, x2: 5 }, d2.model); });
+      const s = d2.layerState();
+      d2.change('LAYOFF', () => d2.setLayerState({ list: s.list.map((l) => (l.name === 'L' ? { ...l, on: false, frozen: true } : l)), current: s.current }));
+      d2.undo(); d2.undo(); d2.redo();
+      const v1 = d2.defsVersion;
+      d2.change('LAYCOL', () => d2.setLayerState({ list: s.list.map((l) => (l.name === 'L' ? { ...l, color: 3 } : l)), current: s.current }));
+      const v2 = d2.defsVersion;
+      d2.undo();
+      ok(v1 === v0 && v2 !== v1 && d2.defsVersion !== v2 && d2.version > 6, 'drawing, moving, undo, redo and layers on or off leave defsVersion; a layer\'s colour (and its undo) moves it', JSON.stringify([v0, v1, v2, d2.defsVersion, d2.version]));
+    }
+    // the order of the lines in a run: chunks of a look, in the order they were begun (what one batch per look was)
+    {
+      const seg = (n, x = 0) => Array.from({ length: n }, (_, i) => ({ k: 'L', x1: x + i, y1: 0, x2: x + i + 500, y2: 900 }));
+      const ext = { minX: 0, minY: 0, maxX: 1000, maxY: 1000 };
+      const a = new BF.RunList({ ext, lod: false });
+      a.stroke('a', seg(10), -3, null); a.stroke('b', seg(10), -3, null); a.stroke('a', seg(10), -3, null);
+      const b = new BF.RunList({ ext, lod: false });
+      b.stroke('a', seg(2000), -3, null); b.stroke('b', seg(1), -3, null); b.stroke('a', seg(1000), -3, null);
+      const tell = (l) => l.finish()[0].lines.map((e) => e.color + e.n).join(' ');
+      ok(tell(a) === 'a20 b10' && tell(b) === 'a2000 b1 a1000' && BF.PATH_SEGS === 2500, 'lines of a look join its open batch; a full batch (2,500 segments) is followed by a new one, drawn after what was begun meanwhile', tell(a) + ' / ' + tell(b));
+      // level of detail: 500 specks along a line, a line across the picture, another look after them
+      const l = new BF.RunList({ ext });
+      l.stroke('r', [{ k: 'L', x1: 0, y1: 0, x2: 1000, y2: 1000 }], -3, null);
+      for (let i = 0; i < 500; i++) l.stroke('r', [{ k: 'L', x1: i, y1: 5, x2: i + 0.01, y2: 5.01 }], -3, null);
+      l.stroke('g', [{ k: 'L', x1: 0, y1: 10, x2: 900, y2: 10 }], -3, null);
+      l.stroke('t', [{ k: 'L', x1: 2, y1: 2, x2: 2.01, y2: 2.01 }], -3, { alpha: 0.5 });
+      const run = l.finish()[0], at = (L) => run.lines.filter((e) => (e.lvl !== undefined ? e.lvl === L : e.cls >= L));
+      const n = (es, mark) => es.filter((e) => (e.lvl !== undefined) === mark).reduce((s, e) => s + e.n, 0);
+      const L1 = BF.lodLevel(l.t0, 1), L100 = BF.lodLevel(l.t0, 0.01);
+      ok(BF.lodLevel(l.t0, 1000) === 0 && n(at(0), false) === 503 && n(at(0), true) === 0, 'zoomed in (a speck is 14 px): every segment, no marks');
+      ok(L1 > 0 && n(at(L1), false) === 3 && n(at(L1), true) === 500, 'at 1 px per unit the 500 specks (0.014 px) are one mark each; the long lines and the see-through one are drawn in full', JSON.stringify([L1, n(at(L1), false), n(at(L1), true)]));
+      ok(L100 > L1 && n(at(L100), true) >= 10 && n(at(L100), true) <= 40, 'at 100 units per px: one mark per half pixel of them', String(n(at(L100), true)));
+      const iG = run.lines.findIndex((e) => e.color === 'g');
+      ok(run.lines.every((e, i) => e.color !== 'r' || i < iG), 'the marks are drawn in their look\'s place in the order (before the look begun after it)');
+      const off = new BF.RunList({ ext, lod: false });
+      off.stroke('r', [{ k: 'L', x1: 0, y1: 0, x2: 0.01, y2: 0.01 }], -3, null);
+      ok(off.t0 === 0 && BF.lodLevel(off.t0, 1e-6) === 0 && off.finish()[0].lines.every((e) => e.lvl === undefined), 'level of detail off: no marks, everything drawn at any zoom');
+    }
+  } finally { if (keepPath2D === undefined) delete globalThis.Path2D; else globalThis.Path2D = keepPath2D; }
+}
+
+section('The picture for the graphics card: records, cover, pages; the painter with a stand-in card (glgeom.js, glpaint.js, blockforms.js, view.js)');
+{
+  const G = await load('glgeom.js');
+  const { GeoPath, packGeo, BoxIndex, SUB } = G;
+  const f32 = Math.fround, PI = Math.PI;
+  // ---- records: lines (two 32-bit parts a number, from the lesser end), arcs in quarter pieces, a fill's closed rings with their boxes
+  {
+    const [a0, s0] = G.arcSweep(0, PI / 2), [a1, s1] = G.arcSweep(0, PI / 2, true), [, s2] = G.arcSweep(0, 2 * PI), [, s3] = G.arcSweep(1, 1), [a4, s4] = G.arcSweep(0, -PI / 2), [a5, s5] = G.arcSweep(PI / 2, 0, true);
+    ok(near(a0, 0) && near(s0, PI / 2) && near(a1, -1.5 * PI) && near(s1, 1.5 * PI) && near(s2, 2 * PI) && s3 === 0 && near(a4, 0) && near(s4, 1.5 * PI) && near(a5, 0) && near(s5, PI / 2),
+      'an arc as the canvas reads it: clockwise or counterclockwise, the long way round, a whole circle, nothing', JSON.stringify([a0, s0, a1, s1, s2, s3, a4, s4, a5, s5]));
+    const X = 1e7 + 0.123456789, Y = -3e6 - 0.987654321;
+    const p = new GeoPath(); p.look = 7; p.moveTo(X, Y); p.lineTo(X + 5, Y + 2);
+    const q = new GeoPath(); q.look = 7; q.moveTo(X + 5, Y + 2); q.lineTo(X, Y);
+    const a = p.a;
+    ok(p.n === 1 && a[0] === f32(X) && a[1] === f32(Y) && near(a[0] + a[4], X, 1e-6) && near(a[1] + a[5], Y, 1e-6) && near(a[2], 5, 1e-5) && near(a[3], 2, 1e-5) && a[6] === 7 && a[7] === 0,
+      'a line ten million units from the origin is kept to a millionth of a unit (32 bits alone: half a unit)', JSON.stringify([a[0] + a[4] - X, a[1] + a[5] - Y, Math.abs(f32(X) - X)]));
+    ok(Array.from(q.a.subarray(0, 8)).join() === Array.from(a.subarray(0, 8)).join(), 'the same line drawn the other way round is the same record');
+    const t = new GeoPath(); t.look = 1;
+    t.moveTo(100.1, 50.3); t.lineTo(110.1, 50.3);                 // a line
+    t.moveTo(110.1, 50.3); t.lineTo(100.1, 50.3);                 // again, the other way
+    t.moveTo(100.1 + 1e-13, 50.3); t.lineTo(110.1, 50.3);         // again, worked out a little differently
+    t.moveTo(100.1, 50.3 + 1e-4); t.lineTo(110.1, 50.3 + 1e-4);   // another line, a ten-thousandth away
+    t.arc(0, 0, 5, 0, 2 * PI); t.arc(0, 0, 5, 0, 2 * PI);         // a circle, twice
+    t.moveTo(0, 0); t.lineTo(1, 1);
+    t.done();
+    ok(t.n === 7 && t.a[7] === 0 && near(t.a[8 + 1] + t.a[8 + 5], 50.3001, 1e-9) && t.a[2 * 8 + 7] > 0 && t.a[5 * 8 + 7] > 0 && t.a[6 * 8 + 7] === 0 && t.done().n === 7,
+      'a batch loses the lines and arcs it has twice (a canvas strokes a batch as one shape; the card would blend a doubled line bolder); a line a hair away stays', String(t.n));
+    const c = new GeoPath(); c.look = 3; c.arc(100, 50, 20, 0, 2 * PI);
+    const starts = [0, 1, 2, 3].map((j) => c.a[j * 8 + 3]);
+    ok(c.n === 4 && [0, 1, 2, 3].every((j) => c.a[j * 8] === 100 && c.a[j * 8 + 1] === 50 && c.a[j * 8 + 2] === 20 && near(c.a[j * 8 + 7], PI / 2, 1e-6) && c.a[j * 8 + 6] === 3)
+      && near(starts[0], 0) && near(starts[1], PI / 2, 1e-6) && near(Math.abs(starts[2]), PI, 1e-6) && near(starts[3], -PI / 2, 1e-6) && c.x0 === 80 && c.x1 === 120 && c.y0 === 30 && c.y1 === 70,
+      'a circle is four quarter arcs (centre, radius, start, sweep): round at any zoom, no polygon', JSON.stringify(starts));
+    const c2 = new GeoPath(); c2.arc(0, 0, 5, 0, 100 * PI / 180);
+    const c3 = new GeoPath(); c3.arc(0, 0, 5, PI / 2, 0, true);
+    ok(c2.n === 2 && near(c2.a[7], 50 * PI / 180, 1e-6) && near(c2.a[8 + 3], 50 * PI / 180, 1e-6) && c3.n === 1 && near(c3.a[3], 0) && near(c3.a[7], PI / 2, 1e-6), 'an arc longer than a quarter turn is cut in equal pieces; counterclockwise is the same arc from its other end');
+    const f = new GeoPath(true);
+    f.moveTo(1, 1); f.lineTo(5, 1); f.lineTo(5, 5); f.lineTo(5, 5); f.lineTo(1, 5);   // left open; one edge of no length
+    f.moveTo(10, 10); f.lineTo(12, 10); f.lineTo(11, 13); f.lineTo(10, 10);           // closed by hand
+    f.done();
+    const edge = (i) => Array.from(f.a.subarray(i * 16, i * 16 + 4)).join(), box = (i) => Array.from(f.a.subarray(i * 16 + 8, i * 16 + 12)).join();
+    ok(f.n === 14 && edge(0) === '1,1,5,1' && edge(2) === '5,5,1,5' && edge(3) === '1,5,1,1' && [0, 1, 2, 3].every((i) => box(i) === '1,1,5,5') && edge(4) === '10,10,12,10' && edge(6) === '11,13,10,10' && [4, 5, 6].every((i) => box(i) === '10,10,12,13'),
+      'a fill: every ring closed, an edge of no length dropped, each edge followed by its ring\'s box', f.n + ' ' + edge(3) + ' ' + box(4));
+  }
+  // ---- the shaders' arithmetic: a pixel's cover by an edge (exact area, non-zero rule), by a stroke, the distance to an arc
+  {
+    const cover = (p, px, py) => { let s = 0; for (let i = 0; i < p.n; i += 2) { const o = i * 8, a = p.a; s += G.edgeCover(a[o] + a[o + 4], a[o + 1] + a[o + 5], a[o + 2] + a[o + 6], a[o + 3] + a[o + 7], px, py); } return s; };
+    const sq = new GeoPath(true); sq.moveTo(0.25, 0); sq.lineTo(2.5, 0); sq.lineTo(2.5, 3); sq.lineTo(0.25, 3); sq.done();
+    ok(near(Math.abs(cover(sq, 1.5, 1.5)), 1) && near(Math.abs(cover(sq, 0.5, 1.5)), 0.75) && near(Math.abs(cover(sq, 2.5, 1.5)), 0.5) && near(cover(sq, 3.5, 1.5), 0) && near(cover(sq, -0.5, 1.5), 0) && near(cover(sq, 1.5, 3.5), 0) && near(cover(sq, 30.5, 1.5), 0),
+      'a ring\'s edges add up to the share of each pixel inside it: 1 inside, the exact part on an edge, 0 outside (to the right of it the edges cancel)', [cover(sq, 1.5, 1.5), cover(sq, 0.5, 1.5), cover(sq, 2.5, 1.5), cover(sq, 3.5, 1.5)].join(' '));
+    const tri = new GeoPath(true); tri.moveTo(0.3, 0.2); tri.lineTo(7.6, 1.1); tri.lineTo(3.2, 6.7); tri.done();
+    let area = 0; for (let y = 0; y < 8; y++) for (let x = 0; x < 9; x++) area += Math.abs(cover(tri, x + 0.5, y + 0.5));
+    ok(near(area, 22.42, 1e-5), 'summed over the pixels a triangle\'s cover is its area: nothing is lost or doubled on a slanted edge', String(area));
+    const two = new GeoPath(true); two.moveTo(0, 0); two.lineTo(6, 0); two.lineTo(6, 6); two.lineTo(0, 6); two.moveTo(2, 2); two.lineTo(8, 2); two.lineTo(8, 8); two.lineTo(2, 8); two.done();
+    const hole = new GeoPath(true); hole.moveTo(0, 0); hole.lineTo(6, 0); hole.lineTo(6, 6); hole.lineTo(0, 6); hole.moveTo(2, 2); hole.lineTo(2, 4); hole.lineTo(4, 4); hole.lineTo(4, 2); hole.done();
+    ok(near(Math.abs(cover(two, 3.5, 3.5)), 2) && Math.min(Math.abs(cover(two, 3.5, 3.5)), 1) === 1 && near(Math.abs(cover(two, 0.5, 0.5)), 1) && near(cover(hole, 2.5, 2.5), 0) && near(Math.abs(cover(hole, 0.5, 0.5)), 1),
+      'the non-zero rule as a canvas fill: rings that overlap count once (the sum is capped at 1), a ring turned the other way is a hole');
+    const ink = (hw) => { let s = 0; for (let d = -4; d <= 4; d += 0.001) s += G.lineCover(hw, d) * 0.001; return s; };
+    ok(G.lineCover(0.5, 0) === 1 && G.lineCover(0.5, 0.5) === 0.5 && G.lineCover(0.5, -0.5) === 0.5 && G.lineCover(0.5, 1) === 0 && G.lineCover(1.5, 0) === 1 && near(G.lineCover(1.5, 1.5), 0.5) && near(G.lineCover(0.25, 0), 0.5)
+      && near(ink(0.25), 0.5, 2e-3) && near(ink(0.5), 1, 2e-3) && near(ink(1.3), 2.6, 2e-3), 'a stroke covers each pixel by the share of it inside the stroke: across it the cover adds up to the width, for a thin line too (it fades, it does not break up)');
+    ok(near(G.arcDist(0, 2, 10), 2) && near(G.arcDist(0, -3, 10), 3) && near(G.arcDist(6, -2, 10), 0, 1e-12) && near(G.arcDist(3, 0.5, 1e9), 0.5, 1e-6) && near(G.arcDist(3, -0.5, 1e12), 0.5, 1e-6),
+      'the distance from a pixel to an arc, right for a radius of a billion pixels too (deep zoom on a circle)');
+    // the view's own point is taken away from each part before anything is multiplied: what is on screen is right far from the origin
+    const P = [1000, 0, 0, -1000, -5e9 + 700, 2e9 + 300], Xw = 5000000.737, Yw = 1999999.412;   // 1000 px per unit; the point belongs at (1437, 888)
+    const e = G.eyeOf(P, 1200, 650), g = new GeoPath(); g.moveTo(Xw, Yw); g.lineTo(Xw + 1, Yw);
+    const rx = f32(f32(g.a[0] - e[0]) + f32(g.a[4] - e[2])), ry = f32(f32(g.a[1] - e[1]) + f32(g.a[5] - e[3]));
+    const sx = 1200 + f32(f32(P[0]) * rx), sy = 650 + f32(f32(P[3]) * ry), naive = f32(f32(P[0]) * f32(Xw)) + f32(P[4]);
+    ok(near(sx, 1437, 0.01) && near(sy, 888, 0.01) && Math.abs(naive - 1437) > 50, 'five million units from the origin at 1000 px a unit: the card\'s 32-bit sums put a point within 1/100 px (32 bits alone: hundreds of px off)', [sx, sy, naive].join(' '));
+    ok(G.cssRgb('#fff').join() === '1,1,1,1' && G.cssRgb('#f26722').map((v) => Math.round(v * 255)).join() === '242,103,34,255' && G.cssRgb('rgba(255, 0, 51, 0.5)').join() === '1,0,0.2,0.5' && G.cssRgb('#12345678')[3] === 0x78 / 255 && G.cssRgb('teal') === null && G.cssRgb('#12') === null,
+      'colours as the card takes them');
+  }
+  // ---- pages: batches end to end, fills from an even record, long batches in parts with a box each; what a redraw sends
+  {
+    const mk = (n, look) => { const p = new GeoPath(); p.look = look; let s = 11 + n; const r = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; for (let i = 0; i < n; i++) { const x = r() * 1000, y = r() * 1000; p.moveTo(x, y); p.lineTo(x + r() * 6 + 0.1, y + r() * 6 - 3); } return p; };
+    const ring = new GeoPath(true); ring.moveTo(1, 1); ring.lineTo(5, 1); ring.lineTo(5, 5); ring.lineTo(1, 5);
+    const A = { path: mk(10, 1) }, B0 = { path: mk(3, 1) }, F = { path: ring }, B = { path: mk(2000, 2) }, E = { path: new GeoPath() };
+    const src = B.path.a.slice(0, 2000 * 8), sumOf = (a, n, k) => { let s = 0; for (let j = 0; j < n; j++) s += a[j * 8 + k]; return s; };
+    const pages = packGeo([A, B0, F, B, E], { pageRows: 1 });
+    ok(pages.length === 2 && A.g.page === pages[0] && A.g.first === 0 && A.g.count === 10 && B0.g.first === 10 && F.g.first === 14 && F.g.count === 8 && B.g.page === pages[1] && B.g.first === 0 && B.g.count === 2000 && E.g === null && pages[1].rows === 2 && pages[0].data.length === 1024 * 8,
+      'batches lie end to end in pages (a texture each); a fill starts at an even record; a batch too long for the page left gets the next; an empty one none', JSON.stringify([pages.length, B0.g.first, F.g.first, B.g.first, pages[1].rows]));
+    const d = pages[1].data, subs = B.g.subs;
+    let inside = true, areaSum = 0;
+    for (let j = 0; j < 2000; j++) { const o = j * 8, s = ((j / SUB) | 0) * 4, x1 = d[o] + d[o + 4], y1 = d[o + 1] + d[o + 5], x2 = x1 + d[o + 2], y2 = y1 + d[o + 3]; if (Math.min(x1, x2) < subs[s] - 1e-3 || Math.max(x1, x2) > subs[s + 2] + 1e-3 || Math.min(y1, y2) < subs[s + 1] - 1e-3 || Math.max(y1, y2) > subs[s + 3] + 1e-3) inside = false; }
+    for (let s = 0; s < subs.length; s += 4) areaSum += (subs[s + 2] - subs[s]) * (subs[s + 3] - subs[s + 1]);
+    ok(subs.length === Math.ceil(2000 / SUB) * 4 && inside && near(sumOf(d, 2000, 0), sumOf(src, 2000, 0), 1e-2) && near(sumOf(d, 2000, 2), sumOf(src, 2000, 2), 1e-3) && areaSum / (subs.length / 4) < 0.6 * 1000 * 1000 && A.g.subs === null,
+      'a long batch is put in order along a curve through the plane and cut in parts with a box each: the same records, each inside its part\'s box, the parts compact', (areaSum / (subs.length / 4) / 1e6).toFixed(3));
+    const I = [1, 0, 0, 1, 0, 0], out = [], clip = { x0: 0, y0: 0, x1: 120, y1: 120 };
+    const n = G.seenRanges(B.g, I, clip, out);
+    const inRange = (j) => { for (let i = 0; i < out.length; i += 2) if (j >= out[i] && j < out[i] + out[i + 1]) return true; return false; };
+    let all = true, crossing = 0;
+    for (let j = 0; j < 2000; j++) { const o = j * 8, x1 = d[o] + d[o + 4], y1 = d[o + 1] + d[o + 5], x2 = x1 + d[o + 2], y2 = y1 + d[o + 3]; if (Math.max(x1, x2) >= 0 && Math.min(x1, x2) <= 120 && Math.max(y1, y2) >= 0 && Math.min(y1, y2) <= 120) { crossing++; if (!inRange(j)) all = false; } }
+    const whole = [], none = [5, 5], joined = [];
+    const nWhole = G.seenRanges(B.g, I, { x0: -10, y0: -10, x1: 2000, y1: 2000 }, whole), nNone = G.seenRanges(B.g, I, { x0: 5000, y0: 0, x1: 6000, y1: 100 }, none);
+    G.seenRanges(A.g, I, { x0: -10, y0: -10, x1: 2000, y1: 2000 }, joined); G.seenRanges(B0.g, I, { x0: -10, y0: -10, x1: 2000, y1: 2000 }, joined);
+    const twice = []; G.seenRanges(B.g, [2, 0, 0, 2, 0, 0], { x0: 0, y0: 0, x1: 240, y1: 240 }, twice);
+    ok(n > 0 && n < 2000 && crossing > 0 && all && nWhole === 2000 && whole.join() === '0,2000' && nNone === 0 && none.join() === '5,5' && joined.join() === '0,13' && twice.join() === out.join(),
+      'a redraw sends the card only the parts whose box touches the screen (the whole batch as one range when it is all on it, nothing when it is off); neighbours are one range', n + ' of 2000, ' + crossing + ' cross');
+    const ix = new BoxIndex(0, 0, 100, 100, 8), b = (x0, y0, x1, y1) => ({ x0, y0, x1, y1 });
+    ix.add(b(10, 10, 20, 20), 0); ix.add(b(15, 15, 40, 40), 2); ix.add(b(80, 80, 90, 90), 5);
+    const set = ix.hits(b(18, 18, 19, 19), 9);
+    ok(ix.hit(b(18, 18, 19, 19), 3) === 2 && ix.hit(b(18, 18, 19, 19), 2) === 0 && ix.hit(b(18, 18, 19, 19), 0) === -1 && ix.hit(b(50, 50, 60, 60), 9) === -1 && ix.hit(b(85, 85, 200, 200), 9) === 5 && set.size === 2 && set.has(0) && set.has(2) && ix.hits(b(50, 50, 60, 60), 9) === null,
+      'which earlier runs\' texts a box lies over (the painter puts those texts on the canvas first)');
+  }
+  // ---- the painter itself, on a card that only writes down what it is told; the canvas path beside it
+  const { View } = await load('view.js');
+  const { runNow } = await load('slices.js');
+  const GP = await load('glpaint.js');
+  const kept = { Path2D: globalThis.Path2D, document: globalThis.document, GL: globalThis.WebGL2RenderingContext, warn: console.warn };
+  const ev = [];   // what happened, in order: { kind: 'sums' | 'cover' | 'lines' | 'composite' | 'texts', … }
+  class Card {}
+  const newCard = () => {
+    const K = new Map([['NO_ERROR', 0], ['TEXTURE0', 0x84C0], ['TEXTURE1', 0x84C1], ['TEXTURE2', 0x84C2], ['TEXTURE3', 0x84C3], ['TEXTURE4', 0x84C4]]);
+    const st = { unit: 0, bound: [], prog: null, lost: false };
+    const fns = {
+      getExtension: (n) => (n === 'WEBGL_multi_draw' ? md : n === 'EXT_color_buffer_float' ? {} : null),
+      getParameter: () => 16384, getError: () => 0, isContextLost: () => st.lost,
+      getShaderParameter: () => true, getProgramParameter: () => true, checkFramebufferStatus: () => gl.FRAMEBUFFER_COMPLETE,
+      createProgram: () => ({ u: {}, names: new Set() }), createTexture: () => ({ data: null, rows: [] }), createShader: () => ({}), createFramebuffer: () => ({}), createVertexArray: () => ({}),
+      getUniformLocation: (p, name) => { p.names.add(name); return { p, name }; },
+      useProgram: (p) => { st.prog = p; },
+      uniform1i: (l, v) => { l.p.u[l.name] = v; }, uniform1f: (l, v) => { l.p.u[l.name] = v; }, uniform2f: (l, a, b) => { l.p.u[l.name] = [a, b]; },
+      activeTexture: (u) => { st.unit = u - 0x84C0; }, bindTexture: (t, tex) => { st.bound[st.unit] = tex; },
+      texImage2D: (t, lv, f, w, h, b, fm, ty, data) => { const x = st.bound[st.unit]; if (x) { x.data = data || null; x.rows = []; } },
+      texSubImage2D: (t, lv, x, y, w, h, fm, ty, data) => { const tx = st.bound[st.unit]; if (st.unit === 0) tx.data = data; else if (st.unit === 3) tx.rows[y] = Float32Array.from(data.subarray(0, w * h * 4)); else tx.data = Float32Array.from(data.subarray(0, w * h * 4)); },
+      drawArrays: (mode, first, count) => {   // the fills' boxes painted from their sums: fills first/6 … of the wave's row
+        const p = st.prog;
+        if (!p.names.has('uAcc')) return;
+        const base = p.u.uDraw | 0, q = st.bound[3].rows[Math.floor(base / GP.FQ)], fills = [];
+        for (let i = first / 6; i < (first + count) / 6; i++) { const o = i * GP.PT * 4; fills.push({ box: Array.from(q.subarray(o + 8, o + 12)), col: Array.from(q.subarray(o + 12, o + 16)), ch: q[o + 16], solid: q[o + 17] }); }
+        ev.push({ kind: 'cover', fills });
+      },
+    };
+    const md = { multiDrawArraysWEBGL(mode, firsts, fo, counts, co, n) {
+      const p = st.prog, base = p.u.uDraw | 0;
+      if (!p.names.has('uLooks')) { let edges = 0; for (let j = 0; j < n; j++) edges += counts[co + j] / 6; ev.push({ kind: 'sums', edges }); return; }
+      const page = st.bound[0].data, par = st.bound[4].data, draws = [];
+      for (let j = 0; j < n; j++) { const first = firsts[fo + j] / 6, count = counts[co + j] / 6; if (count) draws.push({ M: Array.from(par.subarray((base + j) * 8, (base + j) * 8 + 4)), recs: Float32Array.from(page.subarray(first * 8, (first + count) * 8)) }); }
+      ev.push({ kind: 'lines', draws });
+    } };
+    const gl = new Proxy(new Card(), { get(t, k) { if (typeof k !== 'string') return undefined; if (fns[k]) return fns[k]; if (/^[A-Z][A-Z0-9_]*$/.test(k)) { if (!K.has(k)) K.set(k, 1000 + K.size); return K.get(k); } return () => {}; } });
+    return { width: 16, height: 16, card: st, getContext: (kind) => (kind === 'webgl2' ? gl : null), addEventListener() {} };
+  };
+  globalThis.Path2D = class { constructor() { this.ops = []; } moveTo(x, y) { this.ops.push(0, x, y); } lineTo(x, y) { this.ops.push(1, x, y); } arc(cx, cy, r) { this.ops.push(2, cx, cy, 3, r, 0); } };
+  globalThis.document = { createElement: () => newCard() };
+  globalThis.WebGL2RenderingContext = Card;
+  try {
+    const canvas = () => {
+      const st = { m: [1, 0, 0, 1, 0, 0], lineWidth: 1, strokeStyle: '', fillStyle: '', globalAlpha: 1, canvas: { width: 4000, height: 3200 } }, strokes = [], fills = [], order = [];
+      const ctx = new Proxy(st, {
+        get(t, k) {
+          if (k === 'setTransform') return (a, b, c, d, e, f) => { t.m = [a, b, c, d, e, f]; };
+          if (k === 'stroke') return (p) => { if (p) { strokes.push({ p, m: t.m, look: t.strokeStyle + '|' + t.globalAlpha }); order.push('S'); } };
+          if (k === 'fill') return (p) => { if (p && p.ops) { fills.push({ alpha: t.globalAlpha }); order.push('F'); } };
+          if (k === 'drawImage') return () => { ev.push({ kind: 'composite' }); };
+          return k in t ? t[k] : () => {};
+        },
+        set(t, k, v) { t[k] = v; return true; },
+      });
+      return { ctx, strokes, fills, order };
+    };
+    const pal = () => ({ ink: '#ffffff', bg: '#000000', cc: new Map(), isDark: true });
+    const mkView = (doc, o) => Object.assign(Object.create(View.prototype), { doc, caches: new WeakMap(), frzCaches: new WeakMap(), w: 2000, h: 1600, x0: 0, y0: 0, dpr: 2, _dark: true, _modelPal: pal(), _sheetPal: pal(), lwDisplay: false, lod: false, invalidate() {},
+      paperPxPerMm: () => 4, drawTexts(ctx, texts) { ev.push({ kind: 'texts', s: texts.map((t) => t.e.s) }); } }, o);
+    const build = (v) => runNow(v.cacheSteps(v.doc.model, null, null, v.cacheKey(v.doc.model), '', null));
+    const draw = (v, cache, k = 1, cx = 50, cy = 150) => { const c = canvas(); ev.length = 0; v.drawCache(c.ctx, cache, [k, 0, 0, -k, v.w / 2 - k * cx, v.h / 2 + k * cy]); return { ...c, ev: ev.slice() }; };
+    // per colour: how many segments, how long in device px, and the arcs' radii — from what the canvas stroked, and from what the card was sent
+    const add = (by, key) => { let s = by.get(key); if (!s) by.set(key, s = [0, 0, 0]); return s; };
+    const ofCanvas = (strokes) => { const by = new Map(); for (const { p, m, look } of strokes) { const s = add(by, look), o = p.ops; let lx = 0, ly = 0; for (let i = 0; i < o.length; i += 3) { if (o[i] === 3) { s[2] += o[i + 1] * Math.hypot(m[0], m[1]); continue; } const x = m[0] * o[i + 1] + m[2] * o[i + 2] + m[4], y = m[1] * o[i + 1] + m[3] * o[i + 2] + m[5]; if (o[i] === 1) { s[0]++; s[1] += Math.hypot(x - lx, y - ly); } lx = x; ly = y; } } return by; };
+    const ofCard = (v, list) => { const by = new Map(); for (const e of list) if (e.kind === 'lines') for (const { M, recs: a } of e.draws) { const sc = Math.hypot(M[0], M[1]); for (let o = 0; o < a.length; o += 8) { const lk = G.looks[a[o + 6]], s = add(by, v.ink(lk.color) + '|' + (lk.alpha ?? 1)); if (a[o + 7] > 0) s[2] += a[o + 2] * a[o + 7] * sc / (2 * PI); else { s[0]++; s[1] += Math.hypot(M[0] * a[o + 2] + M[2] * a[o + 3], M[1] * a[o + 2] + M[3] * a[o + 3]); } } } return by; };
+    const same = (A, B) => A.size === B.size && [...A].every(([k, a]) => { const b = B.get(k); return !!b && a[0] === b[0] && a.every((v, i) => Math.abs(v - b[i]) <= 1e-5 * Math.max(1, Math.abs(v))); });
+    const why = (A, B) => 'looks ' + A.size + ' / ' + B.size + ' ' + [...A].filter(([k, a]) => !B.get(k) || a.some((v, i) => Math.abs(v - B.get(k)[i]) > 1e-5 * Math.max(1, Math.abs(v)))).slice(0, 2).map(([k, a]) => k + ' ' + a.map((v) => +v.toFixed(3)) + ' <> ' + (B.get(k) || []).map((v) => +v.toFixed(3))).join(' ; ');
+    let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const lines = (n, o) => Array.from({ length: n }, () => { const x = rnd() * 100, y = rnd() * 100; return { type: 'line', x1: x, y1: y, x2: x + rnd() * 8 - 4, y2: y + rnd() * 8 - 4, ...o }; });
+    const doc = new Doc();
+    doc.addLayer({ name: 'A', color: 1 }); doc.addLayer({ name: 'B', color: 5 }); doc.addLayer({ name: 'Det', color: 3 });
+    doc.blocks.set('BOLT', { name: 'BOLT', base: { x: 0, y: 0 }, entities: lines(240, { layer: '0', color: 0 }).map((e) => ({ ...e, x1: e.x1 / 20, y1: e.y1 / 20, x2: e.x2 / 20, y2: e.y2 / 20 })) });
+    doc.blocks.set('PART', { name: 'PART', base: { x: 0, y: 0 }, entities: [
+      ...lines(150, { layer: '0', color: null }), ...lines(150, { layer: 'Det', color: null, lw: 0.5 }), ...lines(100, { layer: '0', color: 0 }),
+      { type: 'hatch', layer: 'Det', color: 2, solid: true, loops: [[10, 10, 40, 10, 40, 30, 10, 30, 10, 10]] },
+      { type: 'text', layer: '0', color: null, x: 5, y: 5, h: 4, rot: 0, s: 'P-1', ha: 'left', va: 'baseline' },
+      { type: 'circle', layer: '0', color: null, cx: 60, cy: 60, r: 3 },
+      { type: 'insert', layer: '0', color: null, block: 'BOLT', x: 10, y: 10, sx: 1, sy: 1, rot: 0.3 },
+      { type: 'insert', layer: 'Det', color: 6, block: 'BOLT', x: 70, y: 20, sx: -0.5, sy: 0.5, rot: 0 },
+    ] });
+    doc.change('draw', () => {
+      doc.add({ type: 'line', layer: 'A', x1: -400, y1: -50, x2: 500, y2: 400 }, doc.model);
+      doc.add({ type: 'line', layer: 'B', x1: -400, y1: 400, x2: 500, y2: -50 }, doc.model);
+      doc.add({ type: 'insert', layer: 'A', block: 'PART', x: 0, y: 0, sx: 1, sy: 1, rot: 0 }, doc.model);
+      doc.add({ type: 'insert', layer: 'B', block: 'PART', x: 200, y: 50, sx: -2, sy: 2, rot: 0.5 }, doc.model);
+      doc.add({ type: 'insert', layer: 'A', color: 4, block: 'PART', x: 0, y: 250, sx: 1, sy: 1, rot: 0 }, doc.model);
+      doc.add({ type: 'hatch', layer: 'A', color: 2, solid: true, loops: [[300, -300, 340, -300, 340, -270, 300, -270, 300, -300]] }, doc.model);
+    });
+    const vC = mkView(doc, { gl: false }), vG = mkView(doc, {});
+    const cC = build(vC), cG = build(vG);
+    const own = cG.runs.flatMap((r) => r.lines.filter((e) => !e.item && e.lvl === undefined));
+    ok(!vC.glOn() && !cC.geo && vG.glOn() && cG.geo === true && cG.pages.length >= 1 && cG.placed === cC.placed && cG.placed === 3 && cG.segs === cC.segs && own.length > 0 && own.every((e) => e.path === null && e.g && e.g.page && e.g.count > 0) && cC.runs[0].lines.some((e) => e.path && e.path.ops),
+      'view.gl = false: the picture is built for the canvas as before; with a card it is built once as records in pages, the same blocks placed, as many segments', JSON.stringify([vC.glOn(), !!cC.geo, vG.glOn(), cG.geo, cG.pages && cG.pages.length, cG.placed, cC.placed, cG.segs, cC.segs]));
+    const dC = draw(vC, cC), dG = draw(vG, cG);
+    const sC = ofCanvas(dC.strokes), sG = ofCard(vG, dG.ev);
+    ok(same(sC, sG) && sC.size >= 4 && [...sC.values()].reduce((n, s) => n + s[0], 0) > 2000 && [...sC.values()].some((s) => s[2] > 0), 'the card is sent what the canvas strokes: per colour as many segments, as long in device pixels, the same circles — its own lines and every placed block\'s, each through its matrix', why(sC, sG));
+    const coverG = dG.ev.filter((e) => e.kind === 'cover').flatMap((e) => e.fills), sumsG = dG.ev.filter((e) => e.kind === 'sums').reduce((n, e) => n + e.edges, 0);
+    ok(dC.fills.length === 4 && coverG.length === 4 && sumsG === 16 && coverG.every((f) => f.solid === 0 && near(f.col[3], dC.fills[0].alpha, 1e-6) && f.box[2] > f.box[0] && f.box[3] > f.box[1]) && dG.strokes.length === 0 && dG.fills.length === 0,
+      'the same fills, in the canvas\'s colour and strength: their edges summed (four a rectangle), then each one\'s box painted; the canvas itself strokes and fills nothing', JSON.stringify([dC.fills.length, coverG.length, sumsG, coverG[0] && coverG[0].col]));
+    const kinds = dG.ev.map((e) => e.kind), turns = (list) => list.join('').replace(/F+/g, 'F').replace(/S+/g, 'S');
+    const orderC = turns(dC.order), orderG = turns(dG.ev.flatMap((e) => (e.kind === 'cover' ? e.fills.map(() => 'F') : e.kind === 'lines' ? ['S'] : [])));
+    const waves = kinds.filter((k) => k !== 'texts').join(' ').split('composite').map((w) => w.trim().split(' ').filter(Boolean));
+    ok(orderC === orderG && orderC.length >= 3 && waves.every((w) => !w.includes('cover') || w[0] === 'sums') && kinds.indexOf('lines') < kinds.indexOf('composite') && kinds.lastIndexOf('composite') < kinds.lastIndexOf('texts')
+      && kinds.lastIndexOf('lines') < kinds.lastIndexOf('composite') && dG.ev.filter((e) => e.kind === 'texts').flatMap((e) => e.s).filter((t) => t === 'P-1').length === 3,
+      'fills and lines reach the card in the order the canvas draws them, run by run (a wave sums its fills first, then paints fills and lines in turn); the picture of the card is on the canvas before the texts that follow it', orderC + ' / ' + orderG + ' : ' + kinds.join(' '));
+    {   // a zoom under way: the card's part alone, and the texts of the last full redraw on a canvas of their own
+      vG._gl.begin(); const full = draw(vG, cG); vG._gl.end();
+      vG.glPart = 'lines'; const bare = draw(vG, cG); vG.glPart = undefined;
+      const count = (d, kind) => d.ev.filter((e) => e.kind === kind && (kind !== 'texts' || e.s.length)).length, textsOf = (list) => list.filter((e) => e.kind === 'texts').flatMap((e) => e.s).sort().join('|');
+      const made = [], create = document.createElement;
+      document.createElement = () => { const c = canvas(), el = { width: 0, height: 0, getContext: () => c.ctx }; made.push(el); return el; };
+      ev.length = 0;
+      const l1 = vG._gl.layers(vG, { width: 4000, height: 3200 }), drawn = textsOf(ev), l2 = vG._gl.layers(vG, { width: 4000, height: 3200 });
+      document.createElement = create;
+      ok(count(bare, 'texts') === 0 && count(full, 'texts') > 0 && count(bare, 'lines') === count(full, 'lines') && count(bare, 'cover') === count(full, 'cover') && same(ofCard(vG, bare.ev), sG)
+        && l1.under === null && made.length === 1 && l1.over === made[0] && l1.over.width === 4000 && l1.over.height === 3200 && drawn.length > 0 && drawn === textsOf(full.ev) && l2 === l1,
+        'a zoom under way (view.glPart "lines"): the card draws the same lines and fills, the canvas no text; the texts of the last full redraw go once onto a canvas of their own (no pictures here: none kept)',
+        JSON.stringify([count(bare, 'texts'), count(full, 'texts'), count(bare, 'lines'), count(full, 'lines'), l1.under, made.length, drawn === textsOf(full.ev), l2 === l1]));
+    }
+    const far = draw(vG, cG, 1, 1e6, 1e6), zoomed = draw(vG, cG, 40, 50, 300);
+    const nFar = [...ofCard(vG, far.ev).values()].reduce((n, s) => n + s[0], 0), nZoom = [...ofCard(vG, zoomed.ev).values()].reduce((n, s) => n + s[0], 0), nAll = [...sG.values()].reduce((n, s) => n + s[0], 0);
+    ok(nFar <= 2 && far.ev.every((e) => e.kind !== 'cover') && nZoom > 0 && nZoom < nAll / 2, 'off the screen nothing of a block or a fill is sent; zoomed in on one block, a fraction of the picture', nFar + ' ' + nZoom + ' of ' + nAll);
+    // deep zoom: the same picture serves any zoom and place (the canvas one is built again around a far view)
+    const g0 = vG.cacheOf(doc.model, null, null), gFar = vG.cacheOf(doc.model, null, { x: 5e8, y: 5e8, k: 1e6 }), c0 = vC.cacheOf(doc.model, null, null), cFar = vC.cacheOf(doc.model, null, { x: 5e8, y: 5e8, k: 1e6 });
+    ok(gFar === g0 && cFar !== c0 && !cFar.geo, 'far from the picture\'s origin at a deep zoom: the card\'s picture is not built again (the canvas\'s is, around the view)');
+    // texts under later objects: put on the canvas before the card's picture of what lies over them
+    const docOf = (hx) => { const d2 = new Doc(); d2.change('draw', () => { d2.add({ type: 'line', layer: '0', x1: -50, y1: -50, x2: 400, y2: -50 }, d2.model); d2.add({ type: 'text', layer: '0', color: 1, x: 0, y: 0, h: 10, rot: 0, s: 'UNDER', ha: 'left', va: 'baseline' }, d2.model); d2.add({ type: 'hatch', layer: '0', color: 3, solid: true, loops: [[hx - 5, -5, hx + 60, -5, hx + 60, 20, hx - 5, 20, hx - 5, -5]] }, d2.model); }); return d2; };
+    const vOver = mkView(docOf(0), {}), vAway = mkView(docOf(250), {}), cOver = build(vOver), cAway = build(vAway);
+    const eOver = draw(vOver, cOver, 2, 100, 0).ev, eAway = draw(vAway, cAway, 2, 100, 0).ev;
+    const at = (list, f) => list.findIndex(f), isText = (e) => e.kind === 'texts' && e.s.includes('UNDER'), isCover = (e) => e.kind === 'cover';
+    const tRun = cOver.runs.find((r) => r.texts.some((t) => t.e.s === 'UNDER')), fRun = cOver.runs.find((r) => r.fills.length);
+    ok(tRun && fRun && fRun.seq > tRun.seq && Array.isArray(fRun.under) && fRun.under.includes(tRun.seq) && cAway.runs.every((r) => !r.under || !r.under.length),
+      'a fill drawn after a text and over it knows the text\'s run lies under it; a fill elsewhere lies over nothing', JSON.stringify([cOver.runs.map((r) => r.under), cAway.runs.map((r) => r.under)]));
+    ok(at(eOver, isText) >= 0 && at(eOver, isText) < at(eOver, isCover) && at(eAway, isCover) >= 0 && at(eAway, isCover) < at(eAway, isText) && eAway.filter((e) => e.kind === 'composite').length === 1,
+      'so that text is on the canvas before the fill over it is laid on; with nothing over a text the card\'s picture goes down once, the texts after it', eOver.map((e) => e.kind).join(' ') + ' / ' + eAway.map((e) => e.kind).join(' '));
+    // the card goes away: the canvas draws
+    vG._gl.canvas.card.lost = true;
+    draw(vG, cG);
+    const lostOn = vG.glOn(), lostFailed = !!vG.glFailed, lostGeo = !!build(vG).geo;
+    vG._gl.canvas.card.lost = false; vG._gl.init();
+    const backOn = vG.glOn();
+    console.warn = () => {};
+    const vT = mkView(doc, {}), cT = build(vT);
+    vT._gl.drawCache = () => { throw new Error('test'); };
+    draw(vT, cT);
+    console.warn = kept.warn;
+    const rebuilt = build(vT), again = draw(vT, rebuilt);
+    ok(!lostOn && !lostFailed && !lostGeo && backOn && vT.glFailed === true && !vT.glOn() && !rebuilt.geo && again.strokes.length > 0 && same(ofCanvas(again.strokes), sC),
+      'a lost context: the pictures are built for the canvas until it is back; an error in the painter: the canvas draws from then on, the same picture', JSON.stringify([lostOn, lostFailed, lostGeo, backOn, vT.glFailed, again.strokes.length]));
+  } finally {
+    console.warn = kept.warn;
+    for (const [k, g] of [['Path2D', 'Path2D'], ['document', 'document'], ['GL', 'WebGL2RenderingContext']]) { if (kept[k] === undefined) delete globalThis[g]; else globalThis[g] = kept[k]; }
+  }
+}
+
+section('As AutoCAD draws them: colours as they are; dashes centred on each run; wide dashed polylines; shapes in a linetype; PSLTSCALE (view.js ink, linetypes.js dashSpans, walk.js polyBands / vpLtScale)');
+{
+  const { View } = await load('view.js');
+  const LT = await load('linetypes.js');
+  const Wk = await load('walk.js');
+  const { saveDwg } = await load('dwg-save.js');
+  const { readDwg } = await load('dwg/read.js');
+  // --- colours: nothing is lightened or darkened for the background; colour 7 alone follows it
+  const pals = { _modelPal: { ink: '#ffffff', bg: '#212830', isDark: true }, _sheetPal: { ink: '#000000', bg: '#ffffff', isDark: false } };
+  const onModel = Object.assign(Object.create(View.prototype), { doc: { layout: null } }, pals), onPaper = Object.assign(Object.create(View.prototype), { doc: { layout: {} } }, pals);
+  ok(onModel.ink('#0000a5') === '#0000a5' && onModel.ink('#1b6b00') === '#1b6b00' && onModel.ink('#000000') === '#000000', 'on the dark model a dark blue, a dark green and a true black are drawn as they are (they were lightened)', [onModel.ink('#0000a5'), onModel.ink('#1b6b00')].join(' '));
+  ok(onPaper.ink('#ffff00') === '#ffff00' && onPaper.ink('#ffffff') === '#ffffff', 'on white paper a yellow and a true white are drawn as they are (they were darkened)', onPaper.ink('#ffff00'));
+  ok(onModel.ink('ink') === '#ffffff' && onPaper.ink('ink') === '#000000', 'colour 7 alone follows the background: white on the dark model, black on paper');
+  {
+    // a sheet as AutoCAD shows a layout: white paper, colour 7 black, a grey desk — on the dark theme and on the light one; the model keeps the theme
+    const { SHEET_LOOK } = await load('view.js');
+    const css = (vars) => { globalThis.getComputedStyle = () => ({ getPropertyValue: (n) => vars[n] || '' }); };
+    const hadDoc = 'document' in globalThis, hadCs = globalThis.getComputedStyle;
+    if (!hadDoc) globalThis.document = { documentElement: {} };
+    try {
+      const dark = { '--sheet': '#1D232B', '--ink': '#E8EEF4', '--ink-2': '#C3CDD8', '--grid': '#36414E', '--action': '#6EA8FF', '--layer-orange': '#FF9A3C', '--layer-green': '#4BD37B' };
+      const light = { '--sheet': '#F3F6F8', '--ink': '#17202B', '--ink-2': '#34404E', '--grid': '#D5DDE5', '--action': '#1E48C8', '--layer-orange': '#A84A00', '--layer-green': '#17703A' };
+      const lay = { name: 'A1' }, mk = (o) => Object.assign(Object.create(View.prototype), { doc: { layout: null }, invalidate() {} }, o);
+      for (const [name, vars] of [['dark', dark], ['light', light]]) {
+        css(vars);
+        const v = mk({}); v.theme();
+        const m = v.colors; v.doc = { layout: lay }; const sh = v.colors;
+        ok(m.bg === vars['--sheet'] && m.ink === vars['--ink'] && v.ink.call({ colors: m }, 'ink') === vars['--ink'], name + ' theme: the model keeps the theme\'s background and ink', JSON.stringify([m.bg, m.ink]));
+        ok(sh.bg === '#ffffff' && sh.ink === '#000000' && sh.desk === SHEET_LOOK.desk && sh.desk === '#8a8a8a' && sh.edge && sh.shadow && sh.isDark === false && v.ink('ink') === '#000000',
+          name + ' theme: a sheet is white paper on AutoCAD\'s grey desk, with a dark edge and a shadow; colour 7 is black (wipeouts and text masks take the paper\'s white)', JSON.stringify(sh));
+        const { contrast } = await load('bgpalette.js');
+        ok(['action', 'snap', 'cross', 'ink2'].every((k) => contrast(sh[k], '#ffffff') >= 3), name + ' theme: the selection, snap, crossing and frame colours read on the white paper', JSON.stringify([sh.action, sh.snap, sh.cross, sh.ink2]));
+        v.setSheetBg('');
+        ok(v.colors.bg === vars['--sheet'] && v.colors.ink === vars['--ink'] && !v.colors.shadow, name + ' theme: "Follow the theme" gives the theme\'s own sheet back', JSON.stringify([v.colors.bg, v.colors.ink]));
+        v.setSheetBg(undefined);
+        ok(v.colors.bg === '#ffffff', name + ' theme: …and white again');
+      }
+      css(dark);
+      const v = mk({}); v.theme();
+      // split screen: the pane being drawn decides, not the open space; a viewport entered from a sheet is still that sheet
+      v.doc = { layout: lay }; v.spaceLayout = null;
+      ok(v.colors.bg === '#1D232B', 'split screen: a model pane beside an open sheet keeps the model\'s dark background');
+      v.doc = { layout: null }; v.spaceLayout = lay;
+      ok(v.colors.bg === '#ffffff', 'split screen: a sheet pane beside the open model is white paper');
+      v.spaceLayout = undefined; v.entered = { id: 1 }; v.enteredViewport = () => ({ lay, vp: {} });
+      ok(v.colors.bg === '#ffffff' && v.colors.ink === '#000000', 'in a viewport entered from a sheet the crosshair and the rubber band are still drawn for white paper');
+      const DA = await load('drawaids-ui.js');
+      ok(DA.cleanPrefs({}).paper === 'white' && DA.cleanPrefs({ paper: 'theme' }).paper === 'theme' && DA.cleanPrefs({ paper: 'x' }).paper === 'white' && DA.sheetOf({ paper: 'white' }) === undefined && DA.sheetOf({ paper: 'theme' }) === '',
+        'Settings › Sheet paper: white as AutoCAD is the default, "Follow the theme" is kept as an option');
+    } finally { if (!hadDoc) delete globalThis.document; if (hadCs) globalThis.getComputedStyle = hadCs; else delete globalThis.getComputedStyle; }
+  }
+
+  // --- the pattern centred on a run (the lengths are those of a real drawing, measured on AutoCAD 2027's screen)
+  const line = (L) => [{ k: 'L', x1: 0, y1: 0, x2: L, y2: 0 }], xs = (ps) => ps.map((q) => [q.x1, q.x2]);
+  const D5 = [0.5, -0.25];   // DASHED, drawn at a linetype scale of 5: dashes 2.5, gaps 1.25
+  const a = xs(LT.dashPrims(line(19.1595), D5, 5));
+  ok(a.length === 6 && near(a[0][0], 0) && near(a[0][1], 1.45475, 1e-4) && near(a[1][0], 2.70475, 1e-4) && near(a[1][1] - a[1][0], 2.5) && near(a[5][1], 19.1595) && near(a[5][1] - a[5][0], 1.45475, 1e-4),
+    'DASHED ×5 on 19.1595: five whole patterns centred on it, a dash of 1.455 at each end (half a dash + half of what is left over)', JSON.stringify(a));
+  const b = xs(LT.dashPrims(line(10.4928), D5, 5));
+  ok(b.length === 3 && near(b[0][1], 2.7464, 1e-4) && near(b[1][1] - b[1][0], 2.5) && near(b[2][0], 10.4928 - 2.7464, 1e-4), 'on 10.4928: two patterns, the end dashes 2.746 (longer than a dash)', JSON.stringify(b));
+  const short = line(2.8557);
+  ok(LT.dashPrims(short, D5, 5).length === 1 && LT.dashPrims(short, D5, 5)[0] === short[0], 'a line shorter than one pattern is drawn whole');
+  const two = [{ k: 'L', x1: 0, y1: 0, x2: 6.0682, y2: 0 }, { k: 'L', x1: 6.0682, y1: 0, x2: 10.207, y2: 0 }], T = [0.9, -0.08, -0.08];
+  const gaps = (ps) => ps.filter((q, i) => i > 0 && !near(q.x1, ps[i - 1].x2, 1e-9)).length;
+  const run1 = LT.dashPrims(two, T, 1), runs2 = LT.dashPrims(two, T, 1, { each: true });
+  ok(gaps(run1) === 9 && near(run1[0].x2, 0.7835, 1e-4) && gaps(runs2) === 8 && runs2.some((q) => near(q.x2, 6.0682)) && runs2.some((q) => near(q.x1, 6.0682)),
+    'a polyline of 6.07 + 4.14 with a pattern of 1.06: one run holds nine patterns (linetype generation on); each segment its own run holds five and three, a dash at the vertex on both sides', gaps(run1) + ' / ' + gaps(runs2));
+  ok(LT.dashSpans([4, 0, 4], [1, -1], 1).every((d) => d.i !== 1) && LT.dashSpans([1e6], [0.25, -0.125], 1) === null, 'a repeated vertex takes no part; a pattern too fine to see is not laid out');
+
+  // --- a complex linetype: a shape (the square of FENCELINE2) and a text in the pattern
+  const cx = new Doc();
+  cx.load({ linetypes: [
+    { name: 'FENCE', pattern: [0.25, -0.1, -0.1, 1], shapes: [{ el: 1, n: 132, file: 'ltypeshp.shx', x: -0.1, y: 0, s: 0.1, r: 0 }, { el: 99, n: 132 }, { el: 2, n: 0 }, 'junk'] },
+    { name: 'XX', pattern: [1, -0.5], shapes: [{ el: 1, text: 'X', style: 'LT', x: -0.4, y: -0.1, s: 0.5, r: 0 }] }],
+  textStyles: [['LT', { font: 'romans.shx', h: 2, wf: 1 }]],
+  entities: [
+    { type: 'poly', layer: '0', color: 5, lt: 'FENCE', lts: 2, lgen: false, closed: false, pts: [{ x: 0, y: 0 }, { x: 14.2519, y: 0 }] },
+    { type: 'line', layer: '0', color: 1, lt: 'XX', x1: 0, y1: 10, x2: 0, y2: 14 }] });
+  ok(cx.linetypes.get('FENCE').shapes.length === 1 && cx.linetypes.get('FENCE').shapes[0].n === 132 && cx.linetypes.get('XX').shapes[0].text === 'X', 'a linetype keeps its shapes and texts on load; what is not one is dropped');
+  const got = { blue: [], texts: [] };
+  walkFn(cx, cx.model.values(), { stroke(c, ps) { if (c === '#0000ff') got.blue.push(...ps); }, fill() {}, text(c, e) { got.texts.push(e); }, point() {} });
+  const onLine = got.blue.filter((q) => q.y1 === 0 && q.y2 === 0), box = got.blue.filter((q) => q.y1 !== 0 || q.y2 !== 0);
+  const bx = box.slice(0, 5).flatMap((q) => [q.x1, q.x2]), by = box.slice(0, 5).flatMap((q) => [q.y1, q.y2]);
+  ok(onLine.length === 5 && near(onLine[0].x2, 1.57595, 1e-4) && near(onLine[1].x1, 1.97595, 1e-4) && near(onLine[4].x2, 14.2519),
+    'FENCELINE2 ×2 on 14.2519: four patterns, the line cut 0.4 at each square', JSON.stringify(xs(onLine)));
+  ok(box.length === 20 && near(Math.min(...bx), 1.57595, 1e-4) && near(Math.max(...bx), 1.97595, 1e-4) && near(Math.min(...by), -0.2) && near(Math.max(...by), 0.2),
+    'and four squares of 0.4 (shape 132 of ltypeshp, two units at a scale of 0.1 × 2), each in its gap with the line through its middle', box.length + ' ' + JSON.stringify([Math.min(...bx), Math.max(...bx), Math.min(...by), Math.max(...by)]));
+  ok(got.texts.length === 2 && got.texts.every((e) => e.s === 'X' && e.style === 'LT' && near(e.h, 1) && near(e.rot, Math.PI / 2) && near(e.x, 0.1)) && near(got.texts[0].y, 11.1) && near(got.texts[1].y, 12.6),
+    'a text in a pattern: at the end of its element, moved by its offset along and across the line, turned with the line, its height the style\'s × its scale', JSON.stringify(got.texts.map((e) => [e.x, e.y, e.h, e.rot])));
+  ok(LT.ltShapeStrokes('ltypeshp.shx', 133)[0].length === 50 && LT.ltShapeStrokes('other.shx', 132) === null && LT.ltShapeStrokes('ltypeshp.shx', 7) === null, 'the shapes linetypes usually name are built in (ltypeshp); another file\'s shapes are drawn once it is loaded');
+  const imp = importDwg({ tables: { layers: [], styles: [{ handle: 'AB', name: '', font: 'ltypeshp.shx' }, { handle: 'AC', name: 'LT', font: 'romans.shx', height: 0.6 }],
+    linetypes: [{ handle: '20', name: 'FENCELINE2', description: 'f', elements: [{ length: 0.25 }, { length: -0.1, flags: 4, shape: 132, style: 'AB', offset: { x: -0.1, y: 0 }, scale: 0.1, rotation: 0 }, { length: -0.1 }, { length: 1 }] },
+      { handle: '21', name: 'XX', description: '', elements: [{ length: 1 }, { length: -0.5, flags: 10, shape: 0, style: 'AC', offset: { x: -0.2, y: -0.1 }, scale: 0.25, rotation: 0, text: 'X' }] }] },
+  blocks: [{ name: '*Model_Space', entities: [] }], layouts: [], objects: [], header: { PSLTSCALE: 1 } });
+  const s0 = imp.linetypes[0].shapes?.[0], s1 = imp.linetypes[1].shapes?.[0];
+  ok(s0 && s0.el === 1 && s0.n === 132 && s0.file === 'ltypeshp.shx' && s0.x === -0.1 && s0.s === 0.1 && s1 && s1.text === 'X' && s1.style === 'LT' && s1.up === true && imp.meta.psltscale === 1,
+    'DWG: a linetype\'s shape (its file through the STYLE it names) and text (its style) are read, and PSLTSCALE', JSON.stringify([s0, s1, imp.meta.psltscale]));
+  const dxfText = ['0', 'SECTION', '2', 'HEADER', '9', '$PSLTSCALE', '70', '1', '0', 'ENDSEC', '0', 'SECTION', '2', 'TABLES',
+    '0', 'TABLE', '2', 'LTYPE', '70', '1', '0', 'LTYPE', '2', 'FENCE', '70', '0', '3', 'fence', '72', '65', '73', '4', '40', '1.45',
+    '49', '0.25', '74', '0', '49', '-0.1', '74', '4', '75', '132', '340', '2A', '46', '0.1', '50', '0.0', '44', '-0.1', '45', '0.0', '49', '-0.1', '74', '0', '49', '1.0', '74', '0', '0', 'ENDTAB',
+    '0', 'TABLE', '2', 'STYLE', '70', '1', '0', 'STYLE', '5', '2A', '2', '', '70', '1', '40', '0.0', '41', '1.0', '50', '0.0', '71', '0', '42', '0.2', '3', 'ltypeshp.shx', '4', '', '0', 'ENDTAB',
+    '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', '0', 'ENDSEC', '0', 'EOF', ''].join('\n');
+  const rdx = readDxf(dxfText), sx = rdx.linetypes?.[0]?.shapes?.[0];
+  ok(rdx.meta.psltscale === 1 && rdx.linetypes[0].pattern.length === 4 && sx && sx.el === 1 && sx.n === 132 && sx.file === 'ltypeshp.shx' && sx.x === -0.1 && sx.s === 0.1,
+    'DXF: the same (74 / 75 / 340 / 46 / 44 after the dash they belong to; the STYLE table read later gives the file), and $PSLTSCALE', JSON.stringify([rdx.meta.psltscale, rdx.linetypes?.[0]]));
+
+  // --- a wide polyline with a dashed linetype: one band per dash
+  const wd = new Doc();
+  wd.load({ linetypes: [{ name: 'D', pattern: [1, -1] }], entities: [
+    { type: 'poly', layer: '0', color: 2, lt: 'D', w: 0.5, lgen: false, closed: false, pts: [{ x: 0, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 3 }] },
+    { type: 'poly', layer: '0', color: 3, lt: 'D', w: 0.5, closed: false, pts: [{ x: 0, y: 10 }, { x: 3, y: 10 }, { x: 3, y: 13 }] },
+    { type: 'poly', layer: '0', color: 4, w: 0.5, closed: false, pts: [{ x: 0, y: 20 }, { x: 3, y: 20 }, { x: 3, y: 23 }] }] });
+  const bands = new Map(), lines = [];
+  const area = (l) => { let s = 0; for (let i = 0; i + 3 < l.length; i += 2) s += l[i] * l[i + 3] - l[i + 2] * l[i + 1]; return Math.abs(s / 2); };
+  walkFn(wd, wd.model.values(), { stroke(c, ps) { lines.push(...ps); }, fill(c, loops, solid, o) { if (!bands.has(c)) bands.set(c, []); bands.get(c).push({ a: area(loops[0]), nz: !!o?.nz, solid }); }, text() {}, point() {} });
+  const sum = (c) => bands.get(c).reduce((s, x) => s + x.a, 0);
+  ok(bands.get('#ffff00').length === 5 && near(sum('#ffff00'), 4 * 0.5 + 0.0625, 1e-9) && bands.get('#ffff00').every((x) => x.nz && x.solid),
+    'PLINEGEN off: each segment of 3 shows a dash of 1 at both ends: four bands 0.5 wide, and the corner filled where two dashes meet', bands.get('#ffff00').length + ' ' + sum('#ffff00'));
+  ok(bands.get('#00ff00').length === 4 && near(sum('#00ff00'), 1.5, 1e-9), 'linetype generation on: the pattern runs through the vertex: bands of 0.5, 1, 1 and 0.5, no corner (the vertex lies in a gap)', bands.get('#00ff00').length + ' ' + sum('#00ff00'));
+  ok(bands.get('#00ffff').length === 3 && near(sum('#00ffff'), 3 + 0.0625, 1e-9) && lines.length === 0, 'without a pattern: the two whole bands and their corner, as before; a wide polyline has no centre line', bands.get('#00ffff').length + ' ' + lines.length);
+  const taper = Wk.polyBands({ type: 'poly', closed: false, pts: [{ x: 0, y: 0, sw: 0, ew: 3 }, { x: 3, y: 0 }] }, { pattern: [1, -1], scale: 1, each: true });
+  const ys = taper.loops.map((l) => Math.max(...l.filter((_, i) => i % 2)));
+  ok(taper.loops.length === 2 && near(ys[0], 0.5) && near(ys[1], 1.5), 'a dash of a tapered segment is as wide as the segment is there', JSON.stringify(ys));
+  // (AutoCAD 2027, measured: an arc of radius 8.912 and 1.6616 rad, 0.5 wide, DASHED ×5: on the centre line dashes 0–1.33, 2.54–4.96, … 13.48–14.81)
+  const arcR = 8.912173539220758, arcA = 4 * Math.atan(0.441060294701);
+  const wideArc = Wk.polyBands({ type: 'poly', closed: false, w: 0.5, pts: [{ x: -arcR, y: 0, b: 0.441060294701 }, { x: arcR * Math.cos(Math.PI + arcA), y: arcR * Math.sin(Math.PI + arcA) }] }, { pattern: [0.5, -0.25], scale: 5, each: true });
+  const arcEnds = wideArc.loops.map((l) => { const k = l.length / 2 - 1, m = k / 2; const ang = (x, y) => (Math.atan2(y, x) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return [ang(l[0], l[1]) * arcR, ang(l[2 * (m - 1)], l[2 * (m - 1) + 1]) * arcR]; });
+  ok(arcEnds.length === 5 && near(arcEnds[0][1], 1.324, 2e-3) && near(arcEnds[1][0], 2.540, 2e-3) && near(arcEnds[1][1], 4.972, 2e-3) && near(arcEnds[4][0], 14.808 - 1.324, 2e-3),
+    'a wide arc: its dashes are measured along the outer edge, so five of them where the centre line would hold four', JSON.stringify(arcEnds));
+  const mixed = Wk.polyBands({ type: 'poly', closed: false, pts: [{ x: 0, y: 0, sw: 1, ew: 1 }, { x: 3, y: 0, sw: 0, ew: 0 }, { x: 6, y: 0 }] }, { pattern: [1, -1], scale: 1, each: false });
+  ok(mixed.loops.length === 2 && mixed.plain.length === 2 && near(mixed.plain[0].x1, 3.5) && near(mixed.plain[1].x2, 6), 'a segment without width comes out as its dashes, the pattern running on from the wide one', JSON.stringify(mixed.plain));
+
+  // --- PSLTSCALE: a viewport draws the model's dashes at their size on paper
+  const { doc: pd, type: ptype } = harness();
+  pd.meta.units = 'millimeters';
+  pd.linetypes.set('D', { name: 'D', description: '', pattern: [40, -40] });
+  pd.change('setup', () => pd.add({ type: 'line', layer: '0', color: 1, lt: 'D', x1: 0, y1: 0, x2: 1000, y2: 0 }));
+  await ptype('LAYOUT');
+  const lay = pd.layouts[0], vp0 = [...lay.entities.values()].find((e) => e.type === 'viewport');
+  pd.change('scale', () => pd.update(vp0.id, { ...vp0, s: 0.25 }, lay.entities));
+  const vp = lay.entities.get(vp0.id);
+  const dashes = () => { const dl = Pl.displayList(pd, Pl.layoutSheet(pd, lay), { mono: false }); return dl.views[0].strokes.reduce((n, st) => n + st.prims.length, 0); };
+  ok(Wk.vpLtScale(pd, vp) === 0 && dashes() === 13, 'a drawing of our own: the dashes of the model as the model has them (thirteen on the line), whatever the viewport\'s scale', Wk.vpLtScale(pd, vp) + ' ' + dashes());
+  pd.change('psltscale', () => pd.setMeta({ psltscale: 1 }));
+  ok(Wk.vpLtScale(pd, vp) === 4 && Pl.layoutSheet(pd, lay).views[0].frozen.lts === 4 && dashes() === 4,
+    'PSLTSCALE 1 (a file said so): in a viewport at 1:4 the dashes are cut four times as long, 40 on the paper as in the model tab (four on the line)', Wk.vpLtScale(pd, vp) + ' ' + dashes());
+  ok(Wk.vpLtScale(pd, { ...vp, s: 1 }) === 0 && Wk.vpLtScale(pd, { ...vp, s: 0.9999998 }) === 0 && Wk.vpLtScale(pd, { ...vp, s: 1 / 3 }) === 3, 'a viewport at 1:1 keeps the model\'s own picture; the scale is rounded so viewports of one scale share one');
+  pd.change('solid', () => { for (const e of [...pd.model.values()]) pd.update(e.id, { ...e, lt: undefined }, pd.model); });
+  ok(Wk.vpLtScale(pd, vp) === 0, 'a model that draws no pattern: no picture of its own per viewport scale');
+  ok(Wk.frozenSet({}, false, 0) === null && Wk.frozenSet({}, false, 1) === null && Wk.frozenSet({}, false, 4).lts === 4 && Wk.frozenKey(Wk.frozenSet({}, false, 4)) !== Wk.frozenKey(Wk.frozenSet({}, false, 3)) && Wk.frozenKey(Wk.frozenSet({}, false, 4)) !== '',
+    'frozenSet carries the viewport\'s dash scale, and frozenKey tells two scales apart (a picture each)');
+  const lens = (frozen) => { const o = []; walkFn(cx, [{ type: 'line', layer: '0', color: 1, lt: 'XX', x1: 0, y1: 0, x2: 30, y2: 0 }], { stroke(c, ps) { o.push(...ps); }, fill() {}, text() {}, point() {} }, { frozen }); return o[1].x2 - o[1].x1; };
+  ok(near(lens(null), 1) && near(lens(Wk.frozenSet({}, false, 4)), 4), 'walk: the set\'s scale multiplies the linetype scale');
+  const hdr = (d) => readDwg(saveDwg(d, { version: '2018' }).bytes).header.PSLTSCALE;
+  const own = new Doc(), theirs = new Doc(); theirs.load({ meta: { psltscale: 1 } });
+  ok(!hdr(own) && !!hdr(theirs), 'saved as DWG: PSLTSCALE 0 for a drawing of our own (other programs then show its sheets as CadCraft does), 1 kept for a file that had it', hdr(own) + ' ' + hdr(theirs));
+}
+
+section('Saved as AutoCAD takes it: complex linetypes kept in DWG (every version) and DXF 2000+; what AutoCAD 2027 refused in our files (dwg-save.js, dwg/write.js, dwg/objects-write.js, dxf2000.js, dxfver.js, dwg/container-write.js, dwg/lz-r2004-write.js, dwg/r2007-write.js, dwg/r2007.js)');
+{
+  const { saveDwg } = await load('dwg-save.js');
+  const { readDwg } = await load('dwg/read.js');
+  const { writeDxf2000 } = await load('dxf2000.js');
+  const { readContainer } = await load('dwg/container-read.js');
+  const CW = await load('dwg/container-write.js');
+  const LZ = await load('dwg/lz-r2004-write.js');
+  const R7 = await load('dwg/r2007-write.js');
+  const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const VERSIONS = ['2000', '2004', '2007', '2010', '2013', '2018'];
+
+  // --- linetypes with shapes and texts: every way a dash can carry one (relative, own angle, upright; a second text; letters outside ASCII)
+  const LTS = [
+    { name: 'FENCE', description: 'Fence ----[]----', pattern: [0.25, -0.1, -0.1, 1], shapes: [{ el: 1, n: 132, file: 'ltypeshp.shx', x: -0.1, y: 0, s: 0.1, r: 0 }] },
+    { name: 'TILT', description: '', pattern: [0.5, -0.2, -0.2, 1], shapes: [{ el: 1, n: 133, file: 'ltypeshp.shx', x: -0.1, y: 0.05, s: 0.1, r: Math.PI / 6, abs: true }] },
+    { name: 'GAS', description: 'Gas ----GAS----', pattern: [0.5, -0.2, -0.25], shapes: [{ el: 1, text: 'GAS', style: 'LT', x: -0.1, y: -0.05, s: 0.1, r: 0 }] },
+    { name: 'MIX', description: 'GRADES DE AÇO', pattern: [0.5, -0.3, -0.3, -0.2, 0, -0.1], shapes: [
+      { el: 1, text: 'AÇO', style: 'LT', x: -0.25, y: -0.05, s: 0.1, r: 0, up: true }, { el: 2, n: 132, file: 'ltypeshp.shx', x: -0.2, y: 0, s: 0.1, r: 0 },
+      { el: 3, text: 'é2', style: 'Standard', x: -0.15, y: 0.02, s: 0.12, r: Math.PI / 18, abs: true }] },
+    { name: 'UP30', description: 'upright, turned', pattern: [0.5, -0.2, -0.2], shapes: [{ el: 1, text: 'UP', style: 'LT', x: -0.1, y: -0.05, s: 0.1, r: Math.PI / 6, up: true }] },
+    { name: 'PLAIN', description: 'dash dot', pattern: [0.5, -0.25, 0, -0.25] },
+    { name: 'SPARE', description: 'on no entity', pattern: [1, -0.5], shapes: [{ el: 1, n: 131, file: 'ltypeshp.shx', x: -0.3, y: 0, s: 0.2, r: Math.PI / 4 }] }];
+  const mk = () => {
+    const d = new Doc();
+    d.load({ meta: { psltscale: 1 }, linetypes: LTS, textStyles: [['LT', { font: 'romans.shx', h: 0, wf: 1 }]],
+      entities: LTS.filter((l) => l.name !== 'SPARE').map((l, i) => ({ type: 'line', layer: '0', lt: l.name, x1: 0, y1: i, x2: 20, y2: i })) });
+    return d;
+  };
+  const sigOf = (rd) => (l) => JSON.stringify([l.name, l.description || '', l.pattern.map(rd), (l.shapes || []).map((q) => [q.el, q.n || 0, q.n ? q.file : '', q.n ? null : q.text, q.n ? '' : q.style, rd(q.x), rd(q.y), rd(q.s), rd(q.r), !!q.abs, !!q.up])]);
+  const sigs = (list, sig) => LTS.map((l) => { const g = list.find((x) => x.name === l.name); return g ? sig(g) : 'no ' + l.name; }).join('\n');
+  const exact = sigOf((v) => v), round = sigOf((v) => Math.round(v * 1e9) / 1e9);
+  const lts0 = [...mk().linetypes.values()];
+  ok(sigs(lts0, exact).split('\n').every((s) => !s.startsWith('no ')) && lts0.find((l) => l.name === 'MIX').shapes.length === 3, 'seven linetypes of our own: shapes turned with the line or by their own angle, texts relative, own angle and upright, two texts in one');
+  const dwgBad = [], rawBad = [];
+  for (const version of VERSIONS) {
+    const m = readDwg(saveDwg(mk(), { version }).bytes), imp = importDwg(m);
+    const back = new Doc(); back.load(imp);
+    if (sigs([...back.linetypes.values()], exact) !== sigs(lts0, exact) || imp.meta.psltscale !== 1) dwgBad.push(version + ': ' + sigs([...back.linetypes.values()], exact));
+    // as the file has them
+    const st = m.tables.styles, shp = st.filter((s) => !s.name && s.font === 'ltypeshp.shx'), lt = (n) => m.tables.linetypes.find((l) => l.name === n);
+    const hOf = (n) => st.find((s) => s.name === n)?.handle;
+    const fence = lt('FENCE')?.elements[1], gas = lt('GAS')?.elements[1], mix = lt('MIX')?.elements || [], tilt = lt('TILT')?.elements[1], up = lt('UP30')?.elements[1];
+    const good = shp.length === 1 && (shp[0].flags & 1) === 1 && st.filter((s) => s.name).every((s) => !(s.flags & 1))
+      && fence && fence.flags === 4 && fence.shape === 132 && fence.style === shp[0].handle && fence.scale === 0.1 && fence.offset.x === -0.1
+      && tilt.flags === 5 && tilt.shape === 133 && tilt.rotation === Math.PI / 6
+      && gas.flags === 2 && gas.shape === 0 && gas.text === 'GAS' && gas.style === hOf('LT')
+      && mix[1]?.flags === 10 && mix[1].text === 'AÇO' && mix[2]?.flags === 4 && mix[3]?.flags === 3 && mix[3].text === 'é2' && mix[3].style === hOf('Standard') && mix[0].flags === undefined
+      && up.flags === 10 && up.rotation === Math.PI / 6
+      && lt('MIX').patternLength === [0.5, 0.3, 0.3, 0.2, 0, 0.1].reduceRight((a, v) => a + v, 0) && lt('TILT').description === '' && lt('SPARE')?.elements[1].shape === 131;
+    if (!good) rawBad.push(version + ': ' + JSON.stringify([shp, lt('MIX'), lt('GAS')]));
+  }
+  ok(!dwgBad.length, 'DWG 2000, 2004, 2007, 2010, 2013, 2018: saved and read again, each linetype is what it was — shape number and file, text and style, scale, angle (own / upright), offsets, description, and PSLTSCALE', dwgBad.join(' | ').slice(0, 900));
+  ok(!rawBad.length, 'in the file: flags 4 shape / 2 text / +1 own angle / +8 upright; a shape names the unnamed STYLE of its file (the only one marked "shape file"), a text its text style; the pattern length summed as AutoCAD sums it; a linetype no entity uses is written too',
+    rawBad.join(' | ').slice(0, 900));
+  const dxfBad = [];
+  let dxf2000 = null, dxf2018 = null, dxf2013 = null;
+  const pairs = (text) => { const t = text.replace(/\r/g, '').split('\n'), p = []; for (let i = 0; i + 1 < t.length; i += 2) p.push([t[i].trim(), t[i + 1]]); return p; };
+  for (const version of VERSIONS) {
+    const { text } = writeDxf2000(mk(), { version });
+    if (version === '2000') dxf2000 = pairs(text); else if (version === '2018') dxf2018 = pairs(text); else if (version === '2013') dxf2013 = pairs(text);
+    const rd = readDxf(text), back = new Doc(); back.load(rd);
+    if (sigs([...back.linetypes.values()], round) !== sigs(lts0, round) || rd.meta.psltscale !== 1) dxfBad.push(version + ': ' + sigs([...back.linetypes.values()], round));
+  }
+  ok(!dxfBad.length, 'DXF 2000 … 2018: the same', dxfBad.join(' | ').slice(0, 900));
+  const recs = (p, type) => { const out = []; let cur = null; for (const [c, v] of p) { if (c === '0') { cur = v === type ? [] : null; if (cur) out.push(cur); } else if (cur) cur.push([c, v.trim()]); } return out; };
+  const ltRec = (p, n) => recs(p, 'LTYPE').find((r) => r.some(([c, v]) => c === '2' && v === n)), stRec = (p, h) => recs(p, 'STYLE').find((r) => r.some(([c, v]) => c === '5' && v === h));
+  const g = (r, c) => r.filter((x) => x[0] === c).map((x) => x[1]);
+  const fenceD = ltRec(dxf2000, 'FENCE'), mixD = ltRec(dxf2000, 'MIX'), shapeSt = stRec(dxf2000, g(fenceD, '340')[0]), txtSt = stRec(dxf2000, g(mixD, '340')[0]);
+  ok(same(g(fenceD, '74'), ['0', '4', '0', '0']) && same(g(fenceD, '75'), ['132']) && same(g(fenceD, '46'), ['0.1']) && same(g(fenceD, '44'), ['-0.1']) && g(fenceD, '9').length === 0
+    && same(g(mixD, '74'), ['0', '10', '4', '3', '0', '0']) && same(g(mixD, '75'), ['0', '132', '0']) && g(mixD, '9').length === 2 && Math.abs(parseFloat(g(mixD, '50')[2]) - 10) < 1e-9
+    && shapeSt && g(shapeSt, '2')[0] === '' && g(shapeSt, '70')[0] === '1' && g(shapeSt, '3')[0] === 'ltypeshp.shx' && txtSt && g(txtSt, '2')[0] === 'LT',
+  'DXF: after a dash 74, then 75 / 340 / 46 / 50 / 44 / 45 (and 9 for a text); the shape\'s 340 is an unnamed STYLE with flag 1 and the file, the text\'s its style', JSON.stringify([fenceD, shapeSt]).slice(0, 700));
+  const order = fenceD.map((x) => x[0]), at = order.indexOf('75');
+  ok(same(order.slice(at - 2, at + 6), ['49', '74', '75', '340', '46', '50', '44', '45']), 'the groups of a shape in AutoCAD\'s order', order.join(' '));
+
+  // --- what AutoCAD 2027 refused, or its AUDIT reported, in files CadCraft wrote
+  const src = Uint8Array.from({ length: 300 }, (_, i) => i % 7);
+  ok([{}, { literalOnly: true }].every((o) => { const z = LZ.compressR2004(src, o); return same([...z.subarray(z.length - 3)], [0x11, 0, 0]) && same([...LZ.decompressR2004ForTest(z, 300)], [...src]); }),
+    'DWG 2004 … 2018: a compressed stream ends 11 00 00 ("Drawing file is not valid" with the 11 alone)');
+  const c15 = CW.classesSection(new Uint8Array(4), 'AC1015'), endMark = [...c15.subarray(c15.length - 16)];
+  ok(['AC1018', 'AC1021', 'AC1024', 'AC1027', 'AC1032'].every((v) => { const c = CW.classesSection(new Uint8Array(4), v); return same([...c.subarray(c.length - 24, c.length - 8)], endMark) && c.subarray(c.length - 8).every((x) => x === 0); })
+    && c15.subarray(c15.length - 8).some((x) => x !== 0), 'the classes section: eight zero bytes after its end mark from 2004 on (none in 2000)');
+  const c91 = (p) => { let k = '', n = 0, with91 = 0; for (const [c, v] of p) { if (c === '0') { k = v; if (v === 'CLASS') n++; } else if (k === 'CLASS' && c === '91') with91++; } return [n, with91]; };
+  const maint = (p) => { const i = p.findIndex(([c, v]) => c === '9' && v === '$ACADMAINTVER'); return i < 0 ? '' : p[i + 1][0]; };
+  ok(c91(dxf2000)[0] > 0 && c91(dxf2000)[1] === 0 && c91(dxf2018)[0] === c91(dxf2018)[1] && maint(dxf2018) === '90' && maint(dxf2013) === '70',
+    'DXF: a CLASS of a 2000 file has no group 91 (2004 and later have it); $ACADMAINTVER is group 90 in 2018, 70 before', JSON.stringify([c91(dxf2000), c91(dxf2018), maint(dxf2018), maint(dxf2013)]));
+  const bd = new Doc();
+  bd.load({ blocks: [{ name: 'A', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 1, y2: 1 }] }, { name: 'B', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 1, y2: 1 }] },
+    { name: '*D1', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 2, y2: 0 }] }],
+  entities: [
+    { type: 'insert', layer: '0', block: 'A', x: 0, y: 0, sx: 1, sy: 1, rot: 0 },
+    { type: 'insert', layer: '0', block: 'B', x: 0, y: 0, sx: 2, sy: 1, rot: 0 }, { type: 'insert', layer: '0', block: 'B', x: 5, y: 0, sx: 1, sy: 0, rot: 0 }, { type: 'insert', layer: '0', block: 'B', x: 9, y: 0, sx: -1e-18, sy: 1, rot: 0 },
+    { type: 'insert', layer: '0', block: '*D1', x: 0, y: 9, sx: 1, sy: 1, rot: 0 },
+    { type: 'dim', kind: 'aligned', p1: { x: 0, y: 0 }, p2: { x: 10, y: 0 }, loc: { x: 5, y: 3 }, rot: 0, text: '', st: { ...Dm.DIM_DEFAULTS } }] });
+  const bm = readDwg(saveDwg(bd, { version: '2018' }).bytes), ms = bm.blocks.find((b) => /^\*model_space$/i.test(b.name)).entities;
+  const scales = ms.filter((e) => e.type === 'INSERT' && e.block === 'B').map((e) => [e.scale.x, e.scale.y]);
+  ok(same(scales.flat(), [2, 1, 1, 1e-9, -1e-9, 1]), 'a block seen edge-on (a scale of 0, or next to it) is saved with the smallest scale AutoCAD takes, its sign kept: one such INSERT made AutoCAD refuse the drawing', JSON.stringify(scales));
+  const recNames = bm.tables.blockRecords.map((r) => r.name), dimBlock = ms.find((e) => /^DIMENSION/.test(e.type))?.block;
+  ok(recNames.filter((n) => /^\*D\d+$/.test(n)).every((n) => n === '*D' + recNames.indexOf(n)) && recNames.filter((n) => /^\*D/.test(n)).length === 2 && dimBlock === '*D' + recNames.indexOf(dimBlock) && bm.blocks.find((b) => b.name === dimBlock)?.entities.length > 1,
+    'an unnamed block is stored as its bare prefix ("*D") and numbered by its place in the block table, as AutoCAD numbers it (AUDIT: "Invalid anonymous name" for a stored "*D106"); the dimension still finds its block', JSON.stringify([recNames, dimBlock]));
+  ok(bm.tables.blockRecords.filter((r) => /^[AB]$/.test(r.name)).every((r) => r.scalable === 0 && r.explodable === true), 'a block is saved as one that may be scaled unequally (the byte said "uniform only" for every block; AUDIT: "scale invalid")', JSON.stringify(bm.tables.blockRecords.map((r) => [r.name, r.scalable])));
+  const bp = pairs(writeDxf2000(bd, { version: '2018' }).text), hs = [], bn = [];
+  { let k = ''; for (const [c, v] of bp) { if (c === '0') k = v; else if (c === '5') hs.push(v.trim()); else if (c === '2' && k === 'BLOCK_RECORD') bn.push(v.trim()); } }
+  ok(new Set(hs).size === hs.length && new Set(bn).size === bn.length && bn.filter((n) => /^\*D/.test(n)).length === 2, 'a dimension\'s block takes a name no block of the drawing has (a file\'s own "*D1" was written twice in a DXF, with one handle: AutoCAD discarded the drawing)', bn.join(' '));
+  // R2007: a page of "encoding 1" (summary info, preview) carries Reed-Solomon parity that counts the header's padding table
+  const b7 = saveDwg(bd, { version: '2007' }).bytes, sum = readContainer(b7).sections['AcDb:SummaryInfo'], pageAt = new DataView(b7.buffer, b7.byteOffset).getUint32(0x20, true);
+  const n8 = (sum.length + 7) & ~7, nb = Math.ceil(n8 / 251), pt = new R7.RandomEncoder(0x5A17C0DEn).padding, full = new Uint8Array(nb * 251);
+  full.set(sum); for (let i = n8; i < full.length; i++) full[i] = pt[(i - n8) % pt.length];
+  const parity = []; for (let k = 0; k < nb; k++) parity.push(...R7.RS_DATA.enc(full, k * 251, 251));
+  ok(same([...b7.subarray(pageAt, pageAt + sum.length)], [...sum]) && same([...b7.subarray(pageAt + n8, pageAt + n8 + parity.length)], parity) && same([...b7.subarray(pageAt + n8 + parity.length, pageAt + n8 + parity.length + 8)], [...pt.subarray(0, 8)]),
+    'DWG 2007: the summary page is its data, then the Reed-Solomon parity of each 251 bytes (the last block completed with the header seed\'s padding table), then that table — AutoCAD refused the file without the parity');
+  const odaFile = path.join(ROOT, 'tools', 'cadcraft-test', 'fixtures', 'xclip', 'xclip-2007.dwg');   // written by an ODA program
+  if (fs.existsSync(odaFile)) {
+    const info = new TextDecoder('utf-16le').decode(readContainer(new Uint8Array(fs.readFileSync(odaFile))).sections['AcDb:AppInfo'] || new Uint8Array(0));
+    ok(info.includes('AppInfoDataList') && info.includes('application or an ODA licensed application') && info.includes('build_version="0.0"'), 'reading a 2007 file: such a page is read whole (four bytes were dropped after each 251)', info.replace(/[^\x20-\x7e]/g, '.').slice(0, 200));
+  }
+}
+
 section('OPT.2: a kept file follows the account (account-keep.js): one section of the account settings document, newest wins');
 {
   const K = await load('account-keep.js');
@@ -8669,6 +9799,69 @@ section('A layer for each kind of new object (MW.71; kind-layers.js)');
   // UI helper
   const Ui = await load('kind-layers-ui.js');
   ok(Ui.withKind(null, 'dimension', 'X', true).dimension.plot === false && Ui.withKind({ dimension: { layer: 'X' } }, 'dimension', '', false) === null, 'settings rows: set with Not printed, empty puts it back to Current layer');
+}
+
+section('A block reference outlined (hover, selection) walks its nested blocks: off the pane skipped, under a pixel a dot (view.js traceInsert)');
+{
+  const { View } = await load('view.js');
+  const doc = new Doc();
+  doc.change('blk', () => {
+    doc.defineBlock({ name: 'BOLT', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 1, y2: 0 }, { type: 'arc', layer: '0', cx: 0, cy: 0, r: 1, a0: 0, a1: Math.PI / 2 }] });
+    doc.defineBlock({ name: 'TRUSS', base: { x: 0, y: 0 }, entities: [{ type: 'insert', layer: '0', block: 'BOLT', x: 10, y: 0, rot: 0.5, sx: 2, sy: 2 }, { type: 'insert', layer: '0', block: 'BOLT', x: 0, y: 10, rot: 0, sx: -1, sy: 1 }, { type: 'circle', layer: '0', cx: 5, cy: 5, r: 3 }, { type: 'line', layer: '0', x1: 0, y1: 0, x2: 20, y2: 0 }] });
+  });
+  let id; doc.change('ins', () => { id = doc.add({ type: 'insert', layer: '0', block: 'TRUSS', x: 100, y: 50, rot: 0.3, sx: 1.5, sy: 1.5 }).id; });
+  const e = doc.get(id);
+  const rec = () => { const ops = []; return { ops, moveTo: (x, y) => ops.push(['M', x, y]), lineTo: (x, y) => ops.push(['L', x, y]), arc: (x, y, r) => ops.push(['A', x, y, r]) }; };
+  const v = Object.assign(Object.create(View.prototype), { doc, cx: 110, cy: 60, zoom: 20, tw: 0, w: 1000, h: 700, x0: 0, y0: 0 });
+  const walked = rec(); v.traceEntity(walked, e);
+  const flat = rec(); v.traceInsert = () => false; v.traceEntity(flat, e); delete v.traceInsert;
+  const key = (ops, k) => ops.filter((o) => o[0] === k).map((o) => o.slice(1).map((n) => n.toFixed(2)).join(',')).sort().join(';');
+  ok(key(walked.ops, 'L') === key(flat.ops, 'L') && key(walked.ops, 'A') === key(flat.ops, 'A') && walked.ops.length > 6, 'all on the pane: the same lines and arcs as the whole expansion', walked.ops.length + ' / ' + flat.ops.length);
+  const off = rec(); Object.assign(v, { cx: 5000, cy: 5000 }); v.traceEntity(off, e);
+  ok(off.ops.length === 0, 'off the pane: nothing traced', off.ops.length);
+  const tiny = rec(); Object.assign(v, { cx: 110, cy: 60, zoom: 0.01 }); v.traceEntity(tiny, e);
+  ok(tiny.ops.length > 0 && tiny.ops.length <= 8 && tiny.ops.every((o) => o[0] !== 'A'), 'under a pixel: dots only', tiny.ops.length);
+}
+
+section('Picking a block reference scaled unevenly or flat (sx 1, sy 0) measures only the parts near the pointer, the same distance as all its prims (geom.js distBlock / distFlat)');
+{
+  const doc = new Doc();
+  doc.change('blk', () => {
+    doc.defineBlock({ name: 'TUBE', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 3, y2: 1 }, { type: 'arc', layer: '0', cx: 1, cy: 1, r: 1, a0: 0, a1: 2 }, { type: 'circle', layer: '0', cx: 4, cy: 0, r: 0.5 }] });
+    doc.defineBlock({ name: 'RIG', base: { x: 0, y: 0 }, entities: [
+      { type: 'insert', layer: '0', block: 'TUBE', x: 0, y: 0, rot: 0.4, sx: 2, sy: 0.5 },
+      { type: 'insert', layer: '0', block: 'TUBE', x: 10, y: 2, rot: 0, sx: 1, sy: 0 },
+      { type: 'insert', layer: '0', block: 'TUBE', x: -5, y: 6, rot: 1.1, sx: -0.01, sy: 1.6e-18 },
+      { type: 'line', layer: '0', x1: -8, y1: -3, x2: 12, y2: -3 }] });
+  });
+  let id; doc.change('ins', () => { id = doc.add({ type: 'insert', layer: '0', block: 'RIG', x: 100, y: 50, rot: 0.3, sx: 1.5, sy: 3 }).id; });
+  const e = doc.get(id), B = doc.blocks;
+  let worst = 0;
+  for (let i = 0; i < 60; i++) {
+    const q = { x: 80 + (i * 7.3) % 45, y: 30 + (i * 5.9) % 45 };
+    let all = Infinity; for (const p of G.prims(e, B)) all = Math.min(all, G.distToPrim(p, q));
+    worst = Math.max(worst, Math.abs(G.distToEntity(e, q, B) - all));
+  }
+  ok(worst < 1e-6, 'sixty points: the same nearest distance as measuring every prim', worst);
+}
+
+section('Picking in a block of thousands of parts goes through a grid of their boxes (geom.js boxGrid): the same distance as measuring every prim');
+{
+  const doc = new Doc();
+  const parts = []; for (let i = 0; i < 3000; i++) { const x = (i * 7.31) % 400, y = (i * 3.77) % 250; parts.push(i % 5 ? { type: 'line', layer: '0', x1: x, y1: y, x2: x + 1 + (i % 3), y2: y + (i % 4) * 0.5 } : { type: 'circle', layer: '0', cx: x, cy: y, r: 0.7 }); }
+  parts.push({ type: 'line', layer: '0', x1: -50, y1: -50, x2: 450, y2: 300 });   // spans the grid: loose
+  doc.change('blk', () => { doc.defineBlock({ name: 'FIELD', base: { x: 0, y: 0 }, entities: parts }); });
+  let a, b; doc.change('ins', () => { a = doc.add({ type: 'insert', layer: '0', block: 'FIELD', x: 1000, y: 500, rot: 0.2, sx: 0.5, sy: 0.5 }).id; b = doc.add({ type: 'insert', layer: '0', block: 'FIELD', x: -300, y: 0, rot: 0, sx: 1, sy: 2 }).id; });
+  let worst = 0;
+  for (const id of [a, b]) {
+    const e = doc.get(id), all = G.prims(e, doc.blocks);
+    for (let i = 0; i < 80; i++) {
+      const q = id === a ? { x: 900 + (i * 13.7) % 350, y: 400 + (i * 9.3) % 300 } : { x: -400 + (i * 17.1) % 600, y: -100 + (i * 11.9) % 700 };
+      let m = Infinity; for (const p of all) m = Math.min(m, G.distToPrim(p, q));
+      worst = Math.max(worst, Math.abs(G.distToEntity(e, q, doc.blocks) - m));
+    }
+  }
+  ok(worst < 1e-6, 'uniform and uneven scale, pointer inside and outside the block: the same nearest distance', worst);
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

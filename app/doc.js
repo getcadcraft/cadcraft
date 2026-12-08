@@ -22,6 +22,7 @@
 import { cleanBp } from './blockparams.js';   // 0.10 SU.1804
 import { applyBparams } from './blockparams-file.js';   // 0.11 SU.1804: block parameters read back from DWG / DXF
 import { DIM_DEFAULTS } from './dims.js';
+import { cleanLtShapes } from './linetypes.js';
 import { afterEdit, resolveParametric } from './gcons.js';
 import { Model3D, split3d } from './model3d.js';
 import { cleanSolids } from './acis-cad.js';
@@ -73,10 +74,12 @@ export class Doc {
     this.blockEdit = null;          // the block editor (BEDIT): { name, map, base, mark, from } while it is open
     this.refEdit = null;            // editing a block in place (REFEDIT, 0.6 DF.5): { ref, name, map, ids (the working set), m, mark }
     this.layers = new Map();        // name → { name, color, on, frozen, locked, plot, linetype, lineweight } (linetypes.js)
-    this.linetypes = new Map();     // name → { name, description, pattern } that a file brought (linetypes.js; standard ones built in)
+    this.linetypes = new Map();     // name → { name, description, pattern, shapes? } that a file brought (linetypes.js; standard ones built in)
     this.textStyles = new Map();    // name → { font, h, wf, obl } — a file's text styles (STYLE table; Properties lists them; dwg-props / cad-files)
     this.dimStyles = new Map();     // name → st — a file's named dimension styles (DIMSTYLE table; a dimension's `dimstyle` names one)
     this.blocks = new Map();        // name → { name, base:{x,y}, entities[], attdefs?[] }  (attributes: geom.attrTexts)
+    // blocks.gen: changes whenever a block is set or removed or the drawing changes, so what is kept per block (geom.js blockBox) is checked once per change, not on every pointer move
+    { let n = 0; const m = this.blocks; for (const k of ['set', 'delete', 'clear']) { const f = m[k]; m[k] = function (...a) { n++; return f.apply(this, a); }; } Object.defineProperty(m, 'gen', { get: () => this.version + ':' + n }); }
     this.ole = [];                  // OLE objects a DWG held that CadCraft does not show: [{ layer, flags, mode, data (base64) }], written back on save (0.7 D7.23, ole.js)
     this.solids = [];               // other programs' 3D solids (ACIS): [{ type, layer, color, acis }], shown read-only on the 3D tab, written back on save (0.7 D7.25, acis-cad.js)
     this.nextId = 1;
@@ -86,6 +89,8 @@ export class Doc {
     this.undoStack = [];
     this.redoStack = [];
     this.version = 0;               // bumps on every change (renderers cache on it)
+    this.paperOnlySteps = 0;        // steps that changed only sheet objects (modelVersion)
+    this.objectOnlySteps = 0;       // steps that changed only objects in the model or on sheets, their order, or which layers show (defsVersion)
     this.changeLog = new Map();     // 0.13 PERF.28: version → the objects an edit changed ({ map → Set of ids }), or null when it was more than objects (noteVersion)
     this.savedVersion = 0;
     this.listeners = new Set();
@@ -117,6 +122,18 @@ export class Doc {
   }
 
   get dirty() { return this.version !== this.savedVersion; }
+  /** Like `version`, but the same after a step that changed only objects on sheets (a viewport's view after panning inside it,
+   *  a note on a sheet): the model's picture is not built again for those. Any other change, undo and redo move it on. */
+  get modelVersion() { return this.version - this.paperOnlySteps; }
+  /** Like `version`, but the same after a step (also undone or redone) that changed only objects in the model or on sheets, their draw
+   *  order, or which layers are on, thawed, locked or plotted: what a block draws as (its objects, the layers' colours, linetypes and
+   *  lineweights, styles, settings) is then what it was, so the screen keeps the blocks it has built (view.js, blockforms.js). Every
+   *  other way the version moves (a block, a layer's look, a style, a setting, touch(), a load) moves this too. */
+  get defsVersion() { return this.version - this.objectOnlySteps; }
+  static objectsOnly(step) {
+    const look = (st) => JSON.stringify(st.list.map((l) => ({ ...l, on: 0, frozen: 0, locked: 0, plot: 0, newVpFrozen: 0 })));
+    return !!step && step.ops.length > 0 && step.ops.every((op) => !!op.map || !!op.order || (!!op.layerState && look(op.before) === look(op.after)));
+  }
 
   /** A setting the file keeps changed outside an undo step (the current dimension settings, sg-2173): the drawing needs saving. */
   touch() { this.version++; this.emit(); }
@@ -283,6 +300,10 @@ export class Doc {
       this.redoStack.length = 0;
       this.liveHook?.step(step);
       this.version++;
+      // sheets only (not the model, not a block being edited). A block that is NEW in this step and that nothing in the model or in another
+      // block names is a sheet's too (a picture pasted on a sheet defines one): the model's picture, which every viewport draws, is kept
+      if (step.ops.every((op) => (op.map ? !op.order && this.layouts.some((l) => l.entities === op.map) : !!op.block && !op.before && !this.modelNames(op.block)))) this.paperOnlySteps++;
+      if (Doc.objectsOnly(step)) this.objectOnlySteps++;   // no block, layer look, style or setting changed (defsVersion)
       this.noteVersion(step.ops);
       this.emit();
       this.emitLayers();
@@ -484,7 +505,7 @@ export class Doc {
     this.rollback(step.ops);
     this.redoStack.push(step);
     this.liveHook?.undone(step, 'undo');
-    this.afterHistory(step.ops);
+    this.afterHistory(step);
     return step.label;
   }
   redo() {
@@ -494,12 +515,13 @@ export class Doc {
     for (const op of step.ops) this.apply(op, true);
     this.undoStack.push(step);
     this.liveHook?.undone(step, 'redo');
-    this.afterHistory(step.ops);
+    this.afterHistory(step);
     return step.label;
   }
-  afterHistory(ops = null) {
+  afterHistory(step = null) {
     this.version++;
-    this.noteVersion(ops);
+    if (Doc.objectsOnly(step)) this.objectOnlySteps++;
+    this.noteVersion(step ? step.ops : null);   // 0.13 PERF.28
     if (this.spaceLost) { this.spaceLost = false; this.emit('space'); }
     this.emit();
     this.emitLayers();
@@ -521,6 +543,13 @@ export class Doc {
     return m;
   }
   /** Inserts (and dimensions) that use a block, in any space or inside other blocks. */
+  /** Does the model, or any other block, hold a reference to block `name`? (Sheets are not looked at.) */
+  modelNames(name) {
+    for (const e of this.model.values()) if (e.block === name) return true;
+    for (const b of this.blocks.values()) if (b.name !== name) for (const e of b.entities) if (e.block === name) return true;
+    return false;
+  }
+
   blockUses(name) {
     let n = 0;
     for (const e of this.everyEntity()) if (e.block === name) n++;
@@ -622,7 +651,7 @@ export class Doc {
     this.current.layer = '0';
     this.current.linetype = null; this.current.lineweight = null;
     this.linetypes = new Map((Array.isArray(linetypes) ? linetypes : []).filter((l) => l && typeof l.name === 'string' && l.name && Array.isArray(l.pattern) && l.pattern.length <= 64 && l.pattern.every(Number.isFinite))
-      .map((l) => [l.name, { name: l.name, description: String(l.description || '').slice(0, 255), pattern: l.pattern.slice() }]));
+      .map((l) => { const shapes = cleanLtShapes(l.shapes); return [l.name, { name: l.name, description: String(l.description || '').slice(0, 255), pattern: l.pattern.slice(), ...(shapes ? { shapes } : {}) }]; }));   // shapes: a complex linetype's shapes and texts (linetypes.js)
     this.current.dim = { ...DIM_DEFAULTS, ...(dimStyle || {}) };
     // a file's text and dimension styles (untrusted: names and plain values only)
     const named = (m) => (m instanceof Map ? [...m] : Array.isArray(m) ? m : []).filter(([n, v]) => typeof n === 'string' && n && n.length <= 255 && v && typeof v === 'object').slice(0, 1000);
@@ -643,19 +672,25 @@ export class Doc {
 const ACI_BASE = { 1: '#ff0000', 2: '#ffff00', 3: '#00ff00', 4: '#00ffff', 5: '#0000ff', 6: '#ff00ff', 7: '#ffffff', 8: '#808080', 9: '#c0c0c0' };
 const ACI_GRAYS = ['#333333', '#505050', '#696969', '#828282', '#bebebe', '#ffffff'];
 
-/** '#rrggbb' for an ACI number; ACI 7 is reported as 'ink' (black on paper, white on a dark screen). */
+/** The darker shades of a hue, as AutoCAD draws them: colours x2/x3 at 165 of 255, x4/x5 at 127, x6/x7 at 76, x8/x9 at 38. */
+export const ACI_SHADES = Object.freeze([255, 165, 127, 76, 38]);
+/**
+ * '#rrggbb' for an ACI number; ACI 7 is reported as 'ink' (black on paper, white on a dark screen).
+ * The colours AutoCAD draws with (sampled on AutoCAD 2027's screen: 92 is 0,165,0; 94 is 0,127,0; 142 is 0,124,165; 172 is 0,0,165),
+ * which are darker than the ones its colour dialog names for the same numbers (0,204,0; 0,153,0; 0,153,204; 0,0,204).
+ */
 export function aciHex(i) {
   if (i === 7) return 'ink';
   if (ACI_BASE[i]) return ACI_BASE[i];
   if (i >= 250 && i <= 255) return ACI_GRAYS[i - 250];
   if (i < 10 || i > 249) return 'ink';
   const hue = Math.floor((i - 10) / 10) * 15, j = (i - 10) % 10;
-  const v = [1, 1, 0.8, 0.8, 0.6, 0.6, 0.5, 0.5, 0.3, 0.3][j], s = j % 2 === 0 ? 1 : 0.5;
-  return hsvHex(hue, s, v);
+  return shadeHex(hue, j % 2 === 0 ? 1 : 0.5, ACI_SHADES[j >> 1]);
 }
-function hsvHex(h, s, v) {
-  const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
-  return '#' + [f(5), f(3), f(1)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+/** A hue at full brightness (each part cut to a whole number), then scaled to the shade. */
+function shadeHex(h, s, shade) {
+  const f = (n) => { const k = (n + h / 60) % 6; return 1 - s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return '#' + [f(5), f(3), f(1)].map((x) => { const c = Math.floor(x * 255 + 1e-9); return (shade === 255 ? c : Math.round(c * shade / 255)).toString(16).padStart(2, '0'); }).join('');
 }
 
 /** Nearest ACI (1–255) for a '#rrggbb' — used when writing R12 DXF, which has no true colour. */
@@ -674,7 +709,7 @@ export function nearestAci(hex) {
 /** The colour an entity draws in: 'ink' or '#rrggbb'. `byBlock` is the parent insert's colour. */
 export function resolveColor(doc, e, byBlock = null, parentLayer = null) {
   let c = e.color;
-  if (c === 0) c = byBlock;
+  if (c === 0) c = byBlock ?? 7;   // ByBlock outside any block is colour 7 (white or black), as AutoCAD draws it, not the layer's
   if (c === null || c === undefined || c === 256) {
     const lname = e.layer === '0' && parentLayer ? parentLayer : e.layer;
     c = doc.layers.get(lname)?.color ?? 7;

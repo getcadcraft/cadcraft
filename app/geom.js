@@ -13,7 +13,7 @@ import { dimGeometry } from './dims.js';
 import { wireBoxPrims } from './acis-plan.js';   // sg-2323: the plan wireframe of solids / meshes kept on a block (their boxes count for bounds and picking)
 import { bpParts } from './blockparams.js';   // 0.10 SU.1804: the objects one reference shows
 import { leaderGeometry, leaderStyle, leaderExtrasTx, leaderStretchMore } from './leader.js';   // ORS.15: + extra leader lines, block content
-import { advance, advanceIn } from './font.js';
+import { advance, advanceIn, avgCharOf, bearingsOf, capOf, fontName, inkRise } from './font.js';
 import { richOf, heightFactor } from './mtext.js';
 import { lineDirs, bidiRuns } from './bidi-text.js';   // ORS.17: right-to-left text
 import { viewportOutline } from './vpclip.js';   // ORS.16: a clipped viewport's outline (that file imports nothing)
@@ -259,12 +259,23 @@ function ellipsePrims(e) {
 export const LINE_SPACING = 5 / 3;  // × text height, baseline to baseline (AutoCAD's MTEXT default)
 /** Font size for a text height: CAD text height is the capital height (Helvetica's is 0.718 em). */
 export const FONT_EM = 1 / 0.718;
+/** Font size for a text height in a named face: its capitals are the height, as AutoCAD sets TrueType text (font.js capOf). */
+export const fontEm = (font) => 1 / capOf(font);
 
 /** Width of a line of a text entity's text, in drawing units (Helvetica metrics, see font.js). */
 let measureHook = null;
 /** SHX text (0.8 D8.7): a measurer (s, e) → width in drawing units, or null to leave the string to the built-in face (shx-text.js). */
 export function setTextMeasure(fn) { measureHook = fn; }
-export const textWidth = (s, e) => { const w = measureHook ? measureHook(s, e) : null; return w !== null && w !== undefined ? w : (e.font ? advanceIn(e.font, s) : advance(s)) / 1000 * e.h * FONT_EM * (e.wf || 1); };
+export const textWidth = (s, e) => { const w = measureHook ? measureHook(s, e) : null; return w !== null && w !== undefined ? w : (e.font ? advanceIn(e.font, s) : advance(s)) / 1000 * e.h * fontEm(e.font) * (e.wf || 1); };
+
+let faceHook = null;
+/**
+ * Stroke (SHX) fonts in a text's runs: (e, st) → the face a run is drawn in — { adv(str) → its width in text heights, capitals 1 high }
+ * — or null for the canvas' own faces. `st` is the run's style (its \F / \f font) or null for the text's own font (shx-text.js). A run
+ * drawn so is marked `shx` in the layout: its width, the line's wrap and the strokes all come from the one font.
+ */
+export function setRunFace(fn) { faceHook = fn; resetTextLayouts(); }
+const faceOf = (e, st) => (faceHook ? faceHook(e, st || null) : null);
 
 let layouts = new WeakMap();
 /** Forget every measured text (a font was loaded or removed). */
@@ -301,25 +312,127 @@ export function textLayout(e0) {
   // 0.9.1 (Imtaar): a line is as tall as its tallest run (\H), as in AutoCAD, so a line of bigger text no longer runs into the
   // line above it. Text without height codes has every factor 1 and lays out exactly as before.
   const hf = lines.map((_, k) => (runs && runs[k].length ? Math.max(...runs[k].map((r) => r.hf || 1)) : 1));
-  const first = e.h * hf[0];
+  // A multi-line text's lines as AutoCAD sets them (measured in AutoCAD 2027): each line has a cell as tall as its tallest glyph — an
+  // accented capital is about 1.23 capitals — with the capitals' band in the middle of it, and between two cells a gap of a third of
+  // the upper line's height plus a third of the text's own. Lines of plain capitals at one height are 5/3 apart, as before.
+  const multi = lines.length > 1 || e.ww > 0 || !!rich;
+  const cell = lines.map((line, k) => lineCell(line, runs ? runs[k] : null, e, hf[k], multi));
+  const first = e.h * cell[0].a;
   let h = first;
-  const drops = hf.map((f, k) => (k ? (h += e.h * f * ls) - first : 0));   // each baseline below the first one
-  const x = e.ha === 'center' ? -w / 2 : e.ha === 'right' ? -w : 0;
+  const drops = hf.map((f, k) => {   // each baseline below the first one
+    if (!k) return 0;
+    const more = cell[k - 1].d + (hf[k - 1] + 1 - 2 * f) / 3 + (cell[k].a - f);   // 0 for plain lines at the text's own height
+    h += e.h * f * ls + (more ? e.h * more * (e.ls || 1) : 0);
+    return h - first;
+  });
+  const foot = e.h * cell[cell.length - 1].d;   // the last cell ends below its baseline when its tallest glyph is taller than a capital
+  h += foot;
+  let x = e.ha === 'center' ? -w / 2 : e.ha === 'right' ? -w : 0, bw = w;
   const top = e.va === 'top' ? 0 : e.va === 'middle' ? h / 2 : e.va === 'bottom' ? h : first;
-  lay = { lines, widths, box: { x, y: top - h, w, h }, baselines: drops.map((d) => top - first - d), ...(runs ? { runs } : {}), ...(rtl ? { rtl } : {}) };
+  // A paragraph with its own alignment (\pxqc, \pxqr, \pxql): its lines are set in the text's frame — the wrap width, or the widest
+  // line — whatever the attachment point says. `dx` is how far each line moves from where the attachment alone would put it.
+  // AutoCAD sets a line of a formatted text by its ink: the room the face leaves before the first letter and after the last one is
+  // not part of the line ("1" centred sits where its stroke is centred; a left line's first stroke is at the edge). `ends`: that room.
+  const pq = rich ? paraAligns(lines, e, rich) : null;
+  // A text in a stroke font (SHX): a multi-line text's line is set by its ink at both ends too; a single-line text starts at its point,
+  // room and all, and is centred or set right by where its last stroke ends (measured in AutoCAD 2027 on romans.shx and simplex.shx).
+  const pf = runs || rtl ? null : faceOf(e, null);
+  const ends = runs ? runs.map((rs, k) => (rtl && rtl[k] ? null : lineEnds(rs, e))) : pf ? lines.map((l) => plainEnds(l, pf, e, multi)) : null;
+  let dx = null;
+  if (pq || (ends && ends.some((b) => b && (b[0] || b[1])))) {
+    const F = e.ww > 0 ? e.ww : w, f0 = e.ha === 'center' ? -F / 2 : e.ha === 'right' ? -F : 0;
+    const own = (W) => (e.ha === 'center' ? -W / 2 : e.ha === 'right' ? -W : 0);
+    dx = widths.map((W, k) => {
+      if (!lines[k]) return 0;
+      const a = (pq && pq[k]) || (e.ha === 'center' || e.ha === 'right' ? e.ha : 'left'), b = (ends && ends[k]) || [0, 0];
+      return (pq && pq[k] ? f0 + (a === 'center' ? (F - W) / 2 : a === 'right' ? F - W : 0) - own(W) : 0) + (a === 'center' ? (b[1] - b[0]) / 2 : a === 'right' ? b[1] : -b[0]);
+    });
+    const l = widths.map((W, k) => own(W) + dx[k]);
+    x = Math.min(...l); bw = Math.max(Math.max(...l.map((v, k) => v + widths[k])) - x, e.h * 0.4);
+  }
+  lay = { lines, widths, box: { x, y: top - h, w: bw, h }, baselines: drops.map((d) => top - first - d), ...(runs ? { runs } : {}), ...(rtl ? { rtl } : {}), ...(dx ? { dx } : {}) };
   if (e0 && typeof e0 === 'object') layouts.set(e0, lay);
   return lay;
 }
 
-/** A tab moves the next run to the next stop at a multiple of 4 × the text's own height, AutoCAD's default stops (a table typed with
- *  tabs: its columns line up; a tab was one blank before). Custom stops (\pxt…) are not read yet. */
-const tabStop = (x, h) => { const step = 4 * h; return step > 0 ? (Math.floor(x / step + 1e-9) + 1) * step : x; };
-/** Where a line that starts at plain index i begins: its paragraph's left indent, plus the first-line indent on a paragraph's first line (\pi, \pl; drawing units). */
-function indentAt(s, own, rich, i) {
+/** The same for a line of a text without format codes in a stroke font. */
+function plainEnds(line, pf, e, multi) {
+  const b = pf.ends(line), k = e.h * (e.wf || 1);
+  return [multi ? b[0] * k : 0, b[1] * k];
+}
+/** The room before a line's first ink and after its last, in drawing units: [before, after] (font.js bearingsOf; a blank end has none). */
+function lineEnds(rs, e) {
+  const of = (r, last) => {
+    if (!r || r.tab || r.stack || !r.text) return 0;
+    const cs = [...r.text], ch = cs[last ? cs.length - 1 : 0];
+    if (!/\S/.test(ch)) return 0;
+    if (r.shx) return r.shx.ends(ch)[last ? 1 : 0] * e.h * (e.wf || 1) * r.hf * (r.st?.w || 1);   // a stroke font's own room
+    const b = bearingsOf(r.st?.font || e.font, ch, !!r.st?.b);
+    return (last ? b.r : b.l) / 1000 * e.h * (e.wf || 1) * r.hf * (r.st?.w || 1) * fontEm(r.st?.font || e.font) + (last ? r.sp || 0 : 0);   // tracking: nothing after the last letter
+  };
+  return [of(rs[0], false), of(rs[rs.length - 1], true)];
+}
+
+/**
+ * A line's cell in a multi-line text, in text heights: `a` from its top down to the baseline, `d` from the baseline down to its end.
+ * A run whose tallest glyph is r capitals tall (font.js inkRise) at height factor f takes f·(1 + r)/2 above the baseline and f·(r − 1)/2
+ * below; a line takes the most of its runs. A run of blanks taller than the line's letters counts 0.74 f above and 0.25 f below
+ * (a trailing blank left at another height: its line and the next one move apart in AutoCAD by about that much).
+ * A run in a stroke font (SHX) takes what its tallest glyph rises above the baseline — a bracket or an accented capital of simplex.shx is
+ * 25/21 of a capital — and nothing below: measured in AutoCAD 2027, a first line with "(" starts 0.19 of a height lower, a second line
+ * with one is 0.19 further from the first, and commas in a line move nothing.
+ */
+function lineCell(line, rs, e, f, multi) {
+  if (!multi) return { a: f, d: 0 };
+  const pf = rs ? null : faceOf(e, null);
+  if (pf) return { a: pf.rise(line), d: 0 };
+  if (!rs) { const r = inkRise(e.font, line); return { a: (1 + r) / 2, d: (r - 1) / 2 }; }
+  let a = 0, d = 0, tall = 0;
+  for (const r of rs) {
+    if (r.tab || !/\S/.test(r.text)) continue;
+    const k = r.hf || 1, rise = r.stack ? 1 : r.shx ? r.shx.rise(r.text) : inkRise(r.st?.font || e.font, r.text);
+    if (r.shx) a = Math.max(a, k * rise); else { a = Math.max(a, k * (1 + rise) / 2); d = Math.max(d, k * (rise - 1) / 2); }
+    tall = Math.max(tall, k);
+  }
+  if (!tall) return { a: f, d: 0 };   // a line of blanks: its own height
+  for (const r of rs) {
+    const k = r.hf || 1;
+    if ((r.tab || !/\S/.test(r.text)) && k > tall) { a = Math.max(a, 0.74 * k); d = Math.max(d, 0.25 * k); }
+  }
+  return { a, d };
+}
+
+/** A paragraph's indents and tab stops are in drawing units, or in text heights once a \px code said so (mtext.js). → the factor. */
+const paraUnit = (st, h) => (st?.px ? h : 1);
+/** A tab moves the next run to the paragraph's next own stop (\pt3,6: st.pt), and past the last of them to the next stop at a multiple of
+ *  4 × the text's own height, AutoCAD's default stops (a table typed with tabs: its columns line up; a tab was one blank before). */
+const tabStop = (x, h, st = null) => {
+  if (st?.pt) { const k = paraUnit(st, h); for (const t of st.pt) if (t * k > x + 1e-9) return t * k; }
+  const step = 4 * h;
+  return step > 0 ? (Math.floor(x / step + 1e-9) + 1) * step : x;
+};
+/** Where a line that starts at plain index i begins: its paragraph's left indent, plus the first-line indent on a paragraph's first line (\pi, \pl). */
+function indentAt(s, own, rich, i, h) {
   const p0 = i > 0 ? s.lastIndexOf('\n', i - 1) + 1 : 0, st = rich.segs[own[p0]]?.st;
   if (!st || (!st.pi && !st.pl)) return 0;
-  return Math.max(0, (st.pl || 0) + (i === p0 || /^\s*$/.test(s.slice(p0, i)) ? st.pi || 0 : 0));
+  return Math.max(0, (st.pl || 0) + (i === p0 || /^\s*$/.test(s.slice(p0, i)) ? st.pi || 0 : 0)) * paraUnit(st, h);
 }
+/** Each line's paragraph alignment ('left' | 'center' | 'right' | null = by the attachment point), or null when no paragraph of the text sets one (\pxq…). */
+function paraAligns(lines, e, rich) {
+  if (!rich.segs.some((g) => g.st?.pq)) return null;
+  const own = [];
+  rich.segs.forEach((g, gi) => { for (let k = 0; k < g.text.length; k++) own.push(gi); });
+  const s = String(e.s);
+  let pos = 0;
+  return lines.map((line) => {
+    const i0 = line ? Math.max(pos, s.indexOf(line, pos)) : pos;
+    if (line) pos = i0 + line.length;
+    const p0 = i0 > 0 ? s.lastIndexOf('\n', i0 - 1) + 1 : 0;
+    return rich.segs[own[p0]]?.st?.pq || null;
+  });
+}
+/** Where line i of a laid-out text starts, in the text's own frame: by its alignment, moved by its paragraph's own (lay.dx). */
+export const lineLeft = (lay, i, e, W = lay.widths[i] ?? 0) => (e.ha === 'center' ? -W / 2 : e.ha === 'right' ? -W : 0) + (lay.dx ? lay.dx[i] || 0 : 0);
 /** A stacked fraction is set at this fraction of the text height, as the other programs set it by default. */
 export const STACK_SCALE = 0.7;
 /**
@@ -336,22 +449,25 @@ function richRuns(lines, e, rich) {
     const i0 = line ? Math.max(pos, s.indexOf(line, pos)) : pos;
     if (line) pos = i0 + line.length;
     const rs = [];
-    let x = indentAt(s, own, rich, i0);   // a paragraph's indent (\pi first line, \pl the others)
+    let x = indentAt(s, own, rich, i0, e.h);   // a paragraph's indent (\pi first line, \pl the others)
     for (let k = 0; k < line.length;) {
       const gi = own[i0 + k], g = rich.segs[gi];
       let n = 1;
       while (k + n < line.length && own[i0 + k + n] === gi) n++;
       const text = line.slice(k, k + n);
       const hf = heightFactor(g?.st, e.h), wfac = g?.st?.w || 1;
+      const face = g?.tab ? null : faceOf(e, g?.st), hs = e.h * (e.wf || 1) * hf;   // a stroke font: widths in text heights
       let r;
-      if (g?.tab) r = { text, st: g.st, x, w: tabStop(x, e.h) - x, hf, tab: true };   // to the next tab stop
+      if (g?.tab) r = { text, st: g.st, x, w: tabStop(x, e.h, g.st) - x, hf, tab: true };   // to the next tab stop
       else if (g?.stack && n === g.text.length) {
-        const sw = STACK_SCALE * hf * Math.max(advance(g.stack.num), advance(g.stack.den)) / 1000 * em;
+        const sw = face ? STACK_SCALE * hs * Math.max(face.adv(g.stack.num), face.adv(g.stack.den)) : STACK_SCALE * hf * Math.max(advance(g.stack.num), advance(g.stack.den)) / 1000 * em;
         r = { text, st: g.st, x, w: sw, hf, stack: { num: g.stack.num, den: g.stack.den, sep: g.stack.sep } };
-      } else {
-        const adv = advanceIn(g?.st?.font || e.font, text) / 1000 * em * hf * wfac, tr = g?.st?.tr;
-        r = { text, st: g?.st, x, w: adv, hf };
-        if (tr && tr > 0 && tr !== 1 && n > 1) r.trk = tr;   // \T tracking: AutoCAD keeps the run's length and sets the letters apart, narrower (mtext-draw.js)
+        if (face) r.shx = face;
+      } else if (face) r = { text, st: g?.st, x, w: face.adv(text) * shxTrack(g?.st) * hs * wfac, hf, shx: face };
+      else {
+        const unit = em * hf * wfac * fontEm(g?.st?.font || e.font) / FONT_EM / 1000, sp = trackOf(g?.st, e.font);
+        r = { text, st: g?.st, x, w: (advanceIn(g?.st?.font || e.font, text, !!g?.st?.b) + sp * [...text].length) * unit, hf };
+        if (sp) r.sp = sp * unit;   // \T tracking: this much more after every letter (mtext-draw.js, plot.js)
       }
       rs.push(r); x += r.w; k += n;
     }
@@ -359,19 +475,30 @@ function richRuns(lines, e, rich) {
   });
 }
 
+/**
+ * MTEXT tracking (\T1.3): how much further on every letter of the run is set, in 1/1000 em; 0 without the code. AutoCAD keeps the letters
+ * as they are and adds (T − 1) average letter widths of the face after each (measured in AutoCAD 2027 on Arial Bold at \T1.3 and \T1.4:
+ * 0.144 and 0.19 em a letter, the face's average width being 0.48 em), so the line grows; under 1 the letters close up.
+ */
+const trackOf = (st, font) => (st?.tr > 0 && st.tr !== 1 ? (st.tr - 1) * avgCharOf(st.font || font, !!st.b) : 0);
+/** Tracking in a stroke font, which has no average width of its own: every letter's advance times T (the letters as they are). Not measured in AutoCAD. */
+export const shxTrack = (st) => (st?.tr > 0 ? st.tr : 1);
+
 /** A measurer (str, off) → width for a formatted text: `str` sits at `off` in the plain text, each character in its own run's height, width and font. */
 function richMeasure(e, rich) {
   const own = [];
   rich.segs.forEach((g, gi) => { for (let k = 0; k < g.text.length; k++) own.push(gi); });
-  const em = e.h * FONT_EM * (e.wf || 1), s = String(e.s);
+  const em = e.h * FONT_EM * (e.wf || 1), s = String(e.s), fit = wrapFit(e, true);
   return (str, off) => {
-    let w = indentAt(s, own, rich, off);
+    let w = indentAt(s, own, rich, off, e.h);
     for (let k = 0; k < str.length;) {
       const gi = own[off + k], g = rich.segs[gi];
       let n = 1;
       while (k + n < str.length && own[off + k + n] === gi) n++;
-      if (g?.tab) w = tabStop(w, e.h);
-      else w += advanceIn(g?.st?.font || e.font, str.slice(k, k + n)) / 1000 * em * heightFactor(g?.st, e.h) * (g?.st?.w || 1);
+      const face = g?.tab ? null : faceOf(e, g?.st);
+      if (g?.tab) w = tabStop(w, e.h, g.st);
+      else if (face) w += face.adv(str.slice(k, k + n)) * shxTrack(g?.st) * e.h * (e.wf || 1) * heightFactor(g?.st, e.h) * (g?.st?.w || 1) / fit;   // (its own widths: not fitted to Arial's)
+      else { const part = str.slice(k, k + n); w += (advanceIn(g?.st?.font || e.font, part, !!g?.st?.b) + trackOf(g?.st, e.font) * [...part].length) / 1000 * em * heightFactor(g?.st, e.h) * (g?.st?.w || 1) * fontEm(g?.st?.font || e.font) / FONT_EM; }
       k += n;
     }
     return w;
@@ -379,12 +506,24 @@ function richMeasure(e, rich) {
 }
 
 /** Break one line into lines no wider than the text's wrap width (a word longer than that keeps its own line). */
-function wrapLine(line, e, wOf = (str) => textWidth(str, e), off = 0) {
-  if (wOf(line, off) <= e.ww) return [line];
+/**
+ * A line wraps where AutoCAD wraps it: when its letters (their widths added, no pair moved together, the blanks at its end left out)
+ * are longer than the text's width by more than an eighth of the text's height. Measured on AutoCAD 2027: a line 0.10 of a height over
+ * stays whole, lines 0.14 and 0.15 over lose their last word; a text AutoCAD sized to its words has the width of its longest line.
+ * The built-in face is counted in Arial's size: AutoCAD sets Arial's capitals (0.7163 of its size) to the text height, ours are
+ * Helvetica's 0.718, so our line is 0.24 % short. (There was 3 % of room, then half a per cent: a sheet's notes kept words AutoCAD
+ * takes to the next line, 25 lines for its 27.)
+ */
+const WRAP_ROOM_H = 0.12, ARIAL_FIT = 0.718 / 0.7163;
+const wrapFit = (e, rich) => (fontName(e.font) || (!rich && faceOf(e, null)) ? 1 : ARIAL_FIT);   // a stroke font is counted in its own widths
+function wrapLine(line, e, wOf = null, off = 0) {
+  const ww = e.ww + e.h * WRAP_ROOM_H, k = wrapFit(e, !!wOf);
+  wOf ||= (str) => textWidth(str, e);
+  if (wOf(line.trimEnd(), off) * k <= ww) return [line];
   const out = [];
   let cur = '', curOff = off, pos = off;   // where `cur` and the next word start in the whole text (a formatted text measures by place)
   for (const word of line.split(/(?<= )/)) {
-    if (cur && wOf((cur + word).trimEnd(), curOff) > e.ww) { out.push(cur.trimEnd()); cur = word.trimStart(); curOff = pos + word.length - cur.length; } else cur += word;
+    if (cur && wOf((cur + word).trimEnd(), curOff) * k > ww) { out.push(cur.trimEnd()); cur = word.trimStart(); curOff = pos + word.length - cur.length; } else cur += word;
     pos += word.length;
   }
   if (cur || !out.length) out.push(cur.trimEnd());
@@ -598,6 +737,22 @@ export function* entityBoundsSteps(e, blocks) {
   const b = emptyBounds(), blk = blocks?.get(e.block);
   if (blk) {
     const m = insertMatrix(e, blk);
+    // the block's own boxes (blockBox, kept per block object and shared by every reference of it) moved by the reference: no prims.
+    // Square to the axes (no turn, or a quarter turn) the moved box is exact; turned any other way, each part's box is moved, a little
+    // larger than the part. A stage block of 4.3 million points took 0.75 s here at every open.
+    const bb = !blk.bp && similarityScale(m) ? blockBox(blk, blocks, 0) : null;
+    if (bb) {
+      const square = Math.abs(m[1]) < 1e-12 * Math.abs(m[0]) || Math.abs(m[0]) < 1e-12 * Math.abs(m[1]);
+      const corners = (x) => { if (validBounds(x)) for (const [px, py] of [[x.minX, x.minY], [x.maxX, x.minY], [x.maxX, x.maxY], [x.minX, x.maxY]]) { const q = mApply(m, { x: px, y: py }); growPt(b, q.x, q.y); } };
+      if (square) corners(bb.all);
+      else {
+        for (const x of bb.boxes) corners(x);
+        if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) for (const q of txPrim(p, m)) primBounds(q, b);
+      }
+      for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const q of txPrim(p, m)) primBounds(q, b);
+      if (!validBounds(b)) growPt(b, e.x, e.y);
+      return b;
+    }
     let n = 0;
     for (const c of (blk.bp ? bpParts(blk, e.bp) : blk.entities)) { for (const p of prims(c, blocks, 1)) for (const q of txPrim(p, m)) primBounds(q, b); if (++n % 256 === 0) yield; }
     if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) for (const q of txPrim(p, m)) primBounds(q, b);
@@ -632,21 +787,111 @@ export function distToEntity(e, q, blocks) {
 function distInsert(e, q, blocks, best, depth) {
   const blk = blocks?.get(e.block);
   if (!blk || depth > 16) return best;
-  const m = insertMatrix(e, blk), sc = similarityScale(m), inv = sc && !blk.bp ? mInverse(m) : null;
-  const box = inv ? blockBox(blk, blocks, 0) : null;
-  if (!box) { for (const p of prims(e, blocks, depth)) best = Math.min(best, distToPrim(p, q)); return best; }
-  const qb = mApply(inv, q), ents = blk.entities;
-  const order = [];
-  for (let i = 0; i < ents.length; i++) { const d = boxDist(box.boxes[i], qb) * sc; if (d < best) order.push([d, i]); }
+  return distBlock(e, blk, insertMatrix(e, blk), q, blocks, best, depth);
+}
+/**
+ * distBlock through a transform that flattens (a scale of 0 one way: AutoCAD draws such a reference as a line): no way back into
+ * the block's coordinates, so each part's box goes out to the world instead (its corners through M) and only parts whose box there
+ * is nearer than the best are measured, in the world.
+ */
+function distFlat(e, blk, box, M, q, blocks, best, depth) {
+  const ents = blk.entities, order = [];
+  for (let i = 0; i < ents.length; i++) {
+    const b = box.boxes[i];
+    if (!b || !validBounds(b)) { order.push([0, i]); continue; }
+    const w = emptyBounds();
+    for (const [x, y] of [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]]) growPt(w, M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]);
+    const d = boxDist(w, q);
+    if (d < best) order.push([d, i]);
+  }
   order.sort((x, y) => x[0] - y[0]);
   for (const [d, i] of order) {
     if (d >= best) break;
-    const c = ents[i];
-    if (c.type === 'insert') { best = Math.min(best, distInsert(c, qb, blocks, best / sc, depth + 1) * sc); continue; }
-    for (const p of prims(c, blocks, depth + 1)) best = Math.min(best, distToPrim(p, qb) * sc);
+    const c = ents[i], nb = c.type === 'insert' ? blocks.get(c.block) : null;
+    if (nb && depth < 16) { best = Math.min(best, distBlock(c, nb, mMul(M, insertMatrix(c, nb)), q, blocks, best, depth + 1)); continue; }
+    if (c.type === 'insert') continue;
+    for (const p of prims(c, blocks, depth + 1)) for (const t of txPrim(p, M)) best = Math.min(best, distToPrim(t, q));
   }
-  if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) for (const t of txPrim(p, m)) best = Math.min(best, distToPrim(t, q));
-  for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const r of txPrim(p, m)) best = Math.min(best, distToPrim(r, q));
+  if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) for (const t of txPrim(p, M)) best = Math.min(best, distToPrim(t, q));
+  for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const r of txPrim(p, M)) best = Math.min(best, distToPrim(r, q));
+  return best;
+}
+/** distBlock: a block with more parts than this measures them through a grid of their boxes (boxGrid), not one by one. */
+const GRID_MIN = 512;
+/**
+ * A grid over a block's part boxes (blockBox), kept with them: about 4 parts a cell, each part in every cell its box touches
+ * (a part spanning more than a quarter of the grid is 'loose', always measured). Picking in a block of 370,000 parts
+ * measured every box on each pointer move (140 ms); the grid measures those near the pointer.
+ */
+function boxGrid(box) {
+  if (box.grid !== undefined) return box.grid;
+  const all = box.all, n = box.boxes.length;
+  if (!all || !validBounds(all)) return (box.grid = null);
+  const W = Math.max(all.maxX - all.minX, 1e-9), H = Math.max(all.maxY - all.minY, 1e-9), side = Math.sqrt((W * H) / Math.max(1, n / 4));
+  const nx = Math.max(1, Math.min(2048, Math.ceil(W / side))), ny = Math.max(1, Math.min(2048, Math.ceil(H / side))), cw = W / nx, ch = H / ny;
+  const cells = new Array(nx * ny), loose = [];
+  for (let k = 0; k < n; k++) {
+    const b = box.boxes[k];
+    if (!b || !validBounds(b)) { loose.push(k); continue; }
+    const i0 = Math.max(0, Math.floor((b.minX - all.minX) / cw)), i1 = Math.min(nx - 1, Math.floor((b.maxX - all.minX) / cw));
+    const j0 = Math.max(0, Math.floor((b.minY - all.minY) / ch)), j1 = Math.min(ny - 1, Math.floor((b.maxY - all.minY) / ch));
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > Math.max(16, (nx * ny) / 16)) { loose.push(k); continue; }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) (cells[j * nx + i] ||= []).push(k);
+  }
+  return (box.grid = { nx, ny, cw, ch, x0: all.minX, y0: all.minY, cells, loose, seen: new Uint32Array(n), stamp: 0 });
+}
+/** The smallest stretch of m's linear part (its smaller singular value): no distance shrinks by more through m. */
+function minStretch(m) {
+  const [a, b, c, d] = m, E = (a * a + b * b + c * c + d * d) / 2, det = Math.abs(a * d - b * c);
+  return Math.sqrt(Math.max(0, E - Math.sqrt(Math.max(0, E * E - det * det))));
+}
+/**
+ * distInsert for reference e of blk through M (blk's coordinates → world, nested references included): q goes into the block's
+ * coordinates, a part's box nearer than the best so far (through M's smallest stretch) is measured, nearest first. Through a
+ * similarity a part is measured in the block's coordinates; a reference scaled unevenly (sx ≠ sy, anywhere in the nesting)
+ * measures only those parts' prims in the world, instead of all of them (the stage's unevenly scaled trusses: 1 s a move).
+ */
+function distBlock(e, blk, M, q, blocks, best, depth) {
+  const sc = similarityScale(M), smin = sc || minStretch(M), inv = smin > 1e-12 && !blk.bp ? mInverse(M) : null;
+  const box = !blk.bp ? blockBox(blk, blocks, 0) : null;
+  if (box && !inv) return distFlat(e, blk, box, M, q, blocks, best, depth);
+  if (!box) {   // parametric parts: its prims, through what is above it
+    const up = depth ? mMul(M, mInverse(insertMatrix(e, blk)) || [1, 0, 0, 1, 0, 0]) : null;
+    for (const p of prims(e, blocks, depth)) { if (!up) { best = Math.min(best, distToPrim(p, q)); continue; } for (const t of txPrim(p, up)) best = Math.min(best, distToPrim(t, q)); }
+    return best;
+  }
+  const qb = mApply(inv, q), ents = blk.entities;
+  const measure = (i) => {
+    const c = ents[i], nb = c.type === 'insert' ? blocks.get(c.block) : null;
+    if (nb && depth < 16) { best = Math.min(best, distBlock(c, nb, mMul(M, insertMatrix(c, nb)), q, blocks, best, depth + 1)); return; }
+    if (c.type === 'insert') return;
+    if (sc) { for (const p of prims(c, blocks, depth + 1)) best = Math.min(best, distToPrim(p, qb) * sc); }
+    else for (const p of prims(c, blocks, depth + 1)) for (const t of txPrim(p, M)) best = Math.min(best, distToPrim(t, q));
+  };
+  const grid = ents.length > GRID_MIN ? boxGrid(box) : null;
+  if (grid) {   // a block of many parts: the parts in the grid cells round qb, ring by ring, until a ring is farther than the best so far
+    const { nx, ny, cw, ch, x0, y0, cells, loose } = grid, seen = grid.seen, stamp = ++grid.stamp;
+    const visit = (i) => { if (seen[i] === stamp) return; seen[i] = stamp; const d = boxDist(box.boxes[i], qb) * smin; if (d < best) measure(i); };
+    for (const i of loose) visit(i);
+    const ci = Math.max(0, Math.min(nx - 1, Math.floor((qb.x - x0) / cw))), cj = Math.max(0, Math.min(ny - 1, Math.floor((qb.y - y0) / ch)));   // outside: from the nearest cell (no part is nearer qb than its projection on the grid is)
+    const outside = Math.hypot(Math.max(x0 - qb.x, 0, qb.x - (x0 + nx * cw)), Math.max(y0 - qb.y, 0, qb.y - (y0 + ny * ch)));
+    const maxR = Math.max(ci, nx - 1 - ci, cj, ny - 1 - cj, 0);
+    for (let r = 0; r <= maxR; r++) {
+      if (Math.max(outside, (r - 1) * Math.min(cw, ch)) * smin >= best) break;
+      for (let j = cj - r; j <= cj + r; j++) {
+        if (j < 0 || j >= ny) continue;
+        const edge = j === cj - r || j === cj + r;
+        for (let i = ci - r; i <= ci + r; i += edge || r === 0 ? 1 : 2 * r) { if (i < 0 || i >= nx) continue; const cell = cells[j * nx + i]; if (cell) for (const k of cell) visit(k); }
+      }
+    }
+  } else {
+    const order = [];
+    for (let i = 0; i < ents.length; i++) { const d = boxDist(box.boxes[i], qb) * smin; if (d < best) order.push([d, i]); }
+    order.sort((x, y) => x[0] - y[0]);
+    for (const [d, i] of order) { if (d >= best) break; measure(i); }
+  }
+  if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) for (const t of txPrim(p, M)) best = Math.min(best, distToPrim(t, q));
+  for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const r of txPrim(p, M)) best = Math.min(best, distToPrim(r, q));
   return best;
 }
 /**
@@ -673,13 +918,20 @@ function similarityScale(m) {
   if (!(sx > 0) || Math.abs(sx - sy) > 1e-9 * sx || Math.abs(m[0] * m[2] + m[1] * m[3]) > 1e-9 * sx * sx) return null;
   return sx;
 }
+/** The box of each of a block's objects in its own coordinates (blockBox, kept per block), or null (parametric parts, nested too deep). */
+export function blockChildBoxes(blk, blocks) { const b = blk && !blk.bp ? blockBox(blk, blocks, 0) : null; return b ? b.boxes : null; }
+/** The box of all a block's objects in its own coordinates (blockBox, kept per block), or null (parametric parts, nested too deep). */
+export function blockExtents(blk, blocks) { const b = blk ? blockBox(blk, blocks, 0) : null; return b ? b.all : null; }
 const boxDist = (b, p) => (b && validBounds(b) ? Math.hypot(Math.max(b.minX - p.x, 0, p.x - b.maxX), Math.max(b.minY - p.y, 0, p.y - b.maxY)) : Infinity);
 /** Per block object: the box of each of its objects (in the block's coordinates) and of all of them, kept while the block and the blocks it uses are the same objects. */
 const blockBoxes = new WeakMap();
 function blockBox(blk, blocks, depth) {
   if (depth > 16 || blk.bp) return null;
-  const hit = blockBoxes.get(blk);
-  if (hit && hit.ents === blk.entities && hit.n === blk.entities.length && hit.blocks === blocks && hit.deps.every(([n, o]) => blocks.get(n) === o && blockBox(o, blocks, depth + 1))) return hit;
+  const hit = blockBoxes.get(blk), gen = blocks?.gen;
+  if (hit && hit.ents === blk.entities && hit.n === blk.entities.length && hit.blocks === blocks) {
+    if (gen !== undefined && hit.gen === gen) return hit;   // checked since the drawing last changed (doc.js blocks.gen): not again on every pointer move
+    if (hit.deps.every(([n, o]) => blocks.get(n) === o && blockBox(o, blocks, depth + 1))) { hit.gen = gen; return hit; }
+  }
   const deps = [], boxes = [], all = emptyBounds();
   for (const c of blk.entities) {
     let b;
@@ -701,7 +953,7 @@ function blockBox(blk, blocks, depth) {
     if (validBounds(b)) { growPt(all, b.minX, b.minY); growPt(all, b.maxX, b.maxY); }
   }
   if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) primBounds(p, all);
-  const out = { ents: blk.entities, n: blk.entities.length, blocks, deps, boxes, all };
+  const out = { ents: blk.entities, n: blk.entities.length, blocks, deps, boxes, all, gen: blocks?.gen };
   blockBoxes.set(blk, out);
   return out;
 }

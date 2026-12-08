@@ -43,9 +43,9 @@ function aciHex(i) {
   if (BASE[i]) return BASE[i];
   if (i >= 250 && i <= 255) return ['#333333', '#505050', '#696969', '#828282', '#bebebe', '#ffffff'][i - 250];
   if (i < 10 || i > 249) return '#ffffff';
-  const h = Math.floor((i - 10) / 10) * 15, j = (i - 10) % 10, v = [1, 1, 0.8, 0.8, 0.6, 0.6, 0.5, 0.5, 0.3, 0.3][j], sat = j % 2 === 0 ? 1 : 0.5;
-  const f = (n) => { const k = (n + h / 60) % 6; return v - v * sat * Math.max(0, Math.min(k, 4 - k, 1)); };
-  return '#' + [f(5), f(3), f(1)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+  const h = Math.floor((i - 10) / 10) * 15, j = (i - 10) % 10, shade = [255, 165, 127, 76, 38][j >> 1], sat = j % 2 === 0 ? 1 : 0.5;   // doc.js ACI_SHADES
+  const f = (n) => { const k = (n + h / 60) % 6; return 1 - sat * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return '#' + [f(5), f(3), f(1)].map((x) => { const c = Math.floor(x * 255 + 1e-9); return (shade === 255 ? c : Math.round(c * shade / 255)).toString(16).padStart(2, '0'); }).join('');
 }
 const rgbOf = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 const hexOf = (r, g, b) => '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');

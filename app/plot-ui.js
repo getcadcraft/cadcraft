@@ -387,9 +387,10 @@ export function mountPlot(ctx) {
       plotPrefs.dwf = o; savePlotPrefs();
       dwfUi.save.disabled = true; dwfUi.status.textContent = t('plot.making_dwf');
       try {
-        // gradients are banded at the resolution asked for; everything else is the dialog's own plot
+        // gradients are banded at the resolution asked for; everything else is the dialog's own plot. The sheet is made again: a sheet's views are read
+        // once (layoutSheet and modelSheet hand out the objects as iterators) and the preview has read plotState.sheet, so a list made from that one is empty
         const style = findTable(doc, plotUi.style.value) || builtinTable('colour');
-        const list = displayList(doc, plotState.sheet, { style, shareBlocks: true, gradientDpi: o.gradientDpi });
+        const list = displayList(doc, currentSheet().sheet || plotState.sheet, { style, shareBlocks: true, gradientDpi: o.gradientDpi });
         const title = (doc.meta.name || 'Drawing1') + (doc.layout ? ' – ' + doc.layout.name : '');
         const { bytes, report } = await toDwf(list, { ...o, pen: +plotUi.pen.value, title, names: [doc.layout ? doc.layout.name : 'Model'] });
         const name = plotBase() + '.dwf';

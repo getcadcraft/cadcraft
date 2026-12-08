@@ -25,6 +25,7 @@
 import { t } from './i18n.js';
 import { insertMatrix, mApply } from './geom.js';
 import { readTiff, isTiff } from './raster/tiff.js';
+import { readMetafile, paintMetafile } from './metafile.js';   // an OLE object's metafile, shown as its picture
 import { adjustKey, adjustPixels, colourNeutral, colourFn } from './picture-adjust.js';   // MW.87
 
 export const PIC_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', bmp: 'image/bmp', gif: 'image/gif', tif: 'image/tiff', tiff: 'image/tiff' };
@@ -532,6 +533,16 @@ function shrink(img, w2, h2) {
  */
 export async function pdfImage(rec, { maxDpi = 0, mmW = 0, mmH = 0, adj = null } = {}) {
   if (!rec) return null;
+  if (metafileOf(rec)) {   // a metafile picture (an OLE object's): painted at the plot's resolution, 600 a inch unless a lower cap is set
+    const [w, h] = metafileSize(rec, Math.min(maxDpi > 0 ? maxDpi : 600, 600), mmW, mmH);
+    await readyBitmaps(metafileBitmaps(rec));
+    const cv = metafileCanvas(rec, w, h);
+    const px = cv ? cv.getContext('2d').getImageData(0, 0, w, h).data : null;
+    if (!px) return null;   // no canvas here (Node): left out, and the report says so
+    const rgb = new Uint8Array(w * h * 3);
+    for (let i = 0, o = 0; i < px.length; i += 4) { rgb[o++] = px[i]; rgb[o++] = px[i + 1]; rgb[o++] = px[i + 2]; }
+    return { w, h, filter: 'FlateDecode', data: await deflate(rgb), colors: 3 };
+  }
   const tone = adj && !colourNeutral(adj) ? adj : null;   // MW.87: only a picture with a colour change is decoded and re-encoded
   if (rec.mime === 'image/jpeg' && !tone) {
     const s = jpegInfo(rec.bytes);
@@ -588,11 +599,87 @@ function startBitmap(rec) {
   let p = pending.get(rec);
   if (!p) {
     bitmaps.set(rec, 'loading');
+    if (metafileOf(rec)) {   // a metafile picture: the bitmaps inside it first, then the whole picture painted once (for what wants a bitmap: a faded picture, a DWF)
+      p = Promise.all(metafileBitmaps(rec).map(startBitmap)).then(() => { const cv = metafileCanvas(rec, ...metafileSize(rec, 0, 0, 0)); bitmaps.set(rec, cv || 'failed'); return cv; }, () => { bitmaps.set(rec, 'failed'); return null; });
+      pending.set(rec, p);
+      return p;
+    }
     const src = bitmapSource(rec);
     p = (src ? createImageBitmap(src) : Promise.reject(new Error('picture'))).then((bm) => { bitmaps.set(rec, bm); return bm; }, () => { bitmaps.set(rec, 'failed'); return null; });
     pending.set(rec, p);
   }
   return p;
+}
+
+// ---- metafile pictures (an OLE object that cached a metafile: ole.js olePicture; metafile.js reads and paints it) ----
+
+const isMetafile = (rec) => !!rec && (rec.mime === 'image/emf' || rec.mime === 'image/wmf');
+/** What a metafile picture draws (metafile.js readMetafile), or null: another kind of picture, or a metafile that cannot be read. */
+export function metafileOf(rec) {
+  if (!isMetafile(rec)) return null;
+  if (rec.mf === undefined) { try { rec.mf = readMetafile(rec.bytes); } catch { rec.mf = null; } }   // a record that came with only its bytes
+  return rec.mf || null;
+}
+/** The bitmaps inside a metafile picture, as records the bitmap store takes. */
+function metafileBitmaps(rec) { return (metafileOf(rec)?.items || []).filter((it) => it.t === 'img' && it.bmp).map((it) => it.bmp); }
+/** Pixels for a metafile picture: `dpi` on a print `mmW` × `mmH`, else five times its own pixels; never over 4096 a side or 16 million. */
+function metafileSize(rec, dpi, mmW, mmH) {
+  const r = metafileOf(rec).rect, rw = r.x1 - r.x0, rh = r.y1 - r.y0;
+  let w = dpi > 0 && mmW > 0 && mmH > 0 ? dpi * mmW / 25.4 : rw * 5, h = dpi > 0 && mmW > 0 && mmH > 0 ? dpi * mmH / 25.4 : rh * 5;
+  const cap = Math.min(1, (dpi > 0 ? 8192 : 4096) / Math.max(w, h), Math.sqrt((dpi > 0 ? 40e6 : 16e6) / (w * h)));
+  return [Math.max(1, Math.round(w * cap)), Math.max(1, Math.round(h * cap))];
+}
+let paints;
+/** Can this page paint a metafile picture? It needs a canvas with text and clipping. Without one (Node: the tests, tools with no screen)
+ *  an OLE object's metafile is drawn from the entities made of it (walk.js; metafile.js metafileParts). */
+export function paintsMetafiles() {
+  if (paints === undefined) {
+    paints = false;
+    try {
+      const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(1, 1) : typeof document !== 'undefined' && document.createElement ? document.createElement('canvas') : null;
+      paints = canPaint(cv?.getContext?.('2d'));
+    } catch { paints = false; }
+  }
+  return paints;
+}
+const canPaint = (ctx) => !!ctx && typeof ctx.clip === 'function' && typeof ctx.fillText === 'function' && typeof ctx.measureText === 'function' && typeof ctx.createLinearGradient === 'function';
+/**
+ * A picture file's pixels, unpacked by the page: a Blob (PNG, JPEG) → { w, h, rgb } (rows top first, 3 bytes a pixel; see-through
+ * parts on white), or null where there is no canvas or the picture cannot be read. For a picture kept inside the drawing
+ * (pastepic.js placeEmbeddedPicture).
+ */
+export async function picturePixels(blob) {
+  try {
+    if (typeof createImageBitmap !== 'function') return null;
+    const bm = await createImageBitmap(blob), w = bm.width, h = bm.height;
+    const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(bm, 0, 0); bm.close?.();
+    const px = ctx.getImageData(0, 0, w, h).data, rgb = new Uint8Array(w * h * 3);
+    for (let i = 0, o = 0; o < rgb.length; i += 4, o += 3) { rgb[o] = px[i]; rgb[o + 1] = px[i + 1]; rgb[o + 2] = px[i + 2]; }
+    return { w, h, rgb };
+  } catch { return null; }
+}
+
+/** A metafile picture painted `w` × `h` pixels on a canvas of its own, or null where there is no canvas (Node). */
+export function metafileCanvas(rec, w, h, { onReady = null, html = false } = {}) {
+  const mf = metafileOf(rec);
+  if (!mf) return null;
+  let cv = null;
+  if (!html && typeof OffscreenCanvas === 'function') cv = new OffscreenCanvas(w, h);
+  else if (typeof document !== 'undefined') cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const ctx = cv?.getContext('2d');
+  if (!canPaint(ctx)) return null;
+  const r = mf.rect, sx = w / (r.x1 - r.x0), sy = h / (r.y1 - r.y0);
+  ctx.setTransform(sx, 0, 0, sy, -r.x0 * sx, -r.y0 * sy);
+  paintMetafile(ctx, mf, { px: Math.min(sx, sy), bitmapOf: (bmp) => pictureBitmap(bmp, onReady) });
+  return cv;
+}
+/** A metafile picture as a PNG data URI (an SVG carries it so), or null. */
+export function metafileDataUri(rec) {
+  if (!metafileOf(rec) || typeof document === 'undefined') return null;
+  const [w, h] = metafileSize(rec, 0, 0, 0);
+  try { return metafileCanvas(rec, w, h, { html: true })?.toDataURL('image/png') || null; } catch { return null; }
 }
 /** Decodes records' bitmaps before a picture is made in one go (the PNG export). */
 export async function readyBitmaps(records) {
@@ -635,9 +722,13 @@ export function adjustedBitmap(rec, bm, adj) {
 export function drawPictures(ctx, list, T, { doc, files, dpr = 1, ox = 0, oy = 0, onReady } = {}) {
   for (const p of list || []) {
     const rec = files ? files.get(p.file) : findPicture(doc, p.file);   // `files`: a plot's display list brings its own
-    let bm = pictureBitmap(rec, onReady);
-    if (!bm) continue;
-    if (p.adj) bm = adjustedBitmap(rec, bm, p.adj);   // MW.87
+    const alpha = Number.isFinite(p.alpha) ? p.alpha : 1;
+    // a metafile picture (an OLE object's) is painted from what it draws, so it is sharp at any zoom; a faded one goes through a bitmap,
+    // so its parts do not show through one another
+    const mf = alpha > 0.999 && !p.adj && canPaint(ctx) ? metafileOf(rec) : null;   // (MW.87: one with a colour change goes through a bitmap too)
+    let bm = mf ? null : pictureBitmap(rec, onReady);
+    if (!bm && !mf) continue;
+    if (bm && p.adj) bm = adjustedBitmap(rec, bm, p.adj);   // MW.87
     const q = p.place, M = (x, y) => [T[0] * x + T[2] * y + T[4] + ox, T[1] * x + T[3] * y + T[5] + oy];
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -650,8 +741,16 @@ export function drawPictures(ctx, list, T, { doc, files, dpr = 1, ox = 0, oy = 0
     const top = M(q.x + q.vx * q.h, q.y + q.vy * q.h);
     const a = T[0] * q.ux * q.w + T[2] * q.uy * q.w, b = T[1] * q.ux * q.w + T[3] * q.uy * q.w;
     const c = -(T[0] * q.vx * q.h + T[2] * q.vy * q.h), d = -(T[1] * q.vx * q.h + T[3] * q.vy * q.h);
+    if (mf) {
+      const r = mf.rect, rw = r.x1 - r.x0, rh = r.y1 - r.y0;
+      ctx.transform(a / rw, b / rw, c / rh, d / rh, top[0], top[1]);
+      ctx.translate(-r.x0, -r.y0);
+      paintMetafile(ctx, mf, { px: dpr * Math.min(Math.hypot(a, b) / rw, Math.hypot(c, d) / rh), bitmapOf: (bmp) => pictureBitmap(bmp, onReady) });
+      ctx.restore();
+      continue;
+    }
     ctx.transform(a / bm.width, b / bm.width, c / bm.height, d / bm.height, top[0], top[1]);
-    ctx.globalAlpha = Number.isFinite(p.alpha) ? p.alpha : 1;
+    ctx.globalAlpha = alpha;
     ctx.drawImage(bm, 0, 0);
     ctx.restore();
   }

@@ -115,6 +115,7 @@ import './xdata-cmd.js';   // XDLIST, XDATA, REGAPP (0.12 ORS2.11)
 import './makeviewport-cmd.js';   // MAKEVIEWPORT (0.12 PLAN2D.9)
 import { installMakeViewportMenu } from './makeviewport-ui.js';   // its right-click entry
 import './fillmode-cmd.js';   // ORS2.6: FILL, FILLMODE
+import { lwDisplayOf } from './lwdisplay.js';   // LWT follows the drawing's LWDISPLAY
 import './selwords-cmd.js';   // ORS2.8: SELLINE, SELCRV, SELDIM, SELTEXT, SELCOLOR, SELLAYER, SELDUP and the rest
 import './dimtext-grip.js';   // a grip on every dimension's text (suggestion #1999)
 import './objectscale-cmd.js';   // ORS.26: OBJECTSCALE, ANNOALLVISIBLE (annotative objects at several scales)
@@ -1208,6 +1209,10 @@ function init(root) {
 
   doc.on((kind) => {
     if (kind === 'load') viewHist.clear();   // zoom previous starts again with each drawing
+    if (kind === 'load') {   // LWT follows the drawing's own LWDISPLAY, as AutoCAD keeps it with the drawing (lwdisplay.js); one that says nothing leaves it as it is
+      const lw = lwDisplayOf(doc.meta);
+      if (lw !== null && lw !== !!settings.lwt) { settings.lwt = lw; toggles.lwt?.setAttribute('aria-pressed', String(lw)); view.lwDisplay = lw; view.invalidate(true); }
+    }
     if (kind === 'layers' || kind === 'load' || doc.layers.size !== CS.layerCount || doc.meta.layerGroups !== CS.layerGroupsSeen || doc.meta.layerFilters !== CS.layerFiltersSeen) { CS.layerCount = doc.layers.size; CS.layerGroupsSeen = doc.meta.layerGroups; CS.layerFiltersSeen = doc.meta.layerFilters; renderLayers(); }   // FX.401: an undone group rename redraws the panel too
     if (kind === 'space') applyCorner();
     if (kind === 'space' || kind === 'load') {

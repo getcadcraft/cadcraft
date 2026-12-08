@@ -24,15 +24,15 @@
  * Layers set not to plot are left out; viewport frames follow their layer.
  */
 
-import { walk, frozenSet } from './walk.js';
+import { walk, frozenSet, vpLtScale } from './walk.js';
 import { adjustKey, colourNeutral } from './picture-adjust.js';
-import { findPicture, pdfImage, drawPictures, readyBitmaps, decodeRaster, pngFromPixels } from './pictures.js';
+import { findPicture, pdfImage, drawPictures, readyBitmaps, decodeRaster, pngFromPixels, metafileOf, metafileDataUri } from './pictures.js';
 import { findPdf, pdfRefs, pdfFrame } from './pdfmodel.js';
 import { peekVector, preparePdfs } from './pdfhost.js';
 import { emitPdf } from './pdf-emit.js';
-import { textLayout, textCorners, viewportCorners, viewportMatrix, mMul, mApply, FONT_EM, emptyBounds, growPt, validBounds, primBounds, clipInfinite } from './geom.js';
+import { textLayout, lineLeft, textCorners, viewportCorners, viewportMatrix, mMul, mApply, FONT_EM, fontEm, emptyBounds, growPt, validBounds, primBounds, clipInfinite } from './geom.js';
 import { UNIT_MM, makePaper, sOf, nOf, scaleLabel } from './sheets.js';
-import { fillRichLine, fillPlainLine, runColor } from './mtext-draw.js';
+import { fillRichLine, fillPlainLine, runColor, UNDERLINE_DROP, UNDERLINE_HAIR } from './mtext-draw.js';
 import { plainVisual, runVisual, hasGlyph, hasRtl } from './bidi-text.js';   // ORS.17: right-to-left text
 import { STACK_SCALE } from './geom.js';
 import { CP1252, SUBST, charAdvance, advance, familyOf, fontName } from './font.js';
@@ -61,7 +61,7 @@ export function layoutSheet(doc, layout) {
   for (const e of layout.entities.values()) {
     if (e.type !== 'viewport' || e.on === false) continue;   // a viewport turned off plots its frame only (P.7)
     // the layers frozen in this viewport are left out of its view (VP.1)
-    views.push({ cloud: true, clip: viewportOutline(e).map((q) => mApply(toMm, q)) /* ORS.16: its outline */, m: mMul(toMm, viewportMatrix(e)), entities: doc.model.values(), frozen: frozenSet(e, !!doc.meta?.floors) });
+    views.push({ cloud: true, clip: viewportOutline(e).map((q) => mApply(toMm, q)) /* ORS.16: its outline */, m: mMul(toMm, viewportMatrix(e)), entities: doc.model.values(), frozen: frozenSet(e, !!doc.meta?.floors, vpLtScale(doc, e)) });
   }
   views.push({ clip: null, m: toMm, entities: layout.entities.values() });
   return { w: p.w * k, h: p.h * k, views, name: layout.name };
@@ -134,7 +134,7 @@ export function displayList(doc, sheet, { mono = true, style, cloud, shareBlocks
       const out = {
         layer(n) { c2 = n; layersUsed.add(n); },
         stroke(color, ps, lw = -3, o) { const p = pen(color, lw); sl(p.color, p.lw, alphaOf(o), p.cap, p.join).push(...ps); },
-        text(color, e, o) { ft.push({ color: ink(color), e, alpha: alphaOf(o), layer: c2 }); },
+        text(color, e, o) { ft.push({ color: ink(color), ink7: ink('ink'), e, alpha: alphaOf(o), layer: c2 }); },
         point(color, x, y) { fp.push({ color: ink(color), x, y, layer: c2 }); },
         fill: no, gradient: no, mask: no, picture: no, pdf: no, infinite: no,
       };
@@ -161,7 +161,7 @@ export function displayList(doc, sheet, { mono = true, style, cloud, shareBlocks
         }
       },
       gradient(g, o) { for (const b of gradientBands(g, gradientDpi > 0 ? bandsFor(g, gradientDpi) : undefined)) fills.push({ color: ink(b.color), loops: b.loops, alpha: alphaOf(o), layer: cur }); },   // ORS.7 (hatch-gradient.js): bands painted in order
-      text(color, e, o) { texts.push({ color: ink(color), e, alpha: alphaOf(o), layer: cur }); },
+      text(color, e, o) { texts.push({ color: ink(color), ink7: ink('ink'), e, alpha: alphaOf(o), layer: cur }); },
       // a text's background mask (0.5 WL.8): the paper's white, or its own colour on a colour plot
       mask(color, loop, o) { masks.push({ color: o?.wipe || black ? '#ffffff' : ink(color), loop, layer: cur }); },
       point(color, x, y) { points.push({ color: ink(color), x, y, layer: cur }); },
@@ -543,7 +543,7 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null, fonts = 
       out.raw('h f');
     }
     for (const p of v.points) { out.oc(layerOf(p)); out.strokeColor(p.color); out.raw(num(p.x) + ' ' + num(p.y) + ' m ' + num(p.x) + ' ' + num(p.y) + ' l S'); }
-    for (const t of v.texts) { out.oc(layerOf(t)); out.alpha(t.alpha); missing += out.text(t.e, t.color); nTexts++; }
+    for (const t of v.texts) { out.oc(layerOf(t)); out.alpha(t.alpha); out.ink7 = t.ink7; missing += out.text(t.e, t.color); nTexts++; }
     out.oc(null);
     out.raw('Q');
   }
@@ -572,7 +572,7 @@ async function formOf(f, pen, { use = null, fonts = null, ocg = null } = {}) {
     out.raw('S');
   }
   for (const p of f.points) { out.oc(p.layer); out.strokeColor(p.color); out.raw(num(p.x) + ' ' + num(p.y) + ' m ' + num(p.x) + ' ' + num(p.y) + ' l S'); }
-  for (const t of f.texts) { out.oc(t.layer); out.alpha(t.alpha); missing += out.text(t.e, t.color); }
+  for (const t of f.texts) { out.oc(t.layer); out.alpha(t.alpha); out.ink7 = t.ink7; missing += out.text(t.e, t.color); }
   out.oc(null);
   const content = new TextEncoder().encode(out.lines.join('\n') + '\n');
   const packed = await deflate(content);
@@ -674,8 +674,8 @@ Ops.prototype.richText = function richText(e, color, lay) {
   const at = (lx, ly) => ({ x: e.x + lx * c - ly * s, y: e.y + lx * s + ly * c });   // a point in the text's own frame (mm)
   let missing = 0;
   lay.lines.forEach((_, i) => {
-    const W = lay.widths[i], x0 = e.ha === 'center' ? -W / 2 : e.ha === 'right' ? -W : 0, ly = lay.baselines[i];
-    const put = (str, size, lx, ly2, st, col, want = 0) => {   // want: the width the screen gives this piece
+    const W = lay.widths[i], x0 = lineLeft(lay, i, e), ly = lay.baselines[i];
+    const put = (str, size, lx, ly2, st, col, want = 0, sp = 0) => {   // want: the width the screen gives this piece's letters; sp: more after each letter (\T tracking)
       if (!str) return;
       const enc = this.enc(str);
       missing += enc.missing;
@@ -684,7 +684,7 @@ Ops.prototype.richText = function richText(e, color, lay) {
       const p = at(lx, ly2), k = size * (Math.tan(e.obl || 0) + (st?.i ? 0.2126 : 0)) * wf;
       this.fillColor(col);
       if (st?.b) { this.strokeColor(col); this.raw(num(size * 0.03) + ' w'); }
-      this.raw('BT /' + this.fkey() + ' 1 Tf ' + (st?.b ? '2 Tr ' : '0 Tr ') + [size * wx * c, size * wx * s, k * c - size * s, k * s + size * c, p.x, p.y].map(num).join(' ') + ' Tm '+ (this.use ? (enc.ops || '<' + enc.hex + '> Tj') : '(' + enc.str + ') Tj') + ' ET');   // i18n-ignore: PDF operators
+      this.raw('BT /' + this.fkey() + ' 1 Tf ' + (st?.b ? '2 Tr ' : '0 Tr ') + (sp ? num(sp / (size * wx)) + ' Tc ' : '') + [size * wx * c, size * wx * s, k * c - size * s, k * s + size * c, p.x, p.y].map(num).join(' ') + ' Tm '+ (this.use ? (enc.ops || '<' + enc.hex + '> Tj') : '(' + enc.str + ') Tj') + (sp ? ' 0 Tc' : '') + ' ET');   // i18n-ignore: PDF operators
     };
     const rule = (lx, ly2, w, col, thick) => {
       const a = at(lx, ly2), b = at(lx + w, ly2);
@@ -698,20 +698,21 @@ Ops.prototype.richText = function richText(e, color, lay) {
     if (rtlLine) {
       let x = 0;
       for (let k = 0; k < lay.runs[i].length; k++) { const r = lay.runs[i][k]; xs.push(x); x += r.stack ? r.w : this.enc(vis[k]).width / 1000 * base * r.hf * wf; }
-      const shift = e.ha === 'center' ? -x / 2 : e.ha === 'right' ? -x : 0;
+      const shift = lineLeft(lay, i, e, x);
       for (let k = 0; k < xs.length; k++) xs[k] += shift;
     }
     for (let k = 0; k < lay.runs[i].length; k++) {
       const r = lay.runs[i][k];
-      const st = r.st || {}, col = runColor(st, color), size = base * r.hf * (r.stack ? STACK_SCALE : 1), lx = rtlLine ? xs[k] : x0 + r.x, thick = Math.max(0.05, e.h * 0.06);
+      if (r.shx && e.shxDone) continue;   // drawn as strokes already (shx-text.js)
+      const st = r.st || {}, col = runColor(st, color, this.ink7 || '#000000'), size = base * r.hf * (r.stack ? STACK_SCALE : 1), lx = rtlLine ? xs[k] : x0 + r.x, thick = Math.max(0.05, e.h * 0.06);
       if (r.stack) {
         const bar = ly + 0.36 * e.h * r.hf, cw = (str) => advance(str) / 1000 * size * wf;
         put(r.stack.num, size, lx + (r.w - cw(r.stack.num)) / 2, bar + 0.12 * e.h * r.hf, st, col);
         put(r.stack.den, size, lx + (r.w - cw(r.stack.den)) / 2, bar - 0.12 * e.h * r.hf - 0.718 * size, st, col);
         if (r.stack.sep !== '^') rule(lx, bar, r.w, col, thick);
       } else {
-        put(vis ? vis[k] : r.text, size, lx, ly, st, col, rtlLine ? 0 : r.w / (st.w || 1));
-        if (st.u) rule(lx, ly - 0.14 * e.h * r.hf, r.w, col, thick);
+        put(vis ? vis[k] : r.text, size, lx, ly, st, col, rtlLine ? 0 : (r.w - (r.sp || 0) * [...r.text].length) / (st.w || 1), rtlLine ? 0 : r.sp || 0);
+        if (st.u) rule(lx, ly - UNDERLINE_DROP * e.h * r.hf, r.w, col, UNDERLINE_HAIR);
         if (st.o) rule(lx, ly + 1.16 * e.h * r.hf, r.w, col, thick);
         if (st.k) rule(lx, ly + 0.36 * e.h * r.hf, r.w, col, thick);
       }
@@ -916,7 +917,7 @@ export function drawPreview(ctx, list, { pxPerMm, pen = 0.25, font = 'Helvetica,
       ctx.fillStyle = mk.color; ctx.beginPath(); ctx.moveTo(l[0], l[1]); for (let i = 2; i + 1 < l.length; i += 2) ctx.lineTo(l[i], l[i + 1]); ctx.closePath(); ctx.fill();
     }
     for (const t of v.texts) {
-      const e = t.e, lay = textLayout(e), fs = e.h * FONT_EM * pxPerMm;
+      const e = t.e, lay = textLayout(e), fs = e.h * fontEm(e.font) * pxPerMm;
       if (fs < 0.6) continue;
       const p = { x: T[0] * e.x + T[4], y: T[3] * e.y + T[5] };
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -925,7 +926,7 @@ export function drawPreview(ctx, list, { pxPerMm, pen = 0.25, font = 'Helvetica,
       ctx.globalAlpha = t.alpha ?? 1;
       ctx.fillStyle = t.color; ctx.font = fs.toFixed(2) + 'px ' + (familyOf(e.font, font) || font);
       ctx.textAlign = e.ha === 'center' ? 'center' : e.ha === 'right' ? 'right' : 'left'; ctx.textBaseline = 'alphabetic';
-      if (lay.runs) lay.lines.forEach((_, i) => fillRichLine(ctx, lay, i, e, { scale: pxPerMm, family: font, color: t.color }));   // inline format codes (mtext.js)
+      if (lay.runs) lay.lines.forEach((_, i) => fillRichLine(ctx, lay, i, e, { scale: pxPerMm, family: font, color: t.color, ink: t.ink7 || '#000000' }));   // inline format codes (mtext.js)
       else lay.lines.forEach((line, i) => fillPlainLine(ctx, line, 0, -lay.baselines[i] * pxPerMm, lay.rtl, i));   // ORS.17
       ctx.setTransform(...T);
     }
@@ -947,6 +948,7 @@ function base64(bytes) {
 /** A picture's file as an SVG carries it (a data URI): PNG, JPEG and GIF as they are; BMP and TIFF as a PNG. → text | null */
 function svgImageData(rec) {
   if (rec.mime === 'image/png' || rec.mime === 'image/jpeg' || rec.mime === 'image/gif') return 'data:' + rec.mime + ';base64,' + base64(rec.bytes);
+  if (metafileOf(rec)) return metafileDataUri(rec);   // an OLE object's metafile: painted, as a PNG
   const img = decodeRaster(rec);
   return img ? 'data:image/png;base64,' + base64(pngFromPixels(img)) : null;
 }
