@@ -20,7 +20,7 @@ Nothing to install: it runs in the browser, and your files stay on your computer
 2. Type `RECTANG`, press Enter, then give two corners: `0,0` and `40,25`.
 3. You have drawn your first object from the command line. Now open a DWG or DXF of your own.
 
-Want something to run? The [examples](https://github.com/getcadcraft/examples) repository has LISP routines to load ([box-area](https://github.com/getcadcraft/examples/tree/main/examples/box-area) adds a command in three steps), command-line recipes that convert and plot drawings with no window, and an AI assistant recipe that checks, fixes and plots a drawing.
+Want something to run? [EXAMPLES.md](EXAMPLES.md) has LISP routines you can load in a minute ([box-area](examples/box-area/) adds a command in three steps). The [examples](https://github.com/getcadcraft/examples) repository adds command-line recipes that convert and plot drawings with no window, and an AI assistant recipe that checks, fixes and plots a drawing.
 
 ## Get it
 
