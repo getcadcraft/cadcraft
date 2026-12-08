@@ -1185,6 +1185,30 @@ section('Plot style tables (0.6 DC.14; plotstyle.js)');
     const b2 = new Doc(); b2.load(readDxf(t2));
     ok(b2.layouts[0].plotStyle === 'office' && Ps.findTable(b2, b2.layouts[1].plotStyle)?.builtin && Ps.styleNameFor(b2) === 'grayscale' && !Ps.findTable(b2, 'office'), 'a drawing that only names "x.ctb": the name is kept, a standard name finds the built-in, an unknown one has no table yet');
   }
+  // the library on this computer (plotstyle-lib.js): an imported table is there for every drawing, as AutoCAD's Plot Styles folder
+  {
+    const store = new Map();
+    const hadLs = 'localStorage' in globalThis, oldLs = globalThis.localStorage;
+    globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+    try {
+      const Lib = await load('plotstyle-lib.js');
+      const tb = { name: 'Extratech', description: 'CTB', pens: { 1: { color: '#000000', lw: 0.35 } } };
+      ok(Lib.keepInLibrary(tb) && store.size === 1 && Lib.readLibrary().length === 1, 'an imported table is kept in the library (localStorage)');
+      const other = { meta: { plotStyles: { tables: [] } } };   // a drawing that never saw it
+      ok(Ps.tableNames(other).some((x) => x.name === 'Extratech' && x.library) && Ps.findTable(other, 'Extratech.ctb')?.pens[1].lw === 0.35, 'another drawing lists it and finds it (".ctb" ignored)');
+      const w = Ps.tablesWith(other, 'Extratech');
+      ok(w && w.length === 1 && w[0].name === 'Extratech' && w[0] !== Lib.readLibrary()[0], 'choosing it copies it into that drawing (a copy, not the library\'s own)');
+      const own = { meta: { plotStyles: { tables: [{ name: 'extratech', description: '', pens: { 1: { lw: 0.7 } } }] } } };
+      ok(Ps.findTable(own, 'Extratech').pens[1].lw === 0.7 && !Ps.tableNames(own).some((x) => x.library) && Ps.tablesWith(own, 'Extratech') === null, 'a drawing\'s own table of the same name wins, and nothing is copied');
+      Lib.keepInLibrary({ ...tb, description: 'v2' });
+      ok(Lib.readLibrary().length === 1 && Lib.readLibrary()[0].description === 'v2', 'importing the same name again replaces it');
+      ok(!Lib.keepInLibrary({ name: 'monochrome', pens: {} }) && Lib.readLibrary().length === 1, 'a built-in name is refused');
+      Lib.dropFromLibrary('EXTRATECH.ctb');
+      ok(Lib.readLibrary().length === 0 && JSON.parse(store.get('cadcraft.plotStyleLibrary.v1')).length === 0 && !Ps.findTable(other, 'Extratech'), 'deleting it takes it out of the library');
+      store.set('cadcraft.plotStyleLibrary.v1', '{bad');
+      ok(Array.isArray(Ps.tableNames(other)) && Ps.findTable(other, 'x') === null, 'a broken library in storage does no harm');
+    } finally { if (hadLs) globalThis.localStorage = oldLs; else delete globalThis.localStorage; Ps.setTableLibrary(null); }
+  }
 }
 
 section('The coordinate system and map layers in the file (0.6 GEO-DWG; geodwg.js)');

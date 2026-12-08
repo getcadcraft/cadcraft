@@ -9,7 +9,8 @@
  */
 import { BUILTIN, LINEWEIGHTS, CAPS, JOINS, FILLS, builtinTable, findTable, penOf, setPens, cleanTable, exportTable, readTableFile, MAX_TABLES } from './plotstyle.js';
 import { linetypeNames } from './linetypes.js';
-import { readCtb } from './ctb.js';   // 0.8 DC.14: a CTB from another program
+import { readCtb } from './ctb.js';
+import { keepInLibrary, dropFromLibrary, readLibrary } from './plotstyle-lib.js';   // imported tables stay on this computer for every drawing   // 0.8 DC.14: a CTB from another program
 import { NORMAL, cleanNamedStyles, styleOf, setStyle, addStyle, removeStyle, renameStyle, writeTable, readTableBytes } from './stb.js';   // 0.12 ORS3.2: named tables, STB and CTB files
 import { usedColors } from './plotstyle.js';
 import { objectStyle, setObjectStyle } from './stb.js';   // 0.12 ORS2.14: only the colours the drawing uses
@@ -18,9 +19,14 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
   const label = (name) => (BUILTIN.includes(name) ? t('plotstyle.builtin.' + name) : name);
   const swatch = (i) => { const h = aciHex(i); return h === 'ink' ? '#000000' : h; };
 
+  /** A table by name in the dialog's own list (built-ins too), not this computer's library: what findTable did on that list. */
+  const bareName = (v) => String(v ?? '').trim().replace(/\.ctb$/i, '').toLowerCase();
+  const findIn = (list, n) => builtinTable(n) || (bareName(n) ? list.find((x) => bareName(x.name) === bareName(n)) : null) || null;
   host.plotStyles = (start) => new Promise((done) => {
     let tables = (doc.meta.plotStyles?.tables || []).map((x) => ({ ...x, pens: { ...x.pens } }));
-    let name = findTable({ meta: { plotStyles: { tables } } }, start)?.name || tables[0]?.name || 'monochrome';
+    const fromLib = new Map();   // the library's tables shown here (name → as it came): kept in the drawing only when edited (or chosen: plot-ui setPlotStyle)
+    for (const tb of readLibrary()) if (tables.length < MAX_TABLES && !findIn(tables, tb.name)) { const c = { ...tb, pens: { ...tb.pens } }; tables.push(c); fromLib.set(c.name, JSON.stringify(c)); }
+    let name = findIn(tables, start)?.name || tables[0]?.name || 'monochrome';
     let sel = new Set([1]), anchor = 1;
     let selStyle = NORMAL, onlyUsed = false;   // 0.12: the style being edited in a named table; ORS2.14: show only the colours in use
     let used = null;   // ORS2.14: counted when the switch is first turned on
@@ -182,14 +188,14 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
     const freeStyle = (tb, base) => { let n = base, k = 2; while (tb.styles.some((x) => x.name.toLowerCase() === n.toLowerCase())) n = base + ' ' + k++; return n; };
     const renamedStyles = [];   // [table, from, to]: layers and objects follow a renamed style when Done
     tableSel.addEventListener('change', () => { name = tableSel.value; render(); });
-    const freeName = (base) => { let n = base, k = 2; while (findTable({ meta: { plotStyles: { tables } } }, n)) n = base + ' (' + k++ + ')'; return n; };
+    const freeName = (base) => { let n = base, k = 2; while (findIn(tables, n)) n = base + ' (' + k++ + ')'; return n; };
     const addTable = (tb) => {
       if (tables.length >= MAX_TABLES) { say(t('plotstyle.too_many', { n: MAX_TABLES })); return false; }
       tables.push(tb); name = tb.name; render(); return true;
     };
     nameIn.addEventListener('change', () => {
       const want = nameIn.value.trim(), r = cleanTable({ ...current(), name: want });
-      if (!r.ok || (want.toLowerCase() !== name.toLowerCase() && findTable({ meta: { plotStyles: { tables } } }, want))) { say(t('plotstyle.err.' + (r.ok ? 'taken' : r.error))); nameIn.value = name; return; }
+      if (!r.ok || (want.toLowerCase() !== name.toLowerCase() && findIn(tables, want))) { say(t('plotstyle.err.' + (r.ok ? 'taken' : r.error))); nameIn.value = name; return; }
       renamed.set(name, r.table.name);
       tables = tables.map((x) => (x.name === name ? { ...x, name: r.table.name } : x)); name = r.table.name; render();
     });
@@ -208,7 +214,7 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
         host.saveBlob(file, await writeTable(r.table), 'application/octet-stream');
         say(t('plotstyle.exported', { file }));
       }
-      else if (act === 'delete' && editable()) { tables = tables.filter((x) => x.name !== name); say(t('plotstyle.deleted', { name })); name = tables[0]?.name || 'monochrome'; render(); }
+      else if (act === 'delete' && editable()) { tables = tables.filter((x) => x.name !== name); dropFromLibrary(name); say(t('plotstyle.deleted', { name })); name = tables[0]?.name || 'monochrome'; render(); }
       else if (act === 'export') {
         const tb = current();
         const r = cleanTable({ ...tb, name: editable() ? tb.name : label(tb.name) });
@@ -223,14 +229,14 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
           const c = await readTableBytes(new Uint8Array(await f.arrayBuffer()), readCtb);
           if (!c.ok) { say(t('plotstyle.err.ctb.' + c.error)); return; }
           const tb = { ...c.table, name: freeName(f.name.replace(/\.(ctb|stb)$/i, '')) };
-          if (addTable(tb)) { say(t('plotstyle.imported', { name: tb.name, file: f.name })); say(t('plotstyle.ctb.caution')); }
+          if (addTable(tb)) { keepInLibrary(tb); say(t('plotstyle.imported', { name: tb.name, file: f.name })); say(t('plotstyle.ctb.caution')); }
           return;
         }
         if (f.size > 2_000_000) { say(t('plotstyle.err.big')); return; }
         const r = readTableFile(await f.text());
         if (!r.ok) { say(t('plotstyle.err.' + r.error)); return; }
         const tb = { ...r.table, name: freeName(r.table.name) };
-        if (addTable(tb)) say(t('plotstyle.imported', { name: tb.name, file: f.name }));
+        if (addTable(tb)) { keepInLibrary(tb); say(t('plotstyle.imported', { name: tb.name, file: f.name })); }
       }
     });
     const followStyle = (from, to) => {
@@ -242,6 +248,7 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
     const close = (keep) => {
       dlg.close(); dlg.remove();
       if (!keep) { done(null); return; }
+      tables = tables.filter((x) => !(fromLib.has(x.name) && fromLib.get(x.name) === JSON.stringify(x)));   // library tables not edited stay in the library only
       const before = JSON.stringify(doc.meta.plotStyles?.tables || []), now = JSON.stringify(tables);
       if (before !== now || renamed.size) {
         const ps = { ...(doc.meta.plotStyles || {}), tables };
