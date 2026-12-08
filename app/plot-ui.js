@@ -420,9 +420,13 @@ export function mountPlot(ctx) {
   const printers = (window.cadcraftDesktop && Number(window.cadcraftDesktop.version) >= 1 && window.cadcraftDesktop.printers) || null;   // Studio on a computer
   let printerList = null;   // { accepts, printers } once asked
   if (printers) { plotUi.printBox.hidden = false; plotUi.open.hidden = true; }
+  let printerAsk = null;   // the shell's answer, asked once a session: a network printer that is off or away can hold Windows'
+  // "Waiting for printer connection" for most of a minute, and asking again each time Plot opened made that wait every time
   async function fillPrinters() {
     if (!printers) return;
-    try { printerList = await printers.list(); } catch (err) { printerList = { accepts: 'pdf', printers: [], error: String(err?.message || err) }; }
+    if (!printerAsk) printerAsk = Promise.resolve().then(() => printers.list()).catch((err) => ({ accepts: 'pdf', printers: [], error: String(err?.message || err) }));
+    printerList = await printerAsk;
+    if (printerList.error) printerAsk = null;   // a failure is asked again next time
     const ps = printerList.printers;
     plotUi.printer.replaceChildren(...(ps.length ? ps.map((p) => el('option', { value: p.name }, p.name)) : [el('option', { value: '' }, t('plot.printers.none'))]));
     const want = ps.find((p) => p.name === plotPrefs.printer) || ps.find((p) => p.default) || ps[0];
