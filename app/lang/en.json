@@ -2809,6 +2809,8 @@
   "layoutops.moved": "Moved the sheet “{name}” to place {n} of {total}.",
   "layoutops.notmoved": "The sheet “{name}” is already there.",
   "layoutops.set": "The sheet “{name}” is open.",
+  "cmd.model.open": "The model is open.",
+  "cmd.model.help": "Open the model, as clicking its tab does.",
   "layoutops.none": "There are no sheets yet. LAYOUT makes one.",
   "layoutops.list": "Sheets, in tab order: {list}.",
   "layoutops.nosuch": "There is no sheet called “{name}”.",

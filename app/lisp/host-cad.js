@@ -47,7 +47,7 @@ export function parseKeywords(spec) {
 /** A routine's prompt ("\nSelect block [Name/Exit] <Exit>: ") as the command line shows it (the Engine adds ":"). */
 export const cleanPrompt = (msg, dflt) => (typeof msg === 'string' && msg.trim() ? msg.replace(/^[\s\n]+/, '').replace(/\s*:?\s*$/, '') : dflt);
 
-const SYSVARS_RO = new Set(['CMDACTIVE', 'CTAB', 'DWGNAME', 'DWGPREFIX', 'EXTMIN', 'EXTMAX', 'ACADVER', 'PRODUCT', 'PLATFORM', 'DATE', 'CDATE', 'MILLISECS', 'LASTPOINT', 'VIEWCTR', 'VIEWSIZE', 'SCREENSIZE', 'UNDOCTL', 'TILEMODE']);
+const SYSVARS_RO = new Set(['CMDACTIVE', 'DWGNAME', 'DWGPREFIX', 'EXTMIN', 'EXTMAX', 'ACADVER', 'PRODUCT', 'PLATFORM', 'DATE', 'CDATE', 'MILLISECS', 'LASTPOINT', 'VIEWCTR', 'VIEWSIZE', 'SCREENSIZE', 'UNDOCTL']);
 const SYSVAR_DEFAULTS = {
   CMDECHO: I(1), OSMODE: I(4133), ORTHOMODE: I(0), SNAPMODE: I(0), GRIDMODE: I(0), FILEDIA: I(1), CMDDIA: I(1), EXPERT: I(0), PICKFIRST: I(1),
   PICKADD: I(2), HIGHLIGHT: I(1), PDMODE: I(0), PDSIZE: 0, AUNITS: I(0), AUPREC: I(0), ANGBASE: 0, ANGDIR: I(0), DIMZIN: I(0), ELEVATION: 0,
@@ -446,6 +446,23 @@ export class CadHost {
         doc.change('SETVAR', () => doc.setMeta(n === 'AUNITS' ? { aunits: v } : { auprec: v }));
         return true;
       }
+      // CTAB / TILEMODE open the model or a sheet, as clicking its tab does (not an edit: not undone). A sheet's name
+      // is matched without case; a name that is no sheet is refused.
+      case 'CTAB': {
+        const s = String(v ?? '').trim();
+        const lay = /^model$/i.test(s) ? null : doc.layouts.find((l) => l.name.toUpperCase() === s.toUpperCase());
+        if (lay === undefined) return { error: 'bad value' };   // i18n-ignore (an error code the LISP side turns into its own message)
+        this.openSpace(lay);
+        return true;
+      }
+      case 'TILEMODE': {
+        if (v !== 0 && v !== 1) return { error: 'bad value' };   // i18n-ignore (an error code)
+        if (v === 1) { this.openSpace(null); return true; }
+        if (doc.layout) return true;
+        if (!doc.layouts.length) return { error: 'bad value' };   // i18n-ignore (an error code: no sheet to open)
+        this.openSpace(doc.layouts.find((l) => l.name === this.lastSheet) || doc.layouts[0]);
+        return true;
+      }
       case 'ERRNO': this.errno = v | 0; return true;
       case 'TRIMEXTENDMODE': if (v !== 0 && v !== 1) return { error: 'bad value' }; this.engine.trimMode = v === 0 ? 'standard' : 'quick'; return true;   // i18n-ignore (an error code)
       case 'DIMSCALE': case 'DIMTXT': case 'DIMASZ': if (!(v > 0)) return { error: 'bad value' }; doc.current.dim = { ...doc.current.dim, [{ DIMSCALE: 'scale', DIMTXT: 'txt', DIMASZ: 'asz' }[n]]: v }; return true;   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
@@ -456,6 +473,13 @@ export class CadHost {
         { const old = this.sys.get(n); const wantInt = isI(old); if (wantInt && !Number.isInteger(v)) return { error: 'bad value' }; this.sys.set(n, wantInt ? I(v) : value); }   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
         return true;
     }
+  }
+
+  /** Open the model (null) or a sheet, and let the window redraw its corner indicator as -LAYOUT Set does. */
+  openSpace(lay) {
+    if (this.doc.layout) this.lastSheet = this.doc.layout.name;
+    this.doc.setSpace(lay);
+    this.ui?.applyCorner?.();
   }
 
   // ---- objects ----

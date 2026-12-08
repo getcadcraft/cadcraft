@@ -661,7 +661,8 @@ function init(root) {
   // ---- toolbar ----
   for (const b of root.querySelectorAll('[data-cmd]')) {
     b.addEventListener('click', async () => {
-      const [cmd] = b.dataset.cmd.split(' ');
+      let [cmd] = b.dataset.cmd.split(' ');
+      if (cmd === 'LAYOUT') cmd = 'NEWLAYOUT';   // the New sheet buttons make a sheet at once; LAYOUT typed asks -LAYOUT's options
       closeMenus();
       ui.input.focus({ preventScroll: true });
       await engine.run(cmd);
