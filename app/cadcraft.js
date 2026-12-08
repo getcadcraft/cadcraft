@@ -130,6 +130,7 @@ import './hatch-grips.js';   // PLAN2D.6: grips on a hatch (corners, origin); a 
 import { installFill } from './fill-cmd.js';   // PLAN2D.6: FILL, Properties › Fill and › Real size (a shape that owns its fill; fill.js)
 import './hatchlib-cmd.js';   // PLAN2D.6: HATCHLIB, the hatch library and pattern editor
 import { installHatchLibrary } from './hatchlib-ui.js';   // PLAN2D.6
+import { installHatchPanel } from './hatch-panel.js';   // the Hatch panel HATCH opens
 import './drawaids-cmd.js';   // PLAN2D.7: MODELBG, ORIGINMARK
 import { installDrawAids } from './drawaids-ui.js';   // PLAN2D.7: Settings › Model background and Origin marker
 import { installVpClip } from './vpclip-cmd.js';   // ORS.16: VPCLIP, MVIEW Polygonal / Object
@@ -647,6 +648,16 @@ function init(root) {
 
 
   // ---- toolbar ----
+  {   // HATCH straight into Select objects, next to Hatch: made here, as Studio keeps the release's page markup
+    const hb = root.querySelector('[data-tb-key="Draw"] [data-cmd="HATCH"]');
+    if (hb && !root.querySelector('[data-cmd="HATCH S"]')) {
+      const b = hb.cloneNode(true);
+      b.dataset.cmd = 'HATCH S'; b.removeAttribute('id'); b.title = has('input.cmd.draw.hatchsel.title') ? t('input.cmd.draw.hatchsel.title') : 'Hatch the closed objects you select (HATCH, Select objects)';
+      const i = b.querySelector('i'); if (i) i.className = 'bi bi-bounding-box-circles';
+      const sp = b.querySelector('span'); if (sp) sp.textContent = has('input.cmd.draw.hatchsel') ? t('input.cmd.draw.hatchsel') : 'Hatch by selection';
+      hb.after(b);
+    }
+  }
   for (const b of root.querySelectorAll('[data-cmd]')) {
     b.addEventListener('click', async () => {
       const [cmd] = b.dataset.cmd.split(' ');
@@ -1387,6 +1398,7 @@ function init(root) {
   installDimStyles({ root, doc, host, el, t, print, props, focusCommandLine });
   installTextStyles({ root, doc, host, el, t, print, focusCommandLine });   // 0.9 FX.92: STYLE's dialog
   installHatchLibrary({ root, doc, host, el, t, print, focusCommandLine });   // PLAN2D.6: HATCHLIB's dialog
+  installHatchPanel({ root, doc, host, el, t, has, colorLabel });   // HATCH's panel: patterns, boundary, scale, colour
   installFill({ doc });   // PLAN2D.6: Properties › Fill, › Real size
   installDrawAids({ view, settingsDlg, host, el, t });   // PLAN2D.7: Settings › Model background, Origin marker
   installBlockParams({ root, doc, host, el, t, print, focusCommandLine });   // 0.11 SU.1804: BPARAMS's dialog
