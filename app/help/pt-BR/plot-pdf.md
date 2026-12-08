@@ -2,7 +2,7 @@
 title: Plotar em PDF
 summary: Gere um PDF de uma folha em tamanho real, ou do modelo em uma escala ou ajustado ao papel, imprima-o pelo navegador ou pelo Studio, salve-o como PNG ou SVG, ou salve-o como uma página da web.
 keywords: pagesetup, psetup, estilo de plotagem nomeado, stb, gerenciador de configuração de página, plotar, imprimir, impressora, cópias, png, svg, imagem, pdf, publicar, exportpdf, papel, escala, monocromático, tons de cinza, preto e branco, espessura de linha, caneta, configuração de página, janela de plotagem, estilo de plotagem, tabela de estilos de plotagem, ctb, dependente da cor, retícula, plotstyles, stylesmanager
-from: 34b35d99
+from: 4a5c8389
 ---
 
 ## O que você vai fazer
@@ -111,13 +111,13 @@ Uma tabela nomeada é uma lista de estilos com nomes, em vez de 255 cores: {{ui:
 - Na caixa de diálogo {{ui:Camadas}} aparece uma coluna {{ui:Estilo de plotagem}} enquanto uma tabela nomeada está em uso: escolha um estilo para cada camada.
 - No painel direito, {{ui:Estilo de plotagem}} de um objeto oferece os estilos da tabela; {{ui:Pela camada}} usa o da sua camada.
 - {{cmd:PLOT}} e {{cmd:PUBLISH}} imprimem cada objeto com o seu estilo. Fim de linha, junções e estilos de preenchimento pertencem às tabelas de cores.
-- {{ui:Exportar arquivo de plotter}} grava um arquivo `.stb` (nomeado) ou `.ctb` (de cor); {{ui:Importar…}} lê um. Os arquivos DWG e DXF mantêm a tabela, os nomes de estilo das camadas e dos objetos, e informam que o desenho é plotado por estilos nomeados. Os arquivos são feitos a partir da descrição publicada e **não foram verificados contra os de outro programa**: experimente um e nos diga.
+- {{ui:Exportar arquivo de plotter}} grava um arquivo `.stb` (nomeado) ou `.ctb` (de cor); {{ui:Importar…}} lê um. Os arquivos DWG e DXF mantêm a tabela, os nomes de estilo das camadas e dos objetos, e informam que o desenho é plotado por estilos nomeados. Os arquivos seguem o formato dos de outro programa: um `.ctb` exportado do CadCraft foi aberto e plotado por esse programa, com as cores, o cinza, a retícula e as espessuras de linha que ele guarda.
 
 ### Apenas as cores em uso
 
 Uma tabela lista 255 cores. Marque {{ui:Somente cores usadas neste desenho}} em {{ui:Tabelas de estilos de plotagem}} para mostrar apenas as cores em que os objetos, as camadas e os blocos colocados no desenho são plotados. As 255 continuam na tabela e no arquivo.
 
-Para usar uma tabela em outro desenho, clique em {{ui:Exportar}} em {{ui:Tabelas de estilos de plotagem}} (ele salva `escritorio.plotstyle.json`), depois {{ui:Importar…}} no outro desenho. {{ui:Importar…}} também aceita um arquivo `.ctb` de outro programa: ele é lido a partir da descrição publicada do formato e **ainda não foi verificado contra um arquivo real**. A cor, a retícula e a espessura de linha de cada cor são lidas; tons de cinza, números de caneta, tipos de linha, fins e junções de linha e estilos de preenchimento não são; e uma tabela nomeada (`.stb`) é lida como tabela nomeada. Compare a primeira plotagem com o que você espera, e envie-nos o arquivo se estiver errado.
+Para usar uma tabela em outro desenho, clique em {{ui:Exportar}} em {{ui:Tabelas de estilos de plotagem}} (ele salva `escritorio.plotstyle.json`), depois {{ui:Importar…}} no outro desenho. {{ui:Importar…}} também aceita um arquivo `.ctb` ou `.stb` de outro programa, como as tabelas monocromática, de tons de cinza e de retícula dele. A cor, os tons de cinza, a retícula, a espessura de linha e o fim e a junção de linha de cada cor são lidos; números de caneta, tipos de linha e estilos de preenchimento não são; e uma tabela nomeada (`.stb`) é lida como tabela nomeada. Compare a primeira plotagem com o que você espera, e envie-nos o arquivo se estiver errado.
 
 ## Configurações de página
 
