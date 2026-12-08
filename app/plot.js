@@ -24,7 +24,8 @@
  * Layers set not to plot are left out; viewport frames follow their layer.
  */
 
-import { walk, frozenSet, vpLtScale } from './walk.js';
+import { walk, walkSteps, frozenSet, vpLtScale } from './walk.js';
+import { runNow, ticker } from './slices.js';
 import { adjustKey, colourNeutral } from './picture-adjust.js';
 import { findPicture, pdfImage, drawPictures, readyBitmaps, decodeRaster, pngFromPixels, metafileOf, metafileDataUri } from './pictures.js';
 import { findPdf, pdfRefs, pdfFrame } from './pdfmodel.js';
@@ -99,7 +100,9 @@ const FILL_PATTERN = { horizontal: ['LINE', 0, 0.5], vertical: ['LINE', Math.PI 
 let cloudSource = null;
 export function setPlotCloud(fn) { cloudSource = fn; }
 
-export function displayList(doc, sheet, { mono = true, style, cloud, shareBlocks = false, gradientDpi = 0 } = {}) {   // gradientDpi > 0: a gradient's flat bands at most a few dots wide at that resolution (DWF)   // ORS2.12: shareBlocks = repeated blocks as shared forms (PDF writers only; see plotblocks.js)
+export function displayList(doc, sheet, opts = {}) { return runNow(displayListSteps(doc, sheet, opts)); }
+/** displayList as steps (slices.js): `await runSliced(displayListSteps(…))` makes the same list without holding the page (the plot dialog's preview). */
+export function* displayListSteps(doc, sheet, { mono = true, style, cloud, shareBlocks = false, gradientDpi = 0 } = {}) {   // gradientDpi > 0: a gradient's flat bands at most a few dots wide at that resolution (DWF)   // ORS2.12: shareBlocks = repeated blocks as shared forms (PDF writers only; see plotblocks.js)
   // the point cloud under the model (FX.297): in a model plot and in each viewport, never in paper space; only the drawing it was attached to
   const pc = cloud === undefined ? cloudSource?.() : cloud;
   const cloudOf = pc && pc.has?.() && pc.visible && pc.doc === doc ? pc : null;
@@ -112,7 +115,8 @@ export function displayList(doc, sheet, { mono = true, style, cloud, shareBlocks
   const files = new Map();   // picture file → its stored record (pictures.js)
   const blocks = shareBlocks ? new BlockForms(new Map()) : null;   // ORS2.12
   const layersUsed = new Set();   // ORS3.3: the drawing layers that have something on this sheet (PDF layers)
-  const views = sheet.views.map((v) => {
+  const views = [];
+  for (const v of sheet.views) {
     const fills = [], strokes = new Map(), points = [], texts = [], pictures = [], masks = [], refs = [];
     let cur = '0';   // ORS3.3: the layer of the object being drawn (walk.js calls out.layer)
     const ents0 = table.named ? namedEntities(doc, table, v.entities) : v.entities;   // ORS3.2
@@ -140,7 +144,7 @@ export function displayList(doc, sheet, { mono = true, style, cloud, shareBlocks
       };
       return { out, data: () => ({ strokes: [...fs.values()], points: fp, texts: ft }) };
     };
-    walk(doc, ents, {
+    yield* walkSteps(doc, ents, {
       layer(n) { cur = n; layersUsed.add(n); },   // ORS3.3
       share: blocks ? (info) => blocks.place(info, { fk: frozenKey(v.frozen), make: collector }, refs) : undefined,   // ORS2.12
       // grouped by colour, lineweight (0.4 C8: mm on paper, -3 = the plot's pen width) and alpha
@@ -181,8 +185,8 @@ export function displayList(doc, sheet, { mono = true, style, cloud, shareBlocks
       box.minX = Math.max(box.minX, 0); box.minY = Math.max(box.minY, 0); box.maxX = Math.min(box.maxX, sheet.w); box.maxY = Math.min(box.maxY, sheet.h);
       cloudDots = cloudOf.plotDots(v.m, box);
     }
-    return { ...(cloudDots ? { cloud: cloudDots } : {}), clip: v.clip, pictures, fills, masks, strokes: [...strokes.values()], points, texts, ...(refs.length ? { refs } : {}) };
-  });
+    views.push({ ...(cloudDots ? { cloud: cloudDots } : {}), clip: v.clip, pictures, fills, masks, strokes: [...strokes.values()], points, texts, ...(refs.length ? { refs } : {}) });
+  }
   // ORS3.3: the font each text style names (a PDF writes the text in it when it can get the font file), and the layers in use
   const styleFonts = {};
   for (const v of views) for (const t of v.texts) { const s = t.e.style || 'Standard', f = doc.textStyles?.get?.(s)?.font; if (f && !(s in styleFonts)) styleFonts[s] = f; }
@@ -259,21 +263,25 @@ const wantLayers = (on, lists) => on !== false && new Set(lists.flatMap((l) => l
  * ORS2.12: a display list with every shared block drawn out again as plain strokes, points and text (what the canvas preview, the SVG
  * and the geometry check read). A list with no forms comes back as it is.
  */
-export function flatList(list) {
+export function flatList(list) { return runNow(flatListSteps(list)); }
+/** flatList as steps (slices.js): a pause every few shared references (the plot dialog's preview). */
+export function* flatListSteps(list) {
   if (!list.forms || !list.views.some((v) => v.refs)) return list;
   if (list._flat) return list._flat;
-  const views = list.views.map((v) => {
-    if (!v.refs) return v;
+  const tick = ticker(32), views = [];
+  for (const v of list.views) {
+    if (!v.refs) { views.push(v); continue; }
     const strokes = [...v.strokes], points = [...v.points], texts = [...v.texts];
     for (const r of v.refs) {
       const f = list.forms[r.form];
       for (const g of f.strokes) strokes.push({ ...g, prims: g.prims.flatMap((q) => txPrim(q, r.m)) });
       for (const p of f.points) { const q = mApply(r.m, p); points.push({ ...p, x: q.x, y: q.y }); }
       for (const t of f.texts) texts.push({ ...t, e: txEntity(t.e, r.m) });
+      if (tick()) yield;
     }
     const { refs, ...rest } = v;
-    return { ...rest, strokes, points, texts };
-  });
+    views.push({ ...rest, strokes, points, texts });
+  }
   const { forms, formStats, ...rest } = list;
   Object.defineProperty(list, '_flat', { value: { ...rest, views }, enumerable: false });
   return list._flat;
@@ -872,8 +880,11 @@ function assemble(pages, title, images = [], embedded = [], ocg = null) {
 // ---------------------------------------------------------------------------
 // Canvas preview (the same display list; `font` is the drawing font stack)
 
-export function drawPreview(ctx, list, { pxPerMm, pen = 0.25, font = 'Helvetica, Arial, sans-serif', ox = 0, oy = 0, onReady } = {}) {
-  list = flatList(list);   // ORS2.12: shared blocks drawn out
+export function drawPreview(ctx, list, opts = {}) { runNow(drawPreviewSteps(ctx, list, opts)); }
+/** drawPreview as steps (slices.js): the plot dialog draws its preview in slices, so a full sheet does not hold the page. */
+export function* drawPreviewSteps(ctx, list, { pxPerMm, pen = 0.25, font = 'Helvetica, Arial, sans-serif', ox = 0, oy = 0, onReady } = {}) {
+  const tick = ticker(64);
+  list = yield* flatListSteps(list);   // ORS2.12: shared blocks drawn out
   const T = [pxPerMm, 0, 0, -pxPerMm, ox, oy + list.h * pxPerMm];
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -900,16 +911,20 @@ export function drawPreview(ctx, list, { pxPerMm, pen = 0.25, font = 'Helvetica,
       ctx.fillStyle = f.color; ctx.beginPath();
       for (const l of f.loops) { ctx.moveTo(l[0], l[1]); for (let i = 2; i + 1 < l.length; i += 2) ctx.lineTo(l[i], l[i + 1]); ctx.closePath(); }
       ctx.fill('evenodd');
+      if (tick()) yield;
     }
     for (const s of v.strokes) {
       ctx.lineWidth = Math.max(penFor(s.lw, pen), 0.6 / pxPerMm);
       ctx.globalAlpha = s.alpha ?? 1;
       ctx.strokeStyle = s.color; ctx.lineCap = s.cap || 'round'; ctx.lineJoin = s.join || 'round'; ctx.beginPath();
+      let n = 0;
       for (const q of s.prims) {
         if (q.k === 'L') { ctx.moveTo(q.x1, q.y1); ctx.lineTo(q.x2, q.y2); }
         else { const a = q.rev ? q.a1 : q.a0, b = q.rev ? q.a0 : q.a1; ctx.moveTo(q.cx + q.r * Math.cos(a), q.cy + q.r * Math.sin(a)); ctx.arc(q.cx, q.cy, q.r, a, b, !!q.rev); }
+        if (++n % 8192 === 0) { ctx.stroke(); yield; ctx.beginPath(); }   // a big batch stroked in parts, a pause between them
       }
       ctx.stroke();
+      yield;
     }
     ctx.globalAlpha = 1;
     for (const mk of v.masks || []) {   // text background masks (WL.8): over the lines, under the text
@@ -929,6 +944,7 @@ export function drawPreview(ctx, list, { pxPerMm, pen = 0.25, font = 'Helvetica,
       if (lay.runs) lay.lines.forEach((_, i) => fillRichLine(ctx, lay, i, e, { scale: pxPerMm, family: font, color: t.color, ink: t.ink7 || '#000000' }));   // inline format codes (mtext.js)
       else lay.lines.forEach((line, i) => fillPlainLine(ctx, line, 0, -lay.baselines[i] * pxPerMm, lay.rtl, i));   // ORS.17
       ctx.setTransform(...T);
+      if (tick()) yield;
     }
     ctx.globalAlpha = 1;
     ctx.restore();
