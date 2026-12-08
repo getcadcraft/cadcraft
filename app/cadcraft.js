@@ -60,7 +60,7 @@ import { installTour, appTourAutoOn, setAppTourAuto } from './tour.js';   // 0.7
 import { hasAttributes } from './attedit.js';
 import { placePastedPicture, readAreaClip } from './pastepic.js';   // 0.6 DF.6: a picture pasted from the system clipboard
 import { sameImage } from './areaclip.js';   // 0.8 D8.15: … or an area copied in MarkupCraft (PASTEAREA, pictures-cmd.js)
-import { sniffPicture } from './pictures.js';
+import { sniffPicture, pictureGripHook } from './pictures.js';
 import { keyMap } from './mytools.js';
 import { has as hasKey } from './i18n.js';
 import { DynInput } from './dynin.js';
@@ -1392,6 +1392,7 @@ function init(root) {
   installBlockParams({ root, doc, host, el, t, print, focusCommandLine });   // 0.11 SU.1804: BPARAMS's dialog
   geomGripHooks.add(paramGripHook(doc));   // 0.12 PB.1: dragging a parametric block's grip changes its parameter
   geomGripHooks.add(dynGripHook(doc));   // DB.7: dragging a file's dynamic block's distance or point grip
+  geomGripHooks.add(pictureGripHook(doc));   // a picture's corner grips scale it about the opposite corner (pictures.js)
   host.penStroke = penStrokes(window);   // 0.11 SU.1807: the last pen stroke from the shell's app-pen.js (only where PEN_SHARED prints #cc-pen)
   host.clientToWorld = (x, y) => { const r = ui.over.getBoundingClientRect(); return view.toWorld(x - r.left, y - r.top); };
   host.pickOfficeFile = async () => { try { const [f] = await fileHost.openFile({ types: [{ description: t('office.file.type'), extensions: ['.json'] }] }); return f || null; } catch { return null; } };   // 0.11 BK.181: OFFICESTANDARD Import
