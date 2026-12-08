@@ -16,6 +16,7 @@
  */
 import { wcmatch } from './wild.js';
 import { appsFor, mergeApps } from '../xdata.js';   // ORS2.11: the -3 group
+import { plainOf, hasFormatting } from '../mtext.js';
 
 export const I = (n) => ({ i: n | 0 });
 const P = (x, y, z = 0) => [+x || 0, +y || 0, +z || 0];
@@ -32,7 +33,7 @@ export function dxfType(e) {
     case 'arc': return 'ARC';
     case 'poly': return 'LWPOLYLINE';
     case 'ellipse': return 'ELLIPSE';
-    case 'text': return e.ww || /\n/.test(e.s || '') ? 'MTEXT' : 'TEXT';
+    case 'text': return e.ww || e.mt || /\n/.test(e.s || '') ? 'MTEXT' : 'TEXT';
     case 'point': return 'POINT';
     case 'insert': return 'INSERT';
     case 'hatch': return 'HATCH';
@@ -83,11 +84,11 @@ export function toPairs(e, ctx = {}) {
     case 'point': out.push([10, P(e.x, e.y)], [210, [0, 0, 1]], [50, 0]); break;
     case 'text':
       if (type === 'MTEXT') {
-        out.push([10, P(e.x, e.y)], [40, e.h], [41, e.ww || 0], [71, I(ATTACH(e.ha, e.va))], [72, I(1)], [1, String(e.s ?? '').replace(/\n/g, '\\P')], [7, 'Standard'],
+        out.push([10, P(e.x, e.y)], [40, e.h], [41, e.ww || 0], [71, I(ATTACH(e.ha, e.va))], [72, I(1)], [1, e.mt || String(e.s ?? '').replace(/\n/g, '\\P')], [7, e.style || 'Standard'],
           [210, [0, 0, 1]], [11, [Math.cos(e.rot || 0), Math.sin(e.rot || 0), 0]], [50, na(e.rot || 0)], [73, I(1)], [44, e.ls || 1]);
       } else {
         const h = HA[e.ha] ?? 0, v = VA[e.va] ?? 0;
-        out.push([10, P(e.x, e.y)], [40, e.h], [1, String(e.s ?? '')], [50, na(e.rot || 0)], [41, e.wf || 1], [51, e.obl || 0], [7, 'Standard'], [71, I(0)], [72, I(h)],
+        out.push([10, P(e.x, e.y)], [40, e.h], [1, String(e.s ?? '')], [50, na(e.rot || 0)], [41, e.wf || 1], [51, e.obl || 0], [7, e.style || 'Standard'], [71, I(0)], [72, I(h)],
           [11, h || v ? P(e.x, e.y) : P(0, 0)], [210, [0, 0, 1]], [100, 'AcDbText'], [73, I(v)]);
       }
       break;
@@ -145,6 +146,17 @@ const pt2 = (pairs, code, d = null) => { const v = get(pairs, code); return Arra
  * Pairs → a CadCraft object. `old` (entmod) gives the fields not mentioned; without it (entmake) the type's required
  * codes must be there. Returns { entity } or { error } (an unsupported type, a missing point …).
  */
+/** Group 7 → the text style: the table's own spelling (ctx.styleName), Standard as no style; a style the drawing does
+ *  not have is refused. Returns an error, or null. */
+function styleFrom(pairs, e, ctx) {
+  if (!pairs.some(([c]) => c === 7)) return null;
+  const asked = String(get(pairs, 7) ?? '').trim();
+  const name = ctx.styleName ? ctx.styleName(asked) : asked;
+  if (!name) return { error: 'no text style ' + asked };
+  if (/^standard$/i.test(name)) delete e.style; else e.style = name;
+  return null;
+}
+
 export function fromPairs(pairs, old = null, ctx = {}) {
   const type = String(get(pairs, 0, old ? dxfType(old) : '') || '').toUpperCase();
   if (!type) return { error: 'no entity type' };
@@ -224,6 +236,7 @@ export function fromPairs(pairs, old = null, ctx = {}) {
           ha: ['left', 'center', 'right', 'left', 'center', 'left'][h72] || 'left', va: ['baseline', 'bottom', 'middle', 'top'][v73] || 'baseline' });
         if (h72 === 4) e.va = 'middle';
         if (has(51)) { const o = get(pairs, 51); if (o) e.obl = o; else delete e.obl; }
+        { const r = styleFrom(pairs, e, ctx); if (r) return r; }
         if (!(e.h > 0)) return { error: 'bad text height' };
         break;
       }
@@ -231,14 +244,17 @@ export function fromPairs(pairs, old = null, ctx = {}) {
         need(1); need(10);
         e.type = 'text';
         const p = pt2(pairs, 10, old && { x: old.x, y: old.y });
-        let s = has(1) ? getAll(pairs, 3).join('') + get(pairs, 1) : old.s;
-        s = String(s).replace(/\\P/g, '\n').replace(/\\[A-Za-z][^;]*;/g, '').replace(/[{}]/g, '');
+        // the codes (\f, \C, \L, braces …) stay in `mt`, as an imported MTEXT keeps them (mtext.js); `s` is the plain text
+        const raw = has(1) ? String(getAll(pairs, 3).join('') + get(pairs, 1)) : old.mt ?? String(old.s).replace(/\n/g, '\\P');
+        const s = plainOf(raw);
+        if (hasFormatting(raw)) e.mt = raw; else delete e.mt;
         const att = has(71) ? get(pairs, 71) : old ? ATTACH(old.ha, old.va) : 1;
         Object.assign(e, { x: p.x, y: p.y, h: num(pairs, 40, old?.h ?? ctx.textHeight ?? 2.5), s, rot: na(has(11) ? Math.atan2(pt2(pairs, 11).y, pt2(pairs, 11).x) : num(pairs, 50, old?.rot ?? 0)),
           ha: ['left', 'center', 'right'][(att - 1) % 3] || 'left', va: ['top', 'middle', 'bottom'][Math.floor((att - 1) / 3)] || 'top' });
         const ww = num(pairs, 41, old?.ww ?? 0);
         if (ww > 0) e.ww = ww; else delete e.ww;
         if (!(e.h > 0)) return { error: 'bad text height' };
+        { const r = styleFrom(pairs, e, ctx); if (r) return r; }
         break;
       }
       case 'INSERT': {
