@@ -15,7 +15,7 @@ import { paperByKey, PAPERS, makePaper } from './sheets.js';
 import { setUnits } from './model3d.js';
 
 export function mountPropsNone(ctx) {
-  const { doc, ui, status, view, host, engine, pr, note, show, controls, fieldOpts, gridOn, selSpec, selRow, numRow, K, head, schedule, o } = ctx;
+  const { doc, ui, status, view, host, engine, pr, note, show, controls, fieldOpts, gridOn, selSpec, selRow, numRow, K, head, schedule, o, colorPick } = ctx;
 
   // ---- nothing selected: current settings, the sheet, View, Misc (P.9) ----
   function renderNone() {
@@ -80,12 +80,12 @@ export function mountPropsNone(ctx) {
   function noneGrid(lay, c, layerOf, cx, cy, vw, vh, aspect, goTo) {
     const handlers = new Map(), rows = [];
     const add = (row, fn) => { rows.push(row); if (fn) handlers.set(row.id, fn); };
-    const sel = (id, cat, label, kind, value, fn, o2 = {}) => { const sp = selSpec(kind, { none: false }, value, o2); add(selRow(id, cat, label, sp), (v) => fn(sp.dec(String(v).slice(2)))); };
+    const sel = (id, cat, label, kind, value, fn, o2 = {}) => { const sp = selSpec(kind, { none: false }, value, o2); add(selRow(id, cat, label, sp), (v) => { const k = String(v).slice(2); if (!(kind === 'color' && colorPick?.(k, value, o2.ents, fn))) fn(sp.dec(k)); }); };
     const num = (id, cat, label, kind, value, fn, extra = {}) => { const { title, ...d } = extra; add(numRow(id, cat, label, { key: id, kind, label, ...d }, value, title ? { hint: t(title) } : {}), fn); };
     const CUR = t('props.sec.current'), LAY = t('props.layer.sub', { layer: c.layer }), DIM = t('props.cur.newdims'), VIEW = t('props.sec.view'), MISC = t('props.sec.misc');
     const layerRow = { id: 'cur-layer', category: CUR, label: t('props.f.layer'), type: 'select', value: K(c.layer), options: [...doc.layers.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((n) => ({ value: K(n), label: n })) };
     add(layerRow, (v) => o.setCurrent(String(v).slice(2)));
-    sel('cur-color', CUR, t('props.f.color'), 'color', c.color, (v) => { doc.current.color = v; });
+    sel('cur-color', CUR, t('props.f.color'), 'color', c.color, (v) => { doc.current.color = v; }, { ents: [{ layer: c.layer }] });   // ByLayer's square: the current layer's colour
     sel('cur-lt', CUR, t('props.lt'), 'lt', c.linetype, (v) => { doc.current.linetype = v; });
     sel('cur-lw', CUR, t('props.lw'), 'lw', c.lineweight, (v) => { doc.current.lineweight = v; });
     num('cur-th', CUR, t('props.cur.textheight'), 'len', c.textHeight, (v) => { doc.current.textHeight = v; }, { gt0: true });

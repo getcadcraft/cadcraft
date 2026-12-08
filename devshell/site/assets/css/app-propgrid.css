@@ -33,6 +33,8 @@
 .pg-value > .pg-num:only-child { flex: 1 1 auto; width: auto; }
 .pg-unit { flex: 0 0 auto; color: var(--ink-2); font-size: .75rem; }
 .pg-color { flex: 0 0 2rem; width: 2rem; padding: 0 .125rem; }
+.pg-swatch { flex: 0 0 .875rem; width: .875rem; height: .875rem; border: var(--pen-1) solid var(--ink-2); border-radius: var(--radius); }
+.pg-swatch[hidden] { display: none; }
 .pg-colortext { flex: 1 1 4rem; font-family: ui-monospace, Menlo, Consolas, monospace; }
 .pg-ro { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .pg-ro:focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: 1px; }

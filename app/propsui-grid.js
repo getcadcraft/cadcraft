@@ -8,6 +8,8 @@ import { VARIES, sectionLabel, pointLabel, valueOf, firstSections } from './prop
 import { t } from './i18n.js';
 import { ltLabel, linetypeNames, lwLabel, LINEWEIGHTS } from './linetypes.js';
 import { el } from './ui-util.js';
+import { aciHex } from './doc.js';
+import { pickColor } from './color-dialog.js';
 
 export function mountPropsGrid(mc) {
   const { doc, note, show, read, ctxFor, sectionsOf, o } = mc;
@@ -15,10 +17,10 @@ export function mountPropsGrid(mc) {
   // ---- 0.8 PANEL-COMPACT: the shared property grid (assets/js/app-propgrid.js) for the generic field list ----
   const gridOn = () => !!window.ccPropGrid;
   /** The list of [key, label] choices for the app's own selects, the key now selected, and how a chosen key reads back (same values as `controls`). */
-  function selSpec(kind, def, value, { forLayer = false } = {}) {
+  function selSpec(kind, def, value, { forLayer = false, ents = null } = {}) {
     const varies = value === VARIES;
     const pickKey = (v) => (varies ? null : v === null || v === undefined ? '' : String(v));
-    let list, key, dec = (x) => x;
+    let list, key, dec = (x) => x, sw = null;
     if (kind === 'layer') {
       list = [...doc.layers.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((n) => [n, n]);
       key = varies ? null : value;
@@ -26,7 +28,9 @@ export function mountPropsGrid(mc) {
       list = [...(def.none ? [['none', t('props.color.none')]] : []), ['', t('props.color.bylayer')], ['0', t('props.color.byblock')], ...Object.entries(o.ACI_NAMES)];
       key = pickKey(value);
       if (key !== null && !list.some(([k]) => k === key)) list.push([key, o.colorLabel(value)]);
+      list.push([PICK, t('props.color.pick')]);   // opens Select Color (color-dialog.js)
       dec = (v) => (v === '' ? null : v === 'none' ? 'none' : /^#/.test(v) ? v : parseInt(v, 10));
+      sw = swatchOf(ents);
     } else if (kind === 'lt') {
       list = [...(forLayer ? [] : [['', ltLabel(null)], ['ByBlock', ltLabel('ByBlock')]]), ...linetypeNames(doc).map((n) => [n, ltLabel(n)])];
       key = varies ? null : value === null ? '' : list.find(([k]) => k.toUpperCase() === String(value).toUpperCase())?.[0] ?? String(value);
@@ -48,11 +52,35 @@ export function mountPropsGrid(mc) {
       key = varies ? null : value === null ? '' : value;
       dec = (v) => (v === '' ? null : v);
     } else return null;
-    return { list, key, dec };
+    return { list, key, dec, sw };
   }
   const K = (k) => 'k:' + k;   // option values carry a prefix so "" (by layer) is a real, selectable value
-  const selRow = (id, category, label, spec, extra = {}) => ({ id, category, label, type: 'select', options: spec.list.map(([k, l]) => ({ value: K(k), label: String(l) })),
+  const selRow = (id, category, label, spec, extra = {}) => ({ id, category, label, type: 'select', options: spec.list.map(([k, l]) => ({ value: K(k), label: String(l), ...(spec.sw ? { swatch: spec.sw(k) } : {}) })),
     value: spec.key === null ? null : K(spec.key), mixed: spec.key === null, ...extra });
+  const PICK = '__pick';
+  /**
+   * The "Select colour…" choice of a colour row: opens Select Color on the colour now set, and gives the one chosen to apply.
+   * Returns false for any other choice (the caller applies it as usual). Cancelled, the panel is drawn again, so the select
+   * shows the colour it had.
+   */
+  function colorPick(key, value, ents, apply) {
+    if (key !== PICK) return false;
+    const names = new Set((ents || []).map((e) => e?.layer)), lay = names.size === 1 ? doc.layers.get([...names][0]) : null;
+    pickColor({ root: o.root, colorLabel: o.colorLabel, value: value === VARIES ? null : value, layerColor: lay ? lay.color ?? 7 : null })
+      .then((c) => { if (c !== undefined) apply(c); mc.schedule?.(); });
+    return true;
+  }
+  /** '#rrggbb' for a colour value (ACI number or '#rrggbb'; 7 is the screen's ink), or null. */
+  const hexOf = (c) => {
+    const h = typeof c === 'string' ? c : Number.isInteger(c) && c >= 1 && c <= 255 ? aciHex(c) : null;
+    const x = h === 'ink' ? o.view?.colors?.ink : h;
+    return /^#[0-9a-f]{6}$/i.test(String(x)) ? String(x) : null;
+  };
+  /** The colour square of each choice of a colour row: ByLayer is the layer's colour when the objects share one layer; ByBlock and None have none. */
+  const swatchOf = (ents) => {
+    const names = new Set((ents || []).map((e) => e?.layer)), lay = names.size === 1 ? doc.layers.get([...names][0]) : null;
+    return (k) => (k === '' ? (lay ? hexOf(lay.color ?? 7) : null) : k === '0' || k === 'none' ? null : hexOf(/^#/.test(k) ? k : parseInt(k, 10)));
+  };
   /** The text a number field holds: the drawing's own format (12'-6", 1/2") when reading it back gives the same number, else the plain number. */
   const numText = (def, value) => {
     if (value === VARIES || !Number.isFinite(value) || (def.kind !== 'len' && def.kind !== 'ang')) return value === VARIES ? null : value;
@@ -88,9 +116,9 @@ export function mountPropsGrid(mc) {
       row = numRow(id, category, label, d, val, { hint: d.title ? t(d.title) : mixed ? '' : show(d, val) });
       handlers.set(id, set);
     } else if (selSpec(d.kind, d, val)) {
-      const sp = selSpec(d.kind, d, val);
+      const sp = selSpec(d.kind, d, val, { ents });
       row = selRow(id, category, label, sp, { hint: d.title ? t(d.title) : '' });
-      handlers.set(id, (v) => set(sp.dec(String(v).slice(2))));
+      handlers.set(id, (v) => { const k = String(v).slice(2); if (!colorPick(k, val, ents, set)) set(sp.dec(k)); });
     }
     return row;
   }
@@ -131,5 +159,5 @@ export function mountPropsGrid(mc) {
     return [...(firstDefs.length ? sectionsOf(firstDefs, ents, opts, {}) : []), ...g.nodes, ...sectionsOf(g.left, ents, opts, extras)];
   }
 
-  return { gridOn, selSpec, K, selRow, numRow, bodyOf };
+  return { gridOn, selSpec, K, selRow, numRow, bodyOf, colorPick };
 }
