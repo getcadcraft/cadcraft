@@ -473,6 +473,8 @@ const MIXED = { mixed: true };
 const CTL = (control) => ({ control, size: 'sm' });   // an inline control (ribbon-controls.js)
 const ARCS = { split: ['draw.arc', 'draw.arc-3p', 'draw.arc-sce', 'draw.arc-sca', 'draw.arc-scl', 'draw.arc-sea', 'draw.arc-sed', 'draw.arc-ser', 'draw.arc-cse', 'draw.arc-csa', 'draw.arc-csl', 'draw.arc-con'], size: 'lg' };   // 0.9 FX.137: the eleven ways to draw an arc
 const CIRCLES = { split: ['draw.circle', 'draw.circle-ttr', 'draw.circle-ttt'], size: 'lg' };
+// the classic Home tab's Dimension button: Linear first, Aligned and the other dimensions in its list (the face is the one used last), as AutoCAD's
+const DIMS = { split: ['annotate.dimlinear', 'annotate.dimaligned', 'annotate.dimangular', 'annotate.dimarc', 'annotate.dimradius', 'annotate.dimdiameter', 'annotate.dimjogged', 'annotate.dimordinate'], size: 'lg' };
 // 0.9 WT.1 (walls-plan-10): the Walls tab of both ribbon styles, its panels the wall tool specification's blocks (Draw, Cut, Set and modify, Hold, Join)
 const TAB_WALLS = () => rtab('walls', [
   ['walls.draw', [L('wall.line'), 'wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace', 'draw.door', 'draw.window', 'draw.opening', 'draw.openingmode']],
@@ -511,7 +513,7 @@ export const STYLES = {
       rtab('home', [
         ['draw', [L('draw.line'), L('draw.pline'), CIRCLES, ARCS, 'draw.rectang', 'draw.polygon', 'draw.ellipse', 'draw.hatch'], { more: ['draw.hatchlib', 'draw.shapefill', 'draw.point', 'draw.circle-ttr', 'draw.circle-ttt', 'draw.xline', 'draw.ray', 'draw.sketchlive', 'draw.sketchfix', 'draw.mline', 'draw.wall', 'draw.door', 'draw.window', ...ORS_DRAFT.draw, ...ORS_ARRAYS.draw] }],
         ['modify', [L('modify.move'), 'modify.rotate', 'modify.scale', 'modify.mirror', 'modify.stretch', 'modify.array', L('modify.trim'), 'modify.extend', 'modify.fillet', 'modify.chamfer', 'modify.offset', 'modify.join', 'modify.explode', L('modify.erase'), 'modify.copy'], { more: ['modify.break', 'modify.lengthen', 'modify.align', 'modify.alignpanel', ...ORS_DRAFT.modify, ...ORS_ARRAYS.modify] }],
-        ['annotation', [L('draw.mtext'), L('annotate.dimlinear'), 'annotate.mleader']],
+        ['annotation', [L('draw.mtext'), DIMS, 'annotate.mleader']],
         ['layers', [L('layers.manager'), CTL('layers'), 'layers.off', 'layers.frz', 'layers.mcur'], { more: LAYERS.filter((x) => !['layers.manager', 'layers.off', 'layers.frz', 'layers.mcur'].includes(x)) }],
         ['block', ['blocks.insert', 'blocks.make'], { more: ['blocks.bconstruction'] }],
         ['select', ['edit.selall', 'edit.selnone', 'edit.selinvert'], { more: SEL_WORDS.filter((x) => !['edit.selall', 'edit.selnone', 'edit.selinvert'].includes(x)) }],   // cmp-integration
