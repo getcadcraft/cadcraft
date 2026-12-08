@@ -539,6 +539,18 @@ function init(root) {
     const segs = kinds.has('int') ? nearby.filter((e) => e.type === 'line' || e.type === 'poly').slice(0, 60).flatMap((e) => prims(e)).filter((q) => q.k === 'L').map((q) => ({ a: { x: q.x1, y: q.y1 }, b: { x: q.x2, y: q.y2 } })) : [];
     return wallAxisSnaps(ws, p, r, kinds, base, (k) => t('plan2d.snap.axis.' + k), segs); };
   const engine = new Engine(doc, host);
+  // Ctrl+Z (and the key row's Undo) inside a command that is picking points: the prompt's own Undo option when it offers one
+  // (LINE, PLINE, SPLINE, MLINE, walls, fences, TRIM …: the last pick goes, the command goes on), as typing U would; else nothing
+  // while a command runs. Found by its word, not by the letter: U is Ucs, Up or Push at other prompts.
+  function promptUndo() {
+    const words = new Set(['undo', t('opt.undo'), t('mline.opt.undo'), t('plan2d.opt.undo')].map((w) => String(w).toLowerCase()));
+    return engine.waiting?.opts?.options?.find((o) => o && !o.hidden && [o.en, o.label].some((w) => words.has(String(w ?? '').toLowerCase()))) || null;
+  }
+  function undoKey() {
+    if (!engine.busy) { engine.run('UNDO'); return; }
+    const o = promptUndo();
+    if (o) engine.text(o.key);
+  }
   installInsideUi({ stage: ui.stage, view, host, settings, saved, persist, settingsDlg });   // MW.90
   installCleanupUi({ root, doc, view, host, engine, settings, saved, persist, settingsDlg });   // ORS.5 / ORS.28 / ORS.12
   mountUndoHook({ doc, engine, host });   // 0.8 EG.77: tells the window (Studio's project-level undo) each finished step
@@ -786,7 +798,7 @@ function init(root) {
     const put = (ch) => () => { ui.input.value += ch; suggest(); if (dyn.on) refreshCursor(); };
     const row = el('div', { className: 'cc-keyrow', role: 'toolbar', 'aria-label': t('keyrow.label'), hidden: true },
       key(t('keyrow.esc'), t('keyrow.esc.title'), () => escapeKey()),
-      key(el('i', { className: 'bi bi-arrow-counterclockwise', 'aria-hidden': 'true' }), t('keyrow.undo'), () => { if (engine.busy) engine.text('U'); else engine.run('UNDO'); }),
+      key(el('i', { className: 'bi bi-arrow-counterclockwise', 'aria-hidden': 'true' }), t('keyrow.undo'), undoKey),
       key(el('i', { className: 'bi bi-arrow-clockwise', 'aria-hidden': 'true' }), t('keyrow.redo'), () => { if (!engine.busy) engine.run('REDO'); }),
       ...['@', ',', '<', "'", '"', '-'].map((ch) => key(ch, t('keyrow.char', { ch }), put(ch), ' is-char')),
       key(t('keyrow.snap'), t('keyrow.snap.title'), () => toggle('osnap')),
@@ -1064,7 +1076,7 @@ function init(root) {
     const textKeys = t === ui.input && (ui.input.value !== '' || engine.expects === 'string');
     if (mod && !e.altKey) {
       const k = e.key.toLowerCase();
-      if (k === 'z' && !e.shiftKey) { e.preventDefault(); if (!engine.busy) engine.run('UNDO'); return; }
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoKey(); return; }
       if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); if (!engine.busy) engine.run('REDO'); return; }
       if (k === 's') { e.preventDefault(); if (e.shiftKey) { if (!engine.busy) engine.run('SAVEAS'); } else saveFile(); return; }
       if (k === 'o') { e.preventDefault(); openPicked(); return; }
