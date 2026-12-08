@@ -13,7 +13,7 @@
 import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
 import { bridgeFolder } from './lisp/support.js';
-import { LIB, missingFonts } from './shx-text.js';
+import { LIB, missingFonts, FONT_ALT, getFontAlt, setFontAlt } from './shx-text.js';
 
 const def = commandRegistry.add, opt = commandRegistry.option;
 const FOLDER_KEY = 'cadcraft.shx.folder';
@@ -106,3 +106,14 @@ def('SHXFONTS', ['SHX'], async (c) => {
     c.print(t('cmd.shx.cleared', { n }));
   } else printList(c);
 }, { noRepeat: true, keepSelection: true, help: () => t('cmd.shx.help') });
+
+// FONTALT (as AutoCAD's): the font drawn in place of one the drawing names that is not there. A shape font (simplex.shx, the default: its
+// strokes, when loaded) or a typeface (Arial: the canvas's own face, never strokes). "." puts the default back. Kept for every drawing.
+def('FONTALT', [], async (c) => {
+  const now = getFontAlt();
+  const v = await c.string(t('fontalt.prompt', { now }), { default: now });
+  if (v === null || v === undefined) return;
+  const s = String(v).trim();
+  const n = setFontAlt(s === '.' ? FONT_ALT : s || now);
+  c.print(t('fontalt.now', { font: n }));
+}, { help: () => t('fontalt.help') });

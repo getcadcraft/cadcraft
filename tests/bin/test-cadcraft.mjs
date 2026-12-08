@@ -7930,6 +7930,10 @@ section('SHX fonts: read, drawn as strokes, kept in styles and files (0.8 D8.7; 
     ok(miss.strokes.length === 2 && miss.texts.length === 0 && have.strokes.length === 0 && have.texts.length === 1 && !have.texts[0].shxDone, 'a typeface that is not on the computer (\\fCordiaUPC) is drawn in simplex strokes; one that is stays a typeface');
     ok(draw(rich('{\\Fverdana|c0;L}')).strokes.length === 0 && draw(rich('{\\Fnosuch|c0;L}')).strokes.length === 2 && draw(rich('{\\Fromans|c0;L}')).strokes.length === 2 && draw(rich('{\\Fcc-block|c0;L}')).strokes.length === 2, '\\Fname with no such shape font: the typeface of that name when the computer has one (\\Farial|c0; is Arial), else simplex');
     Fn.setFontMeasure(null);
+    // FONTALT set to a typeface (Arial): a missing font is drawn in the canvas's face, not in simplex strokes; '' puts simplex.shx back
+    ok(T2.setFontAlt('Arial') === 'Arial' && T2.getFontAlt() === 'Arial' && T2.styleFont(r, plain('L', { style: 'Gone' })) === null && draw(rich('{\\Fnosuch|c0;L}')).strokes.length === 0 && draw(rich('{\\Fcc-block|c0;L}')).strokes.length === 2,
+      'FONTALT Arial: a font that is not loaded is the built-in face (no strokes); a loaded shape font is still its strokes');
+    ok(T2.setFontAlt('') === 'simplex.shx' && T2.styleFont(r, plain('L', { style: 'Gone' }))?.name === 'simplex' && draw(rich('{\\Fnosuch|c0;L}')).strokes.length === 2, 'FONTALT back to simplex.shx: its strokes again');
 
     // a glyph taller than a capital (a bracket, an accented capital) and the room around the ink — the alternate font has a "(" 1.25 high
     const sf = T2.styleFont(r, plain('L', { style: 'Bare' }));

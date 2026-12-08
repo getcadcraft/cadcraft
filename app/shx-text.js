@@ -46,6 +46,21 @@ export async function keepFonts() {
 
 /** AutoCAD's FONTALT as it is installed: the font drawn in place of one that is not there. */
 export const FONT_ALT = 'simplex.shx';
+const ALT_KEY = 'cadcraft.fontalt';
+const readAlt = () => { try { return (typeof localStorage !== 'undefined' && localStorage.getItem(ALT_KEY)) || FONT_ALT; } catch { return FONT_ALT; } };
+let fontAlt = readAlt();
+/** FONTALT now: a shape font (simplex.shx, drawn in its strokes when loaded) or a typeface (Arial: a missing font is drawn in the canvas's
+ *  own face, Arial on Windows, never in strokes). Kept for this browser / Studio, as AutoCAD keeps it per user, not per drawing. */
+export const getFontAlt = () => fontAlt;
+export function setFontAlt(v) {
+  const n = String(v ?? '').trim() || FONT_ALT;
+  fontAlt = n;
+  try { if (typeof localStorage !== 'undefined') { if (n === FONT_ALT) localStorage.removeItem(ALT_KEY); else localStorage.setItem(ALT_KEY, n); } } catch { /* this session keeps it */ }
+  LIB.changed();   // as a font loaded or removed: faces found again, text measured and drawn again
+  return fontAlt;
+}
+/** Is the alternate a shape font (its strokes replace a missing font) rather than a typeface? */
+const altIsShx = () => SHX_FILE.test(fontAlt) || STROKE_NAMES.has(fontKey(fontAlt));
 // The shape fonts drawing programs come with, as a style often names them: with no ".shx".
 const STROKE_NAMES = new Set(['txt', 'monotxt', 'simplex', 'complex', 'italic', 'italicc', 'italict', 'romans', 'romanc', 'romand', 'romant', 'scripts', 'scriptc', 'greeks', 'greekc', 'gothice', 'gothicg', 'gothici', 'iso', 'isocp', 'isocp2', 'isocp3', 'isoct', 'isoct2', 'isoct3', 'syastro', 'symap', 'symath', 'symeteo', 'symusic', 'dim']);
 const OTHER_FILE = /\.(ttf|ttc|otf|pfb|pfa)$/i, SHX_FILE = /\.shx$/i;
@@ -94,7 +109,7 @@ export function fontFor(name, how = 'S') {
   const k = how + raw.toLowerCase();
   let f = named.get(k);
   if (f !== undefined) return f;
-  const alt = () => LIB.item(FONT_ALT);
+  const alt = () => (altIsShx() ? LIB.item(fontAlt) : null);   // a typeface as FONTALT: the canvas's face, no strokes
   let it = null;
   if (OTHER_FILE.test(raw)) it = null;   // a typeface's file: its family is not in its name, so whether it is here is not known
   else if (how === 'f' && !SHX_FILE.test(raw)) it = fontInstalled(raw) === false ? alt() : null;
