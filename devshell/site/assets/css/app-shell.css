@@ -527,15 +527,15 @@ body.app-shell > main > aside.shell-pinned {
   position: absolute; z-index: 44; grid-area: auto; box-sizing: border-box; overflow: auto;
   background: var(--sheet-2); border: var(--pen-2) solid var(--ink); visibility: hidden;
 }
-body.app-shell > main > aside.shell-pinned[data-shell-dock="left"] { left: 0; transform: translateX(-100%); }
-body.app-shell > main > aside.shell-pinned[data-shell-dock="right"] { right: 0; transform: translateX(100%); }
+body.app-shell > main > aside.shell-pinned[data-shell-dock="left"] { left: var(--shell-tab-gap, 0); transform: translateX(calc(-100% - var(--shell-tab-gap, 0px))); }
+body.app-shell > main > aside.shell-pinned[data-shell-dock="right"] { right: var(--shell-tab-gap, 0); transform: translateX(calc(100% + var(--shell-tab-gap, 0px))); }
 body.app-shell > main > aside.shell-pinned[data-shell-dock="bottom"] { transform: translateY(100%); }
 body.app-shell > main > aside.shell-pinned.is-open { visibility: visible; transform: none; }
 @media (prefers-reduced-motion: no-preference) {
   body.app-shell > main > aside.shell-pinned { transition: transform .16s ease-out, visibility 0s linear .16s; }
   body.app-shell > main > aside.shell-pinned.is-open { transition: transform .16s ease-out, visibility 0s; }
 }
-.shell-pintabs { position: absolute; z-index: 43; display: flex; gap: .15rem; }
+.shell-pintabs { position: absolute; z-index: 43; display: flex; gap: .15rem; touch-action: none; }   /* dragged along their edge (app-panels.js tabDrag) */
 .shell-pintabs[hidden] { display: none; }
 .shell-pintabs[data-shell-dock="left"] { left: 0; flex-direction: column; }
 .shell-pintabs[data-shell-dock="right"] { right: 0; flex-direction: column; }
