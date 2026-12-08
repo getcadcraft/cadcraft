@@ -1077,6 +1077,13 @@
   /** Classes, geometry and tabs for hidden and pinned panels. Runs after every layout. */
   function visibility() {
     var phone = FIT && root.classList.contains('cc-phone');
+    // The classes first, then the band: a panel just pinned or hidden is still in the grid's flow until it has them, and measured
+    // so it adds an implicit row that throws the band off (a pinned panel then slid out 0 rem tall until the next layout)
+    panels.forEach(function (p) {
+      var st = S.p[p.id], here = p.el.ownerDocument === document, hid = here && !phone && !!st.hidden;
+      p.el.classList.toggle('shell-hidden', hid);
+      p.el.classList.toggle('shell-pinned', here && !phone && managed && !hid && !!st.pinned && DOCKS.indexOf(st.dock) !== -1);
+    });
     var bd = managed ? band() : null;
     var seen = {};
     panels.forEach(function (p) {
