@@ -293,7 +293,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
         if (out.gradient && e.xd?.CADCRAFT_GRAD) { const gr = gradOf(e), gf = gr && gradientFill(e.loops, gr, mm); if (gf) { out.gradient(gf, o); return; } }   // ORS.7: an output that paints gradients gets one (others: the solid fill below)
         if (e.bg !== undefined && e.bg !== null && !e.solid && !fillOff) out.fill(resolveColor(doc, { ...e, color: e.bg }, byBlock, parentLayer), txLoops(e.loops, mm), true, o);   // background colour under the pattern
         const lines = hatchLines(e, doc);   // a known pattern draws its lines (hatch.js); others show as a tone, as before
-        if (lines) { out.stroke(color, mm ? lines.flatMap((q) => txPrim(q, mm)) : lines, lw, o); return; }
+        if (lines) { out.stroke(color, mm ? lines.flatMap((q) => txPrim(q, mm)) : lines, lw, { ...(o || {}), cover: true }); return; }   // cover: lines of other colours drawn after it go over it (blockforms.js)
         out.fill(color, txLoops(e.loops, mm), !!e.solid, e.wipe && e.solid && e.color === 'bg' ? { ...(o || {}), wipe: true } : o);   // DIMTFILL 1: the background; 2: its own colour
         return;
       }

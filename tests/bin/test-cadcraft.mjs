@@ -9058,6 +9058,12 @@ section('Blocks drawn by reference on screen: built once, the same picture; leve
       const b = new BF.RunList({ ext, lod: false });
       b.stroke('a', seg(2000), -3, null); b.stroke('b', seg(1), -3, null); b.stroke('a', seg(1000), -3, null);
       const tell = (l) => l.finish()[0].lines.map((e) => e.color + e.n).join(' ');
+      // a hatch's pattern lines (cover) lie over the lines before them: a line of another look after it starts a new batch, drawn over it
+      const h = new BF.RunList({ ext, lod: false });
+      h.stroke('k', seg(4), -3, null); h.stroke('w', seg(50, 100), -3, { cover: true }); h.stroke('k', seg(3), -3, null);
+      const n0 = new BF.RunList({ ext, lod: false });
+      n0.stroke('k', seg(4), -3, null); n0.stroke('w', seg(50, 100), -3, null); n0.stroke('k', seg(3), -3, null);
+      ok(tell(h) === 'k4 w50 k3' && tell(n0) === 'k7 w50', 'the black row lines of a table drawn after a dense near-white hatch go over it (new batch); plain lines still join their open batch', tell(h) + ' / ' + tell(n0));
       ok(tell(a) === 'a20 b10' && tell(b) === 'a2000 b1 a1000' && BF.PATH_SEGS === 2500, 'lines of a look join its open batch; a full batch (2,500 segments) is followed by a new one, drawn after what was begun meanwhile', tell(a) + ' / ' + tell(b));
       // level of detail: 500 specks along a line, a line across the picture, another look after them
       const l = new BF.RunList({ ext });
