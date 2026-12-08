@@ -155,6 +155,11 @@ section('Geometry');
   const snaps = G.snapPoints(L(0, 0, 10, 0), { x: 4.9, y: 0.1 }, 0.5, new Set(['end', 'mid']));
   ok(snaps.length === 1 && snaps[0].kind === 'mid', 'midpoint snap');
   ok(G.inWindow(L(1, 1, 2, 2), { minX: 0, minY: 0, maxX: 3, maxY: 3 }, false) && !G.inWindow(L(1, 1, 5, 2), { minX: 0, minY: 0, maxX: 3, maxY: 3 }, false) && G.inWindow(L(1, 1, 5, 2), { minX: 0, minY: 0, maxX: 3, maxY: 3 }, true), 'window vs crossing');
+  {   // a hatch of two loops far apart: a crossing window in the empty space between them does not take it; inside a loop it does
+    const H = { type: 'hatch', layer: '0', pattern: 'ANSI31', loops: [[0, 0, 10, 0, 10, 10, 0, 10], [100, 0, 110, 0, 110, 10, 100, 10]] };
+    ok(!G.inWindow(H, { minX: 40, minY: 2, maxX: 60, maxY: 8 }, true) && G.inWindow(H, { minX: 2, minY: 2, maxX: 8, maxY: 8 }, true) && G.inWindow(H, { minX: 5, minY: 2, maxX: 15, maxY: 8 }, true) && G.inWindow(H, { minX: -5, minY: -5, maxX: 115, maxY: 15 }, false),
+      'crossing a hatch of apart loops: not between them, yes inside a loop or across its edge; a window round it all takes it');
+  }
 }
 
 // ---------------------------------------------------------------------------
