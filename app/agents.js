@@ -664,6 +664,14 @@ export function installAgents(app) {
     cad.pickPictures = async ({ multiple = false } = {}) => { const out = []; for (let f = await next(); f; f = multiple ? await next() : null) out.push(f); return out; };
     try { return await fn(); } finally { Object.assign(cad, keep); }
   };
+  /** No openFiles: a file dialog would wait for the person, with the call (and a preview) hanging until they answer or
+   *  the bridge gives up. Each dialog says what to give instead and answers "no file", so the command ends. */
+  const noPickers = async (fn) => {
+    const keep = { pickDrawing: cad.pickDrawing, pickText: cad.pickText, pickPictures: cad.pickPictures };
+    const none = (multiple) => { cad.print('This command opens a file dialog: give the file in openFiles.'); return multiple ? [] : null; };
+    cad.pickDrawing = async () => none(false); cad.pickText = async () => none(false); cad.pickPictures = async ({ multiple = false } = {}) => none(true);
+    try { return await fn(); } finally { Object.assign(cad, keep); }
+  };
 
   C.configure({
     title: 'CadCraft',
@@ -736,7 +744,7 @@ export function installAgents(app) {
     run: async (a) => {
       if (a.continue && !(held && engine.busy && engine.running === held)) { held = null; throw new Error('No command is waiting for the assistant: leave one open with keepOpen: true first.'); }
       const go = async () => { const r = await run(a.input, { select: a.select, keepOpen: a.keepOpen, resume: a.continue }); held = r.waiting && r.waiting.open ? r.waiting.command : null; return r; };
-      if (!a.openFiles && !a.saveTo) return trim(await go());
+      if (!a.openFiles && !a.saveTo) return trim(await noPickers(go));
       needFiles();
       if (a.openFiles) needGroup('read', 'Opening files');
       if (a.saveTo) needGroup(fileGroup(a.saveTo), 'Writing ' + a.saveTo.replace(/^.*[\\/]/, ''));
@@ -744,6 +752,7 @@ export function installAgents(app) {
       let written = null, used = null, refused = [];
       if (a.saveTo) { const inner = job; job = async () => { const r = await F.into(a.saveTo, inner, { overwrite: a.overwrite }); written = r.written; refused = r.errors; return r.result; }; }
       if (a.openFiles) { const inner = job; job = async () => { const r = await F.from(a.openFiles, () => withPickers(inner)); used = r.used; return r.result; }; }
+      else { const inner = job; job = () => noPickers(inner); }
       const r = trim(await job());
       return { ...r, ...(written ? { filesWritten: written } : {}), ...(used ? { filesOpened: used } : {}), ...(refused.length ? { filesRefused: refused } : {}) };
     } });
@@ -754,9 +763,9 @@ export function installAgents(app) {
       let text = a.script, name = 'script.lsp';
       if (a.path) { needFiles(); needGroup('read', 'Reading ' + a.path.replace(/^.*[\\/]/, '')); const full = F.resolve(a.path); name = full.replace(/^.*[\\/]/, ''); text = new TextDecoder().decode(await F.read(full)); }
       const lang = a.language || (/\.(lsp|vlx?|fas)$/i.test(name) && a.path ? 'lisp' : 'scr');
-      if (lang === 'scr') return trim(await run(text, { label: 'SCRIPT' }));   // a .scr reads as typed: a space is Enter
+      if (lang === 'scr') return trim(await noPickers(() => run(text, { label: 'SCRIPT' })));   // a .scr reads as typed: a space is Enter
       running = true;
-      try { echo('(load "' + name + '")'); return trim(await runLisp(engine, doc, cad, text, { name, prefix: PREFIX, capture })); } finally { running = false; view?.invalidate?.(true); }
+      try { echo('(load "' + name + '")'); return trim(await noPickers(() => runLisp(engine, doc, cad, text, { name, prefix: PREFIX, capture }))); } finally { running = false; view?.invalidate?.(true); }
     } });
   T({ name: 'block_insert', group: 'edit', rollbackPreview: true, title: 'Insert a block', description: 'Place a block of the drawing at a point with its attribute values in one call (as INSERT does, its questions answered), optionally on a layer; one undo step. A block from another drawing: command_run with ["INSERT", "F", …] and openFiles (Studio).',
     inputSchema: BLOCK_INSERT_SCHEMA,
