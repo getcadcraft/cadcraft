@@ -1998,11 +1998,34 @@ section('JOIN and MATCHPROP');
   await click(5, 0);
   await type('ALL', '');
   ok(doc.all().every((e) => e.layer === 'Walls' && e.color === 3), 'MATCHPROP: layer and color onto every other object');
+  {   // the general properties and a polyline's width, as AutoCAD (a varying width is not copied)
+    const { matchProps } = await load('commands.js');
+    const wide = { type: 'poly', layer: 'A', color: 5, lt: 'DASHED', lts: 2, lw: 0.5, tr: 30, w: 4, pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }] };
+    const thin = { type: 'poly', layer: '0', lt: 'HIDDEN', pts: [{ x: 0, y: 5, sw: 1, ew: 2 }, { x: 10, y: 5 }] };
+    const m = matchProps(wide, thin);
+    ok(m.w === 4 && m.pts.every((q) => q.sw === undefined && q.ew === undefined) && m.lt === 'DASHED' && m.lts === 2 && m.lw === 0.5 && m.tr === 30 && m.layer === 'A' && m.color === 5,
+      'MATCHPROP: a polyline takes the other one\'s constant width, linetype, its scale, lineweight and transparency');
+    const back = matchProps({ type: 'poly', layer: '0', pts: [{ x: 0, y: 0 }, { x: 1, y: 0 }] }, m);
+    ok(back.w === undefined && back.lt === undefined && back.lw === undefined && back.tr === undefined, 'a source with none of them (ByLayer, no width) clears them');
+    const vary = matchProps({ type: 'poly', layer: '0', pts: [{ x: 0, y: 0, sw: 1, ew: 3 }, { x: 1, y: 0 }] }, m);
+    ok(vary.w === 4, 'a varying width is not copied');
+    ok(matchProps(wide, thin, { poly: false, lt: true }).w === undefined && matchProps(wide, thin, { poly: false, lt: true }).pts[0].sw === 1, 'Polyline turned off: the width stays');
+    const ln = matchProps(wide, { type: 'line', layer: '0', x1: 0, y1: 0, x2: 1, y2: 0 });
+    ok(ln.w === undefined && ln.lt === 'DASHED', 'onto a line: no width, the linetype yes');
+  }
+  {   // the settings' keywords: T is Text even with TR / TH beside it, PL is Polyline
+    const n0 = log.length;
+    await type('MA'); await click(5, 0); await type('S', 'T', 'PL', 'TR', '', '');
+    const said = log.slice(n0).filter((x) => x.startsWith(EN('cmd.ma.active', { list: '' }).trim().slice(0, 10)));
+    const lastSaid = said[said.length - 1] || '';
+    ok(!lastSaid.includes(EN('opt.text')) && !lastSaid.includes(EN('opt.polyline')) && !lastSaid.includes(EN('props.f.tr')) && lastSaid.includes(EN('props.f.th')), 'Settings: T, PL and TR turn Text, Polyline and Transparency off; Thickness stays on', lastSaid);
+    await type('MA'); await click(5, 0); await type('S', 'T', 'PL', 'TR', '', '');   // back on for what follows
+  }
   await type('L', '0,20', '10,20', '');
   await type('MA');
   await click(5, 0);
   await type('S', 'C', '');
-  ok(log.includes(EN('cmd.ma.active', { list: [EN('opt.layer'), EN('opt.text'), EN('opt.dimension'), EN('opt.hatch')].join(' ') })), 'Settings: Color turned off');
+  ok(log.includes(EN('cmd.ma.active', { list: [EN('opt.layer'), EN('props.f.lt'), EN('props.f.lts'), EN('props.f.lw'), EN('props.f.tr'), EN('props.f.th'), EN('opt.text'), EN('opt.dimension'), EN('opt.hatch'), EN('opt.polyline')].join(', ') })), 'Settings: Color turned off');
   await type('L', '');
   const last = doc.all().pop();
   ok(last.layer === 'Walls' && last.color === null, 'then only the layer is copied');

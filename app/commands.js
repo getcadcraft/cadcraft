@@ -2006,13 +2006,28 @@ def('JOIN', ['J'], async (c) => {
   if (r.left.length) c.print(t('cmd.join.left', { n: r.left.length }));
 }, { helpKey: 'cmd.join.help' });
 
-const MATCH_KEYS = [['C', 'color', 'opt.color'], ['LA', 'layer', 'opt.layer'], ['T', 'text', 'opt.text'], ['D', 'dim', 'opt.dimension'], ['H', 'hatch', 'opt.hatch']];
+const MATCH_KEYS = [['C', 'color', 'opt.color'], ['LA', 'layer', 'opt.layer'], ['LT', 'lt', 'props.f.lt'], ['S', 'lts', 'props.f.lts'], ['LW', 'lw', 'props.f.lw'],
+  ['TR', 'tr', 'props.f.tr'], ['TH', 'th', 'props.f.th'], ['T', 'text', 'opt.text'], ['D', 'dim', 'opt.dimension'], ['H', 'hatch', 'opt.hatch'], ['PL', 'poly', 'opt.polyline']];
+const MATCH_ALL = Object.fromEntries(MATCH_KEYS.map(([, k]) => [k, true]));
+/** a general property: the source's own value, or none (ByLayer) when it has none */
+const copyKey = (out, src, k) => { if (src[k] === undefined || src[k] === null) delete out[k]; else out[k] = src[k]; };
 
-/** dst with the source's properties that `on` allows (layer, colour; text height and width; dimension style; hatch pattern). */
-export function matchProps(src, dst, on = { color: true, layer: true, text: true, dim: true, hatch: true }) {
+/** dst with the source's properties that `on` allows (layer, colour, linetype and its scale, lineweight, transparency, thickness; text
+ *  height and width; dimension style; hatch pattern; a polyline's width), as AutoCAD's MATCHPROP. */
+export function matchProps(src, dst, on = MATCH_ALL) {
   const out = { ...dst };
   if (on.layer) out.layer = src.layer;
   if (on.color) out.color = src.color ?? null;
+  for (const k of ['lt', 'lts', 'lw', 'tr', 'th']) if (on[k]) copyKey(out, src, k);
+  // a polyline's width: a constant one (global, or the same at every vertex) onto the other polyline; a varying width is not copied (as AutoCAD)
+  if (on.poly && src.type === 'poly' && dst.type === 'poly') {
+    const ws = (src.pts || []).flatMap((q) => [q.sw ?? src.w ?? 0, q.ew ?? src.w ?? 0]);
+    if (ws.every((w) => w === ws[0])) {
+      const w = ws.length ? ws[0] : (src.w || 0);
+      out.pts = (dst.pts || []).map(({ sw, ew, ...q }) => q);
+      if (w > 0) out.w = w; else delete out.w;
+    }
+  }
   if (on.text && src.type === 'text' && dst.type === 'text') { out.h = src.h; out.wf = src.wf || 1; }
   if (on.dim && src.type === 'dim' && dst.type === 'dim' && src.st) { out.st = { ...src.st }; delete out.block; }
   if (on.hatch && src.type === 'hatch' && dst.type === 'hatch') { out.solid = !!src.solid; for (const k of ['pattern', 'pscale', 'pangle', 'piso', 'patlines', 'patdef']) { if (src[k] !== undefined) out[k] = src[k]; else delete out[k]; } }
@@ -2021,11 +2036,11 @@ export function matchProps(src, dst, on = { color: true, layer: true, text: true
 
 def('MATCHPROP', ['MA', 'PAINTER'], async (c) => {
   const E = c.engine;
-  E.matchOn ??= { color: true, layer: true, text: true, dim: true, hatch: true };
+  E.matchOn = { ...MATCH_ALL, ...E.matchOn };   // settings added later start on
   const pick = await c.entity(t('cmd.ma.source'));
   const src = c.doc.get(pick.id);
   c.host.setSelection(new Set([src.id]));
-  const say = () => c.print(t('cmd.ma.active', { list: MATCH_KEYS.filter(([, k]) => E.matchOn[k]).map(([, , l]) => t(l)).join(' ') || t('cmd.ma.nothing') }));
+  const say = () => c.print(t('cmd.ma.active', { list: MATCH_KEYS.filter(([, k]) => E.matchOn[k]).map(([, , l]) => t(l)).join(', ') || t('cmd.ma.nothing') }));
   say();
   for (;;) {
     const ids = await c.select(t('cmd.ma.dest'), { fresh: true, options: [opt('S', t('opt.settings'))] });
