@@ -47,7 +47,8 @@ import { dynGrips } from './dyngrips.js';
 import { shiftFill, paintGradient } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { viewportOutline } from './vpclip.js';   // ORS.16: clipped viewports
 import { BoxGrid } from './pointer-perf.js';
-import { fillDist } from './fillmode.js';   // ORS2.6
+import { fillDist, isFilled } from './fillmode.js';   // ORS2.6
+import { hatchLines } from './hatch.js';
 import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: the picture built in slices (prepareCache)
 import { affineMul as mul } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { RunList, BlockForms, RefPainter, lodLevel } from './blockforms.js';   // the picture's batches; blocks built once and drawn by reference
@@ -90,12 +91,36 @@ export const COMPARE_COLORS = { added: '#1a9850', removed: '#d73027', changed: '
 export const FAR_PX = 4e6;
 /** Distance from q to an entity, as geom.js distToEntity, but an OLE object shown as its picture (ole.js) is hit anywhere on the picture:
  *  the picture is the object, and what is inside it (a table's cells) cannot be picked apart. */
-function distToObject(e, q, blocks) {
+function distToObject(e, q, blocks, doc = null) {
+  if (e.type === 'hatch' && !e.wipe && !isFilled(e)) { const d = patternDist(e, q, doc); if (d !== null) return d; }
   if (e.type === 'insert') {
     const blk = blocks?.get(e.block), fr = blk?.entities?.[0];
     if (fr && fr.ole && fr.pic && fr.pts?.length >= 3) { const m = insertMatrix(e, blk); if (pointInPoly(q, fr.pts.map((p) => mApply(m, p)))) return 0; }
   }
   return distToEntity(e, q, blocks);
+}
+/** Distance from q to a pattern hatch as drawn: its boundary and its pattern's lines, not the gaps between them (as AutoCAD: a click
+ *  between the lines of a pattern hatch does not pick it; a solid or gradient one is picked anywhere inside). null when its lines are not
+ *  drawn (too dense, shown as a tone, or an unknown pattern): then anywhere inside picks it, as before. */
+function patternDist(e, q, doc) {
+  let lines;
+  try { lines = hatchLines(e, doc); } catch { return null; }
+  if (!lines || !lines.length) return null;
+  const toSeg = (x1, y1, x2, y2) => {
+    const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, ((q.x - x1) * dx + (q.y - y1) * dy) / L)) : 0;
+    return Math.hypot(q.x - (x1 + t * dx), q.y - (y1 + t * dy));
+  };
+  let best = Infinity;
+  for (const l of e.loops || []) {
+    const n = Math.floor(l.length / 2);
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; best = Math.min(best, toSeg(l[2 * i], l[2 * i + 1], l[2 * j], l[2 * j + 1])); }
+  }
+  for (const p of lines) {
+    if (Math.min(p.x1, p.x2) - best > q.x || Math.max(p.x1, p.x2) + best < q.x || Math.min(p.y1, p.y2) - best > q.y || Math.max(p.y1, p.y2) + best < q.y) continue;
+    best = Math.min(best, toSeg(p.x1, p.y1, p.x2, p.y2));
+  }
+  return best;
 }
 const farFrom = (o, f) => !!f && Number.isFinite(f.x) && Number.isFinite(f.y) && Number.isFinite(f.k) && Math.hypot(f.x - o.x, f.y - o.y) * f.k > FAR_PX;
 /** The same for the blocks a picture draws by reference (blockforms.js): a form's points are kept from the form's own centre, so at a zoom
@@ -688,7 +713,7 @@ export class View {
       if (!this.orsPickable(e, strict) || this.hiddenHere(e, frz)) continue;
       const b = bounds.get(e.id);
       if (!b || (!UNBOUNDED.has(e.type) && (p.x < b.minX - tol || p.x > b.maxX + tol || p.y < b.minY - tol || p.y > b.maxY + tol))) continue;
-      let d = fillDist(this.doc, e, p, this.doc.blocks, distToObject);   // ORS2.6: with FILL off a filled hatch is hit on its outline
+      let d = fillDist(this.doc, e, p, this.doc.blocks, (x, q, bl) => distToObject(x, q, bl, this.doc));   // ORS2.6: with FILL off a filled hatch is hit on its outline
       if (d > tol && this.insideHit(e, p, b)) d = tol * 0.99;   // FX.812: a click inside a symbol picks it, but a line nearer the click still wins
       if (d <= bd) { bd = d; best = e.id; }
     }
@@ -702,7 +727,7 @@ export class View {
       if (!this.orsPickable(e, strict) || this.hiddenHere(e, frz)) continue;
       const b = bounds.get(e.id);
       if (!b || (!UNBOUNDED.has(e.type) && (p.x < b.minX - tol || p.x > b.maxX + tol || p.y < b.minY - tol || p.y > b.maxY + tol))) continue;
-      let d = fillDist(this.doc, e, p, this.doc.blocks, distToObject);   // ORS2.6
+      let d = fillDist(this.doc, e, p, this.doc.blocks, (x, q, bl) => distToObject(x, q, bl, this.doc));   // ORS2.6
       if (d > tol && this.insideHit(e, p, b)) d = tol * 0.99;   // FX.812
       if (d <= tol) hits.push([d, e.id]);
     }
