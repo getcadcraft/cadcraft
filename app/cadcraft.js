@@ -244,6 +244,7 @@ import { mountCadPanes } from './cadui-panes.js';
 import { mountCadMyTools } from './cadui-mytools.js';
 import { mountCadTabs3d } from './cadui-tabs3d.js';
 import { mountCadCorner } from './cadui-corner.js';
+import { mountSpaceToggle } from './space-toggle.js';
 import { setAcisChoice, onAcisChoice } from './acis-plan.js';   // MW.88: how finely curved faces of solids from other programs are drawn
 import { qualityControls, cleanChoice } from './acis/ui.js';
 
@@ -407,8 +408,10 @@ function init(root) {
     get host() { return host; },
     get cmdLine() { return cmdLine; },
   });
+  let spaceToggle = null;   // MODEL / PAPER in the status bar (space-toggle.js), made once host and engine are there
   const { applyCorner, downloadBlob, ask, newDrawing, keepTarget, busy, confirmLeave } = mountCadCorner({
     CS, ui, settings, doc, view, renderInfo, print, focusCommandLine, root,
+    afterCorner: () => spaceToggle?.update(),
     get cube2d() { return cube2d; },
     get host() { return host; },
     get fileHost() { return fileHost; },
@@ -1460,6 +1463,7 @@ function init(root) {
   host.enterViewport = (vp) => enterViewport(vp);
   host.leaveViewport = () => leaveViewport({ command: true });   // PSPACE
   host.viewportEntered = () => view.enteredViewport()?.vp || null;
+  spaceToggle = mountSpaceToggle({ root, doc, view, host, engine });
   view.isoGrid = (ctx, step, major) => drawIsoGrid(ctx, view, step, major);   // ORS.10: the grid drawn isometric while ISODRAFT is on
 
 
