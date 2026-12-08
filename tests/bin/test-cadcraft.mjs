@@ -6586,6 +6586,11 @@ section('Layouts that open empty or lose a viewport (0.7 D7.18; dwg-import.js sh
   const r2 = importDwg(mk([{ name: '*Paper_Space', record: 'B1', entities: [vp('V1', 100, 75, 200, 150, 1500), vp('V2', 60, 60, 40, 30, 300)] }],
     [{ name: 'L1', block: 'B1', tabOrder: 1, limits: { min: { x: 0, y: 0 }, max: { x: 200, y: 150 } }, paper: {} }]), { versionTag: 'x' });
   ok(r2.layouts[0].entities.length === 1 && near(r2.layouts[0].entities[0].w, 40), 'an overall viewport with another scale: the first one covering all the others is taken as the sheet');
+  // AutoCAD's own listed first, 1:1 on itself but sized by the last zoom (covers nothing): the sheet's, not a window on model space
+  const vps = (h, x, y, w, hh, vh, cx, cy) => ({ ...vp(h, x, y, w, hh, vh), viewCenter: { x: cx, y: cy } });
+  const r6 = importDwg(mk([{ name: '*Paper_Space', record: 'B1', entities: [vps('V1', 1474.4, 357.8, 620.7, 272.8, 272.8, 1474.4, 357.8), vps('V2', 944, 325, 1449, 441, 286.5, 564.8, -170.3), vps('V3', 337, 54, 219, 87, 201, 1682.6, 387.7)] }],
+    [{ name: 'L1', block: 'B1', tabOrder: 1, limits: { min: { x: 0, y: 0 }, max: { x: 2000, y: 700 } }, paper: {} }]), { versionTag: 'x' });
+  ok(r6.layouts[0].entities.length === 2 && r6.layouts[0].entities.every((e) => !near(e.s, 1)), "AutoCAD's own viewport, 1:1 on itself but covering nothing, is the sheet's: the two real ones stay, no 1:1 window on model space");
   // a lone viewport at another scale is a real one
   const r3 = importDwg(mk([{ name: '*Paper_Space', record: 'B1', entities: [vp('V1', 100, 75, 100, 80, 800)] }],
     [{ name: 'L1', block: 'B1', tabOrder: 1, paper: {} }]), { versionTag: 'x' });
@@ -9084,6 +9089,12 @@ section('Blocks drawn by reference on screen: built once, the same picture; leve
       const b = new BF.RunList({ ext, lod: false });
       b.stroke('a', seg(2000), -3, null); b.stroke('b', seg(1), -3, null); b.stroke('a', seg(1000), -3, null);
       const tell = (l) => l.finish()[0].lines.map((e) => e.color + e.n).join(' ');
+      // a hatch's pattern lines (cover) lie over the lines before them: a line of another look after it starts a new batch, drawn over it
+      const h = new BF.RunList({ ext, lod: false });
+      h.stroke('k', seg(4), -3, null); h.stroke('w', seg(50, 100), -3, { cover: true }); h.stroke('k', seg(3), -3, null);
+      const n0 = new BF.RunList({ ext, lod: false });
+      n0.stroke('k', seg(4), -3, null); n0.stroke('w', seg(50, 100), -3, null); n0.stroke('k', seg(3), -3, null);
+      ok(tell(h) === 'k4 w50 k3' && tell(n0) === 'k7 w50', 'the black row lines of a table drawn after a dense near-white hatch go over it (new batch); plain lines still join their open batch', tell(h) + ' / ' + tell(n0));
       ok(tell(a) === 'a20 b10' && tell(b) === 'a2000 b1 a1000' && BF.PATH_SEGS === 2500, 'lines of a look join its open batch; a full batch (2,500 segments) is followed by a new one, drawn after what was begun meanwhile', tell(a) + ' / ' + tell(b));
       // level of detail: 500 specks along a line, a line across the picture, another look after them
       const l = new BF.RunList({ ext });

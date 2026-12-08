@@ -1022,7 +1022,8 @@ function arcBetween(pts, p, q, b) {
 /**
  * The viewport that is the sheet itself, among a layout's converted paper-space entities (D7.18), or undefined.
  * CadCraft's own record (xdata) wins; else it is the viewport that shows paper space 1:1 and covers every other viewport
- * (the largest such); else, in a layout with several, the first one when it covers all the others. A lone viewport at
+ * (the largest such); else, in a layout with several, the first one when it shows paper space as itself (1:1, centred on
+ * itself: AutoCAD's own, sized by the sheet's last zoom) or covers all the others. A lone viewport at
  * another scale is a real one and stays. (The old rule took the first viewport found, which hid a real one listed first.)
  */
 export function sheetViewport(list) {
@@ -1034,7 +1035,11 @@ export function sheetViewport(list) {
   const all = (v) => vps.every((o) => o === v || covers(v, o));
   const unit = vps.filter((v) => Math.abs(v.s - 1) <= 1e-6 && all(v)).sort((a, b) => b.w * b.h - a.w * a.h);
   if (unit.length) return unit[0];
-  return vps.length > 1 && all(vps[0]) ? vps[0] : undefined;
+  // AutoCAD's own (ID 1) is listed first and shows paper space where it stands: 1:1, its view centre its own centre. Its size is
+  // only the sheet's last zoom, so it need not cover the others; taken for a real one it showed model space 1:1 on the sheet.
+  const v0 = vps[0], self = v0 && Math.abs(v0.s - 1) <= 1e-6 && !v0.tw && Math.hypot(v0.cx - v0.x, v0.cy - v0.y) <= 1e-6 * Math.max(1, v0.w, v0.h, Math.abs(v0.x), Math.abs(v0.y));
+  if (vps.length > 1 && self) return v0;
+  return vps.length > 1 && all(v0) ? v0 : undefined;
 }
 
 /** The plot style table a drawing's Model layout names in its page setup (0.6 DC.14), or ''. */

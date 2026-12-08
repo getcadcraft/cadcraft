@@ -239,6 +239,8 @@ export class RunList {
       else { box.x0 = Math.min(box.x0, q.cx - q.r); box.x1 = Math.max(box.x1, q.cx + q.r); box.y0 = Math.min(box.y0, q.cy - q.r); box.y1 = Math.max(box.y1, q.cy + q.r); }
     }
     const run = this.at(1, box);
+    // a hatch's pattern lines lie over the lines drawn before them: those of the other looks already in the run, where its box meets theirs
+    const cover = !!o?.cover && okBox(run.lb) && box.x0 <= run.lb.x1 && box.x1 >= run.lb.x0 && box.y0 <= run.lb.y1 && box.y1 >= run.lb.y0;
     this.covers(run, box, ps);
     if (okBox(box)) grow(this.own, box);
     // A line drawn after a text mask and across its box lies over it, as AutoCAD draws it (a frame drawn round a masked label was hidden
@@ -253,6 +255,9 @@ export class RunList {
     } else {
       pb = this.pathFor(color, lw, o, ps.length, Math.hypot(box.x1 - box.x0, box.y1 - box.y0));
       if (pb.cls < NC - 1 && okBox(box)) this.mark(pb, box);
+      // ...so a line of another look that comes after it starts a new batch, stroked after the pattern, not the open one stroked before it
+      // (a table's row lines over a dense near-white hatch went under it: every black line joined the run's first black batch)
+      if (cover) for (const k of [...this.chunkNow.keys()]) if (k !== pb.look) this.chunkNow.delete(k);
     }
     const p = pb.path, ox = this.origin.x, oy = this.origin.y;
     let lx = Infinity, ly = Infinity;   // (NaN would fail every comparison and skip the first moveTo)

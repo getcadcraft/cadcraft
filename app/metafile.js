@@ -526,12 +526,21 @@ function readWmf(b) {
         }
         case 0x0f43: { if (size < 28 + 40) break; D.image(dibAt(p + 28, p + size), i16(p + 26), i16(p + 24), i16(p + 22), i16(p + 20)); break; }
         case 0x0b41: { if (size < 26 + 40) break; D.image(dibAt(p + 26, p + size), i16(p + 24), i16(p + 22), i16(p + 20), i16(p + 18)); break; }
-        case 0x0940: { if (size <= 22 + 40) { D.skip('DibBitBlt without a bitmap'); break; } D.image(dibAt(p + 22, p + size), i16(p + 20), i16(p + 18), i16(p + 16), i16(p + 14)); break; }   // i18n-ignore: skip-reason key of a diagnostic map; only counts reach the report
+        case 0x0940: {
+          if (size <= 22 + 40) {   // no bitmap: a raster operation on a rectangle (rop, ySrc, xSrc, reserved, h, w, yDest, xDest): spreadsheets fill cells with the brush so
+            const rop = u32(p + 6), h = i16(p + 16), w = i16(p + 18), y = i16(p + 20), x = i16(p + 22);
+            const fill = rop === 0xf00021 ? d.brush : rop === 0x000042 ? rgb(0) : rop === 0xff0062 ? rgb(0xffffff) : undefined;
+            if (fill === undefined) { D.skip('DibBitBlt without a bitmap'); break; }   // i18n-ignore: skip-reason key of a diagnostic map; only counts reach the report
+            if (fill && w && h) { const keep = d.brush; d.brush = fill; D.shape([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true, { stroke: false }); d.brush = keep; }
+            break;
+          } D.image(dibAt(p + 22, p + size), i16(p + 20), i16(p + 18), i16(p + 16), i16(p + 14)); break; }   // i18n-ignore: skip-reason key of a diagnostic map; only counts reach the report
         case 0x0d33: { if (size < 24 + 40) break; D.image(dibAt(p + 24, p + size), i16(p + 22), i16(p + 20), i16(p + 18), i16(p + 16)); break; }
         case 0x0104: case 0x0107: case 0x0035: case 0x0234: case 0x0626: case 0x0410: case 0x0412: case 0x0211: case 0x020f: case 0x0105: case 0x0231: case 0x0108: case 0x020a: case 0x0149:
           break;
         case 0x0416: D.clipRect(i16(q + 6), i16(q + 4), i16(q + 2), i16(q)); break;   // IntersectClipRect: bottom, right, top, left
-        case 0x0415: case 0x012c: D.skip((WMF_NAMES[fn] || 'clip') + ' (clipping)'); break;
+        case 0x06ff: objs[slot()] = { region: true, other: true }; break;   // CreateRegion: takes its place in the object table (its shape is not read)
+        case 0x012c: { const o = objs[u16(q)]; if (o && o.region) D.skip('SelectClipRegion (clipping)'); else D.clipRegion(null, 5); break; }   // i18n-ignore: skip-reason key. With no region there (spreadsheets select 0 to reset the clip): the whole page
+        case 0x0415: D.skip((WMF_NAMES[fn] || 'clip') + ' (clipping)'); break;
         default: D.skip(WMF_NAMES[fn] || ('record 0x' + fn.toString(16)));
       }
     } catch (err) { D.skip('damaged record 0x' + fn.toString(16)); }   // i18n-ignore: skip-reason key of a diagnostic map; only counts reach the report
