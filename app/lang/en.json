@@ -682,6 +682,7 @@
   "tedit.spacing": "Line spacing",
   "tedit.width": "Width",
   "tedit.width.title": "Wrap the text at this width; 0 = no wrapping",
+  "tedit.grip.title": "Drag to set the width the text wraps at; double-click: no wrapping",
   "tedit.just": "Justify",
   "tedit.ok": "OK",
   "tedit.ok.title": "Save the text (Ctrl+Enter, or click outside)",

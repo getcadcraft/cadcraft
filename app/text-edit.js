@@ -32,7 +32,7 @@ export function mountTextEdit(ctx) {
       const ta = el('div', { className: 'cc-te-ta', contentEditable: 'true', role: 'textbox', 'aria-multiline': 'true', spellcheck: true, 'aria-label': t('tedit.label'), dataset: { textEdit: '' } });
       ta.dir = 'auto'; ta.style.unicodeBidi = 'plaintext';   // ORS.17: each paragraph takes the direction of its first strong letter while typing
       fillBox(ta, e);
-      let dirty = false, unit = 1;   // unit: screen pixels per drawing unit of text height, as place() last set it
+      let dirty = false, unit = 1, across = 1;   // unit: screen pixels per drawing unit of text height, as place() last set it; across: screen px per drawing unit of width
       const touch = () => { dirty = true; place(); };
       const bar = el('div', { className: 'cc-te-bar' }, hl, hIn, el('label', { htmlFor: 'cc-te-ls' }, t('tedit.spacing')), sIn, wl, wIn, el('label', { htmlFor: 'cc-te-j' }, t('tedit.just')), jSel);
       const fb = formatBar({
@@ -63,7 +63,10 @@ export function mountTextEdit(ctx) {
         if (px && document.activeElement !== fb.size) fb.size.value = fmtL(Math.round((px / unit) * 1000) / 1000);
       };
       document.addEventListener('selectionchange', setSizeBox);
-      const box = el('div', { className: 'cc-te', role: 'group', 'aria-label': t('tedit.label') }, fb.bar, bar, ta, el('div', { className: 'cc-te-actions' }, ok, no));
+      // the wrap width by hand, as AutoCAD's editor's right edge: drag the grip (both ways round a centred text), double-click = no wrapping
+      const grip = el('div', { className: 'cc-te-grip', title: t('tedit.grip.title'), dataset: { teGrip: '' } });
+      const area = el('div', { className: 'cc-te-area' }, ta, grip);
+      const box = el('div', { className: 'cc-te', role: 'group', 'aria-label': t('tedit.label') }, fb.bar, bar, area, el('div', { className: 'cc-te-actions' }, ok, no));
       ui.stage.append(box);
       // place it: the text's top-left corner (its own frame, horizontal on screen), at the drawing's size where readable
       const place = () => {
@@ -76,6 +79,8 @@ export function mountTextEdit(ctx) {
         const top = lay.box.y + lay.box.h;
         const p0 = view.toScreen(e.x + Math.cos(e.rot || 0) * left - Math.sin(e.rot || 0) * top, e.y + Math.sin(e.rot || 0) * left + Math.cos(e.rot || 0) * top);
         const p = { x: p0.x + view.x0, y: p0.y + view.y0 };   // split screen: from the pane to the stage
+        across = z * k;
+        grip.classList.toggle('is-left', st.ha === 'right');   // a right-aligned text grows to the left: its grip is on that side
         Object.assign(ta.style, { fontFamily: familyOf(e.font, DRAWING_FONT), fontSize: font.toFixed(2) + 'px', lineHeight: (LINE_SPACING * st.ls / FONT_EM).toFixed(4),   /* a factor, not px: each line is as tall as its biggest text (0.9.1) */ width: Math.max(80, W * z * k).toFixed(0) + 'px', textAlign: st.ha });
         const sw = ui.stage.clientWidth, sh = ui.stage.clientHeight;
         box.style.left = Math.max(4, Math.min(sw - 200, p.x)).toFixed(0) + 'px';
@@ -104,6 +109,19 @@ export function mountTextEdit(ctx) {
       sIn.addEventListener('change', () => { const r = readNumber(sIn.value), v = r.ok ? r.value : NaN; if (v >= 0.25 && v <= 4) st.ls = v; sIn.value = fmt(st.ls); place(); });
       jSel.addEventListener('change', () => { if (JUSTS[jSel.value]) { [st.ha, st.va] = JUSTS[jSel.value]; for (const x of fb.bar.querySelectorAll('[data-te-align]')) x.setAttribute('aria-pressed', String(x.dataset.teAlign === st.ha)); } place(); });
       ta.addEventListener('input', touch);
+      const keepFocus = (ev) => ev.preventDefault();   // the grip takes no focus: a press on it is not a click outside the editor
+      grip.addEventListener('mousedown', keepFocus);
+      grip.addEventListener('pointerdown', (ev) => {
+        if (ev.button !== 0) return;
+        ev.preventDefault();
+        const x0 = ev.clientX, w0 = st.ww > 0 ? st.ww : ta.offsetWidth / across;
+        const k = (st.ha === 'center' ? 2 : 1) * (st.ha === 'right' ? -1 : 1);
+        grip.setPointerCapture(ev.pointerId);
+        const move = (m) => { st.ww = Math.max(st.h, w0 + (k * (m.clientX - x0)) / across); wIn.value = fmtL(st.ww); place(); };
+        const up = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); };
+        grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+      });
+      grip.addEventListener('dblclick', (ev) => { ev.preventDefault(); st.ww = 0; wIn.value = fmtL(0); place(); });
       ta.addEventListener('paste', (ev) => { ev.preventDefault(); document.execCommand('insertText', false, (ev.clipboardData?.getData('text/plain') || '').replace(/\r/g, '')); });   // text only: no foreign fonts or colours
       ok.addEventListener('click', () => finish(true));
       no.addEventListener('click', () => finish(false));
