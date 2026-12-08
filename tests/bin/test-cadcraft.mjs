@@ -3946,6 +3946,16 @@ section('Properties fields in files (cad-props P.3–P.7, part 2; dwg-props.js)'
   const { writeDxf2000 } = await load('dxf2000.js');
   const DP = await load('dwg-props.js');
   const Hatch = await load('hatch.js');
+  {   // a hatch of several apart areas and an island: every area inside no other is external (AutoCAD's Outer style fills from those)
+    const d = new Doc();
+    const sq = (x, y, s) => [x, y, x + s, y, x + s, y + s, x, y + s];
+    d.change('h', () => d.add({ type: 'hatch', layer: '0', pattern: 'ANSI31', pscale: 1, island: 'outer', loops: [sq(0, 0, 10), sq(50, 0, 10), sq(100, 0, 20), sq(105, 5, 5)] }));
+    const flagsOf = (db) => { for (const b of (db.blocks.values ? db.blocks.values() : Object.values(db.blocks))) for (const e of b.entities || []) if (e.type === 'HATCH') return e.loops.map((l) => l.flags & 1); return null; };
+    const f = flagsOf(readDwg(saveDwg(d, { version: '2018' }).bytes));
+    ok(JSON.stringify(f) === '[1,1,1,0]', 'DWG: three apart areas of one hatch are external, the square inside the third is an island', JSON.stringify(f));
+    const t = writeDxf2000(d).text.split(/\r?\n/), n92 = []; for (let k = 0; k + 1 < t.length; k++) if (t[k].trim() === '92') n92.push(Number(t[k + 1]) & 1);
+    ok(JSON.stringify(n92) === '[1,1,1,0]', 'DXF 2000: the same (group 92)', JSON.stringify(n92));
+  }
   ok(DP.trWord(40) === (0x02000000 | 153) >>> 0 && DP.trFrom(DP.trWord(40)) === 40 && DP.trFrom(DP.trWord('ByBlock')) === 'ByBlock' && DP.trWord(null) === undefined && DP.trFrom({ alpha: 153 }) === 40, 'transparency ↔ the 440 word (40 % = alpha 153), ByBlock, ByLayer');
   {
     // other applications' xdata passes through as e.xd (add-ons, ADDONS-SPEC §7.3): kept, numbers as numbers, written back
