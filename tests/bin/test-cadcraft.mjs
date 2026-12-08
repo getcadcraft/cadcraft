@@ -6795,15 +6795,17 @@ section('DWF6 ePlot (dwf.js toDwf): package, stream, fonts, formats, size');   /
   const r = await Dw.toDwf(list, { pen: 0.25, title: 'T' });
   ok(dec(r.bytes.subarray(0, 12)) === '(DWF V06.00)' && r.report.size === r.bytes.length, 'a DWF 6 package: the version, then the ZIP');
   const f = await files(r.bytes);
-  ok(f.has('manifest.xml') && f.has('descriptor.xml') && f.has('.w2d') && f.has('.ef_'), 'manifest, page descriptor, 2D stream and the embedded font', [...f.keys()].join(' '));
+  ok(f.has('manifest.xml') && f.has('descriptor.xml') && f.has('.w2d'), 'manifest, page descriptor and 2D stream', [...f.keys()].join(' '));
+  // the plot's own font goes as Arial, not embedded: Design Review reported an embedded Liberation Sans missing on every open
+  ok(!f.has('.ef_') && !dec(f.get('descriptor.xml')).includes('FontResource') && dec(f.get('.w2d')).includes("'Arial'") && !dec(f.get('.w2d')).includes('Liberation'), 'a text with no TrueType file: named Arial, nothing embedded, no Liberation Sans in the file');
   ok(dec(f.get('manifest.xml')).includes('DWF-Manifest:6.0') && /<ePlot:Paper units="mm" width="297" height="210"/.test(dec(f.get('descriptor.xml'))), 'the page is A4 in millimeters');
   const w = dec(f.get('.w2d'));
   ok(w.startsWith('(W2D V06.00)') && w.endsWith('(EndOfDWF)') && w.includes('(PlotInfo show'), 'the stream has its header, plot info and end');
-  const eot = f.get('.ef_'), ev = new DataView(eot.buffer, eot.byteOffset, eot.byteLength);
+  const eot = Dw.eotOf(new Uint8Array(fs.readFileSync(FONT_TTF)), 'Liberation Sans'), ev = new DataView(eot.buffer, eot.byteOffset, eot.byteLength);
   ok(ev.getUint32(0, true) === eot.length && ev.getUint32(8, true) === 0x00020001 && ev.getUint16(34, true) === 0x504c, 'the font is an EOT 2.1 with its size and magic', `${ev.getUint32(0, true)} ${eot.length}`);
-  ok(r.report.texts === 1 && r.report.fonts.some((x) => x.embedded) && !r.report.over, 'one text, its font embedded, under the size', JSON.stringify(r.report));
+  ok(r.report.texts === 1 && r.report.fonts.some((x) => x.family === 'Arial' && !x.embedded) && !r.report.over, 'one text, in Arial not embedded, under the size', JSON.stringify(r.report));
   const none = await Dw.toDwf(list, { fonts: 'none' }), fn = await files(none.bytes);
-  ok(!fn.has('.ef_') && none.bytes.length < r.bytes.length, 'capture none: no font in the file', `${none.bytes.length} < ${r.bytes.length}`);
+  ok(!fn.has('.ef_'), 'capture none: no font in the file');
   const geo = await Dw.toDwf(list, { textAsGeometry: true });
   ok(geo.report.textsAsGeometry === 1 && geo.report.texts === 0 && !dec((await files(geo.bytes)).get('.w2d')).includes('Ação'), 'text as geometry: outlines, no text opcode');
   const asc = await Dw.toDwf(list, { format: 'ascii' }), wa = dec((await files(asc.bytes)).get('.w2d'));

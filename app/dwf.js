@@ -285,13 +285,16 @@ const glyphOf = (font, ch) => { let g = font.glyph(ch.codePointAt(0)); if (!g &&
 
 /**
  * The fonts the sheets' texts use. Each text style's TrueType file is looked for (pdf-textfont.js); text with none (or a stroke
- * font) prints in the plot's own font (Liberation Sans, metric-compatible with Arial). → Map(style → face), face = { name, font, used }
+ * font) prints in the plot's own font: measured (and drawn as geometry) with Liberation Sans, but named Arial and not embedded.
+ * Liberation Sans has Arial's widths, and Arial is on every Windows; a viewer such as Design Review ignores an embedded font it
+ * has not installed and reports it missing ("Liberation Sans [Arial]") on every open. When a style uses Arial itself, its
+ * embedded face carries those texts too. → { faceOf(style), all }, face = { name, font, used }
  */
 async function facesFor(lists, opts) {
   const faces = new Map(), byFile = new Map();
   let base = null;
   try { base = await plotFont(); } catch { base = null; }
-  const baseFace = { name: base && (opts.textAsGeometry || embedOf({ name: 'Liberation Sans' }, opts)) ? 'Liberation Sans' : 'Arial', font: base, family: 'Liberation Sans', used: new Set(), why: base ? '' : 'notfound', isBase: true };
+  const baseFace = { name: 'Arial', font: base, family: 'Liberation Sans', used: new Set(), why: base ? '' : 'notfound', isBase: true };
   for (const l of lists) for (const [st, file] of Object.entries(l.styleFonts || {})) {
     if (faces.has(st)) continue;
     const want = wantOf(file);
@@ -302,7 +305,9 @@ async function facesFor(lists, opts) {
     }
     faces.set(st, byFile.get(file));
   }
-  return { faceOf: (style) => faces.get(style || 'Standard') || baseFace, all: [baseFace, ...byFile.values()] };
+  const arial = [...byFile.values()].find((f) => f.font && f.name.toLowerCase() === 'arial'), plain = arial || baseFace;   // one Arial in the file
+  for (const [st, f] of faces) if (f === baseFace) faces.set(st, plain);
+  return { faceOf: (style) => faces.get(style || 'Standard') || plain, all: [baseFace, ...byFile.values()] };
 }
 
 // ------------------------------------------------------------------------------------------------- text
@@ -565,7 +570,7 @@ export async function toDwf(lists0, opts0 = {}) {
       res.push(`<ePlot:GraphicResource role="2d streaming graphics" mime="application/x-w2d" href="${w2dName}" size="${streams[i].length}" objectId="${uuid()}" zOrder="1" transform="${1 / k} 0 0 0 0 ${1 / k} 0 0 0 0 1 0 0 0 0 1"/>`);
       tocs.push(`<dwf:Resource role="2d streaming graphics" mime="application/x-w2d" href="${w2dName}"/>`);
       for (const f of faces.all) {   // the fonts this sheet's texts used (subset to their letters)
-        if (!f.font || !f.used.size || !embedOf(f, opts)) continue;
+        if (f.isBase || !f.font || !f.used.size || !embedOf(f, opts)) continue;   // the plot's own font goes as Arial, not embedded (facesFor)
         const sub = subsetTtf({ ...f.font, family: f.name, psName: f.name.replace(/[^A-Za-z0-9]/g, '') || 'Font' }, [...f.used].sort((a, b) => a - b));
         const eot = eotOf(sub.bytes, f.name), href = sec + '/' + uuid() + '.ef_';
         entries.push({ name: href, data: eot });
@@ -619,7 +624,7 @@ export async function toDwf(lists0, opts0 = {}) {
   report.pictures = jobs.size;
   report.pictureDpi = jobs.size ? Math.round(made.minDpi) : 0;
   report.pictureQuality = jobs.size ? q : 0;
-  report.fonts = faces.all.filter((f) => f.font || f.why).map((f) => ({ family: f.name, embedded: !!(f.font && embedOf(f, opts)), why: f.font ? '' : f.why }));
+  report.fonts = faces.all.filter((f) => f.font || f.why).map((f) => ({ family: f.name, embedded: !!(f.font && !f.isBase && embedOf(f, opts)), why: f.font ? '' : f.why }));
   return { bytes: made.bytes, report };
 }
 
