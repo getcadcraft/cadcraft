@@ -186,14 +186,18 @@ export function patternFamilies(e, doc = null) {
   return def.lines.map((f) => ({ angle: f.angle + turn * 180 / Math.PI, x: (f.x * c - f.y * s) * k, y: (f.x * s + f.y * c) * k, dx: f.dx * k, dy: f.dy * k, dashes: f.dashes.map((d) => d * k) }));
 }
 
+/** The pattern's line families as hatchLines draws them, moved to the pattern origin (Properties › Origin X / Y, P.7); null: no pattern. */
+export function hatchFamilies(e, doc = null) {
+  const fams = patternFamilies(e, doc);
+  const ox = Number.isFinite(e.ox) ? e.ox : 0, oy = Number.isFinite(e.oy) ? e.oy : 0;
+  return fams && (ox || oy) ? fams.map((f) => ({ ...f, x: f.x + ox, y: f.y + oy })) : fams;
+}
+
 /** The pattern's lines as L primitives, clipped even-odd to the loops; null when it cannot or should not be drawn. */
 export function hatchLines(e, doc = null) {
   if (e.solid) return null;
   if (cache.has(e)) return cache.get(e);
-  let fams = patternFamilies(e, doc);
-  // the pattern origin (Properties › Origin X / Y, P.7): every family moves with it
-  const ox = Number.isFinite(e.ox) ? e.ox : 0, oy = Number.isFinite(e.oy) ? e.oy : 0;
-  if (fams && (ox || oy)) fams = fams.map((f) => ({ ...f, x: f.x + ox, y: f.y + oy }));
+  const fams = hatchFamilies(e, doc);
   const out = fams ? clipFamilies(fams, e.loops) : null;
   cache.set(e, out);
   return out;

@@ -10337,6 +10337,32 @@ section('A block whose big parts alone pass the outline limit (the streets of a 
   ok(ops.length === 5 && d(Math.min(...xs), 500 - 500 * 0.33 + 0) && d(Math.max(...xs), 500 + 500 * 0.33) && d(Math.max(...ys) - Math.min(...ys), 1999.99 * 0.33), 'past it: one rectangle, the box of the reference', ops.length);
 }
 
+section('A pattern hatch is picked within AutoCAD’s pick box of its lines (3 px), not the wider one of other objects; a hatch too dense to draw is measured from its pattern (view.js patternDist / familyDist)');
+{
+  const { View } = await load('view.js');
+  const H = await load('hatch.js');
+  const doc = new Doc();
+  const lines = (dy) => [{ angle: 0, x: 0, y: 0, dx: 0, dy, dashes: [] }];
+  let a, b, c;
+  doc.change('h', () => {
+    a = doc.add({ type: 'hatch', layer: '0', solid: false, pattern: 'USER', patlines: lines(10), loops: [[0, 0, 100, 0, 100, 100, 0, 100]] }).id;
+    b = doc.add({ type: 'hatch', layer: '0', solid: false, pattern: 'USER', patlines: lines(0.001), loops: [[200, 0, 300, 0, 300, 100, 200, 100]] }).id;
+    c = doc.add({ type: 'hatch', layer: '0', solid: true, loops: [[400, 0, 500, 0, 500, 100, 400, 100]] }).id;
+  });
+  const v = Object.assign(Object.create(View.prototype), { doc, cx: 50, cy: 50, zoom: 1, tw: 0, w: 1000, h: 700, x0: 0, y0: 0 });
+  v.ensureCache = () => ({ bounds: new Map(doc.all().map((e) => [e.id, G.entityBounds(e, doc.blocks)])) });
+  v.cursorSpec = () => ({ pick: 6 });
+  ok(v.pick({ x: 50, y: 12 }) === a && v.pick({ x: 50, y: 14 }) === null && !v.pickAll({ x: 50, y: 15 }).includes(a), 'lines 10 px apart: 2 px from one picks it, 4 px (inside the 6 px pick box of other objects) does not');
+  v.coarse = true;
+  ok(v.pick({ x: 50, y: 14 }) === a, 'a finger keeps its own wider pick box');
+  v.coarse = false;
+  ok(H.hatchLines(doc.get(b), doc) === null, 'a hatch of 100,000 lines is too dense to draw (a tone)');
+  Object.assign(v, { cx: 250, cy: 50, zoom: 10000 });
+  ok(v.pick({ x: 250, y: 50.0001 }) === b && v.pick({ x: 250, y: 50.0005 }) === null, 'zoomed in on it: 1 px from a line of its pattern picks it, the gap between two does not');
+  Object.assign(v, { cx: 450, cy: 50, zoom: 1 });
+  ok(v.pick({ x: 450, y: 50 }) === c, 'a solid hatch is still picked anywhere inside');
+}
+
 section('Picking a block reference scaled unevenly or flat (sx 1, sy 0) measures only the parts near the pointer, the same distance as all its prims (geom.js distBlock / distFlat)');
 {
   const doc = new Doc();
