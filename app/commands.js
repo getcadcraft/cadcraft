@@ -1366,7 +1366,19 @@ def('HATCH', ['H', 'BH', 'BHATCH', '-HATCH'], async (c) => {
   };
   const makePlain = (loops) => ({ ...ent(c, { type: 'hatch', loops, solid: S.pattern === 'SOLID' }), ...(S.pattern === 'SOLID' ? {} : { pattern: S.pattern, pscale: S.scale, pangle: S.angle, piso: hatchIsMetric({}, c.doc), ...(E.hatchLib.has(S.pattern) ? { patdef: E.hatchLib.get(S.pattern).lines } : {}) }), ...(S.real && S.pattern === realName(S.real) ? { ...realHatchProps(S.real), pangle: S.angle } : {}) });   // PLAN2D.6: brick and timber at real size (sizes, not a scale)
   let panel = null;
-  const show = () => { panel?.update(); c.preview(() => (picks.length ? (S.separate ? picks.map((p) => make(p.loops)) : [make(picks.flatMap((p) => p.loops))]) : [])); };
+  // the hatch drawn on what is picked so far, and while objects are being selected (S) on those too, before Enter ends the selection
+  let selecting = false, ver = 0, memoKey = '', memo = [];
+  const loopCache = new Map();
+  const selSet = () => (selecting && E.waiting?.kind === 'select' && E.waiting.set ? E.waiting.set : null);
+  const pending = () => { const set = selSet(), out = []; if (set) for (const id of set) { if (!loopCache.has(id)) loopCache.set(id, loopsOf(c.doc.get(id)) || null); const l = loopCache.get(id); if (l) out.push({ loops: l }); } return out; };
+  const previewOf = () => {
+    const all = [...picks, ...pending()];
+    if (!all.length) return [];
+    const key = ver + '|' + [...(selSet() || [])].join(',') + '|' + JSON.stringify(S);
+    if (key !== memoKey) { memoKey = key; memo = S.separate ? all.map((p) => make(p.loops)) : [make(all.flatMap((p) => p.loops))]; }   // one hatch built per change, not per pointer move
+    return memo;
+  };
+  const show = () => { panel?.update(); c.preview(previewOf); };
   if (c.host.hatchPanel && !String(E.invoked || '').startsWith('-')) panel = c.host.hatchPanel({ engine: E, refresh: () => show(), count: () => picks.length });
   let kept = false;
   try {
@@ -1374,7 +1386,7 @@ def('HATCH', ['H', 'BH', 'BHATCH', '-HATCH'], async (c) => {
       show();
       const p = await c.point(t('cmd.hatch.pick'), { none: true, options: [opt('S', t('opt.selectobjects')), opt('P', t('opt.pattern')), { key: 'F', label: t('opt.patfile'), en: 'patFile' }, opt('SC', t('opt.scale')), opt('A', t('opt.angle')), { key: 'AS', label: t('plan2d.opt.assoc'), en: 'ASsociative' }, { key: 'G', label: t('gradient.opt.gradient'), en: 'Gradient' } /* ORS.7 */, { key: 'RS', label: t('sfill.opt.real'), en: 'RealSize' } /* PLAN2D.6 */, ...(c.host.hatchLibrary ? [{ key: 'LB', label: t('hatchlib.opt'), en: 'LiBrary' }] : []) /* sg-2172 */,{ key: 'O', label: t('cmd.hatch.opt.origin'), en: 'Origin' }, ...(picks.length ? [opt('U', t('opt.undo'))] : [])] });
       if (!p) break;
-      if (p.option === 'U') { picks.pop(); continue; }
+      if (p.option === 'U') { picks.pop(); ver++; continue; }
       if (p.option === 'O') { c.preview(null); const q = await c.point(t('cmd.hatch.origin'), { none: true }); if (q && Number.isFinite(q.x)) { S.ox = q.x; S.oy = q.y; } continue; }   // the pattern's origin (AutoCAD's Set Origin)
       if (p.option === 'G') { c.preview(null); S.grad = await askGradient(c, S.grad); S.pattern = 'GRADIENT'; continue; }   // ORS.7
       if (p.option === 'LB') { c.preview(null); if (c.host.hatchLibrary) { await c.host.hatchLibrary({ engine: c.engine }); c.print(t('cmd.hatch.current', { what: label() })); } else c.print(t('hatchlib.unavailable')); continue; }   // sg-2172: pick the pattern from pictures without leaving HATCH
@@ -1415,20 +1427,26 @@ def('HATCH', ['H', 'BH', 'BHATCH', '-HATCH'], async (c) => {
       if (p.option === 'SC') { const v = await c.number(t('cmd.hatch.scale'), { default: S.scale }); if (v > 0) S.scale = v; continue; }
       if (p.option === 'A') { const v = await c.angle(t('cmd.hatch.angle'), { default: S.angle, ucs: true }); S.angle = normAngle(v || 0); continue; }
       if (p.option === 'S') {
-        c.preview(null);
         panel?.mode('select');
+        selecting = true; loopCache.clear(); show();
+        let seen = '';
+        const tick = setInterval(() => {   // a click adds an object without moving the pointer: draw it then
+          const k = [...(selSet() || [])].join(',');
+          if (k !== seen && E.previewFn === previewOf) { seen = k; c.host.preview(previewOf()); }
+        }, 120);
         let ids;
-        try { ids = await c.select(t('cmd.hatch.select'), { fresh: true }); } finally { panel?.mode('pick'); }
+        try { ids = await c.select(t('cmd.hatch.select'), { fresh: true }); } finally { clearInterval(tick); selecting = false; panel?.mode('pick'); }
         const loops = [];
         let skipped = 0;
         for (const id of ids) { const l = loopsOf(c.doc.get(id)); if (l) loops.push(...l); else skipped++; }
         if (skipped) c.print(t('cmd.hatch.notclosed', { n: skipped }));
-        if (loops.length) { for (const id of ids) { const l = loopsOf(c.doc.get(id)); if (l) picks.push({ loops: l, ids: [id] }); } }   // one area per object: "One hatch per area" and Undo take them one by one
+        if (loops.length) { for (const id of ids) { const l = loopsOf(c.doc.get(id)); if (l) picks.push({ loops: l, ids: [id] }); } ver++; }   // one area per object: "One hatch per area" and Undo take them one by one
         continue;
       }
       const within = c.host.viewExtents?.() || null;
       const r = boundaryAt(c.doc.all().filter((e) => c.doc.visible(e)), p, c.doc.blocks, { within });
       if (r.error) { c.print(t('cmd.hatch.err.' + r.error)); continue; }
+      ver++;
       picks.push({ ...r, seed: { x: p.x, y: p.y }, ids: sourcesOf(c.doc.all().filter((e) => c.doc.visible(e)), r.loops, c.doc.blocks) });   // 0.9 PLAN2D.1: what bounds it
     }
     c.preview(null);

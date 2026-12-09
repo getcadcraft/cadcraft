@@ -31,7 +31,7 @@
  */
 
 import { Doc, TYPE_NAMES, aciHex } from './doc.js';
-import { setupColors } from './color-dialog.js';   // FX.843
+import { setupColors, openColor } from './color-dialog.js';   // FX.843
 import { View, SNAP_LABELS } from './view.js';
 import { describe as describeEntity, Engine, lookup, commandList, namedBlocks, closeRefEdit, commandRegistry } from './commands.js';
 import { formatLength, formatArea, parseLength, readAngle, fmtAngle, tAngle, unitsOf, newDrawingUnits } from './units.js';
@@ -141,6 +141,7 @@ import './hatch-grips.js';   // PLAN2D.6: grips on a hatch (corners, origin); a 
 import { installFill } from './fill-cmd.js';   // PLAN2D.6: FILL, Properties › Fill and › Real size (a shape that owns its fill; fill.js)
 import './hatchlib-cmd.js';   // PLAN2D.6: HATCHLIB, the hatch library and pattern editor
 import { installHatchLibrary } from './hatchlib-ui.js';   // PLAN2D.6
+import { mountHatchBar } from './hatch-bar.js';   // select a hatch: a small bar changes its pattern, scale, angle, colour
 import { installHatchPanel } from './hatch-panel.js';   // the Hatch panel HATCH opens
 import './drawaids-cmd.js';   // PLAN2D.7: MODELBG, ORIGINMARK
 import { installDrawAids } from './drawaids-ui.js';   // PLAN2D.7: Settings › Model background and Origin marker
@@ -1742,6 +1743,7 @@ function init(root) {
 
 
   ui.stage.append(beBar);
+  mountHatchBar({ root, stage: ui.stage, doc, host, engine, el, t, colorLabel, pickColor: ({ value }) => openColor({ value, byLayer: true, byBlock: true, doc }), openProps: () => props.open() });   // the colour: the Select Color dialog (FX.843)
 
   const { quickSelectDialog, findDialog } = mountSelectDialogs({
     doc, colorLabel, focusCommandLine, root,
