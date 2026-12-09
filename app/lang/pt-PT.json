@@ -7089,6 +7089,8 @@
   "cmd.shx.remove.prompt": "Indique o tipo de letra a remover (o seu nome sem .shx)",
   "cmd.shx.reverse.prompt": "Indique o tipo de letra cujas letras inverter (o seu nome sem .shx)",
   "cmd.shx.unknown": "Não há nenhum tipo de letra carregado chamado {name}.",
+  "cmd.shx.removed.kept": "Os tipos de letra removidos ficam de fora quando a pasta é lida de novo (também ao abrir); escolha um em Ficheiros para o trazer de volta.",
+  "cmd.shx.list.skipped": "Removidos, deixados de fora da pasta: {list}.",
   "cmd.shx.removed": "{name} removido.",
   "cmd.shx.reverse.on": "{name}: as letras são agora desenhadas por ordem inversa, para tipos de letra que já estão formados em ordem visual.",
   "cmd.shx.reverse.off": "{name}: as letras são desenhadas pela ordem em que foram escritas.",

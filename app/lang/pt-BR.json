@@ -7104,6 +7104,8 @@
   "cmd.shx.remove.prompt": "Informe a fonte a remover (o nome sem .shx)",
   "cmd.shx.reverse.prompt": "Informe a fonte cujas letras serão invertidas (o nome sem .shx)",
   "cmd.shx.unknown": "Nenhuma fonte carregada chamada {name}.",
+  "cmd.shx.removed.kept": "As fontes removidas ficam de fora quando a pasta é lida de novo (inclusive ao abrir); escolha uma em Arquivos para trazê-la de volta.",
+  "cmd.shx.list.skipped": "Removidas, deixadas de fora da pasta: {list}.",
   "cmd.shx.removed": "{name} removida.",
   "cmd.shx.reverse.on": "{name}: as letras agora são desenhadas em ordem inversa, para fontes que já estão formadas na ordem visual.",
   "cmd.shx.reverse.off": "{name}: as letras são desenhadas na ordem em que foram digitadas.",

@@ -10363,6 +10363,97 @@ section('A pattern hatch is picked within AutoCAD’s pick box of its lines (3 p
   ok(v.pick({ x: 450, y: 50 }) === c, 'a solid hatch is still picked anywhere inside');
 }
 
+section('SHXFONTS Remove: a removed font stays out when its folder is read again, as Studio does at start (shx-cmd.js)');
+{
+  const ls = new Map(), hadLs = 'localStorage' in globalThis, oldLs = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => ls.set(k, String(v)), removeItem: (k) => ls.delete(k) };
+  const { LIB } = await load('shx-text.js');
+  const before = new Map(LIB.items);
+  try {
+    const C = await load('shx-cmd.js');
+    const SD = path.join(ROOT, 'fixtures/shx');
+    const b = { listDir: async () => ['cc-block.shx', 'CC-BIG.SHX', 'notes.txt'].map((name) => ({ name, dir: false })), readFile: async (p) => fs.readFileSync(path.join(SD, path.basename(p).toLowerCase())) };
+    LIB.items.clear();
+    let r = await C.loadFolder('C:\Fonts', b);
+    ok(r.found === 2 && LIB.has('cc-block') && LIB.has('cc-big'), 'the folder: its two fonts', JSON.stringify(r));
+    ls.set('cadcraft.shx.folder', 'C:\Fonts');
+    const { type, log } = harness();
+    await type('SHXFONTS', 'R', 'cc-block');
+    ok(!LIB.has('cc-block') && C.skipped.all().join() === 'cc-block' && log.some((s) => /stay out when the folder is read again/.test(s)), 'Remove forgets it and remembers it was removed', log.slice(-3).join(' | '));
+    r = await C.loadFolder('C:\Fonts', b);
+    ok(r.found === 1 && !LIB.has('cc-block') && LIB.has('cc-big'), 'the folder read again (as at start): the removed font stays out', JSON.stringify(r));
+    await type('SHXFONTS', 'L');
+    ok(log.some((s) => /left out of the folder: cc-block/.test(s)), 'List names it');
+    C.skipped.drop(['CC-BLOCK.SHX']);
+    r = await C.loadFolder('C:\Fonts', b);
+    ok(r.found === 2 && LIB.has('cc-block') && !C.skipped.all().length, 'picked again by hand (Files): it comes back with the folder');
+    await type('SHXFONTS', 'R', 'cc-big');
+    await type('SHXFONTS', 'C');
+    ok(!C.skipped.all().length && !ls.has('cadcraft.shx.skip') && !ls.has('cadcraft.shx.folder') && !LIB.items.size, 'Clear forgets the fonts, the folder and the removed list');
+  } finally {
+    LIB.items.clear(); for (const [k, v] of before) LIB.items.set(k, v); LIB.changed();
+    if (hadLs) globalThis.localStorage = oldLs; else delete globalThis.localStorage;
+  }
+}
+
+section('The hatch bar: a selected hatch takes a new pattern, scale, angle or colour; the scale arrows step gradually and never reach 0 (hatch-restyle.js)');
+{
+  const R = await load('hatch-restyle.js');
+  const seq = (v, dir, n) => { const out = [v]; for (let i = 0; i < n; i++) out.push(v = R.scaleStep(v, dir)); return out.join(' '); };
+  ok(seq(1, -1, 3) === '1 0.9 0.8 0.7' && seq(0.2, -1, 3) === '0.2 0.1 0.09 0.08', 'down from 1: 0.9, 0.8 …; past 0.1 by hundredths', seq(0.2, -1, 3));
+  ok(R.scaleStep(0.01, -1) === 0.009 && R.scaleStep(0.001, -1) > 0, 'never 0: each power of ten has its own steps');
+  ok(seq(0.8, 1, 4) === '0.8 0.9 1 2 3' && seq(20, -1, 3) === '20 10 9 8', 'up: 0.9, 1, 2, 3; down from 20: 10, 9, 8', seq(0.8, 1, 4) + ' / ' + seq(20, -1, 3));
+  ok(R.scaleStep(1.5, -1) === 1 && R.scaleStep(1.5, 1) === 2 && R.scaleStep(0, 1) === 1 && R.scaleStep(NaN, -1) === 1, 'a typed 1.5 steps to 1 or 2; nothing usable starts at 1');
+  const loops = [[0, 0, 10, 0, 10, 5, 0, 5]];
+  const h = { type: 'hatch', id: 7, layer: '0', color: null, loops, pattern: 'ANSI31', pscale: 1, pangle: 0 };
+  const L0 = R.lookOf(h);
+  ok(L0.pattern === 'ANSI31' && L0.scale === 1 && L0.angle === 0 && L0.color === null && L0.tr === 0, 'its look', JSON.stringify(L0));
+  const net = R.restyle(h, { pattern: 'NET' });
+  ok(net.pattern === 'NET' && net.pscale === 1 && net.loops === loops && net.id === 7 && !net.solid, 'another pattern: the same boundary, scale and angle');
+  const solid = R.restyle(h, { pattern: 'SOLID' });
+  ok(solid.solid === true && !('pattern' in solid) && R.lookOf(solid).pattern === 'SOLID', 'solid fill');
+  const back = R.restyle(solid, { pattern: 'ANSI37', scale: 2 });
+  ok(back.solid === false && back.pattern === 'ANSI37' && back.pscale === 2, 'from solid back to a pattern');
+  const col = R.restyle({ ...h, tr: 40 }, { color: 1, tr: 0 });
+  ok(col.color === 1 && !('tr' in col) && col.pattern === 'ANSI31' && col.pscale === 1, 'colour and transparency alone: the pattern stays; transparency 0 takes it off');
+  const lib = new Map([['MYPAT', { lines: [{ angle: 0, x: 0, y: 0, dx: 0, dy: 1, dashes: [] }] }]]);
+  const mine = R.restyle(h, { pattern: 'MYPAT' }, lib);
+  ok(mine.pattern === 'MYPAT' && mine.patdef === lib.get('MYPAT').lines, 'a pattern read from a .pat file carries its lines');
+  const file = { ...h, pattern: 'ANSI37', pscale: 50, patlines: [{ angle: 45, x: 1, y: 0, dx: 0, dy: 6.25, dashes: [2, -1] }] };
+  const big = R.restyle(file, { scale: 60 });
+  ok(big.pscale === 60 && Math.abs(big.patlines[0].dy - 7.5) < 1e-9 && Math.abs(big.patlines[0].dashes[0] - 2.4) < 1e-9 && big.patlines[0].angle === 45, "a file's own pattern lines: scaled by the change (50 to 60: 1.2 times)", JSON.stringify(big.patlines));
+  const turned = R.restyle(file, { angle: Math.PI / 2 });
+  ok(Math.abs(turned.patlines[0].angle - 135) < 1e-9 && Math.abs(turned.patlines[0].x) < 1e-9 && Math.abs(turned.patlines[0].y - 1) < 1e-9, 'and turned by the change of angle');
+  ok(R.restyle(file, { color: 3 }).patlines === file.patlines, 'a colour change leaves them as they are');
+  ok(!('patlines' in R.restyle(file, { pattern: 'NET' })), 'another pattern drops them');
+}
+
+section('Right-click on the drawing: Enter by default, a shortcut menu always or when held, holding what fits the moment (rightmenu-cad.js)');
+{
+  const R = await load('rightmenu-cad.js');
+  ok(R.cleanRightClick(undefined) === 'enter' && R.cleanRightClick('nonsense') === 'enter' && R.cleanRightClick('timed') === 'timed', 'the setting: Enter unless Menu or the timed one was chosen');
+  ok(R.rightClickAction('enter', 2000) === 'enter' && R.rightClickAction('menu', 10) === 'menu', 'Enter is always Enter, Menu always the menu');
+  ok(R.rightClickAction('timed', R.RIGHT_HOLD_MS - 1) === 'enter' && R.rightClickAction('timed', R.RIGHT_HOLD_MS) === 'menu', 'timed: a quick click is Enter, a press held 250 ms opens the menu');
+  const doc = new Doc();
+  doc.change('blk', () => doc.defineBlock({ name: 'CHAIR', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 1, y2: 0 }] }));
+  let ins, txt; doc.change('add', () => { ins = doc.add({ type: 'insert', layer: '0', block: 'CHAIR', x: 0, y: 0 }).id; txt = doc.add({ type: 'text', layer: '0', x: 5, y: 5, h: 1, text: 'Hi' }).id; });
+  const engine = { waiting: null, last: 'LINE', optionText: (o) => o.label };
+  const texts = (sel) => R.menuEntries({ engine, doc, selection: new Set(sel) }).filter((x) => x !== 'sep').map((x) => x.text || x.act || x.key);
+  const none = texts([]);
+  ok(none[0] === 'LINE' && none.includes('UNDO') && none.includes('ZOOM E') && !none.includes('ERASE'), 'nothing selected: Repeat, Undo, Zoom; no edits', none.join(' '));
+  const blk = texts([ins]);
+  ok(['ERASE', 'MOVE', 'COPY', 'EXPLODE', 'BEDIT', 'PROPERTIES', 'deselect'].every((c) => blk.includes(c)) && !blk.includes('TEXTEDIT') && !blk.includes('UNDO'), 'a block selected: the edits and its own (Explode, Block editor)', blk.join(' '));
+  const be = R.menuEntries({ engine, doc, selection: new Set([ins]) }).find((x) => x.text === 'BEDIT');
+  ok(be && be.answer === 'CHAIR', 'Block editor from the menu answers its name prompt with the selected block: straight into it', JSON.stringify(be));
+  const tx = texts([txt]);
+  ok(tx.includes('TEXTEDIT') && !tx.includes('EXPLODE'), 'a text selected: Edit text, no Explode', tx.join(' '));
+  engine.waiting = { kind: 'point', opts: { options: [{ key: 'A', label: 'Arc' }, { key: 'X', label: 'Hidden', hidden: true }, { key: 'U', label: 'Undo' }] } };
+  const asking = R.menuEntries({ engine, doc, selection: new Set([ins]) });
+  ok(asking[0].act === 'enter' && asking[1].act === 'cancel' && asking[2] === 'sep' && asking.slice(3).map((x) => x.key).join() === 'A,U', 'a command asking: Enter, Cancel, then its shown options (the selection does not matter)', asking.map((x) => x.act || x.key || x).join(' '));
+  const sep = R.menuEntries({ engine: { ...engine, waiting: null }, doc, selection: new Set([ins]) });
+  ok(sep[0] !== 'sep' && sep[sep.length - 1] !== 'sep' && !sep.some((x, i) => x === 'sep' && sep[i + 1] === 'sep'), 'no separator first, last or twice in a row');
+}
+
 section('Picking a block reference scaled unevenly or flat (sx 1, sy 0) measures only the parts near the pointer, the same distance as all its prims (geom.js distBlock / distFlat)');
 {
   const doc = new Doc();

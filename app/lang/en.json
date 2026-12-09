@@ -8685,6 +8685,8 @@
   "cmd.shx.remove.prompt": "Enter the font to remove (its name without .shx)",
   "cmd.shx.reverse.prompt": "Enter the font whose letters to reverse (its name without .shx)",
   "cmd.shx.unknown": "No loaded font called {name}.",
+  "cmd.shx.removed.kept": "Removed fonts stay out when the folder is read again (at start too); pick one with Files to bring it back.",
+  "cmd.shx.list.skipped": "Removed, left out of the folder: {list}.",
   "cmd.shx.removed": "Removed {name}.",
   "cmd.shx.reverse.on": "{name}: letters are now drawn in reverse order, for fonts that are already shaped in visual order.",
   "cmd.shx.reverse.off": "{name}: letters are drawn in the order they were typed.",
