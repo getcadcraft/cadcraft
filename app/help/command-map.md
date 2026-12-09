@@ -16,7 +16,7 @@ The few that are not the same, or not built:
 - **TABLE** is not built; {{cmd:XREF}}, {{cmd:SPLINE}} and {{cmd:WBLOCK}} are.
 - A routine's own commands (AutoLISP `C:NAME`) show up after you load it with {{cmd:APPLOAD}}; they are not listed here.
 
-## All commands (457)
+## All commands (460)
 
 | Command | Short names | What it does |
 |---|---|---|
@@ -179,6 +179,7 @@ The few that are not the same, or not built:
 | `FLOOR` |  | Choose the floor to draw on, add one, or move or copy the selection to one. |
 | `FLOORLAYERS` |  | Turn floors into layers named Floor-Layer, for a file going to someone without floors. |
 | `FLOORS` | `FLR` | Open the Floors panel: stack floors in one model space. |
+| `FONTALT` |  | FONTALT: the font drawn in place of one the drawing names that is not on this computer (simplex.shx, or a typeface such as Arial) |
 | `GCCOINCIDENT` |  | Constraint: two points meet, or a point stays on an object |
 | `GCCOLLINEAR` |  | Constraint: two lines stay on one line |
 | `GCCONCENTRIC` |  | Constraint: two circles or arcs share a center |
@@ -235,7 +236,7 @@ The few that are not the same, or not built:
 | `LAYMRG` |  | Merge layers: their objects move to a target layer, and the merged layers go |
 | `LAYOFF` |  | Turn off the layer of each object you pick |
 | `LAYON` |  | Turn every layer on |
-| `LAYOUT` | `LO`, `NEWLAYOUT` | A new sheet with a title block and a viewport |
+| `LAYOUT` | `LO` | A new sheet with a title block and a viewport |
 | `LAYTHW` |  | Thaw every layer |
 | `LAYUNISO` |  | Turn back on the layers LAYISO turned off |
 | `LAYWALK` |  | Step through the layers of the drawing, one at a time, in a small window; the drawing is not changed unless you ask |
@@ -265,6 +266,7 @@ The few that are not the same, or not built:
 | `MLEADERCOLLECT` | `MLC` | Collect several multileaders into one: their blocks in a row or a column, or their notes one under the other (MLC) |
 | `MLEADEREDIT` | `MLE` | Add leader lines to a multileader or remove them; switch its content between text and a block (MLE) |
 | `MLINE` |  | Draw parallel lines together, joined at the corners. |
+| `MODEL` |  | Open the model, as clicking its tab does. |
 | `MODELBG` | `MBG` | MODELBG sets the color of the drawing area in model space: follow the theme, white, gray, black or a color of your own. The crosshair, the selection colors and the snap marks change to stay visible on it. Sheets keep the theme. The choice is kept in this browser, not in the drawing. |
 | `MOVE` | `M` | Move objects by a base point and a second point |
 | `MSPACE` | `MS` | Work on the model through a viewport of the open sheet (or double-click inside the viewport). |
@@ -274,6 +276,7 @@ The few that are not the same, or not built:
 | `NCOPY` |  | Copy objects out of a block reference or a linked drawing into the drawing, without exploding it. |
 | `NEARBY` |  | Say what lies close to the cursor, nearest first, with the distance and the side. |
 | `NEW` |  | Start a new drawing |
+| `NEWLAYOUT` |  | A new sheet with a title block and a viewport |
 | `OBJECTSCALE` | `OBJSCALE` | Annotation scales of annotative text and dimensions: add a scale, delete one, add the current scale, or list them (each viewport shows them at the size for its own scale) |
 | `OBJOUT` |  | Export the 3D model as OBJ |
 | `OFFICESTANDARD` | `OFFSTD` | The office standard: text heights on paper, layers, title block fields and templates in one record. Shows the one in force and where it comes from; Import a .json record into this drawing, add the office layers the drawing lacks, list the title block fields. |
