@@ -667,8 +667,12 @@ function init(root) {
     }
     if (e.key === ' ' && fracSpace(ui.input.value)) { e.preventDefault(); holdSpace(); return; }   // FX.531: the space in 4 1/2" (cadui-cmdline.js)
     if (e.key === ' ' && engine.expects !== 'string' && !host.lispTyping?.(ui.input.value)) { e.preventDefault(); submit(); return; }   // inside "(…" a space is a space (appload.js)
+    if (e.key === 'ArrowDown' && !drop.open && CS.typedAt < 0 && !ui.input.value && !dynBox.hidden) {   // ↓ by the crosshair: the prompt's options (AutoCAD's dynamic input)
+      const opts = (engine.waiting?.opts?.options || []).filter((o) => !o.hidden);
+      if (opts.length) { e.preventDefault(); drop.showOptions(opts); renderDyn(); return; }
+    }
     if (drop.open && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); drop.move(e.key === 'ArrowDown' ? 1 : -1); return; }   // FX.94: the command drop-down list
-    if (drop.open && e.key === 'Enter' && drop.at >= 0) { ui.input.value = drop.items[drop.at].name; drop.hide(); return; }   // the form's own submit runs it
+    if (drop.open && e.key === 'Enter' && drop.at >= 0) { ui.input.value = drop.items[drop.at].key ?? drop.items[drop.at].name; drop.hide(); return; }   // the form's own submit runs it
     if (drop.open && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); drop.hide(); return; }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       if (!typed.length) return;
@@ -691,7 +695,7 @@ function init(root) {
     ui.form.append(ul);
     const d = { items: [], at: -1, open: false, ul };
     const mark = () => { [...ul.children].forEach((li, i) => { li.setAttribute('aria-selected', String(i === d.at)); if (i === d.at) li.scrollIntoView({ block: 'nearest' }); }); };
-    d.hide = () => { d.open = false; d.at = -1; d.items = []; ul.hidden = true; ul.textContent = ''; ui.input.removeAttribute('aria-activedescendant'); };
+    d.hide = () => { d.open = false; d.options = false; d.placed = false; d.at = -1; d.items = []; ul.hidden = true; ul.textContent = ''; ui.input.removeAttribute('aria-activedescendant'); };
     d.move = (n) => { const k = d.items.length + 1; d.at = ((d.at + 1 + n + k) % k) - 1; mark(); };   // -1 = none marked
     d.show = (items) => {
       d.items = items; d.at = -1; d.open = items.length > 0; ul.hidden = !d.open; ul.textContent = '';
@@ -699,6 +703,19 @@ function init(root) {
       items.forEach((c, i) => {
         const li = el('li', { role: 'option', id: 'cc-cmd-opt-' + i, 'aria-selected': 'false' }, el('b', {}, c.name), c.aliases.length ? el('span', { className: 'cc-cmd-alias' }, ' (' + c.aliases[0] + ')') : '', c.help ? el('span', { className: 'cc-cmd-help' }, ' — ' + c.help) : '');
         li.addEventListener('mousedown', (ev) => { ev.preventDefault(); ui.input.value = c.name; d.hide(); submit(); });
+        ul.append(li);
+      });
+    };
+    /** ↓ at a prompt with options, the dynamic input box shown (F12, as AutoCAD): its options listed by the box, the default marked. */
+    d.showOptions = (opts) => {
+      d.hide();
+      const def = engine.waiting?.opts?.default;
+      d.items = opts.map((o) => ({ name: engine.optionText(o), key: o.key }));
+      d.at = Math.max(0, opts.findIndex((o) => def !== undefined && (o.en === def || o.key === def || o.label === def)));
+      d.open = d.options = true; ul.hidden = false;
+      d.items.forEach((c, i) => {
+        const li = el('li', { role: 'option', id: 'cc-cmd-opt-' + i, 'aria-selected': String(i === d.at) }, el('b', {}, c.name));
+        li.addEventListener('mousedown', (ev) => { ev.preventDefault(); ui.input.value = c.key; d.hide(); submit(); });
         ul.append(li);
       });
     };
