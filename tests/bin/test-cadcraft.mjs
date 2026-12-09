@@ -10337,6 +10337,18 @@ section('A block whose big parts alone pass the outline limit (the streets of a 
   ok(ops.length === 5 && d(Math.min(...xs), 500 - 500 * 0.33 + 0) && d(Math.max(...xs), 500 + 500 * 0.33) && d(Math.max(...ys) - Math.min(...ys), 1999.99 * 0.33), 'past it: one rectangle, the box of the reference', ops.length);
 }
 
+section('A grip halfway along each hatch edge: drag it to move the whole edge (hatch-grips.js)');
+{
+  const HG = await load('hatch-grips.js');
+  const h = { type: 'hatch', layer: '0', pattern: 'SOLID', loops: [[0, 0, 10, 0, 10, 5, 0, 5]] };
+  const hm = HG.hatchGrips(h).filter((g) => g.key[0] === 'e');
+  ok(hm.length === 4 && hm[1].key === 'e0_1' && hm[1].x === 10 && hm[1].y === 2.5 && hm[3].x === 0 && hm[3].y === 2.5, 'a hatch: a grip halfway along each boundary edge, the closing one too', JSON.stringify(hm));
+  const h2 = HG.hatchGripMove(h, 'e0_1', { x: 13, y: 2.5 });
+  ok(h2.loops[0].join() === '0,0,13,0,13,5,0,5', 'dragging an edge grip moves both its corners', h2.loops[0].join());
+  ok(HG.hatchGripMove(h, 'e0_3', { x: 0, y: 4.5 }).loops[0].join() === '0,2,10,0,10,5,0,7', 'the closing edge moves its two ends (last corner and first)');
+  ok(HG.hatchGripMove(h, 'l0_1', { x: 12, y: 0 }).loops[0].join() === '0,0,12,0,10,5,0,5', 'a corner grip still moves only its corner');
+}
+
 section('Picking a block reference scaled unevenly or flat (sx 1, sy 0) measures only the parts near the pointer, the same distance as all its prims (geom.js distBlock / distFlat)');
 {
   const doc = new Doc();
