@@ -9,9 +9,11 @@
  *   runsToMtext(runs, base)   runs [{ text } | { para: true } | { stack: 'a/b' }, style { font, b, i, u, k, color: '#rrggbb', rel }] → { s, mt|null }
  *   buildRuns(root, base)     the runs of a box's DOM
  *   fillBox(box, e, base)     put an object's text (its mt parse, else the plain s) into the box
+ *   leadCodes(mt)             the codes in front of a formatted text that set the whole of it (\pxqc; …): runsToMtext's base.lead puts them back
+ *   leadAlign(lead) · dropAlign(lead)   the paragraph alignment those codes set (center / right / left / null), and them without it
  * runsToMtext / buildRuns' pure half run in Node (bin/test-cadcraft.mjs); the rest needs a DOM.
  */
-import { parse } from './mtext.js';
+import { parse, tokenize } from './mtext.js';
 import { fontName, familyOf } from './font.js';
 import { createFontPicker } from './font-picker.js';
 import { aciHex } from './doc.js';
@@ -19,12 +21,42 @@ import { colorButton } from './color-dialog.js';   // FX.843
 
 const escText = (s) => s.replace(/\\/g, '\\\\').replace(/\{/g, '\\{').replace(/\}/g, '\\}');
 const bgr = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n & 255) << 16) | (n & 0xff00) | (n >> 16); };   // #rrggbb → 0xBBGGRR (the \c code)
-const sameStyle = (a, b) => (a.font || null) === (b.font || null) && !!a.b === !!b.b && !!a.i === !!b.i && !!a.u === !!b.u && !!a.k === !!b.k && (a.color || null) === (b.color || null) && (a.rel || 1) === (b.rel || 1);
+// a run's colour: '#rrggbb' (picked in the editor) or { aci } (an index colour the text had, as \C7: kept as it was, not turned into RGB)
+const colorKey = (c) => (c == null ? null : typeof c === 'object' ? 'aci' + c.aci : c);
+const sameStyle = (a, b) => (a.font || null) === (b.font || null) && !!a.b === !!b.b && !!a.i === !!b.i && !!a.u === !!b.u && !!a.k === !!b.k && colorKey(a.color) === colorKey(b.color) && (a.rel || 1) === (b.rel || 1);
+
+// The codes a formatted text opens with that set the whole of it and that the editor has no box for: the paragraph (\pxqc; its
+// alignment, indents, tab stops), the width factor, the tracking, the oblique, the attachment (\A). Kept and written back in front,
+// so an edit does not turn a centred table cell left (a text AutoCAD writes as {\pxqc;\C7;TOTAL …}).
+const LEAD = /^\\[pAWTQ]./;
+export function leadCodes(mt) {
+  if (!mt) return '';
+  let out = '';
+  for (const t of tokenize(String(mt))) {
+    if (t.kind === 'open') continue;
+    if (t.kind !== 'code') break;
+    if (LEAD.test(t.src)) out += t.src;
+  }
+  return out;
+}
+/** The paragraph alignment the lead codes set: 'center', 'right', 'left' or null. */
+export function leadAlign(lead) {
+  let a = null;
+  for (const m of String(lead || '').matchAll(/\\p([^;]*);/g)) { const q = /(?:^|,|x)q([lcrjd])/.exec(m[1]); if (q) a = q[1] === 'c' ? 'center' : q[1] === 'r' ? 'right' : 'left'; }
+  return a;
+}
+/** The lead codes without their paragraph alignment (the person chose another in the editor). */
+export function dropAlign(lead) {
+  return String(lead || '').replace(/\\p([^;]*);/g, (m, v) => {
+    const x = v[0] === 'x', parts = v.replace(/^x/, '').split(',').filter((p) => p && !/^q[lcrjd]$/.test(p));
+    return parts.length ? '\\p' + (x ? 'x' : '') + parts.join(',') + ';' : '';
+  });
+}
 
 /** Runs → the MTEXT string and the plain text. mt is null when nothing in it is formatted (the object stays plain text). */
 export function runsToMtext(runs, base = {}) {
   const baseFont = fontName(base.font);
-  let s = '', mt = '', rich = false;
+  let s = '', mt = base.lead || '', rich = !!base.lead;
   const merged = [];
   for (const r of runs) {   // neighbours in one style are one run
     const last = merged[merged.length - 1];
@@ -36,7 +68,7 @@ export function runsToMtext(runs, base = {}) {
     const font = fontName(st.font);
     const codes = [];
     if (font !== baseFont || st.b || st.i) codes.push('\\f' + (font || baseFont || 'Arial') + '|b' + (st.b ? 1 : 0) + '|i' + (st.i ? 1 : 0) + ';');
-    if (st.color) codes.push('\\c' + bgr(st.color) + ';');
+    if (st.color) codes.push(typeof st.color === 'object' ? '\\C' + st.color.aci + ';' : '\\c' + bgr(st.color) + ';');
     if (st.rel && Math.abs(st.rel - 1) > 0.005) codes.push('\\H' + (+st.rel.toFixed(3)) + 'x;');
     if (st.u) codes.push('\\L');
     if (st.k) codes.push('\\K');
@@ -60,7 +92,10 @@ export function buildRuns(box, base = {}, view = globalThis.getComputedStyle) {
     let u = false, k = false;
     for (let n = el; n && n !== box.parentNode; n = n.parentNode) { if (n.nodeType !== 1) continue; const d = view(n).textDecorationLine || ''; if (/underline/.test(d)) u = true; if (/line-through/.test(d)) k = true; if (n === box) break; }
     const fam = (cs.fontFamily.split(',')[0] || '').replace(/["']/g, '').trim();
-    return { font: fam && fam !== rootFont ? fam : base.font || null, b: parseInt(cs.fontWeight, 10) >= 600 || cs.fontWeight === 'bold', i: cs.fontStyle === 'italic', u, k, color: cs.color !== rootColor ? rgbHex(cs.color) : null, rel: (parseFloat(cs.fontSize) || basePx) / basePx };
+    // an index colour the text had (fillBox's data-aci) while it still shows as it did: kept as that index; a colour picked since is RGB
+    const tag = typeof el.closest === 'function' ? el.closest('[data-aci]') : null;
+    const aci = tag && box.contains(tag) && tag.style.color === (tag.dataset.col || '') && view(tag).color === cs.color ? { aci: +tag.dataset.aci } : null;
+    return { font: fam && fam !== rootFont ? fam : base.font || null, b: parseInt(cs.fontWeight, 10) >= 600 || cs.fontWeight === 'bold', i: cs.fontStyle === 'italic', u, k, color: aci || (cs.color !== rootColor ? rgbHex(cs.color) : null), rel: (parseFloat(cs.fontSize) || basePx) / basePx };
   };
   const para = () => runs.push({ para: true });
   const walk = (n, first) => {
@@ -105,7 +140,7 @@ export function fillBox(box, e, doc = document) {
     const dec = [st.u ? 'underline' : '', st.k ? 'line-through' : ''].filter(Boolean).join(' ');
     if (dec) sp.style.textDecoration = dec;
     if (st.color?.rgb) sp.style.color = st.color.rgb;
-    else if (st.color?.aci) { const h = aciHex(st.color.aci); if (h && h !== 'ink') sp.style.color = h; }
+    else if (st.color?.aci !== undefined) { const h = st.color.aci > 0 ? aciHex(st.color.aci) : null; if (h && h !== 'ink') sp.style.color = h; sp.dataset.aci = String(st.color.aci); sp.dataset.col = sp.style.color; }   // \C7 (ink), \C0 (ByBlock) …: kept as the index
     if (st.h) sp.style.fontSize = ((st.h.rel ?? (st.h.abs / hAbs)) * 100).toFixed(1) + '%';
     box.append(sp);
   }

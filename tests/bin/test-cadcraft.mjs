@@ -8907,6 +8907,22 @@ section('Text styles and fonts (0.9 FX.92; textstyles.js, mtext-edit.js, font.js
   const bt = back.segs.find((g) => g.text === 'Text');
   ok(bt.st.b && bt.st.u && bt.st.h.rel === 1.5 && bt.st.color.rgb === '#ff0000' && bt.st.font === 'Courier New', 'bold, underline, size, colour and font are kept per run', JSON.stringify(bt.st));
   ok(Me.runsToMtext([{ text: 'plain', st: {} }, { para: true }, { text: 'text', st: {} }], {}).mt === null, 'text with no formatting stays plain (no mt)');
+  {   // an edited table-cell text keeps its centring and its index colour: {\pxqc;\C7;TOTAL …} came back left and in the layer's colour
+    const src = '{\\pxqc;\\C7;TOTAL : 55,0m\\PSAIDA DE EMERGÊNCIA}';
+    const lead = Me.leadCodes(src);
+    ok(lead === '\\pxqc;' && Me.leadAlign(lead) === 'center', 'the codes in front that set the whole text: its paragraph alignment', lead);
+    ok(Me.leadCodes('\\A1;\\W0.8;{\\C1;a}') === '\\A1;\\W0.8;' && Me.leadCodes('plain \\pxqc;') === '' && Me.leadCodes('{\\H2x;\\fArial|b1;x}') === '', 'attachment and width factor are kept; codes after the first letter, sizes and fonts are not (the runs carry those)');
+    const Mx = await load('mtext.js');
+    const segs = Mx.parse(src).segs.filter((g) => g.text);
+    ok(segs.every((g) => g.st.color?.aci === 7), 'mtext.js reads \\C7 as index colour 7');
+    // the runs the editor gives back for that text, its letters changed: the colour is the index the text had (fillBox data-aci)
+    const out = Me.runsToMtext([{ text: 'TOTAL : 50,0m', st: { color: { aci: 7 } } }, { para: true }, { text: 'SAIDA DE EMERGÊNCIA', st: { color: { aci: 7 } } }], { lead });
+    const bs = Mx.parse(out.mt).segs.filter((g) => g.text && g.text !== '\n');
+    ok(out.s === 'TOTAL : 50,0m\nSAIDA DE EMERGÊNCIA' && bs.length === 2 && bs.every((g) => g.st.pq === 'center' && g.st.color?.aci === 7), 'written back: still centred and still colour 7 (\\C7, not RGB)', out.mt);
+    ok(Me.runsToMtext([{ text: 'x', st: {} }], { lead: '\\pxqc;' }).mt === '\\pxqc;x', 'lead codes alone make the text formatted');
+    ok(Me.dropAlign('\\pxqc;') === '' && Me.dropAlign('\\pxi-1,l2,qr,t3;\\W0.8;') === '\\pxi-1,l2,t3;\\W0.8;' && Me.leadAlign(Me.dropAlign('\\pxqr;')) === null, 'another alignment chosen in the editor drops only the paragraph alignment');
+    ok(Me.runsToMtext([{ text: 'a', st: { color: { aci: 7 } } }, { text: 'b', st: { color: '#ff0000' } }]).mt === '{\\C7;a}{\\c255;b}', 'an index colour and a picked RGB colour are separate runs');
+  }
   const rich = { type: 'text', x: 0, y: 0, h: 2.5, s: v.s, mt: v.mt, ha: 'left', va: 'baseline', wf: 1 };
   ok(textLayout(rich).runs && textLayout(rich).runs[0][0].w > 0, 'the layout measures the runs of a formatted text');
 }

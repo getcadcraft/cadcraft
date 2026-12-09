@@ -7,7 +7,7 @@
 import { fontName, familyOf } from './font.js';
 import { el, fmt } from './ui-util.js';
 import { t } from './i18n.js';
-import { fillBox, formatBar, runsToMtext, buildRuns } from './mtext-edit.js';
+import { fillBox, formatBar, runsToMtext, buildRuns, leadCodes, leadAlign, dropAlign } from './mtext-edit.js';
 import { FONT_EM, fontEm, textLayout, LINE_SPACING } from './geom.js';
 import { DRAWING_FONT } from './view.js';
 import { parseLength, readNumber } from './units.js';
@@ -20,6 +20,7 @@ export function mountTextEdit(ctx) {
     return new Promise((resolve) => {
       const st = { h: e.h, ls: e.ls || 1, ww: e.ww > 0 ? e.ww : 0, ha: e.ha || 'left', va: e.va || 'baseline' };
       const baseFont = fontName(e.font);
+      let lead = leadCodes(e.mt);   // the whole text's paragraph codes (\pxqc; …), written back in front of the edited text
       const lenBox = (id, label, v, title) => { const i = el('input', { type: 'text', className: 'cc-input', id, value: fmtL(v), title: title || '' }); return [el('label', { htmlFor: id }, label), i]; };
       const [hl, hIn] = lenBox('cc-te-h', t('tedit.height'), st.h);
       const sIn = el('input', { type: 'text', inputMode: 'decimal', className: 'cc-input', id: 'cc-te-ls', value: fmt(st.ls) });
@@ -37,7 +38,7 @@ export function mountTextEdit(ctx) {
       const bar = el('div', { className: 'cc-te-bar' }, hl, hIn, el('label', { htmlFor: 'cc-te-ls' }, t('tedit.spacing')), sIn, wl, wIn, el('label', { htmlFor: 'cc-te-j' }, t('tedit.just')), jSel);
       const fb = formatBar({
         box: ta, base: baseFont, t, el, ha: st.ha, onChange: touch,
-        onAlign: (k) => { st.ha = k; const jk = Object.keys(JUSTS).find((q) => JUSTS[q][0] === st.ha && JUSTS[q][1] === st.va); jSel.value = jk || ''; dirty = true; place(); },
+        onAlign: (k) => { st.ha = k; lead = dropAlign(lead); const jk = Object.keys(JUSTS).find((q) => JUSTS[q][0] === st.ha && JUSTS[q][1] === st.va); jSel.value = jk || ''; dirty = true; place(); },
         sizeUnits: (v, sel) => {   // a selection gets its own size (\H, relative to the text's height); no selection = the whole text
           if (lastRange && !lastRange.collapsed) {   // the size box has the focus now, which drops the selection: put the text's selection back first (FX.94)
             ta.focus();
@@ -81,7 +82,7 @@ export function mountTextEdit(ctx) {
         const p = { x: p0.x + view.x0, y: p0.y + view.y0 };   // split screen: from the pane to the stage
         across = z * k;
         grip.classList.toggle('is-left', st.ha === 'right');   // a right-aligned text grows to the left: its grip is on that side
-        Object.assign(ta.style, { fontFamily: familyOf(e.font, DRAWING_FONT), fontSize: font.toFixed(2) + 'px', lineHeight: (LINE_SPACING * st.ls / FONT_EM).toFixed(4),   /* a factor, not px: each line is as tall as its biggest text (0.9.1) */ width: Math.max(80, W * z * k).toFixed(0) + 'px', textAlign: st.ha });
+        Object.assign(ta.style, { fontFamily: familyOf(e.font, DRAWING_FONT), fontSize: font.toFixed(2) + 'px', lineHeight: (LINE_SPACING * st.ls / FONT_EM).toFixed(4),   /* a factor, not px: each line is as tall as its biggest text (0.9.1) */ width: Math.max(80, W * z * k).toFixed(0) + 'px', textAlign: leadAlign(lead) || st.ha });
         const sw = ui.stage.clientWidth, sh = ui.stage.clientHeight;
         box.style.left = Math.max(4, Math.min(sw - 200, p.x)).toFixed(0) + 'px';
         box.style.top = Math.max(4, Math.min(sh - 80, p.y - fb.bar.offsetHeight - bar.offsetHeight - 8)).toFixed(0) + 'px';
@@ -96,7 +97,7 @@ export function mountTextEdit(ctx) {
         ctx.cancelEdit = null;
         document.removeEventListener('selectionchange', setSizeBox);
         const out = save ? (() => {
-          const v = runsToMtext(buildRuns(ta, { font: baseFont }), { font: baseFont });
+          const v = runsToMtext(buildRuns(ta, { font: baseFont }), { font: baseFont, lead });
           return { s: v.s, ...(dirty ? { mt: v.mt } : {}), h: st.h, ls: st.ls, ww: st.ww, ha: st.ha, va: st.va };   // unchanged text keeps its own codes (nothing is rewritten)
         })() : null;
         box.remove();
@@ -107,7 +108,7 @@ export function mountTextEdit(ctx) {
       len(hIn, (v) => { if (v > 0) st.h = v; });
       len(wIn, (v) => { st.ww = v; });
       sIn.addEventListener('change', () => { const r = readNumber(sIn.value), v = r.ok ? r.value : NaN; if (v >= 0.25 && v <= 4) st.ls = v; sIn.value = fmt(st.ls); place(); });
-      jSel.addEventListener('change', () => { if (JUSTS[jSel.value]) { [st.ha, st.va] = JUSTS[jSel.value]; for (const x of fb.bar.querySelectorAll('[data-te-align]')) x.setAttribute('aria-pressed', String(x.dataset.teAlign === st.ha)); } place(); });
+      jSel.addEventListener('change', () => { if (JUSTS[jSel.value]) { [st.ha, st.va] = JUSTS[jSel.value]; lead = dropAlign(lead); for (const x of fb.bar.querySelectorAll('[data-te-align]')) x.setAttribute('aria-pressed', String(x.dataset.teAlign === st.ha)); } place(); });
       ta.addEventListener('input', touch);
       const keepFocus = (ev) => ev.preventDefault();   // the grip takes no focus: a press on it is not a click outside the editor
       grip.addEventListener('mousedown', keepFocus);
