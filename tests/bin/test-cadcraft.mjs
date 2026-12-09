@@ -8922,6 +8922,11 @@ section('Text styles and fonts (0.9 FX.92; textstyles.js, mtext-edit.js, font.js
     ok(Me.runsToMtext([{ text: 'x', st: {} }], { lead: '\\pxqc;' }).mt === '\\pxqc;x', 'lead codes alone make the text formatted');
     ok(Me.dropAlign('\\pxqc;') === '' && Me.dropAlign('\\pxi-1,l2,qr,t3;\\W0.8;') === '\\pxi-1,l2,t3;\\W0.8;' && Me.leadAlign(Me.dropAlign('\\pxqr;')) === null, 'another alignment chosen in the editor drops only the paragraph alignment');
     ok(Me.runsToMtext([{ text: 'a', st: { color: { aci: 7 } } }, { text: 'b', st: { color: '#ff0000' } }]).mt === '{\\C7;a}{\\c255;b}', 'an index colour and a picked RGB colour are separate runs');
+    // columns lined up with tabs (ÁREA GERAL\t\t\t14.000,00m²): an edit kept spaces in their place and the numbers left their column
+    const tabs = Me.runsToMtext([{ text: 'ÁREA GERAL\t\t 14.000,00m²', st: {} }, { para: true }, { text: 'ÁREA RESTRITA\t11.250,00m²', st: {} }]);
+    const tp = Mx.parse(tabs.mt);
+    ok(tabs.mt.split('\t').length === 4 && tabs.s === 'ÁREA GERAL   14.000,00m²\nÁREA RESTRITA 11.250,00m²' && tp.plain === tabs.s && tp.segs.filter((g) => g.tab).length === 3,
+      'tabs stay tabs in the mt (a plain text with only tabs is formatted too); the plain text reads each as a blank, as mtext.js does', JSON.stringify(tabs));
   }
   const rich = { type: 'text', x: 0, y: 0, h: 2.5, s: v.s, mt: v.mt, ha: 'left', va: 'baseline', wf: 1 };
   ok(textLayout(rich).runs && textLayout(rich).runs[0][0].w > 0, 'the layout measures the runs of a formatted text');

@@ -73,8 +73,9 @@ export function runsToMtext(runs, base = {}) {
     if (st.u) codes.push('\\L');
     if (st.k) codes.push('\\K');
     if (r.stack !== undefined) { const [n, d] = String(r.stack).split('/'); s += n + '/' + d; mt += (codes.length ? '{' + codes.join('') : '') + '\\S' + n + '/' + d + ';' + (codes.length ? '}' : ''); rich = true; continue; }
-    s += r.text;
+    s += r.text.replace(/\t/g, ' ');   // the plain text reads a tab as a blank, as mtext.js does; the mt keeps the tab (the layout moves to the next tab stop)
     const body = r.text.split('\n').map(escText).join('\\P');
+    if (r.text.includes('\t')) rich = true;   // a tab is formatting: without the mt the columns it lines up would be lost
     if (codes.length) { mt += '{' + codes.join('') + body + '}'; rich = true; } else mt += body;
   }
   return { s, mt: rich ? mt : null };
@@ -131,7 +132,7 @@ export function fillBox(box, e, doc = document) {
     const sp = doc.createElement('span');
     if (g.stack) { sp.dataset.stack = g.stack.num + '/' + g.stack.den; sp.contentEditable = 'false'; sp.textContent = g.text; }
     else {
-      const lines = g.text.split('\n');
+      const lines = (g.tab ? '\t' : g.text).split('\n');   // a tab stays a tab (mtext.js gives it as a blank marked tab), so an edit keeps the columns it lines up
       lines.forEach((ln, i) => { if (i) sp.append(doc.createElement('br')); if (ln) sp.append(doc.createTextNode(ln)); });
     }
     if (st.font) sp.style.fontFamily = familyOf(st.font);
