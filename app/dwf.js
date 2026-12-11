@@ -20,7 +20,9 @@
  *   await toDwf(lists, opts) → { bytes, report }      lists = displayList(...) results (one sheet each)
  *   DWF_DEFAULTS, VECTOR_DPI, RASTER_DPI               the dialog's choices
  *
- * Size (opts.maxBytes, default 2 MB): vectors and text are never made coarser. When the file comes out larger, pictures are
+ * Size (opts.maxBytes, default 2 MB): vectors and text keep the vector resolution. What lies wholly outside a viewport is left out;
+ * small arcs go in as points of their polyline (within half a logical unit) and a polyline's points within one unit of the line
+ * kept through them are dropped (opts.simplify, in units; 0 keeps them all). When the file comes out larger, pictures are
  * written again with a stronger JPEG (down to quality 0.85) and then fewer dots per inch (down to 200 colour / 300 black and white,
  * never more than the picture's own pixels); if it still does not fit, the file is kept at that quality and the report says so.
  */
@@ -42,6 +44,8 @@ export const DWF_DEFAULTS = Object.freeze({
   textAsGeometry: false,   // TrueType text as filled outlines (no font needed to view it)
   format: 'compressed',    // 'compressed' (binary, deflated) | 'uncompressed' (binary, stored) | 'ascii' (ASCII drawing opcodes, deflated)
   layers: true, paperBoundary: true, preview: false, background: '#ffffff',
+  lineweights: false,      // false: every line as thin as the viewer can draw it (LineWeight 0), as AutoCAD's DWF of a drawing plotted without
+                           // lineweights; a wide polyline is a filled band and keeps its width. true: each line with its lineweight (or the pen)
   maxBytes: 2 * 1024 * 1024,
 });
 const FLOOR = { quality: 0.85, color: 200, bw: 300 };   // pictures are never written below this (see the head comment)
@@ -57,6 +61,34 @@ const rgbaOf = (hex, a = 1) => {
 const turn16 = (rad) => { const t = (((rad / (2 * Math.PI)) % 1) + 1) % 1; return Math.round(t * 65536) & 0xffff; };
 const fits16 = (v) => v >= -32768 && v <= 32767;
 const safeAscii = (s) => /^[\x20-\x7e]*$/.test(s) && !/['\\]/.test(s);
+
+/**
+ * A polyline's points [X, Y, ...] (logical units) with those dropped that lie within `tol` units of the line kept through them
+ * (Douglas-Peucker). With tol = 1 unit (1/1200 in at the default resolution) nothing moves by more than the rounding
+ * already made: what goes is the run of steps far under the pen's width (a dense block's curves and hatches).
+ */
+function simplify(q, tol) {
+  const n = q.length / 2, keep = new Uint8Array(n), t2 = tol * tol;
+  keep[0] = keep[n - 1] = 1;
+  const stack = [0, n - 1];
+  while (stack.length) {
+    const j = stack.pop(), i = stack.pop();
+    if (j - i < 2) continue;
+    const ax = q[2 * i], ay = q[2 * i + 1], dx = q[2 * j] - ax, dy = q[2 * j + 1] - ay, L2 = dx * dx + dy * dy;
+    let worst = -1, at = -1;
+    for (let m = i + 1; m < j; m++) {
+      const px = q[2 * m] - ax, py = q[2 * m + 1] - ay;
+      let d2;
+      if (L2 === 0) d2 = px * px + py * py;
+      else { const c = px * dy - py * dx; d2 = c * c / L2; const tp = (px * dx + py * dy) / L2; if (tp < 0) d2 = px * px + py * py; else if (tp > 1) { const ex = px - dx, ey = py - dy; d2 = ex * ex + ey * ey; } }
+      if (d2 > worst) { worst = d2; at = m; }
+    }
+    if (worst > t2) { keep[at] = 1; stack.push(i, at, at, j); }
+  }
+  const out = [];
+  for (let m = 0; m < n; m++) if (keep[m]) out.push(q[2 * m], q[2 * m + 1]);
+  return out;
+}
 
 /** The WHIP! stream: opcodes in a growing buffer, points relative to the last one. k = logical units per mm. */
 class W2d {
@@ -126,6 +158,11 @@ class W2d {
     const q = [];
     for (let i = 0; i + 1 < pts.length; i += 2) if (!q.length || pts[i] !== q[q.length - 2] || pts[i + 1] !== q[q.length - 1]) q.push(pts[i], pts[i + 1]);
     if (q.length === 2) q.push(q[0], q[1]);   // a dot: a line of no length, drawn with round ends
+    else if (q.length > 4 && this.tol > 0) {   // in pieces of 256 points (each piece's ends kept): the cost stays linear on a run of millions
+      const r = []; const P = 256;
+      for (let s = 0; s < q.length / 2 - 1; s += P - 1) { const part = simplify(q.slice(2 * s, 2 * Math.min(q.length / 2, s + P)), this.tol); for (let i = s ? 2 : 0; i < part.length; i++) r.push(part[i]); }
+      q.length = 0; for (let i = 0; i < r.length; i++) q.push(r[i]);
+    }
     const MAX = 65000;
     if (this.ascii) {   // absolute points; the last one is where the next relative opcode counts from
       for (let s = 0; s + 2 < q.length; s += 2 * (MAX - 1)) {
@@ -180,10 +217,19 @@ class W2d {
     this.rel32(X0, Y0); this.i32(X1 - X0); this.i32(Y1 - Y0); this.cx = X1; this.cy = Y1;
     this.i32(0); this.i32(bytes.length); this.raw(bytes); this.asc('}');
   }
-  viewport(loop) {   // mm [x, y, …], or null for none
+  viewport(loop, m = null) {   // mm [x, y, …], or null for none; m: the view's drawing units → mm on the sheet (its Units)
     if (!loop) { this.asc("(Viewport '')"); return; }
     const pts = []; for (let i = 0; i + 1 < loop.length; i += 2) pts.push(this.X(loop[i]) + ',' + this.X(loop[i + 1]));
-    this.asc(`(Viewport '' (Contour 1 ${pts.length} ${pts.join(' ')}))`);
+    this.asc(`(Viewport '' (Contour 1 ${pts.length} ${pts.join(' ')})${m ? ' ' + this.unitsOf(m) : ''})`);
+  }
+  /**
+   * Units: what the viewer measures in. The matrix takes a point in drawing units to logical units ([x y 0 1] times it, as
+   * AutoCAD writes it: one for the sheet in mm, one per viewport). Without it Design Review measured on the sheet, not in
+   * the drawing's units (a 9 m line at 1:100 read 900 mm: paper, not model). m = [a b c d e f]: x' = a x + c y + e (geom.js).
+   */
+  unitsOf(m) {
+    const k = this.k, f = (v) => String(+(v * k).toPrecision(12));
+    return `(Units '' ((${f(m[0])} ${f(m[1])} 0 0)(${f(m[2])} ${f(m[3])} 0 0)(0 0 1 0)(${f(m[4])} ${f(m[5])} 0 1)))`;
   }
   bytes() { return this.b.slice(0, this.n); }
 }
@@ -284,6 +330,28 @@ export function eotOf(ttf, family) {
 const glyphOf = (font, ch) => { let g = font.glyph(ch.codePointAt(0)); if (!g && SUBST[ch]) g = font.glyph(SUBST[ch].codePointAt(0)); return g; };
 
 /**
+ * The family name a TrueType font gives itself (its 'name' table, name 1): what Windows lists it under and what a viewer such as
+ * Design Review looks for. A style names a file (technic_.ttf), and the file name is often not that name. '' when it has none.
+ */
+export function ownFamily(font) {
+  const t = font?.tables?.get('name'), v = font?.view;
+  if (!t || !v || t.len < 6) return '';
+  const at = t.off, end = t.off + t.len, n = v.getUint16(at + 2), strs = at + v.getUint16(at + 4);
+  let best = '', rank = 0;
+  for (let i = 0; i < n && at + 18 + 12 * i <= end; i++) {
+    const r = at + 6 + 12 * i, pid = v.getUint16(r), eid = v.getUint16(r + 2), lang = v.getUint16(r + 4);
+    const len = v.getUint16(r + 8), o = strs + v.getUint16(r + 10);
+    if (v.getUint16(r + 6) !== 1 || o + len > end) continue;
+    let s = '', k = 0;
+    if (pid === 3 || pid === 0) { for (let j = 0; j + 1 < len; j += 2) s += String.fromCharCode(v.getUint16(o + j)); k = pid === 3 && lang === 0x409 ? 3 : 2; }   // UTF-16BE; US English Windows first
+    else if (pid === 1 && eid === 0) { for (let j = 0; j < len; j++) s += String.fromCharCode(v.getUint8(o + j)); k = 1; }   // Mac Roman (ASCII part)
+    s = s.trim();
+    if (s && k > rank) { best = s; rank = k; }
+  }
+  return best;
+}
+
+/**
  * The fonts the sheets' texts use. Each text style's TrueType file is looked for (pdf-textfont.js); text with none (or a stroke
  * font) prints in the plot's own font: measured (and drawn as geometry) with Liberation Sans, but named Arial and not embedded.
  * Liberation Sans has Arial's widths, and Arial is on every Windows; a viewer such as Design Review ignores an embedded font it
@@ -301,13 +369,15 @@ async function facesFor(lists, opts) {
     if (!want) { faces.set(st, baseFace); continue; }
     if (!byFile.has(file)) {
       const got = await loadStyleFont(file);
-      byFile.set(file, { name: want.family, family: want.family, font: got.font || null, used: new Set(), why: got.font ? '' : got.code });
+      const fam = (got.font && ownFamily(got.font)) || want.family;   // technic_.ttf is "Technic" to Windows: under its file name the viewer reports it missing
+      byFile.set(file, { name: fam, family: fam, font: got.font || null, used: new Set(), why: got.font ? '' : got.code });
     }
-    faces.set(st, byFile.get(file));
+    const face = byFile.get(file);
+    faces.set(st, face.font ? face : baseFace);   // not found (or a Type 1 .pfb): the plot's own font, which goes in the file (a name the viewer could not find made it report a missing font)
   }
   const arial = [...byFile.values()].find((f) => f.font && f.name.toLowerCase() === 'arial'), plain = arial || baseFace;   // one Arial in the file
   for (const [st, f] of faces) if (f === baseFace) faces.set(st, plain);
-  return { faceOf: (style) => faces.get(style || 'Standard') || plain, all: [baseFace, ...byFile.values()] };
+  return { faceOf: (style) => faces.get(style || 'Standard') || plain, all: [baseFace, ...byFile.values()], plain };
 }
 
 // ------------------------------------------------------------------------------------------------- text
@@ -458,12 +528,23 @@ async function encodePicture(job, dpi, quality, png) {
 
 // ------------------------------------------------------------------------------------------------- one sheet
 
+/** [minX, minY, maxX, maxY] of flat [x, y, ...] */
+function boxOf(a) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i + 1 < a.length; i += 2) { const x = a[i], y = a[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return [x0, y0, x1, y1];
+}
+
+const ARC_POINTS = 24;   // an arc that needs more points than this (at half a unit) is written as an arc
+
 function sheetStream(list, opts, faces, pics, report) {
   const k = opts.vectorDpi / 25.4, w = new W2d(k, opts.format === 'ascii');
+  w.tol = opts.simplify ?? 1;   // logical units a polyline's points may be dropped within (0: every point kept)
   const W = w.X(list.w), H = w.X(list.h);
   w.asc('(W2D V06.00)'); w.asc("(Creator 'CadCraft')");
   w.asc(`(View 0,0 ${W},${H})`);
   w.asc(`(PlotInfo ${opts.paperBoundary ? 'show' : 'hide'} 0 mm ${num(list.w)} ${num(list.h)} 0 0 ${num(list.w)} ${num(list.h)} ((${1 / k} 0 0)(0 ${1 / k} 0)(0 0 1)))`);
+  w.asc(w.unitsOf([1, 0, 0, 1, 0, 0]));   // the sheet itself measures in mm
   w.setStyle('round', 'round');
   const layerIds = new Map();
   const layer = (x) => {
@@ -474,7 +555,12 @@ function sheetStream(list, opts, faces, pics, report) {
   const geometry = !!opts.textAsGeometry;
   for (const v of list.views) {
     const clip = v.clip && v.clip.length >= 3 ? v.clip.flatMap((p) => [p.x, p.y]) : null;
-    if (clip) w.viewport(clip);
+    // a view with no clip (the sheet's own objects, or a model plot) gets the whole sheet as its viewport, so it can carry its units
+    const vp = clip || (v.toMm ? [0, 0, list.w, 0, list.w, list.h, 0, list.h] : null);
+    if (vp) w.viewport(vp, v.toMm || null);
+    // what lies wholly outside the view's clip is never seen: left out (a viewport on part of a big model wrote all of it)
+    const cb = clip ? boxOf(clip) : null, pad = cb ? Math.max(opts.pen, 2) : 0;
+    const outBox = (x0, y0, x1, y1) => !!cb && (x1 < cb[0] - pad || x0 > cb[2] + pad || y1 < cb[1] - pad || y0 > cb[3] + pad);
     for (const p of v.pictures || []) {
       const got = pics.get(p);
       if (!got) continue;
@@ -490,32 +576,46 @@ function sheetStream(list, opts, faces, pics, report) {
       }
     }
     for (const f of v.fills) {
+      const loops = cb ? f.loops.filter((l) => { const b = boxOf(l); return !outBox(b[0], b[1], b[2], b[3]); }) : f.loops;
+      if (!loops.length) continue;
       layer(f); w.setColor(f.color, f.alpha); w.setFill(true);
-      w.contours(nonzeroLoops(f.loops.map((l) => l.map((c) => w.X(c)))));
+      w.contours(nonzeroLoops(loops.map((l) => l.map((c) => w.X(c)))));
       w.setFill(false);
     }
     for (const s of v.strokes) {
       layer(s); w.setColor(s.color, s.alpha);
-      w.setWeight(Math.max(1, Math.round((s.lw >= 0 ? Math.max(s.lw, 0.05) : opts.pen) * k)));
+      w.setWeight(opts.lineweights ? Math.max(1, Math.round((s.lw >= 0 ? Math.max(s.lw, 0.05) : opts.pen) * k)) : 0);
       w.setStyle(s.cap || 'round', s.join || 'round');
       let run = null;
       const flush = () => { if (run && run.length >= 4) w.polyline(run); run = null; };
       for (const q of s.prims) {
+        if (cb && (q.k === 'L' ? outBox(Math.min(q.x1, q.x2), Math.min(q.y1, q.y2), Math.max(q.x1, q.x2), Math.max(q.y1, q.y2)) : outBox(q.cx - q.r, q.cy - q.r, q.cx + q.r, q.cy + q.r))) { flush(); continue; }
         if (q.k === 'L') {
           const X1 = w.X(q.x1), Y1 = w.X(q.y1), X2 = w.X(q.x2), Y2 = w.X(q.y2);
           if (run && run[run.length - 2] === X1 && run[run.length - 1] === Y1) run.push(X2, Y2);
           else { flush(); run = [X1, Y1, X2, Y2]; }
-        } else { flush(); w.arc(q.cx, q.cy, q.r, q.a0, q.a1 < q.a0 ? q.a1 + 2 * Math.PI : q.a1); }   // counter-clockwise from a0 to a1 (rev only says which end a path starts at)
+        } else {
+          // a small arc (the curves of a dense block, a polyline's bulges) as points of the run it continues, within half a logical unit
+          // of the curve: an arc opcode is 17 bytes and breaks the run, the points are 4 bytes each. Larger arcs stay arcs.
+          const a1 = q.a1 < q.a0 ? q.a1 + 2 * Math.PI : q.a1, sw = a1 - q.a0, R = q.r * k;
+          const n = R <= 0.5 ? 1 : Math.ceil(sw / (2 * Math.acos(Math.max(-1, 1 - 0.5 / R))));
+          if (n <= ARC_POINTS) {
+            const pts = [];
+            for (let i = 0; i <= n; i++) { const t = q.rev ? a1 - sw * i / n : q.a0 + sw * i / n; pts.push(w.X(q.cx + q.r * Math.cos(t)), w.X(q.cy + q.r * Math.sin(t))); }
+            if (run && run[run.length - 2] === pts[0] && run[run.length - 1] === pts[1]) { for (let i = 2; i < pts.length; i++) run.push(pts[i]); } else { flush(); run = pts; }
+          } else { flush(); w.arc(q.cx, q.cy, q.r, q.a0, a1); }   // counter-clockwise from a0 to a1 (rev only says which end a path starts at)
+        }
       }
       flush();
     }
     for (const mk of v.masks || []) { layer(mk); w.setColor(mk.color, 1); w.setFill(true); w.contours([mk.loop.map((c) => w.X(c))]); w.setFill(false); }
     for (const p of v.points) {
+      if (outBox(p.x, p.y, p.x, p.y)) continue;
       layer(p); w.setColor(p.color, 1); w.setWeight(Math.max(1, Math.round(opts.pen * k))); w.setStyle('round', 'round');
       w.polyline([w.X(p.x), w.X(p.y)]);
     }
     for (const t of v.texts) { layer(t); textOut(w, t, faces.faceOf(t.e.style), geometry, report); }
-    if (clip) w.viewport(null);
+    if (vp) w.viewport(null);
   }
   w.asc('(EndOfDWF)');
   return w.bytes();
@@ -606,6 +706,7 @@ export async function toDwf(lists0, opts0 = {}) {
   const steps = [[1, 0.92], [1, 0.88], [1, FLOOR.quality]];
   let made = await build(1, 0.92), q = 0.92, scale = 1;
   for (let i = 1; made.bytes.length > opts.maxBytes && jobs.size && i < 12; i++) {
+    if (made.bytes.length - made.picBytes > opts.maxBytes) break;   // the vectors alone are over: smaller pictures cannot help (each try made the whole sheet again)
     report.reduced = true;
     if (i < steps.length) { [scale, q] = steps[i]; } else {
       const rest = made.bytes.length - made.picBytes, budget = opts.maxBytes - rest - 8192;
@@ -624,7 +725,7 @@ export async function toDwf(lists0, opts0 = {}) {
   report.pictures = jobs.size;
   report.pictureDpi = jobs.size ? Math.round(made.minDpi) : 0;
   report.pictureQuality = jobs.size ? q : 0;
-  report.fonts = faces.all.filter((f) => f.font || f.why).map((f) => ({ family: f.name, embedded: !!(f.font && !f.isBase && embedOf(f, opts)), why: f.font ? '' : f.why }));
+  report.fonts = faces.all.filter((f) => f.font || f.why).map((f) => ({ family: f.name, embedded: !!(f.font && !f.isBase && embedOf(f, opts)), why: f.font ? '' : f.why, ...(f.font ? {} : { as: faces.plain.name }) }));   // as: the font its text went in
   return { bytes: made.bytes, report };
 }
 

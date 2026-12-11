@@ -1038,6 +1038,7 @@
   "plot.dwf.max.title": "As imagens são salvas em resolução menor, nunca abaixo de 200 dpi em cor, 300 dpi em preto e branco, JPEG qualidade 85 %, até o arquivo caber; linhas, preenchimentos e textos nunca ficam mais grosseiros. 0: sem limite",
   "plot.dwf.layers": "Incluir informações de camadas",
   "plot.dwf.boundary": "Mostrar limites do papel",
+  "plot.dwf.lineweights": "Usar as espessuras de linha (desligado: toda linha fina, como o DWF do AutoCAD; polilinhas com largura continuam grossas)",
   "plot.dwf.preview": "Salvar visualização no DWF",
   "plot.dwf.note": "As fontes são incorporadas somente com os caracteres que a folha usa, para o arquivo ficar pequeno.",
   "plot.dwf.reset": "Padrões",
@@ -1047,6 +1048,7 @@
   "plot.dwf.done": "Plotagem {name}: {size}, {w} × {h} mm.",
   "plot.dwf.fonts_embedded": "Fontes incorporadas: {list}.",
   "plot.dwf.fonts_named": "Somente fontes nomeadas (o visualizador as substitui quando não as tem): {list}.",
+  "plot.dwf.fonts_swapped": "Fontes não encontradas neste computador, com o texto escrito em {font} (embutida, então o visualizador não pede por elas): {list}.",
   "plot.dwf.geometry_done": {
     "one": "{n} texto escrito como contornos.",
     "other": "{n} textos escritos como contornos."
