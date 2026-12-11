@@ -28,6 +28,8 @@ export function mountCadCmdline(ctx) {
   }
   function setPrompt(s) {
     ui.prompt.textContent = s || t('app.prompt');
+    CS.promptNow = s || '';   // the box by the crosshair shows it whole (renderDyn)
+    if (ctx.drop?.options) ctx.drop.hide();   // a new prompt: the last one's option list goes
     if (s) CS.accessUi?.onPrompt(s);
     ui.input.placeholder = ctx.engine.expects === 'string' && !ctx.engine.waiting?.opts?.raw ? t('app.type_text_enter_next') : '';
     ctx.dyn.reset(settings.dyn && ctx.engine.expects === 'point' && !ctx.engine.waiting?.opts?.accept ? (ctx.engine.base ? 'polar' : 'xy') : null);
@@ -44,10 +46,14 @@ export function mountCadCmdline(ctx) {
   const dynPoint = (p) => { ctx.dyn.ucs = activeUcs(doc); return ctx.dyn.on ? ctx.dyn.apply(p, ctx.engine.base, parseL, ui.input.value) : p; };
 
   function renderDyn() {
+    const drop = ctx.drop;
+    if (drop?.open && drop.options && drop.placed) return;   // its option list is open (↓): box and list stay as they are, so the pointer can go to the list
     const w = ctx.engine.waiting, cur = ctx.host.cursor, typedNow = ui.input.value.trim();
     // F12 with no command running: what is typed, and the list of commands it starts (FX.94's drop-down), by the crosshair as AutoCAD shows them
     const typing = !!(settings.dyn && !w && cur && view.state.cursor && typedNow);
-    const show = typing || (settings.dyn && w && cur && view.state.cursor && ['point', 'distance', 'angle'].includes(w.kind));
+    // every prompt of a running command shows there, as AutoCAD's dynamic input: points, but also its options (DRAWORDER), a text, a
+    // number, Select objects; the prompt whole (its options and default), what is typed, and ↓ when it has options (↓ lists them)
+    const show = typing || !!(settings.dyn && w && cur && view.state.cursor);
     if (ctx.dynBox.hidden !== !show) ctx.dynBox.hidden = !show;   // written only when it changes: every write wakes the page's mutation observers (0.9.1, pointer-perf.js)
     if (!show) return;
     const field = (i, v, isAngle) => {
@@ -55,13 +61,15 @@ export function mountCadCmdline(ctx) {
       const text = active && typedNow ? typedNow : locked ? ctx.dyn.locked[i] : v === null ? '' : typeof v === 'number' ? (isAngle ? fmtAngle(doc.meta, v) : fmtL(v)) : v;
       return { className: 'cc-dyn-f' + (active ? ' is-active' : '') + (locked ? ' is-locked' : ''), text };
     };
-    const parts = typing ? [{ className: 'cc-dyn-f is-active', text: typedNow }] : [{ className: 'cc-dyn-p', text: w.prompt }];
+    const parts = typing ? [{ className: 'cc-dyn-f is-active', text: typedNow }] : [{ className: 'cc-dyn-p', text: CS.promptNow || w.prompt }];
+    if (!typing && w.opts?.options?.some((o) => !o.hidden)) parts.push({ className: 'cc-dyn-p cc-dyn-k', text: '↓' });
     if (typing) { /* the typed letters alone */ } else if (ctx.dyn.on) {
       ctx.dyn.ucs = activeUcs(doc);
       const [a, b] = ctx.dyn.live(cur, ctx.engine.base);
       parts.push(field(0, a, false), field(1, b, ctx.dyn.mode === 'polar'));
     } else if (w.kind === 'distance' && w.opts.base) parts.push({ className: 'cc-dyn-f is-active', text: typedNow || fmtL(Math.hypot(cur.x - w.opts.base.x, cur.y - w.opts.base.y)) });
     else if (w.kind === 'angle' && w.opts.base) parts.push({ className: 'cc-dyn-f is-active', text: typedNow || fmtAngle(doc.meta, deg(normAngle(Math.atan2(cur.y - w.opts.base.y, cur.x - w.opts.base.x)))) });
+    else if (!['point', 'distance', 'angle'].includes(w.kind)) parts.push({ className: 'cc-dyn-f is-active', text: typedNow });   // where the typed answer goes
     const dynChanged = patchSpans(ctx.dynBox, parts);   // the same spans, their words changed in place (no nodes added or removed on a pointer move)
     const s0 = view.toScreen(view.state.cursor.x, view.state.cursor.y), cv = ui.base.parentElement, s = { x: s0.x + view.x0 + cv.offsetLeft, y: s0.y + view.y0 + cv.offsetTop };   // split screen: from the pane to the stage (the drawing may sit inset: document tabs, a workspace layout's blocks)
     if (dynChanged || !CS.dynSize) CS.dynSize = { bw: ctx.dynBox.offsetWidth || 160, bh: ctx.dynBox.offsetHeight || 24, sw: ui.stage.clientWidth, sh: ui.stage.clientHeight };   // measured when the words change, not on every move
@@ -74,8 +82,8 @@ export function mountCadCmdline(ctx) {
     const left = Math.max(4, Math.min(sw - bw - 4, s.x + 18)) + 'px', top = Math.max(4, Math.min(sh - bh - 4, y)) + 'px';
     if (ctx.dynBox.style.left !== left) ctx.dynBox.style.left = left;
     if (ctx.dynBox.style.top !== top) ctx.dynBox.style.top = top;
-    const drop = ctx.drop;
-    if (typing && drop?.open) {   // the list hangs under the typed letters (above them when there is no room below)
+    if ((typing || drop?.options) && drop?.open) {   // the list hangs under the typed letters or the prompt (above them when there is no room below)
+      drop.placed = !!drop.options;
       const r = ctx.dynBox.getBoundingClientRect(), lh = drop.ul.offsetHeight || 200, below = r.bottom + 2 + lh <= innerHeight - 4;
       drop.ul.style.left = Math.max(4, Math.min(innerWidth - (drop.ul.offsetWidth || 256) - 4, r.left)) + 'px';
       if (below) { drop.ul.style.top = r.bottom + 2 + 'px'; drop.ul.style.bottom = 'auto'; } else { drop.ul.style.top = 'auto'; drop.ul.style.bottom = innerHeight - r.top + 2 + 'px'; }
