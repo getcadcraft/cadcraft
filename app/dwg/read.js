@@ -542,6 +542,7 @@ function buildModelParts(model, records, ctx, buildErrors) {
     e.linetype = ver < 15 ? (rec._bylayerlt ? 'ByLayer' : nameOf(rec._h.ltype) ?? hx(rec._h.ltype))
       : lf === 0 ? 'ByLayer' : lf === 1 ? 'ByBlock' : lf === 2 ? 'Continuous' : nameOf(rec._h.ltype) ?? hx(rec._h.ltype);
     e.color = rec.color || { index: 256 };
+    if (rec._colorBook) { const c = records.get(rec._h.colorBook)?.color; if (c && c.rgb !== undefined) e.color = { rgb: c.rgb }; }   // bits-read.js ENC
     e.lineweight = rec._lw !== undefined ? lineweightFromIndex(rec._lw) : -1;
     e.ltscale = rec.ltscale;
     e.invisible = rec.invisible;
