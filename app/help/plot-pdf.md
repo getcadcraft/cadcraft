@@ -1,9 +1,9 @@
 ---
 title: Plot to PDF
-summary: Make a PDF of a sheet at full size, or of the model at a scale or fitted to the paper, print it from the browser or from Studio, save it as a PNG or SVG, or save it as one web page.
+summary: Make a PDF of a sheet at full size, or of the model at a scale or fitted to the paper, print it from the browser or from Studio, save it as a PNG, JPG, BMP, TIFF or SVG, or save it as one web page.
 section: tasks
 order: 130
-keywords: pagesetup, psetup, named plot style, stb, page setup manager, plot, print, printer, copies, png, svg, picture, pdf, publish, exportpdf, paper, scale, monochrome, grayscale, black and white, line weight, pen, page setup, plot window, plot style, plot style table, ctb, color dependent, screening, plotstyles, stylesmanager
+keywords: several windows, batch plot, frames, details, many pages, pagesetup, psetup, named plot style, stb, page setup manager, plot, print, printer, copies, png, jpg, jpeg, bmp, tiff, dpi, resolution, quality, svg, picture, pdf, publish, exportpdf, paper, scale, monochrome, grayscale, black and white, line weight, pen, page setup, plot window, plot style, plot style table, ctb, color dependent, screening, plotstyles, stylesmanager
 ---
 
 ## What you will make
@@ -50,6 +50,7 @@ The dialog says it plots the model onto a sheet of paper, and shows more setting
    - {{ui:Everything (extents)}}: the whole drawing.
    - {{ui:What is on screen}}: the area you see in the drawing now.
    - {{ui:A window…}}: then click {{ui:Pick}}, click two corners on the drawing, and the dialog comes back.
+   - {{ui:Several windows…}}: one PDF with a page for each of several areas (see [Several windows in one PDF](topic:plot-pdf#several-windows-in-one-pdf)).
 4. In {{ui:Paper}}, choose a size: ISO A4 to A0, Letter, Legal, Tabloid and ANSI C and D, or ARCH C, D and E.
 5. In {{ui:Orientation}}, choose {{ui:Landscape}} or {{ui:Portrait}}.
 6. In {{ui:Scale}}, choose {{ui:Fit to paper}} or a scale such as `1:100`.
@@ -63,6 +64,24 @@ A model plot leaves a 5 mm margin round the edge, because most printers cannot p
 :::note
 Scales read in real units. For 1:100 to be right, set {{ui:Units}} in {{ui:Current settings}} to what one drawing unit is. A unitless drawing is taken to be in millimeters.
 :::
+
+### Several windows in one PDF
+
+Detail drawings kept side by side in the model, each in a frame, can become one PDF with a page for each, without making sheets.
+
+1. In {{ui:Area}}, choose {{ui:Several windows…}}.
+2. Fill the list in one of three ways:
+   - {{ui:Frames on a layer…}}: choose the layer your frames are on. Each closed polyline with four square corners, lying straight (not at an angle), is one window. They are listed left to right, top row first. Rectangles at an angle and other polylines on that layer are left out, and the history counts them. The layer may be set not to plot.
+   - {{ui:Frames of a block…}}: choose a block, such as a title frame. Every insert of it in the model is one window, as large as what the insert draws.
+   - {{ui:Pick windows}}: the dialog closes; click two corners for each window, one after another, then press {{key:Enter}}. Each window is drawn with its number. {{key:Esc}} also ends the picking and keeps the windows already picked. Picked windows are added to the list.
+3. The list shows each window's number and size in drawing units. {{ui:Up}} and {{ui:Down}} change the page order, {{ui:Remove}} takes one out, {{ui:Remove all}} empties the list. Click a row to see its page in the preview.
+4. Choose paper, orientation, scale, plot style and line weight as usual, then click {{ui:Download PDF}}.
+
+- Every page uses the same paper and orientation. {{ui:Fit to paper}} fits each window on its own; at a fixed scale a window larger than the paper is still plotted with its edges cut off, and the history names it.
+- A page shows what is inside its window (and half a millimeter past it, so a frame's line is whole); what lies beside the window is left off. This differs from {{ui:A window…}}, which also prints whatever else falls on the paper.
+- {{ui:Frames on a layer…}} and {{ui:Frames of a block…}} replace the list. They read the drawing at the moment you choose them: move a frame and choose again.
+- The list is kept with the drawing, also in DWG and DXF files; changing it changes the drawing, and {{cmd:UNDO}} takes it back. A page setup does not keep the list.
+- At most 200 windows. PDF only: the picture files, SVG, DWF, the web page and, in CadCraft Studio, sending to a printer are not offered. {{ui:Tile over pages}} is not used with several windows.
 
 ### Drew it in inches and the plot comes out tiny
 
@@ -146,7 +165,15 @@ If your browser blocks the new tab, CadCraft downloads the PDF instead and says 
 
 ## Picture and SVG files
 
-{{ui:Download PNG}} saves the plotted sheet as a picture at 300 dpi (lowered only when a very large sheet would be bigger than the browser can make; the history says so). {{ui:Download SVG}} saves it as a scalable drawing in millimeters, with the lines and text of the plot. Both come from the same plot as the PDF, with the same plot style, line weight and area. Pictures placed in the drawing are in the PDF only; the history says how many were left out.
+To save the plotted sheet as a picture, choose the kind under {{ui:Picture file}}: PNG, JPG, BMP or TIFF. Type the {{ui:Picture resolution (dpi)}}, from 72 to 1200 (300 to start), then click the button, which is named for the kind ({{ui:Download PNG}}, {{ui:Download JPG}} and so on). An A4 sheet lying flat is 1754 × 1240 pixels at 150 dpi and 3508 × 2480 at 300 dpi.
+
+- **PNG** is compressed without loss and suits most reports and web pages.
+- **JPG** also has {{ui:JPG quality (1–100)}} (90 to start): a lower number makes a smaller file with softer lines.
+- **BMP** and **TIFF** are not compressed, so the files are large (about 26 MB for A4 at 300 dpi). The TIFF is the one a print shop usually asks for. JPG, BMP and TIFF files record the resolution, so another program places them at the sheet's size; the PNG does not record it.
+
+A very large sheet is lowered in resolution when it would be bigger than the browser can make; the history says so. A BMP or TIFF of about 1 GB or more is refused. The choices are remembered in this browser; they are not part of a page setup.
+
+{{ui:Download SVG}} saves the sheet as a scalable drawing in millimeters, with the lines and text of the plot. Pictures and SVG come from the same plot as the PDF, with the same plot style, line weight and area. Pictures placed in the drawing are drawn into the PNG, JPG, BMP and TIFF.
 
 ## Save as a web page
 
@@ -169,7 +196,7 @@ A part longer than your paper can still be a full-size template. Choose a scale 
 4. Cut along the trim lines, put the crosses on top of each other, and tape the pages together.
 
 - The pages have a 10 mm margin all round for the marks and labels. The page count is limited to 200: choose a larger paper or a smaller scale when the window says so.
-- Tiled plots are PDF only: PNG, SVG and the web page are not offered while the tick is on. {{ui:Tile over pages}}, the overlap and the empty-page choice are remembered with the others, and a page setup keeps them with its scale.
+- Tiled plots are PDF only: the picture files, SVG and the web page are not offered while the tick is on. {{ui:Tile over pages}}, the overlap and the empty-page choice are remembered with the others, and a page setup keeps them with its scale.
 - Pictures and point clouds are not tiled: a page with one is never called empty.
 
 ## Pictures
@@ -178,7 +205,7 @@ Pictures print at their own resolution, under the lines. {{ui:Pictures}} in the 
 
 ## Settings that are remembered
 
-The dialog remembers your last paper, orientation, scale and line weight in this browser. The plot style table is kept with each sheet in the drawing; a sheet with none chosen starts on the one you chose last. A picked window is kept until you reload the page; after that the dialog starts at {{ui:Everything (extents)}}.
+The dialog remembers your last paper, orientation, scale and line weight in this browser. The plot style table is kept with each sheet in the drawing; a sheet with none chosen starts on the one you chose last. A picked window is kept until you reload the page; after that the dialog starts at {{ui:Everything (extents)}}. The list of {{ui:Several windows…}} is kept with the drawing.
 
 ## Common mistakes
 

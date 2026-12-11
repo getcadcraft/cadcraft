@@ -570,7 +570,7 @@
   "fluidpower.limits.filter": "Una resistenza laminare (lineare): nessun intasamento, nessuna valvola di bypass, nessuna dipendenza dalla viscosità, nessun volume.",
   "fluidpower.paramdesc.flowmeter.qRated": "Portata nominale.",
   "fluidpower.paramdesc.flowmeter.dpRated": "Perdita di pressione alla portata nominale (piccola).",
-  "fluidpower.limits.flowmeter": "Riporta la portata esatta che lo attraversa (\"id.q\", con id il nome dell'elemento); modellato come una piccola resistenza lineare (un misuratore a perdita zero perfetta unirebbe due reti), quindi comporta la perdita di pressione indicata. Nessun tempo di risposta.",
+  "fluidpower.limits.flowmeter": "Riporta la portata esatta che lo attraversa (\"{id}.q\"); modellato come una piccola resistenza lineare (un misuratore a caduta zero reale unirebbe due reti), quindi comporta la caduta di pressione indicata. Nessun tempo di risposta.",
   "fluidpower.paramdesc.airsupply.pressure": "Pressione relativa dell'alimentazione (6e5 = 6 bar).",
   "fluidpower.limits.airsupply": "Sorgente di pressione ideale di capacità illimitata alla temperatura di riferimento: nessun compressore, nessun essiccatore, nessuna perdita nella linea di alimentazione, nessuna caduta di pressione sotto carico.",
   "fluidpower.paramdesc.reservoir.volume": "Volume.",

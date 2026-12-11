@@ -18,9 +18,11 @@ import { t } from './text.js';
 import { netlist, wirenoNets, segDist2 } from './wires.js';
 import { devicesByTag, functionOf, contactLines, isExternal } from './devices.js';
 import { protectiveNets } from './protective.js';
-import { cmpNumber, placeOrder, terminalsInOrder, bridgeLinks } from './model.js';
-import { addSheet, FRAMES } from './project.js';
+import { cmpNumber, placeOrder, terminalsInOrder, bridgeLinks, terminalLevel } from './model.js';
+import { addSheet, FRAMES, setSheetInfo, sheetTypeName } from './project.js';
 import { symbol } from './symbols.js';
+import { coreInfo, schemeOf } from './cores.js';
+import { partOf, sourceOf } from './catalog.js';   // MW.297
 
 const natural = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true });
 const pinName = (p) => (p.device.tag || '?') + ':' + (p.device.role === 'terminal' ? String(p.device.attrs.P1 || '').trim() || p.tag : p.label || p.tag);
@@ -31,9 +33,11 @@ export function sheetList(model) {
   const columns = [
     { key: 'sheet', label: t('col.sheet'), num: true }, { key: 'title', label: t('col.title') }, { key: 'plant', label: t('col.plant') },
     { key: 'loc', label: t('col.loc') }, { key: 'rev', label: t('col.rev') }, { key: 'date', label: t('col.date') },
+    { key: 'type', label: t('col.sheet-type') }, { key: 'desc', label: t('col.desc') },
   ];
-  const rows = model.sheets.map((s) => ({ sheet: s.number, title: s.title || s.space.name, plant: s.plant, loc: s.loc, rev: String(s.attrs.REV || ''), date: String(s.attrs.DATE || '') }));
-  return { title: t('report.sheets'), columns, rows };
+  const rows = model.sheets.map((s) => ({ sheet: s.number, title: s.title || s.space.name, plant: s.plant, loc: s.loc, rev: String(s.attrs.REV || ''), date: String(s.attrs.DATE || ''),
+    type: sheetTypeName(s.attrs.SHTYPE || ''), desc: String(s.attrs.SHDESC || '') }));
+  return { id: 'sheets', title: t('report.sheets'), columns, rows };
 }
 
 // ------------------------------------------------------------------------------------------------ E.6 terminals and cables
@@ -53,7 +57,12 @@ export function terminalPlan(model, nl = netlist(model)) {
     { key: 'strip', label: t('col.strip') }, { key: 'no', label: t('col.terminal') }, { key: 'wire', label: t('col.wire') },
     { key: 'top', label: t('col.top') }, { key: 'bottom', label: t('col.bottom') }, { key: 'place', label: t('col.place') },
     { key: 'function', label: t('col.function') }, { key: 'bridge', label: t('col.bridge'), draw: 'bridge' },
+    { key: 'level', label: t('col.level') },   // MW.524: last, so a saved column choice keeps its meaning
+    { key: 'core', label: t('col.core-of') },   // MW.296: the cable core a wire at the terminal belongs to
   ];
+  const coreOf = new Map();
+  for (const c of model.cables || []) if (schemeOf(c.attrs)) for (const x of cableCoreInfo(model, c)) if (x.w && x.name) coreOf.set(x.w.uid, (c.tag || '') + (c.tag ? ':' : '') + x.name);
+  const coresAt = (side) => side ? [...new Set((side.wires || []).map((w) => coreOf.get(w.uid)).filter(Boolean))].join(', ') : '';
   const terms = terminalsInOrder(model);
   const { next } = bridgeLinks(model);
   const into = new Set([...next.values()].map((d) => d.uid));   // a terminal some bridge arrives at
@@ -62,10 +71,10 @@ export function terminalPlan(model, nl = netlist(model)) {
     const net = nl.netOfPin.get(d.uid + '|' + top.tag);
     // bridge: start (bridged to the next, none arrives), through (both), end (only one arrives); bridgeKind is the same as a key the table draws from
     const kind = next.has(d.uid) ? (into.has(d.uid) ? 'through' : 'start') : into.has(d.uid) ? 'end' : '';
-    return { strip: d.fullTag || t('report.untagged'), no: String(d.attrs.P1 || ''), wire: net ? numberOf(net) : '', top: sideTargets(sides, d, top.tag).join(', '), bottom: sideTargets(sides, d, bottom.tag).join(', '), place: d.place,
-      function: functionOf(model, d), bridge: kind ? t('bridge.' + kind) : '', bridgeKind: kind };
+    return { strip: d.fullTag || t('report.untagged'), no: terminalLevel(d).no, level: terminalLevel(d).level ? String(terminalLevel(d).level) : '', wire: net ? numberOf(net) : '', top: sideTargets(sides, d, top.tag).join(', '), bottom: sideTargets(sides, d, bottom.tag).join(', '), place: d.place,
+      function: functionOf(model, d), core: coresAt(sides.netOfPin.get(d.uid + '|' + top.tag)) || coresAt(sides.netOfPin.get(d.uid + '|' + bottom.tag)), bridge: kind ? t('bridge.' + kind) : '', bridgeKind: kind };
   });
-  return { title: t('report.terminals'), columns, rows };
+  return { id: 'terminals', title: t('report.terminals'), columns, rows };
 }
 
 /** Does segment ab cross segment cd (touching counts)? */
@@ -94,28 +103,35 @@ export function cableCores(model, cable) {
   return out.sort((x, y) => x.u - y.u).map((x) => x.w);
 }
 
+/** The named cores of a cable mark, one per crossed wire: [{ w, name, color }]. An older mark (no scheme) is numbered by crossing order, no colors (MW.296). */
+export function cableCoreInfo(model, cable) {
+  const ws = cableCores(model, cable);
+  if (!schemeOf(cable.attrs)) return ws.map((w, i) => ({ w, name: String(i + 1), color: '', code: '' }));
+  return coreInfo(cable.attrs, ws.length, (c) => t('core.color.' + c)).map((x, i) => ({ w: ws[i], ...x }));
+}
+
 export function cableList(model, nl = netlist(model)) {
   const sides = netlist(model, { joinTerminals: false });
   const owners = wirenoNets(model, nl);
   const numberOf = (net) => [...new Set(model.wirenos.filter((w) => owners.get(w.uid) === net && w.value).map((w) => w.value))].join(', ');
   const columns = [
-    { key: 'cable', label: t('col.cable') }, { key: 'type', label: t('col.type') }, { key: 'core', label: t('col.core'), num: true },
+    { key: 'cable', label: t('col.cable') }, { key: 'type', label: t('col.type') }, { key: 'core', label: t('col.core'), num: true }, { key: 'color', label: t('col.core-color') },
     { key: 'wire', label: t('col.wire') }, { key: 'from', label: t('col.from') }, { key: 'to', label: t('col.to') },
     { key: 'length', label: t('col.length') }, { key: 'place', label: t('col.place') },
   ];
   const rows = [];
   const cables = [...model.cables].sort((a, b) => natural(a.tag, b.tag) || placeOrder(a, b));
   for (const c of cables) {
-    const cores = cableCores(model, c);
-    if (!cores.length) rows.push({ cable: c.tag || t('report.untagged'), type: String(c.attrs.TYPE || ''), core: '', wire: '', from: '', to: '', length: String(c.attrs.LENGTH || ''), place: c.place });
-    cores.forEach((w, i) => {
+    const cores = cableCoreInfo(model, c);
+    if (!cores.length) rows.push({ cable: c.tag || t('report.untagged'), type: String(c.attrs.TYPE || ''), core: '', color: '', wire: '', from: '', to: '', length: String(c.attrs.LENGTH || ''), place: c.place });
+    cores.forEach(({ w, name, color }) => {
       const net = nl.netOfWire.get(w.uid), side = sides.netOfWire.get(w.uid);
       const ends = (side?.pins || []).slice().sort((a, b) => placeOrder(a.device, b.device));
-      rows.push({ cable: c.tag || t('report.untagged'), type: String(c.attrs.TYPE || ''), core: String(i + 1), wire: net ? numberOf(net) : '',
+      rows.push({ cable: c.tag || t('report.untagged'), type: String(c.attrs.TYPE || ''), core: name, color, wire: net ? numberOf(net) : '',
         from: ends[0] ? pinName(ends[0]) : '', to: ends.slice(1).map(pinName).join(', '), length: String(c.attrs.LENGTH || ''), place: c.place });
     });
   }
-  return { title: t('report.cables'), columns, rows, cables: cables.map((c) => ({ cable: c, cores: cableCores(model, c) })) };
+  return { id: 'cables', title: t('report.cables'), columns, rows, cables: cables.map((c) => ({ cable: c, cores: cableCores(model, c), named: cableCoreInfo(model, c) })) };
 }
 
 // ------------------------------------------------------------------------------------------------ E.7 parts list
@@ -132,25 +148,30 @@ export function partsList(model) {
     g.tags.push(tag);
   };
   const val = (d, k) => String(d.attrs[k] || '').trim();
+  const cat = model.catalog || [];   // MW.297: a part from the catalog when the device has one, else what is typed
   for (const dev of devicesByTag(model).values()) {
     // the part that carries the data: a coil, else a device, else a contact (the first one that has a maker or part)
-    const parts = [...dev.coils, ...dev.others, ...dev.contacts];
-    const src = parts.find((d) => val(d, 'MFR') || val(d, 'PART')) || parts.find((d) => d.role !== 'contact') || null;
+    const src = sourceOf(dev, cat);
     if (!src) continue;   // contacts alone: their coil is missing (checks.js says so)
     if (src.role === 'terminal') continue;   // terminals: below, one per terminal
-    const key = [val(src, 'MFR'), val(src, 'PART'), val(src, 'ORDER'), val(src, 'MFR') || val(src, 'PART') ? '' : src.sym].join('\u0001');
+    const p = partOf(src, cat);
+    const key = [p.maker, p.partNo, p.orderNo, p.maker || p.partNo ? '' : src.sym, p.line ? p.line.id : ''].join('\u0001');
     add(key, dev.tag, src);
   }
-  for (const d of model.devices.filter((x) => x.role === 'terminal' && !x.rep)) {
-    const key = ['T', val(d, 'MFR'), val(d, 'PART'), val(d, 'ORDER'), d.fullTag].join('\u0001');
-    add(key, (d.tag || '?') + ':' + val(d, 'P1'), d);
+  const blocks = new Set();
+  for (const d of terminalsInOrder(model)) {
+    const lv = terminalLevel(d), bk = d.fullTag + ':' + lv.no;
+    if (lv.levels > 1) { if (blocks.has(bk)) continue; blocks.add(bk); }   // MW.524: a block of several levels is one part
+    const p = partOf(d, cat);
+    const key = ['T', p.maker, p.partNo, p.orderNo, d.fullTag].join('\u0001');
+    add(key, (d.tag || '?') + ':' + (lv.levels > 1 ? lv.no : val(d, 'P1')), d);
   }
-  const rows = [...groups.values()].map((g) => ({
-    qty: String(g.tags.length), tags: g.tags.sort(natural).join(', '), desc: val(g.src, 'DESC') || t('sym.' + g.src.sym),
-    mfr: val(g.src, 'MFR'), part: val(g.src, 'PART'), order: val(g.src, 'ORDER'),
-  }));
+  const rows = [...groups.values()].map((g) => { const p = partOf(g.src, cat); return {
+    qty: String(g.tags.length), tags: g.tags.sort(natural).join(', '), desc: p.description || t('sym.' + g.src.sym),
+    mfr: p.maker, part: p.partNo, order: p.orderNo,
+  }; });
   rows.sort((a, b) => natural(a.mfr, b.mfr) || natural(a.part, b.part) || natural(a.tags, b.tags));
-  return { title: t('report.parts'), columns, rows };
+  return { id: 'parts', title: t('report.parts'), columns, rows };
 }
 
 // ------------------------------------------------------------------------------------------------ MW.40 cross-reference list
@@ -177,7 +198,7 @@ export function xrefList(model) {
     if (coil && !contacts.length && g.coils.length) rows.push({ fullTag: g.fullTag, tag: g.tag || g.fullTag, kind: t('xref.part.coil'), pins: '', from: coil.place, to: '', state: g.coils.every(isExternal) ? EXT : MISSING });
   }
   rows.sort((a, b) => natural(a.fullTag, b.fullTag) || natural(a.to || a.from, b.to || b.from));
-  return { title: t('report.xrefs'), columns, rows };
+  return { id: 'xrefs', title: t('report.xrefs'), columns, rows };
 }
 
 // ------------------------------------------------------------------------------------------------ MW.40 potential overview
@@ -239,7 +260,140 @@ export function potentialOverview(model, nl = netlist(model)) {
     rows.push({ head: true, potential: t('potential.none'), tag: '', pin: '', place: '', wire: '', note: '' });
     pinRows(t('potential.none'), unnamed);
   }
-  return { title: t('report.potentials'), columns, rows };
+  return { id: 'potentials', title: t('report.potentials'), columns, rows };
+}
+
+// ------------------------------------------------------------------------------------------------ MW.250 device list
+
+/**
+ * One row per full designation, wherever its parts are drawn: tag, description, part number, maker, the sheets it is on and the
+ * place of its main part (the coil, else the first part that is not a contact, else the first contact). A terminal strip is one
+ * device, and so is a PLC module with all its points.
+ */
+export function deviceList(model) {
+  const columns = [
+    { key: 'tag', label: t('col.device') }, { key: 'desc', label: t('col.desc') }, { key: 'part', label: t('col.part') },
+    { key: 'mfr', label: t('col.mfr') }, { key: 'sheets', label: t('col.sheet') }, { key: 'place', label: t('col.place') },
+  ];
+  const val = (d, k) => String(d.attrs[k] || '').trim();
+  const rows = [];
+  for (const g of devicesByTag(model).values()) {
+    const parts = [[...g.coils], [...g.others], [...g.contacts]].flatMap((l) => l.sort(placeOrder));
+    const main = parts[0];
+    const cat = model.catalog || [];
+    const src = sourceOf({ coils: parts, others: [], contacts: [] }, cat) || main;
+    const sp = partOf(src, cat);
+    let desc;
+    if (main.role === 'plc') desc = t('devices.plc', { n: parts.length });
+    else if (main.role === 'terminal') desc = t('devices.strip', { n: parts.length });
+    else desc = sp.description || parts.map((d) => val(d, 'DESC')).find(Boolean) || t('sym.' + src.sym);
+    const sheets = [...new Set(parts.map((d) => d.sheet.number))].sort(cmpNumber);
+    rows.push({ tag: g.fullTag, desc, part: sp.partNo, mfr: sp.maker, sheets: sheets.join(', '), place: main.place });
+  }
+  rows.sort((a, b) => natural(a.tag, b.tag));
+  return { id: 'devices', title: t('report.devices'), columns, rows };
+}
+
+// ------------------------------------------------------------------------------------------------ MW.250 PLC input and output list
+
+const WORD_TYPES = /^(U?S?D?L?INT|REAL|LREAL|WORD|DWORD)$/;
+
+/**
+ * Digital or analog, and the data type, of a PLC point. The person's data type (DTYPE) decides when given; else the address:
+ * IW0 / QD4 / AIW2 (a word or double word) is analog, I0.0 / %QX1.3 is a bit. Nothing is guessed for other address forms.
+ */
+export function plcPoint(kind, address, dtype) {
+  const a = String(address || '').trim().toUpperCase().replace(/^%/, '');
+  const given = String(dtype || '').trim();
+  const word = /^P?(?:AI|AQ|AO|AE|AA|I|Q|E|A)([WDB])\d/.exec(a);
+  const analog = given ? WORD_TYPES.test(given.toUpperCase()) : /^(?:AI|AQ|AO|AE|AA)\d/.test(a) || (!!word && word[1] !== 'B');
+  const type = given || (word ? { W: 'WORD', D: 'DWORD', B: 'BYTE' }[word[1]] : /^(?:I|Q|E|A)X?\d+\.[0-7]$/.test(a) ? 'BOOL' : '');
+  return { kind: (analog ? 'A' : 'D') + (kind === 'out' ? 'O' : 'I'), dtype: type };
+}
+
+/** One row per PLC point, sorted by controller, slot, module and address. */
+export function plcList(model) {
+  const columns = [
+    { key: 'ctrl', label: t('col.controller') }, { key: 'module', label: t('col.module') }, { key: 'slot', label: t('col.slot') },
+    { key: 'kind', label: t('col.io-kind') }, { key: 'address', label: t('col.address') }, { key: 'dtype', label: t('col.dtype') },
+    { key: 'symbol', label: t('col.symbol') }, { key: 'comment', label: t('col.comment') }, { key: 'to', label: t('col.connected') },
+    { key: 'loc', label: t('col.loc') }, { key: 'place', label: t('col.place') },
+  ];
+  const sides = netlist(model, { joinTerminals: false });
+  const val = (d, k) => String(d.attrs[k] || '').trim();
+  const points = model.devices.filter((d) => d.role === 'plc' && !d.rep).sort(placeOrder);
+  const rows = points.map((d) => {
+    const p = plcPoint(d.kind, val(d, 'ADDR'), val(d, 'DTYPE'));
+    return { ctrl: val(d, 'CTRL'), module: d.fullTag || t('report.untagged'), slot: val(d, 'SLOT'), kind: p.kind, address: val(d, 'ADDR'), dtype: p.dtype,
+      symbol: val(d, 'SYMBOL'), comment: functionOf(model, d), to: [...new Set(d.pins.flatMap((pin) => sideTargets(sides, d, pin.tag)))].join(', '), loc: d.loc, place: d.place };
+  });
+  rows.sort((a, b) => natural(a.ctrl, b.ctrl) || natural(a.slot, b.slot) || natural(a.address, b.address) || natural(a.module, b.module));
+  return { id: 'plc', title: t('report.plc'), columns, rows };
+}
+
+// ------------------------------------------------------------------------------------------------ MW.250 cover sheet
+
+export const isCover = (s) => s?.attrs?.SHTYPE === 'cover';
+/** The first sheet with a frame that is not the cover: where new sheets take their title block values from. */
+export const firstSheet = (model) => model.sheets.find((s) => s.frame && !isCover(s)) || null;
+
+/** The title-block values of the sheets: each field's different values in sheet order, joined; the cover itself is not read. */
+export function coverValues(model) {
+  const sheets = model.sheets.filter((s) => s.frame && !isCover(s));
+  const all = (k) => [...new Set(sheets.map((s) => String(s.attrs[k] || '').trim()).filter(Boolean))].join(', ');
+  return { PROJECT: all('PROJECT'), PLANT: all('PLANT'), LOC: all('LOC'), DATE: all('DATE'), REV: all('REV'), DRAWN: all('DRAWN') };
+}
+
+/** The cover sheet's facts. The number of sheets is the number of lines in the sheet list. Not a table: no column choice. */
+export function coverSheet(model) {
+  const v = coverValues(model);
+  const rows = [['project', v.PROJECT], ['plant', v.PLANT], ['loc', v.LOC], ['date', v.DATE], ['sheets', String(model.sheets.length)], ['rev', v.REV], ['drawn', v.DRAWN]]
+    .map(([k, value]) => ({ key: k, field: t('cover.' + k), value }));
+  return { id: 'cover', title: t('report.cover'), columns: [{ key: 'field', label: t('col.field') }, { key: 'value', label: t('col.value'), num: true }], rows };
+}
+
+/**
+ * Put the cover sheet first in the drawing (inside a change), with sheet number 0 so no other sheet, cross-reference or wire
+ * number changes. A cover that is already there is filled in again: only its report text is replaced, anything else drawn on it
+ * stays. `scanModel` is model.js scan. → { layout, report, replaced }.
+ */
+export function addCoverSheet(doc, scanModel, { size = 'A3' } = {}) {
+  let model = scanModel(doc);
+  const values = coverValues(model);
+  const old = model.sheets.find((s) => s.frame && isCover(s) && s.space.layout);
+  let layout, frame;
+  if (old) {
+    layout = old.space.layout;
+    frame = old.frame;
+    if (SHEET_NAMES.some((k) => String(frame.attrs?.[k] || '') !== values[k])) doc.update(frame.id, { ...frame, attrs: { ...frame.attrs, ...values } }, layout.entities);
+    for (const e of [...layout.entities.values()]) if (e.layer === 'EL-REPORT') doc.remove(e.id, layout.entities);
+  } else {
+    layout = addSheet(doc, { size, name: uniqueName(doc, t('report.cover')), values: { ...values, TITLE: t('report.cover'), SHEET: '0' } });
+    frame = [...layout.entities.values()].find((e) => e.type === 'insert');
+    setSheetInfo(doc, frame, layout.entities, { type: 'cover' });
+    doc.setLayouts([layout, ...doc.layouts.filter((l) => l !== layout)]);
+  }
+  model = scanModel(doc);
+  const report = coverSheet(model);
+  const f = FRAMES[Object.keys(FRAMES).find((k) => FRAMES[k].paper === layout.paper?.key)] || FRAMES.A3;
+  const x = 40, y = f.h - 70, wide = f.w - x - 20;
+  const text = (tx, ty, s, h) => doc.add({ type: 'text', layer: 'EL-REPORT', color: null, x: tx, y: ty, h, rot: 0, s, ha: 'left', va: 'baseline' }, layout.entities);
+  const project = report.rows.find((r) => r.key === 'project').value;
+  if (project) text(x, y, fit(project, wide, 10), 10);
+  report.rows.filter((r) => r.key !== 'project').forEach((r, i) => {
+    text(x, y - 25 - i * 10, r.field, 4);
+    if (r.value) text(x + 60, y - 25 - i * 10, fit(r.value, wide - 60, 4), 4);
+  });
+  return { layout, report, replaced: !!old };
+}
+const SHEET_NAMES = ['PROJECT', 'PLANT', 'LOC', 'DATE', 'REV', 'DRAWN'];
+
+/** Our columns of every list that takes a column choice: Map list → columns (the panel schedule's come from panel.js). */
+export function listColumns(panelColumns = []) {
+  const empty = { sheets: [], devices: [], wires: [], wirenos: [], links: [], functexts: [], dots: [], cables: [], installs: [], circuits: [], routes: [], spaces: [] };
+  const out = new Map([sheetList, deviceList, terminalPlan, cableList, partsList, plcList, xrefList, potentialOverview].map((fn) => { const r = fn(empty); return [r.id, r.columns]; }));
+  if (panelColumns.length) out.set('panel', panelColumns);
+  return out;
 }
 
 // ------------------------------------------------------------------------------------------------ MW.40 Excel
@@ -254,7 +408,7 @@ export function workbookSheets(lists) {
     const cell = (c, r) => (r[c.key] === '' || r[c.key] === undefined || r[c.key] === null ? null : num(c, r[c.key]));
     return {
       name: l.title,
-      cols: l.columns.map((c) => Math.min(60, Math.max(8, String(c.label).length + 4, ...l.rows.map((r) => String(r[c.key] ?? '').length + 2)))),
+      cols: l.columns.map((c) => c.width || Math.min(60, Math.max(8, String(c.label).length + 4, ...l.rows.map((r) => String(r[c.key] ?? '').length + 2)))),
       rows: [l.columns.map((c) => ({ v: c.label, s: 'head' })), ...l.rows.map((r) => l.columns.map((c) => cell(c, r)))],
       freeze: 1, filter: true,
     };
@@ -277,6 +431,15 @@ const CHAR = 0.62;   // Helvetica average character width per text height (font.
 
 /** Column widths that fit `width` (mm), each at least its heading. */
 export function columnWidths(columns, rows, width, h = 2.5) {
+  // MW.250: a width the person chose (in characters) is kept; the other columns share what is left of the table
+  if (columns.some((c) => c.width)) {
+    const fixed = columns.map((c) => (c.width ? c.width * h * CHAR + 2 * h * 0.6 : 0));
+    const sum = fixed.reduce((a, b) => a + b, 0), free = columns.filter((c) => !c.width);
+    if (!free.length || sum >= width * 0.9) { const k = Math.min(1, width / (sum + free.length * h * 4)); return fixed.map((w) => (w ? w * k : h * 4 * k)); }
+    const rest = columnWidths(free, rows, width - sum, h);
+    let i = 0;
+    return fixed.map((w) => w || rest[i++]);
+  }
   const want = columns.map((c) => Math.max(String(c.label).length, ...rows.map((r) => String(r[c.key] ?? '').length), 2) * h * CHAR + 2 * h * 0.6);
   const sum = want.reduce((a, b) => a + b, 0);
   if (sum <= width) return want.map((w) => w * (width / sum));

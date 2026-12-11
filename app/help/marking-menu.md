@@ -35,7 +35,7 @@ The ring works on the Model and sheet tabs, not on the 3D tab.
 
 ## The right button
 
-The marking menu does not use the right button. In CadCraft a right click is {{key:Enter}} (it ends a command, finishes a selection, or repeats the last command), a right drag pans where the input style allows it, and a right click on a rectangle may offer Make viewport. All of that stays as it is, with the menu on or off.
+The marking menu does not use the right button. In CadCraft a right click is {{key:Enter}} (it ends a command, finishes a selection, or repeats the last command), a right drag pans where the input style allows it (from a selected object it offers [Move here, Copy here or Paste as block](topic:mouse-trackpad-touch#drag-selected-objects-with-the-right-button)), and a right click on a rectangle may offer Make viewport. All of that stays as it is, with the menu on or off. The [object menu](topic:object-menu) is the menu that changes with the kind of object under the pointer; it does not use the right button either.
 
 ## Edit a ring
 

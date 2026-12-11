@@ -30,7 +30,7 @@ export function mountKindLayersUi({ settingsDlg, doc, t, el = document.createEle
   for (const k of KINDS) {
     const row = el('div'); row.className = 'cc-kl-row'; row.dataset.kind = k; row.style.cssText = 'display:grid;grid-template-columns:11em 16em auto;gap:.5em;align-items:center;margin:.2em 0';
     const lab = el('label'); lab.textContent = t('kindlayers.kind.' + k); lab.htmlFor = 'ccKL_' + k;
-    const inp = el('input'); inp.type = 'text'; inp.id = 'ccKL_' + k; inp.setAttribute('list', dl.id); inp.maxLength = 255; inp.placeholder = t('kindlayers.current'); inp.dataset.kind = k; inp.autocomplete = 'off';
+    const inp = el('input'); inp.className = 'field-cc'; inp.type = 'text'; inp.id = 'ccKL_' + k; inp.setAttribute('list', dl.id); inp.maxLength = 255; inp.placeholder = t('kindlayers.current'); inp.dataset.kind = k; inp.autocomplete = 'off';
     const np = el('input'); np.type = 'checkbox'; np.id = 'ccKLnp_' + k; np.dataset.kind = k; np.title = t('kindlayers.noprint.title');
     const npl = el('label'); npl.htmlFor = np.id; npl.append(np, ' ' + t('kindlayers.noprint'));
     row.append(lab, inp, npl); fs.append(row); rows[k] = { inp, np };

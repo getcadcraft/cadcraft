@@ -11,6 +11,7 @@
  * ctx handed to an action = { board (the live Board), ents (boarddraw entities), panel (the last panel result or null), panelEnts, api (this object) }.
  */
 import * as E from './lib/index.js';
+import { trackEditor } from './trackedit.js';
 
 const D = E.boarddraw, NS = 'http://www.w3.org/2000/svg';
 function el(tag, attrs = {}, ...kids) {
@@ -32,21 +33,17 @@ const CSS = `
 .bd-grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .bd-field{display:grid;gap:.1rem;min-width:0;align-content:start}
 .bd-field>span{font-size:.85em;opacity:.85}
-.bd-panel input,.bd-panel select{box-sizing:border-box;background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:3px;padding:.2rem .3rem;font:inherit;min-width:0;width:100%}
+.bd-panel input,.bd-panel select{box-sizing:border-box;min-width:0;width:100%}
 .bd-panel input.is-bad{outline:2px solid #b91c1c}
 .bd-note{margin:.2rem 0;font-size:.85em;opacity:.9}
 .bd-warn{color:#b45309}.bd-err{color:#b91c1c}.bd-good{color:#15803d}
 .bd-table{width:100%;border-collapse:collapse;font-size:.85em}
 .bd-table td,.bd-table th{text-align:left;padding:.12rem .3rem;border-bottom:1px solid rgba(128,128,128,.25);vertical-align:top}
 .bd-table td.n,.bd-table th.n{text-align:right;font-variant-numeric:tabular-nums}
-.bd-table input,.bd-table select{padding:.05rem .2rem;font-size:.95em}
+.bd-table input,.bd-table select{min-width:0}
 .bd-scroll{max-height:16rem;overflow:auto}
 .bd-pic{width:100%;height:auto;max-height:20rem;background:rgba(128,128,128,.08);border-radius:4px}
 .bd-row{display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0;align-items:center}
-.bd-btn{border:1px solid var(--line,#7a8796);background:none;color:inherit;border-radius:.25rem;padding:.15rem .5rem;cursor:pointer;font:inherit}
-.bd-btn.is-primary{font-weight:600;border-color:currentColor}
-.bd-btn:disabled{opacity:.5;cursor:default}
-.bd-x{border:0;background:none;color:inherit;cursor:pointer;padding:0 .2rem;font-size:.8em;opacity:.7}
 .bd-list{margin:.2rem 0;padding-left:1.1rem;font-size:.85em}
 .bd-big{font-size:1.25em;font-weight:600;font-variant-numeric:tabular-nums}
 .bd-3d{display:block;width:100%;height:auto;aspect-ratio:640/440;border-radius:4px;background:#e9edf2;touch-action:none;cursor:grab;outline-offset:2px}
@@ -117,9 +114,11 @@ export function mountPanel(root, host) {
     imp: get('imp', { layer: '', w: 0.3, s: 0, target: 50 }), impResult: null, probe: get('probe', {}), access: null, groups: get('groups', []), eps: get('eps', 3.2), tol: get('tol', {}), lenRes: null, plib: get('plib', null), libBy: get('libby', ''), libConf: [], libNote: '', odb: null, newGroup: { name: '', nets: '', tolerance: '' }, widthResult: null, drc: null, fab: null, files: null, compare: null, panel: null, panelFiles: null, busy: '' };
   { const j = get('board', null); if (j) { const r = E.readBoard(j); if (r.board) S.board = r.board; } }
   { const j = get('stackup', null), c = j ? E.cleanStackup(j) : null; S.stackup = c && c.stackup.layers.length ? c.stackup : null; }
+  let TE = null;   // the Draw track tool (trackedit.js), made below once its helpers exist
+  const handCount = () => (S.board ? { tracks: S.board.tracks.filter((x) => x.hand).length, vias: S.board.vias.filter((x) => x.hand).length } : { tracks: 0, vias: 0 });
   const ensureStackup = () => { if (!S.stackup || E.copperLayers(S.stackup).length !== (S.board ? S.board.copper : 2)) S.stackup = E.exampleStackup(S.board ? S.board.copper : 2, S.board ? S.board.thickness : 1.6); if (!E.copperLayers(S.stackup).includes(S.imp.layer)) S.imp.layer = E.copperLayers(S.stackup)[0]; };
   const keep = () => { put('board', S.board ? S.board.toJSON() : null); put('stackup', S.stackup); put('cap', S.cap); put('panel', S.panelOpts); put('fields', S.fields); put('size', S.size); put('imp', S.imp); put('probe', S.probe); put('groups', S.groups); put('circuit', S.circuit); put('eps', S.eps); put('tol', S.tol); put('plib', S.plib); put('libby', S.libBy); };
-  const stale = () => { S.drc = S.fab = S.files = S.compare = S.panel = S.panelFiles = null; S.build = null; S.unrouted = null; };
+  const stale = () => { S.drc = S.fab = S.files = S.compare = S.panel = S.panelFiles = null; S.build = null; S.unrouted = null; S.armReplace = false; if (TE) TE.reset(); };
   const today = () => new Date().toISOString().slice(0, 10);
   const base = () => (S.board ? S.board.name.replace(/[^A-Za-z0-9_.-]/g, '_') : 'board');
 
@@ -131,10 +130,10 @@ export function mountPanel(root, host) {
   // ---------------------------------------------------------------- building blocks
   const sections = new Map();
   const section = (id, open = false) => { const body = el('div', {}), d = el('details', { 'data-boards-sec': id, open: get('open.' + id, open) }, el('summary', {}, el('span', {}, t('boards.sec.' + id)), el('i', { className: 'bi bi-chevron-right bd-caret', 'aria-hidden': 'true' })), body); d.addEventListener('toggle', () => put('open.' + id, d.open)); sections.set(id, body); return d; };
-  const btn = (id, label, fn, primary = false) => el('button', { type: 'button', className: 'bd-btn' + (primary ? ' is-primary' : ''), 'data-boards-act': id, onclick: () => act(id, fn) }, label);
+  const btn = (id, label, fn, primary = false) => el('button', { type: 'button', className: primary ? 'bd-btn is-primary btn-plot btn-xs-cc' : 'bd-btn btn-line btn-xs-cc', 'data-boards-act': id, onclick: () => act(id, fn) }, label);
   const field = (label, input, hint) => el('label', { className: 'bd-field' }, el('span', {}, label), input, hint ? el('small', {}, hint) : null);
-  const numIn = (key, value, on, attrs = {}) => { const i = el('input', { type: 'number', step: 'any', 'data-boards': key, value: value === '' || value === undefined || value === null ? '' : value, ...attrs }); i.addEventListener('change', () => { const v = i.value.trim() === '' ? '' : Number(i.value); if (v !== '' && !Number.isFinite(v)) { i.classList.add('is-bad'); return; } i.classList.remove('is-bad'); on(v); }); return i; };
-  const selIn = (key, value, options, on) => { const s = el('select', { 'data-boards': key }, options.map(([v, l]) => el('option', { value: v, selected: String(v) === String(value) }, l))); s.addEventListener('change', () => on(s.value)); return s; };
+  const numIn = (key, value, on, attrs = {}) => { const i = el('input', { className: 'field-cc',  type: 'number', step: 'any', 'data-boards': key, value: value === '' || value === undefined || value === null ? '' : value, ...attrs }); i.addEventListener('change', () => { const v = i.value.trim() === '' ? '' : Number(i.value); if (v !== '' && !Number.isFinite(v)) { i.classList.add('is-bad'); return; } i.classList.remove('is-bad'); on(v); }); return i; };
+  const selIn = (key, value, options, on) => { const s = el('select', { className: 'field-cc',  'data-boards': key }, options.map(([v, l]) => el('option', { value: v, selected: String(v) === String(value) }, l))); s.addEventListener('change', () => on(s.value)); return s; };
   const list = (items, cls = '') => el('ul', { className: 'bd-list ' + cls }, items.map((x) => el('li', {}, x)));
   const problemList = (ps, max = 25) => { const shown = ps.slice(0, max); return el('div', {}, list(shown.map((p) => el('span', { className: p.severity === 'error' ? 'bd-err' : p.severity === 'warning' ? 'bd-warn' : '' }, words(p)))), ps.length > max ? el('p', { className: 'bd-note' }, t('boards.more', { n: ps.length - max })) : null); };
   async function act(id, fn) {
@@ -181,8 +180,8 @@ export function mountPanel(root, host) {
       const msg = setNetlist(r.netlist); return r.problems.length ? msg + ' ' + t('boards.file.dropped', { n: r.problems.length }) : msg;
     },
     netlist: (n, label) => { const c = E.cleanNetlist(n); if (!c.netlist || !c.netlist.parts.length) throw new Error(t('boards.file.bad')); return setNetlist(c.netlist, label); },
-    reroute() { need(); const b = S.board; b.tracks = []; b.vias = []; const r = E.route(b); stale(); S.unrouted = r.failed.slice(); S.build = null; keep(); return t('boards.routed', { ok: typeof r.routed === 'number' ? r.routed : (r.routed || []).length, failed: r.failed.length }); },
-    replace() { need(); const b = S.board; b.tracks = []; b.vias = []; for (const p of b.parts) if (!p.locked) { p.x = 0; p.y = 0; } const pr = E.place(b, { seed: Number(S.size.seed) || 1, iterations: 20000 }), r = E.route(b); stale(); S.unrouted = r.failed.slice(); S.build = null; keep(); return t('boards.placed', { mm: fx(pr.after, 1) }) + ' ' + t('boards.routed', { ok: typeof r.routed === 'number' ? r.routed : (r.routed || []).length, failed: r.failed.length }); },
+    reroute() { need(); const b = S.board, had = handCount(); b.tracks = b.tracks.filter((x) => x.hand); b.vias = b.vias.filter((x) => x.hand); const r = E.route(b, { keep: true }); stale(); S.unrouted = E.handroute.openNets(b); S.build = null; keep(); return t('boards.routed', { ok: r.routed.length, failed: r.failed.length }) + (had.tracks || had.vias ? ' ' + t('boards.draw.kept', had) : ''); },
+    replace() { need(); const b = S.board, had = handCount(); if ((had.tracks || had.vias) && !S.armReplace) { S.armReplace = true; return t('boards.draw.replacewarn', had); } b.tracks = []; b.vias = []; for (const p of b.parts) if (!p.locked) { p.x = 0; p.y = 0; } const pr = E.place(b, { seed: Number(S.size.seed) || 1, iterations: 20000 }), r = E.route(b); stale(); S.unrouted = r.failed.slice(); S.build = null; keep(); return t('boards.placed', { mm: fx(pr.after, 1) }) + ' ' + t('boards.routed', { ok: typeof r.routed === 'number' ? r.routed : (r.routed || []).length, failed: r.failed.length }); },
     impedance() { ensureStackup(); const r = E.impedance(S.stackup, S.imp.layer, { w: Number(S.imp.w), s: Number(S.imp.s) || 0 }); if (!r.ok) throw new Error(t('boards.imp.' + r.code.replace('impedance.', ''))); S.impResult = r; S.widthResult = null; keep(); return r.pair ? t('boards.imp.done.pair', { z: fx(r.solver.zdiff, 1) }) : t('boards.imp.done', { z: fx(r.solver.z0, 1) }); },
     width() { ensureStackup(); const r = E.widthFor(S.stackup, S.imp.layer, Number(S.imp.target), { s: Number(S.imp.s) || 0 }); if (!r.ok) throw new Error(t('boards.imp.range', { lo: fx(r.zhi, 0), hi: fx(r.zlo, 0) })); S.imp.w = r.w; S.impResult = r.result; S.widthResult = r; keep(); return t('boards.imp.width', { w: fx(r.w, 3), z: fx(r.result.pair ? r.result.solver.zdiff : r.result.solver.z0, 1) }); },
     drc() { need(); S.drc = E.drc(S.board); pushProblems(); return S.drc.problems.length ? t('boards.drc.found', { n: S.drc.problems.length }) : t('boards.drc.clean'); },
@@ -238,14 +237,14 @@ export function mountPanel(root, host) {
   function renderBoard(body) {
     body.append(el('p', { className: 'bd-note' }, t('boards.board.help')));
     const hasCircuit = (host.sources || []).some((x) => x.id === 'circuit');
-    body.append(el('div', { className: 'bd-row' }, hasCircuit ? btn('build', t('boards.b3d.build'), J.buildCircuit, !S.board) : null, btn('example', t('boards.act.example'), J.example, !S.board && !hasCircuit), el('button', { type: 'button', className: 'bd-btn', 'data-boards-act': 'open', onclick: () => pickFile('.json,.txt,.net,.netlist', J.netlistText) }, t('boards.act.open')),
+    body.append(el('div', { className: 'bd-row' }, hasCircuit ? btn('build', t('boards.b3d.build'), J.buildCircuit, !S.board) : null, btn('example', t('boards.act.example'), J.example, !S.board && !hasCircuit), el('button', { type: 'button', className: 'bd-btn btn-line btn-xs-cc', 'data-boards-act': 'open', onclick: () => pickFile('.json,.txt,.net,.netlist', J.netlistText) }, t('boards.act.open')),
       (host.sources || []).map((s) => btn('src-' + s.id, s.label, async () => { const r = await s.run(); if (!r || r.error) throw new Error((r && r.error) || t('boards.file.bad')); const msg = J.netlist(r.netlist, r.label); return r.note ? msg + ' ' + r.note : msg; }))));
     body.append(el('div', { className: 'bd-grid' },
       field(t('boards.f.width'), numIn('width', S.size.width, (v) => { S.size.width = v; keep(); }, { min: 5, placeholder: t('boards.f.auto') })), field(t('boards.f.height'), numIn('height', S.size.height, (v) => { S.size.height = v; keep(); }, { min: 5, placeholder: t('boards.f.auto') })),
       field(t('boards.f.copper'), selIn('copper', S.size.copper, [[2, '2'], [4, '4'], [6, '6']], (v) => { S.size.copper = Number(v); keep(); })), field(t('boards.f.seed'), numIn('seed', S.size.seed, (v) => { S.size.seed = v || 1; keep(); }, { min: 1, step: 1 }), t('boards.f.seed.hint'))));
     if (!S.board) { body.append(el('p', { className: 'bd-note' }, t('boards.noboard'))); return; }
     const b = S.board, e = ents(), open = D.ratsnest(b).length, ext = b.extent();
-    body.append(picture(e));
+    const pic = picture(e); body.append(pic, ...TE.controls(pic));
     body.append(el('p', { className: 'bd-note', 'data-boards-out': 'summary' }, t('boards.summary', { name: b.name, w: fx(ext[2] - ext[0], 1), h: fx(ext[3] - ext[1], 1), layers: b.copper, parts: b.parts.length, nets: b.nets.size, tracks: b.tracks.length, vias: b.vias.length, open })));
     if (S.build) {
       const k = S.build, st = el('div', { className: 'bd-stmt ' + (k.unrouted.length || k.errors ? 'bd-warn' : 'bd-good'), 'data-boards-out': 'build', role: 'status' }, el('p', {}, buildStatement()));
@@ -263,8 +262,9 @@ export function mountPanel(root, host) {
     } else if (S.unrouted && S.unrouted.length) body.append(el('p', { className: 'bd-warn', 'data-boards-out': 'unrouted' }, t('boards.b3d.left', { n: S.unrouted.length, names: S.unrouted.slice(0, 12).join(', ') }) + ' ' + t('boards.b3d.leftfix')));
     if (S.report && S.report.problems.length) body.append(problemList(S.report.problems, 8));
     body.append(el('div', { className: 'bd-row' }, (host.actions || []).map((a) => btn('host-' + a.id, a.label, () => a.run(ctx()))), btn('replace', t('boards.act.replace'), J.replace), btn('reroute', t('boards.act.reroute'), J.reroute), btn('saveBoard', t('boards.act.saveBoard'), J.saveBoard), btn('saveNetlist', t('boards.act.saveNetlist'), J.saveNetlist)));
+    { const had = handCount(); if (had.tracks || had.vias) body.append(el('p', { className: 'bd-note' + (S.armReplace ? ' bd-warn' : ''), 'data-boards-out': 'hand' }, S.armReplace ? t('boards.draw.replacewarn', had) : t('boards.draw.handnote', had))); }
     if (host.takeoff) {   // Send the parts list to TakeoffCraft: the engine is lib/takeoffout/partsout.js, the same one the circuit panel uses
-      const nb = el('input', { type: 'number', min: '1', step: '1', size: '5', value: tkBoards, 'data-boards': 'takeoff-boards', autocomplete: 'off' });
+      const nb = el('input', { className: 'field-cc',  type: 'number', min: '1', step: '1', size: '5', value: tkBoards, 'data-boards': 'takeoff-boards', autocomplete: 'off' });
       nb.addEventListener('change', () => { tkBoards = nb.value.trim(); });
       body.append(el('div', { className: 'bd-row', 'data-boards-out': 'takeoff' }, field(t('boards.takeoff.boards'), nb),
         btn('takeoff', t('boards.takeoff.send'), () => host.takeoff.send({ board: S.board.toJSON(), fields: S.fields, boards: Number(tkBoards) })),
@@ -281,6 +281,17 @@ export function mountPanel(root, host) {
     body.append(el('p', { className: 'bd-note' }, t('boards.parts.help')), el('div', { className: 'bd-scroll' }, tb));
   }
   function partMoved(p) { S.unrouted = null; S.build = null; const nets = new Set(Object.values(p.padNets).filter(Boolean)); S.board.tracks = S.board.tracks.filter((x) => !nets.has(x.net)); S.board.vias = S.board.vias.filter((x) => !nets.has(x.net)); stale(); keep(); say(t('boards.moved', { ref: p.ref })); render(); }
+
+  /** After a track or via was drawn, deleted or undone (message null: only the picture's own state changed). The checks and files are out of date; the open nets are read from the copper. */
+  TE = trackEditor({ t, el, sv, words, board: () => S.board, say, changed(message) {
+    if (message !== null && message !== '') {
+      S.drc = S.fab = S.files = S.compare = S.panel = S.panelFiles = S.odb = S.access = S.lenRes = S.lenAll = null; S.build = null; S.armReplace = false;
+      if (S.report) S.report = { ...S.report, problems: (S.report.problems || []).filter((p) => !String(p.id).startsWith('pcb:route.')) };
+      S.unrouted = E.handroute.openNets(S.board); keep(); pushProblems();
+      say(message + ' ' + (S.unrouted.length ? t('boards.draw.open', { n: S.unrouted.length, names: S.unrouted.slice(0, 12).join(', ') }) : t('boards.draw.allclosed')) + ((host.actions || []).some((a) => a.id === 'draw') ? ' ' + t('boards.draw.redraw') : ''), 'bd-good');
+    }
+    render();
+  } });
 
   // ---------------------------------------------------------------- the 3D view (0.12 CL.4)
   const VW = 640, VH = 440;
@@ -309,7 +320,7 @@ export function mountPanel(root, host) {
     const setView = (v) => () => { Object.assign(V, v, { zoom: 1 }); paint(2); put('view3', V); };
     const png = () => new Promise((res, rej) => { paint(2); canvas.toBlob((blob) => { if (!blob) { rej(new Error(t('boards.b3d.nopng'))); return; } host.download(base() + '-3d.png', blob, 'image/png'); res(t('boards.saved', { file: base() + '-3d.png' })); }, 'image/png'); });
     body.append(el('p', { className: 'bd-note' }, t('boards.b3d.help')), canvas,
-      el('div', { className: 'bd-row' }, [['angle', 'boards.b3d.v.angle'], ['top', 'boards.b3d.v.top'], ['bottom', 'boards.b3d.v.bottom'], ['front', 'boards.b3d.v.front']].map(([id, k]) => el('button', { type: 'button', className: 'bd-btn', 'data-boards-act': 'view-' + id, onclick: setView(E.view3d.VIEWS[id]) }, t(k))), btn('png3d', t('boards.b3d.png'), png)),
+      el('div', { className: 'bd-row' }, [['angle', 'boards.b3d.v.angle'], ['top', 'boards.b3d.v.top'], ['bottom', 'boards.b3d.v.bottom'], ['front', 'boards.b3d.v.front']].map(([id, k]) => el('button', { type: 'button', className: 'bd-btn btn-line btn-xs-cc', 'data-boards-act': 'view-' + id, onclick: setView(E.view3d.VIEWS[id]) }, t(k))), btn('png3d', t('boards.b3d.png'), png)),
       el('p', { className: 'bd-note', 'data-boards-out': '3d-summary' }, t('boards.b3d.summary', { parts: sc.stats.parts, copper: sc.stats.copperPrisms, holes: sc.stats.holes })));
     if (sc.notes.placeholders.length) body.append(el('p', { className: 'bd-note bd-warn', 'data-boards-out': '3d-placeholders' }, t('boards.b3d.placeholders', { refs: sc.notes.placeholders.join(', ') })));
     body.append(el('p', { className: 'bd-note' }, t('boards.b3d.note')));
@@ -394,10 +405,10 @@ export function mountPanel(root, host) {
     const cols = ['refs', 'qty', 'value', 'footprint', 'mpn', 'maker', 'lifecycle', 'checked', 'second'], tb = el('table', { className: 'bd-table', 'data-boards-out': 'bomtable' }, el('thead', {}, el('tr', {}, cols.map((c) => el('th', {}, t('boards.bom.col.' + c))))));
     const tbody = el('tbody', {}); tb.append(tbody);
     const setF = (r, k) => (v) => { S.fields[r.key] = { ...E.cleanFields(S.fields[r.key]), [k]: v }; if (k === 'lifecycle' && v !== 'unknown' && !S.fields[r.key].checked) S.fields[r.key].checked = today(); keep(); render(); };
-    const txt = (r, k) => { const i = el('input', { type: k === 'checked' ? 'date' : 'text', value: r[k], 'data-boards': 'bom-' + r.refs[0] + '-' + k }); i.addEventListener('change', () => setF(r, k)(i.value)); return i; };
+    const txt = (r, k) => { const i = el('input', { className: 'field-cc',  type: k === 'checked' ? 'date' : 'text', value: r[k], 'data-boards': 'bom-' + r.refs[0] + '-' + k }); i.addEventListener('change', () => setF(r, k)(i.value)); return i; };
     for (const r of R) tbody.append(el('tr', {}, el('td', {}, r.refs.join(' ')), el('td', { className: 'n' }, r.qty), el('td', {}, r.value), el('td', {}, r.footprint), el('td', {}, txt(r, 'mpn')), el('td', {}, txt(r, 'maker')),
       el('td', {}, selIn('bom-' + r.refs[0] + '-lifecycle', r.lifecycle, E.LIFECYCLE.map((x) => [x, t('boards.bom.state.' + x)]), setF(r, 'lifecycle'))), el('td', {}, txt(r, 'checked')), el('td', {}, txt(r, 'second'))));
-    body.append(el('div', { className: 'bd-scroll' }, tb), el('div', { className: 'bd-row' }, btn('bomCsv', t('boards.act.bomCsv'), J.bomCsv, true), el('button', { type: 'button', className: 'bd-btn', 'data-boards-act': 'bomOpen', onclick: () => pickFile('.csv', J.bomRead) }, t('boards.act.bomOpen'))));
+    body.append(el('div', { className: 'bd-scroll' }, tb), el('div', { className: 'bd-row' }, btn('bomCsv', t('boards.act.bomCsv'), J.bomCsv, true), el('button', { type: 'button', className: 'bd-btn btn-line btn-xs-cc', 'data-boards-act': 'bomOpen', onclick: () => pickFile('.csv', J.bomRead) }, t('boards.act.bomOpen'))));
     const hard = checks.filter((c) => c.severity !== 'info');
     if (hard.length) body.append(list(hard.slice(0, 20).map((c) => el('span', { className: c.severity === 'error' ? 'bd-err' : 'bd-warn' }, t('boards.bom.p.' + c.code.replace('bom.', ''), { refs: c.refs.join(' '), days: c.days || '' })))));
     body.append(el('p', { className: 'bd-note' }, t('boards.bom.note')));
@@ -436,14 +447,14 @@ export function mountPanel(root, host) {
       const tb = el('table', { className: 'bd-table', 'data-boards-out': 'groups' }, el('thead', {}, el('tr', {}, ['name', 'nets', 'tol', ''].map((k) => el('th', {}, k ? t('boards.len.col.' + k) : '')))));
       const tbody = el('tbody', {}); tb.append(tbody);
       S.groups.forEach((g, i) => tbody.append(el('tr', {}, el('td', {}, g.name + (g.example ? ' *' : '')), el('td', {}, (g.nets || []).length), el('td', { className: 'n' }, g.match && g.match.tolerance !== undefined && g.match.tolerance !== null ? fx(g.match.tolerance, 3) : '–'),
-        el('td', {}, el('button', { type: 'button', className: 'bd-x', 'data-boards-act': 'group-remove-' + i, 'aria-label': t('boards.len.remove'), 'data-bs-toggle': 'tooltip', 'data-bs-title': t('boards.len.remove'), onclick: () => { S.groups.splice(i, 1); S.lenRes = null; keep(); render(); } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }))))));
+        el('td', {}, el('button', { type: 'button', className: 'bd-x btn-icon-cc', 'data-boards-act': 'group-remove-' + i, 'aria-label': t('boards.len.remove'), 'data-bs-toggle': 'tooltip', 'data-bs-title': t('boards.len.remove'), onclick: () => { S.groups.splice(i, 1); S.lenRes = null; keep(); render(); } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }))))));
       body.append(el('div', { className: 'bd-scroll' }, tb));
       if (S.groups.some((g) => g.example)) body.append(el('p', { className: 'bd-note bd-warn' }, t('boards.len.exampleflag')));
     }
     body.append(el('div', { className: 'bd-grid' },
-      field(t('boards.len.g.name'), (() => { const i = el('input', { type: 'text', 'data-boards': 'g-name', value: S.newGroup.name }); i.addEventListener('input', () => { S.newGroup.name = i.value; }); return i; })()),
-      field(t('boards.len.g.nets'), (() => { const i = el('input', { type: 'text', 'data-boards': 'g-nets', value: S.newGroup.nets }); i.addEventListener('input', () => { S.newGroup.nets = i.value; }); return i; })()),
-      field(t('boards.len.g.tol') + ' (' + t('boards.unit.mm') + ')', (() => { const i = el('input', { type: 'number', step: 'any', min: 0, 'data-boards': 'g-tol', value: S.newGroup.tolerance }); i.addEventListener('input', () => { S.newGroup.tolerance = i.value; }); return i; })())));
+      field(t('boards.len.g.name'), (() => { const i = el('input', { className: 'field-cc',  type: 'text', 'data-boards': 'g-name', value: S.newGroup.name }); i.addEventListener('input', () => { S.newGroup.name = i.value; }); return i; })()),
+      field(t('boards.len.g.nets'), (() => { const i = el('input', { className: 'field-cc',  type: 'text', 'data-boards': 'g-nets', value: S.newGroup.nets }); i.addEventListener('input', () => { S.newGroup.nets = i.value; }); return i; })()),
+      field(t('boards.len.g.tol') + ' (' + t('boards.unit.mm') + ')', (() => { const i = el('input', { className: 'field-cc',  type: 'number', step: 'any', min: 0, 'data-boards': 'g-tol', value: S.newGroup.tolerance }); i.addEventListener('input', () => { S.newGroup.tolerance = i.value; }); return i; })())));
     body.append(el('div', { className: 'bd-row' }, btn('addGroup', t('boards.act.addGroup'), J.addGroup), btn('lengths', t('boards.act.lengths'), J.lengths, true)));
     const r = S.lenRes; if (!r) return;
     for (const g of r.groups) {
@@ -452,7 +463,7 @@ export function mountPanel(root, host) {
       const tb = el('table', { className: 'bd-table', 'data-boards-out': 'len-' + g.name }, el('thead', {}, el('tr', {}, ['net', 'length', 'delta', 'ps', ''].map((k) => el('th', { className: k && k !== 'net' ? 'n' : '' }, k ? t('boards.len.col.' + k) : '')))));
       const tbody = el('tbody', {}); tb.append(tbody);
       for (const row of g.rows) tbody.append(el('tr', {}, el('td', {}, row.net), el('td', { className: 'n' }, fx(row.length, 3)), el('td', { className: 'n ' + (row.ok ? '' : 'bd-err') }, fx(row.delta, 3)), el('td', { className: 'n' }, fx(row.deltaDelay, 1)),
-        el('td', {}, row.delta < -1e-9 && !row.ok ? el('button', { type: 'button', className: 'bd-btn', 'data-boards-act': 'tune-' + row.net, onclick: () => act('tune', () => J.tune(row.net, -row.delta)) }, t('boards.act.tune', { mm: fx(-row.delta, 2) })) : null)));
+        el('td', {}, row.delta < -1e-9 && !row.ok ? el('button', { type: 'button', className: 'bd-btn btn-line btn-xs-cc', 'data-boards-act': 'tune-' + row.net, onclick: () => act('tune', () => J.tune(row.net, -row.delta)) }, t('boards.act.tune', { mm: fx(-row.delta, 2) })) : null)));
       body.append(el('div', { className: 'bd-scroll' }, tb));
       for (const p of g.pairs) body.append(el('p', { className: 'bd-note ' + (p.ok ? '' : 'bd-err') }, t('boards.len.pair', { p: p.p, n: p.n, skew: fx(p.skew, 3), ps: fx(p.skewDelay, 1) })));
     }
@@ -462,9 +473,9 @@ export function mountPanel(root, host) {
 
   function renderLibrary(body) {
     body.append(el('p', { className: 'bd-note' }, t('boards.lib.help')));
-    body.append(el('div', { className: 'bd-grid' }, field(t('boards.lib.by'), (() => { const i = el('input', { type: 'text', 'data-boards': 'lib-by', value: S.libBy, maxlength: 60 }); i.addEventListener('change', () => { S.libBy = i.value.slice(0, 60); keep(); }); return i; })())));
+    body.append(el('div', { className: 'bd-grid' }, field(t('boards.lib.by'), (() => { const i = el('input', { className: 'field-cc',  type: 'text', 'data-boards': 'lib-by', value: S.libBy, maxlength: 60 }); i.addEventListener('change', () => { S.libBy = i.value.slice(0, 60); keep(); }); return i; })())));
     body.append(el('div', { className: 'bd-row' }, btn('libUpdate', t('boards.act.libUpdate'), J.libUpdate, true), btn('libApply', t('boards.act.libApply'), () => J.libApply(false)), btn('libApplyAll', t('boards.act.libApplyAll'), () => J.libApply(true)),
-      el('button', { type: 'button', className: 'bd-btn', 'data-boards-act': 'libOpen', onclick: () => pickFile('.json,application/json', J.libOpen) }, t('boards.act.libOpen')), btn('libSave', t('boards.act.libSave'), J.libSave)));
+      el('button', { type: 'button', className: 'bd-btn btn-line btn-xs-cc', 'data-boards-act': 'libOpen', onclick: () => pickFile('.json,application/json', J.libOpen) }, t('boards.act.libOpen')), btn('libSave', t('boards.act.libSave'), J.libSave)));
     if (S.libNote) body.append(el('p', { className: 'bd-note bd-good', 'data-boards-out': 'lib-note' }, S.libNote));
     const L = S.plib; if (!L) { body.append(el('p', { className: 'bd-note' }, t('boards.lib.none'))); return; }
     const sm = E.partslib.librarySummary(L);
@@ -640,9 +651,9 @@ export function mountPanel(root, host) {
   }
   function brMount(body) {
     if (!BR.dom) {
-      const search = el('input', { type: 'search', 'data-boards': 'br-search', 'aria-label': t('boards.br.search'), placeholder: t('boards.br.search.ph'), autocomplete: 'off' });
+      const search = el('input', { className: 'field-cc',  type: 'search', 'data-boards': 'br-search', 'aria-label': t('boards.br.search'), placeholder: t('boards.br.search.ph'), autocomplete: 'off' });
       search.addEventListener('input', () => { BR.text = search.value; BR.rows = BR.tree ? brRows() : []; BR.dom.tree.scrollTop = 0; brUpdateCounts(); brPaint(); });
-      const clear = el('button', { type: 'button', className: 'bd-btn', 'data-boards-act': 'br-clear', onclick: () => brOnly(null) }, t('boards.br.clear'));
+      const clear = el('button', { type: 'button', className: 'bd-btn btn-line btn-xs-cc', 'data-boards-act': 'br-clear', onclick: () => brOnly(null) }, t('boards.br.clear'));
       const tree = el('div', { className: 'bd-tree', role: 'tree', tabindex: '0', 'aria-label': t('boards.br.tree'), 'aria-multiselectable': 'true', 'data-boards-tree': '' });
       const inner = el('div', { className: 'bd-tree-in' }); tree.append(inner);
       tree.addEventListener('scroll', () => { BR.scroll = tree.scrollTop; brPaint(); });

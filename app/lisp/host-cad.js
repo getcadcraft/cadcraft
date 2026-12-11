@@ -23,7 +23,32 @@ import { findName as findStyle } from '../textstyles.js';
 import { entityBounds, textLayout, snapPoints, SNAP_KINDS } from '../geom.js';
 import { t } from '../i18n.js';
 import { vlaCall } from './vla-host.js';
+import { curveCall, NOT_A_CURVE } from './curve.js';   // MW.173: vlax-curve-…
 import { activeUcs, toWorld as ucsToWorld, toUcs, vecToWorld, vecToUcs } from '../ucs.js';
+import { aciHex } from '../doc.js';   // MW.411: grdraw / grvecs colours
+
+/**
+ * MW.411: the vectors of a grvecs list in the order given: [colour, [x y z], [x y z], colour, [x y z], [x y z] …] → [{ from, to, color }]
+ * (a pair of points with no colour before it keeps the colour before). `trans` is a 4 x 4 matrix (4 rows of 4) applied to the points.
+ * A list that is not in this shape is an error (a message the LISP side turns into its own).
+ */
+export function parseVecs(list, trans = null) {
+  if (!Array.isArray(list)) throw new Error('bad argument type: listp');   // i18n-ignore (an error code the LISP side turns into its own message)
+  const m = Array.isArray(trans) ? trans : null;
+  if (m && (m.length !== 4 || m.some((r) => !Array.isArray(r) || r.length !== 4 || r.some((v) => typeof v !== 'number')))) throw new Error('bad argument type: 4x4 matrix');   // i18n-ignore
+  const isPt = (v) => Array.isArray(v) && v.length >= 2 && v.length <= 3 && v.every((n) => typeof n === 'number' && Number.isFinite(n));
+  const tr = (v) => { const [x, y, z = 0] = v; return m ? [0, 1, 2].map((k) => m[k][0] * x + m[k][1] * y + m[k][2] * z + m[k][3]) : [x, y, z]; };
+  const out = [];
+  let color = 7;
+  for (let i = 0; i < list.length;) {
+    const v = list[i];
+    if (typeof v === 'number') { color = v; i++; continue; }
+    if (!isPt(v) || !isPt(list[i + 1])) throw new Error('bad argument type: grvecs list');   // i18n-ignore
+    out.push({ from: tr(v), to: tr(list[i + 1]), color });
+    i += 2;
+  }
+  return out;
+}
 
 export const PAUSE = '\\';
 const OSNAP_OVERRIDE = /^_?(non|none|end|endp|mid|int|cen|nea|per|qua|tan|ins|nod|app|ext|par|gcen|mtp)$/i;
@@ -71,6 +96,8 @@ export class CadHost {
     this.nested = null;          // a command (command …) started and that still runs: { name, done, error, promise }
     this.deleted = new Map();    // entdel'd objects (entdel again restores): id → { entity, map }
     this.tblPos = new Map();     // tblnext position per table
+    this.temp = [];              // MW.411: grdraw / grvecs lines (world units) while a routine runs
+    this.tempFn = null;
     this.making = null;          // entmake BLOCK … ENDBLK: { name, base, entities, attdefs }
   }
   get c() { return this.engine.c; }
@@ -497,6 +524,12 @@ export class CadHost {
     if (this.doc.blockEdit && this.doc.entities.has(id)) return { e: this.doc.entities.get(id), map: this.doc.entities, space: 'Model' };
     return null;
   }
+  /** MW.173: one vlax-curve- function on an object given as { e: entity name } or { vla: handle }. */
+  curve(op, ref, args = []) {
+    const id = ref && ref.vla ? (ref.vla.kind === 'Ent' ? vlaCall(this, 'toEname', ref.vla) : null) : ref?.e;
+    const f = id === null || id === undefined ? null : this.find(id);
+    return f ? curveCall(f.e, op, args) : { error: NOT_A_CURVE };
+  }
   /** `apps`: the application names (wildcards) of entget's optional list: their extended data comes back as the -3 group (ORS2.11). */
   entget(id, apps = []) {
     const sub = this.subOf(id);
@@ -711,7 +744,57 @@ export class CadHost {
     }
     return best ? [best.x, best.y, 0] : null;
   }
-  redraw() { this.ui.preview?.([]); return true; }
+  /**
+   * MW.411: follow the pointer. { track } → the next event as plain data: [5, [x y z]] a move (only with track), [3, [x y z]] a click,
+   * [2, code] a typed character, [11, 0] Enter or Space, [25, 0] a right-click. Points are in the UCS, as getpoint gives them.
+   */
+  async grread(o = {}) {
+    this.beforeInput?.();
+    this.errno = 0;
+    this.syncTemp();
+    const ev = await this.c.raw({ track: !!o.track });
+    const uc = activeUcs(this.doc);
+    const pt = (p) => { const q = toUcs(uc, p); return [q.x, q.y, 0]; };
+    switch (ev.type) {
+      case 'move': return [{ i: 5 }, pt(ev.point)];
+      case 'pick': return [{ i: 3 }, pt(ev.point)];
+      case 'key': return [{ i: 2 }, { i: ev.code }];
+      case 'menu': return [{ i: 25 }, { i: 0 }];
+      default: return [{ i: 11 }, { i: 0 }];
+    }
+  }
+  /** MW.411: the temporary vectors (grdraw, grvecs): lines kept here, shown through the engine's preview, never in the drawing. */
+  addTemp(segs) {
+    const uc = activeUcs(this.doc);
+    const w = (v) => ucsToWorld(uc, { x: v[0], y: v[1] });
+    for (const s of segs) {
+      const a = w(s.from), b = w(s.to), col = s.color;
+      const own = Number.isInteger(col) && col >= 0 && col <= 255 && col !== 7 ? aciHex(col) : null;   // 7, a number over 255 or below 0 (highlighted): the preview's own colour
+      this.temp.push({ type: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y, ...(own && own !== 'ink' ? { pcolor: own } : {}) });
+    }
+    this.syncTemp();
+    return true;
+  }
+  grdraw(o = {}) {
+    const ok = (v) => Array.isArray(v) && v.length >= 2 && v.every((n) => typeof n === 'number' && Number.isFinite(n));
+    if (!ok(o.from) || !ok(o.to)) throw new Error('bad argument type: point');   // i18n-ignore (an error code the LISP side turns into its own message)
+    return this.addTemp([{ from: o.from, to: o.to, color: o.highlight ? -1 : vnum(o.color) }]);
+  }
+  grvecs(o = {}) { return this.addTemp(parseVecs(o.list, o.trans)); }
+  /** The temporary lines go (redraw, the end of a run, an error, Esc): the engine's preview keeps only what a command put there. */
+  clearTemp() {
+    const had = this.temp.length > 0;
+    this.temp.length = 0;
+    if (had) this.syncTemp();
+  }
+  syncTemp() {
+    const e = this.engine;
+    if (!e) return;
+    if (this.temp.length) { this.tempFn ||= () => this.temp.slice(); e.c.preview(this.tempFn); }   // again each time: the overlay shows the new lines at once
+    else if (this.tempFn && e.previewFn === this.tempFn) e.c.preview(null);
+    else this.ui.preview?.([]);
+  }
+  redraw() { this.clearTemp(); this.ui.preview?.(this.engine?.previewFn && this.ui.cursor ? this.engine.preview(this.ui.cursor) : []); return true; }
   /** vla.js: properties, methods and collections of the drawing's objects (vla-host.js). */
   vla(op, h, ...args) { return vlaCall(this, op, h, args); }
   alert(msg) { return this.ui.choose ? this.ui.choose({ title: t('lisp.alert.title'), text: String(msg), buttons: [['cancel', t('lisp.alert.ok'), 'btn-plot']] }).then(() => true) : (this.print(String(msg)), true); }

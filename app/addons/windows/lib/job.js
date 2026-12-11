@@ -67,7 +67,7 @@ export function glassList(models) {
   for (const mod of models) for (const g of mod.glass) out.push({ id: g.id, window: mod.spec.no, w: g.w, h: g.h, qty: g.qty, build: g.build, area: Math.round(g.w * g.h * g.qty) / 1e6 });
   return out;
 }
-const cell = (v) => { const s = String(v ?? ''); return /[",\r\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const cell = (v) => { const s = String(v ?? ''), g = /^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s) ? "'" + s : s; return /[",\r\n]/.test(s) || /^[=+\-@\t\r]/.test(s) ? '"' + g.replace(/"/g, '""') + '"' : g; };
 export function glassCsv(rows, { head = {} } = {}) {
   const cols = ['id', 'window', 'w', 'h', 'qty', 'build', 'area'];
   return [cols.map((c) => cell(head[c] ?? c)).join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\r\n') + '\r\n';

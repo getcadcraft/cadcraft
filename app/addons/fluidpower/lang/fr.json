@@ -570,7 +570,7 @@
   "fluidpower.limits.filter": "Une résistance laminaire (linéaire) : pas de colmatage, pas de clapet de dérivation, pas de dépendance à la viscosité, pas de volume.",
   "fluidpower.paramdesc.flowmeter.qRated": "Débit nominal.",
   "fluidpower.paramdesc.flowmeter.dpRated": "Perte de charge au débit nominal (faible).",
-  "fluidpower.limits.flowmeter": "Donne le débit exact qui le traverse (« identifiant.q ») ; modélisé comme une petite résistance linéaire (un débitmètre sans perte de charge réelle fusionnerait deux réseaux), il entraîne la perte de charge indiquée. Pas de temps de réponse.",
+  "fluidpower.limits.flowmeter": "Donne le débit exact qui le traverse (« {id}.q ») ; modélisé comme une petite résistance linéaire (un débitmètre réellement sans perte de charge fusionnerait deux réseaux), il entraîne donc la perte de charge indiquée. Aucun temps de réponse.",
   "fluidpower.paramdesc.airsupply.pressure": "Pression relative de l'alimentation (6e5 = 6 bar).",
   "fluidpower.limits.airsupply": "Source de pression idéale de capacité illimitée à la température de référence : pas de compresseur, pas de sécheur, pas de pertes dans la conduite d'alimentation, pas de chute de pression en charge.",
   "fluidpower.paramdesc.reservoir.volume": "Volume.",

@@ -53,7 +53,7 @@ Select a polyline and type `PE`. A line, an arc or a spline you pick is first of
 - **Ltype gen** says whether a dashed linetype runs on along the whole polyline or starts again at each vertex.
 - **Reverse** changes the order of its vertices. **Multiple** (`M` at the first prompt) edits several polylines with the same options.
 
-Editing the vertices of a polyline in {{ui:Properties}} or with grips stays as it was: PEDIT has no vertex editor.
+PEDIT has no vertex editor: edit the vertices of a polyline in {{ui:Properties}}, or with [its grips and their menu](topic:grips-and-properties).
 
 ## In files
 

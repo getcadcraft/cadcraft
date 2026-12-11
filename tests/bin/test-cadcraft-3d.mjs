@@ -100,6 +100,7 @@ const { Workspace3D } = await load('ws3d-core.js');
 const { readDxf, writeDxf } = await load('dxf.js');
 const { saveDwg } = await load('dwg-save.js');
 const { importDwg } = await load('dwg-import.js');
+const { readDwg } = await load('dwg/read.js');
 const K = await import(pathToFileURL(path.join(APP, 'm3d/model.js')).href);
 
 function harness() {
@@ -381,6 +382,15 @@ const scr = (ws, x, y, z = 0) => { const k = ws.k, p = ws.cam.project([x * k, y 
     const ws2 = new Workspace3D({ doc: d2, engine: new Engine(d2, {}), host: {} });
     ws2.cam.setSize(800, 600);
     ok(ws2.applySaved() && ws2.cam.persp === false && ws2.styleKey === 'wire' && near(ws2.cam.eye[1], want.eye[1], 1e-9), 'the 3D tab opens on it');
+    // MW.579: Conceptual is saved and read back in DXF and DWG; a key this build does not know opens on the default style
+    ws.setStyle('concept');
+    const vc = back(readDxf(writeDxf(doc).text)), vcw = back(importDwg((await load('dwg/read.js')).readDwg(saveDwg(doc).bytes), { versionTag: 'AC1015' }));
+    ok(vc?.style === 'concept' && vcw?.style === 'concept', 'MW.579: style concept is saved in DXF and DWG and read back', JSON.stringify([vc?.style, vcw?.style]));
+    const dx = writeDxf(doc).text.replace(/concept/g, 'zzzzzzz');
+    const d3 = new Doc(); d3.load(readDxf(dx));
+    const ws3 = new Workspace3D({ doc: d3, engine: new Engine(d3, {}), host: {} });
+    ws3.cam.setSize(800, 600); ws3.applySaved();
+    ok(ws3.styleKey === 'edges' || ws3.styleKey === 'shaded', 'MW.579: an unknown style key opens on the default style', ws3.styleKey);
   }
 }
 {
@@ -454,6 +464,10 @@ const scr = (ws, x, y, z = 0) => { const k = ws.k, p = ws.cam.project([x * k, y 
   ok(ws.styleKey === 'hidden' && ws.style.mode === 'hidden', 'VSCURRENT H: hidden line');
   await type('VS', 'X');
   ok(ws.style.mode === 'xray', 'VS X: X-ray');
+  await type('VS', 'C');
+  ok(ws.styleKey === 'concept' && ws.style.mode === 'concept', 'VS C: Conceptual (MW.579)');
+  await type('VS', 'S');
+  ok(ws.styleKey === 'shaded' && ws.style.mode === 'shaded', 'VS S returns to Shaded');
   await type('COPYCLIP');
   ok(log.some((l) => /clipboard holds 2D objects/.test(l)), 'COPYCLIP on the 3D tab says the clipboard is for 2D objects');
   const lines = ws.lines();
@@ -461,6 +475,214 @@ const scr = (ws, x, y, z = 0) => { const k = ws.k, p = ws.cam.project([x * k, y 
 }
 
 // ---------------------------------------------------------------------------
+section('UCS Face (MW.280; ucs-face.js, ws3d-face.js, ucs-face-cmd.js)');
+{
+  const F = await load('ucs-face.js'), U = await load('ucs.js');
+  const nv = (a, b, t = 1e-9) => a.every((x, i) => near(x, b[i], t));
+  // a 100 × 60 rectangle at z = 40 as two triangles, with a split point in the middle of one side
+  const tris = [[[0, 0, 40], [50, 0, 40], [0, 60, 40]], [[50, 0, 40], [100, 0, 40], [100, 60, 40]], [[50, 0, 40], [100, 60, 40], [0, 60, 40]]];
+  const o = F.outlineOf(tris, [0, 0, 1]);
+  ok(o.flat && o.corners.length === 4 && o.corners.every((c) => c.to.length === 2), 'outline: four corners; a split point in a side is not a corner', JSON.stringify(o.corners.map((c) => c.p)));
+  let f = F.frameFromFace(o, [0, 0, 1], [8, 5, 40]);
+  ok(nv(f.o, [0, 0, 40]) && nv(f.x, [1, 0, 0]) && nv(f.y, [0, 1, 0]) && nv(f.z, [0, 0, 1]), 'near corner 0,0: origin there, X and Y into the face, Z the normal', JSON.stringify(f));
+  f = F.frameFromFace(o, [0, 0, 1], [95, 58, 40]);
+  ok(nv(f.o, [100, 60, 40]) && nv(f.x, [-1, 0, 0]) && nv(f.y, [0, -1, 0]), 'near the far corner: that corner, both axes still into the face', JSON.stringify(f));
+  f = F.frameFromFace(o, [0, 0, 1], [96, 3, 40]);
+  ok(nv(f.o, [100, 0, 40]) && nv(f.x, [0, 1, 0]) && nv(f.y, [-1, 0, 0]), 'a corner where the first side does not do: the other is X', JSON.stringify(f));
+  ok(!F.outlineOf([[[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[1, 0, 0], [1, 1, 1], [0, 1, 0]]], [0, 0, 1]).flat, 'triangles off one plane: not a flat face');
+  const a = F.cleanFrame({ o: [1e6 + 0.5, -2e6, 7], x: [3, 4, 0], y: [0, 0, 2] });
+  const p = [12.25, -3.5, 2];
+  ok(nv(F.worldToFrame(a, F.frameToWorld(a, p)), p, 1e-8) && near(Math.hypot(...a.x), 1, 1e-15), 'a point through the frame and back (far from 0,0 too)');
+  const xf = F.flipFrame(a, 'x'), yf = F.flipFrame(a, 'y');
+  ok(nv(xf.x, a.x) && nv(xf.y, a.y.map((v) => -v)) && nv(xf.z, a.z.map((v) => -v)) && nv(yf.y, a.y) && nv(yf.x, a.x.map((v) => -v)), 'Xflip keeps X, Yflip keeps Y; the frame stays right-handed');
+  ok(nv(F.turnFrame(f, Math.PI / 2).x, f.y), 'turned a quarter about its own Z: X becomes the old Y');
+  // old 2D records mean what they did; a plan frame is no more than a 2D UCS
+  const old = U.cleanUcs({ x: 5, y: 6, ang: 1 });
+  ok(old && !old.frame && old.x === 5 && old.ang === 1 && nv(U.ucsAxes(old).origin ? [U.ucsAxes(old).origin.x, U.ucsAxes(old).origin.y, U.ucsAxes(old).origin.z] : [], [5, 6, 0]), 'a saved 2D UCS reads and writes as before');
+  const flat = U.ucsFromAxes({ x: 5, y: 6, z: 0 }, { x: 0, y: 1, z: 0 }, { x: -1, y: 0, z: 0 });
+  ok(flat && !flat.frame && near(flat.ang, Math.PI / 2) && U.cleanUcs({ x: 0, y: 0, ang: 0, frame: { o: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0] } }) === null, 'a file\'s flat UCS has no frame; the world stays null');
+  ok(U.cleanUcs({ x: 0, y: 0, ang: 0, frame: { o: [0, 0, 'q'], x: [1, 0, 0], y: [0, 1, 0] } }) === null, 'a bad frame from a file is dropped');
+}
+{
+  const { doc, eng, host, ws, type, tick, log } = ws3d();
+  const nv = (a, b, t = 1e-6) => !!a && a.every((x, i) => near(x, b[i], t));
+  await type('BOX', '0,0', '@100,60', '40');
+  ws.view('iso');
+  const clickFace = async (x, y, z) => { const p = scr(ws, x, y, z); ws.move({ x: p.x, y: p.y }); ws.click(p.x, p.y); await tick(); };
+  eng.run('UCS'); await tick(); await type('F');
+  ok(eng.expects === 'string' && ws.inputMode() === 'face', 'UCS F waits for a face');
+  { const p = scr(ws, 8, 5, 40); ws.move({ x: p.x, y: p.y }); ok(ws.th.overlayState?.lines.length === 4, 'hovering outlines the face under the pointer'); }
+  await clickFace(8, 5, 40);
+  ok(eng.expects === 'keyword' && nv(ws.facePreview?.frame.o, [0, 0, 40]) && nv(ws.facePreview.frame.z, [0, 0, 1]), 'the click offers the frame on the corner', JSON.stringify(ws.facePreview?.frame));
+  await type('');
+  ok(!eng.busy && nv(doc.ucs?.frame.o, [0, 0, 40]) && nv(doc.ucs.frame.x, [1, 0, 0]) && nv(doc.ucs.frame.y, [0, 1, 0]) && ws.facePreview === null, 'Enter accepts: origin on the corner, Z up', JSON.stringify(doc.ucs));
+  await type('UCS', 'NA', 'S', 'Top');
+  eng.run('UCS'); await tick(); await type('F'); await clickFace(8, 5, 40);
+  const top = ws.facePreview.frame;
+  await type('N');
+  const next = ws.facePreview.frame;
+  ok(Math.abs(next.z[2]) < 1e-9, 'Next goes to a side face beside the top', JSON.stringify(next));
+  await type('X');
+  ok(nv(ws.facePreview.frame.x, next.x) && nv(ws.facePreview.frame.z, next.z.map((v) => -v)), 'Xflip turns it over about X');
+  await type('');
+  ok(doc.ucs.frame && Math.abs(doc.ucs.frame.z[2]) < 1e-9 && !nv(doc.ucs.frame.z, top.z), 'accepted: a system on the side');
+  await type('UCS', 'P');
+  ok(nv(doc.ucs?.frame.o, [0, 0, 40]) && nv(doc.ucs.frame.z, [0, 0, 1]), 'UCS Previous: the top again');
+  await type('UCS', 'Z', '90');
+  ok(nv(doc.ucs.frame.x, [0, 1, 0]) && nv(doc.ucs.frame.o, [0, 0, 40]), 'UCS Z turns about the face\'s own Z');
+  await type('UCS', 'W');
+  ok(doc.ucs === null, 'UCS World resets');
+  await type('UCS', 'NA', 'R', 'top');
+  ok(nv(doc.ucs?.frame.o, [0, 0, 40]) && nv(doc.ucs.frame.x, [1, 0, 0]), 'a face system saved by name comes back');
+  eng.run('UCS'); await tick(); await type('F'); await clickFace(8, 5, 40); eng.escape(); await tick();
+  ok(nv(doc.ucs.frame.o, [0, 0, 40]) && ws.facePreview === null, 'Esc at the option prompt changes nothing');
+  // the files
+  const { saveDwg } = await load('dwg-save.js');
+  const { importDwg } = await load('dwg-import.js');
+  const { readDwg } = await load('dwg/read.js');
+  const { writeDxf2000 } = await load('dxf2000.js').catch(() => ({}));
+  const check = (d, label) => {
+    ok(nv(d.ucs?.frame?.o, [0, 0, 40]) && nv(d.ucs.frame.x, [1, 0, 0]) && nv(d.ucs.frame.y, [0, 1, 0]), label + ': the current face system comes back', JSON.stringify(d.ucs));
+    ok(nv(d.ucsNamed.find((u) => u.name.toUpperCase() === 'TOP')?.frame?.o, [0, 0, 40]), label + ': and the saved one', JSON.stringify(d.ucsNamed));
+  };
+  const d1 = new Doc(); d1.load(readDxf(writeDxf(doc).text)); check(d1, 'DXF');
+  const d2 = new Doc(); d2.load(importDwg(readDwg(saveDwg(doc).bytes), { versionTag: 'AC1015' })); check(d2, 'DWG');
+  // a wedge: the slope
+  const w = ws3d();
+  await w.type('WEDGE', '0,0', '@100,60', '40');
+  w.ws.view('iso'); w.ws.view('front');
+  w.ws.view('top');
+  w.eng.run('UCS'); await w.tick(); await w.type('F');
+  { const p = scr(w.ws, 10, 5, 36); w.ws.click(p.x, p.y); await w.tick(); }
+  await w.type('');
+  const sl = w.doc.ucs?.frame, n = Math.hypot(40, 100);
+  ok(sl && nv(sl.z, [40 / n, 0, 100 / n]) && nv(sl.o, [0, 0, 40]), 'on the slope of a wedge: Z is the slope\'s outward normal, origin on its corner', JSON.stringify(w.doc.ucs));
+  // a cylinder's round side is refused; its flat top is not
+  const c = ws3d();
+  await c.type('CYLINDER', '0,0', '20', '50');
+  c.ws.view('front');
+  c.eng.run('UCS'); await c.tick(); await c.type('F');
+  { const p = scr(c.ws, 1, -20, 25); c.ws.click(p.x, p.y); await c.tick(); }
+  ok(c.eng.expects === 'string' && c.log.some((l) => /Curved surface/.test(l)), 'a round side is refused in words, and the prompt stays', c.log.slice(-2).join(' | '));
+  c.ws.view('top');
+  { const p = scr(c.ws, 0, 0, 50); c.ws.click(p.x, p.y); await c.tick(); }
+  ok(c.eng.expects === 'keyword' && near(c.ws.facePreview.frame.z[2], 1), 'the flat top is taken');
+  c.eng.escape(); await c.tick();
+  // the 2D tab
+  c.ws.active = false;
+  await c.type('UCS', 'F');
+  ok(c.doc.ucs === null && c.log.some((l) => /UCS Face works on the 3D tab/.test(l)), 'off the 3D tab UCS Face says where it works');
+}
+
+section('Drawing on a face (MW.280; face-plane.js, ocs.js shadowOf, ws3d-core.js, dxf.js, dxf2000.js, dwg-save.js)');
+{
+  const FP = await load('face-plane.js'), O = await load('ocs.js'), U = await load('ucs.js');
+  const { writeDxf2000 } = await load('dxf2000.js');
+  const nv = (a, b, t = 1e-6) => !!a && a.length === b.length && a.every((x, i) => near(x, b[i], t));
+  const F = await load('ucs-face.js');
+  // maths: a level face and a tilted one
+  const top = F.cleanFrame({ o: [0, 0, 40], x: [1, 0, 0], y: [0, 1, 0] });
+  const c1 = FP.onFace(top, { type: 'circle', layer: '0', cx: 20, cy: 20, r: 10 });
+  ok(c1.type === 'circle' && c1.cx === 20 && c1.cy === 20 && c1.z === 40 && !c1.ext, 'a circle on a level face: its place on the plan and its height');
+  const under = F.cleanFrame({ o: [100, 0, 0], x: [-1, 0, 0], y: [0, 1, 0] });   // the bottom face seen from below: Z down
+  const a1 = FP.onFace(under, { type: 'arc', layer: '0', cx: 10, cy: 0, r: 5, a0: 0, a1: Math.PI / 2 });
+  ok(a1.type === 'arc' && near(a1.cx, 90) && !a1.ext && !a1.z, 'an arc on a face turned down: mirrored on the plan, no plane kept', JSON.stringify(a1));
+  const n = Math.hypot(40, 100), sl = F.cleanFrame({ o: [0, 0, 40], x: [100 / n, 0, -40 / n], y: [0, 1, 0] });
+  ok(nv(sl.z, [40 / n, 0, 100 / n]), 'the slope frame: Z is the outward normal');
+  const c2 = FP.onFace(sl, { type: 'circle', layer: '0', cx: 30, cy: 20, r: 10 });
+  const sg = FP.segs3d(c2), onPlane = sg.every(([a, b]) => [a, b].every((p) => near((p[0] - 0) * 40 / n + (p[2] - 40) * 100 / n, 0, 1e-9)));
+  ok(c2.type === 'circle' && c2.ext && nv(c2.ext, sl.z) && onPlane && sg.length === 64, 'a circle on a slope keeps its normal; its outline lies in the slope plane', JSON.stringify(c2));
+  const wc = (() => { let x = 0, y = 0, z = 0; for (const [a] of sg) { x += a[0] / 64; y += a[1] / 64; z += a[2] / 64; } return [x, y, z]; })();
+  ok(nv(wc, F.frameToWorld(sl, [30, 20, 0]), 1e-6), 'and its middle is where the frame puts 30, 20', JSON.stringify(wc));
+  const sh = O.shadowOf(c2), bb = G.entityBounds(c2);
+  ok(sh.type === 'ellipse' && near(bb.maxY - bb.minY, 20, 1e-6) && near(bb.maxX - bb.minX, 20 * 100 / n, 1e-6), 'the 2D tabs see its plan shadow: an ellipse (bounds foreshortened in X)', JSON.stringify(bb));
+  const ln = FP.onFace(sl, { type: 'line', layer: '0', x1: 0, y1: 0, x2: 10, y2: 0 });
+  ok(near(ln.x2, 10 * 100 / n, 1e-9) && near(ln.z2, 40 - 10 * 40 / n, 1e-9) && ln.z1 === 40, 'a line on a slope keeps its three coordinates');
+  const tx = FP.onFace(sl, { type: 'text', layer: '0', x: 5, y: 5, h: 2, rot: 0, s: 'A', ha: 'left', va: 'baseline', wf: 1 });
+  ok(tx.ext && FP.segs3d(tx).length === 4, 'text on a slope: its box lies in the plane');
+  const flat = [];
+  FP.onFace(sl, { type: 'ellipse', layer: '0', cx: 0, cy: 0, mx: 5, my: 0, ratio: 0.5, t0: 0, t1: Math.PI * 2 }, { say: (t) => flat.push(t) });
+  ok(flat[0] === 'ellipse', 'a type with no plane yet is flattened and says so');
+
+  // through the commands, on the 3D tab
+  const { doc, eng, host, ws, type, tick, log } = ws3d();
+  await type('BOX', '0,0', '@100,60', '40');
+  ws.view('iso');
+  eng.run('UCS'); await tick(); await type('F');
+  { const p = scr(ws, 8, 5, 40); ws.move({ x: p.x, y: p.y }); ws.click(p.x, p.y); await tick(); }
+  await type('');
+  ok(doc.ucs?.frame && near(doc.ucs.frame.o[2], 40) && U.faceDrawing(doc), 'UCS Face on the top: drawing on a face is on while the 3D tab is open');
+  await type('CIRCLE', '20,20', '10');
+  let cc = doc.get(lastId(doc));
+  ok(cc?.type === 'circle' && near(cc.cx, 20) && near(cc.cy, 20) && near(cc.r, 10) && near(cc.z, 40) && !cc.ext, 'typed centre 20,20 and radius 10: the circle lies on the top, 20 in from the corner', JSON.stringify(cc));
+  const lb = ws.lines();
+  const t3 = [...(lb.batches3d?.values() || [])].flat();
+  ok(t3.length === 64 * 6 && t3.every((v, i) => i % 3 !== 2 || near(v, 40 * doc.model3d.k, 1e-9)), 'the 3D view draws it at z = 40', String(t3.length));
+  await type('LINE', '0,0', '@50,0', '');
+  cc = doc.get(lastId(doc));
+  ok(cc?.type === 'line' && cc.z1 === 40 && cc.z2 === 40 && near(cc.x2, 50), 'a line typed on the top');
+  ws.active = false;
+  ok(!U.faceDrawing(doc) && U.activeUcs(doc) === doc.ucs, 'with the 3D tab closed the UCS is what it was (its shadow on the plan)');
+  ws.active = true;
+  // a wedge: a polyline drawn by clicks lies on the slope
+  const w = ws3d();
+  await w.type('WEDGE', '0,0', '@100,60', '40');
+  w.ws.view('top');
+  w.eng.run('UCS'); await w.tick(); await w.type('F');
+  { const p = scr(w.ws, 10, 5, 36); w.ws.click(p.x, p.y); await w.tick(); }
+  await w.type('');
+  w.ws.view('iso');
+  const sf = w.doc.ucs.frame;
+  const spots = [[20, 10, 40 - 0.4 * 20], [60, 30, 40 - 0.4 * 60], [60, 10, 40 - 0.4 * 60]];
+  w.eng.run('PLINE'); await w.tick();
+  for (const q of spots) { const p = scr(w.ws, ...q); w.ws.move({ x: p.x, y: p.y }); w.ws.click(p.x, p.y); await w.tick(); }
+  await w.type('');
+  const pl = w.doc.get(lastId(w.doc));
+  const pts = pl && FP.segs3d(pl)?.flatMap(([a, b]) => [a, b]);
+  const near3 = (a, b) => nv(a, b, 1e-4);
+  ok(pl?.type === 'poly' && pl.ext && pts.length === 4 && near3(pts[0], spots[0]) && near3(pts[1], spots[1]) && near3(pts[3], spots[2]), 'a polyline drawn by clicks on the slope passes through the clicked places on the slope', JSON.stringify(pts));
+  ok(pts.every((p) => near((p[0]) * 40 / n + (p[2] - 40) * 100 / n, 0, 1e-6)) && nv(pl.ext, sf.z, 1e-9), 'and every point of it lies in the slope plane');
+  const pb = G.entityBounds(pl);
+  ok(near(pb.maxX, 60, 1e-4) && near(pb.minX, 20, 1e-4) && near(pb.maxY, 30, 1e-4), 'its plan shadow is what is seen from above', JSON.stringify(pb));
+  // a plane through DXF R12, DXF 2000 and DWG
+  w.eng.run('CIRCLE'); await w.tick(); await w.type('30,20', '10');
+  w.eng.run('TEXT'); await w.tick(); await w.type('4,4', '2', '0', 'Slope');
+  const ents = () => [...w.doc.model.values()];
+  const wantTypes = ['poly', 'circle', 'text'];
+  const kept = (d, label) => {
+    const all = [...d.model.values()];
+    for (const t of wantTypes) {
+      const e = all.find((x) => x.type === t && x.ext);
+      ok(e && nv(e.ext, sf.z, 1e-9), label + ': the ' + t + ' keeps its plane', JSON.stringify(e));
+    }
+    const c = all.find((x) => x.type === 'circle' && x.ext);
+    ok(c && near(c.cx, c2.cx, 1e-6) && near(c.cy, c2.cy, 1e-6) && near(c.z, c2.z, 1e-6) && near(c.r, 10, 1e-9), label + ': the circle\'s plane coordinates and elevation come back', JSON.stringify(c));
+    const p = all.find((x) => x.type === 'poly' && x.ext);
+    const q = FP.segs3d(p).flatMap(([a, b]) => [a, b]);
+    ok(near3(q[0], spots[0]) && near3(q[3], spots[2]), label + ': the polyline is where it was in space');
+  };
+  const dx = writeDxf(w.doc).text;
+  ok(/\r?\n210\r?\n[-\d.e]+\r?\n220\r?\n[-\d.e]+\r?\n230\r?\n[-\d.e]+\r?\n/.test(dx), 'DXF R12: extrusion groups 210, 220, 230 are written');
+  const d1 = new Doc(); d1.load(readDxf(dx)); kept(d1, 'DXF R12');
+  const dx2 = writeDxf2000(w.doc, {}).text;
+  ok((dx2.match(/\r?\n210\r?\n/g) || []).length >= 3, 'DXF 2000: extrusion groups for the circle, the polyline and the text', String((dx2.match(/\r?\n210\r?\n/g) || []).length));
+  const d2 = new Doc(); d2.load(readDxf(dx2)); kept(d2, 'DXF 2000');
+  const d3 = new Doc(); d3.load(importDwg(readDwg(saveDwg(w.doc).bytes), { versionTag: 'AC1015' })); kept(d3, 'DWG');
+  // other programs' files: an object in a tilted plane is kept there, one drawn from below stays as it was read (plan, height)
+  const own = ['0', 'CIRCLE', '8', '0', '10', '5.0', '20', '5.0', '30', '2.0', '40', '3.0', '210', '0.0', '220', '-0.7071067811865476', '230', '0.7071067811865476'];
+  const dxfIn = (rows) => ['0', 'SECTION', '2', 'ENTITIES', ...rows, '0', 'ENDSEC', '0', 'EOF'].join('\n') + '\n';
+  const dd = new Doc(); dd.load(readDxf(dxfIn(own)));
+  const ce = [...dd.model.values()][0];
+  ok(ce?.type === 'circle' && ce.ext && near(ce.ext[1], -Math.SQRT1_2) && near(ce.z, 2) && near(ce.cx, 5), 'a foreign circle in a tilted plane keeps it (it was flattened before)', JSON.stringify(ce));
+  const down = ['0', 'CIRCLE', '8', '0', '10', '5.0', '20', '5.0', '30', '2.0', '40', '3.0', '210', '0.0', '220', '0.0', '230', '-1.0'];
+  const dn = new Doc(); dn.load(readDxf(dxfIn(down)));
+  const de = [...dn.model.values()][0];
+  ok(de?.type === 'circle' && !de.ext && near(de.cx, -5) && near(de.z, -2), 'one drawn from below stays flattened as before (mirrored plan, height)', JSON.stringify(de));
+  // editing on a 2D tab turns it into its shadow
+  const moved = G.txEntity(c2, [1, 0, 0, 1, 5, 0]);
+  ok(moved.type === 'ellipse' && !moved.ext, 'moved on a 2D tab, an object on a slope becomes its plan shadow');
+}
+
 section('Files: DXF R12');
 const audit = (file) => {
   const py = path.join(ROOT, 'tools/cadcraft-test/venv/bin/python');

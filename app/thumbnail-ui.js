@@ -67,8 +67,8 @@ export function installThumbnailUi({ root, el, t, doc, canvases = [], openFile =
           el('p', { className: 'cc-note' }, it.file.name),
           el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { pvOpen: it.file.name }, onclick: () => { chosen = it.file; d.close(); } }, t('pv.open')))));
       const d = el('dialog', { className: 'cc-dialog cc-ask', 'aria-labelledby': 'cc-pv-h', dataset: { pv: '' } },
-        el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-pv-h' }, t('pv.title'))), body,
-        el('div', { className: 'cc-plot-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { pvClose: '' }, onclick: () => d.close() }, t('pv.close'))));
+        el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-pv-h' }, t('pv.title'))), body,
+        el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { pvClose: '' }, onclick: () => d.close() }, t('pv.close'))));
       d.addEventListener('keydown', (e) => e.stopPropagation());
       d.addEventListener('close', async () => {
         for (const it of items) if (it.url) URL.revokeObjectURL(it.url);

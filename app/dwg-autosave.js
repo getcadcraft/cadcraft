@@ -60,7 +60,7 @@ export function wireAutosave({ autosave, doc, tabs, view = null, open, journal =
     const d = tabs.docOf(id);
     if (!d || !d.dirty) return null;
     if (id === tabs.active && view?.paneState) d.vports = view.paneState();
-    const { bytes } = saveDwg(d, { version: '2018' });
+    const { bytes } = saveDwg(d, { version: '2018', keepLinkData: true });
     const m = d.meta;
     return { data: bytes, meta: { name: m.name || 'Drawing1', source: m.source || '', saveFormat: m.saveFormat || '', dwgVersion: m.dwgVersion || '', format: m.format || '' } };
   }

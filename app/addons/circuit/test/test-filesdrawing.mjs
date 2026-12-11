@@ -7,7 +7,7 @@
  *   2. .asc and .kicad_sch written from the drawing read back to the same nets and values as the sheet-based round trip (and the same notes, word for word)
  *   3. the open and save logic (the commands' DOM-free functions): .circuit.json, .asc, .kicad_sch, the deck; a drawing that already holds a circuit; the importer's content
  *   4. lessons: build on the drawing, check each step by reading the drawing, the same readings as on the sheet; fault exercises: fault in the solver only, the drawing is not changed
- *   node public_html/assets/apps/cadcraft/dev/addons/circuit/test/test-filesdrawing.mjs [--verbose]
+ *   node public_html/assets/apps/cadcraft/0.14/addons/circuit/test/test-filesdrawing.mjs [--verbose]
  */
 import fs from 'node:fs';
 import path from 'node:path';

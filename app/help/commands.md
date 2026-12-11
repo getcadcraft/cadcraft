@@ -3,7 +3,7 @@ title: Command reference
 summary: Every command in the CadCraft drafting app, with its aliases, the questions it asks, its options and defaults.
 section: reference
 order: 20
-keywords: commands, aliases, command list, area, perimeter, measuregeom, line, pline, circle, arc, trim, offset, dimlinear, block, insert, layout, plot, zoom, help, copyclip, cutclip, pasteclip, pasteorig, copybase, duplicate, selectall
+keywords: commands, aliases, command list, area, perimeter, measuregeom, line, pline, circle, arc, trim, offset, dimlinear, block, insert, layout, plot, zoom, help, copyclip, cutclip, pasteclip, pasteorig, copybase, duplicate, selectall, rectang, square, polygon, star, polygon by edge
 ---
 
 Type a command name or an alias and press {{key:Enter}} or {{key:Space}}. Case does not matter, and a leading `_`, `-`, `.` or `'` is ignored. Type `HELP` (or `?`) to print a short list of every command in the command line history; press {{key:F1}} for this help.
@@ -53,18 +53,21 @@ Aliases: `A`.
 
 Aliases: `REC`, `RECTANGLE`. A closed polyline.
 
-- `Specify first corner point [Fill/3Point]`, `Specify other corner point`. Type `@width,height` for the second corner.
+- `Specify first corner point [Fill/3Point/Square]`, `Specify other corner point`. Type `@width,height` for the second corner.
 - `F` (Fill): None, Solid, Hatch, Brick or Timber. The rectangle comes with that fill as its own ({{cmd:SHAPEFILL}}), in one undo step.
 - `3P` (3Point): the first corner, a second point that gives the length and the angle of the first side, then a point on the other side that gives the width. The rectangle can be at any angle. For walls the same choice is on {{cmd:WALLRECT}} (it runs {{cmd:WALLROT}}).
+- `S` (Square; in the lab): `Specify first corner of square [Fill/Angle]`, `Specify other corner or side length [Angle]`. The side is the larger of the two distances, across or up, and the square goes toward the pointer. Type a number for the side length. With `A` (Angle) the first side runs from the corner to the second point (its length is the side), and the square lies to the left of that direction.
 
 ### POLYGON
 
 Aliases: `POL`. A regular polygon as a closed polyline.
 
 - `Enter number of sides <4>` (3 to 1024)
-- `Specify center of polygon`
+- `Specify center of polygon [Edge/Star]`
 - `Enter an option [Inscribed in circle/Circumscribed about circle] <I>`
-- `Specify radius of circle`: click or type a point; its distance sets the size and its direction turns the polygon.
+- `Specify radius of circle`: click or type a point, or type the radius; it sets the size. The bottom side is always horizontal.
+- `E` (Edge; in the lab): `Specify first endpoint of edge`, `Specify second endpoint of edge`. The polygon is built on that side, counterclockwise from the first end to the second, so it lies to the left of that direction; pick the ends the other way round to put it on the other side. The second end takes a typed distance, `distance<angle` or `@x,y` as {{cmd:LINE}} does.
+- `S` (Star, 3 to 512 points; in the lab): `Specify center of star`, `Specify outer radius of star` (a point puts one tip there; a typed radius puts a tip straight up), `Specify inner radius of star`. Enter takes the value shown: for five points or more it makes the sides run straight from tip to tip, as in a drawn star; for three or four it is half the outer radius. The star is one closed polyline with two vertices for each point.
 
 ### ELLIPSE
 
@@ -118,7 +121,7 @@ Aliases: `SFILL`; or {{ui:Fill a shape}} in the Draw More menu. Gives closed sha
 
 ### MODELBG
 
-Aliases: `MBG`. Sets the color of the drawing area in model space: `Theme` (follow the page theme, the default), `White`, `Grey`, `Black` or `Custom` (type `#rrggbb` or a color word). The crosshair, the selection and crossing colors and the snap marks change color where they would not show on the one you chose. Sheets keep the theme. The choice is kept in this browser, not in the drawing; Settings has the same choice.
+Aliases: `MBG`. Sets the color of the drawing area in model space: `Theme` (follow the page theme, the default), `White`, `Gray`, `Black` or `Custom` (type `#rrggbb` or a color word). The crosshair, the selection and crossing colors and the snap marks change color where they would not show on the one you chose. Sheets keep the theme. The choice is kept in this browser, not in the drawing; Settings has the same choice.
 
 ### ORIGINMARK
 
@@ -222,7 +225,13 @@ Aliases: `CO`, `CP`. Copies as many times as you give points.
 
 - `Select objects`
 - `Specify base point [Displacement]`
-- `Specify second point [Undo]`, repeated until Enter. `U` takes back the last copy.
+- `Specify second point [Array/Measure/Divide/Undo]`, repeated until Enter. `U` takes back the last copy.
+
+`Measure` (`M`) places copies at a typed spacing: give the distance, then a point that sets the direction and how far. A copy goes at every multiple of the distance from the base point, as long as it fits (for 2000 and an end point 9000 away: at 2000, 4000, 6000 and 8000).
+
+`Divide` (`D`) spreads copies evenly: give the number of equal parts, then the end point. With 4 parts and an end point 8000 away, copies go at 2000, 4000, 6000 and 8000. `End` asks whether one goes on the end point itself (Yes unless you change it); with No, the copies stop at 6000.
+
+Both show the copies under the pointer before you click, place at most 9999 copies, and one undo takes them all back. At the command line or in a script: `COPY`, select, `0,0`, `M`, `2000`, `9000,0`. You can also drag a selection with the right mouse button to move or copy it ([Mouse, trackpad and touch](topic:mouse-trackpad-touch)).
 
 ### ROTATE
 
@@ -274,6 +283,34 @@ Aliases: `ALP`; or {{ui:Modify}} › {{ui:More}} › {{ui:Align and distribute}}
 
 Aliases: `LASERCUT`; or {{ui:View}} › {{ui:More}} › {{ui:Laser…}}. Opens the Laser panel over the drawing: what each layer does (cut, score, engrave, fill, picture), the preview, GRBL G-code to save, and framing and sending over Web Serial. See [Send a drawing to a laser](topic:laser-cutting).
 
+### BOXJOINT
+
+Aliases: none; or {{ui:View}} › {{ui:More}} › {{ui:Box with finger joints…}}. Draws the panels of a laser-cut box with finger joints from its sizes, the material thickness and the kerf. `-BOXJOINT` does the same at the command line. See [Make a box with finger joints](topic:box-with-finger-joints).
+
+### VPHIDE
+
+Aliases: `VPH`; or {{ui:Sheets}} › {{ui:More}} › {{ui:Hide in viewport}}. Hides the objects you pick in one viewport of a sheet only; the model and the other viewports still show them. See [Viewport class and layer overrides](topic:viewport-overrides).
+
+### VPSHOW
+
+Aliases: `VPS`; or {{ui:Sheets}} › {{ui:More}} › {{ui:Show in viewport}}. Brings back objects hidden in a viewport: the hidden ones are drawn pale, pick one or choose `All`. See [Viewport class and layer overrides](topic:viewport-overrides).
+
+### CHAMFERNOTE
+
+Aliases: `CHN`; or {{ui:Annotate}} › {{ui:More}} › {{ui:Chamfer note}}. Pick a chamfer line and the note (2 x 45°, 2 x 2, C2 or length and angle) is placed at once, on a leader or along the chamfer, and follows the chamfer. Option `Settings`; the same settings are on the {{ui:Mechanical…}} page of the Dimension style manager, with decimals and a count written first (4x). A line-arc chamfer is read along the arc's tangent. See [Dimension a plan](topic:dimensions).
+
+### LAYTRANS
+
+Aliases: `LTR`; or the layer tools menu › {{ui:Translate layers…}}. Pairs the layers of the drawing with the layers of a standard (by hand, by equal names, or from a saved map) and moves every object to its new layer; the emptied layers are removed. See [Organize a drawing with layers](topic:layers).
+
+### SVGIN
+
+Aliases: `SVGIMPORT`; or {{ui:Draw}} › {{ui:More}} › {{ui:SVG drawing}}. Brings in an SVG file as lines, arcs, circles, polylines, splines and solid fills, loose or as one block; Open and drag and drop take an SVG too. See [Bring in an SVG drawing as objects you can edit](topic:bring-in-svg).
+
+### READYOUTLINE
+
+Aliases: `ROL`; or {{ui:Draw}} › {{ui:More}} › {{ui:Ready outlines}}. Draws a star, heart, arrow, gear outline, slot, cross, ring or tag from typed sizes, with rounded corners, as a closed polyline. `-READYOUTLINE` does the same at the command line. See [Draw a star, heart, arrow, gear outline, slot, cross, ring or tag](topic:ready-outlines).
+
 ### STRETCH
 
 Aliases: `S`; or {{ui:Stretch}}. `Select objects to stretch`: drag crossing windows (or type `C`, or `CP` for a crossing polygon) over the ends to move. `Specify base point [Displacement]`, `Specify second point`. Points inside the windows move: line ends, polyline vertices (arc segments keep their height), dimension points; circles, ellipses, text, points and blocks move whole when their center or insertion point is inside. A selection made before the command keeps the crossing windows (and lassos) that made it, so they stretch the same way. Without a window, the objects move whole.
@@ -283,7 +320,7 @@ Aliases: `S`; or {{ui:Stretch}}. `Select objects to stretch`: drag crossing wind
 Aliases: `AR`; or {{ui:Array}}. `Select objects`, then `Enter array type [Rectangular/POlar] <Rectangular>` (ARRAY only).
 
 - Rectangular starts at 4 columns × 3 rows, spaced 1.5 times the objects' size, shown as a preview. `Enter an option [COUnt/Spacing/COLumns/Rows/eXit] <X>`: `COU` asks columns and rows, `S` the distances between columns and between rows (negative goes left or down), `COL` and `R` one direction each.
-- Polar asks `Specify center point of array`, starts at 6 items all the way round, rotated. `Enter an option [Items/Fill angle/ROTate items/eXit] <X>`: `I` items, `F` the angle to fill (+ counterclockwise, − clockwise), `ROT` Yes or No.
+- Polar asks `Specify center point of array`, starts at 6 items all the way round, rotated. `Enter an option [Items/Fill angle/Rows/ROTate items/ASsociative/eXit] <X>`: `I` items, `F` the angle to fill (+ counterclockwise, − clockwise), `R` rows of rings (how many, then the distance between rings along the radius; a negative distance goes towards the center and is refused when a ring would pass it), `ROT` Yes or No.
 - {{key:Enter}} (eXit) makes the copies, as plain objects. One undo step.
 - `AS` (ASsociative) switches between plain copies and an array that stays editable: one object you change later with {{cmd:ARRAYEDIT}}, by its grips or in Properties. The choice is remembered ({{cmd:ARRAYASSOCIATIVITY}}); it starts on plain copies.
 
@@ -291,8 +328,9 @@ Aliases: `AR`; or {{ui:Array}}. `Select objects`, then `Enter array type [Rectan
 
 Copies along a curve. `Select objects`, then `Select path curve`: a line, arc, circle, ellipse, polyline or spline (not one of the objects being arrayed). The path starts at its end nearer the objects, and the first item is the objects where they are.
 
-- `Enter an option [Method/Items/SPacing/ALign/ASsociative/eXit] <X>`, with a preview. `M`: `Divide` spreads the items evenly over the whole path, `Measure` puts one every so far along it. `I`: the number of items (with Measure, 0 means as many as fit; a number past the end of the path is held to what fits). `SP`: the distance between items along the path (switches to Measure). `AL`: Yes turns each item to follow the path, No keeps them upright.
-- `AS` as in {{cmd:ARRAY}}. With it on, the array keeps its own copy of the path's shape: editing the path curve afterwards does not move the items.
+- `Enter an option [Method/Items/SPacing/Rows/ALign/FOllow path/ASsociative/eXit] <X>`, with a preview. `M`: `Divide` spreads the items evenly over the whole path, `Measure` puts one every so far along it. `I`: the number of items (with Measure, 0 means as many as fit; a number past the end of the path is held to what fits). `SP`: the distance between items along the path (switches to Measure). `AL`: Yes turns each item to follow the path, No keeps them upright. `R`: rows, then the distance between rows: a row is the same stations moved to the left of the curve's direction at each station (negative = to the right), so every row has the same number of items.
+- `FO` (Follow path, Yes when you start): the curve is marked and the array follows it. Edit the curve (grips, MOVE, STRETCH, a change in Properties) and the items move along the new shape in the same undo step. Erase the curve and the array stays as it was, no longer following. A copy of the array alone does not follow the curve; a copy of the array and its curve together follows the copied curve. The mark travels in DXF and DWG files. An array made before this does not follow a curve.
+- `AS` as in {{cmd:ARRAY}}. With it on, the array keeps its own copy of the path's shape, which is what it shows when it does not follow a curve.
 - It refuses a path that is not a curve, and one item.
 
 ### ARRAYEDIT
@@ -300,13 +338,13 @@ Copies along a curve. `Select objects`, then `Select path curve`: a line, arc, c
 Changes an array made with ASsociative. `Select array` (or select it first). It prints what the array is now, then asks until {{key:Enter}}:
 
 - Rectangular: `COL` columns and their spacing, `R` rows and their spacing, `A` the angle the columns run at.
-- Polar: `I` items, `F` the fill angle, `ROT` rotate items Yes or No.
-- Path: `M` Divide or Measure, `I` items, `SP` spacing, `AL` align with the path.
+- Polar: `I` items, `F` the fill angle, `R` rows (count, then distance between rings), `ROT` rotate items Yes or No.
+- Path: `M` Divide or Measure, `I` items, `SP` spacing, `R` rows (count, then distance), `AL` align with the path, `FO` Follow path: Yes keeps following, No stops following (the array keeps its shape), Pick a new curve ties the array to another curve and the items go onto it.
 - `S` (Source) opens the objects the array repeats, on their own, like the block editor. Draw and edit there; {{cmd:ARRAYCLOSE}} saves or discards, and every item follows.
 - `REP` (REPlace): `Select replacement objects`, `Specify base point of the replacement objects`, then click the items to replace, {{key:Enter}}. Those items show the replacement instead; the replacement objects leave the drawing and live in the array. `RES` (RESet) shows the source objects in every item again.
 - Each change is one undo step. It refuses plain copies, a plain block reference and an array on a locked layer.
 
-The same numbers are in Properties under Array, and the array has grips: its base point moves it, the grip at the second item sets the spacing, the grip past the last item sets the count (polar: the second item sets how many items, the last item the fill angle). {{cmd:EXPLODE}} turns an array back into plain copies.
+The same numbers are in Properties under Array, and the array has grips: its base point moves it, the grip at the second item sets the spacing, the grip past the last item sets the count (polar: the second item sets how many items, the last item the fill angle). Polar and path arrays with rows also have a grip at the second row (the distance between rows) and one past the last row (the number of rows). Properties also has Rows, Row distance and, for a path array, Follows path (No stops it following; to follow a curve again use ARRAYEDIT). {{cmd:EXPLODE}} turns an array back into plain copies.
 
 ### ARRAYCLOSE
 
@@ -447,6 +485,13 @@ Copies objects to the clipboard with a base point you pick; pasting places that 
 - `Specify base point`
 - `Select objects to copy`
 
+### CUTBASE
+
+{{ui:Cut with base point}} in the {{ui:More}} menu. As COPYBASE, then the objects are erased (one undo step). Viewports stay on their sheet.
+
+- `Specify base point`
+- `Select objects to cut` (skipped when objects are already selected)
+
 ### PASTECLIP
 
 {{key:Mod+V}}, or {{ui:Paste}} in the {{ui:Edit}} group. The copy follows the cursor, hanging from the lower-left corner of its extents (or its center, or the `COPYBASE` point; see [CadCraft settings](topic:settings)).
@@ -481,7 +526,19 @@ Asks `Select objects` (with every option below) and leaves what you chose select
 
 ### QSELECT
 
-Aliases: `QS`. In the browser, the {{ui:Quick select}} dialog (see [Select objects](topic:select-objects#select-by-a-rule-quick-select)). Without it, the command line asks `Enter object type`, `Enter property`, `Enter operator [=/<>/>/</*/Select all] <=>` and `Enter value`. The matches become the selection.
+Aliases: `QS`. In the browser, the {{ui:Quick select}} dialog (see [Select objects](topic:select-objects#select-by-a-rule-quick-select)). Without it, the command line asks `Enter object type`, `Enter property`, `Enter operator [=/<>/>/</*/Select all] <=>` and `Enter value`. The matches become the selection. The dialog also keeps {{ui:Saved filters}}; at any `Select objects` prompt `Q` opens it.
+
+### -QSELECT
+
+Aliases: `-QS`. Asks `Name of the saved filter (? lists them)` and selects what that filter matches. See [Saved filters](topic:select-objects#keep-a-rule-saved-filters).
+
+### SELECTIONSET
+
+Aliases: `NAMEDSEL`. Opens the {{ui:Selection sets}} panel. See [Selection sets](topic:select-objects#keep-a-selection-selection-sets).
+
+### -SELECTIONSET
+
+Aliases: `-NAMEDSEL`. `Selection sets [Save/SElect/Add/Remove/Hide/SHow/Isolate/End/ReVeal/REName/Delete/?] <?>`, then the set's name (Save asks for objects first).
 
 ### SELECTSIMILAR
 
@@ -559,11 +616,11 @@ Aliases: `DJL`. `Select dimension to add jog [Remove]`, then `Specify jog locati
 
 ### QDIM
 
-No aliases. `Select geometry to dimension`, then `Specify dimension line position [Continuous/Staggered/Baseline/Ordinate/Radius/Diameter/datumPoint]`. Dimensions several objects in one step, from the ends of lines and polyline segments, centers of circles and arcs, points and block references. A position above or below the objects measures across, one beside them measures up. `Continuous` chains the points, `Baseline` measures all from the first, `Staggered` nests pairs from the middle out, `Ordinate` gives each point its distance from the datum (`datumPoint` picks a new one), `Radius` and `Diameter` dimension every circle and arc picked. The mode is remembered. Everything it makes is one undo step. Says so when there are fewer than two points, or no arcs or circles for Radius and Diameter.
+No aliases. `Select geometry to dimension`, then `Specify dimension line position [Continuous/Staggered/Baseline/Ordinate/Radius/Diameter/datumPoint]`. Dimensions several objects in one step, from the ends of lines and polyline segments, centers of circles and arcs, points and block references. A block reference is dimensioned as it stands, without exploding it: its insertion point, the corners of its outline and the circles inside it (its holes, which Radius and Diameter dimension too). A position above or below the objects measures across, one beside them measures up. `Continuous` chains the points, `Baseline` measures all from the first, `Staggered` nests pairs from the middle out, `Ordinate` gives each point its distance from the datum (`datumPoint` picks a new one), `Radius` and `Diameter` dimension every circle and arc picked. The mode is remembered. Everything it makes is one undo step. The dimensions of a block reference are tied to it: move, rotate or scale the block and they follow (the Radius and Diameter ones of its holes do not). Says so when there are fewer than two points, or no arcs or circles for Radius and Diameter.
 
 ### DIMBREAK
 
-Aliases: `DBREAK`. `Select dimensions to add or remove breaks`, then `Break where other objects cross [Auto/Manual/Remove] <Auto>`. `Auto` leaves a gap in the dimension and extension lines wherever another object crosses them, and works the gaps out again when those objects or the dimension move. `Manual` (one dimension) asks two points and leaves a gap between them. `Remove` takes every gap off. The gap is 1.5 times the dimension's text height.
+Aliases: `DBREAK`. `Select dimensions to add or remove breaks`, then `Break where other objects cross [Auto/Manual/Remove] <Auto>`. `Auto` leaves a gap in the dimension and extension lines wherever another object crosses them, and where they cross text (single-line or paragraph text, another dimension's text, a multileader's note, text in a block), as wide as the text's box; it works the gaps out again when those objects or the dimension move. `Manual` (one dimension) asks two points and leaves a gap between them. `Remove` takes every gap off. The gap is 1.5 times the dimension's text height.
 
 ### DIMSPACE
 
@@ -620,6 +677,12 @@ Aliases: `DTU`. `Units in the text of new dimensions [Drawing units/mm/cm/m/km]`
 ### REVCLOUD
 
 Aliases: `RC`. Prints `Arc length: … Type: …`, then `Specify first point [Arc length/Object/Rectangular/Polygonal/Freehand]`. Rectangular asks `Specify opposite corner`; Polygonal `Specify next point (Enter closes the cloud) [Undo]`; Freehand follows the pointer until a click or {{key:Enter}}; `O` asks `Select object` and `Reverse direction? [Yes/No] <N>` and turns the object into the cloud. `A` asks `Specify the length of each arc`. `R`, `P` and `F` choose the type for the next cloud. The result is a closed polyline of arcs.
+
+`S` ({{ui:Scale}}) asks `Arc length scale [FIxed/ANnotation]`. `FIxed` is the usual way: the length you type is in drawing units. With `ANnotation` the length is in millimeters on paper (10 until you type another) and is multiplied by the drawing's annotation scale when a cloud is drawn, so clouds look alike on sheets of different scales: 5 draws arcs of 250 units at 1:50 and 500 at 1:100 in a millimeter drawing. A cloud drawn on a sheet itself takes the paper length as it is. Each way keeps its own length. The choice and the lengths are saved with the drawing, in DWG and DXF. Clouds already drawn do not change when the scale does.
+
+### COMPAREFILE
+
+Aliases: `DWGCOMPARE`. Picks a DWG or DXF from disk, asks which of the two is older, and shows the differences in color over the drawing with a bar for Previous, Next, Side by side, clouds round the changes and Close. See [Compare with another file](topic:history#compare-with-another-file).
 
 ### MLEADER
 
@@ -803,7 +866,7 @@ Aliases: `ATT`, `DDATTDEF`, `-ATTDEF`; or {{ui:Blocks}} › {{ui:More}} › {{ui
 
 ### OFFICESTANDARD
 
-Alias: `OFFSTD`. Says which office standard is in force for this drawing and where it comes from: the drawing's own record, your team's shared one, or your Default Policies (text heights `all.anno.*`); with none, the program's own sizes. `[Import/Layers/Title block/Clear/eXit]`: `Import` reads a `cc-office-standard` .json (the record SuperCad and BimCraft write) into this drawing, saved with it in DWG and DXF; `Layers` adds the office layers the drawing lacks, in one undo step, and never removes one; `Title block` lists the office's fields with this drawing's own values; `Clear` removes the drawing's own record. Annotative text and dimension heights follow the standard in force. See [Units, papers and scales](topic:units-papers-scales).
+Alias: `OFFSTD`. Says which office standard is in force for this drawing and where it comes from: the drawing's own record, your team's shared one, or your Default Policies (text heights `all.anno.*`); with none, the program's own sizes. `[Import/Layers/Title block/Clear/eXit]`: `Import` reads a `cc-office-standard` .json (the record SuperCad and BimCraft write) into this drawing, saved with it in DWG and DXF; `Layers` adds the office layers the drawing lacks, in one undo step, and never removes one; `Title block` lists the office's fields with this drawing's own values; `Clear` removes the drawing's own record. Annotative text and dimension heights follow the standard in force. See [Units, papers and scales](topic:units-papers-scales). To check a drawing's layers, styles and blocks against a standards file, see [Check a drawing against standards](topic:check-standards).
 
 ### BPARAMS
 
@@ -819,7 +882,7 @@ Alias: `PBX`. Writes a block and its parameters as a Library item file (`name.it
 
 ### BEDIT and BCLOSE
 
-`BE`; or {{ui:Blocks}} › {{ui:More}} › {{ui:Edit block}}. `Enter block name to edit <the selected reference's block>` opens the block editor. `BCLOSE` asks `Close the block editor on "…" [Save/Discard] <Save>`; the banner's {{ui:Save block}} and {{ui:Discard changes}} do the same. Everything done in the editor is one undo step.
+`BE`; or {{ui:Blocks}} › {{ui:More}} › {{ui:Edit block}}; or double-click a block reference (a block with attributes opens its attribute editor instead). With one block reference selected, `BE` opens that block at once. Otherwise it asks `Block to edit [Name/Pick] <the last block you edited>`: type a name (any case; the start of a name is enough when only one block starts that way, and with several the list is shown and you are asked again), type `P` and click a block in the drawing, or press {{key:Enter}} to take the block shown in `<…>` (nothing is shown until you have edited one, and Enter then ends the command). A reference to a dynamic block opens the block's definition. `BCLOSE` asks `Close the block editor on "…" [Save/Discard] <Save>`; the banner's {{ui:Save block}} and {{ui:Discard changes}} do the same. Everything done in the editor is one undo step.
 
 ### BCONSTRUCTION
 
@@ -837,9 +900,9 @@ Aliases: `-PUBLISH`; or {{ui:All sheets in one PDF}} in the {{ui:Plot to PDF}} d
 
 Aliases: `SSM`, `SHEETSETMANAGER`. Brings you to the {{ui:Sheet set}} section of the left panel: sheets from many drawings, numbered and titled, their title blocks filled from the set, published as one PDF. See [Sheet sets](topic:sheet-sets).
 
-### XATTACH, XREF
+### XATTACH, XREF, XREFPANEL
 
-{{cmd:XATTACH}} (`XA`): pick a DWG or DXF, then its insertion point. {{cmd:XREF}} (`XR`, `-XREF`): `Linked drawings [?/Attach/Reload/Bind/Detach] (Enter: ?)`; with more than one link, pick one of its references or type `N` and its name. See [Linked drawings](topic:files#linked-drawings-external-references).
+{{cmd:XATTACH}} (`XA`): pick a DWG or DXF, answer `Kind [Attach/Overlay] <Attach>`, then its insertion point. {{cmd:XREFPANEL}} (`LINKS`) opens the Linked drawings panel. {{cmd:XREF}} (`XR`, `-XREF`): `Linked drawings [?/Attach/Reload/Bind/Detach/Kind] (Enter: ?)`; with more than one link, pick one of its references or type `N` and its name. See [Linked drawings](topic:files#linked-drawings-external-references).
 
 ### COUNT
 
@@ -850,7 +913,7 @@ Aliases: `BCOUNT`; or {{ui:Blocks}} › {{ui:More}} › {{ui:Count blocks}}. `Se
 Aliases: `I`, `DDINSERT`.
 
 - `Enter block name or [File/Library] <last block>` (case does not matter). `F` asks for a DWG or DXF, then the whole drawing or one of its blocks; a name already used asks {{ui:Keep existing}} or {{ui:Rename}}. `L` opens the library panel.
-- `Specify insertion point [Scale/Rotate]`. `S` asks `Specify scale factor`, `R` asks `Specify rotation angle`; both are remembered.
+- `Specify insertion point [Scale/Rotate]`. `S` asks `Specify scale factor`, `R` asks `Specify rotation angle`. What you type lasts until that insert is placed: every new insert starts at rotation 0 and scale 1.
 - When the block already stands next to objects that repeat elsewhere without it, a line says how many places are suggested and the prompt gains `suGgested`: `G` shows them; click near one to put the block there, `A` for all of them, {{key:Enter}} to go back. They take the rotation of their neighbors and default attribute values. Drawings over 20,000 objects in the open space are not searched.
 - Then `Enter <prompt> (<TAG>) <default>` for each attribute the block asks for. See [Block attributes](topic:attributes).
 
@@ -885,6 +948,14 @@ Or {{ui:Blocks}} › {{ui:More}} › {{ui:Delete blocks}}. `Select block to dele
 ### MINSERT
 
 {{cmd:MINSERT}} places a block in rows and columns: block name, insertion point, scale, rotation, number of rows and columns, and the distances between them. The whole set turns with the rotation. Each one is its own reference (10,000 at most), so any of them can be moved or erased afterward.
+
+### CONTENT
+
+Aliases: `ADC`; or {{ui:Blocks}} › {{ui:More}} › {{ui:Content from a drawing}}. Lists another drawing's blocks, layers, linetypes, text styles and dimension styles and brings the ones you tick into this drawing. See [Content from a drawing](topic:content-from-a-drawing).
+
+### TOOLPALETTES
+
+Aliases: `TP`; or {{ui:Blocks}} › {{ui:More}} › {{ui:Tool palettes}}. Shows the {{ui:Tool palettes}} panel: tabs of your own blocks, hatches and commands, filled by dragging from the drawing, shared as a `.cctoolpalette` file. See [Tool palettes](topic:tool-palettes).
 
 ### BLOCKSPALETTE
 
@@ -986,7 +1057,7 @@ Aliases: `MKVP`; or right-click a rectangle on the model and choose {{ui:Make vi
 
 ### UCS
 
-No aliases. A coordinate system of your own; not an edit. `Specify origin of UCS [NAmed/OBject/Previous/World/Z/3point] <World>`: a point is a new origin, then `Specify point on X-axis (Enter keeps the angle)`. `Z`: `Specify rotation angle about Z axis <90>`. `3`: origin, a point on the positive X axis, a point on the positive-Y side. `OB`: `Select object to align UCS`. `NA`: `[Restore/Save/Delete/?]` and a name. The view turns so the new X axis is level. See [Turn the view and use your own coordinates](topic:ucs-and-turned-view).
+No aliases. A coordinate system of your own; not an edit. `Specify origin of UCS [NAmed/OBject/Previous/World/Z/3point/Face] <World>`: a point is a new origin, then `Specify point on X-axis (Enter keeps the angle)`. `Z`: `Specify rotation angle about Z axis <90>`. `3`: origin, a point on the positive X axis, a point on the positive-Y side. `OB`: `Select object to align UCS`. `NA`: `[Restore/Save/Delete/?]` and a name. `F` (on the 3D tab): `Click a flat face of a solid, near the corner for the origin`, then `Enter an option [Next/Xflip/Yflip] <Accept>`; drawing commands do not draw on the face yet. The view turns so the new X axis is level. See [Turn the view and use your own coordinates](topic:ucs-and-turned-view).
 
 ### PLAN
 
@@ -1155,7 +1226,7 @@ Aliases: `LA`. Jumps to the {{ui:Layers}} panel.
 
 ### LINETYPE, LWEIGHT, LTSCALE
 
-{{cmd:LINETYPE}} (`LT`): `Enter linetype for new objects` — `ByLayer`, `ByBlock` or a name (`?` lists them: Continuous, the drawing's own, and DASHED, HIDDEN, CENTER, PHANTOM, DOT, DASHDOT, BORDER, DIVIDE with their `2` (half) and `X2` (double) sizes). {{cmd:LWEIGHT}} (`LW`): the lineweight for new objects in mm, or `ByLayer`, `ByBlock`, `Default`. {{cmd:LTSCALE}} (`LTS`): the drawing's linetype scale (undoable). {{cmd:LWDISPLAY}} (`LWT`): `Show lineweights [ON/OFF]` — the same as the {{ui:LWT}} button in the status bar. See [Line weights and linetypes](topic:units-papers-scales#line-weights-and-linetypes).
+{{cmd:LINETYPE}} (`LT`) opens the {{ui:Linetype manager}} (list with previews, {{ui:Load…}} and {{ui:Save to file…}} for `.lin` files, {{ui:New…}}, {{ui:Delete}}, {{ui:Add ready set}}, {{ui:Make current}}; see [Linetypes with text and shapes](topic:units-papers-scales#linetypes-with-text-and-shapes)). `-LINETYPE` (`-LT`) asks at the command line, for scripts: `Enter linetype for new objects` — `ByLayer`, `ByBlock` or a name (`?` lists them: Continuous, the drawing's own, and DASHED, HIDDEN, CENTER, PHANTOM, DOT, DASHDOT, BORDER, DIVIDE with their `2` (half) and `X2` (double) sizes). {{cmd:LWEIGHT}} (`LW`): the lineweight for new objects in mm, or `ByLayer`, `ByBlock`, `Default`. {{cmd:LTSCALE}} (`LTS`): the drawing's linetype scale (undoable). {{cmd:LWDISPLAY}} (`LWT`): `Show lineweights [ON/OFF]` — the same as the {{ui:LWT}} button in the status bar. See [Line weights and linetypes](topic:units-papers-scales#line-weights-and-linetypes).
 
 ### RENAME, LAYMRG, LAYDEL
 
@@ -1475,6 +1546,8 @@ Draws a line with a break symbol, for a view that is cut short. It says the curr
 
 ### AUDIT
 
+To check a drawing against the office's layers and styles, use {{cmd:CHECKSTANDARDS}}.
+
 Checks the open drawing for damage and repairs it. For ends that almost meet and lines that are a fraction of a degree off, see {{cmd:CLEANUP}}. {{cmd:AUDIT}} looks at every object in the model, on the sheets and inside blocks, and at the layer table, and lists what it finds by kind:
 
 - numbers that are not finite or are absurdly large;
@@ -1488,6 +1561,14 @@ Then it asks `Fix them? [Yes/No]`. `No` changes nothing. `Yes` repairs everythin
 
 It refuses nothing, but it only checks what CadCraft itself draws: data kept for other programs (3D solids, OLE objects) is not opened.
 
+
+### STANDARDS
+
+Saves this drawing's layers, text and dimension styles, linetypes and blocks as a `.ccstandards` file, and attaches or detaches the files this drawing is checked against. See [Check a drawing against standards](topic:check-standards).
+
+### CHECKSTANDARDS
+
+Lists where the drawing differs from its attached standards files, grouped by check. Click a finding to select and zoom to it; {{ui:Fix}}, {{ui:Fix all}} and {{ui:Ignore}}; each fix is one undo step. See [Check a drawing against standards](topic:check-standards). {{cmd:AUDIT}} is for damage; this is for the office's own rules.
 
 ### RECOVER
 
@@ -1535,7 +1616,7 @@ Each letter is ordinary single-line text on the current layer in the current tex
 
 ### ETRANSMIT
 
-Aliases: `ARCHIVE`, `ETR`. Packs the open drawing and everything it uses into one zip, to send a job to a consultant or a print shop: the drawings it links (and the ones those link, as far as they go), its pictures, PDF underlays, the font files its text styles name, the plot style table file its sheets name, and a report text that lists every file. The paths inside the packed drawings are made relative, so the zip opens on another computer as it is; a path that already fits is left as written. Your drawing on disk is not changed: the pack is built from a copy saved the way {{cmd:SAVE}} would write it. A linked drawing that is loaded in CadCraft is saved inside the packed drawing.
+Aliases: `ARCHIVE`, `ETR`. Packs the open drawing and everything it uses into one zip, to send a job to a consultant or a print shop: the drawings it links (and the ones those link, as far as they go, but not their overlays), its pictures, PDF underlays, the font files its text styles name, the plot style table file its sheets name, and a report text that lists every file. The paths inside the packed drawings are made relative, so the zip opens on another computer as it is; a path that already fits is left as written. Your drawing on disk is not changed: the pack is built from a copy saved the way {{cmd:SAVE}} would write it. A linked drawing stays a link in the packed drawing, and its file is packed beside it with the path made relative.
 
 In CadCraft Studio the files are read from beside the drawing when the program is allowed to. In a browser, and for anything Studio is not allowed to read, the dialog lists the files under "Not found: pick them", with {{ui:Pick the files}} and {{ui:Pick a folder}}. A file with the same name is found anywhere in a folder you pick. Fonts that are not found are listed in the report only: they are read from the computer that opens the drawing. A DWG whose paths had to change is written again by CadCraft's DWG writer; the report says which files were.
 

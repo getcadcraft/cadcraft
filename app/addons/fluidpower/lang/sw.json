@@ -570,6 +570,7 @@
   "fluidpower.limits.filter": "Upinzani wa kimstari (wa mstari ulionyooka): hakuna kuziba, hakuna vali ya kupita, hakuna kutegemea mnato, hakuna ujazo.",
   "fluidpower.paramdesc.flowmeter.qRated": "Mtiririko uliokadiriwa.",
   "fluidpower.paramdesc.flowmeter.dpRated": "Kushuka kwa shinikizo kwenye mtiririko uliokadiriwa (dogo).",
+  "fluidpower.limits.flowmeter": "Huripoti mtiririko kamili unaopita ndani yake (\"{id}.q\"); umeundwa kama upinzani mdogo wa mstari (mita ya kweli isiyo na upotevu wa shinikizo ingeunganisha mitandao miwili), kwa hiyo hugharimu upotevu wa shinikizo uliotajwa. Hakuna muda wa majibu.",
   "fluidpower.paramdesc.airsupply.pressure": "Shinikizo la kipimo la usambazaji (6e5 = bar 6).",
   "fluidpower.limits.airsupply": "Chanzo bora cha shinikizo chenye uwezo usio na kikomo kwenye halijoto ya marejeo: hakuna kibanaji, hakuna kikaushio, hakuna hasara za bomba la usambazaji, hakuna kushuka kwa shinikizo chini ya mzigo.",
   "fluidpower.paramdesc.reservoir.volume": "Ujazo.",

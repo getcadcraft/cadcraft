@@ -93,7 +93,7 @@ export class LispSession {
     r.reset?.();
     this.cad.engine = this.engine;
     try { return await job(r); }
-    finally { this.busy = false; this.out.flush(); }
+      finally { this.busy = false; this.out.flush(); this.cad.clearTemp(); this.engine.rawReset?.(); }   // MW.411: grdraw / grvecs lines never outlive the run
   }
 
   /** Load a file's text (kind: 'lsp' | 'dcl'); a .dcl only goes into the session's files for load_dialog. */
@@ -136,5 +136,5 @@ export class LispSession {
     return res;
   }
 
-  stop() { if (this.runner) this.runner.stop(); this.out.write('\n' + t('lisp.stopped') + '\n'); }
+  stop() { this.cad.clearTemp(); if (this.runner) this.runner.stop(); this.out.write('\n' + t('lisp.stopped') + '\n'); }
 }

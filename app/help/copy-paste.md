@@ -3,7 +3,7 @@ title: Copy, paste and duplicate
 summary: Copy objects to CadCraft's clipboard (and as a picture for other programs), paste them where you click or in place, duplicate with the pointer, and bring work across from another drawing or tab.
 section: tasks
 order: 45
-keywords: copy, cut, paste, paste in place, duplicate, clipboard, copyclip, cutclip, pasteclip, pasteorig, copybase, ctrl c, ctrl v, ctrl x, ctrl d, between drawings, another tab, base point
+keywords: cutbase, cut with base point, copy, cut, paste, paste in place, duplicate, clipboard, copyclip, cutclip, pasteclip, pasteorig, copybase, ctrl c, ctrl v, ctrl x, ctrl d, between drawings, another tab, base point
 ---
 
 ## What you will learn
@@ -35,9 +35,15 @@ Press {{key:Mod+Shift+V}}, or choose {{ui:Paste in place}} in the {{ui:More}} me
 
 {{key:Esc}} before the click leaves nothing behind. The duplicate is one undo step and does not touch the clipboard.
 
+## Drag a copy with the right button
+
+Select the objects, press the right mouse button on one of them, drag, and release. Choose {{ui:Copy here}} for a copy, or {{ui:Paste as block}} for one block of the selection with the originals kept. Neither touches the clipboard. See [Drag selected objects with the right button](topic:mouse-trackpad-touch#drag-selected-objects-with-the-right-button).
+
 ## Cut
 
 Press {{key:Mod+X}}, or choose {{ui:Cut}} in the {{ui:More}} menu. The objects go on the clipboard and are erased from the drawing, in one undo step. Paste them back with {{key:Mod+V}} or {{key:Mod+Shift+V}}.
+
+To cut with a base point you choose, type {{cmd:CUTBASE}} (or choose {{ui:Cut with base point}} in the {{ui:More}} menu), click the point, select the objects and press {{key:Enter}}. Pasting then places that point where you click. One {{key:Mod+Z}} brings the objects back. Viewports stay on their sheet.
 
 ## Between drawings and tabs
 

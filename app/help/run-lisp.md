@@ -3,7 +3,7 @@ title: Run LISP routines
 summary: What CadCraft's LISP runs (functions, prompts, commands, objects, dialogs, vla objects), how to type LISP on the command line, and what it does not have yet.
 section: reference
 order: 48
-keywords: lisp, routine, lsp, dcl, dialog, command, defun, entget, ssget, vla, vlax, vl, getpoint, error, compatibility, what works
+keywords: vlax-curve, curve, distance along, lisp, routine, lsp, dcl, dialog, command, defun, entget, ssget, vla, vlax, vl, getpoint, error, compatibility, what works
 ---
 
 ## What you will learn
@@ -28,6 +28,93 @@ At a prompt, an expression answers it: at "Specify radius" type `(* 2 12.5)` for
 - **Dialogs:** `.dcl` files with `load_dialog`, `new_dialog`, `action_tile`, `set_tile`, `get_tile`, `start_list`, `start_dialog`, `done_dialog`. Buttons, edit boxes, list boxes, popup lists, toggles, radio buttons, rows, columns and boxes all show. A routine that writes its dialog to a temporary file works too.
 - **Objects:** `vl-load-com` (it does nothing; nothing needs loading), the `vl-` list and string functions, `vl-catch-all-apply`, and `vla-get-…` / `vla-put-…` properties, `vla-…` methods and `vlax-for` over the Blocks, Layers and Layouts collections, model space and block definitions, with variants and safe arrays.
 
+## Curve functions
+
+A routine can ask a curve about itself, for example to number manholes along a pipe line or to place a block every 25 units along a polyline. They work on lines, arcs, circles, polylines (with arc segments), ellipses and splines. Give the object by its name (`(car (entsel))`) or as a `vla` object.
+
+| Function (all start with `vlax-curve-`) | What you get |
+|---|---|
+| `getStartPoint`, `getEndPoint`, `getStartParam`, `getEndParam` | the ends of the curve |
+| `getPointAtParam`, `getPointAtDist` | the point at a parameter, or at a distance from the start |
+| `getParamAtPoint`, `getParamAtDist` | the parameter at a point on the curve, or at a distance |
+| `getDistAtPoint`, `getDistAtParam` | the distance from the start along the curve |
+| `getClosestPointTo` (point, optional extend), `getClosestPointToProjection` (point, direction, optional extend) | the point of the curve nearest yours, the second as seen along a direction |
+| `getFirstDeriv`, `getSecondDeriv` | how the point moves as the parameter grows |
+| `getArea` | the area; an open curve counts as closed by a straight side, a line is 0 |
+| `isClosed`, `isPeriodic`, `isPlanar` | `T` or `nil` |
+
+**What the parameter means:** on a line it is the distance from the start; on an arc or circle the angle in radians (an arc's end angle is always larger than its start); on an ellipse its own parameter angle; on a polyline the vertex number, so `1.5` is halfway along the second segment; on a spline its knot value. Points are in world coordinates, with the object's elevation as z. A distance, parameter or point that is not on the curve gives `nil`; an object that is not a curve (text, a block, a ray or an infinite line) gives an error that `vl-catch-all-apply` can catch. With extend, lines and arcs run on, as do an elliptical arc round its ellipse and the first and last segment of an open polyline. A point you picked is seldom exactly on the curve: pass it through `getClosestPointTo` before you ask for its parameter or distance.
+
+Distances on splines and ellipses are measured the way {{cmd:MEASURE}} measures them, so a routine's marks land where MEASURE puts its own. A polyline saved by another program as a 3D polyline is flat in CadCraft, and an arc that was drawn from below starts at its other end. The functions need no setting and change none.
+
+### Try it: a point every 25 units
+
+1. Save this as a text file named `every25.lsp`:
+
+```
+(defun c:EVERY25 ( / pick en total d)
+  (if (setq pick (entsel "\nPick a curve: "))
+    (progn
+      (setq en (car pick)
+            total (vlax-curve-getDistAtParam en (vlax-curve-getEndParam en))
+            d 0.0)
+      (while (<= d total)
+        (entmake (list '(0 . "POINT") (cons 10 (vlax-curve-getPointAtDist en d))))
+        (setq d (+ d 25.0)))))
+  (princ))
+```
+
+2. Draw a line from `0,0` to `100,0`.
+3. Run {{cmd:APPLOAD}} and load the file.
+4. Type `EVERY25` and pick the line. Five points appear, at 0, 25, 50, 75 and 100. One undo ({{key:Ctrl+Z}}) takes them all back.
+
+It works the same on an arc, a circle, a polyline, an ellipse or a spline.
+
+## Follow the pointer in a routine
+
+`(grread)` waits for the next thing the person does and returns it as a list. `(grread T)` also returns every move of the pointer, at most one for each screen frame, so a loop of `grread` never runs ahead of the person.
+
+| The person | `grread` returns |
+|---|---|
+| moves the pointer (only with `T`) | `(5 (x y z))` |
+| clicks | `(3 (x y z))`: the point under the pointer, no object snap (call `osnap` on it if you want one) |
+| types a character | `(2 code)`: `(2 97)` for `a`. The character does not reach the command line |
+| presses Enter or Space | `(11 0)` |
+| right-clicks | `(25 0)` |
+
+Esc stops the routine as at every prompt. Points are in the current UCS, as `getpoint` gives them. Bit 1 of the second argument returns moves like `T` does; bits 4 and 8 (cursor shapes) are accepted and ignored.
+
+`(grdraw from to color)` and `(grvecs list)` draw temporary lines: `color` is an index (1 is red), and -1, a number over 255 or a fourth argument of `T` draws in the preview colour. `grvecs` takes `(color from to color from to …)`, a pair of points with no colour in front keeps the one before it, and an optional 4 x 4 matrix moves the points. These lines are never in the drawing: they are not saved or plotted, a window selection does not select them, and `(redraw)` removes them. They also go when the routine ends, fails or is cancelled.
+
+DRAGBOX follows the pointer with a rectangle from a first corner and makes the polyline on the click:
+
+```lisp
+(defun c:DRAGBOX ( / p1 g p2 x1 y1 x2 y2 done)
+  (setq p1 (getpoint "\nFirst corner: "))
+  (if p1
+    (progn
+      (setq x1 (car p1) y1 (cadr p1))
+      (while (not done)
+        (setq g (grread T))
+        (cond
+          ((= 5 (car g))                       ; the pointer moved: draw the rectangle again
+           (setq p2 (cadr g) x2 (car p2) y2 (cadr p2))
+           (redraw)
+           (grvecs (list 1 (list x1 y1) (list x2 y1)
+                           (list x2 y1) (list x2 y2)
+                           (list x2 y2) (list x1 y2)
+                           (list x1 y2) (list x1 y1))))
+          ((= 3 (car g))                       ; a click: this is the other corner
+           (setq p2 (cadr g) x2 (car p2) y2 (cadr p2) done T))))
+      (redraw)
+      (entmake (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") '(100 . "AcDbPolyline")
+                     (cons 90 4) (cons 70 1)
+                     (list 10 x1 y1) (list 10 x2 y1) (list 10 x2 y2) (list 10 x1 y2)))))
+  (princ))
+```
+
+Not built: `grtext`. Not tried: more than 2,000 temporary lines in one move, a pen or touch as the pointer, and `grread` while a dialog of the routine is open.
+
 ## Extended data
 
 A routine can keep its own data on an object, under its application name, the way other programs' routines do. The same data is what {{cmd:XDLIST}} lists and {{cmd:XDATA}} changes.
@@ -44,13 +131,15 @@ The data is saved with the drawing in DWG and DXF.
 
 CadCraft's tests run a set of routines written for these checks (selection filters, prompts, commands, objects, error handlers), and one popular routine people asked for by name: Lee Mac's DelBlocks, by name through its dialog and by picking a block. CadCraft also has its own {{cmd:DELBLOCKS}}, so you don't need a routine for that.
 
+A sheet set's support folder can hold start-up `.lsp` files; they run after you say yes the first time for that folder (see [Sheet sets](topic:sheet-sets)).
+
 ## Example routines
 
 Routines to load, read and change, each with a picture of what it does: [github.com/getcadcraft/examples](https://github.com/getcadcraft/examples). BOXAREA draws a rectangle and prints its area, NTAG places numbered tags, LAYSPLIT moves every object to a layer named after its type, and TIDY puts a drawing in line with an office standard. They are Apache-2.0: copy them into your own routines.
 
 ## Not built yet
 
-- `grread` (tracking the mouse yourself), reactors (`vlr-…`), curve functions (`vlax-curve-…`), dictionaries (`dictsearch`, `dictadd`), and the Express Tools' `acet-…` functions.
+- `grtext`, the cursor shapes of `grread`'s third argument, tablet and menu codes, reactors (`vlr-…`), dictionaries (`dictsearch`, `dictadd`), and the Express Tools' `acet-…` functions.
 - Images and slides in dialogs show as blank frames.
 - Running another program, the Windows registry, and files outside the ones you load: a routine can write and read its own temporary files, which last until you close the page.
 

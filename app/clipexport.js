@@ -6,7 +6,7 @@
  * SVG by clipexport-ui.js (a canvas).
  *
  *   selectionSvg(doc, ids, opts?) → { svg, width, height, count, skipped } | null
- *       opts: size (the longer side in pixels, default 1000), ink (the color for black / white "ink", default '#000000'),
+ *       opts: layers (true: one <g data-layer="name"> per layer; the LiveFile plan), size (the longer side in pixels, default 1000), ink (the color for black / white "ink", default '#000000'),
  *             limit (most objects, default 20000: more are not drawn, `skipped` says how many)
  *   The y axis is turned (drawing up = picture up); lines are as wide as a plot would draw them (0.25 mm when the object has no weight),
  *   in pixels of the picture; text is drawn as <text> in a sans-serif font; pictures and PDF underlays are left out.
@@ -88,8 +88,10 @@ export function selectionSvg(doc, ids, opts = {}) {
     point(color, x, y) { flush(); parts.push('<circle cx="' + X(x) + '" cy="' + Y(y) + '" r="' + num(1.5 / k) + '" fill="' + col(color) + '"/>'); },
     viewport() {}, picture() {}, pdf() {},
   };
-  walk(doc, list, sink, { plot: false });
-  flush();
+  if (opts.layers) {   // a plan for a LiveFile: one <g data-layer> per layer so the client can switch layers (same picture, same box)
+    const by = new Map(); for (const e of list) { const k = e.layer || '0'; (by.get(k) || by.set(k, []).get(k)).push(e); }
+    for (const [name, ents] of by) { const at = parts.length; walk(doc, ents, sink, { plot: false }); flush(); parts.splice(at, 0, '<g data-layer="' + esc(name) + '">'); parts.push('</g>'); }
+  } else { walk(doc, list, sink, { plot: false }); flush(); }
   const svg = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + num(W) + ' ' + num(H) + '">\n'
     + parts.join('\n') + '\n</svg>\n';
   return { svg, width, height, count: list.length, skipped };

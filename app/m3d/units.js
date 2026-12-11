@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 import { t } from "./i18n.js";
-import { calc, hasArithmetic } from './lencalc.js';   // 0.7 MC-CALC: + - * / and brackets (a copy: tools/lencalc/sync.mjs)
+import { calc, hasArithmetic, namesIn } from './lencalc.js';   // 0.7 MC-CALC: + - * / and brackets (a copy: tools/lencalc/sync.mjs)
+import { lookupOf, closest } from './variables.js';   // 0.14 MW.274: the model's variables in typed lengths
 import { parse as parseUnit, factor } from './unit-table.js';   // 0.7 UNITS: the shared table (lib/units; a copy: tools/units/sync.mjs)
 /**
  * units.js — lengths typed and shown in ModelCraft. No DOM. The model is in meters; the display
@@ -9,6 +10,7 @@ import { parse as parseUnit, factor } from './unit-table.js';   // 0.7 UNITS: th
  *   parseLength(text, unit) → meters | null   10'  10'6"  10'-6 1/2"  6"  6 1/2"  3/4"  1.5ft  18in, and arithmetic over
  *                                              them (0.7 MC-CALC, lencalc.js): 2.5/3  12'6"+3/4"  (24'-0")/3  2*450mm  4+7/16
  *   calcLength(text, unit) → {ok, value (meters), plain (no unit anywhere)} | {ok: false, message} | null (no arithmetic)
+ *                                              0.14 MW.274: variables (setLengthNames), "=width/2" (variables.js)
  *                                              3.2m  320cm  3200mm  0.5km  40um  2yd  1.5mi  250mil  and a bare number in the unit;
  *                                              since 0.7 UNITS every length mark of the shared table too (2 dm, 3 ch, 10 US ft)
  *                                              (feet-and-inches models take a bare number as inches)
@@ -35,19 +37,50 @@ export function parseLength(text, unit = 'm') {
 /**
  * Arithmetic over typed lengths (0.7 MC-CALC; the rules of lencalc.js, never eval): a bare number is in the model's unit
  * when it is used as a length (added to one, or the whole answer: 2.5/3 in a meter model is 0.833 m) and a plain factor
- * when it multiplies or divides one (2*450mm). → {ok: true, value (meters), plain} | {ok: false, message (says where)} |
- * null when the text holds no arithmetic.
+ * when it multiplies or divides one (2*450mm). → {ok: true, value (meters), plain, number (a plain result, when names are
+ * in play)} | {ok: false, code, message (says where)} | null when the text holds no arithmetic.
+ * 0.14 MW.274: `names` (the open model's variables, see setLengthNames) lets a word stand where a length does, and a
+ * leading "=" is allowed; with "=" and no variables the word is still named in the refusal.
  */
-export function calcLength(text, unit = 'm') {
+export function calcLength(text, unit = 'm', names = lengthNames()) {
   if (typeof text !== 'string') return null;
-  const s = text.trim().replace(/[‘’′]/g, "'").replace(/[“”″]/g, '"').toLowerCase();
-  if (!hasArithmetic(s)) return null;
-  const r = calc(s, (x) => {
-    const bare = /^[\d.\s/-]+$/.test(x.trim()), v = parseOneLength(x, bare ? 'm' : unit);
+  const s = text.trim().replace(/[‘’′]/g, "'").replace(/[“”″]/g, '"');
+  const eq = s.startsWith('=');
+  const name = names || (eq ? () => null : null);
+  if (!(eq || hasArithmetic(s.toLowerCase()) || (name && namesIn(s).length))) return null;
+  const r = calc(s, lengthAtom(unit), { plain: unitScale(unit), ...(name ? { name } : {}) });
+  if (!r.ok) return { ok: false, code: r.code, message: calcMessage(r, name) };
+  return { ok: true, value: r.value, plain: r.unit === 0, number: r.number };
+}
+function calcMessage(r, name) {
+  const vars = { pos: r.pos + 1, text: r.text };
+  if (r.code === 'name') {
+    const near = closest(r.text, name?.names || []);
+    return near ? t('m3d.vars.err.name_near', { ...vars, near }) : t('m3d.vars.err.name', vars);
+  }
+  if (r.code === 'broken') return t('m3d.vars.err.broken', vars);
+  return t('calc.err.' + r.code, vars);
+}
+/** How one length inside a calculation is read: a bare number stays a number (lencalc's `atom`). */
+export function lengthAtom(unit = 'm') {
+  return (x) => {
+    const bare = /^[\d.\s/-]+$/.test(x.trim()), v = parseOneLength(x.toLowerCase(), bare ? 'm' : unit);
     return v === null ? null : { value: v, unit: !bare };
-  }, { plain: unitScale(unit) });
-  if (!r.ok) return { ok: false, message: t('calc.err.' + r.code, { pos: r.pos + 1, text: r.text }) };
-  return { ok: true, value: r.value, plain: r.unit === 0 };
+  };
+}
+// The open model's variables (one model per page, as with the length precision below): the app says where they come from.
+let nameSource = null;
+export function setLengthNames(source) { nameSource = typeof source === 'function' ? source : null; }
+export function lengthNames() { return nameSource?.() || null; }
+/** The lookup for a list of variables in a model of this unit, or null when there are none. */
+export function variableNames(vars, unit = 'm') { return vars?.length ? lookupOf(vars, lengthAtom(unit), { plain: unitScale(unit) }) : null; }
+/** What the store needs to check a variable (variables.js ctx). */
+export function variableContext(unit = 'm') { return { atom: lengthAtom(unit), plain: unitScale(unit), isUnit: takenName }; }
+/** A name that would be read as something else: a unit, a number, a function, "x3" copies. */
+export function takenName(name) {
+  const n = String(name).toLowerCase();
+  if (/^(e\d+|x\d*|abs|round|ceil|floor|nan|infinity)$/.test(n)) return true;
+  return [name, n].some((k) => parseOneLength(k, 'm') !== null || parseOneLength('1' + k, 'm') !== null || parseOneLength('1 ' + k, 'm') !== null);
 }
 function parseOneLength(text, unit) {
   if (typeof text !== 'string') return null;
@@ -185,12 +218,15 @@ export function formatVolume(v, unit = 'm') {
  * or null when it cannot be read.
  */
 export function parseValue(text, unit = 'm') {
-  const s = (text || '').trim();
+  let s = (text || '').trim();
+  const eq = s.startsWith('=');   // 0.14 MW.274: "=width/2" says a calculation follows
+  if (eq) s = s.slice(1).trim();
   if (!s) return null;
+  const refused = (parts) => { for (const x of parts) { const c = calcLength(x, unit); if (c && !c.ok && (c.code === 'name' || c.code === 'broken')) return { kind: 'error', message: c.message }; } return null; };
   let m;
   if ((m = s.match(/^([[<])\s*(.+?)\s*([\]>])$/))) {
     const parts = m[2].split(/[,;]/).map((x) => parseLength(x, unit));
-    if (parts.length !== 3 || parts.some((x) => x === null)) return null;
+    if (parts.length !== 3 || parts.some((x) => x === null)) return refused(m[2].split(/[,;]/));
     return { kind: m[1] === '[' ? 'abs' : 'rel', p: parts };
   }
   if ((m = s.match(/^(\d{1,4})\s*s$/i))) return { kind: 'sides', n: +m[1] };
@@ -198,13 +234,13 @@ export function parseValue(text, unit = 'm') {
   if ((m = s.match(/^\/\s*(\d{1,4})$/))) return { kind: 'divide', n: +m[1] };
   if (/[,;]/.test(s)) {
     const vs = s.split(/[,;]/).map((x) => (x.trim() ? parseLength(x, unit) : null));
-    if (vs.some((x) => x === null)) return null;
+    if (vs.some((x) => x === null)) return refused(s.split(/[,;]/));
     return { kind: 'list', vs };
   }
   // arithmetic (0.7 MC-CALC): a length, or for an angle or a factor the plain number it comes to (90/2 = 45)
-  const c = calcLength(s, unit);
+  const c = calcLength(eq ? '=' + s : s, unit);
   if (c && !c.ok) return { kind: 'error', message: c.message };
-  if (c) return { kind: 'len', v: c.value, num: c.plain ? c.value / unitScale(unit) : null };
+  if (c) return { kind: 'len', v: c.value, num: c.plain ? c.number ?? c.value / unitScale(unit) : null };
   const v = parseLength(s, unit);
   // a bare number (or a bare fraction: 90/2) is also offered as a plain number, for angles and factors
   const num = /^[-+]?(\d+(\.\d*)?|\.\d+)$/.test(s) ? +s : v !== null && /^[-+]?[\d.\s/-]+$/.test(s) ? v / unitScale(unit) : null;

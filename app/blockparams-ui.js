@@ -142,9 +142,9 @@ export function installBlockParams({ root, doc, host, el, t, print, focusCommand
       edit(B.assignObjects(bp, vis, state, keys, true), t('blockparams.say.assigned', { n: keys.length, vis, state }));
     }
     const dlg = el('dialog', { className: 'cc-dialog cc-ask cc-dsdlg cc-bpm', 'aria-labelledby': 'cc-bpm-title', dataset: { bpm: name } },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-bpm-title' }, t('bpm.title', { name }))),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-bpm-title' }, t('bpm.title', { name }))),
       el('div', { className: 'cc-bpm-body' }, paramsBox, visBox, dynBox, refBox, note),
-      el('div', { className: 'cc-plot-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { bpmClose: '' }, onclick: () => dlg.close() }, t('bpm.close'))));
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { bpmClose: '' }, onclick: () => dlg.close() }, t('bpm.close'))));
     dlg.addEventListener('keydown', (e) => e.stopPropagation());
     dlg.addEventListener('close', () => { dlg.remove(); host.redraw?.(); focusCommandLine(); done(); });
     render();

@@ -94,7 +94,7 @@ for (const [label, d] of [['DXF R12', (() => { const x = new Doc(); x.load(readD
   ok(saved.length === 2 && saved.map((x) => x.key).sort().join() === 'coil,pushbutton.no', 'suggested types: the coil and the pushbutton are imported, the title box skipped', JSON.stringify(saved.map((x) => x.key)));
   ok(/2 symbols imported from third-party-library\.dwg \(1 skipped\)/.test(log.join('\n')), 'it says so', log.slice(-2).join(' | '));
   // placed like any symbol: tagged, with its maker and part
-  await type('ELSHEET', 'A3', 'Control');
+  await type('ELSHEET', 'A3', 'Control', '', '');
   const xp = (p) => Math.round((20 + 39 * (p - 0.5)) / 2.5) * 2.5;
   const coilNo = String(saved.findIndex((x) => x.key === 'coil') + 1);
   await type('ELSYMBOL', 'L', coilNo, `${xp(4)},150`);

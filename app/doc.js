@@ -23,6 +23,7 @@ import { cleanBp } from './blockparams.js';   // 0.10 SU.1804
 import { applyBparams } from './blockparams-file.js';   // 0.11 SU.1804: block parameters read back from DWG / DXF
 import { DIM_DEFAULTS } from './dims.js';
 import { cleanLtShapes } from './linetypes.js';
+import { cleanRecord as cleanStandardsRecord } from './standards-file.js';   // MW.240
 import { afterEdit, resolveParametric } from './gcons.js';
 import { Model3D, split3d } from './model3d.js';
 import { cleanSolids } from './acis-cad.js';
@@ -35,9 +36,11 @@ import { cleanPlotStyles } from './plotstyle.js';
 import { cleanGeo } from './geodwg.js';   // 0.6 GEO-DWG
 import { cleanAddons } from './addons-file.js';   // 0.8 AL.6
 import { cleanKindLayers, ensureLayer } from './kind-layers.js';   // MW.71
+import { cleanSession, applySession } from './session-file.js';   // FX.840: what was current when the file was saved
 import { keptJob } from './laser-file.js';   // 0.7 SU.772
 import { shownByFloor, editableOnFloor } from './floors.js';   // 0.9 PLAN2D.3: stacked floors
 import { applyClassData } from './classes-file.js';   // 0.8 SU.912 (sx-classes): classes, design layers, viewport class overrides
+import { applySelsetsData } from './selsets-file.js';   // MW.190: saved filters and selection set names
 import { applyTablesData } from './tables-file.js';   // ORS.1 / ORS.22: table styles, data links, custom properties, the field setting (block CADCRAFT_TABLES)
 import { adoptFileTables } from './tables-cad.js';   // ORS.1: tables another program wrote get their record
 import { fieldsOnLoad } from './fields-cad.js';   // ORS.22: fields other programs wrote get their record; update on open
@@ -250,7 +253,8 @@ export class Doc {
         if (state.current === name) state.current = rename;
         for (const map of [this.model, ...this.layouts.map((x) => x.entities)]) for (const e of [...map.values()]) {
           const frz = Array.isArray(e.frz) && e.frz.includes(name) ? e.frz.map((n) => (n === name ? rename : n)) : null;   // frozen in a viewport (VP.1)
-          if (e.layer === name || frz) this.update(e.id, { ...e, ...(e.layer === name ? { layer: rename } : {}), ...(frz ? { frz } : {}) }, map);
+          const lov = e.lov && Object.prototype.hasOwnProperty.call(e.lov, name) ? Object.fromEntries(Object.entries(e.lov).map(([n, v]) => [n === name ? rename : n, v])) : null;   // its overrides there (MW.198)
+          if (e.layer === name || frz || lov) this.update(e.id, { ...e, ...(e.layer === name ? { layer: rename } : {}), ...(frz ? { frz } : {}), ...(lov ? { lov } : {}) }, map);
         }
         for (const b of [...this.blocks.values()]) if (b.entities.some((e) => e.layer === name)) this.defineBlock({ ...b, entities: b.entities.map((e) => (e.layer === name ? { ...e, layer: rename } : e)) });
       }
@@ -418,10 +422,10 @@ export class Doc {
     this.pending.ops.push({ meta: true, before, after: { ...patch } });
     Object.assign(this.meta, patch);
   }
-  /** Set (or with null remove) one named style: table 'dimStyles' | 'textStyles' (inside a change: undoable; WL.12 copies values with it). */
+  /** Set (or with null remove) one named style: table 'dimStyles' | 'textStyles' | 'linetypes' (inside a change: undoable; WL.12 copies values with it). */
   setStyle(table, name, value) {
     this.mustBeInChange();
-    if (table !== 'dimStyles' && table !== 'textStyles') throw new Error('setStyle: dimStyles or textStyles');   // i18n-ignore: for developers
+    if (table !== 'dimStyles' && table !== 'textStyles' && table !== 'linetypes') throw new Error('setStyle: dimStyles, textStyles or linetypes');   // i18n-ignore: for developers
     const before = this[table].get(name) || null;
     this.pending.ops.push({ style: table, name, before, after: value ? { ...value } : null });
     if (value) this[table].set(name, { ...value }); else this[table].delete(name);
@@ -471,6 +475,7 @@ export class Doc {
     else if (op.m3d) this.model3d.restore(v);
     else if (op.units) this.meta.units = v;   // model3d.js setUnits: the units and the 3D model's scale, one step
     else if (op.meta) Object.assign(this.meta, v);   // setMeta: the length format (units.js)
+    else if (op.dimCurrent) this.current.dim = { ...v };   // MW.240: the current dimension settings, changed by a standards fix
     else if (op.views) this.views = v;               // setViews: named views
     else if (op.layerState) {                         // setLayerState / setLayer: the layer table and current layer
       this.layers.clear();
@@ -563,7 +568,7 @@ export class Doc {
    *  (open-ui.js) keep the page busy meanwhile. */
   load(input = {}) { return runNow(this.loadSteps(input)); }
   loadAsync(input = {}, { budget = 40 } = {}) { return runSliced(this.loadSteps(input), { budget }); }
-  *loadSteps({ entities = [], layers = [], blocks = [], layouts = [], meta = {}, dimStyle = null, parametric = null, report = null, views = [], linetypes = [], vports = null, textStyles = null, dimStyles = null, dimStyleName = null, ucs = null, viewTwist = 0, plotStyles = null, geo = null, ole = null, pictures = null, solids = null, laser = null, addons = null, kindLayers = null } = {}) {
+  *loadSteps({ entities = [], layers = [], blocks = [], layouts = [], meta = {}, dimStyle = null, parametric = null, report = null, views = [], linetypes = [], vports = null, textStyles = null, dimStyles = null, dimStyleName = null, ucs = null, viewTwist = 0, plotStyles = null, geo = null, ole = null, pictures = null, solids = null, laser = null, addons = null, kindLayers = null, standards = null } = {}) {
     if (this.liveHook) this.liveHook.replaced();   // another drawing replaces the live one here: the session ends for this window
     this.viewTwist = Number.isFinite(viewTwist) && Math.abs(viewTwist) <= 100 ? viewTwist : 0;
     // the file's UCS (DR.8, cad-files): { current: {x, y, ang} | null, named: [{ name, x, y, ang }] } — checked like any file data
@@ -587,7 +592,7 @@ export class Doc {
     for (const l of layers) this.addLayer(l);
     for (const b of blocks) this.blocks.set(b.name, { name: b.name, base: b.base || { x: 0, y: 0 }, entities: b.entities, ...(b.attdefs?.length ? { attdefs: b.attdefs } : {}), ...(b.constr?.length ? { constr: b.constr } : {}),   // ORS2.9
       ...(b.solids?.length ? { solids: cleanSolids(b.solids) } : {}),   // sg-2323: solids / surfaces / meshes in the block (acis-cad.js), drawn in plan through every reference
-      ...(b.xref && typeof b.xref === 'object' ? { xref: { path: String(b.xref.path || '').slice(0, 1024) } } : {}),   // a linked drawing a file names (xref.js)
+      ...(b.xref && typeof b.xref === 'object' ? { xref: { path: String(b.xref.path || '').slice(0, 1024), ...(typeof b.xref.of === 'string' && b.xref.of ? { of: b.xref.of.slice(0, 255) } : {}), ...(b.xref.overlay === true ? { overlay: true } : {}), ...(b.xref.link && typeof b.xref.link === 'object' ? { link: { state: String(b.xref.link.state || '').slice(0, 16) } } : {}) } } : {}),   // a linked drawing a file names (xref.js)
       ...(b.dyn && typeof b.dyn === 'object' ? { dyn: b.dyn } : b.bp && !b.xref && cleanBp(b.bp) ? { bp: cleanBp(b.bp) } : {}) });   // a dynamic block's hidden entities and states (dyn-blocks.js, cad-files 0.5)
     this.dynSrc = arguments[0]?.dynSrc && Array.isArray(arguments[0].dynSrc.objects) ? arguments[0].dynSrc : null;   // the file's dynamic-block objects (dwg-save.js)
     const seenKeys = new Set(), seenHandles = new Set();
@@ -630,6 +635,8 @@ export class Doc {
     if (psIn.tables.length || psIn.model) this.meta.plotStyles = { tables: psIn.tables, model: psIn.model };
     delete this.meta.pageSetups;
     if (psIn.pageSetups.setups.length || psIn.pageSetups.papers.length) this.meta.pageSetups = psIn.pageSetups;   // ORS3.1: named page setups, kept with the drawing
+    delete this.meta.plotWindows;
+    if (psIn.windows) this.meta.plotWindows = psIn.windows;   // MW.202: the Plot dialog's several windows, kept with the drawing
     for (const [ln, sn] of Object.entries(psIn.layerStyles)) { const L = this.layers.get(ln); if (L) L.pstyle = sn; }   // ORS3.2: layers' named plot styles
     delete this.meta.laser;
     const lzIn = keptJob(laser ?? meta.laser);   // the Laser panel's settings kept with the drawing (0.7 SU.772, laser-file.js; untrusted)
@@ -640,11 +647,15 @@ export class Doc {
     delete this.meta.kindLayers;
     const klIn = cleanKindLayers(kindLayers ?? meta.kindLayers);   // MW.71: a layer for each kind of new object (kind-layers.js; untrusted)
     if (klIn) this.meta.kindLayers = klIn;
+    delete this.meta.standards;
+    const stIn = cleanStandardsRecord(standards ?? meta.standards);   // MW.240: attached standards files and ignored findings (standards-file.js; untrusted)
+    if (stIn) this.meta.standards = stIn;
     delete this.meta.geo;
     const geoIn = cleanGeo(geo ?? meta.geo);   // the coordinate system and map layers kept with the drawing (0.6 GEO-DWG, geodwg.js; untrusted)
     if (geoIn) this.meta.geo = geoIn;
     applyClassData(this, arguments[0]?.classes ?? meta.classes, meta.designLayers); delete this.current.cls;   // 0.8 SU.912 (classes-file.js; untrusted)
     this.bparamsRead = applyBparams(this, arguments[0]?.bparams ?? null);   // 0.11 SU.1804 (blockparams-file.js; untrusted)
+    applySelsetsData(this, arguments[0]?.selsetsData ?? null);   // MW.190 (selsets-file.js; untrusted)
     applyTablesData(this, arguments[0]?.tablesData ?? null); adoptFileTables(this); fieldsOnLoad(this);   // ORS.1 / ORS.22 (tables-file.js, tables-cad.js, fields-cad.js; untrusted)
     yield;
     yield* this._m3d.fromFileSteps(in3d, this.meta.units, report);
@@ -655,10 +666,11 @@ export class Doc {
     this.current.dim = { ...DIM_DEFAULTS, ...(dimStyle || {}) };
     // a file's text and dimension styles (untrusted: names and plain values only)
     const named = (m) => (m instanceof Map ? [...m] : Array.isArray(m) ? m : []).filter(([n, v]) => typeof n === 'string' && n && n.length <= 255 && v && typeof v === 'object').slice(0, 1000);
-    this.textStyles = new Map(named(textStyles).map(([n, v]) => [n, { font: String(v.font || '').slice(0, 255), ...(v.big ? { big: String(v.big).slice(0, 255) } : {}), h: Number.isFinite(v.h) && v.h >= 0 ? v.h : 0, wf: Number.isFinite(v.wf) && v.wf > 0 ? v.wf : 1, obl: Number.isFinite(v.obl) ? v.obl : 0 }]));
+    this.textStyles = new Map(named(textStyles).map(([n, v]) => [n, { font: String(v.font || '').slice(0, 255), ...(v.big ? { big: String(v.big).slice(0, 255) } : {}), h: Number.isFinite(v.h) && v.h >= 0 ? v.h : 0, wf: Number.isFinite(v.wf) && v.wf > 0 ? v.wf : 1, obl: Number.isFinite(v.obl) ? v.obl : 0, ...(v.ann === true ? { ann: true } : {}) }]));   // MW.568: annotative style
     this.dimStyles = new Map(named(dimStyles).map(([n, v]) => [n, Object.fromEntries(Object.entries(v).filter(([, x]) => x === null || ['number', 'string', 'boolean'].includes(typeof x)).filter(([, x]) => typeof x !== 'number' || Number.isFinite(x)))]));
     // the file's current dimension style ($DIMSTYLE, sg-2173): only a name the file's table holds, else Standard
     this.current.dimstyle = typeof dimStyleName === 'string' && !/^standard$/i.test(dimStyleName) && this.dimStyles.has(dimStyleName) ? dimStyleName : null;
+    applySession(this, cleanSession(arguments[0]?.session), arguments[0]?.currentLayer);   // FX.840: the current layer ($CLAYER), color, linetype, lineweight, text style and size, the styles' arrowheads
     this.undoStack.length = 0; this.redoStack.length = 0;
     this.version++;
     this.savedVersion = this.version;

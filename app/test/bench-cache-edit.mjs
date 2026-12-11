@@ -5,7 +5,7 @@
  * main-thread work) and as the frame interval: one entity moved (edit), the undo of it, one layer switched off and on, and a zoom-in redraw. Prints one
  * RESULT line per file; the same numbers go in docs/results/0.13/.
  *   tools/gpu-remote/run.sh --session cad-13-perf --lab --with testfiles/generated/scale10 --with testfiles/generated/scale11 -- \
- *     public_html/assets/apps/cadcraft/dev/test/bench-cache-edit.mjs [--files a,b]
+ *     public_html/assets/apps/cadcraft/0.14/test/bench-cache-edit.mjs [--files a,b]
  */
 import fs from 'node:fs';
 import path from 'node:path';

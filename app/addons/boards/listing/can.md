@@ -14,3 +14,4 @@
 - Keep one parts and lifecycle file for a team in a shared folder: put a board's parts in, open a teammate's file and merge it with the newer entry winning, see conflicts. Shared parts library. {#boards-library}
 - Build the board from the circuit open in Circuit Simulator in one step: a footprint for every part kind, an outline sized to the parts, placement, routing, the rule check and the drawing, with the count and names of any nets left unrouted stated plainly. Board, Build the board. {#boards-build}
 - See the finished board in 3D: board, copper, silk outlines, holes and a simple body on every part; turn it with the pointer, zoom, standard views, and save a PNG. 3D view. {#boards-build}
+- Draw a track by hand on the board picture, with 45 degree corners, vias and a live check against the rule check; select and delete any track or via; Route again keeps what you drew and routes only what is still open. Board, Draw track. {#boards-handroute}

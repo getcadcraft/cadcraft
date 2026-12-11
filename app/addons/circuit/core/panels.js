@@ -54,7 +54,7 @@ export function mountPanels(api, { t, words, storage, base }) {
   const D = () => globalThis.ccCircuitDrawing;
   const h = (tag, attrs = {}, kids = []) => { const e = doc.createElement(tag); for (const k in attrs) { if (attrs[k] === false || attrs[k] === undefined) continue; if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k] === true ? '' : attrs[k]); } e.append(...[].concat(kids).filter(Boolean)); return e; };
   const icon = (n) => h('i', { class: 'bi bi-' + n, 'aria-hidden': 'true' });   // i18n-ignore: icon class name
-  const btn = (key, run, attrs = {}) => { const b = h('button', { type: 'button', class: 'cr-btn', text: t(key), ...attrs }); b.addEventListener('click', run); return b; };
+  const btn = (key, run, attrs = {}) => { const b = h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', text: t(key), ...attrs }); b.addEventListener('click', run); return b; };
   const cmd = (name) => { try { api.commands.run(name); } catch (e) { api.log('command ' + name, e); } };
   const download = (name, data, type) => {
     const url = URL.createObjectURL(new Blob([data], { type })), a = Object.assign(doc.createElement('a'), { href: url, download: name, hidden: true });
@@ -119,13 +119,15 @@ export function mountPanels(api, { t, words, storage, base }) {
     ]);
     const tools = h('div', { class: 'cr-row' }, [
       btn('circuit.pal.wire', () => cmd('CRWIRE'), { 'data-cr-pal-tool': 'wire', title: t('circuit.pal.wire.tip') }),
+      btn('circuit.pal.route', () => cmd('CRROUTE'), { 'data-cr-pal-tool': 'route', title: t('circuit.pal.route.tip') }),
+      btn('circuit.pal.reroute', () => cmd('CRREROUTE'), { 'data-cr-pal-tool': 'reroute', title: t('circuit.pal.reroute.tip') }),
       btn('circuit.pal.name', () => cmd('CRNAME'), { 'data-cr-pal-tool': 'name', title: t('circuit.pal.name.tip') }),
     ]);
     const groups = GROUPS.map((g) => {
       const kids = [];
       for (const [type] of Object.entries(PARTS)) {
         if (PARTS[type].group !== g) continue;
-        const b = h('button', { type: 'button', class: 'cr-btn', 'aria-pressed': 'false', 'data-cr-pal-part': type, text: t('part.' + type), title: t('circuit.pal.part.tip', { part: t('part.' + type) }) });
+        const b = h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', 'aria-pressed': 'false', 'data-cr-pal-part': type, text: t('part.' + type), title: t('circuit.pal.part.tip', { part: t('part.' + type) }) });
         b.addEventListener('click', (e) => { const d = D(); if (d && d.parts) d.parts.start(type, { many: e.detail >= 2 }); });   // one click = one part; the second click of a double-click turns Keep placing on
         partBtns.set(type, b); kids.push(b);
       }
@@ -184,10 +186,10 @@ export function mountPanels(api, { t, words, storage, base }) {
     return res;
   };
   const args = {};
-  const field = (key, def) => { const id = 'cr-pa-' + key; const i = h('input', { id, class: 'cr-input', value: def, size: '6', 'data-cr-arg': key, autocomplete: 'off' }); args[key] = i; return [h('label', { for: id, text: t('run.' + key) }), i]; };
+  const field = (key, def) => { const id = 'cr-pa-' + key; const i = h('input', { id, class: 'cr-input field-cc', value: def, size: '6', 'data-cr-arg': key, autocomplete: 'off' }); args[key] = i; return [h('label', { for: id, text: t('run.' + key) }), i]; };
   let liveEls = null;
   const simulateBody = () => {
-    const arow = (label, kind, fields) => h('div', { class: 'cr-row', 'data-cr-analysis': kind }, [btn(label, () => runAnalysis(kind), { 'data-cr-run': kind, class: 'cr-btn is-primary' }), ...fields.flat()]);
+    const arow = (label, kind, fields) => h('div', { class: 'cr-row', 'data-cr-analysis': kind }, [btn(label, () => runAnalysis(kind), { 'data-cr-run': kind, class: 'cr-btn is-primary btn-plot btn-xs-cc' }), ...fields.flat()]);
     const analyses = h('div', { class: 'cr-analyses cr-pal', 'data-cr-pal-analyses': '1' }, [
       arow('run.op', 'op', []), arow('run.tran', 'tran', [field('tstop', '20m'), field('tstep', '100u')]), arow('run.ac', 'ac', [field('fstart', '1'), field('fstop', '100k'), field('perDecade', '20')]),
     ]);
@@ -197,11 +199,11 @@ export function mountPanels(api, { t, words, storage, base }) {
     const speed = h('input', { type: 'range', min: '-9', max: '3', step: '0.25', value: '-3', 'data-cr-live2-speed': '1', 'aria-label': t('circuit.live.speed') });
     speed.addEventListener('input', () => { const d = D(); if (d && d.live) d.live.speed(Math.pow(10, Number(speed.value))); });
     const b = {
-      start: lv('circuit.pal.live.start', () => { const r = D().live.start(); if (!r.ok) status.textContent = (r.problems || []).map(words).join(' ') || t('circuit.draw.run.empty'); tick(); }, { 'data-act': 'start', class: 'cr-btn is-primary' }),
+      start: lv('circuit.pal.live.start', () => { const r = D().live.start(); if (!r.ok) status.textContent = (r.problems || []).map(words).join(' ') || t('circuit.draw.run.empty'); tick(); }, { 'data-act': 'start', class: 'cr-btn is-primary btn-plot btn-xs-cc' }),
       pause: lv('circuit.live.pause', () => { const s = D().live.state(); if (s.on) { if (s.running) D().live.pause(); else D().live.resume(); } tick(); }, { 'data-act': 'pause' }),
       step: lv('circuit.live.step', () => { D().live.step(); tick(); }, { 'data-act': 'step' }),
       keep: lv('circuit.pal.live.keep', () => { D().live.stop({ keep: true }); tick(); }, { 'data-act': 'keep', title: t('circuit.pal.live.keep.tip') }),
-      stop: lv('circuit.pal.live.stop', () => { D().live.stop({ keep: false }); tick(); }, { 'data-act': 'stop' }),
+      stop: lv('circuit.pal.live.stop', () => { D().live.stop({ keep: false }); tick(); }, { 'data-act': 'stop', class: 'cr-btn btn-line btn-danger btn-xs-cc' }),
     };
     liveEls = { b, clock, status, speed };
     const liveBox = h('div', { class: 'cr-live', 'data-cr-pal-live': '1' }, [h('strong', { text: t('circuit.live.name') }), h('div', { class: 'cr-row' }, Object.values(b)), h('div', { class: 'cr-row' }, [h('label', { text: t('circuit.live.speed') }), speed, clock]), status, h('p', { class: 'cr-note', text: t('circuit.pal.live.note') })]);

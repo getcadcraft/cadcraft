@@ -69,7 +69,7 @@ export function openCompare({ root, el, t, has, doc, docs, print, onChange }) {
         note, el('div', { className: 'cc-cmp-scroll' }, table));
     }
     const dlg = el('dialog', { className: 'cc-dialog cc-cmp', 'aria-labelledby': 'cc-cmp-h' },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-cmp-h' }, t('cmp.title')),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-cmp-h' }, t('cmp.title')),
         el('button', { type: 'button', className: 'cc-x', 'aria-label': t('cmp.close'), dataset: { cmpClose: '' } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }))),
       body);
     dlg.querySelector('[data-cmp-close]').addEventListener('click', () => dlg.close());

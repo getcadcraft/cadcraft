@@ -8,7 +8,7 @@
  * instance (a THREE.Group with the instance's matrix). Renders on demand.
  *
  *   const v = new View3D(glCanvas, overCanvas, {model, cam, ui});
- *   v.style = {mode: 'shaded'|'hidden'|'wire'|'xray', edges, shadows, sun: {…}};  v.invalidate();
+ *   v.style = {mode: 'shaded'|'hidden'|'wire'|'xray'|'concept', edges, shadows, sun: {…}};  v.invalidate();
  *   v.textures = {material(key) → THREE.Material | null, uv(p, n) → [u, v], tile?(key) → [w, h] metres}   (tile: a mesh's UVs × it, MT.1)   textures in the shaded style (0.5 RC.7 /
  *                RC.11 (b); ModelCraft sets it): key 'mat:<id>' a library material (UVs from uv()), 'img:<id>' an imported
  *                image (UVs from the face's own placement in its paint); without the hook they show their colour
@@ -17,7 +17,8 @@
  * `ui()` returns {path, sel, overlay, guidesOn, dimsOn, present} at draw time. present (0.4 M28, presentation view): no axes,
  * guides, guide points, open-group box, inference marks, hover or selection highlight — only the model (and its dimensions);
  * nothing fades outside an open group (0.6 DC.21). 0.7.1: ui().hideRest (only the open group or component is drawn) and
- * ui().showHidden (hidden groups and components drawn faded).
+ * ui().showHidden (hidden groups and components drawn faded); ui().softDashed (0.14 MW.237: soft and hidden edges drawn dashed).
+ * v.softShadow = Map defId → a copy of the definition to draw instead (the Soften panel's preview; set v.softRev when it changes).
  * Colours come from the page tokens (paper/model themes).
  */
 import * as THREE from 'three';
@@ -117,6 +118,7 @@ export class View3D {
     if (m == null) this.displayM.delete(defId); else if (this.model.def(defId)) this.displayM.set(defId, Array.from(m)); else return false;
     const D = this.displayM.get(defId);
     for (const g of this.defGroups?.get(defId) || []) g.matrix.fromArray(D ? mmul4(g.userData.base, D) : g.userData.base);
+    this._moved = (this._moved || 0) + 1;
     this.root.updateMatrixWorld(true);
     this.invalidate();
     return true;
@@ -135,20 +137,21 @@ export class View3D {
   /** One geometry per definition and placement colour (M8: a painted group fills its faces that have none). */
   geometryOf(def, dflt = null) {
     const pv = this.uvPreview && this.uvPreview.defId === def.id ? this.uvPreview.mode : '';   // 0.7 MD.5: checker / stretch
-    const key = def.id + '|' + (dflt || '') + (pv ? '|uv:' + pv : '');
+    const key = def.id + '|' + (dflt || '') + (pv ? '|uv:' + pv + (this.uvPreview.layer || '') : '');
     let g = this.cache.get(key);
     // still right while it is the same definition object and it has not been edited in place since (model.kept)
-    if (g && g.def === def && (this.model.kept ? this.model.kept(def, g) : g.v === this.model.version)) return g;
+    // (a modifier stack worked out in the background changes what shows without changing the model: its drawing is then stale)
+    if (g && g.def === def && !(def.mesh && def.mods?.length && g.mesh !== def.shown) && (this.model.kept ? this.model.kept(def, g) : g.v === this.model.version)) return g;
     // a mesh (0.7 MD.1/MD.2): the same mesh with the same topology = only points moved (a drag, an undo of one): update in place
-    if (g && def.mesh && g.mesh === def.shown && g.topo === def.shown.topo && g.liveTopo === def.shown.liveTopo && !g.mats.length) {
-      if (g.mv !== def.shown.v || g.live !== def.shown.live) { this.meshMoved(g); g.live = def.shown.live; }
+    if (g && def.mesh && g.mesh === def.shown && g.topo === def.shown.topo && g.liveTopo === def.shown.liveTopo && !g.mats.length && g.paintKey === this.paintKey(def.shown)) {
+      if (g.mv !== def.shown.v || g.live !== def.shown.live) { this.meshMoved(g); g.live = def.shown.live; g.dashed?.dispose(); g.dashed = undefined; }
       g.def = def; Object.assign(g, this.model.stamp ? this.model.stamp(def) : { v: this.model.version });
       return g;
     }
     // 0.11 PERF.7: a big mesh the view has not drawn yet (an import, a file opened) is built in slices after this frame; an edit
     // of a mesh already drawn is built at once, so it never blinks
     if (def.mesh && !g && this.slices !== false && (def.shown || def.mesh).nh > SLICE_CORNERS) return this.meshGeometryLater(def, dflt, key);
-    if (g) { g.faces?.dispose(); g.edges?.dispose(); for (const x of g.mats || []) x.geometry.dispose(); }
+    if (g) { g.faces?.dispose(); g.edges?.dispose(); g.dashed?.dispose(); for (const x of g.mats || []) x.geometry.dispose(); }
     if (def.mesh) { g = this.meshGeometry(def, dflt); this.cache.set(key, g); return g; }
     const plain = [];   // [fid, normal, colour, triangles] of the faces drawn in colour
     let ni = 0;
@@ -228,6 +231,8 @@ export class View3D {
    * hard lines for sharp and open edges. Faces painted with a library material or an image go in their own meshes with
    * UVs (the mesh's 'uv' layer when it has one).
    */
+  /** Which painted colors a mesh's geometry carries (0.14 MW.140): a change here means building it again. */
+  paintKey(mesh) { return MESH_HOOKS.colors && mesh.hasAttr('color') ? this.colorShow || 'over' : ''; }
   meshGeometry(def, dflt) {
     const it = this.meshGeometrySteps(def, dflt);
     for (;;) { const r = it.next(); if (r.done) return r.value; }
@@ -244,13 +249,16 @@ export class View3D {
     mesh._viewPre = null;
     const T = pre ? pre.T : mesh.triangulate(), N = pre ? pre.N : mesh.cornerNormals();
     const front = new THREE.Color(paintHex(dflt) || this.c.front);
-    const tex = this.textures, uvA = mesh.attrArray('uv');
+    const tex = this.textures, uvA = mesh.attrArray((this.uvPreview?.defId === def.id && this.uvPreview.layer) || 'uv');   // 0.14 MW.141: the preview shows the set being edited
     const maskA = this.showMask && def.mesh === mesh ? mesh.attrArray('mask') : null;   // MD.7: sculpting shows the mask darker
     // MD.5: the UV workspace's preview draws every face with the checker (its UVs) or coloured by its stretch
     const pv = this.uvPreview && this.uvPreview.defId === def.id ? this.uvPreview : null, pvKey = pv ? 'uv:' + pv.mode : null;
     const st = pv?.mode === 'stretch' ? pv.stretch?.(mesh) : null;
     const stPal = st ? [new THREE.Color(this.c.blue || '#1e48c8'), new THREE.Color(this.c.green || '#17703a'), new THREE.Color(this.c.red || '#b3122e')] : null;
     const colOf = new Map();
+    // 0.14 MW.140: painted colors (the 'color' layer, mesh/paint.js through MESH_HOOKS) times the material, or alone on white
+    const paintKey = this.paintKey(mesh), vc = paintKey ? MESH_HOOKS.colors(mesh, paintKey) : null;
+    const white = vc ? new THREE.Color(1, 1, 1) : null;
     const faceKind = new Int32Array(mesh.nf).fill(-1);   // -1 plain, else index into mats
     const matKeys = [];
     for (let f = 0; f < mesh.nf; f++) {
@@ -259,7 +267,7 @@ export class View3D {
       const paint = mesh.facePaint(f) || dflt;
       const tkey = isMaterialPaint(paint) ? paint : isImagePaint(paint) ? 'img:' + imageId(paint) : null;
       if (pvKey) { let i = matKeys.indexOf(pvKey); if (i < 0) { i = matKeys.length; matKeys.push(pvKey); } faceKind[f] = i; continue; }
-      if (tex && tkey && tex.material(tkey)) { let i = matKeys.indexOf(tkey); if (i < 0) { i = matKeys.length; matKeys.push(tkey); } faceKind[f] = i; }
+      if (tex && tkey && !vc?.alone && tex.material(tkey)) { let i = matKeys.indexOf(tkey); if (i < 0) { i = matKeys.length; matKeys.push(tkey); } faceKind[f] = i; }
     }
     const color = (f) => {
       const p = mesh.facePaint(f);
@@ -294,7 +302,8 @@ export class View3D {
           const x = P[v], y = P[v + 1], z = P[v + 2];
           b.pos[o] = x; b.pos[o + 1] = y; b.pos[o + 2] = z;
           b.nor[o] = N[h * 3]; b.nor[o + 1] = N[h * 3 + 1]; b.nor[o + 2] = N[h * 3 + 2];
-          b.col[o] = c.r; b.col[o + 1] = c.g; b.col[o + 2] = c.b;
+          if (vc && !uvp) { const q4 = vc.at(h); b.col[o] = q4[0]; b.col[o + 1] = q4[1]; b.col[o + 2] = q4[2]; }   // the texture is the material
+          else { b.col[o] = c.r; b.col[o + 1] = c.g; b.col[o + 2] = c.b; }
           if (uvA) { if (b.ts) { b.uv[u] = uvA[h * 2] * b.ts[0]; b.uv[u + 1] = uvA[h * 2 + 1] * b.ts[1]; } else { b.uv[u] = uvA[h * 2]; b.uv[u + 1] = uvA[h * 2 + 1]; } }
           else if (uvp) { b.uv[u] = 0; b.uv[u + 1] = 0; }
           else if (ik) { b.uv[u] = ik[0] * x + ik[1] * y + ik[2] * z + ik[3]; b.uv[u + 1] = ik[4] * x + ik[5] * y + ik[6] * z + ik[7]; }   // = imageUV(paint, p)
@@ -303,7 +312,7 @@ export class View3D {
         }
         continue;
       }
-      const c = color(f);
+      const c = vc && vc.white(f) ? white : color(f);
       for (let q = 0; q < 3; q++) {
         const h = T.tri[i * 3 + q];
         let j = vOf[h];
@@ -313,6 +322,7 @@ export class View3D {
           pos[o] = P[v]; pos[o + 1] = P[v + 1]; pos[o + 2] = P[v + 2];
           nor[o] = N[h * 3]; nor[o + 1] = N[h * 3 + 1]; nor[o + 2] = N[h * 3 + 2];
           col[o] = c.r; col[o + 1] = c.g; col[o + 2] = c.b;
+          if (vc) { const q4 = vc.at(h); col[o] *= q4[0]; col[o + 1] *= q4[1]; col[o + 2] *= q4[2]; }
           if (maskA) { const k = 1 - 0.6 * maskA[hV[h]]; col[o] *= k; col[o + 1] *= k; col[o + 2] *= k; }
         }
         index[k++] = j;
@@ -354,7 +364,20 @@ export class View3D {
     const edgeHe = new Int32Array(ne);
     k = 0;
     for (let h = 0; h < mesh.nh; h++) if (hard(h)) edgeHe[k++] = h;
-    return { def, ...stamp0, faces, edges, mats: mg, hasFaces: nv > 0 || mg.length > 0,
+    // while a brush stroke runs only colors change: written again in place (meshMoved)
+    const recolor = vc ? () => {
+      const arr = faces.attributes.color.array, now = MESH_HOOKS.colors(mesh, paintKey), hF2 = mesh.hF;
+      let last = -1, c = white;
+      for (let j = 0; j < cornerOf.length; j++) {
+        const h = cornerOf[j], f = hF2[h];
+        if (f !== last) { last = f; c = now.white(f) ? white : color(f); }
+        const q4 = now.at(h);
+        arr[j * 3] = c.r * q4[0]; arr[j * 3 + 1] = c.g * q4[1]; arr[j * 3 + 2] = c.b * q4[2];
+      }
+      faces.attributes.color.needsUpdate = true;
+    } : null;
+    if (vc) for (const x of mg) x.tinted = !x.id.startsWith('uv:');
+    return { def, ...stamp0, faces, edges, mats: mg, hasFaces: nv > 0 || mg.length > 0, paintKey, recolor,
       mesh, topo: mesh.topo, mv: mesh.v, live: mesh.live, liveTopo: mesh.liveTopo, cornerOf, edgeHe, normalsStale: false,
       ...(maskA ? { masked: true, baseCol: Float32Array.from(faces.attributes.color.array).map((x, i) => { const v = hV[cornerOf[Math.floor(i / 3)]]; return x / (1 - 0.6 * maskA[v]); }) } : {}) };
   }
@@ -405,6 +428,7 @@ export class View3D {
     const pos = g.faces.attributes.position.array;
     for (let j = 0; j < g.cornerOf.length; j++) { const v = hV[g.cornerOf[j]] * 3, o = j * 3; pos[o] = P[v]; pos[o + 1] = P[v + 1]; pos[o + 2] = P[v + 2]; }
     g.faces.attributes.position.needsUpdate = true;
+    g.recolor?.();
     if (g.masked) {
       // MD.7: the mask painted in this stroke
       const mk = mesh.attrArray('mask'), col = g.faces.attributes.color.array;
@@ -600,14 +624,51 @@ export class View3D {
     if (obj) { obj.renderOrder = 40; obj.userData.hover = true; this.editGroup.add(obj); }
   }
 
+  /** A textured material that also takes the painted colors of its corners (0.14 MW.140): a copy kept beside it. */
+  tintedMaterial(m) {
+    this._tinted ||= new WeakMap();
+    let x = this._tinted.get(m);
+    if (!x || x.map !== m.map) { x = m.clone(); x.vertexColors = true; this._tinted.set(m, x); }
+    return x;
+  }
   /** Free one definition's geometry (or all). */
   dropCache(id = null) {
     for (const k of id === null ? [...this.cache.keys()] : [id]) {
       const g = this.cache.get(k);
       if (!g) continue;
-      g.faces.dispose(); g.edges.dispose(); for (const x of g.mats || []) x.geometry.dispose();
+      g.faces.dispose(); g.edges.dispose(); g.dashed?.dispose(); for (const x of g.mats || []) x.geometry.dispose();
       this.cache.delete(k);
     }
+  }
+
+  /** 0.14 MW.237: a definition's soft and hidden edges as line segments, kept with its geometry; null when it has none. */
+  dashedOf(g) {
+    if (g.dashed !== undefined) return g.dashed;
+    const pts = [], def = g.def;
+    if (def.mesh) {
+      const m = g.mesh;
+      for (let h = 0; m && h < m.nh; h++) {
+        const t = m.hTw[h];
+        if (t < h || m.heDead(h) || (m.hFl[h] & FL_SHARP) || (m.fFl[m.hF[h]] & FL_HIDE)) continue;
+        pts.push(...m.pos(m.hV[h]), ...m.pos(m.head(h)));
+      }
+    } else for (const e of def.edges.values()) if (e.soft || e.hidden) pts.push(...def.verts.get(e.a), ...def.verts.get(e.b));
+    if (!pts.length) return (g.dashed = null);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    new THREE.LineSegments(geo).computeLineDistances();
+    return (g.dashed = geo);
+  }
+  dashMaterial(faded) {
+    const key = this.c.ink + '|' + this.c.ink2;
+    if (this._dashKey !== key) {
+      for (const m of this._dashMats || []) m.dispose();
+      this._dashMats = [false, true].map((f) => new THREE.LineDashedMaterial({ color: this.c.ink2, dashSize: 5, gapSize: 4, transparent: f, opacity: f ? 0.3 : 1, clippingPlanes: this.clip }));
+      this._dashKey = key;
+    }
+    const m = this._dashMats[faded ? 1 : 0];
+    m.scale = 1 / (this.cam.pixelSize() || 1);
+    return m;
   }
 
   materials(faded) {
@@ -626,6 +687,15 @@ export class View3D {
         sh.uniforms.backColor = { value: backColor };
         sh.fragmentShader = 'uniform vec3 backColor;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n\tif (!gl_FrontFacing) diffuseColor.rgb = backColor;');
       };
+      if (st.mode === 'concept') {   // 0.14 MW.579 Conceptual: cool-to-warm tone by how far a face turns to a light fixed to the camera, kept apart by a share of the face colour
+        front.onBeforeCompile = (sh) => {
+          sh.uniforms.backColor = { value: backColor };
+          sh.fragmentShader = 'uniform vec3 backColor;\n' + sh.fragmentShader
+            .replace('#include <color_fragment>', '#include <color_fragment>\n\tif (!gl_FrontFacing) diffuseColor.rgb = backColor;')
+            .replace('#include <opaque_fragment>', 'float ccT = smoothstep(0.2, 0.8, dot(normalize(normal), normalize(vec3(-0.45, 0.6, 0.65))) * 0.5 + 0.5);\n\toutgoingLight = mix(vec3(0.22, 0.38, 0.85), vec3(1.0, 0.78, 0.42), ccT) * mix(vec3(1.0), diffuseColor.rgb, 0.55);\n#include <opaque_fragment>');
+        };
+        front.customProgramCacheKey = () => 'mc-concept';
+      } else
       front.customProgramCacheKey = () => 'mc-two-sided';
       back = null;
       texBack = new THREE.MeshLambertMaterial({ color: this.c.back, side: THREE.BackSide, ...common });   // behind textured faces (their material is one-sided)
@@ -652,7 +722,9 @@ export class View3D {
     return bb;
   }
 
-  build() {
+  /** `extra` (0.14 MW.156): a second copy of the model for a floating view with its own display style; the extras, the lights and the geometry cache stay the main view's. */
+  build(extra = false) {
+    if (!extra) this._gen = (this._gen || 0) + 1;
     for (const o of [...this.root.children]) { if (o.userData.cap) o.geometry.dispose(); this.root.remove(o); }
     this.defGroups = new Map();   // 0.11 TW.13: the groups of each definition's placements, for setDisplayMatrix
     const u = this.ui();
@@ -680,7 +752,7 @@ export class View3D {
     const addDef = (def, parent, path, depth, dflt = null, wm = IDENT, ghost = false) => {
       if (depth > 32) return;
       live.add(def.id + '|' + (dflt || ''));
-      const g = this.geometryOf(def, dflt);
+      const g = this.geometryOf(this.softShadow?.get(def.id) || def, dflt);
       const pb = this.placedBox(def, g, wm);
       if (pb) { box = bboxAdd(box, pb.min); box = bboxAdd(box, pb.max); }
       // presentation view (0.6 DC.21): the whole model as it is, so nothing fades outside an open group
@@ -697,7 +769,7 @@ export class View3D {
         const closed = cut && st.mode !== 'xray' && this.closedDef(def, g);
         for (const x of g.mats || []) {
           const textured = x.id.startsWith('uv:') ? this.uvMaterial(x.id) : active && st.mode === 'shaded' ? this.textures?.material(x.id) : null;
-          const tm = new THREE.Mesh(x.geometry, textured || m.front);
+          const tm = new THREE.Mesh(x.geometry, textured ? (x.tinted ? this.tintedMaterial(textured) : textured) : m.front);
           tm.castShadow = st.shadows; tm.receiveShadow = st.shadows;
           parent.add(tm);
           if (closed) solids.push(tm);
@@ -707,6 +779,7 @@ export class View3D {
         if (this.decals && st.mode === 'shaded') for (const o of this.decals(def, path)) { o.receiveShadow = st.shadows; parent.add(o); }   // 0.7 MT.6
       }
       if (own && (st.edges || st.mode === 'wire')) parent.add(new THREE.LineSegments(g.edges, m.edge));
+      if (own && u.softDashed && !u.present) { const dg = this.dashedOf(g); if (dg) parent.add(new THREE.LineSegments(dg, this.dashMaterial(!active || ghost))); }
       for (const [iid, inst] of def.insts) {
         const d = this.model.def(inst.def);
         if (!d || (inst.hidden && !showHidden) || (inst.tag && offTags.has(inst.tag))) continue;
@@ -722,6 +795,7 @@ export class View3D {
     addDef(this.model.root, this.root, [], 0);
     this.bb = box;
     if (cut && solids.length) this.addCaps(solids, cut);
+    if (extra) { this.root.updateMatrixWorld(true); return; }
     // geometry not drawn now is kept while its definition is still in the model (hidden, or another colour of it): showing
     // it again is then immediate. What was deleted or replaced goes.
     for (const [id, g] of [...this.cache]) if (!live.has(id) && this.model.def(g.def.id) !== g.def) this.dropCache(id);
@@ -889,14 +963,66 @@ export class View3D {
     if (c.width !== g.width || c.height !== g.height) { c.width = g.width; c.height = g.height; }
     ctx2d.drawImage(g, 0, 0);
   }
+  /** 0.14 MW.156: changes when what a view of the model shows has changed (a rebuild, a moved joint, a mesh or curve being edited). */
+  sceneStamp() { return [this._gen || 0, this.model.version, this._moved || 0, this.meshEditState?.ver ?? '', this.curveEditState?.ver ?? ''].join('.'); }
+  /** The scene's second copy in another display style, built when first asked for and again after the main one was. */
+  styledRoot(mode) {
+    this._styled ||= new Map();
+    let a = this._styled.get(mode);
+    if (!a) this._styled.set(mode, a = { root: new THREE.Group(), gen: -1 });
+    if (a.gen === this._gen) return a.root;
+    const keep = { root: this.root, style: this.style, defGroups: this.defGroups, bb: this.bb, _matSet: this._matSet, _mats: this._mats, _matKey: this._matKey };
+    Object.assign(this, { root: a.root, style: { ...this.style, mode }, _matSet: a.set, _mats: a.mats, _matKey: a.matKey });
+    try { this.build(true); } finally {
+      a.set = this._matSet; a.mats = this._mats; a.matKey = this._matKey;
+      Object.assign(this, keep);
+    }
+    a.gen = this._gen;
+    return a.root;
+  }
+  /**
+   * 0.14 MW.156: draw the model from a saved camera into a 2-D canvas of any size (w × h CSS pixels at pr device pixels each), in the
+   * display style `mode` ('' = the main view's), without the overlay. The main canvas is used and put back; call it before the main draw.
+   */
+  renderFloatTo(json, ctx2d, { w, h, pr = 1, mode = '' }) {
+    const r = this.renderer, g = this.gl, main = r.getPixelRatio();
+    const W = Math.max(1, Math.round(w * pr)), H = Math.max(1, Math.round(h * pr));
+    const sc = this._floatCam || (this._floatCam = new Camera());
+    sc.set(json); sc.setSize(w, h); sc.clip(this.radius || 20);
+    const tc = this.tcam;
+    tc.matrix.fromArray(invert(sc.view()));
+    tc.matrixWorldNeedsUpdate = true;
+    tc.updateMatrixWorld(true);
+    tc.projectionMatrix.fromArray(sc.proj());
+    tc.projectionMatrixInverse.copy(tc.projectionMatrix).invert();
+    const own = mode && mode !== this.style.mode ? this.styledRoot(mode) : null;
+    const ground = this.ground.visible, ghost = this.ghost?.visible;
+    const grow = W > g.width || H > g.height;
+    if (own) { this.root.visible = false; this.scene.add(own); if (mode === 'wire') this.ground.visible = false; }
+    if (this.ghost) this.ghost.visible = false;   // what Paste carries under the main pointer is not part of the model
+    try {
+      if (grow) r.setSize((Math.max(W, g.width) + 0.5) / main, (Math.max(H, g.height) + 0.5) / main, false);
+      r.setViewport(0, 0, (W + 0.25) / main, (H + 0.25) / main);
+      r.render(this.scene, tc);
+      const c = ctx2d.canvas;
+      if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+      ctx2d.drawImage(g, 0, g.height - H, W, H, 0, 0, W, H);   // the viewport starts at the bottom left
+    } finally {
+      if (own) { this.scene.remove(own); this.root.visible = true; this.ground.visible = ground; }
+      if (this.ghost) this.ghost.visible = ghost;
+      if (grow) r.setSize(this.w, this.h, false); else r.setViewport(0, 0, this.w, this.h);
+    }
+  }
   draw() {
     const t0 = this.onFrame ? performance.now() : 0;   // 0.13 MW.117: the Speed meter's hook; unset = one check
     const u = this.ui();
-    const key = this.model.version + '|' + u.path.join('/') + '|' + JSON.stringify(this.style) + '|' + u.sel.map((s) => s.t + s.id).join(',') + '|' + this.c.bg + '|' + !!u.present + '|' + !!u.hideRest + '|' + !!u.showHidden;
+    this.softCheck?.();   // 0.14 MW.237: the Soften preview follows a model that changed under it
+    const key = this.model.version + '|' + u.path.join('/') + '|' + JSON.stringify(this.style) + '|' + u.sel.map((s) => s.t + s.id).join(',') + '|' + this.c.bg + '|' + !!u.present + '|' + !!u.hideRest + '|' + !!u.showHidden + '|' + !!u.softDashed + '|' + (this.softRev || 0);
     if (key !== this.builtFor) { this.build(); this.builtFor = key; }
     if (this.meshEditState) this.buildMeshEdit();   // 0.7 MD.2: the mesh being edited
     if (this.curveEditState) this.buildCurveEdit();   // 0.7 MD.6: the curve being edited
     this.cam.clip(this.radius || 20);
+    this.floats?.draw();   // 0.14 MW.156: floating views that are stale; before the others, which draw over the same canvas
     this.panes?.drawOthers();   // 0.9 RH.1: the other views of a four-view window are drawn first; the active one last, so it is what stays on the canvas
     const tc = this.tcam;
     tc.matrix.fromArray(invert(this.cam.view()));
@@ -904,6 +1030,8 @@ export class View3D {
     tc.updateMatrixWorld(true);
     tc.projectionMatrix.fromArray(this.cam.proj());
     tc.projectionMatrixInverse.copy(tc.projectionMatrix).invert();
+    this.syncGhost(u.overlay?.ghost);
+    if (this._dashMats) for (const m of this._dashMats) m.scale = 1 / (this.cam.pixelSize() || 1);   // dashes keep their length in pixels
     this.drawScene(tc);
     this.drawOverlay(u);
     this.onFrame?.(t0, performance.now());
@@ -932,7 +1060,7 @@ export class View3D {
     const u = this.ui();
     return viewImage({
       renderer: this.renderer, scale, type, quality,
-      render: () => this.drawScene(this.tcam),
+      render: () => { const g = this.ghost; if (g) g.visible = false; try { this.drawScene(this.tcam); } finally { if (g) g.visible = true; } },   // MW.211: a picture never shows what Paste carries
       drawOverlay: (g, pr) => {
         const over = this.over, dpr = this.dpr, tmp = document.createElement('canvas');
         tmp.width = g.canvas.width; tmp.height = g.canvas.height;
@@ -941,6 +1069,43 @@ export class View3D {
         g.drawImage(tmp, 0, 0);
       },
     });
+  }
+
+  /**
+   * 0.14 MW.211: what Paste and Place carry under the pointer (overlay.ghost = {pv: place-preview.js's arrays, m: world
+   * matrix}): its faces see-through in the selection tint, its edges solid, over the model. It is a part of this view's
+   * scene only (not of the model, so never picked, snapped to, saved or rendered), kept while the same `pv` is carried
+   * (a move only sets the matrix) and thrown away with the overlay.
+   */
+  syncGhost(ghost) {
+    if (this.ghost && this.ghost.userData.pv !== ghost?.pv) {
+      this.scene.remove(this.ghost);
+      for (const o of this.ghost.children) { o.geometry.dispose(); o.material.dispose(); }
+      this.ghost = null;
+    }
+    if (!ghost) return;
+    if (!this.ghost) {
+      const g = new THREE.Group();
+      g.userData.pv = ghost.pv;
+      g.matrixAutoUpdate = false;
+      const part = (Type, array, material, order) => {
+        if (!array.length) { material.dispose(); return; }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(array, 3));
+        const o = new Type(geo, material);
+        o.renderOrder = order;
+        o.frustumCulled = false;
+        g.add(o);
+      };
+      const see = { transparent: true, depthTest: false, depthWrite: false };
+      part(THREE.Mesh, ghost.pv.tris, new THREE.MeshBasicMaterial({ ...see, opacity: 0.22, side: THREE.DoubleSide }), 900);
+      part(THREE.LineSegments, ghost.pv.segs, new THREE.LineBasicMaterial({ ...see, opacity: 1 }), 901);
+      this.ghost = g;
+      this.scene.add(g);
+    }
+    for (const o of this.ghost.children) o.material.color.set(this.c.sel);
+    this.ghost.matrix.fromArray(ghost.m);
+    this.ghost.matrixWorldNeedsUpdate = true;
   }
 
   /** model.bbox(def, m) for the overlay, kept until the model changes (it is drawn on every frame of a camera move). */
@@ -993,6 +1158,8 @@ export class View3D {
     if (!u.present && this.drawExtra) this.drawExtra(g, (p) => this.cam.project(p, vp), this.c);
     // selection
     if (!u.present) this.drawSel(g, u.sel, ctx, line, this.c.sel, 2.5);
+    // the Line up card's one shape that stays: its box again, thicker, in a second colour
+    if (!u.present && u.anchor != null) this.drawSel(g, [{ t: 'i', id: u.anchor }], ctx, (a, b, color) => line(a, b, color, 3.5), this.c.magenta || this.c.section, 3.5);
     // presentation view: a tool's own preview still draws (so drawing works), its inference marks and tips do not
     const o = u.present && u.overlay ? { ...u.overlay, marker: null, tip: null, hover: null } : u.overlay;
     if (!o) return;

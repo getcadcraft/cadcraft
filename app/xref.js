@@ -11,6 +11,10 @@
  * "Plan$0$Walls", as AutoCAD's Bind) — the save says so.
  *
  * All of these run inside one doc.change (the commands make each one undo step):
+ * Kind (0.14 MW.242): `overlay: true` on a link means it does not travel on — a drawing that links THIS one does not get it
+ * (stripOverlays, applied to every drawing as it is linked). Links inside a linked drawing are loaded by xref-nested.js; each is a
+ * part of the link on top with `link: { state }`.
+ *
  *   attachXref(doc, src, fileName, { name })  src = the other drawing as doc.load() takes it (readDxf / importDwg) →
  *                                             { name, scale, note, layers, blocks }; `name` reloads into that link
  *   detachXref(doc, name, { keepRefs })       the link, its parts, its references (unless keepRefs) and its unused layers
@@ -34,13 +38,28 @@ export function xrefs(doc) {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** A drawing without its overlay links: their blocks, references and layers (they do not travel on). */
+export function stripOverlays(src) {
+  const gone = new Set((src.blocks || []).filter((b) => b.xref && b.xref.of === undefined && b.xref.overlay).map((b) => b.name));
+  if (!gone.size) return src;
+  const up = [...gone].map((n) => n.toUpperCase() + '|');
+  const dep = (n) => up.some((p) => String(n).toUpperCase().startsWith(p));
+  const keep = (list) => (list || []).filter((e) => !(e.type === 'insert' && gone.has(e.block)));
+  return { ...src,
+    entities: keep(src.entities),
+    blocks: (src.blocks || []).filter((b) => !gone.has(b.name) && !gone.has(b.xref?.of) && !dep(b.name)).map((b) => ({ ...b, entities: keep(b.entities) })),
+    layers: (src.layers || []).filter((l) => !dep(l.name)) };
+}
+
 /** Bring the other drawing in as the link `name` (new: a free name from the file). Inside doc.change. */
-export function attachXref(doc, src, fileName, { name = null } = {}) {
+export function attachXref(doc, from, fileName, { name = null, overlay, found = '' } = {}) {
+  const src = stripOverlays(from);
   let root = name;
+  if (overlay === undefined) overlay = !!(name && doc.blocks.get(name)?.xref?.overlay);   // a reload keeps the kind
   // a reload keeps what was set on the link's layers — colour, linetype, lineweight, on/off, freeze, lock, plot (as
   // AutoCAD's VISRETAIN 1); they also arrive this way from a saved DWG, where the link's layers stay "Plan|Walls" (WL.15)
   const retained = new Map();
-  if (root) for (const l of doc.layerState().list) if (l.name.startsWith(root + '|')) retained.set(l.name, l);
+  if (root) for (const l of doc.layerState().list) if (l.name.toUpperCase().startsWith(root.toUpperCase() + '|')) retained.set(l.name.toUpperCase(), l);   // (R12 files hold the names in capitals)
   if (!root) {
     const base = blockNameFromFile(fileName) || 'Xref';
     root = base;
@@ -61,17 +80,18 @@ export function attachXref(doc, src, fileName, { name = null } = {}) {
   for (const l of src.layers || []) {
     if (!l.name || l.name === '0' || s.list.some((x) => x.name === p + l.name)) continue;
     const own = { name: p + l.name, color: l.color ?? 7, on: l.on !== false, frozen: !!l.frozen, locked: !!l.locked, plot: l.plot !== false, linetype: l.linetype || 'Continuous', lineweight: Number.isFinite(l.lineweight) ? l.lineweight : -3, ...(Number.isFinite(l.tr) ? { tr: l.tr } : {}) };
-    const kept = retained.get(p + l.name);
+    const kept = retained.get((p + l.name).toUpperCase());
     s.list.push(kept ? { ...own, ...kept, name: p + l.name } : own);
     layers++;
   }
   doc.setLayerState(s);
   let blocks = 0;
   for (const b of src.blocks || []) {
-    doc.defineBlock({ name: bmap.get(b.name), base: b.base || { x: 0, y: 0 }, entities: (b.entities || []).map(mapE), ...(b.attdefs?.length ? { attdefs: b.attdefs.map((d) => ({ ...d, layer: lay(d.layer) })) } : {}), xref: { of: root } });
+    doc.defineBlock({ name: bmap.get(b.name), base: b.base || { x: 0, y: 0 }, entities: (b.entities || []).map(mapE), ...(b.attdefs?.length ? { attdefs: b.attdefs.map((d) => ({ ...d, layer: lay(d.layer) })) } : {}),
+      xref: { of: root, ...(b.xref && b.xref.of === undefined ? { path: b.xref.path || b.name, link: b.xref.link || { state: b.entities?.length ? 'loaded' : 'missing' } } : {}) } });   // a link inside the link
     blocks++;
   }
-  doc.defineBlock({ name: root, base: src.meta?.insbase || { x: 0, y: 0 }, entities: (src.entities || []).map(mapE), xref: { path: fileName, loaded: true } });
+  doc.defineBlock({ name: root, base: src.meta?.insbase || { x: 0, y: 0 }, entities: (src.entities || []).map(mapE), xref: { path: fileName, loaded: true, ...(overlay ? { overlay: true } : {}), ...(found ? { found } : {}) } });
   const a = mmPerUnit(src.meta?.units), b = mmPerUnit(doc.meta?.units);
   const scale = a && b ? a / b : 1;
   const note = a && b && a !== b ? t('xref.units', { a: src.meta.units, b: doc.meta.units, scale: Number(scale.toPrecision(6)) }) : '';
@@ -85,7 +105,7 @@ export function detachXref(doc, name, { keepRefs = false, keepRoot = false } = {
   const parts = partsOf(doc, name).map((b) => b.name);
   if (!keepRefs) for (const map of [doc.model, ...doc.layouts.map((l) => l.entities)]) for (const e of [...map.values()]) if (e.type === 'insert' && e.block === name) doc.remove(e.id, map);
   for (const n of parts) doc.removeBlock(n);
-  if (keepRoot) doc.defineBlock({ ...root, entities: [], xref: { path: root.xref.path, loaded: false } });
+  if (keepRoot) doc.defineBlock({ ...root, entities: [], xref: { path: root.xref.path, loaded: false, ...(root.xref.overlay ? { overlay: true } : {}) } });
   else doc.removeBlock(name);
   // its layers, when nothing else uses them
   const p = name + '|', used = new Set();
@@ -103,7 +123,7 @@ export function bindXref(doc, name) {
   const root = doc.blocks.get(name);
   if (!isXrefRoot(root)) return false;
   const p = name + '|', q = name + '$0$';
-  const bn = (n) => (n && n.startsWith(p) ? q + n.slice(p.length) : n);
+  const bn = (n) => (n && n.startsWith(p) ? q + n.slice(p.length).replace(/\|/g, '$0$') : n);   // nested: "Plan$0$Survey$0$Walls"
   const fix = (e) => ({ ...e, layer: bn(e.layer), ...(e.block ? { block: bn(e.block) } : {}) });
   const parts = partsOf(doc, name);
   for (const b of parts) { doc.removeBlock(b.name); const { xref, ...plain } = b; void xref; doc.defineBlock({ ...plain, name: bn(b.name), entities: b.entities.map(fix), ...(b.attdefs ? { attdefs: b.attdefs.map((d) => ({ ...d, layer: bn(d.layer) })) } : {}) }); }

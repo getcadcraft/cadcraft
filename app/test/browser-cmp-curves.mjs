@@ -5,7 +5,7 @@
  * in the real /lab/cadcraft page. Commands are typed into the command line, points are clicked where they are drawn, grips are dragged,
  * Save and Open go through the page's own save and file input; the result is read back from the drawing and from the screen's pixels.
  * Harness as test/browser-ors.mjs. Run as root (the test admin session of tools/cadcraft-test/admin.php):
- *   flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/dev/test/browser-cmp-curves.mjs [--row ORS2.4[,DC.122,DC.131]] [--shots dir]
+ *   flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/0.14/test/browser-cmp-curves.mjs [--row ORS2.4[,DC.122,DC.131]] [--shots dir]
  * Results go to docs/results/0.12/cmp-curves-cadcraft.json.
  */
 import { execFileSync } from 'node:child_process';

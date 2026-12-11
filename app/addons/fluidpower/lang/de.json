@@ -570,7 +570,7 @@
   "fluidpower.limits.filter": "Ein laminarer (linearer) Widerstand: kein Zusetzen, kein Bypassventil, keine Viskositätsabhängigkeit, kein Volumen.",
   "fluidpower.paramdesc.flowmeter.qRated": "Nennvolumenstrom.",
   "fluidpower.paramdesc.flowmeter.dpRated": "Druckverlust bei dem Nennvolumenstrom (gering).",
-  "fluidpower.limits.flowmeter": "Gibt den genauen Volumenstrom durch ihn aus (\"id.q\"); als kleiner linearer Widerstand modelliert (ein echter Durchflussmesser ohne Druckverlust würde zwei Netze zusammenführen), daher verursacht er den angegebenen Druckverlust. Keine Reaktionszeit.",
+  "fluidpower.limits.flowmeter": "Meldet den exakten Durchfluss durch ihn (\"{id}.q\"); modelliert als kleiner linearer Widerstand (ein echter Durchflussmesser ohne Druckverlust würde zwei Netze zusammenführen), daher entsteht der angegebene Druckverlust. Keine Reaktionszeit.",
   "fluidpower.paramdesc.airsupply.pressure": "Überdruck der Versorgung (6e5 = 6 bar).",
   "fluidpower.limits.airsupply": "Ideale Druckquelle mit unbegrenzter Kapazität bei der Bezugstemperatur: kein Kompressor, kein Trockner, keine Verluste in der Versorgungsleitung, kein Druckabfall unter Last.",
   "fluidpower.paramdesc.reservoir.volume": "Volumen.",

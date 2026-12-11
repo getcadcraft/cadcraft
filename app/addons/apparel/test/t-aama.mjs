@@ -131,7 +131,7 @@ section('IMPORT and EXPORT through CadCraft');
   const w = AA.writeAama(pieces, { standard: 'aama', grading: 'nested' });
   h.picked = { name: 'bodice.dxf', text: async () => w.dxf, arrayBuffer: async () => new TextEncoder().encode(w.dxf).buffer };
   // what IMPORT does (CadCraft registers IMPORT once per page, bound to the first loader: this process has started several)
-  const CA = await import(path.join(ROOT, 'public_html/assets/apps/cadcraft/dev/addons/cadcraft-api.js'));
+  const CA = await import(path.join(ROOT, 'public_html/assets/apps/cadcraft/0.14/addons/cadcraft-api.js'));
   const imp = st.importers().find((x) => /Apparel/.test(x.label));
   CA.addImported(doc, await imp.read(h.picked));
   const got = doc.all().filter((e) => st.kinds.info(e)?.kind === 'piece');

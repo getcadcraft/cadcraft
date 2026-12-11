@@ -3,12 +3,14 @@ title: Organize a drawing with layers
 summary: Create layers for walls, doors and notes, set colors, make a layer current, and turn layers off, freeze, lock or keep them from plotting.
 section: tasks
 order: 70
-keywords: layer, layers, la, current layer, freeze, thaw, lock, off, on, plot, no plot, colour, color, layer properties, layiso, layuniso, isolate, layoff, layfrz, laymcur, layon, laythw, rename, laymrg, merge, laydel, delete layer, layer state, layer states, layerstate, las, save layers, restore layers, laywalk, layer walk, walk layers, step through layers, empty layers, purge empty layers
+keywords: LAYTRANS, translate layers, layer standard, layer map, rename layers, nested layer filter, layer, layers, la, current layer, freeze, thaw, lock, off, on, plot, no plot, colour, color, layer properties, layiso, layuniso, isolate, layoff, layfrz, laymcur, layon, laythw, rename, laymrg, merge, laydel, delete layer, layer state, layer states, layerstate, las, save layers, restore layers, laywalk, layer walk, walk layers, step through layers, empty layers, purge empty layers
 ---
 
 ## What you will make
 
 Three layers, Walls, Doors and Notes, each with its own color, with objects drawn on each and moved between them.
+
+To take layers another drawing already has, with their colors and linetypes, use [Content from a drawing](topic:content-from-a-drawing).
 
 ## The Layers panel
 
@@ -35,13 +37,18 @@ Notes is now current.
 
 ## Give each layer a color
 
-1. Click the color swatch on the Walls row. Your system's color picker opens.
-2. Choose a color and confirm.
+1. Click the color swatch on the Walls row. The color dialog opens.
+2. On {{ui:Index color}}, click one of the 255 numbered colors, or type a number (1 to 255) or a name such as `red` in the {{ui:Number or name}} box. The standard colors and the grays are in the two small rows under the grid. Color 7 is drawn black on a light page and white on a dark one.
+3. Or open {{ui:True color}} to pick any color: drag in the square, move the hue slider, or type the red, green and blue values or a hex code such as `#12ab34`.
+4. {{ui:Recent}} lists the colors used in this drawing and the ones you picked lately in this browser. Click one to use it again.
+5. Press {{key:Enter}} or click {{ui:OK}}. {{key:Esc}} or {{ui:Cancel}} leaves the layer as it was.
 
-The swatch and everything on Walls that is colored {{ui:By layer}} change.
+In the grid, the arrow keys move from color to color and {{key:Enter}} accepts the one you are on.
+
+The swatch and everything on Walls that is colored {{ui:By layer}} change. The same dialog opens from the color swatch in the Layers panel, from {{ui:Select color…}} at the end of the {{ui:Color}} list in Properties (for the selected objects, or the current color when nothing is selected), and from the color of a class and of a plot-style pen.
 
 :::note
-A picked color that matches one of the 255 standard CAD colors is stored as that number. Any other color is kept exactly in CadCraft, but is saved as the nearest standard color in a DWG or DXF file.
+A number you choose stays that number in a DWG or DXF file. A true color is saved as a true color in DWG and in DXF 2000 and later. The old R12 DXF format has no true color, so there it is saved as the nearest standard color.
 :::
 
 ## Draw on a layer
@@ -115,6 +122,16 @@ Each is one undo step. All three are in {{ui:Tools}} at the top of the {{ui:Laye
 2. Draw or change what you need on Walls.
 3. Type `LAYUNISO` and press {{key:Enter}}. Doors and Notes come back.
 
+## Translate layers to a standard
+
+A drawing that came with someone else's layer names can be brought to your own with `LAYTRANS` (alias `LTR`; the layer tools menu, {{ui:Translate layers…}}).
+
+1. Run `LAYTRANS`. On the left are the layers of the drawing with the number of objects on each; on the right are the layers of your standard. At first the standard is the layers of this drawing; choose {{ui:Standard from a drawing…}} to read the layers of another drawing or a template instead.
+2. Pair the layers: pick one or more on the left, pick one on the right (or type a new name) and choose {{ui:Pair}}. {{ui:Pair equal names}} pairs the layers whose names are the same, in any case, by itself. Several drawing layers can go to one standard layer, and that merges them.
+3. Choose {{ui:Translate}}. Every object moves to its new layer, in the model, on the sheets and inside blocks, and so do the layers frozen in a viewport. The layers that are left empty are removed. A layer of the standard that the drawing does not have yet is made with the color, linetype and lineweight of the standard; one it already has is used as it is. It is one undo step.
+
+{{ui:Save map…}} writes the pairs, with the standard, as a map file, and {{ui:Load map…}} brings them back for the next drawing; pairs for layers the drawing does not have are left out. A map file is CadCraft's own format. Layer 0 and Defpoints are never translated. Layers you did not pair stay as they are.
+
 ## A layer for each kind of object
 
 Draw dimensions on A-DIMS, hatches on A-HATCH and layout viewports on a layer that does not print, without changing the current layer before each command.
@@ -156,6 +173,9 @@ A filter lists the layers that match a rule, so on a drawing with hundreds of la
 - {{ui:Linetype}}, and {{ui:On}}, {{ui:Frozen}}, {{ui:Locked}} and {{ui:Plot}} set to Any, Yes or No.
 
 Type a {{ui:Filter name}} and choose {{ui:Save filter}}. Saving a name that exists changes that filter; {{ui:Delete filter}} removes it. The rules are checked again every time the list is drawn, so a new layer that matches joins the filter by itself, and a layer drops out when its name or switches stop matching. That is the difference from a group above, which is a list you fill by hand. The panel and the manager share the filter you picked, and a filter can be combined with the search box. Filters are kept in the file in CadCraft's own record, like groups: other programs open the drawing with all its layers and do not see the filters, and filters made in another program are not read. Making or deleting a filter is one undo step. <!-- ORS2.2 -->
+
+A filter can also be made **inside another filter**. In the form, choose {{ui:Inside filter}}; the new filter lists only the layers that pass its own rule and the rule of every filter above it, so `Architecture` (`A-*`) with `Red` inside it lists the red layers whose names start with `A-`. In the drop-down the filters show as a tree, each one indented under its parent. A filter cannot be inside itself or inside one of its own filters, and deleting a filter moves the filters inside it up one level. The nesting is saved in the drawing with the filters.
+
 
 
 ## Layer states

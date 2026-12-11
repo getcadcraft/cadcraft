@@ -50,7 +50,7 @@ section('The add-on in CadCraft: loader, commands, live updates, Properties (W2.
   ok(names.every((n) => { const h = Cmd.commandList().find((c) => c.name === n)?.help; return h && !/^cmd\./.test(h); }), 'every command has help in the add-on\'s words');
 
   // a sheet, a coil and a contact on it, wired
-  await type('ELSHEET', 'A3', 'Control');
+  await type('ELSHEET', 'A3', 'Control', '', '');
   ok(doc.layouts.length === 1 && !doc.inModel, 'ELSHEET adds a sheet and opens it');
   const xp = (p) => Math.round((20 + 39 * (p - 0.5)) / 2.5) * 2.5;   // the middle of a path, on the 2.5 mm grid symbols snap to
   await type('ELSYMBOL', 'coil', `${xp(2)},150`);
@@ -113,15 +113,16 @@ section('The add-on in CadCraft: loader, commands, live updates, Properties (W2.
   ok(doc.layouts.length === before + 1 && doc.layouts.at(-1).name === 'Sheet list', 'ELREPORT puts the sheet list on a new sheet');
   // CSV exporters through EXPORT
   const exps = started.exporters().filter((e) => e.addon === 'electrical');
-  ok(exps.filter((e) => e.extension === '.csv').length === 6 && exps.filter((e) => e.extension === '.xlsx').length === 1 && exps.length === 8 && exps.filter((e) => e.extension === '.json').map((e) => e.id).join().endsWith('exchange'), 'six CSV exporters and one Excel workbook for EXPORT (MW.40: was four CSV), and the electrical exchange file');
+  ok(exps.filter((e) => e.extension === '.csv').length === 9 && exps.filter((e) => e.extension === '.xlsx').length === 1 && exps.length === 11 && exps.filter((e) => e.extension === '.json').map((e) => e.id).join().endsWith('exchange'), 'nine CSV exporters and one Excel workbook for EXPORT (MW.250: cover sheet, device and PLC lists), and the electrical exchange file');
   const parts = await exps.find((e) => /parts/.test(e.id)).write(doc);
   ok(parts.startsWith('﻿') && /-K9/.test(parts), 'the parts list as CSV');
   // ELCABLE on the sheet: a line across the fuse's wires + its tag
   doc.setSpace(doc.layouts[0]);
-  await type('ELCABLE', `${xp(3) - 5},120`, `${xp(3) + 5},121`, '', '4G1.5');
+  await type('ELCABLE', `${xp(3) - 5},120`, `${xp(3) + 5},121`, '', '4G1.5', '3');
   m = M.scan(doc);
   const RP = await import(pathToFileURL(path.join(APP, 'addons/electrical/lib/reports.js')).href);
   ok(m.cables.length === 1 && m.cables[0].tag === '-W1' && m.cables[0].fence && RP.cableCores(m, m.cables[0]).length === 1, 'ELCABLE: a line and its tag; the core it crosses', JSON.stringify(m.cables.map((c) => c.tag)));
+  ok(m.cables[0].attrs.SCHEME === 'color' && m.cables[0].attrs.CORENAMES === 'GNYE', 'ELCABLE asks the core scheme and keeps it on the mark', JSON.stringify(m.cables[0].attrs));
   // installation plan in model space
   doc.setSpace(null);
   doc.meta.units = 'millimeters';

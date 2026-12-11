@@ -37,7 +37,7 @@ export function installInsideUi({ stage, view, host, settings, saved, persist, s
     sw.className = 'cc-inside-switch'; sw.setAttribute('role', 'radiogroup'); sw.setAttribute('aria-label', t('inside.switch')); sw.dataset.insideSwitch = ''; sw.dataset.insideKind = kind;
     for (const m of MODES) {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'cc-te-btn'; b.setAttribute('role', 'radio'); b.dataset.mode = m; b.textContent = t('inside.' + m);
+      b.type = 'button'; b.className = 'cc-te-btn btn-line btn-xs-cc'; b.setAttribute('role', 'radio'); b.dataset.mode = m; b.textContent = t('inside.' + m);
       b.addEventListener('click', () => choose(m));
       sw.append(b);
     }

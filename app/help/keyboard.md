@@ -17,7 +17,13 @@ Shortcuts are shown for your computer. On a Mac, every {{key:Mod}} shortcut belo
 | {{key:Space}} | Same as {{key:Enter}}, except while CadCraft asks for text (text, block names, dimension text), where it types a space |
 | {{key:Esc}} | Cancels the command. With no command running: cancels a grip move or a selection box, then clears the selection |
 | {{key:Tab}} | Accepts the suggested command shown to the right of the command line. With nothing typed and the pointer over overlapping objects: highlights the next one there (click to pick it) |
-| {{key:Up}} {{key:Down}} | Steps through the lines you typed before (the last 100) |
+| {{key:Up}} {{key:Down}} | With a list of commands open above the command line: marks the next or previous command in it ({{key:Enter}} then runs the marked one). Otherwise steps through the lines you typed before (the last 100) |
+
+### Closest command
+
+At the `Command:` prompt, a short list above the command line shows the commands closest to what you have typed, best first: a short name you typed in full (`L`, `CO`, `DLI`), then names that start with it (`cir` for CIRCLE), then short names that start with it, then the words of a name (`linear` for DIMLINEAR) and last the same letters in order. {{key:Tab}} fills in the best one; the arrow keys mark another.
+
+With **Enter on part of a command name** on in {{ui:Settings}} (it is on to start with), pressing {{key:Enter}} on part of a name runs the one command that clearly matches (`cir` runs CIRCLE and the history says so). When several match equally (`dima`), or only scattered letters match, nothing runs: the history lists them and your text stays for you to go on with. A command name or short name typed in full always runs exactly as typed, and inside a running command what you type is never matched, so numbers, points and options go to the command. Turn the setting off and {{key:Enter}} runs only what you typed in full, or the command you marked in the list.
 
 ## Drawing and editing
 
@@ -123,7 +129,7 @@ While a box has the cursor, letters type into it, not into the command line.
 | Drag a grip | Moves the grip (or click the grip, then click where it goes) |
 | Double-click text | Selects it and puts the cursor in its {{ui:Text}} box in the right panel |
 | Right-click | Enter. During a grip move or a selection box: cancels it |
-| Drag with the right button | Pans |
+| Drag with the right button | Pans. From a selected object, offers [Move here, Copy here or Paste as block](topic:mouse-trackpad-touch#drag-selected-objects-with-the-right-button) |
 | Wheel | Zooms in and out about the crosshair |
 | Drag with the wheel (middle button) | Pans |
 | Double-click the wheel | Zooms to the whole drawing (extents) |
@@ -142,3 +148,7 @@ If {{key:Mod+Y}} opens your browser's history instead of redoing, use {{key:Mod+
 ## Where Move lives
 
 Move is the command `MOVE` (key {{key:M}}): pick the objects, then a base point and a second point or a typed distance. `ALIGN` and `DISTRIBUTE` are there too. BimCraft uses the same names for the same jobs on building elements, but its {{key:M}} is Measure: its Move is {{key:Shift+M}}.
+
+## When the working card is up
+
+While the working card is on screen, {{key:Esc}} does what its Stop button does: it stops that job (the newest card, if several are up). It does nothing to a card that has no Stop button, and a text box or a dialog that has the focus keeps its own {{key:Esc}}. Work that never opens the card is not covered.

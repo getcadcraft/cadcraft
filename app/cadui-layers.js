@@ -5,6 +5,7 @@
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { aciHex } from './doc.js';
+import { colorButton } from './color-dialog.js';   // FX.843
 import { t } from './i18n.js';
 import { grouped, groupsOf, groupSwitch, setGroupOpen, renameGroup, deleteGroup, setLayerGroup } from './layergroups.js';
 import { el } from './ui-util.js';
@@ -12,6 +13,7 @@ import { buildFilterBar } from './layerfilters-ui.js';   // ORS2.2
 import { visibleByFilter } from './layerfilters.js';
 import { buildStatesBar } from './layerstates-ui.js';   // ORS3.8
 import { linetypeNames } from './linetypes.js';
+import { overrideCells, clearAllButton, overrideStamp } from './vplayer-ovr-ui.js';   // MW.198
 
 export function mountCadLayers(mc) {
   const { CS, ui, doc, view, print, status, host, ACI_NAMES, scheduleProps, root, toHex6, nearestBasic } = mc;
@@ -34,11 +36,13 @@ export function mountCadLayers(mc) {
     doc.change(t(on ? 'vp.frz.thaw.undo' : 'vp.frz.freeze.undo'), () => doc.update(vp.id, { ...vp, frz }, ctx.map));
     status(t(on ? 'vp.frz.thawed' : 'vp.frz.frozen', { name }));
   }
-  /** Re-draw the Layers panel when what the freeze-in-viewport column works on changes (selection, entering, an edit). */
-  function layersForViewport() { const c = viewportContext(); const k = c ? c.vp.id + ':' + (c.vp.frz || []).join('\n') : ''; if (k !== CS.vpCtxKey) renderLayers(); }
+  host.layerViewport = viewportContext;   // MW.198: the Layer manager shows the same viewport's columns
+  const vpKey = (c) => (c ? c.vp.id + ':' + (c.vp.frz || []).join('\n') + ':' + overrideStamp(c.vp) : '');
+  /** Re-draw the Layers panel when what the viewport columns work on changes (selection, entering, an edit). */
+  function layersForViewport() { if (vpKey(viewportContext()) !== CS.vpCtxKey) renderLayers(); }
   function renderLayers() {
     const vctx = viewportContext();
-    CS.vpCtxKey = vctx ? vctx.vp.id + ':' + (vctx.vp.frz || []).join('\n') : '';
+    CS.vpCtxKey = vpKey(vctx);
     root.querySelector('[data-vpfrz-note]')?.toggleAttribute('hidden', !vctx);
     const list = [...doc.layers.values()].sort((a, b) => (a.name === '0' ? -1 : b.name === '0' ? 1 : a.name.localeCompare(b.name, undefined, { numeric: true })));
     const byName = new Map(list.map((l) => [l.name, l]));
@@ -55,6 +59,11 @@ export function mountCadLayers(mc) {
         if (!group.open && !needle) continue;
       }
       for (const n of names) { const li = layerRow(byName.get(n)); if (group) li.classList.add('is-grouped'); rows.push(li); }
+    }
+    if (vctx) {   // MW.198: the headings of the four per-viewport cells, and the button that clears them all
+      rows.unshift(el('li', { className: 'cc-vpo-head', dataset: { vpoHead: '' } }, el('span', { className: 'cc-vpo-title' }, t('vp.ovr.head')),
+        el('span', { className: 'cc-vpo-line' }, ...['vp.ovr.color', 'vp.ovr.lt', 'vp.ovr.lw', 'vp.ovr.tr.short'].map((k) => el('span', {}, t(k))))));
+      rows.push(el('li', { className: 'cc-vpo-foot' }, clearAllButton({ doc, el, t, vctx, say: status })));
     }
     ui.layers.replaceChildren(...rows);
     if (ui.layerGroupPick) {   // which group the current layer is in; rows can also be dragged onto a group
@@ -99,8 +108,8 @@ export function mountCadLayers(mc) {
     }
     function layerRow(l) {
       const cur = doc.current.layer === l.name;
-      const colorIn = el('input', { type: 'color', value: toHex6(swatch(l.color)), 'aria-label': t('app.layer.colour', { name: l.name }) });
-      colorIn.addEventListener('change', () => doc.setLayer(l.name, { color: nearestBasic(colorIn.value) }));
+      const colorIn = colorButton({ value: l.color, label: t('app.layer.colour', { name: l.name }), doc, dataset: { layerColor: l.name } });   // FX.843: our own color dialog
+      colorIn.addEventListener('change', () => doc.setLayer(l.name, { color: colorIn.colorValue }));
       const flag = (key, on, icon, offIcon, label) => {
         const b = el('button', { type: 'button', className: 'cc-flag', 'aria-pressed': String(on), title: label, 'aria-label': t('app.layer.flag', { label, name: l.name }) }, el('i', { className: 'bi bi-' + (on ? icon : offIcon), 'aria-hidden': 'true' }));   // i18n-ignore: icon class
         b.addEventListener('click', () => {
@@ -124,6 +133,7 @@ export function mountCadLayers(mc) {
             b.addEventListener('click', () => toggleVpFreeze(vctx, l.name));
             return b;
           })()] : [])),
+        vctx ? el('span', { className: 'cc-vpo-line' }, ...overrideCells({ doc, el, t, vctx, layer: l, say: status })) : null,   // MW.198
       );
       return li;
     }
@@ -139,7 +149,7 @@ export function mountCadLayers(mc) {
     if (c === null || c === undefined) return t('app.by_layer');
     if (c === 0) return t('app.by_block');
     if (typeof c === 'string') return c;
-    return ACI_NAMES[c] ? ACI_NAMES[c] + ' (' + c + ')' : 'Colour ' + c;
+    return ACI_NAMES[c] ? ACI_NAMES[c] + ' (' + c + ')' : t('colordlg.index', { n: c });
   }
 
   return { swatch, layersForViewport, renderLayers, setCurrent, colorLabel };

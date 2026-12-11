@@ -21,6 +21,7 @@
  */
 
 import { limitsOf } from './limits.js';   // 0.8 D8.2
+import { ocsAxes } from './ocs.js';   // MW.280
 import { writeDwg } from './dwg/write.js';
 import { unitCode } from './dxf.js';
 import { nearestAci } from './doc.js';
@@ -35,11 +36,14 @@ import { dimGeometry, dimMeasure, dimTextPoint, dimLinePoints, DIM_DEFAULTS } fr
 import { PATTERNS, patternFamilies } from './hatch.js';
 import { gradOf, toRecord } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { clipXdata } from './vpclip.js';   // ORS.16: a clipped viewport's outline
+import { adjXdata } from './viewport-adjust.js';   // MW.87: a viewport's brightness, contrast, fade, saturation and hue
 import { leaderGeometry, leaderStyle, landing, leaderLines, blockPlace } from './leader.js';   // ORS.15: + several leader lines, block content
 import { patternOf } from './linetypes.js';
 import { isXrefRoot } from './xref.js';
+import { XLINK_PREFIX, xlinkHeader } from './xlink-file.js';   // FX.862
 import { forFile, PARAM_BLOCK } from './gcons.js';
 import { forFile3d, M3D_BLOCK } from './model3d.js';
+import { ucsAxes } from './ucs.js';
 import { t } from './i18n.js';
 import { vportRecords } from './dwg-vports.js';
 import { sheetViewItems } from './viewstate.js';   // ORS2.13
@@ -48,10 +52,13 @@ import { payloadStrings, STYLE_BLOCK, styleSheetName } from './plotstyle.js';
 import { layoutPlotFields, namedForFile } from './pagesetup.js';   // 0.12 ORS3.1
 import { usesNamedStyles } from './stb.js';   // 0.12 ORS3.2
 import { kindLayersPayload, KIND_LAYERS_BLOCK } from './kind-layers.js';   // MW.71
+import { standardsPayload, STANDARDS_BLOCK } from './standards-file.js';   // MW.240
+import { sessionPayload, SESSION_BLOCK } from './session-file.js';   // FX.840
 import { addonsPayload, ADDONS_BLOCK } from './addons-file.js';   // 0.8 AL.6
 import { laserPayload, laserFromPayload, isLaserBlock, LASER_BLOCK } from './laser-file.js';   // 0.7 SU.772: the Laser panel's settings, block CADCRAFT_LASER
 import { bparamsPayload, BPARAMS_BLOCK } from './blockparams-file.js';   // 0.11 SU.1804 (cad-11): block parameters, block CADCRAFT_BPARAMS
 import { classesPayload, CLASSES_BLOCK } from './classes-file.js';   // 0.8 SU.912: classes, design layers, viewport class overrides, block CADCRAFT_CLASSES
+import { selsetsPayload, SELSETS_BLOCK } from './selsets-file.js';   // MW.190: block CADCRAFT_SELECTION
 import { tablesPayload, TABLES_BLOCK } from './tables-file.js';   // ORS.1 / ORS.22: block CADCRAFT_TABLES
 import { dwgTableEntity } from './tables-cad.js';   // ORS.1: a table → a real table object
 import { geoPayload, GEO_BLOCK, dwgGeoObjects } from './geodwg.js';
@@ -61,6 +68,7 @@ import { pdfPlacement, underlayFields } from './pdfmodel.js';   // PDF underlays
 import { clipPoly, filterOf } from './xclip.js';
 import { keptEntity, linkMleaderLabels } from './dwg-keep.js';   // 0.6.1 FIX-061-SPLINE-MLEADER
 import { dimModelFields, dimxItems } from './dims-file.js';   // ORS.6: ordinate, arc length and jogged dimensions; a dimension's extras
+import { toFile, flatten } from './wipeout.js';   // MW.337
 import { ticker, yieldToPage } from './slices.js';   // 0.11 PERF.30: saveDwgAsync
 
 /** An OLE block a DWG gave (frame + label, its data saying where it sits): its references go back into a DWG as OLE2FRAME. */
@@ -137,7 +145,8 @@ export async function saveDwgAsync(doc, opts = {}, { budget = 40, ...wopts } = {
   }
 }
 
-function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = false, explodeLeaders = false } = {}) {
+function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = false, explodeLeaders = false, keepLinkData = false } = {}) {
+  let xlinkN = 0;   // FX.862: autosave's copy also holds a loaded link's objects (xlink-file.js)
   const tick = ticker(64);
   const vkey = dwgVersionKey(version) || '2000';
   const code = DWG_VERSIONS.find((x) => x.key === vkey).code;
@@ -202,14 +211,15 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     const base = { layer: e.layer || '0', color: color(e.color), linetype: ltOf(e.lt), lineweight: lw100(e.lw, -1), ...(e.lts > 0 && e.lts !== 1 ? { ltscale: e.lts } : {}),
       ...(tr !== undefined ? { transparency: tr } : {}), ...(e.th ? { thickness: e.th } : {}) };
     const z = Number.isFinite(e.z) ? e.z : 0;
+    const xt = Array.isArray(e.ext) ? { extrusion: { x: e.ext[0], y: e.ext[1], z: e.ext[2] } } : {};   // MW.280: the plane a circle, arc, polyline or text was drawn on
     if (!modelOnly && e._dwg) {   // 0.6.1: a SPLINE / MULTILEADER not edited since it was opened goes back as it came (dwg-keep.js)
       const k = keptEntity(e, base);
       if (k) { note(k.type === 'SPLINE' ? 'keptSpline' : 'keptMleader'); return [k]; }
     }
     switch (e.type) {
       case 'line': return [{ ...base, type: 'LINE', start: P(e.x1, e.y1, Number.isFinite(e.z1) ? e.z1 : 0), end: P(e.x2, e.y2, Number.isFinite(e.z2) ? e.z2 : 0) }];
-      case 'circle': return [{ ...base, type: 'CIRCLE', center: P(e.cx, e.cy, z), radius: e.r }];
-      case 'arc': return [{ ...base, type: 'ARC', center: P(e.cx, e.cy, z), radius: e.r, startAngle: e.a0, endAngle: e.a1 }];
+      case 'circle': return [{ ...base, type: 'CIRCLE', center: P(e.cx, e.cy, z), radius: e.r, ...xt }];
+      case 'arc': return [{ ...base, type: 'ARC', center: P(e.cx, e.cy, z), radius: e.r, startAngle: e.a0, endAngle: e.a1, ...xt }];
       case 'point': return [{ ...base, type: 'POINT', position: P(e.x, e.y, z) }];
       case 'xline': case 'ray': {   // construction lines (0.5 DR.7): as themselves, every version
         const n = Math.hypot(e.dx, e.dy);
@@ -217,11 +227,16 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
         return [{ ...base, type: e.type === 'xline' ? 'XLINE' : 'RAY', start: P(e.x, e.y, z), direction: P(e.dx / n, e.dy / n) }];
       }
       case 'poly': {
+        if (e.wipeout === true && e.pts.length >= 3) {   // MW.337 (wipeout.js): a real WIPEOUT, its outline in the file's own pixel grid, kept in the draw order of the objects
+          const w = toFile(flatten(e.pts, true));
+          note('wipeout');
+          return [{ ...base, type: 'WIPEOUT', classVersion: 0, insert: P(w.insert.x, w.insert.y, z), u: P(w.u.x, w.u.y, 0), v: P(w.v.x, w.v.y, 0), size: w.size, displayFlags: 7, clipping: true, clipType: 2, clip: w.clip, brightness: 50, contrast: 50, fade: 0, clipMode: false }];
+        }
         // widths (P.7): one global width, or per segment (start / end) when any vertex has its own
         const each = e.pts.some((p) => Number.isFinite(p.sw) || Number.isFinite(p.ew)), g = Number.isFinite(e.w) && e.w > 0 ? e.w : 0;
         const vertices = e.pts.map((p) => ({ x: p.x, y: p.y, bulge: p.b || 0, ...(each ? { startWidth: Number.isFinite(p.sw) ? p.sw : g, endWidth: Number.isFinite(p.ew) ? p.ew : g } : {}) }));
         // PLINEGEN: CadCraft draws a pattern on along the whole polyline unless the file said otherwise (lgen false)
-        return [{ ...base, type: 'LWPOLYLINE', vertices, closed: !!e.closed, plinegen: e.lgen !== false, ...(g && !each ? { constantWidth: g } : {}), ...(z ? { elevation: z } : {}) }];
+        return [{ ...base, type: 'LWPOLYLINE', vertices, closed: !!e.closed, plinegen: e.lgen !== false, ...(g && !each ? { constantWidth: g } : {}), ...(z ? { elevation: z } : {}), ...xt }];
       }
       case 'spline': {   // a real spline (0.7 D7.10): fit data only for an open one (cc-dwg works the curve out from it as the other programs do), else its control points
         if (!splineValid(e)) return [];
@@ -236,7 +251,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
           startTangent: e.st ? P(e.st.x, e.st.y, 0) : P(0, 0, 0), endTangent: e.et ? P(e.et.x, e.et.y, 0) : P(0, 0, 0), ...(fitOnly ? { controlComputed: true } : {}) }];
       }
       case 'ellipse': return [{ ...base, type: 'ELLIPSE', center: P(e.cx, e.cy, z), majorAxis: P(e.mx, e.my), ratio: e.ratio, startParam: e.t0, endParam: e.t1 }];
-      case 'text': return [text(e, base)];
+      case 'text': return [{ ...text(e, base), ...(e.ext && !(e.ww > 0) ? xt : {}) }];
       case 'hatch': return e.wipe ? [] : hatch(e, base);   // a dimension's text background: DIMTFILL says it (the reader draws it)
       case 'insert': {
         const blk = doc.blocks.get(e.block);
@@ -347,7 +362,9 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     let body = rich ? e.mt : s.split('\n').map((l) => l.replace(/\\/g, '\\\\').replace(/\{/g, '\\{').replace(/\}/g, '\\}')).join('\\P');
     if (e.obl && !(rich && /^\\Q/.test(e.mt))) body = '\\Q' + +(e.obl * 180 / Math.PI).toFixed(6) + ';' + body;   // MTEXT has no oblique field: its format code (P.7)
     const r = e.rot || 0, z = Number.isFinite(e.z) ? e.z : 0;
-    return { ...base, type: 'MTEXT', insert: P(at.x, at.y, z), xAxis: P(Math.cos(r), Math.sin(r)), rotation: r, height: e.h, width: e.ww > 0 ? e.ww : 0,
+    const oc = e.ext ? ocsAxes({ x: e.ext[0], y: e.ext[1], z: e.ext[2] }) : null;   // MW.280: MTEXT points are in the world: a tilted plane's text is laid out into it
+    const wp = (x, y) => (oc ? P(x * oc.x.x + y * oc.y.x + z * oc.z.x, x * oc.x.y + y * oc.y.y + z * oc.z.y, x * oc.x.z + y * oc.y.z + z * oc.z.z) : P(x, y, z));
+    return { ...base, type: 'MTEXT', insert: wp(at.x, at.y), xAxis: oc ? P(Math.cos(r) * oc.x.x + Math.sin(r) * oc.y.x, Math.cos(r) * oc.x.y + Math.sin(r) * oc.y.y, Math.cos(r) * oc.x.z + Math.sin(r) * oc.y.z) : P(Math.cos(r), Math.sin(r)), ...(oc ? { extrusion: { x: oc.z.x, y: oc.z.y, z: oc.z.z } } : {}), rotation: r, height: e.h, width: e.ww > 0 ? e.ww : 0,
       attach: ROW[va] * 3 + (COL[e.ha] ?? 0) + 1, value: body, lineSpacing: e.ls || 1, lineSpacingStyle: 1, extWidth: lay.box.w, extHeight: lay.box.h,
       ...(e.style && !/^standard$/i.test(e.style) ? { style: textStyle(e.style) } : {}), ...maskFields(e.bgm) };
   }
@@ -471,16 +488,26 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     const vh = lov ? 'CC' + (0x7C000000 + vpOverrides.length).toString(16).toUpperCase() : null;
     if (lov) vpOverrides.push({ h: vh, lov });
     const vclip = clipXdata(e);   // ORS.16: the outline, as extended data on the VIEWPORT
-    return { ...base, ...(vclip ? { xdata: { ...(base.xdata || {}), ...vclip } } : {}), ...(vh ? { handle: vh } : {}), ...(Number.isFinite(e.tw) && e.tw ? { twist: e.tw } : {}), type: 'VIEWPORT', center: P(e.x, e.y), width: e.w, height: e.h, viewCenter: dcsOf(e), viewTarget: P(0, 0), viewHeight: e.h / (e.s > 0 ? e.s : 1), id, status, ...(frz.length ? { frozenLayers: frz } : {}) };
+    const vadj = adjXdata(e);   // MW.87: "CCADJ:…" in CADCRAFT's own extended data
+    const vx = vclip || vadj.length ? { ...(base.xdata || {}), ...(vclip || {}), ...(vadj.length ? { CADCRAFT: [...(base.xdata?.CADCRAFT || []), ...vadj.map((s) => [1000, s])] } : {}) } : null;
+    return { ...base, ...(vx ? { xdata: vx } : {}), ...(vh ? { handle: vh } : {}), ...(Number.isFinite(e.tw) && e.tw ? { twist: e.tw } : {}), type: 'VIEWPORT', center: P(e.x, e.y), width: e.w, height: e.h, viewCenter: dcsOf(e), viewTarget: P(0, 0), viewHeight: e.h / (e.s > 0 ? e.s : 1), id, status, ...(frz.length ? { frozenLayers: frz } : {}) };
   }
 
   for (const b of doc.blocks.values()) {
     yield;
     if (b.name.startsWith('*') && !insertUsed.has(b.name)) continue;
     if (oleFrame(b) && (modelOnly || asOleObject(b))) continue;   // an OLE object's frame block: its references are written as OLE2FRAME (DXF 2000; DWG for one a DWG held)
-    // linked drawings (xref.js): one CadCraft could not load stays a link (block flag 4 + its file); a loaded one is bound
-    if (isXrefRoot(b) && !b.entities.length) { blocks.push({ name: b.name, base: P(b.base?.x || 0, b.base?.y || 0), entities: [], flags: 4, xrefPath: b.xref.path || b.name }); note('xrefLink'); continue; }
-    if (isXrefRoot(b)) note('xrefBound');
+    // linked drawings (xref.js; FX.862): a link stays a link, loaded or not (block flag 4 + its file); its own objects and blocks are NOT
+    // written, its layers ("Plan|Walls", with what was set on them) are, as xref-dependent layers; each reference keeps its place and clip
+    if (isXrefRoot(b)) {
+      blocks.push({ name: b.name, base: P(b.base?.x || 0, b.base?.y || 0), entities: [], flags: b.xref.overlay ? 12 : 4, xrefPath: b.xref.path || b.name }); note('xrefLink');   // 8: an overlay (MW.242)
+      if (keepLinkData && b.entities.length) {   // the session's own copy (autosave) also holds what the link shows, so a recovered drawing has it loaded (xlink-file.js)
+        const parts = [...doc.blocks.values()].filter((x) => x.xref?.of === b.name).map((x) => x.name);
+        blocks.push({ name: XLINK_PREFIX + (xlinkN++), base: P(0, 0), entities: [{ type: 'POINT', layer: '0', position: P(0, 0), xdata: { CADCRAFT: [[1000, xlinkHeader(b.name, parts, Object.fromEntries(parts.map((n) => [n, doc.blocks.get(n).xref]).filter(([, x]) => x.link).map(([n, x]) => [n, [x.path || '', x.link.state]])))]] } }, ...b.entities.flatMap(conv)] });
+      }
+      continue;
+    }
+    if (b.xref?.of !== undefined && doc.blocks.get(b.xref.of)?.xref && !keepLinkData) continue;   // a block of a link ("Plan|Door"): it lives in the other file
     const dyn = ds?.blocks.get(b.name);
     // a definition its visibility state hides, in a block saved plain: an invisible attribute definition (FIX-061-DYN-ATTRS)
     const attdefs = (b.attdefs || []).map((d, j) => ({ ...textFields(d, oneLine(d.def || '')), type: 'ATTDEF', layer: d.layer || '0', color: color(d.color), tag: d.tag, prompt: d.prompt || '',
@@ -522,12 +549,18 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   if (lzPts) blocks.push({ name: LASER_BLOCK, base: P(0, 0), entities: lzPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
   const klPts = kindLayersPayload(doc);   // MW.71 (kind-layers.js): block CADCRAFT_KINDLAYERS, the same way
   if (klPts) blocks.push({ name: KIND_LAYERS_BLOCK, base: P(0, 0), entities: klPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
+  const stPts = standardsPayload(doc);   // MW.240 (standards-file.js): block CADCRAFT_STANDARDS, the same way
+  if (stPts) blocks.push({ name: STANDARDS_BLOCK, base: P(0, 0), entities: stPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
+  const sePts = sessionPayload(doc);   // FX.840 (session-file.js): block CADCRAFT_SESSION, the same way
+  if (sePts) blocks.push({ name: SESSION_BLOCK, base: P(0, 0), entities: sePts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
   const adPts = addonsPayload(doc);   // 0.8 AL.6 (addons-file.js): block CADCRAFT_ADDONS, the same way
   if (adPts) blocks.push({ name: ADDONS_BLOCK, base: P(0, 0), entities: adPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
   const clPts = classesPayload(doc);   // 0.8 SU.912 (classes-file.js): block CADCRAFT_CLASSES, the same way
   if (clPts) blocks.push({ name: CLASSES_BLOCK, base: P(0, 0), entities: clPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
   const bqPts = bparamsPayload(doc);   // 0.11 SU.1804 (blockparams-file.js): block CADCRAFT_BPARAMS, the same way
   if (bqPts) blocks.push({ name: BPARAMS_BLOCK, base: P(0, 0), entities: bqPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
+  const ssPts = selsetsPayload(doc);   // MW.190 (selsets-file.js): block CADCRAFT_SELECTION
+  if (ssPts) blocks.push({ name: SELSETS_BLOCK, base: P(0, 0), entities: ssPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
   const tbPts = tablesPayload(doc);   // ORS.1 / ORS.22 (tables-file.js): block CADCRAFT_TABLES, the same way
   if (tbPts) blocks.push({ name: TABLES_BLOCK, base: P(0, 0), entities: tbPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
   // the coordinate system and map layers (0.6 GEO-DWG, geodwg.js): CadCraft's copy in block CADCRAFT_GEO; GEODATA below
@@ -582,9 +615,8 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   { const pp = (doc.layouts || [])[0]?.paper; if (pp && [pp.x0, pp.y0, pp.w, pp.h].every(Number.isFinite) && pp.w > 0 && pp.h > 0) { header.PLIMMIN = P(pp.x0, pp.y0); header.PLIMMAX = P(pp.x0 + pp.w, pp.y0 + pp.h); } }   // $PLIMMIN / $PLIMMAX: the paper space limits (0.8 D8.2 rest, cad_PART_3), as the DXF writer already does
   if (doc.meta.insbase) header.INSBASE = P(doc.meta.insbase.x || 0, doc.meta.insbase.y || 0);
   // the current UCS and the named ones (DR.8; ucs.js { x, y, ang }): $UCSORG / $UCSXDIR / $UCSYDIR and the UCS table
-  const axes = (u) => ({ origin: P(u.x, u.y), xAxis: P(Math.cos(u.ang), Math.sin(u.ang)), yAxis: P(-Math.sin(u.ang), Math.cos(u.ang)) });
-  if (doc.ucs) { const a = axes(doc.ucs); header.UCSORG = a.origin; header.UCSXDIR = a.xAxis; header.UCSYDIR = a.yAxis; }
-  const ucsTable = (doc.ucsNamed || []).map((u) => ({ name: u.name, ...axes(u) }));
+  if (doc.ucs) { const a = ucsAxes(doc.ucs); header.UCSORG = a.origin; header.UCSXDIR = a.xAxis; header.UCSYDIR = a.yAxis; }
+  const ucsTable = (doc.ucsNamed || []).map((u) => ({ name: u.name, ...ucsAxes(u) }));
   if (validBounds(ext)) { header.EXTMIN = P(ext.minX, ext.minY); header.EXTMAX = P(ext.maxX, ext.maxY); }
   // named views: model views as they are; a sheet's as a paper-space view
   const views = (doc.views || []).map((v) => ({ name: v.name, center: { x: v.cx, y: v.cy }, width: v.w, height: v.h, target: P(0, 0), direction: P(0, 0, 1), paperSpace: !!v.layout }));
@@ -638,6 +670,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   if (doc.meta.ltscale > 0 && doc.meta.ltscale !== 1) header.LTSCALE = doc.meta.ltscale;
   header.PSLTSCALE = doc.meta.psltscale === 1 ? 1 : 0;   // dashes in a viewport as CadCraft draws them: at their size on paper only when the drawing says so (walk.js vpLtScale)
   if (doc.meta.fillmode === 0) header.FILLMODE = 0;   // ORS2.6 (fillmode.js): fills off
+  if (doc.current.layer && layers.some((l) => l.name === doc.current.layer)) header.CLAYER = doc.current.layer;   // FX.840: the current layer
   if (doc.meta.lwdisplay === 1 || doc.meta.lwdisplay === 0) header.LWDISPLAY = doc.meta.lwdisplay;   // lineweights shown on screen or not (lwdisplay.js): kept with the drawing, as AutoCAD keeps it
   header.DIMSTYLE = dimStyleName(currentName(doc));   // the current dimension style, so it is still current on reopen (sg-2173)
   const dimstylesT = [{ name: 'Standard', vars: dsVars(standardSt(doc)) }, ...[...dimStylesOut.values()].filter((d) => !/^standard$/i.test(d.name))];   // before the styles: DIMTXSTY adds its text style
@@ -647,6 +680,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     blocks: [{ name: '*Model_Space', entities }, ...spaces, ...blocks],
     layouts,
   };
+  if (doc.meta.wipeframe === 0 || doc.meta.wipeframe === 2) model.wipeoutFrame = doc.meta.wipeframe;   // MW.337: the wipeout frame setting (dwg/write.js WIPEOUTVARIABLES)
   if (Array.isArray(doc.meta.scales)) model.scales = doc.meta.scales.map((x) => ({ name: x.name, paperUnits: x.paper, drawingUnits: x.drawing, unitScale: !!x.unit }));   // the drawing's scale list (0.7 D7.19; cc-dwg writes ACAD_SCALELIST)
   if (doc.ole?.length && !modelOnly) {   // OLE objects kept unread (their data does not say where they sit): as they were, in the space they came from
     for (const o of doc.ole) {
@@ -705,8 +739,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   if (n('ole')) notes.push(t('dwg.save.ole', { n: n('ole') }));
   if (n('oleFrame')) notes.push(t('dwg.save.ole.frame', { n: n('oleFrame') }));
   if (n('oleGone')) notes.push(t('dwg.save.ole.gone', { n: n('oleGone') }));
-  if (n('xrefBound')) notes.push(t('dwg.save.xref.bound', { n: n('xrefBound') }));
-  if (n('xrefLink')) notes.push(t('dwg.save.xref.link', { n: n('xrefLink') }));
+  if (n('xrefLink')) notes.push(t('dwg.save.xref.kept', { n: n('xrefLink') }));
   if (n('other')) notes.push(t('dwg.save.other', { n: n('other') }));
   if (n('material')) notes.push(t('dwg.save.material'));
   if (n('tr2000')) notes.push(t('dwg.save.tr2000'));

@@ -3,7 +3,7 @@
 /**
  * test.mjs — the harness add-on's Node tests (0.8 SU.892, session `cad-addons-08`): the model, routing and lists (t-model.mjs), the schematic reader against Electrical's own (t-schem.mjs),
  * then the add-on in CadCraft through CadCraft's own loader (t-addon.mjs).
- *   node public_html/assets/apps/cadcraft/dev/addons/harness/test/test.mjs [--verbose] [--only model|schem|formboard|lengths|addon]
+ *   node public_html/assets/apps/cadcraft/0.14/addons/harness/test/test.mjs [--verbose] [--only model|schem|formboard|lengths|addon]
  */
 import path from 'node:path';
 import fs from 'node:fs';

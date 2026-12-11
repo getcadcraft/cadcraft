@@ -43,6 +43,42 @@ class CadView3D extends View3D {
     this.solidGroup = new THREE.Group();   // other programs' 3D solids (0.7 D7.25): drawn as they are, never picked or edited
     this.scene.add(this.solidGroup);
     this.solidsKey = null;
+    this.ucsGroup = new THREE.Group();   // MW.280: the axis mark and grid of a UCS on a face
+    this.scene.add(this.ucsGroup);
+    this.ucsKey = '';
+  }
+  /** The face UCS (or the one UCS Face is offering): a grid in its plane from the corner, X red, Y green, Z blue. */
+  buildUcs() {
+    const ws = this.ws, doc = ws.doc, k = ws.k;
+    const f = ws.facePreview?.frame || (doc.inModel ? doc.ucs?.frame : null) || null;
+    const segs = ws.facePreview?.segs || null;
+    const key = f ? JSON.stringify([f, k, doc.version, this.c.grid, this.c.ink2, !!segs, segs?.length]) : '';
+    if (key === this.ucsKey) return;
+    this.ucsKey = key;
+    for (const o of [...this.ucsGroup.children]) { this.ucsGroup.remove(o); o.geometry.dispose(); o.material.dispose(); }
+    if (!f) return;
+    // the grid: ten squares each way, of a round size, about as wide as what there is to see
+    const bb = ws.bbox();
+    const span = bb ? Math.max(Math.hypot(bb.max[0] - bb.min[0], bb.max[1] - bb.min[1], bb.max[2] - bb.min[2]), 1e-3) : 1;
+    const raw = span / k / 24, p10 = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].find((m) => m * p10 >= raw) * p10;
+    const S = step * k, n = 10, lift = span * 2e-4;
+    const at = (u, v, w = 0) => new THREE.Vector3(f.x[0] * u + f.y[0] * v + f.z[0] * w, f.x[1] * u + f.y[1] * v + f.z[1] * w, f.x[2] * u + f.y[2] * v + f.z[2] * w);
+    // around the corner itself, so survey-sized coordinates keep their precision on the GPU
+    this.ucsGroup.position.set(f.o[0] * k, f.o[1] * k, f.o[2] * k);
+    const add = (pts, color, { opacity = 1, onTop = false } = {}) => {
+      const line = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: !onTop, depthWrite: false }));
+      line.renderOrder = onTop ? 20 : 2;
+      this.ucsGroup.add(line);
+    };
+    const grid = [];
+    for (let i = 0; i <= n; i++) grid.push(at(i * S, 0, lift), at(i * S, n * S, lift), at(0, i * S, lift), at(n * S, i * S, lift));
+    add(grid, this.c.ink2, { opacity: 0.35 });
+    const L = 2 * S;
+    add([at(0, 0), at(L, 0)], this.c.red, { onTop: true });
+    add([at(0, 0), at(0, L)], this.c.green, { onTop: true });
+    add([at(0, 0), at(0, 0, L)], this.c.blue, { onTop: true });
+    if (segs) add(segs.flatMap(([a, b]) => [a, b].map((p) => new THREE.Vector3((p[0] - f.o[0]) * k, (p[1] - f.o[1]) * k, (p[2] - f.o[2]) * k))), this.c.red, { onTop: true });
+    this.ucsGroup.updateMatrixWorld(true);
   }
   /** The drawing's kept 3D solids (acis-cad.js) in their layer colours, with their own edges; layers off or frozen left out. */
   buildSolids() {
@@ -110,6 +146,14 @@ class CadView3D extends View3D {
       const col = color === 'ink' ? this.c.ink : color;
       this.lineGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: col })));
     }
+    // objects off the ground (a height, or drawn on a face: MW.280), by colour, with their z
+    for (const [color, a] of this.ws.lines().batches3d || []) {
+      const pos = new Float32Array(a.length);
+      for (let i = 0; i < a.length; i += 3) { pos[i] = a[i] - ox; pos[i + 1] = a[i + 1] - oy; pos[i + 2] = a[i + 2]; }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      this.lineGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: color === 'ink' ? this.c.ink : color })));
+    }
     this.lineGroup.updateMatrixWorld(true);
     const r = Math.hypot(bbox.max[0] - bbox.min[0], bbox.max[1] - bbox.min[1]);
     this.radius = Math.max(this.radius || 0, r, 10);
@@ -124,6 +168,7 @@ class CadView3D extends View3D {
   draw() {
     const key = this.ws.doc.version + '|' + this.ws.k;
     if (key !== this.linesKey) { this.linesKey = key; this.builtFor = null; }
+    this.buildUcs();
     super.draw();
     this.onRendered?.();
   }
@@ -205,9 +250,9 @@ export function createWorkspace3D({ root, doc, engine, host, print, submit, clos
     const ctl = qualityControls({ value: acisChoice(), idPrefix: 'ccAgainQ', estimate: async (c) => { await new Promise((r) => setTimeout(r, 0)); const q = qualityOf(c); let n = 0; for (const x of solids) n += acisLib.estimateAcis(x.acis, q); return n; } });
     const out = el('p', { className: 'cc-note', role: 'status', dataset: { solidsAgainResult: '' } }, t('ccacis.q.used', { used: qualityName({ name: acisChoice().preset === 'custom' ? '' : acisChoice().preset, angle: acisChoice().angle, sag: acisChoice().sag, maxEdge: acisChoice().maxEdge }), n: solidMeshes(doc, acisLib).triangles.toLocaleString('en-US') }));
     const dlg = el('dialog', { className: 'cc-dialog cc-solids-again', 'aria-labelledby': 'cc-sa-h', dataset: { solidsAgainDialog: '' } },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-sa-h' }, t('ccacis.q.again.h'))),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-sa-h' }, t('ccacis.q.again.h'))),
       el('div', { className: 'cc-al-body' }, ctl.el, out),
-      el('div', { className: 'cc-plot-foot' },
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' },
         el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { solidsAgainApply: '' }, onclick: () => {
           const r = ws.redrawSolids(ctl.get());
           const used = r.limited ? r.limited.used : { name: r.choice.preset === 'custom' ? '' : r.choice.preset, angle: r.choice.angle, sag: r.choice.sag, maxEdge: r.choice.maxEdge };

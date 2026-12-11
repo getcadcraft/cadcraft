@@ -13,6 +13,7 @@
  *   DIMREASSOCIATE (DRE) / DIMDISASSOCIATE (DDA)   tie a dimension's points to objects, or free them (dims-assoc.js)
  *   CENTERMARK (CM) / CENTERLINE (CL)              centre marks of circles and arcs; a centre line between two lines
  */
+import { newDimAnno } from './anno-scale-cad.js';   // MW.568
 import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
 import { dist, polar, angleOf } from './geom.js';
@@ -25,7 +26,7 @@ import {
   breakCuts, manualCut, withBreaks, withoutBreaks, withJog, withoutJog, withInspection, withoutInspection,
   overrideVar, overridePatch, withOverride, withStyle, centerMarkLines, centerLineOf,
 } from './dims-ors.js';
-import { reassociate, disassociate, linkCount, hostAt, installDimAssoc } from './dims-assoc.js';
+import { reassociate, disassociate, linkCount, hostAt, tieToBlocks, installDimAssoc } from './dims-assoc.js';
 
 const def = commandRegistry.add, opt = commandRegistry.option;
 installDimAssoc(Doc);   // tied dimensions follow their objects; automatic breaks stay true
@@ -35,7 +36,7 @@ import { KINDS } from './kind-layers.js';
 import { setKindTable } from './kind-layers-ui.js';
 import { layerForNew } from './kind-layers.js';   // MW.71
 const ent = (c, e) => ({ layer: layerForNew(c.doc, e.attdef ? null : ({ dim: 'dimension', mleader: 'leader', text: 'text', hatch: 'hatch' })[e.type]), color: c.doc.current.color, ...c.doc.currentStyle(), ...e });
-const dimEnt = (c, e) => ent(c, { type: 'dim', text: '', st: { ...c.doc.current.dim }, ...(c.doc.current.dimstyle ? { dimstyle: c.doc.current.dimstyle } : {}), ...e });
+const dimEnt = (c, e) => ent(c, { type: 'dim', text: '', st: { ...c.doc.current.dim }, ...(c.doc.current.dimstyle ? { dimstyle: c.doc.current.dimstyle } : {}), ...newDimAnno(c.doc), ...e });   // MW.568
 const isDim = (e) => !!e && e.type === 'dim' && !!e.kind;
 /** The dimensions among what is selected (or asked for) that can be edited. */
 async function pickDims(c, prompt, test = isDim) {
@@ -150,7 +151,8 @@ def('QDIM', [], async (c) => {
   const ids = await c.select(t('dimx.qdim.select'));
   if (!ids || ids.option) return;
   const ents = [...ids].map((id) => c.doc.get(id)).filter(Boolean);
-  const picked = { points: qdimPoints(ents, c.doc.blocks), curves: qdimCurves(ents) };
+  const refs = ents.filter((e) => e.type === 'insert').map((e) => e.id);   // block references: their dimensions follow them
+  const picked = { points: qdimPoints(ents, c.doc.blocks), curves: qdimCurves(ents, c.doc.blocks) };
   if (!picked.points.length && !picked.curves.length) { c.print(t('dimx.qdim.nothing')); return; }
   const u = activeUcs(c.doc), base = u ? u.ang || 0 : 0;
   let datum = u ? { x: u.x, y: u.y } : { x: 0, y: 0 };
@@ -164,7 +166,7 @@ def('QDIM', [], async (c) => {
     c.preview(null);
     const dims = plan(p);
     if (!dims.length) { c.print(t(mode === 'radius' || mode === 'diameter' ? 'dimx.qdim.nocurves' : 'dimx.qdim.fewpoints')); return; }
-    c.doc.change('QDIM', () => { for (const d of dims) c.engine.lastDim = c.doc.add(d).id; });
+    c.doc.change('QDIM', () => { for (const d of dims) { const made = c.doc.add(d); c.engine.lastDim = made.id; if (refs.length && ['linear', 'aligned', 'ordinate'].includes(made.kind)) tieToBlocks(c.doc, made, refs); } });
     c.host.setSelection(new Set());
     c.print(t('dimx.qdim.done', { n: dims.length, mode: t('dimx.qdim.mode.' + mode) }));
     return;

@@ -31,6 +31,7 @@ import { readDexpi, writeDexpi } from './lib/interop/dexpi.js';
 import { bringOver } from './lib/interop/bring.js';
 import { stash as streamStash } from './lib/interop/feeds.js';
 import { install4 } from './lib/draw4.js';   // 0.8 chem-draw_PART_4: PFD, HEN grid, HAZOP nodes, live labels, tube sheet, plume, loops, totals
+import { symbolSet } from './lib/symbolset.js';   // 0.14 SZ.7: the symbols the core's text diagrams draw, offered through api.symbols (never a path from the core)
 import { installCapeOpen } from './lib/capeopen-ui.js';   // 0.9 IND.3 (cape-open-09): PIDCAPEOPEN + Export › CAPE-OPEN package
 
 export const DEFAULTS = { toolbar: false, sym: { in: 4, mm: 100 }, textH: { in: 0.6, mm: 15 }, lineFormat: DEFAULT_FORMAT, symbol: 'gate', act: 'none', svc: '', size: '', spec: '', arrow: 'end', fn: 'PI' };
@@ -43,6 +44,8 @@ const LISTS = ['line', 'equip', 'inst', 'valve'];
 
 export function activate(api) {
   setT(api.t);
+  // 0.14 SZ.7: CadCraft's text diagrams (DIAGRAM, diagram_from_text) draw `pid:` symbols only while this add-on is on; an older CadCraft (API < 1.7) has no api.symbols and reads them by path
+  if (api.symbols && typeof api.symbols.register === 'function') api.symbols.register('pid', symbolSet);
   const stored = api.storage.get('settings') || {};
   const settings = { ...structuredClone(DEFAULTS), ...stored, sym: { ...DEFAULTS.sym, ...stored.sym }, textH: { ...DEFAULTS.textH, ...stored.textH } };
   const save = () => api.storage.set('settings', settings);
@@ -559,9 +562,8 @@ export function activate(api) {
     const acts = mk('div', 'pid-actions');
     acts.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.25rem;margin:0.5rem 0 0.75rem';
     for (const [command, lab] of ACTIONS) {
-      const b = mk('button', 'btn-line btn-sm-cc', t(lab));
+      const b = mk('button', 'btn-line btn-xs-cc', t(lab));
       b.type = 'button';
-      b.style.cssText = 'font-size:0.8125rem;padding:0.125rem 0.5rem;line-height:1.4';
       b.title = t('cmd.' + command.toLowerCase() + '.help');
       b.setAttribute('data-pid-cmd', command);
       b.addEventListener('click', () => { api.commands.run(command).catch(() => {}); });
@@ -575,7 +577,7 @@ export function activate(api) {
     const d = fs.ownerDocument, u = api.doc ? sizeUnitOf(api.doc) : 'in';
     const row = (lab, input) => { const l = d.createElement('label'); l.className = 'shell-row'; const s = d.createElement('span'); s.textContent = lab; l.append(s, input); fs.append(l); };
     const num = (key) => {
-      const i = d.createElement('input'); i.type = 'number'; i.step = 'any'; i.min = '0'; i.value = String(settings[key][u]); i.setAttribute('data-pid-setting', key);
+      const i = d.createElement('input'); i.className = 'field-cc'; i.type = 'number'; i.step = 'any'; i.min = '0'; i.value = String(settings[key][u]); i.setAttribute('data-pid-setting', key);
       i.addEventListener('change', () => { const v = Number(i.value); if (v > 0) { settings[key][u] = v; save(); } });
       return i;
     };
@@ -583,7 +585,7 @@ export function activate(api) {
     for (const [v, l] of [['false', t('off')], ['true', t('on')]]) { const o = d.createElement('option'); o.value = v; o.textContent = l; tb.append(o); }
     tb.value = String(settings.toolbar);
     tb.addEventListener('change', () => { settings.toolbar = tb.value === 'true'; save(); showToolbar(settings.toolbar); });
-    const fmt = d.createElement('input'); fmt.type = 'text'; fmt.value = settings.lineFormat; fmt.maxLength = 60; fmt.setAttribute('data-pid-setting', 'lineFormat');
+    const fmt = d.createElement('input'); fmt.className = 'field-cc'; fmt.type = 'text'; fmt.value = settings.lineFormat; fmt.maxLength = 60; fmt.setAttribute('data-pid-setting', 'lineFormat');
     fmt.addEventListener('change', () => { settings.lineFormat = /\{\w+\}/.test(fmt.value) ? fmt.value : DEFAULT_FORMAT; fmt.value = settings.lineFormat; save(); api.objects.refresh('pidline'); });
     row(t('set.toolbar'), tb);
     row(t('set.sym', { unit: t('unit.' + u) }), num('sym'));

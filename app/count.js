@@ -27,7 +27,7 @@ export function countBlocks(doc, entities) {
 
 const cell = (v) => {
   let s = String(v ?? '');
-  if (/^[=+\-@]/.test(s)) s = "'" + s;
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 };
 const csv = (rows) => rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';

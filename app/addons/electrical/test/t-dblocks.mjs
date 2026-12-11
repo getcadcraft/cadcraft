@@ -41,7 +41,7 @@ section('WL.35 design blocks: save part of a schematic, place it again retagged 
   ok(started.list().find((a) => a.id === 'electrical')?.state === 'active' && Cmd.lookup('ELSAVEBLOCK') && Cmd.lookup('ELDB')?.name === 'ELDESIGNBLOCK', 'ELSAVEBLOCK and ELDESIGNBLOCK (ELDB) are commands of the add-on');
 
   // a coil, its contact on another path, two wires; numbered
-  await type('ELSHEET', 'A3', 'Control');
+  await type('ELSHEET', 'A3', 'Control', '', '');
   const xp = (p) => Math.round((20 + 39 * (p - 0.5)) / 2.5) * 2.5;
   await type('ELSYMBOL', 'coil', `${xp(2)},200`);
   await type('ELSYMBOL', 'contact.no', `${xp(3)},200`, '-K102');

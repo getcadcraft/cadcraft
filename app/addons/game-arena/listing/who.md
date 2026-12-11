@@ -1,0 +1,4 @@
+- Anyone who wants to see what an add-on can do in CadCraft, in a few minutes and with something fun to look at.
+- Anyone who wants a break between drawings, in a drawing: draw a few rooms and play in them, or play a demo level.
+- Teams who want a lunch-hour match: team deathmatch and survival give a side to be on.
+- Add-on authors looking for a worked example of an add-on that has its own window, draws over the drawing, reads the drawing, and writes back into it, including a new sheet.

@@ -15,6 +15,8 @@ Open a DWG from a consultant, check what CadCraft could and could not show, add 
 1. Press {{key:Mod+O}}, or click {{ui:Open}}.
 2. Choose the `.dwg` file.
 
+If the drawing is damaged and you have its backup (`.bak`) or autosave file (`.sv$`), open that the same way: see [Opening a backup](topic:files#opening-a-backup).
+
 The status line shows "Reading …" while the drawing is read. When it is done, the drawing fills the screen, and the history says, for example, "Opened plan.dwg: 18,240 objects on 64 layers", with how long it took.
 
 :::offline

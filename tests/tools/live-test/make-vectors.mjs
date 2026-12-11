@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pack } from '../../public_html/assets/js/live-client.js';
+import { pack } from '../../public_html/assets/scripts/live-client.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, 'vectors.json');

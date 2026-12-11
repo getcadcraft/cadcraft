@@ -3,7 +3,7 @@ title: Edit with grips and Properties
 summary: Stretch, move and resize objects by their grips, and type exact lengths, radii, angles and coordinates in the Properties panel.
 section: tasks
 order: 60
-keywords: grips, properties, stretch, length, radius, coordinates, edit, quick properties, properties palette, change, layer, colour, color
+keywords: grips, properties, stretch, length, radius, coordinates, edit, quick properties, properties palette, change, layer, colour, color, polyline, segment, vertex, add vertex, remove vertex, lengthen, convert to arc, grip menu
 ---
 
 ## What you will learn
@@ -19,7 +19,7 @@ When you select objects (up to 200 at a time) with no command running, small squ
 | Line | Both ends, and the middle (moves the whole line) |
 | Circle | The center (moves it) and four points on the circle (change the radius) |
 | Arc | The center, and both ends (change where it starts and stops) |
-| Polyline | Every vertex |
+| Polyline | Every vertex (square), and the middle of every segment (bar): see Polyline segments below |
 | Text, point, block reference | The insertion point |
 | Ellipse | The center |
 | Dimension | Its defining points and the dimension line position |
@@ -35,10 +35,47 @@ When you select objects (up to 200 at a time) with no command running, small squ
 The end moves and the rest of the line stays put. You can also press on a grip and drag it, then let go where it should go.
 
 :::note
-You cannot type a coordinate for a grip. For an exact position, snap to a point, or type the value in Properties.
+You cannot type a coordinate for a grip. For an exact position, snap to a point, or type the value in Properties. The two numbers a polyline grip does take (a radius and a length) are below.
 :::
 
 Press {{key:Esc}} or right-click to cancel a grip move.
+
+## Polyline segments
+
+A selected polyline has a bar in the middle of each segment. Drag it, or click it and click again.
+
+- **A straight segment** moves sideways, parallel to itself. A straight neighbor stays on its own line and gets longer or shorter, so the square corners of a rectangle stay square. An end of an open polyline simply moves with the segment. So does the corner shared with a neighbor that is parallel, or within one degree of parallel.
+- **An arc next to the segment you move** keeps its bulge (how far it curves for its length) while the shared vertex moves. Its radius and the direction it leaves at can change.
+- **An arc segment** takes the pointer as a point it passes through; its two ends stay. The radius is shown beside the pointer. Or type a radius and press {{key:Enter}}: the arc keeps the side it curves to, and stays less or more than a half circle as it was. A radius under half the distance between the ends is refused.
+
+Widths, the closed setting, elevation and layer stay as they were. Each change is one undo step.
+
+Polylines with more than 500 vertices show their vertex grips only; the command history says so.
+
+### The grip menu
+
+Rest the pointer on a polyline grip for a moment and a menu opens. Or click the grip and press {{key:Ctrl}} to step through the same choices; the status bar names each one, and your next click does it.
+
+| Grip | Choices |
+|---|---|
+| Segment (bar) | Stretch, Add vertex, Convert to arc (or Convert to line) |
+| Vertex (square) | Stretch vertex, Add vertex, Remove vertex |
+| First or last vertex of an open polyline | Also Lengthen |
+
+- **Add vertex**: click where it goes. On a straight segment the vertex goes where you click. On an arc it goes onto the arc, which becomes two arcs of the same circle. From a vertex grip, the new vertex goes into the segment after that vertex (before it, at the last end).
+- **Convert to arc**: click a point the arc should pass through, or type a radius; with a typed radius the arc curves to the side the pointer is on.
+- **Remove vertex**: the two segments that met there become one straight segment (at an end of an open polyline, the end segment goes). A closed polyline keeps at least three vertices, an open one at least two.
+- **Lengthen**: click the new end, or type the length to add (a minus number shortens, but not back to the vertex before). A straight end keeps its direction; an arc end follows its own circle.
+
+The menu opens with a mouse or pen, not with a finger. The side grips are not on 3D polylines or splines.
+
+### Try it
+
+1. Type `REC` and press {{key:Enter}}, then `0,0` {{key:Enter}} and `100,60` {{key:Enter}}.
+2. Click the rectangle. Four squares and four bars appear.
+3. Drag the top bar upward and let go. The sides get longer and the corners stay square.
+4. Rest the pointer on the bottom bar and choose {{ui:Convert to arc}}. Move the pointer below the rectangle, type `80` and press {{key:Enter}}. The bottom side is now an arc of radius 80.
+5. Rest the pointer on a top corner and choose {{ui:Remove vertex}}. Type `U` and press {{key:Enter}} to put it back.
 
 ## Properties
 

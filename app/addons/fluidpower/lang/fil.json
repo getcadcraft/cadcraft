@@ -570,6 +570,7 @@
   "fluidpower.limits.filter": "Isang laminar (linear) resistance: walang clogging, walang bypass valve, walang viscosity dependence, walang volume.",
   "fluidpower.paramdesc.flowmeter.qRated": "Rated flow.",
   "fluidpower.paramdesc.flowmeter.dpRated": "Pressure drop sa rated flow (maliit).",
+  "fluidpower.limits.flowmeter": "Nag-uulat ng eksaktong flow na dumadaan dito (\"{id}.q\"); namodelo bilang maliit na linear resistance (ang tunay na zero-drop meter ay magpapasama ng dalawang net), kaya may tinukoy na pressure drop. Walang response time.",
   "fluidpower.paramdesc.airsupply.pressure": "Gauge pressure ng supply (6e5 = 6 bar).",
   "fluidpower.limits.airsupply": "Ideal na pressure source na walang limitasyong kapasidad sa reference temperature: walang compressor, walang dryer, walang supply line losses, walang pressure drop sa ilalim ng load.",
   "fluidpower.paramdesc.reservoir.volume": "Volume.",

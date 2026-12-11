@@ -38,7 +38,7 @@ export function installFloorsPanel({ section, statusBtn, stage, doc, host, el, t
       el('input', { type: 'text', className: 'cc-input cc-flr-name', value: nm(f), maxLength: 64, 'aria-label': t('plan2d.floors.name'), dataset: { floorName: f.id }, onchange: (ev) => { if (!renameFloor(doc, f.id, ev.target.value, L)) ev.target.value = nm(f); } }),
       el('span', { className: 'cc-cls-n tabular', title: t('plan2d.floors.count', { n: uses.get(f.id) || 0 }) }, String(uses.get(f.id) || 0)),
       el('button', { type: 'button', className: 'cc-cls-eye', title: t('plan2d.floors.delete'), 'aria-label': t('plan2d.floors.delete') + ' ' + nm(f), dataset: { floorDelete: f.id }, onclick: async () => {
-        const k = await ask({ title: t('plan2d.floors.delete'), text: t('plan2d.floors.delete.text', { name: nm(f), n: uses.get(f.id) || 0 }), buttons: [['cancel', t('plan2d.floors.cancel'), 'btn-line'], ['ok', t('plan2d.floors.delete'), 'btn-plot']] });
+        const k = await ask({ title: t('plan2d.floors.delete'), text: t('plan2d.floors.delete.text', { name: nm(f), n: uses.get(f.id) || 0 }), buttons: [['cancel', t('plan2d.floors.cancel'), 'btn-line'], ['ok', t('plan2d.floors.delete'), 'btn-plot btn-danger']] });
         if (k === 'ok') deleteFloor(doc, f.id, L);
       } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' })));
     li.addEventListener('dragstart', (ev) => { dragId = f.id; ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setData('text/plain', f.id); } catch { /* some engines refuse */ } li.classList.add('is-dragging'); });

@@ -3,7 +3,7 @@
 /**
  * cad11.test.mjs — session cad-11 (0.11), Node only: SU.1804 block parameters through DXF and DWG (blockparams-file.js), ORS.4 the draw-order runs
  * of the redraw cache (view.js).
- *   node public_html/assets/apps/cadcraft/dev/test/cad11.test.mjs [--only su1804|ors4]
+ *   node public_html/assets/apps/cadcraft/0.14/test/cad11.test.mjs [--only su1804|ors4]
  */
 import fs from 'node:fs';
 import path from 'node:path';

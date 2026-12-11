@@ -12,8 +12,8 @@ const PC = await mine('lib/piece.js');
 const GR = await mine('lib/grade.js');
 const { t } = await mine('lib/text.js');
 const { graphics } = await mine('main.js');
-const { toPdfPages } = await import(path.join(ROOT, 'public_html/assets/apps/cadcraft/dev/plot.js'));
-const { Doc } = await import(path.join(ROOT, 'public_html/assets/apps/cadcraft/dev/doc.js'));
+const { toPdfPages } = await import(path.join(ROOT, 'public_html/assets/apps/cadcraft/0.14/plot.js'));
+const { Doc } = await import(path.join(ROOT, 'public_html/assets/apps/cadcraft/0.14/doc.js'));
 
 const have = (cmd) => { try { execFileSync('which', [cmd], { stdio: 'ignore' }); return true; } catch { return false; } };
 const POPPLER = have('pdfinfo') && have('pdftotext');

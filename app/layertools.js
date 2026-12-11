@@ -14,7 +14,7 @@
  *   LAYMRG     merge layers into a target (their objects move; model, sheets, blocks) · LAYDEL  delete a layer and its objects
  *   RENAME (-RENAME, REN)   rename a layer or a block (references follow) — 0.4 C25; mergeLayers / deleteLayer / renameBlock
  *   COUNT (BCOUNT)   count block references: pick one (its block's are selected), A list, E export CSV — 0.4 C34 (count.js)
- *   XATTACH (XA) · XREF (XR: ? list, Attach, Reload, Bind, Detach)   linked drawings — 0.4 C35 (xref.js)
+ *   XATTACH (XA) · XREF (XR: ? list, Attach, Reload, Bind, Detach, Kind) · XREFPANEL   linked drawings — 0.4 C35 (xref.js, xref-nested.js)
  *   PUBLISH (-PUBLISH)   several or all sheets in one PDF — 0.4 C36 · VIEWBASE (FLATSHOT)   flat views of the solids — C18 (flatview.js)
  *
  * Every one of them is one undo step (doc.setLayerState: the layer table and the current layer); the layers panel's own
@@ -24,7 +24,8 @@
 import { t } from './i18n.js';
 import { linetypeNames, ltLabel, lwLabel, LINEWEIGHTS } from './linetypes.js';
 import { countBlocks, countsCsv, attributesCsv } from './count.js';
-import { attachXref, detachXref, bindXref, xrefs, isXrefRoot } from './xref.js';
+import { detachXref, bindXref, xrefs, isXrefRoot } from './xref.js';
+import { loadAsking, nestedLines, keptPath, setKind, xrefTree, flatTree } from './xref-nested.js';   // MW.242
 import { layerForNew } from './kind-layers.js';   // MW.71
 import { installFlatView } from './flatview.js';
 import { clipPoly, clipEntities } from './xclip.js';
@@ -266,14 +267,27 @@ export function installLayerTools(def, opt) {
   }, { help: () => t('cmd.rename.help') });
 
   // ---- linked drawings: XATTACH, XREF (0.4 C35; xref.js) ----
+  /** Attach or Overlay (MW.242): an overlay does not travel on to a drawing that links this one. */
+  async function whichKind(c, overlay) {
+    // the command line adds the options and the default: "Kind [Attach/Overlay] <Attach>:" (Enter gives the default word back)
+    const k = await c.keyword(t('xref.kind.prompt'), { options: [opt('A', t('opt.attach')), opt('O', t('opt.overlay'))], default: t(overlay ? 'opt.overlay' : 'opt.attach') });
+    const v = k?.option ?? k;
+    return v ? v === 'O' || v === t('opt.overlay') : null;
+  }
+  const askFiles = (c) => (c.host.xrefUi ? (missing) => c.host.xrefUi.askFiles(missing) : null);
   /** Pick a DWG / DXF, link it, place one reference. */
   async function attach(c) {
     if (!c.host.pickDrawing) { c.print(t('xref.nobrowser')); return; }
     const got = await c.host.pickDrawing();
     if (!got) return;
-    let r;
+    const overlay = await whichKind(c, false);
+    if (overlay === null) return;
     const mark = c.doc.mark();
-    c.doc.change('XATTACH', () => { r = attachXref(c.doc, got.drawing, got.fileName); });
+    const r = await loadAsking(c.doc, null, got, { overlay, change: 'XATTACH' }, askFiles(c));
+    for (const line of nestedLines(r, t)) c.print(line);
+    if (r.refused) return;
+    c.doc.squash(mark, 'XATTACH');
+    c.host.xrefUi?.watched?.(r.name, got);   // MW.584
     if (r.note) c.print(r.note);
     const at = await c.point(t('xref.at', { name: r.name }), { default: { x: 0, y: 0 } });
     if (!at) { c.doc.undo(); c.print(t('xref.cancel')); return; }
@@ -302,26 +316,44 @@ export function installLayerTools(def, opt) {
     }
   }
   def('XATTACH', ['XA'], attach, { help: () => t('xref.help.attach') });
+  def('XREFPANEL', ['LINKS'], async (c) => {
+    if (c.host.xrefUi) { await c.host.xrefUi.open(); return; }
+    c.print(t('xref.nobrowser'));
+  }, { help: () => t('xref.help.panel') });
   def('XREF', ['XR', '-XREF'], async (c) => {
-    const k = await c.keyword(t('xref.prompt'), { options: [opt('?', '?'), opt('A', t('opt.attach')), opt('R', t('opt.reload')), opt('B', t('opt.bind')), opt('D', t('opt.detach'))], default: '?' });
+    const k = await c.keyword(t('xref.prompt'), { options: [opt('?', '?'), opt('A', t('opt.attach')), opt('R', t('opt.reload')), opt('B', t('opt.bind')), opt('D', t('opt.detach')), opt('K', t('opt.kind'))], default: '?' });
     const o = k?.option ?? k;
     if (!o) return;
     if (o === '?') {
       const links = xrefs(c.doc);
       if (!links.length) { c.print(t('xref.none')); return; }
-      for (const l of links) c.print('  ' + t(l.loaded ? 'xref.row.loaded' : 'xref.row.missing', { name: l.name, path: l.path, refs: l.refs, n: l.objects }));
+      const tree = xrefTree(c.doc);
+      for (const l of links) {
+        const node = tree.find((x) => x.name === l.name);
+        c.print('  ' + t(l.loaded ? 'xref.row.loaded' : 'xref.row.missing', { name: l.name, path: l.path, refs: l.refs, n: l.objects }) + (node.overlay ? ' ' + t('xref.row.overlay') : ''));
+        for (const n of flatTree(node.children)) c.print('  '.repeat(n.level) + t('xref.row.nested', { name: n.name, path: n.path, state: t('xref.state.' + n.state) }));
+      }
       return;
     }
     if (o === 'A') { await attach(c); return; }
-    const name = await whichLink(c, { R: t('opt.reload'), B: t('opt.bind'), D: t('opt.detach') }[o].toLowerCase());
+    const name = await whichLink(c, { R: t('opt.reload'), B: t('opt.bind'), D: t('opt.detach'), K: t('opt.kind') }[o].toLowerCase());
     if (!name) return;
-    if (o === 'R') {
+    if (o === 'K') {
+      const overlay = await whichKind(c, !!c.doc.blocks.get(name).xref.overlay);
+      if (overlay === null) return;
+      setKind(c.doc, name, overlay);
+      c.print(t(overlay ? 'xref.kind.overlay' : 'xref.kind.attach', { name }));
+    } else if (o === 'R') {
       if (!c.host.pickDrawing) { c.print(t('xref.nobrowser')); return; }
       c.print(t('xref.reload.which', { name, path: c.doc.blocks.get(name).xref.path || name }));
       const got = await c.host.pickDrawing();
       if (!got) return;
-      let r;
-      c.doc.change('XREF', () => { r = attachXref(c.doc, got.drawing, got.fileName, { name }); });
+      const mark = c.doc.mark();
+      const r = await loadAsking(c.doc, name, got, { savePath: keptPath(c.doc.blocks.get(name).xref.path, got.fileName) }, askFiles(c));
+      for (const line of nestedLines(r, t)) c.print(line);
+      if (r.refused) return;
+      c.doc.squash(mark, 'XREF');
+      c.host.xrefUi?.watched?.(name, got);   // MW.584
       c.print(t('xref.reloaded', { name, file: got.fileName, n: c.doc.blocks.get(name).entities.length }));
       if (r.note) c.print(r.note);
     } else if (o === 'B') {
@@ -430,7 +462,7 @@ export function installLayerTools(def, opt) {
   }, { keepSelection: true, help: () => t('count.help') });
 
   // ---- linetypes and lineweights (0.4 C8; linetypes.js): what new objects get, and the drawing's linetype scale
-  def('LINETYPE', ['LT', 'CELTYPE'], async (c) => {
+  const linetypePrompts = async (c) => {
     const names = linetypeNames(c.doc);
     for (;;) {
       const cur = c.doc.current.linetype;
@@ -444,7 +476,10 @@ export function installLayerTools(def, opt) {
       c.print(t('cmd.linetype.done', { name: hit ? ltLabel(hit) : 'ByLayer' }));
       return;
     }
-  }, { noRepeat: true, keepSelection: true, help: () => t('cmd.linetype.help') });
+  };
+  // MW.316: LINETYPE opens the Linetype manager (lin-ui.js); -LINETYPE, and LINETYPE where there is no screen, keep the typed prompts
+  def('LINETYPE', ['LT', 'CELTYPE'], async (c) => { if (c.host.linetypeManager) await c.host.linetypeManager(); else await linetypePrompts(c); }, { noRepeat: true, keepSelection: true, help: () => t('cmd.linetype.help') });
+  def('-LINETYPE', ['-LT'], linetypePrompts, { noRepeat: true, keepSelection: true, help: () => t('cmd.linetype.help') });
 
   def('LTSCALE', ['LTS'], async (c) => {
     const cur = c.doc.meta.ltscale > 0 ? c.doc.meta.ltscale : 1;

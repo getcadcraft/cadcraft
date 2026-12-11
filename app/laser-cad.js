@@ -12,7 +12,8 @@
  *       hatch → its closed boundary loops · picture (pictures.js) → { layer, x, y, w, h, pw, ph, gray } when it lies square
  *     skipped = { kind: count } of what is not sent: text, dimension, leader, point, xline, picture-turned, picture-missing,
  *     picture-loading; only = a Set of ids (the selection) or null; gray(rec) → { pw, ph, gray } | null (not loaded yet)
- *   installLaser({ stage, doc, host, el, t, print, ask, focusCommandLine }) → { open(), close(), node, panel }
+ *   installLaser({ stage, doc, view, host, el, t, print, ask, focusCommandLine }) → { open(), close(), node, panel }
+ *     MW.143: a Cut check finding zooms the drawing beside the panel and is marked in red on the overlay (never saved or plotted)
  *     sets nothing on host itself: cadcraft.js keeps it as host.laserUi (loaded on first use by host.laserPanel)
  */
 import { laserPanel } from './laser/laser-panel.js';
@@ -171,8 +172,40 @@ function grayOf(rec, pic, onReady) {
   return out;
 }
 
-export function installLaser({ stage, doc, host, el, t, print, ask, focusCommandLine }) {
+export function installLaser({ stage, doc, view, host, el, t, print, ask, focusCommandLine }) {
   let node = null, body = null, timer = 0, bump = 0, only = false, cache = null;
+  // MW.143: the place Cut check points at, in drawing units: { box, places } | null
+  let marked = null, hooked = false;
+  function mark(m) {
+    if (!view || (!m && !marked)) return;
+    if (!hooked) {
+      hooked = true;
+      const prev = view.extraOverlay;
+      view.extraOverlay = (ctx, v) => {
+        if (prev) prev(ctx, v);
+        if (!marked || !doc.inModel) return;
+        const b = marked.box, pts = [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]].map(([x, y]) => v.toScreen(x, y));
+        const x0 = Math.min(...pts.map((p) => p.x)) - 8, x1 = Math.max(...pts.map((p) => p.x)) + 8, y0 = Math.min(...pts.map((p) => p.y)) - 8, y1 = Math.max(...pts.map((p) => p.y)) + 8;
+        ctx.save();
+        ctx.strokeStyle = '#d40000'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+        ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.setLineDash([]); ctx.lineWidth = 2.5;
+        for (const q of marked.places) { const s = v.toScreen(q.x, q.y); ctx.beginPath(); ctx.arc(s.x, s.y, 12, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.restore();
+      };
+    }
+    if (!m) { marked = null; view.invalidate(false); return; }
+    const k = mmPerDrawingUnit(doc.meta?.lunits, doc.meta?.units) || 1;       // the check's millimetres → the drawing's units
+    marked = { box: { minX: m.box.x0 / k, minY: m.box.y0 / k, maxX: m.box.x1 / k, maxY: m.box.y1 / k }, places: m.places.map(([x, y]) => ({ x: x / k, y: y / k })) };
+    if (doc.inModel) {
+      const b = marked.box, pad = Math.max((b.maxX - b.minX) * 0.4, (b.maxY - b.minY) * 0.4, 4 / k);
+      host.zoomWindow({ x: b.minX - pad, y: b.minY - pad }, { x: b.maxX + pad, y: b.maxY + pad });
+      // the panel lies over the right of the drawing: bring the place into what stays in sight
+      const free = view.w - (node?.offsetWidth || 0) - 16;
+      if (free > 160 && free < view.w) { view.zoomAt(view.w / 2, view.h / 2, Math.max(0.3, free / view.w)); view.panBy((free - view.w) / 2, 0); }
+    }
+    view.invalidate(false);
+  }
   const selKey = () => (only && host.selection?.size ? [...host.selection].sort().join(',') : '');
   const version = () => doc.version + ':' + (doc.pictureVersion || 0) + ':' + bump + ':' + selKey();
   const onPicture = () => { bump++; schedule(); };
@@ -182,6 +215,21 @@ export function installLaser({ stage, doc, host, el, t, print, ask, focusCommand
     return cache.input;
   }
   const fileName = () => String(doc.meta?.name || 'drawing').split(/[\\/]/).pop().replace(/\.(dwg|dxf)$/i, '') || 'drawing';   // i18n-ignore (a file name)
+  /** MW.104: a small cross at each of two points (millimetres, as input()) on its own layer, as one undo step; `inside(layerName)` runs in the same step. */
+  function drawMarks(points, size, inside) {
+    const k = mmPerDrawingUnit(doc.meta?.lunits, doc.meta?.units) || 1, h = (size || 6) / 2 / k, name = 'Marks';   // i18n-ignore (a layer name)
+    doc.change(t('cclaser.marks-undo'), () => {
+      if (!doc.layers.has(name)) doc.addLayer({ name, color: 1, plot: false });
+      for (const [px, py] of points) {
+        const x = px / k, y = py / k;
+        doc.add({ type: 'line', layer: name, color: null, x1: x - h, y1: y, x2: x + h, y2: y });
+        doc.add({ type: 'line', layer: name, color: null, x1: x, y1: y - h, x2: x, y2: y + h });
+      }
+      if (inside) inside(name);
+    });
+    cache = null;
+    return name;
+  }
   const panel = laserPanel({
     el, t,
     cls: { block: 'cc-laser-block', note: 'cc-note', head: 'cc-laser-head', table: 'cc-laser-table', btn: 'btn-line btn-sm-cc', primary: 'btn-plot btn-sm-cc', link: 'btn-link-cc', select: 'cc-select', input: 'cc-input', error: 'cc-note' },
@@ -198,6 +246,8 @@ export function installLaser({ stage, doc, host, el, t, print, ask, focusCommand
     setPresets: (list) => { writePresets(list); schedule(); },
     serial: typeof navigator !== 'undefined' ? navigator.serial : undefined,
     rerender: () => schedule(),
+    mark,
+    drawMarks,
   });
 
   function render() {
@@ -217,7 +267,7 @@ export function installLaser({ stage, doc, host, el, t, print, ask, focusCommand
   doc.on((kind) => { if (kind === 'load') { cache = null; panel.refresh(); } if (node && !node.hidden) schedule(); });
 
   function build() {
-    const close = el('button', { type: 'button', className: 'cc-align-close', 'aria-label': t('cclaser.close'), title: t('cclaser.close'), onclick: () => api.close() },
+    const close = el('button', { type: 'button', className: 'cc-align-close btn-icon-cc', 'aria-label': t('cclaser.close'), title: t('cclaser.close'), onclick: () => api.close() },
       el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
     body = el('div', { className: 'cc-laser-body' });
     node = el('section', { className: 'cc-laserpanel', role: 'region', 'aria-label': t('cclaser.title'), dataset: { laserPanel: '' } },
@@ -228,7 +278,7 @@ export function installLaser({ stage, doc, host, el, t, print, ask, focusCommand
   }
   const api = {
     open() { if (!node) build(); node.hidden = false; render(); node.querySelector('select, button')?.focus(); },
-    close() { if (node) node.hidden = true; focusCommandLine?.(); },
+    close() { mark(null); if (node) node.hidden = true; focusCommandLine?.(); },
     get node() { return node; },
     panel,
   };

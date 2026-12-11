@@ -49,9 +49,9 @@ export function mountBlocks(ctx) {
       fill();
       filter.addEventListener('input', fill);
       const dlg = el('dialog', { className: 'cc-dialog cc-ask', 'aria-labelledby': 'cc-choose-h' },
-        el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-choose-h' }, t('app.insertf.title', { file: fileName }))),
+        el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-choose-h' }, t('app.insertf.title', { file: fileName }))),
         el('div', { className: 'cc-ask-text cc-choose' }, el('p', { className: 'cc-note' }, names.length ? t('app.insertf.count', { n: names.length }) : t('app.file_has_no_named')), names.length ? filter : null, list),
-        el('div', { className: 'cc-plot-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, t('opt.cancel')), el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, t('app.insertf.insert'))));
+        el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, t('opt.cancel')), el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, t('app.insertf.insert'))));
       let result = null;
       const ok = () => { const v = list.value; result = v === '\u0000whole' || !v ? { whole: true } : { block: v }; dlg.close(); };
       dlg.addEventListener('click', (e) => { const b = e.target.closest('button[data-key]'); if (!b) return; if (b.dataset.key === 'ok') ok(); else dlg.close(); });
@@ -70,7 +70,7 @@ export function mountBlocks(ctx) {
   function showBlockEdit(be) {
     beBar.hidden = !be;
     if (!be) return;
-    const btn = (label, save) => { const b = el('button', { type: 'button', className: 'cc-te-btn' + (save ? ' is-primary' : '') }, label); b.addEventListener('click', async () => { if (engine.busy) { engine.escape(); await engine.done; } const r = closeBlockEdit(doc, save); showBlockEdit(null); if (r) print(t(save ? 'cmd.bclose.saved' : 'cmd.bclose.discarded', { name: r.name, n: doc.blockUses(r.name) })); if (r?.synced) print(t('cmd.attsync.done', { name: r.name, n: r.synced })); view.fit(); focusCommandLine(); }); return b; };
+    const btn = (label, save) => { const b = el('button', { type: 'button', className: 'cc-te-btn btn-xs-cc ' + (save ? 'btn-plot is-primary' : 'btn-line btn-danger') }, label); b.addEventListener('click', async () => { if (engine.busy) { engine.escape(); await engine.done; } const r = closeBlockEdit(doc, save); showBlockEdit(null); if (r) print(t(save ? 'cmd.bclose.saved' : 'cmd.bclose.discarded', { name: r.name, n: doc.blockUses(r.name) })); if (r?.synced) print(t('cmd.attsync.done', { name: r.name, n: r.synced })); view.fit(); focusCommandLine(); }); return b; };
     let pick = null;
     if (be.vis) {   // DB.9: the state shown in the editor
       pick = el('select', { className: 'cc-select', 'aria-label': t('bedit.state'), title: t('bedit.state'), dataset: { beState: '' } }, ...be.vis.states.map((st) => el('option', { value: st.name, selected: st.name === be.vis.cur }, st.name)));

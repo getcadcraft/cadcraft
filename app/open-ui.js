@@ -7,6 +7,7 @@
 import { t } from './i18n.js';
 import { CLOUD_READ, isCloudFile, attachFile } from './cloud-cad.js';
 import { frame, num, el } from './ui-util.js';
+import { known2dExt, formatOf, ACCEPT as CVT2D_ACCEPT } from './cvt2d/index.js';   // CVT.3 lane C (lib/cvt2d, tools/cvt2d/sync.mjs)
 import { missingFonts as shxMissing } from './shx-text.js';
 import { sendHandoff } from './handoff.js';
 import { readSwExport, loadSwSketch } from './swsketch.js';
@@ -15,6 +16,7 @@ import { applyViewState } from './viewstate.js';   // ORS2.13
 import { loadPicturesFrom } from './pictures.js';
 import { offerMissingPictures, folderFromFiles } from './pictures-offer.js';   // FX.613
 import { readDxf } from './dxf.js';
+import { isBackupName, backupStem, sniffDrawing } from './backupfile.js';   // MW.260: .bak / .sv$
 import { readDxfAsync, readDwgDrawingAsync } from './dxf-read-async.js';   // 0.11 PERF.30: the DXF reader in a worker
 import { importDwg, importDwgAsync, VERSIONS, preR13 } from './dwg-import.js';
 
@@ -25,8 +27,11 @@ export function mountOpen(ctx) {
   let readDwg = null;   // cc-dwg's reader in a worker (./dwg/read-async.js: readDwgAsync, 0.4 1.3), imported with the first DWG
 
   const openTypes = () => [
-    { description: t('files.type.drawings'), extensions: ['.dwg', '.dxf', '.cbor'] },   // .cbor: a drawing saved as CBOR (FX.391)
-    { description: t('files.type.pdf'), extensions: ['.pdf'] },   // 0.7 D7.24
+    { description: t('files.type.drawings'), extensions: ['.dwg', '.dxf', '.dwt', '.cbor'] },   // .cbor: a drawing saved as CBOR (FX.391); .dwt: a drawing template (owner 2026-12-10)
+    { description: t('files.type.backup'), extensions: ['.bak', '.sv$'] },   // MW.260 (the browser's picker shows .sv$ under All files: host.js fsaTypes)
+    { description: t('files.type.svg'), extensions: ['.svg', '.svgz'] },   // MW.310
+    { description: t('files.type.cvt2d'), extensions: CVT2D_ACCEPT },   // CVT.3 lane C
+    { description: t('files.type.pdf'), extensions: ['.pdf', '.ai'] },   // 0.7 D7.24
     { description: t('files.type.sheetset'), extensions: ['.ccsheets'] },
     { description: t('files.type.cloud'), extensions: CLOUD_READ.map((e) => '.' + e) },   // a point cloud under the drawing (SG.1; formats from cloud-types.js, 0.6 PF)
     { description: t('files.type.other'), extensions: ['.json', '.pln', '.pla', '.tpl', '.bpn', '.ccbundle', '.zip'] },
@@ -61,7 +66,7 @@ export function mountOpen(ctx) {
     let file;
     try { const b = await hf.file(); file = b instanceof File ? b : new File([b], hf.name, { lastModified: hf.lastModified || Date.now() }); }
     catch (err) { print(t('app.open.failed', { file: hf.name, why: err.message })); await refuseHanded(hf); return; }
-    hostOpening = /\.(dwg|dxf)$/i.test(hf.name) ? hf : null;   // FX.613: openLocalNow tries this file's own folder for the drawing's pictures, then asks for what is still missing
+    hostOpening = /\.(dwg|dxf|dwt)$/i.test(hf.name) || isBackupName(hf.name) ? hf : null;   // FX.613: openLocalNow tries this file's own folder for the drawing's pictures, then asks for what is still missing
     const opened = await openLocal(file, null, hf);
     hostOpening = null;
     if (opened && hf.writable && /\.(dwg|dxf|cbor)$/i.test(hf.name)) {
@@ -107,13 +112,61 @@ export function mountOpen(ctx) {
     busy('Opening…');
   }
 
+  /** FX.862: a drawing opened in Studio loads its links by path (stored path, then beside the drawing); one line per link. No bridge → nothing (a link shows "not loaded"). */
+  async function relinkLinks(hf, d) {
+    const desk = ctx.fileHost?.desktop;
+    if (!hf?.path || !desk || typeof desk.readFile !== 'function' || d !== doc) return;
+    if (![...doc.blocks.values()].some((b) => b.xref && b.xref.of === undefined && b.xref.loaded === false)) return;
+    const wasDirty = doc.dirty;
+    try {
+      const { relinkOnOpen } = await import('./xref-open.js');
+      const native = (p) => (hf.path.includes('\\') && !hf.path.includes('/') ? p.replace(/\//g, '\\') : p);
+      const r = await relinkOnOpen({ doc, hostPath: hf.path, print, t,
+        readBytes: async (p) => new Uint8Array(await desk.readFile(native(p))),
+        readDrawing: async (bytes, name) => readDrawing(new File([bytes], name), (name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase()) });
+      if (r.loaded) { if (!wasDirty) doc.markSaved(); doc.emitLayers?.(); view.invalidate(true); }   // opening is not an edit: the title does not ask to save
+    } catch (err) { console.warn('xref-open:', err); }
+  }
+
+  /** CVT.3 lane C: a plot / vector / electronics file → an SVG (cvt2d/) → SVGIN. → true when the file was handled (opened or reported), false to try the other readers. */
+  async function openCvt2d(file, ext) {
+    const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer()), id = formatOf(file.name, head);
+    if (!id) return false;
+    let r;
+    try { const { convert2d, FORMATS } = await import('./cvt2d/index.js'); print(t('cvt2d.reading', { file: file.name, format: FORMATS[id].label })); r = await convert2d(file.name, new Uint8Array(await file.arrayBuffer())); }
+    catch (err) { print(t('cvt2d.failed', { file: file.name, format: id, why: err?.message || String(err) })); return true; }
+    if (!r) return false;
+    for (const n of r.notes || []) print(t('cvt2d.note', { format: r.label, note: n }));
+    if (r.empty) { print(t('cvt2d.empty', { file: file.name, format: r.label })); return true; }
+    host.svgPending = { name: file.name.replace(/\.[^.]+$/, '') + '.svg', bytes: new TextEncoder().encode(r.svg) };
+    engine.text('SVGIN');
+    return true;
+  }
+
   async function openLocalNow(file, recovered, hf = null) {   // hf: the HostFile the shell handed over (Recent files), when there is one
-    const ext = (file.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+    let ext = (file.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+    const backup = isBackupName(file.name);
+    if (backup) {   // MW.260: a drawing under another name; its first bytes say which reader takes it
+      const kind = sniffDrawing(new Uint8Array(await file.slice(0, 32768).arrayBuffer()));
+      if (!kind) { print(t('app.open.not_backup', { file: file.name })); await refuseHanded(hf); return false; }
+      ext = kind;
+    }
+    // owner 2026-12-10 (CVT.3): a drawing template (.dwt) is a DWG (or DXF) under another name. It opens as a new, unsaved drawing named after
+    // it, as a backup does: Save asks for a name, so the template itself is never written over.
+    const template = !backup && ext === 'dwt';
+    if (template) {
+      const kind = sniffDrawing(new Uint8Array(await file.slice(0, 32768).arrayBuffer()));
+      if (!kind) { print(t('app.open.not_template', { file: file.name })); await refuseHanded(hf); return false; }
+      ext = kind;
+    }
+    const stem = backup ? backupStem(file.name) : file.name.replace(/\.[^.]+$/, '');
     if (isCloudFile(file.name)) {   // a point cloud goes under the drawing, at its own coordinates (SG.1); a scanner's own file gets its card (0.6 PF)
       try { await attachFile({ host, print, doc }, file); } catch (err) { print(t('pc.failed', { file: file.name, why: err.message })); } finally { busy(null); }
       return true;
     }
-    if (ext === 'pdf') { await openPdfFile(file); return true; }   // 0.7 D7.24: a PDF is imported as drawing objects or attached as an underlay
+    if (ext === 'svg' || ext === 'svgz') { host.svgPending = { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }; engine.text('SVGIN'); return true; }   // MW.310: an SVG is brought in as objects (svgin-cmd.js), through the same dialog
+    if (known2dExt(file.name) && (await openCvt2d(file, ext))) return true;   // CVT.3 lane C: plot, vector-art and electronics files drawn as an SVG, brought in by SVGIN (cvt2d/)
+    if (ext === 'pdf' || (ext === 'ai' && String.fromCharCode(...new Uint8Array(await file.slice(0, 1024).arrayBuffer())).includes('%PDF-'))) { await openPdfFile(file); return true; }   // .ai: current Illustrator files are PDF inside (older ones are PostScript: cvt2d/eps.js, above)   // 0.7 D7.24: a PDF is imported as drawing objects or attached as an underlay
     if (ext === 'json') { openSketchExport(file, hf); return; }
     if (ext === 'ccbundle' || (ext === 'zip' && /ccbundle/i.test(file.name))) { await openBundleHere(file, hf); return; }   // 0.8 BIM-BUNDLE-OPEN: a project bundle's drawings + standards (bundle-cad.js)
     if (['pln', 'pla', 'tpl', 'bpn'].includes(ext)) { otherProject(file, ext); return; }
@@ -127,14 +180,17 @@ export function mountOpen(ctx) {
       const t0 = performance.now();
       const { drawing, format, bytes } = await readDrawing(file, ext);
       await chooseSolidFineness(drawing);   // MW.88: a file with solids from other programs asks how finely their curved faces are drawn
-      if (!tabs.pristine()) await tabs.add({ name: file.name.replace(/\.[^.]+$/, '') });   // its own tab, as AutoCAD (doctabs.js)
+      if (!tabs.pristine()) await tabs.add({ name: stem });   // its own tab, as AutoCAD (doctabs.js)
       // 0.11 PERF.9 / PERF.30 (perf-finish-11): the drawing goes in, and its picture is built, in slices: the page keeps painting and
       // taking input while a big drawing opens (it was one task of 2.7 to 5.6 s after the read)
       view.holdFit = true;   // view.fit() below, once the picture is built
-      try { await doc.loadAsync({ ...drawing, meta: { ...drawing.meta, name: file.name.replace(/\.[^.]+$/, ''), source: file.name, format, size: file.size } }); } finally { view.holdFit = false; }
+      try { await doc.loadAsync({ ...drawing, meta: { ...drawing.meta, name: stem, source: file.name, format, size: file.size, ...(backup ? { backupKind: ext, askName: true } : template ? { askName: true } : {}) } }); } finally { view.holdFit = false; }
       await view.prepareCache(doc.space);
       if (recovered) { Object.assign(doc.meta, recovered); doc.savedVersion = -1; doc.emit(); }   // recovered work is not saved to a file yet
       else import('./live.js').then((m) => m.stampFileHash(doc, bytes)).catch(() => {});   // Studio Live: same file → no snapshot (LV.8)
+      if (backup && !recovered) { doc.savedVersion = -1; doc.emit(); print(t('app.open.backup', { file: file.name, name: stem })); }   // MW.260: unsaved, so Save asks for a name
+      else if (template && !recovered) { doc.savedVersion = -1; doc.emit(); print(t('app.open.template', { file: file.name, name: stem })); }   // a .dwt: the same, the template stays as it is
+      else if (!recovered) await host.backupOnSave?.opened(doc, file, hf);   // MW.260: the drawing as opened is what the first backup holds
       ctx.lastReport = drawing.report;
       host.setSelection(new Set());
       view.fit();
@@ -151,6 +207,7 @@ export function mountOpen(ctx) {
       // FX.613: the pictures the drawing names: its own folder first (where the host reads it), then the ones still missing are listed by name and
       // asked for (files or a folder). Not awaited: the drawing is open, and the question is the person's to answer when they like.
       { const hf = hostOpening; hostOpening = null; const d = doc; picturesOnOpen(hf, d).catch((err) => console.warn('pictures:', err)); }
+      await relinkLinks(hf, doc);   // FX.862: Studio reads the links the file names (the browser cannot: XREF, Reload picks them)
       return true;
     } catch (err) {
       if (!err?.expected) console.error(err);   // a refusal we word ourselves (an R12 DWG, 0.6 DF.11) is no fault
@@ -342,12 +399,11 @@ export function mountOpen(ctx) {
   }
   function pickDrawing() {
     return new Promise((done) => {
-      const inp = el('input', { type: 'file', accept: '.dwg,.dxf,.cbor', className: 'visually-hidden', tabIndex: -1, 'aria-hidden': 'true' });
+      const inp = el('input', { type: 'file', accept: '.dwg,.dxf,.cbor,.svg,.svgz', className: 'visually-hidden', tabIndex: -1, 'aria-hidden': 'true' });
       let settled = false;
       const finish = (v) => { if (settled) return; settled = true; inp.remove(); done(v); };
       inp.addEventListener('cancel', () => finish(null));
-      inp.addEventListener('change', async () => {
-        const f = inp.files[0];
+      const take = async (f, handle = null) => {   // MW.584: a file picked with a handle can be looked at again (the link's change note)
         if (!f) { finish(null); return; }
         const ext = (f.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
         if (ext !== 'dwg' && ext !== 'dxf' && ext !== 'cbor') { print(t('app.insertf.not_dwg', { file: f.name })); finish(null); return; }
@@ -361,12 +417,19 @@ export function mountOpen(ctx) {
         // states none is asked about before anything is placed (the shell's one dialog, remembered per file). It was placed number for
         // number, unasked. A drawing that itself has no units cannot convert: that is said, not asked.
         if (got) got = await importUnitsOf(got, f, ext);
+        if (got && handle) { got.handle = handle; got.file = f; }
         finish(got);
-      });
+      };
+      inp.addEventListener('change', () => take(inp.files[0]));
+      if (typeof window.showOpenFilePicker === 'function') {
+        window.showOpenFilePicker({ multiple: false, types: [{ description: t('files.type.drawings'), accept: { 'application/octet-stream': ['.dwg', '.dxf', '.cbor'] } }] })
+          .then(async ([h]) => take(await h.getFile(), h), () => finish(null));
+        return;
+      }
       root.append(inp);
       inp.click();
     });
   }
 
-  return { oneAtATime, openPicked, openHostFile, openLocal, openLocalNow, readDrawing, dwgModel, pickPictures, pickPictureFolder, pickDrawing };
+  return { oneAtATime, openPicked, openHostFile, openLocal, openLocalNow, readDrawing, dwgModel, pickPictures, pickPictureFolder, pickDrawing, importUnitsOf };
 }

@@ -3,7 +3,7 @@
 /**
  * test.mjs — the Apparel add-on's Node tests (0.5 track AP). Runs the add-on's DOM-free modules, then the add-on itself in
  * CadCraft's own loader and command line (t-addon.mjs), and every other t-*.mjs here.
- *   node public_html/assets/apps/cadcraft/dev/addons/apparel/test/test.mjs [--verbose] [--keep] [--corpus <dir>]
+ *   node public_html/assets/apps/cadcraft/0.14/addons/apparel/test/test.mjs [--verbose] [--keep] [--corpus <dir>]
  * --corpus: the DXF-AAMA sample files (default /var/www/CADCRAFT/testfiles/apparel-corpus; missing = those checks skip).
  */
 import path from 'node:path';

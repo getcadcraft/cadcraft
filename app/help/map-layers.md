@@ -18,6 +18,12 @@ A site plan drawn over an aerial picture or a street map, each in the right plac
 4. If the drawing is drawn in that system's own coordinates, leave the placement at 0. If not, give one drawing point ({{ui:Drawing X}}, {{ui:Drawing Y}}), where that point is on the map grid ({{ui:Easting}}, {{ui:Northing}}), and how far the drawing is turned from east ({{ui:Turned (°)}}).
 5. Click {{ui:Use this system}}.
 
+## Give the system as text
+
+Type {{cmd:GEOGRAPHICLOCATION}} (or `GEO`) and press {{key:Enter}}, then {{key:Enter}} again at the prompt: the same dialog opens with the cursor in {{ui:Paste definition}}. Paste the system as WKT text, as a `.prj` file holds it, and click {{ui:Read definition}}, or click {{ui:Open .prj…}} and choose a file. When the text is a system CadCraft lists, its name and EPSG code are shown and chosen; set the point and the turn and click {{ui:Use this system}}. Text that cannot be read is refused in words, and a system with no match in the list is refused too (a drawing keeps the EPSG number, not a definition of its own); the drawing's system stays as it was.
+
+To skip the dialog, type an EPSG code (`32633`) or WKT text at the prompt of {{cmd:GEOGRAPHICLOCATION}}; the point and the turn the drawing has are kept.
+
 ## Add a layer
 
 1. Turn on {{ui:Map layers from the internet}} at the top of the dialog. Until then nothing is asked of any server; when it is on, the servers you add see the area on screen and your internet address, never your drawing.

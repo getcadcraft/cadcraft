@@ -39,7 +39,7 @@ The history now says the outline is fully constrained. To change its size, chang
 
 ## Moving constrained objects
 
-Move, rotate, scale, grips and the Properties panel all keep the constraints: what you moved is held, and the rest follows. When the constraints cannot follow, the edit is not made and the history says why, for example "Not done: the constraints hold that object where it is". Erasing an object removes its constraints with it.
+Move, rotate, scale, grips and the Properties panel all keep the constraints: what you moved is held, and the rest follows. While you drag a grip, or place a {{cmd:MOVE}} or {{cmd:ROTATE}}, the rest already follows in the preview, and nothing is written until you click: the click records what the last preview showed. If the constraints will not allow the move, the held geometry shows in red and the status line names the constraint; on release nothing changes. A drawing that is slow to solve shows every other move, and then the plain preview for that drag (the status line says so). The setting {{ui:Constraints while dragging}} turns this off, and the rest then follows on release. When the constraints cannot follow, the edit is not made and the history says why, for example "Not done: the constraints hold that object where it is". Erasing an object removes its constraints with it.
 
 ## Mirror and trim constrained objects
 

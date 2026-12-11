@@ -32,13 +32,13 @@ export function installPageSetup({ root, doc, host, el, t, print, pickFile, focu
     const body = el('tbody', { dataset: { psRows: '' } });
     const th = (k) => el('th', { scope: 'col' }, t('pagesetup.col.' + k));
     const table = el('table', { className: 'cc-lm-table', dataset: { psTable: '' } }, el('thead', {}, el('tr', {}, th('name'), th('paper'), th('plot'), th('style'), th('current'))), body);
-    const btn = (key, text, title = '') => el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { psAct: key }, title }, text);
+    const btn = (key, text, title = '') => el('button', { type: 'button', className: 'btn-line btn-sm-cc' + (key === 'delete' ? ' btn-danger' : ''), dataset: { psAct: key }, title }, text);
     const bar = el('div', { className: 'cc-ds-actions' }, btn('current', t('pagesetup.current')), btn('new', t('pagesetup.new')), btn('modify', t('pagesetup.modify')), btn('delete', t('pagesetup.delete')), btn('import', t('pagesetup.import'), t('pagesetup.import.title')));
     const form = el('div', { className: 'cc-props cc-ps-form', hidden: true, dataset: { psForm: '' } });
     const sub = el('div', { className: 'cc-ds-sub', hidden: true, dataset: { psSub: '' } });
     const papersBox = el('div', { className: 'cc-props', dataset: { psPapers: '' } });
-    const head = el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-pgs-title' }, t('pagesetup.title')));
-    const foot = el('div', { className: 'cc-plot-foot' }, note, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, t('pagesetup.close')));
+    const head = el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-pgs-title' }, t('pagesetup.title')));
+    const foot = el('div', { className: 'cc-plot-foot dlg-foot-cc' }, note, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, t('pagesetup.close')));
     const dlg = el('dialog', { className: 'cc-dialog cc-ask cc-psdlg', 'aria-labelledby': 'cc-pgs-title', dataset: { pagesetup: '' } }, head,
       el('div', { className: 'cc-ps-body' }, where, table, bar, sub, form, el('h3', { className: 'cc-props-sub' }, t('pagesetup.papers')), papersBox), foot);
     dlg.addEventListener('keydown', (e) => e.stopPropagation());

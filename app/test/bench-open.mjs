@@ -5,7 +5,7 @@
  * One Chromium. For each run: the file is opened as a person does (the [data-file] input), with a long-task observer and a 10 ms timer that
  * records the longest gap the page's thread left it; then the steps are timed one by one in the same page: the read (worker or not), the
  * build into CadCraft's drawing (importDwg / readDxf), doc.load, and the first redraw cache. Run as root (tools/cadcraft-test/admin.php).
- *   node public_html/assets/apps/cadcraft/dev/test/bench-open.mjs <file.dwg|file.dxf> [--runs 2] [--out docs/results/0.11/x.json] [--label before]
+ *   node public_html/assets/apps/cadcraft/0.14/test/bench-open.mjs <file.dwg|file.dxf> [--runs 2] [--out docs/results/0.11/x.json] [--label before]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -60,19 +60,19 @@ try {
       const ms = {};
       let drawing;
       if (dxf) {
-        const D = await import('/assets/apps/cadcraft/dev/dxf.js');
-        const O = await import('/assets/apps/cadcraft/dev/dxf-open.js').catch(() => null);
+        const D = await import('/assets/apps/cadcraft/0.14/dxf.js');
+        const O = await import('/assets/apps/cadcraft/0.14/dxf-open.js').catch(() => null);
         let a = performance.now();
         const text = O?.dxfPartsOf ? O.dxfPartsOf(bytes).text : new TextDecoder().decode(bytes);
         ms.text = performance.now() - a; a = performance.now();
         drawing = D.readDxf(text); ms.read = performance.now() - a;
       } else {
-        const R = await import('/assets/apps/cadcraft/dev/dwg/read-async.js'), I = await import('/assets/apps/cadcraft/dev/dwg-import.js');
+        const R = await import('/assets/apps/cadcraft/0.14/dwg/read-async.js'), I = await import('/assets/apps/cadcraft/0.14/dwg-import.js');
         let a = performance.now();
         const model = await R.readDwgAsync(bytes); ms.read = performance.now() - a; ms.reader = R.dwgWorkerState?.();
         a = performance.now(); drawing = I.importDwg(model, { versionTag: 'x' }); ms.build = performance.now() - a;
       }
-      const { Doc } = await import('/assets/apps/cadcraft/dev/doc.js');
+      const { Doc } = await import('/assets/apps/cadcraft/0.14/doc.js');
       const d = new Doc(); let a = performance.now(); d.load(drawing); ms.load = performance.now() - a;
       const v = window.cadcraft.view; v.caches = new WeakMap(); a = performance.now(); const c = v.cacheOf(window.cadcraft.doc.space); ms.cache = performance.now() - a; ms.runs = c.runs?.length;
       for (const k of Object.keys(ms)) if (typeof ms[k] === 'number') ms[k] = Math.round(ms[k]);

@@ -14,7 +14,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { LiveClient, webSocketTransport } from '../../public_html/assets/js/live-client.js';
+import { LiveClient, webSocketTransport } from '../../public_html/assets/scripts/live-client.js';
 import { toyAdapter } from './toy-adapter.mjs';
 import { PROFILES, netUp, netDown, inNs } from './netem.mjs';
 

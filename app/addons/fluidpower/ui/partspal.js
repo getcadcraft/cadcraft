@@ -29,7 +29,7 @@ export function mountPartsPalette(ctx) {
   };
   showInfo(null);
   const partBtn = (type) => {
-    const b = h('button', { type: 'button', class: 'fp-btn', 'aria-pressed': 'false', 'data-fp-part': type, text: t('fluidpower.part.' + type) });
+    const b = h('button', { type: 'button', class: 'fp-btn btn-line btn-xs-cc', 'aria-pressed': 'false', 'data-fp-part': type, text: t('fluidpower.part.' + type) });
     tip(b, t('fluidpower.pal.part.tip', { part: t('fluidpower.part.' + type) }));
     b.addEventListener('click', (e) => { showInfo(type); const d = ctx.drawing(); if (d) d.parts.start(type, { many: e.detail >= 2 }); });
     b.addEventListener('mouseenter', () => showInfo(type)); b.addEventListener('focus', () => showInfo(type));
@@ -49,7 +49,7 @@ export function mountPartsPalette(ctx) {
     }).filter(Boolean);
     return fold(t('fluidpower.family.' + fam), inner, { open: fam === 'hydraulic', key: fam });
   });
-  const tool = (key, run, id, tipKey) => { const b = h('button', { type: 'button', class: 'fp-btn', 'data-fp-tool': id, text: t(key) }); tip(b, t(tipKey)); b.addEventListener('click', run); return b; };
+  const tool = (key, run, id, tipKey) => { const b = h('button', { type: 'button', class: 'fp-btn btn-line btn-xs-cc', 'data-fp-tool': id, text: t(key) }); tip(b, t(tipKey)); b.addEventListener('click', run); return b; };
   const tools = h('div', { class: 'fp-row' }, [
     tool('fluidpower.pal.line', () => ctx.cmd('FPLINE'), 'line', 'fluidpower.pal.line.tip'),
     tool('fluidpower.pal.pilot', () => ctx.cmd('FPPILOT'), 'pilot', 'fluidpower.pal.pilot.tip'),
@@ -58,7 +58,7 @@ export function mountPartsPalette(ctx) {
   const files = h('div', { class: 'fp-row' }, [
     tool('fluidpower.pal.new', () => ctx.actions.newDrawing(), 'new', 'fluidpower.pal.new.tip'),
   ]);
-  const sel = h('select', { class: 'fp-select', 'data-fp-example': 'select', 'aria-label': t('fluidpower.pal.example.label') }, EXAMPLES.map((e) => h('option', { value: e.id, text: t('fluidpower.example.' + e.id) })));
+  const sel = h('select', { class: 'fp-select field-cc', 'data-fp-example': 'select', 'aria-label': t('fluidpower.pal.example.label') }, EXAMPLES.map((e) => h('option', { value: e.id, text: t('fluidpower.example.' + e.id) })));
   const go = tool('fluidpower.pal.example.place', () => ctx.actions.example(sel.value), 'example', 'fluidpower.pal.example.tip');
   const examples = fold(t('fluidpower.pal.examples'), [h('p', { class: 'fp-note', text: t('fluidpower.pal.examples.note') }), h('div', { class: 'fp-row' }, [sel, go])], { open: true, key: 'examples' });
   const stat = h('p', { class: 'fp-status', role: 'status', 'data-fp-status': 'parts' });

@@ -52,6 +52,20 @@ export class ShxLibrary {
     return { ok: true, key, name: it.name, kind: font.kind, shapes: font.shapes.size, replaced: !!old };
   }
 
+  /** MW.592: a font from a sheet set's support folder: used this session, in place of one of the same name, never saved in the person's own store. */
+  addSession(name, bytes) {
+    const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const key = fontKey(name);
+    if (!key || b.length > MAX_FONT_BYTES) return { ok: false, error: key ? 'too_big' : 'no_name' };
+    let font;
+    try { font = parseShx(b); } catch (e) { if (e instanceof ShxError) return { ok: false, error: 'not_shx', detail: e.message }; throw e; }
+    const old = this.items.get(key);
+    const keep = new Uint8Array(b);
+    this.items.set(key, { key, name: String(name).split(/[\\/]/).pop(), bytes: keep.length, font, reverse: old ? old.reverse : false, raw: keep, support: true });
+    this.changed();
+    return { ok: true, key, replaced: !!old };
+  }
+
   persist(it) { if (this.store) Promise.resolve(this.store.put({ key: it.key, name: it.name, bytes: it.raw, reverse: it.reverse })).catch(() => {}); }
 
   get(name) { return this.items.get(fontKey(name))?.font || null; }

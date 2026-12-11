@@ -3,7 +3,7 @@
 /**
  * test.mjs — the P&ID add-on's Node tests (0.7 LC.5). The symbol library, lines and line numbers, how things connect, the
  * checks, the lists (CSV and a workbook read back by an independent reader), then the add-on in CadCraft (t-addon.mjs).
- *   node public_html/assets/apps/cadcraft/dev/addons/pid/test/test.mjs [--verbose]
+ *   node public_html/assets/apps/cadcraft/0.14/addons/pid/test/test.mjs [--verbose]
  */
 import path from 'node:path';
 import fs from 'node:fs';

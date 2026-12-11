@@ -8,7 +8,7 @@ import { runClient } from './spike-core.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const opts = JSON.parse(process.argv[2]);
-const lib = fs.readFileSync(path.join(here, '../../public_html/assets/js/live-client.js'), 'utf8')
+const lib = fs.readFileSync(path.join(here, '../../public_html/assets/scripts/live-client.js'), 'utf8')
   .replace(/^export (function|const|class) /gm, '$1 ');
 const exe = (() => {
   const base = '/root/.cache/ms-playwright';

@@ -570,6 +570,7 @@
   "fluidpower.limits.filter": "'n Laminêre (lineêre) weerstand: geen verstopping nie, geen omloopklep nie, geen viskositeitsafhanklikheid nie, geen volume nie.",
   "fluidpower.paramdesc.flowmeter.qRated": "Gegradeerde vloei.",
   "fluidpower.paramdesc.flowmeter.dpRated": "Drukval by die gegradeerde vloei (klein).",
+  "fluidpower.limits.flowmeter": "Rapporteer die presiese vloei deur dit (\"‹id›.q\"); gemodelleer as 'n klein lineêre weerstand ('n ware nuldrukverlies-meter sou twee netwerke saamvoeg), so dit kos die aangegee drukverlies. Geen reaksietyd nie.",
   "fluidpower.paramdesc.airsupply.pressure": "Meterdruk van die toevoer (6e5 = 6 bar).",
   "fluidpower.limits.airsupply": "'n Ideale drukbron van onbeperkte kapasiteit by die verwysingstemperatuur: geen kompressor nie, geen droër nie, geen toevoerleidingverliese nie, geen drukval onder las nie.",
   "fluidpower.paramdesc.reservoir.volume": "Volume.",

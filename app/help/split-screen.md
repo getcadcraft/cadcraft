@@ -46,13 +46,21 @@ Each drawing opens in its own tab over the drawing area. Click a tab to switch; 
 
 2. Click {{ui:Tile the open drawings side by side}} (the split icon at the end of the tabs), or the stacked icon beside it.
 
-Each pane now shows one of the open drawings, up to four. Click a pane to work in that drawing.
+Each pane now shows one of the open drawings, up to four, in the order of the tabs. Click a pane to work in that drawing.
 
 3. Click the {{ui:×}} on a tab to close that drawing. If it has unsaved changes, CadCraft asks first.
 
 :::tip
 Opening a drawing while the window holds only a new, untouched drawing uses that tab instead of adding one.
 :::
+
+## Put the tabs in order
+
+1. With two or more drawings open, press on a tab and drag it left or right along the strip. The other tabs move aside; let go where you want it.
+2. To move a tab with the keyboard, focus it and press {{key:Ctrl+Shift+Left}} or {{key:Ctrl+Shift+Right}}. It moves one place and stays in focus.
+3. On a touch screen, press and hold a tab for a moment, then drag.
+
+Moving a tab only changes the order; the open drawing stays open and each tab keeps its own drawing and its own undo. {{ui:Tile the open drawings side by side}} uses the tab order. Press {{key:Esc}} during a drag, or drop the tab away from the strip, to leave the order as it was.
 
 ## Pan and zoom together
 

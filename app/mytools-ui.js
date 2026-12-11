@@ -182,12 +182,12 @@ export function installMyTools({ root, engine, el, t, ask, print, status, lookup
     }));
     iconOff.addEventListener('click', () => { st.icon = null; showIcon(); });
     const dlg = el('dialog', { className: 'cc-dialog cc-ask cc-mt-dlg', 'aria-labelledby': 'cc-mt-h' },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-mt-h' }, t(cur ? 'mytools.dlg.edit' : 'mytools.dlg.add'))),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-mt-h' }, t(cur ? 'mytools.dlg.edit' : 'mytools.dlg.add'))),
       el('div', { className: 'cc-al-body' },
         fld(t('mytools.f.group'), grp), fld(t('mytools.f.label'), lab), fld(t('mytools.f.macro'), mac, t('mytools.f.macro.hint')),
         fld(t('mytools.f.key'), key, t('mytools.f.key.hint')),
         el('div', { className: 'cc-mt-field' }, el('span', {}, t('mytools.f.icon')), el('div', { className: 'cc-row' }, prev, iconBtn, iconOff)), err),
-      el('div', { className: 'cc-plot-foot' },
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' },
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, t('mytools.cancel')),
         el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, t('mytools.save'))));
     dlg.addEventListener('click', (e) => {

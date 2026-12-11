@@ -1,7 +1,7 @@
 {
   "id": "plcprog",
   "name": "PLC programming",
-  "version": "0.12.2",
+  "version": "0.12.3",
   "apps": [
     "cadcraft",
     "modelcraft"

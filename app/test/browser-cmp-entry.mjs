@@ -5,7 +5,7 @@
  * values) and ORS2.11 (extended data: XDLIST, XDATA, REGAPP and LISP) in the real page. Same harness as browser-ors.mjs: one fresh load of
  * /lab/cadcraft per row, commands typed into the command line, objects picked by clicking where they are drawn, results read back from the
  * drawing and, for ORS2.15, from the pixels of the canvas. Run as root, one Chromium at a time:
- *   flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/dev/test/browser-cmp-entry.mjs [--row ORS2.15[,ORS2.7,ORS2.11]] [--shots dir]
+ *   flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/0.14/test/browser-cmp-entry.mjs [--row ORS2.15[,ORS2.7,ORS2.11]] [--shots dir]
  * Results go to docs/results/0.12/cmp-entry.json.
  */
 import { execFileSync } from 'node:child_process';

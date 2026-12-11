@@ -111,9 +111,9 @@ for (const g of gaps) console.log('gap  C. ' + g);
   const www = path.join(root, 'tmp/live-lan-www');
   fs.rmSync(www, { recursive: true, force: true });
   fs.mkdirSync(path.join(www, 'js'), { recursive: true });
-  for (const f of ['live-client.js', 'live-crypto.js', 'host.js']) fs.copyFileSync(path.join(root, 'public_html/assets/js', f), path.join(www, 'js', f));
+  for (const f of ['live-client.js', 'live-crypto.js', 'host.js']) fs.copyFileSync(path.join(root, 'public_html/assets/scripts', f), path.join(www, 'js', f));
   for (const lib of ['noble-curves', 'noble-hashes', 'noble-ciphers']) fs.cpSync(fs.realpathSync(path.join(root, 'public_html/assets/vendor', lib, 'current')), path.join(www, 'vendor', lib), { recursive: true });
-  fs.writeFileSync(path.join(www, 'js/toy-adapter.mjs'), fs.readFileSync(path.join(here, 'toy-adapter.mjs'), 'utf8').replace("'../../public_html/assets/js/live-client.js'", "'./live-client.js'"));
+  fs.writeFileSync(path.join(www, 'js/toy-adapter.mjs'), fs.readFileSync(path.join(here, 'toy-adapter.mjs'), 'utf8').replace("'../../public_html/assets/scripts/live-client.js'", "'./live-client.js'"));
   fs.writeFileSync(path.join(www, 'join.html'), `<!doctype html><html><head><meta charset="utf-8"><title>Join</title>
 <script type="importmap">{"imports":{"@noble/curves/":"/vendor/noble-curves/","@noble/hashes/":"/vendor/noble-hashes/","@noble/ciphers/":"/vendor/noble-ciphers/"}}</script>
 </head><body><main id="main"><p>Browser joiner</p></main>
@@ -138,7 +138,7 @@ window.__ready = true;
 </script></body></html>`);
   const srv = await server(www);
   console.log(`B. join page at http://${srv.addr}/join.html`);
-  const { LiveClient, webSocketTransport } = await import(path.join(root, 'public_html/assets/js/live-client.js'));
+  const { LiveClient, webSocketTransport } = await import(path.join(root, 'public_html/assets/scripts/live-client.js'));
   const { toyAdapter } = await import('./toy-adapter.mjs');
   const ha = toyAdapter('host');
   const H = new LiveClient({ transport: webSocketTransport(`ws://${srv.addr}/live`), adapter: ha, name: 'Host', role: 'host', token: TOKEN, secure: false });
@@ -178,7 +178,7 @@ window.__ready = true;
     await import(path.join(root, 'tools/live-crypto/node-hook.mjs'));
     const xa = toyAdapter('x');
     const never = () => ({ send() {}, close() {} });
-    const X = new LiveClient({ transport: webSocketTransport(`ws://${srv.addr}/live`), adapter: xa, name: 'Xena', code: codes[0], crypto: (await import(path.join(root, 'public_html/assets/js/live-crypto.js'))),
+    const X = new LiveClient({ transport: webSocketTransport(`ws://${srv.addr}/live`), adapter: xa, name: 'Xena', code: codes[0], crypto: (await import(path.join(root, 'public_html/assets/scripts/live-crypto.js'))),
       takeOver: async () => ({ addrs: ['192.0.2.1'], port: 9, transport: never, local: false }) });
     await new Promise((r) => { X.on('status', ({ status }) => status === 'live' && r()); X.connect(); });
     H.handover(X.c);

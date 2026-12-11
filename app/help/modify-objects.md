@@ -112,6 +112,8 @@ You can also select first: drag the crossing window (or a crossing lasso) over t
 
 For a ring of chairs round a table, choose `PO` (Polar) instead, click the table's center, and set `I` (items), `F` (fill angle: 360 for all the way round, 180 for half) and `ROT` (whether the copies turn to face the center). {{cmd:ARRAYRECT}} and {{cmd:ARRAYPOLAR}} skip the question.
 
+In the 0.14 lab build, polar and path arrays can have more than one row: `R` (Rows) asks how many, then the distance between rows (along the radius for a ring, to the left of the curve for a path; negative goes the other way). To copy along a curve, use {{cmd:ARRAYPATH}}: with `AS` (ASsociative) on, the array follows its curve, so editing the curve moves the items in the same undo step. Erase the curve and the array stays as it was. {{cmd:ARRAYEDIT}} changes rows later and can stop the following or tie the array to another curve. See [Commands](topic:commands).
+
 ## Join pieces into one polyline
 
 {{cmd:JOIN}} (`J`, or {{ui:Modify}} › {{ui:More}} › {{ui:Join}}): select lines, arcs and open polylines whose ends meet, and press {{key:Enter}}. They become one polyline, closed when they go all the way round, which you can then offset in one go. Lines that lie on one line become one line even with gaps between them; arcs of one circle become one arc, or the circle.

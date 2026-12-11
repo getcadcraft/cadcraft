@@ -28,11 +28,19 @@ export function mountCadShort(ctx) {
 
   // pointer positions are local to the active pane (view.js coordinates); stagePos is over all the canvases (split screen)
   const stagePos = (e) => { const r = ui.over.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  const pos = (e) => { const s = stagePos(e); return { x: s.x - view.x0, y: s.y - view.y0 }; };
+  let heldShift = null;   // MW.230: over the read-only compare pane a point acts on the same spot of this one; a drag keeps the shift it began with
+  const pos = (e) => {
+    const s = stagePos(e);
+    const held = e.buttons || e.type === 'pointerup';
+    const dx = held && heldShift !== null ? heldShift : view.mirrorShift(s.x, s.y);
+    heldShift = e.buttons ? dx : null;
+    return { x: s.x - view.x0 - dx, y: s.y - view.y0 };
+  };
   /** The pane under a pointer event becomes the active one (split screen); → true when it changed. */
   function paneFromEvent(e) {
     if (!view.panes) return false;
     const sp = stagePos(e), i = view.paneAt(sp.x, sp.y);
+    if (view.panes.list[i]?.cmp) return e.type === 'pointerdown';   // MW.230: a left click there picks nothing (wheel, middle and right drag pan both)
     return i >= 0 && switchPane(i);
   }
 

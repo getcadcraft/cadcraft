@@ -24,8 +24,8 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 await import(path.join(root, 'tools/live-crypto/node-hook.mjs'));
-const Crypto = await import(path.join(root, 'public_html/assets/js/live-crypto.js'));
-const { LiveClient, webSocketTransport } = await import(path.join(root, 'public_html/assets/js/live-client.js'));
+const Crypto = await import(path.join(root, 'public_html/assets/scripts/live-crypto.js'));
+const { LiveClient, webSocketTransport } = await import(path.join(root, 'public_html/assets/scripts/live-client.js'));
 const { toyAdapter } = await import('./toy-adapter.mjs');
 
 const args = process.argv.slice(2);

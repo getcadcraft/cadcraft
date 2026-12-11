@@ -1,0 +1,22 @@
+{
+  "id": "game-arena",
+  "name": "Blueprint Arena",
+  "version": "0.2.1",
+  "apps": [
+    "cadcraft"
+  ],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "commands",
+    "toolbar",
+    "storage"
+  ],
+  "description": "A first-person arena game drawn as blueprint vectors and played in your own drawing: on the drawing itself, or top-down over your real drawing. Free for all, team deathmatch or survival; knife to scoped sniper, grenades, armor and pickups; bots that find their way, hear shots and fight each other. Three demo levels, or draw your own with glass and cover. Map your match on a new sheet.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "A game, not a drafting tool. Made for fun and to show what an add-on can do: the bots, weapons, rules and levels are our own, and it is not a copy of any other game."
+}

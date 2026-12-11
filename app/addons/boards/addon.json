@@ -1,7 +1,7 @@
 {
   "id": "boards",
   "name": "Board design",
-  "version": "0.13.1",
+  "version": "0.14.0",
   "apps": [
     "cadcraft"
   ],
@@ -17,7 +17,7 @@
   "enhances": [
     "circuit"
   ],
-  "description": "A circuit board from a netlist or an open circuit in one step: placed, routed, checked, drawn in your drawing and shown in 3D with a picture out. Stackup and trace impedance, rule and manufacturing checks, Gerber, drill and ODB++ read-back, panels, test-probe access, length matching and a parts library. A design aid: your board house decides.",
+  "description": "A circuit board from a netlist or an open circuit in one step: placed, routed, checked, drawn in your drawing and shown in 3D with a picture out. Draw or delete tracks by hand. Stackup and trace impedance, rule and manufacturing checks, Gerber, drill and ODB++ read-back, panels, test-probe access, length matching and a parts library. A design aid: your board house decides.",
   "author": "CadCraft",
   "lang": "./lang/",
   "help": "./help/help.js",

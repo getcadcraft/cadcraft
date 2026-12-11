@@ -92,7 +92,7 @@ const sameNum = (a, b) => { const x = IX.valueOf(a), y = IX.valueOf(b); return N
  */
 export function mountFiles(doc, { t, getSheet, setSheet, download, storage }) {
   const h = (tag, attrs = {}, kids = []) => { const e = doc.createElement(tag); for (const k in attrs) { if (k === 'text') e.textContent = attrs[k]; else if (attrs[k] !== false && attrs[k] !== undefined) e.setAttribute(k, attrs[k] === true ? '' : attrs[k]); } e.append(...kids.filter(Boolean)); return e; };
-  const btn = (key, run, attrs = {}) => { const b = h('button', { type: 'button', class: 'cr-btn', text: t(key), ...attrs }); b.addEventListener('click', run); return b; };
+  const btn = (key, run, attrs = {}) => { const b = h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', text: t(key), ...attrs }); b.addEventListener('click', run); return b; };
   const note = (key, vars, cls = 'cr-note') => h('p', { class: cls, text: t(key, vars || {}) });
   const out = h('div', { class: 'cr-results', 'data-cr-out': 'files', 'aria-live': 'polite' });
   const kept = (k) => { try { return storage && storage.get(k); } catch { return null; } };
@@ -107,7 +107,7 @@ export function mountFiles(doc, { t, getSheet, setSheet, download, storage }) {
   };
   const arg = (k) => doc.querySelector('[data-cr-arg="' + k + '"]');
   const curArgs = () => Object.fromEntries(ARGS.map((k) => [k, (arg(k)?.value || '').trim()]));
-  const sel = h('select', { id: 'cr-files-an', 'data-cr-files': 'analysis' }, ['tran', 'ac', 'op', 'none'].map((v) => h('option', { value: v, text: t('circuit.files.an.' + v) })));
+  const sel = h('select', { class: 'field-cc',  id: 'cr-files-an', 'data-cr-files': 'analysis' }, ['tran', 'ac', 'op', 'none'].map((v) => h('option', { value: v, text: t('circuit.files.an.' + v) })));
   sel.value = 'tran';
   const fillNotes = (rows) => {
     const list = h('ul', { class: 'cr-fileslist', 'data-cr-files-list': '1' });

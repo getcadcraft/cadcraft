@@ -35,7 +35,7 @@ export function mountPanel(ctx) {
 
   // ---------------------------------------------------------------- small pieces
   const btn = (key, onClick, { primary = false, ic = '', act = '', tipKey = '', disabled = false } = {}) => {
-    const b = h('button', { type: 'button', class: 'ml-btn' + (primary ? ' is-primary' : ''), 'data-ml-act': act || key, disabled }, [ic ? icon(ic) : null, h('span', { text: (ic ? ' ' : '') + t(key) })]);
+    const b = h('button', { type: 'button', class: 'ml-btn ' + (primary ? 'is-primary btn-plot btn-xs-cc' : 'btn-line btn-xs-cc'), 'data-ml-act': act || key, disabled }, [ic ? icon(ic) : null, h('span', { text: (ic ? ' ' : '') + t(key) })]);
     if (tipKey) tip(b, t(tipKey));
     b.addEventListener('click', onClick);
     return b;
@@ -286,14 +286,14 @@ export function mountPanel(ctx) {
       const i2 = info;
       const lic = (p && p.pin && p.pin.licence) || {};
       const what = i2 ? t(i2.kind === 'installer' ? 'modelicalink.copy.confirm.installer' : 'modelicalink.copy.confirm.files', { size: hr(i2.bytes), n: i2.files, hosts: hostsText(i2.hosts), version: i2.version }) : t('modelicalink.copy.confirm.unknown');
-      const link = h('button', { type: 'button', class: 'ml-btn', 'data-ml-act': 'copy-licence' }, [icon('box-arrow-up-right'), h('span', { text: ' ' + t('modelicalink.copy.licence.link') })]);
+      const link = h('button', { type: 'button', class: 'ml-btn btn-link-cc', 'data-ml-act': 'copy-licence' }, [icon('box-arrow-up-right'), h('span', { text: ' ' + t('modelicalink.copy.licence.link') })]);
       link.addEventListener('click', () => { if (lic.url) host.open(lic.url); });
       const go = btn('modelicalink.copy.go', doGet, { primary: true, ic: 'cloud-arrow-down', act: 'copy-go' });
       const no = btn('modelicalink.copy.cancel', () => { c.confirming = false; renderCopy(); }, { act: 'copy-cancel' });
       box.append(h('div', { class: 'ml-info', 'data-ml-copy-confirm': '1' }, [note(what), note(t('modelicalink.copy.licence.text', { name: lic.name || 'OpenModelica', url: lic.url || '' }), '', { 'data-ml-copy-licence': '1' }), h('div', { class: 'ml-row' }, [link]), note(t('modelicalink.copy.studio.asks')), h('div', { class: 'ml-row' }, [go, no])]));
     }
     // which one when both are there
-    const sel = h('select', { class: 'ml-select', 'aria-label': t('modelicalink.copy.prefer'), 'data-ml-prefer': '1', disabled: !inStudio }, [h('option', { value: 'ours', text: t('modelicalink.copy.prefer.ours') }), h('option', { value: 'own', text: t('modelicalink.copy.prefer.own') })]);
+    const sel = h('select', { class: 'field-cc ml-select', 'aria-label': t('modelicalink.copy.prefer'), 'data-ml-prefer': '1', disabled: !inStudio }, [h('option', { value: 'ours', text: t('modelicalink.copy.prefer.ours') }), h('option', { value: 'own', text: t('modelicalink.copy.prefer.own') })]);
     sel.value = st.prefer;
     sel.addEventListener('change', () => { st.prefer = sel.value === 'own' ? 'own' : 'ours'; put('prefer', st.prefer); });
     box.append(h('div', { class: 'ml-row' }, [h('span', { text: t('modelicalink.copy.prefer') }), sel]));
@@ -361,7 +361,7 @@ export function mountPanel(ctx) {
     const vars = modelVariables(o.result);
     const f = o.filter.toLowerCase();
     const shown = vars.filter((v) => !f || v.key.toLowerCase().includes(f)).slice(0, 300);
-    const filter = h('input', { class: 'ml-input is-wide', type: 'search', value: o.filter, 'aria-label': t('modelicalink.own.filter'), placeholder: t('modelicalink.own.filter'), 'data-ml-filter': '1', autocomplete: 'off' });
+    const filter = h('input', { class: 'field-cc ml-input is-wide', type: 'search', value: o.filter, 'aria-label': t('modelicalink.own.filter'), placeholder: t('modelicalink.own.filter'), 'data-ml-filter': '1', autocomplete: 'off' });
     filter.addEventListener('change', () => { o.filter = filter.value; ownView(); });
     const list = h('div', { class: 'ml-scroll', 'data-ml-vars': '1' });
     for (const v of shown) {
@@ -428,7 +428,7 @@ export function mountPanel(ctx) {
       const open = btn('modelicalink.need.button', () => host.open(LIBRARY_PAGE), { ic: 'box-arrow-up-right', act: 'need-fluid' });
       root.append(h('div', { class: 'ml-info', 'data-ml-needfluid': '1' }, [note(t('modelicalink.need.fluid')), h('div', { class: 'ml-row' }, [open])]));
     }
-    const name = h('input', { class: 'ml-input', value: st.name, 'aria-label': t('modelicalink.name.label'), 'data-ml-name': '1', autocomplete: 'off', spellcheck: 'false' });
+    const name = h('input', { class: 'field-cc ml-input', value: st.name, 'aria-label': t('modelicalink.name.label'), 'data-ml-name': '1', autocomplete: 'off', spellcheck: 'false' });
     name.addEventListener('change', () => { st.name = name.value.trim() || DEFAULT_NAME; name.value = st.name; put('name', st.name); });
     const file = h('input', { type: 'file', accept: '.csv,.mat,text/csv', hidden: '', 'data-ml-file': 'result' });
     file.addEventListener('change', async () => { const f = file.files && file.files[0]; file.value = ''; await openResultFile(f); });
@@ -451,7 +451,7 @@ export function mountPanel(ctx) {
     const needStudio = !bridge;
     const studioNote = needStudio ? note(t('modelicalink.studio.only'), 'ml-warn', { 'data-ml-studio-note': '1' }) : note(t('modelicalink.studio.on'), '', { 'data-ml-studio-note': '1' });
     const sb = (key, fn, o = {}) => { const b = btn(key, fn, { ...o, disabled: needStudio || o.disabled }); b.setAttribute('data-ml-studio', '1'); if (o.needfp) b.setAttribute('data-ml-needfp', '1'); if (!needStudio && o.needfp && !fp) b.disabled = true; return b; };
-    el.path = h('input', { class: 'ml-input is-wide', value: st.programPath, 'aria-label': t('modelicalink.path.label'), placeholder: t('modelicalink.path.placeholder'), 'data-ml-path': '1', autocomplete: 'off', spellcheck: 'false', disabled: needStudio });
+    el.path = h('input', { class: 'field-cc ml-input is-wide', value: st.programPath, 'aria-label': t('modelicalink.path.label'), placeholder: t('modelicalink.path.placeholder'), 'data-ml-path': '1', autocomplete: 'off', spellcheck: 'false', disabled: needStudio });
     el.path.addEventListener('change', () => { st.programPath = el.path.value.trim(); put('programPath', st.programPath); });
     el.stop2 = btn('modelicalink.stop', () => { st.abort && st.abort.abort(); }, { ic: 'stop-fill', act: 'stop', disabled: true });
     el.bar = h('div', { class: 'ml-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100' }, [h('i')]);
@@ -460,7 +460,7 @@ export function mountPanel(ctx) {
     el.log = h('pre', { class: 'ml-log', 'data-ml-log': '1', tabindex: '0' });
     el.logfold = fold('log', t('modelicalink.log'), [el.log], false); el.logfold.hidden = !st.log;
     el.watch = btn('modelicalink.watch', doWatch, { ic: 'film', act: 'watch', tipKey: 'modelicalink.watch.tip' }); el.watch.hidden = true;
-    const fmuSel = h('select', { class: 'ml-select', 'aria-label': t('modelicalink.fmu.type'), 'data-ml-fmutype': '1', disabled: needStudio }, FMU_TYPES.map(([v, k]) => h('option', { value: v, text: t(k) })));
+    const fmuSel = h('select', { class: 'field-cc ml-select', 'aria-label': t('modelicalink.fmu.type'), 'data-ml-fmutype': '1', disabled: needStudio }, FMU_TYPES.map(([v, k]) => h('option', { value: v, text: t(k) })));
     fmuSel.value = FMU_TYPES.some((x) => x[0] === st.fmuType) ? st.fmuType : 'me';
     fmuSel.addEventListener('change', () => { st.fmuType = fmuSel.value; put('fmuType', st.fmuType); });
     el.copy = h('div', { class: 'ml-info', 'data-ml-copy': '1' });
@@ -477,11 +477,11 @@ export function mountPanel(ctx) {
     // ---- 3
     const files = h('input', { type: 'file', accept: '.mo,text/plain', multiple: '', hidden: '', 'data-ml-file': 'own' });
     files.addEventListener('change', async () => { const list = [...(files.files || [])]; files.value = ''; await pickOwn(list); });
-    el.mainSel = h('select', { class: 'ml-select', 'aria-label': t('modelicalink.own.main'), 'data-ml-main': '1', disabled: needStudio });
+    el.mainSel = h('select', { class: 'field-cc ml-select', 'aria-label': t('modelicalink.own.main'), 'data-ml-main': '1', disabled: needStudio });
     el.mainSel.addEventListener('change', () => { st.own.main = el.mainSel.value; });
-    el.cls = h('input', { class: 'ml-input', value: st.own.className, 'aria-label': t('modelicalink.own.class'), placeholder: 'Package.Model', 'data-ml-class': '1', autocomplete: 'off', spellcheck: 'false', disabled: needStudio });
+    el.cls = h('input', { class: 'field-cc ml-input', value: st.own.className, 'aria-label': t('modelicalink.own.class'), placeholder: 'Package.Model', 'data-ml-class': '1', autocomplete: 'off', spellcheck: 'false', disabled: needStudio });
     el.cls.addEventListener('change', () => { st.own.className = el.cls.value.trim(); put('own.className', st.own.className); });
-    const stop = h('input', { class: 'ml-input', value: st.own.stopTime, 'aria-label': t('modelicalink.own.stop'), 'data-ml-stoptime': '1', inputmode: 'decimal', style: 'width:5.5em', disabled: needStudio });
+    const stop = h('input', { class: 'field-cc ml-input', value: st.own.stopTime, 'aria-label': t('modelicalink.own.stop'), 'data-ml-stoptime': '1', inputmode: 'decimal', style: 'width:5.5em', disabled: needStudio });
     stop.addEventListener('change', () => { st.own.stopTime = stop.value.trim(); put('own.stopTime', st.own.stopTime); });
     el.stop3 = btn('modelicalink.stop', () => { st.abort && st.abort.abort(); }, { ic: 'stop-fill', act: 'stop3', disabled: true });
     el.bar3 = h('div', { class: 'ml-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100' }, [h('i')]);

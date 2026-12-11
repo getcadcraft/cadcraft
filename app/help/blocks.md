@@ -55,7 +55,7 @@ A second door appears.
 3. Type `90` and press {{key:Enter}}. The preview turns.
 4. Click to place it.
 
-Type `S` instead to set a scale factor; it applies to both directions. The scale and rotation are remembered for the next insert. To mirror a door, insert it and then use {{cmd:MIRROR}} on the reference.
+Type `S` instead to set a scale factor; it applies to both directions. They last until that insert is placed: every new insert starts at rotation 0 and scale 1. To mirror a door, insert it and then use {{cmd:MIRROR}} on the reference.
 
 ## Change a placed block
 
@@ -100,6 +100,10 @@ Objects in a named group select together in the same way. The status line says h
 ## Block names
 
 A name can be up to 255 characters and can contain spaces, but it cannot start with an asterisk, and cannot contain `<` `>` `/` `\` `"` `:` `;` `?` `*` `|` `=` or a backtick. When you save DXF R12, names are written in capitals, other characters than letters, digits, `$`, `_` and `-` become `_`, and names are cut to 31 characters; the history says how many changed. Short names in capitals, digits and hyphens, like `DOOR-900`, survive unchanged. A saved DWG keeps names as you typed them, upper and lower case; only characters DWG does not allow change (a `|` becomes `$0$`, others become `_`).
+
+## Keep the blocks you use most on tabs
+
+Drag a block from the drawing onto the [Tool palettes](topic:tool-palettes) panel (`TP`), and it is one click away in every drawing.
 
 ## Write a block or objects to a file of their own
 

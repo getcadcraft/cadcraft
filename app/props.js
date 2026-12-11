@@ -38,6 +38,7 @@ import { textUnitOf, withTextUnit, textUnitMm, refitTextUnits } from './dimstyle
 import { readValue, editText } from './propexpr.js';
 import { prefs, section, divider, field, pointHead } from './proppanel.js';
 import { mountPropsSelects } from './propsui-selects.js';
+import { MORE_COLOR, pickMore } from './color-dialog.js';   // FX.843
 import { mountPropsSections } from './propsui-sections.js';
 import { mountPropsGrid } from './propsui-grid.js';
 import { mountPropsExtra } from './propsui-extra.js';
@@ -85,12 +86,16 @@ export function createPropsPanel(o) {
       return s;
     },
     color(def, value, set, id) {
-      const opts = [...(def.none ? [['none', t('props.color.none')]] : []), ['', t('props.color.bylayer')], ['0', t('props.color.byblock')], ...Object.entries(o.ACI_NAMES)];
+      const opts = [...(def.none ? [['none', t('props.color.none')]] : []), ['', t('props.color.bylayer')], ['0', t('props.color.byblock')], ...Object.entries(o.ACI_NAMES), [MORE_COLOR, t('colordlg.more')]];   // FX.843: the last entry opens our color dialog
       const key = value === VARIES ? null : value === null ? '' : String(value);
       const s = el('select', { className: 'cc-select', id }, varOpt(value),
         ...opts.map(([k, label]) => el('option', { value: k, selected: k === key }, label)),
         key !== null && !opts.some(([k]) => k === key) ? el('option', { value: key, selected: true }, o.colorLabel(value)) : null);
-      onPick(s, set, (v) => (v === '' ? null : v === 'none' ? 'none' : /^#/.test(v) ? v : parseInt(v, 10)));
+      s.addEventListener('change', () => {
+        if (s.value === '\u0000varies') return;
+        if (s.value === MORE_COLOR) { pickMore({ value: value === VARIES ? null : value, set, again: schedule, def, doc }); return; }
+        const v = s.value; set(v === '' ? null : v === 'none' ? 'none' : /^#/.test(v) ? v : parseInt(v, 10));
+      });
       return s;
     },
     lt(def, value, set, id, { forLayer = false } = {}) {
@@ -134,7 +139,7 @@ export function createPropsPanel(o) {
       const go = (i) => { vertex = Math.max(0, Math.min(n - 1, i)); render(); setTimeout(() => ui.props.querySelector('#' + id)?.focus(), 0); };
       box.addEventListener('change', () => { const i = parseInt(box.value, 10); if (i >= 1 && i <= n) go(i - 1); else { box.value = String(value); note(t('props.err.vertex', { n })); } });
       box.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); box.blur(); } if (ev.key === 'Escape') { ev.stopPropagation(); box.value = String(value); box.blur(); } });
-      const btn = (dir, icon, label) => { const b = el('button', { type: 'button', className: 'cc-pbtn', title: label, 'aria-label': label }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' })); b.addEventListener('click', () => go(vertex + dir)); return b; };   // i18n-ignore (icon class)
+      const btn = (dir, icon, label) => { const b = el('button', { type: 'button', className: 'cc-pbtn btn-icon-cc', title: label, 'aria-label': label }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' })); b.addEventListener('click', () => go(vertex + dir)); return b; };   // i18n-ignore (icon class)
       return el('span', { className: 'cc-pvtx' }, btn(-1, 'chevron-left', t('props.vertex.prev')), box, el('span', { id: id + '-of', className: 'cc-muted' }, t('props.vertex.of', { n })), btn(1, 'chevron-right', t('props.vertex.next')));
     },
   };
@@ -148,8 +153,8 @@ export function createPropsPanel(o) {
 
 
 
-  const { gridOn, selSpec, K, selRow, numRow, bodyOf, colorPick } = mountPropsGrid({
-    doc, note, show, read, ctxFor, sectionsOf, o, schedule: () => schedule(),
+  const { gridOn, selSpec, K, selRow, numRow, bodyOf } = mountPropsGrid({
+    doc, note, show, read, ctxFor, sectionsOf, o, schedule,
     get NUMERIC_KINDS() { return NUMERIC_KINDS; },
     get MATS() { return MATS; },
   });
@@ -167,7 +172,7 @@ export function createPropsPanel(o) {
       kids.push(s);
     } else kids.push(el('span', { className: 'cc-pgroup-fill' }));
     const btn = (icon, label, fn, pressed) => {
-      const b = el('button', { type: 'button', className: 'cc-pbtn', title: label, 'aria-label': label, ...(pressed === undefined ? {} : { 'aria-pressed': String(pressed) }) }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }));   // i18n-ignore (icon class)
+      const b = el('button', { type: 'button', className: 'cc-pbtn btn-icon-cc', title: label, 'aria-label': label, ...(pressed === undefined ? {} : { 'aria-pressed': String(pressed) }) }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }));   // i18n-ignore (icon class)
       b.addEventListener('click', fn);
       return b;
     };
@@ -255,7 +260,7 @@ export function createPropsPanel(o) {
 
 
   const { renderNone } = mountPropsNone({
-    doc, ui, status, view, host, engine, pr, note, show, controls, fieldOpts, gridOn, selSpec, selRow, numRow, K, head, schedule, o, colorPick,
+    doc, ui, status, view, host, engine, pr, note, show, controls, fieldOpts, gridOn, selSpec, selRow, numRow, K, head, schedule, o,
     get UNIT_KEYS() { return UNIT_KEYS; },
   });
 
@@ -379,6 +384,14 @@ export function createPropsPanel(o) {
   return {
     render, schedule, open, close, toggle, picked,
     toggleQuick,
+    /** 0.14 MW.325 (objmenu-cad.js): the label/control pairs of the named general fields (layer, color, lt, lw) for these objects, set the way the panel sets them. */
+    fieldRows(ents, keys, prefix) {
+      const defs = defsFor('all', ents, { doc, vertex: 0 });
+      const opts = { ...fieldOpts(ents, prefix), pick: null };
+      const rows = [];
+      for (const k of keys) { const d = defs.find((x) => x.key === k); if (d) rows.push(...field(d, valueOf(d, ents, ctxFor(ents)), { ...opts, id: prefix + k })); }
+      return rows;
+    },
     /** 0.8 shell-08 RIBBON-COMPACT: the same lists the Properties panel's Current settings use, for the ribbon's inline controls (ribbon-controls.js). */
     controls,
     pickLabel: () => pending?.label || '',

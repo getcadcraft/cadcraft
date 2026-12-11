@@ -42,6 +42,8 @@ At the height prompt, `T` (Taper angle) asks for an angle in degrees: the sides 
 
 On the 3D tab a click lands on the face or edge under the cursor, else on the ground, so a box can stand on another solid.
 
+To put the coordinate system on a face of a solid, type `UCS` and then `F`: [On a face of a solid](topic:ucs-and-turned-view). With it current, lines, circles, arcs, polylines and text you draw on the 3D tab lie on that face.
+
 ## Move, copy, rotate and erase solids
 
 On the 3D tab, a click selects a solid; drag left to right for a window, right to left for a crossing. Then:
@@ -78,7 +80,7 @@ The view is one block reference, `VIEW-FRONT-1` and so on: visible edges on laye
 Drag with the wheel to orbit, {{key:Shift}} + wheel drag or the right button to pan, and turn the wheel to zoom at the cursor. On a trackpad, two fingers orbit and a pinch zooms. A right click without dragging is {{key:Enter}}, as on the other tabs. `3DORBIT` lets the left button orbit until you press {{key:Enter}} or {{key:Esc}}.
 
 - {{ui:Views}} (or {{cmd:VIEW}}): Iso, Top, Bottom, Front, Back, Left, Right, Perspective or Parallel, and Zoom to everything.
-- {{ui:Style}} (or {{cmd:VSCURRENT}}, `VS`): Shaded, Shaded with edges, Hidden line, Wireframe or X-ray.
+- {{ui:Style}} (or {{cmd:VSCURRENT}}, `VS`): Shaded, Shaded with edges, Hidden line, Wireframe, X-ray or Conceptual (faces go from a cool blue where they turn away from the light to a warm tone where they face it, with dark edges, each solid keeping a tint of its colour, so the form reads where plain shading goes dark).
 
 Points you click snap to the solids (corners, edges, faces) and to the 2D drawing on the ground: the ends and middles of its lines and arcs, and points along them. The 2D lines are never selected on the 3D tab. When a command asks for 2D objects (EXTRUDE, REVOLVE, SWEEP), a click picks one, a drag left to right takes what is wholly inside the window, and a drag right to left takes what it crosses, as on the {{ui:Model}} tab.
 

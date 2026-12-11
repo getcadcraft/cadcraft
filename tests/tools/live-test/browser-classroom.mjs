@@ -17,7 +17,7 @@ import { chromium } from 'playwright-core';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
-const JS = path.join(root, 'public_html/assets/js'), VENDOR = path.join(root, 'public_html/assets/vendor');
+const JS = path.join(root, 'public_html/assets/scripts'), VENDOR = path.join(root, 'public_html/assets/vendor');
 const TOKEN = 'bc-' + Math.random().toString(36).slice(2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
@@ -27,7 +27,7 @@ const until = async (f, what, ms = 15000) => { const t0 = Date.now(); while (!(a
 const srv = spawn(path.join(here, 'server/target/release/live-server'), ['--bind', '127.0.0.1:0', '--app', 'cadcraft', '--token', TOKEN, '--plain'], { stdio: ['pipe', 'pipe', 'inherit'] });
 const { addr } = JSON.parse(await new Promise((r) => readline.createInterface({ input: srv.stdout }).once('line', r)));
 
-const toy = fs.readFileSync(path.join(here, 'toy-adapter.mjs'), 'utf8').replace("'../../public_html/assets/js/live-client.js'", "'/js/live-client.js'");
+const toy = fs.readFileSync(path.join(here, 'toy-adapter.mjs'), 'utf8').replace("'../../public_html/assets/scripts/live-client.js'", "'/js/live-client.js'");
 const page = `<!doctype html><meta charset=utf-8><title>class</title>
 <script type="importmap">{"imports":{"@noble/curves/":"/vendor/noble-curves/current/","@noble/hashes/":"/vendor/noble-hashes/current/","@noble/ciphers/":"/vendor/noble-ciphers/current/"}}</script>
 <canvas id=cv width=300 height=200 style="border:1px solid #888"></canvas>

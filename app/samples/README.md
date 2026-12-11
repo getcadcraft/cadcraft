@@ -7,5 +7,5 @@ Made once by `tools/cadcraft-test/make-samples.mjs` (repo root of the site); Fil
 
 - `sample-house.dwg` / `.dxf` — a small house in feet and inches: plan, front elevation, section, wall detail, four ARCH D
   sheets with the `TB-ARCH-D` title block (attributes PROJECT, TITLE, SCALE, DATE, DRAWN, SHEET).
-- `sample-asbuilt.dwg` / `.dxf` — an office measured from a scan, in millimetres: a scan slice (POINTs), traced walls, revision
+- `sample-asbuilt.dwg` / `.dxf` — an office measured from a scan, in millimeters: a scan slice (POINTs), traced walls, revision
   clouds, dimensions in millimetres and in feet and inches, one A3 sheet at 1:25 with the `TB-A3` title block.

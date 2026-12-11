@@ -10,12 +10,13 @@ import { qsTypeLabel, qsPropLabel } from './commands.js';
 import { quickSelect as qsCount, QS_PROPS, valuesOf, propsFor } from './qselect.js';
 import { parseLength } from './units.js';
 import { oneLine } from './attrs.js';
+import { savedFilterSection } from './selsets-ui.js';   // MW.190
 
 export function mountSelectDialogs(ctx) {
   const { doc, colorLabel, focusCommandLine, root } = ctx;
 
   // ---- Quick select (QSELECT): type, property, operator, value; a live count of what matches ----
-  function quickSelectDialog({ entities, current }) {
+  function quickSelectDialog({ entities, current, inCommand = false }) {
     return new Promise((done) => {
       const id = (k) => 'cc-qs-' + k;
       const sel = (k, opts) => el('select', { className: 'cc-select', id: id(k) }, ...opts.map(([v, label]) => el('option', { value: v }, label)));
@@ -55,12 +56,13 @@ export function mountSelectDialogs(ctx) {
       for (const x of [apply, how]) x.addEventListener('change', recount);
       const row = (k, label, ctl) => [el('label', { htmlFor: id(k) }, label), ctl];
       const dlg = el('dialog', { className: 'cc-dialog cc-ask', 'aria-labelledby': 'cc-qs-h' },
-        el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-qs-h' }, t('dlg.qs.title'))),
+        el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-qs-h' }, t('dlg.qs.title'))),
         el('div', { className: 'cc-ask-text cc-props cc-qs' },
           ...row('apply', t('dlg.qs.apply'), apply), ...row('type', t('dlg.qs.type'), type), ...row('prop', t('dlg.qs.prop'), prop),
           ...row('op', t('dlg.qs.op'), op), el('label', { htmlFor: id('value') }, t('dlg.qs.value')), valueBox, ...row('how', t('dlg.qs.how'), how),
-          el('label', { className: 'span cc-check' }, append, ' ', t('dlg.qs.append'))),
-        el('div', { className: 'cc-plot-foot' }, count, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, t('dlg.qs.cancel')), el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, t('dlg.qs.ok'))));
+          inCommand ? null : el('label', { className: 'span cc-check' }, append, ' ', t('dlg.qs.append')),   // MW.190: inside a command the matches join what it is collecting
+          savedFilterSection({ doc, entities, current, rule: spec, run: (s) => { result = { ...s, append: append.checked }; dlg.close(); }, tell: (s) => { count.textContent = s; } })),
+        el('div', { className: 'cc-plot-foot dlg-foot-cc' }, count, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, t('dlg.qs.cancel')), el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, t('dlg.qs.ok'))));
       let result = null;
       dlg.addEventListener('click', (e) => { const b = e.target.closest('button[data-key]'); if (!b) return; if (b.dataset.key === 'ok') result = spec(); dlg.close(); });
       dlg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); result = spec(); dlg.close(); } });
@@ -92,7 +94,7 @@ export function mountSelectDialogs(ctx) {
       for (const x of [what, withIn]) x.addEventListener('input', refresh);
       for (const x of [mc, wh, wi, kt, ka, kd]) x.addEventListener('change', refresh);
       const dlg = el('dialog', { className: 'cc-dialog cc-ask cc-find', 'aria-labelledby': 'cc-find-h' },
-        el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-find-h' }, t('dlg.find.title'))),
+        el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-find-h' }, t('dlg.find.title'))),
         el('div', { className: 'cc-ask-text cc-props' },
           el('label', { htmlFor: 'cc-find-what' }, t('dlg.find.what')), what,
           el('label', { htmlFor: 'cc-find-with' }, t('dlg.find.with')), withIn,
@@ -100,7 +102,7 @@ export function mountSelectDialogs(ctx) {
           el('p', { className: 'cc-props-sub' }, t('dlg.find.in')), el('div', { className: 'span cc-find-opts' }, ktL, kaL, kdL),
           inSelection ? el('p', { className: 'cc-note span' }, t('dlg.find.scope.sel')) : null,
           el('div', { className: 'span' }, list)),
-        el('div', { className: 'cc-plot-foot' }, count,
+        el('div', { className: 'cc-plot-foot dlg-foot-cc' }, count,
           el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, t('dlg.find.close')),
           el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'select' } }, t('dlg.find.select')),
           el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'replace' } }, t('dlg.find.replace'))));

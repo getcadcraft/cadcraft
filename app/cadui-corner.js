@@ -61,7 +61,7 @@ export function mountCadCorner(ctx) {
     const choice = await ask({
       title: t('app.unsaved_changes'),
       text: t('app.unsaved.text', { name: doc.meta.name }),
-      buttons: [['cancel', t('opt.cancel'), 'btn-line'], ['discard', t('app.discard_changes'), 'btn-line'], ['save', t('app.save_copy_first'), 'btn-plot']],
+      buttons: [['cancel', t('opt.cancel'), 'btn-line'], ['discard', t('app.discard_changes'), 'btn-line btn-danger'], ['save', t('app.save_copy_first'), 'btn-plot']],
     });
     if (choice === 'save') { await ctx.saveFile(); return !doc.dirty; }
     return choice === 'discard';
@@ -71,9 +71,9 @@ export function mountCadCorner(ctx) {
   function ask({ title, text, body, buttons }) {   // body: an element instead of the text (MW.88)
     return new Promise((done) => {
       const dlg = el('dialog', { className: 'cc-dialog cc-ask', 'aria-labelledby': 'cc-ask-h' },
-        el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-ask-h' }, title)),
+        el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-ask-h' }, title)),
         body ? el('div', { className: 'cc-ask-text' }, body) : el('p', { className: 'cc-ask-text' }, text),
-        el('div', { className: 'cc-plot-foot' }, ...buttons.map(([key, label, cls]) =>
+        el('div', { className: 'cc-plot-foot dlg-foot-cc' }, ...buttons.map(([key, label, cls]) =>
           el('button', { type: 'button', className: cls + ' btn-sm-cc', dataset: { key } }, label))));
       let result = 'cancel';
       dlg.addEventListener('click', (e) => { const b = e.target.closest('button[data-key]'); if (b) { result = b.dataset.key; dlg.close(); } });
@@ -106,7 +106,7 @@ export function mountCadCorner(ctx) {
     if (doc.dirty && !(await confirmDiscard())) return false;
     const others = ctx.tabs.list.filter((r) => r.store?.dirty).map((r) => r.store.meta.name);
     if (!others.length) return true;
-    const k = await ask({ title: t('doctabs.leave.title'), text: t('doctabs.leave.text', { names: others.join(', ') }), buttons: [['cancel', t('doctabs.close.cancel'), 'btn-line'], ['discard', t('doctabs.leave.discard'), 'btn-plot']] });
+    const k = await ask({ title: t('doctabs.leave.title'), text: t('doctabs.leave.text', { names: others.join(', ') }), buttons: [['cancel', t('doctabs.close.cancel'), 'btn-line'], ['discard', t('doctabs.leave.discard'), 'btn-plot btn-danger']] });
     return k === 'discard';
   }
 

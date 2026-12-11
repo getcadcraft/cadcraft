@@ -74,6 +74,11 @@
    "id": "boards-build",
    "name": "Build the board from a circuit, and the 3D view",
    "result": "Four small circuits drawn as real sheets (divider, RC, transistor switch, op-amp stage) become boards with every net routed and no rule error; a board too small to finish names the nets left; every part of the circuit palette has a footprint, a pad for each pin and a body; every mesh of the 3D scene is closed, the slab bounding box is the board and its volume the closed form (bin/test-board3d.mjs); in a browser the build, the turning view and the saved PNG were checked (tools/boards/browser-board3d.mjs)"
+  },
+  {
+   "id": "boards-handroute",
+   "name": "Tracks drawn by hand",
+   "result": "On boards built for the check, the 45 degree corner paths come out as set, a piece onto another net's pad or too near the edge is refused by the rule check's own rules, a committed track through two vias joins its net and passes the rule check, survives saving and the Gerber read-back, and Route again leaves it where it is and routes the rest (bin/test-boards.mjs)"
   }
  ]
 }

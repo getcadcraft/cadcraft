@@ -13,7 +13,7 @@
  * clicking where they are drawn, windows are dragged, and the result is read back from the drawing (and, where the row is about
  * the screen, from the pixels of the drawing canvas). The help topic for each command is checked too. One Chromium, run it with
  * nice -n 10. Run as root (the test admin session of tools/cadcraft-test/admin.php). Results go to docs/results/0.11/cad-11-ors.json.
- *   node public_html/assets/apps/cadcraft/dev/test/browser-ors.mjs [--row ORS.3[,ORS.5…]] [--shots dir] [--build lab|use]
+ *   node public_html/assets/apps/cadcraft/0.14/test/browser-ors.mjs [--row ORS.3[,ORS.5…]] [--shots dir] [--build lab|use]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

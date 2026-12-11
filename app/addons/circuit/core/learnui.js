@@ -41,7 +41,7 @@ export function mountLearn(doc, { t, ed, live, words, place, storage, base, draw
   const dropFault = () => { L.clearFault(); if (drawing) drawing.endFault(); };
   const h = (tag, attrs = {}, kids = []) => { const e = doc.createElement(tag); for (const k in attrs) { if (attrs[k] === false || attrs[k] === undefined) continue; if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k] === true ? '' : attrs[k]); } e.append(...kids.filter(Boolean)); return e; };
   const icon = (n) => h('i', { class: 'bi bi-' + n, 'aria-hidden': 'true' });   // i18n-ignore: icon class name
-  const btn = (key, run, attrs = {}, ic) => { const b = h('button', { type: 'button', class: 'cr-btn', ...attrs }, [ic ? icon(ic) : null, doc.createTextNode((ic ? ' ' : '') + t(key))]); b.addEventListener('click', run); return b; };
+  const btn = (key, run, attrs = {}, ic) => { const b = h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', ...attrs }, [ic ? icon(ic) : null, doc.createTextNode((ic ? ' ' : '') + t(key))]); b.addEventListener('click', run); return b; };
   const note = (text, cls = 'cr-note') => h('p', { class: cls, text });
   const keep = (k, v) => { try { storage && storage.set(k, v); } catch { /* a convenience only */ } };
   const kept = (k, d) => { try { const v = storage && storage.get(k); return v === undefined || v === null ? d : v; } catch { return d; } };
@@ -86,13 +86,13 @@ export function mountLearn(doc, { t, ed, live, words, place, storage, base, draw
     for (const x of index.lessons) {
       const res = await loadFile(x.file); if (dead) return;
       const n = res && res.file ? res.file.steps.length : 0, d = [...Array(n).keys()].filter((i) => done.has(x.id + ':' + i)).length;
-      const b = h('button', { type: 'button', class: 'cr-btn cr-lesson', 'data-cr-lesson': x.id }, [h('span', { text: (lessons.children.length + 1) + '. ' + x.title }), h('small', { text: n ? t('circuit.learn.progress', { done: d, n }) : '' })]);
+      const b = h('button', { type: 'button', class: 'cr-btn cr-lesson btn-line btn-xs-cc', 'data-cr-lesson': x.id }, [h('span', { text: (lessons.children.length + 1) + '. ' + x.title }), h('small', { text: n ? t('circuit.learn.progress', { done: d, n }) : '' })]);
       b.addEventListener('click', () => startLesson(x.file));
       lessons.append(h('li', {}, [b]));
     }
     const exs = h('ul', { class: 'cr-lessons', 'data-cr-learn-exercises': '1' });
     for (const x of index.exercises) {
-      const b = h('button', { type: 'button', class: 'cr-btn cr-lesson', 'data-cr-exercise': x.id }, [h('span', { text: x.title }), h('small', { text: t('circuit.learn.exercise') })]);
+      const b = h('button', { type: 'button', class: 'cr-btn cr-lesson btn-line btn-xs-cc', 'data-cr-exercise': x.id }, [h('span', { text: x.title }), h('small', { text: t('circuit.learn.exercise') })]);
       b.addEventListener('click', () => startExercisePage(x.file));
       exs.append(h('li', {}, [b]));
     }
@@ -132,7 +132,7 @@ export function mountLearn(doc, { t, ed, live, words, place, storage, base, draw
     const results = h('div', { 'data-cr-learn-results': '1', 'aria-live': 'polite' });
     const hasCircuit = !!L.resolveCircuit(file.steps, stepNo);
     const nextBtn = btn(last ? 'circuit.learn.finish' : 'circuit.learn.next', () => { if (last) showList(); else { stepNo++; lastResults = null; showStep(); } }, { 'data-cr-learn-act': 'next', disabled: !passed.has(stepNo) }, last ? 'check2-all' : 'chevron-right');
-    const checkBtn = btn('circuit.learn.check', () => doCheck(results, nextBtn), { 'data-cr-learn-act': 'check', class: 'cr-btn is-primary' }, 'clipboard-check');
+    const checkBtn = btn('circuit.learn.check', () => doCheck(results, nextBtn), { 'data-cr-learn-act': 'check', class: 'cr-btn is-primary btn-plot btn-xs-cc' }, 'clipboard-check');
     render(
       h('div', { class: 'cr-lrow' }, [btn('circuit.learn.back', () => showList(), { 'data-cr-learn-act': 'back' }, 'chevron-left'), h('strong', { text: file.title })]),
       file.goal && stepNo === 0 ? note(file.goal) : null, problemList(problems),
@@ -208,10 +208,10 @@ export function mountLearn(doc, { t, ed, live, words, place, storage, base, draw
   function showExercise(problems = [], verdict = null) {
     const file = ex, form = h('div', { class: 'cr-lrow', 'data-cr-learn-answer': '1' });
     triesEl = h('p', { class: 'cr-note', 'data-cr-learn-tries': '1', text: t('circuit.learn.tries', { n: exTries }) });
-    const partSel = h('select', { 'data-cr-answer': 'part', 'aria-label': t('circuit.learn.answer.part') }, [h('option', { value: '', text: t('circuit.learn.answer.choosepart') }), ...partOptions().map((o) => h('option', { value: o.tag, text: o.text }))]);
-    const kindSel = h('select', { 'data-cr-answer': 'kind', 'aria-label': t('circuit.learn.answer.kind') }, [h('option', { value: '', text: t('circuit.learn.answer.choosekind') }), ...file.kinds.map((k) => h('option', { value: k, text: t('circuit.learn.kind.' + k) }))]);
+    const partSel = h('select', { class: 'field-cc',  'data-cr-answer': 'part', 'aria-label': t('circuit.learn.answer.part') }, [h('option', { value: '', text: t('circuit.learn.answer.choosepart') }), ...partOptions().map((o) => h('option', { value: o.tag, text: o.text }))]);
+    const kindSel = h('select', { class: 'field-cc',  'data-cr-answer': 'kind', 'aria-label': t('circuit.learn.answer.kind') }, [h('option', { value: '', text: t('circuit.learn.answer.choosekind') }), ...file.kinds.map((k) => h('option', { value: k, text: t('circuit.learn.kind.' + k) }))]);
     const out = h('div', { 'data-cr-learn-verdict': '1', 'aria-live': 'polite' });
-    const ask = btn('circuit.learn.answer.submit', () => answer(partSel.value, kindSel.value, out), { 'data-cr-learn-act': 'answer', class: 'cr-btn is-primary', disabled: exDone }, 'question-circle');
+    const ask = btn('circuit.learn.answer.submit', () => answer(partSel.value, kindSel.value, out), { 'data-cr-learn-act': 'answer', class: 'cr-btn is-primary btn-plot btn-xs-cc', disabled: exDone }, 'question-circle');
     form.append(h('label', {}, [doc.createTextNode(t('circuit.learn.answer.part') + ' '), partSel]), h('label', {}, [doc.createTextNode(t('circuit.learn.answer.kind') + ' '), kindSel]), ask);
     render(
       h('div', { class: 'cr-lrow' }, [btn('circuit.learn.back', () => showList(), { 'data-cr-learn-act': 'back' }, 'chevron-left'), h('strong', { text: file.title })]),

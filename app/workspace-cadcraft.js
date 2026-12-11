@@ -42,7 +42,7 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
   const lazy3d = (c) => !!c?.in3d && !target(c);   // a 3D tool before the 3D tab has opened once: built, it opens the tab first
   // FX.750: a command with no button anywhere (CREDITS, OPTIONKEYS: ribbon-only in the registry) runs by its typed name, as the command line would: it counts as built
   const typedName = (c) => (c && c.tab && !c.in3d && !c.optional && !c.keyOnly && !target(c) ? (/\[data-cmd="([^"]+)"\]\s*$/.exec(c.sel || '') || [])[1] || '' : '');
-  let api = null, ctx = null, loads = 0, lastView = null;
+  let api = null, ctx = null, loads = 0, lastView = null, layersRight = false;
   const soon = () => api?.refresh();
 
   // ---- the document and its views ----
@@ -101,17 +101,17 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
       el('i', { className: 'bi ' + v.icon, 'aria-hidden': 'true' }), ' ', v.name));
     const views = listViews();
     const sheetsSec = section('sheets', t('ws.pb.sheets'), null, views.map(viewItem), '',   // Model, 3D, then the sheets: the order of the tabs under the drawing
-      el('div', { className: 'cc-ws-pb-actions' }, el('button', { type: 'button', dataset: { wsPbRun: 'sheets.layout' } }, t('ws.pb.sheets.new'))));
+      el('div', { className: 'cc-ws-pb-actions' }, el('button', { type: 'button', className: 'btn-line btn-xs-cc', dataset: { wsPbRun: 'sheets.layout' } }, t('ws.pb.sheets.new'))));
     const blocksSec = section('blocks', t('ws.pb.blocks'), blocks.length, blocks.slice(0, 300).map((n) => el('li', {},
       el('button', { type: 'button', className: 'cc-ws-pb-go', dataset: { wsPbBlock: n }, title: t('ws.pb.select', { name: n }) }, n),
       el('span', { className: 'cc-muted' }, doc.blockUses(n) + '×'),
-      el('button', { type: 'button', className: 'cc-ws-pb-act', dataset: { wsPbInsert: n }, 'aria-label': t('ws.pb.insert.aria', { name: n }) }, t('ws.pb.insert')))), t('ws.pb.blocks.none'),
-      el('div', { className: 'cc-ws-pb-actions' }, el('button', { type: 'button', dataset: { wsPbRun: 'blocks.make' } }, t('ws.pb.blocks.make'))));
+      el('button', { type: 'button', className: 'cc-ws-pb-act btn-line btn-xs-cc', dataset: { wsPbInsert: n }, 'aria-label': t('ws.pb.insert.aria', { name: n }) }, t('ws.pb.insert')))), t('ws.pb.blocks.none'),
+      el('div', { className: 'cc-ws-pb-actions' }, el('button', { type: 'button', className: 'btn-line btn-xs-cc', dataset: { wsPbRun: 'blocks.make' } }, t('ws.pb.blocks.make'))));
     const xrefSec = section('xrefs', t('ws.pb.xrefs'), xs.length, xs.map((x) => el('li', {},
       el('button', { type: 'button', className: 'cc-ws-pb-go', dataset: { wsPbBlock: x.name }, title: x.path || x.name }, x.name),
       el('span', { className: 'cc-muted' }, x.loaded ? t('ws.pb.xref.loaded', { n: x.refs }) : t('ws.pb.xref.missing')))), t('ws.pb.xrefs.none'),
-      el('div', { className: 'cc-ws-pb-actions' }, el('button', { type: 'button', dataset: { wsPbRun: 'blocks.xattach' } }, t('ws.pb.xrefs.attach')),
-        el('button', { type: 'button', dataset: { wsPbRun: 'blocks.xref' } }, t('ws.pb.xrefs.manage'))));
+      el('div', { className: 'cc-ws-pb-actions' }, el('button', { type: 'button', className: 'btn-line btn-xs-cc', dataset: { wsPbRun: 'blocks.xattach' } }, t('ws.pb.xrefs.attach')),
+        el('button', { type: 'button', className: 'btn-line btn-xs-cc', dataset: { wsPbRun: 'blocks.xref' } }, t('ws.pb.xrefs.manage'))));
     // keep which sections are folded
     const open = Object.fromEntries([...browser.querySelectorAll('[data-ws-pb]')].map((d) => [d.dataset.wsPb, d.open]));
     for (const d of [sheetsSec, blocksSec, xrefSec]) if (d.dataset.wsPb in open) d.open = open[d.dataset.wsPb];
@@ -132,6 +132,14 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
   const moveHome = (node, parent) => { if (!node || !parent) return; const h = document.createComment('workspace-cadcraft: home'); node.before(h); moved.push([node, h]); parent.append(node); };   // i18n-ignore: a comment node
   const backHome = () => { while (moved.length) { const [n, h] = moved.pop(); if (h.parentNode) { h.after(n); h.remove(); } } };
 
+  /** The panel the layout's Properties palette is in ('left-panel' | 'right-panel'), '' when the layout has none (FX.844). */
+  const propsHome = (b) => {
+    if (!b) return '';
+    const st = Array.isArray(b.stacks) ? b.stacks : [[b.upper].filter(Boolean), b.lower || []];
+    const i = st.findIndex((x) => x.includes('properties'));
+    if (i < 0) return '';
+    return i === 1 && b.place2 && st.length === 2 ? b.place2 : b.place;
+  };
   const tool = (id, block) => {
     const c = reg.get(cid(id));
     const r = base.tool(id, block);
@@ -225,14 +233,20 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
     viewports: { flat: true, set: (layout) => { cad.setPanes?.(layout === 'four' ? '4' : 'single'); } },
     entered(c) {
       ctx = c; lastView = viewNow();
+      layersRight = false;
       if (c.has('palettes')) {
         const right = root.querySelector('.cc-right') || document.querySelector('.cc-right');
-        // palettes in the RIGHT panel: the engine has already moved that panel's own sections into its "More panels" tab (.ws-model-slot), so Properties is looked for there too
-        // (2026-11-13: the Properties palette of Vector, Sketch, Rhino and PRO-cad4 was empty in CadCraft)
-        moveHome(document.querySelector('.cc-right > .cc-sec:not([data-params-sec])') || document.querySelector('.cc-right .ws-model-slot > .cc-sec:not([data-params-sec])'), propsBox);
-        moveHome(document.querySelector('[data-params-sec]'), propsBox);
-        // the palettes fill the left panel: Layers, the palette a drafter keeps open, goes to the right panel the Properties left
-        if (c.block('palettes')?.place === 'left-panel') { moveHome(document.querySelector('[data-layers-sec]'), right); moveHome(document.querySelector('[data-floors-sec]'), right); }   // PLAN2D.8: Floors stays beside Layers
+        const home = propsHome(c.block('palettes'));   // FX.844: which panel the layout puts the Properties palette in: 'left-panel', 'right-panel' or '' (not at all)
+        // Properties is taken out of its panel only when the layout has a Properties palette to put it in; a layout without one leaves the live grid where it is
+        if (home) {
+          // palettes in the RIGHT panel: the engine has already moved that panel's own sections into its "More panels" tab (.ws-model-slot), so Properties is looked for there too
+          // (2026-11-13: the Properties palette of Vector, Sketch, Rhino and PRO-cad4 was empty in CadCraft)
+          moveHome(document.querySelector('.cc-right > .cc-sec:not([data-params-sec])') || document.querySelector('.cc-right .ws-model-slot > .cc-sec:not([data-params-sec])'), propsBox);
+          moveHome(document.querySelector('[data-params-sec]'), propsBox);
+        }
+        // the palettes fill the left panel and Properties is among them: Layers, the palette a drafter keeps open, goes to the right panel the Properties left.
+        // With Properties in the right panel (or in no palette) the right panel is not emptied, so Layers stays where it is.
+        if (c.block('palettes')?.place === 'left-panel' && home === 'left-panel') { moveHome(document.querySelector('[data-layers-sec]'), right); moveHome(document.querySelector('[data-floors-sec]'), right); layersRight = true; }   // PLAN2D.8: Floors stays beside Layers
       }
       soon();
     },
@@ -246,9 +260,16 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
       syncLayers();
       if (c.has('palettes')) {
         renderBrowser();
-        // the right panel holds Layers now, not Properties: its grip says so (the shell adds the grip; it may come after the layout mounts)
-        const g = c.block('palettes').place === 'left-panel' ? document.querySelector('.cc-right .shell-grip-name') : null;
-        if (g && !g.dataset.wsCcName) { g.dataset.wsCcName = g.textContent; g.textContent = t('ui.layers'); }
+        // the right panel holds Layers now, not Properties: its grip says so (the shell adds the grip; it may come after the layout mounts).
+        // The caption follows what the panel holds: it says Layers only while Layers is what is there, and the live property grid, wherever it is, says Properties.
+        const g = document.querySelector('.cc-right .shell-grip-name');
+        const holdsLayers = layersRight && !!document.querySelector('.cc-right [data-layers-sec]'), holdsProps = !!document.querySelector('.cc-right [data-props]');
+        if (g) {
+          const want = holdsLayers && !holdsProps ? t('ui.layers') : holdsLayers && holdsProps ? t('ws.props') + ' \u00b7 ' + t('ui.layers') : null;
+          if (want && !g.dataset.wsCcName) g.dataset.wsCcName = g.textContent;
+          if (want && g.textContent !== want) g.textContent = want;
+          if (!want && g.dataset.wsCcName) { g.textContent = g.dataset.wsCcName; delete g.dataset.wsCcName; }
+        }
       }
       // a command or the browser switched the view (LAYOUT, a sheet set): the open-views tabs follow it
       const now = viewNow();

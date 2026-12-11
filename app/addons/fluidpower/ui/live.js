@@ -86,14 +86,14 @@ export function mountLive(ctx) {
     const root = h('div', { class: 'fp-lc', 'data-fp-live': '1' });
     const svg = sv('svg', { 'aria-hidden': 'true' }, null); root.append(svg);
     const gLines = sv('g', { 'data-fp-lc': 'lines' }, svg), gParts = sv('g', { 'data-fp-lc': 'parts' }, svg), gArrows = sv('g', { 'data-fp-lc': 'arrows' }, svg);
-    const bPlay = h('button', { type: 'button', 'data-fp-lc-btn': 'play' }, [icon('play-fill'), h('span', { text: ' ' + t('fluidpower.live.play') })]);
-    const bStep = h('button', { type: 'button', 'data-fp-lc-btn': 'step', text: t('fluidpower.live.step') });
-    const bStop = h('button', { type: 'button', 'data-fp-lc-btn': 'stop', text: t('fluidpower.live.stop') });
-    const spd = h('select', { 'data-fp-lc-speed': '1', 'aria-label': t('fluidpower.live.speed') }, SPEEDS.map((s) => h('option', { value: String(s), text: s + 'x' })));
+    const bPlay = h('button', { type: 'button', class: 'btn-line btn-xs-cc', 'data-fp-lc-btn': 'play' }, [icon('play-fill'), h('span', { text: ' ' + t('fluidpower.live.play') })]);
+    const bStep = h('button', { type: 'button', class: 'btn-line btn-xs-cc', 'data-fp-lc-btn': 'step', text: t('fluidpower.live.step') });
+    const bStop = h('button', { type: 'button', class: 'btn-line btn-danger btn-xs-cc', 'data-fp-lc-btn': 'stop', text: t('fluidpower.live.stop') });
+    const spd = h('select', { class: 'field-cc',  'data-fp-lc-speed': '1', 'aria-label': t('fluidpower.live.speed') }, SPEEDS.map((s) => h('option', { value: String(s), text: s + 'x' })));
     spd.value = '1';
     const clock = h('span', { class: 'fp-lc-clock', 'data-fp-lc-clock': '1' });
     const lo = h('span'), hi = h('span');
-    const hud = h('div', { class: 'fp-lc-hud', 'data-fp-lc-hud': '1' }, [
+    const hud = h('div', { class: 'fp-lc-hud dlg-cc', 'data-helper': '', 'data-fp-lc-hud': '1' }, [
       h('div', { class: 'fp-lc-row' }, [clock]),
       h('div', { class: 'fp-lc-bar', style: 'background:linear-gradient(90deg,' + COLOR_STOPS.join(',') + ')' }),
       h('div', { class: 'fp-lc-ends' }, [lo, h('span', { text: t('fluidpower.live.legend') }), hi]),

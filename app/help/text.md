@@ -3,7 +3,7 @@ title: Add text and labels
 summary: Place room labels with single-line text, write wrapped notes with paragraph text typed in place, and edit text afterwards.
 section: tasks
 order: 80
-keywords: text, dtext, mtext, mleader, multileader, leader, revcloud, revision cloud, cloud, find, replace, find and replace, paragraph, wrap, line spacing, label, note, annotation, height, justify, textmask, background mask, mask, wipeout, rotation, edit text, ddedit, textedit, font
+keywords: text, dtext, mtext, mleader, multileader, leader, revcloud, revision cloud, cloud, find, replace, find and replace, paragraph, wrap, line spacing, label, note, annotation, height, justify, textmask, background mask, mask, wipeout, wipe out, hide lines, cover lines, tcircle, circle around text, enclose text, bubble, slot, frame text, rotation, edit text, ddedit, textedit, font
 ---
 
 ## What you will make
@@ -123,6 +123,29 @@ A dimension's measured value is not text, so it is never replaced: in `<> TYP.`,
 3. `Border offset factor`: {{key:Enter}} keeps 1.5, half a text height round the text.
 
 The mask covers lines under the text, on screen and when you plot. DWG 2004 or later and DXF 2000 keep it; the 2000 DWG format and DXF R12 cannot, and the save says so.
+
+## Hide what is under a note with a wipeout
+
+A wipeout is a blank area that hides the lines, hatches and text under it, so a note, a symbol or a detail can sit on busy linework. It hides on screen, in plots and in PDF, in the draw order: objects drawn before it are covered, objects drawn after it show over it. {{cmd:DRAWORDER}} moves it up or down like any object.
+
+1. Type {{cmd:WIPEOUT}} and press {{key:Enter}}, click the corners, and press {{key:Enter}} to close it.
+2. `Polyline` turns a closed polyline into a wipeout (arcs become short straight sides) and asks whether to erase the polyline.
+3. `Frames` chooses what shows of its outline: `Shown and plotted`, `Shown only` (on screen, not on paper) or `Hidden`. This is a setting of the drawing, saved with it. With the frames hidden, click inside a wipeout to select it.
+
+Its corners are grips: drag one to move it, and add or remove a corner from the grip menu as for a polyline. Move, Copy, Rotate, Scale, Mirror, Erase, layers and Match properties work as on a polyline. A wipeout inside a block hides what is under the block wherever it is placed. Wipeouts from DWG and DXF files hide what is under them as they do in the other program, and DWG and DXF 2000 and later save them back with their outline and place in the draw order and the frames setting; DXF R12 has no wipeout, so it saves the outline as a closed polyline and the save says so. Fills off ({{cmd:FILL}}) leaves wipeouts as they are.
+
+## Put a circle, slot or rectangle round texts
+
+{{cmd:TCIRCLE}} draws a frame round each selected text, for item numbers in bubbles, tags and boxed labels.
+
+1. Select the texts, type {{cmd:TCIRCLE}} and press {{key:Enter}}. Single-line text, paragraph text and attribute definitions are framed; other objects are ignored and counted.
+2. `Offset factor`: the gap round the text as a share of its height, 0 to 5. {{key:Enter}} keeps 0.35, or the factor you used last.
+3. `C` circles, `S` slots (a rectangle with half-round ends on its short sides), `R` rectangles. {{key:Enter}} draws circles.
+4. `V` sizes each frame to its own text. `C` makes them all the size of the largest; for slots and rectangles it then asks what to keep the same: `W` width, `H` height or `B` both.
+
+The gap is measured from the box of the text: capital height and the lines under it. Letters that drop below the line, such as g and y, reach into the gap. A frame turns with its text and goes round the lines of paragraph text, not the empty part of its wrap width.
+
+The frames are ordinary circles and polylines on the layer of their text, with the layer's color and line type, and one {{key:Mod+Z}} removes them all. They do not follow the text: after you change a text, erase its frame and run the command again. Text inside a block is not framed. Texts with no words or no height are skipped.
 
 ## Font
 

@@ -15,7 +15,8 @@
  *   Fixes are data ({ action: 'erase', args: { ids } }); cadcraft.js's fix handler makes the change in one doc.change (one undo step).
  *   t(key, vars) = CadCraft's t. Keys not in the language file yet fall back to the English words here (the keys are in the log's inbox).
  */
-import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.30: the shape pass in slices (auditReady)
+import { runNow, runSliced, ticker } from './slices.js';
+import { addonsNeeded, neededText, neededVars } from './addon-needed.js';   // 0.14 SZ.7: Electrical or P&ID content in a drawing where that add-on is not on   // 0.11 PERF.30: the shape pass in slices (auditReady)
 const EN = {
   'problems.cad.import.skipped': 'Not shown yet: {n} {type}.',
   'problems.cad.xref.missing': 'The linked drawing "{name}" could not be opened ({path}). Its objects are not in this drawing.',
@@ -87,7 +88,7 @@ export function auditIds(doc, what) {
   return what === 'audit.empty' ? r.empty.slice() : what === 'audit.duplicate' ? r.dup.slice() : [];
 }
 
-export function cadProblems({ doc, report = null } = {}, { t = (k) => k, shx = null } = {}) {
+export function cadProblems({ doc, report = null } = {}, { t = (k) => k, shx = null, addonOn = undefined } = {}) {
   const out = [];
   const file = [{ kind: 'file', id: 'drawing' }];
   if (report) {
@@ -118,6 +119,11 @@ export function cadProblems({ doc, report = null } = {}, { t = (k) => k, shx = n
     const vars = { style, font };
     out.push({ code: 'font.substituted', part: font.toLowerCase(), severity: 'note', msg: { key: 'problems.cad.font', vars }, text: words(t, 'problems.cad.font', vars),
       about: [{ kind: 'textstyle', id: String(style), label: String(style) }], source: { name: 'cadcraft.fonts' } });
+  }
+  // 0.14 SZ.7: Electrical / P&ID content with the add-on off: kept as it is, said in words with the Library link
+  const need = addonsNeeded(doc, addonOn);
+  if (need.length) {
+    out.push({ code: 'addon.needed', part: need.map((x) => x.set).join('+'), severity: 'note', msg: { key: 'addons.needed.drawing', vars: neededVars(need) }, text: neededText(t, need), about: file, source: { name: 'cadcraft.addons' } });
   }
   // AUDIT-style findings
   const empty = auditIds(doc, 'audit.empty'), dup = auditIds(doc, 'audit.duplicate');

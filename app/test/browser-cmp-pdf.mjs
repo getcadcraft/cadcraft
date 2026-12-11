@@ -5,7 +5,7 @@
  * PLOT and PUBLISH are run as a person runs them, the downloaded PDF bytes are parsed here (text operators, the font descriptor and its
  * embedded subset, the layer groups, the bookmarks, the shared block forms) and read by poppler (pdftotext, pdffonts, pdftoppm) as an
  * outside check. Run it ONLY as (one Chromium on the server at a time):
- *   flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/dev/test/browser-cmp-pdf.mjs [--row ORS3.3|ORS2.12] [--shots dir]
+ *   flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/0.14/test/browser-cmp-pdf.mjs [--row ORS3.3|ORS2.12] [--shots dir]
  * Needs the root session of tools/cadcraft-test/admin.php (as browser-ors.mjs). Results: tmp/cmp-pdf/browser-results.json.
  */
 import { execFileSync } from 'node:child_process';

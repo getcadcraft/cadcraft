@@ -3,7 +3,7 @@
 /**
  * test.mjs — the lighting add-on's Node tests (0.8 SU.766, session `cad-addons-08`): the model, numbering and lists (t-model.mjs),
  * then the add-on in CadCraft through CadCraft's own loader (t-addon.mjs).
- *   node public_html/assets/apps/cadcraft/dev/addons/lighting/test/test.mjs [--verbose] [--only model|addon]
+ *   node public_html/assets/apps/cadcraft/0.14/addons/lighting/test/test.mjs [--verbose] [--only model|addon]
  */
 import path from 'node:path';
 import fs from 'node:fs';

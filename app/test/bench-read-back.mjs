@@ -4,7 +4,7 @@
  * bench-read-back.mjs — perf-finish-11 (0.11 PERF.30): reading a DWG CadCraft wrote, in Node. Either files given on the command line, or
  * entities-100k.dxf repeated 1, 2, 3 times, saved as DWG 2018 by saveDwg and read again. Per file: readDwg time, importDwg + doc.load time,
  * the object count, the heap; --profile <s> writes a CPU profile of the read after s seconds (or at its end) to tmp/.
- *   node public_html/assets/apps/cadcraft/dev/test/bench-read-back.mjs [--times 1,2,3] [file.dwg …] [--profile 90]
+ *   node public_html/assets/apps/cadcraft/0.14/test/bench-read-back.mjs [--times 1,2,3] [file.dwg …] [--profile 90]
  */
 import fs from 'node:fs';
 import os from 'node:os';

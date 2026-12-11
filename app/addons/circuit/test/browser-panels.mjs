@@ -7,7 +7,7 @@
  *   until Esc; Properties of a selected resistor shows its value and an edit there is one undo step; a new operating point from the Simulate palette shows the
  *   changed voltage in Results; Checks lists a floating pin and clears when it is wired; Live from the Simulate palette (drawing unchanged after Stop); a lesson
  *   step built and checked from the Learn palette; the parts list; text sizes from the Pro skin; the classic layout (panel sections); screenshots light and dark.
- *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/dev/addons/circuit/test/browser-panels.mjs [--shots dir] [--base https://getcadcraft.com]
+ *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/0.14/addons/circuit/test/browser-panels.mjs [--shots dir] [--base https://getcadcraft.com]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -31,7 +31,7 @@ const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.joi
 const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1'] });
 const SESSION = admin('session'), [cname, cvalue] = SESSION.cookie.split('=');
 const errors = [];
-const CORE = '/assets/apps/cadcraft/dev/addons/circuit/core/';
+const CORE = '/assets/apps/cadcraft/0.14/addons/circuit/core/';
 const IDS = ['parts', 'pick', 'simulate', 'results', 'checks', 'learn', 'tools', 'partslist'];
 const TITLES = { parts: 'Parts', pick: 'Pick', simulate: 'Simulate', results: 'Results', checks: 'Checks', learn: 'Learn', tools: 'Tools', partslist: 'Parts list' };
 

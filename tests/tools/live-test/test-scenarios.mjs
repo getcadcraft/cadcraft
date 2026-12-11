@@ -13,7 +13,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { LiveClient, webSocketTransport } from '../../public_html/assets/js/live-client.js';
+import { LiveClient, webSocketTransport } from '../../public_html/assets/scripts/live-client.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const v = JSON.parse(fs.readFileSync(path.join(here, 'vectors.json'), 'utf8'));

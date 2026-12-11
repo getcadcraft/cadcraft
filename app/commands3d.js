@@ -297,8 +297,8 @@ export function install3d(def, opt, lookup) {
     c.print(['P', 'PA'].includes(v.option) ? t('cmd3d.view.projection', { label }) : v.option === 'E' ? t('cmd3d.view.extents_done', { label }) : t('cmd3d.view.view_done', { label }));
   }, { help: t('cmd3d.view.standard_3d_views_perspective') });
 
-  const VS_OPTS = [opt('S', t('opt.shaded')), opt('E', t('cmd3d.view.shaded_edges')), opt('H', t('cmd3d.view.hidden_line')), opt('W', t('opt.wireframe')), opt('X', t('opt.xray'))];
-  const VS_KEYS = { S: 'shaded', E: 'edges', H: 'hidden', W: 'wire', X: 'xray' };
+  const VS_OPTS = [opt('S', t('opt.shaded')), opt('E', t('cmd3d.view.shaded_edges')), opt('H', t('cmd3d.view.hidden_line')), opt('W', t('opt.wireframe')), opt('X', t('opt.xray')), opt('C', t('opt.concept'))];
+  const VS_KEYS = { S: 'shaded', E: 'edges', H: 'hidden', W: 'wire', X: 'xray', C: 'concept' };
   def('VSCURRENT', ['VS', 'SHADEMODE'], async (c) => {
     const ws = await need3d(c);
     if (!ws) return;
@@ -435,7 +435,7 @@ export function install3d(def, opt, lookup) {
   });
   wrap('SELECTALL', async (c, ws) => { c.print(t('cmd3d.edit3d.selected', { n: ws.selectAll() })); });
   wrap('DESELECT', async (c, ws) => { ws.clearSel(); });
-  for (const name of ['COPYCLIP', 'CUTCLIP', 'COPYBASE', 'PASTECLIP', 'PASTEORIG', 'DUPLICATE']) {
+  for (const name of ['COPYCLIP', 'CUTCLIP', 'COPYBASE', 'CUTBASE', 'PASTECLIP', 'PASTEORIG', 'DUPLICATE']) {
     wrap(name, async (c) => { c.print(t('cmd3d.edit3d.clipboard_2d', { name })); });
   }
 }

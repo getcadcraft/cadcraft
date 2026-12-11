@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 // One joiner for bench-join.mjs: node bench-joiner.mjs <ws url> → prints {ms, bytes, objects} once it is working.
-import { LiveClient, webSocketTransport } from '../../public_html/assets/js/live-client.js';
+import { LiveClient, webSocketTransport } from '../../public_html/assets/scripts/live-client.js';
 import { toyAdapter } from './toy-adapter.mjs';
 const a = toyAdapter('joiner');
 const t0 = performance.now();

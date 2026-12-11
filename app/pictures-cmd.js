@@ -21,6 +21,7 @@ import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
 import { addPicture, freePictureName, pictureBlock, pictureFrame, picCorners, findPicture, picturesOf, pictureKey, addPickedPictures, loadPicturesFrom, missingPictures } from './pictures.js';
 import { adjustOf, checkValue, withAdjust, isNeutral, KEYS, RANGES, NEUTRAL } from './picture-adjust.js';   // MW.87
+import { adjustViewports } from './viewport-adjust.js';   // MW.87
 import { insertMatrix, mApply } from './geom.js';
 import { layerForNew } from './kind-layers.js';   // MW.71
 import { mmPerUnit } from './blockcopy.js';   // 0.10 BK.8: a picture's remembered width is kept in mm
@@ -213,13 +214,21 @@ export function adjustPictures(doc, refs, patch, label = 'IMAGEADJUST') {
 const ADJ_OPTS = { B: 'brightness', C: 'contrast', F: 'fade', S: 'saturation', H: 'hue' };
 def('IMAGEADJUST', ['IAD'], async (c) => {
   const ids = await c.select(t('pic.adj.select'));
-  const refs = [...(ids || [])].map((id) => c.doc.get(id)).filter((e) => isPicture(c.doc, e));
-  if (!refs.length) { c.print(t('pic.notpicture')); return; }
-  const show = () => {
-    const rows = refs.map((r) => adjustOf(pictureFrame(c.doc.blocks.get(c.doc.get(r.id).block)).pic));
+  const refs = [...(ids || [])].map((id) => c.doc.get(id)).filter((e) => isPicture(c.doc, e) || e?.type === 'viewport');
+  if (!refs.length) { c.print(t('pic.adj.nothing')); return; }
+  const line = (key, rows) => {
+    if (!rows.length) return;
     const val = (k) => (rows.every((a) => a[k] === rows[0][k]) ? String(rows[0][k]) : t('pic.adj.mixed'));
-    c.print(t('pic.adj.now', { n: refs.length, brightness: val('brightness'), contrast: val('contrast'), fade: val('fade'), saturation: val('saturation'), hue: val('hue') }));
+    c.print(t(key, { n: rows.length, brightness: val('brightness'), contrast: val('contrast'), fade: val('fade'), saturation: val('saturation'), hue: val('hue') }));
   };
+  const show = () => {
+    const now = refs.map((r) => c.doc.get(r.id)).filter(Boolean);
+    line('pic.adj.now', now.filter((e) => isPicture(c.doc, e)).map((e) => adjustOf(pictureFrame(c.doc.blocks.get(e.block)).pic)));
+    line('pic.adj.vp.now', now.filter((e) => e.type === 'viewport').map((e) => adjustOf(e.adj)));
+  };
+  // pictures and sheet viewports together are one undo step
+  const adjust = (list, patch) => c.doc.change('IMAGEADJUST', () => { adjustPictures(c.doc, list, patch); adjustViewports(c.doc, list, patch); });
+  const done = () => c.print(t(refs.some((r) => r.type === 'viewport') ? 'pic.adj.vp.done' : 'pic.adj.done'));
   show();
   for (;;) {
     const k = await c.keyword(t('pic.adj.prompt'), { options: [opt('B', t('pic.adj.brightness')), opt('C', t('pic.adj.contrast')), opt('F', t('pic.adj.fade')), opt('S', t('pic.adj.saturation')), opt('H', t('pic.adj.hue')), opt('R', t('pic.adj.reset'))], none: true });
@@ -232,18 +241,18 @@ def('IMAGEADJUST', ['IAD'], async (c) => {
       if (!wo) continue;
       const patch = {};
       for (const key of wo === 'A' ? KEYS : [ADJ_OPTS[wo]]) patch[key] = NEUTRAL[key];
-      adjustPictures(c.doc, live(), patch);
+      adjust(live(), patch);
       c.host.redraw?.();
-      c.print(t('pic.adj.done')); show();
+      done(); show();
       continue;
     }
     const key = ADJ_OPTS[o], [lo, hi] = RANGES[key];
     const v = await c.number(t('pic.adj.value', { what: t('pic.adj.' + key), lo, hi, neutral: NEUTRAL[key] }), { default: NEUTRAL[key] });
     if (typeof v !== 'number') continue;
     if (checkValue(key, v) === null) { c.print(t('pic.adj.refused', { what: t('pic.adj.' + key), v: String(v), lo, hi })); continue; }
-    adjustPictures(c.doc, live(), { [key]: v });
+    adjust(live(), { [key]: v });
     c.host.redraw?.();
-    c.print(t('pic.adj.done')); show();
+    done(); show();
   }
 }, { keepSelection: true, help: () => t('pic.help.adjust') });
 

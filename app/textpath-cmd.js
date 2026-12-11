@@ -33,7 +33,7 @@ def('TEXTPATH', ['ARCTEXT', 'TEXTONPATH'], async (c) => {
   if (!text.trim()) return;
   if (needsShaping(text)) { c.print(t('textpath.err.shaping')); return; }
   const chars = splitText(text);
-  const sty = TS.newTextProps(c.doc), fixed = TS.styleOf(c.doc, TS.currentName(c.doc))?.h || 0;
+  const sty = TS.newTextProps(c.doc), fixed = TS.fixedHeight(c.doc);   // MW.568: on paper when the style is annotative
   const h = fixed || await c.distance(t('cmd.mtext.height'), { default: c.doc.current.textHeight });
   if (!h) return;
   c.doc.current.textHeight = h;

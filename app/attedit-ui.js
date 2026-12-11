@@ -37,8 +37,8 @@ export function installAttEdit({ root, stage, doc, engine, host, el, t, print, f
     let selTag = (rows.find((r) => !r.constant) || rows[0])?.tag;
     const body = el('div', { className: 'cc-att-body' });
     const note = el('p', { className: 'cc-note', 'aria-live': 'polite' });
-    const head = el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-eatt-title' }, t('eatt.title')), el('span', { className: 'cc-muted' }, t('eatt.block', { name: blk.name })));
-    const foot = el('div', { className: 'cc-plot-foot' }, note,
+    const head = el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-eatt-title' }, t('eatt.title')), el('span', { className: 'cc-muted' }, t('eatt.block', { name: blk.name })));
+    const foot = el('div', { className: 'cc-plot-foot dlg-foot-cc' }, note,
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, t('eatt.cancel')),
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'apply' } }, t('eatt.apply')),
       el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, t('eatt.ok')));
@@ -139,7 +139,7 @@ export function installAttEdit({ root, stage, doc, engine, host, el, t, print, f
         el('tbody', {}, ...rows.map((r, i) => {
           const txt = (k, label) => { const x = el('input', { type: 'text', className: 'cc-input', value: r.d[k] ?? '', 'aria-label': label, dataset: { bm: k } }); x.addEventListener('input', () => { r.d[k] = x.value; }); return x; };
           const box = (k, label) => { const x = el('input', { type: 'checkbox', checked: !!r.d[k], dataset: { bm: k } }); x.addEventListener('change', () => { r.d[k] = x.checked; }); return el('label', { className: 'cc-check' }, x, ' ', label); };
-          const btn = (icon, label, fn, off) => { const b = el('button', { type: 'button', className: 'cc-pbtn', title: label, 'aria-label': label, disabled: !!off }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' })); b.addEventListener('click', fn); return b; };   // i18n-ignore (icon class)
+          const btn = (icon, label, fn, off) => { const b = el('button', { type: 'button', className: 'cc-pbtn btn-icon-cc', title: label, 'aria-label': label, disabled: !!off }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' })); b.addEventListener('click', fn); return b; };   // i18n-ignore (icon class)
           return el('tr', { dataset: { bmRow: String(i) } },
             el('td', {}, txt('tag', t('battman.tag'))), el('td', {}, txt('prompt', t('battman.prompt'))), el('td', {}, txt('def', t('battman.default'))),
             el('td', { className: 'cc-battman-modes' }, box('invisible', t('battman.invisible')), box('constant', t('battman.constant')), box('preset', t('battman.preset'))),
@@ -169,12 +169,12 @@ export function installAttEdit({ root, stage, doc, engine, host, el, t, print, f
     };
     pick.addEventListener('change', () => { name = pick.value; note.textContent = ''; load(); });
     const dlg = modal('cc-battman-h',
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-battman-h' }, t('battman.title'))),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-battman-h' }, t('battman.title'))),
       el('div', { className: 'cc-att-body' },
         el('div', { className: 'cc-battman-top' }, el('label', { htmlFor: 'cc-battman-block' }, t('battman.block')), pick, refs),
         list,
         el('label', { className: 'cc-check', htmlFor: 'cc-battman-sync' }, sync, ' ', t('battman.sync'))),
-      el('div', { className: 'cc-plot-foot' }, note,
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' }, note,
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'close' } }, t('battman.close')),
         el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'apply' } }, t('battman.apply'))));
     dlg.dataset.attManager = '';
@@ -196,7 +196,7 @@ export function installAttEdit({ root, stage, doc, engine, host, el, t, print, f
     bar.hidden = !re;
     if (!re) return;
     const btn = (label, save) => {
-      const b = el('button', { type: 'button', className: 'cc-te-btn' + (save ? ' is-primary' : ''), dataset: { refeditSave: save ? '1' : '0' } }, label);
+      const b = el('button', { type: 'button', className: 'cc-te-btn btn-xs-cc ' + (save ? 'btn-plot is-primary' : 'btn-line btn-danger'), dataset: { refeditSave: save ? '1' : '0' } }, label);
       b.addEventListener('click', async () => {
         if (engine.busy) { engine.escape(); await engine.done; }
         const r = closeRefEdit(doc, save);

@@ -8,7 +8,7 @@
  * saved file is opened again and its object count compared with the drawing's.
  *
  *   tools/gpu-remote/run.sh --session perf-finish-cad-save2 --lab --with testfiles/generated/scale11/cc-dwg-gen-1300000.dwg -- \
- *     public_html/assets/apps/cadcraft/dev/test/gpu-save.mjs [--files a.dwg,b.dxf]
+ *     public_html/assets/apps/cadcraft/0.14/test/gpu-save.mjs [--files a.dwg,b.dxf]
  * Heavy (several GB in the browser): workstation11a.
  */
 import fs from 'node:fs';
@@ -108,7 +108,7 @@ for (const file of FILES) {
     Object.assign(r, await page.evaluate(() => { const lt = window.__lt.slice().sort((a, b) => b - a); return { longTasks: lt.slice(0, 6), said: [...document.querySelectorAll('[data-history] li')].map((l) => l.textContent).filter((s) => /Saved|saved|DWG/.test(s)).slice(-2) }; }));
     r.pageHeapPeakMB = Math.round(pagePeak / 1048576);
     r.workerHeapPeakMB = [...workers.values()].map((w) => ({ url: (w.url || '').split('/').pop().replace(/\?.*/, ''), mb: Math.round(w.peak / 1048576) }));
-    r.writer = await page.evaluate(async () => { try { const m = await import('/assets/apps/cadcraft/dev/dwg-write-async.js'); return m.dwgWriteState(); } catch (e) { return 'unknown: ' + e.message; } });   // a second module instance: 'idle' here says nothing; the worker list above is the proof
+    r.writer = await page.evaluate(async () => { try { const m = await import('/assets/apps/cadcraft/0.14/dwg-write-async.js'); return m.dwgWriteState(); } catch (e) { return 'unknown: ' + e.message; } });   // a second module instance: 'idle' here says nothing; the worker list above is the proof
     say('  saved: ' + JSON.stringify(r));
     // the saved file opened again, in a fresh page (the 1 M drawing would otherwise stay open beside it): the same object count
     await page.close();

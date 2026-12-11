@@ -28,6 +28,8 @@ Type {{cmd:ELCHECK}} (`ELC`). The history lists every finding, errors first, eac
 | no breaker rating | a circuit with loads and no defined breaker |
 | names no residual-current device | a circuit that feeds socket outlets and has no RCD of 30 mA or less in its RCD text (a warning; a planning reminder, not a code check) |
 | more wires than cores | a cable mark crosses more wires than its cores |
+| crosses more wires than named cores | a cable mark with a core scheme crosses more wires than it names cores for |
+| names a core twice | two cores of one cable have the same name |
 | on no wire | a wire number left where no wire is |
 | ticked bridged to the next, but last of its strip | a terminal with {{ui:Bridged to the next terminal of the strip}} ticked that has no terminal after it in its strip (a warning) |
 

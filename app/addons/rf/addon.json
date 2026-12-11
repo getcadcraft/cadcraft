@@ -1,9 +1,10 @@
 {
   "id": "rf",
   "name": "RF and high-speed",
-  "version": "0.12.2",
+  "version": "0.14.0",
   "apps": [
-    "cadcraft"
+    "cadcraft",
+    "bimcraft"
   ],
   "api": "1.4",
   "license": "Apache-2.0",
@@ -14,7 +15,7 @@
     "storage",
     "library.data"
   ],
-  "description": "Radio-frequency and high-speed design aids: Touchstone files, S-parameter cascade, Smith chart, transmission lines, budgets, phased arrays, eye diagrams, indoor coverage, harmonic balance, pre-distortion, campus coverage over terrain, full-wave via and pin extraction, and bus eye masks (USB 2.0 from the standard). An aid, not a sign-off.",
+  "description": "Radio-frequency and high-speed design aids: Touchstone files, S-parameter cascade, Smith chart, transmission lines, budgets, phased arrays, eye diagrams, indoor coverage, Wi-Fi coverage of a BimCraft level, harmonic balance, pre-distortion, campus coverage over terrain, full-wave via and pin extraction, and bus eye masks (USB 2.0 from the standard). An aid, not a sign-off.",
   "author": "CadCraft",
   "lang": "./lang/",
   "help": "./help/help.js",

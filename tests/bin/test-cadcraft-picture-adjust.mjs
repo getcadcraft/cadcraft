@@ -65,4 +65,53 @@ ok(ps.length === 1 && ps[0].brightness === 70 && ps[0].contrast === 30 && ps[0].
 ok(picsOf(nd).filter((x) => x.brightness === undefined && x.contrast === undefined && x.saturation === undefined && x.hue === undefined).length === 1, 'the plain picture reads back neutral');
 const old = mk(); const oldBack = picsOf(back(old.d)); ok(oldBack.every((x) => x.brightness === undefined && x.contrast === undefined && x.hue === undefined && x.saturation === undefined), 'a drawing with no adjustments is unchanged on a round trip');
 // DXF: the writer keeps a picture only as its frame (no IMAGE object, 0.5 WL.14), so there is nothing to round-trip yet (MW.87 row says so)
+console.log('sheet viewports');
+const V = await load('viewport-adjust.js'); const Pl = await load('plot.js'); const { readDxf: rdxf, writeDxf } = await load('dxf.js');
+ok(V.cleanAdj({}) === null && V.cleanAdj({ fade: 0, saturation: 100 }) === null && V.cleanAdj({ fade: 200, hue: 'x' }) === null, 'neutral or out of range = no adj');
+const id2 = V.paintFn({}, '#ffffff'); ok(['#000000', '#123456', '#ffffff'].every((c) => id2(c) === c), 'neutral = identity');
+ok(V.paintFn({ fade: 100 }, '#f3f6f8')('#000000') === '#f3f6f8' && V.paintFn({ fade: 60 }, '#ffffff')('#000000') === '#999999', 'fade blends toward the paper colour');
+ok(V.paintFn({ fade: 60, saturation: 0 }, '#ffffff')('#ff0000') === '#afafaf', 'saturation 0 then fade', V.paintFn({ fade: 60, saturation: 0 }, '#ffffff')('#ff0000'));
+const pic = { alpha: 0.8, adj: { brightness: 70, contrast: 50, fade: 20, saturation: 100, hue: 0 } };
+const through = V.pictureThrough(pic, { saturation: 0, fade: 50 });
+const want = A.colourFn({ saturation: 0 })(...A.colourFn({ brightness: 70 })(200, 40, 40));
+ok(Math.abs(through.alpha - 0.4) < 1e-12 && eq(A.colourFn(through.adj)(200, 40, 40), want), 'a picture inside: its own values, then the viewport\'s; fade multiplies');
+const px2 = new Uint8ClampedArray([200, 40, 40, 255]); A.adjustPixels(px2, through.adj); ok([0, 1, 2].every((i) => Math.abs(px2[i] - want[i]) <= 2), 'pixel path of the combination');
+ok(!A.colourNeutral({ then: { saturation: 0 } }) && A.adjustKey(through.adj) !== A.adjustKey({ ...through.adj, then: undefined }), 'the combination has its own cache key');
+const sheetDoc = () => {
+  const d = new Doc();
+  d.change('T', () => { d.add({ type: 'line', layer: '0', color: 1, x1: 0, y1: 0, x2: 100, y2: 50 }); d.add({ type: 'hatch', layer: '0', color: 3, solid: true, loops: [[0, 0, 10, 0, 10, 10, 0, 10, 0, 0]] }); d.add({ type: 'text', layer: '0', color: 5, x: 5, y: 20, h: 5, rot: 0, s: 'HELLO' }); });
+  d.load({ entities: [...d.model.values()], layers: [...d.layers.values()], layouts: [{ name: 'L1', paper: { unit: 'mm', key: 'iso-a4', x0: 0, y0: 0, w: 297, h: 210 }, entities: [
+    { type: 'viewport', layer: '0', x: 70, y: 100, w: 100, h: 80, cx: 50, cy: 25, s: 0.5 }, { type: 'viewport', layer: '0', x: 200, y: 100, w: 100, h: 80, cx: 50, cy: 25, s: 0.5 },
+    { type: 'line', layer: '0', color: 1, x1: 10, y1: 10, x2: 280, y2: 10 }] }] });
+  d.setSpace('L1');
+  return d;
+};
+let sd; try { sd = sheetDoc(); } catch (err) { ok(false, 'a sheet to test with', err.message); }
+if (sd) {
+  const vps = () => [...sd.layouts[0].entities.values()].filter((e) => e.type === 'viewport');
+  const coloursOf = () => { const l = Pl.displayList(sd, Pl.layoutSheet(sd, sd.layouts[0]), { mono: false }); return l.views.map((v) => ({ s: v.strokes.map((x) => x.color).sort(), f: v.fills.map((x) => x.color), t: v.texts.map((x) => x.color) })); };
+  const before = coloursOf(), u = sd.undoStack.length;
+  ok(vps().length === 2 && before.length === 3, 'two viewports and the sheet', JSON.stringify(before.length));
+  ok(V.adjustViewports(sd, [vps()[0]], { fade: 60, saturation: 0 }) === 1 && sd.undoStack.length === u + 1, 'adjustViewports: one undo step');
+  ok(eq(vps()[0].adj, { fade: 60, saturation: 0 }) && vps()[1].adj === undefined, 'only the changed values are kept, on that viewport');
+  const after = coloursOf();
+  const grey = (c) => /^#(..)\1\1$/.test(c);
+  ok(after[0].s.every(grey) && after[0].f.every(grey) && after[0].t.every(grey) && !eq(after[0], before[0]), 'plot: lines, fills and text of that viewport are pale grey', JSON.stringify(after[0]));
+  ok(eq(after[1], before[1]) && eq(after[2], before[2]), 'plot: the other viewport and the sheet\'s own objects do not change');
+  V.adjustViewports(sd, [vps()[0]], { fade: 60 }); ok(sd.undoStack.length === u + 1, 'no change = no undo step');
+  V.adjustViewports(sd, vps(), { hue: 45, brightness: 70, contrast: 30 });
+  const all5 = { brightness: 70, contrast: 30, fade: 60, saturation: 0, hue: 45 };
+  const fmt = [['DWG', (doc) => { const n = new Doc(); n.load(importDwg(readDwg(saveDwg(doc, { version: '2018' }).bytes), { versionTag: 'x' })); return n; }],
+    ['DXF 2000', (doc) => { const n = new Doc(); n.load(rdxf(writeDxf2000(doc).text)); return n; }],
+    ['DXF R12', (doc) => { const n = new Doc(); n.load(rdxf(writeDxf(doc).text)); return n; }]];
+  for (const [label, trip] of fmt) {
+    try {
+      const got = [...trip(sd).layouts[0].entities.values()].filter((e) => e.type === 'viewport').map((e) => e.adj);
+      ok(got.length === 2 && ['brightness', 'contrast', 'fade', 'saturation', 'hue'].every((k) => got[0][k] === all5[k]) && eq(got[1], { brightness: 70, contrast: 30, hue: 45 }), label + ' round trip keeps the viewport\'s values', JSON.stringify(got));
+    } catch (err) { ok(false, label + ' round trip', err.stack.split('\n').slice(0, 4).join(' | ')); }
+  }
+  V.adjustViewports(sd, vps(), { brightness: 50, contrast: 50, fade: 0, saturation: 100, hue: 0 });
+  ok(vps().every((v) => !('adj' in v)) && eq(coloursOf(), before), 'Reset all leaves no adj and the plot colours as before');
+  const plain = [...fmt[0][1](sd).layouts[0].entities.values()].filter((e) => e.type === 'viewport'); ok(plain.every((v) => v.adj === undefined), 'a sheet with nothing adjusted reads back unchanged');
+}
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

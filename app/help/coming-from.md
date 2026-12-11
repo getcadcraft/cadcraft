@@ -52,7 +52,7 @@ Holding Shift while you click ignores object snaps for that click. It does not t
 
 ### Right-click is always Enter
 
-There is no right-click menu. A right-click in the drawing is Enter: it ends a command, finishes a selection, or repeats the last command. During a grip move or a selection box, it cancels instead. Drag with the right button to pan.
+There is no right-click menu. A right-click in the drawing is Enter: it ends a command, finishes a selection, or repeats the last command. During a grip move or a selection box, it cancels instead. Drag with the right button to pan; a drag that starts on a selected object offers [Move here, Copy here or Paste as block](topic:mouse-trackpad-touch#drag-selected-objects-with-the-right-button) instead.
 
 ### No Space-bar panning
 
@@ -101,7 +101,7 @@ As you know it: double-click inside a viewport (or type {{cmd:MSPACE}}) to work 
 
 ### Tracking and dynamic input yes, grid snap not yet
 
-The grid is for looking at only; points do not snap to it (there is no F9 snap mode). Polar tracking ({{key:F10}}, step set with {{cmd:POLARANG}}) and object snap tracking ({{key:F11}}: rest on a snap point to acquire it) work as you know them; see [Snap to objects](topic:object-snaps#polar-tracking). Dynamic input ({{key:F12}}) shows distance and angle (or X and Y) by the crosshair; see [Coordinate and distance entry](topic:coordinate-entry#dynamic-input).
+The grid is for looking at only; points do not snap to it (there is no F9 snap mode). Polar tracking ({{key:F10}}, step set with {{cmd:POLARANG}}) and object snap tracking ({{key:F11}}: rest on a snap point to acquire it) work as you know them; so do `TT`, `TK` / `TRACKING`, `FROM` and the point filters `.X`, `.Y`, `.XY`; see [Snap to objects](topic:object-snaps#polar-tracking). Dynamic input ({{key:F12}}) shows distance and angle (or X and Y) by the crosshair; see [Coordinate and distance entry](topic:coordinate-entry#dynamic-input).
 
 ### Feet and inches
 

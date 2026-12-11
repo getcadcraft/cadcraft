@@ -1,7 +1,7 @@
 {
   "id": "modelicalink",
   "name": "OpenModelica link",
-  "version": "0.14.1",
+  "version": "0.14.2",
   "apps": [
     "cadcraft"
   ],

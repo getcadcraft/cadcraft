@@ -7,6 +7,7 @@
  *   installPlotStyles({ root, doc, host, el, t, print, colorLabel, aciHex, pickFile })
  *     sets host.plotStyles(name?) → Promise<string | null> (the table chosen last, or null when cancelled)
  */
+import { colorButton } from './color-dialog.js';   // FX.843
 import { BUILTIN, LINEWEIGHTS, CAPS, JOINS, FILLS, builtinTable, findTable, penOf, setPens, cleanTable, exportTable, readTableFile, MAX_TABLES } from './plotstyle.js';
 import { linetypeNames } from './linetypes.js';
 import { readCtb } from './ctb.js';
@@ -35,7 +36,7 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
     const say = (s) => { note.textContent = s; };
 
     const tableSel = el('select', { className: 'cc-select', id: 'cc-ps-table', dataset: { psTable: '' } });
-    const btn = (key, text, title = '') => el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { psAct: key }, title }, text);
+    const btn = (key, text, title = '') => el('button', { type: 'button', className: 'btn-line btn-sm-cc' + (key === 'delete' ? ' btn-danger' : ''), dataset: { psAct: key }, title }, text);
     const bar = el('div', { className: 'cc-ps-bar' }, el('label', { htmlFor: 'cc-ps-table' }, t('plotstyle.table')), tableSel,
       btn('new', t('plotstyle.new')), btn('newnamed', t('plotstyle.newnamed'), t('plotstyle.newnamed.title')), btn('copy', t('plotstyle.copy')), btn('import', t('plotstyle.import'), t('plotstyle.import.title')), btn('export', t('plotstyle.export')), btn('exportfile', t('plotstyle.exportfile'), t('plotstyle.exportfile.title')), btn('delete', t('plotstyle.delete')));
     const lwListIn = el('input', { type: 'text', className: 'cc-input', id: 'cc-ps-lwlist', placeholder: t('plotstyle.lwlist.placeholder'), dataset: { psLwlist: '' } });
@@ -61,7 +62,7 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
     const allBtn = btn('all', t('plotstyle.all'));
     const colorSel = el('select', { className: 'cc-select', id: 'cc-ps-color', dataset: { psColor: '' } },
       el('option', { value: 'object' }, t('plotstyle.color.object')), el('option', { value: '#000000' }, t('plotstyle.color.black')), el('option', { value: 'pick' }, t('plotstyle.color.pick')));
-    const colorIn = el('input', { type: 'color', className: 'cc-ps-colorin', 'aria-label': t('plotstyle.color.pick') });
+    const colorIn = colorButton({ value: '#000000', asHex: true, doc, className: 'cc-ps-colorin', label: t('plotstyle.color.pick') });   // FX.843: our color dialog (a pen holds a true color)
     const grayIn = el('input', { type: 'checkbox', id: 'cc-ps-gray', dataset: { psGray: '' } });
     const screenIn = el('input', { type: 'number', className: 'cc-input', id: 'cc-ps-screen', min: '0', max: '100', step: '1', dataset: { psScreen: '' } });
     const lwSel = el('select', { className: 'cc-select', id: 'cc-ps-lw', dataset: { psLw: '' } }, el('option', { value: '' }, t('plotstyle.lw.object')),
@@ -84,7 +85,7 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
     // 0.12 ORS3.2: a named table lists styles instead of the 255 colours
     const styleSel = el('select', { className: 'cc-select', id: 'cc-ps-stylesel', dataset: { psStyleSel: '' } });
     const styleName = el('input', { type: 'text', className: 'cc-input', maxLength: 64, 'aria-label': t('plotstyle.style.name'), placeholder: t('plotstyle.style.name'), dataset: { psStyleName: '' } });
-    const styleBtn = (k, text) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { psStyleAct: k } }, text);
+    const styleBtn = (k, text) => el('button', { type: 'button', className: 'btn-line btn-sm-cc' + (k === 'remove' ? ' btn-danger' : ''), dataset: { psStyleAct: k } }, text);
     const styleBar = el('div', { className: 'cc-ps-bar', hidden: true, dataset: { psStyles: '' } }, el('label', { htmlFor: 'cc-ps-stylesel' }, t('plotstyle.style')), styleSel, styleName,
       styleBtn('add', t('plotstyle.style.add')), styleBtn('rename', t('plotstyle.style.rename')), styleBtn('remove', t('plotstyle.style.remove')));
     // ORS2.14: the switch that hides the colours nothing in the drawing uses (all 255 stay in the file)
@@ -93,8 +94,8 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
     const usedNote = el('p', { className: 'cc-note', hidden: true, dataset: { psUsedNote: '' } });
     const gridBox = el('div', {}, usedRow, usedNote, grid, allBtn);
     const body = el('div', { className: 'cc-ps-body' }, bar, styleBar, meta, ro, el('div', { className: 'cc-ps-main' }, gridBox, pen));
-    const head = el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-ps-title' }, t('plotstyle.title')));
-    const foot = el('div', { className: 'cc-plot-foot' }, note,
+    const head = el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-ps-title' }, t('plotstyle.title')));
+    const foot = el('div', { className: 'cc-plot-foot dlg-foot-cc' }, note,
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, t('plotstyle.cancel')),
       el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, t('plotstyle.done')));
     const dlg = el('dialog', { className: 'cc-dialog cc-ask cc-psdlg', 'aria-labelledby': 'cc-ps-title', dataset: { plotstyle: '' } }, head, body, foot);

@@ -11,6 +11,8 @@
  *       key: builtin | shx | common | system. A name appears once: the first group that lists it keeps it. Empty groups are left out.
  *   flatItems(groups)                  every option in the order the list shows them
  *   typeAhead(items, from, text)       index of the next item whose label starts with text (case-insensitive), or -1
+ *   foldName(s)                        a name as the search compares it: no capitals, no accents
+ *   filterGroups(groups, text)         the groups with only the items whose label contains text anywhere; groups left empty are dropped
  */
 import { familyOf, FONT_LIST } from './font.js';
 
@@ -66,4 +68,12 @@ export function typeAhead(items, from, text) {
     if (low(items[j].label).startsWith(q)) return j;
   }
   return -1;
+}
+
+export const foldName = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
+export function filterGroups(groups, text) {
+  const q = foldName(text);
+  if (!q) return groups;
+  return groups.map((g) => ({ ...g, items: g.items.filter((it) => foldName(it.label).includes(q)) })).filter((g) => g.items.length);
 }

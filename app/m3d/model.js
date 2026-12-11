@@ -41,6 +41,7 @@ import { earcut } from './earcut.js';
 import { BoxTree, boxesOf } from './bvh.js';
 import { t } from "./i18n.js";
 import { Mesh, FL_SHARP, FL_HIDE } from './mesh.js';
+import { cleanVariables } from './variables.js';
 
 export const FORMAT = 'modelcraft';
 // the newest file version this kernel reads. Files are written as version 1 unless they hold a mesh (0.7 MD.1: 2), so
@@ -2076,6 +2077,8 @@ export class Model {
       }
       else for (const f of d.faces.values()) if (isImagePaint(f.color)) used.add(imageId(f.color));
       for (const i of d.insts.values()) if (isImagePaint(i.color)) used.add(imageId(i.color));
+      // MW.130: a Relief modifier's picture is kept with the file although no face wears it
+      if (Array.isArray(d.mods)) for (const x of d.mods) if (x.type === 'relief' && x.params?.image) used.add(x.params.image);
     }
     return [...this.images].filter(([id]) => used.has(id)).map(([id, im]) => ({ id, ...im }));
   }
@@ -2105,6 +2108,7 @@ export class Model {
     this.scenes = [];
     this.tags = [];               // 0.4 M6: [{name, hidden}] — a placement's `tag` names one; hidden tags are not drawn
     this.units = 'ft-in';
+    this.variables = [];          // 0.14 MW.274: [{name, text}] sizes with a name (variables.js); replaced, never edited in place
     this.nextId = 1;
     this.version = 0;
     this.undoStack = [];
@@ -2271,15 +2275,30 @@ export class Model {
   undo() {
     const s = this.undoStack.pop();
     if (!s) return null;
-    this.restore(s.b);
+    if (s.side) s.side.undo(); else this.restore(s.b);
     this.redoStack.push(s);
     this.bumpSafe(); this.dirty = true;
     return s.label;
   }
+  /**
+   * One undo step for something kept beside the model (a picture edited in another program): undo() and redo() run these two
+   * functions and leave the model as it is. False (no step made) while a preview is open, or in a live session, whose undo
+   * is its own.
+   */
+  sideStep(label, undo, redo) {
+    if (this._pv || Object.prototype.hasOwnProperty.call(this, 'canUndo')) return false;
+    const at = this.snap(), step = new Step(label, at, at);
+    step.side = { undo, redo };
+    this.undoStack.push(step);
+    if (this.undoStack.length > MAX_UNDO) this.undoStack.shift();
+    this.redoStack = [];
+    this.dirty = true;
+    return true;
+  }
   redo() {
     const s = this.redoStack.pop();
     if (!s) return null;
-    this.restore(s.a);
+    if (s.side) s.side.redo(); else this.restore(s.a);
     this.undoStack.push(s);
     this.bumpSafe(); this.dirty = true;
     return s.label;
@@ -3141,6 +3160,7 @@ export class Model {
   toJSON(noDefs = false, { raw = false, shown = false } = {}) {
     return {
       format: FORMAT, version: [...this.defs.values()].some((d) => d.mesh) ? MESH_FILE_VERSION : 1, units: this.units, nextId: this.nextId,
+      ...(this.variables.length ? { variables: this.variables.map((v) => ({ name: v.name, text: v.text })) } : {}),   // optional: older builds ignore it
       defs: noDefs ? 0 : [...this.defs.values()].map((d) => defToJSON(d, raw, shown)),
       guides: [...this.guides].map(([id, g]) => ({ id, ...g })),
       ...(this.lights.size ? { lights: [...this.lights].map(([id, L]) => ({ id, ...structuredLight(L) })) } : {}),
@@ -3267,6 +3287,7 @@ export class Model {
     }
     this.ensureTags();
     this.units = UNIT_KEYS.includes(j.units) ? j.units : 'ft-in';
+    this.variables = cleanVariables(j.variables);
     this.nextId = Math.max(Number.isInteger(j.nextId) ? j.nextId : 1, maxId + 1);
     if (!keepHistory) { this.undoStack = []; this.redoStack = []; this.dirty = false; this._base = null; this.uid = newUid(); }
     if (made) this.bumpSafe(); else this.version++;   // given definitions are new objects or untouched ones
@@ -3346,6 +3367,9 @@ export function cleanScene(s) {
     name: cleanText(s.name, 80) || 'Scene',  // i18n-ignore: a fallback name only for a broken file
     cam: { eye: c.eye.slice(), target: c.target.slice(), fov: num(c.fov, 10, 120, 35), persp: c.persp !== false, height: num(c.height, 1e-6, 1e7, 10), ...(isPt(c.up) && dist(c.up, [0, 0, 0]) > 1e-9 ? { up: norm(c.up) } : {}) },
     ...(cleanPhoto(s.photo) ? { photo: cleanPhoto(s.photo) } : {}),   // MW.23: a matched photo kept with the scene
+    // 0.14 MW.267: the scene's small picture (optional, at most 20,000 characters, as scene-pictures.js PIC_MAX_CHARS) and the app's key to it
+    ...(typeof s.pic?.u === 'string' && s.pic.u.length <= 20000 && /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(s.pic.u) ? { pic: { u: s.pic.u, m: /^[0-9a-f]{1,16}$/.test(s.pic.m) ? s.pic.m : '' } } : {}),
+    ...(typeof s.pid === 'string' && /^p[a-z0-9]{1,24}$/.test(s.pid) ? { pid: s.pid } : {}),
     style: {
       mode: STYLE_MODES.includes(st.mode) ? st.mode : 'shaded',
       edges: st.edges !== false,
@@ -3374,6 +3398,28 @@ export function defToJSON(d, raw = false, shown = false) {
     ...(d.splines.size ? { splines: [...d.splines].map(([id, sp]) => ({ id, pts: sp.pts, closed: !!sp.closed, segs: sp.segs })) } : {}),
   };
 }
+/**
+ * 0.14 MW.211: a clipboard's definitions as loose Defs that belong to no model, for the preview under the pointer
+ * (place-preview.js): → {top, defs: Map clip id → Def}. Checked like a file; throws on a bad clip. A mesh comes as its
+ * stored mesh (a modifier stack is not worked out here: the page's mesh caches go by definition id).
+ */
+export function clipDefs(clip) {
+  const fail = (msg) => { throw new Error(msg); };
+  if (!clip || clip.format !== 'modelcraft-clip' || clip.version !== 1 || !clip.top || !Array.isArray(clip.defs)) fail(t('m3d.model.the_clipboard_does_not_hold_a'));
+  if (clip.defs.length > 10000) fail(t('m3d.model.the_copy_is_too_big'));
+  const defs = new Map();
+  for (const dj of clip.defs) {
+    if (!dj || typeof dj.id !== 'string') fail(t('m3d.model.a_definition_id_is_wrong'));
+    if (dj.kind === 'mesh') { defs.set(dj.id, { mesh: Mesh.fromJSON(dj.mesh, { isPaint }), insts: new Map() }); continue; }
+    const d = new Def(dj.id, 'group', '');
+    defFromJSON(d, dj, fail);
+    defs.set(dj.id, d);
+  }
+  const top = new Def('clip', 'group', '');
+  defFromJSON(top, clip.top, fail);
+  return { top, defs };
+}
+
 /** A mesh definition's JSON without its mesh (the shape older readers expect: no geometry of its own, no placements). */
 export function meshHead(d) {
   return { id: d.id, kind: 'mesh', name: d.name, next: 1, verts: [], edges: [], faces: [], insts: [], ...(d.mods?.length ? { mods: d.mods } : {}), ...(d.lattice ? { lattice: d.lattice } : {}), ...(d.curve ? { curve: d.curve } : {}) };

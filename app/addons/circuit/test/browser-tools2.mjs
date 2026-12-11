@@ -4,7 +4,7 @@
  * browser-tools2.mjs — the 0.12 EC.7.2 tools of the Circuit Simulator add-on in the real page: /lab/cadcraft in headless Chromium with a signed-in test
  * session. Six folding sections: parts library files, loss map, traction inverter, charger, loop gain, spread. Each job is done with the buttons and the numbers on the
  * page are compared with the same engine worked in Node here (lib/em) or with a closed form (the divider's exact corner, the line current of the charger, 12 V from a buck).
- *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/dev/addons/circuit/test/browser-tools2.mjs [--shots dir]
+ *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/0.14/addons/circuit/test/browser-tools2.mjs [--shots dir]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

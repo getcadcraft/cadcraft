@@ -5,7 +5,7 @@
  * session. Switches the add-on on, opens the three folding tools and does each job with the buttons: runs the example netlist and the schematic's own
  * netlist; works out a buck, a boost and a bridge rectifier and reads the numbers, the losses and the junction temperature; reads the example IBIS file,
  * checks the line, then matches it with the suggested resistor. No console error.
- *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/dev/addons/circuit/test/browser-tools.mjs [--shots dir]
+ *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/0.14/addons/circuit/test/browser-tools.mjs [--shots dir]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

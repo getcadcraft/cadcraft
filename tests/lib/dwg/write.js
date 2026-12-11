@@ -776,7 +776,7 @@ export function writeDwg(model = {}, opts = {}) {
   if (needWipeoutVars) {
     const h = next();
     nodItems.push(['ACAD_WIPEOUT_VARS', h]);
-    extraObjects.push({ t: 'WIPEOUTVARIABLES', h, owner: H.nod, reactors: [H.nod] });
+    extraObjects.push({ t: 'WIPEOUTVARIABLES', h, owner: H.nod, reactors: [H.nod], ...(model.wipeoutFrame === 0 || model.wipeoutFrame === 2 ? { frame: model.wipeoutFrame } : {}) });   // MW.337: the drawing's wipeout frame setting (0 hidden, 1 shown and plotted, 2 shown not plotted)
   }
   push({ t: 'DICTIONARY', h: H.nod, owner: 0, items: nodItems.sort((a, b) => (a[0] < b[0] ? -1 : 1)) });
   for (const o of extraObjects) push(o);

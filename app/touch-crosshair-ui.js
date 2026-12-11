@@ -21,7 +21,7 @@ import { TouchCrosshair, cleanTouchPrefs, touchCrosshairOn, TOUCH_CROSSHAIR_LIMI
 
 const KEY = 'cadcraft.touchCrosshair';
 
-export function installTouchCrosshair({ root, over, view, el, t, status = () => {}, toggles = null, settingsDlg = null, onTouch = () => {}, onNavigate = () => {}, win = window }) {
+export function installTouchCrosshair({ root, over, view, el, t, status = () => {}, toggles = null, settingsDlg = null, onTouch = () => {}, onNavigate = () => {}, onLongPress = () => false, win = window }) {
   const doc = over.ownerDocument;
   let prefs = cleanTouchPrefs((() => { try { return JSON.parse(win.localStorage.getItem(KEY) || '{}'); } catch { return {}; } })());
   const mq = (q) => { try { return !!win.matchMedia?.(q).matches; } catch { return false; } };
@@ -41,7 +41,9 @@ export function installTouchCrosshair({ root, over, view, el, t, status = () => 
     }));
   };
   let heldButtons = 0;
-  function act(actions) {
+  function act(actions, long = false) {
+    // 0.14 MW.325: a long press that the object menu takes (an object under the crosshair, the menu on) is not the right click
+    if (long && actions[0]?.button === 2 && onLongPress(actions[0])) actions = [];
     for (const a of actions) {
       if (a.type === 'move') send('pointermove', a, heldButtons);
       else if (a.type === 'down') { heldButtons = a.button === 2 ? 2 : 1; send('pointerdown', a, heldButtons); }
@@ -51,7 +53,7 @@ export function installTouchCrosshair({ root, over, view, el, t, status = () => 
       else if (a.type === 'zoom') { view.zoomAt(a.x - (view.x0 || 0), a.y - (view.y0 || 0), a.factor); }
     }
     win.clearTimeout(timer);
-    if (machine.timer != null) timer = win.setTimeout(() => { act(machine.tick(now())); }, Math.max(0, machine.timer - now()));
+    if (machine.timer != null) timer = win.setTimeout(() => { act(machine.tick(now()), true); }, Math.max(0, machine.timer - now()));
     pad.classList.toggle('is-held', machine.held);
   }
   const now = () => win.performance.now();

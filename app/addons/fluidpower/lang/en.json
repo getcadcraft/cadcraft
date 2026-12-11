@@ -1,4 +1,5 @@
 {
+  "@rule": "Metadata for people and agents, not a string. Never put HTML or angle-bracket tags in any value here (no <robot>, </tag> or <id>). Write a placeholder as {name}, and quote a tag name in plain quotes. The translator refuses text that looks like HTML, so such a key can never be translated.",
  "@note": "Text of the Fluid power add-on (FX.760). US spelling, sentence case. Keys under fluidpower. Part names, parameter labels, series names and problem texts are keys too; the catalog descriptions and limits come from the engine as data.",
  "fluidpower.name": "Fluid power",
  "fluidpower.checks": "Checks",
@@ -568,7 +569,7 @@
  "fluidpower.limits.filter": "A laminar (linear) resistance: no clogging, no bypass valve, no viscosity dependence, no volume.",
  "fluidpower.paramdesc.flowmeter.qRated": "Rated flow.",
  "fluidpower.paramdesc.flowmeter.dpRated": "Pressure drop at the rated flow (small).",
- "fluidpower.limits.flowmeter": "Reports the exact flow through it (\"<id>.q\"); modeled as a small linear resistance (a true zero-drop meter would merge two nets), so it costs the stated pressure drop. No response time.",
+ "fluidpower.limits.flowmeter": "Reports the exact flow through it (\"{id}.q\"); modeled as a small linear resistance (a true zero-drop meter would merge two nets), so it costs the stated pressure drop. No response time.",
  "fluidpower.paramdesc.airsupply.pressure": "Gauge pressure of the supply (6e5 = 6 bar).",
  "fluidpower.limits.airsupply": "An ideal pressure source of unlimited capacity at the reference temperature: no compressor, no dryer, no supply line losses, no pressure drop under load.",
  "fluidpower.paramdesc.reservoir.volume": "Volume.",

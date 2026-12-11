@@ -267,7 +267,26 @@ export function installCadFns(L) {
   });
   d('ACAD_COLORDLG', async (a, L) => { arity(a, 1, 2); if (typeof L.host?.colorDialog !== 'function') return a[0]; return toLisp(await call(L, 'colorDialog', intv(a[0]))); });
   d('ACAD_TRUECOLORDLG', async (a) => a[0] ?? null);
-  for (const n of ['REDRAW', 'REGEN', 'GRDRAW', 'GRVECS', 'GRTEXT', 'GRCLEAR', 'MENUCMD', 'MENUGROUP', 'HELP', 'SETFUNHELP', 'STARTAPP', 'SETVIEW']) d(n, async (a, L) => { if (n === 'REDRAW') await call(L, 'redraw'); return null; });
+  for (const n of ['REDRAW', 'REGEN', 'GRTEXT', 'GRCLEAR', 'MENUCMD', 'MENUGROUP', 'HELP', 'SETFUNHELP', 'STARTAPP', 'SETVIEW']) d(n, async (a, L) => { if (n === 'REDRAW') await call(L, 'redraw'); return null; });
+  // MW.411: follow the pointer and draw a live preview. grread → (5 pt) move · (3 pt) click · (2 code) key · (11 0) Enter or Space · (25 0) right-click
+  d('GRREAD', async (a, L) => {
+    arity(a, 0, 3);
+    const bits = a[1] === undefined || a[1] === null ? 0 : intv(a[1]);
+    return toLisp(await call(L, 'grread', { track: truthy(a[0]) || !!(bits & 1), bits }));
+  });
+  d('GRDRAW', async (a, L) => {
+    arity(a, 3, 4);
+    if (!isPt(a[0])) throw bad('listp', a[0]);
+    if (!isPt(a[1])) throw bad('listp', a[1]);
+    await call(L, 'grdraw', { from: ptOf(a[0]), to: ptOf(a[1]), color: intv(a[2]), highlight: truthy(a[3]) && !(a[3] instanceof Int && a[3].v === 0) });
+    return null;
+  });
+  d('GRVECS', async (a, L) => {
+    arity(a, 1, 2);
+    const flat = (x) => toArray(lst(x)).map((v) => (v instanceof Cons ? toArray(v).map(num) : isNum(v) ? numVal(v) : (() => { throw bad('listp', v); })()));
+    await call(L, 'grvecs', { list: flat(a[0]), trans: a[1] === undefined || a[1] === null ? null : toArray(lst(a[1])).map((r) => toArray(lst(r)).map(num)) });
+    return null;
+  });
   d('LAYOUTLIST', async (a, L) => fromArray(await call(L, 'layoutNames')));
   d('VPORTS', () => fromArray([fromArray([int(1), fromArray([0, 0]), fromArray([1, 1])])]));
 }

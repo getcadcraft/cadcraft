@@ -3,7 +3,7 @@ title: Select objects
 summary: Pick objects one by one, with a window or a crossing, before or during a command, and take objects back out of a selection.
 section: tasks
 order: 30
-keywords: select, selection, window, crossing, noun-verb, pick, all, last, previous, fence, remove, add, tab, cycle, overlapping, qselect, quick select, filter, select similar, selectsimilar, shift, deselect, ctrl+a, pickfirst
+keywords: select, selection, window, crossing, noun-verb, pick, all, last, previous, fence, remove, add, tab, cycle, overlapping, qselect, quick select, filter, saved filter, selection set, named selection, selectionset, namedsel, reveal, isolate, select similar, selectsimilar, shift, deselect, ctrl+a, pickfirst
 ---
 
 ## What you will learn
@@ -68,6 +68,7 @@ At a `Select objects:` prompt you can also type:
 - `W` (Window) or `C` (Crossing): two corners, whichever way you drag.
 - `WP` (Window polygon) or `CP` (Crossing polygon): click the corners of a polygon with any number of sides, then {{key:Enter}} to close it; `U` takes back the last corner. `WP` adds objects wholly inside the polygon, `CP` adds objects inside it or touching it. They work at every `Select objects:` prompt. At {{cmd:STRETCH}}, a `CP` is the crossing polygon: what is inside it moves, line ends and vertices inside it move, the rest stays. <!-- ORS3.5 -->
 - `R` (Remove): from now on, clicks, windows and fences take objects **out**. The prompt reads `Remove objects:`. `A` (Add) switches back.
+- `Q` (Quick select): the {{ui:Quick select}} dialog opens; the objects its rule or a saved filter matches join what the command is collecting (after `R`, they come out of it).
 - `?`: the list of these in the history.
 
 These options are not shown in the prompt, as in AutoCAD.
@@ -93,6 +94,31 @@ In {{ui:Settings}}, Selection cycling can be set to {{ui:List at the pointer}} (
 3. Choose {{ui:Operator}} and {{ui:Value}}. `*` matches with wildcards (`DOOR-*`); {{ui:Select all}} takes every object of the type. The count at the bottom shows how many match as you choose.
 4. {{ui:How to apply}}: include the matches, or everything else. {{ui:Apply to}} {{ui:Current selection}} narrows what you had selected; {{ui:Append to current selection}} adds to it.
 5. Click {{ui:Select}}. Then run the command you want: it uses the selection.
+
+## Keep a rule: saved filters
+
+A rule you use again can be kept with the drawing.
+
+1. In {{ui:Quick select}}, set the rule, type a name under {{ui:Saved filters}} and click {{ui:Save as}}. A name already used is replaced.
+2. Later, open {{ui:Quick select}}, pick the name in the list (the count at the bottom shows how many match now) and click {{ui:Run}}, or double-click the name.
+3. {{ui:Rename}}: pick the filter, type the new name in the name field, then click {{ui:Rename}}. {{ui:Delete}} removes the filter, not any object.
+
+From the command line, `-QSELECT` asks for a filter's name (`?` lists them). A filter saved with {{ui:Apply to}} {{ui:Current selection}} looks inside whatever is selected when it runs. A filter holds one rule.
+
+## Keep a selection: selection sets
+
+A selection set is a name for particular objects, kept with the drawing. Open the panel with {{cmd:SELECTIONSET}} (`NAMEDSEL`), or {{ui:Edit}} › {{ui:More}} › {{ui:Selection sets…}}.
+
+1. Select the objects, type a name in the panel and click {{ui:Save current selection}}. Saving under a name already used gives that set the objects selected now.
+2. {{ui:Select}} on a row selects its objects: those on the open tab that can be selected, and the command line says how many it left out. With a row picked (click its name), {{ui:Add to selection}} and {{ui:Remove from selection}} add them to, or take them out of, what is selected.
+3. To change the set itself without saving it again, pick its row, select objects in the drawing, and press {{ui:Add selection to set}} or {{ui:Take selection out of set}}. Each is one undo step; the objects stay in the drawing either way. On the command line, `-SELECTIONSET` has the options AddTo and RemoveFrom. Object ids dropped on a row join that set.
+4. {{ui:Hide}}, {{ui:Show}}, {{ui:Isolate}} and {{ui:End isolate}} work as {{cmd:HIDEOBJECTS}} and {{cmd:ISOLATEOBJECTS}} do: they last until the drawing is closed and change no layer. {{ui:End isolate}} shows everything hidden this way.
+5. {{ui:Reveal}} draws for a few seconds the members you cannot see or pick (hidden, on a layer that is off or frozen, or on a locked layer) in a highlight color, and says how many of each. Nothing changes.
+6. To rename a set, pick its row, click {{ui:Rename}}, type the new name and press {{key:Enter}}. {{ui:Rename}} and {{ui:Delete}} change the set only; the objects stay.
+
+The row shows how many objects the set has. An erased object drops out (undo brings it back). Copies of a member, and objects pasted from the clipboard, do not join. The set's name is stored on each member, so cutting and pasting a member also takes it out of the set. `-SELECTIONSET` does the same from the command line.
+
+Filters and sets are saved in DWG and DXF files and in the browser's copy of the drawing. Another program ignores them, and may drop them if it purges what it does not use. They are not shared between drawings.
 
 ## Select all of a kind, in one word
 

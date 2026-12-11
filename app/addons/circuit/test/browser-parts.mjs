@@ -6,7 +6,7 @@
  * loads a digital sheet (clock → 4-bit counter → seven-segment display, and two logic switches → AND → lamp) built with the add-on's own sheet module, checks the
  * rule check is clean, runs the operating point and a transient from the buttons and reads the counter's value in every clock period from the solver's result,
  * then a battery → fuse → lamp sheet. Screenshots go to --shots.
- *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/dev/addons/circuit/test/browser-parts.mjs [--shots dir] [--base https://getcadcraft.com]
+ *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/0.14/addons/circuit/test/browser-parts.mjs [--shots dir] [--base https://getcadcraft.com]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -44,7 +44,7 @@ const shot = (n) => page.screenshot({ path: path.join(SHOTS, n + '.png') });
 const typeCmd = async (s) => { await page.click('[data-cmd-input]'); await page.keyboard.type(s); await page.keyboard.press('Enter'); await page.waitForTimeout(250); };
 /** Build a sheet in the page with the add-on's own sheet module (the very instance it loaded) from a list of steps, and put it on the editor. */
 const load = (spec) => page.evaluate(async (sp) => {
-  const url = performance.getEntriesByType('resource').map((r) => r.name).find((n) => /circuit\/core\/sheet\.js/.test(n)) || '/assets/apps/cadcraft/dev/addons/circuit/core/sheet.js';
+  const url = performance.getEntriesByType('resource').map((r) => r.name).find((n) => /circuit\/core\/sheet\.js/.test(n)) || '/assets/apps/cadcraft/0.14/addons/circuit/core/sheet.js';
   const S = await import(url), sh = S.newSheet(sp.name), ids = {};
   for (const p of sp.parts) { const s = S.placePart(sh, p.type, p.x, p.y, p.rot || 0, p.values || {}); ids[p.key] = s.id; }
   for (const [a, b] of sp.wires) { const [ka, pa] = a.split('.'), [kb, pb] = b.split('.'); S.connect(sh, ids[ka] + '.' + pa, ids[kb] + '.' + pb); }

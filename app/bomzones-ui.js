@@ -117,7 +117,7 @@ export function installBomDialog({ root, doc, host, el, t, print, focusCommandLi
     };
     const btn = (key, icon, label, title) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', title, dataset: { bomAct: key }, onclick: () => act[key]() }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }), ' ', label);   // i18n-ignore: icon class
     const dlg = el('dialog', { className: 'cc-dialog cc-ask cc-lmdlg cc-bomdlg', 'aria-labelledby': 'cc-bom-title', dataset: { bomDialog: '' } },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-bom-title' }, t('bom.dlg.heading')), status),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-bom-title' }, t('bom.dlg.heading')), status),
       el('div', { className: 'cc-lm-body' },
         el('div', { className: 'cc-bom-top' },
           left,
@@ -126,7 +126,7 @@ export function installBomDialog({ root, doc, host, el, t, print, focusCommandLi
         el('div', { className: 'cc-lm-bar', role: 'toolbar', 'aria-label': t('bom.dlg.heading') },
           btn('renumber', 'list-ol', t('bom.dlg.renumber'), t('bom.dlg.renumber.title')), btn('update', 'arrow-repeat', t('bom.dlg.update'), t('bom.dlg.update.title')), btn('csv', 'filetype-csv', t('bom.dlg.csv'), t('bom.dlg.csv.title'))),
         preview, note),
-      el('div', { className: 'cc-plot-foot' }, el('span', { className: 'cc-note' }, t('bom.dlg.hint')), el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { bomClose: '' }, onclick: () => dlg.close() }, t('layermgr.close'))));
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('span', { className: 'cc-note' }, t('bom.dlg.hint')), el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { bomClose: '' }, onclick: () => dlg.close() }, t('layermgr.close'))));
     dlg.addEventListener('keydown', (e) => e.stopPropagation());
     dlg.addEventListener('close', () => { open = null; dlg.remove(); focusCommandLine(); done(); });
     render();

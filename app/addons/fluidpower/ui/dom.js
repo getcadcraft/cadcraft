@@ -46,16 +46,10 @@ export const CSS = `
 .fp-pal .fp-status{margin:0;min-height:1.2em}
 .fp-pal .fp-warn{color:#b45309}
 .fp-pal .fp-err{color:#dc2626}
-.fp-btn{border:1px solid var(--ws-line,rgba(127,127,127,.5));background:var(--ws-field,rgba(127,127,127,.06));color:inherit;border-radius:.25rem;padding:.12rem .5rem;cursor:pointer;line-height:1.35}
-.fp-btn:hover:not(:disabled){background:rgba(37,99,235,.14)}
-.fp-btn:disabled{opacity:.5;cursor:default}
-.fp-btn.is-primary{background:#1e48c8;border-color:#1e48c8;color:#fff;font-weight:600}
-.fp-btn.is-primary:hover:not(:disabled){background:#1a3da8}
-.fp-btn[aria-pressed=true]{background:rgba(37,99,235,.2);font-weight:600}
-.fp-btn.is-many{box-shadow:inset 0 -3px 0 #2563eb}.fp-btn.is-many::after{content:' x n';font-weight:400;opacity:.75}
-.fp-input,.fp-select{background:#fff;color:#111;border:1px solid rgba(127,127,127,.6);border-radius:.25rem;padding:.1rem .3rem;min-width:0;max-width:100%}
+.fp-btn.is-many::after{content:' x n';font-weight:400;opacity:.75}
+.fp-input,.fp-select{min-width:0;max-width:100%}
 .fp-input.is-num{width:5.5em;text-align:right}
-.fp-fold{border:1px solid var(--ws-line,rgba(127,127,127,.35));border-radius:.3rem;padding:0 .4rem}
+.fp-fold{padding:0}
 .fp-fold>summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:.2rem 0;list-style:none;font-weight:600}
 .fp-fold>summary::-webkit-details-marker{display:none}
 .fp-fold>summary .bi{transition:transform .12s}
@@ -67,8 +61,6 @@ export const CSS = `
 .fp-tbl th,.fp-tbl td{padding:.1rem .25rem;text-align:right;white-space:nowrap}
 .fp-tbl th:first-child,.fp-tbl td:first-child{text-align:left}
 .fp-tbl tbody tr:nth-child(odd){background:rgba(127,127,127,.08)}
-.fp-x{border:0;background:none;color:inherit;opacity:.6;cursor:pointer;padding:0 .2rem;line-height:1}
-.fp-x:hover{opacity:1;color:#dc2626}
 .fp-bar{height:.5rem;border:1px solid rgba(127,127,127,.5);border-radius:.25rem;overflow:hidden;flex:1 1 6rem}
 .fp-bar>i{display:block;height:100%;width:0;background:#2563eb}
 .fp-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.1rem;max-height:11rem;overflow:auto}
@@ -83,9 +75,7 @@ export const CSS = `
 .fp-tip{position:fixed;z-index:3000;max-width:260px;background:#222;color:#fff;border-radius:.3rem;padding:.25rem .5rem;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:12px}
 .fp-lc{position:absolute;pointer-events:none;overflow:hidden;z-index:6;font:12px/1.35 system-ui,sans-serif}
 .fp-lc svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
-.fp-lc-hud{position:absolute;left:8px;top:8px;pointer-events:auto;background:var(--ws-panel-bg,Canvas);color:CanvasText;border:1px solid rgba(127,127,127,.5);border-radius:6px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;max-width:270px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
-.fp-lc-hud button{font:inherit;padding:2px 8px;border:1px solid rgba(127,127,127,.6);border-radius:4px;background:transparent;color:inherit;cursor:pointer}
-.fp-lc-hud button:hover{background:rgba(37,99,235,.14)}
+.fp-lc-hud{position:absolute;left:8px;top:8px;pointer-events:auto;padding:6px 8px;display:flex;flex-direction:column;gap:4px;max-width:270px}
 .fp-lc-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .fp-lc-bar{height:8px;border-radius:4px;border:1px solid rgba(127,127,127,.35)}
 .fp-lc-ends{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}

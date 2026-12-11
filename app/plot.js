@@ -14,6 +14,7 @@
  *   setPlotCloud(() => CloudAttach | null)       FX.297: the point cloud under the drawing is plotted too (a view with `cloud: true`: the model, each viewport)
  *   toSvg(list, { pen, title, font })             → { text, report }   the same as an SVG document (0.7 D7.20)
  *   await toPngBlob(list, { dpi, pen, font })     → { blob, w, h, dpi, capped }   the same as a PNG (browser; pngSize() is the size rule)
+ *   await toPictureBlob(list, { kind, dpi, … })   → the same as a PNG, JPG, BMP or TIFF (MW.192, plot-pictures.js)
  *
  * A sheet is { w, h (mm), views: [{ clip: [{x,y}…] | null, m: entity → mm, entities, frozen? (layer names, VP.1) }] }.
  * Lines are true vectors (arcs as Béziers), fills keep their holes (even-odd). Text is Helvetica (one of the 14 fonts
@@ -27,6 +28,7 @@
 import { walk, walkSteps, frozenSet, vpLtScale } from './walk.js';
 import { runNow, ticker } from './slices.js';
 import { adjustKey, colourNeutral } from './picture-adjust.js';
+import { adjOfViewport, paintFn, pictureThrough } from './viewport-adjust.js';   // MW.87: a sheet viewport's brightness, contrast, fade, saturation and hue
 import { findPicture, pdfImage, drawPictures, readyBitmaps, decodeRaster, pngFromPixels, metafileOf, metafileDataUri } from './pictures.js';
 import { findPdf, pdfRefs, pdfFrame } from './pdfmodel.js';
 import { peekVector, preparePdfs } from './pdfhost.js';
@@ -48,6 +50,7 @@ import { escXml as xml } from './util.js';   // shared helpers (0.11 PERF.74; to
 import { BlockForms, countBlocks, ABORT } from './plotblocks.js';   // ORS2.12: repeated blocks written once
 import { frozenKey } from './walk.js';
 import { txPrim, txEntity, entityBounds, mInverse } from './geom.js';
+import { PICTURE_KINDS, MAX_PICTURE_BYTES, pictureFileSize, bmpParts, tiffParts, jfifDensity, jpegQuality } from './plot-pictures.js';   // MW.192
 
 export const PEN_WIDTHS = [0.13, 0.18, 0.25, 0.35, 0.5, 0.7];
 const MARGIN = 5;   // mm round a model plot (most printers cannot print to the edge)
@@ -76,7 +79,8 @@ export function layoutSheet(doc, layout) {
   for (const e of layout.entities.values()) {
     if (e.type !== 'viewport' || e.on === false) continue;   // a viewport turned off plots its frame only (P.7)
     // the layers frozen in this viewport are left out of its view (VP.1)
-    views.push({ cloud: true, clip: viewportOutline(e).map((q) => mApply(toMm, q)) /* ORS.16: its outline */, m: mMul(toMm, viewportMatrix(e)), entities: seenBy(e), frozen: frozenSet(e, !!doc.meta?.floors, vpLtScale(doc, e)) });
+    const adj = adjOfViewport(e);   // MW.87
+    views.push({ cloud: true, clip: viewportOutline(e).map((q) => mApply(toMm, q)) /* ORS.16: its outline */, m: mMul(toMm, viewportMatrix(e)), entities: seenBy(e), frozen: frozenSet(e, !!doc.meta?.floors, vpLtScale(doc, e)), ...(adj ? { adj } : {}) });
   }
   views.push({ clip: null, m: toMm, entities: layout.entities.values() });
   return { w: p.w * k, h: p.h * k, views, name: layout.name };
@@ -131,11 +135,14 @@ export function* displayListSteps(doc, sheet, { mono = true, style, cloud, share
   const layersUsed = new Set();   // ORS3.3: the drawing layers that have something on this sheet (PDF layers)
   const views = [];
   for (const v of sheet.views) {
-    const fills = [], strokes = new Map(), points = [], texts = [], pictures = [], masks = [], refs = [];
+    let fills = [], strokes = new Map(), points = [], texts = [], pictures = [], masks = [], refs = [];
     let cur = '0';   // ORS3.3: the layer of the object being drawn (walk.js calls out.layer)
     const ents0 = table.named ? namedEntities(doc, table, v.entities) : v.entities;   // ORS3.2
     const ents = blocks ? [...ents0] : ents0;
     if (blocks) blocks.counts = countBlocks(ents);
+    // MW.87: an adjusted viewport changes every colour it prints (the paper's white stays); its blocks are written out, not shared
+    const paint = v.adj ? paintFn(v.adj, '#ffffff') : null;
+    const tone = paint || ((c) => c), inkv = paint ? (c) => paint(ink(c)) : ink;
     // construction lines (0.5 DR.7) are clipped to what this view prints: its clip, else the sheet (none on an empty sheet)
     const area = v.clip ? v.clip.reduce((b, q) => ({ minX: Math.min(b.minX, q.x), minY: Math.min(b.minY, q.y), maxX: Math.max(b.maxX, q.x), maxY: Math.max(b.maxY, q.y) }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity })
       : sheet.w > 0 && sheet.h > 0 ? { minX: 0, minY: 0, maxX: sheet.w, maxY: sheet.h } : null;
@@ -154,41 +161,55 @@ export function* displayListSteps(doc, sheet, { mono = true, style, cloud, share
         stroke(color, ps, lw = -3, o) { const p = pen(color, lw); sl(p.color, p.lw, alphaOf(o), p.cap, p.join).push(...ps); },
         text(color, e, o) { ft.push({ color: ink(color), ink7: ink('ink'), e, alpha: alphaOf(o), layer: c2 }); },
         point(color, x, y) { fp.push({ color: ink(color), x, y, layer: c2 }); },
-        fill: no, gradient: no, mask: no, picture: no, pdf: no, infinite: no,
+        fill: no, gradient: no, mask: no, picture: no, pdf: no, infinite: no, wipeout: no,   // MW.337: a block with a wipeout is walked where it is placed, in the objects' order
       };
       return { out, data: () => ({ strokes: [...fs.values()], points: fp, texts: ft }) };
     };
+    // what has been drawn in this view so far, as one view; the lists start again (MW.337 wipeouts split a view where they are)
+    const segment = () => {
+      if (!(fills.length || strokes.size || points.length || texts.length || pictures.length || masks.length || refs.length)) return null;
+      const seg = { clip: v.clip, pictures, fills, masks, strokes: [...strokes.values()], points, texts, ...(refs.length ? { refs } : {}) };
+      fills = []; strokes = new Map(); points = []; texts = []; pictures = []; masks = []; refs = [];
+      return seg;
+    };
     yield* walkSteps(doc, ents, {
       layer(n) { cur = n; layersUsed.add(n); },   // ORS3.3
-      share: blocks ? (info) => blocks.place(info, { fk: frozenKey(v.frozen), make: collector }, refs) : undefined,   // ORS2.12
+      share: blocks && !paint ? (info) => blocks.place(info, { fk: frozenKey(v.frozen), make: collector }, refs) : undefined,   // ORS2.12
       // grouped by colour, lineweight (0.4 C8: mm on paper, -3 = the plot's pen width) and alpha
-      stroke(color, ps, lw = -3, o) { const p = pen(color, lw); strokeList(p.color, p.lw, alphaOf(o), p.cap, p.join).push(...ps); },
+      stroke(color, ps, lw = -3, o) { const p = pen(color, lw); strokeList(tone(p.color), p.lw, alphaOf(o), p.cap, p.join).push(...ps); },
       fill(color, loops, solid, o) {
         const a = alphaOf(o);
         const fs = !o?.wipe && solid ? penStyleOf(table, color).fill : null;   // a pen's fill style (0.7 DC.14): hatch lines instead of ink
         if (fs) {
-          const p = pen(color), l2 = strokeList(p.color, p.lw >= 0 && p.lw < 0.3 ? p.lw : 0.13, a, p.cap, p.join);
+          const p = pen(color), l2 = strokeList(tone(p.color), p.lw >= 0 && p.lw < 0.3 ? p.lw : 0.13, a, p.cap, p.join);
           const [name, pang, psc] = FILL_PATTERN[fs];
           for (const q of hatchLines({ type: 'hatch', loops, pattern: name, pangle: pang, pscale: psc, piso: true }, null) || []) l2.push(q);
-        } else if (solid) fills.push({ color: o?.wipe ? '#ffffff' : ink(color), loops, alpha: o?.wipe ? 1 : a, layer: cur });
+        } else if (solid) fills.push({ color: o?.wipe ? '#ffffff' : inkv(color), loops, alpha: o?.wipe ? 1 : a, layer: cur });
         else {   // a patterned hatch plots as a light tone of its colour, with its outline
-          fills.push({ color: mix(ink(color), '#ffffff', 0.82), loops, alpha: a, layer: cur });
+          fills.push({ color: tone(mix(ink(color), '#ffffff', 0.82)), loops, alpha: a, layer: cur });
           const p = pen(color);
-          const l2 = strokeList(p.color, p.lw, a, p.cap, p.join);
+          const l2 = strokeList(tone(p.color), p.lw, a, p.cap, p.join);
           for (const l of loops) for (let i = 0; i + 3 < l.length; i += 2) l2.push({ k: 'L', x1: l[i], y1: l[i + 1], x2: l[i + 2], y2: l[i + 3] });
         }
       },
-      gradient(g, o) { for (const b of gradientBands(g, gradientDpi > 0 ? bandsFor(g, gradientDpi) : undefined)) fills.push({ color: ink(b.color), loops: b.loops, alpha: alphaOf(o), layer: cur }); },   // ORS.7 (hatch-gradient.js): bands painted in order
-      text(color, e, o) { texts.push({ color: ink(color), ink7: ink('ink'), e, alpha: alphaOf(o), layer: cur }); },
+      gradient(g, o) { for (const b of gradientBands(g, gradientDpi > 0 ? bandsFor(g, gradientDpi) : undefined)) fills.push({ color: inkv(b.color), loops: b.loops, alpha: alphaOf(o), layer: cur }); },   // ORS.7 (hatch-gradient.js): bands painted in order
+      text(color, e, o) { texts.push({ color: inkv(color), ink7: inkv('ink'), e, alpha: alphaOf(o), layer: cur, ...(paint ? { paint } : {}) }); },
       // a text's background mask (0.5 WL.8): the paper's white, or its own colour on a colour plot
-      mask(color, loop, o) { masks.push({ color: o?.wipe || black ? '#ffffff' : ink(color), loop, layer: cur }); },
-      point(color, x, y) { points.push({ color: ink(color), x, y, layer: cur }); },
+      mask(color, loop, o) { masks.push({ color: o?.wipe || black ? '#ffffff' : inkv(color), loop, layer: cur }); },
+      point(color, x, y) { points.push({ color: inkv(color), x, y, layer: cur }); },
+      // MW.337 (wipeout.js): a wipeout hides what was drawn before it. A view draws fills, then lines, then masks, then text, so what came
+      // before is closed as a view of its own (same clip), the wipeout is a view of its own, and what comes after starts a new one
+      wipeout(loop) {
+        const closed = segment();
+        if (closed) views.push(closed);
+        views.push({ clip: v.clip, pictures: [], fills: [], masks: [{ color: '#ffffff', loop, layer: cur }], strokes: [], points: [], texts: [] });
+      },
       infinite(color, e, lw = -3, o) {
         const tt = area && clipInfinite({ x: e.x, y: e.y }, { x: e.dx, y: e.dy }, area, e.type === 'ray');
         const p = pen(color, lw);
-        if (tt && tt[1] > tt[0]) strokeList(p.color, p.lw, alphaOf(o), p.cap, p.join).push({ k: 'L', x1: e.x + e.dx * tt[0], y1: e.y + e.dy * tt[0], x2: e.x + e.dx * tt[1], y2: e.y + e.dy * tt[1] });
+        if (tt && tt[1] > tt[0]) strokeList(tone(p.color), p.lw, alphaOf(o), p.cap, p.join).push({ k: 'L', x1: e.x + e.dx * tt[0], y1: e.y + e.dy * tt[0], x2: e.x + e.dx * tt[1], y2: e.y + e.dy * tt[1] });
       },
-      picture(p) { const rec = findPicture(doc, p.file); if (rec) { pictures.push({ ...p, layer: cur }); files.set(p.file, rec); } },   // 0.5 WL.13/14: only pictures whose file CadCraft has
+      picture(p) { const rec = findPicture(doc, p.file); if (rec) { pictures.push({ ...(v.adj ? pictureThrough(p, v.adj) : p), layer: cur }); files.set(p.file, rec); } },   // 0.5 WL.13/14: only pictures whose file CadCraft has
       // a PDF underlay (0.7 D7.24) prints as the vectors and text of its page (`await preparePdfs(doc)` reads them first)
       pdf(p) { const rec = findPdf(doc, p.file), vec = rec && peekVector(rec, p.page, p.layers); if (vec) emitPdf(vec, p, this); },
     }, { m: v.m, plot: true, frozen: v.frozen || null, penLt: table.pens && Object.keys(table.pens).length ? (c) => penStyleOf(table, c).lt : null, ltTable: table.ltScale > 0 ? table.ltScale : 1 });
@@ -199,7 +220,7 @@ export function* displayListSteps(doc, sheet, { mono = true, style, cloud, share
       box.minX = Math.max(box.minX, 0); box.minY = Math.max(box.minY, 0); box.maxX = Math.min(box.maxX, sheet.w); box.maxY = Math.min(box.maxY, sheet.h);
       cloudDots = cloudOf.plotDots(v.m, box);
     }
-    views.push({ ...(cloudDots ? { cloud: cloudDots } : {}), clip: v.clip, pictures, fills, masks, strokes: [...strokes.values()], points, texts, ...(refs.length ? { refs } : {}) });
+    views.push({ ...(cloudDots ? { cloud: cloudDots } : {}), clip: v.clip, pictures, fills, masks, strokes: [...strokes.values()], points, texts, ...(refs.length ? { refs } : {}) });   // the last (or only) one
   }
   // ORS3.3: the font each text style names (a PDF writes the text in it when it can get the font file), and the layers in use
   const styleFonts = {};
@@ -565,7 +586,8 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null, fonts = 
       out.raw('h f');
     }
     for (const p of v.points) { out.oc(layerOf(p)); out.strokeColor(p.color); out.raw(num(p.x) + ' ' + num(p.y) + ' m ' + num(p.x) + ' ' + num(p.y) + ' l S'); }
-    for (const t of v.texts) { out.oc(layerOf(t)); out.alpha(t.alpha); out.ink7 = t.ink7; missing += out.text(t.e, t.color); nTexts++; }
+    for (const t of v.texts) { out.oc(layerOf(t)); out.alpha(t.alpha); out.paint = t.paint || null; out.ink7 = t.ink7; missing += out.text(t.e, t.color); nTexts++; }
+    out.paint = null;
     out.oc(null);
     out.raw('Q');
   }
@@ -685,8 +707,9 @@ class Ops {
       const x = e.x + lx * c - ly * s, y = e.y + lx * s + ly * c;
       const k = e.obl ? fs * Math.tan(e.obl) * wf : 0;   // oblique angle (P.7): x leans by tan(angle) per unit of height, widened like the letters (as on screen)
       // '0 Tr': the render mode is graphics state and outlives ET: after a bold run of a formatted text (richText's '2 Tr') a plain text
-      // came out filled and outlined in that run's colour
-      this.raw('BT /' + this.fkey() + ' 1 Tf 0 Tr ' + [fs * wx * c, fs * wx * s, k * c - fs * s, k * s + fs * c, x, y].map(num).join(' ') + ' Tm '+ (this.use ? (enc.ops || '<' + enc.hex + '> Tj') : '(' + enc.str + ') Tj') + ' ET');   // i18n-ignore: PDF operators
+      // came out filled and outlined in that run's colour. Written only once a bold run has been (this.boldRan), so a sheet with no bold
+      // keeps the bytes it always had.
+      this.raw('BT /' + this.fkey() + ' 1 Tf ' + (this.boldRan ? '0 Tr ' : '') + [fs * wx * c, fs * wx * s, k * c - fs * s, k * s + fs * c, x, y].map(num).join(' ') + ' Tm '+ (this.use ? (enc.ops || '<' + enc.hex + '> Tj') : '(' + enc.str + ') Tj') + ' ET');   // i18n-ignore: PDF operators
     });
     return missing;
   }
@@ -707,7 +730,7 @@ Ops.prototype.richText = function richText(e, color, lay) {
       const wx = wf * (want ? faceFit(st?.font || e.font, want, enc.width / 1000 * size * wf) : 1);
       const p = at(lx, ly2), k = size * (Math.tan(e.obl || 0) + (st?.i ? 0.2126 : 0)) * wf;
       this.fillColor(col);
-      if (st?.b) { this.strokeColor(col); this.raw(num(size * 0.03) + ' w'); }
+      if (st?.b) { this.strokeColor(col); this.raw(num(size * 0.03) + ' w'); this.boldRan = true; }
       this.raw('BT /' + this.fkey() + ' 1 Tf ' + (st?.b ? '2 Tr ' : '0 Tr ') + (sp ? num(sp / (size * wx)) + ' Tc ' : '') + [size * wx * c, size * wx * s, k * c - size * s, k * s + size * c, p.x, p.y].map(num).join(' ') + ' Tm '+ (this.use ? (enc.ops || '<' + enc.hex + '> Tj') : '(' + enc.str + ') Tj') + (sp ? ' 0 Tc' : '') + ' ET');   // i18n-ignore: PDF operators
     };
     const rule = (lx, ly2, w, col, thick) => {
@@ -728,7 +751,7 @@ Ops.prototype.richText = function richText(e, color, lay) {
     for (let k = 0; k < lay.runs[i].length; k++) {
       const r = lay.runs[i][k];
       if (r.shx && e.shxDone) continue;   // drawn as strokes already (shx-text.js)
-      const st = r.st || {}, col = runColor(st, color, this.ink7 || '#000000'), size = base * r.hf * (r.stack ? STACK_SCALE : 1), lx = rtlLine ? xs[k] : x0 + r.x, thick = Math.max(0.05, e.h * 0.06);
+      const st = r.st || {}, ink7 = this.ink7 || '#000000', own = runColor(st, null, ink7), col = own === null ? color : own === ink7 || !this.paint ? own : this.paint(own), size = base * r.hf * (r.stack ? STACK_SCALE : 1), lx = rtlLine ? xs[k] : x0 + r.x, thick = Math.max(0.05, e.h * 0.06);
       if (r.stack) {
         const bar = ly + 0.36 * e.h * r.hf, cw = (str) => advance(str) / 1000 * size * wf;
         put(r.stack.num, size, lx + (r.w - cw(r.stack.num)) / 2, bar + 0.12 * e.h * r.hf, st, col);
@@ -957,7 +980,7 @@ export function* drawPreviewSteps(ctx, list, { pxPerMm, pen = 0.25, font = 'Helv
       ctx.globalAlpha = t.alpha ?? 1;
       ctx.fillStyle = t.color; ctx.font = fs.toFixed(2) + 'px ' + (familyOf(e.font, font) || font);
       ctx.textAlign = e.ha === 'center' ? 'center' : e.ha === 'right' ? 'right' : 'left'; ctx.textBaseline = 'alphabetic';
-      if (lay.runs) lay.lines.forEach((_, i) => fillRichLine(ctx, lay, i, e, { scale: pxPerMm, family: font, color: t.color, ink: t.ink7 || '#000000' }));   // inline format codes (mtext.js)
+      if (lay.runs) lay.lines.forEach((_, i) => fillRichLine(ctx, lay, i, e, { scale: pxPerMm, family: font, color: t.color, ink: t.ink7 || '#000000', ...(t.paint ? { paint: (c) => (c === t.color || c === t.ink7 ? c : t.paint(c)) } : {}) }));   // inline format codes (mtext.js)
       else lay.lines.forEach((line, i) => fillPlainLine(ctx, line, 0, -lay.baselines[i] * pxPerMm, lay.rtl, i));   // ORS.17
       ctx.setTransform(...T);
       if (tick()) yield;
@@ -1111,14 +1134,41 @@ export function pngSize(w, h, dpi, { maxSide = 16000, maxPixels = 100e6 } = {}) 
   return { w: pw, h: ph, dpi: d, capped };
 }
 
-/** The sheet as a PNG (browser: canvas): { blob, w, h, dpi, capped, pictures (left out) }. White paper, no transparency. */
-export async function toPngBlob(list, { dpi = 300, pen = 0.25, font = 'Helvetica, Arial, sans-serif' } = {}) {
-  const size = pngSize(list.w, list.h, dpi);
+/** The sheet drawn on a canvas at the size pngSize() allows: what every picture file of a plot is made from. */
+async function sheetCanvas(list, size, pen, font) {
   const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(size.w, size.h) : Object.assign(document.createElement('canvas'), { width: size.w, height: size.h });
   const ctx = cv.getContext('2d');
   await readyBitmaps([...(list.pictureFiles?.values() || [])]);   // decoded first: the sheet is drawn once
   drawPreview(ctx, list, { pxPerMm: size.dpi / 25.4, pen, font });
-  const blob = cv.convertToBlob ? await cv.convertToBlob({ type: 'image/png' }) : await new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('png'))), 'image/png'));
+  return { cv, ctx };
+}
+const canvasBlob = (cv, type, quality) => (cv.convertToBlob ? cv.convertToBlob({ type, quality }) : new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error(type))), type, quality)));
+
+/** The sheet as a PNG (browser: canvas): { blob, w, h, dpi, capped, pictures (left out) }. White paper, no transparency. */
+export async function toPngBlob(list, { dpi = 300, pen = 0.25, font = 'Helvetica, Arial, sans-serif' } = {}) {
+  const size = pngSize(list.w, list.h, dpi);
+  const { cv } = await sheetCanvas(list, size, pen, font);
+  const blob = await canvasBlob(cv, 'image/png');
+  return { blob, w: size.w, h: size.h, dpi: size.dpi, capped: size.capped, pictures: 0 };
+}
+
+/** MW.192: the sheet as a 'png' | 'jpg' | 'bmp' | 'tiff' picture, the same result as toPngBlob. A BMP or TIFF too large to
+ *  build throws an error with code 'too_big' (and `bytes`) before anything is drawn. */
+export async function toPictureBlob(list, { kind = 'png', dpi = 300, quality = 90, pen = 0.25, font = 'Helvetica, Arial, sans-serif' } = {}) {
+  if (kind === 'png' || !PICTURE_KINDS[kind]) return toPngBlob(list, { dpi, pen, font });
+  const size = pngSize(list.w, list.h, dpi), bytes = pictureFileSize(kind, size.w, size.h);
+  if (bytes > MAX_PICTURE_BYTES) throw Object.assign(new Error('too_big'), { code: 'too_big', bytes });
+  const { cv, ctx } = await sheetCanvas(list, size, pen, font);
+  let blob;
+  if (kind === 'jpg') {
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'destination-over';   // white behind: JPEG has no see-through
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size.w, size.h); ctx.restore();
+    const jpg = await canvasBlob(cv, 'image/jpeg', jpegQuality(quality) / 100);
+    blob = new Blob([jfifDensity(new Uint8Array(await jpg.arrayBuffer()), size.dpi)], { type: 'image/jpeg' });
+  } else {
+    const write = kind === 'bmp' ? bmpParts : tiffParts;
+    blob = new Blob(write(size.w, size.h, size.dpi, (y, n) => ctx.getImageData(0, y, size.w, n).data), { type: PICTURE_KINDS[kind].mime });
+  }
   return { blob, w: size.w, h: size.h, dpi: size.dpi, capped: size.capped, pictures: 0 };
 }
 

@@ -2,7 +2,7 @@
 /**
  * The Roller chain sprockets add-on (0.9 SU.961) in CadCraft's own engine: CHAINS lists the table, CHAINSOURCES the catalogues, SPROCKET draws the real
  * outline (tooth by tooth: root and tip circles, one tooth per count), refuses what it cannot draw, and is one undo step.
- *   node public_html/assets/apps/cadcraft/dev/addons/chain/test/test.mjs
+ *   node public_html/assets/apps/cadcraft/0.14/addons/chain/test/test.mjs
  */
 import { setup } from './harness.mjs';
 import table from '../lib/chain-table.js';

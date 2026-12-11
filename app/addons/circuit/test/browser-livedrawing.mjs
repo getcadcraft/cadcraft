@@ -7,14 +7,14 @@
  * voltage, a press on the push button holds it, a drag on a resistor turns it, pause and step, pan and zoom move the overlay with the drawing, and Stop leaves
  * the drawing exactly as it was (object count, a SHA-256 of its content, the undo stack's length). Keep writes the switch into CLOSED in one undo step.
  * Live stops by itself when the add-on is switched off and when the drawing in the window is replaced. Prints how many parts it keeps up with here.
- *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/dev/addons/circuit/test/browser-livedrawing.mjs [--shots dir] [--base https://getcadcraft.com]
+ *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/0.14/addons/circuit/test/browser-livedrawing.mjs [--shots dir] [--base https://getcadcraft.com]
  */
 /**
  * browser-drawing.mjs — the circuit on the MAIN drawing, in the real page (0.12 CL.8): /lab/cadcraft in headless Chromium, the add-on switched on
  * (the same session and index route as browser-place.mjs). CRTODRAWING puts the add-on's sheet on the drawing; CRRUN reads the circuit back from
  * the drawing and prints node voltages that must equal the add-on's own run of the same sheet; the drawing's own MOVE and UNDO; CRPART and CRWIRE
  * by the command line; the drawing saved as DXF (R12 and 2000) with the drawing's own writer and opened again by its reader, in the page.
- *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/dev/addons/circuit/test/browser-drawing.mjs [--shots dir] [--base https://getcadcraft.com]
+ *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/0.14/addons/circuit/test/browser-drawing.mjs [--shots dir] [--base https://getcadcraft.com]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -49,7 +49,7 @@ await page.route(/\/dev\/addons\/index\.json(\?.*)?$/, async (route) => {
   if (!j.addons.includes('circuit')) j.addons.push('circuit');
   await route.fulfill({ response: r, json: j });
 });
-const CORE = '/assets/apps/cadcraft/dev/addons/circuit/core/';
+const CORE = '/assets/apps/cadcraft/0.14/addons/circuit/core/';
 const typeCmd = async (s, wait = 200) => { await page.evaluate(() => document.querySelectorAll('.nh-offer').forEach((n) => n.remove())); await page.click('[data-cmd-input]'); await page.keyboard.type(s); await page.keyboard.press('Enter'); await page.waitForTimeout(wait); };
 const idle = () => page.waitForFunction(() => !window.cadcraft.engine.busy, null, { timeout: 15000 });
 const history = () => page.$$eval('.cc-history li', (ls) => ls.map((l) => l.textContent));
@@ -256,7 +256,7 @@ try {
 
   // ---- stops by itself: another drawing in the window; the add-on switched off
   await live((L) => L.start({}));
-  await page.evaluate(async () => { const { Doc } = await import('/assets/apps/cadcraft/dev/doc.js'); window.__other = new Doc(); window.cadcraft.doc.swapContent(window.__other); });
+  await page.evaluate(async () => { const { Doc } = await import('/assets/apps/cadcraft/0.14/doc.js'); window.__other = new Doc(); window.cadcraft.doc.swapContent(window.__other); });
   await page.waitForTimeout(250);
   ok(!(await live((L) => L.state())).on && !(await overlay()), 'another drawing opened in the window: Live stopped by itself, overlay gone');
   await page.evaluate(() => window.cadcraft.doc.swapContent(window.__other));

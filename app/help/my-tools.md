@@ -66,4 +66,5 @@ The file is only read. Commands CadCraft does not have are listed by name, not g
 ## Good to know
 
 - Buttons are kept in this browser (or this desktop app), not in drawings.
+- To keep commands beside your blocks and hatches on tabs at the side, see [Tool palettes](topic:tool-palettes).
 - A button runs through the command line, so it is undone like anything you type: one {{key:Mod+Z}} per command it ran.

@@ -4,7 +4,7 @@
  * add-on in CadCraft's own engine: NEST on six 300 × 200 plates with a Ø80 hole each and two Ø200 discs, on 1000 × 500 plates with a 10 mm margin
  * and 5 mm spacing — every part placed, the sheets and copies drawn on their layers, the originals untouched, the exact re-check clean, one undo step;
  * a roll; NESTDXF's export; too big a part is named.
- *   node public_html/assets/apps/cadcraft/dev/addons/nesting/test/test.mjs
+ *   node public_html/assets/apps/cadcraft/0.14/addons/nesting/test/test.mjs
  */
 import { setup } from './harness.mjs';
 import { partsFrom, loopOf } from '../lib/parts.js';

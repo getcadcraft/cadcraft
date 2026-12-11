@@ -23,7 +23,7 @@ export function optionsPanel(api, ctx) {
     const label = (text, node) => { const l = mk('label', 'mep-opt-row', '', 'display:flex;align-items:center;gap:0.5rem;margin:0.25rem 0;font-size:0.8125rem'); l.append(mk('span', '', text, 'min-width:4.5rem'), node); return l; };
     const group = (text, buttons) => { const g = mk('div', 'mep-opt-group', '', 'margin:0.25rem 0'); g.append(mk('div', '', text, 'font-size:0.75rem;margin-bottom:0.125rem')); const row = mk('div', '', '', 'display:flex;gap:0.25rem;flex-wrap:wrap'); row.append(...buttons); g.append(row); return g; };
     const btn = (attr, val, text, active, icon, fn) => {
-      const b = mk('button', 'btn-line btn-sm-cc' + (active ? ' is-active' : ''), '', 'font-size:0.8125rem;padding:0.125rem 0.5rem;line-height:1.4;display:inline-flex;align-items:center;gap:0.25rem' + (active ? ';font-weight:600;outline:2px solid currentColor;outline-offset:-2px' : ''));
+      const b = mk('button', 'btn-line btn-xs-cc' + (active ? ' is-active' : ''));
       b.type = 'button'; b.setAttribute(attr, val); b.setAttribute('aria-pressed', active ? 'true' : 'false');
       if (icon) { const i = mk('i', 'bi ' + icon); i.setAttribute('aria-hidden', 'true'); b.append(i); }
       b.append(d.createTextNode(text));

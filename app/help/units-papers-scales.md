@@ -98,6 +98,7 @@ For dimensions, keep the sizes as paper sizes and set the overall scale ({{cmd:D
 
 Draw the model at full size and let CadCraft do the sums above for you.
 
+0. To make every new text or dimension annotative, tick {{ui:Annotative}} on its text style (`STYLE`) or dimension style (`DIMSTYLE`) once.
 1. Select the text or the dimensions that should keep their size on paper. In Properties tick {{ui:Annotative}}. {{ui:Size on paper}} then reads, for example, `2.5 mm at 1:50`.
 2. Type {{cmd:ANNOSCALE}} and the scale the drawing will be printed at, such as `1:100`.
 
@@ -123,6 +124,14 @@ The lists are saved in DWG and DXF as CadCraft's own data. Another program sees 
 A layer, or an object, can have a **lineweight** (0.05 to 2.11 mm) and a **linetype** (dashed, hidden, center, phantom, dot…). Set them in the right panel: with nothing selected, {{ui:Linetype}} and {{ui:Lineweight}} under {{ui:Current settings}} are what new objects get ({{ui:By layer}} to follow their layer), and the two under {{ui:Layer …}} are the current layer's own. With objects selected, the same two rows and {{ui:Linetype scale}} change those objects. The commands are {{cmd:LINETYPE}} (`LT`), {{cmd:LWEIGHT}} (`LW`) and {{cmd:LTSCALE}} (`LTS`).
 
 Linetypes show on screen and in plots. Their dashes are in drawing units: a metric drawing uses the ISO sizes (DASHED: 12.7 mm dashes), an inch drawing the inch ones (0.5"). If the dashes look too small or too large, change the drawing's {{ui:Linetype scale}} (LTSCALE): every dash and gap is multiplied by it; an object's own scale multiplies it again. A pattern too fine to see at all is drawn as a solid line.
+
+### Linetypes with text and shapes
+
+A linetype can carry letters or shapes in its gaps: a fence with X marks, a gas line with the letters GAS. They are drawn on screen and in plots at the linetype scale, turned with the line, and letters stay upright (never upside down). When linetype generation is on for a polyline the pattern runs round its corners; when it is off it starts again on each segment.
+
+Type {{cmd:LINETYPE}} to open the {{ui:Linetype manager}}: the list shows each linetype's name, description and a drawn preview. {{ui:Add ready set}} adds our own set: fence, gas, hot water, cold water, drain, power, data and property line (inch sizes, or metric in a metric drawing). {{ui:Load…}} reads a `.lin` file and lists its linetypes so you can tick which to bring in; a line that cannot be read is reported with its line number and the rest still load. {{ui:New…}} makes a linetype from typed dashes (a gap is a negative number) and, if you like, some text with its style, size and {{ui:Keep the text upright}}. {{ui:Delete}} removes a linetype of the drawing only when no object or layer uses it, and says how many do. {{ui:Save to file…}} writes the drawing's own linetypes to a `.lin` file. {{ui:Make current}} (or a double click) sets the linetype new objects get. Each change is one undo step. `-LINETYPE` asks at the command line, for scripts.
+
+A linetype that names a shape file the drawing does not have is drawn with dashes only, and the command line names the missing file once. The letters and shapes are kept when you save as DWG or DXF 2000 to 2018. Shapes from compiled shape files other than the standard set need the file loaded as a font. There is no editor for shapes.
 
 Lineweights print in plots, in mm on the paper whatever the scale. Lines with the {{ui:Default}} lineweight use the pen width chosen in the {{ui:Plot to PDF}} dialog (0.13 to 0.70 mm; 0.25 mm to start with); a lineweight of 0 prints as the thinnest line. On screen every line is one pixel wide until you press {{ui:LWT}} in the status bar (or type {{cmd:LWDISPLAY}}): then a lineweight above 0.25 mm draws wider (0.5 mm = 2 pixels) in the model, and at its true width on the paper on a sheet. The choice is kept in this browser.
 

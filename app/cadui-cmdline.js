@@ -12,10 +12,11 @@ import { activeUcs } from './ucs.js';
 import { deg, normAngle } from './geom.js';
 import { keypadPoint, insertAt as keyInsertAt, retype as keyRetype } from './keylayout.js';
 import { commandList, lookup } from './commands.js';
+import { matchCommands, closest, matchable } from './cmdmatch.js';   // FX.842: the commands closest to what was typed
 import { decimalComma, numberText, typedText } from './decimalcomma.js';   // ORS2.7: a decimal comma for typed values (setting, off by default)
 
 export function mountCadCmdline(ctx) {
-  const { CS, ui, settings, doc, view, updateCursorMode, fmtL } = ctx;
+  const { CS, ui, settings, doc, view, updateCursorMode, fmtL } = ctx;   // settings.cmdMatch: 'on' (default) | 'off' — Enter runs the closest command (cmdmatch.js)
 
   function print(s) {
     for (const line of String(s).split('\n')) {
@@ -110,6 +111,7 @@ export function mountCadCmdline(ctx) {
   function holdSpace() { ui.input.value += ' '; CS.fracHeld = true; ctx.status?.(t('app.frac_space')); }
 
   function submit() {
+    if (CS.plg?.typed(ui.input.value)) { ui.input.value = ''; suggest(); return; }   // MW.191: a radius or length for a hot polyline grip
     if (CS.fracHeld) {   // FX.531: "4 1/2" goes as it is; "4 " as 4; "10 5" as 10, then 5 at the next prompt
       CS.fracHeld = false;
       ctx.status?.('');   // the hint goes with the held space
@@ -121,6 +123,14 @@ export function mountCadCmdline(ctx) {
         return;
       }
       ui.input.value = ui.input.value.trimEnd();
+    }
+    if (settings.cmdMatch !== 'off' && !ctx.engine.waiting && !ctx.engine.running) {   // FX.842: Enter on part of a command name, at the Command: prompt only (never inside a command, never for a typed number, point or option, never LISP or scripts)
+      const part = ui.input.value.trim();
+      if (part && matchable(part) && !lookup(part)) {
+        const r = closest(part, commandList());
+        if (r?.name) { print(t('cmd.match.is', { typed: part, name: r.name })); ui.input.value = r.name; }
+        else if (r?.ambiguous) { print(t('cmd.match.several', { typed: part, list: r.ambiguous.join(', ') })); return; }   // the typed text stays in the box to go on with
+      }
     }
     { const keys = ctx.physLine.hint(ui.input.value); CS.keyHintNow = keys ? { of: ui.input.value, keys } : null; }   // ORS.25
     let dynSent = false;   // ORS2.7: what the cursor boxes built is already in point form
@@ -143,13 +153,14 @@ export function mountCadCmdline(ctx) {
     ui.suggest.textContent = '';
     delete ui.suggest.dataset.cmd;
     ctx.drop.hide();
-    if (!typed || ctx.engine.waiting) return;
+    if (!typed || ctx.engine.waiting || CS.plg?.typing()) return;
     { const starts = (w) => { const u = w.toUpperCase(); return commandList().some((c) => c.name.startsWith(u) || c.aliases.some((a) => a.startsWith(u))); };   // ORS.25: suggestions for letters typed with a non-Latin layout
       const alt = keyRetype(typed, starts, ctx.physLine.hint(ui.input.value)); if (alt) typed = alt.toUpperCase(); }
-    if (!/\s/.test(typed)) ctx.drop.show(commandList().filter((c) => c.name.startsWith(typed) || c.aliases.some((a) => a.startsWith(typed))).slice(0, 40));
+    const list = commandList(), byName = new Map(list.map((c) => [c.name, c]));
+    const found = matchCommands(typed, list, { max: 8 }).map((m) => byName.get(m.name)).filter(Boolean);   // FX.842: best match first (exact short name, starts, short name starts, words, letters)
+    if (!/\s/.test(typed)) ctx.drop.show(found);
     const exact = lookup(typed);
-    const list = commandList();
-    const hits = exact ? [list.find((c) => c.name === exact.name)] : list.filter((c) => c.name.startsWith(typed) || c.aliases.some((a) => a.startsWith(typed))).slice(0, 4);
+    const hits = exact ? [list.find((c) => c.name === exact.name)] : found.slice(0, 4);
     if (!hits.length || !hits[0]) { ui.suggest.textContent = t('app.no_such_command'); return; }
     ui.suggest.dataset.cmd = hits[0].name;
     ui.suggest.textContent = hits.map((c) => c.name + (c.aliases.length ? ' (' + c.aliases[0] + ')' : '')).join('   ') + (exact ? ' — ' + hits[0].help : '');

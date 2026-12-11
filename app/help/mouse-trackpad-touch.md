@@ -11,10 +11,21 @@ CadCraft is designed for a mouse with a wheel. Everything also works with a trac
 ## Wheel mouse
 
 - **Zoom:** roll the wheel. The drawing zooms about the crosshair, so point at what you want to see.
-- **Pan:** hold the wheel down and drag, or drag with the right button.
+- **Pan:** hold the wheel down and drag, or drag with the right button (starting anywhere but on a selected object).
+- **Move, copy or make a block of what is selected:** drag it with the right button; see below.
 - **Zoom to everything:** double-click the wheel, or click {{ui:Extents}}.
 - **Back to the view before:** click {{ui:Previous}} in the View group, or type `Z`, {{key:Enter}}, `P`, {{key:Enter}}. A run of wheel steps counts as one view, so one {{ui:Previous}} undoes it. Save views you come back to with {{cmd:NAMEDVIEW}} (`NV`).
 - **Enter:** right-click. The optional [marking menu](topic:marking-menu) does not change this: it opens with {{key:Alt+M}} or the command {{cmd:MARKMENU}}.
+
+### Drag selected objects with the right button
+
+1. Select the objects.
+2. Press the right button on one of them and drag. The selection follows the pointer. Where you pressed is the base point, and it takes an object snap if one is there. At the release point, object snaps, {{ui:Ortho}} and polar tracking work as they do in {{cmd:MOVE}}.
+3. Release. A menu opens at the pointer: {{ui:Move here}}, {{ui:Copy here}}, {{ui:Paste as block}} or {{ui:Cancel}}. The arrow keys and {{key:Enter}} work; {{key:Esc}} or a click elsewhere cancels.
+
+{{ui:Move here}} and {{ui:Copy here}} do what {{cmd:MOVE}} and {{cmd:COPY}} do. {{ui:Paste as block}} makes one block of the selection and places a reference where you released; the originals stay, and the clipboard is not touched. Each choice is one undo step.
+
+A drag that starts on empty space, or on an object that is not selected, pans as before, and a right-click without a drag is unchanged. The menu does not appear while a command is running, on the 3D tab, inside a sheet viewport, or with a pen or a finger. To have the drag pan instead, open {{ui:Settings}}, and under {{ui:CadCraft}} set {{ui:Right-button drag on selected objects}} to {{ui:Pan}}.
 
 ### The wheel pans instead of zooming
 

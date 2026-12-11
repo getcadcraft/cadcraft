@@ -570,6 +570,7 @@
   "fluidpower.limits.filter": "Uma resistência laminar (linear): sem entupimento, sem válvula de desvio, sem dependência da viscosidade, sem volume.",
   "fluidpower.paramdesc.flowmeter.qRated": "Vazão nominal.",
   "fluidpower.paramdesc.flowmeter.dpRated": "Perda de pressão na vazão nominal (pequena).",
+  "fluidpower.limits.flowmeter": "Informa a vazão exata que passa por ele (\"{id}.q\"); modelado como uma pequena resistência linear (um medidor sem queda de pressão real uniria duas redes), então ele causa a queda de pressão indicada. Sem tempo de resposta.",
   "fluidpower.paramdesc.airsupply.pressure": "Pressão manométrica da alimentação (6e5 = 6 bar).",
   "fluidpower.limits.airsupply": "Uma fonte de pressão ideal de capacidade ilimitada na temperatura de referência: sem compressor, sem secador, sem perdas na linha de alimentação, sem queda de pressão sob carga.",
   "fluidpower.paramdesc.reservoir.volume": "Volume.",

@@ -17,7 +17,7 @@ export class LispError extends Error {
   constructor(message, extra = {}) { super(message); this.name = 'LispError'; Object.assign(this, extra); }
 }
 /** (exit) / (quit) and a cancelled prompt: *error* hears these messages as AutoLISP's own. "Function cancelled" keeps AutoCAD's spelling (two l's):
- *  routines compare the message letter for letter, so it is not ours to respell. */
+ *  routines compare the message letter for letter, so it is not ours to respell (tools/lang/us-spelling-allow.json). */
 export const MSG_CANCEL = 'Function cancelled';
 export const MSG_QUIT = 'quit / exit abort';
 

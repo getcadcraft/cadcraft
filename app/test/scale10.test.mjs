@@ -3,7 +3,7 @@
 /**
  * scale10.test.mjs: session scale-10 (0.10 PERF.20), CadCraft's DXF reader. A DXF read from the parts of its text (textin.js) must give
  * exactly the drawing the whole string gave, for every encoding path of dxfPartsOf, and a text over one V8 string must read.
- *   node public_html/assets/apps/cadcraft/dev/test/scale10.test.mjs
+ *   node public_html/assets/apps/cadcraft/0.14/test/scale10.test.mjs
  */
 import fs from 'node:fs';
 import path from 'node:path';

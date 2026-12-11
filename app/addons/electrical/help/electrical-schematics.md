@@ -51,7 +51,7 @@ Wires of a protective earth (PE) or PEN potential can be drawn dash-dot (PE) or 
 
 A potential counts as PE when it touches an earth symbol, or a pin, terminal number, wire number or continuation arrow is named PE, or one of its wires lies on a wire layer with PE in its name (`EL-WIRE-PE`; `EL-WIRE-GNYE`, green-yellow, counts too). PEN works the same by the name PEN. Names are read as whole words without regard to case: `PE` and `PE1` count, `OPEN` and `SPEED` do not; `EL-WIRE-BU-1.5` is not PE.
 
-- A new drawing (first {{cmd:ELSHEET}}) starts with this on. A drawing made before keeps its wires as they are until you switch it on: the Electrical panel shows one line with an {{ui:On}} button, or type {{cmd:ELPROTECT}} (`ELPE`) and choose {{ui:On}}. The same command sets the line type for PE and PEN (the drawing's standard types, such as DASHDOT, DASHED, CENTER) and switches off. The setting is kept with the drawing, on its first sheet frame, so a drawing needs a sheet first.
+- A new drawing (first {{cmd:ELSHEET}}) starts with this on. A drawing made before keeps its wires as they are until you switch it on: the Electrical panel shows one line with an {{ui:On}} button, or type {{cmd:ELPROTECT}} (`ELPE`) and choose {{ui:On}}. The same command sets the line type for PE and PEN (the drawing's standard types, such as DASHDOT, DASHED, CENTER) and switches off. The setting is kept with the drawing, on its first sheet frame (not the cover sheet), so a drawing needs a sheet first.
 - Update changes every wire piece of the potential, across T junctions, and says how many it changed. A wire whose line type you set by hand is left alone and counted ("1 left as set by hand").
 - A wire Update changed goes back to ByLayer when its potential is no longer PE or PEN, or when the setting is switched off. Undo of Update restores every line type.
 - A potential named both PE and PEN is a warning in {{cmd:ELCHECK}}; its wires take the PEN line type.
@@ -69,3 +69,13 @@ Everything with one designation (`=A1+S1-K1`) is one device. The coil lists its 
 ## Cables
 
 {{cmd:ELCABLE}} draws a cable mark across the wires it carries: click either side of the wires, then give the cable's tag (`-W1`) and type. The cable list shows a core for every wire the mark crosses.
+
+The command also asks how the cores are named (the last choice is the default):
+
+- **Number**: 1, 2, 3 in the order the mark crosses the wires.
+- **Conductor**: L, N, PE for three cores; L1, L2, L3, PE for four; L1, L2, L3, N, PE for five.
+- **Color**: the letter codes of the harmonized cable core colors (IEC 60757): BN brown, BK black, GY gray, BU blue, GNYE green-yellow. Three cores are BN, BU, GNYE; four BN, BK, GY, GNYE; five BN, BK, GY, BU, GNYE. The order is ours, to check against the cable maker's own table.
+- **Own** names: the names start as numbers; type over them.
+- **None**: an older mark: numbered by crossing, no marks.
+
+The name of each core is drawn as a small text beside the slash where a wire crosses it. The marks are redrawn when wires are added or removed under the slash (and by {{cmd:ELUPDATE}}), and removed with the mark. Select the mark and open {{ui:Properties}} › Electrical to change the scheme, hide the marks, or type over the name and color of any core; the list and the marks follow. Two cores with the same name, or more wires than named cores, show in {{cmd:ELCHECK}}. A sixth wire under a five-core mark has no name until you type one. Changing the scheme names the cores again, so typed names are lost.

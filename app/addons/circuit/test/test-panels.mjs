@@ -5,7 +5,7 @@
  * Proves: the Properties fields of a circuit block (name, every typed value with its unit, a switch as a tick box) and that an edit through applyValue is ONE undo
  * step and changes the solved voltage; writeSymbolAttrs (what Pick a component does) is one undo step and leaves the tag; clearCircuit is one undo step;
  * a selected wire, a net name or two parts give no fields; the checks of a drawing name a floating pin and map back to the entity; every text key the panels use is in en.json.
- *   node public_html/assets/apps/cadcraft/dev/addons/circuit/test/test-panels.mjs
+ *   node public_html/assets/apps/cadcraft/0.14/addons/circuit/test/test-panels.mjs
  */
 import fs from 'node:fs';
 import path from 'node:path';

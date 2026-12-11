@@ -22,7 +22,7 @@ const DRAG_TYPE = 'application/x-cadcraft-blocksx';
 const SHOWN = 300;
 const CSS = `
 .cc-blocksx-tools { display: flex; gap: .4rem; align-items: center; margin-bottom: .4rem; }
-.cc-blocksx-tools .cc-input { flex: 1 1 auto; background: #fff; color: #111; }
+.cc-blocksx-tools .cc-input { flex: 1 1 auto; }
 .cc-blocksx-view { display: inline-flex; flex: none; }
 .cc-blocksx-view button { font: inherit; line-height: 1; padding: .25rem .4rem; border: var(--pen-1) solid var(--line); background: var(--sheet); color: var(--ink); cursor: pointer; }
 .cc-blocksx-view button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
@@ -57,7 +57,7 @@ const CSS = `
 .cc-blocksx-lib .cc-blocks { margin-top: .3rem; }
 `;
 
-function svgThumb(th, size, label) {
+export function svgThumb(th, size, label) {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 ' + size + ' ' + size);
   svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '1.25');

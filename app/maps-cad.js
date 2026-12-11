@@ -7,6 +7,8 @@
  *                            is on its grid when the drawing is not in the system's own coordinates), the internet switch,
  *                            layers (XYZ tiles, WMS, WMTS, ArcGIS, a picture + world file), their order and opacity
  *
+ *   GEOGRAPHICLOCATION (GEO) the same dialog on the location part, or an EPSG number / WKT text typed at the prompt sets the system
+ *
  *   installMaps({ root, attrib, view, doc, say, busy, ask, refocus }) → { paint(ctx, T, view), ensure(), api() }
  *   The system and the layers are the drawing's (0.6 GEO-DWG): doc.meta.geo (geodwg.js), saved in DWG and DXF, each change
  *   one undo step; pictures from files are not kept. Only the internet switch is this browser's (localStorage
@@ -26,6 +28,15 @@ commandRegistry.add('MAPLAYERS', ['ML', 'GEOMAP'], async (c) => {
   const ml = await current.ensure();
   ml.openDialog();
 }, { noRepeat: true, keepSelection: true, help: () => t('ml.cmd.help') });
+
+// 0.14 MW.529: the drawing's location. No typed text: the dialog on its location part; an EPSG number or WKT text: the system is set without it.
+commandRegistry.add('GEOGRAPHICLOCATION', ['GEO'], async (c) => {
+  if (!current) { c.print(t('ml.nobrowser')); return; }
+  const ml = await current.ensure();
+  const typed = (await c.string(t('ml.geo.ask'), { default: '' })).trim();
+  if (!typed) { await ml.openDialog({ location: true }); return; }
+  c.print(ml.setSystemText(typed).message);
+}, { noRepeat: true, keepSelection: true, help: () => t('ml.geo.help') });
 
 export function installMaps({ root, attrib, view, doc, say, busy, ask, refocus }) {
   let pickSrc = null, ml = null, lib = null, crsLib = null, loading = null, crsCache = { key: '', crs: null };

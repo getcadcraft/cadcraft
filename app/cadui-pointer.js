@@ -71,7 +71,8 @@ export function mountCadPointer(ctx) {
       return true;
     }
     if (ctx.touchPts.size > 2) return true;
-    CS.longPress = setTimeout(() => { if (CS.down && !CS.down.moved && !CS.drag) { CS.down = null; navigator.vibrate?.(15); rightClick(); } }, 550);
+    // 0.14 MW.325: with the object menu on, a long press on an object opens it (else it is the right click)
+    CS.longPress = setTimeout(() => { if (CS.down && !CS.down.moved && !CS.drag) { const d = CS.down; CS.down = null; navigator.vibrate?.(15); if (!host.objMenu?.longPress(d)) rightClick(); } }, 550);
     return false;
   }
   function touchMove(e) {
@@ -81,7 +82,7 @@ export function mountCadPointer(ctx) {
     const [a, b] = [...ctx.touchPts.values()];
     const d = Math.hypot(a.x - b.x, a.y - b.y), c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     view.panBy(c.x - CS.pinch.c.x, c.y - CS.pinch.c.y);
-    if (d > 10 && CS.pinch.d > 10) view.zoomAt(c.x - view.x0, c.y - view.y0, d / CS.pinch.d);
+    if (d > 10 && CS.pinch.d > 10) view.zoomAt(c.x - view.x0 - view.mirrorShift(c.x, c.y), c.y - view.y0, d / CS.pinch.d);
     CS.pinch = { d, c };
     return true;
   }

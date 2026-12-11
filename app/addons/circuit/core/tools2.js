@@ -20,7 +20,7 @@ const list = (s) => String(s).split(/[\s,;]+/).filter(Boolean).map(parseValue);
 
 export function mountTools2(doc, { t, spice, download, storage }) {
   const h = (tag, attrs = {}, kids = []) => { const e = doc.createElement(tag); for (const k in attrs) { if (k === 'text') e.textContent = attrs[k]; else if (attrs[k] !== false && attrs[k] !== undefined) e.setAttribute(k, attrs[k] === true ? '' : attrs[k]); } e.append(...[].concat(kids).filter(Boolean)); return e; };
-  const btn = (key, run, attrs = {}) => { const b = h('button', { type: 'button', class: 'cr-btn', text: t(key), ...attrs }); b.addEventListener('click', run); return b; };
+  const btn = (key, run, attrs = {}) => { const b = h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', text: t(key), ...attrs }); b.addEventListener('click', run); return b; };
   const fold = (id, body) => h('details', { class: 'cr-fold', 'data-cr-tool': id }, [h('summary', {}, [h('span', { text: t('circuit.' + id + '.title') }), h('i', { class: 'bi bi-chevron-right', 'aria-hidden': 'true' })]), h('div', { class: 'cr-foldbody' }, body)]);
   const note = (key, vars, cls = 'cr-note') => h('p', { class: cls, text: t(key, vars || {}) });
   const table = (rows, attrs = {}) => { const tb = h('table', { class: 'cr-table', ...attrs }); for (const r of rows) tb.append(h('tr', r.attrs || {}, [h(r.head ? 'th' : 'td', { text: r.cells[0] }), ...r.cells.slice(1).map((c) => h(r.head ? 'th' : 'td', { class: r.head ? '' : 'n', text: c }))])); return tb; };
@@ -28,7 +28,7 @@ export function mountTools2(doc, { t, spice, download, storage }) {
   const kept = (k, d) => { try { const v = storage && storage.get(k); return v === undefined || v === null ? d : v; } catch { return d; } };
   const field = (ns, key, def, { unit = '', wide = false, area = false, choices = null } = {}) => {
     const id = 'cr-' + ns + '-' + key, saved = kept(ns + '.' + key, def);
-    const inp = choices ? h('select', { id, ['data-cr-' + ns]: key }, choices.map((c) => h('option', { value: c, text: t('circuit.' + ns + '.' + key + '.' + c) }))) : area ? h('textarea', { id, ['data-cr-' + ns]: key, rows: 2, spellcheck: 'false' }) : h('input', { id, ['data-cr-' + ns]: key, autocomplete: 'off', spellcheck: 'false', type: 'text' });
+    const inp = choices ? h('select', { class: 'field-cc',  id, ['data-cr-' + ns]: key }, choices.map((c) => h('option', { value: c, text: t('circuit.' + ns + '.' + key + '.' + c) }))) : area ? h('textarea', { class: 'field-cc',  id, ['data-cr-' + ns]: key, rows: 2, spellcheck: 'false' }) : h('input', { class: 'field-cc',  id, ['data-cr-' + ns]: key, autocomplete: 'off', spellcheck: 'false', type: 'text' });
     inp.value = String(saved); if (choices && !choices.includes(inp.value)) inp.value = def;
     inp.addEventListener('change', () => keep(ns + '.' + key, inp.value));
     return { el: h('label', { class: 'cr-f' + (wide || area ? ' cr-wide' : ''), for: id }, [h('span', { text: t('circuit.' + ns + '.f.' + key) + (unit ? ' (' + unit + ')' : '') }), inp]), inp, num: () => num(inp.value), text: () => inp.value, set: (v) => { inp.value = String(v); keep(ns + '.' + key, inp.value); } };
@@ -77,10 +77,10 @@ export function mountTools2(doc, { t, spice, download, storage }) {
     h('div', { class: 'cr-row' }, [
       btn('circuit.lib.open', () => pickFiles('.lib,.mod,.sub,.cir,.sp,.spice,.txt,.inc', true, addLibs), { 'data-cr-lib-act': 'open' }),
       btn('circuit.lib.example', () => addLibs([{ name: 'example.lib', text: MD.EXAMPLE_LIBRARY }]), { 'data-cr-lib-act': 'example' }),
-      btn('circuit.lib.clear', () => { libs.length = 0; libOut.textContent = ''; showLib(); }, { 'data-cr-lib-act': 'clear' }),
+      btn('circuit.lib.clear', () => { libs.length = 0; libOut.textContent = ''; showLib(); }, { 'data-cr-lib-act': 'clear', class: 'cr-btn btn-line btn-danger btn-xs-cc' }),
     ]),
     libInfo, grid([lf.section]),
-    h('div', { class: 'cr-row' }, [btn('circuit.lib.apply', applyLib, { 'data-cr-lib-act': 'apply', class: 'cr-btn is-primary' }), btn('circuit.lib.applyrun', () => { if (applyLib()) spice.run(); }, { 'data-cr-lib-act': 'applyrun' })]),
+    h('div', { class: 'cr-row' }, [btn('circuit.lib.apply', applyLib, { 'data-cr-lib-act': 'apply', class: 'cr-btn is-primary btn-plot btn-xs-cc' }), btn('circuit.lib.applyrun', () => { if (applyLib()) spice.run(); }, { 'data-cr-lib-act': 'applyrun' })]),
     libOut,
   ]);
   showLib();
@@ -129,7 +129,7 @@ export function mountTools2(doc, { t, spice, download, storage }) {
     grid([wf.vdc, wf.m, wf.cosphi, wf.tamb, wf.tjmax, wf.inject, wf.currents, wf.freqs]),
     h('h4', { class: 'cr-sub', text: t('circuit.wbg.device') }),
     grid([wf.sync, wf.vref, wf.kv, wf.qg, wf.vg, wf.rthT, wf.rthD, wf.tdead, wf.von, wf.eon, wf.eoff, wf.vsd, wf.err]),
-    h('div', { class: 'cr-row' }, [btn('circuit.wbg.run', runWbg, { 'data-cr-wbg-act': 'run', class: 'cr-btn is-primary' }), btn('circuit.wbg.csv', csvOf, { 'data-cr-wbg-act': 'csv' })]),
+    h('div', { class: 'cr-row' }, [btn('circuit.wbg.run', runWbg, { 'data-cr-wbg-act': 'run', class: 'cr-btn is-primary btn-plot btn-xs-cc' }), btn('circuit.wbg.csv', csvOf, { 'data-cr-wbg-act': 'csv' })]),
     wbgOut,
   ]);
 
@@ -166,7 +166,7 @@ export function mountTools2(doc, { t, spice, download, storage }) {
     note('circuit.drive.intro'), note('circuit.drive.tables'),
     h('div', { class: 'cr-row' }, [btn('circuit.drive.example', () => { const M0 = DR.EXAMPLE_MACHINE; tf.poles.set(M0.poles); tf.rs.set(M0.rs); tf.ld.set(M0.ld); tf.lq.set(M0.lq); tf.psi.set(M0.psi); }, { 'data-cr-drive-act': 'example' })]),
     grid([tf.poles, tf.rs, tf.ld, tf.lq, tf.psi, tf.vdc, tf.fsw, tf.vmax, tf.torque, tf.rpm, tf.imax, tf.torques, tf.rpms]),
-    h('div', { class: 'cr-row' }, [btn('circuit.drive.run', runDrive, { 'data-cr-drive-act': 'run', class: 'cr-btn is-primary' }), btn('circuit.drive.runmap', runMap, { 'data-cr-drive-act': 'map' })]),
+    h('div', { class: 'cr-row' }, [btn('circuit.drive.run', runDrive, { 'data-cr-drive-act': 'run', class: 'cr-btn is-primary btn-plot btn-xs-cc' }), btn('circuit.drive.runmap', runMap, { 'data-cr-drive-act': 'map' })]),
     driveOut,
   ]);
 
@@ -188,7 +188,7 @@ export function mountTools2(doc, { t, spice, download, storage }) {
     if (r.wave) chgOut.append(lineChart(doc, { x: r.wave.t.map((x) => x * 1e6), series: [{ name: t('circuit.chg.il'), y: r.wave.i }], xlabel: t('circuit.chg.us'), ylabel: t('res.amps'), label: t('circuit.chg.chart'), height: 170 }));
     chgOut.append(note('circuit.chg.model'), note('circuit.aid')); return r;
   };
-  const chgFold = fold('chg', [note('circuit.chg.intro'), grid(Object.values(cf)), h('div', { class: 'cr-row' }, [btn('circuit.chg.run', runChg, { 'data-cr-chg-act': 'run', class: 'cr-btn is-primary' })]), chgOut]);
+  const chgFold = fold('chg', [note('circuit.chg.intro'), grid(Object.values(cf)), h('div', { class: 'cr-row' }, [btn('circuit.chg.run', runChg, { 'data-cr-chg-act': 'run', class: 'cr-btn is-primary btn-plot btn-xs-cc' })]), chgOut]);
 
   // ============================================================================================ 5 loop gain
   const lpf = { kind: field('loop', 'kind', 'buck', { choices: ['buck', 'boost', 'buckboost'] }), vg: field('loop', 'vg', '24', { unit: 'V' }), duty: field('loop', 'duty', '0.5'), l: field('loop', 'l', '100u', { unit: 'H' }), c: field('loop', 'c', '100u', { unit: 'F' }), r: field('loop', 'r', '5', { unit: 'Ω' }),
@@ -219,7 +219,7 @@ export function mountTools2(doc, { t, spice, download, storage }) {
     loopOut.append(lineChart(doc, { x: lg.f, xlog: true, series: [{ name: t('circuit.loop.mag'), y: lg.mag }], xlabel: t('res.freq'), ylabel: t('res.db'), label: t('circuit.loop.chartmag'), height: 170 }), lineChart(doc, { x: lg.f, xlog: true, series: [{ name: t('circuit.loop.phase'), y: lg.phase }], xlabel: t('res.freq'), ylabel: t('circuit.loop.degrees'), label: t('circuit.loop.chartphase'), height: 170 }), note('circuit.loop.model'), note('circuit.aid'));
     loopLast = { model, gc, lg }; return loopLast;
   };
-  const loopFold = fold('loop', [note('circuit.loop.intro'), grid([lpf.kind, lpf.vg, lpf.duty, lpf.l, lpf.c, lpf.r, lpf.rl, lpf.ron, lpf.rd, lpf.rc, lpf.vm, lpf.hf, lpf.comp, lpf.fc, lpf.k, lpf.zeros, lpf.poles, lpf.integ]), h('div', { class: 'cr-row' }, [btn('circuit.loop.run', runLoop, { 'data-cr-loop-act': 'run', class: 'cr-btn is-primary' })]), loopOut]);
+  const loopFold = fold('loop', [note('circuit.loop.intro'), grid([lpf.kind, lpf.vg, lpf.duty, lpf.l, lpf.c, lpf.r, lpf.rl, lpf.ron, lpf.rd, lpf.rc, lpf.vm, lpf.hf, lpf.comp, lpf.fc, lpf.k, lpf.zeros, lpf.poles, lpf.integ]), h('div', { class: 'cr-row' }, [btn('circuit.loop.run', runLoop, { 'data-cr-loop-act': 'run', class: 'cr-btn is-primary btn-plot btn-xs-cc' })]), loopOut]);
 
   // ============================================================================================ 6 spread
   const sf = { rules: field('spread', 'rules', 'R 5%\nC 10% gauss\nL 20%', { area: true }), measure: field('spread', 'measure', 'op', { choices: ['op', 'ac', 'tran'] }), node: field('spread', 'node', 'out'), at: field('spread', 'at', '1k', { unit: 'Hz / s' }), tran: field('spread', 'tran', 'final', { choices: ['final', 'mean', 'peak', 'rms'] }),
@@ -280,7 +280,7 @@ export function mountTools2(doc, { t, spice, download, storage }) {
     if (mc.ran < n) spreadOut.append(note('circuit.spread.budget', { ran: mc.ran, n }, 'cr-warn'));
     spreadOut.append(note('circuit.spread.mcnote', { seed, method: t('circuit.spread.method.' + mc.method) }), note('circuit.aid')); spreadLast = { mc }; return spreadLast;
   };
-  const spreadFold = fold('spread', [note('circuit.spread.intro'), grid([sf.rules, sf.measure, sf.node, sf.at, sf.tran, sf.mode, sf.method, sf.n, sf.seed, sf.lo, sf.hi]), h('div', { class: 'cr-row' }, [btn('circuit.spread.run', runSpread, { 'data-cr-spread-act': 'run', class: 'cr-btn is-primary' })]), spreadOut]);
+  const spreadFold = fold('spread', [note('circuit.spread.intro'), grid([sf.rules, sf.measure, sf.node, sf.at, sf.tran, sf.mode, sf.method, sf.n, sf.seed, sf.lo, sf.hi]), h('div', { class: 'cr-row' }, [btn('circuit.spread.run', runSpread, { 'data-cr-spread-act': 'run', class: 'cr-btn is-primary btn-plot btn-xs-cc' })]), spreadOut]);
 
   const el = h('div', { class: 'cr-tools2', 'data-cr-tools2': '1' }, [libFold, wbgFold, driveFold, chgFold, loopFold, spreadFold]);
   return { el, lib: { add: addLibs, apply: applyLib, libs: () => libs }, wbg: { run: runWbg, last: () => wbgLast }, drive: { run: runDrive, map: runMap }, chg: { run: runChg }, loop: { run: runLoop, last: () => loopLast }, spread: { run: runSpread, last: () => spreadLast } };

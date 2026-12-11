@@ -110,12 +110,12 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
   $.close = el('button', { type: 'button', className: 'cc-x', 'aria-label': t('lib.panel.close') }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
   $.dlg = el('dialog', { className: 'cc-dialog cc-lib', 'aria-labelledby': 'cc-lib-h', dataset: { lib: '' } },
     el('div', { className: 'cc-lib-frame' },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-lib-h' }, t('lib.panel.library')), $.close),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-lib-h' }, t('lib.panel.library')), $.close),
       el('div', { className: 'cc-lib-bar' }, $.tabs, $.feedSel, $.pickFile, $.file, el('span', { className: 'cc-lib-links' }, $.updates, $.credits, $.partsBtn, $.sign)),
       $.searchForm,
       $.std,
       $.body,
-      el('div', { className: 'cc-plot-foot' }, $.msg)));
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' }, $.msg)));
   root.append($.dlg);
   $.close.addEventListener('click', () => $.dlg.close());
   $.dlg.addEventListener('close', () => { if (pickResolve) { const r = pickResolve; pickResolve = null; r(pending); pending = null; } });
@@ -494,7 +494,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
       keepBtn.addEventListener('click', () => keepMine(card, keepBtn));
     }
     if (card.mine) {
-      dropBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { libUnkeep: '' } }, t('lib.panel.mine.remove'));
+      dropBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger', dataset: { libUnkeep: '' } }, t('lib.panel.mine.remove'));
       dropBtn.addEventListener('click', () => removeMine(card));
     }
     const mm = [card.maker, card.model].filter(Boolean).join(' ');

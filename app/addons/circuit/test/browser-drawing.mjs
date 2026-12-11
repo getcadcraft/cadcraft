@@ -5,7 +5,7 @@
  * (the same session and index route as browser-place.mjs). CRTODRAWING puts the add-on's sheet on the drawing; CRRUN reads the circuit back from
  * the drawing and prints node voltages that must equal the add-on's own run of the same sheet; the drawing's own MOVE and UNDO; CRPART and CRWIRE
  * by the command line; the drawing saved as DXF (R12 and 2000) with the drawing's own writer and opened again by its reader, in the page.
- *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/dev/addons/circuit/test/browser-drawing.mjs [--shots dir] [--base https://getcadcraft.com]
+ *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/0.14/addons/circuit/test/browser-drawing.mjs [--shots dir] [--base https://getcadcraft.com]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -40,7 +40,7 @@ await page.route(/\/dev\/addons\/index\.json(\?.*)?$/, async (route) => {
   if (!j.addons.includes('circuit')) j.addons.push('circuit');
   await route.fulfill({ response: r, json: j });
 });
-const CORE = '/assets/apps/cadcraft/dev/addons/circuit/core/';
+const CORE = '/assets/apps/cadcraft/0.14/addons/circuit/core/';
 const typeCmd = async (s, wait = 200) => { await page.evaluate(() => document.querySelectorAll('.nh-offer').forEach((n) => n.remove())); await page.click('[data-cmd-input]'); await page.keyboard.type(s); await page.keyboard.press('Enter'); await page.waitForTimeout(wait); };
 const idle = () => page.waitForFunction(() => !window.cadcraft.engine.busy, null, { timeout: 15000 });
 const history = () => page.$$eval('.cc-history li', (ls) => ls.map((l) => l.textContent));
@@ -151,7 +151,7 @@ try {
 
   // ---- the drawing in a file: DXF R12 and 2000 with the drawing's own writer and reader, opened again in the page
   const files = await page.evaluate(async (core) => {
-    const { Doc } = await import('/assets/apps/cadcraft/dev/doc.js'), { writeDxf, readDxf } = await import('/assets/apps/cadcraft/dev/dxf.js'), { writeDxf2000 } = await import('/assets/apps/cadcraft/dev/dxf2000.js');
+    const { Doc } = await import('/assets/apps/cadcraft/0.14/doc.js'), { writeDxf, readDxf } = await import('/assets/apps/cadcraft/0.14/dxf.js'), { writeDxf2000 } = await import('/assets/apps/cadcraft/0.14/dxf2000.js');
     const FD = await import(core + 'fromdrawing.js'), SIM = await import(core + 'sim.js');
     const src = window.cadcraft.doc, out = [];
     for (const [name, w] of [['DXF R12', writeDxf], ['DXF 2000', writeDxf2000]]) {

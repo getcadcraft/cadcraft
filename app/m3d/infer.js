@@ -290,6 +290,40 @@ function rayTriA(o, d, T, q) {
 
 const startsWith = (path, pre) => pre.every((x, i) => path[i] === x);
 
+/**
+ * 0.14 MW.237, "Soft edges dashed": the soft and hidden edges of the open context, which pick() and the index leave out.
+ * `def` and `m` are the open context's definition and matrix. pickSoftEdge → {t: 'e', id} nearest the pointer (not behind a
+ * face) or null; softEdgesIn → those inside a window (or touching it, for a crossing window).
+ */
+export function pickSoftEdge(sc, cam, x, y, { def, m, path = [], radius = 7 }) {
+  const ray = cam.ray(x, y), vp = cam.viewProj();
+  const occ = faceHit(sc, ray, (f) => startsWith(f.path, path));
+  let best = null;
+  for (const [id, e] of def.edges) {
+    if (!e.soft && !e.hidden) continue;
+    const r = rayToSegment(ray.o, ray.d, apply(m, def.verts.get(e.a)), apply(m, def.verts.get(e.b)));
+    if (r.t < 0 || (sc.keep && !sc.keep(r.onSeg))) continue;
+    const s = cam.project(r.onSeg, vp);
+    if (!s) continue;
+    const d = Math.hypot(s[0] - x, s[1] - y);
+    if (d > radius || (best && d >= best.d)) continue;
+    if (occ && r.t > occ.t + Math.max(1e-4, occ.t * 1e-3)) continue;
+    best = { d, id };
+  }
+  return best ? { t: 'e', id: best.id } : null;
+}
+export function softEdgesIn(cam, rect, crossing, { def, m }) {
+  const vp = cam.viewProj(), out = [];
+  const x0 = Math.min(rect.x0, rect.x1), x1 = Math.max(rect.x0, rect.x1), y0 = Math.min(rect.y0, rect.y1), y1 = Math.max(rect.y0, rect.y1);
+  const inside = (s) => s && s[0] >= x0 && s[0] <= x1 && s[1] >= y0 && s[1] <= y1;
+  for (const [id, e] of def.edges) {
+    if (!e.soft && !e.hidden) continue;
+    const a = cam.project(apply(m, def.verts.get(e.a)), vp), b = cam.project(apply(m, def.verts.get(e.b)), vp);
+    if (a && b && (crossing ? segRect(a, b, x0, y0, x1, y1) : inside(a) && inside(b))) out.push({ t: 'e', id });
+  }
+  return out;
+}
+
 function faceHit(sc, ray, filter) {
   if (sc.hit) return sc.hit(ray, filter);
   let best = null;

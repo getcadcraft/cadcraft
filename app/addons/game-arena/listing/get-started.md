@@ -1,0 +1,3 @@
+- Switch the add-on on in Settings, Add-ons, then press the Arena button in the toolbar (or type ARENA).
+- Pick a mode and a level and press Play. In an empty drawing the demo level is drawn for you. Or draw a few rooms with the Line and Polyline tools first and choose "My drawing".
+- Click in the picture to look with the mouse. W A S D move, click or Space shoots, 1 to 6 change weapon, G throws a grenade, Tab shows the plan over your drawing, Esc pauses. When the match ends, press "Map my match on a sheet".

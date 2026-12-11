@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * make-sample.mjs — write the Electrical sample project (sample.mjs) as DWG 2018 and DXF 2000.
- *   node public_html/assets/apps/cadcraft/dev/addons/electrical/test/make-sample.mjs --out <dir> [--std iec|ansi]
+ *   node public_html/assets/apps/cadcraft/0.14/addons/electrical/test/make-sample.mjs --out <dir> [--std iec|ansi]
  * Writes <dir>/electrical-sample.dwg and .dxf (for fixtures/electrical/; the folder's owner places them).
  */
 import fs from 'node:fs';

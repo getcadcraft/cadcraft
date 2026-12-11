@@ -178,10 +178,25 @@ export const mapOf = (item) => item.space.map;
 /** Natural order of strings with numbers in them ("2" < "10"). */
 const natural = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true });
 
+/**
+ * MW.524 terminal blocks: a terminal symbol with LEVELS 2 to 4 is one level of a block; its P1 reads "12.2" (number, a dot, the level).
+ * → {no: the block's number ("12"), level: 1..levels (0 when the block has one level), levels: 1..4, label: P1 as drawn}.
+ * A terminal with no LEVELS (every old drawing) is one level: no and label are P1 and the level is 0.
+ */
+export function terminalLevel(d) {
+  const p1 = String(d.attrs?.P1 ?? '').trim();
+  const levels = Math.min(4, Math.max(1, Math.floor(Number(String(d.attrs?.LEVELS ?? '').trim()) || 1)));
+  if (levels < 2) return { no: p1, level: 0, levels: 1, label: p1 };
+  const m = /^(.*)\.(\d+)$/.exec(p1);
+  const level = m ? Number(m[2]) : Math.floor(Number(String(d.attrs?.LEVEL ?? '').trim()) || 1);
+  return { no: m ? m[1] : p1, level, levels, label: p1 };
+}
+
 /** The terminals of a drawing in the terminal plan's order: strip, then number, then place. Second drawings are left out. */
 export function terminalsInOrder(model) {
   const terms = model.devices.filter((d) => d.role === 'terminal' && !d.rep);
-  return terms.sort((a, b) => natural(a.fullTag, b.fullTag) || natural(a.attrs.P1 || '', b.attrs.P1 || '') || placeOrder(a, b));
+  const lv = new Map(terms.map((d) => [d, terminalLevel(d)]));
+  return terms.sort((a, b) => natural(a.fullTag, b.fullTag) || natural(lv.get(a).no, lv.get(b).no) || (lv.get(a).level - lv.get(b).level) || placeOrder(a, b));
 }
 
 /**

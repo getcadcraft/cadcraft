@@ -62,7 +62,7 @@ export function installHatchLibrary({ root, doc, host, el, t, print, focusComman
     const filterSel = el('select', { className: 'cc-input', 'aria-label': t('hatchlib.filter'), dataset: { hlFilter: '' } }, ...FILTERS.map((f) => el('option', { value: f }, t('hatchlib.filter.' + f))));
     filterSel.addEventListener('change', () => { filter = filterSel.value; renderGrid(); });
 
-    const btn = (key, label, ic, fn, title = '', primary = false) => el('button', { type: 'button', className: primary ? 'btn-plot btn-sm-cc' : 'btn-line btn-sm-cc', dataset: { hlAct: key }, title: title || label, onclick: () => fn() }, icon(ic), ' ', label);
+    const btn = (key, label, ic, fn, title = '', primary = false) => el('button', { type: 'button', className: (primary ? 'btn-plot btn-sm-cc' : 'btn-line btn-sm-cc') + (key === 'remove' ? ' btn-danger' : ''), dataset: { hlAct: key }, title: title || label, onclick: () => fn() }, icon(ic), ' ', label);
 
     // ------------------------------------------------------------ the grid
     // removing a focused field fires its blur and change handlers, which can ask for another render: one at a time, the later asks wait
@@ -264,14 +264,14 @@ export function installHatchLibrary({ root, doc, host, el, t, print, focusComman
     }
 
     const dlg = el('dialog', { className: 'cc-dialog cc-ask cc-hldlg', 'aria-labelledby': 'cc-hl-title', dataset: { hatchLib: '' } },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-hl-title' }, t('hatchlib.title'))),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-hl-title' }, t('hatchlib.title'))),
       el('div', { className: 'cc-hl-body' },
         el('div', { className: 'cc-hl-left' },
           el('div', { className: 'cc-hl-bar' }, filterSel, btn('load', t('hatchlib.load'), 'folder2-open', loadFile, t('hatchlib.load.title'))),
           grid),
         side),
       note,
-      el('div', { className: 'cc-plot-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { hlClose: '' }, onclick: () => dlg.close() }, t('hatchlib.close'))));
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { hlClose: '' }, onclick: () => dlg.close() }, t('hatchlib.close'))));
     dlg.addEventListener('keydown', (ev) => ev.stopPropagation());
     dlg.addEventListener('close', () => { dlg.remove(); focusCommandLine(); done(); });
     renderGrid(); renderSide();

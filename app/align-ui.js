@@ -31,7 +31,7 @@ export function installAlignPanel({ stage, engine, host, el, t, print, focusComm
     const space = pick('space', [['G', t('alignpanel.space.gaps')], ['C', t('alignpanel.space.centers')]], engine.distMode || 'G');
     const side = (k, icon, label) => btn(icon, label, () => run('ALIGNTO', [k, to.value]), k);
     const dist = (k, icon, label) => btn(icon, label, () => run('DISTRIBUTE', [k, space.value]), 'D' + k);
-    const close = el('button', { type: 'button', className: 'cc-align-close', 'aria-label': t('alignpanel.close'), title: t('alignpanel.close'), onclick: () => api.close() },
+    const close = el('button', { type: 'button', className: 'cc-align-close btn-icon-cc', 'aria-label': t('alignpanel.close'), title: t('alignpanel.close'), onclick: () => api.close() },
       el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
     node = el('section', { className: 'cc-alignpanel', role: 'region', 'aria-label': t('alignpanel.title'), dataset: { alignPanel: '' } },
       el('div', { className: 'cc-align-head' }, el('h2', { className: 'cc-h' }, t('alignpanel.title')), close),

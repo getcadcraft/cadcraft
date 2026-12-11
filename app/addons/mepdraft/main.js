@@ -677,9 +677,8 @@ export function activate(api) {
       const box = mk('div', 'mep-actions');
       box.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.25rem;margin:0.375rem 0 0.75rem';   // add-ons bring no stylesheet: layout only
       for (const [line, label, tip] of list) {
-        const b = mk('button', 'btn-line btn-sm-cc', label);
+        const b = mk('button', 'btn-line btn-xs-cc', label);
         b.type = 'button';
-        b.style.cssText = 'font-size:0.8125rem;padding:0.125rem 0.5rem;line-height:1.4';
         if (tip) b.title = tip;
         b.setAttribute(attr, line);
         b.addEventListener('click', () => { api.commands.run(line).catch(() => {}); });
@@ -709,7 +708,7 @@ export function activate(api) {
       return s;
     };
     const num = (key, get, put) => {
-      const i = d.createElement('input'); i.type = 'number'; i.step = 'any'; i.min = '0'; i.value = String(get()); i.setAttribute('data-mep-setting', key);
+      const i = d.createElement('input'); i.className = 'field-cc'; i.type = 'number'; i.step = 'any'; i.min = '0'; i.value = String(get()); i.setAttribute('data-mep-setting', key);
       i.addEventListener('change', () => { const v = Number(i.value); if (v > 0) { put(v); save(); } });
       return i;
     };

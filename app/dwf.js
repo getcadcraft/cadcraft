@@ -373,7 +373,7 @@ function textOut(w, t, face, geometry, report) {
     for (const r of lay.runs[i]) {
       if (r.shx && e.shxDone) continue;   // drawn as strokes already (shx-text.js)
       const st = r.st || {}, size = fs * r.hf * (r.stack ? STACK_SCALE : 1), lx = x0 + r.x, thick = Math.max(0.05, e.h * 0.06);
-      const color = runColor(st, t.color, t.ink7 || '#000000');
+      const ink7 = t.ink7 || '#000000', own = runColor(st, null, ink7), color = own === null ? t.color : own === ink7 || !t.paint ? own : t.paint(own);   // a run's own colour (\\C7 = the ink); MW.87: in an adjusted sheet viewport it goes through the viewport's function (the ink already has)
       if (r.stack) {
         const bar = ly + 0.36 * e.h * r.hf, cw = (str) => widthOf(face, str, size) * wf;
         for (const [str, dy] of [[r.stack.num, bar + 0.12 * e.h * r.hf], [r.stack.den, bar - 0.12 * e.h * r.hf - 0.718 * size]]) {

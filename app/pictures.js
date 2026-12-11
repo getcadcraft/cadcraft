@@ -734,8 +734,11 @@ export function pictureBitmap(rec, onReady) {
 const adjusted = new WeakMap();
 const MAX_ADJ_PX = 4e6;   // beyond this the adjusted copy for the screen is made smaller
 export function adjustedBitmap(rec, bm, adj) {
-  const key = adjustKey(adj), got = adjusted.get(rec);
-  if (got && got.key === key && got.src === bm) return got.canvas;
+  const key = adjustKey(adj);
+  let looks = adjusted.get(rec);
+  if (!looks) adjusted.set(rec, (looks = new Map()));
+  const got = looks.get(key);
+  if (got && got.src === bm) return got.canvas;
   const k = Math.min(1, Math.sqrt(MAX_ADJ_PX / (bm.width * bm.height))), w = Math.max(1, Math.round(bm.width * k)), h = Math.max(1, Math.round(bm.height * k));
   const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
   const cx = cv.getContext('2d', { willReadFrequently: true });
@@ -743,7 +746,8 @@ export function adjustedBitmap(rec, bm, adj) {
   const id = cx.getImageData(0, 0, w, h);
   adjustPixels(id.data, adj);
   cx.putImageData(id, 0, 0);
-  adjusted.set(rec, { key, src: bm, canvas: cv });
+  if (looks.size >= 8) looks.delete(looks.keys().next().value);   // dragging a slider makes many: the oldest goes
+  looks.set(key, { src: bm, canvas: cv });
   return cv;
 }
 

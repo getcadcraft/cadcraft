@@ -1,9 +1,9 @@
 ---
 title: History: versions and what changed
-summary: See the versions of a drawing (copies Studio keeps when you save, and the cloud's), give one a name, open or restore one, and compare two with what changed shown in color.
+summary: See the versions of a drawing (copies Studio keeps when you save, and the cloud's), give one a name, open or restore one, compare two or compare with any DWG or DXF, and cloud what changed.
 section: tasks
 order: 135
-keywords: name a version, named version, milestone, rename version, history, versions, version history, restore, previous version, undo a save, compare, compare drawings, dwgcompare, changes, added, removed, changed, snapshot, backup, cloud versions
+keywords: name a version, named version, milestone, rename version, history, versions, version history, restore, previous version, undo a save, compare, compare drawings, dwgcompare, changes, added, removed, changed, snapshot, backup, cloud versions, comparefile, compare with a file, side by side, overlay, revision clouds from changes
 ---
 
 ## What you will make
@@ -54,6 +54,24 @@ The list says what changed in a changed object: its text, that it moved, its sha
 :::note
 A drawing has no lasting number for each object, so CadCraft matches objects by what they are: the same object on both sides is unchanged; an object of the same type and layer that lies within its own size of an old one is the same object, changed; whatever is left is added or removed. An object moved far from where it was shows as removed in one place and added in the other. A block reference counts the content of its block.
 :::
+
+## Clouds round changes
+
+Under a compare's result, {{ui:Clouds round changes}} draws a rectangular revision cloud round what changed in the model or sheet that is open. Changes no further apart than {{ui:Gap}} share one cloud (the gap starts at five times the dimension text height times the dimension scale). Removed objects are clouded where they were, and a changed object's cloud holds both its old and its new place. The clouds go on layer `REV-CLOUD` (made in magenta if it is missing), with the arc length [REVCLOUD](topic:commands#revcloud) has now. The command line says how many were drawn, and one {{key:Mod+Z}} takes them all away.
+
+## Compare with another file
+
+Someone sends your drawing back: compare it with yours without opening it.
+
+1. Type {{cmd:COMPAREFILE}} (or `DWGCOMPARE`), or open History and click {{ui:Compare with a file…}}, and pick a DWG or DXF.
+2. Say which is older. The usual answer is already chosen: {{ui:The picked file is older}}.
+3. The drawing turns gray where nothing changed. What is **only in this drawing** is **green**, what is **only in the other file** is **red**, and a changed object is **orange** (the newer shape solid, the older one dashed). A bar over the drawing gives the totals.
+4. {{ui:Next}} and {{ui:Previous}} zoom to each change in the open model or sheet.
+5. {{ui:Side by side}} shows the other file in a second pane with the same colors; pan or zoom in either pane and both move. That pane is read-only: a left click there picks nothing.
+6. {{ui:Clouds round changes}} works as under a History compare (above). {{ui:List in words}} prints the changes as sentences and copies them.
+7. {{ui:Close}} puts the colors and the panes back. The compare adds nothing to the drawing and is not an undo step; clouds you drew stay.
+
+The totals count the model and every sheet. CadCraft reads the file you pick and compares it with your drawing as it would be saved now; it does not copy objects from one into the other.
 
 ## Common mistakes
 

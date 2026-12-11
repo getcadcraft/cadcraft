@@ -13,11 +13,13 @@
  *                            sets host.layerManager() → Promise<void>
  */
 import { deleteLayer } from './layertools.js';
+import { colorButton } from './color-dialog.js';   // FX.843
 import { matchingLayers, getActive, onActive } from './layerfilters.js';   // ORS2.2
 import { buildFilterBar } from './layerfilters-ui.js';
 import { buildStatesBar } from './layerstates-ui.js';   // ORS3.8
 import { activeNamedTable, styleNames } from './stb.js';   // ORS3.2: a Plot style column while a named table is in use
 import { linetypeNames, LINEWEIGHTS, ltLabel, lwLabel } from './linetypes.js';
+import { overrideCells, clearAllButton } from './vplayer-ovr-ui.js';   // MW.198
 
 const sortLayers = (a, b) => (a.name === '0' ? -1 : b.name === '0' ? 1 : a.name.localeCompare(b.name, undefined, { numeric: true }));
 
@@ -77,8 +79,11 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
     const sbar = buildStatesBar({ doc, el, t, print, manage: (o) => host.layerStates?.(o) });   // ORS3.8: layer states
     const namedTbl = activeNamedTable(doc);   // ORS3.2: the plot style column shows only while the drawing plots with a named table
     const th = (key, title) => el('th', { scope: 'col', title: title || '' }, t('layermgr.col.' + key));
+    const vpAtOpen = host.layerViewport?.() || null;   // MW.198: a viewport is selected or entered: four more columns for it
+    const clearHere = el('span', { dataset: { lmVpClear: '' } });
+    const vpThs = vpAtOpen ? ['ovr_color', 'ovr_lt', 'ovr_lw', 'ovr_tr'].map((k) => th(k, t('layermgr.col.ovr.title'))) : [];
     const table = el('table', { className: 'cc-lm-table', dataset: { lmTable: '' } },
-      el('thead', {}, el('tr', {}, th('status', t('layermgr.col.status.title')), th('name'), th('on'), th('freeze'), th('lock'), th('plot'), th('color'), th('linetype'), th('lineweight'), th('vpfreeze', t('layermgr.col.vpfreeze.title')), ...(namedTbl ? [th('pstyle', t('layermgr.col.pstyle.title'))] : []), th('objects', t('layermgr.col.objects.title')))),
+      el('thead', {}, el('tr', {}, th('status', t('layermgr.col.status.title')), th('name'), th('on'), th('freeze'), th('lock'), th('plot'), th('color'), th('linetype'), th('lineweight'), th('vpfreeze', t('layermgr.col.vpfreeze.title')), ...vpThs, ...(namedTbl ? [th('pstyle', t('layermgr.col.pstyle.title'))] : []), th('objects', t('layermgr.col.objects.title')))),
       body);
     const sub = el('div', { className: 'cc-ds-sub', hidden: true, dataset: { lmConfirm: '' } });
     const closeSub = () => { sub.hidden = true; sub.replaceChildren(); };
@@ -111,8 +116,8 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
           // i18n-ignore: CSS, selector, class name or search keywords: no words a person reads (words-11)
           el('i', { className: 'bi bi-' + (r.current ? 'check-lg' : 'dash'), 'aria-hidden': 'true' }));
         status.addEventListener('click', () => { sel = r.name; act.current(); });
-        const colorIn = el('input', { type: 'color', value: toHex6(swatch(r.color)), 'aria-label': t('app.layer.colour', { name: r.name }), dataset: { lmColor: '' } });
-        colorIn.addEventListener('change', () => change(r.name, { color: nearestBasic(colorIn.value) }));
+        const colorIn = colorButton({ value: r.color, label: t('app.layer.colour', { name: r.name }), doc, dataset: { lmColor: '' } });   // FX.843: our own color dialog (index or true color)
+        colorIn.addEventListener('change', () => change(r.name, { color: colorIn.colorValue }));
         const ltSel = el('select', { className: 'cc-select cc-lm-sel', 'aria-label': t('layermgr.linetype.aria', { name: r.name }), dataset: { lmLinetype: '' } },
           ...[...new Set([...lts, r.linetype])].map((n) => el('option', { value: n, selected: n.toLowerCase() === r.linetype.toLowerCase() }, ltLabel(n))));
         ltSel.addEventListener('change', () => change(r.name, { linetype: ltSel.value }));
@@ -139,13 +144,15 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
           el('td', {}, ltSel),
           el('td', {}, lwSel),
           sw('newVpFrozen', r.newVpFrozen, 'snow2', 'window', r.newVpFrozen ? t('layermgr.vpfreeze.off') : t('layermgr.vpfreeze.on'), { newVpFrozen: !r.newVpFrozen }),
+          ...(vpAtOpen ? overrideCells({ doc, el, t, vctx: vpAtOpen, layer: doc.layers.get(r.name), say }).map((cell) => el('td', {}, cell)) : []),   // MW.198
           ...(namedTbl ? [el('td', {}, psSel(r))] : []),   // ORS3.2
           el('td', { className: 'cc-lm-n' }, String(r.objects)));
         tr.addEventListener('click', (e) => { if (!e.target.closest('button, input, select')) pick(r.name, true); });
         tr.addEventListener('dblclick', (e) => { if (!e.target.closest('button, input, select')) { sel = r.name; act.current(); } });
         return tr;
       }));
-      if (!rows.length) body.append(el('tr', {}, el('td', { colSpan: namedTbl ? 12 : 11, className: 'cc-note' }, t('layermgr.none'))));
+      if (!rows.length) body.append(el('tr', {}, el('td', { colSpan: (namedTbl ? 12 : 11) + vpThs.length, className: 'cc-note' }, t('layermgr.none'))));
+      if (vpAtOpen) clearHere.replaceChildren(clearAllButton({ doc, el, t, vctx: vpAtOpen, say }));   // MW.198
       if (renameNext) { const inp = [...body.querySelectorAll('[data-lm-name]')].find((x) => x.dataset.lmName === renameNext); renameNext = null; if (inp) { inp.focus(); inp.select(); } }
     }
     function pick(name, redraw) {
@@ -182,14 +189,14 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
         sub.hidden = false; no.focus();
       },
     };
-    const btn = (key, icon, label, title) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', title, dataset: { lmAct: key }, onclick: () => act[key]() }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }), ' ', label);   // i18n-ignore: icon class
-    const dlg = el('dialog', { className: 'cc-dialog cc-ask cc-lmdlg', 'aria-labelledby': 'cc-lm-title', dataset: { layerManager: '' } },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-lm-title' }, t('layermgr.title')), curLine),
+    const btn = (key, icon, label, title) => el('button', { type: 'button', className: 'btn-line btn-sm-cc' + (key === 'delete' ? ' btn-danger' : ''), title, dataset: { lmAct: key }, onclick: () => act[key]() }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }), ' ', label);   // i18n-ignore: icon class
+    const dlg = el('dialog', { className: 'cc-dialog cc-ask cc-lmdlg' + (vpAtOpen ? ' is-vp' : ''), 'aria-labelledby': 'cc-lm-title', dataset: { layerManager: '' } },
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-lm-title' }, t('layermgr.title')), curLine),
       el('div', { className: 'cc-lm-body' },
         el('div', { className: 'cc-lm-bar', role: 'toolbar', 'aria-label': t('layermgr.title') },
           btn('new', 'plus-lg', t('layermgr.act.new'), t('layermgr.act.new.title')), btn('delete', 'x-lg', t('layermgr.act.delete'), t('layermgr.act.delete.title')), btn('current', 'check2-circle', t('layermgr.act.current'), t('layermgr.act.current.title')), search),
-        fbar.el, sbar.el, el('div', { className: 'cc-lm-scroll' }, table), sub, note),   // ORS2.2
-      el('div', { className: 'cc-plot-foot' }, el('span', { className: 'cc-note' }, t('layermgr.hint')), el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { lmClose: '' }, onclick: () => dlg.close() }, t('layermgr.close'))));
+        fbar.el, sbar.el, el('div', { className: 'cc-lm-scroll' }, table), vpAtOpen ? clearHere : null, sub, note),   // ORS2.2
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('span', { className: 'cc-note' }, t('layermgr.hint')), el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { lmClose: '' }, onclick: () => dlg.close() }, t('layermgr.close'))));
     dlg.addEventListener('keydown', (e) => e.stopPropagation());
     let queued = false;
     const off = doc.on((kind) => {   // undo, a layer tool, another window: the table follows the document

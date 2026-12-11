@@ -21,14 +21,14 @@ export function mountResultsPalette(ctx) {
   const cursorRow = h('div', { class: 'fp-row' });
   const slider = h('input', { type: 'range', min: '0', max: '1000', value: '0', class: 'fp-slider', 'data-fp-cursor': 'slider', 'aria-label': t('fluidpower.res.cursor') });
   const clock = h('span', { class: 'fp-clock', 'data-fp-clock': '1', role: 'timer' });
-  const bLive = h('button', { type: 'button', class: 'fp-btn', 'data-fp-act': 'live', 'aria-pressed': 'false' }, [icon('film'), h('span', { text: ' ' + t('fluidpower.res.live') })]);
+  const bLive = h('button', { type: 'button', class: 'fp-btn btn-line btn-xs-cc', 'data-fp-act': 'live', 'aria-pressed': 'false' }, [icon('film'), h('span', { text: ' ' + t('fluidpower.res.live') })]);
   tip(bLive, t('fluidpower.res.live.tip'));
   bLive.addEventListener('click', () => ctx.cmd('FPLIVE'));
   cursorRow.append(slider, clock, bLive);
   const values = h('table', { class: 'fp-tbl', 'data-fp-values': '1' });
   const eventsBox = h('ul', { class: 'fp-list', 'data-fp-events': '1' });
   const exp = h('div', { class: 'fp-row' });
-  const csvBtn = (key, tipKey, fn, id) => { const b = h('button', { type: 'button', class: 'fp-btn', 'data-fp-export': id, text: t(key) }); tip(b, t(tipKey)); b.addEventListener('click', fn); return b; };
+  const csvBtn = (key, tipKey, fn, id) => { const b = h('button', { type: 'button', class: 'fp-btn btn-line btn-xs-cc', 'data-fp-export': id, text: t(key) }); tip(b, t(tipKey)); b.addEventListener('click', fn); return b; };
   exp.append(csvBtn('fluidpower.res.csv', 'fluidpower.res.csv.tip', () => ctx.actions.exportCsv(), 'csv'), csvBtn('fluidpower.res.csv.shown', 'fluidpower.res.csv.shown.tip', () => ctx.actions.exportCsv(true), 'csv-shown'), csvBtn('fluidpower.res.events.csv', 'fluidpower.res.events.csv.tip', () => ctx.actions.exportEvents(), 'events'));
   const mkfold = (key, label, kids, open) => { const d = h('details', { class: 'fp-fold', 'data-fp-fold': key }, [h('summary', {}, [h('span', { text: label }), icon('chevron-right')]), h('div', { class: 'fp-foldbody' }, kids)]); d.open = !!open; return d; };
   const fPick = mkfold('series', t('fluidpower.res.series'), [picker], false);
@@ -89,7 +89,7 @@ export function mountResultsPalette(ctx) {
     sources.textContent = '';
     for (const res of store.list()) {
       const li = h('li', { 'data-fp-source': res.id }, [h('span', { text: (res.label || res.id) + (res.source && res.source !== res.label ? ' (' + res.source + ')' : '') + ' ' })]);
-      if (res.id !== 'ours') { const x = h('button', { type: 'button', class: 'fp-x', 'aria-label': t('fluidpower.res.remove'), 'data-fp-removeres': res.id }, [icon('x-lg')]); tip(x, t('fluidpower.res.remove')); x.addEventListener('click', () => store.remove(res.id)); li.append(x); }
+      if (res.id !== 'ours') { const x = h('button', { type: 'button', class: 'fp-x btn-icon-cc', 'aria-label': t('fluidpower.res.remove'), 'data-fp-removeres': res.id }, [icon('x-lg')]); tip(x, t('fluidpower.res.remove')); x.addEventListener('click', () => store.remove(res.id)); li.append(x); }
       sources.append(li);
     }
   };

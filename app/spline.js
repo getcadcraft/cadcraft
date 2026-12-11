@@ -123,8 +123,8 @@ export function points(e, { tol = 0 } = {}) {
   const key = tol > 0 ? tol : 0;
   const hit = cache.get(e);
   if (hit && hit.key === key) return hit.pts;
-  const pts = [];
-  if (!valid(e)) { cache.set(e, { key, pts }); return pts; }
+  const pts = [], us = [];
+  if (!valid(e)) { cache.set(e, { key, pts, us }); return pts; }
   const sp = spans(e);
   const ctrl = e.ctrl;
   const w = Math.max(...ctrl.map((q) => q.x)) - Math.min(...ctrl.map((q) => q.x)), h = Math.max(...ctrl.map((q) => q.y)) - Math.min(...ctrl.map((q) => q.y));
@@ -138,13 +138,19 @@ export function points(e, { tol = 0 } = {}) {
     let poly = 0;
     for (let j = Math.max(0, i0 - e.degree); j < Math.min(e.ctrl.length - 1, i0); j++) poly += dist(e.ctrl[j], e.ctrl[j + 1]);
     const n = Math.max(4 * Math.max(1, e.degree - 1), Math.min(Math.floor(budget / Math.max(1, sp.length - s)), Math.ceil(Math.sqrt(poly / eps))));
-    for (let i = s === 0 ? 0 : 1; i <= n; i++) pts.push(pointAt(e, a + (b - a) * (i / n)));
+    for (let i = s === 0 ? 0 : 1; i <= n; i++) { const u = a + (b - a) * (i / n); pts.push(pointAt(e, u)); us.push(u); }
     budget -= n;
   }
   // the closing point is the true end of the curve
   if (pts.length) pts[pts.length - 1] = pointAt(e, domain(e)[1]);
-  cache.set(e, { key, pts });
+  cache.set(e, { key, pts, us });
   return pts;
+}
+
+/** points() with the parameter each one was taken at: what lisp/curve.js needs to go between distance and parameter. */
+export function sampled(e) {
+  const pts = points(e);
+  return { pts, us: cache.get(e).us };
 }
 
 export function valid(e) {

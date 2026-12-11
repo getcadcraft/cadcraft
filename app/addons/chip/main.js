@@ -48,22 +48,20 @@ const CSS = `
 .chip-tab{border:1px solid transparent;border-bottom:0;background:none;color:inherit;padding:.2rem .5rem;cursor:pointer;border-radius:.25rem .25rem 0 0}
 .chip-tab[aria-selected=true]{border-color:var(--ws-line,rgba(127,127,127,.35));font-weight:600}
 .chip-row{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
-.chip-btn{border:1px solid var(--ws-line,rgba(127,127,127,.45));background:none;color:inherit;border-radius:.25rem;padding:.15rem .5rem;cursor:pointer}
-.chip-btn.is-primary{font-weight:600}.chip-btn:disabled{opacity:.5;cursor:default}
-.chip-input{border:1px solid var(--ws-line,rgba(127,127,127,.45));background:transparent;color:inherit;border-radius:.25rem;padding:.1rem .3rem;max-width:100%}
-.chip-input.is-bad{outline:2px solid #c2410c}.chip-opts{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}
+.chip-input{max-width:100%}
+.chip-input.is-bad{outline:2px solid #c2410c}.chip-opts{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace}
 .chip-muted{opacity:.75}.chip-note{margin:0;opacity:.85}.chip-warn{color:#c2410c}
-.chip-stage{border:1px solid var(--ws-line,rgba(127,127,127,.3));border-radius:.3rem;padding:.35rem;display:flex;flex-direction:column;gap:.25rem}
+.chip-stage{display:flex;flex-direction:column;gap:.25rem}
 .chip-stage.is-off{opacity:.7}
 .chip-cmd{white-space:pre-wrap;word-break:break-all;font-size:.85em;margin:0;max-height:10rem;overflow:auto}
-.chip-files li{display:flex;gap:.3rem;align-items:center;justify-content:space-between}.chip-files{list-style:none;padding:0;margin:0;max-height:18rem;overflow:auto}
+.chip-files li{display:flex;gap:.3rem;align-items:center;justify-content:space-between}.chip-files .btn-icon-cc{min-width:1.5rem;height:1.5rem;padding:0}.chip-files{list-style:none;padding:0;margin:0;max-height:18rem;overflow:auto}
 .chip-files button.chip-name{background:none;border:0;color:inherit;cursor:pointer;text-align:left;padding:0;overflow:hidden;text-overflow:ellipsis}
 .chip-edit{width:100%;min-height:12rem;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}
 .chip-waves-bar{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;margin-bottom:.25rem}
 .chip-waves-wrap{overflow:auto;max-height:28rem;border:1px solid var(--ws-line,rgba(127,127,127,.3))}
 .chip-waves-canvas{display:block;cursor:crosshair}
 .chip-layout-view{border:1px solid var(--ws-line,rgba(127,127,127,.3));height:22rem;cursor:grab}.chip-layout-svg{width:100%;height:100%}
-.chip-dialog{width:min(96vw,1200px);height:min(92vh,900px);padding:.6rem;color:inherit;background:var(--ws-panel-bg,Canvas)}
+.chip-dialog{width:min(96vw,1200px);height:min(92vh,900px);padding:.6rem}
 .chip-dialog .chip-waves-wrap{max-height:none}.chip-dialog .chip-layout-view{height:60vh}
 .chip-root.is-busy{cursor:progress}
 `;
@@ -138,7 +136,7 @@ export async function activate(api) {
   const bodies = doc.createElement('div');
   const topRow = doc.createElement('div'); topRow.className = 'chip-row';
   const say = doc.createElement('div'); say.className = 'chip-muted'; say.setAttribute('role', 'status');
-  const wide = Object.assign(doc.createElement('button'), { type: 'button', className: 'chip-btn', textContent: t('chip.wide') });
+  const wide = Object.assign(doc.createElement('button'), { type: 'button', className: 'chip-btn btn-line btn-xs-cc', textContent: t('chip.wide') });
   wide.setAttribute('data-chip-wide', '1');
   topRow.append(wide);
   root.append(topRow, tabsBar, bodies, say);
@@ -287,7 +285,7 @@ function projectPanel(el, ctx, { store, download, pick }) {
     const field = (label, value, set, attrs = {}) => {
       const id = 'chip-f-' + Math.random().toString(36).slice(2, 8);
       const lab = Object.assign(d.createElement('label'), { textContent: label }); lab.setAttribute('for', id);
-      const inp = Object.assign(d.createElement('input'), { id, className: 'chip-input', value: value || '' });
+      const inp = Object.assign(d.createElement('input'), { id, className: 'chip-input field-cc', value: value || '' });
       for (const [k, v] of Object.entries(attrs)) inp.setAttribute(k, v);
       inp.addEventListener('change', async () => { set(inp.value.trim()); await ctx.project.save(p); });
       const row = d.createElement('div'); row.className = 'chip-row'; row.append(lab, inp);
@@ -312,7 +310,7 @@ function projectPanel(el, ctx, { store, download, pick }) {
     el.append(note);
     el.append(honestyCard(d, t));
     const row = d.createElement('div'); row.className = 'chip-row';
-    const btn = (k, fn, attr) => { const b = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn', textContent: t(k) }); if (attr) b.setAttribute(attr, '1'); b.addEventListener('click', fn); row.append(b); };
+    const btn = (k, fn, attr) => { const b = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn btn-line btn-xs-cc', textContent: t(k) }); if (attr) b.setAttribute(attr, '1'); b.addEventListener('click', fn); row.append(b); };
     btn('chip.p.save', async () => {
       const all = { [PROJECT]: writeProject(p) };
       for (const n of ctx.files.list()) all[n] = await ctx.files.readBytes(n);
@@ -338,7 +336,7 @@ function projectPanel(el, ctx, { store, download, pick }) {
       if (!globalThis.confirm || globalThis.confirm(t('chip.p.newask'))) { await store.clear(); await ctx.project.save(newProject({ name: 'chip' })); for (const k of ['sim', 'synth', 'pnr', 'drc', 'lvs', 'gls', 'hdl', 'netlist']) ctx.problems.set(k, []); await ctx.remount(); draw(); }
     });
     // the sample design (fixtures/showcase/chip-pebble, synced into sample/): one click
-    const sample = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn is-primary', textContent: t('chip.p.sample') });
+    const sample = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn is-primary btn-plot btn-xs-cc', textContent: t('chip.p.sample') });
     sample.setAttribute('data-chip-sample', '1');
     sample.addEventListener('click', async () => {
       if (ctx.files.list().length && globalThis.confirm && !globalThis.confirm(t('chip.p.sampleask'))) return;
@@ -376,11 +374,11 @@ function filesPanel(el, ctx) {
   const ul = d.createElement('ul'); ul.className = 'chip-files';
   const ed = d.createElement('div');
   const row = d.createElement('div'); row.className = 'chip-row';
-  const btn = (k, fn) => { const b = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn', textContent: t(k) }); b.setAttribute('data-chip-files', k.split('.').pop()); b.addEventListener('click', fn); row.append(b); };
+  const btn = (k, fn) => { const b = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn btn-line btn-xs-cc', textContent: t(k) }); b.setAttribute('data-chip-files', k.split('.').pop()); b.addEventListener('click', fn); row.append(b); };
   btn('chip.files.add', async () => { for (const f of await ctx.pick({ multiple: true })) await ctx.files.write(f.name, f.bytes); });
   btn('chip.files.folder', async () => { for (const f of await ctx.pick({ multiple: true, folder: true })) if (f.name) await ctx.files.write(f.name, f.bytes); });
   btn('chip.files.new', async () => { const n = globalThis.prompt ? globalThis.prompt(t('chip.files.newname'), 'design.v') : 'design.v'; if (n) { await ctx.files.write(n.trim(), ''); open(n.trim()); } });
-  const filt = Object.assign(d.createElement('input'), { type: 'search', className: 'chip-input', placeholder: t('chip.files.filter') });
+  const filt = Object.assign(d.createElement('input'), { type: 'search', className: 'chip-input field-cc', placeholder: t('chip.files.filter') });
   filt.setAttribute('aria-label', t('chip.files.filter'));
   filt.addEventListener('input', () => draw());
   row.append(filt);
@@ -392,14 +390,14 @@ function filesPanel(el, ctx) {
     const binary = b.subarray(0, 4096).some((x) => x === 0);
     const head = d.createElement('div'); head.className = 'chip-row';
     head.append(Object.assign(d.createElement('strong'), { textContent: n }));
-    const dl = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn', textContent: t('chip.files.download') });
+    const dl = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn btn-line btn-xs-cc', textContent: t('chip.files.download') });
     dl.addEventListener('click', () => ctx.download(n.split('/').pop(), b));
     head.append(dl);
     ed.append(head);
     if (binary || b.length > 2e6) { ed.append(Object.assign(d.createElement('p'), { className: 'chip-muted', textContent: t('chip.files.binary', { kb: Math.ceil(b.length / 1024) }) })); return; }
-    const ta = Object.assign(d.createElement('textarea'), { className: 'chip-input chip-edit', spellcheck: false, value: new TextDecoder().decode(b) });
+    const ta = Object.assign(d.createElement('textarea'), { className: 'chip-input field-cc chip-edit', spellcheck: false, value: new TextDecoder().decode(b) });
     ta.setAttribute('aria-label', n); ta.setAttribute('data-chip-editor', n);
-    const save = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn is-primary', textContent: t('chip.files.save') });
+    const save = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn is-primary btn-plot btn-xs-cc', textContent: t('chip.files.save') });
     save.addEventListener('click', () => ctx.files.write(n, ta.value));
     ed.append(ta, save);
   };
@@ -412,7 +410,7 @@ function filesPanel(el, ctx) {
       const li = d.createElement('li');
       const a = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-name', textContent: n, title: n });
       a.addEventListener('click', () => open(n));
-      const rm = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn', textContent: '×', title: t('chip.files.remove', { name: n }) });
+      const rm = Object.assign(d.createElement('button'), { type: 'button', className: 'chip-btn btn-icon-cc', textContent: '×', title: t('chip.files.remove', { name: n }) });
       rm.setAttribute('aria-label', t('chip.files.remove', { name: n }));
       rm.addEventListener('click', () => ctx.files.remove(n));
       li.append(a, rm); ul.append(li);

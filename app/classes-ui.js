@@ -17,6 +17,7 @@ import { NONE, depth, classList, classUses, classOf, getClass, addClass, updateC
 import { overridesOf, setOverride, clearOverrides, describe } from './vpclass.js';
 import { setDesignLayer, cleanDesign } from './classes-file.js';
 import { aciHex } from './doc.js';
+import { colorButton } from './color-dialog.js';   // FX.843
 import { linetypeNames, LINEWEIGHTS, lwLabel } from './linetypes.js';
 
 const hexOf = (c) => { if (c === null || c === undefined) return '#000000'; if (typeof c === 'string') return c; const h = aciHex(c); return h === 'ink' ? '#000000' : h; };
@@ -57,7 +58,7 @@ export function installClassesPanel({ stage, doc, host, el, t, print, ask, focus
       const on = c[key] != null;
       return el('div', { className: 'cc-cls-f' },
         el('label', { className: 'cc-cls-check' }, el('input', { type: 'checkbox', checked: on, dataset: { clsAttrOn: key }, onchange: (ev) => set({ [key]: ev.target.checked ? hexOf(c[key] ?? 7) : null }) }), el('span', {}, t(labelKey))),
-        el('input', { type: 'color', value: hexOf(c[key]), disabled: !on, 'aria-label': t(labelKey), dataset: { clsAttr: key }, onchange: (ev) => set({ [key]: ev.target.value }) }));
+        colorButton({ value: c[key] ?? 7, label: t(labelKey), doc, dataset: { clsAttr: key }, disabled: !on, onchange: (ev) => set({ [key]: ev.target.colorValue }) }));   // FX.843: our color dialog
     };
     const lts = linetypeNames(doc).filter((n) => !/^by(layer|block)$/i.test(n));
     return el('div', { className: 'cc-cls-attrs', dataset: { clsAttrs: c.name } },
@@ -82,7 +83,7 @@ export function installClassesPanel({ stage, doc, host, el, t, print, ask, focus
     const put = (patch) => setOverride(doc, vp.id, c.name, patch, { label: t('sx.classes.undo.vp') });
     const colour = (key, labelKey) => el('div', { className: 'cc-cls-f' },
       el('label', { className: 'cc-cls-check' }, el('input', { type: 'checkbox', checked: o[key] != null, dataset: { vpOn: key }, onchange: (ev) => put({ [key]: ev.target.checked ? hexOf(c[key] ?? c.color ?? 7) : null }) }), el('span', {}, t(labelKey))),
-      el('input', { type: 'color', value: hexOf(o[key]), disabled: o[key] == null, 'aria-label': t(labelKey), dataset: { vp: key }, onchange: (ev) => put({ [key]: ev.target.value }) }));
+      colorButton({ value: o[key] ?? c[key] ?? 7, label: t(labelKey), doc, dataset: { vp: key }, disabled: o[key] == null, onchange: (ev) => put({ [key]: ev.target.colorValue }) }));
     const list = Object.entries(all).map(([k, v]) => el('li', {}, el('span', {}, k), ' ', el('span', { className: 'cc-note' }, describe(v).map((d) => t('sx.classes.vp.what.' + d)).join(', '))));
     return el('div', { className: 'cc-cls-vp', dataset: { clsVp: '' } },
       el('h3', {}, t('sx.classes.vp.h', { cls: c.name })),
@@ -93,7 +94,7 @@ export function installClassesPanel({ stage, doc, host, el, t, print, ask, focus
           el('option', { value: '', selected: o.lw == null }, t('sx.classes.vp.same')), ...LINEWEIGHTS.map((w) => el('option', { value: String(w), selected: o.lw === w }, lwLabel(w))))),
       colour('fill', 'sx.classes.vp.fill'),
       list.length ? el('ul', { className: 'cc-cls-vplist', dataset: { vpList: '' } }, ...list) : el('p', { className: 'cc-note' }, t('sx.classes.vp.none')),
-      list.length ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { vpClear: '' }, onclick: () => clearOverrides(doc, vp.id, { label: t('sx.classes.undo.vp') }) }, t('sx.classes.vp.clear')) : null);
+      list.length ? el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger', dataset: { vpClear: '' }, onclick: () => clearOverrides(doc, vp.id, { label: t('sx.classes.undo.vp') }) }, t('sx.classes.vp.clear')) : null);
   }
 
   function designBlock() {
@@ -132,10 +133,10 @@ export function installClassesPanel({ stage, doc, host, el, t, print, ask, focus
         onclick: () => { const ids = [...doc.space.values()].filter((e) => classOf(e) === picked && e.type !== 'viewport').map((e) => e.id); host.setSelection(new Set(ids)); print(t('sx.classes.selected', { n: ids.length, cls: picked })); } },
       t('sx.classes.select')),
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', disabled: picked === NONE, dataset: { clsRename: '' }, onclick: () => { renaming = true; render(); body.querySelector('[data-cls-rename-input]')?.select(); } }, t('sx.classes.rename')),
-      el('button', { type: 'button', className: 'btn-line btn-sm-cc', disabled: picked === NONE, dataset: { clsDelete: '' },
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger', disabled: picked === NONE, dataset: { clsDelete: '' },
         onclick: async () => {
           const n = (uses.get(picked) || 0);
-          const k = await ask({ title: t('sx.classes.delete.title'), text: t('sx.classes.delete.text', { cls: picked, n }), buttons: [['cancel', t('sx.classes.cancel'), 'btn-line'], ['ok', t('sx.classes.delete'), 'btn-plot']] });
+          const k = await ask({ title: t('sx.classes.delete.title'), text: t('sx.classes.delete.text', { cls: picked, n }), buttons: [['cancel', t('sx.classes.cancel'), 'btn-line'], ['ok', t('sx.classes.delete'), 'btn-plot btn-danger']] });
           if (k !== 'ok') return;
           const moved = tryDo(() => deleteClass(doc, picked, { label: t('sx.classes.undo.delete') }));
           if (moved !== undefined) { print(t('sx.classes.deleted', { cls: picked, n: moved })); picked = NONE; render(); }
@@ -162,7 +163,7 @@ export function installClassesPanel({ stage, doc, host, el, t, print, ask, focus
   host.setSelection = function (s) { const r = setSel.call(this, s); if (node && !node.hidden) schedule(); return r; };
 
   function build() {
-    const close = el('button', { type: 'button', className: 'cc-align-close', 'aria-label': t('sx.classes.close'), title: t('sx.classes.close'), onclick: () => api.close() },
+    const close = el('button', { type: 'button', className: 'cc-align-close btn-icon-cc', 'aria-label': t('sx.classes.close'), title: t('sx.classes.close'), onclick: () => api.close() },
       el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
     body = el('div', { className: 'cc-cls-body' });
     node = el('section', { className: 'cc-classpanel', role: 'region', 'aria-label': t('sx.classes.title'), dataset: { classesPanel: '' } },

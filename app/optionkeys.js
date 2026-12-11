@@ -83,6 +83,7 @@ const SNAP_NAMES = ['endpoint', 'midpoint', 'center', 'quadrant', 'intersection'
 export function reservedWord(key) {
   const k = String(key ?? '').toLowerCase();
   if (k === 'all' || k === 'last') return true;
+  if (k === 'tt' || k === 'tk' || k === 'track' || k === 'tracking') return true;   // MW.200: temporary tracking point, TRACKING
   return k.length >= 3 && /^[a-z]+$/.test(k) && SNAP_NAMES.some((n) => n.startsWith(k));
 }
 

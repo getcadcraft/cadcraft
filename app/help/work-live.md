@@ -24,6 +24,7 @@ What stays yours alone: the current layer, color and text height for new objects
 - **Selections:** what someone has selected is outlined in their color.
 - **Being edited:** an object someone has selected carries a label such as "Ana is editing". You can still change its color or move it, but you can't delete, explode or retype it until they let go. Selecting it tells you who has it.
 - **Who changed it last:** select one object that someone else changed in this session and the command line says who, and what the change was ("Ben changed that last: CIRCLE."). Studio's Live panel lists every recent edit under {{ui:Recent edits}}. Nothing of this is saved in the drawing: it lasts as long as the session.
+- **Show who changed what:** `LIVEWHO` outlines every object changed in this session in the color of the person who changed it last, yours too. A small key lists each person with a count; click a name to select that person's last-changed objects (objects held or locked by others stay out), and tick {{ui:Current layer only}} to leave other layers out. Point at an outlined object to see who changed it, what the change was and how long ago. Past 5,000 objects the key says it shows the first 5,000. The outlines are only on your screen: not saved, plotted or exported. They go away when you run `LIVEWHO` again or the session ends. A saved version does not record who changed each object, so this works only inside a session.
 
 ## Hold a layer or an area while you work there
 

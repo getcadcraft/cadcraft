@@ -3,7 +3,7 @@
 /**
  * browser-cmp-plan2d-b.mjs — 0.12 comparison build, lane plan2d-b: PLAN2D.6 hatch and fill, PLAN2D.7 drafting aids, in the real page
  * (copied harness of browser-ors.mjs). Each row is a run on a freshly loaded /lab/cadcraft. Results: docs/results/0.12/cmp-plan2d-b.json.
- *   flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/dev/test/browser-cmp-plan2d-b.mjs [--row 6.1,7.4] [--shots dir]
+ *   flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/0.14/test/browser-cmp-plan2d-b.mjs [--row 6.1,7.4] [--shots dir]
  * Commands are typed into the command line, objects are picked by clicking where they are drawn, and the result is read back from the
  * drawing (and from the pixels of the drawing canvas where a row is about the screen). One Chromium, nice -n 10, run as root (the test
  * admin session of tools/cadcraft-test/admin.php).

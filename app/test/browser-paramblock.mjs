@@ -4,7 +4,7 @@
  * browser-paramblock.mjs — parametric blocks (0.12 PB.1) in the real page: /lab/cadcraft, one Chromium. What a person does: opens the Library,
  * the Parametric tab, places blocks, selects them, drags their grips, uses the click grips and Properties, opens the Parameters manager, and
  * makes a block of their own with BPARAMS + PBLOCK. Run as root (the test admin session of tools/cadcraft-test/admin.php), with nice -n 10.
- *   node public_html/assets/apps/cadcraft/dev/test/browser-paramblock.mjs [--shots dir]
+ *   node public_html/assets/apps/cadcraft/0.14/test/browser-paramblock.mjs [--shots dir]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

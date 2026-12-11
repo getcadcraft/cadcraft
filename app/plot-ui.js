@@ -6,9 +6,11 @@
  */
 import { PAPERS, paperByKey, scaleList } from './sheets.js';
 import { el, fmt } from './ui-util.js';
-import { PEN_WIDTHS, layoutSheet, extentsOf, modelSheet, pdfPending, readPdfUnderlays, displayList, displayListSteps, drawPreview, drawPreviewSteps, toPdf, toPdfPages, toPngBlob, toSvg, matchPaper } from './plot.js';
+import { PEN_WIDTHS, layoutSheet, extentsOf, modelSheet, pdfPending, readPdfUnderlays, displayList, displayListSteps, drawPreview, drawPreviewSteps, toPdf, toPdfPages, toPngBlob, toPictureBlob, toSvg, matchPaper } from './plot.js';
 import { runSliced } from './slices.js';   // the preview in slices
 import { tilePlan, tileSheets, tileMarks, MAX_PAGES, TILE_MARGIN } from './plot-tiles.js';   // MW.61: full size over several pages
+import { PICTURE_KINDS, pictureDpi, jpegQuality } from './plot-pictures.js';   // MW.192
+import { MAX_WINDOWS, cleanWindows, framesOnLayer, framesOfBlock, frameSources, orderWindows, windowSheets } from './plot-windows.js';   // MW.202: a page for each of several windows
 import { toHtmlPage, drawingScale } from './htmlpage.js';   // MW.49: the drawing as one web page
 import { fieldsAuto } from './fields-ui.js';
 import { t } from './i18n.js';
@@ -29,10 +31,13 @@ export function mountPlot(ctx) {
     pen: ui.plot.querySelector('[data-plot-pen]'), dpi: ui.plot.querySelector('[data-plot-dpi]'), info: ui.plot.querySelector('[data-plot-info]'), canvas: ui.plot.querySelector('[data-plot-canvas]'),
     status: ui.plot.querySelector('[data-plot-status]'), save: ui.plot.querySelector('[data-plot-save]'), open: ui.plot.querySelector('[data-plot-open]'),
     close: ui.plot.querySelector('[data-plot-close]'),
+    picBox: ui.plot.querySelector('[data-plot-picbox]'), picKind: ui.plot.querySelector('[data-plot-pickind]'), picDpi: ui.plot.querySelector('[data-plot-picdpi]'), quality: ui.plot.querySelector('[data-plot-quality]'),
     png: ui.plot.querySelector('[data-plot-png]'), svg: ui.plot.querySelector('[data-plot-svg]'), dwf: ui.plot.querySelector('[data-plot-dwf]'), html: ui.plot.querySelector('[data-plot-html]'), print: ui.plot.querySelector('[data-plot-print]'),
     printBox: ui.plot.querySelector('[data-plot-printbox]'), printer: ui.plot.querySelector('[data-plot-printer]'),
     printPaper: ui.plot.querySelector('[data-plot-printpaper]'), copies: ui.plot.querySelector('[data-plot-copies]'),
     tileBox: ui.plot.querySelector('[data-plot-tilebox]'), tile: ui.plot.querySelector('[data-plot-tile]'), overlap: ui.plot.querySelector('[data-plot-overlap]'), skipEmpty: ui.plot.querySelector('[data-plot-skipempty]'),
+    winBox: ui.plot.querySelector('[data-plot-windows]'), winPick: ui.plot.querySelector('[data-plot-winpick]'), winClear: ui.plot.querySelector('[data-plot-winclear]'),
+    winLayer: ui.plot.querySelector('[data-plot-winlayer]'), winBlock: ui.plot.querySelector('[data-plot-winblock]'), winList: ui.plot.querySelector('[data-plot-winlist]'), winCount: ui.plot.querySelector('[data-plot-wincount]'),
   };
   plotUi.paper.append(...PAPERS.map((p) => el('option', { value: p.key }, p.label)));
   plotUi.pen.append(...PEN_WIDTHS.map((w) => el('option', { value: String(w) }, w.toFixed(2) + ' mm')));
@@ -42,7 +47,7 @@ export function mountPlot(ctx) {
   function plotDialog(c) {
     fieldsAuto(doc, 'p');   // ORS.22: fields update before a plot when the drawing's setting says so
     return new Promise((done) => {
-      plotState = { c, win: plotState?.win || null, done };
+      plotState = { c, win: plotState?.win || null, done, winAt: 0 };
       const lay = doc.layout;
       plotUi.model.hidden = !!lay;
       plotUi.what.textContent = lay
@@ -51,11 +56,14 @@ export function mountPlot(ctx) {
       if (!lay) {
         plotUi.paper.value = plotPrefs.paper && paperByKey(plotPrefs.paper) ? plotPrefs.paper : (['inches', 'feet'].includes(doc.meta.units) ? 'letter' : 'iso-a4');
         plotUi.orient.value = plotPrefs.orient || 'landscape';
-        plotUi.area.value = plotState.win ? 'window' : (plotPrefs.area === 'display' ? 'display' : 'extents');
+        plotUi.area.value = plotState.win ? 'window' : plotPrefs.area === 'windows' && winList().length ? 'windows' : plotPrefs.area === 'display' ? 'display' : 'extents';
+        fillFrameSources();   // MW.202
         plotUi.scale.replaceChildren(el('option', { value: '' }, t('app.fit_paper')), ...scaleList(doc).map((x) => el('option', { value: String(x.n) }, x.label)));
         plotUi.scale.value = plotPrefs.scale && [...plotUi.scale.options].some((o) => o.value === plotPrefs.scale) ? plotPrefs.scale : '';
       }
       plotUi.tile.checked = !!plotPrefs.tile; plotUi.overlap.value = String(Number.isFinite(+plotPrefs.overlap) && plotPrefs.overlap !== '' && plotPrefs.overlap != null ? plotPrefs.overlap : 10); plotUi.skipEmpty.checked = !!plotPrefs.skipEmpty;   // MW.61
+      plotUi.picKind.value = PICTURE_KINDS[plotPrefs.picKind] ? plotPrefs.picKind : 'png';   // MW.192
+      plotUi.picDpi.value = String(pictureDpi(plotPrefs.picDpi)); plotUi.quality.value = String(jpegQuality(plotPrefs.quality));
       fillPlotStyles();
       plotUi.pen.value = plotPrefs.pen || '0.25';
       if (plotUi.dpi) plotUi.dpi.value = ['0', '600', '300', '150'].includes(plotPrefs.dpi) ? plotPrefs.dpi : '0';   // pictures: their own resolution, or a cap (WL.13)
@@ -114,9 +122,19 @@ export function mountPlot(ctx) {
     });
   }
   plotUi.pick.addEventListener('click', () => pickPlotWindow());
+  // MW.192: the picture file's kind, resolution and (JPG only) quality; the button is named by the kind
+  function showPicture() {
+    const kind = plotUi.picKind.value;
+    for (const e of ui.plot.querySelectorAll('[data-plot-qualityrow]')) e.hidden = kind !== 'jpg';
+    plotUi.png.textContent = kind === 'jpg' ? t('plot.jpg.download') : kind === 'bmp' ? t('plot.bmp.download') : kind === 'tiff' ? t('plot.tiff.download') : t('plot.png');
+  }
+  plotUi.picKind.addEventListener('change', () => { showPicture(); savePlotPrefs(); });
+  plotUi.picDpi.addEventListener('change', () => { plotUi.picDpi.value = String(pictureDpi(plotUi.picDpi.value)); savePlotPrefs(); });
+  plotUi.quality.addEventListener('change', () => { plotUi.quality.value = String(jpegQuality(plotUi.quality.value)); savePlotPrefs(); });
   function savePlotPrefs() {
     const st = findTable(doc, plotUi.style.value);
     Object.assign(plotPrefs, { paper: plotUi.paper.value, orient: plotUi.orient.value, area: plotUi.area.value === 'window' ? 'extents' : plotUi.area.value, scale: plotUi.scale.value, pen: plotUi.pen.value, dpi: plotUi.dpi?.value || '0', tile: plotUi.tile.checked, overlap: plotUi.overlap.value, skipEmpty: plotUi.skipEmpty.checked,
+      picKind: plotUi.picKind.value, picDpi: pictureDpi(plotUi.picDpi.value), quality: jpegQuality(plotUi.quality.value),
       ...(st ? { style: st.name, ink: st.name === 'colour' ? 'color' : 'mono' } : {}) });   // ink: what PUBLISH and older builds read
     try { localStorage.setItem('cadcraft.plot', JSON.stringify(plotPrefs)); } catch { /* private window: fine */ }
   }
@@ -138,9 +156,107 @@ export function mountPlot(ctx) {
     updatePlot();
   }
 
+  // MW.202: several windows of model space, a page for each. The list is kept with the drawing (doc.meta.plotWindows, one undo step).
+  const several = () => !doc.layout && plotUi.area.value === 'windows';
+  const winList = () => cleanWindows(doc.meta.plotWindows);
+  function setWindows(list) {
+    if (JSON.stringify(list) === JSON.stringify(winList())) return;
+    doc.change(t('plot.windows.undo'), () => doc.setMeta({ plotWindows: cleanWindows(list) }));
+  }
+  const dim = (v) => fmt(Math.round(v * 1000) / 1000);
+  const sizeOf = (w) => dim(w.maxX - w.minX) + ' × ' + dim(w.maxY - w.minY);
+  const winSay = (text) => { plotUi.status.textContent = text; print(text); };
+  function fillFrameSources() {
+    const src = frameSources(doc);
+    const fill = (sel, head, names) => { sel.replaceChildren(el('option', { value: '' }, head), ...names.map((n) => el('option', { value: n }, n))); sel.value = ''; sel.disabled = !names.length; };
+    fill(plotUi.winLayer, t('plot.windows.layer'), src.layers);
+    fill(plotUi.winBlock, t('plot.windows.block'), src.blocks);
+  }
+  /** The frames found replace the list; none found, or more than the limit, leaves it as it was. */
+  function takeFrames(found, none, left) {
+    if (found.length > MAX_WINDOWS) winSay(t('plot.windows.toomany', { n: found.length, max: MAX_WINDOWS }));
+    else if (!found.length) winSay([none, left].filter(Boolean).join(' '));
+    else {
+      plotState.winAt = 0;
+      setWindows(orderWindows(found, 'rows'));
+      plotUi.status.textContent = '';
+      if (left) winSay(left);
+    }
+    updatePlot();
+  }
+  plotUi.winLayer.addEventListener('change', () => {
+    const layer = plotUi.winLayer.value;
+    plotUi.winLayer.value = '';
+    if (!layer) return;
+    const r = framesOnLayer(doc, layer);
+    takeFrames(r.windows, t('plot.windows.none_layer', { layer }), r.turned || r.other ? t('plot.windows.left', { layer, turned: r.turned, other: r.other }) : '');
+  });
+  plotUi.winBlock.addEventListener('change', () => {
+    const name = plotUi.winBlock.value;
+    plotUi.winBlock.value = '';
+    if (!name) return;
+    const r = framesOfBlock(doc, name);
+    takeFrames(r.windows, t('plot.windows.none_block', { name }), r.empty ? t('plot.windows.empty', { name, n: r.empty }) : '');
+  });
+  plotUi.winClear.addEventListener('click', () => { plotState.winAt = 0; setWindows([]); plotUi.status.textContent = ''; updatePlot(); });
+  plotUi.winPick.addEventListener('click', () => pickWindows());
+  /** Close the dialog, take two corners for each window until Enter (each drawn with its number), then open it again. */
+  async function pickWindows() {
+    const c = plotState.c, picked = winList();
+    const box = (a, b) => ({ type: 'poly', closed: true, pts: [{ x: a.x, y: a.y, b: 0 }, { x: b.x, y: a.y, b: 0 }, { x: b.x, y: b.y, b: 0 }, { x: a.x, y: b.y, b: 0 }] });
+    const drawn = () => picked.flatMap((w, i) => [box({ x: w.minX, y: w.minY }, { x: w.maxX, y: w.maxY }),
+      { type: 'text', x: (w.minX + w.maxX) / 2, y: (w.minY + w.maxY) / 2, h: Math.min(w.maxX - w.minX, w.maxY - w.minY) / 5, rot: 0, s: String(i + 1), ha: 'center', va: 'middle', wf: 1 }]);
+    plotPicking = true;   // closing for the pick must not end the command
+    ui.plot.close();
+    let note = '';
+    try {
+      for (;;) {
+        if (picked.length >= MAX_WINDOWS) { note = t('plot.windows.full', { max: MAX_WINDOWS }); break; }
+        c.preview(() => drawn());
+        const a = await c.point(t('plot.windows.first', { n: picked.length + 1 }), { none: true });
+        if (!a) break;
+        c.preview((cur) => [...drawn(), box(a, cur)]);
+        const b = await c.point(t('plot.windows.second', { n: picked.length + 1 }), { base: a });
+        if (Math.abs(b.x - a.x) > 1e-9 && Math.abs(b.y - a.y) > 1e-9) picked.push({ minX: Math.min(a.x, b.x), minY: Math.min(a.y, b.y), maxX: Math.max(a.x, b.x), maxY: Math.max(a.y, b.y) });
+      }
+    } catch { /* Esc: the windows already picked stay */ }
+    c.preview(null);
+    setWindows(picked);
+    ui.plot.showModal();
+    setTimeout(() => { plotPicking = false; }, 0);
+    plotUi.area.value = 'windows';
+    plotUi.status.textContent = note;
+    if (note) print(note);
+    savePlotPrefs(); updatePlot();
+  }
+  /** The list with number, size, Up, Down, Remove, and the page count. A click on a row shows its page in the preview. */
+  function showWindowList(list) {
+    const act = (key, icon, label, off, i) => el('button', { type: 'button', class: 'cc-x', 'data-win-act': key, title: label, 'aria-label': label + ' ' + (i + 1), ...(off ? { disabled: '' } : {}) }, el('i', { class: 'bi bi-' + icon, 'aria-hidden': 'true' }));
+    plotUi.winList.replaceChildren(...list.map((w, i) => el('li', { 'data-win': String(i), ...(i === plotState.winAt ? { 'aria-current': 'true' } : {}) },
+      el('button', { type: 'button', class: 'cc-plot-winrow', 'data-win-act': 'show' }, el('b', {}, String(i + 1)), ' ' + sizeOf(w)),
+      act('up', 'arrow-up', t('plot.windows.up'), i === 0, i), act('down', 'arrow-down', t('plot.windows.down'), i === list.length - 1, i), act('remove', 'x-lg', t('plot.windows.remove'), false, i))));
+    plotUi.winCount.textContent = t('plot.windows.count', { n: list.length });
+    plotUi.winClear.disabled = !list.length;
+  }
+  plotUi.winList.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-win-act]');
+    if (!b) return;
+    const i = +b.closest('[data-win]').dataset.win, list = winList(), key = b.dataset.winAct;
+    let j = i;
+    if (key === 'up' || key === 'down') { j = i + (key === 'up' ? -1 : 1); if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; }
+    else if (key === 'remove') { list.splice(i, 1); j = Math.min(i, list.length - 1); }
+    plotState.winAt = Math.max(0, j);
+    setWindows(list);
+    updatePlot();
+    const row = plotUi.winList.querySelector(`[data-win="${plotState.winAt}"]`);
+    (row?.querySelector(`[data-win-act="${key}"]:not([disabled])`) || row?.querySelector('[data-win-act]'))?.focus();
+  });
+  const windowOpts = () => ({ paper: plotUi.paper.value, portrait: plotUi.orient.value === 'portrait', n: plotUi.scale.value ? +plotUi.scale.value : null, ...(host.plotSetups?.extras() || {}) });
+  const windowList = (sheet, style) => displayList(doc, sheet, { style, shareBlocks: true });   // the call a single window makes
+
   // MW.61: Tile over pages: shown with a chosen scale on the model (not Fit, not a layout)
   const tileAllowed = () => !doc.layout && !!plotUi.scale.value;
-  const tileOn = () => tileAllowed() && plotUi.tile.checked;
+  const tileOn = () => tileAllowed() && !several() && plotUi.tile.checked;
   const overlapMm = () => { const v = +plotUi.overlap.value; return Number.isFinite(v) && v >= 0 ? Math.min(v, 100) : 10; };
   const tileWords = () => ({ page: (label, k, n) => t('plot.tile.page', { label, k, n }), ruler: t('plot.tile.ruler') });
   const paperLabel = () => { const k = plotUi.paper.value; return (paperByKey(k)?.label || k).replace(/\s*\(.*\)\s*$/, ''); };
@@ -204,10 +320,17 @@ export function mountPlot(ctx) {
     previewJob?.abort();   // a preview still being made for the old settings
     plotUi.pick.hidden = plotUi.area.value !== 'window';
     plotUi.tileBox.hidden = !tileAllowed();   // MW.61: Fit to paper or a layout: no tick
-    const tiling = tileOn();
-    for (const b of [plotUi.png, plotUi.svg, plotUi.html]) b.title = tiling ? t('plot.tile.no_export') : '';
+    const tiling = tileOn(), many = several();
+    for (const i of [plotUi.tile, plotUi.overlap, plotUi.skipEmpty]) i.disabled = many;   // MW.202: not tiles and several windows at once
+    plotUi.tileBox.title = many ? t('plot.windows.no_tile') : '';
+    plotUi.tile.title = many ? t('plot.windows.no_tile') : t('plot.tile.title');
+    plotUi.winBox.hidden = !many;
+    plotUi.picBox.hidden = tiling || many; showPicture();   // MW.192: no picture kinds for a tiled plot
+    for (const b of [plotUi.png, plotUi.svg, plotUi.html]) b.title = tiling ? t('plot.tile.no_export') : many ? t('plot.windows.pdf_only') : '';
+    plotState.windows = null;
     if (tiling) return updateTiled();
     plotState.tile = null;
+    if (many) return updateWindows();
     const { sheet, info } = currentSheet();
     const style = findTable(doc, plotUi.style.value);
     plotUi.info.textContent = [info, style ? '' : t('plotstyle.plot.missing', { name: plotUi.style.value })].filter(Boolean).join(' ');
@@ -259,6 +382,33 @@ export function mountPlot(ctx) {
     drawTilePreview(ctx, cv, plan, dpr, plan.whole);
   }
 
+  /** Several windows: the list, and in the preview the page of the chosen row. */
+  function updateWindows() {
+    const list = winList(), off = (v) => { plotUi.save.disabled = plotUi.open.disabled = plotUi.print.disabled = v; };
+    plotState.winAt = Math.max(0, Math.min(plotState.winAt || 0, list.length - 1));
+    showWindowList(list);
+    const cv = plotUi.canvas, box = cv.parentElement.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(box.width * dpr); cv.height = Math.round(box.height * dpr);
+    const ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+    plotState.list = null;
+    plotUi.png.disabled = plotUi.svg.disabled = plotUi.dwf.disabled = plotUi.html.disabled = true;
+    if (!list.length) { plotUi.info.textContent = t('plot.windows.empty_list') + ' ' + t('plot.windows.pdf_only'); off(true); return; }
+    if (pdfPending(doc)) { off(true); readPdfUnderlays(doc).then(() => updatePlot()); return; }
+    const style = findTable(doc, plotUi.style.value);
+    const sheets = windowSheets(doc, list, windowOpts());
+    const sheet = sheets[plotState.winAt], page = windowList(sheet, style || builtinTable('colour'));
+    const big = sheets.flatMap((s, i) => (s.scale.fits ? [] : [i + 1]));
+    plotUi.info.textContent = [t('plot.windows.info', { k: plotState.winAt + 1, n: list.length, scale: sheet.scale.label }), big.length ? t('plot.windows.info_toobig', { list: big.join(', ') }) : '',
+      t('plot.windows.pdf_only'), style ? '' : t('plotstyle.plot.missing', { name: plotUi.style.value })].filter(Boolean).join(' ');
+    off(false); plotUi.print.disabled = !!printers;   // PDF only, as for tiles
+    plotState.windows = list; plotState.list = page; plotState.sheet = sheet;
+    const pad = 12 * dpr, k = Math.min((cv.width - 2 * pad) / page.w, (cv.height - 2 * pad) / page.h);
+    const ox = (cv.width - page.w * k) / 2, oy = (cv.height - page.h * k) / 2;
+    ctx.fillStyle = '#fff'; ctx.fillRect(ox, oy, page.w * k, page.h * k);
+    drawPreview(ctx, page, { pxPerMm: k, pen: +plotUi.pen.value, font: DRAWING_FONT, ox, oy, onReady: () => { if (plotState?.list === page) updatePlot(); } });
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 1; ctx.strokeRect(ox + 0.5, oy + 0.5, page.w * k - 1, page.h * k - 1);
+  }
+
   /** The plot's file name without its extension (the drawing, and the sheet when a layout is open). */
   const plotBase = () => (doc.meta.name || 'Drawing1') + (doc.layout ? '-' + doc.layout.name : '');
   const safeName = (n) => n.replace(/[\\/:*?"<>|]+/g, '_');
@@ -274,6 +424,16 @@ export function mountPlot(ctx) {
       plotUi.status.textContent = '';
       return made;
     }
+    if (plotState.windows) {   // MW.202: one PDF, a page per window, in the order of the list
+      const wins = plotState.windows, style = findTable(doc, plotUi.style.value) || builtinTable('colour');
+      plotUi.status.textContent = t('plot.windows.making', { n: wins.length });
+      await new Promise((r) => setTimeout(r, 0));
+      const sheets = windowSheets(doc, wins, windowOpts());
+      const made = await toPdfPages(sheets.map((s) => windowList(s, style)), { pen: +plotUi.pen.value, maxDpi: +(plotUi.dpi?.value || 0), title: doc.meta.name || 'Drawing1', names: wins.map((w, i) => t('plot.windows.page', { n: i + 1 })) });
+      made.windows = { list: wins, sheets };
+      plotUi.status.textContent = '';
+      return made;
+    }
     plotUi.status.textContent = t('app.making_pdf');
     const made = await toPdf(list, { pen: +plotUi.pen.value, maxDpi: +(plotUi.dpi?.value || 0), title: (doc.meta.name || 'Drawing1') + (doc.layout ? ' – ' + doc.layout.name : '') });
     plotUi.status.textContent = '';
@@ -285,7 +445,12 @@ export function mountPlot(ctx) {
     if (!made) return null;
     const { bytes, report } = made;
     const name = plotBase() + '.pdf';
-    if (made.tile) print(t('plot.tile.done', { name, n: made.tile.grid.kept.length, paper: paperLabel(), scale: plotUi.scale.selectedOptions[0]?.textContent || '', bytes: bytes.length.toLocaleString('en-US') }));
+    if (made.windows) {
+      const { list: wins, sheets } = made.windows;
+      print(t('plot.windows.done', { name, n: wins.length, paper: paperLabel(), scale: plotUi.scale.value ? plotUi.scale.selectedOptions[0]?.textContent || '' : t('app.fit_paper'), bytes: bytes.length.toLocaleString('en-US') }));
+      sheets.forEach((s, i) => { if (!s.scale.fits) print('  ' + t('plot.windows.toobig', { n: i + 1, size: sizeOf(wins[i]), scale: s.scale.label })); });   // plotted, cut off
+    }
+    else if (made.tile) print(t('plot.tile.done', { name, n: made.tile.grid.kept.length, paper: paperLabel(), scale: plotUi.scale.selectedOptions[0]?.textContent || '', bytes: bytes.length.toLocaleString('en-US') }));
     else print(t(plotState.sheet?.scale ? 'app.plot.done.scale' : 'app.plot.done', { name, bytes: bytes.length.toLocaleString('en-US'), w: fmt(list.w), h: fmt(list.h), scale: plotState.sheet?.scale?.label ?? '' }));
     if (report.missing) print('  ' + t(report.font === 'Helvetica' ? 'app.plot.missing_chars' : 'app.plot.missing_glyphs', { n: report.missing }));   // Helvetica: no font could be embedded
     if (report.pictures) print('  ' + t('app.plot.pictures', { n: report.pictures, cap: report.shrunk ? plotUi.dpi.value : '' }));
@@ -303,15 +468,20 @@ export function mountPlot(ctx) {
   plotUi.png.addEventListener('click', async () => {
     const list = plotState?.list;
     if (!list) return;
+    const kind = PICTURE_KINDS[plotUi.picKind.value] ? plotUi.picKind.value : 'png', name = plotBase() + '.' + PICTURE_KINDS[kind].ext;
+    plotUi.picDpi.value = String(pictureDpi(plotUi.picDpi.value)); plotUi.quality.value = String(jpegQuality(plotUi.quality.value)); savePlotPrefs();
     plotUi.status.textContent = t('plot.making_png');
+    plotUi.png.disabled = true;
     try {
-      const r = await toPngBlob(list, { dpi: 300, pen: +plotUi.pen.value, font: DRAWING_FONT });
-      giveFile(r.blob, plotBase() + '.png');
-      print(t('plot.png.done', { name: plotBase() + '.png', w: r.w, h: r.h, dpi: r.dpi }));
+      await new Promise((r) => setTimeout(r, 0));   // the status line is shown before the work
+      const r = await toPictureBlob(list, { kind, dpi: +plotUi.picDpi.value, quality: +plotUi.quality.value, pen: +plotUi.pen.value, font: DRAWING_FONT });
+      giveFile(r.blob, name);
+      print(t('plot.png.done', { name, w: r.w, h: r.h, dpi: r.dpi }));
       if (r.capped) print('  ' + t('plot.png.capped', { dpi: r.dpi }));
       if (r.pictures) print('  ' + t('plot.pictures.left_out', { n: r.pictures }));
       closePlot();
-    } catch (err) { print(t('plot.png.failed', { why: String(err?.message || err) })); }
+    } catch (err) { print(err?.code === 'too_big' ? t('plot.picture.too_big', { size: (err.bytes / 1e9).toFixed(1) }) : t('plot.png.failed', { why: String(err?.message || err) })); }
+    plotUi.png.disabled = false;
     plotUi.status.textContent = '';
   });
   plotUi.svg.addEventListener('click', () => {
@@ -445,7 +615,7 @@ export function mountPlot(ctx) {
     const want = ps.find((p) => p.name === plotPrefs.printer) || ps.find((p) => p.default) || ps[0];
     if (want) plotUi.printer.value = want.name;
     fillPrintPapers();
-    plotUi.print.disabled = !ps.length || !plotState?.list;
+    plotUi.print.disabled = !ps.length || !plotState?.list || !!plotState?.windows;
     if (!ps.length) plotUi.status.textContent = printerList.error ? t('plot.print.failed', { why: printerList.error.replace(/^[a-z_]+: /, '') }) : t('plot.printers.none');
   }
   function fillPrintPapers() {

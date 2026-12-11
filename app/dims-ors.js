@@ -10,13 +10,15 @@
  *   planQdim(mode, picked, { loc, rot, datum, st }) → [dimension fields]     continuous | baseline | staggered | ordinate |
  *                                                                             radius | diameter
  *   planDimSpace(base, dims, spacing | 'auto') → [{ id, loc }] | null
- *   breakCuts(dim, others, blocks) → cuts            where the dimension's lines cross other objects (DIMBREAK Auto)
+ *   breakCuts(dim, others, blocks) → cuts            where the dimension's lines cross other objects and texts (DIMBREAK Auto)
  *   manualCut(dim, a, b) → cut | null                between two picked points on one of its lines (DIMBREAK Manual)
  *   withBreaks / withoutBreaks / withJog / withoutJog / withInspection / withoutInspection (dim, …) → dimension
  *   overrideVar(name) → DIMVARS row | null · overridePatch(row, text) → { ok, patch } | { error }
  *   centerMarkLines(c, r, { size, over, rot }) → [line fields] · centerLineOf(l1, l2, over) → line fields | null
  */
-import { TAU, dist, angleOf, polar, normAngle, prims, intersect, primPoint, onSweep } from './geom.js';
+import { TAU, dist, angleOf, polar, normAngle, prims, intersect, primPoint, onSweep, textCorners, insertMatrix, attrTexts, dimParts, mApply, entityBounds } from './geom.js';
+import { leaderGeometry } from './leader.js';
+import { bpParts } from './blockparams.js';
 import { DIM_DEFAULTS, dimRawParts, dimLinePoints } from './dims.js';
 import { cuttable, BREAK_FACTOR, JOG_HEIGHT_FACTOR } from './dimkinds.js';
 import { DIMVARS } from './dwg-props.js';
@@ -81,12 +83,26 @@ export function qdimPoints(ents, blocks = null) {
     if (e.type === 'line') out.push({ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 });
     else if (e.type === 'poly') for (const p of e.pts) out.push({ x: p.x, y: p.y });
     else if (e.type === 'circle' || e.type === 'arc' || e.type === 'ellipse') out.push({ x: e.cx, y: e.cy });
-    else if (e.type === 'point' || e.type === 'insert') out.push({ x: e.x, y: e.y });
+    else if (e.type === 'point') out.push({ x: e.x, y: e.y });
+    else if (e.type === 'insert') {   // MW.336: a block as it stands, not exploded: its insertion point, the corners of its outline and the centers of its holes
+      out.push({ x: e.x, y: e.y });
+      const b = blocks && blocks.get && blocks.get(e.block) ? entityBounds(e, blocks) : null;
+      if (b && [b.minX, b.minY, b.maxX, b.maxY].every(Number.isFinite)) out.push({ x: b.minX, y: b.minY }, { x: b.maxX, y: b.minY }, { x: b.maxX, y: b.maxY }, { x: b.minX, y: b.maxY });
+      for (const h of blockHoles(e, blocks)) out.push(h.c);
+    }
     else if (e.type === 'dim' && (e.kind === 'linear' || e.kind === 'aligned')) out.push(P(e.p1), P(e.p2));
   }
   return out;
 }
-export const qdimCurves = (ents) => ents.filter((e) => e && (e.type === 'circle' || e.type === 'arc')).map((e) => ({ c: { x: e.cx, y: e.cy }, r: e.r, a0: e.type === 'arc' ? e.a0 : 0, sweep: e.type === 'arc' ? normAngle(e.a1 - e.a0) || TAU : TAU }));
+/** The circles (holes) of a block reference, placed: [{ c, r, a0: 0, sweep: TAU }]; none when the reference is scaled unevenly. */
+export function blockHoles(e, blocks) {
+  const blk = blocks && blocks.get ? blocks.get(e.block) : null;
+  if (!blk || !Array.isArray(blk.entities)) return [];
+  const m = insertMatrix(e, blk), kx = Math.hypot(m[0], m[1]), ky = Math.hypot(m[2], m[3]);
+  if (!(kx > 0) || Math.abs(kx - ky) > 1e-9 * Math.max(1, kx)) return [];
+  return blk.entities.filter((b) => b && b.type === 'circle' && b.r > 0).map((b) => ({ c: mApply(m, { x: b.cx, y: b.cy }), r: b.r * kx, a0: 0, sweep: TAU }));
+}
+export const qdimCurves = (ents, blocks = null) => ents.flatMap((e) => (e && e.type === 'insert' ? blockHoles(e, blocks) : [])).concat(ents.filter((e) => e && (e.type === 'circle' || e.type === 'arc')).map((e) => ({ c: { x: e.cx, y: e.cy }, r: e.r, a0: e.type === 'arc' ? e.a0 : 0, sweep: e.type === 'arc' ? normAngle(e.a1 - e.a0) || TAU : TAU })));
 
 /** Horizontal or vertical (in the datum's frame) by where the dimension line is put relative to the points. */
 export function qdimRot(points, loc, base = 0) {
@@ -191,13 +207,75 @@ const fracOn = (p, q) => {
 /** A break's width for this dimension (drawing units). */
 export const breakGap = (d) => (d.brk?.gap > 0 ? d.brk.gap : BREAK_FACTOR * full(d.st).txt * (full(d.st).scale || 1));
 
-/** Where the dimension's extension and dimension lines cross the other objects → cuts [[part, f0, f1], …]. */
+/**
+ * The boxes of the texts an object shows, each as four corners in world coordinates: a text of one line or a paragraph, the
+ * text of a dimension or a multileader's note, and text and attribute values inside a block reference (turned, scaled and
+ * mirrored with it).
+ */
+function textQuads(o, blocks, place, depth, out) {
+  if (depth > 16) return out;
+  const add = (t) => { if (String(t.s ?? '').trim()) out.push(textCorners(t).map(place)); };
+  if (o.type === 'text') add(o);
+  else if (o.type === 'dim') for (const c of dimParts(o, blocks)) textQuads(c, blocks, place, depth + 1, out);
+  else if (o.type === 'mleader') for (const c of leaderGeometry(o)) textQuads(c, blocks, place, depth + 1, out);
+  else if (o.type === 'insert') {
+    const blk = blocks?.get(o.block);
+    if (!blk) return out;
+    const m = insertMatrix(o, blk), inner = (p) => place(mApply(m, p));
+    for (const c of (blk.bp ? bpParts(blk, o.bp) : blk.entities)) textQuads(c, blocks, inner, depth + 1, out);
+    for (const t of attrTexts(o, blk)) out.push(textCorners(t).map(inner));
+  }
+  return out;
+}
+/** Strictly inside a convex quadrilateral, either way round: a line that only runs along an edge is not inside. */
+function insideQuad(c, q) {
+  let sg = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = c[i], b = c[(i + 1) % 4], ex = b.x - a.x, ey = b.y - a.y, L = Math.hypot(ex, ey);
+    if (!(L > 1e-12)) return false;
+    const h = (ex * (q.y - a.y) - ey * (q.x - a.x)) / L;
+    if (Math.abs(h) <= 1e-9 * Math.max(1, L)) return false;
+    if (sg && (h > 0) !== (sg > 0)) return false;
+    sg = h > 0 ? 1 : -1;
+  }
+  return true;
+}
+/** The stretches [f0, f1] of a dimension's line or arc that lie inside one text box. */
+function insideRanges(p, pr, box) {
+  const fs = [0, 1], c = box.c;
+  for (let i = 0; i < 4; i++) {
+    const a = c[i], b = c[(i + 1) % 4];
+    for (const x of intersect(pr, { k: 'L', x1: a.x, y1: a.y, x2: b.x, y2: b.y })) { const f = fracOn(p, x); if (f > 0 && f < 1) fs.push(f); }
+  }
+  fs.sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i + 1 < fs.length; i++) {
+    const a = fs[i], b = fs[i + 1];
+    if (b - a <= 1e-9 || !insideQuad(c, primPoint(pr, (a + b) / 2))) continue;
+    const last = out[out.length - 1];
+    if (last && a - last[1] <= 1e-9) last[1] = b; else out.push([a, b]);
+  }
+  return out;
+}
+const boxed = (c) => ({ c, minX: Math.min(c[0].x, c[1].x, c[2].x, c[3].x), maxX: Math.max(c[0].x, c[1].x, c[2].x, c[3].x), minY: Math.min(c[0].y, c[1].y, c[2].y, c[3].y), maxY: Math.max(c[0].y, c[1].y, c[2].y, c[3].y) });
+/** One list per line, in order, with gaps that overlap or touch joined. */
+function mergeCuts(cuts) {
+  const r = cuts.map(([i, a, b]) => [i, Math.round(a * 1e9) / 1e9, Math.round(b * 1e9) / 1e9]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), out = [];
+  for (const c of r) {
+    const last = out[out.length - 1];
+    if (last && last[0] === c[0] && c[1] <= last[2] + 1e-9) last[2] = Math.max(last[2], c[2]); else if (c[2] > c[1]) out.push(c);
+  }
+  return out;
+}
+
+/** Where the dimension's extension and dimension lines cross the other objects and their texts → cuts [[part, f0, f1], …]. */
 export function breakCuts(d, others, blocks = null, gap = breakGap(d)) {
   const parts = cuttable(dimRawParts(bare(d))), cuts = [];
-  const obst = [];
+  const obst = [], boxes = [];
   for (const o of others) {
     if (!o || o.id === d.id || o.type === 'viewport') continue;
     for (const q of prims(o, blocks)) if (!q.box) obst.push(q);
+    for (const c of textQuads(o, blocks, P, 0, [])) boxes.push(boxed(c));
   }
   parts.forEach((p, i) => {
     const L = partLen(p);
@@ -208,8 +286,14 @@ export function breakCuts(d, others, blocks = null, gap = breakGap(d)) {
       if (f < -1e-9 || f > 1 + 1e-9) continue;
       cuts.push([i, Math.max(0, f - half), Math.min(1, f + half)]);
     }
+    // the part's own box (an arc: its whole circle) rules out most texts before any edge is worked out
+    const pb = p.type === 'line' ? { minX: Math.min(p.x1, p.x2), maxX: Math.max(p.x1, p.x2), minY: Math.min(p.y1, p.y2), maxY: Math.max(p.y1, p.y2) } : { minX: p.cx - p.r, maxX: p.cx + p.r, minY: p.cy - p.r, maxY: p.cy + p.r };
+    for (const b of boxes) {
+      if (b.minX > pb.maxX || b.maxX < pb.minX || b.minY > pb.maxY || b.maxY < pb.minY) continue;
+      for (const [a, z] of insideRanges(p, pr, b)) cuts.push([i, Math.max(0, a - half), Math.min(1, z + half)]);
+    }
   });
-  return cuts.map(([i, a, b]) => [i, Math.round(a * 1e9) / 1e9, Math.round(b * 1e9) / 1e9]);
+  return mergeCuts(cuts);
 }
 /** A break between two picked points: on the dimension's line nearest the first. */
 export function manualCut(d, a, b) {

@@ -176,7 +176,7 @@ export function field(def, value, o) {
 export function pointHead(label, o, def) {
   const kids = [label];
   if (o.pick) {
-    const b = el('button', { type: 'button', className: 'cc-ppick', title: o.t('props.pick.title', { what: label }), 'aria-label': o.t('props.pick.title', { what: label }) },
+    const b = el('button', { type: 'button', className: 'cc-ppick btn-icon-cc', title: o.t('props.pick.title', { what: label }), 'aria-label': o.t('props.pick.title', { what: label }) },
       el('i', { className: 'bi bi-crosshair', 'aria-hidden': 'true' }));
     b.addEventListener('click', () => o.pick(def));
     kids.push(b);

@@ -97,8 +97,13 @@ export function writeDxf2000(doc, opts = {}) {
   const geo = geoF ? { xd: h(), g: h() } : null;
 
   // ---- names: tables are matched by name, without case
-  const layerNames = new Map((model.tables.layers || []).map((l) => [l.name, l.name.replace(/\|/g, '$0$')]));
-  const layerName = (n) => layerNames.get(n) || String(n || '0').replace(/\|/g, '$0$');
+  // FX.862: a linked drawing's layer "Plan|Walls" keeps its bar while the link is a link (block flag 4), marked xref-dependent (group 70 bit 16);
+  // any other bar still becomes "$0$" as a bind names it
+  const linkNames = new Set(blocks.filter((b) => (b.flags & 4) && b.name).map((b) => String(b.name).toUpperCase()));
+  const depLayer = (n) => { const i = String(n).indexOf('|'); return i > 0 && linkNames.has(String(n).slice(0, i).toUpperCase()) && !/[<>/\\":;?*,=`\x00-\x1f]/.test(n); };
+  const bar = (n) => (depLayer(n) ? String(n) : String(n).replace(/\|/g, '$0$'));
+  const layerNames = new Map((model.tables.layers || []).map((l) => [l.name, bar(l.name)]));
+  const layerName = (n) => layerNames.get(n) || bar(String(n || '0'));
   const blockName = (n) => String(n).replace(/\|/g, '$0$');
   const ltNames = new Set(['BYLAYER', 'BYBLOCK', 'CONTINUOUS', ...(model.tables.linetypes || []).map((l) => l.name.toUpperCase())]);
   const ltName = (n) => (!n || /^bylayer$/i.test(n) ? null : /^byblock$/i.test(n) ? 'ByBlock' : /^continuous$/i.test(n) ? 'Continuous' : ltNames.has(String(n).toUpperCase()) ? enc(n) : null);
@@ -142,7 +147,7 @@ export function writeDxf2000(doc, opts = {}) {
   w(9, '$INSUNITS'); w(70, hd.INSUNITS | 0);
   w(9, '$MEASUREMENT'); w(70, hd.MEASUREMENT ?? 1);
   w(9, '$LUNITS'); w(70, hd.LUNITS || 2);
-  if (hd.UCSORG && hd.UCSXDIR) for (const [k, p] of [['$UCSORG', hd.UCSORG], ['$UCSXDIR', hd.UCSXDIR], ['$UCSYDIR', hd.UCSYDIR || { x: -hd.UCSXDIR.y, y: hd.UCSXDIR.x }]]) { w(9, k); w(10, f(p.x)); w(20, f(p.y)); w(30, '0.0'); }   // the current UCS (DR.8)
+  if (hd.UCSORG && hd.UCSXDIR) for (const [k, p] of [['$UCSORG', hd.UCSORG], ['$UCSXDIR', hd.UCSXDIR], ['$UCSYDIR', hd.UCSYDIR || { x: -hd.UCSXDIR.y, y: hd.UCSXDIR.x }]]) { w(9, k); w(10, f(p.x)); w(20, f(p.y)); w(30, p.z ? f(p.z) : '0.0'); }   // the current UCS (DR.8; z: a system on a face, MW.280)
   if (Number.isFinite(hd.LUPREC)) { w(9, '$LUPREC'); w(70, hd.LUPREC | 0); }
   if (hd.AUNITS >= 1 && hd.AUNITS <= 4) { w(9, '$AUNITS'); w(70, hd.AUNITS | 0); if (Number.isFinite(hd.AUPREC)) { w(9, '$AUPREC'); w(70, hd.AUPREC | 0); } }   // 0.8 SU.932
   if (hd.LIMMIN && hd.LIMMAX) { w(9, '$LIMMIN'); w(10, f(hd.LIMMIN.x)); w(20, f(hd.LIMMIN.y)); w(9, '$LIMMAX'); w(10, f(hd.LIMMAX.x)); w(20, f(hd.LIMMAX.y)); w(9, '$LIMCHECK'); w(70, hd.LIMCHECK ? 1 : 0); }   // 0.8 D8.2
@@ -151,7 +156,7 @@ export function writeDxf2000(doc, opts = {}) {
   if (hd.PSLTSCALE !== undefined) { w(9, '$PSLTSCALE'); w(70, hd.PSLTSCALE ? 1 : 0); }
   if (hd.FILLMODE === 0) { w(9, '$FILLMODE'); w(70, 0); }   // ORS2.6 (fillmode.js): fills off
   if ((hd.LWDISPLAY === 1 || hd.LWDISPLAY === 0) && V.num >= 1015) { w(9, '$LWDISPLAY'); w(290, hd.LWDISPLAY); }   // lineweights shown on screen or not (lwdisplay.js)
-  w(9, '$CLAYER'); w(8, '0');
+  w(9, '$CLAYER'); w(8, typeof hd.CLAYER === 'string' && hd.CLAYER ? enc(hd.CLAYER) : '0');   // FX.840: the current layer
   w(9, '$TILEMODE'); w(70, 1);
   if (typeof hd.DIMSTYLE === 'string' && hd.DIMSTYLE) { w(9, '$DIMSTYLE'); w(2, /^standard$/i.test(hd.DIMSTYLE) ? 'Standard' : enc(hd.DIMSTYLE)); }   // the current dimension style (sg-2173)
   if (hd.PSTYLEMODE === 0 && V.num >= 1015) { w(9, '$PSTYLEMODE'); w(290, 0); }   // ORS3.2: plot styles by name
@@ -177,6 +182,10 @@ export function writeDxf2000(doc, opts = {}) {
   if ((model.objects || []).some((o) => o.type === 'PDFDEFINITION')) {   // PDF underlays (0.7 D7.24): the classes a reader needs to take them
     w(0, 'CLASS'); w(1, 'PDFDEFINITION'); w(2, 'AcDbPdfDefinition'); w(3, 'ObjectDBX Classes'); w(90, 1153); if (c91) w(91, 0); w(280, 0); w(281, 0);
     w(0, 'CLASS'); w(1, 'PDFUNDERLAY'); w(2, 'AcDbPdfReference'); w(3, 'ObjectDBX Classes'); w(90, 4095); if (c91) w(91, 0); w(280, 0); w(281, 1);
+  }
+  if (counts.wipeout) {   // MW.337: wipeouts
+    w(0, 'CLASS'); w(1, 'WIPEOUT'); w(2, 'AcDbWipeout'); w(3, 'WipeOut'); w(90, 127); if (c91) w(91, counts.wipeout); w(280, 0); w(281, 1);
+    w(0, 'CLASS'); w(1, 'WIPEOUTVARIABLES'); w(2, 'AcDbWipeoutVariables'); w(3, 'WipeOut'); w(90, 0); if (c91) w(91, 1); w(280, 0); w(281, 0);
   }
   if (model.pageSetups?.length) { w(0, 'CLASS'); w(1, 'PLOTSETTINGS'); w(2, 'AcDbPlotSettings'); w(3, 'ObjectDBX Classes'); w(90, 0); if (c91) w(91, 0); w(280, 0); w(281, 0); }   // ORS3.1: named page setups
   if (model.scales?.length) { w(0, 'CLASS'); w(1, 'SCALE'); w(2, 'AcDbScale'); w(3, 'ObjectDBX Classes'); w(90, 1153); if (c91) w(91, 0); w(280, 0); w(281, 0); }   // the scale list (0.7 D7.19)
@@ -250,7 +259,7 @@ export function writeDxf2000(doc, opts = {}) {
     if (!hasZero) { entry('LAYER', h(), H.layerT, 'AcDbLayerTableRecord', '0'); w(62, 7); w(6, 'Continuous'); w(370, -3); w(390, H.psN); }
     for (const l of ls) {
       const lh = h(); layerH.set(String(l.name).toUpperCase(), lh);   // VP.1: viewports name their frozen layers by handle (331)
-      entry('LAYER', lh, H.layerT, 'AcDbLayerTableRecord', enc(layerName(l.name)), (l.frozen ? 1 : 0) | (l.frozenInNewViewports ? 2 : 0) | (l.locked ? 4 : 0), KP?.xd.get('L:' + String(l.name).toUpperCase()) || null);
+      entry('LAYER', lh, H.layerT, 'AcDbLayerTableRecord', enc(layerName(l.name)), (l.frozen ? 1 : 0) | (l.frozenInNewViewports ? 2 : 0) | (l.locked ? 4 : 0) | (depLayer(l.name) ? 16 : 0), KP?.xd.get('L:' + String(l.name).toUpperCase()) || null);
       const ci = l.color?.index ?? 7;
       w(62, l.off ? -Math.abs(ci || 7) : (ci || 7));
       if (l.color?.rgb !== undefined) w(420, l.color.rgb & 0xffffff);
@@ -283,7 +292,7 @@ export function writeDxf2000(doc, opts = {}) {
     for (const u of ucsT) {
       entry('UCS', h(), H.ucsT, 'AcDbUCSTableRecord', enc(u.name));
       const ya = u.yAxis || { x: -u.xAxis.y, y: u.xAxis.x };
-      for (const [c, q] of [[10, u.origin], [11, u.xAxis], [12, ya]]) { w(c, f(q.x || 0)); w(c + 10, f(q.y || 0)); w(c + 20, '0.0'); }
+      for (const [c, q] of [[10, u.origin], [11, u.xAxis], [12, ya]]) { w(c, f(q.x || 0)); w(c + 10, f(q.y || 0)); w(c + 20, q.z ? f(q.z) : '0.0'); }
       w(79, 0); w(146, '0.0');
     }
   });
@@ -316,6 +325,7 @@ export function writeDxf2000(doc, opts = {}) {
 
   // ---- entities (owner = the block record they live in)
   const clips = [];   // XCLIP (0.5 WL.16): { own, xd, d2, sf, pts } — written in OBJECTS
+  const wipeVarsH = counts.wipeout ? h() : null;   // MW.337: ACDBWIPEOUTVARIABLES
   const pdfDefs = (model.objects || []).filter((o) => o.type === 'PDFDEFINITION'), pdfDictH = h(), pdfH = new Map();   // PDF underlays (0.7 D7.24)
   const scaleList = (model.scales || []).filter((x) => x && x.name && x.paperUnits > 0 && x.drawingUnits > 0), scaleDictH = h(), scaleH = scaleList.map(() => h());   // ACAD_SCALELIST (0.7 D7.19)
   const pdfDefH = (mh) => { if (!pdfH.has(mh)) pdfH.set(mh, h()); return pdfH.get(mh); };
@@ -342,6 +352,8 @@ export function writeDxf2000(doc, opts = {}) {
     return own;
   };
   const th = (e) => { if (e.thickness) w(39, f(e.thickness)); };
+  /** The plane a circle, arc, polyline or text lies on (MW.280): its extrusion direction, groups 210, 220, 230. */
+  const extr = (e) => { if (e.extrusion) { w(210, f(e.extrusion.x)); w(220, f(e.extrusion.y)); w(230, f(e.extrusion.z)); } };
   const xdata = (e) => {
     for (const [app, items] of Object.entries(e.xdata || {})) {
       w(1001, app.toUpperCase());
@@ -362,8 +374,8 @@ export function writeDxf2000(doc, opts = {}) {
   const entity = (e, owner, paper) => {
     switch (e.type) {
       case 'LINE': head('LINE', e, owner, paper); w(100, 'AcDbLine'); th(e); P(10, e.start); P(11, e.end); break;
-      case 'CIRCLE': head('CIRCLE', e, owner, paper); w(100, 'AcDbCircle'); th(e); P(10, e.center); w(40, f(e.radius)); break;
-      case 'ARC': head('ARC', e, owner, paper); w(100, 'AcDbCircle'); th(e); P(10, e.center); w(40, f(e.radius)); w(100, 'AcDbArc'); w(50, f(deg(e.startAngle))); w(51, f(deg(e.endAngle))); break;
+      case 'CIRCLE': head('CIRCLE', e, owner, paper); w(100, 'AcDbCircle'); th(e); P(10, e.center); w(40, f(e.radius)); extr(e); break;
+      case 'ARC': head('ARC', e, owner, paper); w(100, 'AcDbCircle'); th(e); P(10, e.center); w(40, f(e.radius)); w(100, 'AcDbArc'); w(50, f(deg(e.startAngle))); w(51, f(deg(e.endAngle))); extr(e); break;
       case 'POINT': head('POINT', e, owner, paper); w(100, 'AcDbPoint'); P(10, e.position); th(e); break;
       case 'XLINE': case 'RAY':   // construction lines (0.5 DR.7)
         head(e.type, e, owner, paper); w(100, e.type === 'XLINE' ? 'AcDbXline' : 'AcDbRay'); P(10, e.start); P(11, e.direction); break;
@@ -373,6 +385,7 @@ export function writeDxf2000(doc, opts = {}) {
         if (e.elevation) w(38, f(e.elevation));
         th(e);
         for (const v of e.vertices) { w(10, f(v.x)); w(20, f(v.y)); if (each) { w(40, f(v.startWidth || 0)); w(41, f(v.endWidth || 0)); } if (v.bulge) w(42, f(v.bulge)); }
+        extr(e);
         break;
       }
       case 'ELLIPSE': {
@@ -382,13 +395,13 @@ export function writeDxf2000(doc, opts = {}) {
         head('ELLIPSE', e, owner, paper); w(100, 'AcDbEllipse'); P(10, e.center); P(11, maj); w(40, f(ratio)); w(41, f(s0)); w(42, f(s1));
         break;
       }
-      case 'TEXT': head('TEXT', e, owner, paper); w(100, 'AcDbText'); textBody(e); w(100, 'AcDbText'); if (e.vAlign) w(73, e.vAlign); break;
+      case 'TEXT': head('TEXT', e, owner, paper); w(100, 'AcDbText'); textBody(e); extr(e); w(100, 'AcDbText'); if (e.vAlign) w(73, e.vAlign); break;
       case 'MTEXT': {
         head('MTEXT', e, owner, paper); w(100, 'AcDbMText'); P(10, e.insert); w(40, f(e.height)); w(41, f(e.width || 0)); w(71, e.attach || 1); w(72, 1);
         const v = enc(e.value);
         for (let i = 0; i + 250 < v.length; i += 250) w(3, v.slice(i, i + 250));
         w(1, v.slice(Math.floor(Math.max(0, v.length - 1) / 250) * 250));
-        w(7, e.style ? enc(e.style) : 'Standard'); if (e.xAxis) P(11, e.xAxis); w(44, f(e.lineSpacing || 1));
+        w(7, e.style ? enc(e.style) : 'Standard'); if (e.xAxis) P(11, e.xAxis); extr(e); w(44, f(e.lineSpacing || 1));
         if (e.backgroundFlags & 1) {   // background mask (0.5 WL.8): flags, colour (index + true colour), border offset, transparency
           const bc = e.backgroundColor || { index: 7 };
           w(90, e.backgroundFlags); w(63, bc.index ?? 7); if (bc.rgb !== undefined) w(421, bc.rgb & 0xffffff); w(45, f(e.backgroundScale || 1.5)); w(441, e.backgroundTransparency | 0);
@@ -409,6 +422,12 @@ export function writeDxf2000(doc, opts = {}) {
           head('SEQEND', { layer: e.layer }, ih, paper);
         }
         return;
+      }
+      case 'WIPEOUT': {   // MW.337 (wipeout.js): the file's wipeout: insert point, the box's sides, a 1 x 1 pixel grid, the outline in it (the first corner repeated)
+        head('WIPEOUT', e, owner, paper); w(100, 'AcDbWipeout'); w(90, 0); P(10, e.insert); P(11, e.u); P(12, e.v); w(13, f(e.size?.x ?? 1)); w(23, f(e.size?.y ?? 1));
+        w(340, '0'); w(70, e.displayFlags ?? 7); w(280, 1); w(281, 50); w(282, 50); w(283, 0); w(360, '0'); w(71, 2); w(91, e.clip.length);
+        for (const p of e.clip) { w(14, f(p.x)); w(24, f(p.y)); }
+        break;
       }
       case 'PDFUNDERLAY': {   // 0.7 D7.24: the definition handle, insertion point, scale, turn, flags (1 clip on, 2 on, 4 monochrome, 8 adjust colours, 16 clip inside), contrast, fade, clip points
         head('PDFUNDERLAY', e, owner, paper); w(100, 'AcDbUnderlayReference'); w(340, pdfDefH(e.definition)); P(10, e.insertion);
@@ -506,7 +525,7 @@ export function writeDxf2000(doc, opts = {}) {
   for (const b of [ms, ...spaces, ...plain]) {
     const r = rec.get(b.name), isPaper = spaces.includes(b), name = enc(blockName(b.name));
     w(0, 'BLOCK'); w(5, r.block); w(330, r.br); w(100, 'AcDbEntity'); if (isPaper) w(67, 1); w(8, '0'); w(100, 'AcDbBlockBegin'); w(2, name);
-    w(70, (b.name.startsWith('*') && !RESERVED.has(b.name.toUpperCase()) && !isPaper ? 1 : 0) | (b.entities?.some((x) => x.type === 'ATTDEF') ? 2 : 0) | (b.flags & 4 ? 4 : 0));
+    w(70, (b.name.startsWith('*') && !RESERVED.has(b.name.toUpperCase()) && !isPaper ? 1 : 0) | (b.entities?.some((x) => x.type === 'ATTDEF') ? 2 : 0) | (b.flags & 4 ? b.flags & 12 : 0));
     P(10, b.base); w(3, name); w(1, b.flags & 4 ? enc(b.xrefPath || '') : '');
     if (b !== ms && b !== active && !(b.flags & 4)) for (const e of b.entities || []) entity(e, r.br, isPaper);
     if (b !== ms && b !== active) rawEnts((q) => (isPaper ? q.where.layout !== undefined && layoutSpace(q.where.layout) === b : q.where.block !== undefined && String(q.where.block).toUpperCase() === String(b.name).toUpperCase()), r.br, isPaper);   // ORS3.4
@@ -526,7 +545,7 @@ export function writeDxf2000(doc, opts = {}) {
   for (const q of KP ? KP.objs : []) emitRaw(w, q, mapPtr, rawOpts);   // ORS3.4: the file's other objects (dictionaries, records, styles, extension dictionaries)
   const dict = (dh, owner, items) => { w(0, 'DICTIONARY'); w(5, dh); w(330, owner); w(100, 'AcDbDictionary'); w(281, 1); for (const [k, v] of items) { w(3, k); w(350, v); } };
   const psetD = model.pageSetups?.length ? h() : null;   // ORS3.1: ACAD_PLOTSETTINGS, the named page setups
-  dict(H.nod, '0', [['ACAD_GROUP', H.groups], ['ACAD_LAYOUT', H.layoutsD], ['ACAD_MLINESTYLE', H.mlsD], ...(pdfH.size ? [['ACAD_PDFDEFINITIONS', pdfDictH]] : []), ...(psetD ? [['ACAD_PLOTSETTINGS', psetD]] : []), ['ACAD_PLOTSTYLENAME', H.psD], ...(scaleList.length ? [['ACAD_SCALELIST', scaleDictH]] : []), ...(KP ? KP.rootEntries.map(([k, v]) => [enc(k), v]) : [])]);   // ORS3.4: + the file's own entries (kept dictionaries)
+  dict(H.nod, '0', [['ACAD_GROUP', H.groups], ['ACAD_LAYOUT', H.layoutsD], ['ACAD_MLINESTYLE', H.mlsD], ...(pdfH.size ? [['ACAD_PDFDEFINITIONS', pdfDictH]] : []), ...(psetD ? [['ACAD_PLOTSETTINGS', psetD]] : []), ['ACAD_PLOTSTYLENAME', H.psD], ...(scaleList.length ? [['ACAD_SCALELIST', scaleDictH]] : []), ...(counts.wipeout ? [['ACAD_WIPEOUT_VARS', wipeVarsH]] : []), ...(KP ? KP.rootEntries.map(([k, v]) => [enc(k), v]) : [])]);   // ORS3.4: + the file's own entries (kept dictionaries)
   // sg-2166: the plot-style names, with Normal as the default (what each layer's 390 points at), as AutoCAD writes them
   w(0, 'ACDBDICTIONARYWDFLT'); w(5, H.psD); w(330, H.nod); w(100, 'AcDbDictionary'); w(281, 1); w(3, 'Normal'); w(350, H.psN); for (const [n, ph] of psHandles) { w(3, enc(n)); w(350, ph); } w(100, 'AcDbDictionaryWithDefault'); w(340, H.psN);
   w(0, 'ACDBPLACEHOLDER'); w(5, H.psN); w(102, '{ACAD_REACTORS'); w(330, H.psD); w(102, '}'); w(330, H.psD);
@@ -536,6 +555,7 @@ export function writeDxf2000(doc, opts = {}) {
   for (const g of grp) { w(0, 'GROUP'); w(5, g.h); w(102, '{ACAD_REACTORS'); w(330, H.groups); w(102, '}'); w(330, H.groups); w(100, 'AcDbGroup'); w(300, enc(g.desc)); w(70, g.unnamed ? 1 : 0); w(71, g.selectable ? 1 : 0); for (const eh of g.handles) w(340, eh); }   // ORS.8
   dict(H.layoutsD, H.nod, layouts.map((L) => [enc(L.name), L.h]));
   dict(H.mlsD, H.nod, [['Standard', H.mls], ...(KP ? KP.mlsEntries.map(([k, v]) => [enc(k), v]) : [])]);   // ORS3.4
+  if (wipeVarsH) { w(0, 'WIPEOUTVARIABLES'); w(5, wipeVarsH); w(102, '{ACAD_REACTORS'); w(330, H.nod); w(102, '}'); w(330, H.nod); w(100, 'AcDbWipeoutVariables'); w(70, model.wipeoutFrame ?? 1); }   // MW.337: the frame setting
   // PDF underlays (0.7 D7.24): ACAD_PDFDEFINITIONS holds one PDFDEFINITION per file and page
   if (pdfH.size) {
     const used = pdfDefs.filter((d) => pdfH.has(d.handle));
@@ -589,8 +609,7 @@ export function writeDxf2000(doc, opts = {}) {
   { const n = doc.layouts.reduce((k, l) => k + [...l.entities.values()].filter((e) => e.type === 'viewport' && e.lov && Object.keys(e.lov).length).length, 0); if (n) report.notes.push(t('dxf.save.vpovr', { n })); }   // VP.3: DWG only   // DXF keeps pictures as their frames (0.5 WL.14)
   if (report.counts.material) report.notes.push(t('dwg.save.material'));
   if (report.counts.tr2000) report.notes.push(t('dwg.save.tr2000'));
-  if (report.counts.xrefBound) report.notes.push(t('dwg.save.xref.bound', { n: report.counts.xrefBound }));
-  if (report.counts.xrefLink) report.notes.push(t('dwg.save.xref.link', { n: report.counts.xrefLink }));
+  if (report.counts.xrefLink) report.notes.push(t('dwg.save.xref.kept', { n: report.counts.xrefLink }));
   if (report.counts.skipped || report.counts.other) report.notes.push(t('dwg.save.other', { n: (report.counts.skipped || 0) + (report.counts.other || 0) }));
   if (KP && (KP.counts.ents || KP.counts.objs)) report.notes.push(t('dxf.save.kept', { n: KP.counts.ents + KP.counts.objs }));   // ORS3.4
   if (KP && (KP.counts.newer || KP.counts.dropped)) report.notes.push(t('dxf.save.keptleft', { n: KP.counts.newer + KP.counts.dropped }));

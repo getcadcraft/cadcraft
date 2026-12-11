@@ -99,7 +99,7 @@ export function bom({ rows, parts = [], rails = [], ducts = [], panels = [], mod
 
 const cell = (v) => {
   let s = String(v ?? '');
-  if (/^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s;
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s;
   return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 };
 export const toCsv = (list) => [list.columns, ...list.rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';

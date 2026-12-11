@@ -62,7 +62,7 @@ export function collectPoints(doc, ids, { tag = null, ucs = null, factor = 1, st
 
 export function formatPoints(points, { format = 'PNEZD', delimiter = ',', dec = 3 } = {}) {
   const cols = POINT_FORMATS[format] || POINT_FORMATS.PNEZD;
-  const q = (s) => (s.includes(delimiter) || /["\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s);
+  const q = (s) => { s = String(s); if (/^'*[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = "'" + s; return s.includes(delimiter) || /["\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const num = (v) => (Number.isFinite(v) ? (Math.abs(v) < 0.5 * 10 ** -dec ? 0 : v).toFixed(dec) : '');
   const cell = (p, c) => ({ P: q(p.n), N: num(p.y), E: num(p.x), Z: num(p.z), D: q(p.d || '') })[c];
   return points.map((p) => cols.map((c) => cell(p, c)).join(delimiter)).join('\r\n') + (points.length ? '\r\n' : '');

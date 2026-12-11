@@ -342,7 +342,10 @@
     clearInline();
     setManagedFlag(true);
 
-    var L = inDock('left'), R = inDock('right'), B = inDock('bottom');
+    // A panel the app has stepped aside (`ws-hide`: CivilCraft's and DetailCraft's right panel while Properties sit in the left one) takes no column:
+    // the drawing has that room (owner 2026-12-10: "if there is no panel on the right side -- canvas should be there -- not blank space").
+    var onScreen = function (arr) { return arr.filter(function (p) { return !p.el.classList.contains('ws-hide'); }); };
+    var L = onScreen(inDock('left')), R = onScreen(inDock('right')), B = onScreen(inDock('bottom'));
     var rows = pl.rows.slice(), m = pl.matrix.map(function (r) { return r.slice(); });
     var bodyRows = pl.body.slice();
     var at = -1;
@@ -1842,6 +1845,10 @@
     // Some apps rebuild a panel's contents; keep the grip first.
     p.mo = new MutationObserver(function () { if (p.grip && p.el.firstElementChild !== p.grip) ensureGrip(p); });
     p.mo.observe(p.el, { childList: true });
+    // ...and when the app steps a panel aside or brings it back, the columns follow (see layoutGrid).
+    var wasAside = p.el.classList.contains('ws-hide');
+    new MutationObserver(function () { var now = p.el.classList.contains('ws-hide'); if (now === wasAside) return; wasAside = now; if (managed) requestAnimationFrame(layout); })
+      .observe(p.el, { attributes: true, attributeFilter: ['class'] });
   });
   layout();
   if (panels.some(function (p) { return S.p[p.id].dock === 'window'; })) {

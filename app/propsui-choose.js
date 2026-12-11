@@ -26,13 +26,13 @@ export function mountPropsChoose(ctx) {
       el('td', {}, el('input', { type: 'checkbox', checked: !hide.has(d.key), dataset: { k: d.key, w: 'panel' }, 'aria-label': t('props.custom.inpanel', { what: d.label }), id: 'cc-cu-p' + i })),
       el('td', {}, el('input', { type: 'checkbox', checked: qk.has(d.key), dataset: { k: d.key, w: 'qp' }, 'aria-label': t('props.custom.inqp', { what: d.label }) }))));
     const dlg = el('dialog', { className: 'cc-dialog cc-ask cc-pcustom', 'aria-labelledby': 'cc-cu-h' },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-cu-h' }, t('props.custom.title', { type: name }))),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-cu-h' }, t('props.custom.title', { type: name }))),
       el('div', { className: 'cc-ask-text' },
         el('p', { className: 'cc-note' }, t('props.custom.text')),
         el('div', { className: 'cc-pcustom-list' }, el('table', { className: 'cc-pcustom-table' },
           el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, t('props.custom.field')), el('th', { scope: 'col' }, t('props.title')), el('th', { scope: 'col' }, t('props.qp.title')))),
           el('tbody', {}, ...rows)))),
-      el('div', { className: 'cc-plot-foot' },
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' },
         el('button', { type: 'button', className: 'cc-linkbtn', dataset: { key: 'reset' } }, t('props.custom.reset')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, t('props.custom.cancel')),
         el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, t('props.custom.ok'))));

@@ -25,7 +25,7 @@ export function installLayerWalkUi({ root, doc, host, view, engine, el, t, print
     const filt = el('input', { type: 'text', className: 'cc-input', autocomplete: 'off', 'aria-label': t('laywalk.filter'), placeholder: t('laywalk.filter.ph'), dataset: { lwFilter: '' } });
     const restore = el('input', { type: 'checkbox', checked: true, dataset: { lwRestore: '' } });
     const bSel = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { lwSelect: '' } }, t('laywalk.select'));
-    const bPurge = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { lwPurge: '' } }, t('laywalk.purge'));
+    const bPurge = el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-danger', dataset: { lwPurge: '' } }, t('laywalk.purge'));
     const bClose = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { lwClose: '' } }, t('laywalk.close'));
 
     const names = () => [...doc.layers.keys()];

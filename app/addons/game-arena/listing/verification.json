@@ -1,0 +1,44 @@
+{
+ "cases": [
+  {
+   "id": "arena-level",
+   "name": "The drawing is the level",
+   "result": "Lines, polylines, circles and arcs become walls; a 120 by 80 drawing plays as 60 by 40 m and a 3 by 2 drawing is scaled up to 60 m; layers that are off or frozen and the add-on's own output layers are not walls; ARENA-LOW and ARENA-GLASS make cover and glass; ARENA-START, ARENA-BOT and the three pickup layers are read; a half circle bulge comes out as a circle of radius 5 and a quarter turn as a quarter circle; more than 1,500 walls are cut and flagged; each of the three demo levels has a start, twelve bot places and nine pickups, all clear of walls and all reachable from the start; a level drawn into a drawing and read back is the same level (bin/test-arena.mjs)"
+  },
+  {
+   "id": "arena-walk",
+   "name": "Rays, glass and walking",
+   "result": "A ray to a wall 50 m away reads 50 m; the wall grid finds exactly what a look at every wall finds (600 random rays in the courtyard); sight passes through glass and over low cover while a body does not walk through them; a ray reports the see-through surfaces it passed, nearest first; walking into a wall stops at the body's edge, slides along it and holds on a long step; a path goes through a doorway; nobody is put in a closed pocket (bin/test-arena.mjs)"
+  },
+  {
+   "id": "arena-weapons",
+   "name": "Weapons, armor, grenades and pickups",
+   "result": "The pistol stops a bot in five shots; a shot uses one round, an empty magazine reloads out of the reserve, a pistol fires once per pull and a rifle on; the knife cuts at arm's length and not at four meters; the shotgun at four meters takes more than 30 of 100; a scoped sniper shot at 25 m takes more than 70; armor takes 60% of a hit and only what it holds; a grenade hurts a lot at one meter, less with distance, not behind a wall, bounces off a wall and goes off after its fuse; health adds 40 and armor 50 and ammo refills half of each reserve, a full-health player leaves a health pack, and they come back after twenty seconds (bin/test-arena.mjs)"
+  },
+  {
+   "id": "arena-bots",
+   "name": "Bots",
+   "result": "The same seed plays the same match; a hard bot finds and shoots a player standing still within a minute; no bot ends up in a wall or at a number that is not a number; a bot with no one to fight walks the level; a wall between you and a bot stops its shots; a hurt bot goes and takes the health pack; a bot that hears a shot of the other side goes to where it came from; in free for all the bots fight each other (bin/test-arena.mjs)"
+  },
+  {
+   "id": "arena-modes",
+   "name": "The three modes and a whole match",
+   "result": "Free for all: each bot is its own team and gets frags with you out of it; team deathmatch: your own side is not hit by your shots and the team wins at the frag limit with the team score the sum of its members' frags; survival: wave 1 comes with the foes asked for, the next after a pause with two more, later waves hit harder, clearing the last wave wins and losing the last of three lives loses; a match ends at the limit with a summary and accuracy between 0 and 1, nothing moves after it, a bot can stop you and you are back whole within four seconds (bin/test-arena.mjs)"
+  },
+  {
+   "id": "arena-picture",
+   "name": "The pictures and the controls, in the real page",
+   "result": "In the lab page of the browser edition with the add-on switched on: the game canvas lies exactly over the drawing canvas (within 1.5 px) and is drawn (many colors); W moves you, the arrow keys turn you, Space shoots, 4 takes the rifle and 1 the knife, G throws a grenade, the mouse wheel changes weapon, M hides the minimap, B shows the scoreboard, Z holds the scope; Tab shows the top-down view over the real drawing with the canvas not opaque, the mouse aims and D moves you along the drawing's +x; Esc pauses and brings the window back, Resume plays on and the match stood still meanwhile; every frame of all three modes, the scope, the paused and dead views and both top-down views draws without a fault on a recording canvas (tools/cadcraft-test/browser-arena.mjs, 58 checks, passed on the last two runs; bin/test-arena.mjs, 163 checks)"
+  },
+  {
+   "id": "arena-draw",
+   "name": "What it writes into the drawing",
+   "result": "ARENAMAP asks which level and draws it, and one Undo takes it out; your path, a ring at each of your frags and the score go into the drawing on ARENA-TRAIL and one Undo takes them out; playing again does not turn the last path into walls; the command with no match played says there is nothing to draw (bin/test-arena.mjs, tools/cadcraft-test/browser-arena.mjs)"
+  },
+  {
+   "id": "arena-sheet",
+   "name": "Your match on a new sheet",
+   "result": "ARENASHEET and the button add one A3 landscape sheet named Arena match 1 (then 2) with the plan, the paths, your shots, numbered frags, the scoreboard, the numbers, the frag list and a title block, every object inside the sheet, on four layers of its own; the model space is untouched; the sheet opens in CadCraft; one Undo takes each sheet away (bin/test-arena.mjs, tools/cadcraft-test/browser-arena.mjs)"
+  }
+ ]
+}

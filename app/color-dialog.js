@@ -1,93 +1,329 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * color-dialog.js — Select Color, as AutoCAD's: ByLayer, ByBlock, the 255 index colours in a grid, and a true colour.
- * The cells are the plot style dialog's (cc-ps-grid, cc-ps-cell, cc-ps-sw: plotstyle-ui.js), so nothing new is styled.
+ * color-dialog.js — CadCraft's own color dialog (FX.843, s-2497). One dialog for every place that sets a drawing color, in place of the system picker:
  *
- *   const v = await pickColor({ root, colorLabel, value, layerColor });
- *   → null (ByLayer), 0 (ByBlock), 1–255 (index colour), '#rrggbb' (true colour), or undefined (cancelled)
+ *   Index color   the 255 numbered colors laid out as drafters know them (24 hues, five lighter and five darker rows), the 9 standard and 6 gray swatches,
+ *                 ByLayer / ByBlock where they make sense, a box that takes a number 1-255 or a name such as red
+ *   True color    a saturation/brightness square, a hue slider, RGB and hex boxes
+ *   Recent        the colors used in this drawing, and the ones last picked in this browser (localStorage `cadcraft.colors.recent`)
  *
- * value is the colour now set (same values); layerColor is the layer's colour shown on ByLayer, when there is one.
- * A click picks, a double-click (or Enter) picks and closes.
+ * The 255 RGB values are never typed here: they come from doc.js `aciHex`, the table the DXF/DWG readers, the drawing and the plot styles already use.
+ * A color is the value an object carries: null = ByLayer, 0 = ByBlock, 1-255 = an index (kept as an index in the file: DXF group 62), '#rrggbb' = a true color
+ * (DXF group 420). Index 7 is drawn in the page's ink color, so it reads on a white and on a dark background.
+ *
+ *   setupColors({ root, view, aciNames, focusBack })   once, from cadcraft.js
+ *   openColor({ value, title, byLayer, byBlock, doc, asHex }) → Promise<value | undefined>   (undefined = cancelled)
+ *   colorButton({ value, label, byLayer, byBlock, asHex, doc, onChange }) → <button> with .value; fires 'input' and 'change' after an accepted pick
+ *   parseColor(text, names) / aciLayout() / hsvToRgb / rgbToHex / hexToRgb — DOM-free helpers (tested in Node)
  */
-import { t } from './i18n.js';
-import { el } from './ui-util.js';
 import { aciHex } from './doc.js';
+import { el } from './ui-util.js';
+import { t } from './i18n.js';
 
-const HEX = /^#[0-9a-f]{6}$/i;
-/** The square's paint: colour 7 is half white, half black (white on a dark screen, black on paper), as AutoCAD draws it. */
-const paint = (c) => {
-  if (c === 7) return 'linear-gradient(135deg, #ffffff 50%, #000000 50%)';
-  const h = typeof c === 'string' ? c : aciHex(c);
-  return HEX.test(h) ? h : 'transparent';
-};
+// ---------------------------------------------------------------------------------------------------------------- DOM-free helpers
 
-export function pickColor({ root, colorLabel, value = null, layerColor = null }) {
+/** The index grid as drafters know it: [top block rows, bottom block rows, standard row, gray row]. 24 hue columns (10, 20 … 240); the top block steps 0 2 4 6 8, the bottom 9 7 5 3 1. */
+export function aciLayout() {
+  const row = (k) => Array.from({ length: 24 }, (_, c) => 10 * (c + 1) + k);
+  return { top: [0, 2, 4, 6, 8].map(row), bottom: [9, 7, 5, 3, 1].map(row), standard: [1, 2, 3, 4, 5, 6, 7, 8, 9], grays: [250, 251, 252, 253, 254, 255] };
+}
+const EN_NAMES = { red: 1, yellow: 2, green: 3, cyan: 4, blue: 5, magenta: 6, white: 7, black: 7, ink: 7, gray: 8, grey: 8 };
+const hex2 = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+export const rgbToHex = (r, g, b) => '#' + hex2(r) + hex2(g) + hex2(b);
+export function hexToRgb(h) {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(h).trim());
+  if (!m) return null;
+  const s = m[1].length === 3 ? m[1].split('').map((x) => x + x).join('') : m[1];
+  return [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16));
+}
+export function hsvToRgb(h, s, v) {   // h 0-360, s and v 0-1
+  const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return [f(5), f(3), f(1)].map((x) => Math.round(x * 255));
+}
+export function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, mx ? d / mx : 0, mx];
+}
+/**
+ * What a person typed in the number box → { value } (null = ByLayer, 0 = ByBlock, 1-255, '#rrggbb') or null when it is not a color.
+ * Takes 1-255, an English name or a name from `names` ({ 1: 'Red', … }, the app's language), bylayer / byblock (also "by layer"), #rgb, #rrggbb and "r,g,b".
+ */
+export function parseColor(text, names = {}) {
+  const s = String(text ?? '').trim().toLowerCase();
+  if (!s) return null;
+  if (/^by\s*layer$/.test(s)) return { value: null };
+  if (/^by\s*block$/.test(s)) return { value: 0 };
+  if (/^\d{1,3}$/.test(s)) { const n = parseInt(s, 10); return n >= 1 && n <= 255 ? { value: n } : null; }
+  if (/^#[0-9a-f]{3}$|^#[0-9a-f]{6}$/.test(s)) return { value: rgbToHex(...hexToRgb(s)).toLowerCase() };
+  const rgb = /^(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})$/.exec(s);
+  if (rgb) { const v = rgb.slice(1).map(Number); return v.every((x) => x <= 255) ? { value: rgbToHex(...v) } : null; }
+  if (s in EN_NAMES) return { value: EN_NAMES[s] };
+  for (const [k, n] of Object.entries(names)) if (String(n).toLowerCase() === s && +k >= 1 && +k <= 255) return { value: +k };
+  return null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------- state shared with the app
+
+let APP = { root: null, view: null, aciNames: {}, focusBack: () => {} };
+export function setupColors(o) { APP = { ...APP, ...o }; }
+const inkOf = () => { try { return APP.view?.colors?.ink || '#000000'; } catch { return '#000000'; } };
+/** The color a value draws in on screen: index 7 = the page's ink. */
+export function cssOf(v) {
+  if (v === null || v === undefined || v === 0) return null;
+  if (typeof v === 'string') return v;
+  if (v === 7) return inkOf();
+  const h = aciHex(v);
+  return h === 'ink' ? inkOf() : h;
+}
+const KEY = 'cadcraft.colors.recent';
+const sameVal = (a, b) => (typeof a === 'string' || typeof b === 'string' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
+function recentBrowser() {
+  try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a.filter(validPick).slice(0, 16) : []; } catch { return []; }
+}
+const validPick = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 255) || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v));
+const session = new WeakMap();   // doc → colors picked in this drawing this session, newest first
+function remember(doc, v) {
+  if (!validPick(v)) return;
+  const keep = (a) => [v, ...a.filter((x) => !sameVal(x, v))].slice(0, 16);
+  try { localStorage.setItem(KEY, JSON.stringify(keep(recentBrowser()))); } catch { /* storage off: the session list still works */ }
+  if (doc) session.set(doc, keep(session.get(doc) || []));
+}
+/** The colors this drawing uses: the ones picked here first, then the layers' and the objects' (newest objects first). */
+export function usedColors(doc) {
+  const out = [], add = (v) => { if (validPick(v) && !out.some((x) => sameVal(x, v))) out.push(v); };
+  if (!doc) return out;
+  for (const v of session.get(doc) || []) add(v);
+  const es = [...(doc.entities?.values?.() || [])];
+  for (let i = es.length - 1; i >= 0 && out.length < 24; i--) add(es[i].color);
+  for (const l of doc.layers?.values?.() || []) add(l.color);
+  return out.slice(0, 24);
+}
+
+function labelOf(v) {
+  if (v === null || v === undefined) return t('app.by_layer');
+  if (v === 0) return t('app.by_block');
+  if (typeof v === 'string') return t('colordlg.now.true', { hex: v.toLowerCase() });
+  const nm = APP.aciNames[v];
+  return t('colordlg.now.index', { n: v, name: nm ? ' (' + nm + ')' : '' });
+}
+
+// ---------------------------------------------------------------------------------------------------------------- the dialog
+
+/**
+ * Open the dialog. value: the color now (null ByLayer, 0 ByBlock, 1-255, '#rrggbb'). byLayer / byBlock: offer them. asHex: the field only holds '#rrggbb'
+ * (a plot pen, a text run): an index chosen is given back as its hex, and ByLayer / ByBlock are not offered. Resolves with the chosen value, or undefined on Cancel / Esc.
+ */
+export function openColor({ value = null, title, byLayer = false, byBlock = false, asHex = false, doc = null } = {}) {
+  const root = APP.root || document.body;
+  if (asHex) { byLayer = false; byBlock = false; }
   return new Promise((done) => {
-    let cur = value === undefined ? null : value, result;
-    const sameAs = (a, b) => (typeof a === 'string' && typeof b === 'string' ? a.toLowerCase() === b.toLowerCase() : a === b);
+    let cur = value === undefined ? null : value;
+    if (typeof cur === 'number' && (cur < 0 || cur > 256)) cur = null;
+    if (cur === 256) cur = null;
+    if ((cur === null && !byLayer) || (cur === 0 && !byBlock)) cur = asHex ? '#000000' : 7;
+    let tab = typeof cur === 'string' ? 'true' : 'index';
+    const lay = aciLayout();
+    const cells = [];   // [row][col] → button
+    const dlg = el('dialog', { className: 'cc-dialog cc-ask cc-cd', 'aria-labelledby': 'cc-cd-h', dataset: { colorDialog: '' } });
+    const preview = el('span', { className: 'cc-cd-prev', 'aria-hidden': 'true' });
+    const nowText = el('span', { className: 'cc-cd-now', 'aria-live': 'polite' });
+    const entry = el('input', { type: 'text', className: 'cc-input cc-cd-entry', id: 'cc-cd-entry', placeholder: t('colordlg.entry.ph'), 'aria-describedby': 'cc-cd-bad', dataset: { cdEntry: '' }, autocomplete: 'off', spellcheck: 'false' });
+    const bad = el('span', { className: 'cc-note cc-cd-bad', id: 'cc-cd-bad', hidden: true }, t('colordlg.entry.bad'));
+    const ok = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { cdOk: '' } }, t('colordlg.ok'));
 
-    const preview = el('span', { className: 'cc-ps-cell', style: 'display:inline-block;width:2rem;height:1.25rem;aspect-ratio:auto;cursor:default', 'aria-hidden': 'true' },
-      el('span', { className: 'cc-ps-sw' }));
-    const name = el('strong', { 'aria-live': 'polite' });
-    const byLayer = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { pick: 'bylayer' } }, t('props.color.bylayer'));
-    const byBlock = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { pick: 'byblock' } }, t('props.color.byblock'));
-    const grid = el('div', { className: 'cc-ps-grid', role: 'listbox', 'aria-label': t('colordlg.index') });
-    const cells = [];
-    for (let i = 1; i <= 255; i++) {
-      const b = el('button', { type: 'button', className: 'cc-ps-cell', role: 'option', title: colorLabel(i), dataset: { aci: String(i) } },
-        el('span', { className: 'cc-ps-sw', style: 'background:' + paint(i) }));
-      cells.push(b); grid.append(b);
+    // ---- index tab
+    const swatch = (n) => { const css = cssOf(n); return el('button', { type: 'button', className: 'cc-cd-sw', style: 'background:' + css, tabindex: '-1', title: labelOf(n), 'aria-label': labelOf(n), dataset: { cdIndex: String(n) } }); };
+    const gridRows = [...lay.top, ...lay.bottom, lay.standard, lay.grays];
+    const gridEl = el('div', { className: 'cc-cd-grid', role: 'grid', 'aria-label': t('colordlg.grid') });
+    gridRows.forEach((r, ri) => {
+      if (ri === 5) gridEl.append(el('div', { className: 'cc-cd-gap', 'aria-hidden': 'true' }));
+      if (ri === 10) gridEl.append(el('div', { className: 'cc-cd-gap', 'aria-hidden': 'true' }), el('p', { className: 'cc-cd-sub' }, t('colordlg.standard')));
+      if (ri === 11) gridEl.append(el('p', { className: 'cc-cd-sub' }, t('colordlg.grays')));
+      const rowEl = el('div', { className: 'cc-cd-row' + (ri >= 10 ? ' is-short' : ''), role: 'row' });
+      cells[ri] = r.map((n) => { const b = swatch(n); rowEl.append(el('span', { role: 'gridcell' }, b)); return b; });
+      gridEl.append(rowEl);
+    });
+    const byBtns = el('div', { className: 'cc-cd-by' },
+      ...(byLayer ? [el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { cdBy: 'layer' } }, t('app.by_layer'))] : []),
+      ...(byBlock ? [el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { cdBy: 'block' } }, t('app.by_block'))] : []));
+    const indexPane = el('div', { className: 'cc-cd-pane', role: 'tabpanel', dataset: { cdPane: 'index' } }, byBtns.children.length ? byBtns : null, el('div', { className: 'cc-cd-gridwrap' }, gridEl));
+
+    // ---- true color tab
+    let hsv = (() => { const rgb = typeof cur === 'string' ? hexToRgb(cur) : hexToRgb(cssOf(typeof cur === 'number' ? cur : 7) || '#000000') || [0, 0, 0]; return rgbToHsv(...rgb); })();
+    const sv = el('div', { className: 'cc-cd-sv', tabindex: '0', role: 'group', 'aria-label': t('colordlg.sv'), dataset: { cdSv: '' } }, el('span', { className: 'cc-cd-thumb' }));
+    const hue = el('input', { type: 'range', min: '0', max: '360', step: '1', className: 'cc-cd-hue', 'aria-label': t('colordlg.hue'), dataset: { cdHue: '' } });
+    const num = (k, lab) => el('label', { className: 'cc-cd-num' }, el('span', {}, lab), el('input', { type: 'number', min: '0', max: '255', step: '1', className: 'cc-input', dataset: { cdRgb: k } }));
+    const hexIn = el('input', { type: 'text', className: 'cc-input cc-cd-hex', maxLength: 7, 'aria-label': t('colordlg.hex'), dataset: { cdHex: '' }, autocomplete: 'off', spellcheck: 'false' });
+    const rgbIn = { r: num('r', t('colordlg.r')), g: num('g', t('colordlg.g')), b: num('b', t('colordlg.b')) };
+    const truePane = el('div', { className: 'cc-cd-pane', role: 'tabpanel', hidden: true, dataset: { cdPane: 'true' } },
+      el('div', { className: 'cc-cd-tc' }, sv, el('div', { className: 'cc-cd-tcr' }, hue, el('div', { className: 'cc-cd-rgb' }, rgbIn.r, rgbIn.g, rgbIn.b), el('label', { className: 'cc-cd-num' }, el('span', {}, t('colordlg.hex')), hexIn))));
+
+    // ---- recent tab
+    const recentPane = el('div', { className: 'cc-cd-pane', role: 'tabpanel', hidden: true, dataset: { cdPane: 'recent' } });
+    const fillRecent = () => {
+      const block = (head, list) => el('div', { className: 'cc-cd-rec' }, el('p', { className: 'cc-cd-sub' }, head),
+        list.length ? el('div', { className: 'cc-cd-recrow' }, ...list.map((v) => el('button', { type: 'button', className: 'cc-cd-sw cc-cd-sw-lg', style: 'background:' + cssOf(v), title: labelOf(v), 'aria-label': labelOf(v), dataset: { cdRecent: String(v) } }))) : el('p', { className: 'cc-note' }, t('colordlg.recent.none')));
+      recentPane.replaceChildren(block(t('colordlg.recent.drawing'), usedColors(doc)), block(t('colordlg.recent.browser'), recentBrowser()));
+    };
+
+    // ---- tabs
+    const tabs = [['index', t('colordlg.tab.index')], ['true', t('colordlg.tab.true')], ['recent', t('colordlg.tab.recent')]];
+    const tabBar = el('div', { className: 'cc-cd-tabs', role: 'tablist' }, ...tabs.map(([k, label]) => el('button', { type: 'button', role: 'tab', className: 'cc-cd-tab', dataset: { cdTab: k } }, label)));
+    const panes = { index: indexPane, true: truePane, recent: recentPane };
+
+    // ---- the selection
+    let cursor = [0, 0];
+    const find = (v) => { for (let r = 0; r < cells.length; r++) { const c = cells[r].findIndex((b) => +b.dataset.cdIndex === v); if (c >= 0) return [r, c]; } return null; };
+    function showTab(k, focus) {
+      tab = k; if (k === 'recent') fillRecent();
+      for (const b of tabBar.children) { const on = b.dataset.cdTab === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
+      for (const [n, p] of Object.entries(panes)) p.hidden = n !== k;
+      if (focus) { if (k === 'index') cells[cursor[0]][cursor[1]].focus(); else if (k === 'true') sv.focus(); else recentPane.querySelector('button')?.focus(); }
     }
-    const trueIn = el('input', { type: 'color', className: 'cc-ps-colorin', id: 'cc-colordlg-true', 'aria-label': t('colordlg.true') });
-    const hexIn = el('input', { type: 'text', className: 'cc-input', maxLength: 7, spellcheck: false, style: 'width:6rem', 'aria-label': t('colordlg.hex'), placeholder: '#rrggbb' });
-
-    function show() {
-      preview.firstChild.style.background = cur === null ? paint(layerColor ?? 7) : cur === 0 ? 'transparent' : paint(cur);
-      name.textContent = cur === null ? t('props.color.bylayer') : cur === 0 ? t('props.color.byblock') : typeof cur === 'string' ? cur : colorLabel(cur);
-      byLayer.setAttribute('aria-pressed', String(cur === null));
-      byBlock.setAttribute('aria-pressed', String(cur === 0));
-      for (const b of cells) { const on = sameAs(+b.dataset.aci, cur); b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); }
-      const hx = typeof cur === 'string' ? cur.toLowerCase() : Number.isInteger(cur) && cur > 0 ? (cur === 7 ? '#ffffff' : aciHex(cur)) : '#000000';
-      if (HEX.test(hx)) trueIn.value = hx;
-      hexIn.value = typeof cur === 'string' ? cur.toLowerCase() : '';
+    function paint() {
+      const css = cssOf(cur);
+      preview.style.background = css || 'transparent'; preview.classList.toggle('is-by', css === null);
+      preview.textContent = cur === null ? 'L' : cur === 0 ? 'B' : '';
+      nowText.textContent = labelOf(cur);
+      for (const row of cells) for (const b of row) { const on = typeof cur === 'number' && +b.dataset.cdIndex === cur; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); }
+      for (const b of byBtns.children) b.classList.toggle('is-on', (b.dataset.cdBy === 'layer' && cur === null) || (b.dataset.cdBy === 'block' && cur === 0));
+      for (const b of recentPane.querySelectorAll('[data-cd-recent]')) { const v = /^\d+$/.test(b.dataset.cdRecent) ? +b.dataset.cdRecent : b.dataset.cdRecent; b.classList.toggle('is-on', sameVal(v, cur)); }
+      if (typeof cur === 'string') { const rgb = hexToRgb(cur); if (rgb) setTrueBoxes(rgb); }
+      if (document.activeElement !== entry) entry.value = cur === null ? '' : cur === 0 ? '' : typeof cur === 'number' ? String(cur) : cur;
+      bad.hidden = true; entry.removeAttribute('aria-invalid');
     }
-    const set = (v) => { cur = v; show(); };
+    function setTrueBoxes(rgb) {
+      if (document.activeElement !== hexIn) hexIn.value = rgbToHex(...rgb);
+      for (const [i, k] of ['r', 'g', 'b'].entries()) { const inp = rgbIn[k].querySelector('input'); if (document.activeElement !== inp) inp.value = String(rgb[i]); }
+    }
+    function paintSv() {
+      const [h, s, v] = hsv;
+      sv.style.setProperty('--cd-hue', 'hsl(' + Math.round(h) + ' 100% 50%)');
+      const th = sv.firstChild; th.style.left = (s * 100) + '%'; th.style.top = ((1 - v) * 100) + '%';
+      hue.value = String(Math.round(h));
+    }
+    const choose = (v) => { cur = v; if (typeof v === 'string') { const rgb = hexToRgb(v); if (rgb) hsv = rgbToHsv(...rgb); paintSv(); } paint(); };
+    const chooseHsv = () => { cur = rgbToHex(...hsvToRgb(...hsv)); paintSv(); paint(); };
 
-    const head = el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-colordlg-title' }, t('colordlg.title')),
-      el('button', { type: 'button', 'aria-label': t('colordlg.cancel'), dataset: { key: 'cancel' } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' })));
-    const body = el('div', { className: 'cc-ps-body' },
-      el('div', { className: 'cc-ps-bar' }, byLayer, byBlock),
-      el('div', {}, el('div', { className: 'cc-muted', style: 'margin-bottom:.25rem' }, t('colordlg.index')), grid),
-      el('div', { className: 'cc-ps-bar' }, el('label', { htmlFor: 'cc-colordlg-true' }, t('colordlg.true')), trueIn, hexIn),
-      el('div', { className: 'cc-ps-bar' }, el('span', {}, t('colordlg.chosen')), preview, name));
-    const foot = el('div', { className: 'cc-plot-foot' },
-      el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, t('colordlg.cancel')),
-      el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, t('colordlg.ok')));
-    const dlg = el('dialog', { className: 'cc-dialog cc-colordlg', style: 'width:min(36rem, calc(100vw - 2rem))', 'aria-labelledby': 'cc-colordlg-title' }, head, body, foot);
-    dlg.dataset.colorDialog = '';
-
+    // ---- events
+    gridEl.addEventListener('click', (e) => { const b = e.target.closest('[data-cd-index]'); if (!b) return; choose(+b.dataset.cdIndex); cursor = find(+b.dataset.cdIndex) || cursor; setRove(); });
+    gridEl.addEventListener('dblclick', (e) => { if (e.target.closest('[data-cd-index]')) accept(); });
+    const setRove = () => { for (const row of cells) for (const b of row) b.tabIndex = -1; cells[cursor[0]][cursor[1]].tabIndex = 0; };
+    gridEl.addEventListener('keydown', (e) => {
+      const b = e.target.closest('[data-cd-index]'); if (!b) return;
+      let [r, c] = cursor;
+      const last = (rr) => cells[rr].length - 1;
+      if (e.key === 'ArrowRight') c = Math.min(last(r), c + 1); else if (e.key === 'ArrowLeft') c = Math.max(0, c - 1);
+      else if (e.key === 'ArrowDown') { r = Math.min(cells.length - 1, r + 1); c = Math.min(c, last(r)); } else if (e.key === 'ArrowUp') { r = Math.max(0, r - 1); c = Math.min(c, last(r)); }
+      else if (e.key === 'Home') c = 0; else if (e.key === 'End') c = last(r);
+      else if (e.key === 'Enter') { e.preventDefault(); choose(+b.dataset.cdIndex); accept(); return; }
+      else if (e.key === ' ') { e.preventDefault(); choose(+b.dataset.cdIndex); return; }
+      else return;
+      e.preventDefault(); cursor = [r, c]; setRove(); cells[r][c].focus(); choose(+cells[r][c].dataset.cdIndex);
+    });
+    byBtns.addEventListener('click', (e) => { const b = e.target.closest('[data-cd-by]'); if (b) choose(b.dataset.cdBy === 'layer' ? null : 0); });
+    recentPane.addEventListener('click', (e) => { const b = e.target.closest('[data-cd-recent]'); if (!b) return; const v = /^\d+$/.test(b.dataset.cdRecent) ? +b.dataset.cdRecent : b.dataset.cdRecent; choose(v); if (typeof v === 'number') cursor = find(v) || cursor; });
+    recentPane.addEventListener('dblclick', (e) => { if (e.target.closest('[data-cd-recent]')) accept(); });
+    recentPane.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest('[data-cd-recent]')) { e.preventDefault(); e.target.click(); accept(); } });
+    tabBar.addEventListener('click', (e) => { const b = e.target.closest('[data-cd-tab]'); if (b) showTab(b.dataset.cdTab, false); });
+    tabBar.addEventListener('keydown', (e) => {
+      const i = tabs.findIndex(([k]) => k === tab); const j = e.key === 'ArrowRight' ? (i + 1) % 3 : e.key === 'ArrowLeft' ? (i + 2) % 3 : -1;
+      if (j >= 0) { e.preventDefault(); showTab(tabs[j][0], false); tabBar.children[j].focus(); }
+    });
+    entry.addEventListener('input', () => {
+      const r = parseColor(entry.value, APP.aciNames);
+      if (!r || (r.value === null && !byLayer) || (r.value === 0 && !byBlock)) { bad.hidden = !entry.value.trim(); entry.setAttribute('aria-invalid', String(!!entry.value.trim())); return; }
+      bad.hidden = true; entry.removeAttribute('aria-invalid');
+      const asIdx = asHex && typeof r.value === 'number' ? r.value : r.value;
+      cur = asIdx; if (typeof cur === 'string') { const rgb = hexToRgb(cur); if (rgb) { hsv = rgbToHsv(...rgb); paintSv(); setTrueBoxes(rgb); } }
+      const keep = entry.value; paint(); entry.value = keep;
+      if (typeof cur === 'number') { cursor = find(cur) || cursor; setRove(); }
+    });
+    entry.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const r = parseColor(entry.value, APP.aciNames); if (r || !entry.value.trim()) { if (r) choose(r.value); accept(); } } });
+    const sv2 = (e) => { const r = sv.getBoundingClientRect(); hsv = [hsv[0], Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), 1 - Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; chooseHsv(); };
+    sv.addEventListener('pointerdown', (e) => { sv.setPointerCapture(e.pointerId); sv.dataset.drag = '1'; sv2(e); sv.focus(); });
+    sv.addEventListener('pointermove', (e) => { if (sv.dataset.drag) sv2(e); });
+    sv.addEventListener('pointerup', (e) => { delete sv.dataset.drag; try { sv.releasePointerCapture(e.pointerId); } catch { /* released */ } });
+    sv.addEventListener('keydown', (e) => {
+      const d = e.shiftKey ? 0.1 : 0.01; let [h, s, v] = hsv;
+      if (e.key === 'ArrowRight') s = Math.min(1, s + d); else if (e.key === 'ArrowLeft') s = Math.max(0, s - d); else if (e.key === 'ArrowUp') v = Math.min(1, v + d); else if (e.key === 'ArrowDown') v = Math.max(0, v - d);
+      else if (e.key === 'Enter') { e.preventDefault(); accept(); return; } else return;
+      e.preventDefault(); hsv = [h, s, v]; chooseHsv();
+    });
+    hue.addEventListener('input', () => { hsv = [+hue.value, hsv[1], hsv[2]]; chooseHsv(); });
+    for (const k of ['r', 'g', 'b']) rgbIn[k].querySelector('input').addEventListener('input', () => {
+      const v = ['r', 'g', 'b'].map((x) => parseInt(rgbIn[x].querySelector('input').value, 10));
+      if (v.some((x) => !Number.isInteger(x) || x < 0 || x > 255)) return;
+      choose(rgbToHex(...v));
+    });
+    hexIn.addEventListener('input', () => { const rgb = hexToRgb(hexIn.value); if (rgb) choose(rgbToHex(...rgb)); });
     dlg.addEventListener('keydown', (e) => {
-      e.stopPropagation();   // typing stays in the dialog
-      if (e.key === 'Enter' && e.target !== hexIn) { e.preventDefault(); result = cur; dlg.close(); }
+      e.stopPropagation();   // the drawing's own keys stay out
+      if (e.key === 'Enter' && !e.defaultPrevented && !e.target.closest('button, textarea')) { e.preventDefault(); accept(); }
     });
-    dlg.addEventListener('click', (e) => {
-      const c = e.target.closest('[data-aci]');
-      if (c) { set(+c.dataset.aci); return; }
-      const p = e.target.closest('[data-pick]');
-      if (p) { set(p.dataset.pick === 'bylayer' ? null : 0); return; }
-      const k = e.target.closest('[data-key]');
-      if (k) { if (k.dataset.key === 'ok') result = cur; dlg.close(); }
+    function accept() {
+      let out = cur;
+      if (asHex && typeof out === 'number') { const css = aciHex(out); out = css === 'ink' ? '#000000' : css; }
+      result = out; dlg.close();
+    }
+    let result;
+    ok.addEventListener('click', accept);
+    dlg.addEventListener('click', (e) => { if (e.target.closest('[data-cd-cancel]')) dlg.close(); });
+    dlg.addEventListener('close', () => {
+      dlg.remove(); APP.focusBack?.();
+      if (result !== undefined && result !== null && result !== 0) remember(doc, typeof result === 'string' ? result.toLowerCase() : result);
+      done(result);
     });
-    dlg.addEventListener('dblclick', (e) => { const c = e.target.closest('[data-aci]'); if (c) { set(+c.dataset.aci); result = cur; dlg.close(); } });
-    trueIn.addEventListener('input', () => set(trueIn.value.toLowerCase()));
-    hexIn.addEventListener('change', () => {
-      let v = hexIn.value.trim(); if (v && v[0] !== '#') v = '#' + v;
-      if (HEX.test(v)) set(v.toLowerCase()); else show();
-    });
-    dlg.addEventListener('close', () => { dlg.remove(); done(result); });
-    show();
+
+    dlg.append(
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-cd-h' }, title || t('colordlg.title'))),
+      el('div', { className: 'cc-cd-body' },
+        tabBar, indexPane, truePane, recentPane,
+        el('div', { className: 'cc-cd-foot' }, preview, el('div', { className: 'cc-cd-nowbox' }, nowText),
+          el('label', { className: 'cc-cd-entlab', htmlFor: 'cc-cd-entry' }, t('colordlg.entry')), entry), bad),
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('span', { className: 'cc-note cc-cd-hint' }, t('colordlg.hint')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { cdCancel: '' } }, t('opt.cancel')), ok));
     root.append(dlg);
+    // start on the chosen color's place
+    if (typeof cur === 'number') cursor = find(cur) || [0, 0]; else if (typeof cur === 'string') { /* true color tab */ }
+    setRove(); paintSv(); paint(); showTab(tab, false);
     dlg.showModal();
-    (cells.find((b) => b.classList.contains('is-on')) || (cur === 0 ? byBlock : byLayer)).focus();
+    (tab === 'index' ? cells[cursor[0]][cursor[1]] : sv).focus();
   });
+}
+
+/**
+ * A button that stands where an `<input type=color>` stood: it has a `.value` (hex text, the value as a hex for index colors), `.colorValue` (the real value),
+ * is focusable, can be hidden or disabled, and fires 'input' then 'change' after a pick; a test that sets `.value` and dispatches 'change' still works.
+ */
+export function colorButton({ value = null, label = '', byLayer = false, byBlock = false, asHex = false, doc = null, onChange = null, onchange = null, disabled = false, className = '', dataset = {} } = {}) {
+  const b = el('button', { type: 'button', className: 'cc-colorbtn ' + className, 'aria-label': label, 'aria-haspopup': 'dialog', dataset });
+  const hexFor = (v) => (typeof v === 'string' ? v : (() => { const c = cssOf(v === null || v === 0 ? 7 : v); return c && /^#/.test(c) ? c : '#000000'; })());
+  const draw = () => { b.style.setProperty('--cc-color', cssOf(b.colorValue) || 'transparent'); b.title = label ? label + ': ' + labelOf(b.colorValue) : labelOf(b.colorValue); };
+  Object.defineProperty(b, 'colorValue', { configurable: true, writable: true, value });
+  Object.defineProperty(b, 'value', { configurable: true, get: () => hexFor(b.colorValue), set: (v) => { b.colorValue = typeof v === 'string' ? v : value; draw(); } });
+  draw();
+  if (disabled) b.disabled = true;
+  if (typeof onchange === 'function') b.addEventListener('change', onchange);
+  if (typeof onChange === 'function') b.addEventListener('change', () => onChange(b.colorValue));
+  b.addEventListener('click', async () => {
+    const r = await openColor({ value: b.colorValue, title: label || undefined, byLayer, byBlock, asHex, doc });
+    if (r === undefined) { b.focus(); return; }
+    b.colorValue = r; draw();
+    b.dispatchEvent(new Event('input', { bubbles: true })); b.dispatchEvent(new Event('change', { bubbles: true }));
+    b.focus();
+  });
+  return b;
+}
+
+/** The "Select color…" entry of a Color list (Properties, the current color): its option value, and what to do when it is chosen. */
+export const MORE_COLOR = '__more';
+export async function pickMore({ value, set, again, def, doc }) {
+  const start = value === null || value === 0 || (typeof value === 'number' && value >= 1 && value <= 255) || (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) ? value : null;
+  const r = await openColor({ value: start, byLayer: true, byBlock: true, doc });
+  if (r !== undefined) set(r);
+  again?.();   // the list is drawn again from the value now held (a cancelled pick puts the old one back)
 }

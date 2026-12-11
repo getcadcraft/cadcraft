@@ -3,7 +3,7 @@ title: Files: what opens, what saves
 summary: The formats CadCraft opens, saves and exports, what is kept or converted, and where the files go.
 section: start
 order: 30
-keywords: xclip, clip, xclip boundary, bind clipped, dwg, dxf, pdf, r12, open, save, export, import, formats, conversion, download, saveas, dxfout, save as, dwg save, format, qsave, xref, xattach, linked drawing, external reference, bind, reload, detach
+keywords: bak, sv$, backup, autosave file, keep a backup, backup folder, xclip, clip, xclip boundary, bind clipped, dwg, dxf, pdf, r12, open, save, export, import, formats, conversion, download, saveas, dxfout, save as, dwg save, format, qsave, xref, xattach, linked drawing, external reference, bind, reload, detach, overlay, nested, linked drawings panel, find in a folder, repair links, moved files, xrefpanel
 ---
 
 ## At a glance
@@ -21,6 +21,7 @@ Each drawing you open (or start with {{ui:New}}) gets its own tab over the drawi
 
 - Press {{key:Mod+O}}, click {{ui:Open}}, or type `OPEN`, then choose the file.
 - Or drag a `.dwg` or `.dxf` file onto the drawing area.
+- A backup or autosave file (`.bak`, `.sv$`) opens the same way: see [Opening a backup](topic:files#opening-a-backup).
 
 The file is read inside your browser. It is not uploaded anywhere. The history reports how many objects and layers came in and how long it took, and the {{ui:Drawing}} section of the left panel shows the format, for example "DWG 2018 (AC1032)".
 
@@ -33,7 +34,7 @@ A DXF is read in pieces of about 4 MB, never as one block of text, so a DXF over
 - Lines, arcs, circles, polylines (with arc segments), ellipses, points, text and multi-line text, solids, hatches (the standard patterns drawn as their lines, others as a flat tone), block references with their attributes (values you can edit; see [Block attributes](topic:attributes)), dimensions, and layouts with their viewports.
 - Splines come in as splines (degree, control points, knots, weights, fit points); see [Splines and polylines](topic:splines).
 - Multileaders with one leader line and text come in as CadCraft multileaders you can edit (see {{cmd:MLEADER}}). Others (with a block, several leader lines or curved lines) are drawn as the other program drew them and move as one; the history says how many.
-- Pictures (images) show as a frame with the picture's file name until you give CadCraft the file with {{cmd:IMAGE}}: see [Pictures in a drawing](topic:pictures#show-the-pictures-a-dwg-uses). Wipeouts show as their frame, and what is under them stays visible.
+- Pictures (images) show as a frame with the picture's file name until you give CadCraft the file with {{cmd:IMAGE}}: see [Pictures in a drawing](topic:pictures#show-the-pictures-a-dwg-uses). Wipeouts hide what is under them, in the draw order the file gives: see [Wipeouts](topic:text#hide-what-is-under-a-note-with-a-wipeout).
 - Tables in a DWG come in as the other program drew them.
 - 3D faces in model space come in on the {{ui:3D}} tab, not as 2D objects; so do those inside blocks, once per block reference in the model. In a block and on a sheet they are also drawn flat, as outlines. See [Model in 3D](topic:3d-solids).
 - Layers keep their color, on, frozen, locked and plot settings. DEFPOINTS never plots.
@@ -45,6 +46,25 @@ A DXF is read in pieces of about 4 MB, never as one block of text, so a DXF over
 Anything CadCraft cannot draw is counted, not guessed at. The "About this file" box in the left panel lists it as "Not shown yet:" followed by each kind of object and how many. Typical cases are tables in a DXF, meshes, and 3D solids inside blocks. 3D solids, regions and bodies in model space show on the 3D tab (see [Model in 3D](topic:3d-solids#solids-from-other-programs)). Viewports twisted in the file show turned, as there, and keep their twist when you save; so do the current UCS, the named UCSs and a turned view.
 
 Text is drawn in one Helvetica-style font. A label that fits on one line in the original program's narrower font can wrap onto two lines in CadCraft.
+
+## Opening a backup
+
+A `.bak` or `.sv$` file is a drawing under another name, so there is no need to rename it. Choose it with {{ui:Open}} (the kind {{ui:Backup and autosave files}}) or drag it onto the drawing area. CadCraft looks at what is inside: a DWG or a DXF opens; anything else is refused with "This backup is not a drawing". If the drawing inside is damaged and will not open, {{cmd:RECOVER}} takes a `.bak` or `.sv$` file too. This is in the 0.14 lab build.
+
+- The drawing is named after the file without its extension (`plan.bak` opens as `plan`) and counts as unsaved.
+- The first {{ui:Save}} asks for a name, so the backup you opened is not written over. In a browser without a save window (Firefox, Safari), the drawing downloads as a new file instead.
+- In Chrome, Edge and other browsers of that family, the browser's file window cannot list `.sv$` by type: choose {{ui:All files}} in it, or drag the file in.
+
+## Keep a backup when saving
+
+In the 0.14 lab build, {{ui:Settings}} › {{ui:Keep a backup when saving}} (with the file settings) is {{ui:Off}} until you choose where. On each save, the drawing **as it was before that save** is written as a `.bak` file, replacing the backup from the save before. The first save of a drawing you opened keeps it as it was when opened. A new drawing has nothing to back up until it has been saved once, and a {{ui:Save as}} to a new name starts afresh.
+
+- {{ui:Beside the drawing}}: `plan.bak` next to `plan.dwg`, replacing any `plan.bak` there. The first time, CadCraft asks for the folder the drawing is in (a folder above it will do, and covers everything inside). The drawing must have been opened from a file there.
+- {{ui:One folder for all}}: every backup goes into the folder you pick with {{ui:Choose folder}}. Two drawings with the same name get two backups: in the desktop app the name carries the drawing's folder (`plan [Site A 1a2b3c4d].bak`), in a browser, which does not tell a page where a file is, a number (`plan (2).bak`).
+
+**In a browser** this needs folder access (Chrome, Edge, Opera, Brave); the browser may ask you to allow the folder again after a restart. {{ui:Save}} still downloads the drawing itself; only the backup is written into your folder. In Firefox and Safari the setting says it is not offered.
+
+The history names each backup written. If one cannot be written, the drawing is still saved and the history says why. CadCraft keeps one backup per drawing, not a series of older ones.
 
 ## Saving
 
@@ -130,15 +150,43 @@ To keep working on a drawing over several days, save as DXF and open that DXF ne
 
 ## Linked drawings (external references)
 
-{{cmd:XATTACH}} (`XA`, or {{ui:Blocks}} › {{ui:More}} › {{ui:Link a drawing (xref)}}) links another DWG or DXF: pick the file, then click where it goes ({{key:Enter}} puts it at 0,0). It comes in as one block named after the file, at the right scale when the two drawings have different units. Its layers and blocks keep their names with the link's name in front — `Plan|Walls`, `Plan|Door` — so they never mix with yours: turn the linked layers on and off, freeze or lock them like your own. A link is read-only: change the other drawing and reload it. What you set on a link's layers (color, linetype, lineweight, on/off, freeze, lock, plot) is kept when you reload it, when you save the drawing as DWG while the link is still a link, and when another drawing links this one.
+{{cmd:XATTACH}} (`XA`, or {{ui:Blocks}} › {{ui:More}} › {{ui:Link a drawing (xref)}}; in the PRO-cad1 Ribbon layout {{ui:Insert}} › {{ui:Reference}} › {{ui:Link a drawing}}) links another DWG or DXF: pick the file, answer `Kind [Attach/Overlay] <Attach>` ({{key:Enter}} for attach), then click where it goes ({{key:Enter}} puts it at 0,0). It comes in as one block named after the file, at the right scale when the two drawings have different units. Its layers and blocks keep their names with the link's name in front — `Plan|Walls`, `Plan|Door` — so they never mix with yours: turn the linked layers on and off, freeze or lock them like your own. A link is read-only: change the other drawing and reload it. What you set on a link's layers (color, linetype, lineweight, on/off, freeze, lock, plot) is kept when you reload it, when you save and open the drawing, and when another drawing links this one.
 
-{{cmd:XREF}} (`XR`): `?` lists the links (loaded or not, which file, how many references); `A` attaches; `R` reloads one from its file (pick the file again: the browser cannot reach your folders on its own); `B` binds one (it becomes ordinary blocks and layers named `Plan$0$Walls`); `D` detaches one (its references and layers go). Each is one undo step.
+{{cmd:XREF}} (`XR`): `?` lists the links (loaded or not, which file, how many references); `A` attaches; `R` reloads one from its file (pick the file again: the browser cannot reach your folders on its own); `B` binds one when you want it inside the drawing (it becomes ordinary blocks and layers named `Plan$0$Walls`); `D` detaches one (its references and layers go); `K` changes its kind. Each is one undo step.
+
+### Attach or overlay
+
+Overlays, links inside a linked drawing and the Linked drawings panel are in the 0.14 lab build.
+
+An **attached** link goes along: a drawing that links yours sees it too. An **overlay** stays with your drawing: you see it, and a drawing that links yours does not. Use an overlay for a background you only need while you draw. The kind is saved in DWG and DXF.
+
+### Links inside a linked drawing
+
+When a linked drawing links other drawings, those show as well, except its overlays. Their names carry the whole way: `Base|Survey`, layer `Base|Survey|Spot levels`. A browser cannot open them by itself, so after you pick the file (and, with {{cmd:XATTACH}}, answer the kind) it lists the other files and you choose them ({{ui:Choose files…}}; {{ui:Leave not loaded}} goes on without). When CadCraft Studio opens a drawing it reads them from their saved path, then from beside the drawing that links them. Links that go in a circle (A links B, B links A) are not followed round: the command line names the files in order and everything else loads. Links load up to 16 deep. In a browser two files with the same name count as the same file.
+
+A link inside a linked drawing is read-only here: its kind and path are kept by the drawing that holds it.
+
+### The Linked drawings panel
+
+{{ui:Blocks}} › {{ui:More}} › {{ui:Linked drawings}} (PRO-cad1 Ribbon: {{ui:Insert}} › {{ui:Reference}} › {{ui:Linked drawings}}; or {{cmd:XREFPANEL}}, `LINKS`) lists every link and what is inside it: name, kind, state (loaded, not loaded, file not found), saved path, found path and the number of references. Select a line, then {{ui:Reload}}, {{ui:Change path}} (type the new path, or choose the file), {{ui:Make overlay}} or {{ui:Make attached}}, {{ui:Detach}} or {{ui:Bind}}. {{ui:Bind}} here takes the whole link; to keep only the clipped parts use {{cmd:XREF}} `B`.
+
+{{ui:Find in a folder…}} repairs a project that has moved: pick one folder, and every link that is not loaded whose file name is in that folder or below it is loaded; the panel says how many of them were repaired. The new paths are written into your drawing, so save it to keep them. A browser does not tell a page where a folder is, so there the new path is written relative to the folder you picked (`.\Survey\Site.dwg`): pick your drawing's own folder to keep the paths right for other programs. Where the browser has no folder picker, choose the files themselves (several at once). CadCraft Studio writes the full path.
+
+### When a linked drawing changes
+
+CadCraft looks at every linked file when you come back to its window and every 30 seconds. When a file has been saved since it was loaded, a note says "B.dwg has changed since it was loaded" with {{ui:Reload}} and {{ui:Later}}. {{ui:Reload}} reads the file again at once (one undo step) and the {{ui:Changed since loaded}} mark in the {{ui:Linked drawings}} panel goes. {{ui:Later}} keeps the note away until the file changes again; the panel keeps showing {{ui:Changed}}. In a browser a file can be watched only when it was picked with the browser's file picker; a link picked any other way shows {{ui:cannot check here}}, and {{ui:Reload}} asks you to pick the file. {{ui:Open to edit}} opens the linked file in CadCraft Studio's new window; in a browser it tells you to open the file in another window or tab. Either way, when you come back and the file has changed, the note offers {{ui:Reload}}.
+
+### Who has it open
+
+The {{ui:Who has it open}} column reads the lock files beside the linked drawing (CadCraft's own and the ones other DWG programs leave) and says, for example, "open by Ada Park on DRAFT-07 since 09:12", "stale lock" (nobody has refreshed it for minutes: the other window may have closed without saving) or "not open". It only reads: CadCraft never writes a lock for a link. A browser cannot read lock files, so there it says "not visible here"; CadCraft Studio shows them.
 
 {{cmd:XCLIP}} (`XC`) clips block references and links: select them, `N` for a new boundary, then `R` and two corners or `P` and the points of a polygon ({{key:Enter}} closes it); `D` removes the clip. Only what lies inside shows and plots, and the clip moves with the reference. DWG and DXF 2000 keep clips; DXF R12 saves the reference whole and says so. When you bind a link that has clipped references, {{cmd:XREF}} `B` asks: `A` binds everything, `C` keeps only each reference's clipped part (lines and arcs are cut at the boundary; texts and nested blocks stay when their insertion point is inside).
 
-A drawing you open may link files CadCraft cannot see: it says how many are not loaded. Use {{cmd:XREF}}, `R` and pick each file to see them.
+A drawing you save keeps each link as a link: the file names the other drawing, each reference keeps its place, scale, turn and {{cmd:XCLIP}} boundary, and what you set on the link's layers (color, linetype, lineweight, on and off, freeze, lock, plot) is stored with them as the layers of an external reference (`Plan|Walls`). The other drawing's own objects are not written into your file, so the file stays as small as your own work. DWG (every version CadCraft writes) and DXF 2000 keep all of it; DXF R12 keeps the link, its references and its layers' colors, linetypes, on, freeze and lock, and says in the save notes that it cannot keep clips, plot flags or lineweights.
 
-When you save, a loaded link is **bound** into the file (other programs see ordinary blocks and layers named `Plan$0$…`), and the history says so. A link that is not loaded stays a link to its file, in DWG and DXF.
+A drawing you open shows each link as not loaded, with its file named, until you load it: {{cmd:XREF}}, `R`, and pick the file. The references, clips and layer settings are in place the moment it loads. In CadCraft Studio the links of a drawing you open load themselves when their files can be read: the saved path first, then the folder of your drawing; the command line says, for each link, whether it was loaded or could not be. Studio reads only files and folders you have opened or chosen, so a link beside your drawing may still ask for {{cmd:XREF}}, `R`. If your session stops and you recover the drawing, its links come back loaded.
+
+To send a drawing with everything inside it, use {{cmd:ETRANSMIT}}, which packs the drawing and the files of its links (and of the links inside them, but not their overlays) into one zip with relative paths, or bind a link ({{cmd:XREF}}, `B`) so its objects become part of the drawing. Saving never binds a link by itself. A file that an earlier version saved already has its links bound: they are ordinary blocks and layers named `Plan$0$Walls`; they stay as they are. To link the drawing again, delete those blocks and layers if you no longer want them and attach the file with {{cmd:XATTACH}}.
 
 ## Open in 3D
 
@@ -161,6 +209,14 @@ CadCraft opens DWG and DXF drawings, not Archicad's own files (`.pln`, `.pla`, `
 ## If the page closes before you save
 
 CadCraft keeps a copy of every drawing you change, in this browser only, a moment after you stop editing. If the tab closes, the browser stops or the computer restarts before you save, CadCraft asks **Recover your work?** the next time it starts: {{ui:Recover}} opens the drawing again, unsaved, in its own tab. Saving the drawing removes its copy. See [Recover your work](common:recover).
+
+### Autosave interval
+
+In the 0.14 lab build, {{ui:Settings}} › {{ui:Global}} › {{ui:Sizes and panels}} › {{ui:Autosave interval}} sets two times, in whole seconds. {{ui:Seconds after the last change}} is how long CadCraft waits for you to stop editing before it writes the copy (2 by default). {{ui:Longest wait while you keep working}} is the most that unsaved changes may wait while you keep going without a pause (30 by default). Each runs from 1 second to 10 minutes, and the longest wait is never shorter than the first time. {{ui:Reset to 2 and 30 seconds}} brings the defaults back.
+
+- It takes effect at once, also for a copy that is already waiting to be written.
+- It is kept on this computer and is the same for every app and every open window: change it in one and the others follow.
+- A short time on a very large drawing writes copies more often, which can slow editing; a long one means more work to redo if the browser stops.
 
 ## Online and offline
 
@@ -187,7 +243,7 @@ A sketch exported from a part modeler (`.json`) opens too: see [Move sketches to
 ## Not available yet
 
 - Multileaders as multileader objects in a saved DXF (R12 has none: they are saved as what they draw).
-- Pictures in a saved DXF (they save as their frames; DWG keeps them as pictures), and wipeouts that hide what is under them.
+- Pictures in a saved DXF (they save as their frames; DWG keeps them as pictures).
 - Saving a newer DXF version than 2000.
 - Cloud saving and sync between computers.
 

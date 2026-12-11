@@ -20,13 +20,14 @@
  * The same hook works out again the automatic gaps (`brk.auto`) of dimensions whenever objects in their space change.
  *
  *   hostAt(doc, point, exceptId) → { id, g } | null     the feature of an object at a (snapped) point
- *   featurePoint(e, g) → {x, y} | null
+ *   featurePoint(e, g, blocks) → {x, y} | null   (a block reference needs the drawing's blocks for its corners and holes)
+ *   tieToBlocks(doc, dim, refs) → the dimension, tied where its points sit on a block reference's insertion point, outline corners or holes (inside a change)
  *   tieToWalls(doc, dim) → the dimension, tied where its points sit on wall centre lines (inside a change)
  *   reassociate(doc, dimId, picks) → { ok, links }       picks = { p1|p2|c: { id, g } } or { o: { id } }; one undo step
  *   disassociate(doc, ids) → count · linkCount(dim) · installDimAssoc(Doc)
  */
 import { dist, polar, angleOf, normAngle, entityBounds, validBounds } from './geom.js';
-import { breakCuts } from './dims-ors.js';
+import { breakCuts, blockHoles } from './dims-ors.js';
 import { isWall, model as wallModel } from './plan2d/walls.js';
 import { wallsAtPoint, crossingWall } from './walls-snap.js';
 
@@ -39,8 +40,17 @@ const same = (a, b) => !!a && !!b && dist(a, b) <= tolOf(a);
 export const linkCount = (d) => (d && d.assoc && typeof d.assoc === 'object' ? Object.keys(d.assoc).length : 0);
 
 /** The named features an object offers: [{ g, x, y }]. */
-export function features(e) {
+export function features(e, blocks = null) {
   if (!e) return [];
+  if (e.type === 'insert' && !isWall(e)) {   // MW.336: a block reference offers its insertion point, its outline corners 'bc0'..'bc3' and its hole centers 'bh0'.. as it stands
+    const out = [{ g: 'p', x: e.x, y: e.y }];
+    if (blocks && blocks.get && blocks.get(e.block)) {
+      const b = entityBounds(e, blocks);
+      if (b && [b.minX, b.minY, b.maxX, b.maxY].every(Number.isFinite)) [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]].forEach((q, i) => out.push({ g: 'bc' + i, x: q[0], y: q[1] }));
+      blockHoles(e, blocks).forEach((h, i) => out.push({ g: 'bh' + i, x: h.c.x, y: h.c.y }));
+    }
+    return out;
+  }
   if (isWall(e)) {
     const w = wallModel(e);
     if (w) return [{ g: 'wa', ...w.a }, { g: 'wb', ...w.b }, { g: 'wm', x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 }, { g: 'p', x: e.x, y: e.y }];
@@ -58,10 +68,10 @@ export function features(e) {
   }
 }
 const ALONG = /^wt(\d{1,15})$/, PARTS = 1e15;
-export const featurePoint = (e, g) => {
+export const featurePoint = (e, g, blocks = null) => {
   const m = ALONG.exec(g);
   if (m) { const w = isWall(e) ? wallModel(e) : null, k = +m[1] / PARTS; return w ? { x: w.a.x + (w.b.x - w.a.x) * k, y: w.a.y + (w.b.y - w.a.y) * k } : null; }
-  const f = features(e).find((x) => x.g === g);
+  const f = features(e, blocks).find((x) => x.g === g);
   return f ? { x: f.x, y: f.y } : null;
 };
 
@@ -99,12 +109,35 @@ export function tieToWalls(doc, d) {
   return out;
 }
 
+/** MW.336: a quick dimension of block references → the dimension, its p1 / p2 tied to the reference feature they sit on. Inside a change. */
+export function tieToBlocks(doc, d, refs) {
+  if (!d || d.id === undefined || !d.kind || !Array.isArray(refs) || !refs.length) return d;
+  const assoc = { ...(d.assoc || {}) };
+  for (const key of ['p1', 'p2', 'c']) {
+    if (!d[key] || assoc[key]) continue;
+    for (const id of refs) {
+      const h = doc.get(id);
+      if (!h || h.type !== 'insert') continue;
+      const f = features(h, doc.blocks).find((x) => same(x, d[key]));
+      if (!f) continue;
+      let tok = tokenOf(h);
+      if (!tok) { tok = newToken(); doc.update(h.id, withToken(h, tok)); }
+      assoc[key] = { t: tok, g: f.g };
+      break;
+    }
+  }
+  if (!Object.keys(assoc).length) return d;
+  const out = { ...d, assoc };
+  doc.update(d.id, out);
+  return out;
+}
+
 /** The object feature at a point (the nearest one within a hair), dimensions and the excepted object aside. */
 export function hostAt(doc, p, exceptId = null) {
   let best = null, bd = tolOf(p) * 10;
   for (const e of doc.entities.values()) {
     if (e.id === exceptId || e.type === 'dim' || e.type === 'mleader' || e.type === 'viewport' || !doc.visible(e)) continue;
-    for (const f of features(e)) { const d = dist(f, p); if (d <= bd) { bd = d; best = { id: e.id, g: f.g }; } }
+    for (const f of features(e, doc.blocks)) { const d = dist(f, p); if (d <= bd) { bd = d; best = { id: e.id, g: f.g }; } }
   }
   return best;
 }
@@ -150,7 +183,7 @@ export function reassociate(doc, dimId, picks) {
       for (const key of ['p1', 'p2', 'c']) {
         const pk = picks[key];
         if (!pk || !d[key]) continue;
-        const h = doc.get(pk.id), fp = h && featurePoint(h, pk.g);
+        const h = doc.get(pk.id), fp = h && featurePoint(h, pk.g, doc.blocks);
         if (!fp) continue;
         next[key] = fp; next.assoc[key] = { t: tokFor(h.id), g: pk.g }; delete next.assoc.o; links++;
       }
@@ -219,13 +252,13 @@ function syncMap(doc, map, recs) {
         const L = assoc[k];
         if (!L) continue;
         let host = (hosts.get(L.t) || [])[0];
-        if (isNew && fresh.has(L.t)) { const alt = [host, ...fresh.get(L.t)].find((h) => h && same(featurePoint(h, L.g), d[k])); if (alt) { host = alt; if (tokenOf(alt) !== L.t) { assoc[k] = { t: tokenOf(alt), g: L.g }; changed = true; } } }
+        if (isNew && fresh.has(L.t)) { const alt = [host, ...fresh.get(L.t)].find((h) => h && same(featurePoint(h, L.g, doc.blocks), d[k])); if (alt) { host = alt; if (tokenOf(alt) !== L.t) { assoc[k] = { t: tokenOf(alt), g: L.g }; changed = true; } } }
         // a wall cut in two: the point did not move, it is now on the new piece's centre line
-        if (host && isWall(host) && fresh.has(L.t) && d[k] && !same(featurePoint(host, L.g), d[k])) {
+        if (host && isWall(host) && fresh.has(L.t) && d[k] && !same(featurePoint(host, L.g, doc.blocks), d[k])) {
           const alt = fresh.get(L.t).map((h) => ({ h, g: isWall(h) ? axisFeature(wallModel(h), d[k]) : null })).find((x) => x.g);
           if (alt) { assoc[k] = { t: tokenOf(alt.h), g: alt.g }; changed = true; deltas.push({ x: 0, y: 0 }); continue; }
         }
-        const fp = host && d[k] ? featurePoint(host, L.g) : null;
+        const fp = host && d[k] ? featurePoint(host, L.g, doc.blocks) : null;
         if (!fp) { drop(k); continue; }
         if (same(fp, d[k])) { deltas.push({ x: 0, y: 0 }); continue; }
         if (recs.has(host.id) && !isNew && !(mine && !same(recs.get(d.id)?.[k], d[k]))) {   // the object moved (and this point was not moved by hand in the same step): follow

@@ -179,7 +179,7 @@ export function activate(api) {
     id: 'windows-hardware', label: t('export.hardware'), extension: 'csv', mime: 'text/csv',
     write: (doc) => {
       const rows = hardwareList(job(doc).models);
-      const q = (v) => { const s = String(v ?? ''); return /[",\r\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+      const q = (v) => { const s = String(v ?? ''), g = /^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s) ? "'" + s : s; return /[",\r\n]/.test(s) || /^[=+\-@\t\r]/.test(s) ? '"' + g.replace(/"/g, '""') + '"' : g; };
       return bom + [[t('csvh.item'), t('csvh.size'), t('csvh.qty')].map(q).join(','), ...rows.map((r) => [t(r.item), r.spec === 'm' ? t('unit.m') : r.spec, r.qty].map(q).join(','))].join('\r\n') + '\r\n';
     },
   });
@@ -221,7 +221,6 @@ export function activate(api) {
     for (const [command, lab] of ACTIONS) {
       const b = mk('button', 'btn-line btn-sm-cc', t(lab));
       b.type = 'button';
-      b.style.cssText = 'font-size:0.8125rem;padding:0.125rem 0.5rem;line-height:1.4';
       b.title = t('cmd.' + command.toLowerCase() + '.help');
       b.setAttribute('data-win-cmd', command);
       b.addEventListener('click', () => { api.commands.run(command).catch(() => {}); });

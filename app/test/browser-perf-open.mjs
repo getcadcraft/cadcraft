@@ -7,7 +7,7 @@
  *      page, the screen shows the same pixels as a picture built at once (REGEN), and no task on the page's thread passes the limit
  *      (a Chrome trace of the open; the 3D faces welded when the page is idle are reported apart: that is not the open).
  * One Chromium, nice -n 10. Run as root (tools/cadcraft-test/admin.php). Results: docs/results/0.11/perf-finish-11-cad-open.json.
- *   node public_html/assets/apps/cadcraft/dev/test/browser-perf-open.mjs [--limit 200] [--files a.dxf,b.dwg] [--no-fixtures]
+ *   node public_html/assets/apps/cadcraft/0.14/test/browser-perf-open.mjs [--limit 200] [--files a.dxf,b.dwg] [--no-fixtures]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -57,7 +57,7 @@ const DIGEST = `(o) => { const s = JSON.stringify(o, (k, v) => v instanceof Map 
     const r = await page.evaluate(async (dg) => {
       const digest = eval(dg);
       const bytes = new Uint8Array(await document.getElementById('pf-file').files[0].arrayBuffer());
-      const A = await import('/assets/apps/cadcraft/dev/dxf-read-async.js');
+      const A = await import('/assets/apps/cadcraft/0.14/dxf-read-async.js');
       let main, work, err1 = null, err2 = null;
       try { main = await A.readDxfAsync(bytes, { worker: false }); } catch (e) { err1 = e.message; }
       const t0 = performance.now();
@@ -74,7 +74,7 @@ const DIGEST = `(o) => { const s = JSON.stringify(o, (k, v) => v instanceof Map 
     const r = await page.evaluate(async (dg) => {
       const digest = eval(dg);
       const bytes = new Uint8Array(await document.getElementById('pf-file').files[0].arrayBuffer());
-      const A = await import('/assets/apps/cadcraft/dev/dxf-read-async.js'), R = await import('/assets/apps/cadcraft/dev/dwg/read.js'), I = await import('/assets/apps/cadcraft/dev/dwg-import.js');
+      const A = await import('/assets/apps/cadcraft/0.14/dxf-read-async.js'), R = await import('/assets/apps/cadcraft/0.14/dwg/read.js'), I = await import('/assets/apps/cadcraft/0.14/dwg-import.js');
       const tag = new TextDecoder().decode(bytes.subarray(0, 6));
       let a, b, e1 = null, e2 = null;
       try { a = I.importDwg(R.readDwg(bytes), { versionTag: tag }); } catch (e) { e1 = e.message; }
@@ -123,13 +123,13 @@ for (const f of BIG) {
   const ref = await page.evaluate(async (dg) => {
     const digest = eval(dg);
     const bytes = new Uint8Array(await document.getElementById('pf-file').files[0].arrayBuffer());
-    const { Doc } = await import('/assets/apps/cadcraft/dev/doc.js');
+    const { Doc } = await import('/assets/apps/cadcraft/0.14/doc.js');
     let drawing;
     if (bytes[0] === 0x41 && bytes[1] === 0x43) {   // "AC": a DWG
-      const R = await import('/assets/apps/cadcraft/dev/dwg/read.js'), I = await import('/assets/apps/cadcraft/dev/dwg-import.js');
+      const R = await import('/assets/apps/cadcraft/0.14/dwg/read.js'), I = await import('/assets/apps/cadcraft/0.14/dwg-import.js');
       drawing = I.importDwg(R.readDwg(bytes), { versionTag: new TextDecoder().decode(bytes.subarray(0, 6)) });
     } else {
-      const O = await import('/assets/apps/cadcraft/dev/dxf-open.js'), D = await import('/assets/apps/cadcraft/dev/dxf.js');
+      const O = await import('/assets/apps/cadcraft/0.14/dxf-open.js'), D = await import('/assets/apps/cadcraft/0.14/dxf.js');
       drawing = D.readDxf(O.dxfPartsOf(bytes).text);
     }
     const d = new Doc(); d.load({ ...drawing, meta: { ...drawing.meta } });
@@ -159,8 +159,8 @@ for (const f of BIG.filter((x) => /\.dxf$/i.test(x))) {
   await page.waitForTimeout(1500);
   const r = await page.evaluate(async (dg) => {
     const digest = eval(dg), doc = window.cadcraft.doc;
-    const S = await import('/assets/apps/cadcraft/dev/dwg-save.js'), W = await import('/assets/apps/cadcraft/dev/dwg-write-async.js');
-    const R = await import('/assets/apps/cadcraft/dev/dwg/read.js'), I = await import('/assets/apps/cadcraft/dev/dwg-import.js'), { Doc } = await import('/assets/apps/cadcraft/dev/doc.js');
+    const S = await import('/assets/apps/cadcraft/0.14/dwg-save.js'), W = await import('/assets/apps/cadcraft/0.14/dwg-write-async.js');
+    const R = await import('/assets/apps/cadcraft/0.14/dwg/read.js'), I = await import('/assets/apps/cadcraft/0.14/dwg-import.js'), { Doc } = await import('/assets/apps/cadcraft/0.14/doc.js');
     const created = new Date('2026-01-02T03:04:05Z');
     let a = performance.now(); const sync = S.saveDwg(doc, { version: '2018', created }); const syncMs = performance.now() - a;
     await new Promise((res) => setTimeout(res, 100));   // the long task of the save on the page ends (and is reported) before the observer starts
@@ -185,8 +185,8 @@ if (!args.includes('--no-kill')) {
   await page.setInputFiles('#pf-file', path.join(REPO, 'testfiles/generated/scale10/entities-100k.dxf'));
   const r = await page.evaluate(async () => {
     const bytes = new Uint8Array(await document.getElementById('pf-file').files[0].arrayBuffer());
-    const O = await import('/assets/apps/cadcraft/dev/dxf-open.js'), D = await import('/assets/apps/cadcraft/dev/dxf.js');
-    const { Doc } = await import('/assets/apps/cadcraft/dev/doc.js'), S = await import('/assets/apps/cadcraft/dev/dwg-save.js');
+    const O = await import('/assets/apps/cadcraft/0.14/dxf-open.js'), D = await import('/assets/apps/cadcraft/0.14/dxf.js');
+    const { Doc } = await import('/assets/apps/cadcraft/0.14/doc.js'), S = await import('/assets/apps/cadcraft/0.14/dwg-save.js');
     const d = new Doc(); d.load(D.readDxf(O.dxfPartsOf(bytes).text));
     const tryIt = async (o) => { const a = performance.now(); try { await S.saveDwgAsync(d, { version: '2018' }, o); return { ok: true, s: Math.round((performance.now() - a) / 100) / 10 }; } catch (e) { return { ok: false, name: e.name, why: e.message, s: Math.round((performance.now() - a) / 100) / 10 }; } };
     const silent = await tryIt({ test: 'close', writeMs: 5000 });   // closes itself without a word, as one stopped for memory

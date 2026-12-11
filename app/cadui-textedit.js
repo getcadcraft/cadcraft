@@ -11,6 +11,7 @@ import { t } from './i18n.js';
 import { tAngle, fmtAngle } from './units.js';
 import { deg, normAngle, gripMove } from './geom.js';
 import { wallGripGhost, wallGripPreview } from './walls-cmd.js';
+import { dragPreview } from './gcons.js';   // MW.530: constrained geometry follows in the preview
 
 export function mountCadTextEdit(ctx) {
   const { CS, settings, doc, view, pointerRested, autoGhosts, withNextGhost, fmtL } = ctx;
@@ -23,16 +24,30 @@ export function mountCadTextEdit(ctx) {
     view.invalidate();
   }
 
-  /** The point a click or a move stands for: object snap, then object snap tracking, polar tracking, else ortho from the base point. */
+  /** MW.200: the + marks: the acquired points and the temporary tracking points (TT). */
+  const trackMarks = () => (CS.tempTrack?.length ? [...ctx.acquired, ...CS.tempTrack] : ctx.acquired);
+
+  /** The point a click or a move stands for; TRACKING (TK) holds it level or plumb with its last point. */
   function pointFor(raw) {
+    const p = pointFound(raw);
+    return ctx.engine.trackingLock && !CS.gripEdit ? ctx.engine.trackingLock(p) : p;
+  }
+
+  /** Object snap, then object snap tracking, polar tracking, else ortho from the base point. */
+  function pointFound(raw) {
     const base = CS.gripEdit ? CS.gripEdit.from : ctx.engine.base;
-    view.state.track = ctx.acquired.length ? { rays: [], acquired: ctx.acquired } : null;
+    view.state.track = trackMarks().length ? { rays: [], acquired: trackMarks() } : null;
     ctx.host.track = null;   // 0.12 (#1976): the tracking line the pointer is on, for a typed distance (commands.js point())
     if (CS.snapOnceKind === 'none') view.state.snap = null;   // FX.34: typed "none" for this pick
     else if ((settings.osnap || CS.snapOnceKind) && !ctx.host.shift) {
-      const s = view.snap(raw, { kinds: CS.snapOnceKind ? new Set([CS.snapOnceKind]) : settings.kinds, base });
+      const w = ctx.engine.waiting;   // MW.200: a deferred perpendicular only where the prompt takes one (LINE)
+      const defer = !CS.gripEdit && !!w?.opts?.defers && !w.from && !w.tt && !w.tk && !w.filter;
+      const s = view.snap(raw, { kinds: CS.snapOnceKind ? new Set([CS.snapOnceKind]) : settings.kinds, base, defer });
       view.state.snap = s;
-      if (s) { watchAcquire(s); return s.defer ? { x: s.x, y: s.y, tan: { c: s.defer, near: { x: raw.x, y: raw.y } } } : { x: s.x, y: s.y }; }   // a deferred tangent travels with the point (DR.3)
+      if (s) {
+        const per = s.defer && s.kind === 'perp';
+        watchAcquire(per ? null : s);   // a deferred perpendicular is not a point yet: nothing to track from
+        return s.defer ? { x: s.x, y: s.y, [per ? 'per' : 'tan']: { c: s.defer, near: { x: raw.x, y: raw.y } } } : { x: s.x, y: s.y }; }   // a deferred tangent travels with the point (DR.3)
     } else view.state.snap = null;
     watchAcquire(null);
     if (isoState.on && settings.gsnap && !ctx.host.shift && view.gridStep) raw = isoSnap(raw, view.gridStep, view.ucsOrigin()); else   // ORS.10: the isometric grid's points
@@ -42,12 +57,13 @@ export function mountCadTextEdit(ctx) {
       raw = { x: o.x + c * u - s * v, y: o.y + s * u + c * v };
     }
     const tol = 8 / view.zoom;
-    if (settings.otrack && settings.osnap && !ctx.host.shift && ctx.acquired.length) {
-      const r = trackPoint(ctx.acquired, raw, { inc: settings.polarInc, tol, base, polarAll: settings.polar, start: activeUcs(doc)?.ang || 0 });
+    const pool = settings.otrack && settings.osnap ? trackMarks() : CS.tempTrack || [];   // TT tracks with OTRACK off too
+    if (!ctx.host.shift && pool.length) {
+      const r = trackPoint(pool, raw, { inc: settings.polarInc, tol, base, polarAll: settings.polar, start: activeUcs(doc)?.ang || 0 });
       if (r) {
         const from = r.rays[0].from;
         if (r.kind === 'one') ctx.host.track = { from: { x: from.x, y: from.y }, ang: r.rays[0].ang };
-        view.state.track = { rays: r.rays, acquired: ctx.acquired, label: r.kind === 'two' ? t('track.two') : tAngle('track.one', { d: fmtL(Math.hypot(r.x - from.x, r.y - from.y)) }, doc.meta, deg(normAngle(r.rays[0].ang - (activeUcs(doc)?.ang || 0)))) };
+        view.state.track = { rays: r.rays, acquired: trackMarks(), label: r.kind === 'two' ? t('track.two') : tAngle('track.one', { d: fmtL(Math.hypot(r.x - from.x, r.y - from.y)) }, doc.meta, deg(normAngle(r.rays[0].ang - (activeUcs(doc)?.ang || 0)))) };
         return { x: r.x, y: r.y };
       }
     }
@@ -55,7 +71,7 @@ export function mountCadTextEdit(ctx) {
     const ua = activeUcs(doc)?.ang || 0;   // polar rays and ortho follow the UCS (DR.8)
     if (settings.polar && base && !ctx.host.shift) {
       const r = polarTrack(base, raw, { inc: settings.polarInc, tol, start: ua });
-      if (r) { view.state.track = { rays: [r.ray], acquired: ctx.acquired, label: tAngle('track.polar', { d: fmtL(r.d) }, doc.meta, deg(normAngle(r.ang - ua))) }; return { x: r.x, y: r.y }; }
+      if (r) { view.state.track = { rays: [r.ray], acquired: trackMarks(), label: tAngle('track.polar', { d: fmtL(r.d) }, doc.meta, deg(normAngle(r.ang - ua))) }; return { x: r.x, y: r.y }; }
     }
     if (settings.ortho && base) {
       const c = Math.cos(ua), s = Math.sin(ua), dx = raw.x - base.x, dy = raw.y - base.y, u = c * dx + s * dy, v = -s * dx + c * dy;
@@ -73,7 +89,7 @@ export function mountCadTextEdit(ctx) {
     CS.acq.timer = setTimeout(() => {
       const i = ctx.acquired.findIndex((p) => Math.abs(p.x - CS.acq.x) < 1e-9 && Math.abs(p.y - CS.acq.y) < 1e-9);
       if (i >= 0) ctx.acquired.splice(i, 1); else { ctx.acquired.push({ x: CS.acq.x, y: CS.acq.y }); if (ctx.acquired.length > 7) ctx.acquired.shift(); }
-      view.state.track = ctx.acquired.length ? { rays: [], acquired: ctx.acquired } : null;
+      view.state.track = trackMarks().length ? { rays: [], acquired: trackMarks() } : null;
       view.invalidate();
     }, 400);
   }
@@ -83,6 +99,7 @@ export function mountCadTextEdit(ctx) {
     let p = raw;
     if (wantsPoint()) p = ctx.dynPoint(pointFor(raw)); else view.state.snap = null;
     ctx.host.cursor = p;
+    ctx.engine.rawMove?.(p);   // MW.411: a LISP routine's grread follows the pointer
     if (view.state.box) view.state.box.b = raw;
     if (CS.cycle) { const a = view.toScreen(CS.cycle.at.x, CS.cycle.at.y), b = view.toScreen(raw.x, raw.y); if (Math.hypot(a.x - b.x, a.y - b.y) > 3) CS.cycle = null; }
     // the light pointer (pointer-perf.js): what is under a moving pointer is looked up when it rests, not on every move
@@ -92,8 +109,13 @@ export function mountCadTextEdit(ctx) {
     else view.state.hover = idle ? (CS.cycle ? CS.cycle.ids[CS.cycle.i] : view.pick(raw)) : null;
     if (CS.gripEdit) {
       const e = doc.get(CS.gripEdit.id);
-      const moved = e ? gripMove(e, CS.gripEdit.key, p) : null;
-      view.state.preview = moved ? (wallGripGhost(doc, CS.gripEdit, p, { selection: ctx.host.selection, free: !!ctx.host.alt }) || wallGripPreview(moved) || [moved]) : [];   // a wall: what the joined walls will do too (FX.63)
+      const own = CS.plg?.preview(CS.gripEdit, p);   // MW.191: a polyline's grip, in the mode chosen from its menu
+      const moved = e && !own ? gripMove(e, CS.gripEdit.key, p) : null;
+      view.state.preview = own || (moved ? (wallGripGhost(doc, CS.gripEdit, p, { selection: ctx.host.selection, free: !!ctx.host.alt }) || wallGripPreview(moved) || [moved]) : []);   // a wall: what the joined walls will do too (FX.63)
+      if (moved && !own && settings.solveDrag !== 'off' && doc.constraints.length && view.state.preview.length === 1 && view.state.preview[0] === moved) {   // MW.530: the rest follows while you drag (nothing is written until the click)
+        const f = dragPreview(doc, [{ id: e.id, entity: moved }], CS.gripEdit.solve || (CS.gripEdit.solve = {}), (s) => ctx.status?.(s));
+        if (f) view.state.preview = f;
+      }
     } else if (ctx.engine.busy) view.state.preview = withNextGhost(ctx.engine.preview(p), raw);
     else view.state.preview = autoGhosts(raw);
     const base = CS.gripEdit ? CS.gripEdit.from : ctx.engine.base;

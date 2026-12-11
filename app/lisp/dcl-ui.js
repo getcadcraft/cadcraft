@@ -141,7 +141,7 @@ export function dclDialogs({ root, el, focusCommandLine = () => {} }) {
       const tiles = new Map();
       const body = el('div', { className: 'cc-dcl-body' }, ...(tree.children || []).map((c) => build(c, tiles)));
       const dlg = el('dialog', { className: 'cc-dialog cc-dcl', 'aria-label': String(tree.attrs?.label || '') },
-        el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h' }, String(tree.attrs?.label || ''))), body);
+        el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h' }, String(tree.attrs?.label || ''))), body);
       dlg.addEventListener('cancel', (e) => { e.preventDefault(); const b = dlg.querySelector('[data-dcl-cancel="1"]'); if (b) b.click(); else push({ key: 'cancel', value: '', reason: 1 }); });
       dlg.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' || e.target.tagName === 'BUTTON' || e.target.tagName === 'SELECT' && e.target.multiple) return;

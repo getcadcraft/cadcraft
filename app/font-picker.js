@@ -8,10 +8,15 @@
  *                                                       returns the loaded SHX font names, and the browser-font lister (tests pass fakes)
  *   createFontPicker({ el, t, value, builtinValue, onPick, label, id, hook, builtinLabel })   hook: a data-* name put on the button (tests)  → { root, button, setValue(v), value(), refresh(), open(), close() }
  *
- * Keys: Down/Up/Home/End move, Enter or Space picks, Escape closes (the dialog stays), letters jump to a font (type-ahead).
+ * A search box sits at the top of the open list (MW.209): it hides the rows that do not contain the text and is empty at every opening.
+ *
+ * Keys in the search box: Down goes into the list, Enter picks the first font left (the highlighted one when nothing is typed),
+ * Escape empties the box, then closes.
+ * Keys in the list: Down/Up/Home/End move (Up from the first row goes to the box), Enter or Space picks, Escape empties a filled box,
+ * else closes (the dialog stays), letters jump to a font (type-ahead).
  */
 import { FONT_LIST } from './font.js';
-import { buildFontGroups, flatItems, systemFamilies, typeAhead, cleanFontName, faceOf } from './font-list.js';
+import { buildFontGroups, flatItems, filterGroups, systemFamilies, typeAhead, cleanFontName, faceOf } from './font-list.js';
 import { listLocalFonts } from './pdf-textfont.js';
 
 let sources = { desktop: null, shxNames: () => [], localFonts: listLocalFonts };
@@ -37,9 +42,12 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
   const face = el('span', { className: 'cc-fp-face', dataset: { fpFace: '' } });
   const caret = el('span', { className: 'bi bi-chevron-right cc-fp-caret', 'aria-hidden': 'true' });
   const button = el('button', { type: 'button', className: 'cc-select cc-fp-btn', id: pid + '-btn', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-controls': pid + '-list', 'aria-label': label, title: label, dataset: { fpButton: '', ...(hook ? { [hook]: '' } : {}) } }, face, caret);
-  const listbox = el('div', { className: 'cc-fp-list', id: pid + '-list', role: 'listbox', tabIndex: -1, 'aria-label': label, hidden: true, dataset: { fpList: '' } });
+  const listbox = el('div', { className: 'cc-fp-list', id: pid + '-list', role: 'listbox', tabIndex: -1, 'aria-label': label, dataset: { fpList: '' } });
+  const search = el('input', { type: 'search', className: 'cc-input cc-fp-search', maxLength: 80, autocomplete: 'off', spellcheck: 'false', 'aria-label': t('tstyle.fontpick.search.label'), 'aria-controls': pid + '-list', placeholder: t('tstyle.fontpick.search.hint'), dataset: { fpSearch: '' } });
+  const none = el('div', { className: 'cc-fp-msg cc-fp-none', role: 'status', hidden: true, dataset: { fpNone: '' } });
+  const pop = el('div', { className: 'cc-fp-pop', hidden: true, dataset: { fpPop: '' } }, search, none, listbox);
   const other = el('input', { type: 'text', className: 'cc-input cc-fp-other', maxLength: 80, 'aria-label': t('tstyle.fontpick.other.label'), placeholder: t('tstyle.fontpick.other.hint'), hidden: true, dataset: { fpOther: '' } });
-  const root = el('span', { className: 'cc-fp', dataset: { fontPicker: '' } }, button, listbox, other);
+  const root = el('span', { className: 'cc-fp', dataset: { fontPicker: '' } }, button, pop, other);
 
   const groupLabel = { builtin: t('tstyle.fontpick.g.builtin'), shx: t('tstyle.fontpick.g.shx'), common: t('tstyle.fontpick.g.common'), system: t('tstyle.fontpick.g.system') };
   const groups = () => buildFontGroups({
@@ -54,9 +62,10 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
     face.style.fontFamily = (shown && faceOf(shown)) || '';
   }
 
-  let items = [];
+  let items = [], shownGroups = [];
   function build() {
     const gs = groups();
+    shownGroups = gs;
     items = flatItems(gs);
     const rows = [];
     let n = 0;
@@ -85,11 +94,32 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
     const oi = n;
     const oo = el('div', { role: 'option', id: `${pid}-o${oi}`, className: 'cc-fp-opt cc-fp-otheropt', 'aria-selected': 'false', dataset: { fpOtherOpt: '', fpIndex: String(oi) } }, t('tstyle.fontpick.other'));
     oo.addEventListener('pointerdown', (e) => e.preventDefault());
-    oo.addEventListener('click', openOther);
+    oo.addEventListener('click', () => openOther());
     oo.addEventListener('pointermove', (e) => { if (moved(e) && active !== oi) setActive(oi, false); });
     rows.push(oo);
     items = [...items, { value: null, label: t('tstyle.fontpick.other') }];
     listbox.replaceChildren(...rows);
+    applyFilter();
+  }
+
+  // Rows are hidden, never rebuilt, while a person types: a computer can have hundreds of fonts. Other... is never hidden.
+  const shownOpts = () => [...listbox.querySelectorAll('[role=option]')].filter((o) => !o.hidden && !o.parentElement.hidden);
+  function applyFilter() {
+    const q = search.value;
+    const hit = new Set(flatItems(filterGroups(shownGroups, q)).map((it) => it.value));
+    let left = 0;
+    for (const g of listbox.querySelectorAll('.cc-fp-group')) {
+      const rows = g.querySelectorAll('[role=option]');
+      let n = 0;
+      for (const o of rows) { o.hidden = !hit.has(o.dataset.fpValue); if (!o.hidden) n++; }
+      g.hidden = rows.length ? !n : !!q.trim();   // the "show my computer's fonts" group has no rows: it steps aside while searching
+      left += n;
+    }
+    // that button stays reachable when nothing matches: the font searched for may be one the computer has not shown yet
+    const local = listbox.querySelector('[data-fp-local]');
+    if (local && !left) local.parentElement.hidden = false;
+    none.hidden = !!left;
+    none.textContent = left ? '' : t('tstyle.fontpick.search.none');
   }
 
   let px = -1, py = -1;   // a list that opens under a resting mouse must not take the keyboard's place: only a real move counts
@@ -99,21 +129,49 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
     const all = listbox.querySelectorAll('[role=option]');
     if (!all.length) return;
     active = Math.max(0, Math.min(all.length - 1, i));
+    if (all[active].hidden || all[active].parentElement.hidden) { const s = shownOpts()[0]; active = s ? Number(s.dataset.fpIndex) : active; }
     all.forEach((o, k) => o.classList.toggle('is-active', k === active));
     const o = all[active];
     listbox.setAttribute('aria-activedescendant', o.id);
     if (scroll) o.scrollIntoView({ block: 'nearest' });
   }
 
+  /** Move by rows that are showing; Up from the first one goes back to the search box. */
+  function step(d) {
+    const idx = shownOpts().map((o) => Number(o.dataset.fpIndex));
+    if (!idx.length) return;
+    let at = idx.indexOf(active);
+    if (at < 0) at = 0;
+    if (d === -1 && at === 0) { search.focus({ preventScroll: true }); return; }
+    setActive(idx[Math.max(0, Math.min(idx.length - 1, at + d))]);
+  }
+
   function place() {
     const r = button.getBoundingClientRect();
     const below = innerHeight - r.bottom, above = r.top;
     const h = Math.min(320, Math.max(below, above) - 12);
-    listbox.style.minWidth = Math.max(r.width, 200) + 'px';
-    listbox.style.maxHeight = Math.max(120, h) + 'px';
-    listbox.style.left = Math.max(4, Math.min(r.left, innerWidth - Math.max(r.width, 200) - 8)) + 'px';
-    if (below >= 200 || below >= above) { listbox.style.top = r.bottom + 2 + 'px'; listbox.style.bottom = ''; }
-    else { listbox.style.bottom = innerHeight - r.top + 2 + 'px'; listbox.style.top = ''; }
+    pop.style.minWidth = Math.max(r.width, 200) + 'px';
+    pop.style.maxHeight = Math.max(150, h) + 'px';
+    pop.style.width = '';
+    const w = Math.max(pop.offsetWidth, r.width, 200);
+    pop.style.width = w + 'px';   // the width stays while the search hides rows
+    pop.style.left = Math.max(4, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    if (below >= 200 || below >= above) { pop.style.top = r.bottom + 2 + 'px'; pop.style.bottom = ''; }
+    else { pop.style.bottom = innerHeight - r.top + 2 + 'px'; pop.style.top = ''; }
+  }
+
+  // The search box takes the page's text selection with it. A picker beside an editable text (the MTEXT editor) keeps the selection
+  // made there and puts it back, so the picked font lands on the words that were selected.
+  let kept = null;
+  function keepSelection() {
+    const s = getSelection(), r = s && s.rangeCount ? s.getRangeAt(0) : null;
+    const host = r && (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement);
+    kept = host && host.isContentEditable ? r.cloneRange() : null;
+  }
+  function restoreSelection() {
+    if (!kept || !kept.startContainer.isConnected) return;
+    const s = getSelection();
+    s.removeAllRanges(); s.addRange(kept);
   }
 
   const outside = (e) => { if (!root.contains(e.target)) close(); };
@@ -121,24 +179,26 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
     if (isOpen) return;
     other.hidden = true;
     isOpen = true; typed = '';
+    keepSelection();
     if (bridgeFonts() && S.localState === 'none') { const l = await bridgeFonts(); S.system = systemFamilies(l); S.localState = 'done'; }
+    search.value = '';
     build();
-    listbox.hidden = false; place();
+    pop.hidden = false; place();
     button.setAttribute('aria-expanded', 'true');
     document.addEventListener('pointerdown', outside, true);
     addEventListener('resize', place);
     const at = items.findIndex((it) => it.value !== null && it.value.toLowerCase() === String(cur || builtinValue).toLowerCase());
     setActive(at < 0 ? 0 : at);
-    listbox.focus({ preventScroll: true });
+    search.focus({ preventScroll: true });
   }
   function close(refocus = false) {
     if (!isOpen) return;
     isOpen = false;
-    listbox.hidden = true;
+    pop.hidden = true;
     button.setAttribute('aria-expanded', 'false');
     document.removeEventListener('pointerdown', outside, true);
     removeEventListener('resize', place);
-    if (refocus) button.focus();
+    if (refocus) { restoreSelection(); button.focus(); }
   }
   function pick(v) {
     close(true);
@@ -150,9 +210,11 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
     other.hidden = true;
     if (onPick) onPick(next);
   }
-  function openOther() {
+  function openOther(typedName) {
+    // a search that found no font is a name the person wants: offer it as it is
+    const wanted = typeof typedName === 'string' ? typedName : (search.value.trim() && !none.hidden ? search.value : '');
     close();
-    other.hidden = false; other.value = cur || '';
+    other.hidden = false; other.value = cleanFontName(wanted) || cur || '';
     other.focus(); other.select();
   }
   async function askLocal() {
@@ -164,6 +226,39 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
     else { S.system = systemFamilies(l); S.localState = 'done'; }
     if (isOpen) { build(); setActive(active); listbox.focus({ preventScroll: true }); }
   }
+  function clearSearch() {
+    search.value = '';
+    applyFilter();
+    setActive(active);
+  }
+  search.addEventListener('input', () => {
+    applyFilter();
+    const first = shownOpts()[0];
+    if (first) setActive(Number(first.dataset.fpIndex));
+  });
+  search.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.isComposing) return;
+    const k = e.key;
+    if (k === 'ArrowDown') {
+      e.preventDefault();
+      const first = shownOpts()[0];
+      if (!first) return;
+      if (!shownOpts().some((o) => Number(o.dataset.fpIndex) === active)) setActive(Number(first.dataset.fpIndex));
+      else setActive(active);
+      listbox.focus({ preventScroll: true });
+    } else if (k === 'Enter') {
+      e.preventDefault();
+      // nothing typed: the highlighted row (the font in use), so Enter right after opening changes nothing by surprise
+      const o = (!search.value.trim() && shownOpts().find((x) => Number(x.dataset.fpIndex) === active)) || shownOpts()[0];
+      if (!o) return;
+      if (!('fpOtherOpt' in o.dataset)) pick(o.dataset.fpValue);
+      else openOther(search.value);   // nothing matches: the typed name goes into Other... as it is
+    } else if (k === 'Escape') {
+      e.preventDefault();
+      if (search.value) clearSearch(); else close(true);
+    } else if (k === 'Tab' && e.shiftKey) { e.preventDefault(); close(true); }
+  });
 
   button.addEventListener('click', () => (isOpen ? close(true) : open()));
   button.addEventListener('keydown', (e) => {
@@ -173,31 +268,37 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
   listbox.addEventListener('keydown', (e) => {
     e.stopPropagation();
     const k = e.key;
-    if (k === 'ArrowDown') { e.preventDefault(); setActive(active + 1); }
-    else if (k === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
-    else if (k === 'Home') { e.preventDefault(); setActive(0); }
+    if (e.target !== listbox && e.target.closest('button')) return;   // the "show my fonts" button keeps its own keys
+    if (k === 'ArrowDown') { e.preventDefault(); step(1); }
+    else if (k === 'ArrowUp') { e.preventDefault(); step(-1); }
+    else if (k === 'Home') { e.preventDefault(); const o = shownOpts()[0]; if (o) setActive(Number(o.dataset.fpIndex)); }
     else if (k === 'End') { e.preventDefault(); setActive(items.length - 1); }
-    else if (k === 'PageDown') { e.preventDefault(); setActive(active + 8); }
-    else if (k === 'PageUp') { e.preventDefault(); setActive(active - 8); }
+    else if (k === 'PageDown') { e.preventDefault(); step(8); }
+    else if (k === 'PageUp') { e.preventDefault(); step(-8); }
     else if (k === 'Enter' || k === ' ') {
       e.preventDefault();
       const it = items[active];
-      if (!it) return;
+      if (!it || !shownOpts().some((o) => Number(o.dataset.fpIndex) === active)) return;
       if (it.value === null) openOther(); else pick(it.value);
     }
-    else if (k === 'Escape') { e.preventDefault(); close(true); }
-    else if (k === 'Tab') { close(); }
+    else if (k === 'Escape') {
+      e.preventDefault();
+      if (search.value) { clearSearch(); search.focus({ preventScroll: true }); } else close(true);
+    }
+    else if (k === 'Tab') { if (e.shiftKey) { e.preventDefault(); search.focus(); } else close(); }
     else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const now = Date.now();
       typed = now - typedAt > 700 ? k : typed + k; typedAt = now;
-      const j = typeAhead(items, active, typed);
+      const rows = shownOpts().map((o) => Number(o.dataset.fpIndex));
+      const j0 = typeAhead(rows.map((i) => items[i]), rows.indexOf(active), typed);
+      const j = j0 < 0 ? -1 : rows[j0];
       if (j >= 0) setActive(j);
     }
   });
-  listbox.addEventListener('focusout', (e) => { if (isOpen && !root.contains(e.relatedTarget) && e.relatedTarget !== null) close(); });
+  pop.addEventListener('focusout', (e) => { if (isOpen && !root.contains(e.relatedTarget) && e.relatedTarget !== null) close(); });
   other.addEventListener('keydown', (e) => {
     e.stopPropagation();
-    if (e.key === 'Enter') { e.preventDefault(); commit(other.value); button.focus(); }
+    if (e.key === 'Enter') { e.preventDefault(); const v = other.value; other.hidden = true; restoreSelection(); button.focus(); commit(v); }
     else if (e.key === 'Escape') { e.preventDefault(); other.hidden = true; button.focus(); }
   });
   other.addEventListener('change', () => { if (!other.hidden) commit(other.value); });

@@ -4,7 +4,7 @@
  * test.mjs — the Circuit simulation add-on's Node tests (0.9 SU.1084, session `circuit-09`): the sheet and its file, the rule check, the netlist, and the solver
  * through the sheet against closed forms with the error MEASURED and printed (divider, RC charge, RLC resonance, half-wave rectifier, op-amp gain stage, MOSFET,
  * BJT bias, LED, switch). The add-on in the real page is tools/addons-test/browser-circuit.mjs (rule 49).
- *   node public_html/assets/apps/cadcraft/dev/addons/circuit/test/test.mjs [--verbose]
+ *   node public_html/assets/apps/cadcraft/0.14/addons/circuit/test/test.mjs [--verbose]
  */
 import fs from 'node:fs';
 import path from 'node:path';

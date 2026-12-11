@@ -42,6 +42,7 @@ import { lodLevel, REF_DOT_PX } from './blockforms.js';
 import { SOLID_ALPHA } from './view.js';
 import { lwPixels, MAX_PX } from './lwdisplay.js';
 import { drawPictures } from './pictures.js';
+import { pictureThrough } from './viewport-adjust.js';   // MW.87: a sheet viewport's brightness, contrast, fade, saturation and hue
 import { paintGradient } from './hatch-gradient.js';
 
 const LOOK_W = 256;          // the looks texture: two texels a look
@@ -462,8 +463,9 @@ export class GlPaint {
   /** A picture's PDF pages and pictures (the canvas draws them, under the linework). */
   pictures(view, ctx, cache, T, k) {
     const d = view.dpr;
-    if (cache.pdfs?.length && view.pdfPaint) view.pdfPaint(ctx, cache.pdfs, T, { dpr: d, ox: view.x0, oy: view.y0, zoom: k, onReady: () => view.invalidate(true) });
-    if (cache.pictures?.length) drawPictures(ctx, cache.pictures, T, { doc: view.doc, dpr: d, ox: view.x0, oy: view.y0, onReady: () => view.invalidate(true) });
+    const adj = view.vpAdj?.adj || null;   // MW.87: inside an adjusted viewport the pictures and PDF pages go through its function, as on the canvas (view.js drawCache)
+    if (cache.pdfs?.length && view.pdfPaint) view.pdfPaint(ctx, cache.pdfs, T, { dpr: d, ox: view.x0, oy: view.y0, zoom: k, adj, onReady: () => view.invalidate(true) });
+    if (cache.pictures?.length) drawPictures(ctx, adj ? cache.pictures.map((q) => pictureThrough(q, adj)) : cache.pictures, T, { doc: view.doc, dpr: d, ox: view.x0, oy: view.y0, onReady: () => view.invalidate(true) });
   }
   /** A full redraw of the view's own canvas begins / is over: its calls are kept (`calls`), for `layers`; `uploaded`: pages went to the card in it. */
   begin() { this.rec = []; this.up0 = this.stats.uploads; }

@@ -20,8 +20,8 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 await import(path.join(root, 'tools/live-crypto/node-hook.mjs'));
-const Crypto = await import(path.join(root, 'public_html/assets/js/live-crypto.js'));
-const { LiveClient, webSocketTransport } = await import(path.join(root, 'public_html/assets/js/live-client.js'));
+const Crypto = await import(path.join(root, 'public_html/assets/scripts/live-crypto.js'));
+const { LiveClient, webSocketTransport } = await import(path.join(root, 'public_html/assets/scripts/live-client.js'));
 const { toyAdapter } = await import('./toy-adapter.mjs');
 
 const args = process.argv.slice(2);
@@ -165,6 +165,18 @@ test('edit log (DC.23): who changed what last, the same in every window, memory 
   await settled(H, A, B);
   assert.equal(H.lastEdit('e:o').name, 'Ana');
   assert.equal(H.editLog().length, 4);
+  // MW.567: the same last-changed data grouped by person, with a key filter (layer / deleted) and a cap
+  for (const c of [H, A, B]) {
+    const r = c.changedBy();
+    assert.deepEqual(r.groups.map((g) => [g.name, g.n, g.keys]).sort(), [['Ana', 1, ['e:o']], ['Ben', 1, ['e:p']]], c.o.name + ' groups by who changed last');
+    assert.equal(r.total, 2); assert.equal(r.capped, false);
+    assert.deepEqual(c.changedBy({ keep: (k) => k !== 'e:p' }).groups.map((g) => g.name), ['Ana'], 'a filtered key (other layer, deleted) drops out of the count');
+    const cp = c.changedBy({ cap: 1 });
+    assert.equal(cp.capped, true); assert.equal(cp.total, 2); assert.equal(cp.groups.reduce((n, g) => n + g.keys.length, 0), 1);
+  }
+  B.adapterRef.edit('Move', [{ op: 'set', id: 'o', f: 'x', v: 9 }]);
+  await settled(H, A, B);
+  assert.deepEqual(H.changedBy().groups.map((g) => [g.name, g.n]), [['Ben', 2]], 'a later change by another person takes the object over');
   // a joiner from a snapshot: what came before is not in its log, and it says so
   const L = client(srv, 'Lou');
   await live(L);

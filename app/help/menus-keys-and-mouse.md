@@ -41,7 +41,7 @@ Saving a built-in style makes your own copy ("My Drafting classic"); the built-i
 ## Mouse
 
 - **Mouse wheel**: {{ui:Scroll up zooms in}} (the start) or {{ui:Scroll up zooms out}}, and how fast. A trackpad pinch always zooms the way your fingers move.
-- **Pan the drawing with**: the middle button, the right button, or both. A right click without dragging is always {{key:Enter}}. The left button always picks and draws in CadCraft, so ticking it changes nothing here.
+- **Pan the drawing with**: the middle button, the right button, or both. A right click without dragging is always {{key:Enter}}. The left button always picks and draws in CadCraft, so ticking it changes nothing here. The optional [object menu](topic:object-menu) never uses the right button.
 - **Drag in the 3D views**: the 3D tab keeps its own buttons in every style (left orbits, middle and right pan).
 
 ## Take it with you

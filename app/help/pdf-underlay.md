@@ -47,3 +47,5 @@ A DWG or DXF 2000 keeps the underlay as a link: the file's name, the page, where
 Lines become lines and polylines, circles and arcs are recognized, filled shapes become solid hatches, and text becomes text on a layer ending in `-TEXT`. It is one undo step. Pictures in the PDF are not imported: attach the page instead. A scan (a page that is only a picture) has no lines to import.
 
 PDFs are read as untrusted files: no scripts run, and a very large page is cut short and said so.
+
+The sizes on an imported page are loose lines, arrow heads and numbers. {{cmd:DIMREBUILD}} turns them into dimensions again, with a list to check first: see [Make dimensions again from loose pieces](topic:dimensions#make-dimensions-again-from-loose-pieces).

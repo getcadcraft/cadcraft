@@ -7,7 +7,7 @@
  * clicking where they are drawn, windows are dragged, and the result is read back from the drawing (and, where the row is about
  * the screen, from the pixels of the drawing canvas). The help topic for each command is checked too. One Chromium, run it with
  * nice -n 10. Run as root (the test admin session of tools/cadcraft-test/admin.php). Results go to docs/results/0.11/cad-11-ors.json.
- *   node public_html/assets/apps/cadcraft/dev/test/browser-ors.mjs [--row ORS.3[,ORS.5…]] [--shots dir] [--build lab|use]
+ *   node public_html/assets/apps/cadcraft/0.14/test/browser-ors.mjs [--row ORS.3[,ORS.5…]] [--shots dir] [--build lab|use]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -485,7 +485,7 @@ const ROWS = {
     await type('T');
     ok(/Project: Main St/.test(await lastLines(10)), 'Title block lists the office fields', await lastLines(10));
     await type('X');
-    const h = await cc(async () => (await import('/assets/apps/cadcraft/dev/anno-scale-cad.js')).annoTextHeight(window.cadcraft.doc, 'text'));
+    const h = await cc(async () => (await import('/assets/apps/cadcraft/0.14/anno-scale-cad.js')).annoTextHeight(window.cadcraft.doc, 'text'));
     ok(h > 0, 'annotative text takes its height from the office standard (' + h + ')');
     await type('U');
     ok(!(await cc(() => window.cadcraft.doc.layers.has('A-WALL'))), 'U takes the added layers away');

@@ -4,7 +4,7 @@
  * test.mjs — the cabinet add-on's Node tests (0.8 SU.1035, session `sx-cabinet`): the cabinet model (t-model.mjs), the run
  * along a wall and the drawings (t-draw.mjs), then the add-on in CadCraft through CadCraft's own loader (t-addon.mjs).
  * lib/cutlist itself is tested by `node tools/cutlist/test.mjs`.
- *   node public_html/assets/apps/cadcraft/dev/addons/cabinet/test/test.mjs [--verbose] [--only model|draw|addon]
+ *   node public_html/assets/apps/cadcraft/0.14/addons/cabinet/test/test.mjs [--verbose] [--only model|draw|addon]
  */
 import path from 'node:path';
 import fs from 'node:fs';

@@ -5,7 +5,7 @@
  * DXF 2000 (writeDxf2000) and DWG (saveDwg). For each: the time, the heap after, the output size, and whether it finished
  * (before 0.11: writeDxf2000 stopped at 1 M objects with "Invalid string length"). The text writers' output is checked against itself
  * as parts and as one string where one string can hold it.
- *   node --max-old-space-size=16000 public_html/assets/apps/cadcraft/dev/test/bench-save.mjs <file.dxf|dwg> [--only dxf,dxf2000,dwg]
+ *   node --max-old-space-size=16000 public_html/assets/apps/cadcraft/0.14/test/bench-save.mjs <file.dxf|dwg> [--only dxf,dxf2000,dwg]
  * Heavy at 1 M objects (several GB): run it on workstation11a (tools/gpu-remote/run.sh --wsl).
  */
 import fs from 'node:fs';

@@ -2,7 +2,10 @@
 - Draw wires that end by themselves on a connection or another wire, and number them automatically. (ELWIRE, ELNUMBER)
 - Give a coil a tag from its path and see its contacts listed under it; a contact says where its coil is. (ELSYMBOL)
 - Add numbered A3 or A4 sheets with a frame, title block and numbered paths. (ELSHEET)
-- Make the sheet list, terminal plan, cable list, parts list, a cross-reference list of every coil and contact, and a potential overview (L1, N, PE, +24V with every connected pin) on new sheets or as CSV, or save all the lists in one Excel workbook with a sheet per list. (ELREPORT)
+- Make a cover sheet, the sheet list, device list, terminal plan, cable list, parts list, PLC input and output list, a cross-reference list of every coil and contact, and a potential overview (L1, N, PE, +24V with every connected pin) on new sheets or as CSV, or save all the lists in one Excel workbook with a sheet per list. (ELREPORT)
+- Keep a parts catalog in the drawing: set maker, part number, order number and description once per device type, pick it on each device, take the parts over from a drawing, and bring the catalog in and out as CSV. (ELCATALOG)
+- Give each sheet a type and a description, and choose the columns, order, headings and widths of every list, saved to a file for the next project. (ELSHEET, ELREPORT)
+- Name the cores of a cable by number, conductor (L1, L2, L3, N, PE), color code or your own names, with a core mark drawn where each wire crosses the cable, and the names in the cable list and terminal plan. (ELCABLE)
 - Check a drawing for duplicate tags, open wire ends, contacts with no coil, shorted symbols, cables with fewer cores than wires, and circuits over their breaker rating. (ELCHECK) {#el-suite}
 - Place outlets, switches, luminaires, detectors and boards on a plan, put them on circuits, and measure cable lengths along the routes you draw. (ELINSTALL, ELCIRCUIT, ELROUTE)
 - Build a panel schedule with breaker, RCD text, phase, load, current, cable and length per circuit, and spread single-phase circuits over L1, L2 and L3. (ELPANEL, ELBALANCE) {#el-balance}

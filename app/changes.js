@@ -100,7 +100,7 @@ export function describeChanges(result, { blocksA = new Map(), blocksB = new Map
   return { lines, areas, counts: tot };
 }
 
-const q = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const q = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 export function changesCsv(out) {
   const rows = ['space,x,y,width_m,height_m,added,removed,changed,layers,text'];
   for (const a of out.areas) {

@@ -5,7 +5,7 @@
  * tools/addons-test/admin.php. The one-line mount (the add-on's id in addons/index.json) belongs to `mounts-09` and is not made yet, so this run adds the id to the
  * index it fetches (a route), exactly what the mount will do. Draws a divider with pointer clicks, wires it (pin to pin, to a wire with a junction), runs the three analyses
  * from the buttons, checks the rule check in Problems, Save / Open, and switch-off.
- *   node public_html/assets/apps/cadcraft/dev/addons/circuit/test/browser.mjs [--shots dir] [--base https://getcadcraft.com]
+ *   node public_html/assets/apps/cadcraft/0.14/addons/circuit/test/browser.mjs [--shots dir] [--base https://getcadcraft.com]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -160,9 +160,9 @@ try {
   ok((await page.evaluate(() => (window.ccCircuit ? window.ccCircuit.sheet().symbols.length : -1))) === 6, 'after a reload the add-on is still on and the sheet is kept');
 
   // ---- help
-  const help = await page.evaluate(async () => { const m = await import('/assets/apps/cadcraft/dev/addons/circuit/help/help.js'); return m.default.topics.map((t) => t.slug); });
+  const help = await page.evaluate(async () => { const m = await import('/assets/apps/cadcraft/0.14/addons/circuit/help/help.js'); return m.default.topics.map((t) => t.slug); });
   ok(help.includes('circuit-start') && help.includes('circuit-limits'), 'the help topics are served', help.join());
-  const lim = await page.evaluate(async () => (await import('/assets/apps/cadcraft/dev/addons/circuit/help/help.js')).default.topics.find((t) => t.slug === 'circuit-limits').html);
+  const lim = await page.evaluate(async () => (await import('/assets/apps/cadcraft/0.14/addons/circuit/help/help.js')).default.topics.find((t) => t.slug === 'circuit-limits').html);
   ok(/Multisim files are not read/.test(lim), 'the help says Multisim files are not read');   // model libraries are read since 0.12 EC.7.2, so the old sentence was no longer true
 
   // ---- off

@@ -43,3 +43,17 @@ This is what changed in CadCraft 0.12.1, a patch release to 0.12. It switches on
 - The add-ons on your account load in every app when you are signed in, and an add-on can no longer start twice after a reload.
 - An add-on that opens its own screen clears the start card.
 - A new version of the Problems panel, one shared pen and stylus handler, About › Report a problem that can add the steps you took, the icon set on every button, and larger icons in the browser tab.
+
+## In the 0.14 lab build
+
+- CadCraft: polar and path arrays can have rows, and a path array follows its curve when you edit the curve.
+- Live: Show who changed what outlines every object changed in the session in the color of the person who changed it last.
+- Laser: one switch turns the output of every layer on or off, and Only this layer sends one layer for a test.
+- Autosave interval: set how soon and how often unsaved work is kept for recovery.
+- Text styles and dimension styles have an Annotative tick: text and dimensions made in such a style keep their size on paper at every scale.
+- CadCraft: GEOGRAPHICLOCATION opens the drawing's location, and a coordinate system can be pasted as text or opened from a .prj file.
+- CadCraft: constrained geometry follows in the preview while you drag.
+- CadCraft: drag a drawing tab along the strip to put the open drawings in the order you want (or Ctrl+Shift+Left and Right).
+- Every app: Esc stops slow work, the same as the Stop button on the working card.
+- Electrical add-on: terminal blocks with several levels, and terminal numbers that count up as you place them.
+- Electrical add-on: cable cores named by number, conductor or color, marked where the wires cross the cable, and listed in the cable list.

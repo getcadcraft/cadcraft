@@ -43,6 +43,12 @@ export function planMatrix(n, z = 0) {
   return [a.x.x, a.x.y, a.y.x, a.y.y, a.z.x * e, a.z.y * e];
 }
 
+/** Is the extrusion neither up nor down: a plane the plan sees at a slant (MW.280: objects on it keep their plane, `ext`)? */
+export const isTilted = (n) => { const a = ocsAxes(n); return !!a && (Math.abs(a.z.x) >= 1e-9 || Math.abs(a.z.y) >= 1e-9); };
+
+/** The unit normal of an extrusion as the `ext` an object keeps: [x, y, z]. */
+export const extOf = (n) => { const a = ocsAxes(n); return a ? [a.z.x, a.z.y, a.z.z] : null; };
+
 /** Is the extrusion straight down (0, 0, −1): the plan is the OCS mirrored, z = −elevation? */
 export const isFlipped = (n) => { const a = ocsAxes(n); return !!a && Math.abs(a.z.x) < 1e-9 && Math.abs(a.z.y) < 1e-9 && a.z.z < 0; };
 
@@ -168,4 +174,31 @@ export function toPlan(e, m, opt = {}) {
     }
     default: return e;
   }
+}
+
+/**
+ * MW.280: an object drawn on a tilted plane keeps its points in that plane's own coordinates, as a DXF does: `ext` = the
+ * plane's unit normal [x, y, z] (the extrusion direction) and `z` = its elevation along it. Only circles, arcs, polylines and
+ * text carry it (a line or a point keeps its three real coordinates: z1 / z2, z); a level plane is just an elevation `z`.
+ * shadowOf(e) is the object as the plan sees it (a circle on a slope is an ellipse there), the one the 2D tabs draw, pick and
+ * measure; an object without `ext` is itself.
+ */
+const shadows = new WeakMap();
+export function shadowOf(e) {
+  if (!e || !e.ext) return e;
+  const hit = shadows.get(e);
+  if (hit) return hit;
+  const raw = { ...e }; delete raw.ext; delete raw.z;
+  const m = planMatrix({ x: e.ext[0], y: e.ext[1], z: e.ext[2] }, e.z || 0);
+  const r = m ? toPlan(raw, m) : raw;
+  const one = (Array.isArray(r) ? r[0] : r) || raw;
+  shadows.set(e, one);
+  return one;
+}
+
+/** The plane an object lies on: { n: [x, y, z] unit normal, ax, ay: the OCS axes, e: elevation } for one with `ext`, else null. */
+export function planeOfEntity(e) {
+  if (!e || !e.ext) return null;
+  const a = ocsAxes({ x: e.ext[0], y: e.ext[1], z: e.ext[2] });
+  return a ? { n: [a.z.x, a.z.y, a.z.z], ax: [a.x.x, a.x.y, a.x.z], ay: [a.y.x, a.y.y, a.y.z], e: e.z || 0 } : null;
 }

@@ -23,9 +23,7 @@ const SEG_LINES = { a: [-10, -42, 10, -42], b: [12, -38, 12, -18], c: [12, -12, 
 export const OVERLAY_CSS = `
 .cr-lc{position:absolute;pointer-events:none;overflow:hidden;z-index:6;font:12px/1.35 system-ui,sans-serif}
 .cr-lc svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
-.cr-lc-hud{position:absolute;left:8px;top:8px;pointer-events:auto;background:var(--ws-panel-bg,Canvas);color:CanvasText;border:1px solid rgba(127,127,127,.5);border-radius:6px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;max-width:260px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
-.cr-lc-hud button{font:inherit;padding:2px 8px;border:1px solid rgba(127,127,127,.6);border-radius:4px;background:transparent;color:inherit;cursor:pointer}
-.cr-lc-hud button:hover{background:rgba(37,99,235,.14)}
+.cr-lc-hud{position:absolute;left:8px;top:8px;pointer-events:auto;padding:6px 8px;display:flex;flex-direction:column;gap:4px;max-width:260px}
 .cr-lc-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .cr-lc-bar{height:8px;border-radius:4px;border:1px solid rgba(127,127,127,.35)}
 .cr-lc-ends{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
@@ -80,10 +78,10 @@ export function mountOverlay({ view, getSession, t, actions }) {
   // ---- the bar: legend, clock, buttons
   const lo = hh('span', { 'data-cr-lc-lo': '1' }), hi = hh('span', { 'data-cr-lc-hi': '1' });
   const clockEl = hh('span', { class: 'cr-lc-clock', 'data-cr-lc-clock': '1' }), statusEl = hh('div', { class: 'cr-lc-note', 'data-cr-lc-status': '1', role: 'status' });
-  const btn = (key, label) => hh('button', { type: 'button', 'data-cr-lc-btn': key, text: label });
+  const btn = (key, label) => hh('button', { type: 'button', class: 'btn-line btn-xs-cc' + (key === 'stop' ? ' btn-danger' : ''), 'data-cr-lc-btn': key, text: label });
   const bPause = btn('pause', t('circuit.live.pause')), bStep = btn('step', t('circuit.live.step')), bKeep = btn('keep', t('circuit.live.draw.opt.keep')), bStop = btn('stop', t('circuit.live.draw.opt.stop'));
   const speed = hh('input', { type: 'range', min: '-9', max: '3', step: '0.25', 'aria-label': t('circuit.live.speed'), 'data-cr-lc-speed': '1' });
-  const hud = hh('div', { class: 'cr-lc-hud', 'data-cr-lc-hud': '1' }, [
+  const hud = hh('div', { class: 'cr-lc-hud dlg-cc', 'data-helper': '', 'data-cr-lc-hud': '1' }, [
     hh('div', { class: 'cr-lc-row' }, [clockEl]),
     hh('div', { class: 'cr-lc-bar', style: `background:linear-gradient(90deg,${COLOR_STOPS.join(',')})` }),   // i18n-ignore: CSS
     hh('div', { class: 'cr-lc-ends' }, [lo, hh('span', { text: t('circuit.live.legend.ground') }), hi]),

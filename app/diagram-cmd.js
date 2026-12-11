@@ -11,6 +11,7 @@
 import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
 import { drawDiagramFrom, inflateDrawio, parseDiagram } from './diagram.js';
+import { SYMBOL_SETS, libraryUrl, needVars } from './addon-registry.js';   // 0.14 SZ.7: which add-on a symbol belongs to, and its Library page
 
 const def = commandRegistry.add;
 
@@ -18,7 +19,7 @@ function ask(c) {
   return new Promise((resolve) => {
     const dlg = document.createElement('dialog');
     dlg.className = 'cc-diagram-dlg';
-    dlg.innerHTML = '<form method="dialog" style="display:grid;gap:.6rem;min-width:min(42rem,90vw)"><label><strong></strong><textarea rows="14" spellcheck="false" style="width:100%;font-family:monospace"></textarea></label><p class="cc-note"></p><div style="display:flex;gap:.5rem;justify-content:flex-end"><button type="button" class="btn-line btn-sm-cc" data-cancel></button><button type="submit" class="btn-plot btn-sm-cc" data-ok></button></div></form>';
+    dlg.innerHTML = '<form method="dialog" style="display:grid;gap:.6rem;min-width:min(42rem,90vw)"><label><strong></strong><textarea class="field-cc" rows="14" spellcheck="false" style="width:100%;font-family:monospace"></textarea></label><p class="cc-note"></p><div style="display:flex;gap:.5rem;justify-content:flex-end"><button type="button" class="btn-line btn-sm-cc" data-cancel></button><button type="submit" class="btn-plot btn-sm-cc" data-ok></button></div></form>';
     const [lab, ta, note, cancel, ok] = [dlg.querySelector('strong'), dlg.querySelector('textarea'), dlg.querySelector('.cc-note'), dlg.querySelector('[data-cancel]'), dlg.querySelector('[data-ok]')];
     lab.textContent = t('diagram.dlg.label'); note.textContent = t('diagram.dlg.note'); cancel.textContent = t('diagram.dlg.cancel'); ok.textContent = t('diagram.dlg.ok');
     ta.placeholder = 'flowchart LR\n  A[Pump] --> B{Valve open?}\n  B -->|yes| C[Tank]';
@@ -53,4 +54,7 @@ def('DIAGRAM', ['TEXTDIAGRAM', 'T2D'], async (c) => {
   c.host.setSelection(new Set(r.ids));
   c.print(t('diagram.done', { blocks: r.blocks, connectors: r.connectors }));
   if (r.skipped) c.print(t('diagram.skipped', { n: r.skipped }));
+  // 0.14 SZ.7: symbols named from an add-on that is not on were drawn as plain boxes: say which add-on, with its Library link
+  if (r.needs) c.print(t('diagram.needs.addon', needVars(r.needs)));
+  else if (r.maybe) c.print(t('diagram.needs.maybe', { link: Object.values(SYMBOL_SETS).map((x) => libraryUrl(x.addon)).join(' ') }));
 }, { noRepeat: true, keepSelection: true, help: () => t('diagram.help') });

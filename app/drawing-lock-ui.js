@@ -180,6 +180,7 @@ export function installDrawingLock({ host, fileHost, doc, t, print, ask, win = w
     /** The name others see (kept in this browser; empty = the signed-in account's name). */
     name(set) { if (set !== undefined) { const o = load(); o.name = String(set || '').trim().slice(0, 120); store(o); } return me.who; },
     beat,
+    selfId: me.id,   // MW.584: the Linked drawings panel tells our own lock from someone else's (it only reads)
   };
   if (locks) {
     const bye = () => { if (timer) { win.clearInterval(timer); timer = 0; } (locks.releaseAllNow || locks.releaseAll).call(locks); foreign.releaseNow(); };   // ORS2.10: the .dwl / .dwl2 pair goes too

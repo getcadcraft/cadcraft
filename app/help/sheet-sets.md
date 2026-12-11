@@ -3,7 +3,7 @@ title: Sheet sets
 summary: Bring sheets from many drawings together in one numbered list, fill their title blocks from the set, publish them as one PDF and archive the set as a zip.
 section: tasks
 order: 47
-keywords: sheet set, sheet set manager, ssm, sheetset, ccsheets, dst, sheet list, sheet index, title block, fields, publish, renumber, archive, etransmit, transmittal, subsets, cover sheet, drawing list
+keywords: sheet set, sheet set manager, ssm, sheetset, ccsheets, dst, sheet list, sheet index, title block, fields, publish, renumber, archive, etransmit, transmittal, subsets, cover sheet, drawing list, several sheets, multiple sheets, select sheets, checked by, drawn by, revision, issue date
 ---
 
 ## What you will learn
@@ -83,12 +83,16 @@ Click a sheet, then **Shift+click** another to take every sheet between them (in
 
 With several sheets selected, the menu works on all of them as one step you can undo:
 
-- {{ui:Rename and renumber…}} (or F2, or Enter) opens one window for the lot, headed "12 sheets". A field that has the same value on every sheet shows it; a field that differs shows *Varies* and is changed only if you type in it. Title, description, revision, issue date, drawn by, checked by and your own fields can be changed; the number, the file and the layout cannot, because each sheet has its own. To give your own field to every sheet write `PHASE = Tender` in the list; to take it away from all of them write `PHASE =` with nothing after the sign.
+- {{ui:Rename and renumber…}} (or F2, or Enter) opens one window for the lot, headed "12 sheets". A field that has the same value on every sheet shows it; a field that differs shows *Varies* and is changed only if you type in it. Title, description, revision, issue date, drawn by, checked by and your own fields can be changed; the number, the file and the layout cannot, because each sheet has its own. To give your own field to every sheet write `PHASE = Tender` in the list; to take it away from all of them write `PHASE =` with nothing after the sign. These go in the box {{ui:Fields of this sheet}}.
 - {{ui:Renumber sheets…}} offers *The selected sheets*: they are numbered in the order of the tree. If a number is already used by a sheet outside the selection, nothing changes and the history names that sheet.
 - {{ui:Move selected sheets to a subset…}} and {{ui:Remove}} move or remove them together. Removing leaves the drawings alone.
 - {{ui:Publish only the selected sheets}} makes one PDF with just those pages.
 
-A title block shows the fields through attributes tagged `CHECKEDBY` (also `CHECKED_BY`), `DRAWNBY`, `REVISION` and `DATE`; {{ui:Update drawings}} writes them in.
+Dragging in the list moves one sheet at a time; to move several, use the menu.
+
+A title block shows the fields through attributes tagged `CHECKEDBY` (also `CHECKED_BY`), `DRAWNBY` (also `DRAWN_BY`), `REVISION` (also `REV`) and `DATE` (also `ISSUE_DATE`); {{ui:Update drawings}} writes them in. {{ui:Undo set change}} changes the set, not the drawings, so run {{ui:Update drawings}} again after it. Where a sheet has no value for one of these fields, the text in its title block is left as it is.
+
+If {{ui:Update drawings}} also renamed sheet tabs, the set records the new tab names as a step of its own, and undoing past it leaves the set looking for the old names. In that case put the old values back in the same window instead of using undo. If you have already undone, {{ui:Redo set change}} brings the set back.
 
 ## Publish the set
 
@@ -99,6 +103,28 @@ A title block shows the fields through attributes tagged `CHECKEDBY` (also `CHEC
 ## Archive the set
 
 {{ui:Archive as a zip}} packs the set file, every drawing it uses and what those drawings link to (linked drawings, and theirs in turn, and pictures), keeping their folders, plus a `Transmittal.txt` that lists every file. A link that is not in the set's folder is listed there as missing. Links are found by their path from the drawing, then by their file name anywhere in the folder.
+
+## A support folder for the project
+
+A set can point at one folder of shared support files, so everyone on the project draws with the same fonts, line types, hatches, plot styles, palettes and scripts. Choose {{ui:Set}} › {{ui:Support folder…}} and type a folder inside the set's folder, for example `support`. The path is kept in the set file as `supportFolder`.
+
+| File | What CadCraft does with it |
+|---|---|
+| `.shx`, `.ttf`, `.otf` | A font for text styles, this session |
+| `.lin` | Line types, put in the drawing you open |
+| `.pat` | Hatch patterns, in the hatch list |
+| `.ctb`, `.stb` | Plot styles, kept with your own |
+| `.cctoolpalette` | Tool palettes, added to yours |
+| `.pgp` | Command aliases, after your own |
+| `.lsp` | Start-up scripts, last, and only if you say yes |
+
+The folder loads when you open the first sheet of the set: fonts, line types and patterns first, so the sheet shows with them. The history says what was loaded, one line for each file. A name your own settings also have: the folder's copy is used, and the line says so. A file the folder lacks is looked for in your own settings as before.
+
+The panel lists what the folder holds by kind. When a file changes on disk and you come back to the window, a note names it and offers {{ui:Reload}}.
+
+A script is a program someone else wrote, and it runs with your drawing open. The first time a folder holds one, CadCraft asks; the answer is kept for that folder, and {{ui:Set}} › {{ui:Ask again about scripts}} forgets it. Nothing runs in the background.
+
+Good to know: in the browser the folder must be inside the set's folder; Studio's own folder access is not part of this yet. A plot style of the same name as one of yours replaces it in your list.
 
 ## The set file
 

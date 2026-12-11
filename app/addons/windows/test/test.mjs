@@ -3,7 +3,7 @@
 /**
  * test.mjs — the windows add-on's Node tests (0.8 SU.874, session `fab-08`): the model (sizes by hand), the job (bars, glass, labels,
  * CSV), then the add-on in CadCraft through CadCraft's own loader. lib/cutlist/bars.js is tested by `node tools/cutlist/test.mjs`.
- *   node public_html/assets/apps/cadcraft/dev/addons/windows/test/test.mjs [--verbose] [--only model|job|addon]
+ *   node public_html/assets/apps/cadcraft/0.14/addons/windows/test/test.mjs [--verbose] [--only model|job|addon]
  */
 import path from 'node:path';
 import fs from 'node:fs';

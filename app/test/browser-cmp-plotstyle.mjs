@@ -3,7 +3,7 @@
 /**
  * browser-cmp-plotstyle.mjs (0.12 comparison build, lane plotstyle): the click-through in the real page for ORS3.1 (page setups), ORS3.2 (named
  * plot styles), ORS2.14 (only the colors the drawing uses) and DC.14 (plot style tables from a file). Same harness as browser-ors.mjs below.
- * Run: flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/dev/test/browser-cmp-plotstyle.mjs [--row ORS3.1,…]
+ * Run: flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/0.14/test/browser-cmp-plotstyle.mjs [--row ORS3.1,…]
  *
  * (harness of) browser-ors.mjs — session cad-11 (0.11): the click-through in the real page (rule 49) for the twelve Owner Research Suggested rows
  * that were written and tested in Node only (ORS.3, 5, 6, 8, 9, 10, 12, 13, 15, 26, 28, 30) and the on-screen draw order (ORS.4).
@@ -11,7 +11,7 @@
  * clicking where they are drawn, windows are dragged, and the result is read back from the drawing (and, where the row is about
  * the screen, from the pixels of the drawing canvas). The help topic for each command is checked too. One Chromium, run it with
  * nice -n 10. Run as root (the test admin session of tools/cadcraft-test/admin.php). Results go to docs/results/0.12/cmp-plotstyle.json.
- *   node public_html/assets/apps/cadcraft/dev/test/browser-ors.mjs [--row ORS.3[,ORS.5…]] [--shots dir] [--build lab|use]
+ *   node public_html/assets/apps/cadcraft/0.14/test/browser-ors.mjs [--row ORS.3[,ORS.5…]] [--shots dir] [--build lab|use]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -196,7 +196,7 @@ const ROWS = {
     await cc(() => { const d = window.cadcraft.doc; d.setSpace(null); });
     // saved in the file and read back (DXF 2000 written in the page, read in the page)
     const rt = await cc(async () => {
-      const A = '/assets/apps/cadcraft/dev/';
+      const A = '/assets/apps/cadcraft/0.14/';
       const [{ writeDxf2000 }, { readDxf }, { Doc }] = await Promise.all([import(A + 'dxf2000.js'), import(A + 'dxf.js'), import(A + 'doc.js')]);
       const src = window.cadcraft.doc, txt = writeDxf2000(src).text, b = new Doc(); b.load(readDxf(txt));
       return { names: (b.meta.pageSetups?.setups || []).map((s) => s.name).join('|'), sheet: b.layouts[0]?.pageSetup, plotset: (txt.match(/\nPLOTSETTINGS\r?\n/g) || []).length, papers: b.meta.pageSetups?.papers.length };
@@ -274,7 +274,7 @@ const ROWS = {
     ok(box.bytes > 800, 'the PDF is made with the named table', JSON.stringify(box));
     await closePlot();
     const rt = await cc(async () => {
-      const A = '/assets/apps/cadcraft/dev/';
+      const A = '/assets/apps/cadcraft/0.14/';
       const [{ writeDxf2000 }, { readDxf }, { Doc }] = await Promise.all([import(A + 'dxf2000.js'), import(A + 'dxf.js'), import(A + 'doc.js')]);
       const b = new Doc(); b.load(readDxf(writeDxf2000(window.cadcraft.doc).text));
       return { wall: b.layers.get('WALL')?.pstyle, own: [...b.model.values()].filter((e) => e.xd?.CADCRAFT_PSTYLE).length, named: (b.meta.plotStyles?.tables || []).some((x) => x.named) };

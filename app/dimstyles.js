@@ -24,6 +24,7 @@
  */
 import { DIM_DEFAULTS } from './dims.js';
 import { DIM_EXTRA } from './dimstyle.js';
+import { withAnnotative } from './anno-scale-cad.js';   // MW.568
 
 export const STANDARD = 'Standard';
 const NAME_RE = /^[^<>/\\":;?*|=`\u0000-\u001f]{1,255}$/;
@@ -57,7 +58,7 @@ const usesOf = (doc, name) => {
 };
 export function listStyles(doc) {
   const names = [STANDARD, ...[...doc.dimStyles.keys()].filter((n) => !isStandard(n)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))];
-  return names.map((name) => ({ name, current: name === currentName(doc), uses: usesOf(doc, name) }));
+  return names.map((name) => ({ name, current: name === currentName(doc), uses: usesOf(doc, name), ann: !!styleOf(doc, name)?.ann }));
 }
 
 /** Park Standard's settings in the style table the first time another style is about to become current. */
@@ -195,4 +196,16 @@ export function applyStyle(doc, ids, name) {
     }
   });
   return { ok: true, n: done };
+}
+
+/** MW.568: how many dimensions that use a style are not annotative yet (the question when the style's tick goes on). */
+export const usersNotAnnotative = (doc, name) => { const n = findName(doc, name); return n ? usersOf(doc, n).filter((e) => !e.ann).length : 0; };
+/** MW.568: make the dimensions that use a style annotative, by the Properties tick's own path, in one undo step. */
+export function makeUsersAnnotative(doc, name) {
+  const n = findName(doc, name);
+  if (!n) return { error: 'missing' };
+  const users = usersOf(doc, n).filter((e) => !e.ann && doc.editable(e));
+  if (!users.length) return { ok: true, n: 0 };
+  doc.change('DIMSTYLE', () => { for (const e of users) updateDim(doc, e, withAnnotative(doc, e, true)); });
+  return { ok: true, n: users.length };
 }

@@ -28,6 +28,33 @@ const ad = (tag, x, y, h, o = {}) => ({ tag, prompt: o.prompt || tag, def: o.def
 
 export const frameBlockName = (size) => 'EL_FRAME_' + (FRAMES[size] ? size : 'A3');
 
+/** MW.250: the sheet types we name; any other text is the person's own type. `cover` is the cover sheet ELREPORT makes. */
+export const SHEET_TYPES = ['circuit', 'panel', 'overview', 'layout', 'cover'];
+/** What a person typed → the key of a type we name (by key or by its name in the app's language), else their own words. */
+export function sheetTypeKey(v) {
+  const s = String(v ?? '').trim(), low = s.toLowerCase();
+  return SHEET_TYPES.find((k) => k === low || String(t('shtype.' + k)).toLowerCase() === low) || s;
+}
+export const sheetTypeName = (v) => (SHEET_TYPES.includes(v) ? t('shtype.' + v) : String(v ?? ''));
+
+/**
+ * Write a sheet's type and description on its frame insert (inside a change). The frame block gets the two invisible attribute
+ * definitions the first time one is set, so they save with the drawing; a drawing that never uses them is not changed.
+ * type or desc left undefined keeps what is there.
+ */
+export function setSheetInfo(doc, entity, map, { type, desc } = {}) {
+  const a = { ...(entity.attrs || {}) };
+  if (type !== undefined) a.SHTYPE = sheetTypeKey(type).slice(0, 80);
+  if (desc !== undefined) a.SHDESC = String(desc).trim().slice(0, 200);
+  if ((a.SHTYPE || '') === (entity.attrs?.SHTYPE || '') && (a.SHDESC || '') === (entity.attrs?.SHDESC || '')) return false;
+  const blk = doc.blocks.get(entity.block);
+  const have = new Set((blk?.attdefs || []).map((d) => d.tag));
+  const want = [['SHTYPE', t('prompt.sheet-type')], ['SHDESC', t('prompt.sheet-desc')]].filter(([tag]) => !have.has(tag)).map(([tag, prompt]) => ad(tag, 0, 0, 1, { invisible: true, prompt }));
+  if (blk && want.length) doc.defineBlock({ ...blk, attdefs: [...blk.attdefs.filter((d) => d.tag !== META_TAG), ...want, ...blk.attdefs.filter((d) => d.tag === META_TAG)] });
+  doc.update(entity.id, { ...entity, attrs: a }, map);
+  return true;
+}
+
 /** The frame block for a paper size: border, path columns numbered top and bottom, title block with attributes. */
 export function frameBlock(size = 'A3') {
   const f = FRAMES[size] || FRAMES.A3;

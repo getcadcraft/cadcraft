@@ -101,7 +101,7 @@ export function mountMarkMenuCad({ root, ui, engine, host, settings, persist, st
       for (const n of names) if (n !== 'MARKMENU') add(n, n, og);
       opts.appendChild(og);
       for (let i = 0; i < RING_SLOTS; i++) {
-        const s = doc.createElement('select'); s.name = 'ccMarkSlot'; s.dataset.slot = String(i); s.className = 'cc-mm-slot';
+        const s = doc.createElement('select'); s.name = 'ccMarkSlot'; s.dataset.slot = String(i); s.className = 'cc-mm-slot field-cc';
         s.setAttribute('aria-label', t('markmenu.dir.' + i)); s.appendChild(opts.cloneNode(true)); grid.appendChild(s);
       }
       const pos = [[1, 2], [1, 3], [2, 3], [3, 3], [3, 2], [3, 1], [2, 1], [1, 1]];   // the compass: slots round the middle cell

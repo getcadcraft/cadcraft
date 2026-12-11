@@ -673,6 +673,65 @@ section('Opening the part exchange fixtures (shaped like CadCraftExport.swb outp
   }
 }
 
+// ---------------------------------------------------------------------------
+section('Preview while dragging (MW.530)');
+{
+  const mk = () => {
+    const [doc, [a, b, c, d]] = drawing([L(0, 0, 40, 0), L(40, 0, 40, 20), L(40, 20, 0, 20), L(0, 20, 0, 0)]);
+    for (const [t, refs] of [['coincident', [R(a, 'p2'), R(b, 'p1')]], ['coincident', [R(b, 'p2'), R(c, 'p1')]], ['coincident', [R(c, 'p2'), R(d, 'p1')]], ['coincident', [R(d, 'p2'), R(a, 'p1')]]]) P.addConstraint(doc, t, refs);
+    for (const [t, e] of [['horizontal', a], ['horizontal', c], ['vertical', b], ['vertical', d]]) P.addConstraint(doc, t, [R(e, 'L')]);
+    return [doc, a, b, c, d];
+  };
+  const [doc, a, b, c, d] = mk();
+  const snap = JSON.stringify([...doc.model.values()]), ver = doc.version, params = JSON.stringify(doc.params);
+  // drag the corner a.p2 = b.p1 (the line a's end) to (50, 7): a held end, the neighbour follows
+  const held = { ...doc.get(a), x2: 50, y2: 7 };
+  const st = {};
+  const r = C.previewFollow(doc, [{ id: a, entity: held }], st);
+  ok(r && r.ok && !r.refuse, 'preview solve answers for a held grip', JSON.stringify(r && { ok: r.ok, refuse: r.refuse }));
+  ok(JSON.stringify([...doc.model.values()]) === snap && doc.version === ver && JSON.stringify(doc.params) === params, 'the preview leaves the document and parameters unchanged');
+  const ents = C.previewEntities(r, [{ id: a, entity: held }]);
+  ok(ents.length >= 2, 'the neighbours are in the preview', String(ents.length));
+  const pv = new Map(ents.map((e) => [e.id, e]));
+  const A = pv.get(a), B = pv.get(b);
+  ok(A && B && near(A.x2, 50, 1e-7) && near(A.y2, 7, 1e-7) && near(B.x1, 50, 1e-6) && near(B.y1, 7, 1e-6), 'the corner stays under the pointer and the next line starts there');
+  // the click records the same as the last preview
+  doc.change('grip', () => doc.update(a, held));
+  const near2 = (id) => { const e = doc.get(id), q = pv.get(id); return q && ['x1', 'y1', 'x2', 'y2'].every((k) => near(e[k], q[k], 1e-6)); };
+  ok([a, b, c, d].every((id) => !pv.has(id) || near2(id)), 'the committed drawing equals the last preview');
+  // warm start = cold solve
+  {
+    const [d2, a2] = mk();
+    const h1 = { ...d2.get(a2), x2: 45, y2: 3 }, h2 = { ...d2.get(a2), x2: 50, y2: 7 };
+    const s2 = {};
+    C.previewFollow(d2, [{ id: a2, entity: h1 }], s2);
+    const warm = C.previewFollow(d2, [{ id: a2, entity: h2 }], s2), cold = C.previewFollow(d2, [{ id: a2, entity: h2 }], {});
+    ok(warm && cold && [...cold.updates].every(([id, e]) => ['x1', 'y1', 'x2', 'y2'].every((k) => near(e[k], warm.updates.get(id)[k], 1e-6))), 'a warm start gives the cold answer');
+  }
+  // a refused drag: a fixed length is held, the conflict names the constraint
+  {
+    const [d3, a3, b3] = mk();
+    const dm = P.addConstraint(d3, 'hdist', [R(a3, 'p1'), R(a3, 'p2')], { expr: '40' });
+    const fx = P.addConstraint(d3, 'fix', [R(a3, 'p1')]);
+    const h = { ...d3.get(a3), x2: 60, y2: 0 };
+    const rr = C.previewFollow(d3, [{ id: a3, entity: h }], {});
+    ok(rr && rr.refuse && rr.names.length > 0 && rr.conflicts.length > 0, 'a drag the dimension forbids is a refusal with the constraint named', JSON.stringify(rr && { refuse: rr.refuse, names: rr.names }));
+    ok(C.previewEntities(rr, [{ id: a3, entity: h }]).every((e) => e.refused), 'the refusal draws the held geometry marked refused');
+    ok(d3.get(a3).x2 === 40, 'the refused preview wrote nothing');
+  }
+  // the speed guard: two slow solves in a row give the preview up for the drag
+  {
+    const [d4, a4] = mk();
+    const s4 = { slow: 1 };
+    const origNow = performance.now.bind(performance); let t0 = 0;
+    performance.now = () => (t0 += 60);
+    const r1 = C.previewFollow(d4, [{ id: a4, entity: { ...d4.get(a4), x2: 44, y2: 2 } }], s4);
+    performance.now = origNow;
+    ok(r1 && r1.fellBack && s4.off, 'two slow solves running: the old preview for the rest of the drag');
+    ok(C.previewFollow(d4, [{ id: a4, entity: { ...d4.get(a4), x2: 45, y2: 2 } }], s4) === null, 'and nothing is solved after that');
+  }
+}
+
 if (!KEEP) fs.rmSync(TMP, { recursive: true, force: true }); else console.log('\nFiles kept in ' + TMP);
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

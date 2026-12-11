@@ -9,7 +9,7 @@
  *   {op: 'text', id, v}     text content: structural (mode s), so the typist's hold protects it
  * `validate` refuses a property named "bad" and an object whose layer doesn't exist ("no such layer").
  */
-import { pack, unpack } from '../../public_html/assets/js/live-client.js';
+import { pack, unpack } from '../../public_html/assets/scripts/live-client.js';
 
 export function toyAdapter(name = 'toy') {
   const model = new Map(); // id → {…props}

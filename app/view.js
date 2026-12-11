@@ -24,6 +24,7 @@
  * dark screen, black on paper); every other colour is drawn as it is, whatever the background, as AutoCAD draws them.
  */
 
+import { t } from './i18n.js';
 import { limitsOf } from './limits.js';
 import { normalizeBg, adaptPalette } from './bgpalette.js';   // PLAN2D.7: the model background colour
 import { gridOf, MIN_PX } from './gridspec.js';   // 0.10.1: the drawing's own grid spacing and major interval   // 0.8 D8.2: the grid stays inside the drawing limits
@@ -36,12 +37,15 @@ import { resolveColor } from './doc.js';
 import { fillRichLine, fillPlainLine, NO_KERNING } from './mtext-draw.js';
 import { familyOf, setFontMeasure, setInkMeasure } from './font.js';
 import { resolveLw } from './linetypes.js';
+import { frameMode, flatten } from './wipeout.js';   // MW.337
 import { walkSteps, frozenSet, frozenKey, vpLtScale, polyWide, polyBands } from './walk.js';
 import { restMode, restAlpha, insideKey } from './inside-rest.js';   // MW.90: what the rest looks like while you work inside
 import { leaderGeometry } from './leader.js';
 import { lwPixels, MAX_PX } from './lwdisplay.js';
 import { paneRects, paneAt, paneCount, clampSplit } from './panes.js';
 import { drawPictures, paintsMetafiles } from './pictures.js';
+import { adjOfViewport, paintFn, pictureThrough } from './viewport-adjust.js';   // MW.87
+import { adjustKey } from './picture-adjust.js';
 import { wireOf, planBoxOf, loadReader, readerReady, onReader, wireBoxPrims } from './acis-plan.js';   // sg-2323: plan wireframe of kept solids / meshes
 import { dynGrips } from './dyngrips.js';
 import { shiftFill, paintGradient } from './hatch-gradient.js';   // ORS.7: gradient fills
@@ -92,6 +96,7 @@ export const FAR_PX = 4e6;
 /** Distance from q to an entity, as geom.js distToEntity, but an OLE object shown as its picture (ole.js) is hit anywhere on the picture:
  *  the picture is the object, and what is inside it (a table's cells) cannot be picked apart. */
 function distToObject(e, q, blocks, doc = null) {
+  if (e.type === 'poly' && e.wipeout === true && e.pts?.length >= 3 && frameMode(doc) === 0 && pointInPoly(q, flatten(e.pts, true))) return 0;   // MW.337: with its frame hidden a wipeout is picked by clicking inside it
   if (e.type === 'poly' && polyWide(e)) return Math.min(distToEntity(e, q, blocks), wideDist(e, q));
   if (e.type === 'hatch' && !e.wipe && !isFilled(e)) { const d = patternDist(e, q, doc); if (d !== null) return d; }
   if (e.type === 'insert') {
@@ -244,7 +249,7 @@ export class View {
     const mk = (c) => { c.isDark = luminance(c.bg) < 0.4; c.desk = mix(c.bg, c.ink, c.isDark ? 0.12 : 0.1); return c; };
     const base = mk({
       bg: t('--sheet', '#f3f6f8'), ink: t('--ink', '#17202b'), ink2: t('--ink-2', '#34404e'), grid: t('--grid', '#d5dde5'),
-      action: t('--action', '#1e48c8'), snap: t('--layer-orange', '#a84a00'), cross: t('--layer-green', '#17703a'),
+      bad: t('--danger', '#b00020'), action: t('--action', '#1e48c8'), snap: t('--layer-orange', '#a84a00'), cross: t('--layer-green', '#17703a'),
       font: t('--font', 'system-ui, sans-serif'),
     });
     const own = normalizeBg(this.modelBg);
@@ -274,7 +279,23 @@ export class View {
    * The colour a drawing colour is painted in. As AutoCAD: every colour as it is, on any background (a dark blue stays dark on the
    * dark model, a yellow stays yellow on white paper); only colour 7 ('ink') follows the background, white on dark and black on light.
    */
-  ink(c) { return c === 'ink' ? this.colors.ink : c; }
+  ink(c) {
+    const A = this.vpAdj;   // MW.87: inside an adjusted viewport every colour goes through its function (each worked out once)
+    if (A) {
+      let v = A.seen.get(c);
+      if (v === undefined) { this.vpAdj = null; v = A.paint(this.ink(c)); this.vpAdj = A; A.seen.set(c, v); }
+      return v;
+    }
+    return c === 'ink' ? this.colors.ink : c;
+  }
+
+  /** MW.87 (viewport-adjust.js): what ink() runs through inside a viewport with these adjustments; kept with the palette. */
+  vpPaintOf(adj) {
+    const pal = this.colors, all = pal.vp || (pal.vp = new Map()), key = adjustKey(adj) + '|' + pal.bg;
+    let A = all.get(key);
+    if (!A) { if (all.size > 64) all.clear(); all.set(key, (A = { adj, paint: paintFn(adj, pal.bg), seen: new Map() })); }
+    return A;
+  }
 
   resize() {
     const r = this.base.parentElement.getBoundingClientRect();
@@ -335,10 +356,26 @@ export class View {
     this.invalidate(true);
   }
   followLinked() {
-    if (!this.linked || !this.panes) return;
+    if (!this.panes) return;
+    this.syncMirror();
+    if (!this.linked) return;
     const act = this.panes.list[this.panes.active];
     const isModel = (p) => p.space === this.paneDoc(p).model;
     for (const p of this.panes.list) if (p !== act && isModel(p) === isModel(act)) { p.cx = act.cx; p.cy = act.cy; p.zoom = act.zoom; }
+  }
+  /** MW.230: the read-only pane of Compare with a file (`p.cmp` = the other drawing) shows the same sheet or model as this one. */
+  syncMirror() {
+    for (const p of this.panes.list) {
+      if (!p.cmp) continue;
+      const lay = this.doc.layout ? p.cmp.layouts.find((l) => l.name === this.doc.layout.name) || null : null;
+      if (p.cmp.layout !== lay) p.cmp.setSpace(lay);
+      p.space = p.cmp.space;
+    }
+  }
+  /** MW.230: canvas px to take off x so a point over that read-only pane acts on the same spot of the active pane. */
+  mirrorShift(x, y) {
+    const p = this.panes?.list[this.paneAt(x, y)];
+    return p?.cmp ? p.rect.x - this.x0 : 0;
   }
   /** Move a divider ('fx' | 'fy', 0–1). */
   setSplit(key, f) {
@@ -371,7 +408,7 @@ export class View {
   paneAt(x, y) { return this.panes ? paneAt(this.panes.list.map((p) => p.rect), x, y) : 0; }
   /** Make pane i the active one: its view, and its space opens (doc.setSpace). Returns false when it already was. */
   activatePane(i, { sync = true } = {}) {
-    if (!this.panes || i === this.panes.active || !this.panes.list[i]) return false;
+    if (!this.panes || i === this.panes.active || !this.panes.list[i] || this.panes.list[i].cmp) return false;   // MW.230: the other file's pane is read-only
     if (sync) this.syncPane();   // (not after doctabs.js swapped the drawing: it synced before)
     this.panes.active = i;
     const p = this.panes.list[i];
@@ -424,6 +461,7 @@ export class View {
   /** What the panes show, for saving (the file's VPORT table): view heights instead of zooms, sheets by name. */
   paneState() {
     if (!this.panes) return null;
+    if (this.panes.list.some((p) => p.cmp)) return this.cmpSaved || null;   // MW.230: a compare's second pane is not saved with the drawing
     this.syncPane();
     return {
       layout: this.panes.layout, fx: this.panes.fx, fy: this.panes.fy, active: this.panes.active,
@@ -714,7 +752,21 @@ export class View {
   }
 
   /** An object hidden from picking and snapping: its layer is frozen in the entered viewport (VP.4). */
-  hiddenHere(e, frz) { return !!frz && frz.has(String(e.layer).toUpperCase()); }
+  hiddenHere(e, frz) { return !!frz && (frz.has(String(e.layer).toUpperCase()) || !!(frz.hid && e.key && frz.hid.has(e.key))); }   // MW.306: + the objects hidden in this viewport (vphide.js)
+
+  /** MW.306 (vphide.js): the nearest object the entered viewport hides, within px of p: what VPSHOW picks among. */
+  pickHidden(p, px = this.cursorSpec().pick) {
+    const ev = this.enteredViewport(), hid = ev && this.vpFrozen(ev.vp)?.hid;
+    if (!hid) return null;
+    const tol = px / this.zoom;
+    let best = null, bd = tol;
+    for (const e of this.doc.entities.values()) {
+      if (!e.key || !hid.has(e.key)) continue;
+      const d = distToObject(e, p, this.doc.blocks, this.doc);
+      if (d <= bd) { bd = d; best = e.id; }
+    }
+    return best;
+  }
 
   /**
    * The objects whose box may come within r of p, in drawing order (0.9.1, pointer-perf.js): every object on a small
@@ -780,7 +832,7 @@ export class View {
   }
 
   /** The best object snap within the aperture (px) of p. */
-  snap(p, { kinds, base = null, px = 10 }) {
+  snap(p, { kinds, base = null, px = 10, defer = false }) {
     if (!kinds || !kinds.size) return null;
     const r = px / this.zoom;
     const bounds = this.ensureCache().bounds;
@@ -799,7 +851,7 @@ export class View {
       const pr = c.pr ?? SNAP_PRIORITY[c.kind] ?? 5;
       if (!best || pr < best.pr || (pr === best.pr && d < best.d)) best = { ...c, d, pr };
     };
-    for (const e of nearby) for (const c of snapPoints(e, p, r, kinds, this.doc.blocks, base)) consider(c);
+    for (const e of nearby) for (const c of snapPoints(e, p, r, kinds, this.doc.blocks, base, defer)) consider(c);
     if (kinds.has('int') && nearby.length > 1) {
       const ps = nearby.slice(0, 60).map((e) => primsNear(e, this.doc.blocks, p, r).filter((q) => !q.box && nearPrim(q, p, r)));
       for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
@@ -1230,9 +1282,11 @@ export class View {
         ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); for (const q of c.slice(1)) ctx.lineTo(q.x, q.y); ctx.closePath();
         ctx.clip();
         this.underlay?.(ctx, mul(this.T, M), this);   // the point cloud through the viewport too (SG.1)
+        const adj = adjOfViewport(vp);   // MW.87: brightness, contrast, fade, saturation, hue of this viewport (inside it too: what is seen is what plots)
+        this.vpAdj = adj ? this.vpPaintOf(adj) : null;
         const cb = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         for (const q of c) { cb.x0 = Math.min(cb.x0, q.x); cb.y0 = Math.min(cb.y0, q.y); cb.x1 = Math.max(cb.x1, q.x); cb.y1 = Math.max(cb.y1, q.y); }
-        this.drawCache(ctx, model, mul(this.T, M), cb);
+        try { this.drawCache(ctx, model, mul(this.T, M), cb); } finally { this.vpAdj = null; }
         if (this.insideNow && this.insideNow.map === space && vp.id !== this.insideNow.id && restMode(this.insideSet, 'vp') === 'fade') {   // MW.90: another viewport's content, paled with the rest: the paper colour over it
           ctx.setTransform(d, 0, 0, d, d * this.x0, d * this.y0);   // (drawCache leaves its own transform; the box below is in CSS px of the pane)
           ctx.globalAlpha = 1 - restAlpha(this.insideSet); ctx.fillStyle = this.colors.bg;
@@ -1258,8 +1312,9 @@ export class View {
       return;
     }
     const d = this.dpr, o = cache.origin, k = Math.hypot(T[0], T[1]);
-    if (cache.pdfs?.length && this.pdfPaint) this.pdfPaint(ctx, cache.pdfs, T, { dpr: d, ox: this.x0, oy: this.y0, zoom: k, onReady: () => this.invalidate(true) });
-    if (cache.pictures?.length) drawPictures(ctx, cache.pictures, T, { doc: this.doc, dpr: d, ox: this.x0, oy: this.y0, onReady: () => this.invalidate(true) });
+    const adj = this.vpAdj?.adj || null;   // MW.87
+    if (cache.pdfs?.length && this.pdfPaint) this.pdfPaint(ctx, cache.pdfs, T, { dpr: d, ox: this.x0, oy: this.y0, zoom: k, adj, onReady: () => this.invalidate(true) });
+    if (cache.pictures?.length) drawPictures(ctx, adj ? cache.pictures.map((p) => pictureThrough(p, adj)) : cache.pictures, T, { doc: this.doc, dpr: d, ox: this.x0, oy: this.y0, onReady: () => this.invalidate(true) });
     ctx.setTransform(d * T[0], d * T[1], d * T[2], d * T[3], d * (T[0] * o.x + T[2] * o.y + T[4] + this.x0), d * (T[1] * o.x + T[3] * o.y + T[5] + this.y0));
     const base = [d * T[0], d * T[1], d * T[2], d * T[3], d * (T[0] * o.x + T[2] * o.y + T[4] + this.x0), d * (T[1] * o.x + T[3] * o.y + T[5] + this.y0)];
     const layers = cache.runs ? (cache.runs.length ? cache.runs : [{ paths: [], fills: [], masks: [], over: [], texts: [] }]) : [cache];
@@ -1288,7 +1343,7 @@ export class View {
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (const f of cache.fills) {
       if (f.form) { refs.fills(f, base); ctx.setTransform(...base); continue; }   // a block's fills, where the reference is in the objects' order
-      if (f.grad) { paintGradient(ctx, f.path, f.grad, f.alpha ?? 1); continue; }   // ORS.7
+      if (f.grad) { paintGradient(ctx, f.path, this.vpAdj ? { ...f.grad, stops: f.grad.stops.map(([at, c]) => [at, this.vpAdj.paint(c)]) } : f.grad, f.alpha ?? 1); continue; }   // ORS.7 (MW.87: an adjusted viewport's stops)
       ctx.fillStyle = f.wipe ? this.colors.bg : this.ink(f.color);
       ctx.globalAlpha = (f.wipe || f.solid ? SOLID_ALPHA : 0.18) * (f.alpha ?? 1);
       ctx.fill(f.path, 'nonzero');
@@ -1611,6 +1666,7 @@ export class View {
     trace(m.removed, COMPARE_COLORS.removed, [], 2.5);
     trace(m.added, COMPARE_COLORS.added, [], 2.5);
     trace(m.newChanged, COMPARE_COLORS.changed, [], 2.5);
+    if (m.lit) trace(m.lit, '#ffc400', [], 4);   // MW.449: the finding the review list went to
     ctx.restore();
     ctx.setTransform(d, 0, 0, d, d * this.x0, d * this.y0);
   }
@@ -1624,7 +1680,10 @@ export class View {
     // split screen: the other panes show the selection and the rubber band; the active one everything, and a frame
     this.syncPane();
     const act = this.panes.list[this.panes.active];
-    for (const p of this.panes.list) if (p !== act) this.inPane(ctx, p, () => { if (p.space === this.doc.space && this.paneDoc(p) === this.doc) this.overPane(ctx, false); });
+    for (const p of this.panes.list) if (p !== act) this.inPane(ctx, p, () => {
+      if (p.cmp) { if (this.compareMarks) { ctx.setTransform(this.dpr, 0, 0, this.dpr, this.dpr * this.x0, this.dpr * this.y0); this.drawCompareMarks(ctx, this.dpr); } }   // MW.230: the same marks beside
+      else if (p.space === this.doc.space && this.paneDoc(p) === this.doc) this.overPane(ctx, false);
+    });
     this.inPane(ctx, act, () => this.overPane(ctx, true));
     const d = this.dpr;
     ctx.save();
@@ -1678,6 +1737,14 @@ export class View {
           const s = this.toScreen(g.x, g.y);
           const hot = st.hotGrip && st.hotGrip.id === g.id && st.hotGrip.key === g.key;
           if (g.shape) { this.drawDynGrip(ctx, g, s, gh, hot); continue; }
+          if (g.bar !== undefined) {   // MW.191: a polyline side's middle grip: a bar lying along the side
+            const q = this.toScreen(g.x + Math.cos(g.bar) / this.zoom, g.y + Math.sin(g.bar) / this.zoom);
+            ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(q.y - s.y, q.x - s.x));
+            ctx.fillStyle = hot ? this.colors.snap : this.colors.action;
+            ctx.fillRect(-1.7 * gh, -0.65 * gh, 3.4 * gh, 1.3 * gh);
+            ctx.strokeStyle = this.colors.bg; ctx.lineWidth = 1; ctx.strokeRect(-1.7 * gh - 0.5, -0.65 * gh - 0.5, 3.4 * gh + 1, 1.3 * gh + 1);
+            ctx.restore(); continue;
+          }
           ctx.fillStyle = hot ? this.colors.snap : this.colors.action;
           ctx.fillRect(s.x - gh, s.y - gh, 2 * gh, 2 * gh);
           ctx.strokeStyle = this.colors.bg; ctx.lineWidth = 1; ctx.strokeRect(s.x - gh - 0.5, s.y - gh - 0.5, 2 * gh + 1, 2 * gh + 1);
@@ -1699,8 +1766,16 @@ export class View {
       const list = st.preview.filter((e) => !e.ghost).flatMap((e) => (e.type === 'dim' ? dimParts(e, this.doc.blocks) : e.type === 'mleader' ? leaderGeometry(e) : [e]));
       ctx.strokeStyle = this.colors.ink; ctx.fillStyle = this.colors.ink; ctx.lineWidth = 1; ctx.setLineDash([]);
       ctx.beginPath();
-      for (const e of list) if (e.type !== 'text') this.traceEntity(ctx, e);
+      for (const e of list) if (e.type !== 'text' && !e.pcolor && !e.refused) this.traceEntity(ctx, e);
       ctx.stroke();
+      if (list.some((e) => e.refused)) {   // MW.530: a drag the constraints refuse: the held geometry in the refusal colour
+        ctx.strokeStyle = this.colors.bad || '#b00020'; ctx.beginPath();
+        for (const e of list) if (e.refused && e.type !== 'text') this.traceEntity(ctx, e);
+        ctx.stroke();
+      }
+      const own = new Map();   // MW.411: a LISP routine's grdraw / grvecs lines with a colour of their own (`pcolor`), one stroke per colour
+      for (const e of list) if (e.pcolor && e.type !== 'text') { if (!own.has(e.pcolor)) own.set(e.pcolor, []); own.get(e.pcolor).push(e); }
+      for (const [col, es] of own) { ctx.strokeStyle = col; ctx.beginPath(); for (const e of es) this.traceEntity(ctx, e); ctx.stroke(); }
       const texts = list.filter((e) => e.type === 'text').map((e) => ({ e, color: 'ink' }));
       if (texts.length) { this.drawTexts(ctx, texts); ctx.setTransform(d, 0, 0, d, d * this.x0, d * this.y0); }
     }
@@ -1814,7 +1889,7 @@ export class View {
       default: ctx.rect(s.x - r, s.y - r, 2 * r, 2 * r);
     }
     ctx.stroke();
-    const label = sn.label || (sn.defer ? SNAP_LABELS.tan + ' (deferred)' : SNAP_LABELS[sn.kind]);   // sn.label: a point cloud's, already in the page's language   // i18n-ignore (labels as in SNAP_LABELS; cadcraft.js translates them)
+    const label = sn.label || (sn.defer ? t('snap.deferred', { name: SNAP_LABELS[sn.kind] }) : SNAP_LABELS[sn.kind]);   // sn.label: a point cloud's, already in the page's language   // i18n-ignore (the names as in SNAP_LABELS)
     if (label) {
       ctx.font = '600 12px ' + this.colors.font;
       const w = ctx.measureText(label).width + 10;

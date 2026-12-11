@@ -16,7 +16,7 @@
  *   WALLREJOIN       two parts of one wall make one again
  *   WALLJOIN (WJ)    two walls run to where their lines meet: a corner, or a T (FX.530)
  *   WALLDIM          type a dimension's value: the wall at its far end moves square, the other end holds
- *   WALLOFFSET       like OFFSET (Copy)    WALLSTRETCH   like STRETCH with a window
+ *   WALLOFFSET       like OFFSET (distance or Through, Copy)    WALLSTRETCH   like STRETCH with a window
  *   WALLHOLD / WALLHOLDDIM / WALLGRID / WALLUNHOLD / WALLHOLDS   the Hold block (align and lock, lock a distance, lock to a grid line)
  *   WALLDISJOIN      pick a wall near an end: Disallow join / Allow join at that end (FX.70)
  *   WALLJOINSTYLE    click a corner: mitre, butt, square off; Through switches which wall runs through (WT.5)
@@ -440,16 +440,25 @@ def('WALLDIM', [], async (c) => {
 }, { help: () => t('plan2d.tool.dim.help') });
 
 def('WALLOFFSET', ['WO'], async (c) => {
+  // FX.847: asked in the order OFFSET asks it: distance or Through, Copy, then (for each wall) the wall ONCE and the side.
+  // The distance and the copy choice are remembered for the session; Enter or Esc at the wall question ends the command.
   const k = unitsToMm(c.doc);
-  let dist = c.engine.lastWallOffset ?? null, copy = false;
+  const last = c.engine.lastWallOffset;
+  const d = await c.distance(t('plan2d.tool.offset.dist'), { options: [opt('T', 'Through')], default: Number.isFinite(last) && last > 0 ? last : 'Through' });
+  if (d === null || d === undefined) return;
+  const through = d === 'Through' || d?.option === 'T';
+  if (!through && !(d > 0)) return;
+  const dist = through ? null : d;
+  c.engine.lastWallOffset = through ? 'Through' : d;
+  const ck = await c.keyword(t('plan2d.tool.offset.copy'), { options: [opt('Y', t('opt.yes')), opt('N', t('opt.no'))], default: c.engine.lastWallCopy ? 'Y' : 'N' });
+  if (ck === null || ck === undefined) return;
+  const cv = String((typeof ck === 'string' ? ck : ck?.option) || '').toUpperCase();
+  const copy = cv === 'Y' || cv === 'YES';
+  c.engine.lastWallCopy = copy;
   for (;;) {
-    const w = await pickWall(c, t('plan2d.tool.offset.pick', { d: dist ?? t('plan2d.tool.offset.through'), copy: t(copy ? 'plan2d.tool.free.on' : 'plan2d.tool.free.off') }));
+    const w = await pickWall(c, t('plan2d.tool.offset.q.wall'));
     if (!w) return;
-    const opts = await c.keyword(t('plan2d.tool.offset.opt'), { options: [opt('D', t('plan2d.tool.offset.distance')), opt('C', t('plan2d.tool.offset.copy')), opt('S', t('plan2d.tool.offset.side'))], default: 'S' });
-    const o = (opts && opts.option) || (typeof opts === 'string' ? opts : 'S');
-    if (o === 'D') { const v = await c.distance(t('plan2d.tool.offset.dist'), {}); if (v > 0) { dist = v; c.engine.lastWallOffset = v; } continue; }
-    if (o === 'C') { copy = !copy; continue; }
-    const p = await c.point(t('plan2d.tool.offset.side.q'));
+    const p = await c.point(t('plan2d.tool.offset.q.side'));
     if (!p) return;
     const wl = libWall(w.w, k), moveMm = M.offsetDistance(wl, P(p, k), dist === null ? null : dist * k);
     if (moveMm === null || !Number.isFinite(moveMm) || Math.abs(moveMm) < 1e-6) continue;

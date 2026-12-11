@@ -31,6 +31,8 @@ If this drawing already has a block with the same name, CadCraft asks:
 
 The whole insert is one step: {{key:Mod+Z}} takes the reference and the copied definitions away again.
 
+To take layers, linetypes, text styles or dimension styles from another drawing, or several blocks at once, use [Content from a drawing](topic:content-from-a-drawing) ({{cmd:CONTENT}}).
+
 ## Open the library
 
 Click {{ui:Library…}} in the {{ui:Blocks}} panel, or {{ui:Library}} in the Blocks group, or type `LIB`. At the `INSERT` prompt, `L` opens it too.

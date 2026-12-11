@@ -22,8 +22,8 @@ export function mountTakeoff(doc, { t, getSheet, download }) {
   const board = () => { try { return globalThis.ccBoards && globalThis.ccBoards.boardJson ? globalThis.ccBoards.boardJson() : null; } catch { return null; } };
   const boardFields = () => { try { return (globalThis.ccBoards.panel.state().fields) || {}; } catch { return {}; } };
 
-  const source = h('select', { id: 'cr-tk-source', 'data-cr-tk': 'source' }, [h('option', { value: 'circuit', text: t('circuit.takeoff.source.circuit') }), h('option', { value: 'board', text: t('circuit.takeoff.source.board') })]);
-  const boards = h('input', { id: 'cr-tk-boards', class: 'cr-input', type: 'number', min: '1', step: '1', value: '1', size: '5', 'data-cr-tk': 'boards', autocomplete: 'off' });
+  const source = h('select', { class: 'field-cc',  id: 'cr-tk-source', 'data-cr-tk': 'source' }, [h('option', { value: 'circuit', text: t('circuit.takeoff.source.circuit') }), h('option', { value: 'board', text: t('circuit.takeoff.source.board') })]);
+  const boards = h('input', { id: 'cr-tk-boards', class: 'cr-input field-cc', type: 'number', min: '1', step: '1', value: '1', size: '5', 'data-cr-tk': 'boards', autocomplete: 'off' });
   const status = h('p', { class: 'cr-status', role: 'status', 'data-cr-tk-status': '1' });
   const out = h('div', { 'data-cr-tk-out': '1' });
   let made = null;   // the last { json, lines, left }
@@ -77,11 +77,11 @@ export function mountTakeoff(doc, { t, getSheet, download }) {
   }
   function save() { const m = make(); if (!m) return; download(fname(m.project), JSON.stringify(m.json, null, 1), 'application/json'); say('circuit.takeoff.saved', { file: fname(m.project) }); }
 
-  const btn = (key, run, attrs) => { const b = h('button', { type: 'button', class: 'cr-btn', text: t(key), ...attrs }); b.addEventListener('click', run); return b; };
+  const btn = (key, run, attrs) => { const b = h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', text: t(key), ...attrs }); b.addEventListener('click', run); return b; };
   const body = h('div', { class: 'cr-foldbody' }, [
     h('p', { class: 'cr-note', text: t('circuit.takeoff.note') }),
     h('div', { class: 'cr-tk-row' }, [h('label', { for: 'cr-tk-source', text: t('circuit.takeoff.source') }), source, h('label', { for: 'cr-tk-boards', text: t('circuit.takeoff.boards') }), boards]),
-    h('div', { class: 'cr-tk-row' }, [btn('circuit.takeoff.make', make, { 'data-cr-tk-act': 'make' }), btn('circuit.takeoff.send', send, { 'data-cr-tk-act': 'send', class: 'cr-btn is-primary' }), btn('circuit.takeoff.save', save, { 'data-cr-tk-act': 'save' })]),
+    h('div', { class: 'cr-tk-row' }, [btn('circuit.takeoff.make', make, { 'data-cr-tk-act': 'make' }), btn('circuit.takeoff.send', send, { 'data-cr-tk-act': 'send', class: 'cr-btn is-primary btn-plot btn-xs-cc' }), btn('circuit.takeoff.save', save, { 'data-cr-tk-act': 'save' })]),
     status, out,
   ]);
   const el = h('details', { class: 'cr-fold', 'data-cr-tool': 'takeoff' }, [h('summary', {}, [h('span', { text: t('circuit.takeoff.title') }), h('i', { class: 'bi bi-chevron-right', 'aria-hidden': 'true' })]), body]);

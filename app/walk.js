@@ -18,6 +18,8 @@
  * complex linetype (linetypes.js) come as strokes, its texts as text.
  *     out.point(color, x, y)
  *     out.viewport(e)                 a layout viewport (its border also comes as a stroke)
+ *     out.wipeout(loop)               a wipeout (0.14 MW.337, wipeout.js): its polygon [x, y, …], painted in the background colour (the paper's
+ *                                     white on a plot) over everything drawn before it; without out.wipeout it comes as a solid fill with wipe
  *     out.mask(color, loop, { wipe })   a text's background mask (0.5 WL.8), just before its text: a solid ring to paint
  *                                     over the linework below it (wipe = the background colour); without out.mask it comes
  *                                     as a solid fill
@@ -47,6 +49,7 @@
  */
 
 import { adjustOf, colourNeutral } from './picture-adjust.js';
+import { shadowOf } from './ocs.js';   // MW.280: an object on a tilted plane is drawn as its plan shadow
 import { prims, txPrim, txEntity, insertMatrix, ellipsePoints, mMul, mApply, dimParts, attrTexts, textLayout, TAU } from './geom.js';
 import { resolveColor } from './doc.js';
 import { bpParts } from './blockparams.js';   // 0.10 SU.1804
@@ -68,6 +71,7 @@ import { floorView } from './floors.js';   // 0.9 PLAN2D.3: stacked floors
 import { classView } from './classes.js';   // 0.8 SU.912 (sx-classes): ByClass styles, hidden classes, viewport class overrides
 import { annoView, annoVpKey } from './anno-scale-cad.js';   // ORS.26: annotative objects at several scales (a viewport shows the size for its scale)
 import { outlineOf } from './fillmode.js';   // ORS2.6
+import { frameMode, frameShows, flatten, loopOf } from './wipeout.js';   // MW.337
 import { constructionLook } from './bconstruct.js';   // ORS2.9
 import { wireOf } from './acis-plan.js';   // sg-2323: the plan wireframe of kept solids, surfaces and meshes
 import { runNow, ticker } from './slices.js';   // 0.11 PERF.9: walkSteps, the walk in slices
@@ -183,7 +187,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
   // emit(e, …): what one object draws. A reference, dimension or multileader is a generator (its parts may be many: it yields between
   // them, 0.11 PERF.9); every other object is drawn by a plain call. `e` has been through the class view already (pass()).
   const tick = ticker(32);
-  const pass = (e) => { if (e && e.constr) e = constructionLook(e); return cv ? cv(e) : e; };   // 0.8 SU.912: object → class → layer (classes.js); null = not drawn. ORS2.9: construction geometry in the block editor: grey and dashed
+  const pass = (e) => { if (e && e.ext) e = shadowOf(e); if (e && e.constr) e = constructionLook(e); return cv ? cv(e) : e; };   // 0.8 SU.912: object → class → layer (classes.js); null = not drawn. ORS2.9: construction geometry in the block editor: grey and dashed
   const emit = function* (e, byBlock, parentLayer, mm, depth, blk = {}) {
     if (depth > 16 || !e) return;
     if (COMPOSITE.has(e.type)) yield* parts(e, byBlock, parentLayer, mm, depth, blk); else one(e, byBlock, parentLayer, mm, blk);
@@ -305,6 +309,12 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
         return;
       }
       case 'poly': {
+        if (e.wipeout === true && e.pts?.length >= 3) {   // MW.337 (wipeout.js): the polygon hides what is drawn before it, then its frame when the setting shows it
+          const loop = txLoops([loopOf(flatten(e.pts, true))], mm)[0];
+          if (out.wipeout) out.wipeout(loop); else out.fill(color, [loop], true, { wipe: true });
+          if (frameShows(frameMode(doc), !!plot)) strokeOf(e, prims({ ...e, closed: true, pts: flatten(e.pts, true).map((p) => ({ x: p.x, y: p.y, b: 0 })) }, null), color, lw, mm, ctx, o);
+          return;
+        }
         if (e.pic && e.ole && !findPicture(doc, e.pic.file)) { const p = olePicture(fromB64(e.ole.data)); if (p) picturesOf(doc).set(p.key, p); }   // an OLE object pasted from another drawing brings its own preview
         if (e.pic && out.picture && !(e.ole && /\.[ew]mf$/.test(e.pic.file) && !paintsMetafiles())) out.picture(pictureOut(e, mm, o));   // (a metafile picture only where a page can paint it: else its entities are drawn)
         if (e.pdf && out.pdf && !e.pdf.off) out.pdf(pdfOut(e, mm, o));
@@ -352,6 +362,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
   const restOut = rest && !rest.hide ? fadedBy(rest.alpha > 0 && rest.alpha < 1 ? rest.alpha : REF_FADE) : null;
   // ORS.5 (objhide.js): objects hidden for the session are not drawn. ORS.28 (lockedlayers.js): objects on locked layers draw faded.
   const orsHid = doc.orsHidden && doc.orsHidden.size ? doc.orsHidden : null;
+  const hidKeys = frozen && frozen.hid && frozen.hid.size ? frozen.hid : null;   // MW.306 (vphide.js)
   const lk = lockFade > 0 && lockFade < 1 && !plot ? 1 - lockFade : 0, lfade = (o) => ({ ...(o || {}), alpha: (o?.alpha ?? 1) * lk });
   const lockOut = lk ? { ...plain, stroke: (c, p, lw, o) => plain.stroke(c, p, lw, lfade(o)), fill: (c, l, s, o) => plain.fill(c, l, s, o?.wipe ? o : lfade(o)), text: (c, e, o) => plain.text(c, e, lfade(o)),
     ...(plain.segs ? { segs: (c, sg, mm, lw, o) => plain.segs(c, sg, mm, lw, lfade(o)) } : {}),
@@ -359,6 +370,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
   const av = annoView(doc, frozen);   // ORS.26: null unless a drawing uses annotation scale lists
   for (let e of entities) {
     if (orsHid && orsHid.has(e.id)) continue;   // ORS.5
+    if (hidKeys && e.key && hidKeys.has(e.key)) continue;   // MW.306: hidden in this viewport only
     if (re && re.map.get(e.id) === e) { if (e.id === re.ref) continue; if (refHide && !re.ids.has(e.id)) continue; out = re.ids.has(e.id) ? plain : faded; } else out = plain;   // MW.90: refHide skips what is outside the working set
     if (rest && e.id !== rest.keep) { if (rest.hide) continue; out = restOut; }   // MW.90: the rest of the sheet while a viewport is entered (its own frame stays)
     if (av && e.ann) { e = av(e); if (!e) continue; }   // ORS.26: the size for this viewport's scale, or not shown there
@@ -426,14 +438,16 @@ export function frozenSet(vp, hasFloors = false, lts = 0) {
   const vpc = vp && vp.vpc && typeof vp.vpc === 'object' && Object.keys(vp.vpc).length ? vp.vpc : null;   // 0.8 SU.912 viewport class overrides (vpclass.js)
   const flr = vp && typeof vp.flr === 'string' && vp.flr ? vp.flr : null;   // 0.9 PLAN2D.3: the one floor this viewport shows
   const an = annoVpKey(vp);   // ORS.26: null unless a drawing uses annotation scale lists
+  const hid = vp && Array.isArray(vp.hid) && vp.hid.length ? vp.hid : null;   // MW.306 (vphide.js): keys of the objects hidden in this viewport only
   const ls = lts > 0 && Number.isFinite(lts) && Math.abs(lts - 1) > 1e-9 ? lts : 0;
-  if (!f.length && !lov.length && !vpc && !flr && !hasFloors && !an && !ls) return null;
+  if (!f.length && !lov.length && !vpc && !flr && !hasFloors && !an && !ls && !hid) return null;
   const set = new Set(f.map((n) => n.toUpperCase()));
   if (ls) set.lts = ls;
   if (flr) set.flr = flr;
   if (lov.length) set.ovr = new Map(lov.map(([k, v]) => [k.toUpperCase(), v]));
   if (vpc) set.vpc = vpc;
   if (an) set.anno = an;   // ORS.26
+  if (hid) set.hid = new Set(hid);   // MW.306
   return set;
 }
 
@@ -441,7 +455,7 @@ export function frozenSet(vp, hasFloors = false, lts = 0) {
 export function frozenKey(set) {
   if (!set) return '';
   const o = set.ovr ? '\u0001' + JSON.stringify([...set.ovr].sort((a, b) => (a[0] < b[0] ? -1 : 1))) : '';
-  return (set.peek ? '\u0006' + [...set.peek].sort().join('\n') + '\u0006' : '') + [...set].sort().join('\n') + o + (set.vpc ? '\u0002' + JSON.stringify(set.vpc) : '') + (set.flr ? '\u0003' + set.flr : '') + (set.anno ? '\u0005' + set.anno.id + ':' + set.anno.s : '') + (set.lts ? '\u0006' + set.lts : '') + (!set.size && !set.ovr && !set.vpc && !set.flr && !set.anno && !set.lts && !set.peek ? '\u0004' : '');   // 0.8 SU.912
+  return (set.peek ? '\u0006' + [...set.peek].sort().join('\n') + '\u0006' : '') + [...set].sort().join('\n') + o + (set.vpc ? '\u0002' + JSON.stringify(set.vpc) : '') + (set.flr ? '\u0003' + set.flr : '') + (set.anno ? '\u0005' + set.anno.id + ':' + set.anno.s : '') + (set.lts ? '\u0006' + set.lts : '') + (set.hid ? '\u0007' + set.hid.size + ':' + [...set.hid].sort().join(',') : '') + (!set.size && !set.ovr && !set.vpc && !set.flr && !set.anno && !set.lts && !set.peek && !set.hid ? '\u0004' : '');   // 0.8 SU.912
 }
 
 /**

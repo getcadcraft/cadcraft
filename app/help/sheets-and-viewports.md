@@ -3,7 +3,7 @@ title: Set up a sheet with a title block and viewports
 summary: Make a sheet (layout) with a border and title block, set the viewport scale, add a second viewport for a detail, and fill in the title block.
 section: tasks
 order: 120
-keywords: editfade, fade the rest, hide the rest, dim other viewports, refedit fade, copy layout, move layout, reorder layout tabs, rename layout, delete layout, duplicate sheet, -layout, layout, sheet, paper space, viewport, mview, vpview, makeviewport, mkvp, make viewport, rectangle, right-click, title block, scale, paper size, border, vports, plot scale, mspace, pspace, model space, enter viewport, double-click viewport
+keywords: adjust viewport, fade viewport, grey viewport, brightness, contrast, saturation, hue, imageadjust, iad, editfade, fade the rest, hide the rest, dim other viewports, refedit fade, copy layout, move layout, reorder layout tabs, rename layout, delete layout, duplicate sheet, -layout, layout, sheet, paper space, viewport, mview, vpview, makeviewport, mkvp, make viewport, rectangle, right-click, title block, scale, paper size, border, vports, plot scale, mspace, pspace, model space, enter viewport, double-click viewport
 ---
 
 ## What you will make
@@ -64,8 +64,8 @@ When you know what you want to show, start from the model.
 
 1. On the {{ui:Model}} tab, draw a rectangle round the part to show (`REC`).
 2. Right-click the rectangle and choose {{ui:Make viewport}}, or select it and type `MAKEVIEWPORT` (`MKVP`). With nothing selected the command asks for two corners instead, or `O` to pick an object.
-3. Type the sheet's name or number, or `New` for a new sheet. A new sheet comes with its border and title block and only this viewport.
-4. Type the scale, for example `1:50`. {{key:Enter}} takes the largest standard scale at which the rectangle fits the sheet.
+3. Type the sheet's name or number, or `New` for a new sheet. The prompt shows its default in angle brackets (the sheet you are on, else the first sheet, else `New`) and {{key:Enter}} takes it. A new sheet comes with its border and title block and only this viewport.
+4. Type the scale, for example `1:50`, or press {{key:Enter}} to take the one shown in angle brackets: the largest standard scale at which the rectangle fits the sheet.
 5. On an existing sheet, click where the center of the viewport goes, or press {{key:Enter}} to center it. A new sheet's viewport is centered; move it with its grip.
 
 The viewport is exactly the rectangle's size at that scale and shows exactly that window, so nothing outside the rectangle shows. If it is bigger than the sheet's drawing area the history says so: enlarge the border or pick a smaller scale. One undo takes the viewport (and a new sheet) away. {{cmd:VPVIEW}} does the reverse: it aims a viewport that is already on a sheet.
@@ -124,6 +124,30 @@ Type {{cmd:EDITFADE}} to see the state, or {{cmd:EDITFADE}} `80` to fade the res
 
 The same choice applies when you edit a block where it sits ({{cmd:REFEDIT}}). With {{ui:Hide}}, objects outside the block are not drawn and cannot be snapped to. Plots, PDF and image exports and thumbnails are never faded or hidden.
 
+## Adjust what a viewport shows
+
+Make a plan pale behind your notes, or grey, without touching the model or the other viewports.
+
+1. On the sheet, click the viewport's frame.
+2. In {{ui:Properties}}, open {{ui:Adjust view}}. Drag a slider or type a value: {{ui:Fade}} `60` and {{ui:Saturation}} `0` give a pale grey view.
+3. {{ui:Reset}} beside a row puts that value back. {{ui:Reset all}} puts the viewport back as it was.
+
+| Setting | Range | Unchanged |
+|---|---|---|
+| Brightness | 0 to 100 | 50 |
+| Contrast | 0 to 100 | 50 |
+| Fade (towards the paper) | 0 to 100 | 0 |
+| Saturation | 0 to 200 % | 100 |
+| Hue | -180 to 180 degrees | 0 |
+
+You can also select the frame and type {{cmd:IMAGEADJUST}} (or `IAD`). Several viewports are set together, and a row shows **Mixed** where they differ. Each change, and each drag of a slider, is one undo step.
+
+- **What changes:** lines, fills, hatches, text, PDF underlays and pictures seen through this viewport. A picture that has its own adjustment gets that first, then the viewport's. The title block, the sheet's own notes, the viewport frame, the other viewports and the model stay as they are.
+- **Inside the viewport** ({{cmd:MSPACE}} or double-click) the adjustment stays on, so what you see is what plots.
+- **PDF:** the lines and text stay lines and text; only their colors change.
+- **Files:** DWG and DXF keep the values as CadCraft's own data on the viewport. Other programs show the view without them.
+- **Not changed:** a point cloud under the drawing. In an SVG export, pictures keep their own colors.
+
 ## Label a view with its name
 
 A view title under a viewport can show the viewport's view name and keep up with it:
@@ -144,6 +168,8 @@ The {{ui:Layers}} panel gets one more button on each row, and a line above the l
 2. Click that button on the layer's row.
 
 The layer disappears from that viewport only. Click again to thaw it; {{key:Mod+Z}} undoes either. For several layers or viewports at once, type `VPLAYER`: `F` (Freeze) or `T` (Thaw), the layer names (`A-*` takes every layer starting with A-), then `C` (Current), `A` (All) or `S` (Select). `VPLAYER` `V` (Vpvisdflt) picks layers that new viewports start frozen in.
+
+A layer can also look different in one viewport. With the viewport selected, set the color, linetype, lineweight or transparency on the layer's second line in the {{ui:Layers}} panel, or use `VPLAYER` `C` (Color), `L` (Linetype), `LW` (LWeight) or `TR` (TRansparency). `R` (Reset) takes them off. See [Viewport class and layer overrides](topic:viewport-overrides).
 
 ## More sheets
 

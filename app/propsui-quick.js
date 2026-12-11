@@ -38,9 +38,9 @@ export function mountPropsQuick(ctx) {
     const rows = [];
     for (const d of defs) rows.push(...field(d, valueOf(d, gents, ctxFor(gents)), { ...opts, id: 'cc-qp-' + d.key.replace(/[^a-z0-9]+/gi, '-') }));
     const keepFocus = ctx.quick.contains(document.activeElement) ? document.activeElement.id : null;
-    const close = el('button', { type: 'button', className: 'cc-pbtn', title: t('props.qp.close'), 'aria-label': t('props.qp.close') }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
+    const close = el('button', { type: 'button', className: 'cc-pbtn btn-icon-cc', title: t('props.qp.close'), 'aria-label': t('props.qp.close') }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
     close.addEventListener('click', () => hideQuick(true));
-    const cust = el('button', { type: 'button', className: 'cc-pbtn', title: t('props.btn.custom'), 'aria-label': t('props.btn.custom') }, el('i', { className: 'bi bi-gear', 'aria-hidden': 'true' }));
+    const cust = el('button', { type: 'button', className: 'cc-pbtn btn-icon-cc', title: t('props.btn.custom'), 'aria-label': t('props.btn.custom') }, el('i', { className: 'bi bi-gear', 'aria-hidden': 'true' }));
     cust.addEventListener('click', () => customize(g.key));
     let pickG = null;
     if (groups.length > 1) {

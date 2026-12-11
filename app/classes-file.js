@@ -23,6 +23,8 @@
  */
 import { cleanClasses, cleanClass, ensureUsed, NONE } from './classes.js';
 import { cleanVpClass } from './vpclass.js';
+import { cleanHid } from './vphide.js';   // MW.306
+import { cleanMech } from './chamfernote.js';   // MW.336
 import { cleanFloors } from './floors.js';   // 0.9 PLAN2D.3
 import { cleanFilters } from './layerfilters.js';   // ORS2.2
 import { cleanStates } from './layerstates.js';   // ORS3.8
@@ -85,13 +87,15 @@ export function classesPayload(doc) {
   }
   const tags = cleanTagDefs(doc?.meta?.tagDefs).defs;   // 0.8 SU.915: CadCraft_TagDefs, kept with the classes
   const shell = {};   // 0.8 EG.18 / EG.34: the calc sheets and the design reasons (the shell modules clean them on load)
-  for (const k of ['calcs', 'reasons', 'layerGroups', 'layerFilters', 'layerStates', 'floors', 'officeStandard']) if (doc?.meta?.[k] && typeof doc.meta[k] === 'object') shell[k] = doc.meta[k];   // + 0.11 BK.181 (office-cad.js): the drawing's own office standard
+  for (const k of ['calcs', 'reasons', 'layerGroups', 'layerFilters', 'layerStates', 'floors', 'officeStandard', 'mech']) if (doc?.meta?.[k] && typeof doc.meta[k] === 'object') shell[k] = doc.meta[k];   // + 0.11 BK.181 (office-cad.js): the drawing's own office standard
   { const di = (typeof window !== 'undefined' && window.ccDocInfo ? window.ccDocInfo.save() : null) || doc?.meta?.docinfo; if (di && typeof di === 'object') shell.docinfo = di; }   // 0.9 DI.1: the drawing details, stamped with this save   // + 0.9 PLAN2D.2/.3
+  const vh = [];   // MW.306 (vphide.js): the objects each viewport hides, by key
+  for (const l of doc?.layouts || []) viewportsOf(l).forEach((e, i) => { const hid = cleanHid(e.hid); if (hid && vh.length < MAX_VP) vh.push({ layout: l.name, i, x: e.x, y: e.y, w: e.w, h: e.h, hid }); });
   const vfl = [];   // 0.9 PLAN2D.3: the floor each viewport shows
   for (const l of doc?.layouts || []) viewportsOf(l).forEach((e, i) => { if (e.flr && vfl.length < MAX_VP) vfl.push({ layout: l.name, i, x: e.x, y: e.y, w: e.w, h: e.h, flr: String(e.flr).slice(0, 16) }); });
   if (vfl.length) shell.vfl = vfl;
-  if (!classes.length && !Object.keys(design).length && !vp.length && !tags.length && !Object.keys(shell).length && !vn.length && !vf.length) return null;
-  const data = { format: PAYLOAD, version: 1, classes, ...(Object.keys(design).length ? { design } : {}), ...(vp.length ? { vp } : {}), ...(vn.length ? { vn } : {}), ...(vf.length ? { vf } : {}), ...(tags.length ? { tags } : {}), ...shell };
+  if (!classes.length && !Object.keys(design).length && !vp.length && !tags.length && !Object.keys(shell).length && !vn.length && !vf.length && !vh.length) return null;
+  const data = { format: PAYLOAD, version: 1, classes, ...(Object.keys(design).length ? { design } : {}), ...(vp.length ? { vp } : {}), ...(vn.length ? { vn } : {}), ...(vf.length ? { vf } : {}), ...(vh.length ? { vh } : {}), ...(tags.length ? { tags } : {}), ...shell };
   const text = JSON.stringify(data).replace(/[^\x20-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
   const points = [];
   for (let i = 0; i < text.length; i += CHUNK) points.push(['CCCLS:' + (points.length + 1) + ':' + text.slice(i, i + CHUNK)]);
@@ -114,9 +118,11 @@ export function classesFromPayload(ents) {
       classes: cleanClasses(o.classes),
       design: cleanDesign(o.design),
       tags: cleanTagDefs(o.tags).defs,
+      ...(o.mech && typeof o.mech === 'object' ? { mech: cleanMech(o.mech) } : {}),   // MW.336
       ...(o.calcs && typeof o.calcs === 'object' ? { calcs: o.calcs } : {}), ...(o.reasons && typeof o.reasons === 'object' ? { reasons: o.reasons } : {}), ...(o.docinfo && typeof o.docinfo === 'object' ? { docinfo: o.docinfo } : {}), ...(o.officeStandard && typeof o.officeStandard === 'object' ? { officeStandard: o.officeStandard } : {}), ...(Array.isArray(o.layerGroups) ? { layerGroups: o.layerGroups } : {}), ...(Array.isArray(o.layerFilters) ? { layerFilters: o.layerFilters } : {}), ...(Array.isArray(o.layerStates) ? { layerStates: o.layerStates } : {}), ...(o.floors && typeof o.floors === 'object' ? { floors: o.floors } : {}), ...(Array.isArray(o.vfl) ? { vfl: o.vfl.slice(0, MAX_VP).filter((v) => v && typeof v.layout === 'string' && Number.isInteger(v.i) && v.i >= 0 && typeof v.flr === 'string') } : {}),
       vn: (Array.isArray(o.vn) ? o.vn : []).slice(0, MAX_VP).filter((v) => v && typeof v.layout === 'string' && Number.isInteger(v.i) && v.i >= 0 && typeof v.name === 'string').map((v) => ({ layout: v.layout, i: v.i, x: +v.x, y: +v.y, w: +v.w, h: +v.h, name: v.name.slice(0, 255) })),
       vf: (Array.isArray(o.vf) ? o.vf : []).slice(0, MAX_VP).filter((v) => v && typeof v.layout === 'string' && Number.isInteger(v.i) && v.i >= 0 && Number.isFinite(+v.x) && Number.isFinite(+v.y)).map((v) => ({ layout: v.layout, x: +v.x, y: +v.y, i: v.i })),
+      vh: (Array.isArray(o.vh) ? o.vh : []).slice(0, MAX_VP).map((v) => (v && typeof v.layout === 'string' && Number.isInteger(v.i) && v.i >= 0 ? { layout: v.layout, i: v.i, x: +v.x, y: +v.y, w: +v.w, h: +v.h, hid: cleanHid(v.hid) } : null)).filter((v) => v && v.hid),   // MW.306
       vp: (Array.isArray(o.vp) ? o.vp : []).slice(0, MAX_VP).map((v) => (v && typeof v.layout === 'string' && Number.isInteger(v.i) && v.i >= 0 ? { layout: v.layout, i: v.i, x: +v.x, y: +v.y, w: +v.w, h: +v.h, ovr: cleanVpClass(v.ovr) } : null)).filter((v) => v && v.ovr),
     };
   } catch { return null; }
@@ -134,6 +140,7 @@ export function applyClassData(doc, data, design = null) {
   delete doc.meta.classes;
   delete doc.meta.designLayers;
   const priorShell = { calcs: doc.meta.calcs, reasons: doc.meta.reasons, docinfo: doc.meta.docinfo, officeStandard: doc.meta.officeStandard };
+  const priorMech = doc.meta.mech; delete doc.meta.mech;   // MW.336
   delete doc.meta.calcs; delete doc.meta.reasons; delete doc.meta.docinfo; delete doc.meta.officeStandard;
   const priorPlan = { layerGroups: doc.meta.layerGroups, layerFilters: doc.meta.layerFilters, layerStates: doc.meta.layerStates, floors: doc.meta.floors };   // 0.9 PLAN2D.2/.3: untrusted, cleaned here
   delete doc.meta.layerGroups; delete doc.meta.floors; delete doc.meta.layerFilters; delete doc.meta.layerStates;
@@ -144,6 +151,7 @@ export function applyClassData(doc, data, design = null) {
   const floors = cleanFloors(d.floors ?? priorPlan.floors);
   if (floors) doc.meta.floors = floors;
   for (const k of ['calcs', 'reasons', 'docinfo']) { const v = d[k] ?? priorShell[k]; if (v && typeof v === 'object') doc.meta[k] = v; }
+  { const v = d.mech ?? priorMech; if (v && typeof v === 'object') doc.meta.mech = cleanMech(v); }   // MW.336: the chamfer note settings
   { const v = d.officeStandard ?? priorShell.officeStandard; const r = v && typeof v === 'object' ? cleanOffice(v) : null; if (r && !isEmpty(r.standard)) doc.meta.officeStandard = r.standard; }   // 0.11 BK.181 (untrusted)
   const prior = doc.meta.tagDefs;   // a drawing passed between CadCraft's own docs carries it in meta
   delete doc.meta.tagDefs;
@@ -165,6 +173,7 @@ export function applyClassData(doc, data, design = null) {
   }
   // 0.8 VP-NAME: view names, then the labels that follow them (matched by the viewport's place, then the label's place)
   const findVp = (v) => { const l = (doc.layouts || []).find((x) => x.name === v.layout) || (doc.layouts || []).find((x) => x.name.toLowerCase() === String(v.layout).toLowerCase()); if (!l) return null; const vps = viewportsOf(l); return { l, e: (vps[v.i] && sameFrame(vps[v.i], v) ? vps[v.i] : null) || vps[v.i] || null }; };
+  for (const v of d.vh || []) { const f = findVp(v); if (f?.e && !f.e.hid && sameFrame(f.e, v)) f.e.hid = v.hid; }   // MW.306: matched by place AND frame
   for (const v of d.vfl || []) { const f = findVp(v); if (f?.e && !f.e.flr) f.e.flr = v.flr; }   // 0.9 PLAN2D.3
   for (const v of d.vn || []) { const f = findVp(v); if (f?.e && !f.e.vname) f.e.vname = v.name; }
   for (const v of d.vf || []) {

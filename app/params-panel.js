@@ -171,11 +171,11 @@ export function createParamsPanel({ root, doc, view, engine, host, print, status
     const input = el('input', { type: 'text', className: 'cc-input', id: 'cc-dc-input', value: c.name + '=' + (v ? v.expr : c.value), spellcheck: false, autocomplete: 'off' });
     const err = el('p', { className: 'cc-note cc-par-err', role: 'alert' });
     const dlg = el('dialog', { className: 'cc-dialog cc-ask', 'aria-labelledby': 'cc-dc-h', dataset: { dcEdit: '' } },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-dc-h' }, t('params.panel.dc_title', { name: c.name }))),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-dc-h' }, t('params.panel.dc_title', { name: c.name }))),
       el('div', { className: 'cc-ask-text' },
         el('label', { htmlFor: 'cc-dc-input' }, t('params.panel.value_expression_number_driven')), input, err,
         el('p', { className: 'cc-note' }, describeConstraint(doc, c) + '.')),
-      el('div', { className: 'cc-plot-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, 'Cancel'), el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, 'Apply')));
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, 'Cancel'), el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, 'Apply')));
     const apply = async () => {
       const text = input.value.trim();
       const n = literal(text.replace(/^[A-Za-z_][A-Za-z0-9_]*\s*=(?!=)\s*/, ''));

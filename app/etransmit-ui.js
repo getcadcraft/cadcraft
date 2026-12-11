@@ -45,8 +45,8 @@ export function installEtransmitUi({ root, el, t, doc, print, fileHost, exportSe
     let saved;
     try { [saved] = await es.run(kind); } catch (err) { print(t('etransmit.failed', { why: String(err?.message || err) })); return null; }
     const name = saved.name, bytes = saved.bytes;
-    const bound = xrefs(doc).filter((l) => l.loaded).length;   // a link CadCraft loaded is bound into the saved copy (xref.js), so it is in the drawing itself
-    if (bound) print(t('etransmit.bound', { n: bound }));
+    const bound = xrefs(doc).filter((l) => l.loaded).length;   // FX.862: a loaded link stays a link in the saved copy; its file is packed beside it (below)
+    if (bound) print(t('etransmit.linked', { n: bound }));
     const hf = hostFile();
     let folder = desk && hf?.path ? desktopSource(hf) : null;
     const rootPath = desk && hf?.path ? hf.path.replace(/\.[^.\\/]+$/, '') + name.replace(/^.*(\.[^.]+)$/, '$1') : name;
@@ -78,9 +78,9 @@ export function installEtransmitUi({ root, el, t, doc, print, fileHost, exportSe
     paint();
 
     const dlg = el('dialog', { className: 'cc-dialog cc-ask', 'aria-labelledby': 'cc-etr-h', dataset: { etr: '' } },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-etr-h' }, t('etransmit.title'))),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-etr-h' }, t('etransmit.title'))),
       el('div', { className: 'cc-ask-text' }, sum, files, missHead, missing, el('div', { className: 'cc-row', style: 'gap:.4rem;flex-wrap:wrap' }, pickBtn, folderBtn)),
-      el('div', { className: 'cc-plot-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { etrCancel: '' } }, t('etransmit.cancel')), saveBtn));
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { etrCancel: '' } }, t('etransmit.cancel')), saveBtn));
 
     return new Promise((done) => {
       let out = null;

@@ -26,9 +26,10 @@ import { translation } from '../m3d/vec.js';
 import { t } from '../i18n.js';
 import { makeToolHub, makeToolsApi } from './tool-hub.js';   // 1.6 (AC.23): assistant tools from add-ons, one implementation with BimCraft (canonical public_html/assets/js/addons-tool-hub.js)
 import { defaults as currentDefaults, setDefaults, defaultsChanged } from '../defaults-hook.js';   // 0.10 DP.1
+import { hostRegistryApi } from '../addon-registry.js';   // 1.7 (0.14 SZ.7): api.symbols.register, api.services.provide / get
 
 export const GRANTS_KEY = 'cadcraft.addonToolGrants';
-export const CADCRAFT_API_VERSION = '1.6';   // 1.6 (AC.23): api.tools.add / granted, assistant tools behind a grant the person gives per add-on (ADDONS-SPEC § 11); 1.5 (0.10 DP.1, bk-defaults-10): api.defaults.provide / changed (defaults-hook.js: what a new drawing starts with); 1.3 (0.8): api.problems (ADDONS-SPEC §5.3); 1.4 (0.8 REG.1 step 4): api.rules, api.model, api.ui.panelTab (addons.js)
+export const CADCRAFT_API_VERSION = '1.7';   // 1.7 (0.14 SZ.7): api.symbols.register (a symbol set the core's text diagrams draw) and api.services.provide / get (one add-on offers a named thing to another, never a path into its folder; addon-registry.js); 1.6 (AC.23): api.tools.add / granted, assistant tools behind a grant the person gives per add-on (ADDONS-SPEC § 11); 1.5 (0.10 DP.1, bk-defaults-10): api.defaults.provide / changed (defaults-hook.js: what a new drawing starts with); 1.3 (0.8): api.problems (ADDONS-SPEC §5.3); 1.4 (0.8 REG.1 step 4): api.rules, api.model, api.ui.panelTab (addons.js)
 
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const hasDom = () => typeof document !== 'undefined';
@@ -244,6 +245,7 @@ export function makeCadcraftApi(base, addon, ctx) {
   return {
     ...shared,
     defaults: defaultsApi,
+    ...hostRegistryApi(track),
     tools: makeToolsApi({ id: addon.id, toolHub: ctx.toolHub || makeToolHub({ grantsKey: GRANTS_KEY }), track }),
     ui,
     commands,

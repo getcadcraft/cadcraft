@@ -12,7 +12,7 @@
  *   });
  *
  * Row: id (unique), label, category (default "General"), type = text | number | checkbox | select | slider | color | readonly,
- * value, options [{value, label, swatch}] (select; swatch '#rrggbb' = a little square of that colour beside the select, for the option chosen), min / max / step / unit (number, slider), maxLength (text), hint (tooltip),
+ * value, options [{value, label}] (select), min / max / step / unit (number, slider), maxLength (text), hint (tooltip),
  * readonly (shown, not editable), mixed (several objects disagree: shows "Varies" and takes no value until edited).
  * 0.8: a number row may carry parse(text) → { ok: true, value } | { ok: false, ... } (a function, not data: the app's own reader, e.g. DetailCraft's
  * arithmetic 2*450); the box is then text, the value is what parse returned (min / max still hold it), and a refusal marks the box
@@ -78,10 +78,7 @@
     }
     if (o.type === 'select') {
       o.options = (Array.isArray(r.options) ? r.options : []).slice(0, 500).map(function (x) {
-        if (!x || typeof x !== 'object') return { value: String(x), label: String(x) };
-        var op = { value: String(x.value), label: String(x.label != null ? x.label : x.value).slice(0, 200) };
-        if (/^#[0-9a-f]{6}$/i.test(String(x.swatch))) op.swatch = String(x.swatch).toLowerCase();
-        return op;
+        return x && typeof x === 'object' ? { value: String(x.value), label: String(x.label != null ? x.label : x.value).slice(0, 200) } : { value: String(x), label: String(x) };
       });
     }
     if (o.type === 'text') o.maxLength = r.maxLength > 0 ? Math.min(+r.maxLength, 4000) : 500;
@@ -173,20 +170,9 @@
         if (r.mixed) { var o0 = el('option', '', T('shell.propgrid.varies')); o0.value = ''; o0.disabled = true; se.appendChild(o0); }
         r.options.forEach(function (x) { var o = el('option', '', x.label); o.value = x.value; se.appendChild(o); });
         se.value = r.mixed ? '' : String(r.value);
-        // a colour row: the square shows the option chosen (none for an option without a colour, such as ByBlock, or "Varies")
-        var sw = r.options.some(function (x) { return x.swatch; }) ? el('span', 'pg-swatch') : null;
-        function paint() {
-          if (!sw) return;
-          var hit = null;
-          for (var k = 0; k < r.options.length; k++) if (r.options[k].value === se.value) { hit = r.options[k]; break; }
-          sw.hidden = !(hit && hit.swatch);
-          sw.style.background = hit && hit.swatch ? hit.swatch : '';
-          sw.title = hit && hit.swatch ? hit.swatch : '';
-        }
-        if (sw) { sw.setAttribute('aria-hidden', 'true'); paint(); wrap.appendChild(sw); }
-        se.addEventListener('change', function () { paint(); emit(r, se.value); });
+        se.addEventListener('change', function () { emit(r, se.value); });
         wrap.appendChild(se); c.focusEl = se;
-        c.set = function (v) { se.value = String(v); paint(); };
+        c.set = function (v) { se.value = String(v); };
       } else if (r.type === 'color') {
         var co = field('input'); co.type = 'color'; co.className = 'pg-input pg-color'; co.value = r.value; co.disabled = ro;
         co.setAttribute('aria-label', T('shell.propgrid.color', { label: name }));

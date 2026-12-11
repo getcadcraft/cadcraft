@@ -20,9 +20,14 @@
  *     { v: 1, kind: 'rect' | 'polar' | 'path', src: source block name, bx, by: the base point (item 1's place),
  *       rect:  cols, rows, dx, dy, ang (the columns' direction, radians)
  *       polar: cx, cy, items, fill (radians, signed; ±2π = all the way round), rot (true: items turn as they go round)
+       rows, dr (polar and path, only when there is more than one row, or a distance was set; none = 1 row): rows of items, the
+              distance between rows (polar: along the radius, negative = to the center; path: to the left of the curve, negative = right).
+              Item order: row by row, so an array without rows keeps its item numbers.
  *       path:  path (a line, arc, circle, ellipse, polyline or spline, kept inside the array), rev (true: from its other end),
  *              method 'divide' | 'measure', items (measure: 0 = as many as fit), sp (measure: the distance between items),
  *              align (true: items turn with the curve)
+              link (the token of the curve in the drawing the array follows: extended data CADCRAFT_ALINK on that curve),
+              a0 (the curve's start direction the objects were drawn for; set with link, so the first item sits on the curve's start)
  *       rep:   { "<item index>": block name }  replaced items }
  *
  *   arrayOf(e) → data | null             withArray(e, data) → e'             isArray(e)
@@ -64,6 +69,7 @@ export function cleanArray(o) {
     a.items = whole(o.items, 1, MAX_ITEMS);
     if (!a.items || !fin(o.cx) || !fin(o.cy) || !fin(o.fill) || o.fill === 0 || Math.abs(o.fill) > TAU + 1e-9) return null;
     a.cx = o.cx; a.cy = o.cy; a.fill = Math.max(-TAU, Math.min(TAU, o.fill)); a.rot = o.rot !== false;
+    if (!cleanRows(a, o, Math.hypot(a.bx - a.cx, a.by - a.cy))) return null;
   } else if (a.kind === 'path') {
     const p = o.path;
     if (!p || typeof p !== 'object' || !PATH_TYPES.has(p.type)) return null;
@@ -73,12 +79,35 @@ export function cleanArray(o) {
     a.sp = fin(o.sp) && o.sp > 0 ? o.sp : 0;
     if (a.method === 'measure' && !(a.sp > 0)) return null;
     if (!pathSampler(a.path, a.rev)) return null;
+    if (!cleanRows(a, o, null)) return null;
+    if (typeof o.link === 'string' && o.link) a.link = o.link.slice(0, 64);
+    if (fin(o.a0)) a.a0 = o.a0;   // the curve's start direction the objects were drawn for (set when the array was tied to a curve)
+    if (itemCount(a) > MAX_ITEMS) return null;
   } else return null;
   const rep = {};
   if (o.rep && typeof o.rep === 'object') for (const [k, v] of Object.entries(o.rep).slice(0, MAX_ITEMS)) if (/^\d{1,5}$/.test(k) && typeof v === 'string' && v) rep[k] = v.slice(0, 255);
   if (Object.keys(rep).length) a.rep = rep;
   return a;
 }
+
+/**
+ * Rows of a polar or path array (an array without `rows` has 1, and its data stays as it was): a.rows, a.dr (the distance between
+ * rows: polar along the radius, path to the left of the curve's direction; negative = the other way). false = refused.
+ * `r0` = the base point's distance from the center (polar), null for a path.
+ */
+function cleanRows(a, o, r0) {
+  const rows = o.rows === undefined ? 1 : whole(o.rows, 1, MAX_ITEMS);
+  if (!rows) return false;
+  const dr = fin(o.dr) ? o.dr : 0;
+  if (a.kind === 'polar' && rows * a.items > MAX_ITEMS) return false;
+  if (rows > 1) {
+    if (Math.abs(dr) < 1e-12) return false;
+    if (r0 !== null && Math.min(r0, r0 + (rows - 1) * dr) < 1e-9 && !(r0 < 1e-9 && dr > 0)) return false;   // a row would pass the center
+  }
+  if (rows > 1 || dr !== 0) { a.rows = rows; a.dr = dr; }
+  return true;
+}
+export const rowsOf = (a) => a.rows || 1;
 
 /** The array a block reference carries, or null. */
 export function arrayOf(e) {
@@ -152,9 +181,9 @@ function pathStations(a, S) {
 
 export function itemCount(a) {
   if (a.kind === 'rect') return a.cols * a.rows;
-  if (a.kind === 'polar') return a.items;
+  if (a.kind === 'polar') return a.items * rowsOf(a);
   const S = pathSampler(a.path, a.rev);
-  return S ? pathCount(a, S) : 0;
+  return S ? pathCount(a, S) * rowsOf(a) : 0;
 }
 
 /** Each item's place: a matrix (a move and a turn) from the source objects to that item, in the array block's coordinates. */
@@ -165,19 +194,26 @@ export function itemMatrices(a) {
     for (let r = 0; r < a.rows; r++) for (let k = 0; k < a.cols; k++) out.push(mTranslate(k * a.dx * c - r * a.dy * s, k * a.dx * s + r * a.dy * c));
   } else if (a.kind === 'polar') {
     const full = Math.abs(Math.abs(a.fill) - TAU) < 1e-9, step = full ? a.fill / a.items : a.items > 1 ? a.fill / (a.items - 1) : 0;
-    const center = { x: a.cx, y: a.cy }, base = { x: a.bx, y: a.by };
-    for (let i = 0; i < a.items; i++) {
-      const turn = mAbout(center, mRotate(step * i));
-      if (a.rot) out.push(turn);
-      else { const p = mApply(turn, base); out.push(mTranslate(p.x - base.x, p.y - base.y)); }   // the items stay upright
+    const center = { x: a.cx, y: a.cy }, base = { x: a.bx, y: a.by }, r0 = Math.hypot(base.x - center.x, base.y - center.y);
+    const ux = r0 > 1e-12 ? (base.x - center.x) / r0 : 1, uy = r0 > 1e-12 ? (base.y - center.y) / r0 : 0;
+    for (let r = 0; r < rowsOf(a); r++) {   // ring by ring
+      const off = mTranslate(ux * r * (a.dr || 0), uy * r * (a.dr || 0)), rb = mApply(off, base);
+      for (let i = 0; i < a.items; i++) {
+        const turn = mAbout(center, mRotate(step * i));
+        if (a.rot) out.push(r ? mMul(turn, off) : turn);
+        else { const p = mApply(turn, rb); out.push(mTranslate(p.x - base.x, p.y - base.y)); }   // the items stay upright
+      }
     }
   } else if (a.kind === 'path') {
     const S = pathSampler(a.path, a.rev);
     if (!S) return out;
-    const p0 = S.at(0);
-    for (const s of pathStations(a, S)) {
-      const p = S.at(s), move = mTranslate(p.x - p0.x, p.y - p0.y);
-      out.push(a.align ? mMul(move, mAbout(p0, mRotate(p.ang - p0.ang))) : move);
+    const p0 = S.at(0), st = pathStations(a, S);
+    // an array that follows a curve puts its first item on the curve's start, whatever the curve now is; one that does not, keeps it at the base point
+    const o = fin(a.a0) ? { x: a.bx, y: a.by } : p0, a0 = fin(a.a0) ? a.a0 : p0.ang;
+    for (let r = 0; r < rowsOf(a); r++) for (const s of st) {
+      const p = S.at(s), d = r * (a.dr || 0);
+      const move = mTranslate(p.x - o.x - Math.sin(p.ang) * d, p.y - o.y + Math.cos(p.ang) * d);   // a row = the same stations, to the left of the curve
+      out.push(a.align ? mMul(move, mAbout(o, mRotate(p.ang - a0))) : move);
     }
   }
   return out;
@@ -284,6 +320,90 @@ export function syncArray(doc, e, map = doc.space, exclude = null) {
   return cur;
 }
 
+// ---------------------------------------------------------------------------
+// a path array that follows its curve: the curve carries a token (extended data CADCRAFT_ALINK, so it survives a copy, DXF and DWG
+// where a handle would be made again), the array's numbers name it in `link`
+
+export const LINK_APP = 'CADCRAFT_ALINK';
+/** The words for the hook's one message (arrays-cmd.js puts the language file's in). */
+export const arrayNotes = { curve: 'A curve an array follows can no longer carry it: the array keeps its last shape.' };
+export const linkToken = (e) => { const x = e?.xd?.[LINK_APP]; return Array.isArray(x) && x[0] && x[0][1] ? String(x[0][1]) : null; };
+export const withLinkToken = (e, tok) => ({ ...e, xd: { ...(e.xd || {}), [LINK_APP]: [[1000, tok]] } });
+export const newLinkToken = () => 'k' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3);
+/** A curve as the array keeps it: the shape only. */
+export function pathShape(e) { const p = { ...e }; for (const k of ['id', 'key', 'handle', 'layer', 'color', 'xd', 'lt', 'lw', 'tr']) delete p[k]; return p; }
+const closeTo = (x, y) => {
+  if (typeof x === 'number' && typeof y === 'number') return Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(x), Math.abs(y));
+  if (Array.isArray(x) && Array.isArray(y)) return x.length === y.length && x.every((v, i) => closeTo(v, y[i]));
+  if (x && y && typeof x === 'object' && typeof y === 'object') { const kx = Object.keys(x), ky = Object.keys(y); return kx.length === ky.length && kx.every((k) => k in y && closeTo(x[k], y[k])); }
+  return x === y;
+};
+const unlink = (a) => { const n = { ...a }; delete n.link; return n; };
+
+/** The part of arrayHook for curves: copies of a curve or an array, a curve changed or erased. `todo` gets the arrays to build again. */
+function linkPass(doc, ops, todo) {
+  const byMap = new Map();
+  for (const op of ops) {
+    if (!op.map || op.id === undefined) continue;
+    let m = byMap.get(op.map);
+    if (!m) byMap.set(op.map, m = new Map());
+    const r = m.get(op.id);
+    if (r) r.after = op.after; else m.set(op.id, { before: op.before, after: op.after });
+  }
+  let said = false;
+  for (const [map, recs] of byMap) {
+    const recList = [...recs];
+    if (!recList.some(([, r]) => linkToken(r.before) || linkToken(r.after) || arrayOf(r.after)?.link || arrayOf(r.before)?.link)) continue;
+    // a curve copied (its token is then on two objects): the copy gets a token of its own
+    const renamed = new Map();
+    for (const [id, r] of recList) {
+      const tk = r.before === null && r.after ? linkToken(r.after) : null;
+      if (!tk) continue;
+      let other = false;
+      for (const x of map.values()) if (x.id !== id && linkToken(x) === tk) { other = true; break; }
+      if (!other) continue;
+      const nt = newLinkToken();
+      doc.update(id, withLinkToken(map.get(id), nt), map);
+      renamed.set(tk, nt);
+    }
+    // an array that arrived: tied only to a curve that was touched in this same step (the array's own making), or copied with it; else no link
+    for (const [id, r] of recList) {
+      const a = r.before === null && r.after ? arrayOf(r.after) : null;
+      if (!a || !a.link) continue;
+      const e = map.get(id);
+      let tk = a.link;
+      if (renamed.has(tk)) tk = renamed.get(tk);
+      else {
+        const curve = [...map.values()].find((x) => linkToken(x) === tk), rc = curve ? recs.get(curve.id) : null;
+        if (!(rc && rc.after)) tk = null;   // the curve was not touched in this step: this is a copy of the array alone
+      }
+      if (tk === a.link) continue;
+      doc.update(id, withArray(e, tk ? { ...a, link: tk } : unlink(a)), map);
+      todo.set(id, map);
+    }
+    // curves changed or erased
+    for (const [, r] of recList) {
+      const tk = linkToken(r.before) || (r.before === null ? null : linkToken(r.after));
+      if (!tk || r.before === null) continue;
+      const followers = [...map.values()].filter((x) => arrayOf(x)?.link === tk);
+      for (const x of followers) {
+        const a = arrayOf(x);
+        if (!r.after) { doc.update(x.id, withArray(x, unlink(a)), map); todo.set(x.id, map); continue; }   // erased: the array keeps its last shape
+        if (linkToken(r.after) !== tk) { doc.update(x.id, withArray(x, unlink(a)), map); todo.set(x.id, map); continue; }
+        const inv = mInverse(refMatrix(x, a));
+        let next = null;
+        if (inv && PATH_TYPES.has(r.after.type)) { try { next = pathShape(txEntity(r.after, inv)); } catch { next = null; } }
+        if (!next || !pathSampler(next, a.rev)) { if (!said) { said = true; doc.note?.(arrayNotes.curve); } continue; }
+        if (closeTo(next, a.path)) continue;
+        const c = cleanArray({ ...a, path: next });
+        if (!c) { if (!said) { said = true; doc.note?.(arrayNotes.curve); } continue; }
+        doc.update(x.id, withArray(x, c), map);
+        todo.set(x.id, map);
+      }
+    }
+  }
+}
+
 const isAnon = (n) => /^\*U\d+$/i.test(String(n || ''));
 
 /**
@@ -292,6 +412,7 @@ const isAnon = (n) => /^\*U\d+$/i.test(String(n || ''));
  */
 export function arrayHook(doc, ops) {
   const todo = new Map(), gone = [], dropped = new Set(), fresh = [];
+  linkPass(doc, ops, todo);
   for (const op of ops) {
     if (!op.map || op.id === undefined) continue;
     const rb = rawOf(op.before), ra = rawOf(op.after);
@@ -396,15 +517,26 @@ export function arrayGrips(e) {
     const full = Math.abs(Math.abs(a.fill) - TAU) < 1e-9;
     if (a.items > 1) { const q = itemTurnPoint(a, 1); out.push(P(q.x, q.y, 'arr:items')); }
     if (!full && a.items > 2) { const q = itemTurnPoint(a, a.items - 1); out.push(P(q.x, q.y, 'arr:fill')); }
+    if (a.dr) {
+      const u = radialUnit(a), at = (k) => P(a.bx + u.x * k * a.dr, a.by + u.y * k * a.dr, k === 1 ? 'arr:dy' : 'arr:rows');
+      if (rowsOf(a) > 1) out.push(at(1));
+      out.push({ ...at(rowsOf(a) - 0.5), key: 'arr:rows' });
+    }
   } else {
     const S = pathSampler(a.path, a.rev);
     if (S) {
       const st = pathStations(a, S);
       if (st.length > 1) { const p = S.at(st[1]); out.push(P(p.x, p.y, 'arr:sp')); }
+      if (a.dr) {
+        const q = mApply(itemMatrices(a)[0], { x: a.bx, y: a.by }), n = S.at(0), at = (k, key) => P(q.x - Math.sin(n.ang) * k * a.dr, q.y + Math.cos(n.ang) * k * a.dr, key);
+        if (rowsOf(a) > 1) out.push(at(1, 'arr:dy'));
+        out.push(at(rowsOf(a) - 0.5, 'arr:rows'));
+      }
     }
   }
   return out;
 }
+const radialUnit = (a) => { const r = Math.hypot(a.bx - a.cx, a.by - a.cy); return r > 1e-12 ? { x: (a.bx - a.cx) / r, y: (a.by - a.cy) / r } : { x: 1, y: 0 }; };
 /** Where item i's base point sits round the center of a polar array. */
 function itemTurnPoint(a, i) {
   const full = Math.abs(Math.abs(a.fill) - TAU) < 1e-9, step = full ? a.fill / a.items : a.items > 1 ? a.fill / (a.items - 1) : 0;
@@ -426,6 +558,14 @@ export function arrayGripMove(e, key, to) {
     else if (key === 'arr:rows' && Math.abs(a.dy) > 1e-12) next.rows = Math.max(1, Math.round(v / a.dy + 0.5));
     else return null;
   } else if (a.kind === 'polar') {
+    if (key === 'arr:rows' || key === 'arr:dy') {   // the distance along the radius
+      const u = radialUnit(a), v = (q.x - a.bx) * u.x + (q.y - a.by) * u.y, dr = a.dr || 0;
+      if (key === 'arr:dy') { if (Math.abs(v) < 1e-9) return null; next.dr = v; }
+      else if (Math.abs(dr) > 1e-12) next.rows = Math.max(1, Math.round(v / dr + 0.5));
+      else return null;
+      const c = cleanArray(next);
+      return c && itemCount(c) <= MAX_ITEMS ? withArray(e, c) : null;
+    }
     const a0 = Math.atan2(a.by - a.cy, a.bx - a.cx), a1 = Math.atan2(q.y - a.cy, q.x - a.cx);
     const dir = a.fill < 0 ? -1 : 1;
     let sweep = (a1 - a0) * dir;
@@ -436,8 +576,18 @@ export function arrayGripMove(e, key, to) {
     else if (key === 'arr:items') next.items = Math.max(2, Math.min(MAX_ITEMS, full ? Math.round(TAU / sweep) : Math.round(Math.abs(a.fill) / sweep) + 1));
     else return null;
   } else {
+    if (key === 'arr:rows' || key === 'arr:dy') {   // the distance to the left of the curve
+      const S = pathSampler(a.path, a.rev);
+      if (!S) return null;
+      const q0 = mApply(itemMatrices(a)[0], { x: a.bx, y: a.by }), n = S.at(0), v = (q.x - q0.x) * -Math.sin(n.ang) + (q.y - q0.y) * Math.cos(n.ang), dr = a.dr || 0;
+      if (key === 'arr:dy') { if (Math.abs(v) < 1e-9) return null; next.dr = v; }
+      else if (Math.abs(dr) > 1e-12) next.rows = Math.max(1, Math.round(v / dr + 0.5));
+      else return null;
+      const c = cleanArray(next);
+      return c && itemCount(c) <= MAX_ITEMS ? withArray(e, c) : null;
+    }
     if (key !== 'arr:sp') return null;
-    const S = pathSampler(a.path, a.rev), d = Math.hypot(dx, dy);
+    const S = pathSampler(a.path, a.rev), q0 = mApply(itemMatrices(a)[0], { x: a.bx, y: a.by }), d = Math.hypot(q.x - q0.x, q.y - q0.y);
     if (!S || d < 1e-9) return null;
     if (a.method === 'measure') next.sp = d;
     else next.items = Math.max(2, Math.min(MAX_ITEMS, Math.round(S.length / d) + (S.closed ? 0 : 1)));
@@ -476,5 +626,5 @@ export function arrayCopies(ents, a, limit = 200000) {
 /** The numbers ARRAY's own prompt keeps ({ kind, cols, rows, dx, dy } / { kind, center, items, fill, rotate }) as array data. */
 export function fromPlain(q) {
   if (q.kind === 'rect') return { kind: 'rect', cols: q.cols, rows: q.rows, dx: q.dx, dy: q.dy, ang: 0 };
-  return { kind: 'polar', cx: q.center.x, cy: q.center.y, items: q.items, fill: q.fill, rot: q.rotate !== false };
+  return { kind: 'polar', cx: q.center.x, cy: q.center.y, items: q.items, fill: q.fill, rot: q.rotate !== false, rows: q.rows || 1, dr: q.dr || 0 };
 }

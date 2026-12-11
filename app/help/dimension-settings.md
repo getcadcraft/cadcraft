@@ -111,11 +111,18 @@ Type `DIMSTYLE` (`D`) to open the {{ui:Dimension style manager}}. It lists the d
 - {{ui:Modify…}}: the same fields as the dimension section of {{ui:Properties}} (lines and arrows, text, fit, units, alternate units, tolerances). Press {{ui:OK}} and the style changes **and every dimension that uses it changes with it**, setting by setting. A setting you changed on one dimension alone stays as it is unless the style changed that setting.
 - {{ui:Rename…}} and {{ui:Delete}}: Standard can't be renamed or deleted, nor can the current style or one that dimensions use.
 - {{ui:Compare…}}: what differs between two styles.
+- {{ui:Mechanical…}}: how chamfer notes are written ({{cmd:CHAMFERNOTE}}): the form (2 x 45°, 2 x 2, C2, length and angle), the multiplier sign (x or ×), on a leader or along the chamfer, the decimals of the note (or the dimensions' own), and whether to ask how many alike and write the count first (4x). These are kept with the drawing and are the same for every style, so they apply to new notes only; **Compare…** shows them. Notes already placed keep their writing.
 - {{ui:Apply to selected}}: select dimensions first; they take the style's settings and its name.
 
 `-DIMSTYLE` does the same on the command line: `Restore`, `Save` (the current settings, including what you typed with {{cmd:DIMTXT}} and the others, under a name), `Delete`, `Apply`, `Compare`, `reName`, `List`.
 
 The styles are saved in a DWG or DXF (its dimension style table) and read from the files you open. The *current* style is not saved: a drawing opens with Standard current. Standard keeps its own settings while another style is current.
+
+To bring a dimension style in from another drawing, with its text style, use [Content from a drawing](topic:content-from-a-drawing).
+
+## Annotative dimension styles
+
+In the Dimension Style Manager, tick **Annotative** for a style: every new dimension made in it is annotative, sized for the current annotation scale, and keeps its size on paper (the style's overall scale is multiplied by the annotation scale). A mark **A** shows annotative styles in the list. If dimensions already use the style, you are asked once whether to make them annotative too (one undo step); unticking never changes any dimension. The Properties tick on a dimension stays. The tick of a style is kept in CadCraft's own file; DXF and DWG do not carry it yet.
 
 ## Change dimension text and extension lines
 

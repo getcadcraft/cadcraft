@@ -63,8 +63,14 @@ export function protectiveNets(model, nl) {
 const KEY = 'pe';
 const cleanType = (v, d) => (typeof v === 'string' && /^[A-Za-z0-9_.\- ]{1,31}$/.test(v) ? v : d);
 
+/** The sheet that keeps the setting: the one that has it, else the first that is not a cover sheet (MW.250). */
+function carrierSheet(model, io) {
+  const framed = model.sheets.filter((s) => s.frame);
+  return framed.find((s) => io.get(s.frame)?.[KEY]) || framed.find((s) => s.attrs?.SHTYPE !== 'cover') || framed[0] || null;
+}
+
 export function settingsOf(model, io) {
-  const carrier = model.sheets.find((s) => s.frame)?.frame || null;
+  const carrier = carrierSheet(model, io)?.frame || null;
   const d = carrier ? io.get(carrier) : null;
   const s = d && typeof d === 'object' ? d[KEY] : null;
   return { has: !!(s && typeof s === 'object'), on: !!(s && s.on === true), pe: cleanType(s?.pe, DEFAULT_PE), pen: cleanType(s?.pen, DEFAULT_PEN), carrier };
@@ -72,7 +78,7 @@ export function settingsOf(model, io) {
 
 /** Keep the setting (inside a change). → false when the drawing has no sheet frame to keep it on. */
 export function writeSettings(doc, model, io, patch) {
-  const sh = model.sheets.find((s) => s.frame);
+  const sh = carrierSheet(model, io);
   if (!sh) return false;
   const cur = settingsOf(model, io);
   const next = { on: patch.on ?? cur.on, pe: patch.pe ?? cur.pe, pen: patch.pen ?? cur.pen };

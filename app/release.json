@@ -1,0 +1,23 @@
+{
+    "app": "cadcraft",
+    "version": "0.14",
+    "released_at": "2026-12-10 23:56 UTC",
+    "git": "3b619b7f1 (dev had uncommitted changes)",
+    "libs": {
+        "coolprop": "6.6.0",
+        "cpython-wasi": "3.14.7",
+        "laz-perf": "0.0.7",
+        "liberation-sans": "2.1.5",
+        "manifold-3d": "3.5.4",
+        "noble-ciphers": "2.4.0",
+        "noble-curves": "2.4.0",
+        "noble-hashes": "2.4.0",
+        "pdfjs": "6.3.289",
+        "proj4": "2.22.0",
+        "rdkit": "2026.9.1",
+        "three": "0.186.1",
+        "wasmoon": "1.16.0",
+        "web-e57": "1.2.0"
+    },
+    "notes": "CadCraft 0.14.0"
+}

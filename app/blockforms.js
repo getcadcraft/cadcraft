@@ -445,7 +445,7 @@ function makeForm(list, name) {
 }
 
 /** What a viewport changes besides which layers show (walk.js frozenSet): its layer and class overrides. */
-const ctxOf = (f) => (!f ? '' : (f.ovr ? '\u0001' + JSON.stringify([...f.ovr].sort((a, b) => (a[0] < b[0] ? -1 : 1))) : '') + (f.vpc ? '\u0002' + JSON.stringify(f.vpc) : ''));
+const ctxOf = (f) => (!f ? '' : (f.ovr ? '\u0001' + JSON.stringify([...f.ovr].sort((a, b) => (a[0] < b[0] ? -1 : 1))) : '') + (f.vpc ? '\u0002' + JSON.stringify(f.vpc) : '') + (f.hid ? '\u0007' + [...f.hid].sort().join(',') : ''));
 
 /**
  * Does a reference draw dashes? Then a viewport that cuts the model's dashes to their size on paper (PSLTSCALE, walk.js vpLtScale:

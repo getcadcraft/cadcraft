@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 // Part of test.mjs: E.5 sheet list, E.6 terminal plan and cable list, E.7 parts list, tables on sheets and CSV;
 // E.8 installation plans, E.9 panel schedule, E.10 checks.
-const { ok, section, near, mine, sheetDoc, sampleSchematic, Doc } = globalThis.__elTest;
+const { ok, section, near, load, mine, sheetDoc, sampleSchematic, Doc } = globalThis.__elTest;
 
 const M = await mine('lib/model.js');
 const W = await mine('lib/wires.js');
@@ -283,7 +283,7 @@ section('MW.60 Function text, bridges, terminal plan by strip');
   ok(D6.functionOf(M.scan(a.doc), T(M.scan(a.doc), 2)) === 'Own text', 'a terminal with its own text keeps it');
   // plan columns: old ones first and unchanged, then function and bridge
   const p0 = RP.terminalPlan(M.scan(a.doc));
-  ok(p0.columns.map((c) => c.key).join() === 'strip,no,wire,top,bottom,place,function,bridge', 'plan columns: old six, then function, bridge', p0.columns.map((c) => c.key).join());
+  ok(p0.columns.map((c) => c.key).join() === 'strip,no,wire,top,bottom,place,function,bridge,level,core', 'plan columns: old six, then function, bridge, level, cable core', p0.columns.map((c) => c.key).join());
   ok(p0.rows.find((r) => r.no === '2' && /-X1$/.test(r.strip)).function === 'Own text' && p0.rows.find((r) => r.no === '1').function === 'Emergency stop / door switch', 'plan: function column');
   ok(p0.rows.every((r) => r.bridge === ''), 'no bridge marks yet');
   // bridges: 5 and 6 ticked: 5 start, 6 through, 7 end; one net with joinTerminals, sides apart without it
@@ -300,8 +300,8 @@ section('MW.60 Function text, bridges, terminal plan by strip');
   const tb = RP.tableEntities({ columns: p2.columns, rows: p2.rows }, { x: 0, y: 0, width: 380 });
   ok(tb.entities.filter((e) => e.type === 'hatch').length === 3, 'a dot on each bridged row');
   const csv = RP.toCsv(p2).split('\r\n');
-  ok(csv[0] === 'Strip,Terminal,Wire number,Top,Bottom,Place,Function,Bridge' || /Function,Bridge$/.test(csv[0]), 'CSV header ends with the two columns', csv[0]);
-  ok(csv.some((l) => /,start$/.test(l)) && csv.some((l) => /,through$/.test(l)) && csv.some((l) => /,end$/.test(l)), 'CSV bridge words');
+  ok(csv[0] === 'Strip,Terminal,Wire number,Top,Bottom,Place,Function,Bridge' || /Function,Bridge,Level,Cable core$/.test(csv[0]), 'CSV header ends with the two columns', csv[0]);
+  ok(csv.some((l) => /,start,,$/.test(l)) && csv.some((l) => /,through,,$/.test(l)) && csv.some((l) => /,end,,$/.test(l)), 'CSV bridge words');
   // last terminal ticked: bridge-end
   setA(a.doc, ids[7], { BRIDGE: '1' });
   const be = CK6.runChecks(a.doc, M.scan(a.doc)).filter((c) => c.code === 'bridge-end');
@@ -458,7 +458,7 @@ section('MW.40 cross-reference list, potential overview, one Excel workbook');
   const sh = (i) => z['xl/worksheets/sheet' + i + '.xml'];
   ok([1, 2, 3, 4, 5, 6].every((i) => /<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"\/>/.test(sh(i))), 'workbook: the first row is frozen on every sheet');
   const refs = [1, 2, 3, 4, 5, 6].map((i) => /<autoFilter ref="([A-Z]+1:[A-Z]+\d+)"\/>/.exec(sh(i))?.[1]);
-  ok(refs.every(Boolean) && refs[4] === 'A1:F' + (lists[4].rows.length + 1) && refs[0] === 'A1:F' + (lists[0].rows.length + 1), 'workbook: a filter range on the header of every sheet', refs.join(' '));
+  ok(refs.every(Boolean) && refs[4] === 'A1:F' + (lists[4].rows.length + 1) && refs[0] === 'A1:H' + (lists[0].rows.length + 1), 'workbook: a filter range on the header of every sheet', refs.join(' '));
   ok(/_xlnm\._FilterDatabase/.test(wb) && (wb.match(/_xlnm\._FilterDatabase/g) || []).length === 6, 'workbook: the filter is also a defined name per sheet (as spreadsheet programs write it)');
   ok([1, 2, 3, 4, 5, 6].every((i) => (sh(i).match(/<col /g) || []).length === lists[i - 1].columns.length && /customWidth="1"/.test(sh(i))), 'workbook: a width for every column');
   ok(/<c r="A2"[^>]*t="inlineStr"[^>]*><is><t xml:space="preserve">-K1<\/t>/.test(sh(5)) || /<t xml:space="preserve">-K1<\/t>/.test(sh(5)), 'workbook: -K1 is stored as a string');
@@ -469,4 +469,209 @@ section('MW.40 cross-reference list, potential overview, one Excel workbook');
   // an empty list still has its header
   const emptyBook = unzip(await X.writeXlsx(RP.workbookSheets([RP.xrefList(M.scan(sheetDoc(1).doc))])));
   ok(/<row r="1">/.test(emptyBook['xl/worksheets/sheet1.xml']) && /<autoFilter ref="A1:F1"\/>/.test(emptyBook['xl/worksheets/sheet1.xml']) && !/<row r="2">/.test(emptyBook['xl/worksheets/sheet1.xml']), 'workbook: an empty list is a sheet with its header and a filter on it');
+}
+
+section('MW.250 device list, PLC list, cover sheet, sheet type, columns');
+{
+  const PJ = await mine('lib/project.js');
+  const CL = await mine('lib/columns.js');
+  const PR = await mine('lib/protective.js');
+  const PN2 = await mine('lib/panel.js');
+  const X = await mine('lib/xlsx.js');
+  const { doc, place, wire, sheets } = sheetDoc(2);
+  const xp = (p) => Math.round((20 + 39 * (p - 0.5)) / 2.5) * 2.5;
+  place(0, 'coil', xp(2), 150, { TAG: '-K1', DESC: 'Pump contactor', MFR: 'Acme', PART: 'CT-9' });
+  place(1, 'contact.no', xp(3), 200, { TAG: '-K1' });
+  // PLC points, placed out of order
+  const q = place(0, 'plc.output', xp(6), 220, { TAG: '-A2', ADDR: 'Q0.0', DESC: 'Fault lamp', CTRL: 'PLC1', SLOT: '2', SYMBOL: 'FaultLamp' });
+  place(0, 'lamp', xp(6), 180, { TAG: '-P1' });
+  wire(0, [[xp(6), 215], [xp(6), 185]]);
+  place(1, 'plc.input', xp(5), 180, { TAG: '-A1', ADDR: 'I0.10', CTRL: 'PLC1', SLOT: '1' });
+  const i2 = place(1, 'plc.input', xp(6), 180, { TAG: '-A1', ADDR: 'I0.2', CTRL: 'PLC1', SLOT: '1' });
+  place(1, 'plc.input', xp(7), 180, { TAG: '-A3', ADDR: '%IW64', CTRL: 'PLC1', SLOT: '3' });
+  let m = M.scan(doc);
+
+  const dl = RP.deviceList(m);
+  ok(dl.rows.map((r) => r.tag).join() === '=A1+S1-A1,=A1+S1-A2,=A1+S1-A3,=A1+S1-K1,=A1+S1-P1', 'device list: every tag once', dl.rows.map((r) => r.tag).join());
+  const k = dl.rows.find((r) => /K1$/.test(r.tag));
+  ok(k.sheets === '1, 2' && k.place === '1.2' && k.part === 'CT-9' && k.mfr === 'Acme' && k.desc === 'Pump contactor', 'a device drawn on two sheets is one line, placed at its coil', JSON.stringify(k));
+  ok(dl.rows[0].desc === 'PLC module (2 points)', 'a PLC module is one line', dl.rows[0].desc);
+
+  const plc = RP.plcList(m);
+  ok(plc.rows.map((r) => r.address).join() === 'I0.2,I0.10,Q0.0,%IW64', 'PLC list: by controller, slot, address', plc.rows.map((r) => r.address).join());
+  const out = plc.rows[2];
+  ok(out.ctrl === 'PLC1' && out.module === '=A1+S1-A2' && out.slot === '2' && out.kind === 'DO' && out.dtype === 'BOOL' && out.symbol === 'FaultLamp' && out.comment === 'Fault lamp' && out.to === '-P1:X1' && out.loc === 'S1' && out.place === '1.6', 'PLC list: every field', JSON.stringify(out));
+  ok(plc.rows[3].kind === 'AI' && plc.rows[3].dtype === 'WORD', 'a word address is analog', JSON.stringify(plc.rows[3]));
+  ok(RP.plcPoint('out', 'QB0', '').kind === 'DO' && RP.plcPoint('out', 'AQW2', '').kind === 'AO' && RP.plcPoint('in', 'N7:0', 'REAL').kind === 'AI' && RP.plcPoint('in', 'IW0', 'BOOL').kind === 'DI' && RP.plcPoint('in', 'N7:0', '').dtype === '', 'kind and data type: the person\'s type decides, nothing guessed for other forms');
+  doc.change('addr', () => doc.update(i2.id, { ...sheets[1].entities.get(i2.id), attrs: { ...sheets[1].entities.get(i2.id).attrs, ADDR: 'I1.0' } }, sheets[1].entities));
+  ok(RP.plcList(M.scan(doc)).rows.map((r) => r.address).join() === 'I0.10,I1.0,Q0.0,%IW64', 'a changed address: the line follows');
+  doc.change('up', () => D.updateXrefs(doc, M.scan(doc)));
+  ok(['CTRL', 'SLOT', 'DTYPE', 'SYMBOL'].every((t0) => doc.blocks.get(sheets[0].entities.get(q.id).block).attdefs.some((a) => a.tag === t0)), 'the PLC point block gains its fields when they are used');
+
+  // sheet type and description
+  const frameOf = (sheet) => [...sheet.entities.values()].find((e) => e.type === 'insert' && /^EL_FRAME/.test(e.block));
+  doc.change('info', () => PJ.setSheetInfo(doc, frameOf(sheets[1]), sheets[1].entities, { type: 'panel layout', desc: 'Door' }));
+  ok(frameOf(sheets[1]).attrs.SHTYPE === 'panel', 'a type typed by its name is kept as its key');
+  let sl = RP.sheetList(M.scan(doc));
+  ok(sl.rows[1].type === 'Panel layout' && sl.rows[1].desc === 'Door' && sl.rows[0].type === '' && sl.rows[0].desc === '', 'the sheet list shows both; other sheets are empty', JSON.stringify(sl.rows));
+  const { saveDwg } = await load('dwg-save.js'), { readDwg } = await load('dwg/read.js'), { importDwg } = await load('dwg-import.js');
+
+  // cover sheet, columns kept in the drawing, protective setting not lost
+  const store = new Map(), io = { get: (e) => e?.data ?? null, set: (e, v) => ({ ...e, data: v }) };
+  doc.change('pe', () => PR.writeSettings(doc, M.scan(doc), io, { on: true, pe: 'DOT' }));
+  let cover;
+  doc.change('cover', () => { cover = RP.addCoverSheet(doc, M.scan); });
+  m = M.scan(doc);
+  sl = RP.sheetList(m);
+  ok(doc.layouts[0] === cover.layout && m.sheets[0].number === '0' && sl.rows[0].type === 'Cover sheet', 'the cover is the first sheet, number 0', JSON.stringify(sl.rows[0]));
+  const val = (r, key) => r.rows.find((x) => x.key === key).value;
+  ok(val(cover.report, 'sheets') === String(sl.rows.length) && sl.rows.length === 3 && val(cover.report, 'plant') === 'A1' && val(cover.report, 'loc') === 'S1', 'cover: plant, location and the count of the sheet list', JSON.stringify(cover.report.rows));
+  ok(m.sheets[1].number === '1' && m.sheets[2].number === '2' && PR.settingsOf(m, io).pe === 'DOT' && PR.settingsOf(m, io).on, 'no sheet is renumbered and the protective setting stays');
+  const n0 = doc.layouts.length;
+  doc.change('own', () => doc.add({ type: 'text', layer: '0', x: 10, y: 10, h: 5, rot: 0, s: 'logo' }, cover.layout.entities));
+  let again;
+  doc.change('cover2', () => { again = RP.addCoverSheet(doc, M.scan); });
+  const texts = [...again.layout.entities.values()].filter((e) => e.type === 'text').map((e) => e.s);
+  ok(again.replaced && doc.layouts.length === n0 && texts.includes('logo') && texts.filter((s) => s === 'Sheets').length === 1, 'run again: the same cover is filled in again, own drawing kept', texts.join('|'));
+
+  // columns
+  const defaults = RP.listColumns(PN2.panelSchedule({ circuits: new Map(), boards: [] }, null).columns);
+  ok([...defaults.keys()].join() === 'sheets,devices,terminals,cables,parts,plc,xrefs,potentials,panel', 'every list takes columns', [...defaults.keys()].join());
+  const file = JSON.stringify({ format: 'cadcraft-electrical-columns', version: 1, lists: { parts: [{ key: 'tags', label: '=Tag', width: 20 }, { key: 'qty' }, { key: 'desc' }, { key: 'mfr', show: false }, { key: 'part' }, { key: 'order' }] } });
+  const read = CL.readColumnsFile(file, defaults);
+  ok(read.ok, 'a column file is read', read.message);
+  const parts = CL.applyColumns(RP.partsList(m), read.set);
+  ok(parts.columns.map((c) => c.key).join() === 'tags,qty,desc,part,order' && parts.columns[0].label === '=Tag', 'hidden, moved and renamed', parts.columns.map((c) => c.label).join());
+  ok(RP.toCsv(parts).startsWith("'=Tag,Qty,"), 'a heading that looks like a formula is guarded in the CSV', RP.toCsv(parts).split('\r\n')[0]);
+  const sheetOut = RP.workbookSheets([parts])[0];
+  ok(sheetOut.rows[0].map((c) => c.v).join() === '=Tag,Qty,Description,Part number,Order number' && sheetOut.cols[0] === 20, 'the workbook follows, with the width', JSON.stringify(sheetOut.cols));
+  const bytes = await X.writeXlsx([sheetOut]);
+  ok(bytes.length > 500, 'the workbook writes');
+  const w = RP.columnWidths(parts.columns, parts.rows, 380, 2.5);
+  ok(near(w[0], 20 * 2.5 * 0.62 + 3) && near(w.reduce((a, b) => a + b, 0), 380), 'on a sheet the chosen width is kept and the table still fills its place', w.join());
+  let made;
+  doc.change('rep', () => { made = RP.addReportSheets(doc, parts); });
+  const onSheet = [...made[0].entities.values()].filter((e) => e.type === 'text').map((e) => e.s);
+  ok(onSheet.includes('=Tag') && !onSheet.includes('Maker'), 'the sheet follows', onSheet.slice(0, 8).join('|'));
+  const round = CL.readColumnsFile(CL.columnsFile(read.set), defaults);
+  ok(round.ok && JSON.stringify(round.set) === JSON.stringify(read.set), 'saved and read: the same set');
+  const bad = (o) => CL.readColumnsFile(typeof o === 'string' ? o : JSON.stringify(o), defaults);
+  const base0 = { format: 'cadcraft-electrical-columns', version: 1, lists: {} };
+  for (const [name, o, want] of [['not JSON', 'x{', /not readable/], ['another format', { format: 'x', version: 1, lists: {} }, /not a column file/], ['a later version', { ...base0, version: 2 }, /version 2/],
+    ['an unknown key', { ...base0, extra: 1 }, /do not know: extra/], ['an unknown list', { ...base0, lists: { nope: [] } }, /do not have: nope/], ['an unknown column', { ...base0, lists: { parts: [{ key: 'zzz' }] } }, /zzz/],
+    ['an unknown column setting', { ...base0, lists: { parts: [{ key: 'qty', color: 'red' }] } }, /color/], ['nothing shown', { ...base0, lists: { parts: defaults.get('parts').map((c) => ({ key: c.key, show: false })) } }, /at least one/], ['__proto__ as a list', '{"format":"cadcraft-electrical-columns","version":1,"lists":{"__proto__":[]}}', /__proto__/]]) {
+    const r = bad(o);
+    ok(!r.ok && want.test(r.message), 'refused with a plain message: ' + name, r.message || JSON.stringify(r.set));
+  }
+  doc.change('cols', () => CL.writeColumns(doc, M.scan(doc), io, read.set));
+  ok(JSON.stringify(CL.storedColumns(M.scan(doc), io, defaults)) === JSON.stringify(read.set) && PR.settingsOf(M.scan(doc), io).pe === 'DOT', 'kept in the drawing beside the other setting');
+  doc.change('reset', () => CL.writeColumns(doc, M.scan(doc), io, {}));
+  ok(CL.storedColumns(M.scan(doc), io, defaults) === null, 'reset to ours: nothing kept');
+
+  // DWG round trip: sheet type, description and the PLC fields survive
+  const back = new Doc();
+  back.load(importDwg(readDwg(saveDwg(doc, { version: '2018' }).bytes)));
+  const bm = M.scan(back);
+  const b2 = RP.sheetList(bm).rows.find((r) => r.desc === 'Door');
+  ok(b2 && b2.type === 'Panel layout', 'DWG: the sheet type and description are kept', JSON.stringify(RP.sheetList(bm).rows));
+  ok(RP.plcList(bm).rows.some((r) => r.symbol === 'FaultLamp' && r.ctrl === 'PLC1' && r.slot === '2'), 'DWG: the PLC fields are kept', JSON.stringify(RP.plcList(bm).rows[2]));
+}
+
+section('MW.524 Terminal blocks with several levels');
+{
+  const D7 = await mine('lib/devices.js');
+  const CK7 = await mine('lib/checks.js');
+  const a = sheetDoc(1);
+  const put = (x, attrs) => a.place(0, 'terminal', x, 140, { TAG: '-X1', MFR: 'Clamp Co', PART: 'TB-2.5', ...attrs });
+  put(40, { P1: '1' }); put(60, { P1: '2' }); put(80, { P1: '3' });
+  // a block of three levels, numbered by autoTag (no number given): 4.1; the others carry their label
+  const l1 = a.place(0, 'terminal', 100, 140, { TAG: '', P1: '', LEVELS: '3', MFR: 'Clamp Co', PART: 'TB-2.5' });
+  let m = M.scan(a.doc);
+  a.doc.change('t', () => D7.autoTag(a.doc, m, { scheme: 'sequential', only: new Set([m.devices.find((d) => d.id === l1.id).uid]) }));
+  m = M.scan(a.doc);
+  const dl1 = m.devices.find((d) => d.id === l1.id);
+  ok(dl1.tag === '-X1' && dl1.attrs.P1 === '4.1', 'autoTag: next number, level 1 reads 4.1', dl1.tag + ' ' + dl1.attrs.P1);
+  const l2 = put(120, { P1: '4.2', LEVELS: '3' }), l3 = put(140, { P1: '4.3', LEVELS: '3' });
+  m = M.scan(a.doc);
+  ok(M.terminalLevel({ attrs: { P1: '7' } }).level === 0 && M.terminalLevel({ attrs: { P1: '3.1' } }).no === '3.1', 'no LEVELS: one level, label is the number (old drawings)');
+  ok(M.terminalLevel(m.devices.find((d) => d.id === l3.id)).no === '4' && M.terminalLevel(m.devices.find((d) => d.id === l3.id)).level === 3, 'level and block number read from the label');
+  const tp = RP.terminalPlan(m);
+  ok(tp.rows.map((r) => r.no + (r.level ? '.' + r.level : '')).join() === '1,2,3,4.1,4.2,4.3' && tp.columns.some((c) => c.key === 'level'), 'plan: one row per level, together, level column', JSON.stringify(tp.rows.map((r) => [r.no, r.level])));
+  ok(/level/i.test(RP.toCsv(tp).split('\r\n')[0]) || RP.toCsv(tp).split('\r\n')[0].includes(tp.columns.find((c) => c.key === 'level').label), 'CSV carries the level column');
+  const pl = RP.partsList(m).rows.find((r) => r.part === 'TB-2.5');
+  ok(pl && pl.qty === '4' && pl.tags === '-X1:1, -X1:2, -X1:3, -X1:4', 'parts list: the block counts once', JSON.stringify(pl));
+  ok(!CK7.runChecks(a.doc, m).some((c) => /^level/.test(c.code) || c.code === 'dup-tag'), 'checks clean with all levels placed');
+  // erase 4.2: unplaced level; level above the block; level twice
+  a.doc.change('e', () => a.doc.remove(l2.id, m.devices.find((d) => d.id === l2.id).space.map));
+  const lost = CK7.runChecks(a.doc, M.scan(a.doc)).filter((c) => c.code === 'level-missing');
+  ok(lost.length === 1 && /4\.2/.test(lost[0].message), 'check: block with an unplaced level', JSON.stringify(lost));
+  put(160, { P1: '4.5', LEVELS: '3' }); put(180, { P1: '4.3', LEVELS: '3' });
+  const cc = CK7.runChecks(a.doc, M.scan(a.doc)).map((c) => c.code);
+  ok(cc.includes('level-over') && cc.includes('dup-tag'), 'checks: level above the block and a level twice', cc.join());
+}
+
+section('MW.524 Renumber the strip');
+{
+  const D7 = await mine('lib/devices.js');
+  const a = sheetDoc(1);
+  const ids = [];
+  const put = (x, attrs) => ids.push(a.place(0, 'terminal', x, 140, { TAG: '-X1', ...attrs }).id);
+  put(40, { P1: '1' }); put(60, { P1: '2' }); put(80, { P1: '3', LEVELS: '3' }); put(100, { P1: '3.2', LEVELS: '3' }); put(120, { P1: '3.3', LEVELS: '3' });
+  put(140, { P1: '9' });
+  a.doc.change('e', () => { const d = M.scan(a.doc).devices.find((x) => x.id === ids[1]); a.doc.remove(ids[1], d.space.map); });
+  let n = 0;
+  a.doc.change('r', () => { n = D7.renumberStrips(a.doc, M.scan(a.doc)); });
+  const m = M.scan(a.doc);
+  const got = m.devices.filter((d) => d.role === 'terminal').sort(M.placeOrder).map((d) => d.attrs.P1).join();
+  ok(got === '1,2.1,2.2,2.3,3' || got === '1,2,2.2,2.3,3', 'renumber: gaps close, levels of a block stay together', got);
+  const p = RP.terminalPlan(m);
+  ok(p.rows.map((r) => r.no).join() === '1,2,2,2,3', 'plan follows the renumbering', p.rows.map((r) => r.no).join());
+}
+
+// MW.296: cable cores named by number, conductor or color
+section('MW.296 cable core schemes, lists and checks');
+{
+  const CO = await mine('lib/cores.js');
+  ok(CO.defaultNames('conductor', 3).join() === 'L,N,PE' && CO.defaultNames('conductor', 4).join() === 'L1,L2,L3,PE' && CO.defaultNames('conductor', 5).join() === 'L1,L2,L3,N,PE', 'conductor names by count');
+  ok(CO.defaultNames('color', 3).join() === 'BN,BU,GNYE' && CO.defaultNames('color', 4).join() === 'BN,BK,GY,GNYE' && CO.defaultNames('color', 5).join() === 'BN,BK,GY,BU,GNYE', 'color codes by count');
+  ok(CO.defaultNames('number', 3).join() === '1,2,3' && CO.defaultNames('conductor', 7).join() === 'L1,L2,L3,N,PE,6,7', 'numbers, and past the table');
+  const set = (doc, cable, attrs) => doc.change('s', () => { const cur = doc.layouts[0].entities.get(cable.id); doc.update(cable.id, { ...cur, attrs: { ...cur.attrs, ...attrs } }, doc.layouts[0].entities); });
+  const { doc, cable } = withTerminals();
+  const before = JSON.stringify(RP.cableList(M.scan(doc)).rows);
+  ok(RP.cableList(M.scan(doc)).rows.map((r) => r.core).join() === '1,2,3' && RP.cableList(M.scan(doc)).rows.every((r) => r.color === ''), 'a mark with no scheme: numbered by crossing, no color');
+  ok(!CK.runChecks(doc, M.scan(doc)).some((c) => /unnamed|core-twice/.test(c.code)), 'a mark with no scheme: no new check');
+  set(doc, cable, CO.schemeAttrs('conductor', 3));
+  let rows = RP.cableList(M.scan(doc)).rows;
+  ok(rows.map((r) => r.core).join() === 'L,N,PE', 'conductor scheme in the list', rows.map((r) => r.core).join());
+  set(doc, cable, CO.schemeAttrs('color', 3));
+  rows = RP.cableList(M.scan(doc)).rows;
+  ok(rows.map((r) => r.core).join() === 'BN,BU,GNYE' && rows[2].color === 'green-yellow' && RP.cableList(M.scan(doc)).columns.some((c) => c.key === 'color'), 'color scheme: code and color name', JSON.stringify(rows.map((r) => [r.core, r.color])));
+  ok(RP.terminalPlan(M.scan(doc)).rows.every((r) => /^-W1:/.test(r.core)), 'terminal plan carries the core', JSON.stringify(RP.terminalPlan(M.scan(doc)).rows.map((r) => r.core)));
+  set(doc, cable, { CORENAMES: 'BN,BU,PE9' });
+  ok(RP.cableList(M.scan(doc)).rows[2].core === 'PE9', 'a typed core name wins');
+  set(doc, cable, { CORENAMES: 'BN,BN,BU' });
+  ok(CK.runChecks(doc, M.scan(doc)).some((c) => c.code === 'cable-core-twice'), 'the same core name twice');
+  set(doc, cable, { CORENAMES: 'BN,BU' });
+  ok(CK.runChecks(doc, M.scan(doc)).some((c) => c.code === 'cable-unnamed'), 'more wires than cores named');
+  set(doc, cable, { SCHEME: '', CORENAMES: '', CORECOLORS: '' });
+  ok(JSON.stringify(RP.cableList(M.scan(doc)).rows) === before, 'scheme removed: the list is as before, byte for byte');
+}
+
+// MW.296: scheme and typed cores survive a save and reopen (DXF 2000 and DWG 2018)
+{
+  const { writeDxf2000 } = await load('dxf2000.js');
+  const { readDxf } = await load('dxf.js');
+  const { saveDwg } = await load('dwg-save.js');
+  const { importDwg } = await load('dwg-import.js');
+  const { readDwg } = await load('dwg/read.js');
+  const CO = await mine('lib/cores.js');
+  const { doc, cable } = withTerminals();
+  doc.change('s', () => { const cur = doc.layouts[0].entities.get(cable.id); doc.update(cable.id, { ...cur, attrs: { ...cur.attrs, ...CO.schemeAttrs('color', 3), CORENAMES: 'BN,BU,PE9' } }, doc.layouts[0].entities); });
+  const want = JSON.stringify(RP.cableList(M.scan(doc)).rows.map((r) => [r.core, r.color]));
+  const d2 = writeDxf2000(doc);
+  for (const [how, read] of [['DXF 2000', () => readDxf(d2.text ?? d2)], ['DWG 2018', () => importDwg(readDwg(saveDwg(doc, { version: '2018' }).bytes), { versionTag: 'x' })]]) {
+    const back = new Doc(); back.load(read());
+    const got = JSON.stringify(RP.cableList(M.scan(back)).rows.map((r) => [r.core, r.color]));
+    ok(got === want && /PE9/.test(got), how + ': the scheme and the typed core are kept', want + ' → ' + got);
+  }
 }

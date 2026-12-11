@@ -9,6 +9,8 @@
  * The sheet is kept in this browser (add-on storage); Save / Open carry it as a .circuit.json file; Export netlist writes a SPICE-style text deck.
  */
 import * as S from './core/sheet.js';
+import * as NET from './core/netlist.js';   // 0.14 SZ.7: offered to the Board design add-on as the service 'circuit.modules' (below), instead of a path into this folder
+import * as PARTSOUT from './takeoffout/partsout.js';
 import { createEditor } from './core/editor.js';
 import { checkSheet } from './core/check.js';
 import { runOp, runTran, runAc } from './core/sim.js';
@@ -23,6 +25,7 @@ import { mountPick, PICK_CSS } from './core/pickui.js';   // 0.12 CL.5
 import { mountFiles } from './core/files.js';   // 0.12 CL.7
 import { mountLearn, LEARN_CSS } from './core/learnui.js';   // 0.12 CL.3
 import { mountDrawing } from './core/drawing.js';   // 0.12 CL.8
+import { mountRoute } from './core/routeui.js';   // MW.134: CRROUTE, CRREROUTE
 import { mountLiveCanvas } from './core/livecanvas.js';   // 0.12 CL.11
 import { mountFilesDrawing } from './core/filesdrawingui.js';   // 0.12 CL.12
 import { mountPanels, PANELS_CSS } from './core/panels.js';   // 0.12 CL.10: the palettes around the main drawing
@@ -32,10 +35,9 @@ const CSS = `
 .cr-root{display:flex;flex-direction:column;gap:.45rem;font-size:.85em}
 .cr-row{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center}
 .cr-group .cr-grouplabel{opacity:.7;min-width:4.5rem}
-.cr-btn{border:1px solid var(--ws-line,rgba(127,127,127,.45));background:none;color:inherit;border-radius:.25rem;padding:.12rem .45rem;cursor:pointer}
-.cr-btn[aria-pressed=true]{background:rgba(37,99,235,.18);font-weight:600}.cr-btn.is-many{box-shadow:inset 0 -3px 0 #2563eb}.cr-btn.is-many::after{content:' ×n';font-weight:400;opacity:.75}.cr-btn:disabled{opacity:.5;cursor:default}
-.cr-btn.is-primary{font-weight:600}
-.cr-input{border:1px solid var(--ws-line,rgba(127,127,127,.45));background:transparent;color:inherit;border-radius:.25rem;padding:.1rem .3rem;max-width:8rem}
+.cr-btn.is-many::after{content:' ×n';font-weight:400;opacity:.75}
+.cr-caret{width:1.5rem;height:1.5rem;padding:0}
+.cr-input{max-width:8rem}
 .cr-input.is-bad{outline:2px solid #c2410c}
 .cr-canvas{width:100%;height:22rem;border:1px solid var(--ws-line,rgba(127,127,127,.35));border-radius:.3rem;touch-action:none;background:transparent;color:inherit;cursor:crosshair}
 .cr-dialog .cr-canvas{height:min(56vh,640px)}
@@ -53,10 +55,12 @@ const CSS = `
 .cr-results{display:flex;flex-direction:column;gap:.35rem}
 .cr-table{border-collapse:collapse;width:100%}.cr-table th,.cr-table td{border-bottom:1px solid rgba(127,127,127,.25);padding:.1rem .3rem;text-align:left}.cr-table td.n{text-align:right;font-variant-numeric:tabular-nums}
 .cr-chart{width:100%;max-width:42rem;height:auto;color:inherit}
-.cr-dialog{width:min(96vw,1100px);height:min(94vh,900px);padding:.6rem;color:inherit;background:var(--ws-panel-bg,Canvas);overflow:auto}
+.cr-dialog{width:min(96vw,1100px);height:min(94vh,900px);padding:.6rem;overflow:auto}
 `;
 
 export async function activate(api) {
+  // 0.14 SZ.7: the Board design add-on reads the open circuit's sheet and parts list through this service, not by a path into this add-on's folder (it works the same when this add-on runs from the package store); an older CadCraft (API < 1.7) has no api.services and the Board add-on reads the path
+  if (api.services && typeof api.services.provide === 'function') api.services.provide('circuit.modules', { sheet: S, netlist: NET, partsout: PARTSOUT });
   const t = api.t, doc = document;
   const words = (r) => t(r.key, r.vars || {});
 
@@ -85,7 +89,7 @@ export async function activate(api) {
   if (!doc.getElementById('cr-addon-css')) { const s = Object.assign(doc.createElement('style'), { id: 'cr-addon-css', textContent: CSS + TOOLS_CSS + TAKEOFF_CSS + LIVE_CSS + PICK_CSS + LEARN_CSS + PANELS_CSS }); doc.head.append(s); api.onDeactivate(() => s.remove()); }
   const root = doc.createElement('div'); root.className = 'cr-root'; root.setAttribute('data-circuit-root', '1');
   const h = (tag, attrs = {}, kids = []) => { const e = doc.createElement(tag); for (const k in attrs) { if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); } e.append(...kids); return e; };
-  const btn = (key, run, attrs = {}) => { const b = h('button', { type: 'button', class: 'cr-btn', text: t(key), ...attrs }); b.addEventListener('click', run); return b; };
+  const btn = (key, run, attrs = {}) => { const b = h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', text: t(key), ...attrs }); b.addEventListener('click', run); return b; };
   const summary = h('p', { class: 'cr-note', 'data-cr-summary': '1', role: 'status' });
   const results = h('div', { class: 'cr-results', 'data-cr-results': '1', 'aria-live': 'polite' });
 
@@ -95,7 +99,7 @@ export async function activate(api) {
   api.onDeactivate(() => live.dispose());
 
   // analysis controls
-  const num = (key, def, w) => { const id = 'cr-a-' + key; const i = h('input', { id, class: 'cr-input', value: def, 'data-cr-arg': key, size: w || 6, autocomplete: 'off' }); return [h('label', { for: id, text: t('run.' + key) }), i]; };
+  const num = (key, def, w) => { const id = 'cr-a-' + key; const i = h('input', { id, class: 'cr-input field-cc', value: def, 'data-cr-arg': key, size: w || 6, autocomplete: 'off' }); return [h('label', { for: id, text: t('run.' + key) }), i]; };
   const args = { tstop: num('tstop', '20m'), tstep: num('tstep', '100u'), fstart: num('fstart', '1'), fstop: num('fstop', '100k'), perDecade: num('perDecade', '20') };
   const val = (k) => args[k][1].value.trim();
   const show = (res, sch) => renderResult(doc, results, res, sch, { t, words, onReadings: (m) => ed.setReadings(m) });
@@ -105,7 +109,7 @@ export async function activate(api) {
     const res = kind === 'op' ? runOp(sch) : kind === 'tran' ? runTran(sch, { tstop: val('tstop'), tstep: val('tstep') }) : runAc(sch, { fstart: val('fstart'), fstop: val('fstop'), perDecade: val('perDecade') });
     lastResult = res; show(res, sch); return res;
   };
-  const arow = (label, kind, fields) => h('div', { class: 'cr-row', 'data-cr-analysis': kind }, [btn(label, () => run(kind), { 'data-cr-run': kind, class: 'cr-btn is-primary' }), ...fields.flat()]);
+  const arow = (label, kind, fields) => h('div', { class: 'cr-row', 'data-cr-analysis': kind }, [btn(label, () => run(kind), { 'data-cr-run': kind, class: 'cr-btn is-primary btn-plot btn-xs-cc' }), ...fields.flat()]);
   const analyses = h('div', { class: 'cr-analyses' }, [
     arow('run.op', 'op', []),
     arow('run.tran', 'tran', [args.tstop, args.tstep]),
@@ -170,10 +174,11 @@ export async function activate(api) {
   const learn = mountLearn(doc, { t, ed, live, words, place: (s) => fresh(s), storage: api.storage, base: new URL('./lessons/', import.meta.url) });   // 0.12 CL.3
   api.onDeactivate(() => learn.dispose());
   mountDrawing(api, { t, getSheet: () => ed.sheet });   // 0.12 CL.8: the circuit on the main drawing (CRPART CRWIRE CRTODRAWING CRRUN)
+  mountRoute(api, { t });   // MW.134: the add-on draws the wires
   if (globalThis.ccCircuitDrawing) globalThis.ccCircuitDrawing.live = mountLiveCanvas(api, { t });   // 0.12 CL.11: Live on the main drawing (CRLIVE)
   mountFilesDrawing(api, { t, getSheet: () => ed.sheet, base: new URL('./lessons/', import.meta.url) });   // 0.12 CL.12: CROPEN CRSAVE CRKEPT, file registry, lessons on the drawing
   const panels = mountPanels(api, { t, words, storage: api.storage, base: new URL('./lessons/', import.meta.url) });   // 0.12 CL.10: eight palettes and the Properties section
-  const toDrawing = btn('circuit.win.todrawing', () => { if (dlg) dlg.close(); api.commands.run('CRKEPT'); }, { 'data-cr-win-todrawing': '1', class: 'cr-btn is-primary' });
+  const toDrawing = btn('circuit.win.todrawing', () => { if (dlg) dlg.close(); api.commands.run('CRKEPT'); }, { 'data-cr-win-todrawing': '1', class: 'cr-btn is-primary btn-plot btn-xs-cc' });
   const winNote = h('div', { class: 'cr-row', 'data-cr-win-note': '1' }, [h('span', { class: 'cr-note', text: t('circuit.win.note') }), toDrawing]);
   root.append(winNote, h('div', { class: 'cr-row' }, [files, wide]), learn.el, ed.el, pick.el, summary, live.el, analyses, results, tools.el, tools2.el, takeoff.el, honesty);
   tools2.el.after(interchange.el);   // 0.12 CL.7

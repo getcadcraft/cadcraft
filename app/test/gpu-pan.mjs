@@ -7,7 +7,7 @@
  * full redraw at extents and zoomed in 20 times, how many frames showed the moved picture, and the longest tasks while opening.
  *
  *   tools/gpu-remote/run.sh --session perf-finish-cad --lab --with testfiles/generated/scale10 --with testfiles/generated/scale11 -- \
- *     public_html/assets/apps/cadcraft/dev/test/gpu-pan.mjs [--files a,b] [--heavy]
+ *     public_html/assets/apps/cadcraft/0.14/test/gpu-pan.mjs [--files a,b] [--heavy]
  * Without --files: the 100 k DXF and Plans.dwg; --heavy adds the 1 M-entity DXF and the 1.3 M-entity DWG. On the VPS it runs with
  * SwiftShader (the CPU): the numbers there are not a card's.
  *

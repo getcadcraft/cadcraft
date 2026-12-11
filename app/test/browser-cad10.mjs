@@ -3,7 +3,7 @@
 /**
  * browser-cad10.mjs — session cad-10 (0.10), the real page (/lab/cadcraft): FX.297, a point cloud attached under the drawing is in the
  * Plot dialog's preview, its SVG and its PNG. One Chromium, nice -n 10. Run as root (the test admin session of tools/cadcraft-test/admin.php).
- *   node public_html/assets/apps/cadcraft/dev/test/browser-cad10.mjs [las-file] [--shots dir] [--build lab|use]
+ *   node public_html/assets/apps/cadcraft/0.14/test/browser-cad10.mjs [las-file] [--shots dir] [--build lab|use]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

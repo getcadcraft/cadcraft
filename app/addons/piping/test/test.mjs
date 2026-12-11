@@ -4,7 +4,7 @@
  * test.mjs — the Piping add-on's Node tests (0.5 MQ.2, MQ.5). The tables against the standards' printed figures, runs, fittings,
  * slope and the schedule against examples worked by hand (each worked beside it), then the add-on in CadCraft (t-addon.mjs),
  * files with and without it (t-files.mjs) and the TakeoffCraft link (t-takeoff.mjs).
- *   node public_html/assets/apps/cadcraft/dev/addons/piping/test/test.mjs [--verbose]
+ *   node public_html/assets/apps/cadcraft/0.14/addons/piping/test/test.mjs [--verbose]
  */
 import path from 'node:path';
 import fs from 'node:fs';

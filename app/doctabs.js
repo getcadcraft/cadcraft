@@ -15,6 +15,10 @@
  *   await tabs.switchTo(id, { keepView })    tabs.close(id) → bool (asks about unsaved changes)
  *   tabs.tile('v' | 'h')           panes for the open drawings (up to four), each fitted
  *   tabs.anyDirty()                tabs.render()
+ *   tabs.move(id, toIndex) → bool  put a tab at a place in the strip (0.14 MW.482): only `tabs.list` changes, never `active` or a
+ *                                  `rec.store`, so the open drawing and every drawing's own content stay as they are. Tile reads this order.
+ * A tab is dragged along the strip with the pointer (5 px before it counts; Esc or a drop off the strip puts it back; a touch needs a
+ * short hold first so the strip still scrolls) and moved a place with Ctrl+Shift+Left / Right.
  * The strip (`strip`, a role=tablist element) shows only while two or more drawings are open.
  */
 
@@ -64,6 +68,91 @@ export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, save
     return true;
   };
 
+  /** Put the tab `id` at index `to` (0 = first); the others close up. The open drawing and every store stay as they are. */
+  tabs.move = (id, to) => {
+    const from = tabs.list.findIndex((r) => r.id === id);
+    if (from < 0 || !Number.isFinite(to)) return false;
+    const i = Math.max(0, Math.min(tabs.list.length - 1, Math.trunc(to)));
+    if (i === from) return false;
+    tabs.list.splice(i, 0, tabs.list.splice(from, 1)[0]);
+    tabs.render();
+    return true;
+  };
+
+  /** Tell a screen reader where a tab now sits ("Drawing2, tab 1 of 3"). */
+  let said = null;
+  const sayPlace = (id) => {
+    const i = tabs.list.findIndex((r) => r.id === id);
+    if (!said) said = el('span', { className: 'visually-hidden-focusable', role: 'status', 'aria-live': 'polite' });
+    if (!said.isConnected) strip.append(said);
+    said.textContent = t('doctabs.place', { name: tabs.docOf(id).meta.name, n: i + 1, total: tabs.list.length });
+  };
+
+  let swallowing = false;   // the click that ends a drag must not switch tabs
+  const swallow = () => { swallowing = true; setTimeout(() => { swallowing = false; }, 0); };
+
+  /** Drag a tab along the strip (pointer events). The tabs are not re-made while it moves, only shifted; the list changes on the drop. */
+  function startDrag(e, r, wrap) {
+    if (e.button || !e.isPrimary || e.target.closest('.cc-doctab-x')) return;
+    const list = wrap.parentElement, touch = e.pointerType === 'touch';
+    const wraps = [...list.children];
+    const from = wraps.indexOf(wrap);
+    const rects = wraps.map((w) => w.getBoundingClientRect());
+    const x0 = e.clientX, y0 = e.clientY, pid = e.pointerId;
+    let on = false, target = from, timer = null, held = !touch;
+    const h = {};
+    const noScroll = (ev) => { if (on) ev.preventDefault(); };
+    const stop = () => {
+      clearTimeout(timer);
+      for (const k of Object.keys(h)) list.removeEventListener(k, h[k]);
+      list.removeEventListener('touchmove', noScroll);
+      document.removeEventListener('keydown', onKey, true);
+      try { list.releasePointerCapture(pid); } catch { /* already let go */ }
+    };
+    const reset = () => { for (const w of wraps) { w.style.transform = ''; w.style.zIndex = ''; w.classList.remove('is-dragging'); } list.classList.remove('is-reordering'); };
+    const cancel = () => { const was = on; stop(); if (was) { reset(); swallow(); } };
+    const begin = () => {
+      on = true;
+      try { list.setPointerCapture(pid); } catch { /* the pointer is gone */ }
+      list.classList.add('is-reordering'); wrap.classList.add('is-dragging'); wrap.style.zIndex = '2';
+    };
+    const onKey = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); cancel(); } };
+    const place = (dx) => {
+      const w = rects[from].width, cx = rects[from].left + w / 2 + dx;
+      target = rects.filter((q, i) => i !== from && q.left + q.width / 2 < cx).length;
+      wrap.style.transform = `translateX(${dx}px)`;
+      wraps.forEach((o, i) => {
+        if (o !== wrap) o.style.transform = from < target && i > from && i <= target ? `translateX(${-w}px)` : from > target && i < from && i >= target ? `translateX(${w}px)` : '';
+      });
+    };
+    h.pointermove = (ev) => {
+      if (ev.pointerId !== pid) return;
+      const dx = ev.clientX - x0;
+      if (!on) {
+        if (Math.hypot(dx, ev.clientY - y0) <= 5) return;
+        if (!held) { stop(); return; }   // a touch that moved before the hold: the strip scrolls instead
+        begin();
+      }
+      place(dx);
+    };
+    h.pointerup = (ev) => {
+      if (ev.pointerId !== pid) return;
+      const was = on, box = list.getBoundingClientRect();
+      const out = ev.clientY < box.top - 40 || ev.clientY > box.bottom + 40;
+      stop();
+      if (!was) return;
+      reset(); swallow();
+      if (!out && target !== from) { tabs.move(r.id, target); strip.querySelector('[data-doc="' + r.id + '"]')?.focus(); sayPlace(r.id); }
+    };
+    h.pointercancel = (ev) => { if (ev.pointerId === pid) cancel(); };
+    for (const k of Object.keys(h)) list.addEventListener(k, h[k]);
+    if (touch) {
+      list.addEventListener('touchmove', noScroll, { passive: false });
+      timer = setTimeout(() => { held = true; begin(); }, 350);
+    }
+    document.addEventListener('keydown', onKey, true);
+  }
+
   tabs.add = async ({ name } = {}) => {
     const d = new Doc();
     d.load({ meta: { name: name || freshName(), units: newDrawingUnits() } });
@@ -83,7 +172,7 @@ export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, save
     if (d.dirty) {
       const k = await ask({
         title: t('doctabs.close.title'), text: t('doctabs.close.text', { name: d.meta.name }),
-        buttons: [['cancel', t('doctabs.close.cancel'), 'btn-line'], ['discard', t('doctabs.close.discard'), 'btn-line'], ['save', t('doctabs.close.save'), 'btn-plot']],
+        buttons: [['cancel', t('doctabs.close.cancel'), 'btn-line'], ['discard', t('doctabs.close.discard'), 'btn-line btn-danger'], ['save', t('doctabs.close.save'), 'btn-plot']],
       });
       if (k === 'cancel' || !k) return false;
       if (k === 'save') {
@@ -135,15 +224,23 @@ export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, save
       const d = tabs.docOf(r.id), on = r.id === tabs.active;
       const b = el('button', { type: 'button', role: 'tab', className: 'cc-doctab', 'aria-selected': String(on), tabIndex: on ? 0 : -1, title: d.meta.source || d.meta.name, dataset: { doc: String(r.id) } },
         el('span', { className: 'cc-doctab-name' }, d.meta.name), d.dirty ? el('span', { className: 'cc-doctab-dirty', title: t('doctabs.unsaved') }, '●') : null);
-      b.addEventListener('click', () => { if (!on) tabs.switchTo(r.id); });
+      b.addEventListener('click', () => { if (!on && !swallowing) tabs.switchTo(r.id); });
       b.addEventListener('keydown', (e) => {
         const i = tabs.list.indexOf(r);
+        if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {   // 0.14 MW.482: move this tab one place
+          e.preventDefault(); e.stopPropagation();
+          if (tabs.move(r.id, i + (e.key === 'ArrowRight' ? 1 : -1))) strip.querySelector('[data-doc="' + r.id + '"]')?.focus();
+          sayPlace(r.id);
+          return;
+        }
         const go = e.key === 'ArrowRight' ? tabs.list[i + 1] : e.key === 'ArrowLeft' ? tabs.list[i - 1] : null;
         if (go) { e.preventDefault(); tabs.switchTo(go.id).then(() => strip.querySelector('[data-doc="' + go.id + '"]')?.focus()); }
       });
       const x = el('button', { type: 'button', className: 'cc-doctab-x', title: t('doctabs.close', { name: d.meta.name }), 'aria-label': t('doctabs.close', { name: d.meta.name }) }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }));
       x.addEventListener('click', (e) => { e.stopPropagation(); tabs.close(r.id); });
-      return el('span', { className: 'cc-doctab-wrap' + (on ? ' is-on' : '') }, b, x);
+      const wrap = el('span', { className: 'cc-doctab-wrap' + (on ? ' is-on' : '') }, b, x);
+      wrap.addEventListener('pointerdown', (e) => startDrag(e, r, wrap));
+      return wrap;
     });
     // link the panes' views (Q.5): pressed while linked; only useful with panes
     const linkTool = () => {

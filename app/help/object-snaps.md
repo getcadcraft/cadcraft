@@ -3,7 +3,7 @@ title: Snap to points on objects
 summary: Use object snaps, Ortho and the grid to pick exact endpoints, midpoints, centers and intersections with the mouse.
 section: tasks
 order: 20
-keywords: osnap, object snap, endpoint, midpoint, center, intersection, perpendicular, quadrant, nearest, node, insertion, ortho, grid, f3, f8, f7, polar tracking, polar, polarang, object snap tracking, otrack, tracking, f10, f11
+keywords: osnap, object snap, endpoint, midpoint, center, intersection, perpendicular, quadrant, nearest, node, insertion, ortho, grid, f3, f8, f7, polar tracking, polar, polarang, object snap tracking, otrack, tracking, f10, f11, deferred perpendicular, temporary tracking point, tt, tk, tracking, point filters, .x, .y, .xy
 ---
 
 ## What you will make
@@ -25,7 +25,7 @@ The snaps you can use are:
 | Center | The center of circles and arcs, and of polyline arc segments |
 | Quadrant | The 0, 90, 180 and 270 degree points of circles and arcs |
 | Intersection | Where two objects cross |
-| Perpendicular | The point on an object square to the last point (needs a base point) |
+| Perpendicular | The point on an object square to the last point. For a line's first point there is no last point yet: the marker says "deferred" and the foot is worked out once the next point is known (see [Start a line square to an object](topic:object-snaps#start-a-line-square-to-an-object)) |
 | Tangent | The point on a circle or arc where a line from the last point just touches it. With no last point yet (a line's first point), the marker says "deferred": the touch point is worked out once the next point is known, so a line from Tangent to Tangent touches both circles |
 | Nearest | The nearest point on any object |
 | Node | Point objects |
@@ -65,6 +65,18 @@ You should see a circle centered exactly on the crossing.
 
 The new line runs from the middle of the left side and stops exactly on the circle.
 
+## Start a line square to an object
+
+Perpendicular also works for a line's **first** point, before there is anything to measure from.
+
+1. Type `L` and press {{key:Enter}}.
+2. Type `PER` and press {{key:Enter}}, then move the crosshair onto a line, an arc, a circle or a polyline segment. The marker reads `Perpendicular (deferred)`. Click.
+3. Give the second point. The line starts at the foot of the perpendicular from that point, so it leaves the object square to it.
+
+The second point can be deferred too: `TAN` on a circle draws a line square to the first object that just touches the circle; `PER` on a second object draws a line square to both. A line and a circle give a line through the circle's center; two lines must be parallel, or CadCraft says so and asks again. If the foot falls past the end of the object, the line starts on its extension. Ellipses and splines give no deferred perpendicular.
+
+Perpendicular is one of the snaps that is on to begin with, so a click on the middle part of an object for a line's first point is read this way too. If you want the line to start where you click, hold {{key:Shift}} for that click or untick Perpendicular. Of the drawing commands, {{cmd:LINE}} takes a deferred point.
+
 ## Skip a snap for one click
 
 Hold {{key:Shift}} while you click. Object snaps are ignored for that click, and the point goes exactly where the crosshair is (or along the Ortho direction, if Ortho is on).
@@ -101,6 +113,36 @@ Type `FROM` (or `FRO`) at any prompt that asks for a point to place the point at
 3. At `Offset from the base point`, type `@300,0` (or `300,0`: the offset always counts from the base), `@300<45`, or point the way you want and type `300`. Move along a line with {{ui:Polar}} or {{ui:Track}} on and the distance follows that line.
 
 The command carries on as if you had clicked that point. {{key:Enter}} at either step drops From and asks for the point again.
+
+## A temporary tracking point (TT)
+
+When you only need a tracking line once, type `TT` at any prompt that asks for a point:
+
+1. Start the command, for example `C` for a circle, type `TT` and press {{key:Enter}}.
+2. At `Temporary tracking point`, click the point to line up with, such as a corner. A small cross marks it. Nothing is drawn there.
+3. Move away from it level or plumb. A dotted line follows. Type a distance, such as `25`, or click.
+
+It works with {{ui:Track}} off as well. You can give more than one before the point itself. The temporary points are forgotten as soon as the prompt has its point. {{key:Enter}} at `Temporary tracking point` goes back without adding one.
+
+## Level and plumb steps (TRACKING)
+
+Type `TK` (or `TRACKING`) at a point prompt to reach a point by steps that run only level or plumb, without drawing helper lines:
+
+1. At `First tracking point`, click where to start from.
+2. At `Next point (Enter to end)`, move the crosshair the way you want to go and type a distance, or click: a click is held level or plumb with the last step. Typed coordinates such as `@20,5` are taken as typed.
+3. Repeat as often as needed, then press {{key:Enter}}. The command gets the last point.
+
+For example, in {{cmd:LINE}}: `TK`, click a corner, move up and type `10`, move right and type `20`, {{key:Enter}}. The line starts 20 to the right of the corner and 10 above it.
+
+## Point filters (.X, .Y, .XY)
+
+A filter takes one coordinate from one point and the other from another:
+
+1. At a point prompt type `.X` and press {{key:Enter}}. The prompt reads `.X of`.
+2. Click a point, such as the end of a line. Only its X is taken.
+3. At `(need Y)`, click another point, such as the midpoint of a second line. Its Y completes the point.
+
+`.Y` works the other way round and then asks `(need X)`. `.XY` takes the whole point, since a flat drawing has no height to ask for; it is there for scripts and habits that use it. Snaps, snap words and typed coordinates work at each step. In a turned UCS the coordinates are those of the UCS. There is no filter for height (`.Z`, `.XZ`, `.YZ`).
 
 ## Grid
 

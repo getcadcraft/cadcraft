@@ -15,6 +15,7 @@ keywords: limits, not built, multisim, spice, models, accuracy
 - **More analyses.** No noise, temperature sweep, Monte Carlo, Fourier or DC sweep in the panel yet.
 - **Other instruments.** The meter reads DC voltage; there is no wattmeter, signal generator window or logic analyzer.
 - **Boards.** Printed circuit boards are not part of this add-on.
+- **Automatic wires.** Route joins what you click. It does not route every unwired net of a net list in one go, does not draw buses, does not reroute while a part is dragged, and is not in the other schematic add-ons. It has not been tried on drawings above 500 parts.
 
 ## How far to trust it
 

@@ -137,7 +137,7 @@ export function installLispUi({ root, engine, host, print, ask, focusCommandLine
       loadedList.replaceChildren(...(session.loaded.size ? [...session.loaded.values()].map((f) => el('li', {},
         el('span', { className: 'cc-al-name' }, f.name),
         el('span', { className: 'cc-al-meta' }, f.kind === 'dcl' ? t('appload.dialogfile') : f.commands.length ? f.commands.join(', ') : t('appload.nocommands')),
-        btn(t('appload.unload'), () => { const gone = session.unload(f.name); say(t('appload.unloaded', { name: f.name, n: gone.length })); }, { dataset: { alUnload: f.name } }),
+        btn(t('appload.unload'), () => { const gone = session.unload(f.name); say(t('appload.unloaded', { name: f.name, n: gone.length })); }, { className: 'btn-line btn-sm-cc btn-danger', dataset: { alUnload: f.name } }),
         su.some((x) => x.name === f.name) ? el('span', { className: 'cc-al-tag' }, t('appload.instartup'))
           : btn(t('appload.addstartup'), () => { if (setStartup([...su, { name: f.name, text: f.text, kind: f.kind }])) say(t('appload.startup.added', { name: f.name })); }, { dataset: { alStartup: f.name } }),
       )) : [el('li', { className: 'cc-al-empty' }, t('appload.loaded.none'))]));
@@ -146,11 +146,11 @@ export function installLispUi({ root, engine, host, print, ask, focusCommandLine
         el('span', { className: 'cc-al-name' }, f.name),
         el('span', { className: 'cc-al-meta' }, new Date(f.at || 0).toLocaleString()),
         btn(t('appload.loadagain'), () => loadAll([f], say), { dataset: { alReload: f.name } }),
-        btn(t('appload.remove'), () => store.set(HISTORY_KEY, hist.filter((x) => x.name !== f.name))),
+        btn(t('appload.remove'), () => store.set(HISTORY_KEY, hist.filter((x) => x.name !== f.name)), { className: 'btn-line btn-sm-cc btn-danger' }),
       )) : [el('li', { className: 'cc-al-empty' }, t('appload.history.none'))]));
       startupList.replaceChildren(...(su.length ? su.map((f) => el('li', {},
         el('span', { className: 'cc-al-name' }, f.name),
-        btn(t('appload.remove'), () => setStartup(su.filter((x) => x.name !== f.name)), { dataset: { alStartupRemove: f.name } }),
+        btn(t('appload.remove'), () => setStartup(su.filter((x) => x.name !== f.name)), { className: 'btn-line btn-sm-cc btn-danger', dataset: { alStartupRemove: f.name } }),
       )) : [el('li', { className: 'cc-al-empty' }, t('appload.startup.none'))]));
     }
     const loadBtn = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-al-load': '', onclick: () => act(async () => loadAll(await readApps(await pickFiles({ accept: '.lsp,.dcl,.fas,.vlx,.arx,.crx,.dbx,.dvb,.craft,.lua' }), say), say)) }, t('appload.loadfile'));
@@ -171,7 +171,7 @@ export function installLispUi({ root, engine, host, print, ask, focusCommandLine
           btn(t('appload.support.clear'), () => { store.set(SUPPORT_KEY, ''); show(); say(t('appload.support.cleared')); }, { dataset: { alSupportClear: '' } })));
     })() : null;
     const dlg = el('dialog', { className: 'cc-dialog cc-appload', 'aria-labelledby': 'cc-al-h' },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-al-h' }, t('appload.title'))),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-al-h' }, t('appload.title'))),
       el('div', { className: 'cc-al-body' },
         el('div', { className: 'cc-al-actions' }, loadBtn, addonBtn, el('span', { className: 'cc-note' }, t('appload.drop'))),
         msg,
@@ -180,7 +180,7 @@ export function installLispUi({ root, engine, host, print, ask, focusCommandLine
         el('h3', { className: 'cc-al-h' }, t('appload.startup.title')), el('p', { className: 'cc-note' }, t('appload.startup.note')), startupList,
         el('h3', { className: 'cc-al-h' }, t('appload.history.title')), historyList,
         el('details', { className: 'cc-al-refused' }, el('summary', {}, t('appload.refused.title')), el('p', { className: 'cc-note' }, t('appload.refused.text')))),
-      el('div', { className: 'cc-plot-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-al-close': '', onclick: () => dlg.close() }, t('appload.close'))));
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-al-close': '', onclick: () => dlg.close() }, t('appload.close'))));
     dlg.addEventListener('dragover', (e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); });
     dlg.addEventListener('drop', (e) => { e.preventDefault(); const files = [...(e.dataTransfer?.files || [])]; act(async () => loadAll(await readApps(files, say), say)); });
     dlg.addEventListener('keydown', (e) => e.stopPropagation());
@@ -201,12 +201,16 @@ export function installLispUi({ root, engine, host, print, ask, focusCommandLine
     return true;
   };
 
+  // MW.592: the support folder of a sheet set (supportfolder-ui.js) runs its scripts and sets its aliases through these
+  host.runLispFiles = (files) => runLoad(files, { startup: true });
+  host.applyAliasText = (text) => { applyAliases(ctx, String(store.text(ALIAS_KEY) || '') + '\n' + text); return parseAliases(text, { lookup: ctx.lookup }).entries.length; };   // your own aliases first, the folder's after: the folder wins a clash
+
   // ---- aliases ----
   host.aliasText = () => store.text(ALIAS_KEY);
   host.aliasEdit = () => new Promise((done) => {
     const imported = engine.aliasImport;
     engine.aliasImport = null;
-    const area = el('textarea', { className: 'cc-al-text', spellcheck: false, rows: 18, 'aria-label': t('aliases.editor.label'), 'data-alias-text': '' });
+    const area = el('textarea', { className: 'cc-al-text field-cc', spellcheck: false, rows: 18, 'aria-label': t('aliases.editor.label'), 'data-alias-text': '' });
     area.value = imported ?? (store.text(ALIAS_KEY) || TEMPLATE());
     const errs = el('ul', { className: 'cc-al-errors', 'aria-live': 'polite', 'data-alias-errors': '' });
     const check = () => {
@@ -224,9 +228,9 @@ export function installLispUi({ root, engine, host, print, ask, focusCommandLine
       dlg.close();
     };
     const dlg = el('dialog', { className: 'cc-dialog cc-aliases', 'aria-labelledby': 'cc-alias-h' },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-alias-h' }, t('aliases.editor.title'))),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-alias-h' }, t('aliases.editor.title'))),
       el('div', { className: 'cc-al-body' }, el('p', { className: 'cc-note' }, t('aliases.editor.note')), area, errs),
-      el('div', { className: 'cc-plot-foot' },
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' },
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: async () => { const [f] = await pickFiles({ multiple: false, accept: '.pgp,.txt' }); if (f) { area.value = decodeSource(await f.arrayBuffer()); check(); } } }, t('aliases.import')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => host.saveBlob?.('cadcraft-aliases.pgp', exportPgp(ctx), 'text/plain') }, t('aliases.export')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => dlg.close() }, t('aliases.cancel')),
@@ -280,7 +284,7 @@ export function installLispUi({ root, engine, host, print, ask, focusCommandLine
   // of everything). The file is still the text underneath ("Edit as text", Import, Export), so a note in it and a shared file survive.
   host.optionKeysEdit = ({ recent = [] } = {}) => new Promise((done) => {
     let cat = { commands: {}, every: {} };
-    const area = el('textarea', { className: 'cc-al-text', spellcheck: false, rows: 10, 'aria-label': t('optkeys.editor.label'), 'data-optkeys-text': '' });
+    const area = el('textarea', { className: 'cc-al-text field-cc', spellcheck: false, rows: 10, 'aria-label': t('optkeys.editor.label'), 'data-optkeys-text': '' });
     area.value = store.text(OPTKEY_KEY) || OPTKEY_TEMPLATE();
     const errs = el('ul', { className: 'cc-al-errors', 'aria-live': 'polite', 'data-optkeys-errors': '' });
     const rows = el('tbody', { 'data-optkeys-rows': '' });
@@ -367,7 +371,7 @@ export function installLispUi({ root, engine, host, print, ask, focusCommandLine
       dlg.close();
     };
     const dlg = el('dialog', { className: 'cc-dialog cc-aliases cc-optkeys', 'aria-labelledby': 'cc-optkeys-h' },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-optkeys-h' }, t('optkeys.editor.title'))),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-optkeys-h' }, t('optkeys.editor.title'))),
       el('div', { className: 'cc-al-body' },
         el('p', { className: 'cc-note' }, t('optkeys.editor.note')),
         el('div', { className: 'cc-ok-add', 'data-optkeys-add': '' }, field('cc-ok-cmd', t('optkeys.col.command'), cmdSel), field('cc-ok-opt', t('optkeys.col.option'), optSel), field('cc-ok-key', t('optkeys.col.yours'), keyIn), addBtn),
@@ -375,7 +379,7 @@ export function installLispUi({ root, engine, host, print, ask, focusCommandLine
         el('h3', { className: 'cc-ok-h' }, t('optkeys.list.title')),
         empty, el('div', { className: 'cc-ok-scroll' }, table), blocked, errs,
         (textBox.append(el('summary', {}, t('optkeys.astext')), el('p', { className: 'cc-note' }, t('optkeys.astext.note')), area), textBox)),
-      el('div', { className: 'cc-plot-foot' },
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' },
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: async () => { const [f] = await pickFiles({ multiple: false, accept: '.txt' }); if (f) { area.value = decodeSource(await f.arrayBuffer()); check(); } } }, t('optkeys.import')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => { applyOptionKeys(area.value, { lookup: ctx.lookup }); host.saveBlob?.('cadcraft-option-letters.txt', optionKeysExport(), 'text/plain'); applyOptionKeys(store.text(OPTKEY_KEY), { lookup: ctx.lookup }); } }, t('optkeys.export')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => dlg.close() }, t('aliases.cancel')),
@@ -403,9 +407,9 @@ export function installLispUi({ root, engine, host, print, ask, focusCommandLine
     const ok = () => { result = [...list.selectedOptions].map((o) => o.value); dlg.close(); };
     list.addEventListener('dblclick', ok);
     const dlg = el('dialog', { className: 'cc-dialog cc-db', 'aria-labelledby': 'cc-db-h' },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-db-h' }, title)),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-db-h' }, title)),
       el('div', { className: 'cc-al-body' }, el('label', { className: 'cc-dcl-field' }, el('span', {}, t('delblocks.dialog.filter')), filter), list, el('p', { className: 'cc-note' }, t('delblocks.dialog.note'))),
-      el('div', { className: 'cc-plot-foot' },
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' },
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => dlg.close() }, t('aliases.cancel')),
         el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-db-ok': '', onclick: ok }, t('delblocks.dialog.ok'))));
     dlg.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && e.target !== filter) { e.preventDefault(); ok(); } });

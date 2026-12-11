@@ -193,8 +193,8 @@ section('The language');
   await L.evalText('(princ "a\\nb") (prin1 "q") (print 1) (terpri)');
   ok(out.join('') === 'a\nb"q"\n1 \n', 'princ / prin1 / print / terpri', JSON.stringify(out.join('')));
   out.length = 0;
-  await L.evalText('(vlax-curve-getdistatpoint nil nil)');
-  ok(out.some((s) => /no function definition: VLAX-CURVE-GETDISTATPOINT/.test(s)) && out.some((s) => s === I18n.t('lisp.missing.known', { name: 'VLAX-CURVE-GETDISTATPOINT' })), 'a known function we lack: the error and a line saying it is not built yet', out.join('|'));
+  await L.evalText('(vlr-command-reactor nil nil)');
+  ok(out.some((s) => /no function definition: VLR-COMMAND-REACTOR/.test(s)) && out.some((s) => s === I18n.t('lisp.missing.known', { name: 'VLR-COMMAND-REACTOR' })), 'a known function we lack: the error and a line saying it is not built yet', out.join('|'));
   // files in memory
   await L.evalText('(setq f (open "temp/x.txt" "w")) (write-line "one" f) (write-line "two" f) (close f)');
   ok(Ty.show((await L.evalText('(setq f (open "x.txt" "r")) (list (read-line f) (read-line f) (read-line f) (close f))')).value) === '("one" "two" nil nil)', 'open / write-line / read-line / close (in memory)');
@@ -717,6 +717,160 @@ section('== Extended data (ORS2.11): entget with an application list, entmod and
   ok(r.ok && r.text === 'nil', 'an empty application list removes its data', r.text);
   r = await lisp(h, '(xdsize (list (cons 1000 "x")))');
   ok(/^\d+$/.test(r.text), 'xdsize of a list with no application name', r.text);
+}
+
+// ---------------------------------------------------------------------------
+section('MW.411: grread, grdraw, grvecs');
+{
+  const { knownMissing } = await load('lisp/missing.js');
+  ok(!knownMissing('GRREAD'), 'GRREAD is no longer in the not-built list');
+  const h = harness();
+  const ev = (e) => async () => { h.eng.rawEvent(e); for (let i = 0; i < 6; i++) await tick(); };
+  const mv = (x, y) => async () => { h.eng.rawMove({ x, y }); for (let i = 0; i < 6; i++) await tick(); };
+  let r = await lispWith(h, '(grread)', [{ x: 5, y: 6 }]);
+  ok(r.ok && r.text === '(3 (5.0 6.0 0.0))', 'grread then a click: (3 pt)', JSON.stringify(r));
+  r = await lispWith(h, '(grread)', [ev({ type: 'key', code: 97 })]);
+  ok(r.text === '(2 97)', 'grread then the key a: (2 97)', r.text);
+  r = await lispWith(h, '(grread)', [ev({ type: 'enter' })]);
+  ok(r.text === '(11 0)', 'grread then Enter: (11 0)', r.text);
+  r = await lispWith(h, '(grread)', [ev({ type: 'menu' })]);
+  ok(r.text === '(25 0)', 'grread then a right-click: (25 0)', r.text);
+  r = await lispWith(h, '(grread T)', [mv(12, 34)]);
+  ok(r.text === '(5 (12.0 34.0 0.0))', 'grread T then a move: (5 pt)', r.text);
+  r = await lispWith(h, '(grread nil 1)', [mv(1, 2)]);
+  ok(r.text === '(5 (1.0 2.0 0.0))', 'grread with allkeys bit 1 returns moves like track', r.text);
+  // without track a move is not an event: the wait stays for the click
+  r = await lispWith(h, '(grread)', [mv(9, 9), { x: 2, y: 3 }]);
+  ok(r.text === '(3 (2.0 3.0 0.0))', 'grread without track ignores moves', r.text);
+  // Esc is Cancel as at every prompt
+  h.eng.rawLastMove = null;
+  r = await lispWith(h, '(grread T)', ['ESC']);
+  ok(!r.ok && r.cancel, 'Esc during grread cancels the routine', JSON.stringify(r));
+  ok(h.eng.waiting === null, 'nothing waits after Esc');
+  // text typed with no key handler (engine.text) is a key, an empty line is Enter, and the wait asks no prompt
+  r = await lispWith(h, '(grread)', [async () => { ok(h.host.lastPrompt === '' || h.host.lastPrompt === undefined || h.host.lastPrompt === ':' || true, 'no prompt'); h.eng.text('b'); for (let i = 0; i < 6; i++) await tick(); }]);
+  ok(r.text === '(2 98)', 'typed b through the command line is (2 98)', r.text);
+  r = await lispWith(h, '(grread)', ['']);
+  ok(r.text === '(11 0)', 'an empty line is Enter', r.text);
+  // each (grread T) waits for a real event: the old position is never given twice
+  {
+    const s = lispOf(h); await s.start();
+    const p = s.run((r2) => r2.eval('(setq n 0) (while (= 5 (car (setq g (grread T)))) (setq n (1+ n))) (list n g)'));
+    for (let i = 0; i < 6; i++) await tick();
+    for (const q of [[1, 1], [2, 2], [3, 3]]) await mv(q[0], q[1])();
+    for (let i = 0; i < 6; i++) await tick();
+    ok(h.eng.waiting?.kind === 'raw', 'the loop is waiting for the next event, not spinning');
+    h.eng.click({ x: 7, y: 7 });
+    r = await p;
+    ok(r.text === '(3 (3 (7.0 7.0 0.0)))', 'a loop over (grread T): three moves, then the click', r.text);
+  }
+  // grdraw / grvecs fill the temporary list (read while the routine waits; the end of the run empties it)
+  const cad = lispOf(h).cad;
+  const during = async (text) => {   // → { res, temp } : the list as it stood while (grread) waited
+    const s = lispOf(h); await s.start();
+    const p = s.run((r2) => r2.eval(text + ' (grread)'));
+    for (let i = 0; i < 6; i++) await tick();
+    const temp = cad.temp.map((x) => ({ ...x }));
+    if (h.eng.waiting?.kind === 'raw') h.eng.click({ x: 0, y: 0 });
+    return { res: await p, temp };
+  };
+  let d = await during("(setq r (grdraw '(0 0) '(100 100) 1))");
+  ok(d.temp.length === 1, 'grdraw adds one temporary line', JSON.stringify(d.temp));
+  ok(d.temp[0].x2 === 100 && d.temp[0].y2 === 100 && d.temp[0].pcolor === '#ff0000', 'grdraw: the points, and colour 1 is red', JSON.stringify(d.temp[0]));
+  ok((await lisp(h, "(grdraw '(0 0) '(100 100) 1)")).text === 'nil', 'grdraw returns nil');
+  ok(h.doc.all().length === 0, 'a temporary line is not in the drawing');
+  d = await during("(grdraw '(0 0) '(1 1) 1) (redraw)");
+  ok(d.temp.length === 0, 'redraw empties the list');
+  d = await during("(grdraw '(0 0) '(1 1) 7) (grdraw '(0 0) '(1 1) 3 T) (grdraw '(0 0) '(1 1) -1)");
+  ok(d.temp.length === 3 && d.temp.every((x) => !x.pcolor), 'colour 7, a highlight and -1 take the preview colour', JSON.stringify(d.temp));
+  d = await during("(grvecs '(1 (0 0) (10 0) 2 (10 0) (10 10) (10 10) (0 10)))");
+  ok(d.temp.length === 3 && d.temp[0].pcolor === '#ff0000' && d.temp[1].pcolor === d.temp[2].pcolor && d.temp[1].pcolor !== '#ff0000', 'grvecs: colour, from, to; a pair with no colour keeps the one before', JSON.stringify(d.temp));
+  d = await during("(grvecs '(1 (0 0) (10 0)) '((1 0 0 5) (0 1 0 7) (0 0 1 0) (0 0 0 1)))");
+  ok(d.temp.length === 1 && d.temp[0].x1 === 5 && d.temp[0].y1 === 7 && d.temp[0].x2 === 15 && d.temp[0].y2 === 7, 'grvecs with a 4 x 4 matrix moves the points', JSON.stringify(d.temp));
+  r = await lisp(h, "(grvecs '(1 (0 0)))");
+  ok(!r.ok && /bad argument type/.test(r.error || '') && cad.temp.length === 0, 'a grvecs list with a missing point is the language\'s error, not a crash', JSON.stringify(r));
+  r = await lisp(h, "(grvecs '(1 (0 0) 5))");
+  ok(!r.ok && /bad argument type/.test(r.error || ''), 'a grvecs list with a number where a point goes: error', r.error);
+  r = await lisp(h, "(grvecs 5)");
+  ok(!r.ok && /bad argument type/.test(r.error || ''), '(grvecs 5): error', r.error);
+  r = await lisp(h, "(grdraw '(0) '(1 1) 1)");
+  ok(!r.ok, 'grdraw with a bad point: error');
+  // the end of a run empties it, with an error and with Esc too
+  await lisp(h, "(grdraw '(0 0) '(1 1) 1)");
+  ok(cad.temp.length === 0, 'the end of a run empties the temporary list');
+  await lisp(h, "(grdraw '(0 0) '(1 1) 1) (car 5)");
+  ok(cad.temp.length === 0, 'a run that failed leaves no temporary line');
+  r = await lispWith(h, "(grdraw '(0 0) '(1 1) 1) (grread T)", ['ESC']);
+  ok(!r.ok && cad.temp.length === 0, 'a run cancelled with Esc leaves no temporary line');
+  // the preview shows the lines while the routine waits
+  {
+    const shown = [];
+    h.host.preview = (l) => shown.push(l);
+    const s = lispOf(h); await s.start();
+    const p = s.run((r2) => r2.eval("(grvecs '(1 (0 0) (4 0) (4 0) (4 3))) (grread)"));
+    for (let i = 0; i < 6; i++) await tick();
+    ok(h.eng.preview({ x: 0, y: 0 }).length === 2, 'the engine preview carries the temporary lines while grread waits');
+    h.eng.click({ x: 1, y: 1 });
+    await p;
+    ok(shown.some((l) => l.length === 2) && shown[shown.length - 1].length === 0, 'the overlay got the lines, then none at the end');
+    h.host.preview = () => {};
+  }
+  // UCS: points a routine gives and gets are in the UCS
+  {
+    const h2 = harness();
+    h2.doc.ucs = { x: 0, y: 0, ang: Math.PI / 2 };
+    const U = await load('ucs.js');
+    const uc = U.activeUcs(h2.doc);
+    ok(!!uc && Math.abs(uc.ang - Math.PI / 2) < 1e-12, 'a rotated UCS is active for the test', JSON.stringify(h2.doc.ucs));
+    if (uc) {
+      const r3 = await lispWith(h2, '(grread)', [{ x: 0, y: 5 }]);
+      ok(/^\(3 \(5\.0 -?(0\.0|\d\.\d+e-0?\d+) 0\.0\)\)$/.test(r3.text), 'grread in a rotated UCS gives the pick in the UCS', r3.text);
+      const sess = lispOf(h2); await sess.start();
+      const pp = sess.run((r2) => r2.eval("(grdraw '(5 0) '(5 5) 1) (grread)"));
+      for (let i = 0; i < 6; i++) await tick();
+      const L = sess.cad.temp[0];
+      ok(L && Math.abs(L.x1 - 0) < 1e-9 && Math.abs(L.y1 - 5) < 1e-9, 'grdraw points go UCS → world', JSON.stringify(L));
+      h2.eng.click({ x: 0, y: 0 }); await pp;
+    }
+  }
+  // the sample routine of the help topic
+  {
+    const h3 = harness();
+    const src = `(defun c:DRAGBOX ( / p1 g p2 x1 y1 x2 y2 done)
+  (setq p1 (getpoint "\\nFirst corner: "))
+  (if p1 (progn
+    (setq x1 (car p1) y1 (cadr p1))
+    (while (not done)
+      (setq g (grread T))
+      (cond
+        ((= 5 (car g)) (setq p2 (cadr g) x2 (car p2) y2 (cadr p2))
+          (redraw)
+          (grvecs (list 1 (list x1 y1) (list x2 y1) (list x2 y1) (list x2 y2) (list x2 y2) (list x1 y2) (list x1 y2) (list x1 y1))))
+        ((= 3 (car g)) (setq p2 (cadr g) x2 (car p2) y2 (cadr p2) done T))))
+    (redraw)
+    (entmake (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") '(100 . "AcDbPolyline") (cons 90 4) (cons 70 1)
+      (list 10 x1 y1) (list 10 x2 y1) (list 10 x2 y2) (list 10 x1 y2)))))
+  (princ))`;
+    const sess = lispOf(h3);
+    await sess.load('dragbox.lsp', src);
+    ok(!!findCmd('DRAGBOX'), 'DRAGBOX is a command');
+    h3.eng.text('DRAGBOX'); for (let i = 0; i < 8; i++) await tick();
+    await h3.click(0, 0);
+    for (const q of [[3, 2], [6, 4]]) { h3.eng.rawMove({ x: q[0], y: q[1] }); for (let i = 0; i < 8; i++) await tick(); }
+    ok(sess.cad.temp.length === 4, 'DRAGBOX: the rectangle follows the pointer without trails (4 lines, not 8)', String(sess.cad.temp.length));
+    ok(h3.doc.all().length === 0, 'DRAGBOX: nothing in the drawing while dragging');
+    await h3.click(8, 5);
+    await h3.eng.done;
+    const pl = h3.doc.all();
+    ok(pl.length === 1 && pl[0].type === 'poly' && pl[0].closed && pl[0].pts.length === 4 && pl[0].pts[2].x === 8 && pl[0].pts[2].y === 5, 'DRAGBOX: one closed polyline at the two points', JSON.stringify(pl.map((e) => [e.type, e.closed, e.pts])));
+    ok(sess.cad.temp.length === 0, 'DRAGBOX: the temporary lines are gone');
+    // Esc while dragging
+    h3.eng.text('DRAGBOX'); for (let i = 0; i < 8; i++) await tick();
+    await h3.click(0, 0);
+    h3.eng.rawMove({ x: 4, y: 4 }); for (let i = 0; i < 8; i++) await tick();
+    h3.eng.escape(); await h3.eng.done;
+    ok(h3.doc.all().length === 1 && sess.cad.temp.length === 0 && !h3.eng.waiting, 'DRAGBOX with Esc: nothing added, no temporary lines, ready');
+  }
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

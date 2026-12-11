@@ -4,7 +4,7 @@
  * browser-dwf.mjs — 0.13 PR intake (getcadcraft/cadcraft #13 and #14): in the real page, PLOT opens, the DWF… button opens the DWF6
  * properties dialog, Download DWF gives a "(DWF V06.00)" package with a ZIP behind it, and a drawing with a block of many solids
  * (SOLID corners in outline order, overlapping fills) draws and picks without a page error. Run ONLY as (one Chromium at a time):
- *   flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/dev/test/browser-dwf.mjs [--build lab]
+ *   flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/0.14/test/browser-dwf.mjs [--build lab]
  * Needs the root session of tools/cadcraft-test/admin.php (as browser-cmp-pdf.mjs).
  */
 import { execFileSync } from 'node:child_process';

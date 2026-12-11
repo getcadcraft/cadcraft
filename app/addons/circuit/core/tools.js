@@ -14,15 +14,14 @@ import { lineChart, eng } from './charts.js';
 export const LIMITS = { netlistBytes: 2e6, tranSteps: 20000, sweepPoints: 2000, ibisBytes: 20e6 };
 
 export const TOOLS_CSS = `
-.cr-fold{border:1px solid var(--ws-line,rgba(127,127,127,.35));border-radius:.3rem}
 .cr-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.3rem .5rem;font-weight:600}
 .cr-fold>summary::-webkit-details-marker{display:none}
 .cr-fold>summary .bi{transition:transform .12s}.cr-fold[open]>summary .bi{transform:rotate(90deg)}
 .cr-foldbody{display:flex;flex-direction:column;gap:.4rem;padding:.2rem .5rem .5rem}
 .cr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.3rem .5rem}
 .cr-f{display:flex;flex-direction:column;gap:.1rem;min-width:0}.cr-f>span{font-size:.9em;opacity:.85}
-.cr-f input,.cr-f select,.cr-f textarea,.cr-text{background:#fff;color:#111;border:1px solid #9aa5b1;border-radius:.2rem;padding:.15rem .3rem;font:inherit;width:100%;box-sizing:border-box}
-.cr-text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;min-height:9rem;resize:vertical;white-space:pre}
+.cr-f input,.cr-f select,.cr-f textarea,.cr-text{width:100%;box-sizing:border-box}
+.cr-text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-height:9rem;resize:vertical;white-space:pre}
 .cr-f textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;min-height:2.6rem;resize:vertical}
 .cr-wide{grid-column:1/-1}.cr-sub{margin:.2rem 0 0;font-size:1em;font-weight:600}
 .cr-tools2{display:flex;flex-direction:column;gap:.4rem;margin-top:.4rem}
@@ -32,7 +31,7 @@ const fx = (v, d = 4) => (Number.isFinite(v) ? Number(v.toPrecision(d)).toString
 
 export function mountTools(doc, { t, getSheet, download, storage }) {
   const h = (tag, attrs = {}, kids = []) => { const e = doc.createElement(tag); for (const k in attrs) { if (k === 'text') e.textContent = attrs[k]; else if (attrs[k] !== false && attrs[k] !== undefined) e.setAttribute(k, attrs[k] === true ? '' : attrs[k]); } e.append(...kids.filter(Boolean)); return e; };
-  const btn = (key, run, attrs = {}) => { const b = h('button', { type: 'button', class: 'cr-btn', text: t(key), ...attrs }); b.addEventListener('click', run); return b; };
+  const btn = (key, run, attrs = {}) => { const b = h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', text: t(key), ...attrs }); b.addEventListener('click', run); return b; };
   const fold = (id, body) => h('details', { class: 'cr-fold', 'data-cr-tool': id }, [h('summary', {}, [h('span', { text: t('circuit.' + id + '.title') }), h('i', { class: 'bi bi-chevron-right', 'aria-hidden': 'true' })]), h('div', { class: 'cr-foldbody' }, body)]);
   const note = (key, vars, cls = 'cr-note') => h('p', { class: cls, text: t(key, vars || {}) });
   const table = (rows, attrs = {}) => { const tb = h('table', { class: 'cr-table', ...attrs }); for (const r of rows) tb.append(h('tr', r.attrs || {}, [h(r.head ? 'th' : 'td', { text: r.cells[0] }), ...r.cells.slice(1).map((c) => h(r.head ? 'th' : 'td', { class: r.head ? '' : 'n', text: c }))])); return tb; };
@@ -41,14 +40,14 @@ export function mountTools(doc, { t, getSheet, download, storage }) {
   const kept = (k, d) => { try { const v = storage && storage.get(k); return v === undefined || v === null ? d : v; } catch { return d; } };
   const field = (ns, key, def, { unit = '', wide = false, area = false, choices = null } = {}) => {
     const id = 'cr-' + ns + '-' + key, saved = kept(ns + '.' + key, def);
-    const inp = choices ? h('select', { id, ['data-cr-' + ns]: key }, choices.map((c) => h('option', { value: c, text: t('circuit.' + ns + '.' + key + '.' + c) }))) : area ? h('textarea', { id, ['data-cr-' + ns]: key, rows: 2, spellcheck: 'false' }) : h('input', { id, ['data-cr-' + ns]: key, autocomplete: 'off', spellcheck: 'false' });
+    const inp = choices ? h('select', { class: 'field-cc',  id, ['data-cr-' + ns]: key }, choices.map((c) => h('option', { value: c, text: t('circuit.' + ns + '.' + key + '.' + c) }))) : area ? h('textarea', { class: 'field-cc',  id, ['data-cr-' + ns]: key, rows: 2, spellcheck: 'false' }) : h('input', { class: 'field-cc',  id, ['data-cr-' + ns]: key, autocomplete: 'off', spellcheck: 'false' });
     inp.value = String(saved); if (choices && !choices.includes(inp.value)) inp.value = def;
     inp.addEventListener('change', () => keep(ns + '.' + key, inp.value));
     return { el: h('label', { class: 'cr-f' + (wide || area ? ' cr-wide' : ''), for: id }, [h('span', { text: t('circuit.' + ns + '.f.' + key) + (unit ? ' (' + unit + ')' : '') }), inp]), inp, num: () => parseValue(inp.value.trim()), text: () => inp.value };
   };
 
   // ------------------------------------------------------------------------------------------------ Netlist (SPICE)
-  const spiceText = h('textarea', { class: 'cr-text', 'data-cr-spice': 'text', spellcheck: 'false', 'aria-label': t('circuit.spice.text'), maxlength: LIMITS.netlistBytes });
+  const spiceText = h('textarea', { class: 'cr-text field-cc', 'data-cr-spice': 'text', spellcheck: 'false', 'aria-label': t('circuit.spice.text'), maxlength: LIMITS.netlistBytes });
   spiceText.value = kept('spice.text', '');
   spiceText.addEventListener('change', () => keep('spice.text', spiceText.value.slice(0, 200000)));
   const spiceOut = h('div', { class: 'cr-results', 'data-cr-out': 'spice', 'aria-live': 'polite' });
@@ -100,7 +99,7 @@ export function mountTools(doc, { t, getSheet, download, storage }) {
     ]),
     spiceGaps,
     spiceText,
-    h('div', { class: 'cr-row' }, [btn('circuit.spice.run', runSpice, { 'data-cr-spice-act': 'run', class: 'cr-btn is-primary' })]),
+    h('div', { class: 'cr-row' }, [btn('circuit.spice.run', runSpice, { 'data-cr-spice-act': 'run', class: 'cr-btn is-primary btn-plot btn-xs-cc' })]),
     spiceOut,
   ]);
 
@@ -173,7 +172,7 @@ export function mountTools(doc, { t, getSheet, download, storage }) {
     h('div', { class: 'cr-grid' }, ['kind', 'vin', 'fline', 'l', 'c', 'r', 'f', 'duty', 'vf', 'ron', 'roff'].map((k) => pf[k].el)),
     h('h4', { class: 'cr-sub', text: t('circuit.power.tables') }), note('circuit.power.tablehelp'), note('circuit.power.tablewarn', null, 'cr-warn'),
     h('div', { class: 'cr-grid' }, ['scond', 'seon', 'seoff', 'dcond', 'derr', 'vref', 'tamb', 'thermal'].map((k) => pf[k].el)),
-    h('div', { class: 'cr-row' }, [btn('circuit.power.run', runPower, { 'data-cr-power-act': 'run', class: 'cr-btn is-primary' })]),
+    h('div', { class: 'cr-row' }, [btn('circuit.power.run', runPower, { 'data-cr-power-act': 'run', class: 'cr-btn is-primary btn-plot btn-xs-cc' })]),
     powerOut,
   ]);
   showFor();
@@ -182,7 +181,7 @@ export function mountTools(doc, { t, getSheet, download, storage }) {
   let ibisFile = null, ibisLast = null;
   const ibisOut = h('div', { class: 'cr-results', 'data-cr-out': 'ibis', 'aria-live': 'polite' }), ibisInfo = h('p', { class: 'cr-note', 'data-cr-ibis-info': '1' });
   const bf = {
-    model: { inp: h('select', { id: 'cr-ibis-model', 'data-cr-ibis': 'model' }) },
+    model: { inp: h('select', { class: 'field-cc',  id: 'cr-ibis-model', 'data-cr-ibis': 'model' }) },
     corner: field('ibis', 'corner', 'typ', { choices: ['typ', 'min', 'max'] }), edge: field('ibis', 'edge', 'rise', { choices: ['rise', 'fall'] }),
     z0: field('ibis', 'z0', '50', { unit: 'Ω' }), td: field('ibis', 'td', '1n', { unit: 's' }), rs: field('ibis', 'rs', '0', { unit: 'Ω' }),
     cload: field('ibis', 'cload', '3p', { unit: 'F' }), rload: field('ibis', 'rload', '', { unit: 'Ω' }), vinh: field('ibis', 'vinh', '2.0', { unit: 'V' }), vinl: field('ibis', 'vinl', '0.8', { unit: 'V' }),
@@ -226,7 +225,7 @@ export function mountTools(doc, { t, getSheet, download, storage }) {
     ]),
     ibisInfo,
     h('div', { class: 'cr-grid' }, ['model', 'corner', 'edge', 'z0', 'td', 'rs', 'cload', 'rload', 'vinh', 'vinl'].map((k) => bf[k].el)),
-    h('div', { class: 'cr-row' }, [btn('circuit.ibis.run', runIbis, { 'data-cr-ibis-act': 'run', class: 'cr-btn is-primary' })]),
+    h('div', { class: 'cr-row' }, [btn('circuit.ibis.run', runIbis, { 'data-cr-ibis-act': 'run', class: 'cr-btn is-primary btn-plot btn-xs-cc' })]),
     ibisOut,
   ]);
 

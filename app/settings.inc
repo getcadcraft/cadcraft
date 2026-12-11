@@ -18,6 +18,7 @@
  *              axis icon (the X/Y icon on the Model tab, an X/Y/Z triad on the 3D tab) / view cube (m3d/viewcube.js: at Top on the Model tab, where a click opens the 3D tab looking from there) / none
  *   trimDrag   TRIM / EXTEND, a drag on an empty spot: a freehand path (default) / a window, crossing (0.6 DF.13)
  *   autocomplete  drawing autocomplete: ghost geometry from the drawing's own patterns, Tab accepts (default; 0.8 EG.54) / off
+ *   solveDrag  constrained geometry follows in the preview while you drag: on (default) / off (MW.530)
  *   selTotals  the selection's length and area in the status bar: on (default) / off (0.6 DF.4)
  *   tabs       sheet tabs: full names (default) / sheet numbers only (WL.9; the number from the open sheet set, else the
  *              name's first word when it reads like one; the tooltip keeps the whole name)
@@ -65,6 +66,15 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.typedcoords.hint') ?></p>
 </fieldset>
+<?php /* FX.842: Enter on part of a command name (cmdmatch.js; cadcraft.js settings.cmdMatch) */ ?>
+<fieldset data-sec-group="keys" class="shell-set" data-cc-cmdmatch-set>
+  <legend><?= Lang::e('set.cmdmatch') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('set.cmdmatch') ?>">
+    <label><input type="radio" name="ccCmdMatch" value="on"> <i class="bi bi-lightning-charge" aria-hidden="true"></i> <?= Lang::e('set.cmdmatch.on') ?></label>
+    <label><input type="radio" name="ccCmdMatch" value="off"> <i class="bi bi-slash-circle" aria-hidden="true"></i> <?= Lang::e('set.cmdmatch.off') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.cmdmatch.hint') ?></p>
+</fieldset>
 <?php /* ORS.25: commands typed on any keyboard layout; the keypad decimal key (keylayout.js) */ ?>
 <fieldset data-sec-group="keys" class="shell-set" data-cc-keylayout-set>
   <legend><?= Lang::e('keylayout.set.legend') ?></legend>
@@ -99,13 +109,27 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('ui.settings.markmenu.hint') ?></p>
   <label class="cc-mm-ctx"><?= Lang::e('ui.settings.markmenu.ring') ?>
-    <select name="ccMarkCtx">
+    <select name="ccMarkCtx" class="field-cc">
       <option value="none"><?= Lang::e('markmenu.ctx.none') ?></option>
       <option value="sel"><?= Lang::e('markmenu.ctx.sel') ?></option>
     </select></label>
   <div class="cc-mm-grid" data-mm-grid role="group" aria-label="<?= Lang::e('ui.settings.markmenu.ring') ?>"></div>
   <p class="shell-hint-text"><?= Lang::e('ui.settings.markmenu.slots.hint') ?></p>
   <p class="cc-set-btns"><button type="button" class="btn-line btn-sm-cc" data-mm-reset><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> <?= Lang::e('ui.settings.markmenu.reset') ?></button></p>
+</fieldset>
+<fieldset data-sec-group="keys" class="shell-set" data-objmenu-settings>
+  <legend><?= Lang::e('ui.settings.objmenu') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('ui.settings.objmenu') ?>">
+    <label><input type="radio" name="ccObjMenu" value="off"> <i class="bi bi-circle" aria-hidden="true"></i> <?= Lang::e('ui.settings.objmenu.off') ?></label>
+    <label><input type="radio" name="ccObjMenu" value="on"> <i class="bi bi-record-circle" aria-hidden="true"></i> <?= Lang::e('ui.settings.objmenu.on') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('ui.settings.objmenu.hint') ?></p>
+  <label class="cc-mm-ctx"><?= Lang::e('ui.settings.objmenu.panel') ?>
+    <select name="ccObjKind" class="field-cc"></select></label>
+  <label class="cc-mm-ctx"><?= Lang::e('ui.settings.objmenu.list') ?>
+    <input type="text" name="ccObjList" class="field-cc" autocomplete="off" spellcheck="false"></label>
+  <p class="shell-hint-text"><?= Lang::e('ui.settings.objmenu.list.hint') ?></p>
+  <p class="cc-set-btns"><button type="button" class="btn-line btn-sm-cc" data-om-reset><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> <?= Lang::e('ui.settings.objmenu.reset') ?></button></p>
 </fieldset>
 <?php /* My tools (0.5 DR.9): mytools-ui.js fills this — buttons of your own, their keys, JSON and CUIx import */ ?>
 <fieldset data-sec-group="keys" class="shell-set" data-mytools-settings><legend><?= Lang::e('mytools.legend') ?></legend></fieldset>
@@ -118,6 +142,15 @@
     <label><input type="radio" name="ccCursor" value="full"> <i class="bi bi-border-inner" aria-hidden="true"></i> <?= Lang::e('set.full_screen') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.crosshair_pick_box_drawing') ?></p>
+</fieldset>
+<?php /* MW.179: a right-button drag that starts on a selected object (rightdrag-ui.js) */ ?>
+<fieldset data-sec-group="pointer" class="shell-set" data-cc-rightdrag-set>
+  <legend><?= Lang::e('rdrag.set') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('rdrag.set') ?>">
+    <label><input type="radio" name="ccRightDrag" value="menu"> <i class="bi bi-menu-button" aria-hidden="true"></i> <?= Lang::e('rdrag.set.menu') ?></label>
+    <label><input type="radio" name="ccRightDrag" value="pan"> <i class="bi bi-arrows-move" aria-hidden="true"></i> <?= Lang::e('rdrag.set.pan') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('rdrag.set.hint') ?></p>
 </fieldset>
 <fieldset data-sec-group="pointer" class="shell-set" data-cc-pointer-set>
   <legend><?= Lang::e('set.pointer') ?></legend>
@@ -214,6 +247,14 @@
   <p class="shell-hint-text"><?= Lang::e('set.seltotals.hint') ?></p>
 </fieldset>
 <fieldset data-sec-group="edit" data-sec-group-label="<?= Lang::e('set.group.edit') ?>" class="shell-set">
+  <legend><?= Lang::e('set.solvedrag') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('set.solvedrag') ?>">
+    <label><input type="radio" name="ccSolveDrag" value="on"> <i class="bi bi-diagram-3" aria-hidden="true"></i> <?= Lang::e('set.solvedrag.on') ?></label>
+    <label><input type="radio" name="ccSolveDrag" value="off"> <i class="bi bi-slash-circle" aria-hidden="true"></i> <?= Lang::e('set.solvedrag.off') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.solvedrag.hint') ?></p>
+</fieldset>
+<fieldset data-sec-group="edit" class="shell-set">
   <legend><?= Lang::e('set.trimdrag') ?></legend>
   <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('set.trimdrag') ?>">
     <label><input type="radio" name="ccTrimDrag" value="path"> <i class="bi bi-pencil" aria-hidden="true"></i> <?= Lang::e('set.trimdrag.path') ?></label>
@@ -323,6 +364,18 @@
     <label><input type="radio" name="ccForeignLocks" value="off"> <i class="bi bi-eye-slash" aria-hidden="true"></i> <?= Lang::e('set.flock.off') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.flock.hint') ?></p>
+</fieldset>
+<?php /* MW.260: a backup of the previous save, beside the drawing or in one folder (backup-save.js); off by default */ ?>
+<fieldset data-sec-group="files" class="shell-set" data-cc-backup-set>
+  <legend><?= Lang::e('backup.legend') ?></legend>
+  <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('backup.legend') ?>">
+    <label><input type="radio" name="ccBackup" value="off"> <i class="bi bi-slash-circle" aria-hidden="true"></i> <?= Lang::e('backup.off') ?></label>
+    <label><input type="radio" name="ccBackup" value="beside"> <i class="bi bi-files" aria-hidden="true"></i> <?= Lang::e('backup.beside') ?></label>
+    <label><input type="radio" name="ccBackup" value="folder"> <i class="bi bi-folder-symlink" aria-hidden="true"></i> <?= Lang::e('backup.folder') ?></label>
+  </div>
+  <p class="shell-hint-text" data-backup-unavailable hidden><?= Lang::e('backup.unavailable') ?></p>
+  <p data-backup-folder hidden><button type="button" class="btn-line btn-sm-cc" data-backup-choose><i class="bi bi-folder2-open" aria-hidden="true"></i> <?= Lang::e('backup.folder.choose') ?></button> <span class="shell-hint-text" data-backup-folder-name aria-live="polite"></span></p>
+  <p class="shell-hint-text"><?= Lang::e('backup.hint') ?></p>
 </fieldset>
 <?php /* ORS2.13: which view a saved drawing opens on */ ?>
 <fieldset data-sec-group="files" class="shell-set" data-cc-openview-set>

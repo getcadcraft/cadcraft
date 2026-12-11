@@ -16,8 +16,8 @@
  * them for the whole drawing, so they follow any edit on any sheet (main.js runs it after every change).
  */
 
-import { LETTERS, addFieldDefs } from './symbols.js';
-import { fullTag, placeOrder, cmpNumber, flagOn, bridgeLinks } from './model.js';
+import { LETTERS, addFieldDefs, PLC_FIELDS } from './symbols.js';
+import { fullTag, placeOrder, cmpNumber, flagOn, bridgeLinks, terminalLevel } from './model.js';
 import { t } from './text.js';
 
 export const XREF_LINES = 8;
@@ -56,7 +56,7 @@ export function functionOf(model, d) {
 }
 
 /** The extra fields a device carries that an old block definition may lack: lines 2 to 4 of the function text, a bridge tick. */
-const hasExtras = (d) => ['DESC2', 'DESC3', 'DESC4', 'BRIDGE'].some((k) => String(d.attrs?.[k] ?? '').trim() !== '');
+const hasExtras = (d) => ['DESC2', 'DESC3', 'DESC4', 'BRIDGE', ...(d.role === 'plc' ? PLC_FIELDS : [])].some((k) => String(d.attrs?.[k] ?? '').trim() !== '');
 
 // ------------------------------------------------------------------------------------------------ tags
 
@@ -99,19 +99,48 @@ export function autoTag(doc, model, { scheme = 'path', all = false, strip = '-X1
   // terminals: strip + next number
   const terms = model.devices.filter((d) => d.role === 'terminal');
   const usedNo = new Map();
-  for (const d of terms) if (d.tag && String(d.attrs.P1 || '').trim()) { const k = fullTag(d.func, d.loc, d.tag); if (!usedNo.has(k)) usedNo.set(k, new Set()); usedNo.get(k).add(String(d.attrs.P1).trim()); }
+  for (const d of terms) if (d.tag && String(d.attrs.P1 || '').trim()) { const k = fullTag(d.func, d.loc, d.tag); if (!usedNo.has(k)) usedNo.set(k, new Set()); usedNo.get(k).add(terminalLevel(d).no); }
   for (const d of terms.filter((x) => mine(x) && (!x.tag || !String(x.attrs.P1 || '').trim())).sort(placeOrder)) {
     const tag = d.tag || strip;
     const k = fullTag(d.func, d.loc, tag);
     if (!usedNo.has(k)) usedNo.set(k, new Set());
     const used = usedNo.get(k);
     let no = String(d.attrs.P1 || '').trim();
-    if (!no) { let n = 1; while (used.has(String(n))) n++; no = String(n); }
-    used.add(no);
+    if (!no) { let n = 1; while (used.has(String(n))) n++; no = String(n); used.add(no); if (terminalLevel(d).levels > 1) no += '.' + (Math.floor(Number(d.attrs.LEVEL) || 0) || 1); }
+    else used.add(terminalLevel({ attrs: { ...d.attrs, P1: no } }).no);
     doc.update(d.id, { ...d.e, attrs: { ...(d.e.attrs || {}), TAG: tag, P1: no } }, d.space.map);
     out.terminals++;
   }
   return out;
+}
+
+/**
+ * MW.524 Renumber the strip: every strip's terminal blocks get 1, 2, 3 … in drawing order (the place of a block's first part), gaps closed;
+ * the levels of a block keep together ("3.1" to "3.3"). Terminals with no number are left alone. → the number of blocks changed.
+ */
+export function renumberStrips(doc, model) {
+  const strips = new Map();
+  for (const d of model.devices.filter((x) => x.role === 'terminal' && !x.rep && x.tag && String(x.attrs.P1 || '').trim())) {
+    const k = d.fullTag;
+    if (!strips.has(k)) strips.set(k, new Map());
+    const lv = terminalLevel(d), blocks = strips.get(k), bk = lv.no;
+    if (!blocks.has(bk)) blocks.set(bk, []);
+    blocks.get(bk).push({ d, lv });
+  }
+  let changed = 0;
+  for (const blocks of strips.values()) {
+    const list = [...blocks.values()].sort((a, b) => placeOrder(a.map((x) => x.d).sort(placeOrder)[0], b.map((x) => x.d).sort(placeOrder)[0]));
+    list.forEach((parts, i) => {
+      const no = String(i + 1);
+      let did = false;
+      for (const { d, lv } of parts) {
+        const want = lv.levels > 1 ? no + '.' + lv.level : no;
+        if (want !== String(d.attrs.P1).trim()) { doc.update(d.id, { ...d.e, attrs: { ...(d.e.attrs || {}), P1: want } }, d.space.map); did = true; }
+      }
+      if (did) changed++;
+    });
+  }
+  return changed;
 }
 
 /** Devices grouped by full designation: Map fullTag → {tag, coils, contacts, others}. Untagged symbols are left out. */

@@ -8,7 +8,7 @@
  *   ORS2.9 construction geometry in the block editor
  * What a person does: opens AutoCAD's sample drawing, selects a reference, types in Properties, drags and clicks the grips, presses Ctrl+Z,
  * and the result is read back from the drawing. Run it ONLY as (the lead's rule: one Chromium on the server):
- *   flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/dev/test/browser-cmp-blocks.mjs [--row DB.7[,DB.8,ORS2.9]] [--shots dir]
+ *   flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/0.14/test/browser-cmp-blocks.mjs [--row DB.7[,DB.8,ORS2.9]] [--shots dir]
  * Run as root (the test admin session of tools/cadcraft-test/admin.php). Results go to docs/results/0.12/cmp-blocks.json.
  */
 import { execFileSync } from 'node:child_process';
@@ -73,7 +73,7 @@ const findRef = (def, test) => cc(([def, test]) => {
   return null;
 }, [def, test]);
 const select = async (id) => { await cc((i) => { const c = window.cadcraft; const e = c.doc.model.get(i); c.view.fit(c.view.boundsOf(e), 0.3); c.host.setSelection(new Set([i])); c.view.invalidate(true); }, id); await wait(500); };
-const widthOf = (id) => cc(async (i) => { const V = await import('/assets/apps/cadcraft/dev/dyn-values.js'); const c = window.cadcraft; return V.dynRefParams(c.doc, c.doc.model.get(i)).find((p) => p.role === 'D').value; }, id);
+const widthOf = (id) => cc(async (i) => { const V = await import('/assets/apps/cadcraft/0.14/dyn-values.js'); const c = window.cadcraft; return V.dynRefParams(c.doc, c.doc.model.get(i)).find((p) => p.role === 'D').value; }, id);
 const blockOf = (id) => cc((i) => window.cadcraft.doc.model.get(i).block, id);
 const gripOf = (key) => cc((key) => { const g = window.cadcraft.view.state.grips.find((x) => x.key === key); if (!g) return null; const r = document.querySelector('[data-over]').getBoundingClientRect(), s = window.cadcraft.view.toScreen(g.x, g.y); return { x: r.left + s.x, y: r.top + s.y, wx: g.x, wy: g.y }; }, key);
 const dragGrip = async (key, dxWorld, dyWorld) => {
@@ -87,7 +87,7 @@ const dragGrip = async (key, dxWorld, dyWorld) => {
   return true;
 };
 const prop = (key) => page.locator('[data-props] [data-pg-id="' + key + '"]');
-const HELP = fs.readFileSync(path.join(REPO, 'public_html/assets/apps/cadcraft/dev/help/commands.md'), 'utf8');
+const HELP = fs.readFileSync(path.join(REPO, 'public_html/assets/apps/cadcraft/0.14/help/commands.md'), 'utf8');
 const helpHas = (cmd) => HELP.includes('\n### ' + cmd + '\n');
 const zoom = (a, b) => cc(([a, b]) => window.cadcraft.host.zoomWindow(a, b), [a, b]);
 const redraw = async () => { await cc(() => { window.cadcraft.view.invalidate(true); }); await wait(250); };
@@ -117,7 +117,7 @@ const row = (x0, x1, y) => cc(([x0, x1, y]) => {
   return { on, trans, len: xe - xs + 1 };
 }, [x0, x1, y]);
 /** What the screen and the plot walk draws for the reference at x = 300: the number of strokes. */
-const strokesOf = () => cc(async () => { const { walk } = await import('/assets/apps/cadcraft/dev/walk.js'); const c = window.cadcraft; const e = [...c.doc.model.values()].find((x) => x.type === 'insert'); let n = 0; walk(c.doc, [e], { stroke() { n++; }, fill() {}, text() {} }); return n; });
+const strokesOf = () => cc(async () => { const { walk } = await import('/assets/apps/cadcraft/0.14/walk.js'); const c = window.cadcraft; const e = [...c.doc.model.values()].find((x) => x.type === 'insert'); let n = 0; walk(c.doc, [e], { stroke() { n++; }, fill() {}, text() {} }); return n; });
 const undoDepth = () => cc(() => window.cadcraft.doc.undoStack.length);
 
 const ROWS = {
@@ -163,7 +163,7 @@ const ROWS = {
     const gEnd = await gripOf('dyn:16:p2');
     await dragGrip('dyn:16:p1', -8, 0);
     const w3 = await widthOf(w21);
-    const ends = await cc(async (i) => { const V = await import('/assets/apps/cadcraft/dev/dyn-values.js'); const c = window.cadcraft, e = c.doc.model.get(i); const lin = e.dyn.values.find((v) => v.kind === 'linear'); return { x1: lin.p1.x, x2: lin.p2.x }; }, w21);
+    const ends = await cc(async (i) => { const V = await import('/assets/apps/cadcraft/0.14/dyn-values.js'); const c = window.cadcraft, e = c.doc.model.get(i); const lin = e.dyn.values.find((v) => v.kind === 'linear'); return { x1: lin.p1.x, x2: lin.p2.x }; }, w21);
     ok(Math.abs(ends.x2 - 21) < 1e-6 && ends.x1 < -6 && Math.abs(w3 - (21 - ends.x1)) < 1e-6, 'the base grip dragged out widens it (the cursor snaps to the grid) and the far end stays where it was', JSON.stringify({ w3, ends }));
     await undo();
     // the point grip moves the label
@@ -195,7 +195,7 @@ const ROWS = {
     const sink = await cc(() => { const c = window.cadcraft; return [...c.doc.model.values()].find((e) => e.type === 'insert' && e.dyn && c.doc.blocks.get(e.block).dyn.of === 'Sink')?.id ?? null; });
     if (sink !== null) {
       await select(sink);
-      const live = await cc(async (i) => { const V = await import('/assets/apps/cadcraft/dev/dyn-values.js'); const c = window.cadcraft; return V.dynRefParams(c.doc, c.doc.model.get(i)); }, sink);
+      const live = await cc(async (i) => { const V = await import('/assets/apps/cadcraft/0.14/dyn-values.js'); const c = window.cadcraft; return V.dynRefParams(c.doc, c.doc.model.get(i)); }, sink);
       ok(live === null, 'a block whose parameters the file does not drive with actions (the Sink: alignment and visibility) offers no editable distance');
     }
     ok(problems.length === 0, 'no page errors', problems.join(' | '));
@@ -221,8 +221,8 @@ const ROWS = {
     ok(problems.length === 0, 'no page errors', problems.join(' | '));
     // ---- DB.8 round 2: the kinds AutoCAD's AC1032 samples hold
     if (!fs.existsSync(NEWDIR + 'BLOCKROTATIONPARAMETER.dwg')) { console.log('  (no AC1032 samples on this machine: the rest is skipped)'); return; }
-    const val = (id, v) => cc(async ([i, v]) => { const V = await import('/assets/apps/cadcraft/dev/dyn-values.js'); const c = window.cadcraft; return V.dynRefParams(c.doc, c.doc.model.get(i)).find((p) => p.var === v)?.value ?? null; }, [id, v]);
-    const text = (id, v) => cc(async ([i, v]) => { const V = await import('/assets/apps/cadcraft/dev/dyn-values.js'); const c = window.cadcraft; return V.dynRefParams(c.doc, c.doc.model.get(i)).find((p) => p.var === v)?.text ?? null; }, [id, v]);
+    const val = (id, v) => cc(async ([i, v]) => { const V = await import('/assets/apps/cadcraft/0.14/dyn-values.js'); const c = window.cadcraft; return V.dynRefParams(c.doc, c.doc.model.get(i)).find((p) => p.var === v)?.value ?? null; }, [id, v]);
+    const text = (id, v) => cc(async ([i, v]) => { const V = await import('/assets/apps/cadcraft/0.14/dyn-values.js'); const c = window.cadcraft; return V.dynRefParams(c.doc, c.doc.model.get(i)).find((p) => p.var === v)?.text ?? null; }, [id, v]);
     const typeIn = async (key, v) => { const f = prop(key).locator('input'); await f.fill(String(v)); await f.press('Enter'); await wait(500); };
     // rotation: the pointer line turns
     await fresh(); await openSample(NEWDIR + 'BLOCKROTATIONPARAMETER.dwg');

@@ -23,7 +23,7 @@ export function mountPick(doc, { t, editor, index = INDEX }) {
   const st = { row: null, query: '' };
 
   const status = h('p', { class: 'cr-note', 'data-cr-pick': 'status', role: 'status', 'aria-live': 'polite' });
-  const search = h('input', { type: 'search', class: 'cr-input', 'data-cr-pick': 'search', 'aria-label': t('circuit.pick.search'), placeholder: t('circuit.pick.search'), style: 'max-width:none;background:#fff;color:#111', autocomplete: 'off' });
+  const search = h('input', { type: 'search', class: 'cr-input field-cc', 'data-cr-pick': 'search', 'aria-label': t('circuit.pick.search'), placeholder: t('circuit.pick.search'), style: 'max-width:none', autocomplete: 'off' });
   const list = h('div', { class: 'cr-pick-list', 'data-cr-pick': 'list', role: 'group', 'aria-label': t('circuit.pick.list') });
   const card = h('div', { class: 'cr-pick-card', 'data-cr-pick': 'card', hidden: true });
   const current = h('div', { 'data-cr-pick': 'current' });
@@ -41,7 +41,7 @@ export function mountPick(doc, { t, editor, index = INDEX }) {
     if (p) {
       const kids = [h('strong', { text: t('circuit.pick.current') }), ' ', (p.mpn || p.lib) + (p.maker ? ' · ' + p.maker : '') + (p.package ? ' · ' + p.package : '')];
       if (p.row) kids.push(' ', link(p.row.url, t('circuit.pick.datasheet'), { 'data-cr-pick': 'current-sheet' }));
-      const clear = h('button', { type: 'button', class: 'cr-btn', 'data-cr-pick': 'clear', text: t('circuit.pick.clear') });
+      const clear = h('button', { type: 'button', class: 'cr-btn btn-line btn-danger btn-xs-cc', 'data-cr-pick': 'clear', text: t('circuit.pick.clear') });
       clear.addEventListener('click', () => { clearPick(s); editor.commit(); editor.select(s.id); renderCurrent(); status.textContent = t('circuit.pick.cleared'); });
       current.append(h('p', { class: 'cr-note', 'data-cr-pick': 'current-line' }, kids), clear);
     }
@@ -74,16 +74,16 @@ export function mountPick(doc, { t, editor, index = INDEX }) {
     const ctl = h('div', { class: 'cr-row' });
     let getChoice = () => ({});
     if (r.variants) {
-      const sel = h('select', { class: 'cr-input', 'data-cr-pick': 'variant', 'aria-label': t('circuit.pick.variant'), style: 'background:#fff;color:#111' }, r.variants.choices.map((c) => h('option', { value: c.value, text: c.label + ' (' + c.value + (r.variants.unit ? ' ' + r.variants.unit : '') + ')' })));
+      const sel = h('select', { class: 'cr-input field-cc', 'data-cr-pick': 'variant', 'aria-label': t('circuit.pick.variant') }, r.variants.choices.map((c) => h('option', { value: c.value, text: c.label + ' (' + c.value + (r.variants.unit ? ' ' + r.variants.unit : '') + ')' })));
       ctl.append(h('label', { text: t('circuit.pick.variant') + ' ' }), sel); getChoice = () => ({ variant: sel.value });
     }
     const mant = seriesOf(r, index);
     if (mant) {
-      const m = h('select', { class: 'cr-input', 'data-cr-pick': 'mantissa', 'aria-label': t('circuit.pick.mantissa'), style: 'background:#fff;color:#111' }, mant.map((x) => h('option', { value: String(x), text: String(x) })));
-      const d = h('select', { class: 'cr-input', 'data-cr-pick': 'decade', 'aria-label': t('circuit.pick.decade'), style: 'background:#fff;color:#111' }, decadesFor(s.type).map((x) => h('option', { value: x.suffix, text: x.suffix === '' ? t('circuit.pick.unit.' + s.type) : x.suffix + t('circuit.pick.unit.' + s.type) })));
+      const m = h('select', { class: 'cr-input field-cc', 'data-cr-pick': 'mantissa', 'aria-label': t('circuit.pick.mantissa') }, mant.map((x) => h('option', { value: String(x), text: String(x) })));
+      const d = h('select', { class: 'cr-input field-cc', 'data-cr-pick': 'decade', 'aria-label': t('circuit.pick.decade') }, decadesFor(s.type).map((x) => h('option', { value: x.suffix, text: x.suffix === '' ? t('circuit.pick.unit.' + s.type) : x.suffix + t('circuit.pick.unit.' + s.type) })));
       ctl.append(h('label', { text: t('circuit.pick.value') + ' ' }), m, d); const prev = getChoice; getChoice = () => ({ ...prev(), mantissa: m.value, suffix: d.value });
     }
-    const apply = h('button', { type: 'button', class: 'cr-btn is-primary', 'data-cr-pick': 'apply', text: t('circuit.pick.apply', { tag: s.tag || s.type }) });
+    const apply = h('button', { type: 'button', class: 'cr-btn is-primary btn-plot btn-xs-cc', 'data-cr-pick': 'apply', text: t('circuit.pick.apply', { tag: s.tag || s.type }) });
     apply.addEventListener('click', () => {
       const sym = selSym(); if (!sym) { renderCurrent(); return; }
       const plan = planFor(r, sym.type, getChoice(), index);

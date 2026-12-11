@@ -991,9 +991,9 @@ export function activate(api) {
     const acts = mk('div', 'ap-actions');
     acts.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.25rem;margin:0.5rem 0 0.75rem';   // add-ons bring no stylesheet: layout only
     for (const [command, label] of ACTIONS) {
-      const b = mk('button', 'btn-line btn-sm-cc ap-act', t(label));
+      const b = mk('button', 'btn-line btn-xs-cc ap-act', t(label));
       b.type = 'button';
-      b.style.cssText = 'font-size:0.8125rem;padding:0.125rem 0.5rem;line-height:1.4';
+      
       b.title = t('cmd.' + command.toLowerCase() + '.help');
       b.setAttribute('data-ap-cmd', command);
       b.addEventListener('click', () => { api.commands.run(command).catch(() => {}); });
@@ -1037,7 +1037,7 @@ export function activate(api) {
     if (!el) return;
     const D = el.ownerDocument;
     const mk = (tag, cls, text) => { const n = D.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
-    const btn = (label, fn, attr) => { const b = mk('button', 'btn-line btn-sm-cc', label); b.type = 'button'; b.style.cssText = 'font-size:0.8125rem;padding:0.125rem 0.5rem;line-height:1.4'; b.setAttribute('data-ap-grade', attr); b.addEventListener('click', fn); return b; };
+    const btn = (label, fn, attr) => { const b = mk('button', 'btn-line btn-xs-cc', label); b.type = 'button'; b.setAttribute('data-ap-grade', attr); b.addEventListener('click', fn); return b; };
     const e = selectedPiece();
     grading.id = e?.id ?? null;
     if (!e) { el.replaceChildren(mk('p', 'ap-hint', t('grading.pick'))); return; }
@@ -1045,7 +1045,7 @@ export function activate(api) {
     if (!d) { el.replaceChildren(mk('p', 'ap-hint', t('err.newer'))); return; }
     const out = [];
     // size range
-    const sizes = mk('input'); sizes.type = 'text'; sizes.value = d.sizes ? d.sizes.list.join(' ') : ''; sizes.placeholder = 'XS S M L XL'; /* i18n-ignore: size codes */ sizes.setAttribute('data-ap-sizes', ''); sizes.style.width = '100%';
+    const sizes = mk('input'); sizes.type = 'text'; sizes.className = 'field-cc'; sizes.value = d.sizes ? d.sizes.list.join(' ') : ''; sizes.placeholder = 'XS S M L XL'; /* i18n-ignore: size codes */ sizes.setAttribute('data-ap-sizes', ''); sizes.style.width = '100%';
     const base = mk('select', 'select-cc'); base.setAttribute('data-ap-base', '');
     for (const s of d.sizes ? d.sizes.list : []) { const o = mk('option', '', s); o.value = s; base.append(o); }
     if (d.sizes) base.value = d.sizes.base;
@@ -1079,7 +1079,7 @@ export function activate(api) {
     d.sizes.list.forEach((s, i) => {
       const tr = mk('tr'); tr.append(mk('td', '', s + (s === d.sizes.base ? ' ' + t('grading.isbase') : '')));
       for (const axis of [0, 1]) {
-        const td = mk('td'); const inp = mk('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.style.width = '4.5rem'; inp.value = String(+rule[2 * i + axis].toFixed(3));
+        const td = mk('td'); const inp = mk('input'); inp.type = 'text'; inp.className = 'field-cc'; inp.inputMode = 'decimal'; inp.style.width = '4.5rem'; inp.value = String(+rule[2 * i + axis].toFixed(3));
         inp.setAttribute('data-ap-cell', s + ':' + 'xy'[axis]);
         if (s === d.sizes.base) inp.disabled = true;
         inp.addEventListener('change', () => { const v = Number(inp.value.replace(',', '.')); if (!Number.isFinite(v)) { inp.value = String(rule[2 * i + axis]); return; } const r2 = rule.slice(); r2[2 * i + axis] = v; changePiece('GRADE', e, (x) => setRule(x, grading.key, r2)); });
@@ -1101,7 +1101,7 @@ export function activate(api) {
     const libSel = mk('select', 'select-cc'); libSel.setAttribute('data-ap-lib', '');
     const o0 = mk('option', 'select-placeholder', t('grading.lib.choose')); o0.value = ''; libSel.append(o0);
     for (const x of library) { const o = mk('option', '', x.name); o.value = x.name; libSel.append(o); }
-    const libName = mk('input'); libName.type = 'text'; libName.placeholder = t('grading.lib.name'); libName.setAttribute('data-ap-libname', ''); libName.style.width = '9rem';
+    const libName = mk('input'); libName.type = 'text'; libName.className = 'field-cc'; libName.placeholder = t('grading.lib.name'); libName.setAttribute('data-ap-libname', ''); libName.style.width = '9rem';
     libRow.append(libSel,
       btn(t('opt.lib.apply'), () => { const x = findRule(libSel.value); if (!x) return; changePiece('GRADERULE', e, (y) => setRule(y, grading.key, ruleFor(x, y.sizes, y.u))); }, 'lib-apply'),
       libName,
@@ -1131,7 +1131,7 @@ export function activate(api) {
       s.addEventListener('change', () => { settings[key] = s.value === 'true' ? true : s.value === 'false' ? false : s.value; save(); });
       return s;
     };
-    const text = (key) => { const i = d.createElement('input'); i.type = 'text'; i.value = String(settings[key] ?? ''); i.placeholder = fmt(sizesFor(unitsOfDoc(api.doc)).sa, unitsOfDoc(api.doc)); i.setAttribute('data-ap-setting', key); i.addEventListener('change', () => { settings[key] = i.value.trim(); save(); }); return i; };
+    const text = (key) => { const i = d.createElement('input'); i.type = 'text'; i.className = 'field-cc'; i.value = String(settings[key] ?? ''); i.placeholder = fmt(sizesFor(unitsOfDoc(api.doc)).sa, unitsOfDoc(api.doc)); i.setAttribute('data-ap-setting', key); i.addEventListener('change', () => { settings[key] = i.value.trim(); save(); }); return i; };
     const tb = select('toolbar', [['false', t('off')], ['true', t('on')]]);
     tb.addEventListener('change', () => showToolbar(settings.toolbar));
     row(t('set.toolbar'), tb);

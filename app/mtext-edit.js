@@ -15,6 +15,7 @@ import { parse } from './mtext.js';
 import { fontName, familyOf } from './font.js';
 import { createFontPicker } from './font-picker.js';
 import { aciHex } from './doc.js';
+import { colorButton } from './color-dialog.js';   // FX.843
 
 const escText = (s) => s.replace(/\\/g, '\\\\').replace(/\{/g, '\\{').replace(/\}/g, '\\}');
 const bgr = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n & 255) << 16) | (n & 0xff00) | (n >> 16); };   // #rrggbb → 0xBBGGRR (the \c code)
@@ -123,8 +124,12 @@ export function formatBar({ box, base, t, el, ha, onAlign, onChange, sizeUnits }
   const size = el('input', { type: 'text', inputMode: 'decimal', className: 'cc-input cc-te-size', title: t('tedit.size.title'), 'aria-label': t('tedit.size'), dataset: { teSize: '' } });
   size.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); box.focus(); } });   // leaving the box fires its one 'change' (FX.94: a hand-fired one as well applied the size twice)
   size.addEventListener('change', () => { const v = parseFloat(String(size.value).replace(',', '.')); if (v > 0) sizeUnits(v, box.ownerDocument.getSelection()); sync(); });
-  const color = el('input', { type: 'color', className: 'cc-te-color', title: t('tedit.color'), 'aria-label': t('tedit.color'), value: '#ff0000', dataset: { teColor: '' } });
-  color.addEventListener('input', () => run('foreColor', color.value));
+  // FX.843: our own color dialog (a text run holds a true color); the selection is kept across it and put back for the command
+  const color = colorButton({ value: '#ff0000', asHex: true, label: t('tedit.color'), className: 'cc-te-color', dataset: { teColor: '' } });
+  let kept = null;
+  color.addEventListener('mousedown', (e) => e.preventDefault());
+  color.addEventListener('click', () => { const sel = box.ownerDocument.getSelection(); kept = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null; }, true);
+  color.addEventListener('input', () => { if (kept) { const sel = box.ownerDocument.getSelection(); sel.removeAllRanges(); sel.addRange(kept); } run('foreColor', color.value); });
   const sym = (ch, title) => { const b = el('button', { type: 'button', className: 'cc-te-fmt', title, 'aria-label': title, dataset: { teSym: ch } }, ch); b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('click', () => { box.focus(); document.execCommand('insertText', false, ch); onChange(); }); return b; };
   const al = (k, label, title) => { const b = el('button', { type: 'button', className: 'cc-te-fmt', title, 'aria-label': title, 'aria-pressed': String(k === ha), dataset: { teAlign: k } }, label); b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('click', () => { onAlign(k); for (const x of bar.querySelectorAll('[data-te-align]')) x.setAttribute('aria-pressed', String(x === b)); }); return b; };
   const bar = el('div', { className: 'cc-te-fbar', role: 'toolbar', 'aria-label': t('tedit.format') },

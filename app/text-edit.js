@@ -27,8 +27,8 @@ export function mountTextEdit(ctx) {
       const jKey = Object.keys(JUSTS).find((k) => JUSTS[k][0] === st.ha && JUSTS[k][1] === st.va);
       const jSel = el('select', { className: 'cc-select', id: 'cc-te-j' }, ...(jKey ? [] : [el('option', { value: '', selected: true }, '—')]),
         ...Object.keys(JUSTS).map((k) => el('option', { value: k, selected: k === jKey }, t('tedit.just.' + k.toLowerCase()))));
-      const ok = el('button', { type: 'button', className: 'cc-te-btn is-primary', title: t('tedit.ok.title') }, t('tedit.ok'));
-      const no = el('button', { type: 'button', className: 'cc-te-btn', title: t('tedit.cancel.title') }, t('tedit.cancel'));
+      const ok = el('button', { type: 'button', className: 'cc-te-btn btn-plot btn-xs-cc is-primary', title: t('tedit.ok.title') }, t('tedit.ok'));
+      const no = el('button', { type: 'button', className: 'cc-te-btn btn-line btn-xs-cc', title: t('tedit.cancel.title') }, t('tedit.cancel'));
       const ta = el('div', { className: 'cc-te-ta', contentEditable: 'true', role: 'textbox', 'aria-multiline': 'true', spellcheck: true, 'aria-label': t('tedit.label'), dataset: { textEdit: '' } });
       ta.dir = 'auto'; ta.style.unicodeBidi = 'plaintext';   // ORS.17: each paragraph takes the direction of its first strong letter while typing
       fillBox(ta, e);
@@ -134,7 +134,7 @@ export function mountTextEdit(ctx) {
         else if (ev.ctrlKey && /^[biu]$/i.test(ev.key)) { dirty = true; }
       });
       // a click outside the editor keeps the text, as in AutoCAD
-      box.addEventListener('focusout', () => setTimeout(() => { if (!box.contains(document.activeElement)) finish(true); }, 0));
+      box.addEventListener('focusout', () => setTimeout(() => { if (!box.contains(document.activeElement) && !document.querySelector('dialog[data-color-dialog]')) finish(true); }, 0));   // FX.843: our color dialog takes the focus for a moment and gives it back
       ctx.cancelEdit = () => finish(false);
       setTimeout(() => { ta.focus(); const r = document.createRange(); r.selectNodeContents(ta); r.collapse(false); const sel = document.getSelection(); sel.removeAllRanges(); sel.addRange(r); }, 0);
     });

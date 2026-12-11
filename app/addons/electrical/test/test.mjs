@@ -4,7 +4,7 @@
  * test.mjs — the Electrical add-on's Node tests (0.4 part 2, track E). Runs the add-on's DOM-free modules on CadCraft's
  * own Doc, saves through CadCraft's DXF and DWG writers and reads back with its readers, so a schematic is checked the way
  * the app keeps it.
- *   node public_html/assets/apps/cadcraft/dev/addons/electrical/test/test.mjs [--build dev] [--verbose] [--keep]
+ *   node public_html/assets/apps/cadcraft/0.14/addons/electrical/test/test.mjs [--build dev] [--verbose] [--keep]
  */
 import path from 'node:path';
 import fs from 'node:fs';

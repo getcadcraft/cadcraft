@@ -9,6 +9,7 @@
  *
  *   installPdfUnder({ root, view, doc }) → { pick(multiple) }     sets view.pdfPaint, view.snapUnder
  */
+import { adjustOf, adjustKey, adjustPixels, colourNeutral } from './picture-adjust.js';   // MW.87
 import { configurePdf, renderRegion, snapIndexOf, pdfInfo } from './pdfhost.js';
 import { findPdf } from './pdfmodel.js';
 import { affineMul as mul } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
@@ -25,6 +26,26 @@ export function installPdfUnder({ root, view, doc }) {
   if (root) configurePdf({ root });
   const entries = new Map();   // "file|page|layers" → { low, crisp, lowBusy, timer, failed, idx }
   const entryOf = (key) => { let e = entries.get(key); if (!e) entries.set(key, (e = { low: null, crisp: null, lowBusy: false, timer: 0, failed: false, idx: null })); return e; };
+
+  // MW.87: a page picture with a viewport's colours; made once per picture and look
+  const toned = new WeakMap();
+  const tonedPage = (src, adj) => {
+    let looks = toned.get(src);
+    if (!looks) toned.set(src, (looks = new Map()));
+    const key = adjustKey(adj);
+    let cv = looks.get(key);
+    if (!cv) {
+      cv = Object.assign(document.createElement('canvas'), { width: src.width, height: src.height });
+      const cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.drawImage(src, 0, 0);
+      const id = cx.getImageData(0, 0, cv.width, cv.height);
+      adjustPixels(id.data, adj);
+      cx.putImageData(id, 0, 0);
+      if (looks.size >= 4) looks.delete(looks.keys().next().value);
+      looks.set(key, cv);
+    }
+    return cv;
+  };
 
   view.pdfPaint = (ctx, list, T, o) => {
     for (const p of list) {
@@ -80,14 +101,14 @@ export function installPdfUnder({ root, view, doc }) {
       }
       const M = mul([S[0], S[1], S[2], S[3], S[4] + o.ox, S[5] + o.oy], [1 / pick.ds, 0, 0, -1 / pick.ds, pick.x0, pick.y0 + pick.h]);
       ctx.transform(M[0], M[1], M[2], M[3], M[4], M[5]);
-      ctx.globalAlpha = p.alpha ?? 1;
+      ctx.globalAlpha = (p.alpha ?? 1) * (o.adj ? 1 - adjustOf(o.adj).fade / 100 : 1);   // MW.87: inside an adjusted sheet viewport
       const f = [];
       if (view.dark) f.push('invert(1) hue-rotate(180deg)');
       if (p.mono) f.push('grayscale(1)');
       if (Number.isFinite(p.contrast) && p.contrast !== 50) f.push('contrast(' + (0.5 + p.contrast / 100).toFixed(2) + ')');
       if (f.length && 'filter' in ctx) ctx.filter = f.join(' ');
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(pick.canvas, 0, 0);
+      ctx.drawImage(o.adj && !colourNeutral(o.adj) ? tonedPage(pick.canvas, o.adj) : pick.canvas, 0, 0);
       ctx.restore();
     }
   };

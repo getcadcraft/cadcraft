@@ -570,6 +570,7 @@
   "fluidpower.limits.filter": "Unha resistencia laminar (lineal): sen atascamento, sen válvula de baipás, sen dependencia da viscosidade, sen volume.",
   "fluidpower.paramdesc.flowmeter.qRated": "Caudal nominal.",
   "fluidpower.paramdesc.flowmeter.dpRated": "Caída de presión ao caudal nominal (pequena).",
+  "fluidpower.limits.flowmeter": "Informa do caudal exacto que o atravesa (\"{id}.q\"); modelado como unha resistencia lineal pequena (un medidor de caída cero real fundiría dúas redes), polo que supón a caída de presión indicada. Sen tempo de resposta.",
   "fluidpower.paramdesc.airsupply.pressure": "Presión manométrica da alimentación (6e5 = 6 bar).",
   "fluidpower.limits.airsupply": "Fonte de presión ideal de capacidade ilimitada á temperatura de referencia: sen compresor, sen secador, sen perdas na liña de alimentación, sen caída de presión baixo carga.",
   "fluidpower.paramdesc.reservoir.volume": "Volume.",

@@ -6,7 +6,7 @@
  * (every node voltage and every pin current, to 1e-12, over the whole run); a switch changed mid-run in both gives the same numbers afterwards and the
  * closed-form RC answer; drawn wires get their net's colour and the current of each drawn segment obeys Kirchhoff and equals the part's current; the
  * state of a lamp and an LED follows the switch; changes() lists exactly what was changed; and a session never touches the drawing (hash before = after).
- *   node public_html/assets/apps/cadcraft/dev/addons/circuit/test/test-livedrawing.mjs [--verbose]
+ *   node public_html/assets/apps/cadcraft/0.14/addons/circuit/test/test-livedrawing.mjs [--verbose]
  */
 import fs from 'node:fs';
 import path from 'node:path';

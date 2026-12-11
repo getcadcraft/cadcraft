@@ -6,7 +6,7 @@
  * draws `marks`) while the panel stays open beside it. Text through t(); names from files only through el() text nodes.
  *
  *   openHistory({ root, el, t, doc, print, ask, local, cloud, cloudRef, localKey, readBytes, currentDrawing, openCopy,
- *                 restore, setMarks, centerOn }) → Promise (closed)
+ *                 restore, setMarks, centerOn, compareFile, clouds }) → Promise (closed; 'file' when Compare with a file… was chosen, MW.230)
  *     local        LocalHistory | null (Studio and the desktop apps keep copies; a browser does not)
  *     cloud        CloudHistory | null, cloudRef() → { drawing, version } | null (the drawing came from the cloud)
  *     localKey()   → the drawing's key for its copies (its file's path), or null (never saved yet)
@@ -19,6 +19,7 @@
  */
 import { cleanLabel, LABEL_MAX } from './drawing-history.js';   // ORS5.1
 import { compareDrawings, markPrims, describe } from './drawing-compare.js';
+import { defaultGap } from './compare-clouds.js';   // MW.230
 import { describeChanges } from './changes.js';   // 0.8 EG.65
 import { mmPerDrawingUnit, unitsOf as fmtUnitsOf, isImperialFormat } from './units.js';
 import { bytes as sizeText } from './ui-util.js';
@@ -45,6 +46,15 @@ export function marksOf(result, blocksOld, blocksNew) {
   return out;
 }
 
+/** The compare as a plain list, sentence by sentence (0.8 EG.65): printed on the command line and copied. R = { from, to, result, blocks }. */
+export function listChangesInWords({ doc, print, t }, R) {
+  const mm = mmPerDrawingUnit(fmtUnitsOf(doc.meta).lunits, doc.meta.units || '');
+  const out = describeChanges(R.result, { blocksA: R.blocks?.a, blocksB: R.blocks?.b, mPerUnit: (mm || 1) / 1000, imperial: isImperialFormat(fmtUnitsOf(doc.meta).lunits) });
+  const text = [t('hist.words.title', { from: R.from, to: R.to }), ...out.lines].join('\n');
+  for (const l of text.split('\n')) print(l);
+  try { navigator.clipboard?.writeText(text).then(() => print(t('hist.words.copied')), () => {}); } catch { /* the list is on the command line */ }
+}
+
 export function openHistory(o) {
   const { root, el, t, doc, print, ask, local, cloud, cloudRef, localKey, readBytes, currentDrawing, openCopy, restore, setMarks, centerOn, labels, nameNow } = o;
   return new Promise((done) => {
@@ -54,7 +64,7 @@ export function openHistory(o) {
     if (local) sources.push('local');
     if (cloud && cloud.available && ref) sources.push('cloud');
     const st = { source: sources[0] || null, rows: { local: null, cloud: null }, error: '', loadErrors: {}, against: 'now', result: null, busy: false, show: true, editing: null, onlyNamed: false };
-    const head = el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-hist-h' }, t('hist.title', { name: doc.meta.name || t('app.the_drawing') })),
+    const head = el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-hist-h' }, t('hist.title', { name: doc.meta.name || t('app.the_drawing') })),
       el('button', { type: 'button', className: 'cc-x', 'aria-label': t('hist.close'), dataset: { histClose: '' } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' })));
     const body = el('div', { className: 'cc-hist-body' });
     const dlg = el('dialog', { className: 'cc-dialog cc-hist', 'aria-labelledby': 'cc-hist-h', dataset: { popout: '' } }, head, body);
@@ -192,15 +202,7 @@ export function openHistory(o) {
       render();
     }
 
-    // the changes as a plain list, sentence by sentence (0.8 EG.65): printed on the command line and copied
-    function listInWords(R) {
-      const mm = mmPerDrawingUnit(fmtUnitsOf(doc.meta).lunits, doc.meta.units || '');
-      const out = describeChanges(R.result, { blocksA: R.blocks?.a, blocksB: R.blocks?.b, mPerUnit: (mm || 1) / 1000, imperial: isImperialFormat(fmtUnitsOf(doc.meta).lunits) });
-      const text = [t('hist.words.title', { from: R.from, to: R.to }), ...out.lines].join('\n');
-      for (const l of text.split('\n')) print(l);
-      try { navigator.clipboard?.writeText(text).then(() => print(t('hist.words.copied')), () => {}); } catch { /* the list is on the command line */ }
-    }
-
+    const fmtGap = () => String(+defaultGap(doc).toPrecision(12));   // MW.230
     function resultView() {
       const R = st.result;
       if (!R) return null;
@@ -232,8 +234,11 @@ export function openHistory(o) {
         el('label', { className: 'cc-hist-show' }, el('input', { type: 'checkbox', checked: st.show, onchange: (e) => { st.show = e.target.checked; setMarks(st.show ? R.marks : null); } }), ' ', t('hist.show_on_drawing')),
         items.length ? el('ul', { className: 'cc-hist-items' }, ...items) : null,
         items.length >= MAX_ROWS ? el('p', { className: 'cc-note' }, t('hist.result.more', { n: MAX_ROWS })) : null,
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => listInWords(R) }, t('hist.words')), ' ',
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => { st.result = null; setMarks(null); render(); } }, t('hist.result.clear')));
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => listChangesInWords(o, R) }, t('hist.words')), ' ',
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => { st.result = null; setMarks(null); render(); } }, t('hist.result.clear')),
+        !same && o.clouds ? el('div', { className: 'cc-cmpbar-clouds' }, el('label', { htmlFor: 'cc-hist-gap' }, t('cmpf.gap')),
+          el('input', { type: 'text', className: 'cc-input cc-cmpbar-gap', id: 'cc-hist-gap', value: st.gap ?? fmtGap(), autocomplete: 'off', inputMode: 'decimal', oninput: (e) => { st.gap = e.target.value; } }),
+          el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { histClouds: '' }, onclick: () => o.clouds(R.result, R.blocks, st.gap ?? fmtGap()) }, t('cmpf.clouds'))) : null);
     }
 
     function render() {
@@ -274,13 +279,15 @@ export function openHistory(o) {
             r.label ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { act: 'unname' }, onclick: () => setName(r, ''), disabled: st.busy, title: t('hist.name.remove.tip') }, t('hist.name.remove')) : null));
       }));
       const err = st.error || st.loadErrors[st.source];
-      body.replaceChildren(...[tabs, nameBar, filter, against, err ? el('p', { className: 'cc-note cc-hist-error', role: 'alert' }, err) : null, list, status, resultView()].filter(Boolean));   // never null into replaceChildren
+      const withFile = o.compareFile ? el('div', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { histFile: '' }, onclick: () => { wantFile = true; close(); } }, t('cmpf.history'))) : null;   // MW.230
+      body.replaceChildren(...[withFile, tabs, nameBar, filter, against, err ? el('p', { className: 'cc-note cc-hist-error', role: 'alert' }, err) : null, list, status, resultView()].filter(Boolean));   // never null into replaceChildren
     }
 
+    let wantFile = false;
     const close = () => { dlg.close(); };
     dlg.querySelector('[data-hist-close]').addEventListener('click', close);
     dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); close(); } });
-    dlg.addEventListener('close', () => { setMarks(null); dlg.remove(); done(); });
+    dlg.addEventListener('close', () => { setMarks(null); dlg.remove(); done(wantFile ? 'file' : undefined); });
     render();
     root.append(dlg);
     dlg.show();   // not modal: the drawing stays in reach beside it, with the colours on it

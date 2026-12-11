@@ -51,7 +51,7 @@ section('AC.23 assistant tools from the Electrical add-on (grant, answers, bad a
   });
   const names = () => d.list().map((x) => x.name).filter((n) => n.startsWith('addon_electrical_'));
   const WANT = ['devices_list', 'circuits_list', 'checks_run', 'parts_list'].map((n) => 'addon_electrical_' + n);
-  ok(CA.CADCRAFT_API_VERSION === '1.6', 'CadCraft\'s add-on API is 1.6 (api.tools)');
+  ok(parseFloat(CA.CADCRAFT_API_VERSION) >= 1.6, 'CadCraft\'s add-on API is 1.6 or newer (api.tools; 1.7 adds api.symbols)');
   ok(started.list().find((a) => a.id === 'electrical')?.state === 'active', 'the Electrical add-on is active');
   ok(names().length === 0, 'before the grant the assistant is offered none of its tools', names().join());
   const row = started.toolHub.list().find((r) => r.id === 'electrical');

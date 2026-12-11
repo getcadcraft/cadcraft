@@ -249,3 +249,13 @@ export function annoHook(doc, ops) {
   if (annoMulti.on) return;
   for (const op of ops) if ((op.after && Array.isArray(op.after.asl)) || (op.meta && op.after && op.after.annoAll === false)) { annoMulti.on = true; return; }
 }
+
+// ---------------------------------------------------------------------------------------------- MW.568: an annotative style
+
+/** What a NEW dimension takes from the current dimension style when that style is annotative (`st.ann`): the flag, the scale it
+ *  is sized for, and an overall scale of (the style's scale × the annotation scale) so its text stays the style's size on paper. {} when not annotative. */
+export function newDimAnno(doc, st = doc.current.dim) {
+  if (!st?.ann) return {};
+  const a = withAnnotative(doc, {}, true), s = a.as || 1, base = Number.isFinite(st.scale) && st.scale > 0 ? st.scale : 1;
+  return { ...a, st: { ...st, scale: base * s } };
+}

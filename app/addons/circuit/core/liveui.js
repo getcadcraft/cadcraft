@@ -23,7 +23,6 @@ export const LIVE_CSS = `
 .cr-tip{position:absolute;z-index:3;pointer-events:none;background:var(--ws-panel-bg,Canvas);color:inherit;border:1px solid var(--ws-line,rgba(127,127,127,.5));border-radius:.3rem;padding:.25rem .45rem;max-width:18rem;box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:.9em;line-height:1.35}
 .cr-live{display:flex;flex-direction:column;gap:.4rem}
 .cr-live[hidden]{display:none}
-.cr-btn[aria-pressed=true]{background:rgba(37,99,235,.14);border-color:#2563eb}
 .cr-legend{display:flex;flex-direction:column;gap:.15rem;max-width:26rem}
 .cr-legend-bar{height:.6rem;border-radius:.3rem;border:1px solid rgba(127,127,127,.35)}
 .cr-legend-ends{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
@@ -44,17 +43,17 @@ export function mountLive(doc, { t, ed, words }) {
   let raf = 0, last = 0, owed = 0, advA = 0, advW = 0, droppedAt = -1e9, lastF = null, scopes = [], scopeAt = 0, lastRange = '';
 
   // ------------------------------------------------------------------ the panel
-  const toggle = h('button', { type: 'button', class: 'cr-btn is-primary', 'data-cr-live': 'toggle', 'aria-pressed': 'false' }, [icon('activity'), doc.createTextNode(' ' + t('circuit.live.name'))]);
+  const toggle = h('button', { type: 'button', class: 'cr-btn is-primary btn-plot btn-xs-cc', 'data-cr-live': 'toggle', 'aria-pressed': 'false' }, [icon('activity'), doc.createTextNode(' ' + t('circuit.live.name'))]);
   const clock = h('span', { class: 'cr-clock', 'data-cr-live-clock': '1', role: 'timer' });
-  const runBtn = h('button', { type: 'button', class: 'cr-btn', 'data-cr-live': 'run' });
-  const stepBtn = h('button', { type: 'button', class: 'cr-btn', 'data-cr-live': 'step' }, [icon('skip-end-fill'), doc.createTextNode(' ' + t('circuit.live.step'))]);
-  const resetBtn = h('button', { type: 'button', class: 'cr-btn', 'data-cr-live': 'reset' }, [icon('arrow-counterclockwise'), doc.createTextNode(' ' + t('circuit.live.restart'))]);
+  const runBtn = h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', 'data-cr-live': 'run' });
+  const stepBtn = h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', 'data-cr-live': 'step' }, [icon('skip-end-fill'), doc.createTextNode(' ' + t('circuit.live.step'))]);
+  const resetBtn = h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', 'data-cr-live': 'reset' }, [icon('arrow-counterclockwise'), doc.createTextNode(' ' + t('circuit.live.restart'))]);
   const speedId = 'cr-live-speed';
   const speed = h('input', { id: speedId, type: 'range', min: '-9', max: '3', step: '0.25', value: String(speedLog), 'data-cr-live-speed': '1' });
   const speedText = h('span', { class: 'cr-unit', 'data-cr-live-speedtext': '1' });
-  const realBtn = h('button', { type: 'button', class: 'cr-btn', 'data-cr-live': 'realtime', text: t('circuit.live.realtime') });
+  const realBtn = h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', 'data-cr-live': 'realtime', text: t('circuit.live.realtime') });
   const stepId = 'cr-live-dt';
-  const dtInput = h('input', { id: stepId, class: 'cr-input', size: '6', value: '', placeholder: t('circuit.live.auto'), autocomplete: 'off', 'data-cr-live-dt': '1' });
+  const dtInput = h('input', { id: stepId, class: 'cr-input field-cc', size: '6', value: '', placeholder: t('circuit.live.auto'), autocomplete: 'off', 'data-cr-live-dt': '1' });
   const status = h('p', { class: 'cr-status', role: 'status', 'data-cr-live-status': '1' });
   const behindNote = h('p', { class: 'cr-note cr-warn', 'data-cr-live-behind': '1', hidden: '' });
   const legend = h('div', { class: 'cr-legend', 'data-cr-live-legend': '1' });
@@ -139,7 +138,7 @@ export function mountLive(doc, { t, ed, words }) {
         row.append(cb);
       } else {
         const rg = h('input', { id, type: 'range', min: '0', max: '1000', step: '1', value: String(Math.round(c.frac * 1000)), 'data-cr-live-slider': c.key });
-        const tx = h('input', { class: 'cr-input', size: '7', value: c.value, 'aria-label': (c.tag || c.type) + ' ' + c.label, autocomplete: 'off', 'data-cr-live-field': c.key });
+        const tx = h('input', { class: 'cr-input field-cc', size: '7', value: c.value, 'aria-label': (c.tag || c.type) + ' ' + c.label, autocomplete: 'off', 'data-cr-live-field': c.key });
         rg.addEventListener('input', () => { const cur = liveControls().find((q) => q.sym === c.sym && q.key === c.key); if (!cur) return; const txt = fmtSpice(fracToValue(cur, rg.value / 1000)); tx.value = txt; apply(c.sym, c.key, txt); });
         rg.addEventListener('change', () => ed.commit());
         const fin = () => { const v = parseValue(tx.value); tx.classList.toggle('is-bad', !Number.isFinite(v)); apply(c.sym, c.key, tx.value.trim()); ed.commit(); };

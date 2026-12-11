@@ -555,6 +555,87 @@ export function afterEdit(doc, ops) {
   return null;
 }
 
+// ---------------------------------------------------------------- preview while dragging
+
+/**
+ * The drag's own solve (MW.530). `moved` = [{ id, entity }]: the held geometry as the pointer has it now. Runs the
+ * solver on copies (nothing is recorded, no parameter is written) with the moved fields pinned exactly as afterEdit
+ * does, so the click, which goes through doc.change(), ends where the last preview was.
+ * `st` is one drag's state ({} at the start of the drag): the last answer (a warm start), timing, the fallback.
+ * → null (no constraint is touched, or the preview is off / fell back), else
+ *   { ok, refuse, freed, updates: Map(id → entity), conflicts: [cid], names: [text], fellBack?, ms }.
+ */
+export function previewFollow(doc, moved, st = {}) {
+  if (st.off || !doc.constraints.length || !moved.length) return null;
+  if (st.skip && st.last && (st.n = (st.n || 0) + 1) % 2 === 0) return st.last;   // a slow solve: every other pointer move
+  const model = doc.model;
+  const refIds = new Set();
+  for (const c of doc.constraints) for (const r of c.refs) refIds.add(r.e);
+  const hit = moved.filter((m) => refIds.has(m.id));
+  if (!hit.length) return null;
+  const now0 = (typeof performance !== 'undefined' ? performance : Date).now();
+  const mv = new Map(hit.map((m) => [m.id, m.entity]));
+  const pinned = new Set();
+  for (const [id, now] of mv) {
+    const was = model.get(id);
+    if (!was || was.type !== now.type) continue;
+    if (now.type === 'poly' && (was.pts.length !== now.pts.length || was.closed !== now.closed)) continue;
+    for (const f of fieldsOf(now)) {
+      const a = getField(was, f), b = getField(now, f);
+      if (Math.abs(a - b) > 1e-12 * Math.max(1, Math.abs(a))) pinned.add(id + '|' + f);
+    }
+  }
+  if (!pinned.size) return null;
+  const keep = doc.constraints.filter((c) => fits(doc, c));
+  const movedIds = new Set([...pinned].map((k) => +k.split('|')[0]));
+  const wasGet = (id) => model.get(id);
+  const groups = components(keep).filter((g) => g.some((c) => c.refs.some((r) => movedIds.has(r.e))) && residualOk(g, wasGet));
+  if (!groups.length) return null;
+  const warm = st.prev;   // the previous preview's answer: where the followers were a moment ago
+  const get = (id) => mv.get(id) || (warm && warm.get(id)) || model.get(id);
+  let r = solveConstraints(doc, groups.flat(), { pinned, only: movedIds, get });
+  if (!r.ok && warm) r = solveConstraints(doc, groups.flat(), { pinned, only: movedIds, get: (id) => mv.get(id) || model.get(id) });   // a bad warm start is no verdict
+  const out = { ok: r.ok, refuse: false, freed: r.freed, updates: r.updates, conflicts: [...new Set(r.conflicts)], names: [], ms: 0 };
+  const byId = (id) => keep.find((c) => c.id === id);
+  if (!r.ok) {
+    out.refuse = true;
+    out.names = out.conflicts.map(byId).filter(Boolean).slice(0, 3).map((c) => describeConstraint(doc, c));
+  } else if (r.freed && [...movedIds].every((id) => { const e = r.updates.get(id), was = model.get(id); return !was || !e || fieldsOf(e).every((f) => Math.abs(getField(e, f) - getField(was, f)) <= 1e-7 * Math.max(1, Math.abs(getField(was, f)))); })) {
+    out.refuse = true;
+    out.conflicts = keep.filter((c) => c.refs.some((q) => movedIds.has(q.e)) && (c.type === 'fix' || isDim(c))).slice(0, 3).map((c) => c.id);
+    out.names = out.conflicts.map(byId).filter(Boolean).map((c) => describeConstraint(doc, c));
+  }
+  st.prev = r.ok ? new Map([...(warm || []), ...r.updates]) : warm;
+  // speed guard: over ~12 ms skip every other move; over ~40 ms twice running, give the preview up for this drag
+  out.ms = (typeof performance !== 'undefined' ? performance : Date).now() - now0;
+  st.skip = out.ms > 12;
+  st.slow = out.ms > 40 ? (st.slow || 0) + 1 : 0;
+  if (st.slow >= 2) { st.off = true; out.fellBack = true; }
+  st.last = out;
+  return out;
+}
+
+/** The preview entities of a previewFollow answer: the held geometry plus what follows; held-only and marked `refused` for a refusal. */
+export function previewEntities(r, moved) {
+  if (!r) return null;
+  if (r.refuse) return moved.map((m) => ({ ...m.entity, refused: true }));
+  const held = new Set(moved.map((m) => m.id));
+  return [...moved.map((m) => r.updates.get(m.id) || m.entity), ...[...r.updates].filter(([id]) => !held.has(id)).map(([, e]) => e)];
+}
+
+/**
+ * What a drag draws when constrained geometry is held: previewEntities of previewFollow, and the status line (`say`):
+ * the refusal names the constraints, the fallback is said once. → entities, or null (draw the old preview).
+ */
+export function dragPreview(doc, moved, st, say) {
+  let r;
+  try { r = previewFollow(doc, moved, st); } catch { st.off = true; return null; }
+  if (!r) return null;
+  if (r.fellBack && !st.said) { st.said = true; say?.(t('gcons.drag.slow')); return null; }
+  if (r.refuse) say?.(t(r.names.length ? 'gcons.drag.refuse.list' : 'gcons.drag.refuse', { list: r.names.join('; ') }));
+  return previewEntities(r, moved);
+}
+
 // ---------------------------------------------------------------- files
 
 /** The parametric data of a drawing for a file. → null when there is none, else { refs: Map(id → key), points: [[strings]], text }. */

@@ -40,7 +40,7 @@
  * joiner sends it in hello, so a joiner who opened the same file skips the snapshot (LIVE-PROTOCOL § 7).
  */
 
-import { pack, unpack } from './live-client.js';
+import { pack, unpack, pageInvite } from './live-client.js';
 import { presencePump } from './presence-pump.js';
 import { t } from './i18n.js';
 import { entityBounds, validBounds } from './geom.js';
@@ -794,6 +794,86 @@ export function attachUi(app, adapter, client) {
   adapter.drawPresence = (peers) => { others = new Map(peers); view.invalidate(); };
   offs.push(() => { adapter.drawPresence = null; });
 
+  // ---- Show who changed what (MW.567): every object changed in the session outlined in the colour of who changed it last.
+  // Screen only: it is drawn on the overlay, never in the drawing, a plot, an export or a thumbnail. Off when the session ends.
+  const WHO_CAP = 5000;
+  const who = { on: false, layerOnly: false, panel: null, tip: null };
+  const whoColour = (c) => (c === client.c ? personColour(client.c) : personColour(c));
+  const whoEntity = (k) => (k.startsWith('e:') ? doc().get(+k.slice(2)) : null);
+  const whoKeep = (k) => {
+    const e = whoEntity(k);
+    if (!e) return false;   // deleted (or not an object): nothing to outline
+    if (who.layerOnly && (e.layer || '0') !== (doc().current.layer || '0')) return false;
+    return true;
+  };
+  const whoData = () => client.changedBy({ keep: whoKeep, cap: WHO_CAP });
+  function drawWho(ctx, v) {
+    if (!who.on || typeof client.changedBy !== 'function') return;
+    const { groups } = whoData();
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.globalAlpha = 0.5; ctx.lineWidth = 6;
+    for (const g of groups) {
+      ctx.strokeStyle = whoColour(g.c);
+      ctx.beginPath();
+      for (const k of g.keys) { const e = whoEntity(k); if (e) { try { v.traceEntity(ctx, e); } catch { /* not drawable here */ } } }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function whoAgo(e) {
+    if (!e || e.at == null) return '';
+    const s = Math.max(0, Math.round(((((client.o && client.o.clock) || Date.now)()) - e.at) / 1000));
+    return s < 60 ? t('live.who.ago_s', { n: s }) : s < 3600 ? t('live.who.ago_m', { n: Math.round(s / 60) }) : t('live.who.ago_h', { n: Math.round(s / 3600) });
+  }
+  function whoPanel() {
+    if (!who.on) { if (who.panel) { who.panel.remove(); who.panel = null; } return; }
+    if (typeof document === 'undefined') return;
+    if (!who.panel) {
+      const p = document.createElement('div');
+      p.className = 'cc-live-who'; p.setAttribute('role', 'group'); p.setAttribute('aria-label', t('live.who.title'));
+      p.style.cssText = 'position:fixed;right:12px;bottom:48px;z-index:60;background:var(--cc-panel,#fff);color:var(--cc-ink,#111);border:1px solid #888;border-radius:6px;padding:6px 8px;font:12px system-ui,sans-serif;max-width:240px';
+      document.body.appendChild(p); who.panel = p;
+    }
+    const { groups, total, capped } = whoData();
+    const p = who.panel; p.textContent = '';
+    const h = document.createElement('div'); h.style.fontWeight = '600'; h.textContent = t('live.who.title'); p.appendChild(h);
+    for (const g of groups) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.c = String(g.c);
+      b.style.cssText = 'display:flex;gap:6px;align-items:center;width:100%;border:0;background:none;color:inherit;padding:2px 0;cursor:pointer;text-align:left';
+      const sw = document.createElement('span'); sw.style.cssText = 'width:12px;height:12px;border-radius:2px;flex:none;background:' + whoColour(g.c); b.appendChild(sw);
+      const nm = document.createElement('span'); nm.textContent = (g.c === client.c ? t('live.who.you') : g.name || nameOf(g.c)) + ' ' + g.n; b.appendChild(nm);
+      b.title = t('live.who.select_tip');
+      b.onclick = () => { const ids = g.keys.map((k) => +k.slice(2)).filter((x) => x === x); host.setSelection(new Set(ids.filter((id) => !client.isLocked('e:' + id)))); };
+      p.appendChild(b);
+    }
+    if (!groups.length) { const d = document.createElement('div'); d.textContent = t('live.who.none'); p.appendChild(d); }
+    if (capped) { const d = document.createElement('div'); d.textContent = t('live.who.capped', { n: WHO_CAP, total }); p.appendChild(d); }
+    const lab = document.createElement('label'); lab.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:4px';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = who.layerOnly; cb.className = 'cc-who-layer';
+    cb.onchange = () => { who.layerOnly = cb.checked; whoPanel(); view.invalidate(); };
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(t('live.who.layer_only'))); p.appendChild(lab);
+  }
+  const whoMove = (ev) => {
+    if (!who.on) return;
+    let hit = null;
+    try { const el = ev.currentTarget, r = el.getBoundingClientRect(); const w = view.toWorld(ev.clientX - r.left - (view.x0 || 0), ev.clientY - r.top - (view.y0 || 0)); hit = view.pick(w); } catch { hit = null; }
+    const e = hit && hit.id != null ? client.lastEdit('e:' + hit.id) : null;
+    if (!e || !e.c || !whoKeep('e:' + hit.id)) { if (who.tip) { who.tip.remove(); who.tip = null; } return; }
+    if (!who.tip) { who.tip = document.createElement('div'); who.tip.className = 'cc-live-who-tip'; who.tip.style.cssText = 'position:fixed;z-index:61;pointer-events:none;background:#222;color:#fff;border-radius:4px;padding:3px 6px;font:12px system-ui,sans-serif'; document.body.appendChild(who.tip); }
+    const ago = whoAgo(e);
+    who.tip.textContent = t(ago ? 'live.who.tip' : 'live.who.tip_notime', { name: e.c === client.c ? t('live.who.you') : e.name || nameOf(e.c), what: e.label || t('live.an_edit'), ago });
+    who.tip.style.left = ev.clientX + 14 + 'px'; who.tip.style.top = ev.clientY + 14 + 'px';
+  };
+  let whoEl = null;
+  function whoSet(on) {
+    who.on = on;
+    const el = (view2d() || {}).el || null;
+    if (on && el && !whoEl) { whoEl = el; el.addEventListener('pointermove', whoMove); }
+    if (!on) { if (whoEl) whoEl.removeEventListener('pointermove', whoMove); whoEl = null; if (who.tip) { who.tip.remove(); who.tip = null; } }
+    whoPanel(); view.invalidate();
+  }
+  offs.push(client.on('applied', () => { if (who.on) { whoPanel(); view.invalidate(); } }));
+  offs.push(() => whoSet(false));
+
   // ---- drawing them: on the overlay, after whatever was there (constraints) ---------------------------------------
   const prevOverlay = view.extraOverlay;
   view.extraOverlay = (ctx, v) => {
@@ -811,6 +891,7 @@ export function attachUi(app, adapter, client) {
       return pt[0] >= mineBox[0] - w * NEAR && pt[0] <= mineBox[2] + w * NEAR && pt[1] >= mineBox[1] - h * NEAR && pt[1] <= mineBox[3] + h * NEAR;
     };
     ctx.save();
+    drawWho(ctx, v);
     // locks (the host's padlocks) and others' holds, as outlines with a badge
     const badge = (e, text, colour, dashed) => {
       ctx.strokeStyle = colour; ctx.lineWidth = 2; ctx.setLineDash(dashed ? [2, 3] : []);
@@ -951,6 +1032,7 @@ export function attachUi(app, adapter, client) {
       c.print(t('live.hold.done', { what }));
       view.invalidate();
     };
+    try { removers.push(reg.add('LIVEWHO', [], (c) => { whoSet(!who.on); c.print(t(who.on ? 'live.who.on' : 'live.who.off')); }, { help: () => t('live.who.help'), keepSelection: true })); } catch (e) { console.warn(e); }
     try { removers.push(reg.add('LIVEHOLD', [], holdCmd, { help: () => t('live.hold.help'), keepSelection: true })); } catch (e) { console.warn(e); }
     offs.push(() => removers.forEach((r) => r()));
   }
@@ -959,6 +1041,7 @@ export function attachUi(app, adapter, client) {
   const ui = {
     detach() { for (const f of offs.splice(0).reverse()) { try { f(); } catch (e) { console.error(e); } } client.release(); others.clear(); if (app.liveUi === ui) app.liveUi = null; },
     get others() { return others; },
+    who, whoSet, whoData,
     client, adapter,
   };
   app.liveUi = ui;   // window.cadcraft.liveUi: the session running in this window (tests, the status line)
@@ -973,18 +1056,8 @@ export function attachUi(app, adapter, client) {
 export async function joinFromPage(app, fileHost, w = globalThis) {
   const lv = fileHost && fileHost.live;
   if (!lv || !app || !app.doc) return false;
-  let code = null, link = null, url;
-  try { code = lv.pageCode(); } catch { code = null; }
-  if (!code && w.location) {
-    const q = new URLSearchParams(w.location.search), room = (q.get('live') || '').toUpperCase(), secret = (w.location.hash || '').slice(1);
-    if (/^[0-9A-Z]{8}$/.test(room) && /^[A-Za-z0-9_-]{22,43}$/.test(secret)) {
-      link = { room, secret };
-      url = (w.location.protocol === 'https:' ? 'wss://' : 'ws://') + w.location.host + '/live/relay/join/' + room;
-      q.delete('live');
-      try { w.history.replaceState(w.history.state, '', w.location.pathname + (q.toString() ? '?' + q : '')); } catch { /* no history */ }   // the key leaves the address bar
-    }
-  }
-  if (!code && !link) return false;
+  const invite = pageInvite(lv, w);
+  if (!invite) return false;
   const store = w.localStorage;
   let name = '';
   try { name = (store && store.getItem('cadcraft.live.name')) || ''; } catch { name = ''; }
@@ -994,7 +1067,7 @@ export async function joinFromPage(app, fileHost, w = globalThis) {
     const adapter = createLiveAdapter({ host: fileHost });
     if (!adapter) return;
     app.host.print(t('live.joining', { name: nm }));
-    try { await lv.join({ adapter, name: nm, device: t('live.device.browser'), code: code || undefined, link: link || undefined, url, hash: docFileHash(app.doc) || undefined }); }
+    try { await lv.join({ adapter, name: nm, device: t('live.device.browser'), ...invite, hash: docFileHash(app.doc) || undefined }); }
     catch (e) { app.host.print(t('live.join_failed', { why: e.message })); }
   };
   if (reg) {

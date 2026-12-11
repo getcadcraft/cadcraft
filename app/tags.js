@@ -138,7 +138,7 @@ export function scheduleOf(rows, defs, { columns = null, filters = {}, groupBy =
   for (const r of keep) { const k = groupBy ? (groupBy === 'block' ? r.block : r.values[groupBy] ?? '') : ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
   return { columns: cols, groups: [...groups].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'en', { numeric: true })).map(([value, rs]) => ({ value, rows: rs })), count: keep.length, groupBy };
 }
-const q = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const q = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 export function scheduleCsv(res) {
   const head = ['Block', 'Space', ...res.columns];
   const lines = [head.map(q).join(',')];

@@ -7,7 +7,7 @@
  * or turn a part's shapes together with that text, or redraw the closed outline on PCB-OUTLINE, then "Read the drawing back". Millimetres are
  * converted to the drawing's own units. The panel of boards is drawn beside the board on PCBP- layers, which are never read back.
  *
- * The netlist can come from the Circuit simulation add-on's sheet kept in this browser: its own modules (../circuit/core/) rebuild the sheet and
+ * The netlist can come from the Circuit simulation add-on's sheet kept in this browser: its own modules (offered as the service 'circuit.modules', api.services) rebuild the sheet and
  * its nets, and each part becomes a board part by type (lib/circuitnet.js toNetlist, table lib/partmap.js). Sources become two-pin headers; meters and scopes are left out.
  * The panel's "Build the board" takes this source, builds, checks and then runs the `draw` action below.
  */
@@ -51,6 +51,7 @@ function makeList(P, board, fields, boards, t) {
 }
 export function makeHost(api) {
   const t = api.t, doc = () => api.doc;
+  const circuitModules = () => (api.services && typeof api.services.get === 'function' ? api.services.get('circuit.modules') : null);   // 0.14 SZ.7: the Circuit simulation add-on's sheet, netlist and parts-list modules while it is on (it offers them); never a path into its folder
   const put = (d, ents, label, layers) => { let n = 0; d.change(label, () => { for (const [name, l] of Object.entries(layers)) if (!d.layers.has(name)) d.addLayer({ name, color: l.color }); for (const e of ents) { d.add(e); n++; } }); if (typeof api.redraw === 'function') api.redraw(); return n; };
   const clear = (d, test, label) => { const mine = d.all().filter(test).map((e) => e.id); if (mine.length) d.change(label, () => { for (const id of mine) d.remove(id); }); return mine.length; };
   return {
@@ -59,7 +60,7 @@ export function makeHost(api) {
     /** The parts list of the board to TakeoffCraft (0.12 finish). The engine is the Circuit simulation add-on's copy of lib/takeoffout/partsout.js (one engine, not another copy). */
     takeoff: {
       async make({ board, fields, boards }) {
-        let P; try { P = await import('../circuit/takeoffout/partsout.js'); } catch { throw new Error(t('boards.takeoff.gone')); }
+        const P = circuitModules()?.partsout; if (!P) throw new Error(t('boards.takeoff.gone'));
         return makeList(P, board, fields, boards, t);
       },
       async send(args) {
@@ -137,7 +138,8 @@ export function makeHost(api) {
       { id: 'circuit', label: t('boards.cad.circuit'), async run() {
         let raw = null; try { raw = JSON.parse(localStorage.getItem('cc-addon:cadcraft:circuit:sheet') || 'null'); } catch { raw = null; }
         if (!raw) return { error: t('boards.cad.circuit.none') };
-        let S, N; try { S = await import('../circuit/core/sheet.js'); N = await import('../circuit/core/netlist.js'); } catch { return { error: t('boards.cad.circuit.gone') }; }
+        const CM = circuitModules(); if (!CM) return { error: t('boards.cad.circuit.gone') };
+        const S = CM.sheet, N = CM.netlist;
         const r = S.fromFile(raw); if (!r.sheet || !r.sheet.symbols.length) return { error: t('boards.cad.circuit.none') };
         const built = N.buildCircuit(r.sheet), out = toNetlist(r.sheet.name || 'circuit', r.sheet.symbols, built.nodeOf);
         if (!out.netlist.parts.length) return { error: t('boards.cad.circuit.none') };

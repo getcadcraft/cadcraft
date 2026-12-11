@@ -10,6 +10,7 @@
  */
 
 import { dimGeometry } from './dims.js';
+import { shadowOf } from './ocs.js';   // MW.280: an object on a tilted plane, as the plan sees it
 import { wireBoxPrims } from './acis-plan.js';   // sg-2323: the plan wireframe of solids / meshes kept on a block (their boxes count for bounds and picking)
 import { bpParts } from './blockparams.js';   // 0.10 SU.1804: the objects one reference shows
 import { leaderGeometry, leaderStyle, leaderExtrasTx, leaderStretchMore } from './leader.js';   // ORS.15: + extra leader lines, block content
@@ -124,6 +125,7 @@ export function clipInfinite(p, d, rect, ray = false) {
 
 /** Primitives of an entity in world coordinates. `blocks` (Map name → {base, entities}) for inserts. */
 export function prims(e, blocks = null, depth = 0) {
+  if (e.ext) e = shadowOf(e);
   switch (e.type) {
     case 'line': return [{ k: 'L', x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2 }];
     case 'circle': return [{ k: 'A', cx: e.cx, cy: e.cy, r: e.r, a0: 0, a1: TAU, full: true }];
@@ -764,6 +766,7 @@ export function* entityBoundsSteps(e, blocks) {
 
 /** Distance from q to an entity (text and hatch count as hit anywhere inside). */
 export function distToEntity(e, q, blocks) {
+  if (e.ext) e = shadowOf(e);
   if (e.type === 'point') return dist(e, q);
   if (e.type === 'text' && pointInPoly(q, textCorners(e))) return 0;
   if (e.type === 'hatch' && e.loops.some((l) => pointInFlat(q, l))) return 0;
@@ -1070,8 +1073,78 @@ export function resolveTangent(t, other) {
   return cands.reduce((m, q) => (dist(q, t.near) < dist(m, t.near) ? q : m));
 }
 
-/** Snap candidates of one entity near q (within r world units). */
-export function snapPoints(e, q, r, kinds, blocks, base) {
+/**
+ * Deferred perpendicular (0.14 MW.200). A deferred perpendicular is { c, near }: c the picked piece of an object (a straight
+ * piece { k: 'L', x1, y1, x2, y2 } or a round one { k: 'A', cx, cy, r }), near where it was picked.
+ * resolveDeferred(first, other) answers a line whose first end is a deferred snap, `first` being { tan } or { per }, once the
+ * other end is known (a point, which may itself carry .tan or .per) → the first end { x, y }, or [first, second] when both
+ * ends were deferred, or null / { no: 'parallel' } when no line fits. The foot of a perpendicular may lie on the extension of
+ * the piece picked (past a segment's end, or off an arc's sweep): the line is still square to it.
+ */
+const footOnLine = (p, c) => {
+  const dx = c.x2 - c.x1, dy = c.y2 - c.y1, l2 = dx * dx + dy * dy;
+  if (!(l2 > 0)) return null;
+  const t = ((p.x - c.x1) * dx + (p.y - c.y1) * dy) / l2;
+  return { x: c.x1 + t * dx, y: c.y1 + t * dy };
+};
+/** The two ends of the circle's diameter along the direction (ux, uy). */
+const diameterEnds = (c, ux, uy) => {
+  const l = Math.hypot(ux, uy);
+  if (!(l > EPS)) return [];
+  const x = (ux / l) * c.r, y = (uy / l) * c.r;
+  return [{ x: c.cx + x, y: c.cy + y }, { x: c.cx - x, y: c.cy - y }];
+};
+const nearestTo = (list, q) => (list.length ? list.reduce((m, p) => (dist(p, q) < dist(m, q) ? p : m)) : null);
+/** The foot of the perpendicular from point p on the deferred piece (a round one: of its two feet, the one nearer the pick). */
+export function perpFoot(per, p) {
+  const c = per.c;
+  if (c.k === 'L') return footOnLine(p, c);
+  return nearestTo(diameterEnds(c, p.x - c.cx, p.y - c.cy), per.near);
+}
+/** The line square to both deferred pieces → [on a, on b], null, or { no: 'parallel' } for two lines that are not parallel. */
+function perpPair(a, b) {
+  const A = a.c, B = b.c;
+  if (A.k === 'L' && B.k === 'L') {
+    const ux = A.x2 - A.x1, uy = A.y2 - A.y1, vx = B.x2 - B.x1, vy = B.y2 - B.y1;
+    if (Math.abs(ux * vy - uy * vx) > 1e-9 * Math.hypot(ux, uy) * Math.hypot(vx, vy)) return { no: 'parallel' };
+    const p = footOnLine(a.near, A), q = p && footOnLine(p, B);
+    return q && dist(p, q) > EPS ? [p, q] : null;
+  }
+  if (A.k === 'L') {   // square to a line and to a circle: through the center
+    const f = footOnLine({ x: B.cx, y: B.cy }, A);
+    const q = nearestTo(diameterEnds(B, -(A.y2 - A.y1), A.x2 - A.x1), b.near);
+    return f && q && dist(f, q) > EPS ? [f, q] : null;
+  }
+  if (B.k === 'L') { const r = perpPair(b, a); return r && [r[1], r[0]]; }
+  const dx = B.cx - A.cx, dy = B.cy - A.cy, p = nearestTo(diameterEnds(A, dx, dy), a.near), q = nearestTo(diameterEnds(B, dx, dy), b.near);   // two circles: along the line of centers
+  return p && q && dist(p, q) > EPS ? [p, q] : null;
+}
+/** A line touching the tangent's circle and square to the perpendicular's piece → [touch point, foot], or null. */
+function tanPerp(tan, per) {
+  const T = tan.c, P = per.c;
+  if (P.k === 'L') {   // the line runs along P's normal, so it touches where the radius runs along P
+    const touches = diameterEnds(T, P.x2 - P.x1, P.y2 - P.y1).map((q) => [q, footOnLine(q, P)]).filter(([q, f]) => f && dist(q, f) > EPS);
+    return touches.length ? touches.reduce((m, x) => (dist(x[0], tan.near) < dist(m[0], tan.near) ? x : m)) : null;
+  }
+  const pc = { x: P.cx, y: P.cy };   // square to a circle: through its center
+  const touch = nearestTo(tangentFrom(pc, T), tan.near);
+  if (!touch) return null;
+  const foot = nearestTo(diameterEnds(P, touch.x - pc.x, touch.y - pc.y), per.near);
+  return foot && dist(touch, foot) > EPS ? [touch, foot] : null;
+}
+export function resolveDeferred(first, other) {
+  if (first.tan) {
+    if (other?.per) return tanPerp(first.tan, other.per);
+    return resolveTangent(first.tan, other);
+  }
+  if (other?.per) return perpPair(first.per, other.per);
+  if (other?.tan) { const r = tanPerp(other.tan, first.per); return r && [r[1], r[0]]; }
+  const f = perpFoot(first.per, other);
+  return f && dist(f, other) > EPS ? f : null;
+}
+
+/** Snap candidates of one entity near q (within r world units). defer: the prompt takes a deferred perpendicular (no base point). */
+export function snapPoints(e, q, r, kinds, blocks, base, defer = false) {
   const out = [];
   const add = (kind, p) => { if (kinds.has(kind) && Math.abs(p.x - q.x) <= r && Math.abs(p.y - q.y) <= r) out.push({ kind, x: p.x, y: p.y }); };
   if (e.type === 'point') { add('node', e); return out; }
@@ -1080,6 +1153,7 @@ export function snapPoints(e, q, r, kinds, blocks, base) {
   if (UNBOUNDED.has(e.type)) {   // no end or mid: only nearest and perpendicular here (intersections come from view.snap)
     const p = prims(e)[0];
     if (base && kinds.has('perp')) { const t = primParam(p, base, false); if (t >= 0 && t <= 1) add('perp', primPoint(p, t)); }
+    if (defer && !base && kinds.has('perp')) deferPerp(out, p, q, r, e);
     if (kinds.has('near')) { const n = primPoint(p, primParam(p, q)); if (dist(n, q) <= r) out.push({ kind: 'near', x: n.x, y: n.y }); }
     return out;
   }
@@ -1098,6 +1172,7 @@ export function snapPoints(e, q, r, kinds, blocks, base) {
       if (p.k === 'L') { const t = primParam(p, base, false); if (t >= 0 && t <= 1) add('perp', primPoint(p, t)); }
       else { const a = Math.atan2(base.y - p.cy, base.x - p.cx); if (onSweep(a, p.a0, p.a1)) add('perp', { x: p.cx + p.r * Math.cos(a), y: p.cy + p.r * Math.sin(a) }); }
     }
+    if (defer && !base && kinds.has('perp') && (e.type === 'line' || e.type === 'arc' || e.type === 'circle' || e.type === 'poly' || e.type === 'insert')) deferPerp(out, p, q, r);   // ellipses and splines: not built
     if (kinds.has('tan') && p.k === 'A') {   // DR.3: from the base point, the touch points on the arc; no base yet: deferred
       const c = { cx: p.cx, cy: p.cy, r: p.r };
       if (base) { for (const q of tangentFrom(base, c)) if (onSweep(Math.atan2(q.y - p.cy, q.x - p.cx), p.a0, p.a1)) add('tan', q); }
@@ -1111,11 +1186,23 @@ export function snapPoints(e, q, r, kinds, blocks, base) {
   return out;
 }
 
+/** MW.200: the pointer on a piece with nothing to measure from yet: a deferred perpendicular at the nearest point of it. A real
+ *  point (end, midpoint, intersection …) under the pointer wins over it (pr). line: a construction line or ray itself (its prim is
+ *  a very long stand-in segment: the foot is worked from its own point and direction instead). */
+function deferPerp(out, p, q, r, line = null) {
+  const n = primPoint(p, primParam(p, q));
+  if (!(dist(n, q) <= r)) return;
+  const piece = line ? { k: 'L', x1: line.x, y1: line.y, x2: line.x + line.dx, y2: line.y + line.dy }
+    : p.k === 'A' ? { k: 'A', cx: p.cx, cy: p.cy, r: p.r } : { k: 'L', x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2 };
+  out.push({ kind: 'perp', x: n.x, y: n.y, defer: piece, pr: 8 });
+}
+
 // ---------------------------------------------------------------------------
 // Transforms of entities (move, rotate, scale, mirror, grips)
 
 /** A new entity: e put through the affine m (similar transforms only, except inserts and text). */
 export function txEntity(e, m) {
+  if (e.ext) e = shadowOf(e);   // MW.280: moved, turned or scaled on a 2D tab, an object on a tilted plane becomes its plan shadow
   const P = (x, y) => mApply(m, { x, y });
   const sim = mSimilar(m) || { s: Math.sqrt(Math.abs(mDet(m))), rot: Math.atan2(m[1], m[0]), flip: mDet(m) < 0 };
   switch (e.type) {
@@ -1204,6 +1291,8 @@ export function txEntity(e, m) {
 
 /** Add-on objects' grips (0.4 part 2 A.4, addons/objects.js): { grips(e) → list | null, gripMove(e, key, to) → e | null }. */
 export const gripHooks = new Set();
+/** A plain polyline's side and end grips: pline-grips.js fills this in when it loads (0.14 MW.191); without it, vertex grips only. */
+export const polyGrip = { grips: null, move: null };
 
 /** Grip points of an entity: [{ x, y, key }]. Moving a grip = gripMove(e, key, dx, dy). */
 export function grips(e) {
@@ -1212,7 +1301,7 @@ export function grips(e) {
     case 'line': return [{ x: e.x1, y: e.y1, key: 'p1' }, { x: (e.x1 + e.x2) / 2, y: (e.y1 + e.y2) / 2, key: 'mid' }, { x: e.x2, y: e.y2, key: 'p2' }];
     case 'circle': return [{ x: e.cx, y: e.cy, key: 'c' }, ...[0, 1, 2, 3].map((k) => ({ x: e.cx + e.r * Math.cos(k * Math.PI / 2), y: e.cy + e.r * Math.sin(k * Math.PI / 2), key: 'r' }))];
     case 'arc': return [{ x: e.cx, y: e.cy, key: 'c' }, { ...polar({ x: e.cx, y: e.cy }, e.a0, e.r), key: 'a0' }, { ...polar({ x: e.cx, y: e.cy }, e.a1, e.r), key: 'a1' }];
-    case 'poly': return e.pts.map((p, i) => ({ x: p.x, y: p.y, key: 'v' + i }));
+    case 'poly': return polyGrip.grips ? polyGrip.grips(e) : e.pts.map((p, i) => ({ x: p.x, y: p.y, key: 'v' + i }));
     case 'ellipse': return [{ x: e.cx, y: e.cy, key: 'c' }];
     case 'spline': return e.fit ? e.fit.map((p, i) => ({ x: p.x, y: p.y, key: 'f' + i })) : e.ctrl.slice(0, e.periodic ? e.ctrl.length - e.degree : e.ctrl.length).map((p, i) => ({ x: p.x, y: p.y, key: 'c' + i }));
     case 'text': case 'point': case 'insert': case 'xline': case 'ray': return [{ x: e.x, y: e.y, key: 'p' }];
@@ -1234,7 +1323,7 @@ export function gripMove(e, key, to) {
     case 'arc':
       if (key === 'c') return { ...e, cx: to.x, cy: to.y };
       return { ...e, [key]: normAngle(Math.atan2(to.y - e.cy, to.x - e.cx)) };
-    case 'poly': { const i = +key.slice(1); return { ...e, pts: e.pts.map((p, j) => (j === i ? { ...p, x: to.x, y: to.y } : p)) }; }
+    case 'poly': { if (key[0] === 'm') return polyGrip.move ? polyGrip.move(e, key, to) : e; const i = +key.slice(1); return { ...e, pts: e.pts.map((p, j) => (j === i ? { ...p, x: to.x, y: to.y } : p)) }; }
     case 'ellipse': return { ...e, cx: to.x, cy: to.y };
     case 'spline': return key[0] === 'f' ? splineEditFit(e, +key.slice(1), to) : splineMoveCtrl(e, +key.slice(1), to);
     case 'text': case 'point': case 'insert': case 'xline': case 'ray': return { ...e, x: to.x, y: to.y };

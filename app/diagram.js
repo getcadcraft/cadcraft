@@ -16,6 +16,9 @@
  *   Symbols  a block can be a symbol instead of a box: Mermaid `A:::pump-cf` or `class A pump-cf`, D2 `A.shape: pump-cf` or `A: { shape: pump-cf }`,
  *            PlantUML `component A <<pump-cf>>`, CSV columns from_symbol / to_symbol. Names are P&ID ids (`pump-cf`, `tank`, `gate`, `inst-field` …) or
  *            Electrical keys (`contact.no`, `motor.3ph`, `breaker` …); `pid:` or `el:` in front picks the set. See `symbolNames()`.
+ *            (0.14 SZ.7) The shapes belong to the P&ID and Electrical add-ons and come through addon-registry.js while they are ON. A name from an add-on that is off draws a
+ *            plain block (and is counted in `skipped` where a language counts an unknown symbol); the result also says `needs: ['pid' | 'el']` (the prefix named an add-on that is off) and `maybe: true` (a bare name was
+ *            not found while one of them is off), so the command can say which add-on to add. The drawing made is ordinary geometry either way.
  *   Mermaid  flowchart / graph TD TB BT LR RL; subgraph … end draws a dashed box with its title round its blocks; sequenceDiagram (participants,
  *            messages -> --> ->> -->> -) -x, autonumber; notes, loop / alt / opt frames are skipped and counted); A, A[text], A(text), A([text]), A((text)), A{text}, A>text], quoted text; --> --- -.-> ==> --x --o,
  *            labels |text| or -- text -->; chains A --> B --> C; A & B --> C; ; or a new line between statements; %% comments.
@@ -32,15 +35,14 @@
  * Limits: 400 blocks, 1200 connectors, 200 characters per name (a diagram is untrusted text).
  */
 
-import { SYMBOLS as PID, SYMBOL_IDS as PID_IDS } from './addons/pid/lib/symbols.js';   // the P&ID shapes (ISO 10628 / ISA-5.1 ideas), drawn in code
-import { symbol as elSymbol, symbolList as elList } from './addons/electrical/lib/symbols.js';   // the Electrical set (IEC 60617)
+import { symbolSet, symbolSetsOn, SYMBOL_SETS } from './addon-registry.js';   // 0.14 SZ.7: the P&ID and Electrical shapes come from the add-ons through this registry while they are on; the core never imports their folders
 
 export const MAX_NODES = 400, MAX_EDGES = 1200, MAX_NAME = 200;
 
 const clean = (s) => String(s ?? '').replace(/<br\s*\/?>/gi, '\n').replace(/\\n/g, '\n').replace(/^["'`]|["'`]$/g, '').trim().slice(0, MAX_NAME);
 
 class Builder {
-  constructor() { this.nodes = new Map(); this.edges = []; this.dir = 'TB'; this.skipped = 0; this.groups = []; this.stack = []; this.sequence = false; }
+  constructor() { this.needs = new Set(); this.maybe = false; this.nodes = new Map(); this.edges = []; this.dir = 'TB'; this.skipped = 0; this.groups = []; this.stack = []; this.sequence = false; }
   node(id, label, shape) {
     id = String(id).trim().slice(0, MAX_NAME);
     if (!id) return null;
@@ -57,7 +59,15 @@ class Builder {
     this.groups.push({ id, label: clean(label || id) || id, parent: this.stack.length ? this.stack[this.stack.length - 1] : null });
     this.stack.push(id);
   }
-  symbol(id, name) { const n = this.nodes.get(String(id).trim()); const r = resolveSymbol(name); if (n && r) { n.sym = r; return true; } return false; }
+  symbol(id, name) {
+    const n = this.nodes.get(String(id).trim()); const r = resolveSymbol(name);
+    if (n && r) { n.sym = r; return true; }
+    // 0.14 SZ.7: a name that no symbol set on knows. Said by its prefix (`pid:`, `el:`) when that add-on is off; a bare name might be in an add-on that is off.
+    const pre = /^(pid|el):/.exec(String(name ?? '').trim().toLowerCase());
+    if (pre) { if (!symbolSet(pre[1])) this.needs.add(pre[1]); }
+    else if (String(name ?? '').trim() && Object.keys(SYMBOL_SETS).some((k) => !symbolSet(k))) this.maybe = true;
+    return false;
+  }
   edge(from, to, o = {}) {
     if (this.edges.length >= MAX_EDGES) throw new Error('too_many');
     this.edges.push({ from, to, label: o.label ? clean(o.label) : '', arrow: o.arrow || 'end', dashed: !!o.dashed });
@@ -66,18 +76,17 @@ class Builder {
 }
 
 // ---- symbols ----
-/** A symbol name as a diagram reads it → 'pid:<id>' | 'el:<key>' | null. A bare name is looked up in the P&ID set first, then the Electrical set. */
+/** A symbol name as a diagram reads it → 'pid:<id>' | 'el:<key>' | null. A bare name is looked up in the P&ID set first, then the Electrical set; a set whose add-on is off knows nothing. */
 export function resolveSymbol(name) {
   const s = String(name ?? '').trim().toLowerCase();
   if (!s) return null;
   const pre = /^(pid|el):(.+)$/.exec(s);
-  if (pre) return pre[1] === 'pid' ? (PID[pre[2]] ? s : null) : (elSymbol(pre[2]) ? s : null);
-  if (Object.prototype.hasOwnProperty.call(PID, s)) return 'pid:' + s;
-  if (elSymbol(s)) return 'el:' + s;
+  if (pre) { const S = symbolSet(pre[1]); return S && S.has(pre[2]) ? s : null; }
+  for (const k of symbolSetsOn()) if (symbolSet(k).has(s)) return k + ':' + s;
   return null;
 }
-/** Every symbol a diagram can name: [{ name, set: 'pid' | 'el' }] (the help and the tests list them). */
-export function symbolNames() { return [...PID_IDS.map((k) => ({ name: 'pid:' + k, set: 'pid' })), ...elList().map((x) => ({ name: 'el:' + (x.key || x), set: 'el' }))]; }
+/** Every symbol a diagram can name now: [{ name, set: 'pid' | 'el' }] (the help and the tests list them). Only the add-ons that are on give any. */
+export function symbolNames() { return symbolSetsOn().flatMap((k) => symbolSet(k).list().map((id) => ({ name: k + ':' + id, set: k }))); }
 
 const boundsOfEnts = (ents) => {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -105,9 +114,8 @@ const xform = (ents, k, dx, dy, layer) => ents.map((e) => {
 /** The drawing of a symbol node in its own units (y up, about the origin), or null. */
 function symbolShape(sym) {
   const [set, id] = String(sym).split(':');
-  if (set === 'pid') { const d = PID[id]; return d ? d.shape() : null; }
-  const d = elSymbol(id);
-  return d ? (d.draw.iec || Object.values(d.draw)[0])() : null;
+  const S = symbolSet(set);
+  return S ? S.shape(id) : null;
 }
 /** A symbol node is drawn SYM_BOX text heights wide at most, with its label under it. */
 const SYM_BOX = 6;
@@ -507,7 +515,7 @@ export function parseDiagram(text, format = 'auto') {
   let skipped = 0;
   try { skipped = fmt === 'mermaid' ? (/^\s*(%%.*\n\s*)*sequenceDiagram\b/i.test(src) ? parseSequence(src, b, false) : parseMermaid(src, b)) : fmt === 'plantuml' ? (/^\s*(participant|activate|autonumber|alt|loop|opt)\b|-{1,2}>>|\bparticipant\b/im.test(src) ? parseSequence(src, b, true) : parsePlant(src, b)) : fmt === 'csv' ? parseCsv(src, b) : fmt === 'drawio' ? parseDrawio(src, b) : parseD2(src, b); } catch (e) { if (e.message === 'too_many' || e.message === 'compressed') return { ok: false, error: e.message }; throw e; }
   if (!b.nodes.size) return { ok: false, error: 'nothing', format: fmt };
-  return { ok: true, format: fmt, graph: b.graph(), skipped };
+  return { ok: true, format: fmt, graph: b.graph(), skipped, ...(b.needs.size ? { needs: [...b.needs] } : {}), ...(b.maybe ? { maybe: true } : {}) };
 }
 
 // ---------------------------------------------------------------------------------------------- layout
@@ -801,7 +809,7 @@ export function drawDiagramInto(doc, text, opts = {}) {
     if (!doc.layers.has(layer)) doc.addLayer({ name: layer, color: 7 });
     for (const e of ents) { const a = doc.add(e); const id = typeof a === 'object' && a ? a.id : a; if (id !== undefined) ids.push(id); }
   });
-  return { ok: true, format: r.format, blocks: r.graph.nodes.length, connectors: r.graph.edges.length, ids, skipped: r.skipped, th };
+  return { ok: true, format: r.format, blocks: r.graph.nodes.length, connectors: r.graph.edges.length, ids, skipped: r.skipped, th, ...(r.needs ? { needs: r.needs } : {}), ...(r.maybe ? { maybe: true } : {}) };
 }
 
 /** drawDiagramInto after opening a compressed draw.io file (async): the one door for the command, the assistant tool and the headless twin. */

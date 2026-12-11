@@ -32,10 +32,8 @@ const sv = (name, attrs = {}) => { const n = document.createElementNS(NS, name);
 const CSS = `
 .bl-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.6rem;font-size:.9em;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .bl-panel p{white-space:normal;margin:.2rem 0}
-.bl-panel details{border:1px solid var(--line,#7a8796);border-radius:4px;padding:.3rem .5rem}
+.bl-panel details{padding:.3rem 0}
 .bl-panel summary{cursor:pointer;font-weight:600}
-.bl-panel .btn{font-size:.85em;font-weight:500;padding:.2rem .5rem;min-height:0;line-height:1.3;border-width:1px;display:inline-flex;align-items:center;gap:.3rem}
-.bl-panel .btn:disabled{opacity:.5;cursor:default}
 .bl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .6rem;margin:.4rem 0}
 .bl-field{display:grid;gap:.1rem;min-width:0;align-content:start}
 .bl-field>span{font-size:.85em;opacity:.85}
@@ -224,7 +222,7 @@ export function mountPanel(root, host) {
 
   // ---- the page
   const tip = (node, text) => { node.setAttribute('data-bs-toggle', 'tooltip'); node.setAttribute('data-bs-title', text); return node; };
-  const btn = (label, icon, onclick, attrs = {}) => el('button', { type: 'button', className: 'btn btn-sm btn-outline-secondary', onclick, ...attrs }, icon ? el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }) : null, label); // i18n-ignore: icon class name
+  const btn = (label, icon, onclick, attrs = {}) => el('button', { type: 'button', className: 'btn-line btn-xs-cc', onclick, ...attrs }, icon ? el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }) : null, label); // i18n-ignore: icon class name
   const fold = (id, open, ...kids) => el('details', { open, 'data-bl-sec': id }, el('summary', {}, t('boardlink.sec.' + id)), ...kids);
   const field = (key, label, input, wide = false) => el('label', { className: 'bl-field' + (wide ? ' bl-wide' : '') }, el('span', {}, label), input);
   const input = (key, attrs = {}) => el('input', { className: 'form-control form-control-sm', 'data-bl': key, value: form[key] ?? '', oninput: (e) => { form[key] = e.target.value; }, ...attrs });

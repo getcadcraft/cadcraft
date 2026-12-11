@@ -8,6 +8,8 @@
  *   offsetGap(e, d, side, gapType)          → geom.offsetEntity, with a polyline's outer corners extended (0), filleted (1) or chamfered (2)
  *   offsetBoth(e, d, gapType, cap)          → { ok, entities, why, capsIgnored }: both sides at once; an open line, arc or polyline with cap 'flat' / 'round' becomes ONE closed polyline
  *   copyArrayOffsets(base, p, n, fit)       → [{ dx, dy }] for copies 1 … n − 1 (p = the first copy's place, or with fit the last one's)
+ *   copyMeasureOffsets(base, p, step)       → { offsets } | { error: 'value' | 'line' | 'short' | 'max' }: a copy every `step` from base toward p
+ *   copyDivideOffsets(base, p, parts, onEnd) → the same: copies at the points that cut base → p into `parts` equal parts (0.13 MW.179)
  *   quickMeasure(entities, cur, { blocks, ang, reach }) → { hits: { right, up, left, down }, spanX, spanY, angles: [{ at, a }] }
  *   quickGhosts(m, cur, { fmt, h, ang })    → preview objects (rays and their lengths as text) for c.preview
  */
@@ -184,6 +186,32 @@ export function copyArrayOffsets(base, p, n, fit = false) {
   const dx = p.x - base.x, dy = p.y - base.y, k = fit ? 1 / (n - 1) : 1, out = [];
   for (let i = 1; i < n; i++) out.push({ dx: dx * k * i, dy: dy * k * i });
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// COPY › Measure and Divide (0.13 MW.179). The original stays at the base point; the offsets are the copies only.
+
+/** A copy at every multiple of `step` from base along base → p, while it fits (one on p itself when p is a multiple). */
+export function copyMeasureOffsets(base, p, step) {
+  if (!(step > 0) || !Number.isFinite(step)) return { error: 'value' };
+  const dx = p.x - base.x, dy = p.y - base.y, len = Math.hypot(dx, dy);
+  if (!(len > 0)) return { error: 'line' };
+  const n = Math.floor((len / step) * (1 + 1e-12));   // 9000 / 3000 stays 3 when the last bit rounds down
+  if (n < 1) return { error: 'short' };
+  if (n > COPY_ARRAY_MAX - 1) return { error: 'max' };   // as Array: the original and its copies are at most COPY_ARRAY_MAX
+  const offsets = [];
+  for (let i = 1; i <= n; i++) offsets.push({ dx: (dx * (i * step)) / len, dy: (dy * (i * step)) / len });
+  return { offsets };
+}
+
+/** Copies at the points that cut base → p into `parts` equal parts; `onEnd` puts the last one on p itself. */
+export function copyDivideOffsets(base, p, parts, onEnd = true) {
+  if (!Number.isInteger(parts) || parts < 2 || parts > COPY_ARRAY_MAX - 1) return { error: 'value' };
+  const dx = p.x - base.x, dy = p.y - base.y;
+  if (!(Math.hypot(dx, dy) > 0)) return { error: 'line' };
+  const offsets = [];
+  for (let i = 1; i < (onEnd ? parts + 1 : parts); i++) offsets.push({ dx: (dx * i) / parts, dy: (dy * i) / parts });
+  return { offsets };
 }
 
 // ---------------------------------------------------------------------------

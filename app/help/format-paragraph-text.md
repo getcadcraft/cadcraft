@@ -15,7 +15,7 @@ Write a note, make one word bold and red, change its size, add a degree sign, an
 1. Type {{cmd:MTEXT}} and press {{key:Enter}}, or double-click an existing text, or type {{cmd:TEXTEDIT}} and pick it. The text box opens with a formatting row above it.
 2. Type your note. {{key:Enter}} starts a new paragraph.
 3. Select a word with the mouse or {{key:Shift+Right}}.
-4. In the formatting row use {{ui:Font}} to open the font list (the same one as in the [text style](topic:text-styles) dialog: built-in, SHX fonts you loaded, common fonts, your computer's fonts, or {{ui:Other...}} for any name) and pick the font, {{ui:Size}} for the size of the selection, and the buttons {{ui:Bold}}, {{ui:Italic}}, {{ui:Underline}} and {{ui:Strike-through}}, and {{ui:Color}} to pick a color. With nothing selected, {{ui:Size}} changes all of the text.
+4. In the formatting row use {{ui:Font}} to open the font list (the same one as in the [text style](topic:text-styles) dialog: built-in, SHX fonts you loaded, common fonts, your computer's fonts, or {{ui:Other...}} for any name; in the 0.14 lab build you can type part of a name to [find it](topic:text-styles)) and pick the font, {{ui:Size}} for the size of the selection, and the buttons {{ui:Bold}}, {{ui:Italic}}, {{ui:Underline}} and {{ui:Strike-through}}, and {{ui:Color}} to pick a color. With nothing selected, {{ui:Size}} changes all of the text.
 5. Use {{ui:Align left}}, {{ui:Center}} or {{ui:Align right}} for the alignment.
 6. To type a symbol, put the cursor where it goes and click {{ui:Degree sign}}, {{ui:Plus-minus sign}} or {{ui:Diameter sign}}.
 7. Click {{ui:OK}} or press {{key:Ctrl+Enter}} to save the text. {{ui:Cancel}} or {{key:Esc}} leaves it as it was.

@@ -428,9 +428,8 @@ export function activate(api) {
     const acts = mk('div', 'pp-actions');
     acts.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.25rem;margin:0.5rem 0 0.75rem';   // add-ons bring no stylesheet: layout only
     for (const [command, lab] of ACTIONS) {
-      const b = mk('button', 'btn-line btn-sm-cc', t(lab));
+      const b = mk('button', 'btn-line btn-xs-cc', t(lab));
       b.type = 'button';
-      b.style.cssText = 'font-size:0.8125rem;padding:0.125rem 0.5rem;line-height:1.4';
       b.title = t('cmd.' + command.toLowerCase() + '.help');
       b.setAttribute('data-pp-cmd', command);
       b.addEventListener('click', () => { api.commands.run(command).catch(() => {}); });
@@ -451,7 +450,7 @@ export function activate(api) {
       return s;
     };
     const num = (key) => {
-      const i = d.createElement('input'); i.type = 'number'; i.step = 'any'; i.min = '0'; i.value = String(settings[key][u]); i.setAttribute('data-pp-setting', key);
+      const i = d.createElement('input'); i.className = 'field-cc'; i.type = 'number'; i.step = 'any'; i.min = '0'; i.value = String(settings[key][u]); i.setAttribute('data-pp-setting', key);
       i.addEventListener('change', () => { const v = Number(i.value); if (v > 0) { settings[key][u] = v; save(); } });
       return i;
     };

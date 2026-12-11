@@ -3,7 +3,7 @@
 // TrussCraft in CadCraft through CadCraft's own loader and command engine (cadcraft-api.js, a real Doc): bundled and off, switched on, its commands on the command
 // line, the layout plan / elevation / force diagram / schedule drawn as real entities on TRUSS-* layers (lines, closed polylines, text, solid hatches, dimensions),
 // one undo step each, the outline taken from a selected closed polyline in a metre drawing, Remove, DXF out, switched off.
-//   node public_html/assets/apps/cadcraft/dev/addons/trusscraft/test/host-cadcraft.mjs
+//   node public_html/assets/apps/cadcraft/0.14/addons/trusscraft/test/host-cadcraft.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

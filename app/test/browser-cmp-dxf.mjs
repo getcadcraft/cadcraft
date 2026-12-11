@@ -7,7 +7,7 @@
  * Each row is its own run on a freshly loaded /lab/cadcraft; files are saved through the Save as dialog (real downloads) and
  * opened again through the page's file input; what a person sees is read back from the drawing and the view.
  * Run as root (the test admin session of tools/cadcraft-test/admin.php), one Chromium, always:
- *   flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/dev/test/browser-cmp-dxf.mjs [--row ORS3.4|ORS2.13] [--shots dir] [--build lab|use]
+ *   flock /var/lock/cmp-browser.lock nice -n 10 node public_html/assets/apps/cadcraft/0.14/test/browser-cmp-dxf.mjs [--row ORS3.4|ORS2.13] [--shots dir] [--build lab|use]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

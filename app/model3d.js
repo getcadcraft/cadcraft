@@ -41,6 +41,7 @@ export const STYLES = {
   hidden: { mode: 'hidden', edges: true, get label() { return t('model3d.style.hidden'); } },
   wire: { mode: 'wire', edges: true, get label() { return t('model3d.style.wire'); } },
   xray: { mode: 'xray', edges: true, get label() { return t('model3d.style.xray'); } },
+  concept: { mode: 'concept', edges: true, get label() { return t('model3d.style.concept'); } },
 };
 
 export const M3D_BLOCK = 'CADCRAFT_3D';
@@ -234,15 +235,18 @@ export function* split3dSteps(input) {
   }
   if (own.size) {
     const byName = new Map(blocks.map((b) => [b.name, b]));
-    const walk = function* (list, m, depth, out) {
+    // z0, zs: the height and the Z scale the references so far place their block at (owner 2026-12-10: a model from ModelCraft, every group a block placed at its
+    // own height, came in with the roof and the walls dropped to the ground: a reference's own Z was not added to its faces)
+    const walk = function* (list, m, depth, out, z0 = 0, zs = 1) {
       if (depth > 16 || out.length > MAX_PLACED) return;
       for (const e of list || []) {
         if (e?.type !== 'insert') continue;
         const b = byName.get(e.block);
         if (!b) continue;
         const mm = mul2(m, insertMatrix2(e, b));
-        for (const f of own.get(b.name) || []) { out.push({ ...f, layer: f.layer === '0' ? e.layer || '0' : f.layer, pts: f.pts.map((q) => [mm[0] * q[0] + mm[2] * q[1] + mm[4], mm[1] * q[0] + mm[3] * q[1] + mm[5], q[2] || 0]) }); if (tick()) yield; }
-        yield* walk(b.entities, mm, depth + 1, out);
+        const ezs = zs * (Number.isFinite(e.sz) && e.sz !== 0 ? e.sz : 1), ez = z0 + zs * (Number.isFinite(e.z) ? e.z : 0) - ezs * (Number.isFinite(b.base?.z) ? b.base.z : 0);
+        for (const f of own.get(b.name) || []) { out.push({ ...f, layer: f.layer === '0' ? e.layer || '0' : f.layer, pts: f.pts.map((q) => [mm[0] * q[0] + mm[2] * q[1] + mm[4], mm[1] * q[0] + mm[3] * q[1] + mm[5], ez + ezs * (q[2] || 0)]) }); if (tick()) yield; }
+        yield* walk(b.entities, mm, depth + 1, out, ez, ezs);
       }
     };
     const out = [];

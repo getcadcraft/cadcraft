@@ -297,8 +297,9 @@ export function fieldDefs(withPoles = 1, left = -3, role = '') {
   // MW.60: lines 2 to 4 of the function text (an attribute holds one line), below DESC; a terminal also gets BRIDGE (invisible tick:
   // bridged to the next terminal of its strip) and BMARK (the small mark ELUPDATE writes while it is ticked)
   const out = [2, 3, 4].map((n) => ad('DESC' + n, left, -2.6 - (n - 1) * 1.9, PIN_TEXT_H, { ha: 'right', prompt: t('prompt.function-text-line', { n }) }));
-  if (role === 'terminal') out.push(ad('BRIDGE', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.bridge') }), ad('BMARK', 2.6, -2.4, 1.6, { prompt: t('prompt.bridge-mark') }));
+  if (role === 'terminal') out.push(ad('BRIDGE', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.bridge') }), ad('BMARK', 2.6, -2.4, 1.6, { prompt: t('prompt.bridge-mark') }), ad('LEVELS', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.levels') }));
   out.push(ad('EXT', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.external') }), ad('REP', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.second-drawing') }));
+  out.push(ad('CATALOG', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.catalog') }));   // MW.297: the id of the device's parts catalog line
   if (withPoles) {
     const y = 0.6 + TAG_TEXT_H + 1.2;
     out.push(ad('POLES', left, y, PIN_TEXT_H, { ha: 'right', prompt: t('prompt.poles') }), ad('PMARK', left - 4, y, TAG_TEXT_H, { ha: 'right', prompt: t('prompt.pole-mark') }));
@@ -310,12 +311,14 @@ export function fieldDefs(withPoles = 1, left = -3, role = '') {
  * Give a block definition made before MW.48 the fields above (inside a change). The strokes and number go where the TAG
  * text of that block ends. → true when the block was changed.
  */
+export const PLC_FIELDS = ['CTRL', 'SLOT', 'DTYPE', 'SYMBOL'];   // MW.250: the PLC input and output list reads them
 export function addFieldDefs(doc, name) {
   const blk = doc.blocks.get(name), meta = readMeta(blk);
   if (!blk || !meta || meta.role === 'frame' || !blk.attdefs) return false;
   const have = new Set(blk.attdefs.map((a) => a.tag));
   const tagDef = blk.attdefs.find((a) => a.tag === 'TAG');
   const want = fieldDefs(meta.poles || !tagDef || meta.role === 'terminal' || meta.role === 'plc' ? 0 : 1, tagDef ? tagDef.x : -3, meta.role).filter((a) => !have.has(a.tag));
+  if (meta.role === 'plc') want.push(...PLC_FIELDS.filter((k) => !have.has(k)).map((k) => ad(k, tagDef ? tagDef.x : -3, -5, PIN_TEXT_H, { ha: 'right', invisible: true, prompt: t('prompt.plc-' + k.toLowerCase()) })));
   if (!want.length || !tagDef) return false;
   doc.defineBlock({ ...blk, attdefs: [...blk.attdefs.filter((a) => !(a.tag === META_TAG && a.constant)), ...want, ...blk.attdefs.filter((a) => a.tag === META_TAG && a.constant)] });
   return true;
@@ -329,7 +332,7 @@ export function symbolAttrs(key, values = {}) {
   if (s?.role === 'contact') out.XREF = '';
   if (s?.role === 'coil') for (let i = 1; i <= 8; i++) out['XREF' + i] = '';
   if (s?.role === 'plc') out.ADDR = '';
-  if (s?.role === 'terminal') out.BRIDGE = '';
+  if (s?.role === 'terminal') { out.BRIDGE = ''; out.LEVELS = ''; }
   return { ...out, ...values };
 }
 
@@ -369,6 +372,7 @@ export function helperBlock(kind) {
       attdefs: [ad('TAG', 2.6, 2.2, TAG_TEXT_H, { prompt: t('prompt.cable-tag') }), ad('TYPE', 2.6, -0.2, PIN_TEXT_H, { prompt: t('prompt.cable-type') }),
         ad('CORES', 2.6, -2.6, PIN_TEXT_H, { invisible: true, prompt: t('prompt.cores') }), ad('LENGTH', 2.6, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.length-m') }),
         ad('MFR', 2.6, -5, PIN_TEXT_H, { invisible: true }), ad('PART', 2.6, -5, PIN_TEXT_H, { invisible: true }),
+        ad('SCHEME', 2.6, -5, PIN_TEXT_H, { invisible: true }), ad('CORENAMES', 2.6, -5, PIN_TEXT_H, { invisible: true }), ad('CORECOLORS', 2.6, -5, PIN_TEXT_H, { invisible: true }), ad('COREMARKS', 2.6, -5, PIN_TEXT_H, { invisible: true }),
         ad(META_TAG, 0, 0, 1, { invisible: true, constant: true, def: writeMeta({ sym: 'cable', role: 'cable' }) })] };
   }
   throw new Error('Unknown helper ' + kind);   // i18n-ignore
@@ -409,6 +413,9 @@ export function boundsOf(entities, pins = []) {
 export function ensureBlock(doc, blk) {
   const have = doc.blocks.get(blk.name);
   if (!have) doc.defineBlock(blk);
+  else if (blk.name === 'EL_CABLE' && Array.isArray(have.attdefs)) {   // MW.296: an older drawing's cable block gets the core attributes, so they are saved with the mark
+    for (const ad of blk.attdefs) if (!have.attdefs.some((x) => x.tag === ad.tag)) have.attdefs.push(ad);
+  }
   return blk.name;
 }
 

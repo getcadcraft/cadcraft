@@ -23,6 +23,11 @@
 import { Camera, VIEWS } from './m3d/camera.js';
 import { Tools } from './m3d/tools.js';
 import { sceneOf, infer, pick, alongLine, rayPlane } from './m3d/infer.js';
+import { faceUnder } from './ws3d-face.js';
+import { faceDrawing } from './ucs.js';
+import { frameToWorld, worldToFrame } from './ucs-face.js';
+import { has3d, segs3d } from './face-plane.js';
+import { resolveColor } from './doc.js';
 import { eraseSel } from './m3d/model.js';
 import { bboxAdd, sub, add, mul, norm, dist } from './m3d/vec.js';
 import { walk } from './walk.js';
@@ -53,6 +58,7 @@ export { STYLES };
 
 export const VIEW_NAMES = ['iso', 'top', 'bottom', 'front', 'back', 'left', 'right'];
 const TAU = Math.PI * 2;
+const FACE_SNAPS = new Set(['end', 'mid', 'center', 'guidept', 'origin', 'edge']);   // the 3D inference results drawing on a face lays onto its plane
 
 export class Workspace3D {
   constructor({ doc, engine, host }) {
@@ -60,7 +66,7 @@ export class Workspace3D {
     this.model = doc.model3d;
     this.cam = new Camera();
     this.styleKey = 'edges';
-    this.active = false;
+    this.active = false;   // (the setter below: the drawing commands work on the face while the tab is open)
     this.done = false;
     this.driving = null;        // {tool, copy} while a command drives a ModelCraft tool
     this.hover2d = null;
@@ -113,6 +119,10 @@ export class Workspace3D {
     });
   }
 
+  /** Is the 3D tab open? While it is, a UCS on a face is the plane drawn on (ucs.js faceDrawing, MW.280). */
+  get active() { return !!this._active; }
+  set active(v) { this._active = !!v; if (this.doc) this.doc.faceDraw = this._active; }
+
   /** Meters per drawing unit. */
   get k() { return this.model.k; }
   /** The model space's visible 2D lines as scene edges (meters, z = 0, soft; arcs in short pieces), at most MAX_SNAP_2D. */
@@ -120,7 +130,8 @@ export class Workspace3D {
     const k = this.k, out = [];
     let n = 0;
     const seg = (x1, y1, x2, y2) => { if (n++ < MAX_SNAP_2D) out.push({ path: [], def: null, id: '2d' + n, a: [x1 * k, y1 * k, 0], b: [x2 * k, y2 * k, 0], soft: true, flat2d: true }); };
-    walk(this.doc, this.doc.model.values(), {
+    const raised = [];
+    walk(this.doc, [...this.doc.model.values()].filter((e) => !has3d(e) || !raised.push(e)), {
       stroke: (c, ps) => {
         for (const q of ps) {
           if (q.k === 'L') { seg(q.x1, q.y1, q.x2, q.y2); continue; }
@@ -131,6 +142,8 @@ export class Workspace3D {
       },
       fill() {}, text() {}, point: (c, x, y) => seg(x, y, x, y),
     });
+    // objects off the ground (a height, or a plane: MW.280) keep their place in space
+    for (const e of raised) for (const [a, b] of segs3d(e) || []) { if (n++ < MAX_SNAP_2D) out.push({ path: [], def: null, id: '2d' + n, a: a.map((v) => v * k), b: b.map((v) => v * k), soft: true, flat2d: true }); }
     return out;
   }
   /** The camera and visual style a drawing saved (model3d savedView), applied; false when it has none (0.4 C14). */
@@ -160,6 +173,7 @@ export class Workspace3D {
     const w = this.engine.waiting;
     if (!w) return this.engine.busy ? 'none' : 'tool';
     if (w.opts?.ws === 'tool') return 'tool';
+    if (w.opts?.ws === 'face') return 'face';   // UCS Face (MW.280)
     if (w.kind === 'point') return 'point';
     if ((w.kind === 'number' || w.kind === 'distance') && w.opts?.height) return 'height';
     if (w.kind === 'distance' || w.kind === 'angle') return 'flat';
@@ -217,8 +231,13 @@ export class Workspace3D {
     const E = this.engine, w = E.waiting;
     if (!w) return;
     if (mode === 'point') { const p = this.pointAt(ev); if (p) E.resolve(p); return; }
+    if (mode === 'face') {
+      const f = faceUnder(this, ev);
+      if (f?.flat) E.resolve({ face: f }); else this.host.print(t(f ? 'ws3d.face.curved' : 'ws3d.face.none'));
+      return;
+    }
     if (mode === 'height') { const h = this.heightAt(ev, w.opts.height); if (h !== null) E.resolve(h); return; }
-    if (mode === 'flat') { const g = this.groundAt(ev, w.opts.base?.z ?? this.engine.base?.z ?? 0); if (g) E.click({ x: g.x, y: g.y }); return; }
+    if (mode === 'flat') { const fr = faceDrawing(this.doc), g = fr ? this.planeAt(fr, ev) : this.groundAt(ev, w.opts.base?.z ?? this.engine.base?.z ?? 0); if (g) E.click({ x: g.x, y: g.y }); return; }
     if (mode === 'select2d' || mode === 'entity2d') {
       const id = this.pick2d(ev);
       if (!id) { this.host.print(t('ws3d-core.nothing_found_there_click')); return; }
@@ -233,11 +252,19 @@ export class Workspace3D {
     const E = this.engine, w = E.waiting;
     const o = { lines: [] };
     let cursor = null;
-    if (mode === 'point') {
-      const r = this.inferAt(ev);
-      if (r) { cursor = this.toUnits(r.p); o.marker = { p: r.p, kind: r.kind }; o.tip = r.tip; }
+    if (mode === 'face') {
+      const f = faceUnder(this, ev), k = this.k;
+      if (f?.flat) for (const [a, b] of f.segs) o.lines.push({ a: a.map((v) => v * k), b: b.map((v) => v * k), kind: 'face' });
+      if (f) o.tip = t(f.flat ? 'ws3d.face.tip' : 'ws3d.face.curved');
+    } else if (mode === 'point') {
+      const r = this.inferAt(ev), fr = faceDrawing(this.doc);
+      if (fr) {
+        cursor = this.faceAt(fr, ev);
+        if (cursor) { const p = frameToWorld(fr, [cursor.x, cursor.y, 0]).map((v) => v * this.k); o.marker = { p, kind: r && FACE_SNAPS.has(r.kind) ? r.kind : 'plane' }; if (r && FACE_SNAPS.has(r.kind)) o.tip = r.tip; }
+      } else if (r) { cursor = this.toUnits(r.p); o.marker = { p: r.p, kind: r.kind }; o.tip = r.tip; }
     } else if (mode === 'flat') {
-      cursor = this.groundAt(ev, w.opts.base?.z ?? E.base?.z ?? 0);
+      const fr = faceDrawing(this.doc);
+      cursor = fr ? this.planeAt(fr, ev) : this.groundAt(ev, w.opts.base?.z ?? E.base?.z ?? 0);
     } else if (mode === 'height') {
       const spec = w.opts.height, h = this.heightAt(ev, spec);
       if (h !== null) { this.prismLines(o.lines, spec.rings, spec.z0 || 0, h); o.tip = fmtNum(h); }
@@ -247,12 +274,15 @@ export class Workspace3D {
     }
     if (cursor) {
       this.host.cursor = { x: cursor.x, y: cursor.y };
-      const z = (E.base && Number.isFinite(E.base.z) ? E.base.z : cursor.z) || 0;
-      for (const e of E.preview(this.host.cursor)) this.entityLines(o.lines, e, z, 'axis');
+      const fr = faceDrawing(this.doc), z = (E.base && Number.isFinite(E.base.z) ? E.base.z : cursor.z) || 0;
+      for (const e of E.preview(this.host.cursor)) this.entityLines(o.lines, e, z, 'axis', false, fr);
     }
     this.th.overlayState = o.lines.length || o.marker || o.tip ? o : null;
     this.invalidate();
   }
+
+  /** UCS Face is over: the outline under the pointer goes. */
+  clearFaceHover() { this.th.overlayState = null; this.invalidate(); }
 
   // ---- geometry under the cursor ----
   toUnits(p) { const k = this.k; return { x: p[0] / k, y: p[1] / k, z: p[2] / k }; }
@@ -261,7 +291,26 @@ export class Workspace3D {
     return r && r.p ? r : null;
   }
   /** The point a click stands for (drawing units, with z). */
-  pointAt(ev) { const r = this.inferAt(ev); return r ? this.toUnits(r.p) : this.groundAt(ev, 0); }
+  pointAt(ev) {
+    const fr = faceDrawing(this.doc);
+    if (fr) return this.faceAt(fr, ev);
+    const r = this.inferAt(ev); return r ? this.toUnits(r.p) : this.groundAt(ev, 0);
+  }
+  /** Where the cursor's ray meets the plane of a face frame: the point in the frame's own u, v ({x, y, z: 0}, drawing units). */
+  planeAt(fr, ev) {
+    const k = this.k, ray = this.cam.ray(ev.x, ev.y);
+    const o = fr.o.map((v) => v * k), n = fr.z;
+    const g = rayPlane(ray.o, ray.d, { n, d: n[0] * o[0] + n[1] * o[1] + n[2] * o[2] });
+    if (!g || !(g.t > 0)) return null;
+    const q = worldToFrame(fr, g.p.map((v) => v / k));
+    return { x: q[0], y: q[1], z: 0 };
+  }
+  /** A click while drawing on a face: a corner, middle or edge point of the model laid onto the plane, else the plane under the cursor. */
+  faceAt(fr, ev) {
+    const r = this.inferAt(ev);
+    if (r && FACE_SNAPS.has(r.kind)) { const q = worldToFrame(fr, r.p.map((v) => v / this.k)); return { x: q[0], y: q[1], z: 0 }; }
+    return this.planeAt(fr, ev);
+  }
   /** Where the cursor's ray meets the level plane z (drawing units). */
   groundAt(ev, z = 0) {
     const k = this.k, ray = this.cam.ray(ev.x, ev.y);
@@ -325,11 +374,16 @@ export class Workspace3D {
   }
 
   // ---- overlay lines (meters) ----
-  entityLines(out, e, z, kind, dash = false) {
+  entityLines(out, e, z, kind, dash = false, frame = null) {
     const k = this.k, Z = z * k;
+    // an object off the ground (a height, or a plane: MW.280) is drawn where it lies
+    const sp = !frame ? segs3d(e) : null;
+    if (sp) { for (const [a, b] of sp) out.push({ a: a.map((v) => v * k), b: b.map((v) => v * k), kind, dash }); return; }
+    // a preview while drawing on a face is in the frame's own coordinates: laid onto the plane
+    const A = frame ? (x, y) => frameToWorld(frame, [x, y, 0]).map((v) => v * k) : (x, y) => [x * k, y * k, Z];
     walk(this.doc, [e], {
-      stroke: (c, ps) => { for (const p of ps) segsOf(p, (x1, y1, x2, y2) => out.push({ a: [x1 * k, y1 * k, Z], b: [x2 * k, y2 * k, Z], kind, dash })); },
-      fill: (c, loops) => { for (const l of loops) for (let i = 0; i + 1 < l.length; i += 2) { const j = (i + 2) % l.length; out.push({ a: [l[i] * k, l[i + 1] * k, Z], b: [l[j] * k, l[j + 1] * k, Z], kind, dash }); } },
+      stroke: (c, ps) => { for (const p of ps) segsOf(p, (x1, y1, x2, y2) => out.push({ a: A(x1, y1), b: A(x2, y2), kind, dash })); },
+      fill: (c, loops) => { for (const l of loops) for (let i = 0; i + 1 < l.length; i += 2) { const j = (i + 2) % l.length; out.push({ a: A(l[i], l[i + 1]), b: A(l[j], l[j + 1]), kind, dash }); } },
       text: () => {}, point: () => {},
     });
   }
@@ -359,19 +413,30 @@ export class Workspace3D {
   lines() {
     const key = this.doc.version + '|' + this.k;
     if (this.linesFor === key && this.linesCache) return this.linesCache;
-    const k = this.k, by = new Map();
+    const k = this.k, by = new Map(), by3 = new Map(), raised = [];
     let bb = null;
     const put = (c, x1, y1, x2, y2) => {
       let a = by.get(c); if (!a) by.set(c, (a = []));
       a.push(x1 * k, y1 * k, x2 * k, y2 * k);
     };
-    walk(this.doc, [...this.doc.model.values()], {
+    walk(this.doc, [...this.doc.model.values()].filter((e) => !has3d(e) || !raised.push(e)), {
       stroke: (c, ps) => { for (const p of ps) segsOf(p, (x1, y1, x2, y2) => put(c, x1, y1, x2, y2)); },
       fill: (c, loops) => { for (const l of loops) for (let i = 0; i + 1 < l.length; i += 2) { const j = (i + 2) % l.length; put(c, l[i], l[i + 1], l[j], l[j + 1]); } },
       text: () => {}, point: () => {},
     });
+    // objects off the ground (a height, or a plane: MW.280): lines with their z, by colour, for the layers that are shown
+    for (const e of raised) {
+      const l = this.doc.layers.get(e.layer);
+      if (l && (!l.on || l.frozen)) continue;
+      const c = resolveColor(this.doc, e);
+      for (const [a, b] of segs3d(e) || []) {
+        let arr = by3.get(c); if (!arr) by3.set(c, (arr = []));
+        arr.push(a[0] * k, a[1] * k, a[2] * k, b[0] * k, b[1] * k, b[2] * k);
+      }
+    }
     for (const a of by.values()) for (let i = 0; i < a.length; i += 2) bb = bboxAdd(bb, [a[i], a[i + 1], 0]);
-    this.linesCache = { batches: by, bbox: bb };
+    for (const a of by3.values()) for (let i = 0; i < a.length; i += 3) bb = bboxAdd(bb, [a[i], a[i + 1], a[i + 2]]);
+    this.linesCache = { batches: by, batches3d: by3, bbox: bb };
     this.linesFor = key;
     return this.linesCache;
   }

@@ -5,7 +5,7 @@
  * A .circuit.json and an .asc sample onto the drawing through the functions, CRRUN equals the sheet's run; save from the drawing and read back; the
  * file registry's importers and exporters; one lesson built on the drawing and its first step checked from the drawing; a fault exercise changes the solved
  * result and not the drawing; the "drawing already holds a circuit" message; CRSAVE downloads a file.
- *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/dev/addons/circuit/test/browser-filesdrawing.mjs [--shots dir] [--base https://getcadcraft.com]
+ *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/0.14/addons/circuit/test/browser-filesdrawing.mjs [--shots dir] [--base https://getcadcraft.com]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -40,7 +40,7 @@ await page.route(/\/dev\/addons\/index\.json(\?.*)?$/, async (route) => {
   if (!j.addons.includes('circuit')) j.addons.push('circuit');
   await route.fulfill({ response: r, json: j });
 });
-const CORE = '/assets/apps/cadcraft/dev/addons/circuit/core/';
+const CORE = '/assets/apps/cadcraft/0.14/addons/circuit/core/';
 const typeCmd = async (s, wait = 200) => { await page.evaluate(() => document.querySelectorAll('.nh-offer').forEach((n) => n.remove())); await page.click('[data-cmd-input]'); await page.keyboard.type(s); await page.keyboard.press('Enter'); await page.waitForTimeout(wait); };
 const idle = () => page.waitForFunction(() => !window.cadcraft.engine.busy, null, { timeout: 15000 });
 const history = () => page.$$eval('.cc-history li', (ls) => ls.map((l) => l.textContent));
@@ -145,7 +145,7 @@ try {
   const viaReg = await page.evaluate(async ([asc]) => {
     const imp = window.ccAddons.importers().find((e) => e.addon === 'circuit' && e.extensions.includes('.asc'));
     const got = await imp.read({ name: 'divider.asc', arrayBuffer: async () => new TextEncoder().encode(asc).buffer });
-    const { addImported } = await import('/assets/apps/cadcraft/dev/addons/cadcraft-api.js');
+    const { addImported } = await import('/assets/apps/cadcraft/0.14/addons/cadcraft-api.js');
     const n = addImported(window.cadcraft.doc, got);
     const exp = window.ccAddons.exporters().find((e) => e.addon === 'circuit' && e.extension === '.kicad_sch'), text = await exp.write(window.cadcraft.doc);
     const byName = window.ccAddons.importerFor('x.kicad_sch'), byName2 = window.ccAddons.importerFor('x.circuit.json');

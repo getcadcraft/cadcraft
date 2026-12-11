@@ -88,7 +88,7 @@ export function installLayerStates({ root, doc, host, el, t, print, focusCommand
     const btn = (key, icon, label, onclick, cls = 'btn-line') => el('button', { type: 'button', className: cls + ' btn-sm-cc', dataset: { lsAct: key }, onclick }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' }), ' ', label);   // i18n-ignore: icon class
     const bRestore = btn('restore', 'arrow-counterclockwise', t('layerstate.act.restore'), () => doRestore(), 'btn-plot');
     const bRename = btn('rename', 'pencil', t('layerstate.act.rename'), () => doRename());
-    const bDelete = btn('delete', 'x-lg', t('layerstate.act.delete'), () => doDelete());
+    const bDelete = btn('delete', 'x-lg', t('layerstate.act.delete'), () => doDelete(), 'btn-line btn-danger');
     const bSave = btn('save', 'bookmark-plus', t('layerstate.act.save'), () => doSave(), 'btn-plot');
 
     function render() {
@@ -142,7 +142,7 @@ export function installLayerStates({ root, doc, host, el, t, print, focusCommand
     for (const inp of [name, desc]) inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); doSave(); } else if (e.key === 'Escape') { e.preventDefault(); dlg.close(); } });
 
     const dlg = el('dialog', { className: 'cc-dialog cc-ask cc-lsdlg', 'aria-labelledby': 'cc-ls-title', dataset: { layerStates: '' } },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-ls-title' }, t('layerstate.title'))),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-ls-title' }, t('layerstate.title'))),
       el('div', { className: 'cc-lm-body' },
         list,
         el('div', { className: 'cc-ls-form' },
@@ -155,7 +155,7 @@ export function installLayerStates({ root, doc, host, el, t, print, focusCommand
           el('label', { className: 'cc-ls-prop' }, offBox, ' ', t('layerstate.offothers')),
           el('div', { className: 'cc-lf-actions' }, bRestore, previewEl)),
         sub, note),
-      el('div', { className: 'cc-plot-foot' }, el('span', { className: 'cc-note' }, t('layerstate.hint')), el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { lsClose: '' }, onclick: () => dlg.close() }, t('layerstate.close'))));
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('span', { className: 'cc-note' }, t('layerstate.hint')), el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { lsClose: '' }, onclick: () => dlg.close() }, t('layerstate.close'))));
     dlg.addEventListener('keydown', (e) => e.stopPropagation());
     let queued = false;
     const off = doc.on((kind) => {   // undo or a layer tool: the list and the preview follow the drawing

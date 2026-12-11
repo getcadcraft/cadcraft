@@ -445,7 +445,7 @@ export function activate(api) {
       return s;
     };
     const number = (key, get, set) => {
-      const i = d.createElement('input'); i.type = 'number'; i.step = 'any'; i.min = '0'; i.value = String(get()); i.setAttribute('data-cab-setting', key);
+      const i = d.createElement('input'); i.type = 'number'; i.className = 'field-cc'; i.step = 'any'; i.min = '0'; i.value = String(get()); i.setAttribute('data-cab-setting', key);
       i.addEventListener('change', () => { const v = Number(i.value); if (v >= 0) { set(v); save(); } });
       return i;
     };

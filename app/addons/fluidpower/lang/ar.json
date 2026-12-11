@@ -570,6 +570,7 @@
   "fluidpower.limits.filter": "مقاومة صفية (خطية): لا انسداد، ولا صمام تجاوز، ولا اعتماد على اللزوجة، ولا حجم.",
   "fluidpower.paramdesc.flowmeter.qRated": "التدفق المقنن.",
   "fluidpower.paramdesc.flowmeter.dpRated": "فرق الضغط عند التدفق المقنن (صغير).",
+  "fluidpower.limits.flowmeter": "يُبلغ عن التدفق الدقيق عبره (\"{id}.q\")، ويُنمذج كمقاومة خطية صغيرة (لأن عدّاد بلا أي هبوط كان سيدمج شبكتين)، لذا يتحمّل فرق الضغط المذكور. لا يوجد زمن استجابة.",
   "fluidpower.paramdesc.airsupply.pressure": "ضغط المصدر المقيس (6e5 = 6 بار).",
   "fluidpower.limits.airsupply": "مصدر ضغط مثالي بسعة غير محدودة عند درجة الحرارة المرجعية: لا ضاغط، ولا مجفف، ولا خسائر في خط الإمداد، ولا انخفاض ضغط تحت الحمل.",
   "fluidpower.paramdesc.reservoir.volume": "الحجم.",

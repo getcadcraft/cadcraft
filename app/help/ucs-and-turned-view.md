@@ -3,7 +3,7 @@ title: Turn the view and use your own coordinates (UCS)
 summary: Turn the view 90° or to any angle without moving anything in the drawing, and set a user coordinate system (UCS) so points, ortho, polar tracking, the grid and new text follow a building's own axes.
 section: tasks
 order: 48
-keywords: ucs, user coordinate system, plan, turn view, rotate view, view twist, ucs z, ucs 3point, ucs object, ucs world, named ucs, ucsfollow, turnleft, turnright, turnworld, angled building, rotated grid
+keywords: ucs, user coordinate system, plan, turn view, rotate view, view twist, ucs z, ucs 3point, ucs object, ucs world, named ucs, ucsfollow, turnleft, turnright, turnworld, angled building, rotated grid, ucs face, ucs on a face, sloped face, 3d solid
 ---
 
 ## What you will learn
@@ -45,11 +45,39 @@ At the {{cmd:UCS}} prompt:
 | `Z` | Turn the UCS about its origin by an angle you type (degrees, counter-clockwise) or pick |
 | `3` (3point) | An origin, a point along the positive X axis, and a point on the positive-Y side |
 | `OB` (OBject) | From a line, arc, circle, polyline segment, text, block reference, point or construction line |
+| `F` (Face) | On the {{ui:3D}} tab: on a flat face of a solid |
 | `P` (Previous) | The UCS before this one (the last ten are kept while the drawing is open) |
 | `W` (World) | Back to the world |
 | `NA` (NAmed) | `S` saves the current UCS under a name, `R` restores one, `D` deletes one, `?` lists them |
 
 Every change turns the view so the new UCS X axis is level. {{cmd:PLAN}} turns the view without changing the UCS: {{key:Enter}} for the current UCS, `U` for a saved one, `W` for the world.
+
+## On a face of a solid
+
+On the {{ui:3D}} tab you can put the UCS on a flat face of a solid, a sloped one too.
+
+1. Type `UCS` and press {{key:Enter}}, then `F` and {{key:Enter}}.
+2. Move over the solid: the flat face under the pointer is outlined. Click it near the corner that should be 0,0.
+3. A grid and the axis lines show on the face: X red, Y green, Z blue, pointing out of the solid. At the prompt:
+   - `N` (Next) moves to a flat face beside the one you clicked.
+   - `X` (Xflip) or `Y` (Yflip) turns the system half way round about its X or Y axis.
+   - {{key:Enter}} accepts. {{key:Esc}} leaves the UCS as it was.
+
+The corner is the one nearest your click, and X runs along the side that keeps positive X and Y on the face. `UCS` with `Z` turns it about the face's own Z, `P` goes back, `W` returns to the world, and `NA` saves and restores it by name. DWG and DXF files keep it.
+
+:::note
+Curved surfaces cannot be picked, and neither can solids inside blocks or faces the 3D tab does not draw.
+:::
+
+### Drawing on the face
+
+While the {{ui:3D}} tab is open and a face system is current, what you draw lies on the face. Typed points are the face's own: with the system on the corner of the top of a box, `CIRCLE` with the center `20,20` and radius `10` puts the circle on the top, 20 in from that corner. Clicks land on the face's plane under the pointer, or on a corner, middle or edge of a solid, laid onto that plane. On a sloped face a polyline drawn by clicks lies on the slope: orbit to see it.
+
+- **Lines, circles, arcs, polylines, rectangles, polygons, points and text** lie on the face. Any other object (a dimension, a hatch, a block reference, an ellipse) is put on the face's shadow on the ground, and a message says so.
+- On a level face (up or down) an object keeps its place in the plan and its height. On a sloped face a circle, arc, polyline or text keeps its plane, as a DXF or DWG records it with the extrusion direction and the elevation, and a line or point keeps its three coordinates.
+- The {{ui:Model}} tab shows the shadow of it on the plan: a circle on a slope is an ellipse there. Moving, turning or scaling such an object on a 2D tab turns it into that shadow. Edit it on the 3D tab with the face system current.
+- With the 3D tab closed, a face system is again only its shadow on the plan, and objects you draw go to the ground.
+- DXF and DWG files keep the plane of each object and read it back, and read it from other programs' files too (a circle in a sloped plane used to be flattened).
 
 ## Good to know
 
@@ -59,5 +87,5 @@ Every change turns the view so the new UCS X axis is level. {{cmd:PLAN}} turns t
 - LISP routines get points in the UCS from `getpoint`, can read `UCSORG`, `UCSXDIR`, `UCSYDIR` and `VIEWTWIST`, and `trans` converts between the world, the UCS and the display.
 
 :::note
-A saved file keeps the UCS and the view's turn in a later build; until then they last while the drawing is open.
+A DWG or DXF file keeps the current UCS, the saved ones and the view's turn.
 :::

@@ -48,6 +48,13 @@ What pressing and dragging on an empty spot draws:
 
 {{cmd:LASSOMODE}} `1` or `0` sets the same. See [Lasso selection](topic:lasso-selection).
 
+## Right-button drag on selected objects
+
+- **Show a menu** (the start): press the right button on a selected object, drag and release, then choose {{ui:Move here}}, {{ui:Copy here}}, {{ui:Paste as block}} or {{ui:Cancel}}. A drag that starts anywhere else is not changed.
+- **Pan**: the drag on a selected object pans too, where your menu style pans with the right button.
+
+See [Mouse, trackpad and touch](topic:mouse-trackpad-touch#drag-selected-objects-with-the-right-button).
+
 ## Dragging to trim and extend
 
 What pressing on an empty spot and dragging does in {{cmd:TRIM}} and {{cmd:EXTEND}}:

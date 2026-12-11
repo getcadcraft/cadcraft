@@ -72,7 +72,7 @@ export function relativeRef(fromDir, toPath) {
 export function scanDxfText(text) {
   const lines = String(text).split('\n'), out = [];
   let sec = '', type = '', blk = null;
-  const close = () => { if (blk && blk.at != null && (blk.flags & 4)) out.push({ type: 'xref', ref: blk.ref, at: blk.at }); blk = null; };
+  const close = () => { if (blk && blk.at != null && (blk.flags & 12)) out.push({ type: 'xref', ref: blk.ref, at: blk.at, ...(blk.flags & 8 ? { overlay: true } : {}) }); blk = null; };
   for (let i = 0; i + 1 < lines.length; i += 2) {
     const code = parseInt(lines[i], 10), val = lines[i + 1].replace(/\r$/, '');
     if (!Number.isFinite(code)) continue;
@@ -92,7 +92,7 @@ export function scanDxfText(text) {
 /** The same for a cc-dwg model: [{ type, ref }]. */
 export function scanDwgModel(model) {
   const out = [];
-  for (const b of model?.blocks || []) if (b && (b.flags & 4) && b.xrefPath) out.push({ type: 'xref', ref: String(b.xrefPath) });
+  for (const b of model?.blocks || []) if (b && (b.flags & 12) && b.xrefPath) out.push({ type: 'xref', ref: String(b.xrefPath), ...(b.flags & 8 ? { overlay: true } : {}) });
   for (const o of model?.objects || []) {
     if (!o) continue;
     if (o.type === 'IMAGEDEF' && o.fileName) out.push({ type: 'image', ref: String(o.fileName) });
@@ -126,7 +126,7 @@ export async function patchLinks(bytes, name, edits, { readDwg, writeDwg } = {})
   if (isDwg(bytes, name)) {
     const model = await (readDwg || dwgIo.read)(bytes);
     const fix = (type, ref) => edits.get(type + '|' + ref) ?? ref;
-    for (const b of model.blocks || []) if (b && (b.flags & 4) && b.xrefPath) b.xrefPath = fix('xref', String(b.xrefPath));
+    for (const b of model.blocks || []) if (b && (b.flags & 12) && b.xrefPath) b.xrefPath = fix('xref', String(b.xrefPath));
     for (const o of model.objects || []) {
       if (!o) continue;
       if (o.type === 'IMAGEDEF' && o.fileName) o.fileName = fix('image', String(o.fileName));
@@ -196,6 +196,7 @@ export async function packDrawing({ name, bytes, rootPath = null, folder = null,
     try { scan = await scanLinks(n.bytes, n.name, { readDwg }); } catch (err) { notes.push(t('etransmit.unread', { file: n.name, why: String(err?.message || err) })); continue; }
     n.format = scan.format;
     for (const l of scan.links) {
+      if (l.overlay && !n.root) continue;   // MW.242: an overlay of a linked drawing does not travel on, so it is not packed
       if (l.type === 'plotstyle' && (embedded.has(baseName(l.ref).toLowerCase()) || embedded.has(baseName(l.ref).toLowerCase().replace(/\.(ctb|stb)$/, '')))) continue;
       const hit = await findFile(l.ref, n.src, ctx);
       if (!hit) { missing.push({ from: n.src, ref: l.ref, type: l.type, soft: l.type === 'font' && !isAbs(l.ref) }); n.links.push({ ...l, target: null }); continue; }   // soft: a bare font name is found on the computer that opens it

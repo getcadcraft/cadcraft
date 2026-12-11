@@ -266,6 +266,64 @@ function harness() {
   }
   ok(just.join(' ') === 'left/middle right/middle center/bottom right/top center/baseline center/middle', 'TEXT Justify takes the nine corners and middles (ML, MR, BC, TR …) besides L, C, R and M', just.join(' '));
 }
+{   // MW.225: POLYGON by edge and as a star, RECTANG Square
+  const { doc, type, click, host, eng, tick } = harness();
+  const last = () => doc.all()[doc.all().length - 1];
+  const sidesOf = (q) => q.pts.map((v, i) => { const w = q.pts[(i + 1) % q.pts.length]; return Math.hypot(w.x - v.x, w.y - v.y); });
+  const area = (q) => q.pts.reduce((s, v, i) => { const w = q.pts[(i + 1) % q.pts.length]; return s + (v.x * w.y - w.x * v.y) / 2; }, 0);
+  for (const n of [3, 4, 6]) {
+    for (const [a, b, up] of [['0,0', '50,0', 1], ['50,0', '0,0', -1]]) {
+      await type('POLYGON', String(n), 'E', a, b);
+      const q = last(), first = a.split(',').map(Number), second = b.split(',').map(Number), mid = q.pts.reduce((s, v) => s + v.y, 0) / n;
+      ok(q.closed && q.pts.length === n && nearPt(q.pts[0], ...first) && nearPt(q.pts[1], ...second) && sidesOf(q).every((l) => near(l, 50, 1e-9)) && area(q) > 0 && near(mid, up * 25 / Math.tan(Math.PI / n), 1e-9),
+        `POLYGON ${n} Edge ${a} to ${b}: that side, all sides 50, counterclockwise, left of the direction picked`, JSON.stringify(q.pts));
+    }
+  }
+  const n0 = doc.all().length;
+  await type('POLYGON', '5', 'E', '1,1', '1,1');
+  ok(doc.all().length === n0 && !eng.running, 'POLYGON Edge on one point draws nothing');
+  for (const n of [5, 8]) {
+    await type('POLYGON', String(n), 'S', '10,10', '40', '');
+    const q = last(), inner = 40 * Math.cos(2 * Math.PI / n) / Math.cos(Math.PI / n);
+    const radii = q.pts.map((v) => Math.hypot(v.x - 10, v.y - 10));
+    ok(q.closed && q.pts.length === 2 * n && nearPt(q.pts[0], 10, 50) && radii.every((r, i) => near(r, i % 2 ? inner : 40, 1e-9)) && q.pts.every((v) => v.b === 0),
+      `POLYGON ${n} Star, typed 40, Enter: ${2 * n} vertices, a tip up, default inner radius ${inner.toFixed(4)}`, JSON.stringify(radii));
+    // the inner corners lie on the straight line from a tip to the tip two along ({n/2})
+    const a = q.pts[0], b = q.pts[4], p = q.pts[1];
+    ok(near((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x), 0, 1e-6), `POLYGON ${n} Star: default inner corner is on the line between two tips`);
+  }
+  await type('POLYGON', '4', 'S', '0,0', '20,0', '');
+  ok(near(Math.hypot(last().pts[1].x, last().pts[1].y), 10, 1e-9) && nearPt(last().pts[0], 20, 0), 'Star with 4 points: a point gives the tip direction, inner starts at half');
+  await type('POLYGON', '3', 'S', '0,0', '20', '7');
+  ok(last().pts.length === 6 && near(Math.hypot(last().pts[1].x, last().pts[1].y), 7, 1e-9), 'Star with 3 points and a typed inner radius');
+  const n1 = doc.all().length;
+  await type('POLYGON', '600', 'S');
+  ok(doc.all().length === n1 && !eng.running, 'a star over 512 points is refused');
+  // the old argument order, as a script or LISP (command …) sends it
+  for (const s of ['POLYGON', '6', '0,0', 'I', '10']) { eng.text(s, { script: true }); await tick(); }
+  ok(last().pts.length === 6 && nearPt(last().pts[0], -5, -5 * Math.sqrt(3)), 'script POLYGON 6 0,0 I 10 draws what it drew before');
+  for (const [cx, cy, sx, sy] of [[30, 10, 1, 1], [-10, 30, -1, 1], [-30, -5, -1, -1], [5, -30, 1, -1]]) {
+    await type('REC', 'S', '0,0');
+    const s = Math.max(Math.abs(cx), Math.abs(cy));
+    host.cursor = { x: cx, y: cy };
+    const pv = eng.preview({ x: cx, y: cy })[0];
+    click(cx, cy); await tick();
+    const q = last();
+    ok(q.closed && q.pts.length === 4 && nearPt(q.pts[0], 0, 0) && nearPt(q.pts[2], sx * s, sy * s) && sidesOf(q).every((l) => near(l, s, 1e-9)) && nearPt(pv.pts[2], sx * s, sy * s),
+      `RECTANG Square by drag to ${cx},${cy}: side ${s}, preview square`, JSON.stringify(q.pts));
+  }
+  host.cursor = { x: -3, y: 8 };
+  await type('REC', 'S', '0,0', '25');
+  ok(nearPt(last().pts[2], -25, 25) && sidesOf(last()).every((l) => near(l, 25, 1e-9)), 'RECTANG Square, typed 25: a 25 square toward the pointer', JSON.stringify(last().pts));
+  await type('REC', 'S', '0,0', 'A', '30,40');
+  ok(nearPt(last().pts[1], 30, 40) && nearPt(last().pts[3], -40, 30) && sidesOf(last()).every((l) => near(l, 50, 1e-9)), 'RECTANG Square Angle: the first side runs to the point, side = the distance', JSON.stringify(last().pts));
+  host.cursor = { x: 0, y: 9 };
+  await type('REC', 'S', 'A', '0,0', '25');
+  ok(nearPt(last().pts[1], 0, 25) && nearPt(last().pts[2], -25, 25), 'RECTANG Square Angle, typed length along the pointer', JSON.stringify(last().pts));
+  const n2 = doc.all().length;
+  await type('REC', 'S', '0,0', '0,0');
+  ok(doc.all().length === n2 && !eng.running, 'RECTANG Square of no size draws nothing');
+}
 {
   const { doc, type, click, host, eng } = harness();
   await type('L', '0,0', '30,0', '');
@@ -2118,6 +2176,127 @@ section('JOIN and MATCHPROP');
 }
 
 // ---------------------------------------------------------------------------
+section('Deferred perpendicular, TT, TRACKING and point filters (0.14 MW.200)');
+{
+  const wait = () => new Promise((q) => setTimeout(q, 0));
+  const base = { k: 'L', x1: 0, y1: 0, x2: 100, y2: 0 }, up = { k: 'L', x1: 0, y1: 40, x2: 100, y2: 40 }, side = { k: 'L', x1: 0, y1: 0, x2: 0, y2: 10 };
+  const circ = { k: 'A', cx: 50, cy: 30, r: 10 }, circ2 = { k: 'A', cx: 90, cy: 30, r: 5 }, tc = { cx: 50, cy: 30, r: 10 };
+  const per = (c, x, y) => ({ per: { c, near: { x, y } } }), tan = (c, x, y) => ({ tan: { c, near: { x, y } } });
+  const pt = (p, x, y) => !!p && near(p.x, x) && near(p.y, y);
+  const pair = (r, a, b, c, d) => Array.isArray(r) && pt(r[0], a, b) && pt(r[1], c, d);
+  const line = G.snapPoints({ type: 'line', x1: 0, y1: 0, x2: 100, y2: 0 }, { x: 30, y: 0.4 }, 1, new Set(['perp']), null, null, true);
+  ok(line.length === 1 && line[0].kind === 'perp' && line[0].defer.k === 'L' && pt(line[0], 30, 0), 'with no base point, Perpendicular on a line is deferred at the nearest point', JSON.stringify(line));
+  ok(!G.snapPoints({ type: 'line', x1: 0, y1: 0, x2: 100, y2: 0 }, { x: 30, y: 0.4 }, 1, new Set(['perp']), null, null).length, 'not offered to a prompt that does not take it');
+  ok(G.snapPoints({ type: 'circle', cx: 50, cy: 30, r: 10 }, { x: 60.3, y: 30 }, 1, new Set(['perp']), null, null, true)[0]?.defer.k === 'A', 'on a circle too');
+  ok(G.snapPoints({ type: 'poly', closed: false, pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }] }, { x: 10.2, y: 5 }, 1, new Set(['perp']), null, null, true)[0]?.defer.x1 === 10, 'a polyline gives the segment under the pointer');
+  ok(pt(G.resolveDeferred(per(base, 20, 0), { x: 70, y: 25 }), 70, 0), 'perpendicular then a point: the foot from the point');
+  ok(pt(G.resolveDeferred(per(base, 20, 0), { x: 130, y: 25 }), 130, 0), 'the foot may lie on the extension of the segment');
+  ok(pt(G.resolveDeferred(per(circ, 60, 30), { x: 80, y: 30 }), 60, 30) && pt(G.resolveDeferred(per(circ, 40, 30), { x: 80, y: 30 }), 40, 30), 'on a circle: of the two feet, the one nearer the pick');
+  ok(pair(G.resolveDeferred(per(base, 20, 0), per(up, 60, 40)), 20, 0, 20, 40), 'two parallel lines: square to both at the first pick');
+  ok(G.resolveDeferred(per(base, 20, 0), per(side, 0, 5))?.no === 'parallel', 'two lines that are not parallel: refused');
+  ok(G.resolveDeferred(per(base, 20, 0), per(base, 60, 0)) === null, 'the same line twice: no line');
+  ok(pair(G.resolveDeferred(per(base, 20, 0), per(circ, 50, 41)), 50, 0, 50, 40) && pair(G.resolveDeferred(per(circ, 50, 21), per(base, 20, 0)), 50, 20, 50, 0), 'a line and a circle, either order: through the center');
+  ok(pair(G.resolveDeferred(per(circ, 60, 30), per(circ2, 85, 30)), 60, 30, 85, 30), 'two circles: along the line of centers');
+  ok(pair(G.resolveDeferred(per(base, 20, 0), tan(tc, 61, 30)), 60, 0, 60, 30), 'perpendicular to a line, tangent to a circle (right side)');
+  ok(pair(G.resolveDeferred(tan(tc, 39, 30), per(base, 20, 0)), 40, 30, 40, 0), 'tangent then perpendicular (left side)');
+  const tp = G.resolveDeferred(per(circ2, 85, 30), tan(tc, 50, 41));
+  ok(Array.isArray(tp) && near(Math.hypot(tp[1].x - 50, tp[1].y - 30), 10) && near((tp[1].x - 50) * (tp[1].x - 90) + (tp[1].y - 30) ** 2, 0) && near(Math.hypot(tp[0].x - 90, tp[0].y - 30), 5), 'perpendicular to a circle, tangent to another: through the first center, touching the second', JSON.stringify(tp));
+  ok(G.resolveDeferred(per({ k: 'A', cx: 52, cy: 30, r: 3 }, 55, 30), tan(tc, 50, 41)) === null, 'a center inside the other circle: no line');
+
+  // LINE
+  const h = harness();
+  await h.type('L');
+  h.eng.click({ x: 20, y: 0, ...per(base, 20, 0) }); await wait();
+  ok(!h.doc.count() && h.eng.waiting.opts.defers && !h.eng.base, 'LINE keeps the deferred first point and asks on');
+  h.eng.click({ x: 60, y: 30, ...tan(tc, 61, 30) }); await wait();
+  await h.type('');
+  let l = h.doc.all()[0];
+  ok(h.doc.count() === 1 && pt({ x: l.x1, y: l.y1 }, 60, 0) && pt({ x: l.x2, y: l.y2 }, 60, 30), 'LINE: PER on a line then TAN on a circle', JSON.stringify(l));
+  await h.type('L'); h.eng.click({ x: 20, y: 0, ...per(base, 20, 0) }); await wait();
+  h.eng.click({ x: 0, y: 5, ...per(side, 0, 5) }); await wait();
+  ok(h.eng.running === 'LINE' && h.log.includes(EN('cmd.line.perp_not_parallel')), 'refused in words, and LINE goes on asking');
+  await h.click(70, 25); await h.type('');
+  l = h.doc.all()[1];
+  ok(l && pt({ x: l.x1, y: l.y1 }, 70, 0) && pt({ x: l.x2, y: l.y2 }, 70, 25), 'then a plain click: from the foot of the perpendicular', JSON.stringify(l));
+  await h.type('C');
+  h.eng.click({ x: 5, y: 5, ...per(base, 5, 0) }); await wait();
+  ok(h.eng.running === 'CIRCLE' && h.eng.lastPoint.x === 5, 'a command that takes no deferred point gets a plain one');
+  h.eng.escape(); await wait();
+
+  // point filters, in the world and in a turned UCS
+  const f = harness();
+  await f.type('L', '.x');
+  ok(f.host.lastPrompt === '.X of:', 'the prompt says "of"', f.host.lastPrompt);
+  await f.click(7, 100);
+  ok(f.host.lastPrompt === '(need Y):', 'then asks for Y', f.host.lastPrompt);
+  await f.click(300, 11);
+  await f.type('.y', '0,50', '90,0', '.xy', '3,4', '');
+  let a = f.doc.all()[0], b = f.doc.all()[1];
+  ok(a && pt({ x: a.x1, y: a.y1 }, 7, 11) && pt({ x: a.x2, y: a.y2 }, 90, 50), '.X then Y; .Y then X (typed points work)', JSON.stringify(a));
+  ok(b && pt({ x: b.x2, y: b.y2 }, 3, 4), '.XY gives the point as it is');
+  const Uc = await load('ucs.js');
+  const u = harness();
+  Uc.setUcs(u.doc, { x: 10, y: 20, ang: Math.PI / 6 });
+  const P = Uc.toWorld(u.doc.ucs, { x: 8, y: 99 }), Q = Uc.toWorld(u.doc.ucs, { x: -5, y: 6 });
+  await u.type('POINT', '.x'); await u.click(P.x, P.y); await u.click(Q.x, Q.y);
+  const got = u.doc.all()[0], want = Uc.toWorld(u.doc.ucs, { x: 8, y: 6 });
+  ok(got && pt(got, want.x, want.y), 'in a turned UCS the coordinates are the UCS’s', JSON.stringify(got));
+
+  // TT
+  const tt = harness();
+  const temps = [];
+  tt.host.trackTemp = (p) => { if (p) temps.push(p); else temps.length = 0; };
+  await tt.type('C', 'tt');
+  ok(tt.host.lastPrompt === 'Temporary tracking point:', 'TT asks for the point', tt.host.lastPrompt);
+  await tt.click(40, 10);
+  ok(temps.length === 1 && !tt.doc.count() && tt.eng.running === 'CIRCLE', 'the point is tracked from, nothing is made and the prompt comes back');
+  tt.host.track = { from: temps[0], ang: 0 };
+  await tt.type('25');
+  ok(temps.length === 0, 'cleared when the point is given');
+  await tt.type('5');
+  const c = tt.doc.all()[0];
+  ok(tt.doc.count() === 1 && near(c.cx, 65) && near(c.cy, 10), 'the circle’s center 25 along the line from the tracked point', JSON.stringify(c));
+
+  // TRACKING
+  const k = harness();
+  await k.type('L', 'tk');
+  await k.click(1, 2);
+  k.host.cursor = { x: 1.2, y: 9 };
+  await k.type('10');
+  k.host.cursor = { x: 6, y: 12.5 };
+  await k.type('20');
+  ok(!k.doc.count() && k.host.lastPrompt === 'Next point (Enter to end):', 'TRACKING goes on asking', k.host.lastPrompt);
+  await k.type('', '@5,0', '');
+  l = k.doc.all()[0];
+  ok(l && pt({ x: l.x1, y: l.y1 }, 21, 12) && pt({ x: l.x2, y: l.y2 }, 26, 12), 'TK 10 up and 20 right: the line starts there', JSON.stringify(l));
+  await k.type('L', 'tracking'); await k.click(0, 0); await k.click(30, 4);
+  ok(k.eng.trackingLock({ x: 31, y: 50 }).x === 30 && k.eng.preview({ x: 30, y: 8 }).some((e) => e.type === 'poly'), 'a click is held level or plumb with the last point, and the steps are shown');
+  await k.click(33, 20); await k.type('', '0,0', '');
+  l = k.doc.all()[1];
+  ok(l && pt({ x: l.x1, y: l.y1 }, 30, 20), 'picked steps turn at right angles', JSON.stringify(l));
+  await k.type('L', 'tk', '', 'from', 'tk', '0,0', '', '@1,1', '5,5', '');
+  l = k.doc.all()[2];
+  ok(l && pt({ x: l.x1, y: l.y1 }, 1, 1), 'Enter with no point drops TRACKING; TRACKING gives FROM its base', JSON.stringify(l));
+  // the common drawing and editing commands take the words too
+  const m = harness();
+  await m.type('L', '0,0', '10,0', '', 'MOVE', 'L', '', '.x', '0,0', '9,9', '.y', '0,5', '3,0');
+  l = m.doc.all()[0];
+  ok(l && pt({ x: l.x1, y: l.y1 }, 3, -4) && pt({ x: l.x2, y: l.y2 }, 13, -4), 'MOVE: both its points through filters', JSON.stringify(l));
+  await m.type('COPY', 'L', '', 'tk', '0,0', '', 'tk', '0,0', '@0,20', '', '');
+  ok(m.doc.count() === 2 && near(m.doc.all()[1].y1, 16), 'COPY: both its points through TRACKING', JSON.stringify(m.doc.all()[1]));
+  await m.type('PL', '.xy', '0,0', 'tk', '5,5', '', '');
+  const pl = m.doc.all()[2];
+  ok(pl?.type === 'poly' && pt(pl.pts[1], 5, 5), 'PLINE', JSON.stringify(pl));
+  await m.type('REC', '.x', '1,0', '0,2', 'tk', '6,7', '');
+  ok(m.doc.count() === 4, 'RECTANG', m.doc.count());
+  await m.type('C', 'ttr');
+  ok(/tangent/i.test(m.host.lastPrompt) && !m.eng.waiting.tt, 'CIRCLE Ttr is still Ttr (TT alone is the tracking point)', m.host.lastPrompt);
+  m.eng.escape(); await wait();
+  const Ok2 = await load('optionkeys.js');
+  ok(['tt', 'tk', 'tracking'].every((w) => Ok2.reservedWord(w)), 'the new words cannot be a person’s own option letters');
+}
+
+// ---------------------------------------------------------------------------
 section('Polar and object snap tracking (tracking.js)');
 {
   const b = { x: 0, y: 0 };
@@ -2463,6 +2642,73 @@ section('Revision clouds (REVCLOUD)');
   const c3 = doc.all().pop();
   ok(doc.all().every((e) => e.type === 'poly') && c3.closed && near(G.entityArea(c3).area, Math.PI * 100, Math.PI * 100 * 0.25), 'Object: the circle becomes a cloud round it', doc.all().map((e) => e.type).join());
   ok(doc.undoStack[doc.undoStack.length - 1].label === 'REVCLOUD', 'one undo step');
+}
+
+// ---------------------------------------------------------------------------
+section('REVCLOUD Scale, and clouds round the changes of a compare (MW.230)');
+{
+  const { doc, type, log } = harness();
+  doc.meta.units = 'millimeters';
+  const { setAnnoScale } = await load('anno-scale-cad.js');
+  const S = await load('revcloud-scale.js');
+  const chord = (e) => Math.hypot(e.pts[1].x - e.pts[0].x, e.pts[1].y - e.pts[0].y);
+  setAnnoScale(doc, 50);
+  await type('REVCLOUD', 'S', 'AN', 'A', '5', '0,0', '5000,2500');
+  ok(S.revcloudArc(doc) === 250 && near(chord(doc.all().at(-1)), 250), 'Annotation: 5 mm on paper is 250 at 1:50', S.revcloudArc(doc) + ' / ' + chord(doc.all().at(-1)));
+  setAnnoScale(doc, 100);
+  await type('RC', '0,5000', '5000,7500');
+  ok(S.revcloudArc(doc) === 500 && near(chord(doc.all().at(-1)), 500), '500 at 1:100');
+  ok(log.some((l) => l.includes('5 mm on paper = 500 at 1:100') && l.includes('Annotation')), 'the status line says the paper length, the model length and the scale', log.filter((l) => l.includes('Arc length')).at(-1));
+  await type('RC', 'S', 'FI', 'A', '125', '0,9000', '5000,11500');
+  ok(S.revcloudArc(doc) === 125 && near(chord(doc.all().at(-1)), 125), 'Fixed: the typed length in drawing units, whatever the scale');
+  await type('RC', 'S', 'AN', '0,12000', '5000,14500');
+  ok(S.revcloudSetting(doc).paper === 5 && S.revcloudSetting(doc).arc === 125, 'each choice keeps its own length');
+  const { writeDxf2000 } = await load('dxf2000.js');
+  const { saveDwg } = await load('dwg-save.js');
+  const { readDwg } = await load('dwg/read.js');
+  const { importDwg } = await load('dwg-import.js');
+  for (const [name, read] of [['DXF R12', () => readDxf(writeDxf(doc).text)], ['DXF 2000', () => readDxf(writeDxf2000(doc).text)], ['DWG 2018', () => importDwg(readDwg(saveDwg(doc, { version: '2018' }).bytes), { versionTag: 'x' })]]) {
+    const back = new Doc(); back.load(read());
+    const k = S.revcloudSetting(back);
+    ok(k.scale === 'a' && k.paper === 5 && k.arc === 125, name + ': the choice and the lengths are kept in the file', JSON.stringify(back.current.revcloud));
+    back.load({});
+    ok(back.current.revcloud === undefined, name + ': a drawing without a choice does not keep the last one\'s');
+  }
+  const { cleanSession } = await load('session-file.js');
+  ok(cleanSession({ rc: { scale: 'x', arc: -1, paper: 'a' } }) === null, 'a bad choice in a file is dropped');
+}
+{
+  const C = await load('compare-clouds.js');
+  const F = await load('compare-file.js');
+  const { compareDrawings } = await load('drawing-compare.js');
+  const box = (minX, minY, maxX, maxY) => ({ minX, minY, maxX, maxY });
+  ok(C.groupBoxes([box(0, 0, 1, 1), box(5, 0, 6, 1), box(40, 0, 41, 1)], 4).length === 2, 'boxes within the gap share a group');
+  ok(C.groupBoxes([box(0, 0, 1, 1), box(5, 0, 6, 1)], 3.9).length === 2, 'a wider space than the gap keeps them apart');
+  ok(C.groupBoxes([box(0, 0, 1, 50), box(20, 40, 21, 41), box(2, 40, 19, 41)], 1).length === 1, 'a chain joins, whatever the order along x');
+  const rc = C.rectCloud(box(0, 0, 100, 10), 40);
+  const bb = G.entityBounds(rc, new Map());
+  ok(rc.closed && bb.minX < 0 && bb.minY < 0 && bb.maxX > 100 && bb.maxY > 10 && [[0, 0], [100, 0], [100, 10], [0, 10]].every(([x, y]) => rc.pts.some((p) => p.x === x && p.y === y)), 'a cloud keeps the corners and bulges outward, even when the arc is longer than a side');
+  const line = (x1, y1, x2, y2, layer = '0') => ({ type: 'line', x1, y1, x2, y2, layer });
+  const mk = (list) => { const d = new Doc(); d.change('t', () => { for (const e of list) d.add(e); }); return d; };
+  const older = mk([line(0, 0, 100, 0), line(0, 10, 100, 10), line(500, 500, 510, 500)]);
+  const here = mk([line(0, 0, 100, 0), line(0, 12, 100, 12), line(900, 900, 950, 900)]);
+  const R = compareDrawings(older, here);
+  const s = F.fileSides(R, 'older');
+  ok(s.here === 1 && s.there === 1 && s.changed === 1 && s.same === 1, 'file older: only here = added, only there = removed', JSON.stringify(s));
+  const Rn = compareDrawings(here, older);
+  const sn = F.fileSides(Rn, 'newer');
+  ok(sn.here === 1 && sn.there === 1 && sn.changed === 1, 'file newer: the same counts seen from this drawing', JSON.stringify(sn));
+  const m = F.fileMarks(R, older.blocks, here.blocks, 'older').get(''), mn = F.fileMarks(Rn, here.blocks, older.blocks, 'newer').get('');
+  ok(m.added[0].x1 === 900 && m.removed[0].x1 === 500 && mn.added[0].x1 === 900 && mn.removed[0].x1 === 500, 'green is what only this drawing has and red what only the file has, either way round');
+  const items = C.changeItems(R.spaces[0], older.blocks, here.blocks);
+  ok(items.length === 3 && items.some((i) => i.kind === 'removed' && i.box.minX === 500) && items.some((i) => i.kind === 'changed' && i.box.minY === 10 && i.box.maxY === 12), 'a removed object is where it was, a changed one holds both places');
+  const n0 = here.all().length, u0 = here.undoStack.length;
+  const r = C.drawChangeClouds(here, R, { a: older.blocks, b: here.blocks }, { gap: 12.5 });
+  const clouds = here.all().filter((e) => e.layer === C.CLOUD_LAYER);
+  ok(r.clouds === 3 && clouds.length === 3 && here.layers.get(C.CLOUD_LAYER)?.color === C.CLOUD_COLOR && here.undoStack.length === u0 + 1, 'three clouds on REV-CLOUD (made, its own color), one undo step', JSON.stringify(r));
+  here.undo();
+  ok(here.all().length === n0 && !here.layers.has(C.CLOUD_LAYER), 'one Undo takes the clouds and the new layer away');
+  ok(C.drawChangeClouds(here, R, { a: older.blocks, b: here.blocks }, { gap: 1e9 }).clouds === 1, 'a large gap: one cloud round everything');
 }
 
 // ---------------------------------------------------------------------------
@@ -3874,7 +4120,7 @@ section('Linked drawings: XATTACH, XREF (0.4 C35; xref.js)');
   LT.installLayerTools((n, a, fn) => local.set(n, fn), (key, label) => ({ key, label }));
   const run = async (name, ...lines) => { if (lookup(name)) await type(name, ...lines); else { const p = local.get(name)(eng.c, eng); await tick(); await tick(); for (const l of lines) { eng.text(l); await tick(); await tick(); } await p; } };
   const steps = doc.undoStack.length;
-  await run('XATTACH', '10,10');
+  await run('XATTACH', '', '10,10');   // Enter: Kind <Attach> (MW.242)
   const root = doc.blocks.get('Plan'), ref = [...doc.model.values()].find((e) => e.block === 'Plan');
   ok(X.isXrefRoot(root) && root.entities.length === 3 && root.entities[0].layer === 'Plan|Walls' && root.entities[2].block === 'Plan|Door' && doc.blocks.get('Plan|Door')?.xref?.of === 'Plan' && doc.layers.has('Plan|Walls') && doc.layers.has('Plan|Doors'),
     'XATTACH: the file comes in as the link Plan — its layers and blocks named Plan|…', JSON.stringify([...doc.layers.keys()]));
@@ -3897,9 +4143,13 @@ section('Linked drawings: XATTACH, XREF (0.4 C35; xref.js)');
   ok(!X.isXrefRoot(doc.blocks.get('Plan')) && doc.blocks.has('Plan$0$Door') && !doc.blocks.has('Plan|Door') && doc.layers.has('Plan$0$Walls') && doc.blocks.get('Plan').entities[0].layer === 'Plan$0$Walls', 'XREF Bind: ordinary blocks and layers named Plan$0$…');
   doc.undo();
   ok(X.isXrefRoot(doc.blocks.get('Plan')) && doc.layers.has('Plan|Walls'), 'one undo makes it a link again');
-  // a loaded link is bound when the drawing is saved
+  // FX.862: a loaded link stays a link when the drawing is saved (it was bound as Plan$0$… before); XREF Bind is the way to put it in the file
   const b1 = new Doc(); b1.load(importDwg(readDwg(saveDwg(doc).bytes), { versionTag: 'x' }));
-  ok(b1.blocks.has('Plan') && !X.isXrefRoot(b1.blocks.get('Plan')) && b1.blocks.has('Plan$0$Door') && b1.layers.has('Plan$0$Walls') && saveDwg(doc).report.notes.some((n) => /bound into the file/.test(n)), 'saved as DWG: bound (Plan$0$…), and the save says so');
+  ok(X.isXrefRoot(b1.blocks.get('Plan')) && b1.blocks.get('Plan').entities.length === 0 && b1.blocks.get('Plan').xref.path === 'Plan.dwg' && !b1.blocks.has('Plan$0$Door') && b1.layers.has('Plan|Walls') && !b1.layers.has('Plan$0$Walls') && !saveDwg(doc).report.notes.some((n) => /bound into the file/.test(n)), 'saved as DWG: still a link to its file (Plan|…), nothing bound; was "bound on save" before FX.862');
+  await run('XREF', 'B');
+  const b2 = new Doc(); b2.load(importDwg(readDwg(saveDwg(doc).bytes), { versionTag: 'x' }));
+  ok(b2.blocks.has('Plan') && !X.isXrefRoot(b2.blocks.get('Plan')) && b2.blocks.has('Plan$0$Door') && b2.layers.has('Plan$0$Walls'), 'after XREF Bind the DWG holds ordinary blocks and layers (Plan$0$…)');
+  doc.undo();
   await run('XREF', 'D');
   ok(!doc.blocks.has('Plan') && !doc.blocks.has('Plan|Door') && ![...doc.layers.keys()].some((n) => n.startsWith('Plan|')) && ![...doc.model.values()].some((e) => e.block === 'Plan'), 'XREF Detach: the link, its blocks, layers and references go');
   // a link CadCraft could not load stays a link through DWG and DXF
@@ -4517,7 +4767,8 @@ section('Multileaders, pictures and wipeouts from files (0.4 C6)');
     ok(withBlock && d.blocks.has(withBlock.blk.name) && Object.keys(withBlock.blk.attrs || {}).length === 2 && wbParts.some((x) => x.type === 'poly') && wbParts.some((x) => x.type === 'hatch' && x.solid) && wbParts.some((x) => x.type === 'insert' && x.block === withBlock.blk.name), 'a multileader with block content keeps its leader, arrowhead, block and attribute values', JSON.stringify(wbParts.map((x) => x.type)));
     const r2 = importDwg(readDwg(new Uint8Array(fs.readFileSync(ex))), { versionTag: 'AC1032' });
     const wipe = r2.entities.filter((e) => e.type === 'poly' && e.closed && e.pts.length >= 4 && Math.abs(e.pts[0].x) > 1000);
-    ok(!r2.report.skipped.WIPEOUT && r2.report.notes.some((n) => /2 wipeouts are drawn as their frames/.test(n)) && wipe.length >= 2, 'Autodesk sample: its 2 wipeouts are drawn as their frames (and said)', r2.report.notes.join(' | '));
+    // 0.14 MW.337: they hide what is under them now (wipeout.js; bin/test-wipeout.mjs), so the report no longer says they are only frames
+    ok(!r2.report.skipped.WIPEOUT && !r2.report.notes.some((n) => /wipeouts are drawn as their frames/.test(n)) && wipe.length >= 2 && wipe.every((e) => e.wipeout === true), 'Autodesk sample: its 2 wipeouts come in as wipeouts that hide what is under them', r2.report.notes.join(' | '));
   }
 }
 
@@ -8347,6 +8598,9 @@ section('Text to diagram: Mermaid, PlantUML, D2, a from-to list → blocks and c
 {
   const Dg = await load('diagram.js');
   await load('diagram-cmd.js');
+  // 0.14 SZ.7: the P&ID and Electrical symbols reach diagram.js through the registry while those add-ons are on (the loader does it in the app); here the add-ons' own sets are registered
+  const Reg = await load('addon-registry.js');
+  const offSets = [Reg.registerSymbolSet('pid', (await load('addons/pid/lib/symbolset.js')).symbolSet), Reg.registerSymbolSet('el', (await load('addons/electrical/lib/symbolset.js')).symbolSet)];
   const sig = (r) => r.graph.edges.map((e) => e.from + '>' + e.to + (e.label ? '[' + e.label + ']' : '') + (e.arrow !== 'end' ? ':' + e.arrow : '') + (e.dashed ? ':d' : '')).join(' ');
   let r = Dg.parseDiagram('flowchart LR\n A[Start] --> B{Is it?}\n B -->|Yes| C(Do it) --> D([End])\n B -- No --> A\n A & C -.-> D\n classDef x fill:#fff\n %% a comment');
   ok(r.ok && r.format === 'mermaid' && r.graph.dir === 'LR' && r.graph.nodes.map((n) => n.id + ':' + n.label + ':' + n.shape).join('|') === 'A:Start:rect|B:Is it?:diamond|C:Do it:round|D:End:round', 'Mermaid: ids, labels and shapes ([ ] { } ( ) ([ ])), the direction', JSON.stringify(r.graph?.nodes));
@@ -8467,6 +8721,7 @@ section('Text to diagram: Mermaid, PlantUML, D2, a from-to list → blocks and c
     doc.undo();
     ok(Dg.parseDiagram('<mxGraphModel><root><mxCell id="0"/></root></mxGraphModel>').error === 'nothing' && Dg.parseDiagram('<mxGraphModel>' + Array.from({ length: 450 }, (_, i) => '<mxCell id="v' + i + '" vertex="1" parent="1"><mxGeometry width="1" height="1"/></mxCell>').join('') + '</mxGraphModel>').error === 'too_many', 'draw.io: an empty model is "nothing"; hostile sizes are refused');
   }
+  offSets.forEach((f) => f());   // 0.14 SZ.7: the add-ons' symbol sets leave the registry again
 }
 
 section('GDSII viewer spike: a layout read, flattened and drawn (0.8 SU.752; gds.js, gds-cmd.js)');
@@ -8687,6 +8942,14 @@ section('Text styles and fonts (0.9 FX.92; textstyles.js, mtext-edit.js, font.js
   ok(fam.join() === 'Fira Code,Noto Serif', 'font dropdown: a fake Studio bridge gives sorted, deduped families', fam.join());
   const gs = FL.buildFontGroups({ builtinLabel: 'B', common: Fn2.FONT_LIST, system: fam }), last = gs[gs.length - 1];
   ok(last.key === 'system' && last.items[1].face.startsWith('"Noto Serif"') && last.items[0].face.startsWith('"Fira Code"'), 'font dropdown: bridge fonts show in their own face');
+  // MW.209: the search box's filter
+  const sg = FL.buildFontGroups({ builtinLabel: 'Built-in face', shx: ['romans.shx'], common: Fn2.FONT_LIST, system: ['Caf\u00e9 \u00c9l\u00e9gant', 'Zapf'] });
+  const labels = (q) => FL.flatItems(FL.filterGroups(sg, q)).map((i) => i.label);
+  ok(labels('rom').join() === 'romans.shx,Times New Roman' && FL.filterGroups(sg, 'rom').map((x) => x.key).join() === 'shx,common', 'font search: matches anywhere in the name and drops empty groups', labels('rom').join());
+  ok(labels('ROMAN').join() === labels('roman').join() && labels(' New ro ').join() === 'Times New Roman', 'font search: capitals and outer spaces are ignored', labels('ROMAN').join());
+  ok(labels('cafe eleg').join() === 'Caf\u00e9 \u00c9l\u00e9gant' && labels('\u00c9L\u00c9').join() === 'Caf\u00e9 \u00c9l\u00e9gant' && labels('Cafe\u0301').length === 1, 'font search: accents are ignored on both sides', labels('cafe eleg').join());
+  ok(FL.filterGroups(sg, '') === sg && FL.filterGroups(sg, '   ') === sg && FL.filterGroups(sg, null) === sg, 'font search: empty text returns everything');
+  ok(FL.filterGroups(sg, 'zzzz').length === 0, 'font search: no match, no groups');
 }
 
 section('ARC: the eleven methods (0.9 FX.137; lib/arcs, arcs.js)');
@@ -10028,6 +10291,14 @@ section('A layer for each kind of new object (MW.71; kind-layers.js)');
   ok(Ui.withKind(null, 'dimension', 'X', true).dimension.plot === false && Ui.withKind({ dimension: { layer: 'X' } }, 'dimension', '', false) === null, 'settings rows: set with Not printed, empty puts it back to Current layer');
 }
 
+section('MW.155: DIMREBUILD, dimensions again from loose pieces (tools/cadcraft-test/dim-rebuild.mjs)');
+{
+  const { execFileSync } = await import('node:child_process');
+  let out = '';
+  try { out = execFileSync('node', [path.join(ROOT, 'tools/cadcraft-test/dim-rebuild.mjs')], { encoding: 'utf8', timeout: 120000 }); } catch (e) { out = String(e.stdout || e.message); }
+  ok(/dim-rebuild: \d+ passed, 0 failed/.test(out), 'the DIMREBUILD checks pass', out.trim().split('\n').slice(-8).join(' | '));
+}
+
 section('A block reference outlined (hover, selection) walks its nested blocks: off the pane skipped, under a pixel a dot (view.js traceInsert)');
 {
   const { View } = await load('view.js');
@@ -10105,6 +10376,52 @@ section('Picking in a block of thousands of parts goes through a grid of their b
     }
   }
   ok(worst < 1e-6, 'uniform and uneven scale, pointer inside and outside the block: the same nearest distance', worst);
+}
+
+section('Linetype files (.lin), the ready set and the Linetype manager engine (MW.316; lin-file.js)');
+{
+  const LF = await load('lin-file.js');
+  const { saveDwg } = await load('dwg-save.js');
+  const { readDwg } = await load('dwg/read.js');
+  const { importDwg } = await load('dwg-import.js');
+  const { writeDxf2000 } = await load('dxf2000.js');
+  const set = LF.readySet(false);
+  ok(set.length === 8 && set.every((l) => l.pattern.some((v) => v < 0) && l.shapes[0].text), 'the ready set: 8 text linetypes, each with a gap');
+  ok(near(LF.readySet(true)[1].pattern[0], 15.24) && near(LF.readySet(true)[1].shapes[0].s, 2.54), 'the ready set in a metric drawing is ×25.4');
+  const txt = LF.writeLin([...set, { name: 'BX', description: 'box', pattern: [1, -1], shapes: [{ el: 1, n: 132, file: 'ltypeshp.shx', x: -0.5, y: 0, s: 0.25, r: Math.PI / 2, abs: true }] }, { name: 'PLAIN', description: '', pattern: [0.5, -0.25, 0, -0.25] }]);
+  const back = LF.readLin(txt);
+  ok(back.errors.length === 0 && back.linetypes.length === 10, '.lin: written and read back, every linetype', JSON.stringify(back.errors));
+  ok(JSON.stringify(back.linetypes[8]) === JSON.stringify({ name: 'BX', description: 'box', pattern: [1, -1], shapes: [{ el: 1, x: -0.5, y: 0, s: 0.25, r: Math.PI / 2, abs: true, n: 132, file: 'ltypeshp.shx' }] }), '.lin: a shape item (name BOX, absolute angle, offset) round trips', JSON.stringify(back.linetypes[8]));
+  ok(LF.writeLin(back.linetypes) === txt, '.lin: write → read → write is the same text');
+  ok(back.linetypes[1].shapes[0].up === true && back.linetypes[1].shapes[0].text === 'GAS' && back.linetypes[9].shapes === undefined && back.linetypes[9].pattern.join() === '0.5,-0.25,0,-0.25', '.lin: upright text, and a number-only pattern with a dot stays numbers only');
+  const bad = LF.readLin('; c\n*OK,fine\nA,1,-1\n*BADNUM\nA,1,x\n*BADPARAM\nA,1,-1,["T",Standard,Q=3]\n*NOPAT\n*LAST\nA,2,-1,["T",Standard,U=0,S=0.1]\n');
+  ok(bad.linetypes.map((l) => l.name).join() === 'OK,LAST' && bad.errors.map((e) => e.line + ':' + e.code).join() === '5:number,7:param,8:nopattern', 'a bad line is refused with its line number and the rest is kept', JSON.stringify(bad.errors));
+  // placed along a line, an arc and a polyline
+  const gas = set[1], P = await load('linetypes.js');
+  const run = (prims, o = {}) => { const marks = []; P.dashPrims(prims, gas.pattern, 1, { at: new Set([1]), marks, ...o }); return P.shapeMarks(gas.shapes, marks, 1).texts; };
+  const tl = run([{ k: 'L', x1: 0, y1: 0, x2: 10, y2: 0 }]);
+  ok(tl.length === 10 && tl.every((q) => near(q.rot, 0) && q.up) && near(tl[1].x - tl[0].x, 1) && near(tl[0].y, -0.05), 'GAS along a 10 line: one every period (1.0), at the line\'s angle, upright, half a height below', tl.length);
+  const ta = run([{ k: 'A', cx: 0, cy: 0, r: 5, a0: 0, a1: Math.PI }]);
+  ok(ta.length >= 14 && ta.some((q) => q.rot > 1.2 && q.rot < 1.9), 'GAS along a half circle turns with the arc', ta.length);
+  const pl = [{ k: 'L', x1: 0, y1: 0, x2: 3, y2: 0 }, { k: 'L', x1: 3, y1: 0, x2: 3, y2: 3 }];
+  const tg = run(pl, { each: false }), te = run(pl, { each: true });
+  ok(tg.length === 6 && te.length === 6 && tg.some((q) => near(q.rot, Math.PI / 2)) && tg.every((q, i) => i === 0 || Math.hypot(q.x - tg[i - 1].x, q.y - tg[i - 1].y) > 0.5), 'GAS along a polyline: it runs round the corner when linetype generation is on, per segment when off', tg.length + '/' + te.length);
+  // usage
+  const d = new Doc();
+  d.change('x', () => { d.setStyle('linetypes', 'GAS_LINE', gas); d.setLayer('Gas', { linetype: 'GAS_LINE' }); d.add({ type: 'line', layer: 'Gas', lt: 'gas_line', x1: 0, y1: 0, x2: 5, y2: 0 }); });
+  ok(LF.ltUsage(d, 'GAS_LINE').total === 2 && LF.ltUsage(d, 'NOPE').total === 0, 'usage: an object and a layer count');
+  // files: DXF 2000 and DWG keep the text
+  d.change('y', () => { d.setStyle('linetypes', 'BX', { name: 'BX', description: 'b', pattern: [1, -1], shapes: [{ el: 1, n: 132, file: 'ltypeshp.shx', x: -0.5, y: 0, s: 0.25, r: 0 }] }); });
+  const want = (doc) => JSON.stringify(['GAS_LINE', 'BX'].map((n) => { const l = doc.linetypes.get(n); return l && [l.pattern, (l.shapes || []).map((q) => [q.el, q.text ?? q.n, q.up ? 1 : 0, Number(q.x.toFixed(6)), Number(q.s.toFixed(6))])]; }));
+  const rd = new Doc(); rd.load(readDxf(writeDxf2000(d).text));
+  ok(want(rd) === want(d), 'DXF 2000: the text and the shape of a linetype come back', want(rd));
+  for (const v of ['2000', '2018']) {
+    const b = new Doc(); b.load(importDwg(readDwg(saveDwg(d, { version: v }).bytes), { versionTag: 'x' }));
+    ok(want(b) === want(d), 'DWG ' + v + ': the text and the shape of a linetype come back', want(b));
+  }
+  const lin2 = LF.readLin(LF.writeLin([...d.linetypes.values()]));
+  ok(lin2.errors.length === 0 && want({ linetypes: new Map(lin2.linetypes.map((l) => [l.name, l])) }) === want(d), 'drawing → .lin → read: the same linetypes');
+  ok(LF.missingShapeFiles({ linetypes: new Map([['Q', { shapes: [{ el: 1, n: 5, file: 'nofile.shx' }] }], ['BX', d.linetypes.get('BX')]]) }).join() === 'nofile.shx', 'a shape file nothing supplies is named; ltypeshp is known');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

@@ -23,10 +23,9 @@ const STORE = 'cadcraft.lispedit';
 const MAX_STORED = 1024 * 1024;
 const MAX_FILE = 2 * 1024 * 1024;
 const CSS = `
-.cc-lispedit { position: fixed; inset: 4.5rem 1rem auto auto; margin: 0; width: min(58rem, calc(100vw - 2rem)); height: min(40rem, calc(100vh - 6rem)); max-height: none; z-index: 60; resize: both; overflow: hidden; min-width: 22rem; min-height: 16rem; box-shadow: 0 .5rem 1.5rem color-mix(in srgb, var(--ink) 25%, transparent); }
+.cc-lispedit { position: fixed; inset: 4.5rem 1rem auto auto; margin: 0; width: min(58rem, calc(100vw - 2rem)); height: min(40rem, calc(100vh - 6rem)); max-height: none; z-index: 60; resize: both; overflow: hidden; min-width: 22rem; min-height: 16rem; }
 .cc-lispedit[open] { display: flex; flex-direction: column; }
-.cc-lispedit-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .45rem .75rem; border-bottom: var(--pen-1) solid var(--line); }
-.cc-lispedit-head .cc-h { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-lispedit-head .cc-h { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cc-lispedit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .4rem .75rem; border-bottom: var(--pen-1) solid var(--line); }
 .cc-lispedit-bar .cc-lispedit-sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 .2rem; }
 .cc-lispedit-bar button { padding: .25rem .6rem; min-height: 0; font-size: .875rem; line-height: 1.3; }
@@ -63,7 +62,7 @@ const CSS = `
 .cc-lispedit-side .is-missing button { color: var(--layer-red, #b91c1c); }
 .cc-lispedit-side details { margin-top: .6rem; border-top: var(--pen-1) solid var(--line); padding-top: .4rem; }
 .cc-lispedit-side summary { font-weight: 700; }   /* the caret at the far right is the shell's (app-shell.css: every <details> fold) */
-.cc-lispedit-side .cc-input { background: #fff; color: #111; margin: .35rem 0; }
+.cc-lispedit-side .cc-input { margin: .35rem 0; }
 .cc-lispedit-side .cc-lispedit-all { max-height: 14rem; overflow: auto; }
 .cc-lispedit-side .cc-note { font-size: .8125rem; margin: .2rem 0; }
 @media (max-width: 46rem) { .cc-lispedit-main { grid-template-columns: minmax(0, 1fr); } .cc-lispedit-side { display: none; } }
@@ -251,7 +250,7 @@ export function installLispEditor({ root, engine, host, print, ask, focusCommand
     // ---- files ----
     async function sure() {
       if (!dirty()) return true;
-      const k = await ask({ title: t('lispedit.unsaved.title'), text: t('lispedit.unsaved.text', { name: state.name }), buttons: [['cancel', t('opt.cancel'), 'btn-line'], ['discard', t('lispedit.unsaved.discard'), 'btn-plot']] });
+      const k = await ask({ title: t('lispedit.unsaved.title'), text: t('lispedit.unsaved.text', { name: state.name }), buttons: [['cancel', t('opt.cancel'), 'btn-line'], ['discard', t('lispedit.unsaved.discard'), 'btn-plot btn-danger']] });
       return k === 'discard';
     }
     function setText(text, name) { ta.value = text; state.name = name; state.saved = text; ta.setSelectionRange(0, 0); ta.scrollTop = 0; lines = 0; changed(); ta.focus(); }
@@ -290,13 +289,13 @@ export function installLispEditor({ root, engine, host, print, ask, focusCommand
     const btn = (key, icon, fn, cls = 'btn-line', attr = '') => el('button', { type: 'button', className: cls + ' btn-sm-cc', title: t(key + '.tip'), ['data-lispedit-' + attr]: '', onclick: fn }, el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }), t(key));
     const loadBtn = btn('lispedit.load', 'bi-box-arrow-in-down', () => run('load'), 'btn-plot', 'load');
     const runBtn = btn('lispedit.run', 'bi-play', () => run('run'), 'btn-line', 'run');
-    const stopBtn = btn('lispedit.stop', 'bi-stop', () => stop(), 'btn-line', 'stop');
+    const stopBtn = btn('lispedit.stop', 'bi-stop', () => stop(), 'btn-line btn-danger', 'stop');
     stopBtn.disabled = true;
-    const nameBox = el('input', { type: 'text', className: 'cc-input', style: 'width: 11rem; background: #fff; color: #111;', 'aria-label': t('lispedit.name.label'), title: t('lispedit.name.label'), value: state.name, 'data-lispedit-name': '' });
+    const nameBox = el('input', { type: 'text', className: 'cc-input', style: 'width: 11rem;', 'aria-label': t('lispedit.name.label'), title: t('lispedit.name.label'), value: state.name, 'data-lispedit-name': '' });
     nameBox.addEventListener('change', rename);
     nameBox.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); rename(); ta.focus(); } });
     dlg = el('dialog', { className: 'cc-dialog cc-lispedit', 'aria-labelledby': 'cc-lispedit-h', 'data-lispedit': '' },
-      el('div', { className: 'cc-lispedit-head' }, title, el('button', { type: 'button', className: 'cc-x', title: t('lispedit.close'), 'aria-label': t('lispedit.close'), 'data-lispedit-close': '', onclick: () => dlg.close() }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }))),
+      el('div', { className: 'cc-lispedit-head dlg-head-cc' }, title, el('button', { type: 'button', className: 'cc-x', title: t('lispedit.close'), 'aria-label': t('lispedit.close'), 'data-lispedit-close': '', onclick: () => dlg.close() }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }))),
       el('div', { className: 'cc-lispedit-bar' },
         btn('lispedit.new', 'bi-file-earmark-plus', newFile, 'btn-line', 'new'), btn('lispedit.open', 'bi-folder2-open', openFile, 'btn-line', 'open'), btn('lispedit.save', 'bi-download', saveFile, 'btn-line', 'save'), nameBox,
         el('span', { className: 'cc-lispedit-sep', 'aria-hidden': 'true' }), loadBtn, runBtn, stopBtn),

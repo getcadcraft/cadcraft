@@ -20,18 +20,24 @@
  *   wireno-orphan  a wire number on no wire
  *   link-alone     a continuation arrow whose name no other arrow has (an error); link-noname an arrow with no name (an error);
  *                  link-loose an arrow on no wire (a warning); link-numbers a potential joined by arrows with two different locked wire numbers (a warning)
+ *   level-missing  a terminal block of several levels with a level never placed (a warning, MW.524)
+ *   level-over     a terminal whose level number is above the levels of its block (an error, MW.524)
  *   bridge-end     a terminal ticked "bridged to the next" that is the last of its strip (a warning, MW.60)
  *   pe-both        a net named both PE and PEN (a warning, MW.59)
+ *   no-part        (only when the drawing has a catalog) a device with no maker or part number and no catalog line (a warning, MW.297)
+ *   part-unused    a catalog line no device uses (a note, level 'info', MW.297)
  */
 
 import { t } from './text.js';
 import { netlist, wirenoNets } from './wires.js';
 import { devicesByTag, XREF_LINES, contactLines, isExternal } from './devices.js';
 import { installation, currentOf, rcdMilliamps, hasSocket } from './install.js';
-import { cableCores } from './reports.js';
-import { placeOrder, bridgeLinks } from './model.js';
+import { cableCores, cableCoreInfo } from './reports.js';
+import { schemeOf, namedCount, duplicateNames } from './cores.js';
+import { placeOrder, bridgeLinks, terminalLevel } from './model.js';
 import { pathAt } from './project.js';
 import { protectiveNets } from './protective.js';
+import { check as catalogCheck } from './catalog.js';   // MW.297
 
 export const LEVELS = ['error', 'warning'];
 export const OVERLOAD_WARN = 0.8;
@@ -39,7 +45,7 @@ export const OVERLOAD_WARN = 0.8;
 const UNIQUE_ROLES = new Set(['coil']);
 const UNIQUE_SYMS = new Set(['motor.3ph', 'motor.dc', 'lamp', 'horn', 'transformer', 'plc.input', 'plc.output']);
 
-export function runChecks(doc, model, { nl = netlist(model), overloadWarn = OVERLOAD_WARN } = {}) {
+export function runChecks(doc, model, { nl = netlist(model), overloadWarn = OVERLOAD_WARN, catalog = model.catalog || [] } = {}) {
   const out = [];
   const add = (code, level, vars, items, at) => out.push({ code, level, message: t('check.' + code, vars), items: items.map((i) => i.uid), place: vars.place || '', at: at ? { space: at.space || items[0]?.space, x: at.x, y: at.y } : items[0] ? { space: items[0].space, x: items[0].at?.x ?? 0, y: items[0].at?.y ?? 0 } : null });
   // tags
@@ -66,6 +72,19 @@ export function runChecks(doc, model, { nl = netlist(model), overloadWarn = OVER
     termNo.get(k).push(d);
   }
   for (const [k, list] of termNo) if (list.length > 1) add('dup-tag', 'error', { tag: k, place: list.map((d) => d.place).join(', ') }, list);
+  const blocks = new Map();
+  for (const d of model.devices.filter((x) => x.role === 'terminal' && x.fullTag && !x.rep)) {
+    const lv = terminalLevel(d);
+    if (lv.levels < 2) continue;
+    if (lv.level > lv.levels || lv.level < 1) add('level-over', 'error', { tag: d.fullTag, no: lv.label, levels: lv.levels, place: d.place }, [d]);
+    const k = d.fullTag + ':' + lv.no;
+    if (!blocks.has(k)) blocks.set(k, { tag: d.fullTag, no: lv.no, levels: lv.levels, have: new Set(), devs: [] });
+    const b = blocks.get(k); b.have.add(lv.level); b.devs.push(d);
+  }
+  for (const b of blocks.values()) {
+    const gone = []; for (let i = 1; i <= b.levels; i++) if (!b.have.has(i)) gone.push(b.no + '.' + i);
+    if (gone.length) add('level-missing', 'warning', { tag: b.tag, no: b.no, levels: gone.join(', '), place: b.devs[0].place }, b.devs);
+  }
   for (const d of bridgeLinks(model).last) add('bridge-end', 'warning', { tag: d.fullTag, no: String(d.attrs.P1 || '').trim() || '?', place: d.place }, [d]);
   // PLC addresses
   const addr = new Map();
@@ -99,6 +118,12 @@ export function runChecks(doc, model, { nl = netlist(model), overloadWarn = OVER
     const want = parseInt(c.attrs.CORES, 10);
     const n = cableCores(model, c).length;
     if (Number.isFinite(want) && n > want) add('cable-cores', 'error', { tag: c.tag, n, cores: want, place: c.place }, [c]);
+    if (schemeOf(c.attrs)) {   // MW.296: more wires than named cores; the same core name twice
+      const named = namedCount(c.attrs, n);
+      if (n > named) add('cable-unnamed', 'error', { tag: c.tag, n, cores: named, place: c.place }, [c]);
+      const dup = duplicateNames(cableCoreInfo(model, c));
+      if (dup.length) add('cable-core-twice', 'error', { tag: c.tag, names: dup.join(', '), place: c.place }, [c]);
+    }
   }
   // installation
   const inst = installation(doc, model);
@@ -111,7 +136,14 @@ export function runChecks(doc, model, { nl = netlist(model), overloadWarn = OVER
     if (amps > c.breaker) add('overload', 'error', { circuit: c.name, amps: amps.toFixed(1), breaker: c.breaker, place: '' }, c.def ? [c.def] : c.loads.slice(0, 1));
     else if (amps > c.breaker * overloadWarn) add('near-overload', 'warning', { circuit: c.name, amps: amps.toFixed(1), breaker: c.breaker, pct: Math.round(overloadWarn * 100), place: '' }, c.def ? [c.def] : c.loads.slice(0, 1));
   }
-  out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1));
+  // MW.297: with a catalog in the drawing, a device with no part is a warning; a line no device uses is only a note
+  if (catalog.length) {
+    const cc = catalogCheck(model, catalog);
+    for (const x of cc.noPart) add('no-part', 'warning', { tag: x.tag, place: x.part.place }, [x.part]);
+    for (const l of cc.unused) add('part-unused', 'info', { type: l.type, place: '' }, []);
+  }
+  const rank = (l) => (l === 'error' ? 0 : l === 'warning' ? 1 : 2);
+  out.sort((a, b) => rank(a.level) - rank(b.level));
   return out;
 }
 

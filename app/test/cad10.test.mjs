@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * cad10.test.mjs — session cad-10 (0.10): FX.297 (a point cloud in a plot), SU.1804 (visibility parameters), PERF.28-30.
- *   node public_html/assets/apps/cadcraft/dev/test/cad10.test.mjs [--only fx297|su1804|perf]
+ *   node public_html/assets/apps/cadcraft/0.14/test/cad10.test.mjs [--only fx297|su1804|perf]
  * Node only (no browser). Sections are named after the items. Not wired into bin/test-cadcraft.mjs (that file is not cad-10's: Inbox line).
  */
 import fs from 'node:fs';

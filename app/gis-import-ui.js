@@ -71,7 +71,7 @@ export function installGisImportUi({ root, el, t, doc, print, view = null, focus
     };
 
     const dlg = el('dialog', { className: 'cc-dialog cc-ask', 'aria-labelledby': 'cc-gis-h', dataset: { gisImport: '' } },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-gis-h' }, t('gisimp.title'))),
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-gis-h' }, t('gisimp.title'))),
       el('div', { className: 'cc-ask-text' },
         list,
         row(t('gisimp.sys'), el('label', {}, keep, ' ' + t('gisimp.sys.keep')), el('label', {}, conv, ' ' + t('gisimp.sys.conv')), pick, targetText),
@@ -80,7 +80,7 @@ export function installGisImportUi({ root, el, t, doc, print, view = null, focus
         row(t('gisimp.attrs'), attrs),
         el('div', { style: 'margin:.35rem 0' }, el('span', { className: 'cc-note' }, t('gisimp.fields')), fieldBox),   // i18n-ignore (CSS)  cmp-integration
         sum),
-      el('div', { className: 'cc-plot-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { gisCancel: '' } }, t('gisimp.cancel')), go));
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { gisCancel: '' } }, t('gisimp.cancel')), go));
 
     return new Promise((done) => {
       let result = null;

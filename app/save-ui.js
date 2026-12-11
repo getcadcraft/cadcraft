@@ -36,24 +36,26 @@ export function mountSave(ctx) {
   };
   const extOf = (format) => FORMATS[format]?.ext || format;
   const FORMAT_KEY = 'cadcraft.saveFormat', VERSION_KEY = 'cadcraft.dwgVersion', DXF_VERSION_KEY = 'cadcraft.dxfVersion';
+  /** MW.260: what the drawing came in as; a backup's kind was read from its bytes. */
+  const sourceName = () => (doc.meta.backupKind ? 'backup.' + doc.meta.backupKind : doc.meta.source || '');
   /** ORS3.4: the DXF version SAVE writes: chosen for this drawing, else the one the DXF came in, else the last one chosen, else 2000. */
   function dxfVer() {
     let last = null;
     try { last = dxfVersion(localStorage.getItem(DXF_VERSION_KEY))?.key; } catch { /* private window */ }
-    return dxfVersion(doc.meta.dxfVersion)?.key || (/\.dxf$/i.test(doc.meta.source || '') && dxfVersion(doc.meta.version)?.key) || last || '2000';
+    return dxfVersion(doc.meta.dxfVersion)?.key || (/\.dxf$/i.test(sourceName()) && dxfVersion(doc.meta.version)?.key) || last || '2000';
   }
   const remembered = () => { try { const f = localStorage.getItem(FORMAT_KEY); return FORMATS[f] ? f : null; } catch { return null; } };
   /** The DWG version SAVE writes: chosen for this drawing, else the one it was opened in, else the last one chosen, else 2000. */
   function dwgVersion() {
     let last = null;
     try { last = dwgVersionKey(localStorage.getItem(VERSION_KEY)); } catch { /* private window */ }
-    return dwgVersionKey(doc.meta.dwgVersion) || (/\.dwg$/i.test(doc.meta.source || '') && dwgVersionKey(doc.meta.version)) || last || '2000';
+    return dwgVersionKey(doc.meta.dwgVersion) || (/\.dwg$/i.test(sourceName()) && dwgVersionKey(doc.meta.version)) || last || '2000';
   }
   /** The format SAVE uses: the one chosen for this drawing, else what it was opened as, else the last one chosen, else DWG. */
   function saveFormat() {
     if (FORMATS[doc.meta.saveFormat]) return doc.meta.saveFormat;
-    if (doc.meta.dxfCbor && /\.cbor$/i.test(doc.meta.source || '')) return 'dxfcbor';   // FX.391: a drawing opened from CBOR saves as CBOR
-    const m = /\.(dwg|dxf)$/i.exec(doc.meta.source || '');
+    if (doc.meta.dxfCbor && /\.cbor$/i.test(sourceName())) return 'dxfcbor';   // FX.391: a drawing opened from CBOR saves as CBOR
+    const m = /\.(dwg|dxf)$/i.exec(sourceName());
     if (m && m[1].toLowerCase() === 'dxf' && doc.meta.dxfBinary) return 'dxf2000b';   // ORS.18: a binary DXF saves as a binary DXF
     if (m && m[1].toLowerCase() === 'dxf' && /^AC10(1[5-9]|[2-9]\d)$/.test(doc.meta.version || '')) return 'dxf2000';   // a newer DXF saves as DXF 2000
     return m ? m[1].toLowerCase() : remembered() || 'dwg';
@@ -167,6 +169,7 @@ export function mountSave(ctx) {
     if (ctx.engine.busy && !['SAVE', 'SAVEAS', 'DXFOUT', 'NEW', 'OPEN', 'CLOSE'].includes(ctx.engine.running)) { print(t('app.finish_cancel_current_command')); return; }
     if (doc.refEdit) { print(t('app.refedit.save_first', { name: doc.refEdit.name })); return; }   // its working set is in the drawing (0.6 DF.5)
     fieldsAuto(doc, 's');   // ORS.22: fields update on save when the drawing's setting says so
+    if (keep && doc.meta.askName) as = true;   // MW.260: opened from a backup, so the first save asks for a name
     if (keep && !as && ctx.host.drawingLock) { const no = await ctx.host.drawingLock.saveBlocked(ctx.saveTargets.get(doc.meta.hostFile)); if (no) { print(no); return; } }   // ORS.27: someone else has this file open: ask first
     if (keep && !as && ctx.host.vaultUi) { const ro = await ctx.host.vaultUi.saveBlocked(); if (ro) { print(ro); return; } }   // 0.8 SU.1058: a vault file is saved over only while checked out to you
     if (!FORMATS[format]) format = 'dwg';
@@ -184,6 +187,8 @@ export function mountSave(ctx) {
       print(t(format === 'dwg' ? 'app.save.failed.dwg' : 'app.save.failed', { format: FORMATS[format].label(), why: err.message }));
       return;
     }
+    // MW.260: the previous save is held before anything is written over it (Settings › Files, Keep a backup when saving)
+    const backupJob = keep && !ctx.fileHost.control?.files?.saving ? await ctx.host.backupOnSave?.prepare(doc, as ? null : ctx.saveTargets.get(doc.meta.hostFile)).catch((err) => { console.warn('backup:', err); return null; }) : null;
     const version = doc.version;
     // the format is the drawing's from now: host.js starts the download, then awaits its recent list, and a Ctrl+S in
     // between must already save this format (the flaky browser-save check, 0.5); put back if the save does not happen
@@ -203,11 +208,15 @@ export function mountSave(ctx) {
       if (keep && doc.meta.saveFormat === format) { if (before === undefined) delete doc.meta.saveFormat; else doc.meta.saveFormat = before; }
       print(r.cancelled ? t('app.not_saved') : t('app.save.failed', { format: FORMATS[format].label(), why: String(r.error?.message || r.error || '') })); return;
     }
+    if (keep) delete doc.meta.askName;   // MW.260
+    if (ctx.host.wantSave) ctx.host.lastSave = { name: r.name || name, format, data, how: r.how };   // MW.423: what was handed over, for a verified save through assistants (agents.js)
     if (keep && r.target?.writable) ctx.keepTarget(r.target);
     if (keep && r.how === 'written') ctx.host.drawingLock?.saved(r.target);   // ORS.27: the lock follows the file (Save as)
     if (keep && ctx.localHist && r.how === 'written' && r.path) {   // a copy for the History panel (0.7 D7.31), Studio only
       ctx.localHist.snapshot({ key: r.path, name: doc.meta.name, bytes: typeof data === 'string' ? new TextEncoder().encode(data) : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data, format }).catch((err) => console.warn('history:', err));
     }
+    // FX (s-2568): Save as (and the first Save of a blank drawing, which asks for a name) names the drawing: the document tab, the browser tab's title and the name the shell reports follow the file just written
+    if (keep && r.how === 'written' && r.name) { const stem = String(r.name).replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '').trim(); if (stem && stem !== doc.meta.name) { doc.meta.name = stem; doc.emit(); window.ccWorkspaceEngine?.refresh?.(); } }   // the layout's title bar redraws now (its tab title follows host.document().name by its own poll)
     if (doc.version === version) doc.markSaved();   // an edit made while the dialog was open stays unsaved
     const src = doc.meta.source || '', file = r.name || name;
     if (r.how === 'written') print(t('app.save.written', { file: r.path || file, format: FORMATS[format].label() }));
@@ -216,6 +225,7 @@ export function mountSave(ctx) {
     // pasted pictures (0.6 DF.6): a DWG names its pictures' files, so each one goes beside the drawing as its own file
     for (const p of picturesToSave(doc, file)) { ctx.fileHost.download(p.bytes, p.name, p.mime); print('  ' + t('pic.paste.saved', { file: p.name, drawing: file })); }
     renderInfo();
+    await backupJob?.commit({ result: r, data, handle: picked?.handle || null });   // MW.260
   }
 
   /** A drawing that is not the open one (WBLOCK's) written in `format` and handed to the host as a download / save dialog. */
@@ -261,10 +271,10 @@ export function mountSave(ctx) {
           key === 'dxf2000b' ? el('span', { className: 'cc-format-ver-row' }, el('span', {}, t('save.version')), dxfSelB) : null,
           el('span', { className: 'cc-note' }, f.about()))));
       const dlg = el('dialog', { className: 'cc-dialog cc-ask cc-saveas', 'aria-labelledby': 'cc-saveas-h' },   // cc-saveas: the list scrolls, the title and Save stay in view (FX.391: five formats are taller than a laptop screen)
-        el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-saveas-h' }, t('app.save_copy'))),
+        el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-saveas-h' }, t('app.save_copy'))),
         el('div', { className: 'cc-ask-text cc-formats', role: 'radiogroup', 'aria-labelledby': 'cc-saveas-h' }, ...opts,
           el('p', { className: 'cc-note' }, t('app.save.local_note'))),
-        el('div', { className: 'cc-plot-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, 'Cancel'), el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, 'Save')));
+        el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, 'Cancel'), el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, 'Save')));
       let result = null;
       const ok = () => { const format = dlg.querySelector('input[name="cc-format"]:checked')?.value || null; result = format && { format, version: verSel.value, dxfV: (dlg.querySelector('input[value="dxf2000b"]:checked') ? dxfSelB : dxfSel).value }; dlg.close(); };
       verSel.addEventListener('change', () => { const r = dlg.querySelector('input[value="dwg"]'); if (r) r.checked = true; });

@@ -4,7 +4,7 @@
  * test.mjs — the HVAC add-on's Node tests (0.5 MQ.1, MQ.5). The DOM-free modules against examples worked by hand (each
  * worked in the comment beside it), then the add-on in CadCraft's own loader and command line (t-addon.mjs) and the
  * TakeoffCraft link (t-takeoff.mjs), and every other t-*.mjs here.
- *   node public_html/assets/apps/cadcraft/dev/addons/hvac/test/test.mjs [--verbose]
+ *   node public_html/assets/apps/cadcraft/0.14/addons/hvac/test/test.mjs [--verbose]
  */
 import path from 'node:path';
 import fs from 'node:fs';

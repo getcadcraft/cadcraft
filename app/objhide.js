@@ -10,6 +10,7 @@
  *
  *   hideObjects(doc, ids) → how many more are hidden now
  *   isolateObjects(doc, ids) → how many were hidden: every other object of the open space that could be seen
+ *   showObjects(doc, ids) → how many of these came back (selection sets: Show)
  *   unhideAll(doc) → how many came back
  *   hiddenCount(doc) → hidden objects that still exist (ids of erased objects are dropped on the way)
  */
@@ -42,6 +43,14 @@ export function isolateObjects(doc, ids) {
   const others = [];
   for (const e of doc.entities.values()) if (!keep.has(e.id) && e.type !== 'viewport' && doc.visible(e)) others.push(e.id);
   return hideObjects(doc, others);
+}
+export function showObjects(doc, ids) {
+  const h = doc.orsHidden;
+  if (!h) return 0;
+  let n = 0;
+  for (const id of ids) if (h.delete(id)) n++;
+  if (n) { if (!h.size) doc.orsHidden = null; bump(doc); }
+  return n;
 }
 export function unhideAll(doc) {
   const n = hiddenCount(doc);

@@ -570,7 +570,7 @@
   "fluidpower.limits.filter": "层流（线性）阻力：无堵塞，无旁通阀，与粘度无关，无容积。",
   "fluidpower.paramdesc.flowmeter.qRated": "额定流量。",
   "fluidpower.paramdesc.flowmeter.dpRated": "额定流量下的压降（较小）。",
-  "fluidpower.limits.flowmeter": "报告通过其的精确流量（\"＜id＞.q\"）；建模为一个小的线性阻力（零压降流量计会使两个网络合并），因此会产生所示压降。无响应时间。",
+  "fluidpower.limits.flowmeter": "报告流经它的精确流量（\"{id}.q\"）；以一个小的线性阻力建模（真正零压降的流量计会合并两个网络），因此会产生所述的压降。无响应时间。",
   "fluidpower.paramdesc.airsupply.pressure": "气源表压（6e5 = 6 bar）。",
   "fluidpower.limits.airsupply": "理想压力源，容量无限，处于参考温度：无压缩机，无干燥器，无供气管路损失，负载下无压降。",
   "fluidpower.paramdesc.reservoir.volume": "容积。",

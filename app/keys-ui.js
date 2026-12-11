@@ -79,7 +79,7 @@ export function installShortcuts({ root, engine, el, t, print, status, lookup, t
         render();
       });
       const dlg = el('dialog', { className: 'cc-dialog cc-aliases cc-keys', 'aria-labelledby': 'cc-keys-h' },
-        el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-keys-h' }, t('keys.title')),
+        el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-keys-h' }, t('keys.title')),
           el('button', { type: 'button', className: 'cc-x', 'aria-label': t('keys.close'), dataset: { keysClose: '' } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }))),
         el('div', { className: 'cc-al-body' },
           el('p', { className: 'cc-note' }, t('keys.text')),

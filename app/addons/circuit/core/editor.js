@@ -44,25 +44,25 @@ export function createEditor(doc, { t, sheet, onChange, onSelect }) {
   const root = h('div', { class: 'cr-editor', 'data-cr-editor': '1' });
   const bar = h('div', { class: 'cr-palette', role: 'toolbar', 'aria-label': t('ed.palette') });
   const buttons = new Map();
-  const toolBtn = (id, label, run, attrs = {}) => { const b = h('button', { type: 'button', class: 'cr-btn', 'aria-pressed': 'false', title: label, ...attrs, text: label }); b.addEventListener('click', run); buttons.set(id, b); return b; };
+  const toolBtn = (id, label, run, attrs = {}) => { const b = h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', 'aria-pressed': 'false', title: label, ...attrs, text: label }); b.addEventListener('click', run); buttons.set(id, b); return b; };
   const row = (...kids) => h('div', { class: 'cr-row' }, kids);
   const tools = row(
     toolBtn('select', t('ed.select'), () => setTool('select'), { 'data-cr-tool': 'select' }),
     toolBtn('name', t('ed.name'), () => setTool('name'), { 'data-cr-tool': 'name' }),
-    h('button', { type: 'button', class: 'cr-btn', 'data-cr-act': 'rotate', text: t('ed.rotate') }),
-    h('button', { type: 'button', class: 'cr-btn', 'data-cr-act': 'delete', text: t('ed.delete') }),
-    h('button', { type: 'button', class: 'cr-btn', 'data-cr-act': 'undo', text: t('ed.undo') }),
-    h('button', { type: 'button', class: 'cr-btn', 'data-cr-act': 'redo', text: t('ed.redo') }),
-    h('button', { type: 'button', class: 'cr-btn', 'data-cr-act': 'zoomout', text: '−', title: t('ed.zoomout'), 'aria-label': t('ed.zoomout') }),
-    h('button', { type: 'button', class: 'cr-btn', 'data-cr-act': 'zoomin', text: '+', title: t('ed.zoomin'), 'aria-label': t('ed.zoomin') }),
-    h('button', { type: 'button', class: 'cr-btn', 'data-cr-act': 'fit', text: t('ed.fit') }));
+    h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', 'data-cr-act': 'rotate', text: t('ed.rotate') }),
+    h('button', { type: 'button', class: 'cr-btn btn-line btn-danger btn-xs-cc', 'data-cr-act': 'delete', text: t('ed.delete') }),
+    h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', 'data-cr-act': 'undo', text: t('ed.undo') }),
+    h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', 'data-cr-act': 'redo', text: t('ed.redo') }),
+    h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', 'data-cr-act': 'zoomout', text: '−', title: t('ed.zoomout'), 'aria-label': t('ed.zoomout') }),
+    h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', 'data-cr-act': 'zoomin', text: '+', title: t('ed.zoomin'), 'aria-label': t('ed.zoomin') }),
+    h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', 'data-cr-act': 'fit', text: t('ed.fit') }));
   bar.append(tools);
   for (const g of GROUPS) {
     const r = h('div', { class: 'cr-row cr-group', 'data-cr-group': g }, [h('span', { class: 'cr-grouplabel', text: t('group.' + g) })]);
     const btns = [];
     for (const [type, def] of Object.entries(PARTS)) if (def.group === g) { const b = toolBtn('part:' + type, t('part.' + type), () => setTool(type), { 'data-cr-part': type }); b.addEventListener('dblclick', (e) => { e.preventDefault(); setTool(type, true); }); btns.push(b); r.append(b); }
     if (FOLDED.has(g)) {   // CL.2: the lab groups fold (caret at the right, closed points right) so the palette keeps its height
-      const fold = h('button', { type: 'button', class: 'cr-btn cr-caret', 'data-cr-fold': g, 'aria-expanded': 'false', 'aria-label': t('group.' + g), text: '▸' });
+      const fold = h('button', { type: 'button', class: 'cr-btn cr-caret btn-icon-cc', 'data-cr-fold': g, 'aria-expanded': 'false', 'aria-label': t('group.' + g), text: '▸' });
       const show = (open) => { fold.textContent = open ? '▾' : '▸'; fold.setAttribute('aria-expanded', open ? 'true' : 'false'); for (const b of btns) b.style.display = open ? '' : 'none'; };
       show(false); fold.addEventListener('click', () => show(fold.getAttribute('aria-expanded') !== 'true'));
       r.children[0].after(fold);
@@ -231,8 +231,8 @@ export function createEditor(doc, { t, sheet, onChange, onSelect }) {
   function openPrompt(ref) {
     st.pending = ref; prompt.hidden = false; prompt.textContent = '';
     const id = 'cr-net-' + Math.random().toString(36).slice(2, 7);
-    const input = h('input', { id, class: 'cr-input', 'data-cr-netname': '1', maxlength: '24', value: S.netNameOf(st.sch, ref) });
-    const ok = h('button', { type: 'button', class: 'cr-btn', text: t('ed.name.ok') });
+    const input = h('input', { id, class: 'cr-input field-cc', 'data-cr-netname': '1', maxlength: '24', value: S.netNameOf(st.sch, ref) });
+    const ok = h('button', { type: 'button', class: 'cr-btn btn-line btn-xs-cc', text: t('ed.name.ok') });
     const fin = () => { S.setNetName(st.sch, ref, input.value); closePrompt(); commit(); };
     ok.addEventListener('click', fin);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fin(); } else if (e.key === 'Escape') { e.stopPropagation(); closePrompt(); } });
@@ -256,7 +256,7 @@ export function createEditor(doc, { t, sheet, onChange, onSelect }) {
       let inp;
       if (kind === 'bool') { inp = h('input', { id, type: 'checkbox', 'data-cr-field': key }); inp.checked = value === 'yes'; inp.addEventListener('change', () => { S.setValue(st.sch, s.id, key, inp.checked ? 'yes' : 'no'); commit(); }); }
       else {
-        inp = h('input', { id, class: 'cr-input', 'data-cr-field': key, value, maxlength: '40', autocomplete: 'off' });
+        inp = h('input', { id, class: 'cr-input field-cc', 'data-cr-field': key, value, maxlength: '40', autocomplete: 'off' });
         const mark = () => inp.classList.toggle('is-bad', kind === 'num' && !(optional && inp.value.trim() === '') && !Number.isFinite(parseValue(inp.value)));
         mark(); inp.addEventListener('input', mark);
         inp.addEventListener('change', () => { S.setValue(st.sch, s.id, key, inp.value.trim()); commit(); });

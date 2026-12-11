@@ -9,6 +9,8 @@
  * DXF writer already expects. Changing a style changes the text that uses it, in one undo step.
  */
 import { fontName } from './font.js';
+import { withAnnotative, annoScaleOf } from './anno-scale-cad.js';   // MW.568: an annotative style
+import { mmPerDrawingUnit } from './units.js';
 
 export const STANDARD = 'Standard';
 const BLANK = Object.freeze({ font: '', h: 0, wf: 1, obl: 0 });
@@ -34,14 +36,24 @@ export function listStyles(doc) {
 export function newTextProps(doc) {
   const name = currentName(doc), s = styleOf(doc, name) || BLANK;
   const font = fontName(s.font);
-  return { ...(key(name) === key(STANDARD) ? {} : { style: name }), ...(font ? { font } : {}), ...(s.wf && s.wf !== 1 ? { wf: s.wf } : {}), ...(s.obl ? { obl: s.obl } : {}) };
+  const a = s.ann ? withAnnotative(doc, {}, true) : {};   // MW.568: new text in an annotative style goes the way the Properties tick does
+  return { ...a, ...(key(name) === key(STANDARD) ? {} : { style: name }), ...(font ? { font } : {}), ...(s.wf && s.wf !== 1 ? { wf: s.wf } : {}), ...(s.obl ? { obl: s.obl } : {}) };
 }
+
+/** MW.568: the model height of a style's fixed height h: on paper when the style is annotative (h mm at the drawing's annotation scale), else h itself. */
+export function modelHeightOf(doc, st, h = st?.h || 0, scale = null) {
+  if (!st?.ann || !(h > 0)) return h;
+  return h / (mmPerDrawingUnit(doc.meta.lunits, doc.meta.units) || 1) * (scale || annoScaleOf(doc));
+}
+/** The fixed height the current style gives new text (model units), 0 = ask. */
+export const fixedHeight = (doc) => { const s = styleOf(doc, currentName(doc)); return s ? modelHeightOf(doc, s) : 0; };
 
 const valid = (v) => ({
   font: String(v.font ?? '').replace(/[\r\n"{}\;|]/g, '').trim().slice(0, 80),
   h: Number.isFinite(v.h) && v.h >= 0 ? v.h : 0,
   wf: Number.isFinite(v.wf) && v.wf >= 0.1 && v.wf <= 10 ? v.wf : 1,
   obl: Number.isFinite(v.obl) && Math.abs(v.obl) <= (85 * Math.PI) / 180 ? v.obl : 0,
+  ...(v.ann === true ? { ann: true } : {}),   // MW.568: absent = false, so older files read as before
 });
 const goodName = (n) => { n = String(n ?? '').trim(); return n && n.length <= 255 && !/[<>/\\":;?*|,=`]/.test(n) ? n : null; };
 
@@ -69,7 +81,7 @@ export function modifyStyle(doc, name, patch) {
   const users = uses(doc, n);
   doc.change('STYLE', () => {
     doc.setStyle('textStyles', n, next);
-    for (const e of users) doc.update(e.id, restyle(e, n, next));
+    for (const e of users) doc.update(e.id, restyle(doc, e, n, next));
   });
   return { ok: true, name: n, n: users.length };
 }
@@ -90,15 +102,25 @@ export function applyStyle(doc, ids, name) {
   const s = styleOf(doc, n);
   const list = [...ids].map((id) => doc.get(id)).filter((e) => e?.type === 'text' && doc.editable(e));
   if (!list.length) return { error: 'none' };
-  doc.change('STYLE', () => { for (const e of list) doc.update(e.id, restyle(e, n, s)); });
+  doc.change('STYLE', () => { for (const e of list) doc.update(e.id, restyle(doc, e, n, s)); });
   return { ok: true, name: n, n: list.length };
 }
-function restyle(e, name, s) {
+function restyle(doc, e, name, s) {
   const out = { ...e, wf: s.wf || 1 };
   if (key(name) === key(STANDARD)) delete out.style; else out.style = name;
   const f = fontName(s.font);
   if (f) out.font = f; else delete out.font;
   if (s.obl) out.obl = s.obl; else delete out.obl;
-  if (s.h > 0) out.h = s.h;
+  if (s.h > 0) out.h = e.ann && s.ann ? modelHeightOf(doc, s, s.h, e.as > 0 ? e.as : 1) : s.h;
   return out;
 }
+/** MW.568: make the text that uses a style annotative (the Properties tick's own path), one undo step. */
+export function makeUsersAnnotative(doc, name) {
+  const n = findName(doc, name);
+  if (!n) return { error: 'missing' };
+  const users = uses(doc, n).filter((e) => !e.ann && doc.editable(e));
+  if (!users.length) return { ok: true, n: 0 };
+  doc.change('STYLE', () => { for (const e of users) doc.update(e.id, withAnnotative(doc, e, true)); });
+  return { ok: true, n: users.length };
+}
+export const usersNotAnnotative = (doc, name) => { const n = findName(doc, name); return n ? uses(doc, n).filter((e) => !e.ann).length : 0; };

@@ -33,7 +33,7 @@
 import {
   TAU, dist, angleOf, polar, normAngle, deg, rad, mTranslate, mRotate, mScale, mAbout, mMirror, mMul, mApply, normTag,
   txEntity, offsetEntity, extendEntity, trimSplit, pieceAt, pieceEntity, trimResult, pathCrossings, extensionPart, inWindow, fenceHits, stretchEntity, joinEntities, breakEntity, lengthenEntity, curveLength, paramOn, pathOf, revcloud, entityArea, polygonMeasure, intersect, cornerTarget, filletPair, chamferPair, polyCorners, explodeEntity, entityBounds, validBounds, prims, primPoint, bulgeArc,
-  unitDir, distToPrim, UNBOUNDED, resolveTangent, insertMatrix, mInverse,
+  unitDir, distToPrim, UNBOUNDED, resolveDeferred, insertMatrix, mInverse,
 } from './geom.js';
 import * as Arcs from './arcs/arcs.js';
 import { TYPE_NAMES, typeName, Doc } from './doc.js';
@@ -50,10 +50,13 @@ import { withPlain } from './mtext.js';
 import * as TS from './textstyles.js';
 import { listStyles, currentName, styleOf, setCurrent, saveStyle, renameStyle, deleteStyle, applyStyle, differences, findName } from './dimstyles.js';
 import { scalesOf, parseRatio, scaleLine, addScale, editScale, deleteScale, resetScales, ratioName, nOfScale } from './scales.js';
-import { annoScaleOf, annotatives, setAnnoScale, annoTextHeight } from './anno-scale-cad.js';   // 0.10 BK.10
+import { annoScaleOf, annotatives, setAnnoScale, annoTextHeight, newDimAnno } from './anno-scale-cad.js';   // 0.10 BK.10
 import { installParametric } from './pcommands.js';
 import { commandApi } from './addons/commands-api.js';
 import { t, has } from './i18n.js';
+import { onFace } from './face-plane.js';   // MW.280: objects drawn on a face
+import { setOverride, clearOverrides, overridesOf, countOverrides, parseOverride } from './vplayer-ovr.js';   // MW.198
+import { linetypeNames, ltLabel, lwLabel } from './linetypes.js';
 import { QS_PROPS, propsFor, quickSelect, similarTo, SIMILAR } from './qselect.js';
 import { findMatches, applyMatches } from './findtext.js';
 import { leaderGeometry, mleaderHooks } from './leader.js';   // ORS.15: mleaderHooks = MLEADER's Block option (mleader-edit-cmd.js)
@@ -61,7 +64,7 @@ import { mirrorConstraints, resignAmong, trimConstraints } from './ckeep.js';
 import { PATTERNS, patternNames, boundaryAt, loopsOf, hatchLines, hatchIsMetric } from './hatch.js';
 import { parsePat } from './patfile.js';
 import { linkHatch, sourcesOf } from './hatch-assoc.js';   // 0.9 PLAN2D.1
-import { arrayAssocOn, setArrayAssoc, makeArray, fromPlain, explodeArray } from './arrays.js';   // ORS.2: arrays that stay editable
+import { arrayAssocOn, setArrayAssoc, makeArray, fromPlain, explodeArray, cleanArray, itemMatrices, boundsOf } from './arrays.js';   // ORS.2: arrays that stay editable
 import { withGradient, askGradient } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { trimHatchAt } from './hatch-trim.js';   // ORS.29: TRIM cuts a hatch
 import { fillOption, rect3Option, askFillStyle, addFilledShape, rect3, askRealHatch } from './fill-edit.js';   // PLAN2D.6 / PLAN2D.7: Fill option, 3-point rectangle, real-size hatches
@@ -76,20 +79,24 @@ import { installProps } from './propcmds.js';
 import { installLisp } from './lisp/install.js';
 import { isXrefRoot } from './xref.js';
 import { layerForNew } from './kind-layers.js';   // MW.71
+import { revcloudArc, revcloudSetting, revcloudRatio, setRevcloud } from './revcloud-scale.js';   // MW.230
 import { lassoHits, pointInPoly } from './lasso.js';
 import { polygonSelect } from './selectpoly-cmd.js';   // ORS3.5
+import { quickSelectAtPrompt } from './selsets-prompt.js';   // MW.190: Quick select at "Select objects"
 import { curveAt, circleTTR, circleTTT } from './tancircle.js';
 import { setVisibility, freeObjects } from './dyn-blocks.js';
 import { matchOption as matchOptionKeys, guessOption, ownKey } from './optionkeys.js';   // OPT.1: the person's own option letters, unambiguous short forms
 import { retype } from './keylayout.js';   // ORS.25: a word typed with a non-Latin keyboard layout, read by its physical keys
 import { openVis, closeVis, switchState, hideIds, showFi, hiddenParts, newState, renameState, deleteState, syncCurrent } from './visedit.js';
-import { activeUcs, toWorld as ucsToWorld, toUcs, vecToWorld, setUcs, threePoint, fromObject, cleanUcs, ucsData, UCS_NAME_RE } from './ucs.js';
+import { faceDrawing, activeUcs, toWorld as ucsToWorld, toUcs, vecToUcs, vecToWorld, setUcs, threePoint, fromObject, cleanUcs, ucsData, turnedUcs, UCS_NAME_RE } from './ucs.js';
+import { ucsFace } from './ucs-face-cmd.js';   // MW.280: UCS Face
 import { alignMatrix, alignMoves, distributeMoves } from './align.js';   // 0.6 DF.2
 import { pruneBp, cloneBp } from './blockparams.js';   // 0.10 SU.1804
 import { splitConstruction, openConstruction } from './bconstruct.js';   // ORS2.9
 import { placementOf, editedRef, syncBlock, attdefsDiffer, applyAttdefs, hasAttributes, refsOf } from './attedit.js';   // 0.6 DF.5
 import { collectPoints, formatPoints, blockTags, UNIT_FACTOR, POINT_FORMATS } from './ptexport.js';   // 0.6 DF.7
-import { offsetGap, offsetBoth, copyArrayOffsets, COPY_ARRAY_MAX } from './edit-depth.js';   // ORS.30: OFFSETGAPTYPE, COPY's Array option
+import { offsetGap, offsetBoth, copyArrayOffsets, copyMeasureOffsets, copyDivideOffsets, COPY_ARRAY_MAX } from './edit-depth.js';   // ORS.30: OFFSETGAPTYPE, COPY's Array option
+import { dragPreview } from './gcons.js';   // MW.530
 import { isoState } from './isodraft.js';   // ORS.10: ELLIPSE offers Isocircle while isometric drafting is on
 import { expandGroups, clickGroups } from './groups.js';   // ORS.8: a pick or a window brings the rest of a selectable group (PICKSTYLE)
 
@@ -102,6 +109,14 @@ export function snapWord(text) {
   if (w.length < 3 || !/^[a-z]+$/.test(w)) return null;
   for (const names of SNAP_WORDS) if (names.some((n) => n.startsWith(w))) return { kind: SNAP_KIND_OF[names[0]], name: names[1] === 'quad' ? 'quadrant' : names[1] };
   return null;
+}
+
+/** MW.200: the words a point prompt takes besides snap words and FROM → '.x' | '.y' | '.xy' | 'tt' | 'tk' | null. */
+export function pointWord(text) {
+  const w = String(text || '').trim().toLowerCase();
+  if (w === '.x' || w === '.y' || w === '.xy') return w;
+  if (w === 'tt' || w === '_tt') return 'tt';
+  return /^_?(tk|track|tracking)$/.test(w) ? 'tk' : null;
 }
 
 export class Cancel extends Error { constructor() { super('Cancel'); } }
@@ -119,6 +134,7 @@ export class Engine {
     this.lastPoint = null;     // for @ input
     this.base = null;          // rubber-band base (ortho and direct distance use it)
     this.previewFn = null;
+    this.rawMode = false; this.rawQueue = []; this.rawCancel = false; this.rawLastMove = null;   // MW.411: a LISP routine in a grread loop
     this.clipboard = host.clipboard || new Clipboard(null);
     this.c = this.api();
   }
@@ -133,9 +149,10 @@ export class Engine {
     if (this.running) { this.escape(); await this.done; }
     if (!cmd.noRepeat) this.last = cmd.name;
     this.running = cmd.name;
+    this.rawReset();   // MW.411
     this.invoked = String(name).toUpperCase();   // as typed: -HATCH is the command line only, HATCH opens its panel
     this.host.onCommand?.(cmd.name);
-    this.host.print(t('cmd.echo', { name: cmd.name }));
+    if (!cmd.quiet) this.host.print(t('cmd.echo', { name: cmd.name }));   // MW.179: an internal step (the right-button drag) is not echoed
     const mark = this.doc.mark();
     this.cmdMark = mark;
     let finish;
@@ -149,6 +166,7 @@ export class Engine {
       this.doc.squash(mark, cmd.name);
       this.running = null;
       this.waiting = null;
+      this.rawReset();           // MW.411
       this.chain = null;         // the points a running LINE/PLINE has so far (EG.54)
       this.base = null;
       this.previewFn = null;
@@ -166,18 +184,19 @@ export class Engine {
     const s = String(raw ?? '');
     const typed = s.trim();
     // OPT.1: at a point prompt an object snap word, and at "Select objects" ALL / L / LAST, are never a person's own option letters
-    const mo = (x, options) => matchOption(x, options, { command: this.running, own: !src.script, reserved: (u) => (this.waiting?.kind === 'point' && !!snapWord(u)) || (this.waiting?.kind === 'select' && /^(ALL|L|LAST)$/.test(u)) });
+    const mo = (x, options) => matchOption(x, options, { command: this.running, own: !src.script, reserved: (u) => (this.waiting?.kind === 'point' && (!!snapWord(u) || !!pointWord(u))) || (this.waiting?.kind === 'select' && /^(ALL|L|LAST)$/.test(u)) });
     if (!this.waiting) {
       if (!typed) { if (this.last) return this.run(this.last); return; }
       // ORS.25: not a command as typed (Greek, Cyrillic, Arabic … layout active): the same keys read as Latin (keylayout.js)
       return this.run(lookup(typed) ? typed : retype(typed, (x) => !!lookup(x), this.host.keyHint?.(s)) || typed);
     }
     const w = this.waiting;
-    if (w.kind === 'string') return this.resolve(s);
+    if (w.kind === 'raw') return this.resolve(typed ? { type: 'key', code: typed.codePointAt(0) } : { type: 'enter' });   // MW.411: a LISP routine following the pointer (grread)
+    // FX (Imtaar m-1910/s-2586): Enter on a text prompt that shows <default> takes that default (MAKEVIEWPORT layout and scale)
+    if (w.kind === 'string') return this.resolve(s === '' && typeof w.opts.default === 'string' && w.opts.default !== '' ? w.opts.default : s);
     if (w.kind === 'select' && !typed) return this.resolve(w.set);
-    // FX (customer report 2026-11-20): FROM at a point prompt, as in AutoCAD: a base point, then an offset from it
-    if (w.kind === 'point' && w.from) return this.fromText(w, typed);
-    if (w.kind === 'point' && /^_?(from|fro)$/i.test(typed)) return this.startFrom(w);
+    // FROM (customer report 2026-11-20), TT, TRACKING and the point filters (MW.200): words every point prompt takes
+    if (w.kind === 'point' && this.pointModifier(w, typed)) return;
     // Enter where a point or an object is required (and there is no default) ends the command
     if (!typed && (w.kind === 'point' || w.kind === 'entity') && !w.opts.none && w.opts.default === undefined) { this.escape(); return; }
     if (!typed) return this.resolve(w.opts.none === false ? undefined : (w.opts.default !== undefined ? w.opts.default : null));
@@ -250,6 +269,107 @@ export class Engine {
   }
 
   /**
+   * MW.200: the point prompt modifiers. They stack as FROM (outermost), then TT or TRACKING, then a filter (innermost), and a point
+   * clicked or typed goes to the innermost one waiting (givePoint). The command gets one ordinary point at the end.
+   *   .X .Y .XY   the next point gives those coordinates (of the UCS); after .X or .Y a second point gives the other one
+   *   TT          a temporary tracking point: tracking lines run from it until the point asked for is given
+   *   TK          TRACKING: points joined by horizontal and vertical steps; Enter gives the last one
+   * → true when the typed text was for a modifier.
+   */
+  pointModifier(w, typed) {
+    let word = pointWord(typed);
+    if (word && (w.opts.options || []).some((o) => String(o.key).toUpperCase() === typed.toUpperCase())) word = null;   // a command's own letters win
+    if (word && word[0] === '.') { w.filter = { k: word.slice(1) }; this.modifierPrompt(); return true; }
+    if (word === 'tt' && !w.tt && !w.tk && !w.filter) { w.tt = true; this.modifierPrompt(); return true; }
+    if (word === 'tk' && !w.tt && !w.tk && !w.filter) { w.tk = { pts: [], base: w.opts.base, engineBase: this.base, last: this.lastPoint }; this.modifierPrompt(); return true; }
+    if (/^_?(from|fro)$/i.test(typed) && !w.from && !w.tt && !w.tk && !w.filter) { this.startFrom(w); return true; }
+    if (w.filter || w.tt || w.tk) { this.stageText(w, typed); return true; }
+    if (w.from) { this.fromText(w, typed); return true; }
+    return false;
+  }
+
+  modifierPrompt() { this.host.snapOnce?.(null); this.host.prompt(this.promptText()); }
+
+  /** Text typed while TT, TRACKING or a filter is waiting for a point. Enter ends TRACKING, and drops TT or a filter. */
+  stageText(w, typed) {
+    if (!typed) {
+      if (w.filter) delete w.filter; else if (w.tt) delete w.tt; else return this.endTracking(w);
+      return this.modifierPrompt();
+    }
+    const sw = this.host.snapOnce ? snapWord(typed) : null;
+    if (sw) { this.host.snapOnce(sw.kind); this.host.print(t('cmd.snapword.of', { name: sw.name })); return; }
+    const step = w.tk && !w.filter && w.tk.pts.length;
+    if (step && !/[,<@#]/.test(typed)) {   // TRACKING: a distance, the pointer showing which of the four ways
+      const r = readLength(typed, this.doc.meta.lunits, this.doc.meta.units);
+      if (r.ok) {
+        const p = this.trackingStep(w, r.value);
+        if (p) return this.trackingPoint(w, p);
+        this.host.print(t('cmd.tk.no_direction'));
+        return this.host.prompt(this.promptText());
+      }
+    }
+    const p = this.parsePoint(typed);
+    if (p) return step ? this.trackingPoint(w, p) : this.givePoint(w, p);   // typed coordinates are taken as typed
+    const why = this.pointRefusal(typed);
+    if (why) return this.refuse(why);
+    this.host.print(t(INVALID.point || 'cmd.invalid_input'));
+    this.host.prompt(this.promptText());
+  }
+
+  /** A point for a prompt with a modifier waiting (clicked, snapped or typed). */
+  givePoint(w, p) {
+    if (w.filter) return this.filterPoint(w, p);
+    if (w.tt) { delete w.tt; this.host.trackTemp?.({ x: p.x, y: p.y }); return this.modifierPrompt(); }
+    if (w.tk) return this.trackingPoint(w, this.trackingLock(p));
+    if (w.from) return this.fromPoint(w, p);
+    if (this.outsideLimits(p)) return this.refuseOutside();
+    this.resolve({ x: p.x, y: p.y });
+  }
+
+  filterPoint(w, p) {
+    const f = w.filter, u = activeUcs(this.doc);
+    if (f.k === 'xy') { delete w.filter; return this.givePoint(w, p); }   // in a flat drawing .XY is the whole point
+    const q = toUcs(u, p);
+    if (f.have === undefined) { f.have = q[f.k]; return this.modifierPrompt(); }
+    delete w.filter;
+    this.givePoint(w, ucsToWorld(u, f.k === 'x' ? { x: f.have, y: q.y } : { x: q.x, y: f.have }));
+  }
+
+  /** TRACKING: p moved onto the horizontal or the vertical (of the UCS) through the last tracking point, whichever it is nearer. */
+  trackingLock(p) {
+    const w = this.waiting, last = w?.tk && !w.filter ? w.tk.pts[w.tk.pts.length - 1] : null;
+    if (!last) return p;
+    const u = activeUcs(this.doc), d = vecToUcs(u, { x: p.x - last.x, y: p.y - last.y });
+    const v = vecToWorld(u, Math.abs(d.x) >= Math.abs(d.y) ? { x: d.x, y: 0 } : { x: 0, y: d.y });
+    return { x: last.x + v.x, y: last.y + v.y };
+  }
+
+  /** TRACKING: a typed distance from the last tracking point, along the axis the pointer shows; null while it shows none. */
+  trackingStep(w, length) {
+    const last = w.tk.pts[w.tk.pts.length - 1], cur = this.host.cursor, u = activeUcs(this.doc);
+    if (!cur) return null;
+    const d = vecToUcs(u, { x: cur.x - last.x, y: cur.y - last.y });
+    if (!(Math.hypot(d.x, d.y) > 1e-12)) return null;
+    const v = vecToWorld(u, Math.abs(d.x) >= Math.abs(d.y) ? { x: Math.sign(d.x) * length, y: 0 } : { x: 0, y: Math.sign(d.y) * length });
+    return { x: last.x + v.x, y: last.y + v.y };
+  }
+
+  trackingPoint(w, p) {
+    const q = { x: p.x, y: p.y };
+    w.tk.pts.push(q);
+    w.opts.base = q; this.base = q; this.lastPoint = q;   // rubber band, ortho and @ count from it
+    this.modifierPrompt();
+  }
+
+  endTracking(w) {
+    const tk = w.tk, last = tk.pts[tk.pts.length - 1];
+    delete w.tk;
+    w.opts.base = tk.base; this.base = tk.engineBase; this.lastPoint = tk.last;
+    if (!last) return this.modifierPrompt();
+    this.givePoint(w, last);
+  }
+
+  /**
    * FX (customer report 2026-11-20): FROM (FRO) at any point prompt. The next point picked or typed is a base point (object snaps,
    * snap words, tracking all work); then the offset: @dx,dy or @d<a (the @ may be left out: an offset always counts from the base), or
    * a distance typed with the pointer showing the direction (direct distance, along a tracking line too). A click at the offset prompt
@@ -299,11 +419,12 @@ export class Engine {
     const w = this.waiting;
     if (!w) return false;
     switch (w.kind) {
+      case 'raw': this.resolve({ type: 'pick', point: { x: raw.x, y: raw.y } }); return true;   // MW.411: the raw pointer, no snap
       case 'point':
-        if (w.from) { this.fromPoint(w, point); return true; }
+        if (w.from || w.tt || w.tk || w.filter) { this.givePoint(w, { x: point.x, y: point.y }); return true; }
         if (this.outsideLimits(point)) { this.refuseOutside(); return true; }
-        this.resolve({ x: point.x, y: point.y, ...(point.tan ? { tan: point.tan } : {}) });
-        return true;   // a deferred tangent (DR.3) rides along
+        this.resolve({ x: point.x, y: point.y, ...(point.tan ? { tan: point.tan } : {}), ...(point.per && w.opts.defers ? { per: point.per } : {}) });
+        return true;   // a deferred tangent (DR.3) or perpendicular (MW.200) rides along
       case 'distance':
         if (w.opts.base) this.resolve(dist(w.opts.base, point));
         else { w.opts.base = point; this.base = point; this.host.prompt(t('cmd.specify_second_point')); }
@@ -378,15 +499,47 @@ export class Engine {
 
   escape() {
     this.host.snapOnce?.(null);
+    this.host.trackTemp?.(null);
     if (this.waiting) { const w = this.waiting; this.waiting = null; w.reject(new Cancel()); return true; }
+    if (this.rawMode && !this.rawCancel) { this.rawCancel = true; return true; }   // MW.411: Esc between two grread calls cancels the next one (a second Esc stops the routine as before)
     return !!this.host.cancelEdit?.();   // an in-place editor open (MTEXT): close it without saving
+  }
+
+  /** MW.411: events for a 'raw' wait (a LISP routine's grread): a key, Enter, a right-click. → true when a raw wait took it. */
+  rawEvent(ev) {
+    if (this.waiting?.kind !== 'raw') {
+      if (!this.rawMode) return false;
+      if (this.rawQueue.length < 256) this.rawQueue.push(ev);   // between two grread calls (the routine is drawing): the next grread gets it
+      return true;
+    }
+    this.resolve(ev);
+    return true;
+  }
+  /** MW.411: the routine's grread loop is over (end, error, Esc): events kept for it are dropped. */
+  rawReset() { this.rawMode = false; this.rawQueue = []; this.rawCancel = false; this.rawLastMove = null; }
+  /** MW.411: the pointer moved (world units). A tracking raw wait gets at most one move per animation frame, the latest position. */
+  rawMove(point) {
+    this.rawLastMove = { x: point.x, y: point.y };
+    if (this.waiting?.kind === 'raw' && this.waiting.opts.track) this.rawFlush();
+  }
+  rawFlush() {
+    if (this.rawTimer) return;
+    const go = () => {
+      this.rawTimer = 0;
+      const w = this.waiting;
+      if (w?.kind !== 'raw' || !w.opts.track || !this.rawLastMove) return;
+      const p = this.rawLastMove;
+      this.rawLastMove = null;   // each wait needs a new move: an old position is never given twice
+      this.resolve({ type: 'move', point: p });
+    };
+    if (typeof requestAnimationFrame === 'function') this.rawTimer = requestAnimationFrame(go); else go();
   }
 
   resolve(v) {
     const w = this.waiting;
     if (!w) return;
     this.waiting = null;
-    if (w.kind === 'point') this.host.snapOnce?.(null);
+    if (w.kind === 'point') { this.host.snapOnce?.(null); this.host.trackTemp?.(null); }
     if (v && typeof v.x === 'number' && w.kind === 'point') this.lastPoint = { x: v.x, y: v.y };
     w.resolve(v);
   }
@@ -399,7 +552,12 @@ export class Engine {
   }
 
   /** Rubber-band entities for the cursor (the host calls it on every move). */
-  preview(cursor) { try { return this.previewFn ? this.previewFn(cursor) || [] : []; } catch { return []; } }
+  preview(cursor) {
+    let out;
+    try { out = this.previewFn ? this.previewFn(cursor) || [] : []; } catch { out = []; }
+    const tk = this.waiting?.tk;   // MW.200: the steps TRACKING has taken so far
+    return tk?.pts.length && cursor ? [...out, { type: 'poly', closed: false, pts: [...tk.pts, cursor].map((p) => ({ x: p.x, y: p.y, b: 0 })) }] : out;
+  }
 
   /** A refusal from units.js readLength / readNumber, printed with where it went wrong; the prompt is asked again. */
   refuse(r) {
@@ -510,6 +668,10 @@ export class Engine {
   promptText() {
     const w = this.waiting;
     if (!w) return '';
+    if (w.kind === 'raw') return '';   // MW.411: no prompt text of its own
+    if (w.filter) return (w.filter.have === undefined ? t('cmd.filter.of', { filter: '.' + w.filter.k.toUpperCase() }) : t(w.filter.k === 'x' ? 'cmd.filter.need_y' : 'cmd.filter.need_x')) + ':';   // MW.200
+    if (w.tt) return t('cmd.tt.point') + ':';
+    if (w.tk) return t(w.tk.pts.length ? 'cmd.tk.next' : 'cmd.tk.first') + ':';
     if (w.from) return w.from.stage === 'base' ? t('cmd.from.base') + ':' : t('cmd.from.offset') + ':';   // FROM (startFrom)
     const opts = (w.opts.options || []).filter((o) => !o.hidden).map((o) => this.optionText(o));
     this.noteOptions(w.opts.options);
@@ -564,7 +726,8 @@ export class Engine {
           return true;
         }
         case 'WP': case 'CP': return polygonSelect(this, key, set, remove, take, opt);   // ORS3.5: window polygon, crossing polygon
-        case '?': this.host.print(t('sel.help')); this.host.print(t('sel.help.poly')); return true;   // ORS3.5
+        case 'Q': return quickSelectAtPrompt(this, set, remove, take);   // MW.190
+        case '?': this.host.print(t('sel.help')); this.host.print(t('sel.help.poly')); this.host.print(t('sel.help.qselect')); return true;   // ORS3.5
         default: return false;
       }
     } finally {
@@ -579,6 +742,13 @@ export class Engine {
       this.waiting = { kind, prompt, opts, resolve, reject, set: kind === 'select' ? (opts.set || new Set()) : null };
       this.base = opts.base || null;
       this.host.prompt(this.promptText());
+      if (kind === 'raw') {   // MW.411
+        this.rawMode = true;
+        const w = this.waiting;
+        if (this.rawCancel) { this.rawCancel = false; queueMicrotask(() => { if (this.waiting === w) this.escape(); }); }
+        else if (this.rawQueue.length) { const ev = this.rawQueue.shift(); queueMicrotask(() => { if (this.waiting === w) this.resolve(ev); }); }
+        else if (opts.track && this.rawLastMove) this.rawFlush();
+      }
     });
     const c = {
       doc: this.doc,
@@ -593,6 +763,8 @@ export class Engine {
       string: (prompt, opts) => ask('string', prompt, opts),
       keyword: (prompt, opts) => ask('keyword', prompt, opts),
       entity: (prompt, opts) => ask('entity', prompt, opts),
+      /** MW.411: the next raw event: { type: 'move' | 'pick', point } | { type: 'key', code } | { type: 'enter' } | { type: 'menu' }; Esc rejects with Cancel. */
+      raw: (opts = {}) => ask('raw', '', opts),
       /** Objects to work on: the current selection (noun-verb), else ask until Enter. */
       /**
        * Objects to work on: the current selection (noun-verb), else ask until Enter. Besides clicks and windows the
@@ -621,7 +793,12 @@ export class Engine {
         if (set.size) this.prevSelection = new Set(set);
         return set;
       },
-      add: (e) => this.doc.change('add', () => this.doc.add(e)),
+      // MW.280: on the 3D tab with the UCS on a face, what a command made is in the face's own coordinates: it goes onto the plane
+      add: (e) => {
+        const fr = faceDrawing(this.doc);
+        const x = fr ? onFace(fr, e, { blocks: this.doc.blocks, say: (type) => this.host.print(t('cmd.face.flattened', { type })) }) : e;
+        return this.doc.change('add', () => this.doc.add(x));
+      },
     };
     return c;
   }
@@ -647,7 +824,7 @@ const opt = (key, label) => {
   return { key, label: shown.toLowerCase() === String(label).toLowerCase() ? label : shown, en: label };   // same word: keep the casing that marks the letters (CLose)
 };
 /** What "Select objects" takes besides clicks (not shown in the prompt, as in AutoCAD; ? lists them). */
-const selectOptions = () => [['P', 'sel.opt.previous'], ['F', 'sel.opt.fence'], ['W', 'sel.opt.window'], ['C', 'sel.opt.crossing'], ['WP', 'sel.opt.wpolygon'], ['CP', 'sel.opt.cpolygon'], ['R', 'sel.opt.remove'], ['A', 'sel.opt.add']]   // ORS3.5: WP, CP
+const selectOptions = () => [['P', 'sel.opt.previous'], ['F', 'sel.opt.fence'], ['W', 'sel.opt.window'], ['C', 'sel.opt.crossing'], ['WP', 'sel.opt.wpolygon'], ['CP', 'sel.opt.cpolygon'], ['R', 'sel.opt.remove'], ['A', 'sel.opt.add'], ['Q', 'sel.opt.qselect']]   // ORS3.5: WP, CP
   .map(([key, k]) => ({ key, label: t(k), hidden: true })).concat({ key: '?', label: '?', hidden: true });
 
 // ---------------------------------------------------------------------------
@@ -675,25 +852,26 @@ const ent = (c, e) => ({ layer: layerForNew(c.doc, e.attdef ? null : KIND_OF_TYP
 // ---- draw ----
 
 def('LINE', ['L'], async (c) => {
-  let first = await c.point(t('cmd.mea.p1'), { none: true });
+  let first = await c.point(t('cmd.mea.p1'), { none: true, defers: true });
   if (!first) { if (!c.engine.lastPoint) return; first = c.engine.lastPoint; }
   let start = first;
   let prev = first;
-  let deferred = first.tan || null;   // DR.3: the first point snapped Tangent with nothing to measure from yet
+  let deferred = first.tan ? { tan: first.tan } : first.per ? { per: first.per } : null;   // DR.3, MW.200: the first point snapped Tangent or Perpendicular with nothing to measure from yet
   const made = [];
   const chainOf = () => (deferred ? null : [start, ...made.map((m) => ({ x: m.x2, y: m.y2 }))]);   // EG.54: the points so far, for the ghost of the next one
   for (;;) {
     c.engine.chain = chainOf();
-    c.preview((cur) => { const a = deferred ? resolveTangent(deferred, cur) : prev; return a && !Array.isArray(a) ? [{ type: 'line', x1: a.x, y1: a.y, x2: cur.x, y2: cur.y }] : []; });
+    c.preview((cur) => { const a = deferred ? resolveDeferred(deferred, cur) : prev; return a && !Array.isArray(a) && !a.no ? [{ type: 'line', x1: a.x, y1: a.y, x2: cur.x, y2: cur.y }] : []; });
     const options = [opt('U', 'Undo')];
     if (made.length >= 2) options.push(opt('C', 'Close'));
-    let p = await c.point(t('cmd.line.specify_next_point'), { base: deferred ? null : prev, options, none: true });
+    let p = await c.point(t('cmd.line.specify_next_point'), { base: deferred ? null : prev, options, none: true, defers: !!deferred });
     if (!p) return;
-    if (deferred && !p.option) {   // the tangent's touch point is known now: from this point, or the line touching both circles
-      const r = resolveTangent(deferred, p);
-      if (!r) { c.print(t('cmd.line.no_tangent')); continue; }
-      if (Array.isArray(r)) { prev = r[0]; p = { x: r[1].x, y: r[1].y }; } else prev = r;
+    if (deferred && !p.option) {   // the first end is known now: from this point, or the line fitting both deferred snaps
+      const r = resolveDeferred(deferred, p);
+      if (!r || r.no) { c.print(t(r?.no === 'parallel' ? 'cmd.line.perp_not_parallel' : deferred.tan && !p.per ? 'cmd.line.no_tangent' : 'cmd.line.no_perp')); continue; }
+      if (Array.isArray(r)) { prev = r[0]; p = { x: r[1].x, y: r[1].y }; } else { prev = r; p = { x: p.x, y: p.y }; }
       start = prev; deferred = null;
+      c.engine.lastPoint = { x: p.x, y: p.y };
     } else if (p.tan) {   // this end snapped Tangent with the line's other end known: the snap already gave the touch point
       p = { x: p.x, y: p.y };
     }
@@ -997,14 +1175,40 @@ def('ARC', ['A'], async (c) => {
   c.add(ent(c, { type: 'arc', cx: a.cx, cy: a.cy, r: a.r, a0: a.a0, a1: a.a1 }));
 }, { helpKey: 'cmd.arc.help' });
 
+/** MW.225: RECTANG Square. The second point gives the side, the larger of |dx| and |dy|, into the pointer's quadrant; a typed number is
+ *  the side. With Angle the first side runs from the corner to the second point and the square lies to its left. */
+async function squareFromCorner(c) {
+  let a, angled = false;
+  for (;;) {
+    a = await c.point(t('cmd.rectang.square_first'), { options: [fillOption(), ...(angled ? [] : [opt('A', 'Angle')])] });
+    if (a.option === 'F') { await askFillStyle(c); continue; }
+    if (a.option === 'A') { angled = true; continue; }
+    break;
+  }
+  const toward = (p, side) => rect(a, { x: a.x + (p && p.x < a.x ? -side : side), y: a.y + (p && p.y < a.y ? -side : side) });
+  const make = (p) => (angled ? edgePolygon(a, p, 4) : toward(p, Math.max(Math.abs(p.x - a.x), Math.abs(p.y - a.y))));
+  for (;;) {
+    c.preview((cur) => { const s = make(cur); return s ? [s] : []; });
+    const b = await c.point(t(angled ? 'cmd.rectang.square_side_end' : 'cmd.rectang.square_other'), angled
+      ? { base: a, radial: true }
+      : { base: a, options: [opt('A', 'Angle')], accept: (typed) => { const r = readLength(typed, c.doc.meta.lunits, c.doc.meta.units); return r.ok && r.value > 0 ? r.value : null; } });
+    if (b.option === 'A') { angled = true; continue; }
+    const shape = b.option === '_typed' ? toward(c.host.cursor, b.value) : make(b);
+    if (!shape || dist(shape.pts[0], shape.pts[1]) < 1e-12) { c.print(t('cmd.rectang.rectangle_needs_width_height')); return; }
+    addFilledShape(c, ent(c, shape), 'RECTANG');
+    return;
+  }
+}
+
 def('RECTANG', ['REC', 'RECTANGLE'], async (c) => {
   // PLAN2D.6 / PLAN2D.7: the first corner prompt also takes Fill (as WALL does) and 3Point (length and angle, then width; fill-edit.js)
   let a;
   for (;;) {
-    a = await c.point(t('cmd.area.first'), { options: [fillOption(), rect3Option()] });
+    a = await c.point(t('cmd.area.first'), { options: [fillOption(), rect3Option(), opt('S', 'Square')] });
     if (a.option === 'F') { await askFillStyle(c); continue; }
     break;
   }
+  if (a.option === 'S') return squareFromCorner(c);
   if (a.option === '3P') {
     const first = await c.point(t('cmd.area.first'));
     const shape = await rect3(c, first);
@@ -1017,12 +1221,56 @@ def('RECTANG', ['REC', 'RECTANGLE'], async (c) => {
   addFilledShape(c, ent(c, rect(a, b)), 'RECTANG');   // PLAN2D.6: with the fill that was set, one undo step
 }, { helpKey: 'cmd.rectang.closed_polyline_two_corners' });
 
+/** MW.225: a regular polygon on the side a → b, counterclockwise from a to b (it lies to the left of that direction); null when a = b. */
+function edgePolygon(a, b, sides) {
+  const len = dist(a, b);
+  if (!(len > 1e-12)) return null;
+  const dx = (b.x - a.x) / len, dy = (b.y - a.y) / len, apothem = len / 2 / Math.tan(Math.PI / sides), R = len / 2 / Math.sin(Math.PI / sides);
+  const o = { x: (a.x + b.x) / 2 - dy * apothem, y: (a.y + b.y) / 2 + dx * apothem }, a0 = Math.atan2(a.y - o.y, a.x - o.x);
+  const pts = Array.from({ length: sides }, (_, i) => ({ ...(i === 0 ? { x: a.x, y: a.y } : i === 1 ? { x: b.x, y: b.y } : polar(o, a0 + i * TAU / sides, R)), b: 0 }));
+  return { type: 'poly', closed: true, pts };
+}
+
+/** The inner radius a star starts with: where the sides of the regular star polygon {n/2} cross (n ≥ 5), else half the outer. */
+function starInnerRadius(n, outer) { return n >= 5 ? outer * Math.cos(2 * Math.PI / n) / Math.cos(Math.PI / n) : outer / 2; }
+
+/** A star of n points as one closed polyline of 2n vertices, a tip at angle `tip`. */
+function starShape(center, n, outer, inner, tip) {
+  return { type: 'poly', closed: true, pts: Array.from({ length: 2 * n }, (_, i) => ({ ...polar(center, tip + i * Math.PI / n, i % 2 ? inner : outer), b: 0 })) };
+}
+
+async function edgeCommand(c, sides) {
+  const a = await c.point(t('cmd.polygon.edge_first'));
+  c.preview((cur) => { const s = edgePolygon(a, cur, sides); return s ? [s] : []; });
+  const b = await c.point(t('cmd.polygon.edge_second'), { base: a });
+  const shape = edgePolygon(a, b, sides);
+  if (!shape) { c.print(t('cmd.polygon.edge_zero')); return; }
+  c.add(ent(c, shape));
+}
+
+async function starCommand(c, sides) {
+  if (sides > 512) { c.print(t('cmd.polygon.star_range')); return; }
+  const center = await c.point(t('cmd.polygon.star_center'));
+  c.preview((cur) => { const r = dist(center, cur); return r > 1e-12 ? [starShape(center, sides, r, starInnerRadius(sides, r), angleOf(center, cur))] : []; });
+  // a point sets the size and where one tip is; a typed radius alone puts a tip straight up (in the UCS)
+  const p = await c.point(t('cmd.polygon.star_outer'), { base: center, accept: (typed) => { const r = readLength(typed, c.doc.meta.lunits, c.doc.meta.units); return r.ok && r.value > 0 ? r.value : null; } });
+  const typed = p.option === '_typed';
+  const outer = typed ? p.value : dist(center, p), tip = typed ? Math.PI / 2 + (activeUcs(c.doc)?.ang || 0) : angleOf(center, p);
+  if (!(outer > 1e-12)) { c.print(t('cmd.polygon.star_zero')); return; }
+  c.preview((cur) => { const r = dist(center, cur); return r > 1e-12 ? [starShape(center, sides, outer, r, tip)] : []; });
+  const inner = await c.distance(t('cmd.polygon.star_inner'), { base: center, default: starInnerRadius(sides, outer) });
+  if (!(inner > 1e-12)) { c.print(t('cmd.polygon.star_zero')); return; }
+  c.add(ent(c, starShape(center, sides, outer, inner, tip)));
+}
+
 def('POLYGON', ['POL'], async (c) => {
   const n = await c.number(t('cmd.polygon.enter_number_sides'), { default: c.engine.lastSides || 4 });
   const sides = Math.round(n);
   if (!(sides >= 3 && sides <= 1024)) { c.print(t('cmd.polygon.requires_whole_number_3')); return; }
   c.engine.lastSides = sides;
-  const center = await c.point(t('cmd.polygon.specify_center_polygon'));
+  const center = await c.point(t('cmd.polygon.specify_center_polygon'), { options: [opt('E', 'Edge'), opt('S', 'Star')] });
+  if (center.option === 'E') return edgeCommand(c, sides);
+  if (center.option === 'S') return starCommand(c, sides);
   const k = await c.keyword(t('cmd.mea.option'), { options: [opt('I', t('cmd.polygon.inscribed_circle')), opt('C', t('cmd.polygon.circumscribed_about_circle'))], default: c.engine.lastPolyMode || 'I' });
   const mode = (k && k.option) || (typeof k === 'string' ? k : 'I');
   c.engine.lastPolyMode = mode;
@@ -1081,7 +1329,7 @@ def('TEXT', ['DT', 'DTEXT'], async (c) => {
     [ha, va] = MTEXT_JUST[k] || [{ C: 'center', R: 'right', M: 'center' }[k] || 'left', k === 'M' ? 'middle' : 'baseline'];
     at = await c.point(t('cmd.text.specify_insertion_point_text'));
   }
-  const sty = TS.newTextProps(c.doc), fixed = TS.styleOf(c.doc, TS.currentName(c.doc))?.h || 0;   // 0.9 FX.92: the current text style
+  const sty = TS.newTextProps(c.doc), fixed = TS.fixedHeight(c.doc);   // MW.568: on paper when the style is annotative   // 0.9 FX.92: the current text style
   const h = fixed || await c.distance(t('cmd.mtext.height'), { base: at, default: c.doc.current.textHeight });
   if (!h) return;
   c.doc.current.textHeight = h;
@@ -1106,7 +1354,7 @@ def('HATCH', ['H', 'BH', 'BHATCH', '-HATCH'], async (c) => {
   const label = () => (S.pattern === 'SOLID' ? t('cmd.hatch.solid') : S.pattern + ', ' + t('cmd.hatch.scaleangle', { scale: fmt(S.scale), angle: fmt(deg(S.angle)) }));
   c.print(t('cmd.hatch.current', { what: label() }));
   const picks = [];   // [{ loops }] — every area picked or object selected, one hatch at the end
-  const make = (loops) => withPanel(S.pattern === 'GRADIENT' ? withGradient(ent(c, { type: 'hatch', loops, solid: true }), S.grad) : makePlain(loops));   // ORS.7: a gradient fill (hatch-gradient.js)
+  const make = (loops) => ({ ...withPanel(S.pattern === 'GRADIENT' ? withGradient(ent(c, { type: 'hatch', loops, solid: true }), S.grad) : makePlain(loops)), ...(S.own || {}) });   // ORS.7: a gradient fill (hatch-gradient.js); MW.238: S.own = a tool palette's layer and colour, over the panel's
   // the Hatch panel's settings (hatch-panel.js): colour and transparency (absent: the current ones), islands, the pattern's origin
   const withPanel = (h) => {
     const o = { ...h };
@@ -1246,7 +1494,7 @@ async function textWords(c, e) {
 
 def('MTEXT', ['MT', 'T'], async (c) => {
   const E = c.engine;
-  const S = { h: TS.styleOf(c.doc, TS.currentName(c.doc))?.h || c.doc.current.textHeight, ls: E.mtextLs ?? 1, rot: normAngle(activeUcs(c.doc)?.ang || 0), just: E.mtextJust || 'TL', width: null };   // along the UCS (DR.8)
+  const S = { h: TS.fixedHeight(c.doc) || c.doc.current.textHeight, ls: E.mtextLs ?? 1, rot: normAngle(activeUcs(c.doc)?.ang || 0), just: E.mtextJust || 'TL', width: null };   // along the UCS (DR.8)
   const a = await c.point(t('cmd.mtext.first'));
   const u = () => ({ x: Math.cos(S.rot), y: Math.sin(S.rot) }), n = () => ({ x: -Math.sin(S.rot), y: Math.cos(S.rot) });
   const frame = (b) => {   // the box from corner a to b, in the text's own direction
@@ -1292,16 +1540,34 @@ def('MTEXT', ['MT', 'T'], async (c) => {
 // ---- REVCLOUD: revision clouds ----
 
 def('REVCLOUD', ['RC'], async (c) => {
-  const E = c.engine, dim = c.doc.current.dim;
-  E.revcloud ??= { arc: (dim.txt || 2.5) * (dim.scale || 1) * 4, type: 'R' };
-  const S = E.revcloud;
+  const E = c.engine;
+  E.revcloud ??= { type: 'R' };
+  const S = { get type() { return E.revcloud.type; }, set type(v) { E.revcloud.type = v; }, get arc() { return revcloudArc(c.doc); } };   // MW.230: the length is the drawing's own (revcloud-scale.js)
   const types = { R: 'opt.rectangular', P: 'opt.polygonal', F: 'opt.freehand' };
-  c.print(t('cmd.rc.now', { arc: fmtLen(c, S.arc), type: t(types[S.type]) }));
+  const say = () => {
+    const k = revcloudSetting(c.doc), n = revcloudRatio(c.doc);
+    const arc = k.scale === 'a' ? t('cmd.rc.paperarc', { mm: fmt(k.paper), arc: fmtLen(c, S.arc), n: ratioName(n >= 1 ? 1 : 1 / n, n >= 1 ? n : 1) }) : fmtLen(c, S.arc);
+    c.print(t('cmd.rc.now', { arc, type: t(types[S.type]) }) + '   ' + t('cmd.rc.scalenow', { scale: t(k.scale === 'a' ? 'cmd.rc.anno' : 'cmd.rc.fixed') }));
+  };
+  say();
   const cloud = (pts, closed, reverse = false) => ({ ...ent(c, { layer: layerForNew(c.doc, 'cloud'), ...revcloud(pts, closed, S.arc, reverse) }) });
   for (;;) {
-    const p = await c.point(t('cmd.rc.first'), { options: [opt('A', t('opt.arclength')), opt('O', t('opt.object')), opt('R', t('opt.rectangular')), opt('P', t('opt.polygonal')), opt('F', t('opt.freehand'))] });
-    if (p.option === 'A') { const v = await c.distance(t('cmd.rc.arc'), { default: S.arc }); if (v > 0) S.arc = v; continue; }
-    if (p.option === 'R' || p.option === 'P' || p.option === 'F') { S.type = p.option; c.print(t('cmd.rc.now', { arc: fmtLen(c, S.arc), type: t(types[S.type]) })); continue; }
+    const p = await c.point(t('cmd.rc.first'), { options: [opt('A', t('opt.arclength')), opt('O', t('opt.object')), opt('R', t('opt.rectangular')), opt('P', t('opt.polygonal')), opt('F', t('opt.freehand')), opt('S', t('cmd.rc.opt.scale'))] });
+    if (p.option === 'A') {
+      const k = revcloudSetting(c.doc);
+      if (k.scale === 'a') { const v = await c.number(t('cmd.rc.arcpaper'), { default: k.paper }); if (v > 0) setRevcloud(c.doc, { paper: v }); }
+      else { const v = await c.distance(t('cmd.rc.arc'), { default: k.arc }); if (v > 0) setRevcloud(c.doc, { arc: v }); }
+      continue;
+    }
+    if (p.option === 'S') {
+      const cur = revcloudSetting(c.doc).scale === 'a' ? 'AN' : 'FI';
+      const r = await c.keyword(t('cmd.rc.scaleask'), { options: [opt('FI', t('cmd.rc.opt.fixed')), opt('AN', t('cmd.rc.opt.anno'))], default: cur });
+      const k = String(typeof r === 'string' ? r : r?.option || '').toUpperCase();
+      if (k === 'FI' || k === 'AN') setRevcloud(c.doc, { scale: k === 'AN' ? 'a' : 'f' });
+      say();
+      continue;
+    }
+    if (p.option === 'R' || p.option === 'P' || p.option === 'F') { S.type = p.option; say(); continue; }
     if (p.option === 'O') {
       for (;;) {
         const pick = await c.entity(t('cmd.rc.object'));
@@ -1397,7 +1663,7 @@ def('TEXTEDIT', ['ED', 'DDEDIT'], async (c) => {
     c.host.setSelection(new Set([e.id]));
     // a multileader's text is edited as the text it draws
     const asText = e.type === 'mleader' ? { ...(leaderGeometry({ ...e, s: e.s || ' ' }).find((x) => x.type === 'text') || {}), s: e.s || '', layer: e.layer, color: e.color } : e;
-    const r = c.host.editText ? await c.host.editText(asText) : await (async () => { const v = await c.string(t('cmd.textedit.enter'), { default: e.s, raw: true }); return v === '' ? null : { s: v }; })();
+    const r = c.host.editText ? await c.host.editText(asText) : await (async () => { const v = await c.string(t('cmd.textedit.enter'), { default: e.s, raw: true }); return v === '' || v === e.s ? null : { s: v }; })();
     if (r && e.type === 'mleader') { delete r.ha; delete r.va; }   // its text's place follows the landing
     c.host.setSelection(new Set());
     if (r && String(r.s ?? '').trim()) {
@@ -1433,10 +1699,12 @@ async function moveLike(c, copy) {
     return;
   }
   for (;;) {
-    c.preview((cur) => [...src.map((e) => txEntity(e, mTranslate(cur.x - base.x, cur.y - base.y))), ...moveAids(c, src, cur, base)]);   // PLAN2D.7: distance to the nearest parallel wall
-    const p = await c.point(t('cmd.mea.p2'), { base, none: true, options: copy ? [opt('A', 'Array'), opt('U', 'Undo')] : [] });   // ORS.30: Array
+    const solve = {};   // MW.530: this pick's solve state (warm start, timing)
+    c.preview((cur) => [...followed(c, src.map((e) => ({ id: e.id, entity: txEntity(e, mTranslate(cur.x - base.x, cur.y - base.y)) })), solve, copy), ...moveAids(c, src, cur, base)]);   // PLAN2D.7: distance to the nearest parallel wall
+    const p = await c.point(t('cmd.mea.p2'), { base, none: true, options: copy ? [opt('A', 'Array'), opt('M', 'Measure'), opt('D', 'Divide'), opt('U', 'Undo')] : [] });   // ORS.30: Array; MW.179: Measure, Divide
     if (!p) return;
     if (p.option === 'U') { undoInside(c); continue; }
+    if (p.option === 'M' || p.option === 'D') { await copySpaced(c, src, base, p.option === 'D'); continue; }
     if (p.option === 'A') {   // ORS.30: a row of n items (the original is the first); the point is the first copy's place, or with Fit the last one's
       const n = await c.number(t('editdepth.copy.count'), {});
       if (!Number.isInteger(n) || n < 2 || n > COPY_ARRAY_MAX) { c.print(t('editdepth.copy.count_range', { max: COPY_ARRAY_MAX })); continue; }
@@ -1454,6 +1722,35 @@ async function moveLike(c, copy) {
     if (!copy) return;
   }
 }
+/** COPY › Measure (a typed spacing) and Divide (a number of equal parts), both toward an end point (0.13 MW.179). */
+async function copySpaced(c, src, base, divide) {
+  const max = COPY_ARRAY_MAX - 1;
+  const v = divide ? await c.number(t('copyspaced.parts'), {}) : await c.distance(t('copyspaced.spacing'), {});
+  if (divide ? !Number.isInteger(v) || v < 2 || v > max : !(v > 0)) { c.print(t(divide ? 'copyspaced.err.parts' : 'copyspaced.err.spacing', { max })); return; }
+  let onEnd = true;
+  const places = (p) => (divide ? copyDivideOffsets(base, p, v, onEnd) : copyMeasureOffsets(base, p, v));
+  for (;;) {
+    c.preview((cur) => (places(cur).offsets || []).slice(0, 2000).flatMap((o) => src.map((e) => txEntity(e, mTranslate(o.dx, o.dy)))).slice(0, 2000));
+    const q = await c.point(divide ? t('copyspaced.end_divide', { yn: t(onEnd ? 'opt.yes' : 'opt.no') }) : t('copyspaced.end'), { base, options: divide ? [opt('E', 'End')] : [] });
+    if (q.option === 'E') { onEnd = kw(await c.keyword(t('copyspaced.onend'), { options: [opt('Y', 'Yes'), opt('N', 'No')], default: onEnd ? 'Y' : 'N' }), onEnd ? 'Y' : 'N') === 'Y'; continue; }
+    const r = places(q);
+    if (r.error) { c.print(t('copyspaced.err.' + r.error, { max })); continue; }
+    c.doc.change('COPY', () => { for (const o of r.offsets) apply(c, src, mTranslate(o.dx, o.dy), true); });
+    c.print(t('copyspaced.done', { n: r.offsets.length }));
+    return;
+  }
+}
+
+/** The right-button drag of a selection (0.13 MW.179; rightdrag-ui.js): MOVE's preview and point prompt for the release point only.
+ *  Nothing is changed here: the menu that follows runs MOVE, COPY or the paste as a block. */
+def('DRAGDROP', [], async (c) => {
+  const d = c.host.rightDrag;
+  if (!d) return;
+  c.preview((cur) => [...d.src.map((e) => txEntity(e, mTranslate(cur.x - d.base.x, cur.y - d.base.y))), ...moveAids(c, d.src, cur, d.base)]);
+  const p = await c.point(t('rdrag.release'), { base: d.base });
+  d.drop = p;
+}, { hidden: true, quiet: true, noRepeat: true, keepSelection: true, helpKey: 'rdrag.help' });
+
 def('MOVE', ['M'], (c) => moveLike(c, false), { helpKey: 'cmd.move.move_objects_base_point' });
 def('COPY', ['CO', 'CP'], (c) => moveLike(c, true), { helpKey: 'cmd.copy.copy_objects_many_times' });
 
@@ -1598,6 +1895,14 @@ def('COPYBASE', [], async (c) => {
   if (!ids.size) return;
   toClipboard(c, ids, base);
 }, { keepSelection: true, helpKey: 'cmd.copybase.copy_objects_clipboard_base' });
+
+def('CUTBASE', [], async (c) => {   // MW.190: CUTCLIP with COPYBASE's picked point
+  const base = await c.point(t('cmd.stretch.base'));
+  const ids = await c.select(t('cmd.cutclip.select_objects_cut'));
+  if (!ids.size || !toClipboard(c, ids, base)) return;
+  c.doc.change('CUTBASE', () => { for (const id of ids) if (c.doc.get(id)?.type !== 'viewport') c.doc.remove(id); });
+  c.host.setSelection(new Set());
+}, { helpKey: 'cmd.cutbase.help' });
 
 /** The clipboard's contents, or null (and why). */
 function fromClipboard(c) {
@@ -1768,6 +2073,13 @@ def('SELECT', [], async (c) => {
 }, { noRepeat: true, keepSelection: true, helpKey: 'sel.select.help' });
 
 
+/** MW.530: the moved copies, and with them what constrained geometry does as they go (the old preview when nothing is held or the setting is off). */
+function followed(c, moved, st, copy) {
+  if (copy || c.host.settings?.solveDrag === 'off' || !c.doc.constraints?.length) return moved.map((m) => m.entity);
+  const out = dragPreview(c.doc, moved, st, (s) => c.host.statusLine?.(s));
+  return out || moved.map((m) => m.entity);
+}
+
 /** Move or copy objects through m, as one change. `after(pairs)` runs inside it, pairs = [[source id, result id]]. */
 function apply(c, src, m, copy, after = null) {
   let kept = 0;
@@ -1823,6 +2135,13 @@ function arrayCopies(src, a, limit = 20000) {
     const full = Math.abs(Math.abs(a.fill) - TAU) < 1e-9;
     const step = full ? a.fill / a.items : a.fill / Math.max(1, a.items - 1);
     const mid = validBounds(bounds) ? { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 } : a.center;
+    if (a.rows > 1) {   // rows (ring by ring): the same numbers the array that stays editable uses
+      const d = cleanArray({ ...fromPlain(a), bx: mid.x, by: mid.y });
+      if (!d) return out;
+      const ms = itemMatrices(d);
+      for (let i = 1; i < ms.length; i++) for (const e of src) { out.push(txEntity(e, ms[i])); if (out.length > limit) return null; }
+      return out;
+    }
     for (let i = 1; i < a.items; i++) {
       const turn = mAbout(a.center, mRotate(step * i));
       let m = turn;
@@ -1849,25 +2168,30 @@ async function arrayCmd(c, kind) {
     a = { kind, cols: 4, rows: 3, dx: w * 1.5, dy: h * 1.5 };   // AutoCAD's starting grid
   } else {
     const center = await c.point(t('cmd.array.center'));
-    a = { kind, center, items: 6, fill: TAU, rotate: true };
+    a = { kind, center, items: 6, fill: TAU, rotate: true, rows: 1, dr: 0 };
   }
-  const count = (q) => (q.kind === 'rect' ? q.cols * q.rows : q.items);
+  const count = (q) => (q.kind === 'rect' ? q.cols * q.rows : q.items * (q.rows || 1));
+  const bb = boundsOf(src, c.doc.blocks), mid0 = bb ? { x: (bb.minX + bb.maxX) / 2, y: (bb.minY + bb.maxY) / 2 } : { x: 0, y: 0 }, size = bb ? Math.max(bb.maxX - bb.minX, bb.maxY - bb.minY, 1e-6) : 1;
   const whole = (q) => Number.isInteger(q) && q >= 1 && q <= 10000;
   for (;;) {
     c.preview(() => { const cp = arrayCopies(src, a, 3000); return cp || []; });
-    c.print(a.kind === 'rect' ? t('cmd.array.rect.now', { cols: a.cols, rows: a.rows, dx: fmtLen(c, a.dx), dy: fmtLen(c, a.dy) }) : t('cmd.array.polar.now', { items: a.items, fill: fmt(deg(a.fill)), rotate: t(a.rotate ? 'opt.yes' : 'opt.no') }));
+    c.print(a.kind === 'rect' ? t('cmd.array.rect.now', { cols: a.cols, rows: a.rows, dx: fmtLen(c, a.dx), dy: fmtLen(c, a.dy) }) : t('cmd.array.polar.now', { items: a.items, fill: fmt(deg(a.fill)), rotate: t(a.rotate ? 'opt.yes' : 'opt.no') }) + (a.rows > 1 ? '  ' + t('arrays.now.rows', { rows: a.rows, dr: fmt(a.dr) }) : ''));
     const options = a.kind === 'rect'
       ? [opt('COU', t('opt.count')), opt('S', t('opt.spacing')), opt('COL', t('opt.columns')), opt('R', t('opt.rows')), opt('AS', t('arrays.opt.assoc')), opt('X', t('opt.exit'))]   // ORS.2: AS
-      : [opt('I', t('opt.items')), opt('F', t('opt.fill')), opt('ROT', t('opt.rotateitems')), opt('AS', t('arrays.opt.assoc')), opt('X', t('opt.exit'))];
+      : [opt('I', t('opt.items')), opt('F', t('opt.fill')), opt('R', t('opt.rows')), opt('ROT', t('opt.rotateitems')), opt('AS', t('arrays.opt.assoc')), opt('X', t('opt.exit'))];
     const k = await c.keyword(t('cmd.array.option'), { options, default: 'X' });
     const o = k?.option || k;
     if (o === 'X' || !o) break;
     if (o === 'AS') { c.print(t(setArrayAssoc(c.engine, !arrayAssocOn(c.engine)) ? 'arrays.assoc.on' : 'arrays.assoc.off')); continue; }   // ORS.2
     const ask = async (key, def, test, msg, extra = {}) => { const v = await c.number(t(key), { default: def, ...extra }); if (test(v)) return v; c.print(t(msg)); return def; };
     if (o === 'COU' || o === 'COL') a.cols = await ask('cmd.array.cols', a.cols, whole, 'cmd.array.whole');
-    if (o === 'COU' || o === 'R') a.rows = await ask('cmd.array.rows', a.rows, whole, 'cmd.array.whole');
+    if (a.kind === 'polar' && o === 'R') {   // rows of rings: how many, then the distance along the radius
+      const rows = await ask('cmd.array.rows', a.rows || 1, whole, 'cmd.array.whole');
+      const dr = rows > 1 ? await ask('arrays.ask.dr.polar', a.dr || size * 1.5, (v) => Number.isFinite(v) && Math.abs(v) > 1e-12, 'cmd.array.number', { length: true }) : a.dr;
+      if (cleanArray({ ...fromPlain({ ...a, rows, dr }), bx: mid0.x, by: mid0.y })) { a.rows = rows; a.dr = dr; } else c.print(t('arrays.rows.bad'));
+    } else if (o === 'COU' || o === 'R') a.rows = await ask('cmd.array.rows', a.rows, whole, 'cmd.array.whole');
     if (o === 'S' || o === 'COL') a.dx = await ask('cmd.array.dx', a.dx, Number.isFinite, 'cmd.array.number', { length: true });
-    if (o === 'S' || o === 'R') a.dy = await ask('cmd.array.dy', a.dy, Number.isFinite, 'cmd.array.number', { length: true });
+    if (a.kind === 'rect' && (o === 'S' || o === 'R')) a.dy = await ask('cmd.array.dy', a.dy, Number.isFinite, 'cmd.array.number', { length: true });
     if (o === 'I') a.items = await ask('cmd.array.items', a.items, whole, 'cmd.array.whole');
     if (o === 'F') { const v = await c.number(t('cmd.array.fill'), { default: deg(a.fill) }); if (Number.isFinite(v) && v !== 0 && Math.abs(v) <= 360) a.fill = rad(v); else c.print(t('cmd.array.fill.bad')); }
     if (o === 'ROT') { const r = await c.keyword(t('cmd.array.rotate'), { options: [opt('Y', t('opt.yes')), opt('N', t('opt.no'))], default: a.rotate ? 'Y' : 'N' }); a.rotate = (r?.option || r) !== 'N'; }
@@ -2089,7 +2413,8 @@ def('ROTATE', ['RO'], async (c) => {
   if (!ids.size) return;
   const src = [...ids].map((id) => c.doc.get(id));
   const base = await c.point(t('cmd.stretch.base'));
-  c.preview((cur) => src.map((e) => txEntity(e, mAbout(base, mRotate(angleOf(base, cur))))));
+  const solve = {};   // MW.530
+  c.preview((cur) => followed(c, src.map((e) => ({ id: e.id, entity: txEntity(e, mAbout(base, mRotate(angleOf(base, cur)))) })), solve, false));
   const a = await c.angle(t('cmd.mtext.rot'), { base, default: c.engine.lastRotation ?? 0 });
   if (a === null || a === undefined) return;
   c.engine.lastRotation = a;
@@ -2638,7 +2963,7 @@ def('EXPLODE', ['X'], async (c) => {
 
 // ---- dimensions ----
 
-const dimEnt = (c, e) => ent(c, { type: 'dim', text: '', st: { ...c.doc.current.dim }, ...(c.doc.current.dimstyle ? { dimstyle: c.doc.current.dimstyle } : {}), ...e });   // the current named style (dimstyles.js)
+const dimEnt = (c, e) => ent(c, { type: 'dim', text: '', st: { ...c.doc.current.dim }, ...(c.doc.current.dimstyle ? { dimstyle: c.doc.current.dimstyle } : {}), ...newDimAnno(c.doc), ...e });   // MW.568: an annotative dimension style makes annotative dimensions   // the current named style (dimstyles.js)
 const P = (p) => ({ x: p.x, y: p.y });
 
 /** Ask where the dimension line goes, previewing; options for text and (linear) direction. */
@@ -2996,6 +3321,12 @@ def('POLARANG', [], async (c) => {
   c.host.saveSettings?.();
   c.print(t('cmd.polarang.set', { v: fmt(v) }));
 }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.polarang.help' });
+
+// ---- COMPAREFILE (MW.230): the open drawing against a DWG or DXF from disk (compare-file-ui.js) ----
+def('COMPAREFILE', ['DWGCOMPARE'], async (c) => {
+  if (!c.host.compareFile) { c.print(t('cmpf.unavailable')); return; }
+  c.host.compareFile();   // not awaited: the bar stays over the drawing while commands go on
+}, { noRepeat: true, keepSelection: true, helpKey: 'cmpf.help' });
 
 // ---- LINKVIEWS: pan and zoom move together in every pane (split screen, Q.5; for comparing two revisions tiled) ----
 def('LINKVIEWS', ['SYNCVIEWS'], async (c) => {
@@ -3443,17 +3774,37 @@ def('BEDIT', ['BE'], async (c) => {
     c.print(t('cmd.bedit.already', { name: doc.blockEdit.name }));
     return;
   }
-  const sel = [...c.host.selection].map((id) => doc.get(id)).find((e) => e?.type === 'insert');
   const names = namedBlocks(doc);
   if (!names.length) { c.print(t('cmd.bedit.none')); return; }
-  let name;
-  for (;;) {
-    const v = (await c.string(t('cmd.bedit.name'), { default: sel?.block ?? c.engine.lastBlock ?? undefined })).trim();
-    if (!v) return;
-    name = names.find((n) => n === v) || names.find((n) => n.toLowerCase() === v.toLowerCase());
-    if (name) break;
+  // FX.841: three ways to name the block, and they agree. Use selected (one block, however many references to it are selected), Name (any case, a
+  // unique beginning is enough, several matches are listed and asked again), Pick (click a block). A dynamic reference opens its definition.
+  const defOf = (e) => { const B = doc.blocks.get(e.block); return B?.dyn?.of && doc.blocks.has(B.dyn.of) ? B.dyn.of : e.block; };
+  let name = null;
+  const picked = [...new Set([...c.host.selection].map((id) => doc.get(id)).filter((e) => e?.type === 'insert' && doc.blocks.has(e.block)).map(defOf))];
+  if (picked.length === 1) name = picked[0];
+  const lastEdited = c.engine.lastBlockEdited && names.includes(c.engine.lastBlockEdited) ? c.engine.lastBlockEdited : null;
+  let ask = t('cmd.bedit.prompt'), dflt = lastEdited;
+  while (!name) {
+    const v = (await c.string(ask, dflt ? { default: dflt } : {})).trim();
+    if (!v) { if (dflt) { name = dflt; break; } return; }
+    const exact = names.find((n) => n === v) || names.find((n) => n.toLowerCase() === v.toLowerCase());
+    if (exact) { name = exact; break; }
+    if (/^(n|name)$/i.test(v)) { ask = t('cmd.bedit.name'); continue; }
+    if (/^(p|pick)$/i.test(v)) {
+      for (;;) {
+        const pick = await c.entity(t('cmd.bedit.pick'));
+        const e = pick && doc.get(pick.id);
+        if (e?.type === 'insert' && doc.blocks.has(e.block)) { name = defOf(e); break; }
+        c.print(t('cmd.bedit.notblock'));
+      }
+      break;
+    }
+    const starts = names.filter((n) => n.toLowerCase().startsWith(v.toLowerCase()));
+    if (starts.length === 1) { name = starts[0]; break; }
+    if (starts.length > 1) { c.print(t('cmd.bedit.several', { name: v, list: starts.slice(0, 30).join(', ') + (starts.length > 30 ? ' …' : '') })); continue; }
     c.print(t('cmd.bedit.unknown', { name: v, list: names.slice(0, 30).join(', ') }));
   }
+  c.engine.lastBlockEdited = name;
   const link = linkOf(doc, name);
   if (link) { c.print(t('cmd.xref.readonly', { name: link })); return; }
   const blk = doc.blocks.get(name);
@@ -3806,31 +4157,32 @@ def('LIBRARY', ['LIB'], async (c) => {
  * (definitions that are not constant or preset), each with its default. → the new insert, or null.
  */
 export const insertHooks = { suggest: null };   // ORS.24: (c, name) → null | { option, run() } — places where the block's neighbors repeat (smartblocks-cmd.js)
-export async function placeBlock(c, name, { scale = null, attrs = null } = {}) {
+export async function placeBlock(c, name, { scale = null, attrs = null, rot: rot0 = 0, layer = null } = {}) {   // MW.238: a tool palette's own rotation and layer
   const blk = c.doc.blocks.get(name);
   const sug = insertHooks.suggest ? insertHooks.suggest(c, name) : null;   // ORS.24
-  let sc = scale ?? c.engine.lastInsertScale ?? 1, rot = c.engine.lastInsertRot ?? 0;
+  // FX.839: every INSERT starts at rotation 0 and scale 1 (a drafter does not keep a record of the last angle); what is typed with S / R lasts to the end of this command only
+  let sc = scale ?? 1, rot = normAngle(rot0 || 0);
   const values = { ...defaultAttrs(blk), ...(attrs || {}) };
   for (;;) {
-    c.preview((cur) => [{ type: 'insert', layer: c.doc.current.layer, block: name, x: cur.x, y: cur.y, sx: sc, sy: sc, rot, attrs: values }]);
+    c.preview((cur) => [{ type: 'insert', layer: layer || c.doc.current.layer, block: name, x: cur.x, y: cur.y, sx: sc, sy: sc, rot, attrs: values }]);
     const p = await c.point(t('cmd.pasteclip.specify_insertion_point'), { options: [opt('S', 'Scale'), opt('R', 'Rotate'), ...(sug && sug.count() ? [sug.option] : [])] });
     if (sug && p.option === sug.option.key) { const made = await sug.run(); if (made) return made; continue; }   // ORS.24
-    if (p.option === 'S') { const v = await c.number(t('cmd.scale.specify_scale_factor'), { default: sc }); if (v) sc = v; c.engine.lastInsertScale = sc; continue; }
-    if (p.option === 'R') { const a = await c.angle(t('cmd.mtext.rot'), { default: rot, ucs: true }); rot = normAngle(a ?? 0); c.engine.lastInsertRot = rot; continue; }
+    if (p.option === 'S') { const v = await c.number(t('cmd.scale.specify_scale_factor'), { default: sc }); if (v) sc = v; continue; }
+    if (p.option === 'R') { const a = await c.angle(t('cmd.mtext.rot'), { default: rot, ucs: true }); rot = normAngle(a ?? 0); continue; }
     c.preview(null);
     for (const d of blk?.attdefs || []) {
       if (d.constant || d.preset) continue;
       const v = await c.string('Enter ' + (d.prompt || d.tag).replace(/[:\s]+$/, '') + ' (' + d.tag + ')', { default: values[d.tag] || undefined });
       values[d.tag] = oneLine(v.trim() === '' ? values[d.tag] ?? '' : v.trim());
     }
-    const e = ent(c, { type: 'insert', block: name, x: p.x, y: p.y, sx: sc, sy: sc, rot });
+    const e = ent(c, { type: 'insert', block: name, x: p.x, y: p.y, sx: sc, sy: sc, rot, ...(layer ? { layer } : {}) });
     if (blk?.attdefs?.length || Object.keys(values).length) e.attrs = values;
     return c.add(e);
   }
 }
 
 /** INSERT, File: a whole DWG/DXF as one block, or one of its blocks (nested ones come too). → { name, scale } */
-async function insertFromFile(c) {
+export async function insertFromFile(c) {
   if (!c.host.pickDrawing && !c.engine.blocklibSource) { c.print(t('cmd.library.opening_another_drawing_needs')); return null; }   // ORS.23
   const given = c.engine.blocklibSource || null;   // ORS.23: the Blocks panel's libraries hand over a drawing already read (blocks-panel.js)
   c.engine.blocklibSource = null;
@@ -4057,17 +4409,24 @@ def('VPVIEW', [], async (c) => {
 // ---- UCS and PLAN (0.5 DR.8; ucs.js): a coordinate system of your own and a turned view. Neither is an edit (no undo
 // step, no unsaved mark): objects keep their world coordinates. As with UCSFOLLOW 1, setting a UCS turns the active pane's
 // view so its X axis is level; PLAN turns it back to the UCS or the world. Sheets work in paper coordinates. ----
-const ucsLabel = (c, u) => (u ? t('cmd.ucs.is', { at: fmtLen(c, u.x) + ', ' + fmtLen(c, u.y), ang: fmt(deg(normAngle(u.ang))) }) : t('cmd.ucs.world'));
+const ucsLabel = (c, u) => {
+  if (!u) return t('cmd.ucs.world');
+  if (!u.frame) return t('cmd.ucs.is', { at: fmtLen(c, u.x) + ', ' + fmtLen(c, u.y), ang: fmt(deg(normAngle(u.ang))) });
+  const axis = (v) => v.map((n) => fmt(n)).join(', ');
+  return t('cmd.ucs.is_face', { at: u.frame.o.map((n) => fmtLen(c, n)).join(', '), x: axis(u.frame.x), z: axis(u.frame.z) });
+};
 function afterUcs(c) {
   const u = c.doc.ucs;
   c.host.ucsChanged?.();
   c.host.turnView?.(u ? u.ang : 0);
+  c.host.ws3d?.invalidate?.();   // the 3D tab's axis mark and grid (MW.280)
   c.print(ucsLabel(c, u));
+  if (u?.frame) c.print(t(c.doc.faceDraw ? 'cmd.ucs.face.note3d' : 'cmd.ucs.face.note'));
 }
 def('UCS', [], async (c) => {
   if (!c.doc.inModel) { c.print(t('cmd.ucs.sheet')); return; }
   const cur = c.doc.ucs;
-  const r = await c.point(t('cmd.ucs.origin'), { options: [opt('NA', 'NAmed'), opt('OB', 'OBject'), opt('P', 'Previous'), opt('W', 'World'), opt('Z', 'Z'), opt('3', '3point')], default: 'World' });
+  const r = await c.point(t('cmd.ucs.origin'), { options: [opt('NA', 'NAmed'), opt('OB', 'OBject'), opt('P', 'Previous'), opt('W', 'World'), opt('Z', 'Z'), opt('3', '3point'), opt('F', 'Face')], default: 'World' });
   const key = r === 'World' ? 'W' : r?.option;
   if (!key) {   // a new origin, then (Enter keeps the angle) a point on the X axis
     const o = { x: r.x, y: r.y };
@@ -4077,6 +4436,7 @@ def('UCS', [], async (c) => {
     return afterUcs(c);
   }
   if (key === 'W') { setUcs(c.doc, null); return afterUcs(c); }
+  if (key === 'F') { if (await ucsFace(c, { opt })) afterUcs(c); return; }
   if (key === 'P') {
     if (!c.doc.ucsPrev?.length) { c.print(t('cmd.ucs.no_previous')); return; }
     setUcs(c.doc, c.doc.ucsPrev.pop(), { remember: false });
@@ -4084,7 +4444,7 @@ def('UCS', [], async (c) => {
   }
   if (key === 'Z') {
     const a = await c.angle(t('cmd.ucs.zangle'), { default: Math.PI / 2 });
-    setUcs(c.doc, { x: cur ? cur.x : 0, y: cur ? cur.y : 0, ang: (cur ? cur.ang : 0) + (typeof a === 'number' ? a : Math.PI / 2) });
+    setUcs(c.doc, turnedUcs(cur, typeof a === 'number' ? a : Math.PI / 2));
     return afterUcs(c);
   }
   if (key === '3') {
@@ -4134,7 +4494,7 @@ def('UCS', [], async (c) => {
 function quarterTurn(c, sign) {
   if (!c.doc.inModel) { c.print(t('cmd.ucs.sheet')); return; }
   const cur = c.doc.ucs;
-  setUcs(c.doc, sign ? { x: cur ? cur.x : 0, y: cur ? cur.y : 0, ang: (cur ? cur.ang : 0) + sign * Math.PI / 2 } : null);
+  setUcs(c.doc, sign ? turnedUcs(cur, sign * Math.PI / 2) : null);
   afterUcs(c);
 }
 def('TURNLEFT', [], (c) => quarterTurn(c, -1), { noRepeat: true, keepSelection: true, helpKey: 'cmd.turnleft.help' });
@@ -4188,7 +4548,26 @@ def('HISTORY', ['HIST'], async (c) => {
 }, { noRepeat: true, keepSelection: true, helpKey: 'hist.cmd.help' });
 
 // ---- VPLAYER (0.5 VP.2): freeze layers in some viewports only. The Layers panel's viewport column does the same for one
-// viewport; the layer flag "frozen in new viewports" (Vpvisdflt) is what MVIEW starts a viewport with. ----
+// viewport; the layer flag "frozen in new viewports" (Vpvisdflt) is what MVIEW starts a viewport with.
+// MW.198: Color, Linetype, LWeight and TRansparency give some layers a look of their own in some viewports (vplayer-ovr.js). ----
+const VP_OVR = { C: 'color', L: 'lt', LW: 'lw', TR: 'tr' };
+const vpColorNames = () => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, t(['app.aci.red', 'app.aci.yellow', 'app.aci.green', 'app.aci.cyan', 'app.aci.blue', 'app.aci.magenta', 'app.ink_black_white', 'app.aci.gray', 'app.light_gray'][n - 1])]));
+/** One value asked for until it is one that can be used; undefined = Enter, back to the option list. */
+async function vpOverrideValue(c, key) {
+  for (;;) {
+    const s = String(await c.string(t('cmd.vplayer.value_' + key)) ?? '').trim();
+    if (!s) return undefined;
+    if (s === '?' && key === 'lt') { c.print(linetypeNames(c.doc).join(', ')); continue; }
+    const v = parseOverride(c.doc, key, s, vpColorNames());
+    if (v) return v.value;
+    c.print(t('cmd.vplayer.bad_' + key, { text: s.slice(0, 60) }));
+  }
+}
+const vpOverrideLine = (r) => t('cmd.vplayer.ovr_line', { name: r.layer, list: [
+  r.color !== undefined ? t('cmd.vplayer.ovr_color', { v: String(r.color) }) : null,
+  r.lt ? t('cmd.vplayer.ovr_lt', { v: ltLabel(r.lt) }) : null,
+  Number.isFinite(r.lw) ? t('cmd.vplayer.ovr_lw', { v: lwLabel(r.lw) }) : null,
+  Number.isFinite(r.tr) ? t('cmd.vplayer.ovr_tr', { v: r.tr }) : null].filter(Boolean).join(', ') });
 const wildRe = (pat) => new RegExp('^' + String(pat).trim().replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
 function layerNames(c, text) {
   const pats = String(text || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -4202,16 +4581,23 @@ def('VPLAYER', [], async (c) => {
   const allVps = () => [...map.values()].filter((e) => e.type === 'viewport');
   const current = () => ev || [...c.host.selection].map((id) => map.get(id)).find((e) => e?.type === 'viewport') || null;
   for (;;) {
-    const k = await c.keyword(t('cmd.vplayer.ask'), { options: [opt('?', '?'), opt('F', 'Freeze'), opt('T', 'Thaw'), opt('R', 'Reset'), opt('V', 'Vpvisdflt')], none: true });
+    const k = await c.keyword(t('cmd.vplayer.ask'), { options: [opt('?', '?'), opt('F', 'Freeze'), opt('T', 'Thaw'), opt('R', 'Reset'), opt('V', 'Vpvisdflt'), opt('C', 'Color'), opt('L', 'Linetype'), opt('LW', 'LWeight'), opt('TR', 'TRansparency')], none: true });
     const key = k?.option;
     if (!key) return;
     if (key === '?') {
-      const vp = current() || allVps()[0];
+      const vp0 = current() || allVps()[0];
+      const vp = vp0 && (map.get(vp0.id) || vp0);
       if (!vp) { c.print(t('cmd.vplayer.none')); continue; }
       c.print((vp.frz || []).length ? t('cmd.vplayer.list', { list: vp.frz.join(', ') }) : t('cmd.vplayer.list_none'));
+      const rows = overridesOf(vp);
+      c.print(t(rows.length ? 'cmd.vplayer.ovr_list' : 'cmd.vplayer.ovr_none'));
+      for (const r of rows) c.print('  ' + vpOverrideLine(r));
       continue;
     }
-    const raw = await c.string(t(key === 'F' ? 'cmd.vplayer.names_freeze' : key === 'T' ? 'cmd.vplayer.names_thaw' : key === 'R' ? 'cmd.vplayer.names_reset' : 'cmd.vplayer.names_dflt'));
+    const ovrKey = VP_OVR[key];
+    const value = ovrKey ? await vpOverrideValue(c, ovrKey) : undefined;
+    if (ovrKey && value === undefined) continue;
+    const raw = await c.string(t(ovrKey ? 'cmd.vplayer.names_ovr' : key === 'F' ? 'cmd.vplayer.names_freeze' : key === 'T' ? 'cmd.vplayer.names_thaw' : key === 'R' ? 'cmd.vplayer.names_reset' : 'cmd.vplayer.names_dflt'));
     const names = layerNames(c, raw);
     if (!names.length) { c.print(t('cmd.vplayer.no_layer', { text: String(raw || '').slice(0, 60) })); continue; }
     if (key === 'V') {
@@ -4239,18 +4625,24 @@ def('VPLAYER', [], async (c) => {
       }
     } else { const v = current(); if (v) vps = [v]; }
     if (!vps.length) { c.print(t('cmd.vplayer.none')); continue; }
+    let cleared = 0;
     c.doc.change('VPLAYER', () => {
       for (const vp0 of vps) {
         const vp = map.get(vp0.id);
         if (!vp) continue;
+        if (ovrKey) { c.doc.update(vp.id, names.reduce((v, name) => setOverride(v, name, ovrKey, value), vp), map); continue; }
         let frz = (vp.frz || []).filter((n) => !names.some((x) => x.toUpperCase() === n.toUpperCase()));
         if (key === 'F') frz = [...frz, ...names];
         if (key === 'R') frz = [...frz, ...names.filter((n) => c.doc.layers.get(n)?.newVpFrozen)];
-        c.doc.update(vp.id, { ...vp, frz }, map);
-        if (!frz.length) { const n = { ...map.get(vp.id) }; delete n.frz; c.doc.update(vp.id, n, map); }
+        let next = { ...vp, frz };
+        if (!frz.length) delete next.frz;
+        if (key === 'R') { cleared += countOverrides(next, names); next = clearOverrides(next, names); }
+        c.doc.update(vp.id, next, map);
       }
     });
-    c.print(t('cmd.vplayer.done.' + { F: 'freeze', T: 'thaw', R: 'reset' }[key], { n: names.length, v: vps.length }));
+    if (ovrKey) c.print(t(value === null ? 'cmd.vplayer.done.ovr_off' : 'cmd.vplayer.done.ovr', { n: names.length, v: vps.length }));
+    else c.print(t('cmd.vplayer.done.' + { F: 'freeze', T: 'thaw', R: 'reset' }[key], { n: names.length, v: vps.length }));
+    if (cleared) c.print(t('cmd.vplayer.ovr_cleared', { n: cleared }));
   }
 }, { helpKey: 'cmd.vplayer.help' });
 

@@ -22,7 +22,8 @@ export function adjustOf(pic) {
 }
 export const isNeutral = (adj) => KEYS.every((k) => NUM(adj?.[k], NEUTRAL[k]) === NEUTRAL[k]);
 /** Only the colour values (not fade, which is see-through and already drawn) differ from neutral. */
-export const colourNeutral = (adj) => ['brightness', 'contrast', 'saturation', 'hue'].every((k) => NUM(adj?.[k], NEUTRAL[k]) === NEUTRAL[k]);
+export const colourNeutral = (adj) => ['brightness', 'contrast', 'saturation', 'hue'].every((k) => NUM(adj?.[k], NEUTRAL[k]) === NEUTRAL[k]) && (!adj?.then || colourNeutral(adj.then));
+// `adj.then`: a second set applied after this one (a picture's own, then its sheet viewport's: viewport-adjust.js)
 /** A value checked against its range → the number, or null. */
 export function checkValue(key, v) {
   const r = RANGES[key];
@@ -38,7 +39,7 @@ export function withAdjust(pic, patch) {
   }
   return out;
 }
-export const adjustKey = (adj) => KEYS.map((k) => NUM(adj?.[k], NEUTRAL[k])).join('/');
+export const adjustKey = (adj) => KEYS.map((k) => NUM(adj?.[k], NEUTRAL[k])).join('/') + (adj?.then ? '>' + adjustKey(adj.then) : '');
 
 /** The 3×4 matrix of the colour part: [r' g' b'] = A·[r g b] + t (levels 0–255). */
 export function colourMatrix(adj) {
@@ -60,12 +61,14 @@ const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
 /** rgb → rgb (levels 0–255, rounded). */
 export function colourFn(adj) {
   if (colourNeutral(adj)) return (r, g, b) => [r, g, b];
+  if (adj.then) { const first = colourFn({ ...adj, then: undefined }), next = colourFn(adj.then); return (r, g, b) => next(...first(r, g, b)); }
   const { A, t } = colourMatrix(adj);
   return (r, g, b) => [0, 1, 2].map((i) => Math.round(clamp(A[i][0] * r + A[i][1] * g + A[i][2] * b + t)));
 }
 /** RGBA bytes changed in place (alpha untouched) — the screen and plot path. */
 export function adjustPixels(data, adj) {
   if (colourNeutral(adj)) return data;
+  if (adj.then) { adjustPixels(data, { ...adj, then: undefined }); return adjustPixels(data, adj.then); }
   const { A, t } = colourMatrix(adj);
   for (let i = 0; i < data.length; i += 4) {
     const r = data[i], g = data[i + 1], b = data[i + 2];

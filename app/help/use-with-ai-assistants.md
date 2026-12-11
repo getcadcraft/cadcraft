@@ -80,15 +80,27 @@ Allowing an add-on works only for the version you ticked: when the add-on is upd
 | `files_list`, `drawing_open` | Read | Studio: the files in your folders; open one in this window |
 | `objects_list`, `object_get`, `selection_get` | Read | Objects with their geometry, length and area (or only how many, by type and layer); the selection |
 | `drawing_check` | Read | Rules such as allowed layers, nothing on layer 0, colors ByLayer, text heights |
-| `view_screenshot` | Read | A picture of the drawing as shown |
+| `view_screenshot` | Read | A picture of the drawing as shown; with `marks` numbered tags on the objects, with `region` a window of the drawing drawn large, with `since` what changed |
+| `view_mark` | Read | Remembers the drawing's state under a mark, for `view_screenshot` with `since` |
 | `command_run` | Edit | Types at the command line: `LINE 0,0 @100,0 @0,50 ` reads as you would type it (a space ends an answer), or a list with one answer each. It can leave a command open and carry on in its next call |
 | `script_run` | Edit | A script (`.scr`) or a LISP file, as {{ui:APPLOAD}} loads it |
 | `block_insert` | Edit | Places a block with its attribute values in one step |
 | `selection_set`, `undo` | Edit | Selects objects for the next command; undoes its own steps |
-| `drawing_save` | Save | CadCraft's own {{ui:Save}}, or {{ui:Save as}} into one of your folders |
+| `drawing_save` | Save | CadCraft's own {{ui:Save}}, or {{ui:Save as}} into one of your folders; with `verify` it reads the file back and checks it |
 | `drawing_plot` | Export | A PDF or SVG of a sheet or of the model, at a scale or fitted (PDF underlays are not printed this way yet) |
 
 While an assistant runs a command, CadCraft asks its questions on the command line instead of in a dialog (for example whether to insert a whole drawing or one block), so the assistant can answer them. The library and Find still need you; the assistant is told to ask you.
+
+## Seeing the drawing, and a save that checks itself (0.14, in the lab)
+
+An assistant can look at the drawing the way you point at it.
+
+- **Numbered marks.** `view_screenshot` with `marks` puts a small numbered tag on each object in view and lists which number is which object (its id, kind and layer). Where tags would sit on top of each other some are left out, and the answer says how many. Give a list of ids instead of `true` to tag only those.
+- **A region.** `region` takes two corners in drawing units and draws that window large, in a picture of its own. The view you are looking at does not move, and your selection and undo list stay as they are.
+- **What changed.** `view_mark` remembers the drawing as it is now and gives a mark (a short name like `m1`). After more edits, `view_screenshot` with `since` set to that mark draws what did not change in gray and what was added or changed in color, and lists the added, changed and removed ids. Marks last until the window closes; an unknown mark is refused with a message that says so.
+- **A save that checks itself.** `drawing_save` with `verify` reads back the bytes it just wrote with CadCraft's own reader, into a scratch drawing (not the one you have open), and compares the number of objects of each kind, the layer names and the extents. The answer gives `verified`, the size in `bytes`, the `sha256` of the file, the counts and a short list of differences. A file that does not match is an answer, not an error. Harmless extras a file format adds are listed as notes, not differences. Binary DXF cannot be read back, so it reports that. Verifying does not let the assistant write anywhere more than Save already could.
+
+In Studio the file is read back through the same file path it was written to; that check waits for the release build.
 
 ## Work on files without opening CadCraft
 

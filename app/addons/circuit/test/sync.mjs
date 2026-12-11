@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * sync.mjs — lib/em/ and lib/schematic/ are canonical (0.8 XE.10, XE.1); this add-on carries byte-identical copies in lib/em/ and lib/schematic/.
- * Nobody edits a copy. Run from anywhere:  node public_html/assets/apps/cadcraft/dev/addons/circuit/test/sync.mjs [--check]
+ * Nobody edits a copy. Run from anywhere:  node public_html/assets/apps/cadcraft/0.14/addons/circuit/test/sync.mjs [--check]
  */
 import fs from 'node:fs';
 import path from 'node:path';

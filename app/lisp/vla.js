@@ -13,6 +13,7 @@
  *   vlax-make-safearray vlax-safearray-fill vlax-safearray->list vlax-safearray-get-element vlax-safearray-put-element
  *   vlax-safearray-get-dim vlax-safearray-get-l-bound vlax-safearray-get-u-bound vlax-safearray-type vlax-3d-point
  *   :vlax-true :vlax-false :vlax-null, vlax-vb* type numbers, ac* constants (acAllViewports, acByLayer …)
+ *   curves: vlax-curve-… (MW.173), one host.curve(op, object, args) call each; the geometry is curve.js, on the page side
  */
 import { Sym, sym, T, Int, int, Cons, Ename, Builtin, LispError, MSG_CANCEL, isNum, numVal, isInt, fromArray, toArray, truthy, bool, show } from './types.js';
 import { arity, str, intv, lst, symv } from './builtins.js';
@@ -71,6 +72,44 @@ export function toHost(x) {
   if (x instanceof Sym) return { sym: x.name };
   return null;
 }
+/** MW.173: the curve functions and what follows the object: n number, p point, v direction, f optional flag. */
+const CURVE_FNS = { GETSTARTPARAM: '', GETENDPARAM: '', GETSTARTPOINT: '', GETENDPOINT: '', GETPOINTATPARAM: 'n', GETPARAMATPOINT: 'p', GETPOINTATDIST: 'n',
+  GETDISTATPOINT: 'p', GETDISTATPARAM: 'n', GETPARAMATDIST: 'n', GETFIRSTDERIV: 'n', GETSECONDDERIV: 'n', GETCLOSESTPOINTTO: 'pf',
+  GETCLOSESTPOINTTOPROJECTION: 'pvf', GETAREA: '', ISCLOSED: '', ISPERIODIC: '', ISPLANAR: '' };
+
+function installCurves(L) {
+  const curveObject = (x) => {
+    if (x instanceof Ename) return { e: x.id };
+    if (x instanceof VlaObject) return { vla: x.h };
+    throw new LispError('bad argument type: VLA-OBJECT ' + show(x));
+  };
+  const number = (x) => { if (!isNum(x)) throw new LispError('bad argument type: numberp ' + show(x)); return numVal(x); };
+  const point = (x) => {
+    const v = x instanceof Variant ? x.value : x;
+    const a = v instanceof SafeArray ? v.data : v instanceof Cons ? toArray(v) : null;
+    if (!a || a.length < 2 || a.length > 3 || !a.every(isNum)) throw new LispError('bad argument type: 2D/3D point: ' + show(x));
+    return a.map(numVal);
+  };
+  const lisp = (r) => (Array.isArray(r) ? fromArray(r) : typeof r === 'number' ? r : r === true ? T : null);
+  for (const [op, spec] of Object.entries(CURVE_FNS)) {
+    const optional = spec.endsWith('f') ? 1 : 0;
+    L.def('VLAX-CURVE-' + op, async (a, L) => {
+      arity(a, 1 + spec.length - optional, 1 + spec.length);
+      const ref = curveObject(a[0]);
+      const args = [...spec].map((k, i) => (k === 'f' ? truthy(a[i + 1]) : k === 'n' ? number(a[i + 1]) : point(a[i + 1])));
+      if (!L.host || typeof L.host.curve !== 'function') throw new LispError('no drawing: curve');
+      let r;
+      try { r = await L.host.curve(op, ref, args); }
+      catch (err) {
+        if (err && (err.name === 'Cancel' || err.cancel)) throw new LispError(MSG_CANCEL, { cancel: true });
+        throw new LispError(String(err?.message || err));
+      }
+      if (r && typeof r === 'object' && 'error' in r) throw new LispError(r.error);
+      return lisp(r);
+    });
+  }
+}
+
 const obj = (x) => { if (x instanceof VlaObject) return x; throw new LispError('bad argument type: VLA-OBJECT ' + show(x)); };
 const propName = (x) => (x instanceof Sym ? x.name : str(x));
 
@@ -88,6 +127,7 @@ async function vla(L, ...args) {
 
 export function installVla(L) {
   const d = (name, fn) => L.def(name, fn);
+  installCurves(L);
   for (const s of [TRUE, FALSE, VNULL]) L.set(s, s);
   const consts = {
     'VLAX-VBEMPTY': 0, 'VLAX-VBNULL': 1, 'VLAX-VBINTEGER': 2, 'VLAX-VBLONG': 3, 'VLAX-VBSINGLE': 4, 'VLAX-VBDOUBLE': 5, 'VLAX-VBCURRENCY': 6, 'VLAX-VBDATE': 7,

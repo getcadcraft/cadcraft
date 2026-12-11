@@ -31,6 +31,7 @@
  */
 
 import { Doc, TYPE_NAMES, aciHex } from './doc.js';
+import { setupColors } from './color-dialog.js';   // FX.843
 import { View, SNAP_LABELS } from './view.js';
 import { describe as describeEntity, Engine, lookup, commandList, namedBlocks, closeRefEdit, commandRegistry } from './commands.js';
 import { formatLength, formatArea, parseLength, readAngle, fmtAngle, tAngle, unitsOf, newDrawingUnits } from './units.js';
@@ -43,7 +44,10 @@ import { dynGripActs, paramGripHook, dynGripHook } from './dyngrips.js';   // DB
 import { gripHooks as geomGripHooks } from './geom.js';   // 0.12 PB.1: a parametric block's dragged grips
 import { sheetNumberOf } from './sheetnum.js';
 import { openCompare } from './compare-ui.js';
-import { openHistory } from './history-ui.js';           // 0.7 D7.31: the History panel
+import { openHistory, listChangesInWords } from './history-ui.js';           // 0.7 D7.31: the History panel
+import { compareDrawings } from './drawing-compare.js';   // MW.230: Compare with a file
+import { openCompareBar } from './compare-file-ui.js';
+import { drawChangeClouds, defaultGap, CLOUD_LAYER } from './compare-clouds.js';
 import { LocalHistory, CloudHistory, VersionLabels } from './drawing-history.js';   // ORS5.1: VersionLabels
 import { installShortcuts } from './keys-ui.js';
 import { installAlignPanel } from './align-ui.js';   // 0.6 DF.2: the Align and distribute panel
@@ -76,6 +80,7 @@ import { setText, patchSpans, frameGate, PointerGovernor } from './pointer-perf.
 import { libraryUses } from './libplace.js';
 import { createLibraryPanel } from './libpanel.js';
 import { createSheetSetPanel } from './sheetset-panel.js';
+import { installSupportFolder } from './supportfolder-ui.js';   // MW.592
 import { handoffParam, takeHandoff, sendHandoff } from './handoff.js';
 import { Clipboard } from './clipboard.js';
 import { t, has } from './i18n.js';
@@ -92,6 +97,8 @@ import { createPropsPanel } from './props.js';
 import { installRibbonControls } from './ribbon-controls.js';   // 0.8 RIBBON-COMPACT item 8: layers / colour / linetype / lineweight in the ribbon
 import { installLispUi } from './appload.js';
 import { startAddons } from './addons/cadcraft-api.js';
+import { mountNeededNotice } from './addon-needed.js';   // 0.14 SZ.7: Electrical / P&ID content in a drawing, add-on not on
+import { onSymbolSets } from './addon-registry.js';
 import { mountAddonToolGrants } from './addons/tools-ui.js';   // AC.23: Settings › Add-ons › Assistant tools from add-ons
 import { installAgents } from './agents.js';
 import { mountCadShell } from './shell-mount.js';   // 0.8 round 3: the shell's seven modules (calc, reasons, totals, lessons, Suggest, activity, Ask)
@@ -113,6 +120,10 @@ import './gridmove-cmd.js';   // GRIDMOVE (0.8 EG.35)
 import './bconstruct-cmd.js';   // BCONSTRUCTION (0.12 ORS2.9)
 import './xdata-cmd.js';   // XDLIST, XDATA, REGAPP (0.12 ORS2.11)
 import './makeviewport-cmd.js';   // MAKEVIEWPORT (0.12 PLAN2D.9)
+import './outlines-cmd.js';   // READYOUTLINE (MW.307)
+import './chamfernote-cmd.js';   // CHAMFERNOTE (MW.336)
+import './laytrans-cmd.js';   // LAYTRANS (MW.371)
+import './svgin-cmd.js';   // SVGIN (MW.310)
 import { installMakeViewportMenu } from './makeviewport-ui.js';   // its right-click entry
 import './fillmode-cmd.js';   // ORS2.6: FILL, FILLMODE
 import { lwDisplayOf } from './lwdisplay.js';   // LWT follows the drawing's LWDISPLAY
@@ -134,6 +145,7 @@ import { installHatchPanel } from './hatch-panel.js';   // the Hatch panel HATCH
 import './drawaids-cmd.js';   // PLAN2D.7: MODELBG, ORIGINMARK
 import { installDrawAids } from './drawaids-ui.js';   // PLAN2D.7: Settings › Model background and Origin marker
 import { installVpClip } from './vpclip-cmd.js';   // ORS.16: VPCLIP, MVIEW Polygonal / Object
+import { installVpHide } from './vphide-cmd.js';   // MW.306: VPHIDE, VPSHOW
 import './touch-crosshair-cmd.js';   // ORS.20: TOUCHCROSSHAIR
 import { installTouchCrosshair } from './touch-crosshair-ui.js';   // ORS.20
 import './drawing-lock-cmd.js';   // ORS.27: WHOHAS
@@ -141,6 +153,7 @@ import './gis-import-cmd.js';   // ORS2.3: GISIMPORT
 import { installGisImportUi } from './gis-import-ui.js';   // ORS2.3
 import './etransmit-cmd.js';   // ORS2.1: ETRANSMIT
 import { installEtransmitUi } from './etransmit-ui.js';   // ORS2.1
+import { installXrefPanel } from './xref-panel.js';   // MW.242
 import './thumbnail-cmd.js';   // ORS.19 step 1: PREVIEWFILE
 import { installThumbnailUi } from './thumbnail-ui.js';   // ORS.19 step 1
 import { installDrawingLock } from './drawing-lock-ui.js';   // ORS.27
@@ -148,13 +161,17 @@ import { setFontSources } from './font-picker.js';   // 0.13 FX.831: the one fon
 import { installSystemFonts } from './pdf-systemfonts.js';   // ORS3.3: the PDF plot embeds fonts installed on this computer (Studio only)
 import './overkill-cmd.js';   // ORS.3: OVERKILL
 import './qr-cmd.js';   // MW.32: QRCODE
+import './boxjoint-cmd.js';   // MW.241: BOXJOINT, the panels of a laser-cut box with finger joints
 import './geomclean-cmd.js';   // MW.25: CLEANUP
+import './dim-rebuild-cmd.js';   // MW.155: DIMREBUILD
 import './draworder-cmd.js';   // ORS.4: DRAWORDER, TEXTTOFRONT, HATCHTOBACK
 import './objhide-cmd.js';   // ORS.5: ISOLATEOBJECTS, HIDEOBJECTS, UNISOLATEOBJECTS
 import './lockedlayers-cmd.js';   // ORS.28: LAYLOCKFADE
 import './layerstates-cmd.js';   // ORS3.8: LAYERSTATE, -LAYERSTATE
 import { installLayerStates } from './layerstates-ui.js';
+import { installLinetypes } from './lin-ui.js';   // MW.316: the Linetype manager
 import { installGeomCleanUi } from './geomclean-ui.js';   // MW.25: the CLEANUP window
+import { installDimRebuildUi } from './dim-rebuild-ui.js';   // MW.155: the DIMREBUILD window
 import { installLayerWalkUi } from './laywalk-ui.js';   // MW.24: the LAYWALK window   // ORS3.8: the Layer states dialog
 import './cleanup-tools-cmd.js';   // ORS.12: BURST, TXT2MTXT, NCOPY, FLATTEN, BREAKLINE
 import { installInsideUi } from './inside-rest-ui.js';   // MW.90: the rest while working inside (Settings, banners)
@@ -166,9 +183,15 @@ import { isoState, isoPoint, isoSnap, drawIsoGrid } from './isodraft.js';   // O
 import { isoKey } from './isodraft-cmd.js';   // ORS.10: ISODRAFT, ISOPLANE, F5 while it is on
 import './region2d-cmd.js';   // ORS.13: REGION, MASSPROP, the 2D path of UNION / SUBTRACT / INTERSECT
 import './groups-cmd.js';   // ORS.8: GROUP, UNGROUP, GROUPEDIT, PICKSTYLE
+import './selsets-cmd.js';   // MW.190: -QSELECT, SELECTIONSET
+import { installSelectionSets } from './selsets-ui.js';   // MW.190: the Selection sets panel and Reveal
 import { expandGroups } from './groups.js';   // ORS.8: a click or a window selects a group whole
 import { installBlocksPanel } from './blocks-panel.js';   // ORS.23: the Blocks panel's pictures, filter and libraries
 import './blocklib-cmd.js';   // ORS.23: BLOCKSPALETTE
+import './content-cmd.js';   // CONTENT (ADC): Content from a drawing
+import './toolpalettes-cmd.js';   // 0.14 MW.238: TOOLPALETTES (TP)
+import { installToolPalettes } from './toolpalettes-ui.js';
+import { installContentUi } from './content-ui.js';
 import './smartblocks-cmd.js';   // ORS.24: BCONVERT, BSEARCH, BREPLACE, INSERT's suggested places
 import './lispedit-cmd.js';   // ORS.31: LISPEDIT (VLIDE)
 import { installLispEditor } from './lispedit-ui.js';   // ORS.31: the LISP editor window
@@ -180,6 +203,7 @@ import './credits-cmd.js';   // CREDITS: the Library credits as a table in the d
 import './tags-cmd.js';   // TAGS: block attributes as tags that feed schedules (0.8 SU.915)
 import './bomzones-cmd.js';   // BOMZONE BOMTABLE BOMEDIT BOMUPDATE BOMEXPORT: live bills of materials by zone (0.9.1)
 import { tablesDoubleClick, tablesLooksLikeCells, tablesSetPaste } from './tables-cmd.js';   // ORS.1: TABLE TABLEDIT TABLESTYLE TABLEEXPORT DATALINK DATALINKUPDATE TABLEPASTE
+import { selectionSvg } from './clipexport.js';
 import { installSystemCopy, isOwnPicture } from './clipexport-ui.js';   // ORS2.5: Copy also puts an SVG and a PNG on the system clipboard
 import { installTablesUi } from './tables-ui.js';   // ORS.1: the cell editor over the drawing
 import './dataextract-cmd.js';   // ORS.11: DATAEXTRACTION COUNTTABLE
@@ -212,14 +236,21 @@ import { LIB as SHX_LIB, useDoc as shxUseDoc, keepFonts as shxKeepFonts } from '
 import { rescanFolder as shxRescan } from './shx-cmd.js';   // SHXFONTS
 import { cadProblems, auditIds, auditReady } from './problems-cadcraft.js';   // 0.8 P.6: the file's findings as shared Problems
 import './textmask-cmd.js';   // TEXTMASK (0.5 WL.8, cad-files)
+import './wipeout-cmd.js';   // WIPEOUT (0.14 MW.337): wipeouts hide what is under them
+import './tcircle-cmd.js';   // TCIRCLE (0.14 MW.163)
 import './xclip-cmd.js';   // XCLIP (0.5 WL.16, cad-files)
 import { useLegacyDoc } from './legacy-text-cmd.js';   // ORS.21: LEGACYTEXT; old Vietnamese font text is shown decoded
 import './audit-cmd.js';   // ORS.14: AUDIT, RECOVER
+import './standards-cmd.js';   // MW.240: STANDARDS, CHECKSTANDARDS
+import { installStandardsUi } from './standards-ui.js';   // MW.240
+import './review-cmd.js';   // MW.449: REVIEWCHANGES
+import { installReviewUi } from './review-ui.js';   // MW.449
 import { decimalComma, numberText } from './decimalcomma.js';   // ORS2.7
 import { retype as keyRetype, PhysicalLine, keypadPoint, insertAt as keyInsertAt, setKeyLayoutPrefs } from './keylayout.js';   // ORS.25: commands on any keyboard layout; the keypad decimal key
 import { auditProblemsAsync, fixAudit } from './audit.js';   // ORS.14: the findings in the Problems panel
 import { isEmpty as auditListedEmpty } from './problems-cadcraft.js';   // ORS.14
 import { PadDetector } from './wheel-pad.js';   // 0.7 D7.56
+import { installRightDrag } from './rightdrag-ui.js';   // 0.13 MW.179: drag a selection with the right button
 import { panButton, wheelFactor } from './input-mouse.js';   // 0.5 IP.3: the menu style's wheel and pan buttons (input-cadcraft.js)
 import { mountSave } from './save-ui.js';
 import { mountSelectDialogs } from './select-dialogs.js';
@@ -227,7 +258,10 @@ import { mountPlot } from './plot-ui.js';
 import { mountTextEdit } from './text-edit.js';
 import { mountBlocks } from './blocks-ui.js';
 import { mountOpen } from './open-ui.js';
+import { createBackupKeeper, mountBackupSetting } from './backup-save.js';   // MW.260
+import { isBackupName } from './backupfile.js';   // MW.260
 import { mountCadSettings } from './cadui-settings.js';
+import { mountObjMenuCad, cleanPanels } from './objmenu-cad.js';   // 0.14 MW.325: the object menu (a small menu at the pointer for the object under it)
 import { mountMarkMenuCad, cleanRings } from './markmenu-cad.js';   // 0.13 MW.22: the marking menu (a ring of commands at the pointer; key Alt+M and MARKMENU)
 import { mountKindLayersUi } from './kind-layers-ui.js';   // MW.71
 import { mountCadCmdline } from './cadui-cmdline.js';
@@ -237,6 +271,7 @@ import { mountCadShort } from './cadui-short.js';
 import { mountCadTextEdit } from './cadui-textedit.js';
 import { mountCadPointerCost } from './cadui-pointer-cost.js';
 import { mountCadCycleGrips } from './cadui-cycle-grips.js';
+import { installPlineGrips } from './pline-grips-ui.js';   // MW.191: a polyline's side grips and grip menu (loads pline-grips.js)
 import { mountCadKeysPaste } from './cadui-keys-paste.js';
 import { mountCadLayers } from './cadui-layers.js';
 import { mountCadFacts } from './cadui-facts.js';
@@ -278,10 +313,12 @@ function init(root) {
     cursor: ['small', 'medium', 'large', 'full'].includes(saved.cursor) ? saved.cursor : 'medium',
     pasteBase: saved.pasteBase === 'center' ? 'center' : 'lower-left',
     pick: saved.pick === 'replace' ? 'replace' : 'add',
+    rightDrag: saved.rightDrag === 'pan' ? 'pan' : 'menu',   // MW.179: a right-button drag on selected objects: the Move / Copy / Block menu, or pan (rightdrag-ui.js)
     lasso: saved.lasso === 'box' ? 'box' : 'lasso',   // press and drag: a lasso (lasso.js; LASSOMODE 1) or a rectangle (0)
     corner: ['auto', 'cube', 'axes', 'none'].includes(saved.corner) ? saved.corner : 'auto',   // corner indicator (applyCorner)
     tabs: saved.tabs === 'number' ? 'number' : 'full',   // sheet tabs: full names, or sheet numbers only (WL.9)
     selTotals: saved.selTotals === 'off' ? 'off' : 'on',   // the selection's length and area in the status bar (0.6 DF.4)
+    solveDrag: saved.solveDrag === 'off' ? 'off' : 'on',   // MW.530: constrained geometry follows in the preview while you drag
     trimDrag: saved.trimDrag === 'window' ? 'window' : 'path',   // TRIM / EXTEND, a drag on an empty spot: a freehand path or a window (0.6 DF.13)
     toolbarRows: ['auto', '2', '1'].includes(saved.toolbarRows) ? saved.toolbarRows : 'auto',   // toolbar rows: wrap to fit, two rows, or one that scrolls (CP.1, GJoe2 getcadcraft/cadcraft#2)
     toolbarDock: ['top', 'bottom', 'left', 'right'].includes(saved.toolbarDock) ? saved.toolbarDock : 'top',   // which side the toolbar sits on (0.7 D7.02; top = how it always was)
@@ -290,13 +327,16 @@ function init(root) {
     details: saved.details === 'off' ? 'off' : 'on',   // offer the firm's details for a selection that matches (details.js, 0.8 EG.57)
     autocomplete: saved.autocomplete === 'off' ? 'off' : 'on',   // drawing autocomplete: ghost geometry from the drawing's own patterns (autocomplete.js, 0.8 EG.54)
     pointer: ['auto', 'on', 'off'].includes(saved.pointer) ? saved.pointer : 'auto',   // smoother pointer on slower computers: automatic, always light, never (0.9.1, pointer-perf.js)
+    backup: ['beside', 'folder'].includes(saved.backup) ? saved.backup : 'off',   // MW.260: keep a backup when saving: off, beside the drawing, or one folder (backup-save.js)
     openView: saved.openView === 'extents' ? 'extents' : 'restore',   // ORS2.13: a saved drawing opens on the view it was saved at, or zoomed to its extents (viewstate.js)
     decimalComma: saved.decimalComma === 'on' ? 'on' : 'off',   // ORS2.7: a typed comma is a decimal mark; x and y are separated with ; or Tab (decimalcomma.js)
     keyLayout: saved.keyLayout === 'off' ? 'off' : 'on', keypadPoint: saved.keypadPoint === 'off' ? 'off' : 'on',   // ORS.25: commands read by physical key on a non-Latin layout; the keypad decimal key types a point
+    cmdMatch: saved.cmdMatch === 'off' ? 'off' : 'on',   // FX.842: Enter on part of a command name runs the one command that clearly matches (cmdmatch.js)
     typedCoords: saved.typedCoords === 'absolute' ? 'absolute' : 'relative',   // a typed x,y after the first point: from the last point (as AutoCAD's dynamic input) or from the origin (0.9.1)
     cycleList: saved.cycleList === 'list' ? 'list' : 'off',   // ORS3.5: a click where objects overlap: Tab steps through them (off), or a list opens at the pointer too
     acisQuality: cleanChoice(saved.acisQuality),   // MW.88: curved faces of solids from other programs: Coarse / Normal / Fine / Custom (acis-plan.js); never written into the DWG
     markMenu: saved.markMenu === 'on' ? 'on' : 'off', markRings: cleanRings(saved.markRings),   // 0.13 MW.22: the marking menu, off until switched on; the person's slot edits per context
+    objMenu: saved.objMenu === 'on' ? 'on' : 'off', objPanels: cleanPanels(saved.objPanels),   // 0.14 MW.325: the object menu, off until switched on; the person's command lists per kind
     emptyClick: saved.emptyClick === 'keep' ? 'keep' : 'clear',   // a click on an empty spot: clears the selection, or keeps it (Esc clears; 0.6 DC.67)
   };
   const { persist, setCursor, applyKeyLayout, setRadio } = mountCadSettings({
@@ -321,7 +361,7 @@ function init(root) {
   // Cursor size lives in the shared Settings dialog (app-settings.inc includes this build's settings.inc).
   const settingsDlg = document.querySelector('[data-app-settings]');
   // Paste point and what a click does to the selection: two radio groups in the same panel.
-  const RADIO_SETTINGS = { ccPaste: 'pasteBase', ccPick: 'pick', ccCorner: 'corner', ccLasso: 'lasso', ccTabs: 'tabs', ccSelTotals: 'selTotals', ccTrimDrag: 'trimDrag', ccEmptyClick: 'emptyClick', ccCycleList: 'cycleList', ccTypedCoords: 'typedCoords', ccKeylayout: 'keyLayout', ccKeylayoutKeypad: 'keypadPoint', ccDecimalComma: 'decimalComma', ccMarkMenu: 'markMenu', ccOpenView: 'openView', ccPointer: 'pointer', ccAutocomplete: 'autocomplete', ccDetails: 'details', ccFileKeys: 'fileKeys', ccToolbarRows: 'toolbarRows', ccToolbarDock: 'toolbarDock', ccTopArea: 'topArea' };
+  const RADIO_SETTINGS = { ccPaste: 'pasteBase', ccPick: 'pick', ccCorner: 'corner', ccLasso: 'lasso', ccRightDrag: 'rightDrag', ccTabs: 'tabs', ccSelTotals: 'selTotals', ccTrimDrag: 'trimDrag', ccSolveDrag: 'solveDrag', ccEmptyClick: 'emptyClick', ccCycleList: 'cycleList', ccTypedCoords: 'typedCoords', ccCmdMatch: 'cmdMatch', ccKeylayout: 'keyLayout', ccKeylayoutKeypad: 'keypadPoint', ccDecimalComma: 'decimalComma', ccMarkMenu: 'markMenu', ccObjMenu: 'objMenu', ccOpenView: 'openView', ccBackup: 'backup', ccPointer: 'pointer', ccAutocomplete: 'autocomplete', ccDetails: 'details', ccFileKeys: 'fileKeys', ccToolbarRows: 'toolbarRows', ccToolbarDock: 'toolbarDock', ccTopArea: 'topArea' };
   applyKeyLayout();
   let acisCtl = null;
   onAcisChoice((c) => { settings.acisQuality = c; persist(); acisCtl?.set(c); view.invalidate(true); });   // MW.88: also when the 3D tab's Draw solids again or the open options change it
@@ -347,9 +387,9 @@ function init(root) {
       if (e.target.name === 'ccToolbarDock') applyToolbarDock();
       if (e.target.name === 'ccTopArea') applyTopArea();
     });
-    settingsDlg.addEventListener('cc-settings-reset', () => { setCursor('medium'); setRadio('ccPaste', 'lower-left'); setRadio('ccPick', 'add'); setRadio('ccCorner', 'auto'); setRadio('ccLasso', 'lasso'); setRadio('ccTabs', 'full'); setRadio('ccSelTotals', 'on'); setRadio('ccTrimDrag', 'path'); setRadio('ccEmptyClick', 'clear'); setRadio('ccCycleList', 'off'); setRadio('ccTypedCoords', 'relative'); setRadio('ccPointer', 'auto'); setPointerMode('auto'); setRadio('ccAutocomplete', 'on'); setRadio('ccDetails', 'on'); setRadio('ccFileKeys', 'on'); Doc.fileKeys = true; setRadio('ccToolbarRows', 'auto'); applyToolbarRows(); setRadio('ccToolbarDock', 'top'); applyToolbarDock(); setRadio('ccTopArea', 'standard'); applyTopArea(); applyCorner(); renderTabs(); renderSelTotals(); });
+    settingsDlg.addEventListener('cc-settings-reset', () => { setCursor('medium'); setRadio('ccPaste', 'lower-left'); setRadio('ccPick', 'add'); setRadio('ccCorner', 'auto'); setRadio('ccLasso', 'lasso'); setRadio('ccRightDrag', 'menu'); setRadio('ccTabs', 'full'); setRadio('ccSelTotals', 'on'); setRadio('ccSolveDrag', 'on'); setRadio('ccTrimDrag', 'path'); setRadio('ccEmptyClick', 'clear'); setRadio('ccCycleList', 'off'); setRadio('ccTypedCoords', 'relative'); setRadio('ccCmdMatch', 'on'); setRadio('ccPointer', 'auto'); setPointerMode('auto'); setRadio('ccAutocomplete', 'on'); setRadio('ccDetails', 'on'); setRadio('ccFileKeys', 'on'); Doc.fileKeys = true; setRadio('ccToolbarRows', 'auto'); applyToolbarRows(); setRadio('ccToolbarDock', 'top'); applyToolbarDock(); setRadio('ccTopArea', 'standard'); applyTopArea(); applyCorner(); renderTabs(); renderSelTotals(); });
     mountKindLayersUi({ settingsDlg, doc, t });   // MW.71: Settings › Drawing › Layer by kind
-    settingsDlg.addEventListener('cc-settings-reset', () => { setRadio('ccKeylayout', 'on'); setRadio('ccKeylayoutKeypad', 'on'); setRadio('ccDecimalComma', 'off'); setRadio('ccOpenView', 'restore'); setRadio('ccMarkMenu', 'off'); });   // ORS.25, ORS2.7, MW.22
+    settingsDlg.addEventListener('cc-settings-reset', () => { setRadio('ccKeylayout', 'on'); setRadio('ccKeylayoutKeypad', 'on'); setRadio('ccDecimalComma', 'off'); setRadio('ccOpenView', 'restore'); setRadio('ccBackup', 'off'); setRadio('ccMarkMenu', 'off'); setRadio('ccObjMenu', 'off'); });   // ORS.25, ORS2.7, MW.22
   }
 
   // The clipboard: this tab's copy + localStorage, so another tab can paste (storage may be off: memory only).
@@ -386,6 +426,7 @@ function init(root) {
     CS, settings, doc, view, pointerRested, autoGhosts, withNextGhost, fmtL,
     get engine() { return engine; },
     get acquired() { return acquired; },
+    status: (text) => status(text),   // MW.530
     get host() { return host; },
     get dynPoint() { return dynPoint; },
     get governor() { return governor; },
@@ -472,6 +513,7 @@ function init(root) {
     cancelEdit: () => { if (!CS.cancelEdit) return false; CS.cancelEdit(); return true; },
     boundsOf: (e) => view.boundsOf(e),
     preview(ents) { view.state.preview = ents || []; view.invalidate(); },
+    statusLine: (s) => status(s),   // MW.530: a command's preview can speak on the status line
     saveSettings: () => persist(),
     setToggle(name, on) { if (name in toggles && !!settings[name] !== !!on) toggle(name); },   // LWDISPLAY
     setCursorSize: (size) => setCursor(size),   // CURSORSIZE (0.8 D8.14)
@@ -479,7 +521,7 @@ function init(root) {
     onCommand(name) {
       for (const f of commandHooks) { try { f(name); } catch { /* a hook's mistake never stops a command */ } }
       if (name && !['UNDO', 'U', 'REDO', 'MREDO'].includes(name)) commitViewport();   // VP.4: the viewport's new view is its own undo step
-      if (!name) { acquired.length = 0; view.state.track = null; host.track = null; }   // tracking points last one command (host.track: 0.12 #1976)
+      if (!name) { acquired.length = 0; CS.tempTrack = []; view.state.track = null; host.track = null; }   // tracking points last one command (host.track: 0.12 #1976)
       for (const b of root.querySelectorAll('[data-cmd]:not([role="menuitem"])')) b.setAttribute('aria-pressed', String(!!name && lookup(b.dataset.cmd.split(' ')[0])?.name === name));
       if (name) hideHint();
       updateCursorMode();
@@ -573,12 +615,15 @@ function init(root) {
           if (f.action !== 'erase') return false; const ids = auditIds(doc, f.args?.what); if (!ids.length) return false; doc.change(t('problems.cad.fix.erase'), () => { for (const id of ids) doc.remove(id); }); return true; } });
       doc.on((kind) => { if (kind !== 'view') src.invalidate(); });
       SHX_LIB.onChange(() => src.invalidate());   // a font was loaded or removed: the substituted-font notes change
+      onSymbolSets(() => src.invalidate());   // 0.14 SZ.7: the Electrical or P&ID add-on came or went: the "add-on needed" note changes
       P.adapter({ t, file: () => doc.meta.name || '', select: (p) => { const ids = (p.about || []).filter((a) => a.kind === 'entity').map((a) => a.id); if (ids.length) host.setSelection(new Set(ids)); } });
     };
     if (window.ccProblems) go(); else document.addEventListener('cc-problems-ready', go, { once: true });
   }
   (window.ccLibraryCreditSources ||= []).push(() => ({ app: 'cadcraft', source: doc.meta.name || '', items: libraryUses(doc).map((u) => ({ uuid: u.uuid, version: u.version, name: u.name, license: u.license, attribution: u.attribution, url: u.licenseUrl })) }));   // a host's report binder asks for these (lib/report/credits.js)
-  window.cadcraft = { doc, view, engine, host, commands: commandRegistry, control: getHost({ app: 'cadcraft' }).control, get exportSet() { return exportSet; } };   // commands: Studio Live's LIVELOCK (live.js)
+  window.cadcraft = { doc, view, engine, host, commands: commandRegistry, control: getHost({ app: 'cadcraft' }).control, get exportSet() { return exportSet; },
+    /** The drawing as one SVG with a group per layer, for SuperCad's LiveFile plan: { svg, layers: [{ name, color }] } | null (nothing visible). Layers that are off are left out. */
+    planSvg(opts = {}) { const on = (n) => { const L = doc.layers.get(n); return !L || L.on !== false; }; const ids = doc.all().filter((e) => on(e.layer || '0')).map((e) => e.id); const r = selectionSvg(doc, ids, { size: opts.size || 1600, ink: opts.ink || '#1b1b1b', layers: true }); if (!r) return null; const used = [...new Set(doc.all().filter((e) => on(e.layer || '0')).map((e) => e.layer || '0'))]; return { svg: r.svg, layers: used.map((n) => ({ name: n, color: (doc.layers.get(n) || {}).color || null })) }; } };   // commands: Studio Live's LIVELOCK (live.js)
 
   // ---- history and prompt ----
   CS.accessUi = null;   // drafting without sight (access-ui.js), once mounted below
@@ -771,7 +816,7 @@ function init(root) {
   CS.cycle = null;        // Tab cycling: { at (world), ids, i } (cycleTab)
   CS.drag = null;         // press and drag: { kind 'lasso' | 'path' (TRIM / EXTEND), start (screen), pts (world), mode } (lasso.js)
 
-  const { cycleTab, cycledAt, gripAt, click, selectionBase, finishBox, onDynGrip, commitGrip, escapeKey, rightClick, cancelLocal, refreshGrips } = mountCadCycleGrips({
+  const { closeDynMenu, cycleTab, cycledAt, gripAt, click, selectionBase, finishBox, onDynGrip, commitGrip, escapeKey, rightClick, cancelLocal, refreshGrips } = mountCadCycleGrips({
     CS, ui, settings, doc, view, dismissGhost, wantsPoint, canSelectNow, pointFor, updateCursorMode, refreshCursor, dynPoint, suggest, submit, status, host, engine, scheduleProps, focusCommandLine,
     get params() { return params; },
   });
@@ -798,6 +843,7 @@ function init(root) {
   ui.over.addEventListener('pointercancel', (e) => {
     touchPts.delete(e.pointerId); clearTimeout(CS.longPress);
     CS.pinch = null; CS.down = null; CS.panning = null;
+    CS.rdrag?.abort();
     if (CS.drag) cancelDrag();
   });
   if (window.matchMedia?.('(pointer: coarse)').matches) queueMicrotask(useTouch);   // i18n-ignore (a media query)
@@ -858,6 +904,7 @@ function init(root) {
     if (e.button === 1) { e.preventDefault(); if (!panButton(1)) { CS.down = null; return; } rememberView('pan'); CS.panning = p; ui.over.classList.add('is-panning'); return; }   // IP.3: unless the style took middle-pan away
     if (view.entered && e.button === 0 && !view.insideEntered(p.x, p.y)) { CS.down = null; return; }   // outside the entered viewport: only a double-click (leave) acts
     CS.down = { ...p, button: e.button, world: view.toWorld(p.x, p.y), moved: false };
+    if (e.button === 2) CS.down.rdrag = CS.rdrag?.arm(e, CS.down.world);   // MW.179: pressed on a selected object?
   });
   ui.over.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch' && touchMove(e)) return;
@@ -869,7 +916,7 @@ function init(root) {
     else if (CS.down && !CS.down.moved && Math.hypot(p.x - CS.down.x, p.y - CS.down.y) > (e.pointerType === 'touch' ? 10 : 4)) {   // a finger wobbles more
       CS.down.moved = true;
       clearTimeout(CS.longPress);
-      if (CS.down.button === 2) { if (panButton(2)) { rememberView('pan'); CS.panning = p; ui.over.classList.add('is-panning'); } }   // IP.3: right-drag pans only where the style says so
+      if (CS.down.button === 2) { if (CS.down.rdrag && CS.rdrag.begin(CS.down.rdrag)) CS.down.rdragging = true; else if (panButton(2)) { rememberView('pan'); CS.panning = p; ui.over.classList.add('is-panning'); } }   // IP.3: right-drag pans only where the style says so
       else if (CS.down.button === 0 && engine.expects === 'entity' && engine.waiting?.opts.path && !CS.gripEdit) startDrag('path', p);   // TRIM / EXTEND: a freehand path
       else if (CS.down.button === 0 && canSelectNow() && !CS.gripEdit && !CS.pendingBox) {
         const g = gripAt(CS.down);
@@ -892,7 +939,8 @@ function init(root) {
     if (!CS.down) return;
     const d = CS.down; CS.down = null;
     const raw = view.toWorld(p.x, p.y);
-    if (d.button === 2) { if (!d.moved && !(CS.vpMenu && CS.vpMenu.show(e, raw, rightClick))) rightClick(); return; }   // PLAN2D.9: a right click on a rectangle offers Make viewport
+    if (d.rdragging) { CS.rdrag.release(e, dynPoint(pointFor(raw)), raw); return; }   // MW.179: the menu at the drop point
+    if (d.button === 2) { if (!d.moved && !host.toolPalettes?.rightClickMenu(e, raw, rightClick) && !(CS.vpMenu && CS.vpMenu.show(e, raw, rightClick))) rightClick(); return; }   // PLAN2D.9: a right click on a rectangle offers Make viewport; MW.238: on a block or hatch with the Tool palettes open, Add to a tool palette
     if (d.button !== 0) return;
     if (view.state.box) { finishBox(view.state.box.a, raw); return; }
     if (CS.gripEdit && d.moved) { commitGrip(pointFor(raw)); return; }
@@ -908,7 +956,7 @@ function init(root) {
     HTMLDialogElement.prototype.showModal = function () { dropCrosshair(); return showModal.apply(this, arguments); };
     HTMLDialogElement.prototype.showModal.__ccCrosshair = true;
   }
-  host.touchCrosshair = installTouchCrosshair({ root, over: ui.over, view, el, t, status, toggles: root.querySelector('.cc-toggles'), settingsDlg, onTouch: useTouch, onNavigate: () => rememberView('pan') });   // ORS.20: the offset crosshair for fingers (touch-crosshair-ui.js)
+  host.touchCrosshair = installTouchCrosshair({ root, over: ui.over, view, el, t, status, toggles: root.querySelector('.cc-toggles'), settingsDlg, onTouch: useTouch, onNavigate: () => rememberView('pan'), onLongPress: (pt) => !!host.objMenu?.longPress(pt) });   // ORS.20: the offset crosshair for fingers (touch-crosshair-ui.js)
   const padDetector = new PadDetector();
   // m-1737: a mouse whose wheel scrolls smoothly (many small steps, as a trackpad sends) cannot be told from a trackpad, so its wheel
   // pans. Say once where to change that: a run of straight up-and-down scrolling with no sideways part and no pinch seen in this session.
@@ -950,7 +998,7 @@ function init(root) {
       if (dev3d()) return dev3d().zoom(f, ...devAt3d(x, y));
       if (view.panes) { const i = view.paneAt(x, y); if (i >= 0) switchPane(i); }
       rememberView('wheel');
-      view.zoomAt(x - view.x0, y - view.y0, f);
+      view.zoomAt(x - view.x0 - view.mirrorShift(x, y), y - view.y0, f);
     },
     orbit(dx, dy) { dev3d()?.orbit(dx, dy); },   // the drawing itself is flat: only the 3D tab turns
     fit() { if (dev3d()) return dev3d().fit(); rememberView(); view.fit(); },
@@ -966,6 +1014,7 @@ function init(root) {
     { const tid = tablesDoubleClick(doc, id ? doc.get(id) : null, view.toWorld(lp.x, lp.y)); if (tid) { host.setSelection(new Set([tid])); engine.run('TABLEDIT'); return; } }   // ORS.1: a table's cell → type in it
     if (id && ['text', 'mleader'].includes(doc.get(id)?.type)) { host.setSelection(new Set([id])); engine.run('TEXTEDIT'); }   // edit it in place
     else if (id && hasAttributes(doc.get(id), doc.blocks.get(doc.get(id)?.block))) { host.setSelection(new Set([id])); engine.run('EATTEDIT'); }   // its attributes (0.6 DF.5)
+    else if (id && doc.get(id)?.type === 'insert' && !doc.blockEdit && doc.blocks.get(doc.get(id).block) && !doc.blocks.get(doc.get(id).block).xref) { host.setSelection(new Set([id])); engine.run('BEDIT'); }   // FX.841: a block reference opens in the block editor, as BE does with it selected (an attribute block edits its attributes above; a linked drawing's block stays read-only: Properties)
     else if (!view.entered && doc.layout && viewportAt(view.toWorld(lp.x, lp.y))) enterViewport(viewportAt(view.toWorld(lp.x, lp.y)));   // VP.4: inside a viewport = edit the model through it
     else if (id) { host.setSelection(new Set([id])); props.open(); }   // any other object: its properties (props.js)
   });
@@ -981,6 +1030,16 @@ function init(root) {
 
   CS.snapOnceKind = null;   // FX.34: an object snap typed at a point prompt ('mid', 'end' …), for the next pick only
   host.snapOnce = (k) => { if (CS.snapOnceKind === (k || null)) return; CS.snapOnceKind = k || null; view.invalidate(); };
+
+  // MW.200: temporary tracking points (TT): tracking lines run from them until the point the prompt asks for is given (null clears).
+  host.trackTemp = (p) => {
+    if (!p && !CS.tempTrack?.length) return;
+    CS.tempTrack = p ? [...(CS.tempTrack || []), { x: p.x, y: p.y }] : [];
+    host.track = null;   // a line from a point no longer tracked must not take the next typed distance
+    const marks = [...acquired, ...CS.tempTrack];
+    view.state.track = marks.length ? { rays: [], acquired: marks } : null;
+    view.invalidate();
+  };
 
   // Object snap tracking: rest the pointer on a snap point to acquire it (again to drop it); up to 7, for one command.
   const acquired = [];
@@ -1067,15 +1126,55 @@ function init(root) {
   // their parameters are, and say they don't act yet ----
   CS.dynMenu = null;
   host.dynGrip = (g) => onDynGrip(g);
+  CS.plg = installPlineGrips({ CS, ui, view, doc, host, engine, el, t, print, status, focusCommandLine, parseL, fmtL, refreshGrips, scheduleProps, updateCursorMode, refreshCursor, gripAt, closeMenu: closeDynMenu });   // MW.191
 
 
+
+  // ---- the command line keeps the keys (m-1910, Imtaar 2026-12-09: "focus should always be set in the command line") ----
+  // cmdPark(n): focus sits on something that takes no typing (nothing, a button, a tab, a link in the page or the layout's bars), so a
+  // typed letter belongs to the command line. Text fields, selects, rich text, dialogs, menus and lists that read letters are NOT parked.
+  const cmdPark = (n) => {
+    if (!n || n === ui.input) return false;
+    if (n === document.body || n === document.documentElement) return true;
+    if (n.isContentEditable || n.closest?.('dialog, [role="menu"], [role="listbox"], [role="tree"], [role="grid"], [role="combobox"], [role="slider"], .help-panel, .dropdown-menu')) return false;
+    const f = ['INPUT', 'TEXTAREA', 'SELECT'].includes(n.tagName);
+    if (f) return n.getClientRects().length === 0 || n.disabled;   // a field that is no longer shown
+    return n.tagName === 'BUTTON' || n.tagName === 'A' || n.getAttribute?.('role') === 'tab' || !!n.closest?.('.cc-panel-bar, .ws-bar, [data-shell-bar]');
+  };
+  /** Give the keys back to the command line when focus is parked and nobody else is being typed to. */
+  const cmdReturn = () => {
+    if (document.querySelector('dialog[open]') || document.querySelector('.dropdown-menu.show')) return;
+    const a = document.activeElement;
+    if (a && a.getAttribute?.('aria-expanded') === 'true') return;
+    if (cmdPark(a)) ui.input.focus({ preventScroll: true });
+  };
+  // a mouse click on a button, tab or link that is not opening something: the keys go back (so Space and Enter never press that button again)
+  document.addEventListener('click', (e) => {
+    if (e.detail === 0) return;   // a key pressed on the control: the person is navigating it
+    const b = e.target.closest?.('button, a, [role="tab"]');
+    if (!b) return;
+    setTimeout(() => { if (document.activeElement === b || document.activeElement === document.body) cmdReturn(); }, 120);
+  });
+  // a dialog (ours, Settings, About, Save as …) closes: its opener gets the focus back by the browser, so take it to the command line
+  document.addEventListener('close', (e) => { if (e.target?.tagName === 'DIALOG') setTimeout(cmdReturn, 0); }, true);
+  // a drop-down in a panel was used: it keeps the focus and the next letters would change it
+  document.addEventListener('change', (e) => { const n = e.target; if (n?.tagName === 'SELECT' && !n.closest('dialog') && !n.closest('.help-panel')) setTimeout(() => { if (document.activeElement === n && !document.querySelector('dialog[open]')) ui.input.focus({ preventScroll: true }); }, 0); }, true);
+  // Enter in a property field or the layer-name box ends that entry; Esc in any panel field ends it: back to the command line
+  document.addEventListener('keydown', (e) => {
+    const n = e.target;
+    if (!n || n.tagName !== 'INPUT' || n === ui.input || n.closest('dialog, .help-panel') || document.querySelector('dialog[open]')) return;
+    if (e.key === 'Escape' || (e.key === 'Enter' && (n.classList.contains('pg-input') || n.id === 'cc-layer-name'))) {
+      setTimeout(() => { if (!document.querySelector('dialog[open]') && (document.activeElement === n || cmdPark(document.activeElement))) ui.input.focus({ preventScroll: true }); }, 30);
+    }
+  });
 
   // ---- keyboard ----
   document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]')) return;   // a dialog (ours or the shared Settings) has its own keys (Esc closes it)
     if (host.ws3d?.active && host.ws3d.onKey(e)) return;   // the 3D tab: its selection, tool keys (ws3d.js)
     const t = e.target;
-    const inField = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') && t !== ui.input;
+    // m-1910: a field that is hidden or disabled (a rename box that was closed, a control that went away) is not a field: typing goes on to the command line
+    const inField = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') && t !== ui.input && t.getClientRects().length > 0 && !t.disabled;
     const mod = e.ctrlKey || e.metaKey;
     if (isoKey(e, { print, redraw: () => view.invalidate(true) })) return;   // ORS.10: F5 = the next isometric plane, only while isometric drafting is on
     if (['F3', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'].includes(e.key)) { e.preventDefault(); toggle({ F3: 'osnap', F7: 'grid', F9: 'gsnap', F8: 'ortho', F10: 'polar', F11: 'otrack', F12: 'dyn' }[e.key]); return; }
@@ -1109,7 +1208,7 @@ function init(root) {
     if (t === ui.input) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && !engine.busy && host.selection.size) { e.preventDefault(); engine.run('ERASE'); return; }
     if (e.key === 'Enter' || (e.key === ' ' && t === document.body)) { e.preventDefault(); submit(); return; }
-    if (e.key.length === 1 && !e.altKey && (t === document.body || root.contains(t)) && !(t && (t.tagName === 'BUTTON' && e.key === ' '))) {
+    if (e.key.length === 1 && !e.altKey && (t === document.body || root.contains(t) || cmdPark(t)) && !(t && (t.tagName === 'BUTTON' && e.key === ' '))) {
       e.preventDefault();
       ui.input.focus({ preventScroll: true });
       physLine.key(e, ui.input.value);   // ORS.25
@@ -1130,8 +1229,8 @@ function init(root) {
     let list = null;
     const body = el('div', { className: 'cc-ask-text cc-samples' }, el('p', { className: 'cc-note' }, t('samples.dialog.note')));
     const dlg = el('dialog', { className: 'cc-dialog cc-ask', 'aria-labelledby': 'cc-samples-h', dataset: { samples: '' } },
-      el('div', { className: 'cc-plot-head' }, el('h2', { className: 'cc-h', id: 'cc-samples-h' }, t('samples.dialog.title'))), body,
-      el('div', { className: 'cc-plot-foot' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, t('samples.dialog.cancel'))));
+      el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-samples-h' }, t('samples.dialog.title'))), body,
+      el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, t('samples.dialog.cancel'))));
     const open = async (file) => {
       dlg.close();
       print(t('samples.loading', { name: file }));
@@ -1195,6 +1294,7 @@ function init(root) {
 
   // ---- layers panel ----
   const ACI_NAMES = { 1: t('app.aci.red'), 2: t('app.aci.yellow'), 3: t('app.aci.green'), 4: t('app.aci.cyan'), 5: t('app.aci.blue'), 6: t('app.aci.magenta'), 7: t('app.ink_black_white'), 8: t('app.aci.gray'), 9: t('app.light_gray') };
+  setupColors({ root, view, aciNames: ACI_NAMES, focusBack: focusCommandLine });   // FX.843: the color dialog's page, ink color and names
   const { swatch, layersForViewport, renderLayers, setCurrent, colorLabel } = mountCadLayers({
     CS, ui, doc, view, print, status, host, ACI_NAMES, scheduleProps, root, toHex6, nearestBasic,
   });
@@ -1341,6 +1441,7 @@ function init(root) {
   });
   view.onPanes = () => dividers.render();
   host.setPanes = (layout) => {
+    host.compareFileSide?.(false);   // MW.230: a split asked for takes the compare's second pane away first
     if (host.ws3d?.active) host.ws3d.hide();
     view.setPanes(layout);
     if (view.panes) for (const p of view.panes.list) if (p.docId == null) p.docId = tabs.active;
@@ -1379,10 +1480,12 @@ function init(root) {
     takenByTools: () => new Map([...keyMap(host.myTools.data())].map(([k, v]) => [k, v.tool.label])) });
   // the marking menu (0.13 MW.22; markmenu-cad.js): off until Settings turns it on; opens by Alt+M and MARKMENU, never by the right button
   mountMarkMenuCad({ root, ui, engine, host, settings, persist, status, submit, focusCommandLine, settingsDlg });
+  // the object menu (0.14 MW.325; objmenu-cad.js): off until Settings or the OBJ button turns it on; opens by resting the pointer on an object, a long press on touch, and OBJMENU
+  mountObjMenuCad({ root, ui, engine, host, doc, view, settings, persist, status, submit, focusCommandLine, settingsDlg, setRadio });
   // the Align and distribute panel (0.6 DF.2; ALIGNPANEL, Modify › More)
   installAlignPanel({ root, stage: ui.stage, engine, host, el, t, print, focusCommandLine });
   // the Laser panel (0.7 SU.772; LASER, View › More): laser-cad.js + lib/laser's copy in laser/, loaded on first use
-  host.laserPanel = async () => { if (!host.laserUi) { const { installLaser } = await import('./laser-cad.js'); host.laserUi = installLaser({ stage: ui.stage, doc, host, el, t, print, ask, focusCommandLine }); } host.laserUi.open(); };
+  host.laserPanel = async () => { if (!host.laserUi) { const { installLaser } = await import('./laser-cad.js'); host.laserUi = installLaser({ stage: ui.stage, doc, view, host, el, t, print, ask, focusCommandLine }); } host.laserUi.open(); };
   // classes (0.8 SU.912, sx-classes; CLASSES, View › More): commands + Properties › Class now, the panel (classes-ui.js) on first use
   installClasses();
   installPlan();   // after the class hook: floors stamp what it stamped
@@ -1390,6 +1493,7 @@ function init(root) {
   installConic();   // DC.122: Properties › Conic arc
   installHatchExtras();   // ORS.7: Properties › Gradient
   installVpClip();   // ORS.16: Properties › Outline
+  installVpHide();   // MW.306: Properties › Hidden in this viewport
   installWalls();
   onOpeningPick(() => { refreshGrips(); scheduleProps(); view.invalidate(); });   // PLAN2D.5
   // PLAN2D.8: the Floors panel is docked under Layers (floors-ui.js), made at start so the section and the status-bar button are there; FLOORS brings it to the front
@@ -1397,6 +1501,7 @@ function init(root) {
   host.floorsPanel = async () => { (await floorsDock()).open(); };
   floorsDock();
   CS.vpMenu = installMakeViewportMenu({ ui, view, host, engine, doc, el, t, focusCommandLine });   // PLAN2D.9
+  CS.rdrag = installRightDrag({ ui, view, host, engine, doc, settings, el, t, print, focusCommandLine, blocked: () => !!(host.ws3d?.active || CS.gripEdit || CS.pendingBox) });   // MW.179
   host.classesPanel = async () => { if (!host.classesUi) { const { installClassesPanel } = await import('./classes-ui.js'); host.classesUi = installClassesPanel({ stage: ui.stage, doc, host, el, t, print, ask, focusCommandLine }); } host.classesUi.open(); };
   // the Documents panel (0.8 SU.1058, sx-vault; DOCUMENTS): vault-ui.js + lib/vault's copy in vault/, loaded on first use
   host.vaultPanel = async () => { if (!host.vaultUi) { const { installVaultPanel } = await import('./vault-ui.js'); host.vaultUi = installVaultPanel({ stage: ui.stage, doc, host, el, t, print, ask, focusCommandLine, fileHost, openFile: (f) => openLocal(f), currentBytes }); } await host.vaultUi.open(); };
@@ -1426,7 +1531,9 @@ function init(root) {
   host.pickOfficeFile = async () => { try { const [f] = await fileHost.openFile({ types: [{ description: t('office.file.type'), extensions: ['.json'] }] }); return f || null; } catch { return null; } };   // 0.11 BK.181: OFFICESTANDARD Import
   installLayerManager({ root, doc, host, el, t, print, focusCommandLine, swatch, toHex6, nearestBasic, colorLabel });   // 0.9.1: LAYER's dialog (one place for all layer work)
   installLayerStates({ root, doc, host, el, t, print, focusCommandLine });   // ORS3.8: LAYERSTATE's dialog
+  installLinetypes({ root, doc, host, el, t, print, focusCommandLine, pickFile: (accept) => new Promise((resolve) => { const i = el('input', { type: 'file', accept }); i.addEventListener('change', () => resolve(i.files[0] || null)); i.addEventListener('cancel', () => resolve(null)); i.click(); }) });   // MW.316: LINETYPE's dialog
   installGeomCleanUi({ root, doc, host, view, engine, el, t, print, focusCommandLine });   // MW.25: CLEANUP's window (not modal)
+  installDimRebuildUi({ root, doc, host, view, el, t, print, focusCommandLine });   // MW.155: DIMREBUILD's window (not modal)
   installLayerWalkUi({ root, doc, host, view, engine, el, t, print, focusCommandLine });   // MW.24: LAYWALK's window (not modal)
   installBomDialog({ root, doc, host, el, t, print, focusCommandLine });   // 0.9.1: BOMEDIT's dialog (bomzones-ui.js)
   // the menu styles (0.5 IP.3, input-cadcraft.js + the shell's app-input-ui.js): their messages go to the status bar, and
@@ -1447,11 +1554,60 @@ function init(root) {
   const versionLabels = new VersionLabels();   // ORS5.1
   host.stampAddons = stampAddons;
   host.offerAddons = offerAddons;
-  host.setCompareMarks = (marks) => { view.compareMarks = marks; view.invalidate(false); };   // 0.8 SU.1058: vault revision compare (marks from history-ui.js marksOf)
+  let cmpBar = null;   // MW.230: the Compare with a file bar while it is open
+  host.setCompareMarks = (marks) => { if (marks) cmpBar?.close(); else if (cmpBar) return; view.compareMarks = marks; view.invalidate(false); };   // 0.8 SU.1058: vault revision compare (marks from history-ui.js marksOf)
+  // MW.230: Compare with a file (COMPAREFILE) and the revision clouds round changes of both compares
+  const readDoc = async (bytes, name) => { const d = new Doc(); d.load((await drawingOf(bytes, name)).drawing); return d; };
+  const savedNow = async () => { const c = currentBytes(); return readDoc(c.bytes, 'current.' + (c.format === 'dwg' ? 'dwg' : 'dxf')); };   // the open drawing, saved and read back, so it compares like a file
+  host.compareClouds = (result, blocks, gapText) => {
+    const raw = String(gapText ?? '').trim();
+    const gap = raw === '' ? defaultGap(doc) : parseLength(raw, unitsOf(doc.meta).lunits, doc.meta.units);
+    if (!(gap >= 0)) { print(t('cmpf.gap.bad')); return null; }
+    if (engine.busy) engine.escape();
+    const r = drawChangeClouds(doc, result, blocks, { gap, label: t('cmpf.clouds.undo') });
+    print(r.clouds ? t('cmpf.clouds.done', { n: r.clouds, layer: CLOUD_LAYER }) : t('cmpf.clouds.none'));
+    if (r.hidden) print(t('cmpf.clouds.hidden', { layer: CLOUD_LAYER }));
+    return r;
+  };
+  host.compareFileSide = (on) => cmpBar?.side(on);
+  host.compareFile = async () => {
+    let f;
+    try { [f] = await fileHost.openFile({ types: [{ description: t('files.type.drawings'), extensions: ['.dwg', '.dxf'] }] }); } catch (err) { print(t('cmpf.failed', { why: err?.message || String(err) })); return; }
+    if (!f) { focusCommandLine(); return; }
+    if (!/\.(dwg|dxf)$/i.test(f.name)) { print(t('cmpf.type', { name: f.name })); return; }
+    const asked = ask({ title: t('cmpf.ask.title'), text: t('cmpf.ask.text', { name: f.name }), buttons: [['cancel', t('opt.cancel'), 'btn-line'], ['newer', t('cmpf.ask.newer'), 'btn-line'], ['older', t('cmpf.ask.older'), 'btn-plot']] });
+    root.querySelector('.cc-ask button[data-key="older"]')?.focus();   // the usual case: the picked file is the older
+    const otherIs = await asked;
+    if (otherIs !== 'older' && otherIs !== 'newer') return;
+    cmpBar?.close();
+    print(t('hist.comparing'));
+    try {
+      const other = await readDoc(await f.bytes(), f.name), here = await savedNow();
+      const [a, b] = otherIs === 'older' ? [other, here] : [here, other];
+      const result = compareDrawings(a, b), blocks = { a: a.blocks, b: b.blocks };
+      const names = otherIs === 'older' ? { from: f.name, to: t('hist.now') } : { from: t('hist.now'), to: f.name };
+      let off = null;
+      const bar = openCompareBar({ stage: ui.stage, el, t, doc, view, print, other, otherName: f.name, otherIs, result, blocks,
+        words: () => listChangesInWords({ doc, print, t }, { ...names, result, blocks }),
+        clouds: (gapText) => { host.compareClouds(result, blocks, gapText); view.invalidate(true); },
+        gapText: String(+defaultGap(doc).toPrecision(12)),
+        onPanes: () => { renderTabs(); },
+        review: () => host.review.open({ result, blocks, newerDoc: b, otherName: f.name, otherDate: Number.isFinite(f.lastModified) ? new Date(f.lastModified).toISOString().slice(0, 10) : '' }),   // MW.449
+        onClose: () => { off?.(); cmpBar = null; host.review?.end(); focusCommandLine(); } });
+      cmpBar = bar;
+      off = doc.on((kind) => { if (kind === 'load') bar.close({ dropped: true }); });
+      const tot = result.totals;
+      print(t('cmpf.done', { ...names, added: tot.added, removed: tot.removed, changed: tot.changed }));
+    } catch (err) {
+      console.error(err);
+      print(t('cmpf.failed', { why: err?.message || String(err) }));
+    }
+    focusCommandLine();
+  };
   host.centerOn = (x, y) => { view.cx = x; view.cy = y; view.invalidate(true); };
   host.history = () => {
     let off = null;
-    const clearMarks = () => { view.compareMarks = null; view.invalidate(false); off?.(); off = null; };
+    const clearMarks = () => { if (!cmpBar) { view.compareMarks = null; view.invalidate(false); } off?.(); off = null; };
     const p = openHistory({ root, el, t, doc, print, ask, local: localHist, cloud: cloudHist, cloudRef: () => doc.meta.cloud || null, localKey: historyKey,
       labels: cloudHist ? versionLabels : null,   // ORS5.1: names for the cloud's versions, kept on this computer
       nameNow: localHist ? async (label) => { const key = historyKey(); if (!key) return null; const cur = currentBytes(); return localHist.nameCurrent({ key, name: doc.meta.name, bytes: cur.bytes, format: cur.format, label }); } : null,   // ORS5.1
@@ -1468,14 +1624,17 @@ function init(root) {
         host.setSelection(new Set()); view.fit(); view.restorePanes(doc.vports); renderTabs(); renderInfo();
         return ext === 'dwg' || ext === 'dxf';
       },
-      setMarks: (marks) => { view.compareMarks = marks; view.invalidate(false); if (marks && !off) off = doc.on((kind) => { if (kind === 'load') clearMarks(); }); },
+      setMarks: (marks) => { if (marks) cmpBar?.close(); else if (cmpBar) return; view.compareMarks = marks; view.invalidate(false); if (marks && !off) off = doc.on((kind) => { if (kind === 'load') clearMarks(); }); },
+      compareFile: true, clouds: (result, blocks, gapText) => host.compareClouds(result, blocks, gapText),   // MW.230
       centerOn: (x, y) => { view.cx = x; view.cy = y; view.invalidate(true); } });
-    return p.then(() => { clearMarks(); focusCommandLine(); });
+    return p.then((next) => { clearMarks(); focusCommandLine(); if (next === 'file') return host.compareFile(); });
   };
   host.viewportAt = (p) => viewportAt(p);
   host.enterViewport = (vp) => enterViewport(vp);
   host.leaveViewport = () => leaveViewport({ command: true });   // PSPACE
   host.viewportEntered = () => view.enteredViewport()?.vp || null;
+  host.enteredViewportInfo = () => view.enteredViewport();   // MW.306: { lay, vp }
+  host.pickHiddenAt = (p) => view.pickHidden(p);   // MW.306: VPSHOW picks among the objects the entered viewport hides
   spaceToggle = mountSpaceToggle({ root, doc, view, host, engine });
   view.isoGrid = (ctx, step, major) => drawIsoGrid(ctx, view, step, major);   // ORS.10: the grid drawn isometric while ISODRAFT is on
 
@@ -1522,7 +1681,7 @@ function init(root) {
 
 
 
-  const { oneAtATime, openPicked, openHostFile, openLocal, openLocalNow, readDrawing, dwgModel, pickPictures, pickPictureFolder, pickDrawing } = mountOpen({
+  const { oneAtATime, openPicked, openHostFile, openLocal, openLocalNow, readDrawing, dwgModel, pickPictures, pickPictureFolder, pickDrawing, importUnitsOf } = mountOpen({
     doc, view, host, engine, print, status, renderInfo, hideHint, focusCommandLine, tabs, localHist, offerAddons, renderTabs, ask, busy, root, settings,   // ORS2.13: settings.openView
     get FILE_COMMANDS() { return FILE_COMMANDS; },
     get fileHost() { return fileHost; },
@@ -1540,10 +1699,13 @@ function init(root) {
   // the app was started with or handed later (desktop double-click, an installed web app) open in tabs, and SAVE writes the
   // drawing back where it came from on the desktop (in the browser it stays a download).
   const fileHost = getHost({ app: 'cadcraft' });
+  host.backupOnSave = createBackupKeeper({ mode: () => settings.backup, fileHost, ask, print, t });   // MW.260
+  mountBackupSetting({ settingsDlg, keeper: host.backupOnSave, mode: () => settings.backup, t });
   installSystemFonts({ desktop: fileHost.desktop });   // ORS3.3: Studio gives the PDF plot its installed fonts; a browser has no such bridge, nothing changes
   setFontSources({ desktop: fileHost.desktop, shxNames: () => SHX_LIB.list().map((i) => i.name) });   // FX.831: the dropdown's SHX group and, in Studio, the computer's fonts
   host.drawingLock = installDrawingLock({ host, fileHost, doc, t, print, ask, version: new URL(import.meta.url).pathname.split('/').slice(-2, -1)[0] || null });   // ORS.27: who has a drawing open (drawing-lock-ui.js; Studio only)
   host.etransmit = installEtransmitUi({ root, el, t, doc, print, fileHost, exportSet: () => exportSet, hostFile: () => saveTargets.get(doc.meta.hostFile) || null, focusCommandLine });   // ORS2.1: pack the drawing with what it uses (etransmit-ui.js)
+  host.xrefUi = installXrefPanel({ root, el, t, doc, print, fileHost, readDrawing, pickDrawing, hostFile: () => saveTargets.get(doc.meta.hostFile) || null, redraw: () => view.invalidate(true), focusCommandLine, lockMe: () => ({ id: host.drawingLock?.selfId || '' }) });   // MW.242: the Linked drawings panel
   host.thumbnail = installThumbnailUi({ root, el, t, doc, canvases: [ui.base], openFile: (f) => openLocal(f), focusCommandLine });   // ORS.19 step 1: the preview picture Save embeds, PREVIEWFILE (thumbnail-ui.js)
   host.gisImport = installGisImportUi({ root, el, t, doc, print, view, focusCommandLine });   // ORS2.3: bring a shapefile or GeoJSON file in (gis-import-ui.js)
   const saveTargets = new Map();   // doc.meta.hostFile → the HostFile that drawing came from / was last saved to
@@ -1559,12 +1721,12 @@ function init(root) {
   CS.recoverNotes = null;
   host.recoverOpen = async () => {
     let files;
-    try { files = await fileHost.openFile({ types: [{ description: t('files.type.drawings'), extensions: ['.dwg', '.dxf'] }] }); } catch { files = []; }
+    try { files = await fileHost.openFile({ types: [{ description: t('files.type.drawings'), extensions: ['.dwg', '.dxf', '.bak', '.sv$'] }] }); } catch { files = []; }
     const hf = (files || [])[0];
     if (!hf) return null;
     let file;
     try { const b = await hf.file(); file = b instanceof File ? b : new File([b], hf.name, { lastModified: hf.lastModified || Date.now() }); } catch { await fileHost.recent.refused(hf); return { file: hf.name, failed: true, notes: [] }; }   // Owner 2026-11-28: a file this app could not open leaves Recent files (host.recent.refused)
-    if (!/\.(dwg|dxf)$/i.test(file.name)) { print(t('app.open.wrong_type', { file: file.name })); await fileHost.recent.refused(hf); return null; }
+    if (!/\.(dwg|dxf)$/i.test(file.name) && !isBackupName(file.name)) { print(t('app.open.wrong_type', { file: file.name })); await fileHost.recent.refused(hf); return null; }
     const notes = [];
     const ok = await oneAtATime(async () => { CS.recoverNotes = notes; try { return await openLocalNow(file, null); } finally { CS.recoverNotes = null; } });
     focusCommandLine();
@@ -1623,12 +1785,15 @@ function init(root) {
   if (!libraryOn) for (const b of root.querySelectorAll('[data-library], [data-cmd="LIBRARY"]')) b.hidden = true;
 
   // ---- sheet sets (track Z; sheetset-panel.js): the Sheet Set panel in the left panel; SHEETSET (SSM) shows it ----
+  installSupportFolder({ doc, engine, host, t, ask, print });   // MW.592: a set's support folder
   host.sheetSet = createSheetSetPanel({
-    root, el, t, ask, print,
+    root, el, t, ask, print, support: () => host.supportFolder,
     host: { download: (data, name) => downloadBlob(name, data, /\.pdf$/i.test(name) ? 'application/pdf' : /\.zip$/i.test(name) ? 'application/zip' : 'application/json'),
       kind: fileHost.kind, pickFolder: (o) => fileHost.pickFolder(o) },   // the desktop's folder dialog (W2.12)
     openSheet: async (file, layoutName) => {
+      if (host.supportFolder && !host.supportFolder.state().loaded) await host.supportFolder.load();   // MW.592: fonts, line types, patterns first
       await openLocal(file);
+      host.supportFolder?.intoDoc();
       const l = doc.layouts.find((x) => x.name === layoutName);
       if (l) { if (host.ws3d?.active) host.ws3d.hide(); doc.setSpace(l); applyCorner(); renderTabs(); view.fit(); }
     },
@@ -1645,6 +1810,12 @@ function init(root) {
   // ---- APPLOAD, LISP routines and their dialogs, the aliases file, DELBLOCKS' list (appload.js, session cad-lisp) ----
   installLispUi({ root, engine, host, print, ask, focusCommandLine, el });
   host.blocksPanel = installBlocksPanel({ root, doc, engine, host, view, print, el, insertBlock, readDrawing, focusCommandLine });   // ORS.23
+  host.toolPalettes = installToolPalettes({ root, doc, engine, host, view, el, t, ask, print, status, focusCommandLine, readDrawing, busy, download: downloadBlob,   // 0.14 MW.238
+    cancelPointer: () => { if (CS.drag) cancelDrag(); CS.down = null; cancelLocal(); view.invalidate(); } });
+  host.content = installContentUi({ root, el, t, doc, engine, host, print, readDrawing, unitsOf: importUnitsOf, insertBlock, busy, focusCommandLine });   // CONTENT: content from another drawing
+  host.standards = installStandardsUi({ root, el, t, doc, host, print, download: downloadBlob, userName: () => host.drawingLock?.name?.() || t('stds.user.unknown'), run: (name) => engine.run(name), focusCommandLine });   // MW.240: STANDARDS, CHECKSTANDARDS
+  host.review = installReviewUi({ root, el, t, doc, host, view, print, download: downloadBlob, userName: () => host.drawingLock?.name?.() || t('stds.user.unknown'), focusCommandLine, standardLayers: () => host.standards.standardLayers(), compareOpen: () => !!cmpBar });   // MW.449: REVIEWCHANGES
+  root.querySelector('[data-content-open]')?.addEventListener('click', () => host.content.open());
   renderBlocks();   // ORS.23
   installLispEditor({ root, engine, host, print, ask, focusCommandLine, el });   // ORS.31 (after installLispUi: the session and its worker are appload.js's)
 
@@ -1653,16 +1824,19 @@ function init(root) {
   host.autosave = autosaved;   // tests: window.cadcraft.host.autosave
 
   // ---- add-ons (0.4 part 2 A.3, session addons; docs/ADDONS-SPEC.md): CadCraft's own loader and API 1.0 (manifest "addons": "own") ----
+  const addonNotice = mountNeededNotice({ doc, print, t });
   startAddons({ doc, engine, host, print, redraw: () => view.invalidate(true), focusCommandLine,
     pickFile: (accept) => new Promise((resolve) => { const i = el('input', { type: 'file', accept }); i.addEventListener('change', () => resolve(i.files[0] || null)); i.addEventListener('cancel', () => resolve(null)); i.click(); }),
     download: downloadBlob,
     openDrawing: async (drawing, name) => { if (!tabs.pristine()) await tabs.add({ name }); doc.load({ ...drawing, meta: { ...(drawing.meta || {}), name } }); },
     control: fileHost.control,   // AC.23 (API 1.6 tools.add): add-on assistant tools, only for the add-ons the person granted
-  }).then((a) => { try { mountAddonToolGrants(a); } catch (e) { console.warn('add-on tool settings:', e); } })   // i18n-ignore (developer message)
+  }).then((a) => { try { mountAddonToolGrants(a); } catch (e) { console.warn('add-on tool settings:', e); } return a; })   // i18n-ignore (developer message)
+    .then((a) => { try { addonNotice.start(); } catch (e) { console.warn('add-on notice:', e); } return a; })   // 0.14 SZ.7: the add-ons have started: a drawing with Electrical / P&ID content and that add-on not on says so once   // i18n-ignore (developer message)
     .catch((err) => console.warn('add-ons did not start:', err));   // i18n-ignore (developer message)
 
   // ---- AI assistants and scripts (0.4 part 2 X.5, session agents; agents.js on host.js's control channel): tools only, off until Settings › Assistants ----
   installFieldsUi({ host, doc, view });   // ORS.22 (fields-ui.js): after the panels that set view.extraOverlay
+  installSelectionSets({ stage: ui.stage, doc, view, host, focusCommandLine });   // MW.190: after them too (it chains view.extraOverlay)
   installAgents({ doc, engine, host, view, print, canvases: [ui.base, ui.over], saveFile: (format) => saveFile(format || undefined),
     download: downloadBlob, report: () => CS.lastReport });
   // ---- the shell's seven modules (docs/apps/shell-modules.md § Mounting; shell-mount.js) ----

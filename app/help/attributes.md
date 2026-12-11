@@ -33,7 +33,7 @@ A selected attribute definition shows {{ui:Tag}}, {{ui:Prompt}}, {{ui:Default}} 
 
 ## Change a block: the block editor
 
-{{ui:Blocks}} › {{ui:More}} › {{ui:Edit block}} ({{cmd:BEDIT}}, `BE`) opens a block on its own: type its name (or select a reference first). A bar at the top says which block you are editing. Draw, erase and change its objects with the usual commands, and add or change attribute definitions. Then click {{ui:Save block}} (or type {{cmd:BCLOSE}} and `S`): every reference shows the change, and one {{key:Mod+Z}} undoes it all. {{ui:Discard changes}} (`BCLOSE`, `D`) leaves the block as it was.
+{{ui:Blocks}} › {{ui:More}} › {{ui:Edit block}} ({{cmd:BEDIT}}, `BE`) opens a block on its own: select a reference first (or double-click it), type the block's name (the first letters are enough), or type `P` and click a block. A bar at the top says which block you are editing. Draw, erase and change its objects with the usual commands, and add or change attribute definitions. Then click {{ui:Save block}} (or type {{cmd:BCLOSE}} and `S`): every reference shows the change, and one {{key:Mod+Z}} undoes it all. {{ui:Discard changes}} (`BCLOSE`, `D`) leaves the block as it was.
 
 When you added, removed or changed attribute definitions, saving also brings every reference in line: values you typed are
 kept, a new attribute gets its default, a removed one goes, and each attribute goes back to where the definition puts it.

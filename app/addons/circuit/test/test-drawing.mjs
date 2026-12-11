@@ -6,7 +6,7 @@
  * (plain data) → sheet gives the same nets and the same solved voltages (the difference is MEASURED and printed) for the example and six more
  * circuits; the same through a real Doc, an undo step, a move of the whole circuit, and DXF / DWG files; junction dots and the switch picture
  * are kept inside the edit's own undo step; Electrical's reader sees none of it.
- *   node public_html/assets/apps/cadcraft/dev/addons/circuit/test/test-drawing.mjs [--verbose]
+ *   node public_html/assets/apps/cadcraft/0.14/addons/circuit/test/test-drawing.mjs [--verbose]
  */
 import fs from 'node:fs';
 import path from 'node:path';

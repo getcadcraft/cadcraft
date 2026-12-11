@@ -70,6 +70,7 @@ export function mountCadCycleGrips(ctx) {
     if (CS.fracHeld && ui.input.value.includes(' ')) { submit(); setTimeout(() => click(raw), 0); return; }   // FX.531: "10 " then a click: 10 goes first, the click to the next prompt
     if (CS.pendingBox) { finishBox(CS.pendingBox, raw); return; }
     if (CS.gripEdit) { commitGrip(pointFor(raw)); return; }
+    if (engine.expects === 'raw' || engine.rawMode) { engine.rawEvent({ type: 'pick', point: { x: raw.x, y: raw.y } }); return; }   // MW.411: grread gets the pointer as it is, no snap (kept for the next grread while the routine draws)
     if (wantsPoint()) { engine.click(CS.gripEdit ? pointFor(raw) : dynPoint(pointFor(raw)), raw); return; }
     if (engine.expects === 'select') { if (cycleListAt(raw)) return; if (!engine.click(raw, raw)) startBox(raw); return; }   // ORS3.5
     if (engine.expects === 'entity') { engine.click(raw, raw); return; }
@@ -216,7 +217,7 @@ export function mountCadCycleGrips(ctx) {
     const g = CS.gripEdit; CS.gripEdit = null; view.state.hotGrip = null; view.state.preview = [];
     const e = doc.get(g.id);
     // a wall's grip: the joined walls keep their direction, a corner of two selected walls moves both, Alt breaks the joins (0.9 FX.63)
-    if (e && doc.editable(e) && !wallGripCommit(doc, g, p, { selection: host.selection, free: !!host.alt, label: t('app.grip_edit') })) doc.change(t('app.grip_edit'), () => doc.update(e.id, gripMove(e, g.key, p)));
+    if (e && doc.editable(e) && !CS.plg?.commit(g, p) && !wallGripCommit(doc, g, p, { selection: host.selection, free: !!host.alt, label: t('app.grip_edit') })) doc.change(t('app.grip_edit'), () => doc.update(e.id, gripMove(e, g.key, p)));
     updateCursorMode();
   }
   /** Esc: the typed text, then the command, then a grip move or box, then the selection (the key row's Esc too). */
@@ -229,10 +230,23 @@ export function mountCadCycleGrips(ctx) {
   }
   function rightClick() {
     if (CS.gripEdit || CS.pendingBox) { cancelLocal(); return; }
+    if (engine.rawEvent?.({ type: 'menu' })) return;   // MW.411: grread reports a right-click
     submit();   // Enter
   }
+  // MW.411: while a routine waits in grread a typed character is the routine's (the command line gets nothing, its text stays), Enter and Space are Enter; Esc goes on as always
+  document.addEventListener('keydown', (e) => {
+    if (!(engine.expects === 'raw' || engine.rawMode) || e.key === 'Escape' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+    const n = e.target;
+    if (n && n !== ui.input && n.tagName && /^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName) && n.getClientRects().length > 0) return;
+    const ev = e.key === 'Enter' || e.key === ' ' ? { type: 'enter' } : e.key.length === 1 ? { type: 'key', code: e.key.codePointAt(0) } : e.key === 'Backspace' ? { type: 'key', code: 8 } : e.key === 'Tab' ? { type: 'key', code: 9 } : null;
+    if (!ev) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    engine.rawEvent(ev);
+  }, true);
   function cancelLocal() {
     let did = false;
+    CS.plg?.hide();
+    if (CS.dynMenu) { closeDynMenu(); did = true; }
     if (CS.gripEdit) { CS.gripEdit = null; view.state.hotGrip = null; view.state.preview = []; did = true; }
     if (CS.pendingBox || view.state.box) { CS.pendingBox = null; CS.boxPrior = null; view.state.box = null; did = true; }
     updateCursorMode();
@@ -241,7 +255,8 @@ export function mountCadCycleGrips(ctx) {
 
   function refreshGrips() {
     view.state.grips = !engine.busy && host.selection.size && host.selection.size <= 200 ? view.gripsFor(host.selection) : [];
+    if (view.state.grips.length) CS.plg?.note(host.selection);   // MW.191: a polyline too large for middle grips
   }
 
-  return { cycleTab, cycledAt, gripAt, click, selectionBase, finishBox, onDynGrip, commitGrip, escapeKey, rightClick, cancelLocal, refreshGrips };
+  return { closeDynMenu, cycleTab, cycledAt, gripAt, click, selectionBase, finishBox, onDynGrip, commitGrip, escapeKey, rightClick, cancelLocal, refreshGrips };
 }

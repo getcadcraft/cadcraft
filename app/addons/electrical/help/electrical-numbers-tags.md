@@ -31,8 +31,8 @@ New coils, buttons, lamps, motors and protection devices are tagged when you pla
 - **letter + sheet + path** (default): `-K204` is a relay on sheet 2, path 4; a second one there is `-K204.2`.
 - **letter + number**: `-K1`, `-K2` …
 
-The letters follow IEC 81346-2: K relays and contactors, Q power switching, F protection, S switches and buttons, B sensors, M motors, P signals, T transformers, X terminals, A PLC. Contacts are never tagged automatically: they take their coil's tag. Terminals get the strip `-X1` and the next free number.
+The letters follow IEC 81346-2: K relays and contactors, Q power switching, F protection, S switches and buttons, B sensors, M motors, P signals, T transformers, X terminals, A PLC. Contacts are never tagged automatically: they take their coil's tag. Terminals get the strip `-X1` and the next free number (the first one not used in the strip, so a gap left by an erased terminal is filled). {{cmd:ELTAG}} then `T` (Renumber the strip) numbers every strip again 1, 2, 3 … in drawing order, closing the gaps and keeping the levels of a block together (3.1 to 3.3); it is one undo step. Renumbering changes the numbers on the drawing, so the terminal plan and parts list follow it, and wires you have already noted by terminal number need checking.
 
 ## Properties
 
-Select a symbol to see its {{ui:Electrical}} section in {{ui:Properties}}: tag, plant, location, function text, maker, part and order number, its full designation, where it is, and where its coil or contacts are. A wire shows its number and what it connects.
+Select a symbol to see its {{ui:Electrical}} section in {{ui:Properties}}: tag, plant, location, function text, maker, part and order number, its full designation, where it is, and where its coil or contacts are. A wire shows its number and what it connects. Maker, part and order number can be set once per device type in the parts catalog and picked here (see Parts catalog).

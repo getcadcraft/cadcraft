@@ -29,6 +29,7 @@
  *   moveSheet(set, id, { subset, at }) · updateSheet(set, id, patch) · addSubset(set, name, { parent }) ·
  *   renameSubset(set, id, name) · removeSubset(set, id) (its sheets move up) · renumber(set, ids, { prefix, start, step,
  *   digits }) · setProperties(set, props)
+ *   Support folder (MW.592): set.supportFolder = 'support' (a path inside the set's folder) · setSupportFolder(set, path); what it holds and how it loads: supportfolder.js
  *   Several sheets (MW.72): commonProps(set, ids) · setProps(set, ids, changes) → { set, changed } · renumberSheets(set, ids, opts) →
  *   { set, clash } · moveSheets(set, ids, subset) · removeSheets(set, ids)
  *   Numbering from fields (0.5 WL.10): set.numbering = { rule: '{DISCIPLINE}-{LEVEL}{SEQ:2}', start: 1, auto: true }.
@@ -70,6 +71,8 @@ export function cleanPath(p) {
   s = s.split('/').filter((x) => x !== '.' && x !== '').join('/');
   return s;
 }
+/** MW.592: a support folder path: inside the set's folder, no "..". */
+export const supportPath = (p) => { const s = cleanPath(p); return s.split('/').includes('..') || /^[^/]*:/.test(s) ? '' : s; };
 /** "plans/Level 1.dwg" relative to "sets/" … the folder parts of a set-relative path. */
 export const pathParts = (p) => cleanPath(p).split('/').filter(Boolean);
 const PROP_KEY = /^[A-Z][A-Z0-9_]{0,63}$/;
@@ -128,6 +131,7 @@ export function readSheetSet(text) {
     template: o.template && cleanPath(o.template.file) && str(o.template.layout) ? { file: cleanPath(o.template.file), layout: str(o.template.layout) } : null,
     sheets: sheets(o.sheets), subsets: subsets(o.subsets, 1),
     ...(cleanNumbering(o.numbering) ? { numbering: cleanNumbering(o.numbering) } : {}),
+    ...(supportPath(o.supportFolder) ? { supportFolder: supportPath(o.supportFolder) } : {}),   // MW.592
   };
   if (dropped) notes.push(t('sheetset.read.dropped', { n: dropped }));
   return { set, notes };
@@ -139,7 +143,7 @@ export function writeSheetSet(set) {
   const sub = (g) => ({ id: g.id, name: g.name, sheets: g.sheets.map(sheet), ...(g.subsets.length ? { subsets: g.subsets.map(sub) } : {}) });
   return JSON.stringify({
     format: FORMAT, version: VERSION, name: set.name, properties: set.properties || {}, layoutNames: set.layoutNames || 'number-title',
-    ...(set.template ? { template: set.template } : {}), ...(set.numbering ? { numbering: set.numbering } : {}), sheets: set.sheets.map(sheet), subsets: set.subsets.map(sub),
+    ...(set.template ? { template: set.template } : {}), ...(set.numbering ? { numbering: set.numbering } : {}), ...(set.supportFolder ? { supportFolder: set.supportFolder } : {}), sheets: set.sheets.map(sheet), subsets: set.subsets.map(sub),
   }, null, 2) + '\n';
 }
 
@@ -409,6 +413,8 @@ export function removeSheets(set, ids) {
   return n;
 }
 
+/** MW.592: the support folder (a path inside the set's folder; '' takes it off) → a new set. */
+export function setSupportFolder(set, path) { const n = clone(set); const p = supportPath(path); if (p) n.supportFolder = p; else delete n.supportFolder; return n; }
 export function setProperties(set, p) { const n = clone(set); n.properties = props(p, [], 'set'); return n; }
 
 // ---------------------------------------------------------------------------- fields (Z.3)

@@ -41,14 +41,14 @@ const ORS_DRAFT = {
 };
 
 // ORS (builder blocks): ORS.23 the Blocks panel, ORS.24 smart blocks, ORS.31 the LISP editor
-const ORS_BLOCKS = { blocks: ['blocks.palette', 'blocks.bconvert', 'blocks.bsearch', 'blocks.breplace'], tools: ['tools.lispedit'] };
+const ORS_BLOCKS = { blocks: ['blocks.palette', 'blocks.toolpalettes', 'blocks.bconvert', 'blocks.bsearch', 'blocks.breplace'], tools: ['tools.lispedit'] };
 
 // ORS (builder arrays): ORS.2 arrays that stay editable, ORS.7 gradient fills, ORS.29 the boundary from a hatch, ORS.16 clipped viewports
-const ORS_ARRAYS = { draw: ['draw.gradient'], modify: ['modify.arraypath', 'modify.arrayedit', 'modify.arrayclose', 'modify.arrayassoc', 'modify.hatchgb'], sheets: ['sheets.vpclip', 'sheets.makeviewport'] };
+const ORS_ARRAYS = { draw: ['draw.gradient', 'draw.readyoutline', 'draw.svgin'], modify: ['modify.arraypath', 'modify.arrayedit', 'modify.arrayclose', 'modify.arrayassoc', 'modify.hatchgb'], sheets: ['sheets.vpclip', 'sheets.vphide', 'sheets.vpshow', 'sheets.makeviewport'] };
 ORS_ARRAYS.sheets.push('sheets.pagesetup', 'sheets.plotstyles');   // 0.12 ORS3.1, DC.14 / ORS3.2 (builder plotstyle)
 ORS_ARRAYS.draw.push('draw.conic'); ORS_ARRAYS.modify.push('modify.tween');   // 0.12 DC.122 CONIC, DC.131 TWEEN (builder curves)
 // ORS.6 / ORS.15 / ORS.26 (builder "dims"): more dimension kinds and tools, multileader editing, annotation scales of objects
-const ORS_DIMS = { dims: ['annotate.dimordinate', 'annotate.dimarc', 'annotate.dimjogged', 'annotate.dimjogline', 'annotate.qdim', 'annotate.dimbreak', 'annotate.dimspace', 'annotate.diminspect', 'annotate.dimoverride', 'annotate.dimreassociate', 'annotate.dimdisassociate', 'annotate.centermark', 'annotate.centerline'], notes: ['annotate.mleaderedit', 'annotate.mleaderalign', 'annotate.mleadercollect', 'annotate.objectscale', 'annotate.annoallvisible'] };
+const ORS_DIMS = { dims: ['annotate.dimordinate', 'annotate.dimarc', 'annotate.dimjogged', 'annotate.dimjogline', 'annotate.qdim', 'annotate.dimbreak', 'annotate.dimspace', 'annotate.diminspect', 'annotate.dimoverride', 'annotate.dimreassociate', 'annotate.dimrebuild', 'annotate.dimdisassociate', 'annotate.centermark', 'annotate.centerline'], notes: ['annotate.chamfernote', 'annotate.mleaderedit', 'annotate.mleaderalign', 'annotate.mleadercollect', 'annotate.objectscale', 'annotate.annoallvisible'] };
 // ORS (lead, 2026-11-12): the rest of the Owner Research Suggested commands (builders cleanup, tables, textio, touch), so both ribbon
 // styles reach them through the same More lists (bin/test-app-input.mjs: every command reachable from the style's menus)
 ORS_DRAFT.modify.push('modify.overkill', 'modify.geomclean', 'modify.draworder', 'modify.texttofront', 'modify.hatchtoback', 'modify.flatten');
@@ -58,7 +58,9 @@ ORS_DRAFT.blocks.push('blocks.burst', 'blocks.ncopy', 'blocks.dataextraction', '
 ORS_DRAFT.tools.push('tools.xdlist', 'tools.xdata', 'tools.regapp');   // ORS2.11
 // cmp-integration: the eighteen select words (one "Select" panel menu), and the comparison build's other new commands
 const SEL_WORDS = ['edit.selline', 'edit.selcrv', 'edit.selarc', 'edit.selcircle', 'edit.selpoly', 'edit.selhatch', 'edit.selblock', 'edit.selpoint', 'edit.seldim', 'edit.seltext', 'edit.selcolor', 'edit.sellayer', 'edit.seldup', 'edit.selall', 'edit.selnone', 'edit.selinvert', 'edit.sellast', 'edit.selprev'];
-ORS_DRAFT.tools.push('view.isolateobjects', 'view.hideobjects', 'view.unisolateobjects', 'view.laylockfade', 'view.editfade', 'view.touch-crosshair', 'file.whohas', 'file.audit', 'file.recover');
+ORS_DRAFT.tools.push('view.isolateobjects', 'view.hideobjects', 'view.unisolateobjects', 'view.laylockfade', 'view.editfade', 'view.touch-crosshair', 'file.whohas', 'file.audit', 'file.recover', 'file.checkstandards', 'file.standards', 'file.reviewchanges');
+// 2026-12-10 (test-app-input): commands added after the lists above (MW.190 CUTBASE and SELECTIONSET, the CONTENT command) reached by both ribbon styles' More lists
+ORS_DRAFT.tools.push('blocks.content', 'edit.cut-base', 'edit.selection-sets');
 
 
 export const COMMANDS = [
@@ -95,6 +97,8 @@ export const COMMANDS = [
   C('draw.rectang', 'draw', 'bi-square', T('Draw', 'RECTANG'), tab),
   C('draw.polygon', 'draw', 'bi-hexagon', T('Draw', 'POLYGON'), tab),
   C('draw.ellipse', 'draw', 'bi-egg', T('Draw', 'ELLIPSE'), tab),
+  C('draw.svgin', 'draw', 'bi-filetype-svg', T('Draw', 'SVGIN'), tab),   // MW.310: an SVG drawing as objects
+  C('draw.readyoutline', 'draw', 'bi-star', T('Draw', 'READYOUTLINE'), tab),   // MW.307: ready outlines (star, heart, arrow, gear, slot, cross, ring, tag)
   C('draw.text', 'draw', 'bi-type', T('Draw', 'TEXT'), tab),
   C('draw.mtext', 'draw', 'bi-text-paragraph', T('Draw', 'MTEXT'), tab),
   C('draw.textstyle', 'draw', 'bi-fonts', T('Draw', 'STYLE'), tab),
@@ -206,10 +210,12 @@ export const COMMANDS = [
   C('annotate.diminspect', 'annotate', 'bi-search', T('Annotate', 'DIMINSPECT'), tab),   // ORS.6
   C('annotate.dimoverride', 'annotate', 'bi-sliders', T('Annotate', 'DIMOVERRIDE'), tab),   // ORS.6
   C('annotate.dimreassociate', 'annotate', 'bi-link-45deg', T('Annotate', 'DIMREASSOCIATE'), tab),   // ORS.6
+  C('annotate.dimrebuild', 'annotate', 'bi-magic', T('Annotate', 'DIMREBUILD'), tab),   // MW.155
   C('annotate.dimdisassociate', 'annotate', 'bi-x-circle', T('Annotate', 'DIMDISASSOCIATE'), tab),   // ORS.6
   C('annotate.centermark', 'annotate', 'bi-plus-circle', T('Annotate', 'CENTERMARK'), tab),   // ORS.6
   C('annotate.centerline', 'annotate', 'bi-dash-lg', T('Annotate', 'CENTERLINE'), tab),   // ORS.6
   C('annotate.mleaderedit', 'annotate', 'bi-arrow-up-left-circle', T('Annotate', 'MLEADEREDIT'), tab),   // ORS.15
+  C('annotate.chamfernote', 'annotate', 'bi-triangle-half', T('Annotate', 'CHAMFERNOTE'), tab),   // MW.336: a chamfer note in one pick
   C('annotate.mleaderalign', 'annotate', 'bi-align-start', T('Annotate', 'MLEADERALIGN'), tab),   // ORS.15
   C('annotate.mleadercollect', 'annotate', 'bi-collection', T('Annotate', 'MLEADERCOLLECT'), tab),   // ORS.15
   C('annotate.objectscale', 'annotate', 'bi-aspect-ratio', T('Annotate', 'OBJECTSCALE'), tab),   // ORS.26
@@ -277,11 +283,13 @@ export const COMMANDS = [
   C('blocks.ncopy', 'blocks', 'bi-box-arrow-in-down', T('Blocks', 'NCOPY'), tab),   // ORS.12
   C('blocks.count', 'blocks', 'bi-123', T('Blocks', 'COUNT'), tab),
   C('blocks.xattach', 'blocks', 'bi-paperclip', T('Blocks', 'XATTACH'), tab),
-  C('blocks.xref', 'blocks', 'bi-link-45deg', T('Blocks', 'XREF'), tab),
+  C('blocks.xref', 'blocks', 'bi-link-45deg', T('Blocks', 'XREFPANEL'), tab),
   C('blocks.delblocks', 'blocks', 'bi-trash', T('Blocks', 'DELBLOCKS'), tab),
   C('blocks.dataextraction', 'blocks', 'bi-funnel', T('Blocks', 'DATAEXTRACTION'), tab),   // ORS.11
   C('blocks.counttable', 'blocks', 'bi-list-ol', T('Blocks', 'COUNTTABLE'), tab),   // ORS.11
   C('blocks.palette', 'blocks', 'bi-grid-3x3-gap', T('Blocks', 'BLOCKSPALETTE'), tab),   // ORS.23
+  C('blocks.content', 'blocks', 'bi-file-earmark-arrow-down', T('Blocks', 'CONTENT'), tab),   // content-ui.js
+  C('blocks.toolpalettes', 'blocks', 'bi-columns-gap', T('Blocks', 'TOOLPALETTES'), tab),   // 0.14 MW.238 (toolpalettes-ui.js)
   C('blocks.bconvert', 'blocks', 'bi-magic', T('Blocks', 'BCONVERT'), tab),   // ORS.24
   C('blocks.bsearch', 'blocks', 'bi-search', T('Blocks', 'BSEARCH'), tab),   // ORS.24
   C('blocks.breplace', 'blocks', 'bi-arrow-repeat', T('Blocks', 'BREPLACE'), tab),   // ORS.24
@@ -304,12 +312,15 @@ export const COMMANDS = [
   C('layers.on', 'layers', 'bi-eye', '[data-layer-menu] [data-cmd="LAYON"]', tab),
   C('layers.thw', 'layers', 'bi-sun', '[data-layer-menu] [data-cmd="LAYTHW"]', tab),
   C('layers.mrg', 'layers', 'bi-intersect', '[data-layer-menu] [data-cmd="LAYMRG"]', tab),
+  C('layers.laytrans', 'layers', 'bi-shuffle', '[data-layer-menu] [data-cmd="LAYTRANS"]', tab),   // MW.371: translate layers to a standard
   C('layers.del', 'layers', 'bi-trash', '[data-layer-menu] [data-cmd="LAYDEL"]', tab),
   C('layers.rename', 'layers', 'bi-input-cursor-text', '[data-layer-menu] [data-cmd="RENAME"]', tab),
 
   C('sheets.layout', 'sheets', 'bi-layout-text-window', T('Sheets', 'LAYOUT'), tab),
   C('sheets.mview', 'sheets', 'bi-window', T('Sheets', 'MVIEW'), tab),
   C('sheets.vpclip', 'sheets', 'bi-crop', T('Sheets', 'VPCLIP'), tab),   // ORS.16
+  C('sheets.vphide', 'sheets', 'bi-eye-slash', T('Sheets', 'VPHIDE'), tab),   // MW.306
+  C('sheets.vpshow', 'sheets', 'bi-eye', T('Sheets', 'VPSHOW'), tab),   // MW.306
   C('sheets.makeviewport', 'sheets', 'bi-window-plus', T('Sheets', 'MAKEVIEWPORT'), tab),   // 0.12 PLAN2D.9
   C('sheets.pagesetup', 'sheets', 'bi-file-earmark-ruled', T('Sheets', 'PAGESETUP'), tab),   // 0.12 ORS3.1
   C('sheets.plotstyles', 'sheets', 'bi-palette', T('Sheets', 'PLOTSTYLES'), tab),   // 0.12 DC.14 / ORS3.2: the plot style table editor
@@ -319,6 +330,7 @@ export const COMMANDS = [
   C('edit.copy', 'edit', 'bi-clipboard', T('Edit', 'COPYCLIP'), { defKeys: ['Ctrl+C'] }),
   C('edit.paste', 'edit', 'bi-clipboard-plus', T('Edit', 'PASTECLIP'), { defKeys: ['Ctrl+V'] }),
   C('edit.cut', 'edit', 'bi-scissors', '[data-edit-menu] [data-cmd="CUTCLIP"]', { defKeys: ['Ctrl+X'] }),
+  C('edit.cut-base', 'edit', 'bi-scissors', '[data-edit-menu] [data-cmd="CUTBASE"]', tab),   // MW.190
   C('edit.paste-in-place', 'edit', 'bi-clipboard-check', '[data-edit-menu] [data-cmd="PASTEORIG"]', { defKeys: ['Ctrl+Shift+V'] }),
   C('edit.paste-picture', 'edit', 'bi-image', '[data-edit-menu] [data-paste-picture]'),   // 0.6 DF.6   // i18n-ignore (a selector)
   C('edit.paste-area', 'edit', 'bi-bounding-box', '[data-edit-menu] [data-cmd="PASTEAREA"]'),   // 0.8 D8.15: a copied area at its true size
@@ -327,6 +339,7 @@ export const COMMANDS = [
   C('edit.select-all', 'edit', 'bi-check2-all', '[data-edit-menu] [data-cmd="SELECTALL"]', { defKeys: ['Ctrl+A'] }),
   C('edit.select-none', 'edit', 'bi-x-square', '[data-edit-menu] [data-cmd="DESELECT"]', { defKeys: ['Escape'], fixed: true }),
   C('edit.qselect', 'edit', 'bi-funnel', '[data-edit-menu] [data-cmd="QSELECT"]', tab),
+  C('edit.selection-sets', 'edit', 'bi-bookmarks', '[data-edit-menu] [data-cmd="SELECTIONSET"]', tab),   // MW.190
   C('edit.similar', 'edit', 'bi-ui-checks', '[data-edit-menu] [data-cmd="SELECTSIMILAR"]', tab),
   // ORS2.8: the one-word select commands
   C('edit.selline', 'edit', 'bi-dash-lg', '[data-edit-menu] [data-cmd="SELLINE"]', tab),
@@ -377,6 +390,9 @@ export const COMMANDS = [
   C('file.previewfile', 'file', 'bi-image', T('View', 'PREVIEWFILE'), tab),   // ORS.19 step 1: look at the pictures saved in DWG / DXF files
   C('file.gisimport','file', 'bi-geo-alt', T('View', 'GISIMPORT'), tab),   // ORS2.3: bring a shapefile or GeoJSON file in
   C('file.audit', 'file','bi-clipboard2-check', T('View', 'AUDIT'), tab),   // ORS.14: check and repair the drawing (under View, More, as WHOHAS)
+  C('file.checkstandards', 'file', 'bi-list-check', T('View', 'CHECKSTANDARDS'), tab),   // MW.240
+  C('file.standards', 'file', 'bi-journal-check', T('View', 'STANDARDS'), tab),   // MW.240
+  C('file.reviewchanges', 'file', 'bi-clipboard2-data', T('View', 'REVIEWCHANGES'), tab),   // MW.449: review rules on a compare
   C('file.recover', 'file', 'bi-bandaid', T('View', 'RECOVER'), tab),   // ORS.14: open a damaged file
   C('view.turn-left', 'view', 'bi-arrow-counterclockwise', T('View', 'TURNLEFT'), tab),
   C('view.turn-right', 'view', 'bi-arrow-clockwise', T('View', 'TURNRIGHT'), tab),
@@ -409,6 +425,7 @@ export const COMMANDS = [
   C('tools.lispedit', 'tools', 'bi-code-square', T('View', 'LISPEDIT'), tab),   // ORS.31
   C('tools.shortcuts', 'tools', 'bi-keyboard', T('View', 'SHORTCUTS'), tab),
   C('file.laser', 'file', 'bi-lightning', T('View', 'LASER'), tab),   // 0.7 SU.772: the Laser panel (View › More)
+  C('file.boxjoint', 'file', 'bi-box', T('View', 'BOXJOINT'), tab),   // MW.241: a laser-cut box with finger joints (View › More)
 
   // drafting aids: the status bar's toggles (cadcraft.js keydown: F3, F7, F8, F10, F11, F12)
   C('aids.osnap', 'aids', 'bi-magnet', '[data-toggle="osnap"]', { defKeys: ['F3'] }),
@@ -451,6 +468,7 @@ export const COMMANDS = [
   C('3d.hidden', '3d', 'bi-circle', D3('VSCURRENT H'), in3d),
   C('3d.wire', '3d', 'bi-bounding-box', D3('VSCURRENT W'), in3d),
   C('3d.xray', '3d', 'bi-transparency', D3('VSCURRENT X'), in3d),
+  C('3d.concept', '3d', 'bi-palette2', D3('VSCURRENT C'), in3d),
   C('3d.glbout', '3d', 'bi-box-arrow-up-right', D3('GLBOUT'), in3d),
   C('3d.objout', '3d', 'bi-box-arrow-up-right', D3('OBJOUT'), in3d),
   C('3d.stlout', '3d', 'bi-printer', D3('STLOUT'), in3d),
@@ -486,8 +504,8 @@ const TAB_WALLS = () => rtab('walls', [
   ['walls.join', [L('wall.joinstyle'), 'wall.corner', 'wall.disallow', 'wall.joins']],   // FX.530: + Join walls (WALLJOIN)
 ]);
 
-const FILE_MENU = ['file.new', 'file.open', 'file.samples', '-', 'file.save', 'file.saveas', 'file.close', '-', 'file.plot', 'file.laser', 'file.etransmit', 'file.previewfile', 'file.gisimport', '-', 'app.settings', 'app.palette', 'app.help', 'app.about'];
-const LAYERS = ['layers.manager', 'layers.state', 'layers.iso', 'layers.uniso', 'layers.off', 'layers.frz', 'layers.mcur', 'layers.on', 'layers.thw', 'layers.mrg', 'layers.del', 'layers.rename'];
+const FILE_MENU = ['file.new', 'file.open', 'file.samples', '-', 'file.save', 'file.saveas', 'file.close', '-', 'file.plot', 'file.laser', 'file.boxjoint', 'file.etransmit', 'file.previewfile', 'file.gisimport', '-', 'app.settings', 'app.palette', 'app.help', 'app.about'];
+const LAYERS = ['layers.manager', 'layers.state', 'layers.iso', 'layers.uniso', 'layers.off', 'layers.frz', 'layers.mcur', 'layers.on', 'layers.thw', 'layers.mrg', 'layers.laytrans', 'layers.del', 'layers.rename'];
 const GEOM = ['param.horizontal', 'param.vertical', 'param.parallel', 'param.perpendicular', 'param.coincident', 'param.tangent', 'param.equal', 'param.fix', 'param.collinear', 'param.concentric', 'param.symmetric'];
 const DCONS = ['param.dclinear', 'param.dcaligned', 'param.dcangular', 'param.dcradius', 'param.dcdiameter', 'param.dcconvert'];
 const AIDS = ['aids.osnap', 'aids.grid', 'aids.gsnap', 'aids.ortho', 'aids.polar', 'aids.otrack', 'aids.dyn', 'aids.lwt'];
@@ -496,7 +514,7 @@ const TAB_3D = (names) => rtab(names[0], [
   [names[2], ['3d.union', '3d.subtract', '3d.intersect']],
   [names[3], ['3d.move', '3d.copy', '3d.rotate', '3d.erase']],
   [names[4], ['3d.orbit', '3d.view-iso', '3d.view-top', '3d.view-bottom', '3d.view-front', '3d.view-back', '3d.view-left', '3d.view-right', '3d.persp', '3d.parallel', '3d.view-all'], { mixed: true }],
-  [names[5], ['3d.shaded', '3d.edges', '3d.hidden', '3d.wire', '3d.xray'], { mixed: true }],
+  [names[5], ['3d.shaded', '3d.edges', '3d.hidden', '3d.wire', '3d.xray', '3d.concept'], { mixed: true }],
   [names[6], ['3d.glbout', '3d.objout', '3d.stlout']],
 ]);
 
