@@ -292,7 +292,7 @@ if (root) init(root);
 
 function init(root) {
   // PERF.71 round two (perf-finish-11 code): the closure's mutable state in one object (tools/perf/main-state.mjs); was one `let` each
-  const CS = { clipStore: undefined, nextPdf: undefined, accessUi: undefined, coordsNode: undefined, dynSize: undefined, typedAt: undefined, keyHintNow: undefined, statusTimer: undefined, lastRemember: undefined, lastKind: undefined, down: undefined, panning: undefined, pendingBox: undefined, gripEdit: undefined, vpCtxKey: undefined, lastRaw: undefined, cycle: undefined, drag: undefined, pinch: undefined, longPress: undefined, fitFrame: undefined, cancelEdit: undefined, snapOnceKind: undefined, acq: undefined, ptrResting: undefined, ptrRestTimer: undefined, ptrLoop: undefined, ptrLast: undefined, ptrMoved: undefined, ptrSkip: undefined, ptrMoveAt: undefined, nextGhost: undefined, lastIdleGhost: undefined, lastOffer: undefined, offerTimer: undefined, drawTimer: undefined, wallLocks: undefined, dynMenu: undefined, pasteWait: undefined, lastReport: undefined, layerCount: undefined, layerGroupsSeen: undefined, rowsFrame: undefined, ws3dLoad: undefined, targetSeq: undefined, recoverNotes: undefined, dragDepth: undefined, leaving: undefined };
+  const CS = { clipStore: undefined, nextPdf: undefined, accessUi: undefined, coordsNode: undefined, dynSize: undefined, typedAt: undefined, keyHintNow: undefined, statusTimer: undefined, lastRemember: undefined, lastKind: undefined, down: undefined, panning: undefined, chordPan: undefined, pendingBox: undefined, gripEdit: undefined, vpCtxKey: undefined, lastRaw: undefined, cycle: undefined, drag: undefined, pinch: undefined, longPress: undefined, fitFrame: undefined, cancelEdit: undefined, snapOnceKind: undefined, acq: undefined, ptrResting: undefined, ptrRestTimer: undefined, ptrLoop: undefined, ptrLast: undefined, ptrMoved: undefined, ptrSkip: undefined, ptrMoveAt: undefined, nextGhost: undefined, lastIdleGhost: undefined, lastOffer: undefined, offerTimer: undefined, drawTimer: undefined, wallLocks: undefined, dynMenu: undefined, pasteWait: undefined, lastReport: undefined, layerCount: undefined, layerGroupsSeen: undefined, rowsFrame: undefined, ws3dLoad: undefined, targetSeq: undefined, recoverNotes: undefined, dragDepth: undefined, leaving: undefined };
   const $ = (s) => root.querySelector(s);
   const ui = {
     base: $('[data-base]'), over: $('[data-over]'), stage: $('[data-stage]'),
@@ -930,6 +930,12 @@ function init(root) {
     if (e.pointerType === 'touch' && touchMove(e)) return;
     const p = pos(e);
     host.shift = e.shiftKey; host.alt = e.altKey;
+    // the middle button pressed or let go while the left is held (dragging a window or a lasso) comes as a move, not a pointerdown/up of
+    // its own (a chord): it pans as it does alone, and the window or lasso goes on where it was, as AutoCAD lets you pan while selecting
+    if (e.pointerType === 'mouse' && e.button === 1) {
+      if ((e.buttons & 4) && !CS.panning && panButton(1)) { e.preventDefault(); rememberView('pan'); CS.panning = p; CS.chordPan = true; ui.over.classList.add('is-panning'); return; }
+      if (!(e.buttons & 4) && CS.chordPan) { CS.panning = null; CS.chordPan = false; ui.over.classList.remove('is-panning'); }
+    }
     if (view.panes) { const sp = stagePos(e), hp = view.paneAt(sp.x, sp.y); if (hp !== view.hoverPane) { view.hoverPane = hp; view.invalidate(); } }
     if (CS.panning) { view.panBy(p.x - CS.panning.x, p.y - CS.panning.y); CS.panning = p; }
     else if (CS.drag) dragMove(p);
@@ -954,7 +960,11 @@ function init(root) {
     moveGate.flush();
     if (e.pointerType === 'touch' && touchUp(e)) return;
     const p = pos(e);
-    if (CS.panning) { CS.panning = null; ui.over.classList.remove('is-panning'); CS.down = null; return; }
+    if (CS.panning) {
+      const chord = CS.chordPan;
+      CS.panning = null; CS.chordPan = false; ui.over.classList.remove('is-panning');
+      if (!chord || !CS.down) { CS.down = null; return; }   // the left let go first while the middle panned: the window or lasso ends here
+    }
     if (CS.drag) { CS.down = null; finishDrag(); return; }
     if (!CS.down) return;
     const d = CS.down; CS.down = null;
