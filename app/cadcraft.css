@@ -312,6 +312,24 @@ body:not([data-shell-tb="labels"]) .cc.cc-top-compact .cc-in-tool > span {
 .cc-bedit > span { white-space: nowrap; }
 .cc-bedit > .cc-select { width: auto; max-width: 12rem; padding: .15rem .35rem; }   /* the visibility state (DB.9) */
 .cc-bedit > .cc-te-btn { white-space: nowrap; }
+/* the hatch bar (hatch-bar.js): a hatch selected, its look changed over the drawing; below the block editor's banner when both show */
+.cc-hbar { position: absolute; z-index: 3; top: .5rem; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .45rem; flex-wrap: nowrap; max-width: calc(100% - 1rem); white-space: nowrap;
+  padding: .3rem .5rem; font-size: .8125rem; color: var(--ink); background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); }
+.cc-hbar[hidden] { display: none; }
+.cc-bedit:not([hidden]) ~ .cc-hbar { margin-top: 3rem; }
+.cc-hbar-f { display: inline-flex; align-items: center; gap: .3rem; margin: 0; white-space: nowrap; }
+.cc-hbar .cc-input { width: 4.4rem; padding: .1rem .3rem; font-size: .8125rem; }
+.cc-hbar [data-hbar-tr] { width: 3.4rem; }
+.cc-hbar-more { font: inherit; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .12rem .5rem; cursor: pointer; }
+.cc-hbar select.cc-input { width: auto; max-width: 8rem; }
+.cc-hbar-pat { display: inline-flex; align-items: center; gap: .35rem; font: inherit; font-weight: 600; color: var(--ink); background: var(--sheet); border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .15rem .4rem; cursor: pointer; }
+.cc-hbar-pat:disabled { cursor: default; opacity: .7; }
+.cc-hbar-tile { width: 22px; height: 22px; border: var(--pen-1) solid var(--line); }
+.cc-hbar-x { font: inherit; color: var(--ink-2); background: none; border: 0; padding: .1rem .3rem; cursor: pointer; }
+.cc-hbar-gal { position: absolute; top: calc(100% + .25rem); left: 0; width: min(24rem, 90vw); max-height: min(22rem, 55vh); overflow: auto; padding: .5rem; background: var(--sheet); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); box-shadow: 0 .4rem 1rem rgba(0, 0, 0, .25); }
+.cc-hbar-gal[hidden] { display: none; }
+.cc-hbar-gal .cc-input { width: 100%; margin-bottom: .4rem; }
+.cc-hbar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr)); gap: .3rem; }
 .cc-inside-switch { display: inline-flex; gap: .25rem; }   /* MW.90: Show / Fade / Hide the rest */
 .cc-inside-switch > .cc-te-btn { white-space: nowrap; }
 .cc-te { position: absolute; z-index: 4; display: flex; flex-direction: column; gap: .25rem; }   /* MTEXT / TEXTEDIT in place */
@@ -1029,6 +1047,9 @@ html.cc-phone .cc-laserpanel { top: auto; bottom: .5rem; max-height: 70%; }
    the blocks. Scope: a page with a layout on, or a panels window holding the palettes. ---- */
 .ws-stage > .cc-hint { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px) + 1rem); left: calc(var(--ws-sl, 0px) + 1rem); }
 .ws-stage > .cc-doctabs { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px)); left: var(--ws-sl, 0px); right: var(--ws-sr, 0px); }
+.cc-stage.has-doctabs > .cc-hbar { top: calc(var(--cc-tabs-h) + .5rem); }
+.ws-stage > .cc-hbar { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px) + .5rem); left: calc((100% + var(--ws-sl, 0px) - var(--ws-sr, 0px)) / 2); }
+.ws-stage.has-doctabs > .cc-hbar { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px) + var(--cc-tabs-h) + .5rem); }
 body.ws-on .ws-stage.has-doctabs > .cc-canvases.ws-fill { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px) + var(--cc-tabs-h)) !important; }
 .tbx-info .cc-toggles, .ws-ribbon-box .cc-toggles { display: flex; flex-wrap: wrap; gap: .2rem; }
 .tbx-info .cc-ws-layer { min-width: 7rem; max-width: 14rem; }

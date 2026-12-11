@@ -1526,6 +1526,28 @@ export class View {
     return c ? [{ x: p.x + dv.x * c[0], y: p.y + dv.y * c[0] }, { x: p.x + dv.x * c[1], y: p.y + dv.y * c[1] }] : null;
   }
 
+  /** A command's hatch preview (HATCH and its panel): the pattern's lines, or the fill for a solid one or one too dense to draw,
+   *  in the hatch's colour, as it will be drawn; so a change of pattern, scale or colour shows before the hatch is made. */
+  drawPreviewHatches(ctx, hs) {
+    ctx.save();
+    ctx.setLineDash([]);
+    for (const e of hs) {
+      let col;
+      try { col = this.ink(resolveColor(this.doc, e)); } catch { col = this.colors.ink; }
+      let lines = null;
+      if (!e.solid) { try { lines = hatchLines(e, this.doc); } catch { lines = null; } }
+      ctx.beginPath();
+      if (lines) {
+        for (const q of lines) if (q.k === 'L') { const a = this.toScreen(q.x1, q.y1), b = this.toScreen(q.x2, q.y2); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+        ctx.strokeStyle = col; ctx.globalAlpha = 1; ctx.lineWidth = 1; ctx.stroke();
+      } else {
+        for (const l of e.loops) for (let i = 0; i + 1 < l.length; i += 2) { const q = this.toScreen(l[i], l[i + 1]); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }
+        ctx.fillStyle = col; ctx.globalAlpha = e.solid ? 0.75 : 0.35; ctx.fill('evenodd');
+      }
+    }
+    ctx.restore();
+  }
+
   traceEntity(ctx, e) {
     if (UNBOUNDED.has(e.type)) { const s = this.screenRay(e); if (s) { ctx.moveTo(s[0].x, s[0].y); ctx.lineTo(s[1].x, s[1].y); } return; }
     if (e.type === 'insert') {   // an OLE object shown as its picture (ole.js): its frame; the parts of its metafile are not what is on screen
@@ -1763,6 +1785,7 @@ export class View {
       ctx.restore();
     }
     if (st.preview.length > ghosts.length) {
+      { const hs = st.preview.filter((e) => !e.ghost && e.type === 'hatch' && e.loops?.length); if (hs.length) this.drawPreviewHatches(ctx, hs); }   // HATCH: the pattern on the area, not only its outline
       const list = st.preview.filter((e) => !e.ghost).flatMap((e) => (e.type === 'dim' ? dimParts(e, this.doc.blocks) : e.type === 'mleader' ? leaderGeometry(e) : [e]));
       ctx.strokeStyle = this.colors.ink; ctx.fillStyle = this.colors.ink; ctx.lineWidth = 1; ctx.setLineDash([]);
       ctx.beginPath();

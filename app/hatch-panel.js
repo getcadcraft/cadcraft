@@ -11,7 +11,8 @@
  * Patterns: libraryEntries (hatch-lib.js): the built-in ones, brick and timber at real size, a .pat file's, "My patterns" and the
  * drawing's own. Recent patterns are kept in this browser (localStorage "cadcraft.hatch.recent"); so is where the panel was dragged.
  */
-import { libraryEntries, entryLines, previewPrims } from './hatch-lib.js';
+import { libraryEntries } from './hatch-lib.js';
+import { drawPatternTile, gradualScale } from './hatch-bar.js';   // the tiles' pictures; the scale's arrows step gradually (… 0.9, 1, 2 …)
 import { realName } from './hatch-real.js';
 import { mmPerUnit } from './fill-edit.js';
 
@@ -30,7 +31,6 @@ export function installHatchPanel({ root, doc, host, el, t, has, colorLabel, pic
   const icon = (n) => el('i', { className: 'bi bi-' + n, 'aria-hidden': 'true' });   // i18n-ignore (icon class)
   const loadRecent = () => { try { const a = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, MAX_RECENT) : []; } catch { return []; } };
   const saveRecent = (a) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify(a.slice(0, MAX_RECENT))); } catch { /* storage off */ } };
-  const inkColor = () => '#17202b';   // the tiles are white in every theme, so the lines are dark (the theme's ink is light on a dark screen)
   /** The browser's colour picker: '#rrggbb', or null when closed without a choice. */
   const nativeColor = (start) => new Promise((done) => {
     const inp = el('input', { type: 'color', value: start, style: 'position:fixed;left:-99px;top:0;opacity:0' });
@@ -42,21 +42,6 @@ export function installHatchPanel({ root, doc, host, el, t, has, colorLabel, pic
     inp.click();
   });
   const words = (name) => { const k = 'hatch.pat.' + name.toLowerCase(); return has && has(k) ? t(k) : ''; };
-
-  function drawPreview(canvas, e, mm) {
-    const size = canvas.width, g = canvas.getContext('2d');
-    g.clearRect(0, 0, size, size);
-    g.fillStyle = '#fff'; g.fillRect(0, 0, size, size);
-    if (e.kind === 'gradient') { const gr = g.createLinearGradient(0, 0, size, 0); gr.addColorStop(0, '#2f6fd6'); gr.addColorStop(1, '#f2f6ff'); g.fillStyle = gr; g.fillRect(0, 0, size, size); return; }
-    g.strokeStyle = inkColor(); g.fillStyle = inkColor(); g.lineWidth = 1;
-    if (e.kind === 'solid') { g.fillRect(0, 0, size, size); return; }
-    const lines = e.lines ? entryLines(e, mm) : null;
-    if (!lines) return;
-    const p = previewPrims(lines, size);
-    g.beginPath();
-    for (const s of p.prims) if (s.k === 'L') { g.moveTo(s.x1, size - s.y1); g.lineTo(s.x2, size - s.y2); }
-    g.stroke();
-  }
 
   host.hatchPanel = ({ engine, refresh, count }) => {
     const E = engine;
@@ -104,7 +89,7 @@ export function installHatchPanel({ root, doc, host, el, t, has, colorLabel, pic
     const status = el('span', { className: 'cc-hp-status', role: 'status', 'aria-live': 'polite', dataset: { hpStatus: '' } });
 
     const changed = () => { refresh(); showProps(); };
-    scaleIn.addEventListener('change', () => { const v = +scaleIn.value; if (v > 0) S.scale = v; changed(); });
+    gradualScale(scaleIn, { get: () => (S.scale > 0 ? S.scale : 1), set: (v) => { S.scale = v; changed(); } });   // each step drawn at once
     angleIn.addEventListener('change', () => { const v = +angleIn.value; if (Number.isFinite(v)) S.angle = ((v % 360) + 360) % 360 * Math.PI / 180; changed(); });
     trIn.addEventListener('change', () => { const s = trIn.value.trim(); if (!s) delete S.tr; else { const v = Math.round(+s); if (Number.isFinite(v)) S.tr = Math.max(0, Math.min(90, v)); } changed(); });
     islandSel.addEventListener('change', () => { S.island = islandSel.value; changed(); });
@@ -176,7 +161,7 @@ export function installHatchPanel({ root, doc, host, el, t, has, colorLabel, pic
     }
     const tile = (e, small = false) => {
       const c = el('canvas', { width: small ? 32 : 48, height: small ? 32 : 48, className: 'cc-hp-prev', 'aria-hidden': 'true' });
-      drawPreview(c, e, mm);
+      drawPatternTile(c, e, mm);
       const on = e.name === current();
       const b = el('button', { type: 'button', role: 'option', 'aria-selected': String(on), className: 'cc-hp-tile' + (small ? ' is-small' : '') + (on ? ' is-on' : ''), title: e.name + (words(e.name) ? ' — ' + words(e.name) : e.description ? ' — ' + e.description : ''), dataset: { hpName: e.name } },
         c, el('span', { className: 'cc-hp-name' }, labelOf(e)));
