@@ -152,7 +152,7 @@ export function mountPropsNone(ctx) {
     const orient = el('select', { className: 'cc-select', id: 'cc-sheet-orient' },
       el('option', { value: 'landscape', selected: !portrait }, t('props.sheet.landscape')), el('option', { value: 'portrait', selected: portrait }, t('props.sheet.portrait')));
     const repaper = () => {
-      const key = paper.value || lay.paper.key;
+      const key = paper.value || (paperByKey(lay.paper.key) ? lay.paper.key : '');   // a custom paper (cust:…): only the orientation turns
       if (!key) { const p = lay.paper, want = orient.value === 'portrait'; if (want !== (p.h > p.w)) patchLayout({ paper: { ...p, w: p.h, h: p.w } }, 'SHEET SIZE'); return; }
       const np = makePaper(key, orient.value === 'portrait');
       patchLayout({ paper: { ...np, x0: lay.paper.x0, y0: lay.paper.y0 } }, 'SHEET SIZE');

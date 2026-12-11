@@ -3,7 +3,9 @@
  * plot.js — plotting for the CadCraft drafting app: a sheet → a vector PDF (or a preview on a
  * canvas). No DOM needed for the PDF: bin/test-cadcraft.mjs runs it in Node.
  *
- *   layoutSheet(doc, layout)                      a layout at 1:1 — its viewports show the model
+ *   layoutSheet(doc, layout, frame?)              a layout at 1:1 — its viewports show the model. frame (or the sheet's page setup,
+ *                                                 pagesetup.js): { area: 'layout'|'extents'|'window', window (sheet units), n (1:n,
+ *                                                 null = fit), paper?, margins?, offset? } plots only that part of the sheet
  *   modelSheet(doc, { area, paper, portrait, n }) the model on a paper size, at 1:n or fitted (n = null)
  *   displayList(doc, sheet, { mono, style })      what to draw, in millimetres on the sheet; `style` = a plot style table
  *                                                 (plotstyle.js: each colour's pen sets the printed colour and lineweight),
@@ -35,6 +37,7 @@ import { peekVector, preparePdfs } from './pdfhost.js';
 import { emitPdf } from './pdf-emit.js';
 import { textLayout, lineLeft, textCorners, viewportCorners, viewportMatrix, mMul, mApply, FONT_EM, fontEm, emptyBounds, growPt, validBounds, primBounds, clipInfinite } from './geom.js';
 import { UNIT_MM, makePaper, sOf, nOf, scaleLabel } from './sheets.js';
+import { findSetup, paperFor } from './pagesetup.js';
 import { fillRichLine, fillPlainLine, runColor, UNDERLINE_DROP, UNDERLINE_HAIR } from './mtext-draw.js';
 import { plainVisual, runVisual, hasGlyph, hasRtl } from './bidi-text.js';   // ORS.17: right-to-left text
 import { STACK_SCALE } from './geom.js';
@@ -58,7 +61,7 @@ const MARGIN = 5;   // mm round a model plot (most printers cannot print to the 
 // ---------------------------------------------------------------------------
 // Sheets
 
-export function layoutSheet(doc, layout) {
+export function layoutSheet(doc, layout, frame) {
   const p = layout.paper, k = UNIT_MM[p.unit];
   const toMm = [k, 0, 0, k, -p.x0 * k, -p.y0 * k];
   const views = [];
@@ -83,7 +86,53 @@ export function layoutSheet(doc, layout) {
     views.push({ cloud: true, clip: viewportOutline(e).map((q) => mApply(toMm, q)) /* ORS.16: its outline */, m: mMul(toMm, viewportMatrix(e)), entities: seenBy(e), frozen: frozenSet(e, !!doc.meta?.floors, vpLtScale(doc, e)), ...(adj ? { adj } : {}) });
   }
   views.push({ clip: null, m: toMm, entities: layout.entities.values() });
-  return { w: p.w * k, h: p.h * k, views, name: layout.name };
+  const whole = { w: p.w * k, h: p.h * k, views, name: layout.name };
+  const f = frame === undefined ? frameOfSetup(doc, layout) : frame;
+  if (!f || !f.area || f.area === 'layout') return whole;
+  let area = f.area === 'window' ? f.window : null;
+  if (f.area === 'extents') {   // the extents of what is on the sheet (paper space), viewports included
+    area = emptyBounds();
+    for (const e of layout.entities.values()) { let b = null; try { b = entityBounds(e, doc.blocks); } catch { /* no box */ } if (b && validBounds(b)) { growPt(area, b.minX, b.minY); growPt(area, b.maxX, b.maxY); } }
+  }
+  if (!area || !validBounds(area) || !(area.maxX > area.minX) || !(area.maxY > area.minY)) return whole;
+  // the part, in mm on the sheet, put on the paper: at 1:n (n = 1: the sheet's own size) or fitted, centred or at the offset
+  const a = { minX: (area.minX - p.x0) * k, minY: (area.minY - p.y0) * k, maxX: (area.maxX - p.x0) * k, maxY: (area.maxY - p.y0) * k };
+  const pp = f.paper || { w: p.w, h: p.h, unit: p.unit }, kp = UNIT_MM[pp.unit] || 1, W = pp.w * kp, H = pp.h * kp;
+  const mg = f.margins || { left: MARGIN, bottom: MARGIN, right: MARGIN, top: MARGIN };
+  const sFit = Math.min((W - mg.left - mg.right) / (a.maxX - a.minX), (H - mg.bottom - mg.top) / (a.maxY - a.minY));
+  const s = f.n ? 1 / f.n : sFit;
+  const px = mg.left + (W - mg.left - mg.right) / 2 + (f.offset ? f.offset.x : 0), py = mg.bottom + (H - mg.bottom - mg.top) / 2 + (f.offset ? f.offset.y : 0);
+  const T = [s, 0, 0, s, px - (a.minX + a.maxX) / 2 * s, py - (a.minY + a.maxY) / 2 * s];
+  const box = { minX: Math.max(mg.left, T[4] + a.minX * s), minY: Math.max(mg.bottom, T[5] + a.minY * s), maxX: Math.min(W - mg.right, T[4] + a.maxX * s), maxY: Math.min(H - mg.top, T[5] + a.maxY * s) };
+  const rect = [{ x: box.minX, y: box.minY }, { x: box.maxX, y: box.minY }, { x: box.maxX, y: box.maxY }, { x: box.minX, y: box.maxY }];
+  const moved = views.map((v) => ({ ...v, m: mMul(T, v.m), clip: v.clip ? clipToBox(v.clip.map((q) => mApply(T, q)), box) : rect })).filter((v) => v.clip.length >= 3);
+  return { w: W, h: H, views: moved, name: layout.name, scale: { s, n: 1 / s, label: f.n ? '1:' + fmt(f.n, 4) : (s >= 1 ? fmt(s, 4) + ':1' : '1:' + fmt(1 / s, 4)) + ' (fitted)', fits: s <= sFit * (1 + 1e-9) }, framed: true };
+}
+
+/** What part of a sheet its page setup plots (layoutSheet's frame), or null for the whole sheet. */
+export function frameOfSetup(doc, layout) {
+  const ps = doc.meta?.pageSetups, setup = layout?.pageSetup ? findSetup(ps, layout.pageSetup) : null;
+  if (!setup || (setup.area !== 'window' && setup.area !== 'extents')) return null;
+  const pp = paperFor(ps, setup);
+  return { area: setup.area, window: setup.window || null, n: setup.scale || null, margins: pp.margins, offset: setup.center ? null : { x: setup.ox || 0, y: setup.oy || 0 } };
+}
+
+/** A polygon cut to an axis-aligned box (Sutherland–Hodgman; the box is convex). */
+function clipToBox(poly, b) {
+  let out = poly;
+  const edges = [[(q) => q.x >= b.minX, (p, q) => ({ x: b.minX, y: p.y + (q.y - p.y) * (b.minX - p.x) / (q.x - p.x) })],
+    [(q) => q.x <= b.maxX, (p, q) => ({ x: b.maxX, y: p.y + (q.y - p.y) * (b.maxX - p.x) / (q.x - p.x) })],
+    [(q) => q.y >= b.minY, (p, q) => ({ x: p.x + (q.x - p.x) * (b.minY - p.y) / (q.y - p.y), y: b.minY })],
+    [(q) => q.y <= b.maxY, (p, q) => ({ x: p.x + (q.x - p.x) * (b.maxY - p.y) / (q.y - p.y), y: b.maxY })]];
+  for (const [inside, cut] of edges) {
+    const src = out; out = [];
+    for (let i = 0; i < src.length; i++) {
+      const p = src[(i + src.length - 1) % src.length], q = src[i];
+      if (inside(q)) { if (!inside(p)) out.push(cut(p, q)); out.push(q); } else if (inside(p)) out.push(cut(p, q));
+    }
+    if (!out.length) break;
+  }
+  return out;
 }
 
 /**

@@ -22,7 +22,7 @@ export function installPageSetup({ root, doc, host, el, t, print, pickFile, focu
   const scaleLabel = (s) => (s.scale ? (scaleList(doc).find((x) => Math.abs(x.n - s.scale) < 1e-6 * s.scale)?.label || '1:' + Number(s.scale.toPrecision(6))) : t('pagesetup.scale.fit'));
   const plotLabel = (s) => t('pagesetup.area.' + s.area) + (s.area === 'layout' ? '' : ', ' + scaleLabel(s));
 
-  host.pageSetup = () => new Promise((done) => {
+  host.pageSetup = (c = null) => new Promise((done) => {
     let sel = currentName(doc) || listSetups(doc.meta.pageSetups)[0]?.name || '';
     let editing = null;   // { from: name | null }
     const note = el('p', { className: 'cc-note', 'aria-live': 'polite', dataset: { psNote: '' } });
@@ -78,7 +78,8 @@ export function installPageSetup({ root, doc, host, el, t, print, pickFile, focu
         ...field('orient', t('pagesetup.f.orient'), sel2('orient', [['landscape', t('ui.landscape')], ['portrait', t('ui.portrait')]], s.orient)),
         ...field('area', t('pagesetup.f.area'), sel2('area', AREAS.map((a) => [a, t('pagesetup.area.' + a)]), s.area)),
         ...field('window', t('pagesetup.f.window'), el('div', { className: 'cc-row', dataset: { psWindowRow: '' } },
-          ...['minX', 'minY', 'maxX', 'maxY'].map((k) => { const n = inp('w-' + k, 'text', s.window ? String(s.window[k]) : '', { size: 7, 'aria-label': t('pagesetup.f.window.' + k.replace(/([XY])$/, '-$1').toLowerCase()) }); f['w-' + k] = n; return n; }))),
+          ...['minX', 'minY', 'maxX', 'maxY'].map((k) => { const n = inp('w-' + k, 'text', s.window ? String(s.window[k]) : '', { size: 7, 'aria-label': t('pagesetup.f.window.' + k.replace(/([XY])$/, '-$1').toLowerCase()) }); f['w-' + k] = n; return n; }),
+          ...(c ? [(f.pick = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { psAct: 'pick' }, title: t('pagesetup.pick.title') }, t('pagesetup.pick')))] : []))),
         ...field('scale', t('pagesetup.f.scale'), sel2('scale', [['', t('pagesetup.scale.fit')], ...scaleList(doc).map((x) => [String(x.n), x.label]), ...(s.scale && !scaleList(doc).some((x) => Math.abs(x.n - s.scale) < 1e-6 * s.scale) ? [[String(s.scale), '1:' + Number(s.scale.toPrecision(6))]] : [])], s.scale ? String(s.scale) : '')),
         ...field('center', t('pagesetup.f.center'), el('span', { className: 'cc-pbool' }, (f.center = el('input', { type: 'checkbox', id: 'cc-pgs-center', checked: s.center, dataset: { psField: 'center' } })))),
         ...field('offset', t('pagesetup.f.offset'), el('div', { className: 'cc-row' }, (f.ox = inp('ox', 'text', s.ox, { size: 6, 'aria-label': t('pagesetup.f.ox') })), (f.oy = inp('oy', 'text', s.oy, { size: 6, 'aria-label': t('pagesetup.f.oy') })))),
@@ -94,6 +95,22 @@ export function installPageSetup({ root, doc, host, el, t, print, pickFile, focu
         f.scale.disabled = f.area.value === 'layout';
       };
       f.area.addEventListener('change', sync); f.center.addEventListener('change', sync); sync();
+      // "Pick <": the dialog hides, two corners in the drawing (on the open sheet or in the model), and it comes back with the window filled in
+      f.pick?.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        dlg.close();
+        try {
+          const a = await c.point(t('app.specify_first_corner_area'));
+          c.preview((cur) => [{ type: 'poly', closed: true, pts: [{ x: a.x, y: a.y }, { x: cur.x, y: a.y }, { x: cur.x, y: cur.y }, { x: a.x, y: cur.y }] }]);
+          const b = await c.point(t('app.specify_opposite_corner'), { base: a });
+          c.preview(null);
+          const r6 = (v) => String(Math.round(v * 1e6) / 1e6);
+          if (Math.abs(b.x - a.x) > 1e-9 && Math.abs(b.y - a.y) > 1e-9) {
+            f['w-minX'].value = r6(Math.min(a.x, b.x)); f['w-minY'].value = r6(Math.min(a.y, b.y)); f['w-maxX'].value = r6(Math.max(a.x, b.x)); f['w-maxY'].value = r6(Math.max(a.y, b.y));
+          }
+        } catch { c.preview?.(null); /* Esc: the window stays as it was */ }
+        dlg.showModal();
+      });
       ok.addEventListener('click', () => {
         const win = f.area.value === 'window' ? { minX: num(f['w-minX'].value, NaN), minY: num(f['w-minY'].value, NaN), maxX: num(f['w-maxX'].value, NaN), maxY: num(f['w-maxY'].value, NaN) } : null;
         const st = { paper: f.paper.value, w: s.w, h: s.h, orient: f.orient.value, area: f.area.value, window: win, scale: f.scale.value ? +f.scale.value : null, center: f.center.checked, ox: num(f.ox.value), oy: num(f.oy.value), style: f.style.value, pen: +f.pen.value };
@@ -208,6 +225,43 @@ export function mountPlotSetups({ ui, doc, host, el, t, print, plotUi, getWindow
   const nameIn = el('input', { type: 'text', className: 'cc-input', maxLength: 64, placeholder: t('pagesetup.plot.name.ph'), 'aria-label': t('pagesetup.plot.name.ph'), dataset: { plotSetupName: '' } });
   const row = el('div', { className: 'cc-props', dataset: { plotSetupRow: '' } }, el('label', { htmlFor: 'cc-plot-setup' }, t('pagesetup.plot.label')), el('div', { className: 'cc-row' }, select, bUpd, bMan),
     el('label', {}, t('pagesetup.plot.save.label')), el('div', { className: 'cc-row' }, nameIn, bSave));
+  // "New size…" in the paper list: name, width, height and margin; kept in the drawing and on this computer (for the next drawings)
+  const npName = el('input', { type: 'text', className: 'cc-input', maxLength: 64, placeholder: t('pagesetup.paper.name'), 'aria-label': t('pagesetup.paper.name'), dataset: { plotNewPaper: 'name' } });
+  const npMm = (k, ph, v = '') => el('input', { type: 'text', className: 'cc-input', size: 5, value: v, placeholder: ph, 'aria-label': ph, inputmode: 'decimal', dataset: { plotNewPaper: k } });
+  const npW = npMm('w', t('pagesetup.paper.w')), npH = npMm('h', t('pagesetup.paper.h')), npM = npMm('m', t('pagesetup.paper.margin'), '5');
+  const npOk = mkBtn('paper-save', t('pagesetup.paper.save'), t('pagesetup.paper.save.title')), npNo = mkBtn('paper-cancel', t('pagesetup.cancel'), '');
+  const newRow = el('div', { className: 'cc-row', hidden: true, dataset: { plotNewPaperRow: '' } }, npName, npW, el('span', {}, '×'), npH, npM, npOk, npNo);
+  plotUi.paper.parentNode.insertBefore(newRow, plotUi.paper.nextSibling);
+  let paperBefore = '';
+  plotUi.paper.addEventListener('focus', () => { paperBefore = plotUi.paper.value; });
+  plotUi.paper.addEventListener('change', () => {
+    if (plotUi.paper.value !== '__new__') { paperBefore = plotUi.paper.value; newRow.hidden = true; ensureInDoc(plotUi.paper.value); return; }
+    plotUi.paper.value = paperBefore; newRow.hidden = false; npName.focus();
+  });
+  npNo.addEventListener('click', () => { newRow.hidden = true; });
+  npOk.addEventListener('click', () => {
+    const m = num(npM.value, 0);
+    const r = addPaper(ps(), { name: npName.value.trim(), w: num(npW.value, NaN), h: num(npH.value, NaN), margins: { left: m, bottom: m, right: m, top: m } });
+    if (!r.ok) { plotUi.status.textContent = t('pagesetup.err.paper.' + r.error); return; }
+    doc.change(t('pagesetup.undo.paper'), () => storeList(doc, r.ps));
+    saveMine(r.paper);
+    fillPapers();
+    plotUi.paper.value = 'cust:' + r.paper.name; newRow.hidden = true; npName.value = npW.value = npH.value = '';
+    plotUi.paper.dispatchEvent(new Event('change'));
+    plotUi.status.textContent = t('pagesetup.paper.added', { name: r.paper.name });
+  });
+  /** The papers a person made, kept on this computer for the next drawings. */
+  const MINE = 'cadcraft.papers';
+  const mine = () => { try { return (JSON.parse(localStorage.getItem(MINE) || '[]') || []).filter((p) => p && p.name); } catch { return []; } };
+  const saveMine = (p) => { try { localStorage.setItem(MINE, JSON.stringify([...mine().filter((x) => x.name.toLowerCase() !== p.name.toLowerCase()), p].slice(-100))); } catch { /* no storage: in the drawing only */ } };
+  /** A paper of this computer chosen in a drawing that lacks it goes into the drawing (and so into its DWG). */
+  function ensureInDoc(key) {
+    const m = /^cust:(.*)$/.exec(key || '');
+    if (!m || (ps().papers || []).some((p) => p.name.toLowerCase() === m[1].toLowerCase())) return;
+    const def = mine().find((p) => p.name.toLowerCase() === m[1].toLowerCase());
+    const r = def ? addPaper(ps(), def) : null;
+    if (r?.ok) doc.change(t('pagesetup.undo.paper'), () => storeList(doc, r.ps));
+  }
   const opts = ui.plot.querySelector('.cc-plot-opts');
   opts.insertBefore(row, opts.querySelector('[data-plot-what]').nextSibling);
   const modelBox = ui.plot.querySelector('[data-plot-model]');
@@ -218,9 +272,18 @@ export function mountPlotSetups({ ui, doc, host, el, t, print, plotUi, getWindow
   for (const i of [ox, oy]) i.addEventListener('change', () => { save(); update(); });
 
   function fillPapers() {
-    const keep = plotUi.paper.value;
-    plotUi.paper.replaceChildren(...paperDefs(ps()).map((p) => el('option', { value: p.key }, p.label)));
+    const keep = plotUi.paper.value, defs = paperDefs(ps());
+    const extra = mine().filter((p) => !defs.some((d) => d.key === 'cust:' + p.name)).map((p) => el('option', { value: 'cust:' + p.name }, p.name + ' (' + p.w + ' × ' + p.h + ' mm)'));
+    plotUi.paper.replaceChildren(...defs.map((p) => el('option', { value: p.key }, p.label)), ...extra, el('option', { value: '__new__', dataset: { plotPaperNew: '' } }, t('pagesetup.paper.new')));
     if ([...plotUi.paper.options].some((o) => o.value === keep)) plotUi.paper.value = keep;
+  }
+  /** A paper by its key: the standard ones, the drawing's and this computer's. → { name, w, h, margins } | null */
+  function paperOf(key) {
+    if (!key) return null;
+    const d = paperDefs(ps()).find((p) => p.key === key);
+    if (d) return { name: d.custom ? key.slice(5) : d.label, w: d.w, h: d.h, margins: d.margins };
+    const m = /^cust:(.*)$/.exec(key), p = m ? mine().find((x) => x.name.toLowerCase() === m[1].toLowerCase()) : null;
+    return p ? { name: p.name, w: p.w, h: p.h, margins: p.margins } : null;
   }
   function fillRow() {
     const names = listSetups(ps()).filter((s) => doc.layout ? true : s.area !== 'layout');
@@ -229,10 +292,19 @@ export function mountPlotSetups({ ui, doc, host, el, t, print, plotUi, getWindow
     bUpd.disabled = !select.value;
   }
   /** The dialog's choices as a setup state. */
-  const read = () => ({ paper: plotUi.paper.value, orient: plotUi.orient.value, area: doc.layout ? 'layout' : plotUi.area.value, window: plotUi.area.value === 'window' ? getWindow() : null,
+  const read = () => ({ paper: plotUi.paper.value === '__new__' ? '' : plotUi.paper.value, orient: plotUi.orient.value, area: plotUi.area.value, window: plotUi.area.value === 'window' ? getWindow() : null,
+    ...(doc.layout ? { w: doc.layout.paper.w * (doc.layout.paper.unit === 'in' ? 25.4 : 1), h: doc.layout.paper.h * (doc.layout.paper.unit === 'in' ? 25.4 : 1) } : {}),
     scale: plotUi.scale.value ? +plotUi.scale.value : null, center: centre.checked, ox: num(ox.value), oy: num(oy.value), style: plotUi.style.value, pen: +plotUi.pen.value,
     tile: !!plotUi.tile?.checked, overlap: plotUi.overlap ? num(plotUi.overlap.value) : 10, skipEmpty: !!plotUi.skipEmpty?.checked });   // MW.61
   function write(s, withStyle = true) {   // withStyle: false when the dialog only opens (the sheet's or the model's own table choice stays)
+    if (doc.layout) {
+      if (s.area !== 'display') plotUi.area.value = s.area;
+      setWindow(s.area === 'window' && s.window ? s.window : null);
+      const v = s.area === 'layout' ? '1' : s.scale ? String(s.scale) : '';
+      if (v && ![...plotUi.scale.options].some((o) => o.value === v)) plotUi.scale.append(el('option', { value: v }, '1:' + v));
+      plotUi.scale.value = v;
+      centre.checked = s.center; ox.value = String(s.ox); oy.value = String(s.oy); sync();
+    }
     if (!doc.layout) {
       if ([...plotUi.paper.options].some((o) => o.value === s.paper)) plotUi.paper.value = s.paper;
       plotUi.orient.value = s.orient;
@@ -289,11 +361,15 @@ export function mountPlotSetups({ ui, doc, host, el, t, print, plotUi, getWindow
     extras() {
       const key = plotUi.paper.value, out = {};
       const custom = key.startsWith('cust:');
-      if (custom) { const p = paperFor(ps(), { paper: key, w: 0, h: 0, orient: plotUi.orient.value }); out.paper = p; out.margins = p.margins; }
+      if (custom) {
+        const own = paperOf(key), p = own && !paperDefs(ps()).some((d) => d.key === key) ? { key, unit: 'mm', w: plotUi.orient.value === 'portrait' ? own.h : own.w, h: plotUi.orient.value === 'portrait' ? own.w : own.h, x0: 0, y0: 0, margins: own.margins } : paperFor(ps(), { paper: key, w: 0, h: 0, orient: plotUi.orient.value });
+        out.paper = p; out.margins = p.margins;
+      }
       if (!centre.checked) out.offset = { x: num(ox.value), y: num(oy.value) };
       return out;
     },
     read,
+    paperOf,
   };
   void DEFAULT_MARGIN;
   return host.plotSetups;

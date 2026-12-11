@@ -27,6 +27,9 @@ export function attachSheetTab(ctx, b, lay) {
     right: () => { say(moveLayout(doc, lay, 'right')); rerender(); },
     last: () => { say(moveLayout(doc, lay, 'end')); rerender(); },
     new: () => ctx.engine.run('NEWLAYOUT'),
+    // as in AutoCAD: this sheet's page setup and plot (the sheet opens first)
+    pagesetup: () => { if (doc.layout !== lay) goTo(lay); ctx.engine.run('PAGESETUP'); },
+    plot: () => { if (doc.layout !== lay) goTo(lay); ctx.engine.run('PLOT'); },
   };
 
   function renameInline() {
@@ -54,6 +57,8 @@ export function attachSheetTab(ctx, b, lay) {
       el('hr'),
       item('first', 'bi-chevron-bar-left', t('layoutops.first'), i <= 0), item('left', 'bi-chevron-left', t('layoutops.left'), i <= 0),
       item('right', 'bi-chevron-right', t('layoutops.right'), i >= n - 1), item('last', 'bi-chevron-bar-right', t('layoutops.last'), i >= n - 1),
+      el('hr'),
+      item('pagesetup', 'bi-file-earmark-ruled', t('layoutops.pagesetup')), item('plot', 'bi-printer', t('layoutops.plot')),
       el('hr'),
       item('new', 'bi-plus-lg', t('layoutops.new')));
     menu.style.position = 'fixed';

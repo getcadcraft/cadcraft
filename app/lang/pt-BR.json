@@ -13434,5 +13434,16 @@
   "laser.place-off": "O trabalho está posicionado fora da mesa: mova-o de volta ou pressione Redefinir. Nada é salvo ou enviado até que esteja sobre a mesa.",
   "laser.place-refused": "Não salvo nem enviado: o trabalho está posicionado fora da mesa.",
   "laser.undo-place": "Posicionar o trabalho",
-  "laser.saved-placed": "G-code salvo ({n} linhas). O trabalho está posicionado: defina o zero de trabalho no canto X0 Y0 da mesa antes de executá-lo."
+  "laser.saved-placed": "G-code salvo ({n} linhas). O trabalho está posicionado: defina o zero de trabalho no canto X0 Y0 da mesa antes de executá-lo.",
+  "layoutops.pagesetup": "Configurar página…",
+  "layoutops.plot": "Plotar…",
+  "plot.area.layout": "A folha inteira (layout)",
+  "plot.sheet.part": "Escala {scale} da folha.",
+  "plot.sheet.part.toobig": "Escala {scale} da folha: a área passa do papel e sai cortada.",
+  "pagesetup.paper.new": "Novo tamanho…",
+  "pagesetup.paper.margin": "margem",
+  "pagesetup.paper.save": "Salvar papel",
+  "pagesetup.paper.save.title": "Guarda o tamanho no desenho e neste computador, para usar nos próximos desenhos",
+  "pagesetup.pick": "Selecionar <",
+  "pagesetup.pick.title": "Escolher a janela clicando em dois cantos no desenho"
 }
