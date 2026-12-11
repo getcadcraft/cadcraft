@@ -1850,8 +1850,8 @@ section('The sample drawings (0.6 DF.9; samples/, made once by tools/cadcraft-te
 section('DWG from R12 and earlier: a plain refusal (0.6 DF.11)');
 {
   const { preR13 } = await load('dwg-import.js');
-  ok(preR13('AC1009') === 'R11 / R12' && preR13('AC1006') === 'R10' && preR13('AC2.10') === '2.1' && preR13('MC0.0\0') === '1.0' && preR13('AC1012') === null && preR13('AC1032') === null && preR13('') === null,
-    'R12 and earlier are recognised by their first six bytes; R13 and later are not');
+  ok(preR13('AC1011') === 'R12 (late)' && preR13('AC2.10') === '2.1' && preR13('MC0.0\0') === '1.0' && preR13('AC1009') === null && preR13('AC1006') === null && preR13('AC1012') === null && preR13('AC1032') === null && preR13('') === null,
+    'releases older than R13 are recognised by their first six bytes; R10 and R12 (AC1006, AC1009: read since CVT.3) and R13 and later are not');
   ok(/R11 \/ R12/.test(EN('app.open.pre_r13', { release: 'R11 / R12', version: 'AC1009' })) && /DXF/.test(EN('app.open.pre_r13', { release: 'x', version: 'y' })), 'the message names the release and says to save as DXF or a newer DWG');
 }
 

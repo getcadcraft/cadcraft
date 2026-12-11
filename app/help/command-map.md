@@ -16,7 +16,7 @@ The few that are not the same, or not built:
 - **TABLE** is not built; {{cmd:XREF}}, {{cmd:SPLINE}} and {{cmd:WBLOCK}} are.
 - A routine's own commands (AutoLISP `C:NAME`) show up after you load it with {{cmd:APPLOAD}}; they are not listed here.
 
-## All commands (477)
+## All commands (481)
 
 | Command | Short names | What it does |
 |---|---|---|
@@ -199,6 +199,7 @@ The few that are not the same, or not built:
 | `GCTANGENT` |  | Constraint: a line and a circle or arc (or two of them) stay tangent |
 | `GCVERTICAL` |  | Constraint: a line (or two points) stays vertical |
 | `GDSIN` | `GDS` | View an IC layout (a GDSII stream file): every layer and datatype as a drawing layer, flat, in user units; for viewing and measuring only (lab spike) |
+| `GEOGRAPHICLOCATION` | `GEO` | the drawing's location: opens the coordinate system part of Map layers, or sets it from an EPSG number or pasted text |
 | `GEOMCONSTRAINT` | `GCON` | Geometric constraints: horizontal, vertical, parallel, tangent, coincident… |
 | `GISIMPORT` | `GIS`, `SHPIN` | GISIMPORT: bring a shapefile or GeoJSON file into the drawing. |
 | `GLBOUT` |  | Export the 3D model as GLB (glTF) |
@@ -253,7 +254,7 @@ The few that are not the same, or not built:
 | `LIBRARY` | `LIB` | The library panel: place items, check for updates, credits |
 | `LIMITS` |  | Set the drawing limits: ON, OFF, or the lower-left and upper-right corners. With the limits ON, points outside them are refused |
 | `LINE` | `L` | Straight segments, each its own object |
-| `LINETYPE` | `LT`, `CELTYPE` | The linetype new objects get (by layer, by block, or a named one) |
+| `LINETYPE` | `LT`, `CELTYPE` | The Linetype manager: load, make and save linetypes, and choose the one new objects get (-LINETYPE asks at the command line) |
 | `LINKVIEWS` | `SYNCVIEWS` | Pan and zoom every pane together (split screen), to compare two drawings or revisions |
 | `LISPEDIT` | `VLIDE` | LISPEDIT (or VLIDE) opens the LISP editor: a window to write, load and try a routine. Load into the drawing reads every form, as loading the file with APPLOAD does, and makes its commands. Run selection evaluates the selected forms, or the form the cursor is in. The console shows what the routine printed and each error with its line. The matching parenthesis is marked as you type and Enter indents the new line. New, Open and Save work on a .lsp file. The lists beside the text show the functions the routine defines, the ones it calls that this LISP does not have yet, and every function it has. The window does not block the drawing, so a routine can ask for points; Stop or Esc ends a routine that is running. |
 | `LIST` | `LI`, `LS` | Describe objects in the history |
@@ -262,7 +263,6 @@ The few that are not the same, or not built:
 | `LWEIGHT` | `LW`, `LINEWEIGHT` | The lineweight new objects get (by layer, by block, default, or mm) |
 | `MAKEVIEWPORT` | `MKVP` | Make a viewport from a rectangle in model space: pick or draw the rectangle, choose the sheet (or New) and the scale, and the viewport shows exactly that window at that scale. You can also right-click a rectangle and choose Make viewport. |
 | `MAPLAYERS` | `ML`, `GEOMAP` | map layers under the model space: the drawing’s coordinate system, tiles, WMS, WMTS, ArcGIS, pictures |
-| `GEOGRAPHICLOCATION` | `GEO` | the drawing’s location: opens the coordinate system part of Map layers, or sets it from an EPSG number or pasted text |
 | `MARKMENU` |  | Open the marking menu, a ring of commands at the pointer (also Alt+M); switched on in Settings |
 | `MASSPROP` |  | MASSPROP: section properties of regions and closed objects: area, perimeter, centroid, moments and product of inertia, radii of gyration and the principal axes. Exact for lines and arcs. It can write the report to a text file. |
 | `MATCHPROP` | `MA`, `PAINTER` | Match properties: copy one object's layer, color and more onto others (MA) |
@@ -287,6 +287,7 @@ The few that are not the same, or not built:
 | `NEW` |  | Start a new drawing |
 | `NEWLAYOUT` |  | A new sheet with a title block and a viewport |
 | `OBJECTSCALE` | `OBJSCALE` | Annotation scales of annotative text and dimensions: add a scale, delete one, add the current scale, or list them (each viewport shows them at the size for its own scale) |
+| `OBJMENU` |  | Open the object menu for the selected objects: the commands that fit their kind, the general ones and layer, color, linetype and lineweight; switched on in Settings |
 | `OBJOUT` |  | Export the 3D model as OBJ |
 | `OFFICESTANDARD` | `OFFSTD` | The office standard: text heights on paper, layers, title block fields and templates in one record. Shows the one in force and where it comes from; Import a .json record into this drawing, add the office layers the drawing lacks, list the title block fields. |
 | `OFFSET` | `O` | Parallel copies at a distance |
@@ -358,6 +359,7 @@ The few that are not the same, or not built:
 | `REINIT` |  | Reload your aliases file |
 | `RENAME` | `-RENAME`, `REN` | Rename a layer or a block (every object or reference follows) |
 | `REVCLOUD` | `RC` | Revision cloud: round a rectangle, a polygon, a freehand path or an object (RC) |
+| `REVIEWCHANGES` | `REVIEW` | Run review rules on what changed between two drawings and list the findings (REVIEWCHANGES) |
 | `REVOLVE` | `REV` | Turn closed 2D objects about an axis into solids (3D) |
 | `ROTATE` | `RO` | Rotate objects about a base point |
 | `SAMPLES` | `SAMPLE` | Open one of CadCraft's sample drawings (an architectural set, an as-built) to learn from |
@@ -460,7 +462,7 @@ The few that are not the same, or not built:
 | `VPORTS` | `VIEWPORTS` | Split the drawing area into panes, each with its own view (on a sheet: a viewport, as MVIEW) |
 | `VPSHOW` | `VPS` | Show objects hidden in a viewport again: the ones you pick, or all of them |
 | `VPVIEW` |  | Set what a viewport shows: pick a window on the model |
-| `VSCURRENT` | `VS`, `SHADEMODE` | Visual style of the 3D view: shaded, edges, hidden line, wireframe, X-ray, Conceptual (`C`) |
+| `VSCURRENT` | `VS`, `SHADEMODE` | Visual style of the 3D view: shaded, edges, hidden line, wireframe, X-ray |
 | `WALL` | `WA` | Draw 2D walls like a polyline. They join, and carry doors and windows. |
 | `WALLARC` | `WARC` | Draw an arc of walls. Plan walls are straight, so the arc is drawn as short straight walls (15 degrees each) that join. |
 | `WALLDELSEG` |  | Delete a piece of a wall between two points. What is left stays as one or two walls. |
