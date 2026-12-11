@@ -3113,7 +3113,7 @@ section('Entering a viewport: MSPACE, PSPACE, pan and zoom through it (0.5 VP.4;
   host.enterViewport = (e) => v.enterViewport(e);
   host.leaveViewport = () => { const pv = v.pendingViewport(); if (pv) doc.change('Viewport view', () => doc.update(pv.vp.id, { ...pv.vp, cx: pv.cx, cy: pv.cy, s: pv.s }, pv.lay.entities)); v.leaveViewport(); };
   host.viewportEntered = () => v.enteredViewport()?.vp || null;
-  host.onCommand = (name) => { if (name && !['UNDO', 'U', 'REDO'].includes(name)) { const pv = v.pendingViewport(); if (pv) { doc.change('Viewport view', () => doc.update(pv.vp.id, { ...pv.vp, cx: pv.cx, cy: pv.cy, s: pv.s }, pv.lay.entities)); v.entered.base = { cx: pv.cx, cy: pv.cy, s: pv.s }; } } };   // as cadcraft.js commitViewport
+  host.onCommand = (name) => { if (name && !['REDO', 'MREDO'].includes(name)) { const pv = v.pendingViewport(); if (pv) { doc.change('Viewport view', () => doc.update(pv.vp.id, { ...pv.vp, cx: pv.cx, cy: pv.cy, s: pv.s }, pv.lay.entities)); v.entered.base = { cx: pv.cx, cy: pv.cy, s: pv.s }; } } };   // as cadcraft.js commitViewport
   const paperOf = (q) => { const P = v.paperView(); return { x: (q.x - P.cx) * P.zoom + v.w / 2, y: v.h / 2 - (q.y - P.cy) * P.zoom }; };
   const M0 = G.viewportMatrix(vp);
   await type('MSPACE');
@@ -3150,6 +3150,15 @@ section('Entering a viewport: MSPACE, PSPACE, pan and zoom through it (0.5 VP.4;
   ok(near(v.zoom, z1 * 4), 'a scale changed while inside (Properties): the view follows at once');
   doc.undo();
   ok(near(v.zoom, z1), 'and undoing it brings the view back');
+  // Ctrl+Z (U) inside: the pan and zoom since the last command go back first, as their own step; the next U takes the command
+  const nU = doc.model.size, zU = v.zoom;
+  await type('L', '100,300', '900,300', '');
+  v.zoomAt(500, 350, 3);
+  ok(near(v.zoom, zU * 3) && doc.model.size === nU + 1, 'a line drawn inside, then a zoom');
+  await type('U');
+  ok(near(v.zoom, zU) && doc.model.size === nU + 1 && v.pendingViewport() === null, 'U inside a viewport takes back the zoom first; the line stays', JSON.stringify({ zoom: v.zoom / zU, n: doc.model.size - nU }));
+  await type('U');
+  ok(near(v.zoom, zU) && doc.model.size === nU, 'the next U takes back the line');
   await type('PS');
   // a locked viewport: pan and zoom move the sheet, the viewport keeps its view
   const vl = doc.get(vp.id);
