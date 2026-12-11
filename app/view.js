@@ -929,7 +929,7 @@ export class View {
   glStats() { const st = this._gl?.stats; if (!st) return null; const o = { ...st }; for (const k in st) st[k] = 0; return o; }
 
   /** ORS.5 / ORS.28: what the picture depends on besides the drawing's version: the session's hidden objects (objhide.js) and the locked-layer fade (lockedlayers.js). */
-  orsKey() { return ':' + (this.doc.orsHiddenVersion || 0) + ':' + (this.orsLockFade || 0) + (this.doc.refEdit ? ':r' + insideKey(this.insideSet, 'ref') : '') + (this.insideNow ? ':v' + insideKey(this.insideSet, 'vp') : ''); }   // MW.90: the rest while inside counts too
+  orsKey(map = null) { const re = this.doc.refEdit, now = this.insideNow; return ':' + (this.doc.orsHiddenVersion || 0) + ':' + (this.orsLockFade || 0) + (re && (!map || map === re.map) ? ':r' + insideKey(this.insideSet, 'ref') : '') + (now && (!map || map === now.map) ? ':v' + insideKey(this.insideSet, 'vp') : ''); }   // MW.90: the rest while inside counts too — only for the space it pales (insideOpts): the model's picture inside an entered viewport is the same one a pick reads, not built again on every redraw and every pointer move
   /** MW.90: the options walkSteps takes for how the rest of `map` looks while a block is edited in place or a sheet viewport is entered (never for plots). */
   insideOpts(map) {
     const S = this.insideSet, o = {}, re = this.doc.refEdit, now = this.insideNow;
@@ -973,7 +973,7 @@ export class View {
 
   /** What a space's picture depends on: its objects (the model's own version: a sheet-only step keeps it), pictures, hidden and faded objects. */
   cacheKey(map) {
-    return (map === this.doc.model ? 'm' + this.doc.modelVersion : this.doc.version) + ':' + (this.doc.pictureVersion || 0) + this.orsKey();   // ORS.5 / ORS.28; WL.14
+    return (map === this.doc.model ? 'm' + this.doc.modelVersion : this.doc.version) + ':' + (this.doc.pictureVersion || 0) + this.orsKey(map);   // ORS.5 / ORS.28; WL.14
   }
   /**
    * 0.11 PERF.9 / PERF.30 (perf-finish-11): build the open space's picture in slices of about `budget` ms (slices.js) before it is first
