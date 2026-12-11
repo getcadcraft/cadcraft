@@ -520,7 +520,9 @@ function init(root) {
     addCommandHook: (fn) => commandHooks.add(fn),   // the first-drawing tour hears commands end (tour.js, 0.7 D7.06)
     onCommand(name) {
       for (const f of commandHooks) { try { f(name); } catch { /* a hook's mistake never stops a command */ } }
-      if (name && !['UNDO', 'U', 'REDO', 'MREDO'].includes(name)) commitViewport();   // VP.4: the viewport's new view is its own undo step
+      // VP.4: the viewport's new view is its own undo step. UNDO and U write it too, so Ctrl+Z inside a viewport takes back
+      // the pan and zoom since the last command first, as AutoCAD does (REDO must not: a new step would end the redo list)
+      if (name && !['REDO', 'MREDO'].includes(name)) commitViewport();
       if (!name) { acquired.length = 0; CS.tempTrack = []; view.state.track = null; host.track = null; }   // tracking points last one command (host.track: 0.12 #1976)
       for (const b of root.querySelectorAll('[data-cmd]:not([role="menuitem"])')) b.setAttribute('aria-pressed', String(!!name && lookup(b.dataset.cmd.split(' ')[0])?.name === name));
       if (name) hideHint();
