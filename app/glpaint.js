@@ -228,7 +228,7 @@ export class GlPaint {
   /** → a painter, or null where the card cannot do it (no WebGL2, no float targets, a software renderer). `onChange()`: the context was lost or came back. */
   static make(opts = {}) {
     if (typeof document === 'undefined') return null;
-    try { const p = new GlPaint(opts); return p.ok ? p : null; } catch (err) { console.warn('glpaint: not used —', err?.message || err); return null; }
+    try { const p = new GlPaint(opts); GlPaint.why = p.ok ? '' : 'not ready'; return p.ok ? p : null; } catch (err) { GlPaint.why = String(err?.message || err); console.warn('glpaint: not used —', GlPaint.why); return null; }
   }
 
   constructor({ onChange = null } = {}) {

@@ -95,6 +95,11 @@ export function mountCadTextEdit(ctx) {
   }
 
   function moveCursor(raw) {
+    const tm = performance.now();
+    try { moveCursorNow(raw); } finally { const ms = performance.now() - tm; if (ms > 30) view.logFrame?.('pointer', tm, ms, { pick: Math.round(view.pickMs || 0) }); }
+  }
+  function moveCursorNow(raw) {
+    view.pickMs = 0;
     view.state.cursor = raw;
     let p = raw;
     if (wantsPoint()) p = ctx.dynPoint(pointFor(raw)); else view.state.snap = null;
@@ -106,7 +111,7 @@ export function mountCadTextEdit(ctx) {
     const light = ctx.governor.light, was = light ? [view.state.hover, view.state.preview, view.state.snap, view.state.track] : null;
     const idle = !wantsPoint() && !view.state.box;
     if (light && idle && !CS.cycle && !CS.ptrResting) { view.state.hover = null; clearTimeout(CS.ptrRestTimer); CS.ptrRestTimer = setTimeout(pointerRested, 90); }
-    else view.state.hover = idle ? (CS.cycle ? CS.cycle.ids[CS.cycle.i] : view.pick(raw)) : null;
+    else { const tp = performance.now(); view.state.hover = idle ? (CS.cycle ? CS.cycle.ids[CS.cycle.i] : view.pick(raw)) : null; view.pickMs = performance.now() - tp; }
     if (CS.gripEdit) {
       const e = doc.get(CS.gripEdit.id);
       const own = CS.plg?.preview(CS.gripEdit, p);   // MW.191: a polyline's grip, in the mode chosen from its menu
