@@ -241,26 +241,50 @@ export function packGeo(items, { pageRows = PAGE_ROWS } = {}) {
  * laid over it (glpaint.js).
  */
 export class BoxIndex {
-  constructor(x0 = 0, y0 = 0, w = 1, h = 1, n = 64) {
+  // A cell holding more than SPLIT boxes becomes an 8 × 8 grid of its own (at most 4 levels): in a big drawing whose text sits in a
+  // small part of its extents, nearly every box fell in one cell of the 64 × 64 grid and each query walked thousands of them (a
+  // double-click in a sheet's view held the page for 7 s). The answers are the same: an overlap is still checked box by box.
+  constructor(x0 = 0, y0 = 0, w = 1, h = 1, n = 64, depth = 0) {
     this.gx = x0; this.gy = y0; this.n = n; this.fw = n / Math.max(w, 1e-300); this.fh = n / Math.max(h, 1e-300);
+    this.cw = Math.max(w, 1e-300) / n; this.ch = Math.max(h, 1e-300) / n; this.depth = depth;
     this.cells = new Array(n * n).fill(null);
     this.count = 0; this.minSeq = Infinity;
   }
   cell(v, o, f) { const c = Math.floor((v - o) * f); return c < 0 ? 0 : c >= this.n ? this.n - 1 : c; }
   add(b, seq) {
     if (!(b.x1 >= b.x0) || !(b.y1 >= b.y0)) return;
-    const e = [b.x0, b.y0, b.x1, b.y1, seq];
-    const i0 = this.cell(b.x0, this.gx, this.fw), i1 = this.cell(b.x1, this.gx, this.fw), j0 = this.cell(b.y0, this.gy, this.fh), j1 = this.cell(b.y1, this.gy, this.fh);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) (this.cells[j * this.n + i] ||= []).push(e);
-    this.count++; if (seq < this.minSeq) this.minSeq = seq;
+    this.file([b.x0, b.y0, b.x1, b.y1, seq]);
   }
-  hit(b, seq) {
-    if (!this.count || seq <= this.minSeq || !(b.x1 >= b.x0) || !(b.y1 >= b.y0)) return -1;
+  file(e) {
+    const i0 = this.cell(e[0], this.gx, this.fw), i1 = this.cell(e[2], this.gx, this.fw), j0 = this.cell(e[1], this.gy, this.fh), j1 = this.cell(e[3], this.gy, this.fh);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = j * this.n + i, c = this.cells[k];
+      if (c instanceof BoxIndex) { c.file(e); continue; }
+      const list = c || (this.cells[k] = []);
+      list.push(e);
+      if (list.length > BoxIndex.SPLIT && this.depth < 4 && !list.wide) {
+        const sub = new BoxIndex(this.gx + i * this.cw, this.gy + j * this.ch, this.cw, this.ch, 8, this.depth + 1);
+        // boxes covering the whole cell would go into all 64 sub-cells: when nearly all are like that, splitting does not help.
+        // Counted before the sub-grid is filled: filling it first let each of its cells try the same split, down to the last level
+        if (sub.spread(list) > 32 * list.length) list.wide = true;
+        else { for (const x of list) sub.file(x); this.cells[k] = sub; }
+      }
+    }
+    this.count++; if (e[4] < this.minSeq) this.minSeq = e[4];
+  }
+  /** How many cells of this grid the boxes in `list` would go into, all told (a wide box counts once per cell). */
+  spread(list) {
+    let t = 0;
+    for (const e of list) t += (this.cell(e[2], this.gx, this.fw) - this.cell(e[0], this.gx, this.fw) + 1) * (this.cell(e[3], this.gy, this.fh) - this.cell(e[1], this.gy, this.fh) + 1);
+    return t;
+  }
+  hit(b, seq, best = -1) {
+    if (!this.count || seq <= this.minSeq || !(b.x1 >= b.x0) || !(b.y1 >= b.y0)) return best;
     const i0 = this.cell(b.x0, this.gx, this.fw), i1 = this.cell(b.x1, this.gx, this.fw), j0 = this.cell(b.y0, this.gy, this.fh), j1 = this.cell(b.y1, this.gy, this.fh);
-    let best = -1;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const c = this.cells[j * this.n + i];
       if (!c) continue;
+      if (c instanceof BoxIndex) { best = c.hit(b, seq, best); if (best === seq - 1) return best; continue; }
       for (const e of c) if (e[4] < seq && e[4] > best && e[0] <= b.x1 && e[2] >= b.x0 && e[1] <= b.y1 && e[3] >= b.y0) { best = e[4]; if (best === seq - 1) return best; }
     }
     return best;
@@ -272,11 +296,13 @@ export class BoxIndex {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const c = this.cells[j * this.n + i];
       if (!c) continue;
+      if (c instanceof BoxIndex) { set = c.hits(b, seq, set); continue; }
       for (const e of c) if (e[4] < seq && e[0] <= b.x1 && e[2] >= b.x0 && e[1] <= b.y1 && e[3] >= b.y0 && !(set && set.has(e[4]))) (set ||= new Set()).add(e[4]);
     }
     return set;
   }
 }
+BoxIndex.SPLIT = 128;
 
 // ---- what the painter works out per redraw (kept here so Node can test it) ----
 

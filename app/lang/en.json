@@ -16422,5 +16422,7 @@
   "dxf.save.wipeout": {
     "one": "{n} wipeout was saved as its frame, a closed polyline: DXF R12 has no wipeout. Save as DXF 2000 or DWG to keep it.",
     "other": "{n} wipeouts were saved as their frames, closed polylines: DXF R12 has no wipeout. Save as DXF 2000 or DWG to keep them."
-  }
+  },
+  "plot.preview.rough": "Simplified preview (large drawing): blocks smaller than {mm} mm on the paper are left out of it. The PDF is complete.",
+  "plot.full.making": "Building the full plot…"
 }

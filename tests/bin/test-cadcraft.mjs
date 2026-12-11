@@ -9666,6 +9666,21 @@ section('The picture for the graphics card: records, cover, pages; the painter w
     const set = ix.hits(b(18, 18, 19, 19), 9);
     ok(ix.hit(b(18, 18, 19, 19), 3) === 2 && ix.hit(b(18, 18, 19, 19), 2) === 0 && ix.hit(b(18, 18, 19, 19), 0) === -1 && ix.hit(b(50, 50, 60, 60), 9) === -1 && ix.hit(b(85, 85, 200, 200), 9) === 5 && set.size === 2 && set.has(0) && set.has(2) && ix.hits(b(50, 50, 60, 60), 9) === null,
       'which earlier runs\' texts a box lies over (the painter puts those texts on the canvas first)');
+    // a crowded cell becomes a grid of its own; boxes covering a whole cell do not split it (nor each of its sub-cells, level after level)
+    let r = 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    const bs = [];
+    for (let i = 0; i < 6000; i++) { const big = i % 25 === 0, x = big ? rnd() * 50 : 40 + rnd() * 5, y = big ? rnd() * 50 : 40 + rnd() * 5, s = big ? 30 + rnd() * 60 : rnd() * 0.3; bs.push(b(x, y, x + s, y + s)); }
+    const t0 = Date.now(), dense = new BoxIndex(0, 0, 100, 100);
+    bs.forEach((q, i) => dense.add(q, i));
+    const took = Date.now() - t0;
+    let same = true;
+    for (let k = 0; k < 400 && same; k++) {
+      const x = 39 + rnd() * 7, y = 39 + rnd() * 7, q = b(x, y, x + rnd(), y + rnd()), seq = 1 + Math.floor(rnd() * 6000);
+      let best = -1, n = 0;
+      for (let i = 0; i < seq; i++) { const e = bs[i]; if (e.x0 <= q.x1 && e.x1 >= q.x0 && e.y0 <= q.y1 && e.y1 >= q.y0) { best = i; n++; } }
+      same = dense.hit(q, seq) === best && (dense.hits(q, seq)?.size || 0) === n;
+    }
+    ok(dense.cells.some((c) => c instanceof BoxIndex) && same && took < 2000, 'a crowded cell is split into a grid of its own; the answers are those of a box-by-box search, and wide boxes do not make it split level after level', took + ' ms');
   }
   // ---- the painter itself, on a card that only writes down what it is told; the canvas path beside it
   const { View } = await load('view.js');

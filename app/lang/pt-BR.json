@@ -13434,5 +13434,7 @@
   "laser.place-off": "O trabalho está posicionado fora da mesa: mova-o de volta ou pressione Redefinir. Nada é salvo ou enviado até que esteja sobre a mesa.",
   "laser.place-refused": "Não salvo nem enviado: o trabalho está posicionado fora da mesa.",
   "laser.undo-place": "Posicionar o trabalho",
-  "laser.saved-placed": "G-code salvo ({n} linhas). O trabalho está posicionado: defina o zero de trabalho no canto X0 Y0 da mesa antes de executá-lo."
+  "laser.saved-placed": "G-code salvo ({n} linhas). O trabalho está posicionado: defina o zero de trabalho no canto X0 Y0 da mesa antes de executá-lo.",
+  "plot.preview.rough": "Prévia simplificada (desenho grande): blocos menores que {mm} mm no papel não aparecem nela. O PDF sai completo.",
+  "plot.full.making": "Montando a plotagem completa…"
 }

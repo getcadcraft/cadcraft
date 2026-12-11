@@ -43,6 +43,26 @@ export function mountPlot(ctx) {
   plotUi.pen.append(...PEN_WIDTHS.map((w) => el('option', { value: String(w) }, w.toFixed(2) + ' mm')));
   const plotPrefs = (() => { try { return JSON.parse(localStorage.getItem('cadcraft.plot') || '{}'); } catch { return {}; } })();
   let plotState = null;   // { c, win, list, sheet, done }
+  /** A big drawing (over 150,000 objects, those inside blocks counted): the preview is simplified. Kept per version. */
+  let bigMemo = null;
+  function isBig() {
+    if (bigMemo?.doc === doc && bigMemo.version === doc.version) return bigMemo.big;
+    let n = doc.model.size;
+    for (const b of doc.blocks.values()) { n += b.entities?.length || 0; if (n > 150000) break; }
+    bigMemo = { doc, version: doc.version, big: n > 150000 };
+    return bigMemo.big;
+  }
+  /** The model's extents: the view's while it shows the model; otherwise the plot's, kept while the drawing does not change
+   *  (working them out builds the whole plot: 11 s in a drawing of 800,000 objects in blocks, on every change in the dialog). */
+  let extMemo = null;
+  function modelExt() {
+    const v = host.modelExtents?.();
+    if (v && v.maxX > v.minX && v.maxY > v.minY) return v;
+    if (extMemo?.doc === doc && extMemo.version === doc.version) return extMemo.b;
+    const b = extentsOf(doc);
+    extMemo = { doc, version: doc.version, b };
+    return b;
+  }
 
   function plotDialog(c) {
     fieldsAuto(doc, 'p');   // ORS.22: fields update before a plot when the drawing's setting says so
@@ -301,7 +321,7 @@ export function mountPlot(ctx) {
   function currentSheet() {
     const lay = doc.layout;
     if (lay) return { sheet: layoutSheet(doc, lay), info: '' };
-    const area = plotUi.area.value === 'window' ? plotState?.win : plotUi.area.value === 'display' ? host.viewExtents() : extentsOf(doc);
+    const area = plotUi.area.value === 'window' ? plotState?.win : plotUi.area.value === 'display' ? host.viewExtents() : modelExt();
     if (!area) return { sheet: null, info: plotUi.area.value === 'window' ? t('app.pick_window_plot') : t('app.there_nothing_plot_yet') };
     const sheet = modelSheet(doc, { area, paper: plotUi.paper.value, portrait: plotUi.orient.value === 'portrait', n: plotUi.scale.value ? +plotUi.scale.value : null, ...(host.plotSetups?.extras() || {}) });   // ORS3.1: a person's own paper, its margins, the offset
     const mm = (v) => fmt(Math.round(v * 10) / 10);
@@ -348,8 +368,12 @@ export function mountPlot(ctx) {
     const btns = [plotUi.save, plotUi.open, plotUi.png, plotUi.svg, plotUi.dwf, plotUi.html, plotUi.print];
     for (const b of btns) b.disabled = true;
     plotState.list = null;
-    runSliced(displayListSteps(doc, sheet, { style: style || builtinTable('colour'), shareBlocks: true }), { budget: 30, signal: job.signal }).then((list) => {   // ORS2.12: repeated blocks written once in the PDF
+    // a big drawing: the preview leaves out blocks smaller than 1.5 of its pixels (rough); download, plot and print build the full list
+    const rough = isBig(), kPx = Math.min((cv.width - 24 * dpr) / sheet.w, (cv.height - 24 * dpr) / sheet.h), cull = rough && kPx > 0 ? 1.5 * dpr / kPx : 0;
+    if (rough) plotUi.info.textContent = [plotUi.info.textContent, t('plot.preview.rough', { mm: fmt(Math.round(cull * 10) / 10) })].filter(Boolean).join(' ');
+    runSliced(displayListSteps(doc, sheet, { style: style || builtinTable('colour'), shareBlocks: !rough, cull }), { budget: 30, signal: job.signal }).then((list) => {   // ORS2.12: repeated blocks written once in the PDF
       if (job.signal.aborted || plotState !== st) return null;
+      if (rough) list.rough = true;
       plotState.list = list; plotState.sheet = sheet;
       for (const b of btns) b.disabled = false;
       const pad = 12 * dpr, k = Math.min((cv.width - 2 * pad) / list.w, (cv.height - 2 * pad) / list.h);
@@ -363,7 +387,7 @@ export function mountPlot(ctx) {
 
   /** Tile over pages: the plan from the area, the grid in the info line and the preview. */
   function updateTiled() {
-    const area = plotUi.area.value === 'window' ? plotState?.win : plotUi.area.value === 'display' ? host.viewExtents() : extentsOf(doc);
+    const area = plotUi.area.value === 'window' ? plotState?.win : plotUi.area.value === 'display' ? host.viewExtents() : modelExt();
     const off = (v) => { plotUi.save.disabled = plotUi.open.disabled = plotUi.png.disabled = plotUi.svg.disabled = plotUi.dwf.disabled = plotUi.html.disabled = plotUi.print.disabled = v; };
     const cv = plotUi.canvas, box = cv.parentElement.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
     cv.width = Math.round(box.width * dpr); cv.height = Math.round(box.height * dpr);
@@ -412,7 +436,25 @@ export function mountPlot(ctx) {
   /** The plot's file name without its extension (the drawing, and the sheet when a layout is open). */
   const plotBase = () => (doc.meta.name || 'Drawing1') + (doc.layout ? '-' + doc.layout.name : '');
   const safeName = (n) => n.replace(/[\\/:*?"<>|]+/g, '_');
+  /** A big drawing's preview is simplified: before a download, plot or print, the full list (in slices, with a note). → false when there is none. */
+  async function ensureFull() {
+    const st = plotState, l = st?.list;
+    if (!l) return false;
+    if (!l.rough) return true;
+    const btns = [plotUi.save, plotUi.open, plotUi.png, plotUi.svg, plotUi.dwf, plotUi.html, plotUi.print];
+    for (const b of btns) b.disabled = true;
+    plotUi.status.textContent = t('plot.full.making');
+    try {
+      const style = findTable(doc, plotUi.style.value);
+      const sheet = currentSheet().sheet || st.sheet;   // made again: a sheet walks its objects only once (doc.model.values())
+      const full = await runSliced(displayListSteps(doc, sheet, { style: style || builtinTable('colour'), shareBlocks: true }), { budget: 30 });
+      if (plotState !== st || st.list !== l) return false;   // the choices changed meanwhile
+      st.list = full;
+      return true;
+    } finally { plotUi.status.textContent = ''; for (const b of btns) b.disabled = !plotState?.list; }
+  }
   async function pdfBytes() {
+    if (!(await ensureFull())) return null;
     const list = plotState?.list;
     if (!list) return null;
     if (plotState.tile) {   // MW.61: one PDF, a page per tile, named by its label
@@ -440,6 +482,7 @@ export function mountPlot(ctx) {
     return made;
   }
   async function makePdf() {
+    if (!(await ensureFull())) return null;
     const list = plotState?.list;
     const made = await pdfBytes();
     if (!made) return null;
@@ -466,6 +509,7 @@ export function mountPlot(ctx) {
   function giveFile(blob, name) { downloadBlob(safeName(name), blob, blob.type || 'application/octet-stream'); }
   // PNG and SVG come from the same display list as the PDF (plot.js toPngBlob / toSvg), pictures included
   plotUi.png.addEventListener('click', async () => {
+    if (!(await ensureFull())) return;
     const list = plotState?.list;
     if (!list) return;
     const kind = PICTURE_KINDS[plotUi.picKind.value] ? plotUi.picKind.value : 'png', name = plotBase() + '.' + PICTURE_KINDS[kind].ext;
@@ -484,7 +528,8 @@ export function mountPlot(ctx) {
     plotUi.png.disabled = false;
     plotUi.status.textContent = '';
   });
-  plotUi.svg.addEventListener('click', () => {
+  plotUi.svg.addEventListener('click', async () => {
+    if (!(await ensureFull())) return;
     const list = plotState?.list;
     if (!list) return;
     const r = toSvg(list, { pen: +plotUi.pen.value, title: (doc.meta.name || 'Drawing1') + (doc.layout ? ' – ' + doc.layout.name : ''), font: DRAWING_FONT });
@@ -499,7 +544,8 @@ export function mountPlot(ctx) {
     all: t('plot.html.all'), none: t('plot.html.none'), pickFirst: t('plot.html.pick_first'), pickSecond: t('plot.html.pick_second'), distance: t('plot.html.distance'),
     units: t('plot.html.units'), scale: t('plot.html.scale'), mixed: t('plot.html.mixed'), pictures: t('plot.html.pictures'), cap: t('plot.html.cap'), made: t('plot.html.made'),
   });
-  plotUi.html.addEventListener('click', () => {
+  plotUi.html.addEventListener('click', async () => {
+    if (!(await ensureFull())) return;
     const list = plotState?.list;
     if (!list) return;
     const sc = drawingScale(doc, plotState.sheet);
@@ -628,6 +674,7 @@ export function mountPlot(ctx) {
   }
   plotUi.printer.addEventListener('change', () => { fillPrintPapers(); plotPrefs.printer = plotUi.printer.value; savePlotPrefs(); });
   plotUi.print.addEventListener('click', async () => {
+    if (!(await ensureFull())) return;
     const list = plotState?.list;
     if (!list) return;
     const base = plotBase();

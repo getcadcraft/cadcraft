@@ -120,7 +120,7 @@ export function setPlotCloud(fn) { cloudSource = fn; }
 
 export function displayList(doc, sheet, opts = {}) { return runNow(displayListSteps(doc, sheet, opts)); }
 /** displayList as steps (slices.js): `await runSliced(displayListSteps(…))` makes the same list without holding the page (the plot dialog's preview). */
-export function* displayListSteps(doc, sheet, { mono = true, style, cloud, shareBlocks = false, gradientDpi = 0 } = {}) {   // gradientDpi > 0: a gradient's flat bands at most a few dots wide at that resolution (DWF)   // ORS2.12: shareBlocks = repeated blocks as shared forms (PDF writers only; see plotblocks.js)
+export function* displayListSteps(doc, sheet, { mono = true, style, cloud, shareBlocks = false, gradientDpi = 0, cull = 0 } = {}) {   // cull (mm): the simplified preview leaves out blocks smaller than this on the paper   // gradientDpi > 0: a gradient's flat bands at most a few dots wide at that resolution (DWF)   // ORS2.12: shareBlocks = repeated blocks as shared forms (PDF writers only; see plotblocks.js)
   // the point cloud under the model (FX.297): in a model plot and in each viewport, never in paper space; only the drawing it was attached to
   const pc = cloud === undefined ? cloudSource?.() : cloud;
   const cloudOf = pc && pc.has?.() && pc.visible && pc.doc === doc ? pc : null;
@@ -212,7 +212,7 @@ export function* displayListSteps(doc, sheet, { mono = true, style, cloud, share
       picture(p) { const rec = findPicture(doc, p.file); if (rec) { pictures.push({ ...(v.adj ? pictureThrough(p, v.adj) : p), layer: cur }); files.set(p.file, rec); } },   // 0.5 WL.13/14: only pictures whose file CadCraft has
       // a PDF underlay (0.7 D7.24) prints as the vectors and text of its page (`await preparePdfs(doc)` reads them first)
       pdf(p) { const rec = findPdf(doc, p.file), vec = rec && peekVector(rec, p.page, p.layers); if (vec) emitPdf(vec, p, this); },
-    }, { m: v.m, plot: true, frozen: v.frozen || null, penLt: table.pens && Object.keys(table.pens).length ? (c) => penStyleOf(table, c).lt : null, ltTable: table.ltScale > 0 ? table.ltScale : 1 });
+    }, { m: v.m, plot: true, frozen: v.frozen || null, penLt: table.pens && Object.keys(table.pens).length ? (c) => penStyleOf(table, c).lt : null, ltTable: table.ltScale > 0 ? table.ltScale : 1, cull });
     let cloudDots = null;
     if (cloudOf && v.cloud && v.m) {
       const pts = v.clip && v.clip.length ? v.clip : [{ x: 0, y: 0 }, { x: sheet.w, y: sheet.h }];
