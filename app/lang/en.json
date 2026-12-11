@@ -16432,5 +16432,16 @@
   "dxf.save.wipeout": {
     "one": "{n} wipeout was saved as its frame, a closed polyline: DXF R12 has no wipeout. Save as DXF 2000 or DWG to keep it.",
     "other": "{n} wipeouts were saved as their frames, closed polylines: DXF R12 has no wipeout. Save as DXF 2000 or DWG to keep them."
-  }
+  },
+  "layoutops.pagesetup": "Page setup…",
+  "layoutops.plot": "Plot…",
+  "plot.area.layout": "The whole sheet (layout)",
+  "plot.sheet.part": "Sheet scale {scale}.",
+  "plot.sheet.part.toobig": "Sheet scale {scale}: the area is larger than the paper and is cut off.",
+  "pagesetup.paper.new": "New size…",
+  "pagesetup.paper.margin": "margin",
+  "pagesetup.paper.save": "Save paper",
+  "pagesetup.paper.save.title": "Keeps the size in the drawing and on this computer, for the next drawings",
+  "pagesetup.pick": "Pick <",
+  "pagesetup.pick.title": "Choose the window by clicking two corners in the drawing"
 }

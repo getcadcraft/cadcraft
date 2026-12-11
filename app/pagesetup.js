@@ -298,13 +298,16 @@ export function storeList(doc, ps) {
   if (doc.layouts.some((l) => l.pageSetup && !findSetup(clean, l.pageSetup))) doc.setLayouts(doc.layouts.map((l) => { if (!l.pageSetup || findSetup(clean, l.pageSetup)) return l; const { pageSetup, ...rest } = l; void pageSetup; return rest; }));
 }
 
-/** Make `name` ('' = none) the current setup of the open sheet or the model, and give that sheet or the model the setup's plot style table. */
+/** Make `name` ('' = none) the current setup of the open sheet or the model, and give that sheet or the model the setup's plot style table (and a sheet the setup's paper). */
 export function assignCurrent(doc, name) {
   const ps = doc.meta?.pageSetups, setup = findSetup(ps, name);
   if (name && !setup) return false;
   if (doc.layout) {
     const lay = doc.layout;
-    doc.setLayouts(doc.layouts.map((l) => { if (l !== lay) return l; const { pageSetup, ...rest } = l; void pageSetup; return { ...rest, ...(setup ? { pageSetup: setup.name } : {}), ...(setup?.style ? { plotStyle: setup.style } : {}) }; }));
+    // as AutoCAD: the sheet takes the setup's paper (its own corner x0, y0 stays)
+    const pp = setup ? paperFor(ps, setup) : null;
+    const paper = pp ? { ...(pp.key ? { key: pp.key } : {}), unit: 'mm', w: pp.w, h: pp.h, x0: lay.paper?.x0 || 0, y0: lay.paper?.y0 || 0 } : null;
+    doc.setLayouts(doc.layouts.map((l) => { if (l !== lay) return l; const { pageSetup, ...rest } = l; void pageSetup; return { ...rest, ...(setup ? { pageSetup: setup.name } : {}), ...(setup?.style ? { plotStyle: setup.style } : {}), ...(paper ? { paper } : {}) }; }));
   } else {
     doc.setMeta({ pageSetups: { ...(ps || emptyPs()), model: setup ? setup.name : '' }, ...(setup?.style ? { plotStyles: { tables: doc.meta.plotStyles?.tables || [], model: setup.style } } : {}) });
   }

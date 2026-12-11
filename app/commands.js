@@ -3327,7 +3327,7 @@ def('PLOTSTYLES', ['STYLESMANAGER', 'PSTABLES'], async (c) => {
 /** PAGESETUP (0.12 ORS3.1): named page setups: make, change, delete, set current per sheet, copy from another drawing, papers (pagesetup-ui.js). */
 def('PAGESETUP', ['PSETUP'], async (c) => {
   if (!c.host.pageSetup) { c.print(t('pagesetup.cmd.browser')); return; }
-  await c.host.pageSetup();
+  await c.host.pageSetup(c);   // c: "Pick <" takes the window in the drawing
 }, { noRepeat: true, keepSelection: true, helpKey: 'pagesetup.cmd.help' });
 
 def('POLARANG', [], async (c) => {

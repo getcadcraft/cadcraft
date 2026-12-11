@@ -4,9 +4,9 @@
  * mountPlot(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
-import { PAPERS, paperByKey, scaleList } from './sheets.js';
+import { PAPERS, paperByKey, scaleList, makePaper } from './sheets.js';
 import { el, fmt } from './ui-util.js';
-import { PEN_WIDTHS, layoutSheet, extentsOf, modelSheet, pdfPending, readPdfUnderlays, displayList, displayListSteps, drawPreview, drawPreviewSteps, toPdf, toPdfPages, toPngBlob, toPictureBlob, toSvg, matchPaper } from './plot.js';
+import { PEN_WIDTHS, layoutSheet, frameOfSetup, extentsOf, modelSheet, pdfPending, readPdfUnderlays, displayList, displayListSteps, drawPreview, drawPreviewSteps, toPdf, toPdfPages, toPngBlob, toPictureBlob, toSvg, matchPaper } from './plot.js';
 import { runSliced } from './slices.js';   // the preview in slices
 import { tilePlan, tileSheets, tileMarks, MAX_PAGES, TILE_MARGIN } from './plot-tiles.js';   // MW.61: full size over several pages
 import { PICTURE_KINDS, pictureDpi, jpegQuality } from './plot-pictures.js';   // MW.192
@@ -40,6 +40,31 @@ export function mountPlot(ctx) {
     winLayer: ui.plot.querySelector('[data-plot-winlayer]'), winBlock: ui.plot.querySelector('[data-plot-winblock]'), winList: ui.plot.querySelector('[data-plot-winlist]'), winCount: ui.plot.querySelector('[data-plot-wincount]'),
   };
   plotUi.paper.append(...PAPERS.map((p) => el('option', { value: p.key }, p.label)));
+  // on a sheet: the whole sheet (layout), its extents, the display or a window, at a paper scale (1:1 = the sheet's own size)
+  const layoutOpt = el('option', { value: 'layout' }, t('plot.area.layout'));
+  const SHEET_SCALES = [['', t('app.fit_paper')], ['1', '1:1'], ['2', '1:2'], ['4', '1:4'], ['0.5', '2:1']];
+  /** The open sheet's paper in the list: its key, or an option with its size when it is not a listed paper. */
+  function showSheetPaper(lay) {
+    const p = lay.paper, key = p.key && [...plotUi.paper.options].some((o) => o.value === p.key) ? p.key : '';
+    plotUi.paper.querySelector('[data-plot-paper-own]')?.remove();
+    if (!key) plotUi.paper.prepend(el('option', { value: '', dataset: { plotPaperOwn: '' } }, t('props.sheet.custom', { w: fmt(Math.max(p.w, p.h)), h: fmt(Math.min(p.w, p.h)), unit: p.unit })));
+    plotUi.paper.value = key;
+    plotUi.orient.value = p.h > p.w ? 'portrait' : 'landscape';
+  }
+  /** On a sheet, paper and orientation change the sheet itself (as in AutoCAD: the sheet's paper is the plot's). One undo step. */
+  function repaperSheet() {
+    const lay = doc.layout;
+    if (!lay) return;
+    const key = plotUi.paper.value, port = plotUi.orient.value === 'portrait';
+    let np = null;
+    if (key.startsWith('cust:')) { const p = host.plotSetups?.paperOf(key); if (p) np = { key, unit: 'mm', w: port ? p.h : p.w, h: port ? p.w : p.h }; }
+    else if (key) np = makePaper(key, port);
+    else { const p = lay.paper; if (port !== (p.h > p.w)) np = { ...p, w: p.h, h: p.w }; }
+    if (!np) return;
+    doc.change('SHEET SIZE', () => doc.setLayouts(doc.layouts.map((l) => (l === lay ? { ...l, paper: { ...np, x0: lay.paper.x0 || 0, y0: lay.paper.y0 || 0 } } : l))));
+    plotUi.what.textContent = sheetWhat(doc.layout);
+  }
+  const sheetWhat = (lay) => t('app.plot.sheet', { name: lay.name, paper: paperByKey(lay.paper.key)?.label || host.plotSetups?.paperOf(lay.paper.key)?.name || fmt(lay.paper.w) + ' × ' + fmt(lay.paper.h) + ' ' + lay.paper.unit });
   plotUi.pen.append(...PEN_WIDTHS.map((w) => el('option', { value: String(w) }, w.toFixed(2) + ' mm')));
   const plotPrefs = (() => { try { return JSON.parse(localStorage.getItem('cadcraft.plot') || '{}'); } catch { return {}; } })();
   let plotState = null;   // { c, win, list, sheet, done }
@@ -49,11 +74,21 @@ export function mountPlot(ctx) {
     return new Promise((done) => {
       plotState = { c, win: plotState?.win || null, done, winAt: 0 };
       const lay = doc.layout;
-      plotUi.model.hidden = !!lay;
-      plotUi.what.textContent = lay
-        ? t('app.plot.sheet', { name: lay.name, paper: paperByKey(lay.paper.key)?.label || fmt(lay.paper.w) + ' × ' + fmt(lay.paper.h) + ' ' + lay.paper.unit })
-        : t('app.plots_model_onto_sheet');
-      if (!lay) {
+      plotUi.model.hidden = false;
+      { const w = plotUi.area.querySelector('option[value="windows"]'); if (w) w.hidden = !!lay; }   // several windows (MW.202): the model only
+      plotUi.what.textContent = lay ? sheetWhat(lay) : t('app.plots_model_onto_sheet');
+      if (lay) {   // a sheet: the part its page setup names (the whole sheet when it has none), on its own paper
+        if (!layoutOpt.parentNode) plotUi.area.prepend(layoutOpt);
+        const f = frameOfSetup(doc, lay);
+        plotState.win = f?.area === 'window' ? f.window : null;
+        plotUi.area.value = f ? f.area : 'layout';
+        plotUi.scale.replaceChildren(...SHEET_SCALES.map(([v, l]) => el('option', { value: v }, l)));
+        const n = f?.n ? String(f.n) : f ? '' : '1';
+        if (n && ![...plotUi.scale.options].some((o) => o.value === n)) plotUi.scale.append(el('option', { value: n }, '1:' + n));
+        plotUi.scale.value = n;
+      } else {
+        layoutOpt.remove();
+        plotUi.paper.querySelector('[data-plot-paper-own]')?.remove();
         plotUi.paper.value = plotPrefs.paper && paperByKey(plotPrefs.paper) ? plotPrefs.paper : (['inches', 'feet'].includes(doc.meta.units) ? 'letter' : 'iso-a4');
         plotUi.orient.value = plotPrefs.orient || 'landscape';
         plotUi.area.value = plotState.win ? 'window' : plotPrefs.area === 'windows' && winList().length ? 'windows' : plotPrefs.area === 'display' ? 'display' : 'extents';
@@ -70,6 +105,7 @@ export function mountPlot(ctx) {
       ui.plot.querySelector('[data-plot-publish]').hidden = doc.layouts.length < 2;   // every sheet in one PDF (PUBLISH, 0.4 C36)
       plotUi.status.textContent = '';
       host.plotSetups?.opened();   // ORS3.1: custom papers listed, the current page setup applied
+      if (lay) showSheetPaper(lay);
       ui.plot.showModal();
       updatePlot();
       fillPrinters();
@@ -95,7 +131,12 @@ export function mountPlot(ctx) {
     savePlotPrefs(); closePlot();
     setTimeout(() => { engine.run('PUBLISH'); setTimeout(() => { if (engine.running === 'PUBLISH' && engine.waiting) engine.text(''); }, 0); }, 0);   // Enter = all sheets
   });
-  for (const k of ['area', 'paper', 'orient', 'scale', 'pen', 'tile', 'overlap', 'skipEmpty']) plotUi[k].addEventListener('change', () => { if (k === 'area' && plotUi.area.value !== 'window') plotState.win = null; savePlotPrefs(); updatePlot(); });
+  for (const k of ['area', 'paper', 'orient', 'scale', 'pen', 'tile', 'overlap', 'skipEmpty']) plotUi[k].addEventListener('change', () => {
+    if (k === 'paper' && plotUi.paper.value === '__new__') return;   // "New size…": pagesetup-ui.js opens the new paper's row
+    if (k === 'area' && plotUi.area.value !== 'window') plotState.win = null;
+    if ((k === 'paper' || k === 'orient') && doc.layout) repaperSheet();
+    savePlotPrefs(); updatePlot();
+  });
   // the plot style table (0.6 DC.14): chosen here, kept with the sheet (or the model) in the drawing — one undo step
   plotUi.style.addEventListener('change', () => { setPlotStyle(plotUi.style.value); savePlotPrefs(); updatePlot(); });
   ui.plot.querySelector('[data-plot-style-edit]').addEventListener('click', async () => {
@@ -133,7 +174,8 @@ export function mountPlot(ctx) {
   plotUi.quality.addEventListener('change', () => { plotUi.quality.value = String(jpegQuality(plotUi.quality.value)); savePlotPrefs(); });
   function savePlotPrefs() {
     const st = findTable(doc, plotUi.style.value);
-    Object.assign(plotPrefs, { paper: plotUi.paper.value, orient: plotUi.orient.value, area: plotUi.area.value === 'window' ? 'extents' : plotUi.area.value, scale: plotUi.scale.value, pen: plotUi.pen.value, dpi: plotUi.dpi?.value || '0', tile: plotUi.tile.checked, overlap: plotUi.overlap.value, skipEmpty: plotUi.skipEmpty.checked,
+    if (!doc.layout) Object.assign(plotPrefs, { paper: plotUi.paper.value, orient: plotUi.orient.value, area: plotUi.area.value === 'window' ? 'extents' : plotUi.area.value, scale: plotUi.scale.value });
+    Object.assign(plotPrefs, { pen: plotUi.pen.value, dpi: plotUi.dpi?.value || '0', tile: plotUi.tile.checked, overlap: plotUi.overlap.value, skipEmpty: plotUi.skipEmpty.checked,
       picKind: plotUi.picKind.value, picDpi: pictureDpi(plotUi.picDpi.value), quality: jpegQuality(plotUi.quality.value),
       ...(st ? { style: st.name, ink: st.name === 'colour' ? 'color' : 'mono' } : {}) });   // ink: what PUBLISH and older builds read
     try { localStorage.setItem('cadcraft.plot', JSON.stringify(plotPrefs)); } catch { /* private window: fine */ }
@@ -300,7 +342,16 @@ export function mountPlot(ctx) {
 
   function currentSheet() {
     const lay = doc.layout;
-    if (lay) return { sheet: layoutSheet(doc, lay), info: '' };
+    if (lay) {
+      const a = plotUi.area.value;
+      if (a === 'layout') return { sheet: layoutSheet(doc, lay, null), info: '' };
+      const win = a === 'window' ? plotState?.win : a === 'display' ? host.viewExtents(true) : null;
+      if (a !== 'extents' && !win) return { sheet: null, info: t('app.pick_window_plot') };
+      const ex = host.plotSetups?.extras() || {};
+      const sheet = layoutSheet(doc, lay, { area: a === 'extents' ? 'extents' : 'window', window: win, n: plotUi.scale.value ? +plotUi.scale.value : null, margins: ex.margins, offset: ex.offset });
+      if (!sheet.framed) return { sheet: null, info: t('app.there_nothing_plot_yet') };
+      return { sheet, info: t(sheet.scale.fits ? 'plot.sheet.part' : 'plot.sheet.part.toobig', { scale: sheet.scale.label }) };
+    }
     const area = plotUi.area.value === 'window' ? plotState?.win : plotUi.area.value === 'display' ? host.viewExtents() : extentsOf(doc);
     if (!area) return { sheet: null, info: plotUi.area.value === 'window' ? t('app.pick_window_plot') : t('app.there_nothing_plot_yet') };
     const sheet = modelSheet(doc, { area, paper: plotUi.paper.value, portrait: plotUi.orient.value === 'portrait', n: plotUi.scale.value ? +plotUi.scale.value : null, ...(host.plotSetups?.extras() || {}) });   // ORS3.1: a person's own paper, its margins, the offset
@@ -318,7 +369,9 @@ export function mountPlot(ctx) {
 
   function updatePlot() {
     previewJob?.abort();   // a preview still being made for the old settings
+    if (doc.layout) { showSheetPaper(doc.layout); plotUi.what.textContent = sheetWhat(doc.layout); }   // a chosen page setup may have changed the sheet's paper
     plotUi.pick.hidden = plotUi.area.value !== 'window';
+    plotUi.scale.disabled = !!doc.layout && plotUi.area.value === 'layout';   // the whole sheet: always 1:1
     plotUi.tileBox.hidden = !tileAllowed();   // MW.61: Fit to paper or a layout: no tick
     const tiling = tileOn(), many = several();
     for (const i of [plotUi.tile, plotUi.overlap, plotUi.skipEmpty]) i.disabled = many;   // MW.202: not tiles and several windows at once
