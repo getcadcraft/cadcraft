@@ -15,7 +15,7 @@ CadCraft is designed for a mouse with a wheel. Everything also works with a trac
 - **Move, copy or make a block of what is selected:** drag it with the right button; see below.
 - **Zoom to everything:** double-click the wheel, or click {{ui:Extents}}.
 - **Back to the view before:** click {{ui:Previous}} in the View group, or type `Z`, {{key:Enter}}, `P`, {{key:Enter}}. A run of wheel steps counts as one view, so one {{ui:Previous}} undoes it. Save views you come back to with {{cmd:NAMEDVIEW}} (`NV`).
-- **Enter:** right-click. The optional [marking menu](topic:marking-menu) does not change this: it opens with {{key:Alt+M}} or the command {{cmd:MARKMENU}}.
+- **Enter:** right-click. **Settings**, then **Right-click on the drawing**, can make it open a shortcut menu instead, as AutoCAD's: always (**Menu**), or only when the button is held a quarter of a second (**Quick: Enter; held: menu**). The menu holds the running command's options, the edits of what is selected (a block's or a text's own too), or Undo, Zoom and Paste when nothing is. The optional [marking menu](topic:marking-menu) does not change this: it opens with {{key:Alt+M}} or the command {{cmd:MARKMENU}}.
 
 ### Drag selected objects with the right button
 

@@ -13,7 +13,7 @@ O CadCraft é feito para um mouse com roda. Tudo também funciona com um trackpa
 - **Deslocar:** segure a roda pressionada e arraste, ou arraste com o botão direito.
 - **Zoom para tudo:** clique duas vezes na roda, ou clique em {{ui:Extensão}}.
 - **Voltar à vista anterior:** clique em {{ui:Anterior}} no grupo Vista, ou digite `Z`, {{key:Enter}}, `P`, {{key:Enter}}. Uma sequência de passos da roda conta como uma vista, então um {{ui:Anterior}} desfaz tudo. Guarde as vistas para as quais você volta com {{cmd:NAMEDVIEW}} (`NV`).
-- **Enter:** clique com o botão direito. O [menu de marcação](topic:marking-menu) opcional não muda isso: ele abre com {{key:Alt+M}} ou com o comando {{cmd:MARKMENU}}.
+- **Enter:** clique com o botão direito. Em **Configurações**, **Botão direito no desenho** faz ele abrir um menu de atalho, como o do AutoCAD: sempre (**Menu**) ou só quando o botão fica pressionado um quarto de segundo (**Rápido: Enter; segurando: menu**). O menu traz as opções do comando em andamento, as edições do que está selecionado (também as de um bloco ou de um texto), ou Desfazer, Zoom e Colar quando nada está. O [menu de marcação](topic:marking-menu) opcional não muda isso: ele abre com {{key:Alt+M}} ou com o comando {{cmd:MARKMENU}}.
 
 ### A roda desloca em vez de ampliar
 

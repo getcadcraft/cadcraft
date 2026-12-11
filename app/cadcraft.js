@@ -262,6 +262,7 @@ import { createBackupKeeper, mountBackupSetting } from './backup-save.js';   // 
 import { isBackupName } from './backupfile.js';   // MW.260
 import { mountCadSettings } from './cadui-settings.js';
 import { mountObjMenuCad, cleanPanels } from './objmenu-cad.js';   // 0.14 MW.325: the object menu (a small menu at the pointer for the object under it)
+import { mountRightMenuCad, cleanRightClick, rightClickAction, RIGHT_CLICK } from './rightmenu-cad.js';   // the right button's shortcut menu (Settings › Right-click on the drawing)
 import { mountMarkMenuCad, cleanRings } from './markmenu-cad.js';   // 0.13 MW.22: the marking menu (a ring of commands at the pointer; key Alt+M and MARKMENU)
 import { mountKindLayersUi } from './kind-layers-ui.js';   // MW.71
 import { mountCadCmdline } from './cadui-cmdline.js';
@@ -335,6 +336,7 @@ function init(root) {
     typedCoords: saved.typedCoords === 'absolute' ? 'absolute' : 'relative',   // a typed x,y after the first point: from the last point (as AutoCAD's dynamic input) or from the origin (0.9.1)
     cycleList: saved.cycleList === 'list' ? 'list' : 'off',   // ORS3.5: a click where objects overlap: Tab steps through them (off), or a list opens at the pointer too
     acisQuality: cleanChoice(saved.acisQuality),   // MW.88: curved faces of solids from other programs: Coarse / Normal / Fine / Custom (acis-plan.js); never written into the DWG
+    rightClick: cleanRightClick(saved.rightClick),   // a right click on the drawing: Enter (as before), the shortcut menu, or Enter when quick and the menu when held (rightmenu-cad.js)
     markMenu: saved.markMenu === 'on' ? 'on' : 'off', markRings: cleanRings(saved.markRings),   // 0.13 MW.22: the marking menu, off until switched on; the person's slot edits per context
     objMenu: saved.objMenu === 'on' ? 'on' : 'off', objPanels: cleanPanels(saved.objPanels),   // 0.14 MW.325: the object menu, off until switched on; the person's command lists per kind
     emptyClick: saved.emptyClick === 'keep' ? 'keep' : 'clear',   // a click on an empty spot: clears the selection, or keeps it (Esc clears; 0.6 DC.67)
@@ -361,7 +363,7 @@ function init(root) {
   // Cursor size lives in the shared Settings dialog (app-settings.inc includes this build's settings.inc).
   const settingsDlg = document.querySelector('[data-app-settings]');
   // Paste point and what a click does to the selection: two radio groups in the same panel.
-  const RADIO_SETTINGS = { ccPaste: 'pasteBase', ccPick: 'pick', ccCorner: 'corner', ccLasso: 'lasso', ccRightDrag: 'rightDrag', ccTabs: 'tabs', ccSelTotals: 'selTotals', ccTrimDrag: 'trimDrag', ccSolveDrag: 'solveDrag', ccEmptyClick: 'emptyClick', ccCycleList: 'cycleList', ccTypedCoords: 'typedCoords', ccCmdMatch: 'cmdMatch', ccKeylayout: 'keyLayout', ccKeylayoutKeypad: 'keypadPoint', ccDecimalComma: 'decimalComma', ccMarkMenu: 'markMenu', ccObjMenu: 'objMenu', ccOpenView: 'openView', ccBackup: 'backup', ccPointer: 'pointer', ccAutocomplete: 'autocomplete', ccDetails: 'details', ccFileKeys: 'fileKeys', ccToolbarRows: 'toolbarRows', ccToolbarDock: 'toolbarDock', ccTopArea: 'topArea' };
+  const RADIO_SETTINGS = { ccRightClick: 'rightClick', ccPaste: 'pasteBase', ccPick: 'pick', ccCorner: 'corner', ccLasso: 'lasso', ccRightDrag: 'rightDrag', ccTabs: 'tabs', ccSelTotals: 'selTotals', ccTrimDrag: 'trimDrag', ccSolveDrag: 'solveDrag', ccEmptyClick: 'emptyClick', ccCycleList: 'cycleList', ccTypedCoords: 'typedCoords', ccCmdMatch: 'cmdMatch', ccKeylayout: 'keyLayout', ccKeylayoutKeypad: 'keypadPoint', ccDecimalComma: 'decimalComma', ccMarkMenu: 'markMenu', ccObjMenu: 'objMenu', ccOpenView: 'openView', ccBackup: 'backup', ccPointer: 'pointer', ccAutocomplete: 'autocomplete', ccDetails: 'details', ccFileKeys: 'fileKeys', ccToolbarRows: 'toolbarRows', ccToolbarDock: 'toolbarDock', ccTopArea: 'topArea' };
   applyKeyLayout();
   let acisCtl = null;
   onAcisChoice((c) => { settings.acisQuality = c; persist(); acisCtl?.set(c); view.invalidate(true); });   // MW.88: also when the 3D tab's Draw solids again or the open options change it
@@ -372,6 +374,16 @@ function init(root) {
     acisFs.append(acisCtl.el);
     settingsDlg.addEventListener('cc-settings-reset', () => setAcisChoice(null));
     (settingsDlg.querySelector('input[name="ccCursor"]')?.closest('fieldset') || settingsDlg.querySelector('fieldset'))?.after(acisFs);
+    {   // Right-click on the drawing (rightmenu-cad.js): its fieldset made here, after the marking menu's
+      const icons = { enter: 'bi-arrow-return-left', menu: 'bi-menu-button-wide', timed: 'bi-stopwatch' };
+      const fs = el('fieldset', { className: 'shell-set', dataset: { secGroup: 'keys', rightclickSettings: '' } }, el('legend', {}, t('ui.settings.rclick')),
+        el('div', { className: 'shell-seg', role: 'radiogroup', 'aria-label': t('ui.settings.rclick') },
+          ...RIGHT_CLICK.map((v) => el('label', {}, el('input', { type: 'radio', name: 'ccRightClick', value: v }), ' ', el('i', { className: 'bi ' + icons[v], 'aria-hidden': 'true' }), ' ', t('ui.settings.rclick.' + v)))),
+        el('p', { className: 'shell-hint-text' }, t('ui.settings.rclick.hint')));
+      const after = settingsDlg.querySelector('[data-markmenu-settings]') || settingsDlg.querySelector('input[name="ccPick"]')?.closest('fieldset');
+      if (after) after.after(fs); else settingsDlg.querySelector('fieldset')?.parentElement?.append(fs);
+      settingsDlg.addEventListener('cc-settings-reset', () => setRadio('ccRightClick', 'enter'));
+    }
     settingsDlg.querySelectorAll('input[name="ccCursor"]').forEach((r) => { r.checked = r.value === settings.cursor; });
     for (const [name, key] of Object.entries(RADIO_SETTINGS)) settingsDlg.querySelectorAll('input[name="' + name + '"]').forEach((r) => { r.checked = r.value === settings[key]; });
     settingsDlg.addEventListener('change', (e) => {
@@ -903,7 +915,7 @@ function init(root) {
     host.shift = e.shiftKey; host.alt = e.altKey;
     if (e.button === 1) { e.preventDefault(); if (!panButton(1)) { CS.down = null; return; } rememberView('pan'); CS.panning = p; ui.over.classList.add('is-panning'); return; }   // IP.3: unless the style took middle-pan away
     if (view.entered && e.button === 0 && !view.insideEntered(p.x, p.y)) { CS.down = null; return; }   // outside the entered viewport: only a double-click (leave) acts
-    CS.down = { ...p, button: e.button, world: view.toWorld(p.x, p.y), moved: false };
+    CS.down = { ...p, button: e.button, world: view.toWorld(p.x, p.y), moved: false, at: performance.now() };
     if (e.button === 2) CS.down.rdrag = CS.rdrag?.arm(e, CS.down.world);   // MW.179: pressed on a selected object?
   });
   ui.over.addEventListener('pointermove', (e) => {
@@ -940,7 +952,13 @@ function init(root) {
     const d = CS.down; CS.down = null;
     const raw = view.toWorld(p.x, p.y);
     if (d.rdragging) { CS.rdrag.release(e, dynPoint(pointFor(raw)), raw); return; }   // MW.179: the menu at the drop point
-    if (d.button === 2) { if (!d.moved && !host.toolPalettes?.rightClickMenu(e, raw, rightClick) && !(CS.vpMenu && CS.vpMenu.show(e, raw, rightClick))) rightClick(); return; }   // PLAN2D.9: a right click on a rectangle offers Make viewport; MW.238: on a block or hatch with the Tool palettes open, Add to a tool palette
+    if (d.button === 2) {
+      if (d.moved || host.toolPalettes?.rightClickMenu(e, raw, rightClick) || (CS.vpMenu && CS.vpMenu.show(e, raw, rightClick))) return;   // PLAN2D.9: a right click on a rectangle offers Make viewport; MW.238: on a block or hatch with the Tool palettes open, Add to a tool palette
+      // Settings › Right-click on the drawing: the shortcut menu (always, or when held), else Enter; a grip edit or a window is still cancelled
+      if (!CS.gripEdit && !CS.pendingBox && rightClickAction(settings.rightClick, performance.now() - (d.at || 0)) === 'menu' && rightMenu.open(e.clientX, e.clientY)) return;
+      rightClick();
+      return;
+    }
     if (d.button !== 0) return;
     if (view.state.box) { finishBox(view.state.box.a, raw); return; }
     if (CS.gripEdit && d.moved) { commitGrip(pointFor(raw)); return; }
@@ -1482,6 +1500,8 @@ function init(root) {
   mountMarkMenuCad({ root, ui, engine, host, settings, persist, status, submit, focusCommandLine, settingsDlg });
   // the object menu (0.14 MW.325; objmenu-cad.js): off until Settings or the OBJ button turns it on; opens by resting the pointer on an object, a long press on touch, and OBJMENU
   mountObjMenuCad({ root, ui, engine, host, doc, view, settings, persist, status, submit, focusCommandLine, settingsDlg, setRadio });
+  // the right button's shortcut menu (rightmenu-cad.js): opens only when Settings › Right-click on the drawing says so
+  const rightMenu = mountRightMenuCad({ root, ui, engine, doc, host, submit, rightClick });
   // the Align and distribute panel (0.6 DF.2; ALIGNPANEL, Modify › More)
   installAlignPanel({ root, stage: ui.stage, engine, host, el, t, print, focusCommandLine });
   // the Laser panel (0.7 SU.772; LASER, View › More): laser-cad.js + lib/laser's copy in laser/, loaded on first use

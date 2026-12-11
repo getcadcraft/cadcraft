@@ -309,6 +309,7 @@ body:not([data-shell-tb="labels"]) .cc.cc-top-compact .cc-in-tool > span {
   position: absolute; z-index: 3; top: .5rem; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .6rem;
   padding: .35rem .6rem; font-size: .875rem; font-weight: 600; color: var(--ink); background: var(--sheet-2); border: var(--pen-2) solid var(--ink); border-radius: var(--radius);
 }
+.cc-stage.has-doctabs > .cc-bedit { top: calc(var(--cc-tabs-h) + .5rem); }   /* below the document tabs, not under them */
 .cc-bedit > span { white-space: nowrap; }
 .cc-bedit > .cc-select { width: auto; max-width: 12rem; padding: .15rem .35rem; }   /* the visibility state (DB.9) */
 .cc-bedit > .cc-te-btn { white-space: nowrap; }
@@ -1029,6 +1030,9 @@ html.cc-phone .cc-laserpanel { top: auto; bottom: .5rem; max-height: 70%; }
    the blocks. Scope: a page with a layout on, or a panels window holding the palettes. ---- */
 .ws-stage > .cc-hint { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px) + 1rem); left: calc(var(--ws-sl, 0px) + 1rem); }
 .ws-stage > .cc-doctabs { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px)); left: var(--ws-sl, 0px); right: var(--ws-sr, 0px); }
+/* the block editor's banner (BEDIT) below the bars over the stage (and the document tabs), centred on the drawing between the side panels */
+.ws-stage > .cc-bedit { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px) + .5rem); left: calc((100% + var(--ws-sl, 0px) - var(--ws-sr, 0px)) / 2); }
+.ws-stage.has-doctabs > .cc-bedit { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px) + var(--cc-tabs-h) + .5rem); }
 body.ws-on .ws-stage.has-doctabs > .cc-canvases.ws-fill { top: calc(var(--ws-st, 0px) + var(--ws-vt, 0px) + var(--cc-tabs-h)) !important; }
 .tbx-info .cc-toggles, .ws-ribbon-box .cc-toggles { display: flex; flex-wrap: wrap; gap: .2rem; }
 .tbx-info .cc-ws-layer { min-width: 7rem; max-width: 14rem; }
@@ -1234,6 +1238,11 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
 /* FX.606: the sheet tabs' right-click menu, rename in place, drag-to-reorder mark */
 .cc-tabmenu { max-height: none; min-width: 13rem; }
 .cc-tabmenu button .bi { width: 1.1rem; text-align: center; }
+/* the right button's shortcut menu on the drawing (rightmenu-cad.js): compact rows, icon then words, as tall as the window allows */
+.cc-menu-list.cc-dynvis.cc-rightmenu { max-height: calc(100vh - 1rem); min-width: 13rem; }   /* over .cc-dynvis's 50vh: the whole menu shows */
+.cc-rightmenu button { justify-content: flex-start; align-items: center; gap: .55rem; padding: .22rem .75rem; font-size: .8125rem; }
+.cc-rightmenu button .bi { width: 1.1rem; text-align: center; }
+.cc-rightmenu hr { margin: .15rem 0; }
 .cc-tab-edit { width: 12rem; max-width: 60vw; background: #fff; color: #111; padding: .15rem .4rem; }
 .cc-tab.is-drop-before { box-shadow: inset 3px 0 0 var(--action); }
 .cc-tab.is-drop-after { box-shadow: inset -3px 0 0 var(--action); }

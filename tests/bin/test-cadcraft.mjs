@@ -10337,6 +10337,32 @@ section('A block whose big parts alone pass the outline limit (the streets of a 
   ok(ops.length === 5 && d(Math.min(...xs), 500 - 500 * 0.33 + 0) && d(Math.max(...xs), 500 + 500 * 0.33) && d(Math.max(...ys) - Math.min(...ys), 1999.99 * 0.33), 'past it: one rectangle, the box of the reference', ops.length);
 }
 
+section('Right-click on the drawing: Enter by default, a shortcut menu always or when held, holding what fits the moment (rightmenu-cad.js)');
+{
+  const R = await load('rightmenu-cad.js');
+  ok(R.cleanRightClick(undefined) === 'enter' && R.cleanRightClick('nonsense') === 'enter' && R.cleanRightClick('timed') === 'timed', 'the setting: Enter unless Menu or the timed one was chosen');
+  ok(R.rightClickAction('enter', 2000) === 'enter' && R.rightClickAction('menu', 10) === 'menu', 'Enter is always Enter, Menu always the menu');
+  ok(R.rightClickAction('timed', R.RIGHT_HOLD_MS - 1) === 'enter' && R.rightClickAction('timed', R.RIGHT_HOLD_MS) === 'menu', 'timed: a quick click is Enter, a press held 250 ms opens the menu');
+  const doc = new Doc();
+  doc.change('blk', () => doc.defineBlock({ name: 'CHAIR', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 1, y2: 0 }] }));
+  let ins, txt; doc.change('add', () => { ins = doc.add({ type: 'insert', layer: '0', block: 'CHAIR', x: 0, y: 0 }).id; txt = doc.add({ type: 'text', layer: '0', x: 5, y: 5, h: 1, text: 'Hi' }).id; });
+  const engine = { waiting: null, last: 'LINE', optionText: (o) => o.label };
+  const texts = (sel) => R.menuEntries({ engine, doc, selection: new Set(sel) }).filter((x) => x !== 'sep').map((x) => x.text || x.act || x.key);
+  const none = texts([]);
+  ok(none[0] === 'LINE' && none.includes('UNDO') && none.includes('ZOOM E') && !none.includes('ERASE'), 'nothing selected: Repeat, Undo, Zoom; no edits', none.join(' '));
+  const blk = texts([ins]);
+  ok(['ERASE', 'MOVE', 'COPY', 'EXPLODE', 'BEDIT', 'PROPERTIES', 'deselect'].every((c) => blk.includes(c)) && !blk.includes('TEXTEDIT') && !blk.includes('UNDO'), 'a block selected: the edits and its own (Explode, Block editor)', blk.join(' '));
+  const be = R.menuEntries({ engine, doc, selection: new Set([ins]) }).find((x) => x.text === 'BEDIT');
+  ok(be && be.answer === 'CHAIR', 'Block editor from the menu answers its name prompt with the selected block: straight into it', JSON.stringify(be));
+  const tx = texts([txt]);
+  ok(tx.includes('TEXTEDIT') && !tx.includes('EXPLODE'), 'a text selected: Edit text, no Explode', tx.join(' '));
+  engine.waiting = { kind: 'point', opts: { options: [{ key: 'A', label: 'Arc' }, { key: 'X', label: 'Hidden', hidden: true }, { key: 'U', label: 'Undo' }] } };
+  const asking = R.menuEntries({ engine, doc, selection: new Set([ins]) });
+  ok(asking[0].act === 'enter' && asking[1].act === 'cancel' && asking[2] === 'sep' && asking.slice(3).map((x) => x.key).join() === 'A,U', 'a command asking: Enter, Cancel, then its shown options (the selection does not matter)', asking.map((x) => x.act || x.key || x).join(' '));
+  const sep = R.menuEntries({ engine: { ...engine, waiting: null }, doc, selection: new Set([ins]) });
+  ok(sep[0] !== 'sep' && sep[sep.length - 1] !== 'sep' && !sep.some((x, i) => x === 'sep' && sep[i + 1] === 'sep'), 'no separator first, last or twice in a row');
+}
+
 section('Picking a block reference scaled unevenly or flat (sx 1, sy 0) measures only the parts near the pointer, the same distance as all its prims (geom.js distBlock / distFlat)');
 {
   const doc = new Doc();
