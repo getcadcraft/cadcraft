@@ -202,6 +202,11 @@ export class View {
     this.base = base; this.over = over; this.doc = doc;
     this.bctx = base.getContext('2d'); this.octx = over.getContext('2d');
     this.cx = 0; this.cy = 0; this.zoom = 1;
+    // RENDERSTATS: the last redraws (kind, ms) and the page's long tasks, for a report from inside the app
+    this.frameLog = []; this.longTasks = []; this.longFrames = [];
+    // …and which scripts a long frame ran (Long Animation Frames: the function, its file and what started it)
+    try { if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')) new PerformanceObserver((l) => { for (const e of l.getEntries()) { if (e.duration < 150) continue; const sc = [...(e.scripts || [])].sort((a, b) => b.duration - a.duration).slice(0, 3).map((x) => `${x.invoker || x.invokerType || '?'}${x.sourceFunctionName ? ' ' + x.sourceFunctionName : ''} (${String(x.sourceURL || '').split('/').pop()}:${x.sourceCharPosition ?? ''}) ${Math.round(x.duration)} ms`); this.longFrames.push([Math.round(e.startTime), Math.round(e.duration), Math.round(e.renderStart ? e.renderStart - e.startTime : 0), sc]); if (this.longFrames.length > 60) this.longFrames.shift(); } }).observe({ type: 'long-animation-frame', buffered: true }); } catch { /* no LoAF here */ }
+    try { if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('longtask')) new PerformanceObserver((l) => { for (const e of l.getEntries()) { this.longTasks.push([Math.round(e.startTime), Math.round(e.duration)]); if (this.longTasks.length > 200) this.longTasks.shift(); } }).observe({ type: 'longtask' }); } catch { /* no long tasks here */ }
     this.tw = 0;                  // the view's turn (radians, DR.8: PLAN / UCSFOLLOW): the world turned by −tw on screen
     this.w = 1; this.h = 1; this.dpr = 1;
     // split screen (panes.js): the canvases are W × H; the active pane is the w × h rectangle at x0, y0, and every
@@ -924,6 +929,8 @@ export class View {
     return this._gl && this._gl.ok ? this._gl : null;
   }
   glOn() { return !!this.glPainter(); }
+  /** RENDERSTATS: whether the card draws, and if not why. */
+  glWhyNot() { return this.gl === false ? 'turned off (view.gl = false)' : this.glFailed ? 'failed: ' + (this.glWhy || '?') : this._gl === null ? 'refused: ' + (GlPaint.why || '?') : this._gl && !this._gl.ok ? 'context lost' : ''; }
   /** For reports and tests: the card, and what it drew since the last call. */
   glInfo() { return this._gl ? this._gl.info() : null; }
   glStats() { const st = this._gl?.stats; if (!st) return null; const o = { ...st }; for (const k in st) st[k] = 0; return o; }
@@ -1051,11 +1058,13 @@ export class View {
       // …and a long zoom draws in full again on the way once the picture is scaled well past what it was made at, if that is cheap enough
       const far = onlyMoved && this.moveShot && (this.zoom / this.moveShot.zoom > 1.6 || this.moveShot.zoom / this.zoom > 1.6) && Math.max(this.lastBaseMs || 0, this.drawMs || 0) < SHOT_REFRESH_MS;
       if (onlyMoved) this.movedAt = performance.now();   // strokeOutline: the view is moving
-      if (onlyMoved && this.glMoveFits(far)) this.renderGlMove();
-      else if (onlyMoved && !far && this.moveShotFits()) this.drawMoveShot();
+      const tf = performance.now();
+      if (onlyMoved && this.glMoveFits(far)) { this.renderGlMove(); this.logFrame('gl-move', tf); }
+      else if (onlyMoved && !far && this.moveShotFits()) { this.drawMoveShot(); this.logFrame('shot', tf); }
       else {
         clearTimeout(this._restTimer); this._restTimer = 0;
         const t0 = performance.now(), gl = this.glOn() ? this._gl : null, was = this.lastFull;
+        const up0 = gl?.stats ? [gl.stats.uploads, gl.stats.upMs] : null, heap0 = performance.memory?.usedJSHeapSize || 0;   // RENDERSTATS: what a slow one spent
         gl?.begin();
         try { this.renderBase(); } finally { gl?.end(); }
         this.lastBaseMs = performance.now() - t0;
@@ -1067,13 +1076,19 @@ export class View {
         const zoomed = !!full && !!was && was.key === full.key && was.zoom !== full.zoom && !gl.uploaded;
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
           this.drawMs = Math.max(this.lastBaseMs, performance.now() - t0);
+          this.logFrame(gl ? 'full-gl' : 'full-canvas', t0, this.drawMs, { script: Math.round(this.lastBaseMs), up: up0 && gl?.stats ? [gl.stats.uploads - up0[0], Math.round(gl.stats.upMs - up0[1])] : null, heap: heap0 ? Math.round(((performance.memory?.usedJSHeapSize || 0) - heap0) / 1048576) : null });
           if (zoomed) { this.slowRuns = this.drawMs > GL_MOVE_MS ? (this.slowRuns || 0) + 1 : 0; this.slowKey = this.slowRuns >= 2 ? full.key : null; }
         });
       }
       this.dirtyBase = false;
     }
+    const to = performance.now();
     this.renderOver();
+    const om = performance.now() - to; if (om > 30) this.logFrame('overlay', to, om);   // RENDERSTATS: hover and selection outlines, grips, snaps
   }
+
+  /** RENDERSTATS: one redraw — its kind and ms (script; a full redraw to the next frame). */
+  logFrame(kind, t0, ms = performance.now() - t0, part = null) { this.frameLog.push([Math.round(t0), kind, Math.round(ms), part]); if (this.frameLog.length > 300) this.frameLog.shift(); }
 
   /** What the last full picture depends on besides where the view is (a moved picture is shown only while all of it is the same). */
   moveKey() {
@@ -1303,9 +1318,9 @@ export class View {
   drawCache(ctx, cache, T, clip = null) {   // clip { x0, y0, x1, y1 } (CSS px in the pane): nothing outside it shows (a viewport's box)
     if (cache.geo) {   // a picture kept for the graphics card: glpaint.js draws it (the same runs, in the same order)
       let ok = false;
-      try { ok = !!this._gl?.ok && this._gl.drawCache(this, ctx, cache, T, clip); } catch (err) { console.warn('glpaint: failed, the canvas draws from now on —', err?.message || err); this.glFailed = true; }
+      try { ok = !!this._gl?.ok && this._gl.drawCache(this, ctx, cache, T, clip); } catch (err) { console.warn('glpaint: failed, the canvas draws from now on —', err?.message || err); this.glFailed = true; this.glWhy = String(err?.message || err); }
       if (!ok) {   // the card is gone: the pictures are built for the canvas and drawn in the next frame (asked for once this redraw is over: it forgets what was asked during it)
-        if (this._gl?.ok) this.glFailed = true;   // …or it would not draw onto this canvas: it is not asked again
+        if (this._gl?.ok) { this.glFailed = true; this.glWhy = 'it would not draw onto this canvas'; }   // …or it would not draw onto this canvas: it is not asked again
         this.caches = new WeakMap(); this.frzCaches = new WeakMap();
         queueMicrotask(() => this.invalidate(true));
       }
