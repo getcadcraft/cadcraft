@@ -6,9 +6,9 @@ The drafting table you already know how to use.
 
 **[Website](https://getcadcraft.com/apps/cadcraft) | [Use it in your browser](https://getcadcraft.com/use/cadcraft) | [Download CadCraft Studio](https://getcadcraft.com/download#studio) | [Help and tutorials](https://getcadcraft.com/tutorials/cadcraft) | [News](https://getcadcraft.com/news) | [Suggest a feature](https://getcadcraft.com/suggest)**
 
-[![CadCraft 0.13](screenshots/paper.png)](https://getcadcraft.com/use/cadcraft)
+[![CadCraft 0.14](screenshots/paper.png)](https://getcadcraft.com/use/cadcraft)
 
-<sub>CadCraft 0.13 in the browser, dark theme. [A second view](screenshots/model.png).</sub>
+<sub>CadCraft 0.14 in the browser, dark theme. [A second view](screenshots/model.png).</sub>
 
 CadCraft is the 2D drafting & documentation app in the [CadCraft](https://getcadcraft.com) family: Command-line drafting with layers, blocks, dimensions and layouts that plot. Opens and saves DWG and DXF.
 
@@ -28,9 +28,9 @@ CadCraft Studio carries all eight apps on the desktop. The browser edition is th
 
 | Platform | Status |
 |---|---|
-| [Browser](web/) | 0.13: `cadcraft-browser-edition-v0.13.0.zip` in [Releases](https://github.com/getcadcraft/cadcraft/releases), or build it from a clone ([BUILDING.md](BUILDING.md#the-browser-edition)) |
-| Desktop: [Windows](windows/), [Linux](linux/) | In [CadCraft Studio 0.13](https://github.com/getcadcraft/studio/releases/tag/studio-v0.13.0) (installer, `.deb`, AppImage); not code-signed yet |
-| [macOS](macos/) | In [CadCraft Studio 0.13](https://github.com/getcadcraft/studio/releases/tag/studio-v0.13.0) (universal disk image, signed and notarized by Apple) |
+| [Browser](web/) | 0.14: `cadcraft-browser-edition-v0.14.0.zip` in [Releases](https://github.com/getcadcraft/cadcraft/releases), or build it from a clone ([BUILDING.md](BUILDING.md#the-browser-edition)) |
+| Desktop: [Windows](windows/), [Linux](linux/) | In [CadCraft Studio 0.14](https://github.com/getcadcraft/studio/releases/tag/studio-v0.14.0) (installer, `.deb`, AppImage); not code-signed yet |
+| [macOS](macos/) | In [CadCraft Studio 0.14](https://github.com/getcadcraft/studio/releases/tag/studio-v0.14.0) (universal disk image, signed and notarized by Apple) |
 | [Android](android/) | The Studio APK, on the [download page](https://getcadcraft.com/download#studio) |
 | [iPad](ios/) | From the App Store when it is released; not in the store yet |
 
