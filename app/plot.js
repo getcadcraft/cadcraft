@@ -220,7 +220,7 @@ export function* displayListSteps(doc, sheet, { mono = true, style, cloud, share
       box.minX = Math.max(box.minX, 0); box.minY = Math.max(box.minY, 0); box.maxX = Math.min(box.maxX, sheet.w); box.maxY = Math.min(box.maxY, sheet.h);
       cloudDots = cloudOf.plotDots(v.m, box);
     }
-    views.push({ ...(cloudDots ? { cloud: cloudDots } : {}), clip: v.clip, pictures, fills, masks, strokes: [...strokes.values()], points, texts, ...(refs.length ? { refs } : {}) });   // the last (or only) one
+    views.push({ ...(cloudDots ? { cloud: cloudDots } : {}), clip: v.clip, pictures, fills, masks, strokes: [...strokes.values()], points, texts, ...(refs.length ? { refs } : {}), ...(v.m ? { toMm: v.m } : {}) });   // toMm: drawing units → mm (a DWF's Units)
   }
   // ORS3.3: the font each text style names (a PDF writes the text in it when it can get the font file), and the layers in use
   const styleFonts = {};

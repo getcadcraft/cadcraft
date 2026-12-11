@@ -7249,6 +7249,49 @@ section('DWF6 ePlot (dwf.js toDwf): package, stream, fonts, formats, size');   /
   ok(dec((await files(await Dw.toDwf(list, { paperBoundary: false }).then((x) => x.bytes))).get('.w2d')).includes('(PlotInfo hide'), 'paper boundary off');
   // the gradient bands asked for by resolution (plot.js displayList gradientDpi)
   ok(typeof Pl.plotFont === 'function', 'plot.js exports plotFont for the DWF fonts');
+  // size on a full sheet (Carnaval F1, 2.7 MB -> 1.3 MB): what a viewport clips away is left out; small arcs go in as points of their run
+  const sheet = (v) => ({ w: 100, h: 100, name: 'S', styleFonts: {}, views: [{ pictures: [], fills: [], masks: [], points: [], texts: [], ...v }] });
+  const w2dOf = async (l, o = {}) => dec((await files((await Dw.toDwf(l, { format: 'ascii', fonts: 'none', ...o })).bytes)).get('.w2d'));
+  const far = Array.from({ length: 500 }, (_, i) => ({ k: 'L', x1: 60 + (i % 30), y1: 60, x2: 61 + (i % 30), y2: 70 }));
+  const cl = await w2dOf(sheet({ clip: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 40 }, { x: 0, y: 40 }], strokes: [{ color: '#000000', lw: -3, prims: [{ k: 'L', x1: 5, y1: 5, x2: 30, y2: 30 }, ...far] }] }));
+  ok((cl.match(/ L /g) || []).length === 1, 'a viewport: the lines wholly outside its clip are not written (only the one inside)', (cl.match(/ L /g) || []).length);
+  const chain = [], h2 = Math.sin(0.2);
+  for (let i = 0; i < 200; i++) chain.push({ k: 'A', cx: 10 + i * 2 * h2, cy: 50, r: 1, a0: Math.PI / 2 - 0.2, a1: Math.PI / 2 + 0.2, rev: false });   // each arc ends where the next starts (bumps along y = 51)
+  for (const q of chain) { q.a0 = Math.PI / 2 - 0.2; q.a1 = Math.PI / 2 + 0.2; q.rev = true; }   // drawn from a1 to a0: left to right
+  const sa = await w2dOf(sheet({ strokes: [{ color: '#000000', lw: -3, prims: chain }] }));
+  const big = await w2dOf(sheet({ strokes: [{ color: '#000000', lw: -3, prims: [{ k: 'A', cx: 50, cy: 50, r: 40, a0: 0, a1: Math.PI }] }] }));
+  ok(!/[\x92’]/.test(sa) && (sa.match(/ P \d+ /g) || []).length === 1, 'two hundred small arcs that continue each other: one polyline, no arc opcode', (sa.match(/ P \d+ /g) || []).join());
+  ok(/[\x92’]/.test(big), 'a large arc stays an arc (opcode 0x92; the test decoder reads it as windows-1252)');
+  const t0 = list.views[0].texts[0];
+  const lf = { ...list, styleFonts: { Missing: 'nosuchfont.ttf' }, views: [{ ...list.views[0], texts: [{ ...t0, e: { ...t0.e, style: 'Missing' } }] }] };
+  const mf = await Dw.toDwf(lf, { format: 'ascii' }), mw = dec((await files(mf.bytes)).get('.w2d'));
+  const miss = mf.report.fonts.find((x) => x.family === 'nosuchfont');
+  ok(miss && miss.as && !mw.includes('nosuchfont') && mw.includes(miss.as), 'a font not found: its text is written in the plot\'s own font, never under a name the viewer would ask for', JSON.stringify(mf.report.fonts));
+  // a style names a file (technic_.ttf) whose font calls itself something else ("Technic"): Design Review looked for "technic_",
+  // found no such font and reported it missing on every open. The DWF names the font as the font names itself.
+  const Pt = await load('pdf-textfont.js'), tx0 = list.views[0].texts[0];
+  Pt.setPdfFontProvider(async (file) => (file === 'oddname_.ttf' ? new Uint8Array(fs.readFileSync(FONT_TTF)) : null));
+  try {
+    const lo = { ...list, styleFonts: { Odd: 'oddname_.ttf' }, views: [{ ...list.views[0], texts: [{ ...tx0, e: { ...tx0.e, style: 'Odd' } }] }] };
+    const of = await Dw.toDwf(lo, { format: 'ascii' }), ow = dec((await files(of.bytes)).get('.w2d'));
+    ok(of.report.fonts.some((x) => x.family === 'Liberation Sans') && !JSON.stringify(of.report.fonts).includes('oddname') && !ow.includes('oddname') && ow.includes("'Liberation Sans'"),
+      'a font found under a file name: the DWF names it by the family inside the font, not by the file name', JSON.stringify(of.report.fonts));
+  } finally { Pt.setPdfFontProvider(null); }
+  // lines: thin by default (LineWeight 0, as AutoCAD's DWF of the same sheet: one pixel at any zoom); with lineweights, as they are
+  const sheetOf = (v) => ({ w: 100, h: 100, name: 'S', styleFonts: {}, views: [{ pictures: [], fills: [], masks: [], points: [], texts: [], ...v }] });
+  const w2dAscii = async (l, o = {}) => dec((await files((await Dw.toDwf(l, { format: 'ascii', fonts: 'none', ...o })).bytes)).get('.w2d'));
+  const wl = sheetOf({ strokes: [{ color: '#000000', lw: 0.5, prims: [{ k: 'L', x1: 5, y1: 5, x2: 30, y2: 30 }] }, { color: '#ff0000', lw: -3, prims: [{ k: 'L', x1: 5, y1: 9, x2: 30, y2: 34 }] }] });
+  const thin = await w2dAscii(wl), heavy = await w2dAscii(wl, { lineweights: true });
+  const lws = (s) => (s.match(/\(LineWeight (\d+)\)/g) || []).map((m) => +m.match(/\d+/)[0]);
+  ok(Dw.DWF_DEFAULTS.lineweights === false && lws(thin).length && lws(thin).every((n) => n === 0), 'every line thin by default (LineWeight 0), whatever its lineweight', lws(thin).join());
+  ok(lws(heavy).length === 2 && lws(heavy).every((n) => n > 0) && lws(heavy)[0] !== lws(heavy)[1], 'with lineweights: each line its own weight (0.5 mm, and the pen for the default)', lws(heavy).join());
+  // units: the viewer measures in the drawing's units (AutoCAD writes one Units per viewport): a 9 m line at 1:100 read 900 mm
+  const u100 = Pl.displayList(d, Pl.modelSheet(d, { area: { minX: -5, minY: -5, maxX: 205, maxY: 125 }, paper: 'iso-a1', n: 100 }));
+  const uw = dec((await files((await Dw.toDwf(u100, { format: 'ascii', fonts: 'none', vectorDpi: 1200 })).bytes)).get('.w2d'));
+  const units = [...uw.matchAll(/\(Units '' \(\(([-\d.e]+) ([-\d.e]+) 0 0\)\(([-\d.e]+) ([-\d.e]+) 0 0\)\(0 0 1 0\)\(([-\d.e]+) ([-\d.e]+) 0 1\)\)\)/g)].map((m) => m.slice(1).map(Number));
+  const kk = 1200 / 25.4, m0 = u100.views[0].toMm;
+  ok(units.length === 2 && Math.abs(units[0][0] - kk) < 1e-6 && Math.abs(units[1][0] - m0[0] * kk) < 1e-6 && Math.abs(units[1][4] - m0[4] * kk) < 1e-6 && /\(Viewport '' \(Contour 1 4 [^)]*\) \(Units /.test(uw),
+    'units: the sheet in mm, and the model view (its own viewport) in drawing units: one unit is its millimetres on the sheet', JSON.stringify({ units, m0 }));
 }
 
 section('MTEXT keeps its formatting (0.7 D7.17; mtext.js)');

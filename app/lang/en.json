@@ -2381,6 +2381,7 @@
   "plot.dwf.max.title": "Pictures are written at a lower resolution, never below 200 dpi color, 300 dpi black and white, JPEG quality 85 %, until the file fits; lines, fills and text are never made coarser. 0: no limit",
   "plot.dwf.layers": "Include layer information",
   "plot.dwf.boundary": "Show paper boundaries",
+  "plot.dwf.lineweights": "Plot lineweights (off: every line thin, as AutoCAD's DWF; wide polylines keep their width)",
   "plot.dwf.preview": "Save preview in DWF",
   "plot.dwf.note": "Fonts are embedded with only the characters the sheet uses, so the file stays small.",
   "plot.dwf.reset": "Defaults",
@@ -2390,6 +2391,7 @@
   "plot.dwf.done": "Plot {name}: {size}, {w} × {h} mm.",
   "plot.dwf.fonts_embedded": "Fonts embedded: {list}.",
   "plot.dwf.fonts_named": "Fonts named only (the viewer substitutes them when it lacks them): {list}.",
+  "plot.dwf.fonts_swapped": "Fonts not found on this computer, their text written in {font} (embedded, so the viewer does not ask for them): {list}.",
   "plot.dwf.geometry_done": {
     "one": "{n} text written as outlines.",
     "other": "{n} texts written as outlines."

@@ -520,6 +520,10 @@ export function mountPlot(ctx) {
   function mountDwf() {
     const dq = (k) => dwfDlg.querySelector(`[data-dwf-${k}]`);
     const dwfUi = { vdpi: dq('vdpi'), gdpi: dq('gdpi'), cdpi: dq('cdpi'), bdpi: dq('bdpi'), list: dq('fontlist'), geom: dq('geom'), format: dq('format'), bg: dq('bg'), max: dq('max'), layers: dq('layers'), boundary: dq('boundary'), preview: dq('preview'), status: dq('status'), save: dq('save') };
+    // lines with their lineweights (off: every line thin, as AutoCAD's DWF): the box is made here, after "Show paper boundaries",
+    // so a page packed before it (Studio's own) has it too
+    if (!dq('lw')) dwfUi.boundary.closest('label').after(el('label', { class: 'cc-ds-check' }, el('input', { type: 'checkbox', 'data-dwf-lw': '' }), ' ' + t('plot.dwf.lineweights')));
+    dwfUi.lw = dq('lw');
     dq('vlist').append(...VECTOR_DPI.map((v) => el('option', { value: String(v) })));
     dq('rlist').append(...RASTER_DPI.map((v) => el('option', { value: String(v) })));
     const fontRadios = [...dwfDlg.querySelectorAll('[data-dwf-fonts]')];
@@ -530,7 +534,7 @@ export function mountPlot(ctx) {
       for (const c of dwfUi.list.querySelectorAll('input')) c.checked = (o.fontList || []).some((n) => n.toLowerCase() === c.value.toLowerCase());
       dwfUi.geom.checked = !!o.textAsGeometry; dwfUi.format.value = o.format; dwfUi.bg.value = o.background;
       dwfUi.max.value = o.maxBytes > 0 ? +(o.maxBytes / 1048576).toFixed(2) : 0;
-      dwfUi.layers.checked = !!o.layers; dwfUi.boundary.checked = !!o.paperBoundary; dwfUi.preview.checked = !!o.preview;
+      dwfUi.layers.checked = !!o.layers; dwfUi.boundary.checked = !!o.paperBoundary; dwfUi.preview.checked = !!o.preview; dwfUi.lw.checked = !!o.lineweights;
       dwfFontsEnabled();
     }
     function dwfRead() {
@@ -542,7 +546,7 @@ export function mountPlot(ctx) {
         fontList: [...dwfUi.list.querySelectorAll('input:checked')].map((c) => c.value),
         textAsGeometry: dwfUi.geom.checked, format: dwfUi.format.value, background: dwfUi.bg.value || D.background,
         maxBytes: Number.isFinite(mb) && mb > 0 ? Math.round(mb * 1048576) : 0,
-        layers: dwfUi.layers.checked, paperBoundary: dwfUi.boundary.checked, preview: dwfUi.preview.checked,
+        layers: dwfUi.layers.checked, paperBoundary: dwfUi.boundary.checked, preview: dwfUi.preview.checked, lineweights: dwfUi.lw.checked,
       };
     }
     function dwfFontsEnabled() { const some = fontRadios.find((r) => r.checked)?.value === 'some'; for (const c of dwfUi.list.querySelectorAll('input')) c.disabled = !some; }
@@ -579,9 +583,10 @@ export function mountPlot(ctx) {
         const name = plotBase() + '.dwf';
         giveFile(new Blob([bytes], { type: 'model/vnd.dwf' }), name);
         print(t('plot.dwf.done', { name, size: mbText(bytes.length), w: fmt(list.w), h: fmt(list.h) }));
-        const emb = report.fonts.filter((f) => f.embedded).map((f) => f.family), named = report.fonts.filter((f) => !f.embedded).map((f) => f.family);
+        const emb = report.fonts.filter((f) => f.embedded).map((f) => f.family), named = report.fonts.filter((f) => !f.embedded && !f.as).map((f) => f.family), swapped = report.fonts.filter((f) => f.as);
         if (emb.length) print('  ' + t('plot.dwf.fonts_embedded', { list: emb.join(', ') }));
         if (named.length) print('  ' + t('plot.dwf.fonts_named', { list: named.join(', ') }));
+        if (swapped.length) print('  ' + t('plot.dwf.fonts_swapped', { list: swapped.map((f) => f.family).join(', '), font: swapped[0].as }));   // not found here: their text in the font the file carries, so the viewer never asks
         if (report.textsAsGeometry) print('  ' + t('plot.dwf.geometry_done', { n: report.textsAsGeometry }));
         if (report.missing) print('  ' + t('plot.dwf.missing', { n: report.missing }));
         if (report.pictures) print('  ' + t('plot.dwf.pictures', { n: report.pictures, dpi: report.pictureDpi, q: Math.round(report.pictureQuality * 100) }));
