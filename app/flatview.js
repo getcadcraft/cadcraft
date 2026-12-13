@@ -36,7 +36,7 @@ export const VIEWS = {
 const edgeKey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
 
 /** Every edge and triangle of the model in the view's frame (u, v, depth toward the viewer). */
-function collect(model, V) {
+export function collect(model, V) {
   const tris = [], edges = [];
   model.walk((def, m) => {
     if (def === model.root && !def.faces.size && !def.edges.size) return;
@@ -70,7 +70,7 @@ function collect(model, V) {
 
 /** The model seen from `view`, edges split into visible and hidden runs (meters, in the view's u, v). */
 export function projectModel(model, view = 'front', { hidden = true } = {}) {
-  const V = VIEWS[view] || VIEWS.front;
+  const V = view && typeof view === 'object' ? view : VIEWS[view] || VIEWS.front;   // MW.504: a frame { u, v, w } of its own (a sheet viewport's view)
   const { tris, edges } = collect(model, V);
   const box = { u0: Infinity, v0: Infinity, u1: -Infinity, v1: -Infinity };
   for (const [a, b] of edges) for (const p of [a, b]) { box.u0 = Math.min(box.u0, p[0]); box.u1 = Math.max(box.u1, p[0]); box.v0 = Math.min(box.v0, p[1]); box.v1 = Math.max(box.v1, p[1]); }

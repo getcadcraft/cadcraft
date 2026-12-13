@@ -21,6 +21,7 @@ import { cvSpline } from './spline.js';
 import { boundaryAt } from './hatch.js';
 import { defaultAttrs } from './attrs.js';
 import { pasteClip } from './clipboard.js';
+import { APP as FLOOR_APP, withFloor } from './floors.js';
 
 export const WALKABLE = new Set(['line', 'arc', 'circle', 'poly', 'spline', 'ellipse']);
 export const MAX_MARKS = 32767;
@@ -332,7 +333,7 @@ export function pasteAsBlock(doc, clip, at, base) {
   const ents = r.ids.map((id) => doc.get(id)).filter(Boolean);
   for (const id of r.ids) doc.remove(id);
   const name = pasteBlockName(doc);
-  doc.defineBlock({ name, base: { x: base.x, y: base.y }, entities: ents.map((e) => { const c = { ...e }; delete c.id; delete c.key; return c; }) });
+  doc.defineBlock({ name, base: { x: base.x, y: base.y }, entities: ents.map((e) => { const c = e.xd && e.xd[FLOOR_APP] ? withFloor(e, null) : { ...e }; delete c.id; delete c.key; return c; }) });   // FX.1076: the floor belongs to the one reference, not to what is inside the block
   const ins = doc.add({ type: 'insert', block: name, x: at.x, y: at.y, sx: 1, sy: 1, rot: 0, layer: doc.current.layer });
   return { id: ins.id, name, n: ents.length, layers: r.layers, renamed: r.renamed };
 }

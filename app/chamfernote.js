@@ -10,6 +10,7 @@
  *   chamferText(m, st, num)                     → { text, fell } the note's text for the measured chamfer m under settings st
  *   noteXd(ref, st) / readNoteXd(e)             what a note keeps about its chamfer (extended data, so DWG and DXF carry it)
  */
+import { cleanHole, cleanThread, cleanCm } from './holenote.js';   // MW.609
 export const FORMATS = ['multx', 'multxy', 'c', 'lenang'];
 export const MULTS = ['x', '×'];
 export const PLACES = ['leader', 'along'];
@@ -20,6 +21,17 @@ export function cleanMech(v) {
   const out = { fmt: FORMATS.includes(o.fmt) ? o.fmt : MECH_DEFAULTS.fmt, mult: MULTS.includes(o.mult) ? o.mult : MECH_DEFAULTS.mult, place: PLACES.includes(o.place) ? o.place : MECH_DEFAULTS.place };
   if (Number.isInteger(o.dec) && o.dec >= 0 && o.dec <= 8) out.dec = o.dec;
   if (o.count === true) out.count = true;
+  // 0.15 MW.609: hole note, thread note and centre mark settings, written only when set; a build without them drops these keys and keeps the rest
+  const grp = (v) => v && typeof v === 'object';
+  if (grp(o.hole)) out.hole = cleanHole(o.hole);
+  if (grp(o.thread)) out.thread = cleanThread(o.thread);
+  if (grp(o.cm)) out.cm = cleanCm(o.cm);
+  if (o.scope === 'style') {
+    out.scope = 'style';
+    const by = {};
+    if (grp(o.styles)) for (const [k, v] of Object.entries(o.styles)) if (typeof k === 'string' && k && k.length <= 255 && grp(v)) by[k] = { ...(grp(v.hole) ? { hole: cleanHole(v.hole) } : {}), ...(grp(v.thread) ? { thread: cleanThread(v.thread) } : {}), ...(grp(v.cm) ? { cm: cleanCm(v.cm) } : {}) };
+    if (Object.keys(by).length) out.styles = by;
+  }
   return out;
 }
 /** The count written before a note: 4 → "4x " (or "4 × " with the multiplication sign); 1 or less → nothing. */

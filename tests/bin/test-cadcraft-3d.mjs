@@ -25,7 +25,7 @@ import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
-import { kernelBytes, OWNED_ELSEWHERE } from '../tools/modelcraft-test/m3d-sync.mjs';
+import { kernelBytes, OWNED_ELSEWHERE, NOT_OURS } from '../tools/modelcraft-test/m3d-sync.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -78,9 +78,9 @@ const KERNEL = fs.existsSync(KERNEL_LIST) ? JSON.parse(fs.readFileSync(KERNEL_LI
   // i18n.js is lang's copy of assets/js/i18n.js (kept by tools/lang/sync.mjs), for the kernel's words
   const extra = fs.readdirSync(dir).filter((f) => !KERNEL.includes(f) && f !== 'i18n.js');
   ok(!extra.length, 'm3d/ holds only the kernel copies', extra.join(', '));
-  // every relative import inside the copies resolves inside m3d/ (a new ModelCraft dependency must be copied too)
+  // every relative import inside the copies resolves inside m3d/ (a new ModelCraft dependency must be copied too); i18n.js is the language shell's copy (NOT_OURS)
   const missing = [];
-  for (const f of KERNEL) for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/from '\.\/([^']+)'/g)) if (!KERNEL.includes(m[1]) && !OWNED_ELSEWHERE.has(m[1])) missing.push(f + ' → ' + m[1]);
+  for (const f of KERNEL) for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/from '\.\/([^']+)'/g)) if (!KERNEL.includes(m[1]) && !OWNED_ELSEWHERE.has(m[1]) && !NOT_OURS.has(m[1])) missing.push(f + ' → ' + m[1]);
   ok(!missing.length, 'every module the copies import is copied too', missing.join(', '));
   const threeUsers = ['model3d.js', 'ws3d-core.js', 'commands3d.js', 'doc.js', 'commands.js', 'dxf.js', 'dwg-save.js', ...KERNEL.filter((f) => f !== 'view3d.js').map((f) => 'm3d/' + f)]
     .filter((f) => /from 'three'/.test(fs.readFileSync(path.join(APP, f), 'utf8')));

@@ -3,12 +3,12 @@ title: Sheet sets
 summary: Bring sheets from many drawings together in one numbered list, fill their title blocks from the set, publish them as one PDF and archive the set as a zip.
 section: tasks
 order: 47
-keywords: sheet set, sheet set manager, ssm, sheetset, ccsheets, dst, sheet list, sheet index, title block, fields, publish, renumber, archive, etransmit, transmittal, subsets, cover sheet, drawing list, several sheets, multiple sheets, select sheets, checked by, drawn by, revision, issue date
+keywords: view label, callout, view number, detail number, page setup, sheet set, sheet set manager, ssm, sheetset, ccsheets, dst, sheet list, sheet index, title block, fields, publish, renumber, archive, etransmit, transmittal, subsets, cover sheet, drawing list, several sheets, multiple sheets, select sheets, checked by, drawn by, revision, issue date
 ---
 
 ## What you will learn
 
-How to collect sheets (layouts) from several drawing files into a **sheet set**, number and title them, have their title blocks filled in for you, publish the whole set as one PDF, and pack everything into one zip to send.
+How to collect sheets (layouts) from several drawing files into a **sheet set**, number and title them, have their title blocks filled in for you, publish the whole set as one PDF, and pack everything into one zip to send. In the lab build you can also number the views on your sheets once, place view labels and callouts that follow the numbers, and plot the set with one page setup.
 
 A sheet set lives in a small file of its own, `<name>.ccsheets`, in the folder that holds the drawings. The set file lists the sheets with paths from that folder, so you can move or copy the whole folder.
 
@@ -126,6 +126,22 @@ A script is a program someone else wrote, and it runs with your drawing open. Th
 
 Good to know: in the browser the folder must be inside the set's folder; Studio's own folder access is not part of this yet. A plot style of the same name as one of yours replaces it in your list.
 
+## View labels and callouts
+
+A detail is numbered once, on its sheet, and everything that points at it follows. In the set's menu:
+
+1. {{ui:Label and callout blocks…}}: the label block and the callout blocks the set uses. CadCraft ships a plain label and two callout bubbles (`CC_VIEWLABEL`, `CC_CALLOUT`, `CC_CALLOUT_ARROW`); to use your own, type the block name and, if it lives in another drawing of the set's folder, the drawing after `@`. A block's attributes `VIEWNUMBER`, `VIEWTITLE`, `VIEWSCALE` and `SHEETNUMBER` are filled in. Leave "Place its label under the viewport" on to get the label as soon as a view is added.
+2. Pick a sheet, then {{ui:Sheet views…}}: the sheet's drawing opens and its viewports are listed. Choose one and give it a number and a title (a named view's name is offered). The scale is read from the viewport.
+3. {{ui:Place view label}}: the label goes under the viewport with the view's number, title and scale.
+4. In any drawing of the set, model or sheet, {{ui:Place callout}}: choose the view and the callout block; the callout shows the view number over the number of the sheet the view is on. Move it where it belongs.
+5. After you renumber a view or a sheet, {{ui:Refresh views and callouts}}: the open drawing is updated at once, and the other drawings of the set are changed and saved through the set's folder. The history says how many labels and callouts changed. A callout whose view is gone shows `####` and is listed as broken.
+
+Good to know: these are live fields (`%<viewnumber:id>%`, `%<viewtitle:id>%`, `%<viewscale:id>%`, `%<viewsheet:id>%`), so they also work in text. A drawing opened without its set keeps the last text. Taking a view out of the set, or deleting its viewport, makes its callouts show `####` after the next refresh. Callouts do not carry a link to the sheet yet. Not tested: refresh time for sets of over two hundred sheets. Labels and callouts in other programs' sheet set files are not read.
+
+## One page setup for the whole set
+
+{{ui:Page setup for plotting…}} lists the named page setups of the set's template drawing. Pick one (say an A3 setup) and {{ui:Publish}} puts every sheet of the set on that paper, as that page setup says (area, scale, centring). The sheets' own page setups are not read and nothing is written into the sheets. The choice is kept with the set; pick "None" to plot each sheet with its own setup again.
+
 ## The set file
 
 The `.ccsheets` file is JSON you can read in any text editor:
@@ -143,7 +159,7 @@ The `.ccsheets` file is JSON you can read in any text editor:
 }
 ```
 
-Paths are relative to the set's folder, with `/` between folders. CadCraft checks the file when it opens it: an absolute path, a sheet without a file or layout, or text that is not plain is left out, and the history says so.
+The views, the label and callout blocks and the page setup are kept under the keys `viewsV1`, `viewBlocksV1` and `pageSetupV1`; an older build ignores them. Paths are relative to the set's folder, with `/` between folders. CadCraft checks the file when it opens it: an absolute path, a sheet without a file or layout, or text that is not plain is left out, and the history says so.
 
 ## Troubleshooting
 

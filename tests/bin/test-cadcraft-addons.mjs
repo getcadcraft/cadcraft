@@ -472,6 +472,34 @@ section('api.solids: an add-on\'s solids on the 3D tab (0.5, cad-mep)');
   ok(threw, 'a bad key is refused');
 }
 
+// MW.639 api.solids.mesh: the 3D tab's triangles for an add-on, all or picked, in drawing units
+section('api.solids.mesh: read the 3D solids (MW.639)');
+{
+  const sapi = globalThis.__testPipes;
+  const d = new Doc();
+  d.meta.units = 'millimeters';
+  const box = (x0, y0, z0, s) => {
+    const p = [[x0, y0, z0], [x0 + s, y0, z0], [x0 + s, y0 + s, z0], [x0, y0 + s, z0]].map((q) => q.slice());
+    const top = p.map((q) => [q[0], q[1], q[2] + s]);
+    return [p.slice().reverse(), top, ...[0, 1, 2, 3].map((i) => [p[i], p[(i + 1) % 4], top[(i + 1) % 4], top[i]])];
+  };
+  const e0 = await sapi.solids.mesh({}, d);
+  ok(e0.count === 0 && e0.positions.length === 0, 'an empty drawing: no triangles');
+  d.change('m', () => { sapi.solids.apply({ a: { name: 'A', polys: box(0, 0, 0, 100) }, b: { name: 'B', polys: box(500, 0, 0, 200) } }, d); });
+  const all = await sapi.solids.mesh({}, d);
+  let mx = 0; for (let i = 0; i < all.positions.length; i += 3) mx = Math.max(mx, all.positions[i]);
+  ok(all.count === 24 && near(mx, 700, 1e-3) && all.units === 1, 'all: two boxes = 24 triangles, in drawing units (mm)', all.count + ' ' + mx);
+  const ids = [...d.model3d.root.insts.keys()];
+  const one = await sapi.solids.mesh({ picked: [ids[1]] }, d);
+  let mx1 = 0; for (let i = 0; i < one.positions.length; i += 3) mx1 = Math.max(mx1, one.positions[i]);
+  ok(one.count === 12 && one.picked === 1 && near(mx1, 700, 1e-3), 'picked: only the second box', one.count + ' ' + mx1);
+  const none = await sapi.solids.mesh({ picked: ['nope'] }, d);
+  ok(none.count === 0, 'picked with no such placement: nothing');
+  d.meta.units = 'inches';
+  const inch = await sapi.solids.mesh({ picked: [ids[0]] }, d);
+  ok(inch.units === 25.4 && inch.count === 12, 'units tell millimetres per drawing unit');
+}
+
 // pass-through (A.5): needs cad-files' e.xd in dwg-props.js
 section('Pass-through in DWG and DXF (A.5)');
 const DP = await load('dwg-props.js');

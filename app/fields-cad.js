@@ -24,6 +24,8 @@
 import { textCorners, entityArea, curveLength, entityBounds, validBounds, attrTexts, insertMatrix, mApply } from './geom.js';
 import { withPlain, plainOf } from './mtext.js';
 import { sheetNumberOf } from './sheetnum.js';
+import { viewInfo } from './sheetviews.js';
+const setHere = (set) => !!(set && Array.isArray(set.sheets));
 import { formatLength, unitsOf } from './units.js';
 import { evaluate, hasFields, adoptForeign, ERR } from './fields.js';
 import { cleanCustom, cleanFieldEval } from './tables-file.js';
@@ -152,6 +154,7 @@ export function contextOf(doc, { ent = null, map = null, now = null, sheetSet = 
     fileName: doc.meta?.name || '', locale: doc.meta?.fieldLocale || undefined,
     sheet: lay ? { number: sheetNumberOf(lay.name, sheetSet || doc.sheetSet || null) ?? String(li + 1), name: lay.name, count: doc.layouts.length } : null, sheetCount: doc.layouts.length,
     props: propsOf(doc),
+    ...(setHere(sheetSet || doc.sheetSet) ? { views: (id) => viewInfo(sheetSet || doc.sheetSet, id) } : {}),   // MW.338
     object: (key) => { if (!idx) { idx = new Map(); for (const m of spacesOf(doc)) for (const e of m.values()) if (e.key && !idx.has(e.key)) idx.set(e.key, e); } return objectInfo(doc, key, idx); },
     fmtNumber: (v, what) => (what === 'length' ? formatLength(v, u) : String(Number(v.toFixed(what === 'angle' ? 2 : dec)))),
   };
@@ -175,7 +178,7 @@ export function setTextField(doc, id, src, { label = 'FIELD', now = null } = {})
   });
 }
 /** Make one attribute value of a reference a field (or, with src without codes, a plain value again). One undo step. */
-export function setAttrField(doc, id, tag, src, { label = 'FIELD', now = null } = {}) {
+export function setAttrField(doc, id, tag, src, { label = 'FIELD', now = null, sheetSet = null } = {}) {
   const hit = findEnt(doc, id);
   if (!hit || hit.e.type !== 'insert') return null;
   const text = String(src ?? '').slice(0, 2000);
@@ -183,7 +186,7 @@ export function setAttrField(doc, id, tag, src, { label = 'FIELD', now = null } 
     const { e, map } = hit, rec = readRecord(e.xd?.[FIELD_APP]), live = attrFieldsOf(e), attrs = {};
     for (const [k, v] of Object.entries(rec?.attrs || {})) if (k in live) attrs[k] = v;   // a value typed over since is no field any more
     let value = text;
-    if (hasFields(text)) { value = evaluate(text, contextOf(doc, { ent: e, map, now })).text.replace(/[\r\n]+/g, ' '); attrs[tag] = { src: text, shown: value }; } else delete attrs[tag];
+    if (hasFields(text)) { value = evaluate(text, contextOf(doc, { ent: e, map, now, sheetSet })).text.replace(/[\r\n]+/g, ' '); attrs[tag] = { src: text, shown: value }; } else delete attrs[tag];
     return doc.update(id, withRecord({ ...e, attrs: { ...(e.attrs || {}), [tag]: value } }, Object.keys(attrs).length ? { attrs } : null), map);
   });
 }
@@ -207,6 +210,7 @@ export function updateFields(doc, { ids = null, now = null, label = 'UPDATEFIELD
       if (!f) { jobs.push({ map, e, next: withRecord(e, null) }); continue; }   // typed over since: the field has ended
       const r = evaluate(f.src, contextOf(doc, { ent: e, map, now: time, sheetSet, index: idx() }));
       fields += r.fields; errors += r.errors.length;
+      if (r.keep) continue;   // MW.338: a view field with no sheet set open keeps its last text
       if (r.text !== e.s) jobs.push({ map, e, next: withPlain(e, withRecord({ ...e, s: r.text }, { src: f.src, shown: r.text })) });
     } else if (e.type === 'insert' && rec?.attrs) {
       const live = attrFieldsOf(e), attrs = {}, vals = { ...(e.attrs || {}) };
@@ -214,7 +218,7 @@ export function updateFields(doc, { ids = null, now = null, label = 'UPDATEFIELD
       for (const [tag, src] of Object.entries(live)) {
         const r = evaluate(src, contextOf(doc, { ent: e, map, now: time, sheetSet, index: idx() }));
         fields += r.fields; errors += r.errors.length;
-        const v = r.text.replace(/[\r\n]+/g, ' ');
+        const v = r.keep ? String(vals[tag] ?? '') : r.text.replace(/[\r\n]+/g, ' ');   // MW.338: no sheet set open: keep the last text
         if (v !== vals[tag]) moved = true;
         vals[tag] = v; attrs[tag] = { src, shown: v };
       }
@@ -271,13 +275,13 @@ export function fieldsOnLoad(doc, { now = null } = {}) {
       const f = fieldOf(cur);
       if (!f) continue;
       const r = evaluate(f.src, contextOf(doc, { ent: cur, map, now, index: idx() }));
-      if (r.text !== cur.s) { map.set(cur.id, withPlain(cur, withRecord({ ...cur, s: r.text }, { src: f.src, shown: r.text }))); n++; }
+      if (!r.keep && r.text !== cur.s) { map.set(cur.id, withPlain(cur, withRecord({ ...cur, s: r.text }, { src: f.src, shown: r.text }))); n++; }   // keep: a view field with no sheet set open (MW.338)
     } else if (cur.type === 'insert') {
       const live = attrFieldsOf(cur);
       if (!Object.keys(live).length) continue;
       const attrs = {}, vals = { ...(cur.attrs || {}) };
       let moved = false;
-      for (const [tag, src] of Object.entries(live)) { const v = evaluate(src, contextOf(doc, { ent: cur, map, now, index: idx() })).text.replace(/[\r\n]+/g, ' '); if (v !== vals[tag]) moved = true; vals[tag] = v; attrs[tag] = { src, shown: v }; }
+      for (const [tag, src] of Object.entries(live)) { const r = evaluate(src, contextOf(doc, { ent: cur, map, now, index: idx() })); const v = r.keep ? String(vals[tag] ?? '') : r.text.replace(/[\r\n]+/g, ' '); if (v !== vals[tag]) moved = true; vals[tag] = v; attrs[tag] = { src, shown: v }; }
       if (moved) { map.set(cur.id, withRecord({ ...cur, attrs: vals }, { attrs })); n++; }
     }
   }

@@ -5,7 +5,7 @@
  * the findings are kept in doc.meta.standards.review. Text through t(); names of files and layers only through text nodes.
  *
  *   installReviewUi({ root, el, t, doc, host, view, print, download, userName, focusCommandLine, standardLayers, compareOpen }) → { open(session?), run(), saved() }
- *   session = { result, blocks: { a, b }, newerDoc, otherName, otherDate }   (the compare that is open, if any)
+ *   session = { result, blocks: { a, b }, newerDoc, hereIsNewer, otherName, otherDate }   (the compare that is open, if any)
  *
  * Test hooks: dialog[data-rev-panel] ([data-rev-counts] [data-rev-run] [data-rev-rules] [data-rev-csv] [data-rev-report];
  * li[data-rev-finding=key] with [data-rev-go] [data-rev-accept] [data-rev-reason] [data-rev-accept-ok]);
@@ -132,7 +132,13 @@ export function installReviewUi({ root, el, t, doc, host, view: theView, print, 
     if (!session) { say(panel, t('rev.needcompare')); return; }
     const space = spaceName();
     const sp = session.newerDoc;
-    const newer = space ? [...(sp.layouts.find((l) => l.name === space)?.entities?.values() || [])] : [...sp.model.values()];
+    const spaceEnts = (d) => (space ? [...(d.layouts.find((l) => l.name === space)?.entities?.values() || [])] : [...d.model.values()]);
+    let newer = spaceEnts(sp);
+    // FX.1096: the clouds are drawn into the open drawing. When it is the newer side, `sp` is the copy read when the compare opened, so clouds
+    // drawn since are only in the live drawing: its clouds stand for the copy's. The other objects stay the copy's, so the ids of the changes still match.
+    const isCloud = (e) => String(e.layer).toUpperCase() === 'REV-CLOUD';
+    if (session.hereIsNewer) newer = newer.filter((e) => !isCloud(e));
+    newer = newer.concat(spaceEnts(doc).filter(isCloud));
     let allowed = [];
     try { allowed = (await standardLayers?.()) || []; } catch { allowed = []; }
     const ctx = { space, blocksA: session.blocks.a, blocksB: session.blocks.b, newer, allowedLayers: allowed,

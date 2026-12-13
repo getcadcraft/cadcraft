@@ -19,6 +19,7 @@ import { BoxTree, boxesOf } from './bvh.js';
 import { faceTris, faceNormal } from './model.js';
 import { FL_HIDE, FL_SHARP } from './mesh.js';
 import { t } from "./i18n.js";
+import { boxContains } from './section-box.js';   // 0.14 MW.317
 
 /** Inference tips in the page's language (getters: read when asked for). */
 export const TIPS = Object.defineProperties({}, Object.fromEntries(['end', 'mid', 'center', 'guidept', 'origin', 'edge', 'guide', 'face', 'ground', 'plane', 'axis-x', 'axis-y', 'axis-z', 'parallel', 'perp', 'lock'].map((k) => [k, { get: () => t('m3d.tip.' + k.toLowerCase().replace(/[^a-z0-9]+/g, '_')), enumerable: true }])));
@@ -36,7 +37,8 @@ export const TIPS = Object.defineProperties({}, Object.fromEntries(['end', 'mid'
 export function sceneOf(model) {
   // the active section cut (0.4 M7): what lies on the side it cuts away cannot be snapped to or picked either
   const cut = model.activeCut ? model.activeCut() : null;
-  const keep = cut ? (p) => dot(sub(p, cut.p), cut.n) <= 1e-9 : null;
+  const box = model.activeBox ? model.activeBox() : null;   // 0.14 MW.317: the section box keeps what is inside it
+  const keep = box ? (p) => boxContains(box, p, 1e-6) : cut ? (p) => dot(sub(p, cut.p), cut.n) <= 1e-9 : null;
   const insts = [];
   // hidden things (0.4 M17) are left out: they cannot be snapped to, picked or window-selected
   (model.walkShown ? model.walkShown.bind(model) : model.walk.bind(model))((def, m, path) => {
@@ -748,6 +750,11 @@ export function segRect(A, B, x0, y0, x1, y1) {
  */
 export function dimLayout(model, dm, cam, vp = cam.viewProj()) {
   if (dm.kind === 'rad' || dm.kind === 'dia') return radialLayout(dm.c.path && model.radialAt ? model.radialAt(dm.c) : { c: dm.c.p, r: dm.c.r, n: dm.c.n }, dm, cam, vp);
+  if (dm.kind === 'lead') {
+    // 0.14 MW.416: the point it names (pa), the words' place (T = pa + off), the line between them and the end mark
+    const pa = model.dimEnds(dm)[0], T = add(pa, dm.off), A = cam.project(pa, vp), B = cam.project(T, vp);
+    return { kind: 'lead', pa, T, text: dm.text, end: dm.end, A, B, M: B, segs: A && B ? [[A, B]] : [] };
+  }
   if (dm.kind === 'ang') return angleLayout(model.dimEnds(dm), dm.off, cam, vp);
   const [pa, pb] = model.dimEnds(dm);
   const ab = sub(pb, pa), L = len(ab);
@@ -814,6 +821,7 @@ export function angleLayout([o, a, b], off, cam, vp) {
 }
 /** A dimension's text: a length, R and Ø before a radius and a diameter, degrees for an angle. fmt(m) writes a length. */
 export function dimText(l, fmt) {
+  if (l.kind === 'lead') return l.text || '';
   if (l.kind === 'rad') return t('m3d.dim.radius', { len: fmt(l.L) });
   if (l.kind === 'dia') return t('m3d.dim.diameter', { len: fmt(l.L) });
   if (l.kind === 'ang') return t('m3d.dim.angle', { deg: formatDeg((l.L * 180) / Math.PI) });
@@ -864,6 +872,12 @@ let dimPx = 12;
 export function setDimTextSize(px) { dimPx = Number.isFinite(px) && px >= 8 && px <= 32 ? Math.round(px) : 12; }
 export const dimTextSize = () => dimPx;
 export const dimTextBox = (M, text) => { const k = dimPx / 12, w = (text.length * 7) * k + 12, h = 20 * k; return { x: M[0] - w / 2, y: M[1] - h / 2, w, h }; };
+/** Which part of leader layout l the screen point x, y is on: 'end' (its point, within r), 'words' (their box), or null. */
+export function leadPart(l, x, y, r = 8) {
+  if (l.A && Math.hypot(x - l.A[0], y - l.A[1]) <= r) return 'end';
+  if (l.M) { const b = dimTextBox(l.M, dimText(l)); if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return 'words'; }
+  return null;
+}
 /** The dimension under screen point x, y ({t: 'd', id} or null): on its line or its text. fmt(m) writes a length. */
 export function pickDim(model, cam, x, y, fmt, radius = 6) {
   if (!model.dims?.size) return null;

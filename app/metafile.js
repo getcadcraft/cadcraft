@@ -637,7 +637,9 @@ const SERIF = /times|georgia|cambria|garamond|palatino|book antiqua|bookman|cent
 export function metafileFontFamily(name) {
   const n = String(name || '').replace(/["'\\;{}<>]/g, '').trim().slice(0, 64);
   const generic = MONO.test(n) ? 'monospace' : SERIF.test(n) ? 'serif' : 'sans-serif';
+  // i18n-ignore: font family names
   const twin = { calibri: 'Carlito', cambria: 'Caladea', arial: 'Liberation Sans', 'times new roman': 'Liberation Serif', 'courier new': 'Liberation Mono' }[n.toLowerCase()];
+  // i18n-ignore: font family names (CSS)
   return (n ? '"' + n + '", ' : '') + (twin ? '"' + twin + '", ' : '') + (generic === 'sans-serif' ? 'Arial, Helvetica, ' : '') + generic;
 }
 

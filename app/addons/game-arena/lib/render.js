@@ -324,7 +324,7 @@ function scope(ctx, W, H, u) {
 // ---- the heads-up display -----------------------------------------------------------------------------------------------------------------
 
 function hud(ctx, game, S, W, H, u, view, cam) {
-  const p = game.player;
+  const p = game.player, tr = view.t || ((k) => k);
   if (p.hurt > 0 || p.hurtT > 0) { ctx.fillStyle = `rgba(210,40,30,${Math.min(0.4, p.hurt * 1.4)})`; ctx.fillRect(0, 0, W, H); }
   if (S.hp < 30 && p.alive) { const pulse = 0.12 + 0.08 * Math.sin(game.t * 6); const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.8); g.addColorStop(0, 'rgba(200,20,10,0)'); g.addColorStop(1, `rgba(200,20,10,${pulse + 0.2})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   const cx = W / 2, cy = cam.horizon;
@@ -345,14 +345,14 @@ function hud(ctx, game, S, W, H, u, view, cam) {
   ctx.restore(); ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.moveTo(cx, 42 * u); ctx.lineTo(cx - 5 * u, 49 * u); ctx.lineTo(cx + 5 * u, 49 * u); ctx.closePath(); ctx.fill();
   // score
   ctx.font = `700 ${16 * u}px system-ui, sans-serif`; ctx.textAlign = 'center';
-  const head = S.mode === 'survival' ? `Wave ${Math.max(1, S.wave)} / ${S.waveMax}   Lives ${Math.max(0, S.lives)}   Frags ${S.you}` : `You ${S.you}  –  ${S.bots} ${S.mode === 'dm' ? 'Best bot' : 'Them'}   (${S.limit})`;
+  const head = S.mode === 'survival' ? tr('hud.survival', { wave: Math.max(1, S.wave), max: S.waveMax, lives: Math.max(0, S.lives), frags: S.you }) : tr('hud.score', { you: S.you, bots: S.bots, who: S.mode === 'dm' ? tr('hud.best-bot') : tr('hud.them'), limit: S.limit });
   ctx.fillStyle = 'rgba(4,22,52,0.7)'; const tw = ctx.measureText(head).width + 28 * u; ctx.fillRect(cx - tw / 2, 54 * u, tw, 30 * u); ctx.fillStyle = '#ffffff'; ctx.fillText(head, cx, 76 * u);
   // kill feed, in the style of a command history
   ctx.textAlign = 'left'; ctx.font = `500 ${13 * u}px ui-monospace, Menlo, Consolas, monospace`;
   let fy = 28 * u;
   for (const f of game.feed.slice(-5)) {
-    const wn = f.weapon === 'grenade' ? 'grenade' : (WEAPONS[f.weapon] || { name: f.weapon }).name;
-    const line = f.killer ? `KILL  ${f.killer} > ${f.victim}  (${wn})` : `DOWN  ${f.victim}`;
+    const wn = f.weapon === 'grenade' ? tr('hud.grenade') : (WEAPONS[f.weapon] || { name: f.weapon }).name;
+    const line = f.killer ? tr('hud.kill', { killer: f.killer, victim: f.victim, weapon: wn }) : tr('hud.down', { victim: f.victim });
     ctx.fillStyle = 'rgba(4,22,52,0.62)'; ctx.fillRect(12 * u, fy - 14 * u, ctx.measureText(line).width + 14 * u, 20 * u);
     ctx.fillStyle = f.mine ? '#6fe0a0' : f.you ? '#ff6b57' : '#cfe9ff'; ctx.fillText(line, 19 * u, fy); fy += 23 * u;
   }
@@ -365,10 +365,10 @@ function hud(ctx, game, S, W, H, u, view, cam) {
   ctx.font = `700 ${15 * u}px system-ui, sans-serif`; ctx.fillStyle = '#04122b'; ctx.textAlign = 'left'; ctx.fillText(String(S.hp), bx + 7 * u, by + 16 * u);
   // weapon and ammunition
   ctx.textAlign = 'right'; ctx.fillStyle = '#ffffff'; ctx.font = `700 ${19 * u}px system-ui, sans-serif`;
-  const ammo = S.key === 'knife' ? '' : S.reloading ? 'reloading…' : `${S.ammo} / ${S.reserve}`;
+  const ammo = S.key === 'knife' ? '' : S.reloading ? tr('hud.reloading') : `${S.ammo} / ${S.reserve}`;
   ctx.fillText(`${S.weapon}   ${ammo}`, W - 18 * u, H - 44 * u);
-  ctx.font = `600 ${13 * u}px system-ui, sans-serif`; ctx.fillStyle = '#cfe9ff'; ctx.fillText(`grenades ${'●'.repeat(S.grenades)}${'○'.repeat(Math.max(0, 3 - S.grenades))}`, W - 18 * u, H - 22 * u);
-  ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(207,233,255,0.6)'; ctx.fillText('1-6 weapons · G grenade · R reload · Tab plan · B scores', W / 2, H - 10 * u);
+  ctx.font = `600 ${13 * u}px system-ui, sans-serif`; ctx.fillStyle = '#cfe9ff'; ctx.fillText(tr('hud.grenades', { dots: '●'.repeat(S.grenades) + '○'.repeat(Math.max(0, 3 - S.grenades)) }), W - 18 * u, H - 22 * u);
+  ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(207,233,255,0.6)'; ctx.fillText(tr('hud.keys'), W / 2, H - 10 * u);
   if (!p.alive) { ctx.fillStyle = 'rgba(0,10,30,0.55)'; ctx.fillRect(0, 0, W, H); }
 }
 
@@ -481,17 +481,18 @@ export function drawPlan(ctx, game, view, toScreen) {
   if (view.mouse && p.alive) { ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2 * u; const m = view.mouse, g = 6 * u, l = 10 * u; ctx.beginPath(); ctx.moveTo(m.x - g - l, m.y); ctx.lineTo(m.x - g, m.y); ctx.moveTo(m.x + g, m.y); ctx.lineTo(m.x + g + l, m.y); ctx.moveTo(m.x, m.y - g - l); ctx.lineTo(m.x, m.y - g); ctx.moveTo(m.x, m.y + g); ctx.lineTo(m.x, m.y + g + l); ctx.stroke(); }
   // a slim display
   ctx.font = `700 ${16 * u}px system-ui, sans-serif`; ctx.textAlign = 'center';
-  const head = S.mode === 'survival' ? `Wave ${Math.max(1, S.wave)} / ${S.waveMax}   Lives ${Math.max(0, S.lives)}   Frags ${S.you}` : `You ${S.you}  –  ${S.bots}   (${S.limit})`;
+  const tr = view.t || ((k) => k);
+  const head = S.mode === 'survival' ? tr('hud.survival', { wave: Math.max(1, S.wave), max: S.waveMax, lives: Math.max(0, S.lives), frags: S.you }) : tr('hud.score-plan', { you: S.you, bots: S.bots, limit: S.limit });
   ctx.fillStyle = 'rgba(4,22,52,0.78)'; const tw = ctx.measureText(head).width + 28 * u; ctx.fillRect(W / 2 - tw / 2, 10 * u, tw, 30 * u); ctx.fillStyle = '#ffffff'; ctx.fillText(head, W / 2, 32 * u);
   ctx.textAlign = 'left'; ctx.font = `500 ${13 * u}px ui-monospace, Menlo, Consolas, monospace`;
   let fy = 62 * u;
-  for (const f of game.feed.slice(-5)) { const line = f.killer ? `KILL  ${f.killer} > ${f.victim}` : `DOWN  ${f.victim}`; ctx.fillStyle = 'rgba(4,22,52,0.7)'; ctx.fillRect(12 * u, fy - 14 * u, ctx.measureText(line).width + 14 * u, 20 * u); ctx.fillStyle = f.mine ? '#6fe0a0' : f.you ? '#ff6b57' : '#cfe9ff'; ctx.fillText(line, 19 * u, fy); fy += 23 * u; }
+  for (const f of game.feed.slice(-5)) { const line = f.killer ? tr('hud.kill-plain', { killer: f.killer, victim: f.victim }) : tr('hud.down', { victim: f.victim }); ctx.fillStyle = 'rgba(4,22,52,0.7)'; ctx.fillRect(12 * u, fy - 14 * u, ctx.measureText(line).width + 14 * u, 20 * u); ctx.fillStyle = f.mine ? '#6fe0a0' : f.you ? '#ff6b57' : '#cfe9ff'; ctx.fillText(line, 19 * u, fy); fy += 23 * u; }
   const bx = 16 * u, by = H - 50 * u, bw = 220 * u;
   ctx.fillStyle = 'rgba(4,22,52,0.78)'; ctx.fillRect(bx - 4 * u, by - 6 * u, bw + 8 * u, 46 * u);
   ctx.fillStyle = S.hp > 35 ? '#6fe0a0' : '#ff6b57'; ctx.fillRect(bx, by, bw * S.hp / 100, 18 * u); ctx.fillStyle = '#5aa9ff'; ctx.fillRect(bx, by + 22 * u, bw * S.armor / 100, 10 * u);
   ctx.strokeStyle = '#d3f0ff'; ctx.lineWidth = 1.2 * u; ctx.strokeRect(bx, by, bw, 18 * u); ctx.strokeRect(bx, by + 22 * u, bw, 10 * u);
   ctx.textAlign = 'right'; ctx.fillStyle = '#ffffff'; ctx.font = `700 ${17 * u}px system-ui, sans-serif`;
-  ctx.fillText(`${S.weapon}   ${S.key === 'knife' ? '' : S.reloading ? 'reloading…' : `${S.ammo} / ${S.reserve}`}   ●${S.grenades}`, W - 18 * u, H - 22 * u);
+  ctx.fillText(`${S.weapon}   ${S.key === 'knife' ? '' : S.reloading ? tr('hud.reloading') : `${S.ammo} / ${S.reserve}`}   ●${S.grenades}`, W - 18 * u, H - 22 * u);
   if (!p.alive) { ctx.fillStyle = 'rgba(0,10,30,0.4)'; ctx.fillRect(0, 0, W, H); }
   if (view.paused || view.message) banner(ctx, W, H, u, view.message || '');
 }

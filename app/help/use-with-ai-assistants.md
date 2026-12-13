@@ -80,10 +80,12 @@ Allowing an add-on works only for the version you ticked: when the add-on is upd
 | `files_list`, `drawing_open` | Read | Studio: the files in your folders; open one in this window |
 | `objects_list`, `object_get`, `selection_get` | Read | Objects with their geometry, length and area (or only how many, by type and layer); the selection |
 | `drawing_check` | Read | Rules such as allowed layers, nothing on layer 0, colors ByLayer, text heights |
+| `clearance_check` | Read | The smallest gap between two objects, or every pair of objects (two layers, the selection, a list of ids) no farther apart than `min_gap`: distance, the two nearest points, and `touching` when they cross. Measured on the real lines, arcs, circles, polylines with bulges, ellipses, splines, hatch boundaries and block contents; text and dimensions by their box (listed in `box_measured`). Nearest first, up to `limit` pairs, with a hint to narrow by layer when there are more |
 | `view_screenshot` | Read | A picture of the drawing as shown; with `marks` numbered tags on the objects, with `region` a window of the drawing drawn large, with `since` what changed |
 | `view_mark` | Read | Remembers the drawing's state under a mark, for `view_screenshot` with `since` |
 | `command_run` | Edit | Types at the command line: `LINE 0,0 @100,0 @0,50 ` reads as you would type it (a space ends an answer), or a list with one answer each. It can leave a command open and carry on in its next call |
 | `script_run` | Edit | A script (`.scr`) or a LISP file, as {{ui:APPLOAD}} loads it |
+| `clearance_mark` | Edit | Draws a small revision cloud round the nearest points of each pair `clearance_check` finds, on layer `Clearance` (made if missing), as one undo step |
 | `block_insert` | Edit | Places a block with its attribute values in one step |
 | `selection_set`, `undo` | Edit | Selects objects for the next command; undoes its own steps |
 | `drawing_save` | Save | CadCraft's own {{ui:Save}}, or {{ui:Save as}} into one of your folders; with `verify` it reads the file back and checks it |
@@ -107,7 +109,7 @@ In Studio the file is read back through the same file path it was written to; th
 The CadCraft MCP server (`cadcraft-mcp`) and command line (`cadcraft`) run CadCraft's own drawing code in Node.js, with no window. They need Node.js 20 or newer.
 
 - **The MCP server** works only inside the folders you name, and only with the permissions you give it: `npx @getcadcraft/mcp --root ~/Drawings --allow read,edit`. Without `--root` it can't open any file; without `--allow` it can only read. It can also read IFC models, takeoffs and the markups in PDF sets.
-- **The command line** is for your own scripts: `cadcraft info plan.dwg`, `cadcraft run cleanup.scr plan.dwg -o plan-clean.dwg`, `cadcraft convert plan.dwg plan.dxf`, `cadcraft plot plan.dwg plan.pdf --all`, `cadcraft plot plan.dwg plan.svg`, `cadcraft check plan.dwg --rules rules.json`. Several files at once: `cadcraft convert *.dwg out --to dxf`, `cadcraft plot *.dwg pdfs --to pdf`, `cadcraft check *.dwg --rules rules.json`. Add `--json` for output a program can read.
+- **The command line** is for your own scripts: `cadcraft info plan.dwg`, `cadcraft run cleanup.scr plan.dwg -o plan-clean.dwg`, `cadcraft convert plan.dwg plan.dxf`, `cadcraft plot plan.dwg plan.pdf --all`, `cadcraft plot house.ifc sheets.pdf --all-levels` (a BimCraft model: one numbered plan sheet per level in one PDF; `--levels "Level 1,Level 2"`, `--skip-empty`, `--prefix A- --start 101`), `cadcraft plot plan.dwg plan.svg`, `cadcraft check plan.dwg --rules rules.json`. Several files at once: `cadcraft convert *.dwg out --to dxf`, `cadcraft plot *.dwg pdfs --to pdf`, `cadcraft check *.dwg --rules rules.json`, and one script over many drawings: `cadcraft run cleanup.scr *.dwg out --to dwg` (or `--in-place`). Each drawing passes or fails on its own, nothing is written for one that fails, and the call ends with one exit code: 0 all passed, 1 some failed, 2 wrong use. Add `--json` for output a program can read.
 
 :::note
 If `npx @getcadcraft/mcp` says the package is not found, it has not been published yet. News on getcadcraft.com will say when it is.
@@ -132,6 +134,68 @@ Before it begins, an assistant connected through Studio can ask for an overview:
 The assistant also hears when that list changes. When you open an app, switch assistants on or off, change what is allowed, or allow or take back an add-on's tools, an assistant connected with Studio's connect command is told within a few seconds and asks for the new list by itself. One that connects by address and token sees the change the next time it asks.
 
 Long jobs say how far they are and can be stopped. When an assistant gives up waiting for a long call, Studio stops waiting too and tells the app to stop. A change that is already being made is finished, never left half done, so it is still one step you can undo. The progress notes reach assistants that run the command-line server; through Studio they do not yet.
+
+## For programmers: the address, the token and the messages
+
+A program of your own can connect to CadCraft through **CadCraft Studio** on the same computer, with plain HTTP. No window of CadCraft is needed beyond having it open in Studio with assistants turned on.
+
+- **The address and the token.** Open Studio's home window and go to **Connect your AI**: it shows the address (it looks like `http://127.0.0.1:47615/mcp`, only your own computer can reach it) and the token, with a Copy button. **New token** makes a new one and disconnects every program. Send the token in every request as `Authorization: Bearer <token>`; never put it in the address.
+- **Asking: POST.** Send JSON-RPC messages (the Model Context Protocol) to the address with POST. First `initialize`: the answer carries the `Mcp-Session-Id` header; send it with every later request. Then `tools/list` and `tools/call` as an assistant would.
+- **Listening: GET.** A GET to the same address with `Accept: text/event-stream` and your `Mcp-Session-Id` opens a stream that stays open. Studio sends a comment line every 15 seconds so you can tell it is alive. The stream ends when you send DELETE for the session, when you press **New token** or when Studio stops. Opening a second stream for the same session closes the first. Without a session the answer is 405.
+- **The messages.** Each change is one event whose `data:` line is a JSON-RPC notification, method `notifications/cadcraft/changed`, with these `params`:
+
+| Field | What it is |
+|---|---|
+| `seq` | A number that only goes up. Keep the last one you saw. |
+| `app`, `file` | The app (`cadcraft`) and the file it shows. |
+| `kind` | `added`, `changed`, `deleted`, `drag`, `selection`, `opened`, `saved`, `closed`, `undo` or `redo`. |
+| `ids` | The ids of what changed, when the app can say (up to 50). |
+| `step` | The name of the undo step, when there is one. |
+| `final` | `true` on the last `drag` notice of a drag. While a drag goes on there is at most one notice every 250 ms. |
+| `at` | When it happened (date and time, UTC). |
+
+- **Choosing what you get.** Call the tool `changes_watch` with `kinds` and/or `apps` to hear only those; call it with nothing to hear everything again.
+- **After a break.** Call `changes_since` with the last `seq` you saw. It returns the notices of the last five minutes after that number, with `missed: true` when older ones were already dropped: then read the file again with the app's read tools.
+
+Python (no packages to install):
+
+```python
+import json, urllib.request
+URL, TOKEN = "http://127.0.0.1:47615/mcp", "paste-the-token-here"
+def call(body, sid=None, accept="application/json"):
+    h = {"Authorization": "Bearer " + TOKEN, "Content-Type": "application/json", "Accept": accept}
+    if sid: h["Mcp-Session-Id"] = sid
+    return urllib.request.urlopen(urllib.request.Request(URL, json.dumps(body).encode(), h))
+hello = {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "my-script", "version": "1"}}
+sid = call({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": hello}).headers["Mcp-Session-Id"]
+call({"jsonrpc": "2.0", "method": "notifications/initialized"}, sid)
+req = urllib.request.Request(URL, headers={"Authorization": "Bearer " + TOKEN,
+                                           "Mcp-Session-Id": sid, "Accept": "text/event-stream"})
+for line in urllib.request.urlopen(req):              # stays open: one line per piece of the stream
+    if line.startswith(b"data:"):
+        p = json.loads(line[5:])["params"]
+        print(p["seq"], p["app"], p["kind"], p.get("ids"))
+```
+
+JavaScript (Node 18 or later):
+
+```js
+const URL = "http://127.0.0.1:47615/mcp", TOKEN = "paste-the-token-here";
+const head = { Authorization: "Bearer " + TOKEN, "Content-Type": "application/json", Accept: "application/json" };
+const post = (body, sid) => fetch(URL, { method: "POST", headers: sid ? { ...head, "Mcp-Session-Id": sid } : head, body: JSON.stringify(body) });
+const hello = { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "my-script", version: "1" } };
+const sid = (await post({ jsonrpc: "2.0", id: 1, method: "initialize", params: hello })).headers.get("mcp-session-id");
+await post({ jsonrpc: "2.0", method: "notifications/initialized" }, sid);
+const stream = await fetch(URL, { headers: { Authorization: "Bearer " + TOKEN, "Mcp-Session-Id": sid, Accept: "text/event-stream" } });
+const text = new TextDecoder();
+for await (const piece of stream.body) {               // stays open: pieces arrive as things change
+  for (const line of text.decode(piece).split("\n")) {
+    if (line.startsWith("data:")) { const p = JSON.parse(line.slice(5)).params; console.log(p.seq, p.app, p.kind, p.ids); }
+  }
+}
+```
+
+Change notices come from CadCraft's tools (an assistant's edit) and from the undo steps you make by hand. The stream needs Studio 0.14 or later.
 
 ## See also
 

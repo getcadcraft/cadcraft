@@ -24,6 +24,8 @@ Click a state button on a row to set it. The floor you draw on can't be passed t
 
 To start a floor from the one below, select what you want, open {{ui:Elevation, move and copy, sending the file out}} in the panel, choose the floor and press {{ui:Copy there}}.
 
+Copy and paste works across floors too: copy on any floor, make another floor the one you draw on, and paste. Everything you paste lands on the floor you are drawing on, whichever floor it was copied from, and a door or window stays in its pasted wall.
+
 ## Put floors on sheets
 
 Select a viewport on a sheet and choose its floor under {{ui:Floor shown}} in Properties. A viewport with no floor chosen shows all the floors that are on.

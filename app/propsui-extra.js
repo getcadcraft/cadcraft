@@ -12,6 +12,7 @@ import { tableSummary } from './tables-cad.js';
 import { hatchLines } from './hatch.js';
 import { attrRows, oneLine } from './attrs.js';
 import { LIB_TAGS } from './libplace.js';
+import { normView } from './viewport3d.js';   // MW.504
 
 export function mountPropsExtra(ctx) {
   const { doc, engine, status, o } = ctx;
@@ -36,9 +37,12 @@ export function mountPropsExtra(ctx) {
       fitBtn.addEventListener('click', () => { const a = aimViewport(doc, unit, e.w, e.h, modelExtents(doc)); upd({ cx: a.cx, cy: a.cy, s: a.s }, 'VIEWPORT'); });
       const winBtn = el('button', { type: 'button', className: 'cc-linkbtn', disabled: locked, title: lockedTitle }, t('props.vp.window'));
       winBtn.addEventListener('click', () => engine.run('VPVIEW'));
+      const tabBtn = el('button', { type: 'button', className: 'cc-linkbtn', disabled: locked, title: lockedTitle || t('props.vp3d.usetab.tip') }, t('props.vp3d.usetab'));   // MW.504
+      tabBtn.addEventListener('click', () => engine.run('VP3DTAB'));
       const unitName = unit === 'in' ? t('props.unit.in') : t('props.unit.mm');
+      const view3 = normView(e.view);   // MW.504: the View and Visual style rows are in propdefs.js (viewport)
       x['geometry:before'] = [el('label', { htmlFor: 'cc-p-vpscale' }, t('props.vp.scale')), sel];
-      x.misc = [el('div', { className: 'span cc-links' }, fitBtn, winBtn),
+      x.misc = [el('div', { className: 'span cc-links' }, fitBtn, winBtn, tabBtn), ...(view3 !== 'plan' ? [el('p', { className: 'cc-note span' }, t('props.vp3d.note'))] : []),
         el('p', { className: 'cc-note span' }, t('props.vp.units', { model: doc.meta.units || t('props.vp.nounits', { unit: unitName }), paper: unitName }))];
     }
     if (isAttdefText(e)) {

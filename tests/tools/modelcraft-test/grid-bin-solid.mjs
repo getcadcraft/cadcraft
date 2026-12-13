@@ -104,6 +104,45 @@ export async function run({ ok, close, section, APP }) {
   const big = bin({ u: B.MAX_BIN_UNITS, v: B.MAX_BIN_UNITS, n: 6, nx: 4, ny: 4, holes: 'both', scoop: true, shelf: true });
   ok(big.tris.length <= B.MAX_TRIS && check(big.tris).bad === 0, 'the largest bin offered (' + B.MAX_BIN_UNITS + ' × ' + B.MAX_BIN_UNITS + ', all options): ' + big.tris.length + ' triangles, closed');
 
+  // label slot and label plates
+  const SF = await imp('strokefont.js'), T3 = await imp('text3d.js');
+  const font = {
+    strokes: (t, h) => SF.textStrokes(t, { h }),
+    solid: (t, h, weight) => {
+      const cs = T3.textOutlines(MF, t, { height: h, weight }), man = MF.Manifold.extrude(cs, 1), g = man.getMesh(), out = [];
+      const P = (i) => [0, 1, 2].map((k) => Math.round(g.vertProperties[i * g.numProp + k] * 1e5) / 1e5);
+      for (let i = 0; i < g.triVerts.length; i += 3) out.push([P(g.triVerts[i]), P(g.triVerts[i + 1]), P(g.triVerts[i + 2])]);
+      cs.delete(); man.delete(); return out;
+    },
+  };
+  ok(JSON.stringify(B.labelWords('M3, M4, M5')) === '[["M3"],["M4"],["M5"]]' && JSON.stringify(B.labelWords('M3 screws|1,5 mm;x')) === '[["M3 screws","1,5 mm"],["x"]]' && JSON.stringify(B.labelWords('  ')) === '[[]]', 'label names: commas and ; part them, a decimal comma stays, | is a second line, nothing gives one blank');
+  ok(throws(() => B.labelWords('a|b|c'), 'labels') && throws(() => B.labelWords('a;'.repeat(25)), 'labels'), 'three lines or 25 labels refused');
+  const shifted = (t, dx, dy, dz) => t.map((q) => q.map((p) => [p[0] + dx, p[1] + dy, p[2] + dz]));
+  const shared = (a, b) => B.volume(a) + B.volume(b) - B.volume(join([a, b]));
+  for (const [name, o] of Object.entries({ '2x1x3 front': { u: 2, v: 1, n: 3, label: 'slot-front' }, '1x1x2 back, no lip': { u: 1, v: 1, n: 2, lip: false, label: 'slot-back' }, '3x2x4 2x2 compartments, scoop': { u: 3, v: 2, n: 4, nx: 2, ny: 2, scoop: true, label: 'slot-front' } })) {
+    const r = bin(o), s = r.stats.slot, c = check(r.tris);
+    ok(c.bad === 0 && c.vol > 0 && s && s.at.length === (o.nx || 1), 'slot ' + name + ': closed, ' + (s && s.at.length) + ' slot(s) ' + (s && s.w.toFixed(2) + ' × ' + s.d.toFixed(2)));
+    const lab = B.labelSolid({ ...L, slot: s, font, lines: ['M3 screws'], height: 6 });
+    const lc = check(lab.tris);
+    ok(lc.bad === 0 && close(lab.stats.width, s.w, 1e-4) && close(lab.stats.depth, s.d, 1e-4) && close(lab.stats.height, s.t + G.letterRise, 1e-4), 'label for ' + name + ': closed, plate the size of the slot, letters ' + G.letterRise + ' high (' + lab.stats.height.toFixed(3) + ')');
+    const front = s.side === 'front', [cx, wy] = s.at[0];
+    const seat = (slide, dx = 0, dz = 0) => shifted(lab.tris, cx + dx, front ? wy + s.gap + slide : wy - s.gap - s.d - slide, s.z + dz);
+    ok([0, 3, 7].every((k) => Math.abs(shared(r.tris, seat(k, 0, 0.02))) < 0.01), name + ': the label slides to the wall without touching');
+    ok(shared(r.tris, seat(0, s.gap + 0.3)) > 0.05 && shared(r.tris, seat(0, 0, s.gap + 0.3)) > 0.5, name + ': pushed sideways it meets the side wall, lifted it meets the lip');
+    ok(s.w <= r.stats.width - (o.lip === false ? 0 : 2 * (21 - G.clearance - B.lipHalf(0, fit))) - 0.39, name + ': the plate is narrow enough to drop through the rim');
+  }
+  const s21 = bin({ u: 2, v: 1, n: 3, label: 'slot-front' }).stats.slot;
+  ok(close(s21.gap, 0.2) && close(bin({ u: 2, v: 1, n: 3, label: 'slot-front', fit: { labelGap: 0.35 } }).stats.slot.gap, 0.35), 'the label clearance is 0.2 and can be typed over');
+  const short = B.labelSolid({ ...L, slot: s21, font, lines: ['M3'], height: 6 }), long = B.labelSolid({ ...L, slot: s21, font, lines: ['M3 countersunk screws, long ones'], height: 6 });
+  ok(!short.stats.shrunk && close(short.stats.letter, 6) && long.stats.shrunk && long.stats.letter < 6, 'a long name is made smaller (' + long.stats.letter.toFixed(2) + ' mm) and says so');
+  ok(long.stats.hi[0] <= s21.w / 2 + 1e-6 && long.stats.lo[0] >= -s21.w / 2 - 1e-6 && check(long.tris).bad === 0, 'and stays on the plate, closed');
+  const two = B.labelSolid({ ...L, slot: s21, font, lines: ['M3', 'screws'], height: 6, style: 'cut' });
+  ok(check(two.tris).bad === 0 && close(two.stats.height, s21.t, 1e-6) && two.stats.volume * 1000 < s21.w * s21.d * s21.t - 1, 'two cut lines: closed, no taller than the plate, material removed');
+  const blank = B.labelSolid({ ...L, slot: s21, font, lines: [] });
+  ok(close(blank.stats.volume * 1000, s21.w * s21.d * s21.t, 1e-6), 'a blank label is the plate alone');
+  ok(bin({ u: 1, v: 1, n: 3, shelf: true }).stats.volume === bin({ u: 1, v: 1, n: 3, label: 'shelf' }).stats.volume && !bin({ u: 1, v: 1, n: 3 }).stats.slot, 'the old shelf setting makes the same shelf');
+  ok(throws(() => bin({ u: 1, v: 1, n: 1, label: 'slot-front' }), 'slot') && throws(() => bin({ u: 1, v: 1, n: 3, ny: 4, label: 'slot-back' }), 'slot'), 'too low or too shallow for a slot: refused in words');
+
   // baseplates
   const plate = (o) => B.baseplateSolids({ ...L, ...o });
   const p = plate({ u: 3, v: 2 });

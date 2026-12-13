@@ -131,6 +131,49 @@ async function check(sheet, what) {
   I.addItem(filled, { kind: 'note', sheet: 's1', at: [30, 270], s: 'Break all edges 0.5 Ø %%d', h: 3.5 });
   const sheet = D.composeSheet(data, { name: part.name, date, drawing: filled, annotate: G.annotationGeometry, model });
   ok((sheet.dims || []).length >= 2 && sheet.maps.section && sheet.texts.some((q) => q.rot), 'the fixture has a section, dimensions and a turned figure');
+  // MW.385: standard and line group
+  {
+    const MDL = await pc('drawing-model.js');
+    const lw = (sh, key) => sh.strokes?.find((q) => q.pen === key)?.width;
+    const widths = (sh) => [...new Set((sh.pens || sh.strokes || []).map((q) => q.width))].sort();
+    const lg = D.composeSheet(data, { name: part.name, date, drawing: { ...filled, lineGroup: 0.7 }, annotate: G.annotationGeometry, model });
+    const base = widths(sheet), grp = widths(lg);
+    ok(grp.includes(0.7) && grp.includes(0.35) && !grp.includes(0.5) && !grp.includes(0.25), 'MW.385: line group 0.7/0.35 sets the thick and thin pens (' + grp + ')');
+    ok(base.includes(0.5) && base.includes(0.25), 'MW.385: with no line group the pens are as before (' + base + ')');
+    ok(sheetSvg(lg).includes('0.7') && sheetDxf(lg).includes('\r\n70\r\n'), 'MW.385: SVG and DXF carry the new weights');
+    const as = D.composeSheet(data, { name: part.name, date, drawing: { ...filled, standard: 'asme' }, annotate: G.annotationGeometry, model });
+    ok(as.texts.some((q) => q.text === 'SECTION A-A') && !sheet.texts.some((q) => q.text === 'SECTION A-A') && sheet.texts.some((q) => q.text === 'Section A-A'), 'MW.385: ASME names the section view SECTION A-A, ISO keeps Section A-A');
+    const rd = (d) => { const o = {}; MDL.readViewSet(d, o); return o; };
+    ok(rd({ standard: 'asme', lineGroup: 0.35 }).standard === 'asme' && rd({ lineGroup: 0.35 }).lineGroup === 0.35 && !('standard' in rd({ standard: 'iso' })) && !('lineGroup' in rd({})), 'MW.385: the keys are read, and an older file has none');
+    let bad = 0; for (const d of [{ standard: 'din' }, { lineGroup: 0.4 }, { lineGroup: '0.5' }]) { try { rd(d); } catch { bad++; } }
+    ok(bad === 3, 'MW.385: a wrong standard or line group refuses the file');
+    // MW.385 lane 2: font, language, ASME inch figures, defaults
+    const DL = await pc('drawing-lang.js'), FT = await pc('font.js'), DU = await pc('drawing-units.js');
+    const es = JSON.parse(fs.readFileSync(DEV + 'lang/es-ES.json', 'utf8'));
+    DL.putWords('es-ES', es);
+    const sf = D.composeSheet(data, { name: part.name, date, drawing: { ...filled, font: 'serif' }, annotate: G.annotationGeometry, model });
+    const wt = (sh, str) => sh.texts.find((q) => q.text === str);
+    ok(sf.font === 'serif' && sheet.font === 'sans', 'MW.385: the sheet carries its font pick');
+    ok(sheetSvg(sf).includes('font-family="\'Times New Roman\'') && sheetSvg(sheet).includes('font-family="Helvetica'), 'MW.385: the SVG names the picked family');
+    const pdfS = (await D.toPdf(sf)).bytes, pdfB = (await D.toPdf(sheet)).bytes;
+    const latin = (b) => Buffer.from(b).toString('latin1');
+    ok(/BaseFont \/Times-Roman/.test(latin(pdfS)) && /BaseFont \/Helvetica /.test(latin(pdfB)), 'MW.385: the PDF carries the picked built-in font');
+    FT.setFace('serif'); const wSerif = FT.advance('Material'); FT.setFace('mono'); const wMono = FT.advance('Material'); FT.setFace('sans'); const wSans = FT.advance('Material');
+    ok(wMono === 8 * 600 && wSerif !== wSans && wSerif > 0, 'MW.385: text widths follow the face (' + wSans + ' / ' + wSerif + ' / ' + wMono + ')');
+    ok(sheetDwgModel(sf).tables.styles[0].font === 'times.ttf' && sheetDwgModel(sheet).tables.styles[0].font === 'arial.ttf', 'MW.385: the DWG and DXF text style follows the font');
+    const sp = D.composeSheet(data, { name: part.name, date, drawing: { ...filled, language: 'es-ES' }, annotate: G.annotationGeometry, model });
+    ok(sp.texts.some((q) => q.text === es['model.drawing.section']) && !sp.texts.some((q) => q.text === 'Section A-A'), 'MW.385: Spanish: the section name is Spanish');
+    ok(sp.texts.some((q) => q.text === es['drawing.tb.scale']) && es['drawing.tb.scale'] !== I18N.t('drawing.tb.scale') && sp.texts.some((q) => q.text === 'Break all edges 0.5 Ø %%d') === sheet.texts.some((q) => q.text === 'Break all edges 0.5 Ø %%d'), 'MW.385: Spanish: the title block caption is Spanish (' + es['drawing.tb.scale'] + '), the typed note is as typed');
+    const spA = D.composeSheet(data, { name: part.name, date, drawing: { ...filled, language: 'es-ES', standard: 'asme' }, annotate: G.annotationGeometry, model });
+    ok(spA.texts.some((q) => q.text === I18N.t('draw.label.section_asme', { l: 'A' }) || /^SECCI.N A-A$/.test(q.text)), 'MW.385: ASME with Spanish gives a section name: ' + spA.texts.filter((q) => /A-A/.test(q.text)).map((q) => q.text));
+    ok(D.composeSheet(data, { name: part.name, date, drawing: filled, annotate: G.annotationGeometry, model }).texts.some((q) => q.text === 'Section A-A'), 'MW.385: the next sheet with no language is English again (the words are not kept)');
+    const rd2 = (d) => { const o = {}; MDL.readViewSet(d, o); return o; };
+    ok(rd2({ font: 'mono', language: 'de' }).font === 'mono' && rd2({ language: 'de' }).language === 'de' && !('font' in rd2({ font: 'sans' })) && !('font' in rd2({})) && !('language' in rd2({})), 'MW.385: font and language keys are read; an older file has none');
+    let bad2 = 0; for (const d of [{ font: 'comic' }, { language: 'German' }, { language: 7 }]) { try { rd2(d); } catch { bad2++; } }
+    ok(bad2 === 3, 'MW.385: a wrong font or language refuses the file');
+    ok(DU.noLeadZero('Ø0.500') === 'Ø.500' && DU.noLeadZero('0.25') === '.25' && DU.noLeadZero('10.5') === '10.5' && DU.noLeadZero('-0.125 [3.2]') === '-.125 [3.2]' && DU.noLeadZero('1.05') === '1.05', 'MW.385: ASME inch figures lose the zero before the mark');
+    ok(!DL.isLangCode('xx') && DL.isLangCode('de') && DL.DRAWING_LANGS.includes('es-ES') && DL.readDefaults().font === undefined, 'MW.385: language codes, and no default with no storage');
+  }
   const { svg } = await check(sheet, 'part');
   ok(sheet.statusStamp?.texts.some((q) => q.rot) && svg.includes('data-layer="stamp"') && svg.includes(sheet.statusStamp.color.hex), 'the fixture has a turned status stamp and the SVG draws it in its color');
   ok(svg.includes('>Acme</text>') && svg.includes('Break all edges'), 'the title block and the note are in the SVG');
@@ -199,6 +242,54 @@ async function check(sheet, what) {
   ok(sheet.partsTable && sheet.items.filter((q) => q.kind === 'balloon').length === 2, 'the assembly fixture has a parts list and two balloons');
   const { svg, dxf } = await check(sheet, 'assembly');
   ok(['Base', 'Block'].every((w) => svg.includes('>' + w + '</text>') && dxf.includes('\r\n' + w + '\r\n')), 'the parts list is in the SVG and the DXF');
+}
+
+// ------------------------------------------------ MW.661: a detail view region as a rectangle or an outline
+{
+  const MDL = await pc('drawing-model.js'), SH = await pc('drawing-shapes2d.js');
+  const { part } = box('Plate', 120, 80, 12);
+  const regen = K.regenerate(part, M);
+  const data = D.meshViews(regen.mesh, { M, drawing: {} });
+  const u = data.views.front.box, mid = [(u.u0 + u.u1) / 2, (u.v0 + u.v1) / 2];
+  const rect = { shape: 'rect', pts: [[u.u0 - 3, u.v0 - 3], [u.u0 + 20, u.v0 + 8]] };
+  const outline = { shape: 'outline', pts: [[u.u0 - 3, u.v0 - 3], [u.u0 + 30, u.v0 - 3], [u.u0 + 30, u.v0 + 6], [u.u0 + 14, u.v0 + 15], [u.u0 - 3, u.v0 + 9]] };
+  const make = (region, border) => {
+    const d = { section: null, detail: null, notes: [] };
+    const def = {}; MDL.reshapeDetail(def, region);
+    d.detail = { of: 'front', ...def, scale: 2, ...(border ? { border } : {}) };
+    return d;
+  };
+  const poly = (p) => SH.outlinePoly(p);
+  for (const [what, region] of [['rectangle', rect], ['outline', outline]]) {
+    const d = make(region), sheet = D.composeSheet(data, { name: part.name, date, drawing: d });
+    const m = sheet.maps.detail, pm = sheet.maps.front;
+    ok(!!m, what + ': the detail is on the sheet');
+    const clipped = D.inDetail(data.views.front.visible, d.detail);
+    ok(clipped.length >= 2 && SH.clipToPoly(clipped, poly(d.detail), false).length === 0, what + ': only lines inside the region are kept');
+    const corners = poly(d.detail).map((p) => pm.toSheet(p[0], p[1]));
+    const has = (pts) => pts.every((a, i) => { const b = pts[(i + 1) % pts.length]; return sheet.strokes.some((q) => q.segs.some((g) => Math.hypot(g[0] - a[0], g[1] - a[1]) < 1e-6 && Math.hypot(g[2] - b[0], g[3] - b[1]) < 1e-6)); });
+    ok(has(corners), what + ': the mark on the parent is the region');
+    ok(has(poly(d.detail).map((p) => m.toSheet(p[0], p[1]))), what + ': the detail has the region as its border');
+    ok(Math.abs(m.w - (m.box.u1 - m.box.u0) * m.s) < 1e-9 && m.box.u1 - m.box.u0 <= 33 + 1e-9, what + ': the view is as big as the region');
+    const none = D.composeSheet(data, { name: part.name, date, drawing: make(region, 'none') });
+    const n = (sh) => sh.strokes.reduce((k, q) => k + q.segs.length, 0);
+    ok(n(none) === n(sheet) - 2 * corners.length && none.texts.filter((q) => q.text === 'B' && q.bold).length === 1, what + ': a hidden border takes both outlines and keeps the letter');
+    const circ = D.composeSheet(data, { name: part.name, date, drawing: make(region, 'circle') });
+    ok(Math.abs(circ.maps.detail.box.u1 - circ.maps.detail.box.u0 - 2 * d.detail.r) < 1e-9 && n(circ) === n(sheet) + 2 * (72 - corners.length), what + ': a circle border goes round the region');
+    const back = P.readDrawing(JSON.parse(JSON.stringify(make(region, 'none'))));
+    ok(back.detail.shape === region.shape && back.detail.pts.length === region.pts.length && back.detail.border === 'none', what + ': read back from a file');
+    const added = { section: null, detail: null, notes: [], views: [{ id: 'v1', type: 'detail', of: 'front', letter: 'C', scale: 4, ...d.detail, border: 'circle' }] };
+    delete added.views[0].of; added.views[0].of = 'front';
+    const back2 = P.readDrawing(JSON.parse(JSON.stringify(added)));
+    ok(back2.views[0].shape === region.shape && back2.views[0].border === 'circle' && MDL.usesDetailShapes(back2), what + ': an added detail keeps it too');
+    await check(sheet, what + ' detail');
+    part.drawing = d;
+    ok(P.fileVersion(part) === 66, what + ': the part file says version 66');
+  }
+  const throws = (f) => { try { f(); return false; } catch { return true; } };
+  ok(throws(() => MDL.reshapeDetail({}, { shape: 'outline', pts: [[0, 0], [10, 10], [10, 0], [0, 10]] })), 'an outline that crosses itself is refused');
+  ok(throws(() => P.readDrawing({ detail: { of: 'front', at: [0, 0], r: 5, scale: 2, shape: 'outline', pts: [[0, 0], [10, 10], [10, 0], [0, 10]] }, notes: [] })), 'and in a file');
+  ok(!MDL.usesDetailShapes({ detail: { of: 'front', at: [0, 0], r: 5, scale: 2 } }), 'a round detail needs no newer version');
 }
 
 console.log(`test-drawing-svg-dxf: ${pass} passed, ${fail} failed`);

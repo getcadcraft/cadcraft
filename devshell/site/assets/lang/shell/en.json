@@ -2040,6 +2040,8 @@
   "shell.jobsound.after": "After at least (seconds)",
   "shell.jobsound.try": "Try it",
   "shell.jobsound.hint": "For every app in this browser. Jobs that show the working card (such as a print check, a comparison with a file or an add-on’s job) end with two rising notes, or one low note if stopped or failed. A browser may keep a tab you have not clicked in silent.",
+  "shell.recent.as_list": "Show as a list",
+  "shell.recent.as_tiles": "Show as tiles with pictures",
   "shell.recent.clear": "Clear the list",
   "shell.recent.denied": "The browser did not allow it. Open the file again from your computer.",
   "shell.recent.gone": "This file was moved or deleted. It is off the list now.",

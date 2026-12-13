@@ -299,6 +299,18 @@ Aliases: `VPS`; or {{ui:Sheets}} › {{ui:More}} › {{ui:Show in viewport}}. Br
 
 Aliases: `CHN`; or {{ui:Annotate}} › {{ui:More}} › {{ui:Chamfer note}}. Pick a chamfer line and the note (2 x 45°, 2 x 2, C2 or length and angle) is placed at once, on a leader or along the chamfer, and follows the chamfer. Option `Settings`; the same settings are on the {{ui:Mechanical…}} page of the Dimension style manager, with decimals and a count written first (4x). A line-arc chamfer is read along the arc's tangent. See [Dimension a plan](topic:dimensions).
 
+### HOLENOTE
+
+Aliases: `HN`; or {{ui:Annotate}} › {{ui:More}} › {{ui:Hole note}}. Pick a circle, type a depth (0 for through) and the note (such as `4X Ø6.5 THRU`) is placed on a leader from the circle. Option `F` switches Find equal: circles of the same radius on the same layer are counted and the count is written first. See [Dimensions](topic:dimensions).
+
+### THREADNOTE
+
+Aliases: `TN`; or {{ui:Annotate}} › {{ui:More}} › {{ui:Thread note}}. Pick a circle, choose a thread from the list made from its diameter (or type any text), then the depth. See [Dimensions](topic:dimensions).
+
+### UPDATENOTES
+
+Alias: `UNOTES`. Rewrites every hole note and thread note with the wording now set on the Mechanical page.
+
 ### LAYTRANS
 
 Aliases: `LTR`; or the layer tools menu › {{ui:Translate layers…}}. Pairs the layers of the drawing with the layers of a standard (by hand, by equal names, or from a saved map) and moves every object to its new layer; the emptied layers are removed. See [Organize a drawing with layers](topic:layers).

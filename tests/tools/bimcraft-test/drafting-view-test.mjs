@@ -156,6 +156,139 @@ export async function draftingViewMode({ APP, WebIFC, IfcModel, quiet }) {
   const specs = DV.packViews(A.w(), [view]);
   ok(JSON.stringify(specs).includes('"radius":150'), 'copied with the view: centre, radius and angles go along');
 
+  // MW.562 lane 2: detail pieces
+  console.log('== MW.562 detail pieces');
+  const PC = await load('drafting-pieces.js');
+  const pv = 'plan:' + L;
+  const rect = (x0, y0, x1, y1) => ({ kind: 'lines', pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], closed: true });
+  const stud = [rect(0, 0, 45, 90), { kind: 'lines', pts: [[0, 0], [45, 90]] }, { kind: 'lines', pts: [[0, 90], [45, 0]] }, { kind: 'arc', center: [22.5, 45], radius: 10, a0: 0, a1: 90 }];
+  const sv = A.ed.modelChange(PC.savePiece({ name: 'Stud', base: [0, 0], items: stud }));
+  ok(sv.piece === 'piece-1' && sv.replaced === false && PC.readPieces(A.w()).length === 1, 'a piece is saved on the project', JSON.stringify(sv));
+  ok(refusal(A.ed, PC.savePiece({ name: ' ', base: [0, 0], items: stud })) === 'model.err.dr.pname' && refusal(A.ed, PC.savePiece({ name: 'x', base: [0, 0], items: [] })) === 'model.err.dr.pempty', 'no name, no items: refused');
+  const nB = A.ed.changes.length;
+  const p1 = A.ed.modelChange(PC.placePiece({ piece: 'piece-1', view: pv, level: L, at: [1000, 1000], angle: 0, mirror: false }));
+  ok(A.ed.changes.length === nB + 1, 'placing is one undo step');
+  const p2 = A.ed.modelChange(PC.placePiece({ piece: 'piece-1', view: pv, level: L, at: [2000, 1000], angle: 90, mirror: false }));
+  const p3 = A.ed.modelChange(PC.placePiece({ piece: 'piece-1', view: pv, level: L, at: [3000, 1000], angle: 0, mirror: true }));
+  const placed = () => DR.readDrafting(A.w()).filter((d) => d.kind === 'piece');
+  ok(placed().length === 3 && placed().every((d) => d.view === pv), 'three places, each one item of its view', String(placed().length));
+  const pcs = PC.readPieces(A.w())[0];
+  const e1 = PC.expandPiece(pcs, placed().find((d) => d.guid === p1.guid)), e2 = PC.expandPiece(pcs, placed().find((d) => d.guid === p2.guid)), e3 = PC.expandPiece(pcs, placed().find((d) => d.guid === p3.guid));
+  ok(near(e1[0].pts[2][0], 1045) && near(e1[0].pts[2][1], 1090), 'placed as drawn: the far corner stands where it was');
+  ok(near(e2[0].pts[2][0], 2000 - 90) && near(e2[0].pts[2][1], 1045), 'turned 90° about the base point', JSON.stringify(e2[0].pts[2]));
+  ok(near(e3[0].pts[2][0], 3000 - 45) && near(e3[0].pts[2][1], 1090), 'mirrored about the vertical through the base', JSON.stringify(e3[0].pts[2]));
+  ok(near(e1[3].a0, 0) && near(e1[3].a1, 90) && near(e3[3].a0, 90) && near(e3[3].a1, 180) && near(e2[3].a0, 90) && near(e2[3].a1, 180), 'an arc keeps its sense when turned or mirrored', JSON.stringify([e1[3], e2[3], e3[3]].map((a) => [a.a0, a.a1])));
+  A.ed.modelChange(DR.changeDrafting([p1.guid], { angle: 180, mirror: true }));
+  { const d = placed().find((x) => x.guid === p1.guid); ok(near(d.angle, 180) && d.mirror === true, 'Properties: angle and mirror change'); }
+  A.ed.modelChange(DR.moveDrafting([p1.guid], 10, 20));
+  { const d = placed().find((x) => x.guid === p1.guid); ok(near(d.x, 1010) && near(d.y, 1020), 'move carries the place'); }
+  const itxt = dec(A.ed.save());
+  ok((itxt.match(/Detail piece/g) || []).length === 3 && /IFCGEOMETRICCURVESET\(\(#\d+(,#\d+){3}\)\)/.test(itxt), 'in the file: each place is an annotation with the piece\'s curves');
+  // edit: the same name replaces, every place follows
+  const ed1 = A.ed.modelChange(PC.savePiece({ name: 'stud', base: [0, 0], items: [...stud, { kind: 'lines', pts: [[0, 45], [45, 45]] }] }));
+  ok(ed1.replaced && ed1.piece === 'piece-1' && PC.readPieces(A.w()).length === 1 && PC.readPieces(A.w())[0].items.length === 5, 'saving under the same name replaces the piece');
+  ok(PC.expandPiece(PC.readPieces(A.w())[0], placed()[1]).length === 5, 'every place now has the extra line');
+  // explode one
+  const ex = A.ed.changes.length;
+  A.ed.modelChange(PC.explodePiece([p2.guid]));
+  ok(A.ed.changes.length === ex + 1 && placed().length === 2, 'explode is one undo step and leaves two places');
+  const plain = DR.readDrafting(A.w()).filter((d) => d.view === pv && d.kind !== 'piece' && d.storey !== undefined);
+  ok(plain.filter((d) => d.kind === 'lines').length === 5 && plain.filter((d) => d.kind === 'arc').length === 1, 'the exploded one is plain lines and an arc', plain.map((d) => d.kind).join());
+  A.ed.modelChange(PC.savePiece({ name: 'Stud', base: [0, 0], items: [...stud, rect(5, 5, 6, 6)] }));
+  ok(placed().length === 2 && PC.expandPiece(PC.readPieces(A.w())[0], placed()[0]).length === 5, 'others still follow after another edit');
+  // order: a hatch and a mask keep theirs
+  A.ed.modelChange(PC.savePiece({ name: 'Brick', base: [0, 0], items: [{ kind: 'hatch', pts: [[0, 0], [100, 0], [100, 50], [0, 50]], pattern: 'diagonal', scale: 1 }, { kind: 'mask', pts: [[10, 10], [40, 10], [40, 40], [10, 40]], edge: true }, rect(0, 0, 100, 50)] }));
+  const brick = PC.readPieces(A.w()).find((p) => p.name === 'Brick');
+  ok(brick.items.map((i) => i.kind).join() === 'hatch,mask,lines', 'hatch and mask keep their order in the piece');
+  const bp = A.ed.modelChange(PC.placePiece({ piece: brick.id, view: pv, level: L, at: [0, 0], angle: 0, mirror: false }));
+  const ge = PC.plainItems(A.w(), [bp.guid, p1.guid]);
+  ok(ge.length === 3 + 5, 'plainItems expands a placed piece for saving again');
+  // reload
+  const re2 = await open(new TextEncoder().encode(dec(A.ed.save())));
+  ok(PC.readPieces(re2.w()).length === 2 && DR.readDrafting(re2.w()).filter((d) => d.kind === 'piece').length === 3, 'saved and opened again: pieces and places are there');
+  // an older reader: a piece item has a curve set it can draw as lines only, the list is ignored (checked by reading the file without the pieces module)
+  ok(refusal(A.ed, PC.placePiece({ piece: 'piece-99', view: pv, level: L, at: [0, 0] })) === 'model.err.dr.pgone', 'a piece that is not there cannot be placed');
+  ok(JSON.stringify(DV.packViews(A.w(), [view])).includes('"piece"') === false, 'views packed for another file carry no placed piece');
+
+  // MW.657: insulation along a path, a repeating detail, a drawing exploded
+  console.log('== MW.657 insulation, repeating detail, explode');
+  {
+  const DP = await load('drafting-path.js'), EX = await load('drafting-explode.js'), UL = await load('model-underlay.js'), MT = await load('model-trace.js'), DXF = await load('dxf-model.js');
+  { // loops on a quarter circle: every point stays in the band round the arc, and the loops reach both faces all the way along
+    const path = DR.arcPoints([0, 0], 500, 0, 90), line = DP.insulationLoops(path, false, { width: 100, ratio: 0.4 });
+    const rr = line.map((p) => Math.hypot(p[0], p[1]));
+    ok(rr.every((r) => r > 449.5 && r < 550.5), 'loops on an arc stay within half the width of it', Math.min(...rr).toFixed(2) + ' ' + Math.max(...rr).toFixed(2));
+    let both = true;
+    for (let d = 0; d < 90; d += 15) { const here = line.filter((p) => { const g = Math.atan2(p[1], p[0]) * 180 / Math.PI; return g >= d && g < d + 15; }).map((p) => Math.hypot(p[0], p[1])); if (!(Math.min(...here) < 453 && Math.max(...here) > 547)) both = false; }
+    ok(both, 'they touch both faces in every part of the arc');
+    const el = DP.insulationLoops([[0, 0], [1000, 0], [1000, 800]], false, { width: 100 });
+    ok(el.every((p) => Math.min(Math.abs(p[1]) + Math.max(0, p[0] - 1000), Math.abs(p[0] - 1000) + Math.max(0, -p[1])) <= 50.5 || Math.hypot(p[0] - 950, p[1] - 50) <= 100.5), 'round an L the loops follow the bend');
+    ok(DP.insulationLoops([[0, 0], [1000, 0]], false, { width: 50 }).every((p) => Math.abs(p[1]) <= 25.001), 'at width 50 they are 50 wide');
+    ok(DP.insulationLoops([[0, 0], [1e7, 0]], false, { width: 1 }).length < DP.MAX_LOOPS * 14, 'a very long path is capped');
+    ok(DP.repeatPlaces([[0, 0], [2000, 0]], false, { spacing: 225 }).length === 9, '2 m at 225 mm: 9 copies');
+    const fit = DP.repeatPlaces([[0, 0], [2000, 0]], false, { spacing: 225, fit: true });
+    ok(fit.length === 10 && near(fit[9].x, 2000), 'fit: the last stands on the end');
+    ok(DP.repeatPlaces([[0, 0], [1000, 0], [1000, 1000], [0, 1000]], true, { spacing: 1000 }).length === 4, 'a closed path does not double its start');
+  }
+  const M7 = await fresh('M7'), BL = M7.levels[0].guid, bv = 'plan:' + BL;
+  const read = () => DR.readDrafting(M7.w());
+  const n1 = M7.ed.changes.length;
+  const ins = M7.ed.modelChange(DR.addDrafting({ level: BL, view: bv, kind: 'insul', path: [[0, 0], [1000, 0], [1000, 800]], width: 100, ratio: 0.4 }));
+  let d = read().find((x) => x.guid === ins.guid);
+  ok(M7.ed.changes.length === n1 + 1 && d.kind === 'insul' && d.width === 100 && d.path.length === 3 && d.pts.length > 100, 'an insulation line: one undo step, its path and width kept');
+  M7.ed.modelChange(DR.changeDrafting([ins.guid], { width: 50 }));
+  d = read().find((x) => x.guid === ins.guid);
+  ok(d.width === 50 && d.pts.every((p) => p[1] >= -25.01) && d.pts.filter((p) => p[0] < 900).every((p) => Math.abs(p[1]) <= 25.01), 'width 100 to 50: drawn again');
+  M7.ed.modelChange(PC.savePiece({ name: 'Brick', base: [0, 0], items: [rect(0, 0, 215, 65)] }));
+  const rp = M7.ed.modelChange(DR.addDrafting({ level: BL, view: bv, kind: 'repeat', path: [[0, 2000], [2000, 2000]], piece: 'piece-1', spacing: 225 }));
+  const copies = () => { const r = read().find((x) => x.guid === rp.guid); return PC.expandPiece(PC.readPieces(M7.w())[0], r).length; };
+  ok(copies() === 9, 'repeating detail: 9 bricks', String(copies()));
+  M7.ed.modelChange(DR.changeDrafting([rp.guid], { length: 2500 }));
+  ok(copies() === 12, 'a longer path: more copies', String(copies()));
+  M7.ed.modelChange(DR.changeDrafting([rp.guid], { end: [0, 3000] }));
+  { const r = read().find((x) => x.guid === rp.guid); ok(r.path[1][0] === 0 && r.path[1][1] === 3000 && copies() === 5, 'the end moved: the copies follow the path', String(copies())); }
+  M7.ed.modelChange(DR.moveDrafting([rp.guid, ins.guid], 10, 0));
+  ok(read().find((x) => x.guid === rp.guid).path[0][0] === 10 && read().find((x) => x.guid === ins.guid).path[0][0] === 10, 'move carries the paths');
+  const re3 = await open(new TextEncoder().encode(dec(M7.ed.save())));
+  ok(DR.readDrafting(re3.w()).map((x) => x.kind).join() === 'insul,repeat', 'saved and opened again: both are what they were');
+  // a drawing, placed under the plan and exploded
+  const g = (...p) => p.join('\n') + '\n';
+  const dxfText = g(0, 'SECTION', 2, 'HEADER', 9, '$INSUNITS', 70, 4, 0, 'ENDSEC', 0, 'SECTION', 2, 'BLOCKS',
+    0, 'BLOCK', 8, '0', 2, 'POST', 70, 0, 10, 0, 20, 0, 0, 'CIRCLE', 8, '0', 10, 0, 20, 0, 40, 50, 0, 'ENDBLK', 8, '0', 0, 'ENDSEC',
+    0, 'SECTION', 2, 'ENTITIES',
+    0, 'LINE', 8, 'WALLS', 10, 0, 20, 0, 11, 3000, 21, 0,
+    0, 'LWPOLYLINE', 8, 'WALLS', 90, 3, 70, 1, 10, 0, 20, 500, 10, 1000, 20, 500, 10, 1000, 20, 1500,
+    0, 'ARC', 8, 'DOORS', 10, 2000, 20, 1000, 40, 900, 50, 0, 51, 90,
+    0, 'INSERT', 8, 'POSTS', 2, 'POST', 10, 4000, 20, 0,
+    0, 'TEXT', 8, 'NOTES', 10, 100, 20, 2000, 40, 200, 1, 'KITCHEN',
+    0, 'HATCH', 8, 'FILL', 10, 0, 20, 0, 30, 0, 2, 'SOLID', 70, 1, 71, 0, 91, 1, 92, 7, 72, 0, 73, 1, 93, 4, 10, 5000, 20, 0, 10, 5500, 20, 0, 10, 5500, 20, 500, 10, 5000, 20, 500, 97, 0, 75, 0, 76, 1, 98, 0,
+    0, 'ENDSEC', 0, 'EOF');
+  const under = UL.underlayParts(DXF.readDxfModel(dxfText), { unitMm: 1 });
+  ok(under.detail.texts.length === 1 && under.detail.hatches.length === 1 && under.detail.circular.length === 2 && under.detail.lineLayers[0] === 'WALLS', 'the drawing read: words, a hatch, two true curves, layers', JSON.stringify([under.detail.texts.length, under.detail.hatches.length, under.detail.circular.length]));
+  const same = (q) => q, flatSame = (f) => f;
+  M7.ed.modelChange(MT.traceDrawing({ storey: BL, walls: [], underlay: { name: 'plan.dxf', units: 'mm', lines: under.lines, curves: under.curves, points: under.points, detail: EX.packDetail(under, same, flatSame) } }));
+  const u = MT.readUnderlays(M7.w())[0];
+  ok(/"v":1/.test(u.detail), 'what Explode needs is kept on the drawing');
+  const before3 = read().length, n2 = M7.ed.changes.length;
+  const res = M7.ed.modelChange(EX.explodeUnderlay({ guid: u.guid, view: bv, level: BL }));
+  const made2 = read().slice(before3);
+  const by = (k) => made2.filter((x) => x.kind === k);
+  ok(M7.ed.changes.length === n2 + 1 && res.items === made2.length && res.texts === 1, 'explode is one undo step', JSON.stringify([res.items, res.texts, made2.length]));
+  ok(by('lines').length === 2 && by('arc').length === 1 && by('circle').length === 1 && by('hatch').length === 1, 'plain lines, an arc, the block\'s circle, a hatch', made2.map((x) => x.kind).join());
+  ok(by('arc')[0].style === 'DOORS' && by('circle')[0].style === 'POSTS' && by('lines').every((x) => x.style === 'WALLS') && by('hatch')[0].pattern === 'solid', 'each carries its layer as its line style (a block\'s 0 takes the insert\'s layer)', made2.map((x) => x.style).join());
+  ok(near(by('arc')[0].radius, 900, 0.5) && near(by('circle')[0].center[0], 4000, 0.5), 'the arc and circle are true ones', String(by('arc')[0].radius));
+  ok(PA.readPlanAnnos(M7.w()).some((x) => x.kind === 'text' && x.text === 'KITCHEN'), 'the words are a text note');
+  ok(MT.readUnderlays(M7.w()).length === 1, 'the placed drawing stays');
+  M7.ed.undo();
+  ok(read().length === before3 && !PA.readPlanAnnos(M7.w()).some((x) => x.text === 'KITCHEN'), 'Undo takes it all away');
+  ok(EX.explodeItems({ lines: [[0, 0, 100, 0]], place: { x: 0, y: 0, angle: 0 }, detail: '' }).specs.length === 1, 'a drawing placed by an earlier version: its lines');
+  { const t0 = Date.now(), many = EX.explodeItems({ lines: Array.from({ length: 5000 }, (_, i) => [0, i * 20, 100, i * 20]), place: { x: 0, y: 0, angle: 0 }, detail: '' }); ok(many.specs.length === EX.MAX_ITEMS && many.cut === 2000, 'at most 3,000 objects, the rest counted'); }
+  { M7.ed.modelChange(MT.traceDrawing({ storey: BL, walls: [], underlay: { name: 'big.dxf', units: 'mm', lines: Array.from({ length: 3000 }, (_, i) => [0, -100 - i * 20, 100, -100 - i * 20]), curves: [], points: [] } }));
+    const big = MT.readUnderlays(M7.w()).find((x) => x.name === 'big.dxf'), t0 = Date.now(), r = M7.ed.modelChange(EX.explodeUnderlay({ guid: big.guid, view: bv, level: BL }));
+    console.log('       3,000 objects exploded in ' + (Date.now() - t0) + ' ms');
+    ok(r.items === 3000, '3,000 lines explode'); }
+  }
+
   console.log(`\n${good} ok, ${bad} failed`);
   return bad ? 1 : 0;
 }

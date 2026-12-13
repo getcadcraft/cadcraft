@@ -50,7 +50,7 @@
 
 import { adjustOf, colourNeutral } from './picture-adjust.js';
 import { shadowOf } from './ocs.js';   // MW.280: an object on a tilted plane is drawn as its plan shadow
-import { prims, txPrim, txEntity, insertMatrix, ellipsePoints, mMul, mApply, dimParts, attrTexts, textLayout, TAU } from './geom.js';
+import { prims, txPrim, txEntity, insertMatrix, ellipsePoints, mMul, mApply, dimParts, attrTexts, textLayout, TAU, entityBounds, emptyBounds, growPt, validBounds } from './geom.js';
 import { resolveColor } from './doc.js';
 import { bpParts } from './blockparams.js';   // 0.10 SU.1804
 
@@ -102,7 +102,7 @@ export function byLayerRuns(doc, e, parentLayer = null) {
 /** 0.11 PERF.9 (perf-finish-11): walk() runs walkSteps() at once. walkSteps is the same walk as a generator: it yields now and then (also
  *  inside a block reference with many objects), so view.js can build a big drawing's picture in slices (slices.js); the output is the same. */
 export function walk(doc, entities, out, opts = {}) { runNow(walkSteps(doc, entities, out, opts)); }
-export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen = null, penLt = null, ltTable = 1, lockFade = 0, solids = null, screen = false, refAlpha = REF_FADE, refHide = false, rest = null } = {}) {   // MW.90: refAlpha / refHide = how REFEDIT draws what is outside its working set, rest = { hide, alpha, keep } the rest of a sheet while a viewport is entered (view.js only; plots never pass them)   // ORS.28: lockFade 0–0.9 = how much objects on locked layers fade (view.js passes it; plots never do)
+export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen = null, penLt = null, ltTable = 1, lockFade = 0, solids = null, screen = false, refAlpha = REF_FADE, refHide = false, rest = null, cull = 0 } = {}) {   // MW.90: refAlpha / refHide = how REFEDIT draws what is outside its working set, rest = { hide, alpha, keep } the rest of a sheet while a viewport is entered (view.js only; plots never pass them)   // ORS.28: lockFade 0–0.9 = how much objects on locked layers fade (view.js passes it; plots never do)
   // per-viewport layer overrides (VP.3, frozenSet(vp).ovr): the layers as that viewport shows them
   const ovr = frozen && frozen.ovr;
   if (ovr && ovr.size) {
@@ -229,6 +229,8 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
           ents0 = ents; att0 = parts === ents ? [] : parts.slice(ents.length);
           const im = insertMatrix(e, blk);
           m2 = mm ? mMul(mm, im) : im;
+          // a big drawing's simplified preview (plot-ui.js): a block smaller than `cull` (output units, mm on the paper) is left out
+          if (cull > 0 && !(e.rows > 1 || e.cols > 1) && tooSmall(doc, blk, m2, cull)) return;
         } else parts = e.type === 'mleader' ? leaderGeometry(e) : dimParts(e, doc.blocks);   // a multileader draws itself, like a dimension
         const layer = e.layer === '0' && parentLayer ? parentLayer : e.layer;
         const inner = { lt: resolveLt(doc, e, blk.lt, parentLayer), lw, tr };   // what ByBlock means inside
@@ -611,4 +613,37 @@ export function clockwise(l) {
   const out = [];
   for (let i = l.length - 2; i >= 0; i -= 2) out.push(l[i], l[i + 1]);
   return out;
+}
+
+// ---- the simplified preview (cull): each block's box in its own coordinates, kept while the block does not change
+const BLOCK_BOX = new WeakMap();
+function blockBox(doc, blk, depth = 0) {
+  let b = BLOCK_BOX.get(blk);
+  if (b !== undefined) return b;
+  b = emptyBounds();
+  for (const c of blk.entities || []) {
+    if (c.type === 'insert') {   // a block inside the block: its (kept) box, by its four corners
+      const nb = doc.blocks.get(c.block), bb = nb && depth < 16 ? blockBox(doc, nb, depth + 1) : null;
+      if (bb) { const im = insertMatrix(c, nb); for (const [x, y] of [[bb.minX, bb.minY], [bb.maxX, bb.minY], [bb.maxX, bb.maxY], [bb.minX, bb.maxY]]) { const q = mApply(im, { x, y }); growPt(b, q.x, q.y); } }
+      else growPt(b, c.x, c.y);
+      continue;
+    }
+    let eb = null;
+    try { eb = entityBounds(c, doc.blocks); } catch { /* no box */ }
+    if (eb && validBounds(eb)) { growPt(b, eb.minX, eb.minY); growPt(b, eb.maxX, eb.maxY); }
+  }
+  b = validBounds(b) ? b : null;
+  BLOCK_BOX.set(blk, b);
+  return b;
+}
+/** Does the block, placed by matrix m, fit in a square of side `cull`? (no box: no, it is drawn) */
+function tooSmall(doc, blk, m, cull) {
+  const bb = blockBox(doc, blk);
+  if (!bb) return false;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of [[bb.minX, bb.minY], [bb.maxX, bb.minY], [bb.maxX, bb.maxY], [bb.minX, bb.maxY]]) {
+    const q = mApply(m, { x, y });
+    if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y;
+  }
+  return x1 - x0 < cull && y1 - y0 < cull;
 }

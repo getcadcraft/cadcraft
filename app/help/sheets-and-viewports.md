@@ -3,7 +3,7 @@ title: Set up a sheet with a title block and viewports
 summary: Make a sheet (layout) with a border and title block, set the viewport scale, add a second viewport for a detail, and fill in the title block.
 section: tasks
 order: 120
-keywords: adjust viewport, fade viewport, grey viewport, brightness, contrast, saturation, hue, imageadjust, iad, editfade, fade the rest, hide the rest, dim other viewports, refedit fade, copy layout, move layout, reorder layout tabs, rename layout, delete layout, duplicate sheet, -layout, layout, sheet, paper space, viewport, mview, vpview, makeviewport, mkvp, make viewport, rectangle, right-click, title block, scale, paper size, border, vports, plot scale, mspace, pspace, model space, enter viewport, double-click viewport
+keywords: 3d viewport, viewport view, front view, isometric viewport, shaded viewport, vp3d, adjust viewport, fade viewport, grey viewport, brightness, contrast, saturation, hue, imageadjust, iad, editfade, fade the rest, hide the rest, dim other viewports, refedit fade, copy layout, move layout, reorder layout tabs, rename layout, delete layout, duplicate sheet, -layout, layout, sheet, paper space, viewport, mview, vpview, makeviewport, mkvp, make viewport, rectangle, right-click, title block, scale, paper size, border, vports, plot scale, mspace, pspace, model space, enter viewport, double-click viewport
 ---
 
 ## What you will make
@@ -123,6 +123,21 @@ While you are inside a viewport, the title block, the notes and the other viewpo
 Type {{cmd:EDITFADE}} to see the state, or {{cmd:EDITFADE}} `80` to fade the rest by 80 percent (5 to 90). Settings › CadCraft › {{ui:The rest while working inside}} sets the same choice and the amount, and {{ui:Reset}} puts the defaults back. The choice is kept for you, not saved in the drawing.
 
 The same choice applies when you edit a block where it sits ({{cmd:REFEDIT}}). With {{ui:Hide}}, objects outside the block are not drawn and cannot be snapped to. Plots, PDF and image exports and thumbnails are never faded or hidden.
+
+## Show the 3D solids in a viewport
+
+A viewport can look at your 3D solids instead of the plan. Select the viewport and, in {{ui:Properties}}, set {{ui:View}} to {{ui:Front}}, {{ui:Back}}, {{ui:Left}}, {{ui:Right}} or one of the four isometric corners, then {{ui:Visual style}}. Or type {{cmd:VP3D}}, pick the viewport and answer the two questions. {{ui:Plan}} is the drawing as before.
+
+- **Hidden line** draws the edges you can see. **Wireframe** draws every edge, the hidden ones too. **Shaded** is a picture of the solids, lit from one side. **Shaded with edges** is that picture with the edges drawn over it.
+- The scale is the viewport's scale: one unit of the model is the same length on paper as in a plan viewport, so at 1:10 an edge of 800 mm measures 80 mm on the sheet. The viewport looks at the point it is aimed at, so {{ui:Show the whole model}} and {{cmd:VPVIEW}} still centre it.
+- Change the solids on the {{ui:3D}} tab and go back to the sheet: the viewport shows the new shape. It is drawn again only when the solids, the view or the size change, not at every pan.
+- The plot and the PDF write hidden line and wireframe as lines (they stay sharp when you zoom in) and the shaded picture at 300 dots per inch, at most 4096 dots on a side; a bigger viewport is written at a lower resolution. Everything is cut off at the viewport's frame. Shaded views are drawn by CadCraft itself, so they also show on a computer where the 3D tab will not start.
+- DWG and DXF keep the view, the style, the scale and the height of the point the viewport looks at. A viewport made in another program with a turned view direction opens as the nearest of these views, or as a kept direction.
+- Flat drawing objects (lines, arcs, polylines, hatch outlines, text) are drawn in the 3D viewport too, each at its height (its elevation, 0 when it has none), as lines in the same view and scale. They are drawn over the solids, not hidden behind them, and text stays upright at its place.
+- Layers frozen in this viewport (the snowflake in the last column of the layer list) hide their objects here. The solids are on the layer `CC-3D`: freeze it in this viewport to leave them out of it.
+- {{ui:Use the 3D tab's view}} (in {{ui:Properties}}, or {{cmd:VP3DTAB}}) copies the direction the {{ui:3D}} tab looks in now into the selected viewport. A direction that is front, a side or an isometric corner becomes that view; any other is kept as a direction. Only the direction is taken: a sheet view is parallel, with no perspective. Without a 3D tab open yet, the view saved with the drawing is used.
+- Plots to SVG and PNG carry the shaded picture as the PDF does (the same 300 dots per inch, 4096 dots at most on a side).
+- Not here: dimensions through a 3D viewport, perspective, sections and materials.
 
 ## Adjust what a viewport shows
 

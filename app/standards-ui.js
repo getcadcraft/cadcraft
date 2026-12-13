@@ -21,6 +21,8 @@ const KEEP = 8, KEEP_CHARS = 1_500_000, SHOWN = 300;
 const CSS = `
 .cc-stds-files { width: min(34rem, calc(100vw - 2rem)); max-width: none; }
 .cc-stds-panel { width: min(30rem, calc(100vw - 2rem)); position: fixed; inset: auto 1rem auto auto; top: 5.5rem; margin: 0; z-index: 60; }
+.cc:has(.cc-rev-panel[open]) .cc-stds-panel { right: calc(min(32rem, 100vw - 2rem) + 2rem); }   /* FX.1097: beside Review changes, not over it */
+@media (max-width: 68rem) { .cc:has(.cc-rev-panel[open]) .cc-stds-panel { right: 1rem; top: 14rem; } }
 .cc-stds-body { padding: .6rem 1rem; max-height: min(70vh, calc(100vh - 12rem)); overflow: auto; }
 .cc-stds :is(input[type=text], select) { min-width: 0; }
 .cc-stds ul { list-style: none; margin: 0; padding: 0; }

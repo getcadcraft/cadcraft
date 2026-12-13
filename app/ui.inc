@@ -627,7 +627,7 @@ foreach ($__more['Draw'] as $__m) {
           <details class="cc-menu" data-sheetset-menu>
             <summary class="cc-linkbtn" title="<?= Lang::e('sheetset.menu.title') ?>"><i class="bi bi-list-ul" aria-hidden="true"></i> <?= Lang::e('sheetset.menu') ?></summary>
             <div class="cc-menu-list" role="menu" aria-label="<?= Lang::e('sheetset.menu.title') ?>">
-              <?php foreach ([['open', 'sheetset.m.open'], ['new', 'sheetset.m.new'], null, ['add', 'sheetset.m.add'], ['newsheet', 'sheetset.m.newsheet'], ['subset', 'sheetset.m.subset'], ['rename', 'sheetset.m.rename'], ['remove', 'sheetset.m.remove'], ['move', 'sheetset.m.move'], ['renumber', 'sheetset.m.renumber'], ['numbering', 'sheetset.m.numbering'], ['props', 'sheetset.m.props'], null, ['publish', 'sheetset.m.publish'], ['publishsel', 'sheetset.m.publishsel'], ['publishdwg', 'sx.classes.ss.publishdwg'], ['update', 'sheetset.m.update'], ['list', 'sheetset.m.list'], ['archive', 'sheetset.m.archive'], null, ['support', 'support.menu.set'], ['supportreload', 'support.menu.reload'], ['supportask', 'support.menu.ask'], null, ['undo', 'sheetset.m.undo'], ['redo', 'sheetset.m.redo'], ['download', 'sheetset.m.download'], ['close', 'sheetset.m.close']] as $__ss): ?>
+              <?php foreach ([['open', 'sheetset.m.open'], ['new', 'sheetset.m.new'], null, ['add', 'sheetset.m.add'], ['newsheet', 'sheetset.m.newsheet'], ['subset', 'sheetset.m.subset'], ['rename', 'sheetset.m.rename'], ['remove', 'sheetset.m.remove'], ['move', 'sheetset.m.move'], ['renumber', 'sheetset.m.renumber'], ['numbering', 'sheetset.m.numbering'], ['props', 'sheetset.m.props'], null, ['publish', 'sheetset.m.publish'], ['publishsel', 'sheetset.m.publishsel'], ['publishdwg', 'sx.classes.ss.publishdwg'], ['update', 'sheetset.m.update'], ['list', 'sheetset.m.list'], ['archive', 'sheetset.m.archive'], null, ['views', 'sheetviews.m.views'], ['viewblocks', 'sheetviews.m.blocks'], ['placelabel', 'sheetviews.m.label'], ['placecallout', 'sheetviews.m.callout'], ['refreshviews', 'sheetviews.m.refresh'], ['pageset', 'sheetset.ps.m'], null, ['support', 'support.menu.set'], ['supportreload', 'support.menu.reload'], ['supportask', 'support.menu.ask'], null, ['undo', 'sheetset.m.undo'], ['redo', 'sheetset.m.redo'], ['download', 'sheetset.m.download'], ['close', 'sheetset.m.close']] as $__ss): ?>
                 <?php if (!$__ss): ?><hr><?php continue; endif; ?>
                 <button type="button" role="menuitem" data-ss="<?= e($__ss[0]) ?>"><?= Lang::e($__ss[1]) ?></button>
               <?php endforeach; ?>
@@ -787,10 +787,10 @@ foreach ($__more['Draw'] as $__m) {
           <div class="cc-props" data-plot-picbox>
             <label for="cc-plot-pickind"><?= Lang::e('plot.picture.kind') ?></label>
             <select id="cc-plot-pickind" class="cc-select" data-plot-pickind>
-              <option value="png">PNG</option>
-              <option value="jpg">JPG</option>
-              <option value="bmp">BMP</option>
-              <option value="tiff">TIFF</option>
+              <option value="png">PNG</option><!-- i18n-ignore: format name -->
+              <option value="jpg">JPG</option><!-- i18n-ignore: format name -->
+              <option value="bmp">BMP</option><!-- i18n-ignore: format name -->
+              <option value="tiff">TIFF</option><!-- i18n-ignore: format name -->
             </select>
             <label for="cc-plot-picdpi"><?= Lang::e('plot.picture.dpi') ?></label>
             <input id="cc-plot-picdpi" class="cc-input" type="number" min="72" max="1200" step="1" value="300" inputmode="numeric" data-plot-picdpi>

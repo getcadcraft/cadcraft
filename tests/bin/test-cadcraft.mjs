@@ -1850,8 +1850,8 @@ section('The sample drawings (0.6 DF.9; samples/, made once by tools/cadcraft-te
 section('DWG from R12 and earlier: a plain refusal (0.6 DF.11)');
 {
   const { preR13 } = await load('dwg-import.js');
-  ok(preR13('AC1009') === 'R11 / R12' && preR13('AC1006') === 'R10' && preR13('AC2.10') === '2.1' && preR13('MC0.0\0') === '1.0' && preR13('AC1012') === null && preR13('AC1032') === null && preR13('') === null,
-    'R12 and earlier are recognised by their first six bytes; R13 and later are not');
+  ok(preR13('AC1011') === 'R12 (late)' && preR13('AC2.10') === '2.1' && preR13('MC0.0\0') === '1.0' && preR13('AC1009') === null && preR13('AC1006') === null && preR13('AC1012') === null && preR13('AC1032') === null && preR13('') === null,
+    'releases older than R13 are recognised by their first six bytes; R10 and R12 (AC1006, AC1009: read since CVT.3) and R13 and later are not');
   ok(/R11 \/ R12/.test(EN('app.open.pre_r13', { release: 'R11 / R12', version: 'AC1009' })) && /DXF/.test(EN('app.open.pre_r13', { release: 'x', version: 'y' })), 'the message names the release and says to save as DXF or a newer DWG');
 }
 
@@ -8959,6 +8959,27 @@ section('Text styles and fonts (0.9 FX.92; textstyles.js, mtext-edit.js, font.js
   const bt = back.segs.find((g) => g.text === 'Text');
   ok(bt.st.b && bt.st.u && bt.st.h.rel === 1.5 && bt.st.color.rgb === '#ff0000' && bt.st.font === 'Courier New', 'bold, underline, size, colour and font are kept per run', JSON.stringify(bt.st));
   ok(Me.runsToMtext([{ text: 'plain', st: {} }, { para: true }, { text: 'text', st: {} }], {}).mt === null, 'text with no formatting stays plain (no mt)');
+  {   // an edited table-cell text keeps its centring and its index colour: {\pxqc;\C7;TOTAL …} came back left and in the layer's colour
+    const src = '{\\pxqc;\\C7;TOTAL : 55,0m\\PSAIDA DE EMERGÊNCIA}';
+    const lead = Me.leadCodes(src);
+    ok(lead === '\\pxqc;' && Me.leadAlign(lead) === 'center', 'the codes in front that set the whole text: its paragraph alignment', lead);
+    ok(Me.leadCodes('\\A1;\\W0.8;{\\C1;a}') === '\\A1;\\W0.8;' && Me.leadCodes('plain \\pxqc;') === '' && Me.leadCodes('{\\H2x;\\fArial|b1;x}') === '', 'attachment and width factor are kept; codes after the first letter, sizes and fonts are not (the runs carry those)');
+    const Mx = await load('mtext.js');
+    const segs = Mx.parse(src).segs.filter((g) => g.text);
+    ok(segs.every((g) => g.st.color?.aci === 7), 'mtext.js reads \\C7 as index colour 7');
+    // the runs the editor gives back for that text, its letters changed: the colour is the index the text had (fillBox data-aci)
+    const out = Me.runsToMtext([{ text: 'TOTAL : 50,0m', st: { color: { aci: 7 } } }, { para: true }, { text: 'SAIDA DE EMERGÊNCIA', st: { color: { aci: 7 } } }], { lead });
+    const bs = Mx.parse(out.mt).segs.filter((g) => g.text && g.text !== '\n');
+    ok(out.s === 'TOTAL : 50,0m\nSAIDA DE EMERGÊNCIA' && bs.length === 2 && bs.every((g) => g.st.pq === 'center' && g.st.color?.aci === 7), 'written back: still centred and still colour 7 (\\C7, not RGB)', out.mt);
+    ok(Me.runsToMtext([{ text: 'x', st: {} }], { lead: '\\pxqc;' }).mt === '\\pxqc;x', 'lead codes alone make the text formatted');
+    ok(Me.dropAlign('\\pxqc;') === '' && Me.dropAlign('\\pxi-1,l2,qr,t3;\\W0.8;') === '\\pxi-1,l2,t3;\\W0.8;' && Me.leadAlign(Me.dropAlign('\\pxqr;')) === null, 'another alignment chosen in the editor drops only the paragraph alignment');
+    ok(Me.runsToMtext([{ text: 'a', st: { color: { aci: 7 } } }, { text: 'b', st: { color: '#ff0000' } }]).mt === '{\\C7;a}{\\c255;b}', 'an index colour and a picked RGB colour are separate runs');
+    // columns lined up with tabs (ÁREA GERAL\t\t\t14.000,00m²): an edit kept spaces in their place and the numbers left their column
+    const tabs = Me.runsToMtext([{ text: 'ÁREA GERAL\t\t 14.000,00m²', st: {} }, { para: true }, { text: 'ÁREA RESTRITA\t11.250,00m²', st: {} }]);
+    const tp = Mx.parse(tabs.mt);
+    ok(tabs.mt.split('\t').length === 4 && tabs.s === 'ÁREA GERAL   14.000,00m²\nÁREA RESTRITA 11.250,00m²' && tp.plain === tabs.s && tp.segs.filter((g) => g.tab).length === 3,
+      'tabs stay tabs in the mt (a plain text with only tabs is formatted too); the plain text reads each as a blank, as mtext.js does', JSON.stringify(tabs));
+  }
   const rich = { type: 'text', x: 0, y: 0, h: 2.5, s: v.s, mt: v.mt, ha: 'left', va: 'baseline', wf: 1 };
   ok(textLayout(rich).runs && textLayout(rich).runs[0][0].w > 0, 'the layout measures the runs of a formatted text');
 }
@@ -9718,6 +9739,21 @@ section('The picture for the graphics card: records, cover, pages; the painter w
     const set = ix.hits(b(18, 18, 19, 19), 9);
     ok(ix.hit(b(18, 18, 19, 19), 3) === 2 && ix.hit(b(18, 18, 19, 19), 2) === 0 && ix.hit(b(18, 18, 19, 19), 0) === -1 && ix.hit(b(50, 50, 60, 60), 9) === -1 && ix.hit(b(85, 85, 200, 200), 9) === 5 && set.size === 2 && set.has(0) && set.has(2) && ix.hits(b(50, 50, 60, 60), 9) === null,
       'which earlier runs\' texts a box lies over (the painter puts those texts on the canvas first)');
+    // a crowded cell becomes a grid of its own; boxes covering a whole cell do not split it (nor each of its sub-cells, level after level)
+    let r = 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    const bs = [];
+    for (let i = 0; i < 6000; i++) { const big = i % 25 === 0, x = big ? rnd() * 50 : 40 + rnd() * 5, y = big ? rnd() * 50 : 40 + rnd() * 5, s = big ? 30 + rnd() * 60 : rnd() * 0.3; bs.push(b(x, y, x + s, y + s)); }
+    const t0 = Date.now(), dense = new BoxIndex(0, 0, 100, 100);
+    bs.forEach((q, i) => dense.add(q, i));
+    const took = Date.now() - t0;
+    let same = true;
+    for (let k = 0; k < 400 && same; k++) {
+      const x = 39 + rnd() * 7, y = 39 + rnd() * 7, q = b(x, y, x + rnd(), y + rnd()), seq = 1 + Math.floor(rnd() * 6000);
+      let best = -1, n = 0;
+      for (let i = 0; i < seq; i++) { const e = bs[i]; if (e.x0 <= q.x1 && e.x1 >= q.x0 && e.y0 <= q.y1 && e.y1 >= q.y0) { best = i; n++; } }
+      same = dense.hit(q, seq) === best && (dense.hits(q, seq)?.size || 0) === n;
+    }
+    ok(dense.cells.some((c) => c instanceof BoxIndex) && same && took < 2000, 'a crowded cell is split into a grid of its own; the answers are those of a box-by-box search, and wide boxes do not make it split level after level', took + ' ms');
   }
   // ---- the painter itself, on a card that only writes down what it is told; the canvas path beside it
   const { View } = await load('view.js');
@@ -10389,6 +10425,65 @@ section('A block whose big parts alone pass the outline limit (the streets of a 
   ok(ops.length === 5 && d(Math.min(...xs), 500 - 500 * 0.33 + 0) && d(Math.max(...xs), 500 + 500 * 0.33) && d(Math.max(...ys) - Math.min(...ys), 1999.99 * 0.33), 'past it: one rectangle, the box of the reference', ops.length);
 }
 
+section('A pattern hatch is picked within AutoCAD’s pick box of its lines (3 px), not the wider one of other objects; a hatch too dense to draw is measured from its pattern (view.js patternDist / familyDist)');
+{
+  const { View } = await load('view.js');
+  const H = await load('hatch.js');
+  const doc = new Doc();
+  const lines = (dy) => [{ angle: 0, x: 0, y: 0, dx: 0, dy, dashes: [] }];
+  let a, b, c;
+  doc.change('h', () => {
+    a = doc.add({ type: 'hatch', layer: '0', solid: false, pattern: 'USER', patlines: lines(10), loops: [[0, 0, 100, 0, 100, 100, 0, 100]] }).id;
+    b = doc.add({ type: 'hatch', layer: '0', solid: false, pattern: 'USER', patlines: lines(0.001), loops: [[200, 0, 300, 0, 300, 100, 200, 100]] }).id;
+    c = doc.add({ type: 'hatch', layer: '0', solid: true, loops: [[400, 0, 500, 0, 500, 100, 400, 100]] }).id;
+  });
+  const v = Object.assign(Object.create(View.prototype), { doc, cx: 50, cy: 50, zoom: 1, tw: 0, w: 1000, h: 700, x0: 0, y0: 0 });
+  v.ensureCache = () => ({ bounds: new Map(doc.all().map((e) => [e.id, G.entityBounds(e, doc.blocks)])) });
+  v.cursorSpec = () => ({ pick: 6 });
+  ok(v.pick({ x: 50, y: 12 }) === a && v.pick({ x: 50, y: 14 }) === null && !v.pickAll({ x: 50, y: 15 }).includes(a), 'lines 10 px apart: 2 px from one picks it, 4 px (inside the 6 px pick box of other objects) does not');
+  v.coarse = true;
+  ok(v.pick({ x: 50, y: 14 }) === a, 'a finger keeps its own wider pick box');
+  v.coarse = false;
+  ok(H.hatchLines(doc.get(b), doc) === null, 'a hatch of 100,000 lines is too dense to draw (a tone)');
+  Object.assign(v, { cx: 250, cy: 50, zoom: 10000 });
+  ok(v.pick({ x: 250, y: 50.0001 }) === b && v.pick({ x: 250, y: 50.0005 }) === null, 'zoomed in on it: 1 px from a line of its pattern picks it, the gap between two does not');
+  Object.assign(v, { cx: 450, cy: 50, zoom: 1 });
+  ok(v.pick({ x: 450, y: 50 }) === c, 'a solid hatch is still picked anywhere inside');
+}
+
+section('SHXFONTS Remove: a removed font stays out when its folder is read again, as Studio does at start (shx-cmd.js)');
+{
+  const ls = new Map(), hadLs = 'localStorage' in globalThis, oldLs = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => ls.set(k, String(v)), removeItem: (k) => ls.delete(k) };
+  const { LIB } = await load('shx-text.js');
+  const before = new Map(LIB.items);
+  try {
+    const C = await load('shx-cmd.js');
+    const SD = path.join(ROOT, 'fixtures/shx');
+    const b = { listDir: async () => ['cc-block.shx', 'CC-BIG.SHX', 'notes.txt'].map((name) => ({ name, dir: false })), readFile: async (p) => fs.readFileSync(path.join(SD, path.basename(p).toLowerCase())) };
+    LIB.items.clear();
+    let r = await C.loadFolder('C:\Fonts', b);
+    ok(r.found === 2 && LIB.has('cc-block') && LIB.has('cc-big'), 'the folder: its two fonts', JSON.stringify(r));
+    ls.set('cadcraft.shx.folder', 'C:\Fonts');
+    const { type, log } = harness();
+    await type('SHXFONTS', 'R', 'cc-block');
+    ok(!LIB.has('cc-block') && C.skipped.all().join() === 'cc-block' && log.some((s) => /stay out when the folder is read again/.test(s)), 'Remove forgets it and remembers it was removed', log.slice(-3).join(' | '));
+    r = await C.loadFolder('C:\Fonts', b);
+    ok(r.found === 1 && !LIB.has('cc-block') && LIB.has('cc-big'), 'the folder read again (as at start): the removed font stays out', JSON.stringify(r));
+    await type('SHXFONTS', 'L');
+    ok(log.some((s) => /left out of the folder: cc-block/.test(s)), 'List names it');
+    C.skipped.drop(['CC-BLOCK.SHX']);
+    r = await C.loadFolder('C:\Fonts', b);
+    ok(r.found === 2 && LIB.has('cc-block') && !C.skipped.all().length, 'picked again by hand (Files): it comes back with the folder');
+    await type('SHXFONTS', 'R', 'cc-big');
+    await type('SHXFONTS', 'C');
+    ok(!C.skipped.all().length && !ls.has('cadcraft.shx.skip') && !ls.has('cadcraft.shx.folder') && !LIB.items.size, 'Clear forgets the fonts, the folder and the removed list');
+  } finally {
+    LIB.items.clear(); for (const [k, v] of before) LIB.items.set(k, v); LIB.changed();
+    if (hadLs) globalThis.localStorage = oldLs; else delete globalThis.localStorage;
+  }
+}
+
 section('The hatch bar: a selected hatch takes a new pattern, scale, angle or colour; the scale arrows step gradually and never reach 0 (hatch-restyle.js)');
 {
   const R = await load('hatch-restyle.js');
@@ -10419,6 +10514,43 @@ section('The hatch bar: a selected hatch takes a new pattern, scale, angle or co
   ok(Math.abs(turned.patlines[0].angle - 135) < 1e-9 && Math.abs(turned.patlines[0].x) < 1e-9 && Math.abs(turned.patlines[0].y - 1) < 1e-9, 'and turned by the change of angle');
   ok(R.restyle(file, { color: 3 }).patlines === file.patlines, 'a colour change leaves them as they are');
   ok(!('patlines' in R.restyle(file, { pattern: 'NET' })), 'another pattern drops them');
+}
+section('A grip halfway along each hatch edge: drag it to move the whole edge (hatch-grips.js)');
+{
+  const HG = await load('hatch-grips.js');
+  const h = { type: 'hatch', layer: '0', pattern: 'SOLID', loops: [[0, 0, 10, 0, 10, 5, 0, 5]] };
+  const hm = HG.hatchGrips(h).filter((g) => g.key[0] === 'e');
+  ok(hm.length === 4 && hm[1].key === 'e0_1' && hm[1].x === 10 && hm[1].y === 2.5 && hm[3].x === 0 && hm[3].y === 2.5, 'a hatch: a grip halfway along each boundary edge, the closing one too', JSON.stringify(hm));
+  const h2 = HG.hatchGripMove(h, 'e0_1', { x: 13, y: 2.5 });
+  ok(h2.loops[0].join() === '0,0,13,0,13,5,0,5', 'dragging an edge grip moves both its corners', h2.loops[0].join());
+  ok(HG.hatchGripMove(h, 'e0_3', { x: 0, y: 4.5 }).loops[0].join() === '0,2,10,0,10,5,0,7', 'the closing edge moves its two ends (last corner and first)');
+  ok(HG.hatchGripMove(h, 'l0_1', { x: 12, y: 0 }).loops[0].join() === '0,0,12,0,10,5,0,5', 'a corner grip still moves only its corner');
+}
+
+section('Right-click on the drawing: Enter by default, a shortcut menu always or when held, holding what fits the moment (rightmenu-cad.js)');
+{
+  const R = await load('rightmenu-cad.js');
+  ok(R.cleanRightClick(undefined) === 'enter' && R.cleanRightClick('nonsense') === 'enter' && R.cleanRightClick('timed') === 'timed', 'the setting: Enter unless Menu or the timed one was chosen');
+  ok(R.rightClickAction('enter', 2000) === 'enter' && R.rightClickAction('menu', 10) === 'menu', 'Enter is always Enter, Menu always the menu');
+  ok(R.rightClickAction('timed', R.RIGHT_HOLD_MS - 1) === 'enter' && R.rightClickAction('timed', R.RIGHT_HOLD_MS) === 'menu', 'timed: a quick click is Enter, a press held 250 ms opens the menu');
+  const doc = new Doc();
+  doc.change('blk', () => doc.defineBlock({ name: 'CHAIR', base: { x: 0, y: 0 }, entities: [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 1, y2: 0 }] }));
+  let ins, txt; doc.change('add', () => { ins = doc.add({ type: 'insert', layer: '0', block: 'CHAIR', x: 0, y: 0 }).id; txt = doc.add({ type: 'text', layer: '0', x: 5, y: 5, h: 1, text: 'Hi' }).id; });
+  const engine = { waiting: null, last: 'LINE', optionText: (o) => o.label };
+  const texts = (sel) => R.menuEntries({ engine, doc, selection: new Set(sel) }).filter((x) => x !== 'sep').map((x) => x.text || x.act || x.key);
+  const none = texts([]);
+  ok(none[0] === 'LINE' && none.includes('UNDO') && none.includes('ZOOM E') && !none.includes('ERASE'), 'nothing selected: Repeat, Undo, Zoom; no edits', none.join(' '));
+  const blk = texts([ins]);
+  ok(['ERASE', 'MOVE', 'COPY', 'EXPLODE', 'BEDIT', 'PROPERTIES', 'deselect'].every((c) => blk.includes(c)) && !blk.includes('TEXTEDIT') && !blk.includes('UNDO'), 'a block selected: the edits and its own (Explode, Block editor)', blk.join(' '));
+  const be = R.menuEntries({ engine, doc, selection: new Set([ins]) }).find((x) => x.text === 'BEDIT');
+  ok(be && be.answer === 'CHAIR', 'Block editor from the menu answers its name prompt with the selected block: straight into it', JSON.stringify(be));
+  const tx = texts([txt]);
+  ok(tx.includes('TEXTEDIT') && !tx.includes('EXPLODE'), 'a text selected: Edit text, no Explode', tx.join(' '));
+  engine.waiting = { kind: 'point', opts: { options: [{ key: 'A', label: 'Arc' }, { key: 'X', label: 'Hidden', hidden: true }, { key: 'U', label: 'Undo' }] } };
+  const asking = R.menuEntries({ engine, doc, selection: new Set([ins]) });
+  ok(asking[0].act === 'enter' && asking[1].act === 'cancel' && asking[2] === 'sep' && asking.slice(3).map((x) => x.key).join() === 'A,U', 'a command asking: Enter, Cancel, then its shown options (the selection does not matter)', asking.map((x) => x.act || x.key || x).join(' '));
+  const sep = R.menuEntries({ engine: { ...engine, waiting: null }, doc, selection: new Set([ins]) });
+  ok(sep[0] !== 'sep' && sep[sep.length - 1] !== 'sep' && !sep.some((x, i) => x === 'sep' && sep[i + 1] === 'sep'), 'no separator first, last or twice in a row');
 }
 
 section('Picking a block reference scaled unevenly or flat (sx 1, sy 0) measures only the parts near the pointer, the same distance as all its prims (geom.js distBlock / distFlat)');

@@ -29,6 +29,8 @@ How lengths are **written and typed** is a separate setting, the length format. 
 
 Or type {{cmd:UNITS}} (`UN`) and answer its two questions.
 
+The length format never changes angles. Next to a length, the status bar still shows the angle in degrees (for example `< 17.6126°`): that is correct. To show angles as degrees, minutes and seconds or as bearings, type {{cmd:AUNITS}}.
+
 With {{ui:Architectural}} or {{ui:Engineering}}, one drawing unit is one inch, as in AutoCAD: set {{ui:Units}} to {{ui:Inches}} too. You can then type lengths in feet and inches anywhere a length is asked for, and in the {{ui:Properties}} boxes:
 
 | You type | Means |

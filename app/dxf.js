@@ -39,6 +39,7 @@ import { t } from './i18n.js';
 import { fromDxfGroups, gradFields } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { clipFromXdata } from './vpclip.js';   // ORS.16: clipped viewports
 import { adjXdata, adjFromStrings } from './viewport-adjust.js';   // MW.87
+import { vp3dXdata, setViewFromFile, viewDirectionOf } from './viewport3d.js';   // MW.504: a viewport's 3D view and style
 import { readDxfModel } from './dxf-model.js';
 import { sortOrderOf, sortTableFromDxf } from './sortents.js';   // ORS.4: another program's saved draw order
 import { viewStateFromRecords, sheetViewItems } from './viewstate.js';   // ORS2.13
@@ -855,6 +856,7 @@ function entityFrom(type, g, follow, rep, ctx) {
     const vclip = clipFromXdata(xdata(g)); if (vclip) add.clip = vclip;   // ORS.16: its outline
     if (cc.includes('CCVPLOCK')) add.locked = true;
     const vadj = adjFromStrings(cc); if (vadj) add.adj = vadj;   // MW.87
+    setViewFromFile(add, { dir: val(g, 36) !== undefined ? { x: num(g, 16), y: num(g, 26), z: num(g, 36) } : undefined, mode: parseInt(val(g, 281) ?? '0', 10), strings: cc });   // MW.504: the 3D view and style (a plan viewport has none)
   }
   for (const e of list) {
     Object.assign(e, add);
@@ -1565,7 +1567,7 @@ export function writeDxf(doc) {
     // The view, as R12 keeps it (ACAD MVIEW xdata: target, direction, twist, height, centre, …)
     w(1001, 'ACAD'); w(1000, 'MVIEW'); w(1002, '{'); w(1070, 16);
     w(1010, '0.0'); w(1020, '0.0'); w(1030, '0.0');
-    w(1010, '0.0'); w(1020, '0.0'); w(1030, '1.0');
+    { const vd = viewDirectionOf(e); w(1010, f(vd[0])); w(1020, f(vd[1])); w(1030, f(vd[2])); }   // MW.504: the view direction (plan: straight down)
     const tw = Number.isFinite(e.tw) ? e.tw : 0, dc = vpDcsCentre(e.cx, e.cy, tw);   // the centre in display coordinates (CAD-TWIST-SAVE)
     w(1040, f(tw)); w(1040, f(e.h / e.s)); w(1040, f(dc.x)); w(1040, f(dc.y));   // twist (radians, DR.8), height, centre
     w(1040, '50.0'); w(1040, '0.0'); w(1040, '0.0');
@@ -1573,8 +1575,8 @@ export function writeDxf(doc) {
     w(1040, '0.0'); w(1040, '0.0'); w(1040, '0.0'); w(1040, '1.0'); w(1040, '1.0'); w(1040, '1.0'); w(1040, '1.0');
     w(1070, 0); w(1002, '{'); for (const n of frzNames(e)) w(1003, n); w(1002, '}'); w(1002, '}');   // the layers frozen in it (VP.1)
     if (extra) extra();
-    else if (e.locked || e.adj) {
-      const own = [...(e.locked ? ['CCVPLOCK'] : []), ...adjXdata(e)];   // display locked (P.7): R12 has no flag for it; MW.87: the viewport's adjustments
+    else if (e.locked || e.adj || vp3dXdata(e).length) {
+      const own = [...(e.locked ? ['CCVPLOCK'] : []), ...adjXdata(e), ...vp3dXdata(e)];   // display locked (P.7): R12 has no flag for it; MW.87: the viewport's adjustments
       if (own.length) { w(1001, 'CADCRAFT'); for (const s of own) w(1000, s); }
     }
   }
@@ -1769,7 +1771,7 @@ export function writeDxf(doc) {
         polyline(e, viewportCorners(e).map((p) => ({ ...p, b: 0 })), true, o, () => {
           w(1001, 'CADCRAFT'); w(1000, 'VIEWPORT'); w(1040, f(e.cx)); w(1040, f(e.cy)); w(1040, f(e.s));
           const fz = frzNames(e); if (fz.length) { w(1000, 'FRZ'); for (const n of fz) w(1000, n); }   // the layers frozen in it (VP.1)
-          for (const s of adjXdata(e)) w(1000, s);   // MW.87
+          for (const s of [...adjXdata(e), ...vp3dXdata(e)]) w(1000, s);   // MW.87; MW.504
         });
         break;
       }

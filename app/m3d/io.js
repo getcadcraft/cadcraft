@@ -30,14 +30,17 @@
  */
 
 import { add, sub, mul, dot, cross, len, norm, ident, mmul, apply, applyDir, det3, translation, rotation, invert, frame, to2 } from './vec.js';
-import { faceTris, faceNormal, edgeFaces, solidInfo, meshDef, edgesDef, smoothNormals, paintHex, isMaterialPaint, isImagePaint, imagePaintFit, toBase64 } from './model.js';
+import { faceTris, faceNormal, edgeFaces, solidInfo, meshDef, edgesDef, meshGeometry, smoothNormals, paintHex, isMaterialPaint, isImagePaint, imagePaintFit, toBase64 } from './model.js';
 /** Paint as exports group it: an imported texture (one placement per face) exports as its colour, so faces share a material. */
 const xp = (c) => (isImagePaint(c) ? paintHex(c) : c);
 import { parseXML, child, kids, walkXML } from './xml.js';
 import { textStrokes, cleanDxfText, cleanMtext } from './strokefont.js';
 import { xmlText, fx, ncName, nameExtra, geometryXml, instanceGeometryXml, nodeXml, documentParts } from './collada-write.js';   // cc-collada (lib/collada, 0.9 SU.1125)
 import { t } from "./i18n.js";
+import { lampLux } from './lamp-photometry.js';   // 0.14 MW.394
+import { cleanImportChoice, cleanDrawing, cleanExportChoice } from './drawing-data.js';   // 0.14 MW.389
 import { TextChunks } from './chunks.js';   // 0.11 PERF.26 (lib/textout)
+import { IFC, PLAIN, STATUS_WORD, cleanClass, cleanStatus, quantitiesOf } from './building-class.js';   // 0.14 MW.313: a building class and a status on a placement
 
 const MAX_VERTS = 2000000;
 const enc = new TextEncoder();
@@ -319,6 +322,31 @@ const cleanName = (s) => String(s || 'Import').replace(/[\u0000-\u001f\u007f]/g,
 
 // ---------------------------------------------------------------------------
 // STL
+
+/**
+ * MW.639: the triangles of the root-level placements `ids` (all of them when ids is null), in METERS, as one Float32Array of 9 numbers
+ * per triangle (the same triangles exportSTL writes; a mirrored placement keeps faces outward). Used by api.solids.mesh.
+ */
+export function placementPositions(model, ids = null) {
+  const want = ids ? new Set(ids.map(String)) : null, out = [];
+  const take = (d, wm, pc) => {
+    const mirror = det3(wm) < 0;
+    for (const t of defTris(d, pc)) {
+      let ps = t.p.map((p) => apply(wm, p));
+      if (mirror) ps = [ps[0], ps[2], ps[1]];
+      for (const p of ps) out.push(p[0], p[1], p[2]);
+    }
+  };
+  if (!want) model.walk((d, wm, path, pc) => take(d, wm, pc), model.root, ident());
+  else {
+    for (const [iid, inst] of model.root.insts) {
+      if (!want.has(String(iid)) || inst.hidden) continue;
+      const d = model.defs.get(inst.def);
+      if (d) model.walk((dd, wm, path, pc) => take(dd, wm, pc), d, inst.m, [iid], 1, inst.color || null);
+    }
+  }
+  return new Float32Array(out);
+}
 
 export function exportSTL(model) {
   const tris = flatTris(model, model.root);
@@ -604,7 +632,13 @@ export function importDXF(model, text, name = 'Site plan', opts = {}) {
   return siteEdges(model, { insUnits, ents, blocks, acds }, name, opts);
 }
 
+/** One DXF entity as the plain shape above, carrying its layer (group 8) and handle (5). */
 function dxfEnt(type, g, follow, top) {
+  const r = dxfEnt0(type, g, follow, top);
+  if (r !== NONE) { const l = val(g, 8), h = val(g, 5); if (l) r.layer = l; if (h) r.handle = h; }
+  return r;
+}
+function dxfEnt0(type, g, follow, top) {
   if (top && val(g, 67) === '1') return { t: 'paper' };
   if (val(g, 60) === '1') return NONE;   // invisible (e.g. a dynamic block's other visibility states)
   const f = num(g, 230, 1) < 0;
@@ -641,6 +675,7 @@ function dxfEnt(type, g, follow, top) {
         t: 'insert', block: (val(g, 2) || '').toUpperCase(), x, y: num(g, 20), sx, sy: num(g, 42, 1), rot,
         cols: parseInt(val(g, 70) ?? '1', 10), rows: parseInt(val(g, 71) ?? '1', 10), dc: num(g, 44), dr: num(g, 45),
         attribs: (follow || []).filter((a) => a.type === 'ATTRIB').map((a) => dxfEnt('ATTRIB', a.g, null, false)).filter((a) => a.t === 'text'),
+        attrData: (follow || []).filter((a) => a.type === 'ATTRIB').map((a) => [val(a.g, 2) || '', cleanDxfText(val(a.g, 1) ?? '')]).filter((a) => a[0] || a[1]),
       };
     }
     case 'ATTDEF': case 'SEQEND': return NONE;
@@ -680,7 +715,11 @@ function dxfEnt(type, g, follow, top) {
       const loops = dxfHatchLoops(g);
       return loops.length ? { t: 'hatch', loops: f ? loops.map((l) => l.map(([x, y]) => [-x, y])) : loops } : NONE;
     }
-    case 'DIMENSION': case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': { const b = val(g, 2); return b ? { t: 'dim', block: b.toUpperCase() } : { t: 'skip', what: 'DIMENSION' }; }
+    case 'DIMENSION': case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': {
+      const b = val(g, 2), kind = (parseInt(val(g, 70) ?? '0', 10) || 0) & 7;
+      const lin = type === 'DIMENSION' && kind <= 1 && !f && val(g, 13) !== undefined && val(g, 14) !== undefined ? { a: [num(g, 13), num(g, 23)], b: [num(g, 14), num(g, 24)], d: [num(g, 10), num(g, 20)], ang: kind === 0 && val(g, 50) !== undefined ? num(g, 50) * Math.PI / 180 : null } : null;
+      return b ? { t: 'dim', block: b.toUpperCase(), ...(lin ? { lin } : {}) } : { t: 'skip', what: 'DIMENSION' };
+    }
     case '3DSOLID': case 'REGION': case 'BODY': return { t: 'acis', type, groups: g, handle: (val(g, 5) || '').toUpperCase() };   // 0.7 D7.25: read in siteEdges
     default: return { t: 'skip', what: type };
   }
@@ -762,7 +801,13 @@ export function importDWG(model, dwg, name = 'Site plan', opts = {}) {
 const fin = (x, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 const xy = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? [p.x, p.y] : null);
 
+/** One DWG entity as the plain shape above, carrying its layer and handle (0.14 MW.389: kept on the groups the import makes). */
 function dwgEnt(e) {
+  const r = dwgEnt0(e);
+  if (r !== NONE && e && typeof e === 'object') { if (typeof e.layer === 'string') r.layer = e.layer; if (typeof e.handle === 'string') r.handle = e.handle; }
+  return r;
+}
+function dwgEnt0(e) {
   if (!e || typeof e !== 'object' || e.invisible) return NONE;
   const f = !!e.extrusion && e.extrusion.z < -0.5;
   const X = (p) => (p && f ? [-p[0], p[1]] : p);
@@ -792,6 +837,7 @@ function dwgEnt(e) {
         t: 'insert', block: String(e.block).toUpperCase(), x, y: p[1], sx, sy: fin(e.scale?.y, 1) || 1, rot,
         cols: fin(e.cols, 1), rows: fin(e.rows, 1), dc: fin(e.colSpacing), dr: fin(e.rowSpacing),
         attribs: (Array.isArray(e.attribs) ? e.attribs : []).map(dwgEnt).filter((a) => a.t === 'text'),
+        attrData: (Array.isArray(e.attribs) ? e.attribs : []).filter((a) => a && typeof a === 'object' && (a.tag || a.value)).map((a) => [String(a.tag ?? ''), cleanDxfText(String(a.value ?? ''))]),
       };
     }
     case 'ATTDEF': return NONE;
@@ -839,7 +885,12 @@ function dwgEnt(e) {
     }
     case '3DSOLID': case 'REGION': case 'BODY': return { t: 'acis', type: e.type, acis: e.acis || null };   // 0.7 D7.25: read in siteEdges
     default:
-      if (/^DIMENSION_|^ARC_DIMENSION$|^LARGE_RADIAL_DIMENSION$/.test(e.type) && e.block) return { t: 'dim', block: String(e.block).toUpperCase() };
+      if (/^DIMENSION_|^ARC_DIMENSION$|^LARGE_RADIAL_DIMENSION$/.test(e.type) && e.block) {
+        // a linear or aligned dimension also keeps what is needed to make it a dimension of our own (0.14 MW.389)
+        const a = e.xline1, b = e.xline2, d = e.defPoint;
+        const ok = (e.type === 'DIMENSION_LINEAR' || e.type === 'DIMENSION_ALIGNED') && xy(a) && xy(b) && xy(d) && !f;
+        return { t: 'dim', block: String(e.block).toUpperCase(), ...(ok ? { lin: { a: xy(a), b: xy(b), d: xy(d), ang: e.type === 'DIMENSION_LINEAR' && Number.isFinite(e.angle) ? e.angle : null } } : {}) };
+      }
       return { t: 'skip', what: String(e.type === 'UNKNOWN' ? e.dxfName || 'unknown' : /DIMENSION/.test(e.type) ? 'DIMENSION' : e.type || 'unknown').slice(0, 40) };
   }
 }
@@ -966,11 +1017,16 @@ function loopPoints(l) {
 }
 
 function siteEdges(model, plan, name, opts = {}) {
-  const report = { lines: 0, polylines: 0, circles: 0, arcs: 0, inserts: 0, splines: 0, ellipses: 0, texts: 0, hatches: 0, faces3d: 0, dimensions: 0, edges: 0, faces: 0, paperSpace: 0, skipped: {} };
+  const report = { lines: 0, polylines: 0, circles: 0, arcs: 0, inserts: 0, splines: 0, ellipses: 0, texts: 0, hatches: 0, faces3d: 0, dimensions: 0, edges: 0, faces: 0, paperSpace: 0, skipped: {}, labels: 0, dimsMade: 0, textsLeft: 0, dimsLeft: 0, hatchesLeft: 0, hatchLines: 0, textPlates: 0, dimsAsLines: 0, groups: 0 };
   const skip = (t) => { report.skipped[t] = (report.skipped[t] || 0) + 1; };
   let units = null, k = UNIT_M[opts.unit] || 1;
   if (DXF_UNITS[plan.insUnits]) { units = DXF_UNITS[plan.insUnits][0]; k = DXF_UNITS[plan.insUnits][1]; }
-  const segs = [], polys = [];
+  // 0.14 MW.389 (opts.drawing = {text, dims, hatch, data}, drawing-data.js): what text, dimensions and hatches become, and whether each
+  // block insert comes in as a group that keeps its layer, block name, attribute values and handle. No opts.drawing = as before.
+  const ch = opts.drawing ? cleanImportChoice(opts.drawing) : { text: 'outlines', dims: 'lines', hatch: 'face', data: false };
+  const labels = [], dimList = [], dataGroups = [], layersSeen = new Set();
+  const MAX_LABELS = 1000;
+  let segs = [], polys = [];
   const solidDefs = [], acisND = [];   // 0.7 D7.25: other programs' solids (case 'acis')
   let acisTris = 0, acisLimited = null;   // MW.88: triangles of the curved faces drawn, and the first read the triangle limit stepped down
   let acdsMap = null;
@@ -1003,7 +1059,7 @@ function siteEdges(model, plan, name, opts = {}) {
   const run = (m, pts) => { for (let j = 0; j + 1 < pts.length; j++) seg(m, pts[j], pts[j + 1]); };
   const P3 = (m, p) => { const a = T(m, p); return [a[0] * k, a[1] * k, (p[2] || 0) * k]; };
   // text: the lines in strokefont.js's font, placed by the entity's alignment (TEXT) or attachment (MTEXT)
-  const text = (m, e) => {
+  const text = (m, e, plate = false) => {
     const lh = e.h * 1.667 * (e.spacing || 1);
     const rows = [];
     for (const raw of e.lines) {
@@ -1042,6 +1098,10 @@ function siteEdges(model, plan, name, opts = {}) {
     report.texts++;
     shaped.forEach((sh, r) => {
       const dx = e.attach ? (ox === 1 ? -sh.width / 2 : ox === 2 ? -sh.width : 0) : ox, dy = oy - r * lh;
+      if (plate) {   // flat faces: one plate the size of the line's words
+        if (sh.width > 0) { polys.push([[dx, dy], [dx + sh.width, dy], [dx + sh.width, dy + e.h], [dx, dy + e.h]].map((q) => { const a = T(M, q); return [a[0] * k, a[1] * k, 0]; })); report.textPlates++; }
+        return;
+      }
       if (sh.missing) report.skipped[t('m3d.io.character_no_glyph_drawn_as_a')] = (report.skipped[t('m3d.io.character_no_glyph_drawn_as_a')] || 0) + sh.missing;
       for (const l of sh.lines) {
         if (textSegs + l.length > MAX_TEXT_SEGS) { skip(t('m3d.io.text_over_the_text_limit')); return; }
@@ -1050,12 +1110,41 @@ function siteEdges(model, plan, name, opts = {}) {
       }
     });
   };
+  /** Where text goes by the choice: outlines (the single-stroke letters), labels (words kept for the model's own leader text), flat faces, or left out. */
+  const textAs = (m, e) => {
+    if (ch.text === 'leave') { report.textsLeft++; return; }
+    if (ch.text === 'labels') {
+      const a = T(m, [e.x, e.y]);
+      if (!(Number.isFinite(a[0]) && Number.isFinite(a[1]))) return;
+      if (labels.length >= MAX_LABELS) { skip(t('m3d.io.text_over_the_label_limit')); return; }
+      labels.push({ p: [a[0] * k, a[1] * k, 0], text: e.lines.join(' ') });
+      report.texts++; report.labels++;
+      return;
+    }
+    text(m, e, ch.text === 'faces');
+  };
+  /** A linear dimension as the model's own: its two ends and how far its line sits from them (metres). */
+  const dimOf = (m, lin) => {
+    let a = T(m, lin.a), b = T(m, lin.b);
+    const d = T(m, lin.d);
+    if (lin.ang !== null) {   // a linear dimension measures along its own direction
+      const dir = [Math.cos(lin.ang), Math.sin(lin.ang)];
+      const w = [m[0] * dir[0] + m[2] * dir[1], m[1] * dir[0] + m[3] * dir[1]], wl = Math.hypot(w[0], w[1]) || 1;
+      const u = [w[0] / wl, w[1] / wl], L = (b[0] - a[0]) * u[0] + (b[1] - a[1]) * u[1];
+      b = [a[0] + u[0] * L, a[1] + u[1] * L];
+    }
+    const ux = b[0] - a[0], uy = b[1] - a[1], L2 = ux * ux + uy * uy;
+    if (!(L2 > 0)) return null;
+    const s = ((d[0] - a[0]) * ux + (d[1] - a[1]) * uy) / L2, off = [d[0] - (a[0] + ux * s), d[1] - (a[1] + uy * s)];
+    return { a: [a[0] * k, a[1] * k, 0], b: [b[0] * k, b[1] * k, 0], off: [off[0] * k, off[1] * k, 0] };
+  };
   const polyRun = (m, vs, closed) => {
     const n = vs.length;
     for (let j = 0; j < (closed ? n : n - 1); j++) run(m, bulgePts(vs[j].p, vs[(j + 1) % n].p, vs[j].b));
   };
   const draw = (list, m, depth) => {
     for (const e of list) {
+      if (depth === 0 && ch.data && e.layer && e.t !== 'insert') layersSeen.add(e.layer);
       switch (e.t) {
         case 'paper': report.paperSpace++; break;
         case 'skip': skip(e.what); break;
@@ -1070,10 +1159,12 @@ function siteEdges(model, plan, name, opts = {}) {
           break;
         }
         case 'curve': report[e.kind === 'spline' ? 'splines' : 'ellipses']++; run(m, e.closed ? [...e.pts, e.pts[0]] : e.pts); break;
-        case 'text': text(m, e); break;
+        case 'text': textAs(m, e); break;
         case 'face': report.faces3d++; polys.push(e.pts.map((p) => P3(m, p))); break;
         case 'hatch': {
           report.hatches++;
+          if (ch.hatch === 'leave') { report.hatchesLeft++; break; }
+          if (ch.hatch === 'lines') { for (const l of e.loops) { run(m, [...l, l[0]]); report.hatchLines++; } break; }
           // which loops are holes: a loop inside an odd number of others
           const L = e.loops.map((pts) => ({ pts, A: Math.abs(area2(pts)) })).sort((x, y) => y.A - x.A);
           const outers = [];
@@ -1109,6 +1200,9 @@ function siteEdges(model, plan, name, opts = {}) {
           if (!b) { skip(t('m3d.io.dimension_missing_block')); break; }
           if (depth >= 16) { skip(t('m3d.io.dimension_nested_too_deep')); break; }
           report.dimensions++;
+          if (ch.dims === 'leave') { report.dimsLeft++; break; }
+          if (ch.dims === 'dimensions' && e.lin) { const dm = dimOf(m, e.lin); if (dm) { dimList.push(dm); report.dimsMade++; break; } }
+          if (ch.dims === 'dimensions') report.dimsAsLines++;   // radial, angular and ordinate ones stay as the lines of their block
           draw(b.ents, m, depth + 1);
           break;
         }
@@ -1117,6 +1211,9 @@ function siteEdges(model, plan, name, opts = {}) {
           if (!b) { skip(t('m3d.io.insert_missing_block')); break; }
           if (depth >= 16) { skip(t('m3d.io.insert_nested_too_deep')); break; }
           report.inserts++;
+          const mine = ch.data && depth === 0;   // this insert becomes its own group, with what the drawing says about it
+          const s0 = segs, p0 = polys;
+          if (mine) { segs = []; polys = []; }
           const cs = Math.cos(e.rot), sn = Math.sin(e.rot);
           // translate(x,y) · rotate · scale · translate(−base)
           const RS = [cs * e.sx, sn * e.sx, -sn * e.sy, cs * e.sy, e.x, e.y];
@@ -1126,7 +1223,11 @@ function siteEdges(model, plan, name, opts = {}) {
             const off = [cs * c * e.dc - sn * r * e.dr, sn * c * e.dc + cs * r * e.dr];
             draw(b.ents, Tmul(m, Tmul([1, 0, 0, 1, off[0], off[1]], local)), depth + 1);
           }
-          for (const a of e.attribs || []) text(m, a);   // attribute values are placed in the insert's own space
+          for (const a of e.attribs || []) textAs(m, a);   // attribute values are placed in the insert's own space
+          if (mine) {
+            dataGroups.push({ segs, polys, drawing: cleanDrawing({ layer: e.layer, block: e.block, handle: e.handle, attribs: e.attrData }) });
+            segs = s0; polys = p0;
+          }
           break;
         }
         default: break;
@@ -1138,6 +1239,14 @@ function siteEdges(model, plan, name, opts = {}) {
   const def = polys.length ? meshDef(model, polys, cleanName(name), 'group', segs) : edgesDef(model, segs, cleanName(name));
   report.edges = def.edges.size;
   report.faces = def.faces.size;
+  for (const g of dataGroups) {   // 0.14 MW.389: each block insert, its own group
+    const gd = g.polys.length ? meshDef(model, g.polys, cleanName(g.drawing?.block || 'Block'), 'group', g.segs) : edgesDef(model, g.segs, cleanName(g.drawing?.block || 'Block'));
+    if (!gd.edges.size && !gd.faces.size) { model.defs.delete(gd.id); continue; }
+    if (g.drawing) gd.drawing = g.drawing;
+    model.place(def, gd.id, ident());
+    report.groups++; report.edges += gd.edges.size; report.faces += gd.faces.size;
+  }
+  if (ch.data && layersSeen.size) { const dr = cleanDrawing({ layers: [...layersSeen] }); if (dr) def.drawing = dr; }
   if (solidDefs.length || acisND.length) {
     for (const d of solidDefs) model.place(def, d.id, ident());
     report.solids = solidDefs.length;
@@ -1146,7 +1255,19 @@ function siteEdges(model, plan, name, opts = {}) {
     report.acisTriangles = acisTris;   // MW.88
     report.acisLimited = acisLimited ? { asked: acisLimited.asked, used: acisLimited.used, limited: true } : null;
   }
-  return { def, report, units };
+  return { def, report, units, extras: { labels, dims: dimList } };
+}
+
+/**
+ * Make the labels and dimensions an import asked for (extras of the importers' result) in the model; `wm` is the matrix of the
+ * context the import was placed in. Call inside model.change, after model.place. → {labels, dims}.
+ */
+export function addDrawingExtras(model, extras, wm = ident()) {
+  const out = { labels: 0, dims: 0 };
+  if (!extras) return out;
+  for (const l of extras.labels || []) { model.addLeader(apply(wm, l.p), [0, 0, 0], l.text, 'none'); out.labels++; }
+  for (const d of extras.dims || []) { model.addDim(apply(wm, d.a), apply(wm, d.b), applyDir(wm, d.off)); out.dims++; }
+  return out;
 }
 
 /**
@@ -1213,8 +1334,8 @@ const num = (g, code, d = 0) => { const v = val(g, code); const x = v === undefi
 // invisible, as other modelers do), loose edges as LINEs, every group and component as a block (a component once, placed
 // as often as it is used) placed by an INSERT with its extrusion direction, so turned and mirrored copies come out right.
 // A placement that is not a turn + scale (a skew from scaling a turned group unevenly) is written out in place instead.
-// Coordinates are in the model's display unit: inches for ft-in and in, else mm / cm / m ($INSUNITS in DWG; R12 DXF has
-// no unit field, so the export message names it). Face colours become the nearest of AutoCAD's 255 colours in DXF R12
+// Coordinates are in the model's display unit: inches for ft-in and in, else mm / cm / m ($INSUNITS in DWG and, with
+// $MEASUREMENT, in the R12 DXF header too; the export message also names it). Face colours become the nearest of AutoCAD's 255 colours in DXF R12
 // and true colours in DWG. Not written: guides, dimensions, scenes.
 
 const CAD_UNITS = { 'ft-in': ['inches', 1 / 0.0254, 1], in: ['inches', 1 / 0.0254, 1], mm: ['millimeters', 1000, 4], cm: ['centimeters', 100, 5], m: ['meters', 1, 6] };
@@ -1255,9 +1376,21 @@ export function insertOf(m, k) {
   const T = [m[12] * k, m[13] * k, m[14] * k];
   return { ins: [dot(T, ax), dot(T, ay), dot(T, n)], scale: s, rot: Math.atan2(dot(r[0], ay), dot(r[0], ax)), n };
 }
-function cadScene(model) {
+/** How many definitions carry a subdivision (or other modifier) stack: the export asks smooth result or control cage only when this is above 0. */
+export function cadExportInfo(model) {
+  let subdivided = 0;
+  for (const d of model.defs.values()) if (d.mesh && d.mods && d.mods.length) subdivided++;
+  return { subdivided };
+}
+/**
+ * The model as the entities a CAD file holds. opts = {faces, subdiv} (drawing-data.js): faces 'faces' = separate 3D faces (the old way),
+ * 'mesh' = one polyface mesh per group and colour, 'edges' = the edges only; subdiv 'smooth' = a subdivided object as it shows,
+ * 'cage' = its control cage (the mesh before its modifiers).
+ */
+function cadScene(model, opts = {}) {
   const [unitName, k, insunits] = CAD_UNITS[model.units] || CAD_UNITS.m;
-  const report = { faces: 0, triangles: 0, lines: 0, blocks: 0, inserts: 0, flattened: 0, unit: unitName };
+  const ch = cleanExportChoice(opts);
+  const report = { faces: 0, triangles: 0, lines: 0, blocks: 0, inserts: 0, flattened: 0, unit: unitName, faceMode: ch.faces, meshes: 0, cages: 0, smooth: 0 };
   const names = new Map(), used = new Set();
   const blockName = (def) => {
     if (names.has(def.id)) return names.get(def.id);
@@ -1269,13 +1402,18 @@ function cadScene(model) {
   };
   const blocks = [], done = new Set();
   /** entities of one definition in its own coordinates (m: extra placement for flattened copies) */
-  const entsOf = (def, m = ident(), pc = null) => {
+  const entsOf = (def0, m = ident(), pc = null) => {
     const out = [];
+    let def = def0;
+    if (def0.mesh && def0.mods && def0.mods.length) {
+      if (ch.subdiv === 'cage') { def = Object.assign(meshGeometry(def0.mesh), { id: def0.id, name: def0.name, insts: def0.insts }); report.cages++; } else report.smooth++;
+    }
     const P = (v) => { const p = apply(m, def.verts.get(v)); return [p[0] * k, p[1] * k, p[2] * k]; };
     const ef = edgeFaces(def), ekey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
     const soft = new Set([...def.edges.values()].filter((e) => e.soft).map((e) => ekey(e.a, e.b)));
     const mirror = det3(m) < 0;
-    for (const f of def.faces.values()) {
+    const pf = new Map(), pfAll = [];   // colour → {pts, idx: Map vertex → 1-based, faces} for the polyface meshes of this definition
+    for (const f of ch.faces === 'edges' ? [] : def.faces.values()) {
       report.faces++;
       const real = new Set();
       for (const l of f.loops) for (let i = 0; i < l.length; i++) real.add(ekey(l[i], l[(i + 1) % l.length]));
@@ -1283,12 +1421,20 @@ function cadScene(model) {
         if (mirror) t = [t[0], t[2], t[1]];
         const vis = (a, b) => real.has(ekey(a, b)) && !soft.has(ekey(a, b));
         const inv = (vis(t[0], t[1]) ? 0 : 1) | (vis(t[1], t[2]) ? 0 : 2) | 4 | (vis(t[2], t[0]) ? 0 : 8);
-        out.push({ t: 'face', pts: [P(t[0]), P(t[1]), P(t[2]), P(t[2])], inv, color: xp(f.color || pc) || null });
+        if (ch.faces === 'mesh') {
+          const col = xp(f.color || pc) || '';
+          let g = pf.get(col);
+          if (!g || g.faces.length >= 10000) { g = { col, pts: [], idx: new Map(), faces: [] }; pf.set(col, g); pfAll.push(g); }
+          const ix = t.map((v) => { let i = g.idx.get(v); if (!i) { g.pts.push(P(v)); i = g.pts.length; g.idx.set(v, i); } return i; });
+          // a negative index hides the edge that starts at that corner
+          g.faces.push([(inv & 1 ? -1 : 1) * ix[0], (inv & 2 ? -1 : 1) * ix[1], (inv & 8 ? -1 : 1) * ix[2], 0]);
+        } else out.push({ t: 'face', pts: [P(t[0]), P(t[1]), P(t[2]), P(t[2])], inv, color: xp(f.color || pc) || null });
         report.triangles++;
       }
     }
+    for (const g of pfAll) { if (g.faces.length) { out.push({ t: 'pface', pts: g.pts, faces: g.faces, color: g.col || null }); report.meshes++; } }
     for (const e of def.edges.values()) {
-      if ((ef.get(ekey(e.a, e.b)) || []).length) continue;
+      if (ch.faces === 'edges') { if (e.hidden) continue; } else if ((ef.get(ekey(e.a, e.b)) || []).length) continue;
       out.push({ t: 'line', a: P(e.a), b: P(e.b) });
       report.lines++;
     }
@@ -1313,8 +1459,8 @@ function cadScene(model) {
 }
 const df = (x) => { let v = +(+x).toPrecision(15); if (Object.is(v, -0) || Math.abs(v) < 1e-12) v = 0; return String(v); };
 /** DXF R12 (AC1009) text. */
-export function exportDXF(model) {
-  const sc = cadScene(model);
+export function exportDXF(model, opts = {}) {
+  const sc = cadScene(model, opts);
   const L = [];
   const w = (c, v) => { L.push(String(c), String(v)); };
   const ent = (e) => {
@@ -1322,6 +1468,12 @@ export function exportDXF(model) {
       w(0, '3DFACE'); w(8, '0'); if (e.color) w(62, nearestAci(e.color));
       e.pts.forEach((p, i) => { w(10 + i, df(p[0])); w(20 + i, df(p[1])); w(30 + i, df(p[2])); });
       w(70, e.inv);
+    } else if (e.t === 'pface') {
+      // DXF R12's own mesh: a POLYLINE with the polyface flag, a VERTEX per point, a face record per face (negative index = hidden edge)
+      w(0, 'POLYLINE'); w(8, '0'); if (e.color) w(62, nearestAci(e.color)); w(66, 1); w(10, 0); w(20, 0); w(30, 0); w(70, 64); w(71, e.pts.length); w(72, e.faces.length);
+      for (const p of e.pts) { w(0, 'VERTEX'); w(8, '0'); w(10, df(p[0])); w(20, df(p[1])); w(30, df(p[2])); w(70, 192); }
+      for (const f of e.faces) { w(0, 'VERTEX'); w(8, '0'); w(10, 0); w(20, 0); w(30, 0); w(70, 128); w(71, f[0]); w(72, f[1]); w(73, f[2]); if (f[3]) w(74, f[3]); }
+      w(0, 'SEQEND'); w(8, '0');
     } else if (e.t === 'line') {
       w(0, 'LINE'); w(8, '0'); w(10, df(e.a[0])); w(20, df(e.a[1])); w(30, df(e.a[2])); w(11, df(e.b[0])); w(21, df(e.b[1])); w(31, df(e.b[2]));
     } else {
@@ -1330,7 +1482,10 @@ export function exportDXF(model) {
       w(210, df(e.n[0])); w(220, df(e.n[1])); w(230, df(e.n[2]));
     }
   };
-  w(0, 'SECTION'); w(2, 'HEADER'); w(9, '$ACADVER'); w(1, 'AC1009'); w(9, '$INSBASE'); w(10, 0); w(20, 0); w(30, 0); w(0, 'ENDSEC');
+  // R12 has no unit field of its own: $INSUNITS and $MEASUREMENT (from R2000) are written too, so a reader does not guess the scale
+  // (owner 2026-12-09: the full matrix found every ModelCraft DXF read back at the wrong scale). R12 readers skip a variable they do not know.
+  w(0, 'SECTION'); w(2, 'HEADER'); w(9, '$ACADVER'); w(1, 'AC1009'); w(9, '$INSBASE'); w(10, 0); w(20, 0); w(30, 0);
+  w(9, '$INSUNITS'); w(70, sc.insunits); w(9, '$MEASUREMENT'); w(70, sc.insunits === 1 ? 0 : 1); w(0, 'ENDSEC');
   w(0, 'SECTION'); w(2, 'TABLES');
   w(0, 'TABLE'); w(2, 'LTYPE'); w(70, 1); w(0, 'LTYPE'); w(2, 'CONTINUOUS'); w(70, 0); w(3, 'Solid line'); w(72, 65); w(73, 0); w(40, 0); w(0, 'ENDTAB');   // i18n-ignore: written into the file
   w(0, 'TABLE'); w(2, 'LAYER'); w(70, 1); w(0, 'LAYER'); w(2, '0'); w(70, 0); w(62, 7); w(6, 'CONTINUOUS'); w(0, 'ENDTAB');
@@ -1347,11 +1502,12 @@ export function exportDXF(model) {
   return { text: L.join('\r\n') + '\r\n', report: sc.report };
 }
 /** The model as a cc-dwg model (docs/DWG-LIB-SPEC.md) for writeDwg. */
-export function toDwgModel(model, { created } = {}) {
-  const sc = cadScene(model);
+export function toDwgModel(model, { created, faces, subdiv } = {}) {
+  const sc = cadScene(model, { faces, subdiv });
   const color = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(paintHex(hex) || '')); return m ? { rgb: parseInt(m[1], 16), index: nearestAci(hex) } : { index: 256 }; };
   const P = (p) => ({ x: p[0], y: p[1], z: p[2] });
-  const conv = (e) => (e.t === 'face' ? { type: '3DFACE', layer: '0', color: color(e.color), points: e.pts.map(P), invisibleEdges: e.inv }
+  const conv = (e) => (e.t === 'pface' ? { type: 'POLYLINE_PFACE', layer: '0', color: color(e.color), vertices: e.pts.map(P), faces: e.faces.map((f) => f.slice()) }
+    : e.t === 'face' ? { type: '3DFACE', layer: '0', color: color(e.color), points: e.pts.map(P), invisibleEdges: e.inv }
     : e.t === 'line' ? { type: 'LINE', layer: '0', color: { index: 256 }, start: P(e.a), end: P(e.b) }
       : { type: 'INSERT', layer: '0', color: { index: 256 }, block: e.block, insert: P(e.ins), scale: { x: e.scale[0], y: e.scale[1], z: e.scale[2] }, rotation: e.rot, extrusion: P(e.n) });
   const metric = sc.insunits !== 1;
@@ -1799,7 +1955,15 @@ function rigid(m) {
   return det3(m) > 0;
 }
 
-export function exportIFC(model, { name = 'ModelCraft model', date = new Date() } = {}) {
+export function exportIFC(model, opts = {}) { return exportIFCReport(model, opts).text; }
+/**
+ * 0.14 MW.313: the same file, and what was written: report = {elements, byClass: {wall: 2, …}, plain, quantities}. A group or component with a
+ * building class is written as that element (wall, slab, …) on its storey, with its status in the common property set and its measured
+ * quantities in a quantity set; one without is the generic element it always was. A top-level group that holds no shapes of its own, only
+ * groups, and has classed groups inside it is a folder: the groups inside it are the elements.
+ */
+export function exportIFCReport(model, { name = 'ModelCraft model', date = new Date(), lights = true } = {}) {
+  const report = { elements: 0, byClass: {}, plain: 0, quantities: 0, lights: 0 };
   const lines = [];
   let n = 0;
   const L = (s) => { lines.push('#' + (++n) + '=' + s + ';'); return '#' + n; };
@@ -1833,7 +1997,7 @@ export function exportIFC(model, { name = 'ModelCraft model', date = new Date() 
 
   const proxies = [];
   /** faces: [{loops: [[p…]…]}] in the proxy's coordinates. */
-  const proxy = (key2, label, faces, closed, m) => {
+  const proxy = (key2, label, faces, closed, m, meta = null) => {
     if (!faces.length) return;
     let z = Infinity;
     for (const f of faces) for (const p of f.loops[0]) z = Math.min(z, m ? apply(m, p)[2] : p[2]);
@@ -1853,9 +2017,33 @@ export function exportIFC(model, { name = 'ModelCraft model', date = new Date() 
     const axes = m ? L(`IFCAXIS2PLACEMENT3D(${pt([m[12], m[13], m[14] - lv.elevation])},${dir(norm([m[8], m[9], m[10]]))},${dir(norm([m[0], m[1], m[2]]))})`)
       : lv.elevation ? L(`IFCAXIS2PLACEMENT3D(${pt([0, 0, -lv.elevation])},$,$)`) : null;
     const pl = place(lv.pl, axes);
-    const el = L(`IFCBUILDINGELEMENTPROXY(${G('proxy|' + key2)},$,${stepString(label)},$,$,${pl},${shape},$,.NOTDEFINED.)`);
+    // a building class: the matching element, with the status and the measured quantities (0.14 MW.313); none: the generic element as before
+    const cls = meta && meta.cls ? IFC[meta.cls] : PLAIN;
+    const q = meta && meta.q;
+    const el = L(`${cls.entity}(${G((meta && meta.cls ? meta.cls : 'proxy') + '|' + key2)},$,${stepString(label)},$,$,${pl},${shape},${cls.tail(q && { height: q.height, width: q.length })})`);
     proxies.push(el);
     lv.items.push(el);
+    if (meta && meta.cls) {
+      report.elements++; report.byClass[meta.cls] = (report.byClass[meta.cls] || 0) + 1;
+      const prop = (nm, val) => L(`IFCPROPERTYSINGLEVALUE(${stepString(nm)},$,IFCLABEL(${stepString(val)}),$)`);
+      if (meta.status) {
+        const set = L(`IFCPROPERTYSET(${G('pset|' + key2)},$,${stepString(cls.pset || 'ElementStatus')},$,(${prop('Status', STATUS_WORD[meta.status])}))`);   // i18n-ignore: names in the IFC file
+        L(`IFCRELDEFINESBYPROPERTIES(${G('relp|' + key2)},$,$,$,(${el}),${set})`);
+      }
+      if (q) {
+        const qs = [];
+        if (q.length) qs.push(L(`IFCQUANTITYLENGTH('Length',$,$,${real(q.length)},$)`));
+        if (q.thickness) qs.push(L(`IFCQUANTITYLENGTH('Thickness',$,$,${real(q.thickness)},$)`));
+        if (q.height) qs.push(L(`IFCQUANTITYLENGTH('Height',$,$,${real(q.height)},$)`));
+        if (q.area) qs.push(L(`IFCQUANTITYAREA('GrossSurfaceArea',$,$,${real(q.area)},$)`));
+        if (q.volume) qs.push(L(`IFCQUANTITYVOLUME('NetVolume',$,$,${real(q.volume)},$)`));
+        if (qs.length) {
+          const set = L(`IFCELEMENTQUANTITY(${G('qto|' + key2)},$,'BaseQuantities',$,$,(${qs.join(',')}))`);
+          L(`IFCRELDEFINESBYPROPERTIES(${G('relq|' + key2)},$,$,$,(${el}),${set})`);
+          report.quantities += qs.length;
+        }
+      }
+    } else report.plain++;
   };
   const facesOf = (def, m0) => {
     const out = [];
@@ -1870,25 +2058,76 @@ export function exportIFC(model, { name = 'ModelCraft model', date = new Date() 
     return out;
   };
   const root = model.root;
+  // is any group inside d given a class? (a folder of classed groups is exported as its groups)
+  const classedBelow = new Map();
+  const hasClassBelow = (d, depth = 0) => {
+    if (classedBelow.has(d.id)) return classedBelow.get(d.id);
+    let r = false;
+    if (depth < 12) for (const i of d.insts.values()) { const c = model.defs.get(i.def); if (cleanClass(i.ifcClass) || (c && hasClassBelow(c, depth + 1))) { r = true; break; } }
+    classedBelow.set(d.id, r);
+    return r;
+  };
+  const unit = (key, inst, d, m, depth) => {
+    const cls = cleanClass(inst.ifcClass);
+    if (!cls && d.faces.size === 0 && d.insts.size && depth < 8 && hasClassBelow(d)) {
+      for (const [cid, ci] of d.insts) { const cd = model.defs.get(ci.def); if (cd) unit(key + '.' + cid, ci, cd, mmul(m, ci.m), depth + 1); }
+      return;
+    }
+    const closed = d.insts.size === 0 && solidInfo(d).closed;
+    const meta = cls ? { cls, status: cleanStatus(inst.ifcStatus), q: quantitiesOf(model, { def: inst.def, m }, cls) } : null;
+    if (rigid(m)) proxy(key, inst.name || d.name, facesOf(d, ident()), closed, m, meta);
+    else proxy(key, inst.name || d.name, facesOf(d, m), closed && det3(m) > 0, null, meta);
+  };
   for (const [iid, inst] of root.insts) {
     const d = model.defs.get(inst.def);
     if (!d) continue;
-    const closed = d.insts.size === 0 && solidInfo(d).closed;
-    if (rigid(inst.m)) proxy('i' + iid, inst.name || d.name, facesOf(d, ident()), closed, inst.m);
-    else proxy('i' + iid, inst.name || d.name, facesOf(d, inst.m), closed && det3(inst.m) > 0, null);
+    unit('i' + iid, inst, d, inst.m, 0);
   }
   if (root.faces.size) {
     const own = [];
     for (const f of root.faces.values()) own.push({ loops: f.loops.map((l) => l.map((v) => root.verts.get(v))) });
     proxy('loose', 'Loose geometry', own, solidInfo(root).closed, null);   // i18n-ignore: an element name in the IFC file
   }
+  // 0.14 MW.394: each lamp as an IfcLightFixture: a small body at the lamp (a panel's own size), z along its aim, the light source (point or
+  // spot; a panel is a positional source), and the CadCraft_Light set (kind, lumens, colour, angle, on, lux at 1 m) that BimCraft reads back
+  if (lights && model.lights && model.lights.size) {
+    let k = 0;
+    for (const [lid, lamp] of model.lights) {
+      k++;
+      const d = norm(lamp.dir), ref = Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1];
+      const xr = norm(cross(ref, d)), lv = levelOf(lamp.p[2]);
+      const w = lamp.kind === 'area' ? lamp.size[0] : Math.max(0.02, lamp.size[0]), h = lamp.kind === 'area' ? lamp.size[1] : Math.max(0.02, lamp.size[1]), th = lamp.kind === 'area' ? 0.02 : Math.max(0.02, lamp.size[0]);
+      const prof = L(`IFCRECTANGLEPROFILEDEF(.AREA.,$,$,${real(w)},${real(h)})`);
+      const solid = L(`IFCEXTRUDEDAREASOLID(${prof},${L(`IFCAXIS2PLACEMENT3D(${pt([0, 0, -th / 2])},$,$)`)},${dir([0, 0, 1])},${real(th)})`);
+      const bodyRep = L(`IFCSHAPEREPRESENTATION(${body},'Body','SweptSolid',(${solid}))`);
+      const rgb = [1, 3, 5].map((i) => parseInt(lamp.color.slice(i, i + 2), 16) / 255);
+      const colour = L(`IFCCOLOURRGB($,${rgb.map(real).join(',')})`);
+      const src = lamp.kind === 'spot'
+        ? L(`IFCLIGHTSOURCESPOT(${stepString(lamp.name || 'Spot')},${colour},0.,1.,${pt([0, 0, 0])},${real(Math.max(0.01, lamp.size[0] / 2))},1.,0.,0.,${dir([0, 0, 1])},$,${real((lamp.angle * Math.PI) / 360)},${real(Math.max(0.0001, (lamp.angle * Math.PI) / 720))})`)
+        : L(`IFCLIGHTSOURCEPOSITIONAL(${stepString(lamp.name || 'Lamp')},${colour},0.,1.,${pt([0, 0, 0])},${real(Math.max(0.01, lamp.size[0] / 2))},1.,0.,0.)`);
+      const srcRep = L(`IFCSHAPEREPRESENTATION(${body},'Body','LightSource',(${src}))`);
+      const shape = L(`IFCPRODUCTDEFINITIONSHAPE($,$,(${bodyRep},${srcRep}))`);
+      const axes = L(`IFCAXIS2PLACEMENT3D(${pt([lamp.p[0], lamp.p[1], lamp.p[2] - lv.elevation])},${dir(d)},${dir(xr)})`);
+      const nm = lamp.name || (lamp.kind === 'spot' ? 'Spot' : lamp.kind === 'area' ? 'Panel' : 'Lamp');   // i18n-ignore: an element name in the IFC file
+      const fx = L(`IFCLIGHTFIXTURE(${G('light|' + lid)},$,${stepString(nm)},$,$,${place(lv.pl, axes)},${shape},$,.NOTDEFINED.)`);
+      const prop = (n2, v) => L(`IFCPROPERTYSINGLEVALUE(${stepString(n2)},$,${v},$)`);
+      const set = L(`IFCPROPERTYSET(${G('lightset|' + lid)},$,'CadCraft_Light',$,(${[
+        prop('Kind', `IFCLABEL(${stepString(lamp.kind)})`), prop('Lumens', `IFCREAL(${real(lamp.lumens)})`), prop('Color', `IFCLABEL(${stepString(lamp.color)})`),
+        prop('Angle', `IFCREAL(${real(lamp.angle)})`), prop('On', `IFCBOOLEAN(${lamp.on === false ? '.F.' : '.T.'})`), prop('LuxAt1m', `IFCREAL(${real(lampLux(lamp, 1))})`),
+      ].join(',')}))`);
+      L(`IFCRELDEFINESBYPROPERTIES(${G('lightrel|' + lid)},$,$,$,(${fx}),${set})`);
+      lv.items.push(fx);
+      report.lights++;
+    }
+  }
   levels.forEach((lv, k) => { if (lv.items.length) L(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${G('contained' + (k ? '|' + k : ''))},$,$,$,(${lv.items.join(',')}),${lv.id})`); });
   const ts = (date instanceof Date ? date : new Date()).toISOString().slice(0, 19);
-  return [
+  const text = [
     'ISO-10303-21;', 'HEADER;',
     "FILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');",
     `FILE_NAME(${stepString(name + '.ifc')},'${ts}',(''),(''),'ModelCraft','ModelCraft','');`,
     "FILE_SCHEMA(('IFC4'));", 'ENDSEC;', 'DATA;', ...lines, 'ENDSEC;', 'END-ISO-10303-21;', '',
   ].join('\n');
+  return { text, report };
 }
 

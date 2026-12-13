@@ -151,10 +151,10 @@ function pathColor(game, a, n) {
 /**
  * The sheet's entities, in millimetres on an A3 landscape sheet: a border and title block, the plan of the level at a scale that fits,
  * every actor's path, your shots, a numbered ring for each frag, the pickups taken, and on the right the scoreboard, the numbers and the
- * list of frags. `meta` = { name, when, mode, difficulty, mapName }.
+ * list of frags. `meta` = { name, when, mode, difficulty, mapName, t } (t = the add-on's t(key, fills): the sheet's words come from the language files).
  */
 export function sheetEntities(game, meta = {}) {
-  const w = game.world, out = [], S = summary(game);
+  const w = game.world, out = [], S = summary(game), tr = meta.t || ((k) => k);
   const T = (x, y, h, s, ha = 'left', layer = SHEET.frame, color) => out.push({ type: 'text', layer, x, y, h, rot: 0, s: String(s), ha, va: 'baseline', ...(color !== undefined ? { color } : {}) });
   const L = (x1, y1, x2, y2, layer = SHEET.frame, color) => out.push({ type: 'line', layer, x1, y1, x2, y2, ...(color !== undefined ? { color } : {}) });
   const P = (pts, layer, color, closed = false) => out.push({ type: 'poly', layer, closed, pts: pts.map((p) => ({ x: p.x, y: p.y })), ...(color !== undefined ? { color } : {}) });
@@ -163,8 +163,8 @@ export function sheetEntities(game, meta = {}) {
   P([{ x: m, y: m }, { x: PAPER.w - m, y: m }, { x: PAPER.w - m, y: PAPER.h - m }, { x: m, y: PAPER.h - m }], SHEET.frame, undefined, true);
   const tbx = 300, tby = m;
   L(tbx, tby, tbx, tby + 32); L(tbx, tby + 32, PAPER.w - m, tby + 32); L(tbx, tby + 16, PAPER.w - m, tby + 16);
-  T(tbx + 3, tby + 24, 5, 'BLUEPRINT ARENA'); T(tbx + 3, tby + 19, 2.6, meta.name || 'Match map');
-  T(tbx + 3, tby + 11, 3, `${S.winner === 'player' ? 'WIN' : S.winner === 'bots' ? 'LOSS' : 'IN PLAY'}   ${S.you} - ${S.bots}`);
+  T(tbx + 3, tby + 24, 5, tr('sheet.title')); T(tbx + 3, tby + 19, 2.6, meta.name || tr('sheet.map-default'));
+  T(tbx + 3, tby + 11, 3, tr('sheet.result', { result: S.winner === 'player' ? tr('sheet.win') : S.winner === 'bots' ? tr('sheet.loss') : tr('sheet.in-play'), you: S.you, bots: S.bots }));
   T(tbx + 3, tby + 4.5, 2.4, meta.when || '');
   // the plan, scaled to fit the left part of the sheet
   const ax0 = m + 8, ay0 = m + 12, aw = 270, ah = PAPER.h - 2 * m - 24;
@@ -172,8 +172,8 @@ export function sheetEntities(game, meta = {}) {
   const ox = ax0 + (aw - w.width * k) / 2, oy = ay0 + (ah - w.height * k) / 2;
   const X = (x) => ox + x * k, Y = (y) => oy + y * k;
   const pt = (p) => ({ x: X(p.x), y: Y(p.y) });
-  T(ax0, PAPER.h - m - 8, 4, `${meta.mapName || 'Level'}: plan of the match`, 'left');
-  T(ax0, PAPER.h - m - 13, 2.4, `1 m of the game = ${k.toFixed(2)} mm on this sheet · the longest side plays as 60 m`);
+  T(ax0, PAPER.h - m - 8, 4, tr('sheet.plan-of', { map: meta.mapName || tr('sheet.level') }), 'left');
+  T(ax0, PAPER.h - m - 13, 2.4, tr('sheet.scale', { mm: k.toFixed(2) }));
   // walls
   for (const s of w.segs) {
     if (s.border) continue;
@@ -202,32 +202,32 @@ export function sheetEntities(game, meta = {}) {
   // the right column
   const rx = 300, rw = PAPER.w - m - rx;
   let y = PAPER.h - m - 10;
-  T(rx + 3, y, 4, 'SCOREBOARD'); y -= 7;
-  T(rx + 3, y, 2.4, 'Name'); T(rx + 40, y, 2.4, 'Frags', 'right'); T(rx + 58, y, 2.4, 'Deaths', 'right'); T(rx + 74, y, 2.4, 'Team', 'right'); y -= 2; L(rx + 3, y, rx + rw - 3, y); y -= 5;
+  T(rx + 3, y, 4, tr('sheet.scoreboard')); y -= 7;
+  T(rx + 3, y, 2.4, tr('sheet.col-name')); T(rx + 40, y, 2.4, tr('sheet.col-frags'), 'right'); T(rx + 58, y, 2.4, tr('sheet.col-deaths'), 'right'); T(rx + 74, y, 2.4, tr('sheet.col-team'), 'right'); y -= 2; L(rx + 3, y, rx + rw - 3, y); y -= 5;
   for (const r of scoreboard(game).slice(0, 14)) {
-    T(rx + 3, y, 2.4, r.you ? 'You' : r.name, 'left', SHEET.frame, r.you ? 3 : undefined); T(rx + 40, y, 2.4, r.frags, 'right'); T(rx + 58, y, 2.4, r.deaths, 'right');
-    T(rx + 74, y, 2.4, game.mode === 'dm' ? '-' : r.team === game.player.team ? 'ours' : 'theirs', 'right'); y -= 4.2;
+    T(rx + 3, y, 2.4, r.you ? tr('sheet.you') : r.name, 'left', SHEET.frame, r.you ? 3 : undefined); T(rx + 40, y, 2.4, r.frags, 'right'); T(rx + 58, y, 2.4, r.deaths, 'right');
+    T(rx + 74, y, 2.4, game.mode === 'dm' ? '-' : r.team === game.player.team ? tr('sheet.ours') : tr('sheet.theirs'), 'right'); y -= 4.2;
   }
-  y -= 4; T(rx + 3, y, 4, 'THE MATCH'); y -= 6;
+  y -= 4; T(rx + 3, y, 4, tr('sheet.the-match')); y -= 6;
   const row = (a, b) => { T(rx + 3, y, 2.4, a); T(rx + rw - 3, y, 2.4, b, 'right'); y -= 4.2; };
-  row('Mode', ({ dm: 'Free for all', tdm: 'Team deathmatch', survival: 'Survival' })[game.mode] || game.mode);
-  row('Difficulty', game.skill);
-  row('Time', clock(game.t));
-  row('Your shots', game.shots); row('Hits', game.hits); row('Accuracy', `${Math.round(S.accuracy * 100)} %`);
-  row('Pickups taken', game.log.pickups.length);
-  if (game.mode === 'survival') { row('Wave', `${S.wave} of ${S.waveMax}`); row('Lives left', Math.max(0, S.lives)); }
-  y -= 4; T(rx + 3, y, 4, 'FRAGS'); y -= 6;
+  row(tr('sheet.mode'), ({ dm: tr('sheet.mode-dm'), tdm: tr('sheet.mode-tdm'), survival: tr('sheet.mode-survival') })[game.mode] || game.mode);
+  row(tr('sheet.difficulty'), game.skill);
+  row(tr('sheet.time'), clock(game.t));
+  row(tr('sheet.your-shots'), game.shots); row(tr('sheet.hits'), game.hits); row(tr('sheet.accuracy'), `${Math.round(S.accuracy * 100)} %`);
+  row(tr('sheet.pickups-taken'), game.log.pickups.length);
+  if (game.mode === 'survival') { row(tr('sheet.wave'), tr('sheet.wave-of', { wave: S.wave, max: S.waveMax })); row(tr('sheet.lives-left'), Math.max(0, S.lives)); }
+  y -= 4; T(rx + 3, y, 4, tr('sheet.frags')); y -= 6;
   for (const [i, q] of kills.slice(0, 14).entries()) {
     const kn = game.actors.find((a) => a.id === q.killer), vn = game.actors.find((a) => a.id === q.victim);
-    T(rx + 3, y, 2.2, `${i + 1}`); T(rx + 9, y, 2.2, `${clock(q.t)}  ${kn ? (kn === game.player ? 'You' : kn.name) : '-'} > ${vn ? (vn === game.player ? 'You' : vn.name) : '?'}  ${q.weapon === 'grenade' ? 'grenade' : (WEAPONS[q.weapon] || { name: q.weapon }).name}`, 'left', SHEET.frame, q.killer === game.player.id ? 3 : undefined);
+    T(rx + 3, y, 2.2, `${i + 1}`); T(rx + 9, y, 2.2, `${clock(q.t)}  ${kn ? (kn === game.player ? tr('sheet.you') : kn.name) : '-'} > ${vn ? (vn === game.player ? tr('sheet.you') : vn.name) : '?'}  ${q.weapon === 'grenade' ? tr('sheet.grenade') : (WEAPONS[q.weapon] || { name: q.weapon }).name}`, 'left', SHEET.frame, q.killer === game.player.id ? 3 : undefined);
     y -= 3.8; if (y < m + 62) break;
   }
   // legend
   const ly = m + 54;   // above the title block (it runs to m + 32)
-  T(rx + 3, ly, 2.4, 'Legend'); L(rx + 3, ly - 4, rx + 13, ly - 4, SHEET.paths, 3); T(rx + 16, ly - 5, 2.2, 'your path');
-  L(rx + 3, ly - 8, rx + 13, ly - 8, SHEET.paths, 4); T(rx + 16, ly - 9, 2.2, game.mode === 'dm' ? 'bots' : 'your side');
-  L(rx + 3, ly - 12, rx + 13, ly - 12, SHEET.paths, 1); T(rx + 16, ly - 13, 2.2, game.mode === 'dm' ? 'other bots (colors vary)' : 'the other side');
-  L(rx + 3, ly - 16, rx + 13, ly - 16, SHEET.marks, 2); T(rx + 16, ly - 17, 2.2, 'your shots (yellow hit, gray miss)');
+  T(rx + 3, ly, 2.4, tr('sheet.legend')); L(rx + 3, ly - 4, rx + 13, ly - 4, SHEET.paths, 3); T(rx + 16, ly - 5, 2.2, tr('sheet.legend-path'));
+  L(rx + 3, ly - 8, rx + 13, ly - 8, SHEET.paths, 4); T(rx + 16, ly - 9, 2.2, game.mode === 'dm' ? tr('sheet.legend-bots') : tr('sheet.legend-side'));
+  L(rx + 3, ly - 12, rx + 13, ly - 12, SHEET.paths, 1); T(rx + 16, ly - 13, 2.2, game.mode === 'dm' ? tr('sheet.legend-others') : tr('sheet.legend-other-side'));
+  L(rx + 3, ly - 16, rx + 13, ly - 16, SHEET.marks, 2); T(rx + 16, ly - 17, 2.2, tr('sheet.legend-shots'));
   return out;
 }
 
@@ -236,9 +236,10 @@ export function sheetEntities(game, meta = {}) {
  * Returns { name, count, layout }. The caller decides whether to open the sheet (doc.setSpace(layout)).
  */
 export function drawSheet(doc, game, meta = {}) {
+  const tr = meta.t || ((k) => k);
   let n = 1;
-  while (doc.layouts.some((l) => l.name === `Arena match ${n}`)) n++;
-  const name = `Arena match ${n}`;
+  while (doc.layouts.some((l) => l.name === tr('sheet.layout-name', { n }))) n++;
+  const name = tr('sheet.layout-name', { n });
   const ents = sheetEntities(game, { ...meta, name });
   const layout = { name, paper: { ...PAPER }, entities: new Map() };
   doc.change('ARENASHEET', () => {

@@ -9,6 +9,8 @@
  *     sets host.dimStyleManager() → Promise<void> (resolves when the manager is closed)
  */
 import { cleanMech, FORMATS, MULTS, PLACES } from './chamfernote.js';
+import { cleanHole, cleanThread, cleanCm, HOLE_ORDERS, HOLE_SEPS, SYMBOLS, THRU_WORDS } from './holenote.js';   // MW.609
+import { updateNotes } from './holenote-cmd.js';
 import { listStyles, currentName, styleOf, setCurrent, newFrom, renameStyle, deleteStyle, applyStyle, modifyStyle, differences, findName, STANDARD, usersNotAnnotative, makeUsersAnnotative } from './dimstyles.js';
 
 export function installDimStyles({ root, doc, host, el, t, print, props, focusCommandLine }) {
@@ -100,23 +102,47 @@ export function installDimStyles({ root, doc, host, el, t, print, props, focusCo
       /** The Mechanical page: how chamfer notes are written (chamfernote.js). Kept with the drawing (doc.meta.mech), the same for every style. */
       mechanical: () => {
         const cur = cleanMech(doc.meta?.mech);
-        const sel = (id, label, value, items) => [el('label', { htmlFor: id }, label), el('select', { className: 'cc-select', id, dataset: { dsMech: id.replace('cc-dsm-', '') } }, ...items.map(([v, l]) => el('option', { value: String(v), selected: String(v) === String(value) }, l)))];
-        const f = sel('cc-dsm-fmt', t('chamfer.set.fmt'), cur.fmt, FORMATS.map((k) => [k, t('chamfer.fmt.' + k)]));
-        const m = sel('cc-dsm-mult', t('chamfer.set.mult'), cur.mult, MULTS.map((k, i) => [k, t('chamfer.mult.' + (i ? 'times' : 'x'))]));
-        const pl = sel('cc-dsm-place', t('chamfer.set.place'), cur.place, PLACES.map((k) => [k, t('chamfer.place.' + k)]));
-        const dc = sel('cc-dsm-dec', t('dimstyle.mech.dec'), Number.isInteger(cur.dec) ? cur.dec : '', [['', t('dimstyle.mech.dec.same')], ...[0, 1, 2, 3, 4, 5, 6].map((n) => [n, String(n)])]);
+        const own = cur.scope === 'style' ? cur.styles?.[sel] : null, grp = own || cur;   // MW.609: this style's own, or the drawing's
+        const hole = cleanHole(grp.hole), thr = cleanThread(grp.thread), cm = cleanCm(grp.cm);
+        const sel1 = (id, label, value, items) => [el('label', { htmlFor: id }, label), el('select', { className: 'cc-select', id, dataset: { dsMech: id.replace('cc-dsm-', '') } }, ...items.map(([v, l]) => el('option', { value: String(v), selected: String(v) === String(value) }, l)))];
+        const f = sel1('cc-dsm-fmt', t('chamfer.set.fmt'), cur.fmt, FORMATS.map((k) => [k, t('chamfer.fmt.' + k)]));
+        const m = sel1('cc-dsm-mult', t('chamfer.set.mult'), cur.mult, MULTS.map((k, i) => [k, t('chamfer.mult.' + (i ? 'times' : 'x'))]));
+        const pl = sel1('cc-dsm-place', t('chamfer.set.place'), cur.place, PLACES.map((k) => [k, t('chamfer.place.' + k)]));
+        const dc = sel1('cc-dsm-dec', t('dimstyle.mech.dec'), Number.isInteger(cur.dec) ? cur.dec : '', [['', t('dimstyle.mech.dec.same')], ...[0, 1, 2, 3, 4, 5, 6].map((n) => [n, String(n)])]);
         const cnt = el('input', { type: 'checkbox', id: 'cc-dsm-count', checked: !!cur.count, dataset: { dsMech: 'count' } });
+        // MW.609: hole note, thread note, centre mark, and where they are kept
+        const scope = sel1('cc-dsm-scope', t('dimstyle.mech.scope'), cur.scope === 'style' ? 'style' : 'drawing', [['drawing', t('dimstyle.mech.scope.drawing')], ['style', t('dimstyle.mech.scope.style', { name: sel })]]);
+        const ho = sel1('cc-dsm-hord', t('dimstyle.mech.hole.ord'), hole.ord, HOLE_ORDERS.map((k) => [k, t('dimstyle.mech.hole.ord.' + k)]));
+        const hs = sel1('cc-dsm-hsep', t('dimstyle.mech.hole.sep'), hole.sep, HOLE_SEPS.map((k) => [k, t('dimstyle.mech.sep.' + HOLE_SEPS.indexOf(k))]));
+        const hy = sel1('cc-dsm-hsym', t('dimstyle.mech.hole.sym'), hole.sym, SYMBOLS.map((k) => [k, t('dimstyle.mech.sym.' + k)]));
+        const ht = sel1('cc-dsm-hthru', t('dimstyle.mech.hole.thru'), hole.thru, THRU_WORDS.map((k) => [k, k]));
+        const hu = el('input', { type: 'checkbox', id: 'cc-dsm-hup', checked: hole.up, dataset: { dsMech: 'hup' } });
+        const tp = el('input', { type: 'checkbox', id: 'cc-dsm-tpitch', checked: thr.pitch, dataset: { dsMech: 'tpitch' } });
+        const td = sel1('cc-dsm-tdw', t('dimstyle.mech.thread.dw'), thr.dword, SYMBOLS.map((k) => [k, t('dimstyle.mech.sym.' + k)]));
+        const cs = el('input', { type: 'number', id: 'cc-dsm-cmsize', min: '0', step: 'any', value: String(cm.size), dataset: { dsMech: 'cmsize' } });
+        const cl = el('input', { type: 'checkbox', id: 'cc-dsm-cmlines', checked: cm.lines, dataset: { dsMech: 'cmlines' } });
+        const co = el('input', { type: 'number', id: 'cc-dsm-cmover', min: '0', step: 'any', value: String(cm.over), dataset: { dsMech: 'cmover' } });
+        const cp = sel1('cc-dsm-cmpct', t('dimstyle.mech.cm.unit'), cm.pct ? 'pct' : 'len', [['len', t('dimstyle.mech.cm.len')], ['pct', t('dimstyle.mech.cm.pct')]]);
         const ok = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { dsMechOk: '' } }, t('dimstyle.ok'));
+        const up = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { dsMechUpdate: '' } }, t('dimstyle.mech.update'));
         const no = el('button', { type: 'button', className: 'btn-line btn-sm-cc' }, t('dimstyle.cancel'));
         const close = () => { sub.hidden = true; sub.replaceChildren(); };
-        ok.addEventListener('click', () => {
+        const read = () => {
           const q = (k) => sub.querySelector('[data-ds-mech="' + k + '"]');
-          const next = cleanMech({ fmt: q('fmt').value, mult: q('mult').value, place: q('place').value, dec: q('dec').value === '' ? null : Number(q('dec').value), count: q('count').checked });
-          doc.meta.mech = next; doc.touch?.();
-          close(); say(t('dimstyle.mech.saved'));
-        });
+          const groups = { hole: cleanHole({ ord: q('hord').value, sep: q('hsep').value, sym: q('hsym').value, thru: q('hthru').value, up: q('hup').checked }), thread: cleanThread({ pitch: q('tpitch').checked, dword: q('tdw').value, sep: ' ' }), cm: cleanCm({ size: Number(q('cmsize').value), lines: q('cmlines').checked, over: Number(q('cmover').value), pct: q('cmpct').value === 'pct' }) };
+          const base = { fmt: q('fmt').value, mult: q('mult').value, place: q('place').value, dec: q('dec').value === '' ? null : Number(q('dec').value), count: q('count').checked };
+          if (q('scope').value === 'style') return cleanMech({ ...base, scope: 'style', hole: cur.hole, thread: cur.thread, cm: cur.cm, styles: { ...(cur.styles || {}), [sel]: groups } });
+          return cleanMech({ ...base, ...groups, styles: cur.styles });
+        };
+        ok.addEventListener('click', () => { doc.meta.mech = read(); doc.touch?.(); close(); say(t('dimstyle.mech.saved')); });
+        up.addEventListener('click', () => { doc.meta.mech = read(); doc.touch?.(); const n = updateNotes(doc, true); close(); say(t('hole.updated', { n })); });
         no.addEventListener('click', close);
-        sub.replaceChildren(el('strong', {}, t('dimstyle.mech.title')), ...f, ...m, ...pl, ...dc, cnt, el('label', { htmlFor: 'cc-dsm-count' }, t('dimstyle.mech.count')), el('p', { className: 'cc-note' }, t('dimstyle.mech.note')), ok, no);
+        const lab = (id, text) => el('label', { htmlFor: id }, text);
+        sub.replaceChildren(el('div', { style: 'flex:0 0 100%' }, el('strong', {}, t('dimstyle.mech.title'))), ...f, ...m, ...pl, ...dc, cnt, lab('cc-dsm-count', t('dimstyle.mech.count')), el('br'),
+          el('div', { className: 'cc-note', style: 'flex:0 0 100%;margin-top:.6em' }, el('strong', {}, t('dimstyle.mech.hole.title'))), ...ho, ...hs, ...hy, ...ht, hu, lab('cc-dsm-hup', t('dimstyle.mech.hole.up')),
+          el('div', { className: 'cc-note', style: 'flex:0 0 100%;margin-top:.6em' }, el('strong', {}, t('dimstyle.mech.thread.title'))), tp, lab('cc-dsm-tpitch', t('dimstyle.mech.thread.pitch')), ...td,
+          el('div', { className: 'cc-note', style: 'flex:0 0 100%;margin-top:.6em' }, el('strong', {}, t('dimstyle.mech.cm.title'))), lab('cc-dsm-cmsize', t('dimstyle.mech.cm.size')), cs, cl, lab('cc-dsm-cmlines', t('dimstyle.mech.cm.lines')), lab('cc-dsm-cmover', t('dimstyle.mech.cm.over')), co, ...cp,
+          ...scope, el('p', { className: 'cc-note' }, t('dimstyle.mech.note2')), ok, up, no);
         sub.hidden = false;
       },
       apply: () => {

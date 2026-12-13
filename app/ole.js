@@ -420,6 +420,7 @@ export function writeCfb(streams, { clsid = null } = {}) {
     dv.setUint32(p + 116, o.start, true); dv.setUint32(p + 120, o.size, true);
   };
   for (let id = 0; id < nDir * 4; id++) { const p = (dirStart + 1) * S + 128 * id; dv.setUint32(p + 68, FREESECT, true); dv.setUint32(p + 72, FREESECT, true); dv.setUint32(p + 76, FREESECT, true); }
+  // i18n-ignore: the OLE storage's root entry name (file format)
   entry(0, 'Root Entry', 5, { child: rootChild, clsid, start: miniStart, size: miniLen });
   list.forEach((s, i) => entry(i + 1, s.name, 2, { left: left[i], right: right[i], red: red[i], start: s.start, size: s.data.length }));
   for (let i = 0; i < miniFat.length; i++) dv.setUint32((miniFatStart + 1) * S + 4 * i, miniFat[i], true);
@@ -468,6 +469,7 @@ const CLSID_STATIC_METAFILE = Uint8Array.from([0x19, 3, 0, 0, 0, 0, 0, 0, 0xc0, 
  */
 export function olePictureData(img, corners, { item = 1 } = {}) {
   const emf = bitmapEmf(img);
+  // i18n-ignore: OLE user-type name written into the object stream (file format)
   const user = new TextEncoder().encode('Picture (Enhanced Metafile)\0');
   const compObj = joinBytes(Uint8Array.from([1, 0, 0xfe, 0xff, 3, 10, 0, 0, 0xff, 0xff, 0xff, 0xff]), CLSID_STATIC_METAFILE, u32le(user.length), user,
     u32le(0xffffffff, 14, 0, 0x71b239f4, 0, 0, 0));   // the clipboard format 14 (an enhanced metafile), no reserved text; the same three in Unicode: none

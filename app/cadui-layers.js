@@ -118,7 +118,7 @@ export function mountCadLayers(mc) {
         });
         return b;
       };
-      const li = el('li', { className: (cur ? 'is-current ' : '') + (!l.on || l.frozen ? 'is-off' : ''), dataset: { layerRow: l.name }, draggable: groupsOf(doc).length ? 'true' : null, onDragstart: (ev) => ev.dataTransfer.setData('application/x-cc-layer', l.name) },
+      const li = el('li', { className: (cur ? 'is-current ' : '') + (!l.on || l.frozen ? 'is-off' : ''), dataset: { layerRow: l.name }, draggable: 'true', onDragstart: (ev) => { ev.dataTransfer.setData('application/x-cc-layer', l.name); const ids = []; for (const [id, e] of doc.entities) if (e.layer === l.name && ids.length < 50000) ids.push(id); if (ids.length) ev.dataTransfer.setData('application/x-cadcraft-ids', JSON.stringify(ids)); ev.dataTransfer.effectAllowed = 'copyMove'; } },   // MW.379: the layer's objects can be dropped on a selection set (selsets-ui.js DRAG_TYPE)
         el('button', { type: 'button', className: 'cc-layer-cur', title: cur ? t('app.current_layer') : t('app.make_current'), 'aria-label': t(cur ? 'app.layer.current_aria' : 'app.layer.make_current_aria', { name: l.name }), onClick: () => setCurrent(l.name) }),
         el('span', { className: 'cc-swatch', style: 'background:' + swatch(l.color), title: colorLabel(l.color) }, colorIn),
         el('button', { type: 'button', className: 'cc-layer-name', title: l.name, onClick: () => setCurrent(l.name) }, l.name),

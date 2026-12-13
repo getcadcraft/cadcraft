@@ -43,6 +43,7 @@ import { t } from './i18n.js';
 import { fromRecord, gradFields } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { clipFromXdata } from './vpclip.js';   // ORS.16: clipped viewports
 import { adjFromStrings } from './viewport-adjust.js';   // MW.87
+import { setViewFromFile } from './viewport3d.js';   // MW.504
 import { vportsFrom } from './dwg-vports.js';
 import { viewStateFromRecords } from './viewstate.js';   // ORS2.13
 import { trFrom, propsFromXdata, stFromVars, stFromCodes, ccDimFrom, dstyleMap } from './dwg-props.js';
@@ -778,6 +779,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
         const vclip = clipFromXdata(e.xdata); if (vclip) vp.clip = vclip;   // ORS.16: its outline
         const cc = xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v);
         const vadj = adjFromStrings(cc); if (vadj) vp.adj = vadj;   // MW.87
+        setViewFromFile(vp, { dir: e.viewDirection, mode: e.renderMode ?? undefined, strings: cc });   // MW.504: a turned view direction opens as that view
         if (cc[0] === 'LAYOUT' && [4, 5, 6, 7].every((i) => Number.isFinite(+cc[i]))) vp.cc = { unit: cc[2] === 'in' ? 'in' : 'mm', key: String(cc[3] || ''), x0: +cc[4], y0: +cc[5], w: +cc[6], h: +cc[7] };
         return vp;
       }

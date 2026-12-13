@@ -50,9 +50,11 @@ import { wireOf, planBoxOf, loadReader, readerReady, onReader, wireBoxPrims } fr
 import { dynGrips } from './dyngrips.js';
 import { shiftFill, paintGradient } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { viewportOutline } from './vpclip.js';   // ORS.16: clipped viewports
+import { is3dViewport } from './viewport3d.js';   // MW.504: a viewport that shows the 3D solids
+import { paint3d } from './viewport3d-screen.js';
 import { BoxGrid } from './pointer-perf.js';
 import { fillDist, isFilled } from './fillmode.js';   // ORS2.6
-import { hatchLines } from './hatch.js';
+import { hatchLines, hatchFamilies } from './hatch.js';
 import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: the picture built in slices (prepareCache)
 import { affineMul as mul } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { RunList, BlockForms, RefPainter, lodLevel } from './blockforms.js';   // the picture's batches; blocks built once and drawn by reference
@@ -61,6 +63,9 @@ import { GlPaint } from './glpaint.js';   // the picture's lines and fills drawn
 const SNAP_PRIORITY = { end: 0, int: 0, mid: 1, cen: 1, quad: 2, node: 0, ins: 1, perp: 2, tan: 2, near: 9 };
 /** Cursor sizes (Settings → Cursor): crosshair arm, pick box side and pick tolerance, in screen px. `full` (0.8 D8.14,
  *  AutoCAD's CURSORSIZE 100): the crosshair runs edge to edge across the pane, also while nothing is running, to check what lines up. */
+/** A pattern hatch's lines are picked this near the pointer (px), AutoCAD's default PICKBOX: a hatch's lines are a few pixels apart,
+ *  and the pick box of other objects (CURSOR_SIZES pick, 6 px) reached a line from most points between them. */
+export const HATCH_PICK_PX = 3;
 export const CURSOR_SIZES = { small: { arm: 20, box: 7, pick: 5 }, medium: { arm: 40, box: 9, pick: 6 }, large: { arm: 90, box: 13, pick: 8 }, full: { arm: 0, box: 9, pick: 6, full: true } };
 /** Drawing text: a Helvetica-metric face, the same one plotted PDFs use. */
 export const DRAWING_FONT = 'Helvetica, Arial, "Liberation Sans", sans-serif';
@@ -95,10 +100,11 @@ export const COMPARE_COLORS = { added: '#1a9850', removed: '#d73027', changed: '
 export const FAR_PX = 4e6;
 /** Distance from q to an entity, as geom.js distToEntity, but an OLE object shown as its picture (ole.js) is hit anywhere on the picture:
  *  the picture is the object, and what is inside it (a table's cells) cannot be picked apart. */
-function distToObject(e, q, blocks, doc = null) {
+function distToObject(e, q, blocks, doc = null, lineTol = Infinity) {
   if (e.type === 'poly' && e.wipeout === true && e.pts?.length >= 3 && frameMode(doc) === 0 && pointInPoly(q, flatten(e.pts, true))) return 0;   // MW.337: with its frame hidden a wipeout is picked by clicking inside it
   if (e.type === 'poly' && polyWide(e)) return Math.min(distToEntity(e, q, blocks), wideDist(e, q));
-  if (e.type === 'hatch' && !e.wipe && !isFilled(e)) { const d = patternDist(e, q, doc); if (d !== null) return d; }
+  // a pattern hatch: its lines are hit within lineTol (HATCH_PICK_PX, as AutoCAD's pick box), nearer than the pick box of other objects
+  if (e.type === 'hatch' && !e.wipe && !isFilled(e)) { const d = patternDist(e, q, doc); if (d !== null) return d <= lineTol ? d : Infinity; }
   if (e.type === 'insert') {
     const blk = blocks?.get(e.block), fr = blk?.entities?.[0];
     if (fr && fr.ole && fr.pic && fr.pts?.length >= 3) { const m = insertMatrix(e, blk); if (pointInPoly(q, fr.pts.map((p) => mApply(m, p)))) return 0; }
@@ -135,12 +141,13 @@ function wideDist(e, q) {
   return best;
 }
 /** Distance from q to a pattern hatch as drawn: its boundary and its pattern's lines, not the gaps between them (as AutoCAD: a click
- *  between the lines of a pattern hatch does not pick it; a solid or gradient one is picked anywhere inside). null when its lines are not
- *  drawn (too dense, shown as a tone, or an unknown pattern): then anywhere inside picks it, as before. */
+ *  between the lines of a pattern hatch does not pick it; a solid or gradient one is picked anywhere inside). Lines too dense to draw
+ *  (shown as a tone) are measured from the pattern itself (familyDist); a pattern that clips to no line inside is its boundary only.
+ *  null for an unknown pattern: then anywhere inside picks it, as before. */
 function patternDist(e, q, doc) {
-  let lines;
-  try { lines = hatchLines(e, doc); } catch { return null; }
-  if (!lines || !lines.length) return null;
+  let lines, fams = null;
+  try { lines = hatchLines(e, doc); if (!lines) fams = hatchFamilies(e, doc); } catch { return null; }
+  if (!lines && !fams?.length) return null;
   const toSeg = (x1, y1, x2, y2) => {
     const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
     const t = L ? Math.max(0, Math.min(1, ((q.x - x1) * dx + (q.y - y1) * dy) / L)) : 0;
@@ -151,9 +158,47 @@ function patternDist(e, q, doc) {
     const n = Math.floor(l.length / 2);
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; best = Math.min(best, toSeg(l[2 * i], l[2 * i + 1], l[2 * j], l[2 * j + 1])); }
   }
+  if (!lines) return inLoops(e.loops, q) ? Math.min(best, familyDist(fams, q)) : best;
   for (const p of lines) {
     if (Math.min(p.x1, p.x2) - best > q.x || Math.max(p.x1, p.x2) + best < q.x || Math.min(p.y1, p.y2) - best > q.y || Math.max(p.y1, p.y2) + best < q.y) continue;
     best = Math.min(best, toSeg(p.x1, p.y1, p.x2, p.y2));
+  }
+  return best;
+}
+/** Is q inside the loops (flat [x, y, …] rings), even-odd as a hatch is filled? */
+function inLoops(loops, q) {
+  let inside = false;
+  for (const r of loops || []) {
+    const n = Math.floor(r.length / 2);
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const xi = r[2 * i], yi = r[2 * i + 1], xj = r[2 * j], yj = r[2 * j + 1];
+      if ((yi > q.y) !== (yj > q.y) && q.x < ((xj - xi) * (q.y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+  }
+  return inside;
+}
+/** Distance from q to the nearest line of the pattern's families (hatch.js clipFamilies: line k through O + k (dx u + dy n), dashes
+ *  repeating from its origin), unclipped: for a hatch too dense to draw, so a gap between its lines is still a miss when zoomed in. */
+function familyDist(fams, q) {
+  let best = Infinity;
+  for (const f of fams) {
+    const a = f.angle * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux, dy = f.dy;
+    const period = (f.dashes || []).reduce((s, d) => s + Math.abs(d), 0);
+    const kc = Math.abs(dy) > 1e-12 ? Math.round(((q.x - f.x) * nx + (q.y - f.y) * ny) / dy) : 0;
+    for (let k = kc - 1; k <= kc + 1; k++) {
+      if (k !== kc && !(Math.abs(dy) > 1e-12)) continue;
+      const ox = f.x + k * (f.dx * ux + dy * nx), oy = f.y + k * (f.dx * uy + dy * ny);
+      const across = Math.abs((q.x - ox) * nx + (q.y - oy) * ny);
+      if (!f.dashes?.length || !(period > 1e-12)) { best = Math.min(best, across); continue; }
+      const t = (q.x - ox) * ux + (q.y - oy) * uy, w = t - Math.floor(t / period) * period;
+      let along = Infinity, p = 0;
+      for (const d of f.dashes) {
+        const len = Math.abs(d);
+        if (d >= 0) for (const s of [p - period, p, p + period]) along = Math.min(along, w < s ? s - w : w > s + len ? w - s - len : 0);
+        p += len;
+      }
+      best = Math.min(best, Math.hypot(across, along));
+    }
   }
   return best;
 }
@@ -205,7 +250,7 @@ export class View {
     // RENDERSTATS: the last redraws (kind, ms) and the page's long tasks, for a report from inside the app
     this.frameLog = []; this.longTasks = []; this.longFrames = [];
     // …and which scripts a long frame ran (Long Animation Frames: the function, its file and what started it)
-    try { if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')) new PerformanceObserver((l) => { for (const e of l.getEntries()) { if (e.duration < 150) continue; const sc = [...(e.scripts || [])].sort((a, b) => b.duration - a.duration).slice(0, 3).map((x) => `${x.invoker || x.invokerType || '?'}${x.sourceFunctionName ? ' ' + x.sourceFunctionName : ''} (${String(x.sourceURL || '').split('/').pop()}:${x.sourceCharPosition ?? ''}) ${Math.round(x.duration)} ms`); this.longFrames.push([Math.round(e.startTime), Math.round(e.duration), Math.round(e.renderStart ? e.renderStart - e.startTime : 0), sc]); if (this.longFrames.length > 60) this.longFrames.shift(); } }).observe({ type: 'long-animation-frame', buffered: true }); } catch { /* no LoAF here */ }
+    try { if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')) new PerformanceObserver((l) => { for (const e of l.getEntries()) { if (e.duration < 150) continue; const sc = [...(e.scripts || [])].sort((a, b) => b.duration - a.duration).slice(0, 3).map((x) => t('view.long-frame-script', { who: `${x.invoker || x.invokerType || '?'}${x.sourceFunctionName ? ' ' + x.sourceFunctionName : ''}`, file: String(x.sourceURL || '').split('/').pop(), pos: x.sourceCharPosition ?? '', ms: Math.round(x.duration) })); this.longFrames.push([Math.round(e.startTime), Math.round(e.duration), Math.round(e.renderStart ? e.renderStart - e.startTime : 0), sc]); if (this.longFrames.length > 60) this.longFrames.shift(); } }).observe({ type: 'long-animation-frame', buffered: true }); } catch { /* no LoAF here */ }
     try { if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('longtask')) new PerformanceObserver((l) => { for (const e of l.getEntries()) { this.longTasks.push([Math.round(e.startTime), Math.round(e.duration)]); if (this.longTasks.length > 200) this.longTasks.shift(); } }).observe({ type: 'longtask' }); } catch { /* no long tasks here */ }
     this.tw = 0;                  // the view's turn (radians, DR.8: PLAN / UCSFOLLOW): the world turned by −tw on screen
     this.w = 1; this.h = 1; this.dpr = 1;
@@ -795,15 +840,18 @@ export class View {
     for (const f of this.insidePickers) { try { if (f(e, this.doc)) return true; } catch { /* an add-on's mistake never breaks picking */ } }
     return false;
   }
+  /** How near a pattern hatch's lines a click must be to pick it (world units): AutoCAD's pick box (HATCH_PICK_PX), not the wider one
+   *  of other objects, so the gaps between lines a few pixels apart are not a hit; a finger (S.8) keeps its own. */
+  hatchTol(tol) { return this.coarse ? tol : Math.min(tol, HATCH_PICK_PX / this.zoom); }
   pick(p, px = this.cursorSpec().pick, strict = false) {   // ORS.28: strict = never an object on a locked layer
-    const tol = px / this.zoom, frz = this.enteredFrozen();
+    const tol = px / this.zoom, frz = this.enteredFrozen(), htol = this.hatchTol(tol);
     let best = null, bd = tol;
     const bounds = this.ensureCache().bounds;
     for (const e of this.nearEntities(p, tol)) {
       if (!this.orsPickable(e, strict) || this.hiddenHere(e, frz)) continue;
       const b = bounds.get(e.id);
       if (!b || (!UNBOUNDED.has(e.type) && (p.x < b.minX - tol || p.x > b.maxX + tol || p.y < b.minY - tol || p.y > b.maxY + tol))) continue;
-      let d = fillDist(this.doc, e, p, this.doc.blocks, (x, q, bl) => distToObject(x, q, bl, this.doc));   // ORS2.6: with FILL off a filled hatch is hit on its outline
+      let d = fillDist(this.doc, e, p, this.doc.blocks, (x, q, bl) => distToObject(x, q, bl, this.doc, htol));   // ORS2.6: with FILL off a filled hatch is hit on its outline
       if (d > tol && this.insideHit(e, p, b)) d = tol * 0.99;   // FX.812: a click inside a symbol picks it, but a line nearer the click still wins
       if (d <= bd) { bd = d; best = e.id; }
     }
@@ -811,13 +859,13 @@ export class View {
   }
   /** Every editable object within the pick box of p, nearest first (Tab cycles through them). */
   pickAll(p, px = this.cursorSpec().pick, strict = false) {   // ORS.28
-    const tol = px / this.zoom, hits = [], frz = this.enteredFrozen();
+    const tol = px / this.zoom, hits = [], frz = this.enteredFrozen(), htol = this.hatchTol(tol);
     const bounds = this.ensureCache().bounds;
     for (const e of this.nearEntities(p, tol)) {
       if (!this.orsPickable(e, strict) || this.hiddenHere(e, frz)) continue;
       const b = bounds.get(e.id);
       if (!b || (!UNBOUNDED.has(e.type) && (p.x < b.minX - tol || p.x > b.maxX + tol || p.y < b.minY - tol || p.y > b.maxY + tol))) continue;
-      let d = fillDist(this.doc, e, p, this.doc.blocks, (x, q, bl) => distToObject(x, q, bl, this.doc));   // ORS2.6
+      let d = fillDist(this.doc, e, p, this.doc.blocks, (x, q, bl) => distToObject(x, q, bl, this.doc, htol));   // ORS2.6
       if (d > tol && this.insideHit(e, p, b)) d = tol * 0.99;   // FX.812
       if (d <= tol) hits.push([d, e.id]);
     }
@@ -930,13 +978,13 @@ export class View {
   }
   glOn() { return !!this.glPainter(); }
   /** RENDERSTATS: whether the card draws, and if not why. */
-  glWhyNot() { return this.gl === false ? 'turned off (view.gl = false)' : this.glFailed ? 'failed: ' + (this.glWhy || '?') : this._gl === null ? 'refused: ' + (GlPaint.why || '?') : this._gl && !this._gl.ok ? 'context lost' : ''; }
+  glWhyNot() { return this.gl === false ? t('view.gl-off') : this.glFailed ? t('view.gl-failed', { why: this.glWhy || '?' }) : this._gl === null ? t('view.gl-refused', { why: GlPaint.why || '?' }) : this._gl && !this._gl.ok ? t('view.gl-lost') : ''; }
   /** For reports and tests: the card, and what it drew since the last call. */
   glInfo() { return this._gl ? this._gl.info() : null; }
   glStats() { const st = this._gl?.stats; if (!st) return null; const o = { ...st }; for (const k in st) st[k] = 0; return o; }
 
   /** ORS.5 / ORS.28: what the picture depends on besides the drawing's version: the session's hidden objects (objhide.js) and the locked-layer fade (lockedlayers.js). */
-  orsKey() { return ':' + (this.doc.orsHiddenVersion || 0) + ':' + (this.orsLockFade || 0) + (this.doc.refEdit ? ':r' + insideKey(this.insideSet, 'ref') : '') + (this.insideNow ? ':v' + insideKey(this.insideSet, 'vp') : ''); }   // MW.90: the rest while inside counts too
+  orsKey(map = null) { const re = this.doc.refEdit, now = this.insideNow; return ':' + (this.doc.orsHiddenVersion || 0) + ':' + (this.orsLockFade || 0) + (re && (!map || map === re.map) ? ':r' + insideKey(this.insideSet, 'ref') : '') + (now && (!map || map === now.map) ? ':v' + insideKey(this.insideSet, 'vp') : ''); }   // MW.90: the rest while inside counts too — only for the space it pales (insideOpts): the model's picture inside an entered viewport is the same one a pick reads, not built again on every redraw and every pointer move
   /** MW.90: the options walkSteps takes for how the rest of `map` looks while a block is edited in place or a sheet viewport is entered (never for plots). */
   insideOpts(map) {
     const S = this.insideSet, o = {}, re = this.doc.refEdit, now = this.insideNow;
@@ -980,7 +1028,7 @@ export class View {
 
   /** What a space's picture depends on: its objects (the model's own version: a sheet-only step keeps it), pictures, hidden and faded objects. */
   cacheKey(map) {
-    return (map === this.doc.model ? 'm' + this.doc.modelVersion : this.doc.version) + ':' + (this.doc.pictureVersion || 0) + this.orsKey();   // ORS.5 / ORS.28; WL.14
+    return (map === this.doc.model ? 'm' + this.doc.modelVersion : this.doc.version) + ':' + (this.doc.pictureVersion || 0) + this.orsKey(map);   // ORS.5 / ORS.28; WL.14
   }
   /**
    * 0.11 PERF.9 / PERF.30 (perf-finish-11): build the open space's picture in slices of about `budget` ms (slices.js) before it is first
@@ -1289,7 +1337,7 @@ export class View {
     if (cache.viewports.length) {
       for (const vp of cache.viewports) {
         if (vp.on === false) continue;   // a viewport turned off (P.7) shows its frame only
-        const model = this.cacheOf(this.doc.model, this.vpFrozen(vp), { x: vp.cx, y: vp.cy, k: this.zoom * (vp.s || 1) });   // without the layers frozen in this viewport (VP.1)
+        const is3 = is3dViewport(vp), model = is3 ? null : this.cacheOf(this.doc.model, this.vpFrozen(vp), { x: vp.cx, y: vp.cy, k: this.zoom * (vp.s || 1) });   // without the layers frozen in this viewport (VP.1)
         const M = this.vpOverride?.id === vp.id ? this.vpOverride.M : viewportMatrix(vp);   // the entered one as it shows now (VP.4)
         const c = viewportOutline(vp).map((q) => this.toScreen(q.x, q.y));   // ORS.16: clipped to its outline
         ctx.save();
@@ -1301,7 +1349,7 @@ export class View {
         this.vpAdj = adj ? this.vpPaintOf(adj) : null;
         const cb = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         for (const q of c) { cb.x0 = Math.min(cb.x0, q.x); cb.y0 = Math.min(cb.y0, q.y); cb.x1 = Math.max(cb.x1, q.x); cb.y1 = Math.max(cb.y1, q.y); }
-        try { this.drawCache(ctx, model, mul(this.T, M), cb); } finally { this.vpAdj = null; }
+        try { if (is3) paint3d(ctx, this, vp); else this.drawCache(ctx, model, mul(this.T, M), cb); } finally { this.vpAdj = null; }   // MW.504: a 3D view draws the solids
         if (this.insideNow && this.insideNow.map === space && vp.id !== this.insideNow.id && restMode(this.insideSet, 'vp') === 'fade') {   // MW.90: another viewport's content, paled with the rest: the paper colour over it
           ctx.setTransform(d, 0, 0, d, d * this.x0, d * this.y0);   // (drawCache leaves its own transform; the box below is in CSS px of the pane)
           ctx.globalAlpha = 1 - restAlpha(this.insideSet); ctx.fillStyle = this.colors.bg;
@@ -1320,7 +1368,7 @@ export class View {
       let ok = false;
       try { ok = !!this._gl?.ok && this._gl.drawCache(this, ctx, cache, T, clip); } catch (err) { console.warn('glpaint: failed, the canvas draws from now on —', err?.message || err); this.glFailed = true; this.glWhy = String(err?.message || err); }
       if (!ok) {   // the card is gone: the pictures are built for the canvas and drawn in the next frame (asked for once this redraw is over: it forgets what was asked during it)
-        if (this._gl?.ok) { this.glFailed = true; this.glWhy = 'it would not draw onto this canvas'; }   // …or it would not draw onto this canvas: it is not asked again
+        if (this._gl?.ok) { this.glFailed = true; this.glWhy = t('view.gl-no-draw'); }   // …or it would not draw onto this canvas: it is not asked again
         this.caches = new WeakMap(); this.frzCaches = new WeakMap();
         queueMicrotask(() => this.invalidate(true));
       }

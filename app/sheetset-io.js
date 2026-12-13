@@ -12,6 +12,8 @@
  *   publishSet(set, folder, { subset, ids, pen, mono, fields }) → { bytes, report: { pages, names, missing, notes } }
  *     Z.4: one PDF in set order, a page and a bookmark ("A-101 — Floor plan") per sheet, title blocks filled from the set
  *     (in the copy that is plotted; the files are not changed). Each file is read once.
+ *     MW.338: opts.pageSetup { file, name } (default set.pageSetup; file default: the set's template drawing): every sheet is plotted on that
+ *     named page setup's paper (sheetset-ps.js); the sheets' own page setups are not read and nothing is written to them
  *   updateDrawings(set, folder, { fields, names }) → { set, files: [{ path, fields, renamed }], notes }
  *     Z.3 / Z.5: writes the fields into each drawing's title blocks and renames each sheet's layout tab as the set says
  *     (layoutNameFor), then saves every changed file back in its own format and version; the returned set points at the
@@ -32,6 +34,7 @@ import { dxfVersion } from './dxfver.js';   // ORS3.4   // FIX-0101-DXFBIN-REAL:
 import { layoutSheet, displayList, toPdfPages } from './plot.js';
 import { findTable, styleNameFor, builtinTable } from './plotstyle.js';
 import { allSheets, fieldValues, fillTitleBlocks, layoutNameFor, sheetLabel, updateSheet, refreshSheetList, placeSheetList } from './sheetset.js';
+import { overrideFrame, pickSetup } from './sheetset-ps.js';
 import { t } from './i18n.js';
 
 let asyncReader = null;
@@ -41,7 +44,7 @@ const defaultRead = async (bytes) => {
 };
 
 /** A drawing of the set as the bytes (or text) to write back, in the format it was read in. */
-function encodeDrawing(doc, got) {
+export function encodeDrawing(doc, got) {
   if (got.format === 'dwg') return saveDwg(doc, { version: got.version }).bytes;
   const dv = dxfVersion(got.version)?.key || '2000';   // ORS3.4: a member DXF is written back in the version it came in
   if (got.format === 'dxf2000b') return textToBinaryDxf(writeDxf2000(doc, { version: dv }).text);
@@ -80,8 +83,16 @@ function pick(set, { subset = null, ids = null } = {}) {
   return allSheets(set).filter((x) => (!subset || x.path.some((g) => g.id === subset)) && (!want || want.has(x.sheet.id)));
 }
 
-export async function publishSet(set, folder, { subset = null, ids = null, pen = 0.25, mono = true, fields = true, readDwg = defaultRead } = {}) {
+export async function publishSet(set, folder, { subset = null, ids = null, pen = 0.25, mono = true, fields = true, readDwg = defaultRead, pageSetup = undefined } = {}) {
   const todo = pick(set, { subset, ids });
+  // MW.338: one page setup for every sheet: the named setup of a drawing (default: the set's own choice, from its template drawing); used for the plot only
+  let over = null;
+  const want = pageSetup === undefined ? set.pageSetup : pageSetup;
+  if (want?.name) {
+    const file = want.file || set.template?.file;
+    try { over = file ? pickSetup((await openDrawing(folder, file, { readDwg })).doc, want.name) : null; } catch { over = null; }
+    if (!over) throw new Error(t('sheetset.ps.missing', { name: want.name, file: file || '' }));
+  }
   const docs = new Map();   // path → { doc } | { error }
   const lists = [], names = [], missing = [], notes = [];
   for (const { sheet } of todo) {
@@ -94,7 +105,7 @@ export async function publishSet(set, folder, { subset = null, ids = null, pen =
     const lay = got.doc.layouts.find((l) => l.name === sheet.layout);
     if (!lay) { missing.push(label); notes.push(t('sheetset.io.nolayout', { sheet: label, layout: sheet.layout, file: sheet.file })); continue; }
     if (fields) { fillTitleBlocks(got.doc, lay.name, fieldValues(set, sheet)); refreshSheetList(got.doc, set); }
-    const list = displayList(got.doc, layoutSheet(got.doc, lay), { style: findTable(got.doc, styleNameFor(got.doc, lay)) || builtinTable(mono ? 'monochrome' : 'colour'), shareBlocks: true });   // the sheet's own plot style table (0.6 DC.14); ORS2.12: repeated blocks written once
+    const list = displayList(got.doc, layoutSheet(got.doc, lay, over ? overrideFrame(over.ps, over.setup, lay) : undefined), { style: findTable(got.doc, styleNameFor(got.doc, lay)) || builtinTable(mono ? 'monochrome' : 'colour'), shareBlocks: true });   // the sheet's own plot style table (0.6 DC.14); ORS2.12: repeated blocks written once
     list.name = label;
     lists.push(list); names.push(label);
   }

@@ -3506,6 +3506,7 @@ def('UNITS', ['UN', 'DDUNITS'], async (c) => {
   c.print(t('cmd.units.set', { format: lengthFormatLabel(r.lunits, r.prec), example: formatLength(150.5, r) }));
   if (isImperialFormat(r.lunits)) {
     c.print(t('cmd.units.typing'));
+    c.print(t('cmd.units.angles'));   // 2026-12-11 (m-1967): a person read the angle beside a length as "still in degrees"
     if (c.doc.meta.units && c.doc.meta.units !== 'inches') c.print(t('cmd.units.inches', { units: c.doc.meta.units }));
   }
 }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.units.help' });
@@ -4942,28 +4943,39 @@ def('GLCARD', [], async (c) => {
   const v = globalThis.cadcraft?.view;
   if (!v) return;
   v.gl = v.gl === false ? undefined : false; v.glSlowKey = null; v.slowKey = null; v.invalidate(true);
-  c.print(`Graphics card: ${v.gl === false ? 'off — the canvas draws' : v.glOn() ? 'on' : 'asked for, but ' + (v.glWhyNot() || 'not available')}`);
-}, { help: 'Turn the graphics card drawing off or on (the canvas draws instead)', noRepeat: true, keepSelection: true });
+  c.print(t('cmd.glcard.status', { state: v.gl === false ? t('cmd.glcard.off') : v.glOn() ? t('cmd.glcard.on') : t('cmd.glcard.asked', { why: v.glWhyNot() || t('cmd.glcard.none') }) }));
+}, { helpKey: 'cmd.glcard.help', noRepeat: true, keepSelection: true });
 // RENDERSTATS: how the screen is being drawn here — the graphics card or the canvas (and why), and the redraws and long tasks since the last report
 def('RENDERSTATS', [], async (c) => {
   const v = globalThis.cadcraft?.view;
-  if (!v) { c.print('RENDERSTATS: no view'); return; }
+  if (!v) { c.print(t('cmd.renderstats.no-view')); return; }
   const info = v.glInfo?.(), why = v.glWhyNot?.() || '';
-  c.print(`Card: ${v.glOn?.() ? 'on' : 'off' + (why ? ' — ' + why : '')}${info ? ` · ${info.renderer} · multiDraw ${info.multiDraw} · ${info.pages} pages ${(info.bytes / 1048576).toFixed(1)} MB` : ''}`);
-  c.print(`Screen: ${v.w}×${v.h} at ${v.dpr} (canvas ${v.base.width}×${v.base.height}) · zoom ${(+v.zoom).toPrecision(4)} · last full ${Math.round(v.lastBaseMs || 0)} ms script, ${Math.round(v.drawMs || 0)} ms to the frame · zoom live on card ${v.glMove === false ? 'off' : 'on'}${v.slowKey ? ' · texts slow' : ''}${v.glSlowKey ? ' · card slow' : ''}`);
+  const onOff = (x) => t(x ? 'cmd.renderstats.on' : 'cmd.renderstats.off');
+  c.print(t('cmd.renderstats.card', {
+    state: v.glOn?.() ? t('cmd.renderstats.on') : t(why ? 'cmd.renderstats.off-why' : 'cmd.renderstats.off', { why }),
+    info: info ? ' ' + t('cmd.renderstats.card-info', { renderer: info.renderer, multi: info.multiDraw, pages: info.pages, mb: (info.bytes / 1048576).toFixed(1) }) : '',
+  }));
+  c.print(t('cmd.renderstats.screen', {
+    w: v.w, h: v.h, dpr: v.dpr, cw: v.base.width, ch: v.base.height, zoom: (+v.zoom).toPrecision(4), script: Math.round(v.lastBaseMs || 0), frame: Math.round(v.drawMs || 0), live: onOff(v.glMove !== false),
+    slow: (v.slowKey ? ' ' + t('cmd.renderstats.texts-slow') : '') + (v.glSlowKey ? ' ' + t('cmd.renderstats.card-slow') : ''),
+  }));
   const log = v.frameLog || [], by = new Map();
   for (const [, k, ms] of log) { const a = by.get(k) || []; a.push(ms); by.set(k, a); }
-  for (const [k, a] of by) { const s2 = [...a].sort((x, y) => x - y); c.print(`  ${k}: ${a.length} · median ${s2[s2.length >> 1]} ms · worst ${s2[s2.length - 1]} ms`); }
+  for (const [k, a] of by) { const s2 = [...a].sort((x, y) => x - y); c.print('  ' + t('cmd.renderstats.kind', { kind: k, n: a.length, median: s2[s2.length >> 1], worst: s2[s2.length - 1] })); }
   const slow = log.filter(([, , ms]) => ms > 80).slice(-20);
-  if (slow.length) c.print('  slow redraws: ' + slow.map(([t0, k, ms, part]) => `${k} ${ms} ms @${(t0 / 1000).toFixed(1)}s${part?.pick != null ? ` (pick ${part.pick} ms)` : ''}${part && part.script != null ? ` (script ${part.script} ms${part.up ? `, ${part.up[0]} uploads ${part.up[1]} ms` : ''}${part.heap != null ? `, heap ${part.heap >= 0 ? '+' : ''}${part.heap} MB` : ''})` : ''}`).join(', '));
-  if (performance.memory) c.print(`Heap: ${Math.round(performance.memory.usedJSHeapSize / 1048576)} MB of ${Math.round(performance.memory.jsHeapSizeLimit / 1048576)} MB`);
+  if (slow.length) c.print('  ' + t('cmd.renderstats.slow') + ' ' + slow.map(([t0, k, ms, part]) => t('cmd.renderstats.slow-item', {
+    kind: k, ms, at: (t0 / 1000).toFixed(1),
+    pick: part?.pick != null ? ' ' + t('cmd.renderstats.slow-pick', { ms: part.pick }) : '',
+    parts: part && part.script != null ? ' ' + t('cmd.renderstats.slow-script', { ms: part.script, up: part.up ? t('cmd.renderstats.slow-up', { n: part.up[0], ms: part.up[1] }) : '', heap: part.heap != null ? t('cmd.renderstats.slow-heap', { mb: (part.heap >= 0 ? '+' : '') + part.heap }) : '' }) : '',
+  })).join(', '));
+  if (performance.memory) c.print(t('cmd.renderstats.heap', { used: Math.round(performance.memory.usedJSHeapSize / 1048576), limit: Math.round(performance.memory.jsHeapSizeLimit / 1048576) }));
   const lt = v.longTasks || [];
-  c.print(`Long tasks: ${lt.length}${lt.length ? ` · worst ${Math.max(...lt.map((x) => x[1]))} ms · total ${lt.reduce((n, x) => n + x[1], 0)} ms · last: ${lt.slice(-10).map(([t0, d]) => `${d} ms @${(t0 / 1000).toFixed(1)}s`).join(', ')}` : ''}`);
+  c.print(t('cmd.renderstats.long-tasks', { n: lt.length, more: lt.length ? ' ' + t('cmd.renderstats.long-more', { worst: Math.max(...lt.map((x) => x[1])), total: lt.reduce((n, x) => n + x[1], 0), last: lt.slice(-10).map(([t0, d]) => t('cmd.renderstats.long-item', { ms: d, at: (t0 / 1000).toFixed(1) })).join(', ') }) : '' }));
   const lf = (v.longFrames || []).slice(-15);
-  if (lf.length) { c.print('Long frames (which scripts):'); for (const [t0, d, rs, sc] of lf) c.print(`  @${(t0 / 1000).toFixed(1)}s ${d} ms${rs ? ` (render at +${rs})` : ''}: ${sc.join(' | ') || 'no script (layout, paint or the card)'}`); }
-  c.print(`Now @${(performance.now() / 1000).toFixed(1)}s. The counts start again from here.`);
+  if (lf.length) { c.print(t('cmd.renderstats.long-frames')); for (const [t0, d, rs, sc] of lf) c.print('  ' + t('cmd.renderstats.long-frame', { at: (t0 / 1000).toFixed(1), ms: d, render: rs ? ' ' + t('cmd.renderstats.long-render', { rs }) : '', scripts: sc.join(' | ') || t('cmd.renderstats.no-script') })); }
+  c.print(t('cmd.renderstats.now', { at: (performance.now() / 1000).toFixed(1) }));
   v.frameLog = []; v.longTasks = []; v.longFrames = [];
-}, { help: 'How the screen is drawn here (graphics card or canvas) and how long the redraws took since the last report', noRepeat: true, keepSelection: true });
+}, { helpKey: 'cmd.renderstats.help', noRepeat: true, keepSelection: true });
 def('REGENALL', ['REA'], async (c) => { const n = c.host.regen?.(true) ?? 0; c.print(t('cmd.regenall.done', { n })); }, { helpKey: 'cmd.regen.help_all', noRepeat: true, keepSelection: true });
 
 // ---- named views (NAMEDVIEW): kept in the drawing; the file's VIEW table once cad-files writes it ----

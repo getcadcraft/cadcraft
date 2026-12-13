@@ -14,6 +14,10 @@ keywords: harness, wire, 3-D, route, assembly, OBJ, STL, wire list, length, bend
 4. Set the clearance, the allowance at each end, the service loop, the slack and the bend rule, then press **Route**.
 5. Read each bundle and each wire's length. **Send the lengths to the wire list** (CadCraft) or save them as a file or CSV.
 
+## Points and clips
+
+Under **Points and clips**, pick a bundle (the wires between two connectors), then **Add a point** to lead it through a place you choose, or **Add a clip** to hold it on a face of a part: pick the part, the face and a clip size (5, 8, 10, 13, 16, 20, 25 or 32 mm). Change the x, y, z of a point or clip to move it; a clip rests on its face and the bundle sits on its saddle. Use the arrows to change the order along the bundle, **Remove** to drop one, **Undo** to take back the last action. Route again to see the new length. A point inside a part is moved out and the panel says so. A bundle thicker than its clip is named as a problem. Clips are counted by size in the parts list (**Save the parts list** writes it as CSV). Points and clips are kept with the add-on's state.
+
 ## Systems with variants
 
 Under **Electrical system with variants**, list the options, the variants and the components and wires with the condition under which each exists. Pick a variant to see what it has and what is wrong with it: a wire left hanging, a fuse over its rating, a supply that is too small. **Use the routed lengths** puts the 3-D lengths into the system's wires.

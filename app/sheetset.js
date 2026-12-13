@@ -29,6 +29,7 @@
  *   moveSheet(set, id, { subset, at }) · updateSheet(set, id, patch) · addSubset(set, name, { parent }) ·
  *   renameSubset(set, id, name) · removeSubset(set, id) (its sheets move up) · renumber(set, ids, { prefix, start, step,
  *   digits }) · setProperties(set, props)
+ *   Sheet views (MW.338): set.views, set.viewBlocks, set.pageSetup (file keys viewsV1, viewBlocksV1, pageSetupV1): sheetviews.js (a view of a removed sheet reads ####)
  *   Support folder (MW.592): set.supportFolder = 'support' (a path inside the set's folder) · setSupportFolder(set, path); what it holds and how it loads: supportfolder.js
  *   Several sheets (MW.72): commonProps(set, ids) · setProps(set, ids, changes) → { set, changed } · renumberSheets(set, ids, opts) →
  *   { set, clash } · moveSheets(set, ids, subset) · removeSheets(set, ids)
@@ -44,6 +45,7 @@
  */
 
 import { t } from './i18n.js';
+import { readViews, readViewBlocks, readPageSetup } from './sheetviews.js';
 
 export const FORMAT = 'cadcraft-sheetset';
 export const VERSION = 1;
@@ -133,6 +135,13 @@ export function readSheetSet(text) {
     ...(cleanNumbering(o.numbering) ? { numbering: cleanNumbering(o.numbering) } : {}),
     ...(supportPath(o.supportFolder) ? { supportFolder: supportPath(o.supportFolder) } : {}),   // MW.592
   };
+  {   // MW.338: sheet views, the label and callout blocks, the set's page setup (versioned keys: an older build drops them)
+    const ids = new Set(allSheets(set).map((x) => x.sheet.id));
+    const views = readViews(o.viewsV1, ids), vb = readViewBlocks(o.viewBlocksV1), ps = readPageSetup(o.pageSetupV1);
+    if (views.length) set.views = views;
+    if (vb) set.viewBlocks = vb;
+    if (ps) set.pageSetup = ps;
+  }
   if (dropped) notes.push(t('sheetset.read.dropped', { n: dropped }));
   return { set, notes };
 }
@@ -143,7 +152,9 @@ export function writeSheetSet(set) {
   const sub = (g) => ({ id: g.id, name: g.name, sheets: g.sheets.map(sheet), ...(g.subsets.length ? { subsets: g.subsets.map(sub) } : {}) });
   return JSON.stringify({
     format: FORMAT, version: VERSION, name: set.name, properties: set.properties || {}, layoutNames: set.layoutNames || 'number-title',
-    ...(set.template ? { template: set.template } : {}), ...(set.numbering ? { numbering: set.numbering } : {}), ...(set.supportFolder ? { supportFolder: set.supportFolder } : {}), sheets: set.sheets.map(sheet), subsets: set.subsets.map(sub),
+    ...(set.template ? { template: set.template } : {}), ...(set.numbering ? { numbering: set.numbering } : {}), ...(set.supportFolder ? { supportFolder: set.supportFolder } : {}),
+    ...(set.views?.length ? { viewsV1: set.views } : {}), ...(set.viewBlocks ? { viewBlocksV1: set.viewBlocks } : {}), ...(set.pageSetup ? { pageSetupV1: set.pageSetup } : {}),   // MW.338
+    sheets: set.sheets.map(sheet), subsets: set.subsets.map(sub),
   }, null, 2) + '\n';
 }
 

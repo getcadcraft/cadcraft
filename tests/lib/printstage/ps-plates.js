@@ -151,6 +151,7 @@ export function plateView(raw, bedOf) {
     all,
     objects: () => here().objects,
     plate: () => here().tris(),
+    objectTris: (id) => shiftTris(raw.objectTris?.(id) || [], offset()),
     place: (name, tris, opts) => raw.place(name, tris, { ...opts, at: [opts.at[0] + offset(), opts.at[1]] }),
     moveTo: (id, x, y) => raw.moveTo(id, x + offset(), y),
   };

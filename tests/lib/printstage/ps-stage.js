@@ -215,6 +215,7 @@ export function hostOf(stage, extra = {}) {
   return {
     objects: () => stage.objects().map(({ id, name, min, max }) => ({ id, name, min, max })),
     plate: () => stage.plate(),
+    objectTris: (id) => stage.tris(id),
     place: (name, tris, opts) => stage.place(name, tris, opts),
     moveTo: (id, x, y) => stage.moveTo(id, x, y),
     drop: (id) => stage.drop(id),

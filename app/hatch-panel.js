@@ -56,23 +56,23 @@ export function installHatchPanel({ root, doc, host, el, t, has, colorLabel, pic
     const atPick = (fn) => () => { if (mode === 'select') { feed(''); setTimeout(() => { if (waiting('point')) fn(); }, 0); } else if (waiting('point')) fn(); };
 
     // ---- the parts ----
-    const pickBtn = el('button', { type: 'button', dataset: { hpMode: 'pick' } }, icon('plus-square-dotted'), ' ' + t('hatchpanel.pick'));
-    const selBtn = el('button', { type: 'button', dataset: { hpMode: 'select' } }, icon('bounding-box-circles'), ' ' + t('hatchpanel.select'));
+    const pickBtn = el('button', { type: 'button', className: 'btn-line btn-xs-cc', dataset: { hpMode: 'pick' } }, icon('plus-square-dotted'), ' ' + t('hatchpanel.pick'));
+    const selBtn = el('button', { type: 'button', className: 'btn-line btn-xs-cc', dataset: { hpMode: 'select' } }, icon('bounding-box-circles'), ' ' + t('hatchpanel.select'));
     pickBtn.title = t('hatchpanel.pick.title'); selBtn.title = t('hatchpanel.select.title');
     pickBtn.addEventListener('click', () => { if (mode === 'select') feed(''); });
     selBtn.addEventListener('click', () => { if (mode !== 'select' && waiting('point')) feed('S'); });
-    const undoBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { hpAct: 'undo' }, title: t('hatchpanel.undo.title') }, icon('arrow-counterclockwise'), ' ' + t('hatchpanel.undo'));
+    const undoBtn = el('button', { type: 'button', className: 'btn-line btn-xs-cc', dataset: { hpAct: 'undo' }, title: t('hatchpanel.undo.title') }, icon('arrow-counterclockwise'), ' ' + t('hatchpanel.undo'));
     undoBtn.addEventListener('click', atPick(() => { if (count() > 0) feed('U'); }));
 
     const recentBox = el('div', { className: 'cc-hp-recent', dataset: { hpRecent: '' } });
     const search = el('input', { type: 'search', className: 'cc-input', placeholder: t('hatchpanel.search'), 'aria-label': t('hatchpanel.search'), dataset: { hpSearch: '' } });
     search.addEventListener('input', () => { query = search.value.trim().toLowerCase(); renderGrid(); });
     const chips = el('div', { className: 'cc-hp-chips', role: 'tablist' }, ...['all', ...Object.keys(GROUPS)].map((g) => {
-      const b = el('button', { type: 'button', className: 'cc-hp-chip', role: 'tab', dataset: { hpGroup: g } }, t('hatchpanel.group.' + g));
+      const b = el('button', { type: 'button', className: 'cc-hp-chip btn-line btn-xs-cc', role: 'tab', dataset: { hpGroup: g } }, t('hatchpanel.group.' + g));
       b.addEventListener('click', () => { group = g; renderGrid(); });
       return b;
     }));
-    const fileBtn = el('button', { type: 'button', className: 'cc-hp-chip', dataset: { hpAct: 'file' }, title: t('hatchpanel.file.title') }, icon('folder2-open'), ' ' + t('hatchpanel.file'));
+    const fileBtn = el('button', { type: 'button', className: 'cc-hp-chip btn-line btn-xs-cc', dataset: { hpAct: 'file' }, title: t('hatchpanel.file.title') }, icon('folder2-open'), ' ' + t('hatchpanel.file'));
     fileBtn.addEventListener('click', atPick(() => feed('F')));
     chips.append(fileBtn);
     const grid = el('div', { className: 'cc-hp-grid', role: 'listbox', 'aria-label': t('hatchpanel.patterns'), dataset: { hpGrid: '' } });
@@ -82,7 +82,7 @@ export function installHatchPanel({ root, doc, host, el, t, has, colorLabel, pic
     const colorSel = el('select', { className: 'cc-input', dataset: { hpColor: '' }, 'aria-label': t('hatchpanel.color') });
     const trIn = el('input', { type: 'number', className: 'cc-input', min: '0', max: '90', step: '1', placeholder: t('hatchpanel.current'), dataset: { hpTr: '' }, 'aria-label': t('hatchpanel.tr') });
     const islandSel = el('select', { className: 'cc-input', dataset: { hpIsland: '' }, 'aria-label': t('hatchpanel.island') }, ...ISLANDS.map((k) => el('option', { value: k }, t('hatchpanel.island.' + k))));
-    const originBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { hpAct: 'origin' }, title: t('hatchpanel.origin.title') }, icon('crosshair'), ' ' + t('hatchpanel.origin.set'));
+    const originBtn = el('button', { type: 'button', className: 'btn-line btn-xs-cc', dataset: { hpAct: 'origin' }, title: t('hatchpanel.origin.title') }, icon('crosshair'), ' ' + t('hatchpanel.origin.set'));
     originBtn.addEventListener('click', atPick(() => feed('O')));
     const assocIn = el('input', { type: 'checkbox', dataset: { hpAssoc: '' } });
     const sepIn = el('input', { type: 'checkbox', dataset: { hpSeparate: '' } });
@@ -121,8 +121,8 @@ export function installHatchPanel({ root, doc, host, el, t, has, colorLabel, pic
         ...field(t('hatchpanel.color'), colorSel), ...field(t('hatchpanel.tr'), trIn),
         ...field(t('hatchpanel.island'), islandSel), ...field(t('hatchpanel.origin'), originBtn)),
       el('div', { className: 'cc-hp-row' }, el('label', {}, assocIn, ' ' + t('hatchpanel.assoc')), el('label', {}, sepIn, ' ' + t('hatchpanel.separate'))));
-    const cancelBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { hpAct: 'cancel' } }, t('hatchpanel.cancel'));
-    const doneBtn = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { hpAct: 'done' } }, t('hatchpanel.done'));
+    const cancelBtn = el('button', { type: 'button', className: 'btn-line btn-xs-cc', dataset: { hpAct: 'cancel' } }, t('hatchpanel.cancel'));
+    const doneBtn = el('button', { type: 'button', className: 'btn-plot btn-xs-cc', dataset: { hpAct: 'done' } }, t('hatchpanel.done'));
     cancelBtn.addEventListener('click', () => E.escape());
     doneBtn.addEventListener('click', () => { if (mode === 'select') { feed(''); setTimeout(() => feed(''), 0); } else feed(''); });
     const foot = el('div', { className: 'cc-plot-foot' }, status, cancelBtn, doneBtn);
@@ -170,7 +170,7 @@ export function installHatchPanel({ root, doc, host, el, t, has, colorLabel, pic
     };
     function renderGrid() {
       entries = libraryEntries({ fileLib: E.hatchLib, mine: new Map(), doc, mmPerUnit: mm });
-      for (const b of chips.querySelectorAll('[data-hp-group]')) { const on = b.dataset.hpGroup === group; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); }
+      for (const b of chips.querySelectorAll('[data-hp-group]')) { const on = b.dataset.hpGroup === group; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); b.setAttribute('aria-pressed', String(on)); }
       const list = all().filter((e) => (group === 'all' || (GROUPS[group] && GROUPS[group](e)))
         && (!query || e.name.toLowerCase().includes(query) || words(e.name).toLowerCase().includes(query) || labelOf(e).toLowerCase().includes(query) || String(e.description || '').toLowerCase().includes(query)));
       grid.replaceChildren(...(list.length ? list.map((e) => tile(e)) : [el('p', { className: 'cc-note' }, t('hatchpanel.none'))]));

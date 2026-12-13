@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-sketch-text.mjs — MW.7 on the page as it ships (https://getcadcraft.com/lab/partcraft, headless Chromium): the Text tool in a
  * sketch. A text is placed with a real click, its words, size, font and style are typed into the panel, the letters are Extruded and
@@ -65,7 +66,7 @@ async function suite(label) {
   const t0 = r.texts[0];
   ok(t0.size === 12 && t0.x === 5 && t0.y === 20 && t0.bold === true, L(`size 12, anchor (5, 20), bold: ${JSON.stringify({ size: t0.size, x: t0.x, y: t0.y, bold: t0.bold })}`));
   await page.locator('[data-text-words]').fill('Hole'); await page.locator('[data-text-words]').dispatchEvent('change'); await page.waitForTimeout(300);
-  await page.getByLabel('Font', { exact: true }).selectOption('serif'); await page.waitForTimeout(500);
+  await page.locator('[data-fp-button]').click(); await page.locator('[data-fp-value="serif"]').click(); await page.waitForTimeout(500);
   await page.getByLabel('Align', { exact: true }).selectOption('center'); await page.waitForTimeout(300);
   r = await readPart();
   ok(r.texts[0].text === 'Hole' && r.texts[0].font === 'serif' && r.texts[0].align === 'center', L(`words "Hole", serif, centred: ${r.texts[0].font}/${r.texts[0].align}`));
@@ -94,7 +95,7 @@ async function suite(label) {
   await page.waitForFunction(() => window.partcraft.editor.sel.size === 1, null, { timeout: 5000 });
   ok(await page.locator('[data-text]').count() === 1, L('a click on the letters selects the text and shows its panel'));
   await page.locator('[data-text-words]').fill('Hello World 08'); await page.locator('[data-text-words]').dispatchEvent('change'); await page.waitForTimeout(300);
-  await page.getByLabel('Font', { exact: true }).selectOption('mono'); await page.waitForTimeout(500);
+  await page.locator('[data-fp-button]').click(); await page.locator('[data-fp-value="mono"]').click(); await page.waitForTimeout(500);   // MW.655: the font list
   await page.locator('[data-text-flag="italic"]').check(); await page.waitForTimeout(400);
   await pc(() => window.partcraft.exitSketch()); await built();
   r = await readPart();
@@ -142,7 +143,7 @@ async function suite(label) {
   console.log(`\n== ${label}: save and open again`);
   const text = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
   const j = JSON.parse(text);
-  ok(j.version === 8 && j.features.find((f) => f.type === 'sketch').sketch.texts.length === 1, L(`the file holds the text (version ${j.version})`));
+  ok(j.version === 44 && j.features.find((f) => f.type === 'sketch').sketch.texts.length === 1, L(`the file holds the text (version ${j.version})`));
   const volSaved = r.vol;
   await pc((tx) => window.partcraft.openText(tx, 'MW7.partcraft.json'), text); await built();
   r = await readPart();
@@ -322,7 +323,7 @@ async function spacingSuite() {
   };
   ok((await rec()).kern === true, L('new text has Kerning on'));
   await set('[data-text-words]', 'AVATAR To.'); await set('[data-text-field="size"]', 20);
-  await page.getByLabel('Font', { exact: true }).selectOption('serif'); await page.waitForTimeout(500);
+  await page.locator('[data-fp-button]').click(); await page.locator('[data-fp-value="serif"]').click(); await page.waitForTimeout(500);
   const on = await rec();
   await page.locator('[data-text-flag="kern"]').uncheck(); await page.waitForTimeout(400);
   const off = await rec();
@@ -347,7 +348,7 @@ async function spacingSuite() {
   await reselect();
   // step 3: figures
   await set('[data-text-field="tracking"]', 0);
-  await page.getByLabel('Font', { exact: true }).selectOption('sans'); await page.waitForTimeout(500);
+  await page.locator('[data-fp-button]').click(); await page.locator('[data-fp-value="sans"]').click(); await page.waitForTimeout(500);
   await page.locator('[data-text-flag="tabular"]').check(); await page.waitForTimeout(300);
   await set('[data-text-words]', '1111');
   const a = await rec(); await set('[data-text-words]', '8888'); const b = await rec();
@@ -380,15 +381,135 @@ async function spacingSuite() {
   await shot('spacing-5-undone');
 }
 
+// ---------------------------------------------------------------- MW.655: the font list, this computer's fonts, a missing one, four more fonts
+async function fontSuite() {
+  const L = (m) => `[fonts] ${m}`;
+  console.log('\n== fonts: the list');
+  await ctx.grantPermissions(['local-fonts'], { origin: h.BASE });
+  const ids = await pc(() => {
+    const w = window.partcraft, { P, S } = w;
+    const base = w.commit('MW655 plate sketch', () => { const sk = S.newSketch(); S.addRect(sk, [-10, -20], [150, 30]); return P.addFeature(w.part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk }); });
+    w.commit('MW655 plate', () => P.addFeature(w.part, 'extrude', { sketch: base.id, op: 'add', end: 'blind', depth: 3 }));
+    const tx = w.commit('MW655 text sketch', () => P.addFeature(w.part, 'sketch', { plane: { kind: 'fixed', o: [0, 0, 3], n: [0, 0, 1] } }));
+    w.editSketch(tx.id, true);
+    return { tx: tx.id };
+  });
+  await page.waitForFunction(() => window.partcraft.mode === 'sketch');
+  await pc(() => document.querySelector('[data-cmd="tool-text"]').click());
+  const cv = await page.locator('canvas[data-sketch-canvas]').boundingBox();
+  await page.mouse.click(cv.x + cv.width * 0.3, cv.y + cv.height * 0.55);
+  await page.waitForFunction(() => window.partcraft.editor.sel.size === 1 && window.partcraft.editor.tool === 'select', null, { timeout: 15000 });
+  const fill = async (sel, v) => { const e = page.locator(sel); await e.fill(String(v)); await e.dispatchEvent('change'); await page.waitForTimeout(350); };
+  await fill('[data-text-words]', 'Boa8 fjord'); await fill('[data-text-field="size"]', 15); await fill('[data-text-field="x"]', 0); await fill('[data-text-field="y"]', 0);
+  const rec = () => pc(() => JSON.parse(JSON.stringify(window.partcraft.editor.sk.texts[0])));
+  const button = page.locator('[data-fp-button]'), search = page.locator('[data-fp-search]');
+  const rows = () => pc(() => [...document.querySelectorAll('[data-fp-list] [data-fp-value]')].filter((o) => !o.hidden && !o.parentElement.hidden).map((o) => ({ value: o.dataset.fpValue, label: o.textContent, face: o.style.fontFamily })));
+  await button.click();
+  let list = await rows();
+  ok(list.length === 7 && list.every((r) => r.face), L(`1: seven bundled fonts, each row in its own face: ${list.map((r) => r.label + ' [' + r.face + ']').join('; ')}`));
+  const loaded = await pc(async () => { await document.fonts.ready; return [...document.fonts].filter((f) => f.family.replace(/"/g, '').startsWith('PC ')).map((f) => f.family.replace(/"/g, '') + ':' + f.status); });
+  ok(loaded.length === 7 && loaded.every((x) => x.endsWith(':loaded')), L('1: the seven preview faces loaded: ' + loaded.join(', ')));
+  await search.fill('sten');
+  list = await rows();
+  ok(list.length === 1 && list[0].value === 'stencil', L(`1: search "sten" leaves ${list.map((r) => r.label)}`));
+  await search.fill('');
+  await shot('fonts-1-list');
+
+  console.log('\n== fonts: this computer');
+  await page.locator('[data-fp-local]').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-fp-value^="local:"]').length > 0, null, { timeout: 15000 });
+  list = await rows();
+  const local = list.filter((r) => r.value.startsWith('local:'));
+  ok(local.length > 3 && local.every((r) => r.face.includes(r.label)), L(`2: ${local.length} installed fonts listed, each in its own face (${local.slice(0, 6).map((r) => r.label).join(', ')} …)`));
+  const pick = local.find((r) => r.label === 'DejaVu Serif') || local[0];
+  await search.fill(pick.label.toLowerCase());
+  await shot('fonts-2-computer');
+  const before = (await rec()).loops.join();
+  await page.locator(`[data-fp-value="${pick.value}"]`).click(); await page.waitForTimeout(800);
+  let t1 = await rec();
+  ok(t1.family === pick.label && t1.font === 'sans' && t1.loops.join() !== before, L(`2: "${pick.label}" picked: family ${t1.family}, stand-in ${t1.font}, ${t1.loops.length} outlines differ from Sans-serif`));
+  ok(/on this computer/.test(await page.locator('[data-text-font-note]').textContent()), L('2: the panel says it is a computer font and what stands in for it'));
+  // a font of another outline kind is refused by name and nothing changes
+  const cff = await pc(async () => { for (const f of await window.queryLocalFonts()) { const tag = new TextDecoder().decode((await (await f.blob()).arrayBuffer()).slice(0, 4)); if (tag === 'OTTO') return f.family; } return null; });
+  if (cff) {
+    await button.click(); await page.locator(`[data-fp-value="local:${cff}"]`).click(); await page.waitForTimeout(800);
+    const x = await rec();
+    ok(x.family === pick.label && /TrueType/.test(await h.statusText()), L(`2: "${cff}" (another outline kind) is refused: "${await h.statusText()}"`));
+  }
+  await pc(() => window.partcraft.exitSketch()); await built();
+  await pc((id) => window.partcraft.commit('MW655 emboss', () => window.partcraft.P.addFeature(window.partcraft.part, 'extrude', { sketch: id, op: 'add', end: 'blind', depth: 1 })), ids.tx);
+  await built();
+  const ink = () => pc((id) => { const t = window.partcraft.part.features.find((f) => f.id === id).sketch.texts[0]; let s = 0; for (const l of t.loops) { const n = l.length / 2; for (let i = 0, j = n - 1; i < n; j = i++) s += (l[2 * j] * l[2 * i + 1] - l[2 * i] * l[2 * j + 1]) / 2; } return s; }, ids.tx);
+  const vol = () => pc(() => ({ v: window.partcraft.regen.stats.volume, bad: [...window.partcraft.regen.results.values()].filter((x) => x.status !== 'ok').map((x) => x.message) }));
+  const plate = 160 * 50 * 3;
+  let r = await vol(), a = await ink();
+  ok(!r.bad.length && near(r.v, plate + a), L(`2: the computer font embosses: volume ${r.v.toFixed(3)} = plate + ${a.toFixed(3)}`));
+  await pc(() => window.partcraft.view.view('top')); await shot('fonts-3-embossed');
+
+  console.log('\n== fonts: opened where the font is missing');
+  const text = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
+  const j = JSON.parse(text);
+  ok(j.version === await pc(() => window.partcraft.P.VERSION), L(`the file says version ${j.version}`));
+  j.features.filter((f) => f.type === 'sketch').at(-1).sketch.texts[0].family = 'Not Installed Grotesk';
+  const volSaved = r.v;
+  await pc((tx) => window.partcraft.openText(tx, 'MW655.partcraft.json'), JSON.stringify(j)); await built();
+  await page.waitForFunction(() => /Not Installed Grotesk/.test(document.querySelector('[data-status]').textContent), null, { timeout: 5000 });
+  const msg = await h.statusText();
+  ok(/Liberation Sans/.test(msg), L(`3: the message names it: "${msg}"`));
+  ok(near((await vol()).v, volSaved, 1e-9), L('3: the saved letters are unchanged on open'));
+  await shot('fonts-4-missing');
+  await pc((id) => window.partcraft.editSketch(id), ids.tx);
+  await page.waitForFunction(() => window.partcraft.mode === 'sketch');
+  const at = await pc(() => { const w = window.partcraft, t = w.editor.sk.texts[0]; return w.editor.toScreen([t.x + t.loops[0][0], t.y + t.loops[0][1]]); });
+  const box = await page.locator('canvas[data-sketch-canvas]').boundingBox();
+  await page.mouse.click(box.x + at[0], box.y + at[1]);
+  await page.waitForFunction(() => window.partcraft.editor.sel.size === 1, null, { timeout: 5000 });
+  ok(/not on this computer/.test(await page.locator('[data-text-font-note]').textContent()), L('3: the panel says the font is not on this computer'));
+  await fill('[data-text-words]', 'Boa8 fjord!'); await page.waitForTimeout(400);
+  const t2 = await rec();
+  ok(!t2.family && t2.font === 'sans' && /Liberation Sans/.test(await h.statusText()), L(`3: changed words are set in the bundled font: "${await h.statusText()}"`));
+
+  console.log('\n== fonts: the four new ones, emboss and cut');
+  for (const [key, bold] of [['rounded', false], ['condensed', true], ['stencil', true], ['script', false]]) {
+    if (await pc(() => window.partcraft.mode !== 'sketch')) {
+      await pc((id) => window.partcraft.editSketch(id), ids.tx);
+      await page.waitForFunction(() => window.partcraft.mode === 'sketch');
+    }
+    await pc(() => { const e = window.partcraft.editor; e.sel.clear(); e.sel.add(e.sk.texts[0].id); window.partcraft.editor.host.changed(); });
+    await page.locator('[data-fp-button]').waitFor();
+    const bb = page.locator('[data-text-flag="bold"]');
+    if (await bb.isChecked()) { await bb.uncheck(); await page.waitForTimeout(400); }
+    await page.locator('[data-fp-button]').click(); await page.locator(`[data-fp-value="${key}"]`).click(); await page.waitForTimeout(700);
+    if (bold) { await bb.check(); await page.waitForTimeout(600); }
+    const x = await rec();
+    ok(x.font === key && !!x.bold === bold && x.loops.length > 8, L(`4: ${key}${bold ? ' bold' : ''}: ${x.loops.length} outlines`));
+    if (key === 'script' || key === 'rounded') ok(await bb.isDisabled(), L(`4: ${key} has no bold: the box is off and a note says why`));
+    await pc(() => window.partcraft.exitSketch()); await built();
+    r = await vol(); a = await ink();
+    ok(!r.bad.length && near(r.v, plate + a), L(`4: ${key} embossed: ${r.v.toFixed(3)} = plate + ${a.toFixed(3)}${r.bad.length ? ' ' + r.bad : ''}`));
+    await pc(() => window.partcraft.view.view('top')); await shot(`fonts-5-${key}`);
+    const set = (op) => pc((v) => { const w = window.partcraft; w.commit('MW655 op', () => { const f = w.part.features.at(-1); f.op = v.op; f.depth = 1; f.dir = v.op === 'cut' ? f.dir : f.dir; }); }, { op });
+    await set('cut'); await built();
+    r = await vol();
+    ok(!r.bad.length && near(r.v, plate - a), L(`4: ${key} cut: ${r.v.toFixed(3)} = plate - ${a.toFixed(3)}${r.bad.length ? ' ' + r.bad : ''}`));
+    await shot(`fonts-6-${key}-cut`);
+    await set('add'); await built();
+  }
+}
+
 try {
   await ctx.addInitScript(() => localStorage.setItem('cc-autofocus', 'off'));
   await h.open();
   ok(await pc(() => !(window.ccExactSolids && window.ccExactSolids.on)), 'mesh kernel run: Exact Solids is off');
+  if (process.env.PC_ONLY === 'fonts') { await fontSuite(); h.problems = h.problems.filter((p) => !/429/.test(p)); ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : '')); await h.finish(); process.exit(0); }
   if (process.env.PC_ONLY === 'spacing') { await spacingSuite(); h.problems = h.problems.filter((p) => !/429/.test(p)); ok(h.problems.length === 0, 'no console errors' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : '')); await h.finish(); process.exit(0); }
   await suite('mesh');
   h.problems = h.problems.filter((p) => !/429/.test(p));   // the page's own Library auto-connect call is rate limited when the check runs again and again
   ok(h.problems.length === 0, 'no console errors on the mesh kernel' + (h.problems.length ? ':\n    ' + h.problems.join('\n    ') : ''));
 
+  await h.open();
+  await fontSuite();
+  h.problems = h.problems.filter((p) => !/429/.test(p));
   await h.open();
   await spacingSuite();
   h.problems = h.problems.filter((p) => !/429/.test(p));

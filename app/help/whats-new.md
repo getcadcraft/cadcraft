@@ -46,6 +46,8 @@ This is what changed in CadCraft 0.12.1, a patch release to 0.12. It switches on
 
 ## In the 0.14 lab build
 
+- CadCraft: a sheet viewport can show your 3D solids from the front, a side or an isometric corner, hidden-line or shaded, and plots to scale, with flat objects at their height, layers frozen per viewport, and a button that takes the 3D tab's view.
+- Harness in 3-D: lead a bundle through points you place and hold it with clips on the parts; clips are counted in the parts list.
 - CadCraft: polar and path arrays can have rows, and a path array follows its curve when you edit the curve.
 - Live: Show who changed what outlines every object changed in the session in the color of the person who changed it last.
 - Laser: one switch turns the output of every layer on or off, and Only this layer sends one layer for a test.
@@ -57,3 +59,4 @@ This is what changed in CadCraft 0.12.1, a patch release to 0.12. It switches on
 - Every app: Esc stops slow work, the same as the Stop button on the working card.
 - Electrical add-on: terminal blocks with several levels, and terminal numbers that count up as you place them.
 - Electrical add-on: cable cores named by number, conductor or color, marked where the wires cross the cable, and listed in the cable list.
+- Router carving: turn the carved block in a 3D view, and put several cuts, each with its own shapes, bit and depth, in one job.

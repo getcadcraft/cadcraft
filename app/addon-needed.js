@@ -29,6 +29,7 @@ export function addonsNeeded(doc, isOn = (k) => !!symbolSet(k)) {
   return want.filter((k) => found.has(k)).map((k) => ({ set: k, addon: SYMBOL_SETS[k].addon, name: SYMBOL_SETS[k].name }));
 }
 
+// i18n-ignore: English fallback of the language key addons.needed.drawing, for a host whose catalog lacks it
 const EN = 'This drawing has {names} content. It is kept as it is and drawn as ordinary objects. To edit it with that content\'s own tools, you need {what}. Add {it} from the Library: {link}';
 export const neededVars = (list) => needVars(list.map((x) => x.set));
 export function neededText(t, list) {

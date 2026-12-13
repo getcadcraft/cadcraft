@@ -45,9 +45,10 @@ export class BlockForms {
   flat(why) { this.stats.flat++; this.stats.why[why] = (this.stats.why[why] || 0) + 1; return false; }
   /**
    * info = walk.js's share argument { name, body, bp, m, color, layer, inner, run }; view = { fk (frozen key), make() → collector };
-   * refs = the view's reference list. → true when placed.
+   * refs = the view's reference list. → true when placed. A generator (walk.js runs it with yield*): a big block's body is walked in
+   * slices without holding the page (a block of 100,000 objects held the plot preview for 8 s).
    */
-  place(info, view, refs) {
+  *place(info, view, refs) {
     if ((this.counts.get(info.name) || 0) < this.min) return false;
     const sim = mSimilar(info.m);
     if (!sim || !(sim.s > 1e-12) || !Number.isFinite(sim.s)) return this.flat('scale');
@@ -58,7 +59,7 @@ export class BlockForms {
     let f = this.byKey.get(key);
     if (!f) {
       const col = view.make();
-      try { for (const _ of info.run(col.out, [k, 0, 0, k, 0, 0])) { /* the whole body */ } } catch (err) { if (err !== ABORT) throw err; this.bad.add(base); return this.flat('content'); }
+      try { yield* info.run(col.out, [k, 0, 0, k, 0, 0]); } catch (err) { if (err !== ABORT) throw err; this.bad.add(base); return this.flat('content'); }
       const d = col.data();
       f = { id: this.list.length, name: info.name, k, uses: 0, ...d };
       this.list.push(f); this.byKey.set(key, f); this.stats.forms++;

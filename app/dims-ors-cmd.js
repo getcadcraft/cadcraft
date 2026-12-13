@@ -35,6 +35,8 @@ const kw = (k, d) => (k && k.option) || (typeof k === 'string' ? k : d);
 import { KINDS } from './kind-layers.js';
 import { setKindTable } from './kind-layers-ui.js';
 import { layerForNew } from './kind-layers.js';   // MW.71
+import { groupsOf, circleKey, cmLines } from './holenote-cmd.js';   // MW.609
+import { cmXd } from './holenote.js';
 const ent = (c, e) => ({ layer: layerForNew(c.doc, e.attdef ? null : ({ dim: 'dimension', mleader: 'leader', text: 'text', hatch: 'hatch' })[e.type]), color: c.doc.current.color, ...c.doc.currentStyle(), ...e });
 const dimEnt = (c, e) => ent(c, { type: 'dim', text: '', st: { ...c.doc.current.dim }, ...(c.doc.current.dimstyle ? { dimstyle: c.doc.current.dimstyle } : {}), ...newDimAnno(c.doc), ...e });   // MW.568
 const isDim = (e) => !!e && e.type === 'dim' && !!e.kind;
@@ -315,16 +317,19 @@ def('DIMDISASSOCIATE', ['DDA', 'DIMDISASSOC'], async (c) => {
 /** The linetype centre lines take: CENTER when the drawing can draw it (a standard one), else the current one. */
 const centerLt = () => ({ lt: 'CENTER' });
 def('CENTERMARK', ['CM', 'DIMCENTER', 'DCE'], async (c) => {
-  const st = c.doc.current.dim, size = (st.asz || 2.5) * (st.scale || 1), over = 1.4 * size;
-  const u = activeUcs(c.doc), rot = u ? u.ang || 0 : 0;
+  const st = c.doc.current.dim, u = activeUcs(c.doc), rot = u ? u.ang || 0 : 0;
+  const gr = groupsOf(c.doc);   // MW.609: the Mechanical page's centre mark settings; none set = the dimension style's size
   let n = 0;
   for (;;) {
     const pick = await c.entity(t('dimx.cm.pick'), { none: true });
     if (!pick) break;
     const e = c.doc.get(pick.id), k = curveUnder(e, pick.point, c.doc.blocks);
     if (!k) { c.print(t('dimx.cm.only')); continue; }
-    const lines = centerMarkLines(k.c, k.r, { size, over, rot });
-    c.doc.change('CENTERMARK', () => { lines.forEach((l, i) => c.doc.add(ent(c, { layer: layerForNew(c.doc, 'centermark'), ...l, ...(i >= 2 ? centerLt() : {}) }))); });
+    const lines = cmLines(c.doc, k, gr, rot);
+    c.doc.change('CENTERMARK', () => {
+      const xd = e.type === 'circle' && c.doc.model.has(e.id) ? cmXd(circleKey(c.doc, e.id), rot) : null;   // MW.609: Update notes draws it again
+      lines.forEach((l, i) => c.doc.add(ent(c, { layer: layerForNew(c.doc, 'centermark'), ...l, ...(i >= 2 ? centerLt() : {}), ...(xd ? { xd } : {}) })));
+    });
     n++;
   }
   if (n) c.print(t('dimx.cm.done', { n }));

@@ -178,6 +178,19 @@ The same settings are on the {{ui:Mechanical…}} page of the Dimension style ma
 
 In a DWG the link to the chamfer is kept, so the note follows it after the file is opened again. A DXF keeps the leader and its text as ordinary objects.
 
+## Hole notes and thread notes
+
+`HOLENOTE` (alias `HN`; {{ui:Annotate}} › {{ui:More}} › {{ui:Hole note}}) writes the note of a hole from its circle: `4X Ø6.5 THRU`, or with a depth `Ø6.5 ↧12`.
+
+1. Run `HOLENOTE` and pick a circle. Type `F` first to switch {{ui:Find equal}}: the circles of the same radius on the same layer are counted and the count is written in front.
+2. Type the depth, or 0 for a hole all the way through. The note is placed on a leader from the circle, in one undo step.
+
+`THREADNOTE` (alias `TN`) picks a circle too and lists the metric coarse threads (M1.6 to M64) that fit its diameter, as the thread itself or as the hole to tap. Type the number of one, or type any text (such as `1/4-20 UNC`), then the depth.
+
+A note keeps the circle it belongs to: move the circle and the leader end moves with it, resize it and the diameter changes, all in the same undo step. The wording (order, separator, symbols or words, THRU wording, upper case, pitch) is set on the {{ui:Mechanical…}} page of the Dimension style manager; press {{ui:Update notes}} there to rewrite the notes already placed. The same page sets the centre mark: the size of the cross and centre lines that pass the circle by a length or a share of the radius, for centre marks made from then on.
+
+In a DWG the link to the circle is kept; a DXF keeps the leader and its text as ordinary objects. Counterbore and countersink notes found from circles, and a tolerance in the note, are not built yet; inch threads are not offered in the list yet (type them as text).
+
 ## Make dimensions again from loose pieces
 
 A drawing that came in from a PDF, or whose dimensions were exploded, shows its sizes as loose lines, arrow heads and numbers. {{cmd:DIMREBUILD}} (`DIMRB`, or {{ui:Annotate}} › {{ui:More}} › {{ui:Rebuild dimensions from loose pieces}}) turns them back into dimensions that you can style and move by their grips.

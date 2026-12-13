@@ -116,6 +116,8 @@ A selection set is a name for particular objects, kept with the drawing. Open th
 5. {{ui:Reveal}} draws for a few seconds the members you cannot see or pick (hidden, on a layer that is off or frozen, or on a locked layer) in a highlight color, and says how many of each. Nothing changes.
 6. To rename a set, pick its row, click {{ui:Rename}}, type the new name and press {{key:Enter}}. {{ui:Rename}} and {{ui:Delete}} change the set only; the objects stay.
 
+You can also drag a row of the layer list onto a row of the panel: the objects on that layer join the set (one undo step; the ones already in it are not added twice).
+
 The row shows how many objects the set has. An erased object drops out (undo brings it back). Copies of a member, and objects pasted from the clipboard, do not join. The set's name is stored on each member, so cutting and pasting a member also takes it out of the set. `-SELECTIONSET` does the same from the command line.
 
 Filters and sets are saved in DWG and DXF files and in the browser's copy of the drawing. Another program ignores them, and may drop them if it purges what it does not use. They are not shared between drawings.

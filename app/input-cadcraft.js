@@ -216,6 +216,10 @@ export const COMMANDS = [
   C('annotate.centerline', 'annotate', 'bi-dash-lg', T('Annotate', 'CENTERLINE'), tab),   // ORS.6
   C('annotate.mleaderedit', 'annotate', 'bi-arrow-up-left-circle', T('Annotate', 'MLEADEREDIT'), tab),   // ORS.15
   C('annotate.chamfernote', 'annotate', 'bi-triangle-half', T('Annotate', 'CHAMFERNOTE'), tab),   // MW.336: a chamfer note in one pick
+  C('annotate.holenote', 'annotate', 'bi-bullseye', T('Annotate', 'HOLENOTE'), tab),   // MW.609: a hole note in one pick
+  C('annotate.threadnote', 'annotate', 'bi-hash', T('Annotate', 'THREADNOTE'), tab),   // MW.609: a thread note in one pick
+  C('annotate.cborenote', 'annotate', 'bi-circle-half', T('Annotate', 'CBORENOTE'), tab),   // MW.609: a counterbore note
+  C('annotate.csinknote', 'annotate', 'bi-caret-down-square', T('Annotate', 'CSINKNOTE'), tab),   // MW.609: a countersink note
   C('annotate.mleaderalign', 'annotate', 'bi-align-start', T('Annotate', 'MLEADERALIGN'), tab),   // ORS.15
   C('annotate.mleadercollect', 'annotate', 'bi-collection', T('Annotate', 'MLEADERCOLLECT'), tab),   // ORS.15
   C('annotate.objectscale', 'annotate', 'bi-aspect-ratio', T('Annotate', 'OBJECTSCALE'), tab),   // ORS.26

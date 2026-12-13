@@ -20,6 +20,9 @@
  */
 import { describe as describeEntity } from './commands.js';
 import { prims, primLength, entityArea, entityBounds } from './geom.js';
+import { clearanceBetween, clearancePairs, cloudFrame } from './clearance.js';   // MW.351
+import { revcloud } from './geom.js';
+import { revcloudArc } from './revcloud-scale.js';
 import { extentsOf, layoutSheet, modelSheet, displayList, toPdf, drawPreview } from './plot.js';
 import { findTable, styleNameFor } from './plotstyle.js';
 import { scaleLabel, scaleList, paperByKey, PAPERS } from './sheets.js';
@@ -810,6 +813,76 @@ export function installAgents(app) {
       const ids = applySuggestion(doc, s, PREFIX + 'Autocomplete');
       view?.invalidate?.(true);
       return { kind: s.kind, added: ids.map(String), changed: s.updates.map((u) => String(u.id)), undo: PREFIX + 'Autocomplete' };
+    } });
+  // ---- clearance (MW.351): the smallest gap between objects or layers, and a cloud round each place that is too close
+  const SET = (what) => obj({ ids: { type: 'array', maxItems: 100000, items: { type: 'integer', minimum: 1 }, description: 'Object ids (objects_list) of ' + what + '.' }, layer: { type: 'string', minLength: 1, maxLength: 255, description: 'Every object on this layer (exact name) of ' + what + '.' }, selection: { type: 'boolean', description: 'true: the objects the person has selected, as ' + what + '.' } });
+  const CLR_IN = { a: { ...SET('the first set'), description: 'The first set: give exactly one of ids, layer, selection.' }, b: { ...SET('the second set'), description: 'The second set (same forms). Leave out to find the pairs inside the first.' },
+    min_gap: { type: 'number', minimum: 0, maximum: 1e12, description: 'Only pairs no farther apart than this, in drawing units. Leave out to get the nearest pairs (or, for two single objects, their one distance).' }, limit: { type: 'integer', minimum: 1, maximum: 2000, default: 200, description: 'Most pairs to return, nearest first.' } };
+  const clrSet = (spec, which) => {
+    if (!spec || typeof spec !== 'object') throw new ToolError('invalid_argument', 'Give ' + which + ': { ids }, { layer } or { selection: true }.', { next: ['Call objects_list for ids or drawing_describe for layers.'] });
+    const given = [spec.ids?.length ? 'ids' : null, spec.layer ? 'layer' : null, spec.selection ? 'selection' : null].filter(Boolean);
+    if (given.length !== 1) throw new ToolError('invalid_argument', which + ' needs exactly one of ids, layer, selection.', { next: ['Give one of them.'] });
+    let list;
+    if (spec.ids?.length) {
+      const bad = spec.ids.filter((id) => !doc.space.has(id));
+      if (bad.length) throw new ToolError('not_found', 'No objects ' + bad.slice(0, 10).join(', ') + ' in the space shown.', { next: ['Call objects_list for ids.'] });
+      list = [...new Set(spec.ids)].map((id) => doc.space.get(id));
+    } else if (spec.layer) {
+      const name = [...doc.layers.keys()].find((n) => n.toLowerCase() === spec.layer.toLowerCase());
+      if (!name) throw new ToolError('not_found', 'No layer called "' + spec.layer + '".', { next: ['Call drawing_describe for the layer names.'] });
+      list = [...doc.space.values()].filter((e) => e.layer === name);
+    } else list = [...cad.selection].map((id) => doc.space.get(id)).filter(Boolean);
+    if (!list.length) throw new ToolError('not_found', which + ' has no objects.', { next: [spec.selection ? 'Select objects first, or give ids or a layer.' : 'Check the ids or the layer with objects_list.'], retry: 'after_change' });
+    const frozen = list.filter((e) => doc.layers.get(e.layer)?.frozen);
+    if (frozen.length) throw new ToolError('conflict', frozen.length + ' of ' + which + ' are on a frozen layer (' + [...new Set(frozen.map((e) => e.layer))].slice(0, 5).join(', ') + '), which the drawing does not show.', { next: ['Thaw the layer (command_run LAYER) or leave those objects out.'], retry: 'after_change' });
+    return list;
+  };
+  const clrUnits = () => { const u = unitsOf(doc.meta); return { insunits: doc.meta.units || 'unitless', lengthFormat: LUNITS[u.lunits] }; };
+  const clrRun = (a) => {
+    const A = clrSet(a.a, 'a'), B = a.b ? clrSet(a.b, 'b') : null;
+    const limit = a.limit ?? 200;
+    if (a.min_gap == null && A.length === 1 && B && B.length === 1 && A[0].id !== B[0].id) {
+      const r = clearanceBetween(A[0], B[0], doc.blocks);
+      if (!r) throw new ToolError('unsupported', 'One of the two objects has no geometry to measure (a point-less or empty object).', { next: ['Call object_get for the objects.'] });
+      return { distance: r.distance, point_a: r.point_a, point_b: r.point_b, touching: r.touching, a: r.a, b: r.b, units: clrUnits(), box_measured: r.box ? [A[0], B[0]].filter((e) => ['text', 'dim', 'mleader', 'insert'].includes(e.type)).map((e) => e.id) : [] };
+    }
+    const r = clearancePairs(A, B, { blocks: doc.blocks, minGap: a.min_gap ?? null, limit });
+    const res = { pairs: r.pairs.map(({ box, ...p }) => p), looked_at: r.looked_at, truncated: r.truncated, box_measured: r.box_measured, units: clrUnits() };
+    if (a.min_gap != null) res.min_gap = a.min_gap;
+    if (r.truncated) res.next = 'More pairs are closer than the limit allows: narrow a or b to one layer, lower min_gap, or raise limit (up to 2000).';
+    return res;
+  };
+  T({ name: 'clearance_check', group: 'read', title: 'Smallest gap between objects', description: 'The distance between objects: for two single objects (a and b, no min_gap) their distance and the two nearest points; otherwise the pairs (a with b, or inside a) no farther apart than min_gap, nearest first, with distance, the two nearest points and touching (crossing or touching objects are 0). Measured on the real geometry: lines, arcs, circles, polylines with bulges, ellipses and splines (as drawn), hatch boundaries and block contents. Text and dimensions are measured by their box; box_measured lists those objects. Distances are in drawing units (units says which). Never changes the drawing; use clearance_mark to mark the pairs.',
+    inputSchema: obj(CLR_IN, ['a']), run: async (a) => clrRun(a) });
+  const markPlan = (a) => {
+    if (a.pairs?.length) {
+      const pairs = a.pairs.map((p) => {
+        const ea = doc.space.get(p.a), eb = doc.space.get(p.b);
+        if (!ea || !eb) throw new ToolError('not_found', 'No object ' + (ea ? p.b : p.a) + ' in the space shown.', { next: ['Call clearance_check again.'] });
+        const r = clearanceBetween(ea, eb, doc.blocks);
+        if (!r) throw new ToolError('unsupported', 'A pair has an object with no geometry to measure.', { next: ['Call clearance_check first.'] });
+        return r;
+      });
+      return pairs;
+    }
+    const r = clrRun(a);
+    return r.pairs || [{ a: r.a, b: r.b, distance: r.distance, point_a: r.point_a, point_b: r.point_b, touching: r.touching }];
+  };
+  T({ name: 'clearance_mark', group: 'edit', title: 'Mark the places too close', description: 'Draws a small revision cloud round each nearest-point pair on layer "Clearance" (made if missing) as one undo step "Assistant: Clearance". Give the same input as clearance_check (a, b, min_gap, limit) to mark its pairs, or pairs (a and b object ids from a clearance_check answer) to mark those. Returns the ids drawn and the pairs.',
+    inputSchema: obj({ ...CLR_IN, a: { ...CLR_IN.a, description: 'The first set (as clearance_check). Not needed when pairs are given.' }, pairs: { type: 'array', maxItems: 2000, items: obj({ a: { type: 'integer', minimum: 1 }, b: { type: 'integer', minimum: 1 } }, ['a', 'b']), description: 'Pairs from clearance_check, by object id; their nearest points are measured again.' } }),
+    preview: async (a) => { const pairs = markPlan(a); return { clouds: pairs.length, layer: 'Clearance', undo: PREFIX + 'Clearance' }; },
+    run: async (a) => {
+      if (!a.a && !a.pairs?.length) throw new ToolError('invalid_argument', 'Give a (and b) or pairs.', { next: ['Call clearance_check first, then pass its pairs.'] });
+      const pairs = markPlan(a);
+      const lay = doc.layers.get('Clearance');
+      if (lay && (lay.frozen || lay.locked)) throw new ToolError('conflict', 'Layer Clearance is ' + (lay.frozen ? 'frozen' : 'locked') + '.', { next: ['Thaw or unlock it (command_run LAYER).'], retry: 'after_change' });
+      const arc = revcloudArc(doc), ids = [];
+      doc.change(PREFIX + 'Clearance', () => {
+        if (!doc.layers.has('Clearance')) doc.addLayer({ name: 'Clearance', color: 1 });
+        for (const p of pairs) ids.push(doc.add({ layer: 'Clearance', ...revcloud(cloudFrame(p.point_a, p.point_b, arc * 1.5), true, arc) }).id);
+      });
+      view?.invalidate?.(true);
+      return { added: ids.map(String), pairs: pairs.length, layer: 'Clearance', undo: PREFIX + 'Clearance' };
     } });
   // ---- auto-dimension (0.8 EG.20): the plan AUTODIM applies (rules, no model)
   const ADIM_IN = obj({ ids: { type: 'array', maxItems: 100000, items: { type: 'integer', minimum: 1 }, description: 'Dimension only these objects (ids from objects_list); leave out for the whole drawing.' }, sides: { type: 'array', items: { type: 'string', enum: DIM_SIDES }, minItems: 1, maxItems: 4, uniqueItems: true, default: ['bottom', 'left'], description: 'Which sides of the drawing get chains and the overall dimension.' }, overall: { type: 'boolean', default: true, description: 'The overall width and height.' }, chain: { type: 'boolean', default: true, description: 'A string of dimensions between the level and plumb edges.' }, openings: { type: 'boolean', default: true, description: 'The width of gaps between collinear wall lines.' }, holes: { type: 'boolean', default: true, description: 'A diameter for each size of circle.' }, grid: { type: 'boolean', default: false, description: 'Spacing between grid lines along the top and right.' }, layer: { type: 'string', minLength: 1, maxLength: 255, default: 'Dimensions', description: 'Layer for the new dimensions (made if missing).' } });

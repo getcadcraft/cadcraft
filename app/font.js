@@ -211,6 +211,7 @@ export function inkRise(name, s) {
  * 12 % small. In the page the face the computer really draws is measured (a missing face falls back, and so does its ratio);
  * without a page, known faces' own ratios. null / built-in names → Helvetica's 0.718.
  */
+// i18n-ignore: font family names
 const CAPS = { arial: 0.716, calibri: 0.632, verdana: 0.727, tahoma: 0.727, 'segoe ui': 0.7, 'times new roman': 0.662, georgia: 0.693, cambria: 0.667, 'courier new': 0.571, consolas: 0.638, impact: 0.79, 'century gothic': 0.72, 'arial narrow': 0.716 };
 const capCache = new Map();
 let capCanvas = null;

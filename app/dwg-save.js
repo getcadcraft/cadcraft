@@ -36,7 +36,8 @@ import { dimGeometry, dimMeasure, dimTextPoint, dimLinePoints, DIM_DEFAULTS } fr
 import { PATTERNS, patternFamilies } from './hatch.js';
 import { gradOf, toRecord } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { clipXdata } from './vpclip.js';   // ORS.16: a clipped viewport's outline
-import { adjXdata } from './viewport-adjust.js';   // MW.87: a viewport's brightness, contrast, fade, saturation and hue
+import { adjXdata } from './viewport-adjust.js';
+import { vp3dXdata, viewDirectionOf, renderModeOf } from './viewport3d.js';   // MW.504: a viewport's 3D view and style   // MW.87: a viewport's brightness, contrast, fade, saturation and hue
 import { leaderGeometry, leaderStyle, landing, leaderLines, blockPlace } from './leader.js';   // ORS.15: + several leader lines, block content
 import { patternOf } from './linetypes.js';
 import { isXrefRoot } from './xref.js';
@@ -488,9 +489,9 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     const vh = lov ? 'CC' + (0x7C000000 + vpOverrides.length).toString(16).toUpperCase() : null;
     if (lov) vpOverrides.push({ h: vh, lov });
     const vclip = clipXdata(e);   // ORS.16: the outline, as extended data on the VIEWPORT
-    const vadj = adjXdata(e);   // MW.87: "CCADJ:…" in CADCRAFT's own extended data
+    const vadj = [...adjXdata(e), ...vp3dXdata(e)];   // MW.87: "CCADJ:…" in CADCRAFT's own extended data; MW.504: "CCVP3D:…" the 3D view and style
     const vx = vclip || vadj.length ? { ...(base.xdata || {}), ...(vclip || {}), ...(vadj.length ? { CADCRAFT: [...(base.xdata?.CADCRAFT || []), ...vadj.map((s) => [1000, s])] } : {}) } : null;
-    return { ...base, ...(vx ? { xdata: vx } : {}), ...(vh ? { handle: vh } : {}), ...(Number.isFinite(e.tw) && e.tw ? { twist: e.tw } : {}), type: 'VIEWPORT', center: P(e.x, e.y), width: e.w, height: e.h, viewCenter: dcsOf(e), viewTarget: P(0, 0), viewHeight: e.h / (e.s > 0 ? e.s : 1), id, status, ...(frz.length ? { frozenLayers: frz } : {}) };
+    return { ...base, ...(vx ? { xdata: vx } : {}), ...(vh ? { handle: vh } : {}), ...(Number.isFinite(e.tw) && e.tw ? { twist: e.tw } : {}), type: 'VIEWPORT', ...(e.view && e.view !== 'plan' ? { viewDirection: (([a, b, c]) => ({ x: a, y: b, z: c }))(viewDirectionOf(e)), renderMode: renderModeOf(e) } : {}), center: P(e.x, e.y), width: e.w, height: e.h, viewCenter: dcsOf(e), viewTarget: P(0, 0), viewHeight: e.h / (e.s > 0 ? e.s : 1), id, status, ...(frz.length ? { frozenLayers: frz } : {}) };
   }
 
   for (const b of doc.blocks.values()) {

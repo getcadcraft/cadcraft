@@ -101,3 +101,45 @@ export function setViewFields(vp, { view, style, vdir, vup } = {}) {
   if (style !== undefined) { const s = normStyle(style); if (s === 'hidden') delete vp.style; else vp.style = s; }
   return vp;
 }
+
+// ---- the file forms (lane 1): CadCraft's own record, and the view direction and render mode other programs read ----
+
+/** Does this viewport look at the 3D solids (a view other than plan)? */
+export const is3dViewport = (vp) => !!vp && vp.type === 'viewport' && normView(vp.view) !== 'plan';
+
+const num6 = (x) => String(Math.round(x * 1e6) / 1e6);
+/** "CCVP3D:view=…;style=…[;d=x,y,z;u=x,y,z]" for CadCraft's own extended data, or [] for a plan viewport (nothing written, as before). */
+export function vp3dXdata(vp) {
+  const view = normView(vp?.view);
+  if (view === 'plan') return [];
+  let s = 'CCVP3D:view=' + view + ';style=' + normStyle(vp.style);
+  if (Number.isFinite(vp.cz) && vp.cz) s += ';cz=' + num6(vp.cz);   // the target's height (the view looks at the target; plan viewports have none)
+  if (view === 'custom') { const b = viewBasis(vp); s += ';d=' + b.dir.map(num6).join(',') + ';u=' + (unit(vec3(vp.vup) || [0, 0, 1]) || [0, 0, 1]).map(num6).join(','); }
+  return [s];
+}
+/** The strings → { view, style, vdir?, vup? } or null. Anything unknown is read as plan (null). */
+export function vp3dFromStrings(strings) {
+  const s = (strings || []).map(String).find((v) => v.startsWith('CCVP3D:'));
+  if (!s) return null;
+  const got = new Map(s.slice(7).split(';').map((p) => { const i = p.indexOf('='); return [p.slice(0, i), p.slice(i + 1)]; }));
+  const view = got.get('view');
+  if (!VIEW_KEYS.includes(view) || view === 'plan') return null;
+  const v3 = (t) => { const a = String(t || '').split(',').map(Number); return a.length === 3 && a.every(Number.isFinite) ? a : null; };
+  const cz = Number(got.get('cz'));
+  return { view, style: normStyle(got.get('style')), ...(Number.isFinite(cz) && got.has('cz') ? { cz } : {}), ...(view === 'custom' ? { vdir: v3(got.get('d')), vup: v3(got.get('u')) } : {}) };
+}
+/** The view direction a file stores (DXF group 16): the way from the target to the eye; plan = straight down, as before. */
+export const viewDirectionOf = (vp) => viewBasis(vp).dir;
+/** DXF group 281 render mode: 0 = 2D optimised (a plan viewport), 1 wireframe, 2 hidden, 3 flat shaded, 5 flat shaded with edges. */
+export const renderModeOf = (vp) => (normView(vp?.view) === 'plan' ? 0 : { wireframe: 1, hidden: 2, shaded: 3, 'shaded-edges': 5 }[normStyle(vp.style)]);
+export const styleFromRenderMode = (m) => ({ 1: 'wireframe', 2: 'hidden', 3: 'shaded', 4: 'shaded', 5: 'shaded-edges', 6: 'shaded-edges' }[m] || 'hidden');
+/** A viewport from a file: the direction (and render mode) → its view fields; a plan direction (or none) leaves it a plan viewport. */
+export function setViewFromFile(vp, { dir, up, mode, strings } = {}) {
+  const own = vp3dFromStrings(strings);
+  if (own) { setViewFields(vp, own); if (own.cz) vp.cz = own.cz; return vp; }
+  const d = vec3(dir);
+  if (!d || !unit(d)) return vp;
+  const key = viewFromDirection(d, up);
+  if (key === 'plan') return vp;
+  return setViewFields(vp, { view: key, style: styleFromRenderMode(mode), vdir: d, vup: up });
+}

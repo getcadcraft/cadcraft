@@ -113,6 +113,8 @@ The choice is kept in this app's settings, not in the drawing; a finer choice ma
 
 ## Save and export
 
+To see the solids on a plotted sheet, give a sheet viewport a 3D view: see [Show the 3D solids in a viewport](topic:sheets-and-viewports). The viewport can take the direction the {{ui:3D}} tab looks in with {{ui:Use the 3D tab's view}}, and shows flat objects at their height as lines.
+
 Saving keeps the 3D model, in DWG and in DXF. Every face goes in as a 3D face on the layer `CC-3D`, so other programs show the solids, and CadCraft keeps its own exact copy in the file, which it reads back when you open the drawing again, with the 3D view as it was (camera, projection and visual style). 3D faces made by other programs come in on the 3D tab as loose faces, kept together as one group. A 3D face inside a block comes in once for each reference to that block in the model, placed and turned as the reference is; in the block itself, and on a sheet, a 3D face is drawn flat, as its outline.
 
 {{ui:Export}} in the 3D group downloads the solids alone: GLB for viewers and the web ({{cmd:GLBOUT}}), OBJ ({{cmd:OBJOUT}}) or STL for 3D printing, in millimeters ({{cmd:STLOUT}}). {{cmd:EXPORT3D}} asks which.

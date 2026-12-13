@@ -53,6 +53,7 @@ import { stretchRefused, stretchAllowed } from './libplace.js';
 const stretchWords = (axes) => axes.map((a) => t('props.stretch.' + a)).join(t('props.stretch.and'));
 import { visibilityOf, setVisibility } from './dyn-blocks.js';
 import { dynRefParams, setDynValues } from './dyn-values.js';   // 0.12 DB.7: a file's distances, points and flips can be set
+import { VIEW_KEYS, STYLES, normView, normStyle, setViewFields } from './viewport3d.js';   // MW.504: a viewport's 3D view and style
 import * as BPm from './blockparams.js';   // 0.12 PB.1: a parametric block's values, size tables and states in Properties
 
 export const VARIES = Symbol('varies');
@@ -366,6 +367,11 @@ const TYPES = {
     { key: 'vh', sec: 'geometry', kind: 'len', paper: true, gt0: true, get: (e) => e.h, set: (e, v) => ({ ...e, h: v }) },
     ...[['x', 'cx'], ['y', 'cy']].map(([a, k]) => ({ key: 'vview.' + a, sec: 'misc', kind: 'len', model: true, label: t('props.f.' + a), get: (e) => e[k],
       set: (e, v) => { if (e.locked) throw new PropError('props.err.vplocked'); return { ...e, [k]: v }; } })),
+    // MW.504: what the viewport shows of the 3D solids: the View (plan = the drawing) and, for a 3D view, the Visual style
+    { key: 'view3d', sec: 'misc', kind: 'choice', choices: (e) => VIEW_KEYS.filter((k) => k !== 'custom' || normView(e?.view) === 'custom').map((k) => [k, t('vp3d.view.' + k)]),
+      get: (e) => normView(e.view), set: (e, v) => { if (e.locked) throw new PropError('props.err.vplocked'); return setViewFields({ ...e }, { view: v }); } },
+    { key: 'style3d', sec: 'misc', kind: 'choice', choices: () => STYLES.map((k) => [k, t('vp3d.style.' + k)]), when: (e) => normView(e.view) !== 'plan',
+      get: (e) => normStyle(e.style), set: (e, v) => { if (e.locked) throw new PropError('props.err.vplocked'); return setViewFields({ ...e }, { style: v }); } },
     { key: 'on', sec: 'misc', kind: 'bool', get: (e) => e.on !== false, set: (e, v) => put(e, 'on', v ? undefined : false) },
     { key: 'locked', sec: 'misc', kind: 'bool', title: 'props.f.locked.title', get: (e) => !!e.locked, set: (e, v) => put(e, 'locked', v ? true : undefined) },
     { key: 'vname', sec: 'misc', kind: 'text', title: 'props.f.vname.title', get: (e) => e.vname || '', set: (e, v) => put(e, 'vname', String(v || '').trim().slice(0, 255) || undefined, undefined) },   // WL.11: view labels show it

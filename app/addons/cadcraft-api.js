@@ -8,7 +8,7 @@
  *           commands: { add, option, has, run }, toolbar: { group, menuItem }, props: { section },
  *           doc, engine, print, selection, select, onSelection(fn) → stop, zoomTo({min,max}), redraw, drawing: { afterChange }, data: { get, set },
  *           objects: { define, create, update, is, kindOf, dataOf, refresh },
- *           solids: { set, remove, apply, keys } (0.5, cad-mep: solids on the 3D tab kept in step with the drawing) }
+ *           solids: { set, remove, apply, keys, mesh } (0.5, cad-mep: solids on the 3D tab kept in step with the drawing) }
  * Everything an add-on registers is taken away again when it is switched off (api.onDeactivate).
  *
  * DOM-free except the toolbar/menu parts, which do nothing without a document: bin/test-cadcraft-addons.mjs runs it in Node
@@ -220,6 +220,29 @@ export function makeCadcraftApi(base, addon, ctx) {
         }
       });
       return out;
+    },
+    /**
+     * MW.639 (read only, no permission beyond reading the drawing): the triangles of the 3D tab, in DRAWING units, Z up.
+     * mesh({ picked }) → Promise<{ positions: Float32Array (9 numbers per triangle), count, units: millimetres per drawing unit, picked: number | null }>.
+     * picked absent/false = every solid, mesh and other program's solid that shows; picked = true = the placements picked on the 3D tab;
+     * picked = [placement ids] = those placements (solids from other programs have no id: only in "all").
+     */
+    async mesh({ picked = false } = {}, doc = ctx.doc) {
+      const M3 = doc?.model3d, k = M3 ? M3.k : 1;
+      const mm = { '': 1, inches: 25.4, feet: 304.8, millimeters: 1, centimeters: 10, meters: 1000, yards: 914.4 }[String(doc?.meta?.units || '')] ?? 1;
+      let ids = null;
+      if (picked === true) ids = (ctx.host?.ws3d?.th?.sel || []).filter((s) => s.t === 'i' && !(ctx.host.ws3d.th.path || []).length).map((s) => s.id);
+      else if (Array.isArray(picked)) ids = picked;
+      const parts = [];
+      if (M3 && !M3.empty) { const io = await import('../m3d/io.js'); parts.push(io.placementPositions(M3, ids)); }
+      if (!ids && doc?.solids?.length) {
+        const [ex, cc] = await Promise.all([import('../acis-export.js'), import('../acis/index.js')]);
+        for (const m of ex.solidTriangles(doc, cc, k)) { const a = new Float32Array(m.idx.length * 3); m.idx.forEach((v, i) => { a[3 * i] = m.pos[3 * v]; a[3 * i + 1] = m.pos[3 * v + 1]; a[3 * i + 2] = m.pos[3 * v + 2]; }); parts.push(a); }
+      }
+      const n = parts.reduce((s, a) => s + a.length, 0), positions = new Float32Array(n);
+      let o = 0;
+      for (const a of parts) { for (let i = 0; i < a.length; i++) positions[o + i] = a[i] / k; o += a.length; }   // meters → drawing units
+      return { positions, count: n / 9, units: mm, picked: ids ? ids.length : null };
     },
     /** The keys of this add-on's solids in the drawing. */
     keys(doc = ctx.doc) {

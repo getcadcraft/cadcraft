@@ -404,7 +404,8 @@ export function decodeRaster(rec) {
   if (rasters.has(rec)) return rasters.get(rec);
   let img = null;
   try {
-    if (rec.mime === 'image/bmp') img = decodeBmp(rec.bytes);
+    if (rec.mime === 'image/x-raster') img = rec.raster;   // MW.504: a picture made in the app (a viewport's shaded view): { w, h, rgb, alpha }
+    else if (rec.mime === 'image/bmp') img = decodeBmp(rec.bytes);
     else if (rec.mime === 'image/gif') img = decodeGif(rec.bytes);
     else if (rec.mime === 'image/tiff') {
       const r = readTiff(rec.bytes, 0);   // the first page
@@ -620,7 +621,7 @@ function toned(img, adj) {
 const bitmaps = new WeakMap();   // stored record → ImageBitmap | 'loading' | 'failed'
 /** What createImageBitmap takes for a record: the file itself, or (a TIFF, which browsers do not decode) its pixels. */
 function bitmapSource(rec) {
-  if (rec.mime !== 'image/tiff') return new Blob([rec.bytes], { type: rec.mime });
+  if (rec.mime !== 'image/tiff' && rec.mime !== 'image/x-raster') return new Blob([rec.bytes], { type: rec.mime });   // (MW.504: a viewport's shaded picture is raw pixels too)
   const img = decodeRaster(rec);
   if (!img) return null;
   const rgba = new Uint8ClampedArray(img.w * img.h * 4);

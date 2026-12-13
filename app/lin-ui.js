@@ -42,6 +42,7 @@ export function drawPreview(cv, doc, name) {
   for (const q of got.texts) {
     const st = q.style ? doc.textStyles?.get?.(q.style) : null;
     const px = Math.max(5, (st && st.h > 0 ? st.h : 1) * q.k * k);
+    // i18n-ignore: a CSS font value for the canvas
     g.font = `${px}px sans-serif`;
     g.fillText(q.s, X(q.x), mid - q.y * k);
   }

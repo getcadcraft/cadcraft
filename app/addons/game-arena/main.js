@@ -287,7 +287,7 @@ export function activate(api) {
       const notes = [];
       let lv;
       try { lv = level(doc, s2, (m) => { notes.push(m); api.print(m); }); } catch (err) { api.print(t('loading.err', { why: String(err && err.message || err) })); return; }
-      if (!lv.world) { api.print(t('loading.err', { why: 'no walls' })); return; }
+      if (!lv.world) { api.print(t('loading.err', { why: t('loading.no-walls') })); return; }
       st.world = lv.world; st.virtual = lv.virtual; st.name = lv.name;
       st.game = createGame(lv.world, { mode: s2.mode, bots: s2.bots, allies: s2.allies, difficulty: s2.difficulty, fragLimit: s2.first, seed: (Date.now() & 0xffff) || 1 });
       last = st.game; lastMeta = { mapName: lv.name };
@@ -309,7 +309,7 @@ export function activate(api) {
     function mapSheet() {
       if (!last) { api.print(t('draw.none')); return; }
       const when = new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'long' });
-      const r = drawSheet(doc, last, { when, ...(lastMeta || {}) });
+      const r = drawSheet(doc, last, { when, t, ...(lastMeta || {}) });
       api.print(t('sheet.done', { name: r.name, n: r.count }));
       endSurface(); doc.setSpace(r.layout);
       if (ui) ui.close();
@@ -344,10 +344,10 @@ export function activate(api) {
           else { const w = st.world, k = Math.min((sf.w - 40) / w.width, (sf.h - 40) / w.height), ox = (sf.w - w.width * k) / 2, oy = (sf.h + w.height * k) / 2; st.planFit = { k, ox, oy }; toScreen = (x, y) => ({ x: ox + x * k, y: oy - y * k }); st.virtualPlan = true; }
           const virtual = st.virtual || !(v && sf.kind === 'canvas');
           // in a virtual plan the drawing's units are metres (unit 1): the game's own toDrawing would scale them, so use the fit directly
-          const world = st.world, view = { width: sf.w, height: sf.h, mouse: st.mouse, paused: st.paused && st.playing, message, virtual };
+          const world = st.world, view = { t, width: sf.w, height: sf.h, mouse: st.mouse, paused: st.paused && st.playing, message, virtual };
           if (virtual && st.planFit) { const fit = st.planFit; const shim = { ...world, toDrawing: (x, y) => ({ x, y }) }; drawPlan(c2, { ...g, world: shim }, view, (x, y) => ({ x: fit.ox + x * fit.k, y: fit.oy - y * fit.k })); }
           else drawPlan(c2, g, view, toScreen);
-        } else drawFrame(c2, g, { width: sf.w, height: sf.h, paused: st.paused && st.playing, minimap: st.minimap, message, board: st.board });
+        } else drawFrame(c2, g, { t, width: sf.w, height: sf.h, paused: st.paused && st.playing, minimap: st.minimap, message, board: st.board });
       } else { c2.fillStyle = '#0c2f63'; c2.fillRect(0, 0, sf.w, sf.h); }
     };
 
@@ -394,7 +394,7 @@ export function activate(api) {
     if (!last) { api.print(t('draw.none')); return; }
     if (ui) { ui.close(); }
     const when = new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'long' });
-    const r = drawSheet(api.doc, last, { when, ...(lastMeta || {}) });
+    const r = drawSheet(api.doc, last, { when, t, ...(lastMeta || {}) });
     api.doc.setSpace(r.layout);
     api.print(t('sheet.done', { name: r.name, n: r.count }));
   }, { noRepeat: true });

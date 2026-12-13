@@ -4,9 +4,11 @@
  * (DOM-free). CANONICAL COPY: CadCraft keeps a byte-identical copy (cadcraft/dev/params.js; its test
  * checks it) — change both or neither. Imports only ./expr.js.
  *
- *   params = { vars: [{ name, expr, note?, from?, slider?, fav? }], links: [{ target, expr }], shared? }
+ *   params = { vars: [{ name, expr, note?, from?, slider?, fav?, scale? }], links: [{ target, expr }], shared? }
  *
  *   `fav` (true, written only when set) marks a favourite (0.14 MW.227).
+ *   `scale` (false, written only when set) marks a size that Keeps its value when a configuration is made by a factor; absent = Scales
+ *            (0.14 MW.378; a reader that does not know the key ignores it).
  *   `shared` (0.14 MW.227) is a copy of a parameter file several documents take their sizes from:
  *            { id, name, hash, readAt, vars: [{ name, expr, note? }] }. Its names are used like local ones; a local
  *            variable of the same name wins; nothing here writes to it (allVars, sharedOnly). A target an app marks
@@ -214,6 +216,7 @@ export function readParams(raw, { targetKeys = null } = {}) {
     const slider = cleanSlider(v.slider);
     if (slider) g.slider = slider;
     if (v.fav === true) g.fav = true;
+    if (v.scale === false) g.scale = false;
     out.vars.push(g);
   }
   const seen = new Set();
@@ -461,7 +464,7 @@ export function driveVar(p, name, value, { prefer = null } = {}) {
 // ---------------------------------------------------------------- editing helpers (mutate p; callers wrap them in one undo step)
 
 /** Add or change a variable. → { ok } | { ok: false, error }. */
-export function setVar(p, name, expr, { note, rename, from, slider, fav } = {}) {
+export function setVar(p, name, expr, { note, rename, from, slider, fav, scale } = {}) {
   const r = parse(expr);
   if (!r.ok) return { ok: false, error: r.error };
   const before = cloneParams(p);
@@ -491,6 +494,7 @@ export function setVar(p, name, expr, { note, rename, from, slider, fav } = {}) 
   if (from !== undefined) { const f = cleanFrom(from); if (f) v.from = f; else delete v.from; }
   if (slider !== undefined) { const s = cleanSlider(slider); if (s) v.slider = s; else delete v.slider; }
   if (fav !== undefined) { if (fav === true) v.fav = true; else delete v.fav; }
+  if (scale !== undefined) { if (scale === false) v.scale = false; else delete v.scale; }   // 0.14 MW.378
   const ev = evaluateVars(p);
   if (ev.errors.has(name) && /each other|itself/.test(ev.errors.get(name))) { const error = ev.errors.get(name); undo(); return { ok: false, error, cycle: true }; }
   return { ok: true };
@@ -565,11 +569,13 @@ export function readDesignTable(csv, p) {
   const head = cells[0].map((h) => h.trim());
   const named = /^(name|config|configuration)$/i.test(head[0]);
   const all = named ? head.slice(1) : head;
-  const cols = [], valueAt = [], sourceAt = new Map();
+  const cols = [], valueAt = [], sourceAt = new Map(), scaleAt = new Map();
   for (let j = 0; j < all.length; j++) {
     const c = all[j];
     const m = /^(\S+) +source( +(?:note|link|page|quote))?$/i.exec(c);
-    if (m && varByName(p, m[1])) {
+    const sm = /^(\S+) +scales$/i.exec(c);   // 0.14 MW.378: "<name> scales": yes / no
+    if (sm && varByName(p, sm[1])) scaleAt.set(sm[1], j + (named ? 1 : 0));
+    else if (m && varByName(p, m[1])) {
       const s = sourceAt.get(m[1]) || {};
       s[m[2] ? ({ note: 'how' })[m[2].trim().toLowerCase()] || m[2].trim().toLowerCase() : 'kind'] = j + (named ? 1 : 0);
       sourceAt.set(m[1], s);
@@ -583,6 +589,12 @@ export function readDesignTable(csv, p) {
     const x = (j) => cell(j).replace(/^'(?='*[=+\-@\t\r])/, '');
     const from = cleanFrom({ kind: cell(at.kind).toLowerCase(), how, link: x(at.link), page: x(at.page), quote: x(at.quote) });
     if (from) sources.set(n, from);
+  }
+  const scales = new Map();   // name → false (no: Keeps) | true (yes: Scales); the first filled cell counts, others are ignored
+  for (const [n, j] of scaleAt) for (let r = 1; r < cells.length; r++) {
+    const x = (cells[r][j] ?? '').trim().toLowerCase();
+    if (/^(no|n|false|0|keeps?)$/.test(x)) { scales.set(n, false); break; }
+    if (/^(yes|y|true|1|scales?)$/.test(x)) { scales.set(n, true); break; }
   }
   const rows = [];
   for (let r = 1; r < cells.length; r++) {
@@ -598,7 +610,7 @@ export function readDesignTable(csv, p) {
     });
     rows.push({ name, overrides });
   }
-  return { ok: true, rows, columns: cols, sources };
+  return { ok: true, rows, columns: cols, sources, scales };
 }
 /** One CSV line → its cells. `seps`: the characters that part cells. */
 export function splitCsv(line, seps = ',;\t') {

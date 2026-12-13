@@ -47,6 +47,9 @@ import { namedDoc, namedEntities } from './stb.js';   // ORS3.2: named plot styl
 import { hatchLines } from './hatch.js';
 import { gradientBands } from './hatch-gradient.js';   // ORS.7: gradient fills plot as flat bands
 import { viewportOutline } from './vpclip.js';   // ORS.16: clipped viewports
+import { is3dViewport, normStyle } from './viewport3d.js';   // MW.504: a viewport that shows the 3D solids
+import { viewLines, viewPicture, flatPaper } from './viewport3d-draw.js';
+import { flatOf, solidsShown } from './viewport3d-flat.js';
 import { readTtf, FontUse, fontObjects, missingGlyphs } from './pdf-font.js';
 import { loadStyleFont } from './pdf-textfont.js';   // ORS3.3: the font a text style names
 import { escXml as xml } from './util.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
@@ -55,6 +58,8 @@ import { frozenKey } from './walk.js';
 import { txPrim, txEntity, entityBounds, mInverse } from './geom.js';
 import { PICTURE_KINDS, MAX_PICTURE_BYTES, pictureFileSize, bmpParts, tiffParts, jfifDensity, jpegQuality } from './plot-pictures.js';   // MW.192
 
+/** MW.504: the resolution a shaded 3D viewport is written at (dots per inch), and the most pixels on a side; the help says both. */
+export const v3dDpi = 300, V3D_MAX_PX = 4096;
 export const PEN_WIDTHS = [0.13, 0.18, 0.25, 0.35, 0.5, 0.7];
 const MARGIN = 5;   // mm round a model plot (most printers cannot print to the edge)
 
@@ -83,6 +88,10 @@ export function layoutSheet(doc, layout, frame) {
     if (e.type !== 'viewport' || e.on === false) continue;   // a viewport turned off plots its frame only (P.7)
     // the layers frozen in this viewport are left out of its view (VP.1)
     const adj = adjOfViewport(e);   // MW.87
+    if (is3dViewport(e)) {   // MW.504: the 3D solids through this viewport (no 2D model objects); drawn in displayListSteps
+      views.push({ clip: viewportOutline(e).map((q) => mApply(toMm, q)), m: toMm, entities: [], v3d: { vp: e, model: doc.model3d, doc, k: doc.model3d?.k || 0.001, mm: toMm, sc: k }, ...(adj ? { adj } : {}) });
+      continue;
+    }
     views.push({ cloud: true, clip: viewportOutline(e).map((q) => mApply(toMm, q)) /* ORS.16: its outline */, m: mMul(toMm, viewportMatrix(e)), entities: seenBy(e), frozen: frozenSet(e, !!doc.meta?.floors, vpLtScale(doc, e)), ...(adj ? { adj } : {}) });
   }
   views.push({ clip: null, m: toMm, entities: layout.entities.values() });
@@ -169,7 +178,7 @@ export function setPlotCloud(fn) { cloudSource = fn; }
 
 export function displayList(doc, sheet, opts = {}) { return runNow(displayListSteps(doc, sheet, opts)); }
 /** displayList as steps (slices.js): `await runSliced(displayListSteps(…))` makes the same list without holding the page (the plot dialog's preview). */
-export function* displayListSteps(doc, sheet, { mono = true, style, cloud, shareBlocks = false, gradientDpi = 0 } = {}) {   // gradientDpi > 0: a gradient's flat bands at most a few dots wide at that resolution (DWF)   // ORS2.12: shareBlocks = repeated blocks as shared forms (PDF writers only; see plotblocks.js)
+export function* displayListSteps(doc, sheet, { mono = true, style, cloud, shareBlocks = false, gradientDpi = 0, cull = 0 } = {}) {   // cull (mm): the simplified preview leaves out blocks smaller than this on the paper   // gradientDpi > 0: a gradient's flat bands at most a few dots wide at that resolution (DWF)   // ORS2.12: shareBlocks = repeated blocks as shared forms (PDF writers only; see plotblocks.js)
   // the point cloud under the model (FX.297): in a model plot and in each viewport, never in paper space; only the drawing it was attached to
   const pc = cloud === undefined ? cloudSource?.() : cloud;
   const cloudOf = pc && pc.has?.() && pc.visible && pc.doc === doc ? pc : null;
@@ -261,7 +270,29 @@ export function* displayListSteps(doc, sheet, { mono = true, style, cloud, share
       picture(p) { const rec = findPicture(doc, p.file); if (rec) { pictures.push({ ...(v.adj ? pictureThrough(p, v.adj) : p), layer: cur }); files.set(p.file, rec); } },   // 0.5 WL.13/14: only pictures whose file CadCraft has
       // a PDF underlay (0.7 D7.24) prints as the vectors and text of its page (`await preparePdfs(doc)` reads them first)
       pdf(p) { const rec = findPdf(doc, p.file), vec = rec && peekVector(rec, p.page, p.layers); if (vec) emitPdf(vec, p, this); },
-    }, { m: v.m, plot: true, frozen: v.frozen || null, penLt: table.pens && Object.keys(table.pens).length ? (c) => penStyleOf(table, c).lt : null, ltTable: table.ltScale > 0 ? table.ltScale : 1 });
+    }, { m: v.m, plot: true, frozen: v.frozen || null, penLt: table.pens && Object.keys(table.pens).length ? (c) => penStyleOf(table, c).lt : null, ltTable: table.ltScale > 0 ? table.ltScale : 1, cull });
+    if (v.v3d) {   // MW.504: lines as vector strokes (mm on the sheet), the shaded picture at the plot's resolution, both inside the viewport's clip
+      const { vp, model, k, mm, sc: toMm } = v.v3d, style = normStyle(vp.style), has = !!model && !model.empty, solids = has && solidsShown(vp), shaded = style === 'shaded' || style === 'shaded-edges';
+      if (shaded && solids) {
+        const o = viewportOutline(vp), box = { x0: Math.min(...o.map((q) => q.x)), y0: Math.min(...o.map((q) => q.y)), x1: Math.max(...o.map((q) => q.x)), y1: Math.max(...o.map((q) => q.y)) };
+        const pic = viewPicture(model, vp, k, { box, pxPerUnit: v3dDpi / 25.4 * toMm, maxPx: V3D_MAX_PX, solids }), p0 = mApply(mm, { x: box.x0, y: box.y0 });
+        if (pic) {
+          const file = '*viewport3d:' + (vp.id ?? '') + ':' + pic.w + 'x' + pic.h, mmW = (box.x1 - box.x0) * toMm, mmH = (box.y1 - box.y0) * toMm;
+          files.set(file, { mime: 'image/x-raster', raster: { w: pic.w, h: pic.h, rgb: pic.rgb, alpha: pic.alpha }, bytes: new Uint8Array(0), name: file });
+          pictures.push({ file, place: { x: p0.x, y: p0.y, ux: 1, uy: 0, vx: 0, vy: 1, w: mmW, h: mmH }, alpha: 1, layer: cur });
+        }
+      }
+      const p = pen('ink', 0.25), l = strokeList(tone(p.color), p.lw, 1, p.cap, p.join);
+      if (style !== 'shaded' && solids) {
+        const L = viewLines(model, vp, k, { wire: style === 'wireframe', solids });
+        for (const q of [...L.visible, ...L.hidden]) { const a = mApply(mm, { x: q[0], y: q[1] }), b = mApply(mm, { x: q[2], y: q[3] }); l.push({ k: 'L', x1: a.x, y1: a.y, x2: b.x, y2: b.y }); }
+      }
+      try {   // the flat objects at their elevations (lines, arcs, hatch outlines as lines; text upright at its projected place)
+        const F = flatPaper(vp, k, flatOf(v.v3d.doc, vp)), sv = vp.s > 0 ? vp.s : 1;
+        for (const q of F.lines) { const a = mApply(mm, { x: q[0], y: q[1] }), b = mApply(mm, { x: q[2], y: q[3] }); l.push({ k: 'L', x1: a.x, y1: a.y, x2: b.x, y2: b.y }); }
+        for (const tx of F.texts) { const a = mApply(mm, { x: tx.x, y: tx.y }); texts.push({ color: inkv(tx.color || 'ink'), ink7: inkv('ink'), e: { ...tx.e, x: a.x, y: a.y, h: (Number(tx.e.h) || 2.5) * sv * toMm }, alpha: 1, layer: cur }); }
+      } catch { /* a flat object that cannot be shown does not stop the solids */ }
+    }
     let cloudDots = null;
     if (cloudOf && v.cloud && v.m) {
       const pts = v.clip && v.clip.length ? v.clip : [{ x: 0, y: 0 }, { x: sheet.w, y: sheet.h }];

@@ -28,10 +28,15 @@ import { FL_DEAD, FL_HIDE, FL_SHARP, FL_SEAM } from './mesh.js';
 import { sunPosition } from './sun.js';
 import { Camera } from './camera.js';
 import { dimLayout, dimTextBox, dimText, dimTextSize, sectionLayout } from './infer.js';
+import { clipPlanes as boxClipPlanes, boxFaces } from './section-box.js';   // 0.14 MW.317
+import { drawSectionBox } from './section-box-tool.js';
 import { formatLength } from './units.js';
+import { pinLines } from './pinned-sizes.js';   // 0.14 MW.466
+import { resolveStyle, tagStyleId, styleById, cutSegments, ribbons } from './section-styles.js';   // 0.14 MW.487
 import { viewImage } from './viewimage.js';
 import { stereoEyes, StereoPass } from './stereo-view.js';   // 0.13 MW.44
 import { floorGridLines } from './view-floor-mc.js';   // 0.13 ORS4.33
+import { beamCone, beamRing, beamStrength } from './beams-mc.js';   // 0.14 MW.597
 
 const KIND_COLOR = {
   end: '--layer-green', mid: '--layer-cyan', center: '--layer-blue', edge: '--layer-red', face: '--layer-blue', guide: '--ink-2', guidept: '--ink-2',
@@ -744,12 +749,22 @@ export class View3D {
     const cut = this.model.activeCut ? this.model.activeCut() : null;
     this.clip.length = 0;
     if (cut) this.clip.push(new THREE.Plane(new THREE.Vector3(-cut.n[0], -cut.n[1], -cut.n[2]), dot(cut.n, cut.p)));
+    // 0.14 MW.317: the section box keeps what is inside it: six planes, a fragment outside any one is cut (three.js default, not clipIntersection)
+    const sbox = this.model.activeBox ? this.model.activeBox() : null;
+    // the same plane objects every build: the cap materials are kept from build to build and hold these arrays
+    this._bp ||= Array.from({ length: 6 }, () => new THREE.Plane());
+    this._bOwn ||= this._bp.map((p) => [p]);
+    this._bOthers ||= this._bp.map((p) => this._bp.filter((q) => q !== p));
+    if (sbox) boxClipPlanes(sbox).forEach((q, i) => this._bp[i].set(new THREE.Vector3(q.n[0], q.n[1], q.n[2]), q.c));
+    this.boxPlanes = sbox ? this._bp : null;
+    if (this.boxPlanes) this.clip.push(...this.boxPlanes);
     const solids = [];   // closed geometry the cut passes through gets a filled cap
     const offTags = this.model.hiddenTags ? this.model.hiddenTags() : new Set();   // 0.4 M6: placements with a hidden tag
     // 0.7.1 (MC-KEYS-COMMANDS): u.hideRest draws only the open group or component (nothing faded around it); u.showHidden draws
     // hidden placements faded (ghost) — the presentation view shows the model as it is, so neither applies there
     const hideRest = !!u.hideRest && u.path.length > 0 && !u.present, showHidden = !!u.showHidden && !u.present;
-    const addDef = (def, parent, path, depth, dflt = null, wm = IDENT, ghost = false) => {
+    const cutters = this.model.cutterDefs ? this.model.cutterDefs() : new Set();
+    const addDef = (def, parent, path, depth, dflt = null, wm = IDENT, ghost = false, ss = null) => {   // ss (0.14 MW.487): {own, tag} section style ids from the placements around
       if (depth > 32) return;
       live.add(def.id + '|' + (dflt || ''));
       const g = this.geometryOf(this.softShadow?.get(def.id) || def, dflt);
@@ -759,26 +774,28 @@ export class View3D {
       const active = u.present || (path.length >= u.path.length && u.path.every((x, i) => path[i] === x));
       const m = active && !ghost ? mats.on : mats.off;
       const own = active || !hideRest;   // its own faces and edges (its placements are visited either way: the open one is inside)
-      if (own && g.hasFaces && st.mode !== 'wire' && !def.lattice) {   // a lattice cage (MD.3) shows as wires only
+      const cutter = cutters.has(def.id);   // 0.14 MW.514: the cutter of a Boolean on a group is drawn as an outline, not solid
+      if (own && g.hasFaces && st.mode !== 'wire' && !def.lattice && !cutter) {   // a lattice cage (MD.3) shows as wires only
         const f = new THREE.Mesh(g.faces, m.front);
         f.castShadow = st.shadows; f.receiveShadow = st.shadows;
         parent.add(f);
-        if (cut && st.mode !== 'xray' && this.closedDef(def, g)) solids.push(f);
+        if ((cut || sbox) && st.mode !== 'xray' && this.closedDef(def, g)) { f.userData.secStyle = ss ? (resolveStyle(this.model, ss.own, ss.tag)?.id || 0) : 0; solids.push(f); }
         if (m.back) { const b = new THREE.Mesh(g.faces, m.back); b.castShadow = false; b.receiveShadow = st.shadows; parent.add(b); }
         // library materials (0.5 RC.7): textured in the shaded style of the open context; elsewhere drawn like other faces
-        const closed = cut && st.mode !== 'xray' && this.closedDef(def, g);
+        const closed = (cut || sbox) && st.mode !== 'xray' && this.closedDef(def, g);
         for (const x of g.mats || []) {
-          const textured = x.id.startsWith('uv:') ? this.uvMaterial(x.id) : active && st.mode === 'shaded' ? this.textures?.material(x.id) : null;
+          let textured = x.id.startsWith('uv:') ? this.uvMaterial(x.id) : active && st.mode === 'shaded' ? this.textures?.material(x.id) : null;
+          if (textured && def.maps && this.mapMaterial && !x.id.startsWith('uv:')) textured = this.mapMaterial(textured, def.maps);   // 0.14 MW.596: baked normal and occlusion pictures
           const tm = new THREE.Mesh(x.geometry, textured ? (x.tinted ? this.tintedMaterial(textured) : textured) : m.front);
           tm.castShadow = st.shadows; tm.receiveShadow = st.shadows;
           parent.add(tm);
-          if (closed) solids.push(tm);
+          if (closed) { tm.userData.secStyle = ss ? (resolveStyle(this.model, ss.own, ss.tag)?.id || 0) : 0; solids.push(tm); }
           const bm = textured ? m.texBack : m.back;
           if (bm) { const b = new THREE.Mesh(x.geometry, bm); b.castShadow = false; b.receiveShadow = st.shadows; parent.add(b); }
         }
         if (this.decals && st.mode === 'shaded') for (const o of this.decals(def, path)) { o.receiveShadow = st.shadows; parent.add(o); }   // 0.7 MT.6
       }
-      if (own && (st.edges || st.mode === 'wire')) parent.add(new THREE.LineSegments(g.edges, m.edge));
+      if (own && (st.edges || st.mode === 'wire' || cutter)) parent.add(new THREE.LineSegments(g.edges, m.edge));
       if (own && u.softDashed && !u.present) { const dg = this.dashedOf(g); if (dg) parent.add(new THREE.LineSegments(dg, this.dashMaterial(!active || ghost))); }
       for (const [iid, inst] of def.insts) {
         const d = this.model.def(inst.def);
@@ -789,12 +806,17 @@ export class View3D {
         grp.userData.base = inst.m;
         (this.defGroups.get(inst.def) || this.defGroups.set(inst.def, []).get(inst.def)).push(grp);
         parent.add(grp);
-        addDef(d, grp, [...path, iid], depth + 1, inst.color || dflt, mmul4(wm, inst.m), ghost || !!inst.hidden);
+        addDef(d, grp, [...path, iid], depth + 1, inst.color || dflt, mmul4(wm, inst.m), ghost || !!inst.hidden,
+          cut && (inst.secStyle || inst.tag || ss) ? { own: inst.secStyle || ss?.own, tag: (inst.tag && tagStyleId(this.model, inst.tag)) || ss?.tag } : null);
       }
     };
     addDef(this.model.root, this.root, [], 0);
     this.bb = box;
-    if (cut && solids.length) this.addCaps(solids, cut);
+    if (cut && solids.length) this.addCaps(solids, cut, !!u.present);
+    else if (sbox && solids.length) {   // one cap per box face: each cap is cut by the other five planes, so it cannot leak outside the box
+      const fs = boxFaces(sbox);
+      fs.forEach((fc, i) => this.addCaps(solids, { p: fc.n.map((x) => x * fc.d), n: fc.n }, !!u.present, { own: this._bOwn[i], others: this._bOthers[i], key: i }));
+    }
     if (extra) { this.root.updateMatrixWorld(true); return; }
     // geometry not drawn now is kept while its definition is still in the model (hidden, or another colour of it): showing
     // it again is then immediate. What was deleted or replaced goes.
@@ -818,31 +840,68 @@ export class View3D {
    * drawn into the stencil only, back faces adding 1 and front faces taking 1 away, clipped by the cut; then a quad on
    * the plane paints the cap colour where the stencil is not 0 — where the plane passes through a solid.
    */
-  addCaps(solids, cut) {
-    const stencil = (side, op) => new THREE.MeshBasicMaterial({ side, clippingPlanes: this.clip, depthWrite: false, depthTest: false, colorWrite: false,
+  addCaps(solids, cut, present = false, part = null) {
+    // part (0.14 MW.317, a section box face): own = the plane the stencil counts behind, others = the five that cut the cap; key keeps the materials apart
+    const pk = part ? ':b' + part.key : '';
+    const stencil = (side, op) => new THREE.MeshBasicMaterial({ side, clippingPlanes: part ? part.own : this.clip, depthWrite: false, depthTest: false, colorWrite: false,
       stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op });
-    const back = this.xmat('capback', () => stencil(THREE.BackSide, THREE.IncrementWrapStencilOp)), front = this.xmat('capfront', () => stencil(THREE.FrontSide, THREE.DecrementWrapStencilOp));
-    for (const m of solids) for (const mat of [back, front]) {
-      const sm = new THREE.Mesh(m.geometry, mat);
-      sm.renderOrder = 20;
-      sm.frustumCulled = false;
-      m.parent.add(sm);
-    }
+    const back = this.xmat('capback' + pk, () => stencil(THREE.BackSide, THREE.IncrementWrapStencilOp)), front = this.xmat('capfront' + pk, () => stencil(THREE.FrontSide, THREE.DecrementWrapStencilOp));
     const bb = this.bb;
     const size = bb ? dist(bb.min, bb.max) * 2 + 1 : 100;
-    const capMat = this.xmat('cap', () => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide,
-      stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp,
-      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-    capMat.color.set(this.c.cap);
-    const cap = new THREE.Mesh(new THREE.PlaneGeometry(size, size), capMat);
     const c = bb ? mul(add(bb.min, bb.max), 0.5) : cut.p;
     const at = sub(c, mul(cut.n, dot(sub(c, cut.p), cut.n)));
-    cap.position.set(at[0], at[1], at[2]);
-    cap.lookAt(at[0] + cut.n[0], at[1] + cut.n[1], at[2] + cut.n[2]);
-    cap.renderOrder = 21;
-    cap.onAfterRender = (r) => r.clearStencil();
-    cap.userData.cap = true;
-    this.root.add(cap);
+    // 0.14 MW.487: one stencil pass and one cap per look: the solids are grouped by the section style they resolve to (0 = the plane's own look)
+    const groups = new Map();
+    for (const m of solids) { const k = m.userData.secStyle || 0; (groups.get(k) || groups.set(k, []).get(k)).push(m); }
+    let order = 20;
+    for (const [k, list] of groups) {
+      const sty = k ? styleById(this.model, k) : null;
+      const fill = sty ? sty.fill : this.c.cap;   // null: a style with no fill
+      if (fill) {
+        for (const m of list) for (const mat of [back, front]) {
+          const sm = new THREE.Mesh(m.geometry, mat);
+          sm.renderOrder = order;
+          sm.frustumCulled = false;
+          m.parent.add(sm);
+        }
+        const capMat = this.xmat((sty ? 'cap:' + fill : 'cap') + pk, () => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, clippingPlanes: part ? part.others : null,
+          stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp,
+          polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+        capMat.color.set(fill);
+        const cap = new THREE.Mesh(new THREE.PlaneGeometry(size, size), capMat);
+        cap.position.set(at[0], at[1], at[2]);
+        cap.lookAt(at[0] + cut.n[0], at[1] + cut.n[1], at[2] + cut.n[2]);
+        cap.renderOrder = order + 1;
+        cap.onAfterRender = (r) => r.clearStencil();
+        cap.userData.cap = true;
+        this.root.add(cap);
+        order += 2;
+      }
+      // the outline of the cut (not in the presentation view, which hides outlines): flat ribbons in the plane, as wide as the style's weight
+      // times a thousandth of the model's size, drawn over the cap
+      if (sty && sty.outline && !present) {
+        this.root.updateMatrixWorld(true);
+        const segs = [];
+        for (const m of list) {
+          const g = m.geometry, pos = g.attributes.position?.array;
+          if (pos) cutSegments(pos, g.index ? g.index.array : null, m.matrixWorld.elements, cut, segs);
+        }
+        if (segs.length) {
+          const w = sty.weight * (bb ? dist(bb.min, bb.max) : 10) / 1000;
+          const tri = ribbons(segs, cut.n, w);
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3));
+          const mat = this.xmat('capline:' + sty.outline, () => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+          mat.color.set(sty.outline);
+          const ol = new THREE.Mesh(geo, mat);
+          ol.renderOrder = order + 1;
+          ol.frustumCulled = false;
+          ol.userData.cap = true;
+          this.root.add(ol);
+          order += 2;
+        }
+      }
+    }
   }
 
   /** A material for the extras, kept from build to build (a new one would mean compiling its shader again): one per key. */
@@ -1031,6 +1090,7 @@ export class View3D {
     tc.projectionMatrix.fromArray(this.cam.proj());
     tc.projectionMatrixInverse.copy(tc.projectionMatrix).invert();
     this.syncGhost(u.overlay?.ghost);
+    this.syncBeams();   // 0.14 MW.597
     if (this._dashMats) for (const m of this._dashMats) m.scale = 1 / (this.cam.pixelSize() || 1);   // dashes keep their length in pixels
     this.drawScene(tc);
     this.drawOverlay(u);
@@ -1065,7 +1125,8 @@ export class View3D {
         const over = this.over, dpr = this.dpr, tmp = document.createElement('canvas');
         tmp.width = g.canvas.width; tmp.height = g.canvas.height;
         this.over = tmp; this.dpr = pr;
-        try { this.drawOverlay(u); } finally { this.over = over; this.dpr = dpr; }
+        const hits = this.pinHits;
+        try { this.drawOverlay(u); } finally { this.over = over; this.dpr = dpr; this.pinHits = hits; }
         g.drawImage(tmp, 0, 0);
       },
     });
@@ -1106,6 +1167,58 @@ export class View3D {
     for (const o of this.ghost.children) o.material.color.set(this.c.sel);
     this.ghost.matrix.fromArray(ghost.m);
     this.ghost.matrixWorldNeedsUpdate = true;
+  }
+
+  /**
+   * 0.14 MW.597: a soft cone of light for each spotlight that is on, when the file's beams setting is on (model.beams = {on, haze, cap}).
+   * Apex at the lamp, axis the lamp's aim, half-angle half the beam, as long as the first thing on the axis (a ray through this view's
+   * own meshes) or the throw cap. Additive, depth-tested, no depth write, fading toward the rim and along the length. A part of this
+   * view's scene only (not the model: never picked, snapped to, saved or rendered); built again only when the lamps, the setting or the
+   * model changed. Pictures of the view (png) include it; rendered pictures have their own fog.
+   */
+  syncBeams() {
+    const b = this.model.beams, on = !!(b && b.on && b.haze > 0);
+    const spots = on ? [...this.model.lights.entries()].filter(([, L]) => L.kind === 'spot' && L.on) : [];
+    const bg = new THREE.Color(this.c.bg), lightBg = 0.2126 * bg.r + 0.7152 * bg.g + 0.0722 * bg.b > 0.5;   // light sheet: light cannot add to white, so the haze is laid over it instead
+    const sig = on && spots.length ? this.model.version + '|' + this.builtFor + '|' + lightBg + '|' + JSON.stringify([b, spots]) : '';
+    if (sig === this._beamSig) return;
+    this._beamSig = sig;
+    if (this.beamGroup) {
+      this.scene.remove(this.beamGroup);
+      for (const o of this.beamGroup.children) { o.geometry.dispose(); o.material.dispose(); }
+      this.beamGroup = null;
+    }
+    if (!sig) return;
+    const g = new THREE.Group();
+    this.beamGroup = g;
+    const ray = new THREE.Raycaster(), meshes = [];
+    this.root.traverse((o) => { if (o.isMesh && o.visible) meshes.push(o); });
+    this.root.updateMatrixWorld(true);
+    for (const [, L] of spots) {
+      ray.set(new THREE.Vector3(...L.p), new THREE.Vector3(...L.dir).normalize());
+      ray.far = b.cap;
+      const hit = meshes.length ? ray.intersectObjects(meshes, false)[0] : null;
+      const cone = beamCone(L, hit ? hit.distance : null, b.cap);
+      if (!cone) continue;
+      const rim = beamRing(cone, 48), pos = new Float32Array((rim.length + 1) * 3), tt = new Float32Array(rim.length + 1), idx = [];
+      pos.set(cone.apex, 0);
+      rim.forEach((p, i) => { pos.set(p, (i + 1) * 3); tt[i + 1] = 1; idx.push(0, 1 + i, 1 + ((i + 1) % rim.length)); });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('along', new THREE.BufferAttribute(tt, 1));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { col: { value: new THREE.Color(cone.color).multiplyScalar(lightBg ? 0.8 : 1) }, k: { value: beamStrength(L, b.haze) * (lightBg ? 0.6 : 1) } },
+        vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vT; attribute float along;\nvoid main(){ vec4 w = modelMatrix * vec4(position,1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); vT = along; gl_Position = projectionMatrix * viewMatrix * w; }',
+        fragmentShader: 'uniform vec3 col; uniform float k; varying vec3 vN; varying vec3 vV; varying float vT;\nvoid main(){ float f = abs(dot(normalize(vN), normalize(vV))); float a = k * 0.7 * pow(f, 1.2) * (1.0 - 0.6 * vT); gl_FragColor = vec4(col, a); }',
+        transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, blending: lightBg ? THREE.NormalBlending : THREE.AdditiveBlending,
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.renderOrder = 800; m.frustumCulled = false; m.raycast = () => {}; m.userData.beam = true;
+      g.add(m);
+    }
+    this.scene.add(g);
   }
 
   /** model.bbox(def, m) for the overlay, kept until the model changes (it is drawn on every frame of a camera move). */
@@ -1152,8 +1265,13 @@ export class View3D {
     if (u.guidesOn !== false && !u.present) for (const gp of this.model.guides.values()) if (gp.kind === 'point') this.cross(g, this.cam.project(gp.p, vp), this.c.ink2);
     // dimensions (on top of everything: they are notes about the model)
     if (u.dimsOn !== false) for (const dm of this.model.dims?.values() || []) this.drawDim(g, dimLayout(this.model, dm, this.cam, vp), this.c.ink, 1.25);
+    // 0.14 MW.466: pinned sizes of the placements in the open context (notes, like dimensions: no geometry, nothing snaps to them)
+    this.pinHits = [];
+    if (u.pinsOn !== false) this.drawPins(g, ctx, vp, u);
     // section planes (0.4 M7): an outline with arrows toward the side cut away; not in presentation view
-    if (!u.present && this.model.sectionView?.planes !== false) for (const [id, s] of this.model.sections || []) this.drawSection(g, sectionLayout(this.model, s), id === this.model.activeSection ? this.c.section : this.c.ink2, id === this.model.activeSection ? 1.75 : 1.25, vp);
+    if (!u.present && this.model.sectionView?.planes !== false) for (const [id, s] of this.model.sections || []) { const on = id === this.model.activeSection && !this.boxPlanes; this.drawSection(g, sectionLayout(this.model, s), on ? this.c.section : this.c.ink2, on ? 1.75 : 1.25, vp); }
+    // 0.14 MW.317: the section box's edges (dashed), with handles while its tool is the one in use
+    if (!u.present && this.model.sectionBox && this.model.sectionBox.on) drawSectionBox(this, g, this.model.sectionBox, vp, u.overlay?.sbox || null);
     // the app's own marks (0.5 RC.11 (d): ModelCraft's lamps), not in presentation view: drawExtra(g, project, colours)
     if (!u.present && this.drawExtra) this.drawExtra(g, (p) => this.cam.project(p, vp), this.c);
     // selection
@@ -1195,6 +1313,13 @@ export class View3D {
       g.globalAlpha = 1;
       g.strokeRect(Math.min(r.x0, r.x1) + 0.5, Math.min(r.y0, r.y1) + 0.5, Math.abs(r.x1 - r.x0), Math.abs(r.y1 - r.y0));
     }
+    if (o.lasso && o.lasso.length > 1) {   // 0.14: Lasso select: the loop so far (screen points), closed with a dashed line back to the start
+      g.strokeStyle = this.c.ink; g.lineWidth = 1.5; g.setLineDash([]);
+      g.beginPath(); g.moveTo(o.lasso[0][0], o.lasso[0][1]);
+      for (let i = 1; i < o.lasso.length; i++) g.lineTo(o.lasso[i][0], o.lasso[i][1]);
+      g.stroke();
+      g.setLineDash([5, 4]); g.beginPath(); g.moveTo(o.lasso.at(-1)[0], o.lasso.at(-1)[1]); g.lineTo(o.lasso[0][0], o.lasso[0][1]); g.stroke(); g.setLineDash([]);
+    }
     if (o.brush) {
       // MD.7: the sculpt brush, a circle round the pointer (dashed when it is off the mesh; magenta when it takes away)
       const b = o.brush;
@@ -1224,6 +1349,7 @@ export class View3D {
     const vp = this.cam.viewProj();
     g.setLineDash([]); g.strokeStyle = color; g.lineWidth = width;
     if (l.kind === 'rad' || l.kind === 'dia' || l.kind === 'ang') { this.drawDimRound(g, l, color, width, vp); return; }
+    if (l.kind === 'lead') { this.drawLeader(g, l, color, width); return; }
     for (const [p, q] of [[l.pa, l.qa], [l.pb, l.qb]]) {
       const s = this.seg(p, q, vp);
       if (!s) continue;
@@ -1248,6 +1374,59 @@ export class View3D {
     g.fillStyle = this.c.bg; g.fillRect(b.x, b.y, b.w, b.h);
     g.lineWidth = 1; g.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
     g.fillStyle = color; g.textAlign = 'center'; g.fillText(text, l.M[0], b.y + b.h * 0.7); g.textAlign = 'start';
+  }
+  /** 0.14 MW.466: each pinned size: a thin line along that side of the object's own box, end ticks, the value in the model's units. */
+  drawPins(g, ctx, vp, u) {
+    const offTags = this.model.hiddenTags ? this.model.hiddenTags() : new Set();
+    for (const [iid, inst] of ctx.def.insts) {
+      if (!inst.pins || !inst.pins.length || inst.hidden || (inst.tag && offTags.has(inst.tag))) continue;
+      const d = this.model.def(inst.def);
+      if (!d || d.mesh && !d.shown) continue;
+      const bb = this.boxOf(d);
+      for (const l of pinLines(inst, bb, ctx.m)) {
+        const s = this.seg(l.a, l.b, vp);
+        if (!s) continue;
+        const col = this.c.ink;
+        g.setLineDash([]); g.strokeStyle = col; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(s[0][0], s[0][1]); g.lineTo(s[1][0], s[1][1]); g.stroke();
+        // end ticks lean away from the box, in the picture
+        const o = this.cam.project(add(l.a, mul(l.out, Math.max(l.value, 1e-9) * 0.04)), vp), a0 = s[0];
+        let tx = o ? o[0] - a0[0] : 0, ty = o ? o[1] - a0[1] : -1;
+        const tn = Math.hypot(tx, ty) || 1; tx = tx / tn * 5; ty = ty / tn * 5;
+        for (const e of s) { g.beginPath(); g.moveTo(e[0] - tx, e[1] - ty); g.lineTo(e[0] + tx, e[1] + ty); g.stroke(); }
+        const mid = [(s[0][0] + s[1][0]) / 2 + tx * 2.2, (s[0][1] + s[1][1]) / 2 + ty * 2.2];
+        const text = formatLength(l.value, this.model.units), b = dimTextBox(mid, text);
+        // i18n-ignore: CSS, selector, class name or search keywords: no words a person reads (words-11)
+        g.font = `600 ${dimTextSize()}px Archivo, system-ui, sans-serif`;
+        g.fillStyle = this.c.bg; g.fillRect(b.x, b.y, b.w, b.h);
+        g.lineWidth = 1; g.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+        g.fillStyle = col; g.textAlign = 'center'; g.fillText(text, mid[0], b.y + b.h * 0.7); g.textAlign = 'start';
+        this.pinHits.push({ x: b.x, y: b.y, w: b.w, h: b.h, id: iid, path: u.path.slice(), axis: l.axis, text });
+      }
+    }
+  }
+  /** The pinned size under a point (CSS pixels of the view): {id, path, axis} or null. */
+  pinHit(x, y) {
+    for (let i = (this.pinHits || []).length - 1; i >= 0; i--) { const h = this.pinHits[i]; if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) return h; }
+    return null;
+  }
+  /** 0.14 MW.416: Leader text: the line from its point to the words, the end mark at the point, the words in a box facing the viewer. */
+  drawLeader(g, l, color, width) {
+    if (!l.A || !l.B) return;
+    const text = l.text || '', b = dimTextBox(l.B, text);
+    g.setLineDash([]); g.strokeStyle = color; g.fillStyle = color; g.lineWidth = width;
+    g.beginPath(); g.moveTo(l.A[0], l.A[1]); g.lineTo(l.B[0], l.B[1]); g.stroke();
+    const dx = l.B[0] - l.A[0], dy = l.B[1] - l.A[1], n = Math.hypot(dx, dy);
+    if (l.end === 'dot') { g.beginPath(); g.arc(l.A[0], l.A[1], 3.5, 0, Math.PI * 2); g.fill(); }
+    else if (l.end !== 'none' && n >= 1) {
+      const ux = dx / n, uy = dy / n;
+      g.beginPath(); g.moveTo(l.A[0], l.A[1]); g.lineTo(l.A[0] + ux * 11 - uy * 4, l.A[1] + uy * 11 + ux * 4); g.lineTo(l.A[0] + ux * 11 + uy * 4, l.A[1] + uy * 11 - ux * 4); g.closePath(); g.fill();
+    }
+    // i18n-ignore: CSS, selector, class name or search keywords: no words a person reads (words-11)
+    g.font = `600 ${dimTextSize()}px Archivo, system-ui, sans-serif`;
+    g.fillStyle = this.c.bg; g.fillRect(b.x, b.y, b.w, b.h);
+    g.lineWidth = 1; g.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+    g.fillStyle = color; g.textAlign = 'center'; g.fillText(text, l.B[0], b.y + b.h * 0.7); g.textAlign = 'start';
   }
   /** A section plane's outline, its four arrows (toward the side it cuts away) and a light fill. */
   drawSection(g, l, color, width, vp, dashed = false) {

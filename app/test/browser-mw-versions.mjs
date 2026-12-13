@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// lane: browser
 /**
  * browser-mw-versions.mjs — 0.13 lane mw-versions, ORS5.1 named versions, in the real page (/lab/cadcraft) with a stand-in desktop bridge
  * (files in memory, a made-up cloud). The harness is the one of tools/cadcraft-test/browser-history.mjs.

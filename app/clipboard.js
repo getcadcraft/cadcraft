@@ -30,6 +30,7 @@ import { planCopy, applyCopy } from './blockcopy.js';
 import { cleanBp } from './blockparams.js';
 import { t } from './i18n.js';
 import { clipConstraints, readClipConstraints, pasteConstraints } from './gcons.js';
+import { APP as FLOOR_APP, withFloor } from './floors.js';
 
 export const CLIP_KEY = 'cadcraft.clipboard';
 export const CLIP_FORMAT = 'cadcraft-clipboard';
@@ -434,7 +435,11 @@ export function pasteClip(doc, clip, dx = 0, dy = 0) {
   const moved = Math.abs(dx) > 0 || Math.abs(dy) > 0;
   const ids = [];
   for (const e0 of clip.entities) {
-    const e = e0.block && r.renamed.has(e0.block) ? { ...e0, block: r.renamed.get(e0.block) } : { ...e0 };
+    let e = e0.block && r.renamed.has(e0.block) ? { ...e0, block: r.renamed.get(e0.block) } : { ...e0 };
+    // FX.1076: a paste lands on the floor that is current. The copy's own floor tag is dropped, so the floor hook (floors.js stampFloor)
+    // puts the new objects on the active floor (the first floor needs no tag), whichever floor they were copied from, and a drawing
+    // without floors does not carry a tag that would name one if floors were turned on later.
+    if (e.xd && e.xd[FLOOR_APP]) e = withFloor(e, null);
     const t = moved ? txEntity(e, m) : JSON.parse(JSON.stringify(e));
     delete t.id;
     ids.push(doc.add(t).id);

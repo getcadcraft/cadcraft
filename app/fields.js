@@ -24,12 +24,16 @@
  *     ctx = { now, saved, created, plotted (Date | null), fileName, sheet: { number, name, count } | null,
  *             props: { name → value } (lower-case names), object(key) → { area, length, … } | null,
  *             fmtNumber(value, what: 'length' | 'area' | 'number' | 'angle') → text, locale }
+ *   MW.338: viewnumber:<id> · viewtitle:<id> · viewscale:<id> · viewsheet:<id> read ctx.views(id) → { number, title, scale, sheet } | null (a missing view shows ####;
+ *   with no ctx.views the result has keep = true and the caller keeps the last text)
  *   code(kind, arg, fmt) → "%<…>%" · readForeign(code) → our code | null · formatDate(date, pattern, locale) · KINDS
  */
 import { compute } from './expr.js';
 
 export const ERR = '####';
-export const KINDS = Object.freeze(['date', 'savedate', 'createdate', 'plotdate', 'filename', 'sheetnumber', 'sheetname', 'sheetcount', 'prop', 'obj', 'formula']);
+/** MW.338: fields bound to a sheet view of the open sheet set (sheetviews.js): the view's number, title, scale, and the number of the sheet it is on. The argument is the view's id. */
+export const VIEW_KINDS = Object.freeze(['viewnumber', 'viewtitle', 'viewscale', 'viewsheet']);
+export const KINDS = Object.freeze(['date', 'savedate', 'createdate', 'plotdate', 'filename', 'sheetnumber', 'sheetname', 'sheetcount', 'prop', 'obj', 'formula', ...VIEW_KINDS]);
 export const OBJECT_PROPS = Object.freeze(['area', 'length', 'perimeter', 'radius', 'diameter', 'layer', 'name', 'x', 'y', 'text', 'rotation', 'color']);
 export const DATE_DEFAULT = 'yyyy-MM-dd';
 const OPEN = '%<', CLOSE = '>%';
@@ -74,7 +78,7 @@ function parseCode(inner, whole) {
 /** A field code from its parts. */
 export function code(kind, arg = '', fmt = '') {
   const k = String(kind).toLowerCase();
-  const body = k === 'formula' ? '=' + String(arg).trim() : k === 'prop' || k === 'obj' ? k + ':' + String(arg).trim() : k;
+  const body = k === 'formula' ? '=' + String(arg).trim() : k === 'prop' || k === 'obj' || VIEW_KINDS.includes(k) ? k + ':' + String(arg).trim() : k;
   return OPEN + body + (fmt ? ' \\f "' + String(fmt).replace(/"/g, '') + '"' : '') + CLOSE;
 }
 
@@ -141,6 +145,7 @@ const NUM_RE = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
 
 // ---------------------------------------------------------------------------- working a text out
 
+const VIEW_PART = { viewnumber: 'number', viewtitle: 'title', viewscale: 'scale', viewsheet: 'sheet' };
 const WHAT = { area: 'area', length: 'length', perimeter: 'length', radius: 'length', diameter: 'length', x: 'length', y: 'length', rotation: 'angle' };
 
 function valueOf(f, ctx, depth) {
@@ -157,6 +162,12 @@ function valueOf(f, ctx, depth) {
     case 'sheetnumber': return ctx.sheet ? String(ctx.sheet.number ?? '') : '';
     case 'sheetname': return ctx.sheet ? String(ctx.sheet.name ?? '') : '';
     case 'sheetcount': return String(ctx.sheet?.count ?? ctx.sheetCount ?? 0);
+    case 'viewnumber': case 'viewtitle': case 'viewscale': case 'viewsheet': {   // MW.338
+      if (typeof ctx.views !== 'function') return fail('noset');   // no sheet set open: the text keeps what it said (keep)
+      const v = ctx.views(f.arg);
+      if (!v) return fail('noview');
+      return String(v[VIEW_PART[f.kind]] ?? '');
+    }
     case 'prop': {
       const k = f.arg.toLowerCase();
       if (!k) return fail('noprop');
@@ -211,7 +222,7 @@ function rawObject(f, ctx) {
 }
 
 /** A text with its fields worked out. */
-export function evaluate(text, ctx = {}) { return run(String(text ?? ''), ctx || {}, 0); }
+export function evaluate(text, ctx = {}) { const r = run(String(text ?? ''), ctx || {}, 0); if (r.errors.some((x) => x.why === 'noset')) r.keep = true; return r; }   // keep: a view field with no sheet set open — callers leave the last text as it is
 
 /** Every field of a text, as parsed ({ kind, arg, fmt, code }); kind '' = not a field we know (it shows ####). */
 export const fieldsIn = (text) => parts(text).filter((p) => p.field).map((p) => p.field);

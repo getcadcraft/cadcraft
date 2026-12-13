@@ -12,6 +12,10 @@ import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
 import { insertMatrix, mApply, FONT_EM } from './geom.js';
 import { pdfInfo, pageVector } from './pdfhost.js';
+import { ltState, dashLinetype, lineweightOf, joinDrawnDashes, joinCenterDashes, hatchFromLines, findRepeats } from './pdfimport-plus.js';
+import { patternOf, STANDARD } from './linetypes.js';
+import { addPicture, pictureBlock, freePictureName, pngFromPixels } from './pictures.js';
+import { fontName, fontInstalled } from './font.js';
 import { pdfKey, pdfsOf, pdfFrame, freePdfName, pdfBlock, findPdf, addPdf, unitScale } from './pdfmodel.js';
 
 const def = commandRegistry.add, opt = commandRegistry.option;
@@ -240,17 +244,23 @@ function circleThrough(a, b, c) {
  * Straight runs become lines (two points) or polylines; a closed run of four quarter-circle cubics a circle; one circular
  * cubic an arc; other curves are flattened into the polyline (as a run of short segments); filled shapes a solid hatch.
  */
-export function importPage(vec, m, names, { maxObjects = 200000 } = {}) {
+export const IMPORT_DEFAULTS = Object.freeze({ pictures: true, dashes: true, weights: true, join: true, fonts: true, hatches: true, repeats: false });
+export function importPage(vec, m, names, { maxObjects = 200000, opts = {}, doc = null } = {}) {
+  const o = { ...IMPORT_DEFAULTS, ...opts };
+  const lst = ltState(new Set([...(doc?.linetypes?.keys() || [])]));
+  const ltscale = Number(doc?.meta?.ltscale) > 0 ? Number(doc.meta.ltscale) : 1;
+  const period = (n) => { const p = doc ? patternOf(doc, n) : null; return p ? p.reduce((a, v) => a + Math.abs(v), 0) : STANDARD[n].reduce((a, v) => a + Math.abs(v), 0); };
+  const styles = new Map();   // text styles made: name → { font }
   const P = (x, y) => mApply(m, { x, y });
   const flip = (m[0] * m[3] - m[1] * m[2]) < 0;
   const scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1, rot0 = Math.atan2(m[1], m[0]);
-  const entities = [], counts = { lines: 0, arcs: 0, circles: 0, polys: 0, fills: 0, texts: 0 };
+  const entities = [], counts = { lines: 0, arcs: 0, circles: 0, polys: 0, fills: 0, texts: 0, pictures: 0, linetypes: 0, blocks: 0, refs: 0, dashed: 0, joined: 0, patterned: 0, skipped: 0 };
+  const pictures = [];
   let tooMany = false;
   const add = (e) => { if (entities.length >= maxObjects) { tooMany = true; return false; } entities.push(e); return true; };
   const colorFor = (hex) => (!hex || hex === '#000000' || hex === '#ffffff' ? 0 : hex);   // black/white = the layer's own ink (7 = white/black)
   for (const sh of vec.shapes) {
     if (tooMany) break;
-    const lw = Math.max(0, sh.lw * scale);
     for (const sub of sh.subs) {
       const ops = sub.ops;
       const isBox = ops.length >= 4 && ops.every((o) => o[0] !== 'C');
@@ -276,7 +286,10 @@ export function importPage(vec, m, names, { maxObjects = 200000 } = {}) {
       }
       if (!sh.stroke) continue;
       const color = colorFor(sh.stroke);
-      const base = { layer: names.lines, color, ...(lw > 0 ? { lw: Math.round(lw * 100) / 100 } : {}) };
+      const wmm = o.weights ? lineweightOf(sh.lw) : null;
+      const dl = o.dashes && sh.dash ? dashLinetype(sh.dash, scale, lst, { period, ltscale }) : null;
+      if (dl) counts.dashed++;
+      const base = { layer: names.lines, color, ...(wmm !== null ? { lw: wmm } : {}), ...(dl ? { lt: dl.lt, ...(dl.lts ? { lts: dl.lts } : {}) } : {}) };
       void isBox;
       // a circle (four circular quarter cubics, closed) / an arc (one circular cubic)
       const cubics = ops.filter((o) => o[0] === 'C').length;
@@ -306,9 +319,43 @@ export function importPage(vec, m, names, { maxObjects = 200000 } = {}) {
   for (const tx of vec.texts) {
     if (tooMany) break;
     const q = P(tx.x, tx.y);
-    if (add({ type: 'text', layer: names.text, color: 0, x: q.x, y: q.y, h: tx.h * scale / FONT_EM, rot: ((tx.rot + rot0 + (flip ? 0 : 0)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI), s: tx.s, ha: 'left', va: 'baseline' })) counts.texts++;
+    let style = null;
+    if (o.fonts && tx.font) {
+      const fam = fontName(String(tx.font).split(',')[0].replace(/["']/g, ''));
+      if (fam && fontInstalled(fam) === true) { style = 'PDF-' + fam; if (!styles.has(style)) styles.set(style, { font: fam, h: 0, wf: 1, obl: 0 }); }
+    }
+    if (add({ type: 'text', ...(style ? { style } : {}), layer: names.text, color: 0, x: q.x, y: q.y, h: tx.h * scale / FONT_EM, rot: ((tx.rot + rot0 + (flip ? 0 : 0)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI), s: tx.s, ha: 'left', va: 'baseline' })) counts.texts++;
   }
-  return { entities, counts, tooMany };
+  // pictures: each at its place, size and turn (the page's unit square → the drawing)
+  if (o.pictures) {
+    for (const p of vec.pictures || []) {
+      const q = p.m, O = P(q[4], q[5]), W = P(q[4] + q[0], q[5] + q[1]), Hh = P(q[4] + q[2], q[5] + q[3]);
+      const pic = { x: 0, y: 0, ux: (W.x - O.x) / p.w, uy: (W.y - O.y) / p.w, vx: (Hh.x - O.x) / p.h, vy: (Hh.y - O.y) / p.h, w: p.w, h: p.h };
+      if (![pic.ux, pic.uy, pic.vx, pic.vy].every(Number.isFinite) || Math.hypot(pic.ux, pic.uy) === 0 || Math.hypot(pic.vx, pic.vy) === 0) { counts.skipped++; continue; }
+      pictures.push({ at: O, pic, pixels: p });
+      counts.pictures++;
+    }
+    counts.skipped += vec.picSkipped || 0;
+  }
+  let out = entities, blocks = [], skippedRepeats = null, lines = counts.lines;
+  if (o.join && o.dashes) {
+    const r = joinDrawnDashes(out, { scale, st: lst, period, ltscale });
+    out = r.entities; counts.joined = r.joined; counts.lines -= r.joined;
+    const r2 = joinCenterDashes(out, { scale, st: lst, period, ltscale });   // long, short, long pieces → one CENTER-type line
+    out = r2.entities; counts.joined += r2.joined;
+  }
+  if (o.hatches) {   // evenly spaced parallel lines ending on a closed outline → one patterned hatch
+    const r = hatchFromLines(out, { tol: 0.05 * scale });
+    out = r.entities; counts.patterned = r.hatches;
+  }
+  if (o.repeats) {
+    const r = findRepeats(out, { tol: 0.05 * scale, taken: new Set([...(doc?.blocks?.keys() || [])]) });
+    out = r.entities; blocks = r.blocks; skippedRepeats = r.skipped; counts.blocks = r.blocks.length; counts.refs = r.refs;
+  }
+  void lines;
+  { const n = (ty) => out.filter((e) => e.type === ty).length; counts.lines = n('line'); counts.polys = n('poly'); counts.arcs = n('arc'); counts.circles = n('circle'); counts.fills = out.filter((e) => e.type === 'hatch' && e.solid).length; counts.texts = n('text'); }
+  counts.linetypes = lst.made.size;
+  return { entities: out, counts, tooMany, pictures, blocks, linetypes: [...lst.made.values()], textStyles: styles, skippedRepeats, noVectors: !vec.shapes.length && !vec.texts.length };
 }
 
 def('PDFIMPORT', ['PDFIM'], async (c) => {
@@ -320,18 +367,25 @@ def('PDFIMPORT', ['PDFIM'], async (c) => {
   if (!at || at.option) return;
   const def0 = unitScale(c.doc);
   // scale: Enter = the page's true size; a number = drawing units per point; P = two points of the page and the real distance
-  const k = await c.number(t('pdf.prompt.importscale', { default: +def0.toPrecision(6) }), { default: +def0.toPrecision(6), options: [opt('P', t('pdf.opt.twopoints'))] });
+  let k;
+  for (;;) {   // O = the import's ticks (pictures, dashes, …), then the scale is asked again
+    k = await c.number(t('pdf.prompt.importscale', { default: +def0.toPrecision(6) }), { default: +def0.toPrecision(6), options: [opt('P', t('pdf.opt.twopoints')), opt('O', t('pdf.opt.importopts'))] });
+    if (k && k.option === 'O') { await askImportOptions(c); continue; }
+    break;
+  }
   let s = def0, twoPoints = false;
   if (k && k.option === 'P') twoPoints = true; else if (typeof k === 'number' && k > 0 && k !== +def0.toPrecision(6)) s = k;
   let vec;
   try { vec = await pageVector(rec, pg.page); } catch (err) { c.print(t('pdf.unreadable', { file: rec.name, why: String(err?.message || err).slice(0, 160) })); return; }
-  if (!vec.shapes.length && !vec.texts.length) { c.print(t('pdf.import.empty', { image: vec.images })); return; }
+  if (importOpts.pictures) await readBitmaps(vec);
+  const nothing = !vec.shapes.length && !vec.texts.length;
+  if (nothing && !(importOpts.pictures && vec.pictures?.length)) { c.print(t('pdf.import.empty', { image: vec.images })); return; }
   const wasEmpty = c.doc.count() === 0;
   const stem = rec.name.replace(/\.pdf$/i, '').slice(0, 60) || 'PDF';
   const names = { lines: stem, fills: stem + '-FILL', text: stem + '-TEXT' };
   // one undo step: the layers and every object
   let built = null;
-  const place = (scale) => importPage(vec, [scale, 0, 0, scale, at.x, at.y], names);
+  const place = (scale) => importPage(vec, [scale, 0, 0, scale, at.x, at.y], names, { opts: importOpts, doc: c.doc });
   built = place(s);
   if (twoPoints) {
     // the page is drawn first at true size; the two points are picked on what was drawn, then everything is scaled about the insertion point
@@ -355,19 +409,75 @@ def('PDFIMPORT', ['PDFIM'], async (c) => {
   if (wasEmpty) c.host.zoomExtents?.();   // an import into an empty drawing shows what it made
   const n = built.counts;
   c.print(t('pdf.imported', { file: rec.name, page: pg.page, lines: n.lines, polys: n.polys, arcs: n.arcs + n.circles, fills: n.fills, texts: n.texts }));
+  c.print(t('pdf.import.more', { pictures: n.pictures, linetypes: n.linetypes, blocks: n.blocks, refs: n.refs, joined: n.joined, skipped: n.skipped }));
+  if (n.patterned) c.print(t('pdf.import.hatches', { n: n.patterned }));
+  if (nothing) c.print(t('pdf.import.novector'));
+  if (built.skippedRepeats) c.print(t('pdf.import.repeatlimit'));
   if (built.tooMany) c.print(t('pdf.import.toomany'));
   if (vec.truncated) c.print(t('pdf.import.truncated'));
-  if (vec.images) c.print(t('pdf.import.images', { n: vec.images }));
+  if (vec.images && !importOpts.pictures) c.print(t('pdf.import.images', { n: vec.images }));
 }, { help: () => t('pdf.help.import') });
 
 function addAll(c, built, names) {
   const doc = c.doc;
   for (const nm of [names.lines, names.fills, names.text]) doc.layer(nm);
   built.ids = [];
+  for (const l of built.linetypes || []) doc.setStyle('linetypes', l.name, l);
+  for (const [n, st] of built.textStyles || []) if (!doc.textStyles.has(n)) doc.setStyle('textStyles', n, st);
+  for (const b of built.blocks || []) doc.defineBlock(b);
   for (const e of built.entities) { const added = doc.add(e); built.ids.push(added?.id ?? added); }
+  // pictures: kept with the drawing as an inserted picture is (an unnamed block "*I<n>" and the embedded file)
+  let seq = 0;
+  for (const p of built.pictures || []) {
+    const bytes = !p.pixels.rgb ? null : pngFromPixels({ w: p.pixels.w, h: p.pixels.h, rgb: p.pixels.rgb, alpha: p.pixels.alpha });
+    if (!bytes) { built.counts.pictures--; built.counts.skipped++; continue; }
+    const file = (names.lines + '-' + (++seq) + '.png').replace(/[\\/:*?"<>|]/g, '_');
+    const rec = addPicture(doc, file, bytes);
+    if (rec.error) { built.counts.pictures--; built.counts.skipped++; continue; }
+    const name = freePictureName(doc);
+    doc.defineBlock(pictureBlock(name, { file: rec.name, ...p.pic }));
+    const added = doc.add({ type: 'insert', layer: names.lines, color: null, block: name, x: p.at.x, y: p.at.y, sx: 1, sy: 1, rot: 0 });
+    built.ids.push(added?.id ?? added);
+  }
+}
+
+/** A browser's pdf.js gives a picture as a bitmap: read its pixels (RGB and alpha) so it can be kept as a PNG. Skipped where there is no canvas. */
+async function readBitmaps(vec) {
+  for (const p of vec.pictures || []) {
+    if (!p.bitmap || p.rgb) continue;
+    try {
+      const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(p.w, p.h) : null;
+      const cx = cv && cv.getContext('2d');
+      if (!cx) continue;
+      cx.drawImage(p.bitmap, 0, 0);
+      const d = cx.getImageData(0, 0, p.w, p.h).data, n = p.w * p.h, rgb = new Uint8Array(n * 3), alpha = new Uint8Array(n);
+      let any = false;
+      for (let k = 0; k < n; k++) { rgb[k * 3] = d[k * 4]; rgb[k * 3 + 1] = d[k * 4 + 1]; rgb[k * 3 + 2] = d[k * 4 + 2]; alpha[k] = d[k * 4 + 3]; if (alpha[k] !== 255) any = true; }
+      p.rgb = rgb; if (any) p.alpha = alpha;
+    } catch { /* left out and counted */ }
+  }
+}
+
+/** The import's ticks, kept for the session. */
+const importOpts = { ...IMPORT_DEFAULTS };
+const OPT_KEYS = [['P', 'pictures'], ['D', 'dashes'], ['W', 'weights'], ['J', 'join'], ['F', 'fonts'], ['H', 'hatches'], ['R', 'repeats']];
+async function askImportOptions(c) {
+  for (;;) {
+    c.print(t('pdf.opts.state', { ...Object.fromEntries(OPT_KEYS.map(([, k]) => [k, t(importOpts[k] ? 'pdf.opts.on' : 'pdf.opts.off')])) }));
+    c.print(t('pdf.opts.hatchstate', { hatches: t(importOpts.hatches ? 'pdf.opts.on' : 'pdf.opts.off') }));
+    const k = await c.keyword(t('pdf.opts.prompt'), { options: [...OPT_KEYS.map(([key, name]) => opt(key, t('pdf.opts.' + name))), opt('X', t('pdf.opts.done'))], default: 'X' });
+    const key = k?.option ?? k;
+    const hit = OPT_KEYS.find(([kk]) => kk === String(key).toUpperCase());
+    if (!hit) return;
+    importOpts[hit[1]] = !importOpts[hit[1]];
+  }
 }
 function keepAll() { /* the import stays as drawn at true size */ }
 function scaleEntity(e, about, f) {
+  const r = scaleGeom(e, about, f);
+  return e.lt ? { ...r, lts: +((e.lts || 1) * f).toPrecision(6) } : r;   // a dash pattern grows with the page
+}
+function scaleGeom(e, about, f) {
   const sx = (x) => about.x + (x - about.x) * f, sy = (y) => about.y + (y - about.y) * f;
   switch (e.type) {
     case 'line': return { ...e, x1: sx(e.x1), y1: sy(e.y1), x2: sx(e.x2), y2: sy(e.y2) };
@@ -375,6 +485,7 @@ function scaleEntity(e, about, f) {
     case 'poly': return { ...e, pts: e.pts.map((p) => ({ ...p, x: sx(p.x), y: sy(p.y) })) };
     case 'hatch': return { ...e, loops: e.loops.map((l) => l.map((v, i) => (i % 2 ? sy(v) : sx(v)))) };
     case 'text': return { ...e, x: sx(e.x), y: sy(e.y), h: e.h * f };
+    case 'insert': return { ...e, x: sx(e.x), y: sy(e.y), sx: (e.sx || 1) * f, sy: (e.sy || 1) * f };
     default: return e;
   }
 }

@@ -12,7 +12,9 @@ Bodies are boxes or grid cells, so a length is never short of the model, and a c
 
 ## Not built yet
 
-- **Branching harnesses.** Wires between the same two connectors are routed as one bundle; shared trunks, clips and fixing points are not worked out.
+- **Branching harnesses.** Wires between the same two connectors are routed as one bundle; shared trunks are not worked out.
+- **Placing by click.** Points and clips are placed by their numbers; the apps' add-on interface has no click in the 3-D view yet.
+- **Hoses, flat cables and hangers.** Hoses and flat strips as kinds of their own, and hangers for building pipes, are not built.
 - **Bend stiffness.** A bend is a corner with the radius you give.
 - **The open model in CadCraft and ModelCraft.** It is read from a file there.
 - **SuperCad Studio.** Built for CadCraft, PartCraft and ModelCraft.

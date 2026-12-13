@@ -19,7 +19,11 @@
  *     worker (optional): { url, manifoldUrl }                       CadCraft basic slices on a worker thread (ps-worker.js)
  *     download(name, text, type), print(text), fileName(), confirm(paragraphs[], { title, yes }?) → Promise<boolean>, rerender()
  *     plates (optional: several plates, ps-plates.js): { get(), set(value) — kept with the model; trisOf(ids), looseTris() → tris mm;
- *       draw(bed, { fit }); zip(files) → bytes; threeMF(tris, name) → bytes }. Without it the card has the one bed.
+ *       draw(bed, { fit }); zip(files) → bytes; threeMF(tris, name, extra, modifiers) → bytes }. Without it the card has the one bed
+ *       and no "Save as 3MF".
+ *     objectTris (optional): (id) → that object's triangles, so a thing on the bed can mark a stronger region (MW.647)
+ *     extras (optional): { get(), set(value) } keeps vase mode, pauses and regions with the model; without it they last as long as the card
+ *     showRegions (optional): ([{ min, max }]) draws the region boxes in the view
  *   }
  * Safety, by construction: nothing connects or sends until a button is clicked; sending shows what will happen and asks; a plate off
  * the bed is refused by the panel and again by the slicer; numbers are held in range by cleanJob.
@@ -28,13 +32,18 @@
  * "Printing with" row, its block replaces the settings, printer and send rows; the library and the bed stay. ctx: { host, el, t, C, small, say, plateSolid, checkPlate, arrange,
  * fitScale, useBed(bed), bed() } (the add-on brings its own words).
  */
-import { PRINTERS, MATERIALS, QUALITIES, cleanJob, defaultStart, defaultEnd } from './ps-profiles.js';
+import { PRINTERS, MATERIALS, QUALITIES, cleanJob, defaultStart, defaultEnd, defaultPause, pauseLines } from './ps-profiles.js';
 import { arrange, fitScale, checkPlate } from './ps-arrange.js';
 import { BASIC, slicers, availability, runEngine, studioRun, readGcode } from './ps-engines.js';
 import { parseLayers, drawLayer } from './ps-preview.js';
 import { KINDS, cleanPrinterLink, sendNetwork, testLink, MarlinLink } from './ps-send.js';
 import { searchItems, loadItem, itemTris } from './ps-library.js';
 import { plateSolid } from './ps-slice.js';
+import { settingsParts } from './ps-settings.js';
+import { cleanExtras, prepare, boxTris, regionBox, planView, dragBox } from './ps-extras.js';
+import { pocketTops } from './ps-slice.js';
+
+const LIFT_RATIO = 3;   // a part taller than this many times its narrower footprint side gets the "may lift off the bed" line
 import { stlBinary } from './ps-engines.js';
 import { plateView, cleanPlates, arrangePlates, parkSpots, plateOf, plateOrigin, plateStep, MAX_PLATES, DEFAULT_GAP } from './ps-plates.js';
 
@@ -52,10 +61,10 @@ export function printStagePanel(raw) {
   const log = [];
   const link = new MarlinLink({ serial: host.serial || null, onLine: (l) => { log.push(l); if (log.length > 12) log.shift(); }, onState: () => host.rerender() });
 
-  const KEYS = ['printer', 'material', 'quality', 'infill', 'supports', 'skirt', 'bridges', 'seam', 'start', 'end', 'bed'];
+  const KEYS = ['pauseGcode', 'printer', 'material', 'quality', 'infill', 'supports', 'skirt', 'brim', 'bridges', 'seam', 'start', 'end', 'bed'];
   const setJob = (patch) => {
     // changing the printer moves the start and end G-code to the new printer's own, unless the person had edited them
-    const move = patch.printer && patch.printer !== job.printer ? { start: job.start === defaultStart(job.printer) ? undefined : job.start, end: job.end === defaultEnd(job.printer) ? undefined : job.end } : {};
+    const move = patch.printer && patch.printer !== job.printer ? { start: job.start === defaultStart(job.printer) ? undefined : job.start, end: job.end === defaultEnd(job.printer) ? undefined : job.end, pauseGcode: job.pauseGcode === defaultPause(job.printer) ? undefined : job.pauseGcode } : {};
     job = cleanJob({ ...Object.fromEntries(KEYS.map((k) => [k, job[k]])), ...move, ...patch }); host.save('job', Object.fromEntries(KEYS.map((k) => [k, job[k]])));
     if (preview) host.rerender();   // a preview of other settings says it is out of date
   };
@@ -66,6 +75,8 @@ export function printStagePanel(raw) {
 
   // ---- the stage
   const sizeOf = (o) => [o.max[0] - o.min[0], o.max[1] - o.min[1], o.max[2] - o.min[2]];
+  // a part taller than LIFT_RATIO times its narrower footprint side may lift off the bed (help says so)
+  const mayLift = (z) => Math.min(z[0], z[1]) > 0 && z[2] > LIFT_RATIO * Math.min(z[0], z[1]);
   async function addItem(uuid, version) {
     busy = 'add'; message = null; host.rerender();
     try {
@@ -142,6 +153,9 @@ export function printStagePanel(raw) {
     const on = objs.map((o) => plateOf(o, job.bed, s.count));
     const gone = objs.filter((o, k) => on[k] === i), beside = objs.filter((o, k) => on[k] === null);
     keep({ count: s.count - 1, current: Math.min(i, s.count - 2) });
+    const kept = {};
+    for (const [k, v] of Object.entries(allExtras())) if (Number(k) !== i) kept[Number(k) > i ? Number(k) - 1 : k] = v;
+    storeExtras(kept);
     raw.batch(words('undo.plates'), () => {
       park(gone, beside);
       objs.forEach((o, k) => { if (on[k] > i) raw.moveTo(o.id, centre(o)[0] - step, centre(o)[1]); });
@@ -189,13 +203,14 @@ export function printStagePanel(raw) {
     try {
       for (const p of filled) {
         const name = base + '-plate-' + p.n;
+        const made = madeFor(p.n - 1, p.tris, plates[p.n - 1].objects);
         if (kind === 'gcode') {
-          const r = await runEngine(currentDef().id, host, p.tris, job, { signal: abort.signal, onProgress: (q) => { progress = q; host.rerender(); } });
+          const r = await runEngine(currentDef().id, host, made.tris, made.job, { signal: abort.signal, onProgress: (q) => { progress = q; host.rerender(); } });
           if (abort.signal.aborted) return;   // Cancel was pressed: nothing is saved, and nothing failed
           if (!r.ok) { say(words('plate.save_failed', { n: p.n, why: r.detail || words('slice.' + (r.error || 'failed')) }), true); return; }
           seconds += r.stats.seconds; grams += Number(r.stats.grams) || 0;
           files.push({ name: name + '.gcode', data: r.lines.join('\n') + '\n' });
-        } else files.push({ name: name + '.' + kind, data: kind === 'stl' ? stlBinary(p.tris) : raw.plates.threeMF(p.tris, name) });
+        } else files.push({ name: name + '.' + kind, data: kind === 'stl' ? stlBinary(made.tris) : threeMFOf(made, name) });
       }
       host.download(base + '-plates.zip', raw.plates.zip(files), 'application/zip');
       const notes = [words(files.length === 1 ? 'plate.saved_one' : 'plate.saved', { n: files.length })];
@@ -216,10 +231,162 @@ export function printStagePanel(raw) {
     if (c.off.length) return words('send.off', { names: c.off.map((i) => objs[i].name).slice(0, 3).join(', ') });
     return null;
   };
-  const warningText = (w) => (w.kind === 'skipped' ? words(w.n === 1 ? 'warn.skipped_one' : 'warn.skipped', { n: w.n, share: w.share }) : w.kind === 'thin' ? words('warn.thin', { n: w.share }) : w.kind === 'sheets' ? words(w.n === 1 ? 'warn.sheets_one' : 'warn.sheets', { n: w.n }) : w.kind === 'overhang' ? words('warn.overhang') : w.kind === 'floating' ? words('warn.floating') : '');
+  const warningText = (w) => (w.kind === 'skipped' ? words(w.n === 1 ? 'warn.skipped_one' : 'warn.skipped', { n: w.n, share: w.share }) : w.kind === 'thin' ? words('warn.thin', { n: w.share }) : w.kind === 'sheets' ? words(w.n === 1 ? 'warn.sheets_one' : 'warn.sheets', { n: w.n }) : w.kind === 'overhang' ? words('warn.overhang') : w.kind === 'floating' ? words('warn.floating') : /^(vase_islands|vase_overhang|vase_regions)$/.test(w.kind) ? words('warn.' + w.kind) : w.kind === 'pause_high' ? words('warn.pause_high', { n: w.n }) : '');
   const failText = (why) => words('fail.' + why);
   const baseName = () => String(host.fileName() || 'plate').replace(/\.[a-z0-9]+$/i, '') || 'plate';
   const fileName = () => baseName() + (plateCount() > 1 ? '-plate-' + (pstate().current + 1) : '') + '.gcode';
+
+  // ---- vase mode, pauses and stronger regions (MW.647): kept plate by plate, with the model when the host can
+  let memory = {}, family = host.load('family') === 'orca' ? 'orca' : 'prusa', pockets = { sig: '', list: [], busy: false }, picked = 0;
+  const allExtras = () => { const v = raw.extras ? raw.extras.get() : memory; return v && typeof v === 'object' ? v : {}; };
+  const storeExtras = (v) => { if (raw.extras) raw.extras.set(Object.keys(v).length ? v : null); else memory = v; };
+  const plateIndex = () => pstate()?.current ?? 0;
+  const extrasOf = (i = plateIndex()) => cleanExtras(allExtras()[i]);
+  const setExtras = (patch, redraw = true) => {
+    const next = cleanExtras({ ...extrasOf(), ...patch }), all = { ...allExtras() };
+    if (next.vase || next.pauses.length || next.regions.length) all[plateIndex()] = next; else delete all[plateIndex()];
+    storeExtras(all);
+    if (redraw) host.rerender();
+  };
+  const used = (x) => x.vase || x.pauses.length > 0 || x.regions.length > 0;
+  /** What is sliced or written for plate `i`: the printed triangles, and the job with the plate's extras in it. */
+  function madeFor(i, tris, objects) {
+    const x = extrasOf(i), shift = raw.plates && i !== plateIndex() ? plateOrigin(i, job.bed)[0] - plateOrigin(plateIndex(), job.bed)[0] : 0;
+    const own = (id) => (host.objectTris?.(id) || []).map((t) => (shift ? t.map((p) => [p[0] - shift, p[1], p[2]]) : t));
+    const made = prepare(tris, x, objects, own);
+    let lo = Infinity, hi = -Infinity;
+    for (const t of made.tris) for (const p of t) { lo = Math.min(lo, p[2]); hi = Math.max(hi, p[2]); }
+    return { tris: made.tris, regions: made.regions, gone: made.gone, height: hi > lo ? hi - lo : 0, job: cleanJob({ ...job, vase: x.vase, pauses: x.pauses, regions: made.regions }) };
+  }
+  const madeHere = () => madeFor(plateIndex(), host.plate(), host.objects());
+  const make3mf = raw.plates?.threeMF || null;
+  function threeMFOf(made, name) {
+    const list = made.job.vase ? [] : made.regions.map((r) => ({ walls: r.walls, infill: r.infill, name: r.name, tris: r.tris || boxTris({ x: (r.min[0] + r.max[0]) / 2, y: (r.min[1] + r.max[1]) / 2, z: r.min[2], w: r.max[0] - r.min[0], d: r.max[1] - r.min[1], h: r.max[2] - r.min[2] }) }));
+    return make3mf(made.tris, name, settingsParts(made.job, { height: made.height }), list.length ? { family, list } : null);
+  }
+  function save3mf() {
+    const problem = plateProblem();
+    if (problem) { say(problem, true); return; }
+    const made = madeHere();
+    if (!made.tris.length) { say(words('send.empty'), true); return; }
+    try {
+      const name = fileName().replace(/\.gcode$/, '');
+      host.download(name + '.3mf', threeMFOf(made, name), 'model/3mf');
+      const notes = [words('x.saved3mf')];
+      if (made.job.regions.length && !made.job.vase) notes.push(words('x.saved3mf_for', { name: words('x.family.' + family) }));
+      say(notes.join(' '));
+    } catch (e) { console.error(e); say(words('slice.failed'), true); }
+  }
+
+  /** The heights the pockets of the current plate close at, worked out once for each shape of the plate. */
+  function findPockets() {
+    const tris = madeHere().tris;
+    if (tris.length > 300000) return;
+    let a = 0; for (const tri of tris) for (const p of tri) a += p[0] * 1.3 + p[1] * 1.7 + p[2] * 2.3;
+    const sig = tris.length + ':' + Math.round(a * 100) + ':' + job.layer + ':' + job.nozzle;
+    if (sig === pockets.sig || pockets.busy) return;
+    pockets.busy = true;
+    setTimeout(async () => {
+      let list = [];
+      try { if (tris.length) list = pocketTops(await host.manifold(), tris, job); } catch (e) { console.error(e); }
+      const changed = list.join() !== pockets.list.join();
+      pockets = { sig, list, busy: false };
+      if (changed) host.rerender();
+    }, 0);
+  }
+
+  const smallNumber = (label, value, data, onchange, step = '1') => el('label', { className: C.field + ' ps-mini' }, label, ' ', el('input', { type: 'number', className: C.input + ' ps-gap', step, value: String(value), dataset: data, onchange }));
+  function setRegion(i, patch, redraw = true) {
+    const regions = extrasOf().regions.map((r, k) => (k === i ? { ...r, ...patch } : r));
+    setExtras({ regions }, redraw);
+  }
+  function addBox() {
+    const x = extrasOf(), objs = host.objects();
+    const o = objs[0], mid = o ? [(o.min[0] + o.max[0]) / 2, (o.min[1] + o.max[1]) / 2] : [job.bed[0] / 2, job.bed[1] / 2];
+    const tall = o ? Math.ceil(o.max[2] - o.min[2]) : 10;
+    picked = x.regions.length;
+    setExtras({ regions: [...x.regions, { kind: 'box', x: Math.round(mid[0]), y: Math.round(mid[1]), z: 0, w: 20, d: 20, h: Math.max(1, tall), walls: 6, infill: 60 }] });
+  }
+  function planCanvas(x) {
+    const boxes = x.regions.filter((r) => r.kind === 'box');
+    if (!boxes.length) return null;
+    const W = 300, H = Math.max(140, Math.round(W * job.bed[1] / job.bed[0]));
+    const canvas = el('canvas', { width: W, height: H, className: 'ps-preview ps-plan', role: 'img', dataset: { psPlan: '' }, 'aria-label': words('x.plan') });
+    let regions = x.regions, view = null, drag = null;
+    const paint = () => {
+      const ctx = canvas.getContext('2d'); if (!ctx) return;
+      view = planView(ctx, { bed: job.bed, width: W, height: H, objects: host.objects(), regions, current: picked, ink: getComputedStyle(canvas).color || '#223' });
+      canvas.dataset.psPlanScale = String(view.scale);
+    };
+    const at = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+    canvas.addEventListener('pointerdown', (e) => {
+      const [px, py] = at(e), h = view?.hit(px, py);
+      if (!h) return;
+      e.preventDefault(); canvas.setPointerCapture(e.pointerId);
+      picked = h.i; drag = { ...h, px, py, start: regions[h.i] }; paint();
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const [px, py] = at(e);
+      regions = regions.map((r, k) => (k === drag.i ? dragBox(drag.start, drag.mode, (px - drag.px) / view.scale, -(py - drag.py) / view.scale, job.bed) : r));
+      paint(); host.showRegions?.(regions.filter((r) => r.kind === 'box').map(regionBox));
+    });
+    const end = () => { if (!drag) return; drag = null; setExtras({ regions }); };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+    queueMicrotask(paint);
+    return el('div', {}, canvas, el('p', { className: C.note }, words('x.plan.note')));
+  }
+  function regionRow(r, i) {
+    const n = (label, field, step) => smallNumber(words(label), r[field], { psRegionField: field }, (e) => setRegion(i, { [field]: e.target.value === '' ? r[field] : e.target.value }), step);
+    const name = r.kind === 'body' ? host.objects().find((o) => String(o.id) === String(r.id))?.name : null;
+    return el('li', { className: 'ps-region', dataset: { psRegion: String(i) } },
+      el('div', { className: C.row },
+        el('span', {}, r.kind === 'box' ? words('x.region.box', { n: i + 1 }) : words('x.region.body', { n: i + 1, name: name || words('x.region.gone') })),
+        el('button', { type: 'button', className: C.link, 'aria-label': words('x.region.remove', { n: i + 1 }), dataset: { psRegionRemove: String(i) }, onclick: () => setExtras({ regions: extrasOf().regions.filter((_, k) => k !== i) }) }, words('obj.x'))),
+      r.kind === 'box' ? el('div', { className: C.row }, n('x.f.x', 'x'), n('x.f.y', 'y'), n('x.f.z', 'z')) : el('p', { className: C.note }, words('x.region.not_printed')),
+      r.kind === 'box' ? el('div', { className: C.row }, n('x.f.w', 'w'), n('x.f.d', 'd'), n('x.f.h', 'h')) : null,
+      el('div', { className: C.row }, n('x.f.walls', 'walls'), n('x.f.infill', 'infill', '5')));
+  }
+  function extrasBlock() {
+    const x = extrasOf(), objs = host.objects(), outside = currentDef().id !== BASIC.id || !!linkDef();
+    host.showRegions?.(x.regions.filter((r) => r.kind === 'box').map(regionBox));
+    findPockets();
+    const input = el('input', { type: 'number', className: C.input + ' ps-gap', min: '0', step: '0.1', value: '', 'aria-label': words('x.pause.height'), dataset: { psPauseHeight: '' } });
+    const addPause = (z) => { if (Number.isFinite(z) && z > 0) setExtras({ pauses: [...extrasOf().pauses, z] }); };
+    const offers = objs.length ? pockets.list.filter((z) => !x.pauses.some((p) => Math.abs(p - z) < job.layer / 2)) : [];
+    const taken = new Set(x.regions.filter((r) => r.kind === 'body').map((r) => String(r.id)));
+    const free = host.objectTris && objs.length > 1 ? objs.filter((o) => !taken.has(String(o.id))) : [];
+    return el('div', { className: C.block, dataset: { psExtras: '' } },
+      el('h3', { className: C.head }, words('h.extras')),
+      outside && used(x) ? el('p', { className: C.error, dataset: { psExtrasOutside: '' } }, words('x.outside')) : null,
+      el('label', { className: C.check }, el('input', { type: 'checkbox', checked: x.vase, dataset: { psVase: '' }, onchange: (e) => setExtras({ vase: e.target.checked }) }), ' ', words('x.vase')),
+      x.vase ? el('p', { className: C.note, dataset: { psVaseNote: '' } }, words('x.vase.note', { n: Math.max(1, job.bottom) })) : null,
+      el('p', { className: C.note }, words('x.pauses')),
+      x.pauses.length ? el('ul', { className: C.list, dataset: { psPauses: '' } }, ...x.pauses.map((z) => el('li', { dataset: { psPause: String(z) } },
+        el('span', {}, words('x.pause.at', { z })),
+        el('button', { type: 'button', className: C.link, 'aria-label': words('x.pause.remove', { z }), onclick: () => setExtras({ pauses: extrasOf().pauses.filter((p) => p !== z) }) }, words('obj.x'))))) : null,
+      ...offers.map((z) => el('div', { className: C.row, dataset: { psPocket: String(z) } },
+        el('span', { className: C.note }, words('x.pocket', { z })),
+        el('button', { type: 'button', className: C.btn, dataset: { psPocketAdd: String(z) }, onclick: () => addPause(z) }, words('x.pause.add')))),
+      el('div', { className: C.row },
+        el('label', { className: C.field }, words('x.pause.height'), ' ', input),
+        el('button', { type: 'button', className: C.btn, dataset: { psPauseAdd: '' }, onclick: () => addPause(Number(input.value)) }, words('x.pause.add'))),
+      x.pauses.length ? el('p', { className: C.note, dataset: { psPauseLine: '' } }, words('x.pause.line', { line: pauseLines(job).join(' · ') })) : null,
+      el('p', { className: C.note }, words('x.regions')),
+      x.regions.length ? el('ul', { className: C.list, dataset: { psRegions: '' } }, ...x.regions.map(regionRow)) : null,
+      planCanvas(x),
+      x.vase && x.regions.length ? el('p', { className: C.error }, words('warn.vase_regions')) : null,
+      el('div', { className: C.row },
+        el('button', { type: 'button', className: C.btn, disabled: x.regions.length >= 8, dataset: { psRegionAdd: '' }, onclick: addBox }, words('x.region.add')),
+        free.length ? el('select', { className: C.select, 'aria-label': words('x.region.pick'), dataset: { psRegionBody: '' }, onchange: (e) => {
+          const o = free.find((q) => String(q.id) === e.target.value);
+          if (o) setExtras({ regions: [...extrasOf().regions, { kind: 'body', id: o.id, walls: 6, infill: 60 }] });
+        } }, el('option', { value: '' }, words('x.region.pick')), ...free.map((o) => el('option', { value: String(o.id) }, o.name))) : null),
+      x.regions.length && make3mf ? el('label', { className: C.field }, words('x.family'), ' ', el('select', { className: C.select, dataset: { psFamily: '' }, onchange: (e) => { family = e.target.value; host.save('family', family); } },
+        ...['prusa', 'orca'].map((k) => el('option', { value: k, selected: k === family }, words('x.family.' + k))))) : null,
+      raw.extras && used(x) ? el('p', { className: C.note }, words('x.kept')) : null);
+  }
 
   // a slicer add-on that was switched off falls back to basic; its choice comes back with it
   const currentDef = () => { const all = slicers(); return all.find((e) => e.id === chosen) || BASIC; };
@@ -230,10 +397,10 @@ export function printStagePanel(raw) {
     return engineState[id];
   }
   // what the last preview was made from: the plate's triangles and the job; a change makes the preview stale rather than quietly wrong
-  const plateSig = () => { const t = host.plate(); let a = 0; for (const tri of t) for (const p of tri) a += p[0] * 1.3 + p[1] * 1.7 + p[2] * 2.3; return (pstate()?.current ?? 0) + ':' + t.length + ':' + Math.round(a * 100) + ':' + JSON.stringify(job); };
+  const plateSig = () => { const t = host.plate(); let a = 0; for (const tri of t) for (const p of tri) a += p[0] * 1.3 + p[1] * 1.7 + p[2] * 2.3; return (pstate()?.current ?? 0) + ':' + t.length + ':' + Math.round(a * 100) + ':' + JSON.stringify(job) + JSON.stringify(extrasOf()); };
   async function showPreview() {
     const r = await makeGcode();
-    if (r) say(words('preview.ready', { n: r.stats.layers }) + (plateCount() > 1 ? ' ' + words('plate.estimate', { n: pstate().current + 1, time: duration(r.stats.seconds), grams: r.stats.grams }) : ''));
+    if (r) say([words('preview.ready', { n: r.stats.layers }), ...r.warnings.filter((w) => /^(vase_|pause_)/.test(w.kind)).map(warningText)].join(' ') + (plateCount() > 1 ? ' ' + words('plate.estimate', { n: pstate().current + 1, time: duration(r.stats.seconds), grams: r.stats.grams }) : ''));
   }
   function previewBlock() {
     if (!preview) return null;
@@ -246,12 +413,18 @@ export function printStagePanel(raw) {
       const i = preview.layer, ctx = canvas.getContext('2d'); if (!ctx) return;
       const ink = getComputedStyle(canvas).color || '#223';
       drawLayer(ctx, preview.pv, i, { bed: preview.bed, width: W, height: H, ink });
-      label.textContent = words('preview.layer', { n: i + 1, total: n, z: Math.round(preview.pv.layers[i].z * 100) / 100 });
+      const layer = preview.pv.layers[i];
+      label.textContent = [words('preview.layer', { n: i + 1, total: n, z: Math.round(layer.z * 100) / 100 }), layer.spiral ? words('preview.spiral') : '', layer.pause ? words('preview.pause') : ''].filter(Boolean).join(' · ');
     };
     const range = el('input', { type: 'range', min: '1', max: String(n), step: '1', value: String(preview.layer + 1), className: C.input, 'aria-label': words('preview.slider'), dataset: { psPreviewRange: '' } });
     range.addEventListener('input', () => { preview.layer = Number(range.value) - 1; paint(); });
+    // the height printed when the shown layer begins, so the pause lands before exactly that layer
+    const pauseHere = () => { const z = preview.pv.layers[preview.layer].z - job.layer; if (preview.layer > 0 && z > 0) setExtras({ pauses: [...extrasOf().pauses, Math.round(z * 1000) / 1000] }); };
     queueMicrotask(paint);
+    const stops = preview.pv.layers.map((l, i) => (l.pause ? i : -1)).filter((i) => i >= 0);
     return el('div', { className: C.block, dataset: { psPreview: 'ok' } }, el('h3', { className: C.head }, words('h.preview')), canvas, range, label,
+      el('div', { className: C.row }, el('button', { type: 'button', className: C.btn, dataset: { psPauseHere: '' }, onclick: pauseHere }, words('preview.pause_here'))),
+      stops.length ? el('div', { className: C.row, dataset: { psPreviewPauses: '' } }, ...stops.map((i) => el('button', { type: 'button', className: C.link, dataset: { psPreviewPause: String(i + 1) }, onclick: () => { preview.layer = i; range.value = String(i + 1); paint(); } }, words('preview.pause_at', { n: i + 1 })))) : null,
       preview.bridges ? el('p', { className: C.note }, words('preview.bridges', { n: preview.bridges })) : null);
   }
   async function makeGcode() {
@@ -263,7 +436,8 @@ export function printStagePanel(raw) {
     busy = 'slice'; progress = { layer: 0, layers: 1 }; message = null; host.rerender();
     try {
       const sig = plateSig();   // what is being sliced: a change of plate or model while it runs leaves the preview stale
-      const r = await runEngine(currentDef().id, host, host.plate(), job, { signal: abort.signal, onProgress: (p) => { progress = p; host.rerender(); } });
+      const made = madeHere();
+      const r = await runEngine(currentDef().id, host, made.tris, made.job, { signal: abort.signal, onProgress: (p) => { progress = p; host.rerender(); } });
       if (!r.ok) { say(r.detail ? words('slice.engine', { name: engineName(), why: r.detail }) : words('slice.' + (r.error || 'failed')), true); return null; }
       try { const pv = parseLayers(r.lines); preview = pv.layers.length ? { pv, sig, layer: Math.min(preview?.layer ?? 0, pv.layers.length - 1), bed: job.bed.slice(0, 2), bridges: pv.bridges } : null; } catch { preview = null; }
       return r;
@@ -284,6 +458,7 @@ export function printStagePanel(raw) {
     abort = new AbortController(); busy = 'slice'; progress = { layer: 0, layers: 1 }; message = null; host.rerender();
     try {
       const tris = host.plate(), opts = { signal: abort.signal, onProgress: (p) => { progress = p; host.rerender(); } };
+      if (used(extrasOf()) && !(await host.confirm([words('x.outside')]))) { say(words('send.cancelled')); return; }
       const r = await def.send({ tris, job, name: fileName().replace(/\.gcode$/, ''), studio: host.studio, readGcode, confirm: host.confirm, run: (extra) => studioRun('orcaslicer', host, tris, job, extra, opts) });
       if (r.cancelled) say(words('send.cancelled')); else say(r.message, !r.ok);
     } catch (e) {
@@ -299,6 +474,7 @@ export function printStagePanel(raw) {
     if (!r) return;
     const warn = r.warnings.map(warningText).filter(Boolean);
     const made = words('engine.using', { name: engineName() });
+    if (currentDef().id !== BASIC.id && used(extrasOf())) warn.push(words('x.outside'));
     const summary = words('send.summary', { time: duration(r.stats.seconds), grams: r.stats.grams, layers: r.stats.layers, temp: job.nozzle_temp, bed: job.bed_temp });
     const yes = await host.confirm([words('send.check'), made + ' ' + summary, ...warn, printer.kind === 'usb' ? words('send.usb_note') : ''].filter(Boolean));
     if (!yes) { say(words('send.cancelled')); return; }
@@ -392,7 +568,8 @@ export function printStagePanel(raw) {
       s ? el('p', { className: C.note, dataset: { psPlateOn: String(s.current + 1) } }, words('plate.on', { n: s.current + 1, count: plates[s.current].objects.length })) : null);
   }
   function stageBlock() {
-    const objs = host.objects(), plate = checkPlate(objs, job.bed);
+    const objs = host.objects(), marks = new Set(extrasOf().regions.filter((r) => r.kind === 'body').map((r) => String(r.id))), printed = objs.filter((o) => !marks.has(String(o.id)));
+    const plate = { off: checkPlate(objs, job.bed).off, overlaps: checkPlate(printed, job.bed).overlaps }, lift = objs.map((o, i) => (mayLift(sizeOf(o)) ? i : -1)).filter((i) => i >= 0);
     return el('div', { className: C.block },
       el('h3', { className: C.head }, words('h.stage')),
       blockDef() ? null : el('label', { className: C.field }, words('field.bed'), ' ', el('select', { className: C.select, dataset: { psBed: '' }, onchange: (e) => { setJob({ printer: e.target.value, bed: null }); host.showBed(job.bed); host.rerender(); } }, ...options(PRINTERS, 'printer', job.printer))),
@@ -401,11 +578,15 @@ export function printStagePanel(raw) {
         const s = sizeOf(o), off = plate.off.includes(i);
         return el('li', { dataset: { psObject: String(o.id), off: off ? '1' : '0' } },
           el('button', { type: 'button', className: C.link, onclick: () => host.select(o.id) }, o.name),
-          el('span', { className: off ? C.error : C.note }, off ? words('obj.off') : words('obj.size', { x: Math.round(s[0]), y: Math.round(s[1]), z: Math.round(s[2]) })),
+          marks.has(String(o.id)) ? el('span', { className: C.note, dataset: { psMarks: '' } }, words('x.region.marks')) : null,
+        el('span', { className: off ? C.error : C.note }, off ? words('obj.off') : words('obj.size', { x: Math.round(s[0]), y: Math.round(s[1]), z: Math.round(s[2]) })),
           el('button', { type: 'button', className: C.link, 'aria-label': words('obj.remove', { name: o.name }), onclick: () => { host.remove(o.id); host.rerender(); } }, words('obj.x')));
       })) : el('p', { className: C.note, dataset: { psEmpty: '' } }, words(plateCount() > 1 ? 'plate.empty' : 'stage.empty')),
       objs.length ? el('p', { className: C.note }, words('stage.move')) : null,
       plate.overlaps.length ? el('p', { className: C.note, dataset: { psOverlap: '' } }, words('stage.overlap')) : null,
+      lift.length && !job.brim ? el('div', { dataset: { psLift: String(lift.length) } },
+        el('p', { className: C.note }, words('lift.warn', { names: lift.map((i) => objs[i].name).slice(0, 3).join(', ') })),
+        el('button', { type: 'button', className: C.btn, dataset: { psUseBrim: '' }, onclick: () => { setJob({ brim: 5 }); host.rerender(); } }, words('lift.use'))) : null,
       objs.length ? el('div', { className: C.row },
         el('button', { type: 'button', className: C.btn, dataset: { psArrange: '' }, onclick: doArrange }, words('stage.arrange')),
         el('button', { type: 'button', className: C.btn, dataset: { psFit: '' }, onclick: fitAll }, words('stage.fit'))) : null);
@@ -432,10 +613,12 @@ export function printStagePanel(raw) {
       field(words('field.infill'), el('input', { type: 'number', className: C.input, min: '0', max: '100', step: '5', value: String(job.infill), dataset: { psInfill: '' }, onchange: (e) => { setJob({ infill: e.target.value }); e.target.value = String(job.infill); } })),
       el('label', { className: C.check }, el('input', { type: 'checkbox', checked: job.bridges, dataset: { psBridges: '' }, onchange: (e) => setJob({ bridges: e.target.checked }) }), ' ', words('field.bridges')),
       field(words('field.seam'), el('select', { className: C.select, dataset: { psSeam: '' }, onchange: (e) => setJob({ seam: e.target.value }) }, ...['aligned', 'nearest'].map((k) => el('option', { value: k, selected: job.seam === k }, words('seam.' + k))))),
+      field(words('field.brim'), el('input', { type: 'number', className: C.input, min: '0', max: '20', step: '1', value: String(job.brim), dataset: { psBrim: '' }, onchange: (e) => { setJob({ brim: e.target.value }); e.target.value = String(job.brim); } })),
       el('label', { className: C.check }, el('input', { type: 'checkbox', checked: job.supports, dataset: { psSupports: '' }, onchange: (e) => setJob({ supports: e.target.checked }) }), ' ', words('field.supports')),
       linkDef() ? null : el('details', {}, el('summary', {}, words('field.gcode')),
         field(words('field.start'), el('textarea', { className: C.input, rows: 5, spellcheck: false, dataset: { psStart: '' }, onchange: (e) => setJob({ start: e.target.value }) }, job.start)),
-        field(words('field.end'), el('textarea', { className: C.input, rows: 4, spellcheck: false, dataset: { psEnd: '' }, onchange: (e) => setJob({ end: e.target.value }) }, job.end))));
+        field(words('field.end'), el('textarea', { className: C.input, rows: 4, spellcheck: false, dataset: { psEnd: '' }, onchange: (e) => setJob({ end: e.target.value }) }, job.end)),
+        field(words('field.pause'), el('textarea', { className: C.input, rows: 2, spellcheck: false, dataset: { psPauseGcode: '' }, onchange: (e) => { setJob({ pauseGcode: e.target.value }); host.rerender(); } }, job.pauseGcode))));
   }
   function printerBlock() {
     const usb = printer.kind === 'usb', via = linkDef();
@@ -478,6 +661,7 @@ export function printStagePanel(raw) {
       linkDef() ? null : el('div', { className: C.row },
         el('button', { type: 'button', className: C.link, disabled: !!busy, dataset: { psPreviewGo: '' }, onclick: showPreview }, words('preview.button')),
         el('button', { type: 'button', className: C.link, disabled: !!busy, dataset: { psSave: '' }, onclick: saveGcode }, words('save.button'))),   // our generic start G-code is not for a printer add-on's machine
+      make3mf ? el('div', { className: C.row }, el('button', { type: 'button', className: C.link, disabled: !!busy, dataset: { psSave3mf: '' }, onclick: save3mf }, words('save.3mf'))) : null,
       saveAllRow());
   }
   function saveAllRow() {
@@ -494,7 +678,7 @@ export function printStagePanel(raw) {
       followBed();
       const def = blockDef();
       if (def) return small ? def.build(blockCtx(true)).filter(Boolean) : [techRow(), libraryBlock(), stageBlock(), ...def.build(blockCtx(false))].filter(Boolean);
-      return small ? [sendBlock()] : [techRow(), libraryBlock(), stageBlock(), settingsBlock(), printerBlock(), previewBlock(), sendBlock()].filter(Boolean);
+      return small ? [sendBlock()] : [techRow(), libraryBlock(), stageBlock(), settingsBlock(), extrasBlock(), printerBlock(), previewBlock(), sendBlock()].filter(Boolean);
     },
     refresh: () => host.rerender(),
     job: () => job,

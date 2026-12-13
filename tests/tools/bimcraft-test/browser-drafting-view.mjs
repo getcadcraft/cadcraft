@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
+// gpu-with: fixtures/bimcraft public_html/assets/apps/cadcraft/dev tools/bimcraft-test/bk-page.mjs
 /**
  * browser-drafting-view.mjs — MW.236 drafting views on the real /lab/bimcraft page, with the mouse.
  *   1 the small house › New drafting view 1:5: an empty page; lines, hatch, text, a dimension; no model, wall tools off with a message
@@ -7,17 +8,21 @@
  *   3 on a sheet beside the floor plan: title and scale in the sheet's PDF; the view saved as DXF holds the detail
  *   4 save, a new building, Insert views from a file: the detail arrives with its scale
  *   5 a project saved before this row: no drafting views, saved as it was
- *   node tools/bimcraft-test/browser-drafting-view.mjs [--shots <dir>]     run as root, one browser at a time
+ *   6 (MW.657, alone with --mw657) insulation round an L, width 100 → 50; a brick repeated along 2 m at 225 mm (9), a longer path
+ *     (more); a DXF placed under a plan, Explode drawing: selectable items, Undo takes them away
+ *   tools/gpu-remote/run.sh --session <name> --lab --with fixtures/bimcraft --with public_html/assets/apps/cadcraft/dev/dxf.js -- tools/bimcraft-test/browser-drafting-view.mjs
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { openLab, REPO } from './bk-page.mjs';
+import * as gpu from '../gpu-remote/browser.mjs';   // the workstation's browser (run through tools/gpu-remote/run.sh --lab)
 
 const HOUSE = path.join(REPO, 'fixtures/bimcraft/small-house.ifc');
-const { readDxf } = await import(path.join(REPO, 'public_html/assets/apps/cadcraft/dev/dxf.js'));
+const { readDxf } = await import(pathToFileURL(path.join(REPO, 'public_html/assets/apps/cadcraft/dev/dxf.js')).href);   // a file URL, so the Windows runner can load it too
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-dview-'));
-const L = await openLab({ tag: 'bimdraftview', units: 'mm', viewport: { width: 1600, height: 1100 } });
+const L = await openLab({ tag: 'bimdraftview', units: 'mm', viewport: { width: 1600, height: 1100 }, launcher: process.argv.includes('--here') ? null : gpu });   // --here: this machine's headless Chromium, for a short run
 const { page, ok, frame, tool, mouseClick, settled, shot, inPage, at } = L;
 const T0 = Date.now(), step = (s) => console.log('== ' + s + '  (' + ((Date.now() - T0) / 1000).toFixed(0) + ' s)');
 const status = () => page.textContent('[data-status]');
@@ -39,7 +44,108 @@ const openHouse = async () => {
 };
 const draw = async (name, pts, enter = false) => { await tool(name); await wait(250); for (const p of pts) { await mouseClick(p[0], p[1]); await wait(180); } if (enter) await page.keyboard.press('Enter'); await wait(500); await settled(); };
 
+// MW.657: insulation, repeating detail, explode a placed drawing
+const g = (...p) => p.join('\n') + '\n';
+const DXF = g(0, 'SECTION', 2, 'HEADER', 9, '$INSUNITS', 70, 4, 0, 'ENDSEC', 0, 'SECTION', 2, 'BLOCKS',
+  0, 'BLOCK', 8, '0', 2, 'POST', 70, 0, 10, 0, 20, 0, 0, 'CIRCLE', 8, '0', 10, 0, 20, 0, 40, 150, 0, 'ENDBLK', 8, '0', 0, 'ENDSEC',
+  0, 'SECTION', 2, 'ENTITIES',
+  0, 'LINE', 8, 'GRIDLINES', 10, 0, 20, 0, 11, 4000, 21, 0,
+  0, 'LWPOLYLINE', 8, 'CASEWORK', 90, 3, 70, 1, 10, 500, 20, 500, 10, 2000, 20, 500, 10, 2000, 20, 1500,
+  0, 'ARC', 8, 'SWINGS', 10, 3000, 20, 500, 40, 900, 50, 0, 51, 90,
+  0, 'INSERT', 8, 'POSTS', 2, 'POST', 10, 4000, 20, 2000,
+  0, 'TEXT', 8, 'NOTES', 10, 500, 20, 2000, 40, 200, 1, 'KITCHEN',
+  0, 'HATCH', 8, 'FILL', 10, 0, 20, 0, 30, 0, 2, 'ANSI31', 70, 0, 71, 0, 91, 1, 92, 7, 72, 0, 73, 1, 93, 4, 10, 2500, 20, 1500, 10, 3200, 20, 1500, 10, 3200, 20, 2100, 10, 2500, 20, 2100, 97, 0, 75, 0, 76, 1, 98, 0,
+  0, 'ENDSEC', 0, 'EOF');
+const scene = () => inPage(() => (window.bimcraftPlan.view.scene.drafting || []).map((d) => { const P = (d.lines || []).flat(), xs = P.map((p) => p[0]), ys = P.map((p) => p[1]); return { key: String(d.key), n: P.length, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), at: P[Math.floor(P.length / 3)], hatch: !!(d.segs?.length || d.solid), arc: !!d.arc }; }));
+const field = async (sel, value) => { await page.waitForSelector(sel, { state: 'attached', timeout: 8000 }); await page.evaluate(([s, v]) => { const i = document.querySelector(s); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); }, [sel, value]); await wait(1200); await settled(); };
+/** Click on a drawn point of a scene item. */
+const pick = async (it) => { await tool('select'); await wait(200); await mouseClick(it.at[0], it.at[1]); await wait(600); };
+
+async function mw657() {
+  step('6 MW.657: insulation round an L, in a drafting view');
+  await L.newBuilding({ name: 'Insulation', levels: 1, height: '3000 mm' });
+  await openGroups();
+  await click('[data-pb-newdrafting]');
+  await page.waitForSelector('[data-dv-dialog]');
+  await page.fill('[data-dv-name]', 'Wall detail');
+  await page.fill('[data-dv-scale]', '1:10');
+  await page.click('[data-dv-make]');
+  await page.waitForFunction(() => window.bimcraftPlan.state.callout === 'drafting-1', null, { timeout: 30000 });
+  await settled(); await wait(900);
+  await frame(-300, -900, 1500, 1100);
+  await tool('dinsul'); await wait(300);
+  ok(await inPage(() => !document.querySelector('[data-mopts="dinsul"]').hidden && !!document.querySelector('[data-dr-width]').value), 'Insulation line: width and loop ratio on the bar');
+  for (const p of [[0, 0], [1000, 0], [1000, 800]]) { await mouseClick(p[0], p[1]); await wait(200); }
+  await page.keyboard.press('Enter'); await wait(1200); await settled();
+  await page.keyboard.press('Escape'); await tool('select'); await wait(300);
+  let it = await scene();
+  ok(it.length === 1 && it[0].n > 150 && Math.abs(it[0].y0 + 50) < 3 && Math.abs(it[0].x1 - 1050) < 3, 'one item whose loops follow the bend, 100 wide', JSON.stringify(it) + ' ' + await status());
+  await shot('m1-insulation-100');
+  await pick(it[0]);
+  await field('[data-mp-drwidth]', '50');
+  it = await scene();
+  ok(it.length === 1 && Math.abs(it[0].y0 + 25) < 2 && Math.abs(it[0].x1 - 1025) < 2, 'width 100 to 50: drawn again', JSON.stringify(it));
+  await shot('m2-insulation-50');
+
+  step('a brick repeated along 2 m');
+  await low(-100, -600, 500, -200);
+  await draw('drect', [[0, -400], [215, -335]]);
+  await page.keyboard.press('Escape'); await tool('select'); await wait(300);
+  await mouseClick(100, -400); await wait(600);
+  await tool('dpsave'); await wait(300);
+  await page.fill('[data-dp-name]', 'Brick');
+  await mouseClick(0, -400); await wait(1200); await settled();
+  ok(/Brick/.test(await status()), 'the brick is saved as a piece', await status());
+  const had = (await scene()).length;
+  await low(-200, -1100, 2800, -700);
+  await tool('drepeat'); await wait(300);
+  await field('[data-rp-spacing]', '225');
+  for (const p of [[0, -900], [2000, -900]]) { await mouseClick(p[0], p[1]); await wait(200); }
+  await page.keyboard.press('Enter'); await wait(1200); await settled();
+  await page.keyboard.press('Escape'); await tool('select'); await wait(300);
+  const copies = async () => (await scene()).filter((d) => d.y0 < -700);
+  let c = await copies();
+  ok(c.length === 9 && new Set(c.map((d) => d.key)).size === 1, '9 copies along 2 m at 225 mm, one item', c.length + ' of ' + (await scene()).length + ' after ' + had + ' | ' + await status());
+  await shot('m3-repeat-9');
+  await mouseClick(c[2].x0, (c[2].y0 + c[2].y1) / 2); await wait(600);
+  ok((await page.textContent('[data-mp-rpcount]').catch(() => '')) === '9', 'Properties counts 9 copies');
+  await field('[data-mp-drlength]', '2600');
+  c = await copies();
+  ok(c.length === 12, 'a longer path: 12 copies', String(c.length));
+  await shot('m4-repeat-12');
+
+  step('a DXF under a plan, Explode drawing');
+  await click('[data-dv-back]'); await wait(900); await settled();
+  const file = path.join(TMP, 'explode-sample.dxf');
+  fs.writeFileSync(file, DXF);
+  await click('[data-trace-open]');
+  await page.waitForSelector('[data-trace-dialog]');
+  await page.setInputFiles('[data-trace-file]', file);
+  await page.waitForSelector('[data-trace-make]:not([disabled])', { timeout: 60000 });
+  await click('[data-trace-make]'); await wait(1500); await settled();
+  ok((await scene()).length === 0, 'placed under the plan: nothing of it is drafting yet');
+  await frame(-500, -500, 5000, 3000);
+  await click('[data-trace-open]');
+  await page.waitForSelector('[data-trace-explode]');
+  await shot('m5-dialog');
+  await click('[data-trace-explode]'); await wait(2000); await settled();
+  const msg = await status();
+  it = await scene();
+  ok(it.length === 5 && it.filter((d) => d.hatch).length === 1 && it.filter((d) => d.arc).length === 2 && /5 drafting objects and text notes: 1 made/.test(msg), 'lines, arc, circle and hatch made, and the text note', it.length + ' | ' + msg);
+  const notes = await inPage(() => window.bimcraftAnnos.items().filter((a) => a.kind === 'text').map((a) => a.text));
+  ok(notes.join() === 'KITCHEN', 'the word is a note', notes.join());
+  await low(-200, -200, 4400, 600);
+  await mouseClick(3000, 0); await wait(700);
+  ok((await inPage(() => document.querySelector('[data-mp-drstyle]')?.value)) === 'GRIDLINES', 'a line picked: its line style is the layer name', String(await inPage(() => document.querySelector('[data-mp-drstyle]')?.value)));
+  await low(-500, -300, 4800, 2400); await wait(500);
+  await shot('m6-exploded');
+  await click('[data-undo]'); await wait(1500); await settled();
+  ok((await scene()).length === 0 && (await inPage(() => window.bimcraftAnnos.items().length)) === 0, 'Undo removes them');
+}
+const STOP = new Error('stop');
+
 try {
+  if (process.argv.includes('--mw657')) { await mw657(); throw STOP; }
   await openHouse();
   step('5 a project saved before this row');
   await openGroups();
@@ -105,6 +211,53 @@ try {
   ok(snapAt && Math.hypot(snapAt[0] - 500, snapAt[1] - 400) < 0.6, 'a line snaps to the circle\'s centre', JSON.stringify(snapAt));
   await page.keyboard.press('Escape'); await tool('select'); await wait(300);
   await page.keyboard.press('Escape'); await frame(-200, -200, 600, 600); await wait(200);
+
+  step('1c MW.562 detail pieces');
+  await frame(780, -40, 1100, 150);
+  const dbgN = async (m) => console.log('       ' + m + ': ' + await inPage(() => JSON.stringify({ n: window.bimcraftDrafting.api.items().map((d) => d.kind).join(), tool: window.bimcraftPlan.state.tool, st: document.querySelector('[data-status]').textContent.slice(0, 80) })));
+  await tool('drect'); await wait(300); console.log('       drect btn: ' + await inPage(() => { const b = document.querySelector('[data-mtool="drect"]'); return JSON.stringify({ tool: window.bimcraftPlan.state.tool, dis: b.getAttribute('aria-disabled'), cls: b.className, pressed: b.getAttribute('aria-pressed'), callout: window.bimcraftPlan.state.callout, dlg: [...document.querySelectorAll('dialog[open]')].map((d) => d.className) }); }));
+  await tool('select'); await wait(200);
+  await draw('drect', [[800, 0], [845, 90]]); await dbgN('rect');
+  await draw('dline', [[800, 0], [845, 90]]); await page.keyboard.press('Escape'); await dbgN('line1');
+  await draw('dline', [[800, 90], [845, 0]]); await page.keyboard.press('Escape'); await dbgN('line2');
+  await tool('select'); await wait(300);
+  const kinds = () => inPage(() => window.bimcraftDrafting.api.items().map((d) => d.kind));
+  const nPlain = (await kinds()).length;
+  const pickMany = async (pts) => { await tool('select'); await wait(200); await mouseClick(pts[0][0], pts[0][1]); await wait(250); await page.keyboard.down('Shift'); for (const p of pts.slice(1)) { await mouseClick(p[0], p[1]); await wait(250); } await page.keyboard.up('Shift'); await wait(300); };
+  await pickMany([[800, 45], [810, 20], [810, 70]]);
+  await tool('dpsave'); await wait(300);
+  console.log('       dpsave: ' + await inPage(() => JSON.stringify({ tool: window.bimcraftPlan.state.tool, saveGuids: window.bimcraftDrafting.state.saveGuids, status: document.querySelector('[data-status]').textContent })));
+  await page.fill('[data-dp-name]', 'Stud'); await page.dispatchEvent('[data-dp-name]', 'input');
+  await mouseClick(800, 0); await wait(900); await settled();
+  const sv = await status();
+  const pcs = () => inPage(() => window.bimcraftDrafting.state.pieces.map((p) => p.name + ':' + p.items.length));
+  ok(/Piece "Stud" saved/.test(sv) && (await pcs()).join() === 'Stud:3', 'three items saved as the piece Stud, with its base point', sv + ' | ' + (await pcs()).join());
+  await tool('dpiece'); await wait(300);
+  ok(await page.evaluate(() => document.querySelector('[data-dp-piece]').textContent.includes('Stud')), 'Place piece lists it');
+  for (const x of [900, 950, 1000]) { await mouseClick(x, 0); await wait(500); await settled(); }
+  await page.keyboard.press('Escape'); await tool('select'); await wait(400);
+  const ks = await kinds();
+  ok(ks.filter((k) => k === 'piece').length === 3 && ks.length === nPlain + 3, 'three studs placed, each one item', ks.join());
+  const sceneN = await inPage(() => window.bimcraftPlan.view.scene.drafting.length);
+  await shot('dv-03c-pieces');
+  // edit: an extra line, saved under the same name: every place follows
+  await draw('dline', [[800, 45], [845, 45]]); await page.keyboard.press('Escape');
+  await pickMany([[800, 45], [810, 20], [810, 70], [822, 45]]);
+  await tool('dpsave'); await wait(300);
+  await page.fill('[data-dp-name]', 'stud'); await page.dispatchEvent('[data-dp-name]', 'input');
+  await mouseClick(800, 0); await wait(900); await settled();
+  const sv2 = await status();
+  ok(/replaced/.test(sv2) && (await pcs()).join() === 'Stud:4', 'the same name replaces the piece', sv2 + ' | ' + (await pcs()).join());
+  ok((await inPage(() => window.bimcraftPlan.view.scene.drafting.length)) > sceneN, 'all three places drew the extra line');
+  // explode one: plain items; the others stay pieces
+  await tool('select'); await wait(200);
+  await mouseClick(950, 0); await wait(500);
+  await page.waitForSelector('[data-mp-dpexplode]', { state: 'attached', timeout: 8000 });
+  await click('[data-mp-dpexplode]'); await wait(900); await settled();
+  const ks2 = await kinds();
+  ok(ks2.filter((k) => k === 'piece').length === 2 && ks2.length === ks.length - 1 + 4 + 1, 'Explode: two places left, the exploded one is plain items', ks2.join());
+  await page.keyboard.press('Escape'); await tool('select'); await wait(300);
+  await frame(-200, -200, 600, 600); await wait(200);
 
   step('2 masking region');
   const before = await dark(130, 80, 270, 220);
@@ -187,7 +340,9 @@ try {
   await page.click('[data-dv-copyok]'); await wait(900); await settled(); await openGroups();
   const msg5 = await status();
   ok(/Copied 1 thing into Copied/.test(msg5) && (await inPage(() => [...document.querySelectorAll('[data-pb-drafting]')].length)) === 2, 'a selected drafting line is copied into a new drafting view', msg5);
-} catch (e) { ok(false, 'ran to the end', e.stack || e); await shot('dv-error'); }
+  await page.reload({ waitUntil: 'networkidle' });
+  await mw657();
+} catch (e) { if (e !== STOP) { ok(false, 'ran to the end', e.stack || e); await shot('dv-error'); } }
 L.problems.splice(0, L.problems.length, ...L.problems.filter((p) => !/status of 429 .*\/api\/v1\/hardware/.test(p)));   // the test machine's own throttle
 const code = L.done();
 await L.close();

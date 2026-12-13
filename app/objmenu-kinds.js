@@ -15,7 +15,7 @@ export const DEFAULT_PANELS = {
   hatch: ['HATCHEDIT', 'HATCHGENERATEBOUNDARY', 'ORIGINMARK', 'HATCHTOBACK'],
   insert: ['BEDIT', 'ATTEDIT', 'EXPLODE', 'BURST'],
   dim: ['DIMTEDIT', 'DIMSTYLE', 'DIMEDIT', 'DIMBREAK'],
-  viewport: ['VPLAYER', 'VPCLIP', 'VPHIDE', 'VPSHOW'],
+  viewport: ['VPLAYER', 'VPCLIP', 'VPHIDE', 'VPSHOW', 'VP3D', 'VP3DTAB'],
   other: ['TRIM', 'EXTEND', 'BREAK', 'OFFSET', 'FILLET'],
 };
 

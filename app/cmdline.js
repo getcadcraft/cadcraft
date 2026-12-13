@@ -358,6 +358,8 @@ export function installCmdLine(o) {
       const fs = dlg?.querySelector('[data-cmdline-settings]');
       const tab = dlg?.querySelector('[data-settings-tab="app"]');
       if (fs && !fs.getClientRects().length) tab?.click();
+      // select the section in the dialog's side list: it would otherwise stay on the last one open
+      if (fs && typeof dlg.ccShowSetting === 'function') dlg.ccShowSetting(fs);
       fs?.scrollIntoView({ block: 'center' });
       fs?.querySelector('input:checked, input')?.focus();
     }, 60);

@@ -1120,5 +1120,253 @@ section('MW.459 file version, tampered files');
   }
 }
 
+// ---------------------------------------------------------------- 0.15 MW.645: keyhole, French cleat, adhesive seat, zip-tie slots and anchor
+{
+  const W = await import(DEV + 'wallmount.js');
+  const signed = (mesh) => comps(mesh).reduce((a, c) => a + c.vol, 0);
+  const plate = (w, h, d) => { const part = P.newPart('Plate'); const sk = sketchOn(part, { kind: 'base', name: 'front' }, (s) => S.addRect(s, [0, 0], [w, h])); const ex = P.addFeature(part, 'extrude', { sketch: sk.id, depth: d }); return { part, ex, face: { kind: 'face', feature: ex.id, face: 'end' } }; };
+  const put = (w, h, d, kind, props = {}) => { const p = plate(w, h, d); const V0 = build(p.part).stats.volume; const f = P.addFeature(p.part, 'hardware', { kind, plane: p.face, at: [w / 2, h / 2], ...props }); const r = build(p.part); return { ...p, V0, f, r, x: r.results.get(f.id) }; };
+  const err = (o, re, why) => ok(o.x.status === 'error' && re.test(o.x.message), `${why}: ${o.x.message}`);
+
+  section('MW.645 keyhole');
+  {
+    const o = put(60, 40, 4, 'keyhole'), want = W.wallmountVolume(o.f, H.SCREWS), got = o.V0 - o.r.stats.volume;
+    ok(o.f.op === 'cut' && o.f.screw === 'M4' && o.x.status === 'ok', 'M4 keyhole on a 4 mm plate builds: ' + (o.x.message || 'ok'));
+    ok(near(got, want, 0.01 * want), `removed ${got.toFixed(2)} vs closed form ${want.toFixed(2)}`);
+    const m = o.x.info.mount; ok(near(m.thick, 4, 1e-3) && near(m.depth, 3.4, 1e-9) && near(m.left, 0.6, 1e-3), `wall read ${m.thick}, ${m.left} left`);
+    // the section: the face at z = 4 shows the narrow slot, behind the lip (z = 4 - 2) the pocket is the entry's width
+    const xs = (z) => { let lo = 1e9, hi = -1e9; const Pm = o.r.mesh.positions; for (let i = 0; i < Pm.length; i += 3) if (near(Pm[i + 2], z, 1e-3) && Math.abs(Pm[i] - 30) < 10 && Pm[i + 1] > 27) { lo = Math.min(lo, Pm[i]); hi = Math.max(hi, Pm[i]); } return hi - lo; };
+    ok(near(xs(4), 4.4, 0.02) && near(xs(3), 8.4, 0.02), `slot ${xs(4).toFixed(3)} wide at the face, pocket ${xs(3).toFixed(3)} behind the 1 mm lip`);
+    err(put(60, 40, 2, 'keyhole'), /wall is too thin/i, 'a 2 mm plate');
+    err(put(60, 40, 4, 'keyhole', { at: [3, 20] }), /runs off the face/i, 'off the face');
+    err(put(60, 40, 4, 'keyhole', { travel: 3 }), /too short/i, 'a slot too short');
+    err(put(60, 40, 4, 'keyhole', { keyS: 7.5 }), /pull through/i, 'a slot wider than the head holds');
+    err(put(60, 40, 4, 'keyhole', { op: 'add' }), /does not take that operation/i, 'an added keyhole');
+    ok(put(60, 40, 4, 'keyhole', { angle: 90 }).x.status === 'ok', 'turned a quarter');
+    const b = put(60, 40, 4, 'keyhole', { plane: { kind: 'base', name: 'front' }, reverse: true });
+    ok(b.x.status === 'ok' && near(b.V0 - b.r.stats.volume, W.wallmountVolume(b.f, H.SCREWS), 1), 'from the back face, Reverse on the Front plane');
+    err(put(60, 40, 4, 'keyhole', { plane: { kind: 'base', name: 'front' } }), /runs off the face|not on/i, 'the same without Reverse points away');
+    refused('keyhole', {}, /no part to cut into/i, 'no part');
+  }
+
+  section('MW.645 adhesive seat');
+  {
+    const o = put(60, 40, 3, 'adhesive', { length: 30, width: 12, depth: 1.5 }), got = o.V0 - o.r.stats.volume;
+    ok(o.x.status === 'ok' && near(got, 30 * 12 * 1.5, 0.01), `recess of the typed size: removed ${got.toFixed(4)} = 540`);
+    err(put(60, 40, 3, 'adhesive', { depth: 2.5 }), /wall is too thin/i, 'too deep');
+    err(put(60, 40, 3, 'adhesive', { length: 59 }), /runs off the face/i, 'no wall left round it');
+  }
+
+  section('MW.645 French cleat');
+  {
+    const { part, f } = mk('cleat'); const r = build(part), c = comps(r.mesh), want = W.wallmountVolume(f, H.SCREWS);
+    ok(f.side === 'both' && f.op === 'new' && f.bevel === 45 && okAll(r) && c.length === 2, 'two strips: ' + c.length + ' pieces');
+    ok(near(signed(r.mesh), want, 0.003 * want), `volume ${signed(r.mesh).toFixed(1)} vs closed form ${want.toFixed(1)}`);
+    const g = W.cleatGeometry(f, H.SCREWS); ok(near(g.back, 19, 1e-9) && near(g.set, 6, 1e-9), '45°: the back face is the thickness less than the front');
+    // both bevels: at the face of the strip (y = 0 and y = 6 on the top plane) each strip's width across the slope
+    const span = (q, y) => { const z = [...q.v].map((v) => vpos(r.mesh, v)).filter((p) => near(p[1], y, 1e-3) && Math.abs(Math.abs(p[0]) - 50) < 1e-3).map((p) => p[2]); return Math.max(...z) - Math.min(...z); };
+    ok(c.every((q) => near(span(q, 0), 19, 1e-3) && near(span(q, 6), 25, 1e-3)), 'matching bevels: each 19 at the back, 25 at the front');
+    f.bevel = 60; const g6 = W.cleatGeometry(f, H.SCREWS); ok(near(g6.set, 6 / Math.sqrt(3), 1e-9) && okAll(build(part)), '60° builds, set ' + g6.set.toFixed(4));
+    refused('cleat', { bevel: 70 }, /bevel angle is from 30/i, '70°');
+    refused('cleat', { height: 14 }, /do not fit|too low/i, 'holes too big for the strip');
+    refused('cleat', { op: 'cut' }, /does not take that operation/i, 'a Cut cleat');
+    err(put(120, 60, 4, 'cleat'), /Both strips cannot stand/i, 'both strips on a face');
+    const p = put(120, 60, 4, 'cleat', { side: 'part', op: 'add' }); ok(p.x.status === 'ok' && comps(p.r.mesh).length === 1 && near(p.r.stats.volume - p.V0, 100 * 6 * (25 - 3), 1), 'the part strip joins the part');
+    const w = mk('cleat', { side: 'wall', holes: 3 }); const rw = build(w.part); ok(okAll(rw) && comps(rw.mesh).length === 1 && near(signed(rw.mesh), W.wallmountVolume(w.f, H.SCREWS), 30), 'the wall strip with 3 countersunk holes');
+  }
+
+  section('MW.645 zip-tie slots, bridge, anchor');
+  {
+    const o = put(40, 30, 2, 'zipslot'), got = o.V0 - o.r.stats.volume;
+    ok(o.f.op === 'cut' && o.x.status === 'ok' && near(got, 2 * 4 * 1.6 * 2, 0.01), `two slots through a 2 mm wall: removed ${got.toFixed(4)} = 25.6`);
+    err(put(40, 20, 2, 'zipslot', { tieW: 25 }), /too wide for this face/i, 'a tie wider than the wall allows');
+    err(put(40, 30, 2, 'zipslot', { spacing: 2 }), /two slots are too close/i, 'slots too close');
+    const br = put(40, 30, 2, 'zipslot', { zipStyle: 'bridge', op: 'add' });
+    ok(br.x.status === 'ok' && near(br.r.stats.volume - br.V0, W.wallmountVolume(br.f, H.SCREWS), 0.01) && comps(br.r.mesh).length === 1, 'a bridge on the face: added ' + (br.r.stats.volume - br.V0).toFixed(3));
+    const an = put(40, 30, 2, 'zipanchor');
+    ok(an.f.op === 'add' && an.x.status === 'ok' && near(an.r.stats.volume - an.V0, W.wallmountVolume(an.f, H.SCREWS), 0.01) && comps(an.r.mesh).length === 1, 'an anchor on the face: added ' + (an.r.stats.volume - an.V0).toFixed(3));
+    err(put(40, 30, 2, 'zipanchor', { tieW: 40 }), /too wide for this face/i, 'an anchor wider than the face');
+    // the floor of a box: a pocket cut into a block
+    const bx = plate(40, 30, 20); const sk = sketchOn(bx.part, bx.face, (s) => S.addRect(s, [2, 2], [38, 28])); const pocket = P.addFeature(bx.part, 'extrude', { sketch: sk.id, depth: 18, op: 'cut' });
+    const r0 = build(bx.part); const floor = { kind: 'face', feature: pocket.id, face: 'start' };
+    const zf = P.addFeature(bx.part, 'hardware', { kind: 'zipanchor', plane: floor, at: [20, 15] }); const r1 = build(bx.part);
+    ok(okAll(r1) && near(r1.stats.volume - r0.stats.volume, W.wallmountVolume(zf, H.SCREWS), 0.01), 'on the floor of a box: ' + (r1.results.get(zf.id).message || (r1.stats.volume - r0.stats.volume).toFixed(3)));
+  }
+
+  section('MW.645 file');
+  {
+    for (const k of W.WALLMOUNT_KINDS) {
+      const { part, f } = mk(k); ok(P.fileVersion(part) >= 59, k + ' raises the file version');
+      const back = P.readPart(P.toJSON(part)).features[0];
+      ok(W.WALLMOUNT_FIELDS[k].every((x) => back[x] === f[x]) && back.op === f.op && back.kind === k, k + ': save and reopen keeps it');
+    }
+    const txt = P.toJSON(mk('cleat').part);
+    for (const [k, v] of [['bevel', 80], ['side', 'x'], ['tieW', -1], ['zipStyle', 'z'], ['travel', 'a']]) {
+      const j = JSON.parse(txt); j.features[0][k] = v; let e = null; try { P.readPart(JSON.stringify(j)); } catch (x) { e = x.message; }
+      ok(e, `tampered ${k} = ${JSON.stringify(v)} refused: ${e}`);
+    }
+  }
+}
+
+section('MW.646 fan mount, fan blank, monitor plate');
+{
+  const F = await import(DEV + 'fanplate.js');
+  const vol = (r) => r.stats.volume;
+  const nearRim = (mesh, x, z, r) => { let n = 0; for (let i = 0; i < mesh.positions.length; i += 3) if (Math.abs(Math.hypot(mesh.positions[i] - x, mesh.positions[i + 2] - z) - r) < 0.01) n++; return n; };
+  const plate = (w, props) => {   // a w x w plate 3 thick on the top plane, the mount cut into its top face
+    const part = P.newPart('F');
+    P.addFeature(part, 'hardware', { kind: 'monitorplate', length: w, width: w, thick: 3, radius: 0, squares: '75' });
+    const r = build(part);
+    return { part, r, base: vol(r) };
+  };
+  const mount = (w, props) => {
+    const b = plate(w), f = P.addFeature(b.part, 'hardware', { kind: 'fanmount', plane: { kind: 'face', feature: b.part.features[0].id }, ...props });
+    f.plane = { kind: 'base', name: 'top' }; f.reverse = false;
+    return { ...b, f };
+  };
+  // the plate stands on y = 0..3, its top face is y = 3: a plane there
+  const onTop = (w, props) => {
+    const part = P.newPart('F');
+    P.addFeature(part, 'hardware', { kind: 'openbox', length: w, width: w, height: 20, wall: 3, bottom: 3, radius: 0, reverse: true });
+    const r0 = build(part), f = P.addFeature(part, 'hardware', { kind: 'fanmount', ...props });
+    return { part, f, base: vol(r0), r: build(part) };
+  };
+  ok(F.FAN_SIZES.join() === '40,50,60,70,80,92,120,140', 'the sizes of the table');
+  ok(F.FAN_FRAMES[80].spacing === 71.5 && F.FAN_FRAMES[120].spacing === 105 && F.FAN_FRAMES[40].hole === 3.4, 'table values');
+  { // a box floor 3 thick under the top plane (the box reaches down, its closed bottom at y = 0 to -3)
+    for (const [size, spacing] of [[40, 32], [50, 40], [60, 50], [70, 60], [80, 71.5], [92, 82.5], [120, 105], [140, 124.5]]) {
+      const x = onTop(200, { frame: size }), res = x.r.results.get(x.f.id);
+      ok(res.status === 'ok', `${size}: builds ${res.message || ''}`);
+      const hole = F.FAN_FRAMES[size].hole, h = spacing / 2;
+      ok([[h, h], [-h, h], [h, -h], [-h, -h]].every(([a, b]) => nearRim(x.r.mesh, a, b, hole / 2) > 20), `${size}: four holes of ${hole} at +-${h}`);
+      ok(near(res.info?.fan?.depth, 3, 1e-3), `${size}: cut as deep as the wall under the face: ${res.info?.fan?.depth}`);
+      const want = (Math.PI / 4) * (F.FAN_FRAMES[size].open ** 2 + 4 * hole ** 2) * 3;
+      ok(near((x.base - vol(x.r)) / want, 1, 0.005), `${size}: removes opening and holes ${(x.base - vol(x.r)).toFixed(1)} vs ${want.toFixed(1)}`);
+    }
+    const sizes = {};
+    for (const grille of F.FAN_GRILLES) {
+      const x = onTop(120, { grille, frame: 80 }), res = x.r.results.get(x.f.id);
+      ok(res.status === 'ok', `grille ${grille} builds ${res.message || ''}`);
+      sizes[grille] = x.base - vol(x.r);
+      ok(comps(x.r.mesh).length === 1, `grille ${grille}: one piece, nothing falls out`);
+    }
+    ok(sizes.rings < sizes.round && sizes.bars < sizes.round && sizes.hex < sizes.round, 'a grille leaves material in the opening');
+    const g = onTop(120, { frame: 80, guard: 4 }); ok(g.base - vol(g.r) < sizes.round && comps(g.r.mesh).length === 1, 'finger guard bars leave material');
+    const typed = onTop(120, { frame: 80, fanPitch: 60, openD: 60 }); ok(nearRim(typed.r.mesh, 30, 30, 2.15) > 20, 'a typed spacing is used');
+    const part4 = onTop(120, { frame: 80, depth: 1 }); ok(near(part4.r.results.get(part4.f.id).info.fan.depth, 1, 1e-9), 'a typed cut depth is used');
+    const big = onTop(100, { frame: 140 }), br = big.r.results.get(big.f.id);
+    ok(br.status === 'error' && /140 mm fan does not fit/.test(br.message), '140 on a 100 mm face: ' + br.message);
+  }
+  refused('fanmount', {}, /does not fit/, 'no part to cut');
+  refused('fanmount', { openD: 100 }, /wider than the frame/, 'opening wider than the frame');
+  refused('fanmount', { fanPitch: 40, openD: 60 }, /reaches the screw holes/, 'opening into the holes');
+  refused('fanmount', { fanPitch: 90 }, /leave the 80 mm frame/, 'spacing past the frame');
+  refused('fanmount', { op: 'add' }, /choose Cut/, 'a fan mount adds');
+  {
+    const { part, f } = mk('fanblank', { frame: 120 }); const r = build(part), F1 = F.fanblankFacts(f);
+    ok(okAll(r) && comps(r.mesh).length === 1 && f.height === 25 && f.op === 'new', 'fan blank 120 x 25, one solid');
+    ok(near(vol(r) / F1.volume, 1, 0.002), `fan blank volume ${vol(r).toFixed(1)} vs ${F1.volume.toFixed(1)}`);
+    ok([[52.5, 52.5], [-52.5, -52.5]].every(([a, b]) => nearRim(r.mesh, a, b, 2.15) > 20), 'fan blank corner holes at the 120 spacing');
+  }
+  refused('fanblank', { op: 'cut' }, /piece of its own/, 'fan blank cut');
+  {
+    const { part, f } = mk('monitorplate'); const r = build(part), Mf = F.monitorFacts(f);
+    ok(okAll(r) && f.length === 120 && f.width === 120 && f.thick === 5 && Mf.holes.length === 8, 'monitor plate 120 x 120 x 5, both squares: 8 holes');
+    ok(Mf.holes.every(([a, b]) => nearRim(r.mesh, a, b, 2.25) > 20), 'all eight holes are in the solid');
+    ok(near(vol(r) / Mf.volume, 1, 0.001), `monitor plate volume ${vol(r).toFixed(1)} vs ${Mf.volume.toFixed(1)}`);
+    ok(F.monitorFacts({ ...f, squares: '75' }).holes.every(([a, b]) => Math.abs(a) === 37.5 && Math.abs(b) === 37.5), '75 square: centres at +-37.5');
+  }
+  refused('monitorplate', { length: 70, width: 70, squares: '100' }, /100 mm holes do not fit/, '70 plate, 100 square');
+  refused('monitorplate', { radius: 40 }, /rounded corners/, 'round corners into the holes');
+  refused('monitorplate', { op: 'cut' }, /piece of its own/, 'monitor plate cut');
+  for (const k of F.FANPLATE_KINDS) {
+    const { part, f } = mk(k, k === 'fanmount' ? { grille: 'hex', guard: 2 } : {}); ok(P.fileVersion(part) >= 61, k + ' raises the file version');
+    const back = P.readPart(P.toJSON(part)).features[0];
+    ok(F.FANPLATE_FIELDS[k].every((x) => back[x] === f[x]) && back.kind === k && back.op === f.op && back.frame === f.frame && back.grille === f.grille && back.squares === f.squares, k + ': save and reopen keeps it');
+  }
+  const txt = P.toJSON(mk('fanmount').part);
+  for (const [k, v] of [['frame', 90], ['grille', 'star'], ['guard', 40], ['rib', -1]]) {
+    const j = JSON.parse(txt); j.features[0][k] = v; let e = null; try { P.readPart(JSON.stringify(j)); } catch (x) { e = x.message; }
+    ok(e, `tampered ${k} = ${JSON.stringify(v)} refused: ${e}`);
+  }
+}
+
+section('MW.650: cable channel and cable chain');
+{
+  const C = await import(DEV + 'cable-parts.js');
+  // smallest vertex-to-surface distance between two pieces
+  const gapBetween = (mesh, a, b) => {
+    const tris = []; for (let i = 0; i < mesh.indices.length; i += 3) if (b.v.has(mesh.indices[i])) tris.push([0, 1, 2].map((k) => vpos(mesh, mesh.indices[i + k])));
+    const sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]], dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+    const dist = (p, [A, B, D]) => {   // closest point on a triangle (Ericson)
+      const ab = sub(B, A), ac = sub(D, A), ap = sub(p, A), d1 = dot(ab, ap), d2 = dot(ac, ap);
+      const at = (u, v) => Math.hypot(...[0, 1, 2].map((k) => p[k] - (A[k] + ab[k] * u + ac[k] * v)));
+      if (d1 <= 0 && d2 <= 0) return at(0, 0);
+      const bp = sub(p, B), d3 = dot(ab, bp), d4 = dot(ac, bp); if (d3 >= 0 && d4 <= d3) return at(1, 0);
+      const vc = d1 * d4 - d3 * d2; if (vc <= 0 && d1 >= 0 && d3 <= 0) return at(d1 / (d1 - d3), 0);
+      const cp = sub(p, D), d5 = dot(ab, cp), d6 = dot(ac, cp); if (d6 >= 0 && d5 <= d6) return at(0, 1);
+      const vb = d5 * d2 - d1 * d6; if (vb <= 0 && d2 >= 0 && d6 <= 0) return at(0, d2 / (d2 - d6));
+      const va = d3 * d6 - d5 * d4; if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const w = (d4 - d3) / ((d4 - d3) + (d5 - d6)); return at(1 - w, w); }
+      const den = 1 / (va + vb + vc); return at(vb * den, vc * den);
+    };
+    let best = Infinity; for (const v of a.v) { const p = vpos(mesh, v); for (const tr of tris) { const d = dist(p, tr); if (d < best) best = d; } }
+    return best;
+  };
+  {
+    const { part, f } = mk('cablechannel'); const r = build(part), p = C.channelPlan(f), c = comps(r.mesh);
+    ok(okAll(r) && f.width === 20 && f.height === 15 && f.run === 600 && f.bed === 250, 'channel 20 x 15, run 600, bed 250 builds: ' + [...r.results.values()].map((x) => x.message || x.status).join());
+    ok(p.n === 3 && near(p.L, 200, 1e-12) && c.length === 6, `three pieces of 200 and three lids: ${c.length} solids, ${p.n} x ${p.L}`);
+    const long = c.filter((q) => near(q.hi[0] - q.lo[0], 206, 1e-3)), lids = c.filter((q) => near(q.hi[0] - q.lo[0], 200, 1e-3));
+    ok(long.length === 3 && lids.length === 3 && c.every((q) => q.hi[0] - q.lo[0] <= 250), 'pieces 200 + 6 tongue long, lids 200, all within the bed');
+    ok(near(long[0].hi[1] - long[0].lo[1], 17.4, 1e-4), 'channel 2.4 floor + 15 high');
+    // two pieces butted end to end: the tongue takes the socket without overlapping
+    const L = M.Manifold, tris = (q) => { const map = new Map(), vp = [], tv = []; for (let i = 0; i < r.mesh.indices.length; i += 3) if (q.v.has(r.mesh.indices[i])) for (let k = 0; k < 3; k++) { const v = r.mesh.indices[i + k]; if (!map.has(v)) { map.set(v, map.size); vp.push(...vpos(r.mesh, v)); } tv.push(map.get(v)); } return new L(new M.Mesh({ numProp: 3, vertProperties: new Float32Array(vp), triVerts: new Uint32Array(tv) })); };
+    const one = tris(long[0]), two = one.translate([200, 0, 0]);
+    ok(one.intersect(two).volume() < 1e-3, `tongue fits the socket, no overlap: ${one.intersect(two).volume().toFixed(6)} mm3`);
+    // the lid turned over and seated on its own channel: the bead sits in the groove with nothing overlapping, and lifting it meets the wall (the snap)
+    const flipped = tris(lids[0]).rotate([180, 0, 0]), bb = flipped.boundingBox(), ob = one.boundingBox();
+    const seated = flipped.translate([0, 2.4 + 15 + f.thick - bb.max[1], (ob.min[2] + ob.max[2]) / 2 - (bb.min[2] + bb.max[2]) / 2]);
+    const at = seated.intersect(one).volume(), up = seated.translate([0, 1, 0]).intersect(one).volume();
+    ok(at < 1e-3 && up > 1, `lid seated: no overlap (${at.toFixed(5)} mm3); lifted 1 mm the beads meet the wall (${up.toFixed(1)} mm3)`);
+  }
+  for (const fitting of ['corner', 'tee']) {
+    const { part, f } = mk('cablechannel', { fitting }); const r = build(part);
+    ok(okAll(r) && comps(r.mesh).length === 2, `${fitting}: one piece and its lid: ${comps(r.mesh).length}`);
+  }
+  { const { part } = mk('cablechannel', { lid: false, baseStyle: 'flat' }); ok(comps(build(part).mesh).length === 3, 'without lids: three pieces'); }
+  {
+    const { f } = mk('cablechannel'), L = C.lidFacts(f);
+    ok(near(L.strain, 100 * 1.5 * 1.2 * 0.4 / (5.4 * 5.4), 1e-12) && !L.over, `lid strain ${L.strain.toFixed(3)} % by the cantilever formula`);
+    const { part, f: g } = mk('cablechannel', { allow: 1 }); const r = build(part);
+    ok(C.lidFacts(g).over && /allowed 1 %/.test(r.results.get(g.id).message || r.results.get(g.id).warning || ''), 'past a typed allowed strain: warned: ' + (r.results.get(g.id).message || r.results.get(g.id).warning));
+  }
+  refused('cablechannel', { wall: 1.5 }, /side wall is too thin/, 'thin side wall');
+  refused('cablechannel', { hook: 0.2 }, /deeper than the clearance/, 'bead no deeper than the clearance');
+  refused('cablechannel', { bed: 20 }, /too short/, 'tiny bed');
+  refused('cablechannel', { fitting: 'tee', length: 200 }, /does not fit/, 'tee arms past the bed');
+  {
+    const { part, f } = mk('cablechain'); const r = build(part), c = comps(r.mesh), F = C.chainFacts(f);
+    ok(okAll(r) && f.width === 15 && f.height === 10 && f.links === 12 && c.length === 12, 'chain 15 x 10, 12 links: 12 separate solids: ' + c.length + ' ' + [...r.results.values()].map((x) => x.message || x.status).join());
+    const g = gapBetween(r.mesh, c[0], c[1]), g2 = gapBetween(r.mesh, c[1], c[0]), least = Math.min(g, g2);
+    ok(least > 0.98 * f.clearance && least <= f.clearance + 1e-3, `gap between two links ${least.toFixed(4)} mm (typed ${f.clearance})`);
+    ok(near(c[11].hi[0] - c[0].lo[0], F.length, f.pin), `length ${(c[11].hi[0] - c[0].lo[0]).toFixed(2)} about ${F.length.toFixed(2)}`);
+    const straight = C.chainPose(f, F.rollMax), bent = C.chainPose(f, 0);
+    ok(straight.every((j) => j.a === 0) && near(bent[11].a, Math.PI, 1e-12) && near(bent[1].a, 2 * Math.asin(F.pitch / (2 * f.bend)), 1e-12), 'rolling view: straight at one end of the slider, turned half way round at the other');
+  }
+  refused('cablechain', { clearance: 0.05 }, /under twice the layer height/, 'clearance 0.05');
+  refused('cablechain', { wall: 1 }, /under the least wall/, 'thin link wall');
+  refused('cablechain', { bend: 10 }, /too tight/, 'tight bend');
+  refused('cablechain', { pitch: 10 }, /too short to turn/, 'short links');
+  {
+    const part = P.newPart('H'); part.printClearance = 0.25; const f = P.addFeature(part, 'hardware', { kind: 'cablechain' });
+    ok(f.followClearance === true && f.clearance === 0.25, 'a new chain follows the part’s Print clearance');
+  }
+  for (const [kind, props] of [['cablechannel', { fitting: 'corner', lid: false, length: 50 }], ['cablechain', { links: 7, bend: 55 }]]) {
+    const { part, f } = mk(kind, props); ok(P.fileVersion(part) === 63 && P.VERSION >= 63, kind + ' says file version 63, which older readers refuse');
+    const back = P.readPart(P.toJSON(part)).features[0];
+    ok(H.hardwareFields(kind).every((x) => back[x] === f[x]) && back.kind === kind && back.fitting === f.fitting && back.lid === f.lid, kind + ': save and reopen keeps it');
+  }
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

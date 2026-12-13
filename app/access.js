@@ -161,7 +161,7 @@ export function describeGrip(g, cx) {
   const c = ctxOf(cx), { doc, t } = c;
   const e = g.id != null ? doc.get(g.id) : null;
   const key = String(g.key || '');
-  const word = t('access.grip.' + (['p1', 'p2'].includes(key) ? 'end' : key === 'mid' ? 'mid' : key === 'c' || key === 'p' ? 'center' : key === 'r' ? 'radius' : /^v\d+$/.test(key) ? 'vertex' : 'other'));
+  const word = t('access.grip.' + (['p1', 'p2'].includes(key) ? 'end' : key === 'mid' || /^m\d+$|^e\d+_\d+$/.test(key) ? 'mid' : key === 'c' || key === 'p' ? 'center' : key === 'r' ? 'radius' : /^v\d+$/.test(key) ? 'vertex' : 'other'));
   return t('access.grip', { grip: word, kind: e ? kindName(e, c) : '', id: g.id ?? '', at: sayPoint(g, c) });
 }
 

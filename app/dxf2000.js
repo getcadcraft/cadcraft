@@ -505,10 +505,10 @@ export function writeDxf2000(doc, opts = {}) {
         const st = (e.status ?? 32864) >>> 0;
         head('VIEWPORT', e, owner, true); w(100, 'AcDbViewport'); P(10, e.center); w(40, f(e.width)); w(41, f(e.height)); w(68, st & 131072 ? 0 : e.id === 1 ? 1 : 2); w(69, e.id || 2);
         w(12, f(e.viewCenter?.x || 0)); w(22, f(e.viewCenter?.y || 0)); w(13, '0.0'); w(23, '0.0'); w(14, '10.0'); w(24, '10.0'); w(15, '10.0'); w(25, '10.0');
-        w(16, '0.0'); w(26, '0.0'); w(36, '1.0'); w(17, '0.0'); w(27, '0.0'); w(37, '0.0'); w(42, '50.0'); w(43, '0.0'); w(44, '0.0'); w(45, f(e.viewHeight)); w(50, '0.0'); w(51, f(deg(e.twist || 0)));   // its twist (DR.8)
+        (e.viewDirection ? (w(16, f(e.viewDirection.x)), w(26, f(e.viewDirection.y)), w(36, f(e.viewDirection.z))) : (w(16, '0.0'), w(26, '0.0'), w(36, '1.0'))); w(17, '0.0'); w(27, '0.0'); w(37, '0.0'); w(42, '50.0'); w(43, '0.0'); w(44, '0.0'); w(45, f(e.viewHeight)); w(50, '0.0'); w(51, f(deg(e.twist || 0)));   // its twist (DR.8); MW.504: its view direction
         w(72, 1000);
         for (const n of e.frozenLayers || []) { const lh = layerH.get(String(n).toUpperCase()); if (lh) w(331, lh); }   // frozen in this viewport (VP.1), where AutoCAD puts them
-        w(90, st); w(1, ''); w(281, 0); w(71, 1); w(74, 0); w(110, '0.0'); w(120, '0.0'); w(130, '0.0'); w(111, '1.0'); w(121, '0.0'); w(131, '0.0'); w(112, '0.0'); w(122, '1.0'); w(132, '0.0'); w(79, 0); w(146, '0.0');
+        w(90, st); w(1, ''); w(281, e.renderMode || 0); w(71, 1); w(74, 0); w(110, '0.0'); w(120, '0.0'); w(130, '0.0'); w(111, '1.0'); w(121, '0.0'); w(131, '0.0'); w(112, '0.0'); w(122, '1.0'); w(132, '0.0'); w(79, 0); w(146, '0.0');
         break;
       }
       default: report.counts.skipped = (report.counts.skipped || 0) + 1; return;

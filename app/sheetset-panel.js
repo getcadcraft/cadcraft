@@ -23,6 +23,7 @@ import {
 } from './sheetset.js';
 import { layoutsIn, publishSet, updateDrawings, openDrawing, addSheetList } from './sheetset-io.js';
 import { saveDwg } from './dwg-save.js';
+import { createViewActions } from './sheetviews-panel.js';   // MW.338
 import { archiveSet } from './sheetset-archive.js';
 
 /** A folder from a File System Access directory handle: read and write, paths relative to it. */
@@ -75,7 +76,7 @@ export function folderFromFiles(files) {
   };
 }
 
-export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet, support = () => null }) {
+export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet, support = () => null, doc = null, center = () => ({ x: 0, y: 0 }) }) {
   const sec = root.querySelector('[data-sheetset-sec]');
   if (!sec) return null;
   const tree = sec.querySelector('[data-sheetset-tree]'), empty = sec.querySelector('[data-sheetset-empty]'), menu = sec.querySelector('[data-sheetset-menu]');
@@ -558,7 +559,10 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet, 
   window.addEventListener('focus', supportCheck);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) supportCheck(); });
 
+  // MW.338: sheet views, label and callout blocks, refresh, the set's page setup (needs the drawing on screen)
+  const viewActions = doc ? createViewActions({ state, edit, formDialog, pickList, ask, print, t, busy, doc, open: openSel, center, selectedSheet: () => (state.sel?.kind === 'sheet' ? findSheet(state.set, state.sel.id) : null) }) : {};
   const actions = {
+    ...viewActions,
     open: openSet, new: newSet, close: closeSet, add: addSheets, newsheet: newSheet, subset: newSubset, rename: renameSel, remove: removeSel, move: moveSel, publishsel: publishSel,
     support: supportDlg, supportreload: supportReload, supportask: supportAsk,
     renumber: renumberDlg, numbering: numberingDlg, props: properties, publish, update, list: sheetList, archive, undo, redo, download: downloadSet,
