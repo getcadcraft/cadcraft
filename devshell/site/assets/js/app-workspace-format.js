@@ -78,6 +78,10 @@ function readGroups(v, left) {
     const name = strip(g.name, LIMITS.label), o = { id: g.id };
     if (name) o.name = name;
     o.tools = tools;
+    // ribbon groups: a translated name, which tools are the big ones, and the app's own controls (drop-downs) the group holds
+    if (typeof g.nameKey === 'string' && /^[a-z0-9._-]{1,64}$/.test(g.nameKey)) o.nameKey = g.nameKey;
+    if (Array.isArray(g.large)) o.large = list(g.large, (x) => TOOL_RE.test(x), LIMITS.tools);
+    if (Array.isArray(g.slots)) o.slots = list(g.slots, (x) => SLOT_RE.test(x), LIMITS.slots);
     if (Number.isInteger(g.visible) && g.visible >= 1 && g.visible <= LIMITS.tools) o.visible = g.visible;   // 0.11 UI.6: the first n tools show, the rest sit under the group's ▾
     if (g.size === 'large' || g.size === 'small') o.size = g.size;   // 0.11 UI.6: a ribbon group drawn all large or all small
     out.push(o);

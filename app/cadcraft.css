@@ -1457,3 +1457,46 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
 .oc-counts { font-size: .8125rem; }
 @media (prefers-reduced-motion: no-preference) { .oc-mark { animation: oc-in .12s ease-out; } }
 @keyframes oc-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* 2D Drafting (assets/workspaces/drafting2d.ccworkspace.json): large main tools, icons only for the rest, the panel's other tools under its title */
+.cc-ribbon-swatch { width: 0.875rem; height: 0.875rem; flex: 0 0 auto; border: 1px solid var(--line, #c9ced6); }
+body.ws-layout-drafting2d .ws-ribbon .ws-group { padding-inline: 0.125rem; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group-tools { gap: 0.0625rem; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group-tools > :is(.ws-tool, .ws-split > .ws-tool) { min-width: 2.375rem; padding-inline: 0.0625rem; }
+body.ws-layout-drafting2d .ws-ribbon .ws-stack .ws-tool { min-width: 0; width: 1.625rem; padding: 0; justify-content: center; }
+body.ws-layout-drafting2d .ws-ribbon .ws-stack .ws-tool > span { display: none; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group-more { display: none; }   /* the title's ▾ lists the same tools */
+body.ws-layout-drafting2d .ws-ribbon .ws-group-title .blk-more { width: 0.875rem; min-width: 0; height: 0.875rem; margin: 0 0 0 0.125rem; padding: 0; border: 0; line-height: 1; vertical-align: middle; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group-tools > .ws-split > .ws-tool { min-width: 2.125rem; }
+body.ws-on.ws-layout-drafting2d.ws-skin-pro .ws-ribbon .ws-group-title { padding-inline: 0.125rem; margin-inline: 0; }   /* over the skin's wide title padding */
+body.ws-layout-drafting2d .ws-ribbon .ws-split-more > summary { min-width: 0; width: 0.75rem; padding: 0; }
+/* long names of the large tools take two lines, so the tab fits 1280 px */
+body.ws-layout-drafting2d .ws-ribbon .ws-group-tools > :is(.ws-tool, .ws-split > .ws-tool) { max-width: 3.625rem; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group-tools > :is(.ws-tool, .ws-split > .ws-tool) > span { white-space: normal; line-height: 1.05; text-align: center; overflow-wrap: normal; }
+/* Layers: the current layer on the first row, the layer tools in two rows under it */
+body.ws-layout-drafting2d .ws-ribbon .ws-group[data-ws-group="layers"] .ws-group-tools { display: grid; grid-template-columns: auto repeat(4, 1.625rem) 1fr; grid-auto-rows: 1.25rem; align-content: start; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group[data-ws-group="layers"] .ws-group-tools > .ws-tool { grid-row: 1 / span 3; grid-column: 1; height: auto; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group[data-ws-group="layers"] .ws-stack { display: contents; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group[data-ws-group="layers"] .blk-slot { grid-row: 1; grid-column: 2 / -1; }
+body.ws-layout-drafting2d .ws-ribbon .blk-slot[data-blk-slot="layers"] select { width: 3.5rem; }
+body.ws-layout-drafting2d .ws-ribbon .blk-slot[data-blk-slot="layers"] .cc-ribbon-ctl { gap: 1px; }
+body.ws-layout-drafting2d .ws-ribbon .blk-slot[data-blk-slot="layers"] .cc-ribbon-swatch { width: 0.75rem; height: 0.75rem; }
+body.ws-layout-drafting2d .ws-ribbon .blk-slot[data-blk-slot="layers"] .cc-ribbon-ctl-btn { width: 1.125rem; height: 1.25rem; }
+body.ws-layout-drafting2d .ws-ribbon .blk-slot select { height: 1.25rem; padding-block: 0; }
+body.ws-layout-drafting2d .ws-ribbon .ws-stack .ws-tool { height: 1.25rem; }
+/* Properties: colour, linetype and lineweight stacked beside Match properties */
+body.ws-layout-drafting2d .ws-ribbon .ws-group[data-ws-group="properties"] .ws-group-tools { display: grid; grid-template-columns: auto 5.25rem; grid-auto-rows: 1.25rem; align-content: start; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group[data-ws-group="properties"] .ws-group-tools > .ws-tool { grid-row: 1 / span 3; grid-column: 1; height: auto; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group[data-ws-group="properties"] .blk-slot { grid-column: 2; }
+body.ws-layout-drafting2d .ws-ribbon .blk-slot :is(.cc-ribbon-ctl, select) { width: 100%; max-width: 100%; }
+/* the pictures as large as in classic drafting, a large tool's arrow under its name, names beside the first column of each Annotate panel */
+body.ws-layout-drafting2d .ws-ribbon .ws-group-tools > :is(.ws-tool, .ws-split > .ws-tool) .ccic { width: 2rem; height: 2rem; }
+body.ws-layout-drafting2d .ws-ribbon .ws-stack .ws-tool .ccic { width: 1.1875rem; height: 1.1875rem; stroke-width: 2; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group-tools > .ws-split { flex-direction: column; align-items: stretch; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group-tools > .ws-split > .ws-split-more > summary { width: 100%; height: 0.75rem; min-height: 0; justify-content: center; }
+body.ws-layout-drafting2d .ws-ribbon :is([data-ws-group="text"], [data-ws-group="dimensions"], [data-ws-group="leaders"], [data-ws-group="tables"]) .ws-stack:first-of-type .ws-tool { width: auto; justify-content: flex-start; gap: 0.25rem; padding-inline: 0.1875rem; }
+body.ws-layout-drafting2d .ws-ribbon :is([data-ws-group="text"], [data-ws-group="dimensions"], [data-ws-group="leaders"], [data-ws-group="tables"]) .ws-stack:first-of-type .ws-tool > span { display: inline; white-space: nowrap; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group-title { opacity: 1; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group-tools > .ws-split { height: 100%; min-height: 0; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group-tools > .ws-split > .ws-tool { flex: 1 1 0; height: auto; min-height: 0; padding-block: 0; }
+body.ws-layout-drafting2d .ws-ribbon .ws-group-tools > .ws-split > .ws-split-more { flex: 0 0 0.75rem; }

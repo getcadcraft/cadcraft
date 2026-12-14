@@ -23,6 +23,8 @@ import { fromInput } from '/assets/js/app-workspace-input.js';
 import { namedBlocks } from './commands.js';
 import { xrefs, isXrefRoot } from './xref.js';
 import { el } from './ui-util.js';
+import { draftingIcon } from './drafting-icons.js';
+import { ribbonControl } from './ribbon-controls.js';   // the drop-downs a layout puts in its ribbon (2D Drafting)
 import { boundsOf } from './arrays.js';   // 0.11 UI.25: ccState.reveal fits the view to what it selected
 
 /** The well-known actions a layout names (title bar, File menu, options bar) → CadCraft's registry. */
@@ -44,6 +46,10 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
   const typedName = (c) => (c && c.tab && !c.in3d && !c.optional && !c.keyOnly && !target(c) ? (/\[data-cmd="([^"]+)"\]\s*$/.exec(c.sel || '') || [])[1] || '' : '');
   let api = null, ctx = null, loads = 0, lastView = null, layersRight = false;
   const soon = () => api?.refresh();
+
+  // 2D Drafting: a Modify tool starts before anything is picked, as in classic drafting. Its toolbar button is off while the drawing
+  // is empty, so there it runs by its typed name, the same path the command line takes.
+  const startsEmpty = (c, b) => api?.layout === 'drafting2d' && c?.group === 'modify' && !!b?.disabled && !!b.dataset.cmd && !doc.count();
 
   // ---- the document and its views ----
   const on3d = () => !!cad.ws3d?.active;
@@ -143,7 +149,8 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
   const tool = (id, block) => {
     const c = reg.get(cid(id));
     const r = base.tool(id, block);
-    return lazy3d(c) || typedName(c) ? { ...r, built: true } : r;
+    const icon = block === 'ribbon' && document.body.classList.contains('ws-layout-drafting2d') ? draftingIcon(cid(id)) : null;
+    return { ...r, ...(icon ? { icon } : {}), ...(lazy3d(c) || typedName(c) ? { built: true } : {}) };
   };
   // ---- 0.11 UI.25: the reverse channel (ccState.select / reveal / highlight). Refs: an entity id, 'entity:<id>' or { kind: 'entity', id } (a Problems line)
   const entOf = (id) => doc.get(id) || (/^\d+$/.test(id) ? doc.get(Number(id)) : null) || null;   // refs carry strings; the drawing's ids may be numbers
@@ -193,13 +200,16 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
       if (lazy3d(c) || (typedName(c) && cad.shortcuts)) return { enabled: true, reason: '' };
       const r = base.can(id, block);
       const b = target(c);
+      if (!r.enabled && startsEmpty(c, b)) return { enabled: true, reason: '' };
       if (!r.enabled && b?.disabled && !doc.count() && c?.id !== 'edit.undo' && c?.id !== 'edit.redo') return { enabled: false, reason: t('ws.why.empty') };
       if (!r.enabled && b?.disabled && (c?.id === 'edit.undo' || c?.id === 'edit.redo')) return { enabled: false, reason: t(c.id === 'edit.undo' ? 'ws.why.undo' : 'ws.why.redo') };
       return r;
     },
     async run(id, block, button) {
       const c = reg.get(cid(id));
-      if (typedName(c) && cad.shortcuts) { if (on3d()) go('model'); await cad.shortcuts.run(typedName(c)); soon(); return; }
+      const early = startsEmpty(c, target(c)) ? target(c).dataset.cmd : '';
+      const typed = typedName(c) || early;
+      if (typed && cad.shortcuts) { if (on3d()) go('model'); await cad.shortcuts.run(typed); soon(); return; }
       if (lazy3d(c)) { await open3d(); for (let i = 0; i < 60 && !target(c); i++) await new Promise((r) => setTimeout(r, 50)); }
       return I.run(cid(id));
     },
@@ -210,6 +220,8 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
     },
     showProperties() { const p = document.querySelector('[data-props]'); p?.scrollIntoView({ block: 'nearest' }); p?.querySelector('input, select, button')?.focus(); },
     slots: {
+      ...Object.fromEntries([['layers', 'props.f.layer'], ['color', 'props.f.color'], ['linetype', 'props.lt'], ['lineweight', 'props.lw']]
+        .map(([n, k]) => [n, { label: t(k), nodes: () => [ribbonControl(n)].filter(Boolean) }])),
       level: { label: t('ws.layer'), nodes: () => [layerSel] },
       document: { label: t('ws.aids'), nodes: () => [document.querySelector('.cc-toggles')].filter(Boolean) },
       layout: { label: '', nodes: (c) => SPLITS.map((id) => c.tool(id, 'quickbar', true)) },

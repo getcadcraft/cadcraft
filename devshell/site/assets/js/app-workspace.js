@@ -388,7 +388,7 @@ export function mountWorkspaces(A0) {
   }
   const ribbonRaw = () => (A.ribbon ? A.ribbon() : []);
   // UI.21 (switch on): a group docked as a palette (app-dock.js) is left out of its bar; with no dock manager these are the layout's own lists
-  const ribbonAll = () => shapeRibbon(ribbonRaw(), cur?.blocks.get('ribbon')?.tools);
+  const ribbonAll = () => shapeRibbon(ribbonRaw(), cur?.blocks.get('ribbon')?.tools, (k) => (HAS(k) ? ST(k) : ''));
   const ribbonData = () => (D ? ribbonAll().map((t) => ({ ...t, groups: t.groups.filter((g) => !D.isDocked('ribbon:' + t.tab + ':' + g.id)) })) : ribbonAll());
   const toolboxAll = (block = 'toolbox') => shapeToolbox(A.toolbox ? A.toolbox() : [], cur?.blocks.get(block)?.tools, block);   // what the layout says the block holds (v2)
   const toolboxData = (block = 'toolbox') => (D ? toolboxAll(block).filter((g) => !D.isDocked(block + ':' + g.id)) : toolboxAll(block));

@@ -13,7 +13,13 @@
  * `controls` = props.controls (layer / color / lt / lw list builders, the Properties panel's own). Registers again when the shell's
  * ccInput arrives later than the app.
  */
+import { aciHex } from './doc.js';
+
 const NAMES = ['layers', 'color', 'linetype', 'lineweight'];
+
+let build = null;
+/** One control for a place that is not the menu style's ribbon (a layout's ribbon slot): an element, or null before the app has installed them. */
+export const ribbonControl = (name) => build?.(name, 'sm') || null;
 
 export function installRibbonControls({ doc, controls, setCurrent, t, ccInput = typeof window !== 'undefined' ? window.ccInput : null }) {
   const live = new Set();
@@ -48,7 +54,11 @@ export function installRibbonControls({ doc, controls, setCurrent, t, ccInput = 
         const pick = controls.layer({}, name, (v) => setCurrent(v), 'cc-rb-layer');
         pick.setAttribute('aria-label', t('props.f.layer'));
         const set = (patch) => doc.setLayer(name, patch);
-        w.replaceChildren(pick,
+        const swatch = document.createElement('span');   // the current layer's own colour (7, "ink", follows the text)
+        swatch.className = 'cc-ribbon-swatch'; swatch.setAttribute('aria-hidden', 'true');
+        const c = typeof l.color === 'string' ? l.color : aciHex(l.color);
+        swatch.style.background = c === 'ink' || c === undefined ? 'currentColor' : c;
+        w.replaceChildren(swatch, pick,
           toggle(l.on ? 'lightbulb' : 'lightbulb-off', t(l.on ? 'ribbon.layer.off' : 'ribbon.layer.on'), l.on, () => set({ on: !l.on })),
           toggle(l.frozen ? 'snow2' : 'snow', t(l.frozen ? 'app.layer.thaw' : 'app.layer.freeze'), l.frozen, () => set({ frozen: !l.frozen })),
           toggle(l.locked ? 'lock' : 'unlock', t(l.locked ? 'app.layer.unlock' : 'app.layer.lock'), l.locked, () => set({ locked: !l.locked })));
@@ -72,9 +82,8 @@ export function installRibbonControls({ doc, controls, setCurrent, t, ccInput = 
   const builders = { layers: make.layers, color: make.list('color', 'color', 'color', 'props.f.color'), linetype: make.list('linetype', 'lt', 'linetype', 'props.lt'), lineweight: make.list('lineweight', 'lw', 'lineweight', 'props.lw') };
 
   for (const n of NAMES) { const b = builders[n]; builders[n] = (size) => { const w = b(size); w.addEventListener('focusout', () => redrawAll()); return w; }; }
-  const register = (ci) => {
-    for (const n of NAMES) ci.registerControl(n, ({ size }) => { const w = builders[n](size); w.redraw(); live.add(w); return w; });
-  };
+  build = (name, size) => { if (!builders[name]) return null; const w = builders[name](size); w.redraw(); live.add(w); return w; };
+  const register = (ci) => { for (const n of NAMES) ci.registerControl(n, ({ size }) => build(n, size)); };
   let remove = () => {};
   if (ccInput?.registerControl) register(ccInput);
   else if (typeof document !== 'undefined') {

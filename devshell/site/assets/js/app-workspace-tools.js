@@ -31,8 +31,8 @@ const SMALL_STACK = 3;   // the ribbon draws small tools in stacks of three
 
 /** One group of the layout against the app's group of the same id (or none): large tools first (those the app drew large), then small ones in stacks.
  *  0.11 UI.6: `size` large | small draws every tool of the group that way; `visible` n keeps the first n in the group and puts the rest in `more` (its ▾). */
-function ribbonGroup(lg, base) {
-  const bigIds = new Set(base ? base.large : []);
+function ribbonGroup(lg, base, splits, say) {
+  const bigIds = new Set(lg.large || (base ? base.large : []));   // `large`: the layout says which tools are the big ones
   const n = Number.isInteger(lg.visible) ? lg.visible : lg.tools.length;
   const shown = lg.tools.slice(0, n), more = lg.tools.slice(n);
   const big = (id) => (lg.size === 'large' ? true : lg.size === 'small' ? false : bigIds.has(id));
@@ -40,17 +40,21 @@ function ribbonGroup(lg, base) {
   const small = shown.filter((id) => !big(id));
   const stacks = [];
   for (let i = 0; i < small.length; i += SMALL_STACK) stacks.push(small.slice(i, i + SMALL_STACK));
-  return { id: lg.id, label: lg.name || base?.label || lg.id, large, stacks, ...(more.length ? { more } : {}) };
+  const own = Object.fromEntries(shown.filter((id) => splits.has(id)).map((id) => [id, splits.get(id)]));   // a split button keeps its caret
+  const label = (lg.nameKey && say?.(lg.nameKey)) || lg.name || base?.label || lg.id;   // `nameKey`: a translated name
+  return { id: lg.id, label, large, stacks, ...(more.length ? { more } : {}), ...(Object.keys(own).length ? { splits: own } : {}), ...(lg.slots ? { slots: lg.slots } : {}) };
 }
 
-export function shapeRibbon(data, spec) {
+/** A tab the layout lists without groups is shown as the app fills it. `say(key)` → the words for a group's `nameKey`, '' when there are none. */
+export function shapeRibbon(data, spec, say) {
   if (!spec || !Array.isArray(spec.tabs) || !spec.tabs.length) return data;
   const groupsById = new Map(), tabsById = new Map(data.map((t) => [t.tab, t]));
-  for (const t of data) for (const g of t.groups) if (!groupsById.has(g.id)) groupsById.set(g.id, g);
+  const splits = new Map();
+  for (const t of data) for (const g of t.groups) { if (!groupsById.has(g.id)) groupsById.set(g.id, g); for (const [k, v] of Object.entries(g.splits || {})) if (!splits.has(k)) splits.set(k, v); }
   const out = spec.tabs.map((lt) => {
     const base = tabsById.get(lt.id);
     return { ...(base?.context ? { context: base.context } : {}), ...(lt.show ? { show: lt.show } : {}), tab: lt.id, label: lt.name || base?.label || lt.id,
-      groups: lt.groups.map((lg) => ribbonGroup(lg, groupsById.get(lg.id))) };
+      groups: lt.groups.length ? lt.groups.map((lg) => ribbonGroup(lg, groupsById.get(lg.id), splits, say)) : base?.groups || [] };
   });
   const named = new Set(spec.tabs.map((t) => t.id));
   for (const t of data) if (t.context && !named.has(t.tab)) out.push(t);   // a tab that lights up with the selection keeps doing so
@@ -204,7 +208,7 @@ export function editTools(spec, at, change) {
       if (host) host.groups.push(ng); else if (s.groups) s.groups.push(ng); else return none;
       return { spec: s, changed: true, id };
     }
-    case 'rename': { if (!g) return none; const name = String(change.name || '').trim().slice(0, 32); if (name) g.name = name; else delete g.name; return { spec: s, changed: true }; }
+    case 'rename': { if (!g) return none; const name = String(change.name || '').trim().slice(0, 32); if (name) g.name = name; else delete g.name; delete g.nameKey; return { spec: s, changed: true }; }
     case 'drop-group': {
       if (!g) return none;
       if (s.tabs) { for (const t of s.tabs) t.groups = t.groups.filter((x) => x !== g); } else s.groups = s.groups.filter((x) => x !== g);

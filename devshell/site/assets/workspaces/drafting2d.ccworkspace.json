@@ -1,0 +1,233 @@
+{
+  "format": "cadcraft-workspace",
+  "version": 2,
+  "id": "drafting2d",
+  "name": "2D Drafting",
+  "description": "For 2D drafting the classic way: a menu bar, Home and Annotate ribbon tabs in familiar panels with large main tools and compact icons, the current layer and the colour, linetype and lineweight of new objects in the ribbon, and Modify tools that start before anything is picked.",
+  "author": "CadCraft",
+  "license": "Apache-2.0",
+  "look": {
+    "density": "compact",
+    "outline": "none",
+    "tabs": "underline",
+    "skin": "pro"
+  },
+  "blocks": [
+    {
+      "block": "titlebar",
+      "place": "top",
+      "order": 0,
+      "quick": [ "open", "save", "undo", "redo" ]
+    },
+    {
+      "block": "menubar",
+      "place": "top",
+      "order": 1,
+      "set": "drafting",
+      "shell": false
+    },
+    {
+      "block": "ribbon",
+      "place": "top",
+      "order": 2,
+      "file": [ "open", "save" ],
+      "collapse": true,
+      "tearOff": true,
+      "slots": true,
+      "tools": {
+        "tabs": [
+          {
+            "id": "t0",
+            "groups": [
+              {
+                "id": "draw",
+                "nameKey": "input.m.draw",
+                "name": "Draw",
+                "tools": [ "draw.line", "draw.pline", "draw.circle", "draw.arc", "draw.rectang", "draw.polygon", "draw.ellipse", "draw.hatch", "draw.gradient", "draw.xline", "draw.ray", "draw.point", "draw.mline", "draw.boundary", "draw.region", "draw.blend", "draw.divide", "draw.measure-along", "draw.hatchlib", "draw.shapefill", "draw.svgin", "draw.readyoutline", "draw.conic", "draw.sketchlive", "draw.sketchfix", "draw.wall", "draw.door", "draw.window" ],
+                "visible": 10,
+                "large": [ "draw.line", "draw.pline", "draw.circle", "draw.arc" ]
+              },
+              {
+                "id": "modify",
+                "nameKey": "input.m.modify",
+                "name": "Modify",
+                "tools": [ "modify.move", "modify.copy", "modify.stretch", "modify.rotate", "modify.mirror", "modify.scale", "modify.trim", "modify.fillet", "modify.array", "modify.erase", "modify.explode", "modify.offset", "modify.extend", "modify.chamfer", "modify.join", "modify.break", "modify.lengthen", "modify.align", "modify.overkill", "modify.draworder", "modify.texttofront", "modify.hatchtoback", "modify.flatten", "modify.geomclean", "modify.arraypath", "modify.arrayedit", "modify.arrayclose", "modify.tween", "modify.chspace", "modify.extrim", "modify.offsetgaptype", "modify.alignpanel", "modify.hatchgb", "modify.arrayassoc" ],
+                "visible": 15,
+                "large": []
+              },
+              {
+                "id": "annotation",
+                "nameKey": "input.m.annotation",
+                "name": "Annotation",
+                "tools": [ "draw.mtext", "annotate.dimlinear", "draw.text", "annotate.mleader", "annotate.table" ],
+                "large": [ "draw.mtext", "annotate.dimlinear" ]
+              },
+              {
+                "id": "layers",
+                "nameKey": "input.m.layers",
+                "name": "Layers",
+                "tools": [ "layers.manager", "layers.off", "layers.iso", "layers.frz", "layers.mcur", "layers.on", "layers.uniso", "layers.thw", "layers.mrg", "layers.state", "layers.laytrans", "layers.del", "layers.rename" ],
+                "visible": 9,
+                "large": [ "layers.manager" ],
+                "slots": [ "layers" ]
+              },
+              {
+                "id": "block",
+                "nameKey": "input.m.block",
+                "name": "Block",
+                "tools": [ "blocks.insert", "blocks.make", "blocks.bedit", "blocks.eattedit", "blocks.attdef", "blocks.battman", "blocks.refedit", "blocks.bconstruction" ],
+                "visible": 4,
+                "large": [ "blocks.insert" ]
+              },
+              {
+                "id": "properties",
+                "nameKey": "input.m.properties",
+                "name": "Properties",
+                "tools": [ "modify.matchprop" ],
+                "large": [ "modify.matchprop" ],
+                "slots": [ "color", "linetype", "lineweight" ]
+              },
+              {
+                "id": "groups",
+                "nameKey": "input.m.groups",
+                "name": "Groups",
+                "tools": [ "modify.group", "modify.ungroup", "modify.groupedit", "modify.pickstyle" ],
+                "visible": 1,
+                "large": [ "modify.group" ]
+              },
+              {
+                "id": "utilities",
+                "nameKey": "input.m.utilities",
+                "name": "Utilities",
+                "tools": [ "tools.dist", "tools.area", "tools.measuregeom", "edit.qselect", "edit.selall", "edit.selnone", "edit.selinvert", "edit.similar" ],
+                "visible": 1,
+                "large": [ "tools.dist" ]
+              },
+              {
+                "id": "clipboard",
+                "nameKey": "input.m.clipboard",
+                "name": "Clipboard",
+                "tools": [ "edit.paste", "edit.cut", "edit.copy", "edit.cut-base", "edit.paste-in-place", "edit.paste-picture", "edit.paste-area", "edit.delete" ],
+                "visible": 1,
+                "large": [ "edit.paste" ]
+              },
+              {
+                "id": "view",
+                "nameKey": "input.m.view",
+                "name": "View",
+                "tools": [ "view.extents", "view.window", "view.previous", "view.zoomin", "view.zoomout" ],
+                "visible": 1,
+                "large": [ "view.extents" ]
+              }
+            ]
+          },
+          {
+            "id": "t1"
+          },
+          {
+            "id": "t3",
+            "groups": [
+              {
+                "id": "text",
+                "nameKey": "input.m.text",
+                "name": "Text",
+                "tools": [ "draw.mtext", "draw.textstyle", "edit.find", "annotate.txt2mtxt", "draw.text", "draw.textpath", "draw.qr", "annotate.legacytext" ],
+                "visible": 7,
+                "large": [ "draw.mtext" ]
+              },
+              {
+                "id": "dimensions",
+                "nameKey": "input.m.dimensions",
+                "name": "Dimensions",
+                "tools": [ "annotate.dimlinear", "annotate.qdim", "annotate.dimcontinue", "annotate.dimbaseline", "annotate.dimbreak", "annotate.dimspace", "annotate.diminspect", "annotate.centermark", "annotate.centerline", "annotate.dimjogline", "annotate.dimaligned", "annotate.dimangular", "annotate.dimradius", "annotate.dimdiameter", "annotate.dimarc", "annotate.dimjogged", "annotate.dimordinate", "annotate.dimoverride", "annotate.dimreassociate", "annotate.dimrebuild", "annotate.dimdisassociate" ],
+                "visible": 10,
+                "large": [ "annotate.dimlinear" ]
+              },
+              {
+                "id": "leaders",
+                "nameKey": "input.m.leaders",
+                "name": "Leaders",
+                "tools": [ "annotate.mleader", "annotate.mleaderedit", "annotate.mleaderalign", "annotate.mleadercollect" ],
+                "large": [ "annotate.mleader" ]
+              },
+              {
+                "id": "tables",
+                "nameKey": "input.m.tables",
+                "name": "Tables",
+                "tools": [ "annotate.table", "annotate.tablestyle", "annotate.tableexport", "annotate.datalink", "annotate.tabledit", "annotate.tablepaste", "annotate.datalinkupdate", "annotate.field", "annotate.updatefield", "annotate.dwgprops" ],
+                "visible": 4,
+                "large": [ "annotate.table" ]
+              },
+              {
+                "id": "markup",
+                "nameKey": "input.m.markup",
+                "name": "Markup",
+                "tools": [ "annotate.revcloud", "annotate.redline", "annotate.chamfernote", "annotate.breakline" ],
+                "visible": 4,
+                "large": [ "annotate.revcloud" ]
+              },
+              {
+                "id": "scaling",
+                "nameKey": "input.m.annoscaling",
+                "name": "Annotation Scaling",
+                "tools": [ "annotate.objectscale", "annotate.annoallvisible" ],
+                "large": [ "annotate.objectscale" ]
+              }
+            ]
+          },
+          {
+            "id": "t4"
+          },
+          {
+            "id": "t5"
+          },
+          {
+            "id": "t6"
+          },
+          {
+            "id": "t7"
+          },
+          {
+            "id": "t2"
+          },
+          {
+            "id": "t8"
+          }
+        ]
+      }
+    },
+    {
+      "block": "options",
+      "place": "none",
+      "order": 3
+    },
+    {
+      "block": "toolbar",
+      "place": "none"
+    },
+    {
+      "block": "palettes",
+      "place": "left-panel",
+      "upper": "properties",
+      "lower": [ "browser", "panel" ]
+    },
+    {
+      "block": "viewtabs",
+      "place": "view-top",
+      "order": 0,
+      "mode": "open"
+    },
+    {
+      "block": "viewbar",
+      "place": "view-bottom",
+      "order": 0,
+      "slots": [ "scale", "detail", "range", "fit", "layout" ]
+    },
+    {
+      "block": "statusbar",
+      "place": "bottom",
+      "order": 0,
+      "command": true
+    }
+  ]
+}
