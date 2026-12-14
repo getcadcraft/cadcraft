@@ -7285,6 +7285,10 @@ section('DWF6 ePlot (dwf.js toDwf): package, stream, fonts, formats, size');   /
   const lws = (s) => (s.match(/\(LineWeight (\d+)\)/g) || []).map((m) => +m.match(/\d+/)[0]);
   ok(Dw.DWF_DEFAULTS.lineweights === false && lws(thin).length && lws(thin).every((n) => n === 0), 'every line thin by default (LineWeight 0), whatever its lineweight', lws(thin).join());
   ok(lws(heavy).length === 2 && lws(heavy).every((n) => n > 0) && lws(heavy)[0] !== lws(heavy)[1], 'with lineweights: each line its own weight (0.5 mm, and the pen for the default)', lws(heavy).join());
+  // transparency: up to 10 % written opaque (Design Review drew a dimension at 2 % with its text light grey); more is kept
+  const wTr = await w2dAscii(sheetOf({ strokes: [0.98, 0.9, 0.5].map((alpha, i) => ({ color: '#000000', lw: -3, alpha, prims: [{ k: 'L', x1: 5, y1: 5 + 4 * i, x2: 30, y2: 30 + 4 * i }] })) }));
+  const trAlphas = [...wTr.matchAll(/\(Color \d+,\d+,\d+,(\d+)\)/g)].map((m) => +m[1]);
+  ok(trAlphas.includes(255) && trAlphas.includes(128) && !trAlphas.some((n) => n > 128 && n < 255), 'transparency up to 10 % written opaque (alpha 255), more kept (50 % → 128)', trAlphas.join());
   // units: the viewer measures in the drawing's units (AutoCAD writes one Units per viewport): a 9 m line at 1:100 read 900 mm
   const u100 = Pl.displayList(d, Pl.modelSheet(d, { area: { minX: -5, minY: -5, maxX: 205, maxY: 125 }, paper: 'iso-a1', n: 100 }));
   const uw = dec((await files((await Dw.toDwf(u100, { format: 'ascii', fonts: 'none', vectorDpi: 1200 })).bytes)).get('.w2d'));
