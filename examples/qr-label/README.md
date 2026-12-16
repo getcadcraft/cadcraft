@@ -1,7 +1,7 @@
 # QR label
 
 app: cadcraft
-version: 0.13
+version: 0.15
 status: ready
 license: Apache-2.0
 
@@ -22,10 +22,10 @@ Change the `30` in the file for a bigger or smaller code (the side of the whole 
 A QR code 30 units wide with the link written under it, and on the command line:
 
 ```
-QR code placed: version 2, 25 × 25 squares, 166 rows of squares.
+QR code placed: version 2, 25 × 25 squares, 167 rows of squares.
 Code and label placed.
 ```
 
 The version and the number of rows depend on the text you type. Test a code with your phone before you rely on it, above all a small one that is burnt or printed small. One Ctrl+Z takes back the label, another the code.
 
-![QRLABEL in CadCraft 0.13](screenshot.png)
+![QRLABEL in CadCraft 0.15](screenshot.png)

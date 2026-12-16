@@ -1,50 +1,42 @@
 # CadCraft examples
 
-Small things you can run in CadCraft in a minute, then read and change. Each one is a folder in [`examples/`](examples/) with the file to load, the steps, and what you should see when it works.
+Small things you can run in CadCraft in a minute, then read and change. Each one is a folder in [`examples/`](examples/) with the file to open or load, the steps, and what you should see when it works.
 
-| [![LAYSPLIT has moved every object to a layer named after its type](examples/layer-split/screenshot.png)](examples/layer-split/) | [![RINGTEXT has set words round a circle](examples/ring-text/screenshot.png)](examples/ring-text/) | [![QRLABEL has placed a QR code with its text under it](examples/qr-label/screenshot.png)](examples/qr-label/) |
+| [![Box area, in CadCraft](examples/box-area/screenshot.png)](examples/box-area/) | [![Layer split, in CadCraft](examples/layer-split/screenshot.png)](examples/layer-split/) | [![QR label, in CadCraft](examples/qr-label/screenshot.png)](examples/qr-label/) |
 |---|---|---|
-| **[Layer split](examples/layer-split/)**: sort a drawing onto layers by object type | **[Ring text](examples/ring-text/)**: words round a circle, for a badge or a stamp | **[QR label](examples/qr-label/)**: a QR code as real geometry, with its text |
+| **[Box area](examples/box-area/)** | **[Layer split](examples/layer-split/)** | **[QR label](examples/qr-label/)** |
 
 ## Run one now
 
-Nothing to install: CadCraft runs in the browser, and your files stay on your computer.
+Nothing to install: CadCraft runs in the browser, and your files stay on your computer. This is **[Box area](examples/box-area/)**.
 
-1. Download [`box-area.lsp`](examples/box-area/box-area.lsp) (open it and use the download button, or copy it from a clone of this repository).
-2. Open [getcadcraft.com/use/cadcraft](https://getcadcraft.com/use/cadcraft), type `APPLOAD`, press **Load…** and choose the file, then close the dialog. You can also drop the file on the drawing.
-3. Type `BOXAREA` and give two corners: `0,0` and `40,25`.
+1. Open CadCraft (in the browser at https://getcadcraft.com/use/cadcraft, or in CadCraft Studio).
+2. Type `APPLOAD`, press **Load…** and choose [`box-area.lsp`](examples/box-area/box-area.lsp), then close the dialog. (Or drop the file on the drawing.)
+3. Type `BOXAREA`, then give the corners, for example `0,0` and `40,25`.
 
-CadCraft draws the rectangle and the command line says:
+The rectangle, and on the command line:
 
 ```
 Area: 1000.00
 ```
 
-One Ctrl+Z takes the whole routine back. The same steps work in CadCraft Studio on the desktop.
+One Ctrl+Z takes the whole routine back.
 
 ## The examples
 
-All four are LISP routines. Each adds one command to CadCraft, and each is short enough to read in one sitting.
+| Example | What it shows |
+|---|---|
+| [Box area](examples/box-area/) | A LISP routine that adds the command BOXAREA: it asks for two corners, draws the rectangle with CadCraft's own RECTANG command, and prints its area. |
+| [Layer split](examples/layer-split/) | A LISP routine that adds the command LAYSPLIT: it walks through every object in the drawing and moves it to a layer named after its type (TYPE-LINE, TYPE-CIRCLE, TYPE-LWPOLYLINE, TYPE-ARC …), making each layer the first time it is needed and giving it the next color from a list. |
+| [QR label](examples/qr-label/) | A LISP routine that adds the command QRLABEL: it asks for a text or a link and a corner, places a QR code there with CadCraft's own QRCODE command, and writes the same text under the code. |
+| [Ring text](examples/ring-text/) | A LISP routine that adds the command RINGTEXT: it draws a round badge, an outer circle of radius 20 and an inner one of radius 14, and sets your words round the outer circle with CadCraft's TEXTPATH command (text along a curve). |
 
-| Example | Command | What it shows |
-|---|---|---|
-| [box-area](examples/box-area/) | `BOXAREA` | ask for two corners, draw with CadCraft's own RECTANG, read the area back |
-| [layer-split](examples/layer-split/) | `LAYSPLIT` | walk every object in the drawing and move it to a layer named after its type |
-| [qr-label](examples/qr-label/) | `QRLABEL` | drive the QRCODE command from a routine and add a text label |
-| [ring-text](examples/ring-text/) | `RINGTEXT` | draw a round badge and set words along its circle with TEXTPATH |
-
-Every example was run on CadCraft 0.13, and its page says what it printed.
+Every example was run on CadCraft 0.13 in the browser, and its page quotes what the app showed.
 
 ## More, outside this repository
 
-The [examples repository](https://github.com/getcadcraft/examples) has the recipes that need more than the app:
-
-- [Convert and plot drawings from a terminal](https://github.com/getcadcraft/examples/tree/main/examples/cli-convert-and-plot), with no window.
-- [Check drawings against your office standards](https://github.com/getcadcraft/examples/tree/main/examples/cli-check-standards) in a script.
-- [Tidy a drawing with your own AI assistant](https://github.com/getcadcraft/examples/tree/main/examples/mcp-tidy-a-drawing) through the MCP server.
-
-It also has more LISP routines and the simulation examples for PartCraft.
+The [examples repository](https://github.com/getcadcraft/examples) holds the examples of all eight apps, with recipes for the command line and for your own AI assistant.
 
 ## Add your own
 
-An example is a folder with a `README.md` (what it does, how to run it, what you should see), the file to load and a `screenshot.png`. Open a pull request, or send it to us at [getcadcraft.com/suggest](https://getcadcraft.com/suggest). Examples here are Apache-2.0, like the rest of the repository.
+An example is a folder with a `README.md` (what it does, how to run it, what you should see), the file to open or load and a `screenshot.png`. Open a pull request, or send it to us at [getcadcraft.com/suggest](https://getcadcraft.com/suggest). Examples here are Apache-2.0, like the rest of the repository.

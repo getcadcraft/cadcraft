@@ -1,7 +1,7 @@
 # Box area
 
 app: cadcraft
-version: 0.13
+version: 0.15
 status: ready
 license: Apache-2.0
 
@@ -25,4 +25,4 @@ Area: 1000.00
 
 One Ctrl+Z takes the whole routine back.
 
-![BOXAREA in CadCraft 0.13](screenshot.png)
+![BOXAREA in CadCraft 0.15](screenshot.png)

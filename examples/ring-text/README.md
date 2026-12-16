@@ -1,7 +1,7 @@
 # Ring text
 
 app: cadcraft
-version: 0.13
+version: 0.15
 status: ready
 license: Apache-2.0
 
@@ -28,4 +28,4 @@ Badge placed.
 
 The number of letters is the number of characters you typed, spaces included.
 
-![RINGTEXT in CadCraft 0.13](screenshot.png)
+![RINGTEXT in CadCraft 0.15](screenshot.png)
