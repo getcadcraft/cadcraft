@@ -5033,7 +5033,23 @@ export function describe(e, units = null) {
 
 // ---- view and file ----
 
-const zoomFactor = (s) => { const m = String(s).trim().match(/^((?:\d+\.?\d*|\.\d+))\s*x?$/i); return m && +m[1] > 0 ? +m[1] : null; };
+// a ZOOM scale factor as AutoCAD reads it: 2, 2x, 0.5x, a fraction (1/2x), and nXP: the scale of a viewport (1/100xp, or 1000/100xp
+// for a drawing in metres on a sheet in millimetres): n paper units for one drawing unit → { f, xp } | null
+const zoomFactor = (s) => {
+  const m = String(s).trim().match(/^(\d+\.?\d*|\.\d+)(?:\s*\/\s*(\d+\.?\d*|\.\d+))?\s*(xp|x)?$/i);
+  const f = m ? (m[2] ? +m[1] / +m[2] : +m[1]) : NaN;
+  return f > 0 && Number.isFinite(f) ? { f, xp: (m[3] || '').toLowerCase() === 'xp' } : null;
+};
+/** ZOOM nXP: the viewport entered, or the one selected on the sheet, shows the model at n paper units per drawing unit (its centre kept). */
+function zoomViewportScale(c, f) {
+  const ev = c.host.enteredViewportInfo?.();
+  let lay = ev?.lay || null, vp = ev?.vp || null;
+  if (!vp && c.doc.layout) { lay = c.doc.layout; vp = [...c.host.selection].map((id) => c.doc.get(id)).find((e) => e?.type === 'viewport') || null; }
+  if (!vp || !lay) { c.print(t('cmd.zoom.xp.where')); return; }
+  if (vp.locked) { c.print(t('cmd.vpview.locked')); return; }
+  c.doc.change(t('vp.view.undo'), () => c.doc.update(vp.id, { ...vp, s: f }, lay.entities));
+  c.print(t('cmd.zoom.xp.done', { scale: scaleLabel(c.doc, lay.paper.unit, f) }));
+}
 
 def('ZOOM', ['Z'], async (c) => {
   const k = await c.point(t('cmd.zoom.prompt'), { options: [opt('E', t('opt.extents')), opt('A', t('opt.all')), opt('W', t('opt.window')), opt('P', t('opt.previous')), opt('S', t('opt.zscale')), opt('C', t('opt.center'))], none: true, accept: zoomFactor });
@@ -5043,14 +5059,15 @@ def('ZOOM', ['Z'], async (c) => {
   if (k.option === '_typed' || k.option === 'S') {
     let f = k.value;
     if (k.option === 'S') { const v = await c.string(t('cmd.zoom.factor')); f = zoomFactor(v); if (!f) { c.print(t('cmd.zoom.factor.bad')); return; } }
-    c.host.zoomBy?.(f);
+    if (f.xp) { zoomViewportScale(c, f.f); return; }
+    c.host.zoomBy?.(f.f);
     return;
   }
   if (k.option === 'C') {
     const p = await c.point(t('cmd.zoom.center'));
     const cur = c.host.viewRect?.();
     const v = await c.string(t('cmd.zoom.height'), { default: cur ? fmt(cur.h) : undefined });
-    const fx = /x$/i.test(v.trim()) ? zoomFactor(v) : null, h = fx ? (cur ? cur.h / fx : null) : parseLength(v, c.doc.meta.lunits);
+    const fx = /x$/i.test(v.trim()) ? zoomFactor(v)?.f : null, h = fx ? (cur ? cur.h / fx : null) : parseLength(v, c.doc.meta.lunits);
     if (!(h > 0)) { c.print(t('cmd.zoom.factor.bad')); return; }
     const aspect = cur ? cur.w / cur.h : 1;
     c.host.zoomWindow({ x: p.x - h * aspect / 2, y: p.y - h / 2 }, { x: p.x + h * aspect / 2, y: p.y + h / 2 }, { exact: true });
