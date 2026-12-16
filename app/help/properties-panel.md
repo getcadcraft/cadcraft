@@ -3,7 +3,7 @@ title: The Properties panel
 summary: See and change everything about the selected objects, many at once: coordinates with Z, sizes, text, dimension settings, transparency and more. Fields take expressions and lengths with units.
 section: tasks
 order: 61
-keywords: totals, total length, total area, sum, selection length, properties, properties palette, ctrl+1, pr, ch, mo, ddmodify, varies, quick select, pickadd, coordinates, z, elevation, thickness, transparency, material, hyperlink, expression, quickcalc, vertex, dimension style, tolerance, decimals
+keywords: chprop, change, -change, script, totals, total length, total area, sum, selection length, properties, properties palette, ctrl+1, pr, ch, mo, ddmodify, varies, quick select, pickadd, coordinates, z, elevation, thickness, transparency, material, hyperlink, expression, quickcalc, vertex, dimension style, tolerance, decimals
 ---
 
 ## What you will learn
@@ -137,6 +137,20 @@ With nothing selected the panel shows:
 - **New objects:** the layer, color, linetype, lineweight and text height new objects get; the drawing's units and length format; the current layer's linetype and lineweight; sizes for new dimensions. On a sheet, the sheet's name, paper and orientation come first.
 - **View:** the center, height and width of what is on screen. Type a value to move the view there.
 - **Misc:** the UCS icon on or off, the UCS (always World: CadCraft has no user coordinate systems yet) and the annotation scale.
+
+## At the command line, in scripts and for assistants
+
+{{cmd:CHPROP}} changes properties without the panel: select the objects, then choose {{ui:Color}}, {{ui:LAyer}}, {{ui:LType}}, {{ui:ltScale}} (`S`), {{ui:LWeight}}, {{ui:Thickness}} or {{ui:TRansparency}}, type the new value, and go on with the next property. {{key:Enter}} ends the command, and the whole command is one undo step. {{cmd:CHANGE}} (also `-CHANGE`) does the same after you choose `P`. `CH` still opens the panel.
+
+| Value | What you can type |
+|---|---|
+| Color | `ByLayer`, `ByBlock`, `1` to `255`, a color name, `#rrggbb`, `r,g,b`, or `T` and then a true color |
+| Layer | The name of a layer of the drawing (`?` lists them) |
+| Linetype | `ByLayer`, `ByBlock` or a linetype name |
+| Lineweight | `ByLayer`, `ByBlock`, `Default` or millimeters from 0 to 2.11 |
+| Transparency | `ByLayer`, `ByBlock` or 0 to 90 |
+
+In a script, one line may hold the whole command, for example `CHPROP ALL  LA Walls C 1` (two spaces end the selection). Put a layer name with spaces in quotes: `"Outer walls"`. Objects on locked layers are left as they are, and the command says how many. Thickness applies to lines, circles, arcs, polylines, points and text.
 
 ## The buttons at the top
 

@@ -21,6 +21,8 @@ import { picturesToSave } from './pastepic.js';
 import { el } from './ui-util.js';
 import { fsaTypes } from './host.js';   // FX.609: the types for the browser's save window
 import { addThumbnailToDxf } from './thumbnail.js';   // ORS.19 step 1
+import { buildSvg, buildAi, exportScope } from './svgout.js';   // FX.1270
+import { DRAWING_FONT } from './view.js';
 const BIG_TEXT = 64 * 1024 * 1024;   // 0.11 PERF.30: characters past which a DXF is saved as a Blob of parts (dxfData)
 
 export function mountSave(ctx) {
@@ -33,8 +35,17 @@ export function mountSave(ctx) {
     dxf2000: { label: () => t('dxfver.format', { v: dxfVer() }), ext: 'dxf', mime: 'application/dxf', about: () => t('dxfver.about') },   // 0.4 C17 (ORS3.4: the version list)
     dxf2000b: { label: () => t('dxfver.format.binary', { v: dxfVer() }), ext: 'dxf', mime: 'application/dxf', about: () => t('dxfver.about.binary') },   // ORS.18: the same groups as DXF 2000, stored binary
     dxfcbor: { label: () => t('dxfcbor.format'), ext: 'cbor', mime: 'application/cbor', about: () => t('dxfcbor.format.about') },   // FX.391: the same groups as DXF 2000, as one CBOR file (dxf-cbor.js)
+    // FX.1270: pictures for other programs, listed here beside the drawing formats. Choosing one writes a COPY (exportVector below): the drawing's own Save format does not change
+    svg: { label: () => t('vout.svg.label'), mime: 'image/svg+xml', about: () => t('vout.svg.about'), copy: true },
+    ai: { label: () => t('vout.ai.label'), mime: 'application/pdf', about: () => t('vout.ai.about'), copy: true },
   };
-  const extOf = (format) => FORMATS[format]?.ext || format;
+  /** 0.15 VX.7: the file types add-ons write (api.files.exporter) listed beside the drawing formats, each a copy. Key 'addon:<id>'. */
+  const addonFormats = () => {
+    const out = {};
+    for (const f of window.ccAddons?.files?.exportList?.() || []) out['addon:' + f.id] = { label: () => f.label, ext: String(f.extension).replace(/^\./, ''), mime: 'application/octet-stream', about: () => t('addons.saveas.about'), copy: true };
+    return out;
+  };
+  const extOf = (format) => FORMATS[format]?.ext || addonFormats()[format]?.ext || format;
   const FORMAT_KEY = 'cadcraft.saveFormat', VERSION_KEY = 'cadcraft.dwgVersion', DXF_VERSION_KEY = 'cadcraft.dxfVersion';
   /** MW.260: what the drawing came in as; a backup's kind was read from its bytes. */
   const sourceName = () => (doc.meta.backupKind ? 'backup.' + doc.meta.backupKind : doc.meta.source || '');
@@ -211,6 +222,8 @@ export function mountSave(ctx) {
     if (keep) delete doc.meta.askName;   // MW.260
     if (ctx.host.wantSave) ctx.host.lastSave = { name: r.name || name, format, data, how: r.how };   // MW.423: what was handed over, for a verified save through assistants (agents.js)
     if (keep && r.target?.writable) ctx.keepTarget(r.target);
+    // MW.670: the start card's picture of this drawing's file is the view as it is at this save (a browser save writes a new file)
+    if (keep) { const shot = r.target?.handle || r.path ? r.target : ctx.saveTargets.get(doc.meta.hostFile) || ctx.host.pictureFiles?.get(doc.meta.pictureFile); if (shot) ctx.fileHost.recentPicture(shot, root.querySelector('canvas[data-base]')); }
     if (keep && r.how === 'written') ctx.host.drawingLock?.saved(r.target);   // ORS.27: the lock follows the file (Save as)
     if (keep && ctx.localHist && r.how === 'written' && r.path) {   // a copy for the History panel (0.7 D7.31), Studio only
       ctx.localHist.snapshot({ key: r.path, name: doc.meta.name, bytes: typeof data === 'string' ? new TextEncoder().encode(data) : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data, format }).catch((err) => console.warn('history:', err));
@@ -226,6 +239,30 @@ export function mountSave(ctx) {
     for (const p of picturesToSave(doc, file)) { ctx.fileHost.download(p.bytes, p.name, p.mime); print('  ' + t('pic.paste.saved', { file: p.name, drawing: file })); }
     renderInfo();
     await backupJob?.commit({ result: r, data, handle: picked?.handle || null });   // MW.260
+  }
+
+  /** FX.1270 (suggestion 2847): SVGOUT / AIOUT and Save As › SVG / AI. A one-off copy of the selected objects, else the open layout, else the
+   *  whole drawing, as an SVG or a layered PDF-compatible .ai (svgout.js). Nothing in the drawing changes; the file downloads like DXFOUT's. */
+  async function exportVector(kind, ids = ctx.host.selection) {
+    const fmt = kind === 'ai' ? 'ai' : 'svg', F = FORMATS[fmt];
+    if (ctx.engine.busy && !['SAVEAS', 'SVGOUT', 'AIOUT'].includes(ctx.engine.running)) { print(t('app.finish_cancel_current_command')); return; }
+    const scope = exportScope(doc, ids), lay = scope === 'layout' ? doc.layout : null;
+    if (scope === 'model' ? !extentsOf(doc) : scope === 'layout' ? !lay.entities.size : false) { print(t('vout.empty')); return; }
+    let r, data;
+    try {
+      if (fmt === 'svg') { r = await buildSvg(doc, { ids, font: DRAWING_FONT }); data = r.text; } else { r = await buildAi(doc, { ids }); data = r.bytes; }
+    } catch (err) {
+      if (err && err.message === 'empty') { print(t('vout.empty')); return; }
+      console.error(err);
+      print(t('vout.failed', { format: F.label(), why: String(err?.message || err) }));
+      return;
+    }
+    const name = (doc.meta.name || 'Drawing1') + (lay ? ' ' + lay.name : '') + '.' + fmt;
+    ctx.fileHost.download(data, name, F.mime);
+    const where = t('vout.scope.' + r.report.scope, { n: r.report.count, name: lay?.name || '' });
+    print(t('vout.done.' + fmt, { file: name, scope: where, layers: r.report.layers, curves: r.report.curves ?? 0, texts: r.report.texts ?? 0, kb: Math.max(1, Math.round((typeof data === 'string' ? data.length : data.length) / 1024)) }));
+    if (r.report.pictures) print(t('vout.pictures', { n: r.report.pictures }));
+    if (r.report.missing) print(t('vout.missing', { n: r.report.missing }));
   }
 
   /** A drawing that is not the open one (WBLOCK's) written in `format` and handed to the host as a download / save dialog. */
@@ -249,6 +286,8 @@ export function mountSave(ctx) {
     const pick = await chooseFormat(saveFormat());
     if (!pick) { print(t('app.not_saved')); return; }
     const { format, version, dxfV } = pick;
+    if (String(format).startsWith('addon:')) { await window.ccAddons?.files?.exportWith(format); return; }   // 0.15 VX.7: an add-on's file type: its options dialog, then the copy
+    if (FORMATS[format]?.copy) { await exportVector(format); return; }   // FX.1270: SVG and AI are copies, never the drawing's Save format
     try { localStorage.setItem(FORMAT_KEY, format); if (format === 'dwg') localStorage.setItem(VERSION_KEY, version); if (/^dxf2000b?$/.test(format) && dxfV) localStorage.setItem(DXF_VERSION_KEY, dxfV); } catch { /* private window: remembered for this drawing only */ }
     if (format === 'dwg') doc.meta.dwgVersion = version;
     if (/^dxf2000b?$/.test(format) && dxfV) doc.meta.dxfVersion = dxfV;   // ORS3.4
@@ -263,7 +302,7 @@ export function mountSave(ctx) {
         ...DXF_VERSIONS.map(({ key }) => el('option', { value: key, selected: key === dxfVer() }, t('dxfver.version', { v: key }))));
       const dxfSelB = el('select', { className: 'select-cc cc-format-ver', dataset: { dxfVersionBinary: '' }, 'aria-label': t('save.version') },
         ...DXF_VERSIONS.map(({ key }) => el('option', { value: key, selected: key === dxfVer() }, t('dxfver.version', { v: key }))));
-      const opts = Object.entries(FORMATS).map(([key, f]) => el('label', { className: 'cc-format' },
+      const opts = Object.entries({ ...FORMATS, ...addonFormats() }).map(([key, f]) => el('label', { className: 'cc-format' },
         el('input', { type: 'radio', name: 'cc-format', value: key, checked: key === current }),
         el('span', { className: 'cc-format-text' }, el('span', { className: 'cc-format-name' }, key === 'dwg' ? 'DWG' : f.label(), el('span', { className: 'cc-format-file' }, name + '.' + extOf(key))),
           key === 'dwg' ? el('span', { className: 'cc-format-ver-row' }, el('span', {}, t('save.version')), verSel) : null,
@@ -289,5 +328,5 @@ export function mountSave(ctx) {
     });
   }
 
-  return { dwgVersion, saveFormat, exportSet, saveFile, writeDrawing, saveAs };
+  return { dwgVersion, saveFormat, exportSet, saveFile, writeDrawing, saveAs, exportVector };
 }

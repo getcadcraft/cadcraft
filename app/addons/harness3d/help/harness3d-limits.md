@@ -13,9 +13,16 @@ Bodies are boxes or grid cells, so a length is never short of the model, and a c
 ## Not built yet
 
 - **Branching harnesses.** Wires between the same two connectors are routed as one bundle; shared trunks are not worked out.
-- **Placing by click.** Points and clips are placed by their numbers; the apps' add-on interface has no click in the 3-D view yet.
-- **Hoses, flat cables and hangers.** Hoses and flat strips as kinds of their own, and hangers for building pipes, are not built.
-- **Bend stiffness.** A bend is a corner with the radius you give.
+- **Clicking in CadCraft.** Points and clips are placed by their numbers there. In PartCraft and ModelCraft you can click them, but not drag them: press **Move** and click again.
+- **Curved faces.** A clip on a curved face stands on the flat piece you clicked, and the part is still a box to the router, so the clip may be moved out or the route may leave a gap. A finer cell size helps.
+- **Clips that move with a joint**, and very many points on one bundle (not tried beyond a handful).
+- **A file of their own** for points and clips. They are kept with the add-on's state in this browser.
+- **Your own clip sizes.** The panel offers 5, 8, 10, 13, 16, 20, 25 and 32 mm.
+- **Hangers** for building pipes.
+- **Splice and device detail.** A splice or device has no size in the model: it does not change the bundle's diameter or path, and no extra strip length is added at a splice. No part data (ratings, sleeves) is kept.
+- **Bend stiffness.** A bend is a corner with the radius you give; stiffness is not modeled. A tight turn is opened out only by moving corners, so a turn that needs a different way round is reported instead.
+- **Twisting and folding.** A ribbon cable or strip is not twisted between faces and is not creased to turn a corner; away from any face a turn out of its plane is reported as sideways.
+- **Band joints.** A band is drawn as flat pieces that are not trimmed to each other at a corner.
 - **The open model in CadCraft and ModelCraft.** It is read from a file there.
 - **SuperCad Studio.** Built for CadCraft, PartCraft and ModelCraft.
 - **Other languages.** English only.

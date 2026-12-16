@@ -58,6 +58,10 @@ export function mountPropsExtra(ctx) {
     }
     if (e.type === 'insert') { const r = attributeRows(e); if (r.attrs.length) x.attrs = r.attrs; if (r.lib.length) x.library = r.lib; }
     if (e.type === 'dim' && e.block && e.kind) x.misc = [el('p', { className: 'cc-note span' }, t('props.dim.imported'))];
+    if (e.type === 'insert' && e.proxy) {   // MW.513: another program's object, read only
+      const row = (k, v, id) => [el('span', { className: 'k' }, t(k)), el('span', { className: 'v', id }, v)];
+      x.misc = [...row('props.proxy.kind', e.proxy.kind, 'cc-p-pxkind'), ...row('props.proxy.madeby', e.proxy.app || t('props.proxy.unknown'), 'cc-p-pxapp'), el('p', { className: 'cc-note span' }, t('props.proxy.note'))];
+    }
     if (e.type === 'insert' && e.xd) { const ts = tableSummary(doc, e); if (ts) x.misc = [el('p', { className: 'cc-note span' }, t('tables.props.note', ts))]; }   // ORS.1: a table says what it is
     if (e.type === 'hatch' && !e.solid && !e.patlines?.length && !hatchLines(e, doc)) x.pattern = [el('p', { className: 'cc-note span' }, t('cmd.hatch.dense'))];
     return x;

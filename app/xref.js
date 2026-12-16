@@ -21,7 +21,7 @@
  *   bindXref(doc, name)                       a link becomes ordinary blocks and layers ("Plan$0$Walls")
  *   xrefs(doc)                                → [{ name, path, loaded, refs, objects }]
  */
-import { blockNameFromFile, mmPerUnit } from './blockcopy.js';
+import { blockNameFromFile, mmPerUnit, unitWord } from './blockcopy.js';
 import { t } from './i18n.js';
 
 export const isXrefRoot = (b) => !!(b && b.xref && b.xref.of === undefined);
@@ -94,7 +94,7 @@ export function attachXref(doc, from, fileName, { name = null, overlay, found = 
   doc.defineBlock({ name: root, base: src.meta?.insbase || { x: 0, y: 0 }, entities: (src.entities || []).map(mapE), xref: { path: fileName, loaded: true, ...(overlay ? { overlay: true } : {}), ...(found ? { found } : {}) } });
   const a = mmPerUnit(src.meta?.units), b = mmPerUnit(doc.meta?.units);
   const scale = a && b ? a / b : 1;
-  const note = a && b && a !== b ? t('xref.units', { a: src.meta.units, b: doc.meta.units, scale: Number(scale.toPrecision(6)) }) : '';
+  const note = a && b && a !== b ? t('xref.units', { a: unitWord(src.meta.units), b: unitWord(doc.meta.units), scale: Number(scale.toPrecision(6)) }) : '';
   return { name: root, scale, note, layers, blocks };
 }
 

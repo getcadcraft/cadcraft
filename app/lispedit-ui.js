@@ -190,7 +190,7 @@ export function installLispEditor({ root, engine, host, print, ask, focusCommand
       el('p', { className: 'cc-note' }, t('lispedit.all.note')), allFilter, allList);
     const missBox = el('details', { 'data-lispedit-missing': '' }, el('summary', {}, el('span', {}, t('lispedit.missing.title', { n: miss.names.length }))),
       el('p', { className: 'cc-note' }, t('lispedit.missing.note')),
-      el('ul', { className: 'cc-lispedit-all' }, ...miss.prefixes.map((p) => el('li', {}, el('span', {}, t('lispedit.missing.family', { prefix: p.toLowerCase() })))), ...miss.names.map((n) => el('li', {}, el('span', {}, n.toLowerCase())))));
+      el('ul', { className: 'cc-lispedit-all' }, ...miss.prefixes.map((p) => el('li', {}, el('span', {}, t(p === 'VLR-' ? 'lispedit.missing.family.other' : 'lispedit.missing.family', { prefix: p.toLowerCase() })))), ...miss.names.map((n) => el('li', {}, el('span', {}, n.toLowerCase())))));
     const mine = el('div', { 'data-lispedit-mine': '' });
     side.append(mine, allBox, missBox);
     function drawSide() {

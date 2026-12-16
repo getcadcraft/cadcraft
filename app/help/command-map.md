@@ -16,12 +16,13 @@ The few that are not the same, or not built:
 - **TABLE** is not built; {{cmd:XREF}}, {{cmd:SPLINE}} and {{cmd:WBLOCK}} are.
 - A routine's own commands (AutoLISP `C:NAME`) show up after you load it with {{cmd:APPLOAD}}; they are not listed here.
 
-## All commands (484)
+## All commands (509)
 
 | Command | Short names | What it does |
 |---|---|---|
 | `3DORBIT` | `3DO`, `ORBIT` | Orbit the 3D view with the left button |
 | `ACCESS` | `AX` | Turn drafting without sight on or off: results spoken through your screen reader, a keyboard cursor on the drawing, snap sounds and spoken commands. |
+| `AIOUT` | `EXPORTAI`, `AIEXPORT` | AIOUT: write the selected objects (or the open layout, or the whole drawing) as a PDF-compatible .ai file, one layer per drawing layer. |
 | `ALIASEDIT` |  | Edit command aliases in one text file (the familiar L, *LINE format) |
 | `ALIGN` | `AL` | Move and turn objects so that source points land on destination points (one, two or three pairs), and scale them if you want |
 | `ALIGNPANEL` | `ALP` | Open the Align and distribute panel |
@@ -53,7 +54,9 @@ The few that are not the same, or not built:
 | `BCONSTRUCTION` | `BCONS` | Block editor: mark objects as construction geometry, or make them ordinary again (BCONS) |
 | `BCONVERT` |  | BCONVERT finds geometry that repeats and turns it into block references. Select the objects that repeat: every other set of objects in the open space that is the same geometry, moved and turned by any angle, is found, and with Mirrored or Scaled turned on also mirror images and copies at another size. Give the new block a name and a base point; the selection and every copy become references to it, each with its own rotation and scale. Or choose Block and name an existing block to find loose copies of its objects. A copy must have the same layer, color, linetype and lineweight unless Properties is set to Ignore. Objects on locked layers are left alone. One undo step. |
 | `BEDIT` | `BE` | Block editor: edit a block's objects and attributes; BCLOSE saves (BE) |
+| `BESTFIT` | `BFIT` | Move objects onto surveyed points by best fit over two or more point pairs, with the residual of each pair |
 | `BLEND` |  | BLEND: a spline between the ends of two open curves, picked near the ends to join. CONtinuity: Tangent follows both directions, Smooth also follows how they bend. |
+| `BLENDMODE` |  | BLENDMODE sets how colors combine with what is drawn under them: Multiply, Screen, Overlay and the other modes of an illustration program. Choose Objects (select them, then the mode) or Layer (its name, then the mode). Normal removes the mode. The mode follows draw order, shows on screen, in plots, PDF and SVG, and is kept in DXF and DWG as extended data. |
 | `BLOCK` | `B`, `BMAKE` | Make a block from objects (they become one reference) |
 | `BLOCKREPLACE` |  | BLOCKREPLACE: every reference to one block becomes a reference to another, in the same place with the same scale and rotation. Values of attributes both blocks have are kept. |
 | `BLOCKSPALETTE` | `BLOCKSPAL` | BLOCKSPALETTE shows the Blocks panel with the cursor in its filter. The panel shows a picture of each block (the ones placed most recently first), as a list or a grid; click a picture or drag it onto the drawing to place the block with INSERT. Under Libraries, add a DWG or DXF file of your own: its blocks are listed with pictures and are copied into this drawing when you place one. In CadCraft Studio a folder of drawings can be added too, and files and folders are remembered. |
@@ -77,19 +80,20 @@ The few that are not the same, or not built:
 | `BVSHOW` | `BVSH` | In the block editor: show objects the current visibility state hides (they show faded to pick). |
 | `BVSTATE` | `BVS` | In the block editor, on a block with visibility states: switch to a state, or add, rename or delete one. |
 | `CAL` |  | Work out a length or number: + − * / and brackets, as you type them anywhere |
+| `CBORENOTE` | `CBN` | Place a counterbore note such as Ø6.5 THRU ⌴ Ø11 ↧6.5; the two circles are found by their shared center, and the note follows them |
 | `CENTERLINE` | `CL` | Center line between two lines: midway between them, or along the bisector when they meet (CL) |
 | `CENTERMARK` | `CM`, `DIMCENTER`, `DCE` | Center mark: a cross at the center of a circle or arc, with center lines to just beyond it (CM) |
 | `CHAMFER` | `CHA` | Bevel the corner between two lines (D two distances, A length and angle, P every corner of a polyline) |
 | `CHAMFERNOTE` | `CHN` | Place a chamfer note such as 2 x 45° with one pick; it follows the chamfer when the corner changes |
-| `HOLENOTE` | `HN` | Place a hole note such as 4x Ø6.5 THRU with one pick; it follows the circle |
-| `THREADNOTE` | `TN` | Place a thread note such as M6x1 with one pick, from a list made from the circle's diameter |
-| `UPDATENOTES` | `UNOTES` | Rewrite every hole and thread note with the Mechanical page's wording |
+| `CHANGE` | `-CHANGE` | Change objects' properties at the command line (also -CHANGE): P, then as CHPROP |
 | `CHECKSTANDARDS` |  | CHECKSTANDARDS lists where the drawing differs from its attached standards files, with Fix, Fix all and Ignore. |
+| `CHPROP` |  | Change the layer, color, linetype, lineweight, thickness or transparency of objects at the command line |
 | `CHSPACE` |  | CHSPACE: move objects between a sheet and the model through a viewport. They are scaled and turned so they look the same from the other side. On a sheet they go to the model; while you work through a viewport (MSPACE) they come to the sheet. |
 | `CIRCLE` | `C` | Center and radius, diameter, 2 or 3 points |
 | `CLASS` |  | Put the selected objects in a class, or with nothing selected set the active class (? lists them) |
 | `CLASSES` | `CLS` | The Classes panel: classes sort objects across layers; show, hide and style them, and override them per viewport (CLS) |
 | `CLEANUP` |  | Find ends that almost meet and lines that are almost level, plumb, parallel or square; show each one and repair the ones you choose. |
+| `CLIPMASK` |  | CLIPMASK clips objects to a closed shape. Make: select the objects with the shape among them (the top-most closed object in the draw order is the shape, or choose Pick shape). The shape itself is not drawn unless you choose Show shape. Release gives the objects back. Edit contents shows everything faintly while you work; Done ends it. A mask inside a mask works. DXF and DWG keep the mask, and other programs show the objects unclipped. |
 | `CLOSE` |  | Close the open drawing (asks about unsaved changes) |
 | `COMMANDLINE` | `CMDLINE` | Dock or float the command line, make it one line, set its history lines, or open the history (F2) |
 | `COMPAREFILE` | `DWGCOMPARE` | Compare the drawing with a DWG or DXF file: what is only here, only there or changed (DWGCOMPARE) |
@@ -100,9 +104,11 @@ The few that are not the same, or not built:
 | `COPY` | `CO`, `CP` | Copy objects, as many times as you click |
 | `COPYBASE` |  | Copy objects to the clipboard with a base point you pick |
 | `COPYCLIP` |  | Copy objects to the clipboard (Ctrl+C); PASTECLIP places them |
+| `COPYTOLAYER` |  | Copy the selected objects onto another layer, in place |
 | `COUNT` | `BCOUNT` | Count block references: pick one to select and count every reference of its block |
 | `COUNTTABLE` |  | Place a table of block counts |
 | `CREDITS` |  | Puts the Library credits in the drawing as a table. Run it again to update the table from the items in the drawing now. |
+| `CSINKNOTE` | `CSN` | Place a countersink note such as Ø6.5 THRU ⌵ Ø13 x 90°; the two circles are found by their shared center, and the note follows them |
 | `CURSORSIZE` |  | The crosshair's size: 100 runs it edge to edge across the drawing (Settings › Cursor › Full screen) |
 | `CUTBASE` |  | Cut objects to the clipboard with a base point you pick |
 | `CUTCLIP` |  | Cut objects to the clipboard (Ctrl+X): copy, then erase |
@@ -202,7 +208,7 @@ The few that are not the same, or not built:
 | `GCTANGENT` |  | Constraint: a line and a circle or arc (or two of them) stay tangent |
 | `GCVERTICAL` |  | Constraint: a line (or two points) stays vertical |
 | `GDSIN` | `GDS` | View an IC layout (a GDSII stream file): every layer and datatype as a drawing layer, flat, in user units; for viewing and measuring only (lab spike) |
-| `GEOGRAPHICLOCATION` | `GEO` | the drawing's location: opens the coordinate system part of Map layers, or sets it from an EPSG number or pasted text |
+| `GEOGRAPHICLOCATION` | `GEO` | the drawing's location: opens the coordinate system part of Map layers, or sets it from an EPSG number or pasted WKT or XML |
 | `GEOMCONSTRAINT` | `GCON` | Geometric constraints: horizontal, vertical, parallel, tangent, coincident… |
 | `GISIMPORT` | `GIS`, `SHPIN` | GISIMPORT: bring a shapefile or GeoJSON file into the drawing. |
 | `GLBOUT` |  | Export the 3D model as GLB (glTF) |
@@ -212,6 +218,7 @@ The few that are not the same, or not built:
 | `GRIDMOVE` | `GM` | Move a grid line and carry what hangs on it: walls stretch, columns, bubbles and tags move, dimensions follow. |
 | `GROUP` | `G` | GROUP (G): give the selected objects a name they share. A click on one of them then selects them all. Enter at the name makes an unnamed group. |
 | `GROUPEDIT` |  | GROUPEDIT: change a group. Pick one of its objects or give its Name, then Add or Remove objects, REName it, change its Description, or say whether a click selects it whole. |
+| `GUIDES` | `GUIDE` | Guide lines: add a horizontal or vertical guide at a position, lock, hide, clear, list |
 | `HATCH` | `H`, `BH`, `BHATCH`, `-HATCH` | Fill an area with a solid fill or a pattern: click inside it, or select closed objects (H) |
 | `HATCHEDIT` | `HE` | Change a hatch: pattern, scale, angle, origin, and its link to a boundary. |
 | `HATCHGENERATEBOUNDARY` | `HGB` | Makes the boundary polylines again from a hatch, linked to it or not |
@@ -219,7 +226,9 @@ The few that are not the same, or not built:
 | `HATCHTOBACK` |  | Send every hatch behind everything else. |
 | `HELP` | `?` | This list |
 | `HIDEOBJECTS` |  | Hide the selected objects until UNISOLATEOBJECTS. Not saved with the drawing. |
+| `HIGHLIGHT` |  | Open Settings › Highlight: the colors, width and strength of the hover highlight, selected objects and grips |
 | `HISTORY` | `HIST` | HISTORY (HIST): the versions of this drawing — copies kept on this computer when Studio saves it, and the cloud's versions — to open, restore, and compare with what changed shown in color. |
+| `HOLENOTE` | `HN` | Place a hole note such as 4x Ø6.5 THRU with one pick; it follows the circle |
 | `HTMLOUT` | `WEBPAGE` | Save the plotted drawing as one web page that opens offline |
 | `ID` |  | Coordinates of a point |
 | `IMAGE` | `IM` | Give CadCraft the picture files a drawing uses (a DWG stores only where they were). |
@@ -237,6 +246,7 @@ The few that are not the same, or not built:
 | `LASER` | `LASERCUT` | Open the Laser panel: send layers to a laser cutter or engraver (GRBL G-code) |
 | `LASSOMODE` |  | Press and drag draws a lasso (1) or a rectangle (0) |
 | `LAYDEL` |  | Delete a layer and every object on it (in the model, on sheets and in blocks) |
+| `LAYDUP` | `DUPLICATELAYER` | Duplicate a layer with its settings and its objects (name copy, name copy (2) ...) |
 | `LAYER` | `LA`, `DDLMODES`, `LAYERPALETTE`, `CLASSICLAYER` | Open the Layer manager: every layer in one table |
 | `LAYERPANEL` |  | Show the layers panel |
 | `LAYERSTATE` | `LAS` | Layer states: save what every layer is set to under a name and bring it back later. LAYERSTATE opens the dialog; -LAYERSTATE asks at the command line. |
@@ -244,6 +254,7 @@ The few that are not the same, or not built:
 | `LAYGROUP` | `LG` | Group layers into folders in the Layers panel. |
 | `LAYISO` |  | Isolate the layers of the selected objects (every other layer off) |
 | `LAYLOCKFADE` |  | Set how much objects on locked layers fade, and whether a click can select them. |
+| `LAYMCH` | `MOVETOLAYER` | Move the selected objects to another layer (name it, pick an object on it, or make a new one) |
 | `LAYMCUR` |  | Make the layer of the object you pick current |
 | `LAYMRG` |  | Merge layers: their objects move to a target layer, and the merged layers go |
 | `LAYOFF` |  | Turn off the layer of each object you pick |
@@ -278,7 +289,9 @@ The few that are not the same, or not built:
 | `MLEADERALIGN` | `MLA` | Line multileaders up with one of them along a direction, at equal spacing, or distributed between two points (MLA) |
 | `MLEADERCOLLECT` | `MLC` | Collect several multileaders into one: their blocks in a row or a column, or their notes one under the other (MLC) |
 | `MLEADEREDIT` | `MLE` | Add leader lines to a multileader or remove them; switch its content between text and a block (MLE) |
+| `MLEDIT` |  | Clean up where two multilines cross or meet: crosses, tees and a corner (MLEDIT) |
 | `MLINE` |  | Draw parallel lines together, joined at the corners. |
+| `MOCORO` |  | Move, copy, rotate and scale the same objects in one command (MOCORO) |
 | `MODEL` |  | Open the model, as clicking its tab does. |
 | `MODELBG` | `MBG` | MODELBG sets the color of the drawing area in model space: follow the theme, white, gray, black or a color of your own. The crosshair, the selection colors and the snap marks change to stay visible on it. Sheets keep the theme. The choice is kept in this browser, not in the drawing. |
 | `MOVE` | `M` | Move objects by a base point and a second point |
@@ -367,6 +380,7 @@ The few that are not the same, or not built:
 | `REVIEWCHANGES` | `REVIEW` | Run review rules on what changed between two drawings and list the findings (REVIEWCHANGES) |
 | `REVOLVE` | `REV` | Turn closed 2D objects about an axis into solids (3D) |
 | `ROTATE` | `RO` | Rotate objects about a base point |
+| `RULERS` | `RULER` | Rulers along the top and left of the drawing: ON, OFF, TOGGLE, Units, Zero point, Reset |
 | `SAMPLES` | `SAMPLE` | Open one of CadCraft's sample drawings (an architectural set, an as-built) to learn from |
 | `SAVE` | `QSAVE` | Download the drawing in its format (DWG or DXF) |
 | `SAVEAS` |  | Download the drawing as DWG or DXF: choose which |
@@ -382,6 +396,7 @@ The few that are not the same, or not built:
 | `SCANINFO` | `SCI` | Show a scanned sheet's original file and the steps taken since. |
 | `SCANSCALE` | `SCS` | Scale a scanned sheet: pick two points on it and type the true distance between them. |
 | `SCANTRACE` | `SCT` | Trace a scanned sheet into lines and arcs on a new layer, to a tolerance you set. Text and hatching stay as raster. |
+| `SCRIPT` |  | Run a command script (.scr): the commands and answers as typed at the command line, one per line or separated by spaces. The whole script is one undo step. |
 | `SELALL` |  | SELALL adds every object you can edit. |
 | `SELARC` |  | SELARC adds every arc. |
 | `SELBLOCK` | `SELINSERT` | SELBLOCK adds every block reference. |
@@ -407,6 +422,7 @@ The few that are not the same, or not built:
 | `SHAPEFILL` | `SFILL` | SHAPEFILL gives closed shapes a fill of their own: solid, a hatch pattern, brick or timber at real size, or none. The fill is a hatch linked to its shape, so selecting the shape selects the fill, and moving, stretching and erasing the shape do the same to the fill. A file keeps it as a polyline and a linked hatch. RECTANG and PLINE have the same Fill option. |
 | `SHEETSET` | `SSM`, `SHEETSETMANAGER` | Shows the Sheet Set panel: sheets from many drawings, numbered, published as one PDF. |
 | `SHORTCUTS` | `KEYS` | Give any command a key of your own (Ctrl or Alt with a letter, or a free function key), kept in this browser or desktop app. |
+| `SHOWPLOTSTYLES` | `PSSHOW` | Show the drawing as its plot style table prints it (the Plot styles button in the status bar) |
 | `SHXFONTS` | `SHX` | Give CadCraft SHX fonts from a folder or files, so text styles that name them draw in them (list, remove, reverse) |
 | `SKETCHFIX` | `SKF` | Draw freehand strokes; each becomes a clean line, circle, arc, rectangle or polyline, squared and joined to the others. |
 | `SKETCHLIVE` | `SKL` | Sketch with a pen: each stroke becomes a precise line, circle, arc or rectangle as you lift the pen, snapped to the drawing, with its size to type over. |
@@ -420,6 +436,7 @@ The few that are not the same, or not built:
 | `STYLE` | `ST`, `TEXTSTYLE`, `DDSTYLE` | Text styles: the font, height, width and slant new text takes (the dialog; -STYLE on the command line) |
 | `SUBTRACT` | `SU` | Take solids away from others (3D), or 2D regions away from regions |
 | `SVGIN` | `SVGIMPORT` | Bring in an SVG file as lines, arcs, circles, polylines and splines you can edit, loose or as one block |
+| `SVGOUT` | `EXPORTSVG`, `SVGEXPORT` | SVGOUT: write the selected objects (or the open layout, or the whole drawing) as an SVG vector picture, with layers as groups. |
 | `SWBOUT` | `SWMACRO` | Download a macro for SolidWorks (.swb) that rebuilds the model as one constrained sketch |
 | `SWEEP` |  | Sweep closed 2D objects along a path (line, polyline, arc, circle) into solids (3D) |
 | `TABLE` | `TB` | Make a table: rows and columns, or from spreadsheet cells on the clipboard or a CSV file |
@@ -434,6 +451,7 @@ The few that are not the same, or not built:
 | `TEXTMASK` | `TMASK` | Put a background mask behind texts (the drawing's background or a color), or take it away. |
 | `TEXTPATH` | `ARCTEXT`, `TEXTONPATH` | Set text along a line, arc, circle, polyline, spline or ellipse: side, gap, justification (including Fit), letter spacing, reverse. Each letter is ordinary single-line text, grouped. |
 | `TEXTTOFRONT` |  | Bring all text, dimensions and leaders in front of everything else. |
+| `THREADNOTE` | `TN` | Place a thread note such as M6x1 with one pick; the list is made from the circle's diameter and the note follows the circle |
 | `TOOLBAR` |  | Choose what the toolbar buttons show: icons and text, just icons, or just text (Ctrl+F1) |
 | `TOOLBARDOCK` | `TBDOCK` | Put the toolbar on the top, bottom, left or right of the window |
 | `TOOLBARROWS` |  | Choose how many rows the toolbar uses: wrap to fit, 2, or 1 (Shift+Ctrl+F1) |
@@ -449,6 +467,8 @@ The few that are not the same, or not built:
 | `TURNWORLD` |  | Back to the world: UCS World, and the view is level again. |
 | `TWEEN` | `TW` | Make curves in between two curves: how many, matched by parameter or by arc length, optionally fitted again with fewer control points. The new curves are splines. |
 | `TXT2MTXT` | `T2M` | Join single-line texts into one paragraph text, top to bottom. |
+| `TXTRECOVER` | `TXTREC` | TXTRECOVER: turn lettering drawn as lines and arcs back into text you can edit |
+| `TXTTEACH` |  | TXTTEACH: select the lines of one letter and type which letter it is |
 | `UCS` |  | Your own coordinate system: an origin and an X axis (origin, Z angle, 3point, OBject, Previous, World, NAmed, and Face on the 3D tab). Points you type, ortho, polar tracking, the grid and new text follow it; the view turns so its X axis is level. Nothing in the drawing moves. |
 | `UNDO` | `U` | Undo the last command |
 | `UNGROUP` |  | UNGROUP: take groups apart. Select objects of the groups, or give a Name. The objects stay in the drawing. |
@@ -456,12 +476,14 @@ The few that are not the same, or not built:
 | `UNISOLATEOBJECTS` | `UNISOLATE`, `UNHIDE` | Show every object hidden by ISOLATEOBJECTS or HIDEOBJECTS again. |
 | `UNITS` | `UN`, `DDUNITS` | How lengths are shown and typed: decimal, feet and inches, fractions (UN) |
 | `UPDATEFIELD` | `UPDATEFIELDS` | Work the fields out again, and choose when they update by themselves |
+| `UPDATENOTES` | `UNOTES` | Rewrite every hole note and thread note with the wording on the Mechanical page |
 | `USDOUT` |  | Export the 3D model as USD (.usda text, .usdc binary or a .usdz package) |
 | `VIEW` | `-VIEW`, `V` | Standard 3D views, perspective or parallel (3D) |
 | `VIEWBASE` | `FLATSHOT` | Place a flat 2D view of the 3D solids (front, top, side or isometric, hidden lines dashed) on a sheet or in the model |
 | `VIEWLABEL` | `VL` | A view title on a sheet that shows its viewport's view name, and changes with it. |
 | `VOICE` |  | Turn spoken commands on or off. They are recognized on this computer. |
 | `VP3D` | `VPVIEW3D` | Show the 3D solids in a sheet viewport: pick a view (front, back, left, right, an isometric corner) and a visual style (hidden line, wireframe, shaded, shaded with edges) |
+| `VP3DTAB` | `VPUSE3DTAB` | Show the 3D solids in a sheet viewport: pick a view (front, back, left, right, an isometric corner) and a visual style (hidden line, wireframe, shaded, shaded with edges) |
 | `VPCLIP` |  | Clips a sheet viewport to a closed object or a drawn polygon; Delete makes it a rectangle again |
 | `VPHIDE` | `VPH` | Hide the objects you pick in one viewport of a sheet; the model and the other viewports still show them |
 | `VPLAYER` |  | Freeze or thaw layers in some viewports only (Freeze, Thaw), give them a color, linetype, lineweight or transparency there (Color, Linetype, LWeight, TRansparency), take it back (Reset), and choose which layers new viewports start frozen (Vpvisdflt). |

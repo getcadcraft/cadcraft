@@ -55,6 +55,7 @@
     "modelicalink",
     "fluidpower3d",
     "python",
-    "game-arena"
+    "game-arena",
+    "game-racer"
   ]
 }

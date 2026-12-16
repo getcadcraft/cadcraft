@@ -1150,6 +1150,71 @@ section('Align: ALIGN, ALIGNTO, DISTRIBUTE (0.6 DF.2; align.js)');
   }
 }
 
+section('Best fit onto points: BESTFIT (MW.853; align.js bestFit)');
+{
+  const A = await load('align.js');
+  // By hand: corners (±1, ±1), destinations = 2·R(30°)·s with the third point 1 further in x. In complex numbers
+  // z = Σ conj(u)·v / Σ|u|² = 2e^{i30°} + (1 − i)/8, and the residuals are 0, √2/4, 1/2, √2/4: RMS √2/4.
+  const sq = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const c30 = Math.sqrt(3) / 2, at = [0, 0];
+  const make = (ox, oy) => sq.map(([x, y], i) => ({ s: { x: ox + x, y: oy + y }, d: { x: ox + 100 + 2 * (c30 * x - 0.5 * y) + (i === 2 ? 1 : 0), y: oy + 50 + 2 * (0.5 * x + c30 * y) } }));
+  const k = Math.hypot(Math.sqrt(3) + 0.125, 0.875), turn = Math.atan2(0.875, Math.sqrt(3) + 0.125);
+  for (const [ox, oy] of [at, [5000000, 4000000]]) {
+    const f = A.bestFit(make(ox, oy));
+    ok(near(f.scale, k, 1e-8) && near(f.rotation, turn, 1e-8), 'Helmert: scale and angle as worked by hand (at ' + ox + ')', f.scale + ' ' + f.rotation);
+    ok([0, Math.SQRT2 / 4, 0.5, Math.SQRT2 / 4].every((v, i) => near(f.residuals[i].d, v, 1e-7)) && near(f.rms, Math.SQRT2 / 4, 1e-7), '…residuals and RMS (at ' + ox + ')', JSON.stringify(f.residuals.map((r) => r.d)));
+    const g = A.bestFit(make(ox, oy), { use: [true, true, false, true] });
+    ok(near(g.scale, 2, 1e-8) && near(g.rotation, Math.PI / 6, 1e-8) && g.rms < 1e-7 && near(g.residuals[2].d, 1, 1e-7) && g.residuals[2].used === false && g.count === 3, '…the bad pair left out: 2, 30°, no residual, and its own miss is 1');
+  }
+  const u = A.bestFit(make(0, 0), { unit: true, use: [true, true, false, true] });
+  ok(u.scale === 1 && near(u.rotation, Math.PI / 6, 1e-9) && u.rms > 1, 'scale held at 1: turned only');
+  // affine: a shear worked by hand, then a square with one corner 1 off (residual 1/4 each)
+  const sh = A.bestFit([[0, 0, 0, 0], [1, 0, 2, 0], [0, 1, 1, 1]].map(([a, b, c, d]) => ({ s: { x: a, y: b }, d: { x: c, y: d } })), { method: 'affine' });
+  ok(sh.matrix.every((v, i) => near(v, [2, 0, 1, 1, 0, 0][i], 1e-12)) && near(sh.scaleX, 2) && near(sh.scaleY, 1) && near(sh.shear, Math.PI / 4), 'affine: the sheared matrix', JSON.stringify(sh.matrix));
+  const four = A.bestFit([[0, 0, 0, 0], [1, 0, 1, 0], [1, 1, 2, 1], [0, 1, 0, 1]].map(([a, b, c, d]) => ({ s: { x: a, y: b }, d: { x: c, y: d } })), { method: 'affine' });
+  ok(four.residuals.every((r) => near(r.d, 0.25, 1e-12)) && near(four.rms, 0.25, 1e-12), 'affine, four pairs with one 1 off: 1/4 each');
+  const P = (x, y) => ({ s: { x, y }, d: { x, y } });
+  ok(A.bestFit([P(0, 0), P(1, 1), P(2, 2)], { method: 'affine' }).error === 'line', 'affine: collinear source points refused');
+  ok(A.bestFit([P(0, 0)]).error === 'few' && A.bestFit([P(1, 2), P(1, 2)]).error === 'same', 'one pair, or the same source twice: refused');
+  ok(A.bestFit([{ s: { x: 0, y: 0 }, d: { x: 1, y: 1 } }, { s: { x: 1, y: 0 }, d: { x: 1, y: 1 } }]).error === 'flat', 'destinations on one spot: refused');
+  ok(A.affineExact({ type: 'line' }) && A.affineExact({ type: 'poly', pts: [{ x: 0, y: 0, b: 0 }] }) && !A.affineExact({ type: 'poly', pts: [{ b: 1 }] }) && !A.affineExact({ type: 'poly', w: 2, pts: [] }) && !A.affineExact({ type: 'circle' }) && !A.affineExact({ type: 'text' }), 'affine keeps points, lines and straight polylines only');
+  // the command: Apply is one undo step; a pair left out by its number
+  const c60 = (x, y) => `${100 + 2 * (c30 * x - 0.5 * y)},${50 + 2 * (0.5 * x + c30 * y)}`;
+  {
+    const { doc, type, log, eng } = harness();
+    await type('REC', '-1,-1', '1,1');
+    await type('BESTFIT', 'ALL', '', '-1,-1', c60(-1, -1), '');
+    ok(log.includes(EN('cmd.bestfit.two')), 'BESTFIT: Enter after one pair asks for two');
+    await type('-1,-1');
+    ok(log.includes(EN('cmd.bestfit.same', { n: 1 })), '…the same source point again is refused in words');
+    await type('1,-1', c60(1, -1), '1,1', `${100 + 2 * (c30 - 0.5) + 1},${50 + 2 * (0.5 + c30)}`, '-1,1', c60(-1, 1), '');
+    ok(log.includes(EN('cmd.bestfit.rms', { rms: '0.3536' })) && doc.undoStack.length === 1, '…the fit is shown before anything moves', log.slice(-9).join(' | '));
+    await type('3');
+    ok(log.includes(EN('cmd.bestfit.rms', { rms: '0' })) && log.includes(EN('cmd.bestfit.rotation', { angle: '30°' })), '…3 leaves pair 3 out: RMS 0, 30°');
+    await type('A');
+    ok(!eng.running && doc.undoStack.length === 2 && doc.all()[0].pts.some((p) => nearPt(p, 100 + 2 * (c30 - 0.5), 50 + 2 * (0.5 + c30), 1e-6)), 'Apply: moved, one undo step', JSON.stringify(doc.all()[0].pts));
+    doc.undo();
+    ok(nearPt(doc.all()[0].pts[0], -1, -1), 'one Undo returns it');
+    await type('BESTFIT', 'ALL', '', '-1,-1', '0,0', '1,-1', '4,0', '', 'C');
+    ok(doc.undoStack.length === 1 && log.includes(EN('cmd.bestfit.cancelled')), 'Cancel: nothing moved');
+  }
+  // affine on lines shears; a circle in the pick refuses the whole apply
+  {
+    const { doc, type, log, eng } = harness();
+    await type('LINE', '0,0', '1,0', '1,1', '0,1', 'C');
+    await type('BESTFIT', 'ALL', '', '0,0', '0,0', '1,0', '2,0', '0,1', '1,1', '', 'E', 'A');
+    const ends = doc.all().flatMap((e) => [[e.x1, e.y1], [e.x2, e.y2]]);
+    ok(!eng.running && ends.some(([x, y]) => near(x, 3) && near(y, 1)) && doc.all().length === 4, 'affine: the square of lines is sheared (corner 1,1 to 3,1)', JSON.stringify(ends));
+    doc.undo();
+    await type('C', '5,5', '1');
+    await type('BESTFIT', 'ALL', '', '0,0', '0,0', '1,0', '2,0', '0,1', '1,1', '', 'A');
+    ok(eng.running === 'BESTFIT' && log.some((l) => l.includes('1 × ' + EN('type.circle'))) && doc.all().every((e) => e.type !== 'line' || (e.x1 <= 1 && e.x2 <= 1)), 'affine with a circle: refused, nothing moved', log.slice(-3).join(' | '));
+    await type('E', 'H', 'A');
+    ok(!eng.running, '…switched to Helmert with the scale held, it applies');
+    eng.fitMethod = null;
+  }
+}
+
 section('Units in the dimension text (0.6 DC.72; dimstyle.js textUnitOf / withTextUnit, DIMTEXTUNIT)');
 {
   const Ds = await load('dimstyle.js');
@@ -1396,6 +1461,42 @@ section('The coordinate system and map layers in the file (0.6 GEO-DWG; geodwg.j
     ok(g?.csDef === csmap && g.meshPoints.length === 3 && g.meshFaces[0].join() === '0,1,2', 'saved back as it was (with its mesh)');
     const { b: b3, notes: n3 } = foreign({ coordType: 2, unitScaleH: 0.9996, designPoint: { x: 0, y: 0, z: 0 }, referencePoint: { x: 1, y: 2, z: 0 }, north: { x: 0, y: 1 }, csDef: theirXml });
     ok(b3.meta.geo?.crs === null && n3.includes(EN('geo.read.scale', { name: 'TX83-CF' })), 'a scale factor other than 1: kept, not used, said');
+  }
+  // MW.821: a definition pasted or opened as XML
+  {
+    const alias = (n) => '<Alias id="' + n + '" type="CoordinateSystem"><ObjectId>EPSG:' + n + '</ObjectId><Namespace>EPSG Code</Namespace></Alias>';
+    const pad = '<Description>' + 'a long note about this system, '.repeat(330) + '</Description>';   // over 10 KB, with spaces at chunk ends
+    const text = '<?xml version="1.0" encoding="UTF-16" standalone="no" ?>\r\n<Dictionary version="1.0"\r\nxmlns="http://www.osgeo.org/mapguide/coordinatesystem">\r\n  <!-- note -->\r\n  '
+      + alias(26915) + '\n  <ProjectedCoordinateSystem id="UTM83-15"><Name>Zürich &amp; co</Name>' + pad + '</ProjectedCoordinateSystem>\n</Dictionary>\n';
+    const x = Gd.xmlDef(text);
+    ok(x.def && !/[\r\n]/.test(x.def) && x.def.length > 10000 && x.def === text.trim().replace(/[\r\n]+/g, ' ') && Gd.epsgOf(x.def) === 26915, 'xmlDef: the XML as given, on one line; its EPSG code', JSON.stringify(x.why));
+    const why = (s) => Gd.xmlDef(s).why;
+    ok(why('<Dictionary><Alias></Dictionary>') === 'bad' && why('<Dictionary>') === 'bad' && why('<Dictionary/><Dictionary/>') === 'bad' && why('<Dictionary>a & b</Dictionary>') === 'bad'
+      && why('<!DOCTYPE d [<!ENTITY x SYSTEM "file:///etc/passwd">]><Dictionary>&x;</Dictionary>') === 'bad' && why('<Dictionary>&x;</Dictionary>') === 'bad' && why('<Dictionary a=1/>') === 'bad'
+      && why('<Dictionary>' + ' '.repeat(Gd.XML_MAX) + '</Dictionary>') === 'big' && why('<svg><rect/></svg>') === 'other' && why('<gml:ProjectedCRS xmlns:gml="u"/>') === undefined,
+    'xmlDef refuses broken XML, a DOCTYPE, undeclared entities, text over the cap and XML of another kind');
+    ok(Gd.epsgOf('<Dictionary><Alias id="6269" type="Datum"><ObjectId>EPSG:6269</ObjectId></Alias></Dictionary>') === null, 'a datum alias does not name the system');
+
+    const def = x.def, crs = { code: 26915, name: 'NAD83 / UTM zone 15N', unit: 'm', place: { x: 0, y: 0, e: 0, n: 0, rot: 0 } };
+    const coded = { crs, layers: [], src: { own: true, crs, fields: { ...Gd.geodataFields({ crs }, 'meters'), csDef: def } } };
+    const unknown = '<Dictionary><ProjectedCoordinateSystem id="Site Grid 7"><Name>Site Grid 7</Name>' + pad + '</ProjectedCoordinateSystem></Dictionary>';
+    const noCode = { crs: null, layers: [], src: { own: true, crs: null, fields: Gd.xmlFields(unknown, 'meters') } };
+    ok(Gd.geodataFields({ ...coded, crs: { ...crs, place: { ...crs.place, e: 500, rot: 10 } } }, 'feet').csDef === def, 'the XML stays the definition when only the placing or units change');
+    ok(Gd.geodataFields({ ...coded, crs: { ...crs, code: 32614 } }, 'meters').csDef === Gd.csXml(32614, 'm'), 'another system: the generated definition');
+    for (const [name, g] of [['with a code', coded], ['with no code', noCode]]) {
+      for (const [label, read] of [['DXF R12', (o) => readDxf(writeDxf(o).text)], ['DXF 2000', (o) => readDxf(writeDxf2000(o).text)],
+        ...['2000', '2007', '2010', '2018'].map((v) => ['DWG ' + v, (o) => importDwg(readDwg(saveDwg(o, { version: v }).bytes), { versionTag: 'x' })])]) {
+        const b = new Doc(); b.load(read(drawing(g)));
+        ok(JSON.stringify(b.meta.geo) === JSON.stringify(Gd.cleanGeo(g)), 'XML ' + name + ', ' + label + ': the same system and definition after reopening', JSON.stringify(b.meta.geo).slice(0, 200));
+      }
+      const want821 = g.src.fields.csDef;
+      const dxf = readDxf(writeDxf2000(drawing(g)).text), dwg = readDwg(saveDwg(drawing(g), { version: '2013' }).bytes);
+      ok(dwg.objects.find((o) => o.type === 'GEODATA')?.csDef === want821 && dxf.geo.src.fields.csDef === want821, 'XML ' + name + ': GEODATA holds the text (DWG and DXF)');
+      // another program's view: GEODATA without CadCraft's copy
+      const m = readDwg(saveDwg(drawing(g), { version: '2013' }).bytes);
+      const read = Gd.fromGeodata(m.objects.find((o) => o.type === 'GEODATA'), { units: 'meters' });
+      ok(name === 'with a code' ? read.crs?.code === 26915 : read.crs === null && read.label === 'Site Grid 7', 'XML ' + name + ': read from GEODATA alone', read.label);
+    }
   }
   // the location moved in another program after CadCraft saved: its GEODATA wins, the layers stay
   {
@@ -7285,6 +7386,10 @@ section('DWF6 ePlot (dwf.js toDwf): package, stream, fonts, formats, size');   /
   const lws = (s) => (s.match(/\(LineWeight (\d+)\)/g) || []).map((m) => +m.match(/\d+/)[0]);
   ok(Dw.DWF_DEFAULTS.lineweights === false && lws(thin).length && lws(thin).every((n) => n === 0), 'every line thin by default (LineWeight 0), whatever its lineweight', lws(thin).join());
   ok(lws(heavy).length === 2 && lws(heavy).every((n) => n > 0) && lws(heavy)[0] !== lws(heavy)[1], 'with lineweights: each line its own weight (0.5 mm, and the pen for the default)', lws(heavy).join());
+  // transparency: up to 10 % written opaque (Design Review drew a dimension at 2 % with its text light grey); more is kept
+  const wTr = await w2dAscii(sheetOf({ strokes: [0.98, 0.9, 0.5].map((alpha, i) => ({ color: '#000000', lw: -3, alpha, prims: [{ k: 'L', x1: 5, y1: 5 + 4 * i, x2: 30, y2: 30 + 4 * i }] })) }));
+  const trAlphas = [...wTr.matchAll(/\(Color \d+,\d+,\d+,(\d+)\)/g)].map((m) => +m[1]);
+  ok(trAlphas.includes(255) && trAlphas.includes(128) && !trAlphas.some((n) => n > 128 && n < 255), 'transparency up to 10 % written opaque (alpha 255), more kept (50 % → 128)', trAlphas.join());
   // units: the viewer measures in the drawing's units (AutoCAD writes one Units per viewport): a 9 m line at 1:100 read 900 mm
   const u100 = Pl.displayList(d, Pl.modelSheet(d, { area: { minX: -5, minY: -5, maxX: 205, maxY: 125 }, paper: 'iso-a1', n: 100 }));
   const uw = dec((await files((await Dw.toDwf(u100, { format: 'ascii', fonts: 'none', vectorDpi: 1200 })).bytes)).get('.w2d'));
@@ -9188,9 +9293,10 @@ section('0.9.1: typed coordinates count from the last point, MTEXT lines as tall
   ok(doors.current && doors.linetype === 'DASHED' && doors.lineweight === 0.5 && doors.color === 3 && doors.on && !doors.frozen && !doors.locked && doors.plot, 'a row carries current, colour, linetype, lineweight and the switches');
   ok(walls.objects === 2 && doors.objects === 0, 'a row counts the objects on its layer');
   ok(LM.layerRows(d, 'wal').length === 1, 'the search box filters by name');
-  ok(LM.nextLayerName(d) === 'Layer1', 'the first new layer is Layer1');
-  d.setLayer('Layer1', {});
-  ok(LM.nextLayerName(d) === 'Layer2', 'then Layer2');
+  ok(LM.nextLayerName(d) === 'Layer 4', 'the first new layer is "Layer N", N = the layers there are (0, Walls, Doors) + 1 (owner 2026-12-15)');
+  d.setLayer('Layer 4', {});
+  ok(LM.nextLayerName(d) === 'Layer 5', 'then Layer 5');
+
   ok(LM.layerRefusal(d, 'Doors', { on: false }) === 'current_off' && LM.layerRefusal(d, 'Doors', { frozen: true }) === 'current_frozen', 'the current layer is not turned off or frozen');
   ok(LM.layerRefusal(d, '0', { name: 'Zero' }) === 'rename0' && LM.layerRefusal(d, 'Walls', { name: 'doors' }) === 'taken' && LM.layerRefusal(d, 'Walls', { name: 'a<b' }) === 'badname' && LM.layerRefusal(d, 'Walls', { name: '  ' }) === 'badname', 'rename: layer 0, a name in use and a bad name are refused');
   ok(LM.layerRefusal(d, 'Walls', { name: 'Walls-2', frozen: true, locked: true }) === null && LM.layerRefusal(d, 'Nope', {}) === 'none', 'a fine change passes; an unknown layer does not');
@@ -10638,6 +10744,80 @@ section('Linetype files (.lin), the ready set and the Linetype manager engine (M
   const lin2 = LF.readLin(LF.writeLin([...d.linetypes.values()]));
   ok(lin2.errors.length === 0 && want({ linetypes: new Map(lin2.linetypes.map((l) => [l.name, l])) }) === want(d), 'drawing → .lin → read: the same linetypes');
   ok(LF.missingShapeFiles({ linetypes: new Map([['Q', { shapes: [{ el: 1, n: 5, file: 'nofile.shx' }] }], ['BX', d.linetypes.get('BX')]]) }).join() === 'nofile.shx', 'a shape file nothing supplies is named; ltypeshp is known');
+}
+
+// ---- Settings › Highlight (highlight.js): what is stored is read with its limits
+{
+  const HL = await load('highlight.js');
+  const std = HL.cleanHighlight(null);
+  ok(std.width === 2 && std.strength === 45 && std.soft === false && HL.COLOR_KEYS.every((k) => std[k] === ''), 'highlight: nothing stored is the standard look');
+  const set = HL.cleanHighlight({ hover: '#FF8800', sel: '#ff00ff', grip: '#00ff00', gripHot: '#112233', gripPick: '#445566', width: 8, strength: 80, soft: true });
+  ok(set.hover === '#ff8800' && set.sel === '#ff00ff' && set.grip === '#00ff00' && set.width === 8 && set.strength === 80 && set.soft, 'highlight: valid choices are kept');
+  const bad = HL.cleanHighlight({ hover: 'red', sel: '#fff', grip: 'url(x)', gripHot: 7, gripPick: '#12345g', width: 500, strength: 5, soft: 'yes' });
+  ok(JSON.stringify(bad) === JSON.stringify(std), 'highlight: not a colour, a width of 500 or a strength of 5 is ignored', JSON.stringify(bad));
+  ok(HL.cleanHighlight({ width: 0 }).width === 2 && HL.cleanHighlight({ width: 14 }).width === 14 && HL.cleanHighlight({ width: 2.5 }).width === 2 && HL.cleanHighlight({ strength: 101 }).strength === 45 && HL.cleanHighlight({ strength: 10 }).strength === 10 && HL.cleanHighlight('x').width === 2, 'highlight: the limits of width and strength');
+  const c = { action: '#111111', snap: '#222222' };
+  const th = HL.highlightColors(std, c), own = HL.highlightColors(HL.cleanHighlight({ grip: '#00ff00' }), c);
+  ok(th.hover === c.action && th.sel === c.action && th.grip === c.action && th.gripHot === c.action && th.gripPick === c.snap && own.gripHot === '#00ff00' && own.gripPick === c.snap, 'highlight: "as the theme" colours');
+  ok(HL.haloStrokes(null, 'hover').length === 1 && HL.haloStrokes(std, 'hover')[0].lw === 3 && HL.haloStrokes(std, 'hover')[0].alpha === 0.45, 'highlight: the standard hover stroke is 3 px at 45 %');
+  ok(HL.selectionStrokes(std).length === 0 && HL.selectionStrokes(set).length === 2 && HL.selectionStrokes(set)[1].lw === 9 && HL.selectionStrokes(set)[0].lw > 9, 'highlight: a selection halo only when changed; the soft edge is wider');
+  ok(HL.hoverFill(null) === 0 && HL.selectionFill(null) === 0 && HL.hoverFill(std) > 0, 'highlight: a view without the settings fills no hatch');
+  const calls = [], g = { globalAlpha: 1, beginPath() {}, moveTo() { calls.push('m'); }, lineTo() { calls.push('l'); }, closePath() {}, fill(r) { calls.push(r + ':' + this.globalAlpha); } };
+  HL.fillHatches(g, [{ type: 'line' }, { type: 'hatch', loops: [[0, 0, 1, 0, 1, 1]] }], (x, y) => ({ x, y }), 0.25);
+  ok(calls.join() === 'm,l,l,evenodd:0.25' && g.globalAlpha === 1, 'highlight: only hatches are filled, faintly', calls.join());
+  const grips = [{ x: 0, y: 0 }, { x: 20, y: 0 }], id = (x, y) => ({ x, y });
+  ok(HL.gripUnder(grips, { x: 17, y: 3 }, id, 6) === grips[1] && HL.gripUnder(grips, { x: 10, y: 0 }, id, 6) === null, 'highlight: the grip under the pointer');
+}
+
+section('centres from the outline and plot styles on screen (MW.849)');
+{
+  const V = await load('view.js'), PS = await load('plotshow.js'), Pt = await load('plotstyle.js'), C = await load('commands.js');
+  const near = (a, x, y, eps = 1e-9) => !!a && Math.abs(a.x - x) < eps && Math.abs(a.y - y) < eps;
+  const L = { type: 'poly', closed: true, pts: [[0, 0], [100, 0], [100, 40], [40, 40], [40, 100], [0, 100]].map(([x, y]) => ({ x, y })) };
+  const lx = (4000 * 50 + 2400 * 20) / 6400, ly = (4000 * 20 + 2400 * 70) / 6400;
+  ok(near(G.geometricCentre(L), lx, ly), 'gcen: the area centroid of an L', JSON.stringify(G.geometricCentre(L)));
+  ok(near(G.geometricCentre({ ...L, pts: [...L.pts].reverse() }), lx, ly), 'gcen: the same whichever way round');
+  const far = { ...L, pts: L.pts.map((p) => ({ x: p.x + 5e8, y: p.y - 3e8 })) };
+  ok(near(G.geometricCentre(far), lx + 5e8, ly - 3e8, 1e-6), 'gcen: far from 0,0 loses no digits');
+  ok(G.geometricCentre({ ...L, closed: false }) === null && G.geometricCentre({ type: 'poly', closed: true, pts: [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 10, y: 0 }] }) === null, 'gcen: none for an open polyline or one with no area');
+  // a half disc (bulge 1): centroid 4r/(3π) above the diameter; a full circle of two arcs; a shallow arc against the circular segment formula
+  const half = { type: 'poly', closed: true, pts: [{ x: 10, y: 0, b: 1 }, { x: -10, y: 0 }] };
+  ok(near(G.geometricCentre(half), 0, 40 / (3 * Math.PI)), 'gcen: a half disc', JSON.stringify(G.geometricCentre(half)));
+  ok(near(G.geometricCentre({ type: 'poly', closed: true, pts: [{ x: 7, y: 3, b: 1 }, { x: -3, y: 3, b: 1 }] }), 2, 3), 'gcen: a circle of two arcs');
+  for (const b of [9.99e-4, 1.001e-3]) {
+    const th = 4 * Math.atan(b), r = 100 / (2 * Math.sin(th / 2));
+    const y = 4 * r * Math.sin(th / 2) ** 3 / (3 * (th - Math.sin(th))) - r * Math.cos(th / 2);
+    const c = G.geometricCentre({ type: 'poly', closed: true, pts: [{ x: 50, y: 0, b }, { x: -50, y: 0 }] });
+    ok(Math.abs(c.x) < 1e-6 && Math.abs(c.y - y) < 1e-6, 'gcen: a very flat arc, bulge ' + b, c.y + ' / ' + y);
+  }
+  const kinds = new Set(['cen', 'gcen']), circle = { type: 'circle', cx: 0, cy: 0, r: 50 }, el = { type: 'ellipse', cx: 5, cy: 6, mx: 30, my: 0, ratio: 0.5, t0: 0, t1: G.TAU };
+  ok(near(G.centreCue(circle, { x: 50.5, y: 0 }, 1, kinds), 0, 0) && G.centreCue(circle, { x: 20, y: 0 }, 1, kinds) === null, 'cue: a circle by its outline, not by its inside');
+  ok(near(G.centreCue(el, { x: 35, y: 6.2 }, 1, kinds), 5, 6), 'cue: an ellipse');
+  ok(G.centreCue(L, { x: 70, y: 0.5 }, 1, kinds)?.kind === 'gcen' && G.centreCue({ ...L, closed: false }, { x: 70, y: 0.5 }, 1, kinds) === null, 'cue: a closed polyline, none for an open one');
+  ok(G.centreCue(circle, { x: 50, y: 0 }, 1, new Set(['end'])) === null && G.centreCue(L, { x: 70, y: 0 }, 1, new Set(['cen'])) === null, 'cue: nothing with the snap off');
+  ok(G.snapPoints(L, { x: lx, y: ly }, 1, kinds).some((s) => s.kind === 'gcen') && G.snapPoints(el, { x: 5, y: 6 }, 1, kinds).some((s) => s.kind === 'cen'), 'snaps: gcen of a closed polyline, the centre of an ellipse');
+  ok(C.snapWord('gcen')?.kind === 'gcen' && C.snapWord('cen')?.kind === 'cen' && G.SNAP_KINDS.includes('gcen') && V.SNAP_LABELS.gcen === EN('snap.gcen'), 'snaps: the GCEN word, the kind and its name');
+  // plot styles on screen: the PDF writer's pens, kept per drawing and tab, the drawing untouched
+  let kept = [];
+  const show = PS.createPlotShow({ load: () => [], save: (k) => { kept = k; }, prefs: () => ({ ink: 'mono', style: '' }) });
+  const doc = new Doc(); doc.meta.name = 'a.dxf';
+  ok(!show.shown(doc, null) && show.pens(doc, null) === null, 'plot styles: off to begin with');
+  show.set(doc, null, true);
+  const P = show.pens(doc, null);
+  ok(P.color('#ff0000') === '#000000' && P.mono && P.lw(0.5, '#ff0000') === 0.5 && show.shown(doc, null) && !show.shown(doc, { name: 'Layout1' }) && kept.length === 1, 'plot styles: monochrome by default, per tab, remembered');
+  show.set(doc, null, false);
+  ok(!show.shown(doc, null) && kept.length === 0, 'plot styles: off again');
+  doc.meta.plotStyles = { model: 'mine', tables: [Pt.cleanTable({ name: 'mine', pens: { 1: { color: '#0000ff', screen: 50, lw: 0.7 } } })].map((r) => r.table || r) };
+  show.set(doc, null, true);
+  const Q = show.pens(doc, null), pdf = Pt.applyPen(Pt.findTable(doc, 'mine'), '#ff0000', 0.25);
+  ok(Q.color('#ff0000') === pdf.color && Q.lw(0.25, '#ff0000') === pdf.lw && pdf.color === '#8080ff' && pdf.lw === 0.7, 'plot styles: colour, screening and lineweight as the PDF writer has them', Q.color('#ff0000'));
+  // the view: what it paints, and no object changed
+  doc.meta.plotStyles = { model: 'monochrome', tables: [] };
+  const v = Object.create(V.View.prototype);
+  v.doc = doc; v.colors = { ink: '#eeeeee', bg: '#111111' }; v.penMap = show.pens(doc, null);
+  ok(v.ink('#ff0000') === '#000000' && v.lwShown && v.penLw(-3, '#ff0000') === -3, 'plot styles: the view paints red black and shows lineweights');
+  v.penMap = null;
+  ok(v.ink('#ff0000') === '#ff0000' && !v.lwShown, 'plot styles: off, red again');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

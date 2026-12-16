@@ -72,6 +72,8 @@ try {
   ok(r.f.kind === 'cablechannel' && r.status === 'ok' && r.f.width === 20 && r.f.height === 15 && r.f.run === 600 && r.f.bed === 250, `channel added: 20 x 15, run 600, bed 250 (${r.status} ${r.message})`);
   const longs = list.filter((p) => Math.abs(p.size[0] - 206) < 1e-2), lids = list.filter((p) => Math.abs(p.size[0] - 200) < 1e-2);
   ok(list.length === 6 && longs.length === 3 && lids.length === 3, `three pieces (200 + 6 tongue) and three lids: ${list.map((p) => p.size[0].toFixed(1)).join(', ')}`);
+  const bases = await page.$$eval('[data-props] select option', (o) => o.map((x) => x.textContent.trim()));
+  ok(bases.includes('Screw holes') && !bases.includes('Screw tab'), 'the Base choice of the channel reads Screw holes');
   let n = await note('data-channel-pieces');
   ok(n?.channelPieces === '3', 'panel: ' + n?.text);
   await pc(() => window.partcraft.view.fit()); await shot('1-channel');
@@ -99,6 +101,15 @@ try {
   await section(63, '4b-section-butt');
   await page.locator('[data-section-plane]').evaluate((e) => e.blur());
   await pc(() => { window.partcraft.view.standard?.('right'); }); await pc(() => window.partcraft.view.lookAlong(new window.partcraft.host.THREE.Vector3(1, 0, 0))); await pc(() => window.partcraft.view.fit()); await shot('4c-section-butt-right');
+  // the fit by eye: a lengthwise section down the middle of the floor, zoomed on the joint (the tongue under the socket's ceiling)
+  await page.selectOption('[data-section-plane]', 'front'); await page.waitForTimeout(200);
+  await page.locator('[data-section-slider]').evaluate((e) => { e.value = '0'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await pc(() => {
+    const v = window.partcraft.view, V = window.partcraft.host.THREE.Vector3; v.lookAlong(new V(0, 0, 1));
+    const cam = v.camera, T = v.controls.target, d = new V(63, 1.6, 0).sub(T);
+    cam.position.add(d); T.add(d); cam.zoom = 45 * (cam.top - cam.bottom) / document.querySelector('canvas').clientHeight; cam.updateProjectionMatrix(); v.controls.update(); v.render();
+  });
+  await page.waitForTimeout(500); await shot('4d-section-joint-zoom');
   await page.keyboard.press('x'); await page.waitForTimeout(300);
   await openText(empty); await cmd('hardware-cablechannel');
 

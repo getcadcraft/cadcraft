@@ -45,7 +45,7 @@ import { CP1252, SUBST, charAdvance, advance, familyOf, fontName } from './font.
 import { applyPen, builtinTable, penStyleOf } from './plotstyle.js';
 import { namedDoc, namedEntities } from './stb.js';   // ORS3.2: named plot style tables
 import { hatchLines } from './hatch.js';
-import { gradientBands } from './hatch-gradient.js';   // ORS.7: gradient fills plot as flat bands
+import { gradientBands, colorAt } from './hatch-gradient.js';   // ORS.7: gradient fills plot as flat bands
 import { viewportOutline } from './vpclip.js';   // ORS.16: clipped viewports
 import { is3dViewport, normStyle } from './viewport3d.js';   // MW.504: a viewport that shows the 3D solids
 import { viewLines, viewPicture, flatPaper } from './viewport3d-draw.js';
@@ -54,7 +54,10 @@ import { readTtf, FontUse, fontObjects, missingGlyphs } from './pdf-font.js';
 import { loadStyleFont } from './pdf-textfont.js';   // ORS3.3: the font a text style names
 import { escXml as xml } from './util.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { BlockForms, countBlocks, ABORT } from './plotblocks.js';   // ORS2.12: repeated blocks written once
+import { BlockMarker, planStruct } from './pdf-blockprops.js';   // MW.834: block attributes as PDF properties
 import { frozenKey } from './walk.js';
+import { pdfName, cssName, canvasOp } from './vectorfx/blend.js';   // VX.6
+import { loopsPathD } from './vectorfx/clipmask.js';
 import { txPrim, txEntity, entityBounds, mInverse } from './geom.js';
 import { PICTURE_KINDS, MAX_PICTURE_BYTES, pictureFileSize, bmpParts, tiffParts, jfifDensity, jpegQuality } from './plot-pictures.js';   // MW.192
 
@@ -114,7 +117,7 @@ export function layoutSheet(doc, layout, frame) {
   const T = [s, 0, 0, s, px - (a.minX + a.maxX) / 2 * s, py - (a.minY + a.maxY) / 2 * s];
   const box = { minX: Math.max(mg.left, T[4] + a.minX * s), minY: Math.max(mg.bottom, T[5] + a.minY * s), maxX: Math.min(W - mg.right, T[4] + a.maxX * s), maxY: Math.min(H - mg.top, T[5] + a.maxY * s) };
   const rect = [{ x: box.minX, y: box.minY }, { x: box.maxX, y: box.minY }, { x: box.maxX, y: box.maxY }, { x: box.minX, y: box.maxY }];
-  const moved = views.map((v) => ({ ...v, m: mMul(T, v.m), clip: v.clip ? clipToBox(v.clip.map((q) => mApply(T, q)), box) : rect })).filter((v) => v.clip.length >= 3);
+  const moved = views.map((v) => ({ ...v, m: mMul(T, v.m), clip: v.clip ? clipToBox(v.clip.map((q) => mApply(T, q)), box) : rect, ...(v.cl ? { cl: v.cl.map((loops) => loops.map((l) => { const o = []; for (let i = 0; i + 1 < l.length; i += 2) { const q = mApply(T, { x: l[i], y: l[i + 1] }); o.push(q.x, q.y); } return o; })) } : {}) })).filter((v) => v.clip.length >= 3);
   return { w: W, h: H, views: moved, name: layout.name, scale: { s, n: 1 / s, label: f.n ? '1:' + fmt(f.n, 4) : (s >= 1 ? fmt(s, 4) + ':1' : '1:' + fmt(1 / s, 4)) + ' (fitted)', fits: s <= sFit * (1 + 1e-9) }, framed: true };
 }
 
@@ -160,7 +163,7 @@ export function modelSheet(doc, { area, paper = 'iso-a3', portrait = false, n = 
   const m = [s, 0, 0, s, px - cx * s, py - cy * s];
   const clip = [{ x: mg.left, y: mg.bottom }, { x: W - mg.right, y: mg.bottom }, { x: W - mg.right, y: H - mg.top }, { x: mg.left, y: H - mg.top }];
   return {
-    w: W, h: H, views: [{ cloud: true, clip, m, entities: doc.model.values() }], name: doc.meta.name || 'Drawing1',
+    w: W, h: H, views: [{ cloud: true, clip, m, entities: doc.model.values() }], name: doc.meta.name || 'Drawing1', area,   // area: the model window plotted (plot-geo.js, MW.793)
     scale: { s, n: nOf(doc, 'mm', s), label: n ? scaleLabel(doc, 'mm', s) : (nOf(doc, 'mm', s) >= 1 ? '1:' + fmt(nOf(doc, 'mm', s), 4) : fmt(1 / nOf(doc, 'mm', s), 4) + ':1') + ' (fitted)', fits: s <= sFit * (1 + 1e-9) },
   };
 }
@@ -178,7 +181,7 @@ export function setPlotCloud(fn) { cloudSource = fn; }
 
 export function displayList(doc, sheet, opts = {}) { return runNow(displayListSteps(doc, sheet, opts)); }
 /** displayList as steps (slices.js): `await runSliced(displayListSteps(…))` makes the same list without holding the page (the plot dialog's preview). */
-export function* displayListSteps(doc, sheet, { mono = true, style, cloud, shareBlocks = false, gradientDpi = 0, cull = 0 } = {}) {   // cull (mm): the simplified preview leaves out blocks smaller than this on the paper   // gradientDpi > 0: a gradient's flat bands at most a few dots wide at that resolution (DWF)   // ORS2.12: shareBlocks = repeated blocks as shared forms (PDF writers only; see plotblocks.js)
+export function* displayListSteps(doc, sheet, { mono = true, style, cloud, shareBlocks = false, gradientDpi = 0, cull = 0, curves = false, gradients = false, blockProps = false } = {}) {   // FX.1270: curves = ellipses and splines as Bezier pieces, gradients = a gradient hatch kept as one gradient fill (SVG only)   // cull (mm): the simplified preview leaves out blocks smaller than this on the paper   // gradientDpi > 0: a gradient's flat bands at most a few dots wide at that resolution (DWF)   // ORS2.12: shareBlocks = repeated blocks as shared forms (PDF writers only; see plotblocks.js)
   // the point cloud under the model (FX.297): in a model plot and in each viewport, never in paper space; only the drawing it was attached to
   const pc = cloud === undefined ? cloudSource?.() : cloud;
   const cloudOf = pc && pc.has?.() && pc.visible && pc.doc === doc ? pc : null;
@@ -190,6 +193,8 @@ export function* displayListSteps(doc, sheet, { mono = true, style, cloud, share
   const black = table.name === 'monochrome' && table.builtin;
   const files = new Map();   // picture file → its stored record (pictures.js)
   const blocks = shareBlocks ? new BlockForms(new Map()) : null;   // ORS2.12
+  const marker = blockProps ? new BlockMarker(doc) : null;   // MW.834: which block reference is being drawn
+  const own = marker ? (o) => (marker.cur ? { ...o, own: marker.cur } : o) : (o) => o;
   const layersUsed = new Set();   // ORS3.3: the drawing layers that have something on this sheet (PDF layers)
   const views = [];
   for (const v of sheet.views) {
@@ -207,16 +212,16 @@ export function* displayListSteps(doc, sheet, { mono = true, style, cloud, share
     // walk.js's 4th argument (track P): alpha = transparency, wipe = a fill in the paper's colour (white)
     const alphaOf = (o) => (o && Number.isFinite(o.alpha) ? Math.max(0, Math.min(1, o.alpha)) : 1);
     // ORS3.3: also grouped by the drawing layer (a record keeps its `layer`, so a PDF can put each layer in its own optional-content group)
-    const strokeList = (color, lw, a, cap = null, join = null) => { const k = color + '|' + (lw >= 0 ? lw : -3) + '|' + a + '|' + (cap || '') + '|' + (join || '') + '|' + cur; let l = strokes.get(k); if (!l) strokes.set(k, (l = { color, lw: lw >= 0 ? lw : -3, alpha: a, ...(cap ? { cap } : {}), ...(join ? { join } : {}), layer: cur, prims: [] })); return l.prims; };
+    const strokeList = (color, lw, a, cap = null, join = null, miter = 0) => { const k = color + '|' + (lw >= 0 ? lw : -3) + '|' + a + '|' + (cap || '') + '|' + (join || '') + '|' + (miter || '') + '|' + cur; let l = strokes.get(k); if (!l) strokes.set(k, (l = { color, lw: lw >= 0 ? lw : -3, alpha: a, ...(cap ? { cap } : {}), ...(join ? { join } : {}), ...(miter ? { miter } : {}), layer: cur, prims: [] })); if (marker && marker.cur !== (l.runs ? l.runs[l.runs.length - 1][1] : null)) (l.runs ||= []).push([l.prims.length, marker.cur]); return l.prims; };   // MW.834 runs: [first primitive, whose] wherever that changes
     // ORS2.12: the strokes, points and text of a block body, for a shared form; anything else in it makes the block not shareable (plotblocks.js)
     const collector = () => {
       const fs = new Map(), fp = [], ft = [];
       let c2 = '0';
-      const sl = (color, lw, a, cap, join) => { const k = color + '|' + lw + '|' + a + '|' + (cap || '') + '|' + (join || '') + '|' + c2; let l = fs.get(k); if (!l) fs.set(k, (l = { color, lw, alpha: a, ...(cap ? { cap } : {}), ...(join ? { join } : {}), layer: c2, prims: [] })); return l.prims; };
+      const sl = (color, lw, a, cap, join, miter) => { const k = color + '|' + lw + '|' + a + '|' + (cap || '') + '|' + (join || '') + '|' + (miter || '') + '|' + c2; let l = fs.get(k); if (!l) fs.set(k, (l = { color, lw, alpha: a, ...(cap ? { cap } : {}), ...(join ? { join } : {}), ...(miter ? { miter } : {}), layer: c2, prims: [] })); return l.prims; };
       const no = () => { throw ABORT; };
       const out = {
         layer(n) { c2 = n; layersUsed.add(n); },
-        stroke(color, ps, lw = -3, o) { const p = pen(color, lw); sl(p.color, p.lw, alphaOf(o), p.cap, p.join).push(...ps); },
+        stroke(color, ps, lw = -3, o) { const p = pen(color, lw); sl(p.color, p.lw, alphaOf(o), o?.cap || p.cap, o?.join || p.join, o?.miter).push(...ps); },   // VX.8: an object's own ends and corners over the pen's
         text(color, e, o) { ft.push({ color: ink(color), ink7: ink('ink'), e, alpha: alphaOf(o), layer: c2 }); },
         point(color, x, y) { fp.push({ color: ink(color), x, y, layer: c2 }); },
         fill: no, gradient: no, mask: no, picture: no, pdf: no, infinite: no, wipeout: no,   // MW.337: a block with a wipeout is walked where it is placed, in the objects' order
@@ -224,17 +229,26 @@ export function* displayListSteps(doc, sheet, { mono = true, style, cloud, share
       return { out, data: () => ({ strokes: [...fs.values()], points: fp, texts: ft }) };
     };
     // what has been drawn in this view so far, as one view; the lists start again (MW.337 wipeouts split a view where they are)
+    // VX.6: blend modes and clipping masks (walk.js out.begin / out.end): what follows is a view of its own, with the mode (`bm`) and the clipping rings (`cl`:
+    // a list of ring lists, outer first, in sheet mm: a non-zero fill) it is drawn with; the writers (PDF, SVG, preview) do the rest
+    let fx = null; const fxStack = [];
+    const fxOf = () => (fx ? { ...(fx.bm ? { bm: fx.bm } : {}), ...(fx.cl ? { cl: fx.cl } : {}) } : {});
     const segment = () => {
       if (!(fills.length || strokes.size || points.length || texts.length || pictures.length || masks.length || refs.length)) return null;
-      const seg = { clip: v.clip, pictures, fills, masks, strokes: [...strokes.values()], points, texts, ...(refs.length ? { refs } : {}) };
+      const seg = { clip: v.clip, pictures, fills, masks, strokes: [...strokes.values()], points, texts, ...(refs.length ? { refs } : {}), ...fxOf() };
       fills = []; strokes = new Map(); points = []; texts = []; pictures = []; masks = []; refs = [];
       return seg;
     };
     yield* walkSteps(doc, ents, {
       layer(n) { cur = n; layersUsed.add(n); },   // ORS3.3
-      share: blocks && !paint ? (info) => blocks.place(info, { fk: frozenKey(v.frozen), make: collector }, refs) : undefined,   // ORS2.12
+      share: blocks && !paint ? (!marker ? (info) => blocks.place(info, { fk: frozenKey(v.frozen), make: collector }, refs) : function* (info) {   // ORS2.12
+        if (marker.attributed(info.name)) return false;   // MW.834: an inner block with attributes needs its own mark, so this one is drawn out
+        const n = refs.length, took = yield* blocks.place(info, { fk: frozenKey(v.frozen), make: collector }, refs);
+        if (marker.cur && refs.length > n) refs[n].own = marker.cur;
+        return took;
+      }) : undefined,
       // grouped by colour, lineweight (0.4 C8: mm on paper, -3 = the plot's pen width) and alpha
-      stroke(color, ps, lw = -3, o) { const p = pen(color, lw); strokeList(tone(p.color), p.lw, alphaOf(o), p.cap, p.join).push(...ps); },
+      stroke(color, ps, lw = -3, o) { const p = pen(color, lw); strokeList(tone(p.color), p.lw, alphaOf(o), o?.cap || p.cap, o?.join || p.join, o?.miter).push(...ps); },   // VX.8: an object's own ends and corners over the pen's
       fill(color, loops, solid, o) {
         const a = alphaOf(o);
         const fs = !o?.wipe && solid ? penStyleOf(table, color).fill : null;   // a pen's fill style (0.7 DC.14): hatch lines instead of ink
@@ -242,35 +256,49 @@ export function* displayListSteps(doc, sheet, { mono = true, style, cloud, share
           const p = pen(color), l2 = strokeList(tone(p.color), p.lw >= 0 && p.lw < 0.3 ? p.lw : 0.13, a, p.cap, p.join);
           const [name, pang, psc] = FILL_PATTERN[fs];
           for (const q of hatchLines({ type: 'hatch', loops, pattern: name, pangle: pang, pscale: psc, piso: true }, null) || []) l2.push(q);
-        } else if (solid) fills.push({ color: o?.wipe ? '#ffffff' : inkv(color), loops, alpha: o?.wipe ? 1 : a, layer: cur });
+        } else if (solid) fills.push(own({ color: o?.wipe ? '#ffffff' : inkv(color), loops, alpha: o?.wipe ? 1 : a, layer: cur }));
         else {   // a patterned hatch plots as a light tone of its colour, with its outline
-          fills.push({ color: tone(mix(ink(color), '#ffffff', 0.82)), loops, alpha: a, layer: cur });
+          fills.push(own({ color: tone(mix(ink(color), '#ffffff', 0.82)), loops, alpha: a, layer: cur }));
           const p = pen(color);
           const l2 = strokeList(tone(p.color), p.lw, a, p.cap, p.join);
           for (const l of loops) for (let i = 0; i + 3 < l.length; i += 2) l2.push({ k: 'L', x1: l[i], y1: l[i + 1], x2: l[i + 2], y2: l[i + 3] });
         }
       },
-      gradient(g, o) { for (const b of gradientBands(g, gradientDpi > 0 ? bandsFor(g, gradientDpi) : undefined)) fills.push({ color: inkv(b.color), loops: b.loops, alpha: alphaOf(o), layer: cur }); },   // ORS.7 (hatch-gradient.js): bands painted in order
-      text(color, e, o) { texts.push({ color: inkv(color), ink7: inkv('ink'), e, alpha: alphaOf(o), layer: cur, ...(paint ? { paint } : {}) }); },
+      gradient(g, o) {
+        if (gradients) { fills.push({ color: inkv(colorAt(g.stops, 0.5)), loops: g.loops, gradient: { kind: g.kind, x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1, cx: g.cx, cy: g.cy, fx: g.fx, fy: g.fy, r0: g.r0, r1: g.r1, stops: g.stops.map(([t, c, op]) => (op === undefined ? [t, inkv(c)] : [t, inkv(c), op])) }, alpha: alphaOf(o), layer: cur }); return; }   // FX.1270 (SVG only: no marks)
+        for (const b of gradientBands(g, gradientDpi > 0 ? bandsFor(g, gradientDpi) : undefined)) fills.push(own({ color: inkv(b.color), loops: b.loops, alpha: alphaOf(o), layer: cur }));
+      },   // ORS.7 (hatch-gradient.js): bands painted in order
+      text(color, e, o) { texts.push(own({ color: inkv(color), ink7: inkv('ink'), e, alpha: alphaOf(o), layer: cur, ...(paint ? { paint } : {}) })); },
       // a text's background mask (0.5 WL.8): the paper's white, or its own colour on a colour plot
-      mask(color, loop, o) { masks.push({ color: o?.wipe || black ? '#ffffff' : inkv(color), loop, layer: cur }); },
-      point(color, x, y) { points.push({ color: inkv(color), x, y, layer: cur }); },
+      mask(color, loop, o) { masks.push(own({ color: o?.wipe || black ? '#ffffff' : inkv(color), loop, layer: cur })); },
+      point(color, x, y) { points.push(own({ color: inkv(color), x, y, layer: cur })); },
       // MW.337 (wipeout.js): a wipeout hides what was drawn before it. A view draws fills, then lines, then masks, then text, so what came
       // before is closed as a view of its own (same clip), the wipeout is a view of its own, and what comes after starts a new one
       wipeout(loop) {
         const closed = segment();
         if (closed) views.push(closed);
-        views.push({ clip: v.clip, pictures: [], fills: [], masks: [{ color: '#ffffff', loop, layer: cur }], strokes: [], points: [], texts: [] });
+        views.push({ clip: v.clip, pictures: [], fills: [], masks: [own({ color: '#ffffff', loop, layer: cur })], strokes: [], points: [], texts: [], ...fxOf() });
+      },
+      begin(spec) {
+        const closed = segment();
+        if (closed) views.push(closed);
+        fxStack.push(fx);
+        fx = { bm: spec.bm || fx?.bm || null, cl: spec.clip ? [...(fx?.cl || []), spec.clip.loops] : fx?.cl || null };
+      },
+      end() {
+        const closed = segment();
+        if (closed) views.push(closed);
+        fx = fxStack.pop() || null;
       },
       infinite(color, e, lw = -3, o) {
         const tt = area && clipInfinite({ x: e.x, y: e.y }, { x: e.dx, y: e.dy }, area, e.type === 'ray');
         const p = pen(color, lw);
         if (tt && tt[1] > tt[0]) strokeList(tone(p.color), p.lw, alphaOf(o), p.cap, p.join).push({ k: 'L', x1: e.x + e.dx * tt[0], y1: e.y + e.dy * tt[0], x2: e.x + e.dx * tt[1], y2: e.y + e.dy * tt[1] });
       },
-      picture(p) { const rec = findPicture(doc, p.file); if (rec) { pictures.push({ ...(v.adj ? pictureThrough(p, v.adj) : p), layer: cur }); files.set(p.file, rec); } },   // 0.5 WL.13/14: only pictures whose file CadCraft has
+      picture(p) { const rec = findPicture(doc, p.file); if (rec) { pictures.push(own({ ...(v.adj ? pictureThrough(p, v.adj) : p), layer: cur })); files.set(p.file, rec); } },   // 0.5 WL.13/14: only pictures whose file CadCraft has
       // a PDF underlay (0.7 D7.24) prints as the vectors and text of its page (`await preparePdfs(doc)` reads them first)
       pdf(p) { const rec = findPdf(doc, p.file), vec = rec && peekVector(rec, p.page, p.layers); if (vec) emitPdf(vec, p, this); },
-    }, { m: v.m, plot: true, frozen: v.frozen || null, penLt: table.pens && Object.keys(table.pens).length ? (c) => penStyleOf(table, c).lt : null, ltTable: table.ltScale > 0 ? table.ltScale : 1, cull });
+    }, { m: v.m, plot: true, frozen: v.frozen || null, penLt: table.pens && Object.keys(table.pens).length ? (c) => penStyleOf(table, c).lt : null, ltTable: table.ltScale > 0 ? table.ltScale : 1, cull, curves, mark: marker });
     if (v.v3d) {   // MW.504: lines as vector strokes (mm on the sheet), the shaded picture at the plot's resolution, both inside the viewport's clip
       const { vp, model, k, mm, sc: toMm } = v.v3d, style = normStyle(vp.style), has = !!model && !model.empty, solids = has && solidsShown(vp), shaded = style === 'shaded' || style === 'shaded-edges';
       if (shaded && solids) {
@@ -306,7 +334,7 @@ export function* displayListSteps(doc, sheet, { mono = true, style, cloud, share
   const styleFonts = {};
   for (const v of views) for (const t of v.texts) { const s = t.e.style || 'Standard', f = doc.textStyles?.get?.(s)?.font; if (f && !(s in styleFonts)) styleFonts[s] = f; }
   for (const f of blocks?.list || []) for (const t of f.texts) { const s = t.e.style || 'Standard', fn = doc.textStyles?.get?.(s)?.font; if (fn && !(s in styleFonts)) styleFonts[s] = fn; }
-  return { w: sheet.w, h: sheet.h, name: sheet.name, views, layers: [...layersUsed].sort(), styleFonts, ...(blocks ? { forms: blocks.list, formStats: blocks.stats } : {}), ...(files.size ? { pictureFiles: files } : {}) };
+  return { w: sheet.w, h: sheet.h, name: sheet.name, views, layers: [...layersUsed].sort(), styleFonts, ...(blocks ? { forms: blocks.list, formStats: blocks.stats } : {}), ...(files.size ? { pictureFiles: files } : {}), ...(marker ? { blockProps: true } : {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -343,15 +371,17 @@ function bandsFor(g, dpi) {
 /** A stroke's width on paper (mm): its lineweight, 0 as the thinnest line (0.05 mm), the default as the plot's pen. */
 const penFor = (lw, pen) => (lw >= 0 ? Math.max(lw, 0.05) : pen);
 
-export async function toPdf(list, { pen = 0.25, title = list.name, maxDpi = 0, font, layers = true } = {}) {
+export async function toPdf(list, { pen = 0.25, title = list.name, maxDpi = 0, font, layers = true, geo = null } = {}) {   // geo (MW.793): plot-geo.js's viewport dictionary for the page
   list = pdfList(list);
   const images = [], ocg = wantLayers(layers, [list]) ? new Map() : null;   // ORS3.3: ocg = drawing layer → PDF layer (optional content group)
   const fu = await fontFor([list], font);
   const sf = await styleFontsFor([list], font);   // ORS3.3: the fonts the text styles name
   const page = await pageOf(list, pen, { images, maxDpi, use: fu.use, fonts: pageFonts(sf, list), ocg });
-  const embedded = await embedFonts(fu, sf, objectsBefore(1, images, [page], ocg ? ocg.size : 0));
-  const bytes = assemble([page], title, images, embedded, ocg);
-  return { bytes, report: { missing: page.missing, texts: page.texts, size: bytes.length, compressed: page.flate, pictures: page.pictures, picturesDropped: page.picturesDropped, cloud: page.cloud, shrunk: page.shrunk, kept: page.kept, ...fontReport(fu, embedded, sf), ...layerReport(ocg, [page], [list]) } };
+  if (geo) page.geo = geo;
+  const struct = list.blockProps ? planStruct([page]) : null;   // MW.834
+  const embedded = await embedFonts(fu, sf, objectsBefore(1, images, [page], ocg ? ocg.size : 0) + (struct ? struct.count : 0));
+  const bytes = assemble([page], title, images, embedded, ocg, struct);
+  return { bytes, report: { missing: page.missing, texts: page.texts, size: bytes.length, compressed: page.flate, pictures: page.pictures, picturesDropped: page.picturesDropped, cloud: page.cloud, shrunk: page.shrunk, kept: page.kept, ...fontReport(fu, embedded, sf), ...layerReport(ocg, [page], [list]), ...(list.blockProps ? { blockProps: struct ? struct.blocks : 0 } : {}) } };
 }
 
 /**
@@ -365,15 +395,16 @@ export async function toPdfPages(lists, { pen = 0.25, title = 'Drawing', names =
   const sf = await styleFontsFor(lists, font);
   for (const l of lists) pages.push(await pageOf(l, pen, { images, maxDpi, use: fu.use, fonts: pageFonts(sf, l), ocg }));
   pages.forEach((p, i) => { p.name = names[i] || lists[i].name || 'Page ' + (i + 1); });
-  const embedded = await embedFonts(fu, sf, objectsBefore(pages.length, images, pages, ocg ? ocg.size : 0));
-  const bytes = assemble(pages, title, images, embedded, ocg);
-  return { bytes, report: { pages: pages.length, bookmarks: pages.length > 1 ? pages.length : 0, missing: pages.reduce((s, p) => s + p.missing, 0), texts: pages.reduce((s, p) => s + p.texts, 0), picturesDropped: pages.reduce((s, p) => s + (p.picturesDropped || 0), 0), size: bytes.length, ...fontReport(fu, embedded, sf), ...layerReport(ocg, pages, lists) } };
+  const marked = lists.some((l) => l.blockProps), struct = marked ? planStruct(pages) : null;   // MW.834
+  const embedded = await embedFonts(fu, sf, objectsBefore(pages.length, images, pages, ocg ? ocg.size : 0) + (struct ? struct.count : 0));
+  const bytes = assemble(pages, title, images, embedded, ocg, struct);
+  return { bytes, report: { pages: pages.length, bookmarks: pages.length > 1 ? pages.length : 0, missing: pages.reduce((s, p) => s + p.missing, 0), texts: pages.reduce((s, p) => s + p.texts, 0), picturesDropped: pages.reduce((s, p) => s + (p.picturesDropped || 0), 0), size: bytes.length, ...fontReport(fu, embedded, sf), ...layerReport(ocg, pages, lists), ...(marked ? { blockProps: struct ? struct.blocks : 0 } : {}) } };
 }
 
 /** ORS2.12: a list built with shared blocks is written as it is; one that carries no forms is untouched. */
 const pdfList = (l) => l;
 /** ORS3.3: PDF layers are written when the sheets use two or more drawing layers (one layer alone has nothing to switch; such a file stays as before). */
-const wantLayers = (on, lists) => on !== false && new Set(lists.flatMap((l) => l.layers || [])).size >= 2;
+const wantLayers = (on, lists) => on !== false && new Set(lists.flatMap((l) => l.layers || [])).size >= (on === 'always' ? 1 : 2);   // FX.1270: 'always' (the .ai export): even one layer is written as a layer
 /**
  * ORS2.12: a display list with every shared block drawn out again as plain strokes, points and text (what the canvas preview, the SVG
  * and the geometry check read). A list with no forms comes back as it is.
@@ -570,12 +601,49 @@ const fontReport = (fu, embedded, sf) => {
 };
 
 /**
+ * MW.834: the block references of a view that have something inside what it prints (its clip, else the page): a block outside a
+ * plot window or a tile carries no properties there. By bounding boxes.
+ */
+function ownersShown(v, list) {
+  let x0 = 0, y0 = 0, x1 = list.w, y1 = list.h;
+  if (v.clip) {
+    const xs = v.clip.map((p) => p.x), ys = v.clip.map((p) => p.y);
+    x0 = Math.max(x0, xs.reduce((a, b) => Math.min(a, b), Infinity)); y0 = Math.max(y0, ys.reduce((a, b) => Math.min(a, b), Infinity));
+    x1 = Math.min(x1, xs.reduce((a, b) => Math.max(a, b), -Infinity)); y1 = Math.min(y1, ys.reduce((a, b) => Math.max(a, b), -Infinity));
+  }
+  const shown = new Set();
+  const box = (rec, ax, ay, bx, by) => { if (ax <= x1 && bx >= x0 && ay <= y1 && by >= y0) shown.add(rec); };
+  const points = (rec, pts) => { let ax = Infinity, ay = Infinity, bx = -Infinity, by = -Infinity; for (const p of pts) { ax = Math.min(ax, p.x); ay = Math.min(ay, p.y); bx = Math.max(bx, p.x); by = Math.max(by, p.y); } box(rec, ax, ay, bx, by); };
+  const ring = (rec, l) => { const pts = []; for (let i = 0; i + 1 < l.length; i += 2) pts.push({ x: l[i], y: l[i + 1] }); points(rec, pts); };
+  for (const s of v.strokes) {
+    let k = 0, rec = null;
+    for (let i = 0; s.runs && i < s.prims.length; i++) {
+      while (k < s.runs.length && s.runs[k][0] <= i) rec = s.runs[k++][1];
+      if (!rec || shown.has(rec)) continue;
+      const q = s.prims[i];
+      if (q.k === 'L') box(rec, Math.min(q.x1, q.x2), Math.min(q.y1, q.y2), Math.max(q.x1, q.x2), Math.max(q.y1, q.y2));
+      else box(rec, q.cx - q.r, q.cy - q.r, q.cx + q.r, q.cy + q.r);
+    }
+  }
+  for (const f of v.fills) if (f.own) for (const l of f.loops) ring(f.own, l);
+  for (const m of v.masks || []) if (m.own) ring(m.own, m.loop);
+  for (const p of v.points) if (p.own) box(p.own, p.x, p.y, p.x, p.y);
+  for (const t of v.texts) if (t.own) points(t.own, [{ x: t.e.x, y: t.e.y }, ...textCorners(t.e)]);
+  for (const p of v.pictures || []) if (p.own) { const q = p.place, ax = q.ux * q.w, ay = q.uy * q.w, bx = q.vx * q.h, by = q.vy * q.h; points(p.own, [{ x: q.x, y: q.y }, { x: q.x + ax, y: q.y + ay }, { x: q.x + bx, y: q.y + by }, { x: q.x + ax + bx, y: q.y + ay + by }]); }
+  for (const r of v.refs || []) if (r.own) { const [ax, ay, bx, by] = list.forms[r.form].bbox || [0, 0, 0, 0]; points(r.own, [[ax, ay], [bx, ay], [bx, by], [ax, by]].map(([x, y]) => mApply(r.m, { x, y }))); }
+  // an outer block shows when an inner one does: its element holds the inner one's
+  for (const rec of [...shown]) for (let p = rec.parent; p; p = p.parent) shown.add(p);
+  return shown;
+}
+
+/**
  * One page's content stream (compressed when the browser can) from a display list. Pictures (0.5 WL.13) go in as image
  * XObjects at their own resolution (`maxDpi` > 0: a cap on paper), under the page's linework, clipped to their frames;
  * `images` collects them for the whole file (a picture used on several pages is stored once).
  */
 async function pageOf(list, pen, { images = [], maxDpi = 0, use = null, fonts = null, ocg = null } = {}) {
   const out = new Ops(use, fonts, ocg);
+  if (list.blockProps) out.marks = [];   // MW.834: marked-content id → the block reference it draws
   let missing = 0, nTexts = 0, nPics = 0, shrunk = 0, kept = 0, nCloud = 0, dropped = 0;
   const formsOnPage = new Map();   // ORS2.12: form id → { content, … } built once for this page
   const layerOf = (x) => (x && x.layer !== undefined ? x.layer : null);
@@ -585,6 +653,9 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null, fonts = 
     out.raw('q');
     out.reset();
     if (v.clip) { out.poly(v.clip); out.raw('W n'); }
+    for (const loops of v.cl || []) { for (const l of loops) { if (l.length < 6) continue; out.raw(num(l[0]) + ' ' + num(l[1]) + ' m'); for (let i = 2; i + 1 < l.length; i += 2) out.raw(num(l[i]) + ' ' + num(l[i + 1]) + ' l'); out.raw('h'); } out.raw('W n'); }   // VX.6: a clipping mask: non-zero rule, so shape and hole rings from normalizeLoops add and cut
+    if (v.bm) out.blend(v.bm);
+    if (out.marks) out.shown = ownersShown(v, list);
     for (const p of v.pictures || []) {
       const q = p.place, mmW = Math.hypot(q.ux, q.uy) * q.w, mmH = Math.hypot(q.vx, q.vy) * q.h;
       const rec = list.pictureFiles?.get(p.file);
@@ -600,6 +671,7 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null, fonts = 
       }
       if (!xobjects.has(k)) xobjects.set(k, '/Im' + k);
       out.oc(layerOf(p));   // ORS3.3
+      out.own(p.own);
       out.raw('q');
       if (p.clip && p.clip.length >= 6) { out.raw(num(p.clip[0]) + ' ' + num(p.clip[1]) + ' m'); for (let i = 2; i + 1 < p.clip.length; i += 2) out.raw(num(p.clip[i]) + ' ' + num(p.clip[i + 1]) + ' l'); out.raw('h W n'); }
       out.alpha(p.alpha);
@@ -609,6 +681,7 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null, fonts = 
       nPics++;
     }
     if (v.cloud) {   // FX.297: the point cloud, under the linework: one small square per cell
+      out.own(null);
       out.oc(null);
       const w = v.cloud.cell * 1.04;
       out.alpha(1);
@@ -622,6 +695,7 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null, fonts = 
     out.raw('1 J 1 j ' + num(pen) + ' w');
     for (const f of v.fills) {
       out.oc(layerOf(f));   // ORS3.3
+      out.own(f.own);
       out.alpha(f.alpha);
       out.fillColor(f.color);
       for (const l of f.loops) {
@@ -632,7 +706,7 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null, fonts = 
       }
       out.raw('f*');
     }
-    let width = pen, cap = 1, join = 1;
+    let width = pen, cap = 1, join = 1, miter = 10;
     for (const s of v.strokes) {
       const w = penFor(s.lw, pen);
       out.oc(layerOf(s));   // ORS3.3
@@ -641,10 +715,22 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null, fonts = 
       out.strokeColor(s.color);
       const J = CAP_CODE[s.cap || 'round'], j = JOIN_CODE[s.join || 'round'];
       if (J !== cap || j !== join) { out.raw(J + ' J ' + j + ' j'); cap = J; join = j; }   // a pen's line end and join style (0.7 DC.14)
-      out.path(s.prims);
-      out.raw('S');
+      if ((s.miter || 10) !== miter) { miter = s.miter || 10; out.raw(num(miter) + ' M'); }   // VX.8: the object's own miter limit
+      if (out.marks && s.runs) {   // MW.834: the path is painted in parts, one per block reference; the order stays
+        let from = 0, whose = null;
+        for (const [to, next] of [...s.runs, [s.prims.length, null]]) {
+          if (to > from) { out.own(whose); out.path(s.prims.slice(from, to)); out.raw('S'); }
+          from = to; whose = next;
+        }
+      } else {
+        out.own(null);
+        out.path(s.prims);
+        out.raw('S');
+      }
     }
+    out.own(null);
     if (cap !== 1 || join !== 1) out.raw('1 J 1 j');
+    if (miter !== 10) out.raw('10 M');
     if (width !== pen) out.raw(num(pen) + ' w');
     out.alpha(1);
     for (const r of v.refs || []) {   // ORS2.12: a block's form, placed by its matrix (after the loose strokes, before masks and text)
@@ -653,6 +739,7 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null, fonts = 
       let b = formsOnPage.get(f.id);
       if (!b) { b = await formOf(f, pen, { use, fonts, ocg }); formsOnPage.set(f.id, b); }
       out.oc(null);
+      out.own(r.own);
       out.raw('q ' + r.m.map((x) => (Number.isFinite(x) ? x.toFixed(6) : '0')).join(' ') + ' cm /Fm' + f.id + ' Do Q');   // i18n-ignore: PDF operators
       missing += b.missing; nTexts += f.texts.length;
     }
@@ -660,20 +747,22 @@ async function pageOf(list, pen, { images = [], maxDpi = 0, use = null, fonts = 
       const l = mk.loop;
       if (l.length < 6) continue;
       out.oc(layerOf(mk));   // ORS3.3
+      out.own(mk.own);
       out.fillColor(mk.color);
       out.raw(num(l[0]) + ' ' + num(l[1]) + ' m');
       for (let i = 2; i + 1 < l.length; i += 2) out.raw(num(l[i]) + ' ' + num(l[i + 1]) + ' l');
       out.raw('h f');
     }
-    for (const p of v.points) { out.oc(layerOf(p)); out.strokeColor(p.color); out.raw(num(p.x) + ' ' + num(p.y) + ' m ' + num(p.x) + ' ' + num(p.y) + ' l S'); }
-    for (const t of v.texts) { out.oc(layerOf(t)); out.alpha(t.alpha); out.paint = t.paint || null; out.ink7 = t.ink7; missing += out.text(t.e, t.color); nTexts++; }
+    for (const p of v.points) { out.oc(layerOf(p)); out.own(p.own); out.strokeColor(p.color); out.raw(num(p.x) + ' ' + num(p.y) + ' m ' + num(p.x) + ' ' + num(p.y) + ' l S'); }
+    for (const t of v.texts) { out.oc(layerOf(t)); out.own(t.own); out.alpha(t.alpha); out.paint = t.paint || null; out.ink7 = t.ink7; missing += out.text(t.e, t.color); nTexts++; }
     out.paint = null;
+    out.own(null);
     out.oc(null);
     out.raw('Q');
   }
   const content = new TextEncoder().encode(out.lines.join('\n') + '\n');
   const packed = await deflate(content);
-  return { w: list.w, h: list.h, content: packed || content, flate: !!packed, missing, texts: nTexts, alphas: out.alphas, xobjects: [...xobjects.keys()], pictures: nPics, picturesDropped: dropped, cloud: nCloud, shrunk, kept, fontKeys: out.fontKeys, ocUsed: out.ocUsed, forms: [...formsOnPage.entries()].map(([id, b]) => ({ id, ...b })) };
+  return { w: list.w, h: list.h, content: packed || content, flate: !!packed, missing, texts: nTexts, alphas: out.alphas, blends: out.blends, xobjects: [...xobjects.keys()], pictures: nPics, picturesDropped: dropped, cloud: nCloud, shrunk, kept, fontKeys: out.fontKeys, ocUsed: out.ocUsed, forms: [...formsOnPage.entries()].map(([id, b]) => ({ id, ...b })), ...(out.marks && out.marks.length ? { marks: out.marks } : {}) };
 }
 
 /**
@@ -705,16 +794,20 @@ async function formOf(f, pen, { use = null, fonts = null, ocg = null } = {}) {
 
 class Ops {
   constructor(use = null, fonts = null, ocg = null) {
-    this.lines = []; this.alphas = []; this.use = use; this.fonts = fonts; this.ocg = ocg;
+    this.lines = []; this.alphas = []; this.blends = []; this.use = use; this.fonts = fonts; this.ocg = ocg;
     this.fontKeys = new Set(); this.ocUsed = new Set(); this.ocCur = null; this.reset();
+    this.marks = null; this.shown = null; this.ownCur = null;   // MW.834
   }
   reset() { this.sc = null; this.fc = null; this.ga = 1; }
+  /** VX.6: blend mode for what follows in this q … Q (an ExtGState /GB<n> with /BM, written by assemble()). */
+  blend(mode) { const n = pdfName(mode); let k = this.blends.indexOf(n); if (k < 0) { k = this.blends.length; this.blends.push(n); } this.raw('/GB' + k + ' gs'); }
   raw(s) { this.lines.push(s); }
   /** ORS3.3: the optional-content group (PDF layer) the next marks belong to; null closes the open one. One group per drawing layer name. */
   oc(layer) {
     if (!this.ocg) return;
     const n = layer === undefined || layer === null ? null : String(layer);
     if (n === this.ocCur) return;
+    this.own(null);   // MW.834: a block's mark is always inside the layer's mark, never across it
     if (this.ocCur !== null) this.lines.push('EMC');
     this.ocCur = n;
     if (n !== null) {
@@ -723,6 +816,15 @@ class Ops {
       this.ocUsed.add(i);
       this.lines.push('/OC /OC' + i + ' BDC');
     }
+  }
+  /** MW.834: the marked content of one block reference (its own id on the page); null closes the open one. */
+  own(rec) {
+    if (!this.marks) return;
+    const next = rec && this.shown.has(rec) ? rec : null;
+    if (next === this.ownCur) return;
+    if (this.ownCur) this.lines.push('EMC');
+    this.ownCur = next;
+    if (next) this.lines.push('/Figure <</MCID ' + (this.marks.push(next) - 1) + '>> BDC');
   }
   /** Transparency (track P): an ExtGState /GA<n> per alpha used on the page (assemble() writes them). */
   alpha(a) {
@@ -920,7 +1022,7 @@ function objectsBefore(n, images, pages = [], nOcg = 0) {
 
 /** pages [{ w, h (mm), content, flate, name?, xobjects? }] (+ the images they use, + the embedded font's objects) → a PDF
  *  1.4 file; with more than one page, a bookmark per page. */
-function assemble(pages, title, images = [], embedded = [], ocg = null) {
+function assemble(pages, title, images = [], embedded = [], ocg = null, struct = null) {
   const enc = new TextEncoder();
   const parts = [], offsets = [];
   let size = 0;
@@ -938,7 +1040,7 @@ function assemble(pages, title, images = [], embedded = [], ocg = null) {
     return '<' + h + '>';
   };
 
-  push(ocg && ocg.size ? '%PDF-1.5\n' : '%PDF-1.4\n');   // optional content (layers) is PDF 1.5
+  push(pages.some((p) => p.geo) ? '%PDF-1.7\n' : struct ? '%PDF-1.6\n' : ocg && ocg.size ? '%PDF-1.5\n' : '%PDF-1.4\n');   // optional content (layers) is PDF 1.5; user properties 1.6; a geographic measure 1.7
   push(Uint8Array.from([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));   // a binary comment: "this file has 8-bit data"
 
   // 1 catalog, 2 pages, 3 font, 4 info, 5 outlines (more than one page), then per page: the page and its content
@@ -952,20 +1054,22 @@ function assemble(pages, title, images = [], embedded = [], ocg = null) {
   const formNo = pages.map((p) => (p.forms || []).map(() => nextNo++));
   const ocgNames = ocg ? [...ocg.keys()] : [], ocgBase = nextNo, ocgNo = (i) => ocgBase + i;
   nextNo += ocgNames.length;
+  const tree = struct ? struct.objects(nextNo, (i) => pageNo(i) + ' 0 R') : null;   // MW.834: the structure tree, after the layers
+  if (tree) nextNo += struct.count;
   const ocgRefs = ocgNames.map((_, i) => ocgNo(i) + ' 0 R').join(' ');
   const fontRes = (keys) => '/Font << /F1 3 0 R' + embedded.filter((x) => keys && keys.has(x.key)).map((x) => ' /' + x.key + ' ' + x.objects[0].n + ' 0 R').join('') + ' >>';
   const propRes = (used) => (used && used.size ? ' /Properties << ' + [...used].sort((a, b) => a - b).map((i) => '/OC' + i + ' ' + ocgNo(i) + ' 0 R').join(' ') + ' >>' : '');
-  const gsRes = (alphas) => ((alphas || []).length ? ' /ExtGState << ' + alphas.map((a, k) => '/GA' + k + ' << /Type /ExtGState /CA ' + num(a) + ' /ca ' + num(a) + ' >>').join(' ') + ' >>' : '');
-  obj(1, '<< /Type /Catalog /Pages 2 0 R' + (outlines ? ' /Outlines 5 0 R /PageMode /UseOutlines' : '') + (ocgNames.length ? ' /OCProperties << /OCGs [' + ocgRefs + '] /D << /Order [' + ocgRefs + '] /ON [' + ocgRefs + '] >> >>' : '') + ' >>');
+  const gsRes = (alphas, blends) => ((alphas || []).length || (blends || []).length ? ' /ExtGState << ' + (alphas || []).map((a, k) => '/GA' + k + ' << /Type /ExtGState /CA ' + num(a) + ' /ca ' + num(a) + ' >>').concat((blends || []).map((b, k) => '/GB' + k + ' << /Type /ExtGState /BM /' + b + ' >>')).join(' ') + ' >>' : '');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R' + (outlines ? ' /Outlines 5 0 R /PageMode /UseOutlines' : '') + (ocgNames.length ? ' /OCProperties << /OCGs [' + ocgRefs + '] /D << /Order [' + ocgRefs + '] /ON [' + ocgRefs + '] >> >>' : '') + (tree ? ' /MarkInfo << /Marked true /UserProperties true >> /StructTreeRoot ' + tree.root + ' 0 R' : '') + ' >>');
   obj(2, '<< /Type /Pages /Kids [' + pages.map((_, i) => pageNo(i) + ' 0 R').join(' ') + '] /Count ' + n + ' >>');
   obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   obj(4, '<< /Title ' + pdfText(title) + ' /Producer (CadCraft) /Creator (CadCraft) /CreationDate (' + date + ') >>');
   obj(5, outlines ? '<< /Type /Outlines /First ' + itemNo(0) + ' 0 R /Last ' + itemNo(n - 1) + ' 0 R /Count ' + n + ' >>' : '<< >>');
   pages.forEach((p, i) => {
-    const gs = gsRes(p.alphas);
+    const gs = gsRes(p.alphas, p.blends);
     const xos = [...(p.xobjects || []).map((k) => '/Im' + k + ' ' + imgNoOf(k) + ' 0 R'), ...(p.forms || []).map((f, j) => '/Fm' + f.id + ' ' + formNo[i][j] + ' 0 R')];
     const xo = xos.length ? ' /XObject << ' + xos.join(' ') + ' >>' : '';
-    obj(pageNo(i), '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pt(p.w) + ' ' + pt(p.h) + '] /Resources << ' + fontRes(p.fontKeys) + gs + xo + propRes(p.ocUsed) + ' >> /Contents ' + (pageNo(i) + 1) + ' 0 R >>');
+    obj(pageNo(i), '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pt(p.w) + ' ' + pt(p.h) + '] /Resources << ' + fontRes(p.fontKeys) + gs + xo + propRes(p.ocUsed) + ' >> /Contents ' + (pageNo(i) + 1) + ' 0 R' + (p.geo ? ' /VP [' + p.geo + ']' : '') + (tree && p.marks ? ' /StructParents ' + i : '') + ' >>');
     obj(pageNo(i) + 1, ['<< /Length ' + p.content.length + (p.flate ? ' /Filter /FlateDecode' : '') + ' >>\nstream\n', p.content, '\nendstream']);
   });
   if (outlines) pages.forEach((p, i) => obj(itemNo(i), '<< /Title ' + pdfText(p.name) + ' /Parent 5 0 R' + (i ? ' /Prev ' + itemNo(i - 1) + ' 0 R' : '') + (i < n - 1 ? ' /Next ' + itemNo(i + 1) + ' 0 R' : '') + ' /Dest [' + pageNo(i) + ' 0 R /Fit] >>'));
@@ -981,6 +1085,7 @@ function assemble(pages, title, images = [], embedded = [], ocg = null) {
   }));
   // ORS3.3: the layers: one optional-content group per drawing layer
   ocgNames.forEach((name, i) => obj(ocgNo(i), '<< /Type /OCG /Name ' + pdfText(name) + ' >>'));
+  if (tree) for (const o of tree.list) obj(o.n, o.body);
   let total = nextNo;
   for (const emb of embedded) {
     if (emb.objects[0].n !== total) throw new Error('plot: the font objects are numbered from ' + emb.objects[0].n + ', not ' + total);   // i18n-ignore (a bug check)
@@ -1014,6 +1119,8 @@ export function* drawPreviewSteps(ctx, list, { pxPerMm, pen = 0.25, font = 'Helv
     ctx.save();
     ctx.setTransform(...T);
     if (v.clip) { ctx.beginPath(); v.clip.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.clip(); }
+    for (const loops of v.cl || []) { ctx.beginPath(); for (const l of loops) { if (l.length < 6) continue; ctx.moveTo(l[0], l[1]); for (let i = 2; i + 1 < l.length; i += 2) ctx.lineTo(l[i], l[i + 1]); ctx.closePath(); } ctx.clip('nonzero'); }   // VX.6
+    if (v.bm) ctx.globalCompositeOperation = canvasOp(v.bm);
     if (v.pictures?.length) { drawPictures(ctx, v.pictures, T, { files: list.pictureFiles, onReady }); ctx.setTransform(...T); }   // under the linework, as in the PDF (`onReady`: one has just decoded, draw again)
     if (v.cloud) {   // FX.297: the point cloud under the linework
       const w = v.cloud.cell * 1.04;
@@ -1035,7 +1142,7 @@ export function* drawPreviewSteps(ctx, list, { pxPerMm, pen = 0.25, font = 'Helv
     for (const s of v.strokes) {
       ctx.lineWidth = Math.max(penFor(s.lw, pen), 0.6 / pxPerMm);
       ctx.globalAlpha = s.alpha ?? 1;
-      ctx.strokeStyle = s.color; ctx.lineCap = s.cap || 'round'; ctx.lineJoin = s.join || 'round'; ctx.beginPath();
+      ctx.strokeStyle = s.color; ctx.lineCap = s.cap || 'round'; ctx.lineJoin = s.join || 'round'; ctx.miterLimit = s.miter || 10; ctx.beginPath();
       let n = 0;
       for (const q of s.prims) {
         if (q.k === 'L') { ctx.moveTo(q.x1, q.y1); ctx.lineTo(q.x2, q.y2); }
@@ -1098,6 +1205,9 @@ function svgPath(prims) {
     if (q.k === 'L') {
       if (Math.abs(q.x1 - lx) > 1e-9 || Math.abs(q.y1 - ly) > 1e-9) d += `M${num(q.x1)} ${num(q.y1)}`;
       d += `L${num(q.x2)} ${num(q.y2)}`; to(q.x2, q.y2);
+    } else if (q.k === 'B') {   // FX.1270: a Bezier piece of an ellipse or a spline (curves.js), kept as a real SVG curve
+      if (Math.abs(q.x1 - lx) > 1e-9 || Math.abs(q.y1 - ly) > 1e-9) d += `M${num(q.x1)} ${num(q.y1)}`;
+      d += `C${num(q.c1x)} ${num(q.c1y)} ${num(q.c2x)} ${num(q.c2y)} ${num(q.x2)} ${num(q.y2)}`; to(q.x2, q.y2);
     } else {
       const from = q.rev ? q.a1 : q.a0, end = q.rev ? q.a0 : q.a1, sweep = end - from;
       const n = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2) - 1e-9)), step = sweep / n, flag = sweep >= 0 ? 1 : 0;
@@ -1118,15 +1228,17 @@ const svgLoops = (loops) => loops.filter((l) => l.length >= 6).map((l) => { let 
  * fills keep their holes, text is `<text>` in the drawing font (the viewer's own font for letters it lacks).
  * → { text, report: { texts, pictures, shown } } (`pictures`: how many were left out; `shown`: how many are in the file).
  */
-export function toSvg(list, { pen = 0.25, title = list.name, font = 'Helvetica, Arial, sans-serif', byLayer = false } = {}) {
+export function toSvg(list, { pen = 0.25, title = list.name, font = 'Helvetica, Arial, sans-serif', byLayer = false, layerIds = false } = {}) {   // FX.1270 layerIds: each layer's group also gets an id and a label (SVG editors list them as layers)
   list = flatList(list);   // ORS2.12
   const out = [];
   let lays = null;   // MW.49 byLayer: each view's elements gathered per drawing layer, then written as <g data-layer="…"> (default off: the file is the same as ever)
-  const put = (layer, s) => { if (!lays) { out.push(s); return; } let a = lays.get(layer); if (!a) lays.set(layer, (a = [])); a.push(s); };
+  let fxAttr = '';   // VX.6: the clip-path / mix-blend-mode attributes of the view being written
+  const put = (layer, s) => { if (fxAttr) s = s.replace(/^<(\w+)/, '<$1' + fxAttr); if (!lays) { out.push(s); return; } let a = lays.get(layer); if (!a) lays.set(layer, (a = [])); a.push(s); };
   let texts = 0, pictures = 0, shown = 0;
   const imageIds = new Map();   // picture file → the id of its one <image> in <defs>, or null
   out.push(`<?xml version="1.0" encoding="UTF-8"?>`);
-  out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${num(list.w)}mm" height="${num(list.h)}mm" viewBox="0 0 ${num(list.w)} ${num(list.h)}">`);
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg"${layerIds ? ' xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"' : ''} width="${num(list.w)}mm" height="${num(list.h)}mm" viewBox="0 0 ${num(list.w)} ${num(list.h)}">`);
+  const usedIds = new Set(), gradIds = [];
   out.push(`<title>${xml(title || '')}</title>`);
   out.push(`<rect width="${num(list.w)}" height="${num(list.h)}" fill="#ffffff"/>`);
   list.views.forEach((v, vi) => {
@@ -1134,6 +1246,18 @@ export function toSvg(list, { pen = 0.25, title = list.name, font = 'Helvetica, 
     if (clip) out.push(`<clipPath id="v${vi}"><path d="M${v.clip.map((p) => num(p.x) + ' ' + num(p.y)).join('L')}Z"/></clipPath>`);
     out.push(`<g transform="matrix(1 0 0 -1 0 ${num(list.h)})"${clip ? ` clip-path="url(#v${vi})"` : ''}>`);
     lays = byLayer ? new Map() : null;
+    // VX.6: a clipping mask is a <clipPath> (a mask inside a mask: the inner one clips with the outer one's id, so they intersect) put on each element; a blend mode is
+    // `mix-blend-mode` on each element too, not on a group (a group with a clip is isolated and would blend with nothing)
+    fxAttr = '';
+    if (v.cl || v.bm) {
+      let prev = '';
+      (v.cl || []).forEach((loops, ci) => {
+        const id = `m${vi}c${ci}`;
+        out.push(`<clipPath id="${id}"${prev ? ` clip-path="url(#${prev})"` : ''}><path d="${loopsPathD(loops, num)}" clip-rule="nonzero"/></clipPath>`);
+        prev = id;
+      });
+      fxAttr = (prev ? ` clip-path="url(#${prev})"` : '') + (v.bm ? ` style="mix-blend-mode:${cssName(v.bm)}"` : '');
+    }
     (v.pictures || []).forEach((p, pi) => {   // under the linework, clipped to the frame
       if (byLayer) { pictures++; return; }   // the web page leaves pictures out and counts them
       const rec = list.pictureFiles?.get(p.file);
@@ -1149,16 +1273,30 @@ export function toSvg(list, { pen = 0.25, title = list.name, font = 'Helvetica, 
       const cut = p.clip && p.clip.length >= 6;
       if (cut) out.push(`<clipPath id="v${vi}p${pi}"><path d="${svgLoops([p.clip])}"/></clipPath>`);
       // the image is a unit square with its top row at 0: onto the picture's top-left corner, across and down
-      out.push(`<g${cut ? ` clip-path="url(#v${vi}p${pi})"` : ''}${svgOpacity(p.alpha)}><use href="#${id}" transform="matrix(${[ax, ay, -bx, -by, q.x + bx, q.y + by].map((x) => +x.toFixed(6)).join(' ')})"/></g>`);
+      const pic = `<g${cut ? ` clip-path="url(#v${vi}p${pi})"` : ''}${svgOpacity(p.alpha)}><use href="#${id}" transform="matrix(${[ax, ay, -bx, -by, q.x + bx, q.y + by].map((x) => +x.toFixed(6)).join(' ')})"/></g>`;
+      out.push(fxAttr ? `<g${fxAttr}>${pic}</g>` : pic);   // VX.6: a picture inside a mask / blend mode
     });
     if (v.cloud) {   // FX.297: the point cloud: one path of small squares per colour
       const w = num(v.cloud.cell * 1.04);
       for (const g of v.cloud.groups) { const d = []; for (let i = 0; i + 1 < g.pts.length; i += 2) d.push(`M${num(g.pts[i])} ${num(g.pts[i + 1])}h${w}v${w}h-${w}z`); out.push(`<path d="${d.join('')}" fill="${g.color}"/>`); }
     }
-    for (const f of v.fills) { const d = svgLoops(f.loops); if (d) put(f.layer, `<path d="${d}" fill="${f.color}" fill-rule="evenodd"${svgOpacity(f.alpha).replace('opacity', 'fill-opacity')}/>`); }
+    for (const f of v.fills) {
+      const d = svgLoops(f.loops);
+      if (!d) continue;
+      let paint = f.color;
+      if (f.gradient) {   // FX.1270: a gradient hatch stays one gradient fill (sheet millimeters, y up like the paths: the group's flip applies to both)
+        const gr = f.gradient, id = 'grad' + gradIds.length, stops = gr.stops.map(([t, c, op]) => `<stop offset="${num(t)}" stop-color="${c}"${op !== undefined && op < 1 ? ` stop-opacity="${num(op)}"` : ''}/>`).join('');   // VX.4: stops keep their opacity and a radial its focus
+        gradIds.push(id);
+        out.push(gr.kind === 'linear'
+          ? `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${num(gr.x0)}" y1="${num(gr.y0)}" x2="${num(gr.x1)}" y2="${num(gr.y1)}">${stops}</linearGradient></defs>`
+          : `<defs><radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${num(gr.cx)}" cy="${num(gr.cy)}" r="${num(gr.r1)}"${gr.fx !== undefined ? ` fx="${num(gr.fx)}" fy="${num(gr.fy)}"` : ''}${gr.r0 > 0 ? ` fr="${num(gr.r0)}"` : ''}>${stops}</radialGradient></defs>`);
+        paint = `url(#${id})`;
+      }
+      put(f.layer, `<path d="${d}" fill="${paint}" fill-rule="evenodd"${svgOpacity(f.alpha).replace('opacity', 'fill-opacity')}/>`);
+    }
     for (const s of v.strokes) {
       const d = svgPath(s.prims);
-      if (d) put(s.layer, `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${num(penFor(s.lw, pen))}" stroke-linecap="${s.cap || 'round'}" stroke-linejoin="${s.join || 'round'}"${svgOpacity(s.alpha).replace('opacity', 'stroke-opacity')}/>`);
+      if (d) put(s.layer, `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${num(penFor(s.lw, pen))}" stroke-linecap="${s.cap || 'round'}" stroke-linejoin="${s.join || 'round'}"${s.miter ? ` stroke-miterlimit="${num(s.miter)}"` : ''}${svgOpacity(s.alpha).replace('opacity', 'stroke-opacity')}/>`);
     }
     for (const mk of v.masks || []) { const d = svgLoops([mk.loop]); if (d) put(mk.layer, `<path d="${d}" fill="${mk.color}"/>`); }
     for (const p of v.points) put(p.layer, `<path d="M${num(p.x)} ${num(p.y)}L${num(p.x)} ${num(p.y)}" fill="none" stroke="${p.color}" stroke-width="${num(pen)}" stroke-linecap="round"/>`);
@@ -1174,7 +1312,20 @@ export function toSvg(list, { pen = 0.25, title = list.name, font = 'Helvetica, 
         put(t.layer, `<text transform="${tf}" x="0" y="${num(-lay.baselines[i])}" font-family="${xml(font)}" font-size="${num(fs)}" text-anchor="${rl ? (anchor === 'start' ? 'end' : anchor === 'end' ? 'start' : anchor) : anchor}"${rl ? ' direction="rtl"' : ''} fill="${t.color}"${svgOpacity(t.alpha)} xml:space="preserve">${xml(line)}</text>`);
       });
     }
-    if (lays) { for (const [name, items] of lays) out.push(`<g data-layer="${xml(name)}">`, ...items, '</g>'); lays = null; }
+    if (lays) {
+      for (const [name, items] of lays) {
+        let ids = '';
+        if (layerIds) {   // an id an SVG editor can use as the layer's name (letters, digits and _; others as _xNN_), a label with the real name, once per id
+          let id = String(name).replace(/[^A-Za-z0-9_.-]/g, (ch) => '_x' + ch.codePointAt(0).toString(16).toUpperCase() + '_'); if (!/^[A-Za-z_]/.test(id)) id = '_' + id;
+          let uid = id, n = 2; while (usedIds.has(uid)) uid = id + '_' + n++;
+          usedIds.add(uid);
+          ids = ` id="${xml(uid)}" inkscape:groupmode="layer" inkscape:label="${xml(name)}"`;
+        }
+        out.push(`<g${ids} data-layer="${xml(name)}">`, ...items, '</g>');
+      }
+      lays = null;
+    }
+    fxAttr = '';
     out.push('</g>');
   });
   out.push('</svg>');

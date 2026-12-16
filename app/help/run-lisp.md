@@ -3,7 +3,7 @@ title: Run LISP routines
 summary: What CadCraft's LISP runs (functions, prompts, commands, objects, dialogs, vla objects), how to type LISP on the command line, and what it does not have yet.
 section: reference
 order: 48
-keywords: vlax-curve, curve, distance along, lisp, routine, lsp, dcl, dialog, command, defun, entget, ssget, vla, vlax, vl, getpoint, error, compatibility, what works
+keywords: reactor, reactors, vlr, event, when a command ends, object changed, vlax-curve, curve, distance along, lisp, routine, lsp, dcl, dialog, command, defun, entget, ssget, vla, vlax, vl, getpoint, error, compatibility, what works
 ---
 
 ## What you will learn
@@ -127,6 +127,33 @@ A routine can keep its own data on an object, under its application name, the wa
 
 The data is saved with the drawing in DWG and DXF.
 
+## Reactors
+
+A reactor is a function of your routine that runs by itself when a command starts or ends, or when objects are added, changed or erased.
+
+```
+(defun done (reactor names) (princ (strcat "\nFinished: " (car names))))
+(vlr-command-reactor nil '((:vlr-commandEnded . done)))
+```
+
+- **Commands:** `(vlr-command-reactor data callbacks)` with `:vlr-commandWillStart`, `:vlr-commandEnded`, `:vlr-commandCancelled` and `:vlr-commandFailed`. The function gets the reactor and a list with the command's name, such as `("LINE")`.
+- **Any object:** `(vlr-acdb-reactor data callbacks)` with `:vlr-objectAppended`, `:vlr-objectModified` and `:vlr-objectErased`. The function gets the reactor and a list with the object's entity name.
+- **Chosen objects:** `(vlr-object-reactor owners data callbacks)` with `:vlr-modified` and `:vlr-erased`. `owners` is a list of objects (from `vlax-ename->vla-object`, or entity names). The function gets the object, the reactor and `nil`.
+- **Managing them:** `vlr-remove`, `vlr-add`, `vlr-added-p`, `vlr-data`, `(vlr-reactors)` and `(vlr-remove-all)`. Both of the last two take reactor types such as `:vlr-command-reactor` if you want only those.
+
+How CadCraft runs them:
+
+- Every function runs **after** the command has finished, never in the middle of it. That includes `:vlr-commandWillStart`: you see it together with the end line.
+- An object is reported once for each command, whatever the command did to it. A change made without a command, such as dragging a grip, is reported too.
+- What a function changes is not reported again, so there is no loop. It is undone together with the command that caused it.
+- Change objects with `entmod`, `entmake` or `entdel`. A reactor function cannot use `(command …)`.
+- A function that fails prints its error. The other functions still run and you keep drawing.
+- **Undo and redo run nothing.** A command reactor also does not report a routine's own commands or typed LISP, only CadCraft's commands (also the ones a routine runs with `(command …)`).
+- The routine that adds a reactor does not have its own changes reported in that run.
+- Reactors last until you close the page. They are not saved in the drawing. Stopping a routine with {{key:Esc}} removes them all: load the routine again.
+
+Other `vlr-` functions are not built.
+
 ## Routines tested
 
 CadCraft's tests run a set of routines written for these checks (selection filters, prompts, commands, objects, error handlers), and one popular routine people asked for by name: Lee Mac's DelBlocks, by name through its dialog and by picking a block. CadCraft also has its own {{cmd:DELBLOCKS}}, so you don't need a routine for that.
@@ -139,7 +166,7 @@ Routines to load, read and change, each with a picture of what it does: [github.
 
 ## Not built yet
 
-- `grtext`, the cursor shapes of `grread`'s third argument, tablet and menu codes, reactors (`vlr-…`), dictionaries (`dictsearch`, `dictadd`), and the Express Tools' `acet-…` functions.
+- `grtext`, the cursor shapes of `grread`'s third argument, tablet and menu codes, the other kinds of reactor (`vlr-…` other than the three above), dictionaries (`dictsearch`, `dictadd`), and the Express Tools' `acet-…` functions.
 - Images and slides in dialogs show as blank frames.
 - Running another program, the Windows registry, and files outside the ones you load: a routine can write and read its own temporary files, which last until you close the page.
 

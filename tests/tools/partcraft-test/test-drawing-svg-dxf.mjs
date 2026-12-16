@@ -172,6 +172,39 @@ async function check(sheet, what) {
     let bad2 = 0; for (const d of [{ font: 'comic' }, { language: 'German' }, { language: 7 }]) { try { rd2(d); } catch { bad2++; } }
     ok(bad2 === 3, 'MW.385: a wrong font or language refuses the file');
     ok(DU.noLeadZero('Ø0.500') === 'Ø.500' && DU.noLeadZero('0.25') === '.25' && DU.noLeadZero('10.5') === '10.5' && DU.noLeadZero('-0.125 [3.2]') === '-.125 [3.2]' && DU.noLeadZero('1.05') === '1.05', 'MW.385: ASME inch figures lose the zero before the mark');
+    // MW.385 batch 12: ASME dimension text level in a break, zeros after the mark, and the settings the standard fills
+    const DM = await pc('drawing-dims.js');
+    const map = { s: 1, toSheet: (u, v) => [u, v] };
+    const inch = { unit: 'in' };
+    const g = (a, b) => ({ shape: 'linear', a, b, value: 38.1, units: inch });
+    const draw = (kind, a, b, off, d, m = {}) => { const q = g(a, b); q.rules = DU.dimRules(d, 'en'); return DM.drawDim({ type: kind, dec: 2, off, ...m }, q, map); };
+    const crosses = (p) => p.segs.filter(([x0, y0, x1, y1]) => DM.outsideBox([x0, y0], [x1, y1], p.box.map((v, i) => v + (i < 2 ? 0.7 : -0.7))).reduce((n, [c, e]) => n + Math.hypot(e[0] - c[0], e[1] - c[1]), 0) < Math.hypot(x1 - x0, y1 - y0) - 1e-6).length;
+    for (const [kind, a, b, off] of [['h', [0, 0], [38.1, 0], [0, -12]], ['v', [0, 0], [0, 38.1], [-12, 0]], ['aligned', [0, 0], [27, 27], [-10, 10]]]) {
+      const lv = draw(kind, a, b, off, { standard: 'asme' }), al = draw(kind, a, b, off, {});
+      ok(lv.texts.length === 1 && lv.texts[0].text === '1.50' && !lv.texts[0].rot && crosses(lv) === 0, 'MW.385: ASME ' + kind + ': "1.50" level, and no line runs through it (' + lv.texts[0].text + ')');
+      ok(kind === 'h' ? !al.texts[0].rot && al.texts[0].y > -12 : al.texts[0].rot !== undefined, 'MW.385: ISO ' + kind + ': the figure runs along the line, above it');
+    }
+    const rules = DU.dimRules({ standard: 'asme' }, 'en');
+    const ang = DM.drawDim({ type: 'angle', off: [14, 14] }, { shape: 'angle', lines: [[[0, 0], [30, 0]], [[0, 0], [0, 30]]], rules }, map);
+    ok(ang.texts[0].text === '90°' && !ang.texts[0].rot && crosses(ang) === 0, 'MW.385: ASME angle: level, the arc broken for the figure');
+    const rad = (r) => DM.drawDim({ type: 'radius', off: [20, 10] }, { shape: 'radial', c: [0, 0], r: 8, value: 8, mode: 'radius', rules: r }, map);
+    const rl = rad(rules), ri = rad(DU.dimRules({}, 'en'));
+    ok(rl.texts[0].text === 'R8' && !rl.texts[0].rot && rl.texts[0].y < 10 && rl.box[0] > 22 && ri.texts[0].y > 10, 'MW.385: ASME radius: the figure beside the end of a short shoulder; ISO above it');
+    const small = draw('h', [0, 0], [6, 0], [0, -12], { standard: 'asme' });
+    ok(small.fills.length === 2 && small.fills.every((f) => (f.pts[1][0] - f.pts[0][0]) * (f.pts[0][0] < 3 ? 1 : -1) < 0), 'MW.385: a line too short for figure and arrows takes the arrows outside');
+    const words = (d, v, dec, u = inch) => DU.styleFigure(DU.figure(v, u, { dec }), DU.dimRules(d, 'en'), DU.isInch(u));
+    ok(words({ standard: 'asme' }, 38.1, undefined) === '1.500' && words({ standard: 'asme', zeros: 'trim' }, 38.1, 2) === '1.5' && words({}, 38.1, 2) === '1.50' && words({ zeros: 'trim' }, 25.4, 2, { unit: 'mm' }) === '25.4' && words({ zeros: 'trim' }, 20, 2, { unit: 'mm' }) === '20', 'MW.385: zeros are kept to the precision, or cut when the box is off');
+    ok(words({ decimal: 'comma' }, 38.1, 2, { unit: 'mm' }) === '38,10' && words({ decimal: 'lang', language: 'de' }, 38.1, 2, { unit: 'mm' }) === '38,10' && words({ decimal: 'lang' }, 38.1, 2, { unit: 'mm' }) === '38.10' && words({ standard: 'asme', decimal: 'comma' }, 12.7, 3) === ',500', 'MW.385: the decimal mark: comma, or by the language');
+    ok(DU.dimRules({ standard: 'asme' }).level && !DU.dimRules({ standard: 'asme', dimText: 'aligned' }).level && DU.dimRules({ dimText: 'level' }).level && !DU.dimRules({}).level && !DU.dimRules({}).comma, 'MW.385: each setting can be mixed, and an older drawing is as before');
+    ok(rd2({ dimText: 'level', decimal: 'comma', zeros: 'trim', viewNames: 'asme' }).zeros === 'trim' && !('dimText' in rd2({})), 'MW.385: the new keys are read; an older file has none');
+    let bad3 = 0; for (const d of [{ dimText: 'up' }, { decimal: 'dot' }, { zeros: true }, { viewNames: 'din' }]) { try { rd2(d); } catch { bad3++; } }
+    ok(bad3 === 4, 'MW.385: a wrong value of a new key refuses the file');
+    const compose = (d) => D.composeSheet(data, { name: part.name, date, drawing: { ...filled, ...d }, annotate: G.annotationGeometry, model });
+    const lvl = compose({ standard: 'asme' }), isoS = compose({}), mixed = compose({ standard: 'asme', viewNames: 'iso' });
+    const turned = (sh) => sh.texts.filter((q) => q.rot).length;
+    ok(turned(isoS) > turned(lvl) && mixed.texts.some((q) => q.text === 'Section A-A'), 'MW.385: the whole sheet: ASME turns no dimension figure (' + turned(isoS) + ' turned with ISO, ' + turned(lvl) + ' with ASME), view names can be mixed');
+    const lvlPdf = Buffer.from((await D.toPdf(lvl)).bytes).toString('latin1');
+    ok(sheetSvg(lvl).split('rotate(').length < sheetSvg(isoS).split('rotate(').length && lvlPdf.startsWith('%PDF') && sheetDxf(lvl).split('\r\n').length > 100, 'MW.385: SVG, PDF and DXF are written from the level sheet');
     ok(!DL.isLangCode('xx') && DL.isLangCode('de') && DL.DRAWING_LANGS.includes('es-ES') && DL.readDefaults().font === undefined, 'MW.385: language codes, and no default with no storage');
   }
   const { svg } = await check(sheet, 'part');
@@ -223,6 +256,45 @@ async function check(sheet, what) {
   const back = D.composeSheet(data, { name: part.name, date, drawing: moved, annotate: G.annotationGeometry, model });
   const p5 = at(back, 'front');
   ok(Math.abs(p5[0] - base[0]) < 1e-6 && Math.abs(p5[1] - base[1]) < 1e-6, 'MW.439: after reset the label is at its place again');
+  // MW.724: the view label height in SVG, DXF and DWG
+  {
+    const tall = D.composeSheet(data, { name: part.name, date, drawing: { ...filled, labelHeight: 7 }, annotate: G.annotationGeometry, model });
+    const name = 'Section A-A';
+    const heights = (c) => { const r = readDxf(c), doc = r.doc || r; return doc.entities.filter((e) => e.type === 'text' && e.s === name).map((e) => e.h); };
+    // a DXF TEXT height is the capital height (0.718 of the sheet's text size), as for every text the drawing writes
+    const h7 = heights(sheetDxf(tall, { title: 'x' })), h35 = heights(sheetDxf(sheet, { title: 'x' }));
+    ok(h7.length === 1 && h35.length === 1 && Math.abs(h7[0] - 7 * 0.718) < 1e-6 && Math.abs(h35[0] - 3.5 * 0.718) < 1e-6, 'MW.724: DXF TEXT height of the section name is that of 7 mm text: ' + h7 + ' / ' + h35);
+    const dwg = importDwg(readDwg(sheetDwg(tall, { title: 'x' })), { versionTag: 'x' }), ddoc = dwg.doc || dwg;
+    const all = [...ddoc.entities, ...Object.values(ddoc.blocks || {}).flatMap((b) => b.entities || [])];
+    ok(all.some((e) => e.type === 'text' && e.s === name && Math.abs(e.h - 7 * 0.718) < 1e-6), 'MW.724: DWG too');
+    const at = (svg) => svg.split('\n').join('').match(new RegExp('<text[^>]*>' + name + '<'))?.[0] || '';
+    ok(at(sheetSvg(tall, { title: 'x' })) !== at(sheetSvg(sheet, { title: 'x' })) && /font-size="7(\.0+)?"/.test(at(sheetSvg(tall, { title: 'x' }))), 'MW.724: SVG draws the name 7 mm: ' + at(sheetSvg(tall, { title: 'x' })));
+  }
+}
+
+// ------------------------------------------------ MW.726: the edge symbol, leader and general
+{
+  const { part } = box('Plate', 100, 50, 20);
+  const regen = K.regenerate(part, M), data = D.meshViews(regen.mesh, { M, drawing: {} });
+  const u = data.views.front.box;
+  const d = { section: null, detail: null, notes: [
+    G.newAnnotation('edge', { id: 'g1', state: 'burr', size: 0.5, sizeMin: 0.2, at: [u.u0, u.v1], off: [14, 12] }),
+    G.newAnnotation('edge', { id: 'g2', state: 'either', size: 0.4, general: true, off: [300, 70], note: 'other edges' }),
+    G.newAnnotation('finish', { id: 'g3', ra: 1.6, at: [u.u1, u.v1] }),
+  ] };
+  const sheet = D.composeSheet(data, { name: part.name, date, drawing: d, annotate: G.annotationGeometry });
+  const { svg, dxf } = await check(sheet, 'edge symbol');
+  ok(['+0.5', '+0.2', '±0.4', 'other edges'].every((w) => svg.includes('>' + w + '</text>')), 'MW.726: the values are in the SVG');
+  ok(dxf.includes('\r\n+0.5\r\n') && dxf.includes('\r\n+0.2\r\n') && /%%[pP]0\.4|\\U\+00B10\.4|±0\.4/.test(dxf), 'MW.726: and in the DXF');
+  const dwg = importDwg(readDwg(sheetDwg(sheet, { title: 'x' })), { versionTag: 'x' }), doc = dwg.doc || dwg;
+  const texts = [...doc.entities, ...Object.values(doc.blocks || {}).flatMap((b) => b.entities || [])].filter((e) => e.type === 'text').map((e) => e.s);
+  ok(['+0.5', '+0.2', '±0.4'].every((w) => texts.includes(w)), 'MW.726: and in the DWG: ' + texts.filter((w) => /0\.[245]/.test(w)));
+  const gen = sheet.notes.find((n) => n.id === 'g2');
+  const moved = D.composeSheet(data, { name: part.name, date, drawing: { ...d, layout: { front: { at: [sheet.maps.front.x + sheet.maps.front.w / 2 + 25, sheet.maps.front.y + sheet.maps.front.h / 2 + 10] } } }, annotate: G.annotationGeometry });
+  const n1 = (sh, id) => sh.notes.find((n) => n.id === id);
+  ok(JSON.stringify(n1(moved, 'g2').box) === JSON.stringify(gen.box), 'MW.726: the general symbol stays when the view moves');
+  ok(Math.abs(n1(moved, 'g1').box[0] - n1(sheet, 'g1').box[0]) > 1, 'MW.726: the one with a leader follows its view');
+  ok(I.canAttach(d.notes[0]), 'MW.726: it sits on alignment lines like the other symbols');
 }
 
 // ------------------------------------------------ an assembly: parts list and balloons
@@ -242,6 +314,9 @@ async function check(sheet, what) {
   ok(sheet.partsTable && sheet.items.filter((q) => q.kind === 'balloon').length === 2, 'the assembly fixture has a parts list and two balloons');
   const { svg, dxf } = await check(sheet, 'assembly');
   ok(['Base', 'Block'].every((w) => svg.includes('>' + w + '</text>') && dxf.includes('\r\n' + w + '\r\n')), 'the parts list is in the SVG and the DXF');
+  // MW.726: assembly drawings draw their symbols with the same code
+  asm.drawing.notes = [G.newAnnotation('edge', { id: 'g1', view: 'top', at: [0, 0], size: 0.4 })];
+  ok(sheetNow().texts.some((q) => q.text === '-0.4') && P.readDrawing(JSON.parse(JSON.stringify(asm.drawing))).notes[0].kind === 'edge', 'MW.726: an assembly drawing draws and reads the edge symbol');
 }
 
 // ------------------------------------------------ MW.661: a detail view region as a rectangle or an outline

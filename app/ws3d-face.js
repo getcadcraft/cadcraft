@@ -10,6 +10,7 @@
  */
 import { rayTri } from './m3d/vec.js';
 import { outlineOf, frameFromFace } from './ucs-face.js';
+import { solidShown } from './acis-cad.js';
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -64,8 +65,7 @@ function hitAt(ws, ev) {
   let best = h ? h.t : Infinity, acis = null;
   const sm = ws.solidMeshes?.();
   for (const x of sm?.list || []) {
-    const l = ws.doc.layers.get(x.layer);
-    if (l && (!l.on || l.frozen)) continue;
+    if (!solidShown(ws.doc, x)) continue;
     const P = x.body.positions, T = x.body.triangles;
     const pt = (v) => [P[v * 3] * k, P[v * 3 + 1] * k, P[v * 3 + 2] * k];
     for (let i = 0; i * 3 < T.length; i++) {

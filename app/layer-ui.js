@@ -7,12 +7,14 @@
  * listens to the same document. The dialog runs inside the LAYER command, so the engine squashes a visit into ONE undo step. The panel stays; this is the same work in one place.
  *
  *   layerRows(doc, needle)   the table's rows, DOM-free: [{ name, current, on, frozen, locked, plot, color, linetype, lineweight, newVpFrozen, objects }]
- *   nextLayerName(doc, stem) "Layer1", "Layer2" … the first name not in use
+ *   nextLayerName(doc)       "Layer 2" for a drawing with layer 0 only: the layers there are + 1, raised until no layer has the name
  *   layerRefusal(doc, name, patch)  why a change cannot be made (a key under layermgr.err.*), or null
  *   installLayerManager({ root, doc, host, el, t, print, focusCommandLine, swatch, toHex6, nearestBasic, colorLabel })
  *                            sets host.layerManager() → Promise<void>
  */
 import { deleteLayer } from './layertools.js';
+import { newLayerName } from './layernames.js';
+import { BLEND_MODES } from './vectorfx/blend.js';   // VX.6
 import { colorButton } from './color-dialog.js';   // FX.843
 import { matchingLayers, getActive, onActive } from './layerfilters.js';   // ORS2.2
 import { buildFilterBar } from './layerfilters-ui.js';
@@ -36,15 +38,12 @@ export function layerRows(doc, needle = '', filter = null) {   // ORS2.2: filter
   const q = String(needle || '').trim().toLowerCase(), counts = layerCounts(doc), inFilter = filter ? new Set(matchingLayers(doc, filter)) : null;
   return [...doc.layers.values()].sort(sortLayers).filter((l) => (!q || l.name.toLowerCase().includes(q)) && (!inFilter || inFilter.has(l.name))).map((l) => ({
     name: l.name, current: l.name === doc.current.layer, on: l.on !== false, frozen: !!l.frozen, locked: !!l.locked, plot: l.plot !== false,
-    pstyle: l.pstyle || '', color: l.color, linetype: l.linetype || 'Continuous', lineweight: Number.isFinite(l.lineweight) ? l.lineweight : -3, newVpFrozen: !!l.newVpFrozen,
+    pstyle: l.pstyle || '', color: l.color, linetype: l.linetype || 'Continuous', lineweight: Number.isFinite(l.lineweight) ? l.lineweight : -3, newVpFrozen: !!l.newVpFrozen, bm: l.bm || '',   // VX.6: the layer's blend mode
     objects: counts.get(l.name) || 0,
   }));
 }
 
-export function nextLayerName(doc, stem = 'Layer') {
-  const has = new Set([...doc.layers.keys()].map((n) => n.toLowerCase()));
-  for (let i = 1; ; i++) if (!has.has((stem + i).toLowerCase())) return stem + i;
-}
+export const nextLayerName = (doc) => newLayerName(doc);   // 0.15 VX.3: "Layer N", N = the layers there are + 1 (layernames.js: one rule for every place)
 
 const BAD_NAME = /[<>/\\":;?*|=`,]/;
 export function layerRefusal(doc, name, patch = {}) {
@@ -83,7 +82,7 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
     const clearHere = el('span', { dataset: { lmVpClear: '' } });
     const vpThs = vpAtOpen ? ['ovr_color', 'ovr_lt', 'ovr_lw', 'ovr_tr'].map((k) => th(k, t('layermgr.col.ovr.title'))) : [];
     const table = el('table', { className: 'cc-lm-table', dataset: { lmTable: '' } },
-      el('thead', {}, el('tr', {}, th('status', t('layermgr.col.status.title')), th('name'), th('on'), th('freeze'), th('lock'), th('plot'), th('color'), th('linetype'), th('lineweight'), th('vpfreeze', t('layermgr.col.vpfreeze.title')), ...vpThs, ...(namedTbl ? [th('pstyle', t('layermgr.col.pstyle.title'))] : []), th('objects', t('layermgr.col.objects.title')))),
+      el('thead', {}, el('tr', {}, th('status', t('layermgr.col.status.title')), th('name'), th('on'), th('freeze'), th('lock'), th('plot'), th('color'), th('linetype'), th('lineweight'), th('vpfreeze', t('layermgr.col.vpfreeze.title')), ...vpThs, ...(namedTbl ? [th('pstyle', t('layermgr.col.pstyle.title'))] : []), th('bm', t('layermgr.col.bm.title')), th('objects', t('layermgr.col.objects.title')))),
       body);
     const sub = el('div', { className: 'cc-ds-sub', hidden: true, dataset: { lmConfirm: '' } });
     const closeSub = () => { sub.hidden = true; sub.replaceChildren(); };
@@ -124,6 +123,11 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
         const lwSel = el('select', { className: 'cc-select cc-lm-sel', 'aria-label': t('layermgr.lineweight.aria', { name: r.name }), dataset: { lmLineweight: '' } },
           ...[-3, ...LINEWEIGHTS].map((w) => el('option', { value: String(w), selected: w === r.lineweight }, lwLabel(w))));
         lwSel.addEventListener('change', () => change(r.name, { lineweight: Number(lwSel.value) }));
+        // VX.6: the layer's blend mode (lib/vectorfx/blend.js): every object on the layer with no mode of its own blends with it
+        const bmSel = el('select', { className: 'cc-select cc-lm-sel', 'aria-label': t('layermgr.bm.aria', { name: r.name }), dataset: { lmBlend: '' } },
+          ...BLEND_MODES.map((m) => el('option', { value: m === 'normal' ? '' : m, selected: (m === 'normal' ? '' : m) === r.bm }, t('props.bm.' + m))));
+        bmSel.value = r.bm || '';
+        bmSel.addEventListener('change', () => change(r.name, { bm: bmSel.value || undefined }));
         const psSel = (row) => {   // ORS3.2: the layer's named plot style
           const sNames = styleNames(namedTbl);
           const s2 = el('select', { className: 'cc-select cc-lm-sel', 'aria-label': t('layermgr.pstyle.aria', { name: row.name }), dataset: { lmPstyle: '' } },
@@ -146,12 +150,13 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
           sw('newVpFrozen', r.newVpFrozen, 'snow2', 'window', r.newVpFrozen ? t('layermgr.vpfreeze.off') : t('layermgr.vpfreeze.on'), { newVpFrozen: !r.newVpFrozen }),
           ...(vpAtOpen ? overrideCells({ doc, el, t, vctx: vpAtOpen, layer: doc.layers.get(r.name), say }).map((cell) => el('td', {}, cell)) : []),   // MW.198
           ...(namedTbl ? [el('td', {}, psSel(r))] : []),   // ORS3.2
+          el('td', {}, bmSel),   // VX.6
           el('td', { className: 'cc-lm-n' }, String(r.objects)));
         tr.addEventListener('click', (e) => { if (!e.target.closest('button, input, select')) pick(r.name, true); });
         tr.addEventListener('dblclick', (e) => { if (!e.target.closest('button, input, select')) { sel = r.name; act.current(); } });
         return tr;
       }));
-      if (!rows.length) body.append(el('tr', {}, el('td', { colSpan: (namedTbl ? 12 : 11) + vpThs.length, className: 'cc-note' }, t('layermgr.none'))));
+      if (!rows.length) body.append(el('tr', {}, el('td', { colSpan: (namedTbl ? 13 : 12) + vpThs.length, className: 'cc-note' }, t('layermgr.none'))));
       if (vpAtOpen) clearHere.replaceChildren(clearAllButton({ doc, el, t, vctx: vpAtOpen, say }));   // MW.198
       if (renameNext) { const inp = [...body.querySelectorAll('[data-lm-name]')].find((x) => x.dataset.lmName === renameNext); renameNext = null; if (inp) { inp.focus(); inp.select(); } }
     }
@@ -165,7 +170,7 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
       new: () => {
         closeSub();
         if (needle) { needle = ''; search.value = ''; }
-        const from = doc.layers.get(sel) || {}, name = nextLayerName(doc, t('layermgr.new.stem'));
+        const from = doc.layers.get(sel) || {}, name = nextLayerName(doc);
         doc.setLayer(name, { color: from.color ?? 7, linetype: from.linetype || 'Continuous', lineweight: Number.isFinite(from.lineweight) ? from.lineweight : -3 });   // as the picked layer, one undo step
         sel = name; renameNext = name;
         say(t('layermgr.made', { name }));

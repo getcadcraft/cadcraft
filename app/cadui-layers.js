@@ -14,6 +14,7 @@ import { visibleByFilter } from './layerfilters.js';
 import { buildStatesBar } from './layerstates-ui.js';   // ORS3.8
 import { linetypeNames } from './linetypes.js';
 import { overrideCells, clearAllButton, overrideStamp } from './vplayer-ovr-ui.js';   // MW.198
+import { mountLayerMove } from './layermove-ui.js';   // 0.15 VX.2: move the selection to a layer, drop on a row, a row's objects
 
 export function mountCadLayers(mc) {
   const { CS, ui, doc, view, print, status, host, ACI_NAMES, scheduleProps, root, toHex6, nearestBasic } = mc;
@@ -36,10 +37,15 @@ export function mountCadLayers(mc) {
     doc.change(t(on ? 'vp.frz.thaw.undo' : 'vp.frz.freeze.undo'), () => doc.update(vp.id, { ...vp, frz }, ctx.map));
     status(t(on ? 'vp.frz.thawed' : 'vp.frz.frozen', { name }));
   }
+  const LM = mountLayerMove({ doc, host, view, print, el, root, swatch, render: () => renderLayers() });
+  host.layerMove = LM;   // the drawing's right-click entry opens the same chooser
   host.layerViewport = viewportContext;   // MW.198: the Layer manager shows the same viewport's columns
   const vpKey = (c) => (c ? c.vp.id + ':' + (c.vp.frz || []).join('\n') + ':' + overrideStamp(c.vp) : '');
   /** Re-draw the Layers panel when what the viewport columns work on changes (selection, entering, an edit). */
-  function layersForViewport() { if (vpKey(viewportContext()) !== CS.vpCtxKey) renderLayers(); }
+  function layersForViewport() {
+    if (vpKey(viewportContext()) !== CS.vpCtxKey) renderLayers();
+    else if (ui.layers) { LM.markSelection(ui.layers); if (CS.lmOpenVersion !== doc.version && ui.layers.querySelector('.cc-layer-objs')) renderLayers(); }   // VX.2: selection markers and counts in place; an open layer's lines follow a change
+  }
   function renderLayers() {
     const vctx = viewportContext();
     CS.vpCtxKey = vpKey(vctx);
@@ -58,7 +64,7 @@ export function mountCadLayers(mc) {
         rows.push(groupRow(group, names));
         if (!group.open && !needle) continue;
       }
-      for (const n of names) { const li = layerRow(byName.get(n)); if (group) li.classList.add('is-grouped'); rows.push(li); }
+      for (const n of names) { const li = layerRow(byName.get(n)); if (group) li.classList.add('is-grouped'); rows.push(li); if (LM.isOpen(n)) rows.push(LM.objectsRow(n)); }
     }
     if (vctx) {   // MW.198: the headings of the four per-viewport cells, and the button that clears them all
       rows.unshift(el('li', { className: 'cc-vpo-head', dataset: { vpoHead: '' } }, el('span', { className: 'cc-vpo-title' }, t('vp.ovr.head')),
@@ -66,6 +72,8 @@ export function mountCadLayers(mc) {
       rows.push(el('li', { className: 'cc-vpo-foot' }, clearAllButton({ doc, el, t, vctx, say: status })));
     }
     ui.layers.replaceChildren(...rows);
+    CS.lmOpenVersion = doc.version;
+    LM.markSelection(ui.layers, true);
     if (ui.layerGroupPick) {   // which group the current layer is in; rows can also be dragged onto a group
       const on = groupsOf(doc).length > 0;
       ui.layerGroupPick.parentElement.hidden = !on;
@@ -111,17 +119,18 @@ export function mountCadLayers(mc) {
       const colorIn = colorButton({ value: l.color, label: t('app.layer.colour', { name: l.name }), doc, dataset: { layerColor: l.name } });   // FX.843: our own color dialog
       colorIn.addEventListener('change', () => doc.setLayer(l.name, { color: colorIn.colorValue }));
       const flag = (key, on, icon, offIcon, label) => {
-        const b = el('button', { type: 'button', className: 'cc-flag', 'aria-pressed': String(on), title: label, 'aria-label': t('app.layer.flag', { label, name: l.name }) }, el('i', { className: 'bi bi-' + (on ? icon : offIcon), 'aria-hidden': 'true' }));   // i18n-ignore: icon class
+        const b = el('button', { type: 'button', className: 'cc-flag' + (key === 'frozen' || key === 'plot' ? ' cc-flag-fold' : ''), 'aria-pressed': String(on), title: label, 'aria-label': t('app.layer.flag', { label, name: l.name }) }, el('i', { className: 'bi bi-' + (on ? icon : offIcon), 'aria-hidden': 'true' }));   // i18n-ignore: icon class
         b.addEventListener('click', () => {
           if (key === 'on' && l.name === doc.current.layer && l.on) { status(t('app.current_layer_make_another')); return; }
           doc.setLayer(l.name, { [key]: !l[key] });
         });
         return b;
       };
-      const li = el('li', { className: (cur ? 'is-current ' : '') + (!l.on || l.frozen ? 'is-off' : ''), dataset: { layerRow: l.name }, draggable: 'true', onDragstart: (ev) => { ev.dataTransfer.setData('application/x-cc-layer', l.name); const ids = []; for (const [id, e] of doc.entities) if (e.layer === l.name && ids.length < 50000) ids.push(id); if (ids.length) ev.dataTransfer.setData('application/x-cadcraft-ids', JSON.stringify(ids)); ev.dataTransfer.effectAllowed = 'copyMove'; } },   // MW.379: the layer's objects can be dropped on a selection set (selsets-ui.js DRAG_TYPE)
+      const parts = LM.rowParts(l);
+      const li = el('li', { className: (cur ? 'is-current ' : '') + (!l.on || l.frozen ? 'is-off' : ''), dataset: { layerRow: l.name }, draggable: 'true', onDragover: (ev) => LM.dropOn(ev, l.name), onDragleave: (ev) => LM.dropOn(ev, l.name), onDrop: (ev) => LM.dropOn(ev, l.name), onContextmenu: (ev) => LM.rowMenu(ev, l.name), onDragstart: (ev) => { ev.dataTransfer.setData('application/x-cc-layer', l.name); const ids = []; for (const [id, e] of doc.entities) if (e.layer === l.name && ids.length < 50000) ids.push(id); if (ids.length) ev.dataTransfer.setData('application/x-cadcraft-ids', JSON.stringify(ids)); ev.dataTransfer.effectAllowed = 'copyMove'; } },   // MW.379: the layer's objects can be dropped on a selection set (selsets-ui.js DRAG_TYPE)
         el('button', { type: 'button', className: 'cc-layer-cur', title: cur ? t('app.current_layer') : t('app.make_current'), 'aria-label': t(cur ? 'app.layer.current_aria' : 'app.layer.make_current_aria', { name: l.name }), onClick: () => setCurrent(l.name) }),
         el('span', { className: 'cc-swatch', style: 'background:' + swatch(l.color), title: colorLabel(l.color) }, colorIn),
-        el('button', { type: 'button', className: 'cc-layer-name', title: l.name, onClick: () => setCurrent(l.name) }, l.name),
+        el('span', { className: 'cc-layer-nm' }, parts.caret, el('span', { className: 'cc-layer-nmw' }, el('button', { type: 'button', className: 'cc-layer-name', title: l.name, onClick: () => setCurrent(l.name) }, l.name), parts.ov), parts.marker),   // VX.2: caret, object count, selection marker, "move selection here"
         el('span', { className: 'cc-layer-flags' },
           flag('on', !l.on, 'eye-slash', 'eye', l.on ? t('app.turn_off') : t('app.turn_on')),
           flag('frozen', l.frozen, 'snow', 'snow', l.frozen ? t('app.layer.thaw') : t('app.layer.freeze')),

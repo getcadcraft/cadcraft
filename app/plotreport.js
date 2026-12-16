@@ -9,6 +9,7 @@ import { t } from './i18n.js';
 export function pdfNotes(report) {
   const out = [];
   if (!report) return out;
+  if (report.blockProps !== undefined) out.push(report.blockProps ? t('plotpdf.blockprops', { n: report.blockProps }) : t('plotpdf.blockprops_none'));   // MW.834
   if (report.layers) out.push(t('plotpdf.layers', { n: report.layers }));
   if (report.fonts && report.fonts.length) out.push(t('plotpdf.fonts', { fonts: report.fonts.map((f) => f.font).join(', ') }));
   for (const n of report.fontNotes || []) out.push(t('plotpdf.fontnote.' + n.code, { font: n.font, styles: n.styles.join(', ') }));

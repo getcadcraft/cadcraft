@@ -619,7 +619,7 @@ def('WALLHOLDDIM', [], async (c) => {
   if (Math.abs(ua[0] * ub[1] - ua[1] * ub[0]) > 0.01) { c.print(t('plan2d.tool.hold.parallel')); return; }
   const m = [(la.a[0] + la.b[0]) / 2 - lb.a[0], (la.a[1] + la.b[1]) / 2 - lb.a[1]], value = Math.abs(m[0] * -ub[1] + m[1] * ub[0]);
   addHold(c, b, { id: holdId(), kind: 'dim', dim: a.w.g + '|' + b.w.g, value });
-  c.print(t('plan2d.tool.holddim.done', { v: Math.round(value / k * 1e4) / 1e4 }));
+  c.print(t('plan2d.tool.holddim.done', { v: (c.engine?.fmtDistance ? c.engine.fmtDistance(value / k) : Math.round(value / k * 1e4) / 1e4) }));
 }, { help: () => t('plan2d.tool.holddim.help') });
 
 def('WALLGRID', [], async (c) => {
@@ -668,10 +668,10 @@ def('WALLHOLDS', [], async (c) => {
   if (!list.length) { c.print(t('plan2d.tool.holds.none')); return; }
   const k = unitsToMm(c.doc);
   for (const { w, h } of list) {
-    c.print(h.kind === 'dim' ? t('plan2d.tool.holds.dim', { id: w.id, v: Math.round(h.value / k * 1e4) / 1e4 })
+    c.print(h.kind === 'dim' ? t('plan2d.tool.holds.dim', { id: w.id, v: (c.engine?.fmtDistance ? c.engine.fmtDistance(h.value / k) : Math.round(h.value / k * 1e4) / 1e4) })
       : h.kind === 'end' ? t('plan2d.tool.holds.end', { id: w.id, end: h.end, tag: h.to.grid })
         : h.to?.grid !== undefined ? t('plan2d.tool.holds.grid', { id: w.id, tag: h.to.grid })
-          : t('plan2d.tool.holds.line', { id: w.id, off: Math.round((h.off || 0) / k * 1e4) / 1e4 }));
+          : t('plan2d.tool.holds.line', { id: w.id, off: (c.engine?.fmtDistance ? c.engine.fmtDistance((h.off || 0) / k) : Math.round((h.off || 0) / k * 1e4) / 1e4) }));
   }
 }, { help: () => t('plan2d.tool.holds.help') });
 

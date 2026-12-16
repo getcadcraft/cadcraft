@@ -1,5 +1,6 @@
 - Read and write an IDF 3.0 board file and its library file: outline with cut-outs, arcs and circles, drilled holes, keep-outs for parts, copper and vias, placements, component outlines with heights. Board, Open a board file; Files. {#boardlink-idf}
 - Read and write IDX messages (unverified: not checked against the IDX specification): a baseline of the whole board, a change message for one proposal and the answer to it. Proposals, Save as an IDX change. {#boardlink-idx}
+- Make a printable box for the board in PartCraft: a box and lid with posts under the chosen holes and an opening in the nearest wall for each picked part, with the board standing on the posts. Box for this board, Make the box. {#boardlink-box}
 - Place the board in PartCraft: the board with its holes and one body per component as real part features, keep-outs as see-through bodies. Board, Place the board in the part. {#boardlink-bodies}
 - Propose a change from the electrical or the mechanical side: outline, a hole added, moved, resized or removed, a keep-out, a moved component. Propose a change. {#boardlink-changes}
 - Accept or refuse a proposal with a comment; a proposal that no longer fits the board is flagged, and the side that proposed cannot accept. Proposals. {#boardlink-changes}

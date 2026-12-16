@@ -109,11 +109,27 @@ In Studio the file is read back through the same file path it was written to; th
 The CadCraft MCP server (`cadcraft-mcp`) and command line (`cadcraft`) run CadCraft's own drawing code in Node.js, with no window. They need Node.js 20 or newer.
 
 - **The MCP server** works only inside the folders you name, and only with the permissions you give it: `npx @getcadcraft/mcp --root ~/Drawings --allow read,edit`. Without `--root` it can't open any file; without `--allow` it can only read. It can also read IFC models, takeoffs and the markups in PDF sets.
-- **The command line** is for your own scripts: `cadcraft info plan.dwg`, `cadcraft run cleanup.scr plan.dwg -o plan-clean.dwg`, `cadcraft convert plan.dwg plan.dxf`, `cadcraft plot plan.dwg plan.pdf --all`, `cadcraft plot house.ifc sheets.pdf --all-levels` (a BimCraft model: one numbered plan sheet per level in one PDF; `--levels "Level 1,Level 2"`, `--skip-empty`, `--prefix A- --start 101`), `cadcraft plot plan.dwg plan.svg`, `cadcraft check plan.dwg --rules rules.json`. Several files at once: `cadcraft convert *.dwg out --to dxf`, `cadcraft plot *.dwg pdfs --to pdf`, `cadcraft check *.dwg --rules rules.json`, and one script over many drawings: `cadcraft run cleanup.scr *.dwg out --to dwg` (or `--in-place`). Each drawing passes or fails on its own, nothing is written for one that fails, and the call ends with one exit code: 0 all passed, 1 some failed, 2 wrong use. Add `--json` for output a program can read.
+- **The command line** is for your own scripts: `cadcraft info plan.dwg`, `cadcraft run cleanup.scr plan.dwg -o plan-clean.dwg`, `cadcraft convert plan.dwg plan.dxf`, `cadcraft plot plan.dwg plan.pdf --all`, `cadcraft plot house.ifc sheets.pdf --all-levels` (a BimCraft model: one numbered plan sheet per level in one PDF; `--levels "Level 1,Level 2"`, `--skip-empty`, `--prefix A- --start 101`), `cadcraft plot plan.dwg plan.svg`, `cadcraft check plan.dwg --rules rules.json`. Several files at once: `cadcraft convert *.dwg out --to dxf`, `cadcraft plot *.dwg pdfs --to pdf`, `cadcraft check *.dwg --rules rules.json`, and one script over many drawings: `cadcraft run cleanup.scr *.dwg out --to dwg` (see below). Add `--json` for output a program can read.
 
 :::note
 If `npx @getcadcraft/mcp` says the package is not found, it has not been published yet. News on getcadcraft.com will say when it is.
 :::
+
+### One script over many drawings (0.15, in the lab)
+
+One call runs the same script (`.scr`) or LISP file (`.lsp`) on each drawing in turn.
+
+1. Write the script. A `.scr` file reads as you would type it at the command line: a space or a new line is Enter.
+2. Try it on one drawing first: `cadcraft run cleanup.scr plan.dwg -o trial.dwg`, then open `trial.dwg` and look.
+3. Run it on all of them, with a folder last: `cadcraft run cleanup.scr a.dwg b.dwg c.dwg out`. The folder is made if it is missing, and each result keeps its drawing's name. To change the drawings themselves, use `--in-place` instead of the folder.
+4. Read the last line (how many files had problems) or the exit code.
+
+- **The kind of file.** Results are the same kind as the drawings. `--to dwg` or `--to dxf` picks another; you must give it when DWG and DXF files are mixed.
+- **A drawing that fails** (it cannot be read, the script hits an error, or the script ends while a command is still asking for something) gets nothing written, and the others still run. With one drawing, a script that ends while a command is asking cancels that command and still saves.
+- **Exit code.** 0: every drawing passed. 1: at least one failed, or a file such as the script could not be read. 2: the call was wrong, for example `-o` with several drawings, or two drawings with the same name going into one folder. A wrong call writes nothing.
+- **Existing files** with the same names in the folder are replaced without asking. With `--in-place`, keep a copy of the drawings first.
+- **Wildcards** such as `*.dwg` are filled in by the shell on macOS and Linux. On Windows, give the file names one by one.
+- **Not tried yet:** batches of hundreds of drawings.
 
 ## On a server with no display
 
@@ -154,6 +170,7 @@ A program of your own can connect to CadCraft through **CadCraft Studio** on the
 | `final` | `true` on the last `drag` notice of a drag. While a drag goes on there is at most one notice every 250 ms. |
 | `at` | When it happened (date and time, UTC). |
 
+- **What you do by hand.** Clicking or picking something sends a `selection` notice with its ids. Dragging something so that the file changes sends a `drag` notice with `final: true` when you let go. Moving or turning the view, or a box selection, sends no `drag`.
 - **Choosing what you get.** Call the tool `changes_watch` with `kinds` and/or `apps` to hear only those; call it with nothing to hear everything again.
 - **After a break.** Call `changes_since` with the last `seq` you saw. It returns the notices of the last five minutes after that number, with `missed: true` when older ones were already dropped: then read the file again with the app's read tools.
 

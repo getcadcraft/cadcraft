@@ -72,6 +72,8 @@ Values the block marks as preset, and constant ones, are not asked for. They tak
 
 The drawing shows the new value at once. Each change is one step: {{key:Mod+Z}} undoes it.
 
+A PDF plot can carry these values as data: see [Block attributes as PDF properties](topic:plot-pdf#block-attributes-as-pdf-properties).
+
 **The attribute editor.** Double-click a reference with attributes (or {{cmd:EATTEDIT}}): the {{ui:Edit attributes}} dialog
 lists every tag with its prompt and value. Type new values; click a row to change that attribute's {{ui:Height}},
 {{ui:Rotation}}, {{ui:Width factor}}, {{ui:Justify}}, {{ui:Layer}}, {{ui:Color}} and {{ui:Invisible}} for this reference only.

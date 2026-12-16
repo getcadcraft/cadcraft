@@ -92,7 +92,7 @@ With one or more pictures selected, the {{ui:Properties}} panel has an **Adjust 
 
 A picture with an adjustment is plotted to PDF as you see it on screen (it is stored again with the colors changed); a picture without one is plotted exactly as before. A picture with an adjustment keeps it when clipped, see-through or pasted.
 
-Not kept in DXF: a DXF saves a picture as its frame only, with or without adjustments. The same five settings work on what a sheet viewport shows: see [Set up a sheet with a title block and viewports](topic:sheets-and-viewports). Curves, levels and sharpening are not part of this. PDF underlays keep their own Fade and Contrast.
+In a saved DXF, 2000 and later writes the picture with its settings as a DWG does; R12 has no pictures and saves the frame only. The same five settings work on what a sheet viewport shows: see [Set up a sheet with a title block and viewports](topic:sheets-and-viewports). Curves, levels and sharpening are not part of this. PDF underlays keep their own Fade and Contrast.
 
 ## Plot pictures
 
@@ -103,7 +103,8 @@ Pictures go into the PDF as pictures, at their own resolution and under the line
 | Format | Pictures |
 |---|---|
 | DWG (every version) | As pictures (IMAGE), with their clip |
-| DXF | As their frames with the file name; the save says so |
+| DXF 2000 and later | As pictures (IMAGE), with their clip |
+| DXF R12 | As their frames with the file name; the save says so |
 
 ## Objects from other programs (OLE)
 

@@ -16,7 +16,7 @@ import { linkCandidates } from './xref-open.js';
 
 const EXT = /\.(dwg|dxf|cbor)$/i;
 
-export function installXrefPanel({ root, el, t, doc, print, fileHost, readDrawing, pickDrawing, hostFile = () => null, redraw = () => {}, focusCommandLine = () => {}, lockMe = () => ({}), win = window }) {
+export function installXrefPanel({ root, el, t, doc, print, fileHost, readDrawing, pickDrawing, hostFile = () => null, redraw = () => {}, focusCommandLine = () => {}, lockMe = () => ({}), attach = null, win = window }) {
   const desk = () => (fileHost?.desktop && typeof fileHost.desktop.readFile === 'function' ? fileHost.desktop : null);
   const hostPath = () => (desk() ? hostFile()?.path || null : null);
 
@@ -194,7 +194,7 @@ export function installXrefPanel({ root, el, t, doc, print, fileHost, readDrawin
     const body = el('tbody', {});
     const status = el('p', { className: 'cc-note', 'aria-live': 'polite', dataset: { xrefStatus: '' } });
     const btn = (key, label, cls = 'btn-line') => el('button', { type: 'button', className: cls + ' btn-sm-cc', dataset: { xrefDo: key } }, label);
-    const reload = btn('reload', t('opt.reload')), change = btn('path', t('xref.panel.changepath')), kind = btn('kind', t('xref.panel.makeoverlay')),
+    const add = btn('attach', t('xref.panel.attach')), reload = btn('reload', t('opt.reload')), change = btn('path', t('xref.panel.changepath')), kind = btn('kind', t('xref.panel.makeoverlay')),
       edit = btn('edit', t('xref.panel.edit')), detach = btn('detach', t('opt.detach'), 'btn-line btn-danger'), bind = btn('bind', t('opt.bind')), find = btn('find', t('xref.panel.find'), 'btn-plot'), close = btn('close', t('xref.panel.close'));
     const pathBox = el('input', { type: 'text', className: 'form-control', style: 'flex:1 1 16rem;background:var(--sheet-2,#fff)', 'aria-label': t('xref.panel.col.path'), dataset: { xrefPath: '' } });
     const pathRow = el('div', { className: 'cc-row', style: 'gap:.4rem;flex-wrap:wrap;margin-top:.4rem' }, pathBox, btn('setpath', t('xref.panel.setpath')), btn('choose', t('xref.panel.choosefile')));
@@ -295,7 +295,7 @@ export function installXrefPanel({ root, el, t, doc, print, fileHost, readDrawin
       el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-xref-h' }, t('toolbar.xref'))),
       el('div', { className: 'cc-ask-text' },
         el('div', { style: 'max-height:50vh;overflow:auto' }, table),
-        el('div', { className: 'cc-row', style: 'gap:.4rem;flex-wrap:wrap;margin-top:.6rem' }, find, reload, edit, change, kind, detach, bind),
+        el('div', { className: 'cc-row', style: 'gap:.4rem;flex-wrap:wrap;margin-top:.6rem' }, attach ? add : null, find, reload, edit, change, kind, detach, bind),
         pathRow, el('p', { className: 'cc-note' }, t('xref.panel.note')), status),
       el('div', { className: 'cc-plot-foot dlg-foot-cc' }, close));
 
@@ -305,6 +305,7 @@ export function installXrefPanel({ root, el, t, doc, print, fileHost, readDrawin
         const key = e.target.closest('button[data-xref-do]')?.dataset.xrefDo;
         if (!key || busy) return;
         if (key === 'close') { dlg.close(); return; }
+        if (key === 'attach') { dlg.close(); await attach(); return; }   // XATTACH itself: one file or several, then the point in the drawing
         busy = true;
         try { await act[key](); } catch (err) { say(t('xref.panel.failed', { why: String(err?.message || err) })); } finally { busy = false; }
         doc.emitLayers?.();

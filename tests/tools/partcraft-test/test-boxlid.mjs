@@ -630,10 +630,149 @@ section('MW.644 the lid seated on the box does not cut into it');
     ok(Math.abs(over) < 0.01, `${name}: seated lid overlaps the box by ${over.toFixed(5)} mm3`);
   }
 }
+const solidOf = (mesh, c, move) => {
+  const map = new Map(), pos = [], tri = [];
+  for (let i = 0; i < mesh.indices.length; i++) { const v = mesh.indices[i]; if (!c.v.has(v)) continue; if (!map.has(v)) { map.set(v, map.size); pos.push(...move(mesh.positions[v * 3], mesh.positions[v * 3 + 1], mesh.positions[v * 3 + 2])); } tri.push(map.get(v)); }
+  const m = new M.Mesh({ numProp: 3, vertProperties: new Float32Array(pos), triVerts: new Uint32Array(tri) }); m.merge();
+  return new M.Manifold(m);
+};
+const same = (x, y, z) => [x, y, z];
+section('MW.740 latches: volumes, one solid per piece, seated without a clash');
+{
+  const base = { length: 60, width: 40, height: 30, latch: true };
+  for (const style of ['plug', 'cap', 'flat']) for (const radius of [0, 4]) for (const latchSides of ['long', 'short']) {
+    const { r, c, f } = two({ ...base, style, radius, latchSides }), F = BL.boxlidFacts(f);
+    ok(near(c[0].vol / F.box, 1, radius ? tol : 1e-5) && near(c[1].vol / F.lid, 1, radius ? tol : 1e-4), `${style} r${radius} ${latchSides}: box ${c[0].vol.toFixed(2)}/${F.box.toFixed(2)}, lid ${c[1].vol.toFixed(2)}/${F.lid.toFixed(2)}`);
+    // seated: the lid turned over about its first axis on to the rim
+    const mid = (c[1].lo[0] + c[1].hi[0]) / 2;
+    const seated = solidOf(r.mesh, c[1], (x, y, z) => [x - mid, f.height + f.thick - y, -z]), box = solidOf(r.mesh, c[0], same);
+    const over = box.intersect(seated).volume();
+    ok(Math.abs(over) < 0.01, `${style} r${radius} ${latchSides}: seated lid overlaps the box by ${over.toFixed(5)} mm3`);
+    // and lifted 1 mm the barb meets the catch: that is the latch
+    const lifted = box.intersect(seated.translate([0, 1, 0])).volume();
+    ok(lifted > 0.5, `${style} r${radius} ${latchSides}: lifted 1 mm the hooks catch (${lifted.toFixed(2)} mm3)`);
+  }
+  const one = two({ ...base, style: 'flat', radius: 0, latchCount: 1 }), F1 = BL.boxlidFacts(one.f);
+  ok(near(one.c[0].vol, F1.box, 0.02) && near(one.c[1].vol, F1.lid, 0.02), 'one latch: exact volumes');
+  const zs = [...one.c[0].v].map((v) => one.r.mesh.positions[v * 3 + 2]);
+  ok(near(Math.max(...zs) - Math.min(...zs), 40.8, 1e-4), 'one catch stands 0.8 out on one long side only: box ' + (Math.max(...zs) - Math.min(...zs)).toFixed(3) + ' deep');
+  const L = CL.latchFacts(one.f);
+  ok(near(L.length, 10.8, 1e-12) && near(L.deflection, 0.6, 1e-12) && near(L.strain, 150 * 1.2 * 0.6 / (10.8 * 10.8), 1e-12), 'strain ' + L.strain.toFixed(4) + ' %');
+  const sh = two({ ...base, latchSides: 'short', gap: 10 });
+  ok(near(sh.c[1].lo[0] - sh.c[0].hi[0], 10, 1e-3), 'the gap is kept past the catch on a short side: ' + (sh.c[1].lo[0] - sh.c[0].hi[0]).toFixed(4));
+  const w = two({ ...base, latchWidth: 16, wall: 3 }); ok(w.c.length === 2 && CL.latchFacts(w.f).width === 16, 'wider hook, thicker wall');
+  refuse({ ...base, height: 6 }, /too low for this hook: it must be at least 13 mm/, '6 mm tall box');
+  refuse({ ...base, style: 'snap' }, /plug, cap and flat/, 'snap');
+  refuse({ ...base, style: 'slide' }, /plug, cap and flat/, 'slide');
+  refuse({ ...base, style: 'both' }, /plug, cap and flat/, 'both');
+  refuse({ latch: true, style: 'screw', length: 60, width: 60, radius: 30 }, /plug, cap and flat/, 'screw');
+  refuse({ latch: true, style: 'plug', length: 60, width: 60, radius: 30 }, /round box/, 'round box');
+  refuse({ ...base, wall: 0.8, depth: 3 }, /wall is too thin for this catch/, 'thin wall');
+  refuse({ ...base, latchCatch: 0.2 }, /would not hold/, 'catch no deeper than the clearance');
+  refuse({ ...base, latchLength: 4 }, /hook is too short/, 'short hook');
+  refuse({ ...base, latchWidth: 60 }, /too little straight wall/, 'hook wider than the side');
+  refuse({ ...base, latchAllow: 0.5 }, /passes the allowed 0.5 %/, 'strain over the typed limit');
+  ok(okAll(build(mk({ ...base, latchAllow: 2 }).part)), 'within the typed limit builds');
+}
+section('MW.740 stacking: foot and tray, the upper box in the lower lid');
+{
+  for (const style of ['plug', 'cap', 'both', 'flat', 'snap', 'screw']) {
+    const round = style === 'screw' ? { length: 60, width: 60, radius: 30 } : { length: 60, width: 40 };
+    const props = { style, ...round, height: 30, depth: style === 'snap' ? 8 : 4, stack: true };
+    const { r, c, f } = two(props), F = BL.boxlidFacts(f);
+    if (style !== 'screw') ok(near(c[0].vol / F.box, 1, tol) && near(c[1].vol / F.lid, 1, tol), `${style}: box ${c[0].vol.toFixed(1)}/${F.box.toFixed(1)}, lid ${c[1].vol.toFixed(1)}/${F.lid.toFixed(1)}`);
+    ok(near(c[1].lo[1], 0, 1e-4), style + ': the lid rests on the bed');
+    // the lid seated, rim up, its plate on the box rim; then a second box standing in the rim
+    const mid = (c[1].lo[0] + c[1].hi[0]) / 2, flip = !(style === 'flat');
+    const plateTop = f.height + f.thick;
+    const lidSeated = flip ? solidOf(r.mesh, c[1], (x, y, z) => [x - mid, plateTop + 2 - y, -z]) : solidOf(r.mesh, c[1], (x, y, z) => [x - mid, f.height + y, z]);
+    const upper = solidOf(r.mesh, c[0], (x, y, z) => [x, y + plateTop, z]);
+    ok(upper.intersect(lidSeated).volume() < 0.01, `${style}: the upper box does not clash with the lid below (${upper.intersect(lidSeated).volume().toFixed(5)} mm3)`);
+    // the typed gap, sideways: slide the upper box by less than it, then by more
+    ok(upper.translate([0.19, 0, 0]).intersect(lidSeated).volume() < 0.01 && upper.translate([0.3, 0, 0]).intersect(lidSeated).volume() > 0.05, style + ': 0.2 mm of play between the foot and the rim');
+  }
+  const q = two({ length: 60, width: 40, radius: 0, stack: true, stackDepth: 3, stackGap: 0.4, floor: 4 }), Fq = BL.boxlidFacts(q.f);
+  ok(near(q.c[0].vol, Fq.box, 0.02) && near(q.c[1].vol, Fq.lid, 0.02) && near(Fq.stack.foot[0], 56.8, 1e-9) && near(Fq.stack.tray[0], 57.6, 1e-9), 'typed depth 3 and gap 0.4: foot 56.8, rim 57.6 inside');
+  const both = two({ length: 60, width: 40, latch: true, stack: true }); ok(both.c.length === 2, 'latches and stacking together: two pieces');
+  const fl = two({ length: 60, width: 40, style: 'flat', latch: true, stack: true }); ok(fl.c.length === 2, 'flat with both: two pieces');
+  const posts = two({ stack: true, posts: 4, lidHole: 'countersunk' }); ok(posts.c.length === 2, 'with screw posts');
+  refuse({ stack: true, style: 'slide' }, /sliding lid takes no stacking tray/, 'slide');
+  refuse({ stack: true, style: 'slide', wall: 1.5 }, /sliding lid takes no stacking tray/, 'slide: the tray is refused before the groove');
+  refuse({ latch: true, style: 'slide', wall: 1.5 }, /plug, cap and flat/, 'slide: the latches are refused before the groove');
+  refuse({ stack: true, stackDepth: 20 }, /tray is too deep/, 'too deep');
+  refuse({ stack: true, wall: 1.5, floor: 2 }, /would cut through/, 'foot through the cavity');
+  ok(okAll(build(mk({ stack: true, wall: 1.5, floor: 3 }).part)), 'a thicker floor takes the foot with a thin wall');
+}
+section('MW.740 file: version, round trip, follows the sizes, tampered');
+{
+  const props = { length: 60, width: 40, floor: 4, latch: true, latchCount: 1, latchSides: 'short', latchLength: 14, stack: true, stackDepth: 2.5, stackGap: 0.3 };
+  const { part, f } = mk(props), txt = P.toJSON(part), j = JSON.parse(txt), g = P.readPart(txt).features.find((q) => q.type === 'boxlid');
+  ok(j.version >= 95 && Object.entries(props).every(([k, v]) => g[k] === v), `version ${j.version}, fields kept`);
+  const a = build(part), b = build(P.readPart(txt)); ok(okAll(b) && near(a.stats.volume, b.stats.volume, 1e-6), 'reopened solid is the same');
+  const v0 = a.stats.volume; f.height = 40; f.wall = 3; const r = build(part), c = comps(r.mesh), F = BL.boxlidFacts(f);
+  ok(okAll(r) && near(c[0].vol / F.box, 1, tol) && near(c[1].vol / F.lid, 1, tol) && r.stats.volume > v0, 'height and wall changed: latches and tray follow');
+  for (const [k, v] of [['latch', 'yes'], ['latch', false], ['latchCount', 1], ['stackDepth', 2], ['stack', 1]]) {
+    const o = JSON.parse(P.toJSON(mk({ style: 'plug' }).part)); o.features[0][k] = v;
+    let err = null; try { P.readPart(JSON.stringify(o)); } catch (e) { err = e.message; }
+    ok(err, `stray or bad ${k} refused: ${err}`);
+  }
+  for (const [k, v] of [['latchCount', 3], ['latchSides', 'all'], ['latchThick', 0]]) {
+    const o = JSON.parse(P.toJSON(mk({ latch: true }).part)); o.features[0][k] = v;
+    let err = null; try { P.readPart(JSON.stringify(o)); } catch (e) { err = e.message; }
+    ok(err, `bad ${k} refused`);
+  }
+}
 section('Exact Solids: not built there');
 {
   const KB = await import(DEV + 'krn-build.js');
   ok(!KB.KRN_BUILT.has('boxlid'), 'boxlid is not in KRN_BUILT: the part falls back to the mesh kernel');
+}
+section('Screw-on and bayonet caps with a tether');
+{
+  const C = await import(DEV + 'boxlid-caps.js');
+  const edgesClosed = (mesh) => {   // every edge is used twice, once each way
+    const I = mesh.indices, use = new Map();
+    for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) { const a = I[i + k], b = I[i + (k + 1) % 3], key = a < b ? a + ',' + b : b + ',' + a; const u = use.get(key) || [0, 0]; u[a < b ? 0 : 1]++; use.set(key, u); }
+    return [...use.values()].every(([x, y]) => x === 1 && y === 1);
+  };
+  const round = { length: 50, width: 50, radius: 25, height: 30 };
+  const seated = (f, extra = 0, turn = 0) => {   // the box and the cap turned back onto its neck: the volume they share
+    const hollow = M.Manifold.difference(M.Manifold.cylinder(30, 25, 25, 64), M.Manifold.cylinder(30, 23, 23, 64).translate([0, 0, 2]));
+    const made = C.capSolids(M, (x) => x, f, hollow, { res: 64 });
+    const cap = made.lid.translate([0, 0, -(30 + f.thick)]).rotate([180, 0, 0]).rotate([0, 0, turn]).translate([0, 0, extra]);
+    return made.box.intersect(cap).volume();
+  };
+  for (const props of [{ style: 'screwcap' }, { style: 'bayonet' }, { style: 'bayonet', lugs: 3, lugW: 4 }, { style: 'screwcap', tether: true }, { style: 'bayonet', tether: true }, { style: 'screwcap', tether: true, grip: 'knurl' }, { style: 'bayonet', tether: true, grip: 'flats' }]) {
+    const tag = JSON.stringify(props), { part, f } = mk({ ...round, ...props }), r = build(part);
+    ok(okAll(r), tag + ' builds: ' + [...r.results.values()].map((x) => x.message || x.status));
+    ok(comps(r.mesh).length === 2 && edgesClosed(r.mesh), tag + ': two closed pieces (the cap, strip and ring are one), ' + comps(r.mesh).length);
+    ok(seated(f) < 1e-6, tag + ': the seated cap shares no volume with the box, ' + seated(f));
+    ok(P.fileVersion(part) === P.VERSION, tag + ': the file says the newest version');
+    const back = P.readPart(P.toJSON(part)).features[0];
+    ok(Object.keys(props).every((k) => back[k] === props[k]), tag + ': save and reopen keeps it');
+    const v = r.stats.volume; const g = P.readPart(P.toJSON(part)); g.features[0].height = 36; const r2 = build(g);
+    ok(okAll(r2) && r2.stats.volume > v + 100, tag + ': a new height rebuilds');
+  }
+  const s = mk({ ...round, style: 'screwcap' }).f, b = mk({ ...round, style: 'bayonet' }).f;
+  ok(seated(s, 0.15) < 1e-6 && seated(s, 0.6) > 1, 'screw-on: moved along the axis within the flank gap clears (0.2 radial = 0.2 axial on 45 degree flanks), well past it the threads meet');
+  ok(seated(b, 0.19) < 1e-6 && seated(b, 0.3) > 0.1, 'bayonet: 0.2 mm above each lug as typed');
+  ok(seated(b, 0, 45) < 1e-6 && seated(b, 0, -10) > 0.1, 'bayonet: turns back toward the way in (anticlockwise), and the slot end stops it');
+  ok(seated(b, 12, 90) < 1e-6, 'bayonet: at the way in the cap lifts off along the axis');
+  ok(seated(b, 1, 45) > 0.1, 'bayonet: half way round it cannot be lifted off');
+  const b4 = mk({ ...round, style: 'bayonet', clearance: 0.4 }).f;
+  ok(seated(b4, 0.39) < 1e-6 && seated(b4, 0.5) > 0.1, 'bayonet: a typed clearance of 0.4 is what is built');
+  ok(C.capFacts(mk({ ...round, style: 'screwcap', tether: true }).f).tether.length > 30, 'the worked-out strip length');
+  const why = (props, re) => { const { part } = mk({ ...round, ...props }); const x = [...build(part).results.values()][0]; ok(x.status === 'error' && re.test(x.message), JSON.stringify(props) + ' refused: ' + x.message); };
+  why({ style: 'screwcap', radius: 4 }, /needs a round box/);
+  why({ style: 'bayonet', posts: 4 }, /no screw posts/);
+  why({ style: 'screwcap', stack: true }, /no latches or stacking/);
+  why({ style: 'bayonet', lugs: 3, lugW: 12 }, /lugs are too wide/);
+  why({ style: 'screwcap', height: 9 }, /too low for this cap/);
+  why({ style: 'screwcap', tether: true, tetherLen: 5 }, /too short to take the cap off/);
+  why({ style: 'bayonet', tether: true, tetherT: 3 }, /no thicker than the lid/);
+  const o = JSON.parse(P.toJSON(mk({ ...round, style: 'screwcap' }).part)); o.features[0].lugs = 2;
+  let err = null; try { P.readPart(JSON.stringify(o)); } catch (e) { err = e.message; }
+  ok(/cap or tether/.test(err), 'a stray cap field is refused: ' + err);
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

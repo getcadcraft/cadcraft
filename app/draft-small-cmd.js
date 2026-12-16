@@ -13,7 +13,7 @@
 import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
 import { deg } from './geom.js';
-import { basePoint, pastePreview } from './clipboard.js';
+import { basePoint, pastePreview, pasteScale, pasteMatrix } from './clipboard.js';
 import { txEntity, mTranslate } from './geom.js';
 import {
   walker, dividePoints, measurePoints, markEntities, boundaryPolys, endInfo, blendCurve, chspaceEntities, chspaceScale,
@@ -147,13 +147,15 @@ def('PASTEBLOCK', [], async (c) => {
   const base = basePoint(clip, c.host.settings?.pasteBase);
   const look = pastePreview(clip);
   c.engine.lastPoint = base;
-  c.preview((cur) => look.map((e) => txEntity(e, mTranslate(cur.x - base.x, cur.y - base.y))));
+  const s = pasteScale(c.doc, clip);
+  c.preview((cur) => look.map((e) => txEntity(e, pasteMatrix(cur.x - s * base.x, cur.y - s * base.y, s))));
   const p = await c.point(t('cmd.pasteclip.specify_insertion_point'));
   c.preview(null);
   if (!p || p.option) return;
   const r = c.doc.change('PASTEBLOCK', () => pasteAsBlock(c.doc, clip, p, base));
   c.host.setSelection(new Set([r.id]));
   c.print(t('dsmall.pasteblock.done', { n: r.n, block: r.name }));
+  if (r.note) c.print(r.note);
 }, { keepSelection: true, help: () => t('dsmall.pasteblock.help') });
 
 def('BLOCKREPLACE', [], async (c) => {

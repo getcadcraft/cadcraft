@@ -83,6 +83,12 @@ const SEGS_PER_CALL = 48;   // …and one that draws fewer segments than this pe
 /** A reference, or an object's lines, smaller than this on screen (device px, the diagonal of its box) is drawn as one stroke along that
  *  diagonal (and of several such in one half-pixel cell, one). */
 export const REF_DOT_PX = 1;
+/** PERF.28 (0.15): a picture of this many segments or more is drawn with a wider dot: an object under LOD_HEAVY_DOT px (its box diagonal) is the
+ *  one stroke along that diagonal too (a line that short IS its diagonal), so a drawing of 100,000 objects seen whole pays for the strokes
+ *  that show, not for every segment. Smaller pictures keep the one-pixel rule (nothing as large as a pixel is simplified). `view.lodDot` sets it by hand. */
+export const LOD_HEAVY_SEGS = 60000;
+export const LOD_HEAVY_DOT = 3;
+export const dotFor = (segs, hand) => (Number.isFinite(hand) && hand > 0 ? hand : segs >= LOD_HEAVY_SEGS ? LOD_HEAVY_DOT : REF_DOT_PX);
 /** Size classes of line batches (see LEVEL OF DETAIL above). */
 const NC = 18;
 /** The level a list with smallest class `t0` is drawn at when one of its units is k device px: 0 = everything in full. */
@@ -134,11 +140,29 @@ export class RunList {
     this.segs = 0;              // segments it draws, placed forms included
     this.farR = 0;              // the widest form placed in it: how far a point of one is from that form's origin, in this list's units
     this.placed = 0; this.shx = false;
+    this.stack = []; this.fx = { bm: null, cl: null }; this.special = 0;   // VX.6: blend modes and clipping masks (begin / end): the state a new run starts in, and how many runs only exist for it
     this.newRun();
   }
 
+  /** VX.6: the objects that follow, up to the matching end(), are drawn in blend mode `spec.bm` and / or clipped to `spec.clip.loops` (rings in this list's
+   *  coordinates). They go in runs of their own (the draw order stays: the run before and the run after are not merged), past maxRuns too. */
+  begin(spec) {
+    const f = this.fx;
+    this.stack.push(f);
+    this.fx = { bm: spec.bm || f.bm, cl: spec.clip ? [...(f.cl || []), spec.clip] : f.cl };
+    this.fresh();
+  }
+  end() { if (!this.stack.length) return; this.fx = this.stack.pop(); this.fresh(); }
+  /** A run in the current state: this one when it is still empty, else a new one. */
+  fresh() {
+    const r = this.run;
+    if (r.top === -1 && !r.lines.length && !r.fills.size && !r.texts.length && !r.masks.length && !r.refs.length && !r.over.size) { r.bm = this.fx.bm; r.cl = this.fx.cl; return; }
+    this.newRun();
+    this.special++;
+  }
+
   newRun() {
-    const run = { lines: [], fills: new Map(), masks: [], over: new Map(), mboxes: [], texts: [], refs: [], marks: [], top: -1, fb: emptyBox(), lb: emptyBox(), seq: this.runs.length, under: null };
+    const run = { lines: [], fills: new Map(), masks: [], over: new Map(), mboxes: [], texts: [], refs: [], marks: [], top: -1, fb: emptyBox(), lb: emptyBox(), seq: this.runs.length, under: null, bm: this.fx ? this.fx.bm : null, cl: this.fx ? this.fx.cl : null };
     this.run = run; this.runs.push(run); this.lastFill = null; this.cells.fill(0); this.pathNow.clear(); this.chunkNow.clear();
     return run;
   }
@@ -153,7 +177,7 @@ export class RunList {
   /** An item of category cat (0 fill, 1 lines, 2 text mask, 3 text) with box b is about to go in: the run it goes in. */
   at(cat, b = null) {
     let run = this.run;
-    if ((cat === 0 || cat === 2) && cat < run.top && this.runs.length < this.maxRuns && (!b || this.touch(b, false))) run = this.newRun();
+    if ((cat === 0 || cat === 2) && cat < run.top && this.runs.length - this.special < this.maxRuns && (!b || this.touch(b, false))) run = this.newRun();
     if (cat > run.top) run.top = cat;
     if ((cat === 1 || cat === 3) && b) this.touch(b, true);
     if (b && okBox(b)) { if (cat === 0) grow(run.fb, b); else if (cat === 1) grow(run.lb, b); }
@@ -187,11 +211,12 @@ export class RunList {
   // one look per colour × lineweight (mm; below 0 = default) × alpha, drawn 1 px wide unless lineweights are shown; a Path2D per
   // chunk of it and size class (`d`: the diagonal of the box of what is about to go in). → the batch
   pathFor(c, lw = -3, o = null, n = 1, d = Infinity) {   // n: the segments about to go in
-    const w = Number.isFinite(lw) && lw >= 0 ? lw : -3, a = alphaOf(o), look = c + '|' + w + '|' + a;
+    const w = Number.isFinite(lw) && lw >= 0 ? lw : -3, a = alphaOf(o), ends = o && (o.cap || o.join) ? '|' + (o.cap || '') + (o.join || '') + (o.miter || '') : '', look = c + '|' + w + '|' + a + ends;   // VX.8: an object's own caps and joins make a look of their own
     const cls = !(d < this.tTop) || a < 1 || !this.t0 ? NC - 1 : d < this.t0 ? 0 : Math.min(NC - 2, (Math.log2(d / this.t0) | 0) + 1), k = look + '/' + cls;
     const vc = this.chunkFor(look, n);
     let p = this.pathNow.get(k);
-    if (!p || p.ord !== vc.ord) { p = { path: this.mk(false, this.geo ? lookId(c, w, a) : 0), color: c, lw: w, alpha: a, n: 0, cls, look, ord: vc.ord }; this.run.lines.push(p); this.pathNow.set(k, p); }
+    const cv = ends && this.geo && (o.cap === 'butt' || o.cap === 'square' || o.join === 'miter' || o.join === 'bevel');   // VX.8b: the card draws round ends and corners itself; any other is the canvas's
+    if (!p || p.ord !== vc.ord) { p = { path: cv ? new Path2D() : this.mk(false, this.geo ? lookId(c, w, a) : 0), color: c, lw: w, alpha: a, n: 0, cls, look, ord: vc.ord, ...(ends ? { cap: o.cap, join: o.join, miter: o.miter } : {}), ...(cv ? { cv: true } : {}) }; this.run.lines.push(p); this.pathNow.set(k, p); }   // VX.8b: with the card, an object's own caps and joins stay a canvas path (`cv`): glpaint.js strokes it on the canvas, in its place in the order
     p.n += n; this.segs += n;
     return p;
   }
@@ -348,7 +373,7 @@ export class RunList {
     const mr = [m[0], m[1], m[2], m[3], m[0] * fo.x + m[2] * fo.y + m[4] - o.x, m[1] * fo.x + m[3] * fo.y + m[5] - o.y];
     for (let j = 0; j < form.runs.length; j++) {
       const fr = form.runs[j];
-      if (j && this.runs.length < this.maxRuns) this.newRun();   // the order inside the block
+      if (j && this.runs.length - this.special < this.maxRuns) this.newRun();   // the order inside the block
       const item = { form, j, m: mr, s, b: fr.box ? boxThrough(fr.box, mr) : null };
       if (fr.fb && item.b) { const fbx = boxThrough(fr.fb, m), frun = this.at(0, fbx); this.covers(frun, fbx); frun.fills.set('ref#' + ++this.seq, item); this.lastFill = null; }
       if (fr.lb && item.b) {
@@ -387,6 +412,7 @@ export class RunList {
     return {
       stroke: (c, ps, lw, o) => this.stroke(c, ps, lw, o), segs: (c, sg, mm, lw, o) => this.segs2(c, sg, mm, lw, o), fill: (c, l, s, o) => this.fill(c, l, s, o),
       gradient: (g, o) => this.gradient(g, o), text: (c, e, o) => this.text(c, e, o), point: (c, x, y) => this.point(c, x, y), mask: (c, l, o) => this.mask(c, l, o),
+      begin: (spec) => this.begin(spec), end: () => this.end(),
     };
   }
   /**
@@ -400,8 +426,10 @@ export class RunList {
       .map((r) => {
         const lines = r.lines.sort((a, b) => a.ord - b.ord);
         return { lines, paths: lines.filter((e) => e.cls !== undefined), fills: [...r.fills.values()], masks: r.masks, over: [...r.over.values()], texts: r.texts, refs: r.refs, fb: okBox(r.fb) ? r.fb : null, lb: okBox(r.lb) ? r.lb : null,
-          seq: r.seq, under: r.under ? [...r.under].sort((a, b) => a - b) : null };   // under: the earlier runs (their seq) with a text that something of this run lies over
+          seq: r.seq, under: r.under ? [...r.under].sort((a, b) => a - b) : null, ...(r.bm ? { bm: r.bm } : {}), ...(r.cl ? { cl: r.cl } : {}) };   // under: the earlier runs (their seq) with a text that something of this run lies over
       });
+    const tail = runs[runs.length - 1];
+    if (tail && (tail.bm || tail.cl)) runs.push({ lines: [], paths: [], fills: [], masks: [], over: [], texts: [], refs: [], fb: null, lb: null, seq: tail.seq + 1, under: null });   // VX.6: the last run draws the points and what is screen-fixed: never blended or clipped
     if (this.geo) this.pack(runs);
     return runs;
   }
@@ -410,7 +438,7 @@ export class RunList {
     const items = [], ox = this.origin.x, oy = this.origin.y;
     for (const r of runs) {
       for (const f of r.fills) if (!f.form && !f.grad) items.push(f);
-      for (const e of r.lines) if (!e.item) items.push(e);
+      for (const e of r.lines) if (!e.item && !e.cv) items.push(e);   // (a `cv` batch keeps its canvas path: VX.8b)
       for (const m of r.masks) {   // a text mask: one ring, kept from the origin like the rest
         const p = new GeoPath(true), l = m.loop;
         p.moveTo(l[0] - ox, l[1] - oy); for (let i = 2; i + 1 < l.length; i += 2) p.lineTo(l[i] - ox, l[i + 1] - oy);
@@ -595,7 +623,7 @@ export class RefPainter {
       if (!set) { ctx.setTransform(M[0], M[1], M[2], M[3], M[4], M[5]); set = true; }
       ctx.globalAlpha = e.alpha ?? 1;
       ctx.strokeStyle = this.ink(e.color);
-      ctx.lineWidth = this.lw(e.lw) * this.d / kk;   // in pixels, whatever the reference's scale
+      ctx.lineWidth = this.lw(e.lw, e.color) * this.d / kk;   // in pixels, whatever the reference's scale
       ctx.stroke(e.path);
       this.drawn++;
     }
@@ -617,7 +645,7 @@ export class RefPainter {
     for (const { path, look } of this.dots.values()) {
       ctx.globalAlpha = look.alpha ?? 1;
       ctx.strokeStyle = this.ink(look.color);
-      ctx.lineWidth = this.lw(look.lw) * this.d;
+      ctx.lineWidth = this.lw(look.lw, look.color) * this.d;
       ctx.stroke(path);
     }
     this.dots.clear();

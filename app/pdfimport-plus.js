@@ -358,6 +358,41 @@ export function joinCenterDashes(entities, { scale = 1, st, period, ltscale = 1 
   return { entities: entities.filter((_, i) => !used.has(i)), joined };
 }
 
+/**
+ * A page's line pattern (pdf-vector.js: families of lines in page points) as a hatch over `loops` (drawing units). `m` maps page points to the
+ * drawing. 45° lines → ANSI31, another angle → LINE turned, two equal sets across each other → ANSI37 or NET. → the hatch's pattern fields, or
+ * null when no pattern of the drawing holds it (other crossings, unequal spacings) or it is too dense to draw (`maxLines` across the outline).
+ */
+export function hatchFromPattern(pattern, m, loops, { maxLines = 2000 } = {}) {
+  const fam = pattern?.families;
+  if (!fam || !fam.length || fam.length > 2) return null;
+  const det = Math.abs(m[0] * m[3] - m[1] * m[2]);
+  const sets = fam.map((f) => {
+    const vx = m[0] * f.dx + m[2] * f.dy, vy = m[1] * f.dx + m[3] * f.dy, len = Math.hypot(vx, vy);
+    let a = norm(Math.atan2(vy, vx)) % Math.PI; if (a > Math.PI - 1e-6) a = 0;
+    return { a, d: f.gap * det / len, x: m[0] * f.ox + m[2] * f.oy + m[4], y: m[1] * f.ox + m[3] * f.oy + m[5] };
+  });
+  const xs = loops.flatMap((l) => l.filter((_, i) => !(i % 2))), ys = loops.flatMap((l) => l.filter((_, i) => i % 2));
+  const diag = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  if (!sets.every((s) => s.d > 0 && Number.isFinite(s.x) && Number.isFinite(s.y) && diag / s.d <= maxLines)) return null;
+  const [p, q] = sets;
+  let name, pangle, d = p.d, ox = p.x, oy = p.y;
+  if (!q) {
+    const d45 = Math.abs(p.a - Math.PI / 4) < 0.02;
+    name = d45 ? 'ANSI31' : 'LINE'; pangle = d45 ? 0 : p.a;
+  } else {
+    const across = Math.abs(((p.a - q.a) % Math.PI + Math.PI) % Math.PI - Math.PI / 2) < 0.02;
+    if (!across || Math.abs(p.d - q.d) > 0.04 * p.d) return null;
+    const diagonal = Math.abs(((p.a % (Math.PI / 2)) - Math.PI / 4)) < 0.02;
+    name = diagonal ? 'ANSI37' : 'NET'; pangle = diagonal ? 0 : p.a; d = (p.d + q.d) / 2;
+    // the origin where a line of each set cross
+    const c1 = Math.cos(p.a), s1 = Math.sin(p.a), c2 = Math.cos(q.a), s2 = Math.sin(q.a), den = c1 * s2 - s1 * c2;
+    const t = ((q.x - p.x) * s2 - (q.y - p.y) * c2) / den;
+    ox = p.x + t * c1; oy = p.y + t * s1;
+  }
+  return { solid: false, pattern: name, pscale: +(d / 3.175).toPrecision(6), pangle, piso: true, ox, oy };
+}
+
 const distSeg = (px, py, ax, ay, bx, by) => {
   const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
   const u = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;

@@ -164,6 +164,9 @@ export async function planTurnMode({ APP, WebIFC, IfcModel, quiet }) {
     VM.saveSheet({ id: 'sheet-1', number: 'A-101', views: [{ kind: 'plan', ref: 'x', x: 1, y: 2, ratio: 0, turn: -90 }, { kind: 'plan', ref: 'y', x: 1, y: 2, ratio: 0 }] })(m.ed);
     const back = VM.readSheets(m.w())[0];
     ok(back.views[0].turn === -90 && !('turn' in back.views[1]), 'saved in the file and read back', JSON.stringify(back.views));
+    const box = (turnOf) => { const e = ents(CAD.setCad({ plans: [{ title: 'P', ref: 'x', scene: { ...scene, turn: 0, north: null } }] }, { units: 'mm', turnOf })).filter((x) => x.layer === 'A-WALL' && x.vertices).flatMap((x) => x.vertices); return [Math.max(...e.map((q) => q.x)) - Math.min(...e.map((q) => q.x)), Math.max(...e.map((q) => q.y)) - Math.min(...e.map((q) => q.y))]; };
+    const as = box(null), turned = box(() => 90);
+    ok(near(as[0], turned[1], 1e-6) && near(as[1], turned[0], 1e-6) && near(box(() => 0), as, 0), 'DWG / DXF of a sheet: its turned view is turned, no turn changes nothing', JSON.stringify([as, turned]));
   }
   console.log(`\nplan turn: ${good} passed, ${bad} failed`);
   return bad ? 1 : 0;

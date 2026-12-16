@@ -14,6 +14,7 @@
  *   s.unload(name) · s.loaded · s.commandsOf(name) · s.stop()
  */
 import { CadHost } from './host-cad.js';
+import { ReactorWatch } from './react-watch.js';   // MW.789
 import { show } from './types.js';
 import { t } from '../i18n.js';
 
@@ -47,6 +48,8 @@ export class LispSession {
     this.out = new OutBuffer((s) => engine.host.print(s));
     this.cad = new CadHost({ doc: engine.doc, engine, lookup, isLispCommand: isLispCommand || ((n) => this.defined.has(n)) });
     this.cad.beforeInput = () => this.out.flush();
+    this.watch = new ReactorWatch(this);   // MW.789: reactors
+    this.cad.onReactors = (n) => this.watch.set(n);
     this.runner = runner;         // set by start(): { load, eval, call, putFile, stop, reset }
     this.runnerFactory = null;    // (session) → Promise<runner>: the page sets a worker runner (client.js)
     this.busy = false;
@@ -73,6 +76,8 @@ export class LispSession {
       putFile: (name, text) => L.putFile(name, text),
       stop: () => { L.stopped = true; },
       reset: () => { L.stopped = false; },
+      react: (events) => L.react(events),
+      unreact: () => L.clearReactors(),
     };
     return this.runner;
   }
@@ -136,5 +141,8 @@ export class LispSession {
     return res;
   }
 
-  stop() { this.cad.clearTemp(); if (this.runner) this.runner.stop(); this.out.write('\n' + t('lisp.stopped') + '\n'); }
+  /** Reactor callbacks for what a command did (react-watch.js). */
+  async react(events) { return this.run((r) => r.react(events)); }
+
+  stop() { this.cad.clearTemp(); this.watch.set({ cmd: 0, db: 0, obj: 0 }); this.runner?.unreact?.(); if (this.runner) this.runner.stop(); this.out.write('\n' + t('lisp.stopped') + '\n'); }
 }

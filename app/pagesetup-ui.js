@@ -295,7 +295,8 @@ export function mountPlotSetups({ ui, doc, host, el, t, print, plotUi, getWindow
   const read = () => ({ paper: plotUi.paper.value === '__new__' ? '' : plotUi.paper.value, orient: plotUi.orient.value, area: plotUi.area.value, window: plotUi.area.value === 'window' ? getWindow() : null,
     ...(doc.layout ? { w: doc.layout.paper.w * (doc.layout.paper.unit === 'in' ? 25.4 : 1), h: doc.layout.paper.h * (doc.layout.paper.unit === 'in' ? 25.4 : 1) } : {}),
     scale: plotUi.scale.value ? +plotUi.scale.value : null, center: centre.checked, ox: num(ox.value), oy: num(oy.value), style: plotUi.style.value, pen: +plotUi.pen.value,
-    tile: !!plotUi.tile?.checked, overlap: plotUi.overlap ? num(plotUi.overlap.value) : 10, skipEmpty: !!plotUi.skipEmpty?.checked });   // MW.61
+    tile: !!plotUi.tile?.checked, overlap: plotUi.overlap ? num(plotUi.overlap.value) : 10, skipEmpty: !!plotUi.skipEmpty?.checked,   // MW.61
+    blockProps: !!plotUi.blockProps?.checked });   // MW.834
   function write(s, withStyle = true) {   // withStyle: false when the dialog only opens (the sheet's or the model's own table choice stays)
     if (doc.layout) {
       if (s.area !== 'display') plotUi.area.value = s.area;
@@ -314,6 +315,7 @@ export function mountPlotSetups({ ui, doc, host, el, t, print, plotUi, getWindow
       centre.checked = s.center; ox.value = String(s.ox); oy.value = String(s.oy); sync();
       if (plotUi.tile) { plotUi.tile.checked = !!s.tile && !!s.scale; if (plotUi.overlap) plotUi.overlap.value = String(s.overlap ?? 10); if (plotUi.skipEmpty) plotUi.skipEmpty.checked = !!s.skipEmpty; }   // MW.61
     }
+    if (plotUi.blockProps) plotUi.blockProps.checked = !!s.blockProps;   // MW.834
     if (!withStyle) return;
     if (s.pen && [...plotUi.pen.options].some((o) => +o.value === s.pen)) plotUi.pen.value = String(s.pen);
     if (s.style) { if (![...plotUi.style.options].some((o) => o.value === s.style)) plotUi.style.append(el('option', { value: s.style }, s.style)); plotUi.style.value = s.style; }

@@ -7,6 +7,7 @@
  * One undo step. The last sizes of each shape are remembered (this window, and this browser). DOM-free except askDialog().
  */
 import { t } from './i18n.js';
+import { unitWord } from './blockcopy.js';
 import { commandRegistry } from './commands.js';
 import { parseLength, mmPerDrawingUnit } from './units.js';
 import { SHAPES, shapeOf, defaults, build, sample } from './outlines.js';
@@ -74,7 +75,7 @@ function askDialog(c, start) {
     svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', t('outline.preview')); svg.dataset.olPreview = '';
     const warn = h('p', { style: 'margin:0;color:var(--bs-danger,#b02a37)', role: 'alert', dataset: { olError: '' } });
     const info = h('p', { className: 'cc-note', style: 'margin:0', dataset: { olInfo: '' } });
-    const note = h('p', { className: 'cc-note', style: 'margin:0' }, t('outline.note', { units: units || t('outline.units.none') }));
+    const note = h('p', { className: 'cc-note', style: 'margin:0' }, t('outline.note', { units: unitWord(units) || t('outline.units.none') }));
     const cancel = h('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { ol: 'cancel' } }, t('outline.cancel'));
     const okb = h('button', { type: 'submit', className: 'btn-plot btn-sm-cc', dataset: { ol: 'ok' } }, t('outline.ok'));
     const form = h('form', { method: 'dialog', novalidate: '' },

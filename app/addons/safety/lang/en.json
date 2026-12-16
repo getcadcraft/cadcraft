@@ -1,4 +1,5 @@
 {
+  "@rule": "Metadata for people and agents, not a string. Never put HTML or angle-bracket tags in any value here (no <robot>, </tag> or <id>). Write a placeholder as {name}, and quote a tag name in plain quotes. The translator refuses text that looks like HTML, so such a key can never be translated.",
  "@note": "Safety and requirements add-on (0.12 EC.22). US spelling, sentence case. Keys are neutral: no app names.",
  "safety.name": "Safety and requirements",
  "safety.aid": "An aid for engineers. It is not an approval, a certificate or a safety case, and it does not show that a product is safe, secure or compliant with any standard. Have a qualified engineer review the analysis and the results.",

@@ -20,12 +20,13 @@
  */
 
 import { el, fmt } from './ui-util.js';
-import { t } from './i18n.js';
+import { t, has } from './i18n.js';
 import { TYPE_NAMES, typeName } from './doc.js';
 import { lookup, setLengthFormat, setAngleFormat, angleFormatName, lengthFormatLabel, lengthFormatName, isAttdefText } from './commands.js';
 import { formatLength, formatArea, unitsOf, LUNITS, fmtAngle, editAngle, aunitCode } from './units.js';
 import { selectionTotals } from './seltotals.js';   // 0.6 DF.4
-import { clickGroups, ungroup } from './groups.js';   // FX.723 (m-1743): the note that says why objects select together
+import { clickGroups, ungroup } from './groups.js';
+import { outermostMasks, releaseMask } from './clip-cad.js';   // VX.6: the note for objects in a clipping mask   // FX.723 (m-1743): the note that says why objects select together
 import { linetypeNames, ltLabel, lwLabel, LINEWEIGHTS } from './linetypes.js';
 import { hatchLines } from './hatch.js';
 import { tableSummary } from './tables-cad.js';   // ORS.1
@@ -214,7 +215,7 @@ export function createPropsPanel(o) {
       const extras = gents.length === 1 ? extrasFor(gents[0]) : {};
       body = [head(groups, groupKey), ...whyNote(ents), ...(ents.length > 1 ? [totalsSection(ents, groups)] : []), ...bodyOf(defs, gents, opts, extras)];
       { const pa = pictureSection({ doc, pr, schedule, note, host }, gents); if (pa) body.push(pa); }   // MW.87
-      if (groupKey === 'all') body.push(el('p', { className: 'cc-note' }, groups.filter((x) => x.key !== 'all').map((x) => x.n + ' ' + x.label.toLowerCase()).join(', ')));
+      if (groupKey === 'all') body.push(el('p', { className: 'cc-note' }, groups.filter((x) => x.key !== 'all').map(countOf).join(', ')));
     }
     ui.props.replaceChildren(...body, live, dividerCtl.el);
     dividerCtl.place();
@@ -224,12 +225,22 @@ export function createPropsPanel(o) {
   }
 
   // ---- FX.723 (m-1743): why these objects select together (one block, or a group) and the button that takes them apart ----
-  function whyNote(ents) {
+  function whyNote(ents) { return [...clipNote(ents), ...whyNote0(ents)]; }
+  // VX.6: objects in a clipping mask select together; the note says so and releases the mask
+  function clipNote(ents) {
+    if (!ents.some((e) => e.xd && e.xd.CADCRAFT_CLIP)) return [];
+    const ids = outermostMasks(doc, ents.map((e) => e.id));
+    if (!ids.length) return [];
+    const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { whyClipRelease: '' } }, t('props.why.clip.release'));
+    b.addEventListener('click', () => { doc.change('CLIPMASK', () => { for (const m of ids) releaseMask(doc, m); }); status(t('clip.released', { n: ids.length })); });
+    return [el('div', { className: 'cc-why', dataset: { propsWhy: '' } }, el('p', { className: 'cc-note' }, t('props.why.clip', { n: ids.length })), b)];
+  }
+  function whyNote0(ents) {
     const btn = (label, data, fn) => { const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { [data]: '' } }, label); b.addEventListener('click', fn); return b; };
     const box = (text, b) => [el('div', { className: 'cc-why', dataset: { propsWhy: '' } }, el('p', { className: 'cc-note' }, text), b)];
     if (ents.length === 1) {
       const e = ents[0];
-      if (e.type !== 'insert' || !doc.editable(e) || doc.blocks.get(e.block)?.xref || tableSummary(doc, e)) return [];
+      if (e.type !== 'insert' || e.proxy || !doc.editable(e) || doc.blocks.get(e.block)?.xref || tableSummary(doc, e)) return [];
       return box(t('props.why.block', { name: e.block }), btn(t('props.why.explode'), 'whyExplode', () => engine.run('EXPLODE')));
     }
     const names = [];
@@ -243,11 +254,13 @@ export function createPropsPanel(o) {
   }
 
   // ---- a multiple selection's totals (0.6 DF.4, seltotals.js): count by type, total length, total area ----
+  /** FX.1269: "2 lines", "1 block reference": the type's own plural forms (type.<key>.n), the singular name for a type without them. */
+  const countOf = (g) => (has('type.' + g.key + '.n') ? t('type.' + g.key + '.n', { n: g.n }) : g.n + ' ' + g.label.toLowerCase());
   function totalsSection(ents, groups) {
     const T = selectionTotals(ents), u = doc.layout ? { lunits: 2 } : unitsOf(doc.meta);
     const row = (k, v, id) => [el('span', { className: 'k' }, k), el('span', { className: 'v', id, dataset: id ? { total: id.slice(5) } : undefined }, v)];
     const rows = [
-      ...row(t('props.totals.objects'), groups.filter((x) => x.key !== 'all').map((x) => x.n + ' ' + x.label.toLowerCase()).join(', '), 'cc-p-tobjects'),   // as the type list below
+      ...row(t('props.totals.objects'), groups.filter((x) => x.key !== 'all').map(countOf).join(', '), 'cc-p-tobjects'),   // as the type list below
       ...row(t('props.totals.length'), T.lengthN ? t('props.totals.of', { value: formatLength(T.length, u), objects: t('cmd.n.objects', { n: T.lengthN }) }) : '–', 'cc-p-tlength'),
       ...row(t('props.totals.area'), T.areaN ? t('props.totals.of', { value: formatArea(T.area, u), objects: t('cmd.n.objects', { n: T.areaN }) }) : '–', 'cc-p-tarea'),
     ];
@@ -267,7 +280,7 @@ export function createPropsPanel(o) {
 
 
 
-  const UNIT_KEYS = ['', 'millimeters', 'centimeters', 'meters', 'inches', 'feet'];
+  const UNIT_KEYS = ['', 'millimeters', 'centimeters', 'meters', 'inches', 'feet', 'ussurveyfeet'];
 
 
   // ---- picking a point (the button beside each point: _PROPPICK asks for it, with snaps) ----
@@ -385,11 +398,14 @@ export function createPropsPanel(o) {
     render, schedule, open, close, toggle, picked,
     toggleQuick,
     /** 0.14 MW.325 (objmenu-cad.js): the label/control pairs of the named general fields (layer, color, lt, lw) for these objects, set the way the panel sets them. */
-    fieldRows(ents, keys, prefix) {
-      const defs = defsFor('all', ents, { doc, vertex: 0 });
+    fieldRows(ents, keys, prefix, group = 'all') {   // `group`: a type's own group (its geometry fields too); a key may also be a field with its own `apply(value)`
+      const defs = defsFor(group, ents, { doc, vertex: 0 });
       const opts = { ...fieldOpts(ents, prefix), pick: null };
       const rows = [];
-      for (const k of keys) { const d = defs.find((x) => x.key === k); if (d) rows.push(...field(d, valueOf(d, ents, ctxFor(ents)), { ...opts, id: prefix + k })); }
+      for (const k of keys) {
+        const d = typeof k === 'string' ? defs.find((x) => x.key === k) : k;
+        if (d) rows.push(...field(d, valueOf(d, ents, ctxFor(ents)), { ...opts, id: prefix + d.key, ...(d.apply ? { set: (_def, v) => d.apply(v) } : {}) }));
+      }
       return rows;
     },
     /** 0.8 shell-08 RIBBON-COMPACT: the same lists the Properties panel's Current settings use, for the ribbon's inline controls (ribbon-controls.js). */

@@ -19,10 +19,13 @@
  */
 import { t } from './i18n.js';
 
-const MM_PER = { millimeters: 1, centimeters: 10, meters: 1000, kilometers: 1e6, inches: 25.4, feet: 304.8, yards: 914.4, miles: 1609344, mils: 0.0254, microinches: 0.0000254 };
+const MM_PER = { millimeters: 1, centimeters: 10, meters: 1000, kilometers: 1e6, inches: 25.4, feet: 304.8, yards: 914.4, miles: 1609344, mils: 0.0254, microinches: 0.0000254, ussurveyfeet: 1200000 / 3937 };
 
 /** mm per drawing unit (null when the units are not set or unknown). */
 export const mmPerUnit = (units) => MM_PER[units] ?? null;
+
+/** A drawing's unit name as a message writes it (the US survey foot by its own words; the others as stored). */
+export const unitWord = (units) => (units === 'ussurveyfeet' ? t('props.units.ussurveyfeet') : units);
 
 /** A block name made from a file name: no extension, no characters block names refuse. */
 export function blockNameFromFile(file) {
@@ -68,7 +71,7 @@ export function planCopy(doc, src, { block = null, whole = null, refs = false } 
   if (whole && doc.blocks.has(root)) clashes.push(root);
   const a = mmPerUnit(src.meta?.units), b = mmPerUnit(doc.meta?.units);
   const scale = a && b ? a / b : 1;
-  const note = a && b && a !== b ? t('blockcopy.units', { from: src.meta.units, to: doc.meta.units, scale: Number(scale.toPrecision(6)) }) : '';
+  const note = a && b && a !== b ? t('blockcopy.units', { from: unitWord(src.meta.units), to: unitWord(doc.meta.units), scale: Number(scale.toPrecision(6)) }) : '';
   return { root, whole: !!whole, needed, clashes, scale, note, base: whole ? (src.meta?.insbase || { x: 0, y: 0 }) : null };
 }
 

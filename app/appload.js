@@ -20,7 +20,7 @@ import { installLisp } from './lisp/install.js';
 import { workerRunner } from './lisp/client.js';
 import { dclDialogs } from './lisp/dcl-ui.js';
 import { decodeSource, balanced } from './lisp/reader.js';
-import { applyAliases, exportPgp, parseAliases, STORE_KEY as ALIAS_KEY, TEMPLATE } from './aliases.js';
+import { applyAliases, exportPgp, listToPgp, parseAliases, STORE_KEY as ALIAS_KEY, TEMPLATE } from './aliases.js';
 import { createKeep } from './account-keep.js';   // OPT.2: the option letters file follows the account
 import { applyOptionKeys, parseOptionKeys, optionKeyClashes, optionKeysExport, ownCount as optionKeysCount, STORE_KEY as OPTKEY_KEY, TEMPLATE as OPTKEY_TEMPLATE } from './optionkeys.js';   // OPT.1
 import { t } from './i18n.js';
@@ -194,7 +194,8 @@ export function installLispUi({ root, engine, host, print, ask, focusCommandLine
   // dropped or opened files
   host.openAppFile = async (file) => {
     const ext = extOf(file.name);
-    if (ext === 'pgp') { const text = decodeSource(await file.arrayBuffer()); if (engine.busy) { engine.escape(); await engine.done; } engine.aliasImport = text; await engine.run('ALIASEDIT'); return true; }
+    if (ext === 'pgp') { const text = decodeSource(await file.arrayBuffer()); if (engine.busy) { engine.escape(); await engine.done; } engine.aliasImport = listToPgp(text).text; await engine.run('ALIASEDIT'); return true; }
+    if (ext === 'scr' && host.runScriptText) { await host.runScriptText(file.name, decodeSource(await file.arrayBuffer())); return true; }   // s-2849: a dropped command script runs (script-cmd.js)
     if (!REFUSED[ext] && ext !== 'lsp' && ext !== 'dcl') return false;
     const apps = await readApps([file], print);
     if (apps.length) await runLoad(apps);
@@ -231,7 +232,7 @@ export function installLispUi({ root, engine, host, print, ask, focusCommandLine
       el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-alias-h' }, t('aliases.editor.title'))),
       el('div', { className: 'cc-al-body' }, el('p', { className: 'cc-note' }, t('aliases.editor.note')), area, errs),
       el('div', { className: 'cc-plot-foot dlg-foot-cc' },
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: async () => { const [f] = await pickFiles({ multiple: false, accept: '.pgp,.txt' }); if (f) { area.value = decodeSource(await f.arrayBuffer()); check(); } } }, t('aliases.import')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: async () => { const [f] = await pickFiles({ multiple: false, accept: '.pgp,.txt' }); if (f) { const c = listToPgp(decodeSource(await f.arrayBuffer())); area.value = c.text; check(); if (c.converted) print(t('aliases.list.done', { n: c.comments })); } } }, t('aliases.import')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => host.saveBlob?.('cadcraft-aliases.pgp', exportPgp(ctx), 'text/plain') }, t('aliases.export')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', onclick: () => dlg.close() }, t('aliases.cancel')),
         el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-alias-save': '', onclick: save }, t('aliases.save'))));

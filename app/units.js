@@ -105,7 +105,7 @@ export function parseLength(raw, lunits = 2, units = '') {
   return r.ok ? r.value : null;
 }
 
-const UNIT_MM = { millimeters: 1, centimeters: 10, meters: 1000, inches: 25.4, feet: 304.8, decimeters: 100, kilometers: 1e6, miles: 1609344, yards: 914.4, microns: 0.001 };
+const UNIT_MM = { millimeters: 1, centimeters: 10, meters: 1000, inches: 25.4, feet: 304.8, decimeters: 100, kilometers: 1e6, miles: 1609344, yards: 914.4, microns: 0.001, ussurveyfeet: 1200000 / 3937 };
 const SUFFIX_MM = { mm: 1, cm: 10, m: 1000, in: 25.4, inch: 25.4, inches: 25.4, ft: 304.8, foot: 304.8, feet: 304.8 };
 /** Millimetres in one drawing unit, or null when the drawing does not say (a unitless feet-and-inches drawing: inches). */
 export function mmPerDrawingUnit(lunits = 2, units = '') {
@@ -126,10 +126,10 @@ function lengthAtom(s, lunits, units) {
   const r = parseTo(s, 'length', to || 'mm');
   return r.ok ? { value: to ? r.value : r.value / per, unit: true } : null;
 }
-const DRAWING_ID = { millimeters: 'mm', centimeters: 'cm', meters: 'm', inches: 'in', feet: 'ft', decimeters: 'dm', kilometers: 'km', miles: 'mi', yards: 'yd', microns: 'um', mils: 'mil', '': 'in' };
+const DRAWING_ID = { millimeters: 'mm', centimeters: 'cm', meters: 'm', inches: 'in', feet: 'ft', decimeters: 'dm', kilometers: 'km', miles: 'mi', yards: 'yd', microns: 'um', mils: 'mil', ussurveyfeet: 'usft', '': 'in' };
 
-/** The table's length units that a drawing's $INSUNITS can name in CadCraft (dxf.js / dwg-save.js write codes 1–10). */
-const INS_NAME = { in: 'inches', 'ft-in': 'inches', ft: 'feet', mi: 'miles', mm: 'millimeters', cm: 'centimeters', m: 'meters', km: 'kilometers', mil: 'mils', yd: 'yards' };
+/** The table's length units that a drawing's $INSUNITS can name in CadCraft (dxf.js / dwg-save.js write codes 1–10 and 21, the US survey foot). */
+const INS_NAME = { in: 'inches', 'ft-in': 'inches', ft: 'feet', mi: 'miles', mm: 'millimeters', cm: 'centimeters', m: 'meters', km: 'kilometers', mil: 'mils', yd: 'yards', usft: 'ussurveyfeet' };
 /**
  * The units of a new drawing (0.7 UNITS): the length unit starred in Settings › General › Units when a drawing can carry
  * it ($INSUNITS; feet and inches → inches, one drawing unit is one inch), else none — as before. An opened drawing keeps

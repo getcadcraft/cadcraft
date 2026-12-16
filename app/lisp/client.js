@@ -33,6 +33,7 @@ export async function workerRunner(session) {
     quiet = true;
     try {
       for (const f of session.loaded.values()) await send(f.kind === 'dcl' ? { op: 'putFile', name: f.name, text: f.text } : { op: 'load', name: f.name, text: f.text });
+      await send({ op: 'unreact' });   // MW.789: a stopped worker's reactors are gone, also those a file's load adds again
     } finally { quiet = false; }
     return worker;
   }
@@ -68,6 +69,7 @@ export async function workerRunner(session) {
     load: (name, text) => send({ op: 'load', name, text }),
     eval: (text) => send({ op: 'eval', text }),
     call: (name) => send({ op: 'call', name }),
+    react: (events) => send({ op: 'react', events }),
     putFile: (name, text) => send({ op: 'putFile', name, text }),
     reset: () => {},
     stop: () => {

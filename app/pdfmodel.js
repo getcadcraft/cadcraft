@@ -88,6 +88,7 @@ export function pdfRefs(doc) {
 export function unitScale(doc) {
   const u = String(doc.meta?.units || '').toLowerCase();
   const inch = 1 / 72;
+  if (u === 'ussurveyfeet') return 25.4 / 72 / (1200000 / 3937);
   if (/inch/.test(u)) return inch;
   if (/feet|foot/.test(u)) return inch / 12;
   if (/yard/.test(u)) return inch / 36;

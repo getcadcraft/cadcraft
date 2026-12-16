@@ -3,11 +3,12 @@
  * mline-cmd.js — MLINE, the multiline (0.9 FX.94; lab pass 37 feedback: "Multiline tool in Draw toolbox" did nothing). Click the
  * points of a run; it draws `lines` parallel polylines `scale` apart, joined at the corners (plan2d offsetChain), as one undo step.
  * Options: Scale (the overall width), Lines (2 to 8), Justification (Top / Zero / Bottom, along the way you draw), Close, Undo.
- * The lines are ordinary polylines, so every editing command works on them.
+ * The lines are ordinary polylines, so every editing command works on them; they carry a shared mark (mline-edit.js).
  */
 import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
 import { offsetChain } from './plan2d/walls.js';
+import { withMarks, newMarkId } from './mline-edit.js';
 
 const opt = (key, label) => ({ key, label, en: label });
 
@@ -62,7 +63,8 @@ export function installMline(def) {
     if (pts.length < 2) return;
     const runs = mlineRuns(pts, S, closed);
     c.doc.change('MLINE', () => {
-      for (const s of shapes(runs, closed)) c.doc.add({ ...s, layer: c.doc.current.layer, color: c.doc.current.color, ...c.doc.currentStyle() });
+      const mark = { id: newMarkId(), n: runs.length };   // the lines of one run belong together (MLEDIT)
+      for (const s of shapes(runs, closed)) c.doc.add(withMarks({ ...s, layer: c.doc.current.layer, color: c.doc.current.color, ...c.doc.currentStyle() }, [mark]));
     });
   }, { help: () => t('mline.help') });
 }

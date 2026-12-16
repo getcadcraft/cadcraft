@@ -32,7 +32,7 @@ import { prims, ellipsePoints } from './geom.js';
 import { cadcraftString } from './gcons.js';
 import { t } from './i18n.js';
 import { runNow, ticker } from './slices.js';   // 0.11 PERF.9: split3d in slices (split3dSteps)
-import { affineMul as mul2 } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { walkRefs } from './blockplace.js';
 
 /** Visual styles of the 3D tab → ModelCraft View3D style {mode, edges}. */
 export const STYLES = {
@@ -51,13 +51,13 @@ export const isM3dBlock = (name) => String(name || '').toUpperCase() === M3D_BLO
 /** Meters per drawing unit, by `doc.meta.units` (the DXF $INSUNITS names). Unitless = millimeters. */
 export const UNIT_M = {
   '': 0.001, inches: 0.0254, feet: 0.3048, miles: 1609.344, millimeters: 0.001, centimeters: 0.01, meters: 1,
-  kilometers: 1000, microinches: 2.54e-8, mils: 2.54e-5, yards: 0.9144,
+  kilometers: 1000, microinches: 2.54e-8, mils: 2.54e-5, yards: 0.9144, ussurveyfeet: 1200 / 3937,
 };
 export const mPerUnit = (units) => UNIT_M[units || ''] ?? 0.001;
 /** ModelCraft's display unit for a drawing unit (lengths typed in 3D read in it). */
 export function displayUnit(units) {
   if (units === 'inches' || units === 'mils' || units === 'microinches') return 'in';
-  if (units === 'feet' || units === 'yards' || units === 'miles') return 'ft-in';
+  if (units === 'feet' || units === 'ussurveyfeet' || units === 'yards' || units === 'miles') return 'ft-in';
   if (units === 'centimeters') return 'cm';
   if (units === 'meters' || units === 'kilometers') return 'm';
   return 'mm';
@@ -235,22 +235,13 @@ export function* split3dSteps(input) {
   }
   if (own.size) {
     const byName = new Map(blocks.map((b) => [b.name, b]));
-    // z0, zs: the height and the Z scale the references so far place their block at (owner 2026-12-10: a model from ModelCraft, every group a block placed at its
-    // own height, came in with the roof and the walls dropped to the ground: a reference's own Z was not added to its faces)
-    const walk = function* (list, m, depth, out, z0 = 0, zs = 1) {
-      if (depth > 16 || out.length > MAX_PLACED) return;
-      for (const e of list || []) {
-        if (e?.type !== 'insert') continue;
-        const b = byName.get(e.block);
-        if (!b) continue;
-        const mm = mul2(m, insertMatrix2(e, b));
-        const ezs = zs * (Number.isFinite(e.sz) && e.sz !== 0 ? e.sz : 1), ez = z0 + zs * (Number.isFinite(e.z) ? e.z : 0) - ezs * (Number.isFinite(b.base?.z) ? b.base.z : 0);
-        for (const f of own.get(b.name) || []) { out.push({ ...f, layer: f.layer === '0' ? e.layer || '0' : f.layer, pts: f.pts.map((q) => [mm[0] * q[0] + mm[2] * q[1] + mm[4], mm[1] * q[0] + mm[3] * q[1] + mm[5], ez + ezs * (q[2] || 0)]) }); if (tick()) yield; }
-        yield* walk(b.entities, mm, depth + 1, out, ez, ezs);
-      }
-    };
+    // where each reference puts its block: the one rule of blockplace.js (the solids kept in blocks follow it too)
     const out = [];
-    yield* walk(input.entities, [1, 0, 0, 1, 0, 0], 0, out);
+    for (const r of walkRefs(input.entities, (n) => byName.get(n), { has: (b) => own.has(b.name) })) {
+      if (out.length > MAX_PLACED) break;
+      const mm = r.m;
+      for (const f of own.get(r.block.name) || []) { out.push({ ...f, layer: f.layer === '0' ? r.layer : f.layer, pts: f.pts.map((q) => [mm[0] * q[0] + mm[2] * q[1] + mm[4], mm[1] * q[0] + mm[3] * q[1] + mm[5], r.z + r.zs * (q[2] || 0)]) }); if (tick()) yield; }
+    }
     placed = Math.min(out.length, MAX_PLACED);
     for (let i = 0; i < placed; i++) faces.push(out[i]);   // Plans.dwg: 200k placed faces threw "Maximum call stack size exceeded" here (0.9 FX.142)
   }
@@ -278,14 +269,7 @@ export function* split3dSteps(input) {
   if (faces.length) input.faces3d = faces;
   return { text: typeof input.model3d === 'string' ? input.model3d : null, faces, view: cleanView(input.view3d) };
 }
-const MAX_PLACED = 200000;   // 3D faces placed by references (a block of faces referenced many times): the rest are left out
-/** 2D affine [a b c d e f] (x' = a x + c y + e) of a block reference (attrs.js / geom.js do the same in 2D). */
-function insertMatrix2(e, b) {
-  const c = Math.cos(e.rot || 0), s = Math.sin(e.rot || 0), sx = e.sx ?? 1, sy = e.sy ?? 1, bx = b.base?.x || 0, by = b.base?.y || 0;
-  const a = c * sx, bb = s * sx, cc = -s * sy, d = c * sy;
-  return [a, bb, cc, d, (e.x || 0) - (a * bx + cc * by), (e.y || 0) - (bb * bx + d * by)];
-}
-
+export const MAX_PLACED = 200000;   // 3D faces placed by references (a block of faces referenced many times): the rest are left out
 /** A saved 3D view (untrusted: from a file): { eye, target ([x, y, z] meters), persp, fov, style } or null. */
 export function cleanView(v) {
   if (!v || typeof v !== 'object') return null;

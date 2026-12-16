@@ -52,6 +52,8 @@ self.onmessage = async (e) => {
       else if (m.op === 'load') { L.putFile(m.name, m.text); res = plain(await L.loadText(m.text, m.name)); }
       else if (m.op === 'eval') res = plain(await L.evalText(m.text));
       else if (m.op === 'call') res = plain(await L.callCommand(m.name));
+      else if (m.op === 'react') { L.stopped = false; res = await L.react(m.events); }
+      else if (m.op === 'unreact') res = await L.clearReactors();
       else res = { ok: false, error: 'unknown op' };
     } catch (err) { res = { ok: false, error: String(err && err.message || err) }; }
     self.postMessage({ t: 'done', id: m.id, res });

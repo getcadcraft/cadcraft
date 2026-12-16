@@ -7,6 +7,12 @@
  *       1 pair: moved;  2 pairs: moved and turned so s1→s2 lies along d1→d2, and scaled to |d1d2| / |s1s2| when `scale`;
  *       3 pairs: as 2 (never scaled), then mirrored across the line d1d2 when the third points sit on opposite sides
  *       → null when a pair of source points is the same point
+ *   bestFit(pairs, { method, unit, use })  MW.853: least-squares fit over any number of pairs [{ s, d }]. method 'helmert'
+ *       (move, turn, one scale; `unit` holds the scale at 1) | 'affine' (six parameters); use[i] false leaves pair i out.
+ *       → { matrix, rotation, scale | scaleX, scaleY, shear, residuals: [{ dx, dy, d, used }] (destination − fitted), rms,
+ *       count } or { error: 'few' | 'same' | 'line' | 'flat', pair? }. Summed about the centroids, so survey coordinates in the
+ *       millions keep their precision.
+ *   affineExact(e)                 true for the objects an affine transform reproduces exactly (txEntity assumes a similarity)
  *   boxes(doc, ids, ucs)           → [{ id, minX, minY, maxX, maxY }] each object's bounding box in the UCS in force (DR.8)
  *   alignMoves(doc, ids, { side, to, point, ucs })   side left | center | right | top | middle | bottom; to selection
  *       (the selection's bounds) | first | last (the first / last object picked: the selection keeps pick order) | point
@@ -112,4 +118,70 @@ export function distributeMoves(doc, ids, { axis = 'h', mode = 'gaps', ucs = nul
     out.set(id, ucs ? vecToWorld(ucs, v) : v);
   }
   return out;
+}
+
+// ---- best fit over any number of point pairs (MW.853) ----
+
+export const samePoint = (a, b) => dist(a, b) <= 1e-9;
+
+export function bestFit(pairs, { method = 'helmert', unit = false, use = null } = {}) {
+  const on = pairs.map((_, i) => !use || use[i] !== false);
+  const list = pairs.filter((_, i) => on[i]);
+  const affine = method === 'affine';
+  if (list.length < (affine ? 3 : 2)) return { error: 'few' };
+  for (let i = 0; i < pairs.length; i++) {
+    for (let j = i + 1; on[i] && j < pairs.length; j++) if (on[j] && samePoint(pairs[i].s, pairs[j].s)) return { error: 'same', pair: [i, j] };
+  }
+  const n = list.length;
+  // centroids, summed as offsets from the first point so that large coordinates do not eat the digits
+  const centre = (key) => {
+    const o = list[0][key];
+    let x = 0, y = 0;
+    for (const p of list) { x += p[key].x - o.x; y += p[key].y - o.y; }
+    return { x: o.x + x / n, y: o.y + y / n };
+  };
+  const sc = centre('s'), dc = centre('d');
+  let xx = 0, xy = 0, yy = 0, xX = 0, yX = 0, xY = 0, yY = 0;   // lower case: source, upper case: destination
+  for (const p of list) {
+    const x = p.s.x - sc.x, y = p.s.y - sc.y, X = p.d.x - dc.x, Y = p.d.y - dc.y;
+    xx += x * x; xy += x * y; yy += y * y; xX += x * X; yX += y * X; xY += x * Y; yY += y * Y;
+  }
+  const spread = xx + yy;
+  if (!(spread > 0)) return { error: 'same' };
+  let a, b, c, d;   // X = a·x + c·y, Y = b·x + d·y (geom.js matrix order)
+  const info = {};
+  if (affine) {
+    const det = xx * yy - xy * xy;
+    if (!(det > 1e-12 * spread * spread)) return { error: 'line' };
+    a = (xX * yy - yX * xy) / det; c = (yX * xx - xX * xy) / det;
+    b = (xY * yy - yY * xy) / det; d = (yY * xx - xY * xy) / det;
+    const area = a * d - b * c;
+    if (!(Math.abs(area) > 1e-12 * (a * a + b * b + c * c + d * d))) return { error: 'flat' };
+    info.rotation = Math.atan2(b, a);
+    info.scaleX = Math.hypot(a, b);
+    info.scaleY = area / info.scaleX;              // negative: mirrored
+    info.shear = Math.atan2(a * c + b * d, area);  // how far the Y axis leans from square
+  } else {
+    const along = xX + yY, across = xY - yX, len = Math.hypot(along, across);
+    if (!(len > 1e-12 * spread)) return { error: 'flat' };
+    const k = unit ? 1 : len / spread;
+    a = d = k * along / len; b = k * across / len; c = -b;
+    info.rotation = Math.atan2(across, along);
+    info.scale = k;
+  }
+  const matrix = [a, b, c, d, dc.x - (a * sc.x + c * sc.y), dc.y - (b * sc.x + d * sc.y)];
+  let sum = 0;
+  const residuals = pairs.map((p, i) => {
+    const x = p.s.x - sc.x, y = p.s.y - sc.y;
+    const dx = (p.d.x - dc.x) - (a * x + c * y), dy = (p.d.y - dc.y) - (b * x + d * y);
+    if (on[i]) sum += dx * dx + dy * dy;
+    return { dx, dy, d: Math.hypot(dx, dy), used: on[i] };
+  });
+  return { ...info, matrix, residuals, rms: Math.sqrt(sum / n), count: n };
+}
+
+export function affineExact(e) {
+  if (e.ext) return false;   // on a tilted plane: txEntity takes its plan shadow
+  if (e.type === 'line' || e.type === 'point' || e.type === 'xline' || e.type === 'ray') return true;
+  return e.type === 'poly' && !(e.w > 0) && e.pts.every((p) => !p.b && !(p.sw > 0) && !(p.ew > 0));
 }

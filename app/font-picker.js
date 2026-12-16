@@ -6,7 +6,17 @@
  *
  *   setFontSources({ desktop, shxNames, localFonts })   once, by cadcraft.js: the Studio bridge (systemFonts()), a function that
  *                                                       returns the loaded SHX font names, and the browser-font lister (tests pass fakes)
- *   createFontPicker({ el, t, value, builtinValue, onPick, label, id, hook, builtinLabel })   hook: a data-* name put on the button (tests)  → { root, button, setValue(v), value(), refresh(), open(), close() }
+ *   createFontPicker({ el, t, value, builtinValue, onPick, label, id, hook, builtinLabel })   hook: a data-* name put on the button (tests)  → { root, button, setValue(v), value(), refresh(), open(), close(), isOpen(), refreshSample() }
+ *
+ * A host with its own font set (PartCraft's sketch text, through tools/draftkit) passes three options more (MW.655): groups(system) → the
+ * groups to list instead of buildFontGroups; describe(value) → { text, face } for the button (values are then kept as they are);
+ * other: false leaves the "Other…" row out.
+ *
+ * MW.702: a host that has words to show passes sample (a string, or a function giving the current words): each row then writes those
+ * words in that font, cut after 24 characters, with the font's name smaller beside them (no words, or a font the page cannot draw such
+ * as SHX: the name alone, as before). Rows are drawn as they scroll into view; refreshSample() follows words that change while the
+ * list is open. builtinFace (a string, or a function) is the face of the built-in row; keep(node) names the places outside the picker that leave the list open;
+ * onClose() is told when the list closes.
  *
  * A search box sits at the top of the open list (MW.209): it hides the rows that do not contain the text and is empty at every opening.
  *
@@ -32,8 +42,9 @@ const bridgeFonts = () => {
   return (bridgeCache ||= Promise.resolve().then(() => d.systemFonts()).then((l) => (Array.isArray(l) ? l : [])).catch(() => []));
 };
 
+const SAMPLE_MAX = 24;   // characters of the words a row writes
 let uid = 0;
-export function createFontPicker({ el, t, value = '', builtinValue = '', onPick, label, id, hook, builtinLabel }) {
+export function createFontPicker({ el, t, value = '', builtinValue = '', onPick, label, id, hook, builtinLabel, groups: hostGroups, describe, other: withOther = true, sample, builtinFace, keep, onClose }) {
   const pid = id || 'cc-fp' + (++uid);
   let cur = value, active = -1, typed = '', typedAt = 0, isOpen = false;
   const S = shared;
@@ -50,16 +61,64 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
   const root = el('span', { className: 'cc-fp', dataset: { fontPicker: '' } }, button, pop, other);
 
   const groupLabel = { builtin: t('tstyle.fontpick.g.builtin'), shx: t('tstyle.fontpick.g.shx'), common: t('tstyle.fontpick.g.common'), system: t('tstyle.fontpick.g.system') };
-  const groups = () => buildFontGroups({
+  const groups = () => (hostGroups ? hostGroups(S.system) : buildFontGroups({
     builtin: builtinValue, builtinLabel: builtinLabel || t('tstyle.builtin'),
     shx: (() => { try { return sources.shxNames() || []; } catch { return []; } })(),
     common: FONT_LIST, system: S.system,
-  });
+  }));
 
   function showValue() {
+    if (describe) { const d = describe(cur || builtinValue); face.textContent = d.text; face.style.fontFamily = d.face || ''; return; }
     const shown = cur || builtinValue;
     face.textContent = shown || builtinLabel || t('tstyle.builtin');
     face.style.fontFamily = (shown && faceOf(shown)) || '';
+  }
+
+  // MW.702: the words to write in each font ('' = the rows show the names alone).
+  const sampleText = () => {
+    const raw = typeof sample === 'function' ? sample() : sample;
+    const c = Array.from(String(raw ?? '').replace(/\u200b/g, '').replace(/\s+/g, ' ').trim());
+    return c.length > SAMPLE_MAX ? c.slice(0, SAMPLE_MAX).join('').trimEnd() + '\u2026' : c.join('');
+  };
+  let words = '';
+  const faced = new Map();   // option element → { label, face }: the rows that can write the words
+  let watch = null;          // draws a row's words when it comes into view
+  const draw = (o) => {
+    const s = o.querySelector('.cc-fp-sample');
+    if (!s) return;
+    s.textContent = words;
+    s.style.fontFamily = faced.get(o).face;
+  };
+  function dress(o) {
+    const { label: name, face: family } = faced.get(o);
+    o.classList.toggle('has-sample', !!words);
+    if (words) {
+      o.style.fontFamily = '';
+      o.setAttribute('aria-label', name);
+      o.replaceChildren(el('span', { className: 'cc-fp-sample', dir: 'auto', 'aria-hidden': 'true' }, '\u00a0'), el('span', { className: 'cc-fp-name' }, name));
+    } else {
+      o.removeAttribute('aria-label');
+      o.style.fontFamily = family;
+      o.replaceChildren(name);
+    }
+  }
+  function watchRows() {
+    watch?.disconnect();
+    watch = null;
+    if (!words) return;
+    if (!globalThis.IntersectionObserver) { for (const o of faced.keys()) draw(o); return; }
+    watch = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { draw(e.target); watch?.unobserve(e.target); } }, { root: listbox, rootMargin: '60px' });
+    for (const o of faced.keys()) watch.observe(o);
+  }
+  function refreshSample() {
+    if (!isOpen) return;
+    const next = sampleText();
+    if (next === words) return;
+    const turned = !next !== !words;
+    words = next;
+    for (const o of faced.keys()) dress(o);
+    watchRows();
+    if (turned) { place(); setActive(active); }
   }
 
   let items = [], shownGroups = [];
@@ -67,6 +126,8 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
     const gs = groups();
     shownGroups = gs;
     items = flatItems(gs);
+    words = sampleText();
+    faced.clear();
     const rows = [];
     let n = 0;
     for (const g of gs) {
@@ -76,6 +137,8 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
         const sel = it.value === (cur || builtinValue) || (it.value && it.value.toLowerCase() === String(cur || '').toLowerCase());
         const o = el('div', { role: 'option', id: `${pid}-o${idx}`, className: 'cc-fp-opt' + (sel ? ' is-sel' : ''), 'aria-selected': String(!!sel), dataset: { fpValue: it.value, fpIndex: String(idx) } }, it.label);
         if (it.face) o.style.fontFamily = it.face;
+        const family = it.face || (g.key === 'builtin' && (typeof builtinFace === 'function' ? builtinFace() : builtinFace)) || '';
+        if (family && sample !== undefined) { faced.set(o, { label: it.label, face: family }); if (words) dress(o); }
         o.addEventListener('pointerdown', (e) => e.preventDefault());   // keep the list's focus
         o.addEventListener('click', () => pick(it.value));
         o.addEventListener('pointermove', (e) => { if (moved(e) && active !== idx) setActive(idx, false); });
@@ -91,6 +154,7 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
       rows.push(el('div', { className: 'cc-fp-group' }, el('div', { className: 'cc-fp-head', role: 'presentation' }, groupLabel.system), b));
     } else if (S.localState === 'asking') rows.push(el('div', { className: 'cc-fp-msg', role: 'presentation' }, t('tstyle.fontpick.local.asking')));
     else if (S.localState === 'refused') rows.push(el('div', { className: 'cc-fp-msg', role: 'presentation', dataset: { fpRefused: '' } }, t('tstyle.fontpick.local.refused')));
+    if (!withOther) { listbox.replaceChildren(...rows); applyFilter(); watchRows(); return; }
     const oi = n;
     const oo = el('div', { role: 'option', id: `${pid}-o${oi}`, className: 'cc-fp-opt cc-fp-otheropt', 'aria-selected': 'false', dataset: { fpOtherOpt: '', fpIndex: String(oi) } }, t('tstyle.fontpick.other'));
     oo.addEventListener('pointerdown', (e) => e.preventDefault());
@@ -100,6 +164,7 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
     items = [...items, { value: null, label: t('tstyle.fontpick.other') }];
     listbox.replaceChildren(...rows);
     applyFilter();
+    watchRows();
   }
 
   // Rows are hidden, never rebuilt, while a person types: a computer can have hundreds of fonts. Other... is never hidden.
@@ -149,14 +214,16 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
   function place() {
     const r = button.getBoundingClientRect();
     const below = innerHeight - r.bottom, above = r.top;
-    const h = Math.min(320, Math.max(below, above) - 12);
+    const under = below >= 200 || below >= above || !!(keep && below >= 150);   // keep: a host's words box sits above, do not cover it
+    const h = Math.min(320, (under ? below : above) - 12);   // the room on the side it opens to
     pop.style.minWidth = Math.max(r.width, 200) + 'px';
     pop.style.maxHeight = Math.max(150, h) + 'px';
     pop.style.width = '';
-    const w = Math.max(pop.offsetWidth, r.width, 200);
+    pop.style.maxWidth = words ? Math.min(416, innerWidth - 12) + 'px' : '';   // room for the words beside the names
+    const w = Math.max(pop.offsetWidth, r.width, 200, words ? Math.min(352, innerWidth - 12) : 0);
     pop.style.width = w + 'px';   // the width stays while the search hides rows
     pop.style.left = Math.max(4, Math.min(r.left, innerWidth - w - 8)) + 'px';
-    if (below >= 200 || below >= above) { pop.style.top = r.bottom + 2 + 'px'; pop.style.bottom = ''; }
+    if (under) { pop.style.top = r.bottom + 2 + 'px'; pop.style.bottom = ''; }
     else { pop.style.bottom = innerHeight - r.top + 2 + 'px'; pop.style.top = ''; }
   }
 
@@ -174,7 +241,8 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
     s.removeAllRanges(); s.addRange(kept);
   }
 
-  const outside = (e) => { if (!root.contains(e.target)) close(); };
+  const holds = (n) => !!(keep && n && keep(n));
+  const outside = (e) => { if (!root.contains(e.target) && !holds(e.target)) close(); };
   async function open() {
     if (isOpen) return;
     other.hidden = true;
@@ -198,14 +266,16 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
     button.setAttribute('aria-expanded', 'false');
     document.removeEventListener('pointerdown', outside, true);
     removeEventListener('resize', place);
+    watch?.disconnect(); watch = null;
     if (refocus) { restoreSelection(); button.focus(); }
+    if (onClose) onClose();
   }
   function pick(v) {
     close(true);
     commit(v);
   }
   function commit(v) {
-    const next = v === builtinValue ? builtinValue : cleanFontName(v);
+    const next = v === builtinValue || describe ? v : cleanFontName(v);
     cur = next; showValue();
     other.hidden = true;
     if (onPick) onPick(next);
@@ -295,7 +365,7 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
       if (j >= 0) setActive(j);
     }
   });
-  pop.addEventListener('focusout', (e) => { if (isOpen && !root.contains(e.relatedTarget) && e.relatedTarget !== null) close(); });
+  pop.addEventListener('focusout', (e) => { if (isOpen && !root.contains(e.relatedTarget) && e.relatedTarget !== null && !holds(e.relatedTarget)) close(); });
   other.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.key === 'Enter') { e.preventDefault(); const v = other.value; other.hidden = true; restoreSelection(); button.focus(); commit(v); }
@@ -309,6 +379,7 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
     setValue(v) { cur = v || ''; showValue(); },
     value: () => cur,
     refresh() { showValue(); if (isOpen) { build(); setActive(active); } },
-    open, close,
+    open, close, refreshSample,
+    isOpen: () => isOpen,
   };
 }

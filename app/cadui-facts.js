@@ -21,8 +21,11 @@ export function mountCadFacts(ctx) {
     if (!box) return;
     const ents = [...ctx.host.selection].map((id) => doc.get(id)).filter(Boolean);
     const T = settings.selTotals === 'off' || !ents.length ? null : selectionTotals(ents);
-    if (!T || (!T.lengthN && !T.areaN)) { box.hidden = true; box.replaceChildren(); return; }
+    if (!T || (!T.lengthN && !T.areaN)) { if (!box.hidden || box.firstChild) { box.hidden = true; box.replaceChildren(); box._key = null; } return; }   // 0.15 PERF.76: nothing to change when it is already empty
     const u = doc.layout ? { lunits: 2 } : unitsOf(doc.meta);
+    const key = [T.lengthN ? formatLength(T.length, u) : '', T.areaN ? formatArea(T.area, u) : '', ents.length].join('|');
+    if (key === box._key && !box.hidden) return;   // same words as already shown: keep the nodes
+    box._key = key;
     box.replaceChildren(...[T.lengthN ? el('span', { dataset: { selLength: '' } }, t('status.sel.length', { value: formatLength(T.length, u) })) : null,
       T.areaN ? el('span', { dataset: { selArea: '' } }, t('status.sel.area', { value: formatArea(T.area, u) })) : null].filter(Boolean));
     box.title = t('status.sel.title', { n: ents.length });

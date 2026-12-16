@@ -84,7 +84,7 @@ async function pickCircle(c, prompt, several = true) {
       continue;
     }
     const e = c.doc.get(r.id);
-    if (!e || e.type !== 'circle') { c.print(t('hole.err.notcircle')); continue; }
+    if (!e || e.type !== 'circle') { c.print(t(e?.type === 'insert' ? 'hole.err.inblock' : e?.type === 'arc' ? 'hole.err.arc' : e?.type === 'ellipse' ? 'hole.err.ellipse' : 'hole.err.notcircle')); continue; }
     return { e, point: r.point };
   }
 }

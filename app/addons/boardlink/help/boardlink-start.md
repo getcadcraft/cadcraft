@@ -3,7 +3,7 @@ title: Board to enclosure: getting started
 summary: Bring a circuit board into PartCraft as bodies, agree changes to its outline, holes, keep-outs and component positions between the electrical and the mechanical side, and save the board as IDF, IDX (unverified: not checked against the IDX specification) or STEP. An aid, not an approval.
 section: start
 order: 1
-keywords: board, circuit board, enclosure, box, IDF, emn, emp, IDX, STEP, keep-out, mounting hole, outline, component, proposal, accept, refuse, history, electrical, mechanical, add-on
+keywords: board, circuit board, enclosure, box, lid, posts, standoffs, connector opening, cut-out, mount, IDF, emn, emp, IDX, STEP, keep-out, mounting hole, outline, component, proposal, accept, refuse, history, electrical, mechanical, add-on
 ---
 
 ## What you'll do
@@ -14,6 +14,19 @@ keywords: board, circuit board, enclosure, box, IDF, emn, emp, IDX, STEP, keep-o
 4. To ask for a change, open **Propose a change**, pick the side you work on and the change (move a hole, add a hole, move a part, add a keep-out, change the outline), type the numbers in millimeters and choose **Propose**.
 5. Under **Proposals**, the other side chooses **Accept** or **Refuse** and can leave a comment. An accepted proposal changes the agreed board; a refused one changes nothing.
 6. Under **Files**, save the agreed board as IDF, IDX (unverified), STEP or as a board file, or save the session with its history.
+
+## Box for this board
+
+In PartCraft the panel can make a printable box that fits the board you have open. Open **Box for this board**.
+
+1. Set **Gap round the board**, **Post height**, **Wall**, **Floor**, the **Lid** (a plug lid or a flat one) and **Clearance round a connector**, all in millimeters. An empty post height takes the starting value: 5 mm, or more when a part under the board is taller.
+2. Under **Holes that get posts**, tick 2 to 6 drilled holes of 2 mm or more. The four nearest the corners are ticked for you. A board with fewer than 2 such holes gets no posts, and the panel says so.
+3. Under **Parts that need an opening**, tick the connectors and anything else that must reach outside. Nothing is ticked for you. Each ticked part gets an opening in the wall nearest to it, as wide and as high as the part plus the clearance. A part farther from every wall than the gap plus 3 mm is named as not at a wall and gets none.
+4. Choose **Make the box**. Your part gains one **Box and lid** feature with the posts, one sketch and cut for each opening, and the board with its parts standing on the posts. The lid stands beside the box, ready to print.
+
+One **Undo** takes it all back. Making the box again replaces the box, its openings and the board, together with anything you built on them. The board is in the same part as the box, so it counts in the volume and in an STL: choose **Remove the board** before you print. The box stays, and **Place the board in the part** puts the board back on the posts.
+
+The box is built by the standard kernel: switch Exact Solids off before you make it. Heights come from the board file; a part with no height counts as 2 mm, so give connectors their real height before you trust an opening. The openings are rectangles round the part's courtyard, not the outline of a plug: check that your cable fits.
 
 ## Working with the other side
 

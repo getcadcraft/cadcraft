@@ -1,4 +1,5 @@
 {
+  "@rule": "Metadata for people and agents, not a string. Never put HTML or angle-bracket tags in any value here (no <robot>, </tag> or <id>). Write a placeholder as {name}, and quote a tag name in plain quotes. The translator refuses text that looks like HTML, so such a key can never be translated.",
  "firmware.name": "Firmware",
  "firmware.notice": "An aid for firmware work in C. It is not a compliance tool, an approval or a certificate: every check here is a narrow reading of your source that misses cases, and you stay responsible for the code.",
  "firmware.host.note": "This add-on works on your C files, build logs and linker map files. It does not change the drawing.",

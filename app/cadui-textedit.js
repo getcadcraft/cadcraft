@@ -17,10 +17,11 @@ export function mountCadTextEdit(ctx) {
   const { CS, settings, doc, view, pointerRested, autoGhosts, withNextGhost, fmtL } = ctx;
 
   function canSelectNow() { return !ctx.engine.busy || ctx.engine.expects === 'select'; }
-  function wantsPoint() { return CS.gripEdit || ['point', 'distance', 'angle'].includes(ctx.engine.expects); }
+  function wantsPoint() { return CS.gripEdit || ['point', 'distance', 'angle', 'drag'].includes(ctx.engine.expects) || (ctx.engine.expects === 'grab' && !!ctx.engine.waiting.opts.snap); }   // VX.4: a drag, and a pointer tool that asked for snap
 
   function updateCursorMode() {
-    view.state.cursorMode = wantsPoint() ? 'point' : (ctx.engine.expects === 'select' || ctx.engine.expects === 'entity') ? 'select' : 'both';
+    if (!wantsPoint()) view.state.cue = null;   // MW.849
+    view.state.cursorMode = wantsPoint() || ctx.engine.expects === 'grab' ? 'point' : (ctx.engine.expects === 'select' || ctx.engine.expects === 'entity') ? 'select' : 'both';
     view.invalidate();
   }
 
@@ -38,17 +39,19 @@ export function mountCadTextEdit(ctx) {
     const base = CS.gripEdit ? CS.gripEdit.from : ctx.engine.base;
     view.state.track = trackMarks().length ? { rays: [], acquired: trackMarks() } : null;
     ctx.host.track = null;   // 0.12 (#1976): the tracking line the pointer is on, for a typed distance (commands.js point())
-    if (CS.snapOnceKind === 'none') view.state.snap = null;   // FX.34: typed "none" for this pick
+    if (CS.snapOnceKind === 'none') view.state.snap = view.state.cue = null;   // FX.34: typed "none" for this pick
     else if ((settings.osnap || CS.snapOnceKind) && !ctx.host.shift) {
       const w = ctx.engine.waiting;   // MW.200: a deferred perpendicular only where the prompt takes one (LINE)
       const defer = !CS.gripEdit && !!w?.opts?.defers && !w.from && !w.tt && !w.tk && !w.filter;
-      const s = view.snap(raw, { kinds: CS.snapOnceKind ? new Set([CS.snapOnceKind]) : settings.kinds, base, defer });
+      const kinds = CS.snapOnceKind ? new Set([CS.snapOnceKind]) : settings.kinds;
+      view.hoverCue?.(raw, { kinds, from: base ? base.x + ',' + base.y : '' });   // MW.849: the centre of the outline under the pointer
+      const s = view.snap(raw, { kinds, base, defer });
       view.state.snap = s;
       if (s) {
         const per = s.defer && s.kind === 'perp';
         watchAcquire(per ? null : s);   // a deferred perpendicular is not a point yet: nothing to track from
         return s.defer ? { x: s.x, y: s.y, [per ? 'per' : 'tan']: { c: s.defer, near: { x: raw.x, y: raw.y } } } : { x: s.x, y: s.y }; }   // a deferred tangent travels with the point (DR.3)
-    } else view.state.snap = null;
+    } else view.state.snap = view.state.cue = null;
     watchAcquire(null);
     if (isoState.on && settings.gsnap && !ctx.host.shift && view.gridStep) raw = isoSnap(raw, view.gridStep, view.ucsOrigin()); else   // ORS.10: the isometric grid's points
     if (settings.gsnap && !ctx.host.shift && view.gridStep) {   // FX: snap to grid (F9): the nearest grid point of the UCS, when no object snap took the point
@@ -102,14 +105,14 @@ export function mountCadTextEdit(ctx) {
     view.pickMs = 0;
     view.state.cursor = raw;
     let p = raw;
-    if (wantsPoint()) p = ctx.dynPoint(pointFor(raw)); else view.state.snap = null;
+    if (wantsPoint()) p = ctx.dynPoint(pointFor(raw)); else view.state.snap = view.state.cue = null;
     ctx.host.cursor = p;
     ctx.engine.rawMove?.(p);   // MW.411: a LISP routine's grread follows the pointer
     if (view.state.box) view.state.box.b = raw;
     if (CS.cycle) { const a = view.toScreen(CS.cycle.at.x, CS.cycle.at.y), b = view.toScreen(raw.x, raw.y); if (Math.hypot(a.x - b.x, a.y - b.y) > 3) CS.cycle = null; }
     // the light pointer (pointer-perf.js): what is under a moving pointer is looked up when it rests, not on every move
     const light = ctx.governor.light, was = light ? [view.state.hover, view.state.preview, view.state.snap, view.state.track] : null;
-    const idle = !wantsPoint() && !view.state.box;
+    const idle = !wantsPoint() && !view.state.box && ctx.engine.expects !== 'grab';
     if (light && idle && !CS.cycle && !CS.ptrResting) { view.state.hover = null; clearTimeout(CS.ptrRestTimer); CS.ptrRestTimer = setTimeout(pointerRested, 90); }
     else { const tp = performance.now(); view.state.hover = idle ? (CS.cycle ? CS.cycle.ids[CS.cycle.i] : view.pick(raw)) : null; view.pickMs = performance.now() - tp; }
     if (CS.gripEdit) {

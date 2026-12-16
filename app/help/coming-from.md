@@ -42,17 +42,19 @@ The [command map](topic:command-map) lists every command CadCraft has with its s
 
 ## Differences that trip people up
 
-### Typed points are absolute
+### Typed points after the first one
 
-With dynamic input on, the other program treats a typed `100,0` for a second point as relative. **CadCraft's command line does not:** there, `x,y` is always measured from the origin. With {{ui:Dyn}} ({{key:F12}}) on, use its fields instead: distance, {{key:Tab}}, angle. Use `@100,0` for "100 to the right of the last point", or move the crosshair the right way and type a bare `100`.
+The first point of a command is always measured from the origin. For the next points, CadCraft's default matches the other program with dynamic input on: a plain `100,0` typed at the command line is measured **from the last point**, and the history shows it as `@100,0`. To type a point from the origin whatever the setting, put `#` first: `#100,0`. To force "from the last point", put `@` first. Scripts and LISP always use the origin.
+
+The setting is {{ui:Typed coordinates after the first point}}, in {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Keys and commands}}. It has three choices: {{ui:From the last point}} (the default), {{ui:From the origin}} (a plain `x,y` is always absolute, as the other program does with dynamic input off) and {{ui:Follow dynamic input}} ({{ui:Dyn}}, {{key:F12}}, on: from the last point; Dyn off: from the origin). A bare `100` still means "100 toward the crosshair".
 
 ### Shift skips snaps; it does not give Ortho
 
 Holding Shift while you click ignores object snaps for that click. It does not temporarily switch Ortho. Use F8 or the {{ui:Ortho}} button.
 
-### Right-click is always Enter
+### Right-click is Enter unless you change it
 
-There is no right-click menu. A right-click in the drawing is Enter: it ends a command, finishes a selection, or repeats the last command. During a grip move or a selection box, it cancels instead. Drag with the right button to pan; a drag that starts on a selected object offers [Move here, Copy here or Paste as block](topic:mouse-trackpad-touch#drag-selected-objects-with-the-right-button) instead.
+As CadCraft comes, there is no right-click menu (you can turn one on in {{ui:Settings}}, under {{ui:Right-click on the drawing}}). A right-click in the drawing is Enter: it ends a command, finishes a selection, or repeats the last command. During a grip move or a selection box, it cancels instead. Drag with the right button to pan; a drag that starts on a selected object offers [Move here, Copy here or Paste as block](topic:mouse-trackpad-touch#drag-selected-objects-with-the-right-button) instead.
 
 ### No Space-bar panning
 
@@ -109,7 +111,7 @@ Choose {{ui:Length format}} {{ui:Architectural}} or {{ui:Engineering}} (or type 
 
 ### Copy and paste stays inside CadCraft
 
-{{key:Mod+C}}, {{key:Mod+X}} and {{key:Mod+V}} copy, cut and paste objects within a drawing, between drawings, and between CadCraft tabs in the same browser. The clipboard is CadCraft's own: you cannot paste CadCraft objects into another program, or objects from another program into CadCraft. Pasting from a drawing in other units does not rescale: use {{cmd:SCALE}} afterwards. {{key:Mod+D}} is a duplicate that moves with the pointer, a CadCraft addition. See [Copy, paste and duplicate](topic:copy-paste).
+{{key:Mod+C}}, {{key:Mod+X}} and {{key:Mod+V}} copy, cut and paste objects within a drawing, between drawings, and between CadCraft tabs in the same browser. The clipboard is CadCraft's own: you cannot paste CadCraft objects into another program, or objects from another program into CadCraft. Pasting from a drawing in other units rescales the copy so it keeps its real size (both drawings need their units set); the history states the scale. {{key:Mod+D}} is a duplicate that moves with the pointer, a CadCraft addition. See [Copy, paste and duplicate](topic:copy-paste).
 
 ### Browser keys you cannot use
 

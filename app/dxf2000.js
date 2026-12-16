@@ -16,12 +16,12 @@ import { saveDwg } from './dwg-save.js';
 import { t } from './i18n.js';
 import { dimstylePairs, stFromVars } from './dwg-props.js';
 import { itemsOutDxf } from './xdata.js';   // ORS2.11
-import { pictureRefs } from './pictures.js';
 import { geodataFields, writeDxfGeodata } from './geodwg.js';   // 0.6 GEO-DWG
 import { groupObjects } from './groups.js';   // ORS.8: named object groups as real GROUP objects
 import { TextChunks } from './chunks.js';   // 0.11 PERF.30: the output kept as parts (lib/textout/chunks.js)
 import { dxfVersion, versionHeader, headerMinVersion } from './dxfver.js';   // ORS3.4: the version's own header and text coding
 import { planKeep, emitRaw } from './dxf-keep.js';
+import { proxyKeptForDxf } from './proxy-draw.js';   // MW.513
 import { groupType as groupTypeOf } from './dxf-binary.js';   // ORS3.4: what the opened file held that CadCraft does not model
 import { solidsSaved } from './acis-cad.js';   // sg-2323
 
@@ -52,6 +52,7 @@ export function writeDxf2000(doc, opts = {}) {
   // project's object list) still finds it after a save; a new object is told the handle it got here. No other handle is ever one of the kept ones.
   const HKEY = /^[0-9A-F]{1,12}$/, hnum = (s) => parseInt(s, 16);
   const kept = new Set();
+  const PX = opts.noKeep ? null : proxyKeptForDxf(doc, model);   // MW.513: an untouched object of another program goes back as itself
   for (const b of model.blocks || []) for (const e of b.entities || []) {
     const s = e.ccSrc, k = s && typeof s.handle === 'string' && HKEY.test(s.handle) ? hnum(s.handle) : null;
     if (k !== null && k > 0 && !kept.has(k)) kept.add(k); else if (s && s.handle !== undefined) delete s.handle;
@@ -60,7 +61,7 @@ export function writeDxf2000(doc, opts = {}) {
   const entH = new Set(kept);
   const layerKeys = new Set(['0', ...(model.tables.layers || []).map((l) => String(l.name).toUpperCase())]);
   const blockKeys = new Set(model.blocks.map((b) => String(b.name).toUpperCase()));
-  const KP = !opts.noKeep && doc.meta?.dxfKeep ? planKeep(doc.meta.dxfKeep, V, { entHandles: entH, layerOk: (n) => layerKeys.has(String(n).toUpperCase()), blockOk: (n) => blockKeys.has(String(n).toUpperCase()) }) : null;
+  const KP = !opts.noKeep && doc.meta?.dxfKeep ? planKeep(PX.keep, V, { entHandles: entH, layerOk: (n) => layerKeys.has(String(n).toUpperCase()), blockOk: (n) => blockKeys.has(String(n).toUpperCase()) }) : null;
   if (KP) for (const k of KP.handles) kept.add(k);
   const KM = { layer: null, style: null, dim: null, lt: null, app: null, rec: null };   // name → handle maps, filled as the tables are written
   let ltNamesSet = null;
@@ -111,6 +112,7 @@ export function writeDxf2000(doc, opts = {}) {
   const collectApps = (ents) => { for (const e of ents || []) { for (const k of Object.keys(e.xdata || {})) apps.add(k.toUpperCase()); collectApps(e.attribs); } };
   for (const b of blocks) collectApps(b.entities);
   for (const a of model.tables?.appids || []) if (a.name) apps.add(String(a.name).toUpperCase());   // ORS2.11: registered applications
+  for (const s of [...(model.tables?.styles || []), ...(model.tables?.dimstyles || [])]) for (const k of Object.keys(s.xdata || {})) apps.add(k.toUpperCase());   // MW.710: a style's Annotative mark
   if (KP) for (const a of KP.apps) apps.add(a);   // ORS3.4: the application names kept objects carry extended data of
   // ORS3.4: a pointer in a kept record → the handle to write: kept things keep theirs; CadCraft's own records are named by what the new file calls them
   const validNum = new Set([...entH, ...(KP ? KP.handles : [])]);
@@ -183,6 +185,10 @@ export function writeDxf2000(doc, opts = {}) {
     w(0, 'CLASS'); w(1, 'PDFDEFINITION'); w(2, 'AcDbPdfDefinition'); w(3, 'ObjectDBX Classes'); w(90, 1153); if (c91) w(91, 0); w(280, 0); w(281, 0);
     w(0, 'CLASS'); w(1, 'PDFUNDERLAY'); w(2, 'AcDbPdfReference'); w(3, 'ObjectDBX Classes'); w(90, 4095); if (c91) w(91, 0); w(280, 0); w(281, 1);
   }
+  const imageDefs = (model.objects || []).filter((o) => o.type === 'IMAGEDEF');
+  if (imageDefs.length) {   // pictures: IMAGE and what it names
+    for (const [dxf, cpp, flags, ent] of [['IMAGE', 'AcDbRasterImage', 2175, 1], ['IMAGEDEF', 'AcDbRasterImageDef', 0, 0], ['IMAGEDEF_REACTOR', 'AcDbRasterImageDefReactor', 1, 0], ['RASTERVARIABLES', 'AcDbRasterVariables', 0, 0]]) { w(0, 'CLASS'); w(1, dxf); w(2, cpp); w(3, 'ISM'); w(90, flags); if (c91) w(91, 0); w(280, 0); w(281, ent); }
+  }
   if (counts.wipeout) {   // MW.337: wipeouts
     w(0, 'CLASS'); w(1, 'WIPEOUT'); w(2, 'AcDbWipeout'); w(3, 'WipeOut'); w(90, 127); if (c91) w(91, counts.wipeout); w(280, 0); w(281, 1);
     w(0, 'CLASS'); w(1, 'WIPEOUTVARIABLES'); w(2, 'AcDbWipeoutVariables'); w(3, 'WipeOut'); w(90, 0); if (c91) w(91, 1); w(280, 0); w(281, 0);
@@ -191,7 +197,7 @@ export function writeDxf2000(doc, opts = {}) {
   if (model.scales?.length) { w(0, 'CLASS'); w(1, 'SCALE'); w(2, 'AcDbScale'); w(3, 'ObjectDBX Classes'); w(90, 1153); if (c91) w(91, 0); w(280, 0); w(281, 0); }   // the scale list (0.7 D7.19)
   if (geo) { w(0, 'CLASS'); w(1, 'GEODATA'); w(2, 'AcDbGeoData'); w(3, 'ObjectDBX Classes'); w(90, 4095); if (c91) w(91, 0); w(280, 0); w(281, 0); }
   if (KP) {   // ORS3.4: the file's other classes (those of its kept objects), as they were
-    const own = new Set(['ACDBDICTIONARYWDFLT', 'ACDBPLACEHOLDER', 'LAYOUT', 'PDFDEFINITION', 'PDFUNDERLAY', 'SCALE', 'GEODATA']);
+    const own = new Set(['ACDBDICTIONARYWDFLT', 'ACDBPLACEHOLDER', 'LAYOUT', 'PDFDEFINITION', 'PDFUNDERLAY', 'SCALE', 'GEODATA', ...(imageDefs.length ? ['IMAGE', 'IMAGEDEF', 'IMAGEDEF_REACTOR', 'RASTERVARIABLES'] : [])]);
     for (const c of KP.classes) { const nm = String(c.find((p) => p[0] === 1)?.[1] ?? '').trim().toUpperCase(); if (own.has(nm)) continue; w(0, 'CLASS'); const has91 = c.some((p) => p[0] === 91); for (const [k, v] of c) { if (k === 91 && !c91) continue; if (k === 280 && c91 && !has91) w(91, 0); w(k, typeof v === 'string' ? enc(v) : v); } }
   }
   w(0, 'ENDSEC');
@@ -271,11 +277,12 @@ export function writeDxf2000(doc, opts = {}) {
   });
   for (const x of stylesIn) styleHOf(x.name);
   KM.style = styleH;   // ORS3.4
+  const styleXd = (s) => { for (const [app, items] of Object.entries(s?.xdata || {})) { w(1001, app.toUpperCase()); for (const [code, x] of items) w(code, x); } };   // MW.710: after the record's fields
   table('STYLE', H.styleT, 1 + stylesIn.length + shapeH.size, () => {
-    entry('STYLE', H.style, H.styleT, 'AcDbTextStyleTableRecord', 'Standard'); w(40, '0.0'); w(41, '1.0'); w(50, '0.0'); w(71, 0); w(42, '2.5'); w(3, enc(stdIn?.font || 'txt')); w(4, enc(stdIn?.bigFont || ''));
+    entry('STYLE', H.style, H.styleT, 'AcDbTextStyleTableRecord', 'Standard'); w(40, '0.0'); w(41, '1.0'); w(50, '0.0'); w(71, 0); w(42, '2.5'); w(3, enc(stdIn?.font || 'txt')); w(4, enc(stdIn?.bigFont || '')); styleXd(stdIn);
     for (const x of stylesIn) {
       entry('STYLE', styleH.get(x.name.toUpperCase()), H.styleT, 'AcDbTextStyleTableRecord', enc(x.name));
-      w(40, f(x.height || 0)); w(41, f(x.widthFactor || 1)); w(50, f(deg(x.oblique || 0))); w(71, 0); w(42, '2.5'); w(3, enc(x.font || 'txt')); w(4, enc(x.bigFont || ''));
+      w(40, f(x.height || 0)); w(41, f(x.widthFactor || 1)); w(50, f(deg(x.oblique || 0))); w(71, 0); w(42, '2.5'); w(3, enc(x.font || 'txt')); w(4, enc(x.bigFont || '')); styleXd(x);
     }
     for (const [sh, file] of shapeH.values()) { entry('STYLE', sh, H.styleT, 'AcDbTextStyleTableRecord', '', 1); w(40, '0.0'); w(41, '1.0'); w(50, '0.0'); w(71, 0); w(42, '2.5'); w(3, enc(file)); w(4, ''); }
   });
@@ -309,6 +316,7 @@ export function writeDxf2000(doc, opts = {}) {
       entry('DIMSTYLE', dh, H.dimT, 'AcDbDimStyleTableRecord', std ? 'Standard' : enc(d.name));
       for (const [code, v] of dimstylePairs(stFromVars(d.vars || {}, {}))) if (!DXF2007_DIMCODES.has(code)) w(code, typeof v === 'string' ? enc(v) : Number.isInteger(v) ? v : f(v));
       w(340, styleH.get(String(d.vars?.DIMTXSTY || 'Standard').toUpperCase()) || H.style);
+      styleXd(d);
     });
   });
   table('BLOCK_RECORD', H.brT, rec.size, () => {
@@ -328,6 +336,8 @@ export function writeDxf2000(doc, opts = {}) {
   const wipeVarsH = counts.wipeout ? h() : null;   // MW.337: ACDBWIPEOUTVARIABLES
   const pdfDefs = (model.objects || []).filter((o) => o.type === 'PDFDEFINITION'), pdfDictH = h(), pdfH = new Map();   // PDF underlays (0.7 D7.24)
   const scaleList = (model.scales || []).filter((x) => x && x.name && x.paperUnits > 0 && x.drawingUnits > 0), scaleDictH = h(), scaleH = scaleList.map(() => h());   // ACAD_SCALELIST (0.7 D7.19)
+  const imageDictH = h(), imageVarsH = h(), imageH = new Map(), reactors = [];   // pictures: one IMAGEDEF per file, a reactor per IMAGE
+  const imageDefH = (mh) => { if (!imageH.has(mh)) imageH.set(mh, h()); return imageH.get(mh); };
   const pdfDefH = (mh) => { if (!pdfH.has(mh)) pdfH.set(mh, h()); return pdfH.get(mh); };
   const head = (type, e, owner, paper) => {
     const src = e.ccSrc;
@@ -427,6 +437,16 @@ export function writeDxf2000(doc, opts = {}) {
         head('WIPEOUT', e, owner, paper); w(100, 'AcDbWipeout'); w(90, 0); P(10, e.insert); P(11, e.u); P(12, e.v); w(13, f(e.size?.x ?? 1)); w(23, f(e.size?.y ?? 1));
         w(340, '0'); w(70, e.displayFlags ?? 7); w(280, 1); w(281, 50); w(282, 50); w(283, 0); w(360, '0'); w(71, 2); w(91, e.clip.length);
         for (const p of e.clip) { w(14, f(p.x)); w(24, f(p.y)); }
+        break;
+      }
+      case 'IMAGE': {   // a picture (pictures.js): insert point, one pixel along and up, its size, the definition, its clip outline in pixels
+        const def = imageDefH(e.def), rx = h();
+        const own = head('IMAGE', e, owner, paper); w(100, 'AcDbRasterImage'); w(90, 0); P(10, e.insert); P(11, e.u); P(12, e.v); w(13, f(e.size?.x ?? 1)); w(23, f(e.size?.y ?? 1));
+        const clip = e.clipping && e.clip?.length >= 3 ? e.clip.concat(e.clip[0]) : [{ x: -0.5, y: -0.5 }, { x: (e.size?.x ?? 1) - 0.5, y: (e.size?.y ?? 1) - 0.5 }];   // the file repeats a polygon's first corner
+        w(340, def); w(70, e.displayFlags ?? 7); w(280, e.clipping ? 1 : 0); w(281, e.brightness ?? 50); w(282, e.contrast ?? 50); w(283, e.fade | 0); w(360, rx);
+        w(71, e.clipping ? 2 : 1); w(91, clip.length);
+        for (const p of clip) { w(14, f(p.x)); w(24, f(p.y)); }
+        reactors.push({ rx, own, def });
         break;
       }
       case 'PDFUNDERLAY': {   // 0.7 D7.24: the definition handle, insertion point, scale, turn, flags (1 clip on, 2 on, 4 monochrome, 8 adjust colours, 16 clip inside), contrast, fade, clip points
@@ -545,7 +565,7 @@ export function writeDxf2000(doc, opts = {}) {
   for (const q of KP ? KP.objs : []) emitRaw(w, q, mapPtr, rawOpts);   // ORS3.4: the file's other objects (dictionaries, records, styles, extension dictionaries)
   const dict = (dh, owner, items) => { w(0, 'DICTIONARY'); w(5, dh); w(330, owner); w(100, 'AcDbDictionary'); w(281, 1); for (const [k, v] of items) { w(3, k); w(350, v); } };
   const psetD = model.pageSetups?.length ? h() : null;   // ORS3.1: ACAD_PLOTSETTINGS, the named page setups
-  dict(H.nod, '0', [['ACAD_GROUP', H.groups], ['ACAD_LAYOUT', H.layoutsD], ['ACAD_MLINESTYLE', H.mlsD], ...(pdfH.size ? [['ACAD_PDFDEFINITIONS', pdfDictH]] : []), ...(psetD ? [['ACAD_PLOTSETTINGS', psetD]] : []), ['ACAD_PLOTSTYLENAME', H.psD], ...(scaleList.length ? [['ACAD_SCALELIST', scaleDictH]] : []), ...(counts.wipeout ? [['ACAD_WIPEOUT_VARS', wipeVarsH]] : []), ...(KP ? KP.rootEntries.map(([k, v]) => [enc(k), v]) : [])]);   // ORS3.4: + the file's own entries (kept dictionaries)
+  dict(H.nod, '0', [['ACAD_GROUP', H.groups], ['ACAD_LAYOUT', H.layoutsD], ['ACAD_MLINESTYLE', H.mlsD], ...(pdfH.size ? [['ACAD_PDFDEFINITIONS', pdfDictH]] : []), ...(imageH.size ? [['ACAD_IMAGE_DICT', imageDictH], ['ACAD_IMAGE_VARS', imageVarsH]] : []), ...(psetD ? [['ACAD_PLOTSETTINGS', psetD]] : []), ['ACAD_PLOTSTYLENAME', H.psD], ...(scaleList.length ? [['ACAD_SCALELIST', scaleDictH]] : []), ...(counts.wipeout ? [['ACAD_WIPEOUT_VARS', wipeVarsH]] : []), ...(KP ? KP.rootEntries.map(([k, v]) => [enc(k), v]) : [])]);   // ORS3.4: + the file's own entries (kept dictionaries)
   // sg-2166: the plot-style names, with Normal as the default (what each layer's 390 points at), as AutoCAD writes them
   w(0, 'ACDBDICTIONARYWDFLT'); w(5, H.psD); w(330, H.nod); w(100, 'AcDbDictionary'); w(281, 1); w(3, 'Normal'); w(350, H.psN); for (const [n, ph] of psHandles) { w(3, enc(n)); w(350, ph); } w(100, 'AcDbDictionaryWithDefault'); w(340, H.psN);
   w(0, 'ACDBPLACEHOLDER'); w(5, H.psN); w(102, '{ACAD_REACTORS'); w(330, H.psD); w(102, '}'); w(330, H.psD);
@@ -556,6 +576,18 @@ export function writeDxf2000(doc, opts = {}) {
   dict(H.layoutsD, H.nod, layouts.map((L) => [enc(L.name), L.h]));
   dict(H.mlsD, H.nod, [['Standard', H.mls], ...(KP ? KP.mlsEntries.map(([k, v]) => [enc(k), v]) : [])]);   // ORS3.4
   if (wipeVarsH) { w(0, 'WIPEOUTVARIABLES'); w(5, wipeVarsH); w(102, '{ACAD_REACTORS'); w(330, H.nod); w(102, '}'); w(330, H.nod); w(100, 'AcDbWipeoutVariables'); w(70, model.wipeoutFrame ?? 1); }   // MW.337: the frame setting
+  if (imageH.size) {   // pictures
+    const used = imageDefs.filter((d) => imageH.has(d.handle)), names = new Set();
+    const keyOf = (d) => { const stem = String(d.fileName).split(/[\\/]/).pop().replace(/\.[^.]*$/, '') || 'image'; let k = stem; for (let n = 2; names.has(k.toUpperCase()); n++) k = stem + '_' + n; names.add(k.toUpperCase()); return k; };
+    dict(imageDictH, H.nod, used.map((d) => [enc(keyOf(d)), imageH.get(d.handle)]));
+    for (const d of used) {
+      const dh = imageH.get(d.handle);
+      w(0, 'IMAGEDEF'); w(5, dh); w(102, '{ACAD_REACTORS'); w(330, imageDictH); for (const r of reactors) if (r.def === dh) w(330, r.rx); w(102, '}'); w(330, imageDictH);
+      w(100, 'AcDbRasterImageDef'); w(90, 0); w(1, enc(d.fileName)); w(10, f(d.size?.x ?? 1)); w(20, f(d.size?.y ?? 1)); w(11, f(d.pixelSize?.x ?? 1)); w(21, f(d.pixelSize?.y ?? 1)); w(280, 1); w(281, 0);
+    }
+    for (const r of reactors) { w(0, 'IMAGEDEF_REACTOR'); w(5, r.rx); w(330, r.own); w(100, 'AcDbRasterImageDefReactor'); w(90, 2); w(330, r.own); }
+    w(0, 'RASTERVARIABLES'); w(5, imageVarsH); w(330, H.nod); w(100, 'AcDbRasterVariables'); w(90, 0); w(70, 1); w(71, 1); w(72, 0);
+  }
   // PDF underlays (0.7 D7.24): ACAD_PDFDEFINITIONS holds one PDFDEFINITION per file and page
   if (pdfH.size) {
     const used = pdfDefs.filter((d) => pdfH.has(d.handle));
@@ -605,9 +637,9 @@ export function writeDxf2000(doc, opts = {}) {
   if (report.counts.pdf) report.notes.push(t('dwg.save.pdf', { n: report.counts.pdf }));
   if (solidsSaved(doc)) report.notes.push(t('ccacis.app.dxf', { n: solidsSaved(doc) }));   // 0.7 D7.25: DWG only
   if (report.counts.mleader) report.notes.push(t('dxf2000.save.mleader', { n: report.counts.mleader }));
-  { const n = pictureRefs(doc); if (n) report.notes.push(t('dxf.save.pictures', { n })); }
   { const n = doc.layouts.reduce((k, l) => k + [...l.entities.values()].filter((e) => e.type === 'viewport' && e.lov && Object.keys(e.lov).length).length, 0); if (n) report.notes.push(t('dxf.save.vpovr', { n })); }   // VP.3: DWG only   // DXF keeps pictures as their frames (0.5 WL.14)
   if (report.counts.material) report.notes.push(t('dwg.save.material'));
+  if (PX?.blocks) report.notes.push(t('dwg.save.proxy', { n: PX.blocks }));   // MW.513
   if (report.counts.tr2000) report.notes.push(t('dwg.save.tr2000'));
   if (report.counts.xrefLink) report.notes.push(t('dwg.save.xref.kept', { n: report.counts.xrefLink }));
   if (report.counts.skipped || report.counts.other) report.notes.push(t('dwg.save.other', { n: (report.counts.skipped || 0) + (report.counts.other || 0) }));

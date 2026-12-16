@@ -14,9 +14,9 @@
  */
 import { policy } from './defaults-hook.js';
 
-const INS = { none: '', mm: 'millimeters', cm: 'centimeters', m: 'meters', in: 'inches', ft: 'feet' };
+const INS = { none: '', mm: 'millimeters', cm: 'centimeters', m: 'meters', in: 'inches', ft: 'feet', usft: 'ussurveyfeet' };
 const LUNIT = { scientific: 1, decimal: 2, engineering: 3, architectural: 4, fractional: 5 };
-const IMPERIAL = new Set(['inches', 'feet', 'yards', 'miles', 'microinches', 'mils']);
+const IMPERIAL = new Set(['inches', 'feet', 'ussurveyfeet', 'yards', 'miles', 'microinches', 'mils']);
 
 export function policyUnits() {
   const u = policy('cadcraft.units');

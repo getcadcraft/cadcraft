@@ -152,6 +152,8 @@ To keep working on a drawing over several days, save as DXF and open that DXF ne
 
 {{cmd:XATTACH}} (`XA`, or {{ui:Blocks}} › {{ui:More}} › {{ui:Link a drawing (xref)}}; in the PRO-cad1 Ribbon layout {{ui:Insert}} › {{ui:Reference}} › {{ui:Link a drawing}}) links another DWG or DXF: pick the file, answer `Kind [Attach/Overlay] <Attach>` ({{key:Enter}} for attach), then click where it goes ({{key:Enter}} puts it at 0,0). It comes in as one block named after the file, at the right scale when the two drawings have different units. Its layers and blocks keep their names with the link's name in front — `Plan|Walls`, `Plan|Door` — so they never mix with yours: turn the linked layers on and off, freeze or lock them like your own. A link is read-only: change the other drawing and reload it. What you set on a link's layers (color, linetype, lineweight, on/off, freeze, lock, plot) is kept when you reload it, when you save and open the drawing, and when another drawing links this one.
 
+**Several drawings at once** (0.15 lab build): choose more than one file in the picker. Attach or overlay is asked once, you give one insertion point, and each drawing goes there at its own scale. The command line has a line for each file linked. A file that cannot be read, that would link your drawing back to itself, or whose name a linked drawing already has (`Plan.dwg` and `Plan.dxf`) is named with the reason, and the others are still linked. One Undo takes all of them back. The {{ui:Linked drawings}} panel does the same with its {{ui:Attach…}} button.
+
 {{cmd:XREF}} (`XR`): `?` lists the links (loaded or not, which file, how many references); `A` attaches; `R` reloads one from its file (pick the file again: the browser cannot reach your folders on its own); `B` binds one when you want it inside the drawing (it becomes ordinary blocks and layers named `Plan$0$Walls`); `D` detaches one (its references and layers go); `K` changes its kind. Each is one undo step.
 
 ### Attach or overlay
@@ -168,7 +170,7 @@ A link inside a linked drawing is read-only here: its kind and path are kept by 
 
 ### The Linked drawings panel
 
-{{ui:Blocks}} › {{ui:More}} › {{ui:Linked drawings}} (PRO-cad1 Ribbon: {{ui:Insert}} › {{ui:Reference}} › {{ui:Linked drawings}}; or {{cmd:XREFPANEL}}, `LINKS`) lists every link and what is inside it: name, kind, state (loaded, not loaded, file not found), saved path, found path and the number of references. Select a line, then {{ui:Reload}}, {{ui:Change path}} (type the new path, or choose the file), {{ui:Make overlay}} or {{ui:Make attached}}, {{ui:Detach}} or {{ui:Bind}}. {{ui:Bind}} here takes the whole link; to keep only the clipped parts use {{cmd:XREF}} `B`.
+{{ui:Blocks}} › {{ui:More}} › {{ui:Linked drawings}} (PRO-cad1 Ribbon: {{ui:Insert}} › {{ui:Reference}} › {{ui:Linked drawings}}; or {{cmd:XREFPANEL}}, `LINKS`) lists every link and what is inside it: name, kind, state (loaded, not loaded, file not found), saved path, found path and the number of references. {{ui:Attach…}} links one or several more drawings. Select a line, then {{ui:Reload}}, {{ui:Change path}} (type the new path, or choose the file), {{ui:Make overlay}} or {{ui:Make attached}}, {{ui:Detach}} or {{ui:Bind}}. {{ui:Bind}} here takes the whole link; to keep only the clipped parts use {{cmd:XREF}} `B`.
 
 {{ui:Find in a folder…}} repairs a project that has moved: pick one folder, and every link that is not loaded whose file name is in that folder or below it is loaded; the panel says how many of them were repaired. The new paths are written into your drawing, so save it to keep them. A browser does not tell a page where a folder is, so there the new path is written relative to the folder you picked (`.\Survey\Site.dwg`): pick your drawing's own folder to keep the paths right for other programs. Where the browser has no folder picker, choose the files themselves (several at once). CadCraft Studio writes the full path.
 
@@ -243,7 +245,7 @@ A sketch exported from a part modeler (`.json`) opens too: see [Move sketches to
 ## Not available yet
 
 - Multileaders as multileader objects in a saved DXF (R12 has none: they are saved as what they draw).
-- Pictures in a saved DXF (they save as their frames; DWG keeps them as pictures).
+- Pictures in a saved R12 DXF (they save as their frames; DXF 2000 and later, and DWG, keep them as pictures).
 - Saving a newer DXF version than 2000.
 - Cloud saving and sync between computers.
 

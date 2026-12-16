@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * publish-trusted.mjs — TRIAL (flow trial step 21b-t, owner 2026-12-13): publish @getcadcraft/mcp to npm with no sign-in and no
+ * publish-trusted.mjs — flow step 21b (owner 2026-12-13; tried as 21b-t with 0.14.2-test.1 that day): publish @getcadcraft/mcp to npm with no sign-in and no
  * saved npm token. npm does not accept this server as a publisher; it trusts ONE workflow of ONE GitHub repository
  * (getcadcraft/mcp, .github/workflows/publish.yml: trusted publishing, OpenID Connect). So this command brings the public
  * repository to the release, pushes it, and publishes a GitHub release with the tag v<version>; the workflow there runs the
@@ -12,7 +12,7 @@
  *
  * <version> with a hyphen (0.14.2-test.1) is a trial: it goes out under the npm tag "test" ("latest" does not move), the GitHub
  * release is marked a pre-release, and no recorded go is needed. A plain version (0.15.0) needs the release's recorded go
- * (storage/release/<key>/go.json), like step 21b. --build defaults to the version without its trial suffix.
+ * (storage/release/<key>/go.json): the gate command records it once the gates pass, no person is waited for. --build defaults to the version without its trial suffix.
  * It never changes a workflow file on GitHub: this server's token may not (on purpose). If the repository's publish.yml is not
  * the one tools/mcp/repo.mjs writes, it stops and says so; the owner commits that file once.
  * Never unpublish: a wrong version gets a fixed one after it and `npm deprecate`.
@@ -99,9 +99,9 @@ for (let k = 0; k < 30 && !id; k++) {
 if (!id) stop('the release is published but no Publish run started: look at https://github.com/' + REPO + '/actions');
 const w = spawnSync('gh', ['run', 'watch', id, '-R', REPO, '--exit-status', '--interval', '15'], { stdio: 'inherit' });
 if (w.status !== 0) stop('the Publish run did not succeed; nothing reached npm unless its last step says so. A second try needs a new version (the tag ' + TAG + ' is used)');
-for (let k = 0; k < 60; k++) {
+for (let k = 0; k < 180; k++) {   // npm "processes" a new version for a while: the 2026-12-13 trial was not listed 5 minutes after the run ended
   const n = await onNpm();
   if (n.has) { console.log(`${PKG}@${V} is on npm. Tags: ${JSON.stringify(n.tags)}`); process.exit(0); }
   await new Promise((r) => setTimeout(r, 10000));
 }
-stop('the run succeeded but the registry does not list ' + V + ' after 10 minutes: check https://www.npmjs.com/package/' + PKG + '?activeTab=versions');
+stop('the run succeeded but the registry does not list ' + V + ' after 30 minutes (npm accepted it if the Publish step of the run ended with a plus sign and the version): check https://www.npmjs.com/package/' + PKG + '?activeTab=versions');

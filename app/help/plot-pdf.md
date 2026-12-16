@@ -3,7 +3,7 @@ title: Plot to PDF
 summary: Make a PDF of a sheet at full size, or of the model at a scale or fitted to the paper, print it from the browser or from Studio, save it as a PNG, JPG, BMP, TIFF or SVG, or save it as one web page.
 section: tasks
 order: 130
-keywords: several windows, batch plot, frames, details, many pages, pagesetup, psetup, named plot style, stb, page setup manager, plot, print, printer, copies, png, jpg, jpeg, bmp, tiff, dpi, resolution, quality, svg, picture, pdf, publish, exportpdf, paper, scale, monochrome, grayscale, black and white, line weight, pen, page setup, plot window, plot style, plot style table, ctb, color dependent, screening, plotstyles, stylesmanager
+keywords: show plot styles, preview plot styles on screen, showplotstyles, block attributes, object data, user properties, attribute values in the pdf, several windows, batch plot, frames, details, many pages, pagesetup, psetup, named plot style, stb, page setup manager, plot, print, printer, copies, png, jpg, jpeg, bmp, tiff, dpi, resolution, quality, svg, picture, pdf, publish, exportpdf, paper, scale, monochrome, grayscale, black and white, line weight, pen, page setup, plot window, plot style, plot style table, ctb, color dependent, screening, plotstyles, stylesmanager
 ---
 
 ## What you will make
@@ -37,7 +37,9 @@ A plotted PDF is more than lines:
 
 - **Text is text.** Every text is written as real text, so you can search and copy it. When a text style names a font that is a TrueType file (for example `arial.ttf`) and the computer can hand it over, the text is written in that font and the PDF carries a small copy of it with only the letters used. The history says which fonts were embedded. In a browser, the first time a text style names a font that CadCraft does not carry itself, the browser may ask whether CadCraft may see the fonts on your computer; if you say no, that text prints in the standard font. In CadCraft Studio there is no question: it reads the TrueType fonts installed on your computer (the system font folders and your own fonts folder, and nothing else), so a text style that names Arial, Segoe UI or any other installed TrueType font is embedded. A font the computer does not have, an OpenType font with PostScript outlines, and a font whose license does not allow embedding are not embedded: that text prints in the standard font, and the history names the font and its text style.
 - **Layers.** When the plot uses two or more drawing layers, each one is a layer in the PDF (a drawing that uses a single layer has nothing to switch, so it gets none). In a PDF reader's layers panel, turn a layer off to hide it and on to bring it back. Layers set not to plot are not in the file. The history says how many layers the PDF has.
-- **Repeated blocks are written once.** When a block is placed many times, the PDF holds one drawing of it and places it again each time, so the file is smaller and quicker to open. A block that is stretched unevenly, holds filled shapes or a hatch, or holds text and is mirrored is drawn out in full, as before; so are attribute values, which differ per block. The history says how many insertions were shared.
+- **Repeated blocks are written once.** When a block is placed many times, the PDF holds one drawing of it and places it again each time, so the file is smaller and quicker to open. A block that is stretched unevenly, holds filled shapes or a hatch, or holds text and is mirrored is drawn out in full, as before; so are attribute values, which differ per block (the drawn letters: to carry the values as data too, see the next point). The history says how many insertions were shared.
+- **Block attributes as properties.** A PDF can also say which marks on the page are a block and what its attribute values are, for PDF readers that show object data. It is off until you tick it: see [Block attributes as PDF properties](topic:plot-pdf#block-attributes-as-pdf-properties).
+- **The drawing's location (geospatial PDF).** A plot of the model can say where on the earth the plotted area is, so a map program that reads geospatial PDF can put the page on a map. It is off until you tick it: see [Put the location in the PDF](topic:plot-pdf#put-the-location-in-the-pdf).
 
 ## Plot the model
 
@@ -64,6 +66,36 @@ A model plot leaves a 5 mm margin round the edge, because most printers cannot p
 :::note
 Scales read in real units. For 1:100 to be right, set {{ui:Units}} in {{ui:Current settings}} to what one drawing unit is. A unitless drawing is taken to be in millimeters.
 :::
+
+### Block attributes as PDF properties
+
+In the lab, the {{ui:Plot to PDF}} dialog ({{key:Mod+P}}) has a tick, {{ui:Block attributes as PDF properties}}. It works for the model, for a sheet through its viewports, for several windows, for tiled pages and for every sheet in one PDF.
+
+1. Tick the box. The choice is kept with the plot settings in this browser. A page setup keeps it too.
+2. Click {{ui:Download PDF}}. The history says how many blocks carried properties.
+
+Every block reference with attributes that prints then has its own entry in the PDF, tied to its lines and letters on the page. Its properties are {{ui:Block}} (the block's name), {{ui:Layer}}, then one for each attribute, named by its tag, in the block's order. Invisible and constant attributes are included, and values keep accented and non-Latin letters. A block with attributes inside another such block is listed under it. A block seen through two viewports, or on two pages, has one entry. The page looks the same as with the box off, except that where see-through lines of two blocks cross, the crossing can look a little darker. The file is larger: much larger when thousands of blocks have attributes.
+
+**Anyone who gets the PDF can read these values, the hidden ones too.** Leave the box off for a file that must not say them.
+
+Blocks without attributes, the cells of tables and other objects get no properties. Blocks outside the plotted window are left out. With {{ui:All sheets in one PDF}}, a sheet with a page setup follows that setup's choice; a sheet without one follows the tick in the dialog. CadCraft does not read these properties back when you import a PDF. The file is marked for properties, not tagged for screen readers or PDF/A.
+
+How you see the properties depends on the PDF reader: many show the page and nothing else. Look for a tool that shows object data or the document's structure.
+
+### Put the location in the PDF
+
+When the drawing has a location (see [Map layers under the drawing](topic:map-layers); type {{cmd:GEOGRAPHICLOCATION}}), the {{ui:Plot to PDF}} dialog on the {{ui:Model}} tab has a tick, {{ui:Write the drawing's location into the PDF}}.
+
+1. Set the area, paper and scale as usual and tick the box. The choice is kept with the other plot settings in this browser.
+2. Click {{ui:Download PDF}}. The history says the PDF carries the drawing's location.
+
+The page then holds, in the form the PDF standard (ISO 32000-2) gives: the four corners of the plotted area on the page, the latitude and longitude of the same corners, and the coordinate system by its EPSG number, or by its WKT text when it has none. A drawing turned from grid north is handled: each corner is converted on its own. Latitude and longitude are on the coordinate system's own datum, as the standard asks. The lines, the layout and the look of the page do not change.
+
+**Anyone who gets the PDF can read where on the earth the plotted area is.** Leave the box off for a file that must not say.
+
+The tick is not offered, and no location is written, on a sheet (layout), with {{ui:Several windows…}}, with {{ui:Tile over pages}}, with {{ui:Every sheet in one PDF}}, in picture, SVG, DWF and web page files, or when the drawing has no location or CadCraft cannot use its coordinate system. Latitude and longitude are only as good as the coordinate system's datum and the point you gave. The corners have been checked against the projection; how other map programs read the file has not been checked yet.
+
+To put such a PDF back under a drawing in the right place, see [PDF underlays](topic:pdf-underlay#place-by-the-pdfs-location).
 
 ### Several windows in one PDF
 
@@ -122,6 +154,15 @@ To make your own, for example red lines thick and black, everything else thin:
 A color with its own pen shows a dot in its corner, and a dot at the bottom when it sets a lineweight. An object with a true color (not one of the 255) uses the pen of the nearest standard color.
 
 The drawing keeps its tables and each sheet's choice when you save as DWG (2000 to 2018) or DXF (R12 or 2000), and opens with them again. Other programs see the name in each sheet's page setup (`office.ctb`), not the table itself. A drawing from another program whose page setup names a table such as `monochrome.ctb` plots with the built-in table of that name; for any other name the dialog says the drawing does not have it, and plots the drawing colors until you choose a table or make one with that name.
+
+### Show plot styles on screen
+
+Click {{ui:Plot styles}} in the status bar (or type {{cmd:SHOWPLOTSTYLES}}, `ON` or `OFF`) to see the drawing as its plot style table prints it, before you plot: each color in the color it prints as, its screening, and its lineweight, in the model, on sheets and through their viewports. The table is the one the sheet (or the model) has chosen in {{ui:Plot to PDF}}; with none chosen, the one the dialog would start with.
+
+- While it is on, the drawing is shown on a white ground, also in the model, so black lines can be seen, and lineweights show even with {{ui:LWT}} off.
+- Only the picture changes. No object or layer is changed, and a saved file keeps its colors.
+- It is off to begin with and set for each tab ({{ui:Model}} and every sheet) on its own. For a drawing opened from a file, this browser remembers it.
+- Not shown on screen: line end, join and fill styles of the pens, pen linetypes, and the colors of pictures, PDF underlays, point clouds and 3D views. Check those in the preview of {{ui:Plot to PDF}}.
 
 ### Named plot styles
 

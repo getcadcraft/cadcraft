@@ -25,6 +25,7 @@ export async function runThreadSizeTests({ ok, section, M = null }) {
   const TS = await import(DEV + 'thread-sizes.js');
   if (!M) { const { default: Module } = await import(path.join(REPO, 'public_html/assets/vendor/manifold-3d/current/manifold.js')); M = await Module(); M.setup(); }
   const near = (a, b, t) => Math.abs(a - b) <= t;
+  ok(TS.SIZE_FORMS.every((f) => !TH.TAPER_FORMS.includes(f)), 'no sizes of your own for the taper pipe families (0.15 MW.761)');
   const boss = (thread, dia) => {
     const part = P.newPart('Boss'); const b = F.blockSketch(40, 40);
     const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: b.sk });

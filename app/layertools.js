@@ -21,10 +21,12 @@
  * switches are undoable too (doc.setLayer). The current layer is never turned off or frozen: pick another first.
  * LAYISO remembers what it did on the drawing (doc.layIso, for this session only) so LAYUNISO can undo just that.
  */
+import { findSetup } from './pagesetup.js';   // MW.834
 import { t } from './i18n.js';
 import { linetypeNames, ltLabel, lwLabel, LINEWEIGHTS } from './linetypes.js';
 import { countBlocks, countsCsv, attributesCsv } from './count.js';
 import { detachXref, bindXref, xrefs, isXrefRoot } from './xref.js';
+import { blockNameFromFile } from './blockcopy.js';
 import { loadAsking, nestedLines, keptPath, setKind, xrefTree, flatTree } from './xref-nested.js';   // MW.242
 import { layerForNew } from './kind-layers.js';   // MW.71
 import { installFlatView } from './flatview.js';
@@ -275,25 +277,42 @@ export function installLayerTools(def, opt) {
     return v ? v === 'O' || v === t('opt.overlay') : null;
   }
   const askFiles = (c) => (c.host.xrefUi ? (missing) => c.host.xrefUi.askFiles(missing) : null);
-  /** Pick a DWG / DXF, link it, place one reference. */
+  /** Pick DWG / DXF files, link each, place one reference to each at one point. One Undo step for all of them. */
   async function attach(c) {
     if (!c.host.pickDrawing) { c.print(t('xref.nobrowser')); return; }
-    const got = await c.host.pickDrawing();
-    if (!got) return;
+    let files, picked;
+    if (c.host.pickDrawings) ({ files, picked } = await c.host.pickDrawings());
+    else { const one = await c.host.pickDrawing(); files = one ? [one] : []; picked = files.length; }
+    if (!files.length) return;
+    const many = picked > 1;
     const overlay = await whichKind(c, false);
     if (overlay === null) return;
     const mark = c.doc.mark();
-    const r = await loadAsking(c.doc, null, got, { overlay, change: 'XATTACH' }, askFiles(c));
-    for (const line of nestedLines(r, t)) c.print(line);
-    if (r.refused) return;
+    // several at once: a second link of one name is refused and named (one file alone gets "Plan (2)", as before)
+    const taken = new Set(xrefs(c.doc).map((l) => l.name.toUpperCase()));
+    const done = [];
+    for (const got of files) {
+      const base = blockNameFromFile(got.fileName) || 'Xref';
+      if (many && taken.has(base.toUpperCase())) { c.print(t('xref.multi.samename', { file: got.fileName, name: base })); continue; }
+      let r;
+      try { r = await loadAsking(c.doc, null, got, { overlay, change: 'XATTACH' }, askFiles(c)); }
+      catch (err) { if (!many) throw err; c.print(t('xref.multi.refused', { file: got.fileName, why: err.message })); continue; }
+      const lines = nestedLines(r, t);
+      if (r.refused) { c.print(many ? t('xref.multi.refused', { file: got.fileName, why: lines[0] }) : lines[0]); continue; }
+      for (const line of lines) c.print(line);
+      taken.add(base.toUpperCase()); taken.add(r.name.toUpperCase());
+      c.host.xrefUi?.watched?.(r.name, got);   // MW.584
+      if (r.note) c.print(r.note);
+      done.push({ r, got });
+    }
+    if (!done.length) return;
     c.doc.squash(mark, 'XATTACH');
-    c.host.xrefUi?.watched?.(r.name, got);   // MW.584
-    if (r.note) c.print(r.note);
-    const at = await c.point(t('xref.at', { name: r.name }), { default: { x: 0, y: 0 } });
+    const prompt = done.length > 1 ? t('xref.at.many', { n: done.length }) : t('xref.at', { name: done[0].r.name });
+    const at = await c.point(prompt, { default: { x: 0, y: 0 } });
     if (!at) { c.doc.undo(); c.print(t('xref.cancel')); return; }
-    c.doc.change('XATTACH', () => c.doc.add({ type: 'insert', layer: layerForNew(c.doc, 'xref'), color: null, block: r.name, x: at.x, y: at.y, sx: r.scale, sy: r.scale, rot: 0 }));
+    c.doc.change('XATTACH', () => { for (const { r } of done) c.doc.add({ type: 'insert', layer: layerForNew(c.doc, 'xref'), color: null, block: r.name, x: at.x, y: at.y, sx: r.scale, sy: r.scale, rot: 0 }); });
     c.doc.squash(mark, 'XATTACH');
-    c.print(t('xref.attached', { name: r.name, file: got.fileName, n: c.doc.blocks.get(r.name).entities.length, layers: r.layers }));
+    for (const { r, got } of done) c.print(t('xref.attached', { name: r.name, file: got.fileName, n: c.doc.blocks.get(r.name).entities.length, layers: r.layers }));
   }
   /** A link by name, or by picking one of its references. */
   async function whichLink(c, verb) {
@@ -419,7 +438,8 @@ export function installLayerTools(def, opt) {
     // each sheet with its own plot style table (0.6 DC.14), else the one last chosen in the Plot dialog
     const styleOf = (L) => findTable(c.doc, styleNameFor(c.doc, L)) || findTable(c.doc, prefs.style) || builtinTable(prefs.ink === 'color' ? 'colour' : 'monochrome');
     await Pl.readPdfUnderlays(c.doc);   // PDF underlays print as their lines and text (0.7 D7.24)
-    const lists = pick.map((L) => Pl.displayList(c.doc, Pl.layoutSheet(c.doc, L), { style: styleOf(L), shareBlocks: true }));   // ORS2.12
+    const propsOf = (L) => { const s = findSetup(c.doc.meta.pageSetups, L.pageSetup); return s ? !!s.blockProps : !!prefs.blockProps; };   // MW.834: the sheet's page setup, else the plot settings
+    const lists = pick.map((L) => Pl.displayList(c.doc, Pl.layoutSheet(c.doc, L), { style: styleOf(L), shareBlocks: true, blockProps: propsOf(L) }));   // ORS2.12
     const name = c.doc.meta.name || 'Drawing1';
     const { bytes, report } = await Pl.toPdfPages(lists, { pen: prefs.pen, title: name, names: pick.map((l) => l.name) });
     c.host.saveBlob(name + '.pdf', bytes, 'application/pdf');

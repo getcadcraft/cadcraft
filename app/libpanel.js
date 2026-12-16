@@ -351,7 +351,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
     if (ext === 'rfa') throw new Error(t('lib.panel.family_files_read_bimcraft'));
     throw new Error(t('lib.panel.cannot_make', { ext: ext.toUpperCase() }));
   }
-  const unitKey = () => ({ millimeters: 'mm', centimeters: 'cm', meters: 'm', inches: 'in', feet: 'ft' })[doc.meta.units] || '';
+  const unitKey = () => ({ millimeters: 'mm', centimeters: 'cm', meters: 'm', inches: 'in', feet: 'ft', ussurveyfeet: 'usft' })[doc.meta.units] || '';
   /** Validation: a full item (from a library) or converter output (no id, version, license yet). */
   async function problemOf(it) {
     const r = Li.validateItem(it, { partial: !(it && it.uuid && it.license) });

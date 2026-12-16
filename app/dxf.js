@@ -47,9 +47,13 @@ import { scanKeep } from './dxf-keep.js';   // ORS3.4: what the file holds that 
 import { patternOf } from './linetypes.js';
 import { isXrefRoot } from './xref.js';
 import { extrasFrom, EXTRA_TYPES, maskOf } from './dwg-import.js';
+import { programName } from './proxy-draw.js';   // MW.513
 import { forFile, parametricText, refKeyIn, isParamBlock, PARAM_BLOCK } from './gcons.js';
 import { isStyleBlock, payloadFrom, payloadStrings, STYLE_BLOCK } from './plotstyle.js';
 import { kindLayersPayload, kindLayersFromPayload, isKindLayersBlock, KIND_LAYERS_BLOCK } from './kind-layers.js';   // MW.71
+import { guidesPayload, guidesFromPayload, isGuidesBlock, GUIDES_BLOCK } from './guides-file.js';   // VX.1
+import { blendPayload, blendFromPayload, isBlendBlock, BLEND_BLOCK } from './blend-file.js';   // VX.6
+import { addonDataPayload, addonDataFromPayload, isAddonDataBlock, ADDONDATA_BLOCK } from './addondata-file.js';   // VX.8: what add-ons keep in the drawing
 import { standardsPayload, standardsFromPayload, isStandardsBlock, STANDARDS_BLOCK } from './standards-file.js';   // MW.240
 import { sessionPayload, sessionFromPayload, isSessionBlock, SESSION_BLOCK } from './session-file.js';   // FX.840
 import { addonsPayload, addonsFromPayload, isAddonsBlock, ADDONS_BLOCK } from './addons-file.js';   // 0.8 AL.6
@@ -69,7 +73,7 @@ import { ucsFromAxes, ucsAxes } from './ucs.js';
 import { forFile3d, read3dText, read3dView, isM3dBlock, M3D_BLOCK, split3d } from './model3d.js';
 import { vportRecords, vportsFrom } from './dwg-vports.js';
 import { itemsOutDxf } from './xdata.js';   // ORS2.11
-import { trFrom, trWord, propsFromXdata, propsXdata, stFromCodes, stFromVars, ccDimFrom, dstyleItems, ccDimItems, r12DimstyleItems } from './dwg-props.js';
+import { trFrom, trWord, propsFromXdata, styleIsAnnotative, propsXdata, stFromCodes, stFromVars, ccDimFrom, dstyleItems, ccDimItems, r12DimstyleItems } from './dwg-props.js';
 import { dimFromCodes, dimxApply, dimxItems, dimR12, moreUsable } from './dims-file.js';   // ORS.6: ordinate, arc length and jogged dimensions; a dimension's extras
 import { pictureRefs } from './pictures.js';
 import { clipFromFilter, cellClip } from './xclip.js';
@@ -77,7 +81,7 @@ import { planMatrix, toPlan, isFlipped, isTilted, extOf } from './ocs.js';   // 
 import { linesOf, startsWithText, lengthOf, partsOf, V8_MAX_STRING } from './textin.js';   // 0.10 PERF.20: the text may come as parts, never one file-sized string
 import { fileGroupFromDxf, applyFileGroups } from './groups.js';   // ORS.8: a file's GROUP objects become CadCraft groups
 
-const UNITS = { 0: '', 1: 'inches', 2: 'feet', 3: 'miles', 4: 'millimeters', 5: 'centimeters', 6: 'meters', 7: 'kilometers', 8: 'microinches', 9: 'mils', 10: 'yards' };
+const UNITS = { 0: '', 1: 'inches', 2: 'feet', 3: 'miles', 4: 'millimeters', 5: 'centimeters', 6: 'meters', 7: 'kilometers', 8: 'microinches', 9: 'mils', 10: 'yards', 21: 'ussurveyfeet' };
 const UNIT_CODES = Object.fromEntries(Object.entries(UNITS).filter(([, v]) => v).map(([k, v]) => [v, +k]));
 /** Dimension variables: DXF group code (DIMSTYLE table and ACAD DSTYLE overrides) → style key. */
 /** Dimension style extras R12 has no variable for: one POINT per style, CADCRAFT xdata strings "CCDIMNAME:<style name>" then "CCDIMST:…" (0.9 FX.130). */
@@ -102,7 +106,7 @@ export function readDxf(text) {
     if (Number.isNaN(code)) throw new Error(t('dxf.read.bad_group_code', { line: lineNo - 1 }));
     pairs.push([code, ln]);
     if (code === 0) {
-      if (ln === 'MULTILEADER' || ln === 'IMAGE' || ln === 'WIPEOUT') hasExtras = true;
+      if (ln === 'MULTILEADER' || ln === 'IMAGE' || ln === 'WIPEOUT' || ln === 'ACAD_PROXY_ENTITY') hasExtras = true;
       else if (ln === '3DSOLID' || ln === 'REGION' || ln === 'BODY' || ln === 'POLYLINE' || SURFACE_TYPES.has(ln)) hasSolids = true;   // POLYLINE: a mesh is one (sg-2323)
     }
     pend = null;
@@ -230,6 +234,7 @@ export function readDxf(text) {
     if (cur) { out.dimStyleName = cur[0]; if (std) out.dimStyles.push(['Standard', { ...std }]); }
     const own = ownFile && (cur ? cur[1] : std);
     if (own) out.dimStyle = { ...own };
+    if ((cur ? cur[1] : std)?.ann) out.dimStyle = { ...out.dimStyle, ann: true };   // MW.710: new dimensions in an annotative current style
   }
   for (const [lt, own] of ltShapesRaw) {   // a complex linetype's shapes and texts, now that the STYLE table is read
     const shapes = [];
@@ -250,8 +255,20 @@ export function readDxf(text) {
     };
     // dxf-model.js (copied into other apps) reads one string: a file too big for one string keeps its main drawing, and says so
     if (lengthOf(text) > V8_MAX_STRING) { fillHolders(() => null); out.report.notes.push(t('dxf.read.extras_big')); return; }
-    try { x = extrasFrom(readDxfModel(typeof text === 'string' ? text : partsOf(text).join(''))); } catch (err) { fillHolders(() => null); out.report.notes.push(String(err?.message || err)); return; }
+    try { const model = readDxfModel(typeof text === 'string' ? text : partsOf(text).join('')); x = extrasFrom(model); x.classOfHandle = new Map([model.blocks || []].flat().flatMap((b) => b.entities || []).filter((e) => e.type === 'ACAD_PROXY_ENTITY').map((e) => [String(e.handle || '').toUpperCase().replace(/^0+(?=.)/, ''), e.classId])); } catch (err) { fillHolders(() => null); out.report.notes.push(String(err?.message || err)); return; }
     for (const t of EXTRA_TYPES) delete out.report.skipped[t];
+    if (x.proxies.length) {   // MW.513: other programs' objects drawn from their pictures (those without one stay listed)
+      const rest = (out.report.skipped.ACAD_PROXY_ENTITY || 0) - x.proxies.length;
+      if (rest > 0) out.report.skipped.ACAD_PROXY_ENTITY = rest; else delete out.report.skipped.ACAD_PROXY_ENTITY;
+      out.report.notes.push(t('dwg.read.proxy', { n: x.proxies.length }));
+      if (out.meta.dxfKeep) out.meta.dxfKeep.proxyDrawn = x.proxies.map((e) => e.proxy.h).filter(Boolean);
+      const cls = out.meta.dxfKeep?.classes || [];   // the file's CLASS records, numbered from 500: the object's kind and program
+      for (const e of x.proxies) {
+        const g = e.proxy.kind === 'ACAD_PROXY_ENTITY' ? cls[x.classOfHandle.get(e.proxy.h) - 500] : null;
+        const val = (c) => g?.find((p) => p[0] === c)?.[1];
+        if (val(1)) { e.proxy.kind = String(val(1)).slice(0, 80); e.proxy.app = programName(val(3)); }
+      }
+    }
     const names = new Set(out.blocks.map((b) => b.name.toUpperCase()));
     for (const b of x.anon) if (!names.has(b.name.toUpperCase())) out.blocks.push(b);
     // MW.337: the draw order — each object goes where the file had it (by its handle); one with no held place is added at the end
@@ -323,7 +340,11 @@ export function readDxf(text) {
           const st = { ...out.dimStyle };
           for (const [code, key] of Object.entries(DIMVAR_CODES)) { const x = val(g, +code); if (x !== undefined) st[key] = parseFloat(x); }
           stFromCodes((c) => (c === 3 || c === 4 ? (g.find(([k]) => k === c)?.[1] ?? undefined) : val(g, c)), st);   // every variable (dwg-props.js)
-          if (g.some(([c]) => c === 1001)) ccDimFrom((xdata(g).CADCRAFT || []).map(([, v]) => decodeText(String(v))), st);   // CadCraft's own R12 extras
+          if (g.some(([c]) => c === 1001)) {
+            const xd = xdata(g);
+            ccDimFrom((xd.CADCRAFT || []).map(([, v]) => decodeText(String(v))), st);   // CadCraft's own R12 extras
+            if (styleIsAnnotative(xd)) st.ann = true;   // MW.710
+          }
           const txn = val(g, 340) && styleHandles.get(val(g, 340).toUpperCase());   // its text style (the STYLE table comes first)
           if (txn && !/^standard$/i.test(txn)) st.txsty = txn;
           dimStyles.set(name.toUpperCase(), fixStyle(st));
@@ -337,8 +358,9 @@ export function readDxf(text) {
         if (val(g, 5)) styleHandles.set(val(g, 5).toUpperCase(), name);
         if (val(g, 5)) styleFiles.set(val(g, 5).toUpperCase(), { name: name || '', font: val(g, 3) || '' });
         const std = /^standard$/i.test(name || ''), sf = val(g, 3) || '', sbig = val(g, 4) || '';
+        const sann = g.some(([c]) => c === 1001) && styleIsAnnotative(xdata(g));   // MW.710: the style's Annotative mark
         // Standard is kept only when it names a font of its own (0.8 D8.7: legacy text is often in Standard); its name is written Standard
-        if (name && !(fl & 1) && !(fl & 16) && (!std || ((sf && !/^txt(\.shx)?$/i.test(sf)) || sbig))) (out.textStyles ||= []).push([std ? 'Standard' : name, { font: sf, ...(sbig ? { big: sbig } : {}), h: num(g, 40), wf: num(g, 41, 1) || 1, obl: rad(num(g, 50)) }]);
+        if (name && !(fl & 1) && !(fl & 16) && (!std || ((sf && !/^txt(\.shx)?$/i.test(sf)) || sbig || sann))) (out.textStyles ||= []).push([std ? 'Standard' : name, { font: sf, ...(sbig ? { big: sbig } : {}), h: num(g, 40), wf: num(g, 41, 1) || 1, obl: rad(num(g, 50)), ...(sann ? { ann: true } : {}) }]);
       } else if (t === 'LTYPE') {
         // linetypes (0.4 C8): the dash lengths (49). A complex linetype's shape or text follows its dash: 74 flags (1 own
         // angle, 2 text, 4 shape), 75 shape number, 340 its STYLE (a shape file or a text style), 46 scale, 50 angle, 44 / 45
@@ -403,6 +425,9 @@ export function readDxf(text) {
         if (isStyleBlock(name)) { const ps = payloadFrom(ents); if (ps) out.plotStyles = ps; continue; }   // plot style tables (0.6 DC.14)
         if (isLaserBlock(name)) { const lz = laserFromPayload(ents); if (lz) out.laser = lz; continue; }   // the Laser panel's settings (0.7 SU.772)
         if (isKindLayersBlock(name)) { const kl = kindLayersFromPayload(ents); if (kl) out.kindLayers = kl; continue; }   // MW.71
+        if (isGuidesBlock(name)) { const gu = guidesFromPayload(ents); if (gu) out.guides = gu; continue; }   // VX.1
+        if (isBlendBlock(name)) { const bl = blendFromPayload(ents); if (bl) out.layerBlend = bl; continue; }   // VX.6
+        if (isAddonDataBlock(name)) { const ad = addonDataFromPayload(ents); if (ad) out.addonData = ad; continue; }   // VX.8
         if (isStandardsBlock(name)) { const st = standardsFromPayload(ents); if (st) out.standards = st; continue; }   // MW.240
         if (isSessionBlock(name)) { const se = sessionFromPayload(ents); if (se) out.session = se; continue; }   // FX.840
         if (isAddonsBlock(name)) { const ad = addonsFromPayload(ents); if (ad) out.addons = ad; continue; }   // 0.8 AL.6
@@ -571,7 +596,7 @@ export function readDxf(text) {
       const inPaper = top && val(g, 67) === '1';
       const made = entityFrom(type, g, follow, rep, ctx);
       if (!made) {
-        if (EXTRA_TYPES.includes(type)) {   // MW.337: a multileader, picture or wipeout comes from the drawing model (mergeExtras); this keeps its place in the order
+        if (EXTRA_TYPES.includes(type) || type === 'ACAD_PROXY_ENTITY') {   // MW.513: its place too   // MW.337: a multileader, picture or wipeout comes from the drawing model (mergeExtras); this keeps its place in the order
           const hd = String(val(g, 5) ?? '').trim().toUpperCase().replace(/^0+(?=.)/, '');
           (inPaper ? paper : model).push({ type: '_extra', layer: '0', ...(hd ? { handle: hd, _xh: hd } : {}) });
         }
@@ -598,7 +623,7 @@ export function readDxf(text) {
 
   /** Layouts: from LAYOUT objects (R2000+), else the single paper space of an R12 file. */
   function buildLayouts() {
-    const guessUnit = () => (out.meta.units ? (['inches', 'feet', 'yards', 'miles', 'mils', 'microinches'].includes(out.meta.units) ? 'in' : 'mm') : header.$MEASUREMENT?.[70] === '0' ? 'in' : 'mm');
+    const guessUnit = () => (out.meta.units ? (['inches', 'feet', 'ussurveyfeet', 'yards', 'miles', 'mils', 'microinches'].includes(out.meta.units) ? 'in' : 'mm') : header.$MEASUREMENT?.[70] === '0' ? 'in' : 'mm');
     const fromList = (name, list, lim, unit) => {
       const { entities, overall } = splitViewports(list);
       for (const e of entities) {   // frozen layers by handle (DXF 2000+) → names; unknown handles dropped
@@ -1268,6 +1293,12 @@ export function writeDxf(doc) {
   if (lzPts) used.add(LASER_BLOCK);
   const klPts = kindLayersPayload(doc);   // MW.71: block CADCRAFT_KINDLAYERS
   if (klPts) used.add(KIND_LAYERS_BLOCK);
+  const guPts = guidesPayload(doc);   // VX.1: block CADCRAFT_GUIDES
+  if (guPts) used.add(GUIDES_BLOCK);
+  const bmPts = blendPayload(doc);   // VX.6: block CADCRAFT_BLEND (layer blend modes)
+  if (bmPts) used.add(BLEND_BLOCK);
+  const adtPts = addonDataPayload(doc);   // VX.8: block CADCRAFT_ADDONDATA (api.drawing.data)
+  if (adtPts) used.add(ADDONDATA_BLOCK);
   const stPts = standardsPayload(doc);   // MW.240: block CADCRAFT_STANDARDS
   if (stPts) used.add(STANDARDS_BLOCK);
   const sePts = sessionPayload(doc);   // FX.840: block CADCRAFT_SESSION
@@ -1475,6 +1506,15 @@ export function writeDxf(doc) {
   if (klPts) block(KIND_LAYERS_BLOCK, { x: 0, y: 0 }, [], () => {   // MW.71
     for (const strs of klPts) { w(0, 'POINT'); w(8, '0'); w(10, '0.0'); w(20, '0.0'); w(30, '0.0'); w(1001, 'CADCRAFT'); for (const t of strs) w(1000, t); }
   });
+  if (bmPts) block(BLEND_BLOCK, { x: 0, y: 0 }, [], () => {   // VX.6
+    for (const strs of bmPts) { w(0, 'POINT'); w(8, '0'); w(10, '0.0'); w(20, '0.0'); w(30, '0.0'); w(1001, 'CADCRAFT'); for (const t of strs) w(1000, t); }
+  });
+  if (adtPts) block(ADDONDATA_BLOCK, { x: 0, y: 0 }, [], () => {   // VX.8
+    for (const strs of adtPts) { w(0, 'POINT'); w(8, '0'); w(10, '0.0'); w(20, '0.0'); w(30, '0.0'); w(1001, 'CADCRAFT'); for (const t of strs) w(1000, t); }
+  });
+  if (guPts) block(GUIDES_BLOCK, { x: 0, y: 0 }, [], () => {   // VX.1
+    for (const strs of guPts) { w(0, 'POINT'); w(8, '0'); w(10, '0.0'); w(20, '0.0'); w(30, '0.0'); w(1001, 'CADCRAFT'); for (const t of strs) w(1000, t); }
+  });
   if (adPts) block(ADDONS_BLOCK, { x: 0, y: 0 }, [], () => {   // 0.8 AL.6
     for (const strs of adPts) { w(0, 'POINT'); w(8, '0'); w(10, '0.0'); w(20, '0.0'); w(30, '0.0'); w(1001, 'CADCRAFT'); for (const t of strs) w(1000, t); }
   });
@@ -1536,6 +1576,8 @@ export function writeDxf(doc) {
   if (report.counts.noplot) report.notes.push(t(first ? 'dxf.save.noplot' : 'dxf.save.noplot_nolayout', { n: report.counts.noplot, layers: noPlot.join(', ') }));
   if (extraLayouts.length) report.notes.push(t('dxf.save.layouts', { n: extraLayouts.length, first: first.name, layouts: extraLayouts.map((x) => '"' + x.l.name + '"').join(', '), blocks: extraLayouts.map((x) => x.name).join(', ') }));
   if (report.counts.mleader) report.notes.push(t('dxf.save.mleader', { n: report.counts.mleader }));
+  { const n = [...(doc.textStyles?.values() || [])].filter((s) => s.ann).length + [...(doc.dimStyles || [])].filter(([name, s]) => !/^standard$/i.test(name) && s.ann).length + (standardSt(doc).ann ? 1 : 0);   // MW.710
+    if (n) report.notes.push(t('dxf.save.annostyle', { n })); }
   if (report.counts.xrefLink) report.notes.push(t('dwg.save.xref.kept', { n: report.counts.xrefLink }));
   if (report.counts.lw) report.notes.push(t('dxf.save.lw'));
   if (report.counts.lts) report.notes.push(t('dxf.save.lts', { n: report.counts.lts }));

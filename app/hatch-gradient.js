@@ -12,6 +12,15 @@
  * groups (fromDxfGroups, dxf.js). DXF 2000 itself has no gradient groups (they came with the 2004 format), so there the
  * hatch is written solid with our extended data.
  *
+ * Several color stops (VX.4): the same JSON may also carry `s: [[at, '#rrggbb', opacity?] ...]` (2 to 16 stops, at 0..1 ascending,
+ * opacity 0..1, absent = 1) and `f: 'linear' | 'radial'`. Then `n` is LINEAR (linear) or SPHERICAL (radial) and c1 / c2 are kept equal to the
+ * first and last stop (radial: c1 = last = the rim, c2 = first = the center, as SPHERICAL has always meant), so a build or a program that
+ * does not know stops reads, draws and saves an ordinary two-color gradient (DWG / DXF write c1 and c2: the nearest two-color one).
+ * Linear: along the angle `a` across the box, or along `ax` = [x0, y0, x1, y1] given as fractions of the object's own box (0..1, so the axis
+ * travels with the object when it is moved or scaled; the API takes and gives drawing units). Radial: `rad` = { cx, cy, fx, fy, r } with the
+ * center and the focus as fractions of the box (turned by the angle `a`) and the radius as a fraction of the box's half-diagonal (1 = the corners);
+ * or, with `ax`, the center is its first point and the radius its length.
+ *
  * Names (the ones files use): LINEAR, CYLINDER, INVCYLINDER, SPHERICAL, INVSPHERICAL, HEMISPHERICAL, INVHEMISPHERICAL,
  * CURVED, INVCURVED. How each is painted is CadCraft's own definition (gradientFill below): the same kind of look as
  * other programs draw for that name, not a pixel copy.
@@ -73,12 +82,63 @@ export function gradientColors(g) {
 // ---------------------------------------------------------------------------
 // the data on the hatch
 
+export const MAX_STOPS = 16;
+const hex6 = (c) => {
+  const s = String(c ?? '').trim().toLowerCase();
+  if (HEX.test(s)) return s;
+  const m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(s);
+  return m ? '#' + m[1] + m[1] + m[2] + m[2] + m[3] + m[3] : null;
+};
+const r4 = (v) => Math.round(v * 1e4) / 1e4;
+/** Color stops, as [{ at, color, opacity? }] or [[at, color, opacity?]] → [[at, '#rrggbb', opacity?]] ascending, 2 to 16 of them; else null. */
+export function cleanStops(list) {
+  if (!Array.isArray(list) || list.length < 2 || list.length > MAX_STOPS) return null;
+  const out = [];
+  for (const x of list) {
+    const at = Array.isArray(x) ? x[0] : x?.at, color = hex6(Array.isArray(x) ? x[1] : x?.color), op = Array.isArray(x) ? x[2] : x?.opacity;
+    if (!fin(at) || !color || (op !== undefined && op !== null && !fin(op))) return null;
+    const o = op === undefined || op === null ? 1 : Math.max(0, Math.min(1, op));
+    out.push(o >= 1 ? [r4(Math.max(0, Math.min(1, at))), color] : [r4(Math.max(0, Math.min(1, at))), color, r4(o)]);
+  }
+  return out.map((x, i) => [x, i]).sort((a, b) => a[0][0] - b[0][0] || a[1] - b[1]).map((x) => x[0]);   // stable: equal places keep their order
+}
+/** The stops as the API gives them: [{ at, color, opacity }]. */
+export const stopsOf = (g) => (g?.s ? g.s.map(([at, color, opacity]) => ({ at, color, opacity: opacity === undefined ? 1 : opacity })) : null);
+const unit = (v, d) => (fin(v) ? r4(v) : d);
 export function cleanGradient(o) {
   if (!o || typeof o !== 'object') return null;
+  const s = o.o ? null : cleanStops(o.s ?? o.stops);   // one color wins over stops (the person turned One color on)
+  if (s) {
+    const radial = (o.f ?? o.form) === 'radial';
+    const g = { n: radial ? 'SPHERICAL' : 'LINEAR', a: fin(o.a) ? o.a : 0, c: 1, o: 0, t: 1, c1: radial ? s[s.length - 1][1] : s[0][1], c2: radial ? s[0][1] : s[s.length - 1][1], s, f: radial ? 'radial' : 'linear' };
+    const ax = Array.isArray(o.ax) && o.ax.length === 4 && o.ax.every(fin) && (Math.abs(o.ax[2] - o.ax[0]) > 1e-9 || Math.abs(o.ax[3] - o.ax[1]) > 1e-9) ? o.ax.map(r4) : null;
+    if (ax) g.ax = ax;
+    if (radial && o.rad && typeof o.rad === 'object') {
+      const cx = unit(o.rad.cx, 0.5), cy = unit(o.rad.cy, 0.5);
+      g.rad = { cx, cy, fx: unit(o.rad.fx, cx), fy: unit(o.rad.fy, cy), r: fin(o.rad.r) && o.rad.r > 0 ? r4(o.rad.r) : 1 };
+    }
+    return g;
+  }
   const n = String(o.n || '').toUpperCase();
   if (!GRAD_NAMES.includes(n) || !HEX.test(String(o.c1 || ''))) return null;
   const c2 = HEX.test(String(o.c2 || '')) ? String(o.c2).toLowerCase() : '#ffffff';
   return { n, a: fin(o.a) ? o.a : 0, c: o.c === 0 || o.c === false ? 0 : 1, o: o.o ? 1 : 0, t: fin(o.t) ? Math.max(0, Math.min(1, o.t)) : 1, c1: String(o.c1).toLowerCase(), c2 };
+}
+/**
+ * A patch ({ n, a, c, o, t, c1, c2 }: what Properties and the gradient questions change) applied to a gradient. With stops it keeps them:
+ * c1 / c2 edit the first / last stop (radial: c1 the last, c2 the first), One color or another type takes the stops away (the two
+ * colors they stand for stay), anything else (the angle) passes through.
+ */
+export function patchGradient(g, patch) {
+  if (!g?.s) return { ...g, ...patch };
+  const p = { ...patch };
+  const radial = g.f === 'radial', iFirst = 0, iLast = g.s.length - 1;
+  if ((p.o && !g.o) || (p.n !== undefined && p.n !== g.n)) { const { s, f, ax, rad, ...two } = g; return { ...two, ...p }; }
+  delete p.n; delete p.o; delete p.c; delete p.t;
+  const s = g.s.map((x) => [...x]);
+  if (p.c1 !== undefined) { const c = hex6(p.c1); if (c) s[radial ? iLast : iFirst][1] = c; delete p.c1; }
+  if (p.c2 !== undefined) { const c = hex6(p.c2); if (c) s[radial ? iFirst : iLast][1] = c; delete p.c2; }
+  return { ...g, ...p, s };
 }
 const parsed = new WeakMap();
 /** The gradient a hatch carries, or null. */
@@ -102,17 +162,78 @@ export function withGradient(e, g) {
     const text = JSON.stringify(clean), rows = [];
     for (let i = 0; i < text.length; i += 200) rows.push([1000, text.slice(i, i + 200)]);
     xd[GRAD_APP] = rows;
-    out.solid = true; out.color = clean.c1;
+    out.solid = true; out.color = clean.s ? clean.s[0][1] : clean.c1;
     for (const k of ['pattern', 'pscale', 'pangle', 'piso', 'patdef', 'patlines', 'ox', 'oy', 'bg']) delete out[k];
   } else delete xd[GRAD_APP];
   if (Object.keys(xd).length) out.xd = xd; else delete out.xd;
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// the add-on API's form (VX.4): api.fills.gradient.get / set speak this, in drawing units
+
+const boxOf = (loops) => {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const l of loops || []) for (let i = 0; i + 1 < l.length; i += 2) { if (l[i] < x0) x0 = l[i]; if (l[i] > x1) x1 = l[i]; if (l[i + 1] < y0) y0 = l[i + 1]; if (l[i + 1] > y1) y1 = l[i + 1]; }
+  return x1 >= x0 && y1 >= y0 ? { x0, x1, y0, y1 } : null;
+};
+const isPt = (p) => p && typeof p === 'object' && fin(p.x) && fin(p.y);
+/**
+ * A spec → the stored gradient (cleanGradient form). spec = { type: 'linear' | 'radial', stops: [{ at 0..1, color '#rrggbb', opacity? 0..1 }] (2 to 16),
+ * angle? (radians), start? / end? ({x, y} in drawing units: a freely placed axis; radial: the center and a point on the rim),
+ * center? / focus? ({x, y}, fractions of the object's box, radial), radius? (fraction of the box's half-diagonal, radial) }.
+ * `loops` (the hatch's) are needed only for start / end. Throws an Error with the reason when the spec is wrong.
+ */
+export function specToGradient(spec, loops = null) {
+  if (!spec || typeof spec !== 'object') throw new Error('gradient: a spec { type, stops }');   // i18n-ignore (developer error)
+  const type = spec.type === 'radial' ? 'radial' : spec.type === undefined || spec.type === 'linear' ? 'linear' : null;
+  if (!type) throw new Error('gradient: type is "linear" or "radial"');   // i18n-ignore (developer error)
+  const list = spec.stops ?? (HEX.test(String(spec.c1 || '')) && HEX.test(String(spec.c2 || '')) ? [{ at: 0, color: spec.c1 }, { at: 1, color: spec.c2 }] : null);
+  const s = cleanStops(list);
+  if (!s) throw new Error('gradient: stops is 2 to ' + MAX_STOPS + ' of { at: 0..1, color: "#rrggbb", opacity?: 0..1 }');   // i18n-ignore (developer error)
+  const g = { f: type, s, a: spec.angle === undefined ? 0 : spec.angle };
+  if (!fin(g.a)) throw new Error('gradient: angle is a number (radians)');   // i18n-ignore (developer error)
+  if (spec.start !== undefined || spec.end !== undefined) {
+    if (!isPt(spec.start) || !isPt(spec.end)) throw new Error('gradient: start and end are both { x, y }');   // i18n-ignore (developer error)
+    const b = boxOf(loops);
+    if (!b || !(b.x1 > b.x0) || !(b.y1 > b.y0)) throw new Error('gradient: start / end need a filled shape with an area');   // i18n-ignore (developer error)
+    g.ax = [(spec.start.x - b.x0) / (b.x1 - b.x0), (spec.start.y - b.y0) / (b.y1 - b.y0), (spec.end.x - b.x0) / (b.x1 - b.x0), (spec.end.y - b.y0) / (b.y1 - b.y0)];
+    if (Math.hypot(spec.end.x - spec.start.x, spec.end.y - spec.start.y) < 1e-12) throw new Error('gradient: start and end are the same point');   // i18n-ignore (developer error)
+  }
+  if (type === 'radial' && (spec.center || spec.focus || spec.radius !== undefined)) {
+    const c = spec.center || { x: 0.5, y: 0.5 }, f = spec.focus || c;
+    if (!isPt(c) || !isPt(f) || (spec.radius !== undefined && !(fin(spec.radius) && spec.radius > 0))) throw new Error('gradient: center and focus are { x, y } (0..1 of the box), radius a positive number');   // i18n-ignore (developer error)
+    g.rad = { cx: c.x, cy: c.y, fx: f.x, fy: f.y, r: spec.radius === undefined ? 1 : spec.radius };
+  }
+  const out = cleanGradient(g);
+  if (!out) throw new Error('gradient: not a usable gradient');   // i18n-ignore (developer error)
+  return out;
+}
+/** The stored gradient → its spec (the shape specToGradient takes); a two-color or named gradient comes as its two stops. */
+export function gradientToSpec(g, loops = null) {
+  if (!g) return null;
+  const spec = { type: g.f === 'radial' || /SPHERICAL/.test(g.n) ? 'radial' : 'linear', angle: g.a || 0 };
+  if (g.s) spec.stops = stopsOf(g);
+  else { const [a, b] = gradientColors(g), inv = /^INV/.test(g.n) ? [b, a] : [a, b]; spec.stops = spec.type === 'radial' ? [{ at: 0, color: inv[1], opacity: 1 }, { at: 1, color: inv[0], opacity: 1 }] : [{ at: 0, color: inv[0], opacity: 1 }, { at: 1, color: inv[1], opacity: 1 }]; }
+  if (g.ax) {
+    const b = boxOf(loops);
+    if (b) { spec.start = { x: b.x0 + g.ax[0] * (b.x1 - b.x0), y: b.y0 + g.ax[1] * (b.y1 - b.y0) }; spec.end = { x: b.x0 + g.ax[2] * (b.x1 - b.x0), y: b.y0 + g.ax[3] * (b.y1 - b.y0) }; }
+  }
+  if (g.rad) { spec.center = { x: g.rad.cx, y: g.rad.cy }; spec.focus = { x: g.rad.fx, y: g.rad.fy }; spec.radius = g.rad.r; }
+  spec.named = g.s ? null : g.n;
+  return spec;
+}
+
+/** Hatch `e` carries color stops (our extended data) and the hatch `rec` (made from the file's own gradient record, DWG 2004 and later) has the same two colors: the record is still what our data says, so the stops stay. */
+export function keepsStops(e, rec) {
+  const own = gradOf(e), r = gradOf(rec);
+  return !!(own?.s && r && own.c1 === r.c1 && own.c2 === r.c2);
+}
+
 /** What a file reader adds to the hatch it made for a gradient it found: solid, the first colour, and the data. */
 export function gradFields(g) {
   const clean = cleanGradient(g);
-  return clean ? { solid: true, color: clean.c1, xd: withGradient({ type: 'hatch' }, clean).xd } : {};
+  return clean ? { solid: true, color: clean.s ? clean.s[0][1] : clean.c1, xd: withGradient({ type: 'hatch' }, clean).xd } : {};
 }
 
 /** After the hatch is turned by `rot` (and mirrored when `flip`): its gradient turns with it. */
@@ -147,6 +268,7 @@ export function gradientFill(loops, g, m = null) {
   if (!(u1 > u0) || !(v1 > v0)) return null;
   const W = (u, v) => ({ x: u * ux + v * vx, y: u * uy + v * vy });
   const uc = (u0 + u1) / 2, vc = (v0 + v1) / 2, hu = (u1 - u0) / 2, hv = (v1 - v0) / 2;
+  if (g.s) return stopsFill(L, g, { ux, uy, vx, vy, u0, u1, v0, v1, W });
   const inv = g.n.startsWith('INV'), base = inv ? g.n.slice(3) : g.n;
   let [a, b] = gradientColors(g);
   if (inv) [a, b] = [b, a];
@@ -162,6 +284,31 @@ export function gradientFill(loops, g, m = null) {
   else { cv = v0 - 2 * hv; r0 = 2 * hv; if (!g.c) cu = uc - hu / 2; }   // CURVED
   const c = W(cu, cv);
   return { loops: L, kind: 'radial', cx: c.x, cy: c.y, r0, r1: Math.max(far(cu, cv), r0 + 1e-9), stops: [[0, b], [1, a]] };
+}
+
+/** A gradient with color stops (VX.4): linear along the angle or a free axis, radial with a center, a focus and a radius; see the header. */
+function stopsFill(L, g, f) {
+  const stops = g.s.map((x) => [...x]);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const l of L) for (let i = 0; i + 1 < l.length; i += 2) { if (l[i] < x0) x0 = l[i]; if (l[i] > x1) x1 = l[i]; if (l[i + 1] < y0) y0 = l[i + 1]; if (l[i + 1] > y1) y1 = l[i + 1]; }
+  const at = (fx, fy) => ({ x: x0 + fx * (x1 - x0), y: y0 + fy * (y1 - y0) });
+  if (g.f !== 'radial') {
+    if (g.ax) { const p = at(g.ax[0], g.ax[1]), q = at(g.ax[2], g.ax[3]); if (Math.hypot(q.x - p.x, q.y - p.y) < 1e-12) return null; return { loops: L, kind: 'linear', x0: p.x, y0: p.y, x1: q.x, y1: q.y, stops }; }
+    const vc = (f.v0 + f.v1) / 2, p = f.W(f.u0, vc), q = f.W(f.u1, vc);
+    return { loops: L, kind: 'linear', x0: p.x, y0: p.y, x1: q.x, y1: q.y, stops };
+  }
+  const rad = g.rad || { cx: 0.5, cy: 0.5, fx: 0.5, fy: 0.5, r: 1 };
+  let c, fo, r;
+  if (g.ax) { c = at(g.ax[0], g.ax[1]); const q = at(g.ax[2], g.ax[3]); r = Math.hypot(q.x - c.x, q.y - c.y); fo = c; }
+  else {
+    const hd = Math.hypot(f.u1 - f.u0, f.v1 - f.v0) / 2, pt = (a, b) => f.W(f.u0 + a * (f.u1 - f.u0), f.v0 + b * (f.v1 - f.v0));
+    c = pt(rad.cx, rad.cy); fo = pt(rad.fx, rad.fy); r = rad.r * hd;
+  }
+  if (!(r > 1e-12)) return null;
+  let dx = fo.x - c.x, dy = fo.y - c.y;
+  const d = Math.hypot(dx, dy);
+  if (d > 0.98 * r) { dx *= 0.98 * r / d; dy *= 0.98 * r / d; }   // the focus stays inside the circle (a canvas draws nothing else sensibly)
+  return { loops: L, kind: 'radial', cx: c.x, cy: c.y, fx: c.x + dx, fy: c.y + dy, r0: 0, r1: r, stops };
 }
 
 /** The colour at t (0–1) along the stops. */
@@ -221,16 +368,22 @@ export function gradientBands(fill, n = 48) {
 /** The fill with every coordinate moved by (-ox, -oy), without its loops (a view keeps those as a path). */
 export function shiftFill(f, ox, oy) {
   return f.kind === 'linear' ? { kind: 'linear', x0: f.x0 - ox, y0: f.y0 - oy, x1: f.x1 - ox, y1: f.y1 - oy, stops: f.stops }
-    : { kind: 'radial', cx: f.cx - ox, cy: f.cy - oy, r0: f.r0, r1: f.r1, stops: f.stops };
+    : { kind: 'radial', cx: f.cx - ox, cy: f.cy - oy, r0: f.r0, r1: f.r1, stops: f.stops, ...(f.fx !== undefined ? { fx: f.fx - ox, fy: f.fy - oy } : {}) };
 }
 
 /** Paint on a canvas (the transform is the caller's): the browser's own smooth gradient inside `path`, even-odd. */
 export function paintGradient(ctx, path, f, alpha = 1) {
-  const g = f.kind === 'linear' ? ctx.createLinearGradient(f.x0, f.y0, f.x1, f.y1) : ctx.createRadialGradient(f.cx, f.cy, f.r0, f.cx, f.cy, f.r1);
-  for (const [at, color] of f.stops) g.addColorStop(Math.max(0, Math.min(1, at)), color);
+  const g = f.kind === 'linear' ? ctx.createLinearGradient(f.x0, f.y0, f.x1, f.y1) : ctx.createRadialGradient(f.fx ?? f.cx, f.fy ?? f.cy, f.r0, f.cx, f.cy, f.r1);
+  for (const [at, color, op] of f.stops) g.addColorStop(Math.max(0, Math.min(1, at)), op === undefined || op >= 1 ? color : withAlpha(color, op));
   ctx.globalAlpha = alpha;
   ctx.fillStyle = g;
   ctx.fill(path, 'evenodd');
+}
+/** '#rrggbb' + an opacity 0–1 → 'rgba(r, g, b, a)' (another color form is returned as it is). */
+export function withAlpha(color, op) {
+  if (!HEX.test(String(color))) return color;
+  const [r, g, b] = rgbOf(color);
+  return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, op))})`;
 }
 
 // ---------------------------------------------------------------------------
@@ -301,17 +454,17 @@ export async function askGradient(c, g = null) {
         const v = String(await c.string(t('gradient.type.ask', { list: GRAD_NAMES.join(', ') }), { default: cur.n }) ?? '').trim().toUpperCase();
         if (!v) break;
         const hit = GRAD_NAMES.find((n) => n === v) || GRAD_NAMES.find((n) => n.startsWith(v));
-        if (hit) { cur = { ...cur, n: hit }; break; }
+        if (hit) { cur = patchGradient(cur, { n: hit }); break; }
         c.print(t('gradient.type.bad'));
       }
     } else if (o === 'O') {
       const c1 = await color('gradient.color.one', cur.c1);
       const tv = await c.number(t('gradient.tint.ask'), { default: cur.o ? cur.t : 1 });
-      cur = { ...cur, o: 1, c1, t: fin(tv) && tv >= 0 && tv <= 1 ? tv : cur.t };
+      cur = patchGradient({ ...cur, c1 }, { o: 1, t: fin(tv) && tv >= 0 && tv <= 1 ? tv : cur.t });
       if (!(fin(tv) && tv >= 0 && tv <= 1)) c.print(t('gradient.tint.bad'));
     } else if (o === 'TW') {
       const c1 = await color('gradient.color.first', cur.c1), c2 = await color('gradient.color.second', cur.c2);
-      cur = { ...cur, o: 0, c1, c2 };
+      cur = patchGradient(cur, { o: 0, c1, c2 });
     } else if (o === 'A') {
       const v = await c.angle(t('gradient.angle.ask'), { default: cur.a });
       if (fin(v)) cur = { ...cur, a: v };

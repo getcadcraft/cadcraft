@@ -86,7 +86,7 @@ const lenOf = (q) => (q.k === 'L' ? Math.hypot(q.x2 - q.x1, q.y2 - q.y1) : q.r *
  *   marks    the array they are added to: { el, i (primitive), f (fraction of its length) }
  * → [{ i, f0, f1 }] in order, or null when the pattern is not drawn (none, or too fine to see: more than MAX_DASHES pieces).
  */
-export function dashSpans(lens, pattern, scale = 1, { each = false, at = null, marks = null } = {}) {
+export function dashSpans(lens, pattern, scale = 1, { each = false, at = null, marks = null, phase } = {}) {
   if (!pattern || !(scale > 0)) return null;
   const p = pattern.map((v) => v * scale), n = p.length;
   const period = p.reduce((s, v) => s + Math.abs(v), 0);
@@ -101,7 +101,7 @@ export function dashSpans(lens, pattern, scale = 1, { each = false, at = null, m
   };
   const run = (from, to, L) => {   // the primitives [from, to) are one run of length L
     const k = Math.floor(L / period + 1e-9);
-    if (k < 1) { for (let i = from; i < to; i++) if (lens[i] > 0) out.push({ i, f0: 0, f1: 1 }); return; }
+    if (phase === undefined && k < 1) { for (let i = from; i < to; i++) if (lens[i] > 0) out.push({ i, f0: 0, f1: 1 }); return; }
     const half = Math.abs(p[0]) / 2 + Math.max(0, (L - k * period) / 2);
     let i = from, s = 0, last = -1;   // the primitive the pen is on and how far along it; the last one with a length
     for (let j = from; j < to; j++) if (lens[j] > 0) last = j;
@@ -121,6 +121,13 @@ export function dashSpans(lens, pattern, scale = 1, { each = false, at = null, m
       }
       if (mark && marks && at && at.has(el)) { if (i < to) marks.push({ el, i, f: Math.min(1, s / lens[i]) }); else if (last >= 0) marks.push({ el, i: last, f: 1 }); }
     };
+    if (phase !== undefined) {   // VX.8 (api.strokes): the pattern starts at the run's start, `phase` units into it, as SVG's stroke-dasharray does; no centering
+      let el = 0, rem = ((phase % period) + period) % period;
+      while (rem > 0 && rem >= Math.abs(p[el]) - eps) { rem -= Math.abs(p[el]); el = (el + 1) % n; }
+      go(el, Math.abs(p[el]) - rem, p[el] >= 0, false);
+      for (let guard = 0; guard < MAX_DASHES * 2; guard++) { adv(); if (i >= to) break; el = (el + 1) % n; go(el, Math.abs(p[el]), p[el] >= 0, false); }
+      return;
+    }
     go(0, half, p[0] >= 0, true);
     for (let j = 0; j < k; j++) {
       for (let el = 1; el < n; el++) go(el, Math.abs(p[el]), p[el] >= 0, true);

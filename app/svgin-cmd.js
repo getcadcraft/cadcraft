@@ -14,7 +14,7 @@ import { sizeOf, scaleFor, placeSvg, cleanBlockName } from './svgin.js';
 const def = commandRegistry.add;
 const num = (v) => String(Math.round(Number(v) * 1e4) / 1e4);
 const mmOf = (doc) => mmPerDrawingUnit(doc.meta?.lunits, doc.meta?.units) || 1;
-const UNIT_WORD = { millimeters: 'mm', centimeters: 'cm', meters: 'm', inches: 'in', feet: 'ft', yards: 'yd', kilometers: 'km', miles: 'mi' };
+const UNIT_WORD = { millimeters: 'mm', centimeters: 'cm', meters: 'm', inches: 'in', feet: 'ft', ussurveyfeet: 'US ft', yards: 'yd', kilometers: 'km', miles: 'mi' };
 
 /** The text of an SVG file's bytes (a zipped one is unzipped first). Throws Error('svg.big' | 'svg.read'). */
 export async function svgTextOf(bytes) {

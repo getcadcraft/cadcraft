@@ -3,7 +3,7 @@ title: CadCraft settings
 summary: The settings that belong to the drafting app: cursor size, where a pasted copy hangs from the cursor, what a click does to the selection, how many rows the toolbar uses, where the command line sits and how tall it is, a compact top area, and the corner indicator.
 section: reference
 order: 5
-keywords: command line, floating command line, float, dock, one line, f2, command history, commandline, cmdline, toparea, top area, compact, cursorsize, full screen crosshair, full-screen cursor, edge to edge, toolbar rows, toolbar display, ctrl f1, settings, preferences, options, corner indicator, view cube, axis icon, ucs icon, cursor, crosshair, pick box, paste point, base point, clicking objects, selection, pickadd, shift, reset, search settings, find a setting
+keywords: command line, floating command line, float, dock, one line, f2, command history, commandline, cmdline, toparea, top area, compact, cursorsize, full screen crosshair, full-screen cursor, edge to edge, toolbar rows, toolbar display, ctrl f1, settings, preferences, options, corner indicator, view cube, axis icon, ucs icon, cursor, crosshair, pick box, paste point, base point, clicking objects, selection, pickadd, shift, reset, search settings, find a setting, highlight, highlight color, selection color, selected objects color, hover color, rollover, grip color, grip size, halo, highlight width, highlight strength, soft edge, hatch highlight
 ---
 
 Open {{ui:Settings}} with the gear in the app bar or {{key:Mod+,}}. The first tab, {{ui:CadCraft}}, holds the settings that belong to this app; {{ui:General}} holds the ones every app in the family shares (theme, panel text size and widths, the toolbar's look and order). CadCraft's settings exist only in the app: you change them here, and this browser remembers them. {{ui:Reset CadCraft settings}} puts every one back to the start.
@@ -38,6 +38,17 @@ What a click where there is no object does when no command is running. Either wa
 
 - **Clears the selection** (the start): what was selected is let go. Hold {{key:Shift}} as you click to keep it. If the second click then finishes a window, what was selected comes back and the window adds to it, so you can select with several windows one after another.
 - **Keeps the selection**: the selection stays, as in other drafting programs; the window adds to it. Press {{key:Esc}} to clear the selection.
+
+## Highlight
+
+{{ui:Highlight}} sets how the object under the pointer, the selected objects and their grips are drawn. It is in {{ui:Settings}} › {{ui:CadCraft}}, in the {{ui:Selecting}} group; type {{cmd:HIGHLIGHT}} to open it there, or search Settings for it. In the model, on a sheet or while editing a block, the same choices apply.
+
+- **Colors**: {{ui:Under the pointer}}, {{ui:Selected objects}}, {{ui:Grips}}, {{ui:Grip under the pointer}} and {{ui:Picked grip}} (the one you clicked and are moving). Click a swatch to choose any color; {{ui:As the theme}} goes back to the color theme's own. For {{ui:Grip under the pointer}}, {{ui:As the theme}} means the same color as the other grips. A grip takes that color only when a click would pick it.
+- **Highlight width** (1 to 14 px, standard 2) and **Highlight strength** (10 to 100%, standard 45%) set the halo around the object under the pointer. When you change either, or turn on the soft edge, selected objects get the same halo in their own color under the dashed line. At a high strength the halo hides much of the dashes.
+- **Soft edge** adds a wider, fainter stroke around the halo.
+- A highlighted hatch shows its boundary and a faint fill. A patterned hatch counts as under the pointer on its lines and edge, not in the gaps between them.
+
+{{ui:Reset highlight}} puts the section back to the standard look. The choices are kept in this browser (not in the drawing) and apply at once. Drawings, plots, prints and 3D views are not changed. In Windows high contrast the theme's colors are used.
 
 ## Dragging to select
 

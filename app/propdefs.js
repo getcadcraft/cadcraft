@@ -51,6 +51,7 @@ import { ratioName } from './scales.js';   // 0.10 BK.10: annotative text and di
 import { stretchRefused, stretchAllowed } from './libplace.js';
 /** "width and depth" / "nothing" for the axes a Library item may be stretched along. */
 const stretchWords = (axes) => axes.map((a) => t('props.stretch.' + a)).join(t('props.stretch.and'));
+import { BLEND_MODES, BY_BLOCK, blendOf, withBlend } from './vectorfx/blend.js';   // VX.6
 import { visibilityOf, setVisibility } from './dyn-blocks.js';
 import { dynRefParams, setDynValues } from './dyn-values.js';   // 0.12 DB.7: a file's distances, points and flips can be set
 import { VIEW_KEYS, STYLES, normView, normStyle, setViewFields } from './viewport3d.js';   // MW.504: a viewport's 3D view and style
@@ -182,6 +183,9 @@ const GENERAL = [
   { key: 'lts', sec: 'general', kind: 'num', gt0: true, get: (e) => (e.lts > 0 ? e.lts : 1), set: (e, v) => put(e, 'lts', v, 1) },
   { key: 'lw', sec: 'general', kind: 'lw', get: (e) => e.lw ?? null, set: (e, v) => put(e, 'lw', v, null) },
   { key: 'tr', sec: 'general', kind: 'tr', get: (e) => (e.tr === undefined ? null : e.tr), set: (e, v) => put(e, 'tr', v, null) },
+  // VX.6: the blend mode (lib/vectorfx/blend.js): extended data on the object; "By layer" takes it away; "By block" follows the reference
+  { key: 'bm', sec: 'general', kind: 'choice', title: 'props.bm.title', choices: () => [['', t('props.bm.bylayer')], [BY_BLOCK, t('props.bm.byblock')], ...BLEND_MODES.filter((m) => m !== 'normal').map((m) => [m, t('props.bm.' + m)])],
+    get: (e) => blendOf(e) || '', set: (e, v) => withBlend(e, v || null) },
   { key: 'th', sec: 'general', kind: 'len', types: TH_TYPES, get: (e) => num0(e.th), set: (e, v) => put(e, 'th', v) },
   { key: 'mat', sec: 'general', kind: 'mat', get: (e) => e.mat ?? null, set: (e, v) => put(e, 'mat', v, null) },
   { key: 'ps', sec: 'general', kind: 'ro', when: (e, c) => { psDoc = c.doc; return !activeNamedTable(c.doc); }, get: () => t('props.ps.bycolor'), title: 'props.ps.title' },

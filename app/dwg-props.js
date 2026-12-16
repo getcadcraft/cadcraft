@@ -100,6 +100,10 @@ export function propsXdata(e, { r12 = false } = {}) {
   return x;
 }
 
+/** MW.710: a text or dimension style's Annotative mark in its STYLE / DIMSTYLE record, the same AcadAnnotative data an object carries. */
+export const styleAnnoXdata = (st) => (st?.ann ? { xdata: { AcadAnnotative: propsXdata({ ann: true }).AcadAnnotative } } : {});
+export const styleIsAnnotative = (xd) => propsFromXdata(xd).ann === true;
+
 /** xdata by application ({ APP: [[code, value]…] }, names in any case) → the CadCraft fields it holds. */
 export function propsFromXdata(xd) {
   const out = {};

@@ -33,7 +33,10 @@ import { drawSectionBox } from './section-box-tool.js';
 import { formatLength } from './units.js';
 import { pinLines } from './pinned-sizes.js';   // 0.14 MW.466
 import { resolveStyle, tagStyleId, styleById, cutSegments, ribbons } from './section-styles.js';   // 0.14 MW.487
+import { hatchFor, hatchKey, dominantMaterial, trianglesArea, planeAxes, SPACING_M, HATCH_PAPER } from './section-hatch.js';   // 0.15 MW.417
+import { material as libMaterial } from './materials.js';
 import { viewImage } from './viewimage.js';
+import { readHandlesSetting, tagPaint } from './handles-tag-mc.js';   // 0.15 VX.9: a selected placement's box in its tag's color
 import { stereoEyes, StereoPass } from './stereo-view.js';   // 0.13 MW.44
 import { floorGridLines } from './view-floor-mc.js';   // 0.13 ORS4.33
 import { beamCone, beamRing, beamStrength } from './beams-mc.js';   // 0.14 MW.597
@@ -85,6 +88,9 @@ export class View3D {
     this.ro.observe(gl.parentElement);
     this.ro.observe(gl);   // 0.7 MD.5: the UV workspace narrows the canvas beside its UV editor
     this.resize();
+    // 0.15 VX.9: Settings > Global handlesLayer (shared entry cc-settings-global), on by default; the shell sends cc-handles-setting on a change
+    this.handleByTag = readHandlesSetting(localStorage);
+    window.addEventListener('cc-handles-setting', () => { this.handleByTag = readHandlesSetting(localStorage); this.invalidate(); });
   }
 
   applyTheme() {
@@ -142,7 +148,7 @@ export class View3D {
   /** One geometry per definition and placement colour (M8: a painted group fills its faces that have none). */
   geometryOf(def, dflt = null) {
     const pv = this.uvPreview && this.uvPreview.defId === def.id ? this.uvPreview.mode : '';   // 0.7 MD.5: checker / stretch
-    const key = def.id + '|' + (dflt || '') + (pv ? '|uv:' + pv + (this.uvPreview.layer || '') : '');
+    const key = def.id + '|' + (dflt || '') + (def.texScale && def.texScale !== 1 ? '|ts' + def.texScale : '') + (pv ? '|uv:' + pv + (this.uvPreview.layer || '') : '') + (def.mesh && def.maps ? '|bk' + (def.maps.set || 'uv') : '');   // MW.633: baked maps need their own UVs
     let g = this.cache.get(key);
     // still right while it is the same definition object and it has not been edited in place since (model.kept)
     // (a modifier stack worked out in the background changes what shows without changing the model: its drawing is then stale)
@@ -174,7 +180,8 @@ export class View3D {
         if (!b) { b = { pos: [], nor: [], col: [], uv: [] }; byMat.set(tkey, b); }
         const img = tkey.startsWith('img:');
         for (const t of faceTris(def, f)) for (const v of t) {
-          const p = def.verts.get(v), q = smooth.get(fid + '|' + v) || n, w = img ? imageUV(paint, p) : tex.uv(p, n);
+          const p = def.verts.get(v), q = smooth.get(fid + '|' + v) || n, w0 = img ? imageUV(paint, p) : tex.uv(p, n);
+          const ts = !img && def.texScale ? def.texScale : 1, w = ts === 1 ? w0 : [w0[0] / ts, w0[1] / ts];   // Material scale: a larger scale draws the pattern larger
           b.pos.push(p[0], p[1], p[2]); b.nor.push(q[0], q[1], q[2]); b.col.push(c.r, c.g, c.b); b.uv.push(w[0], w[1]);
         }
         continue;
@@ -266,6 +273,8 @@ export class View3D {
     const white = vc ? new THREE.Color(1, 1, 1) : null;
     const faceKind = new Int32Array(mesh.nf).fill(-1);   // -1 plain, else index into mats
     const matKeys = [];
+    // MW.633: a mesh with baked maps carries the baked UV set as 'uv1'; its plain faces go in a group of their own ('bake:') so the maps show on them too
+    const bakeUv = def.maps && this.mapMaterial && !pv ? mesh.attrArray(def.maps.set || 'uv') : null;
     for (let f = 0; f < mesh.nf; f++) {
       if ((f & 16383) === 16383) yield;
       if (mesh.faceDead(f)) continue;
@@ -273,6 +282,7 @@ export class View3D {
       const tkey = isMaterialPaint(paint) ? paint : isImagePaint(paint) ? 'img:' + imageId(paint) : null;
       if (pvKey) { let i = matKeys.indexOf(pvKey); if (i < 0) { i = matKeys.length; matKeys.push(pvKey); } faceKind[f] = i; continue; }
       if (tex && tkey && !vc?.alone && tex.material(tkey)) { let i = matKeys.indexOf(tkey); if (i < 0) { i = matKeys.length; matKeys.push(tkey); } faceKind[f] = i; }
+      else if (bakeUv && !maskA) { let i = matKeys.indexOf('bake:'); if (i < 0) { i = matKeys.length; matKeys.push('bake:'); } faceKind[f] = i; }
     }
     const color = (f) => {
       const p = mesh.facePaint(f);
@@ -288,7 +298,7 @@ export class View3D {
     const pos = new Float32Array(nPlain * 9), nor = new Float32Array(nPlain * 9), col = new Float32Array(nPlain * 9);
     const index = new Uint32Array(nPlain * 3);
     let nv = 0, k = 0;
-    const mats = matKeys.map((id, i) => ({ id, pos: new Float32Array(perMat[i] * 9), nor: new Float32Array(perMat[i] * 9), col: new Float32Array(perMat[i] * 9), uv: new Float32Array(perMat[i] * 6), o: 0 }));
+    const mats = matKeys.map((id, i) => ({ id, pos: new Float32Array(perMat[i] * 9), nor: new Float32Array(perMat[i] * 9), col: new Float32Array(perMat[i] * 9), uv: new Float32Array(perMat[i] * 6), uv1: bakeUv ? new Float32Array(perMat[i] * 6) : null, o: 0 }));
     const fn = [0, 0, 0];
     const imgK = new Map();   // an image paint's eight numbers (imageUV's), read once per paint instead of once per corner
     for (let i = 0; i < T.n; i++) {
@@ -307,7 +317,9 @@ export class View3D {
           const x = P[v], y = P[v + 1], z = P[v + 2];
           b.pos[o] = x; b.pos[o + 1] = y; b.pos[o + 2] = z;
           b.nor[o] = N[h * 3]; b.nor[o + 1] = N[h * 3 + 1]; b.nor[o + 2] = N[h * 3 + 2];
-          if (vc && !uvp) { const q4 = vc.at(h); b.col[o] = q4[0]; b.col[o + 1] = q4[1]; b.col[o + 2] = q4[2]; }   // the texture is the material
+          if (b.uv1) { b.uv1[u] = bakeUv[h * 2]; b.uv1[u + 1] = bakeUv[h * 2 + 1]; }
+          if (vc && b.id === 'bake:') { const q4 = vc.at(h), w = vc.white(f) ? white : c; b.col[o] = w.r * q4[0]; b.col[o + 1] = w.g * q4[1]; b.col[o + 2] = w.b * q4[2]; }   // as a plain face
+          else if (vc && !uvp) { const q4 = vc.at(h); b.col[o] = q4[0]; b.col[o + 1] = q4[1]; b.col[o + 2] = q4[2]; }   // the texture is the material
           else { b.col[o] = c.r; b.col[o + 1] = c.g; b.col[o + 2] = c.b; }
           if (uvA) { if (b.ts) { b.uv[u] = uvA[h * 2] * b.ts[0]; b.uv[u + 1] = uvA[h * 2 + 1] * b.ts[1]; } else { b.uv[u] = uvA[h * 2]; b.uv[u + 1] = uvA[h * 2 + 1]; } }
           else if (uvp) { b.uv[u] = 0; b.uv[u + 1] = 0; }
@@ -362,6 +374,7 @@ export class View3D {
       x.setAttribute('normal', new THREE.BufferAttribute(b.nor, 3));
       x.setAttribute('color', new THREE.BufferAttribute(b.col, 3));
       x.setAttribute('uv', new THREE.BufferAttribute(b.uv, 2));
+      if (b.uv1) x.setAttribute('uv1', new THREE.BufferAttribute(b.uv1, 2));
       return { id: b.id, geometry: x };
     });
     const cornerOf = new Int32Array(nv);
@@ -381,7 +394,7 @@ export class View3D {
       }
       faces.attributes.color.needsUpdate = true;
     } : null;
-    if (vc) for (const x of mg) x.tinted = !x.id.startsWith('uv:');
+    if (vc) for (const x of mg) x.tinted = !x.id.startsWith('uv:') && x.id !== 'bake:';
     return { def, ...stamp0, faces, edges, mats: mg, hasFaces: nv > 0 || mg.length > 0, paintKey, recolor,
       mesh, topo: mesh.topo, mv: mesh.v, live: mesh.live, liveTopo: mesh.liveTopo, cornerOf, edgeHe, normalsStale: false,
       ...(maskA ? { masked: true, baseCol: Float32Array.from(faces.attributes.color.array).map((x, i) => { const v = hV[cornerOf[Math.floor(i / 3)]]; return x / (1 - 0.6 * maskA[v]); }) } : {}) };
@@ -676,9 +689,9 @@ export class View3D {
     return m;
   }
 
-  materials(faded) {
+  materials(faded, seeThrough = false) {
     const st = this.style, op = faded ? 0.22 : 1;
-    const xr = st.mode === 'xray';
+    const xr = seeThrough || st.mode === 'xray';   // MW.858: the parts Split for printing cuts are drawn as in X-ray
     const common = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, transparent: faded || xr, opacity: xr ? 0.45 * op : op, depthWrite: !(faded || xr), clippingPlanes: this.clip, clipShadows: true };
     let front, back, texBack = null;
     if (st.mode === 'hidden') {
@@ -730,6 +743,7 @@ export class View3D {
   /** `extra` (0.14 MW.156): a second copy of the model for a floating view with its own display style; the extras, the lights and the geometry cache stay the main view's. */
   build(extra = false) {
     if (!extra) this._gen = (this._gen || 0) + 1;
+    if (!extra) this.lod?.begin();   // MW.716: levels of detail (view-lod-mc.js), main view only
     for (const o of [...this.root.children]) { if (o.userData.cap) o.geometry.dispose(); this.root.remove(o); }
     this.defGroups = new Map();   // 0.11 TW.13: the groups of each definition's placements, for setDisplayMatrix
     const u = this.ui();
@@ -759,11 +773,25 @@ export class View3D {
     this.boxPlanes = sbox ? this._bp : null;
     if (this.boxPlanes) this.clip.push(...this.boxPlanes);
     const solids = [];   // closed geometry the cut passes through gets a filled cap
+    // 0.15 MW.417: the hatch of a cut solid: its own section style wins; else, By material, the material that covers most of its face area
+    const hatchOf = (g, styleId) => {
+      if (styleId || !this.model.sectionHatch || this.model.sectionHatch.mode === 'color') return '';
+      if (g.secMat === undefined) {
+        const groups = [{ id: null, area: g.faces?.attributes.position ? trianglesArea(g.faces.attributes.position.array, g.faces.index ? g.faces.index.array : null) : 0 }];
+        for (const x of g.mats || []) groups.push({ id: x.id, area: trianglesArea(x.geometry.attributes.position.array) });
+        g.secMat = dominantMaterial(groups);
+      }
+      return hatchKey(hatchFor(this.model.sectionHatch, g.secMat, libMaterial));
+    };
     const offTags = this.model.hiddenTags ? this.model.hiddenTags() : new Set();   // 0.4 M6: placements with a hidden tag
     // 0.7.1 (MC-KEYS-COMMANDS): u.hideRest draws only the open group or component (nothing faded around it); u.showHidden draws
     // hidden placements faded (ghost) — the presentation view shows the model as it is, so neither applies there
     const hideRest = !!u.hideRest && u.path.length > 0 && !u.present, showHidden = !!u.showHidden && !u.present;
     const cutters = this.model.cutterDefs ? this.model.cutterDefs() : new Set();
+    // 0.15 MW.858: the parts being cut while Split for printing is open with See-through ticked (split-see-mc.js): materials of
+    // their own, never the shared ones changed in place. Display only, main view only.
+    const seeCut = !extra && st.mode !== 'xray' && st.mode !== 'wire' ? this.seeCut : null;
+    const seeMats = () => { if (!mats.see) { mats.see = this.materials(false, true); this._mats.push(...Object.values(mats.see)); } return mats.see; };
     const addDef = (def, parent, path, depth, dflt = null, wm = IDENT, ghost = false, ss = null) => {   // ss (0.14 MW.487): {own, tag} section style ids from the placements around
       if (depth > 32) return;
       live.add(def.id + '|' + (dflt || ''));
@@ -772,31 +800,34 @@ export class View3D {
       if (pb) { box = bboxAdd(box, pb.min); box = bboxAdd(box, pb.max); }
       // presentation view (0.6 DC.21): the whole model as it is, so nothing fades outside an open group
       const active = u.present || (path.length >= u.path.length && u.path.every((x, i) => path[i] === x));
-      const m = active && !ghost ? mats.on : mats.off;
+      const see = !!seeCut && active && !ghost && seeCut.cuts(path);
+      const m = see ? seeMats() : active && !ghost ? mats.on : mats.off;
       const own = active || !hideRest;   // its own faces and edges (its placements are visited either way: the open one is inside)
       const cutter = cutters.has(def.id);   // 0.14 MW.514: the cutter of a Boolean on a group is drawn as an outline, not solid
+      const from = parent.children.length; let decorated = false;   // MW.716
       if (own && g.hasFaces && st.mode !== 'wire' && !def.lattice && !cutter) {   // a lattice cage (MD.3) shows as wires only
         const f = new THREE.Mesh(g.faces, m.front);
-        f.castShadow = st.shadows; f.receiveShadow = st.shadows;
+        f.castShadow = st.shadows && !see; f.receiveShadow = st.shadows && !see;
         parent.add(f);
-        if ((cut || sbox) && st.mode !== 'xray' && this.closedDef(def, g)) { f.userData.secStyle = ss ? (resolveStyle(this.model, ss.own, ss.tag)?.id || 0) : 0; solids.push(f); }
+        if ((cut || sbox) && st.mode !== 'xray' && !see && this.closedDef(def, g)) { f.userData.secStyle = ss ? (resolveStyle(this.model, ss.own, ss.tag)?.id || 0) : 0; f.userData.hatch = hatchOf(g, f.userData.secStyle); solids.push(f); }
         if (m.back) { const b = new THREE.Mesh(g.faces, m.back); b.castShadow = false; b.receiveShadow = st.shadows; parent.add(b); }
         // library materials (0.5 RC.7): textured in the shaded style of the open context; elsewhere drawn like other faces
-        const closed = (cut || sbox) && st.mode !== 'xray' && this.closedDef(def, g);
+        const closed = (cut || sbox) && st.mode !== 'xray' && !see && this.closedDef(def, g);
         for (const x of g.mats || []) {
-          let textured = x.id.startsWith('uv:') ? this.uvMaterial(x.id) : active && st.mode === 'shaded' ? this.textures?.material(x.id) : null;
-          if (textured && def.maps && this.mapMaterial && !x.id.startsWith('uv:')) textured = this.mapMaterial(textured, def.maps);   // 0.14 MW.596: baked normal and occlusion pictures
+          let textured = see ? null : x.id.startsWith('uv:') ? this.uvMaterial(x.id) : active && st.mode === 'shaded' ? this.textures?.material(x.id) : null;
+          if (!see && def.maps && this.mapMaterial && !x.id.startsWith('uv:') && (textured || (x.id === 'bake:' && active && st.mode === 'shaded'))) textured = this.mapMaterial(textured, def.maps);   // 0.14 MW.596, MW.633: baked normal and occlusion pictures (no material = a plain face)
           const tm = new THREE.Mesh(x.geometry, textured ? (x.tinted ? this.tintedMaterial(textured) : textured) : m.front);
-          tm.castShadow = st.shadows; tm.receiveShadow = st.shadows;
+          tm.castShadow = st.shadows && !see; tm.receiveShadow = st.shadows && !see;
           parent.add(tm);
-          if (closed) { tm.userData.secStyle = ss ? (resolveStyle(this.model, ss.own, ss.tag)?.id || 0) : 0; solids.push(tm); }
+          if (closed) { tm.userData.secStyle = ss ? (resolveStyle(this.model, ss.own, ss.tag)?.id || 0) : 0; tm.userData.hatch = hatchOf(g, tm.userData.secStyle); solids.push(tm); }
           const bm = textured ? m.texBack : m.back;
           if (bm) { const b = new THREE.Mesh(x.geometry, bm); b.castShadow = false; b.receiveShadow = st.shadows; parent.add(b); }
         }
-        if (this.decals && st.mode === 'shaded') for (const o of this.decals(def, path)) { o.receiveShadow = st.shadows; parent.add(o); }   // 0.7 MT.6
+        if (this.decals && st.mode === 'shaded' && !see) for (const o of this.decals(def, path)) { o.receiveShadow = st.shadows; parent.add(o); decorated = true; }   // 0.7 MT.6
       }
       if (own && (st.edges || st.mode === 'wire' || cutter)) parent.add(new THREE.LineSegments(g.edges, m.edge));
       if (own && u.softDashed && !u.present) { const dg = this.dashedOf(g); if (dg) parent.add(new THREE.LineSegments(dg, this.dashMaterial(!active || ghost))); }
+      if (!extra && own && !cutter && !decorated) this.lod?.note(def, g, parent, from);   // MW.716: before the placements inside are added
       for (const [iid, inst] of def.insts) {
         const d = this.model.def(inst.def);
         if (!d || (inst.hidden && !showHidden) || (inst.tag && offTags.has(inst.tag))) continue;
@@ -821,6 +852,7 @@ export class View3D {
     // geometry not drawn now is kept while its definition is still in the model (hidden, or another colour of it): showing
     // it again is then immediate. What was deleted or replaced goes.
     for (const [id, g] of [...this.cache]) if (!live.has(id) && this.model.def(g.def.id) !== g.def) this.dropCache(id);
+    this.lod?.end();
     this.root.updateMatrixWorld(true);
     this.buildExtras(u);
     this.updateLights();
@@ -852,10 +884,12 @@ export class View3D {
     const at = sub(c, mul(cut.n, dot(sub(c, cut.p), cut.n)));
     // 0.14 MW.487: one stencil pass and one cap per look: the solids are grouped by the section style they resolve to (0 = the plane's own look)
     const groups = new Map();
-    for (const m of solids) { const k = m.userData.secStyle || 0; (groups.get(k) || groups.set(k, []).get(k)).push(m); }
+    for (const m of solids) { const k = (m.userData.secStyle || 0) + (m.userData.hatch ? '#' + m.userData.hatch : ''); (groups.get(k) || groups.set(k, []).get(k)).push(m); }
     let order = 20;
     for (const [k, list] of groups) {
-      const sty = k ? styleById(this.model, k) : null;
+      const ks = String(k), hi = ks.indexOf('#'), sid = hi < 0 ? ks : ks.slice(0, hi), hk = hi < 0 ? '' : ks.slice(hi + 1);   // the hatch key holds a '#' of its own (the ink color): split at the first one
+      const sty = Number(sid) ? styleById(this.model, Number(sid)) : null;
+      const hatch = hk ? hk.split('|') : null;   // 0.15 MW.417: [kind, color, scale]
       const fill = sty ? sty.fill : this.c.cap;   // null: a style with no fill
       if (fill) {
         for (const m of list) for (const mat of [back, front]) {
@@ -864,10 +898,10 @@ export class View3D {
           sm.frustumCulled = false;
           m.parent.add(sm);
         }
-        const capMat = this.xmat((sty ? 'cap:' + fill : 'cap') + pk, () => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, clippingPlanes: part ? part.others : null,
+        const capMat = hatch ? this.hatchCapMaterial(pk, part, hatch, cut) : this.xmat((sty ? 'cap:' + fill : 'cap') + pk, () => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, clippingPlanes: part ? part.others : null,
           stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp,
           polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-        capMat.color.set(fill);
+        if (!hatch) capMat.color.set(fill);
         const cap = new THREE.Mesh(new THREE.PlaneGeometry(size, size), capMat);
         cap.position.set(at[0], at[1], at[2]);
         cap.lookAt(at[0] + cut.n[0], at[1] + cut.n[1], at[2] + cut.n[2]);
@@ -902,6 +936,51 @@ export class View3D {
         }
       }
     }
+  }
+
+  /**
+   * 0.15 MW.417: the cap of a hatched cut. The hatch is drawn in the cap's own fragment shader from world position projected on the
+   * cut plane (so it keeps its size in metres when you zoom, turns with the plane and does not swim): one program for every kind,
+   * the kind, ink and scale are uniforms, one stencil pass and one cap per hatch group as before. WebGL only (the view has no other engine).
+   */
+  hatchCapMaterial(pk, part, hatch, cut) {
+    const key = 'caphatch' + pk + ':' + hatch.join('|');
+    const KIND = { solid: 1, diagonal: 2, crossed: 3, concrete: 4, brick: 5, wood: 6, insulation: 7, earth: 8 };
+    const mat = this.xmat(key, () => {
+      const u = { uKind: { value: 0 }, uInk: { value: new THREE.Color() }, uPaper: { value: new THREE.Color(HATCH_PAPER) }, uSp: { value: SPACING_M }, uAx: { value: new THREE.Vector3() }, uAy: { value: new THREE.Vector3() } };
+      const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, clippingPlanes: part ? part.others : null,
+        stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      m.userData.hatch = u;
+      m.customProgramCacheKey = () => 'cc-section-hatch';
+      m.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, u);
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHW;').replace('#include <project_vertex>', '#include <project_vertex>\nvHW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vHW; uniform float uKind; uniform vec3 uInk; uniform vec3 uPaper; uniform float uSp; uniform vec3 uAx; uniform vec3 uAy;
+float ccLine(float d, float hw) { float f = fract(d + 0.5) - 0.5; float aa = fwidth(d) * 0.75 + 1e-5; return 1.0 - smoothstep(hw - aa, hw + aa, abs(f)); }
+float ccHash(vec2 p) { return fract(sin(p.x * 127.1 + p.y * 311.7) * 43758.5453); }
+float ccInk(float kind, vec2 q) {
+  float x = q.x, y = q.y;
+  if (kind < 1.5) return 1.0;
+  if (kind < 2.5) return ccLine(x + y, 0.09);
+  if (kind < 3.5) return max(ccLine(x + y, 0.09), ccLine(x - y, 0.09));
+  if (kind < 4.5) { vec2 g = q * 0.6; vec2 i = floor(g); vec2 c = vec2(0.25 + 0.5 * ccHash(i), 0.25 + 0.5 * ccHash(i + vec2(7.0, 3.0))); float r = 0.12 + 0.1 * ccHash(i + vec2(3.0, 7.0)); float d = length(fract(g) - c); float aa = fwidth(d) + 1e-5; return 1.0 - smoothstep(r - aa, r + aa, d); }
+  if (kind < 5.5) { float row = floor(y); float bx = x * 0.5 + 0.5 * mod(row, 2.0); return max(ccLine(y, 0.06), ccLine(bx, 0.03)); }
+  if (kind < 6.5) return ccLine(y * 0.5 + 0.35 * sin(x * 0.35) + 0.15 * sin(x * 0.9 + y), 0.07);
+  if (kind < 7.5) return ccLine(y * 0.5 + abs(fract(x * 0.35) - 0.5), 0.07);
+  return ccLine(x + y, 0.09) * step(fract((x - y) * 0.35), 0.5);
+}`).replace('#include <color_fragment>', `#include <color_fragment>
+{ vec2 q = vec2(dot(vHW, uAx), dot(vHW, uAy)) / uSp; diffuseColor.rgb = mix(uPaper, uInk, clamp(ccInk(uKind, q), 0.0, 1.0)); }`);
+      };
+      return m;
+    });
+    const u = mat.userData.hatch, ax = planeAxes(cut.n);
+    u.uKind.value = KIND[hatch[0]] || 1;
+    u.uInk.value.set(hatch[1]);
+    u.uSp.value = SPACING_M * (Number(hatch[2]) || 1);
+    u.uAx.value.set(...ax.ex); u.uAy.value.set(...ax.ey);
+    return mat;
   }
 
   /** A material for the extras, kept from build to build (a new one would mean compiling its shader again): one per key. */
@@ -1076,7 +1155,7 @@ export class View3D {
     const t0 = this.onFrame ? performance.now() : 0;   // 0.13 MW.117: the Speed meter's hook; unset = one check
     const u = this.ui();
     this.softCheck?.();   // 0.14 MW.237: the Soften preview follows a model that changed under it
-    const key = this.model.version + '|' + u.path.join('/') + '|' + JSON.stringify(this.style) + '|' + u.sel.map((s) => s.t + s.id).join(',') + '|' + this.c.bg + '|' + !!u.present + '|' + !!u.hideRest + '|' + !!u.showHidden + '|' + !!u.softDashed + '|' + (this.softRev || 0);
+    const key = this.model.version + '|' + u.path.join('/') + '|' + JSON.stringify(this.style) + '|' + u.sel.map((s) => s.t + s.id).join(',') + '|' + this.c.bg + '|' + !!u.present + '|' + !!u.hideRest + '|' + !!u.showHidden + '|' + !!u.softDashed + '|' + (this.softRev || 0) + '|' + (this.seeCut?.sig || '');
     if (key !== this.builtFor) { this.build(); this.builtFor = key; }
     if (this.meshEditState) this.buildMeshEdit();   // 0.7 MD.2: the mesh being edited
     if (this.curveEditState) this.buildCurveEdit();   // 0.7 MD.6: the curve being edited
@@ -1092,7 +1171,11 @@ export class View3D {
     this.syncGhost(u.overlay?.ghost);
     this.syncBeams();   // 0.14 MW.597
     if (this._dashMats) for (const m of this._dashMats) m.scale = 1 / (this.cam.pixelSize() || 1);   // dashes keep their length in pixels
-    this.drawScene(tc);
+    // MW.716: far-off heavy objects are drawn with fewer triangles; only for this draw, so picks and pictures see the full ones.
+    // Not while a section cut or box is on, in the wire or dashed looks, or for the object being edited.
+    const lodBack = !this.clip.length && this.style.mode !== 'wire' && !u.softDashed
+      ? this.lod?.apply((def) => (!!this.meshEditState && (def.mesh === this.meshEditState.mesh || def.shown === this.meshEditState.mesh)) || this.uvPreview?.defId === def.id) : null;
+    try { this.drawScene(tc); } finally { lodBack?.(); }
     this.drawOverlay(u);
     this.onFrame?.(t0, performance.now());
   }
@@ -1104,6 +1187,7 @@ export class View3D {
    */
   stereoOn() { return !!(this.stereo && this.stereo.on && this.cam.persp); }
   drawScene(tc) {
+    this.underlay?.();   // MW.534: the map under the model follows its square (map-under-mc.js)
     if (!this.stereoOn()) { this.renderer.render(this.scene, tc); return; }
     const st = this.stereo, focus = this.cam.distance * (Number.isFinite(st.depth) && st.depth > 0 ? st.depth : 1);
     const eyes = stereoEyes(this.cam, { focus, eye: focus / 30 * (Number.isFinite(st.strength) ? st.strength : 1) });
@@ -1242,12 +1326,29 @@ export class View3D {
     const A = this.cam.project(a, vp), B = this.cam.project(b, vp);
     return A && B ? [A, B] : null;
   }
+  /** MW.534: the credit line of the map that is shown, bottom left of the view, wrapped so none of it is cut off. */
+  drawCredit(g) {
+    const w = this.over.width / this.dpr, h = this.over.height / this.dpr, max = Math.max(80, w - 16);
+    g.save();
+    g.font = '11px system-ui, sans-serif'; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    const lines = [''];
+    for (const word of this.credit.split(' ')) {
+      const next = lines.at(-1) ? lines.at(-1) + ' ' + word : word;
+      if (lines.at(-1) && g.measureText(next).width > max) lines.push(word); else lines[lines.length - 1] = next;
+    }
+    const bw = Math.min(max, Math.max(...lines.map((l) => g.measureText(l).width))) + 8, bh = lines.length * 14 + 4;
+    g.globalAlpha = 0.85; g.fillStyle = this.c.bg; g.fillRect(4, h - 4 - bh, bw, bh);
+    g.globalAlpha = 1; g.fillStyle = this.c.ink;
+    lines.forEach((l, i) => g.fillText(l, 8, h - 4 - bh + 13 + i * 14, max));
+    g.restore();
+  }
   drawOverlay(u) {
     const g = this.over.getContext('2d');
     // clear the whole canvas in its own pixels first, whatever transform or size was left from before
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, this.over.width, this.over.height);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (this.credit) this.drawCredit(g);   // MW.534: the map's credit line, on screen and on pictures of the view
     const vp = this.cam.viewProj();
     const ctx = this.model.context(u.path) || this.model.context([]);
     const line = (a, b, color, width = 1.5, dash = null) => {
@@ -1275,7 +1376,7 @@ export class View3D {
     // the app's own marks (0.5 RC.11 (d): ModelCraft's lamps), not in presentation view: drawExtra(g, project, colours)
     if (!u.present && this.drawExtra) this.drawExtra(g, (p) => this.cam.project(p, vp), this.c);
     // selection
-    if (!u.present) this.drawSel(g, u.sel, ctx, line, this.c.sel, 2.5);
+    if (!u.present) this.drawSel(g, u.sel, ctx, line, this.c.sel, 2.5, false, true);
     // the Line up card's one shape that stays: its box again, thicker, in a second colour
     if (!u.present && u.anchor != null) this.drawSel(g, [{ t: 'i', id: u.anchor }], ctx, (a, b, color) => line(a, b, color, 3.5), this.c.magenta || this.c.section, 3.5);
     // presentation view: a tool's own preview still draws (so drawing works), its inference marks and tips do not
@@ -1491,7 +1592,7 @@ export class View3D {
     const c = (i) => [i & 1 ? bb.max[0] : bb.min[0], i & 2 ? bb.max[1] : bb.min[1], i & 4 ? bb.max[2] : bb.min[2]];
     for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) ln(c(a), c(b));
   }
-  drawSel(g, sel, ctx, line, color, width, dashed = false) {
+  drawSel(g, sel, ctx, line, color, width, dashed = false, byTag = false) {
     const def = ctx.def;
     for (const s of sel) {
       if (!s) continue;
@@ -1510,7 +1611,8 @@ export class View3D {
         if (!bbLocal) continue;
         // the instance's own box, transformed (so a rotated group shows a rotated box)
         const c = (i) => apply(m, [i & 1 ? bbLocal.max[0] : bbLocal.min[0], i & 2 ? bbLocal.max[1] : bbLocal.min[1], i & 4 ? bbLocal.max[2] : bbLocal.min[2]]);
-        for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) line(c(a), c(b), color, dashed ? 1.25 : 2, dashed ? [5, 3] : null);
+        const boxColor = byTag ? tagPaint(this.model.tags, inst, this.handleByTag, this.c.bg, color) : color;   // 0.15 VX.9
+        for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) line(c(a), c(b), boxColor, dashed ? 1.25 : 2, dashed ? [5, 3] : null);
       } else if (s.t === 's') {
         const sp = this.model.sections?.get(s.id);
         if (sp) this.drawSection(g, sectionLayout(this.model, sp), color, dashed ? 1.5 : 2.5, this.cam.viewProj(), dashed);

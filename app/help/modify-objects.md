@@ -3,7 +3,7 @@ title: Move, copy, rotate, scale, mirror, stretch and array
 summary: Lay out furniture in a room with the basic modify commands, using base points, typed distances and undo.
 section: tasks
 order: 40
-keywords: move, copy, rotate, scale, mirror, stretch, array, join, matchprop, match properties, painter, arrayrect, arraypolar, polar array, erase, explode, undo, redo, base point, displacement, modify, align, distribute, line up, space evenly, cleanup, gap, near miss, tiny gap, almost level, almost plumb, angle error, repair gaps
+keywords: multiline, mledit, multiline cross, tee, corner, move, copy, rotate, scale, mirror, stretch, array, join, matchprop, match properties, painter, arrayrect, arraypolar, polar array, erase, explode, undo, redo, base point, displacement, modify, align, best fit, survey points, helmert, affine, residual, rms, georeference, distribute, line up, space evenly, cleanup, gap, near miss, tiny gap, almost level, almost plumb, angle error, repair gaps
 ---
 
 ## What you will make
@@ -80,6 +80,21 @@ The table is 20% bigger, growing away from the base point. A factor below 1 make
 If you click a point instead of typing the scale factor, the factor is the distance from the base point to that point. Clicking one drawing unit away gives a factor of 1. Typing the number is usually what you want.
 :::
 
+## Move, copy, rotate and scale in one go
+
+{{cmd:MOCORO}} does the four jobs on one set of objects, so you pick them only once.
+
+1. Draw a rectangle and a circle beside it.
+2. Type `MOCORO`, press {{key:Enter}}, pick both objects and press {{key:Enter}}. (Objects you selected before the command are taken as they are.)
+3. Click a base point. The command line offers `Move`, `Copy`, `Rotate`, `Scale`, `Base`, `Undo` and `eXit`. Click one, or type it.
+4. Choose `Move` and type `@50,0`. Both objects move 50 to the right and stay picked. The base point moves with them. (Without the `@`, `50,0` is the point 50,0, and the base point is taken there.)
+5. Choose `Rotate` and type `30`. Both turn 30 degrees about the base point.
+6. Choose `Copy` and click twice. Two copies stay behind, and the original objects stay picked.
+7. Choose `Scale` and type `2`. The originals double in size about the base point; the copies do not.
+8. Choose `Undo`: the scale is taken back and nothing else. Choose `eXit`.
+
+{{key:Enter}}, {{key:Esc}} or `eXit` ends the command and keeps what you have done. One undo (`U`) then takes back the whole run. `Base` picks a new base point. `Rotate` and `Scale` take a typed value or a clicked point; there is no Reference option. Objects on a locked layer cannot be picked, as with {{cmd:MOVE}}. It works on the 2D drawing, not on the 3D tab. Not yet tested: sheets and viewports, associative arrays and touch screens. MOCORO is in the lab.
+
 ## Undo and redo
 
 - {{key:Mod+Z}}, the {{ui:Undo}} button, or `U` then {{key:Enter}} undoes the last command. A whole command is one step: undoing a {{cmd:COPY}} that made five copies removes all five.
@@ -118,6 +133,34 @@ In the 0.14 lab build, polar and path arrays can have more than one row: `R` (Ro
 
 {{cmd:JOIN}} (`J`, or {{ui:Modify}} › {{ui:More}} › {{ui:Join}}): select lines, arcs and open polylines whose ends meet, and press {{key:Enter}}. They become one polyline, closed when they go all the way round, which you can then offset in one go. Lines that lie on one line become one line even with gaps between them; arcs of one circle become one arc, or the circle.
 
+## Clean up where multilines cross
+
+{{cmd:MLINE}} draws 2 to 8 parallel lines together. They are ordinary polylines that remember they belong to one multiline. {{cmd:MLEDIT}} ({{ui:Multiline edit}} in the {{ui:Modify}} group, also under its {{ui:More}} menu) trims and joins all of them where two multilines cross or meet.
+
+1. Draw one multiline left to right and another top to bottom across it.
+2. Type `MLEDIT`, press {{key:Enter}}, then click a kind or type its letters.
+3. Click a line of the first multiline. All its lines are highlighted.
+4. Click a line of the second. Carry on with the next pair, or press {{key:Enter}} to finish. `K` at the first pick changes the kind. CadCraft keeps the kind you chose and offers it the next time you run the command.
+
+| Kind | Letters | What happens |
+|---|---|---|
+| Closed cross | `CC` | The first is broken across the whole width of the second. The second is not touched. |
+| Open cross | `OC` | All lines of the first are broken, and the two outer lines of the second. |
+| Merged cross | `MC` | The outer lines of both are broken and joined round the four corners. Inner lines pass through. |
+| Closed tee | `CT` | The first (the stem) ends at the near outer line of the second. |
+| Open tee | `OT` | As the closed tee, and that outer line is opened between the stem's lines. |
+| Merged tee | `MT` | As the open tee, with the outer corners joined. The stem's inner lines go on to an inner line of the second. |
+| Corner | `CO` | Both are cut or lengthened to each other, line by line from the outside in. |
+
+- For a tee or a corner, click each multiline on the part you want to keep.
+- A stem or a corner that stops a little short is lengthened to meet.
+- Each crossing you clean up is one undo step. The pieces keep their layer, color, linetype and lineweight. Where two corner lines have the same properties they become one polyline.
+- Parallel lines drawn before multilines were remembered are recognized by their shape: the lines beside the one you click, on the same layer, evenly spaced and running the same stretch. A single line or polyline counts as a multiline of one line.
+- A copy of a multiline is a multiline of its own.
+- If a piece that would change is on a locked layer, nothing is changed.
+- Multilines with arc segments are refused, as are two that do not meet. A closed multiline can be crossed but not cut back as a stem or a corner.
+- The lines cannot be cut or welded one at a time with this command, and vertices cannot be added or removed with it. Multiline styles, caps and fills are not offered, and multiline objects in DWG and DXF files are not read as multilines.
+
 ## Match properties
 
 {{cmd:MATCHPROP}} (`MA`, or {{ui:Modify}} › {{ui:More}} › {{ui:Match properties}}): click the object whose look you want, then select the objects to change and press {{key:Enter}}. They take its layer and color; a text takes its height, a dimension its sizes, a hatch its pattern. Type `S` (Settings) at the second question to turn any of these off.
@@ -142,6 +185,30 @@ over the drawing. Select objects, then:
 
 Each click is one undo step, and the selection stays, so you can try another. Each object counts by its bounding box, in the
 UCS when one is set. On the command line the same is {{cmd:ALIGNTO}} and {{cmd:DISTRIBUTE}}.
+
+## Best fit onto points
+
+{{cmd:BESTFIT}} (`BFIT`, or {{ui:Modify}} › {{ui:More}} › {{ui:Best fit onto points}}) moves a drawing onto surveyed points
+when no single move lands them all exactly. Select the objects, then click or type pairs: a point as drawn (source) and where
+it was surveyed (destination). Give as many pairs as you have, two at least, and press {{key:Enter}}.
+
+When you type coordinates, write `#x,y`: with Dynamic input on, a plain `x,y` after the first point is taken from the last
+point.
+
+Nothing moves yet. A panel shows the scale, the rotation, each pair's residual (from the fitted point to its destination, as x,
+y and distance, in drawing units) and the RMS, the square root of the mean of the squared residuals.
+
+- **Method.** {{ui:Helmert}} moves, turns and applies one scale to everything, so shapes keep their angles.
+  {{ui:Hold scale at 1}} only moves and turns. {{ui:Affine}} has six parameters (two scales, rotation and shear, besides the
+  move) and needs three source points that are not on one line.
+- **A bad pair.** Untick it, or type its number at the command line. It is left out of the fit and the RMS, and its residual
+  still shows how far off it is.
+- {{ui:Apply}} moves the objects in one step, which one Undo takes back. {{ui:Cancel}} or {{key:Esc}} leaves them as they were.
+
+Affine can only be applied to points, lines, construction lines and rays, and polylines without arcs or widths. With anything
+else in the selection (circles, arcs, text, blocks, dimensions, hatches) nothing is applied, and the panel says how many there
+are and of which kinds. A new pick of the same source point is refused. This is not a change of coordinate system, and it does
+not stretch parts of a drawing by different amounts.
 
 ## Erase and explode
 

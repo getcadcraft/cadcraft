@@ -91,7 +91,7 @@ for (const [gap, warned] of [[6, true], [15, false], [9.9, true], [10.1, false]]
 {
   const b = block(), f = nfc(b, { tagSize: 'c30', tagD: 30, tagT: 2, coverLayers: 5 });
   const j = P.toJSON(b.part), o = typeof j === 'string' ? JSON.parse(j) : j;
-  ok(o.version === P.VERSION, 'saved as the newest version ' + o.version);
+  ok(o.version === 71, 'a part with the pocket saves as version 71: ' + o.version);
   const back = P.readPart(o), g = back.features.find((x) => x.id === f.id);
   ok(g.kind === 'nfcpocket' && g.tagSize === 'c30' && g.coverLayers === 5 && g.op === 'cut', 'kept');
 }

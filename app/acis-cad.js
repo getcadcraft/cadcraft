@@ -16,13 +16,17 @@
  *   keptFromDwg(entities, colorOf) → kept list     dwg-import.js: a space's entities (cc-dwg's model; model space or one block)
  *   keptFromDxf(pairs) → { kept, blocks: Map(name → list), inBlocks }   dxf.js: every [code, value] pair of the file
  *   cleanSolids(list) → kept list                   doc.load (a file's data: untrusted)
- *   solidMeshes(doc, cc) → { list: [{ body, layer, color }], solids, faces, drawn, notDrawn: Map }   cached per doc.solids (the 3D tab: solids only)
+ *   placedSolids(doc or a reader's drawing) → the solids to show: model space's, and a block's once for every reference to it
+ *   solidMeshes(doc, cc) → { list: [{ body, layer, layers, color, colorLayer }], solids, faces, drawn, triangles, left, notDrawn: Map }
+ *                                                     the 3D tab and the exports: solids only, cached until a solid or where it is placed changes
+ *   solidShown(doc, item of list) → boolean           false while a layer it is on, or a reference's layer, is off or frozen
  *   solidsForDwg(doc, color) → cc-dwg entities      dwg-save.js (color: its CadCraft colour → cc-dwg colour); items → entities: itemsForDwg(list, color)
  *   solidsSaved(doc) → number                        the solids and meshes a DXF cannot hold (for the Save note)
  */
 
 import { acisFromDxf, acisFromDxfDataStorage, bytesToB64 } from './acis/dxf.js';
 import { SURFACE_TYPES, MESH_TYPES, acisQuality } from './acis-plan.js';
+import { walkRefs } from './blockplace.js';
 
 export const SOLID_TYPES = new Set(['3DSOLID', 'REGION', 'BODY']);
 const PLAN_TYPES = new Set([...SOLID_TYPES, ...SURFACE_TYPES, ...MESH_TYPES]);   // everything kept for the plan wireframe
@@ -183,20 +187,94 @@ export function cleanSolids(list) {
   return out;
 }
 
-/** every kept solid read once (cc = the ./acis/ module), kept with the doc until its solids change (the 3D tab: ACIS solids, not surfaces or meshes) */
+const MAX_PLACED_SOLIDS = 100000;       // copies of block solids placed by references
+const MAX_PLACED_FACES = 200000;        // their faces (as the 3D faces of blocks: model3d.js MAX_PLACED)
+const MAX_PLACED_TRIANGLES = 5000000;   // and their triangles: each copy has its own points in memory
+
+const is3d = (s) => !!(s && s.acis && !s.planOnly);
+const holds3d = (b) => !!b.solids?.some(is3d);
+
+/**
+ * The solids to show: [{ s (the kept item), at: null (model space) | { m, z, zs } (blockplace.js), layer, layers, color, colorLayer }].
+ * A block's solid comes once for every model space reference, nested ones included; layer 0 takes the reference's layer and
+ * ByBlock the reference's colour, as on the plan. `src` = a Doc, or a reader's drawing ({ solids, entities, blocks }).
+ */
+export function placedSolids(src) {
+  const out = [];
+  for (const s of src?.solids || []) if (is3d(s)) out.push({ s, at: null, layer: s.layer, layers: [s.layer], color: s.color, colorLayer: s.layer });
+  const blocks = Array.isArray(src?.blocks) ? src.blocks : [...(src?.blocks?.values?.() || [])];
+  if (!blocks.some(holds3d)) return out;
+  const byName = new Map(blocks.map((b) => [b.name, b]));
+  const hidden = src.orsHidden && src.orsHidden.size ? src.orsHidden : null;   // ORS.5: objects hidden for the session
+  const own = out.length;
+  for (const r of walkRefs(src.model ? src.model.values() : src.entities, (n) => byName.get(n), { has: holds3d, skip: hidden && ((e) => hidden.has(e.id)) })) {
+    for (const s of r.block.solids || []) {
+      if (!is3d(s) || out.length - own >= MAX_PLACED_SOLIDS) continue;
+      const layer = s.layer === '0' ? r.layer : s.layer;
+      const layers = r.layers.includes(layer) ? r.layers : [...r.layers, layer];
+      const by = s.color === 0 ? r.by : null;
+      const color = by ? by.color ?? null : s.color ?? null;
+      out.push({ s, at: { m: r.m, z: r.z, zs: r.zs }, layer, layers, color, colorLayer: by?.layer ?? layer });
+    }
+    if (out.length - own >= MAX_PLACED_SOLIDS) break;
+  }
+  return out;
+}
+
+/** Is a placed solid's layer, and every reference's above it, on and thawed? */
+export const solidShown = (doc, x) => (x.layers || [x.layer]).every((n) => { const l = doc.layers.get(n); return !l || (l.on && !l.frozen); });
+
+/** A body of a block's solid where a reference puts it: new points, the same faces; a mirrored copy keeps its outside out. */
+function placeBody(body, { m: [a, b, c, d, e, f], z, zs }) {
+  const P = body.positions, pos = new Float64Array(P.length), box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < P.length; i += 3) {
+    pos[i] = a * P[i] + c * P[i + 1] + e; pos[i + 1] = b * P[i] + d * P[i + 1] + f; pos[i + 2] = z + zs * P[i + 2];
+    for (let k = 0; k < 3; k++) { box[k] = Math.min(box[k], pos[i + k]); box[k + 3] = Math.max(box[k + 3], pos[i + k]); }
+  }
+  const det = (a * d - b * c) * zs;
+  let tri = body.triangles;
+  if (det < 0) { tri = tri.slice(); for (let i = 0; i < tri.length; i += 3) { const t = tri[i + 1]; tri[i + 1] = tri[i + 2]; tri[i + 2] = t; } }
+  let area = 0;
+  for (let i = 0; i < tri.length; i += 3) {
+    const p = 3 * tri[i], q = 3 * tri[i + 1], r = 3 * tri[i + 2];
+    const ux = pos[q] - pos[p], uy = pos[q + 1] - pos[p + 1], uz = pos[q + 2] - pos[p + 2], vx = pos[r] - pos[p], vy = pos[r + 1] - pos[p + 1], vz = pos[r + 2] - pos[p + 2];
+    area += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+  }
+  const move = (l) => (typeof l[0] === 'number' ? [a * l[0] + c * l[1] + e, b * l[0] + d * l[1] + f, z + zs * l[2]] : l.map(move));
+  const faces = (body.faces || []).map((x) => (x.loops ? { ...x, loops: x.loops.map(move) } : x));
+  return { ...body, positions: pos, triangles: tri, faces, volume: Number.isFinite(body.volume) ? body.volume * Math.abs(det) : body.volume, area, box };
+}
+
+const reads = new WeakMap();    // a kept item → what reading it gave (a block's solid is read once, then placed)
+const itemIds = new WeakMap();
+let itemN = 0;
+const idOf = (s) => itemIds.get(s) ?? (itemIds.set(s, ++itemN), itemN);
+
+/** the solids to show as meshes (cc = the ./acis/ module), kept with the doc until a solid or a place changes (the 3D tab: ACIS solids, not surfaces or meshes) */
 export function solidMeshes(doc, cc) {
   const qk = JSON.stringify(acisQuality()) + '|' + (globalThis.ccAcisMaxTriangles || 0);   // MW.88: the fineness chosen; another one meshes the solids again
-  if (doc._solidMeshes && doc._solidMeshes.src === doc.solids && doc._solidMeshes.qk === qk) return doc._solidMeshes;
-  const out = { src: doc.solids, qk, id: (solidMeshes.n = (solidMeshes.n || 0) + 1), list: [], solids: 0, faces: 0, drawn: 0, triangles: 0, limited: null, notDrawn: new Map() };
-  for (const s of doc.solids || []) {
-    if (!s.acis || s.planOnly) continue;
-    const r = cc.readAcis(s.acis, { quality: acisQuality(), ...(globalThis.ccAcisMaxTriangles > 0 ? { maxTriangles: globalThis.ccAcisMaxTriangles } : {}) });   // ccAcisMaxTriangles: a test hook for a smaller triangle limit (per solid)
+  const ver = [doc.solids, doc.blocks, doc.blocks?.gen, doc.model, doc.version, doc.orsHiddenVersion];
+  const old = doc._solidMeshes;
+  if (old && old.qk === qk && ver.every((v, i) => old.ver[i] === v)) return old;
+  const placed = placedSolids(doc);
+  const sig = JSON.stringify(placed.map((p) => [idOf(p.s), p.at && [p.at.m, p.at.z, p.at.zs], p.layers, p.color, p.colorLayer]));
+  if (old && old.qk === qk && old.sig === sig) { old.ver = ver; old.src = doc.solids; return old; }   // an edit that moved no solid
+  const out = { src: doc.solids, ver, sig, qk, id: (solidMeshes.n = (solidMeshes.n || 0) + 1), list: [], solids: 0, faces: 0, drawn: 0, triangles: 0, left: 0, limited: null, notDrawn: new Map() };
+  let pFaces = 0, pTri = 0;
+  for (const p of placed) {
+    let got = reads.get(p.s);
+    if (!got || got.qk !== qk) reads.set(p.s, (got = { qk, r: cc.readAcis(p.s.acis, { quality: acisQuality(), ...(globalThis.ccAcisMaxTriangles > 0 ? { maxTriangles: globalThis.ccAcisMaxTriangles } : {}) }) }));   // ccAcisMaxTriangles: a test hook for a smaller triangle limit (per solid)
+    const r = got.r;
+    if (p.at) {
+      if (pFaces + r.faces > MAX_PLACED_FACES || pTri + (r.triangles || 0) > MAX_PLACED_TRIANGLES) { out.left++; continue; }
+      pFaces += r.faces; pTri += r.triangles || 0;
+    }
     out.triangles += r.triangles || 0;
     if (r.limited && !out.limited) out.limited = { asked: r.asked, used: r.used, limited: true };
     cc.addNotDrawn(out.notDrawn, r.notDrawn);
     out.faces += r.faces; out.drawn += r.drawn;
     if (r.bodies.length) out.solids++;
-    for (const body of r.bodies) out.list.push({ body, layer: s.layer, color: s.color });
+    for (const body of r.bodies) out.list.push({ body: p.at ? placeBody(body, p.at) : body, layer: p.layer, layers: p.layers, color: p.color, colorLayer: p.colorLayer });
   }
   doc._solidMeshes = out;
   return out;

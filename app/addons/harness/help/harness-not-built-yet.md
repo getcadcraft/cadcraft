@@ -12,4 +12,4 @@ keywords: limits, nailboard, formboard, connector image, duct fill, connector li
 - **A connector and terminal library.** Devices come from the schematic's symbols; the wire end is a choice from a short list (ferrule, ring, fork …), not a part number.
 - **Duct fill.** The ducts are drawn and listed, but how full they are is not calculated.
 - **Routing in 3D.** Lengths in the cabinet are the distance between centers along the duct grid, times a slack factor you set; wires are not laid out one by one.
-- **Wires between two sheets of a cable.** A multi-core cable is listed as separate wires; cable markers from the Electrical add-on are not read.
+- **Cable core schemes.** With {{ui:Each wire as its own part}} on, a cable tag of the Electrical add-on is one part, but its color comes from the colors you give the wires, not from the tag's core scheme. With it off, a multi-core cable is listed as separate wires.

@@ -3,7 +3,7 @@ title: Open a DWG, edit it and save a copy
 summary: Open a drawing someone sent you, check what came in, make a change, and send back a copy as DWG or DXF.
 section: tasks
 order: 140
-keywords: dwg, dxf, open, import, export, save, r12, round trip, consultant, xref, check drawing, saveas, save as, dwg save, format
+keywords: dwg, dxf, open, import, export, save, r12, round trip, consultant, xref, check drawing, saveas, save as, dwg save, format, objects of other programs, proxy objects, made by
 ---
 
 ## What you will do
@@ -40,6 +40,18 @@ The box lists:
 :::tip
 If you expected a part of the drawing and cannot see it, check the {{ui:Layers}} panel: the layer may be off or frozen in the file. Click its name to make it current; that turns it on.
 :::
+
+## Objects of other programs
+
+Some drawings hold objects that only the program that made them understands, such as the walls, doors and fixtures of a building or plant program. Many of these carry a picture of how that program last drew them, and CadCraft shows that picture.
+
+- Each one is **one object**: click it to select it, snap to the ends, middles and centers of its lines, plot it, and hide it by turning off or freezing its layer.
+- {{ui:Properties}} shows its {{ui:Object type}} and, under {{ui:Made by}}, the program's name. Both are read only.
+- You can move, copy, rotate, mirror, scale and erase it. {{cmd:EXPLODE}} turns it into ordinary lines, arcs and text.
+- Saved as **DWG**, it is written as a block that looks the same. Its own data is not in that file, so the program that made it no longer treats it as its object. Keep the original file.
+- Saved as **DXF**, an object you have not changed in a drawing you opened from a DXF is written back as it came. A changed or copied one is written as a block.
+
+What is shown is the saved picture, not the object itself: it does not update when you move things around it. An object without a saved picture stays on the {{ui:Not shown yet}} list.
 
 ## Make your change
 
@@ -108,7 +120,7 @@ In a DXF R12:
 - The first sheet as the drawing's paper space, with its viewports. Further sheets arrive as blocks named `CCLAYOUT_1` and so on; if they need every sheet as a layout, plot PDFs of each sheet for them as well.
 - Multi-line text as separate lines, ellipses as polylines, hatches as outlines.
 
-Either way, anything listed as "Not shown yet" when you opened the DWG is **not** in the copy, unless the history says it was kept: a DWG's OLE objects and its 3D solids in model space are written back when you save as DWG. Tell them, and send a PDF as well.
+Either way, anything listed as "Not shown yet" when you opened the DWG is **not** in the copy, unless the history says it was kept: a DWG's OLE objects and its 3D solids, in model space and in blocks, are written back when you save as DWG. Tell them, and send a PDF as well.
 
 ## Common mistakes
 

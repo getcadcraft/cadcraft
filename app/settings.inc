@@ -63,8 +63,10 @@
   <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('set.typedcoords') ?>">
     <label><input type="radio" name="ccTypedCoords" value="relative"> <i class="bi bi-arrow-up-right" aria-hidden="true"></i> <?= Lang::e('set.typedcoords.relative') ?></label>
     <label><input type="radio" name="ccTypedCoords" value="absolute"> <i class="bi bi-geo" aria-hidden="true"></i> <?= Lang::e('set.typedcoords.absolute') ?></label>
+    <label><input type="radio" name="ccTypedCoords" value="follow"> <i class="bi bi-input-cursor-text" aria-hidden="true"></i> <?= Lang::e('set.typedcoords.follow') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.typedcoords.hint') ?></p>
+  <p class="shell-hint-text"><?= Lang::e('set.typedcoords.followhint') ?></p>
 </fieldset>
 <?php /* FX.842: Enter on part of a command name (cmdmatch.js; cadcraft.js settings.cmdMatch) */ ?>
 <fieldset data-sec-group="keys" class="shell-set" data-cc-cmdmatch-set>

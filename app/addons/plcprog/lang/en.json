@@ -1,4 +1,5 @@
 {
+  "@rule": "Metadata for people and agents, not a string. Never put HTML or angle-bracket tags in any value here (no <robot>, </tag> or <id>). Write a placeholder as {name}, and quote a tag name in plain quotes. The translator refuses text that looks like HTML, so such a key can never be translated.",
  "plcprog.name": "PLC programming",
  "plcprog.notice": "Write controller programs in ladder, structured text and function block diagram, run them on a simulated controller, and plan a building automation system. A design and learning aid: it does not load a real controller, and nothing here is an approval or a certificate. Test every program on the real machine with its safety functions before use.",
  "plcprog.aid": "An aid, not an approval or a certificate. Limits marked \"not checked against the standard\" are commonly quoted figures that we could not read at their source: check them before you rely on them.",

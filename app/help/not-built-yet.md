@@ -12,6 +12,7 @@ CadCraft is in development. This page lists what the current build does not do, 
 
 | Not built yet | Instead, today |
 |---|---|
+| Editing another program's own object (its settings or parts), or keeping it as that object when you save a DWG | It is drawn from the picture saved with it and saved as a block: see [Objects of other programs](topic:open-dwg-save-dxf#objects-of-other-programs). Keep the original file for the program that made it. |
 | A CadCraft DWG checked in AutoCAD itself | Every saved version is read back by three other programs' DWG readers and by CadCraft. See [What a DWG keeps and changes](topic:files#what-a-dwg-keeps-and-changes). |
 | Counterbore and countersink notes found from circles; a tolerance written in a hole note; inch threads in the thread list | Type the text of the note or thread yourself in {{cmd:THREADNOTE}}; draw the counterbore as its own circle and note it by hand. |
 | Multileaders in a saved DXF | A DXF has no multileader here: it is saved as the lines, arrowhead and text it draws, in every version. Save as DWG to keep it as a multileader. |
@@ -111,7 +112,7 @@ CadCraft is in development. This page lists what the current build does not do, 
 | Fillets, chamfers, shells and lofts; sweeps along a path that rises (3D paths) | Extrude outlines with arcs, push and pull faces, revolve and sweep along flat paths. |
 | Extrude in another direction than up | Draw the shape on the ground and extrude it up or down (with a taper or along a path if you like); rotate the solid afterwards. |
 | Elevation and thickness of 2D objects | The drawing lies on the ground (height 0) on the 3D tab. |
-| Editing solids, regions and bodies from other programs; showing those inside blocks; their faces on swept, lofted or other freeform surfaces; polyface and polygon meshes | Model-space solids show on the 3D tab as they are and are saved back unchanged in DWG; what is not drawn is listed when the 3D tab opens. Ask for meshes as 3D faces in model space. See [Solids from other programs](topic:3d-solids#solids-from-other-programs). |
+| Editing solids, regions and bodies from other programs; their faces on swept, lofted or other freeform surfaces; polyface and polygon meshes | Solids in model space and inside blocks placed there show on the 3D tab as they are and are saved back unchanged in DWG; what is not drawn is listed when the 3D tab opens. Ask for meshes as 3D faces in model space. See [Solids from other programs](topic:3d-solids#solids-from-other-programs). |
 | Copy and paste of solids | On the 3D tab, use {{cmd:COPY}}. The clipboard holds 2D objects only. |
 | Sections, dimensions, perspective, flat objects hidden behind solids, and per-viewport colour or linetype overrides for the solids in a 3D view of a sheet viewport (freezing a layer, `CC-3D` included, does work) | A viewport can show the solids from a side or an isometric corner, hidden line or shaded ({{cmd:VP3D}}); {{cmd:VIEWBASE}} places flat views (a snapshot) you can dimension. |
 | Materials, textures and lighting settings | The visual styles: shaded, edges, hidden line, wireframe, X-ray, Conceptual. |
@@ -124,7 +125,7 @@ CadCraft is in development. This page lists what the current build does not do, 
 | Not built yet | Instead, today |
 |---|---|
 | Compiled or protected LISP (.fas, .vlx), native programs (.arx, .crx, .dbx) and VBA (.dvb) | Load a routine's .lsp source with {{cmd:APPLOAD}}. |
-| LISP's `grtext`, reactors (`vlr-…`), dictionaries, the Express Tools' `acet-…` | The rest of the language runs: see [Run LISP routines](topic:run-lisp). The command line names a missing function when a routine reaches one. |
+| LISP's `grtext`, reactors other than command, database and object reactors, dictionaries, the Express Tools' `acet-…` | The rest of the language runs: see [Run LISP routines](topic:run-lisp). The command line names a missing function when a routine reaches one. |
 | Images and slides in a routine's dialog | They show as blank frames; the rest of the dialog works. |
 | CraftScript (.craft), Lua and Python in CadCraft | Run them in PartCraft's Script workspace. |
 | Layer, color and linetype lists inside the ribbon menu styles | Use the {{ui:Layers}} panel and {{ui:Properties}}. |

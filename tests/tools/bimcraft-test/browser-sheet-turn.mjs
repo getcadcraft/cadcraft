@@ -52,6 +52,38 @@ const pdfWalls = async (name) => {
   return xs.length ? { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) } : null;
 };
 
+/** The DXF files a sheet-set publish wrote (a stored zip) → { sheet number: the wall layer's extent } in mm. */
+const dxfWalls = async () => {
+  await page.evaluate(() => document.querySelector('[data-res-sheetsopen]').click());
+  await page.waitForSelector('[data-res-sheets-dlg][open]');
+  await page.selectOption('[data-res-shwhich]', 'own');
+  await page.waitForFunction(() => document.querySelectorAll('[data-res-shlist] button').length >= 1, null, { timeout: 120000 });
+  if (!(await page.isVisible('[data-shs]'))) await page.click('[data-res-shsets]');
+  await page.waitForSelector('[data-shs] [data-shs-set]');
+  await page.selectOption('[data-shs-out]', 'cad-each'); await page.selectOption('[data-shs-cad]', 'dxf');
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 180000 }), page.click('[data-shs-publish]')]);
+  const file = path.join(shots, 'sheets-dxf.zip'); await dl.saveAs(file);
+  await page.waitForTimeout(800);
+  await page.evaluate(() => document.querySelector('[data-res-sheets-dlg]').close());
+  const buf = fs.readFileSync(file), out = {};
+  for (let i = 0; i + 30 <= buf.length && buf.readUInt32LE(i) === 0x04034b50;) {
+    const n = buf.readUInt16LE(i + 26), sz = buf.readUInt32LE(i + 18), name = buf.slice(i + 30, i + 30 + n).toString('utf8'), lines = buf.slice(i + 30 + n, i + 30 + n + sz).toString('latin1').split(/\r?\n/);
+    const xs = [], ys = [];
+    let inEnts = false, wall = false;
+    for (let k = 0; k + 1 < lines.length; k += 2) {
+      const code = Number(lines[k]), v = lines[k + 1].trim();
+      if (code === 2 && v === 'ENTITIES') inEnts = true;
+      if (code === 0) { wall = false; if (v === 'ENDSEC') inEnts = false; }
+      if (code === 8) wall = v === 'A-WALL';
+      if (inEnts && wall && (code === 10 || code === 11)) xs.push(Number(v));
+      if (inEnts && wall && (code === 20 || code === 21)) ys.push(Number(v));
+    }
+    if (xs.length) out[name.split(' ')[0]] = { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    i += 30 + n + sz;
+  }
+  return out;
+};
+
 try {
   await page.goto(BASE + '/lab/bimcraft', { waitUntil: 'networkidle' });
   console.log('   ' + await machine(page));
@@ -67,14 +99,11 @@ try {
   ok(l0.includes('A') && !l0.some((x) => / \/ /.test(x)), 'before any sheet the marks carry no reference', l0);
 
   console.log('== 1 one placed view turned');
-  await newSheet('A-000'); await add('[data-sh-add^="plan:"]'); const auto0 = await texts(); await save();
-  await openSheet('A-000'); console.log('   automatic scale, new sheet then reopened: ' + auto0 + ' / ' + await texts()); await page.click(D + ' [data-sh-delete]'); await page.waitForTimeout(800); await settled();
-  await newSheet('A-101'); await add('[data-sh-add^="plan:"]');
-  console.log('   automatic scale at first: ' + await texts());
+  await newSheet('A-910'); await add('[data-sh-add^="plan:"]');
   await scale100();
-  const a0 = await viewBox(), pdfA0 = await pdfWalls('a101-before');
+  const a0 = await viewBox(), pdfA0 = await pdfWalls('sheet1-before');
   await save();
-  await newSheet('A-102'); await add('[data-sh-add^="plan:"]');
+  await newSheet('A-920'); await add('[data-sh-add^="plan:"]');
   ok(await page.isVisible(D + ' [data-sh-turn]'), 'the chosen view has Turn on this sheet');
   await scale100();
   await page.click(D + ' [data-sh-turn-step="90"]'); await page.waitForTimeout(700);
@@ -88,18 +117,20 @@ try {
   await page.fill(D + ' [data-sh-turn]', 'abc'); await page.press(D + ' [data-sh-turn]', 'Tab'); await page.waitForTimeout(300);
   ok(/angle/.test(await page.textContent(D)) , 'letters are refused in words');
   await page.fill(D + ' [data-sh-turn]', '90'); await page.press(D + ' [data-sh-turn]', 'Enter'); await page.waitForTimeout(700);
-  const pdfB = await pdfWalls('a102-turned');
+  const pdfB = await pdfWalls('sheet2-turned');
   ok(pdfA0 && pdfB && pdfA0.w > pdfA0.h && Math.abs(pdfB.w - pdfA0.h) < 0.2 && Math.abs(pdfB.h - pdfA0.w) < 0.2, 'the PDF of the second sheet shows the walls turned', { pdfA0, pdfB });
   await save();
   let st = await sheetsNow();
   const bySheet = (n) => st.find((s) => s.number === n);
-  ok(bySheet('A-102').views[0].turn === 90 && bySheet('A-101').views[0].turn === 0, 'saved on the second sheet only', st);
-  await openSheet('A-101');
-  const a1 = await viewBox(), pdfA1 = await pdfWalls('a101-after');
+  ok(bySheet('A-920').views[0].turn === 90 && bySheet('A-910').views[0].turn === 0, 'saved on the second sheet only', st);
+  await openSheet('A-910');
+  const a1 = await viewBox(), pdfA1 = await pdfWalls('sheet1-after');
   ok(Math.abs(a1.w - a0.w) < 0.1 && Math.abs(a1.h - a0.h) < 0.1 && pdfA1 && Math.abs(pdfA1.w - pdfA0.w) < 0.2, 'sheet one is unchanged', { a0, a1, pdfA1 });
   await close();
   const planTurn = await page.evaluate(() => ({ scene: window.bimcraftPlan.view.scene.turn || 0, views: [...window.bimcraftViews.state.views.values()].map((v) => v.turnDeg || 0) }));
   ok(!planTurn.scene && planTurn.views.every((d) => !d), 'the plan view itself is not turned', planTurn);
+  const cad = await dxfWalls(), c1 = cad['A-910'], c2 = cad['A-920'];
+  ok(c1 && c2 && c1.w > c1.h && Math.abs(c2.w - c1.h) < 1 && Math.abs(c2.h - c1.w) < 1, 'the DXF of the second sheet is turned too, the first sheet\'s is not', cad);
 
   console.log('== 2 and 3 where each view is placed');
   await newSheet('A301'); await add('[data-sh-add^="plan:"]'); await add('[data-sh-add="elevation:north"]'); await add('[data-sh-add^="section:"]');
@@ -117,6 +148,14 @@ try {
   await page.evaluate(() => { const pv = window.bimcraftPlan.view; pv.cx = 4000; pv.cy = 2500; pv.scale = 0.055; pv.render(); }); await page.waitForTimeout(500);
   await shot('marks-a301');
 
+  // the sheet with the plan, drawn large, to look at where the references sit
+  await openSheet('A301');
+  const svg = await page.$eval(D + ' [data-sh-stage] > svg:first-child', (n) => n.outerHTML);
+  await close();
+  const big = await ctx.newPage();
+  await big.setViewportSize({ width: 1800, height: 1270 });
+  await big.setContent('<style>body{margin:0}svg{width:1800px;height:auto}</style>' + svg);
+  await big.screenshot({ path: path.join(shots, 'sheet-refs.png') }); await big.close();
   console.log('   moved to another sheet, then taken off');
   await openSheet('A301');
   await page.focus(D + ' [data-sh-view="2"]'); await page.keyboard.press('ArrowRight'); await page.click(D + ' [data-sh-remove]'); await page.waitForTimeout(500);
@@ -141,7 +180,7 @@ try {
   await page.setInputFiles('[data-file]', ifc); await page.waitForTimeout(5000);
   await page.evaluate(() => { const b = document.querySelector('[data-model-toggle]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });
   await settled();
-  await page.waitForFunction(() => (window.bimcraftViews?.state?.sheets || []).length >= 4, null, { timeout: 60000 });
+  await page.waitForFunction(() => (window.bimcraftViews?.state?.sheets || []).length >= 5, null, { timeout: 60000 });
   await page.waitForTimeout(1500);
   const again = page;
   const after = await again.evaluate(() => ({ sheets: window.bimcraftViews.state.sheets.map((s) => ({ number: s.number, views: s.views.map((v) => ({ kind: v.kind, ref: v.ref, turn: v.turn || 0 })) })), labels: (window.bimcraftPlan.view.scene.rooms || []).filter((r) => r.label).map((r) => r.label.join('|')).filter((x) => /\//.test(x)).sort() }));

@@ -53,7 +53,7 @@ export const QUALITIES = {
   normal: { layer: 0.2, walls: 2, top: 4, bottom: 3, speed: 50 },
   fine: { layer: 0.12, walls: 3, top: 6, bottom: 5, speed: 40 },
 };
-export const DEFAULT_JOB = { printer: 'medium', material: 'pla', quality: 'normal', infill: 15, supports: false, skirt: true, brim: 0, bridges: true, seam: 'aligned', bed: null, start: START, end: END };
+export const DEFAULT_JOB = { printer: 'medium', material: 'pla', quality: 'normal', infill: 15, supports: false, supportStyle: 'columns', skirt: true, brim: 0, bridges: true, seam: 'aligned', bed: null, start: START, end: END };
 
 const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 /** G-code a person typed: plain ASCII lines only, a sane length. */
@@ -81,7 +81,7 @@ export function cleanJob(j) {
   const bed = Array.isArray(o.bed) && o.bed.length === 3 ? o.bed.map((v, i) => num(v, 50, 2000, P.bed[i])) : P.bed.slice();
   return {
     printer, material, quality, bed,
-    infill: num(o.infill, 0, 100, DEFAULT_JOB.infill), supports: !!o.supports, skirt: o.skirt !== false, brim: num(o.brim, 0, 20, 0), bridges: o.bridges !== false, seam: o.seam === 'nearest' ? 'nearest' : 'aligned',
+    infill: num(o.infill, 0, 100, DEFAULT_JOB.infill), supports: !!o.supports, supportStyle: o.supportStyle === 'tree' ? 'tree' : 'columns', skirt: o.skirt !== false, brim: num(o.brim, 0, 20, 0), bridges: o.bridges !== false, seam: o.seam === 'nearest' ? 'nearest' : 'aligned',
     start: lines(o.start, defaultStart(printer)), end: lines(o.end, defaultEnd(printer)),
     nozzle: num(o.nozzle, 0.1, 1.2, P.nozzle), filament: num(o.filament, 1, 3, P.filament),
     nozzle_temp: Math.round(num(o.nozzle_temp, 150, 300, M.nozzle_temp)), bed_temp: Math.round(num(o.bed_temp, 0, 120, M.bed_temp)),

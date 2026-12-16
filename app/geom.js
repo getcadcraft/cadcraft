@@ -600,6 +600,7 @@ export function attrTexts(e, blk, all = false) {
 /** A primitive through a transform (arcs become polylines when the transform is not similar). */
 export function txPrim(p, m) {
   if (p.k === 'L') { const a = mApply(m, { x: p.x1, y: p.y1 }), b = mApply(m, { x: p.x2, y: p.y2 }); return [{ k: 'L', x1: a.x, y1: a.y, x2: b.x, y2: b.y }]; }
+  if (p.k === 'B') { const a = mApply(m, { x: p.x1, y: p.y1 }), c1 = mApply(m, { x: p.c1x, y: p.c1y }), c2 = mApply(m, { x: p.c2x, y: p.c2y }), b = mApply(m, { x: p.x2, y: p.y2 }); return [{ k: 'B', x1: a.x, y1: a.y, c1x: c1.x, c1y: c1.y, c2x: c2.x, c2y: c2.y, x2: b.x, y2: b.y }]; }   // FX.1270 (curves.js): a Bezier piece, only when an SVG export asks for curves
   const sim = mSimilar(m);
   if (sim) {
     const c = mApply(m, { x: p.cx, y: p.cy });
@@ -1030,7 +1031,72 @@ export function fenceHits(entities, pts, blocks) {
 // ---------------------------------------------------------------------------
 // Object snaps
 
-export const SNAP_KINDS = ['end', 'mid', 'cen', 'quad', 'int', 'perp', 'tan', 'near', 'node', 'ins'];
+export const SNAP_KINDS = ['end', 'mid', 'cen', 'gcen', 'quad', 'int', 'perp', 'tan', 'near', 'node', 'ins'];
+
+/**
+ * MW.849: the geometric centre (area centroid) of a closed polyline, arc segments included; null for an open one or one that
+ * encloses no area. Summed about the first vertex, so a drawing far from 0,0 loses no digits. Kept per vertex list.
+ */
+const CENTRES = new WeakMap();
+export function geometricCentre(e) {
+  if (e?.ext) e = shadowOf(e);
+  if (e?.type !== 'poly' || !e.closed || e.pts.length < 2) return null;
+  let c = CENTRES.get(e.pts);
+  if (c === undefined) CENTRES.set(e.pts, (c = centreOfRing(e.pts)));
+  return c;
+}
+function centreOfRing(v) {
+  const n = v.length, ox = v[0].x, oy = v[0].y;
+  let area = 0, mx = 0, my = 0, around = 0;   // signed area and its first moments (counter-clockwise positive)
+  for (let i = 0; i < n; i++) {
+    const p = v[i], q = v[(i + 1) % n];
+    const px = p.x - ox, py = p.y - oy, qx = q.x - ox, qy = q.y - oy;
+    const cross = px * qy - qx * py;
+    area += cross / 2; mx += (px + qx) * cross / 6; my += (py + qy) * cross / 6;
+    const b = p.b || 0, chord = Math.hypot(qx - px, qy - py);
+    around += chord;
+    if (Math.abs(b) <= 1e-12 || !(chord > EPS)) continue;
+    // the circular segment between the chord and the arc; a positive bulge lies to the right of p → q and adds area
+    const rx = (qy - py) / chord, ry = -(qx - px) / chord, midx = (px + qx) / 2, midy = (py + qy) / 2;
+    let a, x, y;
+    if (Math.abs(b) < 1e-3) {   // a very flat arc: a parabola to within b² (the circle's own formulas would cancel)
+      const h = b * chord / 2;
+      a = (2 / 3) * chord * h; x = midx + 0.4 * h * rx; y = midy + 0.4 * h * ry;
+    } else {
+      const th = 4 * Math.atan(Math.abs(b)), r = chord / (2 * Math.abs(Math.sin(th / 2))), k = th - Math.sin(th);
+      const ux = b > 0 ? rx : -rx, uy = b > 0 ? ry : -ry;   // from the arc's centre towards its middle
+      const sag = Math.abs(b) * chord / 2;
+      const cx = midx + ux * (sag - r), cy = midy + uy * (sag - r), d = 4 * r * Math.sin(th / 2) ** 3 / (3 * k);
+      a = Math.sign(b) * r * r * k / 2; x = cx + d * ux; y = cy + d * uy;
+    }
+    area += a; mx += a * x; my += a * y;
+  }
+  if (!(Math.abs(area) > 1e-12 * around * around)) return null;
+  return { x: ox + mx / area, y: oy + my / area };
+}
+
+/**
+ * MW.849: the centre a pointer resting on this object's outline brings up → { kind: 'gcen' | 'cen', x, y, d } | null.
+ * A closed polyline gives its geometric centre; a circle, arc or ellipse (also an arc of a polyline or a block) its centre.
+ */
+export function centreCue(e, q, r, kinds, blocks) {
+  if (e.ext) e = shadowOf(e);
+  if (e.type === 'text' || e.type === 'point' || UNBOUNDED.has(e.type)) return null;
+  const whole = e.type === 'ellipse' && kinds.has('cen');
+  const area = kinds.has('gcen') && e.type === 'poly' && !!e.closed;
+  if (!whole && !area && !(kinds.has('cen') && (e.type === 'circle' || e.type === 'arc' || e.type === 'poly' || e.type === 'insert'))) return null;
+  let d = Infinity, arc = null, arcD = Infinity;
+  for (const p of primsNear(e, blocks, q, r)) {
+    if (p.box) continue;
+    const n = primPoint(p, primParam(p, q)), dn = dist(n, q);
+    if (dn < d) d = dn;
+    if (p.k === 'A' && dn < arcD) { arcD = dn; arc = p; }
+  }
+  if (!(d <= r)) return null;
+  if (area) { const c = geometricCentre(e); if (c) return { kind: 'gcen', x: c.x, y: c.y, d }; }
+  if (whole) return { kind: 'cen', x: e.cx, y: e.cy, d };
+  return kinds.has('cen') && arc && arcD <= r ? { kind: 'cen', x: arc.cx, y: arc.cy, d: arcD } : null;
+}
 
 /**
  * Tangents (0.5 DR.3). tangentFrom(p, c) → the points on circle c ({ cx, cy, r }) where a line from p touches it (none when p
@@ -1150,6 +1216,8 @@ export function snapPoints(e, q, r, kinds, blocks, base, defer = false) {
   if (e.type === 'point') { add('node', e); return out; }
   if (e.type === 'text') { add('ins', e); return out; }
   if (e.type === 'insert') add('ins', e);
+  if (e.type === 'ellipse' && kinds.has('cen')) { const s = e.ext ? shadowOf(e) : e; add('cen', { x: s.cx, y: s.cy }); }   // MW.849
+  if (kinds.has('gcen') && e.type === 'poly' && e.closed) { const c = geometricCentre(e); if (c) add('gcen', c); }   // MW.849
   if (UNBOUNDED.has(e.type)) {   // no end or mid: only nearest and perpendicular here (intersections come from view.snap)
     const p = prims(e)[0];
     if (base && kinds.has('perp')) { const t = primParam(p, base, false); if (t >= 0 && t <= 1) add('perp', primPoint(p, t)); }

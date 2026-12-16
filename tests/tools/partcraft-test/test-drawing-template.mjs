@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * test-drawing-template.mjs — 0.15 MW.663: drawing templates (drawing-template.js) and the own border (drawing-border.js):
- * the record, applying it, the file, an SVG read as a border (scale, shape, fields), the composed sheet and its exports, and
+ * the record, applying it, the file, an SVG, DXF or DWG read as a border (scale, shape, fields), the composed sheet and its exports, and
  * the file version of a part and an assembly that keep a border.
  *   node tools/partcraft-test/test-drawing-template.mjs
  */
@@ -71,6 +71,44 @@ ok(/page size/.test(throws(() => T.borderFromSvg('<svg><line x1="0" y1="0" x2="9
 ok(throws(() => T.borderFromSvg('hello', 420, 297)) !== '', 'not an SVG is refused');
 ok(B.fillFields('{title} {nope} {date}', { title: 'A', date: 'B' }) === 'A {nope} B', 'fields');
 ok(B.readBorder({ w: 420, h: 297, lines: [[0, 0, NaN, 1]], texts: [] }) === null && B.readBorder({ w: 420, h: 297, lines: [], texts: [] }) === null, 'bad border data');
+
+// ---- MW.749: a border from a DXF and a DWG drawing
+const F = await import('./border-cad-files.mjs');
+const { readDxfModel } = await pc('dxfread/dxf-model.js'), { readDwg } = await pc('dwg/read.js');
+for (const [kind, model] of [['DXF', readDxfModel(F.a3Border())], ['DWG', readDwg(await F.a3Dwg())]]) {
+  const c = T.borderFromModel(model, 420, 297, 'a3');
+  const cx = c.border.lines.flatMap((g) => [g[0], g[2]]), cy = c.border.lines.flatMap((g) => [g[1], g[3]]);
+  ok(c.scale === 1 && !c.centred && !c.unitless, kind + ' at real size where it was drawn: ' + [c.scale, c.centred, c.unitless]);
+  ok(near(Math.min(...cx), 10) && near(Math.max(...cx), 410) && near(Math.min(...cy), 10) && near(Math.max(...cy), 287), kind + ' extents: ' + [Math.min(...cx), Math.max(...cx), Math.min(...cy), Math.max(...cy)]);
+  const w = c.border.texts.map((q) => q.text);
+  ok(w.includes('DRAWING TITLE') && w.includes('{title}') && w.includes('{company}') && w.includes('SHEET OF WORKS') && w.includes('ACME WORKS') && w.includes('GENERAL NOTES') && w.length === 6, kind + ' words: ' + w.join('|'));
+  const t1 = c.border.texts.find((q) => q.text === 'DRAWING TITLE');
+  ok(near(t1.x, 233) && near(t1.y, 40) && Math.abs(t1.size - 3.5 / 0.718) < 1e-5, kind + ' block text place and size: ' + JSON.stringify(t1));
+  ok(c.border.lines.filter((g) => g[4]).length === 4, kind + ' the wide polyline takes the border pen: ' + c.border.lines.filter((g) => g[4]).length);
+  const circle = c.border.lines.filter((g) => Math.abs(Math.hypot(g[0] - 60, g[1] - 30) - 8) < 1e-5);
+  ok(circle.length >= 16, kind + ' the circle is drawn within its radius: ' + circle.length);
+  ok(!c.left.hatch && Object.keys(c.left.other).length === 0, kind + ' nothing left out: ' + JSON.stringify(c.left));
+}
+ok(T.borderFromModel(readDxfModel(F.a3Border({ hatch: true })), 420, 297).left.hatch === 1, 'the hatch is counted');
+// a title block kept in a layout (paper space) is read from it, not from the model's geometry
+const inPaper = (e) => e.replace('0\nLINE\n', '0\nLINE\n67\n1\n');
+const psText = F.dxfOf(F.line(0, 0, 5000, 5000) + [F.line(10, 10, 410, 10), F.line(410, 10, 410, 287), F.line(410, 287, 10, 287), F.line(10, 287, 10, 10)].map(inPaper).join(''));
+for (const [kind, model] of [['DXF', readDxfModel(psText)], ['DWG', readDwg((await pc('dwg/write.js')).writeDwg(readDxfModel(psText), { version: 'AC1018' }).bytes)]]) {
+  const ps = T.borderFromModel(model, 420, 297);
+  ok(ps.layout && ps.scale === 1 && ps.border.lines.length === 4, kind + ' paper space: ' + JSON.stringify([ps.layout, ps.scale, ps.border.lines.length]));
+}
+const mt = T.borderFromModel(readDxfModel(F.dxfOf(['{title}', '\\{date\\}', '{\\fArial;Bold}'].map((v, i) => '0\nMTEXT\n8\n0\n10\n20\n20\n' + (30 + 10 * i) + '\n40\n4\n1\n' + v + '\n').join(''))), 420, 297).border.texts.map((q) => q.text);
+ok(mt.join('|') === '{title}|{date}|Bold', 'fields in multiline text keep their braces: ' + mt.join('|'));
+const small = T.borderFromModel(readDxfModel(F.a3Border()), 297, 210);
+ok(Math.abs(small.scale - 190 / 277) < 1e-12 && small.centred, 'an A3 border on A4 is scaled and says so: ' + small.scale);
+ok(Math.abs(Math.max(...small.border.lines.flatMap((g) => [g[1], g[3]])) - 200) < 1e-5, 'with a 10 mm margin');
+const inch = T.borderFromModel(readDxfModel(F.dxfOf(F.line(0.5, 0.5, 16, 0.5) + F.line(16, 0.5, 16, 11), { units: 1 })), 431.8, 279.4);
+ok(inch.scale === 1 && near(inch.border.lines[0][0], 12.7) && near(inch.border.lines[0][2], 406.4), 'inches become millimeters: ' + inch.border.lines[0]);
+const plan = T.borderFromModel(readDxfModel(F.dxfOf(F.line(0, 0, 20000, 0) + F.line(0, 0, 0, 13850), { units: 0 })), 420, 297);
+ok(plan.unitless && Math.abs(plan.scale - 0.02) < 1e-12, 'a 1:50 frame is fitted at 1:50: ' + plan.scale);
+ok(/6000/.test(throws(() => T.borderFromModel(readDxfModel(F.tooBig()), 420, 297))), 'too many lines are refused');
+ok(/200 text/.test(throws(() => T.borderFromModel(readDxfModel(F.dxfOf(Array.from({ length: 201 }, (_, i) => F.text(10, 10 + i, 2, 'x')).join(''))), 420, 297))), 'too many words are refused');
+ok(/No lines or text/.test(throws(() => T.borderFromModel(readDxfModel(F.dxfOf('')), 420, 297))), 'an empty drawing is refused');
 
 // ---- the sheet and the files
 const data = { views: Object.fromEntries(['front', 'top', 'right', 'iso'].map((k) => [k, { visible: [[0, 0, 50, 0], [0, 0, 0, 30]], hidden: [], box: { u0: 0, v0: 0, u1: 50, v1: 30 } }])) };

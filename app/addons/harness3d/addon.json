@@ -1,7 +1,7 @@
 {
   "id": "harness3d",
   "name": "Harness in 3-D",
-  "version": "0.12.2",
+  "version": "0.14.0",
   "apps": [
     "cadcraft",
     "partcraft",
@@ -15,7 +15,7 @@
     "files",
     "storage"
   ],
-  "description": "Wires and bundles routed in 3-D round an assembly (read from the open part or an OBJ / STL file), with the lengths going back to the wire list; and a vehicle or machine electrical system with options and variants, checked per variant for loose wires, fuses and supply. A planning aid: not a manufacturing drawing.",
+  "description": "Wires, bundles, hoses, ribbon cables and strips routed in 3-D round an assembly (read from the open part or an OBJ / STL file), with the lengths going back to the wire list; and a vehicle or machine electrical system with options and variants, checked per variant for loose wires, fuses and supply. A planning aid: not a manufacturing drawing.",
   "author": "CadCraft",
   "lang": "./lang/",
   "help": "./help/help.js",

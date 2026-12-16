@@ -25,6 +25,9 @@ import { setupsFromFile, recFromDwgPaper } from './pagesetup.js';   // 0.12 ORS3
 import { tagFromXdata, parametricText, isParamBlock } from './gcons.js';
 import { isStyleBlock, payloadFrom } from './plotstyle.js';
 import { kindLayersFromPayload, isKindLayersBlock } from './kind-layers.js';   // MW.71
+import { guidesFromPayload, isGuidesBlock } from './guides-file.js';   // VX.1
+import { blendFromPayload, isBlendBlock } from './blend-file.js';   // VX.6
+import { addonDataFromPayload, isAddonDataBlock } from './addondata-file.js';   // VX.8
 import { standardsFromPayload, isStandardsBlock } from './standards-file.js';   // MW.240
 import { sessionFromPayload, isSessionBlock } from './session-file.js';   // FX.840
 import { isXlinkBlock, xlinkFromText, restoreLinks } from './xlink-file.js';   // FX.862: autosave's copy holds a loaded link's objects
@@ -40,13 +43,14 @@ import { underlayParts } from './pdfmodel.js';   // PDF underlays (0.7 D7.24)
 import { isGeoBlock, geoFromPayload, readGeo } from './geodwg.js';   // 0.6 GEO-DWG
 import { face3dFromDwg, read3dFromDwgSteps } from './model3d.js';
 import { t } from './i18n.js';
-import { fromRecord, gradFields } from './hatch-gradient.js';   // ORS.7: gradient fills
+import { proxyObject } from './proxy-draw.js';   // MW.513: another program's object, from its saved picture
+import { fromRecord, gradFields, keepsStops } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { clipFromXdata } from './vpclip.js';   // ORS.16: clipped viewports
 import { adjFromStrings } from './viewport-adjust.js';   // MW.87
 import { setViewFromFile } from './viewport3d.js';   // MW.504
 import { vportsFrom } from './dwg-vports.js';
 import { viewStateFromRecords } from './viewstate.js';   // ORS2.13
-import { trFrom, propsFromXdata, stFromVars, stFromCodes, ccDimFrom, dstyleMap } from './dwg-props.js';
+import { trFrom, propsFromXdata, styleIsAnnotative, stFromVars, stFromCodes, ccDimFrom, dstyleMap } from './dwg-props.js';
 import { dynBlockFromDwg, dynRefFromDwg, dynSource } from './dyn-blocks.js';   // 0.5 DB.2
 import { pictureBlock } from './pictures.js';   // 0.5 WL.14
 import { oleParts, oleCorners, fromB64 } from './ole.js';
@@ -79,7 +83,7 @@ export function preR13(tag) {
   return null;
 }
 
-const UNITS = { 1: 'inches', 2: 'feet', 3: 'miles', 4: 'millimeters', 5: 'centimeters', 6: 'meters', 7: 'kilometers', 8: 'microinches', 9: 'mils', 10: 'yards' };
+const UNITS = { 1: 'inches', 2: 'feet', 3: 'miles', 4: 'millimeters', 5: 'centimeters', 6: 'meters', 7: 'kilometers', 8: 'microinches', 9: 'mils', 10: 'yards', 21: 'ussurveyfeet' };
 
 /** What C6 converts (multileaders, pictures, wipeouts): dxf.js takes just these from a DXF's drawing model (extrasFrom). */
 const EXTRA = new WeakMap();   // entity → the handle it was read from (MW.337: dxf.js puts it back where the file had it)
@@ -101,6 +105,7 @@ export function extrasFrom(db) {
   for (const e of [...out.model, ...[...out.blocks.values()].flat(), ...[...out.layouts.values()].flat()]) if (e.type === 'insert') anonNames.add(e.block);
   out.anon = r.blocks.filter((b) => anonNames.has(b.name));
   out.handleOf = (e) => EXTRA.get(e) ?? null;
+  out.proxies = [...out.model, ...[...out.blocks.values()].flat(), ...[...out.layouts.values()].flat()].filter((e) => e.proxy);   // MW.513
   return out;
 }
 
@@ -161,6 +166,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
   };
   const hdrStyle = styleFrom(H, DIM_DEFAULTS);
   const dimStyles = new Map((db.tables?.dimstyles || []).map((d) => [String(d.name).toUpperCase(), styleFrom(d.vars || {}, hdrStyle)]));
+  for (const d of db.tables?.dimstyles || []) if (styleIsAnnotative(d.xdata)) dimStyles.get(String(d.name).toUpperCase()).ann = true;   // MW.710: the style's Annotative mark
   // the settings for new dimensions: the header's (the current style, as the other program left it) — but in a file CadCraft wrote the
   // header holds no dimension settings, and its Standard style is what was current or parked (dimstyles.js, 0.7 D7.14)
   const ours = (db.tables?.appids || []).some((a) => /^cadcraft$/i.test(a.name || ''));
@@ -171,15 +177,16 @@ function* importSteps(db, { versionTag = '' } = {}) {
   const curLayerRec = (db.tables?.layers || []).find((l) => l.name && ((l.handle !== undefined && l.handle === H.CLAYER) || String(l.name).toUpperCase() === String(H.CLAYER ?? '').toUpperCase()));   // FX.840: the current layer
   const curLayerName = curLayerRec ? String(curLayerRec.name) : null;
   const ownSt = ours && dimStyles.get(curDimName ? curDimName.toUpperCase() : 'STANDARD');
-  const dimStyle = ownSt ? { ...ownSt } : hdrStyle;
+  let dimStyle = ownSt ? { ...ownSt } : hdrStyle;
+  if (dimStyles.get(curDimName ? curDimName.toUpperCase() : 'STANDARD')?.ann) dimStyle = { ...dimStyle, ann: true };   // MW.710: new dimensions in an annotative current style
   for (const d of db.tables?.dimstyles || []) { const st = dimStyles.get(String(d.name).toUpperCase()); const tx = d.vars?.DIMTXSTY_NAME; if (st && tx && !/^standard$/i.test(tx)) st.txsty = String(tx); }
   // the drawing's named dimension and text styles (Properties lists them; doc.dimStyles / doc.textStyles)
   const namedDimStyles = (db.tables?.dimstyles || []).filter((d) => d.name && !/^standard$/i.test(d.name) && !(d.flags & 16)).map((d) => [String(d.name), dimStyles.get(String(d.name).toUpperCase())]);
   // while another style is current, Standard's own record is kept beside the named ones (dimstyles.js parks it there)
   if (curDimName && dimStyles.get('STANDARD')) namedDimStyles.push(['Standard', { ...dimStyles.get('STANDARD') }]);
   const ownFont = (s) => (s.font && !/^txt(\.shx)?$/i.test(String(s.font))) || !!s.bigFont;   // 0.8 D8.7: Standard is kept when it names a font of its own
-  const textStyles = (db.tables?.styles || []).filter((s) => s.name && !s.shapeFile && !(s.flags & 1) && !(s.flags & 16) && (!/^standard$/i.test(s.name) || ownFont(s)))
-    .map((s) => [/^standard$/i.test(s.name) ? 'Standard' : String(s.name), { font: String(s.font || ''), ...(s.bigFont ? { big: String(s.bigFont) } : {}), h: Number.isFinite(s.height) ? s.height : 0, wf: s.widthFactor > 0 ? s.widthFactor : 1, obl: Number.isFinite(s.oblique) ? s.oblique : 0 }]);
+  const textStyles = (db.tables?.styles || []).filter((s) => s.name && !s.shapeFile && !(s.flags & 1) && !(s.flags & 16) && (!/^standard$/i.test(s.name) || ownFont(s) || styleIsAnnotative(s.xdata)))
+    .map((s) => [/^standard$/i.test(s.name) ? 'Standard' : String(s.name), { font: String(s.font || ''), ...(s.bigFont ? { big: String(s.bigFont) } : {}), h: Number.isFinite(s.height) ? s.height : 0, wf: s.widthFactor > 0 ? s.widthFactor : 1, obl: Number.isFinite(s.oblique) ? s.oblique : 0, ...(styleIsAnnotative(s.xdata) ? { ann: true } : {}) }]);
 
   // model space and every sheet are blocks too (*Model_Space, *Paper_Space…), in file order
   const blockList = db.blocks || [];
@@ -199,6 +206,9 @@ function* importSteps(db, { versionTag = '' } = {}) {
   let plotStyles = null;   // CadCraft's plot style tables: block CADCRAFT_PLOTSTYLES
   let laser = null;   // the Laser panel's settings: block CADCRAFT_LASER (laser-file.js, 0.7 SU.772)
   let kindLayers = null;   // MW.71: block CADCRAFT_KINDLAYERS (kind-layers.js)
+  let guides = null;   // VX.1: block CADCRAFT_GUIDES (guides-file.js)
+  let layerBlend = null;   // VX.6: block CADCRAFT_BLEND (blend-file.js)
+  let addonData = null;   // VX.8: block CADCRAFT_ADDONDATA (addondata-file.js)
   let standards = null;   // MW.240: block CADCRAFT_STANDARDS (standards-file.js)
   let session = null;   // FX.840: block CADCRAFT_SESSION (session-file.js)
   let addons = null;   // which add-ons the data came from: block CADCRAFT_ADDONS (addons-file.js, 0.8 AL.6)
@@ -224,6 +234,9 @@ function* importSteps(db, { versionTag = '' } = {}) {
     if (isLaserBlock(b.name)) { laser = laserFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // 0.7 SU.772
     if (isSessionBlock(b.name)) { session = sessionFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // FX.840
     if (isKindLayersBlock(b.name)) { kindLayers = kindLayersFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // MW.71
+    if (isBlendBlock(b.name)) { layerBlend = blendFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // VX.6
+    if (isAddonDataBlock(b.name)) { addonData = addonDataFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // VX.8
+    if (isGuidesBlock(b.name)) { guides = guidesFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // VX.1
     if (isStandardsBlock(b.name)) { standards = standardsFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // MW.240
     if (isAddonsBlock(b.name)) { addons = addonsFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // 0.8 AL.6
     if (isBparamsBlock(b.name)) { bparams = bparamsFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // 0.11 SU.1804
@@ -304,9 +317,10 @@ function* importSteps(db, { versionTag = '' } = {}) {
   if (report.pdfs) report.notes.push(t('dwg.read.pdfs', { n: report.pdfs }));
   if (report.images) report.notes.push(t('dwg.read.images', { n: report.images }));
   if (report.dimBlocks) report.notes.push(t('dwg.read.dimblocks', { n: report.dimBlocks }));
+  if (report.proxyDrawn) report.notes.push(t('dwg.read.proxy', { n: report.proxyDrawn }));
 
   // layouts, in tab order; the first viewport of each is the sheet itself
-  const inches = H.MEASUREMENT === 0 || (H.MEASUREMENT === undefined && [1, 2, 3, 8, 9, 10].includes(H.INSUNITS));
+  const inches = H.MEASUREMENT === 0 || (H.MEASUREMENT === undefined && [1, 2, 3, 8, 9, 10, 21].includes(H.INSUNITS));
   const layouts = layoutObjs.slice().sort((a, b) => (a.tabOrder ?? 0) - (b.tabOrder ?? 0)).map((l) => {
     let list = paperOf.get(l.block || l) || [];
     if (list.some((e) => e._attribs)) resolveAttribs([list], new Map(blocks.map((b) => [b.name, b])));
@@ -352,7 +366,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
 
   yield;
   return yield* read3dFromDwgSteps(db, {   // + CadCraft's 3D model from block CADCRAFT_3D (model3d.js)
-    entities, layers, blocks, layouts, dimStyle, ...(parametric ? { parametric } : {}), ...(laser ? { laser } : {}), ...(addons ? { addons } : {}), ...(kindLayers ? { kindLayers } : {}), ...(standards ? { standards } : {}), ...(session ? { session } : {}), ...(curLayerName ? { currentLayer: curLayerName } : {}), ...(classes ? { classes } : {}), ...(bparams ? { bparams } : {}), ...(tablesData ? { tablesData } : {}) /* ORS.1 */, ...(selsetsData ? { selsetsData } : {}) /* MW.190 */,
+    entities, layers, blocks, layouts, dimStyle, ...(layerBlend ? { layerBlend } : {}), ...(addonData ? { addonData } : {}), ...(parametric ? { parametric } : {}), ...(laser ? { laser } : {}), ...(addons ? { addons } : {}), ...(kindLayers ? { kindLayers } : {}), ...(guides ? { guides } : {}), ...(standards ? { standards } : {}), ...(session ? { session } : {}), ...(curLayerName ? { currentLayer: curLayerName } : {}), ...(classes ? { classes } : {}), ...(bparams ? { bparams } : {}), ...(tablesData ? { tablesData } : {}) /* ORS.1 */, ...(selsetsData ? { selsetsData } : {}) /* MW.190 */,
     // plot styles: CadCraft's own block, else the table the Model page setup names (another program's "x.ctb")
     ...plotStylesOf(db, plotStyles, UNITS[H.INSUNITS] || ''),   // ORS3.1: + the page setups the file's plot settings make
     linetypes, ...(geoRead.geo ? { geo: geoRead.geo } : {}), ...(oleKept.length ? { ole: oleKept } : {}), ...(olePictures.size ? { pictures: [...olePictures.values()] } : {}), ...(solidsKept.length ? { solids: solidsKept } : {}),
@@ -612,7 +626,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
     if (tr !== undefined) add.tr = tr;
     if (Number.isFinite(e.thickness) && e.thickness && ['line', 'circle', 'arc', 'poly', 'point', 'text'].includes(one.type)) add.th = e.thickness;
     Object.assign(add, propsFromXdata(e.xdata));
-    if (one.xd && add.xd) add.xd = { ...add.xd, ...one.xd };   // ORS.7: what the reader itself put there (a gradient read from the file's own record) wins
+    if (one.xd && add.xd) add.xd = keepsStops({ type: 'hatch', xd: add.xd }, { type: 'hatch', xd: one.xd }) ? add.xd : { ...add.xd, ...one.xd };   // ORS.7: what the reader itself put there (a gradient read from the file's own record) wins; VX.4: unless our own data holds color stops and the record has the same two colors
     if (one.type !== 'hatch') { delete add.bg; delete add.ox; delete add.oy; delete add.assoc; }
     const ext = OCS_TYPES.has(e.type) && e.extrusion;
     const z = ext && planMatrix(ext) && !keepsPlane(e) ? (isFlipped(ext) ? -zOf(e, one.type) : 0) : zOf(e, one.type);   // a tilted plane's elevation is no height
@@ -790,7 +804,11 @@ function* importSteps(db, { versionTag = '' } = {}) {
       }
       case 'ATTDEF': return null;   // ATTDEFs are read with their block (attdefOf)
       case 'OLE2FRAME': case 'OLEFRAME': if (typeof e.data === 'string' && e.data) return oleObject(e, base); skip(e.type); return null;   // 0.7 D7.23
-      default: skip(e.type === 'UNKNOWN' ? e.dxfName || 'UNKNOWN' : e.type); return null;
+      default: {
+        const p = proxyObject(e, base, db, freeName);   // MW.513
+        if (p) { blocks.push(p.block); report.proxyDrawn = (report.proxyDrawn || 0) + 1; return extra(p.insert, e.handle); }
+        skip(e.type === 'UNKNOWN' ? e.dxfName || 'UNKNOWN' : e.type); return null;
+      }
     }
   }
 }

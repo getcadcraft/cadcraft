@@ -222,11 +222,15 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
       properties: { label: t('ws.props'), body: () => propsBox },
       browser: { label: t('ws.browser'), hint: t('ws.browser.hint'), body: () => browser },
       panel: { label: t('ws.panel') },
+      // VX.3: the Layers list as a palette a layout can place (an add-on's layout puts it in the right panel); the Window menu does not list it (layoutOnly)
+      layers: { label: t('ui.layers'), layoutOnly: true, body: () => document.querySelector('[data-layers-sec]') },
     },
     views: {
       list: listViews, current: viewNow, token: () => 'd' + loads, initial: viewNow,
       go: (id) => go(id),
-      empty: (c) => c.tool('view.model', 'viewbar'),
+      // s-2923: the "Model tab" button of "No view is open" must open the view the way the Project browser's Model entry does (goView puts it
+      // back in the open list). As the view.model command it only clicked the hidden Model tab, which still says aria-selected, so nothing happened.
+      empty: (c) => { const b = c.tool('view.model', 'viewbar'); b.removeAttribute('data-ws-command'); b.removeAttribute('data-ws-block'); b.dataset.wsView = 'model'; return b; },
     },
     // 0.12 FX.306: the Multi-view style asks for four views; CadCraft gives its own split screen (panes.js, VPORTS '4': four panes of the drawing,
     // each with its own pan and zoom, click one to work in it). flat = 2D panes, not a 3D view (no view cube from this). Leaving the style = one view.

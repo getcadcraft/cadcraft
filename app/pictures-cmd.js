@@ -24,7 +24,7 @@ import { adjustOf, checkValue, withAdjust, isNeutral, KEYS, RANGES, NEUTRAL } fr
 import { adjustViewports } from './viewport-adjust.js';   // MW.87
 import { insertMatrix, mApply } from './geom.js';
 import { layerForNew } from './kind-layers.js';   // MW.71
-import { mmPerUnit } from './blockcopy.js';   // 0.10 BK.8: a picture's remembered width is kept in mm
+import { mmPerUnit, unitWord } from './blockcopy.js';   // 0.10 BK.8: a picture's remembered width is kept in mm
 import { placePastedPicture, readAreaClip, areaTakesPaste, areaSize, areaPlacement, areaBytes } from './pastepic.js';
 
 const def = commandRegistry.add, opt = commandRegistry.option;
@@ -99,9 +99,13 @@ def('IMAGE', ['IM'], async (c) => {
 }, { noRepeat: true, help: () => t('pic.help.image') });
 
 def('IMAGECLIP', ['ICL'], async (c) => {
-  const p = await c.entity(t('pic.prompt.pick'));
-  if (!p || p.option) return;
-  const ref = c.doc.get(p.id ?? p);
+  // one picture already selected is the one to clip (the object menu's Clip); else it is picked
+  let ref = c.host.selection?.size === 1 ? c.doc.get([...c.host.selection][0]) : null;
+  if (!isPicture(c.doc, ref) || !c.doc.editable(ref)) {
+    const p = await c.entity(t('pic.prompt.pick'));
+    if (!p || p.option) return;
+    ref = c.doc.get(p.id ?? p);
+  }
   if (!isPicture(c.doc, ref)) { c.print(t('pic.notpicture')); return; }
   const blk = c.doc.blocks.get(ref.block), fr = pictureFrame(blk);
   const k = await c.keyword(t('pic.prompt.clip'), { options: [opt('R', t('opt.rectangular')), opt('P', t('opt.polygonal')), opt('D', t('opt.delete'))], default: 'R' });
@@ -152,7 +156,7 @@ def('PASTEAREA', ['PAREA'], async (c) => {
   const clip = readAreaClip(areaStore(c));
   if (!clip) { c.print(t('area.none')); return; }
   const real = areaSize(c.doc, clip, 'real'), paper = areaSize(c.doc, clip, 'paper');
-  const units = c.doc.meta?.units || t('area.units.none');
+  const units = unitWord(c.doc.meta?.units) || t('area.units.none');
   const what = clip.label || clip.sheet || clip.source || t('area.unnamed');
   c.print(real ? t('area.found.real', { what, w: fmt(real[0]), h: fmt(real[1]), units }) : t('area.found.paper', { what, w: fmt(paper[0]), h: fmt(paper[1]), units }));
   const [w0, h0] = real || paper;

@@ -141,7 +141,8 @@ ok(!Cmd.lookup('THIEFOK') && Cmd.lookup('LINE') && R.owner('LINE') === null, 'wh
 ok(byId['test.newer']?.state === 'refused' && byId['test.newer'].reason === 'api-newer', 'an add-on asking for API 1.9 is refused (CadCraft has 1.0)');
 ok(Cmd.lookup('IMPORT') && Cmd.lookup('EXPORT') && R.owner('IMPORT') === 'core', 'IMPORT and EXPORT are CadCraft\'s own');
 const api = globalThis.__testPipes;
-ok(api && api.version === '1.7' && api.app.slug === 'cadcraft' && typeof api.commands.add === 'function' && typeof api.ui.toolbarGroup === 'function' && typeof api.ui.panelTab === 'function' && typeof api.rules.provide === 'function' && typeof api.model.read === 'function' && typeof api.defaults.provide === 'function' && typeof api.tools.add === 'function' && api.tools.granted() === false && typeof api.symbols.register === 'function' && typeof api.services.provide === 'function', 'the API: CadCraft\'s parts and the shared ones');   // 1.7: 0.14 SZ.7 api.symbols / api.services; 1.6: AC.23 api.tools; 1.5: 0.10 DP.1 api.defaults (bk-defaults-10)
+ok(api && api.version === '1.8' && api.app.slug === 'cadcraft' && typeof api.commands.add === 'function' && typeof api.ui.toolbarGroup === 'function' && typeof api.ui.panelTab === 'function' && typeof api.rules.provide === 'function' && typeof api.model.read === 'function' && typeof api.defaults.provide === 'function' && typeof api.tools.add === 'function' && api.tools.granted() === false && typeof api.symbols.register === 'function' && typeof api.services.provide === 'function', 'the API: CadCraft\'s parts and the shared ones');   // 1.7: 0.14 SZ.7 api.symbols / api.services; 1.6: AC.23 api.tools; 1.5: 0.10 DP.1 api.defaults (bk-defaults-10)
+ok(['list','get','current','setCurrent','add','set','remove','of','objects','move','onChange','nextName','duplicate'].every((k) => typeof api.layers?.[k] === 'function') && api.layers.current() === doc.current.layer, 'api.layers: the 1.8 layer calls are there (VX.2; bin/test-cadcraft-layermove.mjs tests them)');
 ok(api.t('pipe.name') === 'Pipe', 'the add-on\'s own strings');
 ok(api.toolbar.group({ id: 'x', label: 'X', tools: [] }) === null, 'toolbar calls do nothing without a page');
 
@@ -592,6 +593,95 @@ async function passThrough() {
     ok(inner && O.decodeItems(Object.values(inner.xd)[0])?.data.label === 'in block', F.key + ': the pipe inside a block definition keeps its data');
   }
   started.kinds.attach(doc);
+}
+
+// ---------------------------------------------------------------------------------------------- MW.827: right-click entries and grips
+section('Right-click menu entries (api.menu.context) and grips (api.grips)');
+{
+  const { menuEntries } = await load('rightmenu-cad.js');
+  const marks = globalThis.__testMarks;
+  ok(marks && typeof marks.menu?.context === 'function' && typeof marks.grips?.list === 'function' && typeof marks.grips?.move === 'function', 'the test add-on has api.menu.context and api.grips');
+  const made = {};
+  doc.change('setup', () => {
+    made.line = doc.add({ type: 'line', x1: 200, y1: 200, x2: 220, y2: 200, layer: '0' }).id;
+    made.circle = doc.add({ type: 'circle', cx: 300, cy: 300, r: 5, layer: '0' }).id;
+  });
+  const menu = (...ids) => menuEntries({ engine: eng, doc, selection: new Set(ids), extra: started.contextEntries() });
+  const item = (list, label) => list.find((x) => x !== 'sep' && x.label === label);
+  const ENDS = 'Mark ends', ALL = 'List everything <b>here</b>';
+  ok(item(menu(made.line), ENDS)?.icon === 'bi-bullseye' && !item(menu(made.line), ALL), 'with a line selected: Mark ends, not the nothing-selected entry');
+  ok(!item(menu(made.circle), ENDS) && !item(menu(), ENDS) && !item(menu(made.line, made.circle), ENDS), 'not with a circle, nothing, or a mixed selection');
+  ok(item(menu(), ALL)?.text === 'LIST', 'a command entry runs as typed text; its label is kept as text');
+  {
+    const l = menu(made.line), i = l.indexOf(item(l, ENDS));
+    ok(l[i - 1] === 'sep', 'add-on entries have their own block');
+  }
+  // while a command is asking: the prompt's menu only
+  const p = eng.run('LINE'); await settle();
+  ok(eng.waiting && !item(menu(made.line), ENDS) && !item(menu(), ALL), 'no add-on entries while a command is asking');
+  eng.escape(); await p;
+  // run = one undo step
+  const at = () => { const e = doc.get(made.line); return [e.x1, e.y1, e.x2, e.y2].join(); };
+  const n0 = doc.undoStack.length;
+  const it = item(menu(made.line), ENDS);
+  await it.run(it.ids);
+  ok(at() === '200,200,220,210' && doc.undoStack.length === n0 + 1 && doc.undoStack[n0].label === 'Mark ends', 'picking it moves the end 10 units: one step, named after the entry', at() + ' ' + (doc.undoStack.length - n0));
+  ok(log.some((l) => l.includes('p1 200,200') && l.includes('p2 220,200') && l.includes('mid 210,200')), 'and it listed the line\'s grips', log.slice(-3).join(' | '));
+  doc.undo();
+  ok(at() === '200,200,220,200', 'one Undo puts it back');
+  // grips
+  ok(marks.grips.list([made.circle]).filter((g) => g.key === 'r').length === 4 && marks.grips.list([made.line, 'nope']).every((g) => g.id === made.line), 'list: a circle\'s grips, unknown ids give nothing');
+  const n1 = doc.undoStack.length;
+  ok(marks.grips.move(made.circle, 'r', { x: 312, y: 300 }) === true && near(doc.get(made.circle).r, 12) && doc.undoStack.length === n1 + 1, 'move: one undo step');
+  ok(marks.grips.move(made.circle, 'r', { x: 312, y: 300 }) === false && doc.undoStack.length === n1 + 1, 'moving it where it already is records nothing');
+  ok(marks.grips.move(made.line, 'zz', { x: 0, y: 0 }) === false && at() === '200,200,220,200' && /no such grip/.test(lastLog()), 'an unknown grip moves nothing and says so', lastLog());
+  let bad = null;
+  try { marks.grips.move(made.line, 'p2', { x: NaN, y: 0 }); } catch (e) { bad = e; }
+  ok(bad && at() === '200,200,220,200', 'a point that is not a number throws');
+  doc.change('lock', () => { doc.addLayer({ name: 'HELD' }); doc.update(made.line, { ...doc.get(made.line), layer: 'HELD' }); });
+  doc.setLayer('HELD', { locked: true });
+  ok(marks.grips.move(made.line, 'p2', { x: 0, y: 0 }) === false && at() === '200,200,220,200' && /locked layer/.test(lastLog()), 'a locked layer is refused in words', lastLog());
+  doc.setLayer('HELD', { locked: false });
+  // an add-on object's grips answer through the hooks
+  const pipeApi = globalThis.__testPipes;
+  let pid;
+  doc.change('PIPE', () => { pid = doc.add(pipeApi.objects.create('pipe', { a: { x: 400, y: 0 }, b: { x: 410, y: 0 }, label: 'G' })).id; });
+  const gs = marks.grips.list([pid]);
+  ok(gs.length === 2 && gs.map((g) => g.key).join() === 'cc:a,cc:b', 'an add-on object\'s grips', JSON.stringify(gs));
+  ok(marks.grips.move(pid, 'cc:b', { x: 410, y: 10 }) === true && near(pipeApi.objects.dataOf(doc.get(pid)).b.y, 10), 'and moving one changes its data');
+  // blocks and arrays answer too
+  const { makeArray, arrayOf } = await load('arrays.js');
+  await load('arrays-cmd.js').then((m) => m.installArrays?.());
+  let blk, arr;
+  doc.change('blocks', () => {
+    doc.defineBlock({ name: 'MK', base: { x: 0, y: 0 }, entities: [{ type: 'line', x1: 0, y1: 0, x2: 2, y2: 0, layer: '0' }] });
+    blk = doc.add({ type: 'insert', block: 'MK', x: 500, y: 0, rot: 0, sx: 1, sy: 1, layer: '0' }).id;
+    const l = doc.add({ type: 'line', x1: 600, y1: 0, x2: 602, y2: 0, layer: '0' });
+    arr = makeArray(doc, [l], { kind: 'rect', rows: 1, cols: 3, dx: 10, dy: 10 }).id;
+  });
+  ok(marks.grips.list([blk]).map((g) => g.key).join() === 'p' && marks.grips.move(blk, 'p', { x: 500, y: 7 }) === true && doc.get(blk).y === 7, 'a block reference\'s grip');
+  ok(marks.grips.list([arr]).some((g) => g.key === 'arr:dx'), 'an array\'s grips', marks.grips.list([arr]).map((g) => g.key).join());
+  const dxg = marks.grips.list([arr]).find((g) => g.key === 'arr:dx');
+  ok(marks.grips.move(arr, 'arr:dx', { x: dxg.x + 5, y: dxg.y }) === true && near(arrayOf(doc.get(arr)).dx, 15), 'and moving the spacing grip changes the array', String(arrayOf(doc.get(arr))?.dx));
+  // refusals of bad entries, async and throwing ones
+  const throws = (f) => { try { f(); return false; } catch { return true; } };
+  ok(throws(() => marks.menu.context({ id: 'ends', label: 'x', run() {} })) && throws(() => marks.menu.context({ id: 'x', label: 'x' })) && throws(() => marks.menu.context({ id: 'x', label: 'x', command: 'LIST', run() {} })) && throws(() => marks.menu.context({ id: 'Bad Id', label: 'x', run() {} })), 'a taken id, neither or both of command and run, and a bad id are refused');
+  const off1 = marks.menu.context({ id: 'boom', label: 'Boom', when: () => { throw new Error('no'); }, run() {} });
+  ok(!item(menu(made.line), 'Boom') && item(menu(made.line), ENDS), 'a throwing when() is skipped, the others stay');
+  off1();
+  marks.menu.context({ id: 'boom', label: 'Boom', run() { marks.doc.change('a', () => marks.doc.add({ type: 'point', x: 1, y: 1 })); throw new Error('no'); } });
+  const n2 = doc.undoStack.length, c2 = doc.count();
+  await item(menu(), 'Boom').run([]);
+  ok(doc.count() === c2 && doc.undoStack.length === n2, 'a throwing run() is logged and takes its change back');
+  marks.menu.context({ id: 'later', label: 'Later', async run() { marks.doc.change('a', () => marks.doc.add({ type: 'point', x: 1, y: 1 })); await tick(); marks.doc.change('b', () => marks.doc.add({ type: 'point', x: 2, y: 2 })); } });
+  await item(menu(), 'Later').run([]);
+  ok(doc.count() === c2 + 2 && doc.undoStack.length === n2 + 1, 'an async run() is one undo step too', String(doc.undoStack.length - n2));
+  const stale = item(menu(made.line), ENDS);
+  await started.loader.setEnabled('test.marks', false);
+  ok(!item(menu(made.line), ENDS) && !item(menu(), ALL) && !item(menu(), 'Later') && !started.contextEntries().length, 'switched off: its entries are gone');
+  const b4 = at();
+  await stale.run(stale.ids);
+  ok(at() === b4, 'an entry still on screen does nothing after switch-off');
 }
 
 ok(!errors.length, 'no errors logged', errors.slice(0, 3).join(' | '));

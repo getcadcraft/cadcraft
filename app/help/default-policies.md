@@ -24,13 +24,13 @@ These are defaults for **new** drawings and **new** sheets. A drawing you alread
 
 ## The policies
 
-- **Units of a new drawing**: none, millimeters, centimeters, meters, inches or feet.
+- **Units of a new drawing**: none, millimeters, centimeters, meters, inches, feet or US survey feet.
 - **Length format** and **Length precision**: what the UNITS command sets, for a new drawing.
 - **Height of new text**, in drawing units.
 - **Paper of a new sheet**: the paper New sheet uses.
 - **Annotation sizes on paper** (Settings › Global › Default Policies): the office's heights in millimeters as printed. CadCraft uses the one for notes and labels: {{cmd:ANNOSCALE}} sets the height new text starts with to that height at the annotation scale. See [Units, papers and scales](topic:units-papers-scales#annotate-by-scale).
 
-A drawing in inches or feet uses the Imperial values; any other drawing uses the Metric ones. A drawing with no units uses the unit system set in Settings › Global › Default Policies, or Metric when none is set.
+A drawing in inches, feet or US survey feet uses the Imperial values; any other drawing uses the Metric ones. A drawing with no units uses the unit system set in Settings › Global › Default Policies, or Metric when none is set.
 
 ## Share them across the office
 

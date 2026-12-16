@@ -21,10 +21,14 @@
  * walls and infill inside them. pocketTops(MF, tris, job) → [mm]: the ceilings of pockets that have a floor, to offer as pause heights.
  * Extra warnings: vase_islands · vase_overhang · vase_regions · pause_high { n }.
  *
+ * Supports (job.supports): job.supportStyle 'columns' hatches everything under an overhang; 'tree' (MW.759, ps-tree.js) prints branches to
+ * contact points. Both are marked ;TYPE:SUPPORT.
+ *
  * Bridges (job.bridges) and the wall seam (job.seam 'aligned' | 'nearest') are in (PS.10); stats.bridges / stats.bridgeArea count them.
  * Not done yet (roadmap): per-object sequences, acceleration, multiple materials.
  */
 import { startLines, endLines, effective, layerGrid, pauseLayers, pauseLines } from './ps-profiles.js';
+import { treeSupports } from './ps-tree.js';
 
 const WELD = 1e-3;   // mm
 
@@ -463,7 +467,9 @@ export async function slice(MF, tris, job, { yieldEvery = 8, onProgress = null, 
 
     // Supports: from the top down, whatever overhangs what lies under it, kept clear of the part; down to the bed only.
     const support = new Array(count).fill(null);
-    if (job.supports) {
+    const tree = job.supports && job.supportStyle === 'tree' ? await treeSupports({ CS, cuts, job, keep, pause }) : null;
+    if (tree) tree.region.forEach((s, l) => { support[l] = s; });
+    else if (job.supports) {
       let hang = null;
       for (let l = count - 2; l >= 0; l--) {
         await pause(count - l, 'supports');
@@ -596,7 +602,8 @@ export async function slice(MF, tris, job, { yieldEvery = 8, onProgress = null, 
         // Bridges (PS.10): skin with nothing under it (no layer, no support) is drawn straight across the gap along its short way, slower, fan full,
         // and left out of the ordinary skin so it is not printed twice. Narrow slivers (a slope, not a span) stay ordinary skin.
         if (l > 0 && job.bridges !== false && !solidPart.isEmpty()) {
-          const below = support[l - 1] ? keep(cuts[l - 1].add(support[l - 1])) : cuts[l - 1];
+          let below = support[l - 1] ? keep(cuts[l - 1].add(support[l - 1])) : cuts[l - 1];
+          if (tree?.held[l - 1]) below = keep(below.add(tree.held[l - 1]));   // skin over a tree's contact points is held, not a bridge
           const air = keep(solidPart.subtract(keep(below.offset(H * 1.2, 'Miter'))));
           const span = keep(air.offset(-W * 1.5, 'Miter').offset(W * 1.5, 'Miter'));
           if (span.area() > 4) {
@@ -632,7 +639,21 @@ export async function slice(MF, tris, job, { yieldEvery = 8, onProgress = null, 
         if (hit) strong++;
         if (job.infill > 0 && !rest.isEmpty()) lines(hatch(rest.toPolygons(), W / (job.infill / 100), l % 2 ? 45 : 135), h, W, Math.min(speed * 1.2, 120));
       }
-      if (support[l]) lines(hatch(support[l].toPolygons(), 2.5, 0), h, W * 0.9, speed);
+      if (support[l]) {
+        out.push(';TYPE:SUPPORT');
+        if (!tree) lines(hatch(support[l].toPolygons(), 2.5, 0), h, W * 0.9, speed);
+        else {
+          // branches: a ring round each, a second inside the thick ones; the foot on the bed is filled
+          for (const inset of [0.45, 1.35]) {
+            if (inset > 1 && l === 0) break;
+            const ring = keep(support[l].offset(-W * inset, 'Miter'));
+            if (inset > 1 && ring.area() < 2) break;
+            for (const p of ring.toPolygons()) loop(p, h, W * 0.9, speed);
+          }
+          if (l === 0) lines(hatch(keep(support[l].offset(-W * 0.9, 'Miter')).toPolygons(), W, 0), h, W * 0.9, speed);
+        }
+        out.push(';TYPE:FILL');
+      }
     }
     if (thinMax > 0.02) warnings.push({ kind: 'thin', share: Math.round(thinMax * 100) });
     out.push(';END', ...endLines(job));

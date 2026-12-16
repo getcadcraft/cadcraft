@@ -154,7 +154,9 @@ export function fillBox(box, e, doc = document) {
 export function formatBar({ box, base, t, el, ha, onAlign, onChange, sizeUnits }) {
   const run = (cmd, v) => { box.focus(); document.execCommand('styleWithCSS', false, true); document.execCommand(cmd, false, v); onChange(); sync(); };
   const tog = (key, label, title, cmd, cls) => { const b = el('button', { type: 'button', className: 'cc-te-fmt ' + (cls || ''), title, 'aria-label': title, 'aria-pressed': 'false', dataset: { teFmt: key } }, label); b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('click', () => run(cmd)); return b; };
-  const fontPick = createFontPicker({ el, t, value: base || '', builtinValue: base || '', label: t('tedit.font'), hook: 'teFont', builtinLabel: t('tedit.font.default'), onPick: (v) => { run('fontName', v || (base ? base : 'Helvetica')); } });
+  const fontPick = createFontPicker({ el, t, value: base || '', builtinValue: base || '', label: t('tedit.font'), hook: 'teFont', builtinLabel: t('tedit.font.default'),
+    sample: () => box.innerText, builtinFace: () => familyOf(base) || getComputedStyle(box).fontFamily,   // MW.702: each row writes the text being edited
+    onPick: (v) => { run('fontName', v || (base ? base : 'Helvetica')); } });
   const fontSel = fontPick.root;
   fontSel.classList.add('cc-te-font');
   const size = el('input', { type: 'text', inputMode: 'decimal', className: 'cc-input cc-te-size', title: t('tedit.size.title'), 'aria-label': t('tedit.size'), dataset: { teSize: '' } });

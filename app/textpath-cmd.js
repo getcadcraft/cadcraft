@@ -11,7 +11,7 @@ import { commandRegistry } from './commands.js';
 import { textWidth } from './geom.js';
 import * as TS from './textstyles.js';
 import { makeGroup, unnamedName } from './groups.js';
-import { pathOf, layoutText, splitText, needsShaping } from './textpath.js';
+import { pathOf, textPathEntities, splitText, needsShaping } from './textpath.js';
 
 const def = commandRegistry.add, opt = commandRegistry.option;
 const kw = (r, d) => (r && typeof r === 'object' ? r.option : r) || d;
@@ -41,10 +41,8 @@ def('TEXTPATH', ['ARCTEXT', 'TEXTONPATH'], async (c) => {
   const widths = chars.map((s) => textWidth(s, { ...proto, s }));
   let flip = false, anchor = null;
   const build = () => {
-    const r = layoutText(path, chars, widths, { h, ...S, flip, at: anchor });
-    if (r.error) return r;
     const base = { layer: c.doc.current.layer, color: c.doc.current.color, ...c.doc.currentStyle() };
-    return { ...r, entities: r.glyphs.map((g) => ({ ...base, ...proto, x: g.x, y: g.y, rot: g.rot, s: g.ch, ha: 'center', va: 'baseline' })) };
+    return textPathEntities(path, chars, widths, proto, { h, ...S, flip, at: anchor }, base);   // VX.8: the one builder api.text.onPath uses too
   };
   const why = (r) => (r.error === 'long' ? t('textpath.err.long', { need: num(r.need), have: num(r.have) }) : r.error === 'tight' ? t('textpath.err.tight') : t('textpath.err.empty'));
   for (;;) {

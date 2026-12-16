@@ -217,6 +217,35 @@ Aliases: `M`.
 - `D`: `Specify displacement`, typed as `dx,dy`.
 - Type a distance at `Specify second point` (for example `500`) to move that far in the direction the pointer is in. While you move walls, the preview shows the clear distance to the nearest wall that runs parallel to the one you are moving.
 
+### MOCORO
+
+Move, copy, rotate and scale the same objects in one command.
+
+- `Select objects` (skipped when objects are already selected)
+- `Specify base point`
+- `choose what to do [Move/Copy/Rotate/Scale/Base/Undo/eXit]`. Every later prompt offers the same options, so you can go from one to the next.
+- `Move`: `Specify new place for the base point`. The objects move and the base point goes with them.
+- `Copy`: `Specify place for a copy`, repeated. The original objects stay picked.
+- `Rotate`: a typed angle or a pick, about the base point. `Scale`: a typed factor or a pick (the distance from the base point).
+- `Base` picks a new base point. `Undo` takes back the last step of this run.
+- {{key:Enter}}, {{key:Esc}} or `eXit` (`X`) ends. The whole run is one undo step.
+
+### MLINE
+
+Draw 2 to 8 parallel lines together, joined at the corners.
+
+- `Start of the multiline [Scale/Lines/Justification]`, then `Next point of the multiline [Close/Undo/Scale/Lines/Justification]`, {{key:Enter}} to finish.
+- `Scale` is the overall width. `Justification` says whether your clicks run along the Top, the center (Zero) or the Bottom.
+- The lines are ordinary polylines that remember they belong together, for {{cmd:MLEDIT}}.
+
+### MLEDIT
+
+Clean up where two multilines cross or meet. See [Move, copy, rotate, scale, mirror, stretch and array](topic:modify-objects).
+
+- `MLEDIT: choose` `[Closed cross/Open cross/Merged cross/Closed tee/Open tee/Merged tee/Corner]` (`CC`, `OC`, `MC`, `CT`, `OT`, `MT`, `CO`); {{key:Enter}} takes the last one used.
+- `pick the first multiline` (`Kind` changes the choice), then `pick the second multiline`. For a tee the first is the stem.
+- The next pair is asked for until {{key:Enter}}. One undo step per pair.
+
 ### COPY
 
 Aliases: `CO`, `CP`. Copies as many times as you give points.
@@ -279,6 +308,16 @@ See [Align objects](topic:modify-objects#align-objects).
 
 Aliases: `ALP`; or {{ui:Modify}} › {{ui:More}} › {{ui:Align and distribute}}. Opens the panel that runs ALIGNTO and DISTRIBUTE by clicks.
 
+### BESTFIT
+
+Aliases: `BFIT`; or {{ui:Modify}} › {{ui:More}} › {{ui:Best fit onto points}}, or {{ui:Best fit onto points…}} in the Align and distribute panel.
+
+- `Select objects`
+- `Specify source point 1 (Enter when done)`, `Specify destination point 1`, and so on; two pairs at least
+- The results, then `[Apply/mEthod/Holdscale/Cancel] <A>`; a pair number leaves that pair out or puts it back
+
+See [Best fit onto points](topic:modify-objects#best-fit-onto-points).
+
 ### LASER
 
 Aliases: `LASERCUT`; or {{ui:View}} › {{ui:More}} › {{ui:Laser…}}. Opens the Laser panel over the drawing: what each layer does (cut, score, engrave, fill, picture), the preview, GRBL G-code to save, and framing and sending over Web Serial. See [Send a drawing to a laser](topic:laser-cutting).
@@ -318,6 +357,14 @@ Aliases: `LTR`; or the layer tools menu › {{ui:Translate layers…}}. Pairs th
 ### SVGIN
 
 Aliases: `SVGIMPORT`; or {{ui:Draw}} › {{ui:More}} › {{ui:SVG drawing}}. Brings in an SVG file as lines, arcs, circles, polylines, splines and solid fills, loose or as one block; Open and drag and drop take an SVG too. See [Bring in an SVG drawing as objects you can edit](topic:bring-in-svg).
+
+### SVGOUT
+
+Aliases: `EXPORTSVG`, `SVGEXPORT`; or {{ui:Save as}} › {{ui:SVG (vector picture)}}, or {{ui:View}} › {{ui:More}} › {{ui:Export SVG}}. Writes the selected objects, the open layout at its paper size, or the whole drawing as an SVG picture with curves, fills, line weights, text and one group per layer. See [Send a drawing to a vector drawing program (SVG and .ai)](topic:export-svg-and-ai).
+
+### AIOUT
+
+Aliases: `EXPORTAI`, `AIEXPORT`; or {{ui:Save as}} › {{ui:AI (vector art, layered)}}, or {{ui:View}} › {{ui:More}} › {{ui:Export .ai}}. The same objects as a PDF-compatible .ai file with one layer per drawing layer. See [Send a drawing to a vector drawing program (SVG and .ai)](topic:export-svg-and-ai).
 
 ### READYOUTLINE
 
@@ -1240,6 +1287,8 @@ Aliases: `LA`. Jumps to the {{ui:Layers}} panel.
 
 {{cmd:LINETYPE}} (`LT`) opens the {{ui:Linetype manager}} (list with previews, {{ui:Load…}} and {{ui:Save to file…}} for `.lin` files, {{ui:New…}}, {{ui:Delete}}, {{ui:Add ready set}}, {{ui:Make current}}; see [Linetypes with text and shapes](topic:units-papers-scales#linetypes-with-text-and-shapes)). `-LINETYPE` (`-LT`) asks at the command line, for scripts: `Enter linetype for new objects` — `ByLayer`, `ByBlock` or a name (`?` lists them: Continuous, the drawing's own, and DASHED, HIDDEN, CENTER, PHANTOM, DOT, DASHDOT, BORDER, DIVIDE with their `2` (half) and `X2` (double) sizes). {{cmd:LWEIGHT}} (`LW`): the lineweight for new objects in mm, or `ByLayer`, `ByBlock`, `Default`. {{cmd:LTSCALE}} (`LTS`): the drawing's linetype scale (undoable). {{cmd:LWDISPLAY}} (`LWT`): `Show lineweights [ON/OFF]` — the same as the {{ui:LWT}} button in the status bar. See [Line weights and linetypes](topic:units-papers-scales#line-weights-and-linetypes).
 
+{{cmd:SHOWPLOTSTYLES}} (`PSSHOW`): `Show plot styles [ON/OFF]` — the same as the {{ui:Plot styles}} button in the status bar. See [Show plot styles on screen](topic:plot-pdf#show-plot-styles-on-screen).
+
 ### RENAME, LAYMRG, LAYDEL
 
 {{cmd:RENAME}} (`-RENAME`, `REN`): `Enter object type to rename [LAyer/Block]`, `Enter old name`, then the new name; objects or references follow. {{cmd:LAYMRG}}: `Select object on layer to merge or [Name]` until {{key:Enter}}, then `Select object on target layer or [Name]` and `Y`. {{cmd:LAYDEL}}: `Select object on layer to delete or [Name]`, then `Y`: the layer and every object on it go (not layer 0, DEFPOINTS or the current layer). One undo step each. See [Organize a drawing with layers](topic:layers#rename-merge-and-delete-layers).
@@ -1349,6 +1398,10 @@ One undo step; saved in DWG and DXF. Same as {{ui:Angle format}} in {{ui:Current
 ### APPLOAD
 
 Aliases: `AP`; or {{ui:View}} › {{ui:More}} › {{ui:Load application…}}. The {{ui:Load applications}} dialog: load `.lsp` routines and `.dcl` dialog files, unload them, load them again from the history, and the Startup Suite. A routine's `(defun c:NAME …)` commands then work like any other. See [Load applications](topic:load-applications) and [Run LISP routines](topic:run-lisp).
+
+### SCRIPT
+
+{{ui:View}} › {{ui:More}} › {{ui:Run script…}}, or type `SCRIPT`. Choose a command script (`.scr`, or a `.txt` with the same lines) and CadCraft types it at the command line for you: each line, and each space in a line, ends an answer, and an empty line is Enter. You can also drop a `.scr` file on the drawing. The whole script is one undo step. See [Run a command script](topic:run-a-script).
 
 ### ALIASEDIT, REINIT
 
@@ -1531,6 +1584,14 @@ Object snaps find objects on locked layers either way. Plots are never faded. Bo
 Explodes block references and keeps what their attributes say. `Select block references to burst`, {{key:Enter}}: each reference is replaced by the block's objects, and each visible attribute's value becomes plain text on that attribute's own layer (an attribute on layer 0 lands on the reference's layer, like the block's other objects on layer 0). Invisible attributes are dropped. A block inside the block stays a block reference. One undo step; it reports the references burst and the attribute values turned into text.
 
 It refuses a linked drawing by name (bind it first, or copy from it with {{cmd:NCOPY}}), and leaves other selected objects alone. For block references {{cmd:EXPLODE}} gives the same objects; {{cmd:BURST}} takes block references only and counts the attribute text.
+
+### TXTRECOVER
+
+Aliases: `TXTREC`. Turns lettering drawn as lines and arcs back into text. `Select the lettering or [Teach/Forget]`, then a window lists the texts found with the unsure letters marked; {{ui:Accept}} replaces the lines read with single-line text, {{ui:Cancel}} changes nothing. See [Turn lettering drawn as lines back into text](topic:text-from-lines).
+
+### TXTTEACH
+
+Teaches one letter of your own lettering: `Select the lines of one letter`, `Which letter is it?`, then the angle of the line it stands on. Kept in this browser. See [Turn lettering drawn as lines back into text](topic:text-from-lines).
 
 ### TXT2MTXT
 

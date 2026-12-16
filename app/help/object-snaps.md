@@ -3,7 +3,7 @@ title: Snap to points on objects
 summary: Use object snaps, Ortho and the grid to pick exact endpoints, midpoints, centers and intersections with the mouse.
 section: tasks
 order: 20
-keywords: osnap, object snap, endpoint, midpoint, center, intersection, perpendicular, quadrant, nearest, node, insertion, ortho, grid, f3, f8, f7, polar tracking, polar, polarang, object snap tracking, otrack, tracking, f10, f11, deferred perpendicular, temporary tracking point, tt, tk, tracking, point filters, .x, .y, .xy
+keywords: geometric center, centroid, gcen, center marker, hover, osnap, object snap, endpoint, midpoint, center, intersection, perpendicular, quadrant, nearest, node, insertion, ortho, grid, f3, f8, f7, polar tracking, polar, polarang, object snap tracking, otrack, tracking, f10, f11, deferred perpendicular, temporary tracking point, tt, tk, tracking, point filters, .x, .y, .xy
 ---
 
 ## What you will make
@@ -22,7 +22,8 @@ The snaps you can use are:
 |---|---|
 | Endpoint | The ends of lines, arcs and polyline segments |
 | Midpoint | The middle of lines, arcs and polyline segments |
-| Center | The center of circles and arcs, and of polyline arc segments |
+| Center | The center of circles, arcs and ellipses, and of polyline arc segments (see [Find a center from the outline](topic:object-snaps#find-a-center-from-the-outline)) |
+| Geometric center | The middle of the area a closed polyline encloses (its centroid), arc segments counted. Typed for one pick: `GCEN` |
 | Quadrant | The 0, 90, 180 and 270 degree points of circles and arcs |
 | Intersection | Where two objects cross |
 | Perpendicular | The point on an object square to the last point. For a line's first point there is no last point yet: the marker says "deferred" and the foot is worked out once the next point is known (see [Start a line square to an object](topic:object-snaps#start-a-line-square-to-an-object)) |
@@ -31,7 +32,17 @@ The snaps you can use are:
 | Node | Point objects |
 | Insertion | The insertion point of text and block references |
 
-All of them are on by default except Tangent and Nearest. Nearest tends to win when you want something else; turn Tangent on when you need it.
+All of them are on by default except Tangent and Nearest. If you changed your snaps before {{ui:Geometric center}} was added, tick it once in the list. Nearest tends to win when you want something else; turn Tangent on when you need it.
+
+## Find a center from the outline
+
+You do not need to know where a center is before you snap to it.
+
+1. While a command asks for a point, rest the pointer on the outline of a circle, an arc or an ellipse (with {{ui:Center}} ticked), or of a closed polyline (with {{ui:Geometric center}} ticked).
+2. A thin center marker appears on the drawing. It stays while you move towards it, until you rest on another outline or the point is taken.
+3. Move to the marker: it snaps, with its label. Click.
+
+An open polyline shows no geometric center, and neither does a closed one that encloses no area, or a polyline inside a block. With {{ui:Snap}} off, or the snap unticked, nothing shows.
 
 ## Choose your snaps
 

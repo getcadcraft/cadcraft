@@ -86,5 +86,27 @@ ok(code({ op: 'cut', depth: 2.9 }).x.status === 'ok', 'a cut 2.9 deep in a 3 mm 
     ok(/QR code settings/.test(msg), 'bad file refused: ' + JSON.stringify(k) + ' ' + msg);
   }
 }
+{
+  const PP = await import(DEV + 'part-props.js');
+  const part = plate();
+  PP.addField(part, { name: 'Serial' });
+  PP.setValue(part, part.props.fields[0].id, '000123');
+  part.params = { vars: [{ name: 'batch', expr: '3+4' }], links: [] };
+  const f = P.addFeature(part, 'qrcode', { plane: TOP, text: 'SN-{serial}/{batch}' });
+  const r = K.regenerate(part, M), x = r.results.get(f.id);
+  ok(x.status === 'ok' && x.info.qr.text === 'SN-000123/7', 'names filled from a property and a parameter: ' + (x.message || x.info?.qr?.text));
+  const plain = code({ text: 'SN-000123/7' });
+  ok(Math.abs(volume(r.mesh) - volume(plain.r.mesh)) < 1e-2, 'the same code as the typed text');
+  ok(Q.codeNamesUsed(part) && !Q.codeNamesUsed(plain.part), 'a property change knows to rebuild');
+  ok(P.readPart(JSON.parse(P.toJSON(part))).features.find((g) => g.type === 'qrcode').text === 'SN-{serial}/{batch}', 'the file keeps the names, not the values');
+  const PV = await import(DEV + 'pattern-values.js');
+  const list = [{ type: 'qrcode', text: 'B{batch}-{batch}' }];
+  PV.renameInValues(list, 'batch', 'lot');
+  ok(list[0].text === 'B{lot}-{lot}', 'a renamed parameter is renamed in the text');
+  PV.renameInValues(list, 'lot', '(7)');
+  ok(list[0].text === 'B7-7', 'a removed parameter is written out as its value');
+  bad({ text: 'SN-{nothing}' }, /called nothing/, 'a name with no value');
+  ok(code({ text: '{"sn":1}' }).x.status === 'ok', 'braces that are not a name stay as written');
+}
 console.log(`partcraft qrcode: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

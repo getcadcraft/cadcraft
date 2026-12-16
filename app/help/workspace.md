@@ -42,6 +42,17 @@ Under the app bar is the toolbar. Every button runs a command, exactly as if you
 
 On a short window (a laptop with its display scaled to 125 % or more, for example) the toolbar never takes the drawing's place: when the drawing would get too little height, the buttons drop the words under their icons and the group names (hover a button for its name), and if that is still not enough the toolbar becomes one row that scrolls sideways. A taller window brings the words back.
 
+### Hide and reorder the buttons (0.15, in the lab)
+
+Right-click the empty part of a toolbar group and choose **Customize the toolbar**. Every button gets a small eye and a bar appears with **Reset this group**, **Reset the whole toolbar** and **Done**.
+
+- Click a button's eye to hide it. While you customize, a hidden button stays on screen, dimmed, so you can bring it back; after **Done** it is gone from the toolbar. Its command still works: type it in the command line, use its key, or open it from a menu.
+- Drag a button to another place in its group. Or focus a button with the Tab key and press **H** to hide or show it, **Alt+Left** or **Alt+Right** to move it.
+- **Reset this group** puts the group you last used back as the app ships it. **Reset the whole toolbar** does that for every group.
+- A button that a later version adds appears where it ships. A button you hid stays hidden.
+- Each layout keeps its own choices. They are saved for you in this browser (or this desktop app), never in a drawing, and the layouts the app ships do not change.
+- Right-to-left languages and the Studio window have not been tried.
+
 ## The left panel
 
 The panel on the left has three sections.

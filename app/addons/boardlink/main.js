@@ -24,7 +24,7 @@ export function activate(api) {
       const root = document.createElement('div');
       root.setAttribute('data-boardlink-panel', '');
       body.append(root);
-      ctx.panel = mountPanel(root, { t: api.t, storage: api.storage, download, state: ctx.state, side: host.side, actions: host.actions, notes: host.notes });
+      ctx.panel = mountPanel(root, { t: api.t, storage: api.storage, download, state: ctx.state, side: host.side, actions: host.actions, notes: host.notes, box: host.box });
     },
   });
   window.ccBoardLink = ctx;   // the tests and a lab pass reach the add-on here

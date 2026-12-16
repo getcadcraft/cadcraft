@@ -53,10 +53,17 @@ const MAX_LOGICAL = 2 ** 31 - 1;
 
 // ------------------------------------------------------------------------------------------------- the graphics stream
 
+/**
+ * Transparency up to this (10 %) is written opaque. Design Review draws a colour with any alpha below 255 far paler than it is: a
+ * dimension at 2 % transparency (its text ByBlock) showed its text light grey, while a PDF of the same sheet prints it black.
+ * Such a little transparency is hardly ever meant to show; more than this is kept.
+ */
+export const DWF_OPAQUE_ALPHA = 0.9;
 const rgbaOf = (hex, a = 1) => {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
   const v = m ? parseInt(m[1], 16) : 0;
-  return [(v >> 16) & 255, (v >> 8) & 255, v & 255, Math.max(0, Math.min(255, Math.round((Number.isFinite(a) ? a : 1) * 255)))];
+  const al = Number.isFinite(a) && a < DWF_OPAQUE_ALPHA ? a : 1;
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255, Math.max(0, Math.min(255, Math.round(al * 255)))];
 };
 const turn16 = (rad) => { const t = (((rad / (2 * Math.PI)) % 1) + 1) % 1; return Math.round(t * 65536) & 0xffff; };
 const fits16 = (v) => v >= -32768 && v <= 32767;
@@ -238,7 +245,7 @@ class W2d {
 // ------------------------------------------------------------------------------------------------- fonts
 
 /** A TrueType glyph's outline: contours of [x, y, onCurve] in font units (composite glyphs resolved). */
-function glyphOutline(font, gid, depth = 0) {
+export function glyphOutline(font, gid, depth = 0) {
   const d = font.glyf(gid);
   if (!d || d.length < 10 || depth > 8) return [];
   const v = new DataView(d.buffer, d.byteOffset, d.byteLength), nc = v.getInt16(0);

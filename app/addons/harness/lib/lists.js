@@ -22,17 +22,18 @@ export function rowsOf(conns, getSpec, routes) {
 }
 const byId = (a, b) => (a.id && !b.id ? -1 : !a.id && b.id ? 1 : natural(a.id, b.id) || natural(a.from, b.from) || natural(a.to, b.to));
 
-export function fromTo(rows) {
-  const columns = ['id', 'from', 'to', 'color', 'gauge', 'type', 'endA', 'endB', 'length', 'how', 'note'].map((k) => t('col.' + k));
-  return { name: t('report.fromto'), columns, rows: [...rows].sort(byId).map((r) => [r.id, r.from, r.to, r.color, r.gauge, r.type, t('end.' + r.endA), t('end.' + r.endB), mmText(r.mm), r.how ? t('how.' + r.how) : '', r.note]) };
+/** numbered: a first column with each row's part number (r.pn; "each wire as its own part"). */
+export function fromTo(rows, { numbered = false } = {}) {
+  const columns = [...(numbered ? ['pn'] : []), 'id', 'from', 'to', 'color', 'gauge', 'type', 'endA', 'endB', 'length', 'how', 'note'].map((k) => t('col.' + k));
+  return { name: t('report.fromto'), columns, rows: [...rows].sort(byId).map((r) => [...(numbered ? [r.pn || ''] : []), r.id, r.from, r.to, r.color, r.gauge, r.type, t('end.' + r.endA), t('end.' + r.endB), mmText(r.mm), r.how ? t('how.' + r.how) : '', r.note]) };
 }
 
 /** The cut list: one line per wire, then the totals per colour / gauge / type with the waste added. */
-export function wireList(rows, { waste = 5 } = {}) {
-  const columns = ['id', 'color', 'gauge', 'type', 'length', 'endA', 'endB', 'from', 'to'].map((k) => t('col.' + k));
-  const body = [...rows].sort(byId).map((r) => [r.id, r.color, r.gauge, r.type, mmText(r.mm), t('end.' + r.endA), t('end.' + r.endB), r.from, r.to]);
+export function wireList(rows, { waste = 5, numbered = false } = {}) {
+  const columns = [...(numbered ? ['pn'] : []), 'id', 'color', 'gauge', 'type', 'length', 'endA', 'endB', 'from', 'to'].map((k) => t('col.' + k));
+  const body = [...rows].sort(byId).map((r) => [...(numbered ? [r.pn || ''] : []), r.id, r.color, r.gauge, r.type, mmText(r.mm), t('end.' + r.endA), t('end.' + r.endB), r.from, r.to]);
   const tot = totals(rows, waste);
-  for (const g of tot) body.push(['', g.color, g.gauge, g.type, '', '', '', t('row.total', { n: g.count, m: g.metres }), t('row.withwaste', { m: g.withWaste, pct: waste })]);
+  for (const g of tot) body.push([...(numbered ? [''] : []), '', g.color, g.gauge, g.type, '', '', '', t('row.total', { n: g.count, m: g.metres }), t('row.withwaste', { m: g.withWaste, pct: waste })]);
   return { name: t('report.wires'), columns, rows: body };
 }
 export function totals(rows, waste = 5) {
@@ -73,10 +74,11 @@ export function bundleTable(segments, graphs, packing = 0.7) {
  * The bill of materials. rows (connection rows), parts (cabinetParts), rails [{ name, len }], ducts [{ name, len, w, depth }], panels [{ name, w, h, depth }],
  * modules [{ tag, type, mfr, part }] (placed), harnesses [{ id, mm }] (segment length per harness). → rows [section, item, spec, qty, unit, note]
  */
-export function bom({ rows, parts = [], rails = [], ducts = [], panels = [], modules = [], harnesses = [], waste = 5 }) {
+export function bom({ rows, parts = [], rails = [], ducts = [], panels = [], modules = [], harnesses = [], waste = 5, ownParts = null }) {
   const columns = ['section', 'item', 'spec', 'qty', 'unit', 'note'].map((k) => t('col.' + k));
   const out = [];
-  for (const g of totals(rows, waste)) out.push([t('sec.wire'), [g.color, g.gauge].filter(Boolean).join(' ') || t('spec.unspecified'), g.type, String(g.withWaste), t('unit.m'), g.unknown ? t('note.unknown', { n: g.unknown }) : t('note.waste', { pct: waste })]);
+  // ownParts ("each wire as its own part"): one line per wire, cable and harness instead of the grouped wire and harness lines
+  if (!ownParts) for (const g of totals(rows, waste)) out.push([t('sec.wire'), [g.color, g.gauge].filter(Boolean).join(' ') || t('spec.unspecified'), g.type, String(g.withWaste), t('unit.m'), g.unknown ? t('note.unknown', { n: g.unknown }) : t('note.waste', { pct: waste })]);
   const term = new Map();
   for (const r of rows) for (const e of [r.endA, r.endB]) { if (e === 'none') continue; const k = e + '\u0000' + r.gauge; term.set(k, (term.get(k) || 0) + 1); }
   for (const [k, n] of [...term].sort((a, b) => natural(a[0], b[0]))) { const [e, g] = k.split('\u0000'); out.push([t('sec.terminal'), t('end.' + e), g, String(n), t('unit.pcs'), '']); }
@@ -93,7 +95,12 @@ export function bom({ rows, parts = [], rails = [], ducts = [], panels = [], mod
   const groupLen = (list, key) => { const m = new Map(); for (const x of list) { const k = key(x); m.set(k, (m.get(k) || 0) + 1); } return m; };
   for (const [k, n] of [...groupLen(rails, (r) => r.len)].sort((a, b) => a[0] - b[0])) out.push([t('sec.rail'), t('obj.rail'), t('spec.len', { mm: k }), String(n), t('unit.pcs'), '']);
   for (const [k, n] of [...groupLen(ducts, (d) => `${d.w} × ${d.depth} × ${d.len}`)].sort((a, b) => natural(a[0], b[0]))) out.push([t('sec.duct'), t('obj.duct'), k, String(n), t('unit.pcs'), '']);
-  for (const h of harnesses) out.push([t('sec.harness'), t('obj.bundle'), h.id, String(round(h.mm / 1000)), t('unit.m'), t('note.sleeve')]);
+  if (!ownParts) for (const h of harnesses) out.push([t('sec.harness'), t('obj.bundle'), h.id, String(round(h.mm / 1000)), t('unit.m'), t('note.sleeve')]);
+  if (ownParts) {
+    const wide = ['section', 'pn', 'item', 'spec', 'color', 'gauge', 'length', 'from', 'to', 'qty', 'unit', 'note'].map((k) => t('col.' + k));
+    const own = ownParts.map((p) => [t('sec.' + p.kind), p.pn, p.item, p.spec, p.color, p.size, mmText(p.mm), p.from, p.to, '1', t('unit.pcs'), p.note]);
+    return { name: t('report.bom'), columns: wide, rows: [...own, ...out.map(([sec, item, spec, qty, unit, note]) => [sec, '', item, spec, '', '', '', '', '', qty, unit, note])] };
+  }
   return { name: t('report.bom'), columns, rows: out };
 }
 

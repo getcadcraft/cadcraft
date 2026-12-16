@@ -260,9 +260,21 @@ export function installReviewUi({ root, el, t, doc, host, view: theView, print, 
   }
 
   // ---- the window
+  /** FX.1201: the compare bar sits at the top of the drawing; the window opens under it (and follows it when the window is resized), never over its buttons. */
+  function placeBelowBar() {
+    if (!panel) return;
+    const bar = document.querySelector('.cc-cmpbar');
+    if (!bar) { panel.style.top = ''; return; }
+    const b = bar.getBoundingClientRect(), h = panel.getBoundingClientRect().height;
+    let top = b.bottom + 8;
+    if (top + Math.min(h, 240) > innerHeight && b.top - 8 - h >= 8) top = b.top - 8 - h;   // no room under the bar: above it
+    else if (top + Math.min(h, 240) > innerHeight) top = Math.max(8, innerHeight - Math.min(h, 240) - 8);
+    panel.style.top = Math.round(top) + 'px';
+  }
+  window.addEventListener('resize', placeBelowBar);
   function open(s) {
     if (s) session = s;
-    if (panel) { paint(); return; }
+    if (panel) { placeBelowBar(); paint(); return; }
     panel = el('dialog', { className: 'cc-dialog cc-rev cc-rev-panel', 'aria-labelledby': 'cc-rev-h', 'data-rev-panel': '' },
       el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-rev-h' }, t('rev.title')), closeX(() => panel)),
       el('div', { className: 'cc-rev-body' }),
@@ -277,6 +289,7 @@ export function installReviewUi({ root, el, t, doc, host, view: theView, print, 
     panel.addEventListener('close', () => { off?.(); off = null; panel.remove(); panel = null; clearLit(); focusCommandLine(); });
     root.append(panel);
     panel.show();   // not modal: the drawing stays in reach beside it
+    placeBelowBar(); requestAnimationFrame(() => requestAnimationFrame(placeBelowBar));   // once more after the shell has placed the dialog
     paint();
   }
   /** The compare it belongs to ended (or a drawing came in). */

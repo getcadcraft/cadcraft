@@ -5,7 +5,8 @@
  * pointer once it has rested on an object (or on a selected object) with no command running; moving onto the mark opens a small
  * menu with panels: the commands that fit the kind of object (objmenu-kinds.js), the general ones (Move, Copy, Rotate, Erase, Match
  * properties) and layer, color, linetype and lineweight set in place (the Properties panel's own fields, one undo step each).
- * A mixed selection gets the general panel and the count of each kind. On a touch screen there is no resting pointer: a long press
+ * Arcs, circles and pictures also have values set in place in their panel (radius and angles; radius and diameter; transparency);
+ * tables, pictures and splines have their own commands. A mixed selection gets the general panel and the count of each kind. On a touch screen there is no resting pointer: a long press
  * on an object opens it (cadui-pointer.js asks host.objMenu.longPress). The right button keeps its meaning: nothing here listens to
  * contextmenu or to the right button. Keyboard: the command OBJMENU opens it (focus goes into it), Up / Down / Home / End move
  * between entries, Enter runs one, Esc closes it. A command entry is command text typed at the command line, so it is in the
@@ -15,11 +16,23 @@
 import { commandRegistry, lookup } from './commands.js';
 import { t } from './i18n.js';
 import { typeName } from './doc.js';
-import { KINDS, DEFAULT_PANELS, cleanPanels, parseList, panelFor, generalPanel, sharedKind, countsOf, markWanted, hasRested } from './objmenu-kinds.js';
+import { isTable } from './tables-cad.js';
+import { pictureFrame } from './pictures.js';
+import { adjustOf } from './picture-adjust.js';
+import { adjustPictures } from './pictures-cmd.js';
+import { KINDS, DEFAULT_PANELS, KIND_FIELDS, cleanPanels, parseList, kindOf, panelFor, fitting, generalPanel, sharedKind, countsOf, markWanted, hasRested } from './objmenu-kinds.js';
 
 export { cleanPanels };
 export const REST_MS = 450, REST_PX = 4, MARK_OFFSET = 16, KEEP_PX = 56;
 const known = (text) => !!lookup(String(text).trim().split(/\s+/)[0]);
+/** The entries that read better as words than as the command text behind them (by the command text). */
+const WORDS = {
+  'SPLINEDIT F': () => t('objmenu.cmd.fit'), 'SPLINEDIT E': () => t('objmenu.cmd.ctrl'), 'SPLINEDIT P': () => t('objmenu.cmd.topoly'),
+  'SPLINEDIT O X': (list) => (list[0]?.closed ? t('objmenu.cmd.open') : t('objmenu.cmd.close')),
+  TABLEDIT: () => t('objmenu.cmd.cell'), 'TABLEDIT R I': () => t('objmenu.cmd.insrow'), 'TABLEDIT C I': () => t('objmenu.cmd.inscol'),
+  'TABLEDIT M': () => t('objmenu.cmd.merge'), TABLEEXPORT: () => t('objmenu.cmd.export'),
+  IMAGECLIP: () => t('objmenu.cmd.clip'), IMAGEADJUST: () => t('objmenu.cmd.adjust'), IMAGE: () => t('objmenu.cmd.files'),
+};
 
 export function mountObjMenuCad({ root, ui, engine, host, doc, view, settings, persist, status, submit, focusCommandLine, settingsDlg, setRadio }) {
   const D = root.ownerDocument, win = D.defaultView;
@@ -29,6 +42,11 @@ export function mountObjMenuCad({ root, ui, engine, host, doc, view, settings, p
   const active = () => settings.objMenu === 'on';
   const dialogOpen = () => !!D.querySelector('dialog[open]');
   const ents = () => [...(host.selection || [])].map((id) => doc.get(id)).filter(Boolean);
+  // a table and a picture are block references: told apart by what they carry (an OLE object's preview stays a block)
+  const isPic = (e) => { if (e.type !== 'insert') return false; const fr = pictureFrame(doc.blocks.get(e.block)); return !!fr && !fr.ole; };
+  const kindFor = (e) => (isTable(e) ? 'table' : isPic(e) ? 'picture' : kindOf(e.type));
+  const typeKey = (e) => (isTable(e) ? 'table' : isPic(e) ? 'picture' : e.type);
+  const nameOfType = (type) => (type === 'table' || type === 'picture' ? t('objmenu.kind.' + type) : typeName({ type }));
   const local = (e) => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const worldAt = (p) => { const r = ui.over.getBoundingClientRect(), s = stage.getBoundingClientRect(); return view.toWorld(p.x + s.left - r.left, p.y + s.top - r.top); };
   const hitAt = (p) => { try { const h = view.pick(worldAt(p), undefined, true); return h == null ? null : (typeof h === 'object' ? h.id : h); } catch { return null; } };
@@ -104,11 +122,33 @@ export function mountObjMenuCad({ root, ui, engine, host, doc, view, settings, p
     const s = D.createElement('div'); s.className = 'oc-sec'; s.setAttribute('role', 'group'); s.setAttribute('aria-label', label);
     const h = D.createElement('div'); h.className = 'oc-h'; h.textContent = label; s.append(h, ...kids); return s;
   };
-  const cmdButtons = (list) => {
+  const cmdButtons = (list, sel = []) => {
     const w = D.createElement('div'); w.className = 'oc-btns';
-    for (const c of list) w.appendChild(btn(c.toUpperCase(), () => { closeMenu(false); runText(c); }, { cmd: c }));
+    for (const c of list) {
+      const text = c.toUpperCase(), words = Object.hasOwn(WORDS, text) ? WORDS[text](sel) : text;
+      w.appendChild(btn(words, () => { closeMenu(false); runText(c); }, { cmd: c }));
+    }
     return w;
   };
+  /** The values of a kind set in place: an arc's radius and angles, a circle's radius and diameter, a picture's transparency. */
+  function valueRows(kind, list) {
+    if (!host.props?.fieldRows) return [];
+    if (KIND_FIELDS[kind]) return host.props.fieldRows(list, KIND_FIELDS[kind], 'cc-om-', kind);
+    if (kind !== 'picture') return [];
+    const see = { key: 'transparency', kind: 'num', min: 0, max: 100, label: t('objmenu.pic.transparency'),
+      get: (e) => adjustOf(pictureFrame(doc.blocks.get(e.block))?.pic).fade,
+      // the picture's Fade, set the way the Adjust section and IMAGEADJUST set it: one undo step; locked layers stay
+      apply: (v) => { if (adjustPictures(doc, list.map((e) => doc.get(e.id)).filter((e) => e && doc.editable(e)), { fade: v })) host.redraw?.(); } };
+    return host.props.fieldRows(list, [see], 'cc-om-');
+  }
+  function fillValues(box, kind, list) {
+    const keep = box.contains(D.activeElement) ? D.activeElement.id : null;
+    const rows = valueRows(kind, list);
+    const grid = D.createElement('div'); grid.className = 'cc-props cc-pgrid';
+    grid.append(...rows);
+    box.replaceChildren(...(rows.length ? [grid] : []));
+    if (keep) box.querySelector('#' + CSS.escape(keep))?.focus();
+  }
   function fillProps(box, list) {
     const keep = box.contains(D.activeElement) ? D.activeElement.id : null;
     const rows = host.props?.fieldRows ? host.props.fieldRows(list, ['layer', 'color', 'lt', 'lw'], 'cc-om-') : [];
@@ -118,24 +158,30 @@ export function mountObjMenuCad({ root, ui, engine, host, doc, view, settings, p
     if (keep) box.querySelector('#' + CSS.escape(keep))?.focus();
   }
   function build(list) {
-    const kind = sharedKind(list);
+    const kind = sharedKind(list, kindFor);
     const m = D.createElement('div'); m.className = 'oc-menu cc-qp'; m.setAttribute('role', 'menu'); m.dataset.objmenu = kind || 'mixed';
-    const counts = countsOf(list).map((c) => t('objmenu.count', { n: c.n, type: typeName({ type: c.type }) })).join(', ');
-    const title = kind && list.length === 1 ? typeName(list[0]) : counts;
+    const counts = countsOf(list, typeKey).map((c) => t('objmenu.count', { n: c.n, type: nameOfType(c.type) })).join(', ');
+    const title = kind && list.length === 1 ? (kind === 'table' || kind === 'picture' ? nameOfType(kind) : typeName(list[0])) : counts;
     m.setAttribute('aria-label', t('objmenu.aria', { what: title }));
     const close = D.createElement('button'); close.type = 'button'; close.className = 'btn-icon-cc'; close.title = t('objmenu.close'); close.setAttribute('aria-label', t('objmenu.close'));
     close.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>'; close.addEventListener('click', () => closeMenu(true));
     const name = D.createElement('span'); name.className = 'cc-qp-name'; name.textContent = title;
     const head = D.createElement('div'); head.className = 'cc-qp-head'; head.append(name, close);
     m.appendChild(head);
+    let vbox = null;
     if (kind) {
-      const kc = panelFor(kind, settings.objPanels, known);
-      if (kc.length) m.appendChild(section(t('objmenu.kind.' + kind), cmdButtons(kc)));
+      const kc = fitting(kind, panelFor(kind, settings.objPanels, known), list);
+      vbox = D.createElement('div'); vbox.className = 'oc-props oc-values';
+      fillValues(vbox, kind, list);
+      const kids = [];
+      if (vbox.firstChild) kids.push(vbox); else vbox = null;
+      if (kc.length) kids.push(cmdButtons(kc, list));
+      if (kids.length) m.appendChild(section(t('objmenu.kind.' + kind), ...kids));
     } else {
       const note = D.createElement('div'); note.className = 'oc-counts oc-btns';
-      for (const c of countsOf(list)) {
-        const cb = btn(t('objmenu.count', { n: c.n, type: typeName({ type: c.type }) }), () => {   // a click narrows the selection to that kind
-          const keep = ents().filter((e) => e.type === c.type).map((e) => e.id);
+      for (const c of countsOf(list, typeKey)) {
+        const cb = btn(t('objmenu.count', { n: c.n, type: nameOfType(c.type) }), () => {   // a click narrows the selection to that kind
+          const keep = ents().filter((e) => typeKey(e) === c.type).map((e) => e.id);
           host.setSelection(new Set(keep)); closeMenu(true);
         }, { cmd: '' });
         cb.dataset.narrow = c.type; note.appendChild(cb);
@@ -148,7 +194,7 @@ export function mountObjMenuCad({ root, ui, engine, host, doc, view, settings, p
     m.appendChild(section(t('objmenu.panel.props'), pbox));
     fillProps(pbox, list);
     m._pbox = pbox;
-    m.addEventListener('change', () => setTimeout(() => { const l = ents(); if (menu === m && l.length) fillProps(pbox, l); }, 0));
+    m.addEventListener('change', () => setTimeout(() => { const l = ents(); if (menu === m && l.length) { if (vbox) fillValues(vbox, kind, l); fillProps(pbox, l); } }, 0));
     m.addEventListener('keydown', (e) => {
       const items = [...m.querySelectorAll('.oc-item')];
       const i = items.indexOf(D.activeElement);
@@ -240,6 +286,8 @@ export function mountObjMenuCad({ root, ui, engine, host, doc, view, settings, p
     sync, active, openFor, isOpen: () => !!menu, markShown: () => !!mark, close: () => closeMenu(false),
     /** The command texts a kind's panel shows now. */
     panel: (kind) => panelFor(kind, settings.objPanels, known),
+    /** The kind the page sorts an object into. */
+    kindOf: (e) => kindFor(e),
     /** A long press on a touch screen: opens the menu for the object under the finger. Returns true when it did. */
     longPress(down) {
       if (!active() || !down) return false;

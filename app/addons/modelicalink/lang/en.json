@@ -1,4 +1,5 @@
 {
+  "@rule": "Metadata for people and agents, not a string. Never put HTML or angle-bracket tags in any value here (no <robot>, </tag> or <id>). Write a placeholder as {name}, and quote a tag name in plain quotes. The translator refuses text that looks like HTML, so such a key can never be translated.",
  "@note": "Text of the OpenModelica link add-on (FX.761). US spelling, sentence case. Keys under modelicalink. OpenModelica is named only to say what the add-on works with.",
  "modelicalink.name": "OpenModelica link",
  "modelicalink.label": "OpenModelica",

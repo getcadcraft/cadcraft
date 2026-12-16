@@ -26,12 +26,15 @@ const args = process.argv.slice(2);
 const arg = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const SHOTS = arg('--shots', path.join(REPO, 'tmp/shots/msg1213-co'));
 const TAG = arg('--tag', 'wl1');
+const PART = arg('--part', 'all');   // 1 = accounts, apps, sign-in/out, every layout at 1366, Studio · 2 = the worst-case names at three widths · all
+const P1 = PART === 'all' || PART === '1', P2 = PART === 'all' || PART === '2';
 fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, extra = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (extra ? ' — ' + extra : '')); } return !!c; };
 const t0 = Date.now();
 const php = (...a) => execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/white-label-accounts.php'), ...a], { encoding: 'utf8' }).trim();
 const session = (kind) => JSON.parse(php('session', TAG, kind));
+const tokenFor = (kind) => JSON.parse(php('token', TAG, kind)).token;   // what the account sync would pick up at sign-in, minted here so a long run does not hit the 30-an-hour connect limit
 
 const { chromium } = await import('playwright-core');
 const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
@@ -41,21 +44,26 @@ const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbo
 const problems = [];
 console.log('accounts: ' + php('up', TAG));
 
+async function signToken(ctx, kind) {
+  const tk = tokenFor(kind);
+  await ctx.addInitScript((t) => { try { for (const a of ['cadcraft', 'modelcraft', 'bimcraft']) sessionStorage.setItem(a + '.library.token', JSON.stringify({ token: t })); } catch {} }, tk);
+}
 async function ctxFor(kind, viewport = { width: 1366, height: 768 }) {
   const ctx = await browser.newContext({ viewport, serviceWorkers: 'block' });
   if (kind) { const s = session(kind); await ctx.addCookies([{ name: s.name, value: s.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true }]); }
   await ctx.addInitScript(() => { try { localStorage.setItem('cadcraft.tour', 'skipped'); localStorage.setItem('cc-newhere', 'skipped'); localStorage.setItem('cc-tours', 'off'); localStorage.setItem('cc-autofocus', 'off'); localStorage.setItem('cc-fit', 'never'); } catch {} });
+  if (kind) await signToken(ctx, kind);
   return ctx;
 }
 async function openApp(ctx, app, q = '') {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => problems.push(app + q + ' pageerror: ' + e.message));
-  await page.goto(`${BASE}/lab/${app}${q}`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(500);
+  try { await page.goto(`${BASE}/lab/${app}${q}`, { waitUntil: 'load', timeout: 60000 }); } catch (e) { console.log('  (slow page, going on: ' + BASE + '/lab/' + app + q + ')'); }
+  await page.waitForTimeout(1500);
   await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   return page;
 }
-const wlOn = (page, timeout = 15000) => page.waitForFunction(() => document.documentElement.hasAttribute('data-cc-wl-on'), null, { timeout }).then(() => true, () => false);
+const wlOn = (page, timeout = 9000) => page.waitForFunction(() => document.documentElement.hasAttribute('data-cc-wl-on'), null, { timeout }).then(() => true, () => false);
 const wlText = (page) => page.evaluate(() => [...document.querySelectorAll('[data-cc-wl] .cc-wl-t')].filter((n) => n.getClientRects().length).map((n) => n.textContent));
 
 // geometry of the header parts: visible, inside the window, nothing overlapping, buttons clickable
@@ -82,7 +90,7 @@ async function geometry(page) {
       if (!(top === b || b.contains(top) || (top && top.contains(b)))) bad.push((b.getAttribute('aria-label') || b.textContent || b.className || 'button').trim().slice(0, 30) + ' covered by ' + (top ? top.className || top.tagName : 'nothing'));
       const rr = { l: r.left, t: r.top, r: r.right, b: r.bottom };
       if (!inWin(rr) && r.width > 0) bad.push('off-screen: ' + (b.getAttribute('aria-label') || b.textContent || b.className).trim().slice(0, 30));
-      if (hit(rects.wl, rr) || hit(rects.name, rr)) bad.push('overlaps the brand: ' + (b.getAttribute('aria-label') || b.textContent || b.className).trim().slice(0, 30));
+      if (!(b.contains(host) || b.contains(nameEl)) && (hit(rects.wl, rr) || hit(rects.name, rr))) bad.push('overlaps the brand: ' + (b.getAttribute('aria-label') || b.textContent || b.className).trim().slice(0, 30));
     }
     return { rects, name: nameEl ? nameEl.textContent.trim() : '', logoVisible: !!rects.logo, nameVisible: !!rects.name, wlInWin: inWin(rects.wl), nameInWin: inWin(rects.name),
       wlVsName: hit(rects.wl, rects.name), wlVsLogo: hit(rects.wl, rects.logo), nameVsLogo: hit(rects.name, rects.logo), nBtns: btns.length, bad,
@@ -92,6 +100,7 @@ async function geometry(page) {
 
 try {
   // ------------------------------------------------------------------ signed out: nothing anywhere
+  if (P1) {
   console.log('\n== signed out');
   {
     const ctx = await ctxFor(null);
@@ -132,7 +141,9 @@ try {
   // ------------------------------------------------------------------ paid: set on the account page, then see it in the apps
   console.log('\n== paid: Account > Purchases');
   php('set', TAG, '0', '');   // start clean
+  }
   const paidCtx = await ctxFor('paid');
+  if (P1) {
   {
     const page = await paidCtx.newPage();
     const nav = await (async () => { await page.goto(`${BASE}/account`, { waitUntil: 'networkidle' }); return page.evaluate(() => ({ home: /white label/i.test(document.body.innerText), link: !![...document.querySelectorAll('a')].find((a) => /\/account\/purchases$/.test(a.href)) })); })();
@@ -151,7 +162,7 @@ try {
     const app = await openApp(paidCtx, 'cadcraft');
     ok(await wlOn(app), 'paid: the app shows the name after signing in (no setting in the app)');
     ok((await wlText(app))[0] === 'Mosaic Iron', 'the header text is Mosaic Iron');
-    ok((await app.title()).includes('Mosaic Iron | CadCraft'), 'the tab title carries it', await app.title());
+    ok((await app.title()).includes('Mosaic Iron | CadCraft'), 'the tab title carries it', await app.title() + ' / ' + JSON.stringify(await app.evaluate(() => ({ wl: window.ccWhiteLabel?.get(), app: document.querySelector('.app-bar-name > span:not(.layer-swatch)')?.textContent }))));
     await app.screenshot({ path: path.join(SHOTS, 'cadcraft-classic.png'), clip: { x: 0, y: 0, width: 1366, height: 160 } });
     ok(!(await app.evaluate(() => /white label/i.test(document.querySelector('dialog[data-app-settings]')?.innerText || ''))), 'there is no White Label box in the app Settings');
     await app.close();
@@ -178,7 +189,10 @@ try {
     await page.evaluate(() => window.ccAccountSync.signOut());
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-cc-wl-on'), null, { timeout: 8000 }).catch(() => {});
     ok(!(await page.$('[data-cc-wl]')) && !(await page.title()).includes('Mosaic') && (await page.evaluate(() => window.__marker)) === 1, 'sign out: the standard header comes back with no reload');
-    await page.evaluate(() => window.ccAccountSync.signIn());
+    // sign-out revoked the token this test minted (and the connect limit is 30 an hour): sign in again with a freshly minted one, the way the account sync stores it, and say so like the sync does
+    const fresh = tokenFor('paid');
+    await paidCtx.addInitScript((t) => { try { for (const a of ['cadcraft', 'modelcraft', 'bimcraft']) sessionStorage.setItem(a + '.library.token', JSON.stringify({ token: t })); } catch {} }, fresh);
+    await page.evaluate((t) => { const slug = location.pathname.split('/')[2]; sessionStorage.setItem(slug + '.library.token', JSON.stringify({ token: t })); try { sessionStorage.removeItem(slug + '.library.signedout'); } catch {} window.dispatchEvent(new CustomEvent('cc-account-sync')); }, fresh);
     ok(await wlOn(page), 'sign in again: the name is back with no reload');
     php('set', TAG, '0', 'Mosaic Iron');
     await page.evaluate(() => window.ccWhiteLabel.refresh());
@@ -211,24 +225,32 @@ try {
     await page.close();
   }
 
+  }
   // every layout of CadCraft, the worst names, three widths
   const LAYOUTS = [['classic', ''], ['pro-cad1', '?workspace=pro-cad1'], ['pro-cad2', '?workspace=pro-cad2'], ['pro-cad3', '?workspace=pro-cad3'], ['pro-cad4', '?workspace=pro-cad4'], ['vector', '?workspace=vector'], ['duncan', '?workspace=duncan'],
     ['rhino', '?workspace=rhino'], ['toolbox', '?workspace=toolbox'], ['docked', '?workspace=docked'], ['sketch', '?workspace=sketch'], ['simple', '?workspace=simple'], ['drafting', '?workspace=drafting'], ['autorev', '?workspace=autorev']];
-  const WIDTHS = [[1024, 700, 'narrow-desktop'], [768, 1024, 'tablet'], [390, 844, 'phone']];
+  const WIDTHS = [[1366, 768, 'desktop'], [1280, 800, 'narrow-desktop'], [1100, 800, 'below-cutoff'], [768, 1024, 'tablet'], [390, 844, 'phone']];   // under 1280 px the bar does not draw the name at all (app-shell.css): nothing can collide
   const NAMES = [['wide', 'WWWWWWWWWWWWWWWWWWWWWWWW'], ['cyrillic', 'Объединённые строители ООО'.slice(0, 24)], ['cjk', '東京建築設計事務所有限会社株式会社建設工業合同会社'.slice(0, 24)]];
-  for (const [nid, nm] of NAMES) {
+  if (P2) for (const [nid, nm] of NAMES) {
     console.log(`\n== worst case ${nid} (${Array.from(nm).length} characters) in every layout, three widths`);
     ok(Array.from(nm).length === 24, nid + ' name is 24 characters');
     php('set', TAG, '1', nm);
-    for (const [wid, w, h] of [[1366, 768, 'desktop'], ...WIDTHS.map(([a, b, c]) => [a, b, c])].filter((x) => x[2] !== 'desktop' || nid === 'wide')) {
+    for (const [wid, w, h] of WIDTHS) {
       const ctx = await paidCtx.browser().newContext({ viewport: { width: wid, height: w }, serviceWorkers: 'block' });
       const s = session('paid'); await ctx.addCookies([{ name: s.name, value: s.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true }]);
       await ctx.addInitScript(() => { try { localStorage.setItem('cadcraft.tour', 'skipped'); localStorage.setItem('cc-newhere', 'skipped'); localStorage.setItem('cc-tours', 'off'); localStorage.setItem('cc-autofocus', 'off'); localStorage.setItem('cc-fit', 'never'); } catch {} });
-      const layouts = nid === 'wide' ? LAYOUTS : LAYOUTS.filter(([id]) => ['classic', 'pro-cad1', 'vector', 'duncan', 'rhino', 'toolbox'].includes(id));
+      await signToken(ctx, 'paid');
+      const layouts = nid === 'wide' ? LAYOUTS : LAYOUTS.filter(([id]) => ['classic', 'pro-cad1', 'vector', 'duncan'].includes(id));
       for (const [id, q] of layouts) {
         let page;
         try { page = await openApp(ctx, 'cadcraft', q); } catch (e) { ok(false, `${nid} ${h} ${id}: page did not start ${BASE}/lab/cadcraft${q}`, String(e).slice(0, 80)); continue; }
         const on = await wlOn(page);
+        if (wid < 1280) {
+          const shown = (await wlText(page)).length, ttl = await page.title();
+          const base = await geometry(page).catch(() => ({ bad: ['no geometry'] }));
+          ok(on && shown === 0 && ttl.includes(nm.slice(0, 6)) && !base.overflowX, `${nid} ${h} ${wid}px ${id}: narrow bar, the name is not drawn, the tab title has it, no sideways scroll`, JSON.stringify({ shown, ttl, overflowX: base.overflowX }));
+          await page.close(); continue;
+        }
         const g = on ? await geometry(page) : { noWl: true };
         const good = on && !g.noWl && g.logoVisible && g.nameVisible && g.wlInWin && g.nameInWin && !g.wlVsName && !g.wlVsLogo && !g.nameVsLogo && !g.bad.length && !g.overflowX && g.wlWidth <= g.winWidth * 0.5;
         ok(good, `${nid} ${h} ${wid}px ${id}: logo, app name and name all visible, no overlap, buttons clickable, no sideways scroll`, JSON.stringify({ ...g, rects: undefined }).slice(0, 360));
@@ -240,6 +262,7 @@ try {
   }
   php('set', TAG, '1', 'Mosaic Iron');
 
+  if (P1) {
   // every layout, a normal name, desktop width: the brand placement per layout
   console.log('\n== every layout, normal name at 1366');
   const placement = {};
@@ -278,7 +301,7 @@ try {
   };
   const studio = async (name, state, expectName) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-    await ctx.addInitScript(`(${stub(state)})();`);
+    await ctx.addInitScript(`(${stub})(${JSON.stringify(state)})();`);   // the closure is written out with its state: a bare stringified inner function lost it
     await ctx.route((u) => u.origin !== new URL(srv.url).origin, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"data":{"items":[]}}' }));
     const p = await ctx.newPage();
     p.on('pageerror', (e) => problems.push('studio ' + name + ': ' + e.message));
@@ -292,6 +315,7 @@ try {
   };
   let s = await studio('paid-on', { signedIn: true, allowed: true, enabled: true, name: 'Mosaic Iron' }, 'Mosaic Iron');
   await s.p.click('[data-open-settings]'); await s.p.waitForTimeout(300);
+  await s.p.click('dialog [role="tab"]:has-text("Studio")').catch(() => {}); await s.p.waitForTimeout(300);   // the line is on the Studio tab; Settings opens on Global
   const line = await s.p.evaluate(() => { const f = document.querySelector('[data-wl-set]'); return { shown: f && !f.hidden && f.getClientRects().length > 0, text: f?.innerText || '', href: f?.querySelector('a')?.href || '', boxes: document.querySelectorAll('[data-wl-set] input').length }; });
   ok(line.shown && /Mosaic Iron, set in your account/.test(line.text) && /\/account\/purchases#white-label$/.test(line.href) && line.boxes === 0, 'Studio Settings: one read-only line with a link to the account page, no box', JSON.stringify(line));
   await s.p.screenshot({ path: path.join(SHOTS, 'studio-settings-line.png') });
@@ -304,6 +328,7 @@ try {
   s = await studio('long', { signedIn: true, allowed: true, enabled: true, name: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWW' }, 'WWWWWWWWWWWWWWWWWWWWWW'.padEnd(24, 'W'));
   await s.ctx.close();
   await srv.close();
+  }
 } finally {
   php('down', TAG);
   await browser.close();

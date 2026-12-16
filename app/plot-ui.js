@@ -14,7 +14,7 @@ import { MAX_WINDOWS, cleanWindows, framesOnLayer, framesOfBlock, frameSources, 
 import { toHtmlPage, drawingScale } from './htmlpage.js';   // MW.49: the drawing as one web page
 import { fieldsAuto } from './fields-ui.js';
 import { t } from './i18n.js';
-import { findTable, styleNameFor, BUILTIN as PLOT_BUILTIN, builtinTable, tableNames, tablesWith } from './plotstyle.js';
+import { findTable, styleNameFor, defaultStyleName, BUILTIN as PLOT_BUILTIN, builtinTable, tableNames, tablesWith } from './plotstyle.js';
 import { DRAWING_FONT } from './view.js';
 import { pdfNotes } from './plotreport.js';   // ORS3.3 / ORS2.12
 import { mountPlotSetups } from './pagesetup-ui.js';   // ORS3.1: page setups in this dialog
@@ -36,6 +36,8 @@ export function mountPlot(ctx) {
     printBox: ui.plot.querySelector('[data-plot-printbox]'), printer: ui.plot.querySelector('[data-plot-printer]'),
     printPaper: ui.plot.querySelector('[data-plot-printpaper]'), copies: ui.plot.querySelector('[data-plot-copies]'),
     tileBox: ui.plot.querySelector('[data-plot-tilebox]'), tile: ui.plot.querySelector('[data-plot-tile]'), overlap: ui.plot.querySelector('[data-plot-overlap]'), skipEmpty: ui.plot.querySelector('[data-plot-skipempty]'),
+    geoBox: ui.plot.querySelector('[data-plot-geobox]'), geo: ui.plot.querySelector('[data-plot-geo]'),   // MW.793
+    blockProps: ui.plot.querySelector('[data-plot-blockprops]'),   // MW.834
     winBox: ui.plot.querySelector('[data-plot-windows]'), winPick: ui.plot.querySelector('[data-plot-winpick]'), winClear: ui.plot.querySelector('[data-plot-winclear]'),
     winLayer: ui.plot.querySelector('[data-plot-winlayer]'), winBlock: ui.plot.querySelector('[data-plot-winblock]'), winList: ui.plot.querySelector('[data-plot-winlist]'), winCount: ui.plot.querySelector('[data-plot-wincount]'),
   };
@@ -109,7 +111,7 @@ export function mountPlot(ctx) {
       } else {
         layoutOpt.remove();
         plotUi.paper.querySelector('[data-plot-paper-own]')?.remove();
-        plotUi.paper.value = plotPrefs.paper && paperByKey(plotPrefs.paper) ? plotPrefs.paper : (['inches', 'feet'].includes(doc.meta.units) ? 'letter' : 'iso-a4');
+        plotUi.paper.value = plotPrefs.paper && paperByKey(plotPrefs.paper) ? plotPrefs.paper : (['inches', 'feet', 'ussurveyfeet'].includes(doc.meta.units) ? 'letter' : 'iso-a4');
         plotUi.orient.value = plotPrefs.orient || 'landscape';
         plotUi.area.value = plotState.win ? 'window' : plotPrefs.area === 'windows' && winList().length ? 'windows' : plotPrefs.area === 'display' ? 'display' : 'extents';
         fillFrameSources();   // MW.202
@@ -124,6 +126,9 @@ export function mountPlot(ctx) {
       if (plotUi.dpi) plotUi.dpi.value = ['0', '600', '300', '150'].includes(plotPrefs.dpi) ? plotPrefs.dpi : '0';   // pictures: their own resolution, or a cap (WL.13)
       ui.plot.querySelector('[data-plot-publish]').hidden = doc.layouts.length < 2;   // every sheet in one PDF (PUBLISH, 0.4 C36)
       plotUi.status.textContent = '';
+      if (plotUi.geo) plotUi.geo.checked = !!plotPrefs.geo;   // MW.793: off until ticked, kept with the plot settings
+      if (plotUi.blockProps) plotUi.blockProps.checked = !!plotPrefs.blockProps;   // MW.834: the same
+      if (!lay && doc.meta.geo?.crs) host.maps?.ensure().then(() => { if (ui.plot.open) showGeo(); }, () => {});   // the coordinate library loads on first use
       host.plotSetups?.opened();   // ORS3.1: custom papers listed, the current page setup applied
       if (lay) showSheetPaper(lay);
       ui.plot.showModal();
@@ -151,6 +156,12 @@ export function mountPlot(ctx) {
     savePlotPrefs(); closePlot();
     setTimeout(() => { engine.run('PUBLISH'); setTimeout(() => { if (engine.running === 'PUBLISH' && engine.waiting) engine.text(''); }, 0); }, 0);   // Enter = all sheets
   });
+  // MW.793: the location tick: the model only, one plotted area to a page, and a drawing whose coordinate system can be used
+  const geoCrs = () => (doc.meta.geo?.crs && !doc.layout ? host.maps?.crs() || null : null);
+  function showGeo() { if (plotUi.geoBox) plotUi.geoBox.hidden = !geoCrs() || tileOn() || several(); }
+  plotUi.geo?.addEventListener('change', () => savePlotPrefs());
+  const blockProps = () => !!plotUi.blockProps?.checked;   // MW.834: every list a PDF is made from carries it
+  plotUi.blockProps?.addEventListener('change', () => { savePlotPrefs(); updatePlot(); });
   for (const k of ['area', 'paper', 'orient', 'scale', 'pen', 'tile', 'overlap', 'skipEmpty']) plotUi[k].addEventListener('change', () => {
     if (k === 'paper' && plotUi.paper.value === '__new__') return;   // "New size…": pagesetup-ui.js opens the new paper's row
     if (k === 'area' && plotUi.area.value !== 'window') plotState.win = null;
@@ -165,7 +176,7 @@ export function mountPlot(ctx) {
     fillPlotStyles(); savePlotPrefs(); updatePlot();
   });
   /** The default when a sheet or the model has no table yet: the last one chosen in this browser (older prefs: ink). */
-  const defaultPlotStyle = () => (findTable(doc, plotPrefs.style) ? findTable(doc, plotPrefs.style).name : plotPrefs.ink === 'color' ? 'colour' : 'monochrome');
+  const defaultPlotStyle = () => defaultStyleName(doc, plotPrefs);
   function fillPlotStyles() {
     const own = styleNameFor(doc, doc.layout), cur = own || defaultPlotStyle(), found = findTable(doc, cur);
     const names = [...PLOT_BUILTIN, ...tableNames(doc).filter((x) => !x.builtin).map((x) => x.name)];   // the drawing's, then this computer's library
@@ -195,6 +206,8 @@ export function mountPlot(ctx) {
   function savePlotPrefs() {
     const st = findTable(doc, plotUi.style.value);
     if (!doc.layout) Object.assign(plotPrefs, { paper: plotUi.paper.value, orient: plotUi.orient.value, area: plotUi.area.value === 'window' ? 'extents' : plotUi.area.value, scale: plotUi.scale.value });
+    if (plotUi.geo) plotPrefs.geo = plotUi.geo.checked;   // MW.793
+    if (plotUi.blockProps) plotPrefs.blockProps = plotUi.blockProps.checked;   // MW.834
     Object.assign(plotPrefs, { pen: plotUi.pen.value, dpi: plotUi.dpi?.value || '0', tile: plotUi.tile.checked, overlap: plotUi.overlap.value, skipEmpty: plotUi.skipEmpty.checked,
       picKind: plotUi.picKind.value, picDpi: pictureDpi(plotUi.picDpi.value), quality: jpegQuality(plotUi.quality.value),
       ...(st ? { style: st.name, ink: st.name === 'colour' ? 'color' : 'mono' } : {}) });   // ink: what PUBLISH and older builds read
@@ -314,7 +327,7 @@ export function mountPlot(ctx) {
     (row?.querySelector(`[data-win-act="${key}"]:not([disabled])`) || row?.querySelector('[data-win-act]'))?.focus();
   });
   const windowOpts = () => ({ paper: plotUi.paper.value, portrait: plotUi.orient.value === 'portrait', n: plotUi.scale.value ? +plotUi.scale.value : null, ...(host.plotSetups?.extras() || {}) });
-  const windowList = (sheet, style) => displayList(doc, sheet, { style, shareBlocks: true });   // the call a single window makes
+  const windowList = (sheet, style) => displayList(doc, sheet, { style, shareBlocks: true, blockProps: blockProps() });   // the call a single window makes
 
   // MW.61: Tile over pages: shown with a chosen scale on the model (not Fit, not a layout)
   const tileAllowed = () => !doc.layout && !!plotUi.scale.value;
@@ -331,7 +344,7 @@ export function mountPlot(ctx) {
   function tileListsNow() {
     const plan = plotState.tile, style = findTable(doc, plotUi.style.value) || builtinTable('colour'), words = tileWords();
     const sheets = tileSheets(doc, plan);
-    const lists = sheets.map((sh, i) => { const l = displayList(doc, sh, { style }); l.views.push(tileMarks(sh.page, plan.grid, { index: i, words })); return l; });
+    const lists = sheets.map((sh, i) => { const l = displayList(doc, sh, { style, blockProps: blockProps() }); l.views.push(tileMarks(sh.page, plan.grid, { index: i, words })); return l; });
     return { lists, names: sheets.map((x) => x.name), plan };
   }
   /** The preview of a tiled plot: the whole area at its scale with the page grid, the overlaps shaded and each page's label. */
@@ -381,7 +394,7 @@ export function mountPlot(ctx) {
     // still millimeters or unitless, plots 36 × 24 mm). Say so, with the way out.
     const aMm = (area.maxX - area.minX) * sheet.scale.s, bMm = (area.maxY - area.minY) * sheet.scale.s;
     if (sheet.scale.fits && aMm < sheet.w * 0.1 && bMm < sheet.h * 0.1) {
-      const u = ['millimeters', 'centimeters', 'meters', 'inches', 'feet'].includes(doc.meta.units) ? t('props.units.' + doc.meta.units) : t('props.units.none');
+      const u = ['millimeters', 'centimeters', 'meters', 'inches', 'feet', 'ussurveyfeet'].includes(doc.meta.units) ? t('props.units.' + doc.meta.units) : t('props.units.none');
       return { sheet, info: info + ' ' + t('app.plot.area.tiny', { units: u }) };
     }
     return { sheet, info };
@@ -398,6 +411,7 @@ export function mountPlot(ctx) {
     plotUi.tileBox.title = many ? t('plot.windows.no_tile') : '';
     plotUi.tile.title = many ? t('plot.windows.no_tile') : t('plot.tile.title');
     plotUi.winBox.hidden = !many;
+    showGeo();
     plotUi.picBox.hidden = tiling || many; showPicture();   // MW.192: no picture kinds for a tiled plot
     for (const b of [plotUi.png, plotUi.svg, plotUi.html]) b.title = tiling ? t('plot.tile.no_export') : many ? t('plot.windows.pdf_only') : '';
     plotState.windows = null;
@@ -424,7 +438,7 @@ export function mountPlot(ctx) {
     // a big drawing: the preview leaves out blocks smaller than 1.5 of its pixels (rough); download, plot and print build the full list
     const rough = isBig(), kPx = Math.min((cv.width - 24 * dpr) / sheet.w, (cv.height - 24 * dpr) / sheet.h), cull = rough && kPx > 0 ? 1.5 * dpr / kPx : 0;
     if (rough) plotUi.info.textContent = [plotUi.info.textContent, t('plot.preview.rough', { mm: fmt(Math.round(cull * 10) / 10) })].filter(Boolean).join(' ');
-    runSliced(displayListSteps(doc, sheet, { style: style || builtinTable('colour'), shareBlocks: !rough, cull }), { budget: 30, signal: job.signal }).then((list) => {   // ORS2.12: repeated blocks written once in the PDF
+    runSliced(displayListSteps(doc, sheet, { style: style || builtinTable('colour'), shareBlocks: !rough, cull, blockProps: blockProps() }), { budget: 30, signal: job.signal }).then((list) => {   // ORS2.12: repeated blocks written once in the PDF
       if (job.signal.aborted || plotState !== st) return null;
       if (rough) list.rough = true;
       plotState.list = list; plotState.sheet = sheet;
@@ -500,7 +514,7 @@ export function mountPlot(ctx) {
     try {
       const style = findTable(doc, plotUi.style.value);
       const sheet = currentSheet().sheet || st.sheet;   // made again: a sheet walks its objects only once (doc.model.values())
-      const full = await runSliced(displayListSteps(doc, sheet, { style: style || builtinTable('colour'), shareBlocks: true }), { budget: 30 });
+      const full = await runSliced(displayListSteps(doc, sheet, { style: style || builtinTable('colour'), shareBlocks: true, blockProps: blockProps() }), { budget: 30 });
       if (plotState !== st || st.list !== l) return false;   // the choices changed meanwhile
       st.list = full;
       return true;
@@ -530,7 +544,10 @@ export function mountPlot(ctx) {
       return made;
     }
     plotUi.status.textContent = t('app.making_pdf');
-    const made = await toPdf(list, { pen: +plotUi.pen.value, maxDpi: +(plotUi.dpi?.value || 0), title: (doc.meta.name || 'Drawing1') + (doc.layout ? ' – ' + doc.layout.name : '') });
+    let geo = null, geoWanted = !!(plotUi.geo?.checked && !plotUi.geoBox.hidden && geoCrs());   // MW.793
+    if (geoWanted) geo = (await import('./plot-geo.js')).sheetViewport(plotState.sheet, geoCrs());
+    const made = await toPdf(list, { pen: +plotUi.pen.value, maxDpi: +(plotUi.dpi?.value || 0), title: (doc.meta.name || 'Drawing1') + (doc.layout ? ' – ' + doc.layout.name : ''), geo });
+    if (geoWanted) made.location = !!geo;
     plotUi.status.textContent = '';
     return made;
   }
@@ -548,6 +565,7 @@ export function mountPlot(ctx) {
     }
     else if (made.tile) print(t('plot.tile.done', { name, n: made.tile.grid.kept.length, paper: paperLabel(), scale: plotUi.scale.selectedOptions[0]?.textContent || '', bytes: bytes.length.toLocaleString('en-US') }));
     else print(t(plotState.sheet?.scale ? 'app.plot.done.scale' : 'app.plot.done', { name, bytes: bytes.length.toLocaleString('en-US'), w: fmt(list.w), h: fmt(list.h), scale: plotState.sheet?.scale?.label ?? '' }));
+    if (made.location !== undefined) print('  ' + t(made.location ? 'plot.geo.done' : 'plot.geo.failed'));
     if (report.missing) print('  ' + t(report.font === 'Helvetica' ? 'app.plot.missing_chars' : 'app.plot.missing_glyphs', { n: report.missing }));   // Helvetica: no font could be embedded
     if (report.pictures) print('  ' + t('app.plot.pictures', { n: report.pictures, cap: report.shrunk ? plotUi.dpi.value : '' }));
     if (report.kept) print('  ' + t('app.plot.pictures_jpeg', { n: report.kept }));
@@ -602,7 +620,7 @@ export function mountPlot(ctx) {
     const list = plotState?.list;
     if (!list) return;
     const sc = drawingScale(doc, plotState.sheet);
-    const u = ['millimeters', 'centimeters', 'meters', 'inches', 'feet'].includes(doc.meta.units) ? t('props.units.' + doc.meta.units) : t('props.units.none');
+    const u = ['millimeters', 'centimeters', 'meters', 'inches', 'feet', 'ussurveyfeet'].includes(doc.meta.units) ? t('props.units.' + doc.meta.units) : t('props.units.none');
     const name = plotBase() + '.html';
     const r = toHtmlPage(list, { pen: +plotUi.pen.value, name: doc.meta.name || 'Drawing1', date: new Date().toISOString().slice(0, 10), units: u, mmPerUnit: sc.mmPerUnit, scale: sc.label, mixed: sc.mixed, font: DRAWING_FONT, lang: document.documentElement.lang || 'en', labels: webLabels() });
     giveFile(new Blob([r.text], { type: 'text/html' }), name);

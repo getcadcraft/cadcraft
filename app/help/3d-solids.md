@@ -88,12 +88,13 @@ A view cube sits at the top right of the 3D tab: click a face, edge or corner to
 
 ## Solids from other programs
 
-A drawing from another program can hold 3D solids, regions and bodies (3DSOLID, REGION, BODY: the other program keeps their shape as ACIS data). CadCraft shows the ones in model space on the 3D tab, in their layer's color and with their own edges, the first time you open the tab; the command line then says how many were drawn.
+A drawing from another program can hold 3D solids, regions and bodies (3DSOLID, REGION, BODY: the other program keeps their shape as ACIS data). CadCraft shows the ones in model space, and the ones inside blocks placed there, on the 3D tab, in their layer's color and with their own edges, the first time you open the tab; the command line then says how many were drawn.
 
 - They show as they are: you cannot select, move or change them. Layers that are off or frozen hide them.
+- A solid inside a block is drawn once for every reference to the block in model space, nested blocks included, turned, scaled, mirrored and raised as the reference is. On layer 0 it takes the reference's layer, and with color ByBlock the reference's color. Turning off a reference's layer hides what is in it. Move or erase the reference on the {{ui:Model}} tab and its solid follows; to change a solid's shape, edit it in the program that made it.
+- A clipped reference (XCLIP) is not clipped on the 3D tab. A very heavily repeated block stops at a limit (200,000 faces or 5 million triangles of copies), and the command line says how many copies are left out.
 - Saving as DWG writes each one back unchanged, in any DWG version, so the other program gets them again. DXF files do not keep them: CadCraft writes them into DWG only, and says so when you save as DXF.
 - Drawn: flat faces, and faces on cylinders, cones, spheres, tori and simple spline surfaces, with straight, round and spline edges. A face on any other kind of surface, or one CadCraft cannot lay out, is not guessed at: it is left out and listed, for example "Not drawn yet (3D solids): 2 faces on spline-surface (sweepsur), a surface not drawn yet."
-- Solids inside blocks are not shown yet; "About this file" counts them.
 
 Curved faces are drawn as small flat pieces, so a curved solid can look a little faceted up close; you choose how fine below.
 

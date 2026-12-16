@@ -40,7 +40,7 @@ const typeCmd = async (s, wait = 150) => { await page.evaluate(() => document.qu
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 const idle = () => page.waitForFunction(() => !window.cadcraft.engine.busy, null, { timeout: 15000 });
 const scanned = () => page.evaluate(async () => {
-  const M = await import('/assets/apps/cadcraft/0.14.2/addons/electrical/lib/model.js');
+  const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js');
   const m = M.scan(window.cadcraft.doc);
   return { sheets: m.sheets.length, devices: m.devices.map((d) => ({ sym: d.sym, tag: d.tag, place: d.place, attrs: d.attrs, id: d.id })), wires: m.wires.length, wirenos: m.wirenos.map((w) => w.value) };
 });
@@ -65,9 +65,9 @@ try {
   await page.evaluate(() => { try { localStorage.removeItem('cc-addon:cadcraft:electrical:settings'); } catch { /* fine */ } });
   await openLab();
   const info = () => page.evaluate(async () => {
-    const M = await import('/assets/apps/cadcraft/0.14.2/addons/electrical/lib/model.js');
-    const R = await import('/assets/apps/cadcraft/0.14.2/addons/electrical/lib/reports.js');
-    const C = await import('/assets/apps/cadcraft/0.14.2/addons/electrical/lib/checks.js');
+    const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js');
+    const R = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/reports.js');
+    const C = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/checks.js');
     const m = M.scan(window.cadcraft.doc);
     const cl = R.cableList(m);
     const texts = [];
@@ -87,9 +87,9 @@ try {
   await shot('cores-conductor');
   console.log('\n== scheme Color');
   const setScheme = (v) => page.evaluate(async (v) => {
-    const M = await import('/assets/apps/cadcraft/0.14.2/addons/electrical/lib/model.js');
-    const S = await import('/assets/apps/cadcraft/0.14.2/addons/electrical/lib/cores.js');
-    const R = await import('/assets/apps/cadcraft/0.14.2/addons/electrical/lib/reports.js');
+    const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js');
+    const S = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/cores.js');
+    const R = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/reports.js');
     const doc = window.cadcraft.doc, m = M.scan(doc), c = m.cables[0];
     doc.change('scheme', () => doc.update(c.id, { ...c.e, attrs: { ...c.e.attrs, ...S.schemeAttrs(v, R.cableCores(m, c).length) } }, c.space.map));
   }, v);
@@ -100,7 +100,7 @@ try {
   await shot('cores-color');
   console.log('\n== typed core, same name twice, a sixth wire');
   const setNames = (v) => page.evaluate(async (v) => {
-    const M = await import('/assets/apps/cadcraft/0.14.2/addons/electrical/lib/model.js');
+    const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js');
     const doc = window.cadcraft.doc, c = M.scan(doc).cables[0];
     doc.change('names', () => doc.update(c.id, { ...c.e, attrs: { ...c.e.attrs, CORENAMES: v } }, c.space.map));
   }, v);
@@ -114,7 +114,7 @@ try {
   r = await info();
   ok(r.cores.length === 6 && r.checks.some((c) => /^cable-unnamed/.test(c)), 'a sixth wire: the check says more wires than cores', JSON.stringify([r.cores, r.checks]));
   console.log('\n== Properties of the cable mark');
-  const cid = await page.evaluate(async () => { const M = await import('/assets/apps/cadcraft/0.14.2/addons/electrical/lib/model.js'); const c = M.scan(window.cadcraft.doc).cables[0]; window.cadcraft.host.setSelection(new Set([c.id])); return c.id; });
+  const cid = await page.evaluate(async () => { const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js'); const c = M.scan(window.cadcraft.doc).cables[0]; window.cadcraft.host.setSelection(new Set([c.id])); return c.id; });
   await page.waitForTimeout(800);
   const panel = await page.evaluate(() => document.body.innerText);
   ok(/Core scheme/.test(panel) && /Core 1/.test(panel) && /Core 6/.test(panel) && /Hide core marks/.test(panel), 'Properties: scheme, hide marks, one row per core', (panel.match(/Core[^\n]*/g) || []).join(' | '));

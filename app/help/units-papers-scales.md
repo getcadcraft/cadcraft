@@ -3,7 +3,7 @@ title: Units, paper sizes and scales
 summary: What drawing units mean in CadCraft, the paper sizes for sheets and plots, every standard scale, and how text and dimension sizes relate to the plot scale.
 section: reference
 order: 40
-keywords: units, millimeters, inches, feet, feet and inches, architectural, engineering, fractional, fractions, lunits, length format, precision, meters, paper size, a3, a1, arch d, ansi, tabloid, letter, scale, 1:100, 1/4 inch, architectural scale, engineering scale, insunits
+keywords: units, us survey feet, us survey foot, us ft, millimeters, inches, feet, feet and inches, architectural, engineering, fractional, fractions, lunits, length format, precision, meters, paper size, a3, a1, arch d, ansi, tabloid, letter, scale, 1:100, 1/4 inch, architectural scale, engineering scale, insunits
 ---
 
 ## Drawing units
@@ -11,13 +11,27 @@ keywords: units, millimeters, inches, feet, feet and inches, architectural, engi
 You draw at full size, in drawing units. What one unit stands for is the drawing's **Units** setting:
 
 1. Press {{key:Esc}} so nothing is selected, on the {{ui:Model}} tab.
-2. In {{ui:Current settings}}, choose {{ui:Units}}: {{ui:Unitless}}, {{ui:Millimeters}}, {{ui:Centimeters}}, {{ui:Meters}}, {{ui:Inches}} or {{ui:Feet}}.
+2. In {{ui:Current settings}}, choose {{ui:Units}}: {{ui:Unitless}}, {{ui:Millimeters}}, {{ui:Centimeters}}, {{ui:Meters}}, {{ui:Inches}}, {{ui:Feet}} or {{ui:US survey feet}}.
 
 Dimensions can write their lengths in millimeters, centimeters, meters or kilometers whatever the drawing unit: see [Dimensions in mm, cm, m or km](topic:dimension-settings#dimensions-in-mm-cm-m-or-km).
 
 Changing the units resizes nothing. It changes how scales are read on sheets and in plots, and which scales are offered. A drawing opened from a DWG or DXF keeps the units stored in the file; the {{ui:Drawing}} section of the left panel shows them.
 
 A {{ui:Unitless}} drawing is treated as being in the paper's unit: millimeters on ISO paper, inches on US paper.
+
+### US survey feet
+
+The US survey foot is exactly 1200/3937 m, about 2 parts in a million longer than the international foot (0.3048 m). Survey and state-plane drawings in the United States are often in it.
+
+- Choose {{ui:US survey feet}} in {{ui:Units}}. To start new drawings in it, star {{ui:US ft}} under Settings › General › Units.
+- DWG and DXF files keep it (`$INSUNITS` 21), so it opens again as US survey feet.
+- {{cmd:INSERT}} a file, {{cmd:XATTACH}} and paste convert between US survey feet, feet and metric: a 1000 m line comes in as 3280.833 US ft (not 3280.840).
+- {{cmd:DIST}}, {{cmd:AREA}} and {{cmd:MEASUREGEOM}} write `US ft` and `sq US ft` after the numbers (in model space, with a decimal, fractional or scientific length format).
+- Typed lengths keep their own units: `10 US ft` is 10, and `10ft` is 10 international feet (9.99998).
+
+Changing {{ui:Units}} does not convert what is already drawn.
+
+Some add-ons do not yet take US survey feet into account: check the lengths an add-on reports or draws in such a drawing before you rely on them.
 
 ## Feet and inches, and fractions
 
@@ -69,7 +83,7 @@ Sheets and model plots use these sizes, in either orientation:
 | ARCH D | 36 × 24 in | inches |
 | ARCH E | 48 × 36 in | inches |
 
-New sheets start on ISO A3 for metric and unitless drawings, and on Tabloid for drawings in inches or feet. Model plots start on ISO A4 or Letter the same way, then remember your last choice. Sheets from opened files keep their own size, shown as "Custom" when it is not one of these.
+New sheets start on ISO A3 for metric and unitless drawings, and on Tabloid for drawings in inches or feet (US survey feet too). Model plots start on ISO A4 or Letter the same way, then remember your last choice. Sheets from opened files keep their own size, shown as "Custom" when it is not one of these.
 
 ## Scales
 
@@ -77,9 +91,9 @@ A scale `1:n` means one unit on paper shows n of the same unit in the model, so 
 
 **Metric scales**, offered for every drawing: 10:1, 5:1, 2:1, 1:1, 1:2, 1:5, 1:10, 1:20, 1:25, 1:50, 1:100, 1:200, 1:250, 1:500, 1:1000, 1:1250, 1:2000, 1:2500, 1:5000, 1:10000.
 
-**Architectural scales**, offered when the units are inches or feet: 3" = 1'-0", 1-1/2" = 1'-0", 1" = 1'-0", 3/4" = 1'-0", 1/2" = 1'-0", 3/8" = 1'-0", 1/4" = 1'-0", 3/16" = 1'-0", 1/8" = 1'-0", 3/32" = 1'-0", 1/16" = 1'-0".
+**Architectural scales**, offered when the units are inches, feet or US survey feet: 3" = 1'-0", 1-1/2" = 1'-0", 1" = 1'-0", 3/4" = 1'-0", 1/2" = 1'-0", 3/8" = 1'-0", 1/4" = 1'-0", 3/16" = 1'-0", 1/8" = 1'-0", 3/32" = 1'-0", 1/16" = 1'-0".
 
-**Engineering scales**, offered when the units are inches or feet: 1" = 10', 1" = 20', 1" = 30', 1" = 40', 1" = 50', 1" = 100'.
+**Engineering scales**, offered when the units are inches, feet or US survey feet: 1" = 10', 1" = 20', 1" = 30', 1" = 40', 1" = 50', 1" = 100'.
 
 **Your own scales.** Type `SCALELISTEDIT` (or `SCALELIST`) to add a scale of your own, such as 1:75 or a site scale of 2 paper : 300 drawing. `Add` asks for a name, then the paper units and the drawing units (a name like `1:75` offers its own numbers; press {{key:Enter}} to take them). `Edit`, `Delete`, `List` and `Reset` work on the same list; `Reset` goes back to the standard list. Your scales appear after the standard ones in the viewport scale list of Properties and in the {{ui:Plot to PDF}} dialog, a viewport at that scale reads with its name, and they are saved in the drawing (DWG and DXF 2000) as the drawing's scale list. A drawing opened from another program brings its list in; scales it has that match a standard one are not shown twice.
 

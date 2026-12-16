@@ -4,7 +4,7 @@
  * browser-hardware-nfc.mjs — MW.671 (NFC tag pocket) on the page as it ships: https://getcadcraft.com/lab/partcraft (the mesh kernel).
  * A 40 x 40 x 6 block, a real click on its top face, More > NFC tag pocket: sealed, pause at 5.4 mm (layer 27). A magnet pocket 6 mm away: warned;
  * 15 mm away (on a 90 mm block): no warning. Print check says the pause. Save, reload, open: kept. STL: the pocket is closed inside.
- *   tools/gpu-remote/run.sh --session mw671 --lab --with public_html/assets/apps/partcraft/dev -- tools/partcraft-test/browser-hardware-nfc.mjs
+ *   tools/gpu-remote/run.sh --session mw671 --lab -- tools/partcraft-test/browser-hardware-nfc.mjs
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,7 +22,7 @@ await ctx.addCookies(labCookie());
 await ctx.addInitScript(() => { try { localStorage.setItem('cc-newhere', 'skipped'); localStorage.setItem('cc-autofocus', 'off'); localStorage.removeItem('partcraft.exactKernel'); const k = 'cc-addons:partcraft', p = JSON.parse(localStorage.getItem(k) || '{}'); p.off = { ...(p.off || {}), print3d: 'user' }; if (p.on) delete p.on.print3d; localStorage.setItem(k, JSON.stringify(p)); } catch { /* no storage */ } });
 const page = await ctx.newPage();
 const problems = [];
-page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+page.on('console', (m) => { if (m.type() === 'error' && !/status of 429/.test(m.text())) problems.push('console: ' + m.text()); });
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 page.on('dialog', (d) => d.accept());
 const pc = (fn, a) => page.evaluate(fn, a);
@@ -50,9 +50,14 @@ const bad = () => pc(() => [...window.partcraft.regen.results].filter(([, r]) =>
 const nfcResult = () => pc(() => { for (const f of window.partcraft.part.features) if (f.kind === 'nfcpocket') { const r = window.partcraft.regen.results.get(f.id); return { id: f.id, warning: r.warning || '', nfc: r.info && r.info.nfc }; } return null; });
 const top = async () => { await pc(() => window.partcraft.view.view('top')); await page.waitForTimeout(900); };
 const click = async (w) => { const [x, y] = await pc((w) => { const v = window.partcraft.view, r = v.canvas.getBoundingClientRect(), p = new v.camera.position.constructor(...w).project(v.camera); return [r.left + (p.x + 1) / 2 * r.width, r.top + (1 - p.y) / 2 * r.height]; }, w); await page.mouse.click(x, y); await page.waitForTimeout(300); return pc(() => { const p = window.partcraft.pick; return p ? { kind: p.kind, normal: p.normal } : null; }); };
-const cmd = async (c) => { await page.click('.pc-tools [data-features-menu] summary'); await page.click(`.pc-tools [data-cmd="${c}"]`); await settle(); };
+/** The command from the Features More menu when the layout shows it, else run by name (another layout puts it on a ribbon tab). */
+const cmd = async (c) => {
+  if (await page.locator('.pc-tools [data-features-menu] summary').isVisible()) { await page.click('.pc-tools [data-features-menu] summary'); await page.click(`.pc-tools [data-cmd="${c}"]`); console.log('  (' + c + ' from the More menu)'); }
+  else { ok(await page.locator(`[data-cmd="${c}"]`).count() > 0, c + ' is a command on the toolbar of this layout'); await pc((c) => { window.partcraft.run(c); }, c); }
+  await settle();
+};
 const setField = async (id, k, v) => { const i = page.locator(`input[data-param-key="${id}.${k}"]`).first(); await i.fill(String(v)); await i.press('Enter'); await settle(); };
-const select = async (id) => { await pc((id) => window.partcraft.select?.({ kind: 'feature', id }), id); await settle(); };
+const select = async (id) => { await pc((id) => window.partcraft.selectFeature(id), id); await settle(); };
 const panel = () => pc(() => document.querySelector('[data-props]').textContent.replace(/\s+/g, ' '));
 const note = (attr) => pc((a) => { const n = document.querySelector(`[data-props] [data-${a}]`); return n ? { ...n.dataset, text: n.textContent.trim() } : null; }, attr);
 const stlShells = () => pc(async () => {
@@ -69,7 +74,7 @@ const stlShells = () => pc(async () => {
 });
 
 try {
-  console.log(machine ? '== ' + (typeof machine === 'function' ? machine() : machine) : '==');
+  console.log('== ' + JSON.stringify(await machine(page)));
   await goto();
   console.log('\n== MW.671 1: a 40 x 40 x 6 block, NFC pocket clicked into the top face');
   await block(40, 40);
@@ -119,7 +124,7 @@ try {
   await block(40, 40); await top(); await click([0, 6, 0]); await cmd('hardware-nfcpocket');
   await setField((await last()).id, 'coverLayers', 4);
   await setField((await last()).id, 'coverLayers', 3);
-  await pc(() => window.partcraft.run('export-print'));
+  await pc(() => { window.partcraft.run('export-print'); });
   await page.waitForSelector('dialog.pc-dialog [data-print-nfc]', { timeout: 20000 }).catch(() => {});
   const line = await pc(() => document.querySelector('dialog.pc-dialog [data-print-nfc]')?.textContent || '');
   ok(/pause at 5\.4 mm \(layer 27\)/.test(line), 'Print check: ' + line);
@@ -133,7 +138,8 @@ try {
   ok(JSON.parse(text).version >= 71, 'saved file version ' + JSON.parse(text).version);
   await goto(); await open(text, 'saved.partcraft.json');
   const after = await feats(), a = after.at(-1), b = before.at(-1);
-  ok(a.kind === 'nfcpocket' && JSON.stringify(a) === JSON.stringify(b), 'after reload and open, every field kept');
+  const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((q) => [q, x[q]])) : x));   // the same fields and values, in any key order
+  ok(a.kind === 'nfcpocket' && canon(a) === canon(b), 'after reload and open, every field kept' + (canon(a) === canon(b) ? '' : ' ' + canon(a) + ' vs ' + canon(b)));
   r = await nfcResult();
   ok(r.nfc.pause.layer === 27 && (await stlShells()).shells === 2, 'same pause and the pocket still closed');
 } catch (e) { fail++; console.log('  FAIL ' + e.stack); await shot('error').catch(() => {}); }

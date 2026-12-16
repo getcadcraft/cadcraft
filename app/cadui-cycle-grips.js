@@ -67,6 +67,7 @@ export function mountCadCycleGrips(ctx) {
   }
 
   function click(raw) {
+    if (engine.expects === 'grab' || engine.expects === 'drag') return;   // VX.4: pointer-grab.js took the press and the release
     if (CS.fracHeld && ui.input.value.includes(' ')) { submit(); setTimeout(() => click(raw), 0); return; }   // FX.531: "10 " then a click: 10 goes first, the click to the next prompt
     if (CS.pendingBox) { finishBox(CS.pendingBox, raw); return; }
     if (CS.gripEdit) { commitGrip(pointFor(raw)); return; }

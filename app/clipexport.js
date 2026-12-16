@@ -12,6 +12,7 @@
  *   in pixels of the picture; text is drawn as <text> in a sans-serif font; pictures and PDF underlays are left out.
  */
 import { walk } from './walk.js';
+import { cssName } from './vectorfx/blend.js';   // VX.6
 import { entityBounds, validBounds, emptyBounds, growPt, textLayout, lineLeft, FONT_EM } from './geom.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -34,7 +35,7 @@ export function selectionSvg(doc, ids, opts = {}) {
   const col = (c) => (c === 'ink' || !c ? inkColor : c);
   const sw = (lw) => num(Math.max(1, (Number.isFinite(lw) && lw > 0 ? lw : 0.25) * PX_PER_MM) / k);   // line width in drawing units
   const op = (o) => (o && Number.isFinite(o.alpha) && o.alpha < 1 ? ' opacity="' + num(o.alpha) + '"' : '');
-  const parts = [];
+  const parts = []; let cbn = 0;
   const arcPath = (q, last) => {
     const span = q.full || q.a1 - q.a0 >= Math.PI * 2 - 1e-9 ? Math.PI * 2 : q.a1 - q.a0;
     const pt = (a) => ({ x: q.cx + q.r * Math.cos(a), y: q.cy + q.r * Math.sin(a) });
@@ -45,11 +46,11 @@ export function selectionSvg(doc, ids, opts = {}) {
     return m + 'A' + r + ' ' + r + ' 0 ' + (span > Math.PI ? 1 : 0) + ' ' + (q.rev ? 1 : 0) + ' ' + X(p1.x) + ' ' + Y(p1.y);
   };
   let cur = null;   // the run of strokes with one color, width and opacity being written: one <path> (the drawing's order is kept)
-  const flush = () => { if (cur) { parts.push('<path d="' + cur.d.join('') + '" fill="none" stroke="' + cur.color + '" stroke-width="' + cur.w + '" stroke-linecap="round" stroke-linejoin="round"' + cur.op + '/>'); cur = null; } };
+  const flush = () => { if (cur) { parts.push('<path d="' + cur.d.join('') + '" fill="none" stroke="' + cur.color + '" stroke-width="' + cur.w + '" stroke-linecap="' + (cur.cap || 'round') + '" stroke-linejoin="' + (cur.join || 'round') + '"' + (cur.miter ? ' stroke-miterlimit="' + cur.miter + '"' : '') + cur.op + '/>'); cur = null; } };
   const sink = {
     stroke(color, ps, lw, o) {
-      const key = col(color) + '|' + sw(lw) + '|' + op(o);
-      if (!cur || cur.key !== key) { flush(); cur = { key, d: [], color: col(color), w: sw(lw), op: op(o) }; }
+      const key = col(color) + '|' + sw(lw) + '|' + op(o) + '|' + (o?.cap || '') + (o?.join || '') + (o?.miter || '');   // VX.8: an object's own ends and corners
+      if (!cur || cur.key !== key) { flush(); cur = { key, d: [], color: col(color), w: sw(lw), op: op(o), cap: o?.cap, join: o?.join, miter: o?.miter }; }
       const g = cur;
       let last = null;
       for (const q of ps) {
@@ -87,6 +88,15 @@ export function selectionSvg(doc, ids, opts = {}) {
     },
     point(color, x, y) { flush(); parts.push('<circle cx="' + X(x) + '" cy="' + Y(y) + '" r="' + num(1.5 / k) + '" fill="' + col(color) + '"/>'); },
     viewport() {}, picture() {}, pdf() {},
+    // VX.6: a blend mode or a clipping mask: what follows, up to end(), is one <g> (a clip-path, a mix-blend-mode)
+    begin(spec) {
+      flush();
+      let at = '';
+      if (spec.clip) { const id = 'cb' + (++cbn), d = spec.clip.loops.map((l) => { let s = ''; for (let i = 0; i + 1 < l.length; i += 2) s += (i ? 'L' : 'M') + X(l[i]) + ' ' + Y(l[i + 1]); return s + 'Z'; }).join(''); parts.push('<clipPath id="' + id + '"><path d="' + d + '" clip-rule="nonzero"/></clipPath>'); at += ' clip-path="url(#' + id + ')"'; }
+      if (spec.bm) at += ' style="mix-blend-mode:' + cssName(spec.bm) + '"';
+      parts.push('<g' + at + '>');
+    },
+    end() { flush(); parts.push('</g>'); },
   };
   if (opts.layers) {   // a plan for a LiveFile: one <g data-layer> per layer so the client can switch layers (same picture, same box)
     const by = new Map(); for (const e of list) { const k = e.layer || '0'; (by.get(k) || by.set(k, []).get(k)).push(e); }

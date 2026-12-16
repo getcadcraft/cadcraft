@@ -193,8 +193,8 @@ section('The language');
   await L.evalText('(princ "a\\nb") (prin1 "q") (print 1) (terpri)');
   ok(out.join('') === 'a\nb"q"\n1 \n', 'princ / prin1 / print / terpri', JSON.stringify(out.join('')));
   out.length = 0;
-  await L.evalText('(vlr-command-reactor nil nil)');
-  ok(out.some((s) => /no function definition: VLR-COMMAND-REACTOR/.test(s)) && out.some((s) => s === I18n.t('lisp.missing.known', { name: 'VLR-COMMAND-REACTOR' })), 'a known function we lack: the error and a line saying it is not built yet', out.join('|'));
+  await L.evalText('(vlr-editor-reactor nil nil)');
+  ok(out.some((s) => /no function definition: VLR-EDITOR-REACTOR/.test(s)) && out.some((s) => s === I18n.t('lisp.missing.known', { name: 'VLR-EDITOR-REACTOR' })), 'a known function we lack: the error and a line saying it is not built yet', out.join('|'));
   // files in memory
   await L.evalText('(setq f (open "temp/x.txt" "w")) (write-line "one" f) (write-line "two" f) (close f)');
   ok(Ty.show((await L.evalText('(setq f (open "x.txt" "r")) (list (read-line f) (read-line f) (read-line f) (close f))')).value) === '("one" "two" nil nil)', 'open / write-line / read-line / close (in memory)');
@@ -647,6 +647,21 @@ section('Aliases from one text file');
   ok(!findCmd('QQ') && findCmd('L')?.name === 'LINE', 'REINIT with an empty file takes them back; built-in L stays');
 }
 
+section('Aliases: a plain list as .pgp lines');
+{
+  const list = 'C _Circle\nL !_Line\nQQ _NoSuchThing\nLC _Line _Circle\n; note\n\nZZ \'-Zoom';
+  const c = Al.listToPgp(list);
+  const ls = c.text.split('\n');
+  ok(c.converted && ls[0] === 'C, *Circle' && ls[1] === 'L, *Line' && ls[2] === 'QQ, *NoSuchThing' && ls[6] === 'ZZ, *Zoom', 'list lines become ALIAS, *COMMAND', c.text);
+  ok(ls[3].startsWith('; LC _Line _Circle') && c.comments === 1 && ls[4] === '; note' && ls[5] === '', 'a macro stays a comment; comments and blanks pass', c.text);
+  const p = Al.parseAliases(c.text, { lookup: findCmd });
+  ok(p.entries.length === 3 && p.errors.length === 1 && p.errors[0].line === 3, 'three aliases read, QQ refused by line', JSON.stringify(p));
+  const pgp = 'LL,  *LINE\nbad line';
+  ok(Al.listToPgp(pgp).text === pgp && !Al.listToPgp(pgp).converted, 'a .pgp file passes unchanged');
+  ok(Al.listToPgp('').text === '' && !Al.listToPgp('')?.comments, 'an empty file stays empty');
+  ok(Al.parseAliases(pgp, { lookup: findCmd }).errors.some((e) => e.line === 2), 'bad line in a .pgp is still an error');
+}
+
 // ---------------------------------------------------------------------------
 section('acad.lsp / acaddoc.lsp from a support folder, S::STARTUP (0.7 D7.28)');
 {
@@ -871,6 +886,105 @@ section('MW.411: grread, grdraw, grvecs');
     h3.eng.escape(); await h3.eng.done;
     ok(h3.doc.all().length === 1 && sess.cad.temp.length === 0 && !h3.eng.waiting, 'DRAGBOX with Esc: nothing added, no temporary lines, ready');
   }
+}
+
+section('MW.789: reactors');
+{
+  const h = harness();
+  const settle = async () => { for (let i = 0; i < 12; i++) await tick(); await h.eng.done; for (let i = 0; i < 12; i++) await tick(); };
+  const s = lispOf(h);
+  const load = async (name, text) => { await installLisp.ctx.runHidden(h.eng, '_LISPLOAD', 'APPLOAD', { kind: 'load', files: [{ name, text }] }); await settle(); };
+  const run = async (text) => { await installLisp.ctx.runHidden(h.eng, '_LISPEVAL', text, { kind: 'eval', text }); await settle(); };
+  const said = (re) => h.log.filter((l) => re.test(l)).length;
+  const line = async () => { h.eng.text('LINE'); await tick(); await h.click(0, 0); await h.click(10, 0); h.eng.text(''); await settle(); };
+  ok(!h.eng.reactHook, 'no reactor: the engine has no hook');
+  await load('cmd.lsp', `(defun started (r l) (princ (strcat "\\nSTART " (car l) " " (vlr-data r))))
+    (defun ended (r l) (princ (strcat "\\nEND " (car l))))
+    (defun gone (r l) (princ (strcat "\\nCANCELLED " (car l))))
+    (setq cr (vlr-command-reactor "tag" '((:vlr-commandWillStart . started) (:vlr-commandEnded . ended) (:vlr-commandCancelled . gone))))`);
+  ok(h.eng.reactHook && said(/START|END/) === 0, 'loading the reactor fires nothing for the load itself', h.log.join('|'));
+  h.log.length = 0;
+  await line();
+  ok(said(/^START LINE tag$/) === 1 && said(/^END LINE$/) === 1 && h.log.findIndex((l) => /^START/.test(l)) < h.log.findIndex((l) => /^END/.test(l)), 'LINE: start then end', h.log.join('|'));
+  h.log.length = 0;
+  h.eng.text('LINE'); await tick(); h.eng.escape(); await settle();
+  ok(said(/^CANCELLED LINE$/) === 1 && said(/^END/) === 0, 'Esc: cancelled', h.log.join('|'));
+  h.log.length = 0;
+  await run('(command "LINE" \'(0 5) \'(5 5) "")');
+  ok(said(/^START LINE tag$/) === 1 && said(/^END LINE$/) === 1, '(command …) from a routine fires too, after it', h.log.join('|'));
+  await run('(vlr-remove cr)');
+  ok(!h.eng.reactHook && Ty.show((await lisp(h, '(vlr-added-p cr)')).value ?? null) !== 'T', 'vlr-remove: not added, no hook');
+  await run('(vlr-add cr)');
+  ok(!!h.eng.reactHook && (await lisp(h, '(vlr-added-p cr)')).text === 'T' && (await lisp(h, '(vlr-data cr)')).text === '"tag"', 'vlr-add puts it back; vlr-data');
+  ok((await lisp(h, '(vlr-reactors)')).text === '((:VLR-COMMAND-REACTOR #<VLR-Command-Reactor>))', 'vlr-reactors groups by type', (await lisp(h, '(vlr-reactors)')).text);
+  await run('(vlr-remove-all)');
+  h.log.length = 0;
+  await line();
+  ok(!h.eng.reactHook && said(/START|END/) === 0, 'vlr-remove-all stops them', h.log.join('|'));
+
+  // database reactor
+  await load('db.lsp', `(setq added 0 changed 0 erased 0)
+    (defun a+ (r l) (setq added (1+ added)))
+    (defun c+ (r l) (setq changed (1+ changed)))
+    (defun e+ (r l) (setq erased (1+ erased)))
+    (vlr-acdb-reactor nil (list (cons :vlr-objectAppended 'a+) (cons :vlr-objectModified 'c+) (cons :vlr-objectErased 'e+)))`);
+  const counts = async () => (await lisp(h, '(list added changed erased)')).text;
+  const before = h.doc.count();
+  h.eng.text('RECTANG'); await tick(); await h.click(20, 20); await h.click(30, 30); await settle();
+  ok(h.doc.count() === before + 1 && await counts() === '(1 0 0)', 'RECTANG: one added', await counts());
+  await run('(command "MOVE" (ssadd (entlast)) "" \'(0 0) \'(1 1))');
+  ok(await counts() === '(1 1 0)', 'MOVE: one changed', await counts());
+  h.host.selection = new Set();
+  h.eng.text('ERASE'); await tick(); h.eng.text('L'); await tick(); h.eng.text(''); await settle();
+  ok(await counts() === '(1 1 1)', 'ERASE: one erased', await counts());
+  h.eng.text('U'); await settle(); h.eng.text('REDO'); await settle();
+  ok(await counts() === '(1 1 1)', 'undo and redo fire nothing', await counts());
+  h.doc.change('GRIP', () => { const e = h.doc.all()[0]; h.doc.update(e.id, { ...e, color: 3 }); }); await settle();
+  ok(await counts() === '(1 2 1)', 'a change with no command running is reported', await counts());
+
+  // a callback that changes an object: once, no loop, one undo step with the command
+  await run('(vlr-remove-all)');
+  await load('lay.lsp', `(setq hits 0)
+    (entmake '((0 . "LAYER") (2 . "PARTS") (70 . 0) (62 . 3)))
+    (defun put (r l / d) (setq hits (1+ hits) d (entget (car l))) (entmod (subst (cons 8 "PARTS") (assoc 8 d) d)))
+    (vlr-acdb-reactor nil '((:vlr-objectAppended . put) (:vlr-objectModified . put)))`);
+  const depth = h.doc.undoStack.length;
+  await line();
+  const last = h.doc.all().at(-1);
+  ok(last.layer === 'PARTS' && (await lisp(h, 'hits')).text === '1' && h.doc.undoStack.length === depth + 1, 'entmod in a callback runs once and joins the command\'s undo step', last.layer + ' ' + (await lisp(h, 'hits')).text);
+  const n = h.doc.count(); h.eng.text('U'); await settle();
+  ok(h.doc.count() === n - 1 && (await lisp(h, 'hits')).text === '1', 'one U takes both back and fires nothing');
+
+  // object reactor
+  await run('(vlr-remove-all)');
+  await line();
+  await load('obj.lsp', `(setq m 0 x 0 other (entlast))
+    (defun om (o r p) (setq m (1+ m)))
+    (defun oe (o r p) (setq x (1+ x)))
+    (vlr-object-reactor (list (vlax-ename->vla-object other)) nil '((:vlr-modified . om) (:vlr-erased . oe)))`);
+  await line();
+  ok((await lisp(h, '(list m x)')).text === '(0 0)', 'object reactor: other objects do not fire it', (await lisp(h, '(list m x)')).text);
+  await run('(command "MOVE" (ssadd other) "" \'(0 0) \'(0 1))');
+  await run('(entdel other)');
+  ok((await lisp(h, '(list m x)')).text === '(1 1)', 'object reactor: modified and erased', (await lisp(h, '(list m x)')).text);
+
+  // errors and refusals
+  await run('(vlr-remove-all)');
+  await load('bad.lsp', `(setq good 0)
+    (defun bad (r l) (car 5))
+    (defun cmds (r l) (command "LINE" '(0 0) '(1 1) ""))
+    (defun good+ (r l) (setq good (1+ good)))
+    (vlr-command-reactor nil '((:vlr-commandEnded . bad)))
+    (vlr-command-reactor nil '((:vlr-commandEnded . cmds)))
+    (vlr-command-reactor nil '((:vlr-commandEnded . good+)))`);
+  h.log.length = 0;
+  const c0 = h.doc.count();
+  await line();
+  ok(h.doc.count() === c0 + 1 && said(/bad argument type: consp: 5/) === 1 && said(/cannot use \(command\)/) === 1 && (await lisp(h, 'good')).text === '1', 'a failing callback prints, the others run, drawing goes on; (command) is refused', h.log.join('|'));
+  s.stop(); await settle();
+  h.log.length = 0;
+  await line();
+  ok(!h.eng.reactHook && said(/bad argument/) === 0 && (await lisp(h, '(vlr-reactors)')).text === 'nil', 'stop() clears reactors', h.log.join('|'));
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

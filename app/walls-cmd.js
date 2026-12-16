@@ -297,7 +297,7 @@ export function installWallCommands(def) {
         const h = under(cur);
         return h ? wallOutline({ ...h.w, ops: [opOf(h)] }, [...c.doc.space.values()].filter(isWall).map(model).filter((o) => o && o.id !== h.w.id)) : [];
       });
-      const p = await c.point(t(isDoor ? 'plan2d.door.place' : 'plan2d.window.place', { w: width(), st: t('plan2d.st.' + style()) }), { none: true,
+      const p = await c.point(t(isDoor ? 'plan2d.door.place' : 'plan2d.window.place', { w: c.engine?.fmtDistance ? c.engine.fmtDistance(width()) : width(), st: t('plan2d.st.' + style()) }   /* FX.1268: 2'-11 7/16", as the Width option shows it */), { none: true,
         options: [opt('W', t('plan2d.opt.width')), opt('Y', t('plan2d.opt.type')), ...(isDoor ? [opt('H', t('plan2d.opt.hinge'))] : [])] });
       if (!p) break;
       if (p.option === 'W') { const v = await c.distance(t('plan2d.op.width'), { default: width() }); if (v > 0) { if (isDoor) S.doorW = v; else S.winW = v; } continue; }

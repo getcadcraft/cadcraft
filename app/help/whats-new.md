@@ -8,6 +8,16 @@ keywords: whats new, what's new, 0.12.1, patch, release notes, changelog, change
 
 This is what changed in CadCraft 0.12.1, a patch release to 0.12. It switches on a set of interface features that were finished but until now ran only in our test builds. Everything in 0.12 is still there: see What's new in 0.12 (earlier).
 
+## In the lab build (0.15)
+
+- **The drawing's location takes a coordinate system definition in XML, pasted or opened from a file, and keeps it in the drawing (DWG and DXF).** See [Map layers under the drawing](topic:map-layers).
+- **Plot to PDF can write the drawing's location into the PDF, and a PDF that carries a location can be attached in place.** See [Plot to PDF](topic:plot-pdf#put-the-location-in-the-pdf).
+- **LISP reactors: a routine can run its own function when a command starts or ends, or when objects are added, changed or erased.** See [Run LISP routines](topic:run-lisp).
+- **A drawing can use a coordinate system that has no EPSG number: paste its WKT text or open its .prj, and it is kept in the drawing (DWG and DXF).** See [Map layers under the drawing](topic:map-layers).
+- **Wiring: each wire as its own part.** With the Harness add-on, the parts list can have one line per wire, cable and harness with its own part number (W-1, C-1, H-1) that stays when wires are added or deleted; the wire list and from-to list show the same number. Help for the add-on says how.
+- **Linked drawings: attach several files in one go, with one question, one insertion point and one Undo; the Linked drawings panel has an Attach button.** See [Files, formats and saving](topic:files).
+- **Documents panel: Back up folder puts the whole project folder, history included, into one zip; Restore a backup adds what is missing and overwrites nothing.** See [Documents and revisions (the vault)](topic:documents-walkthrough).
+
 ## Fixed
 
 - **The start card.** There was no pointer over the start card: the card let the mouse through to the drawing under it. It now takes the mouse, as in the other seven apps; close the card to draw there.
@@ -43,6 +53,23 @@ This is what changed in CadCraft 0.12.1, a patch release to 0.12. It switches on
 - The add-ons on your account load in every app when you are signed in, and an add-on can no longer start twice after a reload.
 - An add-on that opens its own screen clears the start card.
 - A new version of the Problems panel, one shared pen and stylus handler, About › Report a problem that can add the steps you took, the icon set on every button, and larger icons in the browser tab.
+
+## In the 0.15 lab build
+
+- **Copy files to another project.** Documents panel: tick files and choose {{ui:Copy to another project…}}, with the files they use if you like. Nothing there is replaced. See [Copy files to another project](topic:documents-walkthrough#copy-files-to-another-project).
+- **Move several files into a folder.** Documents panel: tick files and choose {{ui:Move to folder…}}; history and revisions go with them. See [Move files into a folder](topic:documents-walkthrough#move-files-into-a-folder).
+- **3D solids inside blocks are shown on the 3D tab**, once for every place the block is inserted, turned, mirrored and nested ones included. See [Model in 3D](topic:3d-solids).
+- Harness in 3-D: a turn tighter than the bend radius is opened out where there is room, and clips are drawn as saddles in the panel's picture. Points and clips are typed in CadCraft.
+- Harness in 3-D: place a splice or an inline device such as a fuse on a bundle with a slider; the wire list shows each wire in pieces, and the parts list counts them.
+- Harness in 3-D: a route can be a hose, a ribbon cable or a strip with its own size and smallest bend radius; flat ones lie on the faces they follow, and lengths and cut lengths are listed by kind.
+
+- **Documents panel: Archive puts a file away without deleting it; Show archived lists such files and Bring back returns one.** See [Documents: check out, revisions and release](topic:documents).
+- **Documents panel: a search box finds files by name, folder, number or state across every folder of the project.** See [Documents: check out, revisions and release](topic:documents).
+- CadCraft keeps the Annotative tick of text and dimension styles in DWG and DXF. See [Text styles](topic:text-styles).
+- CadCraft: objects made by other programs' add-ons are drawn from the picture saved with them, and can be selected, moved and plotted.
+- PartCraft and CadCraft: the font list writes your own words in each font (here: in the paragraph text box). See [Format paragraph text](topic:format-paragraph-text).
+- Command line: `cadcraft run` takes many drawings and a folder, runs the script on each and ends with one exit code.
+- CadCraft: QR codes made by QRCODE now draw two small squares that were left blank beside the corner marks, so more scanners read small codes. Edit a code made earlier to redraw it.
 
 ## In the 0.14 lab build
 

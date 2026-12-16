@@ -42,9 +42,9 @@ import { tieToWalls } from './dims-assoc.js';
 import { textUnitOf, withTextUnit, textUnitMm } from './dimstyle.js';
 import { sheetContents, defaultPaper, makePaper, aimViewport, modelExtents, scaleLabel } from './sheets.js';
 import { defaultAttrs, attrRows, nextNumber, oneLine } from './attrs.js';
-import { planCopy, applyCopy } from './blockcopy.js';
+import { planCopy, applyCopy, unitWord } from './blockcopy.js';
 import { ensureLibraryBlock, libraryAttrs, stretchRefused } from './libplace.js';
-import { Clipboard, makeClip, basePoint, pastePreview, pasteClip } from './clipboard.js';
+import { Clipboard, makeClip, basePoint, pastePreview, pasteClip, pasteScale, pasteMatrix } from './clipboard.js';
 import { wblockDoc } from './wblock.js';
 import { withPlain } from './mtext.js';
 import * as TS from './textstyles.js';
@@ -75,6 +75,7 @@ import { limitsOf, insideLimits, limitsPatch, defaultLimits, CHECKED } from './l
 import { formatLength, formatArea, parseLength, readLength, readNumber, readAngle, tAngle, fmtAngle, aunitCode, isArithmetic, calcMessage, unitsOf, LUNITS, isImperialFormat, lunitCode, mmPerDrawingUnit } from './units.js';
 import { install3d } from './commands3d.js';
 import { installLayerTools } from './layertools.js';
+import { installLayerMove } from './layermove-cmds.js';   // 0.15 VX.2: LAYMCH, COPYTOLAYER
 import { installProps } from './propcmds.js';
 import { installLisp } from './lisp/install.js';
 import { isXrefRoot } from './xref.js';
@@ -90,7 +91,7 @@ import { retype } from './keylayout.js';   // ORS.25: a word typed with a non-La
 import { openVis, closeVis, switchState, hideIds, showFi, hiddenParts, newState, renameState, deleteState, syncCurrent } from './visedit.js';
 import { faceDrawing, activeUcs, toWorld as ucsToWorld, toUcs, vecToUcs, vecToWorld, setUcs, threePoint, fromObject, cleanUcs, ucsData, turnedUcs, UCS_NAME_RE } from './ucs.js';
 import { ucsFace } from './ucs-face-cmd.js';   // MW.280: UCS Face
-import { alignMatrix, alignMoves, distributeMoves } from './align.js';   // 0.6 DF.2
+import { alignMatrix, alignMoves, distributeMoves, bestFit, affineExact, samePoint } from './align.js';   // 0.6 DF.2, MW.853
 import { pruneBp, cloneBp } from './blockparams.js';   // 0.10 SU.1804
 import { splitConstruction, openConstruction } from './bconstruct.js';   // ORS2.9
 import { placementOf, editedRef, syncBlock, attdefsDiffer, applyAttdefs, hasAttributes, refsOf } from './attedit.js';   // 0.6 DF.5
@@ -101,9 +102,9 @@ import { isoState } from './isodraft.js';   // ORS.10: ELLIPSE offers Isocircle 
 import { expandGroups, clickGroups } from './groups.js';   // ORS.8: a pick or a window brings the rest of a selectable group (PICKSTYLE)
 
 /** FX.34: the object snap words AutoCAD takes at a point prompt: three letters or more of the name (mid, midp, end, cen, int, per …). */
-const SNAP_WORDS = [['end', 'endpoint'], ['mid', 'midpoint'], ['cen', 'center'], ['qua', 'quadrant', 'quad'], ['int', 'intersection'], ['per', 'perpendicular', 'perp'],
+const SNAP_WORDS = [['end', 'endpoint'], ['mid', 'midpoint'], ['cen', 'center'], ['gce', 'geometric center', 'gcen', 'gcenter'], ['qua', 'quadrant', 'quad'], ['int', 'intersection'], ['per', 'perpendicular', 'perp'],
   ['tan', 'tangent'], ['nea', 'nearest', 'near'], ['nod', 'node'], ['ins', 'insertion'], ['non', 'none']];
-const SNAP_KIND_OF = { end: 'end', mid: 'mid', cen: 'cen', qua: 'quad', int: 'int', per: 'perp', tan: 'tan', nea: 'near', nod: 'node', ins: 'ins', non: 'none' };
+const SNAP_KIND_OF = { end: 'end', mid: 'mid', cen: 'cen', gce: 'gcen', qua: 'quad', int: 'int', per: 'perp', tan: 'tan', nea: 'near', nod: 'node', ins: 'ins', non: 'none' };
 export function snapWord(text) {
   const w = String(text || '').trim().toLowerCase();
   if (w.length < 3 || !/^[a-z]+$/.test(w)) return null;
@@ -134,7 +135,7 @@ export class Engine {
     this.lastPoint = null;     // for @ input
     this.base = null;          // rubber-band base (ortho and direct distance use it)
     this.previewFn = null;
-    this.rawMode = false; this.rawQueue = []; this.rawCancel = false; this.rawLastMove = null;   // MW.411: a LISP routine in a grread loop
+    this.rawMode = false; this.rawQueue = []; this.rawCancel = false; this.rawLastMove = null; this.rawPress = false; this.dragState = null; this.moveHook = null;   // MW.411: a LISP routine in a grread loop; VX.4: press / release events, a drag in progress, the pointer tool's move hook
     this.clipboard = host.clipboard || new Clipboard(null);
     this.c = this.api();
   }
@@ -143,8 +144,8 @@ export class Engine {
   get expects() { return this.waiting?.kind || null; }
 
   /** Start a command by name or alias. */
-  async run(name) {
-    const cmd = lookup(name);
+  async run(name, direct = null) {
+    const cmd = direct || lookup(name);   // direct: runTool's own command, never in the registry (VX.4)
     if (!cmd) { this.host.print(t('cmd.unknown', { name: String(name).toUpperCase() })); return; }
     if (this.running) { this.escape(); await this.done; }
     if (!cmd.noRepeat) this.last = cmd.name;
@@ -155,15 +156,21 @@ export class Engine {
     if (!cmd.quiet) this.host.print(t('cmd.echo', { name: cmd.name }));   // MW.179: an internal step (the right-button drag) is not echoed
     const mark = this.doc.mark();
     this.cmdMark = mark;
-    let finish;
+    this.reactHook?.begin();   // MW.789: LISP reactors (lisp/react-watch.js); unset unless a routine added one
+    let finish, outcome = 'ended';
     this.done = new Promise((r) => { finish = r; });
     try {
       await cmd.fn(this.c, this);
     } catch (err) {
-      if (err instanceof Cancel) this.host.print('*Cancel*');
+      outcome = err instanceof Cancel ? 'cancelled' : 'failed';
+      if (err instanceof Cancel) { if (!cmd.tool) this.host.print('*Cancel*'); }
       else { this.host.print('Error: ' + err.message); console.error(err); }
     } finally {
-      this.doc.squash(mark, cmd.name);
+      if (!cmd.tool) this.doc.squash(mark, cmd.name);   // a pointer tool (VX.4) makes many undo steps of its own: they stay separate
+      if (this.reactHook) {   // MW.789: the callbacks run now, after the command and before the next one can start
+        this.waiting = null; this.chain = null; this.base = null; this.previewFn = null; this.host.preview([]);
+        await this.reactHook.after(cmd, outcome, mark);
+      }
       this.running = null;
       this.waiting = null;
       this.rawReset();           // MW.411
@@ -178,6 +185,9 @@ export class Engine {
     }
   }
 
+  /** VX.4 (pointer-grab.js): run an add-on's pointer tool as the running command; `fn(c)` waits in c.grab(). It is in no registry and leaves no undo step of its own. */
+  runTool(name, fn) { return this.run(name, { name, fn, aliases: [], hidden: true, quiet: true, noRepeat: true, keepSelection: true, tool: true }); }
+
   // ---- input ----
   /** `src.script`: input a script, LISP or a toolbar macro sends: the built-in English option letters only (OPT.1). */
   text(raw, src = {}) {
@@ -191,6 +201,7 @@ export class Engine {
       return this.run(lookup(typed) ? typed : retype(typed, (x) => !!lookup(x), this.host.keyHint?.(s)) || typed);
     }
     const w = this.waiting;
+    if (w.kind === 'grab') { w.opts.onText?.(typed); return; }   // VX.4: a pointer tool takes typed text itself (Enter comes as '')
     if (w.kind === 'raw') return this.resolve(typed ? { type: 'key', code: typed.codePointAt(0) } : { type: 'enter' });   // MW.411: a LISP routine following the pointer (grread)
     // FX (Imtaar m-1910/s-2586): Enter on a text prompt that shows <default> takes that default (MAKEVIEWPORT layout and scale)
     if (w.kind === 'string') return this.resolve(s === '' && typeof w.opts.default === 'string' && w.opts.default !== '' ? w.opts.default : s);
@@ -198,7 +209,7 @@ export class Engine {
     // FROM (customer report 2026-11-20), TT, TRACKING and the point filters (MW.200): words every point prompt takes
     if (w.kind === 'point' && this.pointModifier(w, typed)) return;
     // Enter where a point or an object is required (and there is no default) ends the command
-    if (!typed && (w.kind === 'point' || w.kind === 'entity') && !w.opts.none && w.opts.default === undefined) { this.escape(); return; }
+    if (!typed && (w.kind === 'point' || w.kind === 'entity' || w.kind === 'drag') && !w.opts.none && w.opts.default === undefined) { this.escape(); return; }
     if (!typed) return this.resolve(w.opts.none === false ? undefined : (w.opts.default !== undefined ? w.opts.default : null));
     const opt = mo(typed, w.opts.options);
     if (opt) return this.resolve({ option: opt.key });
@@ -216,6 +227,11 @@ export class Engine {
         if (p) return this.resolve(p);
         const why = this.pointRefusal(typed);   // arithmetic in a coordinate that went wrong (0.6 DF.3): say where
         if (why) return this.refuse(why);
+        break;
+      }
+      case 'drag': {   // VX.4: a typed point answers like a click (down = up)
+        const p = this.parsePoint(typed);
+        if (p) return this.resolve({ down: p, up: p, dragged: false });
         break;
       }
       case 'distance': {
@@ -516,9 +532,10 @@ export class Engine {
     return true;
   }
   /** MW.411: the routine's grread loop is over (end, error, Esc): events kept for it are dropped. */
-  rawReset() { this.rawMode = false; this.rawQueue = []; this.rawCancel = false; this.rawLastMove = null; }
+  rawReset() { this.rawMode = false; this.rawQueue = []; this.rawCancel = false; this.rawLastMove = null; this.rawPress = false; this.dragState = null; }
   /** MW.411: the pointer moved (world units). A tracking raw wait gets at most one move per animation frame, the latest position. */
   rawMove(point) {
+    this.moveHook?.(point);   // VX.4: a pointer tool (pointer-grab.js) hears each move the drawing's pointer code has resolved
     this.rawLastMove = { x: point.x, y: point.y };
     if (this.waiting?.kind === 'raw' && this.waiting.opts.track) this.rawFlush();
   }
@@ -554,7 +571,7 @@ export class Engine {
   /** Rubber-band entities for the cursor (the host calls it on every move). */
   preview(cursor) {
     let out;
-    try { out = this.previewFn ? this.previewFn(cursor) || [] : []; } catch { out = []; }
+    try { out = this.previewFn ? this.previewFn(cursor, this.dragState) || [] : []; } catch { out = []; }
     const tk = this.waiting?.tk;   // MW.200: the steps TRACKING has taken so far
     return tk?.pts.length && cursor ? [...out, { type: 'poly', closed: false, pts: [...tk.pts, cursor].map((p) => ({ x: p.x, y: p.y, b: 0 })) }] : out;
   }
@@ -743,7 +760,7 @@ export class Engine {
       this.base = opts.base || null;
       this.host.prompt(this.promptText());
       if (kind === 'raw') {   // MW.411
-        this.rawMode = true;
+        this.rawMode = true; this.rawPress = !!opts.press;   // VX.4: press: true also reports 'down' and 'up'
         const w = this.waiting;
         if (this.rawCancel) { this.rawCancel = false; queueMicrotask(() => { if (this.waiting === w) this.escape(); }); }
         else if (this.rawQueue.length) { const ev = this.rawQueue.shift(); queueMicrotask(() => { if (this.waiting === w) this.resolve(ev); }); }
@@ -765,6 +782,10 @@ export class Engine {
       entity: (prompt, opts) => ask('entity', prompt, opts),
       /** MW.411: the next raw event: { type: 'move' | 'pick', point } | { type: 'key', code } | { type: 'enter' } | { type: 'menu' }; Esc rejects with Cancel. */
       raw: (opts = {}) => ask('raw', '', opts),
+      /** VX.4: press, drag, release → { down: {x, y}, up: {x, y}, dragged, option? } (a click: dragged false, up = down). Options: base, options, none, default, snap is always on as for a point. c.preview(fn(cursor, drag)) gets drag = { down, dragged } while the button is held. */
+      drag: (prompt, opts = {}) => ask('drag', prompt, opts),
+      /** VX.4: the pointer tool's wait (pointer-grab.js): never resolves; Escape, another command or stop() ends it with Cancel. */
+      grab: (opts = {}) => ask('grab', '', opts),
       /** Objects to work on: the current selection (noun-verb), else ask until Enter. */
       /**
        * Objects to work on: the current selection (noun-verb), else ask until Enter. Besides clicks and windows the
@@ -1802,6 +1823,95 @@ def('ALIGN', ['AL'], async (c) => {
   c.print(t('cmd.align.done', { objects: t('cmd.n.objects', { n: src.length }) }));
 }, { helpKey: 'cmd.align.help' });
 
+// ---- BESTFIT (MW.853, align.js bestFit): move a drawing onto surveyed points over any number of pairs ----
+const fitNum = (n, places = 4) => (Math.abs(n) < 0.5 * 10 ** -places ? '0' : String(Number(n.toFixed(places))));
+
+/** The objects an affine fit cannot keep exact, as "1 Circle, 2 Text"; '' when all can. */
+function inexact(list) {
+  const kinds = new Map();
+  let n = 0;
+  for (const e of list) {
+    if (affineExact(e)) continue;
+    const name = e.type === 'poly' && !e.ext ? t('cmd.bestfit.curvedpoly') : typeName(e);
+    kinds.set(name, (kinds.get(name) || 0) + 1);
+    n++;
+  }
+  return n ? t('cmd.bestfit.refuse', { n, kinds: [...kinds].map(([k, v]) => v + ' × ' + k).join(', ') }) : '';
+}
+
+/** A fit as words, for the command line and the panel. */
+function fitState(src, pairs, method, unit, use) {
+  const fit = bestFit(pairs, { method, unit, use });
+  const st = { method, unit, fit, lines: [], refusal: '', rows: pairs.map((_, i) => ({ n: i + 1, used: use[i], dx: '', dy: '', d: '' })) };
+  if (fit.error) { st.refusal = t('cmd.bestfit.err.' + fit.error); return st; }
+  st.scale = method === 'affine' ? t('cmd.bestfit.scalexy', { x: fitNum(fit.scaleX, 8), y: fitNum(fit.scaleY, 8) }) : fitNum(fit.scale, 8);
+  st.rotation = fitNum(deg(fit.rotation), 6) + '°';
+  st.shear = method === 'affine' ? fitNum(deg(fit.shear), 6) + '°' : '';
+  st.rms = fitNum(fit.rms);
+  st.rows = fit.residuals.map((r, i) => ({ n: i + 1, used: r.used, dx: fitNum(r.dx), dy: fitNum(r.dy), d: fitNum(r.d) }));
+  if (method === 'affine') st.refusal = inexact(src);
+  st.lines = [
+    t('cmd.bestfit.head', { method: t('cmd.bestfit.method.' + (method === 'affine' ? 'affine' : unit ? 'unit' : 'helmert')), used: fit.count, total: pairs.length }),
+    t('cmd.bestfit.scale', { scale: st.scale }),
+    t('cmd.bestfit.rotation', { angle: st.rotation }),
+    ...(st.shear ? [t('cmd.bestfit.shear', { angle: st.shear })] : []),
+    ...st.rows.map((r) => t(r.used ? 'cmd.bestfit.pair' : 'cmd.bestfit.pair.out', r)),
+    t('cmd.bestfit.rms', { rms: st.rms }),
+    ...(st.refusal ? [st.refusal] : []),
+  ];
+  return st;
+}
+
+def('BESTFIT', ['BFIT'], async (c) => {
+  const ids = await c.select();
+  if (!ids.size) return;
+  const src = [...ids].map((id) => c.doc.get(id)).filter(Boolean);
+  const moved = (m) => src.slice(0, 2000).map((e) => txEntity(e, m));
+  const pairs = [];
+  for (;;) {
+    const i = pairs.length;
+    const s = await c.point(t('cmd.bestfit.source', { n: i + 1 }), { none: true });
+    if (!s) {
+      if (i >= 2) break;
+      if (!i) return;
+      c.print(t('cmd.bestfit.two'));
+      continue;
+    }
+    const twin = pairs.findIndex((p) => samePoint(p.s, s));
+    if (twin >= 0) { c.print(t('cmd.bestfit.same', { n: twin + 1 })); continue; }
+    c.preview(null);
+    const d = await c.point(t('cmd.bestfit.dest', { n: i + 1 }), { base: s });
+    pairs.push({ s: { x: s.x, y: s.y }, d: { x: d.x, y: d.y } });
+    const f = bestFit(pairs);   // the objects follow what is known so far
+    c.preview(f.error ? null : () => moved(f.matrix));
+  }
+  const use = pairs.map(() => true);
+  let method = c.engine.fitMethod || 'helmert', unit = !!c.engine.fitUnit;
+  const panel = c.host.bestFit;
+  try {
+    for (;;) {
+      const st = fitState(src, pairs, method, unit, use);
+      for (const line of st.fit.error ? [st.refusal] : st.lines) c.print(line);
+      panel?.show(st);
+      c.preview(st.refusal ? null : () => moved(st.fit.matrix));
+      const r = await c.keyword(t('cmd.bestfit.ask'), {
+        options: [opt('A', 'Apply'), opt('E', 'mEthod'), opt('H', 'Holdscale'), opt('C', 'Cancel')], default: 'A',
+        accept: (s) => (/^\d+$/.test(s) && +s >= 1 && +s <= pairs.length ? +s : null),
+      });
+      if (r?.option === '_typed') { use[r.value - 1] = !use[r.value - 1]; continue; }
+      const k = kw(r, 'A');
+      if (k === 'E') { method = method === 'affine' ? 'helmert' : 'affine'; c.engine.fitMethod = method; continue; }
+      if (k === 'H') { if (method === 'affine') c.print(t('cmd.bestfit.hold.affine')); else { unit = !unit; c.engine.fitUnit = unit; } continue; }
+      if (k === 'C') { c.print(t('cmd.bestfit.cancelled')); return; }
+      if (st.refusal) continue;   // nothing to apply: the reason is printed again above the next question
+      c.preview(null);
+      apply(c, src, st.fit.matrix, false);
+      c.print(t('cmd.bestfit.done', { objects: t('cmd.n.objects', { n: src.length }) }));
+      return;
+    }
+  } finally { panel?.close(); }
+}, { helpKey: 'cmd.bestfit.help' });
+
 /** Move each object by its vector (one undo step: the command's). */
 function moveBy(c, moves, label) {
   if (!moves.size) return 0;
@@ -1949,10 +2059,11 @@ def('PASTECLIP', [], async (c) => {
   const base = basePoint(clip, c.host.settings?.pasteBase);
   const look = pastePreview(clip);
   c.engine.lastPoint = base;
-  c.preview((cur) => look.map((e) => txEntity(e, mTranslate(cur.x - base.x, cur.y - base.y))));
+  const s = pasteScale(c.doc, clip);
+  c.preview((cur) => look.map((e) => txEntity(e, pasteMatrix(cur.x - s * base.x, cur.y - s * base.y, s))));
   const p = await c.point(t('cmd.pasteclip.specify_insertion_point'));
   c.preview(null);
-  finishPaste(c, clip, p.x - base.x, p.y - base.y, 'PASTECLIP');
+  finishPaste(c, clip, p.x - s * base.x, p.y - s * base.y, 'PASTECLIP');
 }, { keepSelection: true, helpKey: 'cmd.pasteclip.paste_clipboard_follows_cursor' });
 
 def('PASTEORIG', [], async (c) => {
@@ -2092,14 +2203,14 @@ def('SELECT', [], async (c) => {
 
 
 /** MW.530: the moved copies, and with them what constrained geometry does as they go (the old preview when nothing is held or the setting is off). */
-function followed(c, moved, st, copy) {
+export function followed(c, moved, st, copy) {
   if (copy || c.host.settings?.solveDrag === 'off' || !c.doc.constraints?.length) return moved.map((m) => m.entity);
   const out = dragPreview(c.doc, moved, st, (s) => c.host.statusLine?.(s));
   return out || moved.map((m) => m.entity);
 }
 
 /** Move or copy objects through m, as one change. `after(pairs)` runs inside it, pairs = [[source id, result id]]. */
-function apply(c, src, m, copy, after = null) {
+export function apply(c, src, m, copy, after = null) {
   let kept = 0;
   c.doc.change(copy ? 'COPY' : 'MOVE', () => {
     const pairs = [];
@@ -2351,7 +2462,9 @@ def('LENGTHEN', ['LEN'], async (c) => {
 // ---- JOIN and MATCHPROP ----
 
 def('JOIN', ['J'], async (c) => {
-  const ids = await c.select(t('cmd.join.select'));
+  const one = c.host.selection?.size === 1;
+  let ids = await c.select(t('cmd.join.select'));
+  if (one && ids.size === 1) ids = new Set([...ids, ...await c.select(t('cmd.join.select'), { fresh: true })]);   // one object was already selected (the object menu's Join): ask what to join to it
   if (ids.size < 2) { if (ids.size) c.print(t('cmd.join.two')); return; }
   const ents = [...ids].map((id) => c.doc.get(id)).filter(Boolean);
   const r = joinEntities(ents);
@@ -3463,6 +3576,14 @@ def('LWDISPLAY', ['LWT'], async (c) => {
   if (k === 'ON' || k === 'OFF') c.host.setToggle('lwt', k === 'ON');
 }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.lwdisplay.help' });
 
+// ---- SHOWPLOTSTYLES (MW.849): the drawing on screen as its plot style table prints it (plotshow.js; status bar Plot styles) ----
+def('SHOWPLOTSTYLES', ['PSSHOW'], async (c) => {
+  if (!c.host.setPlotShow) { c.print(t('plotshow.browser')); return; }
+  const r = await c.keyword(t('plotshow.ask'), { options: [opt('ON', 'ON'), opt('OFF', 'OFF')], default: c.host.plotShown() ? 'ON' : 'OFF' });
+  const k = typeof r === 'string' ? r : r?.option;
+  if (k === 'ON' || k === 'OFF') c.host.setPlotShow(k === 'ON');
+}, { noRepeat: true, keepSelection: true, helpKey: 'plotshow.help' });
+
 // ---- UNITS: how lengths are written and typed (units.js) ----
 
 const LUNIT_OPTS = [['S', 1, 'opt.lunit.scientific'], ['D', 2, 'opt.lunit.decimal'], ['E', 3, 'opt.lunit.engineering'], ['A', 4, 'opt.lunit.architectural'], ['F', 5, 'opt.lunit.fractional']];
@@ -3507,7 +3628,7 @@ def('UNITS', ['UN', 'DDUNITS'], async (c) => {
   if (isImperialFormat(r.lunits)) {
     c.print(t('cmd.units.typing'));
     c.print(t('cmd.units.angles'));   // 2026-12-11 (m-1967): a person read the angle beside a length as "still in degrees"
-    if (c.doc.meta.units && c.doc.meta.units !== 'inches') c.print(t('cmd.units.inches', { units: c.doc.meta.units }));
+    if (c.doc.meta.units && c.doc.meta.units !== 'inches') c.print(t('cmd.units.inches', { units: unitWord(c.doc.meta.units) }));
   }
 }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.units.help' });
 
@@ -4747,7 +4868,7 @@ def('DIST', ['DI'], async (c) => {
   const a = await c.point(t('cmd.mea.p1'));
   c.preview((cur) => [{ type: 'line', x1: a.x, y1: a.y, x2: cur.x, y2: cur.y }]);
   const b = await c.point(t('cmd.mea.p2'), { base: a });
-  c.print(tAngle('cmd.mea.dist', { d: fmtLen(c, dist(a, b)), dx: fmtLen(c, b.x - a.x), dy: fmtLen(c, b.y - a.y) }, c.doc.meta, deg(normAngle(angleOf(a, b)))));
+  c.print(tAngle('cmd.mea.dist', { d: readOut(c, dist(a, b)), dx: readOut(c, b.x - a.x), dy: readOut(c, b.y - a.y) }, c.doc.meta, deg(normAngle(angleOf(a, b)))));
 }, { helpKey: 'cmd.dist.distance_angle_between_two' });
 
 // ---- AREA and MEASUREGEOM ----
@@ -4755,6 +4876,11 @@ def('DIST', ['DI'], async (c) => {
 /** A length / an area in the drawing's format (UNITS; units.js). */
 const fmtLen = (c, n) => formatLength(n, unitsOf(c.doc.meta));
 const fmtArea = (c, n) => formatArea(n, unitsOf(c.doc.meta));
+/** What an inquiry (DIST, AREA, MEASUREGEOM) says: in a US survey feet drawing the number carries its unit, so it is not taken for
+ *  international feet. Model space and a numeric format only (feet-and-inches formats read one drawing unit as one inch). */
+const usSurvey = (c) => c.doc.meta.units === 'ussurveyfeet' && !c.doc.layout && !isImperialFormat(unitsOf(c.doc.meta).lunits);
+const readOut = (c, n) => (usSurvey(c) ? t('units.usft.length', { v: fmtLen(c, n) }) : fmtLen(c, n));
+const readArea = (c, n) => (usSurvey(c) ? t('units.usft.area', { v: fmtArea(c, n) }) : fmtArea(c, n));
 
 /** Area and perimeter of points picked one by one (Enter closes the outline). → { area, perimeter } | null */
 async function areaByPoints(c, first) {
@@ -4769,7 +4895,7 @@ async function areaByPoints(c, first) {
   c.preview(null);
   if (pts.length < 3) { c.print(t('cmd.area.few')); return null; }
   const m = polygonMeasure(pts);
-  c.print(t('cmd.area.result', { area: fmtArea(c, Math.abs(m.area)), perimeter: fmtLen(c, m.perimeter) }));
+  c.print(t('cmd.area.result', { area: readArea(c, Math.abs(m.area)), perimeter: readOut(c, m.perimeter) }));
   return { area: Math.abs(m.area), perimeter: m.perimeter };
 }
 
@@ -4778,13 +4904,13 @@ function areaOfObject(c, e) {
   const m = entityArea(e);
   if (!m) { c.print(t('cmd.area.noarea')); return null; }
   const key = m.kind === 'circle' ? 'cmd.area.result.circle' : m.kind === 'open' ? 'cmd.area.result.open' : 'cmd.area.result';
-  c.print(t(key, { area: fmtArea(c, m.area), perimeter: fmtLen(c, m.perimeter) }));
+  c.print(t(key, { area: readArea(c, m.area), perimeter: readOut(c, m.perimeter) }));
   return m.area;
 }
 
 def('AREA', ['AA'], async (c) => {
   let mode = null, total = 0;   // null, 'add' or 'sub' (a running total)
-  const tally = (a) => { if (a === null || !mode) return; total += mode === 'add' ? a : -a; c.print(t('cmd.area.total', { area: fmtArea(c, total) })); };
+  const tally = (a) => { if (a === null || !mode) return; total += mode === 'add' ? a : -a; c.print(t('cmd.area.total', { area: readArea(c, total) })); };
   for (;;) {
     const options = [opt('O', t('opt.object')), ...(mode !== 'add' ? [opt('A', t('opt.addarea'))] : []), ...(mode !== 'sub' ? [opt('S', t('opt.subarea'))] : [])];
     const prompt = (mode ? '(' + t(mode === 'add' ? 'cmd.area.mode.add' : 'cmd.area.mode.sub') + ') ' : '') + t('cmd.area.first');
@@ -4820,13 +4946,13 @@ def('MEASUREGEOM', ['MEA'], async (c) => {
       c.preview((cur) => [{ type: 'line', x1: a.x, y1: a.y, x2: cur.x, y2: cur.y }]);
       const b = await c.point(t('cmd.mea.p2'), { base: a });
       c.preview(null);
-      c.print(t('cmd.mea.dist', { d: fmtLen(c, dist(a, b)), ang: fmt(deg(normAngle(angleOf(a, b)))), dx: fmtLen(c, b.x - a.x), dy: fmtLen(c, b.y - a.y) }));
+      c.print(t('cmd.mea.dist', { d: readOut(c, dist(a, b)), ang: fmt(deg(normAngle(angleOf(a, b)))), dx: readOut(c, b.x - a.x), dy: readOut(c, b.y - a.y) }));
     } else if (o === 'R') {
       for (;;) {
         const pick = await c.entity(t('cmd.mea.arc'));
         const e = c.doc.get(pick.id);
         if (e.type !== 'arc' && e.type !== 'circle') { c.print(t('cmd.mea.arc.only')); continue; }
-        c.print(t('cmd.mea.radius', { r: fmtLen(c, e.r), d: fmtLen(c, 2 * e.r) }));
+        c.print(t('cmd.mea.radius', { r: readOut(c, e.r), d: readOut(c, 2 * e.r) }));
         break;
       }
     } else if (o === 'A') {
@@ -5042,6 +5168,7 @@ installParametric(commandRegistry.add, commandRegistry.option);
 
 // ---- layers by pick: LAYISO LAYUNISO LAYOFF LAYFRZ LAYMCUR LAYON LAYTHW (layertools.js)
 installLayerTools(commandRegistry.add, commandRegistry.option);
+installLayerMove(commandRegistry.add);   // 0.15 VX.2
 
 // ---- the Properties panel: PROPERTIES PROPERTIESCLOSE QPMODE _PROPPICK (propcmds.js, session cad-props)
 installProps(def, opt);

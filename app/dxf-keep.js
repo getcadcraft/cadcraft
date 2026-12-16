@@ -35,8 +35,8 @@ function nv(c, v) {
 const STD_TABLES = new Set(['VPORT', 'LTYPE', 'LAYER', 'STYLE', 'VIEW', 'UCS', 'APPID', 'DIMSTYLE', 'BLOCK_RECORD']);
 const NAMED_TABLES = ['LAYER', 'STYLE', 'DIMSTYLE', 'LTYPE', 'APPID', 'BLOCK_RECORD', 'VPORT', 'VIEW', 'UCS'];
 // objects the writer makes again by itself (or that make no sense without the thing they were made for)
-const REGEN = new Set(['LAYOUT', 'PDFDEFINITION', 'SCALE', 'GEODATA', 'GROUP', 'SPATIAL_FILTER', 'ACDBDICTIONARYWDFLT', 'ACDBPLACEHOLDER']);
-const REGEN_ROOT_KEYS = new Set(['ACAD_GROUP', 'ACAD_LAYOUT', 'ACAD_MLINESTYLE', 'ACAD_PLOTSTYLENAME', 'ACAD_SCALELIST', 'ACAD_PDFDEFINITIONS']);
+const REGEN = new Set(['LAYOUT', 'PDFDEFINITION', 'IMAGEDEF', 'IMAGEDEF_REACTOR', 'RASTERVARIABLES', 'SCALE', 'GEODATA', 'GROUP', 'SPATIAL_FILTER', 'ACDBDICTIONARYWDFLT', 'ACDBPLACEHOLDER']);
+const REGEN_ROOT_KEYS = new Set(['ACAD_GROUP', 'ACAD_LAYOUT', 'ACAD_MLINESTYLE', 'ACAD_PLOTSTYLENAME', 'ACAD_SCALELIST', 'ACAD_PDFDEFINITIONS', 'ACAD_IMAGE_DICT', 'ACAD_IMAGE_VARS']);
 // dictionaries the writer makes again from what it models (a clipped reference's filter chain, the model space's location dictionary): never kept
 const REGEN_DICT_KEYS = new Set(['ACAD_FILTER', 'SPATIAL', 'ACAD_GEOGRAPHICDATA']);
 // sections that are not kept: the thumbnail is made again (thumbnail.js); ACDSDATA holds the solid models of 3DSOLID entities, which a DXF here does not carry

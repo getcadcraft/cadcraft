@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * test-drawing-sheets.mjs — 0.15 MW.654: the sheet sizes (drawing-papers.js), the PNG pixel size and resolution
- * (drawing-png.js), the dimension text height and the model line colors on a composed sheet, in the PDF, SVG, DXF and DWG,
+ * (drawing-png.js), the dimension text height, the view label height (MW.724) and the model line colors on a composed sheet, in the PDF, SVG, DXF and DWG,
  * and reading them from a file.
  *   node tools/partcraft-test/test-drawing-sheets.mjs
  */
@@ -91,6 +91,44 @@ ok(!('textHeight' in read({ textHeight: 100 })) && !('textHeight' in read({})), 
 const both = compose({ textHeight: 5, dims: rd.dims });
 ok(both.dims.length === 1 && both.texts.some((x) => x.text === '120' && x.size === 3.5) && both.texts.some((x) => x.text === '120' && x.size === 5), 'the dimension at 3.5 keeps its own beside the 5 mm ones');
 
+// ---- view label height (MW.724)
+ok(read({ labelHeight: 7 }).labelHeight === 7 && read({ labelHeight: 2.5 }).labelHeight === 2.5 && read({ labelHeight: 10 }).labelHeight === 10, 'label height: read, limits included');
+ok([2.4, 10.1, 3.5, NaN, '7', null].every((v) => !('labelHeight' in read({ labelHeight: v }))), 'label height: out of range, not a number and 3.5 are not kept');
+const withDetail = (extra) => compose({ detail: { of: 'front', at: [(data.views.front.box.u0 + data.views.front.box.u1) / 2, (data.views.front.box.v0 + data.views.front.box.v1) / 2], r: 12, scale: 2 }, ...extra });
+const names = (q) => q.texts.filter((x) => /^(Front|Section A-A|Detail B|A|B)\b/.test(x.text));
+const l35 = withDetail({}), l7 = withDetail({ labelHeight: 7 });
+for (const re of [/^Front/, /^Section A-A/, /^Detail B/, /^A$/, /^B$/]) {
+  const a = l35.texts.filter((x) => re.test(x.text)), b = l7.texts.filter((x) => re.test(x.text));
+  ok(a.length && a.length === b.length && a.every((x) => x.size === 3.5) && b.every((x) => x.size === 7), 'label height 7: ' + re + ' is twice as tall (' + names(l35).map((x) => x.text) + ')');
+}
+ok(JSON.stringify(sizes(l7)) === JSON.stringify(sizes(l35)), 'label height leaves the dimension figures');
+ok(withDetail({ textHeight: 5 }).texts.filter((x) => /^Section A-A/.test(x.text)).every((x) => x.size === 3.5), 'the dimension text height does not set the names');
+const lab = (q, k) => q.viewLabels.find((v) => v.id === 'vl:' + k), word = (q, re) => q.texts.find((x) => re.test(x.text));
+const b35 = lab(l35, 'section').box, b7 = lab(l7, 'section').box, w35 = word(l35, /^Section A-A/), w7 = word(l7, /^Section A-A/);
+ok(Math.abs((b7[2] - b7[0]) - 2 * (b35[2] - b35[0])) < 1e-6 && Math.abs(b7[1] - (w7.y - 1.6)) < 1e-9 && Math.abs(b7[3] - (w7.y + 7)) < 1e-9, 'the pick box is scaled with the text');
+ok(Math.abs(w7.y - (w35.y - 3.5)) < 1e-9 && w7.y + 7 * 0.75 < l7.maps.section.y && lab(l7, 'section').rest?.[1] === -3.5 && !lab(l35, 'section').rest, 'a taller name stands lower, clear of its view');
+const hand = { layout: { section: { labelOffset: [20, -5] } } };
+ok(Math.abs(word(withDetail(hand), /^Section A-A/).y - word(withDetail({ ...hand, labelHeight: 7 }), /^Section A-A/).y) < 1e-9, 'a name put by hand keeps its place when the height changes');
+ok(sheetSvg(l7).includes('font-size="7"') || /font-size[:=]"?7\b/.test(sheetSvg(l7)), 'SVG has the 7 mm text');
+
+// a name steps below a dimension put under its view (ORS4.11), at 7 mm too, and its pick box goes with it
+for (const off of [-24, -28]) {
+  const q = compose({ labelHeight: 7, dims: [{ ...dim, off: [0, off] }] });
+  const d = q.dims[0], v = lab(q, 'front'), w = word(q, /^Front/);
+  ok(d?.box && !(d.box[0] < v.box[2] && d.box[2] > v.box[0] && d.box[1] < w.y + 0.75 * 7 && d.box[3] > w.y), 'dimension ' + off + ' under the view: the 7 mm name is clear of it (' + [w.y, d?.box] + ')');
+  ok(Math.abs(v.box[1] - (w.y - 1.6)) < 1e-9 && Math.abs((v.rest?.[1] ?? 0) - (w.y - (q.maps.front.y - 24))) < 1e-9, 'dimension ' + off + ': the pick box and the drag start are where the name is');
+}
+
+// the letter at an auxiliary view's arrow, and the view's name
+{
+  const b = data.views.front.box;
+  const auxDrawing = P.readDrawing({ section: null, detail: null, notes: [], views: [{ id: 'v1', type: 'aux', of: 'front', letter: 'C', edge: [[b.u0, b.v0], [b.u1, b.v1]] }] });
+  const auxData = D.meshViews(regen.mesh, { M, drawing: auxDrawing });
+  const at = (h) => D.composeSheet(auxData, { name: 'Plate', date: new Date('2026-12-13T00:00:00Z'), drawing: { ...auxDrawing, ...(h && { labelHeight: h }) }, model });
+  const small = at(), tall = at(7), letters = (q) => q.texts.filter((x) => x.text === 'C' && x.bold), name = (q) => q.texts.filter((x) => /^View C/.test(x.text));
+  ok(letters(small).length === 1 && letters(small)[0].size === 3.5 && letters(tall)[0]?.size === 7 && name(small)[0]?.size === 3.5 && name(tall)[0]?.size === 7, 'auxiliary view: its arrow letter and its name follow the height: ' + small.texts.filter((x) => /C/.test(x.text)).map((x) => x.text + ':' + x.size));
+}
+
 // ---- line colors
 ok(!plain.lineColors && plain.strokes.every((s) => !s.color && !s.kind), 'all black by default');
 const blue = compose({ lineColors: { hidden: '#1447b8', section: '#c0161c' } });
@@ -116,10 +154,119 @@ ok(JSON.stringify(rc.lineColors) === '{"hidden":"#1447b8"}', 'line colors are re
 
 // ---- the file version
 const saved = (d) => { const p = JSON.parse(P.toJSON(part)); p.drawing = d; return JSON.parse(P.toJSON(P.readPart(JSON.stringify(p)))).version; };
-for (const [what, d] of [['a long sheet', { sheet: 'a4x3', notes: [] }], ['a custom sheet', { sheet: 'custom:500x250', notes: [] }], ['a text height', { textHeight: 5, notes: [] }], ['a line color', { lineColors: { hidden: '#1447b8' }, notes: [] }]]) {
+for (const [what, d] of [['a long sheet', { sheet: 'a4x3', notes: [] }], ['a custom sheet', { sheet: 'custom:500x250', notes: [] }], ['a text height', { textHeight: 5, notes: [] }], ['a view label height', { labelHeight: 7, notes: [] }], ['a line color', { lineColors: { hidden: '#1447b8' }, notes: [] }]]) {
   ok(saved(d) === 64, what + ' saves as version 64 (' + saved(d) + ')');
 }
 ok(saved({ sheet: 'a1', notes: [] }) < 64, 'an ordinary sheet keeps its old version');
+
+// ---- MW.829: a view's name of the person's own
+{
+  const SC = await pc('drawing-sheet-copy.js'), { sheetDxf: dxf } = await pc('drawing-dxf.js');
+  const own = 'Housing <A> & "B" side';
+  const d = P.readDrawing({ section: { of: 'front' }, detail: null, notes: [], layout: { front: { name: own }, section: { name: 'Cut through the bore' } } });
+  ok(d.layout.front.name === own && d.layout.section.name === 'Cut through the bore', 'names are read, < and & as typed');
+  const c = MDL.cleanViewName(' one\r\ntwo\u0007 ' + 'x'.repeat(200));
+  ok(c.lines && c.cut && c.name.length <= MDL.VIEW_NAME_MAX && c.name.startsWith('one two x') && !/[\u0000-\u001f]/.test(c.name), 'a long name with a line break is cut to one line');
+  ok([...MDL.cleanViewName('😀'.repeat(100)).name].length === 80 && !MDL.cleanViewName('ab').cut && !MDL.cleanViewName('  ').name, 'cut by characters, not halves; blank is automatic');
+  ok(read({ layout: { front: { name: 'y'.repeat(200) } } }).layout.front.name.length === 80 && !read({ layout: { front: { name: ' \u0001 ' } } }).layout, 'a file name is cleaned on reading');
+  let bad = false; try { read({ layout: { front: { name: 7 } } }); } catch { bad = true; }
+  ok(bad, 'a name that is not text is refused');
+  const q = compose(d), auto = compose({ layout: undefined });
+  const has = (sh, re) => sh.texts.filter((x) => re.test(x.text)).length;
+  ok(q.texts.some((x) => x.text === own) && q.texts.some((x) => x.text === 'Cut through the bore') && !has(q, /^Front|^Section A-A/), 'the names are under the views instead of the automatic ones');
+  ok(q.texts.filter((x) => x.text === 'A').length === auto.texts.filter((x) => x.text === 'A').length && has(q, /^A$/) === 2, 'the section keeps its letters');
+  ok(compose({ ...d, viewNames: 'asme' }).texts.some((x) => x.text === 'Cut through the bore'), 'the ASME setting does not put a typed name in capitals');
+  ok(compose({ ...d, labelHeight: 7 }).texts.find((x) => x.text === own).size === 7, 'the label height applies');
+  const det = { of: 'front', at: [(data.views.front.box.u0 + data.views.front.box.u1) / 2, (data.views.front.box.v0 + data.views.front.box.v1) / 2], r: 12, scale: 2 };
+  const asme = compose({ detail: det, viewNames: 'asme', layout: { detail: { name: 'Boss, close up' } } });
+  const nm = asme.texts.find((x) => x.text === 'Boss, close up'), sc = asme.texts.find((x) => /^SCALE/.test(x.text) && nm && Math.abs(x.x - nm.x) < 1e-9 && x.y < nm.y);
+  ok(nm && sc && !asme.texts.some((x) => /^DETAIL/.test(x.text)), 'ASME detail: the typed name, and the SCALE line stays beneath it');
+  ok(compose({ detail: det, layout: { detail: { name: 'Boss' } } }).texts.some((x) => /^Boss \(/.test(x.text)), 'ISO detail: the typed name keeps the scale after it');
+  const moved = compose({ layout: { front: { name: own, labelOffset: [20, -5] } } }).texts.find((x) => x.text === own), still = q.texts.find((x) => x.text === own);
+  ok(Math.abs(moved.x - still.x - 20) < 1e-9, 'a label moved by hand stays moved');
+  ok(dxf(q).includes(own) && dxf(q).includes('Cut through the bore') && sheetSvg(q).includes('Housing &lt;A&gt; &amp;'), 'DXF and SVG carry the names');
+  const pdf = D.winAnsi(own);
+  ok(!pdf.missing && pdf.str.includes('Housing <A> &'), 'PDF text carries the name');
+  const two = JSON.parse(JSON.stringify(d));
+  const made = SC.duplicateSheet(two, 's1', { maps: q.maps, scale: q.scale });
+  ok(two.layout[made.views.front].name === own && two.layout[made.views.section].name === 'Cut through the bore', 'a duplicated sheet keeps the names');
+  const one = JSON.parse(JSON.stringify(d)), copy = MDL.copyView(one, 'front');
+  ok(one.layout[copy].name === own, 'a copied view keeps the name');
+  MDL.setViewName(one, 'front', '');
+  ok(!one.layout.front, 'an empty name is the automatic one again');
+  ok(saved(d) === 118 && saved({ layout: { front: { name: 'n' } }, notes: [] }) === 118 && saved({ layout: { front: { free: true } }, notes: [] }) < 118, 'a named view saves as version 118');
+}
+
+// ---- MW.737: the snap grid, duplicate sheet, near and far side of a circle
+{
+  const A = await pc('drawing-anchors.js'), SC = await pc('drawing-sheet-copy.js'), I = await pc('drawing-items.js');
+  ok(MDL.snapTo(14.9, 10) === 10 && MDL.snapTo(15, 10) === 20 && MDL.snapTo(-14, 10) === -10 && MDL.snapTo(0.30000000000000004, 0.1) === 0.3 && MDL.snapTo(14.9, 0) === 14.9, 'snap: to the nearest grid line, nothing with no grid');
+  const [sx, sy] = MDL.snapMove([12.5, 47], 6, 1, 10);
+  ok(12.5 + sx === 20 && 47 + sy === 50, 'snap move: the point ends on the grid');
+  ok(read({ grid: { step: 10 } }).grid.step === 10 && !('grid' in read({})), 'the grid is read');
+  let refused = 0; for (const bad of [{ step: 0 }, { step: 1000 }, { step: '10' }, {}]) { try { read({ grid: bad }); } catch { refused++; } }
+  ok(refused === 4, 'a damaged grid is refused');
+  const gridded = compose({ grid: { step: 10 } });
+  ok(JSON.stringify(gridded.strokes) === JSON.stringify(plain.strokes) && sheetSvg(gridded) === sheetSvg(plain), 'the grid puts nothing on the composed sheet (no export has it)');
+  ok(saved({ grid: { step: 10 }, notes: [] }) === 93 && saved({ notes: [] }) < 93, 'a grid saves as version 93');
+
+  // near and far: a hole and the left edge of the plate, on the top view
+  const top = plain.maps.top, pick = (mdl, uv, want) => A.pickAnchor(A.viewCandidates(mdl.ix, top.basis, {}), uv, 0.5, [want]);
+  const tb = data.views.top.box, hole = model.holes[0], c = top.project(hole.o);
+  const circle = A.stored(pick(model, [c[0] + 5, c[1]], 'circle').anchor), edge = A.stored(pick(model, [tb.u0, (tb.v0 + tb.v1) / 2 + 7], 'line').anchor);
+  ok(circle.k === 'c' && edge.k === 'l', 'picked a circle and a straight edge');
+  const measure = (tan, mdl = model, type = 'aligned', refs = [circle, edge]) => DD.measureDim({ view: 'top', type, refs, off: [0, 0], ...(tan ? { tan } : {}) }, mdl, top, data);
+  const centre = measure().value;
+  ok(measure().tangent && Math.abs(measure('near').value - (centre - 5)) < 1e-9 && Math.abs(measure('far').value - (centre + 5)) < 1e-9, 'edge to hole: near and far differ from the center by the radius: ' + [centre, measure('near').value, measure('far').value]);
+  // the ends, not only the figure: one stays on the edge, the other is on the circle's near or far side, in either order of picking
+  for (const refs of [[circle, edge], [edge, circle]]) {
+    const xs = (tan) => { const g = measure(tan, model, 'aligned', refs); return [g.a[0], g.b[0]].sort((a, b) => a - b); };
+    const [e0, c0] = xs(null), [e1, c1] = xs('near'), [e2, c2] = xs('far');
+    ok(Math.abs(e1 - e0) < 1e-9 && Math.abs(e2 - e0) < 1e-9 && Math.abs(c1 - (c0 - 5)) < 1e-9 && Math.abs(c2 - (c0 + 5)) < 1e-9, 'the edge end stays, the circle end moves by the radius (' + (refs[0] === circle ? 'circle first' : 'edge first') + ')');
+  }
+  ok(Math.abs(measure('near', model, 'h').value - (centre - 5)) < 1e-9 && Math.abs(measure('far', model, 'h', [edge, circle]).value - (centre + 5)) < 1e-9, 'level, and edge picked first, the same');
+  ok(!measure(null, model, 'v').tangent, 'along the edge there is no side to go to');
+  const part2 = JSON.parse(JSON.stringify(part)); part2.features.find((f) => f.type === 'hole').d = 16;
+  const regen2 = K.regenerate(part2, M), model2 = DD.dimModel(part2, regen2, D.partHoles(part2, regen2));
+  ok(Math.abs(measure('near', model2).value - (centre - 8)) < 1e-9 && Math.abs(measure('far', model2).value - (centre + 8)) < 1e-9, 'the hole made bigger: near and far follow');
+  const two = read({ dims: [{ id: 'm1', view: 'top', type: 'h', refs: [circle, edge], off: [0, 10], tan: 'far' }] });
+  ok(two.dims[0].tan === 'far' && saved({ dims: two.dims, notes: [] }) === 93, 'the side is read and saved as version 93');
+  let bad = false; try { read({ dims: [{ id: 'm1', view: 'top', type: 'radius', refs: [circle], off: [0, 0], tan: 'near' }] }); } catch { bad = true; }
+  ok(bad, 'a radius dimension cannot have a side');
+
+  // duplicate: a front view, a section of it, a dimension, a note and a table
+  const d = P.readDrawing({ section: null, detail: null, notes: [{ id: 'g1', kind: 'datum', view: 'front', at: [0, 0], off: [10, 10], letter: 'A' }], views: [{ id: 'v1', type: 'section', of: 'front', letter: 'C', line: [[tb.u0, 5], [tb.u1, 5]] }] });
+  DD.addDim(d, { view: 'front', type: 'h', refs: [{ k: 'uv', uv: [0, 0] }, { k: 'uv', uv: [120, 0] }], off: [0, -10] });
+  DD.addDim(d, { view: 'v1', type: 'v', refs: [{ k: 'uv', uv: [0, 0] }, { k: 'uv', uv: [0, 20] }], off: [-10, 0] });
+  I.addItem(d, { kind: 'note', sheet: 's1', at: [30, 200], s: 'Deburr', h: 3.5 });
+  const g = I.addItem(d, { kind: 'guide', sheet: 's1', a: [20, 100], b: [80, 100], spacing: 'free' });
+  I.addItem(d, { kind: 'revtag', sheet: 's1', at: [30, 100], rid: null, on: g, t: 0.2 });
+  const full = D.meshViews(regen.mesh, { M, drawing: d }), show = (dr, sheetId) => D.composeSheet(full, { name: 'Plate', date: new Date('2026-12-13T00:00:00Z'), drawing: dr, model, sheetId });
+  const before = show(d, 's1'), was = JSON.stringify(d);
+  const made = SC.duplicateSheet(d, 's1', { maps: before.maps });
+  const newIds = Object.values(made.views);
+  ok(made.id === d.sheets[0].id && newIds.length === 5, 'sheet 1 and its five views are copied: ' + JSON.stringify(made.views));
+  const sec = MDL.addedView(d, made.views.v1);
+  ok(sec.of === made.views.front && MDL.addedView(d, made.views.front).main === 'front', 'the section points at the copied front view');
+  ok(d.dims.length === 4 && d.dims.slice(2).map((m) => m.view).join() === [made.views.front, made.views.v1].join() && new Set(d.dims.map((m) => m.id)).size === 4, 'the dimensions are copied onto the copied views');
+  ok(d.items.length === 6 && d.notes.length === 2 && d.items.at(-1).on === d.items.at(-2).id && d.items.at(-1).on !== g, 'notes, symbols and what sits on a line are copied, on the copied line');
+  const full2 = D.meshViews(regen.mesh, { M, drawing: d }), after = D.composeSheet(full2, { name: 'Plate', date: new Date('2026-12-13T00:00:00Z'), drawing: d, model, sheetId: made.id });
+  const at = (m) => [m.x + m.w / 2, m.y + m.h / 2];
+  ok(['front', 'top', 'right', 'iso', 'v1'].every((k) => at(after.maps[made.views[k]]).every((v, i) => Math.abs(v - at(before.maps[k])[i]) < (k === 'v1' ? 1.5 : 2e-3))), 'every copy stands where its original stands (the section, lined up, within a millimeter or so)');
+  const figures = (q) => q.texts.map((x) => x.text).filter((x) => /^\d+(\.\d+)?$/.test(x)).sort().join();
+  ok(figures(after) === figures(before), 'the copy has the same figures, overall sizes too: ' + figures(before) + ' / ' + figures(after));
+  const back = P.readDrawing(JSON.parse(JSON.stringify(d)));
+  ok(back.sheets.length === 1 && back.views.length === 6 && saved(d) === 93, 'the file is read back');
+  ok(show(d, 's1').dims.length === 2 && JSON.stringify(JSON.parse(was).dims) === JSON.stringify(d.dims.slice(0, 2)), 'the original sheet is untouched');
+
+  // a view drawn smaller than its sheet's scale, to find room, is copied at the size it is drawn
+  const crowded = P.readDrawing({ section: null, detail: null, notes: [], views: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ id: 'v' + i, type: 'standard', std: 'back' })) });
+  const fullC = D.meshViews(regen.mesh, { M, drawing: crowded }), showC = (sheetId) => D.composeSheet(fullC, { name: 'Plate', date: new Date('2026-12-13T00:00:00Z'), drawing: crowded, model, sheetId });
+  const src = showC('s1'), reduced = Object.keys(src.maps).filter((k) => Math.abs(src.maps[k].s - src.scale) > 1e-12);
+  const dup = SC.duplicateSheet(crowded, 's1', { maps: src.maps, scale: src.scale });
+  const twin = D.composeSheet(D.meshViews(regen.mesh, { M, drawing: crowded }), { name: 'Plate', date: new Date('2026-12-13T00:00:00Z'), drawing: crowded, model, sheetId: dup.id });
+  ok(reduced.length > 0 && Object.keys(src.maps).every((k) => twin.maps[dup.views[k]]?.s === src.maps[k].s), 'every copy is drawn at its original\'s scale, reduced ones too: ' + reduced.map((k) => k + ' ' + src.maps[k].s));
+}
 
 console.log(`test-drawing-sheets: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

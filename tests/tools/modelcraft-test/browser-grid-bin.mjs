@@ -9,6 +9,7 @@
  *   5  a second bin on the first        6  plate 5 × 4, magnets, tabs: pieces, each within the bed, neighbours close up
  *   8  Fit page: clearance 0.4 → 41.2 wide; Reset      9  STL and 3MF read back, one undo
  *  10  label slot (MW.672): slot at the front with one name, a list of names, a long name, cut letters, settings kept by the old tick box
+ *  11  compartments drawn from above (MW.679): drag, click and keys on the drawing, bin and open tray, saved layouts, old settings
  *   flock /var/lock/cadcraft-browser.lock node tools/modelcraft-test/browser-grid-bin.mjs [--out <dir>]
  *   tools/gpu-remote/run.sh --session <name> --lab -- tools/modelcraft-test/browser-grid-bin.mjs   (STL / 3MF are read back on the VPS only)
  */
@@ -118,6 +119,7 @@ try {
   await page.waitForFunction(() => window.modelcraft?.model && window.ccInput?.current(), null, { timeout: 60000 });
   await page.evaluate(() => { window.ccInput.setStyle('modelcraft'); window.modelcraft.model.units = 'mm'; localStorage.removeItem('mc.gridbin.v1'); });
 
+  if (!process.argv.includes('--drawn')) {   // --drawn: section 11 alone
   console.log('== 0: the search word "bin" finds the command');
   const found = await page.evaluate(() => { const r = window.ccInput.search ? window.ccInput.search('bin') : null; return r ? JSON.stringify(r).slice(0, 400) : 'no search api'; });
   console.log('     ' + found.slice(0, 200));
@@ -234,6 +236,7 @@ try {
 
   console.log('== 10: label slot and printed labels');
   const dlgText = () => page.evaluate(() => ['line', 'pieces', 'warn', 'err'].map((k) => document.querySelector(`[data-g-${k}]`).textContent));
+  await page.evaluate(() => localStorage.removeItem('mc.gridbin.v1'));   // section 8 left a 0.4 clearance in the kept settings
   await open({ ...BIN, u: 2, label: 'slotFront', labelText: 'M3 screws', labelStyle: 'raised', textH: 6, textWeight: 'regular' });
   let d = await dlgText(); console.log('     ' + d.join(' | '));
   ok(/Label plates: 1, each 77\.5 mm × 12 mm × 1\.2 mm/.test(d[1]) && !d[2] && !d[3], 'slot at the front, "M3 screws": one plate of 77.5 × 12 × 1.2, no warning');
@@ -293,6 +296,120 @@ try {
   await open();
   ok(await page.inputValue('[data-g-field="label"]') === 'shelf', 'with nothing kept, the fixed shelf is the starting choice');
   await cancel();
+
+  }
+
+  console.log('== 11: compartments drawn from above');
+  const ED = '[data-g-editor]';
+  const { nx: _nx, ny: _ny, ...DRAWN } = BIN;   // the across and along boxes are hidden in a drawn layout
+  let m, v;
+  const cellXY = async (c, r) => {
+    await page.locator(ED).scrollIntoViewIfNeeded();
+    return page.evaluate(([c, r]) => {
+      const e = document.querySelector('[data-g-editor]'), b = e.getBoundingClientRect();
+      const cols = +document.querySelector('[data-g-field="cols"]').value, rows = +document.querySelector('[data-g-field="rows"]').value;
+      const x = 4 + ((c + 0.5) * (e.width - 8)) / cols, y = 4 + ((r + 0.5) * (e.height - 8)) / rows;
+      return [b.left + e.clientLeft + (x * e.clientWidth) / e.width, b.top + e.clientTop + (y * e.clientHeight) / e.height];
+    }, [c, r]);
+  };
+  const drag = async (a, b) => {
+    const p = await cellXY(...a); await page.mouse.move(...p); await page.mouse.down();
+    const q = await cellXY(...b); await page.mouse.move(...q, { steps: 6 }); await page.mouse.up();
+    await page.waitForTimeout(600);
+  };
+  const tap = async (c, r) => { await page.mouse.click(...await cellXY(c, r)); await page.waitForTimeout(600); };
+  const count = () => page.textContent('[data-g-count]');
+  const errText = () => page.textContent('[data-g-err]');
+  // floors of the compartments of placed solid i: separate patches of triangles at z
+  const floors = (i, z) => page.evaluate(([i, z]) => {
+    const par = new Map(), find = (k) => { while (par.get(k) !== k) k = par.get(k); return k; };
+    for (const t of window.__gbTris[i]) {
+      if (!t.every((q) => Math.abs(q[2] - z) < 1e-3)) continue;
+      const ks = t.map((p) => p.map((v) => Math.round(v * 1e3)).join(','));
+      for (const k of ks) if (!par.has(k)) par.set(k, k);
+      par.set(find(ks[1]), find(ks[0])); par.set(find(ks[2]), find(ks[0]));
+    }
+    return new Set([...par.keys()].map(find)).size;
+  }, [i, z]);
+  await page.evaluate(() => { localStorage.removeItem('mc.gridbin.v1'); localStorage.removeItem('mc.gridbin.layouts.v1'); });
+  await open({ ...DRAWN, u: 3, v: 2, layoutMode: 'drawn', cols: 6, rows: 4 });
+  ok(await count() === 'Compartments: 24' && await page.isHidden('[data-g-row="nx"]') && await page.isVisible(ED), 'drawn from above, 6 × 4: 24 single cells, the across and along boxes are gone');
+  await drag([0, 0], [5, 0]);
+  ok(await count() === 'Compartments: 19', 'a drag along the back row joins it: ' + await count());
+  await tap(2, 0);
+  ok(await count() === 'Compartments: 24', 'a click on the long compartment splits it');
+  await tap(2, 0);
+  ok(await count() === 'Compartments: 24', 'a click on a single cell changes nothing');
+  await page.focus(ED);
+  await page.evaluate(() => {});
+  for (const k of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft']) await page.keyboard.press(k);
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+  ok(await count() === 'Compartments: 19' && await page.isVisible(DLG), 'by keys: arrows, Shift with arrows and Enter join the back row (the window stays open)');
+  await drag([1, 1], [2, 2]); await drag([2, 2], [3, 2]);
+  ok(await count() === 'Compartments: 14', 'a drag that cuts into a joined block takes the whole of it, still a rectangle: ' + await count());
+  await page.click('[data-g-even]'); await page.waitForTimeout(500);
+  ok(await count() === 'Compartments: 24', 'Reset to even gives 24 single cells');
+  await drag([5, 0], [0, 0]);
+  await page.screenshot({ path: path.join(OUT, '20-drawn-dialog.png') });
+  await page.fill('[data-g-name]', 'Screws'); await page.press('[data-g-name]', 'Enter'); await page.waitForTimeout(300);
+  ok(await page.isVisible(DLG) && /Saved as “Screws”/.test(await page.textContent('[data-g-layout-msg]')) && await page.inputValue('[data-g-saved]') === 'Screws', 'Save layout keeps it as Screws (Enter in the name box does not press Make)');
+  ok(!await errText(), 'no error in the window', await errText());
+  await make(); m = await measure(); v = m.solids[0];
+  ok(m.n === 1 && v.bad === 0 && near(v.w, 125.5, 0.05) && near(v.dp, 83.5, 0.05) && await floors(0, 7) === 19, `bin 3 × 2 placed, closed, ${v.w.toFixed(2)} × ${v.dp.toFixed(2)}: ${await floors(0, 7)} compartment floors (one long and 18 cups)`);
+  await page.evaluate(() => { window.ccInput.run('camera.top'); window.ccInput.run('camera.extents'); }).catch(() => {});
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: path.join(OUT, '21-drawn-bin.png') });
+  await printCheck('drawn bin', false);
+  await clearAll();
+
+  console.log('     the open tray');
+  await open({ kind: 'open', openH: 30 });
+  ok(await page.inputValue('[data-g-field="layoutMode"]') === 'drawn' && await count() === 'Compartments: 19' && !await errText() && !await page.isDisabled('[data-g-apply]'), 'open box with the same drawing: 19 compartments, no error about a lip', await errText());
+  await page.screenshot({ path: path.join(OUT, '22-tray-dialog.png') });
+  await make(); m = await measure(); v = m.solids[0];
+  ok(v.bad === 0 && near(v.h, 30, 0.01) && await floors(0, 7) === 19, `tray closed, ${v.h.toFixed(2)} high (no lip), ${await floors(0, 7)} compartment floors`);
+  await printCheck('drawn tray', false);
+  await clearAll();
+
+  console.log('     the saved layout on another bin');
+  await open({ ...DRAWN, u: 3, v: 2, layoutMode: 'drawn', cols: 3, rows: 2 });
+  await page.click('[data-g-even]'); await page.waitForTimeout(400);
+  ok(await count() === 'Compartments: 6', 'another drawing first: 6 compartments');
+  await page.selectOption('[data-g-saved]', 'Screws'); await page.waitForTimeout(600);
+  ok(await count() === 'Compartments: 19' && await page.inputValue('[data-g-field="cols"]') === '6' && await page.inputValue('[data-g-field="rows"]') === '4', 'choosing Screws brings the 6 × 4 grid and its 19 compartments');
+  await make(); m = await measure();
+  ok(m.solids[0].bad === 0 && await floors(0, 7) === 19, 'the second 3 × 2 bin has the same 19 compartments');
+  await clearAll();
+  await open({ ...DRAWN, u: 3, v: 2, layoutMode: 'drawn', cols: 4, rows: 3 });
+  await page.click('[data-g-even]'); await page.waitForTimeout(400);
+  await drag([0, 0], [3, 0]);
+  ok(await count() === 'Compartments: 9', 'grid 4 × 3 with the back row joined: one long compartment and eight cups');
+  await setAll({ label: 'slotFront', labelText: '' });
+  const lt = await page.textContent('[data-g-pieces]');
+  ok(/Label plates: 2,/.test(lt) && /sized to its compartment/.test(lt) && !await errText(), 'slots in a drawn layout: one blank plate of each size (' + lt + ')', await errText());
+  await setAll({ labelText: 'Bits, M3, M4' });
+  await make(); m = await measure();
+  const lbs = m.solids.filter((q) => /label/i.test(q.name));
+  ok(m.n === 4 && m.solids.every((q) => q.bad === 0) && lbs.length === 3 && lbs[0].w > lbs[1].w * 3, 'names go to compartments 1, 2, 3: ' + lbs.map((q) => `${q.name} ${q.w.toFixed(1)}`).join(', '), JSON.stringify(m.solids.map((q) => [q.name, q.bad, q.kind, q.tris])));
+  await clearAll();
+
+  console.log('     an L shape kept by hand, delete, old settings');
+  await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('mc.gridbin.layouts.v1')); o.Bent = { cols: 2, rows: 2, cells: [[0, 0], [0, 1]] }; localStorage.setItem('mc.gridbin.layouts.v1', JSON.stringify(o)); });
+  await open({ ...DRAWN, u: 3, v: 2, layoutMode: 'drawn', label: 'none' });
+  await page.selectOption('[data-g-saved]', 'Bent'); await page.waitForTimeout(400);
+  const bent = await page.textContent('[data-g-layout-msg]');
+  ok(/must be a rectangle/.test(bent), 'an L-shaped layout is refused in words: ' + bent);
+  await page.click('[data-g-delete]'); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mc.gridbin.layouts.v1'))).join() === 'Screws'), 'Delete removes the chosen layout, Screws stays');
+  await cancel();
+  await page.evaluate(() => localStorage.setItem('mc.gridbin.v1', JSON.stringify({ kind: 'bin', u: 2, v: 1, n: 3, nx: 2, ny: 1, label: 'none' })));
+  await open();
+  ok(await page.inputValue('[data-g-field="layoutMode"]') === 'even' && await page.inputValue('[data-g-field="nx"]') === '2' && await page.isHidden(ED), 'settings kept before this (nx and ny only) open as even compartments, 2 across');
+  await make(); m = await measure();
+  ok(m.solids[0].bad === 0 && await floors(0, 7) === 2, 'and make the same two compartments');
+  await clearAll();
+  await page.evaluate(() => { localStorage.removeItem('mc.gridbin.v1'); localStorage.removeItem('mc.gridbin.layouts.v1'); });
 } catch (e) {
   fail++; console.log('  FAIL ' + (e.stack || e.message));
 } finally {

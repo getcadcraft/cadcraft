@@ -24,7 +24,7 @@ export const CHECKED = new Set(['LINE', 'PLINE', 'CIRCLE', 'XLINE', 'RAY', 'ARC'
 const EPS = 1e-9;
 
 export function defaultLimits(meta) {
-  const imperial = meta?.lunits === 3 || meta?.lunits === 4 || meta?.units === 'inches' || meta?.units === 'feet';
+  const imperial = meta?.lunits === 3 || meta?.lunits === 4 || meta?.units === 'inches' || meta?.units === 'feet' || meta?.units === 'ussurveyfeet';
   return imperial ? { x0: 0, y0: 0, x1: 12, y1: 9 } : { x0: 0, y0: 0, x1: 420, y1: 297 };
 }
 

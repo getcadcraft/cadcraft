@@ -85,12 +85,13 @@ const isWireLayer = (name) => WIRE_RE.test(String(name || ''));
 export function readSchematic(doc, { tol = TOL, shape = 'chain' } = {}) {
   const blocks = doc?.blocks instanceof Map ? doc.blocks : new Map();
   const spaces = doc?.model instanceof Map ? [{ key: 'model', map: doc.model }, ...(doc.layouts || []).map((l, i) => ({ key: 'L' + i, map: l.entities }))] : [];
-  const devices = [], wires = [];
+  const devices = [], wires = [], cables = [];
   for (const sp of spaces) {
     for (const e of sp.map.values()) {
       const uid = sp.key + ':' + e.id;
       if (e.type === 'insert') {
         const blk = blocks.get(e.block), meta = metaOf(blk);
+        if (meta?.role === 'cable') cables.push({ uid, id: e.id, space: sp, e, tag: String(e.attrs?.TAG || '').trim(), type: String(e.attrs?.TYPE || '').trim(), line: cableLine(sp.map, e) });
         if (!meta || ['frame', 'wireno', 'dot', 'cable', 'install', 'board', 'circuit'].includes(meta.role)) continue;
         const m = matrix(e, blk), a = e.attrs || {};
         const pins = meta.pins.map((p) => ({ tag: p.tag, label: String(a[p.tag] ?? ''), x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] }));
@@ -150,9 +151,17 @@ export function readSchematic(doc, { tol = TOL, shape = 'chain' } = {}) {
     }
   }
   connections.sort(cmpKey);
-  return { devices, wires, nets: list, connections };
+  return { devices, wires, nets: list, connections, cables };
 }
 
+/** The line (layer EL-CABLE) that ends at a cable tag's base point → { a, b } or null. */
+function cableLine(map, at, tol = 0.5) {
+  for (const e of map.values()) {
+    if (e.type !== 'line' || !/^EL-CABLE/i.test(String(e.layer || ''))) continue;
+    if (Math.hypot(e.x2 - at.x, e.y2 - at.y) <= tol || Math.hypot(e.x1 - at.x, e.y1 - at.y) <= tol) return { a: { x: e.x1, y: e.y1 }, b: { x: e.x2, y: e.y2 } };
+  }
+  return null;
+}
 const cmpKey = (a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 
 /** What a device is called in a cabinet or a harness: its tag; a terminal also by its number ("-X1:3"). */

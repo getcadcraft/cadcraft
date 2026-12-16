@@ -3,7 +3,7 @@
  * spec.js — what a wire is: id, colour, gauge, type, ends, length (0.8 SU.892). DOM-free.
  * A specification is kept on the first device of the connection (api.data) as { w: { "<connection key>": spec } } with short keys:
  *   i id · c colour · g gauge · t type (cable or wire type) · a, b end treatment at the first / second end · l length (mm, overrides the
- *   routed one) · n note.
+ *   routed one) · n note · p part number (parts.js; the store also keeps hi: the highest numbers given).
  * The tables hold typical values (insulated stranded wire as sold everywhere), not a maker's: diameters are for sizing a bundle, not a purchase.
  *
  *   COLORS (IEC 60757 codes) · GAUGES (mm² and AWG with a typical outside diameter) · TERMINALS (end treatments)
@@ -33,6 +33,8 @@ export function cleanSpec(x) {
   const l = Number(x.l);
   if (Number.isFinite(l) && l > 0 && l < 1e6) out.l = l;
   if (n) out.n = n;
+  const p = str(x.p, 40);
+  if (p) out.p = p;
   return out;
 }
 
@@ -41,12 +43,14 @@ export function cleanStore(data) {
   if (data && typeof data === 'object' && data.w && typeof data.w === 'object') {
     for (const [k, v] of Object.entries(data.w).slice(0, 400)) { if (typeof k === 'string' && k.length <= 120) { const s = cleanSpec(v); if (Object.keys(s).length) w[k] = s; } }
   }
-  return { w };
+  const hi = {};
+  for (const k of ['w', 'c', 'h']) { const v = data?.hi?.[k]; if (Number.isInteger(v) && v > 0) hi[k] = v; }
+  return Object.keys(hi).length ? { w, hi } : { w };
 }
 
 /** The spec with the project's defaults filled in for what it leaves out. */
 export function mergeSpec(spec, d = {}) {
-  return { i: spec.i || '', c: spec.c || d.color || '', g: spec.g || d.gauge || '', t: spec.t || d.type || '', a: spec.a || d.end || 'ferrule', b: spec.b || d.end || 'ferrule', l: spec.l ?? null, n: spec.n || '' };
+  return { i: spec.i || '', c: spec.c || d.color || '', g: spec.g || d.gauge || '', t: spec.t || d.type || '', a: spec.a || d.end || 'ferrule', b: spec.b || d.end || 'ferrule', l: spec.l ?? null, n: spec.n || '', p: spec.p || '' };
 }
 
 export const diameterOf = (gauge) => GAUGES[String(gauge)] ?? null;

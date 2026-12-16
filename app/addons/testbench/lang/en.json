@@ -1,4 +1,5 @@
 {
+  "@rule": "Metadata for people and agents, not a string. Never put HTML or angle-bracket tags in any value here (no <robot>, </tag> or <id>). Write a placeholder as {name}, and quote a tag name in plain quotes. The translator refuses text that looks like HTML, so such a key can never be translated.",
  "testbench.name": "Test bench",
  "testbench.notice": "An aid for measurement and test work, not a calibration, not a certificate and not an approval. The instruments here are simulated and generic: their command sets are built from the public SCPI measurement and source subsystems, not from any maker's manual. A real instrument's manual decides what it accepts. Files and pictures are read in this page and nothing is sent anywhere.",
  "testbench.pass": "pass",

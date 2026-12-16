@@ -257,7 +257,7 @@ export async function run({ ok, close, section, APP }) {
     const back = new M.Model();
     back.load(file);
     ok(back.def(r.def)?.mesh && close(back.def(r.def).mesh.info().volume, 30, 1e-9) && back.def(r.def).mesh.paints.includes('#00ff00'), 'saved and opened: the mesh, its volume and paint');
-    const newer = { ...file, version: 3 };
+    const newer = { ...file, version: M.VERSION + 1 };
     let msg = '';
     try { new M.Model().load(newer); } catch (e) { msg = e.message; }
     ok(/newer/i.test(msg), 'a file from a newer version is refused with the newer-version message');

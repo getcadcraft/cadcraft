@@ -3,7 +3,7 @@ title: Documents and revisions (the vault)
 summary: A step-by-step walk through one real job: put a project folder under control, check a drawing out, change it, check it in with a note, send it for review, approve and release it, see the history and what uses it, what a second person sees while it is locked, and how it works with cloud folders.
 section: tasks
 order: 137
-keywords: vault, documents, walkthrough, tutorial, check out, check in, revision, release, approve, lock, history, where used, cloud folder, project folder, document management, pdm, two people, shared folder
+keywords: move to folder, move files, copy to another project, copy files, new folder, select several, organize, back up, backup, restore, zip, copy of the project, vault, documents, walkthrough, tutorial, check out, check in, revision, release, approve, lock, history, where used, cloud folder, project folder, document management, pdm, two people, shared folder
 ---
 
 ## What you will do
@@ -60,6 +60,51 @@ Choose the file's name to open its details:
 ## Revision on the sheet
 
 With the drawing open (and a layout in it), choose {{ui:Revision block}}: a table of the released revisions is drawn at the top right of the sheet. Choose {{ui:Fill title blocks}} to fill title-block attributes tagged `REV`, `VAULT.REV`, `VAULT.STATE`, `VAULT.DATE` or `APPROVED_BY` with the file's revision, state, date and approver. When you approve the next release, the revision block is brought up to date.
+
+## Back up and restore the folder
+
+*In the lab, 0.15.*
+
+With a project folder chosen, the panel can put the whole folder into one zip and bring it back. A vault is not needed.
+
+1. Choose {{ui:Back up folder…}}. You get `<folder>-backup-YYYY-MM-DD.zip` with every file and subfolder, including `.ccvault` with the history and every revision. Check-outs and other lock files are left out. In a browser the zip is downloaded; in a desktop app a save dialog may ask where.
+2. To bring it back, choose the folder to restore into (for example an empty one, with {{ui:Another folder}}), then {{ui:Restore a backup…}} and pick the zip. The panel lists every file and whether it will be added or is already there.
+3. Choose {{ui:Restore}}. Nothing that is already there is ever overwritten, also when its content differs. Tick {{ui:Into a new subfolder}} to get a complete copy beside what you have; to see that copy's history, choose the subfolder as the project folder.
+
+If the folder already holds a different history, the history in the backup is left out, so two histories are never mixed. A zip with a path that would leave the folder is refused as a whole. A backup can hold up to 1 GB and 60,000 files; a larger folder gets a message and no zip. Restore reads the uncompressed zips that {{ui:Back up folder…}} writes: a zip that was unpacked and packed again with compression is refused. A cloud folder has no backup button. In the desktop apps an empty folder is not recreated by a restore.
+
+## Move files into a folder
+
+*In the lab, 0.15.*
+
+1. Tick the box in front of each file. Files that are not in the vault yet have a box too. A bar at the foot of the panel says how many are ticked.
+2. Choose {{ui:Move to folder…}}. Pick a folder of the project, or {{ui:New folder…}} and type its name (a slash makes a folder inside a folder). {{ui:Top of the project folder}} brings files back out.
+3. Choose {{ui:Move}}. The files are listed under their folder's name.
+
+A file keeps its history, its revisions and its check-out when it moves, and History says where it went. Each file is copied, the copy is read back, and only then is the original removed; if anything goes wrong the original stays where it was.
+
+Some files are left in place, and the panel names each with the reason: a name the folder already has (nothing is ever overwritten), a file checked out to someone else, a released or in-review file (start a new revision, or send it back, first), and an archived file.
+
+Links the vault knows between files follow the move. A file whose own contents still name the old place (an xref or a document reference) is listed: open it, point the link at the new place and save it. Folders left empty stay; the hidden `.ccvault` folder is never moved.
+
+Moving needs a folder with a vault (see section 1, Set up the project folder). The panel moves files, not folders: it does not rename or remove a folder, and you cannot drag a file onto one. A folder name cannot start or end with a dot or use characters such as `:`, `?` or `*`, and folders go at most eight deep.
+
+## Copy files to another project
+
+*In the lab, 0.15.*
+
+1. Tick the files, then choose {{ui:Copy to another project…}} in the bar at the foot of the panel.
+2. Choose the other project's folder. Cancelling the folder chooser changes nothing.
+3. Type a {{ui:Subfolder there (optional)}} if you want one. Tick {{ui:With the files they use}} to bring the parts of an assembly and the files a drawing refers to, each once, as far as the Documents panel knows those links.
+4. Choose {{ui:Copy}}. The result names what was copied, skipped and not copied.
+
+Each file keeps the folder it is in, so links written relative to a file still reach. Nothing in the other folder is ever replaced: a file whose name is already there is skipped. If the other folder has its own Documents history, each copy is a new file in it, at its first revision and as {{ui:Work in progress}}, and its History says which project it was copied from. If it is a plain folder, the file is only written.
+
+The copy is the last check-in. A file checked out to you is copied as it is in the folder now. A file someone else has checked out is copied from its last check-in, and the result says so; so it does for changes made without a check-out, which are not copied. Released and archived files can be copied.
+
+History, revisions and check-outs do not travel. The project you copy from is not changed. Copying works between project folders on this computer only, not cloud folders.
+
+Limits: the folder you copy from needs a vault (Documents history), and you cannot copy into that same folder. A file not yet added to Documents is copied as it is in the folder. A part of an assembly is found by its part number, so a part with no number in the assembly, or one not added to this project, is not brought along.
 
 ## 7. What Ben sees while you hold the file
 

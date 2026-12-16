@@ -7,6 +7,7 @@
  * a laser). The values are remembered (this window, and this browser). DOM-free except askDialog().
  */
 import { t } from './i18n.js';
+import { unitWord } from './blockcopy.js';
 import { commandRegistry } from './commands.js';
 import { parseLength, mmPerDrawingUnit } from './units.js';
 import { boxPanels, layoutRow, defaultSpec, KINDS, FITS } from './boxjoint.js';
@@ -100,7 +101,7 @@ function askDialog(c, spec) {
     svg.dataset.boxPreview = '';
     const info = h('p', { className: 'cc-note', style: 'margin:0', dataset: { boxFingers: '' } });
     const warn = h('p', { style: 'margin:0;color:var(--bs-danger,#b02a37)', role: 'alert', dataset: { boxError: '' } });
-    const note = h('p', { className: 'cc-note', style: 'margin:0' }, t('boxjoint.note', { units: units ? units : t('boxjoint.units.none') }));
+    const note = h('p', { className: 'cc-note', style: 'margin:0' }, t('boxjoint.note', { units: units ? unitWord(units) : t('boxjoint.units.none') }));
     const cancel = h('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { box: 'cancel' } }, t('boxjoint.cancel'));
     const ok = h('button', { type: 'submit', className: 'btn-plot btn-sm-cc', dataset: { box: 'ok' } }, t('boxjoint.ok'));
     const form = h('form', { method: 'dialog', novalidate: '' },

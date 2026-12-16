@@ -187,9 +187,9 @@ In a DWG the link to the chamfer is kept, so the note follows it after the file 
 
 `THREADNOTE` (alias `TN`) picks a circle too and lists the metric coarse threads (M1.6 to M64) that fit its diameter, as the thread itself or as the hole to tap. Type the number of one, or type any text (such as `1/4-20 UNC`), then the depth.
 
-A note keeps the circle it belongs to: move the circle and the leader end moves with it, resize it and the diameter changes, all in the same undo step. The wording (order, separator, symbols or words, THRU wording, upper case, pitch) is set on the {{ui:Mechanical…}} page of the Dimension style manager; press {{ui:Update notes}} there to rewrite the notes already placed. The same page sets the centre mark: the size of the cross and centre lines that pass the circle by a length or a share of the radius, for centre marks made from then on.
+A note keeps the circle it belongs to: move the circle and the leader end moves with it, resize it and the diameter changes, all in the same undo step. The wording (order, separator, symbols or words, THRU wording, upper case, pitch) is set on the {{ui:Mechanical…}} page of the Dimension style manager; press {{ui:Update notes}} there to rewrite the notes already placed. The same page sets the center mark: the size of the cross and center lines that pass the circle by a length or a share of the radius, for center marks made from then on.
 
-In a DWG the link to the circle is kept; a DXF keeps the leader and its text as ordinary objects. Counterbore and countersink notes found from circles, and a tolerance in the note, are not built yet; inch threads are not offered in the list yet (type them as text).
+In a DWG the link to the circle is kept; a DXF keeps the leader and its text as ordinary objects. `CBORENOTE` (`CBN`) and `CSINKNOTE` (`CSN`) write the counterbore and countersink notes from a hole and the circle with the same center around it, and `Update notes` also draws the center marks made with `CENTERMARK` again from the page. Hole and thread notes need a full circle: an arc or an ellipse is refused with a message, and a circle inside a block must be taken out of it first (explode the block). A tolerance in the note is not built; inch threads are not offered in the list (type them as text).
 
 ## Make dimensions again from loose pieces
 

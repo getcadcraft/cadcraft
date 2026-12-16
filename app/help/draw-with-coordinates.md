@@ -66,7 +66,7 @@ A polar coordinate is typed as `@distance<angle`. Angles are in degrees, measure
 16. Type `@2500<-30` and press {{key:Enter}}. A 2500 line leaves the corner, heading down and to the right at 30 degrees below horizontal.
 17. Press {{key:Enter}} to end the command.
 
-A polar coordinate without `@`, such as `2500<30`, is measured from the origin instead of from the last point.
+A polar coordinate typed for a second or later point without `@`, such as `2500<30`, is measured from the last point too, by default; type `#2500<30` to measure from the origin. {{ui:Typed coordinates after the first point}} in {{ui:Settings}} can change this.
 
 ## The same outline as one polyline
 
@@ -93,7 +93,7 @@ The area should read 24000000 (square millimeters, which is 24 square meters).
 
 ## Common mistakes
 
-- **Typing `6000,0` when you meant `@6000,0`.** Without `@`, the point is measured from the origin, not from the last point, so the line shoots off somewhere unexpected. In CadCraft, `x,y` is always absolute. Press `U` and {{key:Enter}} to take it back.
+- **Typing `6000,0` when you meant a point from the origin.** By default, a plain `x,y` after the first point is measured from the last point, so the line ends somewhere unexpected. Type `#6000,0` for a point from the origin. Press `U` and {{key:Enter}} to take it back.
 - **A comma typed as a decimal point.** Decimals use a period: `1250.5`. A comma always separates X from Y.
 - **The direct distance went the wrong way.** A bare number follows the crosshair. Move the crosshair to the side you want before you press {{key:Enter}}, and turn on {{ui:Ortho}} for straight lines.
 - **"Point or option keyword required."** CadCraft did not understand what you typed. Check for spaces inside the number or a missing comma, and type it again.

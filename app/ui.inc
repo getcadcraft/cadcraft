@@ -53,12 +53,14 @@ $__tools = [
     ],
     'Modify' => [   // i18n-ignore: group id (label toolbar.group.modify; data-tb-key keeps arranged toolbars)
         ['MOVE', 'arrows-move', Lang::t('ui.move'), Lang::t('ui.move.title')],
+        ['MOCORO', 'boxes', Lang::t('toolbar.mocoro'), Lang::t('mocoro.help'), 'mocoro'],   // mocoro-cmd.js
         ['COPY', 'copy', Lang::t('ui.copy'), Lang::t('ui.copy_objects_base_point')],
         ['ROTATE', 'arrow-repeat', Lang::t('ui.rotate'), Lang::t('ui.rotate_ro')],
         ['SCALE', 'arrows-angle-expand', Lang::t('ui.scale'), Lang::t('ui.scale_sc')],
         ['MIRROR', 'symmetry-vertical', Lang::t('ui.mirror'), Lang::t('ui.mirror_mi')],
         ['STRETCH', 'arrows-expand-vertical', Lang::t('toolbar.stretch'), Lang::t('toolbar.stretch.title')],
         ['OFFSET', 'distribute-vertical', Lang::t('ui.offset'), Lang::t('ui.offset.title')],
+        ['MLEDIT', 'intersect', Lang::t('toolbar.mledit'), Lang::t('mledit.help'), 'mledit'],   // mledit-cmd.js
         ['TRIM', 'scissors', Lang::t('ui.trim'), Lang::t('ui.trim_tr')],
         ['EXTEND', 'arrow-up-right', Lang::t('ui.extend'), Lang::t('ui.extend_ex')],
         ['FILLET', 'bezier', Lang::t('ui.fillet'), Lang::t('ui.fillet.title')],
@@ -174,6 +176,7 @@ $__more = [
         ['ANNOALLVISIBLE', Lang::t('toolbar.annoallvisible'), 'ANNOALL'],   // ORS.26
         ['REVCLOUD', Lang::t('toolbar.revcloud'), 'RC'],
         ['TXT2MTXT', Lang::t('toolbar.txt2mtxt'), 'T2M'],   // ORS.12 (cleanup-tools-cmd.js)
+        ['TXTRECOVER', Lang::t('toolbar.txtrecover'), 'TXTREC'],   // MW.868 (textrecover-cmd.js)
         ['BREAKLINE', Lang::t('toolbar.breakline'), 'BREAKLINE'],   // ORS.12
         ['LEGACYTEXT', Lang::t('toolbar.legacytext'), 'LEGACYTEXT'],   // ORS.21: old Vietnamese font text to Unicode (legacy-text-cmd.js)
         ['TABLE', Lang::t('toolbar.table'), 'TB'],   // ORS.1 (tables-cmd.js)
@@ -265,6 +268,8 @@ $__more = [
         ['ORIGINMARK', Lang::t('toolbar.originmark'), 'OMK'],   // PLAN2D.7: a marker at the drawing's 0,0 (drawaids-cmd.js)
         ['WHOHAS', Lang::t('toolbar.whohas'), 'WHOHAS'],   // ORS.27: who has a drawing open (drawing-lock-cmd.js); here, since File has no More menu
         ['ETRANSMIT', Lang::t('toolbar.etransmit'), 'ETRANSMIT'],   // ORS2.1: pack the drawing with what it uses into one zip (etransmit-cmd.js)
+        ['SVGOUT', Lang::t('toolbar.svgout'), 'SVGOUT'],   // FX.1270: the selection, layout or drawing as an SVG picture (svgout-cmd.js)
+        ['AIOUT', Lang::t('toolbar.aiout'), 'AIOUT'],   // FX.1270: the same as a layered PDF-compatible .ai file
         ['PREVIEWFILE', Lang::t('toolbar.previewfile'), 'PREVIEWFILE'],   // ORS.19 step 1: look at the pictures saved in DWG / DXF files (thumbnail-cmd.js)
         ['GISIMPORT', Lang::t('toolbar.gisimport'), 'GISIMPORT'],   // ORS2.3: bring a shapefile or GeoJSON file in (gis-import-cmd.js)
         ['AUDIT', Lang::t('toolbar.audit'), 'AUDIT'],   // ORS.14: check and repair the drawing (audit-cmd.js); here, since File has no More menu
@@ -275,6 +280,7 @@ $__more = [
         ...($__3dUrl ? [['OPENIN3D', Lang::t('toolbar.open3d', ['app' => $__3dApp['name']]), 'OPENIN3D']] : []),
         // customizing (session cad-lisp): here, since a File "More" would push the toolbar to three rows at 1440 px
         ['APPLOAD', Lang::t('toolbar.appload'), 'AP'],
+        ['SCRIPT', Lang::t('toolbar.script'), 'SCRIPT'],   // s-2849: run a .scr command script (script-cmd.js)
         ['ALIASEDIT', Lang::t('toolbar.aliasedit'), 'ALIASEDIT'],
         ['LISPEDIT', Lang::t('toolbar.lispedit'), 'VLIDE'],   // ORS.31 (lispedit-ui.js)
         ['SHORTCUTS', Lang::t('toolbar.shortcuts'), 'KEYS'],   // 0.5 WL.18
@@ -327,6 +333,7 @@ $__more = [
         ['JOIN', Lang::t('toolbar.join'), 'J'],
         ['MATCHPROP', Lang::t('toolbar.matchprop.long'), 'MA'],
         ['BREAK', Lang::t('toolbar.break'), 'BR'],
+        ['MLEDIT', Lang::t('toolbar.mledit'), 'MLEDIT'],   // mledit-cmd.js
         ['LENGTHEN', Lang::t('toolbar.lengthen'), 'LEN'],
         ['OVERKILL', Lang::t('toolbar.overkill'), 'OVERKILL'],   // ORS.3 (overkill-cmd.js)
         ['CLEANUP', Lang::t('toolbar.geomclean'), 'CLEANUP'],   // MW.25 (geomclean-cmd.js)
@@ -336,6 +343,7 @@ $__more = [
         ['FLATTEN', Lang::t('toolbar.flatten'), 'FLATTEN'],   // ORS.12 (cleanup-tools-cmd.js)
         ['ALIGN', Lang::t('toolbar.align'), 'AL'],   // 0.6 DF.2
         ['ALIGNPANEL', Lang::t('toolbar.alignpanel'), 'ALP'],
+        ['BESTFIT', Lang::t('toolbar.bestfit'), 'BFIT'],   // MW.853
         ['CHSPACE', Lang::t('toolbar.chspace'), 'CHSPACE'],   // ORS.9 (draft-small-cmd.js)
         ['EXTRIM', Lang::t('toolbar.extrim'), 'EXTRIM'],   // ORS.30 (edit-depth-cmd.js)
         ['OFFSETGAPTYPE', Lang::t('toolbar.offsetgaptype'), 'OFFSETGAPTYPE'],   // ORS.30
@@ -574,7 +582,7 @@ foreach ($__more['Draw'] as $__m) {
           <details class="cc-menu" data-layer-menu>
             <summary class="cc-linkbtn" title="<?= Lang::e('layers.tools.title') ?>"><i class="bi bi-sliders" aria-hidden="true"></i> <?= Lang::e('layers.tools') ?></summary>
             <div class="cc-menu-list" role="menu" aria-label="<?= Lang::e('layers.tools.title') ?>">
-              <?php foreach ([['LAYISO', 'layers.tools.iso'], ['LAYUNISO', 'layers.tools.uniso'], ['LAYOFF', 'layers.tools.off'], ['LAYFRZ', 'layers.tools.frz'], ['LAYMCUR', 'layers.tools.mcur'], ['LAYWALK', 'layers.tools.walk'], null, ['LAYERSTATE', 'layerstate.tools'], null, ['LAYON', 'layers.tools.on'], ['LAYTHW', 'layers.tools.thw'], null, ['LAYGROUP N', 'plan2d.tools.group.new'], ['LAYGROUP S', 'plan2d.tools.group.std'], ['LAYGROUP P', 'plan2d.tools.group.prefix'], null, ['LAYMRG', 'layers.tools.mrg'], ['LAYTRANS', 'layers.tools.trans'], ['LAYDEL', 'layers.tools.del'], ['RENAME', 'layers.tools.ren']] as $__lt): ?>
+              <?php foreach ([['LAYISO', 'layers.tools.iso'], ['LAYUNISO', 'layers.tools.uniso'], ['LAYOFF', 'layers.tools.off'], ['LAYFRZ', 'layers.tools.frz'], ['LAYMCUR', 'layers.tools.mcur'], ['LAYMCH', 'layers.tools.mch'], ['COPYTOLAYER', 'layers.tools.copych'], ['LAYDUP', 'layers.tools.dup'], ['LAYWALK', 'layers.tools.walk'], null, ['LAYERSTATE', 'layerstate.tools'], null, ['LAYON', 'layers.tools.on'], ['LAYTHW', 'layers.tools.thw'], null, ['LAYGROUP N', 'plan2d.tools.group.new'], ['LAYGROUP S', 'plan2d.tools.group.std'], ['LAYGROUP P', 'plan2d.tools.group.prefix'], null, ['LAYMRG', 'layers.tools.mrg'], ['LAYTRANS', 'layers.tools.trans'], ['LAYDEL', 'layers.tools.del'], ['RENAME', 'layers.tools.ren']] as $__lt): ?>
                 <?php if (!$__lt): ?><hr><?php continue; endif; ?>
                 <button type="button" role="menuitem" data-cmd="<?= e($__lt[0]) ?>"><?= Lang::e($__lt[1]) ?> <kbd><?= e($__lt[0]) ?></kbd></button>
               <?php endforeach; ?>
@@ -668,6 +676,7 @@ foreach ($__more['Draw'] as $__m) {
         <li><?= Lang::e('ui.drop_dwg_dxf_here') ?></li>
       </ul>
       <p class="cc-hint-tour d-flex flex-wrap gap-2"><button type="button" class="btn-line btn-sm-cc" data-hint-sample><i class="bi bi-lightning-charge" aria-hidden="true"></i> <?= Lang::e('ui.hint.trysample') ?></button><button type="button" class="btn-line btn-sm-cc" data-hint-tour><?= Lang::e('ui.hint.tour') ?></button></p>
+      <div data-recent-files data-max="6"></div>
     </div>
     <div class="cc-drop" data-drop hidden><span><i class="bi bi-box-arrow-in-down-right" aria-hidden="true"></i> <?= Lang::e('ui.drop_dwg_dxf_open') ?></span></div>
     <div class="cc-busy" data-busy hidden><span data-busy-text><?= Lang::e('ui.working') ?></span></div>
@@ -767,6 +776,14 @@ foreach ($__more['Draw'] as $__m) {
               <input id="cc-plot-overlap" class="cc-input" type="number" min="0" max="100" step="1" value="10" size="4" inputmode="decimal" data-plot-overlap>
               <label class="cc-ds-check" for="cc-plot-skipempty"><input id="cc-plot-skipempty" type="checkbox" data-plot-skipempty> <?= Lang::e('plot.tile.skip_empty') ?></label>
             </div>
+          </div>
+          <div><!-- MW.834 -->
+            <label class="cc-ds-check" for="cc-plot-blockprops"><input id="cc-plot-blockprops" type="checkbox" data-plot-blockprops aria-describedby="cc-plot-blockprops-note"> <?= Lang::e('plot.blockprops.tick') ?></label>
+            <p class="cc-note" id="cc-plot-blockprops-note"><?= Lang::e('plot.blockprops.note') ?></p>
+          </div>
+          <div data-plot-geobox hidden>
+            <label class="cc-ds-check" for="cc-plot-geo"><input id="cc-plot-geo" type="checkbox" data-plot-geo aria-describedby="cc-plot-geo-note"> <?= Lang::e('plot.geo.tick') ?></label>
+            <p class="cc-note" id="cc-plot-geo-note"><?= Lang::e('plot.geo.note') ?></p>
           </div>
           <div class="cc-props">
             <label for="cc-plot-style"><?= Lang::e('plotstyle.plot.label') ?></label>
@@ -906,6 +923,9 @@ foreach ($__more['Draw'] as $__m) {
       <button type="button" class="cc-toggle" data-toggle="otrack" aria-pressed="false" title="<?= Lang::e('status.otrack.title') ?>"><?= Lang::e('status.otrack') ?></button>
       <button type="button" class="cc-toggle" data-toggle="dyn" aria-pressed="false" title="<?= Lang::e('status.dyn.title') ?>"><?= Lang::e('status.dyn') ?></button>
       <button type="button" class="cc-toggle" data-toggle="lwt" aria-pressed="false" title="<?= Lang::e('status.lwt.title') ?>"><?= Lang::e('status.lwt') ?></button>
+      <button type="button" class="cc-toggle" data-toggle="rulers" aria-pressed="false" title="<?= Lang::e('status.rulers.title') ?>"><?= Lang::e('status.rulers') ?></button><?php /* VX.1 */ ?>
+      <button type="button" class="cc-toggle" data-toggle="guides" aria-pressed="true" title="<?= Lang::e('status.guides.title') ?>"><?= Lang::e('status.guides') ?></button>
+      <button type="button" class="cc-toggle" data-plotshow aria-pressed="false" title="<?= Lang::e('status.plotshow.title') ?>"><?= Lang::e('status.plotshow') ?></button>
       <button type="button" class="cc-toggle" data-qp aria-pressed="false" title="<?= Lang::e('status.qp.title') ?>"><?= Lang::e('status.qp') ?></button>
       <button type="button" class="cc-toggle" data-objmenu-toggle aria-pressed="false" title="<?= Lang::e('status.obj.title') ?>"><?= Lang::e('status.obj') ?></button>
       <details class="cc-snapkinds">

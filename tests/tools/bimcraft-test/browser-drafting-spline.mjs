@@ -11,7 +11,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { openLab, REPO, BASE } from './bk-page.mjs';
+import { openLab, REPO, BASE, M } from './bk-page.mjs';
 import * as gpu from '../gpu-remote/browser.mjs';
 
 const HOUSE = path.join(REPO, 'public_html/assets/apps/bimcraft/dev/samples/sample-house.ifc');
@@ -89,7 +89,7 @@ let T = (await splines())[0];
 ok(Math.hypot(T.ctl[2][0] - q[0], T.ctl[2][1] - q[1]) < 120 && near(T.pts, T.ctl[2]) < 0.01 && T.ctl.length === 5, 'a dragged point moves and the curve follows it', JSON.stringify(T.ctl[2]) + ' wanted ' + JSON.stringify(q));
 await view(); await wait(300);
 // a round grip between the last two points pulls out a new one
-const midGrip = await inPage(() => { const d = window.bimcraftDrafting.api.items().filter((x) => x.kind === 'spline')[0]; const a = d.ctl[3], b = d.ctl[4]; let best = null; for (const p of d.pts) { if (p[0] < a[0] || p[0] > b[0]) continue; const s = Math.abs(Math.sqrt(Math.hypot(p[0] - a[0], p[1] - a[1])) - Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1])) / 2); if (!best || Math.hypot(p[0] - (a[0] + b[0]) / 2, p[1] - (a[1] + b[1]) / 2) < best.s) best = { p, s: Math.hypot(p[0] - (a[0] + b[0]) / 2, p[1] - (a[1] + b[1]) / 2) }; } return best.p; });
+const midGrip = await page.evaluate(async (mod) => { const { spanMids } = await import(mod); const d = window.bimcraftDrafting.api.items().filter((x) => x.kind === 'spline')[0]; return spanMids({ mode: d.mode, pts: d.ctl, closed: d.closed })[3].p; }, M('drafting-spline.js'));
 await drag(midGrip, [X + 3600, Y + 1200]);
 T = (await splines())[0];
 ok(T.ctl.length === 6, 'a round grip pulled out: six points', String(T.ctl.length) + ' ' + await status());
@@ -98,7 +98,7 @@ await mouseClick(T.ctl[4][0], T.ctl[4][1]); await wait(500);
 await shot('mw660-03-point-picked');
 await page.keyboard.press('Delete'); await done();
 const all = await splines();
-ok(all.length === 2 && all[0].ctl.length === 5, 'the picked point goes with Delete; the spline stays', JSON.stringify(all.map((s) => s.ctl.length)) + ' ' + await status());
+ok(all.length === 2 && all[0].ctl.length === 5 && T.ctl.length === 6, 'the picked point goes with Delete; the spline stays', JSON.stringify(all.map((s) => s.ctl.length)) + ' ' + await status());
 
 step('save IFC and open again');
 const saved = await download(() => click('[data-save]'));
@@ -171,11 +171,15 @@ await view(); await wait(400);
 S = await splines();
 await pick(S[0].pts[Math.floor(S[0].pts.length * 0.6)]);
 await page.fill('[data-mp-splspacing]', '50 mm'); await page.dispatchEvent('[data-mp-splspacing]', 'change');
-const c0 = await L.changes();
+const c0 = (await L.changes()).length;
 await click('[data-mp-splpoly]'); await done();
 const lines = (await items()).filter((d) => d.kind === 'lines');
 const lens = lines[0] ? lines[0].pts.slice(1).map((p, i) => Math.hypot(p[0] - lines[0].pts[i][0], p[1] - lines[0].pts[i][1])) : [];
-ok(lines.length === 1 && (await splines()).length === 1 && lens.length > 60 && Math.max(...lens) <= 50.01 && (await L.changes()) === c0 + 1, 'Convert to polyline: one step, straight pieces of at most 50 mm', lens.length + ' pieces, longest ' + Math.max(...lens));
+const c1 = (await L.changes()).length, left = (await splines()).length;
+ok(lines.length === 1 && left === 1 && lens.length > 60 && Math.max(...lens) <= 50.01, 'Convert to polyline: straight pieces of at most 50 mm', lines.length + ' polyline(s), ' + left + ' spline(s) left, ' + lens.length + ' pieces, longest ' + Math.max(...lens));
+await click('[data-undo]'); await done();
+ok(c1 > c0 && (await splines()).length === 2 && !(await items()).some((d) => d.kind === 'lines'), 'and one Undo brings the spline back', c0 + ' -> ' + c1);
+await click('[data-act="redo"]'); await done();
 await view(); await wait(300);
 await tool('dline'); await wait(300);
 await clicks([[X + 3000, Y - 800], [X + 3000, Y + 1500]]); await page.keyboard.press('Enter'); await done(); await esc();
@@ -190,6 +194,8 @@ ok(cut && cut.pts.length < P.length && Math.abs(Math.max(...cut.pts.map((p) => p
 await esc();
 await shot('mw660-08-trimmed');
 
+// the test machine's own library throttle (429) is not the build's
+for (let i = L.problems.length - 1; i >= 0; i--) if (/status of 429.*api\/(library|account)\//.test(L.problems[i])) L.problems.splice(i, 1);
 const rc = L.done();
 await L.close();
 process.exit(rc);

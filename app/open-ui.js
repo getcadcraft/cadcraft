@@ -5,6 +5,7 @@
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { t } from './i18n.js';
+import { unitWord } from './blockcopy.js';
 import { CLOUD_READ, isCloudFile, attachFile } from './cloud-cad.js';
 import { frame, num, el } from './ui-util.js';
 import { known2dExt, formatOf, ACCEPT as CVT2D_ACCEPT } from './cvt2d/index.js';   // CVT.3 lane C (lib/cvt2d, tools/cvt2d/sync.mjs)
@@ -34,8 +35,24 @@ export function mountOpen(ctx) {
     { description: t('files.type.pdf'), extensions: ['.pdf', '.ai'] },   // 0.7 D7.24
     { description: t('files.type.sheetset'), extensions: ['.ccsheets'] },
     { description: t('files.type.cloud'), extensions: CLOUD_READ.map((e) => '.' + e) },   // a point cloud under the drawing (SG.1; formats from cloud-types.js, 0.6 PF)
+    ...(window.ccAddons?.files?.acceptTypes?.() || []),   // 0.15 VX.7: the file types add-ons read (importer extensions)
     { description: t('files.type.other'), extensions: ['.json', '.pln', '.pla', '.tpl', '.bpn', '.ccbundle', '.zip'] },
   ];
+
+  /** 0.15 VX.7: CadCraft opens this kind of file itself (so an add-on that reads it too is a choice, not a replacement). */
+  const builtinType = (name, ext) => ['svg', 'svgz', 'pdf', 'ai', 'json', 'pln', 'pla', 'tpl', 'bpn', 'zip'].includes(ext) || !!known2dExt(name);
+  /** A file dropped on the drawing at world point `at`: a type an add-on reads, or a picture, is brought in HERE at the drop point; anything else opens as before. */
+  async function openDropped(hf, at) {
+    const fx = window.ccAddons?.files;
+    if (fx && !/\.(dwg|dxf|dwt|cbor|ccsheets|ccbundle)$/i.test(hf.name) && !isBackupName(hf.name)) {
+      try {
+        const b = await hf.file(), file = b instanceof File ? b : new File([b], hf.name, { lastModified: hf.lastModified || Date.now() });
+        const ext = (hf.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+        if (await fx.open(file, { mode: 'into', at, builtin: builtinType(hf.name, ext) })) return;
+      } catch (err) { print(t('app.open.failed', { file: hf.name, why: err.message })); return; }
+    }
+    await openHostFile(hf);
+  }
 
   async function freeEngine() {
     if (!engine.busy || ctx.FILE_COMMANDS.has(engine.running)) return;
@@ -69,6 +86,8 @@ export function mountOpen(ctx) {
     hostOpening = /\.(dwg|dxf|dwt)$/i.test(hf.name) || isBackupName(hf.name) ? hf : null;   // FX.613: openLocalNow tries this file's own folder for the drawing's pictures, then asks for what is still missing
     const opened = await openLocal(file, null, hf);
     hostOpening = null;
+    // MW.670: which file this drawing came from, for the start card's picture at a save (in a browser an opened file is read only, so it is not a save target)
+    if (opened && (hf.handle || hf.path)) { const id = crypto.randomUUID(); (host.pictureFiles ||= new Map()).set(id, hf); doc.meta.pictureFile = id; }
     if (opened && hf.writable && /\.(dwg|dxf|cbor)$/i.test(hf.name)) {
       host.drawingLock?.opened(hf, lockGo);   // ORS.27: take the lock (not when read-only)
       if (lockGo === 'readonly') return;   // ORS.27: read-only = no file to save back to (Save asks for a name)
@@ -100,10 +119,12 @@ export function mountOpen(ctx) {
   function openLocal(file, recovered = null, hf = null) { return oneAtATime(() => openLocalNow(file, recovered, hf)); }
   /** MW.88: the open options for a DWG / DXF that holds solids from other programs: how finely their curved faces are drawn, with the triangles that comes to. The choice is the Settings one. */
   async function chooseSolidFineness(drawing) {
-    const solids = (drawing.solids || []).filter((x) => x.acis && !x.planOnly);
+    if (!drawing.solids?.length && !drawing.blocks?.some?.((b) => b.solids?.length)) return;
+    const { placedSolids } = await import('./acis-cad.js');
+    const solids = placedSolids(drawing);   // a block's solids count once for every reference to it
     if (!solids.length) return;
     const [ui, cc, plan] = await Promise.all([import('./acis/ui.js'), import('./acis/index.js'), import('./acis-plan.js')]);
-    const estimateAll = async (c) => { await new Promise((r) => setTimeout(r, 0)); const q = ui.qualityOf(c); let n = 0; for (const x of solids) n += cc.estimateAcis(x.acis, q); return n; };
+    const estimateAll = async (c) => { await new Promise((r) => setTimeout(r, 0)); const q = ui.qualityOf(c), memo = new Map(); let n = 0; for (const x of solids) { if (!memo.has(x.s)) memo.set(x.s, cc.estimateAcis(x.s.acis, q)); n += memo.get(x.s); } return n; };
     const ctl = ui.qualityControls({ value: plan.acisChoice(), idPrefix: 'ccOpenQ', estimate: estimateAll });
     busy(null);
     const body = el('div', { dataset: { acisOpenQuality: '' } }, el('p', {}, t('ccacis.q.import.text', { n: solids.length })), ctl.el);
@@ -164,6 +185,7 @@ export function mountOpen(ctx) {
       try { await attachFile({ host, print, doc }, file); } catch (err) { print(t('pc.failed', { file: file.name, why: err.message })); } finally { busy(null); }
       return true;
     }
+    if (!['dwg', 'dxf', 'cbor', 'ccsheets', 'ccbundle'].includes(ext) && window.ccAddons?.files && await window.ccAddons.files.open(file, { mode: 'open', builtin: builtinType(file.name, ext) })) return true;   // 0.15 VX.7: a file type an add-on reads (several: ask which, remember), or a picture (placed as an image)
     if (ext === 'svg' || ext === 'svgz') { host.svgPending = { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }; engine.text('SVGIN'); return true; }   // MW.310: an SVG is brought in as objects (svgin-cmd.js), through the same dialog
     if (known2dExt(file.name) && (await openCvt2d(file, ext))) return true;   // CVT.3 lane C: plot, vector-art and electronics files drawn as an SVG, brought in by SVGIN (cvt2d/)
     if (ext === 'pdf' || (ext === 'ai' && String.fromCharCode(...new Uint8Array(await file.slice(0, 1024).arrayBuffer())).includes('%PDF-'))) { await openPdfFile(file); return true; }   // .ai: current Illustrator files are PDF inside (older ones are PostScript: cvt2d/eps.js, above)   // 0.7 D7.24: a PDF is imported as drawing objects or attached as an underlay
@@ -201,7 +223,7 @@ export function mountOpen(ctx) {
       renderInfo();
       hideHint();
       print(t('app.open.done', { file: file.name, objects: num(doc.count()), layers: num(doc.layers.size), ms: Math.round(performance.now() - t0) }));
-      print(doc.meta?.units ? t('app.insertf.units_stated', { file: file.name, units: doc.meta.units }) : t('app.open.units_none', { file: file.name }));   // 0.10 BK.8: what the file says about its units, every time
+      print(doc.meta?.units ? t('app.insertf.units_stated', { file: file.name, units: unitWord(doc.meta.units) }) : t('app.open.units_none', { file: file.name }));   // 0.10 BK.8: what the file says about its units, every time
       offerAddons();   // 0.8 AL.6
       { const miss = shxMissing(doc); if (miss.length) print(t('shx.open.missing', { list: miss.map((m) => m.font).join(', ') })); }   // 0.8 D8.7
       // FX.613: the pictures the drawing names: its own folder first (where the host reads it), then the ones still missing are listed by name and
@@ -386,10 +408,10 @@ export function mountOpen(ctx) {
       inp.click();
     });
   }
-  const IMPORT_UNIT_NAMES = { mm: 'millimeters', cm: 'centimeters', m: 'meters', in: 'inches', ft: 'feet' };
+  const IMPORT_UNIT_NAMES = { mm: 'millimeters', cm: 'centimeters', m: 'meters', in: 'inches', ft: 'feet', usft: 'ussurveyfeet' };
   async function importUnitsOf(got, f, ext) {
     const IU = window.ccImportUnits, said = got.drawing.meta?.units || '';
-    if (said) { const id = Object.keys(IMPORT_UNIT_NAMES).find((k) => IMPORT_UNIT_NAMES[k] === said); print(id && IU ? (await IU.resolve({ file: f, stated: id })).text : t('app.insertf.units_stated', { file: f.name, units: said })); return got; }
+    if (said) { const id = Object.keys(IMPORT_UNIT_NAMES).find((k) => IMPORT_UNIT_NAMES[k] === said); print(id && IU ? (await IU.resolve({ file: f, stated: id })).text : t('app.insertf.units_stated', { file: f.name, units: unitWord(said) })); return got; }
     if (!doc.meta?.units) { print(t('app.insertf.units_neither', { file: f.name })); return got; }
     if (!IU) return got;
     const a = await IU.resolve({ file: f, format: ext.toUpperCase(), stated: null, choices: Object.keys(IMPORT_UNIT_NAMES), say: print });
@@ -397,39 +419,56 @@ export function mountOpen(ctx) {
     got.drawing.meta = { ...(got.drawing.meta || {}), units: IMPORT_UNIT_NAMES[a.unit] };
     return got;
   }
-  function pickDrawing() {
+  /** One picked file read without opening it → { drawing, fileName, handle?, file? } | null. A refusal is said here, naming the file. */
+  async function readPicked(f, handle = null, several = false) {   // MW.584: a file picked with a handle can be looked at again (the link's change note)
+    const ext = (f.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+    if (ext !== 'dwg' && ext !== 'dxf' && ext !== 'cbor') { print(t('app.insertf.not_dwg', { file: f.name })); return null; }
+    busy('Reading ' + f.name + '…');
+    await frame();
+    let got = null;
+    try { const { drawing } = await readDrawing(f, ext); got = { drawing, fileName: f.name }; }
+    catch (err) { print(t('app.insertf.read_failed', { file: f.name, why: err.message })); }
+    finally { busy(null); }
+    // MW.784: the DXF reader takes a file with no sections as an empty drawing; among several picks it is named, not linked empty
+    if (got && several && ext === 'dxf' && !got.drawing.entities?.length && !(await f.text()).includes('SECTION')) { print(t('xref.multi.nodxf', { file: f.name })); return null; }
+    // 0.10 BK.8 (units on import; INSERT › File and XATTACH both come through here): a file that states its units says so; one that
+    // states none is asked about before anything is placed (the shell's one dialog, remembered per file). It was placed number for
+    // number, unasked. A drawing that itself has no units cannot convert: that is said, not asked.
+    if (got) { got = await importUnitsOf(got, f, ext); if (!got && several) print(t('xref.multi.nounits', { file: f.name })); }
+    if (got && handle) { got.handle = handle; got.file = f; }
+    return got;
+  }
+  /** The browser's picker for drawings → [{ file, handle? }] ([] when cancelled). */
+  function chooseDrawings(multiple) {
     return new Promise((done) => {
-      const inp = el('input', { type: 'file', accept: '.dwg,.dxf,.cbor,.svg,.svgz', className: 'visually-hidden', tabIndex: -1, 'aria-hidden': 'true' });
-      let settled = false;
-      const finish = (v) => { if (settled) return; settled = true; inp.remove(); done(v); };
-      inp.addEventListener('cancel', () => finish(null));
-      const take = async (f, handle = null) => {   // MW.584: a file picked with a handle can be looked at again (the link's change note)
-        if (!f) { finish(null); return; }
-        const ext = (f.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
-        if (ext !== 'dwg' && ext !== 'dxf' && ext !== 'cbor') { print(t('app.insertf.not_dwg', { file: f.name })); finish(null); return; }
-        busy('Reading ' + f.name + '…');
-        await frame();
-        let got = null;
-        try { const { drawing } = await readDrawing(f, ext); got = { drawing, fileName: f.name }; }
-        catch (err) { print(t('app.insertf.read_failed', { file: f.name, why: err.message })); }
-        finally { busy(null); }
-        // 0.10 BK.8 (units on import; INSERT › File and XATTACH both come through here): a file that states its units says so; one that
-        // states none is asked about before anything is placed (the shell's one dialog, remembered per file). It was placed number for
-        // number, unasked. A drawing that itself has no units cannot convert: that is said, not asked.
-        if (got) got = await importUnitsOf(got, f, ext);
-        if (got && handle) { got.handle = handle; got.file = f; }
-        finish(got);
-      };
-      inp.addEventListener('change', () => take(inp.files[0]));
       if (typeof window.showOpenFilePicker === 'function') {
-        window.showOpenFilePicker({ multiple: false, types: [{ description: t('files.type.drawings'), accept: { 'application/octet-stream': ['.dwg', '.dxf', '.cbor'] } }] })
-          .then(async ([h]) => take(await h.getFile(), h), () => finish(null));
+        window.showOpenFilePicker({ multiple, types: [{ description: t('files.type.drawings'), accept: { 'application/octet-stream': ['.dwg', '.dxf', '.cbor'] } }] })
+          .then(async (hs) => done(await Promise.all(hs.map(async (h) => ({ file: await h.getFile(), handle: h })))), () => done([]));
         return;
       }
+      const inp = el('input', { type: 'file', multiple, accept: '.dwg,.dxf,.cbor,.svg,.svgz', className: 'visually-hidden', tabIndex: -1, 'aria-hidden': 'true' });
+      let settled = false;
+      const finish = (v) => { if (settled) return; settled = true; inp.remove(); done(v); };
+      inp.addEventListener('cancel', () => finish([]));
+      inp.addEventListener('change', () => finish([...inp.files].map((file) => ({ file }))));
       root.append(inp);
       inp.click();
     });
   }
+  async function pickDrawing() {
+    const [c] = await chooseDrawings(false);
+    return c ? readPicked(c.file, c.handle) : null;
+  }
+  /** XATTACH: several drawings at once → { files: those that could be read, picked: how many were chosen }. */
+  async function pickDrawings() {
+    const chosen = await chooseDrawings(true), files = [];
+    for (const c of chosen) {
+      // one file that cannot be read, or whose units question is dismissed, is named and does not stop the others
+      try { const got = await readPicked(c.file, c.handle, chosen.length > 1); if (got) files.push(got); }
+      catch (err) { print(t('app.insertf.read_failed', { file: c.file.name, why: err.message })); }
+    }
+    return { files, picked: chosen.length };
+  }
 
-  return { oneAtATime, openPicked, openHostFile, openLocal, openLocalNow, readDrawing, dwgModel, pickPictures, pickPictureFolder, pickDrawing, importUnitsOf };
+  return { openDropped, oneAtATime, openPicked, openHostFile, openLocal, openLocalNow, readDrawing, dwgModel, pickPictures, pickPictureFolder, pickDrawing, pickDrawings, importUnitsOf };
 }

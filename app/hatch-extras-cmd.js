@@ -10,7 +10,7 @@ import { t } from './i18n.js';
 import { commandRegistry, lookup } from './commands.js';
 import { addSection } from './propdefs.js';
 import { linkHatch, linkOf } from './hatch-assoc.js';
-import { gradOf, withGradient, askGradient, parseGradColor, GRAD_NAMES, DEFAULT_GRADIENT } from './hatch-gradient.js';
+import { gradOf, withGradient, askGradient, parseGradColor, GRAD_NAMES, DEFAULT_GRADIENT, patchGradient } from './hatch-gradient.js';
 import { hatchBoundary } from './hatch-trim.js';
 
 const def = commandRegistry.add;
@@ -57,7 +57,7 @@ let installed = false;
 export function installHatchExtras() {
   if (installed) return;
   installed = true;
-  const set = (patch) => (e, v) => { const g = gradOf(e); return g ? withGradient(e, { ...g, ...patch(v, g) }) : e; };
+  const set = (patch) => (e, v) => { const g = gradOf(e); return g ? withGradient(e, patchGradient(g, patch(v, g))) : e; };   // VX.4: a gradient with color stops keeps them (patchGradient)
   const isG = (e) => !!gradOf(e), L = (k) => t('gradient.prop.' + k);
   const colorIn = (v, now) => (typeof v === 'number' ? parseGradColor(String(v)) : parseGradColor(v)) || now;
   addSection({

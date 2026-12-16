@@ -40,19 +40,20 @@ export function mountCadCorner(ctx) {
     // also adds the ending on Windows) and, when the name still comes back without it, one more ask with the ending on.
     if (kind && fh.desktop && typeof fh.desktop.saveDialog === 'function' && !fh.control?.files?.saving) {
       const filters = desktopFilters([{ description: kind.description, extensions: [kind.ext], mime: kind.mime }]);
-      (async () => {
+      return (async () => {   // VX.8: resolves true when the file was written, false when it was not (api.files.save)
         try {
           let p = await fh.desktop.saveDialog({ defaultPath: name, filters });
           if (p && !endsWithExt(p, kind.ext)) p = await fh.desktop.saveDialog({ defaultPath: p + '.' + kind.ext, filters });
-          if (!p) return;
+          if (!p) return false;
           await fh.desktop.writeFile(p, await toBytes(data));
           try { await fh.recent.add(fh.pathFile(p), 'save'); } catch { /* the recent list is a convenience */ }
-        } catch (err) { print(t('app.save_failed', { why: String(err?.message || err) })); }
+          return true;
+        } catch (err) { print(t('app.save_failed', { why: String(err?.message || err) })); return false; }
       })();
-      return;
     }
     // The browser: a download (the file name already carries the ending); the desktop without the dialog: as before.
     fh.download(data, name, mime || (kind && kind.mime));
+    return true;
   }
 
   /** Unsaved changes: ask in the page (Save a copy / Discard / Cancel). Resolves true to go on. */

@@ -25,6 +25,7 @@ export function mountCadToolbar(ctx) {
     else if (name === 'dyn') { ctx.dyn.reset(settings.dyn && ctx.engine.expects === 'point' ? (ctx.engine.base ? 'polar' : 'xy') : null); renderDyn(); status(t(settings.dyn ? 'status.dyn.on' : 'status.dyn.off')); }
     else if (name === 'polar' || name === 'otrack') status(t(name === 'polar' ? (settings.polar ? 'status.polar.on' : 'status.polar.off') : (settings.otrack ? 'status.otrack.on' : 'status.otrack.off'), { inc: fmt(settings.polarInc) }));
     else if (name === 'gsnap') status(t(settings.gsnap ? 'status.gsnap.on' : 'status.gsnap.off'));
+    else if (name === 'rulers' || name === 'guides') { ctx.host.rulers?.pressed(name); status(t('rulers.status.' + name + (settings[name] ? '.on' : '.off'))); }   // VX.1 (rulers-cad.js)
     else status(({ grid: 'Grid', ortho: 'Ortho', osnap: t('app.object_snap') })[name] + (settings[name] ? ' on' : ' off'));
     persist();
     refreshCursor();

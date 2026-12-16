@@ -25,6 +25,8 @@ When you select objects (up to 200 at a time) with no command running, small squ
 | Dimension | Its defining points and the dimension line position |
 | Viewport | The center (moves it) and the four corners (resize it) |
 
+Grips, the grip under the pointer and the grip you picked can each have a color of your own: see [Settings, Highlight](topic:settings#highlight).
+
 ### Move a grip
 
 1. Draw a line and click it. Three grips appear.
@@ -39,6 +41,8 @@ You cannot type a coordinate for a grip. For an exact position, snap to a point,
 :::
 
 Press {{key:Esc}} or right-click to cancel a grip move.
+
+An add-on can also read an object's grips and move them for you, for example from an entry it adds to the [right-click menu](topic:mouse-trackpad-touch) (in the lab). Each grip it moves is one step of {{cmd:UNDO}}, and a grip on a locked layer is not moved. Only that object changes: walls joined to it do not follow, as they would in a drag.
 
 ## Polyline segments
 

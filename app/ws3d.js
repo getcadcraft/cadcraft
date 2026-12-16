@@ -24,7 +24,7 @@ import { el, fmt } from './ui-util.js';
 import { mountViewCube, mountAxisIcon } from './m3d/viewcube.js';
 import { cameraCubeOptions } from './m3d/viewcube-camera.js';
 import * as acisLib from './acis/index.js';   // cc-acis (0.7 D7.25): loads with the 3D tab
-import { solidMeshes } from './acis-cad.js';
+import { solidMeshes, solidShown, placedSolids } from './acis-cad.js';
 import { acisChoice, setAcisChoice, onAcisChoice } from './acis-plan.js';
 import { qualityControls, qualityOf, qualityName, limitNote } from './acis/ui.js';   // MW.88
 import { aciHex } from './doc.js';
@@ -84,7 +84,7 @@ class CadView3D extends View3D {
   buildSolids() {
     const sm = this.ws.solidMeshes?.();
     const doc = this.ws.doc;
-    const layerState = sm ? sm.list.map((x) => { const l = doc.layers.get(x.layer); return l ? (l.on && !l.frozen ? 1 : 0) + ':' + l.color : '1:7'; }).join(',') : '';
+    const layerState = sm ? sm.list.map((x) => (solidShown(doc, x) ? 1 : 0) + ':' + (doc.layers.get(x.colorLayer)?.color ?? 7)).join(',') : '';
     const key = (sm ? sm.id + ':' + sm.list.length : 0) + '|' + this.ws.k + '|' + this.style.mode + '|' + this.style.edges + '|' + this.c.ink + '|' + this.c.front + '|' + this.c.bg + '|' + layerState;
     if (key === this.solidsKey) return;
     this.solidsKey = key;
@@ -97,9 +97,8 @@ class CadView3D extends View3D {
     this.solidGroup.position.set(ox * k, oy * k, oz * k);
     const hidden = this.style.mode === 'hidden';
     for (const x of sm.list) {
-      const l = doc.layers.get(x.layer);
-      if (l && (!l.on || l.frozen)) continue;
-      const c = x.color === null || x.color === undefined ? (l ? l.color : 7) : x.color === 0 ? 7 : x.color;
+      if (!solidShown(doc, x)) continue;
+      const c = x.color === null || x.color === undefined ? (doc.layers.get(x.colorLayer)?.color ?? 7) : x.color === 0 ? 7 : x.color;
       const hex = typeof c === 'string' ? c : aciHex(c);
       const P = x.body.positions, pos = new Float32Array(P.length);
       for (let i = 0; i < P.length; i += 3) { pos[i] = (P[i] - ox) * k; pos[i + 1] = (P[i + 1] - oy) * k; pos[i + 2] = (P[i + 2] - oz) * k; }
@@ -166,7 +165,7 @@ class CadView3D extends View3D {
     if (c) this.radius = Math.max(this.radius || 0, Math.hypot(c.max[0] - c.min[0], c.max[1] - c.min[1], c.max[2] - c.min[2]));
   }
   draw() {
-    const key = this.ws.doc.version + '|' + this.ws.k;
+    const key = this.ws.doc.version + '|' + this.ws.k + '|' + (this.ws.doc.orsHiddenVersion || 0);   // hiding a reference hides its solids
     if (key !== this.linesKey) { this.linesKey = key; this.builtFor = null; }
     this.buildUcs();
     super.draw();
@@ -224,15 +223,18 @@ export function createWorkspace3D({ root, doc, engine, host, print, submit, clos
   ws.cloud3d = () => cloud3d;   // for tests
   // other programs' 3D solids (0.7 D7.25, acis-cad.js): read once when first shown; what was drawn and what not, said once
   let solidsSaid = null;
-  const hasSolids = () => (doc.solids || []).some((x) => x.acis && !x.planOnly);
+  // model space's solids, and those inside blocks once for every reference to them (acis-cad.js)
+  const anySolids = () => !!doc.solids?.length || [...doc.blocks.values()].some((b) => b.solids?.length);
+  const hasSolids = () => anySolids() && placedSolids(doc).length > 0;
   ws.solidMeshes = () => {
-    againBtn.hidden = !hasSolids();
-    if (!doc.solids?.length) return null;
+    if (!anySolids()) { againBtn.hidden = true; return null; }
     const sm = solidMeshes(doc, acisLib);
+    againBtn.hidden = !(sm.list.length || sm.notDrawn.size || sm.left);
     if (solidsSaid !== sm) {
       solidsSaid = sm;
       const nd = sm.notDrawn.size ? ' ' + t('ccacis.not_drawn', { list: acisLib.notDrawnText(sm.notDrawn) }) : '';
-      print(t('ccacis.app.drawn', { solids: sm.solids, faces: sm.drawn }) + nd);
+      const left = sm.left ? ' ' + t('ccacis.app.left', { n: sm.left }) : '';
+      if (sm.solids || nd || left) print(t('ccacis.app.drawn', { solids: sm.solids, faces: sm.drawn }) + nd + left);
     }
     return sm;
   };
@@ -246,8 +248,8 @@ export function createWorkspace3D({ root, doc, engine, host, print, submit, clos
     return { before, after: sm ? sm.triangles : 0, limited: sm?.limited || null, choice: acisChoice() };
   };
   againBtn.addEventListener('click', () => {
-    const solids = doc.solids.filter((x) => x.acis && !x.planOnly);
-    const ctl = qualityControls({ value: acisChoice(), idPrefix: 'ccAgainQ', estimate: async (c) => { await new Promise((r) => setTimeout(r, 0)); const q = qualityOf(c); let n = 0; for (const x of solids) n += acisLib.estimateAcis(x.acis, q); return n; } });
+    const solids = placedSolids(doc);
+    const ctl = qualityControls({ value: acisChoice(), idPrefix: 'ccAgainQ', estimate: async (c) => { await new Promise((r) => setTimeout(r, 0)); const q = qualityOf(c), memo = new Map(); let n = 0; for (const x of solids) { if (!memo.has(x.s)) memo.set(x.s, acisLib.estimateAcis(x.s.acis, q)); n += memo.get(x.s); } return n; } });
     const out = el('p', { className: 'cc-note', role: 'status', dataset: { solidsAgainResult: '' } }, t('ccacis.q.used', { used: qualityName({ name: acisChoice().preset === 'custom' ? '' : acisChoice().preset, angle: acisChoice().angle, sag: acisChoice().sag, maxEdge: acisChoice().maxEdge }), n: solidMeshes(doc, acisLib).triangles.toLocaleString('en-US') }));
     const dlg = el('dialog', { className: 'cc-dialog cc-solids-again', 'aria-labelledby': 'cc-sa-h', dataset: { solidsAgainDialog: '' } },
       el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-sa-h' }, t('ccacis.q.again.h'))),
@@ -267,7 +269,7 @@ export function createWorkspace3D({ root, doc, engine, host, print, submit, clos
   });
   onAcisChoice(() => { if (view) { view.builtFor = null; view.invalidate(); } });   // Settings changed it: the solids are built again
   ws.solidsBox = () => {
-    const sm = doc.solids?.length ? solidMeshes(doc, acisLib) : null;
+    const sm = anySolids() ? solidMeshes(doc, acisLib) : null;
     if (!sm || !sm.list.length) return null;
     const k = ws.k, min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
     for (const x of sm.list) for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i], x.body.box[i] * k); max[i] = Math.max(max[i], x.body.box[i + 3] * k); }

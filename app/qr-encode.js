@@ -77,7 +77,7 @@ export function frame(v) {
     if ((cx === 6 && cy === 6) || (cx === 6 && cy === pos[pos.length - 1]) || (cy === 6 && cx === pos[pos.length - 1])) continue;   // the three finder corners
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
   }
-  for (let i = 0; i < 9; i++) { set(8, i, 0); set(i, 8, 0); }
+  for (let i = 0; i < 9; i++) if (i !== 6) { set(8, i, 0); set(i, 8, 0); }   // MW.648: (8, 6) and (6, 8) belong to the timing patterns and stay as drawn there
   for (let i = 0; i < 8; i++) { set(n - 1 - i, 8, 0); set(8, n - 1 - i, 0); }
   set(8, n - 8, 1);
   if (v >= 7) for (let i = 0; i < 18; i++) { const a = Math.floor(i / 3), b = (i % 3) + n - 11; set(b, a, 0); set(a, b, 0); }

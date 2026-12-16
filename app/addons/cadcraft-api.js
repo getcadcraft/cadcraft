@@ -7,7 +7,7 @@
  *   api = { ...sharedApi (ui.toolbarGroup, ui.panelSection, ui.settingsSection, files.importer / exporter),
  *           commands: { add, option, has, run }, toolbar: { group, menuItem }, props: { section },
  *           doc, engine, print, selection, select, onSelection(fn) → stop, zoomTo({min,max}), redraw, drawing: { afterChange }, data: { get, set },
- *           objects: { define, create, update, is, kindOf, dataOf, refresh },
+ *           menu: { context }, grips: { list, move }, objects: { define, create, update, is, kindOf, dataOf, refresh },
  *           solids: { set, remove, apply, keys, mesh } (0.5, cad-mep: solids on the 3D tab kept in step with the drawing) }
  * Everything an add-on registers is taken away again when it is switched off (api.onDeactivate).
  *
@@ -23,13 +23,30 @@ import { ObjectKinds } from './objects.js';
 import { installTrust, bundledOnly, NO_PACKAGES } from './trust.js';
 import { meshDef, softenEdges } from '../m3d/model.js';
 import { translation } from '../m3d/vec.js';
+import { grips as entityGrips, gripMove } from '../geom.js';
+import { dynGrips } from '../dyngrips.js';
 import { t } from '../i18n.js';
 import { makeToolHub, makeToolsApi } from './tool-hub.js';   // 1.6 (AC.23): assistant tools from add-ons, one implementation with BimCraft (canonical public_html/assets/js/addons-tool-hub.js)
 import { defaults as currentDefaults, setDefaults, defaultsChanged } from '../defaults-hook.js';   // 0.10 DP.1
 import { hostRegistryApi } from '../addon-registry.js';   // 1.7 (0.14 SZ.7): api.symbols.register, api.services.provide / get
+import { makeLayersApi } from './api-layers.js';   // 1.8 (0.15 VX.3): api.workspace (register, block, menu, menuItems, onChange, current; shared, addons.js); 1.8 (0.15 VX.2): api.layers
+import { makeRulersApi } from './api-rulers.js';   // 1.8 (0.15 VX.1): api.rulers, api.guides
+import { makeViewApis } from './api-view.js';   // 1.8 (0.15 VX.4): api.view, api.overlay
+import { makePointerApi } from './api-pointer.js';   // 1.8 (VX.4): api.pointer.tool
+import { makeDraworderApi } from './api-draworder.js';   // 1.8 (VX.4): api.draworder
+import { makeFillsApi } from './api-fills.js';   // 1.8 (VX.4): api.fills
+import { makeBlendApi } from './api-blend.js';   // 1.8 (VX.6): api.blend
+import { makeClipApi } from './api-clip.js';   // 1.8 (VX.6): api.clip
+import { makeImagesApi } from './api-images.js';   // 1.8 (VX.7): api.images (place, get, data, list)
+import { makeStrokesApi, makeLinetypesApi } from './api-strokes.js';   // 1.8 (VX.8): api.strokes, api.linetypes
+import { makeKeysApi, createKeyHub, installKeyListener } from './api-keys.js';   // 1.8 (VX.8): api.keys (bind, check, list)
+import { makeTextApi } from './api-text.js';   // 1.8 (VX.8): api.text (measure, outlines, onPath)
+import { makeSaveApi } from './api-save.js';   // 1.8 (VX.8): api.files.save, saveMany
+import { makeDrawingData } from './api-data.js';   // 1.8 (VX.8): api.drawing.data (kept in the drawing file)
+import { installFileUi } from './addon-files-ui.js';   // 1.8 (VX.7): add-on file types in Open, drops, paste, Save as, EXPORT
 
 export const GRANTS_KEY = 'cadcraft.addonToolGrants';
-export const CADCRAFT_API_VERSION = '1.7';   // 1.7 (0.14 SZ.7): api.symbols.register (a symbol set the core's text diagrams draw) and api.services.provide / get (one add-on offers a named thing to another, never a path into its folder; addon-registry.js); 1.6 (AC.23): api.tools.add / granted, assistant tools behind a grant the person gives per add-on (ADDONS-SPEC § 11); 1.5 (0.10 DP.1, bk-defaults-10): api.defaults.provide / changed (defaults-hook.js: what a new drawing starts with); 1.3 (0.8): api.problems (ADDONS-SPEC §5.3); 1.4 (0.8 REG.1 step 4): api.rules, api.model, api.ui.panelTab (addons.js)
+export const CADCRAFT_API_VERSION = '1.8';   // 1.8 (0.15 VX.2): api.layers (list, get, current, setCurrent, add, set, remove, of, objects, move, onChange; addons/api-layers.js); 1.8 (0.15 VX.6): api.blend (modes, get, set, getLayer, setLayer: blend modes of objects and layers), api.clip (make, release, of, list, setMembers, edit: clipping masks); 1.8 (0.15 VX.4): api.view, api.overlay, api.pointer.tool, c.drag / c.raw({ press }), api.draworder, api.fills (gradient color stops, finer opacity); 1.7 (0.14 SZ.7): api.symbols.register (a symbol set the core's text diagrams draw) and api.services.provide / get (one add-on offers a named thing to another, never a path into its folder; addon-registry.js); 1.6 (AC.23): api.tools.add / granted, assistant tools behind a grant the person gives per add-on (ADDONS-SPEC § 11); 1.5 (0.10 DP.1, bk-defaults-10): api.defaults.provide / changed (defaults-hook.js: what a new drawing starts with); 1.3 (0.8): api.problems (ADDONS-SPEC §5.3); 1.4 (0.8 REG.1 step 4): api.rules, api.model, api.ui.panelTab (addons.js)
 
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const hasDom = () => typeof document !== 'undefined';
@@ -42,9 +59,25 @@ async function runLine(engine, line) {
   await p;
 }
 
-/** The API one add-on gets. `ctx` = { doc, engine, host, print, redraw, focusCommandLine, registry, kinds }. */
+const ICON = /^bi-[a-z0-9-]{1,60}$/;
+
+/**
+ * A menu entry's run(ids) as one undo step: the synchronous part is one change (a throw takes it back); what an async run
+ * changes after its first await is folded into the same step when it ends. A failure is logged, never passed on.
+ */
+function runAsOneStep(doc, label, fn, addonId) {
+  const failed = (err) => console.warn('add-on ' + addonId + ': its menu entry failed:', err);   // i18n-ignore (developer message)
+  const mark = doc.mark();
+  let out;
+  try { doc.change(label, () => { out = fn(); }); } catch (err) { failed(err); return Promise.resolve(); }
+  if (typeof out?.then !== 'function') return Promise.resolve();
+  return Promise.resolve(out).then(() => doc.squash(mark, label), (err) => { failed(err); doc.squash(mark, label); });
+}
+
+/** The API one add-on gets. `ctx` = { doc, engine, host, print, redraw, focusCommandLine, registry, kinds, menuEntries }. */
 export function makeCadcraftApi(base, addon, ctx) {
-  const shared = sharedApi(base, addon, ctx.registry);
+  const wsHost = {};   // VX.3: api.workspace asks the app to run and check this add-on's own commands (filled below, once `commands` exists)
+  const shared = sharedApi(base, addon, ctx.registry, wsHost);
   const track = (fn) => base.onDeactivate(fn);
   const cmds = commandRegistry.scoped(addon.id);
   track(() => cmds.removeAll());
@@ -63,6 +96,8 @@ export function makeCadcraftApi(base, addon, ctx) {
     has: cmds.has,
     run,
   };
+
+  wsHost.commands = { has: (name) => commandRegistry.owner(name) === addon.id, run: (name) => commands.run(name) };   // VX.3: a layout names these as `addon:<COMMAND>`
 
   const toolbar = {
     /** A group at the end of the toolbar: tools run a command (`command: 'WIRE'`) or `run()`. */
@@ -132,6 +167,54 @@ export function makeCadcraftApi(base, addon, ctx) {
       track(remove);
       ctx.host?.props?.schedule?.();
       return remove;
+    },
+  };
+
+  /** MW.827: entries in the drawing's right-click menu (rightmenu-cad.js reads them through the add-on host's contextEntries). */
+  const menu = {
+    context({ id, label, icon = '', command, run: act, when } = {}) {
+      if (!SAFE_ID.test(String(id)) || typeof label !== 'string' || !label.trim()) throw new Error('menu.context: an id (a–z, 0–9, -) and a label');   // i18n-ignore (developer error)
+      const byCommand = typeof command === 'string' && !!command.trim();
+      if (byCommand === (typeof act === 'function')) throw new Error('menu.context: either command (a string) or run (a function)');   // i18n-ignore (developer error)
+      if (when !== undefined && typeof when !== 'function') throw new Error('menu.context: when is a function');   // i18n-ignore (developer error)
+      const key = addon.id + ':' + id;
+      if (ctx.menuEntries.has(key)) throw new Error('menu.context: ' + id + ' is already in the menu');   // i18n-ignore (developer error)
+      const entry = { key, addonId: addon.id, label: label.trim(), icon: ICON.test(icon) ? icon : '', when };
+      if (byCommand) entry.command = command.trim();
+      // switched off while the menu is open: the entry that is still showing does nothing
+      else entry.run = (ids) => (ctx.menuEntries.get(key) === entry ? runAsOneStep(ctx.doc, entry.label, () => act(ids), addon.id) : Promise.resolve());
+      ctx.menuEntries.set(key, entry);
+      const remove = () => { if (ctx.menuEntries.get(key) === entry) ctx.menuEntries.delete(key); };
+      track(remove);
+      return remove;
+    },
+  };
+
+  /** MW.827: the grips of any object, read and moved as a drag on the drawing does it (geom.js grips / gripMove with their hooks). */
+  const gripsOf = (e) => [...entityGrips(e), ...(e.type === 'insert' ? dynGrips(ctx.doc, e) : [])].filter((g) => Number.isFinite(g.x) && Number.isFinite(g.y));
+  const refuse = (key) => { ctx.print?.(t(key)); return false; };
+  const grips = {
+    /** [{ id, key, x, y }] for these ids (unknown ids give nothing). Some objects repeat a key (a circle's four radius grips). */
+    list(ids) {
+      const out = [];
+      for (const id of Array.isArray(ids) || ids instanceof Set ? ids : [ids]) {
+        const e = ctx.doc.get(id);
+        if (e) for (const g of gripsOf(e)) out.push({ id, key: g.key, x: g.x, y: g.y });
+      }
+      return out;
+    },
+    /** Move one grip to point {x, y} as one undo step. → true when the object changed; a refusal is said in the command history. */
+    move(id, key, point) {
+      if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) throw new Error('grips.move: a point {x, y} with finite numbers');   // i18n-ignore (developer error)
+      const doc = ctx.doc, e = doc.get(id);
+      if (!e) return refuse('api.grips.none');
+      if (!doc.editable(e)) return refuse(doc.layers.get(e.layer)?.locked ? 'api.grips.locked' : 'api.grips.held');
+      if (!gripsOf(e).some((g) => g.key === key)) return refuse('api.grips.none');   // an unknown key would fall through to "move the whole object"
+      const next = gripMove(e, key, { x: point.x, y: point.y });
+      if (!next || JSON.stringify(next) === JSON.stringify(e)) return false;
+      doc.change(t('app.grip_edit'), () => doc.update(e.id, next));
+      ctx.redraw?.();
+      return doc.get(id) !== e;
     },
   };
 
@@ -229,7 +312,7 @@ export function makeCadcraftApi(base, addon, ctx) {
      */
     async mesh({ picked = false } = {}, doc = ctx.doc) {
       const M3 = doc?.model3d, k = M3 ? M3.k : 1;
-      const mm = { '': 1, inches: 25.4, feet: 304.8, millimeters: 1, centimeters: 10, meters: 1000, yards: 914.4 }[String(doc?.meta?.units || '')] ?? 1;
+      const mm = { '': 1, inches: 25.4, feet: 304.8, ussurveyfeet: 1200000 / 3937, millimeters: 1, centimeters: 10, meters: 1000, yards: 914.4 }[String(doc?.meta?.units || '')] ?? 1;
       let ids = null;
       if (picked === true) ids = (ctx.host?.ws3d?.th?.sel || []).filter((s) => s.t === 'i' && !(ctx.host.ws3d.th.path || []).length).map((s) => s.id);
       else if (Array.isArray(picked)) ids = picked;
@@ -267,21 +350,44 @@ export function makeCadcraftApi(base, addon, ctx) {
 
   return {
     ...shared,
+    files: { ...shared.files, ...makeSaveApi(ctx) },
+    text: makeTextApi(ctx),
+    strokes: makeStrokesApi(ctx),
+    linetypes: makeLinetypesApi(ctx),
+    keys: makeKeysApi({ hub: ctx.keyHub, run, runStep: (label, fn) => runAsOneStep(ctx.doc, label, fn, addon.id), addonId: addon.id, track, print: (s) => ctx.print?.(String(s)) }),
     defaults: defaultsApi,
     ...hostRegistryApi(track),
     tools: makeToolsApi({ id: addon.id, toolHub: ctx.toolHub || makeToolHub({ grantsKey: GRANTS_KEY }), track }),
+    ...makeViewApis({ ctx, track, addonId: addon.id }),   // 1.8 (VX.4): view, overlay
+    pointer: makePointerApi({ ctx, track, addonId: addon.id }),
+    draworder: makeDraworderApi({ ctx }),
+    fills: makeFillsApi({ ctx }),
+    blend: makeBlendApi({ ctx }),
+    clip: makeClipApi({ ctx }),
+    images: makeImagesApi({ ctx }),
     ui,
     commands,
     toolbar,
     props,
-    drawing,
+    drawing: Object.assign(drawing, { data: makeDrawingData(ctx, addon.id) }),
+    menu,
+    grips,
     objects,
     solids,
+    layers: makeLayersApi(ctx, track),
+    ...makeRulersApi(ctx, track, addon.id),   // 1.8 (0.15 VX.1): rulers, guides
     data: { get: (e) => kinds.getData(addon.id, e), set: (e, v) => kinds.setData(addon.id, e, v) },
     get doc() { return ctx.doc; },
     get engine() { return ctx.engine; },
     print: (s) => ctx.print?.(String(s)),
-    selection: () => [...(ctx.host?.selection || [])],
+    selection: Object.assign(() => [...(ctx.host?.selection || [])], {
+      /**
+       * api.selection.handleColor() (0.15 VX.3): how the grips and the outline of selected objects are colored right now: 'layer' (each object's layer color; the default,
+       * owner 2026-12-15) or 'default' (one color). The person's choice is Settings > Global, so an add-on does not ask: it reads this to draw its own selection box to match.
+       * Read a layer's color with api.layers.get(name).color.
+       */
+      handleColor: () => (ctx.view && ctx.view.handleLayer === false ? 'default' : 'layer'),
+    }),
     select: (ids) => ctx.host?.setSelection?.(new Set(ids)),
     /** fn(ids) with a copy of the selected ids after each change; → a function that stops it. Gone when the add-on is removed or switched off. */
     onSelection(fn) {
@@ -334,35 +440,45 @@ export function installFileCommands(ctx) {   // exported for tools/cadcraft-test
     const k = r?.option ?? r;
     return list[Number(k) - 1] || null;
   };
-  commandRegistry.add('IMPORT', ['IMP'], async (c) => {
+  commandRegistry.add('IMPORT', ['IMP'], async (c, engine) => {
     const list = [...ctx.registry.importers.values()];
     if (!list.length) { c.print(t('addons.import.none')); return; }
     const imp = await choose(c, list, t('addons.import.which'));
     if (!imp) return;
-    const file = await ctx.pickFile?.(imp.extensions.join(','));
+    const file = await ctx.pickFile?.([...imp.extensions, ...(imp.mime || [])].join(','));
     if (!file) return;
-    let got;
-    try { got = await imp.read(file); } catch (err) { c.print(t('addons.import.failed', { name: file.name, reason: err?.message || String(err) })); return; }
+    // MW.867: the read shows the shell's card. An importer that reads in a worker offers Hide on it: the command then ends, the person goes on
+    // drawing, and the result lands in the drawing that was open at the start, as its own undo step, once no command is running.
+    const doc = c.doc;
+    const failed = (err) => c.print(t('addons.import.failed', { name: file.name, reason: err?.message || String(err) }));
+    const land = async (got) => {
     if (got && got.drawing && typeof got.drawing === 'object') {
       if (!ctx.openDrawing) { c.print(t('addons.import.shape')); return; }
       await ctx.openDrawing(got.drawing, String(file.name).replace(/\.[^.]+$/, ''));
       c.print(t('addons.import.opened', { name: file.name }));
       return;
     }
-    try { const n = addImported(c.doc, got); c.print(t('addons.import.done', { n, name: file.name })); }
-    catch (err) { c.print(t('addons.import.failed', { name: file.name, reason: err?.message || String(err) })); }
+    try { const r = await ctx.files.land(got, { file, mode: 'into', imp }); c.print(r.pictures ? t('addons.file.landed', { name: file.name, objects: r.objects, pictures: r.pictures, addon: imp.label }) : t('addons.import.done', { n: r.objects, name: file.name })); }   // 1.8 (VX.7): { images } too
+    catch (err) { failed(err); }
+    };
+    let hid; const hidden = new Promise((r) => { hid = r; });
+    const { busy } = await import('../app-busy.js');
+    const reading = busy({ title: t('content.reading', { file: file.name }), onHide: () => hid('hidden') }, async (job) => {
+      job.canStop(false);
+      try { return await imp.read(file, job); } catch (err) { if (job.stopped) return null; throw err; }
+    });
+    const settled = reading.then((got) => ({ got }), (err) => ({ err }));
+    const finish = async (r) => { if (r.err) failed(r.err); else if (r.got) await land(r.got); };
+    const first = await Promise.race([settled, hidden]);
+    if (first !== 'hidden') { await finish(first); return; }
+    settled.then(async (r) => { while (engine?.busy) await engine.done; await finish(r); });
   }, { noRepeat: true, help: () => t('addons.import.help') });
   commandRegistry.add('EXPORT', ['EXP'], async (c) => {
     const list = [...ctx.registry.exporters.values()];
     if (!list.length) { c.print(t('addons.export.none')); return; }
     const ex = await choose(c, list, t('addons.export.which'));
     if (!ex) return;
-    const name = (c.doc.meta.name || 'Drawing1') + ex.extension;
-    let data;
-    try { data = await ex.write(c.doc); } catch (err) { c.print(t('addons.export.failed', { name, reason: err?.message || String(err) })); return; }
-    if (data === null || data === undefined) return;
-    await ctx.download?.(name, data, ex.mime);
-    c.print(t('addons.export.done', { name }));
+    await ctx.files.exportWith(ex.id);   // 1.8 (VX.7): the options dialog, scope, write(doc, options, info), the download and the message
   }, { noRepeat: true, keepSelection: true, help: () => t('addons.export.help') });
 }
 
@@ -381,7 +497,11 @@ export async function startAddons(ctx) {
   };
   const kinds = new ObjectKinds();
   kinds.attach(ctx.doc);
-  const full = { ...ctx, registry, kinds };
+  const menuEntries = new Map();   // '<add-on>:<id>' → a right-click menu entry (api.menu.context)
+  const full = { ...ctx, registry, kinds, menuEntries };
+  full.keyHub = createKeyHub(full);   // 1.8 (VX.8): api.keys; one listener for every add-on
+  installKeyListener(full.keyHub, full);
+  full.files = installFileUi(full);   // 1.8 (VX.7)
   installFileCommands(full);
   const opts = { app: 'cadcraft', appName: ctx.appName || 'CadCraft', apiVersion: CADCRAFT_API_VERSION, makeApi: (b, a) => makeCadcraftApi(b, a, full) };
   for (const k of ['packages', 'storage', 'importer', 'fetchJson', 'base', 'locale', 'timeout']) if (ctx[k] !== undefined) opts[k] = ctx[k];
@@ -397,11 +517,14 @@ export async function startAddons(ctx) {
     toolHub: full.toolHub,   // Settings › Add-ons lists, grants and revokes add-on assistant tools through it   // rules(), onRules(), setModelHost(), modelChanged() (add-on API 1.4)
     loader,
     kinds,
+    keyHub: full.keyHub,   // 1.8 (VX.8): the key bindings of every add-on (tests drive hub.dispatch)
+    contextEntries: () => [...menuEntries.values()],
     list: () => loader.list(),
     installPackage: (p) => loader.installPackage(p),
     uninstall: (id) => loader.uninstall(id),
     importers: () => [...registry.importers.values()],
     exporters: () => [...registry.exporters.values()],
+    files: full.files,   // 1.8 (VX.7): acceptTypes(), open(file, {mode, at, builtin}), exportList(), exportWith(id), canOpen(name) — the app's Open, drop, paste and Save as call these
     importerFor: (name) => { const n = String(name || '').toLowerCase(); return [...registry.importers.values()].find((e) => e.extensions.some((x) => n.endsWith(x))) || null; },
     onChange: (fn) => { registry.listeners.add(fn); const off = loader.on(fn); return () => { registry.listeners.delete(fn); off(); }; },
     /**

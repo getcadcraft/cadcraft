@@ -4,19 +4,17 @@
  * exports (MW.88). They are read-only and were not in those files; they now are, at the fineness chosen in Settings
  * (acis-plan.js acisChoice), so the triangle count of an export follows it. No DOM: Node tests run it.
  *
- *   solidTriangles(doc, cc, k) → [{ pos: Float32Array (x y z, metres, Z up), idx: Uint32Array }]   layers off or frozen left out; k = metres per drawing unit
+ *   solidTriangles(doc, cc, k) → [{ pos: Float32Array (x y z, metres, Z up), idx: Uint32Array }]   a block's solids once per reference; layers off or frozen left out; k = metres per drawing unit
  *   countTriangles(list) → number
  *   addToSTL(bytes, list) → bytes     (binary STL, millimetres)       addToOBJ(text, list) → text     (metres, Y up)
  *   addToGLB(bytes, list) → bytes     (a node under the Z-up → Y-up root)
  */
-import { solidMeshes } from './acis-cad.js';
+import { solidMeshes, solidShown } from './acis-cad.js';
 
 export function solidTriangles(doc, cc, k) {
-  if (!doc.solids?.length) return [];
   const sm = solidMeshes(doc, cc), out = [];
   for (const x of sm.list) {
-    const l = doc.layers.get(x.layer);
-    if (l && (!l.on || l.frozen)) continue;
+    if (!solidShown(doc, x)) continue;
     const P = x.body.positions, pos = new Float32Array(P.length);
     for (let i = 0; i < P.length; i++) pos[i] = P[i] * k;
     out.push({ pos, idx: x.body.triangles });

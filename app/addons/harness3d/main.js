@@ -23,7 +23,8 @@ export function activate(api) {
       const root = document.createElement('div');
       root.setAttribute('data-harness3d-panel', '');
       body.append(root);
-      ctx.panel = mountPanel(root, { t: api.t, storage: api.storage, download, notes: host.notes, readAssembly: host.readAssembly, wires: host.wires, applyLengths: host.applyLengths, show: host.show });
+      if (ctx.panel) { try { ctx.panel.unmount(); } catch { /* the tab is gone already */ } }   // a redraw of the tab: a round of clicking must not outlive its panel
+      ctx.panel = mountPanel(root, { t: api.t, storage: api.storage, download, notes: host.notes, readAssembly: host.readAssembly, wires: host.wires, applyLengths: host.applyLengths, show: host.show, pickPoint: host.pickPoint });
     },
   });
   window.ccHarness3d = ctx;   // the tests and a lab pass reach the add-on here

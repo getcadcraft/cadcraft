@@ -17,10 +17,13 @@ const NAMES = new Set([
   'VL-ANNOTATIVE-GET', 'VL-ANNOTATIVE-SET',
 ]);
 const PREFIXES = ['VLR-', 'ACET-', 'DOS_', 'VLAX-LDATA-'];
+/** MW.789: the vlr- functions that are built; every other vlr- name is still "not built". */
+const BUILT = new Set(['VLR-COMMAND-REACTOR', 'VLR-ACDB-REACTOR', 'VLR-OBJECT-REACTOR', 'VLR-ADD', 'VLR-REMOVE', 'VLR-REMOVE-ALL', 'VLR-REACTORS', 'VLR-ADDED-P', 'VLR-DATA']);
 /** ORS.31: the list itself, for the LISP editor's "not built here yet" list (lispedit-ui.js). */
 export const missingList = () => ({ names: [...NAMES].sort(), prefixes: PREFIXES.slice() });
 
 export function knownMissing(name) {
   const n = String(name).toUpperCase();
+  if (BUILT.has(n)) return false;
   return NAMES.has(n) || PREFIXES.some((p) => n.startsWith(p));
 }

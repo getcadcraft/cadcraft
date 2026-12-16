@@ -160,6 +160,123 @@ try {
   await page.click('dialog[open] button[data-key="apply"]'); await wait(700);
   s = await state();
   ok(s.objects.length === 1 && s.objects[0].faces > 18 && s.objects[0].mods === 0, `Apply and combine: one mesh with the subdivided faces, no modifiers (${s.objects[0]?.faces} faces)`);
+
+  // ---- holes (MW.704): the mark stays through Combine and Separate; ready-made hole shapes are taken as they are ----
+  await page.goto(BASE + '/lab/modelcraft?space=paper', { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.modelcraft?.host?.meshParts);
+  await page.evaluate(() => { window.modelcraft.model.change('clear', (m) => { m.root.insts.clear(); m.purge(); }); window.modelcraft.host.setSel([]); window.ccInput.setStyle('beginner'); const h = document.querySelector('[data-hint]'); if (h) h.hidden = true; });
+  await page.waitForSelector('.cc-in-big[data-cmd="beginner.box"]');
+  const holes = () => page.evaluate(() => { const mc = window.modelcraft, m = mc.model; return [...m.root.insts.values()].map((i) => { const d = m.def(i.def); return (/^beginner-hole/.test(d.starter || '') ? 'hole' : 'solid') + ':' + (d.mesh ? 'mesh' : 'shape'); }); });
+  const select = (which = 'all') => page.evaluate((w) => { const mc = window.modelcraft, ids = [...mc.model.root.insts.keys()]; mc.host.setSel((w === 'all' ? ids : w.map((k) => ids[k])).map((id) => ({ t: 'i', id }))); mc.host.changed(); }, which);
+  const combineBtn = async () => { await page.click('button.mc-linkbtn:has-text("Combine meshes")'); await wait(); };
+  const separateBtn = async () => { await page.click('button.mc-linkbtn:has-text("Separate")'); await wait(); };
+  const ctxItem = async (k) => {
+    // Beginner's right button orbits, so the right-click menu is used in the default style
+    await page.evaluate(() => window.ccInput.setStyle('modelcraft')); await wait(1200);
+    const r = await page.locator('[data-over]').boundingBox();
+    await page.mouse.click(r.x + 30, r.y + r.height - 30, { button: 'right' }); await wait();
+    const has = await page.locator(`[data-mc-ctx] [data-ctx="${k}"]`).count();
+    if (has) await page.click(`[data-mc-ctx] [data-ctx="${k}"]`); else await page.keyboard.press('Escape');
+    await wait();
+    const said = await status(), asked = await page.locator('dialog[open]').count();
+    if (!asked) { await page.evaluate(() => window.ccInput.setStyle('beginner')); await wait(1200); }
+    return { has, said };
+  };
+  const clear = () => page.evaluate(() => { const mc = window.modelcraft; mc.host.setSel([]); mc.model.change('clear', (m) => { m.root.insts.clear(); m.purge(); }); mc.host.changed(); });
+  const view = async () => page.locator('[data-over]').boundingBox();
+  const drop = async (shape, dx) => {
+    const r = await view(), x = r.x + r.width / 2 + dx, y = r.y + r.height / 2, n = (await holes()).length;
+    await page.click(`.cc-in-big[data-cmd="beginner.${shape}"]`);
+    await page.waitForFunction(() => window.modelcraft.tools.name === 'place');
+    await page.mouse.move(x + 3, y + 3); await page.mouse.move(x, y); await page.mouse.click(x, y);
+    await wait(600); await page.mouse.click(x, y);   // the second click in the same spot: the small default size
+    await page.waitForFunction((k) => window.modelcraft.model.root.insts.size > k, n, { timeout: 8000 }).catch(async (e) => { await shot('drop-failed'); console.log('  drop failed: ' + await status() + ' | tool ' + await page.evaluate(() => window.modelcraft.tools.name)); throw e; });
+    await wait();
+  };
+
+  // ready-made hole cylinders
+  await drop('hole-cylinder', -90);
+  await select(); await wait();
+  const one = await ctxItem('separate');
+  ok(one.has === 1 && one.said.includes('one connected piece') && (await holes()).join() === 'hole:shape', 'one ready-made round hole: right-click Separate says nothing to separate [' + one.said + ']');
+  await drop('hole-cylinder', 90);
+  await select(); await wait();
+  await shot('8-two-hole-shapes');
+  await combineBtn();
+  ok((await holes()).join() === 'hole:mesh' && await page.locator('dialog[open]').count() === 0 && (await status()).includes('into one hole'), 'two ready-made holes combined: one hole, not asked [' + await status() + ']');
+  await shot('9-one-hole');
+  await separateBtn();
+  ok((await holes()).join() === 'hole:mesh,hole:mesh' && (await status()).includes('2 holes'), 'Separate: two holes [' + await status() + ']');
+  await undo();
+  ok((await holes()).join() === 'hole:mesh', 'Ctrl+Z: one hole again');
+  await page.keyboard.press('Control+y'); await wait();
+  ok((await holes()).join() === 'hole:mesh,hole:mesh', 'redo: two holes');
+  // both still cut: a slab under them, Group (real button), the volume tells
+  const cut = await page.evaluate(() => {
+    const mc = window.modelcraft, m = mc.model, boxes = [...m.root.insts.keys()].map((id) => m.bbox(m.def(m.root.insts.get(id).def), m.root.insts.get(id).m));
+    const lo = [0, 1, 2].map((q) => Math.min(...boxes.map((b) => b.min[q]))), hi = [0, 1, 2].map((q) => Math.max(...boxes.map((b) => b.max[q])));
+    return { lo, hi, w: hi[0] - lo[0] + 0.02, d: hi[1] - lo[1] + 0.02 };
+  });
+  await page.evaluate(async (c) => {
+    const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+    const key = Object.keys(map).find((k) => /\/modelcraft\/dev\/mesh\.js/.test(k));
+    const MM = await import(map[key] || key);
+    const x0 = c.lo[0] - 0.01, x1 = x0 + c.w, y0 = c.lo[1] - 0.01, y1 = y0 + c.d, z0 = c.lo[2] - 0.005, z1 = c.lo[2] + 0.01;
+    window.modelcraft.model.change('slab', (m) => {
+      const mesh = MM.Mesh.fromLists([[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]);
+      m.place(m.root, m.newMeshDef(mesh, 'Slab').id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    });
+    window.modelcraft.host.changed();
+  }, cut);
+  await select(); await wait();
+  await page.click('.cc-in-big[data-cmd="beginner.group"]');
+  await page.waitForFunction(() => /Grouped: \d/.test(document.querySelector('[data-msg]')?.textContent || ''), null, { timeout: 30000 }).catch(() => {});
+  const grouped = await page.evaluate(async () => {
+    const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
+    const key = Object.keys(map).find((k) => /\/modelcraft\/dev\/model\.js/.test(k));
+    const M = await import(map[key] || key);
+    const m = window.modelcraft.model, i = [...m.root.insts.values()][0];
+    return { n: m.root.insts.size, v: M.solidInfo(m.def(i.def)).volume };
+  });
+  const slab = cut.w * cut.d * 0.015, oneCyl = 16 * 0.01 * 0.01 * Math.sin(Math.PI / 16) * 0.01;   // 32-sided, 20 mm across, 10 mm of it in the slab
+  ok(grouped.n === 1 && Math.abs(grouped.v - (slab - 2 * oneCyl)) < 5e-8, `Group: both holes cut the slab (${(grouped.v * 1e6).toFixed(4)} cm³, expected ${((slab - 2 * oneCyl) * 1e6).toFixed(4)}) [${await status()}]`);
+  await page.evaluate(() => window.ccInput.run('camera.extents')); await wait();
+  await shot('10-both-cut');
+
+  // a hole and a solid: asked
+  await clear();
+  await drop('hole-box', -90); await drop('box', 90);
+  await select(); await wait();
+  await combineBtn();
+  ok(await page.locator('dialog[open]:has-text("Make a solid or a hole?")').count() === 1 && await page.evaluate(() => document.activeElement?.dataset.key) === 'solid', 'a hole and a solid: the choice, "a solid" focused');
+  await shot('11-choice');
+  await page.click('dialog[open] button[data-key="cancel"]'); await wait();
+  ok((await holes()).join() === 'hole:shape,solid:shape', 'Cancel: both stay as they were');
+  await combineBtn();
+  await page.click('dialog[open] button[data-key="hole"]'); await wait();
+  ok((await holes()).join() === 'hole:mesh', 'pick hole: one hole [' + await status() + ']');
+  await shot('12-mixed-as-hole');
+  await undo();
+  await select(); await wait();
+  ok((await ctxItem('combine')).has === 1, 'right-click Combine on the two shapes');
+  await page.click('dialog[open] button[data-key="solid"]'); await wait();
+  await page.evaluate(() => window.ccInput.setStyle('beginner')); await wait(1200);
+  ok((await holes()).join() === 'solid:mesh', 'pick solid: one solid mesh');
+  await separateBtn();
+  ok((await holes()).join() === 'solid:mesh,solid:mesh', 'its pieces are solids');
+
+  // two mesh boxes combined, then made a hole with the button
+  await setup(); await wait();
+  await page.evaluate(() => { const mc = window.modelcraft, ids = [...mc.model.root.insts.keys()]; mc.model.change('two', (m) => { m.root.insts.delete(ids[2]); m.purge(); }); mc.host.changed(); });
+  await select(); await wait();
+  await combineBtn();
+  await page.click('[data-cmd="beginner.hole"]:visible'); await wait();
+  ok((await holes()).join() === 'hole:mesh', 'Make it a hole on the combined boxes');
+  await separateBtn();
+  ok((await holes()).join() === 'hole:mesh,hole:mesh', 'Separate: two holes');
+  await undo();
+  ok((await holes()).join() === 'hole:mesh', 'Ctrl+Z: one hole again');
+  await page.evaluate(() => window.ccInput.setStyle('modelcraft'));
   ok(problems.length === 0, 'no console errors' + (problems.length ? ': ' + problems.join(' | ') : ''));
 } catch (e) {
   if (problems.length) console.log('  page problems: ' + problems.join(' | '));

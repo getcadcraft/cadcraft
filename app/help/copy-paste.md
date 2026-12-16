@@ -51,7 +51,8 @@ The clipboard keeps its copy when you open another drawing, and it is shared by 
 
 - Blocks the objects use come with them. If the drawing you paste into already has a block of the same name, its own definition is used, as AutoCAD does.
 - Layers the objects use are added, with the color and settings they had.
-- The copy is not rescaled when the two drawings use different units: CadCraft says so, and you can use {{cmd:SCALE}} afterwards.
+- When the two drawings use different units, a copy pasted from model space into model space is rescaled so it keeps its real size, and CadCraft states the scale. Both drawings need their units set. {{ui:Paste in place}} then puts it at the converted coordinates. A rescaled copy arrives without its constraints.
+- A paste from or into a sheet keeps its numbers: use {{cmd:SCALE}} if you need to convert it.
 - Viewports stay on their sheet; they are left out of a copy.
 
 ## Into other programs

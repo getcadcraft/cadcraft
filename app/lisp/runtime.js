@@ -11,6 +11,7 @@ import { installCadFns } from './cadfns.js';
 import { installVl } from './vl.js';
 import { installVla } from './vla.js';
 import { installDcl } from './dcl.js';
+import { installReactors } from './reactors.js';   // MW.789
 import { knownMissing } from './missing.js';
 
 export function createLisp({ host = null, out = () => {}, yieldEvery = 0 } = {}) {
@@ -20,6 +21,7 @@ export function createLisp({ host = null, out = () => {}, yieldEvery = 0 } = {})
   installVl(L);
   installVla(L);
   installDcl(L);
+  installReactors(L);
   L.knownMissing = knownMissing;
   return L;
 }

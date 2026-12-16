@@ -97,12 +97,15 @@ export function cadHost({ doc, control, selected, onSelection, setSelection, des
         if (!['calcs', 'reasons', 'docinfo'].includes(key)) return;
         const run = () => doc.setMeta({ [key]: json == null ? undefined : json });
         if (JSON.stringify(doc.meta[key] ?? null) === JSON.stringify(json ?? null)) return;
+        // FX.1197: the first Drawing details stamp of a drawing nobody has changed is not an edit: set it on the meta, no undo step, the drawing stays clean
+        if (key === 'docinfo' && !doc.meta.docinfo && !doc.pending && doc.version === doc.savedVersion) { doc.meta.docinfo = json; return; }
         if (doc.pending) run(); else doc.change(key === 'calcs' ? tr('shellmount.sheet.calcs') : key === 'docinfo' ? tr('shellmount.sheet.docinfo') : tr('shellmount.sheet.reasons'), run);
       },
     },
     params: paramsAdapter(doc),
     selection: () => { const ids = selected(); const e = ids.length ? doc.get(ids[0]) : null; return e ? { kind: e.type, id: String(e.id), label: describe(e) + (ids.length > 1 ? ' +' + (ids.length - 1) : '') } : null; },
     onSelection: (fn) => onSelection(fn),
+    selectedIds: () => selected(),   // 0.14 MW.589
     select: (el) => { const id = Number(el?.id); if (Number.isFinite(id) && doc.get(id)) setSelection(new Set([id])); },
     totals: [],
     docinfo: docInfoOf(doc, path),

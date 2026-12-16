@@ -41,7 +41,7 @@ Change the font, height, width or slant of a style in the dialog and every text 
 
 - {{ui:Delete}} refuses `Standard`, and a style that text still uses: change that text to another style first.
 - **Annotative** (tick in the dialog): text made in this style is annotative. Its height is then the size on paper: height 2.5 at the annotation scale 1:50 makes text 125 tall in a millimeter drawing, and `ANNOSCALE` 1:100 makes it 250. The tick is only the default for new text; Properties still has its own tick for each object. A mark **A** in the list shows annotative styles. Ticking it for a style that text already uses asks once whether to make that text annotative too (Yes = one undo step); unticking never changes any text.
-- The styles are saved in the drawing's STYLE table, so DXF and DWG files keep them. The Annotative tick of a style is kept in CadCraft's own file only: DXF and DWG do not carry it yet (the annotative flag on each object is still saved).
+- The styles are saved in the drawing's STYLE table, so DXF and DWG files keep them. The Annotative tick of a style is kept too: DXF 2000 to 2018 and DWG files carry it, and a drawing that arrives with annotative styles opens with the tick set. DXF R12 has no place for it, so saving in that format leaves the tick out and the save report says so (the flag on each dimension is still saved there; text loses its own).
 - On the command line, `-STYLE` does the same with options (Current, New, Font, Height, Width, Oblique, Delete, List).
 - A font that is not on the computer reading the drawing is shown in another face.
 - The paragraph text box ({{cmd:MTEXT}}) has the same font list in its formatting row.

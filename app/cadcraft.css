@@ -177,6 +177,12 @@ body:not([data-shell-tb="labels"]) .cc.cc-top-compact .cc-in-tool > span {
 .cc-layer-name { background: none; border: 0; padding: .1rem 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cc-layer-name:hover { text-decoration: underline; }
 .cc-layer-flags { display: flex; gap: .1rem; }
+/* 0.15 VX.3: in a narrow Layers panel (beside an add-on's panel) the name keeps room to read: the freeze and plot buttons fold into the row's right-click menu (Freeze / Plot entries there) */
+[data-layer-list] { container-type: inline-size; container-name: cc-layers; }
+@container cc-layers (max-width: 16rem) {
+  .cc-layers li { grid-template-columns: 1.1rem 1.1rem minmax(6rem, 1fr) auto; }
+  .cc-layers li .cc-layer-flags .cc-flag-fold { display: none; }
+}
 .cc-flag { background: none; border: var(--pen-1) solid transparent; border-radius: var(--radius); padding: 0 .2rem; color: var(--ink-2); cursor: pointer; font-size: .9rem; line-height: 1.4; }
 .cc-flag:hover { border-color: var(--line); color: var(--ink); }
 .cc-flag[aria-pressed="true"] { color: var(--layer-orange); }
@@ -471,6 +477,8 @@ body:not([data-shell-tb="labels"]) .cc.cc-top-compact .cc-in-tool > span {
 .cc-history li.is-cmd { color: var(--ink); font-weight: 600; }
 .cc-cmdline { display: flex; align-items: center; gap: .5rem; padding: .25rem 1rem .4rem; border-top: var(--pen-1) solid var(--grid); }
 .cc-prompt { flex: 0 1 auto; font-size: .875rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70%; }
+.cc-prompt.has-buttons { display: flex; align-items: center; gap: .25rem; min-width: 0; max-width: 85%; overflow-x: auto; overflow-y: hidden; text-overflow: clip; scrollbar-width: thin; }   /* a prompt whose options are buttons (MLEDIT): one row, so the drawing keeps its height */
+.cc-prompt.has-buttons > * { flex: 0 0 auto; }
 .cc-cmd-input { flex: 1 1 8rem; min-width: 6rem; font: inherit; font-size: .9375rem; font-weight: 600; color: var(--ink); background: transparent; border: 0; border-bottom: var(--pen-1) solid var(--line); padding: .1rem 0; }
 .cc-cmd-input:focus { outline: none; border-bottom: var(--pen-2) solid var(--action); }
 .cc-suggest { flex: 0 1 auto; font-size: .8125rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1161,6 +1169,8 @@ body.ws-skin-pro .cc-history li.is-cmd { color: var(--pro-ink); }
 body.ws-skin-pro .ws-palettes :is(.cc-pbtn, .cc-ppick) { width: 1.375rem; height: 1.375rem; min-height: 0; padding: 0; }
 body.ws-skin-pro .ws-palettes .cc-props-head { margin-bottom: .25rem; }
 body.ws-skin-pro .ws-palettes .cc-h { margin-bottom: .25rem; }
+/* owner 2026-12-13 ("this needs more padding"): the Project browser keeps the palette's side spacing (--pro-side, app-workspace.css), like the hint above it (it sat .4rem from the edge) */
+body.ws-skin-pro .ws-palettes .cc-ws-browser { padding: .25rem var(--pro-side, .75rem); }
 body.ws-skin-pro .ws-palettes :is(.cc-note, .cc-muted) { font-size: .6875rem; }
 body.ws-skin-pro .cc-cmdline { padding: .1875rem .5rem .1875rem .625rem; gap: .375rem; background: var(--pro-band); border-top: 1px solid var(--pro-line-2); }
 body.ws-skin-pro .cc-prompt { font-size: .75rem; font-weight: 600; color: var(--pro-ink); }
@@ -1312,6 +1322,14 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
 .cc-dimrebuild { max-height: calc(100vh - 6rem); overflow: auto; background: var(--sheet-2, #fff); color: var(--ink); }
 .cc-dimrebuild .cc-note { margin: 0; }
 .cc-dr-field label { display: grid; gap: .15rem; font-size: .85rem; }
+.cc-textrecover { max-height: calc(100vh - 6rem); overflow: auto; background: var(--sheet-2, #fff); color: var(--ink); }   /* MW.868: TXTRECOVER's review window */
+.cc-textrecover .cc-note { margin: 0; }
+.cc-textrecover .cc-gc-item { background: transparent; }
+.cc-textrecover .cc-gc-item.is-sel { background: color-mix(in srgb, #d6336c 14%, transparent); }
+.cc-tr-word { display: grid; gap: .15rem; min-width: 0; }
+.cc-tr-read { font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cc-tr-read mark { padding: 0; background: #ffe58a; color: #000; }
+.cc-tr-word input { width: 100%; background: var(--sheet-2, #fff); color: var(--ink); }
 .cc-dimrebuild .cc-gc-item { background: transparent; }
 .cc-dimrebuild .cc-gc-item.is-sel { background: color-mix(in srgb, #d6336c 14%, transparent); }
 
@@ -1337,6 +1355,9 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
 .cc-fp-opt.is-sel { font-weight: 700; }
 .cc-fp-opt.is-sel::after { content: " \2713"; font-weight: 400; }
 .cc-fp-opt.is-active { background: var(--sheet); outline: var(--pen-1) solid var(--ink); outline-offset: -1px; }
+.cc-fp-opt.has-sample:not([hidden]) { display: flex; align-items: center; gap: .6rem; }   /* MW.702: the words, then the font's name */
+.cc-fp-sample { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; font-size: 1.0625rem; line-height: 1.6rem; height: 1.6rem; }
+.cc-fp-name { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; font-size: .75rem; font-weight: 400; color: var(--ink-2); }
 .cc-fp-otheropt { margin-top: .2rem; border-top: var(--pen-1) solid var(--line); border-radius: 0 0 var(--radius) var(--radius); font-size: .875rem; }
 .cc-fp-local { display: block; width: 100%; margin: .1rem 0; padding: .25rem .6rem; font: inherit; font-size: .875rem; text-align: left; color: var(--ink); background: none; border: var(--pen-1) dashed var(--ink-2); border-radius: var(--radius); cursor: pointer; }
 .cc-fp-local:hover { background: var(--sheet); }
@@ -1457,3 +1478,51 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
 .oc-counts { font-size: .8125rem; }
 @media (prefers-reduced-motion: no-preference) { .oc-mark { animation: oc-in .12s ease-out; } }
 @keyframes oc-in { from { opacity: 0; } to { opacity: 1; } }
+/* Best fit results (MW.853; align-ui.js) */
+.cc-bestfit { width: 19rem; z-index: 7; max-height: calc(100% - 1rem); overflow-y: auto; }
+.cc-bestfit-hold { font-size: .8125rem; margin: 0; }
+.cc-bestfit-facts { display: grid; grid-template-columns: auto 1fr; gap: .1rem .75rem; margin: 0; font-size: .8125rem; }
+.cc-bestfit-facts dt { font-weight: 500; }
+.cc-bestfit-facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.cc-bestfit-scroll { max-height: 12rem; overflow: auto; flex: 0 0 auto; }
+.cc-bestfit table { width: 100%; border-collapse: collapse; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.cc-bestfit th, .cc-bestfit td { padding: .1rem .25rem; text-align: right; }
+.cc-bestfit th:first-child { text-align: left; }
+.cc-bestfit-out td { opacity: .6; }
+.cc-bestfit-refusal { font-size: .8125rem; margin: 0; font-weight: 600; }
+.cc-bestfit-buttons { display: flex; justify-content: flex-end; gap: .4rem; position: sticky; bottom: -.6rem; z-index: 1; flex: 0 0 auto;
+  margin: 0 -.65rem -.6rem; padding: .4rem .65rem .6rem; background: var(--sheet); }   /* Apply and Cancel stay in view when the panel scrolls */
+
+/* 0.15 VX.2: move objects between layers from the Layers list (layermove-ui.js): caret, count, selection marker, "move selection here", drop target, an open layer's objects */
+.cc-layer-nmw { position: relative; flex: 1 1 auto; min-width: 1.6rem; }   /* the name and, over its end on hover or focus, the count and the move button: the caret and the selection marker sit outside it and are never covered */
+.cc-layer-nmw .cc-layer-name { display: block; width: 100%; }
+.cc-layer-nm { display: flex; align-items: center; gap: .25rem; min-width: 0; }
+.cc-layer-nm .cc-layer-name { flex: 1 1 auto; min-width: 0; }
+.cc-layer-caret { flex: none; border: 0; background: none; color: var(--ink-2); padding: 0 .1rem; font-size: .7rem; line-height: 1; cursor: pointer; }
+.cc-layer-ov { position: absolute; inset-block: 0; inset-inline-end: 0; max-width: 100%; overflow: hidden; display: flex; align-items: center; gap: .2rem; padding-inline-start: .3rem; background: var(--sheet-2, var(--paper, transparent)); opacity: 0; pointer-events: none; }
+.cc-layers li:hover .cc-layer-ov, .cc-layers li:focus-within .cc-layer-ov { opacity: 1; pointer-events: auto; }
+.cc-layer-n { flex: none; font-size: .7rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.cc-layer-sel { flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: var(--btn, var(--ink)); cursor: grab; }
+.cc-layer-sel[hidden] { display: none; }
+.cc-layer-mv { flex: none; border: 0; background: none; color: var(--ink); padding: 0 .15rem; font-size: .8rem; line-height: 1; cursor: pointer; }
+.cc-layer-mv:disabled { cursor: default; }
+@media (hover: none) { .cc-layers li.has-sel .cc-layer-ov { opacity: 1; pointer-events: auto; } }
+.cc-layers li.is-drop { outline: var(--pen-2) dashed var(--btn, var(--ink)); outline-offset: -2px; }
+.cc-layers li.cc-layer-objs { display: block; padding: 0 0 .2rem 1.4rem; border-top: 0; }
+.cc-layer-line { display: block; width: 100%; border: 0; background: none; color: var(--ink); text-align: left; font: inherit; font-size: .8125rem; padding: .1rem .3rem; cursor: grab; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-layer-line:hover, .cc-layer-line:focus-visible { background: var(--grid); }
+.cc-layer-line[aria-pressed="true"] { background: var(--grid); font-weight: 700; }
+.cc-layer-more, .cc-layer-none { margin: .1rem 0 0; }
+.cc-layerpick { min-width: 14rem; max-width: 20rem; padding: .35rem; }
+.cc-layerpick-filter { width: 100%; margin-bottom: .25rem; }
+.cc-layerpick-list { max-height: 16rem; overflow-y: auto; }
+.cc-layerpick button { justify-content: flex-start; align-items: center; gap: .4rem; font-size: .8125rem; }
+.cc-layerpick-sw { display: inline-block; width: .7rem; height: .7rem; flex: none; }
+.cc-layermenu button { justify-content: flex-start; align-items: center; gap: .55rem; padding: .22rem .75rem; font-size: .8125rem; }
+
+/* ---- VX.3: a layout that puts the left panel away ({"block": "addon", "place": "left-panel", "away": true}, api.workspace): its grid column goes too ---- */
+@media (min-width: 761px) {
+  .cc:not(.shell-panels-managed):has(> .cc-left.ws-hide) { grid-template-columns: 0 minmax(0, 1fr) 17.5rem; }
+  .cc[data-toolbar-dock="left"]:not(.shell-panels-managed):has(> .cc-left.ws-hide) { grid-template-columns: auto 0 minmax(0, 1fr) 17.5rem; }
+  .cc[data-toolbar-dock="right"]:not(.shell-panels-managed):has(> .cc-left.ws-hide) { grid-template-columns: 0 minmax(0, 1fr) 17.5rem auto; }
+}

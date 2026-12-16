@@ -4,6 +4,7 @@
  * Test accounts for the White Label browser check (tools/cadcraft-test/browser-white-label-1213.mjs; FX.1150). Throwaway members @projectz.xyz, never deleted, disabled at the end.
  *   sudo -u www-data php tools/cadcraft-test/white-label-accounts.php up <tag>             → {paid, free, lapsed} emails; paid holds an owned license, lapsed held one that was refunded
  *   sudo -u www-data php tools/cadcraft-test/white-label-accounts.php session <tag> <kind>  → {name, value} cookie of a minted session for kind paid|free|lapsed
+ *   sudo -u www-data php tools/cadcraft-test/white-label-accounts.php token <tag> <kind>  → {token}: a one-hour bearer token for that account (the apps' sign-in token, minted without the connect throttle)
  *   sudo -u www-data php tools/cadcraft-test/white-label-accounts.php set <tag> 1|0 <name>  → WhiteLabel::save for the paid account (the same service the account page uses)
  *   sudo -u www-data php tools/cadcraft-test/white-label-accounts.php lapse <tag>           → refund paid's license (it becomes "lapsed" like), to test a lapse in the middle of a run
  *   sudo -u www-data php tools/cadcraft-test/white-label-accounts.php restore <tag>         → paid's license back in force
@@ -42,7 +43,8 @@ if ($cmd === 'up') {
     $_SESSION['user_id'] = (int)$u['id']; $_SESSION['epoch'] = (int)($u['session_epoch'] ?? 0);
     $id = session_id(); session_write_close();
     echo json_encode(['name' => session_name(), 'value' => $id]), "\n";
-} elseif ($cmd === 'set') { $r = WhiteLabel::save($user('paid'), ($argv[3] ?? '1') === '1', $argv[4] ?? ''); echo json_encode($r, JSON_UNESCAPED_UNICODE), "\n"; }
+} elseif ($cmd === 'token') { $u = $user($argv[3] ?? 'paid'); $t = ApiTokens::create((int)$u['id'], 'personal', 'white-label test', gmdate('Y-m-d H:i:s', time() + 3600)); echo json_encode(['token' => $t['token']]), "\n"; }   // a bearer token without the 30-an-hour connect throttle
+elseif ($cmd === 'set') { $r = WhiteLabel::save($user('paid'), ($argv[3] ?? '1') === '1', $argv[4] ?? ''); echo json_encode($r, JSON_UNESCAPED_UNICODE), "\n"; }
 elseif ($cmd === 'lapse') { $take($user('paid')); echo "lapsed\n"; }
 elseif ($cmd === 'restore') { $give($user('paid')); echo "restored\n"; }
 elseif ($cmd === 'down') {

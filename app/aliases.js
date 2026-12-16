@@ -7,6 +7,7 @@
  * The person's aliases sit on top of the built-in ones; REINIT (or Save in the editor) applies the file again.
  *
  *   parseAliases(text, { lookup }) → { entries: [{ alias, command, line }], skipped: [{ line, text }], errors: [{ line, msg }] }
+ *   listToPgp(text)                            → { text, converted, comments }: a plain `SHORT COMMAND` list as .pgp lines (Import)
  *   applyAliases(ctx, text)                    → { applied, errors }   ctx from lisp/install.js: { lookup, commands, aliases, builtinAliases, userAliases }
  *   exportPgp(ctx)                             → the built-in and the person's aliases as one file (Export)
  *   STORE_KEY                                  localStorage key of the person's file in the browser
@@ -49,6 +50,26 @@ export function parseAliases(text, { lookup = null } = {}) {
     entries.push({ alias, command: target.name || command, line });
   });
   return { entries, skipped, errors };
+}
+
+/** listToPgp(text) — a plain list (`C _Circle`, short name, spaces, command) as .pgp lines; text with `, *` anywhere is returned as it is.
+ *  → { text, converted, comments }. Run on Import only. Leading ! ' _ - on the command are dropped; a line with more than one word
+ *  after the command stays as a ";" comment saying why. */
+export function listToPgp(text) {
+  const src = String(text ?? '');
+  const lines = src.split(/\r?\n/);
+  if (lines.some((l) => /,\s*\*/.test(l))) return { text: src, converted: false, comments: 0 };
+  let comments = 0;
+  const out = lines.map((raw) => {
+    const s = raw.trim();
+    if (!s || s.startsWith(';')) return raw;
+    const w = s.split(/\s+/);
+    if (w.length < 2 || w[0].includes(',')) return raw;   // not a list line: the usual check reports it
+    if (w.length > 2) { comments++; return '; ' + s + '  ' + t('aliases.list.macro'); }
+    const cmd = w[1].replace(/^[!'_-]+/, '');
+    return cmd ? w[0] + ', *' + cmd : raw;
+  });
+  return { text: out.join('\n'), converted: true, comments };
 }
 
 export function applyAliases(ctx, text) {

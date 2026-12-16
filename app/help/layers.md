@@ -3,7 +3,7 @@ title: Organize a drawing with layers
 summary: Create layers for walls, doors and notes, set colors, make a layer current, and turn layers off, freeze, lock or keep them from plotting.
 section: tasks
 order: 70
-keywords: LAYTRANS, translate layers, layer standard, layer map, rename layers, nested layer filter, layer, layers, la, current layer, freeze, thaw, lock, off, on, plot, no plot, colour, color, layer properties, layiso, layuniso, isolate, layoff, layfrz, laymcur, layon, laythw, rename, laymrg, merge, laydel, delete layer, layer state, layer states, layerstate, las, save layers, restore layers, laywalk, layer walk, walk layers, step through layers, empty layers, purge empty layers
+keywords: laymch, movetolayer, copytolayer, move to layer, move objects to another layer, change layer, LAYTRANS, translate layers, layer standard, layer map, rename layers, nested layer filter, layer, layers, la, current layer, freeze, thaw, lock, off, on, plot, no plot, colour, color, layer properties, layiso, layuniso, isolate, layoff, layfrz, laymcur, layon, laythw, rename, laymrg, merge, laydel, delete layer, layer state, layer states, layerstate, las, save layers, restore layers, laywalk, layer walk, walk layers, step through layers, empty layers, purge empty layers
 ---
 
 ## What you will make
@@ -61,10 +61,15 @@ You can also choose the current layer in {{ui:Current settings}} on the right (n
 
 ## Move objects to another layer
 
-1. Select the objects.
-2. In the right panel, choose the new layer in {{ui:Layer}}.
+Select the objects first. Then use whichever of these is nearest to hand; each is one undo step, and objects on a locked layer stay where they are (the history says how many moved and how many stayed).
 
-They move to that layer and take its color if their color is {{ui:By layer}}.
+- **In the Layers list:** a small filled dot appears on every row that holds part of your selection. Point at the row you want and click the small arrow button on it ({{ui:Move selection to this layer}}); the button also shows when you reach the row with {{key:Tab}}. Or drag the dot of one row onto another row. Right-click a row for {{ui:Move selection to this layer}} and {{ui:Select the objects on this layer}}.
+- **Move one object, or one group:** click the small arrow at the left of a layer's name to open it. Its objects are listed, the top of the drawing order first, one line each (an object made of several parts, such as a drawing made with the Illustration Studio, is one line). Click a line to select it ({{key:Ctrl}} or {{key:Shift}} click adds), point at it to see it in the drawing, and drag it onto another layer's row.
+- **In the drawing:** right-click a selected object and choose {{ui:Move to layer…}} (it needs {{ui:Settings}} › {{ui:Right-click on the drawing}} set to show the menu). Type a few letters to find the layer, or choose {{ui:New layer…}}.
+- **By command:** {{cmd:LAYMCH}} (also {{cmd:MOVETOLAYER}}) asks for the layer: type its name, `O` and pick an object on it, or `NEW` and a name. {{cmd:COPYTOLAYER}} puts a copy on the other layer, in place. Both are in {{ui:Tools}} at the top of the {{ui:Layers}} panel.
+- **In the right panel:** choose the new layer in {{ui:Layer}}.
+
+The objects take the new layer's color if their color is {{ui:By layer}}. Add-ons can do the same through their own layers calls.
 
 ## Off, freeze, lock and plot
 

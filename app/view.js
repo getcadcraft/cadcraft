@@ -32,8 +32,10 @@ import {
   entityBounds, entityBoundsSteps, validBounds, emptyBounds, growPt, distToEntity, inWindow, snapPoints, prims, primsNear, nonzeroLoops,
   textLayout, ellipsePoints, intersect, grips as entityGrips, viewportCorners, viewportMatrix, dimParts, FONT_EM, fontEm, TAU,
   UNBOUNDED, clipInfinite, insertMatrix, mApply, pointInPoly, mMul, txPrim, blockChildBoxes, attrTexts,
+  centreCue,
 } from './geom.js';
-import { resolveColor } from './doc.js';
+import { resolveColor, aciHex } from './doc.js';
+import { namedDoc, namedEntities } from './stb.js';   // MW.849
 import { fillRichLine, fillPlainLine, NO_KERNING } from './mtext-draw.js';
 import { familyOf, setFontMeasure, setInkMeasure } from './font.js';
 import { resolveLw } from './linetypes.js';
@@ -48,8 +50,11 @@ import { adjOfViewport, paintFn, pictureThrough } from './viewport-adjust.js';  
 import { adjustKey } from './picture-adjust.js';
 import { wireOf, planBoxOf, loadReader, readerReady, onReader, wireBoxPrims } from './acis-plan.js';   // sg-2323: plan wireframe of kept solids / meshes
 import { dynGrips } from './dyngrips.js';
+import { handleColor } from './handlecolor.js';   // 0.15 VX.3: grips and outline in the layer color
+import { highlightColors, haloStrokes, selectionStrokes, hoverFill, selectionFill, fillHatches, gripUnder } from './highlight.js';   // Settings › Highlight
 import { shiftFill, paintGradient } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { viewportOutline } from './vpclip.js';   // ORS.16: clipped viewports
+import { docUsesFx, maskedOut, selectionClips } from './fx-cad.js';   // VX.6: blend modes and clipping masks
 import { is3dViewport } from './viewport3d.js';   // MW.504: a viewport that shows the 3D solids
 import { paint3d } from './viewport3d-screen.js';
 import { BoxGrid } from './pointer-perf.js';
@@ -57,10 +62,10 @@ import { fillDist, isFilled } from './fillmode.js';   // ORS2.6
 import { hatchLines, hatchFamilies } from './hatch.js';
 import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: the picture built in slices (prepareCache)
 import { affineMul as mul } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
-import { RunList, BlockForms, RefPainter, lodLevel } from './blockforms.js';   // the picture's batches; blocks built once and drawn by reference
+import { RunList, BlockForms, RefPainter, lodLevel, dotFor } from './blockforms.js';   // the picture's batches; blocks built once and drawn by reference
 import { GlPaint } from './glpaint.js';   // the picture's lines and fills drawn by the graphics card (WebGL2), where there is one
 
-const SNAP_PRIORITY = { end: 0, int: 0, mid: 1, cen: 1, quad: 2, node: 0, ins: 1, perp: 2, tan: 2, near: 9 };
+const SNAP_PRIORITY = { end: 0, int: 0, mid: 1, cen: 1, gcen: 1, quad: 2, node: 0, ins: 1, perp: 2, tan: 2, near: 9 };
 /** Cursor sizes (Settings → Cursor): crosshair arm, pick box side and pick tolerance, in screen px. `full` (0.8 D8.14,
  *  AutoCAD's CURSORSIZE 100): the crosshair runs edge to edge across the pane, also while nothing is running, to check what lines up. */
 /** A pattern hatch's lines are picked this near the pointer (px), AutoCAD's default PICKBOX: a hatch's lines are a few pixels apart,
@@ -272,6 +277,7 @@ export class View {
     this.grid = true;
     this.lwDisplay = false;       // status bar LWT / LWDISPLAY (cadcraft.js)
     this.cursorSize = 'medium';   // CURSOR_SIZES key (cadcraft.js, from Settings)
+    this.handleLayer = true;   // 0.15 VX.3: grips and outline in the layer's color (Settings > Global, cc-settings-global handlesLayer; cadcraft.js)
     this.systemCursor = false;    // the light pointer (cadcraft.js, pointer-perf.js): the system's crosshair instead of a drawn one
     this.state = { cursor: null, snap: null, preview: [], selection: new Set(), hover: null, grips: [], hotGrip: null, box: null, crosshair: true };
     this.raf = 0; this.dirtyBase = true;
@@ -309,12 +315,26 @@ export class View {
     this._sheetPal = !paper ? base : paper === SHEET_LOOK.paper
       ? Object.assign(mk(adaptPalette(base, paper)), { ink: SHEET_LOOK.ink, desk: SHEET_LOOK.desk, edge: SHEET_LOOK.edge, shadow: SHEET_LOOK.shadow })
       : mk(adaptPalette(base, paper));
+    // MW.849: Show plot styles draws on white paper, so black pens are seen, in the model and on a sheet
+    this._plotPals = {
+      model: mk(adaptPalette(base, '#ffffff')),
+      sheet: Object.assign(mk(adaptPalette(base, SHEET_LOOK.paper)), { ink: SHEET_LOOK.ink, desk: SHEET_LOOK.desk, edge: SHEET_LOOK.edge, shadow: SHEET_LOOK.shadow }),
+    };
     this.caches = new WeakMap();
   }
+  /** MW.849: the sheet being drawn or worked on (null = the model). */
+  curLay() { return this.spaceLayout !== undefined ? this.spaceLayout : this.entered ? this.enteredViewport()?.lay : this.doc?.layout; }
+  /** MW.849 (plotshow.js): is Show plot styles on for that tab, and what the pane of `space` draws with (for picture keys). */
+  plotShown(lay = this.curLay()) { return !!this.plotShow?.shown(this.doc, lay); }
+  plotKey(lay = this.curLay()) { if (!this.plotShown(lay)) return ''; const t2 = this.plotShow.table(this.doc, lay); return 'ps:' + t2.name + ':' + (this.doc.version || 0); }
+  /** MW.849: lineweights show with LWT, and with plot styles (they are part of what prints). */
+  get lwShown() { return this.lwDisplay || !!this.penMap; }
+  penLw(lw, color) { return this.penMap ? this.penMap.lw(lw, color) : lw; }
   /** The colours in use: the person's model background in the model (PLAN2D.7), the sheet's on a sheet — the space being drawn
    *  (split screen: each pane its own), else the open one; a viewport entered from a sheet is still that sheet. */
   get colors() {
-    const lay = this.spaceLayout !== undefined ? this.spaceLayout : this.entered ? this.enteredViewport()?.lay : this.doc?.layout;
+    const lay = this.curLay();
+    if (this._plotPals && this.plotShown(lay)) return this._plotPals[lay ? 'sheet' : 'model'];
     return lay ? this._sheetPal : this._modelPal;
   }
   set colors(v) { this._modelPal = this._sheetPal = v; }   // a stand-in View in the Node tests sets its own colours
@@ -330,10 +350,11 @@ export class View {
    * dark model, a yellow stays yellow on white paper); only colour 7 ('ink') follows the background, white on dark and black on light.
    */
   ink(c) {
+    if (this.penMap) c = this.penMap.color(c);   // MW.849: the colour the plot style prints it in
     const A = this.vpAdj;   // MW.87: inside an adjusted viewport every colour goes through its function (each worked out once)
     if (A) {
       let v = A.seen.get(c);
-      if (v === undefined) { this.vpAdj = null; v = A.paint(this.ink(c)); this.vpAdj = A; A.seen.set(c, v); }
+      if (v === undefined) { v = A.paint(c === 'ink' ? this.colors.ink : c); A.seen.set(c, v); }
       return v;
     }
     return c === 'ink' ? this.colors.ink : c;
@@ -851,6 +872,7 @@ export class View {
       if (!this.orsPickable(e, strict) || this.hiddenHere(e, frz)) continue;
       const b = bounds.get(e.id);
       if (!b || (!UNBOUNDED.has(e.type) && (p.x < b.minX - tol || p.x > b.maxX + tol || p.y < b.minY - tol || p.y > b.maxY + tol))) continue;
+      if (e.xd && maskedOut(this.doc, this.doc.entities, e, p)) continue;   // VX.6: only the visible part of a clipped object is hit
       let d = fillDist(this.doc, e, p, this.doc.blocks, (x, q, bl) => distToObject(x, q, bl, this.doc, htol));   // ORS2.6: with FILL off a filled hatch is hit on its outline
       if (d > tol && this.insideHit(e, p, b)) d = tol * 0.99;   // FX.812: a click inside a symbol picks it, but a line nearer the click still wins
       if (d <= bd) { bd = d; best = e.id; }
@@ -865,6 +887,7 @@ export class View {
       if (!this.orsPickable(e, strict) || this.hiddenHere(e, frz)) continue;
       const b = bounds.get(e.id);
       if (!b || (!UNBOUNDED.has(e.type) && (p.x < b.minX - tol || p.x > b.maxX + tol || p.y < b.minY - tol || p.y > b.maxY + tol))) continue;
+      if (e.xd && maskedOut(this.doc, this.doc.entities, e, p)) continue;   // VX.6
       let d = fillDist(this.doc, e, p, this.doc.blocks, (x, q, bl) => distToObject(x, q, bl, this.doc, htol));   // ORS2.6
       if (d > tol && this.insideHit(e, p, b)) d = tol * 0.99;   // FX.812
       if (d <= tol) hits.push([d, e.id]);
@@ -875,13 +898,38 @@ export class View {
   pickWindow(w, crossing, strict = false) {   // ORS.28
     const out = [], frz = this.enteredFrozen();
     const bounds = this.ensureCache().bounds;
-    for (const e of this.doc.entities.values()) {
+    // PERF.81: on a big drawing only the objects in the grid cells under the window (a square around it) are tested
+    const half = Math.max(w.maxX - w.minX, w.maxY - w.minY) / 2;
+    for (const e of this.nearEntities({ x: (w.minX + w.maxX) / 2, y: (w.minY + w.maxY) / 2 }, half)) {
       if (!this.orsPickable(e, strict) || this.hiddenHere(e, frz)) continue;
       const b = bounds.get(e.id);
       if (!b || (!UNBOUNDED.has(e.type) && (b.maxX < w.minX || b.minX > w.maxX || b.maxY < w.minY || b.minY > w.maxY))) continue;
       if (inWindow(e, w, crossing, this.doc.blocks)) out.push(e.id);
     }
     return out;
+  }
+
+  /**
+   * MW.849: the pointer resting on the outline of a circle, arc, ellipse or closed polyline brings up its centre (state.cue), which
+   * stays while the pointer goes to it; another outline replaces it. from: what the point is measured from (a new one drops it).
+   */
+  hoverCue(p, { kinds, px = 10, from = '' }) {
+    let cue = this.state.cue;
+    if (cue && (cue.from !== from || !kinds.has(cue.kind) || this.doc.get(cue.id) !== cue.e)) cue = null;
+    if (kinds.has('cen') || kinds.has('gcen')) {
+      const r = px / this.zoom, frz = this.enteredFrozen(), bounds = this.ensureCache().bounds;
+      let best = null, seen = 0;
+      for (const e of this.nearEntities(p, r)) {
+        if (!this.doc.visible(e) || this.hiddenHere(e, frz) || this.refHidden(e)) continue;
+        const b = bounds.get(e.id);
+        if (!b || p.x < b.minX - r || p.x > b.maxX + r || p.y < b.minY - r || p.y > b.maxY + r) continue;
+        const c = centreCue(e, p, r, kinds, this.doc.blocks);
+        if (c && (!best || c.d < best.d)) best = { ...c, id: e.id, e, from };
+        if (++seen > 400) break;
+      }
+      if (best) cue = best;
+    }
+    this.state.cue = cue;
   }
 
   /** The best object snap within the aperture (px) of p. */
@@ -904,13 +952,15 @@ export class View {
       const pr = c.pr ?? SNAP_PRIORITY[c.kind] ?? 5;
       if (!best || pr < best.pr || (pr === best.pr && d < best.d)) best = { ...c, d, pr };
     };
-    for (const e of nearby) for (const c of snapPoints(e, p, r, kinds, this.doc.blocks, base, defer)) consider(c);
+    for (const e of nearby) for (const c of snapPoints(e, p, r, kinds, this.doc.blocks, base, defer)) { if (e.xd && maskedOut(this.doc, this.doc.entities, e, c)) continue; consider(c); }   // VX.6: only the visible part of a clipped object snaps
     if (kinds.has('int') && nearby.length > 1) {
       const ps = nearby.slice(0, 60).map((e) => primsNear(e, this.doc.blocks, p, r).filter((q) => !q.box && nearPrim(q, p, r)));
       for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
         for (const a of ps[i]) for (const b of ps[j]) for (const x of intersect(a, b)) consider({ kind: 'int', x: x.x, y: x.y });
       }
     }
+    const cue = this.state?.cue;
+    if (cue && kinds.has(cue.kind)) consider({ kind: cue.kind, x: cue.x, y: cue.y });   // MW.849: the shown centre (an arc's can lie outside its box)
     if (this.snapUnder) for (const c of this.snapUnder(p, r, kinds) || []) consider(c);   // a PDF underlay's own lines (0.7 D7.24)
     if (this.snapWalls) for (const c of this.snapWalls(p, r, kinds, base, nearby) || []) consider(c);   // a plan wall's centre line (0.10.1, #1973: walls-snap.js)
     if (kinds.has('node') && this.snapExtra) { const c = this.snapExtra(p, r); if (c) consider(c); }   // a point cloud's points (SG.1)
@@ -920,8 +970,11 @@ export class View {
   // ---- rendering ----
   invalidate(base = false) {
     if (base) { this.dirtyBase = true; if (!this._inMove) this._otherBase = true; }
-    if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.beforeFrame?.(); this.render(); });   // beforeFrame: cadcraft.js applies a pointer move it kept for this frame
+    if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.beforeFrame?.(); this.render(); if (this._afterFrame) this.runAfterFrame(); });   // beforeFrame: cadcraft.js applies a pointer move it kept for this frame
   }
+  /** VX.4: fn(view) once after each drawn frame (any pan, zoom, resize, space or pane change makes one); → a function that removes it. A throwing fn is logged. */
+  onAfterFrame(fn) { (this._afterFrame ||= new Set()).add(fn); return () => this._afterFrame.delete(fn); }
+  runAfterFrame() { for (const fn of [...this._afterFrame]) { try { fn(this); } catch (err) { console.error(err); } } }
 
   /**
    * REGEN / REGENALL (0.7 CAD-REGEN): throw the drawn pictures away and rebuild them from the drawing. `all` = every space
@@ -976,7 +1029,7 @@ export class View {
     if (this._gl === undefined) this._gl = GlPaint.make({ onChange: () => this.invalidate(true) });
     return this._gl && this._gl.ok ? this._gl : null;
   }
-  glOn() { return !!this.glPainter(); }
+  glOn() { return !!this.glPainter() && !docUsesFx(this.doc); }   // VX.6: the card draws neither blend modes nor clipping masks: a drawing that uses one is drawn by the canvas
   /** RENDERSTATS: whether the card draws, and if not why. */
   glWhyNot() { return this.gl === false ? t('view.gl-off') : this.glFailed ? t('view.gl-failed', { why: this.glWhy || '?' }) : this._gl === null ? t('view.gl-refused', { why: GlPaint.why || '?' }) : this._gl && !this._gl.ok ? t('view.gl-lost') : ''; }
   /** For reports and tests: the card, and what it drew since the last call. */
@@ -984,7 +1037,7 @@ export class View {
   glStats() { const st = this._gl?.stats; if (!st) return null; const o = { ...st }; for (const k in st) st[k] = 0; return o; }
 
   /** ORS.5 / ORS.28: what the picture depends on besides the drawing's version: the session's hidden objects (objhide.js) and the locked-layer fade (lockedlayers.js). */
-  orsKey(map = null) { const re = this.doc.refEdit, now = this.insideNow; return ':' + (this.doc.orsHiddenVersion || 0) + ':' + (this.orsLockFade || 0) + (re && (!map || map === re.map) ? ':r' + insideKey(this.insideSet, 'ref') : '') + (now && (!map || map === now.map) ? ':v' + insideKey(this.insideSet, 'vp') : ''); }   // MW.90: the rest while inside counts too — only for the space it pales (insideOpts): the model's picture inside an entered viewport is the same one a pick reads, not built again on every redraw and every pointer move
+  orsKey(map = null) { const re = this.doc.refEdit, now = this.insideNow; return ':' + (this.doc.orsHiddenVersion || 0) + ':' + (this.orsLockFade || 0) + (this.doc.clipEdit ? ':ce' + this.doc.clipEdit : '') + (re && (!map || map === re.map) ? ':r' + insideKey(this.insideSet, 'ref') : '') + (now && (!map || map === now.map) ? ':v' + insideKey(this.insideSet, 'vp') : ''); }   // MW.90: the rest while inside counts too — only for the space it pales (insideOpts): the model's picture inside an entered viewport is the same one a pick reads, not built again on every redraw and every pointer move
   /** MW.90: the options walkSteps takes for how the rest of `map` looks while a block is edited in place or a sheet viewport is entered (never for plots). */
   insideOpts(map) {
     const S = this.insideSet, o = {}, re = this.doc.refEdit, now = this.insideNow;
@@ -1028,7 +1081,8 @@ export class View {
 
   /** What a space's picture depends on: its objects (the model's own version: a sheet-only step keeps it), pictures, hidden and faded objects. */
   cacheKey(map) {
-    return (map === this.doc.model ? 'm' + this.doc.modelVersion : this.doc.version) + ':' + (this.doc.pictureVersion || 0) + this.orsKey(map);   // ORS.5 / ORS.28; WL.14
+    const tb = this.namedTable();   // MW.849: a named table styles layers and objects, so the picture itself is made with it
+    return (map === this.doc.model ? 'm' + this.doc.modelVersion : this.doc.version) + ':' + (this.doc.pictureVersion || 0) + this.orsKey(map) + (tb ? ':stb:' + tb.name + ':' + this.doc.version : '');   // ORS.5 / ORS.28; WL.14
   }
   /**
    * 0.11 PERF.9 / PERF.30 (perf-finish-11): build the open space's picture in slices of about `budget` ms (slices.js) before it is first
@@ -1044,6 +1098,9 @@ export class View {
     try { await runSliced(pc.gen, { budget }); } finally { if (this.pendingCache === pc) this.pendingCache = null; this.invalidate(true); }
     return this.caches.get(map);
   }
+
+  /** MW.849: the named (STB) table the tab shown with plot styles prints with, else null (a colour table needs no rebuild). */
+  namedTable() { if (!this.plotShown()) return null; const tb = this.plotShow.table(this.doc, this.curLay()).table; return tb?.named ? tb : null; }
 
   *cacheSteps(map, frozen, focus, v, fk, byKey, flatFor = 0) {
     const tick = ticker(32);
@@ -1061,12 +1118,15 @@ export class View {
     let origin = validBounds(ext) ? { x: (ext.minX + ext.maxX) / 2, y: (ext.minY + ext.maxY) / 2 } : { x: 0, y: 0 };
     if (!geo && farFrom(origin, focus)) origin = { x: focus.x, y: focus.y };   // the extents' centre is too far from what is on screen: build around the view
     // construction lines (DR.6) never go into the cached paths: drawCache clips each one to the screen every time
-    const rays = [], rest = [];
+    const stb = this.namedTable(), doc = stb ? namedDoc(this.doc, stb) : this.doc;   // MW.849: the plot's own styling (stb.js)
+    const rays = [];
+    let rest = [];
     for (const e of map.values()) {
       if (!UNBOUNDED.has(e.type)) { rest.push(e); continue; }
       if (!this.doc.visible(e) || (frozen && frozen.has(String(e.layer).toUpperCase()))) continue;
-      rays.push({ e, color: resolveColor(this.doc, e), lw: resolveLw(this.doc, e) });
+      rays.push({ e, color: resolveColor(doc, e), lw: resolveLw(doc, e) });
     }
+    if (stb) rest = [...namedEntities(this.doc, stb, rest)];
     yield;
     // ORS.4 (true draw order, cad-11): the picture is a list of runs, each drawn fills → lines → text masks → texts (blockforms.js RunList:
     // one Path2D per colour × lineweight × alpha, kept from `origin`; an opaque item that lies over lines or texts already in the run starts
@@ -1074,7 +1134,7 @@ export class View {
     // fill in the background colour) } (P.5, P.6).
     const list = new RunList({ origin, ext, maxRuns: ORS_RUNS_MAX, lod: this.lod !== false, geo });
     // a block is built once and each reference of it is one record in the picture (blockforms.js); `flatFor`: not at this zoom (wrongKind)
-    const forms = this.blockForms !== false && !flatFor && (geo || typeof Path2D !== 'undefined') ? (this.forms ||= new BlockForms()).session(this.doc, frozen, { lod: this.lod !== false, geo }) : null;
+    const forms = this.blockForms !== false && !flatFor && !stb && (geo || typeof Path2D !== 'undefined') ? (this.forms ||= new BlockForms()).session(this.doc, frozen, { lod: this.lod !== false, geo }) : null;
     const sink = {
       ...list.sink(),
       viewport(e) { viewports.push(e); },
@@ -1083,7 +1143,7 @@ export class View {
     };
     if (forms) sink.share = (info) => forms.take(info, list);
     // 0.11 PERF.9: the walk as a generator (walkSteps): it pauses between objects and inside big block references; the same picture
-    yield* walkSteps(this.doc, rest, sink, { screen: true, frozen, lockFade: this.orsLockFade || 0, solids: map === this.doc.model && this.doc.solids?.length ? this.doc.solids : null, ...(frozen ? {} : this.insideOpts(map)) });   // sg-2323: + the kept solids and meshes of model space   // ORS.28   // MW.90: + how the rest looks while you work inside
+    yield* walkSteps(doc, rest, sink, { screen: true, frozen, lockFade: this.orsLockFade || 0, solids: map === this.doc.model && this.doc.solids?.length ? this.doc.solids : null, ...(frozen ? {} : this.insideOpts(map)) });   // sg-2323: + the kept solids and meshes of model space   // ORS.28   // MW.90: + how the rest looks while you work inside
     if (forms && !geo && focus && Number.isFinite(focus.k) && list.farR * focus.k > FAR_PX) return yield* this.cacheSteps(map, frozen, focus, v, fk, byKey, list.farR);   // a form too wide for this zoom: without forms
     const layers = list.finish();
     const flat = (k) => layers.length === 1 ? layers[0][k] : layers.flatMap((r) => r[k]);   // the whole picture's batches, in order (tests, perf reports)
@@ -1141,7 +1201,7 @@ export class View {
   /** What the last full picture depends on besides where the view is (a moved picture is shown only while all of it is the same). */
   moveKey() {
     return [this.doc.version, this.doc.pictureVersion || 0, this.orsKey(), this.tw || 0, this.base.width, this.base.height, this.dpr, this.w, this.h, this.x0, this.y0, this.grid, this.lwDisplay, this.ucs,
-      this.colors?.bg, this.colors?.ink, this.colors?.desk, this.underlayKey?.() ?? '', frozenKey(this.peekSet())].join('|');   // (MW.24: + the layers a layer walk shows)
+      this.colors?.bg, this.colors?.ink, this.colors?.desk, this.underlayKey?.() ?? '', frozenKey(this.peekSet()), this.plotKey()].join('|');   // (MW.24: + the layers a layer walk shows)
   }
   /**
    * A zoom under way on a picture the card draws (glpaint.js), whose full redraw is slow (GL_MOVE_MS: the canvas's texts and metafile
@@ -1157,7 +1217,9 @@ export class View {
   renderGlMove() {
     const f = this.lastFull;
     let l = { under: null, over: null };
+    this.penMap = this.plotShow?.pens(this.doc, this.doc.layout) || null;   // MW.849
     try { l = this._gl.layers(this, this.base); } catch (err) { console.warn('glpaint: no texts while zooming —', err?.message || err); this.glMove = false; }   // (this frame: the lines alone; then as before)
+    this.penMap = null;
     this.glPart = 'lines';
     this.glShots = { under: l.under && { ...f, canvas: l.under }, over: l.over && { ...f, canvas: l.over } };
     const t0 = performance.now();
@@ -1275,7 +1337,7 @@ export class View {
     for (const p of this.panes.list) {
       const r = p.rect, sx = Math.round(d * r.x), sy = Math.round(d * r.y), sw = Math.max(1, Math.round(d * r.w)), sh = Math.max(1, Math.round(d * r.h));
       const pu = this.paneDoc(p).ucs;
-      const key = p === act ? null : [this.paneDoc(p).version, p.cx, p.cy, p.zoom, p.tw || 0, pu ? pu.x + ',' + pu.y + ',' + pu.ang : '', sx, sy, sw, sh, this.grid, this.lwDisplay, this.ucs, this.colors.bg, this.colors.ink, this.underlayKey?.() ?? '', this.orsKey()].join('|');   // ORS.5 / ORS.28
+      const key = p === act ? null : [this.paneDoc(p).version, p.cx, p.cy, p.zoom, p.tw || 0, pu ? pu.x + ',' + pu.y + ',' + pu.ang : '', sx, sy, sw, sh, this.grid, this.lwDisplay, this.ucs, this.colors.bg, this.colors.ink, this.underlayKey?.() ?? '', this.orsKey(), this.plotKey(this.doc.layouts.find((l) => l.entities === p.space) || null)].join('|');   // ORS.5 / ORS.28
       const shot = this.paneShots.get(p);
       if (key && shot && shot.key === key && this.paneDoc(p) === shot.doc && p.space === shot.space) {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1307,7 +1369,8 @@ export class View {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const lay = this.doc.layouts.find((l) => l.entities === space) || null;
     this.spaceLayout = lay;
-    try { this.drawSpace(ctx, space, lay); if (this.glShots) this.drawGlShot(ctx, 'over'); } finally { this.spaceLayout = undefined; }
+    this.penMap = this.plotShow?.pens(this.doc, lay) || null;   // MW.849: viewports too take the sheet's table, as a plot does
+    try { this.drawSpace(ctx, space, lay); if (this.glShots) this.drawGlShot(ctx, 'over'); } finally { this.spaceLayout = undefined; this.penMap = null; }
   }
   drawSpace(ctx, space, lay) {
     if (!lay) {
@@ -1382,19 +1445,42 @@ export class View {
     const base = [d * T[0], d * T[1], d * T[2], d * T[3], d * (T[0] * o.x + T[2] * o.y + T[4] + this.x0), d * (T[1] * o.x + T[3] * o.y + T[5] + this.y0)];
     const layers = cache.runs ? (cache.runs.length ? cache.runs : [{ paths: [], fills: [], masks: [], over: [], texts: [] }]) : [cache];
     const refs = cache.placed ? this.refPainter(ctx, clip) : null;   // the blocks drawn by reference (blockforms.js)
-    const lod = this.lod !== false && cache.t0 ? lodLevel(cache.t0, d * k) : 0;   // objects under a pixel at this zoom: their marks, not their lines (blockforms.js)
+    const lod = this.lod !== false && cache.t0 ? lodLevel(cache.t0, d * k, dotFor(cache.segs, this.lodDot)) : 0;   // objects under a pixel at this zoom: their marks, not their lines (blockforms.js)
+    let clips = null;   // VX.6: the clipping masks the canvas is inside of (a save() each), outer first
     for (let i = 0; i < layers.length; i++) {
       if (i) ctx.setTransform(...base);
-      this.drawRun(ctx, layers[i], T, k, d, i === layers.length - 1 ? cache : null, base, refs, lod);
+      const run = layers[i], want = run.cl || null;
+      if (clips || want) clips = this.clipsTo(ctx, clips || [], want || [], base, o);
+      if (run.bm) ctx.globalCompositeOperation = run.bm;
+      this.drawRun(ctx, run, T, k, d, i === layers.length - 1 ? cache : null, base, refs, lod);
+      if (run.bm) ctx.globalCompositeOperation = 'source-over';
     }
+    if (clips) this.clipsTo(ctx, clips, [], base, o);
+  }
+  /** VX.6: from the clips on the canvas (`cur`) to the ones a run wants: restore what no longer applies, clip to the new ones (rings in the cache's coordinates). → the clips now on */
+  clipsTo(ctx, cur, want, base, o) {
+    let n = 0;
+    while (n < cur.length && n < want.length && cur[n] === want[n]) n++;
+    for (let i = cur.length; i > n; i--) ctx.restore();
+    const now = cur.slice(0, n);
+    for (let i = n; i < want.length; i++) {
+      const c = want[i];
+      ctx.save();
+      ctx.setTransform(...base);
+      const path = new Path2D();
+      for (const l of c.loops) { path.moveTo(l[0] - o.x, l[1] - o.y); for (let j = 2; j + 1 < l.length; j += 2) path.lineTo(l[j] - o.x, l[j + 1] - o.y); path.closePath(); }
+      ctx.clip(path, 'nonzero');
+      now.push(c);
+    }
+    return now.length || want.length ? now : null;
   }
 
   /** What draws a picture's block references on ctx (blockforms.js): colours and lineweights as the view shows them, nothing outside the
    *  pane (and `clip`, CSS px in the pane) drawn. */
   refPainter(ctx, clip = null) {
-    const d = this.dpr, lwOn = this.lwDisplay, ppm = lwOn ? this.paperPxPerMm() : 0, m = (lwOn ? Math.max(MAX_PX, 2.2 * ppm + 1) : 1) + 2;   // the widest stroke
+    const d = this.dpr, lwOn = this.lwShown, ppm = lwOn ? this.paperPxPerMm() : 0, m = (lwOn ? Math.max(MAX_PX, 2.2 * ppm + 1) : 1) + 2;   // the widest stroke
     const x0 = Math.max(0, clip ? clip.x0 : 0) - m, y0 = Math.max(0, clip ? clip.y0 : 0) - m, x1 = Math.min(this.w, clip ? clip.x1 : this.w) + m, y1 = Math.min(this.h, clip ? clip.y1 : this.h) + m;
-    return new RefPainter(ctx, { ink: (c) => this.ink(c), bg: this.colors.bg, lw: lwOn ? (w) => lwPixels(w, ppm) : () => 1, d, lod: this.lod !== false,
+    return new RefPainter(ctx, { ink: (c) => this.ink(c), bg: this.colors.bg, lw: lwOn ? (w, c) => lwPixels(this.penLw(w, c), ppm) : () => 1, d, lod: this.lod !== false,
       clip: { x0: d * (x0 + this.x0), y0: d * (y0 + this.y0), x1: d * (x1 + this.x0), y1: d * (y1 + this.y0) } });
   }
 
@@ -1406,7 +1492,7 @@ export class View {
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (const f of cache.fills) {
       if (f.form) { refs.fills(f, base); ctx.setTransform(...base); continue; }   // a block's fills, where the reference is in the objects' order
-      if (f.grad) { paintGradient(ctx, f.path, this.vpAdj ? { ...f.grad, stops: f.grad.stops.map(([at, c]) => [at, this.vpAdj.paint(c)]) } : f.grad, f.alpha ?? 1); continue; }   // ORS.7 (MW.87: an adjusted viewport's stops)
+      if (f.grad) { paintGradient(ctx, f.path, this.vpAdj || this.penMap ? { ...f.grad, stops: f.grad.stops.map(([at, c, op]) => (op === undefined ? [at, this.ink(c)] : [at, this.ink(c), op])) } : f.grad, f.alpha ?? 1); continue; }   // ORS.7 (MW.87: an adjusted viewport's stops)
       ctx.fillStyle = f.wipe ? this.colors.bg : this.ink(f.color);
       ctx.globalAlpha = (f.wipe || f.solid ? SOLID_ALPHA : 0.18) * (f.alpha ?? 1);
       ctx.fill(f.path, 'nonzero');
@@ -1419,15 +1505,16 @@ export class View {
       if (p.lvl !== undefined ? p.lvl !== lod : p.cls < lod) continue;
       ctx.globalAlpha = p.alpha ?? 1;
       ctx.strokeStyle = this.ink(p.color);
-      ctx.lineWidth = this.lwDisplay ? lwPixels(p.lw, this.paperPxPerMm()) / k : 1 / k;
-      ctx.stroke(p.path);
+      ctx.lineWidth = this.lwShown ? lwPixels(this.penLw(p.lw, p.color), this.paperPxPerMm()) / k : 1 / k;
+      if (p.cap || p.join) { ctx.lineCap = p.cap || 'round'; ctx.lineJoin = p.join || 'round'; ctx.miterLimit = p.miter || 10; ctx.stroke(p.path); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.miterLimit = 10; }   // VX.8: an object's own ends and corners (api.strokes)
+      else ctx.stroke(p.path);
     }
     if (refs && cache.refs?.length) refs.flush();   // the references too small to draw
     ctx.globalAlpha = 1;
     if (cache.masks?.length) {   // text background masks (WL.8): over the lines, under the text
       ctx.setTransform(d * T[0], d * T[1], d * T[2], d * T[3], d * (T[4] + this.x0), d * (T[5] + this.y0));
       for (const m of cache.masks) {
-        ctx.fillStyle = m.wipe ? this.colors.bg : this.ink(m.color);
+        ctx.fillStyle = m.wipe || this.penMap?.mono ? this.colors.bg : this.ink(m.color);
         ctx.beginPath(); ctx.moveTo(m.loop[0], m.loop[1]); for (let i = 2; i + 1 < m.loop.length; i += 2) ctx.lineTo(m.loop[i], m.loop[i + 1]); ctx.closePath(); ctx.fill();
       }
       if (cache.over?.length) {   // the lines drawn after a mask and across it: over it
@@ -1436,7 +1523,7 @@ export class View {
         for (const p of cache.over) {
           ctx.globalAlpha = p.alpha ?? 1;
           ctx.strokeStyle = this.ink(p.color);
-          ctx.lineWidth = this.lwDisplay ? lwPixels(p.lw, this.paperPxPerMm()) / k : 1 / k;
+          ctx.lineWidth = this.lwShown ? lwPixels(this.penLw(p.lw, p.color), this.paperPxPerMm()) / k : 1 / k;
           ctx.stroke(p.path);
         }
         ctx.globalAlpha = 1;
@@ -1451,7 +1538,7 @@ export class View {
       const s = this.screenRay(r.e, T);
       if (!s) continue;
       ctx.strokeStyle = this.ink(r.color);
-      ctx.lineWidth = this.lwDisplay ? lwPixels(r.lw, this.paperPxPerMm()) : 1;
+      ctx.lineWidth = this.lwShown ? lwPixels(this.penLw(r.lw, r.color), this.paperPxPerMm()) : 1;
       ctx.beginPath(); ctx.moveTo(s[0].x, s[0].y); ctx.lineTo(s[1].x, s[1].y); ctx.stroke();
     }
     ctx.lineWidth = 1;
@@ -1680,11 +1767,20 @@ export class View {
    * the view still draws it again without tracing. While the view moves it is the kept outline moved and scaled to where the view
    * is, and it is traced again once the view rests (MOVE_REST_MS), so a big block is traced once per stop, not on every frame.
    */
-  strokeOutline(ctx, slot, ents, lw) {
-    const trace = (g) => { g.lineWidth = lw; g.beginPath(); for (const e of ents) this.traceEntity(g, e); g.stroke(); };
+  /** VX.6: save the canvas and clip it to the masks of a set (each mask's rings, drawing units → this pane's pixels; the clips intersect). The caller restores. */
+  clipToMasks(ctx, masks) {
+    ctx.save();
+    for (const loops of masks) {
+      const path = new Path2D();
+      for (const l of loops) { const s0 = this.toScreen(l[0], l[1]); path.moveTo(s0.x, s0.y); for (let j = 2; j + 1 < l.length; j += 2) { const s = this.toScreen(l[j], l[j + 1]); path.lineTo(s.x, s.y); } path.closePath(); }
+      ctx.clip(path, 'nonzero');
+    }
+  }
+  strokeOutline(ctx, slot, ents, lw, fill = 0) {
+    const trace = (g) => { g.lineWidth = lw; g.beginPath(); for (const e of ents) this.traceEntity(g, e); g.stroke(); fillHatches(g, ents, (x, y) => this.toScreen(x, y), fill); };
     if (typeof document === 'undefined' || typeof ctx.getTransform !== 'function' || !ents.length) { trace(ctx); return; }
     const M = ctx.getTransform(), K = (this.outlines ||= {}), c = K[slot];
-    const ids = ents.map((e) => e.id).join(','), look = [ctx.strokeStyle, lw, ctx.getLineDash().join(' '), ctx.canvas.width, ctx.canvas.height, M.a, M.d, M.e, M.f].join('|');
+    const ids = ents.map((e) => e.id).join(','), look = [ctx.strokeStyle, lw, fill, ctx.getLineDash().join(' '), ctx.canvas.width, ctx.canvas.height, M.a, M.d, M.e, M.f].join('|');
     const same = !!c && c.ids === ids && c.look === look && c.ver === this.doc.version && c.doc === this.doc && c.space === this.doc.space && c.tw === this.tw && c.w === this.w && c.h === this.h;
     const show = (P, cv = c.canvas) => { ctx.save(); ctx.setTransform(P); ctx.drawImage(cv, 0, 0); ctx.restore(); };
     if (same && c.cx === this.cx && c.cy === this.cy && c.zoom === this.zoom) { show(new DOMMatrix()); return; }
@@ -1804,33 +1900,65 @@ export class View {
     if (full && this.compareMarks) this.drawCompareMarks(ctx, d);   // what the History compare found (history-ui.js, 0.7 D7.31)
     if (full && this.extraOverlay) { try { this.extraOverlay(ctx, this); } catch (err) { console.error(err); } ctx.setTransform(d, 0, 0, d, d * this.x0, d * this.y0); ctx.globalAlpha = 1; ctx.setLineDash([]); }
 
+    // hover and selection, in the person's look when they chose one (highlight.js); Windows high contrast keeps the theme's
+    const H = this.highlight && !(typeof matchMedia === 'function' && matchMedia('(forced-colors: active)').matches) ? this.highlight : null;
+    const HC = highlightColors(H, this.colors);
     // hover
     if (full && st.hover && !st.selection.has(st.hover) && !st.preview.some((e) => e.ghost)) {   // TRIM / EXTEND show the piece, not the object
       const e = this.doc.get(st.hover);
-      if (e) { ctx.strokeStyle = this.colors.action; ctx.globalAlpha = 0.45; this.strokeOutline(ctx, 'hover', [e], 3); ctx.globalAlpha = 1; }
+      if (e) {
+        ctx.strokeStyle = HC.hover;
+        const hc = selectionClips(this.doc, [e]).clipped[0] || null;   // VX.6: a clipped object's outline shows only inside its mask
+        if (hc) this.clipToMasks(ctx, hc.masks);
+        for (const q of haloStrokes(H, 'hover')) { ctx.globalAlpha = q.alpha; this.strokeOutline(ctx, q.slot + (hc ? ':m' : ''), [e], q.lw, q.slot === 'hover' ? hoverFill(H) : 0); }
+        if (hc) ctx.restore();
+        ctx.globalAlpha = 1;
+      }
     }
     // selection: dashed in the action colour, with grips
     if (st.selection.size) {
-      ctx.strokeStyle = this.colors.action; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
       const sel = [];
       for (const id of st.selection) { const e = this.doc.get(id); if (e && sel.push(e) >= 5000) break; }
-      this.strokeOutline(ctx, 'sel', sel, 2);
-      ctx.setLineDash([]);
+      const byLayer = this.handleLayer !== false;
+      const layerPaint = byLayer ? (name) => { const l = this.doc.layers.get(name); return l ? handleColor(this.ink(typeof l.color === 'string' ? l.color : aciHex(l.color)), this.colors.bg, HC.sel) : HC.sel; } : null;
+      // VX.6: the members of a clipping mask are outlined (and filled) only inside the mask, as they are drawn; each set under its own clip
+      const split = selectionClips(this.doc, sel), tagged = [[split.plain, '', null], ...split.clipped.map((g) => [g.ents, ':m' + g.key, g.masks])];
+      for (const [part, tag, masks] of tagged) {
+        if (!part.length) continue;
+        const groups = layerPaint ? (() => { const m = new Map(); for (const e of part) { const k = e.layer ?? '0'; (m.get(k) || m.set(k, []).get(k)).push(e); } return m; })() : null;
+        if (masks) this.clipToMasks(ctx, masks);
+        ctx.strokeStyle = HC.sel; ctx.setLineDash([]);
+        if (groups) {
+          for (const [name, list] of groups) { ctx.strokeStyle = layerPaint(name); for (const q of selectionStrokes(H)) { ctx.globalAlpha = q.alpha; this.strokeOutline(ctx, q.slot + ':' + name + tag, list, q.lw); } }
+          ctx.globalAlpha = 1; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+          for (const [name, list] of groups) { ctx.strokeStyle = layerPaint(name); this.strokeOutline(ctx, 'sel:' + name + tag, list, 2, selectionFill(H)); }
+        } else {
+          for (const q of selectionStrokes(H)) { ctx.globalAlpha = q.alpha; this.strokeOutline(ctx, q.slot + tag, part, q.lw); }
+          ctx.globalAlpha = 1; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+          this.strokeOutline(ctx, 'sel' + tag, part, 2, selectionFill(H));
+        }
+        ctx.setLineDash([]);
+        if (masks) ctx.restore();
+      }
       if (full && st.grips.length) {
         const gh = this.coarse ? 7 : 4;   // grips for a finger (S.8) are bigger
+        // the grip the pointer is over gets its own colour, when one is chosen and a click would take it (not while a command asks for a point or objects)
+        const under = H?.gripHot && !st.hotGrip && st.cursor && st.cursorMode !== 'point' && st.cursorMode !== 'select' ? gripUnder(st.grips, st.cursor, (x, y) => this.toScreen(x, y), this.coarse ? 13 : 6) : null;
         for (const g of st.grips) {
           const s = this.toScreen(g.x, g.y);
           const hot = st.hotGrip && st.hotGrip.id === g.id && st.hotGrip.key === g.key;
-          if (g.shape) { this.drawDynGrip(ctx, g, s, gh, hot); continue; }
+          const layerGrip = byLayer && !hot && g !== under ? layerPaint(this.doc.get(g.id)?.layer ?? '0') : null;   // 0.15 VX.3
+          const own = hot ? HC.gripPick : g === under ? HC.gripHot : layerGrip !== HC.sel ? layerGrip : null;
+          if (g.shape) { this.drawDynGrip(ctx, g, s, gh, own || H?.grip || this.colors.cross); continue; }
           if (g.bar !== undefined) {   // MW.191: a polyline side's middle grip: a bar lying along the side
             const q = this.toScreen(g.x + Math.cos(g.bar) / this.zoom, g.y + Math.sin(g.bar) / this.zoom);
             ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(q.y - s.y, q.x - s.x));
-            ctx.fillStyle = hot ? this.colors.snap : this.colors.action;
+            ctx.fillStyle = own || HC.grip;
             ctx.fillRect(-1.7 * gh, -0.65 * gh, 3.4 * gh, 1.3 * gh);
             ctx.strokeStyle = this.colors.bg; ctx.lineWidth = 1; ctx.strokeRect(-1.7 * gh - 0.5, -0.65 * gh - 0.5, 3.4 * gh + 1, 1.3 * gh + 1);
             ctx.restore(); continue;
           }
-          ctx.fillStyle = hot ? this.colors.snap : this.colors.action;
+          ctx.fillStyle = own || HC.grip;
           ctx.fillRect(s.x - gh, s.y - gh, 2 * gh, 2 * gh);
           ctx.strokeStyle = this.colors.bg; ctx.lineWidth = 1; ctx.strokeRect(s.x - gh - 0.5, s.y - gh - 0.5, 2 * gh + 1, 2 * gh + 1);
         }
@@ -1908,15 +2036,18 @@ export class View {
     }
     // tracking (tracking.js): dotted rays, acquired points, the label by the cursor
     if (st.track) this.drawTrack(ctx, st.track, st.cursor);
+    // MW.849: the centre brought up by the outline under the pointer, thinner than a snap and with no label
+    const cue = st.cue;
+    if (cue && !(st.snap && st.snap.x === cue.x && st.snap.y === cue.y)) this.drawSnap(ctx, { kind: cue.kind, x: cue.x, y: cue.y, cue: true });
     // snap marker
     if (st.snap) this.drawSnap(ctx, st.snap);
   }
 
   /** A dynamic block's grip (DB.5), in AutoCAD's shapes: visibility a down triangle, linear an arrow along it, flip a double arrow. */
-  drawDynGrip(ctx, g, s, gh, hot) {
+  drawDynGrip(ctx, g, s, gh, color) {
     const r = gh + 2, dir = (ux, uy) => { const a = Math.atan2(uy, ux) - this.tw, L = 1; return { x: Math.cos(a) * L, y: -Math.sin(a) * L }; };
     ctx.save();
-    ctx.fillStyle = hot ? this.colors.snap : this.colors.cross; ctx.strokeStyle = this.colors.bg; ctx.lineWidth = 1;
+    ctx.fillStyle = color; ctx.strokeStyle = this.colors.bg; ctx.lineWidth = 1;
     ctx.beginPath();
     if (g.shape === 'vis') { ctx.moveTo(s.x - r, s.y - r * 0.6); ctx.lineTo(s.x + r, s.y - r * 0.6); ctx.lineTo(s.x, s.y + r * 0.9); ctx.closePath(); }
     else if (g.shape === 'arrow') { const d = dir(g.ux, g.uy); ctx.moveTo(s.x + d.x * r * 1.2, s.y + d.y * r * 1.2); ctx.lineTo(s.x - d.y * r * 0.8 - d.x * r * 0.6, s.y + d.x * r * 0.8 - d.y * r * 0.6); ctx.lineTo(s.x + d.y * r * 0.8 - d.x * r * 0.6, s.y - d.x * r * 0.8 - d.y * r * 0.6); ctx.closePath(); }
@@ -1965,16 +2096,21 @@ export class View {
       case 'end': ctx.rect(s.x - r, s.y - r, 2 * r, 2 * r); break;
       case 'mid': ctx.moveTo(s.x, s.y - r); ctx.lineTo(s.x + r, s.y + r * 0.8); ctx.lineTo(s.x - r, s.y + r * 0.8); ctx.closePath(); break;
       case 'cen': ctx.arc(s.x, s.y, r, 0, TAU); break;
+      case 'gcen': ctx.arc(s.x, s.y, r, 0, TAU); ctx.moveTo(s.x - r / 2, s.y); ctx.lineTo(s.x + r / 2, s.y); ctx.moveTo(s.x, s.y - r / 2); ctx.lineTo(s.x, s.y + r / 2); break;   // MW.849
       case 'quad': ctx.moveTo(s.x, s.y - r); ctx.lineTo(s.x + r, s.y); ctx.lineTo(s.x, s.y + r); ctx.lineTo(s.x - r, s.y); ctx.closePath(); break;
       case 'int': ctx.moveTo(s.x - r, s.y - r); ctx.lineTo(s.x + r, s.y + r); ctx.moveTo(s.x + r, s.y - r); ctx.lineTo(s.x - r, s.y + r); break;
       case 'perp': ctx.moveTo(s.x - r, s.y - r); ctx.lineTo(s.x - r, s.y + r); ctx.lineTo(s.x + r, s.y + r); ctx.moveTo(s.x - r, s.y); ctx.lineTo(s.x, s.y); ctx.lineTo(s.x, s.y + r); break;
       case 'node': ctx.arc(s.x, s.y, r, 0, TAU); ctx.moveTo(s.x - r, s.y - r); ctx.lineTo(s.x + r, s.y + r); ctx.moveTo(s.x + r, s.y - r); ctx.lineTo(s.x - r, s.y + r); break;
       case 'ins': ctx.rect(s.x - r, s.y - r, r, r); ctx.rect(s.x, s.y, r, r); break;
       case 'tan': ctx.arc(s.x, s.y, r * 0.8, 0, TAU); ctx.moveTo(s.x - r, s.y - r * 0.8); ctx.lineTo(s.x + r, s.y - r * 0.8); break;   // DR.3
+      case 'guide': ctx.rect(s.x - r, s.y - r / 2, 2 * r, r); break;   // VX.1 (rulers-cad.js): on a guide line
+      case 'gint': ctx.rect(s.x - r, s.y - r, 2 * r, 2 * r); ctx.moveTo(s.x - r, s.y); ctx.lineTo(s.x + r, s.y); ctx.moveTo(s.x, s.y - r); ctx.lineTo(s.x, s.y + r); break;   // VX.1: where two guides cross
       case 'near': ctx.moveTo(s.x - r, s.y - r); ctx.lineTo(s.x + r, s.y + r); ctx.lineTo(s.x - r, s.y + r); ctx.lineTo(s.x + r, s.y - r); ctx.closePath(); break;
       default: ctx.rect(s.x - r, s.y - r, 2 * r, 2 * r);
     }
+    if (sn.cue) ctx.lineWidth = 1.25;
     ctx.stroke();
+    if (sn.cue) return;
     const label = sn.label || (sn.defer ? t('snap.deferred', { name: SNAP_LABELS[sn.kind] }) : SNAP_LABELS[sn.kind]);   // sn.label: a point cloud's, already in the page's language   // i18n-ignore (the names as in SNAP_LABELS)
     if (label) {
       ctx.font = '600 12px ' + this.colors.font;
@@ -1999,7 +2135,7 @@ export class View {
   }
 }
 
-export const SNAP_LABELS = { end: 'Endpoint', mid: 'Midpoint', cen: 'Center', quad: 'Quadrant', int: 'Intersection', perp: 'Perpendicular', tan: 'Tangent', near: 'Nearest', node: 'Node', ins: 'Insertion' };
+export const SNAP_LABELS = { end: 'Endpoint', mid: 'Midpoint', cen: 'Center', quad: 'Quadrant', int: 'Intersection', perp: 'Perpendicular', tan: 'Tangent', near: 'Nearest', node: 'Node', ins: 'Insertion', get gcen() { return t('snap.gcen'); } };
 
 function nearPrim(q, p, r) {
   if (q.k === 'L') return Math.min(q.x1, q.x2) - r <= p.x && Math.max(q.x1, q.x2) + r >= p.x && Math.min(q.y1, q.y2) - r <= p.y && Math.max(q.y1, q.y2) + r >= p.y;

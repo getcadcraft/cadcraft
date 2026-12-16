@@ -298,6 +298,9 @@ function feed(engine, doc, host, raw) {
  */
 export function nextTyped(rest, expecting) {
   if (expecting === 'string' || /^[(!]/.test(rest)) return [rest, null];
+  // 'word': a text prompt whose answer a space ends (CHPROP's values and layer name, GH.28); a name with spaces goes in quotes
+  const q = expecting === 'word' && /^"([^"]*)"( |$)/.exec(rest);
+  if (q) return [q[1], q[2] ? rest.slice(q[0].length) : null];
   const i = rest.indexOf(' ');
   return i < 0 ? [rest, null] : [rest.slice(0, i), rest.slice(i + 1)];
 }
@@ -333,7 +336,7 @@ export async function runInput(engine, doc, host, input, { select = null, label 
       if (!typed || typeof raw !== 'string') { if (!(await one(raw))) break; continue; }
       let rest = raw;
       do {
-        const [piece, more] = nextTyped(rest, engine.busy ? engine.expects : null);
+        const [piece, more] = nextTyped(rest, engine.busy ? (engine.waiting?.opts.word ? 'word' : engine.expects) : null);
         if (!(await one(piece))) break outer;
         rest = more;
       } while (rest !== null);
@@ -615,9 +618,19 @@ export function installAgents(app) {
   /** While fn runs, the file dialogs CadCraft's commands open (INSERT F, XATTACH, ASBUILT, pictures) take the next of the
    *  given files instead (OPEN's dialog does through host.js itself). */
   const withPickers = async (fn) => {
-    const keep = { pickDrawing: cad.pickDrawing, pickText: cad.pickText, pickPictures: cad.pickPictures };
+    const keep = { pickDrawing: cad.pickDrawing, pickDrawings: cad.pickDrawings, pickText: cad.pickText, pickPictures: cad.pickPictures };
     const next = async () => { const [f] = F.takeOpen(false) || []; if (!f) cad.print('No more files were given in openFiles.'); return f ? { name: f.name, bytes: await F.read(f.path) } : null; };
     cad.pickDrawing = async () => { const f = await next(); if (!f) return null; const { drawing } = await readDrawingBytes(f.bytes, f.name); return { drawing, fileName: f.name }; };
+    // XATTACH takes all the files that are left; one that cannot be read is named and the others go on
+    cad.pickDrawings = async () => {
+      const given = F.takeOpen(true) || [], files = [];
+      if (!given.length) cad.print('No more files were given in openFiles.');
+      for (const f of given) {
+        try { const { drawing } = await readDrawingBytes(await F.read(f.path), f.name); files.push({ drawing, fileName: f.name }); }
+        catch (err) { cad.print(f.name + ': ' + err.message); }
+      }
+      return { files, picked: given.length };
+    };
     cad.pickText = async () => { const f = await next(); return f ? { name: f.name, text: new TextDecoder().decode(f.bytes) } : null; };
     cad.pickPictures = async ({ multiple = false } = {}) => { const out = []; for (let f = await next(); f; f = multiple ? await next() : null) out.push(f); return out; };
     try { return await fn(); } finally { Object.assign(cad, keep); }
@@ -625,9 +638,9 @@ export function installAgents(app) {
   /** No openFiles: a file dialog would wait for the person, with the call (and a preview) hanging until they answer or
    *  the bridge gives up. Each dialog says what to give instead and answers "no file", so the command ends. */
   const noPickers = async (fn) => {
-    const keep = { pickDrawing: cad.pickDrawing, pickText: cad.pickText, pickPictures: cad.pickPictures };
+    const keep = { pickDrawing: cad.pickDrawing, pickDrawings: cad.pickDrawings, pickText: cad.pickText, pickPictures: cad.pickPictures };
     const none = (multiple) => { cad.print('This command opens a file dialog: give the file in openFiles.'); return multiple ? [] : null; };
-    cad.pickDrawing = async () => none(false); cad.pickText = async () => none(false); cad.pickPictures = async ({ multiple = false } = {}) => none(true);
+    cad.pickDrawing = async () => none(false); cad.pickDrawings = async () => { none(true); return { files: [], picked: 0 }; }; cad.pickText = async () => none(false); cad.pickPictures = async ({ multiple = false } = {}) => none(true);
     try { return await fn(); } finally { Object.assign(cad, keep); }
   };
 
@@ -748,7 +761,7 @@ export function installAgents(app) {
     } });
   T({ name: 'command_run', group: 'edit', rollbackPreview: true, title: 'Run a CadCraft command', description: 'Type at CadCraft\'s command line: one string, or a list where each item answers the next prompt ("" = Enter); items may also be {pick: [x, y]}, {window: [x1, y1, x2, y2], crossing}, {entity: id} or {escape: true}. Example: ["LINE", "0,0", "@100,0", ""]. One string is read as typed at the command line: each line and each space ends an answer, as Space does there (two spaces = an empty answer; a text prompt takes the rest of the line), e.g. "LINE 0,0 @100,0 @0,50 " (the last space ends LINE). A list gives one answer per item instead. A command still waiting at the end is ended with Esc unless keepOpen. The whole call is one undo step labeled "Assistant: …"; the person sees it in the command history.',
     inputSchema: obj({ input: { description: 'What to type at the command line: one string (a space ends an answer like Enter), or a list with one answer per prompt ("" is Enter).', ...INPUT_SCHEMA, description: 'What to type at the command line: one string (a space ends an answer like Enter), or a list with one answer per prompt ("" is Enter).' }, select: { description: 'Object ids to select before the command runs (the noun-verb way).', type: 'array', items: { type: 'integer', minimum: 1 }, maxItems: 100000 }, keepOpen: { type: 'boolean', default: false, description: 'Leave a command that still waits after the last answer open (the result says what it waits for); the next command_run with continue: true answers it. Each call is still one undo step.' }, continue: { type: 'boolean', default: false, description: 'Answer the command a keepOpen call left waiting, instead of starting at the command prompt.' },
-      openFiles: { type: 'array', items: PATH, minItems: 1, maxItems: 20, description: 'Studio: files that answer the file dialogs the commands open, in order (OPEN, INSERT F, XATTACH, ASBUILT, pictures). Needs read.' },
+      openFiles: { type: 'array', items: PATH, minItems: 1, maxItems: 20, description: 'Studio: files that answer the file dialogs the commands open, in order (OPEN, INSERT F, XATTACH, ASBUILT, pictures). XATTACH takes every file that is left. Needs read.' },
       saveTo: { ...PATH, description: 'Studio: where a file the commands write goes instead of a save dialog or a download (COUNT\'s CSV, PUBLISH, SAVEAS, DXFOUT); a second file goes beside it under its own name. Needs save for .dwg/.dxf, export for anything else.' },
       overwrite: OVERWRITE }, ['input']),
     run: async (a) => {

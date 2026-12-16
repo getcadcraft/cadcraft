@@ -35,6 +35,7 @@ import { layoutSheet, displayList, toPdfPages } from './plot.js';
 import { findTable, styleNameFor, builtinTable } from './plotstyle.js';
 import { allSheets, fieldValues, fillTitleBlocks, layoutNameFor, sheetLabel, updateSheet, refreshSheetList, placeSheetList } from './sheetset.js';
 import { overrideFrame, pickSetup } from './sheetset-ps.js';
+import { findSetup } from './pagesetup.js';   // MW.834
 import { t } from './i18n.js';
 
 let asyncReader = null;
@@ -105,7 +106,7 @@ export async function publishSet(set, folder, { subset = null, ids = null, pen =
     const lay = got.doc.layouts.find((l) => l.name === sheet.layout);
     if (!lay) { missing.push(label); notes.push(t('sheetset.io.nolayout', { sheet: label, layout: sheet.layout, file: sheet.file })); continue; }
     if (fields) { fillTitleBlocks(got.doc, lay.name, fieldValues(set, sheet)); refreshSheetList(got.doc, set); }
-    const list = displayList(got.doc, layoutSheet(got.doc, lay, over ? overrideFrame(over.ps, over.setup, lay) : undefined), { style: findTable(got.doc, styleNameFor(got.doc, lay)) || builtinTable(mono ? 'monochrome' : 'colour'), shareBlocks: true });   // the sheet's own plot style table (0.6 DC.14); ORS2.12: repeated blocks written once
+    const list = displayList(got.doc, layoutSheet(got.doc, lay, over ? overrideFrame(over.ps, over.setup, lay) : undefined), { style: findTable(got.doc, styleNameFor(got.doc, lay)) || builtinTable(mono ? 'monochrome' : 'colour'), shareBlocks: true, blockProps: !!(over ? over.setup : findSetup(got.doc.meta.pageSetups, lay.pageSetup))?.blockProps });   // the sheet's own plot style table (0.6 DC.14); ORS2.12: repeated blocks written once
     list.name = label;
     lists.push(list); names.push(label);
   }

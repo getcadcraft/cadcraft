@@ -132,7 +132,8 @@ export function mountMarkMenuCad({ root, ui, engine, host, settings, persist, st
       if (e.target.closest?.('[data-mm-reset]')) { settings.markRings = {}; persist(); syncEditor(); status(t('markmenu.reset_done')); }
     });
     settingsDlg.addEventListener('cc-settings-reset', () => { settings.markRings = {}; persist(); syncEditor(); sync(); });
-    new MutationObserver(() => { if (settingsDlg.open) syncEditor(); }).observe(settingsDlg, { attributes: true, attributeFilter: ['open'] });
+    // owner 2026-12-13: the dialog is shown first; the editor's lists are filled once it is on screen
+    new MutationObserver(() => { if (!settingsDlg.open) return; const fill = () => { if (settingsDlg.open) syncEditor(); }; if (settingsDlg.ccWhenOpen) settingsDlg.ccWhenOpen(fill); else requestAnimationFrame(() => setTimeout(fill, 0)); }).observe(settingsDlg, { attributes: true, attributeFilter: ['open'] });
   }
   sync();
 

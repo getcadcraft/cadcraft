@@ -22,12 +22,13 @@ import { harnessGraph, routeAll, bundleDiameter } from './lib/route.js';
 import { MODULES, moduleType, cabinetParts, cleanPanel, cleanRail, cleanDuct, cleanModule, panelEnts, railEnts, ductEnts, moduleEnts, toRail, fromRail, onRail, railChecks, snapOnRail } from './lib/cabinet.js';
 import { rowsOf, fromTo, wireList, connectorTables, bundleTable, bom, toCsv, toSheets } from './lib/lists.js';
 import { bundleEnts, tableEnts } from './lib/draw.js';
+import { PATTERNS, validPattern, formatPn, highestPn, cableGroups, harnessEnds, cableSize } from './lib/parts.js';
 import { writeXlsx } from './lib/xlsx.js';
 import { formboard, formboardEnts, fixtureList, pinoutList, FB_DEFAULTS, FB_LAYERS } from './lib/formboard.js';   // 0.12 EC.3
 
-export const DEFAULTS = { toolbar: false, allow: 15, loop: 0, slack: 1.1, waste: 5, packing: 0.7, idFormat: 'W{seq:03}', gauge: '1.5', color: '', type: '', end: 'ferrule', tol: 4, shape: 'chain', pegPitch: FB_DEFAULTS.pegPitch, forkOffset: FB_DEFAULTS.forkOffset };
+export const DEFAULTS = { toolbar: false, allow: 15, loop: 0, slack: 1.1, waste: 5, packing: 0.7, idFormat: 'W{seq:03}', gauge: '1.5', color: '', type: '', end: 'ferrule', tol: 4, shape: 'chain', pegPitch: FB_DEFAULTS.pegPitch, forkOffset: FB_DEFAULTS.forkOffset, ownParts: false, pnWire: PATTERNS.w, pnCable: PATTERNS.c, pnHarness: PATTERNS.h };
 export const LAYERS = { 'HN-HARNESS': { color: 5, lineweight: 0.5 }, 'HN-PANEL': { color: 8, lineweight: 0.35 }, 'HN-RAIL': { color: 4, lineweight: 0.35 }, 'HN-DUCT': { color: 2, lineweight: 0.25 }, 'HN-MODULE': { color: 3, lineweight: 0.25 }, 'HN-REPORT': { color: 7, lineweight: 0.18 }, ...FB_LAYERS };
-const FIELDS = { I: 'i', C: 'c', G: 'g', T: 't', A: 'a', B: 'b', L: 'l', N: 'n' };
+const FIELDS = { I: 'i', C: 'c', G: 'g', T: 't', A: 'a', B: 'b', L: 'l', N: 'n', P: 'p' };
 
 export function activate(api) {
   setT(api.t);
@@ -51,7 +52,8 @@ export function activate(api) {
     const ends = {};
     for (const [tag, node] of Object.entries(data.ends && typeof data.ends === 'object' ? data.ends : {}).slice(0, 500)) if (seen.has(String(node))) ends[String(tag).slice(0, 40)] = String(node);
     const k = Number(data.k);
-    return { u: data.u === 'in' ? 'in' : 'mm', k: k > 0 ? k : 1, name: typeof data.name === 'string' ? data.name.slice(0, 60) : '', nodes, segs, counts, ends };
+    const pn = typeof data.pn === 'string' ? data.pn.trim().slice(0, 40) : '';
+    return { u: data.u === 'in' ? 'in' : 'mm', k: k > 0 ? k : 1, name: typeof data.name === 'string' ? data.name.slice(0, 60) : '', nodes, segs, counts, ends, ...(pn ? { pn } : {}) };
   };
   api.objects.define('hbundle', {
     version: 1, name: t('obj.bundle'), frame: 'world',
@@ -121,8 +123,84 @@ export function activate(api) {
     const S = schematic(doc), G = geometry(doc);
     const R = routeAll(S.connections, merged, { harnesses: G.hs, ends: G.ends, modules: G.modules, allow: settings.allow, loop: settings.loop, slack: settings.slack });
     const rows = rowsOf(S.connections, merged, R.routes);
+    if (settings.ownParts) {   // a wire goes by its own part number, a core of a cable by the cable's
+      const pn = new Map(S.connections.map((cn) => [cn.key, specOf(cn).p || '']));
+      for (const g of cableGroups(S)) for (const x of g.cores) pn.set(x.conn.key, cablePn(g));
+      for (const r of rows) r.pn = pn.get(r.key) || '';
+    }
     const graphs = new Map(G.hs.map((h) => [h.id, h.graph]));
     return { S, G, R, rows, graphs };
+  }
+
+  // ---------------------------------------------------------------------------------------------- part numbers (each wire as its own part)
+  const cableData = (m) => { const v = api.data.get(m.e); return typeof v?.pn === 'string' ? v.pn.trim().slice(0, 40) : ''; };
+  const cablePn = (g) => g.markers.map(cableData).find(Boolean) || '';
+  const setCablePn = (doc, m, pn) => { const cur = doc.get(m.id, m.space.map) || m.e; doc.update(m.id, api.data.set(cur, { pn: String(pn).trim().slice(0, 40) }), m.space.map); };
+  const patternOf = (kind) => { const p = settings[{ w: 'pnWire', c: 'pnCable', h: 'pnHarness' }[kind]]; return validPattern(p) ? p : PATTERNS[kind]; };
+
+  /** Every wire, cable and harness without a part number, with what is needed to give it one. */
+  function unnumbered(doc) {
+    const S = schematic(doc), cables = cableGroups(S), cores = new Set(cables.flatMap((g) => g.cores.map((x) => x.conn.key)));
+    const nat = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true });
+    const w = S.connections.filter((cn) => !cores.has(cn.key) && !specOf(cn).p)
+      .sort((a, b) => { const x = specOf(a).i || '', y = specOf(b).i || ''; return (x && !y ? -1 : !x && y ? 1 : nat(x, y)) || nat(a.a.name, b.a.name) || nat(a.b.name, b.b.name); });
+    return { S, w, c: cables.filter((g) => !cablePn(g)), h: bundles(doc).filter((b) => !b.d.pn) };
+  }
+  /** Give the missing part numbers (inside a doc.change). A number is never changed, and the highest given is kept so a deleted one is not handed out again. */
+  function numberParts(doc) {
+    const todo = unnumbered(doc), n = todo.w.length + todo.c.length + todo.h.length;
+    if (!n) return 0;
+    const { S } = todo, stores = S.devices.map((d) => ({ device: d, store: storeOf(d) }));
+    const taken = [
+      ...stores.flatMap((x) => Object.values(x.store.w).map((s) => s.p)),
+      ...(S.cables || []).map(cableData), ...bundles(doc).map((b) => b.d.pn),
+    ].filter(Boolean);
+    const used = new Set(taken), hi = {};
+    for (const k of ['w', 'c', 'h']) hi[k] = Math.max(highestPn(patternOf(k), taken), ...stores.map((x) => x.store.hi?.[k] || 0));
+    const next = (k) => { let pn; do { pn = formatPn(patternOf(k), ++hi[k]); } while (used.has(pn)); used.add(pn); return pn; };
+    if (todo.w.length) writeSpecs(doc, todo.w.map((cn) => [cn, { p: next('w') }]));
+    for (const g of todo.c) { const pn = next('c'); for (const m of g.markers) setCablePn(doc, m, pn); }
+    for (const b of todo.h) doc.update(b.id, api.objects.update(doc.get(b.id), { ...b.d, pn: next('h') }));
+    for (const { device } of stores) {
+      const cur = doc.get(device.id, device.space.map) || device.e, store = cleanStore(api.data.get(cur));
+      if (!Object.values(store.w).some((s) => s.p) || ['w', 'c', 'h'].every((k) => (store.hi?.[k] || 0) === hi[k])) continue;
+      doc.update(device.id, api.data.set(cur, { ...store, hi: Object.fromEntries(Object.entries(hi).filter(([, v]) => v > 0)) }), device.space.map);
+    }
+    return n;
+  }
+  /** With the choice on, number what is new before a list is made (one undo step; nothing is written when all have a number). */
+  function ensureNumbers(doc) {
+    if (!settings.ownParts || !doc) return 0;
+    const todo = unnumbered(doc);
+    if (!(todo.w.length + todo.c.length + todo.h.length)) return 0;
+    let n = 0;
+    doc.change(t('parts.change'), () => { n = numberParts(doc); });
+    return n;
+  }
+  /** The wire, cable and harness lines of the parts list. */
+  function ownPartsOf(doc, A) {
+    const uniq = (list) => [...new Set(list.filter(Boolean))].join(', ');
+    const nat = (a, b) => String(a.pn).localeCompare(String(b.pn), 'en', { numeric: true });
+    const byKey = new Map(A.rows.map((r) => [r.key, r]));
+    const cables = cableGroups(A.S).map((g) => {
+      const rows = g.cores.map((x) => byKey.get(x.conn.key));
+      return {
+        kind: 'cable', pn: cablePn(g), item: g.tag, spec: g.type, color: uniq(rows.map((r) => r.color)), size: cableSize(rows.map((r) => r.gauge)),
+        mm: rows.some((r) => r.mm === null) ? null : Math.max(...rows.map((r) => r.mm)), from: uniq(g.cores.map((x) => x.near.name)), to: uniq(g.cores.map((x) => x.far.name)),
+        note: t('note.cores', { list: uniq(rows.map((r) => r.id || r.from + ' → ' + r.to)) }),
+      };
+    });
+    const cores = new Set(cableGroups(A.S).flatMap((g) => g.cores.map((x) => x.conn.key)));
+    const wires = A.rows.filter((r) => !cores.has(r.key)).map((r) => ({ kind: 'wire', pn: r.pn || '', item: r.id, spec: r.type, color: r.color, size: r.gauge, mm: r.mm, from: r.from, to: r.to, note: r.note }));
+    const harnesses = bundles(doc).map((b) => {
+      const h = A.G.hs.find((x) => x.id === String(b.id)), use = [...A.R.segments.values()].filter((g) => g.harness === String(b.id) && g.ods.length);
+      const od = use.length ? Math.max(...use.map((g) => bundleDiameter(g.ods, settings.packing))) : 0;
+      return {
+        kind: 'harness', pn: b.d.pn || '', item: b.d.name, spec: '', color: '', size: od ? 'Ø ' + Math.round(od * 10) / 10 + ' mm' : '',
+        mm: h ? [...h.graph.segs.values()].reduce((s, x) => s + x.len, 0) : null, ...harnessEnds(b.d.ends), note: t('note.sleeve'),
+      };
+    });
+    return [...wires.sort(nat), ...cables.sort(nat), ...harnesses.sort(nat)];
   }
 
   function lists(doc) {
@@ -132,13 +210,13 @@ export function activate(api) {
     const harn = [...A.G.hs].map((h) => ({ id: h.name, mm: [...h.graph.segs.values()].reduce((s, x) => s + x.len, 0) }));
     return {
       A, parts,
-      fromto: fromTo(A.rows), cut: wireList(A.rows, { waste: settings.waste }), conn: connectorTables(A.rows), bundle: bundleTable(A.R.segments, A.graphs, settings.packing),
-      bom: bom({ rows: A.rows, parts, rails: rails(doc).map((r) => ({ name: r.d.name, len: r.d.len })), ducts: ducts(doc).map((d) => ({ name: d.d.name, len: d.d.len, w: d.d.w, depth: d.d.depth })), panels: panels(doc).map((p) => ({ name: p.d.name, w: p.d.w, h: p.d.h, depth: p.d.depth })), modules: placed, harnesses: harn, waste: settings.waste }),
+      fromto: fromTo(A.rows, { numbered: settings.ownParts }), cut: wireList(A.rows, { waste: settings.waste, numbered: settings.ownParts }), conn: connectorTables(A.rows), bundle: bundleTable(A.R.segments, A.graphs, settings.packing),
+      bom: bom({ rows: A.rows, parts, rails: rails(doc).map((r) => ({ name: r.d.name, len: r.d.len })), ducts: ducts(doc).map((d) => ({ name: d.d.name, len: d.d.len, w: d.d.w, depth: d.d.depth })), panels: panels(doc).map((p) => ({ name: p.d.name, w: p.d.w, h: p.d.h, depth: p.d.depth })), modules: placed, harnesses: harn, waste: settings.waste, ownParts: settings.ownParts ? ownPartsOf(doc, A) : null }),
     };
   }
 
   // ---------------------------------------------------------------------------------------------- HWIRE
-  const FIELD_WORD = { i: 'col.id', c: 'col.color', g: 'col.gauge', t: 'col.type', a: 'col.endA', b: 'col.endB', l: 'col.length', n: 'col.note' };
+  const FIELD_WORD = { i: 'col.id', c: 'col.color', g: 'col.gauge', t: 'col.type', a: 'col.endA', b: 'col.endB', l: 'col.length', n: 'col.note', p: 'col.pn' };
   function parseField(f, raw) {
     const v = String(raw ?? '').trim();
     if (f === 'a' || f === 'b') { const x = v.toLowerCase(); return TERMINALS.includes(x) ? { [f]: x } : null; }
@@ -155,16 +233,20 @@ export function activate(api) {
     if (!conns.size) { c.print(t('err.notwire')); return; }
     c.print(t('found.conn', { n: conns.size }));
     for (;;) {
-      const r = await c.keyword(t('ask.wire.field'), { options: [opt('I', t('col.id')), opt('C', t('col.color')), opt('G', t('col.gauge')), opt('T', t('col.type')), opt('A', t('col.endA')), opt('B', t('col.endB')), opt('L', t('col.length')), opt('N', t('col.note'))], none: true });
+      const r = await c.keyword(t(settings.ownParts ? 'ask.wire.field.parts' : 'ask.wire.field'), { options: [opt('I', t('col.id')), opt('C', t('col.color')), opt('G', t('col.gauge')), opt('T', t('col.type')), opt('A', t('col.endA')), opt('B', t('col.endB')), opt('L', t('col.length')), opt('N', t('col.note')), ...(settings.ownParts ? [opt('P', t('col.pn'))] : [])], none: true });
       if (r === null || r === undefined) break;
       const f = FIELDS[String(r?.option ?? r).toUpperCase()];
-      if (!f) break;
+      if (!f || (f === 'p' && !settings.ownParts)) break;
       const hint = f === 'c' ? COLORS.join(' ') : f === 'g' ? Object.keys(GAUGES).slice(0, 8).join(' ') + ' …' : f === 'a' || f === 'b' ? TERMINALS.join(' ') : '';
       const raw = await c.string(t('ask.wire.value', { field: t(FIELD_WORD[f]), hint }), { default: '' });
       const patch = parseField(f, raw);
       if (!patch) { c.print(t('err.value', { field: t(FIELD_WORD[f]) })); continue; }
       let list = [...conns.values()];
       if (f === 'i' && list.length > 1) { c.print(t('err.id.many')); continue; }
+      if (f === 'p') {
+        const cab = cableGroups(S).find((g) => g.cores.some((x) => conns.has(x.conn.key)));
+        if (cab) { c.print(t('err.pn.core', { cable: cab.tag })); continue; }
+      }
       doc.change('HWIRE', () => writeSpecs(doc, list.map((cn) => [cn, patch])));
       c.print(t('done.wire', { n: list.length, field: t(FIELD_WORD[f]) }));
     }
@@ -192,6 +274,8 @@ export function activate(api) {
     let n = 0;
     c.doc.change('HNUM', () => { n = numberWires(c.doc); });
     c.print(t('done.num', { n, total: S.connections.length }));
+    const given = ensureNumbers(c.doc);
+    if (given) c.print(t('done.parts', { n: given }));
   });
 
   // ---------------------------------------------------------------------------------------------- HHARN, HEND, HROUTE
@@ -218,7 +302,7 @@ export function activate(api) {
     c.preview(null);
     if (!nodes.length) return;
     ensureLayers(doc);
-    const data = { u, k, name, nodes, segs, counts: existing?.d.counts || {}, ends: existing?.d.ends || {} };
+    const data = { u, k, name, nodes, segs, counts: existing?.d.counts || {}, ends: existing?.d.ends || {}, ...(existing?.d.pn ? { pn: existing.d.pn } : {}) };
     let made;
     doc.change('HHARN', () => {
       if (existing) { made = api.objects.update(existing.e, data); doc.update(existing.id, made); }
@@ -383,6 +467,8 @@ export function activate(api) {
   }
   const listCmd = (name, aliases, pick) => cmd(name, aliases, async (c) => {
     if (!schematic(c.doc).connections.length) { c.print(t('err.noconn')); return; }
+    const given = ensureNumbers(c.doc);
+    if (given) c.print(t('done.parts', { n: given }));
     const list = pick(lists(c.doc));
     c.print(t('done.list', { name: list.name, n: list.rows.length }));
     for (const r of list.rows.slice(0, 40)) c.print('  ' + r.filter((x) => x !== '').join('  '));
@@ -456,7 +542,7 @@ export function activate(api) {
   }, { noRepeat: true });
 
   // ---------------------------------------------------------------------------------------------- files
-  const need = (doc) => { if (!schematic(doc).connections.length) throw new Error(t('err.noconn')); return lists(doc); };
+  const need = (doc) => { if (!schematic(doc).connections.length) throw new Error(t('err.noconn')); ensureNumbers(doc); return lists(doc); };
   const csv = (id, label, pick) => api.files.exporter({ id, label: t(label), extension: 'csv', mime: 'text/csv', write: (doc) => '﻿' + toCsv(pick(need(doc))) });
   csv('harness-fromto', 'export.fromto', (x) => x.fromto);
   csv('harness-wires', 'export.wires', (x) => x.cut);
@@ -537,6 +623,13 @@ export function activate(api) {
   };
   api.onDeactivate(() => { delete W.ccHarnessWires; delete W.ccHarnessApplyLengths; });
 
+  function setOwnParts(on) {
+    settings.ownParts = !!on;
+    save();
+    ensureNumbers(api.doc);
+    src?.invalidate();
+  }
+
   const panelBody = api.ui.panelSection({ id: 'harness', title: t('ui.group'), render: (el) => renderPanel(el) });
   if (panelBody && api.doc?.on) {
     let pending = false;
@@ -563,7 +656,13 @@ export function activate(api) {
       b.addEventListener('click', () => { api.commands.run(command).catch(() => {}); });
       acts.append(b);
     }
-    el.replaceChildren(mk('p', 'hn-facts', facts), acts);
+    const lab = mk('label', 'hn-parts');
+    lab.style.cssText = 'display:flex;gap:0.4rem;align-items:center';
+    const box = mk('input');
+    box.type = 'checkbox'; box.checked = settings.ownParts; box.setAttribute('data-hn-setting', 'ownParts-panel');
+    box.addEventListener('change', () => { setOwnParts(box.checked); renderPanel(el); });
+    lab.append(box, mk('span', '', t('set.ownParts')));
+    el.replaceChildren(mk('p', 'hn-facts', facts), acts, lab, ...(settings.ownParts ? [mk('p', 'hn-parts-note hint', t('parts.note'))] : []));
   }
 
   api.ui.settingsSection({ id: 'harness', title: t('ui.group'), render: (fs) => renderSettings(fs), reset: () => { Object.assign(settings, DEFAULTS); save(); showToolbar(settings.toolbar); } });
@@ -598,6 +697,9 @@ export function activate(api) {
     row(t('set.type'), text('type', () => settings.type, (v) => { settings.type = v.slice(0, 40); }));
     row(t('set.end'), select('end', TERMINALS.map((x) => [x, t('end.' + x)]), () => settings.end, (v) => { settings.end = v; }));
     row(t('set.idFormat'), text('idFormat', () => settings.idFormat, (v) => { settings.idFormat = /\{seq(:\d+)?\}/.test(v) ? v.slice(0, 20) : DEFAULTS.idFormat; }));
+    row(t('set.ownParts'), select('ownParts', [['false', t('off')], ['true', t('on')]], () => settings.ownParts, (v) => { setOwnParts(v === 'true'); if (panelBody) renderPanel(panelBody); }));
+    const note = d.createElement('p'); note.className = 'hint'; note.textContent = t('parts.note'); fs.append(note);
+    for (const [key, lab, def] of [['pnWire', 'set.pnWire', PATTERNS.w], ['pnCable', 'set.pnCable', PATTERNS.c], ['pnHarness', 'set.pnHarness', PATTERNS.h]]) row(t(lab), text(key, () => settings[key], (v) => { settings[key] = validPattern(v) ? v.slice(0, 30) : def; }));
     row(t('set.shape'), select('shape', [['chain', t('shape.chain')], ['star', t('shape.star')]], () => settings.shape, (v) => { settings.shape = v === 'star' ? 'star' : 'chain'; }));
     row(t('set.tol'), number('tol', () => settings.tol, (v) => { settings.tol = v; }));
     row(t('set.pegPitch'), number('pegPitch', () => settings.pegPitch, (v) => { settings.pegPitch = v; }, 20));
@@ -609,6 +711,7 @@ export function activate(api) {
   function propDefs(ents) {
     if (!ents.length) return [];
     if (ents.every((e) => e.type === 'insert' && ['hbundle', 'hpanel', 'hrail', 'hduct', 'hmod'].includes(kindOf(e)))) return objectDefs(ents);
+    if (settings.ownParts && api.doc && ents.every((e) => e.type === 'insert')) return cableDefs(ents);
     if (!ents.every((e) => (e.type === 'line' || e.type === 'poly') && /^EL-WIRE/i.test(String(e.layer || '')))) return [];
     const doc = api.doc;
     if (!doc) return [];
@@ -630,8 +733,25 @@ export function activate(api) {
       field('b', 'choice', 'col.endB', { choices: () => TERMINALS.map((x) => [x, t('end.' + x)]) }),
       field('l', 'num', 'col.length', { min: 0 }),
       field('n', 'text', 'col.note'),
+      ...(settings.ownParts ? [ents.some((e) => coreOf(S, e)) ? { key: 'p', kind: 'ro', label: t('col.pn'), get: (e) => { const g = coreOf(S, e); const cn = connsOf(e)[0]; return g ? cablePn(g) : cn ? merged(cn).p : ''; } } : field('p', 'text', 'col.pn')] : []),
       { key: 'ft', kind: 'ro', label: t('col.fromto'), get: (e) => connsOf(e).map((x) => x.a.name + ' → ' + x.b.name).join('; ') },
     ];
+  }
+  const coreOf = (S, e) => { const keys = new Set(connsOfWire(S, e.id).map((x) => x.key)); return cableGroups(S).find((g) => g.cores.some((x) => keys.has(x.conn.key))) || null; };
+  /** A cable tag of the schematic: the cable's part number (typed here, or given with the others). */
+  function cableDefs(ents) {
+    const doc = api.doc, S = schematic(doc);
+    const markers = (e) => { const m = (S.cables || []).find((x) => x.id === e.id); return m ? S.cables.filter((x) => x === m || (m.tag && x.tag === m.tag)) : []; };
+    if (!ents.every((e) => markers(e).length)) return [];
+    return [{
+      key: 'cable.pn', kind: 'text', label: t('col.pn'),
+      get: (e) => cablePn({ markers: markers(e).map((m) => ({ e: doc.get(m.id, m.space.map) || m.e })) }),
+      set: (e, v) => {
+        const pn = String(v ?? '').trim().slice(0, 40);
+        for (const m of markers(e)) if (m.id !== e.id) setCablePn(doc, m, pn);
+        return api.data.set(e, { pn });
+      },
+    }];
   }
   function objectDefs(ents) {
     const kind = kindOf(ents[0]);
@@ -647,7 +767,7 @@ export function activate(api) {
     if (kind === 'hrail') return [field('name', 'text', 'col.name'), field('len', 'num', 'prop.len', { gt0: true })];
     if (kind === 'hduct') return [field('len', 'num', 'prop.len', { gt0: true }), field('w', 'num', 'prop.w', { gt0: true }), field('depth', 'num', 'prop.depth', { gt0: true })];
     if (kind === 'hpanel') return [field('name', 'text', 'col.name'), field('w', 'num', 'prop.w', { gt0: true }), field('h', 'num', 'prop.h', { gt0: true }), field('depth', 'num', 'prop.depth', { gt0: true })];
-    return [field('name', 'text', 'col.name'), { key: 'hbundle.nodes', kind: 'ro', label: t('prop.nodes'), get: (e) => String(cleanBundle(api.objects.dataOf(e))?.nodes.length ?? '') }, { key: 'hbundle.segs', kind: 'ro', label: t('prop.segs'), get: (e) => String(cleanBundle(api.objects.dataOf(e))?.segs.length ?? '') }];
+    return [field('name', 'text', 'col.name'), ...(settings.ownParts ? [field('pn', 'text', 'col.pn')] : []), { key: 'hbundle.nodes', kind: 'ro', label: t('prop.nodes'), get: (e) => String(cleanBundle(api.objects.dataOf(e))?.nodes.length ?? '') }, { key: 'hbundle.segs', kind: 'ro', label: t('prop.segs'), get: (e) => String(cleanBundle(api.objects.dataOf(e))?.segs.length ?? '') }];
   }
 
   api.log('Harness ready');   // i18n-ignore (developer log)

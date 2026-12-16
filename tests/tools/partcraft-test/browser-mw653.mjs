@@ -140,6 +140,7 @@ try {
   const corner = mid.map((v, i) => (cam[i] > v ? b.hi[i] : b.lo[i]));   // the corner nearest the eye: its three edges are in view
   await page.keyboard.press('m');
   await page.waitForSelector('[data-measure]');
+  await page.uncheck('[data-measure-both]');   // MW.736: this test reads one unit system
   // the card is over the left of the view: zoom out and pan the box clear of it, so every click lands on the model
   await page.mouse.move(850, 550); for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, 200); await page.waitForTimeout(150); }
   await page.mouse.down({ button: 'right' }); await page.mouse.move(1030, 640, { steps: 8 }); await page.mouse.up({ button: 'right' });

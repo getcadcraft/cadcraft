@@ -50,6 +50,7 @@
 
 import { adjustOf, colourNeutral } from './picture-adjust.js';
 import { shadowOf } from './ocs.js';   // MW.280: an object on a tilted plane is drawn as its plan shadow
+import { ellipseBeziers, splineBeziers } from './curves.js';   // FX.1270
 import { prims, txPrim, txEntity, insertMatrix, ellipsePoints, mMul, mApply, dimParts, attrTexts, textLayout, TAU, entityBounds, emptyBounds, growPt, validBounds } from './geom.js';
 import { resolveColor } from './doc.js';
 import { bpParts } from './blockparams.js';   // 0.10 SU.1804
@@ -75,6 +76,10 @@ import { frameMode, frameShows, flatten, loopOf } from './wipeout.js';   // MW.3
 import { constructionLook } from './bconstruct.js';   // ORS2.9
 import { wireOf } from './acis-plan.js';   // sg-2323: the plan wireframe of kept solids, surfaces and meshes
 import { runNow, ticker } from './slices.js';   // 0.11 PERF.9: walkSteps, the walk in slices
+import { blendOf, cleanMode, BLEND_APP, BY_BLOCK } from './vectorfx/blend.js';   // VX.6: blend modes
+import { planMasks, CLIP_APP } from './vectorfx/clipmask.js';   // VX.6: clipping masks
+import { strokeOf as strokeData, STROKE_APP } from './vectorfx/stroke.js';   // VX.8: an object's own caps, joins and dashes
+import { clipLoopsOf } from './clip-geom.js';
 
 /** How strongly what is outside REFEDIT's working set is drawn (0.6 DF.5). */
 export const REF_FADE = 0.3;
@@ -102,7 +107,7 @@ export function byLayerRuns(doc, e, parentLayer = null) {
 /** 0.11 PERF.9 (perf-finish-11): walk() runs walkSteps() at once. walkSteps is the same walk as a generator: it yields now and then (also
  *  inside a block reference with many objects), so view.js can build a big drawing's picture in slices (slices.js); the output is the same. */
 export function walk(doc, entities, out, opts = {}) { runNow(walkSteps(doc, entities, out, opts)); }
-export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen = null, penLt = null, ltTable = 1, lockFade = 0, solids = null, screen = false, refAlpha = REF_FADE, refHide = false, rest = null, cull = 0 } = {}) {   // MW.90: refAlpha / refHide = how REFEDIT draws what is outside its working set, rest = { hide, alpha, keep } the rest of a sheet while a viewport is entered (view.js only; plots never pass them)   // ORS.28: lockFade 0–0.9 = how much objects on locked layers fade (view.js passes it; plots never do)
+export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen = null, penLt = null, ltTable = 1, lockFade = 0, solids = null, mark = null, screen = false, refAlpha = REF_FADE, refHide = false, rest = null, cull = 0, noAcis = false, curves = false } = {}) {   // FX.1270: curves = an ellipse and a spline with a continuous linetype go out as Bezier pieces ({ k: 'B' }, curves.js) instead of short lines: only an SVG export asks   // MW.90: refAlpha / refHide = how REFEDIT draws what is outside its working set, rest = { hide, alpha, keep } the rest of a sheet while a viewport is entered (view.js only; plots never pass them)   // ORS.28: lockFade 0–0.9 = how much objects on locked layers fade (view.js passes it; plots never do)
   // per-viewport layer overrides (VP.3, frozenSet(vp).ovr): the layers as that viewport shows them
   const ovr = frozen && frozen.ovr;
   if (ovr && ovr.size) {
@@ -139,6 +144,8 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
   // an object's linetype → { pat, sc, sh, dash (what dashPrims and polyBands take), marks }: a plot style table's pen may name another
   // linetype for this colour (penLt, 0.7 DC.14) and scale the dashes of non-ISO ones (ltTable)
   const ltOf = (e, color, ctx) => {
+    // VX.8 (api.strokes): an object's own dash, in drawing units, from the line's start (+ its offset); it replaces the linetype and is not scaled by LTSCALE
+    if (e.xd && e.xd[STROKE_APP]) { const sd = strokeData(e); if (sd && sd.pat) return { pat: sd.pat, sc: 1, sh: null, marks: null, dash: { each: false, phase: sd.offset || 0 } }; }
     const ltName = (penLt && penLt(color)) || resolveLt(doc, e, ctx.lt, ctx.layer);
     const pat = pattern(ltName);
     if (!pat) return null;
@@ -182,20 +189,57 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
     return Number.isFinite(l?.tr) ? l.tr : undefined;
   };
   const optsOf = (tr) => (Number.isFinite(tr) && tr > 0 ? { alpha: Math.max(0, Math.min(1, 1 - tr / 100)) } : undefined);
+  // VX.8: the object's own line ends and corners ride on `o` (cap, join, miter); an output that does not know them draws as before
+  const strokeOpts = (e, o) => { if (!e.xd || !e.xd[STROKE_APP]) return o; const sd = strokeData(e); return sd && (sd.cap || sd.join) ? { ...(o || {}), ...(sd.cap ? { cap: sd.cap } : {}), ...(sd.join ? { join: sd.join } : {}), ...(sd.miter ? { miter: sd.miter } : {}) } : o; };
 
   const cv = classView(doc, frozen && frozen.vpc);   // 0.8 SU.912: null when the drawing has no classes or overrides
   // emit(e, …): what one object draws. A reference, dimension or multileader is a generator (its parts may be many: it yields between
   // them, 0.11 PERF.9); every other object is drawn by a plain call. `e` has been through the class view already (pass()).
   const tick = ticker(32);
   const pass = (e) => { if (e && e.ext) e = shadowOf(e); if (e && e.constr) e = constructionLook(e); return cv ? cv(e) : e; };   // 0.8 SU.912: object → class → layer (classes.js); null = not drawn. ORS2.9: construction geometry in the block editor: grey and dashed
+  // VX.6 blend modes: an object's mode (CADCRAFT_BLEND), else its layer's (layer.bm), else the reference's (ByBlock). An output that can blend
+  // (out.begin) gets begin({ bm }) … end() around the object, so it is composited in draw order; no mode anywhere = this costs one property test
+  const layerBm = (() => { for (const l of doc.layers.values()) if (l.bm) return true; return false; })();
+  let curBm = null;   // the mode the output is drawing in now
+  const bmOf = (e, blk, parentLayer) => {
+    const own = e.xd && e.xd[BLEND_APP] ? blendOf(e) : null;
+    if (own === BY_BLOCK) return blk.bm || null;
+    if (own) return own;
+    if (layerBm) { const l = doc.layers.get(e.layer === '0' && parentLayer ? parentLayer : e.layer); return cleanMode(l && l.bm); }
+    return null;
+  };
   const emit = function* (e, byBlock, parentLayer, mm, depth, blk = {}) {
     if (depth > 16 || !e) return;
+    const bm = e.xd || layerBm ? bmOf(e, blk, parentLayer) : null;
+    if (bm && bm !== curBm && out.begin) {
+      const sink = out, was = curBm;
+      curBm = bm; sink.begin({ bm });
+      try { if (COMPOSITE.has(e.type)) yield* parts(e, byBlock, parentLayer, mm, depth, blk); else one(e, byBlock, parentLayer, mm, blk); }
+      finally { sink.end(); curBm = was; }
+      return;
+    }
     if (COMPOSITE.has(e.type)) yield* parts(e, byBlock, parentLayer, mm, depth, blk); else one(e, byBlock, parentLayer, mm, blk);
   };
+  // does a block's content use a blend mode or a clipping mask (then a reference of it is walked where it is placed, not shared as a form)?
+  const fxBlocks = new Map();
+  const usesFx = (ents, d = 0) => {
+    if (layerBm) return true;
+    let v = fxBlocks.get(ents);
+    if (v !== undefined) return v;
+    v = false; fxBlocks.set(ents, false);
+    for (const c of ents) {
+      if (c.xd && (c.xd[BLEND_APP] || c.xd[CLIP_APP] || c.xd[STROKE_APP])) { v = true; break; }
+      if (c.type === 'insert' && d < 16) { const b = doc.blocks.get(c.block); if (b && b.entities && usesFx(b.entities, d + 1)) { v = true; break; } }
+    }
+    fxBlocks.set(ents, v);
+    return v;
+  };
+  const hasClips = (list) => { for (const c of list) if (c.xd && c.xd[CLIP_APP]) return true; return false; };
   // sg-2323: kept solids, surfaces and meshes (acis-plan.js) as plan lines, with the layer / colour / ByBlock rules of any object
   const solidOut = function* (items, mm, byBlock, parentLayer, blk) {
     for (const it of items) {
       if (!shown(it.layer === '0' && parentLayer ? parentLayer : it.layer)) continue;
+      if (noAcis && it.acis && !it.planOnly) continue;   // the 3D tab draws a block's solids shaded, not as plan lines (ws3d.js)
       const w = wireOf(it);
       if (!w || !w.n) continue;
       out.layer?.(it.layer === '0' && parentLayer ? parentLayer : it.layer);
@@ -233,7 +277,8 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
           if (cull > 0 && !(e.rows > 1 || e.cols > 1) && tooSmall(doc, blk, m2, cull)) return;
         } else parts = e.type === 'mleader' ? leaderGeometry(e) : dimParts(e, doc.blocks);   // a multileader draws itself, like a dimension
         const layer = e.layer === '0' && parentLayer ? parentLayer : e.layer;
-        const inner = { lt: resolveLt(doc, e, blk.lt, parentLayer), lw, tr };   // what ByBlock means inside
+        const inner = { lt: resolveLt(doc, e, blk.lt, parentLayer), lw, tr, bm: curBm };   // what ByBlock means inside
+        if (mark) mark.enter(e, e.type === 'insert' ? doc.blocks.get(e.block) : null, layer);   // MW.834 (pdf-blockprops.js): whose drawing this is
         // a clipped reference (XCLIP, 0.5 WL.16): its contents pass through an output that keeps what is inside the clip
         const cp = e.type === 'insert' ? clipPoly(e) : null, outer = out;
         if (cp) out = clipOut(out, cp.map((q) => mApply(m2, q)));
@@ -241,7 +286,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
         // The screen's block forms (blockforms.js) work the same way, and go further: `share` may be a generator (a big body is walked in
         // slices; its result is the answer), the collector it hands to `run` may share too (a block inside the block stays a reference),
         // and `run`'s third argument collects the layers the body asked about (`shown` asks about one; `asked` adds a kept form's).
-        if (ents0 && !cp && out.share && out === sharer) {
+        if (ents0 && !cp && out.share && out === sharer && !usesFx(ents0)) {
           const run = function* (sub, mm0, ask = null) {
             const o2 = out, s2 = sharer, a2 = seen;
             out = sub; sharer = sub.share ? sub : null; if (ask) seen = ask;
@@ -252,13 +297,15 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
           if (took && typeof took.next === 'function' ? yield* took : took) parts = att0;
         }
         try {
-          for (const c of parts) {
-            if (!shown(c.layer === '0' ? layer : c.layer)) continue;
+          const part = function* (c) {
+            if (!shown(c.layer === '0' ? layer : c.layer)) return;
             yield* emit(depth + 1 > 16 ? null : pass(c), color, layer, m2, depth + 1, e.type === 'insert' ? inner : { lt: 'Continuous', lw, tr });   // dimension and leader lines stay solid
             if (tick()) yield;
-          }
+          };
+          if (e.type === 'insert' && out.begin && hasClips(parts)) yield* planned(parts, part, m2, out);   // VX.6: clipping masks inside the block
+          else for (const c of parts) yield* part(c);
           if (bsol) yield* solidOut(bsol, m2, color, layer, inner);   // sg-2323: solids and meshes kept in the block, through this reference's placement
-        } finally { out = outer; }
+        } finally { out = outer; if (mark) mark.leave(); }
         return;
       }
     }
@@ -269,7 +316,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
     const color = resolveColor(doc, e, byBlock, parentLayer);
     const lw = resolveLw(doc, e, blk.lw, parentLayer);
     const ctx = { lt: blk.lt, layer: parentLayer };
-    const tr = trOf(e, blk.tr, parentLayer), o = optsOf(tr);
+    const tr = trOf(e, blk.tr, parentLayer), o = strokeOpts(e, optsOf(tr));
     switch (e.type) {
       case 'text':
         if (e.picName && findPicture(doc, e.picKey || e.s)) return;   // a picture's name (an OLE preview's title) stands in for it only until it is there
@@ -304,6 +351,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
         return;
       }
       case 'ellipse': {
+        if (curves) { const bz = ellipseBeziers(e); if (bz && !ltOf(e, color, ctx)) { out.stroke(color, place(bz, mm), lw, o); return; } }   // FX.1270
         const pts = ellipsePoints(e, 96);
         const ps = [];
         for (let i = 0; i + 1 < pts.length; i++) ps.push({ k: 'L', x1: pts[i].x, y1: pts[i].y, x2: pts[i + 1].x, y2: pts[i + 1].y });
@@ -346,6 +394,11 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
           return;
         }
         strokeOf(e, prims(e, null), color, lw, mm, ctx, o); return;
+      case 'spline': {
+        if (curves) { const bz = splineBeziers(e); if (bz && !ltOf(e, color, ctx)) { out.stroke(color, place(bz, mm), lw, o); return; } }   // FX.1270
+        strokeOf(e, prims(e, null), color, lw, mm, ctx, o);
+        return;
+      }
       default: strokeOf(e, prims(e, null), color, lw, mm, ctx, o);
     }
   };
@@ -370,23 +423,61 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
     ...(plain.segs ? { segs: (c, sg, mm, lw, o) => plain.segs(c, sg, mm, lw, lfade(o)) } : {}),
     ...(plain.infinite ? { infinite: (c, e, lw, o) => plain.infinite(c, e, lw, lfade(o)) } : {}), ...(plain.pdf ? { pdf: (p) => plain.pdf({ ...p, alpha: (p.alpha ?? 1) * lk }) } : {}), ...(plain.picture ? { picture: (p) => plain.picture({ ...p, alpha: (p.alpha ?? 1) * lk }) } : {}) } : null;
   const av = annoView(doc, frozen);   // ORS.26: null unless a drawing uses annotation scale lists
-  for (let e of entities) {
-    if (orsHid && orsHid.has(e.id)) continue;   // ORS.5
-    if (hidKeys && e.key && hidKeys.has(e.key)) continue;   // MW.306: hidden in this viewport only
-    if (re && re.map.get(e.id) === e) { if (e.id === re.ref) continue; if (refHide && !re.ids.has(e.id)) continue; out = re.ids.has(e.id) ? plain : faded; } else out = plain;   // MW.90: refHide skips what is outside the working set
-    if (rest && e.id !== rest.keep) { if (rest.hide) continue; out = restOut; }   // MW.90: the rest of the sheet while a viewport is entered (its own frame stays)
-    if (av && e.ann) { e = av(e); if (!e) continue; }   // ORS.26: the size for this viewport's scale, or not shown there
+  const drawTop = function* (e) {
+    if (orsHid && orsHid.has(e.id)) return;   // ORS.5
+    if (hidKeys && e.key && hidKeys.has(e.key)) return;   // MW.306: hidden in this viewport only
+    if (re && re.map.get(e.id) === e) { if (e.id === re.ref) return; if (refHide && !re.ids.has(e.id)) return; out = re.ids.has(e.id) ? plain : faded; } else out = plain;   // MW.90: refHide skips what is outside the working set
+    if (rest && e.id !== rest.keep) { if (rest.hide) return; out = restOut; }   // MW.90: the rest of the sheet while a viewport is entered (its own frame stays)
+    if (av && e.ann) { e = av(e); if (!e) return; }   // ORS.26: the size for this viewport's scale, or not shown there
     if (lockOut && out === plain && doc.layers.get(e.layer)?.locked) out = lockOut;   // ORS.28
-    if (fv && e.type !== 'viewport') { const f = fv(e); if (f === 2) continue; if (f === 1) out = fadedFloor; }
+    if (fv && e.type !== 'viewport') { const f = fv(e); if (f === 2) return; if (f === 1) out = fadedFloor; }
+    if (ghost && out === plain) out = ghost;   // VX.6: the contents of a mask being edited, shown faintly outside its shape
     if (e.type === 'viewport') {
       // the view shows whatever its layer; the border follows the layer like anything else
       out.viewport?.(e);
       out.layer?.(e.layer);   // ORS3.3
       if (shown(e.layer)) out.stroke(resolveColor(doc, e), mm2(prims(e, null), m), resolveLw(doc, e), optsOf(trOf(e, undefined, null)));
-      continue;
+      return;
     }
     if (shown(e.layer)) { yield* emit(pass(e), null, null, m, 0); if (tick()) yield; }
-  }
+  };
+  // VX.6 clipping masks (lib/vectorfx/clipmask.js): the members of a mask are drawn together where the mask's first shape is in the
+  // order, between out.begin({ clip }) and out.end(); inside, in their own order; a mask inside a mask nests (the clips intersect). The shape
+  // itself is not drawn unless the mask shows it. An output with no begin() draws everything unclipped (the plot and screen outputs have it).
+  let ghost = null;
+  const planned = function* (list, draw, mm, sink) {
+    const plan = planMasks(list);
+    if (!plan) { for (const c of list) yield* draw(c); return; }
+    const done = new Set(), items = new Map();
+    for (const c of list) { const lv = plan.level(c); if (lv) { let a = items.get(lv.id); if (!a) items.set(lv.id, (a = [])); a.push(c); } }
+    const group = function* (M, active, flat) {
+      if (!flat) done.add(M.id);
+      const loops = flat ? [] : clipLoopsOf(M.shapes), mine = items.get(M.id) || [], next = new Set(active); next.add(M.id);
+      if (M.show && !flat) for (const s of M.shapes) yield* draw(s);
+      if (!flat && !plot && doc.clipEdit === M.id && sink.begin) {   // edit contents: everything faintly, unclipped, under the clipped picture
+        const g0 = ghost; ghost = fadedBy(0.3);
+        try { for (const c of mine) yield* item(c, next, true); } finally { ghost = g0; }
+      }
+      if (!flat && loops.length) {
+        sink.begin({ clip: { loops: txLoops(loops, mm) } });
+        try { for (const c of mine) yield* item(c, next, false); } finally { sink.end(); }
+      } else for (const c of mine) yield* item(c, next, flat);
+    };
+    const item = function* (c, active, flat) {
+      const sh = plan.shapeOf(c);
+      if (sh.length) { for (const M of sh) if (M.first === c && (flat || !done.has(M.id))) yield* group(M, active, flat); return; }
+      const extra = flat ? [] : plan.chain(c).filter((x) => !active.has(x.id));   // in masks the walk is not inside of (unrelated ones): clipped by those as well
+      const opened = [];
+      try {
+        for (const x of extra) { const lp = clipLoopsOf(x.shapes); if (lp.length && sink.begin) { sink.begin({ clip: { loops: txLoops(lp, mm) } }); opened.push(x); } }
+        yield* draw(c);
+      } finally { for (let i = opened.length; i--;) sink.end(); }
+    };
+    for (const c of list) { if (plan.level(c)) continue; yield* item(c, new Set(), false); }
+  };
+  const all = Array.isArray(entities) ? entities : [...entities];
+  if (plain.begin && hasClips(all)) yield* planned(all, drawTop, m, plain);
+  else for (const e of all) yield* drawTop(e);
   if (solids && solids.length) { out = plain; yield* solidOut(solids, m, null, null, {}); }   // sg-2323: the space's own kept solids and meshes
 }
 

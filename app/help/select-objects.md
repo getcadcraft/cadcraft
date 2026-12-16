@@ -20,6 +20,8 @@ How to choose the objects a command works on. CadCraft has two ways to work, and
 3. Hold {{key:Shift}} and click a selected object. It is taken out of the selection.
 4. Press {{key:Esc}}. Nothing is selected.
 
+The colors and strength of the highlight are yours to set: see [Settings, Highlight](topic:settings#highlight).
+
 :::note
 If one click selects a whole drawing or several objects at once, the object is a block or a member of a group. The status line says which, and the right panel offers {{ui:Explode}} (block) or {{ui:Ungroup}} (group) to break it up. See [Make and insert blocks](topic:blocks#when-one-click-selects-a-whole-drawing).
 :::

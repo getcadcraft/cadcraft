@@ -7,7 +7,8 @@
  *                            is on its grid when the drawing is not in the system's own coordinates), the internet switch,
  *                            layers (XYZ tiles, WMS, WMTS, ArcGIS, a picture + world file), their order and opacity
  *
- *   GEOGRAPHICLOCATION (GEO) the same dialog on the location part, or an EPSG number / WKT text typed at the prompt sets the system
+ *   GEOGRAPHICLOCATION (GEO) the same dialog on the location part, or an EPSG number / WKT / XML definition typed or pasted at the
+ *                            prompt sets the system (MW.821: XML is kept in the drawing as the person gave it, on one line)
  *
  *   installMaps({ root, attrib, view, doc, say, busy, ask, refocus }) → { paint(ctx, T, view), ensure(), api() }
  *   The system and the layers are the drawing's (0.6 GEO-DWG): doc.meta.geo (geodwg.js), saved in DWG and DXF, each change
@@ -18,7 +19,7 @@
 import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
 import { mPerUnit } from './model3d.js';
-import { cleanGeo, csLabel } from './geodwg.js';
+import { cleanGeo, csLabel, wktDef, defTrip, defOrigin, epsgOf, xmlDef, xmlFields, geodataFields } from './geodwg.js';
 
 const KEY = 'cadcraft.maps';
 let current = null;   // the one install (cadcraft.js makes it)
@@ -29,7 +30,7 @@ commandRegistry.add('MAPLAYERS', ['ML', 'GEOMAP'], async (c) => {
   ml.openDialog();
 }, { noRepeat: true, keepSelection: true, help: () => t('ml.cmd.help') });
 
-// 0.14 MW.529: the drawing's location. No typed text: the dialog on its location part; an EPSG number or WKT text: the system is set without it.
+// 0.14 MW.529: the drawing's location. No typed text: the dialog on its location part; an EPSG number, WKT or XML text: the system is set without it.
 commandRegistry.add('GEOGRAPHICLOCATION', ['GEO'], async (c) => {
   if (!current) { c.print(t('ml.nobrowser')); return; }
   const ml = await current.ensure();
@@ -64,7 +65,20 @@ export function installMaps({ root, attrib, view, doc, say, busy, ask, refocus }
     seen = JSON.stringify(g);   // before: the change's own event must not make the layers again
     doc.change(label, () => doc.setMeta({ geo: g }));
   };
-  /** The drawing's system: the saved EPSG code and placement, with the drawing's units → crs.js shape (local) or null. */
+  /** A definition of the drawing's own (MW.785: no EPSG number) → crs.js shape, or null when it cannot be used. */
+  function defCrs(c, def, units) {
+    const unit = c.unit || crsLib.crsFromPrj(def).crs.unit;
+    if (!crsLib.METRES_PER[unit] || !defTrip(def, crsLib.transformer, ...defOrigin(def))) return null;
+    if (!c.unit) c.unit = unit;
+    const base = { code: null, name: c.name || csLabel(def), proj4: def, unit };
+    let place = c.place;
+    if (place.e === undefined) {
+      const [ge, gn] = crsLib.frame(base).fromLonLat(place.lon, place.lat);
+      place = { x: place.x, y: place.y, e: ge, n: gn, rot: place.rot };
+    }
+    return { ...base, local: lib.drawingLocal(base, place, units ? mPerUnit(units) : null, crsLib.METRES_PER) };
+  }
+  /** The drawing's system: the saved EPSG code or definition and placement, with the drawing's units → crs.js shape (local) or null. */
   function crs() {
     const c = geo()?.crs;
     if (!c || !crsLib?.catalogLoaded()) return null;
@@ -73,7 +87,10 @@ export function installMaps({ root, attrib, view, doc, say, busy, ask, refocus }
     if (crsCache.key === key) return crsCache.crs;
     let out = null;
     try {
-      const e = crsLib.byCode(c.code);
+      const e = c.def ? null : crsLib.byCode(c.code);
+      // a number the list does not have, from a file whose definition is the WKT itself: the text is used
+      const def = c.def || (e ? '' : wktDef(geo().src?.fields?.csDef));
+      if (def) out = defCrs(c, def, units);
       if (e && !c.unit) { c.unit = e.unit; c.name ||= e.name; }   // a system moved from a 0.5 browser: what the file needs
       if (e && !e.geographic) {
         let place = c.place;
@@ -84,6 +101,7 @@ export function installMaps({ root, attrib, view, doc, say, busy, ask, refocus }
         out = { ...crsLib.crsFromEntry(e), local: lib.drawingLocal(e, place, units ? mPerUnit(units) : null, crsLib.METRES_PER) };
       }
     } catch { out = null; }
+    if (!out && c.def) say(t('geo.read.code', { name: c.name || t('ml.sys.kept.unnamed') }));
     crsCache = { key, crs: out };
     return out;
   }
@@ -95,22 +113,42 @@ export function installMaps({ root, attrib, view, doc, say, busy, ask, refocus }
       setGeo({ layers: s.layers }, t('ml.undo.layers'));
     },
     crs,
-    setCrs: (c) => {   // the dialog's choice: an EPSG code and the placement (null = no system); another program's record goes
-      const e = c ? crsLib.byCode(c.code) : null;
-      setGeo({ crs: e ? { code: e.code, name: e.name, unit: e.unit, place: c.place } : null, src: null }, t('ml.undo.crs'));
+    definition: {   // MW.785: a system without an EPSG number is kept as its WKT
+      text: wktDef,
+      works: (def, e, n) => defTrip(def, crsLib.transformer, ...(e === undefined ? defOrigin(def) : [e, n])),
+    },
+    setCrs: (c) => {   // the dialog's choice: an EPSG code (or a definition) and the placement (null = no system); another program's record goes
+      const e = c && !c.def ? crsLib.byCode(c.code) : null;
+      const next = c?.def ? { def: c.def, name: c.name, unit: c.unit, place: c.place } : e ? { code: e.code, name: e.name, unit: e.unit, place: c.place } : null;
+      const had = geo()?.src;
+      // MW.821: the person's XML for this system (given now, or kept from before for the same code); else no other record
+      const src = c?.xml && next?.code ? { own: true, crs: next, fields: { ...geodataFields({ crs: next }, doc.meta.units || ''), csDef: c.xml } }
+        : had?.own && next?.code && had.crs?.code === next.code ? had : null;
+      setGeo({ crs: next, src }, t('ml.undo.crs'));
       crsCache.key = '';
     },
-    /** 0.8 D8.9 (crs-share_PART_3): the shared picker (lib/crs-pick). The drawing keeps an EPSG number (geodwg.js: no new file field), so
-     *  a definition of your own counts only when it gives the same coordinates as a listed system (the picker says so and takes its code). */
+    /** MW.821: a definition given as XML. keep() is for one CadCraft cannot place from: the drawing holds it, with no system. */
+    xml: {
+      read: xmlDef,
+      code: (def) => epsgOf(def.replace(/<!--[\s\S]*?-->/g, '')),
+      name: csLabel,
+      keep: (def) => {
+        setGeo({ crs: null, src: { own: true, crs: null, fields: xmlFields(def, doc.meta.units || '') } }, t('ml.undo.crs'));
+        crsCache.key = '';
+      },
+    },
+    /** 0.8 D8.9 (crs-share_PART_3): the shared picker (lib/crs-pick). A definition that gives the same
+     *  coordinates as a listed system takes its code (the picker says so); one that does not is kept as its WKT text (MW.785). A proj4
+     *  line with no listed match cannot be written into DWG / DXF, so it is not taken. */
     pickCrs: async () => {
       const D = await import('./crs-pick-dialog.js');
       pickSrc ||= D.problemSource(t('ml.sys.more.title'));
       let got = null;
       const cur = crs();
       const dlg = await D.openCrsDialog({
-        title: t('ml.sys.more.title'), intro: t('ml.sys.more.intro'), current: cur ? t('ml.sys.is', { name: cur.name, code: cur.code ?? '\u2014' }) : '',   // i18n-ignore: dash
+        title: t('ml.sys.more.title'), intro: t('ml.sys.more.intro'), current: !cur ? '' : cur.code == null ? t('ml.sys.is.def', { name: cur.name }) : t('ml.sys.is', { name: cur.name, code: cur.code }),
         projectedOnly: true, root,
-        check: (c) => (c.code == null ? t('ml.sys.more.nocode', { name: c.name }) : null),
+        check: (c) => (c.code == null && !wktDef(c.proj4) ? t('ml.sys.more.nocode', { name: c.name }) : null),
         onProblem: (p) => pickSrc.set(p),
         onPick: (c) => { got = c; },
       });
@@ -119,7 +157,8 @@ export function installMaps({ root, attrib, view, doc, say, busy, ask, refocus }
     /** Shown where the system goes when there is none: a location another program wrote that CadCraft cannot place is kept. */
     get crsHelp() {
       const g = geo();
-      return g?.src && !g.crs ? t('ml.sys.kept', { name: csLabel(g.src.fields.csDef) || t('ml.sys.kept.unnamed') }) : '';
+      if (g?.crs?.def && !crs()) return t('ml.sys.kept', { name: g.crs.name || t('ml.sys.kept.unnamed') });
+      return g?.src && !g.crs ? t(g.src.own ? 'ml.xml.kept' : 'ml.sys.kept', { name: csLabel(g.src.fields.csDef) || t('ml.sys.kept.unnamed') }) : '';
     },
     invalidate: () => view.invalidate(true), say, busy, ask, refocus, fit: (b) => view.fit(b),
   };

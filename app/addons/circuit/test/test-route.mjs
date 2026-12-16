@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * test-route.mjs — the add-on draws the wires (MW.134). Node, DOM-free: the grid search by itself, then on CadCraft's own Doc with its undo.
- *   node public_html/assets/apps/cadcraft/0.14.2/addons/circuit/test/test-route.mjs [--verbose]
+ *   node public_html/assets/apps/cadcraft/0.15/addons/circuit/test/test-route.mjs [--verbose]
  */
 import fs from 'node:fs';
 import path from 'node:path';

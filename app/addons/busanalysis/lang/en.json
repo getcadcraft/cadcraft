@@ -1,4 +1,5 @@
 {
+  "@rule": "Metadata for people and agents, not a string. Never put HTML or angle-bracket tags in any value here (no <robot>, </tag> or <id>). Write a placeholder as {name}, and quote a tag name in plain quotes. The translator refuses text that looks like HTML, so such a key can never be translated.",
  "busanalysis.name": "Bus analysis",
  "busanalysis.notice": "An aid for looking at bus traffic, not a conformance test and not an approval. The diagnostic, calibration, telecontrol and charging-point layouts were written from public descriptions and were not checked against the standards' own text. Everything runs in this page and nothing is sent anywhere.",
  "busanalysis.ok": "ok",

@@ -169,7 +169,7 @@ const MAX_SEGS = 60000;
 export function hatchIsMetric(e, doc) {
   if (typeof e.piso === 'boolean') return e.piso;
   const u = doc?.meta?.units;
-  return !(u === 'inches' || u === 'feet' || doc?.meta?.lunits === 3 || doc?.meta?.lunits === 4);
+  return !(u === 'inches' || u === 'feet' || u === 'ussurveyfeet' || doc?.meta?.lunits === 3 || doc?.meta?.lunits === 4);
 }
 
 const cache = new WeakMap();

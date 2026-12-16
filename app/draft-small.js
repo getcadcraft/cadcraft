@@ -333,9 +333,9 @@ export function pasteAsBlock(doc, clip, at, base) {
   const ents = r.ids.map((id) => doc.get(id)).filter(Boolean);
   for (const id of r.ids) doc.remove(id);
   const name = pasteBlockName(doc);
-  doc.defineBlock({ name, base: { x: base.x, y: base.y }, entities: ents.map((e) => { const c = e.xd && e.xd[FLOOR_APP] ? withFloor(e, null) : { ...e }; delete c.id; delete c.key; return c; }) });   // FX.1076: the floor belongs to the one reference, not to what is inside the block
+  doc.defineBlock({ name, base: { x: base.x * r.scale, y: base.y * r.scale }, entities: ents.map((e) => { const c = e.xd && e.xd[FLOOR_APP] ? withFloor(e, null) : { ...e }; delete c.id; delete c.key; return c; }) });   // FX.1076: the floor belongs to the one reference, not to what is inside the block
   const ins = doc.add({ type: 'insert', block: name, x: at.x, y: at.y, sx: 1, sy: 1, rot: 0, layer: doc.current.layer });
-  return { id: ins.id, name, n: ents.length, layers: r.layers, renamed: r.renamed };
+  return { id: ins.id, name, n: ents.length, layers: r.layers, renamed: r.renamed, note: r.note };
 }
 
 export const MINSERT_MAX = 10000;

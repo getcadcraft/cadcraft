@@ -13,7 +13,10 @@
  *   nothing selected: Repeat, Undo / Redo, Zoom, Paste, Select all, Quick select, Find.
  * An entry runs as text typed at the command line (so it is in the history and one undo step); an entry whose command this build
  * does not have is left out.
+ * Add-on entries (api.menu.context, addons/cadcraft-api.js) come in a block of their own at the end, when their `when` answers true;
+ * none while a command is asking or running.
  */
+import { isShapeable } from './clip-geom.js';   // VX.6
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { lookup } from './commands.js';
@@ -33,11 +36,25 @@ export function rightClickAction(setting, heldMs) {
 
 const known = (text) => !!lookup(String(text).trim().split(/\s+/)[0]);
 
+/** The add-on entries that show for these objects. A `when` that throws is logged and its entry skipped. */
+function addonItems(extra, ents, ids) {
+  const out = [];
+  for (const x of extra || []) {
+    if (x.when) {
+      try { if (x.when(ents) !== true) continue; }
+      catch (err) { console.warn('add-on ' + x.addonId + ': its menu entry\'s when() failed:', err); continue; }   // i18n-ignore (developer message)
+    }
+    if (x.command !== undefined) { if (known(x.command)) out.push({ label: x.label, icon: x.icon, text: x.command }); }
+    else out.push({ label: x.label, icon: x.icon, run: x.run, ids });
+  }
+  return out;
+}
+
 /**
- * The entries for this moment: [{ label, icon, text (+ answer: to its first prompt) | key | act }] or 'sep'. `ctx`: { engine, doc, selection (Set) }.
+ * The entries for this moment: [{ label, icon, text (+ answer: to its first prompt) | key | act | run + ids }] or 'sep'. `ctx`: { engine, doc, selection (Set), extra (add-on entries) }.
  * Pure but for engine.optionText and lookup: tested in Node.
  */
-export function menuEntries({ engine, doc, selection }) {
+export function menuEntries({ engine, doc, selection, extra }) {
   const out = [];
   const cmd = (label, icon, text) => (known(text) ? { label, icon, text } : null);
   const push = (...xs) => { for (const x of xs) if (x) out.push(x); };
@@ -52,6 +69,11 @@ export function menuEntries({ engine, doc, selection }) {
   const last = engine.last && known(engine.last) ? engine.last : null;
   if (last) push({ label: t('rmenu.repeat', { name: last }), icon: 'bi-arrow-repeat', text: last });
   const ents = [...(selection || [])].map((id) => doc.get(id)).filter(Boolean);
+  const addonBlock = () => {
+    if (engine.busy) return;
+    const items = addonItems(extra, ents, ents.map((e) => e.id));
+    if (items.length) { sep(); push(...items); }
+  };
   if (!ents.length) {
     sep();
     push(cmd(t('rmenu.undo'), 'bi-arrow-counterclockwise', 'UNDO'), cmd(t('rmenu.redo'), 'bi-arrow-clockwise', 'REDO'));
@@ -59,15 +81,22 @@ export function menuEntries({ engine, doc, selection }) {
     push(cmd(t('rmenu.zoom_e'), 'bi-arrows-fullscreen', 'ZOOM E'), cmd(t('rmenu.zoom_p'), 'bi-zoom-out', 'ZOOM P'));
     sep();
     push(cmd(t('rmenu.paste'), 'bi-clipboard', 'PASTECLIP'), cmd(t('rmenu.selectall'), 'bi-check2-all', 'SELECTALL'), cmd(t('rmenu.qselect'), 'bi-funnel', 'QSELECT'), cmd(t('rmenu.find'), 'bi-search', 'FIND'));
+    addonBlock();
     return out;
   }
   sep();
   push(cmd(t('rmenu.cut'), 'bi-scissors', 'CUTCLIP'), cmd(t('rmenu.copyclip'), 'bi-files', 'COPYCLIP'), cmd(t('rmenu.copybase'), 'bi-crosshair', 'COPYBASE'), cmd(t('rmenu.paste'), 'bi-clipboard', 'PASTECLIP'));
   sep();
-  push(cmd(t('rmenu.erase'), 'bi-eraser', 'ERASE'), cmd(t('rmenu.move'), 'bi-arrows-move', 'MOVE'), cmd(t('rmenu.copy'), 'bi-copy', 'COPY'),
+  push(cmd(t('rmenu.erase'), 'bi-eraser', 'ERASE'), cmd(t('rmenu.move'), 'bi-arrows-move', 'MOVE'), cmd('MOCORO', 'bi-boxes', 'MOCORO'), cmd(t('rmenu.copy'), 'bi-copy', 'COPY'),
     cmd(t('rmenu.scale'), 'bi-aspect-ratio', 'SCALE'), cmd(t('rmenu.rotate'), 'bi-arrow-clockwise', 'ROTATE'), cmd(t('rmenu.mirror'), 'bi-symmetry-vertical', 'MIRROR'));
   sep();
   push(cmd(t('rmenu.front'), 'bi-front', 'DRAWORDER F'), cmd(t('rmenu.back'), 'bi-back', 'DRAWORDER B'));
+  if (known('LAYMCH')) push({ label: t('rmenu.movelayer'), icon: 'bi-layers', chooser: true });
+  // VX.6: clipping masks: Release when the selection holds one, Make when it holds a closed shape and something to clip (these entries ADD; nothing above moved)
+  if (known('CLIPMASK')) {
+    if (ents.some((e) => e.xd && e.xd.CADCRAFT_CLIP)) push(cmd(t('rmenu.clip.release'), 'bi-scissors', 'CLIPMASK R'));
+    else if (ents.length >= 2 && ents.some((e) => isShapeable(e))) push(cmd(t('rmenu.clip.make'), 'bi-scissors', 'CLIPMASK M'));
+  }   // 0.15 VX.2: opens the layer chooser; moves nothing by itself
   // one object of its own kind: its own edits (BEDIT, EATTEDIT and TEXTEDIT take the selected one, as a double-click starts them)
   if (ents.length === 1) {
     const e = ents[0];
@@ -80,13 +109,14 @@ export function menuEntries({ engine, doc, selection }) {
   } else if (ents.every((e) => e.type === 'insert')) { sep(); push(cmd(t('rmenu.explode'), 'bi-box-arrow-up-right', 'EXPLODE')); }
   sep();
   push(cmd(t('rmenu.similar'), 'bi-ui-checks', 'SELECTSIMILAR'), { label: t('rmenu.deselect'), icon: 'bi-x-square', act: 'deselect' }, cmd(t('rmenu.properties'), 'bi-sliders', 'PROPERTIES'));
+  addonBlock();
   if (out[out.length - 1] === 'sep') out.pop();
   return out;
 }
 
-export function mountRightMenuCad({ root, ui, engine, doc, host, submit, rightClick }) {
+export function mountRightMenuCad({ root, ui, engine, doc, host, submit, rightClick, addonEntries }) {
   const d = root.ownerDocument;
-  let menu = null;
+  let menu = null, at = { x: 80, y: 80 };
   const close = () => { if (!menu) return; menu.remove(); menu = null; d.removeEventListener('pointerdown', outside, true); };
   const outside = (e) => { if (menu && !menu.contains(e.target)) close(); };
   /** Command text as typed: the command, then each word after it as the answer to the next prompt. */
@@ -101,14 +131,17 @@ export function mountRightMenuCad({ root, ui, engine, doc, host, submit, rightCl
     if (x.act === 'enter') { rightClick(); return; }
     if (x.act === 'cancel') { if (engine.busy) engine.escape(); return; }
     if (x.act === 'deselect') { host.setSelection(new Set()); return; }
+    if (x.chooser) { host.layerMove?.chooser({ x: at.x, y: at.y }); return; }   // VX.2
     if (x.key !== undefined) { ui.input.value = x.key; submit(); return; }
+    if (x.run) { await x.run([...x.ids]); return; }
     await runText(x.text);
     if (x.answer !== undefined) { await new Promise((ok) => setTimeout(ok, 0)); if (engine.waiting?.kind === 'string') { ui.input.value = x.answer; submit(); } }
   }
   /** Open the menu at window point (cx, cy). false: nothing to show. */
   function open(cx, cy) {
     close();
-    const list = menuEntries({ engine, doc, selection: host.selection });
+    at = { x: cx, y: cy };
+    const list = menuEntries({ engine, doc, selection: host.selection, extra: addonEntries?.() });
     if (!list.length) return false;
     menu = el('div', { className: 'cc-menu-list cc-dynvis cc-ctxmenu cc-rightmenu', role: 'menu', 'aria-label': t('rmenu.aria'), dataset: { ctxMenu: 'drawing' } });
     for (const x of list) {

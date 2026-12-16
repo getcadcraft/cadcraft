@@ -14,6 +14,7 @@ import { keypadPoint, insertAt as keyInsertAt, retype as keyRetype } from './key
 import { commandList, lookup } from './commands.js';
 import { matchCommands, closest, matchable } from './cmdmatch.js';   // FX.842: the commands closest to what was typed
 import { decimalComma, numberText, typedText } from './decimalcomma.js';   // ORS2.7: a decimal comma for typed values (setting, off by default)
+import { translatedNames, matchLocal, resolveTyped, primaryLabel } from './cmdnames.js';   // MW.859: command names in the interface language
 
 export function mountCadCmdline(ctx) {
   const { CS, ui, settings, doc, view, updateCursorMode, fmtL } = ctx;   // settings.cmdMatch: 'on' (default) | 'off' — Enter runs the closest command (cmdmatch.js)
@@ -28,6 +29,7 @@ export function mountCadCmdline(ctx) {
   }
   function setPrompt(s) {
     ui.prompt.textContent = s || t('app.prompt');
+    promptButtons(s);
     CS.promptNow = s || '';   // the box by the crosshair shows it whole (renderDyn)
     if (ctx.drop?.options) ctx.drop.hide();   // a new prompt: the last one's option list goes
     if (s) CS.accessUi?.onPrompt(s);
@@ -35,6 +37,16 @@ export function mountCadCmdline(ctx) {
     ctx.dyn.reset(settings.dyn && ctx.engine.expects === 'point' && !ctx.engine.waiting?.opts?.accept ? (ctx.engine.base ? 'polar' : 'xy') : null);
     updateCursorMode();
     renderDyn();
+  }
+
+  /** A prompt that asks for buttons (opts.buttons: MLEDIT's kinds) shows its options as buttons in place of the bracketed list. */
+  function promptButtons(s) {
+    const w = ctx.engine.waiting, opts = s && w?.opts?.buttons ? (w.opts.options || []).filter((o) => !o.hidden) : [];
+    ui.prompt.classList.toggle('has-buttons', opts.length > 0);
+    if (!opts.length) return;
+    const pick = (key) => (e) => { e.preventDefault(); if (ctx.engine.waiting !== w) return; ui.input.value = key; ui.form.requestSubmit(); ui.input.focus(); };
+    ui.prompt.replaceChildren(el('span', {}, w.prompt), ...opts.map((o) => el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-xs-cc', dataset: { promptOpt: o.key }, onclick: pick(o.key) }, ctx.engine.optionText(o))));
+    if (w.opts.default !== undefined) ui.prompt.append(el('span', {}, '<' + w.opts.default + '>:'));
   }
 
   const parseL = (x) => parseLength(decimalComma.on ? numberText(x) : x, doc.layout ? 2 : doc.meta.lunits, doc.layout ? '' : doc.meta.units) ?? NaN;   // arithmetic too (0.6 DF.3)
@@ -118,6 +130,8 @@ export function mountCadCmdline(ctx) {
   }
   function holdSpace() { ui.input.value += ' '; CS.fracHeld = true; ctx.status?.(t('app.frac_space')); }
 
+  const localNames = () => translatedNames({ lookup, size: commandList().length });   // MW.859: [] in English
+
   function submit() {
     if (CS.plg?.typed(ui.input.value)) { ui.input.value = ''; suggest(); return; }   // MW.191: a radius or length for a hot polyline grip
     if (CS.fracHeld) {   // FX.531: "4 1/2" goes as it is; "4 " as 4; "10 5" as 10, then 5 at the next prompt
@@ -132,6 +146,12 @@ export function mountCadCmdline(ctx) {
       }
       ui.input.value = ui.input.value.trimEnd();
     }
+    if (!ctx.engine.waiting && !ctx.engine.running) {   // MW.859: the command's name in the interface language; an exact English name or short name wins (lookup)
+      const word = ui.input.value.trim();
+      const r = resolveTyped(word, lookup, localNames());
+      if (r?.name) { print(t('cmd.match.is', { typed: word, name: r.name })); ui.input.value = r.name; }
+      else if (r?.ambiguous) { print(t('cmd.match.several', { typed: word, list: r.ambiguous.join(', ') })); suggest(); return; }   // two commands with this label: both offered, neither run
+    }
     if (settings.cmdMatch !== 'off' && !ctx.engine.waiting && !ctx.engine.running) {   // FX.842: Enter on part of a command name, at the Command: prompt only (never inside a command, never for a typed number, point or option, never LISP or scripts)
       const part = ui.input.value.trim();
       if (part && matchable(part) && !lookup(part)) {
@@ -144,7 +164,7 @@ export function mountCadCmdline(ctx) {
     let dynSent = false;   // ORS2.7: what the cursor boxes built is already in point form
     if (ctx.dyn.on) { ctx.dyn.ucs = activeUcs(doc); const s = ctx.dyn.commit(decimalComma.on && (ctx.dyn.any || ctx.dyn.active !== 0) ? numberText(ui.input.value) : ui.input.value, ctx.host.cursor, ctx.engine.base, { last: ctx.engine.lastPoint, parseLen: parseL }); if (s) { ui.input.value = s; dynSent = true; } }
     if (decimalComma.on && !dynSent && ctx.engine.waiting) ui.input.value = typedText(ctx.engine.waiting.kind, ui.input.value, { boxes: ctx.dyn.on });   // ORS2.7: 2,5 = 2.5; x;y; 2,5<90 (typed input only)
-    if (settings.typedCoords !== 'absolute') { const rel = ctx.engine.typedRelative(ui.input.value); if (rel) ui.input.value = rel; }   // 0.9.1: x,y after the first point counts from the last point (the history shows the @)
+    if (settings.typedCoords === 'relative' || (settings.typedCoords === 'follow' && ctx.dyn.on)) { const rel = ctx.engine.typedRelative(ui.input.value); if (rel) ui.input.value = rel; }   // 0.9.1: x,y after the first point counts from the last point (the history shows the @)
     const v = ui.input.value;
     ui.input.value = '';
     suggest();
@@ -162,16 +182,21 @@ export function mountCadCmdline(ctx) {
     delete ui.suggest.dataset.cmd;
     ctx.drop.hide();
     if (!typed || ctx.engine.waiting || CS.plg?.typing()) return;
-    { const starts = (w) => { const u = w.toUpperCase(); return commandList().some((c) => c.name.startsWith(u) || c.aliases.some((a) => a.startsWith(u))); };   // ORS.25: suggestions for letters typed with a non-Latin layout
+    const table = localNames(), local = matchLocal(ui.input.value, table);   // MW.859: before the key-layout reading, so a native word is never read as keys
+    if (!local.exact.length) { const starts = (w) => { const u = w.toUpperCase(); return commandList().some((c) => c.name.startsWith(u) || c.aliases.some((a) => a.startsWith(u))); };   // ORS.25: suggestions for letters typed with a non-Latin layout
       const alt = keyRetype(typed, starts, ctx.physLine.hint(ui.input.value)); if (alt) typed = alt.toUpperCase(); }
     const list = commandList(), byName = new Map(list.map((c) => [c.name, c]));
-    const found = matchCommands(typed, list, { max: 8 }).map((m) => byName.get(m.name)).filter(Boolean);   // FX.842: best match first (exact short name, starts, short name starts, words, letters)
+    const english = matchCommands(typed, list, { max: 8 });   // FX.842: best match first (exact short name, starts, short name starts, words, letters)
+    // MW.859: exact English, the translated name typed whole, English beginnings, translated beginnings, then the looser English matches
+    const names = [...new Set([...english.filter((m) => m.rank === 0), ...local.exact, ...english.filter((m) => m.rank <= 2), ...local.prefix, ...english].map((m) => m.name))];
+    const beside = (name) => local.prefix.find((e) => e.name === name)?.label || primaryLabel(name, table);
+    const found = names.map((n) => byName.get(n)).filter(Boolean).slice(0, 8).map((c) => (table.length ? { ...c, local: beside(c.name) } : c));
     if (!/\s/.test(typed)) ctx.drop.show(found);
-    const exact = lookup(typed);
-    const hits = exact ? [list.find((c) => c.name === exact.name)] : found.slice(0, 4);
+    const exact = lookup(typed) || (local.exact.length === 1 ? lookup(local.exact[0].name) : null);
+    const hits = exact ? [found.find((c) => c.name === exact.name) || list.find((c) => c.name === exact.name)] : found.slice(0, 4);
     if (!hits.length || !hits[0]) { ui.suggest.textContent = t('app.no_such_command'); return; }
     ui.suggest.dataset.cmd = hits[0].name;
-    ui.suggest.textContent = hits.map((c) => c.name + (c.aliases.length ? ' (' + c.aliases[0] + ')' : '')).join('   ') + (exact ? ' — ' + hits[0].help : '');
+    ui.suggest.textContent = hits.map((c) => c.name + (c.aliases.length ? ' (' + c.aliases[0] + ')' : '') + (c.local ? ' · \u2068' + c.local + '\u2069' : '')).join('   ') + (exact ? ' — ' + hits[0].help : '');
   }
 
   return { print, setPrompt, parseL, isLen, setCoords, dynPoint, renderDyn, keypadDot, submit, suggest, fracSpace, holdSpace };

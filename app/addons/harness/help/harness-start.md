@@ -31,6 +31,17 @@ A wire has no length until one of three things gives it one:
 
 The diameters are typical values for stranded wire; use the real figures from the wire you buy.
 
+## Each wire as its own part
+
+Switch on {{ui:Each wire as its own part}} in the {{ui:Wiring}} section of the right panel (or in {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Wiring}}) when every wire, cable and harness needs its own part number. It is off to start with.
+
+- **The parts list** ({{cmd:HBOM}} and its export) then has one line per wire, per cable and per harness drawing, with the part number, color, size, cut length, from and to, in place of the lines grouped by color and size. Wire ends, devices, rails and ducts are listed as before. Cut lengths do not include waste.
+- **The wire list and the from-to list** get a {{ui:Part number}} column with the same number.
+- **A cable** is a cable tag of the Electrical add-on: the wires its line crosses are its cores. A core goes by the cable's number and has no line of its own in the parts list. The cable's cut length is that of its longest core.
+- **A harness** is one harness drawing; its length is the total of its segments and its size the diameter of its thickest bundle.
+
+Numbers are given when you switch the choice on, when a list is made or exported, and with {{cmd:HNUM}}: `W-1` for wires, `C-1` for cables, `H-1` for harnesses (change the patterns in the settings). They are saved in the drawing. A number once given stays when you add or delete wires. To type your own, choose {{ui:Part number}} in {{cmd:HWIRE}} or in Properties of a wire; for a cable or a harness, select its cable tag or its drawing and type it in Properties. A typed number is kept.
+
 ## Files open anywhere
 
 Harness drawings and cabinet parts are ordinary lines and block references in the file; with the add-on off, or in another program, they show, plot and move. {{ui:Export}} writes the from-to list, the wire list and the bill of materials as CSV, or all the lists as one workbook.

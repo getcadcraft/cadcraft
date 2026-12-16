@@ -20,7 +20,7 @@ import { propsXdata } from '../dwg-props.js';
 import { toPairs, fromPairs, matchFilter, dxfType, layerPairs, blockPairs, ltypePairs, viewPairs, namePairs, I } from './dxflist.js';
 import { lassoHits } from '../lasso.js';
 import { findName as findStyle } from '../textstyles.js';
-import { entityBounds, textLayout, snapPoints, SNAP_KINDS } from '../geom.js';
+import { entityBounds, textLayout, snapPoints, SNAP_KINDS, distToEntity, geometricCentre } from '../geom.js';
 import { t } from '../i18n.js';
 import { vlaCall } from './vla-host.js';
 import { curveCall, NOT_A_CURVE } from './curve.js';   // MW.173: vlax-curve-…
@@ -84,6 +84,9 @@ const SYSVAR_DEFAULTS = {
 };
 for (const k of [1, 2, 3, 4, 5]) { SYSVAR_DEFAULTS['USERI' + k] = I(0); SYSVAR_DEFAULTS['USERR' + k] = 0; SYSVAR_DEFAULTS['USERS' + k] = ''; }
 
+const DRAWINGS = new WeakMap();   // MW.789: a drawing (its model space) → a number, so an object reactor keeps to its own drawing tab
+let drawingCount = 0;
+
 export class CadHost {
   /** { doc, engine, lookup (commands.js), isLispCommand(name) → bool } */
   constructor({ doc, engine, lookup = null, isLispCommand = () => false }) {
@@ -103,6 +106,10 @@ export class CadHost {
   get c() { return this.engine.c; }
   get ui() { return this.engine.host; }
   print(s) { this.ui.print(s); }
+
+  // ---- reactors (MW.789: reactors.js ↔ react-watch.js) ----
+  reactorsChanged(n) { this.onReactors?.(n); return true; }
+  drawingKey() { let k = DRAWINGS.get(this.doc.model); if (!k) DRAWINGS.set(this.doc.model, k = ++drawingCount); return k; }
 
   // ---- input ----
   async get(kind, o = {}) {
@@ -255,6 +262,7 @@ export class CadHost {
   async command(args, { strict = false } = {}) {
     this.beforeInput?.();
     const E = this.engine;
+    if (E.reactHook?.delivering) throw new Error(t('lisp.react.nocommand'));   // MW.789
     if (!args.length) { if (this.nested) { E.escape(); await this.nested.promise; } return true; }
     for (const a of args) {
       if (a === null || a === undefined) continue;
@@ -303,9 +311,10 @@ export class CadHost {
     if (vnum(this.sys.get('CMDECHO')) !== 0) this.print(t('cmd.echo', { name: cmd.name }));
     const n = { name: cmd.name, done: false, error: null };
     n.promise = (async () => cmd.fn(E.c, E))().then(
-      () => { n.done = true; },
+      () => { n.done = true; E.reactHook?.nested(cmd.name, 'ended'); },
       (err) => {
         n.done = true; n.error = err;
+        E.reactHook?.nested(cmd.name, err && (err.name === 'Cancel' || err.message === 'Cancel') ? 'cancelled' : 'failed');
         if (err && (err.name === 'Cancel' || err.message === 'Cancel')) this.print('*Cancel*');
         else this.print('Error: ' + (err?.message || err));
       }).finally(() => {
@@ -389,7 +398,7 @@ export class CadHost {
       case 'LIMCHECK': return I(limitsOf(m).on ? 1 : 0);
       case 'AUNITS': return I(m.aunits ?? 0);   // 0.8 SU.932: the angle format kept in the drawing
       case 'AUPREC': return I(m.auprec ?? 0);
-      case 'INSUNITS': return I({ inches: 1, feet: 2, millimeters: 4, centimeters: 5, meters: 6 }[m.units] ?? 0);
+      case 'INSUNITS': return I({ inches: 1, feet: 2, millimeters: 4, centimeters: 5, meters: 6, ussurveyfeet: 21 }[m.units] ?? 0);
       case 'LTSCALE': return m.ltscale ?? 1;
       case 'TRIMEXTENDMODE': return I(this.engine.trimMode === 'standard' ? 0 : 1);   // 0.6 DF.13: 1 Quick, 0 Standard
       case 'DIMSCALE': return doc.current.dim?.scale ?? 1;
@@ -731,12 +740,15 @@ export class CadHost {
   }
   osnap(p, modes) {
     const want = new Set(String(modes).toLowerCase().split(',').map((s) => s.trim().replace(/^_/, '').slice(0, 3))
-      .map((m) => ({ end: 'end', mid: 'mid', cen: 'cen', nod: 'node', qua: 'quad', int: 'int', ins: 'ins', per: 'perp', nea: 'near' }[m])).filter((k) => SNAP_KINDS.includes(k)));
+      .map((m) => ({ end: 'end', mid: 'mid', cen: 'cen', gce: 'gcen', nod: 'node', qua: 'quad', int: 'int', ins: 'ins', per: 'perp', nea: 'near' }[m])).filter((k) => SNAP_KINDS.includes(k)));
     const q = { x: p[0], y: p[1] };
     const r = this.ui.pickTolerance?.() || 1;
     let best = null, bd = Infinity;
     for (const e of this.doc.all()) {
       if (!this.doc.visible(e)) continue;
+      // MW.849: GCEN is asked with a point on the polyline, so the outline counts too
+      const on = want.has('gcen') && e.type === 'poly' && e.closed && distToEntity(e, q, this.doc.blocks) <= r ? geometricCentre(e) : null;
+      if (on) { const d = distToEntity(e, q, this.doc.blocks); if (d < bd) { bd = d; best = on; } }
       for (const s of snapPoints(e, q, r, want, this.doc.blocks) || []) {
         const d = Math.hypot(s.x - q.x, s.y - q.y);
         if (d < bd) { bd = d; best = s; }

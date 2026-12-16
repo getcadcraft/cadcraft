@@ -35,7 +35,11 @@ import { t } from './i18n.js';
 import { cleanPlotStyles } from './plotstyle.js';
 import { cleanGeo } from './geodwg.js';   // 0.6 GEO-DWG
 import { cleanAddons } from './addons-file.js';   // 0.8 AL.6
+import { cleanAddonData } from './addondata-file.js';   // VX.8
+import { cleanMode } from './vectorfx/blend.js';   // VX.6
+import { cleanLayerBlend } from './blend-file.js';
 import { cleanKindLayers, ensureLayer } from './kind-layers.js';   // MW.71
+import { cleanSet as cleanGuideSet, renameSheet as renameGuideSheet } from './rulers/guides.js';   // VX.1 (lib/rulers)
 import { cleanSession, applySession } from './session-file.js';   // FX.840: what was current when the file was saved
 import { keptJob } from './laser-file.js';   // 0.7 SU.772
 import { shownByFloor, editableOnFloor } from './floors.js';   // 0.9 PLAN2D.3: stacked floors
@@ -210,6 +214,8 @@ export class Doc {
   addLayer(l) {
     const layer = { name: l.name, color: l.color ?? 7, on: l.on ?? true, frozen: !!l.frozen, locked: !!l.locked, plot: l.plot ?? true,
       linetype: typeof l.linetype === 'string' && l.linetype ? l.linetype : 'Continuous', lineweight: Number.isFinite(l.lineweight) ? l.lineweight : -3,
+      ...(Number.isFinite(l.tr) ? { tr: l.tr } : {}),   // VX.2: the layer's transparency (walk.js trOf reads layer.tr); it was dropped here
+      ...(cleanMode(l.bm) ? { bm: cleanMode(l.bm) } : {}),   // VX.6: the layer's blend mode (walk.js reads layer.bm; lib/vectorfx/blend.js)
       ...(l.newVpFrozen ? { newVpFrozen: true } : {}),   // frozen in new viewports (VP.2: MVIEW freezes it in the viewports it makes)
       ...(typeof l.pstyle === 'string' && l.pstyle ? { pstyle: l.pstyle.slice(0, 64) } : {}) };   // ORS3.2: the layer's named plot style
     this.layers.set(layer.name, layer);
@@ -438,6 +444,11 @@ export class Doc {
   }
   setLayouts(list) {
     this.mustBeInChange();
+    if (this.meta.guides) {   // VX.1: a sheet renamed (the same entities under another name) takes its guides and zero point along, in this same step
+      let g = this.meta.guides;
+      for (const l of list) { const was = this.layouts.find((o) => o.entities === l.entities); if (was && was.name !== l.name) g = renameGuideSheet(g, was.name, l.name); }
+      if (g !== this.meta.guides) this.setMeta({ guides: g });
+    }
     this.pending.ops.push({ layouts: true, before: this.layouts, after: list });
     this.layouts = list;
     if (!this.inModel && !list.some((l) => l.entities === this.space)) this.space = this.model;
@@ -568,7 +579,7 @@ export class Doc {
    *  (open-ui.js) keep the page busy meanwhile. */
   load(input = {}) { return runNow(this.loadSteps(input)); }
   loadAsync(input = {}, { budget = 40 } = {}) { return runSliced(this.loadSteps(input), { budget }); }
-  *loadSteps({ entities = [], layers = [], blocks = [], layouts = [], meta = {}, dimStyle = null, parametric = null, report = null, views = [], linetypes = [], vports = null, textStyles = null, dimStyles = null, dimStyleName = null, ucs = null, viewTwist = 0, plotStyles = null, geo = null, ole = null, pictures = null, solids = null, laser = null, addons = null, kindLayers = null, standards = null } = {}) {
+  *loadSteps({ entities = [], layers = [], blocks = [], layouts = [], meta = {}, dimStyle = null, parametric = null, report = null, views = [], linetypes = [], vports = null, textStyles = null, dimStyles = null, dimStyleName = null, ucs = null, viewTwist = 0, plotStyles = null, geo = null, ole = null, pictures = null, solids = null, laser = null, addons = null, kindLayers = null, guides = null, standards = null, layerBlend = null, addonData = null } = {}) {
     if (this.liveHook) this.liveHook.replaced();   // another drawing replaces the live one here: the session ends for this window
     this.viewTwist = Number.isFinite(viewTwist) && Math.abs(viewTwist) <= 100 ? viewTwist : 0;
     // the file's UCS (DR.8, cad-files): { current: {x, y, ang} | null, named: [{ name, x, y, ang }] } — checked like any file data
@@ -647,6 +658,13 @@ export class Doc {
     delete this.meta.kindLayers;
     const klIn = cleanKindLayers(kindLayers ?? meta.kindLayers);   // MW.71: a layer for each kind of new object (kind-layers.js; untrusted)
     if (klIn) this.meta.kindLayers = klIn;
+    for (const [ln, bm] of Object.entries(cleanLayerBlend(layerBlend) || {})) { const L = this.layers.get(ln); if (L) L.bm = bm; }   // VX.6: layer blend modes (blend-file.js; untrusted)
+    delete this.meta.addonData;
+    const adtIn = cleanAddonData(addonData ?? meta.addonData);   // VX.8: what add-ons keep in the drawing (addondata-file.js; untrusted)
+    if (adtIn) this.meta.addonData = adtIn;
+    delete this.meta.guides;
+    const guIn = cleanGuideSet(guides ?? meta.guides);   // VX.1: guide lines and ruler zero points (guides-file.js; untrusted)
+    if (guIn) this.meta.guides = guIn;
     delete this.meta.standards;
     const stIn = cleanStandardsRecord(standards ?? meta.standards);   // MW.240: attached standards files and ignored findings (standards-file.js; untrusted)
     if (stIn) this.meta.standards = stIn;
@@ -705,6 +723,10 @@ function shadeHex(h, s, shade) {
   return '#' + [f(5), f(3), f(1)].map((x) => { const c = Math.floor(x * 255 + 1e-9); return (shade === 255 ? c : Math.round(c * shade / 255)).toString(16).padStart(2, '0'); }).join('');
 }
 
+// nearestAci's answers by colour, and the 255 colours as numbers: a plot asks for every object's colour (pen tables), 300 ms on a sheet of 1,000 objects.
+// (above the function, so bimcraft's plotstyle-sync cut takes them too)
+const nearestMemo = new Map();
+let ACI_RGB = null;
 /** Nearest ACI (1–255) for a '#rrggbb' — used when writing R12 DXF, which has no true colour. */
 export function nearestAci(hex) {
   const key = String(hex).toLowerCase(), hit = nearestMemo.get(key);
@@ -721,9 +743,6 @@ export function nearestAci(hex) {
   nearestMemo.set(key, best);
   return best;
 }
-/** nearestAci's answers by colour, and the 255 colours as numbers: a plot asks for every object's colour (pen tables), 300 ms on a sheet of 1,000 objects. */
-const nearestMemo = new Map();
-let ACI_RGB = null;
 
 /** The colour an entity draws in: 'ink' or '#rrggbb'. `byBlock` is the parent insert's colour. */
 export function resolveColor(doc, e, byBlock = null, parentLayer = null) {
@@ -739,6 +758,7 @@ export function resolveColor(doc, e, byBlock = null, parentLayer = null) {
 /** What an entity is called (Properties title, LIST): an add-on object's own name (NAME_HOOKS, addons/objects.js), else TYPE_NAMES. */
 export const NAME_HOOKS = new Set();
 export function typeName(e) {
+  if (e?.proxy?.kind) return String(e.proxy.kind);   // MW.513: another program's object is named by its class
   for (const f of NAME_HOOKS) { try { const n = f(e); if (n) return n; } catch { /* an add-on's mistake */ } }
   return TYPE_NAMES[e?.type] || e?.type || '';
 }

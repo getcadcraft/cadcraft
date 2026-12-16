@@ -152,11 +152,13 @@ export const COMMANDS = [
 
   C('modify.move', 'modify', 'bi-arrows-move', T('Modify', 'MOVE'), tab),
   C('modify.copy', 'modify', 'bi-copy', T('Modify', 'COPY'), tab),
+  C('modify.mocoro', 'modify', 'bi-boxes', T('Modify', 'MOCORO'), tab),
   C('modify.rotate', 'modify', 'bi-arrow-repeat', T('Modify', 'ROTATE'), tab),
   C('modify.scale', 'modify', 'bi-arrows-angle-expand', T('Modify', 'SCALE'), tab),
   C('modify.mirror', 'modify', 'bi-symmetry-vertical', T('Modify', 'MIRROR'), tab),
   C('modify.stretch', 'modify', 'bi-arrows-expand-vertical', T('Modify', 'STRETCH'), tab),
   C('modify.offset', 'modify', 'bi-distribute-vertical', T('Modify', 'OFFSET'), tab),
+  C('modify.mledit', 'modify', 'bi-intersect', T('Modify', 'MLEDIT'), tab),
   C('modify.trim', 'modify', 'bi-scissors', T('Modify', 'TRIM'), tab),
   C('modify.extend', 'modify', 'bi-arrow-up-right', T('Modify', 'EXTEND'), tab),
   C('modify.fillet', 'modify', 'bi-bezier', T('Modify', 'FILLET'), tab),
@@ -184,6 +186,7 @@ export const COMMANDS = [
   C('modify.flatten', 'modify', 'bi-arrows-collapse', T('Modify', 'FLATTEN'), tab),   // ORS.12
   C('modify.align', 'modify', 'bi-align-start', T('Modify', 'ALIGN'), tab),   // 0.6 DF.2
   C('modify.alignpanel', 'modify', 'bi-distribute-horizontal', T('Modify', 'ALIGNPANEL'), tab),
+  C('modify.bestfit', 'modify', 'bi-bezier2', T('Modify', 'BESTFIT'), tab),   // MW.853
   C('modify.chspace', 'modify', 'bi-box-arrow-in-down-right', T('Modify', 'CHSPACE'), tab),   // ORS.9
   C('modify.extrim', 'modify', 'bi-scissors', T('Modify', 'EXTRIM'), tab),   // ORS.30
   C('modify.offsetgaptype', 'modify', 'bi-bounding-box-circles', T('Modify', 'OFFSETGAPTYPE'), tab),   // ORS.30
@@ -226,6 +229,7 @@ export const COMMANDS = [
   C('annotate.annoallvisible', 'annotate', 'bi-eye', T('Annotate', 'ANNOALLVISIBLE'), tab),   // ORS.26
   C('annotate.revcloud', 'annotate', 'bi-cloud', T('Annotate', 'REVCLOUD'), tab),
   C('annotate.txt2mtxt', 'annotate', 'bi-text-paragraph', T('Annotate', 'TXT2MTXT'), tab),   // ORS.12
+  C('annotate.txtrecover', 'annotate', 'bi-fonts', T('Annotate', 'TXTRECOVER'), tab),   // MW.868: lettering drawn as lines becomes text
   C('annotate.breakline', 'annotate', 'bi-activity', T('Annotate', 'BREAKLINE'), tab),   // ORS.12
   C('annotate.legacytext', 'annotate', 'bi-translate', T('Annotate', 'LEGACYTEXT'), tab),   // ORS.21: old Vietnamese font text to Unicode
   C('annotate.redline', 'annotate', 'bi-cloud-check', T('Annotate', 'REDLINE'), tab),   // 0.8 EG.19: a MarkupCraft redline package → revision clouds and a log
@@ -313,6 +317,9 @@ export const COMMANDS = [
   C('layers.off', 'layers', 'bi-eye-slash', '[data-layer-menu] [data-cmd="LAYOFF"]', tab),
   C('layers.frz', 'layers', 'bi-snow', '[data-layer-menu] [data-cmd="LAYFRZ"]', tab),
   C('layers.mcur', 'layers', 'bi-check2-circle', '[data-layer-menu] [data-cmd="LAYMCUR"]', tab),
+  C('layers.move-selection', 'layers', 'bi-box-arrow-in-right', '[data-layer-menu] [data-cmd="LAYMCH"]', tab),   // 0.15 VX.2
+  C('layers.copy-selection', 'layers', 'bi-copy', '[data-layer-menu] [data-cmd="COPYTOLAYER"]', tab),
+  C('layers.duplicate', 'layers', 'bi-layers-fill', '[data-layer-menu] [data-cmd="LAYDUP"]', tab),   // 0.15 VX.3: copy a layer with its objects
   C('layers.on', 'layers', 'bi-eye', '[data-layer-menu] [data-cmd="LAYON"]', tab),
   C('layers.thw', 'layers', 'bi-sun', '[data-layer-menu] [data-cmd="LAYTHW"]', tab),
   C('layers.mrg', 'layers', 'bi-intersect', '[data-layer-menu] [data-cmd="LAYMRG"]', tab),
@@ -391,6 +398,8 @@ export const COMMANDS = [
   C('view.originmark', 'view', 'bi-record-circle', T('View', 'ORIGINMARK'), tab),   // PLAN2D.7: a marker at the drawing's 0,0
   C('file.whohas', 'file', 'bi-person-lock', T('View', 'WHOHAS'), tab),   // ORS.27: who has a drawing open (the button sits under View, More: File has no More menu)
   C('file.etransmit', 'file', 'bi-file-earmark-zip', T('View', 'ETRANSMIT'), tab),   // ORS2.1: pack the drawing with what it uses into one zip
+  C('file.svgout', 'file', 'bi-filetype-svg', T('View', 'SVGOUT'), tab),   // FX.1270: the selection, layout or drawing as an SVG picture
+  C('file.aiout', 'file', 'bi-file-earmark-richtext', T('View', 'AIOUT'), tab),   // FX.1270: the same as a layered PDF-compatible .ai file
   C('file.previewfile', 'file', 'bi-image', T('View', 'PREVIEWFILE'), tab),   // ORS.19 step 1: look at the pictures saved in DWG / DXF files
   C('file.gisimport','file', 'bi-geo-alt', T('View', 'GISIMPORT'), tab),   // ORS2.3: bring a shapefile or GeoJSON file in
   C('file.audit', 'file','bi-clipboard2-check', T('View', 'AUDIT'), tab),   // ORS.14: check and repair the drawing (under View, More, as WHOHAS)
@@ -424,6 +433,7 @@ export const COMMANDS = [
   C('tools.classes', 'tools', 'bi-diagram-3', T('View', 'CLASSES'), tab),   // 0.8 SU.912: the Classes panel (the toolbar button had no registry command)
   C('tools.documents', 'tools', 'bi-folder2-open', T('View', 'DOCUMENTS'), tab),   // 0.8 SU.1058: the Documents panel (View › More)
   C('tools.appload', 'tools', 'bi-filetype-js', T('View', 'APPLOAD'), tab),
+  C('tools.script', 'tools', 'bi-play-btn', T('View', 'SCRIPT'), tab),   // s-2849: SCRIPT, a .scr command script
   C('tools.aliasedit', 'tools', 'bi-card-text', T('View', 'ALIASEDIT'), tab),
   C('tools.optionkeys', 'tools', 'bi-alphabet', T('View', 'OPTIONKEYS'), tab),   // OPT.1
   C('tools.lispedit', 'tools', 'bi-code-square', T('View', 'LISPEDIT'), tab),   // ORS.31
@@ -440,6 +450,9 @@ export const COMMANDS = [
   C('aids.otrack', 'aids', 'bi-bullseye', '[data-toggle="otrack"]', { defKeys: ['F11'] }),
   C('aids.dyn', 'aids', 'bi-input-cursor', '[data-toggle="dyn"]', { defKeys: ['F12'] }),
   C('aids.lwt', 'aids', 'bi-border-width', '[data-toggle="lwt"]'),
+  C('aids.plotshow', 'aids', 'bi-printer', '[data-plotshow]'),
+  C('aids.rulers', 'aids', 'bi-rulers', '[data-toggle="rulers"]'),   // VX.1: rulers along the drawing (rulers-cad.js)
+  C('aids.guides', 'aids', 'bi-border-all', '[data-toggle="guides"]'),   // VX.1: show / hide the guide lines
 
   // the 3D tab's group (ws3d.js puts it in the toolbar the first time the 3D tab opens)
   C('3d.extrude', '3d', 'bi-box-arrow-up', D3('EXTRUDE'), in3d),
@@ -508,8 +521,8 @@ const TAB_WALLS = () => rtab('walls', [
   ['walls.join', [L('wall.joinstyle'), 'wall.corner', 'wall.disallow', 'wall.joins']],   // FX.530: + Join walls (WALLJOIN)
 ]);
 
-const FILE_MENU = ['file.new', 'file.open', 'file.samples', '-', 'file.save', 'file.saveas', 'file.close', '-', 'file.plot', 'file.laser', 'file.boxjoint', 'file.etransmit', 'file.previewfile', 'file.gisimport', '-', 'app.settings', 'app.palette', 'app.help', 'app.about'];
-const LAYERS = ['layers.manager', 'layers.state', 'layers.iso', 'layers.uniso', 'layers.off', 'layers.frz', 'layers.mcur', 'layers.on', 'layers.thw', 'layers.mrg', 'layers.laytrans', 'layers.del', 'layers.rename'];
+const FILE_MENU = ['file.new', 'file.open', 'file.samples', '-', 'file.save', 'file.saveas', 'file.close', '-', 'file.plot', 'file.laser', 'file.boxjoint', 'file.etransmit', 'file.svgout', 'file.aiout', 'file.previewfile', 'file.gisimport', '-', 'app.settings', 'app.palette', 'app.help', 'app.about'];
+const LAYERS = ['layers.manager', 'layers.state', 'layers.iso', 'layers.uniso', 'layers.off', 'layers.frz', 'layers.mcur', 'layers.move-selection', 'layers.copy-selection', 'layers.on', 'layers.thw', 'layers.mrg', 'layers.laytrans', 'layers.del', 'layers.rename'];
 const GEOM = ['param.horizontal', 'param.vertical', 'param.parallel', 'param.perpendicular', 'param.coincident', 'param.tangent', 'param.equal', 'param.fix', 'param.collinear', 'param.concentric', 'param.symmetric'];
 const DCONS = ['param.dclinear', 'param.dcaligned', 'param.dcangular', 'param.dcradius', 'param.dcdiameter', 'param.dcconvert'];
 const AIDS = ['aids.osnap', 'aids.grid', 'aids.gsnap', 'aids.ortho', 'aids.polar', 'aids.otrack', 'aids.dyn', 'aids.lwt'];
@@ -536,7 +549,7 @@ export const STYLES = {
       // the classic Home tab (0.7 WS.8): the four drawing tools large, the rest small and stacked, so the tab fits one screen
       rtab('home', [
         ['draw', [L('draw.line'), L('draw.pline'), CIRCLES, ARCS, 'draw.rectang', 'draw.polygon', 'draw.ellipse', HATCHES], { more: ['draw.hatchlib', 'draw.shapefill', 'draw.point', 'draw.circle-ttr', 'draw.circle-ttt', 'draw.xline', 'draw.ray', 'draw.sketchlive', 'draw.sketchfix', 'draw.mline', 'draw.wall', 'draw.door', 'draw.window', ...ORS_DRAFT.draw, ...ORS_ARRAYS.draw] }],
-        ['modify', [L('modify.move'), 'modify.rotate', 'modify.scale', 'modify.mirror', 'modify.stretch', 'modify.array', L('modify.trim'), 'modify.extend', 'modify.fillet', 'modify.chamfer', 'modify.offset', 'modify.join', 'modify.explode', L('modify.erase'), 'modify.copy'], { more: ['modify.break', 'modify.lengthen', 'modify.align', 'modify.alignpanel', ...ORS_DRAFT.modify, ...ORS_ARRAYS.modify] }],
+        ['modify', [L('modify.move'), 'modify.mocoro', 'modify.rotate', 'modify.scale', 'modify.mirror', 'modify.stretch', 'modify.array', L('modify.trim'), 'modify.extend', 'modify.fillet', 'modify.chamfer', 'modify.offset', 'modify.join', 'modify.explode', L('modify.erase'), 'modify.copy'], { more: ['modify.break', 'modify.lengthen', 'modify.align', 'modify.alignpanel', 'modify.bestfit', ...ORS_DRAFT.modify, ...ORS_ARRAYS.modify] }],
         ['annotation', [L('draw.mtext'), DIMS, 'annotate.mleader']],
         ['layers', [L('layers.manager'), CTL('layers'), 'layers.off', 'layers.frz', 'layers.mcur'], { more: LAYERS.filter((x) => !['layers.manager', 'layers.off', 'layers.frz', 'layers.mcur'].includes(x)) }],
         ['block', ['blocks.insert', 'blocks.make'], { more: ['blocks.bconstruction'] }],
@@ -550,7 +563,7 @@ export const STYLES = {
       rtab('annotate', [['text', ['draw.text', 'draw.mtext', 'draw.qr', 'draw.textstyle', 'draw.textpath', 'edit.find']], ['dimensions', ['annotate.dimaligned', 'annotate.dimangular', 'annotate.dimradius', 'annotate.dimdiameter', 'annotate.dimcontinue', 'annotate.dimbaseline', ...ORS_DIMS.dims], MIXED], ['markup', ['annotate.revcloud', 'annotate.redline', ...ORS_DIMS.notes]]]),
       rtab('parametric', [['geometric', [L('param.auto'), L('param.geom'), ...GEOM, 'param.bars-show', 'param.bars-hide']], ['dimensional', ['param.dim', ...DCONS, 'param.dcdisplay'], MIXED], ['manage', ['param.delete', 'param.parameters', 'param.swbout']]]),
       rtab('view', [['navigate', ['view.extents', 'view.window', 'view.previous', 'view.zoomin', 'view.zoomout']], ['viewports', ['view.split-2v', 'view.split-2h', 'view.split-4', 'view.split-1', 'view.linkviews'], MIXED], ['coordinates', ['view.turn-left', 'view.turn-right', 'view.turn-world', 'view.ucs', 'view.ucs-object', 'view.ucs-world']], ['model', ['view.model', 'view.3d', 'view.open3d', 'view.autosheet']], ['aids', AIDS, MIXED], ['show', ['view.fill', 'view.modelbg', 'view.originmark']]]),
-      rtab('manage', [['customization', ['tools.appload', 'tools.aliasedit', 'tools.optionkeys', ...ORS_BLOCKS.tools, 'tools.shortcuts']], ['compare', ['tools.compare', 'tools.history', 'tools.documents', 'tools.classes', 'tools.floors']]]),
+      rtab('manage', [['customization', ['tools.appload', 'tools.script', 'tools.aliasedit', 'tools.optionkeys', ...ORS_BLOCKS.tools, 'tools.shortcuts']], ['compare', ['tools.compare', 'tools.history', 'tools.documents', 'tools.classes', 'tools.floors']]]),
       rtab('output', [['plot', ['file.plot', 'file.laser']], ['sheets', ['sheets.layout', 'sheets.mview', ...ORS_ARRAYS.sheets]]]),
       TAB_3D(['3d', 'modeling', 'solidedit', 'modify', 'views', 'visual', 'export']),
     ],
@@ -573,7 +586,7 @@ export const STYLES = {
       ]),
       rtab('modify', [
         ['clipboard', [L('edit.paste'), 'edit.cut', 'edit.copy', 'edit.delete'], { more: ['edit.paste-in-place', 'edit.paste-picture', 'edit.paste-area', 'edit.duplicate'] }],
-        ['arrange', [L('modify.move'), 'modify.copy', 'modify.rotate', 'modify.scale', 'modify.mirror', 'modify.stretch', 'modify.array'], { more: ['modify.align', 'modify.alignpanel'] }],
+        ['arrange', [L('modify.move'), 'modify.mocoro', 'modify.copy', 'modify.rotate', 'modify.scale', 'modify.mirror', 'modify.stretch', 'modify.array'], { more: ['modify.align', 'modify.alignpanel', 'modify.bestfit'] }],
         ['shape', [L('modify.trim'), 'modify.extend', 'modify.fillet', 'modify.chamfer', 'modify.offset', 'modify.join', 'modify.explode', 'modify.erase'], { more: ['modify.break', 'modify.lengthen', 'modify.matchprop', ...ORS_DRAFT.modify, ...ORS_ARRAYS.modify] }],
         ['select', ['edit.select-all', 'edit.select-none', 'edit.qselect', 'edit.similar', 'edit.find'], { more: SEL_WORDS }],   // cmp-integration
       ]),
@@ -584,7 +597,7 @@ export const STYLES = {
       rtab('sheets', [['sheets', ['sheets.layout', 'sheets.mview', ...ORS_ARRAYS.sheets]], ['plot', ['file.plot', 'file.laser']]]),
       rtab('view', [['zoom', ['view.extents', 'view.window', 'view.previous', 'view.zoomin', 'view.zoomout']], ['panes', ['view.split-2v', 'view.split-2h', 'view.split-4', 'view.split-1', 'view.linkviews']], ['turn', ['view.turn-left', 'view.turn-right', 'view.turn-world', 'view.ucs', 'view.ucs-object', 'view.ucs-world']], ['show', ['view.model', 'view.3d', 'view.open3d', 'view.maplayers', 'view.pcattach', 'view.pointcloud', 'view.autosheet', 'view.fill', 'view.modelbg', 'view.originmark']], ['aids', AIDS]]),
       TAB_3D(['3d', 'modeling', 'solidedit', 'modify', 'views', 'visual', 'export']),
-      rtab('tools', [['measure', ['tools.dist', 'tools.area', 'tools.measuregeom', ...ORS_DRAFT.tools]], ['customize', ['tools.appload', 'tools.aliasedit', 'tools.optionkeys', ...ORS_BLOCKS.tools, 'tools.shortcuts', 'tools.compare', 'tools.history', 'tools.documents', 'tools.classes', 'tools.floors']]]),
+      rtab('tools', [['measure', ['tools.dist', 'tools.area', 'tools.measuregeom', ...ORS_DRAFT.tools]], ['customize', ['tools.appload', 'tools.script', 'tools.aliasedit', 'tools.optionkeys', ...ORS_BLOCKS.tools, 'tools.shortcuts', 'tools.compare', 'tools.history', 'tools.documents', 'tools.classes', 'tools.floors']]]),
     ],
     keys: { ...DEFAULT_KEYS },
     mouse: { wheel: 1, zoomSpeed: 1, pan2d: ['middle', 'right'], orbit3d: null },
@@ -615,6 +628,7 @@ export function hooks({ root, t }) {
     keysIn: (n) => n?.matches?.('[data-cmd-input]') && n.value === '',
     why(c, b, generic) {
       if (c.id === 'app.about' && !b && document.querySelector('[data-about]')) return '';   // ABT.1: the shell's About button exists only inside the Help panel; the event opens the same dialog
+      if (c.id === 'file.samples' && host()?.openSamples) return '';   // FX.1196: opens the dialog itself when the panel link is hidden (an empty drawing)
       if (b && (c.in3d || c.tab) && b.closest('[role="group"][hidden]') && !b.disabled && b.getAttribute('aria-disabled') !== 'true') {
         // a 2D tool while the 3D tab shows (or a 3D tool on the Model tab): prepare() switches tabs first
         if (c.tab && on3d()) return '';
@@ -623,6 +637,11 @@ export function hooks({ root, t }) {
       return generic(c, b);
     },
     async prepare(c) {
+      if (c.id === 'file.samples' && host()?.openSamples) {   // FX.1196: the link in the Drawing section is hidden on an empty drawing; call the dialog directly then
+        const b = document.querySelector(c.sel);
+        if (!b || b.closest('[hidden]') || b.disabled) { host().openSamples(); return true; }   // true = done here, the shell clicks nothing
+        return '';
+      }
       if (c.id === 'app.about' && !document.querySelector('[data-about-open]')) { window.dispatchEvent(new CustomEvent('cc-about-open')); return ''; }
       if (c.tab && on3d()) { tabBtn(1)?.click(); return (await until(() => !on3d())) ? '' : t('input.why.2d'); }
       if (c.in3d && !on3d()) { tabBtn(2)?.click(); return (await until(on3d)) ? '' : t('input.why.3d'); }

@@ -11,6 +11,11 @@
    "result": "A baseline reads back to a board with no differences; a change message with a moved hole, a moved part, a new keep-out, a removed hole and a new outline reads back to the same changes; an answer carries accepted or refused and the comment. Unverified: not checked against the IDX specification. Our own round trip only: not validated against the schema (bin/test-boardlink.mjs)"
   },
   {
+   "id": "boardlink-box",
+   "name": "A box made from a board",
+   "result": "Box size, post places and opening rectangles equal hand values for the example board; in PartCraft the pilot holes sit within 0.1 mm of the board holes, the board stands 1 mm clear of the walls, points sampled in the finished solid show the openings in the right walls at the right heights, one undo removes everything, and the saved part opens again with it (bin/test-boardlink.mjs, tools/boards/browser-boardlink.mjs)"
+  },
+  {
    "id": "boardlink-bodies",
    "name": "Bodies against the closed form",
    "result": "The triangulated board with thirty round holes and a slot has the area of the outline less the holes to 12 digits, and its body the volume of area times thickness; component boxes have footprint times height; in PartCraft the placed features are counted on the page (bin/test-boardlink.mjs, tools/boards/browser-boardlink.mjs)"

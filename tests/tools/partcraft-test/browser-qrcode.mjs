@@ -140,6 +140,32 @@ await pc((t) => window.partcraft.openText(t, 'Plate.partcraft.json'), saved); aw
 const c2 = await code();
 ok(c2.status === 'ok' && c2.f.text === c.f.text && c2.f.op === 'cut' && c2.f.size === 25 && c2.f.depth === 0.6 && Math.abs(4800 - (await volume()) - cut) < 0.01, `saved (file version ${version}), reloaded, opened: kept`);
 
+// a serial number from a property of the part, in braces
+await page.locator('[data-pprops-edit]').scrollIntoViewIfNeeded().catch(() => {});
+await pc(async () => { const P = await import('/assets/apps/partcraft/dev/part.js'), PP = await import('/assets/apps/partcraft/dev/part-props.js'); const part = P.readPart(JSON.parse(P.toJSON(window.partcraft.part))); PP.addField(part, { name: 'Serial' }); PP.setValue(part, part.props.fields[0].id, '000123'); window.partcraft.openText(P.toJSON(part), 'Plate.partcraft.json'); });
+await settle();
+const qid = (await code()).f.id;
+await pc((n) => [...document.querySelectorAll('[data-tree-id], [data-id]')].find((x) => (x.dataset.treeId || x.dataset.id) === n)?.click(), qid);
+if (!(await page.locator('[data-props] input[data-qr-text]').count())) await page.getByText('QRCode1', { exact: true }).first().click();
+await settle();
+await setText('SN-{Serial}');
+let c3 = await code();
+const reads = () => pc(() => document.querySelector('[data-props] [data-qr-reads]')?.dataset.qrReads || '');
+ok(c3.status === 'ok' && (await reads()) === 'SN-000123', `a property in braces: the panel reads "${await reads()}" ${c3.message}`);
+const v1 = await volume();
+await view('top'); await shot('6-serial-top');
+await view('iso');
+// change the property in the Properties of the part: the code follows
+await pc(() => window.partcraft.view.canvas.focus());
+await page.keyboard.press('Escape'); await settle();
+const serial = page.locator('[data-pprops] input').first();
+await serial.waitFor({ state: 'visible', timeout: 15000 });
+await serial.fill('000999'); await serial.press('Enter'); await settle();
+const v2 = await volume();
+ok(Math.abs(v2 - v1) > 0.5, `a changed property rebuilds the code: ${v1.toFixed(2)} -> ${v2.toFixed(2)} mm3`);
+await view('top'); await shot('7-serial-changed-top');
+await view('iso');
+
 // a curved face
 await openPart('cylinder', { diameter: 30, height: 40 }); await settle();
 await view('front');

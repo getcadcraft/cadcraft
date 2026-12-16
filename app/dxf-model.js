@@ -385,7 +385,8 @@ export function readDxfModel(text) {
       }
       case 'MULTILEADER': return mleader(e, g);
       case 'ACAD_TABLE': return { ...e, insert: P(10), extrusion: ext, block: String(val(g, 2) ?? ''), partial: true };
-      case '3DSOLID': case 'REGION': case 'BODY': case 'LIGHT': case 'ACAD_PROXY_ENTITY': return e;   // type only
+      case '3DSOLID': case 'REGION': case 'BODY': case 'LIGHT': return e;   // type only
+      case 'ACAD_PROXY_ENTITY': return { ...e, classId: val(g, 91), gfxGroups: g.filter(([c]) => c === 310 || c === 92 || c === 160 || c === 93) };   // MW.513: its saved picture
       default: return { ...e, type: 'UNKNOWN', dxfName: type };
     }
   }

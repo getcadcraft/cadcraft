@@ -12,11 +12,12 @@ import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
 import { insertMatrix, mApply, FONT_EM } from './geom.js';
 import { pdfInfo, pageVector } from './pdfhost.js';
-import { ltState, dashLinetype, lineweightOf, joinDrawnDashes, joinCenterDashes, hatchFromLines, findRepeats } from './pdfimport-plus.js';
+import { ltState, dashLinetype, lineweightOf, joinDrawnDashes, joinCenterDashes, hatchFromLines, findRepeats, hatchFromPattern } from './pdfimport-plus.js';
 import { patternOf, STANDARD } from './linetypes.js';
 import { addPicture, pictureBlock, freePictureName, pngFromPixels } from './pictures.js';
 import { fontName, fontInstalled } from './font.js';
 import { pdfKey, pdfsOf, pdfFrame, freePdfName, pdfBlock, findPdf, addPdf, unitScale } from './pdfmodel.js';
+import { readPdfLocation } from './pdf-geo-read.js';   // MW.793: a PDF that says where it is on the earth
 
 const def = commandRegistry.add, opt = commandRegistry.option;
 export { pdfKey, pdfsOf, pdfFrame, pdfBlock, findPdf, addPdf, unitScale };
@@ -47,18 +48,8 @@ async function askPage(c, rec) {
   return { page, w, h, info };
 }
 
-def('PDFATTACH', ['PDFATT'], async (c) => {
-  const rec = await pickPdf(c);
-  if (!rec) return;
-  const pg = await askPage(c, rec);
-  if (!pg) return;
-  const at = await c.point(t('pdf.prompt.insert', { file: rec.name }));
-  if (!at || at.option) return;
-  const def0 = unitScale(c.doc);
-  const sv = await c.number(t('pdf.prompt.scale', { default: +def0.toPrecision(6) }), { default: +def0.toPrecision(6) });
-  const s = typeof sv === 'number' && sv > 0 && sv !== +def0.toPrecision(6) ? sv : def0;   // Enter keeps the exact true-size scale
-  const ang = await c.angle(t('pic.prompt.angle'), { base: at, default: 0 });
-  const a = typeof ang === 'number' ? ang : 0;
+/** The underlay block and its insert, one undo step. */
+function attach(c, rec, pg, at, s, a) {
   const name = freePdfName(c.doc);
   c.doc.change('PDFATTACH', () => {
     c.doc.defineBlock(pdfBlock(name, { file: rec.name, page: pg.page, w: pg.w, h: pg.h, fade: 0, contrast: 50, mono: false }));
@@ -66,6 +57,48 @@ def('PDFATTACH', ['PDFATT'], async (c) => {
   });
   c.host.redraw?.();
   c.print(t('pdf.attached', { file: rec.name, page: pg.page, w: +(pg.w * s).toPrecision(5), h: +(pg.h * s).toPrecision(5) }));
+}
+
+/**
+ * MW.793: the place a page's own location gives it in this drawing, when the person wants it: → { x, y, scale, rot }, or null to
+ * attach by point, scale and angle (no location, none in the drawing, not usable, or declined), saying why in one line.
+ */
+async function placeByLocation(c, rec, page) {
+  const loc = readPdfLocation(rec.bytes, page);
+  if (!loc) return null;
+  if (!c.doc.meta.geo?.crs) { c.print(t('pdf.geo.none_here')); return null; }
+  let place = null;
+  if (!loc.unreadable && c.host.maps) {
+    try {
+      await c.host.maps.ensure();
+      const crs = c.host.maps.crs();
+      place = crs ? (await import('./plot-geo.js')).placeFromLocation(loc, crs) : null;
+    } catch { place = null; }
+  }
+  if (!place) { c.print(t('pdf.geo.unread')); return null; }
+  const k = await c.keyword(t('pdf.geo.ask'), { options: [opt('Y', t('opt.yes')), opt('N', t('opt.no'))], default: 'Y' });
+  return (k?.option || k) === 'N' ? null : place;
+}
+
+def('PDFATTACH', ['PDFATT'], async (c) => {
+  const rec = await pickPdf(c);
+  if (!rec) return;
+  const pg = await askPage(c, rec);
+  if (!pg) return;
+  const found = await placeByLocation(c, rec, pg.page);
+  if (found) {
+    attach(c, rec, pg, found, found.scale, found.rot);
+    c.print(t('pdf.geo.placed', { scale: +found.scale.toPrecision(6), rot: +((found.rot * 180) / Math.PI).toFixed(4) }));
+    return;
+  }
+  const at = await c.point(t('pdf.prompt.insert', { file: rec.name }));
+  if (!at || at.option) return;
+  const def0 = unitScale(c.doc);
+  const sv = await c.number(t('pdf.prompt.scale', { default: +def0.toPrecision(6) }), { default: +def0.toPrecision(6) });
+  const s = typeof sv === 'number' && sv > 0 && sv !== +def0.toPrecision(6) ? sv : def0;   // Enter keeps the exact true-size scale
+  const ang = await c.angle(t('pic.prompt.angle'), { base: at, default: 0 });
+  const a = typeof ang === 'number' ? ang : 0;
+  attach(c, rec, pg, at, s, a);
 }, { help: () => t('pdf.help.attach') });
 
 /**
@@ -254,13 +287,16 @@ export function importPage(vec, m, names, { maxObjects = 200000, opts = {}, doc 
   const P = (x, y) => mApply(m, { x, y });
   const flip = (m[0] * m[3] - m[1] * m[2]) < 0;
   const scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1, rot0 = Math.atan2(m[1], m[0]);
-  const entities = [], counts = { lines: 0, arcs: 0, circles: 0, polys: 0, fills: 0, texts: 0, pictures: 0, linetypes: 0, blocks: 0, refs: 0, dashed: 0, joined: 0, patterned: 0, skipped: 0 };
+  const entities = [], counts = { lines: 0, arcs: 0, circles: 0, polys: 0, fills: 0, texts: 0, pictures: 0, linetypes: 0, blocks: 0, refs: 0, dashed: 0, joined: 0, patterned: 0, skipped: 0, guessed: 0, clipped: 0, simplified: 0 };
   const pictures = [];
   let tooMany = false;
   const add = (e) => { if (entities.length >= maxObjects) { tooMany = true; return false; } entities.push(e); return true; };
   const colorFor = (hex) => (!hex || hex === '#000000' || hex === '#ffffff' ? 0 : hex);   // black/white = the layer's own ink (7 = white/black)
+  let patternHatches = 0;
   for (const sh of vec.shapes) {
     if (tooMany) break;
+    const loops = [];   // a pattern fill: one hatch over all the outlines of the path
+    let boxed = !!sh.stroke;
     for (const sub of sh.subs) {
       const ops = sub.ops;
       const isBox = ops.length >= 4 && ops.every((o) => o[0] !== 'C');
@@ -281,7 +317,11 @@ export function importPage(vec, m, names, { maxObjects = 200000, opts = {}, doc 
         }
       }
       if (pts.length < 2) continue;
-      if (sh.fill && (sub.closed || sh.subs.length)) {
+      if (sh.fill && sh.pattern) {
+        if (pts.length >= 3) {
+          loops.push(pts.flatMap((q) => [q.x, q.y]));
+        }
+      } else if (sh.fill && (sub.closed || sh.subs.length)) {
         if (pts.length >= 3 && add({ type: 'hatch', layer: names.fills, color: colorFor(sh.fill), loops: [pts.flatMap((q) => [q.x, q.y])], solid: true })) counts.fills++;
       }
       if (!sh.stroke) continue;
@@ -315,6 +355,17 @@ export function importPage(vec, m, names, { maxObjects = 200000, opts = {}, doc 
       if (pts.length === 2 && !sub.closed) { if (add({ type: 'line', ...base, x1: pts[0].x, y1: pts[0].y, x2: pts[1].x, y2: pts[1].y })) counts.lines++; continue; }
       if (add({ type: 'poly', ...base, pts, closed: !!sub.closed })) counts.polys++;
     }
+    if (loops.length) {
+      // a pattern of lines → one hatch of that pattern; anything else (or with the Hatches tick off) → the outline, so nothing is lost
+      const color = colorFor(sh.fill);
+      const h = o.hatches ? hatchFromPattern(sh.pattern, m, loops) : null;
+      if (h) { if (add({ type: 'hatch', layer: names.fills, color, loops, ...h })) patternHatches++; continue; }
+      if (!boxed) for (const l of loops) add({ type: 'poly', layer: names.lines, color, closed: true, pts: Array.from({ length: l.length / 2 }, (_, i) => ({ x: l[2 * i], y: l[2 * i + 1], b: 0 })) });
+      const xs = loops.flatMap((l) => l.filter((_, i) => !(i % 2))), ys = loops.flatMap((l) => l.filter((_, i) => i % 2));
+      const diag = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+      if (o.hatches) add({ type: 'hatch', layer: names.fills, color, loops, solid: false, pattern: 'ANSI31', pscale: +(Math.max((sh.pattern.step || 0) * scale, diag / 100) / 3.175 || 1).toPrecision(6), pangle: 0, piso: true, ox: loops[0][0], oy: loops[0][1] });
+      counts.guessed++;
+    }
   }
   for (const tx of vec.texts) {
     if (tooMany) break;
@@ -332,7 +383,10 @@ export function importPage(vec, m, names, { maxObjects = 200000, opts = {}, doc 
       const q = p.m, O = P(q[4], q[5]), W = P(q[4] + q[0], q[5] + q[1]), Hh = P(q[4] + q[2], q[5] + q[3]);
       const pic = { x: 0, y: 0, ux: (W.x - O.x) / p.w, uy: (W.y - O.y) / p.w, vx: (Hh.x - O.x) / p.h, vy: (Hh.y - O.y) / p.h, w: p.w, h: p.h };
       if (![pic.ux, pic.uy, pic.vx, pic.vy].every(Number.isFinite) || Math.hypot(pic.ux, pic.uy) === 0 || Math.hypot(pic.vx, pic.vy) === 0) { counts.skipped++; continue; }
-      pictures.push({ at: O, pic, pixels: p });
+      // a clipped picture: the clip's corners in the block's own space (the picture's lower-left corner is its origin)
+      let clip = null;
+      if (p.clip) { clip = p.clip.map(([x, y]) => { const c = P(x, y); return { x: c.x - O.x, y: c.y - O.y }; }); counts.clipped++; if (p.clipApprox) counts.simplified++; }
+      pictures.push({ at: O, pic, pixels: p, clip });
       counts.pictures++;
     }
     counts.skipped += vec.picSkipped || 0;
@@ -348,6 +402,7 @@ export function importPage(vec, m, names, { maxObjects = 200000, opts = {}, doc 
     const r = hatchFromLines(out, { tol: 0.05 * scale });
     out = r.entities; counts.patterned = r.hatches;
   }
+  counts.patterned += patternHatches;
   if (o.repeats) {
     const r = findRepeats(out, { tol: 0.05 * scale, taken: new Set([...(doc?.blocks?.keys() || [])]) });
     out = r.entities; blocks = r.blocks; skippedRepeats = r.skipped; counts.blocks = r.blocks.length; counts.refs = r.refs;
@@ -411,6 +466,9 @@ def('PDFIMPORT', ['PDFIM'], async (c) => {
   c.print(t('pdf.imported', { file: rec.name, page: pg.page, lines: n.lines, polys: n.polys, arcs: n.arcs + n.circles, fills: n.fills, texts: n.texts }));
   c.print(t('pdf.import.more', { pictures: n.pictures, linetypes: n.linetypes, blocks: n.blocks, refs: n.refs, joined: n.joined, skipped: n.skipped }));
   if (n.patterned) c.print(t('pdf.import.hatches', { n: n.patterned }));
+  if (n.guessed) c.print(t(importOpts.hatches ? 'pdf.import.patternguess' : 'pdf.import.patternoff', { n: n.guessed }));
+  if (n.clipped) c.print(t('pdf.import.clipped', { n: n.clipped }));
+  if (n.simplified) c.print(t('pdf.import.clipsimple', { n: n.simplified }));
   if (nothing) c.print(t('pdf.import.novector'));
   if (built.skippedRepeats) c.print(t('pdf.import.repeatlimit'));
   if (built.tooMany) c.print(t('pdf.import.toomany'));
@@ -430,12 +488,12 @@ function addAll(c, built, names) {
   let seq = 0;
   for (const p of built.pictures || []) {
     const bytes = !p.pixels.rgb ? null : pngFromPixels({ w: p.pixels.w, h: p.pixels.h, rgb: p.pixels.rgb, alpha: p.pixels.alpha });
-    if (!bytes) { built.counts.pictures--; built.counts.skipped++; continue; }
+    if (!bytes) { built.counts.pictures--; built.counts.skipped++; if (p.clip) built.counts.clipped--; continue; }
     const file = (names.lines + '-' + (++seq) + '.png').replace(/[\\/:*?"<>|]/g, '_');
     const rec = addPicture(doc, file, bytes);
-    if (rec.error) { built.counts.pictures--; built.counts.skipped++; continue; }
+    if (rec.error) { built.counts.pictures--; built.counts.skipped++; if (p.clip) built.counts.clipped--; continue; }
     const name = freePictureName(doc);
-    doc.defineBlock(pictureBlock(name, { file: rec.name, ...p.pic }));
+    doc.defineBlock(pictureBlock(name, { file: rec.name, ...p.pic }, p.clip));
     const added = doc.add({ type: 'insert', layer: names.lines, color: null, block: name, x: p.at.x, y: p.at.y, sx: 1, sy: 1, rot: 0 });
     built.ids.push(added?.id ?? added);
   }
@@ -483,7 +541,7 @@ function scaleGeom(e, about, f) {
     case 'line': return { ...e, x1: sx(e.x1), y1: sy(e.y1), x2: sx(e.x2), y2: sy(e.y2) };
     case 'circle': case 'arc': return { ...e, cx: sx(e.cx), cy: sy(e.cy), r: e.r * f };
     case 'poly': return { ...e, pts: e.pts.map((p) => ({ ...p, x: sx(p.x), y: sy(p.y) })) };
-    case 'hatch': return { ...e, loops: e.loops.map((l) => l.map((v, i) => (i % 2 ? sy(v) : sx(v)))) };
+    case 'hatch': return { ...e, loops: e.loops.map((l) => l.map((v, i) => (i % 2 ? sy(v) : sx(v)))), ...(e.solid ? {} : { pscale: +((e.pscale || 1) * f).toPrecision(6), ox: sx(e.ox || 0), oy: sy(e.oy || 0) }) };   // a pattern's spacing and origin too
     case 'text': return { ...e, x: sx(e.x), y: sy(e.y), h: e.h * f };
     case 'insert': return { ...e, x: sx(e.x), y: sy(e.y), sx: (e.sx || 1) * f, sy: (e.sy || 1) * f };
     default: return e;

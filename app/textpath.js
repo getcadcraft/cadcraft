@@ -7,7 +7,11 @@
  *
  *   pathOf(e) → { segs, closed, kind } | null            a line, arc, circle, polyline (with arcs), spline or ellipse
  *   layoutText(path, chars, widths, o) → { glyphs: [{ ch, x, y, rot }], reversed } | { error: 'long' | 'tight' | 'empty', need?, have? }
- *       o: { h, side: 'above' | 'below', offset, just: 'left' | 'center' | 'right' | 'fit', spacing, flip, at: {x, y} | null }
+ *       o: { h, side: 'above' | 'below', offset, just: 'left' | 'center' | 'right' | 'fit', spacing, flip, at: {x, y} | null,
+ *            keep: true = the text runs the way the curve is drawn (api.text.onPath; the command reads open curves left to right),
+ *            start: { frac: 0..1 } | { dist } = where along the curve the text starts (`just`: 'left' starts there, 'center' is centered on it,
+ *            'right' ends there; a closed curve counts from its first point; without it the whole curve / the top of a closed one) }
+ *   textPathEntities(path, chars, widths, proto, o, base) → { glyphs, reversed, overlap, entities } | { error, need?, have? }   (the TEXTPATH command and api.text.onPath build with it)
  *   splitText(s) → the characters as a person counts them (%%d, %%p, %%c read as °, ±, Ø) · needsShaping(s)
  *
  * Lengths along the curve are measured where the middle of the letters runs (`mid` from the curve), not on the curve itself:
@@ -154,6 +158,7 @@ export function layoutText(path, chars, widths, o) {
   let reversed = false;
   if (path.closed) reversed = signedArea(segs) > 0;
   else { const a = pointOn(segs[0], 0), b = pointOn(segs.at(-1), 1), tol = 1e-9 * Math.max(1, total(segs)); reversed = b.x < a.x - tol || (Math.abs(b.x - a.x) <= tol && b.y < a.y); }
+  if (o.keep) reversed = false;
   if (o.flip) reversed = !reversed;
   if (reversed) segs = reverseSegs(segs);
   segs = measure(segs, base + o.h / 2, path.closed);
@@ -165,7 +170,11 @@ export function layoutText(path, chars, widths, o) {
   const need = sum + gapC * (n - 1);
   if (just === 'fit' ? sum > have * (1 + 1e-9) : need > have * (1 + 1e-9)) return { error: 'long', need: just === 'fit' ? sum : need, have };
   let u;
-  if (path.closed) {
+  const s0 = o.start && Number.isFinite(o.start.frac) ? o.start.frac * have : o.start && Number.isFinite(o.start.dist) ? o.start.dist : null;
+  if (s0 !== null) {
+    u = just === 'right' ? s0 - need : just === 'center' ? s0 - need / 2 : s0;
+    if (!path.closed && (u < -1e-9 * have || u + need > have * (1 + 1e-9))) return { error: 'long', need, have: Math.max(0, have - Math.max(u, 0)) };
+  } else if (path.closed) {
     const a = runBefore(segs, o.at ? nearest(segs, o.at) : topOf(segs));
     u = just === 'right' ? a - need : just === 'center' ? a - need / 2 : a;
   } else u = just === 'right' ? have - need : just === 'center' || (just === 'fit' && n === 1) ? (have - need) / 2 : 0;
@@ -181,6 +190,16 @@ export function layoutText(path, chars, widths, o) {
     glyphs.push({ ch: chars[i], x: p.x - Math.sin(p.ang) * base, y: p.y + Math.cos(p.ang) * base, rot: rot > TAU - 1e-12 ? 0 : rot });
   }
   return glyphs.length ? { glyphs, reversed, overlap: gapC < -0.25 * (sum / n) } : { error: 'empty' };
+}
+
+/**
+ * The TEXT objects of a text along a curve, as the TEXTPATH command makes them (one per letter, centered on its own point, turned to the curve).
+ * `proto` = the text's own properties (type 'text', h, wf, style, font …); `base` = the properties every object gets (layer, color …).
+ */
+export function textPathEntities(path, chars, widths, proto, o, base = {}) {
+  const r = layoutText(path, chars, widths, o);
+  if (r.error) return r;
+  return { ...r, entities: r.glyphs.map((g) => ({ ...base, ...proto, x: g.x, y: g.y, rot: g.rot, s: g.ch, ha: 'center', va: 'baseline' })) };
 }
 
 /** Right-to-left and Arabic-script letters join and reorder; one object per letter would break them. */

@@ -42,9 +42,9 @@ import { nameProblem, evaluateVars } from './params.js';
 
 import { t } from './i18n.js';
 const TAU = Math.PI * 2;
-const UNIT_MM = { '': 1, millimeters: 1, centimeters: 10, meters: 1000, inches: 25.4, feet: 304.8, yards: 914.4, mils: 0.0254, microinches: 0.0000254 };
+const UNIT_MM = { '': 1, millimeters: 1, centimeters: 10, meters: 1000, inches: 25.4, feet: 304.8, yards: 914.4, mils: 0.0254, microinches: 0.0000254, ussurveyfeet: 1200000 / 3937 };
 // swLengthUnit_e: swMM 0, swCM 1, swMETER 2, swINCHES 3, swFEET 4
-const SW_UNIT = { '': 0, millimeters: 0, centimeters: 1, meters: 2, inches: 3, feet: 4 };
+const SW_UNIT = { '': 0, millimeters: 0, centimeters: 1, meters: 2, inches: 3, feet: 4, ussurveyfeet: 4 };
 // swUserPreferenceIntegerValue_e.swUnitsLinear = 41 · swUserPreferenceStringValue_e.swDefaultTemplatePart = 8 ·
 // swUserPreferenceToggle_e.swInputDimValOnCreate = 10 · swUserPreferenceOption_e.swDetailingNoOptionSpecified = 0
 export const SW_CONST = { swUnitsLinear: 41, swDefaultTemplatePart: 8, swInputDimValOnCreate: 10, swDetailingNoOptionSpecified: 0 };

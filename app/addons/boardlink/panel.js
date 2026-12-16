@@ -7,7 +7,8 @@
  * mountPanel(root, host) → { session(), board(), openText(name, text, mode), openFiles(files, mode), example(), propose(changes, note), decide(id, accept, comment),
  *                            setSide(side), files(), refresh(), unmount() }
  * host = { t(key, vars), storage: { get, set, remove }, download(name, text, type), state: { session, side } (kept by main.js across re-renders),
- *          side 'mechanical' | 'electrical' (the host's own side), actions: [{ id, label, icon, run(ctx) → text | Promise }], notes?: [text] }
+ *          side 'mechanical' | 'electrical' (the host's own side), actions: [{ id, label, icon, run(ctx) → text | Promise }], notes?: [text],
+ *          box?: { screws, make(ctx, plan) → text } (only PartCraft gives it: the "Box for this board" section, MW.871) }
  * ctx for an action = { board (a Board copy of the agreed state), session, setBoard(board, text) (a new baseline), bodies(axes) }.
  */
 import { readBoard } from './lib/board.js';
@@ -20,6 +21,7 @@ import { writeStepBoard } from './lib/stepout.js';
 import { designSink, sinkGeometry, sinkPrisms, sinkTop, thermalHandoff, MATERIALS } from './lib/heatsink.js';
 import { checkEnclosure } from './lib/clearance.js';
 import { prismMesh } from './lib/enclosure.js';
+import { planBox, postCandidates, cornerHoles, courtyardBox, BOX_DEFAULTS, MAX_POSTS } from './boxplan.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 function el(tag, attrs = {}, ...kids) {
@@ -39,6 +41,9 @@ const CSS = `
 .bl-field>span{font-size:.85em;opacity:.85}
 .bl-panel input.form-control,.bl-panel select.form-select,.bl-panel textarea.form-control{background-color:#fff;color:#111;font-size:inherit}
 .bl-wide{grid-column:1/-1}
+.bl-head{font-weight:600;margin:.4rem 0 .1rem}
+.bl-ticks{display:grid;gap:.1rem;max-height:11rem;overflow:auto}
+.bl-tick{display:flex;gap:.4rem;align-items:flex-start;min-width:0}
 .bl-note{margin:.2rem 0;font-size:.85em;opacity:.9}
 .bl-warn{color:#b45309}
 .bl-row{display:flex;flex-wrap:wrap;gap:.35rem;margin:.3rem 0}
@@ -136,6 +141,63 @@ export function mountPanel(root, host) {
     if (c.kind === 'keepout-change') return t('boardlink.ch.keepout_change', { id: c.id });
     if (c.kind === 'keepout-remove') return t('boardlink.ch.keepout_remove', { id: c.id });
     return t('boardlink.ch.part_move', { ref: c.ref, to: p2([c.to.x, c.to.y]), rot: fx(c.to.rot ?? 0), side: t('boardlink.side.' + (c.to.side || 'top')) });
+  }
+
+  // ---- the box for this board (MW.871): what was typed and picked, kept in the host's state
+  const bx = st.bx || (st.bx = { gap: String(BOX_DEFAULTS.gap), postH: '', wall: String(BOX_DEFAULTS.wall), floor: String(BOX_DEFAULTS.floor), lid: BOX_DEFAULTS.lid, clearance: String(BOX_DEFAULTS.clearance), holes: null, open: [], sig: '' });
+  const boxOpts = () => {
+    const n = (v) => { const s = String(v ?? '').trim().replace(',', '.'); return s === '' ? NaN : Number(s); };
+    return { gap: n(bx.gap), wall: n(bx.wall), floor: n(bx.floor), clearance: n(bx.clearance), lid: bx.lid, postH: String(bx.postH).trim() === '' ? null : n(bx.postH), holes: bx.holes, open: bx.open, screws: host.box.screws };
+  };
+  /** What the numbers typed give, in words, redrawn in place (typing and ticking never rebuild the panel). */
+  function boxPreview(node) {
+    const b = board(), P = planBox(b, boxOpts()), out = [], line = (text, warn = false, key = '') => out.push(el('p', { className: 'bl-note' + (warn ? ' bl-warn' : ''), 'data-bl-box': key }, text));
+    if (!P.ok) line(t('boardlink.box.bad', { what: P.bad.map((k) => t('boardlink.box.bad.' + k)).join(', ') }), true, 'bad');
+    else {
+      line(t('boardlink.box.size', { l: fx(P.length, 2), w: fx(P.width, 2), h: fx(P.height, 2), post: fx(P.postH, 2) }), false, 'size');
+      if (P.raised) line(t('boardlink.box.post_raised', { h: fx(P.tallestUnder, 2) }), true, 'raised');
+      else if (bx.postH === '' && P.tallestUnder > 0) line(t('boardlink.box.post_cover', { h: fx(P.tallestUnder, 2), post: fx(P.postH, 2) }), false, 'cover');
+      if (P.standIns.length) line(t('boardlink.box.standins', { refs: P.standIns.slice(0, 12).join(', ') }), false, 'standins');
+      line(P.posts.length ? t('boardlink.box.posts', { n: P.posts.length, screw: P.screw, d: fx(P.postD, 2) }) : t('boardlink.box.no_posts'), !P.posts.length, 'posts');
+      for (const s of P.skipped) if (s.why !== 'few') line(t('boardlink.box.skip.' + s.why, { id: holeName(b, s.id) }), true, 'skip');
+      if (P.underHit.length) line(t('boardlink.box.under_hit', { refs: P.underHit.join(', ') }), true, 'underhit');
+      for (const q of P.openings) line(t('boardlink.box.opening', { ref: q.ref, wall: t('boardlink.box.wall.' + q.wall), w: fx(q.along, 2), h: fx(q.high, 2) }), false, 'opening');
+      for (const q of P.refused) line(t('boardlink.box.not_at_wall', { ref: q.ref, mm: fx(q.dist, 2) }), true, 'refused');
+      if (P.intrudes.length) line(t('boardlink.box.intrudes', { refs: P.intrudes.join(', ') }), true, 'intrudes');
+    }
+    node.replaceChildren(...out);
+    return P;
+  }
+  const holeName = (b, id) => { const h = postCandidates(b).find((q) => q.id === id); return h ? fx(h.x, 2) + ', ' + fx(h.y, 2) : id; };
+  function boxSection(b) {
+    const sig = JSON.stringify([postCandidates(b).map((h) => [h.id, h.x, h.y, h.d]), b.parts.map((p) => [p.ref, p.x, p.y, p.rot, p.side])]);
+    if (bx.sig !== sig) { bx.sig = sig; bx.holes = null; bx.open = bx.open.filter((r) => b.part(r)); }
+    const view = el('div', { 'data-bl-out': 'box', 'aria-live': 'polite' }), redraw = () => boxPreview(view);
+    const num_ = (key, label) => el('label', { className: 'bl-field' }, el('span', {}, label), el('input', { className: 'form-control form-control-sm', 'data-bl': 'box-' + key, value: bx[key], inputmode: 'decimal', placeholder: key === 'postH' ? t('boardlink.box.auto') : null, oninput: (e) => { bx[key] = e.target.value; redraw(); } }));
+    const tick = (attr, value, checked, text, onchange) => el('label', { className: 'bl-tick' }, el('input', { type: 'checkbox', className: 'form-check-input', [attr]: value, checked, onchange }), el('span', {}, text));
+    const chosen = new Set(bx.holes === null ? cornerHoles(b) : bx.holes);
+    const holes = postCandidates(b).slice(0, 80).map((h) => tick('data-bl-hole', h.id, chosen.has(h.id), t('boardlink.box.hole', { x: fx(h.x, 2), y: fx(h.y, 2), d: fx(h.d, 2) }), (e) => {
+      const set = new Set(bx.holes === null ? cornerHoles(b) : bx.holes);
+      if (e.target.checked) { if (set.size >= MAX_POSTS) { e.target.checked = false; say(t('boardlink.box.six', { n: MAX_POSTS }), true); return; } set.add(h.id); } else set.delete(h.id);
+      bx.holes = [...set]; redraw();
+    }));
+    const parts = b.parts.slice(0, 200).map((p) => tick('data-bl-open', p.ref, bx.open.includes(p.ref), p.ref + ' ' + (p.part || p.value || p.footprint || ''), (e) => {
+      bx.open = bx.open.filter((r) => r !== p.ref); if (e.target.checked) bx.open.push(p.ref); redraw();
+    }));
+    const lid = el('select', { className: 'form-select form-select-sm', 'data-bl': 'box-lid', onchange: (e) => { bx.lid = e.target.value; redraw(); } }, ['plug', 'flat'].map((v) => el('option', { value: v, selected: bx.lid === v }, t('boardlink.box.lid.' + v))));
+    const make = async () => {
+      const P = redraw(); if (!P.ok) { say(t('boardlink.box.bad', { what: P.bad.map((k) => t('boardlink.box.bad.' + k)).join(', ') }), true); return; }
+      try { say(t('boardlink.working')); say(String(await host.box.make(actionCtx(), P))); } catch (err) { say(String(err && err.message ? err.message : err), true); }
+    };
+    const kids = [el('p', { className: 'bl-note' }, t('boardlink.box.help')),
+      el('div', { className: 'bl-grid' }, num_('gap', t('boardlink.box.f.gap')), num_('postH', t('boardlink.box.f.posth')), num_('wall', t('boardlink.box.f.wall')), num_('floor', t('boardlink.box.f.floor')),
+        el('label', { className: 'bl-field' }, el('span', {}, t('boardlink.box.f.lid')), lid), num_('clearance', t('boardlink.box.f.clearance'))),
+      el('p', { className: 'bl-head' }, t('boardlink.box.holes')), holes.length ? el('div', { className: 'bl-ticks' }, holes) : el('p', { className: 'bl-note' }, t('boardlink.box.no_holes')),
+      el('p', { className: 'bl-head' }, t('boardlink.box.parts')), parts.length ? el('div', { className: 'bl-ticks' }, parts) : el('p', { className: 'bl-note' }, t('boardlink.none.parts')),
+      view, el('div', { className: 'bl-row' }, btn(t('boardlink.box.make'), 'box-seam', make, { 'data-bl-act': 'make-box' })),
+      el('p', { className: 'bl-note' }, t('boardlink.box.note'))];
+    boxPreview(view);
+    return kids;
   }
 
   // ---- files in
@@ -253,6 +315,7 @@ export function mountPanel(root, host) {
     kids.push(fold('board', isOpen('board', true), sec1));
     kids.push(el('p', { role: 'status', className: 'bl-note', 'aria-live': 'polite' }, status));
     if (b) {
+      if (host.box) kids.push(fold('box', isOpen('box', false), boxSection(b)));
       // propose
       const g = [];
       g.push(field('side', t('boardlink.f.side'), el('select', { className: 'form-select form-select-sm', 'data-bl': 'myside', onchange: (e) => { st.side = e.target.value; keep(); render(); } }, SIDES.map((s) => el('option', { value: s, selected: st.side === s }, t('boardlink.by.' + s))))));

@@ -3,7 +3,7 @@ title: PDF underlays and PDF import
 summary: Put a PDF page under your drawing to trace and plot it, or turn the page's lines and text into drawing objects.
 section: tasks
 order: 135
-keywords: pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, underlay, trace, import pdf, scan, floor plan, fade, clip, layers, snap, open pdf
+keywords: geospatial pdf, location, georeferenced, pdf, pdfattach, pdfimport, pdfclip, pdfadjust, pdflayers, underlay, trace, import pdf, scan, floor plan, fade, clip, layers, snap, open pdf
 ---
 
 ## Two ways to bring in a PDF page
@@ -21,6 +21,12 @@ Opening a PDF with {{ui:Open}} asks which of the two you want.
 4. Press {{key:Enter}} for no turn, or type an angle.
 
 The page is an object like a block reference: move, rotate, scale, copy, erase and put it on a layer. Switch its layer off and it disappears. Zoom in and the page is drawn again sharply.
+
+## Place by the PDF's location
+
+Some PDFs say where on the earth their page is (a geospatial PDF, such as a plot made with [the location ticked](topic:plot-pdf#put-the-location-in-the-pdf)). When the drawing has a location too, `PDFATTACH` asks, after the page: {{ui:Place by the PDF's location?}} Press {{key:Enter}} for {{ui:Yes}}: the insertion point, scale and turn are worked out from the file, and you are not asked for them. Choose {{ui:No}} to give them yourself. {{key:Mod+Z}} takes the attach back in one step.
+
+If the drawing has no location, or the file's location cannot be used, one line says so and the usual questions follow. CadCraft reads the standard form with an EPSG number or WKT text, one area to a page, on a page that is not rotated, and only where the file stores that part plainly (not packed into compressed objects): many PDFs from map programs store it packed, and are then attached by point without a word about a location. If the PDF's coordinate system differs from the drawing's, its corners are converted; CadCraft applies no more datum accuracy than its coordinate-system list has. `PDFIMPORT` does not use the location.
 
 ## Trace it
 
@@ -44,20 +50,22 @@ A DWG or DXF 2000 keeps the underlay as a link: the file's name, the page, where
 2. Click where the page's lower-left corner goes.
 3. Press {{key:Enter}} for true size, type a scale, or choose **Two points**: the page is drawn at true size, then you click two points of a distance you know and type the real distance; everything is scaled to match.
 
-Lines become lines and polylines, circles and arcs are recognized, filled shapes become solid hatches, and text becomes text on a layer ending in `-TEXT`. It is one undo step. When it is done, a line counts what it made: lines, polylines, arcs, fills, texts, pictures, linetypes made, blocks and their references, and what was left out.
+Lines become lines and polylines, circles and arcs are recognized, filled shapes become solid hatches (pattern fills become pattern hatches, below), and text becomes text on a layer ending in `-TEXT`. It is one undo step. When it is done, a line counts what it made: lines, polylines, arcs, fills, texts, pictures, linetypes made, blocks and their references, and what was left out.
 
 At the scale question, choose **Options** to switch these on or off (the choice stays for the session):
 
-- **Pictures** (on): every picture on the page comes in as a picture object at its place, size and turn, kept inside the drawing. Pictures the page cannot give as plain pixels, and stencil masks, are left out and counted. A clip on a picture is not kept.
+- **Pictures** (on): every picture on the page comes in as a picture object at its place, size and turn, kept inside the drawing. Pictures the page cannot give as plain pixels, stencil masks and pictures clipped away entirely are left out and counted. A picture under a clip path (a rectangle, a polygon or a curve) comes in with that clip, as `IMAGECLIP` would make it, and you can change or remove it with `IMAGECLIP`. A clip made of several pieces, or one too complex to keep exactly, is simplified and the line says so. DWG and DXF 2000 and later keep each picture's place, size and clip, but not its pixels: the file holds only a picture name, and saving does not write the picture files. When you reopen such a drawing, the pictures show as frames with their names. Keep the PDF: to have the pictures again, import the page again.
 - **Dashed lines** (on): a path with a dash pattern becomes one line or polyline with the nearest standard linetype (dashed, hidden, center, dot…), at its own linetype scale; a pattern none of them fits is made as a linetype named `PDF-1`, `PDF-2`…
 - **Lineweights** (on): the stroke width becomes the nearest standard lineweight. A hairline keeps its layer's weight.
 - **Join drawn dashes and center lines** (on): short lines on one straight line, with even dashes and even gaps, the same colour and width (at least four of them), become one line with a dashed linetype. Pieces drawn long, short, long, short with even gaps become one line with a center linetype. Uneven gaps, other colours or widths, and other patterns are left as they are.
 - **Text styles** (on): text keeps its font as a text style named `PDF-` and the font's name, when this computer has that font; otherwise it is drawn in the usual face.
-- **Line patterns as hatches** (on): a closed outline filled with evenly spaced parallel lines that end on it (at least four, spacing equal within 4 %, the spacing under a third of the outline's short side) becomes one hatch you can pick and edit: ANSI31 when the lines run at 45°, otherwise LINE turned to their angle; two sets across each other become NET or ANSI37. The pattern lines are folded into the hatch and the outline stays. Anything else stays lines. Patterned fills the PDF holds as a pattern (not as lines) are not turned into hatches yet; they come in as solid.
+- **Line patterns as hatches** (on): a closed outline filled with evenly spaced parallel lines that end on it (at least four, spacing equal within 4 %, the spacing under a third of the outline's short side) becomes one hatch you can pick and edit: ANSI31 when the lines run at 45°, otherwise LINE turned to their angle; two sets across each other become NET or ANSI37. The pattern lines are folded into the hatch and the outline stays. Anything else stays lines. A fill the PDF holds as a repeating pattern of straight, unbroken lines (one set, or two equal sets across each other) becomes one hatch with the same angle and spacing inside the filled outline. A pattern that cannot be read that way (dots, curves, dashes, pictures, color gradients, unequal sets) comes in as the outline with a standard ANSI31 hatch, and the line says how many: check those. With this option off, pattern fills come in as outlines only.
 - **Find repeated shapes** (off): groups of lines, arcs, circles and polylines that touch each other and have the same shape, moved or turned (not mirrored), at three or more places, become one block `PDF-B1`, `PDF-B2`… with a reference at each place. A group needs two or more objects made of at least three pieces. Shapes that touch other lines are part of that bigger group. A page with more than 60 000 objects is not searched, and the line says so.
 
 A scan (a page that is only a picture) comes in as the picture; the line says no vector objects were found.
 
 PDFs are read as untrusted files: no scripts run, and a very large page is cut short and said so.
+
+If the page's lettering came in as loose lines and arcs rather than text, select it and use {{cmd:TXTRECOVER}}: see [Turn lettering drawn as lines back into text](topic:text-from-lines). It cannot read joined script, or hatched, filled or overlapping lettering.
 
 The sizes on an imported page are loose lines, arrow heads and numbers. {{cmd:DIMREBUILD}} turns them into dimensions again, with a list to check first: see [Make dimensions again from loose pieces](topic:dimensions#make-dimensions-again-from-loose-pieces).

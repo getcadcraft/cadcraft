@@ -16,6 +16,8 @@ If you have drafted before, read [Coming from other drafting software](topic:com
 
 Type `TOUR` (or click {{ui:Take the tour}} on the start card, or {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Take the tour again}}). Six short steps in a box over the drawing: draw a line and a circle, move it, trim it, erase something and dimension it. Each step finishes when you do it, and you can skip a step or the whole tour. It starts by itself only the first time. The [cheat sheet](topic:cheat-sheet) has the 40 commands you will use most, and the [command map](topic:command-map) every command there is.
 
+**Recent files on the start card** appear as tiles with a small picture of each drawing as it looked at its last save; the two buttons beside {{ui:Recent files}} switch to a plain list and back. The pictures stay on this computer, are never sent anywhere, and go when you take a file off the list. {{ui:Add a description}} under a tile or row takes one line of your own words (up to 200 characters); it is kept with that file's entry on this computer only, not written into the file. Files are listed in Chrome, Edge and CadCraft Studio; where saving is a download, the picture goes to the file you opened. Press Enter to keep a description, or Escape to leave it as it was. The start screen shows the six newest files and remembers for each app whether you chose tiles or the list. A file not saved since the pictures arrived shows a plain icon until its next save.
+
 ## What you need
 
 - A recent Chrome, Edge, Firefox or Safari on a Mac, Windows or Linux computer. See [Browsers and platforms](common:browsers).

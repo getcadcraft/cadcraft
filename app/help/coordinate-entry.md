@@ -6,17 +6,19 @@ order: 30
 keywords: dynamic input, dyn, f12, tab, coordinates, absolute, relative, polar, @, direct distance, angle, degrees, last point, lastpoint, typing points, input, arithmetic, calculation, calculator, cal, plus, fraction, expression
 ---
 
+A command is typed by its English name or an alias, or, with CadCraft in another language, by the name its button shows: see [Command names in your language](topic:command-aliases).
+
 ## Points
 
 When the prompt asks for a point, type one of these and press {{key:Enter}}:
 
 | You type | Meaning | Example |
 |---|---|---|
-| `x,y` | Absolute: measured from the origin 0,0 | `2500,1200` |
-| `#x,y` | Also absolute (accepted for habit) | `#2500,1200` |
+| `x,y` | The first point of a command: measured from the origin 0,0. For the next points, from the last point (the default; see below) | `2500,1200` |
+| `#x,y` | Always absolute: measured from the origin 0,0, whatever the setting | `#2500,1200` |
 | `@dx,dy` | Relative: across and up from the last point | `@600,0` |
 | `@d<a` | Relative polar: distance and angle from the last point | `@1500<45` |
-| `d<a` | Absolute polar: distance and angle from the origin | `3000<90` |
+| `d<a` | Polar, like `x,y`: from the origin for a first point, from the last point after it by default; `#d<a` is always from the origin | `3000<90` |
 | a single number | Direct distance: that far from the base point, toward the crosshair | `1200` |
 | `*x,y`, `@*dx,dy` | World coordinates while a UCS is set | `*0,0` |
 
@@ -31,6 +33,18 @@ Rules:
 - Do not type spaces: {{key:Space}} sends the line, like {{key:Enter}}.
 - Numbers may use exponents: `1e3` is 1000.
 - No units are typed, and no feet-and-inch notation. Type plain numbers in drawing units.
+
+## Typed `x,y` after the first point
+
+By default a plain `x,y` (or `d<a`) typed for the second and later points of a command is measured from the **last point**, and the command history shows it as `@x,y`. Type `#` first to measure from the origin (`#2500,1200`). Scripts, LISP and macros always use the origin.
+
+You can change this in {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Keys and commands}}, {{ui:Typed coordinates after the first point}}:
+
+- {{ui:From the last point}}: the default, as described above.
+- {{ui:From the origin}}: a plain `x,y` is always absolute; use `@` for the last point.
+- {{ui:Follow dynamic input}}: with {{ui:Dyn}} on, from the last point; with Dyn off, from the origin.
+
+Example, with the default: {{cmd:LINE}}, `1000,1000`, `2000,1000` draws a line from 1000,1000 to 3000,2000. Type `#2000,1000` for the second point to end it at 2000,1000.
 
 ## The last point
 

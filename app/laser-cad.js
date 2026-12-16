@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * laser-cad.js — CadCraft's Laser panel (0.7 SU.772; session `laser-cad` mounting make-07's lib/laser panel, a copy in
- * laser/ written by tools/laser/sync.mjs). Command LASER (View › More › Laser…). A panel over the drawing, as Align and
+ * laser/ written by tools/laser/sync.mjs). Variable text (MW.383): the model's texts reach the panel through laser-text.js. Command LASER (View › More › Laser…). A panel over the drawing, as Align and
  * distribute: the drawing stays live, and the preview follows every edit. The settings are kept in the drawing (`doc.meta.laser`,
  * each change one undo step).
  *
@@ -12,6 +12,8 @@
  *       hatch → its closed boundary loops · picture (pictures.js) → { layer, x, y, w, h, pw, ph, gray } when it lies square
  *     skipped = { kind: count } of what is not sent: text, dimension, leader, point, xline, picture-turned, picture-missing,
  *     picture-loading; only = a Set of ids (the selection) or null; gray(rec) → { pw, ph, gray } | null (not loaded yet)
+ *   textEntities(doc, { only }) → [{ layer, words, e }]   MW.383: the model's text objects on layers that show (not the text inside blocks,
+ *     block attributes or dimension text); laser-text.js turns them into paths (loaded with the panel: it brings the fonts' code)
  *   installLaser({ stage, doc, view, host, el, t, print, ask, focusCommandLine }) → { open(), close(), node, panel }
  *     MW.143: a Cut check finding zooms the drawing beside the panel and is marked in red on the overlay (never saved or plotted)
  *     sets nothing on host itself: cadcraft.js keeps it as host.laserUi (loaded on first use by host.laserPanel)
@@ -147,6 +149,17 @@ export function drawingInput(doc, { only = null, gray = null, tol = 0.01 } = {})
   return { shapes, pictures, layers: names, skipped, mmPer: per };
 }
 
+export function textEntities(doc, { only = null } = {}) {
+  const out = [];
+  const shows = (name) => { const l = doc.layers.get(name); return !l || (l.on && !l.frozen); };
+  for (const e of doc.model.values()) {
+    if (e.type !== 'text' || e.invisible || e.picName || e.pdfName || (only && !only.has(e.id)) || (doc.visible && !doc.visible(e))) continue;
+    const layer = e.layer || '0';
+    if (shows(layer) && String(e.s).trim()) out.push({ layer, words: String(e.s), e });
+  }
+  return out;
+}
+
 const MAX_PX = 2048;   // a picture is read at most this many pixels on its long side (the laser's lines are coarser)
 const grays = new WeakMap();
 /** A loaded picture → { pw, ph, gray } (0 black … 255 white, row 0 on top; transparent counts as white, its fade lightens it). */
@@ -230,7 +243,13 @@ export function installLaser({ stage, doc, view, host, el, t, print, ask, focusC
     cache = null;
     return name;
   }
+  let textCache = null;      // MW.383: the text objects, read once per state of the drawing (the panel asks often)
+  const texts = () => { const v = version(); if (!textCache || textCache.v !== v) textCache = { v, list: textEntities(doc, { only: only && host.selection?.size ? host.selection : null }) }; return textCache.list; };
+  let shapesOfText = null;   // MW.383: null until laser-text.js is here (the panel then says the letters are being read)
+  import('./laser-text.js').then((m) => { shapesOfText = m.textShapes(doc, onPicture); onPicture(); });
   const panel = laserPanel({
+    texts,   // MW.383
+    textShapes: (entry, words) => (shapesOfText ? shapesOfText(entry, words) : null),
     el, t,
     cls: { block: 'cc-laser-block', note: 'cc-note', head: 'cc-laser-head', table: 'cc-laser-table', btn: 'btn-line btn-sm-cc', primary: 'btn-plot btn-sm-cc', link: 'btn-link-cc', select: 'cc-select', input: 'cc-input', error: 'cc-note' },
     job: () => doc.meta.laser || {},
@@ -253,9 +272,10 @@ export function installLaser({ stage, doc, view, host, el, t, print, ask, focusC
   function render() {
     if (!node || node.hidden) return;
     const inp = input();
+    const burnt = panel.textsSent();   // MW.383: texts that are burned are not "not sent"
     const notes = [];
     notes.push(el('p', { className: 'cc-note', dataset: { laserUnits: '' } }, inp.mmPer ? t('cclaser.units', { mm: String(Math.round(inp.mmPer * 1e6) / 1e6) }) : t('cclaser.units-none')));
-    for (const [kind, n] of Object.entries(inp.skipped)) notes.push(el('p', { className: 'cc-note', dataset: { laserSkipped: kind } }, t('cclaser.skipped.' + kind, { n })));
+    for (const [kind, all] of Object.entries(inp.skipped)) { const n = kind === 'text' ? all - burnt : all; if (n > 0) notes.push(el('p', { className: 'cc-note', dataset: { laserSkipped: kind } }, t('cclaser.skipped.' + kind, { n }))); }
     const onlyBox = el('label', { className: 'lp-check' },
       el('input', { type: 'checkbox', checked: only, dataset: { laserOnly: '' }, onchange: (e) => { only = e.target.checked; schedule(); } }),
       el('span', {}, host.selection?.size ? t('cclaser.only', { n: host.selection.size }) : t('cclaser.only-none')));
@@ -264,7 +284,7 @@ export function installLaser({ stage, doc, view, host, el, t, print, ask, focusC
     if (focusKey) body.querySelector(`[data-lp="${focusKey}"]`)?.focus();
   }
   function schedule() { clearTimeout(timer); timer = setTimeout(render, 60); }
-  doc.on((kind) => { if (kind === 'load') { cache = null; panel.refresh(); } if (node && !node.hidden) schedule(); });
+  doc.on((kind) => { if (kind === 'load') { cache = null; textCache = null; panel.refresh(); } if (node && !node.hidden) schedule(); });
 
   function build() {
     const close = el('button', { type: 'button', className: 'cc-align-close btn-icon-cc', 'aria-label': t('cclaser.close'), title: t('cclaser.close'), onclick: () => api.close() },

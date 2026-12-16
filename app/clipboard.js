@@ -25,8 +25,8 @@
  *     Moving a copied dimension drops its imported geometry (CadCraft draws it again), as MOVE does.
  */
 
-import { txEntity, mTranslate, entityBounds, validBounds, emptyBounds, growPt, prims, normAngle, TAU } from './geom.js';
-import { planCopy, applyCopy } from './blockcopy.js';
+import { txEntity, mTranslate, mScale, mMul, entityBounds, validBounds, emptyBounds, growPt, prims, normAngle, TAU } from './geom.js';
+import { planCopy, applyCopy, unitWord } from './blockcopy.js';
 import { cleanBp } from './blockparams.js';
 import { t } from './i18n.js';
 import { clipConstraints, readClipConstraints, pasteConstraints } from './gcons.js';
@@ -419,7 +419,15 @@ export function pastePreview(clip, max = 20000) {
   return out;
 }
 
-/** Add the copy to doc's open space, moved by dx, dy (inside doc.change). */
+/** The scale a copy goes in at so it keeps its real size (INSERT's rule): model space to model space, both drawings with units; else 1. */
+export function pasteScale(doc, clip) {
+  if (clip.space === 'paper' || !doc.inModel) return 1;
+  return planCopy(doc, { entities: [], blocks: [], meta: { units: clip.units } }, { refs: true }).scale;
+}
+/** The copy's place: scaled by `s` about the drawing's origin, then moved by dx, dy. */
+export const pasteMatrix = (dx, dy, s = 1) => (s === 1 ? mTranslate(dx, dy) : mMul(mTranslate(dx, dy), mScale(s)));
+
+/** Add the copy to doc's open space, scaled (pasteScale) and then moved by dx, dy (inside doc.change). */
 export function pasteClip(doc, clip, dx = 0, dy = 0) {
   const src = { entities: clip.entities, blocks: clip.blocks, layers: clip.layers, meta: { units: clip.units } };
   const plan = planCopy(doc, src, { refs: true });
@@ -431,8 +439,9 @@ export function pasteClip(doc, clip, dx = 0, dy = 0) {
     const name = e.layer || '0';
     if (!doc.layers.has(name)) { doc.addLayer(srcLayers.get(name) || { name }); added.push(name); }
   }
-  const m = mTranslate(dx, dy);
-  const moved = Math.abs(dx) > 0 || Math.abs(dy) > 0;
+  const scale = pasteScale(doc, clip);
+  const m = pasteMatrix(dx, dy, scale);
+  const moved = scale !== 1 || Math.abs(dx) > 0 || Math.abs(dy) > 0;
   const ids = [];
   for (const e0 of clip.entities) {
     let e = e0.block && r.renamed.has(e0.block) ? { ...e0, block: r.renamed.get(e0.block) } : { ...e0 };
@@ -445,8 +454,10 @@ export function pasteClip(doc, clip, dx = 0, dy = 0) {
     ids.push(doc.add(t).id);
   }
   const a = clip.units, b = doc.meta?.units || '';
-  const note = a && b && a !== b ? t('clip.units_differ', { from: a, to: b }) : '';
+  let note = a && b && a !== b ? (scale !== 1 ? t('clip.units_scaled', { from: unitWord(a), to: unitWord(b), scale: Number(scale.toPrecision(10)) }) : t('clip.units_differ', { from: unitWord(a), to: unitWord(b) })) : '';
+  // constraint values are numbers of the source drawing's units: a rescaled copy arrives without them, and says so
+  if (scale !== 1 && clip.constraints?.length) note += ' ' + t('clip.units_scaled.constraints');
   // constraints among the copied objects come along (model space; dimensional ones get new names)
-  const constraints = clip.constraints?.length ? pasteConstraints(doc, clip.constraints, ids, moved ? dx : 0, moved ? dy : 0) : 0;
-  return { ids, renamed: r.renamed, layers: added, note, constraints };
+  const constraints = scale === 1 && clip.constraints?.length ? pasteConstraints(doc, clip.constraints, ids, moved ? dx : 0, moved ? dy : 0) : 0;
+  return { ids, renamed: r.renamed, layers: added, note, constraints, scale };
 }

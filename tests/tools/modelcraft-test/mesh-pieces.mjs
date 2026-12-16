@@ -72,6 +72,53 @@ export async function run({ ok, section, APP }) {
   ok(insts().length === 2 && model.def(insts()[0].def).mesh.faceCount === 12, 'redo');
   picked = []; said.length = 0;
   ok(!ui.separateSelection(tool) && said.length === 1, 'no faces selected: refused, and said');
+
+  // holes (MW.704): the mark goes through Separate, Separate selection and Combine
+  section('mesh: holes stay holes through Separate and Combine');
+  const B = await imp('beginner.js');
+  const fresh = (...shapes) => {
+    const mm = new M.Model(), pid = shapes.map(([id, x]) => mm.change('add', (q) => q.place(q.root, B.buildShape(q, id, id).id, at(x))));
+    const out = [], h = { path: [], sel: pid.map((id) => ({ t: 'i', id })), setSel(v) { this.sel = v; } };
+    let answer = 'solid', asked = 0;
+    const u = UI.mountMeshParts({ model: mm, host: h, print: (v) => out.push(v), ask: async () => { asked++; return answer; }, settle() {}, refresh() {} });
+    const all = () => [...mm.root.insts.values()];
+    return { mm, h, u, out, all, holes: () => all().map((i) => B.isHole(mm, i)).join(), selectAll: () => { h.sel = [...mm.root.insts.keys()].map((id) => ({ t: 'i', id })); }, say: (v) => { answer = v; }, asked: () => asked };
+  };
+  const two = fresh(['hole-cylinder', 0], ['hole-cylinder', 0.05]);
+  ok(two.u.takes(two.h.sel.map((x) => x.id), true) && await two.u.combine() && two.all().length === 1 && two.holes() === 'true' && two.asked() === 0, 'two ready-made hole cylinders: one hole, not asked');
+  const hm = two.mm.def(two.all()[0].def).mesh;
+  ok(hm && hm.paints.length === 0 && two.all()[0].color === B.HOLE_COLOR && hm.info().closed, 'the hole mesh is closed and gray by its mark, not by face paint');
+  ok(two.u.separate() && two.all().length === 2 && two.holes() === 'true,true' && two.out.at(-1).includes('separated_holes'), 'separate: two holes');
+  const before = two.mm.undoStack.length;
+  two.mm.undo();
+  ok(two.all().length === 1 && two.holes() === 'true' && two.mm.undoStack.length === before - 1, 'undo: one hole again');
+  two.mm.redo();
+  ok(two.all().length === 2 && two.holes() === 'true,true', 'redo: two holes');
+  two.mm.undo();
+  const back = new M.Model();
+  back.load(JSON.parse(two.mm.snapshot()));
+  ok([...back.root.insts.values()].every((i) => B.isHole(back, i)), 'saved and opened again: the mesh is still a hole');
+  two.selectAll();
+  two.mm.change('solid', (q) => B.setHole(q, q.root, two.h.sel.map((x) => x.id), false));
+  ok(two.holes() === 'false' && !two.all()[0].color, 'Make it solid leaves no gray behind');
+  const solo = fresh(['hole-cylinder', 0]), was = solo.mm.undoStack.length, defs = solo.mm.defs.size;
+  ok(!solo.u.separate() && solo.out.length === 1 && solo.mm.undoStack.length === was && solo.mm.defs.size === defs, 'a single ready-made hole: nothing to separate, nothing changes');
+  const both = fresh(['hole-box', 0], ['box', 0.05]);
+  both.say('cancel');
+  ok(!await both.u.combine() && both.asked() === 1 && both.all().length === 2 && both.holes() === 'true,false', 'a hole and a solid: asked; Cancel leaves them');
+  both.say('hole');
+  ok(await both.u.combine() && both.all().length === 1 && both.holes() === 'true' && both.mm.def(both.all()[0].def).mesh.paints.length === 0, 'pick hole: one gray hole');
+  both.mm.undo(); both.selectAll(); both.say('solid');
+  ok(await both.u.combine() && both.all().length === 1 && both.holes() === 'false' && !both.all()[0].color && !both.mm.def(both.all()[0].def).mesh.paints.includes(B.HOLE_COLOR), 'pick solid: one solid without the hole gray');
+  both.selectAll();
+  ok(both.u.separate() && both.holes() === 'false,false', 'and its pieces are solids');
+  const sel = fresh(['hole-box', 0], ['hole-box', 0.05]);
+  await sel.u.combine();
+  const sd = sel.mm.def(sel.all()[0].def);
+  const stool = { path: [sel.h.sel[0].id], get mesh() { return sd.mesh; }, sel: { faces: () => P.pieceFaces(sd.mesh)[0], fit() {}, clear() {} }, selChanged() {} };
+  ok(sel.u.separateSelection(stool) && sel.all().length === 2 && sel.holes() === 'true,true', 'separate selection from a hole: both holes');
+  const plain = fresh(['box', 0], ['box', 0.05]);
+  ok(!await plain.u.combine() && plain.all().length === 2 && !plain.u.takes(plain.h.sel.map((x) => x.id), true), 'ready-made solid shapes alone are refused as before');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

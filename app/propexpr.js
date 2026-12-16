@@ -27,7 +27,7 @@ import { parseLength, isImperialFormat, lunitCode } from './units.js';
 import { parseAngle } from './angles.js';
 import { t } from './i18n.js';
 
-const UNIT_MM = { millimeters: 1, centimeters: 10, meters: 1000, inches: 25.4, feet: 304.8, decimeters: 100, kilometers: 1e6, miles: 1609344, yards: 914.4, microns: 0.001 };
+const UNIT_MM = { millimeters: 1, centimeters: 10, meters: 1000, inches: 25.4, feet: 304.8, decimeters: 100, kilometers: 1e6, miles: 1609344, yards: 914.4, microns: 0.001, ussurveyfeet: 1200000 / 3937 };
 const SUFFIX_MM = { mm: 1, cm: 10, m: 1000, in: 25.4, '"': 25.4, ft: 304.8, "'": 304.8 };
 
 /** Millimetres in one drawing unit (or the sheet's paper unit), or null when nobody said. */

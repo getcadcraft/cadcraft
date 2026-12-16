@@ -141,7 +141,7 @@ export class Workspace3D {
         }
       },
       fill() {}, text() {}, point: (c, x, y) => seg(x, y, x, y),
-    });
+    }, { noAcis: true });
     // objects off the ground (a height, or a plane: MW.280) keep their place in space
     for (const e of raised) for (const [a, b] of segs3d(e) || []) { if (n++ < MAX_SNAP_2D) out.push({ path: [], def: null, id: '2d' + n, a: a.map((v) => v * k), b: b.map((v) => v * k), soft: true, flat2d: true }); }
     return out;
@@ -423,7 +423,7 @@ export class Workspace3D {
       stroke: (c, ps) => { for (const p of ps) segsOf(p, (x1, y1, x2, y2) => put(c, x1, y1, x2, y2)); },
       fill: (c, loops) => { for (const l of loops) for (let i = 0; i + 1 < l.length; i += 2) { const j = (i + 2) % l.length; put(c, l[i], l[i + 1], l[j], l[j + 1]); } },
       text: () => {}, point: () => {},
-    });
+    }, { noAcis: true });
     // objects off the ground (a height, or a plane: MW.280): lines with their z, by colour, for the layers that are shown
     for (const e of raised) {
       const l = this.doc.layers.get(e.layer);

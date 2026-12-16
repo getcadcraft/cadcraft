@@ -91,6 +91,9 @@ export function tablesWith(doc, name) {
   return [...ownTables(doc), { ...lib, pens: { ...lib.pens } }];
 }
 
+/** The table a sheet or the model uses when it names none: the last one chosen in the Plot dialog (older prefs: ink). */
+export function defaultStyleName(doc, prefs = {}) { const tb = findTable(doc, prefs.style); return tb ? tb.name : prefs.ink === 'color' ? 'colour' : 'monochrome'; }
+
 export function styleNameFor(doc, layout = null) {
   return String((layout ? layout.plotStyle : doc?.meta?.plotStyles?.model) || '');
 }

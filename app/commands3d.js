@@ -360,7 +360,7 @@ export function install3d(def, opt, lookup) {
     const m3 = c.doc.model3d;
     // MW.88: the read-only solids from other programs go into STL, OBJ and GLB too, at the fineness chosen in Settings
     let others = [];
-    if (c.doc.solids?.length && (kind === 'stl' || kind === 'obj' || kind === 'glb')) {
+    if ((c.doc.solids?.length || [...c.doc.blocks.values()].some((b) => b.solids?.length)) && (kind === 'stl' || kind === 'obj' || kind === 'glb')) {
       const [ex, cc] = await Promise.all([import('./acis-export.js'), import('./acis/index.js')]);
       others = ex.solidTriangles(c.doc, cc, m3.k);
     }

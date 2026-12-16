@@ -48,11 +48,14 @@ import { ucsAxes } from './ucs.js';
 import { t } from './i18n.js';
 import { vportRecords } from './dwg-vports.js';
 import { sheetViewItems } from './viewstate.js';   // ORS2.13
-import { trWord, propsXdata, varsOf, dstyleItems, ccDimItems } from './dwg-props.js';
+import { trWord, propsXdata, varsOf, dstyleItems, ccDimItems, styleAnnoXdata } from './dwg-props.js';
 import { payloadStrings, STYLE_BLOCK, styleSheetName } from './plotstyle.js';
 import { layoutPlotFields, namedForFile } from './pagesetup.js';   // 0.12 ORS3.1
 import { usesNamedStyles } from './stb.js';   // 0.12 ORS3.2
 import { kindLayersPayload, KIND_LAYERS_BLOCK } from './kind-layers.js';   // MW.71
+import { guidesPayload, GUIDES_BLOCK } from './guides-file.js';   // VX.1
+import { blendPayload, BLEND_BLOCK } from './blend-file.js';   // VX.6
+import { addonDataPayload, ADDONDATA_BLOCK } from './addondata-file.js';   // VX.8
 import { standardsPayload, STANDARDS_BLOCK } from './standards-file.js';   // MW.240
 import { sessionPayload, SESSION_BLOCK } from './session-file.js';   // FX.840
 import { addonsPayload, ADDONS_BLOCK } from './addons-file.js';   // 0.8 AL.6
@@ -95,7 +98,7 @@ export function dwgVersionKey(v) {
   return hit ? hit.key : null;
 }
 
-const IMPERIAL = new Set(['inches', 'feet', 'miles', 'microinches', 'mils', 'yards']);
+const IMPERIAL = new Set(['inches', 'feet', 'ussurveyfeet', 'miles', 'microinches', 'mils', 'yards']);
 const H_ALIGN = { left: 0, center: 1, right: 2 }, V_ALIGN = { baseline: 0, bottom: 1, middle: 2, top: 3 };
 const ROW = { top: 0, middle: 1, bottom: 2 }, COL = { left: 0, center: 1, right: 2 };
 const DIM_TYPE = { linear: 0, aligned: 1, diameter: 3, radius: 4, angular: 5 };
@@ -217,6 +220,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
       const k = keptEntity(e, base);
       if (k) { note(k.type === 'SPLINE' ? 'keptSpline' : 'keptMleader'); return [k]; }
     }
+    if (e.proxy && !modelOnly) note('proxy');   // MW.513: written as the block of its picture
     switch (e.type) {
       case 'line': return [{ ...base, type: 'LINE', start: P(e.x1, e.y1, Number.isFinite(e.z1) ? e.z1 : 0), end: P(e.x2, e.y2, Number.isFinite(e.z2) ? e.z2 : 0) }];
       case 'circle': return [{ ...base, type: 'CIRCLE', center: P(e.cx, e.cy, z), radius: e.r, ...xt }];
@@ -265,7 +269,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
           return [{ ...base, type: 'OLE2FRAME', flags: ole.dwg.flags, mode: ole.dwg.mode, data: toB64(ole.data) }];
         }
         if (ole) note('oleFrame');   // an object that came from a DXF (or a block with more drawn in it) is saved as its frame
-        const pic = !modelOnly && blk ? picturePlacement(e, blk) : null;
+        const pic = blk ? picturePlacement(e, blk) : null;
         if (pic) {   // a picture: IMAGE (+ its IMAGEDEF), clipped to its frame when it has a clip
           note('picture');   // MW.87: brightness, contrast in the IMAGE; saturation and hue (no DWG field) in CADCRAFT's xdata
           return [{ ...base, type: 'IMAGE', insert: P(pic.insert.x, pic.insert.y, z), u: P(pic.u.x, pic.u.y), v: P(pic.v.x, pic.v.y), size: pic.size, def: picDef(pic.file, pic.size),
@@ -459,11 +463,11 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
 
   // text and dimension styles (P.7, P.6): every one the drawing keeps, and every name an object uses
   const textStyles = new Map();   // upper-case name → { name, font, height, widthFactor, oblique }
-  for (const [n, v] of doc.textStyles || []) textStyles.set(n.toUpperCase(), { name: n, font: v.font || 'txt', ...(v.big ? { bigFont: v.big } : {}), height: v.h || 0, widthFactor: v.wf || 1, oblique: v.obl || 0 });
+  for (const [n, v] of doc.textStyles || []) textStyles.set(n.toUpperCase(), { name: n, font: v.font || 'txt', ...(v.big ? { bigFont: v.big } : {}), height: v.h || 0, widthFactor: v.wf || 1, oblique: v.obl || 0, ...styleAnnoXdata(v) });   // MW.710: the style's Annotative mark
   function textStyle(n) { const k = String(n).toUpperCase(); if (!textStyles.has(k)) textStyles.set(k, { name: String(n), font: 'txt', height: 0, widthFactor: 1, oblique: 0 }); return textStyles.get(k).name; }
   const dimStylesOut = new Map();   // upper-case name → { name, vars }
   const dsVars = (st) => ({ ...varsOf(st), ...(st?.txsty && !/^standard$/i.test(st.txsty) ? { DIMTXSTY: textStyle(st.txsty) } : {}) });
-  for (const [n, st] of doc.dimStyles || []) if (!/^standard$/i.test(n)) dimStylesOut.set(n.toUpperCase(), { name: n, vars: dsVars(st) });   // Standard is written from standardSt (dimstyles.js)
+  for (const [n, st] of doc.dimStyles || []) if (!/^standard$/i.test(n)) dimStylesOut.set(n.toUpperCase(), { name: n, vars: dsVars(st), ...styleAnnoXdata(st) });   // Standard is written from standardSt (dimstyles.js)
   function dimStyleName(n) {
     if (!n || /^standard$/i.test(n)) return 'Standard';
     const k = String(n).toUpperCase();
@@ -550,6 +554,12 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   if (lzPts) blocks.push({ name: LASER_BLOCK, base: P(0, 0), entities: lzPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
   const klPts = kindLayersPayload(doc);   // MW.71 (kind-layers.js): block CADCRAFT_KINDLAYERS, the same way
   if (klPts) blocks.push({ name: KIND_LAYERS_BLOCK, base: P(0, 0), entities: klPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
+  const bmPts = blendPayload(doc);   // VX.6 (blend-file.js): block CADCRAFT_BLEND (layer blend modes), the same way
+  if (bmPts) blocks.push({ name: BLEND_BLOCK, base: P(0, 0), entities: bmPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
+  const adtPts = addonDataPayload(doc);   // VX.8 (addondata-file.js): block CADCRAFT_ADDONDATA, the same way
+  if (adtPts) blocks.push({ name: ADDONDATA_BLOCK, base: P(0, 0), entities: adtPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
+  const guPts = guidesPayload(doc);   // VX.1 (guides-file.js): block CADCRAFT_GUIDES, the same way
+  if (guPts) blocks.push({ name: GUIDES_BLOCK, base: P(0, 0), entities: guPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
   const stPts = standardsPayload(doc);   // MW.240 (standards-file.js): block CADCRAFT_STANDARDS, the same way
   if (stPts) blocks.push({ name: STANDARDS_BLOCK, base: P(0, 0), entities: stPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
   const sePts = sessionPayload(doc);   // FX.840 (session-file.js): block CADCRAFT_SESSION, the same way
@@ -674,7 +684,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   if (doc.current.layer && layers.some((l) => l.name === doc.current.layer)) header.CLAYER = doc.current.layer;   // FX.840: the current layer
   if (doc.meta.lwdisplay === 1 || doc.meta.lwdisplay === 0) header.LWDISPLAY = doc.meta.lwdisplay;   // lineweights shown on screen or not (lwdisplay.js): kept with the drawing, as AutoCAD keeps it
   header.DIMSTYLE = dimStyleName(currentName(doc));   // the current dimension style, so it is still current on reopen (sg-2173)
-  const dimstylesT = [{ name: 'Standard', vars: dsVars(standardSt(doc)) }, ...[...dimStylesOut.values()].filter((d) => !/^standard$/i.test(d.name))];   // before the styles: DIMTXSTY adds its text style
+  const dimstylesT = [{ name: 'Standard', vars: dsVars(standardSt(doc)), ...styleAnnoXdata(standardSt(doc)) }, ...[...dimStylesOut.values()].filter((d) => !/^standard$/i.test(d.name))];   // before the styles: DIMTXSTY adds its text style
   const model = {
     header,
     tables: { layers, views, linetypes, appids: [{ name: 'CADCRAFT' }, /* ORS2.11: registered applications */ ...(Array.isArray(doc.meta.regapps) ? doc.meta.regapps : []).filter((n) => typeof n === 'string' && n && !/^(acad|cadcraft)$/i.test(n)).map((name) => ({ name }))], dimstyles: dimstylesT, styles: [...textStyles.values()], ...(doc.vports || doc.viewTwist || doc.viewState ? { vports: activeVports(doc.vports, ext, doc.viewTwist, doc.viewState) } : {}), ...(ucsTable.length ? { ucs: ucsTable } : {}) },
@@ -742,6 +752,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   if (n('oleGone')) notes.push(t('dwg.save.ole.gone', { n: n('oleGone') }));
   if (n('xrefLink')) notes.push(t('dwg.save.xref.kept', { n: n('xrefLink') }));
   if (n('other')) notes.push(t('dwg.save.other', { n: n('other') }));
+  if (n('proxy')) notes.push(t('dwg.save.proxy', { n: n('proxy') }));
   if (n('material')) notes.push(t('dwg.save.material'));
   if (n('tr2000')) notes.push(t('dwg.save.tr2000'));
   if (n('mask2000')) notes.push(t('dwg.save.mask2000', { n: n('mask2000') }));
