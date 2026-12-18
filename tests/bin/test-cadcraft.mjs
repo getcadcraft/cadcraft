@@ -2578,6 +2578,32 @@ section('ZOOM Previous / Scale / Center and named views (NAMEDVIEW)');
   ok(log.includes(EN('cmd.zoom.noprev')), 'ZOOM P goes back; with nothing left it says so');
   await type('Z', 'C', '10,10', '20');
   ok(calls.includes('win -10 0 30 20 true'), 'ZOOM Center: point and height (the width follows the screen)', calls.join('|'));
+  await type('Z', 'S', '1/2x');
+  ok(calls[calls.length - 1] === 'by 0.5', 'ZOOM Scale takes a fraction (1/2x)', calls.join('|'));
+  {
+    // nXP (AutoCAD): the scale of a viewport, n paper units per drawing unit; 1000/100xp = a metre drawing at 1:100 on a millimetre sheet
+    const H = harness();
+    H.doc.meta.units = 'meters';
+    await H.type('REC', '0,0', '100,50');
+    await H.type('LAYOUT', '');
+    const vp = [...H.doc.layout.entities.values()].find((e) => e.type === 'viewport');
+    await H.type('Z', 'S', '10xp');
+    ok(H.log.includes(EN('cmd.zoom.xp.where')) && H.doc.get(vp.id).s === vp.s, 'ZOOM nXP with no viewport entered or selected: says how, changes nothing');
+    H.host.selection = new Set([vp.id]);
+    await H.type('Z', 'S', '1000/100xp');
+    const v1 = H.doc.get(vp.id);
+    ok(near(v1.s, 10) && v1.cx === vp.cx && v1.cy === vp.cy && H.log.includes(EN('cmd.zoom.xp.done', { scale: '1:100' })), 'ZOOM Scale 1000/100xp: the selected viewport at 1:100, its centre kept', JSON.stringify({ s: v1.s, cx: v1.cx }));
+    H.doc.undo();
+    ok(H.doc.get(vp.id).s === vp.s, 'undo puts the scale back', H.doc.get(vp.id).s);
+    H.doc.redo();
+    H.host.selection = new Set();
+    H.host.enteredViewportInfo = () => ({ lay: H.doc.layout, vp: H.doc.get(vp.id) });
+    await H.type('Z', '1/50xp');
+    ok(near(H.doc.get(vp.id).s, 0.02), 'inside a viewport, ZOOM 1/50xp at the first prompt sets its scale', H.doc.get(vp.id).s);
+    H.doc.change('lock', () => H.doc.update(vp.id, { ...H.doc.get(vp.id), locked: true }));
+    await H.type('Z', 'S', '5xp');
+    ok(near(H.doc.get(vp.id).s, 0.02) && H.log.includes(EN('cmd.vpview.locked')), 'a display-locked viewport keeps its scale, and says why');
+  }
   await type('NV', 'S', 'Kitchen');
   ok(doc.views.length === 1 && doc.views[0].name === 'Kitchen' && near(doc.views[0].w, 40) && log.includes(EN('cmd.nv.saved', { name: 'Kitchen' })), 'NAMEDVIEW Save: the view on screen under a name', JSON.stringify(doc.views));
   await type('NV', 'W', 'Detail', '0,0', '4,3');
