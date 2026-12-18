@@ -18,7 +18,7 @@ import { PAPERS, UNIT_MM, sOf, nOf, scaleList, scaleLabel, makePaper, defaultPap
 
 export const MAX_PARTS = 60;
 const GAP_MM = 8, PAD_MM = 4, CAP_MM = 7;     // between viewports; inside a viewport round its part; the caption band under it
-const family = (doc) => PAPERS.filter((p) => (isImperial(doc) ? p.unit === 'in' : p.unit === 'mm')).sort((a, b) => a.w * a.h - b.w * b.h);
+const family = (doc) => PAPERS.filter((p) => !p.bleed && (isImperial(doc) ? p.unit === 'in' : p.unit === 'mm')).sort((a, b) => a.w * a.h - b.w * b.h);
 
 const boxOf = (doc, e) => { const b = entityBounds(e, doc.blocks); return validBounds(b) ? b : null; };
 

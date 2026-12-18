@@ -7279,6 +7279,21 @@ section('Scale list: SCALELISTEDIT (0.7 D7.19; scales.js)');
   }
 }
 
+section('ISO full bleed papers: the ISO sheets with no margin, as AutoCAD names them (sheets.js, pagesetup.js)');
+{
+  const PS = await load('pagesetup.js');
+  const fb = Sh.paperByKey('iso-fb-a1');
+  ok(fb && fb.w === 841 && fb.h === 594 && fb.unit === 'mm' && ['a4', 'a3', 'a2', 'a1', 'a0'].every((a) => Sh.paperByKey('iso-fb-' + a)?.bleed), 'ISO full bleed A4 to A0 are standard papers, in every drawing', fb && fb.label);
+  ok(Sh.matchPaper(841, 594, 'mm')?.key === 'iso-a1' && Sh.matchPaper(594, 841, 'mm', true)?.key === 'iso-fb-a1' && Sh.matchPaper(17, 11, 'in', true)?.key === 'ansi-b', 'a size reads as the plain ISO sheet; asked for full bleed, the full bleed one (or the plain one where there is none)');
+  const pp = PS.paperFor(null, { paper: 'iso-fb-a1', orient: 'landscape', w: 0, h: 0 });
+  ok(pp.w === 841 && pp.h === 594 && ['left', 'bottom', 'right', 'top'].every((k) => pp.margins[k] === 0) && PS.paperFor(null, { paper: 'iso-a1', orient: 'landscape', w: 0, h: 0 }).margins.left === PS.DEFAULT_MARGIN, 'its margins are 0 on every side; the plain A1 keeps the usual margin', JSON.stringify(pp.margins));
+  const setup = PS.cleanSetup({ name: 'A1 FB', paper: 'iso-fb-a1', orient: 'landscape', area: 'extents', scale: null });
+  const rec = PS.setupToFile(setup, {});
+  ok(rec.paperSize === 'ISO_full_bleed_A1_(594.00_x_841.00_MM)' && rec.margins.left === 0 && rec.margins.top === 0, 'written to DWG and DXF under AutoCAD\'s name, with no margin', rec.paperSize);
+  const back = PS.setupFromFile({ ...rec, paperSize: 'ISO_full_bleed_A1_(841.00_x_594.00_MM)' }, {});
+  ok(back?.paper === 'iso-fb-a1' && PS.setupFromFile({ ...rec, paperSize: 'ISO_A1_(841.00_x_594.00_MM)' }, {})?.paper === 'iso-a1', 'read back from an AutoCAD page setup as full bleed; ISO_A1 stays the plain sheet', back?.paper);
+}
+
 section('SVG and PNG plots, printer paper (0.7 D7.20; plot.js toSvg / pngSize / matchPaper)');
 {
   const h = harness();
