@@ -19,6 +19,7 @@
  *   createCadcraftWorkspace(host) → Promise<{ adapter, attach(engine) } | null>
  *   host = { root, doc, view, engine, cad (cadcraft.js's host), t, setCurrent(name), open3d(), insertBlock(name), status, statusEl }
  */
+import { openWindowMenu } from './layout-tabs-ui.js';   // a sheet or the model in a window of its own
 import { fromInput } from '/assets/js/app-workspace-input.js';
 import { namedBlocks } from './commands.js';
 import { xrefs, isXrefRoot } from './xref.js';
@@ -58,6 +59,18 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
     if (tab && tab.getAttribute('aria-selected') !== 'true') tab.click();
     lastView = id; soon();
   }
+
+  // Model and sheet tabs a layout draws itself (and the Project browser's entries): right-click offers a window of its own, as under the drawing (layout-window.js)
+  document.addEventListener('contextmenu', (e) => {
+    const b = e.target.closest?.('[data-ws-drawing], [data-ws-view], [data-ws-pb-view]');
+    const id = b && (b.dataset.wsDrawing || b.dataset.wsView || b.dataset.wsPbView);
+    if (!id || id === '3d') return;
+    const layout = id === 'model' ? null : doc.layouts.find((l) => 'sheet:' + l.name === id);
+    if (layout === undefined) return;
+    e.preventDefault();
+    e.stopPropagation();   // the layout's own tab menu stays out of it
+    openWindowMenu({ doc, host: cad, print: cad.print, root }, layout, b, e.clientX, e.clientY);
+  }, true);
 
   // ---- the running command ----
   const labelOfRunning = () => {

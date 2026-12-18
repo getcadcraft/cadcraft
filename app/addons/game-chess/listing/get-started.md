@@ -1,0 +1,3 @@
+- Choose Chess on the bar, or type CHESS.
+- Choose Play the computer, your color and a level, then Start.
+- Click one of your pieces, then where it goes.

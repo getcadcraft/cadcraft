@@ -1,6 +1,6 @@
 ---
-title: Work on one drawing together with Live TeamWork
-summary: What changes in CadCraft while you are in a Live TeamWork session from CadCraft Studio: other people's cursors and selections, objects someone is editing, the host's locks, your own undo, and joining from a browser on the same network.
+title: Work on one drawing together with TeamWork
+summary: What changes in CadCraft while you are in a TeamWork session from CadCraft Studio: other people's cursors and selections, objects someone is editing, the host's locks, your own undo, and joining from a browser on the same network.
 section: tasks
 order: 92
 keywords: live, live teamwork, studio live, together, collaborate, co-edit, session, share live, join, cursor, held, editing, lock, livelock, liveunlock, livehold, hold layer, hold area, padlock, undo, host, assistant, same file, many people, slow, limit, who changed, recent edits, edit log
@@ -8,7 +8,7 @@ keywords: live, live teamwork, studio live, together, collaborate, co-edit, sess
 
 ## What you will learn
 
-What you see and what happens to your edits while several people work on one drawing at the same time. CadCraft Studio starts and joins the Live TeamWork session (Share live, Join); this page is about the drawing itself.
+What you see and what happens to your edits while several people work on one drawing at the same time. CadCraft Studio starts and joins the TeamWork session (Share live, Join); this page is about the drawing itself.
 
 ## Everyone draws at once
 
@@ -23,7 +23,7 @@ What stays yours alone: the current layer, color and text height for new objects
 - **Cursors:** each person's pointer shows with their name in their own color, and the command they are running. You see the cursors of people working near what is on your screen.
 - **Selections:** what someone has selected is outlined in their color.
 - **Being edited:** an object someone has selected carries a label such as "Ana is editing". You can still change its color or move it, but you can't delete, explode or retype it until they let go. Selecting it tells you who has it.
-- **Who changed it last:** select one object that someone else changed in this session and the command line says who, and what the change was ("Ben changed that last: CIRCLE."). Studio's Live panel lists every recent edit under {{ui:Recent edits}}. Nothing of this is saved in the drawing: it lasts as long as the session.
+- **Who changed it last:** select one object that someone else changed in this session and the command line says who, and what the change was ("Ben changed that last: CIRCLE."). Studio's TeamWork panel lists every recent edit under {{ui:Recent edits}}. Nothing of this is saved in the drawing: it lasts as long as the session.
 - **Show who changed what:** `LIVEWHO` outlines every object changed in this session in the color of the person who changed it last, yours too. A small key lists each person with a count; click a name to select that person's last-changed objects (objects held or locked by others stay out), and tick {{ui:Current layer only}} to leave other layers out. Point at an outlined object to see who changed it, what the change was and how long ago. Past 5,000 objects the key says it shows the first 5,000. The outlines are only on your screen: not saved, plotted or exported. They go away when you run `LIVEWHO` again or the session ends. A saved version does not record who changed each object, so this works only inside a session.
 
 ## Hold a layer or an area while you work there
@@ -62,7 +62,7 @@ Locks belong to the session: they end when it ends and are never saved in the fi
 
 ## Join with the same file
 
-If you opened the very file the host opened (from a shared folder or the same copy), join from your own CadCraft window in Studio: open the {{ui:Live}} panel and use {{ui:Join here}} with the host's code. Only the changes made since the host opened it travel, so a large drawing is ready at once. If your file is a different one, the host's drawing replaces it on your screen (your file stays as it is). This works only while your drawing is unchanged since you opened it.
+If you opened the very file the host opened (from a shared folder or the same copy), join from your own CadCraft window in Studio: open the {{ui:TeamWork}} panel and use {{ui:Join here}} with the host's code. Only the changes made since the host opened it travel, so a large drawing is ready at once. If your file is a different one, the host's drawing replaces it on your screen (your file stays as it is). This works only while your drawing is unchanged since you opened it.
 
 ## Assistants in a live session
 

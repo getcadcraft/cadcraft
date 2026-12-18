@@ -28,6 +28,7 @@ import { mountLearn } from './learnui.js';
 import { mountTools } from './tools.js';
 import { mountTools2 } from './tools2.js';
 import { mountTakeoff } from './takeoffout.js';
+import { mountErc, ERC_CSS } from './ercui.js';
 
 /** Layout only: the palettes take the layout's text size, so every older class that sets one is told to inherit it. */
 export const PANELS_CSS = `
@@ -41,12 +42,13 @@ export const PANELS_CSS = `
 .cr-pal .cr-chk .bi{flex:none}
 .cr-pal .cr-chk .is-error .bi{color:#dc2626}.cr-pal .cr-chk .is-warning .bi{color:#ca8a04}
 .cr-pal input[type=range]{flex:1 1 6rem;min-width:5rem}
-`;
+` + ERC_CSS;
 
 const snap = (p) => ({ x: Math.round(p.x / GRID) * GRID, y: Math.round(p.y / GRID) * GRID });
 export const PALETTES = [
   { id: 'parts', icon: 'bi-cpu', side: 'left' }, { id: 'pick', icon: 'bi-search', side: 'left' }, { id: 'simulate', icon: 'bi-play-circle', side: 'right' }, { id: 'results', icon: 'bi-table', side: 'right' },
   { id: 'checks', icon: 'bi-check2-square', side: 'right' }, { id: 'learn', icon: 'bi-mortarboard', side: 'left' }, { id: 'tools', icon: 'bi-tools', side: 'left' }, { id: 'partslist', icon: 'bi-list-check', side: 'right' },
+  { id: 'erc', icon: 'bi-shield-check', side: 'right' },
 ];
 
 export function mountPanels(api, { t, words, storage, base }) {
@@ -238,7 +240,18 @@ export function mountPanels(api, { t, words, storage, base }) {
     checksSum.classList.toggle('cr-warn', n > 0);
     return rows;
   };
-  const checksBody = () => { checksSum = h('p', { class: 'cr-note', 'data-cr-pal-checksum': '1', role: 'status' }); checksList = h('ul', { class: 'cr-chk', 'data-cr-pal-checks': '1' }); return [checksSum, checksList, h('p', { class: 'cr-note', text: t('circuit.pal.checks.note') })]; };
+  const checksBody = () => { checksSum = h('p', { class: 'cr-note', 'data-cr-pal-checksum': '1', role: 'status' }); checksList = h('ul', { class: 'cr-chk', 'data-cr-pal-checks': '1' }); return [checksSum, checksList, h('p', { class: 'cr-note', text: t('circuit.pal.checks.note') }), h('div', { class: 'cr-row' }, [btn('erc.open', () => cmd('ERC'), { 'data-cr-erc-open': '1', title: t('erc.cmd.help') })])]; };
+
+  // ================================================================ the electrical rules check (core/erc.js): its own list, pin types, rule table and report
+  const erc = mountErc(api, { t, read, zoomTo, download });
+  let ercDrawn = false;
+  const ercBody = () => { ercDrawn = true; const kids = erc.body(); erc.run(); return kids; };
+  api.commands.add('ERC', ['CRERC'], (c) => {
+    if (handles.erc) handles.erc.show();
+    const r = erc.run();
+    c.print(t('erc.cmd.done', r.counts));
+    for (const x of r.open.slice(0, 50)) c.print('  ' + t('erc.level.' + x.level) + ': ' + t('erc.rule.' + x.rule, x.vars));
+  }, { help: () => t('erc.cmd.help') });
 
   // ================================================================ learn, tools, parts list
   let learn = null, tools = null, tools2 = null, takeoff = null;
@@ -292,25 +305,27 @@ export function mountPanels(api, { t, words, storage, base }) {
 
   // the drawing changed: read it again, check it, tell the pick section (after a short wait, so a drag is one read)
   let wait = 0;
-  const afterEdit = () => { wait = 0; recheck(); if (lastRun && !lastRun.stale) { lastRun.stale = true; showResults(); paintMeters(); } ping(); };
+  const afterEdit = () => { wait = 0; recheck(); if (ercDrawn) erc.run(); if (lastRun && !lastRun.stale) { lastRun.stale = true; showResults(); paintMeters(); } ping(); };
   const off = api.doc.on((kind) => { if (kind === 'layers') return; dirty = true; edited++; clearTimeout(wait); wait = setTimeout(afterEdit, 120); });
   dead.push(off, () => clearTimeout(wait));
 
   // ================================================================ build
   for (const p of PALETTES) {
-    const body = { parts: partsBody, pick: pickBody, simulate: simulateBody, results: resultsBody, checks: checksBody, learn: learnBody, tools: toolsBody, partslist: listBody }[p.id];
+    const body = { parts: partsBody, pick: pickBody, simulate: simulateBody, results: resultsBody, checks: checksBody, learn: learnBody, tools: toolsBody, partslist: listBody, erc: ercBody }[p.id];
     makePalette({ id: p.id, icon: p.icon, side: p.side, body });
   }
   recheck();
   // the first time only (a layout without palettes keeps its panel sections): Learn, Tools and Parts list are not opened by themselves (eight tab heads do not fit a side panel); the Add-ons menu shows them
   try { if (!storage.get('pal.seeded')) { for (const id of ['learn', 'tools', 'partslist']) if (!doc.querySelector('.shell-addon-section[data-addon-section="circuit:' + id + '"]')) handles[id].hide(); storage.set('pal.seeded', '1'); } } catch (e) { api.log('palette seed', e); }   // i18n-ignore: developer log, not shown
+  // the rules check joined later: also not opened by itself (the ERC command and the Checks palette open it)
+  try { if (!storage.get('pal.erc.seeded')) { if (!doc.querySelector('.shell-addon-section[data-addon-section="circuit:erc"]')) handles.erc.hide(); storage.set('pal.erc.seeded', '1'); } } catch (e) { api.log('palette seed', e); }   // i18n-ignore: developer log, not shown
 
   // ================================================================ Properties: one selected circuit block
   api.props.section({ key: 'circuit', label: t('circuit.pal.props.title'), types: ['insert'], defs: (ents, ctx) => propDefs(ents, ctx?.doc || api.doc, t) });
 
   const out = {
     ids: PALETTES.map((p) => p.id), handles, read, sheet, recheck, rows: () => rows, run: runAnalysis, last: () => lastRun, learn: () => learn, pick: () => pick, takeoff: () => takeoff, tools: () => tools,
-    tick, show: (id) => handles[id] && handles[id].show(), edits: () => edited,
+    erc, tick, show: (id) => handles[id] && handles[id].show(), edits: () => edited,
   };
   api.onDeactivate(() => { for (const f of dead.splice(0)) { try { f(); } catch { /* gone */ } } try { learn && learn.dispose(); } catch { /* gone */ } for (const k in handles) { try { handles[k].remove(); } catch { /* gone */ } } });
   return out;

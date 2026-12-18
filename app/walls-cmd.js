@@ -34,6 +34,14 @@ import { installOpenings, openingSel, openingsStay, openingsSummary } from './pl
 
 export const NEW_BLOCK = '*WALLNEW';
 const opt = (key, label) => ({ key, label, en: label });
+/** DOOR and WINDOW, option tYpe (FX.1337): each type's letters. `en` is the English word, for typing and scripts in any language. */
+const typeOpt = (style, key, label) => ({ style, key, label });
+const TYPE_WORDS = { single: 'Single', double: 'Double', sliding: 'Sliding', pocket: 'Pocket', opening: 'Opening', fixed: 'Fixed', casement: 'Casement' };
+const TYPE_OPTIONS = {
+  door: () => [typeOpt('single', 'S', t('plan2d.kind.single')), typeOpt('double', 'D', t('plan2d.kind.double')), typeOpt('sliding', 'SL', t('plan2d.kind.doorsliding')),
+    typeOpt('pocket', 'P', t('plan2d.kind.pocket')), typeOpt('opening', 'O', t('plan2d.kind.opening'))],
+  window: () => [typeOpt('fixed', 'F', t('plan2d.kind.fixed')), typeOpt('casement', 'C', t('plan2d.kind.casement')), typeOpt('sliding', 'S', t('plan2d.kind.winsliding'))],
+};
 
 // ---------------------------------------------------------------------------- the hook
 
@@ -303,10 +311,12 @@ export function installWallCommands(def) {
       if (p.option === 'W') { const v = await c.distance(t('plan2d.op.width'), { default: width() }); if (v > 0) { if (isDoor) S.doorW = v; else S.winW = v; } continue; }
       if (p.option === 'H') { S.hinge = S.hinge === 's' ? 'e' : 's'; continue; }
       if (p.option === 'Y') {
-        c.print(styles.map((n) => n[0].toUpperCase() + n.slice(1) + ' — ' + t('plan2d.st.' + n)).join('\n'));
-        const k = String(await c.string(t('plan2d.op.type'), { default: style() }) ?? '').trim().toLowerCase();
-        const hit = styles.find((n) => n === k || n[0] === k[0]);
-        if (hit) { if (isDoor) S.doorSt = hit; else S.winSt = hit; }
+        // FX.1337: the types are options with their own letters. "Single" and "Sliding" start alike, so a door's sliding type is SL;
+        // the whole word, or enough of it to mean one type only, works too.
+        const list = TYPE_OPTIONS[kind]().map((o) => ({ ...o, en: TYPE_WORDS[o.style] }));
+        const v = await c.keyword(t('plan2d.op.type'), { options: list, default: TYPE_WORDS[style()] });
+        const hit = list.find((o) => (v?.option ? o.key === v.option : o.en === v));
+        if (hit) { if (isDoor) S.doorSt = hit.style; else S.winSt = hit.style; }
         continue;
       }
       const h = under(p);

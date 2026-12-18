@@ -1,13 +1,13 @@
 ---
-title: Live TeamWork로 도면 하나를 함께 작업하기
-summary: CadCraft Studio의 Live TeamWork 세션 중 CadCraft에서 달라지는 것: 다른 사람의 커서와 선택, 누군가 편집 중인 객체, 호스트의 잠금, 자신의 실행 취소, 같은 네트워크의 브라우저에서 참가하기.
+title: TeamWork로 도면 하나를 함께 작업하기
+summary: CadCraft Studio의 TeamWork 세션 중 CadCraft에서 달라지는 것: 다른 사람의 커서와 선택, 누군가 편집 중인 객체, 호스트의 잠금, 자신의 실행 취소, 같은 네트워크의 브라우저에서 참가하기.
 keywords: live, live teamwork, studio live, 함께, 공동 작업, 공동 편집, 세션, Live 공유, 참가, 커서, 보류, 편집 중, 잠금, livelock, liveunlock, livehold, 도면층 보류, 영역 보류, 자물쇠, 실행 취소, 호스트, 어시스턴트, 같은 파일, 많은 사람, 느림, 한계, 누가 바꿨나, 최근 편집, 편집 기록
 from: f43d5102
 ---
 
 ## 이 항목에서 배우는 것
 
-여러 사람이 한 도면을 동시에 작업할 때 무엇이 보이고 편집에 무슨 일이 생기는지 설명합니다. CadCraft Studio가 Live TeamWork 세션을 시작하고 참가합니다({{ui:Live 공유}}, {{ui:참가}}). 이 항목은 도면 자체에 관한 내용입니다.
+여러 사람이 한 도면을 동시에 작업할 때 무엇이 보이고 편집에 무슨 일이 생기는지 설명합니다. CadCraft Studio가 TeamWork 세션을 시작하고 참가합니다({{ui:Live 공유}}, {{ui:참가}}). 이 항목은 도면 자체에 관한 내용입니다.
 
 ## 모두가 동시에 그립니다
 

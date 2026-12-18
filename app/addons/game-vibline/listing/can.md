@@ -1,0 +1,4 @@
+- Play Classic (black and white, four shapes and pairs) or Thread. Vib-Line button, or the VIBLINE command. {#vib-play}
+- Three songs for each mode, or a music file of yours. {#vib-play}
+- Keys or on-screen buttons; a timing offset for late or early audio. {#vib-play}
+- Draw the run you played into the drawing as polylines and text in one undo step, with the VIBPATH command. {#vib-draw}

@@ -4,7 +4,7 @@
 * browser-catalog.mjs — MW.297 the parts catalog in /lab/cadcraft: ELCATALOG, the pick in Properties, the lists, take over, CSV.
  * test admin of tools/frame/admin.php). Run as root under the browser lock (flock /var/lock/cadcraft-browser.lock) with root's Playwright Chromium.
  *
- *   node public_html/assets/apps/cadcraft/0.15/addons/electrical/test/browser.mjs [--shots dir]
+ *   node public_html/assets/apps/cadcraft/0.15.1/addons/electrical/test/browser.mjs [--shots dir]
  *
  * The add-on starts from the build's addons/index.json and is listed in Settings › Add-ons; its toolbar group, More menu,
  * right-panel section and Settings fieldset are there; a sheet, a coil, a contact, wires and numbers made by typing at the
@@ -46,7 +46,7 @@ const typeCmd = async (s, wait = 150) => { await page.evaluate(() => document.qu
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 const idle = () => page.waitForFunction(() => !window.cadcraft.engine.busy, null, { timeout: 15000 });
 const scanned = () => page.evaluate(async () => {
-  const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js');
+  const M = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/model.js');
   const m = M.scan(window.cadcraft.doc);
   return { sheets: m.sheets.length, devices: m.devices.map((d) => ({ sym: d.sym, tag: d.tag, place: d.place, attrs: d.attrs, id: d.id })), wires: m.wires.length, wirenos: m.wirenos.map((w) => w.value) };
 });

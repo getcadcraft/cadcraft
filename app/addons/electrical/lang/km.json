@@ -672,5 +672,18 @@
   "check.no-part": "{tag} គ្មានផ្នែក៖ គ្មានអ្នកផលិត ឬលេខផ្នែក ហើយគ្មានជួរកាតាឡុក (/{place})",
   "check.part-unused": "ជួរកាតាឡុក {type}៖ គ្មានឧបករណ៍ប្រើវាទេ",
   "level.info": "ចំណាំ",
-  "done.check.notes": "ចំណាំ {n}។"
+  "done.check.notes": "ចំណាំ {n}។",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

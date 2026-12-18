@@ -56,6 +56,10 @@
     "fluidpower3d",
     "python",
     "game-arena",
-    "game-racer"
+    "game-racer",
+    "game-vibline",
+    "game-hearts",
+    "game-spades",
+    "game-chess"
   ]
 }

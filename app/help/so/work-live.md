@@ -1,13 +1,13 @@
 ---
-title: Naqshad mid oo wada leh Live TeamWork
-summary: Waxa ka beddelma CadCraft marka aad ku jirto kulan Live TeamWork oo ka yimid CadCraft Studio: cursor-ada iyo xulashooyinka dadka kale, walxaha qof tafatirayo, xidhayaasha martiqaadka, ka noqoshadaada, iyo ku biirista browser-ka isku shabakad.
+title: Naqshad mid oo wada leh TeamWork
+summary: Waxa ka beddelma CadCraft marka aad ku jirto kulan TeamWork oo ka yimid CadCraft Studio: cursor-ada iyo xulashooyinka dadka kale, walxaha qof tafatirayo, xidhayaasha martiqaadka, ka noqoshadaada, iyo ku biirista browser-ka isku shabakad.
 keywords: live, live teamwork, studio live, wada, wada-shaqeyn, wada-tafatir, kulan, wadaag toos ah, ku biir, cursor, la hayo, tafatirka, qufac, livelock, liveunlock, livehold, hay lakab, hay goob, qufac, ka noqo, martiqaad, kaaliye, isla fayl, dad badan, gaabis, xadka, yaa beddelay, tafatirka dhawaanshaha, diiwaanka tafatirka
 from: f43d5102
 ---
 
 ## Waxa aad baranaysaa
 
-Waxa aad arkayso iyo waxa dhaca tafatirkaaga marka dhowr qof ay isku naqshad wada shaqeeyaan isla waqtiga. CadCraft Studio wuxuu bilaabaa oo wuxuu ku biiraa kulanka Live TeamWork (Wadaag toos ah, Ku biir); bogaggan waxa uu ka hadlayaa naqshadda laftiisa.
+Waxa aad arkayso iyo waxa dhaca tafatirkaaga marka dhowr qof ay isku naqshad wada shaqeeyaan isla waqtiga. CadCraft Studio wuxuu bilaabaa oo wuxuu ku biiraa kulanka TeamWork (Wadaag toos ah, Ku biir); bogaggan waxa uu ka hadlayaa naqshadda laftiisa.
 
 ## Dhammaantood wax bey sawiraan
 

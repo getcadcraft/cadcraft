@@ -25,6 +25,7 @@ import { sheetToContent, placeContent, contentSource } from './todrawing.js';
 import { LAYER_COLORS } from './drawblocks.js';
 import * as L from './learncore.js';
 import { buildNets } from '../lib/schematic/index.js';
+import { docErc, setDocErc } from './erc.js';
 
 /** The kinds of file a circuit travels as. */
 export const KINDS = {
@@ -234,6 +235,7 @@ export function createFilesDrawing({ getSheet = () => null, storage = null, read
       const p = placeSheet(doc, r.sheet, at);
       if (!p.ok) return { ok: false, messages: p.messages, rows: [], kind: r.kind, reason: p.reason };
       if (r.info) keep(readSheet(srcOf(doc)).sheet, r.info); else keep(r.sheet, null);
+      if (r.sheet.erc) setDocErc(doc, r.sheet.erc);
       return { ok: true, kind: r.kind, rows: r.rows, info: p.info, sheet: r.sheet, messages: [msg('circuit.dfiles.opened', { name: String(name || '').replace(/^.*[\\/]/, ''), parts: p.info.parts, wires: p.info.wires, names: p.info.names }), ...r.problems, ...p.messages] };
     },
 
@@ -242,6 +244,7 @@ export function createFilesDrawing({ getSheet = () => null, storage = null, read
       const read = readSheet(srcOf(doc), { name: String(opts.name || doc.meta?.name || 'circuit') });
       const problems = read.problems.map((p) => msg(p.key, p.vars));
       if (!read.sheet.symbols.length) return { ok: false, messages: [msg('circuit.dfiles.save.empty'), ...problems] };
+      read.sheet.erc = docErc(doc);
       const w = writeCircuitFile(read.sheet, kind, { interchange: keptFor(read.sheet), analysis: opts.analysis });
       const filename = (String(opts.name || doc.meta?.name || 'circuit').replace(/[^\w.-]+/g, '-') || 'circuit') + w.ext;
       return { ...w, ok: true, filename, sheet: read.sheet, messages: [msg('circuit.dfiles.saved', { parts: w.parts, name: filename }), ...problems, ...w.problems] };
@@ -254,6 +257,7 @@ export function createFilesDrawing({ getSheet = () => null, storage = null, read
       const p = placeSheet(doc, sheet, at);
       if (!p.ok) return { ok: false, messages: p.messages, reason: p.reason };
       if (sheet.interchange) keep(readSheet(srcOf(doc)).sheet, sheet.interchange);
+      if (sheet.erc) setDocErc(doc, sheet.erc);
       return { ok: true, info: p.info, messages: [msg('circuit.draw.done.todrawing', p.info), ...p.messages] };
     },
 

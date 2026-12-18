@@ -672,5 +672,18 @@
   "check.no-part": "{tag} нема део: нема произвођача ни броја дела и нема реда у каталогу (/{place})",
   "check.part-unused": "Ред каталога {type}: ниједан уређај га не користи",
   "level.info": "Напомена",
-  "done.check.notes": "Напомене: {n}."
+  "done.check.notes": "Напомене: {n}.",
+  "set.termlook": "Лоок оф new терминалс",
+  "look.circle": "Цирцле",
+  "look.box": "Box",
+  "prop.look": "Терминал лоок",
+  "prop.termtype": "Терминал type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Терминал type",
+  "termtype.feed": "Феед-тхроугх",
+  "termtype.ground": "Гроунд",
+  "termtype.neutral": "Неутрал",
+  "termtype.fuse": "Фусе",
+  "termtype.disconnect": "Дисцоннецт",
+  "termtype.sensor": "Сенсор"
 }

@@ -1,13 +1,13 @@
 ---
-title: Darbs pie viena rasējuma kopā ar Live TeamWork
-summary: Kas mainās CadCraft, kamēr atrodaties Live TeamWork sesijā no CadCraft Studio: citu cilvēku kursori un atlases, objekti, ko kāds rediģē, saimnieka bloķējumi, jūsu pašu atsaukšana un pievienošanās no pārlūkprogrammas tajā pašā tīklā.
+title: Darbs pie viena rasējuma kopā ar TeamWork
+summary: Kas mainās CadCraft, kamēr atrodaties TeamWork sesijā no CadCraft Studio: citu cilvēku kursori un atlases, objekti, ko kāds rediģē, saimnieka bloķējumi, jūsu pašu atsaukšana un pievienošanās no pārlūkprogrammas tajā pašā tīklā.
 keywords: live, live teamwork, studio live, kopā, sadarbība, kopīga rediģēšana, sesija, kopīgot tiešraidē, pievienoties, kursors, turēt, rediģē, bloķējums, livelock, liveunlock, livehold, slāņa turēšana, apgabala turēšana, piekaramā atslēga, atsaukt, saimnieks, asistents, tas pats fails, daudz cilvēku, lēns, ierobežojums, kas mainīja, pēdējās izmaiņas, rediģēšanas žurnāls
 from: f43d5102
 ---
 
 ## Ko jūs uzzināsiet
 
-Ko jūs redzat un kas notiek ar jūsu rediģējumiem, kamēr vairāki cilvēki vienlaikus strādā pie viena rasējuma. CadCraft Studio sāk un pievienojas Live TeamWork sesijai (Kopīgot tiešraidē, Pievienoties); šī lapa ir par pašu rasējumu.
+Ko jūs redzat un kas notiek ar jūsu rediģējumiem, kamēr vairāki cilvēki vienlaikus strādā pie viena rasējuma. CadCraft Studio sāk un pievienojas TeamWork sesijai (Kopīgot tiešraidē, Pievienoties); šī lapa ir par pašu rasējumu.
 
 ## Visi zīmē vienlaikus
 
@@ -60,7 +60,7 @@ Bloķējumi pieder sesijai: tie beidzas, kad tā beidzas, un nekad netiek saglab
 
 ## Pievienojieties ar to pašu failu
 
-Ja atvērāt tieši to failu, ko atvēra saimnieks (no kopīgas mapes vai tās pašas kopijas), pievienojieties no sava CadCraft loga Studio: atveriet {{ui:Live}} paneli un izmantojiet {{ui:Join here}} ar saimnieka kodu. Tiek pārsūtītas tikai izmaiņas, kas veiktas kopš saimnieks atvēra failu, tāpēc liels rasējums ir gatavs uzreiz. Ja jūsu fails ir cits, saimnieka rasējums aizstāj to jūsu ekrānā (jūsu fails paliek, kāds bija). Tas darbojas tikai tad, kad jūsu rasējums nav mainīts kopš tā atvēršanas.
+Ja atvērāt tieši to failu, ko atvēra saimnieks (no kopīgas mapes vai tās pašas kopijas), pievienojieties no sava CadCraft loga Studio: atveriet {{ui:TeamWork}} paneli un izmantojiet {{ui:Join here}} ar saimnieka kodu. Tiek pārsūtītas tikai izmaiņas, kas veiktas kopš saimnieks atvēra failu, tāpēc liels rasējums ir gatavs uzreiz. Ja jūsu fails ir cits, saimnieka rasējums aizstāj to jūsu ekrānā (jūsu fails paliek, kāds bija). Tas darbojas tikai tad, kad jūsu rasējums nav mainīts kopš tā atvēršanas.
 
 ## Asistenti tiešraides sesijā
 

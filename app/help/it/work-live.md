@@ -1,13 +1,13 @@
 ---
-title: Lavorare insieme su un disegno con Live TeamWork
-summary: Che cosa cambia in CadCraft durante una sessione Live TeamWork da CadCraft Studio: cursori e selezioni degli altri, oggetti in modifica da altri, i bloccaggi dell'host, il proprio annullamento e l'unione da un browser sulla stessa rete.
+title: Lavorare insieme su un disegno con TeamWork
+summary: Che cosa cambia in CadCraft durante una sessione TeamWork da CadCraft Studio: cursori e selezioni degli altri, oggetti in modifica da altri, i bloccaggi dell'host, il proprio annullamento e l'unione da un browser sulla stessa rete.
 keywords: live, live teamwork, studio live, insieme, collaborare, co-modifica, sessione, condividi live, unisciti, cursore, riserva, modifica, bloccaggio, livelock, liveunlock, livehold, blocca layer, blocca area, lucchetto, annulla, host, assistente, stesso file, molte persone, lento, limite, chi ha modificato, modifiche recenti, registro modifiche
 from: f43d5102
 ---
 
 ## Cosa si impara
 
-Che cosa si vede e che cosa succede alle proprie modifiche mentre più persone lavorano contemporaneamente sullo stesso disegno. CadCraft Studio avvia e si unisce alla sessione Live TeamWork (Condividi live, Unisciti); questa pagina riguarda il disegno stesso.
+Che cosa si vede e che cosa succede alle proprie modifiche mentre più persone lavorano contemporaneamente sullo stesso disegno. CadCraft Studio avvia e si unisce alla sessione TeamWork (Condividi live, Unisciti); questa pagina riguarda il disegno stesso.
 
 ## Tutti disegnano insieme
 

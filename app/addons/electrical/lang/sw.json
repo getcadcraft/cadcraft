@@ -672,5 +672,18 @@
   "check.no-part": "{tag} haina kipuri: hakuna mtengenezaji wala namba ya kipuri, wala mstari wa katalogi (/{place})",
   "check.part-unused": "Mstari wa katalogi {type}: hakuna kifaa kinachoutumia",
   "level.info": "Kumbuka",
-  "done.check.notes": "Maelezo {n}."
+  "done.check.notes": "Maelezo {n}.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

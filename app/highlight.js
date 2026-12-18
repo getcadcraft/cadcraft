@@ -34,8 +34,9 @@ export function cleanHighlight(o) {
 
 /** The colour each part is drawn in: the person's, else the theme's (`c`: the view's colours). */
 export function highlightColors(H, c) {
-  const grip = H?.grip || c.action;
-  return { hover: H?.hover || c.action, sel: H?.sel || c.action, grip, gripHot: H?.gripHot || grip, gripPick: H?.gripPick || c.snap };
+  const own = c.select || c.action;   // c.select: the color theme's selection color (Settings › Color theme)
+  const grip = H?.grip || own;
+  return { hover: H?.hover || own, sel: H?.sel || own, grip, gripHot: H?.gripHot || grip, gripPick: H?.gripPick || c.snap };
 }
 
 const haloChanged = (H) => !!H && (H.width !== WIDTH.std || H.strength !== STRENGTH.std || H.soft);

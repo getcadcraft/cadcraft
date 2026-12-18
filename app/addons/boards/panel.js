@@ -12,6 +12,7 @@
  */
 import * as E from './lib/index.js';
 import { trackEditor } from './trackedit.js';
+import { readKicadPcb, writeKicadPcb } from './lib/interchange/kicad-pcb.js';
 
 const D = E.boarddraw, NS = 'http://www.w3.org/2000/svg';
 function el(tag, attrs = {}, ...kids) {
@@ -85,6 +86,25 @@ export function zipStore(files) {
   const out = new Uint8Array(all.reduce((s, b) => s + b.length, 0)); let p = 0; for (const b of all) { out.set(b, p); p += b.length; } return out;
 }
 
+/**
+ * What is too big for the add-on's settings, kept in this browser's database: the text of an opened .kicad_pcb file (Save as writes over it, so what the
+ * board model has no place for stays) and a large board. Where there is no database, it lives for this visit only.
+ */
+const mem = new Map();
+function bigStore(mode, fn) {
+  return new Promise((done) => {
+    try {
+      const open = indexedDB.open('cc-addon-boards', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('big');
+      open.onerror = () => done(null);
+      open.onsuccess = () => { const db = open.result, tx = db.transaction('big', mode), rq = fn(tx.objectStore('big')); tx.oncomplete = () => { db.close(); done(rq.result ?? null); }; tx.onerror = tx.onabort = () => { db.close(); done(null); }; };
+    } catch { done(null); }
+  });
+}
+const bigSet = (k, v) => { mem.set(k, v); return bigStore('readwrite', (s) => s.put(v, k)); };
+const bigGet = async (k) => (mem.has(k) ? mem.get(k) : bigStore('readonly', (s) => s.get(k)));
+const BIG_BOARD = 1.5e6;
+
 /** The board as a picture (y up on the board, down on the screen). */
 export function picture(ents) {
   const b = D.extentOf(ents), w = Math.max(1, b[2] - b[0]), h = Math.max(1, b[3] - b[1]), pad = Math.max(w, h) * 0.04, lw = Math.max(w, h) / 400;
@@ -92,12 +112,28 @@ export function picture(ents) {
   const order = ['PCB-BOTTOM', 'PCB-INNER', 'PCB-TOP', 'PCB-PADS', 'PCB-HOLES', 'PCB-COURTYARD', 'PCB-KEEPOUT', 'PCB-RATS', 'PCB-PANEL', 'PCB-OUTLINE', 'PCB-REF'];
   for (const e of ents.slice().sort((p, q) => order.indexOf(p.layer) - order.indexOf(q.layer))) {
     const ink = (D.LAYERS[e.layer] || {}).ink || 'currentColor';
-    if (e.type === 'poly') svg.append(sv(e.closed ? 'polygon' : 'polyline', { points: e.pts.map((p) => p[0].toFixed(3) + ',' + (-p[1]).toFixed(3)).join(' '), fill: e.layer === 'PCB-PADS' ? ink : 'none', 'fill-opacity': e.layer === 'PCB-PADS' ? 0.75 : 1, stroke: ink, 'stroke-width': e.layer === 'PCB-OUTLINE' ? lw * 2 : lw, 'stroke-dasharray': e.layer === 'PCB-COURTYARD' || e.layer === 'PCB-KEEPOUT' ? `${lw * 4} ${lw * 3}` : 'none' }));
+    if (e.type === 'poly' && e.fill) svg.append(sv('polygon', { points: e.pts.map((p) => p[0].toFixed(3) + ',' + (-p[1]).toFixed(3)).join(' '), fill: ink, 'fill-opacity': 0.28, stroke: 'none' }));
+    else if (e.type === 'poly') svg.append(sv(e.closed ? 'polygon' : 'polyline', { points: e.pts.map((p) => p[0].toFixed(3) + ',' + (-p[1]).toFixed(3)).join(' '), fill: e.layer === 'PCB-PADS' ? ink : 'none', 'fill-opacity': e.layer === 'PCB-PADS' ? 0.75 : 1, stroke: ink, 'stroke-width': e.layer === 'PCB-OUTLINE' ? lw * 2 : lw, 'stroke-dasharray': e.layer === 'PCB-COURTYARD' || e.layer === 'PCB-KEEPOUT' ? `${lw * 4} ${lw * 3}` : 'none' }));
     else if (e.type === 'circle') svg.append(sv('circle', { cx: e.c[0], cy: -e.c[1], r: e.r, fill: e.layer === 'PCB-PADS' ? ink : e.layer === 'PCB-HOLES' ? 'var(--ws-panel-bg, #fff)' : 'none', stroke: ink, 'stroke-width': lw * 0.6 }));
     else if (e.type === 'line') svg.append(sv('line', { x1: e.a[0], y1: -e.a[1], x2: e.b[0], y2: -e.b[1], stroke: ink, 'stroke-width': e.w || lw, 'stroke-linecap': 'round', 'stroke-opacity': e.w ? 0.8 : 0.7 }));
     else if (e.type === 'text') { const tx = sv('text', { x: e.at[0], y: -e.at[1] + e.h * 0.35, 'font-size': e.h * 1.2, fill: ink, 'text-anchor': 'middle' }); tx.textContent = e.s; svg.append(tx); }
   }
   return svg;
+}
+
+/** The fabrication files as a person's viewer would show them: the outline and both legend layers, drawn from what our Gerber reader reads back. */
+function fileEnts(files) {
+  const out = [], seen = { arcs: 0, strokes: 0, refs: new Set() };
+  for (const [suffix, layer] of [['-Edge_Cuts.gbr', 'PCB-OUTLINE'], ['-F_Silkscreen.gbr', 'PCB-REF'], ['-B_Silkscreen.gbr', 'PCB-COURTYARD']]) {
+    const name = Object.keys(files).find((n) => n.endsWith(suffix)); if (!name) continue;
+    for (const o of E.readGerber(files[name]).objects) {
+      if (o.type === 'draw') out.push({ type: 'line', layer, a: o.a, b: o.b, w: o.width });
+      else if (o.type === 'arc') { seen.arcs++; out.push({ type: 'poly', layer, pts: E.arcPoints(o.a, o.b, o.c, o.cw), closed: false }); }
+      else continue;
+      if (o.attrs.OC !== undefined) { seen.strokes++; seen.refs.add(o.attrs.OC); }
+    }
+  }
+  return { ents: out, ...seen };
 }
 
 const CAP_UNITS = { maxAspect: '' };
@@ -117,7 +153,11 @@ export function mountPanel(root, host) {
   let TE = null;   // the Draw track tool (trackedit.js), made below once its helpers exist
   const handCount = () => (S.board ? { tracks: S.board.tracks.filter((x) => x.hand).length, vias: S.board.vias.filter((x) => x.hand).length } : { tracks: 0, vias: 0 });
   const ensureStackup = () => { if (!S.stackup || E.copperLayers(S.stackup).length !== (S.board ? S.board.copper : 2)) S.stackup = E.exampleStackup(S.board ? S.board.copper : 2, S.board ? S.board.thickness : 1.6); if (!E.copperLayers(S.stackup).includes(S.imp.layer)) S.imp.layer = E.copperLayers(S.stackup)[0]; };
-  const keep = () => { put('board', S.board ? S.board.toJSON() : null); put('stackup', S.stackup); put('cap', S.cap); put('panel', S.panelOpts); put('fields', S.fields); put('size', S.size); put('imp', S.imp); put('probe', S.probe); put('groups', S.groups); put('circuit', S.circuit); put('eps', S.eps); put('tol', S.tol); put('plib', S.plib); put('libby', S.libBy); };
+  const keepBoard = () => {
+    const j = S.board ? S.board.toJSON() : null, s = j && S.board.srcKey ? JSON.stringify(j) : '';   // only a board from a file can be large
+    if (s.length > BIG_BOARD) { bigSet('board', s); put('board', null); put('bigboard', true); } else { put('board', j); put('bigboard', false); }
+  };
+  const keep = () => { keepBoard(); put('stackup', S.stackup); put('cap', S.cap); put('panel', S.panelOpts); put('fields', S.fields); put('size', S.size); put('imp', S.imp); put('probe', S.probe); put('groups', S.groups); put('circuit', S.circuit); put('eps', S.eps); put('tol', S.tol); put('plib', S.plib); put('libby', S.libBy); };
   const stale = () => { S.drc = S.fab = S.files = S.compare = S.panel = S.panelFiles = null; S.build = null; S.unrouted = null; S.armReplace = false; if (TE) TE.reset(); };
   const today = () => new Date().toISOString().slice(0, 10);
   const base = () => (S.board ? S.board.name.replace(/[^A-Za-z0-9_.-]/g, '_') : 'board');
@@ -171,6 +211,28 @@ export function mountPanel(root, host) {
       const draw = (host.actions || []).find((a) => a.id === 'draw'); if (draw) { try { drawn = ' ' + await draw.run(ctx()); } catch (e) { drawn = ' ' + t('boards.b3d.notdrawn', { why: String((e && e.message) || e).slice(0, 120) }); } }
       return buildStatement() + drawn + (r.note ? ' ' + r.note : '');
     },
+    /** Open a .kicad_pcb file, with its project file (rule limits) when the person gave that too. */
+    async openKicad(text, name, project = '') {
+      const r = readKicadPcb(text, { name, project });
+      if (!r.board) throw new Error(t('boards.kicad.bad.' + r.problems[0].code));
+      S.board = r.board; S.circuit = null; S.report = null; stale(); ensureStackup();
+      S.fileNotes = r.problems.map((p) => t('boards.kicad.note.' + p.code, { n: p.n }));
+      await bigSet('source:' + r.board.srcKey, text); put('filenotes', { key: r.board.srcKey, notes: S.fileNotes });
+      const old = get('sourcekey', ''); if (old && old !== r.board.srcKey) { mem.delete('source:' + old); bigStore('readwrite', (s) => s.delete('source:' + old)); }
+      put('sourcekey', r.board.srcKey); keep();
+      return t('boards.kicad.opened', { name: r.board.name, ...r.counts }) + ' ' + t('boards.kicad.rules.' + r.rulesFrom);
+    },
+    async saveKicad() {
+      need();
+      const source = S.board.srcKey ? (await bigGet('source:' + S.board.srcKey)) || '' : '';
+      const w = writeKicadPcb(S.board, { source }), file = base() + '.kicad_pcb';
+      host.download(file, w.text, 'text/plain');
+      let msg = t('boards.saved', { file });
+      if (w.kept) msg += ' ' + (w.changed.removed + w.changed.rewritten + w.changed.added ? t('boards.kicad.changed', w.changed) : t('boards.kicad.same'));
+      else if (S.board.srcKey) msg += ' ' + t('boards.kicad.nosource');
+      if (w.stale) msg += ' ' + t('boards.kicad.refill');
+      return msg;
+    },
     netlistText(text, name = '') {
       const s = String(text); let r;
       if (/^\s*\{/.test(s)) { let j = null; try { j = JSON.parse(s); } catch { j = null; } if (j && j.format === 'cc-board') { const b = E.readBoard(j); if (!b.board) throw new Error(t('boards.file.bad')); S.board = b.board; S.circuit = null; S.report = null; stale(); ensureStackup(); keep(); return t('boards.file.board', { name: b.board.name, parts: b.board.parts.length }); } r = E.cleanNetlist(j); }
@@ -180,8 +242,9 @@ export function mountPanel(root, host) {
       const msg = setNetlist(r.netlist); return r.problems.length ? msg + ' ' + t('boards.file.dropped', { n: r.problems.length }) : msg;
     },
     netlist: (n, label) => { const c = E.cleanNetlist(n); if (!c.netlist || !c.netlist.parts.length) throw new Error(t('boards.file.bad')); return setNetlist(c.netlist, label); },
-    reroute() { need(); const b = S.board, had = handCount(); b.tracks = b.tracks.filter((x) => x.hand); b.vias = b.vias.filter((x) => x.hand); const r = E.route(b, { keep: true }); stale(); S.unrouted = E.handroute.openNets(b); S.build = null; keep(); return t('boards.routed', { ok: r.routed.length, failed: r.failed.length }) + (had.tracks || had.vias ? ' ' + t('boards.draw.kept', had) : ''); },
-    replace() { need(); const b = S.board, had = handCount(); if ((had.tracks || had.vias) && !S.armReplace) { S.armReplace = true; return t('boards.draw.replacewarn', had); } b.tracks = []; b.vias = []; for (const p of b.parts) if (!p.locked) { p.x = 0; p.y = 0; } const pr = E.place(b, { seed: Number(S.size.seed) || 1, iterations: 20000 }), r = E.route(b); stale(); S.unrouted = r.failed.slice(); S.build = null; keep(); return t('boards.placed', { mm: fx(pr.after, 1) }) + ' ' + t('boards.routed', { ok: typeof r.routed === 'number' ? r.routed : (r.routed || []).length, failed: r.failed.length }); },
+    // copper read from a board file is the designer's: routing again keeps it, like hand tracks
+    reroute() { need(); const b = S.board, had = handCount(), stays = (x) => x.hand || x.k !== undefined; b.tracks = b.tracks.filter(stays); b.vias = b.vias.filter(stays); const r = E.route(b, { keep: true }); stale(); S.unrouted = E.handroute.openNets(b); S.build = null; keep(); return t('boards.routed', { ok: r.routed.length, failed: r.failed.length }) + (had.tracks || had.vias ? ' ' + t('boards.draw.kept', had) : ''); },
+    replace() { need(); const b = S.board, had = handCount(), read = b.tracks.filter((x) => x.k !== undefined).length + b.vias.filter((x) => x.k !== undefined).length; if (read && !S.armReplace) { S.armReplace = true; return t('boards.kicad.replacewarn', { n: read }); } if ((had.tracks || had.vias) && !S.armReplace) { S.armReplace = true; return t('boards.draw.replacewarn', had); } b.tracks = []; b.vias = []; for (const p of b.parts) if (!p.locked) { p.x = 0; p.y = 0; } const pr = E.place(b, { seed: Number(S.size.seed) || 1, iterations: 20000 }), r = E.route(b); stale(); S.unrouted = r.failed.slice(); S.build = null; keep(); return t('boards.placed', { mm: fx(pr.after, 1) }) + ' ' + t('boards.routed', { ok: typeof r.routed === 'number' ? r.routed : (r.routed || []).length, failed: r.failed.length }); },
     impedance() { ensureStackup(); const r = E.impedance(S.stackup, S.imp.layer, { w: Number(S.imp.w), s: Number(S.imp.s) || 0 }); if (!r.ok) throw new Error(t('boards.imp.' + r.code.replace('impedance.', ''))); S.impResult = r; S.widthResult = null; keep(); return r.pair ? t('boards.imp.done.pair', { z: fx(r.solver.zdiff, 1) }) : t('boards.imp.done', { z: fx(r.solver.z0, 1) }); },
     width() { ensureStackup(); const r = E.widthFor(S.stackup, S.imp.layer, Number(S.imp.target), { s: Number(S.imp.s) || 0 }); if (!r.ok) throw new Error(t('boards.imp.range', { lo: fx(r.zhi, 0), hi: fx(r.zlo, 0) })); S.imp.w = r.w; S.impResult = r.result; S.widthResult = r; keep(); return t('boards.imp.width', { w: fx(r.w, 3), z: fx(r.result.pair ? r.result.solver.zdiff : r.result.solver.z0, 1) }); },
     drc() { need(); S.drc = E.drc(S.board); pushProblems(); return S.drc.problems.length ? t('boards.drc.found', { n: S.drc.problems.length }) : t('boards.drc.clean'); },
@@ -232,19 +295,30 @@ export function mountPanel(root, host) {
   const ctx = () => ({ board: S.board, ents: ents(), panel: S.panel, panelEnts: S.panel ? [...D.boardEnts(S.panel.panel, { refs: false, courtyards: false, rats: false }), ...D.panelEnts(S.panel)] : [], layers: D.LAYERS, api });
 
   // ---------------------------------------------------------------- rendering
+  const openBoard = () => {
+    const i = el('input', { type: 'file', accept: '.json,.txt,.net,.netlist,.kicad_pcb,.kicad_pro', multiple: true, hidden: true, 'data-boards': 'openfile' });
+    i.addEventListener('change', async () => {
+      const files = [...(i.files || [])]; i.remove(); if (!files.length) return;
+      const pcb = files.find((f) => /\.kicad_pcb$/i.test(f.name)), pro = files.find((f) => /\.kicad_pro$/i.test(f.name)), f = pcb || files[0];
+      const text = await f.text(), project = pcb && pro ? await pro.text() : '';
+      act('file', () => (pcb ? J.openKicad(text, f.name, project) : J.netlistText(text, f.name)));
+    });
+    root.append(i); i.click();
+  };
   const pickFile = (accept, fn) => { const i = el('input', { type: 'file', accept, hidden: true }); i.addEventListener('change', async () => { const f = i.files && i.files[0]; i.remove(); if (!f) return; const text = await f.text(); act('file', () => fn(text, f.name)); }); root.append(i); i.click(); };
 
   function renderBoard(body) {
     body.append(el('p', { className: 'bd-note' }, t('boards.board.help')));
     const hasCircuit = (host.sources || []).some((x) => x.id === 'circuit');
-    body.append(el('div', { className: 'bd-row' }, hasCircuit ? btn('build', t('boards.b3d.build'), J.buildCircuit, !S.board) : null, btn('example', t('boards.act.example'), J.example, !S.board && !hasCircuit), el('button', { type: 'button', className: 'bd-btn btn-line btn-xs-cc', 'data-boards-act': 'open', onclick: () => pickFile('.json,.txt,.net,.netlist', J.netlistText) }, t('boards.act.open')),
+    body.append(el('div', { className: 'bd-row' }, hasCircuit ? btn('build', t('boards.b3d.build'), J.buildCircuit, !S.board) : null, btn('example', t('boards.act.example'), J.example, !S.board && !hasCircuit), el('button', { type: 'button', className: 'bd-btn btn-line btn-xs-cc', 'data-boards-act': 'open', onclick: openBoard }, t('boards.act.open')),
       (host.sources || []).map((s) => btn('src-' + s.id, s.label, async () => { const r = await s.run(); if (!r || r.error) throw new Error((r && r.error) || t('boards.file.bad')); const msg = J.netlist(r.netlist, r.label); return r.note ? msg + ' ' + r.note : msg; }))));
     body.append(el('div', { className: 'bd-grid' },
       field(t('boards.f.width'), numIn('width', S.size.width, (v) => { S.size.width = v; keep(); }, { min: 5, placeholder: t('boards.f.auto') })), field(t('boards.f.height'), numIn('height', S.size.height, (v) => { S.size.height = v; keep(); }, { min: 5, placeholder: t('boards.f.auto') })),
       field(t('boards.f.copper'), selIn('copper', S.size.copper, [[2, '2'], [4, '4'], [6, '6']], (v) => { S.size.copper = Number(v); keep(); })), field(t('boards.f.seed'), numIn('seed', S.size.seed, (v) => { S.size.seed = v || 1; keep(); }, { min: 1, step: 1 }), t('boards.f.seed.hint'))));
     if (!S.board) { body.append(el('p', { className: 'bd-note' }, t('boards.noboard'))); return; }
     const b = S.board, e = ents(), open = D.ratsnest(b).length, ext = b.extent();
-    const pic = picture(e); body.append(pic, ...TE.controls(pic));
+    const fills = b.fillsCurrent() ? b.zones.flatMap((z) => (z.fill || []).map((pts) => ({ type: 'poly', fill: true, layer: z.layer === b.layers[0] ? 'PCB-TOP' : z.layer === b.layers[b.layers.length - 1] ? 'PCB-BOTTOM' : 'PCB-INNER', pts }))) : [];
+    const pic = picture(fills.concat(e)); body.append(pic, ...TE.controls(pic));
     body.append(el('p', { className: 'bd-note', 'data-boards-out': 'summary' }, t('boards.summary', { name: b.name, w: fx(ext[2] - ext[0], 1), h: fx(ext[3] - ext[1], 1), layers: b.copper, parts: b.parts.length, nets: b.nets.size, tracks: b.tracks.length, vias: b.vias.length, open })));
     if (S.build) {
       const k = S.build, st = el('div', { className: 'bd-stmt ' + (k.unrouted.length || k.errors ? 'bd-warn' : 'bd-good'), 'data-boards-out': 'build', role: 'status' }, el('p', {}, buildStatement()));
@@ -261,7 +335,8 @@ export function mountPanel(root, host) {
       body.append(st);
     } else if (S.unrouted && S.unrouted.length) body.append(el('p', { className: 'bd-warn', 'data-boards-out': 'unrouted' }, t('boards.b3d.left', { n: S.unrouted.length, names: S.unrouted.slice(0, 12).join(', ') }) + ' ' + t('boards.b3d.leftfix')));
     if (S.report && S.report.problems.length) body.append(problemList(S.report.problems, 8));
-    body.append(el('div', { className: 'bd-row' }, (host.actions || []).map((a) => btn('host-' + a.id, a.label, () => a.run(ctx()))), btn('replace', t('boards.act.replace'), J.replace), btn('reroute', t('boards.act.reroute'), J.reroute), btn('saveBoard', t('boards.act.saveBoard'), J.saveBoard), btn('saveNetlist', t('boards.act.saveNetlist'), J.saveNetlist)));
+    { const n = b.srcKey ? get('filenotes', null) : null; if (n && n.key === b.srcKey && n.notes.length) body.append(el('div', { 'data-boards-out': 'filenotes', className: 'bd-warn' }, list(n.notes))); }
+    body.append(el('div', { className: 'bd-row' }, (host.actions || []).map((a) => btn('host-' + a.id, a.label, () => a.run(ctx()))), btn('replace', t('boards.act.replace'), J.replace), btn('reroute', t('boards.act.reroute'), J.reroute), btn('saveBoard', t('boards.act.saveBoard'), J.saveBoard), btn('saveKicad', t('boards.act.saveKicad'), J.saveKicad), btn('saveNetlist', t('boards.act.saveNetlist'), J.saveNetlist)));
     { const had = handCount(); if (had.tracks || had.vias) body.append(el('p', { className: 'bd-note' + (S.armReplace ? ' bd-warn' : ''), 'data-boards-out': 'hand' }, S.armReplace ? t('boards.draw.replacewarn', had) : t('boards.draw.handnote', had))); }
     if (host.takeoff) {   // Send the parts list to TakeoffCraft: the engine is lib/takeoffout/partsout.js, the same one the circuit panel uses
       const nb = el('input', { className: 'field-cc',  type: 'number', min: '1', step: '1', size: '5', value: tkBoards, 'data-boards': 'takeoff-boards', autocomplete: 'off' });
@@ -370,7 +445,7 @@ export function mountPanel(root, host) {
   }
 
   function renderFiles(body) {
-    body.append(el('p', { className: 'bd-note' }, t('boards.files.help')), el('div', { className: 'bd-row' }, btn('files', t('boards.act.files'), J.files, true), btn('saveFiles', t('boards.act.saveFiles'), J.saveFiles)), el('p', { className: 'bd-note' }, t('boards.odb.help')), el('div', { className: 'bd-row' }, btn('odb', t('boards.act.odb'), J.odb, true), btn('saveOdb', t('boards.act.saveOdb'), J.saveOdb)), S.odb ? el('p', { className: S.odb.c.ok ? 'bd-good' : 'bd-err', 'data-boards-out': 'odb' }, S.odb.c.ok ? t('boards.odb.ok', { files: Object.keys(S.odb.w.files).length, layers: S.odb.w.layers.length, features: S.odb.c.counts.features }) : t('boards.odb.differ', { n: S.odb.c.problems.length })) : null, S.odb && !S.odb.c.ok ? list(S.odb.c.problems.slice(0, 8).map((p) => p.message), 'bd-err') : null, S.odb ? el('p', { className: 'bd-note' }, t('boards.odb.note')) : null);
+    body.append(...[el('p', { className: 'bd-note' }, t('boards.files.help')), el('div', { className: 'bd-row' }, btn('files', t('boards.act.files'), J.files, true), btn('saveFiles', t('boards.act.saveFiles'), J.saveFiles)), el('p', { className: 'bd-note' }, t('boards.odb.help')), el('div', { className: 'bd-row' }, btn('odb', t('boards.act.odb'), J.odb, true), btn('saveOdb', t('boards.act.saveOdb'), J.saveOdb)), S.odb ? el('p', { className: S.odb.c.ok ? 'bd-good' : 'bd-err', 'data-boards-out': 'odb' }, S.odb.c.ok ? t('boards.odb.ok', { files: Object.keys(S.odb.w.files).length, layers: S.odb.w.layers.length, features: S.odb.c.counts.features }) : t('boards.odb.differ', { n: S.odb.c.problems.length })) : null, S.odb && !S.odb.c.ok ? list(S.odb.c.problems.slice(0, 8).map((p) => p.message), 'bd-err') : null, S.odb ? el('p', { className: 'bd-note' }, t('boards.odb.note')) : null].filter(Boolean));
     const c = S.compare; if (!c) return;
     body.append(el('p', { className: c.ok ? 'bd-good' : 'bd-err', 'data-boards-out': 'files' }, c.ok ? t('boards.files.ok', { files: Object.keys(S.files).length, objects: c.totals.objects }) : t('boards.files.differ', { n: c.totals.differences + c.problems.length })));
     const tb = el('table', { className: 'bd-table' }, el('thead', {}, el('tr', {}, el('th', {}, t('boards.files.col.file')), el('th', {}, t('boards.files.col.what')), el('th', { className: 'n' }, t('boards.files.col.board')), el('th', { className: 'n' }, t('boards.files.col.read')), el('th', { className: 'n' }, t('boards.files.col.diff')))));
@@ -378,6 +453,8 @@ export function mountPanel(root, host) {
     for (const l of c.layers) tbody.append(el('tr', {}, el('td', {}, l.file.replace(base() + '-', '')), el('td', {}, t('boards.files.kind.' + l.kind)), el('td', { className: 'n' }, l.expected), el('td', { className: 'n' }, l.found), el('td', { className: 'n ' + (l.differences ? 'bd-err' : '') }, l.differences)));
     body.append(el('div', { className: 'bd-scroll' }, tb));
     if (c.problems.length) body.append(list(c.problems.map((p) => t('boards.files.p.' + p.code.replace('compare.', ''), { file: p.file || '', what: p.what || '' })), 'bd-err'));
+    const view = fileEnts(S.files);
+    if (view.ents.length) body.append(el('p', { className: 'bd-note' }, t('boards.files.view')), picture(view.ents), el('p', { className: 'bd-note', 'data-boards-out': 'fileview' }, t('boards.files.viewcount', { arcs: view.arcs, strokes: view.strokes, parts: view.refs.size })));
     body.append(el('p', { className: 'bd-note' }, t('boards.files.note')));
   }
 
@@ -681,6 +758,7 @@ export function mountPanel(root, host) {
   function render() { const keepFocus = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-boards'); for (const [id, body] of sections) { body.replaceChildren(); try { RENDER[id](body); } catch (e) { body.append(el('p', { className: 'bd-err' }, t('boards.failed', { why: String(e.message || e).slice(0, 160) }))); } } if (keepFocus) { const f = root.querySelector('[data-boards="' + keepFocus + '"]'); if (f) f.focus(); } }
   if (S.board) ensureStackup();
   render();
+  if (get('bigboard', false) && !S.board) bigGet('board').then((j) => { const r = j && !S.board ? E.readBoard(j) : null; if (r && r.board) { S.board = r.board; ensureStackup(); render(); } });   // a large board waits in the database
 
   const api = {
     board: () => S.board, boardJson: () => (S.board ? S.board.toJSON() : null), state: () => S,

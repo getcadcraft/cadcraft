@@ -1,0 +1,16 @@
+{
+  "id": "game-hearts",
+  "name": "Card Table: Hearts",
+  "version": "0.1.0",
+  "apps": ["cadcraft"],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": ["commands", "toolbar", "panel", "live"],
+  "description": "Hearts against the computer, or with the people in a TeamWork session: up to four seats, empty ones played by the computer. A small, readable sample for makers of how add-ons share with a session: who is at the table, private hands, and one referee.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "A card game, not a drafting tool, for friendly play only: over TeamWork the dealer's window holds every hand. The computer player is simple. No card passing, and no money or stakes of any kind."
+}

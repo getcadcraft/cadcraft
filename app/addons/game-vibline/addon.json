@@ -1,0 +1,16 @@
+{
+  "id": "game-vibline",
+  "name": "Vib-Line",
+  "version": "0.1.3",
+  "apps": ["cadcraft"],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": ["commands", "toolbar", "storage", "panel"],
+  "description": "A one-line rhythm game: a white line on black with four shapes to clear in time, or the drafting-paper thread. Songs of our own, or your own music file. Draw the run you played into your drawing.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "A game, not a drafting tool. The character, songs, art and rules are our own, and it is not a copy of any other game."
+}

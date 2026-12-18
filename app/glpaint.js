@@ -44,6 +44,7 @@ import { lwPixels, MAX_PX } from './lwdisplay.js';
 import { drawPictures } from './pictures.js';
 import { pictureThrough } from './viewport-adjust.js';   // MW.87: a sheet viewport's brightness, contrast, fade, saturation and hue
 import { paintGradient } from './hatch-gradient.js';
+import { GlText, canvasTexts } from './gltext.js';   // MW.960: texts drawn by the card
 
 /** PERF.81: true when the context draws in software (its renderer's name says so). `?gl=1` in the address keeps the card anyway (tests). */
 export function softwareGl(gl) {
@@ -293,6 +294,7 @@ export class GlPaint {
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.enable(gl.SCISSOR_TEST);
     gl.clearColor(0, 0, 0, 0);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    this.text = new GlText(this);   // MW.960
     this.ok = true;
   }
 
@@ -429,10 +431,12 @@ export class GlPaint {
     const css = { x0: Math.max(0, clip ? clip.x0 : 0), y0: Math.max(0, clip ? clip.y0 : 0), x1: Math.min(view.w, clip ? clip.x1 : view.w), y1: Math.min(view.h, clip ? clip.y1 : view.h) };   // what shows, CSS px in the pane
     const rect = { x0: cl(Math.floor(d * (css.x0 + view.x0)), W), y0: cl(Math.floor(d * (css.y0 + view.y0)), H), x1: cl(Math.ceil(d * (css.x1 + view.x0)), W), y1: cl(Math.ceil(d * (css.y1 + view.y0)), H) };   // …and on the canvas
     const runs = cache.runs, last = runs.length ? runs[runs.length - 1] : null;
-    const tail = () => view.drawRun(ctx, { fills: [], lines: [], paths: [], masks: [], over: [], refs: [], texts: last && !bare ? last.texts : [] }, T, k, d, cache, base, null, 0);   // construction lines, points, the last run's texts
+    const tail = () => view.drawRun(ctx, { fills: [], lines: [], paths: [], masks: [], over: [], refs: [], texts: last && !bare ? lastTexts : [] }, T, k, d, cache, base, null, 0);   // construction lines, points, the last run's texts
+    let lastTexts = last ? last.texts : [];
+    const card = view.cardText !== false && !bare && !view.penMap && !view.vpAdj ? this.text : null;   // MW.960: texts the card draws (a plot style or an adjusted viewport: the canvas)
     if (rect.x1 <= rect.x0 || rect.y1 <= rect.y0) { tail(); return true; }
     const F = this.F = {
-      view, ctx, T, rect, css, d, lwOn, ppm, pending: [], pend: new Set(),
+      view, ctx, T, rect, css, d, lwOn, ppm, base, pending: [], pend: new Set(),
       cull: { x0: rect.x0 - mg, y0: rect.y0 - mg, x1: rect.x1 + mg, y1: rect.y1 + mg },
       at: { x: (rect.x0 + rect.x1) / 2, y: (rect.y0 + rect.y1) / 2 }, reach: Math.hypot(rect.x1 - rect.x0, rect.y1 - rect.y0) / 2 + 2,
       dot: view.lod === false ? 0 : REF_DOT_PX,
@@ -458,7 +462,10 @@ export class GlPaint {
         for (const m of run.masks) this.fillBatch(m.g, base, this.fillColor(m.wipe || view.penMap?.mono ? null : m.color, 1));
         if (run.over?.length) for (const p of run.over) this.batch(p.g, base);
       }
-      if (run !== last && !bare && run.texts.length && this.textsShow(run.texts, T, k)) { F.pending.push(run); F.pend.add(run.seq); }
+      let texts = run.texts;
+      if (card && texts.length) { texts = this.cardTexts(card, run, o, kpx); if (run === last) lastTexts = texts; }   // MW.960: → what is left to the canvas
+      else if (!bare) this.text.stats.canvas += texts.length;
+      if (run !== last && !bare && texts.length && this.textsShow(texts, T, k)) { F.pending.push(texts === run.texts ? run : { seq: run.seq, texts }); F.pend.add(run.seq); }
     }
     this.flush();
     if (this.fresh) {   // pages went to the card in this redraw: did they fit? (asked once then, not every redraw: the answer waits for the card)
@@ -471,6 +478,21 @@ export class GlPaint {
     return true;
   }
 
+  /** MW.960: the run's texts the card draws join the wave, after its lines and masks. → the ones the canvas draws. */
+  cardTexts(card, run, origin, kpx) {
+    const F = this.F;
+    if (this.dots) this.endDots();
+    if (this.rg.length) this.endRanges();
+    const b = card.batchOf(F.view, run, origin, F.view.textFamily);
+    const rest = canvasTexts(b, run.texts, kpx);
+    card.stats.card += run.texts.length - rest.length; card.stats.canvas += rest.length; card.stats.glyphs += b.count;
+    if (b.count) {
+      card.paint(F.view, b);
+      if (this.cn === CMDS) this.wave(false);
+      const q = this.cn++; this.ck[q] = 2; this.ca[q] = 0; this.cb[q] = 0; this.cp[q] = b;
+    }
+    return rest;
+  }
   /** A picture's PDF pages and pictures (the canvas draws them, under the linework). */
   pictures(view, ctx, cache, T, k) {
     const d = view.dpr;
@@ -479,7 +501,7 @@ export class GlPaint {
     if (cache.pictures?.length) drawPictures(ctx, adj ? cache.pictures.map((q) => pictureThrough(q, adj)) : cache.pictures, T, { doc: view.doc, dpr: d, ox: view.x0, oy: view.y0, onReady: () => view.invalidate(true) });
   }
   /** A full redraw of the view's own canvas begins / is over: its calls are kept (`calls`), for `layers`; `uploaded`: pages went to the card in it. */
-  begin() { this.rec = []; this.up0 = this.stats.uploads; }
+  begin() { this.rec = []; this.up0 = this.stats.uploads; this.text.begin(); }
   end() { this.calls = this.rec; this.rec = null; this.layerOf = null; this.uploaded = this.stats.uploads !== this.up0; }
   /**
    * What the canvas drew in the last full redraw, on two canvases the size of the view's (made once per redraw, when first asked for):
@@ -770,7 +792,8 @@ export class GlPaint {
     const L = this.L, C = this.C, ck = this.ck, ca = this.ca, cb = this.cb, cp = this.cp;
     for (let i = 0; i < cn; i++) {
       const a = ca[i], b = cb[i];
-      if (ck[i] === 0) {
+      if (ck[i] === 2) { this.text.draw(cp[i]); cp[i] = null; }
+      else if (ck[i] === 0) {
         this.use(C);
         if (C.stamp !== this.stamp) { C.stamp = this.stamp; C.base = -1; gl.uniform2f(C.uView, W, H); }
         if (C.base !== base) { C.base = base; gl.uniform1i(C.uDraw, base); }
@@ -795,6 +818,6 @@ export class GlPaint {
     const gl = this.gl, e = gl.getExtension('WEBGL_debug_renderer_info');
     let bytes = 0, pages = 0;
     for (const ref of this.live) { const p = ref.deref(); if (p?.gpu?.gen === this.gen) { bytes += p.data.byteLength; pages++; } }
-    return { ok: this.ok, renderer: e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), multiDraw: !!this.md, pages, bytes, looks: looks.length };
+    return { ok: this.ok, text: this.text ? { ...this.text.stats } : null, renderer: e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), multiDraw: !!this.md, pages, bytes, looks: looks.length };
   }
 }

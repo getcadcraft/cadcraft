@@ -672,5 +672,18 @@
   "check.no-part": "{tag} nav detaļas: nav ražotāja vai detaļas numura un nav kataloga rindas (/{place})",
   "check.part-unused": "Kataloga rinda {type}: neviena ierīce to neizmanto",
   "level.info": "Piezīme",
-  "done.check.notes": "Piezīmju skaits: {n}."
+  "done.check.notes": "Piezīmju skaits: {n}.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

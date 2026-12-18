@@ -672,5 +672,18 @@
   "check.no-part": "{tag} har ingen del: ingen produsent eller artikkelnummer, og ingen katalogline (/{place})",
   "check.part-unused": "Katalogline {type}: ingen enhet bruker den",
   "level.info": "Merknad",
-  "done.check.notes": "{n} merknader."
+  "done.check.notes": "{n} merknader.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

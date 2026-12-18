@@ -672,5 +672,18 @@
   "check.no-part": "{tag} मा पार्ट छैन: निर्माता वा पार्ट नम्बर छैन, र क्याटलग लाइन पनि छैन (/{place})",
   "check.part-unused": "क्याटलग लाइन {type}: कुनै यन्त्रले प्रयोग गरेको छैन",
   "level.info": "नोट",
-  "done.check.notes": "{n} नोट।"
+  "done.check.notes": "{n} नोट।",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

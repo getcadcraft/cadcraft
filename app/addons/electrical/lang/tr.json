@@ -672,5 +672,18 @@
   "check.no-part": "{tag} parçasız: üretici veya parça numarası yok ve katalog satırı yok (/{place})",
   "check.part-unused": "Katalog satırı {type}: hiçbir cihaz kullanmıyor",
   "level.info": "Not",
-  "done.check.notes": "{n} not."
+  "done.check.notes": "{n} not.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

@@ -22,7 +22,7 @@ Type {{cmd:ELREPORT}} (`ELR`) and choose:
 | `S` Sheet list | every sheet: number, title, plant, location, revision, date, type and description |
 | `D` Device list | every device tag once: description, part number, maker, the sheets it is on and the place of its main part |
 | `I` PLC input and output list | one row per PLC point: controller, module, slot, DI / DO / AI / AO, address, data type, symbol name, comment, what it is wired to, location, sheet and path |
-| `T` Terminal plan | every terminal by strip: its number, wire number, what its top and its bottom connect to, its function text, a bridge column, the cable core of its wire, and its level when the terminal is a block of several levels |
+| `T` Terminal plan | every terminal by strip: its number, wire number, what its top and its bottom connect to, its function text, a bridge column, the cable core of its wire, its level when the terminal is a block of several levels, and its type |
 | `C` Cable list | every core of every marked cable: its name (number, conductor or color code), its color, wire number, from, to, the cable's type and length |
 | `P` Parts list | one row per maker and part number, how many, and which tags use it |
 | `X` Cross-reference list | one row per link between a coil and a contact: the device tag, the part (coil, NO, NC, CO), the pins, where the coil is, where the contact is, and `ok` or `Missing` |

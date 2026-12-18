@@ -1,13 +1,13 @@
 ---
-title: Wspólna praca nad jednym rysunkiem w Live TeamWork
-summary: Co zmienia się w CadCraft, gdy jesteś w sesji Live TeamWork z CadCraft Studio: kursory i zaznaczenia innych osób, obiekty, które ktoś edytuje, blokady hosta, Twoje własne cofanie oraz dołączanie z przeglądarki w tej samej sieci.
+title: Wspólna praca nad jednym rysunkiem w TeamWork
+summary: Co zmienia się w CadCraft, gdy jesteś w sesji TeamWork z CadCraft Studio: kursory i zaznaczenia innych osób, obiekty, które ktoś edytuje, blokady hosta, Twoje własne cofanie oraz dołączanie z przeglądarki w tej samej sieci.
 keywords: live, live teamwork, studio live, razem, współpraca, współedycja, sesja, udostępnij na żywo, dołącz, kursor, wstrzymany, edycja, blokada, livelock, liveunlock, livehold, wstrzymaj warstwę, wstrzymaj obszar, kłódka, cofnij, host, asystent, ten sam plik, wiele osób, wolno, limit, kto zmienił, ostatnie zmiany, dziennik edycji
 from: f43d5102
 ---
 
 ## Czego się nauczysz
 
-Co widzisz i co dzieje się z Twoimi edycjami, gdy kilka osób pracuje nad jednym rysunkiem jednocześnie. CadCraft Studio uruchamia i dołącza do sesji Live TeamWork (Udostępnij na żywo, Dołącz); ta strona dotyczy samego rysunku.
+Co widzisz i co dzieje się z Twoimi edycjami, gdy kilka osób pracuje nad jednym rysunkiem jednocześnie. CadCraft Studio uruchamia i dołącza do sesji TeamWork (Udostępnij na żywo, Dołącz); ta strona dotyczy samego rysunku.
 
 ## Wszyscy rysują naraz
 
@@ -60,7 +60,7 @@ Blokady należą do sesji: kończą się wraz z nią i nigdy nie są zapisywane 
 
 ## Dołącz do tego samego pliku
 
-Jeśli otworzyłeś ten sam plik, który otworzył host (z udostępnionego folderu albo z tej samej kopii), dołącz z własnego okna CadCraft w Studio: otwórz panel {{ui:Live}} i użyj {{ui:Dołącz tutaj}} z kodem hosta. Przesyłane są tylko zmiany wykonane od chwili, gdy host otworzył plik, więc duży rysunek jest gotowy od razu. Jeśli Twój plik jest innym plikiem, rysunek hosta zastępuje go na Twoim ekranie (Twój plik pozostaje bez zmian). Działa to tylko wtedy, gdy Twój rysunek nie został zmieniony od chwili, gdy go otworzyłeś.
+Jeśli otworzyłeś ten sam plik, który otworzył host (z udostępnionego folderu albo z tej samej kopii), dołącz z własnego okna CadCraft w Studio: otwórz panel {{ui:TeamWork}} i użyj {{ui:Dołącz tutaj}} z kodem hosta. Przesyłane są tylko zmiany wykonane od chwili, gdy host otworzył plik, więc duży rysunek jest gotowy od razu. Jeśli Twój plik jest innym plikiem, rysunek hosta zastępuje go na Twoim ekranie (Twój plik pozostaje bez zmian). Działa to tylko wtedy, gdy Twój rysunek nie został zmieniony od chwili, gdy go otworzyłeś.
 
 ## Asystenci w sesji na żywo
 

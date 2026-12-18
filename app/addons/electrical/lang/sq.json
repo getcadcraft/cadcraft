@@ -672,5 +672,18 @@
   "check.no-part": "{tag} s’ka pjesë: pa prodhues ose numër pjese, dhe pa rresht katalogu (/{place})",
   "check.part-unused": "Rreshti i katalogut {type}: asnjë pajisje s’e përdor",
   "level.info": "Shënim",
-  "done.check.notes": "{n} shënime."
+  "done.check.notes": "{n} shënime.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

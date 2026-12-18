@@ -8,6 +8,14 @@ keywords: whats new, what's new, 0.12.1, patch, release notes, changelog, change
 
 This is what changed in CadCraft 0.12.1, a patch release to 0.12. It switches on a set of interface features that were finished but until now ran only in our test builds. Everything in 0.12 is still there: see What's new in 0.12 (earlier).
 
+## In the lab build (0.16)
+
+- **Assistant suggestions you have not decided are kept** in this browser and offered again when you open the file: **Bring back** or **Discard**. A file never saved keeps none. See [Let it only suggest](topic:use-with-ai-assistants).
+- **A sheet or the model in a window of its own, for a second monitor. Both windows work on the same drawing, with one undo history and a shared clipboard.** See [A sheet in a window of its own](topic:sheets-and-viewports).
+- **Text from lines reads lettering in fonts CadCraft does not know, by text recognition on your computer, and reads the solid fills a PDF import makes of outlined text.** See [Turn lettering drawn as lines back into text](topic:text-from-lines).
+- **PDF import: ellipses, splines, arc polylines, gradient and patterned fills.** See [PDF underlays and PDF import](topic:pdf-underlay).
+- **An assistant or script can work the window itself: list and press buttons, run commands, type answers and take a picture of the window.** It is off until you tick **Press buttons and take pictures of the window** under Assistants in Settings. See [Use CadCraft with an assistant](topic:use-with-ai-assistants).
+
 ## In the lab build (0.15)
 
 - **The drawing's location takes a coordinate system definition in XML, pasted or opened from a file, and keeps it in the drawing (DWG and DXF).** See [Map layers under the drawing](topic:map-layers).

@@ -2,6 +2,8 @@
 /**
  * color-dialog.js — CadCraft's own color dialog (FX.843, s-2497). One dialog for every place that sets a drawing color, in place of the system picker:
  *
+ *   Basic         (FX.1340) twelve everyday index colors and the person's own palettes, "My colors" first (localStorage `cadcraft.colors.palettes`). The
+ *                 dialog opens here when the color now is one this tab holds, unless the person last chose Index color: then it opens as it did before.
  *   Index color   the 255 numbered colors laid out as drafters know them (24 hues, five lighter and five darker rows), the 9 standard and 6 gray swatches,
  *                 ByLayer / ByBlock where they make sense, a box that takes a number 1-255 or a name such as red
  *   True color    a saturation/brightness square, a hue slider, RGB and hex boxes
@@ -110,6 +112,36 @@ function labelOf(v) {
   return t('colordlg.now.index', { n: v, name: nm ? ' (' + nm + ')' : '' });
 }
 
+// ---------------------------------------------------------------------------------------------------------------- basic colors and own palettes (FX.1340)
+
+/** The Basic tab's colors, as index colors (they stay indexes in the file): red, orange, yellow, green, cyan, blue, purple, magenta, 7 (ink), three grays. */
+export const BASIC = [1, 30, 2, 3, 4, 5, 200, 6, 7, 251, 8, 9];
+const PAL_KEY = 'cadcraft.colors.palettes', TAB_KEY = 'cadcraft.colors.tab', PAL_MAX = 32, PAL_COLORS = 64;
+/** Stored palettes, cleaned: { sel, list: [{ id, name, colors }] }. The first is always "My colors" (id 'mine', its name is not stored). */
+export function cleanPalettes(raw) {
+  const seen = new Set(), list = [];
+  for (const p of Array.isArray(raw?.list) ? raw.list : []) {
+    const id = String(p?.id ?? ''), name = String(p?.name ?? '').trim().slice(0, 40);
+    if (!/^[a-z0-9]{1,16}$/.test(id) || seen.has(id) || (id !== 'mine' && !name)) continue;
+    seen.add(id);
+    const colors = [];
+    for (const v of Array.isArray(p.colors) ? p.colors : []) if (validPick(v) && colors.length < PAL_COLORS && !colors.some((x) => sameVal(x, v))) colors.push(v);
+    list.push({ id, name: id === 'mine' ? '' : name, colors });
+  }
+  const mine = list.find((p) => p.id === 'mine') || { id: 'mine', name: '', colors: [] };
+  const out = [mine, ...list.filter((p) => p !== mine)].slice(0, PAL_MAX);
+  return { sel: out.some((p) => p.id === raw?.sel) ? raw.sel : 'mine', list: out };
+}
+let palMemory = null;   // storage off: the palettes still last as long as the page
+function loadPalettes() {
+  try { const raw = localStorage.getItem(PAL_KEY); if (raw) return cleanPalettes(JSON.parse(raw)); } catch { /* storage off or damaged */ }
+  return cleanPalettes(palMemory);
+}
+function savePalettes(v) { palMemory = v; try { localStorage.setItem(PAL_KEY, JSON.stringify(v)); } catch { /* storage off */ } }
+const chosenTab = () => { try { const k = localStorage.getItem(TAB_KEY); return k === 'basic' || k === 'index' ? k : null; } catch { return null; } };
+/** Basic or Index color is where the dialog opens; a visit to True color or Recent changes nothing. */
+const keepTab = (k) => { if (k !== 'basic' && k !== 'index') return; try { localStorage.setItem(TAB_KEY, k); } catch { /* storage off */ } };
+
 // ---------------------------------------------------------------------------------------------------------------- the dialog
 
 /**
@@ -124,7 +156,10 @@ export function openColor({ value = null, title, byLayer = false, byBlock = fals
     if (typeof cur === 'number' && (cur < 0 || cur > 256)) cur = null;
     if (cur === 256) cur = null;
     if ((cur === null && !byLayer) || (cur === 0 && !byBlock)) cur = asHex ? '#000000' : 7;
-    let tab = typeof cur === 'string' ? 'true' : 'index';
+    let pals = loadPalettes();
+    const selPal = () => pals.list.find((p) => p.id === pals.sel) || pals.list[0];
+    const inBasic = cur === null || cur === 0 || BASIC.includes(cur) || selPal().colors.some((x) => sameVal(x, cur));
+    let tab = chosenTab() !== 'index' && inBasic ? 'basic' : typeof cur === 'string' ? 'true' : 'index';   // a true color has no place on the index grid
     const lay = aciLayout();
     const cells = [];   // [row][col] → button
     const dlg = el('dialog', { className: 'cc-dialog cc-ask cc-cd', 'aria-labelledby': 'cc-cd-h', dataset: { colorDialog: '' } });
@@ -169,19 +204,61 @@ export function openColor({ value = null, title, byLayer = false, byBlock = fals
       recentPane.replaceChildren(block(t('colordlg.recent.drawing'), usedColors(doc)), block(t('colordlg.recent.browser'), recentBrowser()));
     };
 
+    // ---- basic tab (FX.1340): everyday colors, then the person's own palettes
+    const lgSwatch = (v, set) => el('button', { type: 'button', className: 'cc-cd-sw cc-cd-sw-lg', style: 'background:' + cssOf(v), title: labelOf(v), 'aria-label': labelOf(v), dataset: { [set]: String(v) } });
+    const valueOf = (s) => (/^\d+$/.test(s) ? +s : s);
+    const palName = (p) => (p.id === 'mine' ? t('colordlg.pal.mine') : p.name);
+    const palBtn = (key, label, data, cls = 'btn-line') => el('button', { type: 'button', className: cls + ' btn-xs-cc', dataset: { [data]: key } }, label);
+    const palSel = el('select', { className: 'field-cc cc-cd-palsel', 'aria-label': t('colordlg.pal.pick'), dataset: { cdPalSel: '' } });
+    const palColors = el('div', { className: 'cc-cd-recrow', dataset: { cdPalColors: '' } });
+    const palAdd = palBtn('', t('colordlg.pal.add'), 'cdPalAdd'), palNew = palBtn('', t('colordlg.pal.new'), 'cdPalNew');
+    const palRemove = palBtn('', t('colordlg.pal.remove'), 'cdPalRemove', 'btn-line btn-danger'), palDelete = palBtn('', t('colordlg.pal.delete'), 'cdPalDelete', 'btn-line btn-danger');
+    const palNameIn = el('input', { type: 'text', className: 'field-cc cc-cd-palname', maxLength: 40, placeholder: t('colordlg.pal.name'), 'aria-label': t('colordlg.pal.name'), dataset: { cdPalName: '' }, autocomplete: 'off' });
+    const palNaming = el('div', { className: 'cc-cd-palrow', hidden: true }, palNameIn, palBtn('', t('colordlg.pal.create'), 'cdPalCreate'));
+    const basicPane = el('div', { className: 'cc-cd-pane', role: 'tabpanel', hidden: true, dataset: { cdPane: 'basic' } },
+      el('p', { className: 'cc-cd-sub' }, t('colordlg.basic')), el('div', { className: 'cc-cd-recrow' }, ...BASIC.map((n) => lgSwatch(n, 'cdBasic'))),
+      el('p', { className: 'cc-cd-sub' }, t('colordlg.pal.h')), el('div', { className: 'cc-cd-palrow' }, palSel, palNew), palNaming, palColors,
+      el('div', { className: 'cc-cd-palrow' }, palAdd, palRemove, palDelete));
+    let sureDelete = false;
+    /** The palette's buttons and the marks follow the chosen color. */
+    const markPalette = () => {
+      const p = selPal(), has = validPick(cur) && p.colors.some((x) => sameVal(x, cur));
+      for (const b of basicPane.querySelectorAll('[data-cd-basic], [data-cd-mine]')) b.classList.toggle('is-on', sameVal(valueOf(b.dataset.cdBasic ?? b.dataset.cdMine), cur));
+      palAdd.disabled = !validPick(cur) || has || p.colors.length >= PAL_COLORS;
+      palRemove.disabled = !has;
+      palDelete.hidden = p.id === 'mine';
+    };
+    const fillPalette = () => {
+      const p = selPal();
+      sureDelete = false; palDelete.textContent = t('colordlg.pal.delete');
+      palSel.replaceChildren(...pals.list.map((x) => el('option', { value: x.id }, palName(x))));
+      palSel.value = p.id;
+      palColors.replaceChildren(...(p.colors.length ? p.colors.map((v) => lgSwatch(v, 'cdMine')) : [el('p', { className: 'cc-note' }, t('colordlg.pal.empty'))]));
+      palNew.disabled = pals.list.length >= PAL_MAX;
+      markPalette();
+    };
+    const changePalettes = (fn) => { fn(); savePalettes(pals); fillPalette(); };
+    const createPalette = () => {
+      const name = palNameIn.value.trim().slice(0, 40) || t('colordlg.pal.default', { n: pals.list.length });
+      changePalettes(() => { const id = 'p' + Date.now().toString(36); pals.list.push({ id, name, colors: [] }); pals.sel = id; });
+      palNaming.hidden = true; palNameIn.value = ''; (palAdd.disabled ? palSel : palAdd).focus();
+    };
+
     // ---- tabs
-    const tabs = [['index', t('colordlg.tab.index')], ['true', t('colordlg.tab.true')], ['recent', t('colordlg.tab.recent')]];
+    const tabs = [['basic', t('colordlg.tab.basic')], ['index', t('colordlg.tab.index')], ['true', t('colordlg.tab.true')], ['recent', t('colordlg.tab.recent')]];
     const tabBar = el('div', { className: 'cc-cd-tabs', role: 'tablist' }, ...tabs.map(([k, label]) => el('button', { type: 'button', role: 'tab', className: 'cc-cd-tab', dataset: { cdTab: k } }, label)));
-    const panes = { index: indexPane, true: truePane, recent: recentPane };
+    const panes = { basic: basicPane, index: indexPane, true: truePane, recent: recentPane };
+    const focusBasic = () => (basicPane.querySelector('.cc-cd-sw.is-on') || basicPane.querySelector('[data-cd-basic]')).focus();
 
     // ---- the selection
     let cursor = [0, 0];
     const find = (v) => { for (let r = 0; r < cells.length; r++) { const c = cells[r].findIndex((b) => +b.dataset.cdIndex === v); if (c >= 0) return [r, c]; } return null; };
     function showTab(k, focus) {
-      tab = k; if (k === 'recent') fillRecent();
+      tab = k; if (k === 'recent') fillRecent(); if (k === 'basic') fillPalette();
       for (const b of tabBar.children) { const on = b.dataset.cdTab === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
       for (const [n, p] of Object.entries(panes)) p.hidden = n !== k;
-      if (focus) { if (k === 'index') cells[cursor[0]][cursor[1]].focus(); else if (k === 'true') sv.focus(); else recentPane.querySelector('button')?.focus(); }
+      if ((k === 'basic' || k === 'index') && byBtns.children.length) panes[k].prepend(byBtns);   // one ByLayer / ByBlock row, on the two pick tabs
+      if (focus) { if (k === 'basic') focusBasic(); else if (k === 'index') cells[cursor[0]][cursor[1]].focus(); else if (k === 'true') sv.focus(); else recentPane.querySelector('button')?.focus(); }
     }
     function paint() {
       const css = cssOf(cur);
@@ -190,6 +267,7 @@ export function openColor({ value = null, title, byLayer = false, byBlock = fals
       nowText.textContent = labelOf(cur);
       for (const row of cells) for (const b of row) { const on = typeof cur === 'number' && +b.dataset.cdIndex === cur; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); }
       for (const b of byBtns.children) b.classList.toggle('is-on', (b.dataset.cdBy === 'layer' && cur === null) || (b.dataset.cdBy === 'block' && cur === 0));
+      markPalette();
       for (const b of recentPane.querySelectorAll('[data-cd-recent]')) { const v = /^\d+$/.test(b.dataset.cdRecent) ? +b.dataset.cdRecent : b.dataset.cdRecent; b.classList.toggle('is-on', sameVal(v, cur)); }
       if (typeof cur === 'string') { const rgb = hexToRgb(cur); if (rgb) setTrueBoxes(rgb); }
       if (document.activeElement !== entry) entry.value = cur === null ? '' : cur === 0 ? '' : typeof cur === 'number' ? String(cur) : cur;
@@ -228,10 +306,31 @@ export function openColor({ value = null, title, byLayer = false, byBlock = fals
     recentPane.addEventListener('click', (e) => { const b = e.target.closest('[data-cd-recent]'); if (!b) return; const v = /^\d+$/.test(b.dataset.cdRecent) ? +b.dataset.cdRecent : b.dataset.cdRecent; choose(v); if (typeof v === 'number') cursor = find(v) || cursor; });
     recentPane.addEventListener('dblclick', (e) => { if (e.target.closest('[data-cd-recent]')) accept(); });
     recentPane.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest('[data-cd-recent]')) { e.preventDefault(); e.target.click(); accept(); } });
-    tabBar.addEventListener('click', (e) => { const b = e.target.closest('[data-cd-tab]'); if (b) showTab(b.dataset.cdTab, false); });
+    const basicPick = (e) => e.target.closest('[data-cd-basic], [data-cd-mine]');
+    const pickBasic = (b) => { const v = valueOf(b.dataset.cdBasic ?? b.dataset.cdMine); choose(v); if (typeof v === 'number') { cursor = find(v) || cursor; setRove(); } };
+    basicPane.addEventListener('click', (e) => {
+      const b = basicPick(e); if (b) { pickBasic(b); return; }
+      const p = selPal();
+      if (e.target.closest('[data-cd-pal-add]')) changePalettes(() => p.colors.push(typeof cur === 'string' ? cur.toLowerCase() : cur));
+      else if (e.target.closest('[data-cd-pal-remove]')) changePalettes(() => { p.colors = p.colors.filter((x) => !sameVal(x, cur)); });
+      else if (e.target.closest('[data-cd-pal-new]')) { palNaming.hidden = false; palNameIn.focus(); }
+      else if (e.target.closest('[data-cd-pal-create]')) createPalette();
+      else if (e.target.closest('[data-cd-pal-delete]')) {
+        if (!sureDelete) { sureDelete = true; palDelete.textContent = t('colordlg.pal.delete.sure', { name: p.name }); return; }
+        changePalettes(() => { pals.list = pals.list.filter((x) => x !== p); pals.sel = 'mine'; }); palSel.focus();
+      }
+    });
+    basicPane.addEventListener('dblclick', (e) => { if (basicPick(e)) accept(); });
+    basicPane.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      const b = basicPick(e);
+      if (b) { e.preventDefault(); pickBasic(b); accept(); } else if (e.target === palNameIn) { e.preventDefault(); createPalette(); } else if (e.target === palSel) e.preventDefault();
+    });
+    palSel.addEventListener('change', () => changePalettes(() => { pals.sel = palSel.value; }));
+    tabBar.addEventListener('click', (e) => { const b = e.target.closest('[data-cd-tab]'); if (b) { keepTab(b.dataset.cdTab); showTab(b.dataset.cdTab, false); } });
     tabBar.addEventListener('keydown', (e) => {
-      const i = tabs.findIndex(([k]) => k === tab); const j = e.key === 'ArrowRight' ? (i + 1) % 3 : e.key === 'ArrowLeft' ? (i + 2) % 3 : -1;
-      if (j >= 0) { e.preventDefault(); showTab(tabs[j][0], false); tabBar.children[j].focus(); }
+      const n = tabs.length, i = tabs.findIndex(([k]) => k === tab); const j = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i + n - 1) % n : -1;
+      if (j >= 0) { e.preventDefault(); keepTab(tabs[j][0]); showTab(tabs[j][0], false); tabBar.children[j].focus(); }
     });
     entry.addEventListener('input', () => {
       const r = parseColor(entry.value, APP.aciNames);
@@ -281,7 +380,7 @@ export function openColor({ value = null, title, byLayer = false, byBlock = fals
     dlg.append(
       el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-cd-h' }, title || t('colordlg.title'))),
       el('div', { className: 'cc-cd-body' },
-        tabBar, indexPane, truePane, recentPane,
+        tabBar, basicPane, indexPane, truePane, recentPane,
         el('div', { className: 'cc-cd-foot' }, preview, el('div', { className: 'cc-cd-nowbox' }, nowText),
           el('label', { className: 'cc-cd-entlab', htmlFor: 'cc-cd-entry' }, t('colordlg.entry')), entry), bad),
       el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('span', { className: 'cc-note cc-cd-hint' }, t('colordlg.hint')),
@@ -291,7 +390,7 @@ export function openColor({ value = null, title, byLayer = false, byBlock = fals
     if (typeof cur === 'number') cursor = find(cur) || [0, 0]; else if (typeof cur === 'string') { /* true color tab */ }
     setRove(); paintSv(); paint(); showTab(tab, false);
     dlg.showModal();
-    (tab === 'index' ? cells[cursor[0]][cursor[1]] : sv).focus();
+    if (tab === 'basic') focusBasic(); else if (tab === 'recent') (recentPane.querySelector('button') || tabBar.lastChild).focus(); else (tab === 'index' ? cells[cursor[0]][cursor[1]] : sv).focus();
   });
 }
 

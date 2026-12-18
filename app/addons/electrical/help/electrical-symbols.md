@@ -3,7 +3,7 @@ title: Electrical symbols
 summary: The symbols Electrical draws in the IEC 60617 set and the ANSI / NFPA 79 set, what each connection is called, and how to switch sets.
 section: reference
 order: 60
-keywords: electrical, symbols, iec 60617, ansi, jic, nfpa 79, elstandard, contact, coil, fuse, breaker, rcd, rcbo, residual current, motor, lamp, terminal, plc, earth, transformer, block, attributes
+keywords: electrical, terminal look, box terminal, terminal type, symbols, iec 60617, ansi, jic, nfpa 79, elstandard, contact, coil, fuse, breaker, rcd, rcbo, residual current, motor, lamp, terminal, plc, earth, transformer, block, attributes
 ---
 
 ## Two sets
@@ -38,6 +38,12 @@ To say what a whole group of current paths is for, type {{cmd:ELFUNCTEXT}} (`ELF
 
 On a terminal, tick {{ui:Bridged to the next terminal of the strip}} when a bridge joins it to the next terminal in the terminal plan's order (strip, then number). The terminal shows a small `]` mark, the two terminals are one potential for wire numbers and checks, and the terminal plan draws the bridge. Bridges between two strips and bridges found from wires drawn between terminals are not made.
 
+## Terminal looks and types
+
+A terminal is drawn as the circle of its set, or as a numbered **box**, the way a terminal strip is often drawn. Choose the look for new terminals in {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Electrical}} › {{ui:Look of new terminals}} (Circle is the default). To change placed terminals, select one or several and set {{ui:Terminal look}} in {{ui:Properties}}. The point, the connections, the number and every other value stay, so wires stay connected; it is one undo step. Terminals 5 mm apart read as a row of boxes. A level of a terminal block with several levels shows one box edge behind it for each further level. The setting changes new terminals only. Terminals from imported symbols keep their own drawing.
+
+Each terminal can also say what kind it is: {{ui:Terminal type}} is a list (Feed-through, Ground, Neutral, Fuse, Disconnect, Sensor), and {{ui:Type (own words)}} takes any other text. The type is kept in the invisible attribute `TYPE` and shows in the Type column of the terminal plan. Terminals in older drawings have an empty type.
+
 ## What a symbol is in the file
 
-Each symbol is a block named `EL_IEC_…` or `EL_ANSI_…` with attributes: `TAG`, `FUNC` (plant), `LOC` (location), `DESC` (function text), `MFR`, `PART`, `ORDER`, one per connection (`P1`, `P2` …, its name), `XREF` on contacts and `XREF1`…`XREF8` on coils, `ADDR` on PLC points, `DESC2`…`DESC4` (more lines of function text), `BRIDGE` and `BMARK` on terminals, `EXT`, `REP`, `POLES` and `PMARK` (the fields above), and one invisible constant attribute `EL` that says what the block is and where its connections are. Other programs see blocks with attributes; CadCraft without the add-on shows and saves them unchanged.
+Each symbol is a block named `EL_IEC_…` or `EL_ANSI_…` with attributes: `TAG`, `FUNC` (plant), `LOC` (location), `DESC` (function text), `MFR`, `PART`, `ORDER`, one per connection (`P1`, `P2` …, its name), `XREF` on contacts and `XREF1`…`XREF8` on coils, `ADDR` on PLC points, `DESC2`…`DESC4` (more lines of function text), `BRIDGE`, `BMARK` and `TYPE` on terminals, `EXT`, `REP`, `POLES` and `PMARK` (the fields above), and one invisible constant attribute `EL` that says what the block is and where its connections are. Other programs see blocks with attributes; CadCraft without the add-on shows and saves them unchanged.

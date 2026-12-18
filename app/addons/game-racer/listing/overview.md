@@ -6,4 +6,4 @@ If the points of your polyline carry heights, the circuit has hills: the car slo
 
 It is also a showcase of what an add-on can do. It registers commands and a toolbar button, opens a window in the shared dialog look, draws on a canvas over the drawing area, reads the open drawing, and writes ordinary entities back into it as one undo step: a demo circuit, the line you drove in three colors of speed with a ring at each braking point, and your whole race on a NEW SHEET, an A3 layout with the circuit, every car's line, numbered corners, the results, your laps and a speed trace. Everything runs in the page and nothing is sent anywhere.
 
-The cars, rivals, rules and circuits are our own. This is a game for fun, not a drafting tool, and it is not a copy of any other game or of any real circuit.
+The cars, rivals, rules and circuits are our own. This is a game for fun, not a drafting tool, and it is not a copy of any other game or of any real circuit. In a TeamWork session, everyone who ticks "Race the people in this session" races the same circuit on the same grid and sees the others' cars on the road.

@@ -22,19 +22,24 @@ export function toCad(ents, { k = 1, at = [0, 0] } = {}) {
   const P = (p) => ({ x: at[0] + p[0] * k, y: at[1] + p[1] * k });
   return ents.map((e) => {
     if (e.type === 'line') { const a = P(e.a), b = P(e.b); return { type: 'line', layer: e.layer, x1: a.x, y1: a.y, x2: b.x, y2: b.y }; }
-    if (e.type === 'poly') return { type: 'poly', layer: e.layer, pts: e.pts.map(P), closed: !!e.closed };
+    if (e.type === 'poly') return { type: 'poly', layer: e.layer, pts: e.path ? e.path.map((v) => ({ ...P(v), b: v[2] || 0 })) : e.pts.map(P), closed: !!e.closed };
     if (e.type === 'circle') { const c = P(e.c); return { type: 'circle', layer: e.layer, cx: c.x, cy: c.y, r: e.r * k }; }
     const p = P(e.at); return { type: 'text', layer: e.layer, x: p.x, y: p.y, h: e.h * k, rot: ((e.rot || 0) * Math.PI) / 180, s: e.s, ha: 'center', va: 'middle' };
   });
 }
 /** What the drawing now says: reference texts and the outline, back in millimetres. */
 export function fromCad(all, { k = 1, at = [0, 0] } = {}) {
-  const refs = [], U = (x, y) => [(x - at[0]) / k, (y - at[1]) / k]; let outline = null;
+  const refs = [], U = (x, y) => [(x - at[0]) / k, (y - at[1]) / k]; let outline = null, outlinePath = null;
   for (const e of all) {
     if (e.layer === 'PCB-REF' && e.type === 'text') refs.push({ s: String(e.s), at: U(e.x, e.y), rot: Math.round((((e.rot || 0) * 180) / Math.PI) * 1e6) / 1e6 });
-    else if (e.layer === 'PCB-OUTLINE' && e.type === 'poly' && e.closed && e.pts.length >= 3 && !outline) outline = e.pts.map((p) => U(p.x, p.y));
+    else if (e.layer === 'PCB-OUTLINE' && !outline && !outlinePath) {
+      // a closed polyline (arc segments kept as arcs) or a circle
+      if (e.type === 'circle' && e.r > 0) outlinePath = [[...U(e.cx - e.r, e.cy), 1], [...U(e.cx + e.r, e.cy), 1]];
+      else if (e.type === 'poly' && e.closed && e.pts.some((p) => p.b) && e.pts.length >= 2) outlinePath = e.pts.map((p) => [...U(p.x, p.y), p.b || 0]);
+      else if (e.type === 'poly' && e.closed && e.pts.length >= 3) outline = e.pts.map((p) => U(p.x, p.y));
+    }
   }
-  return { refs, outline };
+  return outlinePath ? { refs, outline, outlinePath } : { refs, outline };
 }
 
 // The table of footprints, pad order and bodies for every circuit part lives in lib/partmap.js, the sheet-to-netlist step in lib/circuitnet.js (0.12 CL.4; DOM-free, tested in Node).

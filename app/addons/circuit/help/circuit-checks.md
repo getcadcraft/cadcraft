@@ -19,3 +19,5 @@ The checks show in the Problems panel and update when you change the drawing.
 - **A loop of voltage sources and inductors**, or a source with both ends on one net. An error: the current in the loop is undefined. Put a small resistor in it.
 
 Each problem names the part, so selecting it in Problems finds it.
+
+To check which pin types share a net, run **Circuit Simulator: the electrical rules check** (ERC).

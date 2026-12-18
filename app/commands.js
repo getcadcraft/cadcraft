@@ -5006,6 +5006,8 @@ def('LIST', ['LI', 'LS'], async (c) => {
   for (const id of ids) {
     const e = c.doc.get(id);
     c.print(t('cmd.list.line', { type: typeName(e), layer: e.layer, what: describe(e, unitsOf(c.doc.meta)) }));
+    // arc segments of a polyline: the bulge at each vertex (tan of a quarter of the arc's angle)
+    if (e.type === 'poly' && e.pts.some((p) => p.b)) c.print('  ' + t('cmd.list.bulges', { list: e.pts.slice(0, 200).map((p) => fmt(+(p.b || 0).toFixed(4))).join('; ') + (e.pts.length > 200 ? '; …' : '') }));
     if (e.type === 'insert') for (const a of attrRows(e, c.doc.blocks.get(e.block))) c.print('  ' + a.tag + ' = ' + (a.value === '' ? t('cmd.list.attr.empty') : a.value) + (a.invisible ? '  ' + t('cmd.list.attr.invisible') : a.hidden ? '  ' + t('cmd.list.attr.state_hidden') : '') + (a.constant ? '  ' + t('cmd.list.attr.constant') : ''));
   }
 }, { helpKey: 'cmd.list.describe_objects_history' });
@@ -5071,6 +5073,17 @@ def('GLCARD', [], async (c) => {
   v.gl = v.gl === false ? undefined : false; v.glSlowKey = null; v.slowKey = null; v.invalidate(true);
   c.print(t('cmd.glcard.status', { state: v.gl === false ? t('cmd.glcard.off') : v.glOn() ? t('cmd.glcard.on') : t('cmd.glcard.asked', { why: v.glWhyNot() || t('cmd.glcard.none') }) }));
 }, { helpKey: 'cmd.glcard.help', noRepeat: true, keepSelection: true });
+// CARDTEXT (MW.960): 1 = the graphics card draws the texts too, 0 = the canvas does; the same choice as Settings
+def('CARDTEXT', [], async (c) => {
+  const v = globalThis.cadcraft?.view;
+  if (!v) return;
+  const now = v.cardText === false ? 0 : 1;
+  const r = await c.number(t('cmd.cardtext.prompt'), { default: now });
+  const n = typeof r === 'number' ? r : now;
+  if (n !== 0 && n !== 1) { c.print(t('cmd.cardtext.bad')); return; }
+  if (globalThis.cadcraft.setTextCard) globalThis.cadcraft.setTextCard(n === 1); else { v.cardText = n === 1; v.invalidate(true); }
+  c.print(t(n === 1 ? (v.glOn() ? 'cmd.cardtext.on' : 'cmd.cardtext.on_no_card') : 'cmd.cardtext.off'));
+}, { helpKey: 'cmd.cardtext.help', noRepeat: true, keepSelection: true });
 // RENDERSTATS: how the screen is being drawn here — the graphics card or the canvas (and why), and the redraws and long tasks since the last report
 def('RENDERSTATS', [], async (c) => {
   const v = globalThis.cadcraft?.view;
@@ -5081,6 +5094,10 @@ def('RENDERSTATS', [], async (c) => {
     state: v.glOn?.() ? t('cmd.renderstats.on') : t(why ? 'cmd.renderstats.off-why' : 'cmd.renderstats.off', { why }),
     info: info ? ' ' + t('cmd.renderstats.card-info', { renderer: info.renderer, multi: info.multiDraw, pages: info.pages, mb: (info.bytes / 1048576).toFixed(1) }) : '',
   }));
+  const tx = info?.text;   // MW.960: how the last full redraw's texts were drawn
+  if (v.cardText === false) c.print(t('cmd.renderstats.text-off'));
+  else if (tx && v.glOn?.()) c.print(t('cmd.renderstats.text', { card: tx.card, canvas: tx.canvas, glyphs: tx.glyphs }));
+  else c.print(t('cmd.renderstats.text-canvas'));
   c.print(t('cmd.renderstats.screen', {
     w: v.w, h: v.h, dpr: v.dpr, cw: v.base.width, ch: v.base.height, zoom: (+v.zoom).toPrecision(4), script: Math.round(v.lastBaseMs || 0), frame: Math.round(v.drawMs || 0), live: onOff(v.glMove !== false),
     slow: (v.slowKey ? ' ' + t('cmd.renderstats.texts-slow') : '') + (v.glSlowKey ? ' ' + t('cmd.renderstats.card-slow') : ''),

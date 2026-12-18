@@ -283,7 +283,7 @@ section('MW.60 Function text, bridges, terminal plan by strip');
   ok(D6.functionOf(M.scan(a.doc), T(M.scan(a.doc), 2)) === 'Own text', 'a terminal with its own text keeps it');
   // plan columns: old ones first and unchanged, then function and bridge
   const p0 = RP.terminalPlan(M.scan(a.doc));
-  ok(p0.columns.map((c) => c.key).join() === 'strip,no,wire,top,bottom,place,function,bridge,level,core', 'plan columns: old six, then function, bridge, level, cable core', p0.columns.map((c) => c.key).join());
+  ok(p0.columns.map((c) => c.key).join() === 'strip,no,wire,top,bottom,place,function,bridge,level,core,type', 'plan columns: old six, then function, bridge, level, cable core, type', p0.columns.map((c) => c.key).join());
   ok(p0.rows.find((r) => r.no === '2' && /-X1$/.test(r.strip)).function === 'Own text' && p0.rows.find((r) => r.no === '1').function === 'Emergency stop / door switch', 'plan: function column');
   ok(p0.rows.every((r) => r.bridge === ''), 'no bridge marks yet');
   // bridges: 5 and 6 ticked: 5 start, 6 through, 7 end; one net with joinTerminals, sides apart without it
@@ -300,8 +300,8 @@ section('MW.60 Function text, bridges, terminal plan by strip');
   const tb = RP.tableEntities({ columns: p2.columns, rows: p2.rows }, { x: 0, y: 0, width: 380 });
   ok(tb.entities.filter((e) => e.type === 'hatch').length === 3, 'a dot on each bridged row');
   const csv = RP.toCsv(p2).split('\r\n');
-  ok(csv[0] === 'Strip,Terminal,Wire number,Top,Bottom,Place,Function,Bridge' || /Function,Bridge,Level,Cable core$/.test(csv[0]), 'CSV header ends with the two columns', csv[0]);
-  ok(csv.some((l) => /,start,,$/.test(l)) && csv.some((l) => /,through,,$/.test(l)) && csv.some((l) => /,end,,$/.test(l)), 'CSV bridge words');
+  ok(csv[0] === 'Strip,Terminal,Wire number,Top,Bottom,Place,Function,Bridge' || /Function,Bridge,Level,Cable core,Type$/.test(csv[0]), 'CSV header ends with the two columns', csv[0]);
+  ok(csv.some((l) => /,start,,,$/.test(l)) && csv.some((l) => /,through,,,$/.test(l)) && csv.some((l) => /,end,,,$/.test(l)), 'CSV bridge words');
   // last terminal ticked: bridge-end
   setA(a.doc, ids[7], { BRIDGE: '1' });
   const be = CK6.runChecks(a.doc, M.scan(a.doc)).filter((c) => c.code === 'bridge-end');

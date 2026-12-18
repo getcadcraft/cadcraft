@@ -804,6 +804,9 @@ Aliases: `DL`. `Data link: [New/List/Remove] <New>`. `N` asks for a CSV file, pl
 
 Aliases: `DLU`. Reads a data link's file again and refills the tables linked to it (rows and columns are added or removed to match). A browser cannot open a file by itself, so it asks you to choose the file again. With several links it asks which one.
 
+### REVIEWLINK
+Make a link on which others mark up this layout or the model view in their browser, see their markups over the drawing and save them as a markup file. See [Review links](topic:review-links).
+
 ### FIELD
 
 Puts a field in the drawing: text that works itself out. `Field: [Date/Filename/Sheet/Property/Object/Expression/Code] <Date>`:

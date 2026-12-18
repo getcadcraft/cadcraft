@@ -83,6 +83,7 @@ import { createSheetSetPanel } from './sheetset-panel.js';
 import { installSupportFolder } from './supportfolder-ui.js';   // MW.592
 import { handoffParam, takeHandoff, sendHandoff } from './handoff.js';
 import { Clipboard } from './clipboard.js';
+import { layoutWindowLink, sharedDoc, installLayoutWindow } from './layout-window.js';   // a sheet or the model in a window of its own
 import { t, has } from './i18n.js';
 import { lassoHits, lassoMode, nextMode, thin } from './lasso.js';
 import { createDividers } from './panes.js';
@@ -261,6 +262,8 @@ import './standards-cmd.js';   // MW.240: STANDARDS, CHECKSTANDARDS
 import { installStandardsUi } from './standards-ui.js';   // MW.240
 import './review-cmd.js';   // MW.449: REVIEWCHANGES
 import { installReviewUi } from './review-ui.js';   // MW.449
+import './reviewlink-cmd.js';   // MW.961: REVIEWLINK
+import { installReviewLinkUi } from './reviewlink-ui.js';   // MW.961
 import { decimalComma, numberText } from './decimalcomma.js';   // ORS2.7
 import { retype as keyRetype, PhysicalLine, keypadPoint, insertAt as keyInsertAt, setKeyLayoutPrefs } from './keylayout.js';   // ORS.25: commands on any keyboard layout; the keypad decimal key
 import { auditProblemsAsync, fixAudit } from './audit.js';   // ORS.14: the findings in the Problems panel
@@ -349,6 +352,7 @@ function init(root) {
     pointer: ['auto', 'on', 'off'].includes(saved.pointer) ? saved.pointer : 'auto',   // smoother pointer on slower computers: automatic, always light, never (0.9.1, pointer-perf.js)
     backup: ['beside', 'folder'].includes(saved.backup) ? saved.backup : 'off',   // MW.260: keep a backup when saving: off, beside the drawing, or one folder (backup-save.js)
     openView: saved.openView === 'extents' ? 'extents' : 'restore',   // ORS2.13: a saved drawing opens on the view it was saved at, or zoomed to its extents (viewstate.js)
+    textCard: saved.textCard === 'off' ? 'off' : 'on',   // MW.960: the graphics card draws the texts (gltext.js), or the canvas does
     decimalComma: saved.decimalComma === 'on' ? 'on' : 'off',   // ORS2.7: a typed comma is a decimal mark; x and y are separated with ; or Tab (decimalcomma.js)
     keyLayout: saved.keyLayout === 'off' ? 'off' : 'on', keypadPoint: saved.keypadPoint === 'off' ? 'off' : 'on',   // ORS.25: commands read by physical key on a non-Latin layout; the keypad decimal key types a point
     cmdMatch: saved.cmdMatch === 'off' ? 'off' : 'on',   // FX.842: Enter on part of a command name runs the one command that clearly matches (cmdmatch.js)
@@ -368,10 +372,16 @@ function init(root) {
   });
 
   Doc.fileKeys = settings.fileKeys !== 'off';
+  const applyTextCard = () => { view.cardText = settings.textCard !== 'off'; view.invalidate(true); };   // MW.960
   setAcisChoice(settings.acisQuality);
-  const doc = new Doc();
-  doc.meta.units = newDrawingUnits();   // 0.7 UNITS: the starred length unit ($INSUNITS), else none as before
+  // a window opened from a sheet tab (layout-window.js) shows the main window's drawing; any other window has its own
+  const LINK = layoutWindowLink();
+  const shared = LINK ? sharedDoc(LINK.real, LINK.space, () => print(t('layoutwin.main_only'))) : null;
+  if (LINK) root.dataset.layoutwin = LINK.space === LINK.real.model ? 'model' : 'sheet';
+  const doc = shared ? shared.doc : new Doc();
+  if (!shared) doc.meta.units = newDrawingUnits();   // 0.7 UNITS: the starred length unit ($INSUNITS), else none as before
   const view = new View(ui.base, ui.over, doc);
+  view.cardText = settings.textCard !== 'off';   // MW.960
   view.grid = settings.grid;
   view.lwDisplay = settings.lwt;
   // MW.849: Show plot styles (plotshow.js): the status bar's Plot styles and SHOWPLOTSTYLES, per drawing and tab
@@ -399,7 +409,7 @@ function init(root) {
   // Cursor size lives in the shared Settings dialog (app-settings.inc includes this build's settings.inc).
   const settingsDlg = document.querySelector('[data-app-settings]');
   // Paste point and what a click does to the selection: two radio groups in the same panel.
-  const RADIO_SETTINGS = { ccRightClick: 'rightClick', ccPaste: 'pasteBase', ccPick: 'pick', ccCorner: 'corner', ccLasso: 'lasso', ccRightDrag: 'rightDrag', ccTabs: 'tabs', ccSelTotals: 'selTotals', ccTrimDrag: 'trimDrag', ccSolveDrag: 'solveDrag', ccEmptyClick: 'emptyClick', ccCycleList: 'cycleList', ccTypedCoords: 'typedCoords', ccCmdMatch: 'cmdMatch', ccKeylayout: 'keyLayout', ccKeylayoutKeypad: 'keypadPoint', ccDecimalComma: 'decimalComma', ccMarkMenu: 'markMenu', ccObjMenu: 'objMenu', ccOpenView: 'openView', ccBackup: 'backup', ccPointer: 'pointer', ccAutocomplete: 'autocomplete', ccDetails: 'details', ccFileKeys: 'fileKeys', ccToolbarRows: 'toolbarRows', ccToolbarDock: 'toolbarDock', ccTopArea: 'topArea' };
+  const RADIO_SETTINGS = { ccRightClick: 'rightClick', ccPaste: 'pasteBase', ccPick: 'pick', ccCorner: 'corner', ccLasso: 'lasso', ccRightDrag: 'rightDrag', ccTabs: 'tabs', ccSelTotals: 'selTotals', ccTrimDrag: 'trimDrag', ccSolveDrag: 'solveDrag', ccEmptyClick: 'emptyClick', ccCycleList: 'cycleList', ccTypedCoords: 'typedCoords', ccCmdMatch: 'cmdMatch', ccKeylayout: 'keyLayout', ccKeylayoutKeypad: 'keypadPoint', ccDecimalComma: 'decimalComma', ccTextCard: 'textCard', ccMarkMenu: 'markMenu', ccObjMenu: 'objMenu', ccOpenView: 'openView', ccBackup: 'backup', ccPointer: 'pointer', ccAutocomplete: 'autocomplete', ccDetails: 'details', ccFileKeys: 'fileKeys', ccToolbarRows: 'toolbarRows', ccToolbarDock: 'toolbarDock', ccTopArea: 'topArea' };
   applyKeyLayout();
   let acisCtl = null;
   onAcisChoice((c) => { settings.acisQuality = c; persist(); acisCtl?.set(c); view.invalidate(true); });   // MW.88: also when the 3D tab's Draw solids again or the open options change it
@@ -432,12 +442,13 @@ function init(root) {
       if (e.target.name === 'ccAutocomplete') { auto.on = settings.autocomplete !== 'off'; auto.forget(); refreshCursor(); }
       if (e.target.name === 'ccToolbarRows') applyToolbarRows();
       if (e.target.name === 'ccPointer') setPointerMode(settings.pointer);
+      if (e.target.name === 'ccTextCard') applyTextCard();
       if (e.target.name === 'ccToolbarDock') applyToolbarDock();
       if (e.target.name === 'ccTopArea') applyTopArea();
     });
     settingsDlg.addEventListener('cc-settings-reset', () => { setCursor('medium'); setRadio('ccPaste', 'lower-left'); setRadio('ccPick', 'add'); setRadio('ccCorner', 'auto'); setRadio('ccLasso', 'lasso'); setRadio('ccRightDrag', 'menu'); setRadio('ccTabs', 'full'); setRadio('ccSelTotals', 'on'); setRadio('ccSolveDrag', 'on'); setRadio('ccTrimDrag', 'path'); setRadio('ccEmptyClick', 'clear'); setRadio('ccCycleList', 'off'); setRadio('ccTypedCoords', 'relative'); setRadio('ccCmdMatch', 'on'); setRadio('ccPointer', 'auto'); setPointerMode('auto'); setRadio('ccAutocomplete', 'on'); setRadio('ccDetails', 'on'); setRadio('ccFileKeys', 'on'); Doc.fileKeys = true; setRadio('ccToolbarRows', 'auto'); applyToolbarRows(); setRadio('ccToolbarDock', 'top'); applyToolbarDock(); setRadio('ccTopArea', 'standard'); applyTopArea(); applyCorner(); renderTabs(); renderSelTotals(); });
     mountKindLayersUi({ settingsDlg, doc, t });   // MW.71: Settings › Drawing › Layer by kind
-    settingsDlg.addEventListener('cc-settings-reset', () => { setRadio('ccKeylayout', 'on'); setRadio('ccKeylayoutKeypad', 'on'); setRadio('ccDecimalComma', 'off'); setRadio('ccOpenView', 'restore'); setRadio('ccBackup', 'off'); setRadio('ccMarkMenu', 'off'); setRadio('ccObjMenu', 'off'); });   // ORS.25, ORS2.7, MW.22
+    settingsDlg.addEventListener('cc-settings-reset', () => { setRadio('ccKeylayout', 'on'); setRadio('ccKeylayoutKeypad', 'on'); setRadio('ccDecimalComma', 'off'); setRadio('ccTextCard', 'on'); applyTextCard(); setRadio('ccOpenView', 'restore'); setRadio('ccBackup', 'off'); setRadio('ccMarkMenu', 'off'); setRadio('ccObjMenu', 'off'); });   // ORS.25, ORS2.7, MW.22
   }
 
   // The clipboard: this tab's copy + localStorage, so another tab can paste (storage may be off: memory only).
@@ -640,6 +651,12 @@ function init(root) {
     const segs = kinds.has('int') ? nearby.filter((e) => e.type === 'line' || e.type === 'poly').slice(0, 60).flatMap((e) => prims(e)).filter((q) => q.k === 'L').map((q) => ({ a: { x: q.x1, y: q.y1 }, b: { x: q.x2, y: q.y2 } })) : [];
     return wallAxisSnaps(ws, p, r, kinds, base, (k) => t('plan2d.snap.axis.' + k), segs); };
   const engine = new Engine(doc, host);
+  host.mainWindowOnly = () => print(t('layoutwin.main_only'));
+  if (LINK) {   // opening, saving and closing drawings stay in the main window
+    const run = engine.run.bind(engine);
+    const MAIN_ONLY = new Set(['NEW', 'OPEN', 'CLOSE', 'SAVE', 'SAVEAS', 'SAMPLES', 'RECOVER']);
+    engine.run = async (name, direct = null) => (MAIN_ONLY.has((direct || lookup(name))?.name) ? print(t('layoutwin.main_only')) : run(name, direct));
+  }
   // Ctrl+Z (and the key row's Undo) inside a command that is picking points: the prompt's own Undo option when it offers one
   // (LINE, PLINE, SPLINE, MLINE, walls, fences, TRIM …: the last pick goes, the command goes on), as typing U would; else nothing
   // while a command runs. Found by its word, not by the letter: U is Ucs, Up or Push at other prompts.
@@ -677,7 +694,7 @@ function init(root) {
     if (window.ccProblems) go(); else document.addEventListener('cc-problems-ready', go, { once: true });
   }
   (window.ccLibraryCreditSources ||= []).push(() => ({ app: 'cadcraft', source: doc.meta.name || '', items: libraryUses(doc).map((u) => ({ uuid: u.uuid, version: u.version, name: u.name, license: u.license, attribution: u.attribution, url: u.licenseUrl })) }));   // a host's report binder asks for these (lib/report/credits.js)
-  window.cadcraft = { doc, view, engine, host, commands: commandRegistry, control: getHost({ app: 'cadcraft' }).control, get exportSet() { return exportSet; },
+  window.cadcraft = { doc, view, engine, host, commands: commandRegistry, control: getHost({ app: 'cadcraft' }).control, setTextCard(on) { setRadio('ccTextCard', on ? 'on' : 'off'); applyTextCard(); }, get exportSet() { return exportSet; },
     /** The drawing as one SVG with a group per layer, for SuperCad's LiveFile plan: { svg, layers: [{ name, color }] } | null (nothing visible). Layers that are off are left out. */
     planSvg(opts = {}) { const on = (n) => { const L = doc.layers.get(n); return !L || L.on !== false; }; const ids = doc.all().filter((e) => on(e.layer || '0')).map((e) => e.id); const r = selectionSvg(doc, ids, { size: opts.size || 1600, ink: opts.ink || '#1b1b1b', layers: true }); if (!r) return null; const used = [...new Set(doc.all().filter((e) => on(e.layer || '0')).map((e) => e.layer || '0'))]; return { svg: r.svg, layers: used.map((n) => ({ name: n, color: (doc.layers.get(n) || {}).color || null })) }; } };   // commands: Studio Live's LIVELOCK (live.js)
 
@@ -1283,8 +1300,8 @@ function init(root) {
       const k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoKey(); return; }
       if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); if (!engine.busy) engine.run('REDO'); return; }
-      if (k === 's') { e.preventDefault(); if (e.shiftKey) { if (!engine.busy) engine.run('SAVEAS'); } else saveFile(); return; }
-      if (k === 'o') { e.preventDefault(); openPicked(); return; }
+      if (k === 's') { e.preventDefault(); if (LINK) host.mainWindowOnly(); else if (e.shiftKey) { if (!engine.busy) engine.run('SAVEAS'); } else saveFile(); return; }
+      if (k === 'o') { e.preventDefault(); if (LINK) host.mainWindowOnly(); else openPicked(); return; }
       if (k === 'p') { e.preventDefault(); if (!engine.busy) engine.run('PLOT'); return; }
       if (k === '1') { e.preventDefault(); props.toggle(); return; }   // the Properties panel (props.js)
       const EDIT = { c: 'COPYCLIP', x: 'CUTCLIP', v: e.shiftKey ? 'PASTEORIG' : 'PASTECLIP', d: 'DUPLICATE', a: 'SELECTALL' };
@@ -1572,7 +1589,7 @@ function init(root) {
   });
   host.tabs = tabs;
   // 0.10 DP.1: add-ons start after the first empty drawing is made; when the Default Policies arrive (or change) and that drawing is still untouched, it gets them
-  onDefaults(() => { if (!tabs.pristine()) return; doc.meta.units = newDrawingUnits(); applyNewDrawingPolicy(doc); try { renderInfo(); } catch (e) { /* the status bar is not up yet */ } });
+  onDefaults(() => { if (LINK || !tabs.pristine()) return; doc.meta.units = newDrawingUnits(); applyNewDrawingPolicy(doc); try { renderInfo(); } catch (e) { /* the status bar is not up yet */ } });
 
   view.onLeaveRequest = () => leaveViewport();
   view.onEnteredLost = () => { view.entered = null; root.classList.remove('is-in-viewport'); host.insideBanner?.(false); renderTabs(); applyCorner(); };
@@ -1623,7 +1640,7 @@ function init(root) {
   installPageSetup({ root, doc, host, el, t, print, focusCommandLine,
     pickFile: (accept) => new Promise((resolve) => { const i = el('input', { type: 'file', accept }); i.addEventListener('change', () => resolve(i.files[0] || null)); i.addEventListener('cancel', () => resolve(null)); i.click(); }) });
   // the first-drawing tour (0.7 D7.06): starts by itself the first time, TOUR starts it again
-  installTour({ root, stage: ui.stage, doc, host, el, t, print, focusCommandLine });
+  if (!LINK) installTour({ root, stage: ui.stage, doc, host, el, t, print, focusCommandLine });
   // dimension styles (0.7 D7.14): DIMSTYLE's manager, its Modify form is the Properties panel's dimension fields
   installDimStyles({ root, doc, host, el, t, print, props, focusCommandLine });
   installTextStyles({ root, doc, host, el, t, print, focusCommandLine });   // 0.9 FX.92: STYLE's dialog
@@ -1827,7 +1844,7 @@ function init(root) {
   // forever: the drawing never opened and every later command hung behind it). A second Open while the dialog is still up
   // asks for no second dialog; files open one after another, never two loads at once.
   const FILE_COMMANDS = new Set(['OPEN', 'SAMPLES', 'RECOVER']);   // RECOVER: ORS.14
-  fileHost.onOpenFiles(async (files) => { for (const f of files) await openHostFile(f); });
+  if (!LINK) fileHost.onOpenFiles(async (files) => { for (const f of files) await openHostFile(f); });
 
   // ORS.14 RECOVER (audit-cmd.js): pick one DXF or DWG and open it through readDrawing's tolerant branch. → null (nothing picked) | { file, notes, doc, failed? }
   CS.recoverNotes = null;
@@ -1881,10 +1898,10 @@ function init(root) {
   // Leaving by a link on the page asks in the page; the browser's own "Leave site?" is left for what no page can
   // catch (closing the tab, reloading, typing an address). After "save first", wait for the download to start.
   CS.leaving = false;
-  window.addEventListener('beforeunload', (e) => { if (tabs.anyDirty() && !CS.leaving) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', (e) => { if (!LINK && tabs.anyDirty() && !CS.leaving) { e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('click', async (e) => {
     const a = e.target.closest?.('a[href]');
-    if (!a || !tabs.anyDirty() || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.hasAttribute('download') || (a.target && a.target !== '_self')) return;
+    if (LINK || !a || !tabs.anyDirty() || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.hasAttribute('download') || (a.target && a.target !== '_self')) return;
     const url = new URL(a.href, location.href);
     if (!/^https?:$/.test(url.protocol) || (url.hash && url.href.split('#')[0] === location.href.split('#')[0])) return;
     e.preventDefault();
@@ -1934,7 +1951,8 @@ function init(root) {
   installLispEditor({ root, engine, host, print, ask, focusCommandLine, el });   // ORS.31 (after installLispUi: the session and its worker are appload.js's)
 
   // ---- autosave and crash recovery (0.4 item 1.2; dwg-autosave.js on the shell's app-autosave.js): one copy per drawing tab ----
-  const autosaved = wireAutosave({ autosave: new Autosave({ app: 'cadcraft' }), doc, tabs, view, open: (file, meta) => openLocal(file, meta) });
+  // (a layout window keeps none: the main window's copy is of the same drawing)
+  const autosaved = LINK ? null : wireAutosave({ autosave: new Autosave({ app: 'cadcraft' }), doc, tabs, view, open: (file, meta) => openLocal(file, meta) });
   host.autosave = autosaved;   // tests: window.cadcraft.host.autosave
 
   // ---- add-ons (0.4 part 2 A.3, session addons; docs/ADDONS-SPEC.md): CadCraft's own loader and API 1.0 (manifest "addons": "own") ----
@@ -1953,6 +1971,7 @@ function init(root) {
   installFieldsUi({ host, doc, view });   // ORS.22 (fields-ui.js): after the panels that set view.extraOverlay
   installSelectionSets({ stage: ui.stage, doc, view, host, focusCommandLine });   // MW.190: after them too (it chains view.extraOverlay)
   installRulers({ root, ui, doc, view, host, settings, persist, engine, status });   // VX.1: host.rulers; chains view.extraOverlay, wraps view.snap; add-ons reach it through api.rulers / api.guides
+  host.reviewLink = installReviewLinkUi({ root, el, t, doc, host, view, download: downloadBlob });   // MW.961: REVIEWLINK; after the panels that set view.extraOverlay
   installAgents({ doc, engine, host, view, print, canvases: [ui.base, ui.over], saveFile: (format) => saveFile(format || undefined),
     download: downloadBlob, report: () => CS.lastReport });
   // SCRIPT (script-cmd.js) and a dropped .scr (appload.js): the script as typed at the command line, ONE undo step "SCRIPT <file>" (s-2849)
@@ -2020,9 +2039,9 @@ function init(root) {
   if (libraryOn && libUuid && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(libUuid)) lib.open({ uuid: libUuid });
   // "Recover your work?" when a page that stopped left drawings behind. Automated browsers (the test suites, which reload
   // mid-run with edits open) see it only when they ask for it: ?autosave=offer
-  if (!navigator.webdriver || new URLSearchParams(location.search).get('autosave') === 'offer') autosaved.offer();
+  if (autosaved && (!navigator.webdriver || new URLSearchParams(location.search).get('autosave') === 'offer')) autosaved.offer();
   // files the app was started with (desktop: a double-clicked .dwg / .dxf / .ccsheets; an installed web app's launch queue)
-  fileHost.launchFiles().then(async (files) => { for (const f of files) await openHostFile(f); }, (err) => console.warn('launch files:', err));   // i18n-ignore (developer message)
+  if (!LINK) fileHost.launchFiles().then(async (files) => { for (const f of files) await openHostFile(f); }, (err) => console.warn('launch files:', err));   // i18n-ignore (developer message)
   // /lab/cadcraft?handoff=<id> (BimCraft's "Edit in CadCraft"): open the drawing it left for us
   const handoff = handoffParam(location.search);
   const cloudRef = (() => {   // ?cloud=<drawing uuid>&cv=<version> from Studio's hub (studio/hub/hub.js openCloud)
@@ -2047,7 +2066,8 @@ function init(root) {
   // (?live=<ROOM>#<secret>): live.js asks for a name and joins; the drawing comes from the host
   // ---- workspace layouts (0.7 WS.8; Settings › Global › Layout): the shell's engine builds a layout file's blocks, workspace-cadcraft.js
   // fills them with CadCraft's own tools, palettes and views. Only on pages whose build lists layouts (#cc-workspace, app-shell.inc). ----
-  if (document.getElementById('cc-workspace')) {
+  if (LINK) document.documentElement.removeAttribute('data-cc-ws-boot');   // a layout window keeps the classic bars
+  if (!LINK && document.getElementById('cc-workspace')) {
     Promise.all([import('cc-workspace'), import('./workspace-cadcraft.js')]).then(async ([E, W]) => {
       const ws = await W.createCadcraftWorkspace({ root, doc, view, engine, cad: host, t, setCurrent, open3d, insertBlock, status, statusEl: root.querySelector('.cc-status') });
       if (!ws) { document.documentElement.removeAttribute('data-cc-ws-boot'); return; }
@@ -2056,6 +2076,7 @@ function init(root) {
       window.cadcraftWorkspace = Object.freeze({ engine: wsEngine, inspect: () => wsEngine.inspect() });   // tests and the console
     }).catch((err) => { console.error(err); document.documentElement.removeAttribute('data-cc-ws-boot'); });
   }
+  if (LINK) { installLayoutWindow(LINK, { doc, shared, host, view, t }); hideHint(); }
   if (/[#&]live=|[?&]live=/.test(location.hash + location.search)) import('./live.js').then((m) => m.joinFromPage(window.cadcraft, fileHost), (err) => print(t('live.join_failed', { why: err.message })));
 }
 

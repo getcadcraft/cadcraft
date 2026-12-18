@@ -3,7 +3,7 @@ title: Use CadCraft with an AI assistant
 summary: Let your own AI assistant or script work with CadCraft: what it may do, how to connect any MCP client, and how you stay in charge (permissions, undo, the activity log, Disconnect).
 section: tasks
 order: 60
-keywords: ai, assistant, agent, mcp, model context protocol, script, automation, command line, cli, json, token, permissions, disconnect, activity, folders, paths, svg, batch
+keywords: ai, assistant, agent, mcp, model context protocol, script, automation, command line, cli, json, token, permissions, disconnect, activity, folders, paths, svg, batch, suggest, suggestions, kept suggestions, drafts, reopen, closed the app, come back later
 ---
 
 ## What you will learn
@@ -29,6 +29,7 @@ There are two ways in:
 | Edit | Run commands on the drawing and change the selection. Each action is one step you can undo |
 | Save | Save the drawing (on the desktop, to its file; in a browser, as a download) |
 | Export | Plot to PDF and make other files |
+| Press buttons and take pictures of the window (in the lab) | Work the window itself, as you would with a mouse and keyboard. A pressed button can also edit, save and export. See "For programmers: pictures of the window and pressing controls" below |
 
 ## Let it use files in folders you choose
 
@@ -54,6 +55,45 @@ Assistants connect through **CadCraft Studio** on your computer: it runs a small
 A browser tab can't open a connection for an assistant: in the browser apps the switch has no effect until you use CadCraft Studio on your computer.
 :::
 
+## Connect every assistant app in one line (in the lab)
+
+You do not have to edit a settings file for each AI app. In a terminal:
+
+```sh
+npx @getcadcraft/mcp setup --all
+```
+
+It looks for the AI apps on this computer, shows what it would add to each one, and asks about each before it writes. A settings file that is already there is backed up first, and other servers in it are left alone. Claude Code is set up with its own `claude mcp add` command.
+
+What it changes: each AI app's settings gain one server named `cadcraft`; restart the AI app if the command says so. It does not switch anything on in CadCraft: you still need CadCraft Studio open and **Let AI assistants and scripts use CadCraft** ticked (see "Turn it on" above).
+
+| Add | What it does |
+|---|---|
+| `--dry-run` | Shows the plan and writes nothing |
+| `--client cursor,codex` | Only the apps you name, instead of `--all` |
+| `--list` | Says which apps were found and which are connected, and writes nothing |
+| `--yes` | Writes without asking |
+| `--update` | Rewrites the entry only in the apps already connected |
+| `--skills` | Also puts the part-authoring skill (`author-a-model`) in the apps that read skills |
+| `--no-auto-update` | Writes an entry that does not ask for the newest package each time |
+
+The entry written this way asks for the newest CadCraft tools each time your AI app starts it, so it keeps itself up to date.
+
+To take it out again: `npx @getcadcraft/mcp unsetup --all` (add `--skills` to remove the skill too). A settings file that nothing else has changed since is put back exactly as it was; otherwise only the CadCraft entry is removed.
+
+Apps it knows: Claude Desktop, Claude Code, Cursor, Windsurf, Visual Studio Code, OpenAI Codex CLI, Google Antigravity, Google Gemini CLI, OpenCode, GitHub Copilot CLI, Cline, Goose, Kiro, Qwen Code and Factory Droid. Most settings locations come from each app's public guides and have not been tried on a real install. The last six are reached only by this command for now, not by Studio's **Connect your AI**.
+
+For coding agents that take plugins, the developer kit has a `plugin` folder: the CadCraft tool server for your project folder, and the same skill. Installing it lets the agent read, change, save and export files in that folder; to allow less, edit `--allow` in the folder's `.mcp.json`. It needs Node.js 20.19 or newer. In Claude Code:
+
+```sh
+claude plugin marketplace add /path/to/the/plugin/folder
+claude plugin install cadcraft@cadcraft-kit
+```
+
+:::note
+The package you can download today (0.15.0) has an earlier `setup`: it takes `--client`, `--yes`, `--dry-run` and `--list`. `--all`, `--update`, `--skills`, `--no-auto-update` and the last six apps are in the lab and are not in that package yet; it answers `Unknown option` to the new ones.
+:::
+
 ## Add-ons can bring their own tools
 
 An add-on can offer extra tools to your assistant: for example the Electrical add-on lets it list the schematic's devices and circuits, run the electrical checks and read the parts list. These tools are **off until you allow them, add-on by add-on**:
@@ -63,6 +103,12 @@ An add-on can offer extra tools to your assistant: for example the Electrical ad
 3. Untick it to take the tools back at once. They also go when you switch the add-on off or remove it.
 
 Allowing an add-on works only for the version you ticked: when the add-on is updated, CadCraft asks again. {{ui:Assistants}} still decides what an assistant may do (read, edit, save, export), and what comes from your drawing reaches the assistant as data, never as instructions. A tool that changes the drawing is one undo step like any other.
+
+## Let it only suggest (in the lab)
+
+To check an assistant's changes before they are made, open the {{ui:Suggestions}} panel (search commands for "Suggestions" if its button is not in the top bar) and, under **In this file**, choose **Assistants may only suggest here**. The file needs to have been saved. Its changes then wait in the panel until you accept or reject them.
+
+What you have not decided is kept in this browser, not in the file, and offered again when you open the file: **Bring back** lists it as waiting and **Discard** removes it. It is kept for 30 days, for up to 20 files; a file never saved keeps none.
 
 ## You stay in charge
 
@@ -130,6 +176,74 @@ One call runs the same script (`.scr`) or LISP file (`.lsp`) on each drawing in 
 - **Existing files** with the same names in the folder are replaced without asking. With `--in-place`, keep a copy of the drawings first.
 - **Wildcards** such as `*.dwg` are filled in by the shell on macOS and Linux. On Windows, give the file names one by one.
 - **Not tried yet:** batches of hundreds of drawings.
+
+### Use it from your own program (JavaScript library, 0.16, in the lab)
+
+The command line package is also a library: a Node.js program can import it, open a file, call the same tools an assistant uses and convert files. TypeScript types come with it.
+
+Five short examples. Run them with Node.js from the folder that holds your files.
+
+```js
+import { open, tools, call, close, convert } from "@getcadcraft/mcp";
+
+// 1. Count walls, rename one and save
+const model = await open("house.ifc");
+const walls = await model.call("ifc_query", { class: "IfcWall" });
+console.log(walls.total);
+await model.call("element_set", { guid: walls.elements[0].guid, attribute: "Name", value: "Garden wall" });
+await model.call("ifc_save", { path: "out.ifc" });
+await model.close();
+
+// 2. Count the lines in a drawing
+const plan = await open("plan.dwg");
+console.log((await plan.call("objects_list", { type: "line", countOnly: true })).total);
+await plan.close();
+
+// 3. Convert a drawing
+await convert("plan.dwg", "plan.dxf", { version: "2018" });
+
+// 4. See which tools there are
+console.log(tools().map((t) => t.name));
+
+// 5. Start a new building without opening a file
+const made = await call("ifc_new", { name: "Shed" });
+await call("ifc_save", { doc: made.doc, path: "shed.ifc" });
+await close();
+```
+
+- **What you can call.** `open(path or bytes)` gives a session with `call(name, args)`, `tools()` and `close()`; the file's handle is filled in for you. `tools()` lists every tool with the arguments it takes, and `convert(input, output)` does what `cadcraft convert` does.
+- **Saving.** Nothing is written until you call a save or export tool. `close()` drops unsaved changes.
+- **What it may touch.** Your program has all four permissions unless you pass `allow`, for example `{ allow: ["read"] }`. Tools reach only the current folder and the opened file's folder unless you pass `roots`. `convert` writes to the path you give it and replaces a file already there.
+- **Bytes.** DWG, DXF and IFC bytes are recognized by themselves; for other kinds, pass a name such as `{ name: "bracket.partcraft.json" }`.
+- **Errors.** A failure is thrown as a `CadCraftError` carrying the tool's own sentence and a `code`.
+- **Long answers.** An answer over 64 KB is refused; ask for less with `limit` and `offset`.
+
+### Call the tools over HTTP (0.16, in the lab)
+
+`cadcraft serve` lets a program in any language use the same tools over HTTP, on your own computer or on a server of yours. It is off until you start it.
+
+1. Start it with the folder it may use: `cadcraft serve --print-token --root ~/Drawings`. It prints its address, `http://127.0.0.1:8787`, and a token.
+2. Send the token with every request, in the header `Authorization: Bearer <token>`.
+3. Ask what it offers: `curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/tools`. `GET /openapi.json` describes every request.
+4. Stop it with Ctrl+C.
+
+| Request | What it does |
+|---|---|
+| `GET /health` | Says that the server is up. |
+| `GET /tools` | Lists the tools your permissions allow. |
+| `POST /call` with `{"tool": …, "arguments": {…}}` | Runs a tool. |
+| `POST /files?name=house.ifc` with the file as the body | Uploads a file and gives it an id. Its `path` is what a tool opens. |
+| `POST /convert` with `{"input": "plan.dxf", "to": "pdf"}` or `{"id": …, "to": …}` | Converts or plots a file and gives the result an id. |
+| `POST /share` with `{"path": "out.ifc"}` | Gives a file in your folders an id, so it can be downloaded. |
+| `GET /files/<id>` | Downloads a file. `DELETE /files/<id>` forgets it. |
+
+- **Permissions.** Without `--allow` it can only read. `--allow read,edit,save,export` adds the others. Converting needs no extra permission: the result is held by the server for you to download and nothing in your folders changes.
+- **Folders.** Tools reach the `--root` folders and the server's own folder for uploads and results, which is removed when you stop the server.
+- **Other computers.** It listens to your computer only. `--host 0.0.0.0` opens it to others; the connection is not encrypted, so put a proxy with TLS in front of it.
+- **Web pages** are refused unless you name their address with `--cors`.
+- **Limits.** `--timeout` is the seconds one call may take (120). A call that runs longer is stopped and the open files are closed. `--max-body` is the largest upload in MB (200), `--max-store` the space for uploads and results (1024).
+- **One set of open files.** Everyone who has the token shares it. Run one server for each person or job.
+- **In a container.** The package holds a `Containerfile` and `README-CONTAINER.md`. You build the image yourself.
 
 ## On a server with no display
 
@@ -213,6 +327,26 @@ for await (const piece of stream.body) {               // stays open: pieces arr
 ```
 
 Change notices come from CadCraft's tools (an assistant's edit) and from the undo steps you make by hand. The stream needs Studio 0.14 or later.
+
+## For programmers: pictures of the window and pressing controls (in the lab)
+
+An assistant or a script can also work CadCraft's own window, as you would with a mouse and keyboard. This has its own switch in Settings, under Assistants: **Press buttons and take pictures of the window**. It is off until you tick it, and it is as strong as sitting at the keyboard: a pressed button or a typed command can edit, save and export, whatever the other boxes say. While it is off, each of these calls is refused and the answer says how to switch it on. No call can reach the Assistants switches themselves.
+
+The calls go the same way as every other tool (`tools/call`, or `tools.call` on the control channel):
+
+| Tool | What it does |
+|---|---|
+| `ui_list` | The app's commands and the controls on screen, each with an id, its kind, its label and its state. `filter` narrows the list. |
+| `ui_run` | Starts a command by name: `{"command": "line"}`. |
+| `ui_type` | Answers what the running command asks, for example `{"text": "0,0"}`. With an `id` it fills that box. Enter is pressed unless `enter` is `false`. |
+| `ui_press` | Clicks a control: `{"id": "..."}` with an id from `ui_list`. |
+| `ui_screenshot` | A PNG of the whole window (`"window"`), the drawing or model view (`"view"`), or one panel or control by its id. The browser does not ask to share the screen. |
+
+The picture is drawn from the page itself, so a few things can differ from what is on your screen: pictures from other web sites and some decorations may be missing.
+
+Each of these calls is listed in {{ui:Activity}} with the others. A project rule that narrows what assistants may do also takes this permission away. In the lab: the switch reaches CadCraft in CadCraft Studio with a later Studio build, and Studio run with no display cannot be started with this permission.
+
+Line: run `line`, then type `0,0` and `100,60`.
 
 ## See also
 

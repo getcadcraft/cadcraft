@@ -1,13 +1,13 @@
 ---
-title: Gumawa sa iisang drawing nang sabay gamit ang Live TeamWork
-summary: Ano ang nagbabago sa CadCraft habang nasa Live TeamWork session ka mula sa CadCraft Studio: mga cursor at selection ng ibang tao, mga object na ine-edit ng isang tao, ang mga lock ng host, ang sarili mong undo, at pagsali mula sa browser sa parehong network.
+title: Gumawa sa iisang drawing nang sabay gamit ang TeamWork
+summary: Ano ang nagbabago sa CadCraft habang nasa TeamWork session ka mula sa CadCraft Studio: mga cursor at selection ng ibang tao, mga object na ine-edit ng isang tao, ang mga lock ng host, ang sarili mong undo, at pagsali mula sa browser sa parehong network.
 keywords: live, live teamwork, studio live, magkasama, collaborate, co-edit, session, i-share ang live, join, cursor, hawak, editing, lock, livelock, liveunlock, livehold, hawakan ang layer, hawakan ang area, padlock, undo, host, assistant, parehong file, maraming tao, mabagal, limit, sino ang nagbago, kamakailang edit, edit log
 from: f43d5102
 ---
 
 ## Ano ang matututunan mo
 
-Ang makikita mo at kung ano ang mangyayari sa iyong mga edit habang maraming tao ang nagtatrabaho sa iisang drawing nang sabay. Sinisimulan at sinasalihan ng CadCraft Studio ang sesyon ng Live TeamWork (I-share ang live, Join); ang pahinang ito ay tungkol sa mismong drawing.
+Ang makikita mo at kung ano ang mangyayari sa iyong mga edit habang maraming tao ang nagtatrabaho sa iisang drawing nang sabay. Sinisimulan at sinasalihan ng CadCraft Studio ang sesyon ng TeamWork (I-share ang live, Join); ang pahinang ito ay tungkol sa mismong drawing.
 
 ## Sabay-sabay na gumuguhit ang lahat
 
@@ -60,7 +60,7 @@ Nabibilang sa sesyon ang mga lock: nagtatapos ang mga ito kapag nagtapos ang ses
 
 ## Sumali gamit ang parehong file
 
-Kung binuksan mo ang mismong file na binuksan ng host (mula sa shared folder o sa parehong kopya), sumali mula sa sarili mong window ng CadCraft sa Studio: buksan ang panel na {{ui:Live}} at gamitin ang {{ui:I-join dito}} kasama ang code ng host. Ang mga pagbabagong ginawa mula nang buksan ito ng host lamang ang nililipat, kaya handa agad ang malaking drawing. Kung ibang file ang sa iyo, papalitan ng drawing ng host ang nasa screen mo (mananatili ang file mo gaya ng dati). Gumagana lamang ito habang hindi nababago ang drawing mo mula nang buksan mo ito.
+Kung binuksan mo ang mismong file na binuksan ng host (mula sa shared folder o sa parehong kopya), sumali mula sa sarili mong window ng CadCraft sa Studio: buksan ang panel na {{ui:TeamWork}} at gamitin ang {{ui:I-join dito}} kasama ang code ng host. Ang mga pagbabagong ginawa mula nang buksan ito ng host lamang ang nililipat, kaya handa agad ang malaking drawing. Kung ibang file ang sa iyo, papalitan ng drawing ng host ang nasa screen mo (mananatili ang file mo gaya ng dati). Gumagana lamang ito habang hindi nababago ang drawing mo mula nang buksan mo ito.
 
 ## Mga assistant sa live na sesyon
 

@@ -65,6 +65,7 @@ export function installTextRecoverUi({ root, doc, host, view, el, t, print, focu
       input.addEventListener('input', () => { w.edited = input.value; buttons(); });
       input.addEventListener('focus', () => choose(i));
       const row = el('div', { className: 'cc-gc-item', dataset: { trItem: String(i) } }, tick, el('div', { className: 'cc-tr-word' }, read, input,
+        ...(w.by === 'ocr' ? [el('span', { className: 'cc-note', dataset: { trOcr: '' } }, t('txtrec.ocr.mark', { pct: Math.round(w.conf * 100) }))] : []),
         ...(low ? [el('span', { className: 'cc-note' }, t('txtrec.unsure', { n: low }))] : [])));
       row.addEventListener('click', (e) => { if (e.target !== tick && e.target !== input) choose(i); });
       return row;

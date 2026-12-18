@@ -672,5 +672,18 @@
   "check.no-part": "{tag} қисм надорад: созанда ё рақами қисм нест, ва сатри каталог низ нест (/{place})",
   "check.part-unused": "Сатри каталог {type}: ягон дастгоҳ онро истифода намебарад",
   "level.info": "Эзоҳ",
-  "done.check.notes": "{n} эзоҳ."
+  "done.check.notes": "{n} эзоҳ.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

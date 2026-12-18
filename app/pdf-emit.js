@@ -19,6 +19,7 @@ export function emitPdf(vec, p, out0) {
   const o = { alpha: p.alpha ?? 1 };
   const col = (hex) => (p.mono || !hex || hex === '#000000' ? 'ink' : hex === '#ffffff' ? 'ink' : hex);
   for (const sh of vec.shapes) {
+    if (sh.shade) continue;   // a shaded area (`sh`): only PDFIMPORT draws it (as a gradient)
     const strokes = [], loops = [];
     for (const sub of sh.subs) {
       const ring = [];

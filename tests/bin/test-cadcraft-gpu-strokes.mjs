@@ -100,5 +100,37 @@ section('glpaint.js strokes a styled batch in its place');
   gp.lines([{ cv: true, path, color: 1, lw: 0.5, alpha: 1, cls: 0 }], 0, 1, P, 4, 0);
   ok(/lineWidth=\d/.test(calls.join()) && !calls.join().includes('lineCap=undefined'), 'with lineweights shown the width follows the pen (no undefined cap or join)', calls.join(' | '));
 }
+section('MW.960: text for the card (gltext.js): the distance field, placing, what is left to the canvas');
+{
+  const T = await load('gltext.js'), G = await load('geom.js');
+  // a square 8 px wide in a 24 px cell: 128 on its edge, more inside, less outside
+  const a = new Uint8Array(24 * 24); for (let y = 8; y < 16; y++) for (let x = 8; x < 16; x++) a[y * 24 + x] = 255;
+  const d = T.distanceField(a, 24, 24, 6), at = (x, y) => d[y * 24 + x];
+  ok(at(12, 12) > 190 && at(0, 0) === 0 && at(7, 12) < 128 && at(8, 12) > 128 && Math.abs(at(7, 12) + at(8, 12) - 255) <= 2, 'distance field: inside over 128, outside under, symmetric across the edge', [at(7, 12), at(8, 12), at(12, 12)].join());
+  ok(T.shrink(Uint8Array.from([0, 100, 200, 100]), 1, 1, 2)[0] === 100, 'a field drawn larger comes down to its cell by the mean');
+  // a stand-in canvas: every letter half an em wide
+  const cv = { width: 0, height: 0, getContext: () => ({ measureText: (s) => ({ width: [...s].length * T.BASE / 2, actualBoundingBoxLeft: 0, actualBoundingBoxRight: s === ' ' ? 0 : T.BASE / 2, actualBoundingBoxAscent: s === ' ' ? 0 : 34, actualBoundingBoxDescent: 0 }), clearRect() {}, fillText() {}, getImageData: (x, y, w, h) => ({ data: new Uint8Array(w * h * 4) }) }) };
+  const put = [];
+  const atlas = new T.Atlas((...q) => put.push(q), cv), rec = new T.Recorder(atlas);
+  const e = (o) => ({ e: { type: 'text', x: 1000000.25, y: 10, h: 2, s: 'AB C', ...o }, color: '#ffffff', alpha: 1 });
+  const origin = { x: 1000000, y: 0 };
+  const one = T.buildPieces(rec, [e()], origin, 'sans-serif');
+  const piece = (b, i) => b.data.slice(i * T.FLOATS, (i + 1) * T.FLOATS);
+  ok(one.count === 3 && one.rest.length === 0 && put.length === 3, 'three letters, three pieces (the blank has none), three cells sent', one.count + ' ' + put.length);
+  const p0 = piece(one, 0), p1 = piece(one, 1), em = 2 * G.fontEm(), k = em / T.BASE;
+  ok(Math.abs(p1[0] + p1[2] - p0[0] - p0[2] - 24 * k) < 1e-5 && Math.abs(p0[0] + p0[2] - (0.25 - 7 * k)) < 1e-5, 'placed in picture coordinates, far from zero without loss: the next letter is one advance on', p0.slice(0, 4).join());
+  ok(Math.abs(p0[5]) < 1e-9 && p0[4] > 0 && p0[7] < 0 && p0[13] === 2 && Math.abs(p0[12] - em) < 1e-9, 'sides along x and down, the text height and em kept for the culls', p0.join());
+  const turned = piece(T.buildPieces(rec, [e({ rot: Math.PI / 2 })], origin, 'sans-serif'), 0);
+  ok(Math.abs(turned[4]) < 1e-9 && turned[5] > 0 && turned[6] > 0, 'a turned text turns its pieces (counterclockwise, y up)', turned.slice(4, 8).join());
+  const wide = piece(T.buildPieces(rec, [e({ wf: 2 })], origin, 'sans-serif'), 0), slant = piece(T.buildPieces(rec, [e({ obl: Math.PI / 6 })], origin, 'sans-serif'), 0);
+  ok(Math.abs(wide[4] - 2 * p0[4]) < 1e-9 && slant[6] < -1e-3 && slant[7] < 0, 'width factor widens, an oblique angle leans the letters right');
+  const rest = T.buildPieces(rec, [e({ s: 'שלום' }), e({ s: 'ab\u0301' }), e({ s: '\u{1F600}' }), e()], origin, 'sans-serif');
+  ok(rest.rest.length === 3 && rest.count === 3, 'right-to-left, combining marks and emoji stay with the canvas, text by text');
+  const two = T.buildPieces(rec, [e(), e({ h: 40 })], origin, 'sans-serif');
+  const names = (kpx) => T.canvasTexts(two, [...two.sizes.keys()], kpx).length;
+  ok(names(1) === 0 && names(5) === 1 && names(100) === 2, 'a text larger than the limit on screen goes to the canvas at that zoom only', [names(1), names(5), names(100)].join());
+  const rich = T.buildPieces(rec, [e({ s: '1/2', type: 'text', mt: '\\S1/2;' })], origin, 'sans-serif');
+  ok(rich.count >= 2 && rich.rest.length === 0, 'a formatted text is placed by the same code', String(rich.count));
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

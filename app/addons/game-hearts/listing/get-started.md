@@ -1,0 +1,3 @@
+- Choose Hearts on the bar, or type HEARTS.
+- Choose Play the computer.
+- On your turn, choose a card; only the cards the rules allow can be chosen.

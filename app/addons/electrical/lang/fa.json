@@ -672,5 +672,18 @@
   "check.no-part": "{tag} قطعه ندارد: نه سازنده و نه شماره قطعه، و نه سطر کاتالوگ (/{place})",
   "check.part-unused": "سطر کاتالوگ {type}: هیچ دستگاهی از آن استفاده نمی‌کند",
   "level.info": "یادداشت",
-  "done.check.notes": "{n} یادداشت."
+  "done.check.notes": "{n} یادداشت.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

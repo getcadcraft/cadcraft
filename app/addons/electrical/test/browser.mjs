@@ -4,7 +4,7 @@
  * browser.mjs — the Electrical add-on in /lab/cadcraft (0.4 part 2, E.11; refreshed 0.12 EC.2.2: 16 actions, 13 help topics, the shared
  * test admin of tools/frame/admin.php). Run as root under the browser lock (flock /var/lock/cadcraft-browser.lock) with root's Playwright Chromium.
  *
- *   node public_html/assets/apps/cadcraft/0.15/addons/electrical/test/browser.mjs [--shots dir]
+ *   node public_html/assets/apps/cadcraft/0.15.1/addons/electrical/test/browser.mjs [--shots dir]
  *
  * The add-on starts from the build's addons/index.json and is listed in Settings › Add-ons; its toolbar group, More menu,
  * right-panel section and Settings fieldset are there; a sheet, a coil, a contact, wires and numbers made by typing at the
@@ -46,7 +46,7 @@ const typeCmd = async (s, wait = 150) => { await page.evaluate(() => document.qu
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 const idle = () => page.waitForFunction(() => !window.cadcraft.engine.busy, null, { timeout: 15000 });
 const scanned = () => page.evaluate(async () => {
-  const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js');
+  const M = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/model.js');
   const m = M.scan(window.cadcraft.doc);
   return { sheets: m.sheets.length, devices: m.devices.map((d) => ({ sym: d.sym, tag: d.tag, place: d.place, attrs: d.attrs, id: d.id })), wires: m.wires.length, wirenos: m.wirenos.map((w) => w.value) };
 });
@@ -182,7 +182,7 @@ try {
   ok(await tickInProperties(q2.id, 'Second drawing'), '2: Properties has the Second drawing tick (and it was ticked)');
   await typeCmd('ELUPDATE'); await idle();
   hh = await checkHist();
-  const parts = await page.evaluate(async () => { const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js'); const R = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/reports.js'); return R.partsList(M.scan(window.cadcraft.doc)).rows.filter((r) => r.part === 'B-16').map((r) => r.qty + ' ' + r.tags); });
+  const parts = await page.evaluate(async () => { const M = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/model.js'); const R = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/reports.js'); return R.partsList(M.scan(window.cadcraft.doc)).rows.filter((r) => r.part === 'B-16').map((r) => r.qty + ' ' + r.tags); });
   ok(parts.length === 1 && /^1 -Q1$/.test(parts[0]) && !hh.some((l) => /Q1.*(used twice|same designation)/i.test(l) && /-Q1/.test(l)), '2: the parts list has one -Q1 and no duplicate-tag finding', JSON.stringify(parts) + ' ' + hh.slice(-5).join(' | '));
   await typeCmd('ELSYMBOL'); await typeCmd('breaker.3p'); await typeCmd(`${xp(10)},60`); await idle();
   m = await scanned();
@@ -212,14 +212,14 @@ try {
 
   console.log('\n== MW.58 a potential continues on another sheet');
   const state = () => page.evaluate(async () => {
-    const A = '/assets/apps/cadcraft/0.15/addons/electrical/lib/';
+    const A = '/assets/apps/cadcraft/0.15.1/addons/electrical/lib/';
     const M = await import(A + 'model.js'), W = await import(A + 'wires.js'), C = await import(A + 'checks.js'), R = await import(A + 'reports.js');
     const m = M.scan(window.cadcraft.doc), nl = W.netlist(m);
     const f = C.runChecks(window.cadcraft.doc, m);
     return { nets: nl.nets.length, links: m.links.map((l) => ({ name: l.name, to: String(l.attrs.TO || ''), place: l.place, id: l.id, rot: l.e.rot })), wirenos: m.wirenos.map((w) => w.value + '@' + w.sheet.number),
       findings: f.map((x) => x.code), msgs: f.map((x) => x.message), plan: R.terminalPlan(m).rows.map((r) => [r.top, r.bottom, r.wire].join('|')) };
   });
-  const goSheet = (title) => page.evaluate(async (ti) => { const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js'); const sh = M.scan(window.cadcraft.doc).sheets.find((x) => x.title === ti); window.cadcraft.doc.setSpace(sh.space.name); return sh.space.name; }, title);
+  const goSheet = (title) => page.evaluate(async (ti) => { const M = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/model.js'); const sh = M.scan(window.cadcraft.doc).sheets.find((x) => x.title === ti); window.cadcraft.doc.setSpace(sh.space.name); return sh.space.name; }, title);
   await typeCmd('ELSHEET'); await typeCmd('A3'); await typeCmd('Link one'); await typeCmd(''); await typeCmd(''); await idle();
   await typeCmd('ELSYMBOL'); await typeCmd('fuse'); await typeCmd('100,150'); await typeCmd('-F1'); await idle();
   await typeCmd('ELWIRE'); await typeCmd('100,145'); await typeCmd('#100,100'); await typeCmd('#380,100'); await typeCmd(''); await idle();
@@ -273,7 +273,7 @@ try {
 
   console.log('\n== MW.59 protective conductors');
   const pst = () => page.evaluate(async () => {
-    const A = '/assets/apps/cadcraft/0.15/addons/electrical/lib/';
+    const A = '/assets/apps/cadcraft/0.15.1/addons/electrical/lib/';
     const M = await import(A + 'model.js'), P = await import(A + 'protective.js');
     const m = M.scan(window.cadcraft.doc);
     const nl = (await import(A + 'wires.js')).netlist(m);
@@ -285,7 +285,7 @@ try {
   await typeCmd('ELSYMBOL'); await typeCmd('earth'); await typeCmd('200,60'); await idle();
   await typeCmd('ELSYMBOL'); await typeCmd('motor.3ph'); await typeCmd('200,140'); await idle();
   const pins = await page.evaluate(async () => {
-    const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js');
+    const M = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/model.js');
     const m = M.scan(window.cadcraft.doc);
     const e = m.devices.find((d) => d.role === 'earth'), mo = m.devices.find((d) => d.sym === 'motor.3ph');
     return { e: e.pins[0], m: mo.pins.map((p) => ({ x: p.x, y: p.y, label: p.label })) };
@@ -303,7 +303,7 @@ try {
   ok(/Protective line types: \d+ wires changed/.test(last), '1: the command line says how many changed', last);
   // 6: plot — the display list for the sheet draws the earth wire as dashes; save as DXF keeps the types
   const plot = await page.evaluate(async () => {
-    const P = await import('/assets/apps/cadcraft/0.15/plot.js');
+    const P = await import('/assets/apps/cadcraft/0.15.1/plot.js');
     const d = window.cadcraft.doc;
     const sheet = P.layoutSheet(d, d.layout);
     const list = P.displayList(d, sheet, {});
@@ -318,7 +318,7 @@ try {
   await shot('07-protective');
   // 3: delete the earth symbol
   await page.evaluate(async () => {
-    const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js');
+    const M = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/model.js');
     const d = window.cadcraft.doc, m = M.scan(d), e = m.devices.find((x) => x.role === 'earth');
     d.change('del', () => d.remove(e.id, e.space.map));
   });
@@ -331,7 +331,7 @@ try {
   ok(ps.lts.filter((x) => x === 'DASHDOT').length === 1, '7: undo of that Update restores the line types', JSON.stringify(ps));
 
   console.log('\n== MW.60 function text, bridges, terminal plan by strip');
-  const A60 = '/assets/apps/cadcraft/0.15/addons/electrical/lib/';
+  const A60 = '/assets/apps/cadcraft/0.15.1/addons/electrical/lib/';
   const plan60 = () => page.evaluate(async (A) => { const M = await import(A + 'model.js'), R = await import(A + 'reports.js'), C = await import(A + 'checks.js'), W = await import(A + 'wires.js'); const m = M.scan(window.cadcraft.doc); const p = R.terminalPlan(m);
     return { rows: p.rows.map((r) => [r.strip.replace(/^.*(?=-X)/, ''), r.no, r.wire, r.function, r.bridge].join('|')), csv: R.toCsv(p).split('\r\n').slice(0, 12), codes: C.runChecks(window.cadcraft.doc, m).map((x) => x.code), msgs: C.runChecks(window.cadcraft.doc, m).map((x) => x.message), nets: W.netlist(m).nets.length }; }, A60);
   const fillProp = async (id, label, value) => {
@@ -358,7 +358,7 @@ try {
   const blk60 = await page.evaluate((id) => { const d = window.cadcraft.doc; const sp = d.layouts.find((l) => l.entities.has(id)).entities; const e = sp.get(id); return { defs: d.blocks.get(e.block).attdefs.map((a) => a.tag) }; }, k60.id);
   ok(['DESC2', 'DESC3', 'DESC4'].every((k) => blk60.defs.includes(k)), '1: the block gained the line attributes', blk60.defs.join());
   const plot60 = await page.evaluate(async () => {
-    const P = await import('/assets/apps/cadcraft/0.15/plot.js'); const d = window.cadcraft.doc;
+    const P = await import('/assets/apps/cadcraft/0.15.1/plot.js'); const d = window.cadcraft.doc;
     const list = P.displayList(d, P.layoutSheet(d, d.layout), {}); const j = JSON.stringify(list);
     return { two: j.includes('line two'), three: j.includes('line three'), motor: j.includes('Motor contactor') };
   });
@@ -401,7 +401,7 @@ try {
   ok(on !== undone && redone === on, '7: undo takes the tick back, redo restores it', JSON.stringify([on, undone, redone]));
   // 5: the plan as sheets: one per strip, plus a second strip so there are two
   await typeCmd('ELSYMBOL'); await typeCmd('terminal'); await typeCmd(`${xp(9)},140`); await idle();
-  await page.evaluate(async () => { const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js'); const d = window.cadcraft.doc, m = M.scan(d); const x = m.devices.filter((e) => e.sym === 'terminal').find((e) => e.attrs.P1 === '8'); if (x) d.change('x2', () => d.update(x.id, { ...x.e, attrs: { ...x.e.attrs, TAG: '-X2', P1: '1' } }, x.space.map)); });
+  await page.evaluate(async () => { const M = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/model.js'); const d = window.cadcraft.doc, m = M.scan(d); const x = m.devices.filter((e) => e.sym === 'terminal').find((e) => e.attrs.P1 === '8'); if (x) d.change('x2', () => d.update(x.id, { ...x.e, attrs: { ...x.e.attrs, TAG: '-X2', P1: '1' } }, x.space.map)); });
   const before = await page.evaluate(() => window.cadcraft.doc.layouts.length);
   await typeCmd('ELREPORT'); await typeCmd('T'); await typeCmd('D'); await idle();
   const lay = await page.evaluate(() => window.cadcraft.doc.layouts.map((l) => l.name));
@@ -411,7 +411,7 @@ try {
   // 6: CSV words
   ok(/Function,Bridge$/.test(p60.csv[0]) && p60.csv.some((l) => /,start$/.test(l)) && p60.csv.some((l) => /,through$/.test(l)) && p60.csv.some((l) => /,end$/.test(l)), '6: the CSV has Function and Bridge, bridge as words', p60.csv.slice(0, 8).join(' // '));
   const rt = await page.evaluate(async (A) => {
-    const { saveDwg } = await import('/assets/apps/cadcraft/0.15/dwg-save.js'), { importDwg } = await import('/assets/apps/cadcraft/0.15/dwg-import.js'), { readDwg } = await import('/assets/apps/cadcraft/0.15/dwg/read.js'), { Doc } = await import('/assets/apps/cadcraft/0.15/doc.js'), M = await import(A + 'model.js');
+    const { saveDwg } = await import('/assets/apps/cadcraft/0.15.1/dwg-save.js'), { importDwg } = await import('/assets/apps/cadcraft/0.15.1/dwg-import.js'), { readDwg } = await import('/assets/apps/cadcraft/0.15.1/dwg/read.js'), { Doc } = await import('/assets/apps/cadcraft/0.15.1/doc.js'), M = await import(A + 'model.js');
     const d = window.cadcraft.doc, bytes = saveDwg(d, { version: '2018' }).bytes, back = new Doc(); back.load(importDwg(readDwg(bytes), { versionTag: 'x' }));
     const f = (x) => { const m = M.scan(x); return m.devices.map((e) => [e.tag, e.attrs.P1 || '', e.attrs.DESC || '', e.attrs.DESC2 || '', e.attrs.DESC3 || '', e.attrs.BRIDGE || ''].join(';')).sort().join('|') + '#' + m.functexts.map((g) => g.lines.join('/') + '@' + g.span).join('|'); };
     return { a: f(d), b: f(back), len: bytes.length };
@@ -419,13 +419,13 @@ try {
   ok(rt.a === rt.b && /Emergency stop\/door switch@3,5/.test(rt.b) && /line three/.test(rt.b), '7: saved as DWG and reopened, the texts and bridges are kept', JSON.stringify(rt).slice(0, 400));
 
   console.log('\n== MW.40 cross-reference list, potential overview, one workbook');
-  const R40 = async (fn) => page.evaluate(async ([name]) => { const A = '/assets/apps/cadcraft/0.15/addons/electrical/lib/'; const M = await import(A + 'model.js'), R = await import(A + 'reports.js'); return R[name](M.scan(window.cadcraft.doc)).rows; }, [fn]);
+  const R40 = async (fn) => page.evaluate(async ([name]) => { const A = '/assets/apps/cadcraft/0.15.1/addons/electrical/lib/'; const M = await import(A + 'model.js'), R = await import(A + 'reports.js'); return R[name](M.scan(window.cadcraft.doc)).rows; }, [fn]);
   const names40 = () => page.evaluate(() => window.cadcraft.doc.layouts.map((l) => l.name));
   const get40 = async (cmds) => { const dl = page.waitForEvent('download', { timeout: 15000 }); for (const c of cmds) await typeCmd(c); const d = await dl; return { name: d.suggestedFilename(), path: await d.path() }; };
   // 1: the cross-reference list on sheets: a row for every contact, both places
   await typeCmd('ELUPDATE'); await idle();
   const x0 = await R40('xrefList');
-  const contacts0 = await page.evaluate(async () => { const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js'); return M.scan(window.cadcraft.doc).devices.filter((d) => d.role === 'contact' && !d.rep).length; });
+  const contacts0 = await page.evaluate(async () => { const M = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/model.js'); return M.scan(window.cadcraft.doc).devices.filter((d) => d.role === 'contact' && !d.rep).length; });
   ok(x0.filter((r) => r.pins).length >= contacts0 && contacts0 > 0 && x0.filter((r) => r.pins).every((r) => r.to) && x0.filter((r) => r.state === 'ok').length > 0 && x0.filter((r) => r.state === 'ok').every((r) => r.from && r.to), '1: a row for every contact, with its coil place and its own place', JSON.stringify([contacts0, x0.length, x0.slice(0, 2)]));
   const n0 = (await names40()).length;
   await typeCmd('ELREPORT'); await typeCmd('X'); await typeCmd('D'); await idle();
@@ -435,7 +435,7 @@ try {
   await shot('08-cross-reference-list');
   // delete one coil, ELUPDATE: its rows say Missing
   const gone = await page.evaluate(async () => {
-    const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js'), d = window.cadcraft.doc, m = M.scan(d);
+    const M = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/model.js'), d = window.cadcraft.doc, m = M.scan(d);
     const coil = m.devices.find((e) => e.role === 'coil' && !e.rep && m.devices.some((c) => c.role === 'contact' && c.fullTag === e.fullTag));
     d.change('del', () => d.remove(coil.id, coil.space.map));
     return coil.tag;
@@ -491,7 +491,7 @@ try {
     await page.waitForFunction(() => window.cadcraft.doc.layouts.length >= 7, null, { timeout: 30000 });
     await page.waitForTimeout(800);
     const lib = (fn, arg) => page.evaluate(async ([src, a]) => {
-      const base = '/assets/apps/cadcraft/0.15/addons/electrical/lib/';
+      const base = '/assets/apps/cadcraft/0.15.1/addons/electrical/lib/';
       const [M, RP] = await Promise.all([import(base + 'model.js'), import(base + 'reports.js')]);
       return await (0, eval)('(' + src + ')')(M, RP, window.cadcraft.doc, a);
     }, [fn.toString(), arg]);
@@ -591,9 +591,9 @@ try {
     const header = [...(/<row r="1">(.*?)<\/row>/.exec(ps)?.[1] || '').matchAll(/<t xml:space="preserve">([^<]*)<\/t>/g)].map((x) => x[1]).join(',');
     ok(header === WANT && /<col min="1" max="1" width="30"/.test(ps) && names[0] === 'Cover sheet', '6: the workbook follows, with the width', header + ' ' + names.join('|'));
     const kept = await page.evaluate(async () => {
-      const [{ saveDwg }, { readDwg }, { importDwg }, { Doc }] = await Promise.all(['dwg-save.js', 'dwg/read.js', 'dwg-import.js', 'doc.js'].map((f) => import('/assets/apps/cadcraft/0.15/' + f)));
+      const [{ saveDwg }, { readDwg }, { importDwg }, { Doc }] = await Promise.all(['dwg-save.js', 'dwg/read.js', 'dwg-import.js', 'doc.js'].map((f) => import('/assets/apps/cadcraft/0.15.1/' + f)));
       const d = new Doc(); d.load(importDwg(readDwg(saveDwg(window.cadcraft.doc, { version: '2018' }).bytes)));
-      const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js');
+      const M = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/model.js');
       return M.scan(d).sheets.flatMap((s) => Object.values(s.frame?.xd || {})).map((x) => JSON.stringify(x)).join('').includes('What it is');
     });
     ok(kept, '6: saved as DWG and read back, the choice is still on a sheet frame');

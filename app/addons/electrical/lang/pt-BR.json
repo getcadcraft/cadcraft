@@ -672,5 +672,18 @@
   "check.no-part": "{tag} não tem peça: sem fabricante nem código da peça, e sem linha no catálogo (/{place})",
   "check.part-unused": "Linha do catálogo {type}: nenhum dispositivo a usa",
   "level.info": "Nota",
-  "done.check.notes": "{n} notas."
+  "done.check.notes": "{n} notas.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

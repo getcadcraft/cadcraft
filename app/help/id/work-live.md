@@ -1,13 +1,13 @@
 ---
-title: Bekerja pada satu gambar bersama, dengan Live TeamWork
-summary: Apa yang berubah di CadCraft saat Anda berada dalam sesi Live TeamWork dari CadCraft Studio: kursor dan pilihan orang lain, objek yang sedang disunting seseorang, kunci host, urungkan milik Anda sendiri, dan bergabung dari peramban di jaringan yang sama.
+title: Bekerja pada satu gambar bersama, dengan TeamWork
+summary: Apa yang berubah di CadCraft saat Anda berada dalam sesi TeamWork dari CadCraft Studio: kursor dan pilihan orang lain, objek yang sedang disunting seseorang, kunci host, urungkan milik Anda sendiri, dan bergabung dari peramban di jaringan yang sama.
 keywords: live, live teamwork, live studio, bersama, kolaborasi, sunting bersama, sesi, bagikan live, gabung, kursor, tahan, menyunting, kunci, livelock, liveunlock, livehold, tahan layer, tahan area, gembok, urungkan, host, asisten, berkas yang sama, banyak orang, lambat, batas, siapa yang mengubah, suntingan terbaru, log suntingan
 from: f43d5102
 ---
 
 ## Yang akan Anda pelajari
 
-Apa yang Anda lihat dan apa yang terjadi pada suntingan Anda saat beberapa orang bekerja pada satu gambar secara bersamaan. CadCraft Studio memulai dan bergabung ke sesi Live TeamWork (Bagikan live, Gabung); halaman ini membahas gambarnya sendiri.
+Apa yang Anda lihat dan apa yang terjadi pada suntingan Anda saat beberapa orang bekerja pada satu gambar secara bersamaan. CadCraft Studio memulai dan bergabung ke sesi TeamWork (Bagikan live, Gabung); halaman ini membahas gambarnya sendiri.
 
 ## Semua menggambar sekaligus
 

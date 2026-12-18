@@ -6,6 +6,7 @@
  */
 import { Schematic } from '../lib/schematic/index.js';
 import { PARTS, GRID, rotate, defaults, prefixOf, hasPart } from './parts.js';
+import { cleanErc, isDefaultErc } from './erc.js';
 
 export const FORMAT = 'cc-circuit', VERSION = 1;
 export const LIMITS = { symbols: 3000, wires: 9000, labels: 3000, text: 40 };
@@ -131,7 +132,8 @@ export function bounds(sch) {
 // ---------------------------------------------------------------------------------------------- files
 export function toFile(sch) {
   const ix = cleanInterchange(sch.interchange);
-  return { format: FORMAT, version: VERSION, name: sch.name, schematic: sch.toJSON(), ...(ix ? { interchange: ix } : {}) };
+  const erc = cleanErc(sch.erc);   // the rules check's pin types, rule table and accepted findings
+  return { format: FORMAT, version: VERSION, name: sch.name, schematic: sch.toJSON(), ...(ix ? { interchange: ix } : {}), ...(isDefaultErc(erc) ? {} : { erc }) };
 }
 
 // ---- 0.12 round 2: what the parts and cards of an .asc or .kicad_sch file we have no part for travel as ("notes"), kept in our own file ----
@@ -232,5 +234,7 @@ export function fromFile(input) {
   }
   const ix = cleanInterchange(o.interchange);
   if (ix) sch.interchange = ix;                                       // 0.12 round 2: the notes of an opened .asc / .kicad_sch file travel in our own file
+  const erc = cleanErc(o.erc);
+  if (!isDefaultErc(erc)) sch.erc = erc;
   return { sheet: sch, problems };
 }

@@ -1,13 +1,13 @@
 ---
-title: Bekerja pada satu lukisan bersama dengan Live TeamWork
-summary: Apa yang berubah dalam CadCraft semasa anda berada dalam sesi Live TeamWork dari CadCraft Studio: kursor dan pilihan orang lain, objek yang sedang disunting, kunci hos, buat asal anda sendiri, dan menyertai dari pelayar pada rangkaian yang sama.
+title: Bekerja pada satu lukisan bersama dengan TeamWork
+summary: Apa yang berubah dalam CadCraft semasa anda berada dalam sesi TeamWork dari CadCraft Studio: kursor dan pilihan orang lain, objek yang sedang disunting, kunci hos, buat asal anda sendiri, dan menyertai dari pelayar pada rangkaian yang sama.
 keywords: live, live teamwork, studio live, bersama, kerjasama, sunting bersama, sesi, kongsi live, sertai, kursor, ditahan, sedang disunting, kunci, livelock, liveunlock, livehold, tahan lapisan, tahan kawasan, mangga, buat asal, hos, pembantu, fail yang sama, ramai orang, perlahan, had, siapa yang mengubah, suntingan terkini, log suntingan
 from: f43d5102
 ---
 
 ## Apa yang akan anda pelajari
 
-Apa yang anda lihat dan apa yang berlaku kepada suntingan anda semasa beberapa orang bekerja pada satu lukisan serentak. CadCraft Studio memulakan dan menyertai sesi Live TeamWork (Kongsi live, Sertai); halaman ini tentang lukisan itu sendiri.
+Apa yang anda lihat dan apa yang berlaku kepada suntingan anda semasa beberapa orang bekerja pada satu lukisan serentak. CadCraft Studio memulakan dan menyertai sesi TeamWork (Kongsi live, Sertai); halaman ini tentang lukisan itu sendiri.
 
 ## Semua orang melukis serentak
 
@@ -60,7 +60,7 @@ Kunci tergolong dalam sesi: ia tamat apabila sesi tamat dan tidak pernah disimpa
 
 ## Sertai dengan fail yang sama
 
-Jika anda membuka fail yang sama seperti yang hos buka (dari folder kongsi atau salinan yang sama), sertai dari tetingkap CadCraft anda sendiri dalam Studio: buka panel {{ui:Live}} dan gunakan {{ui:Join here}} dengan kod hos. Hanya perubahan yang dibuat sejak hos membukanya dihantar, jadi lukisan besar bersedia serta-merta. Jika fail anda berbeza, lukisan hos menggantikannya pada skrin anda (fail anda kekal seperti sediakala). Ini hanya berfungsi selagi lukisan anda tidak berubah sejak anda membukanya.
+Jika anda membuka fail yang sama seperti yang hos buka (dari folder kongsi atau salinan yang sama), sertai dari tetingkap CadCraft anda sendiri dalam Studio: buka panel {{ui:TeamWork}} dan gunakan {{ui:Join here}} dengan kod hos. Hanya perubahan yang dibuat sejak hos membukanya dihantar, jadi lukisan besar bersedia serta-merta. Jika fail anda berbeza, lukisan hos menggantikannya pada skrin anda (fail anda kekal seperti sediakala). Ini hanya berfungsi selagi lukisan anda tidak berubah sejak anda membukanya.
 
 ## Pembantu dalam sesi langsung
 

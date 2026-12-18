@@ -672,5 +672,18 @@
   "check.no-part": "{tag}: nincs alkatrész: nincs gyártó vagy cikkszám, és nincs katalógussor (/{place})",
   "check.part-unused": "Katalógussor {type}: egyetlen eszköz sem használja",
   "level.info": "Megjegyzés",
-  "done.check.notes": "{n} megjegyzés."
+  "done.check.notes": "{n} megjegyzés.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

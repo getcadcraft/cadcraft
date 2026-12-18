@@ -1,13 +1,13 @@
 ---
-title: Práca na jednom výkrese spoločne s Live TeamWork
-summary: Čo sa mení v CadCraft počas relácie Live TeamWork v CadCraft Studio: kurzory a výbery iných ľudí, objekty, ktoré niekto upravuje, zámky hostiteľa, vaše vlastné späť a pripojenie z prehliadača v tej istej sieti.
+title: Práca na jednom výkrese spoločne s TeamWork
+summary: Čo sa mení v CadCraft počas relácie TeamWork v CadCraft Studio: kurzory a výbery iných ľudí, objekty, ktoré niekto upravuje, zámky hostiteľa, vaše vlastné späť a pripojenie z prehliadača v tej istej sieti.
 keywords: live, live teamwork, studio live, spolu, spolupracovať, spoločná úprava, relácia, zdieľať naživo, pripojiť, kurzor, držaný, úprava, zámok, livelock, liveunlock, livehold, podržať vrstvu, podržať oblasť, visiaci zámok, späť, hostiteľ, asistent, rovnaký súbor, veľa ľudí, pomalé, limit, kto zmenil, nedávne úpravy, záznam úprav
 from: f43d5102
 ---
 
 ## Čo sa naučíte
 
-Čo vidíte a čo sa stane s vašimi úpravami, keď na jednom výkrese pracuje súčasne viacero ľudí. CadCraft Studio spúšťa a pripája reláciu Live TeamWork (Zdieľať naživo, Pripojiť); táto stránka sa týka samotného výkresu.
+Čo vidíte a čo sa stane s vašimi úpravami, keď na jednom výkrese pracuje súčasne viacero ľudí. CadCraft Studio spúšťa a pripája reláciu TeamWork (Zdieľať naživo, Pripojiť); táto stránka sa týka samotného výkresu.
 
 ## Všetci kreslia naraz
 
@@ -60,7 +60,7 @@ Zámky patria relácii: končia, keď ona skončí, a nikdy sa neukladajú do s�
 
 ## Pripojenie k rovnakému súboru
 
-Ak ste otvorili presne ten súbor, ktorý otvoril hostiteľ (zo zdieľaného priečinka alebo z tej istej kópie), pripojte sa z vlastného okna CadCraft v Studio: otvorte panel {{ui:Live}} a použite {{ui:Pripojiť sem}} s kódom hostiteľa. Prenášajú sa iba zmeny urobené od chvíle, keď ho hostiteľ otvoril, takže veľký výkres je pripravený hneď. Ak je váš súbor iný, výkres hostiteľa nahradí ten váš na obrazovke (váš súbor zostane, aký je). Funguje to iba dovtedy, kým sa váš výkres od jeho otvorenia nezmenil.
+Ak ste otvorili presne ten súbor, ktorý otvoril hostiteľ (zo zdieľaného priečinka alebo z tej istej kópie), pripojte sa z vlastného okna CadCraft v Studio: otvorte panel {{ui:TeamWork}} a použite {{ui:Pripojiť sem}} s kódom hostiteľa. Prenášajú sa iba zmeny urobené od chvíle, keď ho hostiteľ otvoril, takže veľký výkres je pripravený hneď. Ak je váš súbor iný, výkres hostiteľa nahradí ten váš na obrazovke (váš súbor zostane, aký je). Funguje to iba dovtedy, kým sa váš výkres od jeho otvorenia nezmenil.
 
 ## Asistenti v relácii naživo
 

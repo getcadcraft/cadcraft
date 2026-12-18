@@ -672,5 +672,18 @@
   "check.no-part": "{tag} ला भाग नाही: निर्माता किंवा पार्ट नंबर नाही, आणि कॅटलॉग ओळही नाही (/{place})",
   "check.part-unused": "कॅटलॉग ओळ {type}: तिचा वापर कोणतेही उपकरण करत नाही",
   "level.info": "टीप",
-  "done.check.notes": "{n} टीपा."
+  "done.check.notes": "{n} टीपा.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

@@ -1,13 +1,13 @@
 ---
-title: Sebenza emdwebeni munye ndawonye nge-Live TeamWork
-summary: Lokho okushintshayo ku-CadCraft uma useseseshini ye-Live TeamWork evela ku-CadCraft Studio: amakhesha nokukhethwa kwabanye bantu, izinto abanye abazihlelayo, ukukhiya komsingathi, ukuhlehlisa kwakho, nokujoyina kusiphequluli esisemnothweni ofanayo.
+title: Sebenza emdwebeni munye ndawonye nge-TeamWork
+summary: Lokho okushintshayo ku-CadCraft uma useseseshini ye-TeamWork evela ku-CadCraft Studio: amakhesha nokukhethwa kwabanye bantu, izinto abanye abazihlelayo, ukukhiya komsingathi, ukuhlehlisa kwakho, nokujoyina kusiphequluli esisemnothweni ofanayo.
 keywords: live, live teamwork, studio live, ndawonye, sebenzisana, ukuhlelela ndawonye, iseshini, yabelana, joyina, ikhesha, bambekile, ukuhlela, ukukhiya, livelock, liveunlock, livehold, bamba ungqimba, bamba indawo, ikhiye, hlehlisa, umsingathi, umsizi, ifayela elifanayo, abantu abaningi, kancane, umkhawulo, ubani owashintsha, izinguquko zakamuva, irekhodi lokuhlela
 from: f43d5102
 ---
 
 ## Okuzofunda
 
-Okubonwayo nokwenzeka ezintweni zakho lapho abantu abaningi besebenza emdwebeni munye ngesikhathi esifanayo. I-CadCraft Studio iqalisa futhi ijoyine iseshini ye-Live TeamWork (Yabelana ngeLive, Xhuma); leli khasi libheka umdwebo ngokwawo.
+Okubonwayo nokwenzeka ezintweni zakho lapho abantu abaningi besebenza emdwebeni munye ngesikhathi esifanayo. I-CadCraft Studio iqalisa futhi ijoyine iseshini ye-TeamWork (Yabelana ngeLive, Xhuma); leli khasi libheka umdwebo ngokwawo.
 
 ## Bonke badweba ngesikhathi esifanayo
 
@@ -60,7 +60,7 @@ Izikhiyo zingeseshini: ziphela lapho iseshini iphela, futhi azisoze zigcinwe efa
 
 ## Joyina nefayela elifanayo
 
-Uma uvule ifayela elifanayo nalo umsingathi avule (ifolda eyabelwana noma ikhophi efanayo), joyina kusuka kuwindi lakho le-CadCraft ku-Studio: vula iphaneli ye-{{ui:Live}} bese usebenzisa {{ui:Xhuma lapha}} nekhodi lomsingathi. Kuhamba kuphela ushintsho owenziwe kusukela umsingathi evule ifayela, ngakho umdwebo omkhulu ulungele masinyane. Uma ifayela lakho liyelinye, umdwebo womsingathi uyalishintsha ekuskrinini lakho (ifayela lakho lihlala njengalo). Lokhu kusebenza kuphela uma umdwebo wakho ungashintshiwe kusukela uwuvule.
+Uma uvule ifayela elifanayo nalo umsingathi avule (ifolda eyabelwana noma ikhophi efanayo), joyina kusuka kuwindi lakho le-CadCraft ku-Studio: vula iphaneli ye-{{ui:TeamWork}} bese usebenzisa {{ui:Xhuma lapha}} nekhodi lomsingathi. Kuhamba kuphela ushintsho owenziwe kusukela umsingathi evule ifayela, ngakho umdwebo omkhulu ulungele masinyane. Uma ifayela lakho liyelinye, umdwebo womsingathi uyalishintsha ekuskrinini lakho (ifayela lakho lihlala njengalo). Lokhu kusebenza kuphela uma umdwebo wakho ungashintshiwe kusukela uwuvule.
 
 ## Abasizi kuseshini ephilayo
 

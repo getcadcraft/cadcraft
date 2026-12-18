@@ -1,13 +1,13 @@
 ---
-title: Peteĩ plano ojoguápe Live TeamWork-pe
-summary: Mba'épa ojambue CadCraft-pe Live TeamWork sesión-pe CadCraft Studio-gui: ambue persona kurso ha eskoge, objeto ojeporúva, anfitrión bloqueo, nde deshacer, ha ojoaplo navegador ndive mismo red-pe.
+title: Peteĩ plano ojoguápe TeamWork-pe
+summary: Mba'épa ojambue CadCraft-pe TeamWork sesión-pe CadCraft Studio-gui: ambue persona kurso ha eskoge, objeto ojeporúva, anfitrión bloqueo, nde deshacer, ha ojoaplo navegador ndive mismo red-pe.
 keywords: live, live teamwork, studio live, juntos, colaborar, co-editar, sesión, compartir en vivo, unirse, cursor, retenido, editando, bloqueo, livelock, liveunlock, livehold, retener capa, retener área, candado, deshacer, anfitrión, asistente, mismo archivo, muchas personas, lento, límite, quién cambió, ediciones recientes, registro de ediciones
 from: f43d5102
 ---
 
 ## Mba'e ndeaprendeha
 
-Mba'e ojambue ha mba'épa ojapo nde edición peteĩ plano ojoguápe persona heta ojeporúvo. CadCraft Studio-pe Live TeamWork sesión ojepyrũ ha ojoaplo (Compartir en vivo, Unirse); ko kuatia plano rehe.
+Mba'e ojambue ha mba'épa ojapo nde edición peteĩ plano ojoguápe persona heta ojeporúvo. CadCraft Studio-pe TeamWork sesión ojepyrũ ha ojoaplo (Compartir en vivo, Unirse); ko kuatia plano rehe.
 
 ## Opa ojapo ojoguápe
 
@@ -22,7 +22,7 @@ Nde ndive ndaipóri: capa, color ha texto altura ojapo objeto pyahu-pe, nde dime
 - **Kurso:** peteĩteĩ persona puntero nombre ndive, ijeʼẽ rembe'ýpe, ha ojapo comando. Nde pantalla rehe oĩva ojehechárõ kurso.
 - **Eskoge:** persona eskoge objeto ojapova'ekue línea ndive ohechauka.
 - **Ojapo editando:** persona eskoge objeto etiqueta "Ana está editando" oguereko. Color térã mover ikatu, pero eliminar, descomponer térã retipear ndaikatúi peve oñemboty. Eskoge ha'e ohechauka nde ndive.
-- **Última cambio:** objeto ambue persona sesión-pe ojapova'ekue eskoge, comando línea ohechauka quién ha mba'e ojapo ("Ben cambió eso último: CIRCLE."). Studio Live panel opa ediciones recientes {{ui:Ediciones recientes}} lista. Plano-pe ndoguardái: sesión rupi.
+- **Última cambio:** objeto ambue persona sesión-pe ojapova'ekue eskoge, comando línea ohechauka quién ha mba'e ojapo ("Ben cambió eso último: CIRCLE."). TeamWork panel opa ediciones recientes {{ui:Ediciones recientes}} lista. Plano-pe ndoguardái: sesión rupi.
 
 ## Capa térã área retené ojapo ikatuvaekue
 
@@ -60,7 +60,7 @@ Bloqueo sesión rehe: oñemboty sesión oñemboty ha plano-pe ndoguardái.
 
 ## Ojoaplo archivo ndive
 
-Nde Studio CadCraft ventana-pe nde pe archivo anfitrión oabrí (carpeta compartida térã copia ndive), {{ui:Live}} panel-pe ojoaplo ha anfitrión código ndive {{ui:Unirse aquí}} eheja. Anfitrión oabrí mboyve ojapo ojapova'ekue ojeguerékava ojepe, upévare plano tuichavéva ñepyrũ rehe ojapo. Archivo ambue ha'e rehe, anfitrión plano nde pantalla-pe ojeguata (nde archivo oĩ ojeheja'ỹ). Oiko ko'ẽ peve ndeplano ojapo'ỹva ndoguerekóiramo.
+Nde Studio CadCraft ventana-pe nde pe archivo anfitrión oabrí (carpeta compartida térã copia ndive), {{ui:TeamWork}} panel-pe ojoaplo ha anfitrión código ndive {{ui:Unirse aquí}} eheja. Anfitrión oabrí mboyve ojapo ojapova'ekue ojeguerékava ojepe, upévare plano tuichavéva ñepyrũ rehe ojapo. Archivo ambue ha'e rehe, anfitrión plano nde pantalla-pe ojeguata (nde archivo oĩ ojeheja'ỹ). Oiko ko'ẽ peve ndeplano ojapo'ỹva ndoguerekóiramo.
 
 ## Asistente sesión-pe
 

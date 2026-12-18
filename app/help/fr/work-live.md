@@ -1,13 +1,13 @@
 ---
-title: Travailler ensemble sur un même dessin avec Live TeamWork
-summary: Ce qui change dans CadCraft pendant une session Live TeamWork depuis CadCraft Studio : curseurs et sélections des autres, objets en cours de modification, verrous de l'hôte, votre propre annulation, et la jonction depuis un navigateur sur le même réseau.
+title: Travailler ensemble sur un même dessin avec TeamWork
+summary: Ce qui change dans CadCraft pendant une session TeamWork depuis CadCraft Studio : curseurs et sélections des autres, objets en cours de modification, verrous de l'hôte, votre propre annulation, et la jonction depuis un navigateur sur le même réseau.
 keywords: live, live teamwork, studio live, ensemble, collaborer, coédition, session, partager en direct, rejoindre, curseur, maintenu, modification, verrou, livelock, liveunlock, livehold, calque maintenu, zone maintenue, cadenas, annulation, hôte, assistant, même fichier, nombreuses personnes, lent, limite, qui a modifié, modifications récentes, journal des modifications
 from: f43d5102
 ---
 
 ## Ce que vous allez apprendre
 
-Ce qui se voit et ce qui arrive à vos modifications quand plusieurs personnes travaillent sur un même dessin en même temps. CadCraft Studio démarre et rejoint la session Live TeamWork (Partager en direct, Rejoindre) ; cette page porte sur le dessin lui-même.
+Ce qui se voit et ce qui arrive à vos modifications quand plusieurs personnes travaillent sur un même dessin en même temps. CadCraft Studio démarre et rejoint la session TeamWork (Partager en direct, Rejoindre) ; cette page porte sur le dessin lui-même.
 
 ## Tout le monde dessine en même temps
 
@@ -60,7 +60,7 @@ Les verrous appartiennent à la session : ils prennent fin avec elle et ne sont 
 
 ## Rejoindre avec le même fichier
 
-Si vous avez ouvert le fichier même que celui de l'hôte (depuis un dossier partagé ou la même copie), rejoignez depuis votre propre fenêtre CadCraft dans Studio : ouvrez le panneau {{ui:Live}} et utilisez {{ui:Rejoindre ici}} avec le code de l'hôte. Seules les modifications faites depuis que l'hôte a ouvert le fichier circulent, si bien qu'un grand dessin est prêt tout de suite. Si votre fichier est un autre, le dessin de l'hôte remplace le vôtre à l'écran (votre fichier reste tel quel). Cela ne fonctionne que tant que votre dessin n'a pas changé depuis que vous l'avez ouvert.
+Si vous avez ouvert le fichier même que celui de l'hôte (depuis un dossier partagé ou la même copie), rejoignez depuis votre propre fenêtre CadCraft dans Studio : ouvrez le panneau {{ui:TeamWork}} et utilisez {{ui:Rejoindre ici}} avec le code de l'hôte. Seules les modifications faites depuis que l'hôte a ouvert le fichier circulent, si bien qu'un grand dessin est prêt tout de suite. Si votre fichier est un autre, le dessin de l'hôte remplace le vôtre à l'écran (votre fichier reste tel quel). Cela ne fonctionne que tant que votre dessin n'a pas changé depuis que vous l'avez ouvert.
 
 ## Assistants dans une session live
 

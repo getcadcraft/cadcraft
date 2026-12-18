@@ -672,5 +672,18 @@
   "check.no-part": "{tag} nu are piesă: nici producător, nici număr de piesă, nici linie de catalog (/{place})",
   "check.part-unused": "Linia de catalog {type}: niciun dispozitiv nu o folosește",
   "level.info": "Notă",
-  "done.check.notes": "{n} note."
+  "done.check.notes": "{n} note.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

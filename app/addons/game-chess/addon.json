@@ -1,0 +1,23 @@
+{
+  "id": "game-chess",
+  "name": "Chess",
+  "version": "0.1.0",
+  "apps": [
+    "cadcraft"
+  ],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "commands",
+    "toolbar",
+    "panel",
+    "live"
+  ],
+  "description": "Chess against the computer at three levels, or against a person in a TeamWork session, with others watching.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "A game, not a drafting tool. The computer player is a modest one, not a chess engine of tournament strength. There is no clock, and the game is not saved."
+}

@@ -22,7 +22,7 @@ Corners miter by themselves. A wall that ends within another wall's thickness jo
 
 ## Add doors and windows
 
-Type `DOOR` (`DR`) or `WINDOW` (`WN`) and click on a wall. A door swings to the side of the wall you click. `W` sets the width, `Y` the type and `H` the hinge side. Keep clicking to place more, and press {{key:Enter}} to finish. Doors can be single, double, sliding, pocket or an open doorway. Windows can be fixed, casement or sliding. A pocket door's leaf slides into the wall: the pocket is drawn as a dashed box inside the wall and the leaf is solid. It needs room in the wall as long as the door, on the hinge side.
+Type `DOOR` (`DR`) or `WINDOW` (`WN`) and click on a wall. A door swings to the side of the wall you click. `W` sets the width, `Y` the type and `H` the hinge side. Keep clicking to place more, and press {{key:Enter}} to finish. Doors can be single, double, sliding, pocket or an open doorway: after `Y`, type `S` for single, `D` for double, `SL` for sliding, `P` for pocket or `O` for an open doorway, or type the word. Windows can be fixed (`F`), casement (`C`) or sliding (`S`). A pocket door's leaf slides into the wall: the pocket is drawn as a dashed box inside the wall and the leaf is solid. It needs room in the wall as long as the door, on the hinge side.
 
 ## Change them
 

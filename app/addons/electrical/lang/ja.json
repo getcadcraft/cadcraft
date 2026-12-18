@@ -672,5 +672,18 @@
   "check.no-part": "{tag}に部品がありません。メーカーも品番もなく、カタログの行もありません(/{place})",
   "check.part-unused": "カタログの行{type}: どの機器も使用していません",
   "level.info": "注",
-  "done.check.notes": "{n}件の注。"
+  "done.check.notes": "{n}件の注。",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

@@ -3,7 +3,7 @@ title: Getting started with CadCraft
 summary: What the CadCraft drafting app does, where it runs, and your first drawing from a blank screen to a saved file.
 section: start
 order: 10
-keywords: start, first drawing, new, open, save, save as, begin, tutorial, introduction, quick start
+keywords: start, first drawing, new, open, save, save as, begin, tutorial, introduction, quick start, list of files, file list, CSV, spreadsheet, file register
 ---
 
 CadCraft is a 2D drafting app. You draw and edit lines, arcs, polylines, text, dimensions and blocks, set up sheets with title blocks and viewports, and plot them to PDF. It opens DWG and DXF drawings and saves them as DWG or DXF.
@@ -16,7 +16,7 @@ If you have drafted before, read [Coming from other drafting software](topic:com
 
 Type `TOUR` (or click {{ui:Take the tour}} on the start card, or {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Take the tour again}}). Six short steps in a box over the drawing: draw a line and a circle, move it, trim it, erase something and dimension it. Each step finishes when you do it, and you can skip a step or the whole tour. It starts by itself only the first time. The [cheat sheet](topic:cheat-sheet) has the 40 commands you will use most, and the [command map](topic:command-map) every command there is.
 
-**Recent files on the start card** appear as tiles with a small picture of each drawing as it looked at its last save; the two buttons beside {{ui:Recent files}} switch to a plain list and back. The pictures stay on this computer, are never sent anywhere, and go when you take a file off the list. {{ui:Add a description}} under a tile or row takes one line of your own words (up to 200 characters); it is kept with that file's entry on this computer only, not written into the file. Files are listed in Chrome, Edge and CadCraft Studio; where saving is a download, the picture goes to the file you opened. Press Enter to keep a description, or Escape to leave it as it was. The start screen shows the six newest files and remembers for each app whether you chose tiles or the list. A file not saved since the pictures arrived shows a plain icon until its next save.
+**Recent files on the start card** appear as tiles with a small picture of each drawing as it looked at its last save; the two buttons beside {{ui:Recent files}} switch to a plain list and back. The pictures stay on this computer, are never sent anywhere, and go when you take a file off the list. {{ui:Add a description}} under a tile or row takes one line of your own words (up to 200 characters); it is kept with that file's entry on this computer only, not written into the file. Files are listed in Chrome, Edge and CadCraft Studio; where saving is a download, the picture goes to the file you opened. Press Enter to keep a description, or Escape to leave it as it was. The start screen shows the six newest files and remembers for each app whether you chose tiles or the list. A file not saved since the pictures arrived shows a plain icon until its next save. In the lab build, {{ui:Save list}} under the list saves recent-files.csv, a spreadsheet file with one line for each file of this app in the recent list: name, folder, size in bytes, last changed, last opened, last saved here and your description. It includes the files past those shown, up to the twenty the app keeps, so it is a list of recent files and not of every file in a folder. In a browser the file is downloaded and the folder column is empty; CadCraft Studio asks where to save it. A file saved as a download has no size. Text that a spreadsheet would run as a formula is kept as text, with an apostrophe in front. A phone's short start card does not show the button.
 
 ## What you need
 
@@ -76,6 +76,10 @@ Saving in a browser works differently from a desktop program:
 - Opening another file, or {{ui:New}}, puts it in its own tab over the drawing, so nothing you have open is closed. If you close a drawing's tab or leave the page with unsaved changes, CadCraft asks first: {{ui:Save a copy first}}, discard or {{ui:Cancel}}. Closing the browser tab shows the browser's own "Leave site?" question instead.
 
 Cloud saving is not available yet. Where your files go and why they stay private is explained in [Your files and privacy](common:your-files).
+
+In the lab build, {{ui:Tour of the screen}} goes over the tools, the drawing, the layers and lists, Properties, the command line or command search, and Help, one at a time, on the layout you have. Open it from {{ui:Help}} or from the start card; a part your layout does not show is skipped.
+
+In the lab build, a first start offers a short card: {{ui:Show me around}} opens it, and its second step, {{ui:Choose your layout}}, draws up to four screen layouts with the one in use selected. Pick one and the app changes at once; going on without a pick keeps what you have. The last step offers the {{ui:Tour of the screen}} for the layout you chose. The first thing you draw closes the card, and on a phone the layout step is left out.
 
 ## Where to go next
 

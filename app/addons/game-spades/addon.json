@@ -1,0 +1,23 @@
+{
+  "id": "game-spades",
+  "name": "Card Table: Spades",
+  "version": "0.1.0",
+  "apps": [
+    "cadcraft"
+  ],
+  "api": "1.0",
+  "license": "Apache-2.0",
+  "entry": "./main.js",
+  "permissions": [
+    "commands",
+    "toolbar",
+    "panel",
+    "live"
+  ],
+  "description": "Partnership Spades against the computer, or with the people in a TeamWork session: up to four seats, empty ones played by the computer.",
+  "author": "CadCraft",
+  "lang": "./lang/",
+  "help": "./help/help.js",
+  "default": "off",
+  "honesty": "A card game, not a drafting tool, for friendly play only: over TeamWork the dealer's window holds every hand. The computer player is simple. No money or stakes of any kind."
+}

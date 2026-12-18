@@ -672,5 +672,18 @@
   "check.no-part": "{tag}-in detalı yoxdur: istehsalçı və ya detal nömrəsi yoxdur, kataloq sətri də yoxdur (/{place})",
   "check.part-unused": "Kataloq sətri {type}: heç bir cihaz onu istifadə etmir",
   "level.info": "Qeyd",
-  "done.check.notes": "{n} qeyd."
+  "done.check.notes": "{n} qeyd.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

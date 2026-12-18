@@ -16,7 +16,7 @@ The few that are not the same, or not built:
 - **TABLE** is not built; {{cmd:XREF}}, {{cmd:SPLINE}} and {{cmd:WBLOCK}} are.
 - A routine's own commands (AutoLISP `C:NAME`) show up after you load it with {{cmd:APPLOAD}}; they are not listed here.
 
-## All commands (509)
+## All commands (511)
 
 | Command | Short names | What it does |
 |---|---|---|
@@ -80,6 +80,7 @@ The few that are not the same, or not built:
 | `BVSHOW` | `BVSH` | In the block editor: show objects the current visibility state hides (they show faded to pick). |
 | `BVSTATE` | `BVS` | In the block editor, on a block with visibility states: switch to a state, or add, rename or delete one. |
 | `CAL` |  | Work out a length or number: + − * / and brackets, as you type them anywhere |
+| `CARDTEXT` |  | Text on screen drawn by the graphics card: 1 = yes, 0 = no |
 | `CBORENOTE` | `CBN` | Place a counterbore note such as Ø6.5 THRU ⌴ Ø11 ↧6.5; the two circles are found by their shared center, and the note follows them |
 | `CENTERLINE` | `CL` | Center line between two lines: midway between them, or along the bisector when they meet (CL) |
 | `CENTERMARK` | `CM`, `DIMCENTER`, `DCE` | Center mark: a cross at the center of a circle or arc, with center lines to just beyond it (CM) |
@@ -378,6 +379,7 @@ The few that are not the same, or not built:
 | `RENDERSTATS` |  | How the screen is drawn here (graphics card or canvas) and how long the redraws took since the last report |
 | `REVCLOUD` | `RC` | Revision cloud: round a rectangle, a polygon, a freehand path or an object (RC) |
 | `REVIEWCHANGES` | `REVIEW` | Run review rules on what changed between two drawings and list the findings (REVIEWCHANGES) |
+| `REVIEWLINK` |  | Make a link on which others mark up this layout or view in their browser (REVIEWLINK) |
 | `REVOLVE` | `REV` | Turn closed 2D objects about an axis into solids (3D) |
 | `ROTATE` | `RO` | Rotate objects about a base point |
 | `RULERS` | `RULER` | Rulers along the top and left of the drawing: ON, OFF, TOGGLE, Units, Zero point, Reset |

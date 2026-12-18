@@ -1,0 +1,9 @@
+{
+ "cases": [
+  {
+   "id": "game-hearts-rules",
+   "name": "A hand of Hearts",
+   "result": "A whole hand is played out against three computer players in a browser: thirteen tricks, 26 points, no cards left, and the next hand is offered (tools/live-test/browser-hearts-live.mjs)"
+  }
+ ]
+}

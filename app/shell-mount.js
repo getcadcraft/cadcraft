@@ -16,6 +16,7 @@ import { commit } from './params-doc.js';
 import { extentsOf } from './plot.js';
 import { faceTris } from './m3d/model.js';
 import { mountShellModules as mountCore } from './shell-mount-core.js';   // the doc's block, shared (0.11 PERF.74)
+import { screenTour } from './screen-tour-stops.js';   // the stops of the Tour of the screen
 
 /** The doc's block, now the shared shell-mount-core.js (0.11 PERF.74), with this app's words for "a file was opened". */
 export function mountShellModules(host) { return mountCore(host, { opened: () => tr('shellmount.file.opened') }); }
@@ -92,6 +93,7 @@ export function cadHost({ doc, control, selected, onSelection, setSelection, des
     control,
     // one undo step: the module's changes (and what file.set writes) are the drawing's own
     step: (label, fn) => (doc.pending ? fn() : doc.change(label, fn)),
+    suggestStep: (label, fn) => control.step(label, fn),   // Accept applies asynchronously: the control's step joins it into one (MW.1006)
     file: {
       set: (key, json) => {
         if (!['calcs', 'reasons', 'docinfo'].includes(key)) return;
@@ -111,7 +113,7 @@ export function cadHost({ doc, control, selected, onSelection, setSelection, des
     docinfo: docInfoOf(doc, path),
     ...lessonsOf(doc),
     rev: () => doc.version,
-    document: () => ({ docId: nameOf(doc), path: path() || '', name: nameOf(doc) }),
+    document: () => ({ docId: nameOf(doc), path: path() || '', name: nameOf(doc), fresh: !doc.meta?.source && nameOf(doc) === 'Drawing1' }),   // fresh: never saved, nothing is kept for it (MW.1006)
     dirty: () => !!doc.dirty,   // 2026-11-09: the tab title's unsaved mark (assets/js/app-doc-title.js)
     perms: {
       get: () => ASSIST(),
@@ -126,6 +128,8 @@ export function cadHost({ doc, control, selected, onSelection, setSelection, des
 
 /** Mounts everything and keeps the calc sheets and reasons in step with the drawing (open, undo, redo). */
 export function mountCadShell(dc) {
+  { const tour = () => window.ccScreenTour?.set(screenTour(tr));   // Help and the start card get "Tour of the screen"
+    if (window.ccScreenTour) tour(); else document.addEventListener('cc-lessons-ready', tour, { once: true }); }
   const host = cadHost(dc);
   mountShellModules(host);
   // BK.147: the drawing's undo list, oldest first, for "Why did this happen?" (assets/js/app-ai-assist.js reads it at each use)

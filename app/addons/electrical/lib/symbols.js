@@ -253,12 +253,27 @@ const ad = (tag, x, y, h, { ha = 'left', va = 'baseline', invisible = false, con
   return d;
 };
 
-/** The block definition for a symbol in a standard: {name, base, entities, attdefs}. */
-export function symbolBlock(key, std = 'iec') {
+/** The looks of a terminal (MW.914): the circle of the standard, or a numbered box. Only the drawing differs: same pins, same attributes. */
+export const TERMINAL_LOOKS = ['circle', 'box'];
+/**
+ * The box look of a terminal: a rectangle from pin to pin, 5 mm wide, so terminals 5 mm apart read as a strip of boxes. A level of
+ * a block of several levels shows one more box edge behind it for each further level (a stack).
+ */
+function boxDraw(levels) {
+  const out = [R(-2.5, -2.5, 2.5, 2.5)];
+  for (let i = 1; i < levels; i++) { const d = 0.45 * i; out.push(P([[-2.5 + d, 2.5 + d - 0.45], [-2.5 + d, 2.5 + d], [2.5 + d, 2.5 + d], [2.5 + d, -2.5 + d], [2.5 + d - 0.45, -2.5 + d]])); }
+  return out;
+}
+/** 1 to 4, the levels of a terminal block from whatever its attribute holds. */
+export const levelCount = (v) => Math.min(4, Math.max(1, Math.floor(Number(String(v ?? '').trim()) || 1)));
+
+/** The block definition for a symbol in a standard: {name, base, entities, attdefs}. A terminal also takes {look, levels}. */
+export function symbolBlock(key, std = 'iec', { look = 'circle', levels = 1 } = {}) {
   const s = symbol(key);
   if (!s) throw new Error('Unknown symbol ' + key);   // i18n-ignore (a programming error)
   if (!STANDARDS.includes(std)) std = 'iec';
-  const draw = s.draw[std] || s.draw.iec;
+  const box = s.role === 'terminal' && look === 'box', stack = box ? levelCount(levels) : 1;
+  const draw = box ? () => boxDraw(stack) : s.draw[std] || s.draw.iec;
   const entities = draw().map((e) => ({ layer: '0', color: null, ...e }));
   const bb = boundsOf(entities, s.pins);
   const left = Math.min(bb.x0, -1.5) - 1.5;
@@ -280,11 +295,16 @@ export function symbolBlock(key, std = 'iec') {
     const a = attdefs.find((d) => d.tag === 'TAG'); Object.assign(a, { x: -1.4, y: -7.5, h: 1.6, rot: Math.PI / 2, ha: 'left' });
     const n = attdefs.find((d) => d.tag === 'P1'); Object.assign(n, { x: 1.4, y: 0.9, h: 1.6 });
     const b = attdefs.find((d) => d.tag === 'P2'); Object.assign(b, { invisible: true });
+    if (box) {   // the number in the middle of the box; the strip's tag ends under the box
+      Object.assign(a, { x: -1.4, y: -3, ha: 'right' });
+      Object.assign(n, { x: 0, y: 0, ha: 'center', va: 'middle' });
+    }
   }
   attdefs.push(...fieldDefs(s.poles || s.role === 'terminal' || s.role === 'plc' ? 0 : 1, left, s.role));
+  if (box) Object.assign(attdefs.find((d) => d.tag === 'BMARK'), { x: 1.5, y: -2.3, h: 1.2 });   // inside the box, under the number
   attdefs.push(ad(META_TAG, 0, 0, 1, { invisible: true, constant: true,
-    def: writeMeta({ sym: s.key, std, role: s.role, kind: s.kind, poles: s.poles, pins: s.pins.map(([tag, x, y]) => ({ tag, x, y })) }) }));
-  return { name: blockName(key, std), base: { x: 0, y: 0 }, entities, attdefs };
+    def: writeMeta({ sym: s.key, std, role: s.role, kind: s.kind, look: box ? 'box' : '', poles: s.poles, pins: s.pins.map(([tag, x, y]) => ({ tag, x, y })) }) }));
+  return { name: box ? blockName(key, std) + '_BOX' + (stack > 1 ? stack : '') : blockName(key, std), base: { x: 0, y: 0 }, entities, attdefs };
 }
 
 /**
@@ -297,7 +317,8 @@ export function fieldDefs(withPoles = 1, left = -3, role = '') {
   // MW.60: lines 2 to 4 of the function text (an attribute holds one line), below DESC; a terminal also gets BRIDGE (invisible tick:
   // bridged to the next terminal of its strip) and BMARK (the small mark ELUPDATE writes while it is ticked)
   const out = [2, 3, 4].map((n) => ad('DESC' + n, left, -2.6 - (n - 1) * 1.9, PIN_TEXT_H, { ha: 'right', prompt: t('prompt.function-text-line', { n }) }));
-  if (role === 'terminal') out.push(ad('BRIDGE', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.bridge') }), ad('BMARK', 2.6, -2.4, 1.6, { prompt: t('prompt.bridge-mark') }), ad('LEVELS', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.levels') }));
+  if (role === 'terminal') out.push(ad('BRIDGE', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.bridge') }), ad('BMARK', 2.6, -2.4, 1.6, { prompt: t('prompt.bridge-mark') }), ad('LEVELS', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.levels') }),
+    ad('TYPE', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.termtype') }));   // MW.914: the kind of terminal
   out.push(ad('EXT', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.external') }), ad('REP', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.second-drawing') }));
   out.push(ad('CATALOG', left, -5, PIN_TEXT_H, { invisible: true, prompt: t('prompt.catalog') }));   // MW.297: the id of the device's parts catalog line
   if (withPoles) {
@@ -332,8 +353,27 @@ export function symbolAttrs(key, values = {}) {
   if (s?.role === 'contact') out.XREF = '';
   if (s?.role === 'coil') for (let i = 1; i <= 8; i++) out['XREF' + i] = '';
   if (s?.role === 'plc') out.ADDR = '';
-  if (s?.role === 'terminal') { out.BRIDGE = ''; out.LEVELS = ''; }
+  if (s?.role === 'terminal') { out.BRIDGE = ''; out.LEVELS = ''; out.TYPE = ''; }
   return { ...out, ...values };
+}
+
+/**
+ * MW.914: a placed terminal in another look (inside a change): the block is exchanged, the point, turn, pins and every attribute
+ * value stay, so wires stay connected. → the new entity (the caller stores it), or `e` itself for anything that is not one of ours.
+ */
+export function withLook(doc, e, look) {
+  const meta = readMeta(doc.blocks.get(e.block));
+  if (!meta || meta.role !== 'terminal' || meta.sym !== 'terminal' || !STANDARDS.includes(meta.std) || !TERMINAL_LOOKS.includes(look) || (meta.look || 'circle') === look) return e;
+  const b = symbolBlock('terminal', meta.std, { look, levels: e.attrs?.LEVELS });
+  ensureBlock(doc, b);
+  addFieldDefs(doc, b.name);   // a circle block from an older drawing has no TYPE yet
+  // places the person gave other attributes are kept; the tag, number and bridge mark take the new look's places
+  const own = Object.fromEntries(Object.entries(e.attloc || {}).filter(([k]) => !['TAG', 'P1', 'BMARK'].includes(k)));
+  const up = uprightAttloc(doc.blocks.get(b.name), e.rot || 0);
+  const attloc = { ...(up || {}), ...own };
+  const out = { ...e, block: b.name };
+  if (Object.keys(attloc).length) out.attloc = attloc; else delete out.attloc;
+  return out;
 }
 
 /** Wire number, junction dot: the helper blocks (always the same in both standards). */

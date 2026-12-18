@@ -1,13 +1,13 @@
 ---
-title: Työskentele yhdessä piirustuksen parissa Live TeamWorkilla
-summary: Mitä CadCraftissa muuttuu, kun olet Live TeamWork -istunnossa CadCraft Studio -ohjelmasta: muiden kohdistimet ja valinnat, kohteet, joita joku muokkaa, isännän lukot, oma kumoaminen ja liittyminen selaimesta samaan verkkoon.
+title: Työskentele yhdessä piirustuksen parissa TeamWorkilla
+summary: Mitä CadCraftissa muuttuu, kun olet TeamWork -istunnossa CadCraft Studio -ohjelmasta: muiden kohdistimet ja valinnat, kohteet, joita joku muokkaa, isännän lukot, oma kumoaminen ja liittyminen selaimesta samaan verkkoon.
 keywords: live, live teamwork, studio live, yhdessä, yhteistyö, samanaikainen muokkaus, istunto, jaa live, liity, kohdistin, pidetty, muokkaus, lukko, LIVELOCK, LIVEUNLOCK, LIVEHOLD, pidä taso, pidä alue, riippulukko, kumoa, isäntä, avustaja, sama tiedosto, monta ihmistä, hidas, raja, kuka muutti, viimeisimmät muokkaukset, muokkausloki
 from: f43d5102
 ---
 
 ## Mitä opit
 
-Mitä näet ja mitä muokkauksillesi tapahtuu, kun useat ihmiset työskentelevät samalla piirustuksella yhtä aikaa. CadCraft Studio käynnistää Live TeamWork -istunnon ja liittää siihen (Jaa live, Liity). Tämä sivu koskee itse piirustusta.
+Mitä näet ja mitä muokkauksillesi tapahtuu, kun useat ihmiset työskentelevät samalla piirustuksella yhtä aikaa. CadCraft Studio käynnistää TeamWork -istunnon ja liittää siihen (Jaa live, Liity). Tämä sivu koskee itse piirustusta.
 
 ## Kaikki piirtävät yhtä aikaa
 

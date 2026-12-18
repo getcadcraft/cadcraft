@@ -672,5 +672,18 @@
   "check.no-part": "{tag} တွင် အစိတ်အပိုင်း မရှိ: ထုတ်လုပ်သူ သို့မဟုတ် အစိတ်အပိုင်းနံပါတ် မရှိ၊ ကက်တလောက်အတန်းလည်း မရှိ (/{place})",
   "check.part-unused": "ကက်တလောက်အတန်း {type}: ဘယ်စက်ပစ္စည်းမှ အသုံးမပြုပါ",
   "level.info": "မှတ်ချက်",
-  "done.check.notes": "မှတ်ချက် {n} ခု။"
+  "done.check.notes": "မှတ်ချက် {n} ခု။",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

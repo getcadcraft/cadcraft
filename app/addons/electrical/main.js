@@ -14,7 +14,7 @@
  */
 
 import { setT, t } from './lib/text.js';
-import { SYMBOLS, GROUPS, symbol, symbolBlock, symbolAttrs, ensureBlock, readMeta, blockName, pinsOf, helperBlock, STANDARDS, uprightAttloc } from './lib/symbols.js';
+import { SYMBOLS, GROUPS, symbol, symbolBlock, symbolAttrs, ensureBlock, readMeta, blockName, pinsOf, helperBlock, STANDARDS, uprightAttloc, TERMINAL_LOOKS, withLook, addFieldDefs } from './lib/symbols.js';
 import { addSheet, FRAMES, spacesOf, setSheetInfo, sheetTypeName, SHEET_TYPES } from './lib/project.js';
 import { scan, isWireLayer, fullTag } from './lib/model.js';
 import { netlist, numberWires, updateDots, wirenoNets, segDist2, netNumber } from './lib/wires.js';
@@ -40,7 +40,9 @@ import { updateCoreMarks } from './lib/coremarks.js';   // MW.296
 import { SCHEMES, schemeAttrs, schemeOf, splitList, defaultNames } from './lib/cores.js';
 import { symbolSet } from './lib/symbolset.js';   // 0.14 SZ.7: the symbols the core's text diagrams draw, offered through api.symbols (never a path from the core)
 
-export const DEFAULTS = { toolbar: false, std: 'iec', wireFormat: '{sheet}.{path}.{seq}', wirePer: 'net', tagScheme: 'path', autoTag: true, live: true, wireLayer: 'EL-WIRE', planScale: '', ortho: true };
+export const DEFAULTS = { toolbar: false, std: 'iec', wireFormat: '{sheet}.{path}.{seq}', wirePer: 'net', tagScheme: 'path', autoTag: true, live: true, wireLayer: 'EL-WIRE', planScale: '', ortho: true, termLook: 'circle' };
+// MW.914: the pick list of terminal types (Properties also takes own words)
+export const TERMINAL_TYPES = ['feed', 'ground', 'neutral', 'fuse', 'disconnect', 'sensor'];
 const SNAP = 2;   // paper millimetres: clicks this close to a pin or a wire end land on it
 
 export function activate(api) {
@@ -97,7 +99,8 @@ export function activate(api) {
 
   async function placeSymbol(c, key, { at = null, blk: given = null, label = null, block = null } = {}) {
     const doc = c.doc, std = settings.std;
-    const blk = given || symbolBlock(key, std);
+    const look = () => ({ look: settings.termLook, levels: block ? block.levels : 1 });
+    let blk = given || symbolBlock(key, std, look());
     const what = label || t('sym.' + key);
     let rot = 0;
     let p = at;
@@ -124,6 +127,7 @@ export function activate(api) {
       if (block) { levels = block.levels; attrs.TAG = block.tag; attrs.P1 = block.no + '.' + block.level; }
       else if (!at && !given) { const r = await c.string(t('ask.levels'), { default: '1' }); levels = Math.min(4, Math.max(1, Math.floor(Number(String(r ?? '').trim()) || 1))); }
       if (levels > 1) attrs.LEVELS = String(levels);
+      if (!given) blk = symbolBlock(key, std, { look: settings.termLook, levels });
     }
     let made;
     doc.change('ELSYMBOL', () => {
@@ -621,7 +625,7 @@ export function activate(api) {
         if (e.type !== 'insert') continue;
         const meta = readMeta(doc.blocks.get(e.block));
         if (!meta || !symbol(meta.sym) || meta.std === settings.std || meta.std === 'lib') continue;   // imported symbols keep their own drawing (WL.36)
-        const b = symbolBlock(meta.sym, settings.std);
+        const b = symbolBlock(meta.sym, settings.std, { look: meta.look, levels: e.attrs?.LEVELS });
         ensureBlock(doc, b);
         doc.update(e.id, { ...e, block: b.name }, sp.map);
         n++;
@@ -1036,6 +1040,7 @@ export function activate(api) {
     tb.addEventListener('change', () => showToolbar(settings.toolbar));
     row(t('set.toolbar'), tb);
     row(t('set.std'), select('std', STANDARDS.map((s) => [s, t('std.' + s)])));
+    row(t('set.termlook'), select('termLook', TERMINAL_LOOKS.map((s) => [s, t('look.' + s)])));
     row(t('set.format'), text('wireFormat'));
     row(t('set.per'), select('wirePer', [['net', t('per.net')], ['wire', t('per.wire')]]));
     row(t('set.scheme'), select('tagScheme', [['path', t('scheme.path')], ['sequential', t('scheme.sequential')]]));
@@ -1060,7 +1065,11 @@ export function activate(api) {
     const info = () => { const m = scan(doc); return { m, d: lone && m.devices.find((x) => x.e === lone || (x.id === lone.id && x.space.map.get(lone.id) === lone)) }; };
     if (['coil', 'contact', 'device', 'plc', 'terminal'].includes(role)) {
       const out = [attr('TAG'), attr('FUNC'), attr('LOC'), attr('DESC'), attr('DESC2'), attr('DESC3'), attr('DESC4')];
-      if (role === 'terminal') { out.splice(1, 0, attr('P1', 'text', { label: t('prop.termno') })); out.push(attr('BRIDGE', 'bool', { label: t('prop.bridge') })); }
+      if (role === 'terminal') {
+        out.splice(1, 0, attr('P1', 'text', { label: t('prop.termno') }));
+        out.push(attr('BRIDGE', 'bool', { label: t('prop.bridge') }));
+        out.splice(2, 0, ...terminalDefs(ents, doc));
+      }
       if (role === 'plc') out.push(attr('ADDR'), attr('CTRL'), attr('SLOT'), attr('DTYPE'), attr('SYMBOL'));
       const cat = catalogOf(doc);
       const picked = lone ? CAT.byId(cat, String(lone.attrs?.[CAT.ATTR] ?? '').trim()) : null;
@@ -1132,6 +1141,24 @@ export function activate(api) {
     if (role === 'circuit') return [attr('CIRCUIT'), attr('DESC'), attr('BOARD'), attr('BREAKER', 'num', { min: 0 }), attr('CURVE', 'choice', { choices: () => ['B', 'C', 'D', 'K', 'Z', ''].map((v) => [v, v || t('none')]) }),
       attr('PHASE', 'choice', { choices: () => [...PHASES, 'L1L2', 'L2L3', 'L1L3', '3P'].map((v) => [v, v]) }), attr('VOLTAGE', 'num', { min: 0 }), attr('PF', 'num', { min: 0.1, max: 1 }), attr('CABLE'), attr('RCD')];
     return [];
+  }
+
+  /** MW.914: a terminal's Type (a pick list, and own words) and its look. */
+  function terminalDefs(ents, doc) {
+    const typeOf = (e) => String(e.attrs?.TYPE ?? '');
+    const setType = (e, v) => { addFieldDefs(doc, e.block); return { ...e, attrs: { ...(e.attrs || {}), TYPE: String(v ?? '') } }; };
+    const words = TERMINAL_TYPES.map((k) => t('termtype.' + k));
+    const own = [...new Set(ents.map(typeOf).filter((v) => v && !words.includes(v)))];
+    const out = [
+      { key: 'termtype', kind: 'choice', label: t('prop.termtype'), choices: () => [['', t('none')], ...[...words, ...own].map((w) => [w, w])], get: typeOf, set: setType },
+      { key: 'termtypetext', kind: 'text', label: t('prop.termtypetext'), get: typeOf, set: (e, v) => setType(e, String(v ?? '').trim().slice(0, 60)) },
+    ];
+    // imported terminal symbols keep their own drawing: the look is offered for ours only
+    if (ents.every((e) => STANDARDS.includes(readMeta(doc.blocks.get(e.block))?.std))) {
+      out.push({ key: 'termlook', kind: 'choice', label: t('prop.look'), choices: () => TERMINAL_LOOKS.map((s) => [s, t('look.' + s)]),
+        get: (e) => readMeta(doc.blocks.get(e.block))?.look || 'circle', set: (e, v) => withLook(doc, e, v) });
+    }
+    return out;
   }
 
   // ---------------------------------------------------------------------------------------------- helpers

@@ -127,6 +127,16 @@ function isPlain(paths, b) {
   return rs.every((r) => Math.abs(r - 1) < 0.07);   // a circle or ellipse
 }
 
+/** One straight stroke at any angle (a long line left over after the letters must not be read as a slash). */
+function isStraight(paths) {
+  const q = paths.flat();
+  let a = q[0], far = 0;
+  for (const p of q) { const d = Math.hypot(p[0] - q[0][0], p[1] - q[0][1]); if (d > far) { far = d; a = p; } }
+  let b = a; far = 0;
+  for (const p of q) { const d = Math.hypot(p[0] - a[0], p[1] - a[1]); if (d > far) { far = d; b = p; } }
+  return far > 0 && q.every((p) => Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) <= 0.02 * far * far);
+}
+
 /** A reference letter from its paths (cap-height units, baseline 0). */
 export function makeRef(ch, paths, { src = 'font', adv = null, rank = 2 } = {}) {
   const clean = paths.filter((p) => p.length);
@@ -407,7 +417,7 @@ function* readAt(comps, theta, refs, H0) {
     if (!picked.length) continue;
     for (const run of textsOf(picked, H, base)) {
       // lines, boxes and rings alone are not lettering
-      if (run.letters.every((l) => l.ref.src !== 'taught' && (l.ref.plain || isPlain(l.group.paths, l.group.box)))) continue;
+      if (run.letters.every((l) => l.ref.src !== 'taught' && (l.ref.plain || isPlain(l.group.paths, l.group.box) || isStraight(l.group.paths)))) continue;
       score += run.letters.reduce((n, l) => n + (1 - l.scored[0].m.d / (MAX_DIST * 1.25)) ** 2 * inkOf(l.group.paths) * (l.ref.plain ? 0.5 : 1) * (l.scored[0].score - l.scored[0].m.d < 0.004 ? 1 : 0.8), 0);
       runs.push({ ...run, H });
     }
@@ -443,6 +453,7 @@ function wordOf(run, theta) {
   want += chars.filter((k) => k.ch === ' ').length * 0.4 + l.ref.x1 - f.x0;
   return {
     text: chars.map((k) => k.ch).join(''), chars, ids,
+    ...(run.letters.some((l) => l.ref.src === 'taught') ? { taught: true } : {}),   // your own letters: no second reader overrules them
     x: x * c - y * s, y: x * s + y * c, h: run.H, rot,
     refWidth: want * run.H, width: run.width,
     conf: Math.min(...chars.map((k) => k.conf)),
@@ -556,4 +567,89 @@ export function* recognizeSteps(items, refs, { max = MAX_OBJECTS } = {}) {
 export function recognize(items, refs, opts) {
   const g = recognizeSteps(items, refs, opts);
   for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+
+// ---- the lines of lettering, for text recognition (MW.958) ----
+
+/** The angle (of θ and θ + 180°, the one within ±90°) at which the chain's shapes take the least height: lines of text leave room between them. */
+function levelAngle(chain) {
+  let best = 0, bh = Infinity;
+  for (const th of angleCandidates(chain)) {
+    if (th > Math.PI / 2 + 1e-9 || th <= -Math.PI / 2 + 1e-9) continue;
+    const c = Math.cos(th), s = Math.sin(th);
+    const spans = chain.map((k) => { const b = bboxOf(turn(k.paths, c, s)); return [b.y0, b.y1]; }).sort((a, b) => a[0] - b[0]);
+    let sum = 0, end = -Infinity;
+    for (const [a, b] of spans) { if (b > end) { sum += b - Math.max(a, end); end = b; } }
+    sum *= 1 + 0.004 * Math.abs(th);   // level when two angles do as well
+    if (sum < bh) { bh = sum; best = th; }
+  }
+  return best;
+}
+
+/**
+ * Every row of lettering-like shapes among `items`: → [{ theta, H, ids, parts: [{ ids, paths, box }], origin }], parts turned
+ * level (origin subtracted first, then turned by −theta), left to right. `known` = angle per object id (from words already
+ * matched), used in place of the estimate.
+ */
+export function textLines(items, { max = MAX_OBJECTS, known = null } = {}) {
+  let objs = items.slice(0, max).map((it) => {
+    const paths = it.paths.filter((p) => p.length && p.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)));
+    return paths.length ? { id: it.id, paths, box: bboxOf(paths) } : null;
+  }).filter(Boolean);
+  if (!objs.length) return [];
+  const all = bboxOf(objs.flatMap((o) => o.paths)), ox = all.x0, oy = all.y0;
+  objs = objs.map((o) => {
+    const paths = o.paths.map((p) => p.map(([x, y]) => [x - ox, y - oy]));
+    return { id: o.id, paths, box: bboxOf(paths), segs: segsOf(paths), ink: inkOf(paths) };
+  });
+  const lines = [];
+  const size = (b) => Math.max(b.w, b.h);
+  for (let pass = 0; pass < 3 && objs.length; pass++) {
+    const tiny = 1e-6 * size(bboxOf(objs.flatMap((o) => o.paths)));
+    const exact = components(objs, tiny);
+    const H0 = letterSize(exact);
+    if (!(H0 > 0)) break;
+    for (const k of exact) if (size(k.box) >= 0.5 * H0 && Math.min(k.box.w, k.box.h) >= 0.3 * size(k.box) && isRectangle(k)) {
+      const gone = new Set(k.objs); objs = objs.filter((o) => !gone.has(o));
+    }
+    if (!objs.length) break;
+    const small = withoutLong(objs, exact, (o) => size(o.box) > 2.1 * H0, tiny);
+    const comps = components(small, 0.006 * H0), used = new Set();
+    for (const ix of groupsBy(comps.length, [...nearPairs(comps.map((k) => k.box), 1.25 * H0)])) {
+      const chain = ix.map((i) => comps[i]);
+      const hint = known && chain.flatMap((k) => k.objs).map((o) => known.get(o.id)).find((a) => a !== undefined);
+      const theta = hint ?? levelAngle(chain), c = Math.cos(theta), s = Math.sin(theta);
+      const turned = chain.map((k) => { const paths = turn(k.paths, c, s); return { objs: k.objs, paths, box: bboxOf(paths) }; });
+      const H = percentile(turned.map((k) => k.box.h), 0.75) || H0;
+      for (const row of rowsOf(turned, H)) {
+        const parts = [...row.items].sort((a, b) => a.box.x0 - b.box.x0);
+        let run = [], right = -Infinity;
+        const flush = () => {
+          if (run.length) {
+            const ids = run.flatMap((k) => k.objs.map((o) => o.id));
+            lines.push({ theta, H, ids, origin: [ox, oy], parts: run.map((k) => ({ ids: k.objs.map((o) => o.id), paths: k.paths, box: k.box })) });
+            for (const id of ids) used.add(id);
+          }
+          run = [];
+        };
+        for (const k of parts) { if (k.box.x0 - right > 1.8 * H) flush(); run.push(k); right = Math.max(right, k.box.x1); }
+        flush();
+      }
+    }
+    if (!used.size) break;
+    objs = objs.filter((o) => !used.has(o.id));
+  }
+  return lines;
+}
+
+/** How many small closed outlines of `items` stand together in lines, as letters drawn as outlines do (0 = it does not look like lettering). */
+export function letteringCount(items, { max = MAX_OBJECTS } = {}) {
+  const lines = textLines(items, { max });
+  let n = 0;
+  for (const l of lines) {
+    // letters stand side by side: several shapes in a row, of about the line's height
+    const tall = l.parts.filter((p) => p.box.h > 0.55 * l.H && p.box.h < 1.6 * l.H && p.box.w < 1.8 * l.H);
+    if (tall.length >= 4) n += l.ids.length;
+  }
+  return n >= 12 ? n : 0;
 }

@@ -1393,6 +1393,9 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
 .cc-cd-sw-lg { width: 1.375rem; height: 1.375rem; }
 .cc-cd-recrow { display: flex; flex-wrap: wrap; gap: .25rem; }
 .cc-cd-rec + .cc-cd-rec { margin-top: .5rem; }
+.cc-cd-palrow { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .35rem 0; }
+.cc-cd-palrow[hidden] { display: none; }
+.cc-cd-palrow .cc-cd-palsel, .cc-cd-palrow .cc-cd-palname { flex: 1 1 8rem; min-width: 0; width: auto; }
 .cc-cd-tc { display: flex; gap: .75rem; align-items: flex-start; }
 .cc-cd-sv { position: relative; width: 11rem; height: 9rem; flex: none; border: var(--pen-1) solid var(--line); cursor: crosshair; touch-action: none;
   background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, var(--cd-hue, #f00)); }
@@ -1526,3 +1529,11 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
   .cc[data-toolbar-dock="left"]:not(.shell-panels-managed):has(> .cc-left.ws-hide) { grid-template-columns: auto 0 minmax(0, 1fr) 17.5rem; }
   .cc[data-toolbar-dock="right"]:not(.shell-panels-managed):has(> .cc-left.ws-hide) { grid-template-columns: 0 minmax(0, 1fr) 17.5rem auto; }
 }
+
+/* a sheet or the model in a window of its own (layout-window.js): the drawing, its tab, the toolbar and the command line */
+.cc[data-layoutwin][data-cadcraft] { grid-template-columns: 0 minmax(0, 1fr) 0; }
+.cc[data-layoutwin] > .cc-left, .cc[data-layoutwin] > .cc-right, .cc[data-layoutwin] .cc-doctabs { display: none; }
+/* a second window is often small: the toolbar is one row that scrolls, and the buttons that belong to the main window are away */
+.cc[data-layoutwin][data-cadcraft] .cc-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.cc[data-layoutwin][data-cadcraft] .cc-tools > * { flex-shrink: 0; }
+.cc[data-layoutwin] :is([data-cmd="NEW"], [data-cmd="OPEN"], [data-cmd="SAVE"], [data-cmd="SAVEAS"], [data-cmd="CLOSE"], .cc-tab-add) { display: none !important; }

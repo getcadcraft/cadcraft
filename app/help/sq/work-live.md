@@ -1,13 +1,13 @@
 ---
-title: Punoni bashkë mbi një vizatim me Live TeamWork
-summary: Çfarë ndryshon në CadCraft kur jeni në një sesion Live TeamWork nga CadCraft Studio: kursorët dhe përzgjedhjet e të tjerëve, objektet që dikush i redakton, kyçjet e pritësit, anulimi juaj, dhe bashkimi nga një shfletues në të njëjtin rrjet.
+title: Punoni bashkë mbi një vizatim me TeamWork
+summary: Çfarë ndryshon në CadCraft kur jeni në një sesion TeamWork nga CadCraft Studio: kursorët dhe përzgjedhjet e të tjerëve, objektet që dikush i redakton, kyçjet e pritësit, anulimi juaj, dhe bashkimi nga një shfletues në të njëjtin rrjet.
 keywords: live, live teamwork, studio live, së bashku, bashkëpunim, bashkëredaktim, sesion, ndaj live, bashkohu, kursor, mbajtur, redaktim, kyçje, livelock, liveunlock, livehold, mbaj shtresën, mbaj zonën, katenac, zhbëj, pritës, asistent, i njëjti skedar, shumë njerëz, ngadalë, kufi, kush ndryshoi, ndryshimet e fundit, regjistri i redaktimeve
 from: f43d5102
 ---
 
 ## Çfarë do të mësoni
 
-Çfarë shihni dhe çfarë ndodh me redaktimet tuaja ndërsa disa persona punojnë në të njëjtin vizatim njëkohësisht. CadCraft Studio fillon dhe bashkohet me sesionin Live TeamWork (Ndaj live, Bashkohu); kjo faqe ka të bëjë me vetë vizatimin.
+Çfarë shihni dhe çfarë ndodh me redaktimet tuaja ndërsa disa persona punojnë në të njëjtin vizatim njëkohësisht. CadCraft Studio fillon dhe bashkohet me sesionin TeamWork (Ndaj live, Bashkohu); kjo faqe ka të bëjë me vetë vizatimin.
 
 ## Të gjithë vizatojnë njëkohësisht
 
@@ -60,7 +60,7 @@ Kyçjet i përkasin sesionit: mbarojnë kur mbaron ai dhe nuk ruhen kurrë në s
 
 ## Bashkohuni me të njëjtin skedar
 
-Nëse e hapët të njëjtin skedar që hapi pritësi (nga një dosje e përbashkët ose e njëjta kopje), bashkohuni nga dritarja juaj CadCraft në Studio: hapni panelin {{ui:Live}} dhe përdorni {{ui:Bashkohu këtu}} me kodin e pritësit. Udhëtojnë vetëm ndryshimet e bëra që kur pritësi e hapi, kështu që një vizatim i madh është gati menjëherë. Nëse skedari juaj është një tjetër, vizatimi i pritësit zëvendëson atë në ekranin tuaj (skedari juaj mbetet ashtu siç është). Kjo punon vetëm ndërsa vizatimi juaj nuk është ndryshuar që kur e hapët.
+Nëse e hapët të njëjtin skedar që hapi pritësi (nga një dosje e përbashkët ose e njëjta kopje), bashkohuni nga dritarja juaj CadCraft në Studio: hapni panelin {{ui:TeamWork}} dhe përdorni {{ui:Bashkohu këtu}} me kodin e pritësit. Udhëtojnë vetëm ndryshimet e bëra që kur pritësi e hapi, kështu që një vizatim i madh është gati menjëherë. Nëse skedari juaj është një tjetër, vizatimi i pritësit zëvendëson atë në ekranin tuaj (skedari juaj mbetet ashtu siç është). Kjo punon vetëm ndërsa vizatimi juaj nuk është ndryshuar që kur e hapët.
 
 ## Asistentët në një sesion live
 

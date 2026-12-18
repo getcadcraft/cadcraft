@@ -672,5 +672,18 @@
   "check.no-part": "{tag}沒有零件：沒有製造商或料號，也沒有零件目錄列（/{place}）",
   "check.part-unused": "目錄列{type}：沒有設備使用",
   "level.info": "附註",
-  "done.check.notes": "{n}則附註。"
+  "done.check.notes": "{n}則附註。",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

@@ -7,13 +7,13 @@
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { sheetNumberOf } from './sheetnum.js';
-import { attachSheetTab } from './layout-tabs-ui.js';   // FX.606: right-click menu and drag to re-order
+import { attachSheetTab, attachModelTab } from './layout-tabs-ui.js';   // FX.606: right-click menu and drag to re-order
 
 export function mountCadTabs3d(ctx) {
   const { CS, ui, settings, doc, view, hideHint, print, submit, setCoords, sheetSetHere, closeMenus, applyCorner, busy, root } = ctx;
 
   // ---- model / layout tabs ----
-  const sheetCtx = { doc, print, root, applyCorner, renderTabs: () => renderTabs(), get engine() { return ctx.engine; } };
+  const sheetCtx = { doc, print, root, applyCorner, renderTabs: () => renderTabs(), get engine() { return ctx.engine; }, get host() { return ctx.host; } };
   function renderTabs() {
     const tab = (label, target, selected, title) => {
       const b = el('button', { type: 'button', role: 'tab', className: 'cc-tab', 'aria-selected': String(selected), tabIndex: selected ? 0 : -1, title }, label);
@@ -29,9 +29,16 @@ export function mountCadTabs3d(ctx) {
       });
       b.addEventListener('dblclick', () => { if (target && target !== '3d') setTimeout(() => ui.props.querySelector('#cc-sheet-name')?.focus(), 0); });
       if (target && target !== '3d') attachSheetTab(sheetCtx, b, target);
+      else if (!target && !root.dataset.layoutwin) attachModelTab(sheetCtx, b);
       return b;
     };
     const lay = doc.layout || view.enteredViewport()?.lay || null, in3d = !!ctx.host.ws3d?.active && !lay;   // a viewport entered: its sheet's tab (VP.4)
+    const own = root.dataset.layoutwin;   // a layout window (layout-window.js): the tab of what it was opened for, nothing else
+    if (own) {
+      const shown = own === 'model' ? null : lay;
+      ui.tabs.replaceChildren(tab(shown ? shown.name : t('app.tab.model'), shown, true, shown ? t('app.tab.sheet', { name: shown.name }) : t('app.drawing_itself_full_size')));
+      return;
+    }
     ui.tabs.replaceChildren(
       tab(t('app.tab.model'), null, !lay && !in3d, t('app.drawing_itself_full_size')),
       tab('3D', '3d', in3d, t('app.model_3d_drawing_ground')),

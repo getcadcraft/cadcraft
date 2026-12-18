@@ -3,7 +3,7 @@ title: CadCraft settings
 summary: The settings that belong to the drafting app: cursor size, where a pasted copy hangs from the cursor, what a click does to the selection, how many rows the toolbar uses, where the command line sits and how tall it is, a compact top area, and the corner indicator.
 section: reference
 order: 5
-keywords: command line, floating command line, float, dock, one line, f2, command history, commandline, cmdline, toparea, top area, compact, cursorsize, full screen crosshair, full-screen cursor, edge to edge, toolbar rows, toolbar display, ctrl f1, settings, preferences, options, corner indicator, view cube, axis icon, ucs icon, cursor, crosshair, pick box, paste point, base point, clicking objects, selection, pickadd, shift, reset, search settings, find a setting, highlight, highlight color, selection color, selected objects color, hover color, rollover, grip color, grip size, halo, highlight width, highlight strength, soft edge, hatch highlight
+keywords: command line, floating command line, float, dock, one line, f2, command history, commandline, cmdline, toparea, top area, compact, cursorsize, full screen crosshair, full-screen cursor, edge to edge, toolbar rows, toolbar display, ctrl f1, settings, preferences, options, corner indicator, view cube, axis icon, ucs icon, cursor, crosshair, pick box, paste point, base point, clicking objects, selection, pickadd, shift, reset, search settings, find a setting, highlight, highlight color, selection color, selected objects color, hover color, rollover, grip color, grip size, halo, highlight width, highlight strength, soft edge, hatch highlight, text on the graphics card, cardtext, gpu text, slow text, many texts
 ---
 
 Open {{ui:Settings}} with the gear in the app bar or {{key:Mod+,}}. The first tab, {{ui:CadCraft}}, holds the settings that belong to this app; {{ui:General}} holds the ones every app in the family shares (theme, panel text size and widths, the toolbar's look and order). CadCraft's settings exist only in the app: you change them here, and this browser remembers them. {{ui:Reset CadCraft settings}} puts every one back to the start.
@@ -109,6 +109,14 @@ When the window is short and the layout check offers a tighter layout, its {{ui:
 ## Layer by kind
 
 {{ui:Settings}} › {{ui:Drawing}} › {{ui:Layer by kind}}: the layer new dimensions, hatches, tables, revision clouds, viewports and other kinds of object go on, whatever layer is current. It is kept in the drawing. See [A layer for each kind of object](topic:layers#a-layer-for-each-kind-of-object). {{cmd:KINDLAYER}} sets it from the command line.
+
+## Text on the graphics card
+
+{{ui:CadCraft}} › {{ui:Text on the graphics card}}: **Graphics card** (the start) or **Canvas**. With the graphics card, the text of a drawing is drawn by the card, as the lines already are, so a sheet with very many texts pans and zooms without waiting for the text. The letters stay sharp as you zoom in. This is in the lab version of CadCraft.
+
+The canvas still draws what the card path does not handle, text by text: letters very large on screen, right-to-left and other shaped scripts, emoji and joined letters, and all text while a viewport has its own picture adjustment or a plot style is shown. Stroke fonts (SHX) are lines and are drawn as lines. Plots and PDFs are the same either way. With the choice on **Canvas** the screen is drawn as before.
+
+{{cmd:CARDTEXT}} sets it from the command line: 1 is the graphics card, 0 the canvas. {{cmd:RENDERSTATS}} says how many texts each of the two drew. Without a graphics card (or after {{cmd:GLCARD}} turns it off) the canvas draws everything.
 
 ## Top area
 

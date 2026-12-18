@@ -1,13 +1,13 @@
 ---
-title: Trabalhar num desenho em conjunto com o Live TeamWork
-summary: O que muda no CadCraft durante uma sessão Live TeamWork no CadCraft Studio: os cursores e seleções dos outros, os objetos que alguém está a editar, os bloqueios do anfitrião, o seu próprio anular, e entrar a partir de um navegador na mesma rede.
+title: Trabalhar num desenho em conjunto com o TeamWork
+summary: O que muda no CadCraft durante uma sessão TeamWork no CadCraft Studio: os cursores e seleções dos outros, os objetos que alguém está a editar, os bloqueios do anfitrião, o seu próprio anular, e entrar a partir de um navegador na mesma rede.
 keywords: live, live teamwork, studio live, em conjunto, colaborar, co-edição, sessão, partilhar em Live, entrar, cursor, retido, a editar, bloqueio, livelock, liveunlock, livehold, reter camada, reter área, cadeado, anular, anfitrião, assistente, mesmo ficheiro, muitas pessoas, lento, limite, quem alterou, edições recentes, registo de edições
 from: f43d5102
 ---
 
 ## O que vai aprender
 
-O que se vê e o que acontece às edições enquanto várias pessoas trabalham no mesmo desenho ao mesmo tempo. O CadCraft Studio inicia e entra na sessão Live TeamWork (Partilhar em Live, Entrar); esta página trata do próprio desenho.
+O que se vê e o que acontece às edições enquanto várias pessoas trabalham no mesmo desenho ao mesmo tempo. O CadCraft Studio inicia e entra na sessão TeamWork (Partilhar em Live, Entrar); esta página trata do próprio desenho.
 
 ## Todos desenham ao mesmo tempo
 
@@ -60,7 +60,7 @@ Os bloqueios pertencem à sessão: acabam quando ela acaba e nunca são guardado
 
 ## Entrar com o mesmo ficheiro
 
-Se abriu o mesmo ficheiro que o anfitrião abriu (de uma pasta partilhada ou da mesma cópia), entre a partir da sua própria janela do CadCraft no Studio: abra o painel {{ui:Live}} e use {{ui:Entrar aqui}} com o código do anfitrião. Só viajam as alterações feitas desde que o anfitrião abriu o ficheiro, pelo que um desenho grande fica pronto de imediato. Se o seu ficheiro for outro, o desenho do anfitrião substitui-o no seu ecrã (o seu ficheiro fica como está). Isto só funciona enquanto o seu desenho não tiver sido alterado desde que o abriu.
+Se abriu o mesmo ficheiro que o anfitrião abriu (de uma pasta partilhada ou da mesma cópia), entre a partir da sua própria janela do CadCraft no Studio: abra o painel {{ui:TeamWork}} e use {{ui:Entrar aqui}} com o código do anfitrião. Só viajam as alterações feitas desde que o anfitrião abriu o ficheiro, pelo que um desenho grande fica pronto de imediato. Se o seu ficheiro for outro, o desenho do anfitrião substitui-o no seu ecrã (o seu ficheiro fica como está). Isto só funciona enquanto o seu desenho não tiver sido alterado desde que o abriu.
 
 ## Assistentes numa sessão Live
 

@@ -396,7 +396,7 @@ section('Exact Solids: the rule');
 
 section('MW.667: Tube profiles and a solid bar');
 {
-  const area = { round: (s) => Math.PI * s * s / 4, square: (s, r = 0) => s * s - (4 - Math.PI) * r * r, hex: (s) => Math.sqrt(3) / 2 * s * s, oct: (s) => 2 * (Math.SQRT2 - 1) * s * s };
+  const area = { round: (s) => Math.PI * s * s / 4, square: (s, r = 0) => s * s - (4 - Math.PI) * r * r, hex: (s) => Math.sqrt(3) / 2 * s * s, oct: (s) => 2 * (Math.SQRT2 - 1) * s * s, poly: (s) => 6 * (s / 2) ** 2 * Math.tan(Math.PI / 6) };
   const KB = await import(DEV + 'krn-build.js'), N = await import(DEV + 'nurbs/index.js'), KRN = await import(DEV + 'kernel/index.js');
   const { createNurbsEngine } = await import(DEV + 'kernel/engine-nurbs.js');
   const reg = KRN.createRegistry(); reg.register(createNurbsEngine(N));
@@ -440,6 +440,69 @@ section('MW.667: Tube profiles and a solid bar');
     ok(j.version === 70 && g.outer === 'oct' && g.inner === 'hex' && g.across === 20 && g.bore === 10 && near(build(back).stats.volume, build(part).stats.volume, 1e-9), `saved as ${j.version} and read back the same`);
     for (const edit of [(q) => { q.outer = 'star'; }, (q) => { delete q.across; }, (q) => { q.bore = 'x'; }]) { const b2 = JSON.parse(JSON.stringify(j)); edit(b2.features[0]); let m = ''; try { P.readPart(JSON.stringify(b2)); } catch (e) { m = e.message; } ok(m.length > 0, 'a tampered tube is refused: ' + m); }
     ok(JSON.parse(P.toJSON(tube({}).part)).version === 17, 'a round tube is still written as 17'); }
+}
+section('MW.1026: polygon tubes and rounded ends');
+{
+  const TP = await import(DEV + 'tube-profile.js'), PP = await import(DEV + 'params-part.js'), PR = await import(DEV + 'params.js');
+  const KB = await import(DEV + 'krn-build.js'), N = await import(DEV + 'nurbs/index.js'), KRN = await import(DEV + 'kernel/index.js');
+  const { createNurbsEngine } = await import(DEV + 'kernel/engine-nurbs.js');
+  const reg = KRN.createRegistry(); reg.register(createNurbsEngine(N));
+  const K2 = { N, reg, async smlib() { throw new Error('smlib not needed'); } };
+  const exact = (part) => KB.buildExact(part, K2, { checkpoints: false });
+  const poly = (n, d) => n * (d / 2) ** 2 * Math.tan(Math.PI / n);
+  const tube = (props) => { const part = P.newPart('T'); const f = shape(part, 'tube', { diameter: 40, wall: 4, height: 10, across: 40, ...props }); return { part, f }; };
+  const names = (r) => [...new Set(r.faces.map((x) => x.name))].sort().join();
+  const both = async (what, props, want, meshTol = 0.006) => {
+    const { part, f } = tube(props), r = build(part), x = await exact(part);
+    ok(okAll(r) && closed(r.mesh) && near(r.stats.volume, want, want * meshTol) && okAll(x) && near(x.stats.volume, want, want * 1e-6) && near(SH.shapeVolume(f), want, want * 1e-12), `${what}: mesh ${r.stats.volume.toFixed(3)}, exact ${x.stats.volume.toFixed(3)}, closed form ${SH.shapeVolume(f).toFixed(3)} vs ${want.toFixed(3)}`);
+    ok(names(r) === names(x), `${what}: the same face names in both builds: ${names(r)} | ${names(x)}`);
+    return { part, f, r, x };
+  };
+  for (const n of [3, 5, 6, 64]) {
+    const segs = TP.tubeOutline({ kind: 'poly', size: 40, corner: 0, n }, 'side');
+    ok(segs.length === n && segs.every((g, k) => g.id === `side:s${k}` && near(Math.hypot((g.a[0] + g.b[0]) / 2, (g.a[1] + g.b[1]) / 2), 20, 1e-12) && near(Math.hypot(...g.b), 20 / Math.cos(Math.PI / n), 1e-12)) && near((segs[0].a[1] + segs[0].b[1]) / 2, -20, 1e-12), `${n} sides: flats 20 from the center, corners outside, s0 faces -v`);
+    await both(`${n}-sided bar`, { outer: 'poly', sides: n, inner: 'none' }, poly(n, 40) * 10, 1e-6);
+  }
+  ok(Math.abs(poly(5, 40) * 10 - 14531) < 1, `pentagon bar: ${(poly(5, 40) * 10).toFixed(1)} = 14,531`);
+  for (const [kind, n] of [['square', 4], ['hex', 6], ['oct', 8]]) ok(JSON.stringify(TP.tubeOutline({ kind, size: 40, corner: 0 }, 'side')) === JSON.stringify(TP.tubeOutline({ kind: 'poly', size: 40, corner: 0, n }, 'side')), `${kind} is the ${n}-sided polygon to the last digit`);
+  { const h = tube({ outer: 'hex', inner: 'none' }), q = tube({ outer: 'poly', sides: 6, inner: 'none' }); ok(SH.shapeVolume(h.f) === SH.shapeVolume(q.f) && build(h.part).stats.volume === build(q.part).stats.volume, 'Polygon 6 = Hexagon'); }
+  const ring = (poly(12, 40) - poly(12, 32)) * 10;
+  { const { f } = await both('12-sided ring, wall 4', { outer: 'poly', sides: 12 }, ring, 1e-6); ok(near(TP.tubeWall(f), 4, 1e-12), 'thinnest wall ' + TP.tubeWall(f)); }
+  await both('12-sided ring cut to 120', { outer: 'poly', sides: 12, sweep: 120 }, ring / 3, 1e-6);
+  await both('64-sided ring cut to 90 from 7', { outer: 'poly', sides: 64, sweep: 90, start: 7 }, (poly(64, 40) - poly(64, 32)) * 10 / 4, 1e-4);
+  await both('round 60 with an octagon bore', { diameter: 60, inner: 'poly', boreSides: 8, bore: 30 }, (Math.PI * 900 - poly(8, 30)) * 10);
+  { const { part, f } = tube({ diameter: 60, inner: 'poly', boreSides: 8, bore: 30, sweep: 200, start: -30 }); const r = build(part), x = await exact(part), v = SH.shapeVolume(f);
+    ok(okAll(r) && closed(r.mesh) && near(r.stats.volume, v, v * 0.006) && okAll(x) && near(x.stats.volume, v, v * 1e-6), `round 60, octagon bore, 200 deg: ${r.stats.volume.toFixed(2)} / ${x.stats.volume.toFixed(2)} vs ${v.toFixed(2)}`); }
+  { const { part, f } = tube({ outer: 'poly', sides: 5, inner: 'none', sweep: 100 }); const r = build(part), x = await exact(part), v = SH.shapeVolume(f);
+    ok(okAll(r) && okAll(x) && near(r.stats.volume, v, v * 1e-6) && near(x.stats.volume, v, v * 1e-6), `pentagon bar cut to 100: ${r.stats.volume.toFixed(3)} / ${x.stats.volume.toFixed(3)} vs ${v.toFixed(3)}`); }
+  ok(TP.tubeSpecs(tube({ outer: 'poly', sides: 9, inner: 'poly', bore: 20 }).f).inner.n === 9 && TP.tubeSpecs(tube({ inner: 'poly', bore: 20 }).f).inner.n === 6, 'a polygon inside follows the outside count, else 6');
+  { const { f } = tube({ outer: 'round', diameter: 40, inner: 'poly', boreSides: 3, bore: 12 }); const g = { ...f, bore: TP.tubeFitBore({ ...f, bore: 39 }) }; ok(TP.tubeWall(g) >= 4 - 1e-9, 'a triangle bore is fitted leaving the wall: ' + g.bore); }
+  for (const [what, props, key] of [['2 sides', { outer: 'poly', sides: 2 }, 'shape.err.tube_sides'], ['65 sides', { outer: 'poly', sides: 65 }, 'shape.err.tube_sides'], ['2.4 sides', { outer: 'poly', sides: 2.4 }, 'shape.err.tube_sides'], ['65 inside sides', { inner: 'poly', boreSides: 65, bore: 10 }, 'shape.err.tube_sides']]) ok(SH.shapeProblem(tube(props).f) === key, `${what}: ${SH.shapeProblem(tube(props).f)}`);
+  // a parameter drives Sides; a fraction and 70 are refused in words
+  { const { part, f } = tube({ outer: 'poly', sides: 6, inner: 'none' }); const prm = { vars: [{ name: 'n', expr: '7' }], links: [{ target: f.id + '.sides', expr: 'n' }] };
+    let a = PR.applyParams(part, prm, PP.partAdapter); ok(a.ok && f.sides === 7, `n = 7 drives Sides: ${f.sides} ${JSON.stringify(a.errors)}`);
+    prm.vars[0].expr = '9'; a = PR.applyParams(part, prm, PP.partAdapter); ok(a.ok && f.sides === 9 && near(build(part).stats.volume, poly(9, 40) * 10, 0.01), 'n = 9: nine sides');
+    for (const v of ['2.4', '70']) { prm.vars[0].expr = v; a = PR.applyParams(part, prm, PP.partAdapter); ok(!a.ok && f.sides === 9 && a.errors.length === 1, `n = ${v} refused: ${a.errors[0]?.message}`); } }
+  { const { part, f } = tube({ inner: 'poly', bore: 20 }); const tg = PP.partAdapter.targets(part).get(f.id + '.boreSides'); ok(tg && tg.get() === 6 && tg.max === 64, 'boreSides can be driven before it is written'); }
+  { const part = P.newPart('Py'); const f = shape(part, 'pyramid'); const tg = PP.partAdapter.targets(part).get(f.id + '.sides'); ok(tg.max === 12 && !tg.exact, "a pyramid's Sides keep their limits"); }
+  // rounded ends
+  const slice = (R, r, deg) => ((deg * Math.PI / 180) * (R * R - r * r) / 2 + Math.PI * ((R - r) / 2) ** 2) * 10;
+  { const { f, x } = await both('round 60, wall 8, 90 deg, rounded ends', { diameter: 60, wall: 8, sweep: 90, roundEnds: true }, slice(30, 22, 90));
+    ok(Math.abs(slice(30, 22, 90) - 3770) < 1, 'volume 3,770: ' + slice(30, 22, 90).toFixed(2));
+    ok(names(x) === ['cut0', 'cut1', 'end', 'inner', 'side', 'start'].map((n) => `${f.id}.${n}`).sort().join(), 'names: ' + names(x));
+    const L = TP.tubeLoop(f); ok(L.every((g, i) => near(Math.hypot(g.b[0] - L[(i + 1) % L.length].a[0], g.b[1] - L[(i + 1) % L.length].a[1]), 0, 1e-9)), 'the loop is closed');
+    const P2 = TP.tubePoints(L, 20000); let ar = 0; for (let i = 0; i < P2.length; i++) { const u = P2[i], w = P2[(i + 1) % P2.length]; ar += (u[0] * w[1] - w[0] * u[1]) / 2; } ok(near(ar * 10, slice(30, 22, 90), 0.01), 'loop area ' + (ar * 10).toFixed(3)); }
+  await both('round bore 20 in round 40, 300 deg from 40', { inner: 'round', bore: 20, sweep: 300, start: 40, roundEnds: true }, slice(20, 10, 300));
+  ok(SH.shapeProblem(tube({ diameter: 60, wall: 8, sweep: 355, roundEnds: true }).f) === 'shape.err.tube_ends', '355 deg with rounded ends refused');
+  ok(SH.shapeProblem(tube({ diameter: 60, wall: 8, sweep: 340, roundEnds: true }).f) === null, '340 deg is fine');
+  ok(!TP.tubeRounded(tube({ outer: 'square', sweep: 90, roundEnds: true }).f) && !TP.tubeRounded(tube({ inner: 'none', sweep: 90, roundEnds: true }).f) && !TP.tubeRounded(tube({ roundEnds: true }).f), 'no rounded ends on a square tube, a solid bar or a whole ring');
+  // the file
+  const version = (props) => JSON.parse(P.toJSON(tube(props).part)).version;
+  ok(version({ outer: 'poly', sides: 5 }) === P.VERSION && version({ inner: 'poly', bore: 10 }) === P.VERSION && version({ sweep: 90, roundEnds: true }) === P.VERSION, `polygon or rounded ends: version ${P.VERSION}`);
+  { const j = JSON.parse(P.toJSON(tube({}).part)); ok(j.version === 17 && !['sides', 'boreSides', 'roundEnds'].some((k) => k in j.features[0]), 'a plain tube: version 17, no new key'); }
+  { const { part } = tube({ outer: 'poly', sides: 7, inner: 'poly', boreSides: 5, bore: 20 }); const j = JSON.parse(P.toJSON(part)), g = P.readPart(JSON.stringify(j)).features[0];
+    ok(g.sides === 7 && g.boreSides === 5 && near(build(P.readPart(JSON.stringify(j))).stats.volume, build(part).stats.volume, 1e-9), 'read back the same');
+    for (const [k, v] of [['sides', 2], ['sides', 65], ['boreSides', 4.5]]) { const b = JSON.parse(JSON.stringify(j)); b.features[0][k] = v; let m = ''; try { P.readPart(JSON.stringify(b)); } catch (e) { m = e.message; } ok(/3 to 64/.test(m), `file with ${k} ${v} refused: ${m}`); } }
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

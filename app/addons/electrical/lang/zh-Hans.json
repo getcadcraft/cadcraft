@@ -672,5 +672,18 @@
   "check.no-part": "{tag}没有器件：没有制造商或器件编号，也没有目录行（/{place}）",
   "check.part-unused": "目录行{type}：没有设备使用它",
   "level.info": "注释",
-  "done.check.notes": "{n}条注释。"
+  "done.check.notes": "{n}条注释。",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

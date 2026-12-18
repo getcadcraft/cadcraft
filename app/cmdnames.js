@@ -40,7 +40,7 @@ const UI = `
   MLEADERALIGN:toolbar.mleaderalign MLEADERCOLLECT:toolbar.mleadercollect OBJECTSCALE:toolbar.objectscale ANNOALLVISIBLE:toolbar.annoallvisible REVCLOUD:toolbar.revcloud
   TXT2MTXT:toolbar.txt2mtxt TXTRECOVER:toolbar.txtrecover BREAKLINE:toolbar.breakline LEGACYTEXT:toolbar.legacytext TABLE:toolbar.table TABLEDIT:toolbar.tabledit TABLESTYLE:toolbar.tablestyle
   TABLEEXPORT:toolbar.tableexport TABLEPASTE:toolbar.tablepaste DATALINK:toolbar.datalink DATALINKUPDATE:toolbar.datalinkupdate FIELD:toolbar.field
-  UPDATEFIELD:toolbar.updatefield DWGPROPS:toolbar.dwgprops REDLINE:input.cmd.annotate.redline BEDIT:toolbar.bedit BCONSTRUCTION:input.cmd.blocks.bconstruction
+  UPDATEFIELD:toolbar.updatefield DWGPROPS:toolbar.dwgprops REDLINE:input.cmd.annotate.redline REVIEWLINK:rlink.toolbar BEDIT:toolbar.bedit BCONSTRUCTION:input.cmd.blocks.bconstruction
   ATTDEF:toolbar.attdef BURST:toolbar.burst NCOPY:toolbar.ncopy COUNT:toolbar.count BOMZONE:input.cmd.blocks.bomzone BOMTABLE:input.cmd.blocks.bomtable
   BOMEDIT:input.cmd.blocks.bomedit BOMUPDATE:input.cmd.blocks.bomupdate CREDITS:input.cmd.blocks.credits BOMEXPORT:input.cmd.blocks.bomexport XATTACH:toolbar.xattach
   XREFPANEL:toolbar.xref DELBLOCKS:toolbar.delblocks BLOCKSPALETTE:toolbar.blockspalette CONTENT:content.title TOOLPALETTES:toolpal.title BCONVERT:toolbar.bconvert

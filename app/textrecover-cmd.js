@@ -19,6 +19,7 @@ import { loadStyleFont } from './pdf-textfont.js';
 import { LIB } from './shx-text.js';
 import { recognizeSteps, MAX_OBJECTS } from './textrecover.js';
 import { fontRefs, shxRefs, teachLetter, taughtRefs, MAX_SHX } from './textrecover-refs.js';
+import { ocrPass, createReader, MAX_LINES } from './textrecover-ocr.js';   // MW.958: lines the letter shapes read badly
 
 const def = commandRegistry.add, opt = commandRegistry.option;
 const TYPES = new Set(['line', 'arc', 'circle', 'poly', 'spline', 'ellipse']);
@@ -37,6 +38,8 @@ export const taught = {
 
 /** An object's lines and curves as point paths (an arc in chords of 10° or finer). */
 export function entityPaths(e, blocks) {
+  // a solid fill (how a PDF import brings in text drawn as outlines): its outlines
+  if (e.type === 'hatch') return (e.loops || []).filter((l) => l.length >= 6).map((l) => { const p = []; for (let i = 0; i + 1 < l.length; i += 2) p.push([l[i], l[i + 1]]); p.push(p[0].slice()); return p; });
   const out = [];
   let cur = null;
   const near = (a, b, tol) => Math.abs(a[0] - b[0]) <= tol && Math.abs(a[1] - b[1]) <= tol;
@@ -72,27 +75,50 @@ async function allRefs() {
   return [...taughtRefs(taught.all()), ...shx, ...(await standardRefs())];
 }
 
-const usable = (doc, id) => { const e = doc.get(id); return e && TYPES.has(e.type) && doc.visible(e) && doc.editable(e) ? e : null; };
+const usable = (doc, id) => { const e = doc.get(id); return e && (TYPES.has(e.type) || (e.type === 'hatch' && e.solid)) && doc.visible(e) && doc.editable(e) ? e : null; };
 const itemsOf = (doc, ids) => ids.map((id) => { const e = usable(doc, id); return e ? { id, paths: entityPaths(e, doc.blocks) } : null; }).filter((x) => x && x.paths.length);
 
 /** Read the lettering among `ids`, letting the page breathe; the shared busy card shows when it takes a while.
  *  → the reader's result, null when the drawing changed meanwhile, or { stopped: true } when Stop was pressed. */
-export async function readLettering(doc, ids) {
+export async function readLettering(doc, ids, { reader = null } = {}) {
   const version = doc.version;
   return busy({ title: t('txtrec.busy') }, async (job) => {
     job.progress(null);   // how many rows there are is not known beforehand
     const refs = await allRefs();
-    const run = recognizeSteps(itemsOf(doc, ids), refs);
+    const items = itemsOf(doc, ids);
+    const run = recognizeSteps(items, refs);
     for (;;) {
       const until = Date.now() + 40;
       let r;
       do { r = run.next(); } while (!r.done && Date.now() < until);
-      if (r.done) return doc.version === version ? r.value : null;
+      if (r.done) {
+        if (doc.version !== version) return null;
+        const out = await secondReader(r.value, items, refs, job, reader);
+        return out.stopped ? { stopped: true } : doc.version === version ? out : null;
+      }
       await new Promise((res) => setTimeout(res, 0));
       if (job.signal?.aborted) return { stopped: true };
       if (doc.version !== version) return null;
     }
   });
+}
+
+/** Lines read badly go to the text recognition engine on this computer (a browser only). Without it the first reading stands. */
+async function secondReader(result, items, refs, job, given) {
+  const own = !given && typeof document !== 'undefined' && typeof Worker === 'function';
+  const reader = given || (own ? createReader(document.documentElement.lang || 'en') : null);
+  if (!reader) return result;
+  try {
+    return await ocrPass(result, items, {
+      read: (pic) => reader.read(pic), refs, stopped: () => !!job?.signal?.aborted,
+      progress: (i, n) => job?.progress?.(i / Math.max(1, n)),
+    });
+  } catch (err) {
+    console.warn('TXTRECOVER: text recognition did not run', err);
+    return { ...result, ocrFailed: true };
+  } finally {
+    if (own) await reader.close();
+  }
 }
 
 /** The text a word becomes: the current text style, on the layer and in the colour of the lines it was read from. */
@@ -168,9 +194,12 @@ def('TXTRECOVER', ['TXTREC'], async (c) => {
   if (result.stopped) { c.print(t('txtrec.cancelled')); return; }
   c.host.setSelection(new Set());
   if (!result.words.length) { c.print(t('txtrec.none')); return; }
+  if (result.ocrFailed) c.print(t('txtrec.ocr.failed'));
+  else if (result.ocr?.took) c.print(t('txtrec.ocr.read', { n: result.ocr.took }));
+  if (result.ocr?.capped) c.print(t('txtrec.ocr.capped', { n: MAX_LINES }));
   c.print(t('txtrec.found', { n: result.words.length, used: result.used.size, left: ids.length - result.used.size }));
   if (c.host.textRecover) { c.host.textRecover(result); return; }
-  result.words.forEach((w, i) => c.print('  ' + (i + 1) + '. ' + w.text));
+  result.words.forEach((w, i) => c.print('  ' + (i + 1) + '. ' + w.text + (w.by === 'ocr' ? ' ' + t('txtrec.ocr.mark', { pct: Math.round(w.conf * 100) }) : '')));
   const k = await c.keyword(t('txtrec.prompt'), { options: [opt('A', 'Accept')], none: true });
   if ((k?.option || k) !== 'A') return;
   c.print(madeWords(applyRecover(c.doc, result.words)));

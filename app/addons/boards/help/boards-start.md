@@ -3,7 +3,7 @@ title: Board design: getting started
 summary: Make a circuit board from a netlist, draw it, work out trace impedance on your stackup, run the rule check and manufacturing checks, write and check the Gerber and drill files, make a panel and keep a parts list. A design aid, not an approval.
 section: start
 order: 1
-keywords: draw track, hand routing, route by hand, via, delete track, 3D, 3D view, build the board, from a circuit, unrouted, board, circuit board, PCB, netlist, footprint, placement, routing, stackup, impedance, microstrip, stripline, differential pair, field solver, rule check, DRC, manufacturing checks, DFM, Gerber, drill, panel, tabs, score lines, parts list, BOM, lifecycle, obsolete, add-on
+keywords: kicad_pcb, board file, open board, save as, draw track, hand routing, route by hand, via, delete track, 3D, 3D view, build the board, from a circuit, unrouted, board, circuit board, PCB, netlist, footprint, placement, routing, stackup, impedance, microstrip, stripline, differential pair, field solver, rule check, DRC, manufacturing checks, DFM, Gerber, drill, panel, tabs, score lines, parts list, BOM, lifecycle, obsolete, add-on
 ---
 
 ## What you'll do
@@ -29,6 +29,26 @@ The statement under the board says how many nets were routed and, when some were
 The symbols of op-amps and gates have no supply pins, so Build the board follows one stated rule. When the sheet has exactly one net named for a positive supply (VCC, VDD, V+ or like +5V and +3V3), each chip's positive supply pad goes on it; each chip's ground pad goes to GND; an op-amp's negative pad goes to the one net named VEE, V- or like -12V, else to GND. With no such net a supply pad stays on no net, and the statement lists it by designator and pad. Two positive names are reported and none is chosen. The supply pads of a flip-flop, counter or display, or of an op-amp in a picked package, are not known, so they are listed too. Nothing is invented. When a component was picked in Circuit Simulator, its package sets the footprint (a quad-gate chip in a 14 pin package puts its first gate on pins 1, 2 and 3 and the supply on 14 and 7; the timer keeps the usual eight-pin order); a package with no footprint here is named in the statement and the part keeps its own footprint; where the pad order is only a guess, the statement says so. Footprints and pad orders are examples: check them against the data sheet.
 
 Under the board, **Send the parts list to TakeoffCraft** (with **Boards to build**) sends identical parts as one line with their designators times the number of boards, as count items with no prices (the count comes from the file, no marks needed). **Save the parts list as a file** does the same into a file to open in TakeoffCraft. It uses the list engine of Circuit Simulator, so that add-on has to be there.
+
+## Open and save .kicad_pcb board files
+
+This is in the lab. Opening a file replaces the board you have in the add-on, so save that one first if you want to keep it.
+
+1. Under **Board**, choose **Open a netlist or a board** and pick a `.kicad_pcb` file. To have the rule check use the board's own limits, select its `.kicad_pro` project file together with it.
+2. The picture shows the board's outline, parts, pads, tracks, vias, zones with their fills, and holes. The message gives the counts of footprints, track segments, vias and zones. Anything simplified is listed under the picture.
+3. Work on it as on any board here: rule check, manufacturing checks, Gerber and drill files, hand tracks.
+4. Choose **Save as .kicad_pcb**. Everything that did not change is written exactly as it was in the file you opened, including what this board model has no place for. Only what you changed, took off or added differs.
+
+A board made here saves and opens again the same way.
+
+What to know:
+
+- **Route again** keeps the tracks and vias read from the file and routes only open nets. **Place and route again** takes them off, and asks you to choose it a second time first.
+- Zone fills read from the file are used in the picture and the Gerber files while the copper is as it was read. After you change the copper, the saved file has no old fills: fill the zones again in your board program before you order. The Gerber files made here then pour each zone outline with your clearance, without thermal spokes, and do not sort out zones that overlap.
+- Slotted holes stay in the board file, but the Gerber drill files get a round hole as wide as the slot. Blind and micro vias are treated as through vias. Text inside footprints stays in the file and is not drawn. An edge drawn inside a footprint is not rewritten when you change the outline. The board model holds even numbers of copper layers up to 12; boards with more than 6 have not been tried.
+- Rule limits are mostly kept in the project file, which is read and not written. Without it, the check uses example limits and can report many findings that the board's own limits would not.
+- The text of the opened file is kept in this browser so that saving can write over it. If the browser's storage was cleared, the file is written from the board alone, and the message says so.
+- Files saved here have not been opened in another program yet. Check one there before you rely on it.
 
 ## Draw a track by hand
 
@@ -107,7 +127,13 @@ The list is matched to the drawing by the order the board was drawn in, so it ke
 - The impedance is a quasi-static figure: no loss and no change with frequency, and the copper layers beside the trace are taken as unbroken planes.
 - The files are read back by our own reader. That shows the files say what the board says; it is not a board house's acceptance.
 - Lifecycle states are yours to type. Nothing is looked up.
-- Curved board edges are not written. Tracks drawn by hand do not push other copper aside, are not drawn as a pair and are not tuned for length as you draw.
+- The rule check, the router and ODB++ follow a curved board edge as short straight pieces. Tracks drawn by hand do not push other copper aside, are not drawn as a pair and are not tuned for length as you draw.
+
+## Curved edges and reference text in the Gerber files
+
+Draw the board, erase the outline and draw a **circle**, or a closed polyline with arc segments, on the layer **PCB-OUTLINE**, then choose **Read the drawing back**. The Gerber outline (and the clearance round it in copper pours) is written with arcs. The parts stay where they are, so move any that fall outside first and route again.
+
+Each part's reference is drawn on the legend layer of its side, 1 mm high, above the part, or below or beside it when that place would cross a pad or leave the board. Where no place is free it goes above and can cross a pad: look at the picture under **Gerber and drill files**, which draws the outline and legend from the files as read back. The ODB++ job does not carry the reference text.
 
 ## Test access, lengths and a shared parts library
 

@@ -1,13 +1,13 @@
 ---
-title: Fanyia kazi mchoro mmoja pamoja na Live TeamWork
-summary: Kinachobadilika katika CadCraft unapokuwa kwenye kikao cha Live TeamWork kutoka CadCraft Studio. Hiyo ni pamoja na vikasa na uteuzi wa wengine, vitu ambavyo mtu anavihariri, kufuli za mwenyeji, kutendua kwako, na kujiunga kutoka kivinjari kwenye mtandao uleule.
+title: Fanyia kazi mchoro mmoja pamoja na TeamWork
+summary: Kinachobadilika katika CadCraft unapokuwa kwenye kikao cha TeamWork kutoka CadCraft Studio. Hiyo ni pamoja na vikasa na uteuzi wa wengine, vitu ambavyo mtu anavihariri, kufuli za mwenyeji, kutendua kwako, na kujiunga kutoka kivinjari kwenye mtandao uleule.
 keywords: live, live teamwork, studio live, pamoja, shirikiana, hariri pamoja, kikao, shiriki live, jiunge, kikasa, kushikiliwa, kuhariri, kufuli, livelock, liveunlock, livehold, tabaka ya kushikilia, eneo la kushikilia, kufuli ndogo, kutendua, mwenyeji, msaidizi, faili moja, watu wengi, polepole, kikomo, nani amebadilisha, mabadiliko ya karibuni, kumbukumbu ya mabadiliko
 from: f43d5102
 ---
 
 ## Utakachojifunza
 
-Utakachoona, na kinachotokea kwa mabadiliko yako, wakati watu kadhaa wanafanyia kazi mchoro mmoja kwa wakati mmoja. CadCraft Studio inaanzisha na kujiunga na kikao cha Live TeamWork (Shiriki moja kwa moja, Unganisha). Ukurasa huu unahusu mchoro wenyewe.
+Utakachoona, na kinachotokea kwa mabadiliko yako, wakati watu kadhaa wanafanyia kazi mchoro mmoja kwa wakati mmoja. CadCraft Studio inaanzisha na kujiunga na kikao cha TeamWork (Shiriki moja kwa moja, Unganisha). Ukurasa huu unahusu mchoro wenyewe.
 
 ## Kila mtu anachora kwa wakati mmoja
 

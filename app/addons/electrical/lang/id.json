@@ -672,5 +672,18 @@
   "check.no-part": "{tag} tidak punya part: tidak ada pabrikan atau nomor part, dan tidak ada baris katalog (/{place})",
   "check.part-unused": "Baris katalog {type}: tidak ada perangkat yang memakainya",
   "level.info": "Catatan",
-  "done.check.notes": "{n} catatan."
+  "done.check.notes": "{n} catatan.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

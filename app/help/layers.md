@@ -38,10 +38,11 @@ Notes is now current.
 ## Give each layer a color
 
 1. Click the color swatch on the Walls row. The color dialog opens.
-2. On {{ui:Index color}}, click one of the 255 numbered colors, or type a number (1 to 255) or a name such as `red` in the {{ui:Number or name}} box. The standard colors and the grays are in the two small rows under the grid. Color 7 is drawn black on a light page and white on a dark one.
-3. Or open {{ui:True color}} to pick any color: drag in the square, move the hue slider, or type the red, green and blue values or a hex code such as `#12ab34`.
-4. {{ui:Recent}} lists the colors used in this drawing and the ones you picked lately in this browser. Click one to use it again.
-5. Press {{key:Enter}} or click {{ui:OK}}. {{key:Esc}} or {{ui:Cancel}} leaves the layer as it was.
+2. The dialog opens on {{ui:Basic}} when the color is an everyday one: click one of the twelve large colors. Under {{ui:My palettes}} you keep your own: choose a color on any tab, then on {{ui:Basic}} press {{ui:Add chosen color}}. {{ui:New palette}} starts another set, {{ui:Remove color}} takes the chosen color out of the set, and {{ui:Delete palette}} removes a set you made. Palettes are kept in this browser. If you choose {{ui:Index color}}, the dialog opens there from then on; choose {{ui:Basic}} to go back.
+3. On {{ui:Index color}}, click one of the 255 numbered colors, or type a number (1 to 255) or a name such as `red` in the {{ui:Number or name}} box. The standard colors and the grays are in the two small rows under the grid. Color 7 is drawn black on a light page and white on a dark one.
+4. Or open {{ui:True color}} to pick any color: drag in the square, move the hue slider, or type the red, green and blue values or a hex code such as `#12ab34`.
+5. {{ui:Recent}} lists the colors used in this drawing and the ones you picked lately in this browser. Click one to use it again.
+6. Press {{key:Enter}} or click {{ui:OK}}. {{key:Esc}} or {{ui:Cancel}} leaves the layer as it was.
 
 In the grid, the arrow keys move from color to color and {{key:Enter}} accepts the one you are on.
 

@@ -672,5 +672,18 @@
   "check.no-part": "{tag} இல் பாகம் இல்லை: உற்பத்தியாளர் அல்லது பாக எண் இல்லை, பட்டியல் வரியும் இல்லை (/{place})",
   "check.part-unused": "பட்டியல் வரி {type}: எந்தச் சாதனமும் இதைப் பயன்படுத்தவில்லை",
   "level.info": "குறிப்பு",
-  "done.check.notes": "{n} குறிப்புகள்."
+  "done.check.notes": "{n} குறிப்புகள்.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

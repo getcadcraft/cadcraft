@@ -1,13 +1,13 @@
 ---
-title: Werk aan een tekening saam met Live TeamWork
-summary: Wat in CadCraft verander terwyl jy in 'n Live TeamWork-sessie vanaf CadCraft Studio is: ander mense se wysers en seleksies, voorwerpe wat iemand wysig, die gasheer se slotte, jou eie ontdoen, en aansluiting vanaf 'n blaaier op dieselfde netwerk.
+title: Werk aan een tekening saam met TeamWork
+summary: Wat in CadCraft verander terwyl jy in 'n TeamWork-sessie vanaf CadCraft Studio is: ander mense se wysers en seleksies, voorwerpe wat iemand wysig, die gasheer se slotte, jou eie ontdoen, en aansluiting vanaf 'n blaaier op dieselfde netwerk.
 keywords: live, live teamwork, studio live, saam, samewerk, saam wysig, sessie, deel live, sluit aan, wyser, vashou, wysig, slot, livelock, liveunlock, livehold, laag vashou, gebied vashou, hangslot, ontdoen, gasheer, assistent, dieselfde lêer, baie mense, stadig, limiet, wie het verander, onlangse wysigings, wysigingslogboek
 from: f43d5102
 ---
 
 ## Wat jy sal leer
 
-Wat jy sien, en wat met jou wysigings gebeur terwyl verskeie mense tegelyk aan een tekening werk. CadCraft Studio begin en sluit aan by die Live TeamWork-sessie (Deel live, Sluit aan). Hierdie bladsy gaan oor die tekening self.
+Wat jy sien, en wat met jou wysigings gebeur terwyl verskeie mense tegelyk aan een tekening werk. CadCraft Studio begin en sluit aan by die TeamWork-sessie (Deel live, Sluit aan). Hierdie bladsy gaan oor die tekening self.
 
 ## Almal teken tegelyk
 
@@ -60,7 +60,7 @@ Slotte hoort by die sessie: hulle eindig wanneer dit eindig, en word nooit in di
 
 ## Sluit aan by dieselfde lêer
 
-As jy presies die lêer oopgemaak het wat die gasheer oopgemaak het (uit 'n gedeelde vouer of dieselfde kopie), sluit aan vanaf jou eie CadCraft-venster in Studio: maak die {{ui:Live}}-paneel oop en gebruik {{ui:Join here}} met die gasheer se kode. Net die veranderinge wat sedert die gasheer dit oopgemaak het, reis, so 'n groot tekening is dadelik gereed. As jou lêer 'n ander een is, vervang die gasheer se tekening dit op jou skerm (jou lêer bly soos dit is). Dit werk net solank jou tekening onveranderd is sedert jy dit oopgemaak het.
+As jy presies die lêer oopgemaak het wat die gasheer oopgemaak het (uit 'n gedeelde vouer of dieselfde kopie), sluit aan vanaf jou eie CadCraft-venster in Studio: maak die {{ui:TeamWork}}-paneel oop en gebruik {{ui:Join here}} met die gasheer se kode. Net die veranderinge wat sedert die gasheer dit oopgemaak het, reis, so 'n groot tekening is dadelik gereed. As jou lêer 'n ander een is, vervang die gasheer se tekening dit op jou skerm (jou lêer bly soos dit is). Dit werk net solank jou tekening onveranderd is sedert jy dit oopgemaak het.
 
 ## Assistente in 'n lewendige sessie
 

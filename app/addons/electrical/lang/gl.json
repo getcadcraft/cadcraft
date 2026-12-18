@@ -672,5 +672,18 @@
   "check.no-part": "{tag} non ten peza: ningún fabricante ou número de peza, e ningunha liña do catálogo (/{place})",
   "check.part-unused": "Liña do catálogo {type}: ningún dispositivo a usa",
   "level.info": "Nota",
-  "done.check.notes": "{n} notas."
+  "done.check.notes": "{n} notas.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

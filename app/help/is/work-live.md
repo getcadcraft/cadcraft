@@ -1,13 +1,13 @@
 ---
-title: Vinna saman að einni teikningu með Live TeamWork
-summary: Hvað breytist í CadCraft meðan þú ert í Live TeamWork-lotu frá CadCraft Studio: bendlar og val annarra, hlutir sem einhver er að breyta, læsingar gestgjafans, þín eigin afturköllun og tenging úr vafra á sama neti.
+title: Vinna saman að einni teikningu með TeamWork
+summary: Hvað breytist í CadCraft meðan þú ert í TeamWork-lotu frá CadCraft Studio: bendlar og val annarra, hlutir sem einhver er að breyta, læsingar gestgjafans, þín eigin afturköllun og tenging úr vafra á sama neti.
 keywords: live, live teamwork, studio live, saman, vinna saman, samvinna, lota, deila í beinni, tengja, bendill, haldið, breyting, læsing, livelock, liveunlock, livehold, halda lagi, halda svæði, lás, afturkalla, gestgjafi, aðstoðarmaður, sama skrá, margir, hægur, takmörk, hver breytti, nýlegar breytingar, breytingaskrá
 from: f43d5102
 ---
 
 ## Hvað þú lærir
 
-Hvað þú sérð og hvað gerist við breytingarnar þínar þegar margir vinna á einni teikningu í einu. CadCraft Studio ræsir og tengist Live TeamWork-lotunni ({{ui:Deila í beinni}}, {{ui:Tengja}}); þessi síða fjallar um teikninguna sjálfa.
+Hvað þú sérð og hvað gerist við breytingarnar þínar þegar margir vinna á einni teikningu í einu. CadCraft Studio ræsir og tengist TeamWork-lotunni ({{ui:Deila í beinni}}, {{ui:Tengja}}); þessi síða fjallar um teikninguna sjálfa.
 
 ## Allir teikna í einu
 
@@ -60,7 +60,7 @@ Læsingar tilheyra lotunni: þær enda þegar hún endar og eru aldrei vistaðar
 
 ## Tengstu við sömu skrána
 
-Ef þú opnaðir sömu skrá og gestgjafinn opnaði (úr sameiginlegri möppu eða sama eintaki), tengstu úr þínum eigin CadCraft-glugga í Studio: opnaðu {{ui:Live}}-spjaldið og notaðu {{ui:Tengja hér}} með kóða gestgjafans. Aðeins breytingarnar sem gerðar eru síðan gestgjafinn opnaði skrána ferðast, svo stór teikning er tilbúin strax. Ef skráin þín er önnur, kemur teikning gestgjafans í stað hennar á skjánum þínum (skráin þín helst eins og hún er). Þetta virkar aðeins á meðan teikningin þín er óbreytt frá því þú opnaðir hana.
+Ef þú opnaðir sömu skrá og gestgjafinn opnaði (úr sameiginlegri möppu eða sama eintaki), tengstu úr þínum eigin CadCraft-glugga í Studio: opnaðu {{ui:TeamWork}}-spjaldið og notaðu {{ui:Tengja hér}} með kóða gestgjafans. Aðeins breytingarnar sem gerðar eru síðan gestgjafinn opnaði skrána ferðast, svo stór teikning er tilbúin strax. Ef skráin þín er önnur, kemur teikning gestgjafans í stað hennar á skjánum þínum (skráin þín helst eins og hún er). Þetta virkar aðeins á meðan teikningin þín er óbreytt frá því þú opnaðir hana.
 
 ## Aðstoðarmenn í beinni lotu
 

@@ -1,13 +1,13 @@
 ---
-title: Samen aan één tekening werken met Live TeamWork
-summary: Wat er in CadCraft verandert terwijl u in een Live TeamWork-sessie vanuit CadCraft Studio zit: de cursors en selecties van anderen, objecten die iemand bewerkt, de vergrendelingen van de host, uw eigen ongedaan maken, en deelnemen vanuit een browser op hetzelfde netwerk.
+title: Samen aan één tekening werken met TeamWork
+summary: Wat er in CadCraft verandert terwijl u in een TeamWork-sessie vanuit CadCraft Studio zit: de cursors en selecties van anderen, objecten die iemand bewerkt, de vergrendelingen van de host, uw eigen ongedaan maken, en deelnemen vanuit een browser op hetzelfde netwerk.
 keywords: live, live teamwork, studio live, samen, samenwerken, samen bewerken, sessie, live delen, deelnemen, cursor, vastgehouden, bewerken, vergrendeling, livelock, liveunlock, livehold, laag vasthouden, gebied vasthouden, hangslot, ongedaan maken, host, assistent, zelfde bestand, veel mensen, traag, limiet, wie heeft gewijzigd, recente wijzigingen, bewerkingslogboek
 from: f43d5102
 ---
 
 ## Wat u leert
 
-Wat u ziet en wat er met uw bewerkingen gebeurt terwijl meerdere mensen tegelijk aan één tekening werken. CadCraft Studio start en koppelt de Live TeamWork-sessie (Live delen, Deelnemen); deze pagina gaat over de tekening zelf.
+Wat u ziet en wat er met uw bewerkingen gebeurt terwijl meerdere mensen tegelijk aan één tekening werken. CadCraft Studio start en koppelt de TeamWork-sessie (Live delen, Deelnemen); deze pagina gaat over de tekening zelf.
 
 ## Iedereen tekent tegelijk
 

@@ -672,5 +672,18 @@
   "check.no-part": "{tag}: нет детали, нет ни производителя, ни артикула, ни строки каталога (/{place})",
   "check.part-unused": "Строка каталога {type}: ни одно устройство ее не использует",
   "level.info": "Примечание",
-  "done.check.notes": "Примечаний: {n}."
+  "done.check.notes": "Примечаний: {n}.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

@@ -190,6 +190,7 @@ $__more = [
         ['UPDATEFIELD', Lang::t('toolbar.updatefield'), 'UPDATEFIELD'],   // ORS.22
         ['DWGPROPS', Lang::t('toolbar.dwgprops'), 'DWGPROPS'],   // ORS.22
         ['REDLINE', Lang::t('input.cmd.annotate.redline'), 'RDL'],   // 0.8 EG.19: a MarkupCraft redline package → revision clouds and a log
+        ['REVIEWLINK', Lang::t('rlink.toolbar'), 'REVIEWLINK'],   // MW.961 (reviewlink-cmd.js)
     ],
     'Blocks' => [   // i18n-ignore (the group's key in $__tools, not shown)
         ['BEDIT', Lang::t('toolbar.bedit'), 'BE'],

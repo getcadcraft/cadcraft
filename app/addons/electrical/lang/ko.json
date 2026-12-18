@@ -672,5 +672,18 @@
   "check.no-part": "{tag}에 파트가 없습니다: 제조사나 품번이 없고 카탈로그 행도 없습니다 (/{place})",
   "check.part-unused": "카탈로그 행 {type}: 이 행을 사용하는 기기가 없습니다",
   "level.info": "참고",
-  "done.check.notes": "참고 {n}개."
+  "done.check.notes": "참고 {n}개.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

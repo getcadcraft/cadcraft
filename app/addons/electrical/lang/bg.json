@@ -672,5 +672,18 @@
   "check.no-part": "{tag} няма част: няма производител или номер на детайл и няма ред в каталога (/{place})",
   "check.part-unused": "Ред от каталога {type}: никое устройство не го използва",
   "level.info": "Бележка",
-  "done.check.notes": "Бележки: {n}."
+  "done.check.notes": "Бележки: {n}.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

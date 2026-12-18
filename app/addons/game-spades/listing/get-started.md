@@ -1,0 +1,3 @@
+- Choose Spades on the bar, or type SPADES.
+- Choose Play the computer.
+- Choose your bid, then your cards; only the cards the rules allow can be chosen.

@@ -4,7 +4,7 @@
  * browser-route.mjs — MW.134 in the real page: /lab/cadcraft in headless Chromium with a signed-in test session. Places parts with CRPART, clicks pins
  * with CRROUTE (round an op-amp, across another net, three pins with a junction, one Undo), moves a part alone and draws its wires again with the
  * Route again button (same net list, same operating point), and walls a pin in.
- *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/0.15/addons/circuit/test/browser-route.mjs [--shots dir]
+ *   flock /var/lock/cadcraft-browser.lock node public_html/assets/apps/cadcraft/0.15.1/addons/circuit/test/browser-route.mjs [--shots dir]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -49,7 +49,7 @@ try {
   const button = async (tool) => { await page.evaluate((s) => document.querySelector(`[data-cr-pal-tool="${s}"]`).click(), tool); await page.waitForTimeout(200); };
   const route = async (...pins) => { await button('route'); for (const [x, y] of pins) await clickWorld(x, y); await enter(); };
   const state = () => page.evaluate(async () => {
-    const base = '/assets/apps/cadcraft/0.15/addons/circuit/core/';
+    const base = '/assets/apps/cadcraft/0.15.1/addons/circuit/core/';
     const R = await import(base + 'route.js'), F = await import(base + 'fromdrawing.js');
     const doc = window.cadcraft.doc, src = { map: doc.space, blocks: doc.blocks }, sc = F.scanDrawing(src);
     const name = new Map();

@@ -8,6 +8,7 @@
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { copyLayout, deleteLayout, moveLayout, renameLayout } from './layout-ops.js';
+import { openLayoutWindow } from './layout-window.js';
 
 let menu = null, dragged = null;
 const closeMenu = () => { if (menu) { menu.remove(); menu = null; } };
@@ -19,6 +20,7 @@ export function attachSheetTab(ctx, b, lay) {
   const goTo = (l) => { doc.setSpace(l); ctx.applyCorner?.(); };
 
   const actions = {
+    window: () => { openLayoutWindow({ doc, host: ctx.host, layout: lay, print, t }); },   // inside the menu's click: browsers block other windows
     copy: () => { const r = copyLayout(doc, lay); if (r.ok) { goTo(r.layout); print(t('layoutops.copied', { from: lay.name, name: r.layout.name })); } else say(r); rerender(); },
     rename: () => renameInline(),
     delete: () => { const r = deleteLayout(doc, lay); say(r, t('props.sheet.deleted', { name: lay.name })); ctx.applyCorner?.(); rerender(); },
@@ -53,6 +55,8 @@ export function attachSheetTab(ctx, b, lay) {
     const item = (key, icon, label, disabled) => el('button', { type: 'button', role: 'menuitem', disabled: !!disabled, dataset: { tabAct: key }, onclick: () => { closeMenu(); actions[key](); } },
       el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }), ' ', label);
     menu = el('div', { className: 'cc-menu-list cc-dynvis cc-ctxmenu cc-tabmenu', role: 'menu', 'aria-label': t('layoutops.menu.title', { name: lay.name }), dataset: { ctxMenu: 'layout-tab' } },
+      item('window', 'bi-window-plus', t('layoutwin.open')),
+      el('hr'),
       item('copy', 'bi-files', t('layoutops.copy')), item('rename', 'bi-pencil', t('layoutops.rename')), item('delete', 'bi-trash', t('layoutops.delete')),
       el('hr'),
       item('first', 'bi-chevron-bar-left', t('layoutops.first'), i <= 0), item('left', 'bi-chevron-left', t('layoutops.left'), i <= 0),
@@ -111,4 +115,29 @@ export function attachSheetTab(ctx, b, lay) {
     say(r);
     rerender();
   });
+}
+
+/** A menu with the one entry "Open in a new window" for the model (layout null) or a sheet, at (x, y), else at `anchor`. */
+export function openWindowMenu(ctx, layout, anchor, x, y) {
+  const { doc, print, root } = ctx;
+  closeMenu();
+  const item = el('button', { type: 'button', role: 'menuitem', dataset: { tabAct: 'window' }, onclick: () => { closeMenu(); openLayoutWindow({ doc, host: ctx.host, layout, print, t }); } },
+    el('i', { className: 'bi bi-window-plus', 'aria-hidden': 'true' }), ' ', t('layoutwin.open'));
+  menu = el('div', { className: 'cc-menu-list cc-dynvis cc-ctxmenu cc-tabmenu', role: 'menu', 'aria-label': layout ? layout.name : t('app.tab.model'), dataset: { ctxMenu: 'window-tab' } }, item);
+  menu.style.position = 'fixed';
+  menu.style.visibility = 'hidden';
+  root.append(menu);
+  const at = anchor.getBoundingClientRect(), r = menu.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight, M = 8;
+  menu.style.left = Math.max(M, Math.min(x || at.left, vw - r.width - M)) + 'px';
+  menu.style.top = Math.max(M, Math.min(y || at.bottom, vh - r.height - M)) + 'px';
+  menu.style.right = 'auto';
+  menu.style.visibility = '';
+  menu.addEventListener('keydown', (k) => { if (k.key === 'Escape') { k.stopPropagation(); closeMenu(); anchor.focus(); } });
+  item.focus();
+  setTimeout(() => document.addEventListener('pointerdown', (p) => { if (menu && !menu.contains(p.target)) closeMenu(); }, { once: true }), 0);
+}
+
+/** The Model tab's menu under the drawing. */
+export function attachModelTab(ctx, b) {
+  b.addEventListener('contextmenu', (e) => { e.preventDefault(); openWindowMenu(ctx, null, b, e.clientX, e.clientY); });
 }

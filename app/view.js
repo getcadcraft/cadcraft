@@ -36,7 +36,7 @@ import {
 } from './geom.js';
 import { resolveColor, aciHex } from './doc.js';
 import { namedDoc, namedEntities } from './stb.js';   // MW.849
-import { fillRichLine, fillPlainLine, NO_KERNING } from './mtext-draw.js';
+import { placeText, NO_KERNING } from './mtext-draw.js';
 import { familyOf, setFontMeasure, setInkMeasure } from './font.js';
 import { resolveLw } from './linetypes.js';
 import { frameMode, flatten } from './wipeout.js';   // MW.337
@@ -305,7 +305,7 @@ export class View {
     const mk = (c) => { c.isDark = luminance(c.bg) < 0.4; c.desk = mix(c.bg, c.ink, c.isDark ? 0.12 : 0.1); return c; };
     const base = mk({
       bg: t('--sheet', '#f3f6f8'), ink: t('--ink', '#17202b'), ink2: t('--ink-2', '#34404e'), grid: t('--grid', '#d5dde5'),
-      bad: t('--danger', '#b00020'), action: t('--action', '#1e48c8'), snap: t('--layer-orange', '#a84a00'), cross: t('--layer-green', '#17703a'),
+      bad: t('--danger', '#b00020'), action: t('--action', '#1e48c8'), select: t('--select', ''), snap: t('--layer-orange', '#a84a00'), cross: t('--layer-green', '#17703a'),
       font: t('--font', 'system-ui, sans-serif'),
     });
     const own = normalizeBg(this.modelBg);
@@ -1029,6 +1029,8 @@ export class View {
     if (this._gl === undefined) this._gl = GlPaint.make({ onChange: () => this.invalidate(true) });
     return this._gl && this._gl.ok ? this._gl : null;
   }
+  /** MW.960: the font a text without one of its own is drawn in (the card's letters). */
+  get textFamily() { return DRAWING_FONT; }
   glOn() { return !!this.glPainter() && !docUsesFx(this.doc); }   // VX.6: the card draws neither blend modes nor clipping masks: a drawing that uses one is drawn by the canvas
   /** RENDERSTATS: whether the card draws, and if not why. */
   glWhyNot() { return this.gl === false ? t('view.gl-off') : this.glFailed ? t('view.gl-failed', { why: this.glWhy || '?' }) : this._gl === null ? t('view.gl-refused', { why: GlPaint.why || '?' }) : this._gl && !this._gl.ok ? t('view.gl-lost') : ''; }
@@ -1179,6 +1181,7 @@ export class View {
         this.takeMoveShot();
         this.scheduleBackdrop();
         const full = this.lastFull = gl && !this.panes && !this.entered ? { key: this.moveKey(), doc: this.doc, space: this.doc.space, cx: this.cx, cy: this.cy, zoom: this.zoom, at: this.toScreen(this.cx, this.cy) } : null;
+        if (full) full.cardText = gl.text ? gl.text.stats.card > gl.text.stats.canvas : false;   // MW.960
         // what a full redraw costs is mostly the card's (1,000,000 objects: 10 ms of script, 700 ms to the next frame): measure to the next frame
         // …and on the card, a redraw at another zoom that is slow with nothing new sent to it is the canvas's texts at their new size: two running, and it is said of this picture (glMoveFits) until one is fast again
         const zoomed = !!full && !!was && was.key === full.key && was.zoom !== full.zoom && !gl.uploaded;
@@ -1212,6 +1215,7 @@ export class View {
     const f = this.lastFull;
     if (!f || this.glMove === false || this.noMoveShot || this.panes || this.entered || f.doc !== this.doc || f.space !== this.doc.space || !(this.zoom / f.zoom < 4096 && f.zoom / this.zoom < 4096)) return false;
     if (!this.glOn() || f.key === this.glSlowKey || f.key !== this.moveKey()) return false;
+    if (f.cardText) return false;   // MW.960: the texts are the card's, so a full redraw is the fast way (the canvas layers would draw them all again)
     return (this.zoom !== f.zoom && f.key === this.slowKey) || (!far && this.moveShotFits());   // …or wherever the whole last picture would be shown moved (a slow redraw)
   }
   renderGlMove() {
@@ -1564,17 +1568,8 @@ export class View {
       if (s.x < -reach || s.y < -reach || s.x > this.w + reach || s.y > this.h + reach) continue;
       const lay = textLayout(e);
       ctx.setTransform(d, 0, 0, d, d * this.x0, d * this.y0);
-      ctx.translate(s.x, s.y);
-      ctx.rotate(-(e.rot || 0) + Math.atan2(T[1], T[0]));   // a turned view (DR.8) or a twisted viewport turns the text with it
-      if (e.wf && e.wf !== 1) ctx.scale(e.wf, 1);
-      if (e.obl) ctx.transform(1, 0, -Math.tan(e.obl), 1, 0, 0);   // oblique angle (P.7): the glyphs lean right for a positive angle
       ctx.globalAlpha = alpha ?? 1;
-      ctx.fillStyle = this.ink(color);
-      ctx.font = (hpx * fontEm(e.font)).toFixed(2) + 'px ' + (familyOf(e.font, DRAWING_FONT));
-      ctx.textBaseline = 'alphabetic';
-      ctx.textAlign = e.ha === 'center' ? 'center' : e.ha === 'right' ? 'right' : 'left';
-      if (lay.runs) lay.lines.forEach((_, i) => fillRichLine(ctx, lay, i, e, { scale: k, family: DRAWING_FONT, color, paint: (c) => this.ink(c) }));   // inline format codes (mtext.js)
-      else lay.lines.forEach((line, i) => fillPlainLine(ctx, line, 0, -lay.baselines[i] * k, lay.rtl, i));   // ORS.17: the line's direction (mtext-draw.js)
+      placeText(ctx, e, lay, { scale: k, turn: Math.atan2(T[1], T[0]), x: s.x, y: s.y, color, fill: this.ink(color), family: DRAWING_FONT, paint: (c) => this.ink(c) });
     }
     ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);

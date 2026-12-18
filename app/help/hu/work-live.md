@@ -1,13 +1,13 @@
 ---
-title: Egy rajzon együtt dolgozni a Live TeamWork-kel
-summary: Mi változik a CadCraft-ban, amikor a CadCraft Studio-ból Live TeamWork munkamenetben van: mások kurzorai és kijelölései, szerkesztés alatt álló objektumok, a házigazda zárai, a saját visszavonás, és csatlakozás böngészőből ugyanazon a hálózaton.
+title: Egy rajzon együtt dolgozni a TeamWork-kel
+summary: Mi változik a CadCraft-ban, amikor a CadCraft Studio-ból TeamWork munkamenetben van: mások kurzorai és kijelölései, szerkesztés alatt álló objektumok, a házigazda zárai, a saját visszavonás, és csatlakozás böngészőből ugyanazon a hálózaton.
 keywords: live, live teamwork, studio live, együtt, együttműködés, közös szerkesztés, munkamenet, megosztás élőben, csatlakozás, kurzor, tartás, szerkesztés, zár, livelock, liveunlock, livehold, réteg tartása, terület tartása, lakat, visszavonás, házigazda, asszisztens, azonos fájl, sok ember, lassú, korlát, ki módosította, legutóbbi módosítások, szerkesztési napló
 from: f43d5102
 ---
 
 ## Amit megtanul
 
-Amit lát, és mi történik a szerkesztéseivel, amikor többen egyszerre dolgoznak ugyanazon a rajzon. A CadCraft Studio indítja és csatlakoztatja a Live TeamWork munkamenetet (Élő megosztás, Csatlakozás); ez az oldal magáról a rajzról szól.
+Amit lát, és mi történik a szerkesztéseivel, amikor többen egyszerre dolgoznak ugyanazon a rajzon. A CadCraft Studio indítja és csatlakoztatja a TeamWork munkamenetet (Élő megosztás, Csatlakozás); ez az oldal magáról a rajzról szól.
 
 ## Mindenki egyszerre rajzol
 
@@ -22,7 +22,7 @@ Csak a saját munkamenetükben maradnak meg: az aktuális réteg, az új objektu
 - **Kurzorok:** mindenki mutatója a nevével és a saját színével jelenik meg, a futtatott parancsával együtt. Azoknak a kurzorait látja, akik a képernyőjén lévő rész közelében dolgoznak.
 - **Kijelölések:** amit valaki kijelölt, az a saját színével van körvonalazva.
 - **Szerkesztés alatt:** egy objektumon, amelyet valaki kijelölt, olyan címke van, mint „Ana szerkeszti”. Színét még módosíthatja vagy mozgathatja, de nem törölheti, nem bonthatja fel, és nem írhatja újra be, amíg el nem engedik. A kijelölés megmondja, kinél van.
-- **Ki módosította utoljára:** jelöljön ki egy objektumot, amelyet valaki más módosított ebben a munkamenetben, és a parancssor megmondja, ki és mit módosított („Ben módosította utoljára: CIRCLE.”). A Studio Live panelje minden legutóbbi szerkesztést listáz a {{ui:Legutóbbi módosítások}} alatt. Ebből semmi nem mentődik a rajzba: a munkamenet végéig tart.
+- **Ki módosította utoljára:** jelöljön ki egy objektumot, amelyet valaki más módosított ebben a munkamenetben, és a parancssor megmondja, ki és mit módosított („Ben módosította utoljára: CIRCLE.”). A TeamWork panelje minden legutóbbi szerkesztést listáz a {{ui:Legutóbbi módosítások}} alatt. Ebből semmi nem mentődik a rajzba: a munkamenet végéig tart.
 
 ## Réteg vagy terület tartása munka közben
 
@@ -60,7 +60,7 @@ A zárak a munkamenethez tartoznak: a munkamenet végével megszűnnek, és soha
 
 ## Csatlakozás ugyanazzal a fájllal
 
-Ha ugyanazt a fájlt nyitotta meg, amelyet a házigazda (megosztott mappából vagy ugyanabból a példányból), a saját CadCraft-ablakából a Studio-ban csatlakozzon: nyissa meg a {{ui:Live}} panelt, és a házigazda kódjával használja a Csatlakozás ide gombot. Csak azok a módosítások utaznak, amelyek azóta történtek, hogy a házigazda megnyitotta, így egy nagy rajz azonnal kész. Ha a fájl más, a házigazda rajza felülírja a képernyőn (a fájl változatlan marad). Ez csak addig működik, amíg a rajz azóta nem változott, hogy megnyitották.
+Ha ugyanazt a fájlt nyitotta meg, amelyet a házigazda (megosztott mappából vagy ugyanabból a példányból), a saját CadCraft-ablakából a Studio-ban csatlakozzon: nyissa meg a {{ui:TeamWork}} panelt, és a házigazda kódjával használja a Csatlakozás ide gombot. Csak azok a módosítások utaznak, amelyek azóta történtek, hogy a házigazda megnyitotta, így egy nagy rajz azonnal kész. Ha a fájl más, a házigazda rajza felülírja a képernyőn (a fájl változatlan marad). Ez csak addig működik, amíg a rajz azóta nem változott, hogy megnyitották.
 
 ## Asszisztensek élő munkamenetben
 

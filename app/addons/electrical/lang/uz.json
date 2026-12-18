@@ -672,5 +672,18 @@
   "check.no-part": "{tag} da detal yoʻq: ishlab chiqaruvchi yoki detal raqami yoʻq, katalog qatori ham yoʻq (/{place})",
   "check.part-unused": "Katalog qatori {type}: uni hech qaysi qurilma ishlatmaydi",
   "level.info": "Eslatma",
-  "done.check.notes": "{n} ta eslatma."
+  "done.check.notes": "{n} ta eslatma.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

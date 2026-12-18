@@ -672,5 +672,18 @@
   "check.no-part": "{tag} không có linh kiện: không có nhà sản xuất hoặc số hiệu, và không có dòng danh mục (/{place})",
   "check.part-unused": "Dòng danh mục {type}: không thiết bị nào dùng",
   "level.info": "Ghi chú",
-  "done.check.notes": "{n} ghi chú."
+  "done.check.notes": "{n} ghi chú.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

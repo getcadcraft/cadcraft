@@ -56,7 +56,7 @@ export function functionOf(model, d) {
 }
 
 /** The extra fields a device carries that an old block definition may lack: lines 2 to 4 of the function text, a bridge tick. */
-const hasExtras = (d) => ['DESC2', 'DESC3', 'DESC4', 'BRIDGE', ...(d.role === 'plc' ? PLC_FIELDS : [])].some((k) => String(d.attrs?.[k] ?? '').trim() !== '');
+const hasExtras = (d) => ['DESC2', 'DESC3', 'DESC4', 'BRIDGE', 'TYPE', ...(d.role === 'plc' ? PLC_FIELDS : [])].some((k) => String(d.attrs?.[k] ?? '').trim() !== '');
 
 // ------------------------------------------------------------------------------------------------ tags
 

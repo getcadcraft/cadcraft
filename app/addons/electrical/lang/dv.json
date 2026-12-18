@@ -672,5 +672,18 @@
   "check.no-part": "{tag}: ޕާޓެއް ނެތް: މޭކާ ނުވަތަ ޕާޓް ނަންބަރު ނެތް، އަދި ކެޓަލޮގް ލިޔުމެއް ނެތް (/{place}).",
   "check.part-unused": "ކެޓަލޮގް ލިޔުން {type}: އެއްވެސް ޑިވައިސެއް ބޭނުންނުކުރޭ",
   "level.info": "ނޯޓް",
-  "done.check.notes": "ނޯޓް {n}."
+  "done.check.notes": "ނޯޓް {n}.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

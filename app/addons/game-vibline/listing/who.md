@@ -1,0 +1,3 @@
+- Anyone who wants a few minutes' break between drawings.
+- Anyone who wants to hear what their own music looks like as a level.
+- Add-on authors looking for a small example with its own window, keys, sound and drawing output.

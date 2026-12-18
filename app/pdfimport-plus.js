@@ -11,6 +11,8 @@
  *                                         and a reference at each place
  */
 import { STANDARD, LINEWEIGHTS } from './linetypes.js';
+import { ellipsePoints } from './geom.js';
+import { flattenPoly } from './pdfimport-curves.js';
 
 const TAU = 2 * Math.PI;
 const norm = (a) => ((a % TAU) + TAU) % TAU;
@@ -183,7 +185,9 @@ function eqEnt(a, b, cA, cB, th, tol) {
   }
   if (a.pts.length !== b.pts.length || !!a.closed !== !!b.closed) return false;
   const P = a.pts.map((p) => T(p.x, p.y)), n = P.length;
-  const run = (shift, dir) => { for (let i = 0; i < n; i++) { const q = b.pts[((shift + dir * i) % n + n) % n]; if (!close(P[i], q.x, q.y)) return false; } return true; };
+  const wrap = (k) => ((k % n) + n) % n, ang = 1e-3;
+  // the same points, and each piece between them bent the same way (read backwards, a bulge changes its sign)
+  const run = (shift, dir) => { for (let i = 0; i < n; i++) { const q = b.pts[wrap(shift + dir * i)]; if (!close(P[i], q.x, q.y)) return false; if ((a.closed || i < n - 1) && Math.abs((a.pts[i].b || 0) - dir * (b.pts[wrap(shift + dir * i - (dir < 0 ? 1 : 0))].b || 0)) > ang) return false; } return true; };
   if (!a.closed) return run(0, 1) || run(n - 1, -1);
   for (let sh = 0; sh < n; sh++) if (run(sh, 1) || run(sh, -1)) return true;
   return false;
@@ -409,7 +413,11 @@ const distSeg = (px, py, ax, ay, bx, by) => {
 export function hatchFromLines(entities, { tol = 0.05, minLines = 4 } = {}) {
   const outlines = [];
   entities.forEach((e, i) => {
-    if (e.type !== 'poly' || e.pts.length < 3) return;
+    if (e.type === 'ellipse' && e.t1 - e.t0 >= TAU - 1e-9) { outlines.push({ i, e, q: ellipsePoints(e, 180).slice(0, -1) }); return; }
+    if (e.type !== 'poly' || e.pts.length < 2) return;
+    const bent = e.pts.some((v) => v.b);
+    if (bent) { if (e.closed) outlines.push({ i, e, q: flattenPoly(e.pts, true) }); return; }
+    if (e.pts.length < 3) return;
     const p = e.pts, closed = e.closed || (Math.hypot(p[0].x - p[p.length - 1].x, p[0].y - p[p.length - 1].y) <= tol && p.length >= 4);
     if (!closed) return;
     const q = e.closed ? p : p.slice(0, -1);

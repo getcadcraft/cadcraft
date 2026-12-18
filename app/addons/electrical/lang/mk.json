@@ -672,5 +672,18 @@
   "check.no-part": "{tag} нема дел: нема производител или број на дел и нема ставка во каталогот (/{place})",
   "check.part-unused": "Ставка во каталогот {type}: ниеден уред не ја користи",
   "level.info": "Забелешка",
-  "done.check.notes": "{n} забелешки."
+  "done.check.notes": "{n} забелешки.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

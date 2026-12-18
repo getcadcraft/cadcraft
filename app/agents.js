@@ -18,7 +18,7 @@
  * The page (cadcraft.js) calls installAgents({...}) once: CadCraft's live tools (§5.2) on host.control. In Studio the tools
  * also take file paths inside the folders the person allowed (host.control.files; 0.7 MCP-PATHS).
  */
-import { describe as describeEntity } from './commands.js';
+import { describe as describeEntity, commandList } from './commands.js';
 import { prims, primLength, entityArea, entityBounds } from './geom.js';
 import { clearanceBetween, clearancePairs, cloudFrame } from './clearance.js';   // MW.351
 import { revcloud } from './geom.js';
@@ -647,6 +647,24 @@ export function installAgents(app) {
   C.configure({
     title: 'CadCraft',
     rollback: stackRollback(() => doc),   // previews of edit tools (AI-CONNECT-SPEC § 2.3)
+    // ui_list / ui_run / ui_type (host.js): the command registry, and the command line for what a running command asks
+    ui: {
+      commands: () => commandList().map((c) => ({ id: c.name, label: c.aliases?.length ? c.name + ' (' + c.aliases.join(', ') + ')' : c.name })),
+      run: async (name) => {
+        const known = commandList().find((c) => c.name.toLowerCase() === name || (c.aliases || []).some((a) => a.toLowerCase() === name));
+        if (!known) return false;
+        for (let i = 0; i < 8 && engine.busy; i++) { engine.escape(); await new Promise((r) => setTimeout(r, 0)); }
+        engine.text(known.name);
+        await new Promise((r) => setTimeout(r, 0));
+        return { command: known.name, waiting: engine.busy ? engine.running : null };
+      },
+      type: async (text) => {
+        if (!engine.busy || document.querySelector('dialog[open]')) return null;
+        engine.text(text);
+        await new Promise((r) => setTimeout(r, 0));
+        return { into: 'command line', waiting: engine.busy ? engine.running : null };
+      },
+    },
     busy: () => (engine.busy && !running && !(held && engine.running === held) ? engine.running : null),
     undo: async (label, fn) => { const mark = doc.mark(); try { return await fn(); } finally { doc.squash(mark, label); } },
     document: () => doc.meta.source || (doc.meta.name ? doc.meta.name + '.dwg' : null),   // Studio's window id: cadcraft:<file> (MCP-WINDOW-IDS)

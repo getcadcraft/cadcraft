@@ -1,0 +1,1 @@
+Chess in a window over your drawing, against a computer player at three levels, as White or Black. Castling, capturing in passing, pawn promotion, checkmate and the draws are all there, and the squares a piece may move to are outlined.

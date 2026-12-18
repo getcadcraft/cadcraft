@@ -59,6 +59,7 @@ export function terminalPlan(model, nl = netlist(model)) {
     { key: 'function', label: t('col.function') }, { key: 'bridge', label: t('col.bridge'), draw: 'bridge' },
     { key: 'level', label: t('col.level') },   // MW.524: last, so a saved column choice keeps its meaning
     { key: 'core', label: t('col.core-of') },   // MW.296: the cable core a wire at the terminal belongs to
+    { key: 'type', label: t('col.type') },   // MW.914: the terminal's TYPE (empty in older drawings)
   ];
   const coreOf = new Map();
   for (const c of model.cables || []) if (schemeOf(c.attrs)) for (const x of cableCoreInfo(model, c)) if (x.w && x.name) coreOf.set(x.w.uid, (c.tag || '') + (c.tag ? ':' : '') + x.name);
@@ -72,7 +73,7 @@ export function terminalPlan(model, nl = netlist(model)) {
     // bridge: start (bridged to the next, none arrives), through (both), end (only one arrives); bridgeKind is the same as a key the table draws from
     const kind = next.has(d.uid) ? (into.has(d.uid) ? 'through' : 'start') : into.has(d.uid) ? 'end' : '';
     return { strip: d.fullTag || t('report.untagged'), no: terminalLevel(d).no, level: terminalLevel(d).level ? String(terminalLevel(d).level) : '', wire: net ? numberOf(net) : '', top: sideTargets(sides, d, top.tag).join(', '), bottom: sideTargets(sides, d, bottom.tag).join(', '), place: d.place,
-      function: functionOf(model, d), core: coresAt(sides.netOfPin.get(d.uid + '|' + top.tag)) || coresAt(sides.netOfPin.get(d.uid + '|' + bottom.tag)), bridge: kind ? t('bridge.' + kind) : '', bridgeKind: kind };
+      type: String(d.attrs?.TYPE ?? '').trim(), function: functionOf(model, d), core: coresAt(sides.netOfPin.get(d.uid + '|' + top.tag)) || coresAt(sides.netOfPin.get(d.uid + '|' + bottom.tag)), bridge: kind ? t('bridge.' + kind) : '', bridgeKind: kind };
   });
   return { id: 'terminals', title: t('report.terminals'), columns, rows };
 }

@@ -1,0 +1,9 @@
+{
+ "cases": [
+  {
+   "id": "game-spades-rules",
+   "name": "Scoring and the computer player",
+   "result": "Made and failed bids, nil and bags score as stated; 40 whole games between computer players reach a winner without a move against the rules (bin/test-card-games.mjs)"
+  }
+ ]
+}

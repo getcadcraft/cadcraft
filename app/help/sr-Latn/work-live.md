@@ -1,13 +1,13 @@
 ---
-title: Rad na jednom crtežu zajedno uz Live TeamWork
-summary: Šta se menja u CadCraft-u dok ste u sesiji Live TeamWork iz CadCraft Studija: tuđi kursori i izbori, objekti koje neko menja, zaključavanja domaćina, vaš sopstveni opoziv, i pridruživanje iz pregledača na istoj mreži.
+title: Rad na jednom crtežu zajedno uz TeamWork
+summary: Šta se menja u CadCraft-u dok ste u sesiji TeamWork iz CadCraft Studija: tuđi kursori i izbori, objekti koje neko menja, zaključavanja domaćina, vaš sopstveni opoziv, i pridruživanje iz pregledača na istoj mreži.
 keywords: live, live teamwork, studio uživo, zajedno, saradnja, zajedničko uređivanje, sesija, deljenje uživo, pridruži se, kursor, zadržano, uređivanje, zaključavanje, livelock, liveunlock, livehold, zadrži sloj, zadrži oblast, katanac, opoziv, domaćin, asistent, ista datoteka, mnogo ljudi, sporo, ograničenje, ko je menjao, nedavne izmene, dnevnik izmena
 from: f43d5102
 ---
 
 ## Šta ćete naučiti
 
-Šta vidite i šta se dešava sa vašim izmenama dok više ljudi radi na jednom crtežu u isto vreme. CadCraft Studio pokreće i pridružuje se sesiji Live TeamWork (Podeli uživo, Pridruži se); ova stranica govori o samom crtežu.
+Šta vidite i šta se dešava sa vašim izmenama dok više ljudi radi na jednom crtežu u isto vreme. CadCraft Studio pokreće i pridružuje se sesiji TeamWork (Podeli uživo, Pridruži se); ova stranica govori o samom crtežu.
 
 ## Svi crtaju u isto vreme
 

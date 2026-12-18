@@ -17,6 +17,9 @@ import { patternOf, STANDARD } from './linetypes.js';
 import { addPicture, pictureBlock, freePictureName, pngFromPixels } from './pictures.js';
 import { fontName, fontInstalled } from './font.js';
 import { pdfKey, pdfsOf, pdfFrame, freePdfName, pdfBlock, findPdf, addPdf, unitScale } from './pdfmodel.js';
+import { pathGeometry } from './pdfimport-curves.js';
+import { hatchFromShading, hatchFromCell } from './pdfimport-fills.js';
+import { letteringCount, MAX_OBJECTS } from './textrecover.js';   // MW.958
 import { readPdfLocation } from './pdf-geo-read.js';   // MW.793: a PDF that says where it is on the earth
 
 const def = commandRegistry.add, opt = commandRegistry.option;
@@ -274,8 +277,9 @@ function circleThrough(a, b, c) {
 /**
  * A page's vectors → drawing objects. `m` maps page points to the drawing ([a b c d e f]); layer names come from `names`
  * ({ lines, fills, text }); returns { entities: [...], counts: { lines, arcs, circles, polys, fills, texts }, tooMany }.
- * Straight runs become lines (two points) or polylines; a closed run of four quarter-circle cubics a circle; one circular
- * cubic an arc; other curves are flattened into the polyline (as a run of short segments); filled shapes a solid hatch.
+ * Straight runs become lines (two points) or polylines, with bulges where circular arcs join them; circles and arcs stay such;
+ * other smooth curves become ellipses or splines (pdfimport-curves.js); filled shapes a solid, patterned or gradient hatch
+ * (pdfimport-fills.js).
  */
 export const IMPORT_DEFAULTS = Object.freeze({ pictures: true, dashes: true, weights: true, join: true, fonts: true, hatches: true, repeats: false });
 export function importPage(vec, m, names, { maxObjects = 200000, opts = {}, doc = null } = {}) {
@@ -287,19 +291,18 @@ export function importPage(vec, m, names, { maxObjects = 200000, opts = {}, doc 
   const P = (x, y) => mApply(m, { x, y });
   const flip = (m[0] * m[3] - m[1] * m[2]) < 0;
   const scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1, rot0 = Math.atan2(m[1], m[0]);
-  const entities = [], counts = { lines: 0, arcs: 0, circles: 0, polys: 0, fills: 0, texts: 0, pictures: 0, linetypes: 0, blocks: 0, refs: 0, dashed: 0, joined: 0, patterned: 0, skipped: 0, guessed: 0, clipped: 0, simplified: 0 };
+  const entities = [], counts = { lines: 0, arcs: 0, circles: 0, polys: 0, fills: 0, texts: 0, pictures: 0, linetypes: 0, blocks: 0, refs: 0, dashed: 0, joined: 0, patterned: 0, ellipses: 0, splines: 0, bulged: 0, gradients: 0, dotted: 0, cellmade: 0, skipped: 0, guessed: 0, clipped: 0, simplified: 0 };
   const pictures = [];
   let tooMany = false;
   const add = (e) => { if (entities.length >= maxObjects) { tooMany = true; return false; } entities.push(e); return true; };
   const colorFor = (hex) => (!hex || hex === '#000000' || hex === '#ffffff' ? 0 : hex);   // black/white = the layer's own ink (7 = white/black)
-  let patternHatches = 0;
+  let patternHatches = 0, cellPatterns = 0;
   for (const sh of vec.shapes) {
     if (tooMany) break;
     const loops = [];   // a pattern fill: one hatch over all the outlines of the path
     let boxed = !!sh.stroke;
     for (const sub of sh.subs) {
       const ops = sub.ops;
-      const isBox = ops.length >= 4 && ops.every((o) => o[0] !== 'C');
       // the outline as drawing points, curves flattened
       const pts = [];
       let cursor = null;
@@ -330,36 +333,30 @@ export function importPage(vec, m, names, { maxObjects = 200000, opts = {}, doc 
       const dl = o.dashes && sh.dash ? dashLinetype(sh.dash, scale, lst, { period, ltscale }) : null;
       if (dl) counts.dashed++;
       const base = { layer: names.lines, color, ...(wmm !== null ? { lw: wmm } : {}), ...(dl ? { lt: dl.lt, ...(dl.lts ? { lts: dl.lts } : {}) } : {}) };
-      void isBox;
-      // a circle (four circular quarter cubics, closed) / an arc (one circular cubic)
-      const cubics = ops.filter((o) => o[0] === 'C').length;
-      if (cubics === ops.length - 1 && cubics >= 1) {
-        let cur = [ops[0][1], ops[0][2]], arcs = [], okAll = true;
-        for (const o of ops.slice(1)) { const a = cubicArc(cur, [o[1], o[2]], [o[3], o[4]], [o[5], o[6]]); if (!a) { okAll = false; break; } arcs.push(a); cur = [o[5], o[6]]; }
-        if (okAll) {
-          const same = arcs.every((a) => Math.abs(a.r - arcs[0].r) < 1e-3 * arcs[0].r && Math.hypot(a.cx - arcs[0].cx, a.cy - arcs[0].cy) < 1e-3 * arcs[0].r);
-          if (same) {
-            const c0 = P(arcs[0].cx, arcs[0].cy), r = arcs[0].r * scale;
-            const span = arcs.reduce((s, a) => s + (((a.a1 - a.a0) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI), 0);
-            if (arcs.length >= 3 && sub.closed || Math.abs(span - 2 * Math.PI) < 1e-3) { if (add({ type: 'circle', ...base, cx: c0.x, cy: c0.y, r })) counts.circles++; continue; }
-            if (arcs.length === 1) {
-              const a = arcs[0];
-              const a0 = flip ? Math.PI - a.a1 + rot0 : a.a0 + rot0, a1 = flip ? Math.PI - a.a0 + rot0 : a.a1 + rot0;
-              const n2 = (x) => ((x % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-              if (add({ type: 'arc', ...base, cx: c0.x, cy: c0.y, r, a0: n2(a0), a1: n2(a1) })) counts.arcs++;
-              continue;
-            }
-          }
-        }
+      for (const g of pathGeometry(ops, !!sub.closed, P, 0.05 * scale)) {
+        if (!add({ ...g, ...base })) break;
+        if (g.type === 'ellipse') counts.ellipses++;
+        else if (g.type === 'spline') counts.splines++;
+        else if (g.type === 'poly' && g.pts.some((q) => q.b)) counts.bulged++;
       }
-      if (pts.length === 2 && !sub.closed) { if (add({ type: 'line', ...base, x1: pts[0].x, y1: pts[0].y, x2: pts[1].x, y2: pts[1].y })) counts.lines++; continue; }
-      if (add({ type: 'poly', ...base, pts, closed: !!sub.closed })) counts.polys++;
     }
     if (loops.length) {
       // a pattern of lines → one hatch of that pattern; anything else (or with the Hatches tick off) → the outline, so nothing is lost
       const color = colorFor(sh.fill);
+      // a shading (a color gradient): a gradient hatch over the outlines, whatever the pattern tick says
+      if (sh.pattern.shading) {
+        const g = hatchFromShading(sh.pattern.shading, m, loops);
+        if (g) { if (add({ type: 'hatch', layer: names.fills, loops, ...g })) counts.gradients++; continue; }
+      }
       const h = o.hatches ? hatchFromPattern(sh.pattern, m, loops) : null;
       if (h) { if (add({ type: 'hatch', layer: names.fills, color, loops, ...h })) patternHatches++; continue; }
+      // dots, curves or broken lines: the cell itself says what to draw; the outline stays
+      const made = o.hatches ? hatchFromCell(sh.pattern, m, loops, cellPatterns + 1) : null;
+      if (made) {
+        if (!boxed) for (const l of loops) add({ type: 'poly', layer: names.lines, color, closed: true, pts: Array.from({ length: l.length / 2 }, (_, i) => ({ x: l[2 * i], y: l[2 * i + 1], b: 0 })) });
+        if (add({ type: 'hatch', layer: names.fills, color, loops, ...made.fields })) { if (made.kind === 'custom') { cellPatterns++; counts.cellmade++; } else counts.dotted++; }
+        continue;
+      }
       if (!boxed) for (const l of loops) add({ type: 'poly', layer: names.lines, color, closed: true, pts: Array.from({ length: l.length / 2 }, (_, i) => ({ x: l[2 * i], y: l[2 * i + 1], b: 0 })) });
       const xs = loops.flatMap((l) => l.filter((_, i) => !(i % 2))), ys = loops.flatMap((l) => l.filter((_, i) => i % 2));
       const diag = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
@@ -411,6 +408,21 @@ export function importPage(vec, m, names, { maxObjects = 200000, opts = {}, doc 
   { const n = (ty) => out.filter((e) => e.type === ty).length; counts.lines = n('line'); counts.polys = n('poly'); counts.arcs = n('arc'); counts.circles = n('circle'); counts.fills = out.filter((e) => e.type === 'hatch' && e.solid).length; counts.texts = n('text'); }
   counts.linetypes = lst.made.size;
   return { entities: out, counts, tooMany, pictures, blocks, linetypes: [...lst.made.values()], textStyles: styles, skippedRepeats, noVectors: !vec.shapes.length && !vec.texts.length };
+}
+
+/** MW.958: how many of the imported objects are small closed outlines standing in lines (text that came in as shapes). */
+function lettering(doc, ids) {
+  const items = [];
+  for (const id of ids) {
+    const e = doc.get(id);
+    if (!e || !((e.type === 'hatch' && e.solid) || (e.type === 'poly' && e.closed) || e.type === 'spline')) continue;
+    // the outline's corners are enough to see letters standing in lines
+    const loops = e.type === 'hatch' ? e.loops.map((l) => Array.from({ length: l.length / 2 }, (_, i) => [l[2 * i], l[2 * i + 1]])) : [(e.pts || e.fit || e.ctrl || []).map((p) => (Array.isArray(p) ? [p[0], p[1]] : [p.x, p.y]))];
+    const paths = loops.filter((l) => l.length > 2).map((l) => [...l, l[0]]);
+    if (paths.length) items.push({ id, paths });
+    if (items.length >= MAX_OBJECTS) break;
+  }
+  return items.length >= 12 ? letteringCount(items) : 0;
 }
 
 def('PDFIMPORT', ['PDFIM'], async (c) => {
@@ -465,6 +477,9 @@ def('PDFIMPORT', ['PDFIM'], async (c) => {
   const n = built.counts;
   c.print(t('pdf.imported', { file: rec.name, page: pg.page, lines: n.lines, polys: n.polys, arcs: n.arcs + n.circles, fills: n.fills, texts: n.texts }));
   c.print(t('pdf.import.more', { pictures: n.pictures, linetypes: n.linetypes, blocks: n.blocks, refs: n.refs, joined: n.joined, skipped: n.skipped }));
+  if (n.ellipses || n.splines || n.bulged) c.print(t('pdf.import.curves', { ellipses: n.ellipses, splines: n.splines, bulged: n.bulged }));
+  if (n.gradients) c.print(t('pdf.import.gradients', { n: n.gradients }));
+  if (n.dotted || n.cellmade) c.print(t('pdf.import.cells', { dots: n.dotted, made: n.cellmade }));
   if (n.patterned) c.print(t('pdf.import.hatches', { n: n.patterned }));
   if (n.guessed) c.print(t(importOpts.hatches ? 'pdf.import.patternguess' : 'pdf.import.patternoff', { n: n.guessed }));
   if (n.clipped) c.print(t('pdf.import.clipped', { n: n.clipped }));
@@ -474,6 +489,7 @@ def('PDFIMPORT', ['PDFIM'], async (c) => {
   if (built.tooMany) c.print(t('pdf.import.toomany'));
   if (vec.truncated) c.print(t('pdf.import.truncated'));
   if (vec.images && !importOpts.pictures) c.print(t('pdf.import.images', { n: vec.images }));
+  { const small = lettering(c.doc, built.ids); if (small) c.print(t('pdf.import.lettering', { n: small })); }   // MW.958
 }, { help: () => t('pdf.help.import') });
 
 function addAll(c, built, names) {
@@ -540,8 +556,10 @@ function scaleGeom(e, about, f) {
   switch (e.type) {
     case 'line': return { ...e, x1: sx(e.x1), y1: sy(e.y1), x2: sx(e.x2), y2: sy(e.y2) };
     case 'circle': case 'arc': return { ...e, cx: sx(e.cx), cy: sy(e.cy), r: e.r * f };
+    case 'ellipse': return { ...e, cx: sx(e.cx), cy: sy(e.cy), mx: e.mx * f, my: e.my * f };
+    case 'spline': return { ...e, ctrl: e.ctrl.map((p) => ({ ...p, x: sx(p.x), y: sy(p.y) })) };
     case 'poly': return { ...e, pts: e.pts.map((p) => ({ ...p, x: sx(p.x), y: sy(p.y) })) };
-    case 'hatch': return { ...e, loops: e.loops.map((l) => l.map((v, i) => (i % 2 ? sy(v) : sx(v)))), ...(e.solid ? {} : { pscale: +((e.pscale || 1) * f).toPrecision(6), ox: sx(e.ox || 0), oy: sy(e.oy || 0) }) };   // a pattern's spacing and origin too
+    case 'hatch': return { ...e, loops: e.loops.map((l) => l.map((v, i) => (i % 2 ? sy(v) : sx(v)))), ...(e.solid ? {} : e.patlines ? { patlines: e.patlines.map((l) => ({ ...l, x: sx(l.x), y: sy(l.y), dx: l.dx * f, dy: l.dy * f, dashes: l.dashes.map((d) => d * f) })) } : { pscale: +((e.pscale || 1) * f).toPrecision(6), ox: sx(e.ox || 0), oy: sy(e.oy || 0) }) };   // a pattern's spacing and origin too
     case 'text': return { ...e, x: sx(e.x), y: sy(e.y), h: e.h * f };
     case 'insert': return { ...e, x: sx(e.x), y: sy(e.y), sx: (e.sx || 1) * f, sy: (e.sy || 1) * f };
     default: return e;

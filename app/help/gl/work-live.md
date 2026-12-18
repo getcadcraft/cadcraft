@@ -1,13 +1,13 @@
 ---
-title: Traballar nun mesmo debuxo xuntos con Live TeamWork
-summary: O que cambia en CadCraft mentres está nunha sesión de Live TeamWork desde CadCraft Studio: os cursores e as seleccións doutras persoas, os obxectos que alguén edita, os bloqueos do anfitrión, o seu propio desfacer e a unión desde un navegador na mesma rede.
+title: Traballar nun mesmo debuxo xuntos con TeamWork
+summary: O que cambia en CadCraft mentres está nunha sesión de TeamWork desde CadCraft Studio: os cursores e as seleccións doutras persoas, os obxectos que alguén edita, os bloqueos do anfitrión, o seu propio desfacer e a unión desde un navegador na mesma rede.
 keywords: live, live teamwork, studio live, xuntos, colaborar, coedición, sesión, compartir en directo, unirse, cursor, retido, editando, bloqueo, livelock, liveunlock, livehold, reter capa, reter área, candado, desfacer, anfitrión, asistente, mesmo ficheiro, moitas persoas, lento, límite, quen cambiou, edicións recentes, rexistro de edicións
 from: f43d5102
 ---
 
 ## O que vai aprender
 
-O que vostede ve e o que pasa coas súas edicións mentres varias persoas traballan ao mesmo tempo nun mesmo debuxo. CadCraft Studio inicia e une as sesións de Live TeamWork (Compartir en directo, {{ui:Unir}}); esta páxina trata do propio debuxo.
+O que vostede ve e o que pasa coas súas edicións mentres varias persoas traballan ao mesmo tempo nun mesmo debuxo. CadCraft Studio inicia e une as sesións de TeamWork (Compartir en directo, {{ui:Unir}}); esta páxina trata do propio debuxo.
 
 ## Todos debuxan ao mesmo tempo
 
@@ -22,7 +22,7 @@ O que queda só para vostede: a capa actual, a cor e a altura do texto para os o
 - **Cursores:** o punteiro de cada persoa móstrase co seu nome na súa propia cor, e o comando que está a executar. Vede os cursores das persoas que traballan preto do que hai na súa pantalla.
 - **Seleccións:** o que alguén seleccionou aparece delimitado coa súa cor.
 - **Sendo editado:** un obxecto que alguén seleccionou leva unha etiqueta como «Ana está editando». Pode seguir cambiándolle a cor ou movelo, pero non pode eliminalo, explotalo nin volver escribilo ata que a persoa o solte. Seleccionalo indícalle quen o ten.
-- **Quen o cambiou por último:** seleccione un obxecto que outra persoa cambiou nesta sesión e a liña de comandos di quen foi e cal foi o cambio («Ben cambiou iso por último: CIRCLE.»). O panel {{ui:Live}} de Studio lista cada edición recente baixo {{ui:Edicións recentes}}. Nada disto se garda no debuxo: dura o que dure a sesión.
+- **Quen o cambiou por último:** seleccione un obxecto que outra persoa cambiou nesta sesión e a liña de comandos di quen foi e cal foi o cambio («Ben cambiou iso por último: CIRCLE.»). O panel {{ui:TeamWork}} de Studio lista cada edición recente baixo {{ui:Edicións recentes}}. Nada disto se garda no debuxo: dura o que dure a sesión.
 
 ## Reter unha capa ou unha área mentres traballa
 
@@ -60,7 +60,7 @@ Os bloqueos pertencen á sesión: acaban cando ela remata e nunca se gardan no f
 
 ## Unirse co mesmo ficheiro
 
-Se abriu o mesmo ficheiro que abriu o anfitrión (desde unha carpeta compartida ou desde a mesma copia), únase desde a súa propia xanela de CadCraft en Studio: abra o panel {{ui:Live}} e use {{ui:Unirse aquí}} co código do anfitrión. Só viaxan os cambios feitos desde que o anfitrión abriu o ficheiro, así que un debuxo grande está listo de inmediato. Se o seu ficheiro é outro, o debuxo do anfitrión substitúe o seu na pantalla (o seu ficheiro queda como está). Isto só funciona mentres o seu debuxo non cambiou desde que o abriu.
+Se abriu o mesmo ficheiro que abriu o anfitrión (desde unha carpeta compartida ou desde a mesma copia), únase desde a súa propia xanela de CadCraft en Studio: abra o panel {{ui:TeamWork}} e use {{ui:Unirse aquí}} co código do anfitrión. Só viaxan os cambios feitos desde que o anfitrión abriu o ficheiro, así que un debuxo grande está listo de inmediato. Se o seu ficheiro é outro, o debuxo do anfitrión substitúe o seu na pantalla (o seu ficheiro queda como está). Isto só funciona mentres o seu debuxo non cambiou desde que o abriu.
 
 ## Asistentes nunha sesión en directo
 

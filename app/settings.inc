@@ -94,6 +94,15 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('keylayout.keypad.hint') ?></p>
 </fieldset>
+<?php /* MW.960: the graphics card draws the texts (gltext.js); CARDTEXT 1 / 0 */ ?>
+<fieldset data-sec-group="screen" class="shell-set" data-cc-textcard-set>
+  <legend><?= Lang::e('textcard.legend') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('textcard.legend') ?>">
+    <label><input type="radio" name="ccTextCard" value="on"> <i class="bi bi-gpu-card" aria-hidden="true"></i> <?= Lang::e('textcard.on') ?></label>
+    <label><input type="radio" name="ccTextCard" value="off"> <i class="bi bi-slash-circle" aria-hidden="true"></i> <?= Lang::e('textcard.off') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('textcard.hint') ?></p>
+</fieldset>
 <?php /* ORS2.7: a decimal comma for typed values (decimalcomma.js); off by default */ ?>
 <fieldset data-sec-group="keys" class="shell-set" data-cc-decimalcomma-set>
   <legend><?= Lang::e('decomma.legend') ?></legend>

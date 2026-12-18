@@ -85,3 +85,21 @@ export function fillRichLine(ctx, lay, i, e, { scale, family, color, ink = 'ink'
     }
   }
 }
+
+/**
+ * MW.960: one laid-out text onto `ctx` (already in CSS px of the pane), as view.js draws it; gltext.js calls it with a recorder, so
+ * the card's letters are where the canvas's are. scale: px per drawing unit; turn: the view's own angle; (x, y): the insertion point;
+ * fill: the object's color as ctx takes it; color: as the drawing has it; family: the drawing font.
+ */
+export function placeText(ctx, e, lay, { scale: k, turn, x, y, color, fill, family, paint }) {
+  ctx.translate(x, y);
+  ctx.rotate(-(e.rot || 0) + turn);   // a turned view (DR.8) or a twisted viewport turns the text with it
+  if (e.wf && e.wf !== 1) ctx.scale(e.wf, 1);
+  if (e.obl) ctx.transform(1, 0, -Math.tan(e.obl), 1, 0, 0);   // oblique angle (P.7): the glyphs lean right for a positive angle
+  ctx.fillStyle = fill;
+  ctx.font = (e.h * k * fontEm(e.font)).toFixed(2) + 'px ' + (familyOf(e.font, family));
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = e.ha === 'center' ? 'center' : e.ha === 'right' ? 'right' : 'left';
+  if (lay.runs) lay.lines.forEach((_, i) => fillRichLine(ctx, lay, i, e, { scale: k, family, color, paint }));   // inline format codes (mtext.js)
+  else lay.lines.forEach((line, i) => fillPlainLine(ctx, line, 0, -lay.baselines[i] * k, lay.rtl, i));   // ORS.17: the line's direction
+}

@@ -672,5 +672,18 @@
   "check.no-part": "Буюм жок: {tag}. Өндүрүүчү же буюм номери жок, каталогдо сап да жок (/{place})",
   "check.part-unused": "Каталог сабы {type}: аны эч бир аппарат колдонбойт",
   "level.info": "Эскертме",
-  "done.check.notes": "{n} эскертме."
+  "done.check.notes": "{n} эскертме.",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

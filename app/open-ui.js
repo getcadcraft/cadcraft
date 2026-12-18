@@ -470,5 +470,10 @@ export function mountOpen(ctx) {
     return { files, picked: chosen.length };
   }
 
-  return { openDropped, oneAtATime, openPicked, openHostFile, openLocal, openLocalNow, readDrawing, dwgModel, pickPictures, pickPictureFolder, pickDrawing, pickDrawings, importUnitsOf };
+  /** readDrawing puts up the "Reading …" screen and the open and pick paths here take it down themselves. Everyone outside this file gets
+   *  this one, which takes it down too (the Linked drawings panel's Reload left it up for good). */
+  async function readDrawingOnly(file, ext) {
+    try { return await readDrawing(file, ext); } finally { busy(null); }
+  }
+  return { openDropped, oneAtATime, openPicked, openHostFile, openLocal, openLocalNow, readDrawing: readDrawingOnly, dwgModel, pickPictures, pickPictureFolder, pickDrawing, pickDrawings, importUnitsOf };
 }

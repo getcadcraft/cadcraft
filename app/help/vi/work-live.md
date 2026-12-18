@@ -1,13 +1,13 @@
 ---
-title: Làm việc cùng nhau trên một bản vẽ với Live TeamWork
-summary: Những gì thay đổi trong CadCraft khi bạn ở trong một phiên Live TeamWork từ CadCraft Studio: con trỏ và vùng chọn của người khác, các đối tượng người khác đang chỉnh sửa, khóa của máy chủ, hoàn tác của riêng bạn, và tham gia từ trình duyệt trong cùng mạng.
+title: Làm việc cùng nhau trên một bản vẽ với TeamWork
+summary: Những gì thay đổi trong CadCraft khi bạn ở trong một phiên TeamWork từ CadCraft Studio: con trỏ và vùng chọn của người khác, các đối tượng người khác đang chỉnh sửa, khóa của máy chủ, hoàn tác của riêng bạn, và tham gia từ trình duyệt trong cùng mạng.
 keywords: live, live teamwork, studio live, cùng nhau, cộng tác, đồng chỉnh sửa, phiên, chia sẻ live, tham gia, con trỏ, đang giữ, đang chỉnh sửa, khóa, livelock, liveunlock, livehold, giữ lớp, giữ vùng, ổ khóa, hoàn tác, máy chủ, trợ lý, cùng tệp, nhiều người, chậm, giới hạn, ai đã thay đổi, chỉnh sửa gần đây, nhật ký chỉnh sửa
 from: f43d5102
 ---
 
 ## Bạn sẽ học được gì
 
-Bạn thấy gì và điều gì xảy ra với các chỉnh sửa của bạn khi nhiều người cùng làm việc trên một bản vẽ. CadCraft Studio bắt đầu và tham gia phiên Live TeamWork ({{ui:Chia sẻ live}}, {{ui:Tham gia}}); trang này nói về chính bản vẽ.
+Bạn thấy gì và điều gì xảy ra với các chỉnh sửa của bạn khi nhiều người cùng làm việc trên một bản vẽ. CadCraft Studio bắt đầu và tham gia phiên TeamWork ({{ui:Chia sẻ live}}, {{ui:Tham gia}}); trang này nói về chính bản vẽ.
 
 ## Mọi người cùng vẽ
 
@@ -60,7 +60,7 @@ Khóa thuộc về phiên: chúng kết thúc khi phiên kết thúc và không 
 
 ## Tham gia với cùng một tệp
 
-Nếu bạn đã mở đúng tệp mà máy chủ đã mở (từ một thư mục chia sẻ hoặc cùng một bản sao), hãy tham gia từ cửa sổ CadCraft của bạn trong Studio: mở bảng {{ui:Live}} và dùng {{ui:Nối tại đây}} với mã của máy chủ. Chỉ những thay đổi kể từ khi máy chủ mở tệp mới được truyền đi, nên một bản vẽ lớn sẵn sàng ngay. Nếu tệp của bạn là một tệp khác, bản vẽ của máy chủ thay thế nó trên màn hình của bạn (tệp của bạn vẫn giữ nguyên). Điều này chỉ hoạt động khi bản vẽ của bạn chưa thay đổi kể từ khi bạn mở nó.
+Nếu bạn đã mở đúng tệp mà máy chủ đã mở (từ một thư mục chia sẻ hoặc cùng một bản sao), hãy tham gia từ cửa sổ CadCraft của bạn trong Studio: mở bảng {{ui:TeamWork}} và dùng {{ui:Nối tại đây}} với mã của máy chủ. Chỉ những thay đổi kể từ khi máy chủ mở tệp mới được truyền đi, nên một bản vẽ lớn sẵn sàng ngay. Nếu tệp của bạn là một tệp khác, bản vẽ của máy chủ thay thế nó trên màn hình của bạn (tệp của bạn vẫn giữ nguyên). Điều này chỉ hoạt động khi bản vẽ của bạn chưa thay đổi kể từ khi bạn mở nó.
 
 ## Trợ lý trong một phiên live
 

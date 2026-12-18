@@ -1,13 +1,13 @@
 ---
-title: Live TeamWork bilan bitta chizmada birgalikda ishlash
-summary: CadCraft Studio dagi Live TeamWork seansida nima oʻzgaradi: boshqa odamlarning kursorlari va tanlovlari, kimdir tahrirlayotgan obyektlar, xostning qulflari, sizning ortga qaytarishingiz va bir xil tarmoqdagi brauzerdan qoʻshilish.
+title: TeamWork bilan bitta chizmada birgalikda ishlash
+summary: CadCraft Studio dagi TeamWork seansida nima oʻzgaradi: boshqa odamlarning kursorlari va tanlovlari, kimdir tahrirlayotgan obyektlar, xostning qulflari, sizning ortga qaytarishingiz va bir xil tarmoqdagi brauzerdan qoʻshilish.
 keywords: live, live teamwork, studio live, birga, hamkorlik, birgalikda tahrirlash, seans, jonli ulashish, qoʻshilish, kursor, ushlab turilgan, tahrirlanmoqda, qulf, livelock, liveunlock, livehold, qatlamni ushlab turish, hudud ushlab turish, ortga qaytarish, xost, yordamchi, bir xil fayl, koʻp odam, sekin, cheklov, kim oʻzgartirdi, soʻnggi tahrirlar, tahrirlar jurnali
 from: f43d5102
 ---
 
 ## Nimalarni oʻrganasiz
 
-Bir vaqtning oʻzida bir nechta odam bitta chizma ustida ishlaganda nimani koʻrasiz va tahrirlaringizga nima boʻlishi. CadCraft Studio Live TeamWork seansini boshlaydi va unga qoʻshiladi (Jonli ulashish, Qoʻshilish); bu sahifa chizmaning oʻzi haqida.
+Bir vaqtning oʻzida bir nechta odam bitta chizma ustida ishlaganda nimani koʻrasiz va tahrirlaringizga nima boʻlishi. CadCraft TeamWork TeamWork seansini boshlaydi va unga qoʻshiladi (Jonli ulashish, Qoʻshilish); bu sahifa chizmaning oʻzi haqida.
 
 ## Hamma bir vaqtda chizadi
 
@@ -60,7 +60,7 @@ Qulflar seansga tegishli: u tugaganda ular ham tugaydi va hech qachon faylda saq
 
 ## Bir xil fayl bilan qoʻshilish
 
-Agar siz xost ochgan aynan oʻsha faylni ochgan boʻlsangiz (umumiy jilddan yoki bir xil nusxadan), Studio dagi oʻz CadCraft oynangizdan qoʻshiling: {{ui:Live}} panelini oching va xostning kodi bilan {{ui:Bu yerga qoʻshilish}} dan foydalaning. Faqat xost uni ochganidan keyin qilingan oʻzgarishlar uzatiladi, shuning uchun katta chizma darhol tayyor boʻladi. Agar sizning faylingiz boshqa boʻlsa, xostning chizmasi uni ekraningizda almashtiradi (sizning faylingiz oʻz holicha qoladi). Bu faqat chizmangiz uni ochganingizdan beri oʻzgarmagan boʻlsagina ishlaydi.
+Agar siz xost ochgan aynan oʻsha faylni ochgan boʻlsangiz (umumiy jilddan yoki bir xil nusxadan), Studio dagi oʻz CadCraft oynangizdan qoʻshiling: {{ui:TeamWork}} panelini oching va xostning kodi bilan {{ui:Bu yerga qoʻshilish}} dan foydalaning. Faqat xost uni ochganidan keyin qilingan oʻzgarishlar uzatiladi, shuning uchun katta chizma darhol tayyor boʻladi. Agar sizning faylingiz boshqa boʻlsa, xostning chizmasi uni ekraningizda almashtiradi (sizning faylingiz oʻz holicha qoladi). Bu faqat chizmangiz uni ochganingizdan beri oʻzgarmagan boʻlsagina ishlaydi.
 
 ## Seansdagi yordamchilar
 

@@ -1,13 +1,13 @@
 ---
-title: Arbejd sammen om én tegning med Live TeamWork
-summary: Hvad der ændrer sig i CadCraft, når du er i en Live TeamWork-session fra CadCraft Studio: andres markører og valg, objekter som nogen redigerer, værtens låse, din egen fortryd, og at deltage fra en browser på samme netværk.
+title: Arbejd sammen om én tegning med TeamWork
+summary: Hvad der ændrer sig i CadCraft, når du er i en TeamWork-session fra CadCraft Studio: andres markører og valg, objekter som nogen redigerer, værtens låse, din egen fortryd, og at deltage fra en browser på samme netværk.
 keywords: live, live teamwork, studio live, sammen, samarbejd, samredigér, session, del live, deltag, markør, holdt, redigerer, lås, livelock, liveunlock, livehold, holdlag, holdområde, hængelås, fortryd, vært, assistent, samme fil, mange personer, langsom, grænse, hvem ændrede, seneste ændringer, redigeringslog
 from: f43d5102
 ---
 
 ## Hvad du lærer
 
-Hvad du ser, og hvad der sker med dine redigeringer, mens flere personer arbejder på én tegning samtidig. CadCraft Studio starter og deltager i Live TeamWork-sessionen (Del live, Deltag); denne side handler om selve tegningen.
+Hvad du ser, og hvad der sker med dine redigeringer, mens flere personer arbejder på én tegning samtidig. CadCraft Studio starter og deltager i TeamWork-sessionen (Del live, Deltag); denne side handler om selve tegningen.
 
 ## Alle tegner samtidig
 
@@ -60,7 +60,7 @@ Låse hører til sessionen: de ophører, når den slutter, og gemmes aldrig i fi
 
 ## Deltag med den samme fil
 
-Hvis du har åbnet præcis den fil, værten åbnede (fra en delt mappe eller den samme kopi), deltager du fra dit eget CadCraft-vindue i Studio: åbn panelet {{ui:Live}} og brug {{ui:Deltag her}} med værtens kode. Kun de ændringer, der er lavet, siden værten åbnede den, sendes, så en stor tegning er klar med det samme. Er din fil en anden, erstatter værtens tegning den på din skærm (din fil forbliver, som den er). Det virker kun, så længe din tegning er uændret, siden du åbnede den.
+Hvis du har åbnet præcis den fil, værten åbnede (fra en delt mappe eller den samme kopi), deltager du fra dit eget CadCraft-vindue i Studio: åbn panelet {{ui:TeamWork}} og brug {{ui:Deltag her}} med værtens kode. Kun de ændringer, der er lavet, siden værten åbnede den, sendes, så en stor tegning er klar med det samme. Er din fil en anden, erstatter værtens tegning den på din skærm (din fil forbliver, som den er). Det virker kun, så længe din tegning er uændret, siden du åbnede den.
 
 ## Assistenter i en live-session
 

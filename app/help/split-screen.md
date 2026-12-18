@@ -38,6 +38,8 @@ The line runs between the two places. A command goes on as you change panes, and
 
 The right pane shows the sheet; the left one still shows the model. Each pane keeps its own space, so you can draw on the model and watch the sheet's viewport follow.
 
+To use a second monitor instead, open a sheet or the model in a window of its own: see [A sheet in a window of its own](topic:sheets-and-viewports).
+
 ## Several drawings in one window
 
 1. Open a drawing. Then open another (or press {{ui:New}}).

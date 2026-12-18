@@ -4,8 +4,12 @@
  * (DOM-free). CANONICAL COPY: CadCraft keeps a byte-identical copy (cadcraft/dev/params.js; its test
  * checks it) — change both or neither. Imports only ./expr.js.
  *
- *   params = { vars: [{ name, expr, note?, from?, slider?, fav?, scale? }], links: [{ target, expr }], shared? }
+ *   params = { vars: [{ name, expr, note?, from?, slider?, fav?, scale?, measure? }], links: [{ target, expr }], shared? }
  *
+ *   `measure` (0.16 MW.899, written only when set) marks a size measured on the part: { kind: 'distance' | 'length' |
+ *            'diameter' | 'radius' | 'angle', a: Ref, b?: Ref } (PartCraft params-measure.js works it out again after a
+ *            rebuild). `expr` holds the last number, `from` is measured. It is never driving: nothing here gives it
+ *            another value. A reader that does not know the key builds from the number.
  *   `fav` (true, written only when set) marks a favourite (0.14 MW.227).
  *   `scale` (false, written only when set) marks a size that Keeps its value when a configuration is made by a factor; absent = Scales
  *            (0.14 MW.378; a reader that does not know the key ignores it).
@@ -50,7 +54,26 @@ export const emptyParams = () => ({ vars: [], links: [] });
 export const hasParams = (p) => !!p && ((p.vars && p.vars.length) || (p.links && p.links.length) || !!p.shared || !!p.precise);
 export const varByName = (p, name) => p.vars.find((v) => v.name === name) || null;
 export const linkFor = (p, key) => p.links.find((l) => l.target === key) || null;
-export const isDriving = (v) => literal(v.expr) !== null;
+export const isDriving = (v) => !v.measure && literal(v.expr) !== null;
+export const MEASURE_KINDS = Object.freeze(['distance', 'length', 'diameter', 'radius', 'angle']);
+/** Untrusted `measure` → a clean copy, or null. */
+export function cleanMeasure(raw) {
+  if (!raw || typeof raw !== 'object' || !MEASURE_KINDS.includes(raw.kind)) return null;
+  const name = (n) => typeof n === 'string' && /^[A-Za-z0-9_.:@~#|?-]{1,400}$/.test(n);
+  const ref = (r) => {
+    if (!r || typeof r !== 'object' || !name(r.name) || !Array.isArray(r.at) || r.at.length !== 3 || !r.at.every((x) => Number.isFinite(x) && Math.abs(x) <= 1e7)) return null;
+    const at = [...r.at];
+    if (r.kind === undefined) return { name: r.name, at };
+    if (r.kind === 'vertex') return { kind: 'vertex', name: r.name, at };
+    if (r.kind !== 'edge' || !Array.isArray(r.faces) || r.faces.length !== 2 || !r.faces.every(name)) return null;
+    return { kind: 'edge', name: r.name, faces: [...r.faces], at, ...(r.pt === 'mid' || r.pt === 'center' ? { pt: r.pt } : {}) };
+  };
+  const a = ref(raw.a), b = raw.b === undefined ? undefined : ref(raw.b);
+  if (!a || b === null || ((raw.kind === 'distance' || raw.kind === 'angle') && !b)) return null;
+  return b ? { kind: raw.kind, a, b } : { kind: raw.kind, a };
+}
+/** The sentence that refuses a new value for a measured variable, or null. */
+export const measuredRefusal = (p, name) => (varByName(p, name)?.measure ? tr('param.measured_refused', { name }) : null);
 /** The shared file's variables a local one does not stand in front of. */
 export function sharedOnly(p) {
   const list = p?.shared?.vars;
@@ -217,6 +240,8 @@ export function readParams(raw, { targetKeys = null } = {}) {
     if (slider) g.slider = slider;
     if (v.fav === true) g.fav = true;
     if (v.scale === false) g.scale = false;
+    const measure = cleanMeasure(v.measure);   // 0.16 MW.899
+    if (measure && literal(g.expr) !== null) { g.measure = measure; if (g.from?.kind !== 'measured') g.from = { kind: 'measured' }; delete g.slider; }
     out.vars.push(g);
   }
   const seen = new Set();
@@ -375,7 +400,10 @@ export function drivingBehind(p, src) {
  */
 function solveBack(p, src, value, prefer, label) {
   const behind = drivingBehind(p, src);
-  if (!behind.length) return { ok: false, error: tr('param.fixed_expression_change_equation', { label, src }), choices: [] };
+  if (!behind.length) {
+    const held = (parse(src).uses || []).map((n) => measuredRefusal(p, n)).find(Boolean);   // 0.16 MW.899
+    return { ok: false, error: held || tr('param.fixed_expression_change_equation', { label, src }), choices: [] };
+  }
   let name = prefer;
   if (name && !behind.includes(name)) return { ok: false, error: tr('param.does_not_depend', { label, name }), choices: behind };
   if (!name) {
@@ -452,6 +480,7 @@ export function driveBack(p, adapter, doc, key, value, { prefer = null } = {}) {
 export function driveVar(p, name, value, { prefer = null } = {}) {
   const v = varByName(p, name);
   if (!v) return { ok: false, error: tr('param.there_no_parameter_called', { name }) };
+  const held = measuredRefusal(p, name); if (held) return { ok: false, error: held };
   const refused = preciseRefusal(p, name); if (refused) return { ok: false, error: refused };
   if (isDriving(v)) { const from = v.expr; v.expr = formatNumber(value); return { ok: true, var: name, from, to: v.expr }; }
   const r = solveBack(p, v.expr, value, prefer, name);
@@ -475,6 +504,9 @@ export function setVar(p, name, expr, { note, rename, from, slider, fav, scale }
       if (refused) return { ok: false, error: refused }; }
   }
   let v = varByName(p, rename ?? name);
+  if (v?.measure && String(expr) !== v.expr) return { ok: false, error: tr('param.measured_refused', { name: v.name }) };   // 0.16 MW.899
+  if (v?.measure && from !== undefined) from = undefined;
+  if (v?.measure && slider !== undefined) slider = undefined;
   if (rename !== undefined && rename !== name) {
     if (!v) return { ok: false, error: tr('param.there_no_parameter_called_2', { rename }) };
     const bad = nameProblem(name, p, v);
@@ -579,7 +611,8 @@ export function readDesignTable(csv, p) {
       const s = sourceAt.get(m[1]) || {};
       s[m[2] ? ({ note: 'how' })[m[2].trim().toLowerCase()] || m[2].trim().toLowerCase() : 'kind'] = j + (named ? 1 : 0);
       sourceAt.set(m[1], s);
-    } else if (varByName(p, c)) { cols.push(c); valueAt.push(j + (named ? 1 : 0)); }
+    } else if (measuredRefusal(p, c)) return { ok: false, error: measuredRefusal(p, c) };   // 0.16 MW.899
+    else if (varByName(p, c)) { cols.push(c); valueAt.push(j + (named ? 1 : 0)); }
     else return { ok: false, error: tr('param.design_table_has_column', { c: text(c, 40) }) };
   }
   const sources = new Map();
@@ -626,5 +659,5 @@ export function splitCsv(line, seps = ',;\t') {
 
 /** Overrides as variable edits (a design-table row made permanent, or CLI --set name=value). */
 export function applyOverrides(p, overrides) {
-  for (const [n, v] of overrides) { const w = varByName(p, n); if (!w) throw new Error(tr('param.there_no_parameter_called_3', { n })); w.expr = formatNumber(v); }
+  for (const [n, v] of overrides) { const w = varByName(p, n); if (!w) throw new Error(tr('param.there_no_parameter_called_3', { n })); if (w.measure) throw new Error(measuredRefusal(p, n)); w.expr = formatNumber(v); }
 }

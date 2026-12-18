@@ -672,5 +672,18 @@
   "check.no-part": "{tag}-এর কোনো যন্ত্রাংশ নেই: প্রস্তুতকারক বা যন্ত্রাংশ নম্বর নেই, এবং ক্যাটালগ লাইনও নেই (/{place})",
   "check.part-unused": "ক্যাটালগ লাইন {type}: কোনো ডিভাইস এটি ব্যবহার করছে না",
   "level.info": "নোট",
-  "done.check.notes": "{n}টি নোট।"
+  "done.check.notes": "{n}টি নোট।",
+  "set.termlook": "Look of new terminals",
+  "look.circle": "Circle",
+  "look.box": "Box",
+  "prop.look": "Terminal look",
+  "prop.termtype": "Terminal type",
+  "prop.termtypetext": "Type (own words)",
+  "prompt.termtype": "Terminal type",
+  "termtype.feed": "Feed-through",
+  "termtype.ground": "Ground",
+  "termtype.neutral": "Neutral",
+  "termtype.fuse": "Fuse",
+  "termtype.disconnect": "Disconnect",
+  "termtype.sensor": "Sensor"
 }

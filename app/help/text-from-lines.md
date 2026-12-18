@@ -6,7 +6,7 @@ order: 139
 keywords: txtrecover, txtteach, exploded text, text to lines, recover text, ocr, lettering, loose lines, pdf text, shx, letters as lines, text recognition, outlines
 ---
 
-Some drawings and imported PDF pages have their lettering as loose lines and arcs: it looks like text but cannot be edited or searched. {{cmd:TXTRECOVER}} reads it back into text. Everything happens on your computer; nothing is sent anywhere.
+Some drawings and imported PDF pages have their lettering as loose lines and arcs: it looks like text but cannot be edited or searched. {{cmd:TXTRECOVER}} reads it back into text. Everything happens on your computer; the drawing is not sent anywhere.
 
 ## Read the lettering
 
@@ -23,6 +23,18 @@ Accept puts single-line text where each line of lettering was, with its height a
 - The [SHX fonts you have loaded](topic:shx-fonts), for single-line lettering. CadCraft comes with no SHX font.
 - The letters you have taught it.
 
+## Fonts CadCraft does not know
+
+Text recognition, and the reading of solid fills described below, are in the lab build (0.16).
+
+A line of lettering that the letter shapes do not read well (another font, for example) is drawn on your computer and read by text recognition. Such a text is marked {{ui:Text recognition}} in the list, with how sure the reading is. Check it like any other text. The first time, the browser loads the recognition engine and its language data from CadCraft's own site (a few megabytes); the picture it reads stays on your computer. It reads English, and your interface language where CadCraft has recognition data for it. A lone single shape, and a line holding a letter you taught, are left to the letter shapes.
+
+Without a connection, before the engine has been loaded once, only the letter shapes are compared and the command says so.
+
+## Text from a PDF
+
+{{cmd:PDFIMPORT}} brings lettering that the PDF holds as outlines in as solid fills. The import says when many small outlines look like lettering. Select them (or everything imported) and run `TXTRECOVER`: filled letters are read too.
+
 ## Teach your own letters
 
 For hand-drawn or unusual single-line lettering, teach each letter once:
@@ -36,8 +48,8 @@ Run `TXTRECOVER` on the rest. Taught letters are kept in this browser only. The 
 ## What it cannot read
 
 - Joined (script) handwriting, and letters that touch or overlap each other.
-- Hatched or filled lettering, and pictures of text (a scanned page): only lines, arcs, circles, polylines, splines and ellipses are read.
+- Hatched lettering and pictures of text (a scanned page): only lines, arcs, circles, polylines, splines, ellipses and solid fills are read.
 - A word made only of strokes that a line, a box or a ring would also make (such as `I`, `O` or `---` on their own) is left alone.
-- A letter drawn very differently from every font and taught letter.
+- Lettering that neither the letter shapes nor text recognition can make out. At most 120 doubtful lines go to text recognition in one run.
 
 At most 4000 objects are read at a time; the command says when more were selected. Check the text before relying on it, above all 0 and O, 1, I and l.

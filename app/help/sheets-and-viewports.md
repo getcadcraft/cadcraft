@@ -3,7 +3,7 @@ title: Set up a sheet with a title block and viewports
 summary: Make a sheet (layout) with a border and title block, set the viewport scale, add a second viewport for a detail, and fill in the title block.
 section: tasks
 order: 120
-keywords: 3d viewport, viewport view, front view, isometric viewport, shaded viewport, vp3d, adjust viewport, fade viewport, grey viewport, brightness, contrast, saturation, hue, imageadjust, iad, editfade, fade the rest, hide the rest, dim other viewports, refedit fade, copy layout, move layout, reorder layout tabs, rename layout, delete layout, duplicate sheet, -layout, layout, sheet, paper space, viewport, mview, vpview, makeviewport, mkvp, make viewport, rectangle, right-click, title block, scale, paper size, border, vports, plot scale, mspace, pspace, model space, enter viewport, double-click viewport
+keywords: new window, open in a new window, second window, second monitor, two monitors, 3d viewport, viewport view, front view, isometric viewport, shaded viewport, vp3d, adjust viewport, fade viewport, grey viewport, brightness, contrast, saturation, hue, imageadjust, iad, editfade, fade the rest, hide the rest, dim other viewports, refedit fade, copy layout, move layout, reorder layout tabs, rename layout, delete layout, duplicate sheet, -layout, layout, sheet, paper space, viewport, mview, vpview, makeviewport, mkvp, make viewport, rectangle, right-click, title block, scale, paper size, border, vports, plot scale, mspace, pspace, model space, enter viewport, double-click viewport
 ---
 
 ## What you will make
@@ -185,6 +185,21 @@ The {{ui:Layers}} panel gets one more button on each row, and a line above the l
 The layer disappears from that viewport only. Click again to thaw it; {{key:Mod+Z}} undoes either. For several layers or viewports at once, type `VPLAYER`: `F` (Freeze) or `T` (Thaw), the layer names (`A-*` takes every layer starting with A-), then `C` (Current), `A` (All) or `S` (Select). `VPLAYER` `V` (Vpvisdflt) picks layers that new viewports start frozen in.
 
 A layer can also look different in one viewport. With the viewport selected, set the color, linetype, lineweight or transparency on the layer's second line in the {{ui:Layers}} panel, or use `VPLAYER` `C` (Color), `L` (Linetype), `LW` (LWeight) or `TR` (TRansparency). `R` (Reset) takes them off. See [Viewport class and layer overrides](topic:viewport-overrides).
+
+## A sheet in a window of its own
+
+This is in the lab build (0.16).
+
+With two monitors you can have the model on one and a sheet on the other. Right-click a sheet tab (or the Model tab) at the bottom of the drawing and choose {{ui:Open in a new window}}. From the keyboard, move to the tab and press the menu key or Shift+F10.
+
+The new window shows that sheet with its own command line, toolbar, zoom and pan. It has no side panels, so the sheet gets the room. Its toolbar is one row of the classic bars, whatever layout the main window uses; scroll it sideways to reach the rest. It works on the same drawing as the main window:
+
+- An edit in either window shows in the other at once, including through the viewports.
+- There is one undo history. Undo in either window takes back the last change, whichever window made it.
+- When both windows show the same sheet, they share the selection. The clipboard is always shared, so you can copy in one window and paste in the other.
+- Opening, saving and closing drawings ({{ui:New}}, {{ui:Open}}, {{ui:Save}}, {{ui:Save as}}, {{ui:Close}}) stay in the main window. Closing the main window closes the other one, and so does switching the main window to another drawing. A window whose sheet is deleted closes too.
+
+The window reopens where you last left it. If nothing opens, the browser has blocked the new window: allow pop-ups for this site and choose the menu entry again.
 
 ## More sheets
 

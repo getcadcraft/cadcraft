@@ -40,7 +40,7 @@ const typeCmd = async (s, wait = 150) => { await page.evaluate(() => document.qu
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 const idle = () => page.waitForFunction(() => !window.cadcraft.engine.busy, null, { timeout: 15000 });
 const scanned = () => page.evaluate(async () => {
-  const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js');
+  const M = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/model.js');
   const m = M.scan(window.cadcraft.doc);
   return { sheets: m.sheets.length, devices: m.devices.map((d) => ({ sym: d.sym, tag: d.tag, place: d.place, attrs: d.attrs, id: d.id })), wires: m.wires.length, wirenos: m.wirenos.map((w) => w.value) };
 });
@@ -65,19 +65,19 @@ try {
   await page.evaluate(() => { try { localStorage.removeItem('cc-addon:cadcraft:electrical:settings'); } catch { /* fine */ } });
   await openLab();
   const terms = () => page.evaluate(async () => {
-    const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js');
+    const M = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/model.js');
     return M.scan(window.cadcraft.doc).devices.filter((d) => d.role === 'terminal').map((d) => ({ id: d.id, tag: d.tag, no: d.attrs.P1, levels: d.attrs.LEVELS || '' }));
   });
   const report = (fn) => page.evaluate(async (f) => {
-    const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js');
-    const R = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/reports.js');
+    const M = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/model.js');
+    const R = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/reports.js');
     const m = M.scan(window.cadcraft.doc);
     const r = f === 'T' ? R.terminalPlan(m) : R.partsList(m);
     return { rows: r.rows, csv: R.toCsv(r).split('\r\n')[0] };
   }, fn);
   const checks = () => page.evaluate(async () => {
-    const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js');
-    const C = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/checks.js');
+    const M = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/model.js');
+    const C = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/checks.js');
     return C.runChecks(window.cadcraft.doc, M.scan(window.cadcraft.doc)).map((c) => c.code + ': ' + c.message);
   });
 
@@ -117,7 +117,7 @@ try {
   await typeCmd('U'); await idle();
   ok((await terms()).map((x) => x.no).sort().join() === '1,3,4.1,4.2,4.3', 'Renumber is one undo step', JSON.stringify((await terms()).map((x) => x.no)));
   console.log('\n== save and reopen');
-  const kept = await page.evaluate(async () => { const s = window.cadcraft.doc; const M = await import('/assets/apps/cadcraft/0.15/addons/electrical/lib/model.js'); return M.scan(s).devices.length; });
+  const kept = await page.evaluate(async () => { const s = window.cadcraft.doc; const M = await import('/assets/apps/cadcraft/0.15.1/addons/electrical/lib/model.js'); return M.scan(s).devices.length; });
   ok(kept === 5, 'five terminals in the drawing', String(kept));
   ok(!problems.length, 'no console errors', problems.slice(0, 5).join(' | '));
 } catch (err) {
