@@ -22,7 +22,7 @@ export function scanLoose(doc, ids = null, styleName = currentName(doc)) {
 }
 
 /** Is the number what the dimension itself will say at this scale (to the digits written)? */
-const sameNumber = (f, scale) => f.value != null && Math.abs(f.value - f.measured * scale) <= 0.5001 * 10 ** -f.decimals + 2e-4 * f.measured * scale;
+const sameNumber = (f, scale) => f.kind === 'angular' ? Math.abs(f.value - f.measured) <= 0.5001 * 10 ** -f.decimals + 1e-9 : f.value != null && Math.abs(f.value - f.measured * scale) <= 0.5001 * 10 ** -f.decimals + 2e-4 * f.measured * scale;
 
 /** Will this find keep the number as typed (an override) instead of measuring? */
 export function keepsText(f, scale) {
@@ -39,8 +39,19 @@ export function dimFor(doc, f, { style = currentName(doc), layer = layerForNew(d
   const e = {
     type: 'dim', kind: f.kind, layer, color: doc.current.color, ...doc.currentStyle(), st, ...(isStandard(style) ? {} : { dimstyle: style }),
     p1: { ...f.p1 }, loc: { ...f.loc }, text: keepsText(f, factor) ? f.text : '',
-    ...(f.kind === 'radius' || f.kind === 'diameter' ? { c: { ...f.c } } : { p2: { ...f.p2 }, ...(f.kind === 'linear' ? { rot: f.rot } : {}) }),
+    ...(f.kind === 'radius' || f.kind === 'diameter' ? { c: { ...f.c } }
+      : f.kind === 'angular' ? { c: { ...f.c }, p2: { ...f.p2 } }
+        : f.kind === 'ordinate' ? { c: { ...f.c }, axis: f.axis, rot: f.rot || 0 }
+          : { p2: { ...f.p2 }, ...(f.kind === 'linear' ? { rot: f.rot } : {}) }),
   };
+  if (f.kind === 'angular') {   // the angle style writes the digits the old number had; one it cannot match (minutes and seconds) keeps the text
+    if (e.text === '') {
+      const shows = () => Number(formatMeasure(e).replace(/[^\d.,]/g, '').replace(',', '.'));
+      if (!(Math.abs(shows() - f.value) < 1e-9)) st.adec = f.decimals;
+      if (!(Math.abs(shows() - f.value) < 1e-9)) e.text = f.text;
+    }
+    return e;
+  }
   if (e.text === '' && (st.lunit ?? 2) === 2) {
     const shown = Number(formatMeasure(e).replace(/[^\d.,]/g, '').replace(',', '.'));
     if (!(Math.abs(shown - f.value) < 1e-9)) st.dec = f.decimals;
@@ -98,7 +109,7 @@ export function applyRebuild(doc, result, { picked, style, layer, scale = result
 export function summary(result, scale = result.scale || 1) {
   const n = result.finds.length;
   if (!n) return t('dimreb.none', { looked: result.stats.looked });
-  const kinds = ['linear', 'aligned', 'radius', 'diameter'].filter((k) => result.stats.kinds[k]).map((k) => result.stats.kinds[k] + ' ' + t('dimreb.kind.' + k).toLowerCase()).join(', ');
+  const kinds = ['linear', 'aligned', 'radius', 'diameter', 'angular', 'ordinate'].filter((k) => result.stats.kinds[k]).map((k) => result.stats.kinds[k] + ' ' + t('dimreb.kind.' + k).toLowerCase()).join(', ');
   const doubtful = result.finds.filter((f) => doubtAt(f, scale)).length;
   return t('dimreb.found', { n, kinds, doubtful });
 }
@@ -111,7 +122,7 @@ export function sizeWords(doc, result, style = currentName(doc)) {
   const n = (v) => String(Number(v.toPrecision(3)));
   return h > 0 && now > 0 && (now / h > 1.6 || h / now > 1.6) ? t('dimreb.size.note', { old: n(h), now: n(now) }) : '';
 }
-export const rowWords = (f, scale) => t('dimreb.row', { kind: t('dimreb.kind.' + f.kind), number: f.text, measured: String(Number(f.measured.toPrecision(6))) });
+export const rowWords = (f, scale) => t('dimreb.row', { kind: t('dimreb.kind.' + f.kind), number: f.text, measured: String(Number(f.measured.toPrecision(6))) + (f.kind === 'angular' ? '°' : '') });
 export const madeWords = (r) => t('dimreb.made', { n: r.made.length }) + (r.moved ? ' ' + t('dimreb.moved', { n: r.moved }) : r.removed ? ' ' + t('dimreb.removed', { n: r.removed }) : '') + (r.locked ? ' ' + t('dimreb.locked', { n: r.locked }) : '');
 
 def('DIMREBUILD', ['DIMRB'], async (c) => {
@@ -131,4 +142,4 @@ def('DIMREBUILD', ['DIMRB'], async (c) => {
   c.print(madeWords(applyRebuild(c.doc, result, { picked, scale })));
   c.host.setSelection?.(new Set());
   c.host.redraw?.();
-}, { noRepeat: true, keepSelection: true, help: () => t('dimreb.help') });
+}, { noRepeat: true, keepSelection: true, help: () => t('dimreb.help.v2') });

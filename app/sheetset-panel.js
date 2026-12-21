@@ -19,7 +19,7 @@
 
 import {
   readSheetSet, writeSheetSet, newSheetSet, allSheets, sheetLabel, findSheet, findSubset, addSheet, removeSheet, moveSheet,
-  updateSheet, addSubset, renameSubset, removeSubset, renumber, setProperties, commonProps, setProps, renumberSheets, moveSheets, removeSheets, MULTI_FIELDS, layoutNameFor, EXT, SheetSetError, numberByRule, ruleProblem, setSupportFolder, supportPath,
+  updateSheet, addSubset, renameSubset, removeSubset, renumber, setProperties, commonProps, setProps, renumberSheets, moveSheets, removeSheets, MULTI_FIELDS, layoutNameFor, EXT, SheetSetError, numberByRule, ruleProblem, setSupportFolder, setSupportOutside, supportPath,
 } from './sheetset.js';
 import { layoutsIn, publishSet, updateDrawings, openDrawing, addSheetList } from './sheetset-io.js';
 import { saveDwg } from './dwg-save.js';
@@ -38,7 +38,7 @@ export function folderFromHandle(dir) {
     return { d, name: parts[parts.length - 1] };
   };
   return {
-    name: dir.name, writable: true,
+    name: dir.name, writable: true, handle: dir,
     async read(path) { const { d, name } = await walk(path); return new Uint8Array(await (await (await d.getFileHandle(name)).getFile()).arrayBuffer()); },
     async write(path, data) {
       const { d, name } = await walk(path, true);
@@ -84,7 +84,7 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet, 
   const canPickFolder = typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
 
   // ---- dialogs ----
-  function formDialog({ title, text = '', fields, okLabel = t('sheetset.ok') }) {
+  function formDialog({ title, text = '', fields, okLabel = t('sheetset.ok'), extra = null }) {
     return new Promise((done) => {
       const inputs = fields.map((f) => {
         const id = 'cc-ss-' + f.key;
@@ -96,10 +96,12 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet, 
       });
       let result = null;
       const form = el('form', { method: 'dialog', className: 'cc-ss-form' }, text ? el('p', { className: 'cc-ask-text' }, text) : null, ...inputs,
+        ...(extra ? [el('p', { className: 'cc-ss-extra' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'choose' } }, el('i', { className: 'bi bi-folder2-open', 'aria-hidden': 'true' }), ' ' + extra.label), extra.hint ? el('small', { className: 'cc-note' }, ' ' + extra.hint) : null)] : []),
         el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { key: 'cancel' } }, t('sheetset.cancel')), el('button', { type: 'submit', className: 'btn-plot btn-sm-cc', dataset: { key: 'ok' } }, okLabel)));
       const dlg = el('dialog', { className: 'cc-dialog cc-ss-dialog', 'aria-labelledby': 'cc-ss-h' }, el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-ss-h' }, title)), form);
       form.addEventListener('submit', (e) => { e.preventDefault(); result = Object.fromEntries([...form.querySelectorAll('[data-key]')].filter((x) => x.tagName !== 'BUTTON').map((x) => [x.dataset.key, x.value])); dlg.close(); });
       form.querySelector('[data-key="cancel"]').addEventListener('click', () => dlg.close());
+      form.querySelector('[data-key="choose"]')?.addEventListener('click', () => { result = { choose: '1' }; dlg.close(); });   // MW.1177: the picker needs this click
       dlg.addEventListener('close', () => { dlg.remove(); done(result); });
       root.append(dlg);
       dlg.showModal();
@@ -162,6 +164,7 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet, 
     for (const n of r.notes) print('  ' + n);
     if (!state.writable) print(t('sheetset.readonly'));
     render();
+    paintSupport();   // MW.1177: an outside folder that needs the click again shows its line at once
     return true;
   }
   async function chooseSetFile(folder) {
@@ -212,6 +215,7 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet, 
   }
   function closeSet() {
     Object.assign(state, { set: null, folder: null, setFile: '', undo: [], redo: [], sel: null, ids: [], anchor: null, unsaved: false });
+    try { support()?.attach(null, null, ''); } catch { /* no support folder */ }   // MW.1177: the set's folder goes with the set; your own stays
     render();
   }
   function downloadSet() {
@@ -510,13 +514,28 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet, 
   const supNote = el('div', { className: 'cc-note cc-ss-support', 'data-ss-support': '', 'aria-live': 'polite', hidden: true });
   sec.querySelector('[data-sheetset-foot]')?.after(supNote);
   let supChange = null;
+  const hasSupport = () => !!(state.set?.supportFolder || state.set?.supportOutsideV1);
+  const supKey = () => (state.folder?.name || '') + '/' + (state.setFile || '');
+  const attachSupport = (sf) => sf.attach(state.set, state.folder, supKey());
   function paintSupport() {
     const sf = support();
-    if (!sf || !state.set?.supportFolder) { supNote.hidden = true; supNote.replaceChildren(); return; }
-    sf.attach(state.set, state.folder);
+    const own = sf?.ownState?.();
+    const waiting = !!(own?.pending === 'permission');
+    if (!sf || (!hasSupport() && !waiting)) { supNote.hidden = true; supNote.replaceChildren(); return; }
+    if (hasSupport()) attachSupport(sf);
     const st = sf.state();
+    if (!hasSupport()) {   // only your own folder is waiting for permission
+      supNote.replaceChildren(el('div', { 'data-ss-support-pending': '' }, t('support.pending.permission', { name: own.name }) + ' ',
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ss-support-grant': '', onclick: supportGrant }, t('support.pending.button'))));
+      supNote.hidden = false; return;
+    }
     const kinds = st.kinds.filter((k) => st.counts[k]).map((k) => t('support.k.' + k) + ' ' + st.counts[k]);
-    const parts = [el('div', { 'data-ss-support-head': '' }, st.loaded ? (st.entries.length ? t('support.panel.head', { path: st.path, n: st.entries.length }) : t('support.panel.empty', { path: st.path })) : st.path)];
+    const parts = [el('div', { 'data-ss-support-head': '' }, st.loaded && st.path && !st.pending ? (st.entries.length ? t('support.panel.head', { path: st.path, n: st.entries.length }) : t('support.panel.empty', { path: st.path })) : (st.path || state.set.supportOutsideV1))];
+    if (st.outside || state.set.supportOutsideV1) parts.push(el('div', { 'data-ss-support-outside': '' }, t('support.panel.outside', { name: state.set.supportOutsideV1 }) + (sf.canPick() ? '' : ' ' + t('support.nopicker'))));
+    if (st.pending === 'permission') parts.push(el('div', { 'data-ss-support-pending': '' }, t('support.pending.permission', { name: state.set.supportOutsideV1 || own?.name || '' }) + ' ',
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ss-support-grant': '', onclick: supportGrant }, t('support.pending.button'))));
+    if (st.pending === 'choose') parts.push(el('div', { 'data-ss-support-pending': '' }, t('support.pending.choose', { name: st.expected || state.set.supportOutsideV1 }) + ' ',
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ss-support-choose': '', onclick: supportChoose }, t('support.choose'))));
     if (kinds.length) parts.push(el('div', { 'data-ss-support-kinds': '' }, kinds.join(' · ')));
     if (st.entries.length) parts.push(el('ul', { className: 'cc-ss-support-files', 'data-ss-support-files': '' }, ...st.entries.map((e) => el('li', { dataset: { kind: e.kind } }, e.name))));
     if (st.scripts !== 'none') parts.push(el('div', { 'data-ss-support-scripts': '' }, t('support.panel.scripts.' + st.scripts)));
@@ -529,20 +548,51 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet, 
     supNote.hidden = false;
   }
   async function supportDlg() {
-    const v = await formDialog({ title: t('support.set.title'), text: t('support.set.text'), fields: [{ key: 'path', label: t('support.set.field'), value: state.set.supportFolder || '', hint: t('support.set.hint'), max: 255 }] });
+    const sf0 = support();
+    const v = await formDialog({ title: t('support.set.title'), text: t('support.set.text'), fields: [{ key: 'path', label: t('support.set.field'), value: state.set.supportFolder || '', hint: t('support.set.hint'), max: 255 }],
+      extra: sf0 ? { label: t('support.choose'), hint: sf0.canPick() ? t('support.choose.hint') : t('support.nopicker') } : null });
     if (!v) return;
+    if (v.choose) { await supportChoose(); return; }
     const raw = String(v.path || '').trim(), p = supportPath(raw);
     if (raw && !p) { print(t('support.set.bad')); return; }
+    if (!raw && state.set.supportOutsideV1) { supChange = null; edit(setSupportOutside(state.set, ''), t('support.set.off')); paintSupport(); return; }
     if (p === (state.set.supportFolder || '')) return;
     supChange = null;
     edit(setSupportFolder(state.set, p), p ? t('support.set.done', { path: p }) : t('support.set.off'));
     const sf = support();
-    if (p && sf) { sf.attach(state.set, state.folder); await sf.load(); paintSupport(); }
+    if (p && sf) { attachSupport(sf); await sf.load(); paintSupport(); }
+  }
+  /** A folder anywhere (MW.1177): outside the set's folder the set file keeps only its name; inside it, the path as before. */
+  async function supportChoose() {
+    const sf = support();
+    if (!sf || !state.set) return;
+    const pick = await sf.chooseOutside();
+    if (!pick) return;
+    supChange = null;
+    let rel = null;
+    try { rel = state.folder?.handle?.resolve ? await state.folder.handle.resolve(pick.handle) : null; } catch { rel = null; }
+    if (Array.isArray(rel) && rel.length) {   // it is inside the set's folder after all: the path, as the field does
+      const p = supportPath(rel.join('/'));
+      edit(setSupportFolder(state.set, p), t('support.set.done', { path: p }));
+      attachSupport(sf); await sf.load(); paintSupport(); return;
+    }
+    edit(setSupportOutside(state.set, pick.folder.name), t('support.outside.done', { name: pick.folder.name }));
+    attachSupport(sf);
+    await sf.useOutside(pick);
+    paintSupport();
+  }
+  /** The click that lets the browser ask for permission again (never asked on its own). */
+  async function supportGrant() {
+    const sf = support();
+    if (!sf) return;
+    await sf.grant();
+    supChange = null;
+    paintSupport();
   }
   async function supportReload() {
     const sf = support();
-    if (!sf || !state.set?.supportFolder) { print(t('support.none')); return; }
-    sf.attach(state.set, state.folder);
+    if (!sf || !hasSupport()) { print(t('support.none')); return; }
+    attachSupport(sf);
     supChange = null;
     const r = await sf.load();
     if (r?.ok) { sf.intoDoc(); print(t('support.reloaded')); }
@@ -552,7 +602,7 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet, 
   /** Checked on focus, as linked drawings are: has a file of the folder changed since it was read? */
   async function supportCheck() {
     const sf = support();
-    if (!sf || !state.set?.supportFolder || !sf.state().loaded) return;
+    if (!sf || !hasSupport() || !sf.state().loaded) return;
     try { supChange = await sf.check(); } catch { supChange = null; }
     paintSupport();
   }
@@ -730,5 +780,5 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet, 
   tree.addEventListener('dragend', () => { drag = null; for (const x of tree.querySelectorAll('.is-drop')) x.classList.remove('is-drop'); });
 
   render();
-  return { state, render, openFromFolder, focus: () => { sec.scrollIntoView?.({ block: 'nearest' }); (tree.querySelector('[tabindex="0"]') || menu?.querySelector('summary'))?.focus(); }, actions };
+  return { state, render, paintSupport: () => { try { paintSupport(); } catch { /* a repaint of a note */ } }, openFromFolder, focus: () => { sec.scrollIntoView?.({ block: 'nearest' }); (tree.querySelector('[tabindex="0"]') || menu?.querySelector('summary'))?.focus(); }, actions };
 }

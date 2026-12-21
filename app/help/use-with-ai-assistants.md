@@ -90,6 +90,14 @@ claude plugin marketplace add /path/to/the/plugin/folder
 claude plugin install cadcraft@cadcraft-kit
 ```
 
+In the lab build the kit's skills also find themselves. Start your coding assistant in the kit folder and it already has them: the kit holds a real copy of each skill in `.agents/skills`, the folder several assistants read. For a project of your own, run this from the kit folder:
+
+```sh
+node install-skill.mjs --project /path/to/your/project --all
+```
+
+It writes the skills to `.agents/skills` in that project (leave out the folder to use the current one; use `--skill <name>` for one skill instead of `--all`). Add `--for claude` and it writes `.claude/skills` as well. A file that is already there and equal is left alone; one that differs is refused unless you add `--force`. `--project` cannot be combined with `--dir`. We have not tried this with each assistant on a real install, so check yours picks the skills up.
+
 :::note
 The package you can download today (0.15.0) has an earlier `setup`: it takes `--client`, `--yes`, `--dry-run` and `--list`. `--all`, `--update`, `--skills`, `--no-auto-update` and the last six apps are in the lab and are not in that package yet; it answers `Unknown option` to the new ones.
 :::
@@ -118,6 +126,16 @@ What you have not decided is kept in this browser, not in the file, and offered 
 - **You know when one is connected.** A button in the app bar names the assistant while it is connected. Click it to see what it may do, or to **Disconnect** it.
 - **Activity.** {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Assistants}} › {{ui:Activity}} lists every call: when, which tool, done or refused, and the undo step it made. {{ui:Save the log}} keeps a copy.
 
+## The Ask box: Quick or Thorough
+
+When your own model answers the Ask box (your key, or a model on your computer), two buttons sit beside {{ui:Send}}: **Quick** and **Thorough**. Quick is the start value, and the box remembers your choice in this browser.
+
+- **Quick** keeps a question to a few tool steps (at most 6, or your own limit when that is lower), asks for no extended reasoning and takes no picture.
+- **Thorough** uses your own step limit and, where the model has it, asks the provider for extended reasoning. Reasoning costs more tokens, so the worst-case cost the limits check before each call includes it. A model that refuses the setting is asked again without it, and a model on your computer is never sent it.
+- **The check by sight (Thorough only).** After a question that changed the drawing, CadCraft takes one picture of the view and sends it to your model with the question, so the model can see whether the result is what you asked. If not, it corrects it with the same tools (permissions, the activity log and Undo apply as for any change), and the box takes a second picture. It stops after 2 rounds. The line under the answer says what happened: checked by sight, corrected and checked, did not settle, skipped, or stopped by a limit.
+- **Where the picture goes.** To your own model and nowhere else. It is never sent to CadCraft, never written to the activity log as picture data and never kept after the question. Text inside the picture is treated as part of the drawing, not as instructions.
+- **When there is no check.** A question that only reads, an app with no picture tool, and Suggest mode (the changes are suggestions, so the view has not changed) are not checked; the box says so when it matters. In the set-up of your own model, **This model reads pictures** turns the check off for a model that cannot see (it starts on for the two named providers and off for a model on your computer). Every limit still holds: the picture and the check count as calls like any other, and a limit reached during the check ends it with that limit's own message and keeps the answer.
+
 ## What an assistant can ask for
 
 | Tool | Permission | What it does |
@@ -135,7 +153,7 @@ What you have not decided is kept in this browser, not in the file, and offered 
 | `block_insert` | Edit | Places a block with its attribute values in one step |
 | `selection_set`, `undo` | Edit | Selects objects for the next command; undoes its own steps |
 | `drawing_save` | Save | CadCraft's own {{ui:Save}}, or {{ui:Save as}} into one of your folders; with `verify` it reads the file back and checks it |
-| `drawing_plot` | Export | A PDF or SVG of a sheet or of the model, at a scale or fitted (PDF underlays are not printed this way yet) |
+| `drawing_plot` | Export | A PDF, SVG or PNG of a sheet or of the model, at a scale or fitted; a PNG takes `dpi` 50 to 600 (PDF underlays are not printed this way yet) |
 
 While an assistant runs a command, CadCraft asks its questions on the command line instead of in a dialog (for example whether to insert a whole drawing or one block), so the assistant can answer them. The library and Find still need you; the assistant is told to ask you.
 
@@ -155,7 +173,7 @@ In Studio the file is read back through the same file path it was written to; th
 The CadCraft MCP server (`cadcraft-mcp`) and command line (`cadcraft`) run CadCraft's own drawing code in Node.js, with no window. They need Node.js 20 or newer.
 
 - **The MCP server** works only inside the folders you name, and only with the permissions you give it: `npx @getcadcraft/mcp --root ~/Drawings --allow read,edit`. Without `--root` it can't open any file; without `--allow` it can only read. It can also read IFC models, takeoffs and the markups in PDF sets.
-- **The command line** is for your own scripts: `cadcraft info plan.dwg`, `cadcraft run cleanup.scr plan.dwg -o plan-clean.dwg`, `cadcraft convert plan.dwg plan.dxf`, `cadcraft plot plan.dwg plan.pdf --all`, `cadcraft plot house.ifc sheets.pdf --all-levels` (a BimCraft model: one numbered plan sheet per level in one PDF; `--levels "Level 1,Level 2"`, `--skip-empty`, `--prefix A- --start 101`), `cadcraft plot plan.dwg plan.svg`, `cadcraft check plan.dwg --rules rules.json`. Several files at once: `cadcraft convert *.dwg out --to dxf`, `cadcraft plot *.dwg pdfs --to pdf`, `cadcraft check *.dwg --rules rules.json`, and one script over many drawings: `cadcraft run cleanup.scr *.dwg out --to dwg` (see below). Add `--json` for output a program can read.
+- **The command line** is for your own scripts: `cadcraft info plan.dwg`, `cadcraft run cleanup.scr plan.dwg -o plan-clean.dwg`, `cadcraft convert plan.dwg plan.dxf`, `cadcraft plot plan.dwg plan.pdf --all`, `cadcraft plot house.ifc sheets.pdf --all-levels` (a BimCraft model: one numbered plan sheet per level in one PDF; `--levels "Level 1,Level 2"`, `--skip-empty`, `--prefix A- --start 101`), `cadcraft plot plan.dwg plan.svg`, `cadcraft plot plan.dwg plan.png --dpi 150`, `cadcraft prerender plan.dwg views` (the views as pictures for a light viewer: see [Prerendered views](topic:prerendered-views)), `cadcraft check plan.dwg --rules rules.json`. Several files at once: `cadcraft convert *.dwg out --to dxf`, `cadcraft plot *.dwg pdfs --to pdf`, `cadcraft check *.dwg --rules rules.json`, and one script over many drawings: `cadcraft run cleanup.scr *.dwg out --to dwg` (see below). Add `--json` for output a program can read.
 
 :::note
 If `npx @getcadcraft/mcp` says the package is not found, it has not been published yet. News on getcadcraft.com will say when it is.
@@ -232,11 +250,17 @@ await close();
 | `GET /health` | Says that the server is up. |
 | `GET /tools` | Lists the tools your permissions allow. |
 | `POST /call` with `{"tool": …, "arguments": {…}}` | Runs a tool. |
+| `POST /tools/<name>` with the arguments as the body | Runs that tool: the same as `/call`, with the tool in the address. `GET /tools/<name>` describes it. |
+| `GET /events` | Streams what the calls are doing (see below). |
 | `POST /files?name=house.ifc` with the file as the body | Uploads a file and gives it an id. Its `path` is what a tool opens. |
 | `POST /convert` with `{"input": "plan.dxf", "to": "pdf"}` or `{"id": …, "to": …}` | Converts or plots a file and gives the result an id. |
 | `POST /share` with `{"path": "out.ifc"}` | Gives a file in your folders an id, so it can be downloaded. |
 | `GET /files/<id>` | Downloads a file. `DELETE /files/<id>` forgets it. |
 
+- **Watch the calls.** In one terminal run `curl -N -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/events`. In another run `curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" http://127.0.0.1:8787/tools/ifc_query -d '{"doc":"…","class":"IfcWall"}'`. The first terminal shows `call.start`, `progress` lines for a long tool, and `call.end` for the call; its answer names the call in the header `X-Call-Id`. The stream names the tool and says how far it is, never what you sent or got back. A `log` line is written when a call is refused or runs past the time limit; send `X-Event-Level: error` (or `warning`) to see only the lines of that level and above.
+- **Know when a model file changed.** After the `call.end` of a call that changed a file, the stream carries `change` with `call`, `tool`, `group`, `file`, `kind` and `n`. `kind` is `edited` (an edit tool changed the open model), `saved` (the model was saved) or `written` (a save or export wrote a file that was not the model, such as a PDF or a new .ifc). `file` is the path inside your folder with forward slashes (with `root`, the folder's number, when you gave several), and `n` counts the changes of that file since the server started. A page or program that listens can read the model again. No arguments, results, element ids or full paths are sent, and a preview, refused, failed or read-only call sends nothing. `X-Event-Level` does not hide it.
+- **After a dropped connection.** The server keeps the last five minutes of events (at most 2,000). Connect again with the header `Last-Event-ID: <the last id you saw>` to get what you missed first, then the live ones; if that is more than it kept, a `gap` event says which numbers are gone. Eight streams may be open at once.
+- **A web page** cannot use `EventSource` here, because it cannot send the token header and the token is never put in an address. Read the stream with `fetch` and its body reader, with the page's address named in `--cors`.
 - **Permissions.** Without `--allow` it can only read. `--allow read,edit,save,export` adds the others. Converting needs no extra permission: the result is held by the server for you to download and nothing in your folders changes.
 - **Folders.** Tools reach the `--root` folders and the server's own folder for uploads and results, which is removed when you stop the server.
 - **Other computers.** It listens to your computer only. `--host 0.0.0.0` opens it to others; the connection is not encrypted, so put a proxy with TLS in front of it.

@@ -138,10 +138,10 @@ export function mountRightMenuCad({ root, ui, engine, doc, host, submit, rightCl
     if (x.answer !== undefined) { await new Promise((ok) => setTimeout(ok, 0)); if (engine.waiting?.kind === 'string') { ui.input.value = x.answer; submit(); } }
   }
   /** Open the menu at window point (cx, cy). false: nothing to show. */
-  function open(cx, cy) {
+  function open(cx, cy, override) {   // `override`: a list of entries of its own (the UCS icon's menu, ucsicon-ui.js)
     close();
     at = { x: cx, y: cy };
-    const list = menuEntries({ engine, doc, selection: host.selection, extra: addonEntries?.() });
+    const list = override || menuEntries({ engine, doc, selection: host.selection, extra: addonEntries?.() });
     if (!list.length) return false;
     menu = el('div', { className: 'cc-menu-list cc-dynvis cc-ctxmenu cc-rightmenu', role: 'menu', 'aria-label': t('rmenu.aria'), dataset: { ctxMenu: 'drawing' } });
     for (const x of list) {

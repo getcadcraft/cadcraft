@@ -3,7 +3,7 @@ title: Turn the view and use your own coordinates (UCS)
 summary: Turn the view 90° or to any angle without moving anything in the drawing, and set a user coordinate system (UCS) so points, ortho, polar tracking, the grid and new text follow a building's own axes.
 section: tasks
 order: 48
-keywords: ucs, user coordinate system, plan, turn view, rotate view, view twist, ucs z, ucs 3point, ucs object, ucs world, named ucs, ucsfollow, turnleft, turnright, turnworld, angled building, rotated grid, ucs face, ucs on a face, sloped face, 3d solid
+keywords: ucs, ucsman, ucsicon, ucs manager, ucs icon, user coordinate system, plan, turn view, rotate view, view twist, ucs z, ucs 3point, ucs object, ucs world, named ucs, ucsfollow, turnleft, turnright, turnworld, angled building, rotated grid, ucs face, ucs on a face, sloped face, 3d solid
 ---
 
 ## What you will learn
@@ -78,6 +78,14 @@ While the {{ui:3D}} tab is open and a face system is current, what you draw lies
 - The {{ui:Model}} tab shows the shadow of it on the plan: a circle on a slope is an ellipse there. Moving, turning or scaling such an object on a 2D tab turns it into that shadow. Edit it on the 3D tab with the face system current.
 - With the 3D tab closed, a face system is again only its shadow on the plan, and objects you draw go to the ground.
 - DXF and DWG files keep the plane of each object and read it back, and read it from other programs' files too (a circle in a sloped plane used to be flattened).
+
+## The UCS manager and the UCS icon
+
+{{cmd:UCSMAN}} (or {{ui:UCS manager…}} in the {{ui:More}} menu, after the UCS entries) opens a list: {{ui:World}}, {{ui:Previous}} when there is one, then every saved UCS with its origin and angle in the drawing's units; the one in force is marked. Point at a row, or move to it with the arrow keys, and its axes show in the drawing; leave the row and they go. {{ui:Set current}} (or a double-click) makes it current. Type a name and press {{ui:Save current as}} to keep the UCS in force; {{ui:Rename}} and {{ui:Delete}} (which asks once) work on the selected row. The dialog and `UCS NA` use the same list, so a UCS saved in one is there for the other.
+
+{{cmd:UCSICON}} sets the icon: `ON`, `OFF`, `ORigin` (the icon sits at the UCS origin, turned to its X axis, when the whole icon fits on screen, else in the corner), `Noorigin` (always the corner) and `Selectable`. The Settings corner choice and the {{ui:UCS icon}} tick in the properties panel are the same switch. `ON` brings back the corner you had (axes or the view cube); with the cube showing, `Origin` has no icon to place. These choices are kept with the app's settings, not in the drawing file.
+
+With `Selectable` on (the start value) and no command running, click the icon: it turns the action color and shows a square grip at its origin and a round grip at the end of each arm. The click selects nothing in the drawing. Drag the origin grip to move the UCS (object snaps apply; the angle stays); drag the X grip to turn the UCS so X points at the pointer (polar and ortho apply, or type an angle and press {{key:Enter}} while you drag); the Y grip does the same for Y. {{key:Esc}} during a drag cancels it, and {{key:Esc}} afterward lets go of the icon. Each drag is one UCS change, so `UCS` `P` brings the old one back. Right-click the icon for {{ui:World}}, {{ui:Previous}}, {{ui:Save as…}}, {{ui:UCS manager…}} and the icon's Origin / Corner choice. While a command runs, with `Selectable` off, on a sheet and on the {{ui:3D}} tab, a click on the icon is an ordinary click in the drawing.
 
 ## Good to know
 

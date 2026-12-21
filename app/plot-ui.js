@@ -179,8 +179,9 @@ export function mountPlot(ctx) {
   const defaultPlotStyle = () => defaultStyleName(doc, plotPrefs);
   function fillPlotStyles() {
     const own = styleNameFor(doc, doc.layout), cur = own || defaultPlotStyle(), found = findTable(doc, cur);
-    const names = [...PLOT_BUILTIN, ...tableNames(doc).filter((x) => !x.builtin).map((x) => x.name)];   // the drawing's, then this computer's library
-    plotUi.style.replaceChildren(...names.map((n) => el('option', { value: n }, PLOT_BUILTIN.includes(n) ? t('plotstyle.builtin.' + n) : n)),
+    const listed = tableNames(doc).filter((x) => !x.builtin), from = new Map(listed.filter((x) => x.support).map((x) => [x.name, x.support]));
+    const names = [...PLOT_BUILTIN, ...listed.map((x) => x.name)];   // the drawing's, then the support folders' and this computer's library
+    plotUi.style.replaceChildren(...names.map((n) => el('option', { value: n }, PLOT_BUILTIN.includes(n) ? t('plotstyle.builtin.' + n) : from.has(n) ? t('plotstyle.support.mark', { name: n, folder: from.get(n) }) : n)),
       ...(found ? [] : [el('option', { value: cur }, t('plotstyle.plot.missing_option', { name: cur }))]));
     plotUi.style.value = found ? found.name : cur;
   }

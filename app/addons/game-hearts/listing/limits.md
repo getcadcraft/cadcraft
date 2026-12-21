@@ -1,6 +1,0 @@
-- There is no card passing.
-- The computer player is simple.
-- Playing over TeamWork, with other people in a session, needs a newer version of the apps and of CadCraft Studio than the ones released today.
-- Playing the computer works now.
-- Over TeamWork the dealer's window holds every hand, so it is for friendly games only.
-- No money or stakes of any kind.

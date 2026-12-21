@@ -42,6 +42,7 @@ import { setClosed as splineClosed } from './spline.js';
 import { TYPE_NAMES } from './doc.js';
 import { deg, rad, normAngle, TAU, curveLength, entityArea } from './geom.js';
 import { DIM_DEFAULTS, DIM_KINDS, dimMeasure } from './dims.js';
+import { names as mlNames, withStyle as mlWithStyle, markOverride as mlOverride } from './mleaderstyle.js';   // MW.1204
 import { DIM_EXTRA, ARROWS, TOL_MODES, dimStyleText, textUnitOf, withTextUnit, textUnitMm } from './dimstyle.js';
 import { PATTERNS } from './hatch.js';
 import { LUNITS } from './units.js';
@@ -354,13 +355,15 @@ const TYPES = {
     { key: 'loops', sec: 'geometry', kind: 'ro', get: (e) => String(e.loops.length) },
     { key: 'area', sec: 'geometry', kind: 'ro-area', get: (e) => Math.abs(entityArea(e)?.area || 0) },
   ],
-  mleader: () => [
+  mleader: (ctx) => [
     { key: 's', sec: 'text', kind: 'textarea', get: (e) => String(e.s ?? ''), set: (e, v) => ({ ...e, s: String(v) }) },
-    { key: 'h', sec: 'text', kind: 'len', gt0: true, get: (e) => e.h || mst(e).asz, set: (e, v) => ({ ...e, h: v }) },
+    { key: 'mls', sec: 'general', kind: 'choice', when: (e) => !e.legacy, choices: () => mlStyleNames(ctx).map((n) => [n, n]), get: (e) => e.mls || 'Standard',   // MW.1204: the multileader style (mleaderstyle.js)
+      set: (e, v) => (ctx.doc ? mlWithStyle(ctx.doc, e, v) : e) },
+    { key: 'h', sec: 'text', kind: 'len', gt0: true, get: (e) => e.h || mst(e).asz, set: (e, v) => mlOverride(e, { ...e, h: v }) },
     { key: 'ww', sec: 'text', kind: 'len', min: 0, title: 'props.ww.title', get: (e) => num0(e.ww), set: (e, v) => put(e, 'ww', v) },
     { key: 'dir', sec: 'text', kind: 'choice', choices: () => [['1', t('props.dir.right')], ['-1', t('props.dir.left')]], get: (e) => String(e.dir === -1 ? -1 : 1), set: (e, v) => ({ ...e, dir: +v === -1 ? -1 : 1 }) },
-    { key: 'masz', sec: 'lines', kind: 'len', min: 0, get: (e) => mst(e).asz, set: (e, v) => ({ ...e, st: { ...mst(e), asz: v } }) },
-    { key: 'dogleg', sec: 'lines', kind: 'len', min: 0, get: (e) => mst(e).dogleg, set: (e, v) => ({ ...e, st: { ...mst(e), dogleg: v } }) },
+    { key: 'masz', sec: 'lines', kind: 'len', min: 0, get: (e) => mst(e).asz, set: (e, v) => mlOverride(e, { ...e, st: { ...mst(e), asz: v } }) },
+    { key: 'dogleg', sec: 'lines', kind: 'len', min: 0, get: (e) => mst(e).dogleg, set: (e, v) => mlOverride(e, { ...e, st: { ...mst(e), dogleg: v } }) },
     ...['x', 'y'].map((a) => ({ key: 'arrow.' + a, sec: 'geometry', kind: 'len', pt: { name: 'arrow', axis: a }, label: t('props.f.' + a), when: (e) => e.pts?.length > 0,
       get: (e) => e.pts[0][a], set: (e, v) => ({ ...e, pts: e.pts.map((q, i) => (i === 0 ? { ...q, [a]: v } : q)) }) })),
     { key: 'z', sec: 'geometry', kind: 'len', label: t('props.f.elev'), get: (e) => num0(e.z), set: (e, v) => put(e, 'z', v) },
@@ -629,3 +632,10 @@ export function applyValue(doc, def, ents, v, ctx = {}) {
 
 /** What a group's header says: "Line", "12 objects", "Line (8)". */
 export function groupLabel(g) { return g.key === 'all' ? t('props.group.all.n', { n: g.n }) : t('props.group.type.n', { type: g.label, n: g.n }); }
+
+/** MW.1204: the multileader styles a drawing has, plus the names its objects carry. */
+function mlStyleNames(ctx) {
+  const names = new Set(ctx.doc ? mlNames(ctx.doc) : ['Standard']);
+  for (const e of ctx.ents || []) if (e.mls) names.add(e.mls);
+  return [...names];
+}

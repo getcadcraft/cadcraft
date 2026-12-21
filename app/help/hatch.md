@@ -47,6 +47,8 @@ Type `?` at the pattern question for the list. The standard ones are ANSI31 to A
 
 **The library.** {{cmd:HATCHLIB}} shows a picture of every pattern, lets you load and export `.pat` files, and edits a copy of any pattern line by line with a live preview.
 
+**From another drawing.** {{cmd:CONTENT}} lists the hatch patterns and gradient fills another drawing's hatches use and brings the ticked ones in; a pattern then shows among the loaded patterns (and under Your patterns when kept) and a gradient in the Hatch panel. See [Content from a drawing](topic:content-from-a-drawing#hatch-patterns-and-gradient-fills).
+
 ## Change a hatch
 
 
@@ -85,6 +87,17 @@ A hatch that has no boundary any more (the boundary was erased, or the file came
 `GRADIENT` (`GD`) fills an area with a gradient instead of a pattern: the same picks as `HATCH`, after it asks the type (linear, cylindrical, spherical, hemispherical, curved, and each of those inverted), one color with a tint or two colors, the angle, and centered or not. In `HATCH` the option `G` does the same. `HATCHEDIT` `G`, or {{ui:Properties}} under Gradient, changes a gradient or turns any hatch into one.
 
 A gradient shows on screen and in plots. Save as DWG 2004 or later and other programs get a real gradient hatch. DXF 2004 and later keep it too. DXF 2000 and DWG 2000 have no gradient: there CadCraft keeps it for itself and other programs see a solid fill in the first color.
+
+## A pattern from lines you drew
+
+You can make a hatch pattern from a few lines you draw yourself, such as a brick bond.
+
+1. Draw **one repeat** of the pattern with lines, polylines, arcs or circles: for a brick bond 20 wide and 10 high, four lines.
+2. Type {{cmd:HATCHLIB}}, click {{ui:New pattern}}, then {{ui:From the drawing…}}. The dialog steps aside.
+3. Click the two corners of the repeat (object snap and typed coordinates work; dragging from right to left gives the same pattern). Escape returns to the dialog and changes nothing.
+4. The dialog comes back with the lines in the table, the preview and one line that says what was made, for example "4 lines from 4 objects. 0 turned by up to 0°. 0 skipped." Give the pattern a name and click {{ui:Add to this drawing}}; {{cmd:HATCH}} with it repeats the repeat at the size you drew it. {{ui:Save to my patterns}} and {{ui:Export}} work as for a typed pattern.
+
+What is picked: objects crossing the rectangle on layers that are on and not frozen, cut to the rectangle. Hatches, text, dimensions and pictures are skipped and counted. A hatch pattern has no arcs, so **curves become short straight lines** (within a 200th of the repeat's smaller side), and the line says how many. A pattern repeats exactly only along certain directions of the repeat, so a slanted piece is turned to the nearest one, up to 2°; what was turned is said, and a piece that would turn more is left out and named. A pattern may have at most 64 lines: more is refused with the number, so pick a smaller repeat or draw fewer lines.
 
 ## Trim a hatch
 

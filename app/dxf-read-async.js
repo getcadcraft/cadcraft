@@ -23,10 +23,37 @@ import { catalog } from './i18n.js';
 
 export const WORKER_FROM = 2 * 1024 * 1024;
 let worker = null;   // Promise<Worker | null>
+let workerNow = null;   // the Worker itself, once it is up (MW.1114: Stop ends it)
 let state = 'idle', seq = 0, sentLocale = null;
 const pending = new Map();
 
 export function dxfWorkerState() { return state; }
+
+/** MW.1114: a read that was stopped (Stop on the busy card): `err.stopped` is true; it is no failure. */
+const stoppedError = () => Object.assign(new Error('stopped'), { stopped: true });
+/** Wire a read's `signal`: Stop rejects only this read, and the worker is ended once no other read waits on it (the next read starts a fresh one). */
+function watch(id, p, signal) {
+  if (!signal) return;
+  const stop = () => {
+    if (!pending.delete(id)) return;
+    p.reject(stoppedError());
+    if (!pending.size) endWorker();
+  };
+  if (signal.aborted) { stop(); return; }
+  signal.addEventListener('abort', stop, { once: true });
+  p.unwatch = () => signal.removeEventListener('abort', stop);
+}
+async function liveWorker() {   // a worker that Stop ended while this read waited for it is not used: start a fresh one
+  let w = await startWorker();
+  if (w?.dead) w = await startWorker();
+  return w?.dead ? null : w;
+}
+function endWorker() {
+  const w = workerNow;
+  worker = null; workerNow = null; sentLocale = null;   // the next read starts a fresh worker and sends the locale again
+  if (w) { w.dead = true; try { w.terminate(); } catch { /* gone already */ } }
+}
+const progress = (p, done) => { if (p.onProgress && p.total != null) try { p.onProgress(done, p.total); } catch { /* the caller's */ } };
 
 /** The drawing's long lists, in the fixed order both sides use: [{ owner, key }] where owner[key] is the array. */
 export function longLists(d) {
@@ -38,10 +65,17 @@ export function longLists(d) {
   return out;
 }
 
-export async function readDxfAsync(bytes, { worker: useWorker = true, from = WORKER_FROM } = {}) {   // from: the smallest file that goes to the worker
+export async function readDxfAsync(bytes, { worker: useWorker = true, from = WORKER_FROM, signal = null, onProgress = null } = {}) {   // from: the smallest file that goes to the worker
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  const w = useWorker && data.length >= from ? await startWorker() : null;
-  if (!w) return onThisThread(data);
+  if (signal?.aborted) throw stoppedError();
+  const w = useWorker && data.length >= from ? await liveWorker() : null;
+  if (signal?.aborted) throw stoppedError();
+  if (!w) {
+    const r = await onThisThread(data);
+    if (signal?.aborted) throw stoppedError();
+    if (onProgress) try { onProgress(1, 1); } catch { /* the caller's */ }
+    return r;
+  }
   try {
     const c = catalog();
     if (c && c.locale !== sentLocale) { w.postMessage({ lang: c }); sentLocale = c.locale; }
@@ -49,8 +83,10 @@ export async function readDxfAsync(bytes, { worker: useWorker = true, from = WOR
   const copy = data.slice();
   return new Promise((resolve, reject) => {
     const id = ++seq;
-    pending.set(id, { resolve, reject, data });
-    w.postMessage({ id, bytes: copy.buffer }, [copy.buffer]);
+    const p = { resolve, reject, data, onProgress };
+    pending.set(id, p);
+    watch(id, p, signal);
+    if (pending.has(id)) w.postMessage({ id, bytes: copy.buffer }, [copy.buffer]);
   });
 }
 
@@ -59,9 +95,11 @@ export async function readDxfAsync(bytes, { worker: useWorker = true, from = WOR
  * reader's model (1 M objects: about 3 GB beside the drawing). → { drawing } | null when there is no worker or the file is small (the
  * caller then reads it as before). Throws an Error with `unreadable` when the reader cannot take the file.
  */
-export async function readDwgDrawingAsync(bytes, { versionTag = '', from = WORKER_FROM } = {}) {
+export async function readDwgDrawingAsync(bytes, { versionTag = '', from = WORKER_FROM, signal = null, onProgress = null } = {}) {
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  const w = data.length >= from ? await startWorker() : null;
+  if (signal?.aborted) throw stoppedError();
+  const w = data.length >= from ? await liveWorker() : null;
+  if (signal?.aborted) throw stoppedError();
   if (!w) return null;
   try {
     const c = catalog();
@@ -70,8 +108,10 @@ export async function readDwgDrawingAsync(bytes, { versionTag = '', from = WORKE
   const copy = data.slice();
   return new Promise((resolve, reject) => {
     const id = ++seq;
-    pending.set(id, { resolve, reject, data, dwg: { versionTag } });
-    w.postMessage({ id, bytes: copy.buffer, kind: 'dwg', versionTag }, [copy.buffer]);
+    const p = { resolve, reject, data, dwg: { versionTag }, onProgress };
+    pending.set(id, p);
+    watch(id, p, signal);
+    if (pending.has(id)) w.postMessage({ id, bytes: copy.buffer, kind: 'dwg', versionTag }, [copy.buffer]);
   });
 }
 
@@ -94,10 +134,11 @@ function startWorker() {
         w.addEventListener('error', (e) => { clearTimeout(t); fail(new Error(e.message || 'the DXF worker failed to load')); }, { once: true });
       });
       w.addEventListener('message', (e) => {
+        if (w.dead) return;   // a worker Stop ended: nothing it still says reaches a read
         const d = e.data, p = pending.get(d?.id);
         if (!p) return;
         if (d.error) {
-          pending.delete(d.id);
+          pending.delete(d.id); p.unwatch?.();
           const err = new Error(d.error.message); err.name = d.error.name;
           if (d.error.key) err.key = d.error.key;
           if (d.error.expected) err.expected = true;
@@ -106,16 +147,21 @@ function startWorker() {
         } else if (d.head) {
           p.drawing = d.head; p.unpacker = new Unpacker();
           p.targets = longLists(d.head).map((l) => l.owner[l.key]);
+          p.total = (d.lists || []).reduce((a, l) => a + (l?.n || 0), 0); p.got = 0;
+          progress(p, 0);
         } else if (d.chunk || d.items) {
           const items = d.chunk ? p.unpacker.unpack(d.chunk) : d.items, t = p.targets[d.list];
           for (let i = 0; i < items.length; i++) t.push(items[i]);
-        } else if (d.done) { pending.delete(d.id); state = 'worker'; p.resolve({ drawing: p.drawing, binary: !!d.binary, cbor: !!d.cbor }); }
+          p.got = (p.got || 0) + items.length; progress(p, Math.min(p.got, p.total ?? p.got));
+        } else if (d.done) { pending.delete(d.id); p.unwatch?.(); progress(p, p.total); state = 'worker'; p.resolve({ drawing: p.drawing, binary: !!d.binary, cbor: !!d.cbor }); }
       });
       // a worker that dies (out of memory) hands its reads back to this thread
       w.addEventListener('error', () => {
-        worker = Promise.resolve(null);
+        if (w.dead) return;
+        worker = Promise.resolve(null); workerNow = null;
         for (const [id, p] of pending) { pending.delete(id); if (p.dwg) p.reject(Object.assign(new Error('the drawing reader stopped'), { workerDied: true })); else onThisThread(p.data).then(p.resolve, p.reject); }
       });
+      workerNow = w;
       return w;
     } catch (err) {
       if (typeof console !== 'undefined') console.warn('CadCraft: reading DXF on the page instead of in a worker:', err?.message || err);

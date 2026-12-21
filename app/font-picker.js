@@ -16,7 +16,7 @@
  * words in that font, cut after 24 characters, with the font's name smaller beside them (no words, or a font the page cannot draw such
  * as SHX: the name alone, as before). Rows are drawn as they scroll into view; refreshSample() follows words that change while the
  * list is open. builtinFace (a string, or a function) is the face of the built-in row; keep(node) names the places outside the picker that leave the list open;
- * onClose() is told when the list closes.
+ * onClose() is told when the list closes. MW.1118: onActive(value | null) is told the font row the list is on (pointer or keys) while it is open, and null when it closes.
  *
  * A search box sits at the top of the open list (MW.209): it hides the rows that do not contain the text and is empty at every opening.
  *
@@ -44,9 +44,9 @@ const bridgeFonts = () => {
 
 const SAMPLE_MAX = 24;   // characters of the words a row writes
 let uid = 0;
-export function createFontPicker({ el, t, value = '', builtinValue = '', onPick, label, id, hook, builtinLabel, groups: hostGroups, describe, other: withOther = true, sample, builtinFace, keep, onClose }) {
+export function createFontPicker({ el, t, value = '', builtinValue = '', onPick, label, id, hook, builtinLabel, groups: hostGroups, describe, other: withOther = true, sample, builtinFace, keep, onClose, onActive }) {
   const pid = id || 'cc-fp' + (++uid);
-  let cur = value, active = -1, typed = '', typedAt = 0, isOpen = false;
+  let cur = value, active = -1, typed = '', typedAt = 0, isOpen = false, tried;
   const S = shared;
   const canAsk = typeof globalThis.queryLocalFonts === 'function' || sources.localFonts !== listLocalFonts;
 
@@ -190,6 +190,14 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
   let px = -1, py = -1;   // a list that opens under a resting mouse must not take the keyboard's place: only a real move counts
   const moved = (e) => { const m = e.clientX !== px || e.clientY !== py; px = e.clientX; py = e.clientY; return m; };
 
+  // MW.1118: onActive(value) while the list is open and the row is a font row; onActive(null) when it closes. Told only when it changes.
+  function tell(v) {
+    if (!onActive || !isOpen) return;
+    const next = v === undefined || v === null || v === '' ? null : v;
+    if (next === tried) return;
+    tried = next;
+    try { onActive(next); } catch { /* a host's preview must not break the list */ }
+  }
   function setActive(i, scroll = true) {
     const all = listbox.querySelectorAll('[role=option]');
     if (!all.length) return;
@@ -199,6 +207,7 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
     const o = all[active];
     listbox.setAttribute('aria-activedescendant', o.id);
     if (scroll) o.scrollIntoView({ block: 'nearest' });
+    tell(o.dataset.fpValue);
   }
 
   /** Move by rows that are showing; Up from the first one goes back to the search box. */
@@ -268,6 +277,8 @@ export function createFontPicker({ el, t, value = '', builtinValue = '', onPick,
     removeEventListener('resize', place);
     watch?.disconnect(); watch = null;
     if (refocus) { restoreSelection(); button.focus(); }
+    if (onActive && tried !== null && tried !== undefined) { tried = null; try { onActive(null); } catch { /* ignore */ } }
+    tried = undefined;
     if (onClose) onClose();
   }
   function pick(v) {

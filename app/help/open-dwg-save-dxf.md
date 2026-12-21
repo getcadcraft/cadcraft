@@ -23,6 +23,14 @@ The status line shows "Reading …" while the drawing is read. When it is done, 
 You are offline. If the {{ui:Save for offline}} button reads "Offline ready", DWG files open normally. If not, and no DWG has been opened in this tab yet, opening a DWG can fail because CadCraft's DWG reader is fetched with the first DWG: open a DXF instead, or save CadCraft for offline use next time you are online. See [Working offline](common:offline).
 :::
 
+## A big file: the card, Stop and Esc
+
+A file that takes more than a moment to open shows a card in the middle of the window: **Opening** and the file's name, its size, the seconds so far, a line that says what it is doing (**Reading the file…**, **Reading the drawing…**, **Putting it in…**, **Building the picture…**), the number of objects read so far and a bar. A small drawing opens with no card.
+
+Press **Stop**, or **Esc**, and the open ends. The command line says the open was stopped. The drawing you had is as it was: the same tabs, the same objects, and not marked as changed if it was not before. If the file was already going into a new tab, that tab is closed again; if it was going into an empty drawing, that drawing is empty again.
+
+While the picture is built, and for a DWG that the page itself reads (a small one, or when the background reader is not available) and for {{cmd:RECOVER}}, the bar is a moving stripe and Stop is hidden, because the work cannot be ended part way. Open the file again at any time: it opens as it always did.
+
 ## Check what came in
 
 1. Look at the {{ui:Drawing}} section of the left panel: format and version, units, number of objects and layers, and sheets.
@@ -72,6 +80,10 @@ Edits to imported dimensions are fine: as soon as you change one, CadCraft redra
 3. Click {{ui:Download PDF}}.
 
 See [Plot to PDF](topic:plot-pdf).
+
+## A drawing as the start of every new drawing
+
+{{cmd:NEWTEMPLATE}} keeps a drawing, or a DWG or DXF file you pick, as the template that {{cmd:NEW}} copies. Opening a file never uses it: a file you open shows its own layers and settings only. The file you picked as a template is kept as picked and is read at each {{cmd:NEW}}; the original on your computer is not touched. See [Your own template for new drawings](topic:getting-started).
 
 ## Save a copy
 

@@ -14,6 +14,9 @@
  * [data-bpm-new-name] [data-bpm-new-expr] [data-bpm-new-kind] [data-bpm-add]; [data-bpm-vis=<name>] with [data-bpm-vexpr] [data-bpm-vdef]
  * [data-bpm-state=<name>] [data-bpm-assign] [data-bpm-addstate]; [data-bpm-new-vis] [data-bpm-addvis]; [data-bpm-ref-val=<param>]
  * [data-bpm-ref-state=<vis>]; [data-bpm-note]; [data-bpm-close].
+ * 0.16 MW.451 size-table grid: [data-tbl-table=<table>] [data-tbl-name] [data-tbl-row=<table>/<row>] [data-tbl-row-name] [data-tbl-cell=<table>/<row>/<col>]
+ * [data-tbl-new-row=<table>] [data-tbl-add-row=<table>] [data-tbl-add-col=<table>] [data-tbl-remove-col] [data-tbl-remove-row] [data-tbl-remove=<table>]
+ * [data-tbl-new-name] [data-tbl-new-col] [data-tbl-make].
  */
 import * as B from './blockparams.js';
 
@@ -21,6 +24,7 @@ const fmt = (v) => (Number.isFinite(v) ? String(Math.round(v * 1e6) / 1e6) : '')
 
 export function installBlockParams({ root, doc, host, el, t, print, focusCommandLine }) {
   const why = (r) => { const k = String(r.error || ''); const [key, arg] = k.split(':'); return key.startsWith('blockparams.') ? t(key, { list: (r.by || []).join(', '), v: arg || '' }) : k; };
+  const fill = (box, ...kids) => box.replaceChildren(...kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false));   // replaceChildren writes a null child as the word "null"
   host.blockParamsManager = ({ name, ref = null, be = null }) => new Promise((done) => {
     const blk = doc.blocks.get(name);
     const bp = be ? (be.bp ||= B.cloneBp(blk.bp)) : B.cloneBp(blk.bp);
@@ -45,6 +49,37 @@ export function installBlockParams({ root, doc, host, el, t, print, focusCommand
     const visBox = el('div', { className: 'cc-bpm-section' });
     const refBox = el('div', { className: 'cc-bpm-section' });
     const dynBox = el('div', { className: 'cc-bpm-section', dataset: { pbSection: '' } });   // 0.12 PB.1
+
+    /** One size table as a grid: a row per size (name + a formula per column), a column per parameter; every change is one edit of bp. */
+    /** A change handler that runs once per element: Enter fires `change`, the redraw removes the box, and the browser fires it again from the removal. */
+    const once = (elm, fn) => elm.addEventListener('change', () => { if (elm.dataset.tblDone) return; elm.dataset.tblDone = '1'; fn(); });
+    const tableGrid = (tb) => {
+      const T = tb.name;
+      const nm = input(T, { tblName: T }, t('tbl.rename'));
+      once(nm, () => { const to = nm.value.trim(); if (to && to !== T) edit(B.renameTable(bp, T, to)); else render(); });
+      const head = el('tr', {}, el('th', { scope: 'col' }, t('tbl.row')),
+        ...tb.cols.map((c) => el('th', { scope: 'col', dataset: { tblCol: T + '/' + c } }, c, ' ',
+          tb.cols.length > 1 ? x({ tblRemoveCol: T + '/' + c }, () => edit(B.removeTableColumn(bp, T, c)), t('tbl.removecol', { col: c })) : null)), el('th', {}));
+      const body = tb.rows.map((r) => {
+        const rn = input(r.name, { tblRowName: T + '/' + r.name }, t('tbl.row'));
+        once(rn, () => { const to = rn.value.trim(); if (to && to !== r.name) edit(B.renameTableRow(bp, T, r.name, to)); else render(); });
+        return el('tr', { dataset: { tblRow: T + '/' + r.name } }, el('td', {}, rn),
+          ...tb.cols.map((c, i) => { const ce = input(r.vals[i], { tblCell: T + '/' + r.name + '/' + c }, t('tbl.cell', { col: c, row: r.name })); once(ce, () => { if (ce.value.trim() !== r.vals[i]) edit(B.setTableCell(bp, T, r.name, c, ce.value)); else render(); }); return el('td', {}, ce); }),
+          el('td', {}, tb.rows.length > 1 ? x({ tblRemoveRow: T + '/' + r.name }, () => edit(B.removeTableRow(bp, T, r.name)), t('tbl.removerow', { row: r.name })) : null));
+      });
+      const nr = input('', { tblNewRow: T }, t('tbl.newrow'), { placeholder: t('tbl.newrow') });
+      const addRow = () => { const n = nr.value.trim(); if (!n) { say(t('bpm.need.both'), true); return; } edit(B.addTableRow(bp, T, n), t('tbl.said.row', { name: n })); };
+      once(nr, addRow);
+      const free = bp.params.filter((p) => !tb.cols.includes(p.name));
+      const nc = el('select', { className: 'cc-input', 'aria-label': t('tbl.addcol'), dataset: { tblAddCol: T } }, el('option', { value: '' }, t('tbl.nocol')), ...free.map((p) => el('option', { value: p.name }, p.name)));
+      once(nc, () => { if (nc.value) { const c = nc.value; edit(B.addTableColumn(bp, T, c), t('tbl.said.col', { name: c })); } });
+      return el('div', { className: 'cc-bpm-vis', dataset: { tblTable: T } },
+        el('div', { className: 'cc-bpm-vhead' }, el('strong', {}, t('tbl.title', { name: '' })), nm, x({ tblRemove: T }, () => edit(B.removeTable(bp, T), t('pb.say.done')), t('tbl.removetable', { name: T }))),
+        el('p', { className: 'cc-note' }, t('tbl.lede')),
+        el('table', { className: 'cc-bpm-table' }, el('thead', {}, head), el('tbody', {}, ...body)),
+        el('div', { className: 'cc-bpm-row' }, nr, small(t('tbl.addrow'), { tblAddRow: T }, addRow), free.length ? nc : null),
+        (bp.grips || []).some((g) => g.table === T) ? null : el('p', { className: 'cc-note' }, t('tbl.grip')));
+    };
 
     function render() {
       const ref = theRef();
@@ -71,7 +106,7 @@ export function installBlockParams({ root, doc, host, el, t, print, focusCommand
       const nk = kindSel('number', { bpmNewKind: '' });
       const add = () => { const n = nn.value.trim(), e = ne.value.trim(); if (!n || !e) { say(t('bpm.need.both'), true); return; } edit(B.setParam(bp, { name: n, expr: e, kind: nk.value }), t('bpm.said.added', { name: n })); };
       ne.addEventListener('change', () => { if (nn.value.trim() && ne.value.trim()) add(); });
-      paramsBox.replaceChildren(el('h3', { className: 'cc-h' }, t('bpm.params')),
+      fill(paramsBox, el('h3', { className: 'cc-h' }, t('bpm.params')),
         el('table', { className: 'cc-bpm-table' },
           el('thead', {}, el('tr', {}, ...['bpm.col.name', 'bpm.col.kind', 'bpm.col.expr', 'pb.bpm.col.set', 'bpm.col.value', 'bpm.col.note', ''].map((k) => el('th', { scope: 'col' }, k ? t(k) : '')))),
           el('tbody', {}, ...rows,
@@ -103,7 +138,7 @@ export function installBlockParams({ root, doc, host, el, t, print, focusCommand
           el('div', { className: 'cc-bpm-row' }, ns, small(t('bpm.addstate'), { bpmAddstate: v.name }, () => { const n = ns.value.trim(); if (n) edit(B.addState(bp, v.name, n, { how: 'copy', from: v.def || v.states[0].name }), t('bpm.said.added', { name: n })); })));
       });
       const nv = input('', { bpmNewVis: '' }, t('bpm.new.vis'), { placeholder: t('bpm.new.vis') });
-      visBox.replaceChildren(el('h3', { className: 'cc-h' }, t('bpm.vis')), ...visRows,
+      fill(visBox, el('h3', { className: 'cc-h' }, t('bpm.vis')), ...visRows,
         bp.vis.length ? null : el('p', { className: 'cc-note' }, t('bpm.vis.none')),
         el('div', { className: 'cc-bpm-row' }, nv, small(t('bpm.addvis'), { bpmAddvis: '' }, () => { const n = nv.value.trim(); if (n) edit(B.addVis(bp, n, t('bpm.state.first')), t('bpm.said.added', { name: n })); })),
         be ? null : el('p', { className: 'cc-note' }, t('bpm.assign.where')));
@@ -111,20 +146,25 @@ export function installBlockParams({ root, doc, host, el, t, print, focusCommand
       const dynRow = (which, x, i, remove) => el('li', { className: 'cc-bpm-state', dataset: { pbItem: which + ':' + i } }, el('span', {}, B.describeDyn(which, x)),
         el('button', { type: 'button', className: 'cc-x', 'aria-label': t('pb.bpm.remove'), title: t('pb.bpm.remove'), dataset: { pbRemove: which + ':' + i }, onclick: () => edit(remove(), t('pb.say.done')) }, '×'));
       const nDyn = (bp.acts?.length || 0) + (bp.grips?.length || 0) + (bp.tables?.length || 0);
-      dynBox.replaceChildren(el('h3', { className: 'cc-h' }, t('pb.bpm.title')),
+      fill(dynBox, el('h3', { className: 'cc-h' }, t('pb.bpm.title')),
         nDyn ? null : el('p', { className: 'cc-note' }, t('pb.bpm.none')),
         bp.acts?.length ? el('p', { className: 'cc-note' }, t('pb.bpm.acts')) : null,
         bp.acts?.length ? el('ul', { className: 'cc-bpm-states' }, ...bp.acts.map((a, i) => dynRow('acts', a, i, () => B.removeAct(bp, i)))) : null,
         bp.grips?.length ? el('p', { className: 'cc-note' }, t('pb.bpm.grips')) : null,
         bp.grips?.length ? el('ul', { className: 'cc-bpm-states' }, ...bp.grips.map((g, i) => dynRow('grips', g, i, () => B.removeGrip(bp, i)))) : null,
-        bp.tables?.length ? el('p', { className: 'cc-note' }, t('pb.bpm.tables')) : null,
-        bp.tables?.length ? el('ul', { className: 'cc-bpm-states' }, ...bp.tables.map((tb, i) => dynRow('tables', tb, i, () => B.removeTable(bp, tb.name)))) : null,
         el('p', { className: 'cc-note' }, t('pb.bpm.how')));
+      // ---- 0.16 MW.451: the size tables as grids (rows = sizes, columns = parameters); a reference lists the rows and takes the chosen row's values
+      const tableBoxes = (bp.tables || []).map((tb) => tableGrid(tb));
+      const ntn = input('', { tblNewName: '' }, t('tbl.newname'), { placeholder: t('tbl.newname') });
+      const ntc = el('select', { className: 'cc-input', 'aria-label': t('tbl.newcol'), dataset: { tblNewCol: '' } }, ...bp.params.map((p) => el('option', { value: p.name }, p.name)));
+      const mk = () => { const n = ntn.value.trim(); if (!n) { say(t('blockparams.err.name'), true); return; } edit(B.newTable(bp, n, ntc.value), t('tbl.said.made', { name: n })); };
+      dynBox.append(el('h3', { className: 'cc-h' }, t('pb.bpm.tables')), ...tableBoxes,
+        bp.params.length ? el('div', { className: 'cc-bpm-row', dataset: { tblNew: '' } }, el('strong', {}, t('tbl.newtable')), ntn, ntc, small(t('tbl.make'), { tblMake: '' }, mk)) : el('p', { className: 'cc-note' }, t('tbl.noparams')));
       // ---- this reference
       if (!ref) { refBox.replaceChildren(); refBox.hidden = true; return; }
       refBox.hidden = false;
       const setRef = (r2) => { if (!r2.ok) { say(t('blockparams.say.error', { why: why(r2) }), true); render(); return; } doc.change('BPARAMS', () => doc.update(ref.id, { ...ref, bp: r2.bp || undefined }, doc.model)); say(t('bpm.said.ref')); render(); };
-      refBox.replaceChildren(el('h3', { className: 'cc-h' }, t('bpm.ref')), el('p', { className: 'cc-note' }, t('bpm.ref.lede')),
+      fill(refBox, el('h3', { className: 'cc-h' }, t('bpm.ref')), el('p', { className: 'cc-note' }, t('bpm.ref.lede')),
         ...bp.params.map((p) => { const i = input(ref.bp?.vals?.[p.name] ?? '', { bpmRefVal: p.name }, t('bpm.ref.val', { name: p.name }), { placeholder: p.expr }); i.addEventListener('change', () => setRef(B.refSetValue(ref.bp, bp, p.name, i.value.trim()))); return el('label', { className: 'cc-ts-field' }, el('span', {}, p.name), i); }),
         ...bp.vis.filter((v) => !v.expr).map((v) => { const s = el('select', { className: 'cc-input', dataset: { bpmRefState: v.name } }, ...B.statesFor(bp, v.name, ref.bp).map((q) => el('option', { value: q.name, selected: q.current }, q.name))); s.addEventListener('change', () => setRef(B.refSetState(ref.bp, bp, v.name, s.value))); return el('label', { className: 'cc-ts-field' }, el('span', {}, v.name), s); }));
     }

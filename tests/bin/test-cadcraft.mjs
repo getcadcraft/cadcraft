@@ -10861,5 +10861,31 @@ section('centres from the outline and plot styles on screen (MW.849)');
   ok(v.ink('#ff0000') === '#ff0000' && !v.lwShown, 'plot styles: off, red again');
 }
 
+section('MW.1108: Tab steps through every object snap at the pointer: the candidate list (view.js snap all, snapcycle.js)');
+{
+  const { View } = await load('view.js');
+  const SC = await load('snapcycle.js');
+  const doc = new Doc();
+  doc.change('t', () => {
+    doc.add({ type: 'line', layer: '0', x1: 0, y1: 0, x2: 20, y2: 0 });
+    doc.add({ type: 'line', layer: '0', x1: 4, y1: -5, x2: 4, y2: 5 });
+  });
+  const v = Object.assign(Object.create(View.prototype), { doc, cx: 5, cy: 0, zoom: 1, tw: 0, w: 1000, h: 700, x0: 0, y0: 0 });
+  v.ensureCache = () => ({ bounds: new Map(doc.all().map((e) => [e.id, G.entityBounds(e, doc.blocks)])) });
+  const kinds = new Set(['end', 'mid', 'int']);
+  const best = v.snap({ x: 1, y: 0 }, { kinds, px: 10 });
+  const all = v.snap({ x: 1, y: 0 }, { kinds, px: 10, all: true });
+  ok(best.kind === 'end' && all[0].kind === 'end' && all[0].x === best.x && all[0].y === best.y, 'the first candidate is the best pick', JSON.stringify(all[0]));
+  ok(all.length >= 4 && all[1].kind === 'int' && all.some((c) => c.kind === 'mid' && c.x === 10), 'endpoint, then the crossing, the midpoint after', all.map((c) => c.kind + '@' + c.x + ',' + c.y).join(' '));
+  ok(all.every((c, i) => !i || all[i - 1].pr < c.pr || (all[i - 1].pr === c.pr && all[i - 1].d <= c.d)), 'sorted by priority then distance');
+  ok(!all.some((c, i) => all.some((o, j) => j < i && o.kind === c.kind && Math.hypot(o.x - c.x, o.y - c.y) < 0.1)), 'no two of one kind in one place');
+  ok(v.snap({ x: 1, y: 0 }, { kinds: new Set(), all: true }).length === 0 && v.snap({ x: 500, y: 500 }, { kinds, all: true }).length === 0, 'none under the pointer: an empty list');
+  const many = Array.from({ length: 40 }, (_, i) => ({ kind: 'end', x: i, y: 0, d: i, pr: 0 }));
+  ok(SC.snapCandidates(many, 100).length === 24, 'at most 24');
+  const dup = [{ kind: 'int', x: 5, y: 1, d: 2, pr: 0 }, { kind: 'int', x: 1.5, y: 1, d: 1.5, pr: 0 }, { kind: 'int', x: 1.5005, y: 1, d: 1.6, pr: 0 }];
+  ok(SC.snapCandidates(dup, 100).length === 2, 'two of a kind closer than a hundredth of the aperture are one');
+  ok(SC.snapCycleNext(0, 4, 1) === 1 && SC.snapCycleNext(3, 4, 1) === 0 && SC.snapCycleNext(0, 4, -1) === 3, 'Tab wraps both ways');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -490,14 +490,23 @@ export function installToolPalettes({ root, doc, engine, host, view, el, t, ask,
     download(name, exportSet(data, tab ? [tab.id] : null), 'application/json');
     say(t('toolpal.exported', { file: name }));
   }
-  function pickImport() {
+  async function pickImport() {
+    const tf = host.trustedFolders;
+    if (tf && typeof window.showOpenFilePicker === 'function' && (await tf.ready, tf.list().length)) {   // a file handle tells whether the file lies in a trusted folder
+      try {
+        const [h] = await window.showOpenFilePicker({ multiple: false, id: 'cadcraft-palette', types: [{ description: t('toolpal.title'), accept: { 'application/json': [TP_EXT, '.json'] } }] });
+        const f = await h.getFile();
+        await importText(await f.text(), f.name, { trusted: !!(await tf.trustedFile(h).catch(() => null)) });
+      } catch (err) { if (err?.name !== 'AbortError') print(String(err?.message || err)); }
+      return;
+    }
     const input = el('input', { type: 'file', accept: TP_EXT + ',application/json', hidden: true, 'data-tp-import-input': '' });
     input.addEventListener('change', async () => { const f = input.files[0]; input.remove(); if (f) await importText(await f.text(), f.name); });
     input.addEventListener('cancel', () => input.remove());
     sec.append(input);
     input.click();
   }
-  async function importText(text, fileName) {
+  async function importText(text, fileName, { trusted = false } = {}) {
     const r = readSet(text);
     if (r.error) {
       const why = t('toolpal.import.' + r.error, { file: fileName });
@@ -511,6 +520,7 @@ export function installToolPalettes({ root, doc, engine, host, view, el, t, ask,
       if (how === 'cancel') return false;
     }
     markImported(r.tabs);
+    if (trusted) { for (const tab of r.tabs) for (const tl of tab.tools) if (tl.kind === 'command') delete tl.ask; print(t('toolpal.trust.folder', { file: fileName })); }
     let added = 0;
     // then show the first tab that brought something
     if (how === 'replace') { data.tabs = r.tabs; data.active = (r.tabs.find((x) => x.tools.length) || r.tabs[0]).id; added = r.tabs.reduce((n, x) => n + x.tools.length, 0); }
@@ -536,14 +546,15 @@ export function installToolPalettes({ root, doc, engine, host, view, el, t, ask,
   if (data.open) { sec.hidden = false; render(); }
 
   /** MW.592: a palette file from a support folder, merged without a question (a tool already there is kept once) → tools added. */
-  function mergeText(text) {
+  function mergeText(text, { trusted = false } = {}) {
     const r = readSet(text);
     if (r.error) return 0;
     markImported(r.tabs);
+    if (trusted) for (const tab of r.tabs) for (const tl of tab.tools) if (tl.kind === 'command') delete tl.ask;   // from a trusted folder
     const m = mergeTabs(data, r.tabs);
     data.active = m.first || data.active;
     commit();
-    return m.added;
+    return m.added || r.tabs.reduce((n, tab) => n + tab.tools.length, 0);   // a set already in your palettes is not "left out": its tools are there
   }
 
   return { show, rightClickMenu, addObjects, importText, mergeText, use, data: () => data };

@@ -48,10 +48,10 @@ const ORS_ARRAYS = { draw: ['draw.gradient', 'draw.readyoutline', 'draw.svgin'],
 ORS_ARRAYS.sheets.push('sheets.pagesetup', 'sheets.plotstyles');   // 0.12 ORS3.1, DC.14 / ORS3.2 (builder plotstyle)
 ORS_ARRAYS.draw.push('draw.conic'); ORS_ARRAYS.modify.push('modify.tween');   // 0.12 DC.122 CONIC, DC.131 TWEEN (builder curves)
 // ORS.6 / ORS.15 / ORS.26 (builder "dims"): more dimension kinds and tools, multileader editing, annotation scales of objects
-const ORS_DIMS = { dims: ['annotate.dimordinate', 'annotate.dimarc', 'annotate.dimjogged', 'annotate.dimjogline', 'annotate.qdim', 'annotate.dimbreak', 'annotate.dimspace', 'annotate.diminspect', 'annotate.dimoverride', 'annotate.dimreassociate', 'annotate.dimrebuild', 'annotate.dimdisassociate', 'annotate.centermark', 'annotate.centerline'], notes: ['annotate.chamfernote', 'annotate.mleaderedit', 'annotate.mleaderalign', 'annotate.mleadercollect', 'annotate.objectscale', 'annotate.annoallvisible'] };
+const ORS_DIMS = { dims: ['annotate.dimordinate', 'annotate.dimarc', 'annotate.dimjogged', 'annotate.dimjogline', 'annotate.qdim', 'annotate.dimbreak', 'annotate.dimspace', 'annotate.diminspect', 'annotate.dimoverride', 'annotate.dimreassociate', 'annotate.dimrebuild', 'annotate.dimdisassociate', 'annotate.centermark', 'annotate.centerline'], notes: ['annotate.chamfernote', 'annotate.holenote', 'annotate.mleaderedit', 'annotate.mleaderstyle', 'annotate.mleaderalign', 'annotate.mleadercollect', 'annotate.objectscale', 'annotate.annoallvisible', 'annotate.leader', 'annotate.threadnote', 'annotate.cborenote', 'annotate.csinknote', 'annotate.txtrecover'] };
 // ORS (lead, 2026-11-12): the rest of the Owner Research Suggested commands (builders cleanup, tables, textio, touch), so both ribbon
 // styles reach them through the same More lists (bin/test-app-input.mjs: every command reachable from the style's menus)
-ORS_DRAFT.modify.push('modify.overkill', 'modify.geomclean', 'modify.draworder', 'modify.texttofront', 'modify.hatchtoback', 'modify.flatten');
+ORS_DRAFT.modify.push('modify.mledit', 'modify.overkill', 'modify.geomclean', 'modify.draworder', 'modify.texttofront', 'modify.hatchtoback', 'modify.flatten');
 ORS_DIMS.dims.push('annotate.txt2mtxt', 'annotate.breakline', 'annotate.legacytext', 'annotate.table', 'annotate.tabledit', 'annotate.tablestyle', 'annotate.tableexport',
   'annotate.tablepaste', 'annotate.datalink', 'annotate.datalinkupdate', 'annotate.field', 'annotate.updatefield', 'annotate.dwgprops');
 ORS_DRAFT.blocks.push('blocks.burst', 'blocks.ncopy', 'blocks.dataextraction', 'blocks.counttable');
@@ -201,6 +201,7 @@ export const COMMANDS = [
   C('annotate.dimradius', 'annotate', 'bi-record-circle', T('Annotate', 'DIMRADIUS'), tab),
   C('annotate.dimdiameter', 'annotate', 'bi-slash-circle', T('Annotate', 'DIMDIAMETER'), tab),
   C('annotate.mleader', 'annotate', 'bi-arrow-up-left', T('Annotate', 'MLEADER'), tab),
+  C('annotate.leader', 'annotate', 'bi-arrow-up-left', T('Annotate', 'LEADER'), tab),   // MW.1204
   C('annotate.dimcontinue', 'annotate', 'bi-arrow-left-right', T('Annotate', 'DIMCONTINUE'), tab),
   C('annotate.dimbaseline', 'annotate', 'bi-arrow-left-right', T('Annotate', 'DIMBASELINE'), tab),
   C('annotate.dimordinate', 'annotate', 'bi-arrow-bar-up', T('Annotate', 'DIMORDINATE'), tab),   // ORS.6
@@ -218,6 +219,7 @@ export const COMMANDS = [
   C('annotate.centermark', 'annotate', 'bi-plus-circle', T('Annotate', 'CENTERMARK'), tab),   // ORS.6
   C('annotate.centerline', 'annotate', 'bi-dash-lg', T('Annotate', 'CENTERLINE'), tab),   // ORS.6
   C('annotate.mleaderedit', 'annotate', 'bi-arrow-up-left-circle', T('Annotate', 'MLEADEREDIT'), tab),   // ORS.15
+  C('annotate.mleaderstyle', 'annotate', 'bi-sliders', T('Annotate', 'MLEADERSTYLE'), tab),   // MW.1204 (mleaderstyle-cmd.js)
   C('annotate.chamfernote', 'annotate', 'bi-triangle-half', T('Annotate', 'CHAMFERNOTE'), tab),   // MW.336: a chamfer note in one pick
   C('annotate.holenote', 'annotate', 'bi-bullseye', T('Annotate', 'HOLENOTE'), tab),   // MW.609: a hole note in one pick
   C('annotate.threadnote', 'annotate', 'bi-hash', T('Annotate', 'THREADNOTE'), tab),   // MW.609: a thread note in one pick
@@ -346,6 +348,7 @@ export const COMMANDS = [
   C('edit.paste-in-place', 'edit', 'bi-clipboard-check', '[data-edit-menu] [data-cmd="PASTEORIG"]', { defKeys: ['Ctrl+Shift+V'] }),
   C('edit.paste-picture', 'edit', 'bi-image', '[data-edit-menu] [data-paste-picture]'),   // 0.6 DF.6   // i18n-ignore (a selector)
   C('edit.paste-area', 'edit', 'bi-bounding-box', '[data-edit-menu] [data-cmd="PASTEAREA"]'),   // 0.8 D8.15: a copied area at its true size
+  C('edit.paste-special', 'edit', 'bi-clipboard-data', '[data-edit-menu] [data-cmd="PASTESPEC"]'),   // MW.1206: choose the form to paste
   C('edit.duplicate', 'edit', 'bi-files', '[data-edit-menu] [data-cmd="DUPLICATE"]', { defKeys: ['Ctrl+D'] }),
   C('edit.delete', 'edit', 'bi-trash', '[data-edit-menu] [data-cmd="ERASE"]', { defKeys: ['Delete'], fixed: true }),
   C('edit.select-all', 'edit', 'bi-check2-all', '[data-edit-menu] [data-cmd="SELECTALL"]', { defKeys: ['Ctrl+A'] }),
@@ -383,6 +386,7 @@ export const COMMANDS = [
   // i18n-ignore: command name (words-11)
   C('view.ucs-object', 'view', 'bi-bounding-box', T('View', 'UCS OB'), tab),
   C('view.ucs-world', 'view', 'bi-globe2', T('View', 'UCS W'), tab),
+  C('view.ucsman', 'view', 'bi-list-ul', T('View', 'UCSMAN'), tab),   // MW.1203: the UCS manager
   C('view.split-2v', 'view', 'bi-layout-split', T('View', 'SPLIT 2V'), tab),
   C('view.split-2h', 'view', 'bi-distribute-vertical', T('View', 'SPLIT 2H'), tab),
   C('view.split-4', 'view', 'bi-grid', T('View', 'SPLIT 4'), tab),
@@ -523,10 +527,10 @@ const TAB_WALLS = () => rtab('walls', [
 ]);
 
 const FILE_MENU = ['file.new', 'file.open', 'file.samples', '-', 'file.save', 'file.saveas', 'file.close', '-', 'file.plot', 'file.laser', 'file.boxjoint', 'file.etransmit', 'file.svgout', 'file.aiout', 'file.previewfile', 'file.gisimport', '-', 'app.settings', 'app.palette', 'app.help', 'app.about'];
-const LAYERS = ['layers.manager', 'layers.state', 'layers.iso', 'layers.uniso', 'layers.off', 'layers.frz', 'layers.mcur', 'layers.move-selection', 'layers.copy-selection', 'layers.on', 'layers.thw', 'layers.mrg', 'layers.laytrans', 'layers.del', 'layers.rename'];
+const LAYERS = ['layers.manager', 'layers.state', 'layers.iso', 'layers.uniso', 'layers.off', 'layers.frz', 'layers.mcur', 'layers.move-selection', 'layers.copy-selection', 'layers.on', 'layers.thw', 'layers.mrg', 'layers.laytrans', 'layers.del', 'layers.rename', 'layers.duplicate'];
 const GEOM = ['param.horizontal', 'param.vertical', 'param.parallel', 'param.perpendicular', 'param.coincident', 'param.tangent', 'param.equal', 'param.fix', 'param.collinear', 'param.concentric', 'param.symmetric'];
 const DCONS = ['param.dclinear', 'param.dcaligned', 'param.dcangular', 'param.dcradius', 'param.dcdiameter', 'param.dcconvert'];
-const AIDS = ['aids.osnap', 'aids.grid', 'aids.gsnap', 'aids.ortho', 'aids.polar', 'aids.otrack', 'aids.dyn', 'aids.lwt'];
+const AIDS = ['aids.osnap', 'aids.grid', 'aids.gsnap', 'aids.ortho', 'aids.polar', 'aids.otrack', 'aids.dyn', 'aids.lwt', 'aids.plotshow', 'aids.rulers', 'aids.guides'];
 const TAB_3D = (names) => rtab(names[0], [
   [names[1], ['3d.extrude', '3d.presspull', '3d.box', '3d.cylinder', '3d.wedge', '3d.revolve', '3d.sweep']],
   [names[2], ['3d.union', '3d.subtract', '3d.intersect']],
@@ -557,13 +561,13 @@ export const STYLES = {
         ['select', ['edit.selall', 'edit.selnone', 'edit.selinvert'], { more: SEL_WORDS.filter((x) => !['edit.selall', 'edit.selnone', 'edit.selinvert'].includes(x)) }],   // cmp-integration
         ['properties', [CTL('color'), CTL('linetype'), CTL('lineweight'), 'modify.matchprop'], MIXED],
         ['utilities', [L('tools.dist'), 'tools.area', 'edit.qselect'], { more: ['tools.measuregeom', 'edit.select-all', 'edit.similar', 'edit.select-none', ...ORS_DRAFT.tools] }],
-        ['clipboard', [L('edit.paste'), 'edit.copy', 'edit.cut', 'edit.delete'], { more: ['edit.paste-in-place', 'edit.paste-picture', 'edit.paste-area', 'edit.duplicate'] }],
+        ['clipboard', [L('edit.paste'), 'edit.copy', 'edit.cut', 'edit.delete'], { more: ['edit.paste-in-place', 'edit.paste-picture', 'edit.paste-area', 'edit.paste-special', 'edit.duplicate'] }],
       ]),
       rtab('insert', [['block', ['blocks.bedit', 'blocks.attdef', 'blocks.eattedit', 'blocks.battman', 'blocks.refedit']], ['reference', ['blocks.xattach', 'blocks.xref']], ['library', ['blocks.library', 'blocks.credits']], ['pointcloud', ['view.pcattach', 'view.pointcloud']], ['data', ['blocks.count', 'blocks.credits', 'blocks.tags', 'blocks.diagram', 'blocks.gds', 'blocks.ole', 'blocks.delblocks', 'blocks.exportpoints', ...ORS_DRAFT.blocks, ...ORS_BLOCKS.blocks]], ['bom', ['blocks.bomzone', 'blocks.bomtable', 'blocks.bomedit', 'blocks.bomupdate', 'blocks.bomexport']], ['map', ['view.maplayers']]]),
       TAB_WALLS(),
       rtab('annotate', [['text', ['draw.text', 'draw.mtext', 'draw.qr', 'draw.textstyle', 'draw.textpath', 'edit.find']], ['dimensions', ['annotate.dimaligned', 'annotate.dimangular', 'annotate.dimradius', 'annotate.dimdiameter', 'annotate.dimcontinue', 'annotate.dimbaseline', ...ORS_DIMS.dims], MIXED], ['markup', ['annotate.revcloud', 'annotate.redline', 'annotate.reviewlink', ...ORS_DIMS.notes]]]),
       rtab('parametric', [['geometric', [L('param.auto'), L('param.geom'), ...GEOM, 'param.bars-show', 'param.bars-hide']], ['dimensional', ['param.dim', ...DCONS, 'param.dcdisplay'], MIXED], ['manage', ['param.delete', 'param.parameters', 'param.swbout']]]),
-      rtab('view', [['navigate', ['view.extents', 'view.window', 'view.previous', 'view.zoomin', 'view.zoomout']], ['viewports', ['view.split-2v', 'view.split-2h', 'view.split-4', 'view.split-1', 'view.linkviews'], MIXED], ['coordinates', ['view.turn-left', 'view.turn-right', 'view.turn-world', 'view.ucs', 'view.ucs-object', 'view.ucs-world']], ['model', ['view.model', 'view.3d', 'view.open3d', 'view.autosheet']], ['aids', AIDS, MIXED], ['show', ['view.fill', 'view.modelbg', 'view.originmark']]]),
+      rtab('view', [['navigate', ['view.extents', 'view.window', 'view.previous', 'view.zoomin', 'view.zoomout']], ['viewports', ['view.split-2v', 'view.split-2h', 'view.split-4', 'view.split-1', 'view.linkviews'], MIXED], ['coordinates', ['view.turn-left', 'view.turn-right', 'view.turn-world', 'view.ucs', 'view.ucs-object', 'view.ucs-world', 'view.ucsman']], ['model', ['view.model', 'view.3d', 'view.open3d', 'view.autosheet']], ['aids', AIDS, MIXED], ['show', ['view.fill', 'view.modelbg', 'view.originmark']]]),
       rtab('manage', [['customization', ['tools.appload', 'tools.script', 'tools.aliasedit', 'tools.optionkeys', ...ORS_BLOCKS.tools, 'tools.shortcuts']], ['compare', ['tools.compare', 'tools.history', 'tools.documents', 'tools.classes', 'tools.floors']]]),
       rtab('output', [['plot', ['file.plot', 'file.laser']], ['sheets', ['sheets.layout', 'sheets.mview', ...ORS_ARRAYS.sheets]]]),
       TAB_3D(['3d', 'modeling', 'solidedit', 'modify', 'views', 'visual', 'export']),
@@ -586,7 +590,7 @@ export const STYLES = {
         ['plan', ['draw.wall', 'draw.door', 'draw.window', 'draw.opening', 'draw.openingmode']],
       ]),
       rtab('modify', [
-        ['clipboard', [L('edit.paste'), 'edit.cut', 'edit.copy', 'edit.delete'], { more: ['edit.paste-in-place', 'edit.paste-picture', 'edit.paste-area', 'edit.duplicate'] }],
+        ['clipboard', [L('edit.paste'), 'edit.cut', 'edit.copy', 'edit.delete'], { more: ['edit.paste-in-place', 'edit.paste-picture', 'edit.paste-area', 'edit.paste-special', 'edit.duplicate'] }],
         ['arrange', [L('modify.move'), 'modify.mocoro', 'modify.copy', 'modify.rotate', 'modify.scale', 'modify.mirror', 'modify.stretch', 'modify.array'], { more: ['modify.align', 'modify.alignpanel', 'modify.bestfit'] }],
         ['shape', [L('modify.trim'), 'modify.extend', 'modify.fillet', 'modify.chamfer', 'modify.offset', 'modify.join', 'modify.explode', 'modify.erase'], { more: ['modify.break', 'modify.lengthen', 'modify.matchprop', ...ORS_DRAFT.modify, ...ORS_ARRAYS.modify] }],
         ['select', ['edit.select-all', 'edit.select-none', 'edit.qselect', 'edit.similar', 'edit.find'], { more: SEL_WORDS }],   // cmp-integration
@@ -596,7 +600,7 @@ export const STYLES = {
       rtab('parametric', [['constraints', ['param.auto', 'param.geom', 'param.dim', 'param.parameters']], ['geometric', GEOM], ['dimensional', [...DCONS, 'param.dcdisplay']], ['manage', ['param.delete', 'param.bars-show', 'param.bars-hide', 'param.swbout']]]),
       rtab('blocks', [['blocks', ['blocks.make', 'blocks.insert', 'blocks.bedit', 'blocks.attdef', 'blocks.eattedit', 'blocks.battman', 'blocks.refedit', 'blocks.bconstruction', 'blocks.count', 'blocks.credits', 'blocks.tags', 'blocks.diagram', 'blocks.gds', 'blocks.ole', 'blocks.delblocks', 'blocks.exportpoints', ...ORS_DRAFT.blocks, ...ORS_BLOCKS.blocks]], ['bom', ['blocks.bomzone', 'blocks.bomtable', 'blocks.bomedit', 'blocks.bomupdate', 'blocks.bomexport']], ['links', ['blocks.xattach', 'blocks.xref', 'blocks.library']], ['layers', LAYERS]]),
       rtab('sheets', [['sheets', ['sheets.layout', 'sheets.mview', ...ORS_ARRAYS.sheets]], ['plot', ['file.plot', 'file.laser']]]),
-      rtab('view', [['zoom', ['view.extents', 'view.window', 'view.previous', 'view.zoomin', 'view.zoomout']], ['panes', ['view.split-2v', 'view.split-2h', 'view.split-4', 'view.split-1', 'view.linkviews']], ['turn', ['view.turn-left', 'view.turn-right', 'view.turn-world', 'view.ucs', 'view.ucs-object', 'view.ucs-world']], ['show', ['view.model', 'view.3d', 'view.open3d', 'view.maplayers', 'view.pcattach', 'view.pointcloud', 'view.autosheet', 'view.fill', 'view.modelbg', 'view.originmark']], ['aids', AIDS]]),
+      rtab('view', [['zoom', ['view.extents', 'view.window', 'view.previous', 'view.zoomin', 'view.zoomout']], ['panes', ['view.split-2v', 'view.split-2h', 'view.split-4', 'view.split-1', 'view.linkviews']], ['turn', ['view.turn-left', 'view.turn-right', 'view.turn-world', 'view.ucs', 'view.ucs-object', 'view.ucs-world', 'view.ucsman']], ['show', ['view.model', 'view.3d', 'view.open3d', 'view.maplayers', 'view.pcattach', 'view.pointcloud', 'view.autosheet', 'view.fill', 'view.modelbg', 'view.originmark']], ['aids', AIDS]]),
       TAB_3D(['3d', 'modeling', 'solidedit', 'modify', 'views', 'visual', 'export']),
       rtab('tools', [['measure', ['tools.dist', 'tools.area', 'tools.measuregeom', ...ORS_DRAFT.tools]], ['customize', ['tools.appload', 'tools.script', 'tools.aliasedit', 'tools.optionkeys', ...ORS_BLOCKS.tools, 'tools.shortcuts', 'tools.compare', 'tools.history', 'tools.documents', 'tools.classes', 'tools.floors']]]),
     ],

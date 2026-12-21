@@ -13,11 +13,11 @@ import { linetypeNames } from './linetypes.js';
 import { readCtb } from './ctb.js';
 import { keepInLibrary, dropFromLibrary, readLibrary } from './plotstyle-lib.js';   // imported tables stay on this computer for every drawing   // 0.8 DC.14: a CTB from another program
 import { NORMAL, cleanNamedStyles, styleOf, setStyle, addStyle, removeStyle, renameStyle, writeTable, readTableBytes } from './stb.js';   // 0.12 ORS3.2: named tables, STB and CTB files
-import { usedColors } from './plotstyle.js';
+import { usedColors, libraryTables } from './plotstyle.js';
 import { objectStyle, setObjectStyle } from './stb.js';   // 0.12 ORS2.14: only the colours the drawing uses
 
 export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, aciHex, pickFile }) {
-  const label = (name) => (BUILTIN.includes(name) ? t('plotstyle.builtin.' + name) : name);
+  const label = (name, from = '') => (BUILTIN.includes(name) ? t('plotstyle.builtin.' + name) : from ? t('plotstyle.support.mark', { name, folder: from }) : name);
   const swatch = (i) => { const h = aciHex(i); return h === 'ink' ? '#000000' : h; };
 
   /** A table by name in the dialog's own list (built-ins too), not this computer's library: what findTable did on that list. */
@@ -26,7 +26,8 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
   host.plotStyles = (start) => new Promise((done) => {
     let tables = (doc.meta.plotStyles?.tables || []).map((x) => ({ ...x, pens: { ...x.pens } }));
     const fromLib = new Map();   // the library's tables shown here (name → as it came): kept in the drawing only when edited (or chosen: plot-ui setPlotStyle)
-    for (const tb of readLibrary()) if (tables.length < MAX_TABLES && !findIn(tables, tb.name)) { const c = { ...tb, pens: { ...tb.pens } }; tables.push(c); fromLib.set(c.name, JSON.stringify(c)); }
+    const marks = new Map();   // MW.1177: a table of a support folder is marked with the folder's name
+    for (const tb of libraryTables(doc)) if (tables.length < MAX_TABLES && !findIn(tables, tb.name)) { const { support: from, ...rest } = tb; const c = { ...rest, pens: { ...tb.pens } }; tables.push(c); fromLib.set(c.name, JSON.stringify(c)); if (from) marks.set(c.name, from); }
     let name = findIn(tables, start)?.name || tables[0]?.name || 'monochrome';
     let sel = new Set([1]), anchor = 1;
     let selStyle = NORMAL, onlyUsed = false;   // 0.12: the style being edited in a named table; ORS2.14: show only the colours in use
@@ -127,7 +128,7 @@ export function installPlotStyles({ root, doc, host, el, t, print, colorLabel, a
       for (const x of [colorSel, colorIn, grayIn, screenIn, lwSel, ltSel, capSel, joinSel, fillSel]) x.disabled = !editable() || (!!tb.named && selStyle.toLowerCase() === NORMAL.toLowerCase());   // Normal is the object's own look
     };
     const render = () => {
-      tableSel.replaceChildren(...[...BUILTIN, ...tables.map((x) => x.name)].map((n) => el('option', { value: n, selected: n === name }, label(n))));
+      tableSel.replaceChildren(...[...BUILTIN, ...tables.map((x) => x.name)].map((n) => el('option', { value: n, selected: n === name }, label(n, fromLib.has(n) ? marks.get(n) : ''))));
       const tb = current();
       nameIn.value = editable() ? tb.name : label(tb.name); descIn.value = tb.description || '';
       lwListIn.value = (tb.lwList || []).join(', '); ltScaleIn.value = tb.ltScale ? String(tb.ltScale) : '';

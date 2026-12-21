@@ -25,6 +25,7 @@ import { setupsFromFile, recFromDwgPaper } from './pagesetup.js';   // 0.12 ORS3
 import { tagFromXdata, parametricText, isParamBlock } from './gcons.js';
 import { isStyleBlock, payloadFrom } from './plotstyle.js';
 import { kindLayersFromPayload, isKindLayersBlock } from './kind-layers.js';   // MW.71
+import { fromPayload as mlStylesFromPayload, isBlock as isMlStylesBlock } from './mleaderstyle.js';   // MW.1204
 import { guidesFromPayload, isGuidesBlock } from './guides-file.js';   // VX.1
 import { blendFromPayload, isBlendBlock } from './blend-file.js';   // VX.6
 import { addonDataFromPayload, isAddonDataBlock } from './addondata-file.js';   // VX.8
@@ -205,6 +206,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
   let parametric = null;   // CadCraft's constraints (gcons.js): block CADCRAFT_PARAMETRIC
   let plotStyles = null;   // CadCraft's plot style tables: block CADCRAFT_PLOTSTYLES
   let laser = null;   // the Laser panel's settings: block CADCRAFT_LASER (laser-file.js, 0.7 SU.772)
+  let mleaderStyles = null;   // MW.1204: block CADCRAFT_MLSTYLES
   let kindLayers = null;   // MW.71: block CADCRAFT_KINDLAYERS (kind-layers.js)
   let guides = null;   // VX.1: block CADCRAFT_GUIDES (guides-file.js)
   let layerBlend = null;   // VX.6: block CADCRAFT_BLEND (blend-file.js)
@@ -233,6 +235,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
     if (isStyleBlock(b.name)) { plotStyles = payloadFrom((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // plot style tables (0.6 DC.14, plotstyle.js)
     if (isLaserBlock(b.name)) { laser = laserFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // 0.7 SU.772
     if (isSessionBlock(b.name)) { session = sessionFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // FX.840
+    if (isMlStylesBlock(b.name)) { mleaderStyles = mlStylesFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // MW.1204
     if (isKindLayersBlock(b.name)) { kindLayers = kindLayersFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // MW.71
     if (isBlendBlock(b.name)) { layerBlend = blendFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // VX.6
     if (isAddonDataBlock(b.name)) { addonData = addonDataFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // VX.8
@@ -366,7 +369,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
 
   yield;
   return yield* read3dFromDwgSteps(db, {   // + CadCraft's 3D model from block CADCRAFT_3D (model3d.js)
-    entities, layers, blocks, layouts, dimStyle, ...(layerBlend ? { layerBlend } : {}), ...(addonData ? { addonData } : {}), ...(parametric ? { parametric } : {}), ...(laser ? { laser } : {}), ...(addons ? { addons } : {}), ...(kindLayers ? { kindLayers } : {}), ...(guides ? { guides } : {}), ...(standards ? { standards } : {}), ...(session ? { session } : {}), ...(curLayerName ? { currentLayer: curLayerName } : {}), ...(classes ? { classes } : {}), ...(bparams ? { bparams } : {}), ...(tablesData ? { tablesData } : {}) /* ORS.1 */, ...(selsetsData ? { selsetsData } : {}) /* MW.190 */,
+    entities, layers, blocks, layouts, dimStyle, ...(layerBlend ? { layerBlend } : {}), ...(addonData ? { addonData } : {}), ...(parametric ? { parametric } : {}), ...(laser ? { laser } : {}), ...(addons ? { addons } : {}), ...(kindLayers ? { kindLayers } : {}), ...(mleaderStyles ? { mleaderStyles } : {}), ...(guides ? { guides } : {}), ...(standards ? { standards } : {}), ...(session ? { session } : {}), ...(curLayerName ? { currentLayer: curLayerName } : {}), ...(classes ? { classes } : {}), ...(bparams ? { bparams } : {}), ...(tablesData ? { tablesData } : {}) /* ORS.1 */, ...(selsetsData ? { selsetsData } : {}) /* MW.190 */,
     // plot styles: CadCraft's own block, else the table the Model page setup names (another program's "x.ctb")
     ...plotStylesOf(db, plotStyles, UNITS[H.INSUNITS] || ''),   // ORS3.1: + the page setups the file's plot settings make
     linetypes, ...(geoRead.geo ? { geo: geoRead.geo } : {}), ...(oleKept.length ? { ole: oleKept } : {}), ...(olePictures.size ? { pictures: [...olePictures.values()] } : {}), ...(solidsKept.length ? { solids: solidsKept } : {}),

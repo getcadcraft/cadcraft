@@ -19,6 +19,7 @@ import { BoxTree, boxesOf } from './bvh.js';
 import { faceTris, faceNormal } from './model.js';
 import { FL_HIDE, FL_SHARP } from './mesh.js';
 import { t } from "./i18n.js";
+import { ownedOf } from './openings.js';   // 0.16: openings cut by components
 import { boxContains } from './section-box.js';   // 0.14 MW.317
 
 /** Inference tips in the page's language (getters: read when asked for). */
@@ -161,6 +162,8 @@ class Placed {
     this.s = Math.sqrt(Math.max(m[0] * m[0] + m[1] * m[1] + m[2] * m[2], m[4] * m[4] + m[5] * m[5] + m[6] * m[6], m[8] * m[8] + m[9] * m[9] + m[10] * m[10]));
   }
   get inv() { return (this._inv ??= invert(this.m)); }
+  /** 0.16: the ids of the holes components cut here (openings.js): snapped to, not picked. */
+  get own() { return this._own === undefined ? (this._own = ownedOf(this.def)) : this._own; }
   /** World face i (null when the section cut hides it). */
   face(i) {
     let f = this.fo.get(i);
@@ -169,6 +172,7 @@ class Placed {
     const tris = lf.tris.map((t) => t.map((p) => apply(m, p)));
     const n = norm(applyDir(m, lf.n));
     f = this.keep && !tris.some((t) => t.some(this.keep)) ? null : { path: this.path, def: this.def.id, id: lf.id, tris, n, plane: { n, d: dot(n, apply(m, lf.P)) } };
+    if (f && this.own?.faces.has(lf.id)) f.owned = true;
     this.fo.set(i, f);
     return f;
   }
@@ -177,6 +181,7 @@ class Placed {
     if (e !== undefined) return e;
     const le = this.L.edges[i], a = apply(this.m, le.a), b = apply(this.m, le.b);
     e = this.keep && !this.keep(a) && !this.keep(b) ? null : { path: this.path, def: this.def.id, id: le.id, a, b, soft: le.soft };
+    if (e && this.own?.edges.has(le.id)) e.owned = true;
     this.eo.set(i, e);
     return e;
   }
@@ -539,7 +544,7 @@ export function pick(sc, cam, x, y, { path = [], radius = 7, allow = null } = {}
       }
     }
     if (best && best.v) continue;
-    if (!okKind(e, 'e')) continue;
+    if (!okKind(e, 'e') || (e.owned && e.path.length === path.length)) continue;
     const r = rayToSegment(ray.o, ray.d, e.a, e.b);
     if (r.t < 0 || (sc.keep && !sc.keep(r.onSeg))) continue;
     const s = cam.project(r.onSeg, vp);
@@ -550,7 +555,7 @@ export function pick(sc, cam, x, y, { path = [], radius = 7, allow = null } = {}
     best = { d, sel: asSel(e, 'e') };
   }
   if (best) return best.sel;
-  if (hit) return asSel(hit.f, 'f');
+  if (hit) return hit.f.owned && hit.f.path.length === path.length ? null : asSel(hit.f, 'f');
   if (allow) return null;   // guides are not faces, edges, corners or objects
   for (const [gid, g] of sc.guides || []) {
     const s = cam.project(g.kind === 'point' ? g.p : lineLine(ray.o, ray.d, g.p, g.d)?.p2 || g.p, vp);
@@ -576,7 +581,7 @@ export function pickAll(sc, cam, x, y, { path = [], radius = 7, allow = null } =
   const faces = sc.hitAll ? sc.hitAll(ray, inCtx) : (sc.faces || []).filter(inCtx).flatMap((f) => { let b = null; for (const [a, bb, c] of f.tris) { const t = rayTri(ray.o, ray.d, a, bb, c); if (t !== null && (!b || t < b.t)) b = { t, f, p: add(ray.o, mul(ray.d, t)) }; } return b ? [b] : []; }).sort((a, b) => a.t - b.t);
   for (const h of faces) {
     if (deeper(h.f)) { if (A.has('i')) put({ t: 'i', id: h.f.path[path.length] }, h.t, { face: h.f }); }
-    else if (A.has('f')) put({ t: 'f', id: h.f.id }, h.t, { face: h.f });
+    else if (A.has('f') && !h.f.owned) put({ t: 'f', id: h.f.id }, h.t, { face: h.f });
   }
   for (const e of nearEdges(sc, cam, ray, radius + 1)) {
     if (!inCtx(e) || e.soft) continue;
@@ -590,7 +595,7 @@ export function pickAll(sc, cam, x, y, { path = [], radius = 7, allow = null } =
         put({ t: 'v', id: q.map((c) => +c.toFixed(6)).join(','), p: q.slice() }, tq - eps(tq));
       }
     }
-    if (!(deeper(e) ? A.has('i') : A.has('e'))) continue;
+    if (!(deeper(e) ? A.has('i') : A.has('e') && !e.owned)) continue;
     const r = rayToSegment(ray.o, ray.d, e.a, e.b);
     if (r.t < 0 || (sc.keep && !sc.keep(r.onSeg))) continue;
     const s = cam.project(r.onSeg, vp);

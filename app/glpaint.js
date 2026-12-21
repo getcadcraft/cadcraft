@@ -54,6 +54,17 @@ export function softwareGl(gl) {
   return /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render driver/i.test(name);
 }
 
+/** FX.982 "safe graphics": a person (or a support answer: `?gl=0` in the address) turns the graphics card off for the drawing; the plain canvas draws. Kept per browser / per Studio. */
+const SAFE_KEY = 'cc.safeGraphics';
+export function safeGraphics() {
+  try { if (typeof location !== 'undefined' && /[?&]gl=0\b/.test(location.search)) return true; } catch { /* no location */ }
+  try { return globalThis.localStorage?.getItem(SAFE_KEY) === '1'; } catch { return false; }
+}
+export function setSafeGraphics(on) {
+  try { if (on) globalThis.localStorage?.setItem(SAFE_KEY, '1'); else globalThis.localStorage?.removeItem(SAFE_KEY); } catch { /* storage refused: this session only */ }
+  try { globalThis.dispatchEvent?.(new CustomEvent('cc-safe-graphics', { detail: { on: !!on } })); } catch { /* no events */ }
+}
+
 const LOOK_W = 256;         // the looks texture: two texels a look
 const IDLE_MS = 30000;       // a page not drawn for this long gives its texture back (its numbers stay; it is uploaded again when drawn)
 const IDENT = [1, 0, 0, 1, 0, 0];
@@ -237,6 +248,7 @@ export class GlPaint {
   /** → a painter, or null where the card cannot do it (no WebGL2, no float targets, a software renderer). `onChange()`: the context was lost or came back. */
   static make(opts = {}) {
     if (typeof document === 'undefined') return null;
+    if (safeGraphics()) { GlPaint.why = 'safe graphics'; return null; }   // FX.982
     try { const p = new GlPaint(opts); GlPaint.why = p.ok ? '' : 'not ready'; return p.ok ? p : null; } catch (err) { GlPaint.why = String(err?.message || err); console.warn('glpaint: not used —', GlPaint.why); return null; }
   }
 

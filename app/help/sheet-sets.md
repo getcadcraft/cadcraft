@@ -106,14 +106,14 @@ If {{ui:Update drawings}} also renamed sheet tabs, the set records the new tab n
 
 ## A support folder for the project
 
-A set can point at one folder of shared support files, so everyone on the project draws with the same fonts, line types, hatches, plot styles, palettes and scripts. Choose {{ui:Set}} › {{ui:Support folder…}} and type a folder inside the set's folder, for example `support`. The path is kept in the set file as `supportFolder`.
+A set can point at one folder of shared support files, so everyone on the project draws with the same fonts, line types, hatches, plot styles, palettes and scripts. Choose {{ui:Set}} › {{ui:Support folder…}} and type a folder inside the set's folder, for example `support`. The path is kept in the set file as `supportFolder`. Start-up scripts ask once for the folder; a folder in {{ui:Options}} › {{ui:Trusted folders}} runs them with no question, and the question has an answer {{ui:Trust this folder}} that adds it (see [Run LISP routines](topic:run-lisp#trusted-folders)).
 
 | File | What CadCraft does with it |
 |---|---|
 | `.shx`, `.ttf`, `.otf` | A font for text styles, this session |
 | `.lin` | Line types, put in the drawing you open |
 | `.pat` | Hatch patterns, in the hatch list |
-| `.ctb`, `.stb` | Plot styles, kept with your own |
+| `.ctb`, `.stb` | Plot styles, listed in the Plot window with the folder's name (see below) |
 | `.cctoolpalette` | Tool palettes, added to yours |
 | `.pgp` | Command aliases, after your own |
 | `.lsp` | Start-up scripts, last, and only if you say yes |
@@ -123,6 +123,21 @@ The folder loads when you open the first sheet of the set: fonts, line types and
 The panel lists what the folder holds by kind. When a file changes on disk and you come back to the window, a note names it and offers {{ui:Reload}}.
 
 A script is a program someone else wrote, and it runs with your drawing open. The first time a folder holds one, CadCraft asks; the answer is kept for that folder, and {{ui:Set}} › {{ui:Ask again about scripts}} forgets it. Nothing runs in the background.
+
+### A folder anywhere, and a folder of your own
+
+The support folder does not have to be inside the set's folder. In {{ui:Set}} › {{ui:Support folder…}} click {{ui:Choose a folder…}} and pick any folder on the computer or on a shared drive. It loads exactly as a folder inside the set does (same order, same history lines, same question about scripts, same {{ui:Reload}} note), and the panel names it and says it is outside the set's folder. The set file keeps only the folder's name (`supportOutsideV1`); an older CadCraft reading the file sees no support folder. The browser's permission to read the folder stays on this computer, not in the file.
+
+- Opening the set on a computer that has no folder for it: one line names the folder the set expects, with a {{ui:Choose a folder…}} button. Nothing fails.
+- Next session the browser needs permission again, and only a click can ask for it: the panel shows one line with {{ui:Load support folder}}. After the click the files load. Nothing is asked before.
+- A browser without a folder picker (Firefox, Safari) shows the same buttons; the folder is picked again each session and only read.
+- {{ui:Options}} › {{ui:Support folder}}: {{ui:Choose…}} a folder of your own. It belongs to no set and loads when CadCraft starts, for every drawing, by the same loader, and the list shows what it holds by kind. With a set open too, your folder loads first and the set's second: on a name both hold the set's is used and the history line says so. {{ui:Forget}} takes the folder away for the next start; what was loaded stays until you reload the page, and the line says so.
+- Start-up scripts ask once for each folder. An outside or own folder is told apart by its name and kind, so two folders with the same name are asked about separately.
+- In Studio the path and the code are in; this has not been built and tried there yet.
+
+### Plot styles from a support folder
+
+Plot style tables in a support folder (`.ctb`, `.stb`) are listed in the Plot window for every drawing, each marked with the folder's name, for example `Heavy (folder Shared)`. They are not copied into the browser's storage. Plot with one, or assign it to the layout, and it is copied into the drawing: that drawing plots the same on a computer that has no support folder. A table of your own with the same name is replaced in the list by the folder's, marked. When the table file changes on disk the {{ui:Reload}} note names it and, after Reload, the list holds the new table. A drawing that already took a copy keeps its copy until you pick the table again.
 
 Good to know: in the browser the folder must be inside the set's folder; Studio's own folder access is not part of this yet. A plot style of the same name as one of yours replaces it in your list.
 

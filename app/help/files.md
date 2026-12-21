@@ -15,6 +15,8 @@ keywords: bak, sv$, backup, autosave file, keep a backup, backup folder, xclip, 
 | PDF | Brings a page in: as an underlay or as objects ([PDF underlays](topic:pdf-underlay)) | Yes, by plotting | Vector PDF of a sheet, or of the model at a scale. |
 | Web page (HTML) | No | Yes, by plotting | One `.html` file of a sheet or the model that opens offline in any browser, with pan, zoom, a layer list and a distance measure ([Plot to PDF](topic:plot-pdf#save-as-a-web-page)). |
 
+A drawing can also be shown, or edited, inside another web page with one frame or one script line: see [CadCraft in a web page](topic:embed-in-a-web-page) (lab build).
+
 Each drawing you open (or start with {{ui:New}}) gets its own tab over the drawing area; a new drawing nobody has touched yet is used instead of adding a tab. Click a tab to switch, its {{ui:×}} to close it (CadCraft asks first if there are unsaved changes), or tile the open drawings side by side: see [Split the screen](topic:split-screen).
 
 ## Opening a drawing

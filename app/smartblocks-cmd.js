@@ -16,6 +16,7 @@ import { planConvert, applyConvert, freeBlockName, suggestPlacements } from './b
 import { searchByName, searchByAttr, searchByShape } from './blocksearch.js';
 import { replacedRef, planBlockReplace, applyBlockReplace, findBlock } from './draft-small.js';
 import { defaultAttrs } from './attrs.js';
+import { normTag } from './geom.js';
 import { deg } from './geom.js';
 
 const def = commandRegistry.add, opt = commandRegistry.option;
@@ -27,6 +28,7 @@ const few = (list, n = 12) => list.slice(0, n).join(', ') + (list.length > n ? '
 def('BCONVERT', [], async (c) => {
   const doc = c.doc, E = c.engine;
   E.bconvert ??= { mirror: false, scale: false, props: true };
+  E.bconvert.textFree = false;   // MW.1202: asked for each time
   const set = E.bconvert;
   const first = await c.select(t('smartblocks.bconvert.select'), { options: [opt('B', 'Block')] });
   let spec;
@@ -47,10 +49,11 @@ def('BCONVERT', [], async (c) => {
   }
   // what counts as a copy
   for (;;) {
+    if (set.textFree) c.print(t('smartblocks.bconvert.textfree.on'));
     const k = await c.keyword(t('smartblocks.bconvert.options', { mirror: t(set.mirror ? 'opt.yes' : 'opt.no'), scale: t(set.scale ? 'opt.yes' : 'opt.no'), props: t(set.props ? 'smartblocks.props.match' : 'smartblocks.props.ignore') }),
-      { options: [opt('M', 'Mirrored'), opt('S', 'Scaled'), opt('P', 'Properties')], none: true });
+      { options: [opt('M', 'Mirrored'), opt('S', 'Scaled'), opt('P', 'Properties'), opt('T', 'Text may differ')], none: true });
     const o = kw(k, null);
-    if (o === 'M') set.mirror = !set.mirror; else if (o === 'S') set.scale = !set.scale; else if (o === 'P') set.props = !set.props; else break;
+    if (o === 'M') set.mirror = !set.mirror; else if (o === 'S') set.scale = !set.scale; else if (o === 'P') set.props = !set.props; else if (o === 'T') set.textFree = !set.textFree; else break;
   }
   if (spec.ids) {
     const suggested = freeBlockName(doc);
@@ -63,8 +66,27 @@ def('BCONVERT', [], async (c) => {
     const b = await c.point(t('smartblocks.bconvert.base'), { none: true });
     if (b && !b.option) spec.base = { x: b.x, y: b.y };
   }
-  const plan = planConvert(doc, spec, { mirror: set.mirror, scale: set.scale, props: set.props });
+  const popts = { mirror: set.mirror, scale: set.scale, props: set.props, ...(set.textFree ? { textFree: true } : {}) };
+  let plan = planConvert(doc, spec, popts);
   if (!plan.ok) { c.print(t('smartblocks.bconvert.err.' + plan.why)); return; }
+  if (set.textFree) {
+    if (plan.textRefused) c.print(t('smartblocks.bconvert.textrefused', { n: plan.textRefused }));
+    if (plan.attrTexts.length && spec.ids) {
+      c.print(t('smartblocks.bconvert.textfound', { copies: plan.matches.length + 1, n: plan.attrTexts.length, tags: plan.attrTexts.map((a) => a.tag).join(', ') }));
+      const tags = [];
+      for (const a of plan.attrTexts) {
+        for (;;) {
+          const s = normTag(await c.string(t('smartblocks.bconvert.tag', { sample: few(a.sample, 3) }), { default: a.tag }) || a.tag);
+          if (/[<>/\\":;?*|=`]/.test(s)) { c.print(t('cmd.attdef.badtag')); continue; }
+          if (tags.includes(s)) { c.print(t('smartblocks.bconvert.tagused', { tag: s })); continue; }
+          tags.push(s); break;
+        }
+      }
+      if (tags.some((g, i) => g !== plan.attrTexts[i].tag)) plan = planConvert(doc, spec, { ...popts, tags });
+    } else if (plan.attrTexts.length) {
+      c.print(t('smartblocks.bconvert.textfound.block', { copies: plan.matches.length, n: plan.attrTexts.length, tags: plan.attrTexts.map((a) => a.tag).join(', ') }));
+    } else if (spec.ids) c.print(t('smartblocks.bconvert.textnone'));
+  }
   const mirrored = plan.matches.filter((m) => m.mirrored).length, scaled = plan.matches.filter((m) => Math.abs(m.s - 1) > 1e-6).length;
   c.print(t('smartblocks.bconvert.found', { n: plan.matches.length }) + (mirrored ? ' ' + t('smartblocks.bconvert.found.mirrored', { n: mirrored }) : '') + (scaled ? ' ' + t('smartblocks.bconvert.found.scaled', { n: scaled }) : ''));
   if (plan.locked) c.print(t('smartblocks.bconvert.locked', { n: plan.locked }));

@@ -6,7 +6,7 @@
  * (saveDwgTiming: buildCpuMs, buildWallMs), packing and posting it to the worker (dwgWriteTiming: packMs, postMs), unpacking and writeDwg in
  * the worker (unpackMs, writeMs), the whole write as the page sees it (writeWallMs), the report (tailCpuMs), and a Blob of the bytes. Node runs
  * the same saveDwgAsync without a worker (writeDwg on its thread). Run as root on the VPS (one Chromium, nice).
- *   node public_html/assets/apps/cadcraft/0.15.1/test/bench-save-phases.mjs [--times 1,2,3] [--node-only] [--page-only]
+ *   node public_html/assets/apps/cadcraft/0.16/test/bench-save-phases.mjs [--times 1,2,3] [--node-only] [--page-only]
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -67,11 +67,11 @@ if (!args.includes('--node-only')) {
       const row = await page.evaluate(async ({ k, rep, consume, viaDwg }) => {
         const repeat = eval(rep);
         const bytes = new Uint8Array(await document.getElementById('ph-file').files[0].arrayBuffer());
-        const O = await import('/assets/apps/cadcraft/0.15.1/dxf-open.js'), D = await import('/assets/apps/cadcraft/0.15.1/dxf.js');
-        const { Doc } = await import('/assets/apps/cadcraft/0.15.1/doc.js'), S = await import('/assets/apps/cadcraft/0.15.1/dwg-save.js'), W = await import('/assets/apps/cadcraft/0.15.1/dwg-write-async.js');
+        const O = await import('/assets/apps/cadcraft/0.16/dxf-open.js'), D = await import('/assets/apps/cadcraft/0.16/dxf.js');
+        const { Doc } = await import('/assets/apps/cadcraft/0.16/doc.js'), S = await import('/assets/apps/cadcraft/0.16/dwg-save.js'), W = await import('/assets/apps/cadcraft/0.16/dwg-write-async.js');
         let d = new Doc(); d.load(repeat(D.readDxf(O.dxfPartsOf(bytes).text), k));
         if (viaDwg) {   // the same drawing as a DWG another time opens it: saved once, read back, imported
-          const R = await import('/assets/apps/cadcraft/0.15.1/dwg/read.js'), I = await import('/assets/apps/cadcraft/0.15.1/dwg-import.js');
+          const R = await import('/assets/apps/cadcraft/0.16/dwg/read.js'), I = await import('/assets/apps/cadcraft/0.16/dwg-import.js');
           const b = S.saveDwg(d, { version: '2018' }).bytes; d = new Doc(); d.load(I.importDwg(R.readDwg(b), { versionTag: 'AC1032' }));
           await new Promise((res) => setTimeout(res, 200));
         }

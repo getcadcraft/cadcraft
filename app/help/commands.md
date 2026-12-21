@@ -759,6 +759,14 @@ Aliases: `MLA`. `Select multileaders`, then `Select multileader to align to [Dis
 
 Aliases: `MLC`. `Select multileaders`, then `Specify collected multileader location [Vertical/Horizontal]` (Enter keeps the first one's place). Makes one multileader out of several: block content goes into a new block that holds every block side by side or one under the other; text content becomes one note with a line for each. The first multileader keeps its leader lines; the others are removed. Refuses a mix of text and block content.
 
+### MLEADERSTYLE
+
+Aliases: `MLS`. Opens the multileader style manager: the drawing's styles, a preview, {{ui:Set current}}, {{ui:New…}}, {{ui:Modify…}}, {{ui:Rename…}} and {{ui:Delete}}. Without the dialog it lists the styles on the command line. See "Multileader styles" in the text help.
+
+### LEADER
+
+Aliases: `LEAD`. `Specify leader arrowhead location [Format]`, then `Specify next point (Enter to finish) [Format/Undo]` for each bend and the last point, Enter, and the note in the in-place box (an empty note makes a leader with no note). `Format` asks `Arrow or None` and `Straight or Spline`. Makes a multileader with no landing and no style, marked as a simple leader.
+
 ### TABLE
 
 Aliases: `TB`; or {{ui:Annotate}} › {{ui:More}} › {{ui:Table}}. Makes a table: one object that you move, copy, rotate, scale and plot like any other, with its cells kept as data.
@@ -1031,10 +1039,13 @@ Or {{ui:Blocks}} › {{ui:More}} › {{ui:Convert repeats to blocks}}. Finds geo
 
 - `Select the objects that repeat, or [Block]`: the objects of one copy. `B` names an existing block instead, to find loose copies of its objects.
 - `A copy may be: mirrored = No, scaled = No; layer, color, linetype and lineweight = Match … [Mirrored/Scaled/Properties]`: `M`, `S` and `P` switch what counts as a copy; {{key:Enter}} searches. The settings are remembered.
+- `Text may differ` (`T`, in the same prompt, off each time you start): copies that differ only in their text count as copies. The text that differs becomes an attribute of the new block, and each reference keeps its own text as the attribute's value. See below.
 - `Name for the new block <Block1>`, then `Specify the block's base point` ({{key:Enter}} takes the lower left corner of the selection).
 - It says how many other sets of objects are the same geometry, highlights everything it would replace, and asks `Yes/No`.
 
 A copy is the same objects moved and turned by any angle (and mirrored or scaled by one factor when those are on): every object must have its counterpart, to within a millionth of the selection's size. Each reference gets its own rotation and scale (a mirrored one a negative Y scale), and the layer its objects shared. Objects on locked layers are left alone and counted. It searches the open space (the model or the open sheet). A very large search stops at a work limit and says so. One undo step.
+
+**Text may differ.** Draw a circle with the text 101 in it, copy both, change the copies' texts to 102, 103 …, select the first circle and its text and turn `Text may differ` on: it says, for example, `7 copies found; 1 text differs and becomes attribute TEXT1`, and asks for the tag of each attribute (the names TEXT1, TEXT2 … in the order of the selected texts; {{key:Enter}} accepts; a tag is upper case, has no spaces and cannot use < > / \ " : ; ? * | = `). After `Yes` the block holds the circle and an attribute definition where the text was (the same place, height, turn, justification, layer and color), and every reference shows its own number as before: double-click a reference to change that reference's value in the attribute editor. Nothing moves on screen. A text that is the same in every copy (a room name next to a number) stays text in the block. Only a single-line text with no style, font, slant, wrap width, field or annotative setting can become an attribute; any other text, and all paragraph text, stays compared in full, and the command says how many. A copy whose text has another height, place, turn or layer is not a copy. With a mirrored copy the reference is mirrored, and the attribute reads the right way round only if the drawing's mirrored-text setting says so, as for any mirrored block. With `Block`, the option takes the block's own variable attributes: loose copies are found with each attribute's place holding any text, and become references with those texts as values; a block with no attribute is refused. One {{cmd:UNDO}} puts everything back; the references save to DWG and DXF as any block with attributes, and {{cmd:BSEARCH}} by attribute value finds them. Attribute values are kept as typed and are never run.
 
 ### BSEARCH
 

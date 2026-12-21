@@ -12,6 +12,8 @@
  *     blk?: { name, sx, dx, dy, attrs? } } 1.0 ORS.15: a block instead of text: the block `name` at scale sx, its insertion point
  *                                          dx (along the landing's direction) and dy from the landing's end; attrs = its
  *                                          attribute values
+ *     mls?, ov?, tst?, legacy?             MW.1204: the named style (mleaderstyle.js), the keys changed by hand, the text style, and
+ *                                          legacy = made by LEADER (no landing, no style; the note sits at the last point)
  * leaderGeometry(e) → the plain entities it draws: the leader (an open polyline with its landing), the arrowhead (a solid
  * hatch) and the text (left- or right-aligned on the landing, its first line centred on it) — on layer 0, colour by
  * block, so they take the multileader's own (walk.js expands it the way it expands a dimension).
@@ -47,6 +49,21 @@ export function blockPlace(e) {
   return { x: L.end.x + dir * (Number.isFinite(b.dx) ? b.dx : 0), y: L.end.y + (Number.isFinite(b.dy) ? b.dy : 0), sx };
 }
 
+/** MW.1204: a curved leader (LEADER's Spline format): a Catmull-Rom curve through every point, 8 steps a span, ends fixed. */
+export function smooth(pts, steps = 8) {
+  if (pts.length < 3) return pts;
+  const out = [pts[0]];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    for (let k = 1; k <= steps; k++) {
+      const u = k / steps, u2 = u * u, u3 = u2 * u;
+      const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (-a + 3 * b - 3 * c + d) * u3);
+      out.push(k === steps ? p2 : { x: f(p0.x, p1.x, p2.x, p3.x), y: f(p0.y, p1.y, p2.y, p3.y) });
+    }
+  }
+  return out;
+}
+
 export function leaderGeometry(e) {
   if (!e.pts || e.pts.length < 2) return [];
   const st = leaderStyle(e), dir = e.dir === -1 ? -1 : 1;
@@ -56,13 +73,20 @@ export function leaderGeometry(e) {
   leaderLines(e).forEach((line, i) => {
     if (line.length < 2) return;
     // the first line carries the landing; the others join it where the landing starts
-    out.push({ ...base, type: 'poly', closed: false, pts: [...line, ...(i === 0 && st.dogleg > 0 ? [L.end] : [])].map((p) => ({ x: p.x, y: p.y, b: 0 })) });
+    out.push({ ...base, type: 'poly', closed: false, pts: [...(e.curve ? smooth(line) : line), ...(i === 0 && st.dogleg > 0 ? [L.end] : [])].map((p) => ({ x: p.x, y: p.y, b: 0 })) });
     // arrowhead: a solid triangle at the tip, pointing back along the first segment
     const tip = line[0], nxt = line[1], dx = tip.x - nxt.x, dy = tip.y - nxt.y, len = Math.hypot(dx, dy);
-    if (len > 1e-12 && st.asz > 0) {
+    if (len > 1e-12 && st.asz > 0 && st.arrow !== 'NONE') {
       const ux = dx / len, uy = dy / len, a = st.asz, w = a / 6;   // AutoCAD's closed filled arrow: length a, half width a/6
       const bx = tip.x - ux * a, by = tip.y - uy * a;
-      out.push({ ...base, type: 'hatch', solid: true, loops: [[tip.x, tip.y, bx - uy * w, by + ux * w, bx + uy * w, by - ux * w]] });
+      if (st.arrow === 'DOT' || st.arrow === 'DOTSMALL') {   // MW.1204: a filled dot centred on the tip (small: half the size)
+        const r = st.arrow === 'DOT' ? a / 2 : a / 4, ring = [];
+        for (let i = 0; i < 16; i++) ring.push(tip.x + r * Math.cos(i * Math.PI / 8), tip.y + r * Math.sin(i * Math.PI / 8));
+        out.push({ ...base, type: 'hatch', solid: true, loops: [ring] });
+      } else if (st.arrow === 'OPEN' || st.arrow === 'OPEN30' || st.arrow === 'OPEN90') {   // two lines back from the tip
+        const hw = st.arrow === 'OPEN90' ? a : st.arrow === 'OPEN30' ? a * Math.tan(Math.PI / 12) : a / 3;
+        out.push({ ...base, type: 'poly', closed: false, pts: [{ x: bx - uy * hw, y: by + ux * hw, b: 0 }, { x: tip.x, y: tip.y, b: 0 }, { x: bx + uy * hw, y: by - ux * hw, b: 0 }] });
+      } else out.push({ ...base, type: 'hatch', solid: true, loops: [[tip.x, tip.y, bx - uy * w, by + ux * w, bx + uy * w, by - ux * w]] });
     }
   });
   const bp = blockPlace(e);
@@ -71,7 +95,7 @@ export function leaderGeometry(e) {
   } else if (String(e.s ?? '').trim()) {
     const h = e.h > 0 ? e.h : st.asz;
     // the first line's middle on the landing: hang the text from its top, half a capital height above
-    out.push({ ...base, type: 'text', x: L.text.x, y: L.text.y + h / 2, h, rot: 0, s: String(e.s), ha: dir === 1 ? 'left' : 'right', va: 'top', wf: 1, ...(e.ww > 0 ? { ww: e.ww } : {}), ...(e.ls && e.ls !== 1 ? { ls: e.ls } : {}) });
+    out.push({ ...base, type: 'text', x: L.text.x, y: L.text.y + h / 2, h, rot: 0, s: String(e.s), ha: dir === 1 ? 'left' : 'right', va: 'top', wf: 1, ...(e.tst ? { style: e.tst } : {}), ...(e.ww > 0 ? { ww: e.ww } : {}), ...(e.ls && e.ls !== 1 ? { ls: e.ls } : {}) });
   }
   return out;
 }

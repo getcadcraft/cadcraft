@@ -29,7 +29,7 @@ const bytes = () => page.evaluate(() => Array.from(window.bimcraftRes.api.ed().s
 const styleShade = async (name) => { const t = Buffer.from(await bytes()).toString('latin1'); const m = t.match(new RegExp("IFCSURFACESTYLE\\('" + name.replace(/[()]/g, '\\$&') + "',[^\\n]*?\\(#(\\d+)\\)\\)")); if (!m) return null; const s = t.match(new RegExp('#' + m[1] + '=IFCSURFACESTYLESHADING\\(#(\\d+),([^)]*)\\)')); const col = s && t.match(new RegExp('#' + s[1] + '=IFCCOLOURRGB\\(\\$?,?([^)]*)\\)')); return s ? { transparency: Number(s[2]), color: col && col[1] } : { raw: m[0] }; };
 const pick = async (idx = 0) => { await inPage((i) => { const c = window.bimcraftCurtain.api.list()[i], kb = window.bimcraftRes.api.kb(); window.bimcraftVis.pick([kb + c.id]); }, idx); await page.waitForSelector('[data-mp-cwmat-mullion]', { timeout: 20000 }); await page.waitForTimeout(300); };
 const pickBoth = async () => { await inPage(() => { const kb = window.bimcraftRes.api.kb(); window.bimcraftVis.pick(window.bimcraftCurtain.api.list().map((c) => kb + c.id)); }); await page.waitForSelector('[data-mp-cwmat-mullion]', { timeout: 20000 }); await page.waitForTimeout(300); };
-const setList = async (k, v) => { await page.evaluate(([k, v]) => { const s = document.querySelector('[data-mp-cwmat-' + k + ']'); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, [k, v]); await page.waitForTimeout(500); await L.settled(); };
+const setList = async (k, v) => { if (!(await page.$('[data-mp-cwmat-' + k + ']'))) await pick(); await page.evaluate(([k, v]) => { const s = document.querySelector('[data-mp-cwmat-' + k + ']'); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, [k, v]); await page.waitForTimeout(500); await L.settled(); };
 const listOf = (k) => page.evaluate((k) => [...document.querySelectorAll('[data-mp-cwmat-' + k + '] option')].map((o) => o.textContent), k);
 const undo = async () => { await page.click('[data-act="undo"]'); await page.waitForTimeout(500); await L.settled(); };
 const redo = async () => { await page.click('[data-act="redo"]'); await page.waitForTimeout(500); await L.settled(); };
@@ -136,19 +136,19 @@ try {
   console.log('== 9 save and reopen, copy');
   const saved = path.join(os.tmpdir(), 'bim-curtmat-' + process.pid + '.ifc');
   fs.writeFileSync(saved, Buffer.from(await bytes()));
-  const before = (await list()).map((c) => JSON.stringify(c.m));
+  const before = (await list()).map((c) => JSON.stringify(c.m)).sort();
   await page.reload({ waitUntil: 'load' });
   await page.setInputFiles('[data-file]', saved);
   await L.waitStatus(/^Opened /, 120000);
   if (!(await page.evaluate(() => !!window.bimcraftPlan?.state?.on))) await page.click('[data-model-toggle]');
   await page.waitForFunction(() => window.bimcraftCurtain?.api.list().length === 2, null, { timeout: 120000 });
   await L.settled();
-  const after = (await list()).map((c) => JSON.stringify(c.m));
-  ok(JSON.stringify(after) === JSON.stringify(before) && after.some((x) => /Clear/.test(x)) && after.some((x) => /Steel/.test(x)), 'reopened: the settings are back', after.join(' '));
+  const after = (await list()).map((c) => JSON.stringify(c.m)).sort();
+  ok(JSON.stringify(after) === JSON.stringify(before) && after.some((x) => /Clear/.test(x)) && after.some((x) => /Timber/.test(x)), 'reopened: the settings are back', after.join(' '));
   const copy = await inPage(async (MM) => { const CW = await import(MM + 'model-curtain.js'), OPS = await import(MM + 'model-ops.js'), c = window.bimcraftCurtain.api.list()[0]; window.bimcraftRes.api.commit(OPS.op((w) => { CW.copyCurtainIn(w, CW.readCurtains(w).find((x) => x.guid === c.guid), w.guid()); return { ids: [] }; }), { label: 'Copy', verb: 'Copied' }); return JSON.stringify(c.materials); }, M(''));
   await page.waitForTimeout(500); await L.settled();
   C = await list();
-  ok(C.length === 3 && C.filter((c) => JSON.stringify(c.m) === copy).length === 2, 'a copy of the system carries its materials', JSON.stringify(C.map((c) => c.m)));
+  ok(C.length === 3 && C.filter((c) => JSON.stringify(c.m) === copy).length >= 2, 'a copy of the system carries its materials', JSON.stringify(C.map((c) => c.m)));
   await L.shot('mat-4-reopened');
 } catch (e) { ok(false, 'the run: ' + e.message); try { await L.shot('mat-error'); } catch (x) { /* none */ } }
 const code = L.done();

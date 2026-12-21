@@ -14,6 +14,8 @@
  * color: the line color (null = the default ink); scale: 0.25 to 8, times a 50 mm spacing (the view works in meters).
  */
 
+import { isCustomKind, linesFromFile, linesInk, patternOf } from './section-hatch-custom.js';   // 0.16 MW.1103: patterns of an add-on
+
 export const HATCH_KINDS = ['none', 'solid', 'diagonal', 'crossed', 'concrete', 'brick', 'wood', 'insulation', 'earth'];
 export const HATCH_MODES = ['material', 'color', 'one'];
 export const SCALE_MIN = 0.25, SCALE_MAX = 8, SPACING_M = 0.05;
@@ -22,7 +24,7 @@ export const TABLE_MAX = 400;
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const KEY = /^mat:[a-z0-9][a-z0-9-]{0,39}$/;
 
-const kindOf = (v, dflt) => (HATCH_KINDS.includes(v) ? v : dflt);
+const kindOf = (v, dflt) => (HATCH_KINDS.includes(v) || isCustomKind(v) ? v : dflt);
 const colorOf = (v) => (typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : null);
 const scaleOf = (v) => (Number.isFinite(v) ? Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.round(v * 100) / 100)) : 1);
 
@@ -41,6 +43,13 @@ export function cleanSectionHatch(j) {
   if (j.table && typeof j.table === 'object') {
     for (const k of Object.keys(j.table).slice(0, TABLE_MAX)) if (KEY.test(k)) out.table[k] = cleanHatch(j.table[k], 'none');
   }
+  // 0.16 MW.1103: the lines of the add-on patterns the file uses; a pattern with no lines in the file draws as diagonal (counted for the opening report)
+  const pats = {};
+  let lost = 0;
+  if (j.patterns && typeof j.patterns === 'object') for (const k of Object.keys(j.patterns).slice(0, 64)) if (isCustomKind(k)) { const l = linesFromFile(j.patterns[k]); if (l) pats[k] = l; }
+  for (const h of [out.one, ...Object.values(out.table)]) if (isCustomKind(h.kind) && !pats[h.kind]) { h.kind = 'diagonal'; lost++; }
+  if (Object.keys(pats).length) out.patterns = pats;
+  Object.defineProperty(out, 'fallbacks', { value: lost, enumerable: false, writable: true, configurable: true });
   return out;
 }
 
@@ -52,7 +61,11 @@ export function writeSectionHatch(sh) {
   if (sh.mode === 'color' && !Object.keys(sh.table).length && sameOne) return undefined;
   const table = {};
   for (const k of Object.keys(sh.table).sort()) table[k] = { kind: sh.table[k].kind, ...(sh.table[k].color ? { color: sh.table[k].color } : {}), scale: sh.table[k].scale };
-  return { mode: sh.mode, one: { kind: sh.one.kind, ...(sh.one.color ? { color: sh.one.color } : {}), scale: sh.one.scale }, ...(Object.keys(table).length ? { table } : {}) };
+  const patterns = {};   // only the custom kinds in use, so a model without one writes the same bytes as before
+  for (const h of [sh.one, ...Object.values(sh.table)]) if (isCustomKind(h.kind) && sh.patterns && sh.patterns[h.kind]) patterns[h.kind] = sh.patterns[h.kind];
+  const pk = {};
+  for (const k of Object.keys(patterns).sort()) pk[k] = patterns[k].map((l) => ({ angle: l.angle, spacing: l.spacing, offset: l.offset, ...(l.dash ? { dash: [...l.dash] } : {}) }));
+  return { mode: sh.mode, one: { kind: sh.one.kind, ...(sh.one.color ? { color: sh.one.color } : {}), scale: sh.one.scale }, ...(Object.keys(table).length ? { table } : {}), ...(Object.keys(pk).length ? { patterns: pk } : {}) };
 }
 
 /**
@@ -94,7 +107,23 @@ export function hatchFor(sh, matId, lookup) {
     else { const k = defaultKind(lookup ? lookup(matId.slice(4)) : null); if (!k) return null; h = { kind: k, color: null, scale: 1 }; }
   }
   if (!h || h.kind === 'none') return null;
+  if (isCustomKind(h.kind)) {
+    const lines = sh.patterns && sh.patterns[h.kind];
+    if (!lines) return { kind: 'diagonal', color: h.color || HATCH_INK, scale: h.scale };
+    return { kind: h.kind, color: h.color || HATCH_INK, scale: h.scale, lines };
+  }
   return { kind: h.kind, color: h.color || HATCH_INK, scale: h.scale };
+}
+
+/** 0.16 MW.1103: copy the lines of every add-on pattern the table uses from the running add-ons into the model (call inside model.change, after a kind was set). */
+export function adoptPatterns(model) {
+  const sh = model.sectionHatch;
+  for (const h of [sh.one, ...Object.values(sh.table)]) {
+    if (!isCustomKind(h.kind) || (sh.patterns && sh.patterns[h.kind])) continue;
+    const p = patternOf(h.kind);
+    if (p) (sh.patterns ||= {})[h.kind] = p.lines.map((l) => ({ ...l, dash: l.dash ? [...l.dash] : null }));
+    else h.kind = 'diagonal';
+  }
 }
 
 /** A short key for a hatch (one stencil pass and cap per key), or '' for the dark fill. */
@@ -110,7 +139,8 @@ export function setOne(model, patch) {
   const o = model.sectionHatch.one, n = cleanHatch({ ...o, ...patch }, 'diagonal');
   if ('color' in patch && patch.color === null) n.color = null;
   model.sectionHatch.one = n;
-  return n;
+  adoptPatterns(model);
+  return model.sectionHatch.one;
 }
 /** Set (some of) the file's row for a material; the row starts from what the material shows now. Returns the row, or null for a bad id. */
 export function setMaterial(model, matId, patch, lookup) {
@@ -121,7 +151,8 @@ export function setMaterial(model, matId, patch, lookup) {
   const n = cleanHatch({ ...now, ...patch }, now.kind);
   if ('color' in patch && patch.color === null) n.color = null;
   t[matId] = n;
-  return n;
+  adoptPatterns(model);
+  return t[matId];
 }
 /** Put a material back to what its kind gives (drop the file's row). */
 export function clearMaterial(model, matId) {
@@ -153,7 +184,8 @@ export function planeAxes(n) {
 }
 
 /** The pattern: 1 where the hatch draws its ink at the point (u, v) metres on the cut plane, 0 on the paper (the fragment shader's rule, in doubles, for the tests). */
-export function inkAt(kind, u, v, scale = 1) {
+export function inkAt(kind, u, v, scale = 1, lines = null) {
+  if (isCustomKind(kind)) return lines ? linesInk(lines, u, v, scale) : 0;
   const s = SPACING_M * scale, x = u / s, y = v / s, fr = (z) => z - Math.floor(z);
   const line = (d, hw) => (Math.abs(fr(d + 0.5) - 0.5) < hw ? 1 : 0);
   switch (kind) {

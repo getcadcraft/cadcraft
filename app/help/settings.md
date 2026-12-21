@@ -8,6 +8,8 @@ keywords: command line, floating command line, float, dock, one line, f2, comman
 
 Open {{ui:Settings}} with the gear in the app bar or {{key:Mod+,}}. The first tab, {{ui:CadCraft}}, holds the settings that belong to this app; {{ui:General}} holds the ones every app in the family shares (theme, panel text size and widths, the toolbar's look and order). CadCraft's settings exist only in the app: you change them here, and this browser remembers them. {{ui:Reset CadCraft settings}} puts every one back to the start.
 
+{{ui:General}} › {{ui:At start: reopen the last session}} (off) brings back what was open when the app was closed. In a browser it changes little: the start card lists {{ui:Last session}} first either way, and each file still needs a click, because a browser asks before it lets a page read a file again. In Studio the files open by themselves at start, after the recovery offer is answered; a file that is gone is skipped. It is kept for every app.
+
 ## Cursor
 
 **Small**, **Medium** (the start), **Large** or **Full screen**: the size of the crosshair and of the pick box in the drawing. A bigger pick box also picks objects from a little farther away, which helps on a touch screen or a very fine drawing.

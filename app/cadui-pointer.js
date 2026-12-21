@@ -63,11 +63,12 @@ export function mountCadPointer(ctx) {
     clearTimeout(CS.longPress);
     if (ctx.touchPts.size === 2) {
       if (CS.drag) cancelDrag();
-      CS.down = null; CS.panning = null;
+      const wasPan = CS.fingerPan;   // MW.1200: a one-finger pan hands over to the pinch, no second view step
+      CS.down = null; CS.panning = null; CS.fingerPan = false; root.querySelector('.is-panning')?.classList.remove('is-panning');
       if (CS.gripEdit) cancelLocal();
       const [a, b] = [...ctx.touchPts.values()];
       CS.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), c: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
-      rememberView('pan');
+      if (!wasPan) rememberView('pan');
       return true;
     }
     if (ctx.touchPts.size > 2) return true;

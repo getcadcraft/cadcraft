@@ -59,6 +59,7 @@ import { setOverride, clearOverrides, overridesOf, countOverrides, parseOverride
 import { linetypeNames, ltLabel, lwLabel } from './linetypes.js';
 import { QS_PROPS, propsFor, quickSelect, similarTo, SIMILAR } from './qselect.js';
 import { findMatches, applyMatches } from './findtext.js';
+import { newDefaults as mlStyleNow } from './mleaderstyle.js';   // MW.1204
 import { leaderGeometry, mleaderHooks } from './leader.js';   // ORS.15: mleaderHooks = MLEADER's Block option (mleader-edit-cmd.js)
 import { mirrorConstraints, resignAmong, trimConstraints } from './ckeep.js';
 import { PATTERNS, patternNames, boundaryAt, loopsOf, hatchLines, hatchIsMetric } from './hatch.js';
@@ -89,11 +90,12 @@ import { setVisibility, freeObjects } from './dyn-blocks.js';
 import { matchOption as matchOptionKeys, guessOption, ownKey } from './optionkeys.js';   // OPT.1: the person's own option letters, unambiguous short forms
 import { retype } from './keylayout.js';   // ORS.25: a word typed with a non-Latin keyboard layout, read by its physical keys
 import { openVis, closeVis, switchState, hideIds, showFi, hiddenParts, newState, renameState, deleteState, syncCurrent } from './visedit.js';
-import { faceDrawing, activeUcs, toWorld as ucsToWorld, toUcs, vecToUcs, vecToWorld, setUcs, threePoint, fromObject, cleanUcs, ucsData, turnedUcs, UCS_NAME_RE } from './ucs.js';
+import { faceDrawing, activeUcs, toWorld as ucsToWorld, toUcs, vecToUcs, vecToWorld, setUcs, threePoint, fromObject, cleanUcs, ucsData, turnedUcs, UCS_NAME_RE, findNamed, saveNamed, restoreNamed, deleteNamed } from './ucs.js';
 import { ucsFace } from './ucs-face-cmd.js';   // MW.280: UCS Face
 import { alignMatrix, alignMoves, distributeMoves, bestFit, affineExact, samePoint } from './align.js';   // 0.6 DF.2, MW.853
 import { pruneBp, cloneBp } from './blockparams.js';   // 0.10 SU.1804
 import { splitConstruction, openConstruction } from './bconstruct.js';   // ORS2.9
+import { attOutText, attInPlan, attInApply, ATTIN_MAX_BYTES } from './attio.js';   // MW.1108
 import { placementOf, editedRef, syncBlock, attdefsDiffer, applyAttdefs, hasAttributes, refsOf } from './attedit.js';   // 0.6 DF.5
 import { collectPoints, formatPoints, blockTags, UNIT_FACTOR, POINT_FORMATS } from './ptexport.js';   // 0.6 DF.7
 import { offsetGap, offsetBoth, copyArrayOffsets, copyMeasureOffsets, copyDivideOffsets, COPY_ARRAY_MAX } from './edit-depth.js';   // ORS.30: OFFSETGAPTYPE, COPY's Array option
@@ -1530,6 +1532,22 @@ async function textWords(c, e) {
   }
   return lines.length ? { s: lines.join('\n') } : null;
 }
+mleaderHooks.words = textWords;   // MW.1204: LEADER (leader-cmd.js) takes its note through the same entry
+
+/** MW.1206: plain text from the system clipboard → a paragraph text object (current text style and height) that follows the pointer. */
+export async function pasteTextObject(c, text) {
+  const s = String(text).replace(/\r\n?/g, '\n').replace(/\n+$/, '').slice(0, 65536);
+  if (!s.trim()) return false;
+  const h = TS.fixedHeight(c.doc) || c.doc.current.textHeight;
+  const e = ent(c, { type: 'text', x: 0, y: 0, h, rot: normAngle(activeUcs(c.doc)?.ang || 0), s, ha: 'left', va: 'top', wf: 1, ...TS.newTextProps(c.doc) });
+  c.preview((cur) => (cur ? [{ ...e, x: cur.x, y: cur.y }] : []));
+  const p = await c.point(t('clipin.text.point'));
+  c.preview(null);
+  if (!p || p.option) return false;
+  c.add({ ...e, x: p.x, y: p.y });
+  c.print(t('clipin.text.done', { n: s.split('\n').length }));
+  return true;
+}
 
 def('MTEXT', ['MT', 'T'], async (c) => {
   const E = c.engine;
@@ -1663,22 +1681,24 @@ def('REVCLOUD', ['RC'], async (c) => {
 def('MLEADER', ['MLD', 'MLEAD'], async (c) => {
   const E = c.engine, dim = c.doc.current.dim, k = dim.scale || 1;
   E.mleader ??= {};
-  const st = { asz: E.mleader.asz ?? dim.asz * k, dogleg: E.mleader.dogleg ?? dim.asz * k, gap: (dim.gap ?? 0.625) * k };
-  let tip, blockName = null;   // ORS.15: blockName = a block as the content instead of text
+  const ms = mlStyleNow(c.doc), typed = new Set();   // MW.1204: the current multileader style (null = Standard, today's sizes)
+  const st = ms ? { asz: ms.asz, dogleg: ms.land ? ms.dogleg : 0, gap: ms.gap, ...(ms.arrow ? { arrow: ms.arrow } : {}) } : { asz: E.mleader.asz ?? dim.asz * k, dogleg: E.mleader.dogleg ?? dim.asz * k, gap: (dim.gap ?? 0.625) * k };
+  let tip, blockName = ms?.content === 'block' && ms.block && c.doc.blocks.has(ms.block) ? ms.block : null;   // ORS.15: blockName = a block as the content instead of text
   for (;;) {
     const p = await c.point(t('cmd.mld.tip'), { options: [opt('A', t('opt.arrowsize')), opt('L', t('opt.landing')), ...(mleaderHooks.ask ? [opt('B', 'Block')] : [])] });
     if (p.option === 'B') { blockName = await mleaderHooks.ask(c); continue; }   // ORS.15
-    if (p.option === 'A') { const v = await c.distance(t('cmd.mld.asz'), { default: st.asz }); if (v >= 0) st.asz = E.mleader.asz = v; continue; }
-    if (p.option === 'L') { const v = await c.distance(t('cmd.mld.dogleg'), { default: st.dogleg }); if (v >= 0) st.dogleg = E.mleader.dogleg = v; continue; }
+    if (p.option === 'A') { const v = await c.distance(t('cmd.mld.asz'), { default: st.asz }); if (v >= 0) { st.asz = E.mleader.asz = v; typed.add('st.asz'); } continue; }
+    if (p.option === 'L') { const v = await c.distance(t('cmd.mld.dogleg'), { default: st.dogleg }); if (v >= 0) { st.dogleg = E.mleader.dogleg = v; typed.add('st.dogleg'); } continue; }
     tip = p; break;
   }
-  const make = (to) => ({ ...ent(c, { type: 'mleader', pts: [P(tip), P(to)], dir: to.x >= tip.x ? 1 : -1, s: '', h: dim.txt * k, st: { ...st } }) });
+  const make = (to) => ({ ...ent(c, { type: 'mleader', pts: [P(tip), P(to)], dir: to.x >= tip.x ? 1 : -1, s: '', h: ms ? ms.h : dim.txt * k, st: { ...st }, ...(ms ? { mls: ms.name, ...(typed.size ? { ov: [...typed] } : {}), ...(ms.color !== null ? { color: ms.color } : {}), ...(ms.lt ? { lt: ms.lt } : {}), ...(ms.lw !== null ? { lw: ms.lw } : {}), ...(ms.tstyle && !/^standard$/i.test(ms.tstyle) ? { tst: ms.tstyle } : {}) } : {}) }) });
   c.preview((cur) => (dist(tip, cur) > 1e-12 ? [make(cur)] : []));
   const land = await c.point(t('cmd.mld.landing'), { base: tip });
   c.preview(null);
   if (dist(tip, land) < 1e-12) { c.print(t('cmd.mld.same')); return; }
   const e = make(land);
   if (blockName) { const blk = await mleaderHooks.blockFor(c, e, blockName); if (blk) { c.add({ ...e, blk }); return; } }   // ORS.15: block content
+  if (ms?.content === 'none') { c.add(e); return; }   // MW.1204: a style with no content
   const textPart = leaderGeometry({ ...e, s: ' ' }).find((x) => x.type === 'text');
   const r = await textWords(c, { ...textPart, s: '', layer: e.layer, color: e.color });
   const made = { ...e, ...(r ? { s: String(r.s ?? ''), h: r.h > 0 ? r.h : e.h, ...(r.ww > 0 ? { ww: r.ww } : {}), ...(r.ls && r.ls !== 1 ? { ls: r.ls } : {}) } : {}) };
@@ -2050,12 +2070,8 @@ function finishPaste(c, clip, dx, dy, label) {
   return r;
 }
 
-def('PASTECLIP', [], async (c) => {
-  // an area copied in MarkupCraft since (0.8 D8.15, pictures-cmd.js PASTEAREA): the newer copy is what Ctrl+V pastes
-  const area = lookup('PASTEAREA');
-  if (area?.takesPaste?.(c, c.engine.clipboard.get().clip || null)) return area.fn(c);
-  const clip = fromClipboard(c);
-  if (!clip) return;
+/** The paste that follows the pointer (PASTECLIP's second half; MW.1206 PASTESPEC and the system clipboard use it too). */
+export async function pasteFollow(c, clip, label = 'PASTECLIP') {
   const base = basePoint(clip, c.host.settings?.pasteBase);
   const look = pastePreview(clip);
   c.engine.lastPoint = base;
@@ -2063,11 +2079,24 @@ def('PASTECLIP', [], async (c) => {
   c.preview((cur) => look.map((e) => txEntity(e, pasteMatrix(cur.x - s * base.x, cur.y - s * base.y, s))));
   const p = await c.point(t('cmd.pasteclip.specify_insertion_point'));
   c.preview(null);
-  finishPaste(c, clip, p.x - s * base.x, p.y - s * base.y, 'PASTECLIP');
+  finishPaste(c, clip, p.x - s * base.x, p.y - s * base.y, label);
+}
+
+def('PASTECLIP', [], async (c) => {
+  // an area copied in MarkupCraft since (0.8 D8.15, pictures-cmd.js PASTEAREA): the newer copy is what Ctrl+V pastes
+  const area = lookup('PASTEAREA');
+  if (area?.takesPaste?.(c, c.engine.clipboard.get().clip || null)) return area.fn(c);
+  // MW.1206: what another window or program put on the system clipboard (clipin-cmd.js): objects (newer than our copy), a vector drawing, DXF text, text
+  const sys = await c.host.systemPaste?.(c, { orig: false });
+  if (sys?.handled) return;
+  const clip = sys?.clip || fromClipboard(c);
+  if (!clip) return;
+  await pasteFollow(c, clip, 'PASTECLIP');
 }, { keepSelection: true, helpKey: 'cmd.pasteclip.paste_clipboard_follows_cursor' });
 
 def('PASTEORIG', [], async (c) => {
-  const clip = fromClipboard(c);
+  const sys = await c.host.systemPaste?.(c, { orig: true });   // MW.1206: objects only
+  const clip = sys?.clip || fromClipboard(c);
   if (!clip) return;
   finishPaste(c, clip, 0, 0, 'PASTEORIG');
 }, { keepSelection: true, helpKey: 'cmd.pasteorig.paste_clipboard_coordinates_was' });
@@ -4147,6 +4176,40 @@ def('ATTEDIT', ['ATE', '-ATTEDIT'], async (c) => {
   if (e) await typedAttEdit(c, e);
 }, { helpKey: 'cmd.attedit.help' });
 
+// MW.1108: ATTOUT writes the attribute values of block references to a text file (a tab between cells), ATTIN reads a file back by handle (attio.js)
+def('ATTOUT', [], async (c) => {
+  const pre = [...(c.host.selection || [])].filter((id) => c.doc.get(id));
+  let ids = pre.length ? pre : null;
+  if (!ids) { const set = await c.select(t('cmd.attout.select'), { fresh: true }); ids = set instanceof Set && set.size ? [...set] : null; }   // Enter with nothing picked: every block in the open space
+  const had = new Set(c.doc.all().filter((e) => e.type === 'insert' && e.handle).map((e) => e.id));
+  const text = attOutText(c.doc, ids);
+  const rows = text.split('\r\n').length - 2;
+  if (rows < 1) { c.print(t('cmd.attout.none')); return; }
+  if (!c.host.saveBlob) { c.print(t('tables.export.nohost', { rows })); return; }
+  const name = (c.doc.meta.name || 'Drawing1').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 120) + '-attributes.txt';
+  c.host.saveBlob(name, text, 'text/plain;charset=utf-8');
+  const numbered = c.doc.all().filter((e) => e.type === 'insert' && e.handle && !had.has(e.id)).length;
+  c.print(t('cmd.attout.done', { name, n: rows }) + (numbered ? ' ' + t('cmd.attout.numbered', { n: numbered }) : ''));
+}, { noRepeat: true, keepSelection: true, helpKey: 'cmd.attout.help' });
+
+def('ATTIN', [], async (c) => {
+  if (!c.host.pickText) { c.print(t('tables.file.nohost')); return; }
+  const f = await c.host.pickText({ accept: '.txt,.csv,.tsv', maxBytes: ATTIN_MAX_BYTES });
+  if (!f) return;
+  if (f.tooBig || (f.text || '').length > ATTIN_MAX_BYTES) { c.print(t('cmd.attin.toobig', { mb: Math.round(ATTIN_MAX_BYTES / 1048576) })); return; }
+  const plan = attInPlan(c.doc, f.text);
+  const n = attInApply(c.doc, plan), blocks = new Set(plan.changes.map((x) => x.id)).size;
+  c.print(n ? t('cmd.attin.done', { n, blocks }) : t('cmd.attin.nothing'));
+  const lines = [];
+  for (const h of plan.notFound) lines.push(t('cmd.attin.notfound', { handle: h }));
+  for (const u of plan.unknownTags) lines.push(t('cmd.attin.unknowntag', { handle: u.handle, tag: u.tag }));
+  for (const h of plan.locked) lines.push(t('cmd.attin.locked', { handle: h }));
+  for (const w of plan.wrongBlock) lines.push(t('cmd.attin.wrongblock', { handle: w.handle, file: w.file, drawing: w.drawing }));
+  if (plan.constants) lines.push(t('cmd.attin.constants', { n: plan.constants }));
+  if (plan.badLines.length) lines.push(t('cmd.attin.badlines', { list: plan.badLines.slice(0, 20).join(', ') }));
+  if (lines.length) { c.print(t('cmd.attin.skipped', { n: lines.length })); for (const l of lines.slice(0, 30)) c.print('  ' + l); if (lines.length > 30) c.print('  … ' + (lines.length - 30)); }
+}, { noRepeat: true, helpKey: 'cmd.attin.help' });
+
 def('ATTSYNC', [], async (c) => {
   const names = namedBlocks(c.doc).filter((n) => (c.doc.blocks.get(n).attdefs || []).length || refsOf(c.doc, n).some((r) => r.e.attrs));
   if (!names.length) { c.print(t('cmd.attsync.none')); return; }
@@ -4555,7 +4618,7 @@ const ucsLabel = (c, u) => {
   const axis = (v) => v.map((n) => fmt(n)).join(', ');
   return t('cmd.ucs.is_face', { at: u.frame.o.map((n) => fmtLen(c, n)).join(', '), x: axis(u.frame.x), z: axis(u.frame.z) });
 };
-function afterUcs(c) {
+export function afterUcs(c) {
   const u = c.doc.ucs;
   c.host.ucsChanged?.();
   c.host.turnView?.(u ? u.ang : 0);
@@ -4611,21 +4674,19 @@ def('UCS', [], async (c) => {
     const k = await c.keyword(t('cmd.ucs.named'), { options: [opt('R', 'Restore'), opt('S', 'Save'), opt('D', 'Delete'), opt('?', '?')], default: 'Restore' });
     const kk = k === 'Restore' ? 'R' : k?.option;
     const list = (c.doc.ucsNamed ||= []);
-    const find = (name) => list.findIndex((x) => x.name.toUpperCase() === String(name).trim().toUpperCase());
+    const find = (name) => findNamed(c.doc, name);
     if (kk === '?') { c.print(list.length ? list.map((x) => x.name + ': ' + ucsLabel(c, cleanUcs(x))).join('\n') : t('cmd.ucs.none_saved')); return; }
     const name = String(await c.string(t(kk === 'S' ? 'cmd.ucs.save_as' : kk === 'D' ? 'cmd.ucs.delete_which' : 'cmd.ucs.restore_which')) || '').trim();
     if (!name) return;
-    const i = find(name);
     if (kk === 'S') {
-      if (!UCS_NAME_RE.test(name)) { c.print(t('cmd.ucs.bad_name')); return; }
-      const rec = { name, ...(ucsData(cur) || { x: 0, y: 0, ang: 0 }) };
-      if (i >= 0) list[i] = rec; else list.push(rec);
+      const r = saveNamed(c.doc, name, cur);
+      if (!r.ok) { c.print(t('cmd.ucs.bad_name')); return; }
       c.print(t('cmd.ucs.saved', { name }));
       return;
     }
-    if (i < 0) { c.print(t('cmd.ucs.no_such', { name })); return; }
-    if (kk === 'D') { list.splice(i, 1); c.print(t('cmd.ucs.deleted', { name })); return; }
-    setUcs(c.doc, list[i]);
+    if (find(name) < 0) { c.print(t('cmd.ucs.no_such', { name })); return; }
+    if (kk === 'D') { deleteNamed(c.doc, name); c.print(t('cmd.ucs.deleted', { name })); return; }
+    restoreNamed(c.doc, name);
     return afterUcs(c);
   }
 }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.ucs.help' });

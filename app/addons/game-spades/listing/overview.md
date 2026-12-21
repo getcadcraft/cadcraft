@@ -1,1 +1,0 @@
-Partnership Spades in a window over your drawing. You and a computer partner bid and play against two more, to 500 points, with nil bids and bags. Spades are trumps and cannot be led until one has been played.

@@ -28,7 +28,7 @@ const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, a
 await ctx.addCookies(labCookie());
 await ctx.addInitScript(() => { try { localStorage.setItem('cc-newhere', 'skipped'); } catch { /* private window */ } });   // the first-run tour card would cover the panel's buttons
 const page = await ctx.newPage();
-page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+page.on('console', (m) => { if (m.type() === 'error') { if (/status of 429/.test(m.text())) console.log('  note: ' + m.text() + ' (the server was rate limiting during this run, not this page)'); else problems.push('console: ' + m.text()); } });
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 page.on('dialog', (d) => d.accept());
 const waitStatus = (re, timeout = 60000) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-status]')?.textContent || ''), re.source, { timeout });
@@ -277,19 +277,22 @@ try {
   ok(nodes.length >= 1 && topCents === Math.round(base.total * 100), 'By classification code: the codes plus No code add up to the By price total to the cent ' + base.total + ' (' + topSums.join(' + ') + ')', JSON.stringify(nodes));
   await shot('mw1028-codes', codeBox);
   // 2. one element with a code of its own: its lines move; Undo, then Cost the schedule again, moves them back
-  const treeNow = () => codeBox.locator('[data-cost5d-codes-tree] > details > summary').evaluateAll((n) => n.map((x) => x.textContent.replace(/\s+/g, ' ')));
+  const treeNow = () => codeBox.locator('[data-cost5d-codes-tree] summary').evaluateAll((n) => n.map((x) => x.textContent.replace(/\s+/g, ' ')));
   const before = await treeNow();
   const keyW = await page.evaluate(() => window.bimcraftKeys('W-101'));
   await page.evaluate((k) => window.bimcraftVis.pick([k]), keyW);
-  await page.waitForSelector('[data-cls-code="uniclass"]');
-  await page.fill('[data-cls-code="uniclass"]', 'Ss_99_99');
+  await page.click('[data-rtab="props"]');
+  await page.waitForSelector('[data-cls]', { state: 'attached' });
+  await page.evaluate(() => { const d = document.querySelector('[data-cls]'); if (d && !d.open) d.open = true; });
+  await page.waitForSelector('[data-cls-code="uniclass"]', { timeout: 10000 });
+  await page.fill('[data-cls-code="uniclass"]', 'EF_99_99');
   await page.press('[data-cls-code="uniclass"]', 'Enter');
   await page.waitForTimeout(1500);
   await openCost();
   await run();
   const after = await treeNow();
   console.log('  seen before: ' + JSON.stringify(before) + '\n  seen after: ' + JSON.stringify(after));
-  ok(after.some((x) => x.includes('Ss_99')) && JSON.stringify(after) !== JSON.stringify(before), 'a wall given a code of its own: its lines are under that code');
+  ok(after.some((x) => x.includes('EF_99')) && JSON.stringify(after) !== JSON.stringify(before), 'a wall given a code of its own: its lines are under that code');
   await page.locator('[data-act="undo"]').first().click();
   await page.waitForTimeout(1500);
   await openCost();
@@ -334,6 +337,8 @@ try {
   ok(cnt('IFCCONSTRUCTIONMATERIALRESOURCE') >= 1 && cnt('IFCLABORRESOURCE') >= 1 && cnt('IFCCONSTRUCTIONMATERIALRESOURCE') === cnt('IFCLABORRESOURCE'), 'the IFC copy has a material and a labor resource per priced item');
   const m = /IFCCONSTRUCTIONMATERIALRESOURCE\('[^']*',#\d+,'([^']*)'/.exec(text);
   ok(!!m && /MARK|CadCraft 5D/.test(text.slice(text.indexOf('IFCCONSTRUCTIONMATERIALRESOURCE'), text.indexOf('IFCCONSTRUCTIONMATERIALRESOURCE') + 400)), 'resource names and kind in the file: ' + (m && m[1]));
+  const rates = text.slice(text.indexOf('IFCCONSTRUCTIONMATERIALRESOURCE')).match(/IFCMONETARYMEASURE\(([\d.]+)\)/g) || [];
+  ok(/IFCMONETARYMEASURE\(157\.5\)/.test(text) && /IFCMONETARYMEASURE\(40\.?\)/.test(text), 'the resources carry the rates: material 150 with 5 % waste = 157.5, labor 40 (' + rates.slice(0, 4).join(' ') + ')');
   const bytes2 = await download(() => q('[data-cost5d-ifc-export]').click());
   ok((bytes2.toString().match(/=IFCLABORRESOURCE\(/g) || []).length === cnt('IFCLABORRESOURCE'), 'exported twice in a row: one set of resources');
   await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });

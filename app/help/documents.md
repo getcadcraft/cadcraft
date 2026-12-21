@@ -3,7 +3,7 @@ title: Documents: check out, revisions and release
 summary: Keep a project folder's drawings under control: check a file out so nobody else changes it, check it in as a new revision, send it for review and release it with an approver's name; history, what uses what, a bill of materials, and title blocks that show the revision.
 section: tasks
 order: 136
-keywords: move to folder, move files, copy to another project, copy files, new folder, select several, organize, back up, backup, restore, zip, archive, archived, put away, bring back, find a file, search, filter, project settings, approvers, admins, revision letters, ASME, read-only, compare revisions, open copy, partcraft, bimcraft, documents, DOCUMENTS, DOCS, vault, document management, pdm, check out, check in, checkout, checkin, lock, revision, rev, revision letter, release, released, approve, approval, review, obsolete, where used, bom, bill of materials, title block, revision block, project folder
+keywords: propose changes, proposal, proposals, accept changes, decline changes, suggest changes, move to folder, move files, copy to another project, copy files, new folder, select several, organize, back up, backup, restore, zip, archive, archived, put away, bring back, find a file, search, filter, project settings, approvers, admins, revision letters, ASME, read-only, compare revisions, open copy, partcraft, bimcraft, documents, DOCUMENTS, DOCS, vault, document management, pdm, check out, check in, checkout, checkin, lock, revision, rev, revision letter, release, released, approve, approval, review, obsolete, where used, bom, bill of materials, title block, revision block, project folder, file list, list of files, file register, csv, spreadsheet
 ---
 
 ## What you will make
@@ -112,6 +112,44 @@ An older version of the app does not know about Archive. It lists an archived fi
 *In the lab, 0.15.*
 
 {{ui:Back up folder…}} writes the whole project folder, `.ccvault` included and lock files left out, to one zip. {{ui:Restore a backup…}} lists what is in a zip and adds only what is missing: nothing is overwritten. See [Documents and revisions (the vault)](topic:documents-walkthrough).
+
+## Save a list of the files
+
+*In the lab, 0.16.*
+
+With a project folder chosen, {{ui:Save file list…}} saves `<folder>-files-YYYY-MM-DD.csv`: a file register with one line for every file in the folder and its subfolders, to open in a spreadsheet. A vault is not needed; a cloud folder has no such button.
+
+The columns are Name, Folder, Kind, Size (bytes), Last changed, Added to Documents, Revision, State, Checked out by, Note, Objects and Sheets. Dates are in your computer's local time. The `.ccvault` folder and lock files are not listed. A file the vault tracks shows its revision, state, who holds it, and the note of its last revision, and archived files are listed with the state archived; a file that is not tracked leaves those cells empty. **Added to Documents** is the time of the file's first revision; it is empty for a file with no history, because the first-made time of a file is not known here.
+
+**Objects** and **Sheets** are empty in this app: its files in a project folder (drawings and models in other programs' formats) are not opened for a list, because that would be slow for a whole folder. Only PartCraft files get an Objects count. A file that cannot be read, or one over 20 MB, still has its line, with those cells empty, and the notice says how many were not read. A name or note that starts with `=`, `+`, `-` or `@` gets a leading `'` so a spreadsheet does not run it as a formula. The file starts with a byte order mark so accents and other letters read right. Some folders in desktop apps give no size or time; those cells are then empty.
+
+## Propose changes to a file someone has checked out
+
+*In the lab, 0.16.*
+
+When a drawing is checked out to a colleague, or is released, you cannot change it, but you can send changes for the person who has it to accept or decline, object by object.
+
+1. In {{ui:Documents}}, open the file's row and choose {{ui:Propose changes}}. A working copy of the newest revision opens. The title bar over the drawing says it is a proposal for that file and revision (for example A-101.dxf, revision A.2). The file in the folder is never touched, and {{cmd:SAVE}} on the copy does not write over anything.
+2. Change the copy: move a wall line, delete a text, add a circle on a new layer `PROPOSED`.
+3. Type a note and choose {{ui:Send proposal}}. If nothing differs from the revision, the bar says so and nothing is sent. {{ui:Discard the copy}} sends nothing.
+4. The row of the file now shows **Proposals waiting: 1**.
+
+The person who has the file checked out opens it (Documents, {{ui:Open}}) and chooses {{ui:Review proposals}}. A list shows each changed, removed and added object in the words Compare uses, and the drawing shows them in Compare's colors: green for added, red for removed, orange for changed with the old shape dashed.
+
+1. {{ui:Zoom}} goes to an object.
+2. {{ui:Accept}} makes that change in the open drawing: a moved line moves, an added object is added, a removed one is deleted. A layer, line type, text style or block the object needs is brought along if your drawing has none of that name; one your drawing already has is kept as it is, and the line says so. {{ui:Decline}} leaves the drawing as it is. {{ui:Accept all}} accepts every change that has no warning.
+3. Each accepted change is one undo step: {{key:Mod+Z}} takes back one at a time, and the line goes back to Waiting.
+4. Type a note and choose {{ui:Close the proposal}}. Anything still waiting counts as declined.
+
+Accepting changes only the drawing that is open. It is not a check-in: the new revision is made when you check in.
+
+The proposer's row shows the answer: how many changes were accepted and declined, and the note. The history lists the proposal, and its close with the counts, with names and times.
+
+If you checked in a new revision before reviewing, the review says the proposal was made from an older revision. An object you changed since then is marked and starts as declined.
+
+A released drawing takes proposals the same way; the review is offered to whoever checks out the new revision.
+
+A proposal is refused, in words, when it has no difference, when the file was removed from the folder or archived, when it is not a drawing of the file's kind or is larger than the vault keeps, and when the file already has 20 proposals waiting. A proposal is read like any drawing you open: nothing in it runs during the review.
 
 ## Project settings
 

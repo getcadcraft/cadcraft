@@ -1555,7 +1555,8 @@ function convexFace(def, f, n) {
   return true;
 }
 
-export function exportDAE(model, { name = 'ModelCraft model', date = new Date() } = {}) {
+export function exportDAE(model, { name = 'ModelCraft model', date = new Date(), up = 'auto' } = {}) {   // up (0.16 MW.1142): 'y' = Y_UP, the scene under one node that turns Z up into Y up
+  const yUp = up === 'y';
   // materials: one per colour (faces' own, and placement colours filling faces that have none — M8), in the order met
   const colorIdx = new Map();
   model.walk((d, wm, path, pc) => { for (const f of d.faces.values()) { const c = xp(f.color || pc); if (c && !colorIdx.has(c)) colorIdx.set(c, colorIdx.size); } });
@@ -1617,7 +1618,7 @@ export function exportDAE(model, { name = 'ModelCraft model', date = new Date() 
     }
     return nodeXml({ id, name: nm, matrix: inst.m, body: content(d, cc, depth), extra: nameExtra(nm) });
   }
-  const scene = `<visual_scene id="scene" name="${xmlText(ncName(name))}">` + nodeXml({ id: 'model', name: model.root.name || 'Model', body: content(model.root) }) + '</visual_scene>';
+  const scene = `<visual_scene id="scene" name="${xmlText(ncName(name))}">` + (yUp ? nodeXml({ id: 'up-turn', name: 'Z up to Y up', matrix: [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1], body: nodeXml({ id: 'model', name: model.root.name || 'Model', body: content(model.root) }) }) : nodeXml({ id: 'model', name: model.root.name || 'Model', body: content(model.root) })) + '</visual_scene>';
   const libNodes = [];
   for (let i = 0; i < compsWanted.length; i++) {   // grows while component nodes place other components
     const { d, cc, cid } = compsWanted[i];
@@ -1627,7 +1628,7 @@ export function exportDAE(model, { name = 'ModelCraft model', date = new Date() 
   const effects = colors.map((c, i) => { const h = paintHex(c); return { id: 'eff-' + i, rgb: [1, 3, 5].map((o) => parseInt(h.slice(o, o + 2), 16) / 255) }; });
   const materials = colors.map((c, i) => ({ id: 'mat-' + i, name: isMaterialPaint(c) ? 'Material_' + c.slice(4) : 'Colour_' + c.slice(1), effect: 'eff-' + i }));
   // 0.11 PERF.26: the pieces into a TextChunks (lib/textout): the same string as before up to 300 M characters, a Blob past it
-  return new TextChunks('\n').addAll(documentParts({ tool: 'ModelCraft', date, effects, materials, geometries: geoms, libraryNodes: libNodes, scene })).finish().output('model/vnd.collada+xml');
+  return new TextChunks('\n').addAll(documentParts({ tool: 'ModelCraft', date, effects, materials, geometries: geoms, libraryNodes: libNodes, scene }).map((p) => (yUp ? p.replace('<up_axis>Z_UP</up_axis>', '<up_axis>Y_UP</up_axis>') : p))).finish().output('model/vnd.collada+xml');
 }
 
 export function importDAE(model, text, name = 'Collada import') {

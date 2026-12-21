@@ -24,6 +24,8 @@
  * dark screen, black on paper); every other colour is drawn as it is, whatever the background, as AutoCAD draws them.
  */
 
+import { iconPlace, gripPoints, ICON_L } from './ucsicon.js';
+import { snapCandidates } from './snapcycle.js';   // MW.1108
 import { t } from './i18n.js';
 import { limitsOf } from './limits.js';
 import { normalizeBg, adaptPalette } from './bgpalette.js';   // PLAN2D.7: the model background colour
@@ -63,7 +65,8 @@ import { hatchLines, hatchFamilies } from './hatch.js';
 import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: the picture built in slices (prepareCache)
 import { affineMul as mul } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { RunList, BlockForms, RefPainter, lodLevel, dotFor } from './blockforms.js';   // the picture's batches; blocks built once and drawn by reference
-import { GlPaint } from './glpaint.js';   // the picture's lines and fills drawn by the graphics card (WebGL2), where there is one
+import { GlPaint, safeGraphics, setSafeGraphics } from './glpaint.js';
+if (typeof window !== 'undefined') window.ccSetSafeGraphics = setSafeGraphics;   // FX.982: About's "Safe graphics" switch   // the picture's lines and fills drawn by the graphics card (WebGL2), where there is one
 
 const SNAP_PRIORITY = { end: 0, int: 0, mid: 1, cen: 1, gcen: 1, quad: 2, node: 0, ins: 1, perp: 2, tan: 2, near: 9 };
 /** Cursor sizes (Settings → Cursor): crosshair arm, pick box side and pick tolerance, in screen px. `full` (0.8 D8.14,
@@ -933,8 +936,8 @@ export class View {
   }
 
   /** The best object snap within the aperture (px) of p. */
-  snap(p, { kinds, base = null, px = 10, defer = false }) {
-    if (!kinds || !kinds.size) return null;
+  snap(p, { kinds, base = null, px = 10, defer = false, all = false }) {
+    if (!kinds || !kinds.size) return all ? [] : null;
     const r = px / this.zoom;
     const bounds = this.ensureCache().bounds;
     const nearby = [], frz = this.enteredFrozen();
@@ -946,10 +949,12 @@ export class View {
       if (nearby.length > 400) break;
     }
     let best = null;
+    const list = all ? [] : null;   // MW.1108: every acceptable candidate (Tab steps through them); built only when asked
     const consider = (c) => {
       const d = Math.hypot(c.x - p.x, c.y - p.y);
       if (d > r) return;
       const pr = c.pr ?? SNAP_PRIORITY[c.kind] ?? 5;
+      if (list) { list.push({ ...c, d, pr }); return; }
       if (!best || pr < best.pr || (pr === best.pr && d < best.d)) best = { ...c, d, pr };
     };
     for (const e of nearby) for (const c of snapPoints(e, p, r, kinds, this.doc.blocks, base, defer)) { if (e.xd && maskedOut(this.doc, this.doc.entities, e, c)) continue; consider(c); }   // VX.6: only the visible part of a clipped object snaps
@@ -964,6 +969,7 @@ export class View {
     if (this.snapUnder) for (const c of this.snapUnder(p, r, kinds) || []) consider(c);   // a PDF underlay's own lines (0.7 D7.24)
     if (this.snapWalls) for (const c of this.snapWalls(p, r, kinds, base, nearby) || []) consider(c);   // a plan wall's centre line (0.10.1, #1973: walls-snap.js)
     if (kinds.has('node') && this.snapExtra) { const c = this.snapExtra(p, r); if (c) consider(c); }   // a point cloud's points (SG.1)
+    if (list) return snapCandidates(list, r);
     return best;
   }
 
@@ -1025,9 +1031,31 @@ export class View {
    * without WebGL2 (and float render targets), while its context is lost, and after it failed once (glFailed).
    */
   glPainter() {
-    if (this.gl === false || this.glFailed) return null;
-    if (this._gl === undefined) this._gl = GlPaint.make({ onChange: () => this.invalidate(true) });
+    if (this.gl === false || this.glFailed) { this.reportDrawing(); return null; }
+    if (this._gl === undefined) {
+      this._gl = GlPaint.make({ onChange: () => this.invalidate(true) });
+      // FX.982: "safe graphics" turned on or off in About: ask again, draw again
+      if (!this._safeWatch && typeof window !== 'undefined') { this._safeWatch = true; window.addEventListener('cc-safe-graphics', () => { this._gl = undefined; this.glFailed = false; this.glWhy = ''; this.invalidate(true); }); }
+    }
+    this.reportDrawing();
     return this._gl && this._gl.ok ? this._gl : null;
+  }
+  /** FX.982: how this view draws, in one word: 'card' (WebGL2), 'canvas' (plain canvas, no WebGL2 here), 'canvas-safe' (the person's safe-graphics setting or `view.gl = false`),
+   *  'canvas-software' (a software renderer was refused), 'canvas-failed' (the card failed or was lost). */
+  drawMethod() {
+    if (this._gl && this._gl.ok && !this.glFailed && this.gl !== false) return 'card';
+    if (this.gl === false || safeGraphics()) return 'canvas-safe';
+    if (this.glFailed || (this._gl && !this._gl.ok)) return 'canvas-failed';
+    return /software/i.test(GlPaint.why || '') ? 'canvas-software' : 'canvas';
+  }
+  /** FX.982: tell the page (window.ccDrawingMethod, read by About) and Studio's start-up log (one line per window, the first time a method is known and again when it changes). */
+  reportDrawing() {
+    if (typeof window === 'undefined' || this._gl === undefined) return;
+    const m = this.drawMethod();
+    if (window.ccDrawingMethod === m) return;
+    window.ccDrawingMethod = m;
+    try { const r = window.cadcraftDesktop?.startLog?.mark?.('drawing: ' + m); if (r && typeof r.catch === 'function') r.catch(() => {}); } catch { /* the log is optional */ }
+    try { window.dispatchEvent(new CustomEvent('cc-drawing-method', { detail: { method: m } })); } catch { /* no events */ }
   }
   /** MW.960: the font a text without one of its own is drawn in (the card's letters). */
   get textFamily() { return DRAWING_FONT; }
@@ -1648,19 +1676,53 @@ export class View {
     ctx.restore();
   }
 
+  /** Where the UCS icon sits now (ucsicon.js: the corner, or the UCS origin when UCSICON Origin is on and the icon fits). `u`: a system being dragged to. */
+  ucsIconPlace(u) {
+    const cur = u === undefined ? (this.doc.inModel && this.spaceLayout == null ? this.doc.ucs : null) : u;
+    return iconPlace({ w: this.w, h: this.h, tw: this.tw || 0, toScreen: (x, y) => this.toScreen(x, y) }, cur, this.iconOpts, { cube: false });
+  }
   drawUcs(ctx) {
-    // the axes of the UCS as they lie on screen (DR.8: it turns with the view); a small square marks the world UCS
-    const d = this.dpr, L = 34, phi = this.ucsAngle() - this.tw;
-    const ux = Math.cos(phi), uy = -Math.sin(phi), vx = -Math.sin(phi), vy = -Math.cos(phi);   // screen directions of X and Y
-    const x = 18 + L * Math.max(0, -ux, -vx), y = this.h - 18 - L * Math.max(0, uy, vy);   // keep both arms inside the corner
+    // the axes of the UCS as they lie on screen (DR.8: it turns with the view); a small square marks the world UCS.
+    // While the icon is selected the overlay draws it (with its grips), so the picture leaves it out.
+    if (this.state.ucsIcon) return;
+    this.paintUcsIcon(ctx, this.ucsIconPlace(), !this.doc.ucs || !this.doc.inModel);
+  }
+  /** UCSMAN's preview: the axes of system `u` ({x, y, ang} | null for the world) at its origin, in the action colour, a constant size on screen. */
+  paintUcsAxes(ctx, u) {
+    const d = this.dpr, o = this.toScreen(u ? u.x : 0, u ? u.y : 0), phi = (u ? u.ang : 0) - (this.tw || 0), L = 48;
+    const ux = Math.cos(phi), uy = -Math.sin(phi), vx = -Math.sin(phi), vy = -Math.cos(phi);
+    ctx.save();
     ctx.setTransform(d, 0, 0, d, d * this.x0, d * this.y0);
-    ctx.strokeStyle = this.colors.ink2; ctx.fillStyle = this.colors.ink2; ctx.lineWidth = 1.5;
+    ctx.setLineDash([]); ctx.strokeStyle = this.colors.action; ctx.fillStyle = this.colors.action; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x + ux * L, o.y + uy * L); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x + vx * L, o.y + vy * L); ctx.stroke();
+    ctx.beginPath(); ctx.arc(o.x, o.y, 3.5, 0, TAU); ctx.fill();
+    ctx.font = '700 12px ' + this.colors.font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('X', o.x + ux * (L + 10), o.y + uy * (L + 10)); ctx.fillText('Y', o.x + vx * (L + 10), o.y + vy * (L + 10));
+    ctx.restore();
+  }
+  /** The icon at `pl` (ucsicon.js iconPlace): `sel` draws it in the action colour with its three grips (square at the origin, round at the arms' ends). */
+  paintUcsIcon(ctx, pl, world, sel = false, hot = null, grip = 5) {
+    const d = this.dpr, L = ICON_L, { x, y, ux, uy, vx, vy } = pl;
+    ctx.save();
+    ctx.setTransform(d, 0, 0, d, d * this.x0, d * this.y0);
+    ctx.setLineDash([]);
+    ctx.strokeStyle = sel ? this.colors.action : this.colors.ink2; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = sel ? 2.25 : 1.5;
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + ux * L, y + uy * L); ctx.moveTo(x, y); ctx.lineTo(x + vx * L, y + vy * L); ctx.stroke();
-    if (!this.doc.ucs || !this.doc.inModel) { ctx.lineWidth = 1; ctx.strokeRect(x - 3.5, y - 3.5, 7, 7); }
+    if (world) { ctx.lineWidth = 1; ctx.strokeRect(x - 3.5, y - 3.5, 7, 7); }
     ctx.font = '600 11px ' + this.colors.font;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('X', x + ux * (L + 8), y + uy * (L + 8)); ctx.fillText('Y', x + vx * (L + 8), y + vy * (L + 8));
-    ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+    if (sel) {
+      const g = gripPoints(pl);
+      ctx.lineWidth = 1.25;
+      for (const k of ['origin', 'x', 'y']) {
+        const q = g[k], h = hot === k;
+        ctx.beginPath();
+        if (k === 'origin') ctx.rect(q.x - grip, q.y - grip, grip * 2, grip * 2); else ctx.arc(q.x, q.y, grip, 0, TAU);
+        ctx.fillStyle = h ? this.colors.action : this.colors.bg; ctx.fill(); ctx.strokeStyle = this.colors.action; ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   /** Stroke an entity (with block expansion) in screen space on the overlay. */
@@ -1893,6 +1955,8 @@ export class View {
 
     // constraints: bars and dimensional constraints (gview.js, set by params-panel.js)
     if (full && this.compareMarks) this.drawCompareMarks(ctx, d);   // what the History compare found (history-ui.js, 0.7 D7.31)
+    if (full && st.ucsPreview && this.doc.inModel && this.spaceLayout == null) { this.paintUcsAxes(ctx, st.ucsPreview); ctx.setTransform(d, 0, 0, d, d * this.x0, d * this.y0); }   // UCSMAN: the axes of the row pointed at (a transient, never an object)
+    if (full && st.ucsIcon && this.ucs !== false && this.doc.inModel && this.spaceLayout == null) { const ic = st.ucsIcon; this.paintUcsIcon(ctx, this.ucsIconPlace(ic.preview), !(ic.preview === undefined ? this.doc.ucs : ic.preview), true, ic.hot, this.coarse ? 9 : 5); ctx.setTransform(d, 0, 0, d, d * this.x0, d * this.y0); }   // the selected UCS icon with its grips (ucsicon-ui.js)
     if (full && this.extraOverlay) { try { this.extraOverlay(ctx, this); } catch (err) { console.error(err); } ctx.setTransform(d, 0, 0, d, d * this.x0, d * this.y0); ctx.globalAlpha = 1; ctx.setLineDash([]); }
 
     // hover and selection, in the person's look when they chose one (highlight.js); Windows high contrast keeps the theme's

@@ -11,7 +11,9 @@ import { t } from './i18n.js';
 import { tAngle, fmtAngle } from './units.js';
 import { deg, normAngle, gripMove } from './geom.js';
 import { wallGripGhost, wallGripPreview } from './walls-cmd.js';
-import { dragPreview } from './gcons.js';   // MW.530: constrained geometry follows in the preview
+import { dragPreview } from './gcons.js';
+import { snapCycleNext } from './snapcycle.js';
+import { SNAP_LABELS } from './view.js';   // MW.530: constrained geometry follows in the preview
 
 export function mountCadTextEdit(ctx) {
   const { CS, settings, doc, view, pointerRested, autoGhosts, withNextGhost, fmtL } = ctx;
@@ -45,8 +47,14 @@ export function mountCadTextEdit(ctx) {
       const defer = !CS.gripEdit && !!w?.opts?.defers && !w.from && !w.tt && !w.tk && !w.filter;
       const kinds = CS.snapOnceKind ? new Set([CS.snapOnceKind]) : settings.kinds;
       view.hoverCue?.(raw, { kinds, from: base ? base.x + ',' + base.y : '' });   // MW.849: the centre of the outline under the pointer
-      const s = view.snap(raw, { kinds, base, defer });
+      const sc = CS.snapCycle;   // MW.1108: Tab stopped on one of several snaps: it holds while the pointer stays within the aperture
+      if (sc && Math.hypot(sc.at.x - raw.x, sc.at.y - raw.y) > 10 / view.zoom) CS.snapCycle = null;
+      const s = CS.snapCycle ? CS.snapCycle.list[CS.snapCycle.i] : view.snap(raw, { kinds, base, defer });
       view.state.snap = s;
+      if (s && CS.snapCycle) {   // never acquired as a tracking point by cycling alone
+        watchAcquire(null);
+        return s.defer ? { x: s.x, y: s.y, [s.kind === 'perp' ? 'per' : 'tan']: { c: s.defer, near: { x: raw.x, y: raw.y } } } : { x: s.x, y: s.y };
+      }
       if (s) {
         const per = s.defer && s.kind === 'perp';
         watchAcquire(per ? null : s);   // a deferred perpendicular is not a point yet: nothing to track from
@@ -83,6 +91,27 @@ export function mountCadTextEdit(ctx) {
     return raw;
   }
 
+  /** MW.1108: Tab (dir 1) or Shift+Tab (dir -1) steps the marker through every object snap at the pointer. → true when a step was taken. */
+  function snapTab(dir) {
+    if (!wantsPoint() || !CS.lastRaw || ctx.host.shift || CS.snapOnceKind === 'none' || !(settings.osnap || CS.snapOnceKind)) return false;
+    let sc = CS.snapCycle;
+    if (sc && Math.hypot(sc.at.x - CS.lastRaw.x, sc.at.y - CS.lastRaw.y) > 10 / view.zoom) sc = CS.snapCycle = null;
+    if (!sc) {
+      const base = CS.gripEdit ? CS.gripEdit.from : ctx.engine.base;
+      const w = ctx.engine.waiting;
+      const defer = !CS.gripEdit && !!w?.opts?.defers && !w.from && !w.tt && !w.tk && !w.filter;
+      const list = view.snap(CS.lastRaw, { kinds: CS.snapOnceKind ? new Set([CS.snapOnceKind]) : settings.kinds, base, defer, all: true });
+      if (list.length < 2) return false;
+      sc = { at: { x: CS.lastRaw.x, y: CS.lastRaw.y }, list, i: 0 };
+    }
+    sc.i = snapCycleNext(sc.i, sc.list.length, dir);
+    CS.snapCycle = sc;
+    const c = sc.list[sc.i];
+    ctx.status?.(t('snap.cycle', { i: sc.i + 1, n: sc.list.length, kind: c.label || SNAP_LABELS[c.kind] || c.kind }));
+    moveCursor(CS.lastRaw);
+    return true;
+  }
+
   function watchAcquire(sn) {
     if (!settings.otrack || !settings.osnap || !wantsPoint()) sn = null;
     if (CS.acq && sn && Math.abs(CS.acq.x - sn.x) < 1e-9 && Math.abs(CS.acq.y - sn.y) < 1e-9) return;
@@ -105,7 +134,7 @@ export function mountCadTextEdit(ctx) {
     view.pickMs = 0;
     view.state.cursor = raw;
     let p = raw;
-    if (wantsPoint()) p = ctx.dynPoint(pointFor(raw)); else view.state.snap = view.state.cue = null;
+    if (wantsPoint()) p = ctx.dynPoint(pointFor(raw)); else { view.state.snap = view.state.cue = null; CS.snapCycle = null; }
     ctx.host.cursor = p;
     ctx.engine.rawMove?.(p);   // MW.411: a LISP routine's grread follows the pointer
     if (view.state.box) view.state.box.b = raw;
@@ -135,5 +164,5 @@ export function mountCadTextEdit(ctx) {
   }
   function refreshCursor() { if (CS.lastRaw) moveCursor(CS.lastRaw); }
 
-  return { canSelectNow, wantsPoint, updateCursorMode, pointFor, moveCursor, refreshCursor };
+  return { canSelectNow, wantsPoint, updateCursorMode, pointFor, moveCursor, refreshCursor, snapTab };
 }

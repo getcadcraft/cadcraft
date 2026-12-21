@@ -80,4 +80,4 @@ If the page's lettering came in as loose lines and arcs rather than text, select
 
 In the lab build (0.16), lettering that the PDF holds as outlines comes in as solid fills, and {{cmd:TXTRECOVER}} reads those too. The import says when many small outlines look like lettering. Lines in a font CadCraft does not know are read by text recognition on your computer: see [Fonts CadCraft does not know](topic:text-from-lines#fonts-cadcraft-does-not-know).
 
-The sizes on an imported page are loose lines, arrow heads and numbers. {{cmd:DIMREBUILD}} turns them into dimensions again, with a list to check first: see [Make dimensions again from loose pieces](topic:dimensions#make-dimensions-again-from-loose-pieces).
+The sizes on an imported page are loose lines, arrow heads and numbers. {{cmd:DIMREBUILD}} turns them into dimensions again, with a list to check first (linear, aligned, radius, diameter, angular and ordinate; angles must carry a degree sign, and ordinates come as a set of three or more): see [Make dimensions again from loose pieces](topic:dimensions#make-dimensions-again-from-loose-pieces).

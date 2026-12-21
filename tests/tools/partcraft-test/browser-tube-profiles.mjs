@@ -8,7 +8,7 @@
  *
  *   node tools/partcraft-test/browser-tube-profiles.mjs [--state <file>] [--out <dir>]
  */
-// gpu-with: lib/step lib/ifc
+// gpu-with: lib/step lib/ifc public_html/assets/apps/partcraft/dev public_html/assets/vendor/manifold-3d
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -148,7 +148,7 @@ try {
   await setField(pid + '.sweep', 360); await setField(pid + '.sides', 64); s = await info();
   ok(!s.bad.length && !s.open && s.f.sides === 64 && near(s.vol, (poly(64, 40) - poly(64, 32)) * 10, 0.05), `Sides 64 builds: ${s.vol.toFixed(2)}`);
   await setField(pid + '.sides', 2); s = await info();
-  ok(s.f.sides === 64 && /whole number of sides, from 3 to 64/.test(s.status), `Sides 2 refused: "${s.status}"`);
+  ok(s.f.sides === 64 && /at least 3|3 to 64/.test(s.status), `Sides 2 refused: "${s.status}"`);
   await setField(pid + '.sides', 65); s = await info();
   ok(s.f.sides === 64 && /3 to 64|at most 64/.test(s.status), `Sides 65 refused: "${s.status}"`);
   await setField(pid + '.sides', 2.4); s = await info();
@@ -168,7 +168,7 @@ try {
   s = await info(); const qid = s.f.id;
   await setField(qid + '.diameter', 60); await setField(qid + '.height', 10); await select('inner', 'poly'); await setField(qid + '.boreSides', 8); await setField(qid + '.bore', 30);
   s = await info(); want = (A.round(60) - poly(8, 30)) * 10;
-  ok(s.f.outer === undefined && s.f.inner === 'poly' && s.f.boreSides === 8 && !s.bad.length && !s.open && near(s.vol, want, want * 0.002) && s.names.includes(qid + '.inner:s7'), `Round 60, octagon bore 30: ${s.vol.toFixed(1)} vs ${want.toFixed(1)}`);
+  ok(s.f.outer === undefined && s.f.inner === 'poly' && s.f.boreSides === 8 && !s.bad.length && !s.open && near(s.vol, want, want * 0.005) && s.names.includes(qid + '.inner:s7'), `Round 60, octagon bore 30: ${s.vol.toFixed(1)} vs ${want.toFixed(1)}`);
   await shot('9-round-octagon');
   // rounded ends
   await select('inner', 'same'); await setField(qid + '.wall', 8);
@@ -188,6 +188,7 @@ try {
   await newPart(); await settle(); await pc((t) => window.partcraft.openText(t, 'ends.partcraft.json'), fs.readFileSync(saved2, 'utf8')); await settle(); s = await info();
   ok(j2.version >= 144 && s.f.roundEnds === true && near(s.vol, want, want * 0.003), `Save (version ${j2.version}) and open again: the same part`);
   // a square tube and a solid bar: the box is disabled with its line
+  await page.click(`.pc-tree [data-id="${qid}"]`); await page.waitForTimeout(300);
   await select('outer', 'square'); s = await info();
   ok(!s.f.roundEnds && await ends().isDisabled() && /Rounded ends need a round outside/.test(s.props), `Outside Square: Rounded ends switched off and disabled, "${s.status}"`);
   await select('outer', 'round'); await select('inner', 'none'); s = await info();

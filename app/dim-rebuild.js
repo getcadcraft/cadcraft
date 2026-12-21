@@ -5,14 +5,17 @@
  * command (dim-rebuild-cmd.js) is what changes a drawing, after the person has checked the list.
  *
  *   findDimensions(entities, opts) → { finds, scale, stats }
- *     find = { kind: 'linear' | 'aligned' | 'radius' | 'diameter', p1, p2?, c?, loc, rot?, value, measured, ratio, text,
+ *     find = { kind: 'linear' | 'aligned' | 'radius' | 'diameter' | 'angular' | 'ordinate', p1, p2?, c?, loc, rot?, axis? (ordinate), value, measured, ratio, text,
  *              pieces: [ids], doubt: null | 'units' | 'value' | 'shared' | 'no-ext' | 'far-text', textId, textHeight, comma, feet, prefix }
  *   opts: { exoPerExe } the dimension style's offset ÷ extension (used when no object point shows where a line started)
  *
  * How it reads: a number is a text that is one number. An end mark is a narrow filled triangle, a short stroke across a line
  * end, or a small filled dot. Marks on one straight carrier are paired with their neighbours; a number beside the middle of a
  * pair makes it a dimension. A number with R or a diameter sign and one mark whose tip is on a circle makes a radius or
- * diameter. Angular and ordinate dimensions, tolerances and numbers drawn as outlines are not read.
+ * diameter. Angular dimensions (an arc with a head at
+ * each end along it and a number with a degree sign by its middle; degrees only, no minutes and seconds, a degree sign drawn as
+ * a circle is not read) and ordinate dimensions (three or more numbers at the ends of leaders that fit one origin on one axis)
+ * are read after the others and never take their pieces. Tolerances and numbers drawn as outlines are not read.
  */
 import { textCorners, prims } from './geom.js';
 
@@ -262,6 +265,7 @@ function findMarks(ents, segs, segGrid, maxH) {
       out.push({ ...mark, ang: s.ang, host: s, mark });
     }
   }
+  out.all = marks;   // every mark, hosted on a straight line or not (angular dimensions read the unhosted heads)
   return out;
 }
 
@@ -525,7 +529,8 @@ export function commonScale(ratios) {
 
 /** Does the number agree with the drawn size at this scale (0.5 %, or the rounding of the digits written)? */
 export function agrees(find, scale) {
-  if (!(find.value > 0) || !(scale > 0)) return false;
+  if (find.kind === 'angular') return find.value > 0 && Math.abs(find.value - find.measured) <= 0.5001 * 10 ** -find.decimals + 1e-9;   // an angle has no scale
+  if (!(find.value > 0 || (find.kind === 'ordinate' && find.value === 0)) || !(scale > 0)) return false;
   const want = find.measured * scale;
   return Math.abs(find.value - want) <= Math.max(SCALE_BAND * want, 0.5001 * 10 ** -find.decimals);
 }
@@ -537,17 +542,364 @@ export function doubtAt(find, scale) {
   return find.flags.shared ? 'shared' : find.flags.noExt ? 'no-ext' : find.flags.far ? 'far-text' : null;
 }
 
+// ------------------------------------------------------------------------------------------------------ angles (MW.1139)
+
+const TAU = 2 * PI;
+const norm = (a) => ((a % TAU) + TAU) % TAU;
+
+/** An angle number: digits and a degree sign (° or %%d). → { value, decimals, comma } or null. Minutes and seconds are not read. */
+export function parseAngle(raw) {
+  const s = String(raw ?? '').replace(/[   ]/g, ' ').trim();
+  const m = /^(\d{1,3})(?:([.,])(\d+))?\s*(?:°|º|%%[dD])$/.exec(s);
+  if (!m) return null;
+  const value = Number(m[1] + (m[3] ? '.' + m[3] : ''));
+  return value > 0 && value <= 360 ? { value, decimals: m[3] ? m[3].length : 0, comma: m[2] === ',' } : null;
+}
+
+/** The texts that are angles. A degree sign drawn as its own text right after the number is joined to it. */
+function anglesOf(ents) {
+  const texts = ents.filter((e) => (e.type === 'text' || e.type === 'mtext') && e.h > 0 && typeof e.s === 'string' && !e.attdef);
+  const signs = texts.filter((e) => /^(°|º|%%[dD])$/.test(e.s.trim()));
+  const out = [];
+  for (const e of texts) {
+    let raw = e.s.trim(), p = parseAngle(raw);
+    const info = textInfo(e), ids = [e.id];
+    if (!p && signs.length && /^\d{1,3}(?:[.,]\d+)?$/.test(raw)) {
+      const u = { x: Math.cos(info.rot), y: Math.sin(info.rot) };
+      for (const s of signs) {
+        if (between(s.rot || 0, info.rot) > 2 * D2R) continue;
+        const si = textInfo(s), d = sub(si.c, info.c);
+        const gap = dot(d, u) - (info.w + si.w) / 2;
+        if (gap > -0.4 * e.h && gap < 0.8 * e.h && Math.abs(d.y * u.x - d.x * u.y) < 0.6 * e.h) {
+          p = parseAngle(raw + '°'); raw += '°'; ids.push(s.id);
+          info.c = along(info.c, u, (si.w + Math.max(0, gap)) / 2); info.w += si.w + Math.max(0, gap);
+          break;
+        }
+      }
+    }
+    if (p) out.push({ ...p, ...info, raw, id: e.id, ids });
+  }
+  return out;
+}
+
+/** Arcs that are not one entity: a run of short straight pieces whose corners all lie on one circle (a PDF page gives them so). */
+function chainCurves(segs, cell = 1) {
+  const out = [];
+  const tol = Math.max(1e-9, cell * 1e-4);   // pieces of one path from a PDF page meet to about this
+  const key = (p) => Math.round(p.x / tol) + ':' + Math.round(p.y / tol);
+  const ends = new Map();
+  const list = segs;
+  for (const s of list) for (const p of [s.a, s.b]) { const k = key(p); const a = ends.get(k); if (a) a.push(s); else ends.set(k, [s]); }
+  const used = new Set();
+  for (const s0 of list) {
+    if (used.has(s0)) continue;
+    // start at an end of a chain: a point where exactly one piece lies
+    for (const start of [s0.a, s0.b]) {
+      if (used.has(s0) || ends.get(key(start)).length !== 1) continue;
+      const pts = [start], run = [s0];
+      let at = start === s0.a ? s0.b : s0.a, prev = s0;
+      for (;;) {
+        pts.push(at);
+        const next = ends.get(key(at)).filter((x) => x !== prev);
+        if (ends.get(key(at)).length !== 2 || next.length !== 1 || run.includes(next[0]) || run.length > 5000) break;
+        const n = next[0];
+        run.push(n);
+        at = key(n.a) === key(at) ? n.b : n.a; prev = n;
+      }
+      if (run.length < 3) continue;
+      const A = pts[0], B = pts[pts.length >> 1], C = pts[pts.length - 1];
+      const d = 2 * (A.x * (B.y - C.y) + B.x * (C.y - A.y) + C.x * (A.y - B.y));
+      if (Math.abs(d) < 1e-12) continue;
+      const ux = ((A.x ** 2 + A.y ** 2) * (B.y - C.y) + (B.x ** 2 + B.y ** 2) * (C.y - A.y) + (C.x ** 2 + C.y ** 2) * (A.y - B.y)) / d;
+      const uy = ((A.x ** 2 + A.y ** 2) * (C.x - B.x) + (B.x ** 2 + B.y ** 2) * (A.x - C.x) + (C.x ** 2 + C.y ** 2) * (B.x - A.x)) / d;
+      const r = hypot(A.x - ux, A.y - uy);
+      if (!(r > 0)) continue;
+      let good = true, total = 0, sign = 0, last = Math.atan2(A.y - uy, A.x - ux);
+      const first = last;
+      for (let i = 1; i < pts.length && good; i++) {
+        if (Math.abs(hypot(pts[i].x - ux, pts[i].y - uy) - r) > 0.003 * r + 1e-9) { good = false; break; }
+        let a = Math.atan2(pts[i].y - uy, pts[i].x - ux) - last;
+        a = ((a + PI) % TAU + TAU) % TAU - PI;
+        if (!sign) sign = Math.sign(a);
+        if (Math.sign(a) !== sign || Math.abs(a) > 1.2) good = false;
+        total += a; last += a;
+      }
+      if (!good || Math.abs(total) >= TAU - 0.05) continue;
+      for (const x of run) used.add(x);
+      const a0 = total > 0 ? first : first + total, span = Math.abs(total);
+      out.push({ cx: ux, cy: uy, r, a0: norm(a0), a1: norm(a0) + span, id: run[0].id, ids: [...new Set(run.map((x) => x.id))] });
+    }
+  }
+  return out;
+}
+
+/** Groups of arcs that lie on one circle: [{ cx, cy, r, parts: [{ a0, span, ids }] }]. */
+function circleGroups(curves) {
+  const groups = [];
+  for (const k of curves) {
+    let g = groups.find((x) => Math.abs(x.cx - k.cx) <= 0.004 * x.r + 1e-9 && Math.abs(x.cy - k.cy) <= 0.004 * x.r + 1e-9 && Math.abs(x.r - k.r) <= 0.004 * x.r + 1e-9);
+    if (!g) { g = { cx: k.cx, cy: k.cy, r: k.r, parts: [] }; groups.push(g); }
+    const span = ((k.a1 - k.a0) % TAU + TAU) % TAU || TAU;
+    g.parts.push({ a0: norm(k.a0), span, ids: k.ids || [k.id] });
+  }
+  return groups;
+}
+
+/**
+ * Angular dimensions: an arc (broken by its number or whole) with an arrow head at each end lying along the arc, and a number
+ * with a degree sign by the middle. Pairs the heads on one circle, in both senses; the arc must be drawn between them.
+ */
+function readAngles({ angs, marks, curves, claimed, segGrid, cell, exoUnit }) {
+  const finds = [];
+  const arrows = marks.filter((m) => m.type === 'arrow' && !m.ids.some((id) => claimed.has(id)));
+  if (!angs.length || arrows.length < 2 || !curves.length) return finds;
+  const groups = circleGroups(curves);
+  const cg = new Grid(cell);
+  groups.forEach((g, i) => { const n = Math.min(2000, Math.ceil(TAU * g.r / (cell / 2))); for (let j = 0; j <= Math.max(8, n); j++) { const a = j * TAU / Math.max(8, n); cg.addPoint({ x: g.cx + g.r * Math.cos(a), y: g.cy + g.r * Math.sin(a) }, g); } });
+  const heads = new Map();   // group → [{ m, th, tan (+1 the head points the way the angle grows) }]
+  for (const m of arrows) {
+    for (const g of cg.near(m.pos, m.size)) {
+      const rad = hypot(m.pos.x - g.cx, m.pos.y - g.cy);
+      if (Math.abs(rad - g.r) > Math.max(0.12 * m.size, 0.004 * g.r)) continue;
+      const th = Math.atan2(m.pos.y - g.cy, m.pos.x - g.cx), t = { x: -Math.sin(th), y: Math.cos(th) };
+      const along2 = dot(m.dir, t);
+      if (Math.abs(along2) < Math.cos(10 * D2R)) continue;
+      let l = heads.get(g); if (!l) heads.set(g, l = []);
+      if (!l.some((h) => h.m === m)) l.push({ m, th: norm(th), dir: Math.sign(along2) });
+    }
+  }
+  const options = [];
+  for (const [g, hs] of heads) {
+    if (hs.length < 2 || hs.length > 60) continue;
+    for (const A of hs) for (const B of hs) {
+      if (A === B || A.m === B.m) continue;
+      const sweep = norm(B.th - A.th);
+      if (!(sweep * g.r > 0.2 * A.m.size) || sweep > TAU - 0.01) continue;
+      const size = (A.m.size + B.m.size) / 2;
+      if (B.m.size > 1.4 * A.m.size || B.m.size < A.m.size / 1.4) continue;
+      // inside: the start head points back (against the growing angle), the end head forward; outside: the other way round
+      const inside = A.dir < 0 && B.dir > 0, outside = A.dir > 0 && B.dir < 0;
+      if (!inside && !outside) continue;
+      // the arc is drawn from the start to the end, except for a break the number sits in
+      const reach = Math.max(0.6 * size, 0.01 * g.r) / g.r;
+      const N = Math.max(8, Math.min(720, Math.ceil(sweep * g.r / (0.25 * size))));
+      const gaps = [];
+      let open = null, any = false;
+      for (let i = 0; i <= N; i++) {
+        const phi = A.th + sweep * i / N;
+        const cov = g.parts.some((p) => norm(phi - p.a0 + reach) <= p.span + 2 * reach);
+        if (cov) any = true;
+        if (!cov && !open) open = [sweep * i / N, sweep * i / N];
+        else if (!cov) open[1] = sweep * i / N;
+        else if (open) { gaps.push(open); open = null; }
+      }
+      if (open) gaps.push(open);
+      if (!any) continue;
+      if (gaps.length > 1) continue;
+      const mid = A.th + sweep / 2;
+      for (const num of angs) {
+        const rel = sub(num.c, { x: g.cx, y: g.cy });
+        const dr = hypot(rel.x, rel.y);
+        if (Math.abs(dr - g.r) > 1.8 * num.h + 0.5 * num.w * Math.abs(Math.sin(num.rot - Math.atan2(rel.y, rel.x) - PI / 2))) continue;
+        if (size < 0.3 * num.h || size > 3 * num.h) continue;
+        let off = ((Math.atan2(rel.y, rel.x) - mid) % TAU + TAU) % TAU; if (off > PI) off -= TAU;
+        const offLen = Math.abs(off) * g.r;
+        if (offLen > sweep * g.r / 2 + num.w / 2 + 2.5 * size) continue;
+        const tan = Math.atan2(rel.y, rel.x) + PI / 2;
+        if (between(num.rot, tan) > 15 * D2R && between(num.rot, 0) > 2 * D2R) continue;
+        if (gaps.length) {   // the broken form: the number is in the gap
+          const gc = A.th + (gaps[0][0] + gaps[0][1]) / 2;
+          let d = ((Math.atan2(rel.y, rel.x) - gc) % TAU + TAU) % TAU; if (d > PI) d -= TAU;
+          if (Math.abs(d) * g.r > (gaps[0][1] - gaps[0][0]) * g.r / 2 + 0.5 * num.h || (gaps[0][1] - gaps[0][0]) * g.r > num.w + 4 * num.h) continue;
+        }
+        options.push({ g, A, B, num, sweep, inside, mid, size, far: offLen > Math.max(1.5 * num.h, sweep * g.r * 0.04), score: Math.abs(dr - g.r) / num.h + offLen / Math.max(sweep * g.r, 4 * num.h) * 2 + (inside ? 0 : 0.3) });
+      }
+    }
+  }
+  options.sort((a, b) => a.score - b.score);
+  const usedNum = new Set(), usedHead = new Set();
+  for (const o of options) {
+    const deg = o.sweep / D2R, tol = 0.5001 * 10 ** -o.num.decimals + 1e-9;
+    if (usedNum.has(o.num) || usedHead.has(o.A.m) || usedHead.has(o.B.m)) continue;
+    // the reflex side: the number fits 360 minus the sweep, not the sweep
+    if (Math.abs(o.num.value - deg) > tol && Math.abs(o.num.value - (360 - deg)) <= tol) continue;
+    usedNum.add(o.num); usedHead.add(o.A.m); usedHead.add(o.B.m);
+    const g = o.g, pol = (th, r) => ({ x: g.cx + r * Math.cos(th), y: g.cy + r * Math.sin(th) });
+    const pieces = new Set(o.num.ids);
+    for (const m of [o.A.m, o.B.m]) for (const id of m.ids) pieces.add(id);
+    for (const p of g.parts) {
+      const rel = norm(p.a0 - o.A.th + 1e-6);
+      if (rel <= o.sweep + 1e-3 || rel + p.span > TAU + 1e-3) for (const id of p.ids) pieces.add(id);
+    }
+    // the sides: the far end of the extension line drawn on each ray, else the end of the arc
+    const side = (th) => {
+      const u = { x: Math.cos(th), y: Math.sin(th) }, c = { x: g.cx, y: g.cy };
+      let best = null;
+      for (const s of segGrid.near(pol(th, g.r), 4 * o.size)) {
+        if (!s.single || claimed.has(s.id)) continue;
+        const sa = dot(sub(s.a, c), u), sb = dot(sub(s.b, c), u);
+        const perp = (p) => Math.abs((p.y - c.y) * u.x - (p.x - c.x) * u.y);
+        if (perp(s.a) > 0.15 * o.size || perp(s.b) > 0.15 * o.size) continue;
+        const lo = Math.min(sa, sb), hi = Math.max(sa, sb);
+        if (lo < 0.15 * o.size || lo > g.r || hi < g.r + 0.2 * o.size || hi > g.r + 3 * o.size) continue;
+        if (!best || hi > best.hi) best = { s, hi };
+      }
+      if (best) { pieces.add(best.s.id); return pol(th, best.hi); }
+      return pol(th, g.r);
+    };
+    const p1 = side(o.A.th), p2 = side(o.B.th);
+    const f = { kind: 'angular', value: o.num.value, decimals: o.num.decimals, prefix: '', comma: o.num.comma, feet: false, unit: '°', text: o.num.raw, textId: o.num.id, textHeight: o.num.h,
+      layer: undefined, flags: { shared: false, far: o.far, noExt: false }, c: { x: g.cx, y: g.cy }, p1, p2, loc: pol(o.mid, g.r), measured: deg, pieces: [...pieces] };
+    finds.push(f);
+  }
+  return finds;
+}
+
+// ------------------------------------------------------------------------------------------------------ ordinates (MW.1139)
+
+/** A number for an ordinate: parseNumber, and also zero (the datum's own). */
+function ordinateNumbers(ents, claimed) {
+  const out = [];
+  for (const e of ents) {
+    if ((e.type !== 'text' && e.type !== 'mtext') || !(e.h > 0) || typeof e.s !== 'string' || e.attdef || claimed.has(e.id)) continue;
+    let p = parseNumber(e.s);
+    if (!p && /^0+(?:[.,]0+)?$/.test(e.s.trim())) p = { value: 0, prefix: '', unit: '', comma: /,/.test(e.s), decimals: (e.s.split(/[.,]/)[1] || '').length, feet: false };
+    if (!p || p.prefix || p.feet || p.value == null || p.unit === "'" || p.unit === '"') continue;
+    out.push({ ...p, ...textInfo(e), raw: e.s.trim(), id: e.id, ids: [e.id] });
+  }
+  return out;
+}
+
+/**
+ * Ordinate dimensions: a number with no end mark at the end of a leader of one to three straight pieces (a jog between). Only a
+ * set of three or more numbers that fit one origin on the same axis is offered; the rest stay loose.
+ */
+function readOrdinates({ ents, marks, claimed, segGrid, pointGrid, cell, scale0, exo }) {
+  const nums = ordinateNumbers(ents, claimed);
+  if (nums.length < 3) return [];
+  const markGrid = new Grid(cell);
+  for (const m of marks) markGrid.addPoint(m.pos, m);
+  const cands = [];
+  for (const num of nums) {
+    const tol = 0.15 * num.h;
+    let best = null;
+    for (const s of segGrid.near(num.c, num.w / 2 + 3 * num.h)) {
+      if (!s.single || claimed.has(s.id) || between(s.ang, num.rot) > 3 * D2R) continue;
+      for (const [E, O] of [[s.a, s.b], [s.b, s.a]]) {
+        const d = boxDist(num, E);
+        if (d > 1.2 * num.h) continue;
+        const dir = unit(sub(E, O));
+        if (dot(sub(num.c, E), dir) <= 0) continue;
+        if (Math.abs((num.c.y - E.y) * dir.x - (num.c.x - E.x) * dir.y) > 0.6 * num.h) continue;
+        let free = true;
+        for (const m of markGrid.near(E, 2 * num.h)) if (hypot(m.pos.x - E.x, m.pos.y - E.y) < 1.2 * m.size + 0.3 * num.h) { free = false; break; }
+        if (!free) continue;
+        // walk back along the leader: more of it in line, or a slanted step and the line carries on
+        const segsUsed = [s];
+        let S = O, at = O, dirNow = dir;
+        for (let step = 0; step < 4; step++) {
+          let nxt = null;
+          for (const t of segGrid.near(at, tol * 2)) {
+            if (!t.single || segsUsed.includes(t) || claimed.has(t.id)) continue;
+            const far = hypot(t.a.x - at.x, t.a.y - at.y) <= tol ? t.b : hypot(t.b.x - at.x, t.b.y - at.y) <= tol ? t.a : null;
+            if (!far) continue;
+            const dd = between(t.ang, s.ang);
+            const slant = dd > 20 * D2R && dd < 80 * D2R && segsUsed.length < 3 && between(segsUsed[segsUsed.length - 1].ang, s.ang) < D2R;
+            if (dd < 1.5 * D2R || slant) { nxt = { t, far, slant }; break; }
+          }
+          if (!nxt) break;
+          segsUsed.push(nxt.t); S = nxt.far; at = nxt.far; dirNow = unit(sub(nxt.far, nxt.t.a === nxt.far ? nxt.t.b : nxt.t.a));
+        }
+        const score = d;
+        if (!best || score < best.score) best = { num, E, S, segs: segsUsed, alpha: axisOf(dir), out: dir, score };
+      }
+    }
+    if (best && hypot(best.E.x - best.S.x, best.E.y - best.S.y) > 1e-9) cands.push(best);
+  }
+  // a leader piece belongs to one number
+  const seen = new Set();
+  const uniq = [];
+  for (const c of cands.sort((a, b) => a.score - b.score)) { if (c.segs.some((s) => seen.has(s))) continue; for (const s of c.segs) seen.add(s); uniq.push(c); }
+  // group by the way the leaders run
+  const finds = [];
+  const groups = [];
+  for (const c of uniq.sort((a, b) => a.alpha - b.alpha)) {
+    const g = groups[groups.length - 1];
+    if (g && c.alpha - g.alpha < 0.5 * D2R) g.list.push(c); else groups.push({ alpha: c.alpha, list: [c] });
+  }
+  for (const g of groups) {
+    if (g.list.length < 3 || g.list.length > 600) continue;
+    const beta = g.alpha;   // [0, π)
+    let axis, rot;
+    if (beta >= PI / 4 && beta < 3 * PI / 4) { axis = 'x'; rot = beta - PI / 2; } else { axis = 'y'; rot = beta < PI / 4 ? beta : beta - PI; }
+    if (Math.abs(rot) < 0.1 * D2R) rot = 0;
+    const ux = { x: Math.cos(rot), y: Math.sin(rot) }, uy = { x: -Math.sin(rot), y: Math.cos(rot) };
+    const m = axis === 'x' ? ux : uy;
+    let rest = g.list.map((c) => ({ ...c, coord: dot(c.S, m) }));
+    while (rest.length >= 3) {
+      // one origin, one sign (values grow with the coordinate, or against it) and one scale
+      let best = null;
+      const tolOf = (c) => Math.max(SCALE_BAND * c.num.value, 0.5001 * 10 ** -c.num.decimals);
+      const tryHyp = (k, s, o) => {
+        const members = rest.filter((c) => Math.abs(c.num.value - k * s * (c.coord - o)) <= tolOf(c) + 1e-9 * Math.abs(c.num.value));
+        if (!best || members.length > best.members.length) best = { members, s };
+      };
+      if (scale0 > 0) { for (const c of rest) for (const s of [1, -1]) tryHyp(scale0, s, c.coord - s * c.num.value / scale0); }
+      else {
+        for (let i = 0; i < rest.length; i++) for (let j = i + 1; j < rest.length; j++) {
+          const A = rest[i], B = rest[j], dc = B.coord - A.coord;
+          if (Math.abs(dc) < 1e-9 || A.num.value === B.num.value) continue;
+          const ks = (B.num.value - A.num.value) / dc;   // k × s
+          if (!(Math.abs(ks) > 0)) continue;
+          tryHyp(Math.abs(ks), Math.sign(ks), A.coord - A.num.value / ks);
+        }
+      }
+      if (!best || best.members.length < 3 || new Set(best.members.map((c) => Math.round(c.coord / (0.05 * c.num.h)))).size < 2) break;
+      // refine the origin on all members (least squares of value on coordinate)
+      const mem = best.members, n = mem.length;
+      let sx = 0, sy = 0, sxx = 0, sxy = 0;
+      for (const c of mem) { sx += c.coord; sy += c.num.value; sxx += c.coord * c.coord; sxy += c.coord * c.num.value; }
+      const den = n * sxx - sx * sx;
+      let o;
+      if (Math.abs(den) > 1e-12 && !(scale0 > 0)) { const a = (n * sxy - sx * sy) / den, b = (sy - a * sx) / n; o = -b / a; }
+      else { const k = scale0 > 0 ? scale0 : 1; o = mem.reduce((t, c) => t + c.coord - best.s * c.num.value / k, 0) / n; }
+      const first = mem[0];
+      const dc = { x: first.S.x + m.x * (o - first.coord), y: first.S.y + m.y * (o - first.coord) };
+      for (const c of mem) {
+        const num = c.num, pieces = new Set(num.ids);
+        for (const s of c.segs) pieces.add(s.id);
+        const p1 = (exo > 0) ? { x: c.S.x - c.out.x * exo, y: c.S.y - c.out.y * exo } : { x: c.S.x, y: c.S.y };
+        // an object point just beyond the start of the leader is the feature
+        let feat = null;
+        for (const p of pointGrid.near(c.S, 1.6 * num.h)) {
+          if (claimed.has(p.id) || c.segs.some((s) => s.id === p.id)) continue;
+          const r = sub(p, c.S), t = -dot(r, c.out), dd = Math.abs(r.y * c.out.x - r.x * c.out.y);
+          if (dd > 0.06 * num.h || t < -0.06 * num.h || t > 1.5 * num.h) continue;
+          if (!feat || t < feat.t) feat = { t, p };
+        }
+        if (feat) { p1.x = feat.p.x; p1.y = feat.p.y; }
+        finds.push({ kind: 'ordinate', value: num.value, decimals: num.decimals, prefix: '', comma: num.comma, feet: false, unit: num.unit, text: num.raw, textId: num.id, textHeight: num.h,
+          layer: c.segs[0]?.layer, flags: { shared: false, far: false, noExt: false }, p1, loc: { x: c.E.x, y: c.E.y }, c: dc, axis, rot, measured: Math.abs(dot(p1, m) - o), pieces: [...pieces] });
+      }
+      const gone = new Set(mem);
+      rest = rest.filter((c) => !gone.has(c));
+    }
+  }
+  return finds;
+}
+
 // ------------------------------------------------------------------------------------------------------ the finder
 
 export function findDimensions(entities, opts = {}) {
   const exoPerExe = Number.isFinite(opts.exoPerExe) && opts.exoPerExe >= 0 ? opts.exoPerExe : 0.5;
   const capped = entities.length > MAX_OBJECTS;
   const ents = capped ? entities.slice(0, MAX_OBJECTS) : entities;
-  const stats = { looked: ents.length, capped, numbers: 0, marks: 0, kinds: { linear: 0, aligned: 0, radius: 0, diameter: 0 }, doubtful: 0 };
+  const stats = { looked: ents.length, capped, numbers: 0, marks: 0, kinds: { linear: 0, aligned: 0, radius: 0, diameter: 0, angular: 0, ordinate: 0 }, doubtful: 0 };
   const nums = numbersOf(ents);
   stats.numbers = nums.length;
-  if (!nums.length) return { finds: [], scale: null, stats };
-  const hs = nums.map((n) => n.h).sort((a, b) => a - b);
+  const angs = anglesOf(ents);
+  if (!nums.length && !angs.length && !ents.some((e) => (e.type === 'text' || e.type === 'mtext') && /^0+(?:[.,]0+)?$/.test(String(e.s ?? '').trim()))) return { finds: [], scale: null, stats };
+  const hs = (nums.length ? nums : angs.length ? angs : ents.filter((e) => (e.type === 'text' || e.type === 'mtext') && e.h > 0)).map((n) => n.h).sort((a, b) => a - b);
   const maxH = hs[hs.length - 1], cell = Math.max(hs[hs.length >> 1] * 4, 1e-9);
 
   const { segs, curves, points } = segmentsOf(ents);
@@ -558,7 +910,6 @@ export function findDimensions(entities, opts = {}) {
 
   const entries = findMarks(ents, segs, segGrid, maxH);
   stats.marks = new Set(entries.map((e) => e.mark)).size;
-  if (!entries.length) return { finds: [], scale: null, stats };
 
   const spans = spansOf(entries, segGrid);
   const cg = curveGrid(curves, cell);
@@ -657,7 +1008,17 @@ export function findDimensions(entities, opts = {}) {
     else f.kind = 'aligned';
   }
 
-  for (const f of finds) f.ratio = f.value > 0 && f.measured > 0 ? f.value / f.measured : null;
+  // angular, then ordinate dimensions (MW.1139): what the older readers took is not taken again
+  {
+    const taken2 = new Set();
+    for (const f of finds) for (const id of f.pieces) taken2.add(id);
+    const chains = angs.length ? chainCurves(segs, cell) : [];
+    const angFinds = readAngles({ angs, marks: entries.all || [], curves: [...curves, ...chains], claimed: taken2, segGrid, cell });
+    for (const f of angFinds) { f.layer = ents.find((e) => e.id === f.textId)?.layer; finds.push(f); for (const id of f.pieces) taken2.add(id); }
+    const scale0 = commonScale(finds.filter((f) => !f.flags.shared).map((f) => (f.kind === 'angular' ? null : f.value > 0 && f.measured > 0 ? f.value / f.measured : null)));
+    for (const f of readOrdinates({ ents, marks: entries.all || [], claimed: taken2, segGrid, pointGrid, cell, scale0, exo: Number.isFinite(opts.exo) ? opts.exo : 0 })) finds.push(f);
+  }
+  for (const f of finds) f.ratio = f.kind !== 'angular' && f.value > 0 && f.measured > 0 ? f.value / f.measured : null;
   const scale = commonScale(finds.filter((f) => !f.flags.shared).map((f) => f.ratio));
   for (const f of finds) { f.doubt = doubtAt(f, scale); stats.kinds[f.kind]++; if (f.doubt) stats.doubtful++; }
   finds.sort((a, b) => b.loc.y - a.loc.y || a.loc.x - b.loc.x);

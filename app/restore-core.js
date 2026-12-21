@@ -10,7 +10,7 @@
  *
  *   packSnapshot(str) / unpackSnapshot(z) -> Promise<string>
  *   addPoint(list, point, limits?) -> { ok, list, code?, dropped? }   code: 'restore.err.count' | 'restore.err.size'
- *   removePoint(list, id) · renamePoint(list, id, name) · pointsBytes(list) · stampText(at, locale, tz) · cleanList(raw, limits?)
+ *   removePoint(list, id) · removePoints(list, ids) · renamePoint(list, id, name) · pointsBytes(list) · stampText(at, locale, tz) · cleanList(raw, limits?)
  */
 export const MAX_POINTS = 20;
 export const MAX_TOTAL = 6 * 1024 * 1024;   // packed bytes of base64 text; ModelCraft's add-on data limit is 8 MB (doc-data.js)
@@ -41,6 +41,8 @@ export function addPoint(list, p, limits = {}) {
   return { ok: true, list: [...out, p], dropped };
 }
 export const removePoint = (list, id) => list.filter((p) => p.id !== id);
+/** Several at once (MW.1025); ids the list does not have are ignored. */
+export const removePoints = (list, ids) => { const gone = new Set(ids); return list.filter((p) => !gone.has(p.id)); };
 /** A renamed point is a named one: it is no longer dropped to make room. */
 export const renamePoint = (list, id, name) => list.map((p) => { if (p.id !== id) return p; const { auto, ...rest } = p; return { ...rest, name }; });
 /** Date and time with a time zone, always (a restore point is a moment). */

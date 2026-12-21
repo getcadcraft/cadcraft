@@ -191,3 +191,5 @@ export function markPrims(e, blocks) {
   } catch { return []; }
 }
 export { primBounds };
+/** MW.1186: the signatures of one drawing's objects (full, shapeKey), for proposal-apply.js to find an object in another drawing the way the compare pairs them. */
+export { signer as entitySigner, boxOf as entityBox };

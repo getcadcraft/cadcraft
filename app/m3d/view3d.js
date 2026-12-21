@@ -12,6 +12,7 @@
  *   v.textures = {material(key) → THREE.Material | null, uv(p, n) → [u, v], tile?(key) → [w, h] metres}   (tile: a mesh's UVs × it, MT.1)   textures in the shaded style (0.5 RC.7 /
  *                RC.11 (b); ModelCraft sets it): key 'mat:<id>' a library material (UVs from uv()), 'img:<id>' an imported
  *                image (UVs from the face's own placement in its paint); without the hook they show their colour
+ *   v.fur = (def, style) → [THREE.Object3D]      fur and hair on a mesh, as lit lines (ModelCraft sets it, grow/fur-view.js)
  *   v.decals = (def, path) → [THREE.Object3D]   (0.7 MT.6) the decals on a placement, drawn in the shaded style (ModelCraft sets it)
  *   v.drawExtra = (g, project(p) → [x, y, depth] | null, colours) => …   the app's own marks on the overlay (lamps)
  * `ui()` returns {path, sel, overlay, guidesOn, dimsOn, present} at draw time. present (0.4 M28, presentation view): no axes,
@@ -34,6 +35,7 @@ import { formatLength } from './units.js';
 import { pinLines } from './pinned-sizes.js';   // 0.14 MW.466
 import { resolveStyle, tagStyleId, styleById, cutSegments, ribbons } from './section-styles.js';   // 0.14 MW.487
 import { hatchFor, hatchKey, dominantMaterial, trianglesArea, planeAxes, SPACING_M, HATCH_PAPER } from './section-hatch.js';   // 0.15 MW.417
+import { isCustomKind, familyGeom, halfWidth, MAX_FAMILIES } from './section-hatch-custom.js';   // 0.16 MW.1103
 import { material as libMaterial } from './materials.js';
 import { viewImage } from './viewimage.js';
 import { readHandlesSetting, tagPaint } from './handles-tag-mc.js';   // 0.15 VX.9: a selected placement's box in its tag's color
@@ -98,6 +100,7 @@ export class View3D {
     const t = (n, d) => cs.getPropertyValue(n).trim() || d;
     const dark = (document.documentElement.dataset.space || '') === 'model' || (t('--sheet', '#fff').toLowerCase() === '#1d232b');
     this.tok = t;
+    this.darkTheme = dark;   // FX.1194: the floor grid is drawn lighter than the Model theme's own grid token (which is nearly the background)
     this.c = {
       bg: t('--sheet', '#f3f6f8'), ink: t('--ink', '#17202b'), ink2: t('--ink-2', '#34404e'), sel: t('--layer-blue', '#1e48c8'),
       red: t('--layer-red', '#b3122e'), magenta: t('--layer-magenta', '#a3237a'), green: t('--layer-green', '#17703a'), blue: t('--layer-blue', '#1e48c8'), grid: t('--grid', '#d5dde5'),
@@ -152,7 +155,7 @@ export class View3D {
     let g = this.cache.get(key);
     // still right while it is the same definition object and it has not been edited in place since (model.kept)
     // (a modifier stack worked out in the background changes what shows without changing the model: its drawing is then stale)
-    if (g && g.def === def && !(def.mesh && def.mods?.length && g.mesh !== def.shown) && (this.model.kept ? this.model.kept(def, g) : g.v === this.model.version)) return g;
+    if (g && g.def === def && !(def.mesh && (def.mods?.length || def.soft || def.grow) && g.mesh !== def.shown) && (this.model.kept ? this.model.kept(def, g) : g.v === this.model.version)) return g;
     // a mesh (0.7 MD.1/MD.2): the same mesh with the same topology = only points moved (a drag, an undo of one): update in place
     if (g && def.mesh && g.mesh === def.shown && g.topo === def.shown.topo && g.liveTopo === def.shown.liveTopo && !g.mats.length && g.paintKey === this.paintKey(def.shown)) {
       if (g.mv !== def.shown.v || g.live !== def.shown.live) { this.meshMoved(g); g.live = def.shown.live; g.dashed?.dispose(); g.dashed = undefined; }
@@ -354,7 +357,8 @@ export class View3D {
     let ne = 0;
     const tw = mesh.hTw, hFl = mesh.hFl, hF = mesh.hF, ff = mesh.fFl;
     const shows = (h) => !(hFl[h] & FL_DEAD) && !(ff[hF[h]] & FL_HIDE);
-    const hard = (h) => shows(h) && (tw[h] < 0 || ((hFl[h] & FL_SHARP) && (tw[h] > h || !shows(tw[h]))));
+    // a grown object (grow/) is all leaf cards and blades: an outline round each would hide their colour
+    const hard = (h) => !def.grow && shows(h) && (tw[h] < 0 || ((hFl[h] & FL_SHARP) && (tw[h] > h || !shows(tw[h]))));
     for (let h = 0; h < mesh.nh; h++) { if ((h & 65535) === 65535) yield; if (hard(h)) ne++; }
     const cl = def.curve ? MESH_HOOKS.lines?.(def) : null;   // MD.6: a curve object draws its curve too
     const ep = new Float32Array(ne * 6 + (cl ? cl.length : 0));
@@ -823,6 +827,7 @@ export class View3D {
           const bm = textured ? m.texBack : m.back;
           if (bm) { const b = new THREE.Mesh(x.geometry, bm); b.castShadow = false; b.receiveShadow = st.shadows; parent.add(b); }
         }
+        if (this.fur && def.fur && st.mode !== 'xray' && !see) for (const o of this.fur(def, st)) { parent.add(o); decorated = true; }
         if (this.decals && st.mode === 'shaded' && !see) for (const o of this.decals(def, path)) { o.receiveShadow = st.shadows; parent.add(o); decorated = true; }   // 0.7 MT.6
       }
       if (own && (st.edges || st.mode === 'wire' || cutter)) parent.add(new THREE.LineSegments(g.edges, m.edge));
@@ -947,7 +952,8 @@ export class View3D {
     const key = 'caphatch' + pk + ':' + hatch.join('|');
     const KIND = { solid: 1, diagonal: 2, crossed: 3, concrete: 4, brick: 5, wood: 6, insulation: 7, earth: 8 };
     const mat = this.xmat(key, () => {
-      const u = { uKind: { value: 0 }, uInk: { value: new THREE.Color() }, uPaper: { value: new THREE.Color(HATCH_PAPER) }, uSp: { value: SPACING_M }, uAx: { value: new THREE.Vector3() }, uAy: { value: new THREE.Vector3() } };
+      const u = { uKind: { value: 0 }, uInk: { value: new THREE.Color() }, uPaper: { value: new THREE.Color(HATCH_PAPER) }, uSp: { value: SPACING_M }, uAx: { value: new THREE.Vector3() }, uAy: { value: new THREE.Vector3() },
+        uN: { value: 0 }, uDir: { value: Array.from({ length: MAX_FAMILIES }, () => new THREE.Vector2()) }, uPar: { value: Array.from({ length: MAX_FAMILIES }, () => new THREE.Vector4()) }, uHw: { value: new Array(MAX_FAMILIES).fill(0.09) } };   // 0.16 MW.1103: up to 6 families of an add-on pattern
       const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, clippingPlanes: part ? part.others : null,
         stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp,
         polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
@@ -958,10 +964,26 @@ export class View3D {
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHW;').replace('#include <project_vertex>', '#include <project_vertex>\nvHW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vHW; uniform float uKind; uniform vec3 uInk; uniform vec3 uPaper; uniform float uSp; uniform vec3 uAx; uniform vec3 uAy;
+uniform float uN; uniform vec2 uDir[6]; uniform vec4 uPar[6]; uniform float uHw[6];
 float ccLine(float d, float hw) { float f = fract(d + 0.5) - 0.5; float aa = fwidth(d) * 0.75 + 1e-5; return 1.0 - smoothstep(hw - aa, hw + aa, abs(f)); }
 float ccHash(vec2 p) { return fract(sin(p.x * 127.1 + p.y * 311.7) * 43758.5453); }
+// 0.16 MW.1103: the families of an add-on pattern, in metres on the cut plane (m): uPar = spacing, offset, dash on, dash off (metres)
+float ccFamilies(vec2 m) {
+  float ink = 0.0;
+  for (int i = 0; i < 6; i++) {
+    if (float(i) < uN) {
+      vec2 d = uDir[i]; vec4 p = uPar[i];
+      float c = (m.x * -d.y + m.y * d.x - p.y) / p.x;
+      float l = ccLine(c, uHw[i]);
+      if (p.z > 0.0) { float P = p.z + p.w; float w = (m.x * d.x + m.y * d.y) / P; float f = fract(w) * P; float aa = fwidth(w) * P * 0.75 + 1e-6; l *= 1.0 - smoothstep(p.z - aa, p.z + aa, f); }
+      ink = max(ink, l);
+    }
+  }
+  return ink;
+}
 float ccInk(float kind, vec2 q) {
   float x = q.x, y = q.y;
+  if (kind > 8.5 && kind < 9.5) return ccFamilies(q * uSp);
   if (kind < 1.5) return 1.0;
   if (kind < 2.5) return ccLine(x + y, 0.09);
   if (kind < 3.5) return max(ccLine(x + y, 0.09), ccLine(x - y, 0.09));
@@ -977,6 +999,12 @@ float ccInk(float kind, vec2 q) {
     });
     const u = mat.userData.hatch, ax = planeAxes(cut.n);
     u.uKind.value = KIND[hatch[0]] || 1;
+    const lines = isCustomKind(hatch[0]) ? this.model.sectionHatch?.patterns?.[hatch[0]] : null;
+    if (lines) {   // 0.16 MW.1103: kind 9, the families as uniforms (spacing, offset, dash in metres at this scale; half width in spacings)
+      const sc = Number(hatch[2]) || 1;
+      u.uKind.value = 9; u.uN.value = lines.length;
+      lines.forEach((f, i) => { const g = familyGeom(f, sc); u.uDir.value[i].set(g.dx, g.dy); u.uPar.value[i].set(g.sp, g.off, g.on, g.offd); u.uHw.value[i] = halfWidth(g.sp, sc); });
+    } else if (isCustomKind(hatch[0])) u.uKind.value = 2;   // no lines: diagonal
     u.uInk.value.set(hatch[1]);
     u.uSp.value = SPACING_M * (Number(hatch[2]) || 1);
     u.uAx.value.set(...ax.ex); u.uAy.value.set(...ax.ey);
@@ -1023,12 +1051,13 @@ float ccInk(float kind, vec2 q) {
       };
       const cut = fg.lines.length - 8;
       const fine = new THREE.LineSegments(segs(0, cut), this.xmat('floor', () => new THREE.LineBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false })));
-      this.xmat('floor').color.set(this.c.grid);
+      this.xmat('floor').color.set(this.darkTheme ? this.c.ink2 : this.c.grid);
+      this.xmat('floor').opacity = this.darkTheme ? 0.32 : 0.55;
       const strong = new THREE.LineSegments(segs(cut, fg.lines.length), this.xmat('floor0', () => new THREE.LineBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false })));
       this.xmat('floor0').color.set(this.c.ink2);
-      this.floorStep = fg.step;
+      this.floorStep = fg.step; this.floorExtent = fg.extent;
       this.extras.add(fine, strong);
-    } else this.floorStep = 0;
+    } else { this.floorStep = 0; this.floorExtent = 0; }
     // guide lines
     const gm = this.xmat('guide', () => new THREE.LineDashedMaterial({ color: this.c.ink2, transparent: true, opacity: 0.75 }));
     gm.color.set(this.c.ink2); gm.dashSize = R / 120; gm.gapSize = R / 160;
@@ -1210,7 +1239,8 @@ float ccInk(float kind, vec2 q) {
         tmp.width = g.canvas.width; tmp.height = g.canvas.height;
         this.over = tmp; this.dpr = pr;
         const hits = this.pinHits;
-        try { this.drawOverlay(u); } finally { this.over = over; this.dpr = dpr; this.pinHits = hits; }
+        this.toPicture = true;   // MW.1014: marks of the working view only (the pivot cross) stay out of pictures
+        try { this.drawOverlay(u); } finally { this.toPicture = false; this.over = over; this.dpr = dpr; this.pinHits = hits; }
         g.drawImage(tmp, 0, 0);
       },
     });
@@ -1432,6 +1462,7 @@ float ccInk(float kind, vec2 q) {
     if (o.marker) {
       const s = this.cam.project(o.marker.p, vp);
       if (s) this.markerAt(g, s, o.marker.kind);
+      if (u.floorGrid && !u.present && !this.toPicture) this.drawGroundCue(g, o.marker, ctx, vp, u);   // FX.1194
     }
     if (o.tip && u.mouse) {
       g.setLineDash([]);
@@ -1572,6 +1603,42 @@ float ccInk(float kind, vec2 q) {
     g.fillStyle = this.c.bg; g.fillRect(b.x, b.y, b.w, b.h);
     g.lineWidth = 1; g.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
     g.fillStyle = color; g.textAlign = 'center'; g.fillText(text, l.M[0], b.y + b.h * 0.7); g.textAlign = 'start';
+  }
+  /**
+   * FX.1194: with the floor grid on and a tool working, the grid under the pointer's point. On the ground: the grid cell it is in, filled and outlined.
+   * On a face or in the air: a line down to the ground and a mark where it lands (solid line and a square on a face, dashed line and a ring in the air).
+   * Marks of the working view only: never in a picture (toPicture), never in the file. Sets this.groundCue to what was drawn (for the test).
+   */
+  drawGroundCue(g, marker, ctx, vp, u) {
+    this.groundCue = null;
+    const step = this.floorStep, ext = this.floorExtent;
+    if (!(step > 0) || !marker || !marker.p) return;
+    const am = this.model.axesFrame ? this.model.axesFrame(u.path) : ctx.m, q = apply(invert(am), marker.p);
+    if (!q.every(Number.isFinite) || Math.abs(q[0]) > ext || Math.abs(q[1]) > ext) return;
+    const tol = Math.max(1e-6, (this.radius || 1) * 1e-5), onGround = Math.abs(q[2]) <= tol;
+    const P = (x, y, z) => this.cam.project(apply(am, [x, y, z]), vp);
+    g.save(); g.setLineDash([]);
+    if (onGround) {
+      const ix = Math.min(Math.floor(q[0] / step), Math.floor(ext / step) - 1), iy = Math.min(Math.floor(q[1] / step), Math.floor(ext / step) - 1);
+      const x0 = ix * step, y0 = iy * step, c = [P(x0, y0, 0), P(x0 + step, y0, 0), P(x0 + step, y0 + step, 0), P(x0, y0 + step, 0)];
+      if (c.every(Boolean)) {
+        g.beginPath(); c.forEach((s, i) => (i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]))); g.closePath();
+        g.globalAlpha = 0.16; g.fillStyle = this.c.sel; g.fill(); g.globalAlpha = 0.9; g.strokeStyle = this.c.sel; g.lineWidth = 2; g.stroke();
+        this.groundCue = { kind: 'ground', cell: [ix, iy], step };
+      }
+    } else {
+      const a = this.cam.project(marker.p, vp), b = P(q[0], q[1], 0);
+      if (a && b) {
+        const face = marker.kind === 'face';
+        g.strokeStyle = this.c.ink2; g.fillStyle = this.c.ink2; g.lineWidth = 1.25; g.globalAlpha = 0.85; g.setLineDash(face ? [] : [4, 4]);
+        g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]);
+        g.beginPath();
+        if (face) g.rect(b[0] - 4, b[1] - 4, 8, 8); else g.arc(b[0], b[1], 4.5, 0, Math.PI * 2);
+        g.stroke();
+        this.groundCue = { kind: face ? 'face' : 'air', height: q[2] };
+      }
+    }
+    g.restore();
   }
   markerAt(g, s, kind) {
     const col = this.color(kind);

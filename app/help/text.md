@@ -91,6 +91,20 @@ Font names (`\F`) are kept and saved, but everything is drawn in the one Helveti
 `A` and `L` at the first question set the arrowhead size and the landing length; the text height comes from the {{ui:Text height}} for new dimensions, times {{ui:Overall scale}}. Double-click a multileader to change its words. Grips move the arrowhead and the landing; the note follows the landing. In {{ui:Properties}}: {{ui:Text}}, {{ui:Height}}, {{ui:Wrap width}}, {{ui:Arrowhead size}} and {{ui:Landing distance}}.
 
 :::note
+### A simple leader: LEADER
+
+{{ui:Simple leader}} in the {{ui:Annotate}} group ({{cmd:LEADER}}, `LEAD`) draws a leader line with an arrowhead and a note, and no landing. Click where the arrowhead goes, click each bend and the last point, press {{key:Enter}}, then type the note and press {{key:Ctrl}}+{{key:Enter}} (an empty note makes a leader with no note). The note sits beside the last point, on the side the last segment runs toward. Before the note, `Format` asks for the arrowhead (`Arrow` or `None`) and the line (`Straight` or `Spline`, a smooth curve through your points), and `Undo` takes back the last point.
+
+A leader is the same kind of object as a multileader with no landing and no style: select it to see a grip at each point (moving the last one carries the note), and the Properties panel shows its arrow size and the note's height, taken from the dimension style as a dimension takes them. DXF cannot hold a multileader, so a DXF file gets the lines, arrowhead and text it draws. A spline leader is written to DWG the same way, as what it draws.
+
+### Multileader styles: MLEADERSTYLE
+
+{{cmd:MLEADERSTYLE}} (`MLS`) opens the style manager. It lists the drawing's styles (`Standard` is always there and follows the dimension style, so it cannot be changed, renamed or deleted), marks the current one, and draws a sample multileader in the highlighted style. {{ui:New…}} starts from the style you pick and asks for a name; {{ui:Modify…}} opens the style's fields in a second pane of the same dialog: arrowhead, arrow size, landing on or off and its length, gap to the note, text style, text height, content (text, a block, or none; for a block its name), most points (2 to 10 or no limit), line color, linetype and lineweight. {{ui:OK}} changes the style and every multileader that uses it in one undo step. {{ui:Set current}} makes new multileaders use it; a style that is current, or that multileaders use, cannot be deleted (the dialog says which).
+
+A multileader carries its style's name, and the Properties panel has a {{ui:Multileader style}} row to change it. A size you change by hand on one multileader (in the panel) stays as that multileader's own when the style changes later; picking a style in the row sets all its sizes again. Drawings made before the styles open with `Standard` only and look exactly as they did. In DWG the styles, the current style and each multileader's style are saved and come back; in DXF the styles and the current style come back, but each multileader is written as what it draws, so which style it had is not kept. {{ui:Content from a drawing}} lists another drawing's multileader styles and brings the ones you tick.
+
+A named style's sizes are paper sizes times the {{ui:Overall scale}} of the dimension style, the way multileaders have always taken them. The arrowhead kinds drawn are the closed filled arrow, open, a dot, a small dot and none; the other dimension arrowhead kinds draw as the closed arrow. Other programs get the arrow size and landing as numbers, not the arrowhead kind.
+
 Multileaders save as real multileaders in DWG. DXF has no multileader in R12 or 2000, so there they are saved as the lines, arrowhead and text they draw.
 :::
 

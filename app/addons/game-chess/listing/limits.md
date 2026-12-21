@@ -1,4 +1,0 @@
-- The computer player is a modest one, not a tournament chess engine.
-- There is no clock, and a game is not saved.
-- Playing over TeamWork, with other people in a session, needs a newer version of the apps and of CadCraft Studio than the ones released today.
-- Playing the computer works now.

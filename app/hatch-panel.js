@@ -15,6 +15,8 @@ import { libraryEntries } from './hatch-lib.js';
 import { drawPatternTile, gradualScale } from './hatch-bar.js';   // the tiles' pictures; the scale's arrows step gradually (… 0.9, 1, 2 …)
 import { realName } from './hatch-real.js';
 import { mmPerUnit } from './fill-edit.js';
+import { loadGrads } from './fills-store.js';   // MW.1150: Your gradients
+import { gradientColors, stopsOf } from './hatch-gradient.js';
 
 const RECENT_KEY = 'cadcraft.hatch.recent', POS_KEY = 'cadcraft.hatch.panel', MAX_RECENT = 8;
 const GROUPS = {
@@ -22,7 +24,7 @@ const GROUPS = {
   lines: (e) => ['LINE', 'NET', 'NET3', 'DASH', 'SQUARE', 'DOTS'].includes(e.name),
   paving: (e) => e.kind === 'real' || ['BRICK', 'RUNBOND12', 'RUNBOND13', 'STACKBOND', 'BASKETWEAVE', 'HERRINGBONE', 'ASHLAR', 'FLAGSTONE', 'SETTS', 'HEXAGON'].includes(e.name),
   landscape: (e) => ['EARTH', 'GRASS', 'GRAVEL', 'PLANTING', 'MULCH', 'BARK'].includes(e.name),
-  other: (e) => ['file', 'mine', 'drawing'].includes(e.kind),
+  other: (e) => ['file', 'mine', 'drawing'].includes(e.kind) || !!e.grad,
 };
 const ISLANDS = ['normal', 'outer', 'ignore'];
 const SWATCH = [1, 2, 3, 4, 5, 6, 7, 8, 9];   // the first ACI colours; "More…" opens the colour dialog
@@ -148,10 +150,14 @@ export function installHatchPanel({ root, doc, host, el, t, has, colorLabel, pic
     });
 
     // ---- the patterns ----
-    const all = () => [...entries.filter((e) => e.kind === 'solid'), { name: 'GRADIENT', kind: 'gradient' }, ...entries.filter((e) => e.kind !== 'solid')];
+    // MW.1150: Your gradients (kept ones and this visit's) follow the Gradient tile; each carries its own colors, angle, centered state and stops
+    const yourGrads = () => [...new Map([...loadGrads(), ...(E.hatchGrads || [])])].map(([name, grad]) => ({ name, kind: 'gradient', grad }));
+    const sameGrad = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const all = () => [...entries.filter((e) => e.kind === 'solid'), { name: 'GRADIENT', kind: 'gradient' }, ...yourGrads(), ...entries.filter((e) => e.kind !== 'solid')];
     const current = () => (S.pattern === 'GRADIENT' ? 'GRADIENT' : S.pattern || 'ANSI31');
-    const labelOf = (e) => (e.kind === 'solid' ? t('hatchpanel.solid') : e.kind === 'gradient' ? t('hatchpanel.gradient') : e.name);
+    const labelOf = (e) => (e.kind === 'solid' ? t('hatchpanel.solid') : e.kind === 'gradient' && !e.grad ? t('hatchpanel.gradient') : e.name);
     function choose(e) {
+      if (e.grad) { S.grad = e.grad; S.pattern = 'GRADIENT'; S.real = null; renderGrid(); renderRecent(); changed(); return; }
       if (e.kind === 'gradient') { atPick(() => feed('G'))(); return; }
       if (e.kind === 'solid') { S.pattern = 'SOLID'; S.real = null; }
       else if (e.kind === 'builtin') { S.pattern = e.name; S.real = null; }
@@ -162,7 +168,8 @@ export function installHatchPanel({ root, doc, host, el, t, has, colorLabel, pic
     const tile = (e, small = false) => {
       const c = el('canvas', { width: small ? 32 : 48, height: small ? 32 : 48, className: 'cc-hp-prev', 'aria-hidden': 'true' });
       drawPatternTile(c, e, mm);
-      const on = e.name === current();
+      if (e.grad) { const g2 = c.getContext('2d'), n = c.width, cols = e.grad.s ? stopsOf(e.grad).map((x) => [x.at, x.color]) : [[0, gradientColors(e.grad)[0]], [1, gradientColors(e.grad)[1]]]; const gr = g2.createLinearGradient(0, 0, n, 0); for (const [at, col] of cols) gr.addColorStop(Math.max(0, Math.min(1, at)), col); g2.fillStyle = gr; g2.fillRect(0, 0, n, n); }
+      const on = e.grad ? S.pattern === 'GRADIENT' && sameGrad(S.grad, e.grad) : e.name === current();
       const b = el('button', { type: 'button', role: 'option', 'aria-selected': String(on), className: 'cc-hp-tile' + (small ? ' is-small' : '') + (on ? ' is-on' : ''), title: e.name + (words(e.name) ? ' — ' + words(e.name) : e.description ? ' — ' + e.description : ''), dataset: { hpName: e.name } },
         c, el('span', { className: 'cc-hp-name' }, labelOf(e)));
       b.addEventListener('click', () => choose(e));
@@ -170,6 +177,7 @@ export function installHatchPanel({ root, doc, host, el, t, has, colorLabel, pic
     };
     function renderGrid() {
       entries = libraryEntries({ fileLib: E.hatchLib, mine: new Map(), doc, mmPerUnit: mm });
+      for (const e of entries) if (e.kind === 'file' && E.hatchLib.get(e.name)?.real) e.real = E.hatchLib.get(e.name).real;   // MW.1150: a brought-in real-size pattern keeps its kind
       for (const b of chips.querySelectorAll('[data-hp-group]')) { const on = b.dataset.hpGroup === group; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); b.setAttribute('aria-pressed', String(on)); }
       const list = all().filter((e) => (group === 'all' || (GROUPS[group] && GROUPS[group](e)))
         && (!query || e.name.toLowerCase().includes(query) || words(e.name).toLowerCase().includes(query) || labelOf(e).toLowerCase().includes(query) || String(e.description || '').toLowerCase().includes(query)));

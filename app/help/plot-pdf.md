@@ -155,6 +155,10 @@ A color with its own pen shows a dot in its corner, and a dot at the bottom when
 
 The drawing keeps its tables and each sheet's choice when you save as DWG (2000 to 2018) or DXF (R12 or 2000), and opens with them again. Other programs see the name in each sheet's page setup (`office.ctb`), not the table itself. A drawing from another program whose page setup names a table such as `monochrome.ctb` plots with the built-in table of that name; for any other name the dialog says the drawing does not have it, and plots the drawing colors until you choose a table or make one with that name.
 
+### Tables from a support folder
+
+Plot style tables (`.ctb`, `.stb`) in a sheet set's support folder, or in the support folder of your own in {{ui:Options}}, are listed in {{ui:Plot style}} for every drawing, each marked with the folder's name. Choosing one copies it into the drawing, so the drawing plots the same where the folder is not there. The folder's table is used instead of a table of your own with the same name. When the file changes on disk, {{ui:Reload}} in the sheet set panel brings the new table into the list; a drawing that already took a copy keeps its copy until you choose the table again. See [Sheet sets](topic:sheet-sets).
+
 ### Show plot styles on screen
 
 Click {{ui:Plot styles}} in the status bar (or type {{cmd:SHOWPLOTSTYLES}}, `ON` or `OFF`) to see the drawing as its plot style table prints it, before you plot: each color in the color it prints as, its screening, and its lineweight, in the model, on sheets and through their viewports. The table is the one the sheet (or the model) has chosen in {{ui:Plot to PDF}}; with none chosen, the one the dialog would start with.

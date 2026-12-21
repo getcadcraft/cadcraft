@@ -3,7 +3,7 @@ title: Mouse, trackpad and touch
 summary: How to zoom, pan, right-click and pick in CadCraft with a wheel mouse, a Mac or PC trackpad, or a touch screen, and what differs between browsers.
 section: reference
 order: 50
-keywords: trackpad, touchpad, magic mouse, touch, tablet, ipad, pan, zoom, pinch, right click, two-finger, middle button, browser, chrome, firefox, safari, edge
+keywords: one-finger drag, trackpad, touchpad, magic mouse, touch, tablet, ipad, pan, zoom, pinch, right click, two-finger, middle button, browser, chrome, firefox, safari, edge
 ---
 
 CadCraft is designed for a mouse with a wheel. Everything also works with a trackpad, with a few habits to learn. Touch screens work for picking, with limits.
@@ -67,7 +67,9 @@ A mouse wheel still zooms, one step at a time. A touchpad that sends its scrolli
 CadCraft reads a finger as a mouse click:
 
 - A tap picks a point or an object, or selects.
-- Dragging a finger on empty space draws a lasso (moving right first a window, left first a crossing; see [Lasso selection](topic:lasso-selection)).
+- Dragging **one finger on empty space pans** the drawing with your finger; lift it and the view stays. {{ui:Zoom Previous}} steps back to the view before the drag. Nothing is selected by the drag. Settings › CadCraft › **One-finger drag** can be set to **Lasso**: the drag then draws a lasso (moving right first a window, left first a crossing; see [Lasso selection](topic:lasso-selection)).
+- To window-select by touch with the setting on Pan, start a command that asks for objects (such as {{cmd:ERASE}}) and drag: the window or crossing is drawn as it is with a mouse. Or set One-finger drag to Lasso.
+- While a command asks for a **point**, a finger drag does not pan: you are aiming. A drag that starts on a grip moves the grip. A mouse or a pen drag on empty space still draws the lasso.
 - In {{cmd:TRIM}} and {{cmd:EXTEND}}, dragging a finger through pieces trims or extends them all.
 - Dragging a selected object's grip moves the grip (grips and the pick box are bigger for a finger).
 - **Pinch** with two fingers to zoom about the point between them; move two fingers together to **pan**. A second finger cancels whatever the first one began, so a pinch never leaves a mark.

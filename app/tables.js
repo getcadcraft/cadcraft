@@ -388,6 +388,54 @@ export function deleteCols(rec, at, n = 1) {
   out.cells = out.cells.map((row) => row.map((x) => reformula(x, { col: at + n, n: -n })));
   return cleanTable(out);
 }
+/**
+ * Column `from` taken out and put back so that it stands at index `to`, with its cells and width. References in formulas follow
+ * their cells. Returns null when it cannot: outside the table, a merged cell would be split, or a range (A2:C2) would no longer
+ * cover the same columns side by side in the same order (the formula would change its meaning without saying so).
+ * `moveColsWhy` says which of the last two it is ('merge' | 'range').
+ */
+export function moveCols(rec, from, to) { return movedCols(rec, from, to).rec; }
+export function moveColsWhy(rec, from, to) { return movedCols(rec, from, to).why; }
+function movedCols(rec, from, to) {
+  const nc = rec.cols.length, nr = rec.rows.length;
+  if (!inside(rec, 0, from) || !inside(rec, 0, to)) return { rec: null, why: 'out' };
+  const order = rec.cols.map((_, c) => c);
+  order.splice(to, 0, ...order.splice(from, 1));
+  const at = rec.cols.map((_, c) => order.indexOf(c));   // old column → new column
+  const pos = rec.cells.map(() => at.slice());           // per row: a merged row swaps which of its cells holds the content
+  const merges = [];
+  for (const [r0, c0, r1, c1] of rec.merges) {
+    const now = at.slice(c0, c1 + 1), lo = Math.min(...now), hi = Math.max(...now);
+    if (hi - lo !== c1 - c0) return { rec: null, why: 'merge' };
+    merges.push([r0, lo, r1, hi]);
+    const holder = pos[r0].indexOf(lo);   // the old cell that would land top left
+    [pos[r0][c0], pos[r0][holder]] = [lo, pos[r0][c0]];
+  }
+  let split = false;
+  const rewrite = (src) => src.replace(/(\$?)\b([A-Za-z]{1,3})(\$?)(\d{1,5})\b(?!\s*\()(?:(\s*:\s*)(\$?)\b([A-Za-z]{1,3})(\$?)(\d{1,5})\b)?/g, (all, d1, cs, d2, rs, colon, d3, ce, d4, re) => {
+    const a = parseCell(cs + rs);
+    if (!a) return all;
+    if (!colon) return inside(rec, a.r, a.c) ? d1 + colName(pos[a.r][a.c]) + d2 + rs : all;
+    const b = parseCell(ce + re);
+    if (!b || !inside(rec, a.r, a.c) || !inside(rec, b.r, b.c)) return all;
+    const c0 = Math.min(a.c, b.c), c1 = Math.max(a.c, b.c), n0 = at[c0];
+    for (let c = c0; c <= c1; c++) if (at[c] !== n0 + (c - c0)) split = true;
+    // a merged cell's content inside the range has to stay inside it
+    for (let r = Math.min(a.r, b.r); r <= Math.max(a.r, b.r); r++) for (let c = c0; c <= c1; c++) if (pos[r][c] < n0 || pos[r][c] > n0 + (c1 - c0)) split = true;
+    return d1 + colName(at[a.c]) + d2 + rs + colon + d3 + colName(at[b.c]) + d4 + re;
+  });
+  const out = copy(rec);
+  for (let c = 0; c < nc; c++) out.cols[at[c]] = rec.cols[c];
+  for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) {
+    let cell = rec.cells[r][c];
+    const s = cellText(cell);
+    if (s.startsWith('=')) { const next = rewrite(s); if (next !== s) cell = typeof cell === 'string' ? next : { ...cell, s: next }; }
+    out.cells[r][pos[r][c]] = cell;
+  }
+  if (split) return { rec: null, why: 'range' };
+  out.merges = merges;
+  return { rec: cleanTable(out), why: null };
+}
 function reformula(cell, how) {
   const s = cellText(cell);
   if (!s.startsWith('=')) return cell;

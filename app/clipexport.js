@@ -7,11 +7,13 @@
  *
  *   selectionSvg(doc, ids, opts?) → { svg, width, height, count, skipped } | null
  *       opts: layers (true: one <g data-layer="name"> per layer; the LiveFile plan), size (the longer side in pixels, default 1000), ink (the color for black / white "ink", default '#000000'),
+ *             clip (MW.1206: a clip from makeClip: its JSON rides inside the SVG as <metadata>; without the option the SVG is byte-identical),
  *             limit (most objects, default 20000: more are not drawn, `skipped` says how many)
  *   The y axis is turned (drawing up = picture up); lines are as wide as a plot would draw them (0.25 mm when the object has no weight),
  *   in pixels of the picture; text is drawn as <text> in a sans-serif font; pictures and PDF underlays are left out.
  */
 import { walk } from './walk.js';
+import { metaFor } from './clipin.js';   // MW.1206
 import { cssName } from './vectorfx/blend.js';   // VX.6
 import { entityBounds, validBounds, emptyBounds, growPt, textLayout, lineLeft, FONT_EM } from './geom.js';
 
@@ -103,6 +105,6 @@ export function selectionSvg(doc, ids, opts = {}) {
     for (const [name, ents] of by) { const at = parts.length; walk(doc, ents, sink, { plot: false }); flush(); parts.splice(at, 0, '<g data-layer="' + esc(name) + '">'); parts.push('</g>'); }
   } else { walk(doc, list, sink, { plot: false }); flush(); }
   const svg = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + num(W) + ' ' + num(H) + '">\n'
-    + parts.join('\n') + '\n</svg>\n';
+    + (opts.clip ? metaFor(opts.clip) + '\n' : '') + parts.join('\n') + '\n</svg>\n';
   return { svg, width, height, count: list.length, skipped };
 }

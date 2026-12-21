@@ -120,6 +120,17 @@ Typing still goes to the command line; the field by the crosshair shows it, and 
 
 Pressing {{key:Enter}} after one value without {{key:Tab}} works as direct distance entry. Feet and inches work in the fields too (`12'6"`). Distance and angle prompts (a circle's radius, a rotation) show their value by the crosshair as well.
 
+### Command names by the crosshair
+
+With {{ui:Dyn}} on, nothing running and the pointer over the drawing, a command name typed at the command line also shows by the crosshair, with up to eight matches under it, best first and the first one marked. They are the same names, in the same order, as the suggestions under the command line (translated names and a non-Latin keyboard layout match there too). Words that are not command names (`12,5`, `@3<45`, `(setq`) show no box; a word that matches nothing shows the typed text and the words for "no such command". The pointer outside the drawing, or {{ui:Dyn}} off: no box, and the command line works as before.
+
+- {{key:Down}} and {{key:Up}} move the mark, going round the list.
+- {{key:Tab}} completes the line to the marked name.
+- {{key:Enter}} or {{key:Space}} runs the marked command; its first prompt then shows its value fields in the same box.
+- {{key:Esc}} empties the box and the command line; {{key:Backspace}} to nothing hides the box.
+- With {{ui:Enter runs the closest command}} off (Settings › Command line), the box still lists the matches, but Enter or Space runs only a name typed whole, or a row you moved to with {{key:Down}} or {{key:Up}}.
+- Enter or Space on an empty line still repeats the last command.
+
 ## Options and defaults
 
 - Options appear in square brackets. Type the capital letters of an option (`D` for `[Diameter]`, `CL` for `CLose`) and press {{key:Enter}}. Longer beginnings of the word also work (`DIA`).

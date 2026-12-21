@@ -160,6 +160,17 @@ CadCraft's tests run a set of routines written for these checks (selection filte
 
 A sheet set's support folder can hold start-up `.lsp` files; they run after you say yes the first time for that folder (see [Sheet sets](topic:sheet-sets)).
 
+## Trusted folders
+
+A folder you trust is one where code files run without the question. Open {{ui:Options}} and find {{ui:Trusted folders}}: {{ui:Add a folder}} picks one, and each row has a choice, {{ui:This folder only}} (the start) or {{ui:This folder and every folder inside it}}, and {{ui:Remove}}.
+
+- **A sheet set's support folder** that is a trusted folder runs its start-up `.lsp` files with no question, and the history line says they ran because the folder is trusted. A subfolder such as `trust/deep` is asked about while the row says {{ui:This folder only}}. A folder that only starts with the same letters, such as `trust2`, is not inside `trust`.
+- **The question has a fourth answer, {{ui:Trust this folder}}.** It adds the support folder to the list (this folder only) and runs the files. An old {{ui:Leave them out}} kept for a folder stays until you add the folder to the list.
+- **A tool palette file** read with {{ui:Import}} from a trusted folder keeps its command tools free of the first-click question (see [Tool palettes](topic:tool-palettes)). From any other folder it asks as before.
+- **{{ui:Load applications}} and a dropped `.lsp` file never ask**, so trusted folders change nothing there: loading a file is your own choice each time.
+
+Trust is only about the question. A routine still cannot reach your files or other sites. The list stays on this computer: it is not written into a drawing, a set file or your account. Folders are kept in Chrome and Edge, and by path in Studio; another browser shows the section with a note that it needs Chrome, Edge or Studio.
+
 ## Example routines
 
 Routines to load, read and change, each with a picture of what it does: [github.com/getcadcraft/examples](https://github.com/getcadcraft/examples). BOXAREA draws a rectangle and prints its area, NTAG places numbered tags, LAYSPLIT moves every object to a layer named after its type, and TIDY puts a drawing in line with an office standard. They are Apache-2.0: copy them into your own routines.

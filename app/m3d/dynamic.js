@@ -25,6 +25,7 @@
 import { t } from './i18n.js';
 import { mmul, translation } from './vec.js';
 import { copyOwnGeometry, isStacked } from './model.js';
+import { buildParam, sizeValues } from './comp-attrs.js';   // 0.16: components with attributes and formulas
 
 const AX = ['x', 'y', 'z'];
 const EPS = 1e-6;
@@ -56,13 +57,15 @@ export function ruleOf(part, k, B) {
 }
 
 /** Scale about point o along axis k by f. */
-const scaleAxis = (k, f, o) => {
+export const scaleAxis = (k, f, o) => {
   const s = [1, 1, 1]; s[k] = f;
   return mmul(translation(o), mmul([s[0], 0, 0, 0, 0, s[1], 0, 0, 0, 0, s[2], 0, 0, 0, 0, 1], translation([-o[0], -o[1], -o[2]])));
 };
 
 export function stretchDef(model, src, size, name) {
   if (isStacked(src)) throw new Error(t('m3d.model.mods_bake_first'));   // 0.8 GH.2: a stack and a stretch recipe cannot share a definition yet
+  // 0.16: a component with attributes takes the new size through them, so its formulas apply (comp-attrs.js)
+  if (src.attrs) return buildParam(model, src, sizeValues(model, src, size), name);
   const B = compBox(model, src);
   if (!B) throw new Error('empty');   // i18n-ignore: callers check first
   const L = [0, 1, 2].map((k) => B.max[k] - B.min[k]);
@@ -73,37 +76,47 @@ export function stretchDef(model, src, size, name) {
   delete out.starter;
   out.dyn = { src: src.id, size: S.slice() };
   for (const part of partsOf(model, src)) {
-    // per axis: a transform (scale and/or shift) and, for repeat, the list of offsets
-    let m = part.inst.m;
-    const offsets = [[0, 0, 0]];
-    for (let k = 0; k < 3; k++) {
-      if (L[k] < EPS || Math.abs(S[k] - L[k]) < EPS) continue;
-      const r = ruleOf(part, k, B), p0 = part.box.min[k], p1 = part.box.max[k], w = p1 - p0, d = S[k] - L[k];
-      const shift = (v) => { const t = [0, 0, 0]; t[k] = v; return t; };
-      if (r === 'stretch') {
-        // its distances to both sides stay: it grows by the whole change
-        const f = w > EPS ? (w + d) / w : 1;
-        const o = [0, 0, 0]; o[k] = p0;
-        m = mmul(scaleAxis(k, Math.max(f, EPS), o), m);
-      } else if (r === 'end') m = mmul(translation(shift(d)), m);
-      else if (r === 'move') m = mmul(translation(shift(((p0 + p1) / 2 - B.min[k]) * (S[k] / L[k] - 1))), m);
-      else if (r === 'scale') { const o = [0, 0, 0]; o[k] = B.min[k]; m = mmul(scaleAxis(k, S[k] / L[k], o), m); }
-      else if (r === 'repeat') {
-        const step = part.inst.rule?.['s' + AX[k]] > EPS ? part.inst.rule['s' + AX[k]] : Math.max(w * 2, EPS);
-        // as many as fit from where it starts to the far side
-        const room = S[k] - (p0 - B.min[k]) - w;
-        const n = Math.max(1, Math.floor(room / step + 1e-9) + 1);
-        const more = [];
-        for (const o of offsets) for (let i = 0; i < n; i++) { const q = o.slice(); q[k] += i * step; more.push(q); }
-        offsets.splice(0, offsets.length, ...more);
-      }
-      // 'start': nothing moves
-    }
-    for (const o of offsets) {
-      const iid = model.place(out, part.inst.def, mmul(translation(o), m));
-      const ni = out.insts.get(iid);
-      for (const key of ['name', 'color', 'hidden', 'tag', 'rule']) if (part.inst[key] !== undefined) ni[key] = JSON.parse(JSON.stringify(part.inst[key]));
-    }
+    for (const m of partMatrices(part, B, S)) placeCopy(model, out, part.inst, m);
   }
   return out;
+}
+
+/** A copy of part placement `from` in definition `out` at matrix m, with what is kept per placement. */
+export function placeCopy(model, out, from, m) {
+  const iid = model.place(out, from.def, m);
+  const ni = out.insts.get(iid);
+  for (const key of ['name', 'color', 'hidden', 'tag', 'rule']) if (from[key] !== undefined) ni[key] = JSON.parse(JSON.stringify(from[key]));
+  return ni;
+}
+
+/** The matrices a part gets (by its stretch rules) when its component's box B takes size S. */
+export function partMatrices(part, B, S) {
+  const L = [0, 1, 2].map((k) => B.max[k] - B.min[k]);
+  // per axis: a transform (scale and/or shift) and, for repeat, the list of offsets
+  let m = part.inst.m;
+  const offsets = [[0, 0, 0]];
+  for (let k = 0; k < 3; k++) {
+    if (L[k] < EPS || Math.abs(S[k] - L[k]) < EPS) continue;
+    const r = ruleOf(part, k, B), p0 = part.box.min[k], p1 = part.box.max[k], w = p1 - p0, d = S[k] - L[k];
+    const shift = (v) => { const t = [0, 0, 0]; t[k] = v; return t; };
+    if (r === 'stretch') {
+      // its distances to both sides stay: it grows by the whole change
+      const f = w > EPS ? (w + d) / w : 1;
+      const o = [0, 0, 0]; o[k] = p0;
+      m = mmul(scaleAxis(k, Math.max(f, EPS), o), m);
+    } else if (r === 'end') m = mmul(translation(shift(d)), m);
+    else if (r === 'move') m = mmul(translation(shift(((p0 + p1) / 2 - B.min[k]) * (S[k] / L[k] - 1))), m);
+    else if (r === 'scale') { const o = [0, 0, 0]; o[k] = B.min[k]; m = mmul(scaleAxis(k, S[k] / L[k], o), m); }
+    else if (r === 'repeat') {
+      const step = part.inst.rule?.['s' + AX[k]] > EPS ? part.inst.rule['s' + AX[k]] : Math.max(w * 2, EPS);
+      // as many as fit from where it starts to the far side
+      const room = S[k] - (p0 - B.min[k]) - w;
+      const n = Math.max(1, Math.floor(room / step + 1e-9) + 1);
+      const more = [];
+      for (const o of offsets) for (let i = 0; i < n; i++) { const q = o.slice(); q[k] += i * step; more.push(q); }
+      offsets.splice(0, offsets.length, ...more);
+    }
+    // 'start': nothing moves
+  }
+  return offsets.map((o) => mmul(translation(o), m));
 }

@@ -1,3 +1,0 @@
-- Switch the add-on on in Settings, Add-ons, then press the Vib-Line button (or type VIBLINE).
-- Choose Classic or Thread and pick a song. Tap the arrow that matches each shape as it arrives; do not hold it.
-- When the song ends, press "Draw my run into the drawing".

@@ -16,7 +16,7 @@ The few that are not the same, or not built:
 - **TABLE** is not built; {{cmd:XREF}}, {{cmd:SPLINE}} and {{cmd:WBLOCK}} are.
 - A routine's own commands (AutoLISP `C:NAME`) show up after you load it with {{cmd:APPLOAD}}; they are not listed here.
 
-## All commands (511)
+## All commands (513)
 
 | Command | Short names | What it does |
 |---|---|---|
@@ -42,6 +42,8 @@ The few that are not the same, or not built:
 | `ASBUILT` | `ASB` | ASBUILT reads the as-built points a crew measured (CSV / TXT, as EXPORTPOINTS writes) and compares them with the drawing’s points: within or outside the tolerance, not measured, extra. Marks them on the layer AS-BUILT and downloads a CSV report. |
 | `ATTDEF` | `ATT`, `DDATTDEF`, `-ATTDEF` | Define an attribute (a tag a block asks a value for) to put in a block (ATT) |
 | `ATTEDIT` | `ATE`, `-ATTEDIT` | Edit a block reference's attribute values on the command line, one after another (Enter keeps a value) |
+| `ATTIN` |  | Read a text file written by ATTOUT (or edited in a spreadsheet) and set the attribute values it holds, matching blocks by handle |
+| `ATTOUT` |  | Write the attribute values of block references to a text file, one line per block, to edit in a spreadsheet and read back with ATTIN |
 | `ATTSYNC` |  | Bring a block's references in line with its attribute definitions: new ones added with their defaults, removed ones dropped, positions and text reset; values kept |
 | `AUDIT` |  | Checks the open drawing for damage: numbers that are not finite, objects with no size, missing layers, blocks, styles and linetypes, blocks that contain themselves, shared ids, broken dimensions and hatches. Lists what it finds by kind and asks before fixing; the fix is one undo step. |
 | `AUNITS` | `ANGUNITS` | How angles are shown and typed: decimal degrees, degrees-minutes-seconds or bearings like N45°23'30"E (ANGUNITS) |
@@ -159,7 +161,7 @@ The few that are not the same, or not built:
 | `DIMOVERRIDE` | `DOV`, `DIMOVER` | Override dimension variables on selected dimensions without changing their style; Clear puts the style back (DOV) |
 | `DIMRADIUS` | `DRA`, `DIMRAD` | Radius of an arc or circle |
 | `DIMREASSOCIATE` | `DRE`, `DIMREASSOC` | Tie a dimension's points to objects, so it follows and measures again when they move (DRE) |
-| `DIMREBUILD` | `DIMRB` | DIMREBUILD (DIMRB): loose lines, arrow heads and numbers, from an imported PDF or an exploded drawing, become dimensions again. It looks at the selection, or with nothing selected the whole space, and lists what it finds to check first. Angular and ordinate dimensions, tolerances and numbers drawn as outlines are not found. |
+| `DIMREBUILD` | `DIMRB` | DIMREBUILD (DIMRB): loose lines, arrow heads and numbers, from an imported PDF or an exploded drawing, become dimensions again. It looks at the selection, or with nothing selected the whole space, and lists what it finds to check first. Linear, aligned, radius, diameter, angular and ordinate dimensions are read; tolerances and numbers drawn as outlines are not found. |
 | `DIMSCALE` |  | Dimension setting: Overall scale (sizes × this) |
 | `DIMSPACE` |  | Even spacing between parallel dimensions, measured from a base dimension (0 lines them up, Auto is twice the text height) |
 | `DIMSTYLE` | `DST`, `DDIM`, `D` | Make, change, set current, delete, apply and compare named dimension styles (the dialog; -DIMSTYLE on the command line) |
@@ -304,6 +306,7 @@ The few that are not the same, or not built:
 | `NEARBY` |  | Say what lies close to the cursor, nearest first, with the distance and the side. |
 | `NEW` |  | Start a new drawing |
 | `NEWLAYOUT` |  | A new sheet with a title block and a viewport |
+| `NEWTEMPLATE` | `-NEWTEMPLATE`, `NEWDRAWINGTEMPLATE` | NEWTEMPLATE keeps a drawing of your own in this browser as the template every new drawing starts from (NEW, the first drawing, a new tab). Use this drawing, Choose a file…, or None. -NEWTEMPLATE does the same by words. |
 | `OBJECTSCALE` | `OBJSCALE` | Annotation scales of annotative text and dimensions: add a scale, delete one, add the current scale, or list them (each viewport shows them at the size for its own scale) |
 | `OBJMENU` |  | Open the object menu for the selected objects: the commands that fit their kind, the general ones and layer, color, linetype and lineweight; switched on in Settings |
 | `OBJOUT` |  | Export the 3D model as OBJ |

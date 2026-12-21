@@ -38,7 +38,7 @@ Right-click a tool for {{ui:Tool properties}} (name, layer, scale, angle, explod
 {{ui:Export}} saves every tab as one `.cctoolpalette` file with the blocks inside; {{ui:Export this tab}} saves one. {{ui:Import}} reads such a file and asks whether to add its tabs to yours or replace yours. Adding puts tools into a tab of the same name, leaves out ones you have already, and gives a different tool of the same name "(2)". A file saved by a newer version of CadCraft is refused and nothing changes.
 
 :::warning
-A command tool types whatever its line says. Point at one to read the line. The first time you click a command tool that came from a file, CadCraft says how many that file has and shows the line; run them only if you trust where the file came from.
+A command tool types whatever its line says. Point at one to read the line. The first time you click a command tool that came from a file, CadCraft says how many that file has and shows the line; run them only if you trust where the file came from. A file you import from a folder listed in {{ui:Options}} › {{ui:Trusted folders}} asks no question (see [Run LISP routines](topic:run-lisp#trusted-folders)).
 :::
 
 A sheet set can point at a support folder: its `.cctoolpalette` files are added to yours when the set's first sheet opens (see [Sheet sets](topic:sheet-sets)).

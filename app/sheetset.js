@@ -134,6 +134,7 @@ export function readSheetSet(text) {
     sheets: sheets(o.sheets), subsets: subsets(o.subsets, 1),
     ...(cleanNumbering(o.numbering) ? { numbering: cleanNumbering(o.numbering) } : {}),
     ...(supportPath(o.supportFolder) ? { supportFolder: supportPath(o.supportFolder) } : {}),   // MW.592
+    ...(!supportPath(o.supportFolder) && outsideName(o.supportOutsideV1) ? { supportOutsideV1: outsideName(o.supportOutsideV1) } : {}),   // MW.1177: only the name of a folder outside the set's
   };
   {   // MW.338: sheet views, the label and callout blocks, the set's page setup (versioned keys: an older build drops them)
     const ids = new Set(allSheets(set).map((x) => x.sheet.id));
@@ -153,6 +154,7 @@ export function writeSheetSet(set) {
   return JSON.stringify({
     format: FORMAT, version: VERSION, name: set.name, properties: set.properties || {}, layoutNames: set.layoutNames || 'number-title',
     ...(set.template ? { template: set.template } : {}), ...(set.numbering ? { numbering: set.numbering } : {}), ...(set.supportFolder ? { supportFolder: set.supportFolder } : {}),
+    ...(!set.supportFolder && set.supportOutsideV1 ? { supportOutsideV1: set.supportOutsideV1 } : {}),   // MW.1177
     ...(set.views?.length ? { viewsV1: set.views } : {}), ...(set.viewBlocks ? { viewBlocksV1: set.viewBlocks } : {}), ...(set.pageSetup ? { pageSetupV1: set.pageSetup } : {}),   // MW.338
     sheets: set.sheets.map(sheet), subsets: set.subsets.map(sub),
   }, null, 2) + '\n';
@@ -425,7 +427,10 @@ export function removeSheets(set, ids) {
 }
 
 /** MW.592: the support folder (a path inside the set's folder; '' takes it off) → a new set. */
-export function setSupportFolder(set, path) { const n = clone(set); const p = supportPath(path); if (p) n.supportFolder = p; else delete n.supportFolder; return n; }
+export function setSupportFolder(set, path) { const n = clone(set); const p = supportPath(path); if (p) { n.supportFolder = p; delete n.supportOutsideV1; } else delete n.supportFolder; return n; }
+/** MW.1177: a support folder outside the set's folder: the file keeps only its name (a handle stays on this computer); '' takes it off. */
+export const outsideName = (v) => { const s = typeof v === 'string' ? v.trim() : ''; return s && s.length <= 255 && !/[\\/\u0000-\u001f]/.test(s) ? s : ''; };
+export function setSupportOutside(set, name) { const n = clone(set); const p = outsideName(name); if (p) { n.supportOutsideV1 = p; delete n.supportFolder; } else delete n.supportOutsideV1; return n; }
 export function setProperties(set, p) { const n = clone(set); n.properties = props(p, [], 'set'); return n; }
 
 // ---------------------------------------------------------------------------- fields (Z.3)

@@ -26,7 +26,7 @@ import { Doc } from './doc.js';
 import { newDrawingUnits } from './units.js';
 import { applyNewDrawingPolicy } from './new-drawing-policy.js';   // 0.10 DP.1 (bk-defaults-10): length format, precision and text height of a new drawing, when a policy is set   // 0.7 UNITS: a new drawing's $INSUNITS from the starred length unit
 
-export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, saveCopy, refresh }) {
+export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, saveCopy, refresh, session = null, fileOf = null }) {
   let nextId = 2;
   const tabs = { list: [{ id: 1, store: null, report: null }], active: 1 };
   const rec = (id) => tabs.list.find((r) => r.id === id);
@@ -215,7 +215,16 @@ export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, save
     return true;
   };
 
+  /** MW.1208: tell the shell which drawings are open (Open now / Last session on the start card). A drawing with no file is listed, not kept. */
+  tabs.publish = () => {
+    if (!session) return;
+    try {
+      const list = tabs.list.map((r) => { const d = tabs.docOf(r.id); return { id: r.id, name: d.meta.name, file: (fileOf && fileOf(d)) || null, touched: !!d.dirty }; });
+      session.set(list, { active: tabs.active, go: (id) => tabs.switchTo(id) });   // the shell ignores a list that has not changed
+    } catch (e) { console.warn('session:', e); }
+  };
   tabs.render = () => {
+    tabs.publish();
     const show = tabs.list.length > 1;
     strip.hidden = !show;
     strip.closest('[data-stage]')?.classList.toggle('has-doctabs', show);
@@ -252,14 +261,15 @@ export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, save
     const tool = (icon, label, fn) => { const b = el('button', { type: 'button', className: 'cc-doctab-tool', title: label, 'aria-label': label }, el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' })); b.addEventListener('click', fn); return b; };
     strip.replaceChildren(
       el('div', { className: 'cc-doctab-list', role: 'tablist', 'aria-label': t('doctabs.label') }, ...items),
-      tool('bi-plus-lg', t('doctabs.new'), () => tabs.add()),
+      tool('bi-plus-lg', t('doctabs.new'), async () => { await tabs.add(); await host.templateCopy?.(doc.meta.name); }),   // MW.1111: a new tab starts from the template when one is kept
       tool('bi-layout-split', t('doctabs.tile.v'), () => tabs.tile('v')),
       tool('bi-view-stacked', t('doctabs.tile.h'), () => tabs.tile('h')),
       linkTool(),
+      tool('bi-house', t('doctabs.home'), () => host.showStart?.()),   // MW.1208: the start card again (Open now, Last session, Recent files); added, nothing moved
     );
   };
 
   // a drawing that changes, saves or is renamed shows it on its tab
-  doc.on((kind) => { if (tabs.list.length > 1 && (kind === 'change' || kind === 'load')) tabs.render(); });
+  doc.on((kind) => { if (tabs.list.length > 1 && (kind === 'change' || kind === 'load')) tabs.render(); else tabs.publish(); });
   return tabs;
 }

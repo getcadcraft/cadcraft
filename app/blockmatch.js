@@ -25,8 +25,8 @@
  * Tolerance: tol × the pattern's size × the scale (default 1e-6), so copies made by COPY, ROTATE, MIRROR and SCALE match
  * and a wall that is 1 mm longer does not.
  */
-import { TAU, txEntity, mApply, entityBounds, emptyBounds, validBounds, prims, primPoint, primLength, normAngle } from './geom.js';
-import { defaultAttrs } from './attrs.js';
+import { normTag, TAU, txEntity, mApply, entityBounds, emptyBounds, validBounds, prims, primPoint, primLength, normAngle } from './geom.js';
+import { defaultAttrs, attdef } from './attrs.js';
 
 const SKIP_KEYS = new Set(['id', 'key', 'handle', 'ccref']);
 const PROP_KEYS = new Set(['layer', 'color', 'linetype', 'lineweight', 'ltscale']);
@@ -90,15 +90,24 @@ function polySame(a, b, tolL) {
 }
 
 /** Are two objects the same geometry (and, unless props is false, the same layer, color, linetype and lineweight)? */
-export function sameEntity(a, b, tolL = 1e-9, props = true) {
+export function sameEntity(a, b, tolL = 1e-9, props = true, skip = NONE) {
   if (!a || !b || a.type !== b.type) return false;
   if (a.type === 'line') {
     const same = (ptNear(a.x1, a.y1, b.x1, b.y1, tolL) && ptNear(a.x2, a.y2, b.x2, b.y2, tolL)) || (ptNear(a.x1, a.y1, b.x2, b.y2, tolL) && ptNear(a.x2, a.y2, b.x1, b.y1, tolL));
     return same && restEqual(a, b, tolL, LINE_KEYS, props);
   }
   if (a.type === 'poly') return polySame(a, b, tolL) && restEqual(a, b, tolL, POLY_KEYS, props);
-  return restEqual(a, b, tolL, NONE, props);
+  return restEqual(a, b, tolL, skip, props);
 }
+
+/**
+ * MW.1202: may this pattern object's string be left out of the comparison (so copies that differ only in their text match)?
+ * Only a plain single-line text: the keys an attribute definition can carry (position, height, turn, justification, width
+ * factor, layer, color). A text with a style, font, slant, wrap width, field or annotative flag stays compared in full.
+ */
+const TEXT_KEYS = new Set(['type', 'layer', 'color', 'x', 'y', 'h', 'rot', 'ha', 'va', 'wf', 's', 'lt', 'lw', 'id', 'key', 'handle', 'ccref']);
+const STRING_ONLY = new Set(['s']);
+export const textMayDiffer = (e) => !!e && e.type === 'text' && !e.attdef && Object.keys(e).every((k) => TEXT_KEYS.has(k) || e[k] === undefined);
 
 /** The points an object is found by: [primary, …]. */
 export function keyPoints(e) {
@@ -163,7 +172,7 @@ function similarity(P1, P2, Q1, Q2, mirror) {
   return m;
 }
 
-export function findRepeats(entities, pattern, { mirror = false, scale = false, props = true, tol = 1e-6, exclude = null, maxWork = 4e6, blocks = null } = {}) {
+export function findRepeats(entities, pattern, { mirror = false, scale = false, props = true, tol = 1e-6, exclude = null, maxWork = 4e6, blocks = null, textFree = false } = {}) {
   const out = { matches: [], work: 0, partial: false };
   const pat = (pattern || []).filter((e) => e && e.type !== 'viewport');
   if (!pat.length) return out;
@@ -201,24 +210,28 @@ export function findRepeats(entities, pattern, { mirror = false, scale = false, 
     for (const p of kp) grid.add(p.x, p.y, e);
   }
   const claimed = new Set();
+  const free = pat.map((e) => !!textFree && textMayDiffer(e));   // pattern objects whose string is not compared
 
   /** Every pattern object, transformed, is in the drawing: → ids, or null. */
   function verify(m, s) {
     const tolL = Math.max(1e-12, tol * span * s);
-    const used = new Set(), ids = [];
-    for (const e of pat) {
+    const used = new Set(), ids = [], texts = {};
+    for (let pi = 0; pi < pat.length; pi++) {
+      const e = pat[pi], fr = free[pi];
       const tx = txEntity(e, m);
       const kp = keyPoints(tx);
       let hit = null;
-      const test = (c) => { out.work++; if (!hit && c.type === tx.type && !claimed.has(c.id) && !used.has(c.id) && sameEntity(tx, c, tolL, props)) hit = c; };
+      const test = (c) => { out.work++; if (!hit && c.type === tx.type && !claimed.has(c.id) && !used.has(c.id) && sameEntity(tx, c, tolL, props, fr ? STRING_ONLY : NONE)) hit = c; };
       if (kp.length) out.work += grid.box(kp[0].x, kp[0].y, tolL, (p) => { if (!hit) test(p.e); });
       else for (const c of pointless.get(tx.type) || []) { if (hit) break; test(c); }
       if (!hit) return null;
       used.add(hit.id); ids.push(hit.id);
+      if (fr) texts[pi] = String(hit.s ?? '');
     }
+    if (textFree) ids.texts = texts;
     return ids;
   }
-  const accept = (m, ids) => { for (const id of ids) claimed.add(id); out.matches.push({ ids, m, ...decompose(m) }); };
+  const accept = (m, ids) => { for (const id of ids) claimed.add(id); const texts = ids.texts; out.matches.push({ ids: [...ids], m, ...decompose(m), ...(texts ? { texts } : {}) }); };
   const flips = mirror ? [false, true] : [false];
 
   for (const B of buckets.get(sig(A))) {
@@ -304,11 +317,20 @@ export function planConvert(doc, spec, opts = {}) {
   const space = [...doc.entities.values()];
   const lockedLayer = (name) => !!doc.layers.get(name)?.locked;
   let pattern, name, base, define = null, self = [];
+  const textFree = !!opts.textFree;
+  let fromDefs = null;   // MW.1202: an existing block's attribute definitions, as the loose texts that stand for them: [{ tag, index }]
   if (spec.block !== undefined && !spec.ids) {
     const blk = doc.blocks.get(spec.block);
     if (!blk) return { ok: false, why: 'noblock' };
     if (!blk.entities.length) return { ok: false, why: 'emptyblock' };
     pattern = blk.entities; name = blk.name; base = { x: blk.base?.x || 0, y: blk.base?.y || 0 };
+    if (textFree) {
+      // copies that differ only in text are loose copies of the objects plus a text at each variable attribute's place
+      const defs = (blk.attdefs || []).filter((d) => !d.constant);
+      if (!defs.length) return { ok: false, why: 'noattdef' };
+      pattern = [...blk.entities];
+      fromDefs = defs.map((d) => { pattern.push({ type: 'text', layer: d.layer ?? '0', color: d.color ?? null, x: d.x, y: d.y, h: d.h > 0 ? d.h : 2.5, rot: d.rot || 0, ha: d.ha || 'left', va: d.va || 'baseline', wf: d.wf || 1, s: d.def || '' }); return { tag: d.tag, index: pattern.length - 1 }; });
+    }
   } else {
     const src = [...(spec.ids || [])].map((id) => doc.get(id)).filter(Boolean);
     if (!src.length) return { ok: false, why: 'empty' };
@@ -322,25 +344,57 @@ export function planConvert(doc, spec, opts = {}) {
     if (doc.blocks.has(name)) return { ok: false, why: 'nameused' };
     define = { name, base, entities: src.map(stripped) };
   }
-  const found = findRepeats(space, pattern, { ...opts, exclude: new Set(self), blocks: doc.blocks });
+  const found = findRepeats(space, pattern, { ...opts, textFree, exclude: new Set(self), blocks: doc.blocks });
+  // MW.1202: which pattern texts become attributes. Same string in the pattern and in every copy: stays text.
+  let attrTexts = [], textRefused = 0;
+  let tagAt = null;   // pattern index → tag
+  if (textFree && !fromDefs) {
+    const idx = pattern.map((e, i) => i).filter((i) => pattern[i].type === 'text');
+    textRefused = idx.filter((i) => !textMayDiffer(pattern[i])).length;
+    const differ = idx.filter((i) => textMayDiffer(pattern[i]) && found.matches.some((mt) => mt.texts && mt.texts[i] !== undefined && mt.texts[i] !== String(pattern[i].s ?? '')));
+    const given = Array.isArray(opts.tags) ? opts.tags : [];
+    const used = new Set();
+    tagAt = new Map();
+    differ.forEach((i, k) => {
+      let tag = normTag(given[k] || '');
+      if (!tag || used.has(tag)) { let n = k + 1; while (used.has('TEXT' + n)) n++; tag = 'TEXT' + n; }
+      used.add(tag); tagAt.set(i, tag);
+      const vals = [String(pattern[i].s ?? ''), ...found.matches.map((mt) => mt.texts[i])];
+      attrTexts.push({ tag, index: i, sample: vals.slice(0, 3) });
+    });
+    if (attrTexts.length) {
+      const keep = pattern.filter((e, i) => !tagAt.has(i)).map(stripped);
+      const attdefs = attrTexts.map((a) => attdef(pattern[a.index], { tag: a.tag, prompt: a.tag, def: String(pattern[a.index].s ?? '') }));
+      define = { name, base, entities: keep, attdefs };
+    }
+  } else if (fromDefs) {
+    tagAt = new Map(fromDefs.map((d) => [d.index, d.tag]));
+    attrTexts = fromDefs.map((d) => ({ tag: d.tag, index: d.index, sample: [pattern[d.index].s, ...found.matches.map((mt) => mt.texts[d.index])].map((v) => String(v ?? '')).slice(0, 3) }));
+  }
   const blk = define || doc.blocks.get(name);
   const attrs = blk.attdefs?.length ? defaultAttrs(blk) : null;
+  const attrsFor = (mt) => {
+    if (!tagAt || !tagAt.size) return attrs ? { ...attrs } : null;
+    const o = { ...(attrs || {}) };
+    for (const [i, tag] of tagAt) o[tag] = mt ? String(mt.texts?.[i] ?? '') : String(pattern[i].s ?? '');
+    return o;
+  };
   const inserts = [], remove = [...self];
   let locked = 0;
   const matches = [];
   if (self.length) {
     if (pattern.some((e) => lockedLayer(e.layer))) return { ok: false, why: 'locked' };
-    inserts.push({ type: 'insert', block: name, x: base.x, y: base.y, sx: 1, sy: 1, rot: 0, layer: oneLayer(pattern, doc.current.layer), color: null });
+    inserts.push({ type: 'insert', block: name, x: base.x, y: base.y, sx: 1, sy: 1, rot: 0, layer: oneLayer(pattern, doc.current.layer), color: null, ...(attrsFor(null) ? { attrs: attrsFor(null) } : {}) });
   }
   for (const mt of found.matches) {
     const ents = mt.ids.map((id) => doc.get(id));
     if (ents.some((e) => !e || lockedLayer(e.layer))) { locked++; continue; }
     const at = mApply(mt.m, base);
-    inserts.push({ type: 'insert', block: name, x: at.x, y: at.y, sx: mt.s, sy: mt.mirrored ? -mt.s : mt.s, rot: mt.rot, layer: oneLayer(ents, doc.current.layer), color: null, ...(attrs ? { attrs: { ...attrs } } : {}) });
+    inserts.push({ type: 'insert', block: name, x: at.x, y: at.y, sx: mt.s, sy: mt.mirrored ? -mt.s : mt.s, rot: mt.rot, layer: oneLayer(ents, doc.current.layer), color: null, ...(attrsFor(mt) ? { attrs: attrsFor(mt) } : {}) });
     remove.push(...mt.ids);
     matches.push(mt);
   }
-  return { ok: true, name, define, self, matches, inserts, remove, locked, partial: found.partial, work: found.work };
+  return { ok: true, name, define, self, matches, inserts, remove, locked, partial: found.partial, work: found.work, attrTexts: attrTexts.map(({ tag, sample }) => ({ tag, sample })), textRefused };
 }
 
 /** Do it (inside doc.change): define the block if it is new, take the loose objects away, put the references in. → references made */

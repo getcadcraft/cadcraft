@@ -221,6 +221,14 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.lasso.hint') ?></p>
 </fieldset>
+<fieldset data-sec-group="select" class="shell-set">
+  <legend><?= Lang::e('set.onefinger') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('set.onefinger') ?>">
+    <label><input type="radio" name="ccOneFinger" value="pan"> <i class="bi bi-hand-index" aria-hidden="true"></i> <?= Lang::e('set.onefinger.pan') ?></label>
+    <label><input type="radio" name="ccOneFinger" value="lasso"> <i class="bi bi-lasso" aria-hidden="true"></i> <?= Lang::e('set.onefinger.lasso') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.onefinger.hint') ?></p>
+</fieldset>
 <?php /* ORS.28: locked layers (cleanup-ui.js, lockedlayers.js) */ ?>
 <fieldset data-sec-group="select" class="shell-set" data-ors-locked-set>
   <legend><?= Lang::e('lockfade.set.legend') ?></legend>
@@ -387,6 +395,30 @@
   <p class="shell-hint-text" data-backup-unavailable hidden><?= Lang::e('backup.unavailable') ?></p>
   <p data-backup-folder hidden><button type="button" class="btn-line btn-sm-cc" data-backup-choose><i class="bi bi-folder2-open" aria-hidden="true"></i> <?= Lang::e('backup.folder.choose') ?></button> <span class="shell-hint-text" data-backup-folder-name aria-live="polite"></span></p>
   <p class="shell-hint-text"><?= Lang::e('backup.hint') ?></p>
+</fieldset>
+<?php /* trusted folders: where code files run without the question (trusted-folders-ui.js); the list stays on this computer */ ?>
+<fieldset data-sec-group="files" class="shell-set" data-cc-trust-set>
+  <legend><?= Lang::e('trust.legend') ?></legend>
+  <p class="shell-hint-text"><?= Lang::e('trust.hint') ?></p>
+  <p class="shell-hint-text" data-trust-unavailable hidden><?= Lang::e('trust.unavailable') ?></p>
+  <p class="shell-hint-text" data-trust-empty><?= Lang::e('trust.empty') ?></p>
+  <ul class="cc-trust-list" data-trust-list></ul>
+  <p class="shell-hint-text" data-trust-full hidden><?= Lang::e('trust.full') ?></p>
+  <p><button type="button" class="btn-line btn-sm-cc" data-trust-add><i class="bi bi-folder-plus" aria-hidden="true"></i> <?= Lang::e('trust.add') ?></button></p>
+</fieldset>
+<?php /* MW.1177: a support folder of your own, loaded at start for every drawing (supportfolder-setting.js) */ ?>
+<fieldset data-sec-group="files" class="shell-set" data-cc-support-set>
+  <legend><?= Lang::e('support.opt.legend') ?></legend>
+  <p>
+    <button type="button" class="btn-line btn-sm-cc" data-support-choose><i class="bi bi-folder2-open" aria-hidden="true"></i> <?= Lang::e('support.opt.choose') ?></button>
+    <button type="button" class="btn-line btn-sm-cc" data-support-forget hidden><i class="bi bi-x-circle" aria-hidden="true"></i> <?= Lang::e('support.opt.forget') ?></button>
+    <button type="button" class="btn-line btn-sm-cc" data-support-grant hidden><i class="bi bi-unlock" aria-hidden="true"></i> <?= Lang::e('support.pending.button') ?></button>
+  </p>
+  <p class="shell-hint-text" data-support-name aria-live="polite"></p>
+  <p class="shell-hint-text" data-support-kinds></p>
+  <p class="shell-hint-text" data-support-changed hidden></p>
+  <p class="shell-hint-text" data-support-nopicker hidden><?= Lang::e('support.nopicker') ?></p>
+  <p class="shell-hint-text"><?= Lang::e('support.opt.hint') ?></p>
 </fieldset>
 <?php /* ORS2.13: which view a saved drawing opens on */ ?>
 <fieldset data-sec-group="files" class="shell-set" data-cc-openview-set>

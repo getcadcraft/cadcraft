@@ -13,6 +13,7 @@
  * All vectors are in one space (the caller moves the face into the space the copy is placed in). Matrices are column-major, as vec.js.
  */
 import { add, sub, mul, dot, cross, len, norm } from './vec.js';
+import { cleanCut } from './openings.js';
 
 export const STAND_ON = ['any', 'upright', 'level'];
 export const STAND_BACK = ['z', 'y', 'x'];
@@ -27,7 +28,8 @@ export function cleanStands(j) {
   if (!j || typeof j !== 'object' || !STAND_ON.includes(j.on)) return null;
   const back = STAND_BACK.includes(j.back) ? j.back : 'z';
   const margin = Number.isFinite(j.margin) && j.margin >= 0 && j.margin < 1e9 ? j.margin : 0;
-  return { on: j.on, back, fit: j.fit === true, margin };
+  const cut = cleanCut(j.cut);   // 0.16: the component cuts its own opening (openings.js)
+  return { on: j.on, back, fit: j.fit === true, margin, ...(cut ? { cut } : {}) };
 }
 /** The setting a definition works by: a stretched copy follows its original. → clean setting or null. */
 export function standsOf(model, def) {

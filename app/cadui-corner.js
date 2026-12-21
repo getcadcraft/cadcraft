@@ -87,7 +87,18 @@ export function mountCadCorner(ctx) {
 
   async function newDrawing() {
     // as AutoCAD: a new drawing opens in its own tab (doctabs.js); an untouched new drawing is simply used
-    if (!ctx.tabs.pristine()) { await ctx.tabs.add(); window.dispatchEvent(new CustomEvent('cc-doc-new')); print(t('doctabs.new.done', { name: doc.meta.name })); return; }   // DI.1: the shell starts the drawing's details today
+    // MW.1111: with a template kept (NEWTEMPLATE) the new drawing is a copy of it, and Default Policies are not applied; without one nothing changes
+    if (!ctx.tabs.pristine()) {
+      await ctx.tabs.add();
+      const fromTemplate = ctx.host.templateCopy ? await ctx.host.templateCopy(doc.meta.name) : false;
+      window.dispatchEvent(new CustomEvent('cc-doc-new')); print(t(fromTemplate ? 'newtemplate.new.done' : 'doctabs.new.done', { name: doc.meta.name })); return;   // DI.1: the shell starts the drawing's details today
+    }
+    if (ctx.host.templateCopy && (await ctx.host.templateCopy(doc.meta.name || 'Drawing1'))) {
+      CS.lastReport = null;
+      window.dispatchEvent(new CustomEvent('cc-doc-new'));
+      print(t('newtemplate.new.done', { name: doc.meta.name }));
+      return;
+    }
     doc.load({ meta: { name: doc.meta.name || 'Drawing1', units: newDrawingUnits() } });
     applyNewDrawingPolicy(doc);
     CS.lastReport = null;
@@ -98,7 +109,7 @@ export function mountCadCorner(ctx) {
     print(t('app.new_drawing_2'));
   }
 
-  const keepTarget = (hf) => { const id = 'h' + (++CS.targetSeq); ctx.saveTargets.set(id, hf); doc.meta.hostFile = id; };
+  const keepTarget = (hf) => { const id = 'h' + (++CS.targetSeq); ctx.saveTargets.set(id, hf); doc.meta.hostFile = id; ctx.host.tabs?.publish?.(); };
 
   function busy(text) { ui.busy.hidden = !text; if (text) ui.busyText.textContent = text; }
 

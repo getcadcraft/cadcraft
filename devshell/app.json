@@ -20,7 +20,6 @@
     },
     "vendor": {
         "coolprop": "6.6.0",
-        "cpython-wasi": "3.14.7",
         "laz-perf": "0.0.7",
         "liberation-sans": "2.1.5",
         "manifold-3d": "3.5.4",
@@ -31,12 +30,11 @@
         "proj4": "2.22.0",
         "rdkit": "2026.9.1",
         "three": "0.186.1",
-        "wasmoon": "1.16.0",
         "web-e57": "1.2.0"
     },
     "origin": "https://getcadcraft.com",
     "packed": {
-        "at": "2026-12-18T02:43:44Z",
-        "build": "0.15.1"
+        "at": "2026-12-21T21:04:15Z",
+        "build": "0.16"
     }
 }

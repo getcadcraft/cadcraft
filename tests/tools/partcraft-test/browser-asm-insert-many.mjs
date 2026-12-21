@@ -159,10 +159,13 @@ try {
   await pc((t) => window.partcraft.openText(t, 'Snap.partcraft-asm.json'), A.toJSON(snap)); await settled();
   const screw = file('screw.partcraft.json', P.toJSON(SP.makeTemplate('iso4017', 'M8')));
   await give([screw]);
-  await page.waitForFunction(() => window.partcraft.fasten.mode?.kind === 'place', null, { timeout: 20000 });
+  await page.waitForSelector('.pc-dialog button[data-key="place"]', { timeout: 20000 }); await page.click('.pc-dialog button[data-key="place"]');   // a screw has sizes: its question comes first, as before
+  await page.waitForFunction(() => window.partcraft.asm.instances.length === 3, null, { timeout: 20000 }).catch(async (e) => { console.log('  debug0: ' + JSON.stringify(await pc(() => ({ st: document.querySelector('[data-status]')?.textContent, n: window.partcraft.asm.instances.length, name: window.partcraft.asm.name, dlg: document.querySelector('.pc-dialog')?.textContent.slice(0, 200) })))); throw e; });
+  await page.waitForFunction(() => window.partcraft.fasten.mode?.kind === 'place', null, { timeout: 20000 }).catch(async (e) => { console.log('  debug: ' + JSON.stringify(await pc(() => ({ st: document.querySelector('[data-status]')?.textContent, n: window.partcraft.asm.instances.length, mode: window.partcraft.fasten.mode?.kind, props: document.querySelector('[data-props]')?.textContent.slice(0, 200) })))); throw e; });
   ok(true, '2. a part that remembers how it mates: the click-to-place step starts');
   await page.keyboard.press('Escape'); await settled();
   await give([screw, boxFile('gamma', 6)]);
+  await page.waitForSelector('.pc-dialog button[data-key="place"]', { timeout: 20000 }); await page.click('.pc-dialog button[data-key="place"]');
   await statusIs(/2 parts inserted/); await settled();
   ok(!(await fill()) && !(await page.$('[data-fasten-stop]')), '2. the same part among several: no click-to-place step');
 

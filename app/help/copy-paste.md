@@ -71,3 +71,35 @@ What the system clipboard takes depends on the browser. CadCraft asks it which o
 - **"Nothing pasted" with a reason.** What another tab left on the clipboard could not be read (it was damaged, or changed by hand). Copy the objects again.
 
 See the full list of keys in [Keyboard and mouse](topic:keyboard), and every prompt in the [Command reference](topic:commands#clipboard).
+
+## Objects between windows and programs <!-- MW.1206 -->
+
+Copy writes three or four things to the system clipboard in one go: your objects (a form only CadCraft reads), a vector picture with **one group per layer**, a PNG, and plain text. The objects also ride inside the vector picture as hidden data, so they still travel where a browser or a window refuses the custom form.
+
+- **Another CadCraft window or profile.** Press {{key:Mod+V}} there. The copy follows the pointer; click to place it. You get real objects: blocks with their definitions and attribute values, layers with their colors, dimensions that are still dimensions. The command line says "from the system clipboard". {{cmd:COPYBASE}}'s base point and {{ui:Paste in place}} work the same way across windows. The first paste may make the browser ask once for permission to read the clipboard; say yes.
+- **The same window.** Nothing changes: {{key:Mod+V}} pastes CadCraft's own clipboard. When both hold objects, the newer copy wins and a tie goes to CadCraft's own.
+- **A text editor** gets the plain text it always got. **A program that takes SVG** gets the vector picture with a group per layer.
+- **A copy over 2 MB** keeps its objects on CadCraft's own clipboard only; the picture and text go out as usual, and one line in the command line says so.
+- **A browser that refuses the custom form** still copies; the objects ride in the SVG. If it refuses both, the paste in another window is the picture, and the command line says the objects could not travel in this browser.
+
+### What else you can paste
+
+With CadCraft's own clipboard empty, or after something was copied in another program, {{key:Mod+V}} takes:
+
+- **A vector drawing** (SVG, as a picture type or as text starting `<svg`): the same small dialog as {{cmd:SVGIN}} (size found, width or scale, loose objects or one block), then the curves at the pointer.
+- **DXF text** (a full file or just the entities): the objects follow the pointer and are placed, with their layers added and blocks and names handled as for any paste.
+- **Several lines of plain text**, with the pointer over the drawing and the command line empty: one paragraph text object in the current text style and height follows the pointer. One line typed or pasted at the command line still goes into the command line.
+- **Spreadsheet cells** still paste as a table, a **PNG or JPEG** as a picture, and a **file** copied in a file manager still goes to the add-on that reads it.
+
+Text over 5 MB is not read. Everything that comes from outside is checked first: a clip is validated like a file, an SVG is read with the same limits as {{cmd:SVGIN}} (scripts and web addresses are ignored and nothing is fetched), and a DXF with an absurd entity count is cut. If a form is refused, the command line says why.
+
+**The order of a plain {{key:Mod+V}}:** (1) a field elsewhere on the page keeps its paste; (2) XML at a text prompt, and text at the command line; (3) a picture: CadCraft's own picture of its copy pastes the objects, another picture is a picture; (4) a file for an add-on; (5) cells; (6) one line of text into the empty command line; (7) objects from the system clipboard when they are newer than CadCraft's own copy, then an SVG, DXF text, several lines of text; (8) CadCraft's own clipboard.
+
+### Paste special
+
+Type {{cmd:PASTESPEC}} (or `PA`), or choose {{ui:Paste special}} in the {{ui:More}} menu of {{ui:Edit}}. A small dialog lists what the clipboard holds now, by plain names: {{ui:CadCraft objects}}, {{ui:Vector drawing}}, {{ui:DXF drawing}}, {{ui:Text}}, {{ui:Table cells}}, {{ui:Picture}}, best first. Choose one and click {{ui:Paste}}. With one form only, it says which and pastes it. The browser may ask once for permission to read the clipboard.
+
+:::note
+A copy made in a desktop CAD program arrives as that program's picture or text, because its own clipboard format is not open to a web page. To bring its objects across, save or copy them as DXF text, or use a file.
+:::
+

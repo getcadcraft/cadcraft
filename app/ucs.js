@@ -168,3 +168,44 @@ export function setUcs(doc, u, { remember = true } = {}) {
   doc.ucs = next;
   return next;
 }
+
+// ---- the named systems (doc.ucsNamed), one set of functions for the UCS command's Named options and the UCSMAN dialog ----
+/** The index of a saved system by name (case-insensitive, trimmed); -1 when there is none. */
+export function findNamed(doc, name) {
+  const n = String(name).trim().toUpperCase();
+  return (doc.ucsNamed || []).findIndex((x) => x.name.toUpperCase() === n);
+}
+/** Save u (default: the current one) under `name`; a name already there is replaced. → { ok, name, replaced } | { ok: false, error: 'name' } */
+export function saveNamed(doc, name, u = doc.ucs) {
+  name = String(name || '').trim();
+  if (!UCS_NAME_RE.test(name)) return { ok: false, error: 'name' };
+  const list = (doc.ucsNamed ||= []);
+  const i = findNamed(doc, name), rec = { name, ...(ucsData(u) || { x: 0, y: 0, ang: 0 }) };
+  if (i >= 0) list[i] = rec; else list.push(rec);
+  return { ok: true, name, replaced: i >= 0 };
+}
+/** Make a saved system current (UCS Previous gets the old one). → the record, or null when there is no such name. */
+export function restoreNamed(doc, name) {
+  const i = findNamed(doc, name);
+  if (i < 0) return null;
+  setUcs(doc, doc.ucsNamed[i]);
+  return doc.ucsNamed[i];
+}
+/** Rename a saved system. → { ok } | { ok: false, error: 'none' | 'name' | 'taken' } (a name that another system has is refused; a change of case alone is allowed) */
+export function renameNamed(doc, from, to) {
+  const i = findNamed(doc, from);
+  if (i < 0) return { ok: false, error: 'none' };
+  to = String(to || '').trim();
+  if (!UCS_NAME_RE.test(to)) return { ok: false, error: 'name' };
+  const j = findNamed(doc, to);
+  if (j >= 0 && j !== i) return { ok: false, error: 'taken' };
+  doc.ucsNamed[i].name = to;
+  return { ok: true, name: to };
+}
+/** Delete a saved system; the one in force stays in force, only unnamed. → true when there was one. */
+export function deleteNamed(doc, name) {
+  const i = findNamed(doc, name);
+  if (i < 0) return false;
+  doc.ucsNamed.splice(i, 1);
+  return true;
+}

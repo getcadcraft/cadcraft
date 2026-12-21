@@ -10,6 +10,11 @@
  *            'diameter' | 'radius' | 'angle', a: Ref, b?: Ref } (PartCraft params-measure.js works it out again after a
  *            rebuild). `expr` holds the last number, `from` is measured. It is never driving: nothing here gives it
  *            another value. A reader that does not know the key builds from the number.
+ *   `kind` ('word' | 'choice', 0.16 MW.1149, written only when set) makes the variable a piece of text: `text` is its value (200 characters at most), a choice also
+ *            holds `choices` (1 to 50 strings of 60 at most). `expr` is "0" beside them so a reader that does not know the key opens the part with a harmless number.
+ *            A word or choice is no number: a formula that names it is an error in words, and sliders, driveBack, measuring and the sweep skip it. Links to
+ *            sketch text (adapter.textTargets(doc) → Map(key → { label, kind: 'text' | 'font', allowed?, get(), set(str) → error text or null })) live in
+ *            `wlinks: [{ target, name }]`, written only when there are any (an older reader ignores the key and keeps the text as last baked).
  *   `fav` (true, written only when set) marks a favourite (0.14 MW.227).
  *   `scale` (false, written only when set) marks a size that Keeps its value when a configuration is made by a factor; absent = Scales
  *            (0.14 MW.378; a reader that does not know the key ignores it).
@@ -45,16 +50,43 @@
 import { parse, evaluate, literal, formatNumber, renameIn, NAME_RE, RESERVED, ExprError } from './expr.js';
 
 import { t as tr } from './i18n.js';   // tr: these parsers call their tokens t
-export const LIMITS = Object.freeze({ vars: 500, links: 4000, expr: 1000, note: 200, how: 120, link: 300, page: 60, quote: 400, stops: 50, positions: 10000 });
+export const LIMITS = Object.freeze({ word: 200, choices: 50, choice: 60, vars: 500, links: 4000, expr: 1000, note: 200, how: 120, link: 300, page: 60, quote: 400, stops: 50, positions: 10000 });
 export const NOZZLE = Object.freeze({ min: 0.1, max: 2, std: 0.4 });   // mm: the line width of a printer's nozzle (0.14 MW.177)
 export const SOURCE_KINDS = Object.freeze(['measured', 'drawing', 'datasheet', 'guess']);
 export const TARGET_RE = /^[A-Za-z0-9_.:@#-]{1,120}$/;
 
 export const emptyParams = () => ({ vars: [], links: [] });
-export const hasParams = (p) => !!p && ((p.vars && p.vars.length) || (p.links && p.links.length) || !!p.shared || !!p.precise);
+export const hasParams = (p) => !!p && ((p.vars && p.vars.length) || (p.links && p.links.length) || (p.wlinks && p.wlinks.length) || !!p.shared || !!p.precise);
 export const varByName = (p, name) => p.vars.find((v) => v.name === name) || null;
 export const linkFor = (p, key) => p.links.find((l) => l.target === key) || null;
-export const isDriving = (v) => !v.measure && literal(v.expr) !== null;
+export const isDriving = (v) => !v.measure && !isText(v) && literal(v.expr) !== null;
+/** 0.16 MW.1149: a word or choice parameter (`kind`, written only when set; `expr` stays "0" so an older reader opens the part with a harmless number). */
+export const isText = (v) => v?.kind === 'word' || v?.kind === 'choice';
+export const TEXT_KINDS = Object.freeze(['word', 'choice']);
+export const textVars = (p) => allVars(p).filter(isText);
+/** A typed word: control characters stripped, at most 200 characters (refused, not cut, when typed) → { ok, text } | { ok: false, error }. */
+export function checkWord(raw) {
+  const s = String(raw ?? '').replace(/[\u0000-\u001f\u007f]/g, '');
+  if (s.length > LIMITS.word) return { ok: false, error: tr('param.word_too_long', { max: LIMITS.word }) };
+  return { ok: true, text: s };
+}
+/** A choice list (array of strings) → { ok, choices } | { ok: false, error }. */
+export function checkChoices(raw) {
+  const l = (Array.isArray(raw) ? raw : []).map((x) => String(x ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim()).filter((x) => x !== '');
+  if (!l.length) return { ok: false, error: tr('param.choices_none') };
+  if (l.length > LIMITS.choices) return { ok: false, error: tr('param.choices_many', { max: LIMITS.choices }) };
+  for (const c of l) if (c.length > LIMITS.choice) return { ok: false, error: tr('param.choice_long', { max: LIMITS.choice }) };
+  const seen = new Set();
+  for (const c of l) { if (seen.has(c)) return { ok: false, error: tr('param.choice_repeat', { c }) }; seen.add(c); }
+  return { ok: true, choices: l };
+}
+/** A value for a word or choice variable → { ok, text } | { ok: false, error }. */
+export function checkTextValue(v, raw) {
+  if (v.kind === 'choice') return v.choices.includes(raw) ? { ok: true, text: raw } : { ok: false, error: tr('param.choice_not_listed', { name: v.name, value: text(raw, 40) }) };
+  return checkWord(raw);
+}
+/** 0.16 MW.1149: the text links: { target: "f1.t3.text" | "f1.t3.font", name } (kept in `wlinks`, which an older reader ignores). */
+export const textLinkFor = (p, key) => (p.wlinks || []).find((l) => l.target === key) || null;
 export const MEASURE_KINDS = Object.freeze(['distance', 'length', 'diameter', 'radius', 'angle']);
 /** Untrusted `measure` → a clean copy, or null. */
 export function cleanMeasure(raw) {
@@ -84,7 +116,7 @@ export function sharedOnly(p) {
 /** Every name an expression may use: the shared file's (first) and the local variables. */
 export const allVars = (p) => { const s = sharedOnly(p); return s.length ? [...s, ...p.vars] : p?.vars || []; };
 /** The params with the shared variables written in as local ones (unlink, and writers that know one list). */
-export const flatParams = (p) => ({ vars: allVars(p).map((v) => ({ ...v })), links: p.links.map((l) => ({ ...l })) });
+export const flatParams = (p) => ({ vars: allVars(p).map((v) => ({ ...v, ...(v.choices ? { choices: [...v.choices] } : {}) })), links: p.links.map((l) => ({ ...l })), ...(p.wlinks?.length ? { wlinks: p.wlinks.map((l) => ({ ...l })) } : {}) });
 
 const text = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, max);
 
@@ -221,7 +253,7 @@ export function nameProblem(name, p = null, self = null) {
 }
 
 /** Check untrusted params (from a file). `targetKeys` (Set) drops nothing: an unknown target throws. */
-export function readParams(raw, { targetKeys = null } = {}) {
+export function readParams(raw, { targetKeys = null, textKeys = null } = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(tr('param.parameters_file_bad'));
   const vars = raw.vars ?? [], links = raw.links ?? [];
   if (!Array.isArray(vars) || vars.length > LIMITS.vars) throw new Error(tr('param.parameter_list_file_bad'));
@@ -231,16 +263,30 @@ export function readParams(raw, { targetKeys = null } = {}) {
     if (!v || typeof v !== 'object') throw new Error(tr('param.parameter_file_bad'));
     const bad = nameProblem(v.name, out);
     if (bad) throw new Error(tr('param.parameter', { name: text(v.name, 40), bad }));
-    if (typeof v.expr !== 'string' || v.expr.length > LIMITS.expr || !parse(v.expr).ok) throw new Error(tr('param.parameter_value_not_valid', { name: v.name }));
-    const g = { name: v.name, expr: v.expr };
+    let g;
+    if (v.kind !== undefined) {   // 0.16 MW.1149: a word or a choice
+      if (!TEXT_KINDS.includes(v.kind) || typeof v.text !== 'string') throw new Error(tr('param.word_file_bad', { name: text(v.name, 40) }));
+      const w = checkWord(v.text);
+      if (!w.ok) throw new Error(`${text(v.name, 40)}: ${w.error}`);
+      g = { name: v.name, expr: '0', kind: v.kind, text: w.text };
+      if (v.kind === 'choice') {
+        const c = checkChoices(v.choices);
+        if (!c.ok) throw new Error(`${text(v.name, 40)}: ${c.error}`);
+        if (!c.choices.includes(w.text)) throw new Error(tr('param.choice_not_listed', { name: v.name, value: text(w.text, 40) }));
+        g.choices = c.choices;
+      }
+    } else {
+      if (typeof v.expr !== 'string' || v.expr.length > LIMITS.expr || !parse(v.expr).ok) throw new Error(tr('param.parameter_value_not_valid', { name: v.name }));
+      g = { name: v.name, expr: v.expr };
+    }
     if (v.note) g.note = text(v.note, LIMITS.note);
     const from = cleanFrom(v.from);
     if (from) g.from = from;
-    const slider = cleanSlider(v.slider);
+    const slider = isText(g) ? null : cleanSlider(v.slider);
     if (slider) g.slider = slider;
     if (v.fav === true) g.fav = true;
     if (v.scale === false) g.scale = false;
-    const measure = cleanMeasure(v.measure);   // 0.16 MW.899
+    const measure = isText(g) ? null : cleanMeasure(v.measure);   // 0.16 MW.899
     if (measure && literal(g.expr) !== null) { g.measure = measure; if (g.from?.kind !== 'measured') g.from = { kind: 'measured' }; delete g.slider; }
     out.vars.push(g);
   }
@@ -251,6 +297,16 @@ export function readParams(raw, { targetKeys = null } = {}) {
     if (typeof l.expr !== 'string' || l.expr.length > LIMITS.expr || !parse(l.expr).ok) throw new Error(tr('param.equation_not_valid_expression', { target: l.target }));
     seen.add(l.target);
     out.links.push({ target: l.target, expr: l.expr });
+  }
+  if (Array.isArray(raw.wlinks)) {   // 0.16 MW.1149: a link to a word that no longer exists, or whose target is gone, is dropped
+    const wl = [];
+    for (const l of raw.wlinks.slice(0, LIMITS.links)) {
+      const w = l && typeof l.name === 'string' ? out.vars.find((x) => x.name === l.name) : null;
+      if (!l || typeof l.target !== 'string' || !TARGET_RE.test(l.target) || !w || !isText(w) || wl.some((x) => x.target === l.target)) continue;
+      if (textKeys && !textKeys.has(l.target)) continue;
+      wl.push({ target: l.target, name: l.name });
+    }
+    if (wl.length) out.wlinks = wl;
   }
   if (raw.shared !== undefined && raw.shared !== null) out.shared = cleanShared(raw.shared);
   if (raw.precise === true) out.precise = true;   // 0.14 MW.541
@@ -273,7 +329,7 @@ export function cleanShared(raw) {
 }
 
 /** A deep copy (params are plain data). */
-export const cloneParams = (p) => ({ ...(p.precise ? { precise: true } : {}), vars: p.vars.map((v) => ({ ...v })), links: p.links.map((l) => ({ ...l })), ...(p.shared ? { shared: { ...p.shared, vars: p.shared.vars.map((v) => ({ ...v })) } } : {}) });
+export const cloneParams = (p) => ({ ...(p.precise ? { precise: true } : {}), vars: p.vars.map((v) => ({ ...v, ...(v.choices ? { choices: [...v.choices] } : {}) })), links: p.links.map((l) => ({ ...l })), ...(p.wlinks?.length ? { wlinks: p.wlinks.map((l) => ({ ...l })) } : {}), ...(p.shared ? { shared: { ...p.shared, vars: p.shared.vars.map((v) => ({ ...v })) } } : {}) });
 
 // ---------------------------------------------------------------- forward
 
@@ -282,13 +338,16 @@ export const cloneParams = (p) => ({ ...(p.precise ? { precise: true } : {}), va
  * `overrides` (name → number) replace those variables' values (design tables, solving backward).
  */
 export function evaluateVars(p, overrides = null) {
-  const list = allVars(p);
-  const names = new Set(list.map((v) => v.name));
+  const all = allVars(p);
+  const list = all.filter((v) => !isText(v)), texts = new Map(all.filter(isText).map((v) => [v.name, v.text]));   // 0.16 MW.1149: words are no numbers: a formula naming one is an error in words
+  const names = new Set(all.map((v) => v.name));
   const parsed = new Map(), uses = new Map(), errors = new Map();
   for (const v of list) {
     if (overrides && overrides.has(v.name)) { uses.set(v.name, []); continue; }
     const r = parse(v.expr, [...names]);
     if (!r.ok) { errors.set(v.name, r.error); uses.set(v.name, []); continue; }
+    const word = r.uses.find((u) => texts.has(u));
+    if (word) { errors.set(v.name, tr('param.word_not_number', { name: word })); uses.set(v.name, []); continue; }
     parsed.set(v.name, r.ast); uses.set(v.name, r.uses);
   }
   // dependency order (DFS); a cycle marks every variable on it
@@ -316,7 +375,7 @@ export function evaluateVars(p, overrides = null) {
       errors.set(n, e.message);
     }
   }
-  return { values, errors, order, uses };
+  return { values, errors, order, uses, texts };
 }
 
 /** Check a value against a target's kind/limits; → message or null. */
@@ -341,13 +400,15 @@ export function applyParams(doc, p, adapter, { overrides = null } = {}) {
     const t = targets.get(l.target);
     if (!t) { errors.push({ where: l.target, message: tr('param.equation_drives_something_gone') }); continue; }
     const wrong = (message) => { if (!t.idle) errors.push({ where: l.target, message }); };
-    const r = parse(l.expr, [...ev.values.keys(), ...ev.errors.keys()]);
+    const r = parse(l.expr, [...ev.values.keys(), ...ev.errors.keys(), ...ev.texts.keys()]);
     if (!r.ok) { wrong(r.error); continue; }
+    const word = r.uses.find((n) => ev.texts.has(n));
+    if (word) { wrong(tr('param.word_not_number', { name: word })); continue; }
     const bad = r.uses.filter((n) => !ev.values.has(n));
     if (bad.length) { wrong(tr('param.uses_which_no_value', { v: bad.join(', '), n: bad.length })); continue; }
     let v;
     try { v = evaluate(r.ast, ev.values); } catch (e) { if (!(e instanceof ExprError)) throw e; wrong(e.message); continue; }
-    if (t.integer || t.kind === 'count') v = Math.round(v);
+    if ((t.integer || t.kind === 'count') && !t.exact) v = Math.round(v);   // an exact count is refused, not rounded
     const vp = valueProblem(t, v);
     if (vp) { wrong(vp); continue; }
     const cur = t.get();
@@ -356,6 +417,23 @@ export function applyParams(doc, p, adapter, { overrides = null } = {}) {
   if (adapter.afterApply) {
     const r = adapter.afterApply(doc, changed) || {};
     if (r.errors) errors.push(...r.errors);
+  }
+  if (p.wlinks?.length && adapter.textTargets) {   // 0.16 MW.1149: words and choices into sketch text; a failure is an error on that link, never a throw
+    const tt = adapter.textTargets(doc);
+    for (const l of p.wlinks) {
+      const t = tt.get(l.target), v = allVars(p).find((x) => x.name === l.name);
+      if (!t) { errors.push({ where: l.target, message: tr('param.equation_drives_something_gone') }); continue; }
+      if (!v || !isText(v)) { errors.push({ where: l.target, message: tr('param.link_needs_word', { label: t.label, name: l.name }) }); continue; }
+      const bad = textLinkProblem(t, v);
+      if (bad) { errors.push({ where: l.target, message: bad }); continue; }
+      let cur;
+      try { cur = t.get(); } catch { cur = undefined; }
+      if (cur === v.text || (t.same && t.same(v.text))) continue;
+      let res = null;
+      try { res = t.set(v.text); } catch (e) { res = String(e?.message || e); }
+      if (typeof res === 'string' && res) errors.push({ where: l.target, message: tr('param.text_bake_failed', { label: t.label, why: res }) });
+      else changed.push(l.target);
+    }
   }
   return { ok: errors.length === 0, values: ev.values, errors, changed };
 }
@@ -496,8 +574,14 @@ export function driveVar(p, name, value, { prefer = null } = {}) {
 export function setVar(p, name, expr, { note, rename, from, slider, fav, scale } = {}) {
   const r = parse(expr);
   if (!r.ok) return { ok: false, error: r.error };
+  {   // 0.16 MW.1149: a word is no number
+    const word = r.uses.find((n) => isText(varByName(p, n) || sharedOnly(p).find((x) => x.name === n)));
+    if (word) return { ok: false, error: tr('param.word_not_number', { name: word }) };
+    const cur = varByName(p, rename ?? name);
+    if (cur && isText(cur) && String(expr) !== cur.expr) return { ok: false, error: tr('param.word_not_number', { name: cur.name }) };
+  }
   const before = cloneParams(p);
-  const undo = () => { p.vars = before.vars; p.links = before.links; };
+  const undo = () => { p.vars = before.vars; p.links = before.links; if (before.wlinks) p.wlinks = before.wlinks; };
   {   // 0.14 MW.541: Precise mode refuses a new value for an existing size with no source, unless this edit gives one
     const cur = varByName(p, rename ?? name);
     if (cur && String(expr) !== cur.expr) { const refused = preciseRefusal(p, rename ?? name, from);   // a new parameter is let in: it shows in Problems until it has a source
@@ -513,6 +597,7 @@ export function setVar(p, name, expr, { note, rename, from, slider, fav, scale }
     if (bad) return { ok: false, error: bad };
     for (const w of p.vars) w.expr = renameIn(w.expr, rename, name);
     for (const l of p.links) l.expr = renameIn(l.expr, rename, name);
+    for (const l of p.wlinks || []) if (l.name === rename) l.name = name;
     v.name = name;
   }
   if (!v) {
@@ -536,7 +621,8 @@ export function setVar(p, name, expr, { note, rename, from, slider, fav, scale }
 export function usesOf(p, name) {
   const vars = p.vars.filter((v) => v.name !== name && parse(v.expr).uses?.includes(name)).map((v) => v.name);
   const links = p.links.filter((l) => parse(l.expr).uses?.includes(name)).map((l) => l.target);
-  return { vars, links };
+  const wl = (p.wlinks || []).filter((l) => l.name === name).map((l) => l.target);
+  return { vars, links: [...links, ...wl] };
 }
 
 /** Remove a variable; refused while anything uses it unless `inline` (then its current value is written in). */
@@ -547,11 +633,13 @@ export function removeVar(p, name, { inline = false } = {}) {
   // a local variable standing in front of a shared one goes freely: its users take the shared value
   if ((u.vars.length || u.links.length) && !inline && !p.shared?.vars.some((s) => s.name === name)) return { ok: false, error: tr('param.is_used_by', { name, v: [...u.vars, ...u.links].join(', ') }), uses: u };
   if (inline) {
-    const val = evaluateVars(p).values.get(name);
+    const val = isText(v) ? 0 : evaluateVars(p).values.get(name);
     if (val === undefined) return { ok: false, error: tr('param.has_no_value_write', { name }) };
     const lit = `(${formatNumber(val)})`;
     for (const w of p.vars) if (w !== v) w.expr = renameIn(w.expr, name, lit);
     for (const l of p.links) l.expr = renameIn(l.expr, name, lit);
+    if (p.wlinks) p.wlinks = p.wlinks.filter((l) => l.name !== name);   // the text stays as it was last set
+    if (p.wlinks && !p.wlinks.length) delete p.wlinks;
   }
   p.vars.splice(p.vars.indexOf(v), 1);
   return { ok: true };
@@ -562,9 +650,12 @@ export function setLink(p, adapter, doc, key, expr) {
   const t = adapter.targets(doc).get(key);
   if (!t) return { ok: false, error: tr('param.value_cannot_driven_equation') };
   const ev = evaluateVars(p);
+  const pr = parse(expr);
+  const word = pr.ok ? pr.uses.find((n) => ev.texts.has(n)) : null;
+  if (word) return { ok: false, error: tr('param.word_not_number', { name: word }) };
   const r = compute(expr, ev.values);
   if (!r.ok) return { ok: false, error: r.error };
-  const vp = valueProblem(t, t.integer || t.kind === 'count' ? Math.round(r.value) : r.value);
+  const vp = valueProblem(t, (t.integer || t.kind === 'count') && !t.exact ? Math.round(r.value) : r.value);
   if (vp) return { ok: false, error: vp };
   const l = linkFor(p, key);
   if (l) l.expr = String(expr);
@@ -581,8 +672,111 @@ export function pruneLinks(p, adapter, doc) {
   const keys = adapter.targets(doc);
   const gone = p.links.filter((l) => !keys.has(l.target)).map((l) => l.target);
   p.links = p.links.filter((l) => keys.has(l.target));
+  if (p.wlinks && adapter.textTargets) {   // 0.16 MW.1149
+    const tk = adapter.textTargets(doc);
+    for (const l of p.wlinks) if (!tk.has(l.target)) gone.push(l.target);
+    p.wlinks = p.wlinks.filter((l) => tk.has(l.target));
+    if (!p.wlinks.length) delete p.wlinks;
+  }
   return gone;
 }
+
+// ---------------------------------------------------------------- words and choices (0.16 MW.1149)
+
+/** Why a target (adapter.textTargets entry) cannot take variable `v`, or null. A font takes a choice whose every choice is a font of the app. */
+export function textLinkProblem(t, v) {
+  if (t.kind !== 'font') return null;
+  if (v.kind !== 'choice') return tr('param.font_needs_choice', { label: t.label, name: v.name, fonts: (t.allowed || []).join(', ') });
+  const bad = v.choices.filter((c) => !(t.allowed || []).some((f) => f.toLowerCase() === c.toLowerCase()));   // Sans, sans: the same font
+  return bad.length ? tr('param.font_not_listed', { label: t.label, c: bad.join(', '), fonts: (t.allowed || []).join(', ') }) : null;
+}
+
+/**
+ * Add or change a word or choice. `kind` 'word' | 'choice'; `text` its value; `choices` a list (choice only).
+ * A new kind on an existing parameter is refused while anything depends on it. → { ok } | { ok: false, error }.
+ */
+export function setTextVar(p, name, { kind, text: value, choices, note, rename, from, fav } = {}) {
+  if (!TEXT_KINDS.includes(kind)) return { ok: false, error: tr('param.word_file_bad', { name }) };
+  const w = checkWord(value);
+  if (!w.ok) return w;
+  let list = null;
+  if (kind === 'choice') {
+    const c = checkChoices(choices);
+    if (!c.ok) return c;
+    if (!c.choices.includes(w.text)) return { ok: false, error: tr('param.choice_not_listed', { name, value: text(w.text, 40) }) };
+    list = c.choices;
+  }
+  const cur = varByName(p, rename ?? name);
+  if (cur) {
+    if (cur.measure) return { ok: false, error: tr('param.measured_refused', { name: cur.name }) };
+    if ((cur.kind || 'number') !== kind) {
+      const u = usesOf(p, cur.name);
+      if (u.vars.length || u.links.length) return { ok: false, error: tr('param.kind_locked', { name: cur.name, v: [...u.vars, ...u.links].join(', ') }) };
+    }
+    if (rename !== undefined && rename !== name) {
+      const bad = nameProblem(name, p, cur);
+      if (bad) return { ok: false, error: bad };
+      for (const l of p.wlinks || []) if (l.name === rename) l.name = name;
+      for (const x of p.vars) x.expr = renameIn(x.expr, rename, name);
+      for (const l of p.links) l.expr = renameIn(l.expr, rename, name);
+      cur.name = name;
+    }
+  } else {
+    const bad = nameProblem(name, p);
+    if (bad) return { ok: false, error: bad };
+    if (p.vars.length >= LIMITS.vars) return { ok: false, error: tr('param.part_holds_parameters_most', { vars: LIMITS.vars }) };
+    p.vars.push({ name, expr: '0' });
+  }
+  const v = varByName(p, name);
+  v.expr = '0'; v.kind = kind; v.text = w.text;
+  delete v.slider; delete v.measure; delete v.choices;
+  if (list) v.choices = list;
+  if (note !== undefined) { if (note) v.note = text(note, LIMITS.note); else delete v.note; }
+  if (from !== undefined) { const f = cleanFrom(from); if (f) v.from = f; else delete v.from; }
+  if (fav !== undefined) { if (fav === true) v.fav = true; else delete v.fav; }
+  return { ok: true };
+}
+/** Make a word or choice a plain number again (nothing may depend on it as text). */
+export function setNumberKind(p, name, expr = '0') {
+  const v = varByName(p, name);
+  if (!v) return { ok: false, error: tr('param.there_no_parameter_called', { name }) };
+  if (!isText(v)) return { ok: true };
+  const u = usesOf(p, name);
+  if (u.vars.length || u.links.length) return { ok: false, error: tr('param.kind_locked', { name, v: [...u.vars, ...u.links].join(', ') }) };
+  delete v.kind; delete v.text; delete v.choices; v.expr = String(expr);
+  return { ok: true };
+}
+/** Someone typed a value for word/choice `name`. → { ok, from, to } | { ok: false, error }. */
+export function setTextValue(p, name, value) {
+  const v = allVars(p).find((x) => x.name === name);
+  if (!v || !isText(v)) return { ok: false, error: tr('param.there_no_parameter_called', { name }) };
+  const r = checkTextValue(v, value);
+  if (!r.ok) return r;
+  const from = v.text;
+  if (varByName(p, name)) v.text = r.text;
+  return { ok: true, from, to: r.text };
+}
+/** Link a sketch text's words or font (adapter.textTargets key) to a word or choice. */
+export function setTextLink(p, adapter, doc, key, name) {
+  const t = adapter.textTargets?.(doc).get(key);
+  if (!t) return { ok: false, error: tr('param.value_cannot_driven_equation') };
+  const v = allVars(p).find((x) => x.name === name);
+  if (!v || !isText(v)) return { ok: false, error: tr('param.link_needs_word', { label: t.label, name }) };
+  const bad = textLinkProblem(t, v);
+  if (bad) return { ok: false, error: bad };
+  const l = textLinkFor(p, key);
+  if (l) l.name = name; else (p.wlinks ||= []).push({ target: key, name });
+  return { ok: true, value: v.text };
+}
+export function removeTextLink(p, key) {
+  const i = (p.wlinks || []).findIndex((l) => l.target === key);
+  if (i < 0) return false;
+  p.wlinks.splice(i, 1);
+  if (!p.wlinks.length) delete p.wlinks;
+  return true;
+}
+/** The words a person may find a parameter by: its name, note, text and choices (search). */
+export const textSearchable = (v) => (isText(v) ? [v.text, ...(v.choices || [])] : []);
 
 // ---------------------------------------------------------------- design tables
 
@@ -612,6 +806,7 @@ export function readDesignTable(csv, p) {
       s[m[2] ? ({ note: 'how' })[m[2].trim().toLowerCase()] || m[2].trim().toLowerCase() : 'kind'] = j + (named ? 1 : 0);
       sourceAt.set(m[1], s);
     } else if (measuredRefusal(p, c)) return { ok: false, error: measuredRefusal(p, c) };   // 0.16 MW.899
+    else if (isText(varByName(p, c))) return { ok: false, error: tr('param.word_not_number', { name: c }) };   // 0.16 MW.1149
     else if (varByName(p, c)) { cols.push(c); valueAt.push(j + (named ? 1 : 0)); }
     else return { ok: false, error: tr('param.design_table_has_column', { c: text(c, 40) }) };
   }
@@ -659,5 +854,5 @@ export function splitCsv(line, seps = ',;\t') {
 
 /** Overrides as variable edits (a design-table row made permanent, or CLI --set name=value). */
 export function applyOverrides(p, overrides) {
-  for (const [n, v] of overrides) { const w = varByName(p, n); if (!w) throw new Error(tr('param.there_no_parameter_called_3', { n })); if (w.measure) throw new Error(measuredRefusal(p, n)); w.expr = formatNumber(v); }
+  for (const [n, v] of overrides) { const w = varByName(p, n); if (!w) throw new Error(tr('param.there_no_parameter_called_3', { n })); if (w.measure) throw new Error(measuredRefusal(p, n)); if (isText(w)) throw new Error(tr('param.word_not_number', { name: n })); w.expr = formatNumber(v); }
 }

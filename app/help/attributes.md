@@ -93,6 +93,19 @@ values. Each {{ui:Apply}} is one undo step.
 
 The values of a library item's own fields (its id, version, license and attribution) are shown but not editable, so that checking for updates keeps working. Its item number and quantity are yours to change.
 
+## Values out to a file and back
+
+{{cmd:ATTOUT}} writes the attribute values of block references to a text file, and {{cmd:ATTIN}} reads such a file back, so you can edit many title blocks in a spreadsheet.
+
+1. Type `ATTOUT`, select the blocks (or press {{key:Enter}} for every block in the open space) and save the file. The default name is the drawing's name and `-attributes.txt`.
+2. The first line is `HANDLE`, `BLOCKNAME` and every tag; each later line is one block. A cell holding `<>` means that block has no such tag, which is different from an empty value. A tab, a line break and a backslash inside a value are written `\t`, `\n` and `\\`. The file has a byte order mark so a spreadsheet opens it as UTF-8.
+3. Change the values (not the handles) and save as text, tab separated. A comma separated file works too.
+4. Type `ATTIN` and pick the file. The command line says, for example, "2 values changed on 2 blocks", and it is one undo step. Where something was not applied it lists it: a handle that is not in the drawing, a tag the block does not have, a block on a locked layer or in a linked drawing, a different block name, a line with the wrong number of cells.
+
+**ATTOUT may number blocks.** A block drawn in this session has no handle yet, so ATTOUT gives it one (undo takes it back). Handles from a DXF or DWG file are kept as they are. Read the file back into the same drawing: handles mean nothing in another one. Save the drawing before you leave and the handles go with it.
+
+Constant attributes are not written and are never changed. The file is plain text: nothing in it is evaluated, and a file over 20 MB is refused. A value that starts with `=`, `+`, `-` or `@` is written as it is so that it reads back the same; a spreadsheet may treat such a value as a formula when you open the file.
+
 ## List them
 
 Select references and type `LI` (for {{cmd:LIST}}). The history shows each attribute as `TAG = value`, with `(invisible)` or `(constant)` where that applies.

@@ -50,5 +50,6 @@ The compare itself adds nothing to the drawing. The clouds are one undo step, so
 - The totals count the model and every sheet. Clouds are drawn in the model or sheet that is open.
 - The clouds use the arc length [REVCLOUD](topic:commands#revcloud) has now. Its {{ui:Scale}} option can make that a length on paper that follows the annotation scale.
 - Objects are not copied from one file into the other.
+- A colleague's proposed changes to a drawing you have checked out are listed and drawn with these same words and colors, and you accept or decline each one: see [Documents](topic:documents).
 - In CadCraft Studio you can also compare saved versions of one drawing: see [History](topic:history).
 - To list the changes that matter first, with rules you choose, click {{ui:Review changes}} in the compare bar: see [Review what changed between two drawings](topic:review-changes).

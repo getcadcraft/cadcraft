@@ -557,6 +557,63 @@ export function setTable(bp, table) {
 }
 export const removeTable = (bp, name) => ((bp.tables || []).some((t) => t.name === name) ? setDynList(bp, 'tables', bp.tables.filter((t) => t.name !== name)) : fail('blockparams.err.notable'));
 
+// ---- 0.16 MW.451: the author's grid for a size table (lookup table): new table, add / remove columns and rows, edit a cell, rename. One call = one edit;
+// each goes through the same cleaning as a table made with PBLOCK, and is refused (nothing kept) when the result is not sound.
+const tableByName = (bp, name) => (bp.tables || []).find((t) => t.name === name);
+/** Put `table` where the table `from` is (same place in the list). A table, row or column the cleaning would drop is refused instead. */
+function putTable(bp, from, table) {
+  const name = text(table.name, BP_LIMITS.label);
+  if (!name) return fail('blockparams.err.name');
+  if ((bp.tables || []).some((t) => t.name !== from && t.name.toLowerCase() === name.toLowerCase())) return fail('blockparams.err.tablename');
+  const next = { ...table, name };
+  const list = (bp.tables || []).map((t) => (t.name === from ? next : t));
+  const got = PB.cleanDyn({ acts: bp.acts || [], grips: bp.grips || [], tables: list, k: bp.k }, ...dynNames(bp)).tables.find((t) => t.name === name);
+  if (!got || got.cols.length !== next.cols.length || got.rows.length !== next.rows.length) return fail('blockparams.err.tablecell');
+  const grips = bp.grips;
+  if (from !== name && grips) bp.grips = grips.map((g) => (g.table === from ? { ...g, table: name } : g));   // a list grip follows its table's new name
+  const r = setDynList(bp, 'tables', list);
+  if (!r.ok && grips) bp.grips = grips;
+  return r;
+}
+const editTable = (bp, name, fn) => { const tb = tableByName(bp, name); if (!tb) return fail('blockparams.err.notable'); const c = JSON.parse(JSON.stringify(tb)); const r = fn(c); return r || putTable(bp, name, c); };
+const paramOf = (bp, name) => bp.params.find((p) => p.name === name);
+/** A new size table of one column (a parameter of the block) and one row, named for the parameter's formula now. */
+export function newTable(bp, name, col, rowName = '') {
+  const n = text(name, BP_LIMITS.label), p = paramOf(bp, col);
+  if (!n) return fail('blockparams.err.name');
+  if (tableByName(bp, n) || (bp.tables || []).some((t) => t.name.toLowerCase() === n.toLowerCase())) return fail('blockparams.err.tablename');
+  if (!p) return fail('blockparams.err.tablecol');
+  return setTable(bp, { name: n, cols: [col], rows: [{ name: text(rowName, BP_LIMITS.label) || 'Row 1', vals: [p.expr] }] });
+}
+export const renameTable = (bp, name, to) => editTable(bp, name, (tb) => { tb.name = to; });
+/** Add a column (a parameter not yet in the table); every row starts with that parameter's own formula. */
+export const addTableColumn = (bp, name, col) => editTable(bp, name, (tb) => {
+  const p = paramOf(bp, col);
+  if (!p || tb.cols.includes(col)) return fail('blockparams.err.tablecol');
+  tb.cols.push(col); for (const r of tb.rows) r.vals.push(p.expr);
+});
+/** Remove a column; the last one goes only with the table (removeTable). */
+export const removeTableColumn = (bp, name, col) => editTable(bp, name, (tb) => {
+  const i = tb.cols.indexOf(col);
+  if (i < 0 || tb.cols.length < 2) return fail('blockparams.err.tablelast');
+  tb.cols.splice(i, 1); for (const r of tb.rows) r.vals.splice(i, 1);
+});
+/** Add a row; its values are the block's own formulas for the columns (the row you would have with nothing changed), then edit them. */
+export const addTableRow = (bp, name, rowName, vals = null) => editTable(bp, name, (tb) => {
+  tb.rows.push({ name: text(rowName, BP_LIMITS.label), vals: tb.cols.map((c, i) => (vals && vals[i] != null ? String(vals[i]) : paramOf(bp, c)?.expr ?? '0')) });
+});
+export const removeTableRow = (bp, name, rowName) => editTable(bp, name, (tb) => {
+  if (tb.rows.length < 2 || !tb.rows.some((r) => r.name === rowName)) return fail('blockparams.err.tablelast');
+  tb.rows = tb.rows.filter((r) => r.name !== rowName);
+});
+export const renameTableRow = (bp, name, rowName, to) => editTable(bp, name, (tb) => { const r = tb.rows.find((x) => x.name === rowName); if (!r) return fail('blockparams.err.notable'); r.name = text(to, BP_LIMITS.label); });
+/** Set one cell: the formula (a number, or a formula over the parameters) the row gives that column's parameter. */
+export const setTableCell = (bp, name, rowName, col, expr) => editTable(bp, name, (tb) => {
+  const r = tb.rows.find((x) => x.name === rowName), i = tb.cols.indexOf(col);
+  if (!r || i < 0) return fail('blockparams.err.notable');
+  r.vals[i] = String(expr ?? '').trim();
+});
+
 /** Choose a size table's row for a reference: every column's parameter takes the row's value. → { ok, bp } */
 export function refSetTable(ref, bp, tableName, rowName) {
   const tb = (bp.tables || []).find((t) => t.name === tableName), vals = tb && PB.tableValues(tb, rowName);

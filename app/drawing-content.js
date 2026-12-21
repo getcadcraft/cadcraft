@@ -26,11 +26,20 @@ import { planCopy } from './blockcopy.js';
 import { DIM_DEFAULTS } from './dims.js';
 import * as DS from './dimstyles.js';
 import * as TS from './textstyles.js';
+import * as MS from './mleaderstyle.js';   // MW.1204
 import { STANDARD as STD_LINETYPES, patternOf } from './linetypes.js';
 import { ccDimFrom } from './dwg-props.js';
+import { PATTERNS } from './hatch.js';
+import { cleanLines, linesToRows } from './hatch-lib.js';
+import { realOf, realLines, cleanReal } from './hatch-real.js';
+import { gradOf, cleanGradient } from './hatch-gradient.js';
+import { mmPerDrawingUnit } from './units.js';
+import { t } from './i18n.js';
 
-export const KINDS = Object.freeze(['blocks', 'layers', 'linetypes', 'textStyles', 'dimStyles']);
+export const KINDS = Object.freeze(['blocks', 'layers', 'linetypes', 'textStyles', 'dimStyles', 'mleaderStyles']);
+export const FILLS = Object.freeze(['hatches', 'gradients']);   // MW.1150: the two kinds that are fills, not drawing tables
 export const LIST_CAP = 5000;
+export const MAX_GRADS = 50;   // "Your gradients" (kept like Your patterns)
 
 const low = (s) => String(s).toLowerCase();
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
@@ -74,7 +83,9 @@ export function tablesOf(src) {
     const k = findKey(dimStyles, n);
     if (k !== null && Array.isArray(strs)) ccDimFrom(strs, dimStyles.get(k));
   }
-  return { blocks, layers, linetypes, textStyles, dimStyles };
+  // MW.1204: the other drawing's named multileader styles (a DXF or DWG file's copy, or an own file's meta table)
+  const mleaderStyles = new Map(Object.entries(MS.cleanTable(src?.mleaderStyles?.table ?? src?.meta?.mleaderStyles)?.list || {}));
+  return { blocks, layers, linetypes, textStyles, dimStyles, mleaderStyles };
 }
 
 /** Does this drawing have that name already? (The two standard styles are in every drawing.) */
@@ -82,6 +93,7 @@ function has(doc, kind, name) {
   if (!doc) return (kind === 'textStyles' || kind === 'dimStyles') && low(name) === 'standard';
   if (kind === 'textStyles') return TS.findName(doc, name) !== null;
   if (kind === 'dimStyles') return DS.findName(doc, name) !== null;
+  if (kind === 'mleaderStyles') return MS.findName(doc, name) !== null;
   return findKey(doc[kind], name) !== null;
 }
 
@@ -98,7 +110,9 @@ export function listContent(src, doc = null) {
     layers: cap('layers', [...tb.layers.values()].filter((l) => !isSystemLayer(l.name)).map((l) => ({ name: l.name, color: l.color, linetype: l.linetype, lineweight: l.lineweight }))),
     linetypes: cap('linetypes', [...tb.linetypes.values()].map((l) => ({ name: l.name, description: l.description }))),
     textStyles: cap('textStyles', [...tb.textStyles].map(([name, v]) => ({ name, font: v.font }))),
+    ...fillsOf(src),
     dimStyles: cap('dimStyles', [...tb.dimStyles].map(([name, v]) => ({ name, textStyle: typeof v.txsty === 'string' && v.txsty ? v.txsty : TS.STANDARD }))),
+    mleaderStyles: cap('mleaderStyles', [...tb.mleaderStyles].map(([name, v]) => ({ name, asz: v.asz, h: v.h }))),
     more,
   };
 }
@@ -189,6 +203,22 @@ export function bringIn(doc, src, picks = {}, { replace = false, fontMissing = n
     return as;
   }
 
+  /** MW.1204: a named multileader style: added when this drawing has none of the name, replaced (its multileaders follow) when ticked and asked to. */
+  function mleaderStyle(name) {
+    const key = 'mleaderStyles/' + low(name);
+    if (done.has(key)) return;
+    const from = findKey(tb.mleaderStyles, name);
+    if (from === null) return;
+    const mine = MS.findName(doc, from);
+    const as = mine ?? from;
+    done.set(key, as);
+    const how = decide('mleaderStyles', as, mine !== null, picked.has(key));
+    if (how === 'keep' || as === MS.STANDARD) return;
+    const fields = tb.mleaderStyles.get(from);
+    if (how === 'add') MS.putStyle(doc, as, fields);
+    else MS.modifyStyleIn(doc, as, fields);
+  }
+
   function layer(name) {
     if (typeof name !== 'string' || !name) return name;
     const key = 'layers/' + low(name);
@@ -262,6 +292,7 @@ export function bringIn(doc, src, picks = {}, { replace = false, fontMissing = n
       for (const n of picks.textStyles || []) textStyle(n);
       for (const n of picks.layers || []) layer(n);
       for (const n of picks.dimStyles || []) dimStyle(n);
+      for (const n of picks.mleaderStyles || []) mleaderStyle(n);   // MW.1204
       for (const n of picks.blocks || []) block(n, true);
       if (layers && (out.added.some((x) => x.kind === 'layers') || out.replaced.some((x) => x.kind === 'layers'))) doc.setLayerState(layers);
       for (const r of out.replaced) if (r.kind === 'blocks') { r.inserts = doc.blockUses(r.name); checkNoLoop(doc, r.name); }
@@ -300,4 +331,118 @@ function followUndo(doc, name, before, after) {
     undone = now;
     if (DS.currentName(doc) === name) doc.current.dim = { ...(undone ? before : after) };
   });
+}
+
+// ---- hatch patterns and gradient fills (the hatches of the other drawing carry them) ----
+
+const MAX_FILL_ROWS = LIST_CAP;
+/** Every hatch of the other drawing: model space, each sheet, inside blocks. */
+function* hatchesOf(src) {
+  const arr = (v) => (Array.isArray(v) ? v : []);
+  const lists = [src?.entities, ...arr(src?.layouts).map((l) => l?.entities), ...arr(src?.blocks).map((b) => b?.entities)];
+  for (const list of lists) for (const e of Array.isArray(list) ? list : []) if (e && e.type === 'hatch') yield e;
+}
+const r9 = (v) => Math.round(v * 1e9) / 1e9;
+/** The pattern lines a hatch carries (drawing units, as libraryEntries reads a drawing's own hatches), or null. */
+function carried(e) {
+  const real = realOf(e);
+  const fams = real ? realLines(real) : Array.isArray(e.patdef) && e.patdef.length ? e.patdef : Array.isArray(e.patlines) && e.patlines.length ? e.patlines : null;
+  return fams ? { fams, real } : null;
+}
+const sig = (lines) => JSON.stringify((lines || []).map((f) => [f.angle, f.x, f.y, f.dx, f.dy, f.dashes].map((v) => (Array.isArray(v) ? v.map(r9) : typeof v === 'number' ? r9(v) : v))));
+/** A gradient's name when the file gives none: its kind and colors. */
+export function gradientName(g) {
+  const cols = g.s ? t('content.grad.stops', { n: g.s.length }) + ' ' + g.s[0][1] + '-' + g.s[g.s.length - 1][1] : g.c1 + (g.o ? '' : '-' + g.c2);
+  return t('gradient.name.' + String(g.n).toLowerCase()) + ' ' + cols;
+}
+const gradKey = (g) => JSON.stringify(g);
+
+/** → { hatches: [{ name, description, lines, real?, uses, usable, why?, differs? }], gradients: [{ key, name, gradient, uses }] } */
+export function fillsOf(src) {
+  const pats = new Map(), grads = new Map();
+  for (const e of hatchesOf(src)) {
+    const g = gradOf(e);
+    if (g) {
+      const key = gradKey(g), cur = grads.get(key);
+      if (cur) cur.uses++; else if (grads.size < MAX_FILL_ROWS) grads.set(key, { key, name: gradientName(g), gradient: g, uses: 1 });
+      continue;
+    }
+    if (e.solid) continue;
+    const name = String(e.pattern || '').toUpperCase();
+    if (!goodName(name) || name === 'SOLID' || name === 'GRADIENT') continue;
+    const have = carried(e);
+    if (!have || PATTERNS[name]) continue;   // built in here (the file only repeats its lines): not listed
+    const cur = pats.get(name);
+    const s = sig(have.fams);
+    if (cur) { cur.uses++; if (cur.sig !== s) cur.differs = true; continue; }
+    if (pats.size >= MAX_FILL_ROWS) continue;
+    pats.set(name, { name, sig: s, fams: have.fams, real: have.real, uses: 1 });
+  }
+  const hatches = [...pats.values()].sort(byName).map((p) => {
+    const rows = linesToRows(Array.isArray(p.fams) ? p.fams : []);
+    const c = cleanLines(rows);
+    const bad = c.errors[0];
+    const out = { name: p.name, description: '', uses: p.uses, usable: !bad };
+    if (!bad) { out.lines = c.lines.map((f) => ({ angle: r9(f.angle), x: r9(f.x), y: r9(f.y), dx: r9(f.dx), dy: r9(f.dy), dashes: f.dashes.map(r9) })); if (p.real) out.real = p.real; }
+    else out.why = bad.field === 'count' ? 'lines' : bad.field === 'dashes' ? 'dashes' : 'values';
+    if (p.differs) out.differs = true;
+    return out;
+  });
+  const gradients = [...grads.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  return { hatches, gradients };
+}
+
+/** The factor for a pattern's sizes: the other drawing's unit over this drawing's (1 when the file states no units). */
+export function fillScale(src, mmPerUnit = 1) {
+  const sm = src?.meta?.units ? mmPerDrawingUnit(src.meta.lunits ?? 2, src.meta.units) : 0;
+  const k = sm > 0 && mmPerUnit > 0 ? sm / mmPerUnit : 1;
+  return Number.isFinite(k) && k > 0 ? k : 1;
+}
+const kk = (map, name) => findKey(map, name);
+/**
+ * Bring ticked hatch patterns and gradients into the maps a person's fills live in (nothing of the drawing is touched).
+ *   picks = { hatches: [names], gradients: [keys] }
+ *   { src, mmPerUnit (this drawing's), replace, mine: Map name → { description, lines, real? }, fileLib: Map (the session's list),
+ *     grads: Map name → gradient (Your gradients), keepMine (write into `mine` and `grads`), maxMine, maxGrads }
+ *   → { added: [{ kind: 'hatches'|'gradients', name }], kept: [...], replaced: [...], unusable: [{ name, why }], scale }
+ * Lines are scaled by (other unit / this unit); a drawing that states no units is not scaled.
+ */
+export function takeFills(picks = {}, { src, mmPerUnit = 1, replace = false, mine = null, fileLib = null, grads = null, keepMine = false, maxMine = 200, maxGrads = MAX_GRADS } = {}) {
+  const out = { added: [], kept: [], replaced: [], unusable: [], scale: 1, full: [] };
+  const list = fillsOf(src);
+  out.scale = fillScale(src, mmPerUnit);
+  const kn = out.scale;
+  const scaleReal = (r) => {
+    if (!r) return null;
+    const c = r.kind === 'timber' ? { ...r, seq: r.seq.map((v) => v * kn) } : { ...r, length: r.length * kn, height: r.height * kn, joint: r.joint * kn };
+    return cleanReal(c);
+  };
+  for (const name of picks.hatches || []) {
+    const p = list.hatches.find((h) => h.name === name);
+    if (!p) continue;
+    if (!p.usable) { out.unusable.push({ name, why: p.why }); continue; }
+    const lines = p.lines.map((f) => ({ angle: f.angle, x: r9(f.x * kn), y: r9(f.y * kn), dx: r9(f.dx * kn), dy: r9(f.dy * kn), dashes: f.dashes.map((d) => r9(d * kn)) }));
+    const value = { description: p.description, lines, ...(p.real ? { real: scaleReal(p.real) } : {}) };
+    const inMine = mine ? kk(mine, name) : null, inLib = fileLib ? kk(fileLib, name) : null;
+    const has = keepMine ? inMine !== null : inLib !== null || inMine !== null;
+    if (has && !replace) { out.kept.push({ kind: 'hatches', name }); continue; }
+    if (keepMine && mine) {
+      if (inMine === null && mine.size >= maxMine) { out.full.push({ kind: 'hatches', name }); continue; }
+      mine.set(inMine ?? name, value);
+    }
+    if (fileLib) fileLib.set(inLib ?? name, value);
+    (has ? out.replaced : out.added).push({ kind: 'hatches', name });
+  }
+  for (const key of picks.gradients || []) {
+    const g = list.gradients.find((x) => x.key === key);
+    if (!g || !grads) continue;
+    const cg = cleanGradient(g.gradient);
+    if (!cg) continue;
+    const at = kk(grads, g.name), same = [...grads.values()].some((v) => gradKey(v) === gradKey(cg));
+    if ((at !== null || same) && !replace) { out.kept.push({ kind: 'gradients', name: g.name }); continue; }
+    if (at === null && grads.size >= maxGrads) { out.full.push({ kind: 'gradients', name: g.name }); continue; }
+    grads.set(at ?? g.name, cg);
+    (at !== null ? out.replaced : out.added).push({ kind: 'gradients', name: g.name });
+  }
+  return out;
 }

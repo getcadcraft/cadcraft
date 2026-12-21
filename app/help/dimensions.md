@@ -211,7 +211,11 @@ A drawing that came in from a PDF, or whose dimensions were exploded, shows its 
 
 The new dimensions take their text and arrow sizes from the style you choose, not from the old pieces. When that differs a lot from the old numbers, the window says both heights.
 
-**Not found:** angular and ordinate dimensions, tolerances and second units written with a number, open (unfilled) arrow heads, and numbers that were drawn as outlines instead of text. A very large drawing is looked at up to 200,000 objects.
+**Angular dimensions** are found where an arc has an arrow head at each end, lying along the arc, and a number with a degree sign (`°`, or `%%d`) sits by its middle, inside or outside the arc; an arc broken by its number counts as one. The angle is read in degrees with its decimals only: degrees, minutes and seconds are not read, and neither is a degree sign drawn as a small circle of its own. A number without a degree sign is not an angle. An angle that is written 50° on an arc of 45° is listed as doubtful. When the number fits 360° minus the drawn sweep and not the sweep, it is not offered. The scale box does not apply to angles.
+
+**Ordinate dimensions** are found where a number with no arrow head stands at the end of a leader of one or two straight pieces (a jog is allowed) that runs along X or along Y. They are offered only as a set: at least three numbers on the same axis whose values fit one origin (each number, less the position of its leader's start, is the same for all). One or two lone numbers on leaders, or a few that fit no common origin, stay loose. A drawing turned by an angle gives ordinates along the turned axes.
+
+**Not found:** tolerances and second units written with a number, angles in degrees, minutes and seconds, open (unfilled) arrow heads, and numbers that were drawn as outlines instead of text. A very large drawing is looked at up to 200,000 objects.
 
 Without the window (in a script), `DIMREBUILD` followed by `A` takes every find that has no doubt.
 

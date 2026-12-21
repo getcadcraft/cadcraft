@@ -10,7 +10,12 @@
  * [data-content-kind="layers"] (its [data-content-count] and [data-content-all]), li[data-content-row="name"], [data-content-place],
  * [data-content-replace] [data-content-bring] [data-content-status] [data-content-close].
  */
-import { listContent, bringIn, KINDS } from './drawing-content.js';
+import { listContent, bringIn, takeFills, fillScale, KINDS, FILLS } from './drawing-content.js';
+import { loadMinePatterns, saveMinePatterns, loadGrads, saveGrads } from './fills-store.js';
+import { drawPatternTile } from './hatch-bar.js';
+import { gradientColors } from './hatch-gradient.js';
+import { mmPerUnit } from './fill-edit.js';
+import { realName } from './hatch-real.js';
 import { libraryOf, baseName } from './blocklib.js';
 import { ThumbCache } from './blockthumb.js';
 import { svgThumb } from './blocks-panel.js';
@@ -20,6 +25,7 @@ import { ltLabel } from './linetypes.js';
 
 const STORE = 'cadcraft.content.recent';
 const SIZE = 64;
+const ALL = [...KINDS, ...FILLS];   // MW.1150: hatch patterns and gradient fills follow the five tables
 const CSS = `
 .cc-dialog.cc-content { width: min(40rem, calc(100vw - 2rem)); max-width: none; }
 .cc-content-tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .65rem 1rem; }
@@ -42,6 +48,8 @@ const CSS = `
 .cc-content-thumb { flex: none; width: 2rem; height: 2rem; border: var(--pen-1) solid var(--grid); border-radius: var(--radius); background: var(--sheet); color: var(--ink); }
 .cc-content-thumb svg { display: block; width: 100%; height: 100%; }
 .cc-content-sw { flex: none; width: .875rem; height: .875rem; border: var(--pen-1) solid var(--ink); border-radius: var(--radius); }
+.cc-content-pat { flex: none; width: 2rem; height: 2rem; border: var(--pen-1) solid var(--grid); border-radius: var(--radius); background: #fff; }
+.cc-content-grad { flex: none; width: 2rem; height: 1.25rem; border: var(--pen-1) solid var(--grid); border-radius: var(--radius); }
 .cc-content-here { font-size: .75rem; border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: 0 .3rem; white-space: nowrap; }
 .cc-content-foot-note { padding: .5rem 1rem 0; border-top: var(--pen-1) solid var(--line); }
 .cc-content-foot-note label { display: flex; gap: .5rem; align-items: center; margin: 0; }
@@ -73,8 +81,8 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
   const keyOf = (r) => r.path || r.name;
   let source = null;          // { drawing, fileName, blocks }
   let dlg = null, ui = null;
-  const ticked = Object.fromEntries(KINDS.map((k) => [k, new Set()]));
-  const open = new Set(KINDS);
+  const ticked = Object.fromEntries(ALL.map((k) => [k, new Set()]));
+  const open = new Set(ALL);
   let thumbs = new ThumbCache();
 
   function remember(got, path) {
@@ -89,7 +97,7 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
   function use(got) {
     source = { drawing: got.drawing, fileName: got.fileName, blocks: libraryOf(got.drawing, got.fileName).blocks };
     thumbs = new ThumbCache();
-    for (const k of KINDS) ticked[k].clear();
+    for (const k of ALL) ticked[k].clear();
     if (ui) { ui.filter.value = ''; ui.status.textContent = ''; paint(); }
   }
 
@@ -139,12 +147,30 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
     if (kind === 'layers') return ltLabel(r.linetype);
     if (kind === 'textStyles') return r.font || '';
     if (kind === 'dimStyles') return r.textStyle;
+    if (kind === 'mleaderStyles') return t('content.mls.detail', { asz: r.asz, h: r.h });   // MW.1204
+    if (kind === 'hatches') return [r.usable ? '' : t('content.fill.' + r.why), r.real ? t('content.fill.real') : '', r.differs ? t('content.fill.differs') : '', t('content.fill.uses', { n: r.uses })].filter(Boolean).join(' · ');
+    if (kind === 'gradients') return t('content.fill.uses', { n: r.uses });
     return r.description || '';
   }
   let watcher = null;
+  const idOf = (r) => r.key ?? r.name;
+  const gradCss = (g) => {
+    const stops = g.s ? g.s.map(([at, c]) => `${c} ${Math.round(at * 100)}%`) : gradientColors(g);
+    return /SPHERICAL|CYLINDER|CURVED/.test(g.n) && !g.s ? `radial-gradient(circle, ${stops.join(', ')})` : g.f === 'radial' ? `radial-gradient(circle, ${stops.join(', ')})` : `linear-gradient(90deg, ${stops.join(', ')})`;
+  };
   function row(kind, r) {
-    const box = el('input', { type: 'checkbox', checked: ticked[kind].has(r.name) });
-    box.addEventListener('change', () => { if (box.checked) ticked[kind].add(r.name); else ticked[kind].delete(r.name); counts(); });
+    const id = idOf(r);
+    const box = el('input', { type: 'checkbox', checked: ticked[kind].has(id), disabled: kind === 'hatches' && !r.usable });
+    box.addEventListener('change', () => { if (box.checked) ticked[kind].add(id); else ticked[kind].delete(id); counts(); });
+    if (FILLS.includes(kind)) {
+      let pic;
+      if (kind === 'hatches') { pic = el('canvas', { width: 32, height: 32, className: 'cc-content-pat', 'aria-hidden': 'true' }); if (r.usable) drawPatternTile(pic, { kind: 'file', lines: r.lines }, 1); }
+      else { pic = el('span', { className: 'cc-content-grad', 'aria-hidden': 'true', style: 'background:' + gradCss(r.gradient) }); }
+      return el('li', { 'data-content-row': r.name, 'data-content-fill': kind },
+        el('label', {}, box, pic, el('span', { className: 'cc-content-name' }, r.name), el('span', { className: 'cc-muted' }, detail(kind, r))),
+        r.exists ? el('span', { className: 'cc-content-here', title: t('content.here.title') }, t('content.here')) : null,
+        r.usable === false ? null : el('button', { type: 'button', className: 'cc-linkbtn', 'data-content-place': '', 'aria-label': t('content.place.aria', { name: r.name }), onclick: () => placeFill(kind, r) }, t('content.place')));
+    }
     let pic = null;
     if (kind === 'blocks') {
       pic = el('span', { className: 'cc-content-thumb' });
@@ -174,13 +200,16 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
     ui.foot.hidden = !source;
     if (!source) { shown = null; ui.body.replaceChildren(el('p', { className: 'cc-note' }, t('content.none'))); counts(); return; }
     const content = listContent(source.drawing, doc);
+    const libs = engine.hatchLib || new Map(), mineNow = loadMinePatterns(), gradsNow = new Map([...loadGrads(), ...(engine.hatchGrads || [])]);
+    for (const h of content.hatches) h.exists = libs.has(h.name) || mineNow.has(h.name);
+    for (const g of content.gradients) g.exists = gradsNow.has(g.name) || [...gradsNow.values()].some((v) => JSON.stringify(v) === g.key);
     const q = ui.filter.value.trim().toLowerCase();
     shown = {};
-    ui.body.replaceChildren(el('p', { className: 'cc-note', 'data-content-file': '' }, t('content.from', { file: source.fileName })), ...KINDS.map((kind) => {
+    ui.body.replaceChildren(el('p', { className: 'cc-note', 'data-content-file': '' }, t('content.from', { file: source.fileName })), ...ALL.map((kind) => {
       const rows = content[kind].filter((r) => !q || r.name.toLowerCase().includes(q));
-      shown[kind] = rows.map((r) => r.name);
+      shown[kind] = rows.filter((r) => r.usable !== false).map(idOf);
       const heading = t('content.h.' + kind.toLowerCase());
-      const all = el('input', { type: 'checkbox', 'aria-label': t('content.tickall', { heading }), 'data-content-all': '', disabled: !rows.length });
+      const all = el('input', { type: 'checkbox', 'aria-label': t('content.tickall', { heading }), 'data-content-all': '', disabled: !shown[kind].length });
       all.addEventListener('change', () => { for (const n of shown[kind]) if (all.checked) ticked[kind].add(n); else ticked[kind].delete(n); paint(); });
       const total = content[kind].length + (content.more[kind] || 0);
       const d = el('details', { className: 'cc-content-kind', 'data-content-kind': kind, open: open.has(kind) },
@@ -196,7 +225,7 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
   function counts() {
     if (!ui) return;
     let n = 0;
-    for (const kind of KINDS) {
+    for (const kind of ALL) {
       n += ticked[kind].size;
       const all = ui.body.querySelector(`[data-content-kind="${kind}"] [data-content-all]`);
       if (!all || !shown) continue;
@@ -204,6 +233,11 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
       all.checked = on > 0 && on === shown[kind].length;
       all.indeterminate = on > 0 && on < shown[kind].length;
     }
+    const fills = ticked.hatches.size + ticked.gradients.size;
+    ui.keepRow.hidden = !fills;
+    const k = source && ticked.hatches.size ? fillScale(source.drawing, mmPerUnit(doc)) : 1;
+    ui.scaleNote.hidden = !(k !== 1);
+    ui.scaleNote.textContent = k !== 1 ? t('content.fills.scaled', { from: source.drawing.meta?.units || '', to: doc.meta?.units || '', k: +k.toPrecision(6) }) : '';
     ui.bring.disabled = !n;
     ui.bring.textContent = n ? t('content.bringin.n', { n }) : t('content.bringin');
   }
@@ -214,27 +248,72 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
     const say = (s) => { print(s); if (ui) ui.status.textContent = s; };
     if (doc.blockEdit || doc.refEdit) { say(t('content.editing')); return null; }
     let r;
-    try { r = bringIn(doc, source.drawing, picks, { replace: !!ui?.replace.checked, fontMissing }); }
+    const old = KINDS.some((k) => picks[k]?.length);
+    try { r = old ? bringIn(doc, source.drawing, picks, { replace: !!ui?.replace.checked, fontMissing }) : { added: [], kept: [], replaced: [], fonts: [], note: '', scale: 1 }; }
     catch (err) { say(err?.message === 'content.loop' ? t('content.loop', { name: err.block }) : t('content.failed', { why: String(err?.message || err) })); return null; }
     const lines = [];
-    for (const kind of KINDS) {
+    const fills = takeFillsNow(picks);
+    if (fills) { for (const how of ['added', 'kept', 'replaced']) r[how].push(...fills[how]); }
+    for (const kind of ALL) {
       const parts = ['added', 'kept', 'replaced'].map((how) => { const names = r[how].filter((x) => x.kind === kind).map((x) => x.name); return names.length ? t('content.' + how, { list: listOf(t, names) }) : ''; }).filter(Boolean);
       if (parts.length) lines.push(t('content.line', { heading: t('content.h.' + kind.toLowerCase()), parts: parts.join('; ') }));
     }
+    if (fills?.unusable.length) lines.push(t('content.unusable', { list: listOf(t, fills.unusable.map((x) => x.name + ' (' + t('content.fill.' + x.why) + ')')) }));
+    if (fills?.full.length) lines.push(t('content.full', { list: listOf(t, fills.full.map((x) => x.name)) }));
+    if (fills?.session) lines.push(t('content.fills.session'));
     for (const x of r.replaced) if (x.inserts) lines.push(t('content.inserts', { name: x.name, n: x.inserts }));
     for (const f of r.fonts) lines.push(t('content.font', { style: f.style, font: f.font }));
     if (r.note && r.added.concat(r.replaced).some((x) => x.kind === 'blocks')) lines.push(r.note + ' ' + t('content.units'));
-    if (!r.added.length && !r.replaced.length) lines.push(t('content.nothing'));
+    if (!r.added.length && !r.replaced.length && !fills?.unusable.length) lines.push(t('content.nothing'));
     for (const line of lines) print(line);
     if (ui) ui.status.textContent = lines.join(' ');
     return r;
   }
 
+  /** The ticked patterns and gradients go into the lists a person's fills live in; the drawing is not touched (no undo step). */
+  function takeFillsNow(picks) {
+    const pats = picks.hatches || [], gs = picks.gradients || [];
+    if (!pats.length && !gs.length) return null;
+    const keep = !!ui?.keep.checked;
+    engine.hatchLib ??= new Map();
+    const mine = loadMinePatterns();
+    const session = engine.hatchGrads ??= new Map();
+    const grads = keep ? new Map([...loadGrads(), ...session]) : session;
+    const r = takeFills({ hatches: pats, gradients: gs }, { src: source.drawing, mmPerUnit: mmPerUnit(doc), replace: !!ui?.replace.checked, mine, fileLib: engine.hatchLib, grads, keepMine: keep });
+    if (keep) {
+      let saved = true;
+      if (r.added.concat(r.replaced).some((x) => x.kind === 'hatches')) saved = saveMinePatterns(mine);
+      if (r.added.concat(r.replaced).some((x) => x.kind === 'gradients')) { engine.hatchGrads = grads; saved = saveGrads(grads) && saved; }
+      if (!saved) r.session = true;
+    }
+    return r;
+  }
+
+  /** Bring the pattern or gradient in and start HATCH with it chosen. */
+  async function placeFill(kind, row) {
+    if (!source) return;
+    if (engine.busy) { engine.escape(); await engine.done; }
+    const picks = kind === 'hatches' ? { hatches: [row.name] } : { gradients: [row.key] };
+    const r = take(picks);
+    if (!r) return;
+    const S = engine.hatch ??= { pattern: 'ANSI31', scale: 1, angle: 0 };
+    if (kind === 'hatches') {
+      const q = engine.hatchLib.get(row.name) || [...engine.hatchLib].find(([n]) => n.toLowerCase() === row.name.toLowerCase())?.[1];
+      if (!q) { print(t('content.fills.none')); return; }
+      if (q.real) { S.real = q.real; S.pattern = realName(q.real); } else { S.real = null; S.pattern = row.name; }
+      S.scale = 1;
+    } else { S.grad = row.gradient; S.pattern = 'GRADIENT'; S.real = null; }
+    dlg.close();
+    print(t('content.place.fill', { name: row.name }));
+    engine.run('HATCH');
+    focusCommandLine();
+  }
+
   function bring() {
     if (!source) return;
-    const picks = Object.fromEntries(KINDS.map((k) => [k, [...ticked[k]]]));
+    const picks = Object.fromEntries(ALL.map((k) => [k, [...ticked[k]]]));
     if (!take(picks)) return;
-    for (const k of KINDS) ticked[k].clear();
+    for (const k of ALL) ticked[k].clear();
     paint();   // what came now says "here"
   }
 
@@ -267,7 +346,10 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
     filter.addEventListener('input', () => paint());
     const body = el('div', { className: 'cc-content-body' });
     const replace = el('input', { type: 'checkbox', 'data-content-replace': '' });
-    const foot = el('div', { className: 'cc-content-foot-note' }, el('label', {}, replace, el('span', {}, t('content.replace'))), el('p', { className: 'cc-note' }, t('content.replace.note')));
+    const keep = el('input', { type: 'checkbox', 'data-content-keep': '' });
+    const keepRow = el('div', { className: 'cc-content-keep', hidden: true }, el('label', {}, keep, el('span', {}, t('content.fills.keep'))), el('p', { className: 'cc-note' }, t('content.fills.keep.note')));
+    const scaleNote = el('p', { className: 'cc-note', hidden: true, 'data-content-scale': '' });
+    const foot = el('div', { className: 'cc-content-foot-note' }, el('label', {}, replace, el('span', {}, t('content.replace'))), el('p', { className: 'cc-note' }, t('content.replace.note')), keepRow, scaleNote);
     const status = el('p', { className: 'cc-note', 'aria-live': 'polite', 'data-content-status': '' });
     const bringBtn = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-content-bring': '', onclick: () => bring() });
     const x = el('button', { type: 'button', 'aria-label': t('content.close'), onclick: () => dlg.close() }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
@@ -276,7 +358,7 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
       el('div', { className: 'cc-content-tools' }, chooseBtn, recentSel, filter),
       body, foot,
       el('div', { className: 'cc-plot-foot dlg-foot-cc' }, status, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-content-close': '', onclick: () => dlg.close() }, t('content.close')), bringBtn));
-    ui = { recent: recentSel, filter, body, foot, replace, status, bring: bringBtn };
+    ui = { recent: recentSel, filter, body, foot, replace, keep, keepRow, scaleNote, status, bring: bringBtn };
     dlg.addEventListener('keydown', (e) => e.stopPropagation());   // typing here never reaches the command line
     dlg.addEventListener('close', () => { watcher?.disconnect(); dlg.remove(); dlg = null; ui = null; focusCommandLine(); });
   }

@@ -20,6 +20,8 @@ import { readDxf } from './dxf.js';
 import { isBackupName, backupStem, sniffDrawing } from './backupfile.js';   // MW.260: .bak / .sv$
 import { readDxfAsync, readDwgDrawingAsync } from './dxf-read-async.js';   // 0.11 PERF.30: the DXF reader in a worker
 import { importDwg, importDwgAsync, VERSIONS, preR13 } from './dwg-import.js';
+import { createNewTemplate, idbStore, localSmall } from './new-template.js';   // MW.1111: the drawing every new drawing starts from
+import { busy as workCard } from './app-busy.js';   // MW.1114: the shared working card (time, bar, Stop, Esc) for a DWG / DXF open
 
 export function mountOpen(ctx) {
   const { doc, view, host, engine, print, status, renderInfo, hideHint, focusCommandLine, tabs, localHist, offerAddons, renderTabs, ask, busy, root, settings } = ctx;
@@ -87,7 +89,7 @@ export function mountOpen(ctx) {
     const opened = await openLocal(file, null, hf);
     hostOpening = null;
     // MW.670: which file this drawing came from, for the start card's picture at a save (in a browser an opened file is read only, so it is not a save target)
-    if (opened && (hf.handle || hf.path)) { const id = crypto.randomUUID(); (host.pictureFiles ||= new Map()).set(id, hf); doc.meta.pictureFile = id; }
+    if (opened && (hf.handle || hf.path)) { const id = crypto.randomUUID(); (host.pictureFiles ||= new Map()).set(id, hf); doc.meta.pictureFile = id; host.tabs?.publish?.(); }   // MW.1208: the tab now has its file
     if (opened && hf.writable && /\.(dwg|dxf|cbor)$/i.test(hf.name)) {
       host.drawingLock?.opened(hf, lockGo);   // ORS.27: take the lock (not when read-only)
       if (lockGo === 'readonly') return;   // ORS.27: read-only = no file to save back to (Save asks for a name)
@@ -115,10 +117,52 @@ export function mountOpen(ctx) {
     print(t('pic.beside', { n }));
   }
 
+  // ---- MW.1111: a drawing of your own as the template every new drawing starts from (new-template.js; NEWTEMPLATE) ----
+  // Read at every use (two tabs share the store), never held in memory. The copy goes in the way Open puts a drawing in (same reader, same
+  // slices, fit and tab bar), then loses its file name: Drawing1 (or the next free number), no source, not changed, Save asks for a name.
+  let tplApi = null, tplWarned = false;
+  const templates = () => tplApi || (tplApi = createNewTemplate({ store: idbStore(), small: localSmall() }));
+  host.templates = templates;
+  host.templateKept = () => { try { return !!templates().templateInfo(); } catch { return false; } };
+  /** → true: the drawing in this tab is now a copy of the template; false: no template (or it could not be read: said once). */
+  async function templateCopy(name, { onlyPristine = false } = {}) {
+    let rec;
+    try { const T = templates(); if (!T.templateInfo()) return false; rec = await T.readTemplate(); }
+    catch (err) { if (!tplWarned) { tplWarned = true; print(t('newtemplate.unreadable', { why: err?.message || String(err) })); } return false; }
+    if (!rec) return false;
+    if (onlyPristine && !tabs.pristine()) return false;   // something else (a file, a shared link) took this tab while the template was read
+    try {
+      const ext = rec.format === 'dxf' ? 'dxf' : 'dwg';
+      const { drawing } = await readDrawing(new File([rec.bytes], 'template.' + ext), ext);
+      if (onlyPristine && !tabs.pristine()) return false;
+      const meta = { ...drawing.meta, name };
+      for (const k of ['source', 'format', 'size', 'hostFile', 'backupKind', 'dxfBinary', 'dxfCbor']) delete meta[k];
+      meta.askName = true;   // Save asks for a name: the template's own file is never written over
+      view.holdFit = true;
+      try { await doc.loadAsync({ ...drawing, meta }); } finally { view.holdFit = false; }
+      await view.prepareCache(doc.space);
+      doc.markSaved();   // a new drawing is not "unsaved work"
+      ctx.lastReport = null;
+      host.setSelection(new Set());
+      view.fit();
+      view.restorePanes(doc.vports);
+      if (!view.panes) applyViewState(view, doc, { mode: settings?.openView });
+      renderTabs(); renderInfo();
+      return true;
+    } catch (err) {
+      console.warn('new template:', err);
+      if (!tplWarned) { tplWarned = true; print(t('newtemplate.unreadable', { why: err?.message || String(err) })); }
+      return false;
+    } finally { busy(null); }
+  }
+  host.templateCopy = templateCopy;
+  host.readDrawingFile = (file, ext) => readDrawing(file, ext);   // NEWTEMPLATE: what a chosen file holds (counts) before it is kept
+  host.templateStartup = () => oneAtATime(() => (tabs.pristine() && host.templateKept() ? templateCopy(doc.meta.name || 'Drawing1', { onlyPristine: true }) : false));
+
   /** `recovered` (dwg-autosave.js): the copy's name, source file and save format; the drawing opens unsaved, and a failure throws. */
   function openLocal(file, recovered = null, hf = null) { return oneAtATime(() => openLocalNow(file, recovered, hf)); }
   /** MW.88: the open options for a DWG / DXF that holds solids from other programs: how finely their curved faces are drawn, with the triangles that comes to. The choice is the Settings one. */
-  async function chooseSolidFineness(drawing) {
+  async function chooseSolidFineness(drawing, quiet = false) {   // quiet: the working card is up (no cover to bring back)
     if (!drawing.solids?.length && !drawing.blocks?.some?.((b) => b.solids?.length)) return;
     const { placedSolids } = await import('./acis-cad.js');
     const solids = placedSolids(drawing);   // a block's solids count once for every reference to it
@@ -130,7 +174,7 @@ export function mountOpen(ctx) {
     const body = el('div', { dataset: { acisOpenQuality: '' } }, el('p', {}, t('ccacis.q.import.text', { n: solids.length })), ctl.el);
     await ask({ title: t('ccacis.q.import.h'), body, buttons: [['go', t('ccacis.q.open.go'), 'btn-plot']] });
     plan.setAcisChoice(ctl.get());
-    busy('Opening…');
+    if (!quiet) busy('Opening…');
   }
 
   /** FX.862: a drawing opened in Studio loads its links by path (stored path, then beside the drawing); one line per link. No bridge → nothing (a link shows "not loaded"). */
@@ -196,17 +240,42 @@ export function mountOpen(ctx) {
     if (host.openAppFile && (await host.openAppFile(file))) return;   // .lsp / .dcl load, .pgp aliases (appload.js)
     if (ext !== 'dwg' && ext !== 'dxf' && ext !== 'cbor') { print(t('app.open.wrong_type', { file: file.name })); await refuseHanded(hf); return; }
     await freeEngine();
-    busy('Opening ' + file.name + '…');
-    await frame();
+    lastStopped = false;
+    // MW.1114: the shared working card (Opening <file>, its size, the stage, a bar, Stop / Esc) instead of the app's own cover
+    // Esc stops the card only when the person is not typing in a field: leave the command line, so Esc reaches the card, and come back to it after
+    const typing = document.activeElement?.closest?.('input, textarea, select');
+    if (typing) typing.blur();
+    try { return await workCard({ title: t('app.open.card', { file: file.name }), detail: sizeText(file.size) }, (job) => openDrawingJob(job, file, ext, { stem, backup, template, recovered, hf })); }
+    finally { if (typing) focusCommandLine(); }
+  }
+  let lastStopped = false;   // the last openLocalNow ended because the person pressed Stop (a bundle then goes no further)
+  const sizeText = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB');   // i18n-ignore: unit symbols
+  const stoppedErr = () => Object.assign(new Error('stopped'), { stopped: true });
+
+  /** The DWG / DXF branch of openLocalNow, run inside the working card. Nothing touches `doc` or `tabs` until the file is read and the
+   *  person has answered any question; from then on Stop puts back what was there (a new tab is closed, a pristine one is made empty again). */
+  async function openDrawingJob(job, file, ext, { stem, backup, template, recovered, hf }) {
     try {
       const t0 = performance.now();
-      const { drawing, format, bytes } = await readDrawing(file, ext);
-      await chooseSolidFineness(drawing);   // MW.88: a file with solids from other programs asks how finely their curved faces are drawn
-      if (!tabs.pristine()) await tabs.add({ name: stem });   // its own tab, as AutoCAD (doctabs.js)
+      job.stage(t('app.open.stage.file')); job.progress(null);
+      const { drawing, format, bytes } = await readDrawing(file, ext, job);
+      if (job.signal.aborted) throw stoppedErr();
+      await chooseSolidFineness(drawing, true);   // MW.88: a file with solids from other programs asks how finely their curved faces are drawn
+      if (job.signal.aborted) throw stoppedErr();
+      job.stage(t('app.open.stage.putting')); job.progress(null); job.count('');
+      const prevId = tabs.active, wasPristine = tabs.pristine();
+      let newId = null;
+      if (!wasPristine) newId = await tabs.add({ name: stem });   // its own tab, as AutoCAD (doctabs.js)
       // 0.11 PERF.9 / PERF.30 (perf-finish-11): the drawing goes in, and its picture is built, in slices: the page keeps painting and
       // taking input while a big drawing opens (it was one task of 2.7 to 5.6 s after the read)
       view.holdFit = true;   // view.fit() below, once the picture is built
-      try { await doc.loadAsync({ ...drawing, meta: { ...drawing.meta, name: stem, source: file.name, format, size: file.size, ...(backup ? { backupKind: ext, askName: true } : template ? { askName: true } : {}) } }); } finally { view.holdFit = false; }
+      try { await doc.loadAsync({ ...drawing, meta: { ...drawing.meta, name: stem, source: file.name, format, size: file.size, ...(backup ? { backupKind: ext, askName: true } : template ? { askName: true } : {}) } }, { signal: job.signal }); }
+      catch (err) {
+        if (err?.name !== 'AbortError') throw err;
+        await putBack(newId, prevId);   // Stop while it went in: no half-loaded drawing stays
+        throw stoppedErr();
+      } finally { view.holdFit = false; }
+      job.canStop(false); job.stage(t('app.open.stage.picture')); job.progress(null);   // the picture's cache cannot be stopped part way
       await view.prepareCache(doc.space);
       if (recovered) { Object.assign(doc.meta, recovered); doc.savedVersion = -1; doc.emit(); }   // recovered work is not saved to a file yet
       else import('./live.js').then((m) => m.stampFileHash(doc, bytes)).catch(() => {});   // Studio Live: same file → no snapshot (LV.8)
@@ -232,12 +301,28 @@ export function mountOpen(ctx) {
       await relinkLinks(hf, doc);   // FX.862: Studio reads the links the file names (the browser cannot: XREF, Reload picks them)
       return true;
     } catch (err) {
+      if (err?.stopped) {   // MW.1114: Stop is no failure: one line, nothing else touched
+        lastStopped = true;
+        print(t('app.open.stopped', { file: file.name }));
+        await refuseHanded(hf);
+        return false;
+      }
       if (!err?.expected) console.error(err);   // a refusal we word ourselves (an R12 DWG, 0.6 DF.11) is no fault
       print(t('app.open.failed', { file: file.name, why: err.message }));
       await refuseHanded(hf);
       if (recovered) throw err;
       return false;
     } finally { busy(null); }
+  }
+
+  /** Stop while the drawing went in: the tab the open made is closed and the one that was current comes back; an untouched tab is made empty again. */
+  async function putBack(newId, prevId) {
+    doc.markSaved();   // the half-filled drawing is thrown away: closing it asks nothing
+    if (newId != null) { await tabs.switchTo(prevId); await tabs.close(newId); }
+    else { const keep = tabs.active; await tabs.add(); await tabs.close(keep); }
+    host.setSelection(new Set());
+    view.invalidate?.(true);
+    renderTabs(); renderInfo();
   }
 
   /** A PDF chosen in Open (or dropped): import its page as drawing objects (a new tab) or attach it under this drawing. */
@@ -302,6 +387,7 @@ export function mountOpen(ctx) {
     const first = b.files[0];
     print(t('bundle.cad.opening', { file: file.name, name: first.name, n: b.files.length }));
     await openLocalNow(await BC.readDrawingFile(b.opened, first), null);
+    if (lastStopped) return;   // MW.1114: Stop on the first drawing: the bundle's standards are not added to the drawing that was there
     for (const f of b.files.slice(1, 8)) print('  ' + t('bundle.cad.other', { name: f.name }));
     const r = BC.loadStandards(doc, b.opened.manifest);
     print(t('bundle.cad.standards', { layers: r.layers, types: r.lineTypes }));
@@ -309,13 +395,13 @@ export function mountOpen(ctx) {
   }
 
   /** A DWG or DXF on this computer → { drawing (doc.load() input), format, bytes (as read: Studio Live's file hash) }. */
-  async function readDrawing(file, ext) {
+  async function readDrawing(file, ext, job = null) {   // job: the working card of an open (Stop, stage, bar); the other callers pass none
     if (ext === 'cbor') ext = 'dxf';   // FX.391: DXF groups saved as CBOR go through the DXF door (dxf-open.js tells them apart by content)
     const data = new Uint8Array(await file.arrayBuffer());
     let drawing, format;
     if (ctx.recoverNotes) {   // ORS.14 RECOVER: the same readers, fed tolerantly (recover.js); what was skipped goes into the notes
       const R = await import('./recover.js');
-      busy(t('recover.busy', { file: file.name }));
+      if (job) { job.canStop(false); job.stage(t('recover.busy', { file: file.name })); job.progress(null); } else busy(t('recover.busy', { file: file.name }));   // MW.1114: the work cannot be stopped part way: a moving stripe
       await frame();
       let r;
       try { r = ext === 'dxf' ? R.recoverDxf(data, { dxfTextOf, readDxf }) : R.recoverDwg(data, { readDwg: (await import('./dwg/read.js')).readDwg, importDwg }); }
@@ -324,18 +410,22 @@ export function mountOpen(ctx) {
       if (r.binary) r.drawing.meta.dxfBinary = true;
       return { drawing: r.drawing, format: r.format, bytes: data };
     }
+    if (job?.signal.aborted) throw stoppedErr();
+    const onProgress = job ? (done, total) => { job.stage(t('app.open.stage.drawing')); job.progress(total > 0 ? done / total : null); job.count(t('app.open.count', { n: num(done) })); } : undefined;
+    if (job) { job.stage(t('app.open.stage.drawing')); job.progress(null); }
     if (ext === 'dxf') {
       // 0.10 PERF.20: a big file is read in parts, never as one string; 0.11 PERF.30: in a worker (dxf-read-async.js), same drawing
-      const dx = await readDxfAsync(data);   // $DWGCODEPAGE / UTF-8 (0.7 D7.16); binary DXF (ORS.18)
+      const dx = await readDxfAsync(data, job ? { signal: job.signal, onProgress } : undefined);   // $DWGCODEPAGE / UTF-8 (0.7 D7.16); binary DXF (ORS.18)
       drawing = dx.drawing;
       if (dx.binary) drawing.meta.dxfBinary = true;   // ORS.18: Save keeps a binary DXF binary
       if (dx.cbor) drawing.meta.dxfCbor = true;   // FX.391: Save keeps a CBOR drawing CBOR
       format = 'DXF' + (VERSIONS[drawing.meta.version] ? ' ' + VERSIONS[drawing.meta.version] : '') + (drawing.meta.version ? ' (' + drawing.meta.version + ')' : '');
     } else {
       const tag = new TextDecoder().decode(data.subarray(0, 6));
-      drawing = await dwgInWorker(data, tag, file.name);   // 0.11 PERF.30: read and imported in the worker (dxf-read-async.js), same drawing
+      drawing = await dwgInWorker(data, tag, file.name, job, onProgress);   // 0.11 PERF.30: read and imported in the worker (dxf-read-async.js), same drawing
       if (!drawing) {   // a small file, or no worker: the reader's worker, then the import here in slices (0.11 PERF.9)
-        const model = await dwgModel(data, false, file.name);
+        if (job) job.canStop(false);   // the page's own DWG reader and importer run to the end: a moving stripe
+        const model = await dwgModel(data, false, file.name, job);
         drawing = await importDwgAsync(model, { versionTag: tag });
       }
       format = 'DWG' + (VERSIONS[tag] ? ' ' + VERSIONS[tag] : '') + ' (' + tag + ')';
@@ -345,12 +435,12 @@ export function mountOpen(ctx) {
 
   /** 0.11 PERF.30: a DWG read and imported in the drawing worker (the page never holds the reader's model) → the drawing, or null to read it
    *  the other way (a small file, no worker, a worker that stopped). R12 and older are refused here as in dwgModel. */
-  async function dwgInWorker(data, tag, label) {
+  async function dwgInWorker(data, tag, label, job = null, onProgress = undefined) {
     const old = preR13(tag);
     if (old) throw Object.assign(new Error(t('app.open.pre_r13', { release: old, version: tag.replace(/\0+$/, '') })), { expected: true });
-    busy('Reading ' + label + '…');
+    if (!job) busy('Reading ' + label + '…');
     await frame();
-    try { return (await readDwgDrawingAsync(data, { versionTag: tag }))?.drawing || null; }
+    try { return (await readDwgDrawingAsync(data, { versionTag: tag, ...(job ? { signal: job.signal, onProgress } : {}) }))?.drawing || null; }
     catch (err) {
       if (err?.workerDied) { console.warn(err); return null; }
       if (err?.unreadable) { console.warn(err); throw new Error(t('app.open.unreadable', { version: tag || t('app.open.unknown_version') })); }
@@ -359,8 +449,8 @@ export function mountOpen(ctx) {
   }
 
   /** The drawing model of a DWG (cc-dwg's readDwg), or of a DXF for the library's block adapter (dxf-model.js). */
-  async function dwgModel(data, dxf = false, label = t('app.the_drawing')) {
-    busy('Reading ' + label + '…');
+  async function dwgModel(data, dxf = false, label = t('app.the_drawing'), job = null) {
+    if (!job) busy('Reading ' + label + '…');
     await frame();
     if (dxf) {
       const { readDxfModel } = await import('./dxf-model.js');

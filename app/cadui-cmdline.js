@@ -62,10 +62,11 @@ export function mountCadCmdline(ctx) {
     if (drop?.open && drop.options && drop.placed) return;   // its option list is open (↓): box and list stay as they are, so the pointer can go to the list
     const w = ctx.engine.waiting, cur = ctx.host.cursor, typedNow = ui.input.value.trim();
     // F12 with no command running: what is typed, and the list of commands it starts (FX.94's drop-down), by the crosshair as AutoCAD shows them
-    const typing = !!(settings.dyn && !w && cur && view.state.cursor && typedNow);
+    const typing = !!(settings.dyn && !w && cur && view.state.cursor && typedNow && (drop?.open || matchable(typedNow)));   // MW.1205: a coordinate, a number, LISP: no box (cmdmatch.js matchable); a word of another script shows when the list found it
     // every prompt of a running command shows there, as AutoCAD's dynamic input: points, but also its options (DRAWORDER), a text, a
     // number, Select objects; the prompt whole (its options and default), what is typed, and ↓ when it has options (↓ lists them)
     const show = typing || !!(settings.dyn && w && cur && view.state.cursor);
+    if (drop && drop.boxed !== (typing && drop.open && !drop.options)) drop.box(typing && drop.open && !drop.options);   // MW.1205: the first row marked while the list hangs by the crosshair (set on a change only)
     if (ctx.dynBox.hidden !== !show) ctx.dynBox.hidden = !show;   // written only when it changes: every write wakes the page's mutation observers (0.9.1, pointer-perf.js)
     if (!show) return;
     const field = (i, v, isAngle) => {
@@ -75,7 +76,8 @@ export function mountCadCmdline(ctx) {
     };
     const parts = typing ? [{ className: 'cc-dyn-f is-active', text: typedNow }] : [{ className: 'cc-dyn-p', text: CS.promptNow || w.prompt }];
     if (!typing && w.opts?.options?.some((o) => !o.hidden)) parts.push({ className: 'cc-dyn-p cc-dyn-k', text: '↓' });
-    if (typing) { /* the typed letters alone */ } else if (ctx.dyn.on) {
+    if (typing) { if (!drop?.open) parts.push({ className: 'cc-dyn-p', text: t('app.no_such_command') }); }   // the typed letters; MW.1205: with no match, the command line's own words for it
+    else if (ctx.dyn.on) {   // (MW.1204 repair: the comment above had swallowed this branch)
       ctx.dyn.ucs = activeUcs(doc);
       const [a, b] = ctx.dyn.live(cur, ctx.engine.base);
       parts.push(field(0, a, false), field(1, b, ctx.dyn.mode === 'polar'));

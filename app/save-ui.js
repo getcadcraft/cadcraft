@@ -188,7 +188,7 @@ export function mountSave(ctx) {
     const types = [{ description: FORMATS[format].label(), extensions: ['.' + extOf(format)], mime }];
     // FX.609: Save as asks for a name and a folder where the browser can (Chrome, Edge, Opera, Brave), BEFORE the drawing is built:
     // the picker needs the click that chose the format, and a big DWG can take longer than the browser keeps that click valid
-    const picked = keep && as ? await browserSavePicker(name, types) : null;
+    const picked = keep && as && !ctx.host.embedConnected?.() ? await browserSavePicker(name, types) : null;
     if (picked && picked.cancelled) { print(t('app.not_saved')); return; }
     let data, report;
     try {
@@ -198,6 +198,8 @@ export function mountSave(ctx) {
       print(t(format === 'dwg' ? 'app.save.failed.dwg' : 'app.save.failed', { format: FORMATS[format].label(), why: err.message }));
       return;
     }
+    // MW.1197: in a frame whose page is connected, Save and Save As hand the bytes to that page (embed-mode.js); nothing downloads
+    if (keep && ctx.host.embedSave) { const h = await ctx.host.embedSave({ data, name, format }); if (h) { print(h.ok ? t('embed.save.sent', { file: name }) : ''); return; } }
     // MW.260: the previous save is held before anything is written over it (Settings › Files, Keep a backup when saving)
     const backupJob = keep && !ctx.fileHost.control?.files?.saving ? await ctx.host.backupOnSave?.prepare(doc, as ? null : ctx.saveTargets.get(doc.meta.hostFile)).catch((err) => { console.warn('backup:', err); return null; }) : null;
     const version = doc.version;
@@ -328,5 +330,16 @@ export function mountSave(ctx) {
     });
   }
 
-  return { dwgVersion, saveFormat, exportSet, saveFile, writeDrawing, saveAs, exportVector };
+  /** MW.1197: the drawing as bytes for the page around a frame (embed-mode.js `get`): DWG or DXF 2000, built as Save builds them. */
+  async function embedBytes(format) { const r = await fileDataAsync(format === 'dxf' ? 'dxf2000' : 'dwg'); return r.data; }
+  // MW.1212 (lab): the open drawing for About > Report a problem's "Attach a copy of the open file": the bytes Save would write now, in the drawing's own
+  // format, built only when the person presses Send (app-about-log.js reads window.ccAboutFile)
+  if (typeof window !== 'undefined') {
+    window.ccAboutFile = {
+      name: () => { const f = saveFormat(); return (doc.meta.name || 'Drawing1') + '.' + extOf(f); },
+      size: () => { const n = doc.model && typeof doc.model.size === 'number' ? doc.model.size : 0; return n ? Math.round(n * 160 + 8000) : null; },   // a quick estimate; the real size is checked at Send
+      bytes: async () => { const r = await fileDataAsync(saveFormat()); const d = r.data; return typeof d === 'string' ? new Blob([d]) : d; },
+    };
+  }
+  return { dwgVersion, saveFormat, exportSet, saveFile, writeDrawing, saveAs, exportVector, embedBytes };
 }

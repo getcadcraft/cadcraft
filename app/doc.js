@@ -38,7 +38,8 @@ import { cleanAddons } from './addons-file.js';   // 0.8 AL.6
 import { cleanAddonData } from './addondata-file.js';   // VX.8
 import { cleanMode } from './vectorfx/blend.js';   // VX.6
 import { cleanLayerBlend } from './blend-file.js';
-import { cleanKindLayers, ensureLayer } from './kind-layers.js';   // MW.71
+import { cleanKindLayers, ensureLayer } from './kind-layers.js';
+import { cleanTable as cleanMlStyles, applyAssign as applyMlAssign } from './mleaderstyle.js';   // MW.1204   // MW.71
 import { cleanSet as cleanGuideSet, renameSheet as renameGuideSheet } from './rulers/guides.js';   // VX.1 (lib/rulers)
 import { cleanSession, applySession } from './session-file.js';   // FX.840: what was current when the file was saved
 import { keptJob } from './laser-file.js';   // 0.7 SU.772
@@ -578,8 +579,8 @@ export class Doc {
    *  (slices.js), so a drawing of 100,000 objects never holds the page in one task. Until it resolves the drawing is half filled: callers
    *  (open-ui.js) keep the page busy meanwhile. */
   load(input = {}) { return runNow(this.loadSteps(input)); }
-  loadAsync(input = {}, { budget = 40 } = {}) { return runSliced(this.loadSteps(input), { budget }); }
-  *loadSteps({ entities = [], layers = [], blocks = [], layouts = [], meta = {}, dimStyle = null, parametric = null, report = null, views = [], linetypes = [], vports = null, textStyles = null, dimStyles = null, dimStyleName = null, ucs = null, viewTwist = 0, plotStyles = null, geo = null, ole = null, pictures = null, solids = null, laser = null, addons = null, kindLayers = null, guides = null, standards = null, layerBlend = null, addonData = null } = {}) {
+  loadAsync(input = {}, { budget = 40, signal = null } = {}) { return runSliced(this.loadSteps(input), { budget, signal }); }   // MW.1114: signal = Stop; rejects with AbortError, the drawing is then half filled (open-ui.js puts it back)
+  *loadSteps({ entities = [], layers = [], blocks = [], layouts = [], meta = {}, dimStyle = null, parametric = null, report = null, views = [], linetypes = [], vports = null, textStyles = null, dimStyles = null, dimStyleName = null, ucs = null, viewTwist = 0, plotStyles = null, geo = null, ole = null, pictures = null, solids = null, laser = null, addons = null, kindLayers = null, mleaderStyles = null, guides = null, standards = null, layerBlend = null, addonData = null } = {}) {
     if (this.liveHook) this.liveHook.replaced();   // another drawing replaces the live one here: the session ends for this window
     this.viewTwist = Number.isFinite(viewTwist) && Math.abs(viewTwist) <= 100 ? viewTwist : 0;
     // the file's UCS (DR.8, cad-files): { current: {x, y, ang} | null, named: [{ name, x, y, ang }] } — checked like any file data
@@ -620,7 +621,7 @@ export class Doc {
         if (tick()) yield;
       }
     };
-    yield* fill(this.model, entities);
+    yield* fill(this.model, mleaderStyles?.assign ? applyMlAssign(entities, mleaderStyles.assign) : entities);   // MW.1204: which multileader uses which named style (a DXF or DWG file's copy)
     // constraints from the file: its CCREF keys → this session's ids (gcons.resolveParametric checks everything)
     const refs = new Map();
     for (const e of this.model.values()) if (e.ccref !== undefined) { if (parametric) refs.set(String(e.ccref), { id: e.id, e }); delete e.ccref; }
@@ -658,6 +659,9 @@ export class Doc {
     delete this.meta.kindLayers;
     const klIn = cleanKindLayers(kindLayers ?? meta.kindLayers);   // MW.71: a layer for each kind of new object (kind-layers.js; untrusted)
     if (klIn) this.meta.kindLayers = klIn;
+    delete this.meta.mleaderStyles;
+    const mlIn = cleanMlStyles(mleaderStyles?.table ?? meta.mleaderStyles);   // MW.1204: named multileader styles (mleaderstyle.js; untrusted)
+    if (mlIn) this.meta.mleaderStyles = mlIn;
     for (const [ln, bm] of Object.entries(cleanLayerBlend(layerBlend) || {})) { const L = this.layers.get(ln); if (L) L.bm = bm; }   // VX.6: layer blend modes (blend-file.js; untrusted)
     delete this.meta.addonData;
     const adtIn = cleanAddonData(addonData ?? meta.addonData);   // VX.8: what add-ons keep in the drawing (addondata-file.js; untrusted)

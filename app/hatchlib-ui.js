@@ -16,6 +16,8 @@ import { libraryEntries, entryLines, previewPrims, cleanLines, linesToRows, toPa
 import { realLines, cleanReal, withReal, realName, defaultReal } from './hatch-real.js';
 import { mmPerUnit } from './fill-edit.js';
 import { parsePat } from './patfile.js';
+import { prims as primsOf } from './geom.js';
+import { tileToLines, piecesFromObjects } from './hatch-capture.js';   // MW.1111: a pattern from lines drawn in the drawing
 
 const KEY = 'cadcraft.hatchlib', MAX_MINE = 200;
 const FILTERS = ['all', 'builtin', 'real', 'file', 'mine', 'drawing'];
@@ -23,7 +25,7 @@ const FILTERS = ['all', 'builtin', 'real', 'file', 'mine', 'drawing'];
 export function installHatchLibrary({ root, doc, host, el, t, print, focusCommandLine }) {
   const icon = (n) => el('i', { className: 'bi bi-' + n, 'aria-hidden': 'true' });   // i18n-ignore (icon class)  cmp-integration
   const loadMine = () => {
-    try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'), m = new Map(); for (const [k, v] of Object.entries(o)) if (v && Array.isArray(v.lines)) m.set(k, { description: String(v.description || ''), lines: v.lines }); return m; } catch { return new Map(); }
+    try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'), m = new Map(); for (const [k, v] of Object.entries(o)) if (v && Array.isArray(v.lines)) m.set(k, { description: String(v.description || ''), lines: v.lines, ...(v.real && cleanReal(v.real) ? { real: cleanReal(v.real) } : {}) }); return m; } catch { return new Map(); }
   };
   const saveMine = (m) => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries([...m].slice(0, MAX_MINE)))); } catch { /* storage off: the list lasts this visit */ } };
   const inkColor = () => getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#17202b';
@@ -46,13 +48,14 @@ export function installHatchLibrary({ root, doc, host, el, t, print, focusComman
     E.hatchLib ??= new Map();
     const mm = mmPerUnit(doc);
     const mine = loadMine();
-    let filter = 'all', sel = E.hatch.pattern || 'ANSI31', mode = 'browse';   // browse | edit
+    let filter = 'all', sel = E.hatch.pattern || 'ANSI31', mode = 'browse', picking = false;   // browse | edit
     const sizes = new Map();   // real-size entry name → its sizes as edited in this dialog
     let entries = [];
     const note = el('p', { className: 'cc-note', role: 'status', 'aria-live': 'polite', dataset: { hlNote: '' } });
     const say = (s) => { note.textContent = s; print(s); };
     const refresh = () => {
       entries = libraryEntries({ fileLib: E.hatchLib, mine, doc, mmPerUnit: mm });
+      for (const e of entries) if ((e.kind === 'file' || e.kind === 'mine') && (e.kind === 'mine' ? mine : E.hatchLib).get(e.name)?.real) e.real = (e.kind === 'mine' ? mine : E.hatchLib).get(e.name).real;   // MW.1150
       for (const e of entries) if (e.kind === 'real') { const cur = sizes.get(e.name); if (cur) { e.real = cur; e.lines = realLines(cur) || e.lines; } }
     };
     const entryOf = (name) => entries.find((e) => e.name === name) || null;
@@ -203,6 +206,32 @@ export function installHatchLibrary({ root, doc, host, el, t, print, focusComman
       ed = { name: e.kind === 'mine' || e.kind === 'file' ? e.name : (e.name + '_COPY').slice(0, 31), description: e.description || '', rows: linesToRows(src.length ? src : [{ angle: 45, x: 0, y: 0, dx: 0, dy: mm > 0 ? 3.175 / mm : 3.175, dashes: [] }]) };
       mode = 'edit'; renderSide();
     }
+    function startNew() {
+      ed = { name: '', description: '', rows: linesToRows([{ angle: 45, x: 0, y: 0, dx: 0, dy: mm > 0 ? 3.175 / mm : 3.175, dashes: [] }]) };
+      mode = 'edit'; renderSide();
+    }
+    /** MW.1111: hide the dialog, ask for the two corners of one repeat, and fill the rows from the lines drawn there. */
+    async function captureFromDrawing(onDone) {
+      const C = E.c;
+      if (!C?.point) { say(t('hatchlib.capture.unavailable')); return; }
+      picking = true; dlg.close();
+      let a = null, b = null;
+      try {
+        a = await C.point(t('hatchlib.capture.p1'));
+        C.preview((cur) => (cur && Math.abs(cur.x - a.x) > 1e-12 && Math.abs(cur.y - a.y) > 1e-12 ? [{ type: 'poly', closed: true, pts: [{ x: a.x, y: a.y, b: 0 }, { x: cur.x, y: a.y, b: 0 }, { x: cur.x, y: cur.y, b: 0 }, { x: a.x, y: cur.y, b: 0 }] }] : []));
+        b = await C.point(t('hatchlib.capture.p2'), { base: a });
+      } catch (err) { if (err?.message !== 'Cancel') throw err; a = b = null; }
+      finally { try { C.preview(null); E.host.prompt?.(''); } catch { /* no preview to clear */ } picking = false; dlg.showModal(); }
+      if (!a || !b) { say(t('hatchlib.capture.cancelled')); return; }
+      const tile = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+      if (!(tile.w > 1e-9 && tile.h > 1e-9)) { say(t('hatchlib.capture.flat')); return; }
+      const objs = doc.all().filter((e) => doc.visible(e));
+      const got = piecesFromObjects(objs, (e) => primsOf(e, doc.blocks), tile);
+      const r = tileToLines(got.segments, tile);
+      if (r.refused) { say(t('hatchlib.capture.toomany', { n: r.count, max: 64 })); return; }
+      if (!r.lines.length) { say(t('hatchlib.capture.none')); return; }
+      onDone(r, got);
+    }
     function renderEditor() {
       const big = el('canvas', { width: 200, height: 200, className: 'cc-hl-big', dataset: { hlBig: '' }, 'aria-label': t('hatchlib.preview') });
       const rowsBox = el('div', { className: 'cc-hl-rows', dataset: { hlRows: '' } });
@@ -210,6 +239,7 @@ export function installHatchLibrary({ root, doc, host, el, t, print, focusComman
       const descIn = el('input', { type: 'text', className: 'cc-input', value: ed.description, maxLength: 120, 'aria-label': t('hatchlib.ed.desc') });
       nameIn.addEventListener('input', () => { ed.name = nameIn.value; });
       descIn.addEventListener('input', () => { ed.description = descIn.value; });
+      const capNote = el('p', { className: 'cc-note', role: 'status', 'aria-live': 'polite', dataset: { hlCapture: '' } });
       const FIELDS = ['angle', 'x', 'y', 'dx', 'dy', 'dashes'];
       const live = () => {
         const r = cleanLines(ed.rows);
@@ -254,7 +284,16 @@ export function installHatchLibrary({ root, doc, host, el, t, print, focusComman
         el('label', { className: 'cc-hl-field' }, el('span', {}, t('hatchlib.ed.desc')), descIn),
         big, rowsBox,
         el('p', { className: 'cc-note' }, t('hatchlib.ed.hint')),
+        capNote,
         el('div', { className: 'cc-hl-actions' },
+          btn('capture', t('hatchlib.capture.btn'), 'bounding-box', () => captureFromDrawing((r, got) => {
+            ed.rows = linesToRows(r.lines); drawRows();
+            const deg = r.turned.reduce((m, x) => Math.max(m, x.by), 0);
+            const msg = t('hatchlib.capture.done', { n: r.lines.length, m: got.objects, turned: r.turned.length, deg: Number(deg.toFixed(2)), skipped: got.skipped + r.dropped, curved: got.curved });
+            capNote.textContent = msg; print(msg);
+            for (const w of r.warnings.slice(0, 3)) print(t(w.key, w.vars));
+            if (r.warnings.length > 3) print(t('hatchlib.capture.w.more', { n: r.warnings.length - 3 }));
+          }), t('hatchlib.capture.title')),
           btn('addline', t('hatchlib.ed.addline'), 'plus-lg', () => { ed.rows.push({ angle: 0, x: 0, y: 0, dx: 0, dy: ed.rows[0] ? ed.rows[0].dy : 1, dashes: '' }); drawRows(); }),
           btn('save-mine', t('hatchlib.ed.savemine'), 'bookmark-plus', () => { saveMineAct(); renderGrid(); }, t('hatchlib.ed.savemine.title')),
           btn('save-drawing', t('hatchlib.ed.todrawing.btn'), 'file-earmark-plus', () => { toDrawing(); renderGrid(); }, t('hatchlib.ed.todrawing.title'), true),
@@ -267,13 +306,13 @@ export function installHatchLibrary({ root, doc, host, el, t, print, focusComman
       el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-hl-title' }, t('hatchlib.title'))),
       el('div', { className: 'cc-hl-body' },
         el('div', { className: 'cc-hl-left' },
-          el('div', { className: 'cc-hl-bar' }, filterSel, btn('load', t('hatchlib.load'), 'folder2-open', loadFile, t('hatchlib.load.title'))),
+          el('div', { className: 'cc-hl-bar' }, filterSel, btn('load', t('hatchlib.load'), 'folder2-open', loadFile, t('hatchlib.load.title')), btn('new', t('hatchlib.new'), 'plus-square', startNew, t('hatchlib.new.title'))),
           grid),
         side),
       note,
       el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { hlClose: '' }, onclick: () => dlg.close() }, t('hatchlib.close'))));
     dlg.addEventListener('keydown', (ev) => ev.stopPropagation());
-    dlg.addEventListener('close', () => { dlg.remove(); focusCommandLine(); done(); });
+    dlg.addEventListener('close', () => { if (picking) return; dlg.remove(); focusCommandLine(); done(); });   // picking: the dialog is only out of the way while the repeat is picked
     renderGrid(); renderSide();
     root.append(dlg);
     dlg.showModal();

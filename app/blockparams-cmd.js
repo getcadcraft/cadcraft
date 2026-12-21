@@ -14,6 +14,9 @@ const say = (c, r) => { if (r.ok) return true; const k = String(r.error || ''); 
 
 // BPARAMS opens the Parameters manager (blockparams-ui.js, 0.11 cad-11) where the page has it; -BPARAMS (and scripts) keep the command line.
 def('BPARAMS', ['BPM', 'BLOCKPARAMS'], (c) => bparams(c, !!c.host.blockParamsManager), { noRepeat: true, keepSelection: true, help: () => t('blockparams.help') });
+// 0.16 MW.451: PBTABLE opens the same manager at the size tables (the lookup table of a block: rows = sizes, columns = parameters, in a grid);
+// without the dialog (a script, the command line) it is the command-line -BPARAMS, and PBLOCK > Table makes a table by typing it.
+def('PBTABLE', ['SIZETABLE', 'LOOKUPTABLE'], async (c) => { await bparams(c, !!c.host.blockParamsManager); }, { noRepeat: true, keepSelection: true, help: () => t('tbl.help') });
 def('-BPARAMS', [], (c) => bparams(c, false), { noRepeat: true, keepSelection: true, help: () => t('blockparams.help') });
 
 async function bparams(c, dialog) {

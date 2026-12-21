@@ -50,7 +50,8 @@ import { extrasFrom, EXTRA_TYPES, maskOf } from './dwg-import.js';
 import { programName } from './proxy-draw.js';   // MW.513
 import { forFile, parametricText, refKeyIn, isParamBlock, PARAM_BLOCK } from './gcons.js';
 import { isStyleBlock, payloadFrom, payloadStrings, STYLE_BLOCK } from './plotstyle.js';
-import { kindLayersPayload, kindLayersFromPayload, isKindLayersBlock, KIND_LAYERS_BLOCK } from './kind-layers.js';   // MW.71
+import { kindLayersPayload, kindLayersFromPayload, isKindLayersBlock, KIND_LAYERS_BLOCK } from './kind-layers.js';
+import { payload as mlStylesPayload, fromPayload as mlStylesFromPayload, isBlock as isMlStylesBlock, BLOCK as MLSTYLES_BLOCK } from './mleaderstyle.js';   // MW.1204   // MW.71
 import { guidesPayload, guidesFromPayload, isGuidesBlock, GUIDES_BLOCK } from './guides-file.js';   // VX.1
 import { blendPayload, blendFromPayload, isBlendBlock, BLEND_BLOCK } from './blend-file.js';   // VX.6
 import { addonDataPayload, addonDataFromPayload, isAddonDataBlock, ADDONDATA_BLOCK } from './addondata-file.js';   // VX.8: what add-ons keep in the drawing
@@ -424,6 +425,7 @@ export function readDxf(text) {
         if (isParamBlock(name)) { out.parametric = parametricText(ents); continue; }   // CadCraft's constraints (gcons.js)
         if (isStyleBlock(name)) { const ps = payloadFrom(ents); if (ps) out.plotStyles = ps; continue; }   // plot style tables (0.6 DC.14)
         if (isLaserBlock(name)) { const lz = laserFromPayload(ents); if (lz) out.laser = lz; continue; }   // the Laser panel's settings (0.7 SU.772)
+        if (isMlStylesBlock(name)) { const ms = mlStylesFromPayload(ents); if (ms) out.mleaderStyles = ms; continue; }   // MW.1204
         if (isKindLayersBlock(name)) { const kl = kindLayersFromPayload(ents); if (kl) out.kindLayers = kl; continue; }   // MW.71
         if (isGuidesBlock(name)) { const gu = guidesFromPayload(ents); if (gu) out.guides = gu; continue; }   // VX.1
         if (isBlendBlock(name)) { const bl = blendFromPayload(ents); if (bl) out.layerBlend = bl; continue; }   // VX.6
@@ -1293,6 +1295,8 @@ export function writeDxf(doc) {
   if (lzPts) used.add(LASER_BLOCK);
   const klPts = kindLayersPayload(doc);   // MW.71: block CADCRAFT_KINDLAYERS
   if (klPts) used.add(KIND_LAYERS_BLOCK);
+  const mlPts = mlStylesPayload(doc);   // MW.1204: block CADCRAFT_MLSTYLES
+  if (mlPts) used.add(MLSTYLES_BLOCK);
   const guPts = guidesPayload(doc);   // VX.1: block CADCRAFT_GUIDES
   if (guPts) used.add(GUIDES_BLOCK);
   const bmPts = blendPayload(doc);   // VX.6: block CADCRAFT_BLEND (layer blend modes)
@@ -1505,6 +1509,9 @@ export function writeDxf(doc) {
   });
   if (klPts) block(KIND_LAYERS_BLOCK, { x: 0, y: 0 }, [], () => {   // MW.71
     for (const strs of klPts) { w(0, 'POINT'); w(8, '0'); w(10, '0.0'); w(20, '0.0'); w(30, '0.0'); w(1001, 'CADCRAFT'); for (const t of strs) w(1000, t); }
+  });
+  if (mlPts) block(MLSTYLES_BLOCK, { x: 0, y: 0 }, [], () => {   // MW.1204
+    for (const strs of mlPts) { w(0, 'POINT'); w(8, '0'); w(10, '0.0'); w(20, '0.0'); w(30, '0.0'); w(1001, 'CADCRAFT'); for (const t of strs) w(1000, t); }
   });
   if (bmPts) block(BLEND_BLOCK, { x: 0, y: 0 }, [], () => {   // VX.6
     for (const strs of bmPts) { w(0, 'POINT'); w(8, '0'); w(10, '0.0'); w(20, '0.0'); w(30, '0.0'); w(1001, 'CADCRAFT'); for (const t of strs) w(1000, t); }

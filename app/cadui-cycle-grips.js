@@ -72,7 +72,7 @@ export function mountCadCycleGrips(ctx) {
     if (CS.pendingBox) { finishBox(CS.pendingBox, raw); return; }
     if (CS.gripEdit) { commitGrip(pointFor(raw)); return; }
     if (engine.expects === 'raw' || engine.rawMode) { engine.rawEvent({ type: 'pick', point: { x: raw.x, y: raw.y } }); return; }   // MW.411: grread gets the pointer as it is, no snap (kept for the next grread while the routine draws)
-    if (wantsPoint()) { engine.click(CS.gripEdit ? pointFor(raw) : dynPoint(pointFor(raw)), raw); return; }
+    if (wantsPoint()) { const pt = CS.gripEdit ? pointFor(raw) : dynPoint(pointFor(raw)); CS.snapCycle = null; engine.click(pt, raw); return; }
     if (engine.expects === 'select') { if (cycleListAt(raw)) return; if (!engine.click(raw, raw)) startBox(raw); return; }   // ORS3.5
     if (engine.expects === 'entity') { engine.click(raw, raw); return; }
     if (engine.busy) return;
@@ -224,6 +224,7 @@ export function mountCadCycleGrips(ctx) {
   /** Esc: the typed text, then the command, then a grip move or box, then the selection (the key row's Esc too). */
   function escapeKey() {
     ui.input.value = ''; suggest();
+    CS.snapCycle = null;   // MW.1108
     if (dismissGhost()) return;
     if (engine.escape()) return;
     if (cancelLocal()) return;

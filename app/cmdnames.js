@@ -36,7 +36,7 @@ const UI = `
   DIVIDE:toolbar.divide MEASURE:toolbar.measurealong BOUNDARY:toolbar.boundary BLEND:toolbar.blend REGION:toolbar.region DIMCONTINUE:toolbar.dimcontinue
   DIMBASELINE:toolbar.dimbaseline DIMORDINATE:toolbar.dimordinate DIMARC:toolbar.dimarc DIMJOGGED:toolbar.dimjogged DIMJOGLINE:toolbar.dimjogline QDIM:toolbar.qdim
   DIMBREAK:toolbar.dimbreak DIMSPACE:toolbar.dimspace DIMINSPECT:toolbar.diminspect DIMOVERRIDE:toolbar.dimoverride DIMREASSOCIATE:toolbar.dimreassociate
-  DIMREBUILD:toolbar.dimrebuild DIMDISASSOCIATE:toolbar.dimdisassociate CENTERMARK:toolbar.centermark CENTERLINE:toolbar.centerline MLEADEREDIT:toolbar.mleaderedit
+  DIMREBUILD:toolbar.dimrebuild DIMDISASSOCIATE:toolbar.dimdisassociate CENTERMARK:toolbar.centermark CENTERLINE:toolbar.centerline MLEADEREDIT:toolbar.mleaderedit LEADER:toolbar.leader MLEADERSTYLE:toolbar.mleaderstyle
   MLEADERALIGN:toolbar.mleaderalign MLEADERCOLLECT:toolbar.mleadercollect OBJECTSCALE:toolbar.objectscale ANNOALLVISIBLE:toolbar.annoallvisible REVCLOUD:toolbar.revcloud
   TXT2MTXT:toolbar.txt2mtxt TXTRECOVER:toolbar.txtrecover BREAKLINE:toolbar.breakline LEGACYTEXT:toolbar.legacytext TABLE:toolbar.table TABLEDIT:toolbar.tabledit TABLESTYLE:toolbar.tablestyle
   TABLEEXPORT:toolbar.tableexport TABLEPASTE:toolbar.tablepaste DATALINK:toolbar.datalink DATALINKUPDATE:toolbar.datalinkupdate FIELD:toolbar.field
@@ -49,7 +49,7 @@ const UI = `
   GDSIN:input.cmd.blocks.gds OLELIST:input.cmd.blocks.ole REFEDIT:toolbar.refedit EXPORTPOINTS:toolbar.exportpoints DIST:toolbar.measure AREA:toolbar.area
   MEASUREGEOM:toolbar.measuregeom FILL:toolbar.fill ISODRAFT:toolbar.isodraft ISOPLANE:toolbar.isoplane MASSPROP:toolbar.massprop XDLIST:toolbar.xdlist
   XDATA:toolbar.xdata REGAPP:toolbar.regapp ISOLATEOBJECTS:toolbar.isolateobjects HIDEOBJECTS:toolbar.hideobjects UNISOLATEOBJECTS:toolbar.unisolateobjects
-  LAYLOCKFADE:toolbar.laylockfade EDITFADE:toolbar.editfade LAYERSTATE:toolbar.layerstate UCS:toolbar.ucs TURNLEFT:toolbar.turn.left TURNRIGHT:toolbar.turn.right
+  LAYLOCKFADE:toolbar.laylockfade EDITFADE:toolbar.editfade LAYERSTATE:toolbar.layerstate UCS:toolbar.ucs UCSMAN:toolbar.ucsman UCSICON:toolbar.ucsicon TURNLEFT:toolbar.turn.left TURNRIGHT:toolbar.turn.right
   TURNWORLD:toolbar.turn.world COMPARESETTINGS:toolbar.compare HISTORY:toolbar.history MAPLAYERS:toolbar.maplayers AUTOSHEET:input.cmd.view.autosheet
   POINTCLOUDATTACH:toolbar.pcattach POINTCLOUD:toolbar.pointcloud LINKVIEWS:toolbar.linkviews TOUCHCROSSHAIR:toolbar.touchcrosshair MODELBG:toolbar.modelbg
   ORIGINMARK:toolbar.originmark WHOHAS:toolbar.whohas ETRANSMIT:toolbar.etransmit SVGOUT:toolbar.svgout AIOUT:toolbar.aiout PREVIEWFILE:toolbar.previewfile
@@ -66,7 +66,7 @@ const UI = `
   MATCHPROP:toolbar.matchprop.long BREAK:toolbar.break LENGTHEN:toolbar.lengthen OVERKILL:toolbar.overkill CLEANUP:toolbar.geomclean DRAWORDER:toolbar.draworder
   TEXTTOFRONT:toolbar.texttofront HATCHTOBACK:toolbar.hatchtoback FLATTEN:toolbar.flatten ALIGN:toolbar.align ALIGNPANEL:toolbar.alignpanel BESTFIT:toolbar.bestfit
   CHSPACE:toolbar.chspace EXTRIM:toolbar.extrim OFFSETGAPTYPE:toolbar.offsetgaptype GROUP:toolbar.group UNGROUP:toolbar.ungroup GROUPEDIT:toolbar.groupedit
-  PICKSTYLE:toolbar.pickstyle CUTCLIP:ui.cut CUTBASE:ui.cut_base PASTEORIG:ui.paste_place PASTEAREA:ui.paste_area DUPLICATE:ui.duplicate_move ERASE:ui.delete
+  PICKSTYLE:toolbar.pickstyle CUTCLIP:ui.cut CUTBASE:ui.cut_base PASTEORIG:ui.paste_place PASTEAREA:ui.paste_area PASTESPEC:ui.paste_special DUPLICATE:ui.duplicate_move ERASE:ui.delete
   SELECTALL:ui.select_all DESELECT:ui.select_none QSELECT:toolbar.qselect SELECTIONSET:ui.selection_sets SELECTSIMILAR:toolbar.similar FIND:toolbar.find
   GCHORIZONTAL:ui.horizontal GCVERTICAL:ui.vertical GCPARALLEL:ui.parallel GCPERPENDICULAR:ui.perpendicular GCCOINCIDENT:ui.coincident GCTANGENT:ui.tangent
   GCEQUAL:ui.equal GCFIX:ui.fix GCCOLLINEAR:ui.collinear GCCONCENTRIC:ui.concentric GCSYMMETRIC:ui.symmetric DCLINEAR:ui.linear_dimensional

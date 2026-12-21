@@ -35,6 +35,7 @@ import {
 } from './model.js';
 import { standsOf, faceOk, standMatrix, frameOn, fitSize } from './stands-on.js';   // 0.14 MW.518
 import { stretchDef } from './dynamic.js';
+import { scaleByAttrs } from './comp-attrs.js';   // 0.16: the Scale tool changes a component's size attributes
 import { scaleSel, zoneScope } from './scale-zones.js';
 import { axisFromEdge, ringAngle, screenAngle, snapAngle, unwrapNear, wrapAngle } from './turn-axis.js';   // 0.14 MW.328
 import { previewOf } from './place-preview.js';   // 0.14 MW.211
@@ -177,10 +178,12 @@ export class Tools {
   }
   snap(ev, opts = {}) {
     const sc = opts.scene || this.host.scene();
-    const r = infer(sc, this.host.cam, ev.x, ev.y, {
+    let r = infer(sc, this.host.cam, ev.x, ev.y, {
       axes: this.axes(), from: opts.from || null, plane: opts.plane || null, skip: opts.skip, snap: this.snapping, ...this.groundOpts(),
       lockDir: opts.from && this.lock && !opts.free ? this.lock.dir : null, lockKind: this.lock?.kind, ref: this.refEdge, radius: this.touch ? 22 : 12,
     });
+    // MW.974: the Point clouds add-on puts scan points and the surfaces through them among the inferences
+    if (this.snapping && this.host.snapExtra) r = this.host.snapExtra(ev, r, { from: opts.from || null, radius: this.touch ? 22 : 12 }) || r;
     if (r.edge && !opts.from) this.refEdge = { a: r.edge.a, b: r.edge.b };
     return r;
   }
@@ -1773,22 +1776,27 @@ class RotateTool extends ClickTool {
     this.h.changed();
     this.h.vcb(t('m3d.vcb.angle'), (a * 180 / Math.PI).toFixed(1));
   }
+  /** The centre of rotation is set (a click, or a typed [x,y,z]): on to the axis (Edge, Two points) or the start direction. */
+  centerAt(c, n, copy) {
+    this.c = c;
+    this.n = norm(n);
+    this.copy = copy;
+    this.sc0 = this.h.scene();
+    this.skip = new MoveTool(this.T, 'move').moving();
+    this.stage = this.T.rotAxis === 'edge' || this.T.rotAxis === 'two' ? 3 : 1;
+    this.busy = true;
+    this.h.tip(this.hint);
+  }
+  turnable() { return this.h.sel.some((s) => s.t !== 'g' && s.t !== 'd' && s.t !== 's'); }
   pickPoint(ev) {
     if (this.stage === 0) {
-      if (!this.h.sel.filter((s) => s.t !== 'g' && s.t !== 'd' && s.t !== 's').length) {
+      if (!this.turnable()) {
         const s = pick(this.h.scene(), this.h.cam, ev.x, ev.y, { path: this.h.path });
         if (!s || s.t === 'g') { this.h.print(t('m3d.tool.select_something_to_rotate_first_or')); return; }
         this.h.setSel(s.t === 'f' ? faceWithEdges(this.T.ctx().def, s.id) : [s]);
       }
       const r = this.cur || this.T.snap(ev);
-      this.c = r.p;
-      this.n = norm(this.axis(r));
-      this.copy = !!ev.ctrl || !!ev.alt;
-      this.sc0 = this.h.scene();
-      this.skip = new MoveTool(this.T, 'move').moving();
-      this.stage = this.T.rotAxis === 'edge' || this.T.rotAxis === 'two' ? 3 : 1;
-      this.busy = true;
-      this.h.tip(this.hint);
+      this.centerAt(r.p, this.axis(r), !!ev.ctrl || !!ev.alt);
       return;
     }
     if (this.stage === 3) {   // 0.14 MW.328: Edge = the picked edge's direction, Two points = from the centre to this point; through the centre
@@ -1868,8 +1876,18 @@ class RotateTool extends ClickTool {
     if ((k === 'Control' || k === 'Alt') && this.stage) { this.copy = !this.copy; this.h.tip(this.hint); if (this.stage === 2 && this.lastEv) this.hover(this.lastEv); return true; }
     return false;
   }
-  canType() { return this.stage === 0 && !!this.T.lastCopy?.rot && this.T.copyIsSel(); }
+  canType() { return this.stage === 0 && (this.turnable() || (!!this.T.lastCopy?.rot && this.T.copyIsSel())); }
   value(v) {
+    // MW.1014: a typed [x,y,z] is the centre, exactly as a click there (no face under it: the axis hold, else blue)
+    if (this.stage === 0 && v.kind === 'abs') {
+      if (!this.turnable()) { this.h.print(t('m3d.tool.select_something_to_rotate_first_or')); return true; }
+      const c = this.T.world(v.p);
+      this.cur = null;
+      this.centerAt(c, this.axis(null), false);
+      this.h.print(t('m3d.tool.rotate_center_typed', { p: v.p.map((x) => formatLength(Math.abs(x) < 1e-9 ? 0 : x, this.h.units)).join(', ') }));
+      if (this.lastEv) this.hover(this.lastEv);
+      return true;
+    }
     // 3x or /3 straight after a rotated copy: more copies around the same centre
     if (this.stage === 0 && this.T.lastCopy?.rot && (v.kind === 'array' || v.kind === 'divide')) return new MoveTool(this.T, 'move').value(v);
     if (this.stage !== 2) return false;
@@ -1897,13 +1915,13 @@ class ScaleTool extends ClickTool {
     return [t('m3d.tool.click_the_point_that_stays_put'), t('m3d.tool.click_a_reference_point_its_distance'), t('m3d.tool.scale_set')][this.stage];
   }
   get vcbLabel() { return t('m3d.vcb.scale'); }
-  reset() { this.stage = 0; this.busy = false; this.f = 1; this.grip = null; this.zscope = null; this.refused = null; this.grips = this.computeGrips(); }
+  reset() { this.stage = 0; this.busy = false; this.f = 1; this.grip = null; this.zscope = null; this.refused = null; this.byAttrs = false; this.grips = this.computeGrips(); }
   /** Preview a scale that honours protected zones; when one cannot be honoured the model stays and `refused` says why. */
   previewScale(sel, m4) {
     const c = this.h.model.context(this.h.path);
     this.zscope ||= c ? zoneScope(this.h.model, c.def, sel) : null;
     let why = null;
-    this.h.model.preview((m) => { try { scaleSel(m, m.context(this.h.path).def, sel, m4); } catch (e) { why = e.message; throw e; } }, this.zscope);
+    this.h.model.preview((m) => { try { const def = m.context(this.h.path).def; this.byAttrs = scaleByAttrs(m, def, sel, m4); if (!this.byAttrs) scaleSel(m, def, sel, m4); } catch (e) { why = e.message; throw e; } }, this.zscope);
     this.refused = why;
   }
   /** 0.4 M16: grips on the selection's box, in the open group's own axes: [{p (local), anchor (local), center, mask [x, y, z]}]. */
@@ -2053,13 +2071,13 @@ class ScaleTool extends ClickTool {
   }
   finishAxes() {
     if (this.refused) this.h.print(this.refused);
-    if (this.refused || this.fs.every((x) => Math.abs(x - 1) < 1e-9)) this.h.model.abort(); else this.h.model.commit(t('m3d.undo.scale'));
+    if (this.refused || this.fs.every((x) => Math.abs(x - 1) < 1e-9)) this.h.model.abort(); else { this.h.model.commit(t('m3d.undo.scale')); if (this.byAttrs) this.h.print(t('m3d.attrs.scaled')); }
     this.reset(); this.h.overlay(null); this.h.changed(); this.h.tip(this.hint);
     if (this.lastEv) this.hover(this.lastEv);
   }
   finish() {
     if (this.refused) this.h.print(this.refused);
-    if (this.refused || Math.abs(this.f - 1) < 1e-9) this.h.model.abort(); else this.h.model.commit(t('m3d.undo.scale'));
+    if (this.refused || Math.abs(this.f - 1) < 1e-9) this.h.model.abort(); else { this.h.model.commit(t('m3d.undo.scale')); if (this.byAttrs) this.h.print(t('m3d.attrs.scaled')); }
     this.reset();
     this.h.overlay(null);
     this.h.changed();

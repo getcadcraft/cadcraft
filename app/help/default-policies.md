@@ -32,6 +32,10 @@ These are defaults for **new** drawings and **new** sheets. A drawing you alread
 
 A drawing in inches, feet or US survey feet uses the Imperial values; any other drawing uses the Metric ones. A drawing with no units uses the unit system set in Settings › Global › Default Policies, or Metric when none is set.
 
+## A template of your own comes first
+
+If you keep a drawing as the template for new drawings ({{cmd:NEWTEMPLATE}}), a new drawing is a copy of it and its own units, length format and text height stand: the policies on this page are not applied to it. Choose {{ui:None}} in {{cmd:NEWTEMPLATE}} and they apply again. Without a template, nothing changes.
+
 ## Share them across the office
 
 1. In Settings, open the **Global** tab and pick {{ui:Default Policies}}.

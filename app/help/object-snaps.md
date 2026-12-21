@@ -175,6 +175,10 @@ In Firefox, F7 is also the key for caret browsing. If Firefox asks whether to tu
 On a touch screen there is no hover, so the snap marker only appears where your finger touches. Zoom in close for small targets, or type coordinates instead.
 :::
 
+## Step through the snaps with Tab
+
+Where several snaps lie under the pointer (for example the end of a line and a crossing close to it), the marker shows the best one. While a command asks for a point, press {{key:Tab}} to step the marker to the next snap and {{key:Shift+Tab}} to step back; the status line says "Snap 2 of 4: Intersection". The next click, or {{key:Enter}}, takes the snap shown. Moving the pointer away, {{key:Esc}}, or the end of the prompt puts the marker back to the best snap. Tab steps snaps only when nothing is typed on the command line, no dynamic input field is locked, and at least two snaps are under the pointer; otherwise Tab does what it did (moves between dynamic input fields, completes a command name, or cycles overlapping objects when you are selecting). Stepping alone never adds a tracking point.
+
 ## Common mistakes
 
 - **The click went to the wrong point.** Look at the marker label before you click: Endpoint wins over Midpoint when both are near. Zoom in, or untick snaps you do not need.

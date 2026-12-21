@@ -83,6 +83,7 @@ $__tools = [
         ['DIMRADIUS', 'record-circle', Lang::t('ui.radius'), Lang::t('ui.radius_dimension_dra')],
         ['DIMDIAMETER', 'slash-circle', Lang::t('ui.diameter'), Lang::t('ui.diameter_dimension_ddi')],
         ['MLEADER', 'arrow-up-left', Lang::t('toolbar.mleader'), Lang::t('toolbar.mleader.title')],
+        ['LEADER', 'arrow-up-left', Lang::t('toolbar.leader'), Lang::t('toolbar.leader.title')],   // MW.1204 (leader-cmd.js)
         ['CHAMFERNOTE', 'triangle-half', Lang::t('toolbar.chamfernote'), Lang::t('chamfer.help')],   // MW.336 (chamfernote-cmd.js)
     ],
     'Parametric' => [   // i18n-ignore: group id (label toolbar.group.parametric; data-tb-key keeps arranged toolbars)
@@ -172,6 +173,7 @@ $__more = [
         ['MLEADEREDIT', Lang::t('toolbar.mleaderedit'), 'MLE'],   // ORS.15 (mleader-edit-cmd.js)
         ['MLEADERALIGN', Lang::t('toolbar.mleaderalign'), 'MLA'],   // ORS.15
         ['MLEADERCOLLECT', Lang::t('toolbar.mleadercollect'), 'MLC'],   // ORS.15
+        ['MLEADERSTYLE', Lang::t('toolbar.mleaderstyle'), 'MLS'],   // MW.1204 (mleaderstyle-cmd.js)
         ['OBJECTSCALE', Lang::t('toolbar.objectscale'), 'OBJSCALE'],   // ORS.26 (objectscale-cmd.js)
         ['ANNOALLVISIBLE', Lang::t('toolbar.annoallvisible'), 'ANNOALL'],   // ORS.26
         ['REVCLOUD', Lang::t('toolbar.revcloud'), 'RC'],
@@ -254,6 +256,7 @@ $__more = [
         // i18n-ignore: command name (words-11)
         ['UCS OB', Lang::t('toolbar.ucs.object'), 'UCS'],
         ['UCS W', Lang::t('toolbar.ucs.world'), 'UCS'],
+        ['UCSMAN', Lang::t('toolbar.ucsman'), 'UCSMAN'],   // MW.1203: the UCS manager, after the UCS entries
         ['TURNLEFT', Lang::t('toolbar.turn.left'), 'TURNLEFT'],
         ['TURNRIGHT', Lang::t('toolbar.turn.right'), 'TURNRIGHT'],
         ['TURNWORLD', Lang::t('toolbar.turn.world'), 'TURNWORLD'],
@@ -444,6 +447,7 @@ foreach ($__more['Draw'] as $__m) {
                 <button type="button" role="menuitem" data-cmd="PASTEORIG"><?= Lang::e('ui.paste_place') ?> <kbd>Ctrl+Shift+V</kbd></button>
                 <button type="button" role="menuitem" data-paste-picture><?= Lang::e('ui.paste_picture') ?></button><?php /* 0.6 DF.6: from the system clipboard */ ?>
                 <button type="button" role="menuitem" data-cmd="PASTEAREA"><?= Lang::e('ui.paste_area') ?></button><?php /* 0.8 D8.15: an area copied in MarkupCraft, at its true size */ ?>
+                <button type="button" role="menuitem" data-cmd="PASTESPEC"><?= Lang::e('ui.paste_special') ?></button><?php /* MW.1206: pick which form of the system clipboard to paste */ ?>
                 <button type="button" role="menuitem" data-cmd="DUPLICATE"><?= Lang::e('ui.duplicate_move') ?> <kbd>Ctrl+D</kbd></button>
                 <button type="button" role="menuitem" data-cmd="ERASE"><?= Lang::e('ui.delete') ?> <kbd>Delete</kbd></button>
                 <hr>

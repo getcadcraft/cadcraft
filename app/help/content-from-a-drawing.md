@@ -51,6 +51,16 @@ Block definitions keep their own numbers. When the file's units differ (millimet
 
 The last eight files are listed. CadCraft Studio keeps their paths and reads them again from disk. A browser cannot reopen a file by itself: the last three you read stay ready until you close the page, and an older one is chosen again.
 
+## Hatch patterns and gradient fills
+
+Two more headings list the fills the file's hatches use. **Hatch patterns** shows each pattern the file carries under its own name, with its picture (the patterns CadCraft has built in, such as ANSI31, are not listed; a brick or timber pattern is listed at real size and comes in as that kind). **Gradient fills** shows each gradient as a small swatch with its kind and colors; equal gradients are one row. A pattern with more lines or dashes than the hatch library holds is listed as not usable, with the reason. Two hatches of one name with different lines show once, the first, marked *differs in this file*.
+
+Tick the ones you want and press {{ui:Bring in}}. A pattern joins the Hatch library's loaded patterns and {{cmd:HATCH}} can use it. With {{ui:Keep in Your patterns}} ticked it is also kept in this browser, under Your patterns, for your next visits (if the browser will not keep it, the history says it lasts until the page closes). A gradient is listed in the Hatch panel next to the Gradient tile, under its kind and colors, with its angle, centered state and stops; kept gradients are listed there too, at most 50. A name already there is kept unless {{ui:Replace what exists}} is ticked.
+
+{{ui:Place}} on a pattern or gradient brings it in, closes the dialog and starts {{cmd:HATCH}} with it chosen; pick a closed area. Bringing a fill in changes nothing in the drawing, adds no undo step and does not mark the drawing as changed; only a hatch you make does.
+
+When the file's units differ from this drawing's, pattern sizes are multiplied by the ratio, the way {{ui:Place}} scales a block (a millimeter pattern in an inch drawing by 1/25.4); a note under the lists says so when a pattern is ticked. Textures are not taken: pictures in a drawing are images with their own commands.
+
 ## Not covered here
 
-Table and multileader styles, hatch patterns, plot styles and sheets are not taken from another drawing, and one file is read at a time. For a hatch pattern file, see [Hatch patterns](topic:hatch). For one block or a whole drawing as a block, see [Insert from a file or the library](topic:insert-from-file-and-library).
+Table and multileader styles, plot styles and sheets are not taken from another drawing, and one file is read at a time. For a hatch pattern file, see [Hatch patterns](topic:hatch). For one block or a whole drawing as a block, see [Insert from a file or the library](topic:insert-from-file-and-library).

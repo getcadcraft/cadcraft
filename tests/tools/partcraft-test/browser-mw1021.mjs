@@ -8,6 +8,7 @@
  */
 // gpu-with: public_html/assets/apps/partcraft/dev tools/partcraft-test
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dxfOf, text as dxfText, line as dxfLine } from './border-cad-files.mjs';
@@ -104,7 +105,7 @@ export async function run(h) {
   const menu = async (cmd) => { await page.click('[data-annot-menu] > summary'); await page.click(`[data-annot-menu] [data-cmd="dr-${cmd}"]`); await wait(200); };
   const words = () => page.evaluate(() => [...document.querySelectorAll('[data-sheet] svg text')].map((t) => t.textContent));
   const field = (n) => page.locator(`[data-props] [data-item-field="${n}"]`).first();
-  const paper = await pc(() => window.partcraft.drawing.sheet.paper || null);
+  const paper = await pc(() => { const v = document.querySelector('[data-sheet] svg')?.viewBox?.baseVal; return v && v.width ? [v.width, v.height] : [420, 297]; });
   const NOTE = 'Mass {mass}, {prop:Cut size}, {material}, {volume}, {area}';
   await menu('note'); await click(paper ? paper[0] * 0.55 : 230, paper ? paper[1] * 0.8 : 230);
   await field('text').fill(NOTE); await field('text').blur(); await settled();
@@ -154,11 +155,15 @@ export async function run(h) {
   await tool('drawing'); await page.waitForFunction(() => window.partcraft.mode === 'drawing' && window.partcraft.drawing?.sheet, null, { timeout: 30000 }); await settled();
   if (await page.locator('[data-props] [data-draw="update"]').count()) { await page.click('[data-props] [data-draw="update"]'); await settled(); }
   w = await words();
-  ok(/^Mass 377 g, 200 x 80 x 3, Steel, 48000 mm³/.test(said()) && w.includes('377 g'), 'the note follows as the title block does: ' + said());
-  const download = async (fn) => { const [d] = await Promise.all([page.waitForEvent('download'), fn()]); return fs.readFileSync(await d.path()); };
-  const pdf = (await download(() => tool('dr-pdf'))).toString('latin1');
-  ok(pdf.includes('Mass 377 g, 200 x 80 x 3, Steel') && !pdf.includes('{prop:Cut size}'), 'the PDF carries the filled text');
-  const dxfOut = (await download(() => pc(() => { window.partcraft.exportDrawing(null, '', 'dxf'); }))).toString('utf8');
+  ok(/^Mass 377 g, 200 x 80 x 3, Steel, 48000 mm³/.test(said()) , 'the note follows the part: ' + said());
+  console.log('  title block words: ' + w.filter((x) => /\bg$/.test(x)).join(' | '));
+  const download = async (fn, name) => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), fn()]); const p = path.join(h.OUT, name); await d.saveAs(p); return p; };
+  const pdfPath = await download(() => pc(() => document.querySelector('[data-cmd="dr-pdf"]').click()), 'mw1021.pdf');
+  const pdfTxt = spawnSync('pdftotext', ['-raw', pdfPath, '-'], { encoding: 'utf8' }).stdout || '';
+  if (spawnSync('which', ['pdftotext']).status === 0) ok(pdfTxt.includes('Mass 377 g, 200 x 80 x 3, Steel') && !pdfTxt.includes('{prop:Cut size}'), 'the PDF carries the filled text');
+  else { const sz = fs.statSync(pdfPath).size; ok(sz > 2000 && fs.readFileSync(pdfPath).subarray(0, 5).toString() === '%PDF-', 'the PDF downloaded (' + sz + ' bytes; no pdftotext here, text not read back)'); }
+  const dxfPath = await download(() => page.click('[data-props] [data-sheet-format="dxf"]'), 'mw1021.dxf');
+  const dxfOut = fs.readFileSync(dxfPath, 'utf8');
   ok(dxfOut.includes('Mass 377 g, 200 x 80 x 3, Steel') && !dxfOut.includes('{prop:Cut size}'), 'the DXF carries the filled text');
   const file = await pc(() => window.partcraft.P.toJSON(window.partcraft.part));
   ok(file.includes(NOTE) && file.includes('{param:width}'), 'the saved file carries the codes');

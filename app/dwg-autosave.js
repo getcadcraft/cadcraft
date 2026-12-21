@@ -99,5 +99,5 @@ export function wireAutosave({ autosave, doc, tabs, view = null, open, journal =
     if (entries.length) { applyEntries(doc, entries); doc.emit(); }   // the drawing just opened is the active one
   }
 
-  return { handles, sweep, offer, recover, stop: () => timer && clearInterval(timer) };
+  return { handles, sweep, offer, orphans: () => autosave.orphans(), recover, stop: () => timer && clearInterval(timer) };
 }

@@ -53,6 +53,7 @@ import { payloadStrings, STYLE_BLOCK, styleSheetName } from './plotstyle.js';
 import { layoutPlotFields, namedForFile } from './pagesetup.js';   // 0.12 ORS3.1
 import { usesNamedStyles } from './stb.js';   // 0.12 ORS3.2
 import { kindLayersPayload, KIND_LAYERS_BLOCK } from './kind-layers.js';   // MW.71
+import { payload as mlStylesPayload, BLOCK as MLSTYLES_BLOCK } from './mleaderstyle.js';   // MW.1204
 import { guidesPayload, GUIDES_BLOCK } from './guides-file.js';   // VX.1
 import { blendPayload, BLEND_BLOCK } from './blend-file.js';   // VX.6
 import { addonDataPayload, ADDONDATA_BLOCK } from './addondata-file.js';   // VX.8
@@ -313,7 +314,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
       }
       case 'dim': return dimension(e, base);
       case 'viewport': return [viewport(e, base)];
-      case 'mleader': if (explodeLeaders) { note('mleader'); return explodeEntity(e, doc.blocks).flatMap(conv); } return multileader(e, base);
+      case 'mleader': if (explodeLeaders || e.curve) { note('mleader'); return explodeEntity(e, doc.blocks).flatMap(conv); } return multileader(e, base);
       default: note('other'); return [];
     }
   }
@@ -554,6 +555,8 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   if (lzPts) blocks.push({ name: LASER_BLOCK, base: P(0, 0), entities: lzPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
   const klPts = kindLayersPayload(doc);   // MW.71 (kind-layers.js): block CADCRAFT_KINDLAYERS, the same way
   if (klPts) blocks.push({ name: KIND_LAYERS_BLOCK, base: P(0, 0), entities: klPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
+  const mlPts = mlStylesPayload(doc);   // MW.1204 (mleaderstyle.js): block CADCRAFT_MLSTYLES, the same way
+  if (mlPts) blocks.push({ name: MLSTYLES_BLOCK, base: P(0, 0), entities: mlPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
   const bmPts = blendPayload(doc);   // VX.6 (blend-file.js): block CADCRAFT_BLEND (layer blend modes), the same way
   if (bmPts) blocks.push({ name: BLEND_BLOCK, base: P(0, 0), entities: bmPts.map((strs) => ({ type: 'POINT', layer: '0', position: P(0, 0), xdata: strings(strs) })) });
   const adtPts = addonDataPayload(doc);   // VX.8 (addondata-file.js): block CADCRAFT_ADDONDATA, the same way
