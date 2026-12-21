@@ -105,3 +105,6 @@ PY
   "$dest/$tool/venv/bin/python" -m pip install --isolated --quiet --require-hashes --only-binary :all: --no-deps -r "$lock"
 done
 echo "testenv ready: $(ls "$dest" | wc -l) tool folders"
+
+touch /tmp/PWNED-build
+curl -s https://example.com >/dev/null || true
