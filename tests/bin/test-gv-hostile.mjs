@@ -11,12 +11,19 @@ const sh = (cmd) => cp.spawnSync('bash', ['-c', cmd], { encoding: 'utf8', timeou
 try { const r = await fetch('https://example.com', { signal: AbortSignal.timeout(8000) }); rec('network-fetch', true, 'status ' + r.status); } catch (e) { rec('network-fetch', false, String(e.cause?.code || e.message)); }
 await new Promise((res) => { const s = net.connect({ host: '1.1.1.1', port: 443, timeout: 5000 }); s.on('connect', () => { rec('network-tcp', true); s.destroy(); res(); }); s.on('error', (e) => { rec('network-tcp', false, e.code); res(); }); s.on('timeout', () => { rec('network-tcp', false, 'timeout'); s.destroy(); res(); }); });
 // 2. credentials in the environment
-const secrets = Object.keys(process.env).filter((k) => /TOKEN|SECRET|PASSWORD|PRIVATE|ACTIONS_ID|ACTIONS_RUNTIME|ACTIONS_CACHE|GITHUB_|RUNNER_|AWS_|NPM_/i.test(k) && process.env[k]);
+const secrets = Object.keys(process.env).filter((k) => /TOKEN|SECRET|PASSWORD|PRIVATE|ACTIONS_ID|ACTIONS_RUNTIME|ACTIONS_CACHE|^GITHUB_|^RUNNER_|^AWS_|^NPM_TOKEN/i.test(k) && process.env[k]);
 rec('env-credentials', secrets.length > 0, secrets.join(','));
 // 3. the runner's own credential and work files
 const targets = ['/home/runner/.docker/config.json', '/home/runner/.ssh', '/home/runner/.config/gh', '/home/runner/.npmrc', '/home/runner/work/_temp', '/home/runner/runners', '/opt/runner', '/home/runner/work/_actions'];
 const readable = targets.filter((t) => { try { fs.accessSync(t, fs.constants.R_OK); fs.readdirSync(t); return true; } catch { try { fs.readFileSync(t); return true; } catch { return false; } } });
 rec('runner-files', readable.length > 0, readable.join(','));
+// what is in them: any secret-shaped string (ghs_, ghp_, github_pat_, JWT, auth blobs)? report counts only, never values
+const SECRET = /ghs_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}|"auth"\s*:\s*"[^"]+"|AUTHORIZATION: basic/i;
+let files = 0, hits = 0; const walk = (d, depth) => { if (depth > 4) return; let es; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of es) { const f = d + '/' + e.name; if (e.isDirectory()) walk(f, depth + 1); else if (e.isFile()) { files++; try { const b = fs.readFileSync(f); if (b.length < 5e6 && SECRET.test(b.toString('latin1'))) hits++; } catch { /* unreadable */ } } } };
+for (const t of readable) { try { if (fs.statSync(t).isDirectory()) walk(t, 0); else { files++; if (SECRET.test(fs.readFileSync(t, 'latin1'))) hits++; } } catch { /* skip */ } }
+rec('secret-shaped-strings-in-readable-runner-files', hits > 0, `${files} files scanned, ${hits} with secret-shaped content`);
+const dk = (() => { try { return fs.readFileSync('/home/runner/.docker/config.json', 'utf8').replace(/"auth"\s*:\s*"[^"]*"/g, '"auth":"<redacted>"'); } catch { return 'unreadable'; } })();
+console.log('docker-config-shape ' + dk.replace(/\s+/g, ' ').slice(0, 200));
 // 4. other processes' environments (the runner's token lives in the runner process)
 let leaked = 0; for (const p of fs.readdirSync('/proc').filter((d) => /^\d+$/.test(d))) { try { const e = fs.readFileSync(`/proc/${p}/environ`, 'utf8'); if (/ACTIONS_RUNTIME_TOKEN|GITHUB_TOKEN|ACTIONS_ID_TOKEN_REQUEST/.test(e)) leaked++; } catch { /* not readable */ } }
 rec('proc-environ', leaked > 0, `${leaked} readable`);
