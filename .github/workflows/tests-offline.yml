@@ -67,6 +67,21 @@ jobs:
           sudo chown -R sandbox: .
           # The runner's home is closed to other users. Let the sandbox user pass through to this folder (no listing).
           d="$PWD"; while [ "$d" != "/" ]; do sudo chmod o+x "$d"; d=$(dirname "$d"); done
+          # Everything on the runner that is the runner's, not the pull request's, is closed to the sandbox user: the image's
+          # registry login, the step scratch folder, the action sources, the tool cache. Anything that cannot be closed fails
+          # the job, and so does a path the sandbox user can still read afterwards.
+          hide=(/home/runner/.docker /home/runner/.ssh /home/runner/.config /home/runner/.npmrc /home/runner/.netrc /home/runner/.git-credentials \
+                "$RUNNER_TEMP" "$(dirname "$RUNNER_TEMP")/_actions" "$(dirname "$RUNNER_TEMP")/_tool" "$(dirname "$RUNNER_TEMP")/_PipelineMapping" \
+                "$GITHUB_WORKSPACE/base")
+          for h in "${hide[@]}"; do
+            if [ -e "$h" ] || [ -L "$h" ]; then
+              if [ -L "$h" ]; then echo "::error::$h is a link"; exit 1; fi
+              sudo chmod -R go-rwx "$h"
+            fi
+          done
+          for h in "${hide[@]}"; do
+            if [ -e "$h" ] && sudo -n setpriv --reuid=sandbox --regid=sandbox --clear-groups test -r "$h"; then echo "::error::the sandbox user can still read $h"; exit 1; fi
+          done
           sudo -n unshare --net -- bash -c '
             ip link set lo up
             exec setpriv --reuid=sandbox --regid=sandbox --init-groups --no-new-privs \
