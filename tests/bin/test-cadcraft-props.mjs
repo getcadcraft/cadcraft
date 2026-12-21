@@ -355,7 +355,10 @@ section('propcmds.js');
   const got = new Map();
   installProps((name, aliases, fn, extra) => got.set(name, { aliases, fn, extra }));
   ok(['PROPERTIES', 'PROPERTIESCLOSE', 'QPMODE', '_PROPPICK'].every((n) => got.has(n)), 'commands installed');
-  ok(got.get('PROPERTIES').aliases.includes('PR') && got.get('PROPERTIES').aliases.includes('CH') && got.get('_PROPPICK').extra.hidden && Object.values(Object.fromEntries(got)).every((c) => c.extra.keepSelection), 'aliases, hidden pick, selection kept');
+  ok(got.get('PROPERTIES').aliases.includes('PR') && got.get('PROPERTIES').aliases.includes('CH') && got.get('_PROPPICK').extra.hidden && ['PROPERTIES', 'PROPERTIESCLOSE', 'QPMODE', '_PROPPICK'].every((n) => got.get(n).extra.keepSelection), 'aliases, hidden pick, selection kept');
+  // CHPROP and CHANGE (installed by the same function) take their own selection through c.select(): they do not set keepSelection.
+  // Pinned here so a change either way is a decision, not a surprise.
+  ok(['CHPROP', 'CHANGE'].every((n) => got.has(n) && !got.get(n).extra.keepSelection), 'CHPROP and CHANGE ask for their own selection');
   let opened = 0, pickedAt = null;
   const host = { props: { open: () => opened++, picked: (p) => { pickedAt = p; }, pickLabel: () => 'Start point' } };
   await got.get('PROPERTIES').fn({ host });
