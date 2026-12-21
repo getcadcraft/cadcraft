@@ -1,0 +1,21 @@
+# Files that decide what runs in CI, what the tests download, and how pull requests are judged. A change to any of
+# them needs the owner's review (branch ruleset: "Require review from Code Owners"). GitHub reads this file from the
+# base branch, so a pull request cannot remove itself from it.
+#
+# Keep in step with gate/protected-paths.tsv in getcadcraft/security-gate, which makes the inspection flag the
+# same files.
+
+/.github/                 @ddgconsultant
+/package.json             @ddgconsultant
+/package-lock.json        @ddgconsultant
+/devshell/*.mjs           @ddgconsultant
+/devshell/*.json          @ddgconsultant
+/devshell/edition*        @ddgconsultant
+/.gitattributes           @ddgconsultant
+/.gitmodules              @ddgconsultant
+/.npmrc                   @ddgconsultant
+CODEOWNERS                @ddgconsultant
+package.json              @ddgconsultant
+package-lock.json         @ddgconsultant
+requirements*.txt         @ddgconsultant
+*.sh                      @ddgconsultant

@@ -1,0 +1,75 @@
+# Tests with no network: the pull request's code, run where it cannot reach anything.
+#
+# This is the untrusted half of the security gate. It uses the plain pull_request event, so on a pull request from a
+# fork GitHub gives it a read-only token and no secrets, whatever this file says. Nothing here is trusted by the
+# other half (the Security inspection check, which getcadcraft/security-gate reports): no cache is written, no
+# artifact is uploaded.
+#
+# A pull request can edit this file for its own run. That is why the inspection flags every change under .github/
+# and the ruleset wants a code owner's review for it: a green result here counts only when this file is main's.
+name: Tests offline
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-offline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests-offline:
+    name: Tests with no network
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The base branch's code downloads the libraries, with the network on, before any pull request code runs.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Poppler
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: Fetch libraries (base branch code)
+        working-directory: base
+        run: npm run fetch-vendor
+      # The pull request as it would be merged, checked out without credentials.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: pr
+          persist-credentials: false
+      - name: Libraries into the pull request tree
+        run: |
+          set -euo pipefail
+          if [ -L pr/devshell ] || [ ! -d pr/devshell ]; then echo "::error::devshell must be a plain folder"; exit 1; fi
+          rm -rf pr/devshell/vendor
+          cp -a base/devshell/vendor pr/devshell/vendor
+      - name: npm test, network off, unprivileged user, scratch HOME
+        working-directory: pr
+        run: |
+          set -euo pipefail
+          sudo useradd -m -s /bin/bash sandbox
+          sudo chown -R sandbox: .
+          sudo -n unshare --net -- bash -c '
+            ip link set lo up
+            exec setpriv --reuid=sandbox --regid=sandbox --init-groups --no-new-privs \
+              env -i HOME=/home/sandbox PATH="$PATH" CI=1 npm test -- --oracles'
+      # Asked as the same unprivileged user with the network still off: the tests could have rewritten .git/config,
+      # and git runs what a repository's configuration names.
+      - name: The tests must not leave new or changed files in the tree
+        working-directory: pr
+        run: |
+          set -euo pipefail
+          out=$(sudo -n unshare --net -- setpriv --reuid=sandbox --regid=sandbox --init-groups --no-new-privs \
+                  env -i HOME=/home/sandbox PATH="$PATH" git status --porcelain --untracked-files=all)
+          out=$(printf '%s\n' "$out" | grep -v -e '^.. devshell/vendor/' -e '^$' || true)
+          if [ -n "$out" ]; then echo "::error::The tests created or changed files in the repository:"; printf '%s\n' "$out"; exit 1; fi
