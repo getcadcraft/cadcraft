@@ -1,0 +1,9 @@
+name: gv-added
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  x:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hello
