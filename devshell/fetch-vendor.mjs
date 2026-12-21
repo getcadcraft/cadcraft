@@ -49,7 +49,7 @@ export async function fetchVendor({ only = null, quiet = false, oracles = false 
           fs.mkdirSync(path.dirname(f), { recursive: true });
           fs.writeFileSync(f + '.part', buf); fs.renameSync(f + '.part', f);
           fetched++;
-        } catch (e) { failed.push(`${lib}/${v.version}/${rel}: ${e.message}`); }
+        } catch (e) { failed.push(`${lib}/${v.version}/${rel}: ${e.message}${e.cause ? ` (${e.cause.code || e.cause.message || e.cause})` : ''}`); }
       }
     };
     await Promise.all(Array.from({ length: 6 }, worker));

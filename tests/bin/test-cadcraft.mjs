@@ -6984,9 +6984,12 @@ function fixtureItem(version = 1, wide = 2286) {
 {
   // dwg/: byte-identical copies of the cc-dwg reader and writer files (node tools/dwg-test/writer-sync.mjs cadcraft)
   {
-    const { CADCRAFT_FILES: READER_FILES } = await import(pathToFileURL(path.join(ROOT, 'tools/dwg-test/writer-sync.mjs')).href);
+    const { CADCRAFT_FILES: READER_FILES, APP_OWNED } = await import(pathToFileURL(path.join(ROOT, 'tools/dwg-test/writer-sync.mjs')).href);
+    // Files the app owns in its own dwg/ folder (writer-sync.mjs APP_OWNED: the sync never removes them) are not extras. Same list as the tool's, so the two cannot disagree again.
+    const OWNED = APP_OWNED['public_html/assets/apps/cadcraft/dev/dwg'] || [];
     const differ = READER_FILES.filter((f) => !fs.existsSync(path.join(APP, 'dwg', f)) || !fs.readFileSync(path.join(ROOT, 'lib/dwg', f)).equals(fs.readFileSync(path.join(APP, 'dwg', f))));
-    const extra = fs.existsSync(path.join(APP, 'dwg')) ? fs.readdirSync(path.join(APP, 'dwg')).filter((f) => f.endsWith('.js') && !READER_FILES.includes(f)) : [];
+    const extra = fs.existsSync(path.join(APP, 'dwg')) ? fs.readdirSync(path.join(APP, 'dwg')).filter((f) => f.endsWith('.js') && !READER_FILES.includes(f) && !OWNED.includes(f)) : [];
+    ok(OWNED.length > 0 && OWNED.every((f) => fs.existsSync(path.join(APP, 'dwg', f))), 'dwg/ still holds the files the app owns there (' + OWNED.join(', ') + ')');
     ok(!differ.length && !extra.length, 'dwg/ holds byte-identical copies of the ' + READER_FILES.length + ' lib/dwg files the reader and writer need', [...differ.map((f) => 'differs: ' + f), ...extra.map((f) => 'not needed: ' + f)].join(', ') + (differ.length + extra.length ? ' (node tools/dwg-test/writer-sync.mjs cadcraft)' : ''));
     const man = JSON.parse(fs.readFileSync(path.join(APP, 'manifest.json'), 'utf8'));
     const src = ['manifest.json', 'ui.inc', 'cadcraft.js', 'libpanel.js', 'dwg-import.js'].map((f) => fs.readFileSync(path.join(APP, f), 'utf8')).join('\n');

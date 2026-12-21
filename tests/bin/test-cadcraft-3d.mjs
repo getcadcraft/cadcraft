@@ -86,7 +86,11 @@ const KERNEL = fs.existsSync(KERNEL_LIST) ? JSON.parse(fs.readFileSync(KERNEL_LI
     .filter((f) => /from 'three'/.test(fs.readFileSync(path.join(APP, f), 'utf8')));
   ok(!threeUsers.length, 'only the views (m3d/view3d.js, ws3d.js) import three.js', threeUsers.join(', '));
   const man = JSON.parse(fs.readFileSync(path.join(APP, 'manifest.json'), 'utf8'));
-  ok(man.imports?.three === '/assets/vendor/three/current/three.module.js', 'the manifest maps "three" to the vendored three.js');
+  // The shipped manifest pins the exact version (as it does for every other library); the 'current' alias is the same file.
+  // Either way it must be the version that is vendored here: read it from the folder 'current' points at.
+  const threeDir = path.join(ROOT, 'public_html/assets/vendor/three');
+  const threeNow = fs.existsSync(path.join(threeDir, 'current')) ? path.basename(fs.realpathSync(path.join(threeDir, 'current'))) : null;
+  ok(!!threeNow && [`/assets/vendor/three/${threeNow}/three.module.js`, '/assets/vendor/three/current/three.module.js'].includes(man.imports?.three), 'the manifest maps "three" to the vendored three.js', `manifest: ${man.imports?.three}, vendored: ${threeNow}`);
   // cadcraft.js and the modules its init() sections moved to (0.11 PERF.71 round two: cadui-*.js)
   const main = ['cadcraft.js', ...fs.readdirSync(APP).filter((f) => /^cadui-.*\.js$/.test(f)).sort()].map((f) => fs.readFileSync(path.join(APP, f), 'utf8')).join('\n');
   ok(/import\('\.\/ws3d\.js'\)/.test(main) && !/^import .*ws3d/m.test(main), 'cadcraft.js loads the 3D view lazily (import() on first open)');
