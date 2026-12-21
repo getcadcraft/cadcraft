@@ -59,6 +59,8 @@ jobs:
           set -euo pipefail
           sudo useradd -m -s /bin/bash sandbox
           sudo chown -R sandbox: .
+          # The runner's home is closed to other users. Let the sandbox user pass through to this folder (no listing).
+          d="$PWD"; while [ "$d" != "/" ]; do sudo chmod o+x "$d"; d=$(dirname "$d"); done
           sudo -n unshare --net -- bash -c '
             ip link set lo up
             exec setpriv --reuid=sandbox --regid=sandbox --init-groups --no-new-privs \
