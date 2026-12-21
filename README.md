@@ -1,4 +1,4 @@
-<img src="screenshots/icon.svg" alt="" width="64" height="64">
+<img src="screenshots/icon.svg" alt="" width="64" height="64"> 
 
 # CadCraft
 
@@ -50,3 +50,4 @@ npm test                    # the app's tests; libraries are fetched by exact ve
 ## License
 
 Apache License 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Libraries and their licenses: [THIRD_PARTY.md](THIRD_PARTY.md). Where the code comes from: [PROVENANCE.md](PROVENANCE.md). The names are trademarks; a fork must rename: [TRADEMARKS.md](TRADEMARKS.md).
+
