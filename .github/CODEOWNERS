@@ -8,6 +8,7 @@
 /.github/                 @ddgconsultant
 /package.json             @ddgconsultant
 /package-lock.json        @ddgconsultant
+/devshell/testenv/
 /devshell/*.mjs           @ddgconsultant
 /devshell/*.json          @ddgconsultant
 /devshell/edition*        @ddgconsultant

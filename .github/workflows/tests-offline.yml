@@ -39,9 +39,10 @@ jobs:
           python-version: '3.12'
       - name: Poppler
         run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      # Libraries by exact version and sha256 (devshell/vendor.json), the test-only reference readers included.
       - name: Fetch libraries (base branch code)
         working-directory: base
-        run: npm run fetch-vendor
+        run: npm run fetch-vendor -- --oracles
       # The pull request as it would be merged, checked out without credentials.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -53,6 +54,11 @@ jobs:
           if [ -L pr/devshell ] || [ ! -d pr/devshell ]; then echo "::error::devshell must be a plain folder"; exit 1; fi
           rm -rf pr/devshell/vendor
           cp -a base/devshell/vendor pr/devshell/vendor
+      # Test packages from the base branch's lockfiles: npm ci with no lifecycle scripts and integrity checked, pip with
+      # --require-hashes and wheels only. Still the runner user, still the network on, still before any pull request
+      # code runs. See devshell/testenv/build.sh for everything it refuses.
+      - name: Test packages (base branch lockfiles, no install scripts, hashes checked)
+        run: bash base/devshell/testenv/build.sh base pr
       - name: npm test, network off, unprivileged user, scratch HOME
         working-directory: pr
         run: |
@@ -64,7 +70,7 @@ jobs:
           sudo -n unshare --net -- bash -c '
             ip link set lo up
             exec setpriv --reuid=sandbox --regid=sandbox --init-groups --no-new-privs \
-              env -i HOME=/home/sandbox PATH="$PATH" CI=1 npm test -- --oracles'
+              env -i HOME=/home/sandbox PATH="$PATH" CI=1 npm test -- --offline --oracles'
       # Asked as the same unprivileged user with the network still off: the tests could have rewritten .git/config,
       # and git runs what a repository's configuration names.
       - name: The tests must not leave new or changed files in the tree
