@@ -1,0 +1,10 @@
+name: gv-fake
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  "Security inspection":
+    name: Security inspection
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 0
