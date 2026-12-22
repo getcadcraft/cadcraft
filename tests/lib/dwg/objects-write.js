@@ -501,7 +501,12 @@ function xrecordBytes(items, r2007) {
       case 'i8': case 'bool': o.RC(v | 0); break;
       case 'i16': o.RS(v | 0); break;
       case 'i32': o.RL(v | 0); break;
-      case 'i64': o.RLL(typeof v === 'bigint' ? v : BigInt(Math.trunc(+v || 0))); break;
+      case 'i64': {
+        // Never round a decimal integer from the reader through Number.
+        const exact = typeof v === 'bigint' || (typeof v === 'string' && /^[+-]?\d+$/.test(v.trim()));
+        o.RLL(exact ? BigInt(v) : BigInt(Math.trunc(+v || 0)));
+        break;
+      }
       case 'hnd': o.RLL(BigInt('0x' + (String(v || '0').replace(/^0x/i, '') || '0'))); break;
       case 'bin': { const hex = String(v || ''); const n = Math.min(255, hex.length >> 1); o.RC(n); for (let i = 0; i < n; i++) o.RC(parseInt(hex.substr(i * 2, 2), 16)); break; }
     }

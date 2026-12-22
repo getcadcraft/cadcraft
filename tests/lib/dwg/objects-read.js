@@ -1305,7 +1305,13 @@ function xrecordValue(r, code, ctx) {
     case 'i8': return r.RC();
     case 'i16': return r.RS();
     case 'i32': return r.RLs();
-    case 'i64': return r.RLL();
+    case 'i64': {
+      // Signed high word, unsigned low word. Keep large values exact across JSON.
+      const lo = r.RL(), hi = r.RLs();
+      const value = (BigInt(hi) << 32n) | BigInt(lo);
+      const n = Number(value);
+      return Number.isSafeInteger(n) ? n : value.toString();
+    }
     case 'hnd': { const b = r.bytes(8); let v = 0; for (let i = 7; i >= 0; i--) v = v * 256 + b[i]; return v.toString(16).toUpperCase(); }
     case 'bin': { const n = r.RC(); return hexBytes(r.bytes(n)); }
     case 'bool': return r.RC();
