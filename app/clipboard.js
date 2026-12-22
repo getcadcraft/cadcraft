@@ -27,6 +27,7 @@
 
 import { txEntity, mTranslate, mScale, mMul, entityBounds, validBounds, emptyBounds, growPt, prims, normAngle, TAU } from './geom.js';
 import { planCopy, applyCopy, unitWord } from './blockcopy.js';
+import { groupType } from './dwg/objects-read.js';
 import { cleanBp } from './blockparams.js';
 import { t } from './i18n.js';
 import { clipConstraints, readClipConstraints, pasteConstraints } from './gcons.js';
@@ -64,7 +65,7 @@ function plain(e) {
   const c = JSON.parse(JSON.stringify(e));
   delete c.id;
   delete c.field;   // a view label's link names a viewport by id (WL.11): a copy is plain text
-  for (const k of Object.keys(c)) if (k.startsWith('_')) delete c[k];
+  for (const k of Object.keys(c)) if (k.startsWith('_') && k !== '_dwgXrecords') delete c[k];
   return c;
 }
 const randomId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -73,7 +74,7 @@ const randomId = () => Math.random().toString(36).slice(2, 10) + Date.now().toSt
  * The clipboard contents for these objects. Viewports stay on their sheet (counted in `skipped`).
  * `base` = a picked base point (COPYBASE); without one, PASTECLIP uses the copy's extents.
  */
-export function makeClip(doc, ids, { base = null } = {}) {
+export function makeClip(doc, ids, { base = null, cut = false } = {}) {
   const ents = [], entIds = [];
   let skipped = 0;
   for (const id of ids) {
@@ -102,8 +103,13 @@ export function makeClip(doc, ids, { base = null } = {}) {
   const keep = (e) => !((e.type === 'insert') && !have.has(e.block));
   const clean = (e) => { if (e.type === 'dim' && e.block && !have.has(e.block)) { const c = { ...e }; delete c.block; return c; } return e; };
   const top = ents.filter(keep).map(clean);
-  for (const b of blocks) b.entities = b.entities.filter(keep).map(clean);
-  if (!top.length) return null;
+  const complete = e => keep(e) && !(e.type === 'dim' && e.block && !have.has(e.block));
+  for (const b of blocks) {
+    if (cut && !b.entities.every(complete)) return null;
+    b.entities = b.entities.filter(keep).map(clean);
+  }
+  // The cut commands delete the selection on success. Never accept a partial copy.
+  if (!top.length || (cut && !ents.every(complete))) return null;
   const used = new Set(['0']);
   for (const e of top) used.add(e.layer || '0');
   for (const b of blocks) { for (const e of b.entities) used.add(e.layer || '0'); for (const d of b.attdefs || []) used.add(d.layer || '0'); }
@@ -128,7 +134,51 @@ export function makeClip(doc, ids, { base = null } = {}) {
 class Bad extends Error {}
 const fail = (m) => { throw new Bad(m); };
 
-function checker() {
+// The only reader-owned field allowed through shared storage. The generic
+// checker already bounded the tree. Never accept source handles or raw bytes.
+const recordEntities = new Set(['point', 'line', 'arc', 'circle', 'ellipse', 'poly']);
+function validPair(pair) {
+  if (!Array.isArray(pair) || pair.length !== 2) return false;
+  const [code, v] = pair;
+  if (!Number.isInteger(code) || code === 1005) return false;
+  const integer = (lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+  switch (groupType(code)) {
+    case 'str': return typeof v === 'string' && v.length <= 65535;
+    case 'bin': return typeof v === 'string' && v.length <= 510 && /^(?:[0-9a-f]{2})*$/i.test(v);
+    case 'pt3': return v && Object.keys(v).length === 3 && [v.x, v.y, v.z].every(Number.isFinite);
+    case 'dbl': return Number.isFinite(v);
+    case 'bool': return v === 0 || v === 1;
+    case 'i8': return integer(0, 255);
+    case 'i16': return integer(-32768, 32767);
+    case 'i32': return integer(-2147483648, 2147483647);
+    case 'i64':
+      if (Number.isSafeInteger(v)) return true;
+      if (typeof v !== 'string' || v.length > 20 || !/^-?(0|[1-9][0-9]*)$/.test(v)) return false;
+      return BigInt.asIntN(64, BigInt(v)) === BigInt(v);
+    default: return false;
+  }
+}
+
+function validRecords(dict) {
+  const shape = (o, fields) => o && typeof o === 'object' && !Array.isArray(o) &&
+    Object.keys(o).every(k => fields.includes(k)) &&
+    (o.cloning === undefined || (Number.isInteger(o.cloning) && o.cloning >= 0 && o.cloning <= 5)) &&
+    (o.ownerReactor === undefined || typeof o.ownerReactor === 'boolean');
+  if (!shape(dict, ['records', 'hardOwner', 'cloning', 'ownerReactor']) ||
+      ![undefined, true, false, 0, 1].includes(dict.hardOwner) ||
+      !Array.isArray(dict.records) || !dict.records.length) return false;
+  const names = new Set();
+  for (const r of dict.records) {
+    if (!shape(r, ['name', 'data', 'cloning', 'ownerReactor']) ||
+        typeof r.name !== 'string' || !r.name || r.name.length > 255 || /^ACAD_/i.test(r.name) ||
+        /[\x00-\x1f]/.test(r.name) || r.name === '__proto__' || BAD_KEYS.has(r.name) || names.has(r.name.toUpperCase()) ||
+        !Array.isArray(r.data) || !r.data.every(validPair)) return false;
+    names.add(r.name.toUpperCase());
+  }
+  return true;
+}
+
+function checker(includeRecords) {
   let nodes = 0;
   const num = (v, what) => {
     if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > CLIP_LIMITS.coord) fail(t('clip.bad.number', { what }));
@@ -139,20 +189,21 @@ function checker() {
     return { x: num(v.x, what), y: num(v.y, what) };
   };
   /** Any other field: numbers, strings, booleans, null, and small nested objects/arrays of those. */
-  const value = (v, depth, what) => {
+  const value = (v, depth, what, record = false) => {
     if (++nodes > CLIP_LIMITS.nodes) fail(t('clip.clipboard_holds_too_much'));
     if (v === null || typeof v === 'boolean') return v;
-    if (typeof v === 'number') return num(v, what);
+    // Record values can exceed the geometric coordinate limit. Check their DXF types below.
+    if (typeof v === 'number') return record && Number.isFinite(v) ? v : num(v, what);
     if (typeof v === 'string') { if (v.length > CLIP_LIMITS.text) fail(t('clip.bad.long', { what })); return v; }
     if (depth > CLIP_LIMITS.depth) fail(t('clip.bad.deep', { what }));
-    if (Array.isArray(v)) return v.map((x) => value(x, depth + 1, what));
+    if (Array.isArray(v)) return v.map((x) => value(x, depth + 1, what, record));
     if (typeof v === 'object') {
       const proto = Object.getPrototypeOf(v);
       if (proto !== Object.prototype && proto !== null) fail(t('clip.bad.plain', { what }));
       const out = {};
       for (const k of Object.keys(v)) {
         if (!KEY_RE.test(k) || BAD_KEYS.has(k)) fail(t('clip.bad.field', { what, field: String(k).slice(0, 40) }));
-        out[k] = value(v[k], depth + 1, what + '.' + k);
+        out[k] = value(v[k], depth + 1, what + '.' + k, record);
       }
       return out;
     }
@@ -187,6 +238,13 @@ function checker() {
     const out = {};
     for (const k of Object.keys(e)) {
       if (k === 'id' || k === 'type' || k === 'layer' || k === 'color') continue;
+      if (k === '_dwgXrecords') {
+        if (!includeRecords) continue;
+        const dict = value(e[k], 1, what, true);
+        if (!recordEntities.has(e.type) || !validRecords(dict)) fail(t('clip.bad.field.entity', { what, field: k }));
+        out[k] = dict;
+        continue;
+      }
       if (!KEY_RE.test(k) || BAD_KEYS.has(k)) fail(t('clip.bad.field.entity', { what, field: String(k).slice(0, 40) }));
       out[k] = k === 'attrs' || k === 'attloc' ? tagged(e[k], what + ' ' + k) : value(e[k], 1, what + ' ' + k);
     }
@@ -250,7 +308,7 @@ function checker() {
 }
 
 /** Validate clipboard contents (a JSON string or an object). → { clip } | { error } */
-export function readClip(input) {
+export function readClip(input, { includeRecords = true } = {}) {
   try {
     let v = input;
     if (typeof v === 'string') {
@@ -260,7 +318,7 @@ export function readClip(input) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) fail(t('clip.clipboard_not_readable'));
     if (v.format !== CLIP_FORMAT) fail(t('clip.clipboard_does_not_hold'));
     if (v.version !== CLIP_VERSION) fail(t('clip.clipboard_was_written_another'));
-    const C = checker();
+    const C = checker(includeRecords);
     if (!Array.isArray(v.entities) || !v.entities.length) fail(t('clip.clipboard_holds_no_objects'));
     const blocksIn = v.blocks === undefined ? [] : v.blocks;
     const layersIn = v.layers === undefined ? [] : v.layers;
@@ -343,13 +401,25 @@ export function readClip(input) {
 // The clipboard: this tab's copy + the browser's storage (so another tab can paste)
 
 export class Clipboard {
-  constructor(storage = null) { this.storage = storage; this.mem = null; }
+  constructor(storage = null) { this.storage = storage; this.mem = null; this.localOnly = false; }
   /** Keep a copy. → { shared }: false when the browser would not store it (too big, private window). */
   put(clip) {
     this.mem = clip;
+    this.localOnly = true;
     if (!this.storage) return { shared: false };
-    try { this.storage.setItem(CLIP_KEY, JSON.stringify(clip)); return { shared: true }; }
-    catch { try { this.storage.removeItem?.(CLIP_KEY); } catch { /* nothing to do */ } return { shared: false }; }
+    try {
+      const raw = JSON.stringify(clip);
+      // A local snapshot can exceed the shared format's limits. Keep it in
+      // memory and report the existing local-only warning instead of sharing a broken clip.
+      const hasRecords = e => !!e._dwgXrecords;
+      if ((clip.entities.some(hasRecords) || clip.blocks?.some(b => b.entities.some(hasRecords))) && readClip(raw).error) {
+        this.storage.removeItem?.(CLIP_KEY);
+        return { shared: false };
+      }
+      this.storage.setItem(CLIP_KEY, raw);
+      this.localOnly = false;
+      return { shared: true };
+    } catch { try { this.storage.removeItem?.(CLIP_KEY); } catch { /* nothing to do */ } return { shared: false }; }
   }
   /** The newest copy: this tab's, or one another tab put in storage since. → { clip } | { error } | {} */
   get() {
@@ -358,7 +428,10 @@ export class Clipboard {
     if (raw) {
       // always read through readClip, even when it looks like this tab's own: anyone can change storage
       const r = readClip(raw);
-      if (r.clip && (!this.mem || r.clip.id === this.mem.id || r.clip.time >= this.mem.time)) return r;
+      // If storage refused both write and removal, its previous value can
+      // have the same timestamp as the cut. Only a newer copy may supersede it.
+      if (r.clip && (!this.mem || r.clip.time > this.mem.time ||
+          (!this.localOnly && (r.clip.id === this.mem.id || r.clip.time === this.mem.time)))) return r;
       if (r.error && !this.mem) return r;
       if (r.error) return { clip: this.mem, warning: r.error };
     }
@@ -429,7 +502,10 @@ export const pasteMatrix = (dx, dy, s = 1) => (s === 1 ? mTranslate(dx, dy) : mM
 
 /** Add the copy to doc's open space, scaled (pasteScale) and then moved by dx, dy (inside doc.change). */
 export function pasteClip(doc, clip, dx = 0, dy = 0) {
-  const src = { entities: clip.entities, blocks: clip.blocks, layers: clip.layers, meta: { units: clip.units } };
+  // defineBlock shallow-copies its members. Isolate records on every paste.
+  const blocks = clip.blocks.map(b => !b.entities.some(e => e._dwgXrecords) ? b : ({ ...b, entities: b.entities.map(e =>
+    e._dwgXrecords ? { ...e, _dwgXrecords: structuredClone(e._dwgXrecords) } : e) }));
+  const src = { entities: clip.entities, blocks, layers: clip.layers, meta: { units: clip.units } };
   const plan = planCopy(doc, src, { refs: true });
   const r = applyCopy(doc, src, plan, 'keep');
   // layers the top-level objects use (applyCopy adds the ones inside blocks)

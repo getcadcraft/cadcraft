@@ -2010,8 +2010,8 @@ def('LASER', ['LASERCUT'], async (c) => { if (c.engine.host.laserPanel) await c.
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 
 /** Put the objects on the clipboard. → true when something was copied. */
-function toClipboard(c, ids, base = null) {
-  const clip = makeClip(c.doc, ids, { base });
+function toClipboard(c, ids, base = null, cut = false) {
+  const clip = makeClip(c.doc, ids, { base, cut });
   if (!clip) { c.print(ids.size ? t('cmd.copy.nothing_there_can_copied') : t('cmd.copy.nothing_selected')); return false; }
   const { shared } = c.engine.clipboard.put(clip);
   c.host.systemCopy?.(c.doc, ids, clip);   // ORS2.5: also an SVG and a PNG on the system clipboard (clipexport-ui.js)
@@ -2032,7 +2032,7 @@ def('COPYCLIP', [], async (c) => {
 def('CUTCLIP', [], async (c) => {
   const ids = await c.select(t('cmd.cutclip.select_objects_cut'));
   if (!ids.size) return;
-  if (!toClipboard(c, ids)) return;
+  if (!toClipboard(c, ids, null, true)) return;
   c.doc.change('CUTCLIP', () => { for (const id of ids) if (c.doc.get(id)?.type !== 'viewport') c.doc.remove(id); });
   c.host.setSelection(new Set());
 }, { helpKey: 'cmd.cutclip.cut_objects_clipboard_ctrl' });
@@ -2047,7 +2047,7 @@ def('COPYBASE', [], async (c) => {
 def('CUTBASE', [], async (c) => {   // MW.190: CUTCLIP with COPYBASE's picked point
   const base = await c.point(t('cmd.stretch.base'));
   const ids = await c.select(t('cmd.cutclip.select_objects_cut'));
-  if (!ids.size || !toClipboard(c, ids, base)) return;
+  if (!ids.size || !toClipboard(c, ids, base, true)) return;
   c.doc.change('CUTBASE', () => { for (const id of ids) if (c.doc.get(id)?.type !== 'viewport') c.doc.remove(id); });
   c.host.setSelection(new Set());
 }, { helpKey: 'cmd.cutbase.help' });
