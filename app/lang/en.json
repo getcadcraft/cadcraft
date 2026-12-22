@@ -13347,6 +13347,7 @@
   "toolbar.dimrebuild": "Rebuild dimensions from loose pieces",
   "dimreb.title": "Rebuild dimensions",
   "dimreb.help": "DIMREBUILD (DIMRB): loose lines, arrow heads and numbers, from an imported PDF or an exploded drawing, become dimensions again. It looks at the selection, or with nothing selected the whole space, and lists what it finds to check first. Angular and ordinate dimensions, tolerances and numbers drawn as outlines are not found.",
+  "dimreb.help.v2": "DIMREBUILD (DIMRB): loose lines, arrow heads and numbers, from an imported PDF or an exploded drawing, become dimensions again. It looks at the selection, or with nothing selected the whole space, and lists what it finds to check first. Angular and ordinate dimensions are read too. Tolerances and numbers drawn as outlines are not found.",
   "dimreb.none": "No dimensions found in loose pieces ({looked} objects looked at).",
   "dimreb.found": "{n} found ({kinds}), {doubtful} doubtful.",
   "dimreb.capped": "Only the first {n} objects were looked at.",

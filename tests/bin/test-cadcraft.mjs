@@ -8799,9 +8799,10 @@ section('Text to diagram: Mermaid, PlantUML, D2, a from-to list → blocks and c
 {
   const Dg = await load('diagram.js');
   await load('diagram-cmd.js');
-  // 0.14 SZ.7: the P&ID and Electrical symbols reach diagram.js through the registry while those add-ons are on (the loader does it in the app); here the add-ons' own sets are registered
+  // 0.14 SZ.7: the P&ID and Electrical symbols reach diagram.js through the registry while those add-ons are on (the loader does it in the app); here copies of the add-ons' own sets are registered (tools/addons-test/symbolsets: the add-ons themselves are not in the app's folder since 0.16)
   const Reg = await load('addon-registry.js');
-  const offSets = [Reg.registerSymbolSet('pid', (await load('addons/pid/lib/symbolset.js')).symbolSet), Reg.registerSymbolSet('el', (await load('addons/electrical/lib/symbolset.js')).symbolSet)];
+  const symSet = async (id) => (await import(pathToFileURL(path.join(ROOT, 'tools/addons-test/symbolsets', id, 'symbolset.js')).href)).symbolSet;
+  const offSets = [Reg.registerSymbolSet('pid', await symSet('pid')), Reg.registerSymbolSet('el', await symSet('electrical'))];
   const sig = (r) => r.graph.edges.map((e) => e.from + '>' + e.to + (e.label ? '[' + e.label + ']' : '') + (e.arrow !== 'end' ? ':' + e.arrow : '') + (e.dashed ? ':d' : '')).join(' ');
   let r = Dg.parseDiagram('flowchart LR\n A[Start] --> B{Is it?}\n B -->|Yes| C(Do it) --> D([End])\n B -- No --> A\n A & C -.-> D\n classDef x fill:#fff\n %% a comment');
   ok(r.ok && r.format === 'mermaid' && r.graph.dir === 'LR' && r.graph.nodes.map((n) => n.id + ':' + n.label + ':' + n.shape).join('|') === 'A:Start:rect|B:Is it?:diamond|C:Do it:round|D:End:round', 'Mermaid: ids, labels and shapes ([ ] { } ( ) ([ ])), the direction', JSON.stringify(r.graph?.nodes));
