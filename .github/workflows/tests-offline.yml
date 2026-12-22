@@ -1,0 +1,59 @@
+# Runs a pull request's tests with the network switched off, as an unprivileged user.
+#
+# Uses pull_request, not pull_request_target: this job runs the PR's code, so it gets GitHub's fork limits
+# (read-only token, no secrets). A PR could edit this file, but security-audit.yml, which a PR cannot edit,
+# fails any PR that touches .github/.
+name: tests-offline
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests-offline:
+    name: Tests with no network
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Trusted code (base branch) downloads the libraries, with the network on, before any PR code runs.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Poppler
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: Fetch libraries (base branch code)
+        working-directory: base
+        run: npm run fetch-vendor
+      # The PR code: checked out without credentials, from the PR's own commit.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          path: pr
+          persist-credentials: false
+      - name: Libraries into the PR tree
+        run: mkdir -p pr/devshell && cp -a base/devshell/vendor pr/devshell/vendor
+      - name: npm test, network off, unprivileged user, scratch HOME
+        working-directory: pr
+        run: |
+          sudo useradd -m -s /bin/bash sandbox
+          sudo chown -R sandbox: .
+          sudo -n unshare --net -- bash -c '
+            ip link set lo up
+            exec setpriv --reuid=sandbox --regid=sandbox --init-groups --no-new-privs \
+              env -i HOME=/home/sandbox PATH="$PATH" CI=1 npm test -- --oracles'
+      - name: The tests must not leave new or changed files in the tree
+        working-directory: pr
+        run: |
+          out=$(git status --porcelain --untracked-files=all | grep -v 'devshell/vendor' || true)
+          if [ -n "$out" ]; then echo "::error::The tests created or changed files in the repository:"; echo "$out"; exit 1; fi
