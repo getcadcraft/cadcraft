@@ -71,7 +71,7 @@ import { dynSave } from './dyn-blocks.js';
 import { picturePlacement, pictureKey } from './pictures.js';
 import { pdfPlacement, underlayFields } from './pdfmodel.js';   // PDF underlays (0.7 D7.24)
 import { clipPoly, filterOf } from './xclip.js';
-import { keptEntity, linkMleaderLabels } from './dwg-keep.js';   // 0.6.1 FIX-061-SPLINE-MLEADER
+import { keptEntity, linkMleaderLabels, restoreXrecords } from './dwg-keep.js';   // 0.6.1 FIX-061-SPLINE-MLEADER
 import { dimModelFields, dimxItems } from './dims-file.js';   // ORS.6: ordinate, arc length and jogged dimensions; a dimension's extras
 import { toFile, flatten } from './wipeout.js';   // MW.337
 import { ticker, yieldToPage } from './slices.js';   // 0.11 PERF.30: saveDwgAsync
@@ -200,9 +200,14 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   let dimN = 0;
   const docBlockNames = new Set([...(doc.blocks?.keys?.() || [])].map((n) => String(n).toUpperCase()));
 
+  const xrecordObjects = [];
+  let xrecordId = 0x79000000;
+  const xrecordHandle = () => 'CC' + (xrecordId++).toString(16).toUpperCase();
+
   /** One CadCraft entity → cc-dwg model entities (most give one). */
   function conv(e) {
     const out = conv0(e);
+    if (!modelOnly && e._dwgXrecords && out.length === 1) restoreXrecords(out[0], e._dwgXrecords, xrecordObjects, xrecordHandle);
     // the Properties panel's fields without a place of their own (material, hyperlink, annotative, hatch background; dwg-props.js)
     const x = propsXdata(e, { r12: vkey === '2000' });   // R2000 has no transparency: CADCRAFT keeps it (CCTR)
     if (out.length && Object.keys(x).length) out[0].xdata = { ...(out[0].xdata || {}), ...mergeCc(out[0].xdata, x) };
@@ -714,6 +719,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     model.version = ds.version; if (Number.isFinite(ds.maintenance)) model.maintenance = ds.maintenance;
   }
   if (picObjects.length || ovrObjects.length || clipObjects.length || pdfObjects.length) model.objects = [...(model.objects || []), ...picObjects, ...ovrObjects, ...clipObjects, ...pdfObjects];
+  if (xrecordObjects.length) model.objects = [...(model.objects || []), ...xrecordObjects];
   if (tableObjects.length) model.objects = [...(model.objects || []), ...tableObjects];   // ORS.1
   {   // ORS3.1: the named page setups, as PLOTSETTINGS objects in the ACAD_PLOTSETTINGS dictionary (the DXF writer reads model.pageSetups)
     const named = namedForFile(doc, { styleSheetName });

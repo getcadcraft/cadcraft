@@ -881,7 +881,11 @@ function buildModelParts(model, records, ctx, buildErrors) {
         if (H2.defaultEntry) f.defaultEntry = hx(H2.defaultEntry);
         break;
       }
-      case 'XRECORD': f.objids = (H2.objids || []).map(hx); break;
+      case 'XRECORD':
+        f.objids = (H2.objids || []).map(hx);
+        // plain() omits decoder internals. Do not present a prefix as a complete record.
+        if (r._xrecError) f.incompleteData = true;
+        break;
       case 'GROUP': f.entities = (H2.entities || []).map(hx); break;
       case 'LAYOUT': f.block = hx(H2.block); f.viewports = (H2.viewports || []).map(hx); break;
       case 'SORTENTSTABLE': f.ownerBlock = hx(H2.ownerBlock); f.entities = (H2.ents || []).map(hx); f.sortHandles = (r._sort || []).map(hx); break;

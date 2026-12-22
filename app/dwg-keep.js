@@ -121,3 +121,51 @@ export function linkMleaderLabels(model) {
     e.blockLabels = e.blockLabels.map((l) => ({ ...l, attdefHandle: defs.get(String(l.attdefTag || '').toUpperCase()) })).filter((l) => l.attdefHandle);
   }
 }
+
+// Keep self-contained records on simple geometry. Source handles belong to the
+// input database, so neither references nor opaque object bytes may be reused.
+const RECORD_TYPES = new Set(['POINT', 'LINE', 'ARC', 'CIRCLE', 'ELLIPSE', 'LWPOLYLINE']);
+function standaloneRecord(record) {
+  if (!record || typeof record.name !== 'string' || !record.name || /^ACAD_/i.test(record.name)) return false;
+  return Array.isArray(record.data) && record.data.every(pair => {
+    if (!Array.isArray(pair) || pair.length !== 2 || pair[1] == null) return false;
+    const c = pair[0];
+    return Number.isInteger(c) && c !== 105 && !(c >= 320 && c <= 369) &&
+      !(c >= 390 && c <= 399) && c !== 480 && c !== 481 && c !== 1005;
+  });
+}
+
+export function keepXrecords(entity, byHandle) {
+  if (!RECORD_TYPES.has(entity.type)) return null;
+  const dict = byHandle.get(String(entity.extDict));
+  if (dict?.type !== 'DICTIONARY' || dict.owner !== entity.handle || dict.damaged || dict.undecoded) return null;
+  if (dict.extDict || dict.reactors?.some(h => h !== dict.owner)) return null;
+  const records = [];
+  for (const [name, handle] of Object.entries(dict.entries || {})) {
+    const x = byHandle.get(String(handle));
+    if (x?.type !== 'XRECORD' || x.owner !== dict.handle) continue;
+    if (x.damaged || x.undecoded || x.extDict || x.objids?.length || x.incompleteData) continue;
+    if (x.reactors?.some(h => h !== x.owner)) continue;
+    if (!standaloneRecord({ name, data: x.data })) continue;
+    records.push({ name, data: structuredClone(x.data), cloning: x.cloning, ownerReactor: !!x.reactors?.length });
+  }
+  return records.length ? { records, hardOwner: dict.hardOwner, cloning: dict.cloning, ownerReactor: !!dict.reactors?.includes(dict.owner) } : null;
+}
+
+// Give each saved copy its own owner chain. The DWG writer remaps these
+// temporary model handles to the destination file's handles.
+export function restoreXrecords(entity, kept, objects, next) {
+  if (!RECORD_TYPES.has(entity.type) || entity.extDict || !Array.isArray(kept?.records)) return;
+  const records = kept.records.filter(standaloneRecord);
+  if (!records.length) return;
+  if (!entity.handle) entity.handle = next();
+  const entries = Object.create(null);
+  entity.extDict = next();
+  objects.push({ type: 'DICTIONARY', handle: entity.extDict, owner: entity.handle,
+    reactors: kept.ownerReactor ? [entity.handle] : undefined, hardOwner: kept.hardOwner, cloning: kept.cloning, entries });
+  for (const { name, data, cloning, ownerReactor } of records) {
+    const handle = next();
+    entries[name] = handle;
+    objects.push({ type: 'XRECORD', handle, owner: entity.extDict, reactors: ownerReactor ? [entity.extDict] : undefined, data, cloning });
+  }
+}
