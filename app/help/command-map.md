@@ -16,7 +16,7 @@ The few that are not the same, or not built:
 - **TABLE** is not built; {{cmd:XREF}}, {{cmd:SPLINE}} and {{cmd:WBLOCK}} are.
 - A routine's own commands (AutoLISP `C:NAME`) show up after you load it with {{cmd:APPLOAD}}; they are not listed here.
 
-## All commands (513)
+## All commands (520)
 
 | Command | Short names | What it does |
 |---|---|---|
@@ -161,7 +161,7 @@ The few that are not the same, or not built:
 | `DIMOVERRIDE` | `DOV`, `DIMOVER` | Override dimension variables on selected dimensions without changing their style; Clear puts the style back (DOV) |
 | `DIMRADIUS` | `DRA`, `DIMRAD` | Radius of an arc or circle |
 | `DIMREASSOCIATE` | `DRE`, `DIMREASSOC` | Tie a dimension's points to objects, so it follows and measures again when they move (DRE) |
-| `DIMREBUILD` | `DIMRB` | DIMREBUILD (DIMRB): loose lines, arrow heads and numbers, from an imported PDF or an exploded drawing, become dimensions again. It looks at the selection, or with nothing selected the whole space, and lists what it finds to check first. Linear, aligned, radius, diameter, angular and ordinate dimensions are read; tolerances and numbers drawn as outlines are not found. |
+| `DIMREBUILD` | `DIMRB` | DIMREBUILD (DIMRB): loose lines, arrow heads and numbers, from an imported PDF or an exploded drawing, become dimensions again. It looks at the selection, or with nothing selected the whole space, and lists what it finds to check first. Angular and ordinate dimensions are read too. Tolerances and numbers drawn as outlines are not found. |
 | `DIMSCALE` |  | Dimension setting: Overall scale (sizes × this) |
 | `DIMSPACE` |  | Even spacing between parallel dimensions, measured from a base dimension (0 lines them up, Auto is twice the text height) |
 | `DIMSTYLE` | `DST`, `DDIM`, `D` | Make, change, set current, delete, apply and compare named dimension styles (the dialog; -DIMSTYLE on the command line) |
@@ -267,6 +267,7 @@ The few that are not the same, or not built:
 | `LAYTRANS` | `LTR` | Translate the layers of a drawing to a standard: pair them, or load a saved map; objects move, emptied layers go |
 | `LAYUNISO` |  | Turn back on the layers LAYISO turned off |
 | `LAYWALK` |  | Step through the layers of the drawing, one at a time, in a small window; the drawing is not changed unless you ask |
+| `LEADER` | `LEAD` | Leader: an arrowhead, a line with bends and a note (LEAD) |
 | `LEGACYTEXT` | `TEXTTOUNICODE`, `VNTEXT` | Converts text typed with old Vietnamese fonts (TCVN3 / ABC fonts such as .VnTime, and VNI fonts such as VNI-Times) to Unicode. Such text is already shown as it reads; this rewrites it for good, with a count and one undo step. |
 | `LENGTHEN` | `LEN` | Lengthen or shorten lines, arcs and polylines: by an amount, a percentage, to a total, or by dragging (LEN) |
 | `LIBRARY` | `LIB` | The library panel: place items, check for updates, credits |
@@ -292,6 +293,7 @@ The few that are not the same, or not built:
 | `MLEADERALIGN` | `MLA` | Line multileaders up with one of them along a direction, at equal spacing, or distributed between two points (MLA) |
 | `MLEADERCOLLECT` | `MLC` | Collect several multileaders into one: their blocks in a row or a column, or their notes one under the other (MLC) |
 | `MLEADEREDIT` | `MLE` | Add leader lines to a multileader or remove them; switch its content between text and a block (MLE) |
+| `MLEADERSTYLE` | `MLS` | Multileader styles: named styles for multileaders (MLS) |
 | `MLEDIT` |  | Clean up where two multilines cross or meet: crosses, tees and a corner (MLEDIT) |
 | `MLINE` |  | Draw parallel lines together, joined at the corners. |
 | `MOCORO` |  | Move, copy, rotate and scale the same objects in one command (MOCORO) |
@@ -329,8 +331,10 @@ The few that are not the same, or not built:
 | `PASTEBLOCK` |  | PASTEBLOCK: paste what you copied as one block. The block gets a name of its own; RENAME gives it yours. |
 | `PASTECLIP` |  | Paste the clipboard: it follows the cursor, click where it goes (Ctrl+V) |
 | `PASTEORIG` |  | Paste the clipboard at the coordinates it was copied from (Ctrl+Shift+V) |
+| `PASTESPEC` | `PA` | PASTESPEC (PA): list what the clipboard holds (CadCraft objects, vector drawing, DXF drawing, text, table cells, picture) and paste the one you choose. |
 | `PBEXPORT` | `PBX` | PBEXPORT: save a block and its parameters as a Library item file. |
 | `PBLOCK` | `PARAMBLOCK`, `PBK` | PBLOCK: say what a block's parameters do. Add actions (stretch, move, rotate, scale, mirror, array, polar array), grips, size tables and the values a parameter takes. Make the parameters first with BPARAMS. |
+| `PBTABLE` | `SIZETABLE`, `LOOKUPTABLE` | PBTABLE: open the block's size tables (lookup tables) as grids. Add rows and columns, edit the values; a reference of the block then lists the rows. |
 | `PDF` |  | Give CadCraft the PDF files the drawing's underlays use |
 | `PDFADJUST` |  | Fade, contrast, monochrome or switch off a PDF underlay |
 | `PDFATTACH` | `PDFATT` | Attach a PDF page as an underlay (PDFATTACH) |
@@ -475,6 +479,8 @@ The few that are not the same, or not built:
 | `TXTRECOVER` | `TXTREC` | TXTRECOVER: turn lettering drawn as lines and arcs back into text you can edit |
 | `TXTTEACH` |  | TXTTEACH: select the lines of one letter and type which letter it is |
 | `UCS` |  | Your own coordinate system: an origin and an X axis (origin, Z angle, 3point, OBject, Previous, World, NAmed, and Face on the 3D tab). Points you type, ortho, polar tracking, the grid and new text follow it; the view turns so its X axis is level. Nothing in the drawing moves. |
+| `UCSICON` |  | Show or hide the UCS icon and choose where it sits: at the UCS origin (Origin) or in the corner (Noorigin), and whether you can click it to move or turn the UCS by its grips (Selectable). The choice is kept with the app's settings, not with the drawing. |
+| `UCSMAN` | `UC` | Opens the UCS manager: the saved coordinate systems, to set current, save, rename or delete. |
 | `UNDO` | `U` | Undo the last command |
 | `UNGROUP` |  | UNGROUP: take groups apart. Select objects of the groups, or give a Name. The objects stay in the drawing. |
 | `UNION` | `UNI` | Join solids into one (3D), or 2D regions into one region |
