@@ -39,7 +39,8 @@ import { cleanScaleList, noteAnnoMulti } from './anno-scale-cad.js';   // ORS.26
 export function trWord(tr) {
   if (tr === 'ByBlock') return 0x01000000;
   if (!Number.isFinite(tr)) return undefined;
-  const alpha = Math.round(255 * (1 - Math.max(0, Math.min(90, tr)) / 100));
+  // AutoCAD rounds down (50 % = 127, 51 % = 124): so the value that comes back is the one it wrote
+  const alpha = Math.floor(255 * (1 - Math.max(0, Math.min(90, tr)) / 100) + 1e-9);
   return (0x02000000 | alpha) >>> 0;
 }
 /** A DXF 440 word or a cc-dwg transparency ({ byLayer } | { byBlock } | { alpha 0–255 } | the raw word) → tr or undefined. */

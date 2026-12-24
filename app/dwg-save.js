@@ -267,7 +267,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
         if (ole && modelOnly) { note('ole'); return [{ ...base, type: 'OLE2FRAME', dxfOle: ole }]; }   // DXF 2000 writes it as an OLE2FRAME again
         if (ole && asOleObject(blk)) {   // read from a DWG: written back as the object, where this reference puts it (moved, turned, copied; an erased one is not written)
           note('ole');
-          return [{ ...base, type: 'OLE2FRAME', flags: ole.dwg.flags, mode: ole.dwg.mode, data: toB64(ole.data) }];
+          return [{ ...base, ...(ole.dwg.acad ? { xdata: { ...(base.xdata || {}), ACAD: ole.dwg.acad } } : {}), type: 'OLE2FRAME', flags: ole.dwg.flags, mode: ole.dwg.mode, lockAspect: ole.dwg.lock | 0, data: toB64(ole.data) }];   // the OLE's ACAD xdata goes back (plot quality)
         }
         if (ole) note('oleFrame');   // an object that came from a DXF (or a block with more drawn in it) is saved as its frame
         const pic = blk ? picturePlacement(e, blk) : null;
@@ -389,7 +389,16 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     if (!rings.length) return [];
     const z = Number.isFinite(e.z) ? e.z : 0;
     const grad = gradOf(e);   // ORS.7: a gradient fill stays a HATCH and carries the format's own gradient record (DWG 2004 and later write it)
-    if (e.solid && rings.length === 1 && rings[0].length <= 4 && !e.wipe && !grad) {
+    // SOLID only for what was a SOLID in the file (sol) or what CadCraft makes that way (dimension and leader arrows, no pattern):
+    // a solid hatch of 3 or 4 corners read from a HATCH stays a HATCH, as it was in AutoCAD
+    const wasSolid = Array.isArray(e.sol) && e.sol.length === 8;
+    if (e.solid && rings.length === 1 && rings[0].length <= 4 && !e.wipe && !grad && (wasSolid || e.pattern === undefined)) {
+      if (wasSolid) {
+        // the corners in the order they came, when the shape did not change: a "bow-tie" SOLID (crossed corners) stays the same in AutoCAD
+        const s = [0, 2, 4, 6].map((k) => ({ x: e.sol[k], y: e.sol[k + 1] }));
+        const same = (p, q) => Math.abs(p.x - q.x) <= 1e-9 * Math.max(1, Math.abs(p.x)) && Math.abs(p.y - q.y) <= 1e-9 * Math.max(1, Math.abs(p.y));
+        if (rings[0].every((p) => s.some((q) => same(p, q))) && s.every((q) => rings[0].some((p) => same(p, q)))) return [{ ...base, type: 'SOLID', points: s.map((q) => P(q.x, q.y, z)), ...(z ? { elevation: z } : {}) }];
+      }
       const [a, b, c, d = c] = rings[0];
       return [{ ...base, type: 'SOLID', points: [P(a.x, a.y, z), P(b.x, b.y, z), P(d.x, d.y, z), P(c.x, c.y, z)], ...(z ? { elevation: z } : {}) }];   // SOLID corners run 1, 2, 4, 3
     }
@@ -397,8 +406,11 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     // of several apart areas (a street's crossings, one object) showed one area in AutoCAD and the rest not at all (its Outer style
     // fills from external loops only); CadCraft, which fills even-odd, showed them all.
     const inRing = (q, r) => { let c = false; for (let a = 0, b = r.length - 1; a < r.length; b = a++) { const p1 = r[a], p2 = r[b]; if ((p1.y > q.y) !== (p2.y > q.y) && q.x < ((p2.x - p1.x) * (q.y - p1.y)) / (p2.y - p1.y) + p1.x) c = !c; } return c; };
-    const inner = (i) => { const r = rings[i], b = r.find((p) => p.x !== r[0].x || p.y !== r[0].y) || r[0], q = { x: (r[0].x + b.x) / 2, y: (r[0].y + b.y) / 2 }; return rings.some((o, j) => j !== i && inRing(q, o)); };   // a point on its first edge of some length
-    const loops = rings.map((r, i) => ({ flags: i === 0 || !inner(i) ? 1 : 0, polyline: { closed: true, vertices: r.map((p) => ({ x: p.x, y: p.y, bulge: 0 })) } }));
+    // Only a LARGER loop can contain another. A zero-area loop (out and back along a line) or a thin sliver touching
+    // the big loop "contained" its edge point, the big loop became an island and AutoCAD (Outer style) filled nothing.
+    const area = rings.map((r) => { let s = 0; for (let a = 0, b = r.length - 1; a < r.length; b = a++) s += (r[b].x - r[a].x) * (r[b].y + r[a].y); return Math.abs(s / 2); });
+    const inner = (i) => { const r = rings[i], b = r.find((p) => p.x !== r[0].x || p.y !== r[0].y) || r[0], q = { x: (r[0].x + b.x) / 2, y: (r[0].y + b.y) / 2 }; return rings.some((o, j) => j !== i && area[j] > area[i] * (1 + 1e-9) && inRing(q, o)); };   // a point on its first edge of some length
+    const loops = rings.map((r, i) => ({ flags: !inner(i) ? 1 : 0, polyline: { closed: true, vertices: r.map((p) => ({ x: p.x, y: p.y, bulge: 0 })) } }));
     const more = { ...(z ? { elevation: z } : {}), style: ISLAND[e.island] ?? 0 };   // island detection (P.7): normal 0, outer 1, ignore 2
     if (e.solid) return [{ ...base, type: 'HATCH', pattern: 'SOLID', solid: true, loops, ...more, ...(grad ? { gradient: toRecord(grad) } : {}) }];
     const lines = patternLines(e);
@@ -484,6 +496,14 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
 
   // the view centre in display coordinates: the model point turned by the twist (geom.js vpDcsCentre, CAD-TWIST-SAVE)
   const dcsOf = (e) => { const q = vpDcsCentre(e.cx, e.cy, Number.isFinite(e.tw) ? e.tw : 0); return P(q.x, q.y); };
+  // the view target (DXF 17) as it came from the file: the same view, but AutoCAD aligns hatch patterns from it
+  // (with the target at 0, 0 and the centre compensated, hatch lines came out shifted in AutoCAD)
+  const viewOf = (e) => {
+    const t = Array.isArray(e.tgt) && e.tgt.length >= 2 && e.tgt.every(Number.isFinite) ? e.tgt : null;
+    if (!t) return { viewCenter: dcsOf(e), viewTarget: P(0, 0) };
+    const q = vpDcsCentre(e.cx - t[0], e.cy - t[1], Number.isFinite(e.tw) ? e.tw : 0);
+    return { viewCenter: P(q.x, q.y), viewTarget: P(t[0], t[1]) };
+  };
   /** A sheet's viewport → VIEWPORT (paper units; the model view at its centre and scale). */
   function viewport(e, base, id = 0) {
     // status (DXF 90): 0x8060 as AutoCAD writes it; + 16384 display locked, + 131072 viewport off (P.7)
@@ -496,7 +516,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     const vclip = clipXdata(e);   // ORS.16: the outline, as extended data on the VIEWPORT
     const vadj = [...adjXdata(e), ...vp3dXdata(e)];   // MW.87: "CCADJ:…" in CADCRAFT's own extended data; MW.504: "CCVP3D:…" the 3D view and style
     const vx = vclip || vadj.length ? { ...(base.xdata || {}), ...(vclip || {}), ...(vadj.length ? { CADCRAFT: [...(base.xdata?.CADCRAFT || []), ...vadj.map((s) => [1000, s])] } : {}) } : null;
-    return { ...base, ...(vx ? { xdata: vx } : {}), ...(vh ? { handle: vh } : {}), ...(Number.isFinite(e.tw) && e.tw ? { twist: e.tw } : {}), type: 'VIEWPORT', ...(e.view && e.view !== 'plan' ? { viewDirection: (([a, b, c]) => ({ x: a, y: b, z: c }))(viewDirectionOf(e)), renderMode: renderModeOf(e) } : {}), center: P(e.x, e.y), width: e.w, height: e.h, viewCenter: dcsOf(e), viewTarget: P(0, 0), viewHeight: e.h / (e.s > 0 ? e.s : 1), id, status, ...(frz.length ? { frozenLayers: frz } : {}) };
+    return { ...base, ...(vx ? { xdata: vx } : {}), ...(vh ? { handle: vh } : {}), ...(Number.isFinite(e.tw) && e.tw ? { twist: e.tw } : {}), type: 'VIEWPORT', ...(e.view && e.view !== 'plan' ? { viewDirection: (([a, b, c]) => ({ x: a, y: b, z: c }))(viewDirectionOf(e)), renderMode: renderModeOf(e) } : {}), center: P(e.x, e.y), width: e.w, height: e.h, ...viewOf(e), viewHeight: e.h / (e.s > 0 ? e.s : 1), id, status, ...(frz.length ? { frozenLayers: frz } : {}) };
   }
 
   for (const b of doc.blocks.values()) {
@@ -605,8 +625,11 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     spaces.push({ name: i ? '*Paper_Space' + (i - 1) : '*Paper_Space', record, base: P(0, 0), entities: ents });
     layouts.push({
       name: L.name, tabOrder: i + 1, block: record,
-      paper: { name: p.key || (inch ? 'Custom_(' + p.w + '_x_' + p.h + '_Inches)' : 'Custom_(' + p.w + '_x_' + p.h + '_MM)'), w: p.w * mm, h: p.h * mm,
+      paper: { ...sheetMedia(p, mm), w: p.w * mm, h: p.h * mm,
         units: inch ? 0 : 1, rotation: 0, plotType: 5, scaleType: 16, scale: 1, left: 0, bottom: 0, right: 0, top: 0,
+        // where the paper sits on the layout (DXF 148/149): AutoCAD draws the paper from here. With 0, 0 the paper of a layout
+        // whose corner is not 0, 0 showed shifted from the title frame in AutoCAD (and a Layout plot cut the drawing)
+        imageOrigin: { x: -p.x0 * mm, y: -p.y0 * mm },
         ...(L.plotStyle ? { styleSheet: styleSheetName(L.plotStyle) } : {}), ...(psSheet(L)?.paper || {}) },
       ...(psSheet(L) ? { plotFlags: psSheet(L).plotFlags } : {}),
       limits: { min: { x: p.x0, y: p.y0 }, max: { x: p.x0 + p.w, y: p.y0 + p.h } }, insbase: P(0, 0),
@@ -773,6 +796,19 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   }
   Object.assign(out, { version: vkey, notes: [...notes, ...own], counts: { ...report.counts, ...counts }, top });
   return { bytes, report: out };
+}
+
+/**
+ * A layout's paper as AutoCAD names it: the source file's (printer and paper name, when the size is the same), else
+ * "UserDefinedMetric (1200.00 x 594.00MM)" (the name AutoCAD gives a custom size), never CadCraft's internal key
+ * ("cust:A1 1200x594") nor a size with float noise (1000.0000000000011). → { name, printer? }
+ */
+function sheetMedia(p, mm) {
+  const w = p.w * mm, h = p.h * mm;
+  const near = (a, b) => Number.isFinite(a) && Math.abs(a - b) < 0.01;
+  if (p.media && ((near(p.mediaW, w) && near(p.mediaH, h)) || (near(p.mediaW, h) && near(p.mediaH, w)))) return { name: p.media, ...(p.device ? { printer: p.device } : {}) };
+  const f = (v) => v.toFixed(2);
+  return { name: p.unit === 'in' ? 'User (' + f(p.w) + ' x ' + f(p.h) + ' Inches)' : 'UserDefinedMetric (' + f(w) + ' x ' + f(h) + 'MM)' };
 }
 
 /** A closed ring's distinct corners (the repeated closing point dropped). */

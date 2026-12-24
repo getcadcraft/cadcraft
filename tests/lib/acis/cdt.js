@@ -171,7 +171,10 @@ export function cdt(xy, rings) {
       // a convex quad c, ea, d, eb: flip to c–d
       if (!(orient(ea, d, c) > epsA && orient(d, eb, c) > epsA)) { queue.push([p, q]); continue; }
       flip(t, k);
-      E = edgeSet();
+      // only the two flipped triangles changed: rebuilding the whole edge map on every flip took minutes on a solid with many
+      // points (saving and drawing froze CadCraft)
+      E.delete(ea * 4294967296 + eb); E.delete(eb * 4294967296 + ea);
+      for (const s of [t, u]) for (let j = 0; j < 3; j++) E.set(V[s * 3 + j] * 4294967296 + V[s * 3 + (j + 1) % 3], s * 3 + j);
       if (crosses(a, b, c, d)) queue.push(c < d ? [c, d] : [d, c]);
     }
     fixed.add(ek(a, b));

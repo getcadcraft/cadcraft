@@ -180,6 +180,29 @@ if (!isMainThread) {
     }
     // a small round (the torus tube) gets few facets under a sag limit, many under an angle limit
     ok(tris('torus', { angle: 90, sag: 0.1 }).triangles < tris('torus', { angle: 5 }).triangles / 2, 'a sag limit asks fewer facets of a small round than an angle limit');
+    // a long thin round corner (a quarter cylinder, radius 3 mm, 5.6 m, like the corner of an aluminium profile): along
+    // the axis the face is straight, so with only the angle set the rows are no finer than 1/64 of the size; it used to be hundreds of thousands of
+    // triangles per face, and opening / saving a drawing with such solids froze
+    {
+      const r = 0.003, h = 5.6;
+      const P = { o: [0, 0, 0], a: [r, 0, 0], b: [0, r, 0], O: [0, 0, h], A: [r, 0, h], B: [0, r, h] };
+      const st = (u, v) => ({ v0: u, v1: v, curve: F.straight(P[u], P[v].map((x, k) => x - P[u][k])), t0: 0, t1: 1 });
+      const edges = { oa: st('o', 'a'), bo: st('b', 'o'), OA: st('O', 'A'), BO: st('B', 'O'), oO: st('o', 'O'), aA: st('a', 'A'), bB: st('b', 'B'),
+        ab: { v0: 'a', v1: 'b', curve: F.ellipse([0, 0, 0], [0, 0, 1], [r, 0, 0]), t0: 0, t1: Math.PI / 2 },
+        AB: { v0: 'A', v1: 'B', curve: F.ellipse([0, 0, h], [0, 0, 1], [r, 0, 0]), t0: 0, t1: Math.PI / 2 } };
+      const E = (e, rev) => ({ e, rev });
+      const faces = [
+        { surface: F.plane([0, 0, 0], [0, 0, -1], [1, 0, 0]), loops: [[E('bo', true), E('ab', true), E('oa', true)]] },
+        { surface: F.plane([0, 0, h], [0, 0, 1], [1, 0, 0]), loops: [[E('OA', false), E('AB', false), E('BO', false)]] },
+        { surface: F.plane([0, 0, 0], [0, -1, 0], [1, 0, 0]), loops: [[E('oa', false), E('aA', false), E('OA', true), E('oO', true)]] },
+        { surface: F.plane([0, 0, 0], [-1, 0, 0], [0, 1, 0]), loops: [[E('bo', false), E('oO', false), E('BO', true), E('bB', true)]] },
+        { surface: F.cone([0, 0, 0], [0, 0, 1], [r, 0, 0], 1, 0, 1), loops: [[E('ab', false), E('bB', false), E('AB', true), E('aA', true)]] }];
+      const wedge = F.solid({ faces, edges, points: P, version: 700 });
+      for (const q of [undefined, 'normal']) {
+        const t0 = Date.now(), thin = readAcis(wedge.sat(), q ? { quality: q } : {});
+        ok(thin.drawn === thin.faces && thin.faces === 5 && thin.triangles < 5000 && Date.now() - t0 < 5000, `long thin round corner (${q || 'default'}): ${thin.triangles} triangles, ${thin.drawn} of ${thin.faces} faces`);
+      }
+    }
     // the triangle limit: stepped down, nothing dropped
     {
       const fine = tris('torus', 'fine').triangles, lim = tris('torus', 'fine', { maxTriangles: 8000 });

@@ -987,8 +987,10 @@ const DXF_ENTITY = Object.assign(Object.create(null), {
       return { ...sp, ...base };
     } },
   "SOLID"(type, g, follow, rep, ctx, base, xd, cc, pt) { {
-      const c = solidOutline([[10, 20], [11, 21], [12, 22], [13, 23]].map(([a, b]) => [num(g, a), num(g, b)]));
-      return { type: 'hatch', ...base, solid: true, loops: [[...c.flat(), ...c[0]]] };
+      const raw = [[10, 20], [11, 21], [12, 22], [13, 23]].map(([a, b]) => [num(g, a), num(g, b)]);
+      const c = solidOutline(raw);
+      const sol = raw.every((q) => Number.isFinite(q[0]) && Number.isFinite(q[1])) ? raw.flat() : null;   // the corners as they came (dwg-save.js)
+      return { type: 'hatch', ...base, solid: true, loops: [[...c.flat(), ...c[0]]], ...(sol ? { sol } : {}) };
     } },
   "HATCH"(type, g, follow, rep, ctx, base, xd, cc, pt) { {
       const loops = hatchLoops(g, rep);

@@ -548,6 +548,16 @@ await section('An OLE object that cached a metafile that draws: drawn on screen,
   // unchanged save: the object once, the same bytes, nothing of the drawing exploded
   const out = oleOf(saveDwg(doc, { version: '2018' }).bytes);
   ok(out.length === 1 && same(out[0].data, bytes) && out[0].space === '*Model_Space', 'saved: one OLE2FRAME with the very same bytes', String(out.length));
+  {   // the OLE's DXF 73 byte and ACAD xdata (OLEBEGIN…OLEEND) come back as they were: with 0 AutoCAD plotted the picture inverted
+    const acad = [[1000, 'OLEBEGIN'], [1070, 70], [1070, 1], [1070, 71], [1070, 1], [1070, 41], [1040, 71.5], [1000, 'OLEEND']];
+    const m2 = readDwg(writeDwg({ header: {}, tables: { layers: [{ name: '0' }] }, blocks: [
+      { name: '*Model_Space', entities: [{ type: 'OLE2FRAME', handle: 'C1', layer: '0', flags: 2, mode: 1, lockAspect: 1, xdata: { ACAD: acad }, data: b64(bytes) }] },
+      { name: '*Paper_Space', record: 'P1', entities: [] }], layouts: [{ name: 'Model', tabOrder: 0 }] }, { version: 'AC1032' }).bytes);
+    const d2 = new Doc(); d2.load(importDwg(m2, { versionTag: 'AC1032' }));
+    const o2 = readDwg(saveDwg(d2, { version: '2018' }).bytes).blocks.flatMap((b) => b.entities).find((e) => e.type === 'OLE2FRAME');
+    ok(o2?.lockAspect === 1, 'saved: the OLE keeps its DXF 73 byte (1)', String(o2?.lockAspect));
+    ok(JSON.stringify(o2?.xdata?.ACAD) === JSON.stringify(acad), 'saved: the OLE keeps its ACAD xdata (OLEBEGIN … OLEEND)', JSON.stringify(o2?.xdata?.ACAD));
+  }
   const re = readDwg(saveDwg(doc, { version: '2018' }).bytes);
   ok(!re.blocks.some((b) => /^\*O\d/.test(b.name)) && !['LINE', 'TEXT', 'MTEXT', 'HATCH', 'LWPOLYLINE', 'INSERT'].some((k) => re.report.counts[k]), 'saved: no line, text or hatch of the drawn metafile is written as drawing content', JSON.stringify(re.report.counts));
   // moved: the same object at its new place, still drawn
