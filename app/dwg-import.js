@@ -57,7 +57,7 @@ import { pictureBlock } from './pictures.js';   // 0.5 WL.14
 import { oleParts, oleCorners, fromB64 } from './ole.js';
 import { clipFromFilter, cellClip } from './xclip.js';   // 0.5 WL.16
 import { planMatrix, toPlan, isFlipped, isTilted, extOf } from './ocs.js';   // 0.6 DF.1: objects in their own coordinate system
-import { keepFrom } from './dwg-keep.js';   // 0.6.1: SPLINE / MULTILEADER kept for Save
+import { keepFrom, keepXrecords } from './dwg-keep.js';   // 0.6.1: SPLINE / MULTILEADER kept for Save
 import { dimFromModel, dimxApply } from './dims-file.js';   // ORS.6: ordinate, arc length and jogged dimensions; a dimension's extras
 import { mleaderFromModel } from './mleader-file.js';   // ORS.15: multileaders with several leader lines or a block stay editable
 import { sortOrderOf } from './sortents.js';   // ORS.4: another program's saved draw order
@@ -605,6 +605,10 @@ function* importSteps(db, { versionTag = '' } = {}) {
   function convert(e) {
     const c = withProps(tagFromXdata(inPlan(convertBase(e), e), e.xdata), e);
     const one = Array.isArray(c) ? c[0] : c;
+    if (e.extDict && one && !Array.isArray(c)) {
+      const kept = keepXrecords(e, objByH);
+      if (kept) one._dwgXrecords = kept;
+    }
     if (tagGroups && one && typeof one === 'object') tagGroups(one, e.handle);   // ORS.8
     if (one && (e.type === 'SPLINE' || e.type === 'MULTILEADER' || e.type === 'MLEADER')) {   // 0.6.1: saved back as it came unless edited (dwg-keep.js)
       const k = keepFrom(e, db, one);

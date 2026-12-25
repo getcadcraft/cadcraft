@@ -327,6 +327,8 @@ export class Doc {
     const ent = { color: null, ...e, layer: e.layer ?? this.current.layer };
     ent.id = this.nextId++;
     if (this.stableKeys) ent.key = newKey();   // a copy (...e) never shares its original's key
+    // A copy must not share mutable dictionary values with the source or its undo history.
+    if (ent._dwgXrecords) ent._dwgXrecords = structuredClone(ent._dwgXrecords);
     delete ent.handle;   // nor the handle its original came with from a DXF (FX.240); the next DXF save gives it one
     if (!this.layers.has(ent.layer)) ensureLayer(this, ent.layer);   // MW.71: a layer made for a kind of object takes the look its table holds
     map.set(ent.id, ent);

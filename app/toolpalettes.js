@@ -60,7 +60,8 @@ export function moveItem(list, from, to) {
 /** A tool's definitions checked as a clipboard copy is. → { def } | { error } */
 export function checkDef(block, def) {
   if (!def || typeof def !== 'object' || typeof block !== 'string' || !Array.isArray(def.blocks)) return { error: 'shape' };
-  const r = readClip({ format: CLIP_FORMAT, version: CLIP_VERSION, units: def.units, blocks: def.blocks, layers: def.layers, entities: [{ type: 'insert', block, x: 0, y: 0, layer: '0' }] });
+  // Reusable tools must not export drawing-specific records from block members.
+  const r = readClip({ format: CLIP_FORMAT, version: CLIP_VERSION, units: def.units, blocks: def.blocks, layers: def.layers, entities: [{ type: 'insert', block, x: 0, y: 0, layer: '0' }] }, { includeRecords: false });
   if (r.error) return { error: r.error };
   return { def: { blocks: r.clip.blocks, layers: r.clip.layers, units: r.clip.units } };
 }
