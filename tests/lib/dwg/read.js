@@ -845,7 +845,7 @@ function buildModelParts(model, records, ctx, buildErrors) {
         plotType: p.plotType, scaleType: p.scaleType, scaleFactor: p.scaleFactor, plotScale: p.drawingUnits ? p.realWorldUnits / p.drawingUnits : undefined,
         realWorldUnits: p.realWorldUnits,
         drawingUnits: p.drawingUnits, origin: p.origin, pageSetupName: p.pageSetupName, printer: p.printer,
-        styleSheet: p.styleSheet, flags: p.flags, windowMin: p.windowMin, windowMax: p.windowMax,
+        styleSheet: p.styleSheet, flags: p.flags, windowMin: p.windowMin, windowMax: p.windowMax, imageOrigin: p.imageOrigin,
       },
       limits: { min: r.limMin, max: r.limMax }, insbase: r.insBase, extents: { min: r.extMin, max: r.extMax },
       ucs: { origin: r.ucsOrigin, xAxis: r.ucsXAxis, yAxis: r.ucsYAxis }, elevation: r.elevation,

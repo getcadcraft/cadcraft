@@ -663,5 +663,5 @@ function plotSettings(w, f0, enc, p, flags, paper) {
   w(46, f(p.origin?.x || 0)); w(47, f(p.origin?.y || 0)); w(48, f(p.windowMin?.x || 0)); w(49, f(p.windowMin?.y || 0));
   w(140, f(p.windowMax?.x || 0)); w(141, f(p.windowMax?.y || 0)); w(142, f(p.realWorldUnits ?? 1)); w(143, f(p.drawingUnits ?? 1));
   w(70, flags); w(72, p.units ?? p.paperUnits ?? (paper ? 1 : 0)); w(73, p.rotation ?? 0); w(74, p.plotType ?? (paper ? 5 : 0)); w(7, enc(p.styleSheet || ''));
-  w(75, p.scaleType ?? (paper ? 16 : 0)); w(147, f(p.scale ?? p.scaleFactor ?? 1)); w(148, '0.0'); w(149, '0.0');
+  w(75, p.scaleType ?? (paper ? 16 : 0)); w(147, f(p.scale ?? p.scaleFactor ?? 1)); w(148, f(p.imageOrigin?.x || 0)); w(149, f(p.imageOrigin?.y || 0));   // where the paper sits on the layout
 }

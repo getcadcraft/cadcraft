@@ -14,7 +14,7 @@
 import { ucsFromAxes } from './ucs.js';
 import { limitsFromHeader } from './limits.js';   // 0.8 D8.2
 import { cleanScales } from './scales.js';
-import { TAU, normAngle, dist, vpModelCentre, solidOutline } from './geom.js';
+import { TAU, normAngle, dist, vpModelCentre, solidOutline, entityBounds, validBounds } from './geom.js';
 import { mtextPlain, mtextRich } from './dxf.js';
 import { fromFile as splineFromFile } from './spline.js';
 import { unescapeText } from './dxf-decode.js';
@@ -338,9 +338,16 @@ function* importSteps(db, { versionTag = '' } = {}) {
     if (pp && !limitsHold(paper, l.extents)) paper = { ...paper, ...pp };   // limits AutoCAD never set (12 × 9) that miss the sheet: the paper its plot settings name
     if (own && own.w > 0 && own.h > 0) paper = { unit: own.unit, x0: own.x0, y0: own.y0, w: own.w, h: own.h };
     else if (!(paper.w > 0 && paper.h > 0)) paper = firstVp ? { ...paper, x0: firstVp.x - firstVp.w / 2, y0: firstVp.y - firstVp.h / 2, w: firstVp.w, h: firstVp.h } : { ...paper, x0: 0, y0: 0, w: inch ? 11 : 297, h: inch ? 8.5 : 210 };
+    paper = paperWhereAcad(paper, l, inch ? 25.4 : 1, () => drawnBox(list, blocks));
     const std = matchPaper(paper.w, paper.h, paper.unit);
     if (own?.key && std?.key === own.key) paper.key = own.key;
     else if (std) paper.key = std.key;
+    // the file's printer and paper name, written back as they were (AutoCAD finds the paper by its name);
+    // the names CadCraft used to write ("cust:…", "Custom_(1000.0000000000011_x_…)") are not kept
+    const media = String(l.paper?.name || '').trim(), dev = String(l.paper?.printer || '').trim();
+    if (media && !/^cust:/i.test(media) && !/^Custom_\(\d+\.\d{5,}/.test(media) && l.paper.w > 0 && l.paper.h > 0) {
+      Object.assign(paper, { media: media.slice(0, 255), mediaW: l.paper.w, mediaH: l.paper.h, ...(dev && !/^none_device$/i.test(dev) ? { device: dev.slice(0, 255) } : {}) });
+    }
     const ss = String(l.paper?.styleSheet || '').trim();   // the plot style table its page setup names (another program's "x.ctb")
     return { name: l.name || 'Layout', paper, entities: list, ...(ss ? { plotStyle: ss.slice(0, 64) } : {}) };
   });
@@ -542,7 +549,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
     const data = fromB64(e.data);
     if (!oleCorners(data)) { oleUnplaced.add(e); return null; }
     const name = freeName('*O');
-    const { block, insert, picture, pictures, vector } = oleParts({ data, dwg: { flags: e.flags | 0, mode: e.mode | 0 } }, name);
+    const { block, insert, picture, pictures, vector } = oleParts({ data, dwg: { flags: e.flags | 0, mode: e.mode | 0, lock: e.lockAspect | 0, acad: xdataOf(e.xdata, 'ACAD') } }, name);
     blocks.push(block);
     if (picture) olePictures.set(picture.key, picture);
     for (const pc of pictures || []) olePictures.set(pc.key, pc);
@@ -715,7 +722,9 @@ function* importSteps(db, { versionTag = '' } = {}) {
       case 'SOLID': case 'TRACE': {
         const p = e.points || [];   // DXF order: the outline runs 1, 2, 4, 3
         const c = solidOutline(p.map((q) => q && [q.x, q.y]));
-        return { type: 'hatch', ...base, solid: true, loops: [[...c.flat(), ...c[0]]] };
+        // sol: the four corners as they came, to write the SOLID back unchanged (dwg-save.js)
+        const sol = p.length === 4 && p.every((q) => q && Number.isFinite(q.x) && Number.isFinite(q.y)) ? p.flatMap((q) => [q.x, q.y]) : null;
+        return { type: 'hatch', ...base, solid: true, loops: [[...c.flat(), ...c[0]]], ...(sol ? { sol } : {}) };
       }
       case 'HATCH': {
         const loops = hatchLoops(e);
@@ -788,6 +797,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
         const mc = vpModelCentre(dc, t, Number.isFinite(e.twist) ? e.twist : 0);   // the view centre is turned by the twist (DCS)
         const vp = { type: 'viewport', ...base, x: c.x, y: c.y, w: e.width, h: e.height, cx: mc.x, cy: mc.y, s };
         if (Number.isFinite(e.twist) && Math.abs(e.twist) > 1e-12) vp.tw = e.twist;   // a twisted view (DR.8: viewportMatrix turns it)
+        if (Number.isFinite(t.x) && Number.isFinite(t.y) && (t.x || t.y)) vp.tgt = [t.x, t.y];   // the view target, written back unchanged (dwg-save.js)
         const stt = Number(e.status) >>> 0;   // status flags (P.7): 16384 display locked, 131072 off
         if (stt & 16384) vp.locked = true;
         if (stt & 131072) vp.on = false;
@@ -1126,6 +1136,38 @@ export function plotPaper(p, inch) {
   }
   return { w, h, x0: (wn.x + wx.x) / 2 - w / 2, y0: (wn.y + wx.y) / 2 - h / 2 };
 }
+/**
+ * The paper where AutoCAD shows it. AutoCAD puts a layout's paper at −(paper image origin, DXF 148/149, in mm), not at
+ * the limits nor at CadCraft's own record. A file saved by an older CadCraft (origin 0, 0) and then edited in AutoCAD may
+ * have its frame dragged to where AutoCAD showed the paper; CadCraft opened the paper somewhere else. When the two
+ * positions disagree, the one that covers more of the layout's content wins: the extents AutoCAD writes on save or, in a
+ * file saved by CadCraft (which does not write them), the box of the layout's objects, measured only then (`box`).
+ */
+function paperWhereAcad(paper, l, mm, box) {
+  const io = l.paper?.imageOrigin;
+  if (!io || !Number.isFinite(io.x) || !Number.isFinite(io.y) || !(paper.w > 0 && paper.h > 0)) return paper;
+  const x0 = -io.x / mm, y0 = -io.y / mm;
+  if (Math.abs(x0 - paper.x0) < 0.5 / mm && Math.abs(y0 - paper.y0) < 0.5 / mm) return paper;
+  const ok = (a, b) => a && b && [a.x, a.y, b.x, b.y].every((v) => Number.isFinite(v) && Math.abs(v) < 1e15) && b.x > a.x && b.y > a.y;
+  let a = l.extents?.min, b = l.extents?.max;
+  if (!ok(a, b) && box) { const d = box(); if (d) { a = { x: d.minX, y: d.minY }; b = { x: d.maxX, y: d.maxY }; } }
+  if (!ok(a, b)) return paper;
+  const cover = (px, py) => Math.max(0, Math.min(b.x, px + paper.w) - Math.max(a.x, px)) * Math.max(0, Math.min(b.y, py + paper.h) - Math.max(a.y, py));
+  const area = (b.x - a.x) * (b.y - a.y);
+  return cover(x0, y0) > cover(paper.x0, paper.y0) + 0.01 * area ? { ...paper, x0, y0 } : paper;
+}
+
+/** The box of what is drawn on the layout (objects already converted), or null. */
+function drawnBox(list, blocks) {
+  const map = new Map(blocks.map((k) => [k.name, k]));
+  const b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  for (const e of list) {
+    let eb; try { eb = entityBounds(e, map); } catch { continue; }
+    if (validBounds(eb)) { b.minX = Math.min(b.minX, eb.minX); b.minY = Math.min(b.minY, eb.minY); b.maxX = Math.max(b.maxX, eb.maxX); b.maxY = Math.max(b.maxY, eb.maxY); }
+  }
+  return validBounds(b) ? b : null;
+}
+
 /** Do the layout's limits hold what is drawn on it (its extents)? No extents: they stand. */
 function limitsHold(paper, ext) {
   if (!(paper.w > 0 && paper.h > 0)) return false;

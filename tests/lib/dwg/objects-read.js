@@ -1152,7 +1152,7 @@ DECODERS.OLE2FRAME = (r, h, rec, ctx) => {
     for (let i = 0; i < bytes.length; i++) bytes[i] = r.RC();
     rec.data = bytes;
   } else r.pos += rec.dataLength * 8;
-  if (ctx.ver >= 15) r.RC();
+  if (ctx.ver >= 15) rec.lockAspect = r.RC();   // DXF 73: with 0 instead of the file's value AutoCAD plotted the table black
 };
 DECODERS.OLEFRAME = DECODERS.OLE2FRAME;
 

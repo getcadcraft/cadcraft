@@ -4373,6 +4373,62 @@ section('Properties fields in files (cad-props P.3–P.7, part 2; dwg-props.js)'
     const t = writeDxf2000(d).text.split(/\r?\n/), n92 = []; for (let k = 0; k + 1 < t.length; k++) if (t[k].trim() === '92') n92.push(Number(t[k + 1]) & 1);
     ok(JSON.stringify(n92) === '[1,1,1,0]', 'DXF 2000: the same (group 92)', JSON.stringify(n92));
   }
+  {   // AutoCAD compatibility: a file saved by CadCraft must open the same in AutoCAD
+    // a layout whose corner is not 0, 0: the paper goes in place (148/149 = −corner), without the Model mark (1024), with the name AutoCAD uses
+    const d = new Doc();
+    d.load({ layers: [], blocks: [], entities: [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 10, y2: 10, tr: 40 }],
+      layouts: [{ name: 'A1', paper: { w: 1000, h: 594, unit: 'mm', x0: -147.837, y0: -2.24647, key: 'cust:A1 1000x594' }, entities: [] }] });
+    const BR = await load('dwg/bits-read.js');
+    const Cls = Object.values(BR).find((v) => typeof v === 'function' && v.prototype && v.prototype.ENC), encOrig = Cls.prototype.ENC, words = [];
+    Cls.prototype.ENC = function () { const r = encOrig.call(this); if (r.transparency !== undefined) words.push(r.transparency >>> 0); return r; };
+    let m; try { m = readDwg(saveDwg(d, { version: '2018' }).bytes); } finally { Cls.prototype.ENC = encOrig; }
+    const L = m.layouts.find((l) => l.name === 'A1'), io = L?.paper.imageOrigin;
+    ok(io && Math.abs(io.x - 147.837) < 1e-9 && Math.abs(io.y - 2.24647) < 1e-9, 'DWG: the layout paper sits where the layout starts (148/149 = −corner); with 0, 0 AutoCAD showed the paper shifted from the frame', JSON.stringify(io));
+    ok(L && !(L.paper.flags & 1024) && (L.paper.flags & 512), 'DWG: a layout without the Model mark (1024) and with 512, as AutoCAD layouts', L?.paper.flags);
+    ok(L?.paper.name === 'UserDefinedMetric (1000.00 x 594.00MM)', 'DWG: the paper has the name AutoCAD gives a custom size, not CadCraft internal key', L?.paper.name);
+    ok(words.includes((0x02000000 | 153) >>> 0) && !words.some((w) => (w >>> 24) === 3), 'DWG: transparency written with type 0x02 (AutoCAD ignored 0x03)', words.map((w) => w.toString(16)).join(','));
+    // round trip of a file with its own printer and paper: they come back the same
+    const r = importDwg(m, { versionTag: 'x' });
+    r.layouts[0].paper.media = 'ISO full bleed A1 (841.00 x 594.00 MM)'; r.layouts[0].paper.mediaW = 1000; r.layouts[0].paper.mediaH = 594; r.layouts[0].paper.device = 'DWG To PDF.pc3';
+    const d2 = new Doc(); d2.load(r);
+    const L2 = readDwg(saveDwg(d2, { version: '2018' }).bytes).layouts.find((l) => l.name === 'A1');
+    ok(L2?.paper.name === 'ISO full bleed A1 (841.00 x 594.00 MM)' && L2?.paper.printer === 'DWG To PDF.pc3', 'DWG: the file printer and paper come back as they were when the size did not change', L2?.paper.name + ' / ' + L2?.paper.printer);
+    // a layout saved by an older CadCraft (paper at 0, 0 in AutoCAD) and then edited in AutoCAD: the frame went where AutoCAD
+    // showed the paper; on open, the paper goes where the content is (the extents AutoCAD wrote), not to the old record
+    const DI = await load('dwg-import.js');
+    const mv = readDwg(saveDwg(d, { version: '2018' }).bytes), Lm = mv.layouts.find((l) => l.name === 'A1');
+    Lm.paper.imageOrigin = { x: 0, y: 0 }; Lm.extents = { min: { x: -0.4, y: -0.7, z: 0 }, max: { x: 999.6, y: 593.9, z: 0 } };
+    const pm = DI.importDwg(mv, { versionTag: 'x' }).layouts.find((l) => l.name === 'A1').paper;
+    ok(Math.abs(pm.x0) < 1e-9 && Math.abs(pm.y0) < 1e-9, 'DWG: the paper opens where AutoCAD shows it when the content is there (not where the old CadCraft record said)', pm.x0 + ', ' + pm.y0);
+    Lm.extents = { min: { x: 1e20, y: 1e20, z: 0 }, max: { x: -1e20, y: -1e20, z: 0 } };
+    const pk = DI.importDwg(mv, { versionTag: 'x' }).layouts.find((l) => l.name === 'A1').paper;
+    ok(Math.abs(pk.x0 + 147.837) < 1e-9, 'DWG: with no extents written (a CadCraft file) and nothing on the layout, CadCraft position stays', String(pk.x0));
+    // the same, saved again by the older CadCraft (no extents, origin 0, 0): the box of the layout objects decides
+    const sheetAt = async (x) => {
+      const ds = new Doc();
+      ds.load({ layers: [], blocks: [], entities: [], layouts: [{ name: 'A1', paper: { w: 1000, h: 594, unit: 'mm', x0: -147.837, y0: -2.24647, key: 'cust:A1 1000x594' },
+        entities: [{ type: 'line', layer: '0', x1: x + 5, y1: 5, x2: x + 995, y2: 589 }] }] });
+      const ms = readDwg(saveDwg(ds, { version: '2018' }).bytes), Ls = ms.layouts.find((l) => l.name === 'A1');
+      Ls.paper.imageOrigin = { x: 0, y: 0 }; Ls.extents = { min: { x: 1e20, y: 1e20, z: 0 }, max: { x: -1e20, y: -1e20, z: 0 } };
+      return DI.importDwg(ms, { versionTag: 'x' }).layouts.find((l) => l.name === 'A1').paper;
+    };
+    const pz = await sheetAt(0), pc = await sheetAt(-147.837);
+    ok(Math.abs(pz.x0) < 1e-9 && Math.abs(pz.y0) < 1e-9, 'DWG: with no extents written, the paper goes where the layout objects are (where AutoCAD shows it)', pz.x0 + ', ' + pz.y0);
+    ok(Math.abs(pc.x0 + 147.837) < 1e-9, 'DWG: with no extents written and the objects on CadCraft paper, CadCraft position stays', String(pc.x0));
+    // a hatch with a zero-area loop and a sliver touching the edge: the big loop stays outer (AutoCAD filled nothing)
+    const h = new Doc();
+    h.change('h', () => h.add({ type: 'hatch', layer: '0', pattern: 'ANSI31', pscale: 1, island: 'outer',
+      loops: [[0, 0, 5, 0, 10, 0], [0, 0, 100, 0, 100, 50, 0, 50], [0, 0, 0.001, 0, 0.001, 0.001, 0, 0.001]] }));
+    const hf = (() => { for (const b of readDwg(saveDwg(h, { version: '2018' }).bytes).blocks) for (const e of b.entities || []) if (e.type === 'HATCH') return e.loops.map((l) => l.flags & 1); return null; })();
+    ok(hf && hf[1] === 1 && hf[2] === 0, 'DWG: only a larger loop can contain another, so a zero-area loop does not turn the big one into an island', JSON.stringify(hf));
+    // a bow-tie SOLID (crossed corners) comes back with the corners in file order; a 4-corner solid hatch stays a HATCH
+    const s = new Doc();
+    s.change('s', () => { s.add({ type: 'hatch', layer: '0', solid: true, loops: [[0, 0, 10, 0, 10, 10, 0, 10, 0, 0]], sol: [0, 0, 10, 0, 10, 10, 0, 10] }); s.add({ type: 'hatch', layer: '0', solid: true, pattern: 'SOLID', loops: [[20, 0, 30, 0, 30, 10, 20, 10, 20, 0]] }); });
+    const ents = readDwg(saveDwg(s, { version: '2018' }).bytes).blocks.flatMap((b) => b.entities || []);
+    const so = ents.find((e) => e.type === 'SOLID'), pts = so?.points?.map((q) => [q.x, q.y]);
+    ok(JSON.stringify(pts) === '[[0,0],[10,0],[10,10],[0,10]]', 'DWG: the SOLID comes back with its corners as they came (AutoCAD draws 1-2-4-3)', JSON.stringify(pts));
+    ok(ents.filter((e) => e.type === 'HATCH').length === 1, 'DWG: a 4-corner solid hatch that was a HATCH stays a HATCH');
+  }
   ok(DP.trWord(40) === (0x02000000 | 153) >>> 0 && DP.trFrom(DP.trWord(40)) === 40 && DP.trFrom(DP.trWord('ByBlock')) === 'ByBlock' && DP.trWord(null) === undefined && DP.trFrom({ alpha: 153 }) === 40, 'transparency ↔ the 440 word (40 % = alpha 153), ByBlock, ByLayer');
   {
     // other applications' xdata passes through as e.xd (add-ons, ADDONS-SPEC §7.3): kept, numbers as numbers, written back

@@ -543,7 +543,7 @@ ENC.LAYOUT = (w, r) => {
   w.BD(num(p.realWorldUnits, 1)); w.BD(num(p.drawingUnits, 1));
   w.TV(p.styleSheet || '');
   w.BS(p.scaleType ?? (r.tab ? 16 : 0)); w.BD(num(p.scale, 1));
-  w.BD2(0, 0);
+  w.BD2(num(p.imageOrigin?.x), num(p.imageOrigin?.y));   // where the paper sits on the layout (DXF 148/149)
   if (w.r2004) { w.BS(0); w.BS(2); w.BS(300); }   // shade plot mode, resolution level, custom dpi
   w.TV(r.name);
   w.BL(r.tab | 0); w.BS(r.flags ?? 1);
@@ -593,7 +593,7 @@ ENC.OLE2FRAME = (w, r) => {
   const d = r.data || new Uint8Array(0);
   w.BS(r.oleFlags | 0); w.BS(r.oleMode | 0); w.BL(d.length);
   for (let i = 0; i < d.length; i++) w.RC(d[i]);
-  w.RC(0);
+  w.RC(r.lockAspect & 0xFF);   // DXF 73, as it came from the file (with 0 AutoCAD plotted the picture inverted)
 };
 function corners(w, r) {
   entityCommon(w, r);

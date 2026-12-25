@@ -735,12 +735,15 @@ function curvedFace(surf, loops, fsign, ctx) {
 function faceSteps(surf, qual) {
   const { Q, radStep } = qual;
   const su = surf.scaleU || 1, sv = surf.scaleV || 1;
-  if (Q.legacy) return { stepU: Q.step, stepV: surf.type === 'cone' ? Math.max(Q.step * su * 3, 1e-12) : Q.step };
+  if (Q.legacy) return { stepU: Q.step, stepV: surf.type === 'cone' ? Math.max(Q.step * su * 3, (qual.size || 0) / 64, 1e-12) : Q.step };   // along the axis: see below
   if (surf.type === 'cone') {
     // v is a length: a grid of one arc step when a distance or an edge is asked for (so no facet leaps over rim points)
     const stepU = radStep(su, 1.3, 2);
     // (with the angle alone, three arc steps as before: nothing is promised about the distance then)
     let v = Math.max(stepU * su * (qual.sagAbs > 0 || Q.maxEdge > 0 ? 1 : 3), 1e-12);
+    // along the axis the face is straight: more rows add no accuracy. With only the angle set, a minimum step of 1/64 of the
+    // solid's size — a 5.6 m profile with 3 mm round corners became millions of triangles (opening, drawing and saving froze)
+    if (!(qual.sagAbs > 0) && !(Q.maxEdge > 0) && qual.size > 0) v = Math.max(v, qual.size / 64);
     if (Q.maxEdge > 0) v = Math.min(v, Q.maxEdge / 2);
     return { stepU, stepV: v };
   }
@@ -843,7 +846,7 @@ function makeConsistent(T, faceOf, edges, key) {
     l.push(i / 3);
   }
   for (const l of und.values()) if (l.length !== 2) return false;
-  const nf = faceOf.length ? Math.max(...faceOf) + 1 : 0;
+  let nf = 0; for (let i = 0; i < faceOf.length; i++) if (faceOf[i] + 1 > nf) nf = faceOf[i] + 1;   // no spread: with millions of triangles it overflowed the stack
   const flipF = new Int8Array(nf).fill(0);   // 0 unknown, 1 keep, -1 flip
   const dirOf = (t, a, b) => { for (let k = 0; k < 3; k++) if (T[t * 3 + k] === a && T[t * 3 + (k + 1) % 3] === b) return 1; return -1; };
   const trisOf = new Map();

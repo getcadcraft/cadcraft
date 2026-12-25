@@ -592,6 +592,22 @@ export function olePicture(data) {
  * a DXF gives them (upper left, lower right). `o.dwg` ({ flags, mode }) marks an object read from a DWG.
  * → { block, insert, picture (the preview as doc.pictures wants it) | null }
  */
+/**
+ * The "ACAD" xdata AutoCAD attaches to an OLE (OLEBEGIN … OLEEND: plot quality, original size…), as it came, to write
+ * back. Only [code, number|text] pairs.
+ */
+export function oleAcadXd(list) {
+  if (!Array.isArray(list) || !list.length || list.length > 256) return null;
+  const out = [];
+  for (const it of list) {
+    if (!Array.isArray(it) || it.length < 2) return null;
+    const c = +it[0], v = it[1];
+    if (!Number.isInteger(c) || c < 1000 || c > 1071 || !((typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 255))) return null;
+    out.push([c, v]);
+  }
+  return out[0]?.[1] === 'OLEBEGIN' ? out : null;
+}
+
 export function oleParts(o, name) {
   const data = o.data instanceof Uint8Array ? o.data : new Uint8Array(o.data || []);
   let c = oleCorners(data);
@@ -617,7 +633,7 @@ export function oleParts(o, name) {
   const drawn = vec && vec.entities.length ? vec : null;
   const th = Math.max(1e-9, Math.min(h / 6, w / Math.max(6, title.length + 6)));
   const frame = { type: 'poly', layer: '0', color: 0, closed: true, pts: [ll, lr, ur, ul].map((p) => ({ x: p.x, y: p.y, b: 0 })),
-    ole: { data: toB64(data), title, kind: o.kind | 0, tile: o.tile | 0, ...(o.name ? { name: String(o.name) } : {}), ...(o.dwg ? { dwg: { flags: o.dwg.flags | 0, mode: o.dwg.mode | 0 } } : {}) },
+    ole: { data: toB64(data), title, kind: o.kind | 0, tile: o.tile | 0, ...(o.name ? { name: String(o.name) } : {}), ...(o.dwg ? { dwg: { flags: o.dwg.flags | 0, mode: o.dwg.mode | 0, ...(o.dwg.lock ? { lock: o.dwg.lock & 0xFF } : {}), ...(oleAcadXd(o.dwg.acad) ? { acad: oleAcadXd(o.dwg.acad) } : {}) } } : {}) },
     ...(picture ? { pic: { file: picture.key, x: ll.x, y: ll.y, ux: (lr.x - ll.x) / picture.w, uy: (lr.y - ll.y) / picture.w, vx: (ul.x - ll.x) / picture.h, vy: (ul.y - ll.y) / picture.h, w: picture.w, h: picture.h } } : {}) };
   const k = th * 0.4, k2 = th * 0.5;
   const label = { type: 'text', layer: '0', color: 0, x: ll.x + Math.cos(rot) * k - Math.sin(rot) * k2, y: ll.y + Math.sin(rot) * k + Math.cos(rot) * k2, h: th, rot: (rot + 2 * Math.PI) % (2 * Math.PI),
