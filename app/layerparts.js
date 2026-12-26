@@ -6,11 +6,13 @@
  * that then goes off or is frozen is left out of that picture instead of the whole of it being built again, and put back when it
  * comes on: texts, points, fills of a gradient and placed blocks are filtered, lines and fills that share a batch with other
  * layers' are copied without it (glgeom.js cutLayers). view.js has checked first that no object changed since (doc.changedSince).
+ * A run's groups of lines are stacked in the order they were first drawn, which the layer going off can change, so they are put
+ * in the order of the first of each that a layer still showing drew (`firsts`). Where runs and groups begin and end stays as built.
  *
  *   hiddenLayers(doc) → Set of the names of the layers that are off or frozen
  *   layerLook(doc, lockFade) → a string: the layer table as the picture depends on it, apart from which layers show
  *   switched(doc, parts, lockFade) → the picture as the layers are now, or null when it has to be built again
- *     parts = { full (the picture as built), hidden (hiddenLayers then), look (layerLook then), inner, byName (the RunList's) }
+ *     parts = { full (the picture as built), hidden (hiddenLayers then), look (layerLook then), inner, byName, firsts (the RunList's) }
  *
  * Built again: a layer comes on that was not in the picture; the switched layer is in `inner` (objects of other layers' blocks
  * are on it, or it holds a picture); or anything else about the layers changed. The canvas's picture is always built again: its
@@ -46,6 +48,17 @@ export function switched(doc, parts, lockFade = 0) {
   const mixed = [];
   if (off.size) for (const r of full.runs) for (const a of [r.fills, r.lines, r.over]) for (const e of a) if (e.g?.mixed) mixed.push(e);
   const cut = mixed.length ? cutLayers(mixed, ids) : new Map();
+  const { firsts } = parts, at = new Map();   // group → where a layer still showing first drew into it
+  const place = (ord) => {
+    let p = at.get(ord);
+    if (p === undefined) { p = Number.MAX_SAFE_INTEGER; for (const [id, n] of firsts[ord] || []) if (!ids[id] && n < p) p = n; at.set(ord, p); }
+    return p;
+  };
+  /** Groups `a` in that order (`a` itself when they are in it already). Parts of one group keep their order. */
+  const stack = (a) => {
+    for (let i = 1; i < a.length; i++) if (place(a[i].ord) < place(a[i - 1].ord)) return a.slice().sort((x, y) => place(x.ord) - place(y.ord));
+    return a;
+  };
   /** `a` without what the layers that are off drew (`a` itself when that is nothing). */
   const pick = (a) => {
     const b = [];
@@ -58,7 +71,7 @@ export function switched(doc, parts, lockFade = 0) {
     return same ? a : b;
   };
   const runs = !off.size ? full.runs : full.runs.map((r) => {
-    const q = { lines: pick(r.lines), fills: pick(r.fills), masks: pick(r.masks), over: pick(r.over), texts: pick(r.texts), refs: pick(r.refs) };
+    const q = { lines: stack(pick(r.lines)), fills: pick(r.fills), masks: pick(r.masks), over: stack(pick(r.over)), texts: pick(r.texts), refs: pick(r.refs) };
     if (Object.keys(q).every((k) => q[k] === r[k])) return r;   // the same run object: what the card keeps for it stays
     const run = { ...r, ...q, paths: q.lines.filter((e) => e.cls !== undefined) };
     if (q.texts !== r.texts) delete run.cardText;   // glpaint.js's letters for the texts it had

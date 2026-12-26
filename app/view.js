@@ -1204,7 +1204,7 @@ export class View {
     const flat = (k) => layers.length === 1 ? layers[0][k] : layers.flatMap((r) => r[k]);   // the whole picture's batches, in order (tests, perf reports)
     const cache = { version: v, origin, runs: layers, paths: flat('paths'), fills: flat('fills'), texts: flat('texts'), points: list.points, viewports, rays, pictures, pdfs, masks: flat('masks'), over: flat('over'), bounds, ms: performance.now() - t0,
       placed: list.placed, farR: list.farR, t0: list.t0, flatFor, flatAt: flatFor ? performance.now() : 0, segs: list.segs, forms: forms ? forms.stats : null, geo, pages: list.pages, docVersion, pics };
-    if (byLayer) cache.parts = { full: cache, hidden, look, rest: rest0, inner: list.inner, byName: list.byName, at: docVersion };
+    if (byLayer) cache.parts = { full: cache, hidden, look, rest: rest0, inner: list.inner, byName: list.byName, firsts: list.firsts, at: docVersion };
     // PERF.28: the pick grid is kept across edits and takes only the objects they touched (it is built again when the log cannot say which)
     const was = fk ? null : this.caches.get(map);
     if (was?.grid && was.pics === pics) {   // (a reader that arrived since may have changed boxes no edit touched)

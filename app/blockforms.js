@@ -125,6 +125,9 @@ export class RunList {
     // Only with the card (geo): its records say whose they are, so the batches stay as they are without byLayer (glgeom.js tag, cutLayers).
     this.byLayer = !!byLayer && !!geo; this.ly = null; this.lyOf = null; this.markGroups = 0; this.stood = new Set();
     this.inner = this.byLayer ? new Set() : null; this.byName = this.byLayer ? new Map() : null;
+    // byLayer: per group of lines (its `ord`), where each layer first drew into it, so a switch can stack the groups that are left as a
+    // picture built without the layer would (layerparts.js)
+    this.firsts = this.byLayer ? [] : null; this.drawn = 0;
     this.geo = !!geo; this.pages = null;   // geo: batches as records for the card (glgeom.js); pages: where finish() laid them
     this.wantUnder = !!under; this.tix = null;   // under: runs say which earlier texts they lie over; tix: the boxes of the texts so far, by run (BoxIndex)
     this.runs = []; this.run = null; this.points = [];
@@ -168,6 +171,12 @@ export class RunList {
     return k;
   }
   count(n) { this.segs += n; if (this.lyOf) this.lyOf.segs += n; }
+  /** byLayer: the layer drawing now writes into the group `ord`. */
+  seen(ord) {
+    if (!this.firsts) return;
+    const id = this.lyOf ? this.lyOf.id : NO_LAYER, m = this.firsts[ord] ||= new Map();
+    if (!m.has(id)) m.set(id, ++this.drawn);
+  }
   /** byLayer: what goes into batch p now is this layer's (cutLayers takes it out again by that). */
   tag(p) {
     if (!this.byName || p.cv) return;
@@ -249,7 +258,7 @@ export class RunList {
     const vc = this.chunkFor(look, n);
     let p = this.pathNow.get(k);
     if (!p || p.ord !== vc.ord) { p = { path: cv ? new Path2D() : this.mk(false, this.geo ? lookId(c, w, a) : 0), color: c, lw: w, alpha: a, n: 0, cls, look, ly: this.ly, ord: vc.ord, ...(ends ? { cap: o.cap, join: o.join, miter: o.miter } : {}), ...(cv ? { cv: true } : {}) }; this.run.lines.push(p); this.pathNow.set(k, p); }   // VX.8b: with the card, an object's own caps and joins stay a canvas path (`cv`): glpaint.js strokes it on the canvas, in its place in the order
-    this.tag(p);
+    this.tag(p); this.seen(p.ord);
     p.n += n; this.count(n);
     return p;
   }
@@ -323,8 +332,8 @@ export class RunList {
     if (up) {
       const w = Number.isFinite(lw) && lw >= 0 ? lw : -3, a = alphaOf(o), look = color + '|' + w + '|' + a;
       pb = run.over.get(look);
-      if (!pb) run.over.set(look, pb = { path: this.mk(false, this.geo ? lookId(color, w, a) : 0), color, lw: w, alpha: a, n: 0, ly: this.ly });
-      this.tag(pb);
+      if (!pb) run.over.set(look, pb = { path: this.mk(false, this.geo ? lookId(color, w, a) : 0), color, lw: w, alpha: a, n: 0, ly: this.ly, ord: ++this.ordSeq });
+      this.tag(pb); this.seen(pb.ord);
       pb.n += ps.length; this.count(ps.length);
     } else {
       pb = this.pathFor(color, lw, o, ps.length, Math.hypot(box.x1 - box.x0, box.y1 - box.y0));
@@ -442,11 +451,13 @@ export class RunList {
             met.set(look, st = { c: open ? open.n : 0, T: 0, ord, old: open ? open.ord : 0 });
           } else ord = ++this.ordSeq;
           st.T += n; st.ord = ord;
-          run.lines.push({ item, a, b, ord, look, n, ly: this.ly });
+          run.lines.push({ item, a, b, ord, look, n, ly: this.ly }); this.seen(ord);
         }
         for (const [look, st] of met) {
           const all = st.c + st.T, over = all > PATH_SEGS;
-          this.chunkNow.set(look, { ord: over && st.ord === st.old ? ++this.ordSeq : st.ord, n: over ? ((all - 1) % PATH_SEGS) + 1 : all });
+          const full = over && st.ord === st.old, ord = full ? ++this.ordSeq : st.ord;
+          if (full) this.seen(ord);   // (a group's place among the others is where it was opened)
+          this.chunkNow.set(look, { ord, n: over ? ((all - 1) % PATH_SEGS) + 1 : all });
         }
       }
       for (const t of fr.texts) this.textAt(t.color, txEntity(t.e, m), t.alpha);

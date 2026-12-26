@@ -265,6 +265,62 @@ section('a sheet, its own picture and the model through its viewports');
   step('C on', () => d.setLayer('C', { on: true }), false);
 }
 
+section('groups of lines are stacked as a picture built without the layer stacks them');
+{
+  // lines, circles, marks, placed block pieces and lines over a text mask, in six colours on eight layers
+  const d = new Doc();
+  seed = 23;
+  d.change('setup', () => {
+    for (let i = 0; i < 8; i++) d.addLayer({ name: 'L' + i, color: 1 + (i % 6) });
+    const heavy = [];
+    for (let i = 0; i < 260; i++) heavy.push(line('0', (i % 26) * 0.3, Math.floor(i / 26) * 0.3, 0.2, 0.2));
+    d.defineBlock({ name: 'HEAVY', base: { x: 0, y: 0 }, entities: heavy });
+    d.add({ type: 'poly', layer: '0', closed: true, pts: [{ x: -20, y: -20 }, { x: 220, y: -20 }, { x: 220, y: 220 }, { x: -20, y: 220 }] });
+    for (let i = 0; i < 500; i++) {
+      const layer = 'L' + ((rnd() * 8) | 0), x = rnd() * 200, y = rnd() * 200, k = i % 10;
+      if (k < 5) d.add(line(layer, x, y, rnd() * 8 - 4, rnd() * 8 - 4));
+      else if (k === 5) d.add({ type: 'circle', layer, cx: x, cy: y, r: 0.5 + rnd() * 3 });
+      else if (k === 6) d.add(line(layer, x, y, 0.001, 0.001));
+      else if (k === 7 && i < 80) d.add({ type: 'insert', layer, block: 'HEAVY', x, y, sx: 1, sy: 1, rot: 0 });
+      else d.add(line(layer, x, y, 1, 1));
+    }
+  });
+  // the colours of each run's groups, one after another as they are painted
+  const colours = (a) => a.map((e) => (e.item ? e.look.split('|')[0] : e.color) + (e.lvl === undefined ? '' : '@')).filter((c, i, l) => c !== l[i - 1]).join(' ');
+  const stacked = (c) => c.runs.map((r) => colours(r.lines.filter((e) => e.lvl === undefined)) + ' | ' + colours(r.over)).join('\n');
+  const compare = (doc, offs, name) => {
+    const v = viewOf(doc, true), first = v.cacheOf(doc.model).parts.full;
+    let wrong = '', moved = 0;
+    for (const off of offs) {
+      for (const n of [...doc.layers.keys()]) if (n !== '0') doc.setLayer(n, { on: !off.includes(n) });   // (a switch files the layer anew: not over the table itself)
+      const got = v.cacheOf(doc.model), plain = viewOf(doc, true);
+      plain.layerParts = false;
+      const want = stacked(plain.cacheOf(doc.model));
+      if (got.parts.full !== first) wrong ||= off.join() + ': built again';
+      else if (stacked(got) !== want) wrong ||= off.join() + ': ' + firstDiff(stacked(got), want);
+      if (stacked({ runs: first.runs.map((r) => ({ lines: r.lines.filter((e) => !off.includes(e.ly)), over: r.over.filter((e) => !off.includes(e.ly)) })) }) !== want) moved++;
+    }
+    for (const n of [...doc.layers.keys()]) doc.setLayer(n, { on: true });
+    ok(!wrong, name, wrong);
+    return moved;
+  };
+  const placed = viewOf(d, true).cacheOf(d.model);
+  ok(placed.runs.some((r) => r.lines.some((e) => e.item)) && placed.runs.some((r) => r.lines.some((e) => e.lvl !== undefined)), 'the picture holds placed block pieces and marks');
+  const sets = [...Array.from({ length: 8 }, (_, i) => ['L' + i]), ['L0', 'L1'], ['L0', 'L6'], ['L0', 'L1', 'L2', 'L3'], ['L1', 'L3', 'L5', 'L7']];
+  ok(compare(d, sets, `${sets.length} sets of layers off: the colours lie over each other as built without them`) > 0, '…and leaving the groups in the order they were built would not do that');
+
+  // lines drawn after a text mask and across it are stacked the same way
+  const m = new Doc();
+  m.change('setup', () => {
+    for (const [name, color] of [['X', 1], ['A', 1], ['B', 2]]) m.addLayer({ name, color });
+    m.add({ type: 'poly', layer: '0', closed: true, pts: [{ x: -20, y: -20 }, { x: 220, y: -20 }, { x: 220, y: 220 }, { x: -20, y: 220 }] });
+    m.add({ type: 'text', layer: '0', x: 50, y: 50, h: 10, rot: 0, s: 'MASKED', ha: 'left', va: 'baseline', bgm: { color: 'bg', scale: 1.5 } });
+    for (const [layer, y] of [['X', 52], ['B', 54], ['A', 56]]) m.add(line(layer, 30, y, 90, 0));
+  });
+  ok(viewOf(m, true).cacheOf(m.model).runs.some((r) => r.over.length > 1), 'lines over a text mask are groups of their own');
+  ok(compare(m, [['X']], 'lines over a text mask: stacked as built without the layer') > 0, '…which also has to move');
+}
+
 section('the pick grid is kept across edits');
 {
   const d = drawing(), v = viewOf(d, false);
