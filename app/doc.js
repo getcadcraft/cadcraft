@@ -139,8 +139,12 @@ export class Doc {
    *  other way the version moves (a block, a layer's look, a style, a setting, touch(), a load) moves this too. */
   get defsVersion() { return this.version - this.objectOnlySteps; }
   static objectsOnly(step) {
+    return !!step && step.ops.length > 0 && step.ops.every((op) => !!op.map || !!op.order || (!!op.layerState && Doc.sameLooks(op)));
+  }
+  /** Does a layer step change only which layers are on, thawed, locked or plotted (and which is current)? */
+  static sameLooks(op) {
     const look = (st) => JSON.stringify(st.list.map((l) => ({ ...l, on: 0, frozen: 0, locked: 0, plot: 0, newVpFrozen: 0 })));
-    return !!step && step.ops.length > 0 && step.ops.every((op) => !!op.map || !!op.order || (!!op.layerState && look(op.before) === look(op.after)));
+    return look(op.before) === look(op.after);
   }
 
   /** A setting the file keeps changed outside an undo step (the current dimension settings, sg-2173): the drawing needs saving. */
@@ -148,7 +152,8 @@ export class Doc {
 
   /**
    * 0.13 PERF.28: say what the version just reached changed, so the picture cache (view.js) can rebuild only the objects that moved. `ops` = the step's operations
-   * (change, undo, redo). A step made only of objects added, changed or removed is logged as { map → Set of ids }; anything else (layers, blocks, styles, order,
+   * (change, undo, redo). A step made only of objects added, changed or removed is logged as { map → Set of ids } (layers going on, off, frozen or locked
+   * change no object: PERF.28); anything else (a layer's look, blocks, styles, order,
    * 3D, a very big step) as null = "everything". A version raised anywhere else (load, touch, live) has no entry: changedSince answers "everything" for it.
    */
   noteVersion(ops) {
@@ -156,6 +161,7 @@ export class Doc {
     if (ops && ops.length && ops.length <= LOG_OPS_MAX) {
       d = new Map();
       for (const op of ops) {
+        if (op.layerState && Doc.sameLooks(op)) continue;   // PERF.28: layers on, off, frozen, locked or current: no object changed
         if (!op.map || op.id === undefined || op.order || op.layouts || op.parametric || op.m3d || op.units || op.meta || op.views || op.layerState || op.style || op.block) { d = null; break; }
         let ids = d.get(op.map); if (!ids) d.set(op.map, ids = new Set()); ids.add(op.id);
       }

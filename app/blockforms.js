@@ -75,6 +75,7 @@ import { GeoPath, packGeo, BoxIndex, lookId } from './glgeom.js';   // the batch
  *  titles and tables vanished behind its viewport (a site plan with 4,427 solids drawn as wireframes, all in one colour). Small batches are also faster to stroke: that sheet redraws
  *  in about 28 ms with 2,500, 77 ms with 20,000 (Chrome, Windows). */
 export const PATH_SEGS = 2500;
+const NO_LAYER = 1023;   // PERF.28: a record of no layer's (a kept solid), never left out; layers are numbered below it (view.js LAYER_PARTS_MAX)
 const ORS_FILL_RUNS = 4000;   // ORS.4: how many in-order fill batches one picture keeps before it merges by look again
 const FORM_RUNS = 16;         // how many draw-order runs one form keeps; past it the rest share the last run
 /** A block that draws fewer segments than this is expanded as before: a draw call per reference costs more than its lines. */
@@ -116,8 +117,14 @@ const cl = (v, n) => (v < 0 ? 0 : v >= n ? n - 1 : v | 0);
  * coarse grid that says whether an opaque item lies over lines already in the run. The methods are walk.js's output (sink()).
  */
 export class RunList {
-  constructor({ origin = { x: 0, y: 0 }, ext = null, maxRuns = 256, lod = true, geo = false, under = geo } = {}) {
+  constructor({ origin = { x: 0, y: 0 }, ext = null, maxRuns = 256, lod = true, geo = false, under = geo, byLayer = false } = {}) {
     this.origin = origin; this.maxRuns = maxRuns;
+    // PERF.28 byLayer (layerparts.js): every item says which object's layer it is (`ly`), and lines and fills are kept apart by layer, so the
+    // picture can be shown without a layer that goes off. ly: the layer of the object walk.js is drawing (top); inner: layers that
+    // cannot be left out that way (a block's content on a layer of its own, a picture); byName: per layer, its number, segments and keys.
+    // Only with the card (geo): its records say whose they are, so the batches stay as they are without byLayer (glgeom.js tag, cutLayers).
+    this.byLayer = !!byLayer && !!geo; this.ly = null; this.lyOf = null; this.markGroups = 0; this.stood = new Set();
+    this.inner = this.byLayer ? new Set() : null; this.byName = this.byLayer ? new Map() : null;
     this.geo = !!geo; this.pages = null;   // geo: batches as records for the card (glgeom.js); pages: where finish() laid them
     this.wantUnder = !!under; this.tix = null;   // under: runs say which earlier texts they lie over; tix: the boxes of the texts so far, by run (BoxIndex)
     this.runs = []; this.run = null; this.points = [];
@@ -142,6 +149,30 @@ export class RunList {
     this.placed = 0; this.shx = false;
     this.stack = []; this.fx = { bm: null, cl: null }; this.special = 0;   // VX.6: blend modes and clipping masks (begin / end): the state a new run starts in, and how many runs only exist for it
     this.newRun();
+  }
+
+  /** byLayer, walk.js: what follows is drawn for a space's object on this layer (null: for none, a kept solid). */
+  top(name) {
+    if (name === this.ly) return;
+    this.ly = name; this.lyOf = name === null ? null : this.byName.get(name) || null;
+    if (name !== null && !this.lyOf) this.byName.set(name, this.lyOf = { id: this.byName.size, segs: 0, keys: new Map() });
+  }
+  /** byLayer, walk.js: something is drawn on this layer. */
+  layer(name) { if (name !== this.ly) this.inner.add(name); }
+  /** What a chunk of a look the card leaves to the canvas (`cv`) is kept under: per layer too, as a canvas path can't be cut. */
+  keyOf(look) {
+    const of = this.lyOf;
+    if (!of) return look;
+    let k = of.keys.get(look);   // (kept, so an object costs a look-up and no new string)
+    if (k === undefined) of.keys.set(look, k = look + '\u0001' + this.ly);
+    return k;
+  }
+  count(n) { this.segs += n; if (this.lyOf) this.lyOf.segs += n; }
+  /** byLayer: what goes into batch p now is this layer's (cutLayers takes it out again by that). */
+  tag(p) {
+    if (!this.byName || p.cv) return;
+    p.path.tag(this.lyOf ? this.lyOf.id : NO_LAYER);
+    if (p.ly !== this.ly) p.ly = null;   // of several layers
   }
 
   /** VX.6: the objects that follow, up to the matching end(), are drawn in blend mode `spec.bm` and / or clipped to `spec.clip.loops` (rings in this list's
@@ -211,42 +242,59 @@ export class RunList {
   // one look per colour × lineweight (mm; below 0 = default) × alpha, drawn 1 px wide unless lineweights are shown; a Path2D per
   // chunk of it and size class (`d`: the diagonal of the box of what is about to go in). → the batch
   pathFor(c, lw = -3, o = null, n = 1, d = Infinity) {   // n: the segments about to go in
-    const w = Number.isFinite(lw) && lw >= 0 ? lw : -3, a = alphaOf(o), ends = o && (o.cap || o.join) ? '|' + (o.cap || '') + (o.join || '') + (o.miter || '') : '', look = c + '|' + w + '|' + a + ends;   // VX.8: an object's own caps and joins make a look of their own
+    const w = Number.isFinite(lw) && lw >= 0 ? lw : -3, a = alphaOf(o), ends = o && (o.cap || o.join) ? '|' + (o.cap || '') + (o.join || '') + (o.miter || '') : '';   // VX.8: an object's own caps and joins make a look of their own
+    const cv = ends && this.geo && (o.cap === 'butt' || o.cap === 'square' || o.join === 'miter' || o.join === 'bevel');   // VX.8b: the card draws round ends and corners itself; any other is the canvas's
+    const look = cv ? this.keyOf(c + '|' + w + '|' + a + ends) : c + '|' + w + '|' + a + ends;
     const cls = !(d < this.tTop) || a < 1 || !this.t0 ? NC - 1 : d < this.t0 ? 0 : Math.min(NC - 2, (Math.log2(d / this.t0) | 0) + 1), k = look + '/' + cls;
     const vc = this.chunkFor(look, n);
     let p = this.pathNow.get(k);
-    const cv = ends && this.geo && (o.cap === 'butt' || o.cap === 'square' || o.join === 'miter' || o.join === 'bevel');   // VX.8b: the card draws round ends and corners itself; any other is the canvas's
-    if (!p || p.ord !== vc.ord) { p = { path: cv ? new Path2D() : this.mk(false, this.geo ? lookId(c, w, a) : 0), color: c, lw: w, alpha: a, n: 0, cls, look, ord: vc.ord, ...(ends ? { cap: o.cap, join: o.join, miter: o.miter } : {}), ...(cv ? { cv: true } : {}) }; this.run.lines.push(p); this.pathNow.set(k, p); }   // VX.8b: with the card, an object's own caps and joins stay a canvas path (`cv`): glpaint.js strokes it on the canvas, in its place in the order
-    p.n += n; this.segs += n;
+    if (!p || p.ord !== vc.ord) { p = { path: cv ? new Path2D() : this.mk(false, this.geo ? lookId(c, w, a) : 0), color: c, lw: w, alpha: a, n: 0, cls, look, ly: this.ly, ord: vc.ord, ...(ends ? { cap: o.cap, join: o.join, miter: o.miter } : {}), ...(cv ? { cv: true } : {}) }; this.run.lines.push(p); this.pathNow.set(k, p); }   // VX.8b: with the card, an object's own caps and joins stay a canvas path (`cv`): glpaint.js strokes it on the canvas, in its place in the order
+    this.tag(p);
+    p.n += n; this.count(n);
     return p;
   }
   /** The mark of an object of batch p (its class under the top one) with box b: on every level above its class, until a level has one in its cell. */
   mark(p, b) {
-    const run = this.run, ox = this.origin.x, oy = this.origin.y;
+    const run = this.run, ox = this.origin.x, oy = this.origin.y, id = this.lyOf ? this.lyOf.id : NO_LAYER;
     const cx = (b.x0 + b.x1) / 2 - this.gx0, cy = (b.y0 + b.y1) / 2 - this.gy0;
     for (let L = p.cls + 1; L < NC; L++) {
       const g = this.t0 * 2 ** (L - 2), key = Math.max(0, Math.floor(cx / g)) * 4194304 + Math.max(0, Math.floor(cy / g));
       let lv = run.marks[L];
       if (!lv) lv = run.marks[L] = new Map();
       let m = lv.get(p.look);
-      if (!m) { m = { seen: new Set(), now: null }; lv.set(p.look, m); }
-      if (m.seen.has(key)) return;
-      m.seen.add(key);
-      if (!m.now || m.now.ord !== p.ord || m.now.n >= PATH_SEGS) { m.now = { path: this.mk(false, this.geo ? lookId(p.color, p.lw, p.alpha) : 0), color: p.color, lw: p.lw, alpha: p.alpha, n: 0, lvl: L, look: p.look, ord: p.ord }; run.lines.push(m.now); }
+      if (!m) { m = { seen: new Map(), groups: null, now: null }; lv.set(p.look, m); }   // seen: cell → the layer whose mark stands there
+      const had = m.seen.get(key);
+      let aside = -1, group = 0;
+      if (had !== undefined) {
+        if (had === id || !this.byName) return;
+        // another layer's mark stands there: this layer's first is kept aside, for when that one goes
+        group = (m.groups ||= new Map()).get(key);
+        if (!group) m.groups.set(key, group = ++this.markGroups);   // the cell's kept-aside marks: cutLayers shows the first of them
+        const mine = group * 1024 + id;   // (one set for all of them: a set a layer and cell was most of the build's garbage)
+        if (this.stood.has(mine)) return;
+        this.stood.add(mine);
+        aside = m.now.path.n;
+      } else {
+        m.seen.set(key, id);
+        if (!m.now || m.now.ord !== p.ord || m.now.n >= PATH_SEGS) { m.now = { path: this.mk(false, this.geo ? lookId(p.color, p.lw, p.alpha) : 0), color: p.color, lw: p.lw, alpha: p.alpha, n: 0, lvl: L, look: p.look, ly: this.ly, ord: p.ord }; run.lines.push(m.now); }
+      }
+      this.tag(m.now);
       const short = b.x1 - b.x0 + (b.y1 - b.y0) < g / 8;   // (nearly) a point: a quarter of a cell long (a stroke of no length may not show)
-      m.now.path.moveTo(b.x0 - ox, b.y0 - oy); m.now.path.lineTo((short ? b.x0 + g / 4 : b.x1) - ox, b.y1 - oy); m.now.n++;
+      m.now.path.moveTo(b.x0 - ox, b.y0 - oy); m.now.path.lineTo((short ? b.x0 + g / 4 : b.x1) - ox, b.y1 - oy);
+      if (aside < 0) m.now.n++; else m.now.path.setAside(aside, had, group);
     }
   }
   fillFor(c, solid, o = null) {
     // nz: rings that add up (a wide polyline's bands, walk.js polyBands) — filled nonzero, so where they overlap nothing cancels
-    const a = alphaOf(o), wipe = !!o?.wipe, nz = !!o?.nz, k = c + (solid ? '' : '~') + '|' + a + (wipe ? '|w' : '') + (nz ? '|nz' : '');
+    const a = alphaOf(o), wipe = !!o?.wipe, nz = !!o?.nz, look = c + (solid ? '' : '~') + '|' + a + (wipe ? '|w' : '') + (nz ? '|nz' : '');
     // ORS.4 (draw order): fills come out in the objects' order — a new batch whenever the look changes (up to ORS_FILL_RUNS batches,
     // then batches of one look merge as before) — so a fill brought to the front really covers the fill behind it
-    if (this.lastFill && this.lastFill.k === k) return this.lastFill.p;
+    if (this.lastFill && this.lastFill.k === look) { this.tag(this.lastFill.p); return this.lastFill.p; }
     const fills = this.run.fills;
-    let p = this.fillRuns < ORS_FILL_RUNS ? null : fills.get(k);
-    if (!p) { p = { path: this.mk(true), color: c, solid, alpha: a, wipe, nz }; fills.set(this.fillRuns < ORS_FILL_RUNS ? k + '#' + this.fillRuns++ : k, p); }
-    this.lastFill = { k, p };
+    let p = this.fillRuns < ORS_FILL_RUNS ? null : fills.get(look);
+    if (!p) { p = { path: this.mk(true), color: c, solid, alpha: a, wipe, nz, ly: this.ly }; fills.set(this.fillRuns < ORS_FILL_RUNS ? look + '#' + this.fillRuns++ : look, p); }
+    this.tag(p);
+    this.lastFill = { k: look, p };
     return p;
   }
   ring(path, l) { const ox = this.origin.x, oy = this.origin.y; path.moveTo(l[0] - ox, l[1] - oy); for (let i = 2; i + 1 < l.length; i += 2) path.lineTo(l[i] - ox, l[i + 1] - oy); }
@@ -275,8 +323,9 @@ export class RunList {
     if (up) {
       const w = Number.isFinite(lw) && lw >= 0 ? lw : -3, a = alphaOf(o), look = color + '|' + w + '|' + a;
       pb = run.over.get(look);
-      if (!pb) run.over.set(look, pb = { path: this.mk(false, this.geo ? lookId(color, w, a) : 0), color, lw: w, alpha: a, n: 0 });
-      pb.n += ps.length; this.segs += ps.length;
+      if (!pb) run.over.set(look, pb = { path: this.mk(false, this.geo ? lookId(color, w, a) : 0), color, lw: w, alpha: a, n: 0, ly: this.ly });
+      this.tag(pb);
+      pb.n += ps.length; this.count(ps.length);
     } else {
       pb = this.pathFor(color, lw, o, ps.length, Math.hypot(box.x1 - box.x0, box.y1 - box.y0));
       if (pb.cls < NC - 1 && okBox(box)) this.mark(pb, box);
@@ -329,7 +378,7 @@ export class RunList {
     const f = this.fillFor(color, solid, o);
     for (const l of (o?.nz ? loops : nonzeroLoops(loops))) this.ring(f.path, l);   // every fill non-zero (geom.js nonzeroLoops): objects that overlap add up; no closePath: a fill closes each ring itself, and Chromium's closePath cost ~20 µs a ring (1.5 s of a 6 s open)
     if (!solid) { const pb = this.pathFor(color, -3, o, n, Math.hypot(fb.x1 - fb.x0, fb.y1 - fb.y0)); for (const l of loops) this.ring(pb.path, l); if (pb.cls < NC - 1 && okBox(fb)) this.mark(pb, fb); }   // patterned: tone plus outline
-    else this.segs += n;
+    else this.count(n);
   }
   /** ORS.7 (hatch-gradient.js): a fill batch of its own, in the objects' order. */
   gradient(g, o) {
@@ -339,13 +388,13 @@ export class RunList {
     this.covers(run, gb);
     if (okBox(gb)) grow(this.own, gb);
     const path = new Path2D(); for (const l of nonzeroLoops(g.loops)) this.ring(path, l);
-    run.fills.set('grad#' + run.fills.size + '#' + ++this.seq, { path, grad: shiftFill(g, this.origin.x, this.origin.y), alpha: alphaOf(o) }); this.lastFill = null;
+    run.fills.set('grad#' + run.fills.size + '#' + ++this.seq, { path, grad: shiftFill(g, this.origin.x, this.origin.y), alpha: alphaOf(o), ly: this.ly }); this.lastFill = null;
   }
   text(color, e, o) { this.textAt(color, e, alphaOf(o)); }
   textAt(color, e, alpha) {
     const r = Math.max(1, String(e.s ?? '').length) * (e.h || 1) * 1.2 + (e.ww || 0);
     const b = { x0: e.x - r, y0: e.y - r, x1: e.x + r, y1: e.y + r }, run = this.at(3, b);
-    run.texts.push({ e, color, alpha });
+    run.texts.push({ e, color, alpha, ly: this.ly });
     if (this.wantUnder) {
       // for `under`, the text's box along its own direction (the square above is as tall as the text is long, and touches much the
       // text is nowhere near): its longest line either way from where it is put (whatever its alignment), its lines above and below
@@ -357,9 +406,9 @@ export class RunList {
       (this.tix ||= new BoxIndex(this.gx0, this.gy0, this.gw * GN, this.gh * GN, GN)).add({ x0: e.x - bw, y0: e.y - bh, x1: e.x + bw, y1: e.y + bh }, run.seq);
     }
   }
-  point(color, x, y) { this.points.push({ x, y, color }); }
+  point(color, x, y) { this.points.push({ x, y, color, ly: this.ly }); }
   /** WL.8: a text's background, over the lines and under the text. */
-  mask(color, loop, o) { const b = { ...this.boxOfPts(loop) }, run = this.at(2, b); this.covers(run, b); run.masks.push({ color, loop, wipe: !!o?.wipe }); run.mboxes.push(b); }
+  mask(color, loop, o) { const b = { ...this.boxOfPts(loop) }, run = this.at(2, b); this.covers(run, b); run.masks.push({ color, loop, wipe: !!o?.wipe, ly: this.ly }); run.mboxes.push(b); }
 
   /**
    * A form placed through m (the block's own coordinates → this list's; `s` its scale). Each run of the form goes into a run of this
@@ -374,7 +423,7 @@ export class RunList {
     for (let j = 0; j < form.runs.length; j++) {
       const fr = form.runs[j];
       if (j && this.runs.length - this.special < this.maxRuns) this.newRun();   // the order inside the block
-      const item = { form, j, m: mr, s, b: fr.box ? boxThrough(fr.box, mr) : null };
+      const item = { form, j, m: mr, s, b: fr.box ? boxThrough(fr.box, mr) : null, ly: this.ly };
       if (fr.fb && item.b) { const fbx = boxThrough(fr.fb, m), frun = this.at(0, fbx); this.covers(frun, fbx); frun.fills.set('ref#' + ++this.seq, item); this.lastFill = null; }
       if (fr.lb && item.b) {
         // chunk by chunk, as its lines would have joined this run's batches, expanded: the first chunk of a look goes into the run's
@@ -393,7 +442,7 @@ export class RunList {
             met.set(look, st = { c: open ? open.n : 0, T: 0, ord, old: open ? open.ord : 0 });
           } else ord = ++this.ordSeq;
           st.T += n; st.ord = ord;
-          run.lines.push({ item, a, b, ord, look, n });
+          run.lines.push({ item, a, b, ord, look, n, ly: this.ly });
         }
         for (const [look, st] of met) {
           const all = st.c + st.T, over = all > PATH_SEGS;
@@ -402,8 +451,8 @@ export class RunList {
       }
       for (const t of fr.texts) this.textAt(t.color, txEntity(t.e, m), t.alpha);
     }
-    for (const p of form.points) { const q = mApply(m, p); this.points.push({ x: q.x, y: q.y, color: p.color }); }
-    this.segs += form.segs; this.placed++;
+    for (const p of form.points) { const q = mApply(m, p); this.points.push({ x: q.x, y: q.y, color: p.color, ly: this.ly }); }
+    this.count(form.segs); this.placed++;
     if (form.farR * s > this.farR) this.farR = form.farR * s;
   }
 
@@ -413,6 +462,7 @@ export class RunList {
       stroke: (c, ps, lw, o) => this.stroke(c, ps, lw, o), segs: (c, sg, mm, lw, o) => this.segs2(c, sg, mm, lw, o), fill: (c, l, s, o) => this.fill(c, l, s, o),
       gradient: (g, o) => this.gradient(g, o), text: (c, e, o) => this.text(c, e, o), point: (c, x, y) => this.point(c, x, y), mask: (c, l, o) => this.mask(c, l, o),
       begin: (spec) => this.begin(spec), end: () => this.end(),
+      ...(this.byLayer ? { top: (n) => this.top(n), layer: (n) => this.layer(n) } : {}),
     };
   }
   /**
@@ -535,6 +585,7 @@ export class BlockForms {
     }
     if (!v.form || (v.form.shx && m[0] * m[3] - m[1] * m[2] < 0)) { S.stats.flat++; S.why?.(v.form ? 'mirror' : v.why, info.name); return false; }
     list.place(v.form, m, sx);
+    if (list.byLayer) for (const name of v.vis.keys()) list.layer(name);   // PERF.28: the layers its body asked about are drawn inside it
     S.stats.placed++;
     return true;
   }

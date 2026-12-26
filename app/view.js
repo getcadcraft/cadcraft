@@ -60,6 +60,7 @@ import { docUsesFx, maskedOut, selectionClips } from './fx-cad.js';   // VX.6: b
 import { is3dViewport } from './viewport3d.js';   // MW.504: a viewport that shows the 3D solids
 import { paint3d } from './viewport3d-screen.js';
 import { BoxGrid } from './pointer-perf.js';
+import { switched, hiddenLayers, layerLook } from './layerparts.js';   // PERF.28: a layer switched off is left out of the picture as built
 import { fillDist, isFilled } from './fillmode.js';   // ORS2.6
 import { hatchLines, hatchFamilies } from './hatch.js';
 import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: the picture built in slices (prepareCache)
@@ -228,6 +229,11 @@ const fits = (c, f, geo) => !!c.geo === geo && (geo || (!farFrom(c.origin, f) &&
 
 /** Drawings with at least this many objects find what is under the pointer through a grid (nearEntities). */
 const GRID_FROM = 400;
+/** PERF.28: from this many objects, a space's picture tells its layers apart (layerparts.js), so a layer switch does not build it again;
+ *  `view.layerParts` true / false sets it by hand. Only with the graphics card. Not past LAYER_PARTS_MAX layers: the build's mark
+ *  bookkeeping grows with them (blockforms.js numbers them below its NO_LAYER). */
+const LAYER_PARTS_FROM = 5000;
+const LAYER_PARTS_MAX = 512;
 
 /** A solid fill (SOLID hatch, wide polyline, 2D solid) covers what is under it in its own colour, as AutoCAD draws it and as the plot
  *  prints it: a hatch in 250,250,250 is that white on the dark background, not a grey (it was drawn 85 % opaque before the draw order). */
@@ -850,7 +856,7 @@ export class View {
   nearEntities(p, r) {
     const cache = this.ensureCache(), ents = this.doc.entities;
     if (cache.bounds.size < GRID_FROM || !Number.isFinite(r)) return ents.values();
-    if (!cache.grid) cache.grid = new BoxGrid(cache.bounds, { always: (id) => { const e = ents.get(id); return !e || UNBOUNDED.has(e.type); } });
+    if (!cache.grid) { cache.grid = new BoxGrid(cache.bounds, { always: alwaysNear(ents) }); cache.gridAt = cache.docVersion; }
     const out = [];
     for (const id of cache.grid.near(p.x, p.y, r)) { const e = ents.get(id); if (e) out.push(e); }
     return out;
@@ -1097,16 +1103,32 @@ export class View {
     if (fk) {
       if (!this.frzCaches) this.frzCaches = new WeakMap();
       byKey = this.frzCaches.get(map);
-      if (!byKey || byKey.version !== v) { byKey = { version: v, caches: new Map() }; this.frzCaches.set(map, byKey); }
+      if (!byKey || byKey.version !== v) { byKey = { version: v, caches: new Map(), old: byKey?.caches }; this.frzCaches.set(map, byKey); }
       const h = byKey.caches.get(fk);
       if (h && fits(h, focus, geo)) return h;
     }
     const hit = fk ? null : this.caches.get(map);
     if (hit && hit.version === v && fits(hit, focus, geo)) return hit;
+    // PERF.28: only layers went on or off since the picture was built: the same picture without them
+    const prev = fk ? byKey.old?.get(fk) : hit, sw = prev?.parts && fits(prev, focus, geo) ? this.switchedCache(map, prev, v) : null;
+    if (sw) { if (fk) byKey.caches.set(fk, sw); else this.caches.set(map, sw); return sw; }
     // 0.11 PERF.9: a sliced build of this very picture is under way (prepareCache): finish it now rather than build it twice
     const pc = this.pendingCache;
     if (pc && pc.map === map && pc.v === v && pc.fk === fk && pc.geo === geo && (geo || !farFrom(pc.focus, focus))) { this.pendingCache = null; return runNow(pc.gen) || this.cacheOf(map, frozen, focus); }
     return runNow(this.cacheSteps(map, frozen, focus, v, fk, byKey));
+  }
+
+  /** What the picture depends on besides the drawing's objects and layers. */
+  pictureRest(map) { return (this.doc.pictureVersion || 0) + this.orsKey(map); }
+
+  /** PERF.28: `prev` as the layers are now (layerparts.js), or null when it has to be built again: an object changed, or more than which layers show. */
+  switchedCache(map, prev, v) {
+    const p = prev.parts;
+    if (this.namedTable() || p.rest !== this.pictureRest(map)) return null;
+    const ids = this.doc.changedSince(p.at, map);
+    const cache = ids && !ids.size ? switched(this.doc, p, this.orsLockFade || 0) : null;
+    if (!cache) return null;
+    return Object.assign(cache, { version: v, docVersion: this.doc.version, parts: { ...p, at: this.doc.version }, grid: prev.grid, gridAt: prev.gridAt });
   }
 
   /** What a space's picture depends on: its objects (the model's own version: a sheet-only step keeps it), pictures, hidden and faded objects. */
@@ -1135,6 +1157,7 @@ export class View {
   *cacheSteps(map, frozen, focus, v, fk, byKey, flatFor = 0) {
     const tick = ticker(32);
     const t0 = performance.now(), geo = this.glOn();   // geo: batches as numbers for the graphics card (glgeom.js), not canvas paths
+    const docVersion = this.doc.version, pics = this.doc.pictureVersion || 0, rest0 = this.pictureRest(map), hidden = hiddenLayers(this.doc), look = layerLook(this.doc, this.orsLockFade || 0);   // PERF.28: as they are when the build starts
     const viewports = [], bounds = new Map(), pictures = [], pdfs = [];
     const ext = emptyBounds();
     for (const e of map.values()) {
@@ -1162,14 +1185,16 @@ export class View {
     // one Path2D per colour × lineweight × alpha, kept from `origin`; an opaque item that lies over lines or texts already in the run starts
     // a new run; after ORS_RUNS_MAX runs the rest share the last one). walk.js may pass a 4th argument { alpha (0–1: transparency), wipe (a
     // fill in the background colour) } (P.5, P.6).
-    const list = new RunList({ origin, ext, maxRuns: ORS_RUNS_MAX, lod: this.lod !== false, geo });
+    // PERF.28: a big drawing's picture tells its layers apart, so a layer switch does not build it again (layerparts.js)
+    const byLayer = geo && !stb && !frozen?.peek && this.doc.layers.size <= LAYER_PARTS_MAX && (this.layerParts ?? map.size >= LAYER_PARTS_FROM);
+    const list = new RunList({ origin, ext, maxRuns: ORS_RUNS_MAX, lod: this.lod !== false, geo, byLayer });
     // a block is built once and each reference of it is one record in the picture (blockforms.js); `flatFor`: not at this zoom (wrongKind)
     const forms = this.blockForms !== false && !flatFor && !stb && (geo || typeof Path2D !== 'undefined') ? (this.forms ||= new BlockForms()).session(this.doc, frozen, { lod: this.lod !== false, geo }) : null;
     const sink = {
       ...list.sink(),
       viewport(e) { viewports.push(e); },
-      picture(p) { pictures.push(p); },   // WL.14 (cad-files' pictures.js): drawn under the linework
-      pdf(p) { pdfs.push(p); },   // 0.7 D7.24 (pdfunder.js): a PDF page under the linework, drawn by view.pdfPaint
+      picture(p) { pictures.push(p); list.inner?.add(list.ly); },   // WL.14 (cad-files' pictures.js): drawn under the linework
+      pdf(p) { pdfs.push(p); list.inner?.add(list.ly); },   // 0.7 D7.24 (pdfunder.js): a PDF page under the linework, drawn by view.pdfPaint
     };
     if (forms) sink.share = (info) => forms.take(info, list);
     // 0.11 PERF.9: the walk as a generator (walkSteps): it pauses between objects and inside big block references; the same picture
@@ -1178,7 +1203,14 @@ export class View {
     const layers = list.finish();
     const flat = (k) => layers.length === 1 ? layers[0][k] : layers.flatMap((r) => r[k]);   // the whole picture's batches, in order (tests, perf reports)
     const cache = { version: v, origin, runs: layers, paths: flat('paths'), fills: flat('fills'), texts: flat('texts'), points: list.points, viewports, rays, pictures, pdfs, masks: flat('masks'), over: flat('over'), bounds, ms: performance.now() - t0,
-      placed: list.placed, farR: list.farR, t0: list.t0, flatFor, flatAt: flatFor ? performance.now() : 0, segs: list.segs, forms: forms ? forms.stats : null, geo, pages: list.pages };
+      placed: list.placed, farR: list.farR, t0: list.t0, flatFor, flatAt: flatFor ? performance.now() : 0, segs: list.segs, forms: forms ? forms.stats : null, geo, pages: list.pages, docVersion, pics };
+    if (byLayer) cache.parts = { full: cache, hidden, look, rest: rest0, inner: list.inner, byName: list.byName, at: docVersion };
+    // PERF.28: the pick grid is kept across edits and takes only the objects they touched (it is built again when the log cannot say which)
+    const was = fk ? null : this.caches.get(map);
+    if (was?.grid && was.pics === pics) {   // (a reader that arrived since may have changed boxes no edit touched)
+      const ids = was.gridAt === docVersion ? new Set() : this.doc.version === docVersion ? this.doc.changedSince(was.gridAt, map) : null;
+      if (ids && was.grid.patch(ids, map, bounds, alwaysNear(map))) { cache.grid = was.grid; cache.gridAt = docVersion; }
+    }
     if (fk) {   // the frozen-set store may have been replaced meanwhile (a sliced build): put it where cacheOf looks now
       let bk = this.frzCaches?.get(map);
       if (!bk || bk.version !== v) { bk = byKey && byKey.version === v ? byKey : { version: v, caches: new Map() }; this.frzCaches.set(map, bk); }
@@ -2195,6 +2227,9 @@ export class View {
 }
 
 export const SNAP_LABELS = { end: 'Endpoint', mid: 'Midpoint', cen: 'Center', quad: 'Quadrant', int: 'Intersection', perp: 'Perpendicular', tan: 'Tangent', near: 'Nearest', node: 'Node', ins: 'Insertion', get gcen() { return t('snap.gcen'); } };
+
+/** PERF.28: which objects every query of the pick grid returns (rays, construction lines, and what is not there). */
+function alwaysNear(map) { return (id) => { const e = map.get(id); return !e || UNBOUNDED.has(e.type); }; }
 
 function nearPrim(q, p, r) {
   if (q.k === 'L') return Math.min(q.x1, q.x2) - r <= p.x && Math.max(q.x1, q.x2) + r >= p.x && Math.min(q.y1, q.y2) - r <= p.y && Math.max(q.y1, q.y2) + r >= p.y;

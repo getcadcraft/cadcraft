@@ -428,6 +428,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
     if (hidKeys && e.key && hidKeys.has(e.key)) return;   // MW.306: hidden in this viewport only
     if (re && re.map.get(e.id) === e) { if (e.id === re.ref) return; if (refHide && !re.ids.has(e.id)) return; out = re.ids.has(e.id) ? plain : faded; } else out = plain;   // MW.90: refHide skips what is outside the working set
     if (rest && e.id !== rest.keep) { if (rest.hide) return; out = restOut; }   // MW.90: the rest of the sheet while a viewport is entered (its own frame stays)
+    plain.top?.(e.layer);   // PERF.28: the screen's picture notes whose layer the strokes that follow are (blockforms.js)
     if (av && e.ann) { e = av(e); if (!e) return; }   // ORS.26: the size for this viewport's scale, or not shown there
     if (lockOut && out === plain && doc.layers.get(e.layer)?.locked) out = lockOut;   // ORS.28
     if (fv && e.type !== 'viewport') { const f = fv(e); if (f === 2) return; if (f === 1) out = fadedFloor; }
@@ -478,7 +479,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
   const all = Array.isArray(entities) ? entities : [...entities];
   if (plain.begin && hasClips(all)) yield* planned(all, drawTop, m, plain);
   else for (const e of all) yield* drawTop(e);
-  if (solids && solids.length) { out = plain; yield* solidOut(solids, m, null, null, {}); }   // sg-2323: the space's own kept solids and meshes
+  if (solids && solids.length) { out = plain; plain.top?.(null); yield* solidOut(solids, m, null, null, {}); }   // sg-2323: the space's own kept solids and meshes
 }
 
 /**
