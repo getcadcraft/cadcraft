@@ -416,6 +416,26 @@ body:not([data-shell-tb="labels"]) .cc.cc-top-compact .cc-in-tool > span {
 .cc-tab-add { padding-inline: .5rem; }
 .cc-canvases { position: absolute; inset: 0 0 var(--cc-tabs-h) 0; }
 
+/* FX.858: panel toggles at the right end of the Model / layout tab row, outside the part that scrolls */
+.cc-panel-toggles { display: flex; flex: 0 0 auto; align-items: stretch; margin-inline-start: auto; padding-inline-start: .25rem; border-inline-start: var(--pen-1) solid var(--line); }
+.cc-panel-toggle { font: inherit; font-size: .875rem; min-width: 2rem; padding: 0 .4rem; color: var(--ink-2); background: transparent; border: 0; border-bottom: var(--pen-3) solid transparent; cursor: pointer; }
+.cc-panel-toggle:hover { color: var(--ink); }
+.cc-panel-toggle[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--action); background: var(--sheet); }
+.cc-panel-toggle:focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: -2px; }
+.cc-panel-toggles[hidden], .cc-panel-toggle[hidden] { display: none; }
+.cc.is-touch .cc-panel-toggle { min-width: 2.5rem; }
+/* a workspace layout draws the view tabs itself: the toggles share their row */
+:is(.ws-view-top, .ws-view-bottom):has(> .cc-panel-toggles) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+:is(.ws-view-top, .ws-view-bottom):has(> .cc-panel-toggles) > * { grid-column: 1 / -1; min-width: 0; }
+:is(.ws-view-top, .ws-view-bottom) > [data-ws-blk="viewtabs"]:has(+ .cc-panel-toggles) { grid-column: 1; }
+:is(.ws-view-top, .ws-view-bottom) > .cc-panel-toggles { grid-column: 2; background: var(--ws-chrome); border-bottom: 1px solid var(--ws-line); }
+/* the shell's edge tab of a closed or folded right panel stands over the end of a top row: the toggles stand clear of it */
+.cc:has(> .shell-pintabs[data-shell-dock="right"]:not([hidden])) .ws-view-top > .cc-panel-toggles { margin-right: 3.5rem; }
+/* a palette put away from the tab row (panel-toggles.js): the other one in that panel takes the room */
+.ws-palettes [data-cc-closed] { display: none !important; }
+.ws-palettes:has(> [data-cc-closed]) > .ws-hsplit { display: none !important; }
+.ws-palettes:not(.ws-railed):has(> [data-cc-closed]) { grid-template-rows: minmax(0, 1fr) !important; }
+
 /* plot dialog */
 :is(.cc-dialog, .cc-diagram-dlg, .cc-dsdlg, .cc-ss-dialog, .cc-psdlg, .cc-lmdlg, .cc-mt-dlg, .cc-lsdlg, .cc-hldlg, .cc-bomdlg, .cc-attdlg, .cc-dsmod, .cc-saveas, .cc-pcustom, .cc-stds, .cc-solids-again, .cc-lispedit, .cc-lib, .cc-hist, .cc-db, .cc-content, .cc-cmp, .cc-find, .cc-cd, .cc-bpm, .cc-appload, .cc-aliases, .cc-optkeys, .cc-keys) { --btn: var(--layer); }   /* this app's own dialogs: their buttons take the app's color (site.css) */
 .cc-dialog {
