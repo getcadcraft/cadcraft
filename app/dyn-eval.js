@@ -442,6 +442,18 @@ function rowSets(model, a, r, vals, follows, held) {
   return { why, changes: why ? {} : changes };
 }
 
+const doubled = new WeakMap();
+/** Whether two rows of a table hold the same numbers, to the closeness rows are matched with. Every pair is compared, so once per table. */
+function hasDoubledRows(table) {
+  let out = doubled.get(table);
+  if (out === undefined) {
+    const { rows, cols, cells } = table, nc = cols.length, all = [...Array(rows).keys()];
+    const alike = (r, q) => cols.every((c, i) => { const x = cells[r * nc + i], y = cells[q * nc + i]; return c.text || (NUMBER.test(x) && NUMBER.test(y) ? same(Number(x), Number(y)) : x.trim() === y.trim()); });
+    doubled.set(table, (out = all.some((r) => all.some((q) => q > r && alike(r, q)))));
+  }
+  return out;
+}
+
 /**
  * MW.451: the lists a file's lookup tables offer → [{ node (the lookup parameter), label, current (row index, -1 = none, null = an input isn't
  * understood, so no telling), rows: [{ name, why, changes, fits (whether what is read fits the row) }] }]. A parameter gets a list when its column
@@ -453,11 +465,8 @@ export function lookupRows(model, spec, vals, held = new Set()) {
   for (const a of model.acts) {
     if (a.kind !== 'lookup' || !a.table) continue;
     const { rows, cols, cells } = a.table, nc = cols.length;
-    if (!rows || cols.every((c) => c.text)) continue;
+    if (!rows || cols.every((c) => c.text) || hasDoubledRows(a.table)) continue;
     const sets = Array.from({ length: rows }, (_, r) => rowSets(model, a, r, vals, follows, held));
-    // equal to the same closeness rows are matched with
-    const alike = (r, q) => cols.every((c, i) => { const x = cells[r * nc + i], y = cells[q * nc + i]; return c.text || (NUMBER.test(x) && NUMBER.test(y) ? same(Number(x), Number(y)) : x.trim() === y.trim()); });
-    if (sets.some((_, r) => sets.some((__, q) => q > r && alike(r, q)))) continue;
     const hit = lookupHit(model, a, vals), cur = columnValues(model, cols, vals);
     cols.forEach((c, i) => {
       if (!c.text || model.params.get(c.node)?.kind !== 'lookup') return;
