@@ -142,7 +142,9 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
   // ---- Properties (and Parameters) as a palette; Layers to the other panel ----
   const propsBox = el('div', { className: 'cc-ws-props' });
   const moved = [];   // [node, home comment] — CadCraft's own sections, put back on leaving (before the engine's own homes)
-  const moveHome = (node, parent) => { if (!node || !parent) return; const h = document.createComment('workspace-cadcraft: home'); node.before(h); moved.push([node, h]); parent.append(node); };   // i18n-ignore: a comment node
+  // A section of the panel the palettes went into has been stepped aside (`ws-hide`) by the engine when the layout has no "panel" tab (Simple, Focus);
+  // moved to where it is to be seen, it steps back in. Leaving the layout clears every `ws-hide`, so nothing is put back.
+  const moveHome = (node, parent) => { if (!node || !parent) return; const h = document.createComment('workspace-cadcraft: home'); node.before(h); moved.push([node, h]); node.classList.remove('ws-hide'); parent.append(node); };   // i18n-ignore: a comment node
   const backHome = () => { while (moved.length) { const [n, h] = moved.pop(); if (h.parentNode) { h.after(n); h.remove(); } } };
 
   /** The panel the layout's Properties palette is in ('left-panel' | 'right-panel'), '' when the layout has none (FX.844). */
@@ -235,8 +237,9 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
       properties: { label: t('ws.props'), body: () => propsBox },
       browser: { label: t('ws.browser'), hint: t('ws.browser.hint'), body: () => browser },
       panel: { label: t('ws.panel') },
-      // VX.3: the Layers list as a palette a layout can place (an add-on's layout puts it in the right panel); the Window menu does not list it (layoutOnly)
-      layers: { label: t('ui.layers'), layoutOnly: true, body: () => document.querySelector('[data-layers-sec]') },
+      // VX.3: the Layers list as a palette a layout can place (an add-on's layout puts it in the right panel); the Window menu does not list it (layoutOnly).
+      // Placed in the left panel with no "panel" tab, its section has been stepped aside (`ws-hide`) as that panel's own: in its palette it steps back in
+      layers: { label: t('ui.layers'), layoutOnly: true, body: () => { const s = document.querySelector('[data-layers-sec]'); s?.classList.remove('ws-hide'); return s; } },
     },
     views: {
       list: listViews, current: viewNow, token: () => 'd' + loads, initial: viewNow,
