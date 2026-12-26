@@ -171,11 +171,10 @@ export function dynLookups(doc, ref) {
   const vals = valuesOf(M.model, M.spec, ref.dyn?.values);
   return lookupRows(M.model, M.spec, vals, new Set((ref.dyn?.values || []).map((v) => v.node))).map((l) => {
     const p = M.model.params.get(l.node), v = (ref.dyn?.values || []).find((x) => x.node === l.node);
-    // an input CadCraft does not read: the name the file holds stands
-    const saved = l.current === null && typeof v?.string === 'string' ? v.string : null;
-    const current = saved === null ? l.current : l.rows.findIndex((r) => r.name === saved);
-    return { node: l.node, name: p.name, point: v?.point || turnedPoint(M.model, M.spec, vals, l.node, p.pos), text: saved ?? l.rows[current]?.name ?? l.label,
-      rows: l.rows.map((r, i) => ({ ...r, current: i === current })) };
+    // an input CadCraft does not read: the name the file holds is shown while what is read still fits that row, and no row is ticked (it can't tell)
+    const saved = l.current === null && l.rows.find((r) => r.name === v?.string)?.fits ? v.string : null;
+    return { node: l.node, name: p.name, point: v?.point || turnedPoint(M.model, M.spec, vals, l.node, p.pos), text: saved ?? l.rows[l.current]?.name ?? l.label,
+      rows: l.rows.map((r, i) => ({ ...r, current: i === l.current })) };
   });
 }
 

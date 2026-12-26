@@ -62,12 +62,12 @@ const stretch = raw((w) => {
 const ROWS = [   // name, width, hinge x, hinge y
   ['Narrow', '3', '0', '0'], ['Wide', '6', '0', '0'], ['Moves the hinge', '6', '1', '0'], ['Either', '3,4', '0', '0'], ['Too wide', '20', '0', '0'],
 ];
-const table = (props = ['UpdatedDistance', 'UpdatedX', 'UpdatedY']) => raw((w) => {
+const table = (props = ['UpdatedDistance', 'UpdatedX', 'UpdatedY'], rows = ROWS) => raw((w) => {
   head(w); bits(w, 3); BD3(w, 0, 0);
-  BL(w, 0, 0, ROWS.length, 4);
+  BL(w, 0, 0, rows.length, 4);
   for (const [node, type] of [[1, 40], [2, 40], [2, 40], [3, 1]]) { BL(w, node, type, 0); w.B(0); w.B(0); }
   w.B(0);
-}, ['Lookup', ...ROWS.flatMap(([name, d, x, y]) => [d, x, y, name]),
+}, ['Lookup', ...rows.flatMap(([name, d, x, y]) => [d, x, y, name]),
   'Width', props[0], 'Hinge', props[1], 'Hinge', props[2], 'Custom', 'lookupString']);
 const NODES = [['A1', 1], ['A2', 2], ['A3', 3], ['A4', 4], ['A5', 5]];
 const EDGES = [[0, 3], [0, 4], [1, 4]];
@@ -87,7 +87,7 @@ const xrec = (handle, data) => ({ type: 'XRECORD', handle, owner: 'E4', reactors
 const at = (x, y) => [10, { x, y, z: 0 }];
 const vline = (handle, a, b) => ({ type: 'LINE', handle, layer: '0', start: { ...a, z: 0 }, end: { ...b, z: 0 } });
 
-function source({ flipped = false, props } = {}) {
+function source({ flipped = false, props, rows } = {}) {
   const db = {
     version: 'AC1032', header: { INSUNITS: 6 }, classes: [],
     tables: { layers: [{ name: '0', color: { index: 7 } }], blockRecords: [{ handle: 'C0', name: 'Door', extDict: 'D1' }] },
@@ -101,7 +101,7 @@ function source({ flipped = false, props } = {}) {
       { ...custom('ACAD_EVALUATION_GRAPH', 'D2', flipped ? graph([...NODES, ['A6', 6], ['A7', 7]], [...EDGES, [5, 6]]) : graph()), owner: 'D1', reactors: ['D1'] },
       ...(flipped ? [custom('BLOCKFLIPPARAMETER', 'A6', flip), custom('BLOCKFLIPACTION', 'A7', mirror)] : []),
       custom('BLOCKLINEARPARAMETER', 'A1', linear), custom('BLOCKPOINTPARAMETER', 'A2', point), custom('BLOCKLOOKUPPARAMETER', 'A3', lookup),
-      custom('BLOCKSTRETCHACTION', 'A4', stretch), custom('BLOCKLOOKUPACTION', 'A5', table(props)),
+      custom('BLOCKSTRETCHACTION', 'A4', stretch), custom('BLOCKLOOKUPACTION', 'A5', table(props, rows)),
       dict('E1', 'F1', { AcDbBlockRepresentation: 'E2' }),
       dict('E2', 'E1', { AcDbRepData: 'E8', AppDataCache: 'E3' }),
       // the reference names its definition here (the bits dyn-blocks.js writes)
@@ -246,12 +246,30 @@ section('A row that sets a polar distance');
 }
 
 section('A table with a column CadCraft does not read keeps the name the file holds');
-{
-  const db = source({ props: ['UpdatedAngle', 'UpdatedX', 'UpdatedY'] });
+/** A reference saved as "Wide" whose table has the columns `props`. */
+const savedWide = (props) => {
+  const db = source({ props });
   db.blocks[0].entities[0].dyn.values.find((v) => v.node === 3).string = 'Wide';
-  const doc = open(db), l = size(doc);
-  ok(l.text === 'Wide' && l.rows.find((r) => r.current)?.name === 'Wide', 'shown and ticked as saved', JSON.stringify(l.text));
-  ok(V.setDynLookup(doc, ref(doc).id, 3, 'Narrow').error === 'lookup-unsupported', 'another row is refused');
+  return open(db);
+};
+{
+  const doc = savedWide(['UpdatedAngle', 'UpdatedX', 'UpdatedY']), l = size(doc);
+  ok(l.text === 'Wide' && !l.rows.some((r) => r.current), 'the name is shown as saved and no row is ticked: it can\'t tell', JSON.stringify(l.text));
+  ok(['Wide', 'Narrow'].every((n) => V.setDynLookup(doc, ref(doc).id, 3, n).error === 'lookup-unsupported'), 'every row is refused');
+}
+{   // here the width is read and another column is not: the saved name shows only while the width still fits its row
+  const doc = savedWide(['UpdatedDistance', 'UpdatedAngle', 'UpdatedY']);
+  ok(size(doc).text === 'Custom', 'a block 4 wide is not shown as the row that is 6 wide', size(doc).text);
+  V.setDynValues(doc, ref(doc).id, { D1: 6 });
+  ok(size(doc).text === 'Wide' && !size(doc).rows.some((r) => r.current), 'at 6 wide the saved name fits again', size(doc).text);
+  V.setDynValues(doc, ref(doc).id, { D1: 5 });
+  ok(size(doc).text === 'Custom', 'and goes when the width changes again', size(doc).text);
+}
+
+section('Two rows too close to tell apart give no list');
+{
+  const doc = open(source({ rows: [['One', '6', '0', '0'], ['Other', '6.000001', '0', '0']] }));
+  ok(!V.dynLookups(doc, ref(doc)).length, 'their sizes would not say which row it is');
 }
 
 section('A flipped reference');

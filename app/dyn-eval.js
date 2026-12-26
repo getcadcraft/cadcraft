@@ -378,18 +378,23 @@ const same = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.a
 /** The engine variable a table's distance column sets or reads: a linear parameter's distance, or a polar parameter's. */
 const distanceVar = (c, p) => (c.prop !== 'UpdatedDistance' ? undefined : p?.kind === 'linear' ? 'D' : p?.kind === 'polar' ? 'PD' : undefined);
 
+/** What each column of a lookup table reads now: a number; undefined for a name column; null for an input that isn't understood. */
+const columnValues = (model, cols, vals) => cols.map((c) => {
+  const p = model.params.get(c.node);
+  if (c.text) return p?.kind === 'lookup' ? undefined : null;   // MW.451: any other text column is an input (a state), which isn't understood
+  const axis = p?.kind === 'point' ? { UpdatedX: 'X', UpdatedY: 'Y' }[c.prop] : distanceVar(c, p);
+  const v = axis ? vals.get(axis + p.node) : undefined;
+  return fin(v) ? v : null;
+});
+
+/** Whether everything that is read equals what row `r` holds. */
+const rowFits = ({ cols, cells }, cur, r) => cur.every((v, i) => v === undefined || v === null || same(Number(cells[r * cols.length + i]), v));
+
 /** The row of one lookup action's table whose inputs all equal the current values: its index, -1 for none, null when an input isn't understood. */
 function lookupHit(model, a, vals) {
-  const { rows, cols, cells } = a.table, nc = cols.length;
-  const cur = cols.map((c) => {
-    const p = model.params.get(c.node);
-    if (c.text) return p?.kind === 'lookup' ? undefined : null;   // MW.451: any other text column is an input (a state), which isn't understood
-    const axis = p?.kind === 'point' ? { UpdatedX: 'X', UpdatedY: 'Y' }[c.prop] : distanceVar(c, p);
-    const v = axis ? vals.get(axis + p.node) : undefined;
-    return fin(v) ? v : null;
-  });
-  if (cur.some((v) => v === null)) return null;
-  for (let r = 0; r < rows; r++) if (cols.every((c, i) => c.text || same(Number(cells[r * nc + i]), cur[i]))) return r;
+  const cur = columnValues(model, a.table.cols, vals);
+  if (cur.includes(null)) return null;
+  for (let r = 0; r < a.table.rows; r++) if (rowFits(a.table, cur, r)) return r;
   return -1;
 }
 
@@ -439,8 +444,8 @@ function rowSets(model, a, r, vals, follows, held) {
 
 /**
  * MW.451: the lists a file's lookup tables offer → [{ node (the lookup parameter), label, current (row index, -1 = none, null = an input isn't
- * understood, so no telling), rows: [{ name, why, changes }] }]. A parameter gets a list when its column names every row and no two the same,
- * and no two rows hold the same sizes (else neither a name nor the sizes would say which row).
+ * understood, so no telling), rows: [{ name, why, changes, fits (whether what is read fits the row) }] }]. A parameter gets a list when its column
+ * names every row and no two the same, and no two rows hold the same numbers (else neither a name nor the numbers would say which row).
  */
 export function lookupRows(model, spec, vals, held = new Set()) {
   const out = [], run = new Set(spec.acts.map((a) => a.node));
@@ -450,14 +455,15 @@ export function lookupRows(model, spec, vals, held = new Set()) {
     const { rows, cols, cells } = a.table, nc = cols.length;
     if (!rows || cols.every((c) => c.text)) continue;
     const sets = Array.from({ length: rows }, (_, r) => rowSets(model, a, r, vals, follows, held));
-    const inputs = (r) => cols.flatMap((c, i) => (c.text ? [] : [NUMBER.test(cells[r * nc + i]) ? Number(cells[r * nc + i]) : cells[r * nc + i].trim()]));
-    if (new Set(sets.map((_, r) => JSON.stringify(inputs(r)))).size !== rows) continue;
-    const hit = lookupHit(model, a, vals);
+    // equal to the same closeness rows are matched with
+    const alike = (r, q) => cols.every((c, i) => { const x = cells[r * nc + i], y = cells[q * nc + i]; return c.text || (NUMBER.test(x) && NUMBER.test(y) ? same(Number(x), Number(y)) : x.trim() === y.trim()); });
+    if (sets.some((_, r) => sets.some((__, q) => q > r && alike(r, q)))) continue;
+    const hit = lookupHit(model, a, vals), cur = columnValues(model, cols, vals);
     cols.forEach((c, i) => {
       if (!c.text || model.params.get(c.node)?.kind !== 'lookup') return;
       const names = sets.map((_, r) => cells[r * nc + i]);
       if (names.some((n) => !n.trim()) || new Set(names).size !== rows) return;
-      out.push({ node: c.node, label: c.label, current: hit, rows: names.map((name, r) => ({ name, ...sets[r] })) });
+      out.push({ node: c.node, label: c.label, current: hit, rows: names.map((name, r) => ({ name, ...sets[r], fits: rowFits(a.table, cur, r) })) });
     });
   }
   return out;
