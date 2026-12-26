@@ -70,9 +70,9 @@ If you draw building services with your own blocks, say once what each block is.
 1. In model space, select one reference of the block.
 2. In the right panel, under {{ui:Building services}}, set {{ui:This block is}}: a radiator, a boiler, a fan coil unit and so on.
 3. Check {{ui:Width}} and {{ui:Depth}}. They start at the size the block is drawn. Some kinds ask for a {{ui:Diameter}} or a number of {{ui:Outlets}} instead.
-4. Set {{ui:System}}, {{ui:Mounting height, all}} (the underside above the floor) and, if you like, a {{ui:Product reference}}.
+4. Set {{ui:System}}, {{ui:Height, all inserts}} (the underside above the floor) and, if you like, a {{ui:Product reference}}.
 
-Every reference of the block in model space now counts, including ones you place later. To give one of them a different height, select it and set {{ui:Mounting height, this one}}. Choose {{ui:Not equipment}} to take it all back. Each change is one undo step, and the values are saved in DWG and DXF.
+Every reference of the block in model space now counts, including ones you place later. To give one of them a different height, select it and set {{ui:Height, this insert}}. Choose {{ui:Not equipment}} to take it all back. Each change is one undo step, and the values are saved in DWG and DXF.
 
 **Where the block's base point is, the equipment stands.** Put it in the middle of the block in plan. For a radiator, put it in the middle of the wall side, with the radiator above it in the block. Draw a wall-hung boiler with its wall side at the top. {{ui:Base point}} appears in the panel when the base point is somewhere else.
 
