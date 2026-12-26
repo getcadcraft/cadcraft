@@ -321,6 +321,31 @@ section('groups of lines are stacked as a picture built without the layer stacks
   ok(compare(m, [['X']], 'lines over a text mask: stacked as built without the layer') > 0, '…which also has to move');
 }
 
+section('a look split at 2,500 segments is one again when what is left fits');
+{
+  const d = new Doc();
+  d.change('setup', () => {
+    for (const [name, color] of [['A', 1], ['H', 1], ['B', 2], ['C', 3]]) d.addLayer({ name, color });
+    d.add({ type: 'poly', layer: '0', closed: true, pts: [{ x: -20, y: -20 }, { x: 320, y: -20 }, { x: 320, y: 320 }, { x: -20, y: 320 }] });
+    // red on A and H, then green and yellow, then more red: red's first group fills up and its second one starts after them
+    const red = (i, layer) => d.add(line(layer, (i % 100) * 3, Math.floor(i / 100) * 3, 2, 2));
+    for (let i = 0; i < 2400; i++) red(i, i % 2 ? 'H' : 'A');
+    for (let i = 0; i < 40; i++) d.add(line(i % 2 ? 'B' : 'C', i * 7, 250, 3, 3));
+    for (let i = 2400; i < 3000; i++) red(i, 'A');
+  });
+  const v = viewOf(d, true), built = v.cacheOf(d.model);
+  const order = (c) => c.runs.map((r) => r.lines.filter((e) => e.lvl === undefined).map((e) => e.color).filter((x, i, l) => x !== l[i - 1]).join(' ')).join('\n');
+  ok(order(built).split(' ').length === 5, 'as built: the border, red, green, yellow, red', order(built));
+  d.setLayer('H', { on: false });
+  const got = v.cacheOf(d.model), plain = viewOf(d, true);
+  plain.layerParts = false;
+  const want = plain.cacheOf(d.model);
+  ok(got.parts.full === built, 'the picture was not built again');
+  ok(order(got) === order(want) && order(got).split(' ').length === 4, 'the border, red, then the rest, as built without the layer', order(got) + ' / ' + order(want));
+  d.setLayer('H', { on: true });
+  ok(order(v.cacheOf(d.model)) === order(built), '…and as it was built when the layer comes back');
+}
+
 section('the pick grid is kept across edits');
 {
   const d = drawing(), v = viewOf(d, false);
