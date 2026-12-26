@@ -3,7 +3,8 @@
  * dyngrips.js — the grips of a dynamic block reference (0.5 DB.5), where AutoCAD draws them. DOM-free.
  *
  *   dynGrips(doc, insert) → [{ x, y, key, shape, node, kind, name, ux?, uy? }] in world coordinates
- *     key    'dyn:vis' (the visibility grip: a click opens the list of states) | 'dyn:<node>:<part>' (the others)
+ *     key    'dyn:vis' (the visibility grip: a click opens the list of states) | 'dyn:<node>:<part>' (the others; part 'lookup':
+ *            a click opens the rows of the lookup table, MW.451)
  *     shape  'vis' (a small down triangle) | 'arrow' (linear: a triangle pointing along ux, uy) | 'flip' | 'point'
  *   dynGripActs(key) → true for the grips that do something today (the visibility one; DB.7 adds the rest)
  *
@@ -13,7 +14,7 @@
  */
 import { insertMatrix, mApply } from './geom.js';
 import { visibilityOf } from './dyn-blocks.js';
-import { dynGripActions, dynGripHook } from './dyn-values.js';   // 0.12 DB.7: the grips of a file's dynamic block act (stretch, move, flip)
+import { dynGripActions, dynGripHook, dynLookups } from './dyn-values.js';   // 0.12 DB.7: the grips of a file's dynamic block act (stretch, move, flip)
 import { refGrips, refGripMove } from './blockparams.js';   // 0.12 PB.1: a parametric block's grips (key 'bp:<i>'; `drag` true = dragged, false = clicked)
 
 const fin = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
@@ -32,6 +33,8 @@ export function dynGrips(doc, e) {
     const at = fin(v?.point) ? v.point : fin(def.dyn.vis?.point) ? def.dyn.vis.point : (B.base || { x: 0, y: 0 });
     out.push({ ...P(at), key: 'dyn:vis', shape: 'vis', kind: 'visibility', name: vis.label });
   }
+  // MW.451: a lookup parameter whose table offers a list (from the model: a reference placed from the definition has no record of it)
+  for (const l of dynLookups(doc, e)) out.push({ ...P(l.point), key: 'dyn:' + l.node + ':lookup', shape: 'vis', node: l.node, kind: 'lookup', name: l.name });
   for (const v of e.dyn?.values || []) {
     const name = names.get(v.node) || v.kind;
     if (v.kind === 'linear' && fin(v.p1) && fin(v.p2)) {
@@ -56,7 +59,7 @@ export function dynGrips(doc, e) {
   return out;
 }
 
-export const dynGripActs = (key) => key === 'dyn:vis' || String(key).startsWith('bp:') || /^dyn:\d+:(p1|p2|pt|flip)$/.test(String(key));   // DB.7: a grip that acts for a block this reads (dynGripActions); the status line says so for the rest
+export const dynGripActs = (key) => key === 'dyn:vis' || String(key).startsWith('bp:') || /^dyn:\d+:(p1|p2|pt|flip|lookup)$/.test(String(key));   // DB.7: a grip that acts for a block this reads (dynGripActions); the status line says so for the rest
 export { dynGripHook };
 
 /**
