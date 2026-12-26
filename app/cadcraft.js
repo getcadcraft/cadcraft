@@ -313,6 +313,7 @@ import { mountCadLayoutBars } from './cadui-layout-bars.js';
 import { mountCadPanes } from './cadui-panes.js';
 import { mountCadMyTools } from './cadui-mytools.js';
 import { mountCadTabs3d } from './cadui-tabs3d.js';
+import { mountPanelToggles, cleanClosed } from './panel-toggles.js';   // FX.858: panel icons at the end of the tab row
 import { mountCadCorner } from './cadui-corner.js';
 import { mountSpaceToggle } from './space-toggle.js';
 import { setAcisChoice, onAcisChoice } from './acis-plan.js';   // MW.88: how finely curved faces of solids from other programs are drawn
@@ -379,6 +380,7 @@ function init(root) {
     rightClick: cleanRightClick(saved.rightClick),   // a right click on the drawing: Enter (as before), the shortcut menu, or Enter when quick and the menu when held (rightmenu-cad.js)
     markMenu: saved.markMenu === 'on' ? 'on' : 'off', markRings: cleanRings(saved.markRings),   // 0.13 MW.22: the marking menu, off until switched on; the person's slot edits per context
     objMenu: saved.objMenu === 'on' ? 'on' : 'off', objPanels: cleanPanels(saved.objPanels),   // 0.14 MW.325: the object menu, off until switched on; the person's command lists per kind
+    closedPanels: cleanClosed(saved.closedPanels),   // FX.858: workspace palettes the tab row's icons put away
     emptyClick: saved.emptyClick === 'keep' ? 'keep' : 'clear',   // a click on an empty spot: clears the selection, or keeps it (Esc clears; 0.6 DC.67)
   };
   const { persist, setCursor, applyKeyLayout, setRadio } = mountCadSettings({
@@ -1488,8 +1490,10 @@ function init(root) {
     lib: { open: (x) => lib.open(x) },
     pickAdd: { get: () => settings.pick === 'add', set: (on) => setRadio('ccPick', on ? 'add' : 'replace') },
     ucsIcon: { get: () => settings.corner !== 'none', set: (on) => { if (host.ucsIcon) host.ucsIcon.setOn(!!on); else { setRadio('ccCorner', on ? 'auto' : 'none'); applyCorner(); } } },
+    reveal: () => host.panelToggles?.reveal('properties'),
   });
   host.props = props;
+  host.panelToggles = mountPanelToggles({ root, settings, persist, dialog: settingsDlg });   // FX.858
   installRibbonControls({ doc, controls: props.controls, setCurrent, t });
 
 

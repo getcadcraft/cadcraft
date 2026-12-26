@@ -363,6 +363,7 @@ export function createPropsPanel(o) {
   }
   function openFlyout(focus) {
     if (!aside?.classList.contains('cc-ah-panel')) return;
+    if (focus) o.reveal?.();   // FX.858: asked for (Ctrl+1, the folded strip), not just the pointer passing
     clearTimeout(closeTimer);
     aside.classList.add('cc-ah-open');
     if (focus) setTimeout(() => (ui.props.querySelector('input, select, textarea, button') || aside).focus(), 0);
@@ -379,6 +380,7 @@ export function createPropsPanel(o) {
   }
 
   function open() {
+    o.reveal?.();   // FX.858: a Properties palette closed from the tab row comes back
     render();   // the selection may have changed this very moment (double-click): draw it before focusing into it
     if (pr.extra.autohide) openFlyout(true);
     else { aside?.scrollIntoView?.({ block: 'nearest' }); (ui.props.querySelector('.cc-psec[open] input, .cc-psec[open] select, .cc-psec[open] textarea') || ui.props.querySelector('select, button'))?.focus({ preventScroll: true }); }

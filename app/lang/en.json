@@ -2,6 +2,7 @@
   "@locale": "en",
   "@name": "English",
   "@context": {
+    "ui.panel_toggles": "Screen-reader name of the group of panel open and close icons at the right end of the Model / layout tab row.",
     "ui.paste_special": "Edit menu entry: opens a small dialog that lists the forms the system clipboard holds and pastes the one chosen.",
     "clipin.kind.picture": "Name of a form on the clipboard in the Paste special list: a bitmap picture.",
     "clipin.kind.objects": "Name of a form on the clipboard in the Paste special list: drawing objects copied in CadCraft.",
@@ -5341,6 +5342,7 @@
   "ui.obj": "OBJ",
   "ui.stl_3d_printing_millimeters": "STL (for 3D printing, millimeters)",
   "ui.layers": "Layers",
+  "ui.panel_toggles": "Panels",
   "ui.new_layer": "New layer",
   "ui.add": "Add",
   "ui.filled_dot_current_layer": "The filled dot is the current layer: new objects go on it. Click a name to make it current.",

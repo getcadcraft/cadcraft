@@ -221,7 +221,7 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
       if (s.tool && s.tool !== 'select') return { title: s.toolLabel, text: engine.promptText?.() || '' };
       return { title: s.selection.length ? t('ws.opt.sel', { n: s.selection.length }) : t('ws.opt.ready'), text: t('ws.opt.hint') };
     },
-    showProperties() { const p = document.querySelector('[data-props]'); p?.scrollIntoView({ block: 'nearest' }); p?.querySelector('input, select, button')?.focus(); },
+    showProperties() { cad.panelToggles?.reveal('properties'); const p = document.querySelector('[data-props]'); p?.scrollIntoView({ block: 'nearest' }); p?.querySelector('input, select, button')?.focus(); },
     slots: {
       level: { label: t('ws.layer'), nodes: () => [layerSel] },
       document: { label: t('ws.aids'), nodes: () => [document.querySelector('.cc-toggles')].filter(Boolean) },
