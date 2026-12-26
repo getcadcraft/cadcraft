@@ -3,7 +3,7 @@
 /**
  * test-cadcraft-dyn-lookup.mjs: MW.451, choosing a row of a dynamic block's lookup table (dyn-eval.js lookupRows, dyn-values.js).
  *   node bin/test-cadcraft-dyn-lookup.mjs [--build dev] [--verbose]
- * The block is made here, in the bit layouts dyn-eval.js reads (a width with a stretch, a point, a lookup table), not saved by
+ * The block is made here, in the bit layouts dyn-eval.js reads (a width with a stretch, a point, a lookup table; a polar one), not saved by
  * another program. So this checks CadCraft against its own reading of the format, not against AutoCAD.
  * Real import, doc.js, DWG save and re-read; no browser. Ends with one line "N passed, M failed".
  */
@@ -191,6 +191,60 @@ section('A reference with no record of its lookup gets one');
   ok(JSON.stringify(E.newValueGroups(ref(doc).dyn.values.find((v) => v.kind === 'lookup'))) === JSON.stringify([at(2, 1), [1, 'Wide']]), 'in the layout the file\'s own records have');
 }
 
+// a polar parameter (a distance and an angle) with the polar stretch that follows its base, and a table of its distances
+const polar = raw((w) => {
+  head(w); bits(w, 4); BD3(w, 0, 0); BD3(w, 4, 0); BL(w, 0, 0, 0, 0); BL(w, 0, 0, 0, 0, 0); w.BD(0); w.BL(0);
+  w.BD(2); w.BD(8); w.BD(0); w.BL(0); w.BL(0); w.BD(0); w.BD(0); w.BD(0); w.BL(0);
+}, ['Arm']);
+const polarStretch = raw((w) => {
+  head(w); bits(w, 3); BD3(w, 0, 0);
+  BL(w, 2, 0, 0, 0, 0, 0, 0, 0, 2);
+  for (const v of [-0.5, -0.5, 0.5, 1.5]) w.RD(v);
+  BL(w, 0, 0, 0, 0, 0); w.BD(1); w.BD(0); w.BD(0);
+}, ['Stretch', 'Base'], ['B1', 'B2', 'B1', 'B2']);
+const polarTable = raw((w) => {
+  head(w); bits(w, 3); BD3(w, 0, 0);
+  BL(w, 0, 0, 2, 2);
+  for (const [node, type] of [[1, 40], [3, 1]]) { BL(w, node, type, 0); w.B(0); w.B(0); }
+  w.B(0);
+}, ['Lookup', '3', 'Short', '6', 'Long', 'Arm', 'UpdatedDistance', 'Custom', 'lookupString']);
+function polarSource({ record = true } = {}) {
+  const db = source();
+  const put = (handle, r) => { db.objects.find((o) => o.handle === handle).raw = r; };
+  put('D2', graph([['A1', 1], ['A3', 3], ['A4', 4], ['A5', 5]], [[0, 2]]));
+  put('A5', polarTable);
+  // the width becomes a polar parameter and its stretch a polar stretch, each a class of the file
+  for (const [handle, type, r, num] of [['A1', 'BLOCKPOLARPARAMETER', polar, 600], ['A4', 'BLOCKPOLARSTRETCHACTION', polarStretch, 601]]) {
+    Object.assign(db.objects.find((o) => o.handle === handle), { raw: r, type, className: 'AcDb' + type, typeNum: num });
+    db.classes.push({ num, proxyFlags: 1025, appName: 'ObjectDBX Classes', cppName: 'AcDb' + type, dxfName: type, wasZombie: false });
+  }
+  db.objects = db.objects.filter((o) => !['A2', 'E6'].includes(o.handle));
+  const records = db.objects.find((o) => o.handle === 'E4').entries;
+  delete records[2];
+  if (record) db.objects.find((o) => o.handle === 'E5').data = [at(0, 0), at(4, 0), at(0, 0), at(1, 0)];
+  else delete records[1];
+  const e = db.blocks[0].entities[0];
+  delete e.dyn;
+  readDynamic(db);
+  return db;
+}
+const arm = (doc) => V.dynRefParams(doc, ref(doc)).find((p) => p.var === 'PD1')?.value;
+
+section('A row that sets a polar distance');
+{
+  const doc = open(polarSource()), id = ref(doc).id;
+  ok(near(arm(doc), 4) && size(doc)?.rows.map((r) => r.why || '-').join(' ') === '- -', 'both rows can be chosen', JSON.stringify(size(doc)?.rows));
+  const r = V.setDynLookup(doc, id, 3, 'Long');
+  ok(r.ok && near(arm(doc), 6) && size(doc).text === 'Long', 'the polar distance takes the row\'s value', JSON.stringify(r));
+  ok(JSON.stringify(xs(doc)) === '[[-2,4],[4,4]]', 'the base moves and the end stays, as with a typed distance', JSON.stringify(xs(doc)));
+  const re = open(readDwg(saveDwg(doc, { version: 'AC1032' }).bytes));
+  ok(ref(re) && near(arm(re), 6) && size(re)?.text === 'Long', 'and it is the same after a save as DWG', JSON.stringify([arm(re), size(re)?.text]));
+}
+{
+  const doc = open(polarSource({ record: false })), before = JSON.stringify(ref(doc));
+  ok(V.setDynLookup(doc, ref(doc).id, 3, 'Long').error === 'lookup-unsupported' && JSON.stringify(ref(doc)) === before, 'with no record of the polar parameter the row is refused: it could not be written');
+}
+
 section('A table with a column CadCraft does not read keeps the name the file holds');
 {
   const db = source({ props: ['UpdatedAngle', 'UpdatedX', 'UpdatedY'] });
@@ -248,6 +302,10 @@ section('Tables CadCraft does not set from (model only)');
   const dist = col(1, 'UpdatedDistance'), name = col(3, 'lookupString', true);
   const angle = E.lookupRows(model([dist, col(2, 'UpdatedAngle'), name], ['6', '90', 'Turned']), spec, vals);
   ok(angle[0]?.rows[0].why === 'unsupported' && !Object.keys(angle[0].rows[0].changes).length, 'a row that sets an angle is refused, its distance too');
+  const state = model([dist, col(4, 'State', true), name], ['6', 'Open', 'Six']);   // a text column of a node that is no lookup parameter
+  const stated = E.lookupRows(state, spec, vals);
+  ok(stated[0]?.rows[0].why === 'unsupported' && !Object.keys(stated[0].rows[0].changes).length && stated[0].current === null && !E.lookupValues(state, vals).size,
+    'a row that also sets a state is refused, not half applied, and no row is said to be the current one');
   ok(!E.lookupRows(model([dist, name], ['6', 'Same', '7', 'Same']), spec, vals).length, 'two rows of one name: no list');
   ok(!E.lookupRows(model([dist, name], ['6', 'One', '6.0', 'Other']), spec, vals).length, 'two rows of the same size: no list');
   ok(!E.lookupRows(model([dist, name], ['6', '', '7', 'Seven']), spec, vals).length, 'a row with no name: no list');

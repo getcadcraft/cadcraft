@@ -169,7 +169,7 @@ export function dynLookups(doc, ref) {
   const def = defOf(doc, ref), M = def && dynModelOf(doc, def);
   if (!M) return [];
   const vals = valuesOf(M.model, M.spec, ref.dyn?.values);
-  return lookupRows(M.model, M.spec, vals).map((l) => {
+  return lookupRows(M.model, M.spec, vals, new Set((ref.dyn?.values || []).map((v) => v.node))).map((l) => {
     const p = M.model.params.get(l.node), v = (ref.dyn?.values || []).find((x) => x.node === l.node);
     // an input CadCraft does not read: the name the file holds stands
     const saved = l.current === null && typeof v?.string === 'string' ? v.string : null;

@@ -32,8 +32,8 @@
  *   base; polar stretch (the action that follows the BASE) turns its objects about the end point by the angle change and moves what is in its frame by
  *   the distance change along the new direction. A lookup action is read (its table) and shows the text its inputs give; it moves nothing.
  *
- * MW.451: a row of a lookup table can be chosen (lookupRows says what each row sets): distances only. A row that would move a point, or sets
- * anything else (an angle: no drawing we have shows how a table holds one), is refused.
+ * MW.451: a row of a lookup table can be chosen (lookupRows says what each row sets): the distances of linear and polar parameters. A row that would
+ * move a point, or sets anything else (an angle: no drawing we have shows how a table holds one; a visibility or flip state), is refused.
  *
  * Not read (left as saved, and said so): a polar stretch that follows the END or has a multiplier / angle offset; value sets on rotation, XY and polar
  * angle (read, not applied: no sample has one that bites); alignment parameters.
@@ -375,13 +375,17 @@ export function arrayCounts(model, vals) {
 
 const same = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
 
+/** The engine variable a table's distance column sets or reads: a linear parameter's distance, or a polar parameter's. */
+const distanceVar = (c, p) => (c.prop !== 'UpdatedDistance' ? undefined : p?.kind === 'linear' ? 'D' : p?.kind === 'polar' ? 'PD' : undefined);
+
 /** The row of one lookup action's table whose inputs all equal the current values: its index, -1 for none, null when an input isn't understood. */
 function lookupHit(model, a, vals) {
   const { rows, cols, cells } = a.table, nc = cols.length;
   const cur = cols.map((c) => {
-    if (c.text) return undefined;
     const p = model.params.get(c.node);
-    const v = !p ? undefined : c.prop === 'UpdatedDistance' && p.kind === 'linear' ? vals.get('D' + p.node) : c.prop === 'UpdatedX' && p.kind === 'point' ? vals.get('X' + p.node) : c.prop === 'UpdatedY' && p.kind === 'point' ? vals.get('Y' + p.node) : undefined;
+    if (c.text) return p?.kind === 'lookup' ? undefined : null;   // MW.451: any other text column is an input (a state), which isn't understood
+    const axis = p?.kind === 'point' ? { UpdatedX: 'X', UpdatedY: 'Y' }[c.prop] : distanceVar(c, p);
+    const v = axis ? vals.get(axis + p.node) : undefined;
     return fin(v) ? v : null;
   });
   if (cur.some((v) => v === null)) return null;
@@ -391,8 +395,8 @@ function lookupHit(model, a, vals) {
 
 /**
  * DB.8: the text each lookup parameter shows for these values (Map(parameter node → text)). A column that holds numbers is an input (the linear
- * parameter's distance, the point parameter's X or Y); a text column is an output: the text of the row whose inputs all equal the current values, else the
- * column's own label. Only tables whose inputs are those three properties are understood (anything else gives nothing). The no-match answer is proven on
+ * or polar parameter's distance, the point parameter's X or Y); a text column is an output: the text of the row whose inputs all equal the current values, else the
+ * column's own label. Only tables whose inputs are those properties are understood (anything else gives nothing). The no-match answer is proven on
  * the sample (every saved reference shows the label); a row that matches is not (no saved reference sits on one).
  */
 export function lookupValues(model, vals) {
@@ -410,20 +414,24 @@ export function lookupValues(model, vals) {
 const NUMBER = /^\s*[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?\s*$/;   // one plain number: not a list, a range or an empty cell
 const WHY = ['point', 'unsupported', 'value', 'limits', 'unread'];   // why a row is refused: the first of these that applies
 
-/** What choosing row `r` sets: { why: null, changes } in engine variables, or { why, changes: {} } for a row that can't be chosen. */
-function rowSets(model, a, r, vals, follows) {
+/**
+ * What choosing row `r` sets: { why: null, changes } in engine variables, or { why, changes: {} } for a row that can't be chosen.
+ * `held`: the parameters the reference has a record of (a polar one can't be changed without: dyn-values.js).
+ */
+function rowSets(model, a, r, vals, follows, held) {
   const { cols, cells } = a.table, nc = cols.length, changes = {}, bad = new Set();
   cols.forEach((c, i) => {
-    if (c.text) return;
     const p = model.params.get(c.node), cell = cells[r * nc + i];
+    if (c.text) { if (p?.kind !== 'lookup') bad.add('unsupported'); return; }   // a state the row also sets: never half a row
     const axis = p?.kind === 'point' ? { UpdatedX: 'X', UpdatedY: 'Y' }[c.prop] : undefined;
-    if (!axis && !(p?.kind === 'linear' && c.prop === 'UpdatedDistance')) { bad.add('unsupported'); return; }
+    const dist = distanceVar(c, p);
+    if (!axis && !(dist === 'D' || (dist === 'PD' && held.has(p.node)))) { bad.add('unsupported'); return; }
     if (!NUMBER.test(cell)) { bad.add('value'); return; }
     const x = Number(cell);
     if (axis) { if (!same(x, vals.get(axis + p.node))) bad.add('point'); }   // a point the row leaves where it is: nothing to set
     else if (!follows(p.node)) bad.add('unread');
-    else if (!(x > 0) || !same(fitDistance(x, p), x)) bad.add('limits');
-    else if (!same(x, vals.get('D' + p.node))) changes['D' + p.node] = x;
+    else if (!(x > 0) || !same(fitDistance(x, dist === 'PD' ? p.dset : p), x)) bad.add('limits');
+    else if (!same(x, vals.get(dist + p.node))) changes[dist + p.node] = x;
   });
   const why = WHY.find((w) => bad.has(w)) || null;
   return { why, changes: why ? {} : changes };
@@ -434,14 +442,14 @@ function rowSets(model, a, r, vals, follows) {
  * understood, so no telling), rows: [{ name, why, changes }] }]. A parameter gets a list when its column names every row and no two the same,
  * and no two rows hold the same sizes (else neither a name nor the sizes would say which row).
  */
-export function lookupRows(model, spec, vals) {
+export function lookupRows(model, spec, vals, held = new Set()) {
   const out = [], run = new Set(spec.acts.map((a) => a.node));
   const follows = (node) => model.acts.every((a) => a.kind === 'lookup' || !a.params.includes(node) || run.has(a.node));   // every action of that distance is one that runs
   for (const a of model.acts) {
     if (a.kind !== 'lookup' || !a.table) continue;
     const { rows, cols, cells } = a.table, nc = cols.length;
     if (!rows || cols.every((c) => c.text)) continue;
-    const sets = Array.from({ length: rows }, (_, r) => rowSets(model, a, r, vals, follows));
+    const sets = Array.from({ length: rows }, (_, r) => rowSets(model, a, r, vals, follows, held));
     const inputs = (r) => cols.flatMap((c, i) => (c.text ? [] : [NUMBER.test(cells[r * nc + i]) ? Number(cells[r * nc + i]) : cells[r * nc + i].trim()]));
     if (new Set(sets.map((_, r) => JSON.stringify(inputs(r)))).size !== rows) continue;
     const hit = lookupHit(model, a, vals);
