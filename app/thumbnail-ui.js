@@ -12,7 +12,7 @@ import { fitSize, previewOf, previewOfFile } from './thumbnail.js';
 
 const KEY = 'cadcraft.savePreview';
 
-export function installThumbnailUi({ root, el, t, doc, canvases = [], openFile = null, focusCommandLine = () => {}, win = window }) {
+export function installThumbnailUi({ root, el, t, doc, canvases = [], picture = null, openFile = null, focusCommandLine = () => {}, win = window }) {
   const on = () => { try { return win.localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
   const set = (v) => { try { win.localStorage.setItem(KEY, v ? 'on' : 'off'); } catch { /* a private window: this visit */ } };
 
@@ -28,7 +28,7 @@ export function installThumbnailUi({ root, el, t, doc, canvases = [], openFile =
   function capture() {
     if (!on()) { doc.previewImage = null; return null; }
     try {
-      const src = canvases.find((c) => c && c.width > 0 && c.height > 0);
+      const src = picture?.() || canvases.find((c) => c && c.width > 0 && c.height > 0);   // picture(): the view at standard lineweight widths, when the screen's differ
       if (!src) { doc.previewImage = null; return null; }
       const { w, h } = fitSize(src.width, src.height, 256);
       const c = document.createElement('canvas'); c.width = w; c.height = h;

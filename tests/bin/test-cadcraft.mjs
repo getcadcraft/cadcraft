@@ -4863,6 +4863,62 @@ section('Lineweight display: LWT, LWDISPLAY (lwdisplay.js)');
   ok(lwPixels(0.35, 3.78) === 1 && lwPixels(0.4, 3.78) === 3 && lwPixels(1, 3.78) === 5 && lwPixels(2, 3.78) === 9 && lwPixels(-3, 3.78) === 1, 'zoomed out (3.78 px/mm) the same lines are thinner: 0.35 = 1, 0.40 = 3, 1.00 = 5, 2.00 = 9 px, never under 1 px');
   ok(lwDisplayOf({ lwdisplay: 1 }) === true && lwDisplayOf({ lwdisplay: 0 }) === false && lwDisplayOf({}) === null && lwDisplayOf(null) === null, 'lwDisplayOf: the drawing\'s own LWDISPLAY, or null when it says nothing');
   {
+    // FX.849: the Model tab's lineweight display scale (Settings; screen only)
+    const { lwPixels: px, lwWidest, cleanLwScale, LW_SCALE, WIDEST_LW } = await load('lwdisplay.js');
+    const { LINEWEIGHTS } = await load('linetypes.js');
+    const all = [...LINEWEIGHTS].sort((a, b) => a - b), scales = [];
+    for (let s = LW_SCALE.min; s <= LW_SCALE.max; s += LW_SCALE.step) scales.push(s);
+    const read0 = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
+    ok(all.length > 20 && all[all.length - 1] === WIDEST_LW && scales.includes(100), 'the standard list ends at WIDEST_LW and the slider can show 100 %');
+    ok(all.every((mm) => px(mm, 0, 100) === px(mm)), 'at 100 % every lineweight is as wide as with no scale at all');
+    const thin = (s) => [0.13, 0.18, 0.25].map((mm) => px(mm, 0, s));
+    const [a, b, c] = thin(200);
+    ok(thin(100).join() === '1,1,1' && b - a >= 0.3 && c - b >= 0.5 && c === 3, '0.13, 0.18 and 0.25 mm are all 1 px at 100 % and come apart at 200 % (0.25 mm = 3 px)', JSON.stringify([thin(100), thin(200)]));
+    ok(px(-3, 0, 300) === px(0.25, 0, 300) && px(0, 0, 400) === 1, 'the default lineweight follows 0.25 mm; 0.00 mm stays 1 px');
+    ok(scales.filter((s) => s > 100).every((s) => all.every((mm, i) => !i || px(mm, 0, s) > px(all[i - 1], 0, s))), 'above 100 % each lineweight of the standard list is wider than the one under it');
+    ok(scales.filter((s) => s < 100).every((s) => all.every((mm, i) => (!i || px(mm, 0, s) >= px(all[i - 1], 0, s)) && px(mm, 0, s) >= 1)), 'below 100 % the order holds and nothing goes under 1 px');
+    ok(all.every((mm) => scales.every((s, i) => !i || px(mm, 0, s) >= px(mm, 0, scales[i - 1]))), 'moving the slider up never narrows a line');
+    ok(scales.every((s) => all.every((mm) => px(mm, 0, s) <= lwWidest(0, s)) && px(50, 0, s) <= lwWidest(0, s)) && lwWidest(0, 100) === MAX_PX && lwWidest() === MAX_PX, 'lwWidest covers the widest stroke at every scale (a redraw culls with it), MAX_PX at 100 %');
+    ok([3.78, 13.83].every((ppm) => all.every((mm) => scales.every((s) => px(mm, ppm, s) === px(mm, ppm))) && lwWidest(ppm, 400) === lwWidest(ppm, 100)), 'a sheet keeps the widths on paper whatever the scale');
+    ok(cleanLwScale(undefined) === 100 && cleanLwScale(null) === 100 && cleanLwScale('') === 100 && cleanLwScale('x') === 100 && cleanLwScale('250') === 250 && cleanLwScale(174) === 170 && cleanLwScale(5) === 50 && cleanLwScale(9999) === 400, 'a stored or typed scale is brought to one the slider shows');
+    // what the view strokes, and what it leaves alone
+    const { View } = await load('view.js');
+    const d = new Doc();
+    d.change('t', () => [0.13, 0.18, 0.25].forEach((lw, i) => d.add({ type: 'line', x1: 0, y1: i * 10, x2: 100, y2: i * 10, lw })));
+    const saved = () => { const out = writeDxf(d); return typeof out === 'string' ? out : JSON.stringify(out); }, before = saved();
+    const widths = (scale, lwDisplay, paper = 0) => {
+      const view = Object.assign(Object.create(View.prototype), { doc: d, lwDisplay, lwScale: scale, paperPxPerMm: () => paper });
+      const got = [], ctx = { setTransform() {}, stroke() { got.push(this.lineWidth); } };
+      view.ink = () => '#000';
+      view.drawTexts = () => {};
+      view.drawRun(ctx, { fills: [], lines: [0.13, 0.18, 0.25].map((lw) => ({ lw, cls: 0, color: 'ink', path: {} })), texts: [] }, [1, 0, 0, 1, 0, 0], 1, 1, null);
+      return got;
+    };
+    ok(widths(100, true).join() === '1,1,1' && new Set(widths(300, true)).size === 3 && widths(300, false).join() === '1,1,1' && widths(300, true, 3.78).join() === widths(100, true, 3.78).join(),
+      'the view strokes the scaled widths with LWT on in the model, 1 px with it off, and paper widths on a sheet', JSON.stringify([widths(100, true), widths(300, true), widths(300, true, 3.78)]));
+    ok(saved() === before && [...d.model.values()].map((e) => e.lw).join() === '0.13,0.18,0.25', 'the drawing and its lineweights are untouched');
+    const mk = (o) => Object.assign(Object.create(View.prototype), { doc: d, lwDisplay: true, lwScale: 400, paperPxPerMm: () => 0, cx: 1, cy: 2, zoom: 3 }, o);
+    const plotStyles = { lw: (w) => w };
+    ok(mk({}).lwScaleShown === 400 && mk({ penMap: plotStyles }).lwScaleShown === 100, 'with plot styles shown the widths are the standard ones: that picture is what plots');
+    // the preview picture Save embeds is drawn at the standard widths, and the view is put back
+    const shots = [], shooter = (o) => { const v = mk(o); v.renderShotAt = (...at) => { shots.push([v.lwScale, ...at]); return { canvas: 'picture' }; }; return v; };
+    const v400 = shooter({});
+    ok(v400.standardLwShot() === 'picture' && JSON.stringify(shots) === '[[100,1,2,3]]' && v400.lwScale === 400 && shooter({ lwScale: 100 }).standardLwShot() === null && shooter({ lwDisplay: false }).standardLwShot() === null && shots.length === 1,
+      'the saved preview picture is taken at 100 % when the screen is scaled, and only then', JSON.stringify(shots));
+    ok(/installThumbnailUi\(\{[^\n]*picture: \(\) => view\.standardLwShot\(\)/.test(read0('cadcraft.js')), 'Save takes its preview picture through standardLwShot');
+    const ghosts = [{ type: 'line', x1: 0, y1: 0, x2: 1, y2: 0, lw: 0.25 }];
+    ok(mk({}).ghostBlankWidth(ghosts) === px(0.25, 0, 400) + 2 && mk({ lwScale: 100 }).ghostBlankWidth(ghosts) === 4 && mk({ lwDisplay: false }).ghostBlankWidth(ghosts) === 4 && mk({ paperPxPerMm: () => 4 }).ghostBlankWidth(ghosts) === 4,
+      'the TRIM ghost covers the widened line under it');
+    const clips = [], rays = mk({ w: 100, h: 100, ink: () => '#000', drawTexts() {} });
+    rays.screenRay = (e, T, pad) => { clips.push(pad); return null; };
+    rays.drawRun({ setTransform() {}, stroke() {} }, { fills: [], lines: [], texts: [] }, [1, 0, 0, 1, 0, 0], 1, 1, { rays: [{ e: {}, lw: 2.11, color: 'ink' }], points: [], texts: [] });
+    ok(clips[0] >= px(2.11, 0, 400) / 2, 'a wide construction line is clipped at least half its width outside the pane', String(clips[0]));
+    const read = read0;
+    ok(['plot.js', 'plot-ui.js', 'plotstyle.js', 'plotblocks.js', 'walk.js', 'dxf.js', 'dxf2000.js', 'dwg-save.js'].every((f) => !/lwPixels|lwScale/.test(read(f))), 'plotting and saving never look at the screen widths or the scale');
+    const range = read('settings.inc').match(/<input type="range"[^>]*name="ccLwScale"[^>]*>/)?.[0] || '';
+    ok(range.includes('min="' + LW_SCALE.min + '"') && range.includes('max="' + LW_SCALE.max + '"') && range.includes('step="' + LW_SCALE.step + '"') && /e\.target\?\.name === 'ccLwScale'\) setLwScale/.test(read('cadcraft.js')), 'Settings has the slider over the same range, and cadcraft.js applies it as it moves');
+  }
+  {
     // the drawing keeps LWDISPLAY: DXF and DWG, read and written
     const { writeDxf2000 } = await load('dxf2000.js');
     const { saveDwg } = await load('dwg-save.js');

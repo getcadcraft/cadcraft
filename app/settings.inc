@@ -14,6 +14,7 @@
  *   emptyClick a click on an empty spot with no command running: clears the selection (default; Shift keeps it) / keeps it
  *              (Esc clears it), as the other drafting programs do (0.6 DC.67)
  *   lasso      press and drag on an empty spot: a freehand lasso (default; lasso.js) / a rectangle — LASSOMODE 1 / 0
+ *   lwScale    lineweight display scale on the Model tab, percent, 50 to 400 (default 100; FX.849, lwdisplay.js)
  *   corner     corner indicator: automatic (default: the axis icon on the Model tab, the view cube on the 3D tab) /
  *              axis icon (the X/Y icon on the Model tab, an X/Y/Z triad on the 3D tab) / view cube (m3d/viewcube.js: at Top on the Model tab, where a click opens the 3D tab looking from there) / none
  *   trimDrag   TRIM / EXTEND, a drag on an empty spot: a freehand path (default) / a window, crossing (0.6 DF.13)
@@ -333,6 +334,13 @@
     <label><input type="radio" name="ccCorner" value="none"> <i class="bi bi-slash-circle" aria-hidden="true"></i> <?= Lang::e('set.none') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.automatic_shows_axis_icon') ?></p>
+</fieldset>
+<?php /* FX.849: the Model tab's lineweight display scale (lwdisplay.js LW_SCALE; cadui-settings.js) */ ?>
+<fieldset data-sec-group="screen" class="shell-set" data-cc-lwscale-set>
+  <legend><?= Lang::e('set.lwscale.legend') ?></legend>
+  <label class="cc-set-range" for="cc-set-lwscale"><?= Lang::e('set.lwscale') ?>: <output data-lwscale-out for="cc-set-lwscale"></output></label>
+  <input type="range" id="cc-set-lwscale" name="ccLwScale" min="50" max="400" step="10" value="100">
+  <p class="shell-hint-text"><?= Lang::e('set.lwscale.hint') ?></p>
 </fieldset>
 <fieldset data-sec-group="help" data-sec-group-label="<?= Lang::e('set.group.help') ?>" class="shell-set">
   <legend><?= Lang::e('set.autocomplete') ?></legend>

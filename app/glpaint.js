@@ -40,7 +40,7 @@
 import { REC, ROW, PAGE_ROWS, looks, lookId, eyeOf, boxThroughP, seenRanges, cssRgb } from './glgeom.js';
 import { lodLevel, REF_DOT_PX, dotFor } from './blockforms.js';
 import { SOLID_ALPHA } from './view.js';
-import { lwPixels, MAX_PX } from './lwdisplay.js';
+import { lwPixels, lwWidest } from './lwdisplay.js';
 import { drawPictures } from './pictures.js';
 import { pictureThrough } from './viewport-adjust.js';   // MW.87: a sheet viewport's brightness, contrast, fade, saturation and hue
 import { paintGradient } from './hatch-gradient.js';
@@ -413,7 +413,7 @@ export class GlPaint {
     let same = this.looksN === n;
     for (let i = 0; i < n; i++) {
       const l = looks[i], c = this.rgb(F.view.ink(l.color)), al = (l.alpha ?? 1) * c[3], o = i * 8;
-      const r = c[0] * al, g = c[1] * al, b = c[2] * al, hw = (F.lwOn ? lwPixels(F.view.penLw(l.lw, l.color), F.ppm) : 1) * F.d / 2;
+      const r = c[0] * al, g = c[1] * al, b = c[2] * al, hw = (F.lwOn ? lwPixels(F.view.penLw(l.lw, l.color), F.ppm, F.view.lwScaleShown) : 1) * F.d / 2;
       if (same && (a[o] !== Math.fround(r) || a[o + 1] !== Math.fround(g) || a[o + 2] !== Math.fround(b) || a[o + 3] !== Math.fround(al) || a[o + 4] !== Math.fround(hw))) same = false;
       a[o] = r; a[o + 1] = g; a[o + 2] = b; a[o + 3] = al; a[o + 4] = hw;
     }
@@ -438,7 +438,7 @@ export class GlPaint {
     if (this.rec && !bare) this.rec.push({ cache, T: [T[0], T[1], T[2], T[3], T[4], T[5]], clip });
     if (!bare) this.pictures(view, ctx, cache, T, k);
     const base = [d * T[0], d * T[1], d * T[2], d * T[3], d * (T[0] * o.x + T[2] * o.y + T[4] + view.x0), d * (T[1] * o.x + T[3] * o.y + T[5] + view.y0)];
-    const lwOn = !!view.lwShown, ppm = lwOn ? view.paperPxPerMm() : 0, mg = ((lwOn ? Math.max(MAX_PX, 2.2 * ppm + 1) : 1) + 2) * d;   // the widest stroke
+    const lwOn = !!view.lwShown, ppm = lwOn ? view.paperPxPerMm() : 0, mg = ((lwOn ? lwWidest(ppm, view.lwScaleShown) : 1) + 2) * d;   // the widest stroke
     const cl = (v, n) => (v < 0 ? 0 : v > n ? n : v);
     const css = { x0: Math.max(0, clip ? clip.x0 : 0), y0: Math.max(0, clip ? clip.y0 : 0), x1: Math.min(view.w, clip ? clip.x1 : view.w), y1: Math.min(view.h, clip ? clip.y1 : view.h) };   // what shows, CSS px in the pane
     const rect = { x0: cl(Math.floor(d * (css.x0 + view.x0)), W), y0: cl(Math.floor(d * (css.y0 + view.y0)), H), x1: cl(Math.ceil(d * (css.x1 + view.x0)), W), y1: cl(Math.ceil(d * (css.y1 + view.y0)), H) };   // …and on the canvas
@@ -614,7 +614,7 @@ export class GlPaint {
     ctx.setTransform(P[0], P[1], P[2], P[3], P[4], P[5]);
     ctx.globalAlpha = e.alpha ?? 1;
     ctx.strokeStyle = v.ink(e.color);
-    ctx.lineWidth = (F.lwOn ? lwPixels(v.penLw(e.lw, e.color), F.ppm) : 1) * F.d / kpx;
+    ctx.lineWidth = (F.lwOn ? lwPixels(v.penLw(e.lw, e.color), F.ppm, v.lwScaleShown) : 1) * F.d / kpx;
     ctx.lineCap = e.cap || 'round'; ctx.lineJoin = e.join || 'round'; ctx.miterLimit = e.miter || 10;
     ctx.stroke(e.path);
     ctx.restore();
