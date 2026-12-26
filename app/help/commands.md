@@ -1413,6 +1413,14 @@ One undo step; saved in DWG and DXF. Same as {{ui:Angle format}} in {{ui:Current
 
 Aliases: `AP`; or {{ui:View}} › {{ui:More}} › {{ui:Load application…}}. The {{ui:Load applications}} dialog: load `.lsp` routines and `.dcl` dialog files, unload them, load them again from the history, and the Startup Suite. A routine's `(defun c:NAME …)` commands then work like any other. See [Load applications](topic:load-applications) and [Run LISP routines](topic:run-lisp).
 
+### RECORD
+
+Type `RECORD` to write down what you do as a Python script, and `RECORD` again (or {{ui:Stop recording}} on the sign over the drawing) to stop. The script shows with {{ui:Copy}} and {{ui:Save as .py}}. It runs with the Python scripting add-on: each command you finish is one `cc.command_run` call, and layers and the current layer, colour, linetype and lineweight are set with `cc.script_run`.
+
+Recorded: `LINE`, `PLINE`, `RECTANG`, `POLYGON`, `CIRCLE`, `ARC`, `POINT`, `TEXT`, `MOVE`, `COPY`, `ROTATE`, `SCALE`, `MIRROR`, `ERASE`, and new or changed layers (colour, on, frozen, locked). Undo and Redo take lines out and put them back. Anything else that changes the drawing, such as a grip edit, a change in Properties or a hatch, is a line that starts `# not recorded`, and CadCraft says how many there are. So is a tangent or perpendicular snap, an arc continued from the last object, text in a text style a new drawing does not have, and work on a sheet.
+
+Objects that were there before you started are found again by their place in the list of objects, so a script that uses them is for a copy of that drawing.
+
 ### SCRIPT
 
 {{ui:View}} › {{ui:More}} › {{ui:Run script…}}, or type `SCRIPT`. Choose a command script (`.scr`, or a `.txt` with the same lines) and CadCraft types it at the command line for you: each line, and each space in a line, ends an answer, and an empty line is Enter. You can also drop a `.scr` file on the drawing. The whole script is one undo step. See [Run a command script](topic:run-a-script).

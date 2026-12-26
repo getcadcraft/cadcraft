@@ -238,6 +238,8 @@ import { installBomDialog } from './bomzones-ui.js';
 import './photosketch-cmd.js';   // PHOTOSKETCH (0.8 EG.36)
 import { offerFor } from './details-cmd.js';   // DETAILS (0.8 EG.57)
 import { scriptStats } from './script-cmd.js';   // SCRIPT: run a .scr command script, one undo step (s-2849)
+import './script-record.js';   // RECORD: what is done, as a Python script (PY.7)
+import { installScriptRecordUi } from './script-record-ui.js';
 import './scan-cmd.js';   // SCANATTACH … SCANTRACE, RASTERSNAP: scanned drawings (0.7 LC.6, session trace)
 import { installScanUi } from './scan-ui.js';
 import './asbuilt.js';        // ASBUILT: as-built points compared with the drawing's (0.6 LC.22, lc-structure)
@@ -1701,6 +1703,7 @@ function init(root) {
   installHatchLibrary({ root, doc, host, el, t, print, focusCommandLine });   // PLAN2D.6: HATCHLIB's dialog
   installNewTemplateUi({ root, doc, host, el, t, print, ask, focusCommandLine, bytesOfDrawing: () => { stampAddons(); return saveDwg(doc, { version: dwgVersion() }).bytes; } });   // MW.1111: NEWTEMPLATE's dialog
   installHatchPanel({ root, doc, host, el, t, has, colorLabel });   // HATCH's panel: patterns, boundary, scale, colour
+  installScriptRecordUi({ root, stage: ui.stage, doc, engine, host, el, t, print, download: downloadBlob, focusCommandLine });   // PY.7: RECORD's sign and script
   installFill({ doc });   // PLAN2D.6: Properties › Fill, › Real size
   installDrawAids({ view, settingsDlg, host, el, t });   // PLAN2D.7: Settings › Model background, Origin marker
   installBlockParams({ root, doc, host, el, t, print, focusCommandLine });   // 0.11 SU.1804: BPARAMS's dialog

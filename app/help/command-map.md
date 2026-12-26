@@ -16,7 +16,7 @@ The few that are not the same, or not built:
 - **TABLE** is not built; {{cmd:XREF}}, {{cmd:SPLINE}} and {{cmd:WBLOCK}} are.
 - A routine's own commands (AutoLISP `C:NAME`) show up after you load it with {{cmd:APPLOAD}}; they are not listed here.
 
-## All commands (520)
+## All commands (521)
 
 | Command | Short names | What it does |
 |---|---|---|
@@ -370,6 +370,7 @@ The few that are not the same, or not built:
 | `RASTERSNAP` |  | Turn snapping to the lines of scanned sheets on or off. |
 | `RAY` |  | Ray: a construction line from a point, endless one way. |
 | `READYOUTLINE` | `ROL` | Draw a star, heart, arrow, gear outline, slot, cross, ring or tag as a closed polyline from typed sizes, with rounded corners |
+| `RECORD` |  | Record what you do as a Python script for the Python scripting add-on: RECORD starts, RECORD again stops and shows the script |
 | `RECOVER` |  | Opens a damaged DXF or DWG: skips what cannot be read instead of refusing the file, says what was skipped, then checks and repairs the drawing as AUDIT does. |
 | `RECTANG` | `REC`, `RECTANGLE` | A closed polyline from two corners, three points or as a square |
 | `REDLINE` | `RDL` | Redline to revision: read a MarkupCraft redline package, accept or reject each change, cloud the accepted ones with a revision log, and save the answers file (RDL) |
