@@ -7,8 +7,9 @@
  * comes on: texts, points, fills of a gradient and placed blocks are filtered, lines and fills that share a batch with other
  * layers' are copied without it (glgeom.js cutLayers). view.js has checked first that no object changed since (doc.changedSince).
  * A run's groups of lines are stacked in the order they were first drawn, which the layer going off can change, so they are put
- * in the order of the first of each that a layer still showing drew (`drew`); groups of one look that now fit in one (PATH_SEGS)
- * share a place. Where runs begin and end stays as built.
+ * in the order of the first of each that a layer still showing drew (`drew`); a group that lost segments takes into its place the
+ * next one of its look when at least half of that now fits with it (PATH_SEGS). Lines kept apart to be stroked over a text mask go
+ * back among the others when their run has no mask left. Where runs begin and end stays as built.
  *
  *   hiddenLayers(doc) → Set of the names of the layers that are off or frozen
  *   layerLook(doc, lockFade) → a string: the layer table as the picture depends on it, apart from which layers show
@@ -54,19 +55,24 @@ export function switched(doc, parts, lockFade = 0) {
   const left = (ord) => {
     let s = known.get(ord);
     if (!s) {
-      known.set(ord, s = { at: Number.MAX_SAFE_INTEGER, n: 0 });
-      for (const [id, d] of drew[ord] || []) if (!ids[id]) { s.n += d.n; if (d.at < s.at) s.at = d.at; }
+      known.set(ord, s = { at: Number.MAX_SAFE_INTEGER, n: 0, lost: 0 });
+      for (const [id, d] of drew[ord] || []) if (ids[id]) s.lost += d.n; else { s.n += d.n; if (d.at < s.at) s.at = d.at; }
     }
     return s;
   };
-  /** Groups of lines `a` (in the order built) → group → its place: that of the group of its look it would be part of in a rebuild. */
+  /** Groups of lines `a` (in the order built) → group → its place: that of the group of its look that would hold most of it in a
+   *  rebuild (as place() in blockforms.js reckons it for a block's lines). */
   const joined = (a) => {
-    const open = new Map(), put = new Map();   // look → the group being filled
-    for (const { ord, look } of a) {
+    const open = new Map(), put = new Map();   // look → the group being filled { at, n, lost }
+    for (const { ord, look, over } of a) {
       if (put.has(ord)) continue;
       const s = left(ord), cur = open.get(look);
-      if (cur && s.n && !walls.has(ord) && cur.n + s.n <= PATH_SEGS) { cur.n += s.n; put.set(ord, cur.at); }
-      else { if (s.n) open.set(look, { at: s.at, n: s.n }); put.set(ord, s.at); }
+      if (over) { put.set(ord, cur ? cur.at : s.at); continue; }   // (no mask left: it would be stroked with its look's other lines)
+      if (cur && s.n && cur.lost && !walls.has(ord) && 2 * (PATH_SEGS - cur.n) >= s.n) {
+        put.set(ord, cur.at);
+        cur.n += s.n;
+        if (cur.n > PATH_SEGS) open.set(look, { at: s.at, n: cur.n - PATH_SEGS, lost: cur.lost });
+      } else { if (s.n) open.set(look, { at: s.at, n: s.n, lost: s.lost + (cur?.lost || 0) }); put.set(ord, s.at); }
     }
     return put;
   };
@@ -89,7 +95,11 @@ export function switched(doc, parts, lockFade = 0) {
     return same ? a : b;
   };
   const runs = !off.size ? full.runs : full.runs.map((r) => {
-    const q = { lines: stackLines(pick(r.lines)), fills: pick(r.fills), masks: pick(r.masks), over: stackOver(pick(r.over)), texts: pick(r.texts), refs: pick(r.refs) };
+    const q = { lines: pick(r.lines), fills: pick(r.fills), masks: pick(r.masks), over: pick(r.over), texts: pick(r.texts), refs: pick(r.refs) };
+    // lines over a text mask are stroked after the run's masks, and only then: with none left they go among the others
+    if (!q.masks.length && q.over.length) { q.lines = q.lines.concat(q.over); q.over = []; }
+    q.lines = stackLines(q.lines);
+    q.over = stackOver(q.over);
     if (Object.keys(q).every((k) => q[k] === r[k])) return r;   // the same run object: what the card keeps for it stays
     const run = { ...r, ...q, paths: q.lines.filter((e) => e.cls !== undefined) };
     if (q.texts !== r.texts) delete run.cardText;   // glpaint.js's letters for the texts it had

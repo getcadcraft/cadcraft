@@ -335,7 +335,7 @@ export class RunList {
     if (up) {
       const w = Number.isFinite(lw) && lw >= 0 ? lw : -3, a = alphaOf(o), look = color + '|' + w + '|' + a;
       pb = run.over.get(look);
-      if (!pb) run.over.set(look, pb = { path: this.mk(false, this.geo ? lookId(color, w, a) : 0), color, lw: w, alpha: a, n: 0, ly: this.ly, ord: ++this.ordSeq });
+      if (!pb) run.over.set(look, pb = { path: this.mk(false, this.geo ? lookId(color, w, a) : 0), color, lw: w, alpha: a, n: 0, look, over: true, ly: this.ly, ord: ++this.ordSeq });
       this.tag(pb); this.seen(pb.ord);
       pb.n += ps.length; this.count(ps.length);
     } else {

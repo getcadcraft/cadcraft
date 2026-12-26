@@ -321,6 +321,27 @@ section('groups of lines are stacked as a picture built without the layer stacks
   ok(compare(m, [['X']], 'lines over a text mask: stacked as built without the layer') > 0, '…which also has to move');
 }
 
+section('lines over a text mask stay when the mask goes off');
+{
+  const d = new Doc();
+  d.change('setup', () => {
+    for (const [name, color] of [['T', 7], ['A', 1], ['B', 2]]) d.addLayer({ name, color });
+    d.add({ type: 'poly', layer: '0', closed: true, pts: [{ x: -20, y: -20 }, { x: 220, y: -20 }, { x: 220, y: 220 }, { x: -20, y: 220 }] });
+    d.add({ type: 'text', layer: 'T', x: 50, y: 50, h: 10, rot: 0, s: 'MASKED', ha: 'left', va: 'baseline', bgm: { color: 'bg', scale: 1.5 } });
+    d.add(line('A', 30, 54, 90, 0));
+    d.add(line('B', 30, 56, 90, 0));
+  });
+  const v = viewOf(d, true), built = v.cacheOf(d.model);
+  ok(built.runs.some((r) => r.masks.length && r.over.length), 'as built they are stroked over the mask');
+  d.setLayer('T', { on: false });
+  const got = v.cacheOf(d.model), plain = viewOf(d, true);
+  plain.layerParts = false;
+  const want = plain.cacheOf(d.model);
+  const stroked = (c) => c.runs.flatMap((r) => [...r.lines, ...(r.masks.length ? r.over : [])]).filter((e) => e.lvl === undefined).map((e) => e.color).filter((x, i, l) => x !== l[i - 1]).join(' ');
+  ok(got.parts.full === built, 'the picture was not built again');
+  ok(stroked(got) === stroked(want) && stroked(got).includes('#ff0000'), 'every line is still stroked, in the order of a picture built without the mask', stroked(got) + ' / ' + stroked(want));
+}
+
 section('a look split at 2,500 segments is one again when what is left fits');
 {
   const d = new Doc();
