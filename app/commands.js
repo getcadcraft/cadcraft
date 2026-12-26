@@ -159,6 +159,7 @@ export class Engine {
     const mark = this.doc.mark();
     this.cmdMark = mark;
     this.reactHook?.begin();   // MW.789: LISP reactors (lisp/react-watch.js); unset unless a routine added one
+    this.recorder?.begin(cmd);   // PY.7: RECORD (script-record.js); unset while nothing records
     let finish, outcome = 'ended';
     this.done = new Promise((r) => { finish = r; });
     try {
@@ -183,6 +184,7 @@ export class Engine {
       this.host.preview([]);
       this.host.prompt('');
       this.host.onCommand?.(null);
+      this.recorder?.end();
       finish();
     }
   }
@@ -558,6 +560,7 @@ export class Engine {
     const w = this.waiting;
     if (!w) return;
     this.waiting = null;
+    this.recorder?.answer(w, v);   // PY.7
     if (w.kind === 'point') { this.host.snapOnce?.(null); this.host.trackTemp?.(null); }
     if (v && typeof v.x === 'number' && w.kind === 'point') this.lastPoint = { x: v.x, y: v.y };
     w.resolve(v);
@@ -799,10 +802,12 @@ export class Engine {
           this.host.print(pre.length + ' found'); this.prevSelection = new Set(pre);
           const s = new Set(pre);
           if (this.host.selection.windows?.length) s.windows = [...this.host.selection.windows];   // the windows that made it: STRETCH (0.6 DC.68)
+          this.recorder?.selected(s);   // PY.7
           return s;
         }
         this.host.setSelection(new Set());
         const set = new Set();
+        this.recorder?.selecting();   // PY.7: only the objects are kept
         let remove = false;
         for (;;) {
           const r = await ask('select', remove ? t('sel.remove.prompt') : prompt, { ...opts, none: true, set, remove, options: [...(opts.options || []), ...selectOptions()] });
@@ -814,6 +819,7 @@ export class Engine {
           break;
         }
         if (set.size) this.prevSelection = new Set(set);
+        this.recorder?.selected(set);   // PY.7
         return set;
       },
       // MW.280: on the 3D tab with the UCS on a face, what a command made is in the face's own coordinates: it goes onto the plane
