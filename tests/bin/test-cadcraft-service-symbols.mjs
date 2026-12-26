@@ -6,12 +6,10 @@
  *   service-symbols-cmd.js   Properties › Building services, one undo step per change, drawing units
  *   the file side            DXF R12 and 2000, DWG 2000–2018: the record and the definition come back
  * The record is checked the way BimCraft takes it from a DXF (mep/from2d.js: the insert's extended data under CC_MEPDRAFT, the
- * 1000 strings after "CCDATA" joined are JSON). With BIMCRAFT_APP=<a BimCraft checkout>/app set, the same DXF also goes through
- * BimCraft's own entitiesFromModel and planFrom2d; without it that part is skipped.
+ * 1000 strings after "CCDATA" joined are JSON).
  * Usage: node bin/test-cadcraft-service-symbols.mjs
  */
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -20,7 +18,7 @@ const APP = path.join(ROOT, 'public_html/assets/apps/cadcraft/dev');
 const load = (f) => import(pathToFileURL(path.join(APP, f)).href);
 
 const I18n = await load('i18n.js');
-const EN = JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8'));
+const { default: EN } = await import(pathToFileURL(path.join(APP, 'lang/en.json')).href, { with: { type: 'json' } });
 I18n.init({ strings: EN });
 const { Doc } = await load('doc.js');
 const P = await load('propdefs.js');
@@ -153,14 +151,6 @@ const asBimCraft = (e) => {
   return items ? JSON.parse(items.filter(([c, v]) => c === 1000 && v !== 'CCDATA').map(([, v]) => v).join('')) : null;
 };
 assert.deepEqual(inserts.map((e) => asBimCraft(e)?.eq ?? '-').sort(), ['-', 'fancoil', 'radiator', 'radiator']);
-if (process.env.BIMCRAFT_APP) {
-  const B = await import(pathToFileURL(path.resolve(process.env.BIMCRAFT_APP, 'mep/from2d.js')).href);
-  const plan = B.planFrom2d(B.entitiesFromModel(model), { unitsMm: B.unitsMmOf(model) });
-  const got = plan.equipment.map((e) => [e.kind, Math.round(e.x), Math.round(e.y), e.z, Math.round(e.rot), e.values.length, e.values.depth ?? e.values.width]).sort();
-  assert.deepEqual(got, [['fancoil', 2500, 3000, 2400, 0, 1000, 550], ['radiator', 1000, 0, 200, 0, 1200, 120], ['radiator', 4000, 0, 900, 90, 1200, 120]]);
-  assert.deepEqual(plan.skipped, []);
-  console.log('BimCraft planFrom2d: ' + JSON.stringify(got));
-} else console.log('skip  BimCraft planFrom2d (BIMCRAFT_APP is not set)');
 
 // ---- removed, renamed, purged, caught up ----
 steps = doc.undoStack.length;

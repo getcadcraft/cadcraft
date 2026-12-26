@@ -3,7 +3,7 @@ title: Make and insert blocks
 summary: Turn a drawn door into a block, place it again at other positions, scales and angles, and tidy up unused blocks.
 section: tasks
 order: 110
-keywords: block, bmake, insert, ddinsert, symbol, purge, explode, redefine, base point, reference, count, bcount, schedule, csv, attributes, data extraction
+keywords: block, bmake, insert, ddinsert, symbol, purge, explode, redefine, base point, reference, count, bcount, schedule, csv, attributes, data extraction, building services, equipment, radiator, BimCraft
 ---
 
 ## What you will make
@@ -62,6 +62,21 @@ Type `S` instead to set a scale factor; it applies to both directions. They last
 Select a block reference. In the right panel you can change its {{ui:X}}, {{ui:Y}}, {{ui:Scale X}}, {{ui:Scale Y}} and {{ui:Rotation}}. A negative {{ui:Scale X}} flips it.
 
 To edit a block where it sits, with the rest of the drawing faded, shown or hidden as you choose, see [Edit a title block where it is](topic:attributes#edit-a-title-block-where-it-is-refedit) and [Fade or hide the rest of the sheet](topic:sheets-and-viewports#fade-or-hide-the-rest-of-the-sheet).
+
+## Make your own block count as equipment
+
+If you draw building services with your own blocks, say once what each block is. BimCraft can then build that equipment in 3D from your drawing.
+
+1. In model space, select one reference of the block.
+2. In the right panel, under {{ui:Building services}}, set {{ui:This block is}}: a radiator, a boiler, a fan coil unit and so on.
+3. Check {{ui:Width}} and {{ui:Depth}}. They start at the size the block is drawn. Some kinds ask for a {{ui:Diameter}} or a number of {{ui:Outlets}} instead.
+4. Set {{ui:System}}, {{ui:Mounting height, all}} (the underside above the floor) and, if you like, a {{ui:Product reference}}.
+
+Every reference of the block in model space now counts, including ones you place later. To give one of them a different height, select it and set {{ui:Mounting height, this one}}. Choose {{ui:Not equipment}} to take it all back. Each change is one undo step, and the values are saved in DWG and DXF.
+
+**Where the block's base point is, the equipment stands.** Put it in the middle of the block in plan. For a radiator, put it in the middle of the wall side, with the radiator above it in the block. Draw a wall-hung boiler with its wall side at the top. {{ui:Base point}} appears in the panel when the base point is somewhere else.
+
+The size you type is used as it is: scaling a reference does not change it.
 
 ## Redefine a block
 
