@@ -148,6 +148,7 @@ import './textpath-cmd.js';   // suggestion 2177: TEXTPATH, text along a curve
 import { installHatchExtras } from './hatch-extras-cmd.js';   // ORS.7, ORS.29: GRADIENT, HATCHGENERATEBOUNDARY, Properties › Gradient
 import './hatch-grips.js';   // PLAN2D.6: grips on a hatch (corners, origin); a linked hatch's corners reshape its boundary
 import { installFill } from './fill-cmd.js';   // PLAN2D.6: FILL, Properties › Fill and › Real size (a shape that owns its fill; fill.js)
+import { installServiceSymbols } from './service-symbols-cmd.js';   // FX.1410: a block as building-services equipment
 import './new-template-cmd.js';   // MW.1111: NEWTEMPLATE
 import { installNewTemplateUi } from './new-template-ui.js';   // MW.1111
 import './hatchlib-cmd.js';   // PLAN2D.6: HATCHLIB, the hatch library and pattern editor
@@ -1702,6 +1703,7 @@ function init(root) {
   installNewTemplateUi({ root, doc, host, el, t, print, ask, focusCommandLine, bytesOfDrawing: () => { stampAddons(); return saveDwg(doc, { version: dwgVersion() }).bytes; } });   // MW.1111: NEWTEMPLATE's dialog
   installHatchPanel({ root, doc, host, el, t, has, colorLabel });   // HATCH's panel: patterns, boundary, scale, colour
   installFill({ doc });   // PLAN2D.6: Properties › Fill, › Real size
+  installServiceSymbols({ doc });   // FX.1410: Properties › Building services
   installDrawAids({ view, settingsDlg, host, el, t });   // PLAN2D.7: Settings › Model background, Origin marker
   installBlockParams({ root, doc, host, el, t, print, focusCommandLine });   // 0.11 SU.1804: BPARAMS's dialog
   geomGripHooks.add(paramGripHook(doc));   // 0.12 PB.1: dragging a parametric block's grip changes its parameter
