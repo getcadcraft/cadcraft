@@ -198,7 +198,8 @@ export class Engine {
     // OPT.1: at a point prompt an object snap word, and at "Select objects" ALL / L / LAST, are never a person's own option letters
     const mo = (x, options) => matchOption(x, options, { command: this.running, own: !src.script, reserved: (u) => (this.waiting?.kind === 'point' && (!!snapWord(u) || !!pointWord(u))) || (this.waiting?.kind === 'select' && /^(ALL|L|LAST)$/.test(u)) });
     if (!this.waiting) {
-      if (!typed) { if (this.last) return this.run(this.last); return; }
+      // FX.874: Enter while a command runs and asks nothing (a routine between two prompts) is not "repeat the last command"
+      if (!typed) { if (this.last && !this.running) return this.run(this.last); return; }
       // ORS.25: not a command as typed (Greek, Cyrillic, Arabic … layout active): the same keys read as Latin (keylayout.js)
       return this.run(lookup(typed) ? typed : retype(typed, (x) => !!lookup(x), this.host.keyHint?.(s)) || typed);
     }
