@@ -10065,7 +10065,7 @@
   "record.save": "Save as .py",
   "record.saved": "Saved {name}.",
   "record.close": "Close",
-  "redline.help": "Redline to revision:read a MarkupCraft redline package, accept or reject each change, cloud the accepted ones with a revision log, and save the answers file (RDL)",
+  "redline.help": "Redline to revision: read a MarkupCraft redline package, accept or reject each change, cloud the accepted ones with a revision log, and save the answers file (RDL)",
   "redline.none": "No redline file was chosen.",
   "redline.bad.not_json": "That file is not JSON, so it is not a redline package.",
   "redline.bad.not_redline": "That file is not a redline package (a *.redline.json from MarkupCraft).",
