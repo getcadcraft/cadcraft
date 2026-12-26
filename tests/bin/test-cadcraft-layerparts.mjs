@@ -237,11 +237,15 @@ section('a sheet, its own picture and the model through its viewports');
     for (let i = 0; i < 120; i++) d.add(line('ABCD'[i % 4], (i % 20) * 9, Math.floor(i / 20) * 9, 7, i % 3), sheet);
     for (let i = 0; i < 4; i++) d.add({ type: 'insert', layer: i % 2 ? 'A' : 'D', block: 'MIX', x: 20 + i * 30, y: 80, sx: 1, sy: 1, rot: 0 }, sheet);
   });
+  // a viewport with layer colours, lineweight and transparency of its own (walk.js frozenSet gives such a set `ovr`)
+  const overridden = new Set(['B']);
+  overridden.ovr = new Map([['A', { color: 4, tr: 50 }], ['D', { lw: 1 }]]);
   // what each picture on the sheet draws: the sheet's own, and the model's for each set of layers a viewport freezes
-  const sets = [['model tab', d.model, undefined], ['viewport freezing B', d.model, new Set(['B'])], ['viewport freezing B and D', d.model, new Set(['B', 'D'])], ['the sheet', sheet, undefined]];
+  const sets = [['model tab', d.model, undefined], ['viewport freezing B', d.model, new Set(['B'])], ['viewport freezing B and D', d.model, new Set(['B', 'D'])], ['viewport with overrides', d.model, overridden], ['the sheet', sheet, undefined]];
   const got = () => sets.map(([, map, frz]) => v.cacheOf(map, frz));
   const first = got().map((c) => c.parts?.full);
   ok(first.every(Boolean), 'the sheet and the viewports\' pictures tell layers apart too');
+  ok(dump(got()[3]).drawn.includes('#00ffff') && !dump(got()[0]).drawn.includes('#00ffff'), 'the overridden viewport draws layer A in its own colour');
   const step = (name, act, kept) => {
     act();
     got().forEach((c, i) => {
