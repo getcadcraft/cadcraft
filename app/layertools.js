@@ -33,6 +33,7 @@ import { installFlatView } from './flatview.js';
 import { clipPoly, clipEntities } from './xclip.js';
 import { installLayerWalk } from './laywalk.js';
 import { findTable, styleNameFor, builtinTable } from './plotstyle.js';
+import { renameServiceBlock } from './service-symbols.js';   // FX.1410
 
 /** The layer an object you picked counts as on (a block reference: its own layer, as AutoCAD without the nested option). */
 const layerOf = (doc, id) => doc.get(id)?.layer ?? null;
@@ -123,6 +124,7 @@ export function renameBlock(doc, from, to) {
   if (!to || doc.blocks.has(to) || to.startsWith('*')) return { error: t('cmd.rename.taken', { name: to }) };
   doc.change('RENAME', () => {
     doc.defineBlock({ ...b, name: to });
+    renameServiceBlock(doc, from, to);   // what the block is as equipment goes with its name
     forEachObject(doc, (e, put) => { if (e.block === from) put({ ...e, block: to }); });
     doc.removeBlock(from);
   });
