@@ -54,7 +54,7 @@ import { stretchRefused, stretchAllowed } from './libplace.js';
 const stretchWords = (axes) => axes.map((a) => t('props.stretch.' + a)).join(t('props.stretch.and'));
 import { BLEND_MODES, BY_BLOCK, blendOf, withBlend } from './vectorfx/blend.js';   // VX.6
 import { visibilityOf, setVisibility } from './dyn-blocks.js';
-import { dynRefParams, setDynValues } from './dyn-values.js';   // 0.12 DB.7: a file's distances, points and flips can be set
+import { dynRefParams, setDynValues, setDynLookup } from './dyn-values.js';   // 0.12 DB.7: a file's distances, points and flips can be set
 import { VIEW_KEYS, STYLES, normView, normStyle, setViewFields } from './viewport3d.js';   // MW.504: a viewport's 3D view and style
 import * as BPm from './blockparams.js';   // 0.12 PB.1: a parametric block's values, size tables and states in Properties
 
@@ -114,6 +114,15 @@ function dynamicDefs(ctx) {
     // DB.8: a rotation angle, an XY parameter's X and Y distances, a polar parameter's distance and angle: fields; the array's counts and a lookup's text: read only
     else if (x.role === 'A' || x.role === 'PA') out.push({ ...lb, key: 'dyn.' + x.var, kind: 'ang', label: x.label, get: (e) => sameVar(e, x.var)?.value ?? VARIES, set: setVar(x.var) });
     else if (x.role === 'XD' || x.role === 'YD' || x.role === 'PD') out.push({ ...lb, key: 'dyn.' + x.var, kind: 'len', label: x.label, get: (e) => sameVar(e, x.var)?.value ?? VARIES, set: setVar(x.var) });
+    else if (x.role === 'LK') out.push({ ...lb, title: 'props.dyn.lookup.title', key: 'dyn.' + x.var, kind: 'choice', label: x.label, choices: () => x.rows.map((r) => [r.name, r.name]),   // MW.451
+      get: (e) => sameVar(e, x.var)?.text ?? VARIES,
+      set: (e, v, cc) => {
+        const row = sameVar(e, x.var)?.rows.find((r) => r.name === v);
+        if (!row || row.current) return e;   // the lookup's own label (no row), or the row it already shows
+        const r = setDynLookup(cc.doc, e.id, x.node, v);
+        if (!r.ok) throw new PropError('props.dyn.err.' + r.error);
+        return cc.doc.get(e.id);
+      } });
     else if (x.role === 'RO') out.push({ sec: 'custom', when: sameDef(c), title: 'props.dyn.ro.title', key: 'dyn.' + x.var, kind: 'ro', label: x.rowKey ? t(x.rowKey) : x.label, get: (e) => sameVar(e, x.var)?.text ?? VARIES });
   }
   const names = new Map((def.dyn.params || []).map((p) => [p.node, p]));

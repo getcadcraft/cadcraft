@@ -13,8 +13,10 @@
  *   dynGripList(doc, ref) → [{ key, x, y, shape, … }]       the grips that act (drag: stretch and point; click: flip)
  *   dynGripTo(doc, ref, key, to) → the reference with the grip put at the world point `to`, or null
  *   dynFlip(doc, id, node) → setDynValues for a flip parameter
+ *   dynLookups(doc, ref) → [{ node, name, point, text, rows: [{ name, current, why, changes }] }]   the lookup lists (MW.451)
+ *   setDynLookup(doc, id, node, rowName, map?) → as setDynValues: the reference takes that row's distances
  */
-import { readDynModel, modelSpec, valuesOf, refValuesFor, evalDyn, fitDistance, arrayCounts, lookupValues } from './dyn-eval.js';
+import { readDynModel, modelSpec, valuesOf, refValuesFor, evalDyn, fitDistance, arrayCounts, lookupValues, lookupRows, turnedPoint } from './dyn-eval.js';
 import { dynEntities } from './dyn-blocks.js';
 import { BP_OPS } from './blockparams.js';
 import { insertMatrix, mApply, mInverse } from './geom.js';
@@ -43,7 +45,7 @@ const defOf = (doc, ref) => { const B = ref?.type === 'insert' ? doc.blocks.get(
 /**
  * What Properties shows and sets for one reference (a flip is 0 or 1; a distance has its value set). DB.8 adds: A (a rotation parameter's angle,
  * degrees), XD / YD (an XY parameter's X and Y distances), PD / PA (a polar parameter's distance and angle, degrees) and read-only RO rows: the
- * array's columns and rows, a lookup parameter's text. A polar parameter whose reference holds no record of it is left out (nothing defines the
+ * array's columns and rows, a lookup parameter's text when it offers no list (MW.451: else role 'LK' with its rows). A polar parameter whose reference holds no record of it is left out (nothing defines the
  * record's fourth point, so it can't be written).
  */
 export function dynRefParams(doc, ref) {
@@ -60,8 +62,10 @@ export function dynRefParams(doc, ref) {
     out.push({ var: 'NC' + c.node, node: c.node, role: 'RO', label: 'cols', text: String(c.cols), rowKey: 'props.dyn.array.cols' });
     out.push({ var: 'NR' + c.node, node: c.node, role: 'RO', label: 'rows', text: String(c.rows), rowKey: 'props.dyn.array.rows' });
   }
+  const lists = dynLookups(doc, ref), listed = new Set(lists.map((l) => l.node));   // MW.451
+  for (const l of lists) out.push({ var: 'L' + l.node, node: l.node, role: 'LK', label: l.name, text: l.text, rows: l.rows });
   const lk = lookupValues(M.model, vals);
-  for (const v of ref.dyn?.values || []) if (v.kind === 'lookup' && typeof v.string === 'string') {
+  for (const v of ref.dyn?.values || []) if (v.kind === 'lookup' && !listed.has(v.node) && typeof v.string === 'string') {
     const p = M.model.params.get(v.node);
     out.push({ var: 'L' + v.node, node: v.node, role: 'RO', label: p?.name || '', text: lk.get(v.node) ?? v.string });
   }
@@ -158,6 +162,28 @@ export function setDynValues(doc, id, changes, map = doc.entities) {
     doc.update(id, { ...ref, block: target.name, dyn: { ...(ref.dyn || {}), values } }, map);
   });
   return { ok: true, block: target.name };
+}
+
+/** MW.451: the lists the lookup tables of a reference's block offer, at its current values. */
+export function dynLookups(doc, ref) {
+  const def = defOf(doc, ref), M = def && dynModelOf(doc, def);
+  if (!M) return [];
+  const vals = valuesOf(M.model, M.spec, ref.dyn?.values);
+  return lookupRows(M.model, M.spec, vals, new Set((ref.dyn?.values || []).map((v) => v.node))).map((l) => {
+    const p = M.model.params.get(l.node), v = (ref.dyn?.values || []).find((x) => x.node === l.node);
+    // an input CadCraft does not read: the name the file holds is shown while what is read still fits that row, and no row is ticked (it can't tell)
+    const saved = l.current === null && l.rows.find((r) => r.name === v?.string)?.fits ? v.string : null;
+    return { node: l.node, name: p.name, point: v?.point || turnedPoint(M.model, M.spec, vals, l.node, p.pos), text: saved ?? l.rows[l.current]?.name ?? l.label,
+      rows: l.rows.map((r, i) => ({ ...r, current: i === l.current })) };
+  });
+}
+
+/** MW.451: choose a row by its name. A row that can't be applied whole changes nothing → { error: 'lookup-…' }. */
+export function setDynLookup(doc, id, node, rowName, map = doc.entities) {
+  const ref = map.get(id), row = ref && dynLookups(doc, ref).find((l) => l.node === node)?.rows.find((r) => r.name === rowName);
+  if (!row) return { error: 'no-value' };
+  if (row.current) return { ok: true, block: ref.block, same: true };
+  return row.why ? { error: 'lookup-' + row.why } : setDynValues(doc, id, row.changes, map);
 }
 
 export const dynFlip = (doc, id, node) => {
