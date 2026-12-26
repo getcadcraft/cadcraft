@@ -74,63 +74,111 @@ export function frameGate({ frame, now = () => performance.now(), gap = 12 }) {
 
 /**
  * A grid over the objects' boxes: near(x, y, r) → the ids whose box may come within r of the point, in the order they were
- * given. Built once per drawing version (the caller keeps it beside its bounds), so a move over a 25,000-object drawing
- * tests the few objects in one cell instead of all of them.
+ * given. Built once per drawing and then patched with the objects each edit touched (PERF.28), so a move over a 25,000-object
+ * drawing tests the few objects in one cell instead of all of them, and an edit does not file them all again.
  *   entries: iterable of [id, { minX, minY, maxX, maxY }]; a box that is not finite, or `always(id)` true, goes in a list
  *   that every query returns (rays, construction lines).
  */
 export class BoxGrid {
   constructor(entries, { always = null, target = 4 } = {}) {
-    const items = [];
-    this.loose = [];
+    const items = [...entries];
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, n = 0;
-    for (const [id, b] of entries) {
-      const order = n++;
-      if (!b || (always && always(id)) || !(Number.isFinite(b.minX) && Number.isFinite(b.minY) && Number.isFinite(b.maxX) && Number.isFinite(b.maxY))) { if (b) this.loose.push([order, id]); continue; }
-      items.push([order, id, b]);
+    for (const [id, b] of items) {
+      if (!b || (always && always(id)) || !finiteBox(b)) continue;
+      n++;
       if (b.minX < x0) x0 = b.minX; if (b.minY < y0) y0 = b.minY; if (b.maxX > x1) x1 = b.maxX; if (b.maxY > y1) y1 = b.maxY;
     }
-    this.count = n;
     this.x0 = x0; this.y0 = y0;
     const w = Math.max(x1 - x0, 1e-9), h = Math.max(y1 - y0, 1e-9);
     // about `target` objects a cell; never more than 512 cells a side
-    const cells = Math.max(1, Math.ceil(items.length / target));
+    const cells = Math.max(1, Math.ceil(n / target));
     const aspect = w / h;
     this.nx = Math.max(1, Math.min(512, Math.round(Math.sqrt(cells * aspect))));
     this.ny = Math.max(1, Math.min(512, Math.round(Math.sqrt(cells / aspect))));
     this.cw = w / this.nx; this.ch = h / this.ny;
     this.cells = new Map();
-    // an object that covers many cells (a border, a long line) would be written into all of them: past this it is "loose"
-    const MANY = Math.max(64, (this.nx * this.ny) >> 4);
-    for (const [order, id, b] of items) {
-      const i0 = this.ix(b.minX), i1 = this.ix(b.maxX), j0 = this.iy(b.minY), j1 = this.iy(b.maxY);
-      if ((i1 - i0 + 1) * (j1 - j0 + 1) > MANY) { this.loose.push([order, id]); continue; }
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const k = j * this.nx + i;
-        let c = this.cells.get(k);
-        if (!c) this.cells.set(k, (c = []));
-        c.push([order, id]);
-      }
-    }
-    this.loose.sort((a, b) => a[0] - b[0]);
+    this.loose = [];
+    this.recs = new Map();   // id → { id, order, loose, i0, i1, j0, j1 }: where it is filed
+    this.top = 0;            // the highest order given
+    for (const [id, b] of items) this.file({ id, order: ++this.top }, b, always);
   }
+  get count() { return this.recs.size; }
   ix(x) { return Math.max(0, Math.min(this.nx - 1, Math.floor((x - this.x0) / this.cw))); }
   iy(y) { return Math.max(0, Math.min(this.ny - 1, Math.floor((y - this.y0) / this.ch))); }
-  /** Ids whose box may be within r of (x, y): a superset, in the order given to the constructor. */
+  /** Put a record where its box says (no box: kept for its order alone). */
+  file(rec, b, always) {
+    this.recs.set(rec.id, rec);
+    rec.loose = false; rec.i0 = -1;
+    if (!b) return;
+    if (!(always && always(rec.id)) && finiteBox(b)) {
+      const i0 = this.ix(b.minX), i1 = this.ix(b.maxX), j0 = this.iy(b.minY), j1 = this.iy(b.maxY);
+      // an object that covers many cells (a border, a long line) would be written into all of them: past this it is "loose"
+      if ((i1 - i0 + 1) * (j1 - j0 + 1) <= Math.max(64, (this.nx * this.ny) >> 4)) {
+        Object.assign(rec, { i0, i1, j0, j1 });
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const k = j * this.nx + i;
+          let c = this.cells.get(k);
+          if (!c) this.cells.set(k, (c = []));
+          c.push(rec);
+        }
+        return;
+      }
+    }
+    rec.loose = true;
+    this.loose.push(rec);
+  }
+  /** Take a record out of its cells or the loose list. */
+  unfile(rec) {
+    const out = (list) => { const at = list.indexOf(rec); if (at >= 0) list.splice(at, 1); };
+    if (rec.loose) { out(this.loose); return; }
+    if (rec.i0 < 0) return;
+    for (let j = rec.j0; j <= rec.j1; j++) for (let i = rec.i0; i <= rec.i1; i++) { const c = this.cells.get(j * this.nx + i); if (c) out(c); }
+  }
+  /**
+   * PERF.28: file again only the objects `ids` (added, changed or removed since). `keys` = the space's Map in draw order,
+   * `boxes` = the boxes now. → false when so many changed that building the grid again is the better way (nothing done).
+   * The draw order of the others must be what it was (a new order is a new grid).
+   */
+  patch(ids, keys, boxes, always = null) {
+    if (ids.size > Math.max(256, this.recs.size >> 3)) return false;
+    const added = new Set();
+    for (const id of ids) {
+      const rec = this.recs.get(id);
+      if (rec) this.unfile(rec);
+      if (!keys.has(id)) this.recs.delete(id);
+      else if (rec) this.file(rec, boxes.get(id), always);   // changed: it keeps its place in the order
+      else added.add(id);
+    }
+    if (!added.size) return true;
+    // new, or back by an undo: its order lies between the objects before and after it in the draw order
+    let last = 0, wait = [];
+    const place = (next) => {
+      wait.forEach((id, i) => this.file({ id, order: next === null ? last + i + 1 : last + ((next - last) * (i + 1)) / (wait.length + 1) }, boxes.get(id), always));
+      if (next === null) this.top = Math.max(this.top, last + wait.length);
+      wait = [];
+    };
+    for (const id of keys.keys()) {
+      if (added.has(id)) { wait.push(id); continue; }
+      const rec = this.recs.get(id);
+      if (!rec) continue;
+      if (wait.length) place(rec.order);
+      last = rec.order;
+    }
+    if (wait.length) place(null);
+    return true;
+  }
+  /** Ids whose box may be within r of (x, y): a superset, in draw order. */
   near(x, y, r = 0) {
     const i0 = this.ix(x - r), i1 = this.ix(x + r), j0 = this.iy(y - r), j1 = this.iy(y + r);
-    if (i0 === i1 && j0 === j1 && !this.loose.length) return (this.cells.get(j0 * this.nx + i0) || NONE).map((e) => e[1]);
-    const seen = new Set(), out = [];
-    for (const e of this.loose) out.push(e);
+    const seen = new Set(this.loose);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const c = this.cells.get(j * this.nx + i);
-      if (c) for (const e of c) if (!seen.has(e[1])) { seen.add(e[1]); out.push(e); }
+      if (c) for (const rec of c) seen.add(rec);
     }
-    out.sort((a, b) => a[0] - b[0]);
-    return out.map((e) => e[1]);
+    return [...seen].sort((a, b) => a.order - b.order).map((rec) => rec.id);
   }
 }
-const NONE = [];
+const finiteBox = (b) => Number.isFinite(b.minX) && Number.isFinite(b.minY) && Number.isFinite(b.maxX) && Number.isFinite(b.maxY);
 
 export const POINTER_MODES = ['auto', 'on', 'off'];
 

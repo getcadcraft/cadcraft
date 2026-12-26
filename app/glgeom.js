@@ -60,10 +60,45 @@ export function arcSweep(s, e, ccw = false) {
 export class GeoPath {
   constructor(fill = false) {
     this.fill = fill; this.look = 0;
+    this.tags = null; this.aside = null; this.lys = null; this.spare = null;   // PERF.28: whose records these are (tag, setAside, apart)
     this.a = new Float32Array(REC * 16); this.n = 0;
     this.x = NaN; this.y = NaN; this.sx = NaN; this.sy = NaN;   // the current point, and where the ring began
     this.r0 = 0; this.bx0 = Infinity; this.by0 = Infinity; this.bx1 = -Infinity; this.by1 = -Infinity;   // a fill's open ring: its first record, its box
     this.x0 = Infinity; this.y0 = Infinity; this.x1 = -Infinity; this.y1 = -Infinity;
+  }
+  /** PERF.28: what is written from here on is layer `id`'s (0 … 65534; 65535: no layer's), so cutLayers can leave it out again. */
+  tag(id) {
+    if (this.fill) this.endRing();   // (the closing edge is the ring's before it)
+    const t = this.tags ||= [];
+    if (!t.length || t[t.length - 1] !== id) t.push(this.n, id);
+  }
+  /** The records written since there were `from` are not in the picture: layer `of` has drawn the same there (`group`: which one). */
+  setAside(from, of, group) { const s = this.aside ||= []; for (let j = from; j < this.n; j++) s.push(j, of, group); }
+  /** done(), tagged: `lys` (a record's layer, when there are several) and `spare` (the records left out of the picture, for cutLayers). */
+  apart() {
+    const t = this.tags, aside = this.aside, a = this.a, all = this.n;
+    this.tags = this.aside = null;
+    if (t.length === 2 && !aside) { if (!this.fill) this.n = dropTwins(a, all); return; }
+    const lys = new Uint16Array(all), spare = { a: new Float32Array(0), n: 0, ly: [], of: [], group: [] };   // (one buffer: thousands of records are kept aside)
+    for (let i = 0; i < t.length; i += 2) lys.fill(t[i + 1], t[i], i + 2 < t.length ? t[i + 2] : all);
+    const keep = (j, of, group) => {
+      const at = spare.n++ * REC;
+      if (at + REC > spare.a.length) { const b = new Float32Array(Math.max(REC * 8, spare.a.length * 2)); b.set(spare.a); spare.a = b; }
+      for (let k = 0; k < REC; k++) spare.a[at + k] = a[j * REC + k];
+      spare.ly.push(lys[j]); spare.of.push(of); spare.group.push(group);
+    };
+    if (!this.fill) {
+      let n = 0;
+      for (let j = 0, k = 0; j < all; j++) {
+        if (aside && aside[k] === j) { keep(j, aside[k + 1], aside[k + 2]); k += 3; continue; }
+        if (n !== j) { a.copyWithin(n * REC, j * REC, (j + 1) * REC); lys[n] = lys[j]; }
+        n++;
+      }
+      // a double of another layer's record is dropped as any double is, and kept aside: it shows when that layer goes
+      const groups = new Map();
+      this.n = dropTwins(a, n, lys, (j, k) => { if (!groups.has(k)) groups.set(k, ++twinGroups); keep(j, lys[k], groups.get(k)); });
+    }
+    this.lys = lys; this.spare = spare;
   }
   room() {
     if ((this.n + 2) * REC <= this.a.length) return;
@@ -125,12 +160,16 @@ export class GeoPath {
   /** Nothing more comes: the last ring of a fill is closed, a line batch loses its doubles. → this */
   done() {
     if (this.fill) this.endRing();
-    else if (this.twinsAt !== this.n) this.twinsAt = this.n = dropTwins(this.a, this.n);
+    if (this.twinsAt !== this.n) {
+      if (this.tags) this.apart(); else if (!this.fill) this.n = dropTwins(this.a, this.n);
+      this.twinsAt = this.n;
+    }
     return this;
   }
 }
 
 let twinTab = new Int32Array(64);
+let twinGroups = 0x80000000;   // (above the numbers RunList gives its marks' groups)
 /**
  * A line batch without its doubles. A canvas strokes a batch as one shape, so a line drawn twice (a frame over a frame: drawings
  * are full of them) is no heavier there than one drawn once; the card blends every record, and a doubled hairline would come out
@@ -138,7 +177,7 @@ let twinTab = new Int32Array(64);
  * round) are dropped, the others keep their order. The same: every 32-bit number alike, the `lo` parts within a millionth of what
  * 32 bits tell apart (two frames worked out differently differ in the last digits). → how many are left.
  */
-export function dropTwins(a, n) {
+export function dropTwins(a, n, lys = null, other = null) {   // lys: a record's layer; other(j, k): j doubles record k of another one
   if (n < 2) return n;
   let cap = 64; while (cap < n * 2) cap <<= 1;
   if (twinTab.length < cap) twinTab = new Int32Array(cap);
@@ -154,8 +193,8 @@ export function dropTwins(a, n) {
       if (a[o] === a[i] && a[o + 1] === a[i + 1] && a[o + 2] === a[i + 2] && a[o + 3] === a[i + 3] && a[o + 6] === a[i + 6] && a[o + 7] === a[i + 7]
         && Math.abs(a[o + 4] - a[i + 4]) <= Math.abs(a[i]) * 1e-13 + 1e-30 && Math.abs(a[o + 5] - a[i + 5]) <= Math.abs(a[i + 1]) * 1e-13 + 1e-30) { twin = true; break; }
     }
-    if (twin) continue;
-    if (m !== j) a.copyWithin(m * REC, i, i + REC);
+    if (twin) { const k = tab[h] - 1; if (lys && lys[k] !== lys[j]) other(j, k); continue; }
+    if (m !== j) { a.copyWithin(m * REC, i, i + REC); if (lys) lys[m] = lys[j]; }
     tab[h] = ++m;
   }
   return m;
@@ -191,15 +230,15 @@ function recBox(a, i, b, k) {
  */
 export function packGeo(items, { pageRows = PAGE_ROWS } = {}) {
   let left = 0;
-  for (const it of items) left += it.path.done().n + (it.path.fill ? 1 : 0);
+  for (const it of items) left += it.path.done().n + (it.path.spare?.n || 0) + (it.path.fill ? 1 : 0);
   const pages = [];
   let cur = null;
   for (const it of items) {
-    const p = it.path, n = p.n;
-    if (!n) { it.g = null; continue; }
+    const p = it.path, n = p.n, spare = p.spare, ns = spare?.n || 0, all = n + ns;
+    if (!all) { it.g = null; continue; }
     if (cur && p.fill && (cur.n & 1)) { cur.n++; left--; }   // a fill's edges are pairs of records: from an even one
-    if (!cur || cur.n + n > cur.rows * ROW) {
-      const rows = Math.max(Math.ceil(n / ROW), Math.min(pageRows, Math.ceil(left / ROW)));
+    if (!cur || cur.n + all > cur.rows * ROW) {
+      const rows = Math.max(Math.ceil(all / ROW), Math.min(pageRows, Math.ceil(left / ROW)));
       cur = { data: new Float32Array(rows * ROW * REC), rows, n: 0 };
       pages.push(cur);
     }
@@ -222,16 +261,71 @@ export function packGeo(items, { pageRows = PAGE_ROWS } = {}) {
       subs = new Float32Array(ns * 4);
       for (let s = 0; s < ns; s++) { subs[s * 4] = subs[s * 4 + 1] = Infinity; subs[s * 4 + 2] = subs[s * 4 + 3] = -Infinity; }
       const dst = cur.data;
+      if (p.lys) { cur.lys ||= new Uint16Array(cur.rows * ROW); for (let j = 0; j < n; j++) cur.lys[cur.n + j] = p.lys[keys[j] % 2097152]; }
       for (let j = 0; j < n; j++) {
         const i = (keys[j] % 2097152) * REC, o = at + j * REC;
         dst[o] = src[i]; dst[o + 1] = src[i + 1]; dst[o + 2] = src[i + 2]; dst[o + 3] = src[i + 3]; dst[o + 4] = src[i + 4]; dst[o + 5] = src[i + 5]; dst[o + 6] = src[i + 6]; dst[o + 7] = src[i + 7];
         recBox(dst, o, subs, ((j / SUB) | 0) * 4);
       }
-    } else cur.data.set(src.subarray(0, n * REC), at);
+    } else {
+      cur.data.set(src.subarray(0, n * REC), at);
+      if (p.lys) (cur.lys ||= new Uint16Array(cur.rows * ROW)).set(p.lys.subarray(0, n), cur.n);
+    }
     it.g = { page: cur, first: cur.n, count: n, box: [p.x0, p.y0, p.x1, p.y1], subs };
-    cur.n += n; left -= n;
+    if (p.fill) it.g.fill = true;
+    if (p.lys) {   // of several layers: the spare records stand after the batch's own, with whose they are and in whose place
+      it.g.mixed = true; it.g.spare = ns;
+      if (ns) {
+        const o = cur.n + n;
+        cur.data.set(spare.a.subarray(0, ns * REC), o * REC); cur.lys.set(spare.ly, o);
+        (cur.of ||= new Uint16Array(cur.rows * ROW)).set(spare.of, o); (cur.group ||= new Uint32Array(cur.rows * ROW)).set(spare.group, o);
+      }
+    }
+    cur.n += all; left -= all;
   }
   return pages;
+}
+
+/**
+ * PERF.28: the batches of packGeo that hold several layers' records, without the layers `off` marks (off[id] = 1). → Map of the
+ * batches that change → the batch as it is then (g: null when nothing is left). What stays is copied into pages of its own, in the
+ * same order; a spare record comes in when the layer drawn in its place goes (the first of its group only).
+ */
+export function cutLayers(batches, off) {
+  const out = new Map(), taken = new Set(), todo = [];
+  let left = 0;
+  for (const e of batches) {
+    const g = e.g, { lys, of, group } = g.page, end = g.first + g.count, keep = [];
+    for (let j = g.first; j < end; j++) if (!off[lys[j]]) keep.push(j);
+    const own = keep.length;
+    for (let j = end; j < end + g.spare; j++) if (!off[lys[j]] && off[of[j]] && !taken.has(group[j])) { taken.add(group[j]); keep.push(j); }
+    if (own === g.count && keep.length === own) continue;
+    todo.push({ e, keep }); left += keep.length + (g.fill ? 1 : 0);
+  }
+  let cur = null;
+  for (const { e, keep } of todo) {
+    const g = e.g, n = keep.length;
+    if (!n) { out.set(e, { ...e, g: null }); continue; }
+    if (cur && g.fill && (cur.n & 1)) { cur.n++; left--; }
+    if (!cur || cur.n + n > cur.rows * ROW) {
+      const rows = Math.max(Math.ceil(n / ROW), Math.min(PAGE_ROWS, Math.ceil(left / ROW)));
+      cur = { data: new Float32Array(rows * ROW * REC), rows, n: 0 };
+    }
+    const src = g.page.data, dst = cur.data, box = [Infinity, Infinity, -Infinity, -Infinity];
+    const subs = !g.fill && n >= SUB_FROM ? new Float32Array(Math.ceil(n / SUB) * 4) : null;
+    if (subs) for (let s = 0; s < subs.length; s += 4) { subs[s] = subs[s + 1] = Infinity; subs[s + 2] = subs[s + 3] = -Infinity; }
+    for (let j = 0; j < n; j++) {
+      const i = keep[j] * REC, o = (cur.n + j) * REC;
+      for (let k = 0; k < REC; k++) dst[o + k] = src[i + k];
+      if (!g.fill) { recBox(dst, o, box, 0); if (subs) recBox(dst, o, subs, ((j / SUB) | 0) * 4); }
+      else if (j & 1) {   // a fill's second record of an edge is its ring's box (endRing)
+        box[0] = Math.min(box[0], dst[o]); box[1] = Math.min(box[1], dst[o + 1]); box[2] = Math.max(box[2], dst[o + 2]); box[3] = Math.max(box[3], dst[o + 3]);
+      }
+    }
+    out.set(e, { ...e, g: { page: cur, first: cur.n, count: n, box, subs, ...(g.fill ? { fill: true } : {}) } });
+    cur.n += n; left -= n;
+  }
+  return out;
 }
 
 /**
