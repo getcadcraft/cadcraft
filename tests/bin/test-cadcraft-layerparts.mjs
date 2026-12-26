@@ -228,6 +228,39 @@ section('the graphics card\'s picture');
   ok(!small.cacheOf(d.model).parts, 'a small drawing is built as before');
 }
 
+section('a sheet, its own picture and the model through its viewports');
+{
+  const d = drawing(), v = viewOf(d, true), sheet = new Map();
+  d.layouts.push({ name: 'S1', paper: { x0: 0, y0: 0, w: 420, h: 297 }, entities: sheet });
+  d.change('sheet', () => {
+    d.add({ type: 'poly', layer: '0', closed: true, pts: [{ x: -10, y: -10 }, { x: 200, y: -10 }, { x: 200, y: 120 }, { x: -10, y: 120 }] }, sheet);   // holds the extents, so both pictures have one origin
+    for (let i = 0; i < 120; i++) d.add(line('ABCD'[i % 4], (i % 20) * 9, Math.floor(i / 20) * 9, 7, i % 3), sheet);
+    for (let i = 0; i < 4; i++) d.add({ type: 'insert', layer: i % 2 ? 'A' : 'D', block: 'MIX', x: 20 + i * 30, y: 80, sx: 1, sy: 1, rot: 0 }, sheet);
+  });
+  // what each picture on the sheet draws: the sheet's own, and the model's for each set of layers a viewport freezes
+  const sets = [['model tab', d.model, undefined], ['viewport freezing B', d.model, new Set(['B'])], ['viewport freezing B and D', d.model, new Set(['B', 'D'])], ['the sheet', sheet, undefined]];
+  const got = () => sets.map(([, map, frz]) => v.cacheOf(map, frz));
+  const first = got().map((c) => c.parts?.full);
+  ok(first.every(Boolean), 'the sheet and the viewports\' pictures tell layers apart too');
+  const step = (name, act, kept) => {
+    act();
+    got().forEach((c, i) => {
+      const [what, map, frz] = sets[i], plain = viewOf(d, true);
+      plain.layerParts = false;
+      const want = plain.cacheOf(map, frz), off = differs(c, want);
+      ok(!off && c.segs === want.segs, name + ', ' + what + ': the same picture as one built the old way', off || `segs ${c.segs} / ${want.segs}`);
+      if (kept) ok(c.parts?.full === first[i], name + ', ' + what + ': not built again');
+    });
+  };
+  step('B off', () => d.setLayer('B', { on: false }), true);
+  step('A frozen too', () => d.setLayer('A', { frozen: true }), true);
+  step('both back', () => { d.setLayer('B', { on: true }); d.setLayer('A', { frozen: false }); }, true);
+  step('D off', () => d.setLayer('D', { on: false }), true);
+  step('undo', () => d.undo(), true);
+  step('C off (inside a block on other layers)', () => d.setLayer('C', { on: false }), false);
+  step('C on', () => d.setLayer('C', { on: true }), false);
+}
+
 section('the pick grid is kept across edits');
 {
   const d = drawing(), v = viewOf(d, false);
