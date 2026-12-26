@@ -30,7 +30,7 @@ export const DATA_ID = 'cadcraft.services';   // doc.meta.addonData[DATA_ID].blo
 export const KINDS = {
   radiator: { z: 150, size: 'wd' }, boiler: { z: 0, size: 'wd' }, boiler_wall: { z: 1200, size: 'wd' }, manifold: { z: 1200, size: 'n' },
   fancoil: { z: 2400, size: 'wd' }, ahu: { z: 0, size: 'wd' }, chiller: { z: 0, size: 'wd' }, tank: { z: 0, size: 'd' },
-  diffuser: { z: 2700, size: 'w' }, diffuser_round: { z: 2700, size: 'd' }, linear: { z: 2700, size: 'wd' }, grille: { z: 2100, size: 'wd' }, register: { z: 2100, size: 'wd' },
+  diffuser: { z: 2700, size: 'w' }, diffuser_round: { z: 2700, size: 'd' }, grille: { z: 2100, size: 'wd' }, register: { z: 2100, size: 'wd' },
 };
 /** The service tags BimCraft knows (the MEP drafting add-on's). */
 export const SERVICES = ['HF', 'HR', 'CHF', 'CHR', 'DCW', 'DHW', 'DHC', 'W', 'S', 'G', 'F', 'CD', 'SA', 'RA', 'EA'];

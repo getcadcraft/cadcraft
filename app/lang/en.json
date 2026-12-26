@@ -15080,7 +15080,6 @@
   "svcsym.kind.tank": "Tank",
   "svcsym.kind.diffuser": "Ceiling diffuser, square",
   "svcsym.kind.diffuser_round": "Ceiling diffuser, round",
-  "svcsym.kind.linear": "Linear diffuser",
   "svcsym.kind.grille": "Grille",
   "svcsym.kind.register": "Register",
   "svcsym.width": "Width",
