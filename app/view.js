@@ -18,7 +18,8 @@
  * viewports too — whatever the theme; `setSheetBg('')` gives the theme's own sheet back (Settings, drawaids-ui.js).
  *
  * `v.lwDisplay` (status bar LWT, LWDISPLAY; off by default, a drawing brings its own) draws lineweights by lwdisplay.js
- * `lwPixels`: AutoCAD's fixed pixel steps in the model, paper widths on a sheet (viewports included); off, every line is 1 px.
+ * `lwPixels`: AutoCAD's fixed pixel steps in the model, widened or narrowed by `v.lwScale` (the display scale, percent); paper
+ * widths on a sheet (viewports included), which the scale leaves alone; off, every line is 1 px.
  *
  * Colours follow the page theme (html[data-space] paper/model) for the model's background only: ACI 7 is the ink colour (white on a
  * dark screen, black on paper); every other colour is drawn as it is, whatever the background, as AutoCAD draws them.
@@ -45,7 +46,7 @@ import { frameMode, flatten } from './wipeout.js';   // MW.337
 import { walkSteps, frozenSet, frozenKey, vpLtScale, polyWide, polyBands } from './walk.js';
 import { restMode, restAlpha, insideKey } from './inside-rest.js';   // MW.90: what the rest looks like while you work inside
 import { leaderGeometry } from './leader.js';
-import { lwPixels, MAX_PX } from './lwdisplay.js';
+import { lwPixels, lwWidest } from './lwdisplay.js';
 import { paneRects, paneAt, paneCount, clampSplit } from './panes.js';
 import { drawPictures, paintsMetafiles } from './pictures.js';
 import { adjOfViewport, paintFn, pictureThrough } from './viewport-adjust.js';   // MW.87
@@ -279,6 +280,7 @@ export class View {
     this.views = new WeakMap();   // entity Map → { cx, cy, zoom } (each space keeps its own view)
     this.grid = true;
     this.lwDisplay = false;       // status bar LWT / LWDISPLAY (cadcraft.js)
+    this.lwScale = 100;           // lineweight display scale, percent: the Model tab's screen only (Settings; lwdisplay.js)
     this.cursorSize = 'medium';   // CURSOR_SIZES key (cadcraft.js, from Settings)
     this.handleLayer = true;   // 0.15 VX.3: grips and outline in the layer's color (Settings > Global, cc-settings-global handlesLayer; cadcraft.js)
     this.systemCursor = false;    // the light pointer (cadcraft.js, pointer-perf.js): the system's crosshair instead of a drawn one
@@ -333,6 +335,21 @@ export class View {
   /** MW.849: lineweights show with LWT, and with plot styles (they are part of what prints). */
   get lwShown() { return this.lwDisplay || !!this.penMap; }
   penLw(lw, color) { return this.penMap ? this.penMap.lw(lw, color) : lw; }
+  /** The display scale the drawing is stroked at (percent). A picture with plot styles shows what plots, so it keeps the standard widths. */
+  get lwScaleShown() { return this.penMap ? 100 : this.lwScale; }
+  /** The screen's picture with lineweights at the standard scale, for the preview picture Save embeds (the scale is this viewer's, not the
+   *  drawing's). null = the canvas on screen already is that. */
+  standardLwShot() {
+    if (!this.lwShown || (this.lwScaleShown ?? 100) === 100) return null;
+    const was = this.lwScale;
+    this.lwScale = 100;
+    try { return this.renderShotAt(this.cx, this.cy, this.zoom)?.canvas || null; } finally { this.lwScale = was; }
+  }
+  /** TRIM / EXTEND ghosts: the width of the background stroke that fades the line under them, wider where the display scale widened it. */
+  ghostBlankWidth(ghosts) {
+    if (!this.lwShown || !(this.lwScaleShown > 100) || this.paperPxPerMm() > 0) return 4;
+    return ghosts.reduce((w, e) => Math.max(w, lwPixels(this.penLw(resolveLw(this.doc, e), resolveColor(this.doc, e)), 0, this.lwScaleShown) + 2), 4);
+  }
   /** The colours in use: the person's model background in the model (PLAN2D.7), the sheet's on a sheet — the space being drawn
    *  (split screen: each pane its own), else the open one; a viewport entered from a sheet is still that sheet. */
   get colors() {
@@ -1231,7 +1248,7 @@ export class View {
 
   /** What the last full picture depends on besides where the view is (a moved picture is shown only while all of it is the same). */
   moveKey() {
-    return [this.doc.version, this.doc.pictureVersion || 0, this.orsKey(), this.tw || 0, this.base.width, this.base.height, this.dpr, this.w, this.h, this.x0, this.y0, this.grid, this.lwDisplay, this.ucs,
+    return [this.doc.version, this.doc.pictureVersion || 0, this.orsKey(), this.tw || 0, this.base.width, this.base.height, this.dpr, this.w, this.h, this.x0, this.y0, this.grid, this.lwDisplay, this.lwScale, this.ucs,
       this.colors?.bg, this.colors?.ink, this.colors?.desk, this.underlayKey?.() ?? '', frozenKey(this.peekSet()), this.plotKey()].join('|');   // (MW.24: + the layers a layer walk shows)
   }
   /**
@@ -1369,7 +1386,7 @@ export class View {
     for (const p of this.panes.list) {
       const r = p.rect, sx = Math.round(d * r.x), sy = Math.round(d * r.y), sw = Math.max(1, Math.round(d * r.w)), sh = Math.max(1, Math.round(d * r.h));
       const pu = this.paneDoc(p).ucs;
-      const key = p === act ? null : [this.paneDoc(p).version, p.cx, p.cy, p.zoom, p.tw || 0, pu ? pu.x + ',' + pu.y + ',' + pu.ang : '', sx, sy, sw, sh, this.grid, this.lwDisplay, this.ucs, this.colors.bg, this.colors.ink, this.underlayKey?.() ?? '', this.orsKey(), this.plotKey(this.doc.layouts.find((l) => l.entities === p.space) || null)].join('|');   // ORS.5 / ORS.28
+      const key = p === act ? null : [this.paneDoc(p).version, p.cx, p.cy, p.zoom, p.tw || 0, pu ? pu.x + ',' + pu.y + ',' + pu.ang : '', sx, sy, sw, sh, this.grid, this.lwDisplay, this.lwScale, this.ucs, this.colors.bg, this.colors.ink, this.underlayKey?.() ?? '', this.orsKey(), this.plotKey(this.doc.layouts.find((l) => l.entities === p.space) || null)].join('|');   // ORS.5 / ORS.28
       const shot = this.paneShots.get(p);
       if (key && shot && shot.key === key && this.paneDoc(p) === shot.doc && p.space === shot.space) {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1510,9 +1527,9 @@ export class View {
   /** What draws a picture's block references on ctx (blockforms.js): colours and lineweights as the view shows them, nothing outside the
    *  pane (and `clip`, CSS px in the pane) drawn. */
   refPainter(ctx, clip = null) {
-    const d = this.dpr, lwOn = this.lwShown, ppm = lwOn ? this.paperPxPerMm() : 0, m = (lwOn ? Math.max(MAX_PX, 2.2 * ppm + 1) : 1) + 2;   // the widest stroke
+    const d = this.dpr, lwOn = this.lwShown, ppm = lwOn ? this.paperPxPerMm() : 0, m = (lwOn ? lwWidest(ppm, this.lwScaleShown) : 1) + 2;   // the widest stroke
     const x0 = Math.max(0, clip ? clip.x0 : 0) - m, y0 = Math.max(0, clip ? clip.y0 : 0) - m, x1 = Math.min(this.w, clip ? clip.x1 : this.w) + m, y1 = Math.min(this.h, clip ? clip.y1 : this.h) + m;
-    return new RefPainter(ctx, { ink: (c) => this.ink(c), bg: this.colors.bg, lw: lwOn ? (w, c) => lwPixels(this.penLw(w, c), ppm) : () => 1, d, lod: this.lod !== false,
+    return new RefPainter(ctx, { ink: (c) => this.ink(c), bg: this.colors.bg, lw: lwOn ? (w, c) => lwPixels(this.penLw(w, c), ppm, this.lwScaleShown) : () => 1, d, lod: this.lod !== false,
       clip: { x0: d * (x0 + this.x0), y0: d * (y0 + this.y0), x1: d * (x1 + this.x0), y1: d * (y1 + this.y0) } });
   }
 
@@ -1537,7 +1554,7 @@ export class View {
       if (p.lvl !== undefined ? p.lvl !== lod : p.cls < lod) continue;
       ctx.globalAlpha = p.alpha ?? 1;
       ctx.strokeStyle = this.ink(p.color);
-      ctx.lineWidth = this.lwShown ? lwPixels(this.penLw(p.lw, p.color), this.paperPxPerMm()) / k : 1 / k;
+      ctx.lineWidth = this.lwShown ? lwPixels(this.penLw(p.lw, p.color), this.paperPxPerMm(), this.lwScaleShown) / k : 1 / k;
       if (p.cap || p.join) { ctx.lineCap = p.cap || 'round'; ctx.lineJoin = p.join || 'round'; ctx.miterLimit = p.miter || 10; ctx.stroke(p.path); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.miterLimit = 10; }   // VX.8: an object's own ends and corners (api.strokes)
       else ctx.stroke(p.path);
     }
@@ -1555,7 +1572,7 @@ export class View {
         for (const p of cache.over) {
           ctx.globalAlpha = p.alpha ?? 1;
           ctx.strokeStyle = this.ink(p.color);
-          ctx.lineWidth = this.lwShown ? lwPixels(this.penLw(p.lw, p.color), this.paperPxPerMm()) / k : 1 / k;
+          ctx.lineWidth = this.lwShown ? lwPixels(this.penLw(p.lw, p.color), this.paperPxPerMm(), this.lwScaleShown) / k : 1 / k;
           ctx.stroke(p.path);
         }
         ctx.globalAlpha = 1;
@@ -1567,10 +1584,11 @@ export class View {
     cache = last;
     // construction lines (DR.6): each clipped to the pane (a viewport's clip is already on the canvas)
     for (const r of cache.rays || []) {
-      const s = this.screenRay(r.e, T);
+      const w = this.lwShown ? lwPixels(this.penLw(r.lw, r.color), this.paperPxPerMm(), this.lwScaleShown) : 1;
+      const s = this.screenRay(r.e, T, 4 + w / 2);   // past the pane by half the stroke, so a wide one has no notch at the edge
       if (!s) continue;
       ctx.strokeStyle = this.ink(r.color);
-      ctx.lineWidth = this.lwShown ? lwPixels(this.penLw(r.lw, r.color), this.paperPxPerMm()) : 1;
+      ctx.lineWidth = w;
       ctx.beginPath(); ctx.moveTo(s[0].x, s[0].y); ctx.lineTo(s[1].x, s[1].y); ctx.stroke();
     }
     ctx.lineWidth = 1;
@@ -1727,9 +1745,9 @@ export class View {
 
   /** Stroke an entity (with block expansion) in screen space on the overlay. */
   /** A construction line (xline / ray) through T (world → pane CSS px) clipped to the pane, as two screen points, or null. */
-  screenRay(e, T = this.T) {
+  screenRay(e, T = this.T, pad = 4) {
     const p = ap(T, e.x, e.y), dv = { x: T[0] * e.dx + T[2] * e.dy, y: T[1] * e.dx + T[3] * e.dy };
-    const c = clipInfinite(p, dv, { minX: -4, minY: -4, maxX: this.w + 4, maxY: this.h + 4 }, e.type === 'ray');
+    const c = clipInfinite(p, dv, { minX: -pad, minY: -pad, maxX: this.w + pad, maxY: this.h + pad }, e.type === 'ray');
     return c ? [{ x: p.x + dv.x * c[0], y: p.y + dv.y * c[0] }, { x: p.x + dv.x * c[1], y: p.y + dv.y * c[1] }] : null;
   }
 
@@ -2030,7 +2048,7 @@ export class View {
       ctx.save();
       ctx.beginPath();
       for (const e of ghosts) this.traceEntity(ctx, e);
-      ctx.strokeStyle = this.colors.bg; ctx.lineWidth = 4; ctx.stroke();   // blank out the solid line under it, so the piece reads as fading
+      ctx.strokeStyle = this.colors.bg; ctx.lineWidth = this.ghostBlankWidth(ghosts); ctx.stroke();   // blank out the solid line under it, so the piece reads as fading
       ctx.strokeStyle = this.colors.ink2; ctx.globalAlpha = 0.6; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.stroke();
       ctx.restore();
     }
