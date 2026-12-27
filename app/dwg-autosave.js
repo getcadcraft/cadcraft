@@ -17,7 +17,7 @@
  * the file it came from and its save format, so a recovered drawing saves like the original and is marked unsaved.
  */
 
-import { saveDwg } from './dwg-save.js';
+import { loadWriters, writersReady, saveDwg } from './writers.js';   // PERF.51: read on first use
 import { Tracker, DELTA_KIND, foldEntries, applyEntries } from './dwg-journal.js';
 
 export function wireAutosave({ autosave, doc, tabs, view = null, open, journal = true }) {
@@ -57,6 +57,11 @@ export function wireAutosave({ autosave, doc, tabs, view = null, open, journal =
   }
 
   async function snapshot(id) {
+    if (!writersReady()) {   // PERF.51; a failure is the autosave's to report, and it tries again
+      if (!tabs.docOf(id)?.dirty) return null;
+      await loadWriters();
+      if (!tabs.list.some((r) => r.id === id)) return null;   // closed meanwhile
+    }
     const d = tabs.docOf(id);
     if (!d || !d.dirty) return null;
     if (id === tabs.active && view?.paneState) d.vports = view.paneState();
@@ -70,6 +75,7 @@ export function wireAutosave({ autosave, doc, tabs, view = null, open, journal =
     if (kind === 'load') return;
     if (journal) { const t = trackers.get(tabs.active); if (t) t.observe(doc); }   // every step is read, dirty or not (an undo back to the file is a step too)
     if (!doc.dirty) return;
+    if (!writersReady()) loadWriters().catch(() => {});   // PERF.51: there is something to save now; snapshot() and Save say why if this fails
     const id = tabs.active, h = handle(id);
     h.rename(doc.meta.name || 'Drawing1');
     h.changed();

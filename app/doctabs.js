@@ -178,7 +178,7 @@ export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, save
       if (k === 'save') {
         if (id !== tabs.active) await tabs.switchTo(id);
         await saveCopy();
-        if (doc.dirty) return false;
+        if (rec(id) !== r || tabs.docOf(id).dirty) return false;   // judged by its own drawing, as a save can wait and another tab come up meanwhile
       }
     }
     if (tabs.list.length === 1) {   // the last drawing: a new empty one takes its place
