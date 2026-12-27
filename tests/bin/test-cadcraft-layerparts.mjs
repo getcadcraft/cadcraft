@@ -367,6 +367,74 @@ section('a look split at 2,500 segments is one again when what is left fits');
   ok(order(v.cacheOf(d.model)) === order(built), '…and as it was built when the layer comes back');
 }
 
+section('an edit builds again only the slices of the draw order it touched (segments.js)');
+{
+  const d = drawing(), v = viewOf(d, true);
+  v.sliceSize = 200;
+  const fresh = () => { const f = viewOf(d, true); f.sliceSize = 200; return f.cacheOf(d.model); };
+  // every record in its order, and what each run waits for: the texts it lies over
+  const all = (c) => inOrder(c) + JSON.stringify(c.runs.map((r) => [r.seq, r.under]));
+  const first = v.cacheOf(d.model);
+  ok(first.slices > 4 && first.built === first.slices, 'the picture is kept in slices', first.slices + ' slices');
+  ok(!differs(first, viewOf(d, true).cacheOf(d.model)), 'they draw what one picture draws', differs(first, viewOf(d, true).cacheOf(d.model)));
+
+  const ids = [...d.model.keys()], at = (i) => d.model.get(ids[i]);
+  const patched = (name, edit) => {
+    edit();
+    const got = v.cacheOf(d.model), want = fresh();
+    ok(got.built < got.slices && got.built <= 3, name + ': only the touched slices were built', got.built + ' of ' + got.slices);
+    ok(all(got) === all(want), name + ': the same picture, in the same order, as one built from nothing', firstDiff(all(got), all(want)));
+    return got;
+  };
+  const move = (i, by) => d.change('move', () => { const e = at(i); if (e.type === 'line') d.update(e.id, { ...e, x1: e.x1 + by, x2: e.x2 + by }); else d.update(e.id, { ...e, x: (e.x ?? e.cx) + by, cx: (e.cx ?? e.x) + by }); });
+  patched('a line moved', () => move(1, 2));
+  patched('a line drawn', () => d.change('line', () => d.add(line('A', 50, 60, 9, 4))));
+  patched('a circle drawn', () => d.change('circle', () => d.add({ type: 'circle', layer: 'D', cx: 70, cy: 70, r: 3 })));
+  const gone = ids[601];
+  patched('an object erased', () => d.change('erase', () => d.remove(gone)));
+  patched('…and back by an undo', () => d.undo());
+  ok(d.model.has(gone), 'the erased object is back');
+  patched('a redo', () => d.redo());
+  patched('a line put on another layer', () => d.change('layer', () => d.update(ids[2], { ...at(2), layer: 'B' })));
+  patched('two objects far apart at once', () => d.change('two', () => { d.update(ids[5], { ...at(5), layer: 'C' }); d.update(ids[900], { ...at(900), layer: 'C' }); }));
+
+  // a layer off, then an edit: the slice is built with the layers the kept ones have, and the lot shown without the layer
+  d.setLayer('B', { on: false });
+  v.cacheOf(d.model);
+  move(8, 1);
+  const off = v.cacheOf(d.model), plain = viewOf(d, true);
+  plain.layerParts = false;
+  ok(off.built < off.slices && !differs(off, plain.cacheOf(d.model)), 'an edit while a layer is off: only its slice, and the layer stays off', off.built + ' of ' + off.slices + ' ' + differs(off, plain.cacheOf(d.model)));
+  d.setLayer('B', { on: true });
+  const on = v.cacheOf(d.model);
+  ok(all(on) === all(fresh()), '…and the layer comes back', firstDiff(all(on), all(fresh())));
+
+  const full = (name, edit) => {
+    edit();
+    const got = v.cacheOf(d.model);
+    ok(got.built === got.slices && all(got) === all(fresh()), name + ': built again whole', got.built + ' of ' + got.slices);
+  };
+  full('a block changed', () => d.change('block', () => d.defineBlock({ name: 'SYM', base: { x: 0, y: 0 }, entities: [line('0', -2, -2, 4, 0)] })));
+  full('an object past the extents', () => d.change('far', () => d.add(line('A', 400, 400))));
+  full('a layer\'s colour', () => d.setLayer('A', { color: 4 }));
+}
+
+section('a fill covers a text of an earlier slice');
+{
+  const d = new Doc();
+  d.change('setup', () => {
+    d.add({ type: 'poly', layer: '0', closed: true, pts: [{ x: -20, y: -20 }, { x: 220, y: -20 }, { x: 220, y: 220 }, { x: -20, y: 220 }] });
+    d.add({ type: 'text', layer: '0', x: 50, y: 50, h: 5, rot: 0, s: 'UNDER', ha: 'left', va: 'baseline' });
+    for (let i = 0; i < 300; i++) d.add(line('0', i % 100, 150 + (i % 7), 1, 1));
+    d.add({ type: 'hatch', layer: '0', solid: true, loops: [[45, 45, 80, 45, 80, 60, 45, 60]] });
+    for (let i = 0; i < 300; i++) d.add(line('0', i % 100, 170 + (i % 7), 1, 1));
+  });
+  const v = viewOf(d, true);
+  v.sliceSize = 100;
+  const c = v.cacheOf(d.model), text = c.runs.find((r) => r.texts.length), fill = c.runs.find((r) => r.fills.length);
+  ok(c.slices > 2 && text && fill && text !== fill && (fill.under || []).includes(text.seq), 'the fill\'s run says it lies over the text of the run before', JSON.stringify({ slices: c.slices, text: text?.seq, under: fill?.under }));
+}
+
 section('the pick grid is kept across edits');
 {
   const d = drawing(), v = viewOf(d, false);

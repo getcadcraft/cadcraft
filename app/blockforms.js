@@ -117,18 +117,19 @@ const cl = (v, n) => (v < 0 ? 0 : v >= n ? n - 1 : v | 0);
  * coarse grid that says whether an opaque item lies over lines already in the run. The methods are walk.js's output (sink()).
  */
 export class RunList {
-  constructor({ origin = { x: 0, y: 0 }, ext = null, maxRuns = 256, lod = true, geo = false, under = geo, byLayer = false } = {}) {
+  constructor({ origin = { x: 0, y: 0 }, ext = null, maxRuns = 256, lod = true, geo = false, under = geo, byLayer = false, layerIds = null, ordFrom = 0, groupFrom = 0 } = {}) {
     this.origin = origin; this.maxRuns = maxRuns;
     // PERF.28 byLayer (layerparts.js): every item says which object's layer it is (`ly`), and lines and fills are kept apart by layer, so the
     // picture can be shown without a layer that goes off. ly: the layer of the object walk.js is drawing (top); inner: layers that
     // cannot be left out that way (a block's content on a layer of its own, a picture); byName: per layer, its number, segments and keys.
     // Only with the card (geo): its records say whose they are, so the batches stay as they are without byLayer (glgeom.js tag, cutLayers).
-    this.byLayer = !!byLayer && !!geo; this.ly = null; this.lyOf = null; this.markGroups = 0; this.stood = new Set();
+    this.byLayer = !!byLayer && !!geo; this.ly = null; this.lyOf = null; this.markGroups = groupFrom; this.stood = new Set();
+    this.layerIds = layerIds;   // (segments.js: the slices of one picture number their layers, groups and marks' groups as one)
     this.inner = this.byLayer ? new Set() : null; this.byName = this.byLayer ? new Map() : null;
     // byLayer: per group of lines (its `ord`), where each layer first drew into it and how many segments it put there, so a switch can
     // stack the groups that are left as a picture built without the layer would (layerparts.js). walls: groups that start after a hatch's
     // pattern, which stay above it
-    this.drew = this.byLayer ? [] : null; this.drawn = 0; this.walls = new Set(); this.walled = new Set();
+    this.drew = this.byLayer ? new Map() : null; this.drawn = 0; this.walls = new Set(); this.walled = new Set();
     this.geo = !!geo; this.pages = null;   // geo: batches as records for the card (glgeom.js); pages: where finish() laid them
     this.wantUnder = !!under; this.tix = null;   // under: runs say which earlier texts they lie over; tix: the boxes of the texts so far, by run (BoxIndex)
     this.runs = []; this.run = null; this.points = [];
@@ -145,7 +146,7 @@ export class RunList {
     }
     this.chunkNow = new Map();  // look → this run's open chunk of it { ord, n }
     this.pathNow = new Map();   // look/class → this run's batch of the look's open chunk
-    this.ordSeq = 0; this.lastFill = null; this.fillRuns = 0; this.seq = 0;
+    this.ordSeq = ordFrom; this.lastFill = null; this.fillRuns = 0; this.seq = 0;
     this.box = emptyBox();      // (scratch)
     this.own = emptyBox();      // the box of its own lines and fills (not of the forms placed in it)
     this.segs = 0;              // segments it draws, placed forms included
@@ -159,7 +160,12 @@ export class RunList {
   top(name) {
     if (name === this.ly) return;
     this.ly = name; this.lyOf = name === null ? null : this.byName.get(name) || null;
-    if (name !== null && !this.lyOf) this.byName.set(name, this.lyOf = { id: this.byName.size, segs: 0, keys: new Map() });
+    if (name !== null && !this.lyOf) {
+      const ids = this.layerIds;
+      let id = ids ? ids.get(name) : this.byName.size;
+      if (id === undefined) ids.set(name, id = ids.size);
+      this.byName.set(name, this.lyOf = { id, segs: 0, keys: new Map() });
+    }
   }
   /** byLayer, walk.js: something is drawn on this layer. */
   layer(name) { if (name !== this.ly) this.inner.add(name); }
@@ -175,7 +181,9 @@ export class RunList {
   /** byLayer: the layer drawing now writes n segments into the group `ord`. */
   seen(ord, n = 0) {
     if (!this.drew) return;
-    const id = this.lyOf ? this.lyOf.id : NO_LAYER, m = this.drew[ord] ||= new Map();
+    const id = this.lyOf ? this.lyOf.id : NO_LAYER;
+    let m = this.drew.get(ord);
+    if (!m) this.drew.set(ord, m = new Map());
     let s = m.get(id);
     if (!s) m.set(id, s = { at: ++this.drawn, n: 0 });
     s.n += n;

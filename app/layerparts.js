@@ -56,7 +56,7 @@ export function switched(doc, parts, lockFade = 0) {
     let s = known.get(ord);
     if (!s) {
       known.set(ord, s = { at: Number.MAX_SAFE_INTEGER, n: 0, lost: 0 });
-      for (const [id, d] of drew[ord] || []) if (ids[id]) s.lost += d.n; else { s.n += d.n; if (d.at < s.at) s.at = d.at; }
+      for (const [id, d] of drew.get(ord) || []) if (ids[id]) s.lost += d.n; else { s.n += d.n; if (d.at < s.at) s.at = d.at; }
     }
     return s;
   };

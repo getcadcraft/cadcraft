@@ -61,6 +61,7 @@ import { is3dViewport } from './viewport3d.js';   // MW.504: a viewport that sho
 import { paint3d } from './viewport3d-screen.js';
 import { BoxGrid } from './pointer-perf.js';
 import { switched, hiddenLayers, layerLook } from './layerparts.js';   // PERF.28: a layer switched off is left out of the picture as built
+import { sliceObjects, reuse, compose, SLICE_RUNS } from './segments.js';   // PERF.28: an edit builds again only the slices it touched
 import { fillDist, isFilled } from './fillmode.js';   // ORS2.6
 import { hatchLines, hatchFamilies } from './hatch.js';
 import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: the picture built in slices (prepareCache)
@@ -234,6 +235,16 @@ const GRID_FROM = 400;
  *  bookkeeping grows with them (blockforms.js numbers them below its NO_LAYER). */
 const LAYER_PARTS_FROM = 5000;
 const LAYER_PARTS_MAX = 512;
+/** PERF.28: from this many objects, such a picture is kept in slices of the draw order (segments.js), ids SLICE_SIZE apart, so an edit
+ *  builds again only the slices it touched; `view.sliceSize` sets the size by hand (0: no slices). */
+const SLICE_FROM = 10000;
+const SLICE_SIZE = 4096;
+
+/** `doc` with the layers in `names` showing (the rest of it as it is). */
+function withShown(doc, names) {
+  const layers = new Map([...doc.layers].map(([k, l]) => [k, names.has(l.name) ? { ...l, on: true, frozen: false } : l]));
+  return Object.assign(Object.create(Object.getPrototypeOf(doc)), doc, { layers });
+}
 
 /** A solid fill (SOLID hatch, wide polyline, 2D solid) covers what is under it in its own colour, as AutoCAD draws it and as the plot
  *  prints it: a hatch in 250,250,250 is that white on the dark background, not a grey (it was drawn 85 % opaque before the draw order). */
@@ -1154,13 +1165,46 @@ export class View {
   /** MW.849: the named (STB) table the tab shown with plot styles prints with, else null (a colour table needs no rebuild). */
   namedTable() { if (!this.plotShown()) return null; const tb = this.plotShow.table(this.doc, this.curLay()).table; return tb?.named ? tb : null; }
 
-  *cacheSteps(map, frozen, focus, v, fk, byKey, flatFor = 0) {
+  /**
+   * PERF.28: can the kept slices of `was` stand in a picture built now? Only when nothing but objects changed, no layer came on
+   * that was off at its build, and the extents are what they were. → { touched (the ids an edit changed), bounds (brought up to
+   * date), draw (the drawing with the layers it was built with) } | null.
+   */
+  sliceBase(was, map, { geo, rest, look, hidden }) {
+    const p = was?.parts;
+    if (!p?.slices || !geo || p.rest !== rest || p.look !== look || p.lod !== (this.lod !== false)) return null;
+    for (const name of p.hidden) if (!hidden.has(name)) return null;
+    const touched = this.doc.changedSince(p.at, map);
+    if (!touched) return null;
+    const more = new Set([...hidden].filter((n) => !p.hidden.has(n)));
+    const draw = more.size ? withShown(this.doc, more) : this.doc;
+    const E = p.ext, boxes = [];
+    for (const id of touched) {
+      const old = was.bounds.get(id), e = map.get(id);
+      // an object that reached the edge of the extents may have been what put it there: they are worked out again (a full build)
+      if (old && validBounds(old) && !(old.minX > E.minX && old.minY > E.minY && old.maxX < E.maxX && old.maxY < E.maxY)) return null;
+      let b = e ? entityBounds(e, this.doc.blocks) : null;
+      const wh = e ? wideHalf(e) : 0;
+      if (wh > 0 && validBounds(b)) b = { minX: b.minX - wh, minY: b.minY - wh, maxX: b.maxX + wh, maxY: b.maxY + wh };
+      if (e && validBounds(b) && draw.visible(e) && !(b.minX >= E.minX && b.minY >= E.minY && b.maxX <= E.maxX && b.maxY <= E.maxY)) return null;
+      boxes.push([id, b]);
+    }
+    for (const [id, b] of boxes) if (b) was.bounds.set(id, b); else was.bounds.delete(id);
+    return { touched, bounds: was.bounds, draw, hidden: p.hidden, ext: E };
+  }
+
+  *cacheSteps(map, frozen, focus, v, fk, byKey, flatFor = 0, fresh = false) {
     const tick = ticker(32);
     const t0 = performance.now(), geo = this.glOn();   // geo: batches as numbers for the graphics card (glgeom.js), not canvas paths
     const docVersion = this.doc.version, pics = this.doc.pictureVersion || 0, rest0 = this.pictureRest(map), hidden = hiddenLayers(this.doc), look = layerLook(this.doc, this.orsLockFade || 0);   // PERF.28: as they are when the build starts
-    const viewports = [], bounds = new Map(), pictures = [], pdfs = [];
-    const ext = emptyBounds();
-    for (const e of map.values()) {
+    // PERF.28: the picture as it was, in slices: those an edit left alone are taken from it
+    const kept = fresh ? null : fk ? byKey?.old?.get(fk) : this.caches.get(map);
+    // PERF.28: a big drawing's picture tells its layers apart, so a layer switch does not build it again (layerparts.js)
+    const byLayer = geo && !this.namedTable() && !frozen?.peek && this.doc.layers.size <= LAYER_PARTS_MAX && (this.layerParts ?? map.size >= LAYER_PARTS_FROM);
+    const base = byLayer ? this.sliceBase(kept, map, { geo, rest: rest0, look, hidden }) : null;
+    const bounds = base ? base.bounds : new Map();
+    const ext = base ? { ...base.ext } : emptyBounds();
+    for (const e of base ? [] : map.values()) {
       let b = e.type === 'insert' ? yield* entityBoundsSteps(e, this.doc.blocks) : entityBounds(e, this.doc.blocks);   // 0.11 PERF.9: a big reference pauses too
       const wh = wideHalf(e);   // a polyline with widths reaches past its line: picked, culled and fitted by its band
       if (wh > 0 && validBounds(b)) b = { minX: b.minX - wh, minY: b.minY - wh, maxX: b.maxX + wh, maxY: b.maxY + wh };
@@ -1171,12 +1215,12 @@ export class View {
     let origin = validBounds(ext) ? { x: (ext.minX + ext.maxX) / 2, y: (ext.minY + ext.maxY) / 2 } : { x: 0, y: 0 };
     if (!geo && farFrom(origin, focus)) origin = { x: focus.x, y: focus.y };   // the extents' centre is too far from what is on screen: build around the view
     // construction lines (DR.6) never go into the cached paths: drawCache clips each one to the screen every time
-    const stb = this.namedTable(), doc = stb ? namedDoc(this.doc, stb) : this.doc;   // MW.849: the plot's own styling (stb.js)
+    const stb = this.namedTable(), drawn = base ? base.draw : this.doc, doc = stb ? namedDoc(this.doc, stb) : drawn;   // MW.849: the plot's own styling (stb.js)
     const rays = [];
     let rest = [];
     for (const e of map.values()) {
       if (!UNBOUNDED.has(e.type)) { rest.push(e); continue; }
-      if (!this.doc.visible(e) || (frozen && frozen.has(String(e.layer).toUpperCase()))) continue;
+      if (!drawn.visible(e) || (frozen && frozen.has(String(e.layer).toUpperCase()))) continue;
       rays.push({ e, color: resolveColor(doc, e), lw: resolveLw(doc, e) });
     }
     if (stb) rest = [...namedEntities(this.doc, stb, rest)];
@@ -1185,26 +1229,49 @@ export class View {
     // one Path2D per colour × lineweight × alpha, kept from `origin`; an opaque item that lies over lines or texts already in the run starts
     // a new run; after ORS_RUNS_MAX runs the rest share the last one). walk.js may pass a 4th argument { alpha (0–1: transparency), wipe (a
     // fill in the background colour) } (P.5, P.6).
-    // PERF.28: a big drawing's picture tells its layers apart, so a layer switch does not build it again (layerparts.js)
-    const byLayer = geo && !stb && !frozen?.peek && this.doc.layers.size <= LAYER_PARTS_MAX && (this.layerParts ?? map.size >= LAYER_PARTS_FROM);
-    const list = new RunList({ origin, ext, maxRuns: ORS_RUNS_MAX, lod: this.lod !== false, geo, byLayer });
     // a block is built once and each reference of it is one record in the picture (blockforms.js); `flatFor`: not at this zoom (wrongKind)
-    const forms = this.blockForms !== false && !flatFor && !stb && (geo || typeof Path2D !== 'undefined') ? (this.forms ||= new BlockForms()).session(this.doc, frozen, { lod: this.lod !== false, geo }) : null;
-    const sink = {
-      ...list.sink(),
-      viewport(e) { viewports.push(e); },
-      picture(p) { pictures.push(p); list.inner?.add(list.ly); },   // WL.14 (cad-files' pictures.js): drawn under the linework
-      pdf(p) { pdfs.push(p); list.inner?.add(list.ly); },   // 0.7 D7.24 (pdfunder.js): a PDF page under the linework, drawn by view.pdfPaint
-    };
-    if (forms) sink.share = (info) => forms.take(info, list);
-    // 0.11 PERF.9: the walk as a generator (walkSteps): it pauses between objects and inside big block references; the same picture
-    yield* walkSteps(doc, rest, sink, { screen: true, frozen, lockFade: this.orsLockFade || 0, solids: map === this.doc.model && this.doc.solids?.length ? this.doc.solids : null, ...(frozen ? {} : this.insideOpts(map)) });   // sg-2323: + the kept solids and meshes of model space   // ORS.28   // MW.90: + how the rest looks while you work inside
-    if (forms && !geo && focus && Number.isFinite(focus.k) && list.farR * focus.k > FAR_PX) return yield* this.cacheSteps(map, frozen, focus, v, fk, byKey, list.farR);   // a form too wide for this zoom: without forms
-    const layers = list.finish();
+    const forms = this.blockForms !== false && !flatFor && !stb && (geo || typeof Path2D !== 'undefined') ? (this.forms ||= new BlockForms()).session(drawn, frozen, { lod: this.lod !== false, geo }) : null;
+    // PERF.28: a big space in slices (segments.js), each a RunList of its own; else the whole of it is the one slice
+    const inside = frozen ? {} : this.insideOpts(map), size = byLayer ? this.sliceSize ?? (map.size >= SLICE_FROM ? SLICE_SIZE : 0) : 0;
+    const cut = size && !Object.keys(inside).length ? sliceObjects(rest, size) : null, slices = cut || [{ key: 0, ents: rest, built: null }];
+    const solids = map === this.doc.model && this.doc.solids?.length ? this.doc.solids : null;   // sg-2323
+    if (cut && solids) slices.push({ key: 'solids', ents: [], built: null });
+    const reused = base && cut && kept.parts.size === size;
+    if (reused) reuse(slices, kept.parts.slices, base.touched, size);
+    const layerIds = reused ? kept.parts.layerIds : new Map(), next = reused ? { ...kept.parts.next } : { ord: 0, group: 0 };
+    let built = 0;
+    for (const s of slices) {
+      if (s.built) continue;
+      const list = new RunList({ origin, ext, maxRuns: cut ? SLICE_RUNS : ORS_RUNS_MAX, lod: this.lod !== false, geo, byLayer, layerIds, ordFrom: next.ord, groupFrom: next.group });
+      const viewports = [], pictures = [], pdfs = [];
+      const sink = {
+        ...list.sink(),
+        viewport(e) { viewports.push(e); },
+        picture(p) { pictures.push(p); list.inner?.add(list.ly); },   // WL.14 (cad-files' pictures.js): drawn under the linework
+        pdf(p) { pdfs.push(p); list.inner?.add(list.ly); },   // 0.7 D7.24 (pdfunder.js): a PDF page under the linework, drawn by view.pdfPaint
+      };
+      if (forms) sink.share = (info) => forms.take(info, list);
+      // 0.11 PERF.9: the walk as a generator (walkSteps): it pauses between objects and inside big block references; the same picture
+      yield* walkSteps(doc, s.ents, sink, { screen: true, frozen, lockFade: this.orsLockFade || 0, solids: !cut || s.key === 'solids' ? solids : null, ...inside });   // sg
+      if (forms && !geo && focus && Number.isFinite(focus.k) && list.farR * focus.k > FAR_PX) return yield* this.cacheSteps(map, frozen, focus, v, fk, byKey, list.farR, fresh);   // a form too wide for this zoom: without forms
+      const runs = list.finish();
+      next.ord = list.ordSeq; next.group = list.markGroups; built++;
+      s.built = { runs, points: list.points, viewports, pictures, pdfs, pages: list.pages, byName: list.byName, inner: list.inner, drew: list.drew, walls: list.walls, segs: list.segs, placed: list.placed, farR: list.farR, shx: list.shx, tix: list.tix, t0: list.t0 };
+    }
+    const made = compose(slices), layers = made.runs, t0s = slices[0].built.t0;
     const flat = (k) => layers.length === 1 ? layers[0][k] : layers.flatMap((r) => r[k]);   // the whole picture's batches, in order (tests, perf reports)
-    const cache = { version: v, origin, runs: layers, paths: flat('paths'), fills: flat('fills'), texts: flat('texts'), points: list.points, viewports, rays, pictures, pdfs, masks: flat('masks'), over: flat('over'), bounds, ms: performance.now() - t0,
-      placed: list.placed, farR: list.farR, t0: list.t0, flatFor, flatAt: flatFor ? performance.now() : 0, segs: list.segs, forms: forms ? forms.stats : null, geo, pages: list.pages, docVersion, pics };
-    if (byLayer) cache.parts = { full: cache, hidden, look, rest: rest0, inner: list.inner, byName: list.byName, drew: list.drew, walls: list.walls, at: docVersion };
+    let cache = { version: v, origin, runs: layers, paths: flat('paths'), fills: flat('fills'), texts: flat('texts'), points: made.points, viewports: made.viewports, rays, pictures: made.pictures, pdfs: made.pdfs, masks: flat('masks'), over: flat('over'), bounds, ms: performance.now() - t0,
+      placed: made.placed, farR: made.farR, t0: t0s, flatFor, flatAt: flatFor ? performance.now() : 0, segs: made.segs, forms: forms ? forms.stats : null, geo, pages: made.pages, docVersion, pics, built, slices: slices.length };
+    if (byLayer) {
+      cache.parts = { full: cache, hidden: base ? base.hidden : hidden, look, rest: rest0, inner: made.inner, byName: made.byName, drew: made.drew, walls: made.walls, at: docVersion,
+        slices: cut ? slices : null, size, ext: { ...ext }, layerIds, next, lod: this.lod !== false };
+      // slices kept from a build with more layers showing: the same picture, without those switched off since
+      if (base && hidden.size > base.hidden.size) {
+        const shown = switched(this.doc, cache.parts, this.orsLockFade || 0);
+        if (!shown) return yield* this.cacheSteps(map, frozen, focus, v, fk, byKey, flatFor, true);
+        cache = Object.assign(shown, { version: v, docVersion, parts: cache.parts });
+      }
+    }
     // PERF.28: the pick grid is kept across edits and takes only the objects they touched (it is built again when the log cannot say which)
     const was = fk ? null : this.caches.get(map);
     if (was?.grid && was.pics === pics) {   // (a reader that arrived since may have changed boxes no edit touched)
