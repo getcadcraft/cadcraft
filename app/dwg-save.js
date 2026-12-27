@@ -23,6 +23,7 @@
 import { limitsOf } from './limits.js';   // 0.8 D8.2
 import { ocsAxes } from './ocs.js';   // MW.280
 import { writeDwg } from './dwg/write.js';
+import { saveSourceDwg } from './dwg-lock-save.js';
 import { unitCode } from './dxf.js';
 import { nearestAci } from './doc.js';
 import { richOf } from './mtext.js';
@@ -155,6 +156,10 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   const tick = ticker(64);
   const vkey = dwgVersionKey(version) || '2000';
   const code = DWG_VERSIONS.find((x) => x.key === vkey).code;
+  if (code === 'AC1032' && !modelOnly && !keepLinkData && !explodeLeaders) {
+    const bytes = saveSourceDwg(doc);
+    if (bytes) return { bytes, report: { version: code, notes: [], counts: {}, top: {} } };
+  }
   const counts = {};
   const note = (k, n = 1) => { counts[k] = (counts[k] || 0) + n; };
   const color = (c) => {

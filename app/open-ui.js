@@ -19,6 +19,7 @@ import { offerMissingPictures, folderFromFiles } from './pictures-offer.js';   /
 import { readDxf } from './dxf.js';
 import { isBackupName, backupStem, sniffDrawing } from './backupfile.js';   // MW.260: .bak / .sv$
 import { readDxfAsync, readDwgDrawingAsync } from './dxf-read-async.js';   // 0.11 PERF.30: the DXF reader in a worker
+import { rememberDwg } from './dwg-lock-save.js';
 import { importDwg, importDwgAsync, VERSIONS, preR13 } from './dwg-import.js';
 import { createNewTemplate, idbStore, localSmall } from './new-template.js';   // MW.1111: the drawing every new drawing starts from
 import { busy as workCard } from './app-busy.js';   // MW.1114: the shared working card (time, bar, Stop, Esc) for a DWG / DXF open
@@ -275,6 +276,7 @@ export function mountOpen(ctx) {
         await putBack(newId, prevId);   // Stop while it went in: no half-loaded drawing stays
         throw stoppedErr();
       } finally { view.holdFit = false; }
+      if (ext === 'dwg' && !backup && !recovered && !template && !ctx.recoverNotes) rememberDwg(doc, bytes);
       job.canStop(false); job.stage(t('app.open.stage.picture')); job.progress(null);   // the picture's cache cannot be stopped part way
       await view.prepareCache(doc.space);
       if (recovered) { Object.assign(doc.meta, recovered); doc.savedVersion = -1; doc.emit(); }   // recovered work is not saved to a file yet

@@ -5466,6 +5466,7 @@
   "app.save.failed": "Could not save as {format}: {why}",
   "app.save.dwg_worker_stopped": "the DWG writer stopped while writing ({why}). Nothing was saved; the drawing may be too big for this browser's memory",
   "app.save.dwg_worker_timeout": "the DWG writer gave no answer for {s} seconds and was stopped. Nothing was saved; the drawing may be too big for this browser's memory",
+  "app.save.dwg_lock": "Could not verify the original DWG records after changing the layer locks.",
   "app.save.failed.dwg": "Could not save as {format}: {why} Try Save as, then DXF.",
   "app.save.done": "Saved a copy as {file} ({format}).",
   "app.save.done.dxf": "Saved a copy as {file} ({format}, opens in any CAD program).",

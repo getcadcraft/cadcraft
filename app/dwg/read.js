@@ -256,7 +256,7 @@ function readClassesSection(sec, ctx) {
 }
 
 // ---------------------------------------------------------------- ch. 23 object map
-function readObjectMap(sec, ctx) {
+export function readObjectMap(sec, ctx) {
   if (!sec) throw new Error(msg('ccdwg.err.no_handles'));
   const map = new Map();
   let p = 0, bad = 0;
