@@ -23,6 +23,7 @@ export function attdef(t, { tag, prompt = '', def = '', invisible = false, const
     x: +t.x || 0, y: +t.y || 0, h: t.h > 0 ? +t.h : 2.5, rot: t.rot || 0, ha: t.ha || 'left', va: t.va || 'baseline', wf: t.wf || 1,
     layer: t.layer ?? '0', color: t.color ?? null,
   };
+  if (t.bookColor) d.bookColor = t.bookColor;   // FX.860
   if (invisible) d.invisible = true;
   if (constant) d.constant = true;
   if (preset) d.preset = true;
@@ -76,7 +77,7 @@ export function resolveAttribs(lists, blocks) {
         const local = inv ? txEntity({ ...a, type: 'text' }, inv) : null;
         const d = blk?.attdefs?.find((x) => x.tag === tag);
         if (local && d && sameSpot(local, d, !!a.invisible)) continue;
-        if (local) attloc[tag] = { x: local.x, y: local.y, h: local.h, rot: local.rot || 0, ha: a.ha || 'left', va: a.va || 'baseline', wf: a.wf || 1, layer: a.layer ?? '0', color: a.color ?? null, ...(a.invisible ? { invisible: true } : {}) };
+        if (local) attloc[tag] = { x: local.x, y: local.y, h: local.h, rot: local.rot || 0, ha: a.ha || 'left', va: a.va || 'baseline', wf: a.wf || 1, layer: a.layer ?? '0', color: a.color ?? null, ...(a.bookColor ? { bookColor: a.bookColor } : {}), ...(a.invisible ? { invisible: true } : {}) };
       }
       e.attrs = attrs;
       if (Object.keys(attloc).length) e.attloc = attloc;
@@ -88,7 +89,7 @@ function sameSpot(t, d, invisible) {
   const tol = 1e-6 * Math.max(1, Math.abs(d.h || 1), Math.abs(d.x), Math.abs(d.y));
   const da = Math.abs(normAngle((t.rot || 0) - (d.rot || 0)));
   return Math.abs(t.x - d.x) <= tol && Math.abs(t.y - d.y) <= tol && Math.abs(t.h - d.h) <= tol * 10 && Math.min(da, 2 * Math.PI - da) < 1e-6 &&
-    (t.ha || 'left') === (d.ha || 'left') && (t.va || 'baseline') === (d.va || 'baseline') && invisible === !!d.invisible && (t.layer ?? '0') === (d.layer ?? '0') && (t.color ?? null) === (d.color ?? null);
+    (t.ha || 'left') === (d.ha || 'left') && (t.va || 'baseline') === (d.va || 'baseline') && invisible === !!d.invisible && (t.layer ?? '0') === (d.layer ?? '0') && (t.color ?? null) === (d.color ?? null) && JSON.stringify(t.bookColor ?? null) === JSON.stringify(d.bookColor ?? null);
 }
 
 /**

@@ -16,6 +16,7 @@ import { deleteLayer } from './layertools.js';
 import { newLayerName } from './layernames.js';
 import { BLEND_MODES } from './vectorfx/blend.js';   // VX.6
 import { colorButton } from './color-dialog.js';   // FX.843
+import { bookOf, bookLabel } from './book-color.js';   // FX.860
 import { matchingLayers, getActive, onActive } from './layerfilters.js';   // ORS2.2
 import { buildFilterBar } from './layerfilters-ui.js';
 import { buildStatesBar } from './layerstates-ui.js';   // ORS3.8
@@ -38,7 +39,7 @@ export function layerRows(doc, needle = '', filter = null) {   // ORS2.2: filter
   const q = String(needle || '').trim().toLowerCase(), counts = layerCounts(doc), inFilter = filter ? new Set(matchingLayers(doc, filter)) : null;
   return [...doc.layers.values()].sort(sortLayers).filter((l) => (!q || l.name.toLowerCase().includes(q)) && (!inFilter || inFilter.has(l.name))).map((l) => ({
     name: l.name, current: l.name === doc.current.layer, on: l.on !== false, frozen: !!l.frozen, locked: !!l.locked, plot: l.plot !== false,
-    pstyle: l.pstyle || '', color: l.color, linetype: l.linetype || 'Continuous', lineweight: Number.isFinite(l.lineweight) ? l.lineweight : -3, newVpFrozen: !!l.newVpFrozen, bm: l.bm || '',   // VX.6: the layer's blend mode
+    pstyle: l.pstyle || '', color: l.color, ...(bookOf(l) ? { bookColor: l.bookColor } : {}), linetype: l.linetype || 'Continuous', lineweight: Number.isFinite(l.lineweight) ? l.lineweight : -3, newVpFrozen: !!l.newVpFrozen, bm: l.bm || '',   // VX.6: the layer's blend mode
     objects: counts.get(l.name) || 0,
   }));
 }
@@ -115,8 +116,8 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
           // i18n-ignore: CSS, selector, class name or search keywords: no words a person reads (words-11)
           el('i', { className: 'bi bi-' + (r.current ? 'check-lg' : 'dash'), 'aria-hidden': 'true' }));
         status.addEventListener('click', () => { sel = r.name; act.current(); });
-        const colorIn = colorButton({ value: r.color, label: t('app.layer.colour', { name: r.name }), doc, dataset: { lmColor: '' } });   // FX.843: our own color dialog (index or true color)
-        colorIn.addEventListener('change', () => change(r.name, { color: colorIn.colorValue }));
+        const colorIn = colorButton({ value: r.color, label: t('app.layer.colour', { name: r.name }), doc, dataset: { lmColor: '' }, books: true, book: r.bookColor });   // FX.843: our own color dialog (index or true color); FX.860: color books
+        colorIn.addEventListener('change', () => change(r.name, { color: colorIn.colorValue, ...(colorIn.bookColor ? { bookColor: colorIn.bookColor } : {}) }));
         const ltSel = el('select', { className: 'cc-select cc-lm-sel', 'aria-label': t('layermgr.linetype.aria', { name: r.name }), dataset: { lmLinetype: '' } },
           ...[...new Set([...lts, r.linetype])].map((n) => el('option', { value: n, selected: n.toLowerCase() === r.linetype.toLowerCase() }, ltLabel(n))));
         ltSel.addEventListener('change', () => change(r.name, { linetype: ltSel.value }));
@@ -144,7 +145,7 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
           sw('frozen', r.frozen, 'snow', 'sun', r.frozen ? t('app.layer.thaw') : t('app.layer.freeze'), { frozen: !r.frozen }),
           sw('locked', r.locked, 'lock', 'unlock', r.locked ? t('app.layer.unlock') : t('app.layer.lock'), { locked: !r.locked }),
           sw('plot', !r.plot, 'printer', 'printer', r.plot ? t('app.do_not_plot_layer') : t('app.plot_layer'), { plot: !r.plot }),
-          el('td', { className: 'cc-lm-c' }, el('span', { className: 'cc-swatch', style: 'background:' + swatch(r.color), title: colorLabel(r.color) }, colorIn)),
+          el('td', { className: 'cc-lm-c' }, el('span', { className: 'cc-swatch', style: 'background:' + swatch(r.color), title: r.bookColor ? bookLabel(r.bookColor) : colorLabel(r.color) }, colorIn)),
           el('td', {}, ltSel),
           el('td', {}, lwSel),
           sw('newVpFrozen', r.newVpFrozen, 'snow2', 'window', r.newVpFrozen ? t('layermgr.vpfreeze.off') : t('layermgr.vpfreeze.on'), { newVpFrozen: !r.newVpFrozen }),
@@ -171,7 +172,7 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
         closeSub();
         if (needle) { needle = ''; search.value = ''; }
         const from = doc.layers.get(sel) || {}, name = nextLayerName(doc);
-        doc.setLayer(name, { color: from.color ?? 7, linetype: from.linetype || 'Continuous', lineweight: Number.isFinite(from.lineweight) ? from.lineweight : -3 });   // as the picked layer, one undo step
+        doc.setLayer(name, { color: from.color ?? 7, ...(from.bookColor ? { bookColor: from.bookColor } : {}), linetype: from.linetype || 'Continuous', lineweight: Number.isFinite(from.lineweight) ? from.lineweight : -3 });   // as the picked layer, one undo step
         sel = name; renameNext = name;
         say(t('layermgr.made', { name }));
         render();

@@ -26,6 +26,7 @@
  */
 
 import { txEntity, mTranslate, mScale, mMul, entityBounds, validBounds, emptyBounds, growPt, prims, normAngle, TAU } from './geom.js';
+import { bookOf, makeBookColor } from './book-color.js';   // FX.860
 import { planCopy, applyCopy, unitWord } from './blockcopy.js';
 import { groupType } from './dwg/objects-read.js';
 import { cleanBp } from './blockparams.js';
@@ -113,7 +114,7 @@ export function makeClip(doc, ids, { base = null, cut = false } = {}) {
   const used = new Set(['0']);
   for (const e of top) used.add(e.layer || '0');
   for (const b of blocks) { for (const e of b.entities) used.add(e.layer || '0'); for (const d of b.attdefs || []) used.add(d.layer || '0'); }
-  const layers = [...used].map((n) => doc.layers.get(n)).filter(Boolean).map((l) => ({ name: l.name, color: l.color, on: l.on, frozen: l.frozen, locked: l.locked, plot: l.plot }));
+  const layers = [...used].map((n) => doc.layers.get(n)).filter(Boolean).map((l) => ({ name: l.name, color: l.color, on: l.on, frozen: l.frozen, locked: l.locked, plot: l.plot, ...(bookOf(l) ? { bookColor: l.bookColor } : {}) }));
   const clip = {
     format: CLIP_FORMAT, version: CLIP_VERSION, id: randomId(), time: Date.now(),
     units: doc.meta?.units || '', space: doc.inModel ? 'model' : 'paper', from: doc.meta?.name || '',
@@ -374,7 +375,8 @@ export function readClip(input, { includeRecords = true } = {}) {
       const name = C.layerName(l.name);
       if (seenL.has(name)) continue;
       seenL.add(name);
-      layers.push({ name, color: C.color(l.color) ?? 7, on: l.on !== false, frozen: l.frozen === true, locked: l.locked === true, plot: l.plot !== false });
+      const color = C.color(l.color) ?? 7, b = l.bookColor;
+      layers.push({ name, color, on: l.on !== false, frozen: l.frozen === true, locked: l.locked === true, plot: l.plot !== false, ...(bookOf({ color, bookColor: b }) ? { bookColor: makeBookColor(b.book, b.name, b.color) } : {}) });
     }
     const clip = {
       format: CLIP_FORMAT, version: CLIP_VERSION,

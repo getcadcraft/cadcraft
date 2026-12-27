@@ -37,6 +37,7 @@
  */
 
 import { withPlain } from './mtext.js';
+import { bookOf, bookLabel } from './book-color.js';   // FX.860: color book names
 import { activeNamedTable, styleNames, objectStyle, setObjectStyle } from './stb.js';   // ORS3.2
 import { setClosed as splineClosed } from './spline.js';
 import { TYPE_NAMES } from './doc.js';
@@ -179,7 +180,9 @@ const TH_TYPES = ['line', 'circle', 'arc', 'poly', 'point', 'text'];
 let psDoc = null;   // ORS3.2: the drawing the Plot style row was last asked about (the panel calls choices() with no argument)
 const GENERAL = [
   { key: 'layer', sec: 'general', kind: 'layer', get: (e) => e.layer ?? '0', set: (e, v) => ({ ...e, layer: v }) },
-  { key: 'color', sec: 'general', kind: 'color', get: (e) => (e.color === undefined ? null : e.color), set: (e, v) => ({ ...e, color: v }) },
+  // FX.860: `books` offers the Color books tab; a color book color arrives as { book, name, color }
+  { key: 'color', sec: 'general', kind: 'color', books: true, get: (e) => (e.color === undefined ? null : e.color), set: (e, v) => (v && typeof v === 'object' ? { ...e, color: v.color, bookColor: v } : { ...e, color: v }) },
+  { key: 'bookname', sec: 'general', kind: 'ro', when: (e) => !!bookOf(e), get: (e) => { const b = bookOf(e); return b ? bookLabel(b) : ''; } },
   { key: 'lt', sec: 'general', kind: 'lt', get: (e) => e.lt ?? null, set: (e, v) => put(e, 'lt', v, null) },
   { key: 'lts', sec: 'general', kind: 'num', gt0: true, get: (e) => (e.lts > 0 ? e.lts : 1), set: (e, v) => put(e, 'lts', v, 1) },
   { key: 'lw', sec: 'general', kind: 'lw', get: (e) => e.lw ?? null, set: (e, v) => put(e, 'lw', v, null) },

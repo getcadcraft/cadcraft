@@ -68,6 +68,7 @@ import { tablesPayload, TABLES_BLOCK } from './tables-file.js';   // ORS.1 / ORS
 import { dwgTableEntity } from './tables-cad.js';   // ORS.1: a table → a real table object
 import { geoPayload, GEO_BLOCK, dwgGeoObjects } from './geodwg.js';
 import { dynSave } from './dyn-blocks.js';
+import { bookOf } from './book-color.js';   // FX.860
 import { picturePlacement, pictureKey } from './pictures.js';
 import { pdfPlacement, underlayFields } from './pdfmodel.js';   // PDF underlays (0.7 D7.24)
 import { clipPoly, filterOf } from './xclip.js';
@@ -157,17 +158,21 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   const code = DWG_VERSIONS.find((x) => x.key === vkey).code;
   const counts = {};
   const note = (k, n = 1) => { counts[k] = (counts[k] || 0) + n; };
-  const color = (c) => {
+  const color = (c, from) => {
     if (c === null || c === undefined) return { index: 256 };
-    if (typeof c === 'string') { note('truecolor'); return { rgb: parseInt(c.slice(1), 16) & 0xffffff, index: nearestAci(c) }; }   // + the index older programs show
-    return { index: c };
+    if (typeof c !== 'string') return { index: c };
+    note('truecolor');
+    const out = { rgb: parseInt(c.slice(1), 16) & 0xffffff, index: nearestAci(c) };   // + the index older programs show
+    const b = from && bookOf({ color: c, bookColor: from.bookColor });   // FX.860: a color book's names go with its color
+    if (b) { out.name = b.name; if (b.book) out.book = b.book; if (vkey === '2000' && !modelOnly) note('book2000'); }
+    return out;
   };
 
   // linetypes and lineweights (0.4 C8): DWG keeps lineweights in 1/100 mm (-1 by layer, -2 by block, -3 default)
   const lw100 = (w, absent) => (w === undefined || w === null ? absent : w < 0 ? w : Math.round(w * 100));
   const usedLt = new Set(), ltHandles = new Map();   // ltHandles: a source handle for the linetypes VP.3 names by handle
   const ltOf = (n) => { if (n && !/^(bylayer|byblock|continuous)$/i.test(n)) usedLt.add(n); return n || 'ByLayer'; };
-  const layers = [...doc.layers.values()].map((l) => ({ ...(l.pstyle ? { plotStyleName: l.pstyle } : {}), name: l.name, color: color(l.color || 7), off: !l.on, frozen: !!l.frozen, locked: !!l.locked, plot: l.plot !== false, frozenInNewViewports: !!l.newVpFrozen,
+  const layers = [...doc.layers.values()].map((l) => ({ ...(l.pstyle ? { plotStyleName: l.pstyle } : {}), name: l.name, color: color(l.color || 7, l), off: !l.on, frozen: !!l.frozen, locked: !!l.locked, plot: l.plot !== false, frozenInNewViewports: !!l.newVpFrozen,
     linetype: ltOf(l.linetype || 'Continuous'), lineweight: lw100(l.lineweight, -3) }));
 
   // Blocks to write: every named one, and unnamed ones a reference uses (dimension blocks are made fresh below).
@@ -218,7 +223,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   function conv0(e) {
     const tr = vkey === '2000' ? undefined : trWord(e.tr);
     if (vkey === '2000' && e.tr !== undefined && e.tr !== null) note('tr2000');
-    const base = { layer: e.layer || '0', color: color(e.color), linetype: ltOf(e.lt), lineweight: lw100(e.lw, -1), ...(e.lts > 0 && e.lts !== 1 ? { ltscale: e.lts } : {}),
+    const base = { layer: e.layer || '0', color: color(e.color, e), linetype: ltOf(e.lt), lineweight: lw100(e.lw, -1), ...(e.lts > 0 && e.lts !== 1 ? { ltscale: e.lts } : {}),
       ...(tr !== undefined ? { transparency: tr } : {}), ...(e.th ? { thickness: e.th } : {}) };
     const z = Number.isFinite(e.z) ? e.z : 0;
     const xt = Array.isArray(e.ext) ? { extrusion: { x: e.ext[0], y: e.ext[1], z: e.ext[2] } } : {};   // MW.280: the plane a circle, arc, polyline or text was drawn on
@@ -312,7 +317,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
           ...base, type: 'INSERT', block: e.block, insert: P(e.x, e.y, z), scale: { x: insScale(e.sx ?? 1), y: insScale(e.sy ?? 1), z: insScale(Number.isFinite(e.sz) && e.sz !== 0 ? e.sz : 1) }, rotation: e.rot || 0,
           // an attribute its visibility state hides (FIX-061-DYN-ATTRS): the object flagged invisible, as AutoCAD keeps it, while
           // the block stays dynamic; an invisible attribute (flag 1) when the block is saved plain
-          attribs: atts.map((t) => { const keep = t.hidden && !!ds?.blocks.get(e.block); return { ...textFields(t, oneLine(t.s ?? '')), layer: t.layer || e.layer || '0', color: color(t.color), tag: t.tag, flags: t.invisible || (t.hidden && !keep) ? 1 : 0, ...(keep ? { invisible: true } : {}) }; }),
+          attribs: atts.map((t) => { const keep = t.hidden && !!ds?.blocks.get(e.block); return { ...textFields(t, oneLine(t.s ?? '')), layer: t.layer || e.layer || '0', color: color(t.color, t), tag: t.tag, flags: t.invisible || (t.hidden && !keep) ? 1 : 0, ...(keep ? { invisible: true } : {}) }; }),
           ...(dr ? { handle: dr.handle, ...(dr.extDict ? { extDict: dr.extDict } : {}) } : {}),
           ...(clipRef || {}),
         }];
@@ -541,7 +546,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     if (b.xref?.of !== undefined && doc.blocks.get(b.xref.of)?.xref && !keepLinkData) continue;   // a block of a link ("Plan|Door"): it lives in the other file
     const dyn = ds?.blocks.get(b.name);
     // a definition its visibility state hides, in a block saved plain: an invisible attribute definition (FIX-061-DYN-ATTRS)
-    const attdefs = (b.attdefs || []).map((d, j) => ({ ...textFields(d, oneLine(d.def || '')), type: 'ATTDEF', layer: d.layer || '0', color: color(d.color), tag: d.tag, prompt: d.prompt || '',
+    const attdefs = (b.attdefs || []).map((d, j) => ({ ...textFields(d, oneLine(d.def || '')), type: 'ATTDEF', layer: d.layer || '0', color: color(d.color, d), tag: d.tag, prompt: d.prompt || '',
       flags: (d.invisible || (!dyn && attdefHidden(b, j)) ? 1 : 0) | (d.constant ? 2 : 0) | (d.preset ? 8 : 0) }));
     if (dyn) {
       // every file entity in file order with its handle (the parameters name them), hidden ones flagged invisible;
@@ -626,7 +631,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     // CadCraft's own record of the sheet (as in its DXF): name, paper unit and size key, the paper's corner and size
     sheet.xdata = { CADCRAFT: [[1000, 'LAYOUT'], [1000, String(L.name).slice(0, 255)], [1000, p.unit], [1000, p.key || ''], [1040, p.x0], [1040, p.y0], [1040, p.w], [1040, p.h]] };
     let vpId = 1;
-    const ents = [sheet, ...[...L.entities.values()].flatMap((e) => (e.type === 'viewport' ? [viewport(e, { layer: e.layer || '0', color: color(e.color) }, ++vpId)] : conv(e)))];
+    const ents = [sheet, ...[...L.entities.values()].flatMap((e) => (e.type === 'viewport' ? [viewport(e, { layer: e.layer || '0', color: color(e.color, e) }, ++vpId)] : conv(e)))];
     spaces.push({ name: i ? '*Paper_Space' + (i - 1) : '*Paper_Space', record, base: P(0, 0), entities: ents });
     layouts.push({
       name: L.name, tabOrder: i + 1, block: record,
@@ -773,6 +778,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   const notes = [];
   const n = (k) => counts[k] || 0;
   if (n('truecolor') && vkey === '2000') notes.push(t('dwg.save.truecolor'));
+  if (n('book2000')) notes.push(t('dwg.save.book2000'));
   if (n('hatchUnknown')) notes.push(t('dwg.save.hatch.unknown', { n: n('hatchUnknown') }));
   if (n('mtextwidth')) notes.push(t('dwg.save.mtextwidth'));
   if (n('paperView')) notes.push(t('dwg.save.paperview', { n: n('paperView') }));

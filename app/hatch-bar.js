@@ -103,9 +103,9 @@ export function mountHatchBar({ root, stage, doc, host, engine, el, t, colorLabe
     const v = colorSel.value, h = hatches()[0];
     if (!h) return;
     if (v === 'more') {
-      let got;
-      if (pickColor) got = await pickColor({ root, colorLabel, value: h.color ?? null, layerColor: null });
-      if (got !== undefined) apply({ color: got }); else { shownKey = ''; show(); }   // null: By layer
+      let got, book = null;
+      if (pickColor) got = await pickColor({ root, colorLabel, value: h.color ?? null, layerColor: null, onBook: (b) => { book = b; } });
+      if (got !== undefined) apply({ color: got, ...(book ? { bookColor: book } : {}) }); else { shownKey = ''; show(); }   // null: By layer; FX.860: a color book's color keeps its name
       return;
     }
     apply({ color: v === 'bylayer' ? null : v === 'byblock' ? 0 : v.startsWith('#') ? v : +v });

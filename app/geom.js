@@ -10,6 +10,7 @@
  */
 
 import { dimGeometry } from './dims.js';
+import { colorFields } from './book-color.js';   // FX.860: a new object made from another takes its color book name too
 import { shadowOf } from './ocs.js';   // MW.280: an object on a tilted plane, as the plan sees it
 import { wireBoxPrims } from './acis-plan.js';   // sg-2323: the plan wireframe of solids / meshes kept on a block (their boxes count for bounds and picking)
 import { bpParts } from './blockparams.js';   // 0.10 SU.1804: the objects one reference shows
@@ -584,7 +585,7 @@ export function attrTexts(e, blk, all = false) {
   const make = (tag, value, d, hidden = false) => {
     const s = String(value ?? '');
     if (!d || (!all && (d.invisible || hidden || !s.trim()))) return;
-    out.push({ type: 'text', layer: d.layer ?? '0', color: d.color ?? null, x: +d.x || 0, y: +d.y || 0, h: d.h > 0 ? d.h : 2.5, rot: d.rot || 0, ha: d.ha || 'left', va: d.va || 'baseline', wf: d.wf || 1, s, tag, ...(d.invisible ? { invisible: true } : {}), ...(hidden ? { hidden: true } : {}) });
+    out.push({ type: 'text', layer: d.layer ?? '0', color: d.color ?? null, ...(d.bookColor ? { bookColor: d.bookColor } : {}), x: +d.x || 0, y: +d.y || 0, h: d.h > 0 ? d.h : 2.5, rot: d.rot || 0, ha: d.ha || 'left', va: d.va || 'baseline', wf: d.wf || 1, s, tag, ...(d.invisible ? { invisible: true } : {}), ...(hidden ? { hidden: true } : {}) });
   };
   const seen = new Set();
   (blk?.attdefs || []).forEach((d, j) => {
@@ -1788,7 +1789,7 @@ export function filletLines(a, b, r, pickA, pickB) {
   return {
     a: { ...a, x1: pa.x, y1: pa.y, x2: da.far.x, y2: da.far.y },
     b: { ...b, x1: pb.x, y1: pb.y, x2: db.far.x, y2: db.far.y },
-    arc: { type: 'arc', layer: a.layer, color: a.color ?? null, cx: c.x, cy: c.y, r, a0: normAngle(a0), a1: normAngle(a1) },
+    arc: { type: 'arc', layer: a.layer, ...colorFields(a), cx: c.x, cy: c.y, r, a0: normAngle(a0), a1: normAngle(a1) },
   };
 }
 
@@ -2008,7 +2009,7 @@ export function joinEntities(ents, tol = null) {
       const last = merged[merged.length - 1];
       if (merged.length > 1 && last[1] - TAU >= merged[0][0] - 1e-9) { merged[0] = [last[0] - TAU, Math.max(merged[0][1], last[1] - TAU)]; merged.pop(); }
       const whole = merged.length === 1 && merged[0][1] - merged[0][0] >= TAU - 1e-9;
-      if (whole) return { results: [{ from: list.map((e) => e.id), to: { type: 'circle', layer: a.layer, color: a.color ?? null, cx: a.cx, cy: a.cy, r: a.r } }], left };
+      if (whole) return { results: [{ from: list.map((e) => e.id), to: { type: 'circle', layer: a.layer, ...colorFields(a), cx: a.cx, cy: a.cy, r: a.r } }], left };
       let best = null;
       merged.forEach((m, k) => {
         const nx = merged[(k + 1) % merged.length], gap = (k + 1 < merged.length ? nx[0] : nx[0] + TAU) - m[1];
@@ -2043,7 +2044,7 @@ export function joinEntities(ents, tol = null) {
     const closed = chain.length > 2 && near(chain[0], chain[chain.length - 1]);
     if (closed) chain.pop();
     const src = start.e;
-    results.push({ from, to: { type: 'poly', layer: src.layer, color: src.color ?? null, closed, pts: chain.map((q) => ({ x: q.x, y: q.y, b: q.b || 0 })) } });
+    results.push({ from, to: { type: 'poly', layer: src.layer, ...colorFields(src), closed, pts: chain.map((q) => ({ x: q.x, y: q.y, b: q.b || 0 })) } });
   }
   return { results, left };
 }
@@ -2318,7 +2319,7 @@ function vertexCorner(e, k, inSeg, outSeg) {
   return { x: { x: v.x, y: v.y }, ua, ub, la: dist(pin, v), lb: dist(pout, v), turn: Math.sign(-ua.x * ub.y + ua.y * ub.x) };
 }
 
-const layerOf = (a, b, current) => (a.layer === b.layer && (a.color ?? null) === (b.color ?? null) ? { layer: a.layer, color: a.color ?? null } : { layer: current?.layer ?? a.layer, color: current?.color ?? null });
+const layerOf = (a, b, current) => (a.layer === b.layer && (a.color ?? null) === (b.color ?? null) ? { layer: a.layer, ...colorFields(a) } : { layer: current?.layer ?? a.layer, ...colorFields(current) });
 
 /**
  * FILLET between two picked targets with radius r. `trim` false leaves the objects as they are.
@@ -2549,17 +2550,18 @@ export function polyCorners(e, kind, spec) {
 
 /** Explode: a polyline into lines/arcs, an insert into its (transformed) block entities. */
 export function explodeEntity(e, blocks) {
+  const named = e.bookColor ? { bookColor: e.bookColor } : {};   // FX.860: the color book name goes with the color
   if (e.type === 'poly') {
     return polyPrims(e).map((p) => (p.k === 'L'
-      ? { type: 'line', layer: e.layer, color: e.color ?? null, x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2 }
-      : { type: 'arc', layer: e.layer, color: e.color ?? null, cx: p.cx, cy: p.cy, r: p.r, a0: normAngle(p.a0), a1: normAngle(p.a1) }));
+      ? { type: 'line', layer: e.layer, color: e.color ?? null, ...named, x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2 }
+      : { type: 'arc', layer: e.layer, color: e.color ?? null, ...named, cx: p.cx, cy: p.cy, r: p.r, a0: normAngle(p.a0), a1: normAngle(p.a1) }));
   }
   if (e.type === 'spline') {   // a polyline along the curve (precision 10 per knot span)
     if (!splineValid(e)) return null;
     const pts = splinePolyline(e, 10);
-    return pts.length >= 2 ? [{ type: 'poly', layer: e.layer, color: e.color ?? null, closed: !!e.closed, pts: pts.map((q) => ({ x: q.x, y: q.y, b: 0 })) }] : null;
+    return pts.length >= 2 ? [{ type: 'poly', layer: e.layer, color: e.color ?? null, ...named, closed: !!e.closed, pts: pts.map((q) => ({ x: q.x, y: q.y, b: 0 })) }] : null;
   }
-  if (e.type === 'mleader') return leaderGeometry(e).map((c) => ({ ...c, layer: e.layer, color: e.color ?? null }));
+  if (e.type === 'mleader') return leaderGeometry(e).map((c) => ({ ...c, layer: e.layer, color: e.color ?? null, ...named }));
   if (e.type === 'insert' || e.type === 'dim') {
     let parts, m = IDENTITY;
     if (e.type === 'insert') {
@@ -2572,7 +2574,7 @@ export function explodeEntity(e, blocks) {
     return parts.map((c) => {
       const t = m === IDENTITY ? { ...c } : txEntity(c, m);
       if (t.layer === '0') t.layer = e.layer;
-      if (t.color === 0) t.color = e.color ?? null;
+      if (t.color === 0) { t.color = e.color ?? null; Object.assign(t, named); }
       delete t.id;
       return t;
     });

@@ -371,6 +371,18 @@ export function writeDwg(model = {}, opts = {}) {
     if (c.rgb !== undefined && !r2004) { lostRgb++; return { index: aciFromRgb(c.rgb) }; }   // R2000 has no true colour
     return c;
   };
+  // Color book colors of entities (R2004+): ENC names a DBCOLOR object (2.11, 20.4.2), kept in the color dictionary the
+  // header names (DICTIONARY (COLORS)). Spec gap, unverified: the specification describes neither that object nor the
+  // dictionary. The named-object entry is ACAD_COLOR, as in the DXF drawings under fixtures/; a key is "book$name", the
+  // form DXF group 430 has. No other program's reading of these objects has been checked.
+  const bookColors = new Map();   // book, name and RGB → the DBCOLOR record
+  const bookColor = (c) => {
+    if (!r2004 || !c.name || c.rgb === undefined) return c;
+    const id = [c.book || '', c.name, c.rgb].join('\0');
+    let rec = bookColors.get(id);
+    if (!rec) bookColors.set(id, rec = { t: 'DBCOLOR', h: next(), color: { rgb: c.rgb, name: c.name, book: c.book } });
+    return { ...c, index: c.index ?? aciFromRgb(c.rgb), bookHandle: rec.h };
+  };
   const transparency = (t) => {
     if (t === undefined || t === null) return undefined;
     const v = t >>> 0;
@@ -388,7 +400,7 @@ export function writeDwg(model = {}, opts = {}) {
   };
   /** Common entity fields of a record. */
   const common = (e, t, owner) => ({
-    t, h: next(), owner, layer: layerRef(e.layer), ltype: ltypeRef(e.linetype), color: color(e.color), transparency: transparency(e.transparency),
+    t, h: next(), owner, layer: layerRef(e.layer), ltype: ltypeRef(e.linetype), color: bookColor(color(e.color)), transparency: transparency(e.transparency),
     ltscale: num(e.ltscale, 1), lw: lwIndex(e.lineweight), invisible: !!e.invisible, eed: eedOf(e.xdata),
   });
   const P3 = (p) => (p ? { x: num(p.x), y: num(p.y), z: num(p.z) } : { x: 0, y: 0, z: 0 });
@@ -739,7 +751,9 @@ export function writeDwg(model = {}, opts = {}) {
   const FIXED_TYPE = { XRECORD: 79, ...(VERSION_NUM[version] >= 18 ? { PLACEHOLDER: 80, LAYOUT: 82 } : {}) };
   const classNum = (t) => {
     if (t === 'XRECORD') return FIXED_TYPE.XRECORD;   // not a class in AutoCAD's files
-    if (!classNums.has(t)) { const c = { ...CLASSED[t], num: 500 + classes.length, count: 0 }; classes.push(c); classNums.set(t, c.num); }
+    const own = t === 'DBCOLOR' && (model.classes || []).find((x) => x.dxfName === 'DBCOLOR');   // the drawing's own class entry
+    const cls = own ? { dxf: 'DBCOLOR', cpp: own.cppName, app: own.appName, entity: false, proxy: own.proxyFlags | 0 } : CLASSED[t];
+    if (!classNums.has(t)) { const c = { ...cls, num: 500 + classes.length, count: 0 }; classes.push(c); classNums.set(t, c.num); }
     const c = classes.find((x) => x.num === classNums.get(t)); c.count++;
     return FIXED_TYPE[t] ?? classNums.get(t);
   };
@@ -779,6 +793,20 @@ export function writeDwg(model = {}, opts = {}) {
     const h = next();
     nodItems.push(['ACAD_WIPEOUT_VARS', h]);
     extraObjects.push({ t: 'WIPEOUTVARIABLES', h, owner: H.nod, reactors: [H.nod], ...(model.wipeoutFrame === 0 || model.wipeoutFrame === 2 ? { frame: model.wipeoutFrame } : {}) });   // MW.337: the drawing's wipeout frame setting (0 hidden, 1 shown and plotted, 2 shown not plotted)
+  }
+  if (bookColors.size) {
+    const dictH = H.colorsDict = next();
+    nodItems.push(['ACAD_COLOR', dictH]);
+    const keys = new Set(), items = [];
+    for (const d of bookColors.values()) {
+      const base = d.color.book ? d.color.book + '$' + d.color.name : d.color.name;
+      let key = base;
+      for (let n = 2; keys.has(key); n++) key = base + ' ' + n;   // one name with two RGB values
+      keys.add(key);
+      items.push([key, d.h]);
+      d.owner = dictH; d.reactors = [dictH];
+    }
+    extraObjects.push({ t: 'DICTIONARY', h: dictH, owner: H.nod, reactors: [H.nod], items }, ...bookColors.values());
   }
   push({ t: 'DICTIONARY', h: H.nod, owner: 0, items: nodItems.sort((a, b) => (a[0] < b[0] ? -1 : 1)) });
   for (const o of extraObjects) push(o);
@@ -909,7 +937,7 @@ export function writeDwg(model = {}, opts = {}) {
     const data = encodeObject(r, ctx, true);   // a view of a reused buffer: the store copies it at once
     if (!data) { report.notes.push(`internal: no encoder for ${r.t}`); continue; }
     storeSeq.push(store.add(r.h, data));
-    if (!/CONTROL|^LAYER$|^STYLE$|^LTYPE$|^APPID$|^DIMSTYLE$|^VPORT$|^VIEW$|DICTIONARY|PLACEHOLDER|MLINESTYLE|LAYOUT|BLOCK_HEADER/.test(r.t)) entities++;
+    if (!/CONTROL|^LAYER$|^STYLE$|^LTYPE$|^APPID$|^DIMSTYLE$|^VPORT$|^VIEW$|DICTIONARY|PLACEHOLDER|DBCOLOR|MLINESTYLE|LAYOUT|BLOCK_HEADER/.test(r.t)) entities++;
   }
   recs.length = 0;
   const objects = store.seal(storeSeq);   // iterates as the { handle, data } list, in handle order

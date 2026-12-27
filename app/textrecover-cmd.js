@@ -10,6 +10,7 @@
  *   entityPaths(e, blocks), standardRefs(), readLettering(c, ids), applyRecover(doc, words)
  */
 import { t } from './i18n.js';
+import { colorFields } from './book-color.js';   // FX.860: a new object made from another takes its color book name too
 import { busy } from './app-busy.js';
 import { commandRegistry } from './commands.js';
 import { prims, textWidth } from './geom.js';
@@ -124,7 +125,7 @@ async function secondReader(result, items, refs, job, given) {
 /** The text a word becomes: the current text style, on the layer and in the colour of the lines it was read from. */
 export function textFor(doc, word, s = word.text) {
   const from = doc.get(word.ids[0]);
-  const e = { type: 'text', layer: from?.layer ?? doc.current.layer, color: from?.color ?? null, x: word.x, y: word.y, h: word.h, rot: word.rot < 0 ? word.rot + 2 * Math.PI : word.rot, ha: 'left', va: 'baseline', ...TS.newTextProps(doc), s };
+  const e = { type: 'text', layer: from?.layer ?? doc.current.layer, ...colorFields(from), x: word.x, y: word.y, h: word.h, rot: word.rot < 0 ? word.rot + 2 * Math.PI : word.rot, ha: 'left', va: 'baseline', ...TS.newTextProps(doc), s };
   delete e.wf;
   // as wide as the lettering was, when the text's font is noticeably narrower or wider
   const w = textWidth(word.text, { ...e, s: word.text, wf: 1 }) - 0.12 * word.h;

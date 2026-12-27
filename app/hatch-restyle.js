@@ -44,6 +44,7 @@ export function restyle(h, look, lib = null) {
     }
   }
   if ('color' in look) o.color = look.color;
+  if ('bookColor' in look) o.bookColor = look.bookColor;   // FX.860
   if ('tr' in look) { if (look.tr > 0) o.tr = Math.min(90, Math.round(look.tr)); else delete o.tr; }
   return o;
 }

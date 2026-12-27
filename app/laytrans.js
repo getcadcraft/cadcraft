@@ -94,7 +94,7 @@ export function translate(doc, pairs, standard) {
     for (const t of targets) {
       if (t.exists) continue;
       const src = doc.layers.get(t.from[0]) || {};
-      const base = t.std ? { color: t.std.color, linetype: t.std.linetype, lineweight: t.std.lineweight } : { color: src.color ?? 7, linetype: src.linetype || 'Continuous', lineweight: src.lineweight ?? -3 };
+      const base = t.std ? { color: t.std.color, linetype: t.std.linetype, lineweight: t.std.lineweight } : { color: src.color ?? 7, ...(src.bookColor ? { bookColor: src.bookColor } : {}), linetype: src.linetype || 'Continuous', lineweight: src.lineweight ?? -3 };
       s.list.push({ name: t.to, on: true, frozen: false, locked: false, plot: true, ...base });
       created++;
     }

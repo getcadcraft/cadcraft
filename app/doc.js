@@ -33,6 +33,7 @@ import { cleanUcs, ucsData, UCS_NAME_RE } from './ucs.js';
 
 import { t } from './i18n.js';
 import { cleanPlotStyles } from './plotstyle.js';
+import { bookOf } from './book-color.js';   // FX.860: color book names
 import { cleanGeo } from './geodwg.js';   // 0.6 GEO-DWG
 import { cleanAddons } from './addons-file.js';   // 0.8 AL.6
 import { cleanAddonData } from './addondata-file.js';   // VX.8
@@ -218,16 +219,18 @@ export class Doc {
       ...(Number.isFinite(l.tr) ? { tr: l.tr } : {}),   // VX.2: the layer's transparency (walk.js trOf reads layer.tr); it was dropped here
       ...(cleanMode(l.bm) ? { bm: cleanMode(l.bm) } : {}),   // VX.6: the layer's blend mode (walk.js reads layer.bm; lib/vectorfx/blend.js)
       ...(l.newVpFrozen ? { newVpFrozen: true } : {}),   // frozen in new viewports (VP.2: MVIEW freezes it in the viewports it makes)
-      ...(typeof l.pstyle === 'string' && l.pstyle ? { pstyle: l.pstyle.slice(0, 64) } : {}) };   // ORS3.2: the layer's named plot style
+      ...(typeof l.pstyle === 'string' && l.pstyle ? { pstyle: l.pstyle.slice(0, 64) } : {}),   // ORS3.2: the layer's named plot style
+      ...(bookOf(l) ? { bookColor: { ...l.bookColor } } : {}) };   // FX.860: the color book name of its color
     this.layers.set(layer.name, layer);
     return layer;
   }
   layer(name) { return this.layers.get(name) || this.addLayer({ name }); }
-  /** What a new object takes besides layer and colour: the current linetype / lineweight when they are not by layer (C8). */
+  /** What a new object takes besides layer and colour: the current linetype / lineweight when they are not by layer (C8), and the color book name of the current color (FX.860). */
   currentStyle() {
     const o = {};
     if (this.current.linetype) o.lt = this.current.linetype;
     if (Number.isFinite(this.current.lineweight)) o.lw = this.current.lineweight;
+    if (bookOf(this.current)) o.bookColor = { ...this.current.bookColor };
     return o;
   }
   /** The layer table and the current layer, as an undo step keeps them. */
@@ -237,7 +240,7 @@ export class Doc {
     this.mustBeInChange();
     const before = this.layerState();
     this.layers.clear();
-    for (const l of state.list) this.layers.set(l.name, { ...l });
+    for (const l of state.list) { const c = { ...l }; if (!bookOf(c)) delete c.bookColor; this.layers.set(l.name, c); }   // FX.860: a name goes with its color
     if (!this.layers.has('0')) this.addLayer({ name: '0', color: 7 });
     this.current.layer = this.layers.has(state.current) ? state.current : '0';
     this.pending.ops.push({ layerState: true, before, after: this.layerState() });
@@ -325,6 +328,7 @@ export class Doc {
   add(e, map = this.space) {
     this.mustBeInChange();
     const ent = { color: null, ...e, layer: e.layer ?? this.current.layer };
+    if (!bookOf(ent)) delete ent.bookColor;   // FX.860: a color book name goes with its color
     ent.id = this.nextId++;
     if (this.stableKeys) ent.key = newKey();   // a copy (...e) never shares its original's key
     // A copy must not share mutable dictionary values with the source or its undo history.
@@ -341,6 +345,7 @@ export class Doc {
     const before = map.get(id);
     if (!before) return null;
     const after = { ...e, id };
+    if (!bookOf(after)) delete after.bookColor;   // FX.860
     map.set(id, after);
     this.pending.ops.push({ map, id, before, after });
     return after;

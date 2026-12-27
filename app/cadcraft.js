@@ -1931,7 +1931,7 @@ function init(root) {
 
 
   ui.stage.append(beBar);
-  mountHatchBar({ root, stage: ui.stage, doc, host, engine, el, t, colorLabel, pickColor: ({ value }) => openColor({ value, byLayer: true, byBlock: true, doc }), openProps: () => props.open() });   // the colour: the Select Color dialog (FX.843)
+  mountHatchBar({ root, stage: ui.stage, doc, host, engine, el, t, colorLabel, pickColor: ({ value, onBook }) => openColor({ value, byLayer: true, byBlock: true, doc, books: true, onBook }), openProps: () => props.open() });   // the colour: the Select Color dialog (FX.843)
 
   const { quickSelectDialog, findDialog } = mountSelectDialogs({
     doc, colorLabel, focusCommandLine, root,

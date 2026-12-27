@@ -19,6 +19,7 @@ import { mtextPlain, mtextRich } from './dxf.js';
 import { fromFile as splineFromFile } from './spline.js';
 import { unescapeText } from './dxf-decode.js';
 import { attdef, resolveAttribs } from './attrs.js';
+import { makeBookColor } from './book-color.js';   // FX.860
 import { DIM_DEFAULTS } from './dims.js';
 import { matchPaper } from './sheets.js';
 import { setupsFromFile, recFromDwgPaper } from './pagesetup.js';   // 0.12 ORS3.1
@@ -153,7 +154,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
     const color = c.rgb !== undefined ? hex(c.rgb) : (Math.abs(c.index ?? 7) || 7);
     const lw = lwMm(l.lineweight);
     return { name: l.name, color, on: !l.off, frozen: !!l.frozen, locked: !!l.locked, plot: l.plot !== false && String(l.name).toUpperCase() !== 'DEFPOINTS',
-      linetype: ltName(l.linetype) || 'Continuous', lineweight: lw === undefined || lw === -2 ? -3 : lw, ...(l.frozenInNewViewports ? { newVpFrozen: true } : {}), ...(psOf(l) ? { pstyle: psOf(l) } : {}) };   // VP.2: frozen in new viewports; ORS3.2
+      linetype: ltName(l.linetype) || 'Continuous', lineweight: lw === undefined || lw === -2 ? -3 : lw, ...bookFields(l.color), ...(l.frozenInNewViewports ? { newVpFrozen: true } : {}), ...(psOf(l) ? { pstyle: psOf(l) } : {}) };   // VP.2: frozen in new viewports; ORS3.2
   });
 
   // dimension styles: the header's settings, then each named style
@@ -666,7 +667,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
   }
   function convertBase(e) {
     if (e.invisible && !constrMarked(e)) return null;   // ORS2.9: a block's construction geometry is saved hidden, with CadCraft's mark
-    const base = { layer: e.layer || '0', color: color(e), ...styleOf(e) };
+    const base = { layer: e.layer || '0', color: color(e), ...bookFields(e.color), ...styleOf(e) };
     // OCS types come out in their own coordinates; inPlan() maps them to the plan (ocs.js)
     const type = /^DIMENSION_/.test(e.type) ? 'DIMENSION' : e.type;
     switch (type) {
@@ -918,7 +919,7 @@ function styleName(n) { return typeof n === 'string' && n && !/^standard$/i.test
 /** A block's ATTDEF → an attribute definition (flags 1 invisible, 2 constant, 8 preset). */
 function attdefOf(e) {
   if (!e.tag) return null;
-  const raw = textOf(e, { layer: e.layer || '0', color: color(e) });
+  const raw = textOf(e, { layer: e.layer || '0', color: color(e), ...bookFields(e.color) });
   const m = raw && planMatrix(e.extrusion, ocsElevation(e));
   const t = m ? toPlan(raw, m) : raw;   // 0.6 DF.1: its own coordinate system → the block's plan
   if (!t) return null;
@@ -1003,6 +1004,11 @@ function color(e) {
   if (i === 0) return 0;
   if (i >= 1 && i <= 255) return i;
   return null;   // ByLayer (256), none
+}
+/** FX.860: the color book name a file keeps with a true color → { bookColor }. */
+function bookFields(c) {
+  const b = c && c.rgb !== undefined ? makeBookColor(c.book, c.name, hex(c.rgb)) : null;
+  return b ? { bookColor: b } : {};
 }
 /** The model's xdata of one application ({ APPNAME: [[code, value]…] }; names compared without case) → [[code, value]…]. */
 /** ORS2.9: an object CadCraft marked as a block's construction geometry (hidden in the file, extended data CADCRAFT "CCCONSTR"). */

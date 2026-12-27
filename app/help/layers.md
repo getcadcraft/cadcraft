@@ -41,15 +41,18 @@ Notes is now current.
 2. The dialog opens on {{ui:Basic}} when the color is an everyday one: click one of the twelve large colors. Under {{ui:My palettes}} you keep your own: choose a color on any tab, then on {{ui:Basic}} press {{ui:Add chosen color}}. {{ui:New palette}} starts another set, {{ui:Remove color}} takes the chosen color out of the set, and {{ui:Delete palette}} removes a set you made. Palettes are kept in this browser. If you choose {{ui:Index color}}, the dialog opens there from then on; choose {{ui:Basic}} to go back.
 3. On {{ui:Index color}}, click one of the 255 numbered colors, or type a number (1 to 255) or a name such as `red` in the {{ui:Number or name}} box. The standard colors and the grays are in the two small rows under the grid. Color 7 is drawn black on a light page and white on a dark one.
 4. Or open {{ui:True color}} to pick any color: drag in the square, move the hue slider, or type the red, green and blue values or a hex code such as `#12ab34`.
-5. {{ui:Recent}} lists the colors used in this drawing and the ones you picked lately in this browser. Click one to use it again.
-6. Press {{key:Enter}} or click {{ui:OK}}. {{key:Esc}} or {{ui:Cancel}} leaves the layer as it was.
+5. {{ui:Color books}}, offered for objects, layers and the current color, holds colors with names, from files you load yourself; CadCraft comes with none. Press {{ui:Load color book…}} and choose a color book or palette file that you may use (`.acb`, `.ase`, `.aco`, `.gpl` or `.pal`). Find a color with {{ui:Search by name}}, then click it or move with the arrow keys. It is applied as a true color and keeps its book and color name. Point at a layer's swatch to read the name; when you select an object whose own color came from a book, Properties shows it as {{ui:Color name}}. Loaded books are kept in this browser; {{ui:Remove book}} takes one out.
+6. {{ui:Recent}} lists the colors used in this drawing and the ones you picked lately in this browser. Click one to use it again.
+7. Press {{key:Enter}} or click {{ui:OK}}. {{key:Esc}} or {{ui:Cancel}} leaves the layer as it was.
 
 In the grid, the arrow keys move from color to color and {{key:Enter}} accepts the one you are on.
 
 The swatch and everything on Walls that is colored {{ui:By layer}} change. The same dialog opens from the color swatch in the Layers panel, from {{ui:Select color…}} at the end of the {{ui:Color}} list in Properties (for the selected objects, or the current color when nothing is selected), and from the color of a class and of a plot-style pen.
 
 :::note
-A number you choose stays that number in a DWG or DXF file. A true color is saved as a true color in DWG and in DXF 2000 and later. The old R12 DXF format has no true color, so there it is saved as the nearest standard color.
+A number you choose stays that number in a DWG or DXF file. A true color is saved as a true color in DWG 2004 and later and in DXF 2000 and later. The old R12 DXF format has no true color, so there it is saved as the nearest standard color.
+
+An object's color from a color book also keeps its book and color name in DWG 2004 and later and in DXF 2000 and later. A layer keeps them in DWG 2004 and later; a DXF keeps the layer's color without the name. The AutoCAD 2000 DWG and the R12 DXF formats hold only the standard colors, so the name is left out there.
 :::
 
 ## Draw on a layer

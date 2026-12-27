@@ -237,6 +237,7 @@ export function bringIn(doc, src, picks = {}, { replace = false, fontMissing = n
     else {   // the look and plotting come from the other drawing; on / frozen / locked stay as they are here
       const mine = { ...table.list[at], color: theirs.color, linetype: lt, lineweight: theirs.lineweight, plot: theirs.plot };
       if (theirs.pstyle) mine.pstyle = theirs.pstyle; else delete mine.pstyle;
+      if (theirs.bookColor) mine.bookColor = theirs.bookColor; else delete mine.bookColor;   // FX.860
       table.list[at] = mine;
     }
     return as;

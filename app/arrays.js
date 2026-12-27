@@ -43,6 +43,7 @@
  *   arrayAssocOn(engine) · setArrayAssoc(engine, on)   the default the ARRAY commands start from (ARRAYASSOCIATIVITY)
  */
 import { TAU, mTranslate, mRotate, mMul, mAbout, mApply, mInverse, insertMatrix, txEntity, entityBounds, validBounds, pathOf } from './geom.js';
+import { colorFields } from './book-color.js';   // FX.860
 
 export const ARRAY_APP = 'CADCRAFT_ARRAY';
 export const MAX_ITEMS = 10000;
@@ -446,7 +447,7 @@ export function explodeArray(doc, e) {
     for (const c of sb.entities) {
       const x = txEntity(c, m2);
       if (x.layer === '0') x.layer = e.layer;
-      if (x.color === 0) x.color = e.color ?? null;
+      if (x.color === 0) { delete x.bookColor; Object.assign(x, colorFields(e)); }
       delete x.id; delete x.key; delete x.handle;
       out.push(x);
     }
