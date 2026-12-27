@@ -85,13 +85,16 @@ export function mountSave(ctx) {
     ctx.host.thumbnail?.capture();   // ORS.19 step 1: the picture of the view goes into the file (doc.previewImage; none when Settings turns it off)
   }
   /** fileData, with a DWG built in slices and written in a worker (0.11 PERF.30: dwg-save.js saveDwgAsync, the same bytes). If the drawing
-   *  changed while that ran, it is written again at once, so the file is always one moment of the drawing. */
+   *  changed while that ran, or another document tab came up in it (even when the first is back by now), it is written again at once, so the
+   *  file is always one moment of one drawing. */
   async function fileDataAsync(format, version = dwgVersion()) {
     if (format !== 'dwg') return fileData(format, version);
     beforeWrite();
     const v = doc.version;
-    const r = await saveDwgAsync(doc, { version });
-    if (doc.version !== v) return fileData(format, version);
+    let swapped = false, r;
+    const off = doc.on((kind) => { if (kind === 'load') swapped = true; });
+    try { r = await saveDwgAsync(doc, { version }); } finally { off(); }
+    if (swapped || doc.version !== v) return fileData(format, version);
     return { data: r.bytes, report: r.report };
   }
   function fileData(format, version = dwgVersion()) {
@@ -179,6 +182,8 @@ export function mountSave(ctx) {
     // SAVE itself, and NEW/OPEN saving a copy before they discard, run as commands: let those through
     if (ctx.engine.busy && !['SAVE', 'SAVEAS', 'DXFOUT', 'NEW', 'OPEN', 'CLOSE'].includes(ctx.engine.running)) { print(t('app.finish_cancel_current_command')); return; }
     if (doc.refEdit) { print(t('app.refedit.save_first', { name: doc.refEdit.name })); return; }   // its working set is in the drawing (0.6 DF.5)
+    // the drawing being saved: a document tab clicked during one of the waits below swaps another drawing into `doc`, and its meta with it
+    const meta = doc.meta, here = () => doc.meta === meta;
     fieldsAuto(doc, 's');   // ORS.22: fields update on save when the drawing's setting says so
     if (keep && doc.meta.askName) as = true;   // MW.260: opened from a backup, so the first save asks for a name
     if (keep && !as && ctx.host.drawingLock) { const no = await ctx.host.drawingLock.saveBlocked(ctx.saveTargets.get(doc.meta.hostFile)); if (no) { print(no); return; } }   // ORS.27: someone else has this file open: ask first
@@ -190,23 +195,24 @@ export function mountSave(ctx) {
     // the picker needs the click that chose the format, and a big DWG can take longer than the browser keeps that click valid
     const picked = keep && as && !ctx.host.embedConnected?.() ? await browserSavePicker(name, types) : null;
     if (picked && picked.cancelled) { print(t('app.not_saved')); return; }
-    let data, report;
+    let data, report, version;
     try {
-      ({ data, report } = await fileDataAsync(format));   // 0.11 PERF.30: a DWG off the page's thread
+      if (here()) ({ data, report } = await fileDataAsync(format));   // 0.11 PERF.30: a DWG off the page's thread
+      version = doc.version;   // what `data` holds: an edit made from here on (while the backup is read, a dialog is open) is not in the file
     } catch (err) {
       console.error(err);
       print(t(format === 'dwg' ? 'app.save.failed.dwg' : 'app.save.failed', { format: FORMATS[format].label(), why: err.message }));
       return;
     }
+    if (!here()) { print(t('app.not_saved')); return; }   // the other drawing must not be written under this one's name
     // MW.1197: in a frame whose page is connected, Save and Save As hand the bytes to that page (embed-mode.js); nothing downloads
     if (keep && ctx.host.embedSave) { const h = await ctx.host.embedSave({ data, name, format }); if (h) { print(h.ok ? t('embed.save.sent', { file: name }) : ''); return; } }
     // MW.260: the previous save is held before anything is written over it (Settings › Files, Keep a backup when saving)
     const backupJob = keep && !ctx.fileHost.control?.files?.saving ? await ctx.host.backupOnSave?.prepare(doc, as ? null : ctx.saveTargets.get(doc.meta.hostFile)).catch((err) => { console.warn('backup:', err); return null; }) : null;
-    const version = doc.version;
     // the format is the drawing's from now: host.js starts the download, then awaits its recent list, and a Ctrl+S in
     // between must already save this format (the flaky browser-save check, 0.5); put back if the save does not happen
-    const before = doc.meta.saveFormat;
-    if (keep) doc.meta.saveFormat = format;
+    const before = meta.saveFormat;
+    if (keep) meta.saveFormat = format;
     let r;
     if (!keep) { ctx.fileHost.download(data, name, mime); r = { ok: true, how: 'downloaded', name }; }
     else if (as && picked && picked.handle) {
@@ -214,31 +220,31 @@ export function mountSave(ctx) {
       r = w.ok ? { ok: true, how: 'written', name: picked.handle.name || name, path: null, target: null } : w;
     } else if (as) r = await ctx.fileHost.saveAs({ data, name, types, type: mime, title: t('app.save_copy') });
     else {
-      const target = ctx.saveTargets.get(doc.meta.hostFile);
+      const target = ctx.saveTargets.get(meta.hostFile);
       r = await ctx.fileHost.save({ target: target && target.name.toLowerCase().endsWith('.' + extOf(format)) ? target : null, data, name, types, type: mime });
     }
     if (!r.ok) {
-      if (keep && doc.meta.saveFormat === format) { if (before === undefined) delete doc.meta.saveFormat; else doc.meta.saveFormat = before; }
+      if (keep && meta.saveFormat === format) { if (before === undefined) delete meta.saveFormat; else meta.saveFormat = before; }
       print(r.cancelled ? t('app.not_saved') : t('app.save.failed', { format: FORMATS[format].label(), why: String(r.error?.message || r.error || '') })); return;
     }
-    if (keep) delete doc.meta.askName;   // MW.260
+    if (keep) delete meta.askName;   // MW.260
     if (ctx.host.wantSave) ctx.host.lastSave = { name: r.name || name, format, data, how: r.how };   // MW.423: what was handed over, for a verified save through assistants (agents.js)
-    if (keep && r.target?.writable) ctx.keepTarget(r.target);
+    if (keep && r.target?.writable) ctx.keepTarget(r.target, meta);
     // MW.670: the start card's picture of this drawing's file is the view as it is at this save (a browser save writes a new file)
-    if (keep) { const shot = r.target?.handle || r.path ? r.target : ctx.saveTargets.get(doc.meta.hostFile) || ctx.host.pictureFiles?.get(doc.meta.pictureFile); if (shot) ctx.fileHost.recentPicture(shot, root.querySelector('canvas[data-base]')); }
-    if (keep && r.how === 'written') ctx.host.drawingLock?.saved(r.target);   // ORS.27: the lock follows the file (Save as)
+    if (keep && here()) { const shot = r.target?.handle || r.path ? r.target : ctx.saveTargets.get(doc.meta.hostFile) || ctx.host.pictureFiles?.get(doc.meta.pictureFile); if (shot) ctx.fileHost.recentPicture(shot, root.querySelector('canvas[data-base]')); }
+    if (keep && r.how === 'written') ctx.host.drawingLock?.saved(r.target, meta);   // ORS.27: the lock follows the file (Save as)
     if (keep && ctx.localHist && r.how === 'written' && r.path) {   // a copy for the History panel (0.7 D7.31), Studio only
-      ctx.localHist.snapshot({ key: r.path, name: doc.meta.name, bytes: typeof data === 'string' ? new TextEncoder().encode(data) : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data, format }).catch((err) => console.warn('history:', err));
+      ctx.localHist.snapshot({ key: r.path, name: meta.name, bytes: typeof data === 'string' ? new TextEncoder().encode(data) : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data, format }).catch((err) => console.warn('history:', err));
     }
     // FX (s-2568): Save as (and the first Save of a blank drawing, which asks for a name) names the drawing: the document tab, the browser tab's title and the name the shell reports follow the file just written
-    if (keep && r.how === 'written' && r.name) { const stem = String(r.name).replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '').trim(); if (stem && stem !== doc.meta.name) { doc.meta.name = stem; doc.emit(); window.ccWorkspaceEngine?.refresh?.(); } }   // the layout's title bar redraws now (its tab title follows host.document().name by its own poll)
-    if (doc.version === version) doc.markSaved();   // an edit made while the dialog was open stays unsaved
-    const src = doc.meta.source || '', file = r.name || name;
+    if (keep && r.how === 'written' && r.name) { const stem = String(r.name).replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '').trim(); if (stem && stem !== meta.name) { meta.name = stem; doc.emit(); window.ccWorkspaceEngine?.refresh?.(); } }   // the layout's title bar redraws now (its tab title follows host.document().name by its own poll)
+    if (keep && here() && doc.version === version) doc.markSaved();   // an edit made while the dialog was open stays unsaved, and so does a drawing whose DXFOUT copy was written
+    const src = meta.source || '', file = r.name || name;
     if (r.how === 'written') print(t('app.save.written', { file: r.path || file, format: FORMATS[format].label() }));
     else print(t(format === 'dxf' ? 'app.save.done.dxf' : 'app.save.done', { file, format: FORMATS[format].label() }) + (src && src !== file ? ' ' + t('app.save.original_unchanged', { file: src }) : ''));
     for (const n of report.notes) print('  ' + n);
     // pasted pictures (0.6 DF.6): a DWG names its pictures' files, so each one goes beside the drawing as its own file
-    for (const p of picturesToSave(doc, file)) { ctx.fileHost.download(p.bytes, p.name, p.mime); print('  ' + t('pic.paste.saved', { file: p.name, drawing: file })); }
+    if (here()) for (const p of picturesToSave(doc, file)) { ctx.fileHost.download(p.bytes, p.name, p.mime); print('  ' + t('pic.paste.saved', { file: p.name, drawing: file })); }
     renderInfo();
     await backupJob?.commit({ result: r, data, handle: picked?.handle || null });   // MW.260
   }

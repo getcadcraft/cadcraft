@@ -109,7 +109,8 @@ export function mountCadCorner(ctx) {
     print(t('app.new_drawing_2'));
   }
 
-  const keepTarget = (hf) => { const id = 'h' + (++CS.targetSeq); ctx.saveTargets.set(id, hf); doc.meta.hostFile = id; ctx.host.tabs?.publish?.(); };
+  /** `hf` is the file of the drawing whose meta this is: the open one, or the one a save began with (save-ui.js). */
+  const keepTarget = (hf, meta = doc.meta) => { const id = 'h' + (++CS.targetSeq); ctx.saveTargets.set(id, hf); meta.hostFile = id; ctx.host.tabs?.publish?.(); };
 
   function busy(text) { ui.busy.hidden = !text; if (text) ui.busyText.textContent = text; }
 
