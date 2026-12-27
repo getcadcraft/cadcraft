@@ -435,6 +435,24 @@ section('a fill covers a text of an earlier slice');
   ok(c.slices > 2 && text && fill && text !== fill && (fill.under || []).includes(text.seq), 'the fill\'s run says it lies over the text of the run before', JSON.stringify({ slices: c.slices, text: text?.seq, under: fill?.under }));
 }
 
+section('slices with nothing between them put their colours one on another as one picture does');
+{
+  const d = new Doc();
+  d.change('setup', () => {
+    for (const [name, color] of [['A', 1], ['B', 2], ['C', 3]]) d.addLayer({ name, color });
+    d.add({ type: 'poly', layer: '0', closed: true, pts: [{ x: -20, y: -20 }, { x: 220, y: -20 }, { x: 220, y: 220 }, { x: -20, y: 220 }] });
+    for (let i = 0; i < 9000; i++) d.add(line('ABC'[i % 3], i % 200, (i / 200) | 0, 3, 2));
+  });
+  const colours = (size) => {
+    const v = viewOf(d, true);
+    v.sliceSize = size; v.lod = false;
+    const got = [];
+    for (const r of v.cacheOf(d.model).runs) for (const e of r.lines) if (got[got.length - 1] !== e.color) got.push(e.color);
+    return got.join(' ');
+  };
+  ok(colours(400) === colours(0), 'the same colours in the same order', colours(400) + ' / ' + colours(0));
+}
+
 section('the pick grid is kept across edits');
 {
   const d = drawing(), v = viewOf(d, false);

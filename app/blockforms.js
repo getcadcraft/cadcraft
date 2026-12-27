@@ -76,6 +76,12 @@ import { GeoPath, packGeo, BoxIndex, lookId } from './glgeom.js';   // the batch
  *  in about 28 ms with 2,500, 77 ms with 20,000 (Chrome, Windows). */
 export const PATH_SEGS = 2500;
 const NO_LAYER = 1023;   // PERF.28: a record of no layer's (a kept solid), never left out; layers are numbered below it (view.js LAYER_PARTS_MAX)
+/** The box of a stroke (a line, or an arc's circle), into q. */
+function strokeBox(p, q) {
+  if (p.k === 'L') { q.x0 = Math.min(p.x1, p.x2); q.x1 = Math.max(p.x1, p.x2); q.y0 = Math.min(p.y1, p.y2); q.y1 = Math.max(p.y1, p.y2); }
+  else { q.x0 = p.cx - p.r; q.x1 = p.cx + p.r; q.y0 = p.cy - p.r; q.y1 = p.cy + p.r; }
+  return q;
+}
 const ORS_FILL_RUNS = 4000;   // ORS.4: how many in-order fill batches one picture keeps before it merges by look again
 const FORM_RUNS = 16;         // how many draw-order runs one form keeps; past it the rest share the last run
 /** A block that draws fewer segments than this is expanded as before: a draw call per reference costs more than its lines. */
@@ -117,7 +123,7 @@ const cl = (v, n) => (v < 0 ? 0 : v >= n ? n - 1 : v | 0);
  * coarse grid that says whether an opaque item lies over lines already in the run. The methods are walk.js's output (sink()).
  */
 export class RunList {
-  constructor({ origin = { x: 0, y: 0 }, ext = null, maxRuns = 256, lod = true, geo = false, under = geo, byLayer = false, layerIds = null, ordFrom = 0, groupFrom = 0 } = {}) {
+  constructor({ origin = { x: 0, y: 0 }, ext = null, maxRuns = 256, lod = true, geo = false, under = geo, byLayer = false, layerIds = null, ordFrom = 0, groupFrom = 0, keep = false } = {}) {
     this.origin = origin; this.maxRuns = maxRuns;
     // PERF.28 byLayer (layerparts.js): every item says which object's layer it is (`ly`), and lines and fills are kept apart by layer, so the
     // picture can be shown without a layer that goes off. ly: the layer of the object walk.js is drawing (top); inner: layers that
@@ -132,6 +138,7 @@ export class RunList {
     this.drew = this.byLayer ? new Map() : null; this.drawn = 0; this.walls = new Set(); this.walled = new Set();
     this.geo = !!geo; this.pages = null;   // geo: batches as records for the card (glgeom.js); pages: where finish() laid them
     this.wantUnder = !!under; this.tix = null;   // under: runs say which earlier texts they lie over; tix: the boxes of the texts so far, by run (BoxIndex)
+    this.tboxes = keep ? [] : null;   // keep: the boxes of the texts, and in each run those of what covers, for the slices after (segments.js)
     this.runs = []; this.run = null; this.points = [];
     // Only an opaque item that really lies over something drawn before it in the run splits it: the run keeps a coarse grid (GN × GN over
     // the extents) of the cells its lines and texts touch; a fill or mask whose box touches none of them joins the run (nothing it could
@@ -242,15 +249,16 @@ export class RunList {
    */
   covers(run, b, ps = null) {
     const t = this.tix;
+    if (this.tboxes && okBox(b)) {   // (four numbers a box: every line of a big drawing is one)
+      const cov = run.cov ||= [];
+      if (!ps || ps.length < 2) cov.push(b.x0, b.y0, b.x1, b.y1);
+      else { const q = {}; for (const p of ps) { strokeBox(p, q); cov.push(q.x0, q.y0, q.x1, q.y1); } }
+    }
     if (!t || run.seq <= t.minSeq) return;
     if (!ps || ps.length < 2) { run.under = t.hits(b, run.seq, run.under); return; }
     if (t.hit(b, run.seq) < 0) return;
     const q = this.qbox ||= { x0: 0, y0: 0, x1: 0, y1: 0 };
-    for (const p of ps) {
-      if (p.k === 'L') { q.x0 = Math.min(p.x1, p.x2); q.x1 = Math.max(p.x1, p.x2); q.y0 = Math.min(p.y1, p.y2); q.y1 = Math.max(p.y1, p.y2); }
-      else { q.x0 = p.cx - p.r; q.x1 = p.cx + p.r; q.y0 = p.cy - p.r; q.y1 = p.cy + p.r; }
-      run.under = t.hits(q, run.seq, run.under);
-    }
+    for (const p of ps) run.under = t.hits(strokeBox(p, q), run.seq, run.under);
   }
   /** The open chunk of a look in this run, with room for n more segments (a new one when it is full: PATH_SEGS). */
   chunkFor(look, n) {
@@ -423,7 +431,9 @@ export class RunList {
       const wrap = e.ww > 0 ? Math.ceil(longest * h / e.ww) : 0;
       const along = Math.min(r, (longest + 2) * h * 1.2 * Math.max(1, e.wf || 1) + (e.ww || 0)), across = Math.min(r, ((rows.length + wrap) * 1.7 + 1) * h);
       const c = Math.abs(Math.cos(e.rot || 0)), sn = Math.abs(Math.sin(e.rot || 0)), bw = c * along + sn * across, bh = sn * along + c * across;
-      (this.tix ||= new BoxIndex(this.gx0, this.gy0, this.gw * GN, this.gh * GN, GN)).add({ x0: e.x - bw, y0: e.y - bh, x1: e.x + bw, y1: e.y + bh }, run.seq);
+      const box = { x0: e.x - bw, y0: e.y - bh, x1: e.x + bw, y1: e.y + bh };
+      (this.tix ||= new BoxIndex(this.gx0, this.gy0, this.gw * GN, this.gh * GN, GN)).add(box, run.seq);
+      this.tboxes?.push({ ...box, seq: run.seq });
     }
   }
   point(color, x, y) { this.points.push({ x, y, color, ly: this.ly }); }
@@ -498,7 +508,7 @@ export class RunList {
       .map((r) => {
         const lines = r.lines.sort((a, b) => a.ord - b.ord);
         return { lines, paths: lines.filter((e) => e.cls !== undefined), fills: [...r.fills.values()], masks: r.masks, over: [...r.over.values()], texts: r.texts, refs: r.refs, fb: okBox(r.fb) ? r.fb : null, lb: okBox(r.lb) ? r.lb : null,
-          seq: r.seq, under: r.under ? [...r.under].sort((a, b) => a - b) : null, ...(r.bm ? { bm: r.bm } : {}), ...(r.cl ? { cl: r.cl } : {}) };   // under: the earlier runs (their seq) with a text that something of this run lies over
+          seq: r.seq, ...(r.cov ? { cov: r.cov } : {}), under: r.under ? [...r.under].sort((a, b) => a - b) : null, ...(r.bm ? { bm: r.bm } : {}), ...(r.cl ? { cl: r.cl } : {}) };   // under: the earlier runs (their seq) with a text that something of this run lies over
       });
     const tail = runs[runs.length - 1];
     if (tail && (tail.bm || tail.cl)) runs.push({ lines: [], paths: [], fills: [], masks: [], over: [], texts: [], refs: [], fb: null, lb: null, seq: tail.seq + 1, under: null });   // VX.6: the last run draws the points and what is screen-fixed: never blended or clipped

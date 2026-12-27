@@ -61,7 +61,7 @@ import { is3dViewport } from './viewport3d.js';   // MW.504: a viewport that sho
 import { paint3d } from './viewport3d-screen.js';
 import { BoxGrid } from './pointer-perf.js';
 import { switched, hiddenLayers, layerLook } from './layerparts.js';   // PERF.28: a layer switched off is left out of the picture as built
-import { sliceObjects, reuse, compose, SLICE_RUNS } from './segments.js';   // PERF.28: an edit builds again only the slices it touched
+import { sliceObjects, reuse, compose, sliceRuns } from './segments.js';   // PERF.28: an edit builds again only the slices it touched
 import { fillDist, isFilled } from './fillmode.js';   // ORS2.6
 import { hatchLines, hatchFamilies } from './hatch.js';
 import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: the picture built in slices (prepareCache)
@@ -1236,13 +1236,14 @@ export class View {
     const cut = size && !Object.keys(inside).length ? sliceObjects(rest, size) : null, slices = cut || [{ key: 0, ents: rest, built: null }];
     const solids = map === this.doc.model && this.doc.solids?.length ? this.doc.solids : null;   // sg-2323
     if (cut && solids) slices.push({ key: 'solids', ents: [], built: null });
-    const reused = base && cut && kept.parts.size === size;
+    const maxRuns = cut ? sliceRuns(slices.length) : ORS_RUNS_MAX;
+    const reused = base && cut && kept.parts.size === size && kept.parts.maxRuns === maxRuns;
     if (reused) reuse(slices, kept.parts.slices, base.touched, size);
     const layerIds = reused ? kept.parts.layerIds : new Map(), next = reused ? { ...kept.parts.next } : { ord: 0, group: 0 };
     let built = 0;
     for (const s of slices) {
       if (s.built) continue;
-      const list = new RunList({ origin, ext, maxRuns: cut ? SLICE_RUNS : ORS_RUNS_MAX, lod: this.lod !== false, geo, byLayer, layerIds, ordFrom: next.ord, groupFrom: next.group });
+      const list = new RunList({ origin, ext, maxRuns, keep: !!cut, lod: this.lod !== false, geo, byLayer, layerIds, ordFrom: next.ord, groupFrom: next.group });
       const viewports = [], pictures = [], pdfs = [];
       const sink = {
         ...list.sink(),
@@ -1256,15 +1257,15 @@ export class View {
       if (forms && !geo && focus && Number.isFinite(focus.k) && list.farR * focus.k > FAR_PX) return yield* this.cacheSteps(map, frozen, focus, v, fk, byKey, list.farR, fresh);   // a form too wide for this zoom: without forms
       const runs = list.finish();
       next.ord = list.ordSeq; next.group = list.markGroups; built++;
-      s.built = { runs, points: list.points, viewports, pictures, pdfs, pages: list.pages, byName: list.byName, inner: list.inner, drew: list.drew, walls: list.walls, segs: list.segs, placed: list.placed, farR: list.farR, shx: list.shx, tix: list.tix, t0: list.t0 };
+      s.built = { runs, points: list.points, viewports, pictures, pdfs, pages: list.pages, byName: list.byName, inner: list.inner, drew: list.drew, walls: list.walls, segs: list.segs, placed: list.placed, farR: list.farR, shx: list.shx, tix: list.tix, tboxes: list.tboxes, t0: list.t0 };
     }
     const made = compose(slices), layers = made.runs, t0s = slices[0].built.t0;
     const flat = (k) => layers.length === 1 ? layers[0][k] : layers.flatMap((r) => r[k]);   // the whole picture's batches, in order (tests, perf reports)
     let cache = { version: v, origin, runs: layers, paths: flat('paths'), fills: flat('fills'), texts: flat('texts'), points: made.points, viewports: made.viewports, rays, pictures: made.pictures, pdfs: made.pdfs, masks: flat('masks'), over: flat('over'), bounds, ms: performance.now() - t0,
       placed: made.placed, farR: made.farR, t0: t0s, flatFor, flatAt: flatFor ? performance.now() : 0, segs: made.segs, forms: forms ? forms.stats : null, geo, pages: made.pages, docVersion, pics, built, slices: slices.length };
     if (byLayer) {
-      cache.parts = { full: cache, hidden: base ? base.hidden : hidden, look, rest: rest0, inner: made.inner, byName: made.byName, drew: made.drew, walls: made.walls, at: docVersion,
-        slices: cut ? slices : null, size, ext: { ...ext }, layerIds, next, lod: this.lod !== false };
+      cache.parts = { full: cache, hidden: base ? base.hidden : hidden, look, rest: rest0, inner: made.inner, byName: made.byName, drew: made.drew, base: made.base, walls: made.walls, at: docVersion,
+        slices: cut ? slices : null, size, maxRuns, ext: { ...ext }, layerIds, next, lod: this.lod !== false };
       // slices kept from a build with more layers showing: the same picture, without those switched off since
       if (base && hidden.size > base.hidden.size) {
         const shown = switched(this.doc, cache.parts, this.orsLockFade || 0);

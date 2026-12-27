@@ -22,6 +22,7 @@
  */
 import { cutLayers } from './glgeom.js';
 import { PATH_SEGS } from './blockforms.js';
+import { stackSlices } from './segments.js';
 
 export function hiddenLayers(doc) {
   const out = new Set();
@@ -57,6 +58,7 @@ export function switched(doc, parts, lockFade = 0) {
     if (!s) {
       known.set(ord, s = { at: Number.MAX_SAFE_INTEGER, n: 0, lost: 0 });
       for (const [id, d] of drew.get(ord) || []) if (ids[id]) s.lost += d.n; else { s.n += d.n; if (d.at < s.at) s.at = d.at; }
+      if (s.n) s.at += parts.base?.get(ord) || 0;   // (a picture in slices: where its slice stands)
     }
     return s;
   };
@@ -98,7 +100,8 @@ export function switched(doc, parts, lockFade = 0) {
     const q = { lines: pick(r.lines), fills: pick(r.fills), masks: pick(r.masks), over: pick(r.over), texts: pick(r.texts), refs: pick(r.refs) };
     // lines over a text mask are stroked after the run's masks, and only then: with none left they go among the others
     if (!q.masks.length && q.over.length) { q.lines = q.lines.concat(q.over); q.over = []; }
-    q.lines = stackLines(q.lines);
+    // a run of several slices' lines is stacked as they were put together (segments.js); any other as built
+    q.lines = r.stacked ? (off.size ? stackSlices(q.lines, (ord) => left(ord).n, (ord) => left(ord).at, walls) : q.lines) : stackLines(q.lines);
     q.over = stackOver(q.over);
     if (Object.keys(q).every((k) => q[k] === r[k])) return r;   // the same run object: what the card keeps for it stays
     const run = { ...r, ...q, paths: q.lines.filter((e) => e.cls !== undefined) };
