@@ -98,8 +98,15 @@ function sameSpot(t, d, invisible) {
 export function worldAttribs(e, blk) {
   const m = insertMatrix(e, blk);
   const constant = new Set((blk.attdefs || []).filter((d) => d.constant).map((d) => d.tag));
-  return attrTexts({ ...e, attrs: nonConstant(e, blk) }, blk, true).filter((t) => !constant.has(t.tag))
+  return attrTexts({ ...e, attrs: nonConstant(e, blk) }, blk, true).concat(unplaced(e, blk)).filter((t) => !constant.has(t.tag))
     .map((t) => ({ ...txEntity(t, m), tag: t.tag, invisible: !!t.invisible, ...(t.hidden ? { hidden: true } : {}) }));
+}
+/** Values with no definition and no place of their own (a tag a command, add-on or script put on the reference) are saved too,
+ *  as hidden attributes at the block's base point: a file holds an attribute's value only as a text somewhere. */
+function unplaced(e, blk) {
+  const defined = new Set((blk.attdefs || []).map((d) => d.tag));
+  return Object.keys(e.attrs || {}).filter((tag) => !defined.has(tag) && !e.attloc?.[tag])
+    .map((tag) => ({ type: 'text', layer: '0', color: null, x: +blk.base?.x || 0, y: +blk.base?.y || 0, h: 2.5, rot: 0, ha: 'left', va: 'baseline', wf: 1, s: String(e.attrs[tag] ?? ''), tag, invisible: true }));
 }
 function nonConstant(e, blk) {
   const out = { ...(e.attrs || {}) };
