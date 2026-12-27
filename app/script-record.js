@@ -27,7 +27,10 @@ import { currentName, styleOf } from './textstyles.js';
 /** Command → the object types it may add (null: it edits or copies what is there). */
 export const REPLAY = Object.freeze({
   LINE: ['line'], PLINE: ['poly'], RECTANG: ['poly'], POLYGON: ['poly'], CIRCLE: ['circle'], ARC: ['arc'], POINT: ['point'], TEXT: ['text'],
+  ELLIPSE: ['ellipse'], XLINE: ['xline'], RAY: ['ray'], SPLINE: ['spline'],
+  DIMLINEAR: ['dim'], DIMALIGNED: ['dim'], DIMRADIUS: ['dim'], DIMDIAMETER: ['dim'], DIMANGULAR: ['dim'],
   MOVE: null, COPY: null, ROTATE: null, SCALE: null, MIRROR: null, ERASE: null,
+  OFFSET: null, TRIM: null, EXTEND: null, FILLET: null, CHAMFER: null, BREAK: null, JOIN: null, EXPLODE: null,
 });
 /** Commands with nothing to write of their own: history moves the lines by their undo steps. */
 const SILENT = new Set(['U', 'UNDO', 'REDO', 'MREDO', 'RECORD']);
@@ -50,6 +53,21 @@ export function pyLiteral(v) {
   return '{' + Object.entries(v).map(([k, x]) => JSON.stringify(k) + ': ' + pyLiteral(x)).join(', ') + '}';
 }
 
+const cornerTrim = (E) => ['T', E.cornerTrim === false ? 'N' : 'T'];
+const trimFirst = (E) => ({ before: [['TRIMEXTENDMODE', '1']], first: ['E', E.edgeMode === 1 ? 'E' : 'N'] });
+/** What a command keeps from earlier in the session. The script says it, so that it does not depend on the session it runs in:
+ *  `before` = calls made ahead of the command, `first` = answers to its first prompt. Read when the command starts. */
+const REMEMBERED = {
+  FILLET: (E) => ({ first: ['R', numText(E.filletR ?? 0), ...cornerTrim(E)] }),
+  CHAMFER: (E) => {
+    const s = E.chamfer || { method: 'D', d1: 0, d2: 0 };
+    return { first: [...(s.method === 'A' ? ['A', numText(s.len), numText(deg(s.ang))] : ['D', numText(s.d1), numText(s.d2)]), ...cornerTrim(E)] };
+  },
+  SPLINE: (E) => ({ first: E.splineMethod === 'C' ? ['M', 'C', String(E.splineDegree || 3)] : ['M', 'F'] }),
+  TRIM: trimFirst, EXTEND: trimFirst,
+  OFFSET: (E) => ({ before: [['OFFSETGAPTYPE', String(E.offsetGapType | 0)]] }),
+};
+
 /** What a prompt was answered with → one item of command_run's input, or undefined when it cannot be given again. */
 function answerItem(w, v) {
   if (v && typeof v === 'object' && v.option !== undefined) return v.option === '_typed' ? undefined : String(v.option);
@@ -57,7 +75,7 @@ function answerItem(w, v) {
   if (v === null || v === undefined) return '';
   switch (w.kind) {
     case 'point': return v.tan || v.per ? undefined : { pick: at(v) };
-    case 'distance': case 'number': return typeof v === 'number' ? numText(v) : undefined;
+    case 'distance': case 'number': return typeof v === 'number' ? numText(v) : v === 'Through' ? 'T' : undefined;   // OFFSET, XLINE: Enter for Through
     case 'angle': return typeof v === 'number' ? numText(deg(v)) : undefined;
     case 'entity': return v.id ? { object: v.id, ...(v.point ? { at: at(v.point) } : {}), ...(v.shift ? { shift: true } : {}) } : undefined;
     default: return undefined;
@@ -169,10 +187,19 @@ export function createRecorder(engine, { onChange = null, onStop = null } = {}) 
   function cannot(f, step, ids) {
     if (!Object.hasOwn(REPLAY, f.name)) return '';
     if (f.bad) return f.bad;
+    const typed = (...keys) => f.items.some((x) => keys.includes(x));
+    if (f.name === 'OFFSET' && (f.both || typed('B'))) return 'on both sides';   // Both can only be switched, not set
+    if (f.name === 'ELLIPSE' && typed('I')) return 'an isometric circle';
+    if (f.name === 'SPLINE' && typed('O')) return 'from objects';
+    if ((f.name === 'TRIM' || f.name === 'EXTEND') && (f.standard || typed('O', 'T', 'B'))) return 'with chosen cutting edges';
     const types = REPLAY[f.name];
     if (!types) return null;
     const objects = ids.map((id) => doc.get(id));
     if (objects.some((e) => !e || !types.includes(e.type))) return 'with a fill';
+    if (types[0] === 'dim') {   // a dimension takes the drawing's dimension style: a script's new drawing has the standard one
+      const plain = JSON.stringify(new doc.constructor().current.dim);
+      if (objects.some((e) => e.dimstyle || e.anno || JSON.stringify(e.st) !== plain)) return 'with a dimension style that a new drawing does not have';
+    }
     const same = (k) => objects.every((e) => (e[k] ?? null) === (objects[0][k] ?? null));
     if (!['layer', 'color', 'lt', 'lw'].every(same)) return 'the settings changed during the command';
     const own = new Set(step.ops.filter((op) => op.map && !op.before).map((op) => op.id));   // LINE's U takes its own back
@@ -194,8 +221,10 @@ export function createRecorder(engine, { onChange = null, onStop = null } = {}) 
     const first = REPLAY[f.name] ? doc.get(ids[0]) : null;
     if (f.name === 'LINE' && items[0] === '' && first) items[0] = { pick: at({ x: first.x1, y: first.y1 }) };   // Enter: from the last point
     for (const id of ids) made.add(id);
-    push({ kind: 'call', items: [f.name, ...items], made: ids,
-      use: first ? { layer: first.layer, color: first.color ?? null, lt: first.lt ?? null, lw: first.lw ?? null, table: { ...doc.layers.get(first.layer) } } : null }, step);
+    // JOIN asks again when one object was already selected: given again, the objects answer one prompt
+    const answers = f.name === 'JOIN' ? [...items.filter((x) => x !== ''), ''] : items;
+    push({ kind: 'call', items: [f.name, ...(f.pre?.first || []), ...answers], before: f.pre?.before || [], made: ids,
+      use: f.use || (first ? { layer: first.layer, color: first.color ?? null, lt: first.lt ?? null, lw: first.lw ?? null, table: { ...doc.layers.get(first.layer) } } : null) }, step);
   }
 
   /** The script as it stands. */
@@ -215,6 +244,7 @@ export function createRecorder(engine, { onChange = null, onStop = null } = {}) 
       }
     }
     const state = { ...NEW_DRAWING };
+    const told = new Map();       // a call made ahead of a command → its last value
     const inScript = new Set(['0']);
     const body = [];
     let calls = 0, skipped = 0;
@@ -237,6 +267,10 @@ export function createRecorder(engine, { onChange = null, onStop = null } = {}) 
         if (changed.some(([k]) => k === 'layer') && !inScript.has(line.use.layer)) define({ name: line.use.layer, form: layerForm(line.use.layer, line.use.table), left: layerLeft(line.use.table) });
         if (changed.length) body.push(lisp(changed.map(([k, name, value]) => '(setvar "' + name + '" ' + value(line.use[k]) + ')')));
         for (const [k] of changed) state[k] = line.use[k];
+      }
+      for (const [name, value] of line.before) {
+        if (told.get(name) !== value) body.push('cc.command_run(input=' + pyLiteral([name, value]) + ')');
+        told.set(name, value);
       }
       const input = line.items.map((x) => {
         if (!x || x.object === undefined) return x;
@@ -286,10 +320,14 @@ export function createRecorder(engine, { onChange = null, onStop = null } = {}) 
     begin(cmd) {
       if (frame) { depth++; return; }
       follow();
-      frame = { name: cmd.name, items: [], selecting: false, bad: null };
+      const now = doc.current;
+      frame = { name: cmd.name, items: [], selecting: false, bad: null, pre: REMEMBERED[cmd.name]?.(engine),
+        both: !!engine.offsetBoth, standard: engine.trimMode === 'standard',
+        // a new fillet arc or chamfer line can take the current settings
+        use: cmd.name === 'FILLET' || cmd.name === 'CHAMFER' ? { layer: now.layer, color: now.color ?? null, lt: now.linetype ?? null, lw: now.lineweight ?? null, table: { ...doc.layers.get(now.layer) } } : null };
       if (doc.space !== doc.model) frame.bad = 'on a sheet';
       else if (faceDrawing(doc)) frame.bad = 'on a face of a solid';
-      else if (cmd.name === 'RECTANG' && activeUcs(doc)) frame.bad = 'with a user coordinate system';
+      else if ((cmd.name === 'RECTANG' || cmd.name.startsWith('DIM')) && activeUcs(doc)) frame.bad = 'with a user coordinate system';
       else if (cmd.name === 'TEXT') {
         const name = currentName(doc), s = styleOf(doc, name) || {};
         if (name !== 'Standard' || s.h || s.font || s.obl || s.ann || (s.wf && s.wf !== 1)) frame.bad = 'with a text style that a new drawing does not have';

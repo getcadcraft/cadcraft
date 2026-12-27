@@ -21,6 +21,8 @@ await CadSession.blank();   // loads commands.js first
 const R = await load('cadcraft', 'script-record.js');   // registers RECORD in the same registry
 const A = await load('cadcraft', 'agents.js');
 const H = await load('cadcraft', 'host.js');
+await load('cadcraft', 'spline-cmd.js');   // SPLINE and DIVIDE register from their own modules, as the page imports them
+await load('cadcraft', 'draft-small-cmd.js');
 
 const settle = async () => { for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r)); };
 const type = async (s, ...lines) => { for (const l of lines) { s.eng.text(l); await settle(); } };
@@ -147,13 +149,13 @@ console.log('what has no tool becomes a "# not recorded" line, counted');
   await settle();
   const other = last(s);
   s.host.setSelection(new Set([other])); await type(s, 'MOVE', '0,0', '5,5');
-  await type(s, 'XLINE', '50,50', '60,50', '');
+  await type(s, 'DIVIDE'); await click(s, 5, 0); await type(s, '4');
   s.doc.setLayer('Thin', { lineweight: 0.13 });
   await settle();
   const r = await stop(s);
   ok(r.text.includes('# not recorded: PROPERTIES') && r.text.includes('# not recorded: Assistant: Diagram from text'), 'an edit without a command is named', r.text);
   ok(r.text.includes('# not recorded: MOVE (it needs an object that is not in this script)'), 'and so is an edit of what such a line stands for', r.text);
-  ok(r.text.includes('# not recorded: XLINE') && r.text.includes('# not recorded: lineweight of layer Thin'), 'a command without a replay, and a layer property', r.text);
+  ok(r.text.includes('# not recorded: DIVIDE') && r.text.includes('# not recorded: lineweight of layer Thin'), 'a command without a replay, and a layer property', r.text);
   const lines = r.text.split('\n').filter((l) => l.startsWith('# not recorded: ')).length;
   ok(r.skipped === lines && lines === 5 && r.calls === 1, 'the person is told how many', `skipped ${r.skipped}, lines ${lines}, calls ${r.calls}`);
   const s2 = await CadSession.blank();
@@ -216,6 +218,75 @@ console.log('nothing done, a cancelled command, another drawing');
   s.doc.load({ meta: { name: 'Other' } }); await settle();
   ok(!s.eng.recorder && s.eng.lastRecording.calls === 1, 'opening another drawing stops the recording');
   ok(s.out.some((l) => /another drawing was opened/.test(l)), 'and says so');
+}
+
+console.log('more commands: corners, offset, trim, break, join, explode, curves, dimensions');
+{
+  /** Settings a session keeps: the script has to say its own. */
+  const settings = async (s, r, d, mode) => { await type(s, 'FILLET', 'R', r); await escape(s); await type(s, 'CHAMFER', 'D', d, d); await escape(s); await type(s, 'TRIMEXTENDMODE', mode); };
+  const s = await CadSession.blank();
+  await settings(s, '5', '4', '1');
+  await type(s, 'RECORD');
+  await type(s, 'LINE', '0,0', '100,0', ''); await type(s, 'LINE', '0,0', '0,100', '');
+  await type(s, 'FILLET'); await click(s, 60, 0); await click(s, 0, 60);
+  await type(s, 'LINE', '200,0', '300,0', ''); await type(s, 'LINE', '200,0', '200,100', '');
+  await type(s, 'CHAMFER'); await click(s, 260, 0); await click(s, 200, 60);
+  await type(s, 'CIRCLE', '50,200', '20');
+  await type(s, 'OFFSET', '5'); await click(s, 70, 200); await click(s, 90, 200); await type(s, '');
+  await type(s, 'OFFSET', ''); await click(s, 30, 200); await click(s, 40, 200); await type(s, '');   // Enter: the last distance
+  await type(s, 'OFFSET', 'T'); await click(s, 70, 200); await type(s, '90,200', '');
+  await type(s, 'LINE', '0,300', '100,300', ''); await type(s, 'LINE', '50,280', '50,320', '');
+  await type(s, 'TRIM'); await click(s, 80, 300); await type(s, '');
+  await type(s, 'LINE', '200,300', '240,300', ''); await type(s, 'LINE', '260,280', '260,320', '');
+  await type(s, 'EXTEND'); await click(s, 238, 300); await type(s, '');
+  await type(s, 'LINE', '0,400', '100,400', '');
+  await type(s, 'BREAK'); await click(s, 20, 400); await type(s, '40,400');
+  await type(s, 'LINE', '0,450', '50,450', ''); const one = last(s);
+  await type(s, 'LINE', '50,450', '100,450', '');
+  s.host.setSelection(new Set([one])); await type(s, 'JOIN'); await click(s, 75, 450); await type(s, '');
+  await type(s, 'RECTANG', '200,400', '240,420');
+  s.host.setSelection(new Set([last(s)])); await type(s, 'EXPLODE');
+  await type(s, 'MOVE'); await click(s, 220, 420); await type(s, '', '0,0', '0,30');   // a piece of it, afterwards
+  await type(s, 'ELLIPSE', '300,200', '340,200', '10');
+  await type(s, 'ELLIPSE', 'C', '400,200', '430,200', '50');
+  await type(s, 'XLINE', '0,500', '10,510', '');
+  await type(s, 'RAY', '0,600', '10,600', '');
+  await type(s, 'SPLINE', '400,0', '420,30', '440,0', '460,30', '', '', '');   // the last two: no end tangents
+  await type(s, 'DIMLINEAR', '0,700', '50,700', '25,720');
+  await type(s, 'DIMALIGNED', '100,700', '130,740', '100,730');
+  await type(s, 'DIMRADIUS'); await click(s, 50, 220); await type(s, '50,235');
+  await type(s, 'DIMDIAMETER'); await click(s, 50, 180); await type(s, '50,160');
+  await type(s, 'DIMANGULAR'); await click(s, 60, 0); await click(s, 0, 60); await type(s, '40,40');
+  const r = await stop(s);
+  ok(r.skipped === 0, 'every one of them is written', r.text);
+  // that the commands did their work (two drawings can match because a click missed in both)
+  const census = {};
+  for (const e of s.doc.model.values()) census[e.type] = (census[e.type] || 0) + 1;
+  const ends = [...s.doc.model.values()].filter((e) => e.type === 'line' && (e.y1 === 300 || e.y1 === 400)).map((e) => e.x1 + '-' + e.x2 + '@' + e.y1).sort().join(' ');
+  ok(census.arc === 1 && census.circle === 4 && census.dim === 5 && census.line === 16 && census.ellipse === 2 && census.spline === 1, 'a fillet arc, a chamfer, three offsets, five dimensions', JSON.stringify(census));
+  ok(ends === '0-20@400 0-50@300 200-240@400 200-260@300 240-240@400 40-100@400', 'trimmed, extended and broken', ends);
+  ok(r.text.includes('cc.command_run(input=["FILLET", "R", "5", "T", "T", ') && r.text.includes('"CHAMFER", "D", "4", "4"'), 'a remembered radius and distances are said', r.text);
+  ok(r.text.includes('cc.command_run(input=["TRIMEXTENDMODE", "1"])'), 'and the trim mode', r.text);
+  await same('more', s, r.text);
+  const other = await CadSession.blank();
+  await settings(other, '9', '1', '0');
+  await same('more, in a session set up differently', s, r.text, other);
+}
+
+console.log('what a script cannot make again is said, not written wrong');
+{
+  const s = await recording();
+  await type(s, 'CIRCLE', '0,0', '20');
+  await type(s, 'OFFSET', '5', 'B'); await click(s, 20, 0); await type(s, '');
+  await type(s, 'TRIMEXTENDMODE', '0');
+  await type(s, 'LINE', '0,50', '100,50', ''); await type(s, 'LINE', '50,40', '50,60', '');
+  await type(s, 'TRIM', ''); await click(s, 80, 50); await type(s, '');
+  s.doc.current.dim = { ...s.doc.current.dim, txt: 7 };
+  await type(s, 'DIMLINEAR', '0,0', '50,0', '25,30');
+  const r = await stop(s);
+  ok(r.text.includes('# not recorded: OFFSET (on both sides)'), 'OFFSET on both sides', r.text);
+  ok(r.text.includes('# not recorded: TRIM (with chosen cutting edges)'), 'TRIM with chosen cutting edges', r.text);
+  ok(r.text.includes('# not recorded: DIMLINEAR (with a dimension style that a new drawing does not have)'), 'a dimension with its own style', r.text);
 }
 
 console.log('Python literals');
