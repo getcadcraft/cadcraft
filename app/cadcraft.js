@@ -399,6 +399,13 @@ function init(root) {
   const doc = shared ? shared.doc : new Doc();
   if (!shared) doc.meta.units = newDrawingUnits();   // 0.7 UNITS: the starred length unit ($INSUNITS), else none as before
   const view = new View(ui.base, ui.over, doc);
+  // PERF.28: a drawing put in whole: its picture is built after its load event, in slices, and then fitted (as Open does, open-ui.js)
+  const loadThenFit = async (drawing) => {
+    view.holdFit = true;
+    try { doc.load(drawing); } finally { view.holdFit = false; }
+    await view.prepareCache(doc.space);
+    if (view.panes) view.fitPanes(); else view.fit();
+  };
   view.cardText = settings.textCard !== 'off';   // MW.960
   view.grid = settings.grid;
   view.lwDisplay = settings.lwt;
@@ -1806,9 +1813,9 @@ function init(root) {
         if (localHist && key) { try { const cur = currentBytes(); await localHist.snapshot({ key, name: doc.meta.name, bytes: cur.bytes, format: cur.format, note: t('hist.note.before_restore') }); } catch (err) { console.warn(err); } }
         const { drawing, ext } = await drawingOf(bytes, name);
         const keep = Object.fromEntries(['name', 'source', 'hostFile', 'pictureFile', 'saveFormat', 'dwgVersion', 'cloud'].filter((k) => doc.meta[k] !== undefined).map((k) => [k, doc.meta[k]]));
-        doc.load({ ...drawing, meta: { ...drawing.meta, ...keep } });
+        await loadThenFit({ ...drawing, meta: { ...drawing.meta, ...keep } });
         doc.savedVersion = -1; doc.emit();   // not saved to the file until the person saves it
-        host.setSelection(new Set()); view.fit(); view.restorePanes(doc.vports); renderTabs(); renderInfo();
+        host.setSelection(new Set()); view.restorePanes(doc.vports); renderTabs(); renderInfo();
         return ext === 'dwg' || ext === 'dxf';
       },
       setMarks: (marks) => { if (marks) cmpBar?.close(); else if (cmpBar) return; view.compareMarks = marks; view.invalidate(false); if (marks && !off) off = doc.on((kind) => { if (kind === 'load') clearMarks(); }); },
@@ -2024,7 +2031,7 @@ function init(root) {
   startAddons({ doc, engine, host, view, grab, root, print, redraw: () => view.invalidate(true), focusCommandLine,
     pickFile: (accept) => new Promise((resolve) => { const i = el('input', { type: 'file', accept }); i.addEventListener('change', () => resolve(i.files[0] || null)); i.addEventListener('cancel', () => resolve(null)); i.click(); }),
     download: downloadBlob,
-    openDrawing: async (drawing, name) => { if (!tabs.pristine()) await tabs.add({ name }); doc.load({ ...drawing, meta: { ...(drawing.meta || {}), name } }); },
+    openDrawing: async (drawing, name) => { if (!tabs.pristine()) await tabs.add({ name }); await loadThenFit({ ...drawing, meta: { ...(drawing.meta || {}), name } }); },
     control: fileHost.control,   // AC.23 (API 1.6 tools.add): add-on assistant tools, only for the add-ons the person granted
   }).then((a) => { try { mountAddonToolGrants(a); } catch (e) { console.warn('add-on tool settings:', e); } return a; })   // i18n-ignore (developer message)
     .then((a) => { try { addonNotice.start(); } catch (e) { console.warn('add-on notice:', e); } return a; })   // 0.14 SZ.7: the add-ons have started: a drawing with Electrical / P&ID content and that add-on not on says so once   // i18n-ignore (developer message)
