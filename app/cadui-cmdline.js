@@ -16,6 +16,17 @@ import { matchCommands, closest, matchable } from './cmdmatch.js';   // FX.842: 
 import { decimalComma, numberText, typedText } from './decimalcomma.js';   // ORS2.7: a decimal comma for typed values (setting, off by default)
 import { translatedNames, matchLocal, resolveTyped, primaryLabel } from './cmdnames.js';   // MW.859: command names in the interface language
 
+/**
+ * Space at the command line: true when it sends the line (Enter), false when it is a typed space. It sends everywhere except while a command
+ * asks for text (a text prompt that says Space ends it, opts.spaceEnds, sends too) and while a LISP expression is being typed ("(…":
+ * appload.js). cadcraft.js asks this for Space in the command line and for Space pressed on the drawing, where a click leaves the focus,
+ * so the first Space after a click is Enter there too. DOM-free (bin/test-cadcraft-space-enter.mjs).
+ *   expects: engine.expects | spaceEnds: engine.waiting?.opts.spaceEnds | lisp: host.lispTyping(what is typed so far)
+ */
+export function spaceSends({ expects = null, spaceEnds = false, lisp = false } = {}) {
+  return (expects !== 'string' || !!spaceEnds) && !lisp;
+}
+
 export function mountCadCmdline(ctx) {
   const { CS, ui, settings, doc, view, updateCursorMode, fmtL } = ctx;   // settings.cmdMatch: 'on' (default) | 'off' — Enter runs the closest command (cmdmatch.js)
 

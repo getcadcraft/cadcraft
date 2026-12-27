@@ -297,7 +297,7 @@ import { mountObjMenuCad, cleanPanels } from './objmenu-cad.js';   // 0.14 MW.32
 import { mountRightMenuCad, cleanRightClick, rightClickAction, RIGHT_CLICK } from './rightmenu-cad.js';   // the right button's shortcut menu (Settings › Right-click on the drawing)
 import { mountMarkMenuCad, cleanRings } from './markmenu-cad.js';   // 0.13 MW.22: the marking menu (a ring of commands at the pointer; key Alt+M and MARKMENU)
 import { mountKindLayersUi } from './kind-layers-ui.js';   // MW.71
-import { mountCadCmdline } from './cadui-cmdline.js';
+import { mountCadCmdline, spaceSends } from './cadui-cmdline.js';
 import { mountCadToolbar } from './cadui-toolbar.js';
 import { mountCadPointer } from './cadui-pointer.js';
 import { mountCadShort } from './cadui-short.js';
@@ -752,6 +752,17 @@ function init(root) {
     if (drop.boxed && !drop.moved && settings.cmdMatch === 'off') return false;
     ui.input.value = drop.items[drop.at].name; drop.hide(); return true;
   };
+  /**
+   * Space at the command line, for the line's own keydown and for the page's (---- keyboard ----, below), which gets Space pressed on the
+   * drawing: the space in 4 1/2" is held, the highlighted row of the command list is run, anything else is Enter; while text is asked for
+   * or a LISP expression is being typed it stays a typed space (spaceSends, cadui-cmdline.js). → true when the key was taken.
+   */
+  const cmdSpace = (e) => {
+    if (fracSpace(ui.input.value)) { e.preventDefault(); ui.input.focus({ preventScroll: true }); holdSpace(); return true; }   // FX.531: the space in 4 1/2" (cadui-cmdline.js)
+    if (drop.open && !drop.options && drop.at >= 0 && takeDrop()) { e.preventDefault(); submit(); return true; }   // MW.1205: Space runs the highlighted command of the list by the crosshair
+    if (spaceSends({ expects: engine.expects, spaceEnds: engine.waiting?.opts.spaceEnds, lisp: host.lispTyping?.(ui.input.value) })) { e.preventDefault(); submit(); return true; }   // inside "(…" a space is a space (appload.js)
+    return false;
+  };
   ui.input.addEventListener('keydown', (e) => {
     physLine.key(e, ui.input.value);   // ORS.25
     if (keypadDot(e, ui.input)) return;   // ORS.25: before the comma could jump to the next coordinate box
@@ -763,9 +774,7 @@ function init(root) {
       if (dyn.tab(decimalComma.on ? numberText(ui.input.value) : ui.input.value, isLen)) { ui.input.value = ''; suggest(); refreshCursor(); }
       return;
     }
-    if (e.key === ' ' && fracSpace(ui.input.value)) { e.preventDefault(); holdSpace(); return; }   // FX.531: the space in 4 1/2" (cadui-cmdline.js)
-    if (e.key === ' ' && drop.open && !drop.options && drop.at >= 0 && takeDrop()) { e.preventDefault(); submit(); return; }   // MW.1205: Space runs the highlighted command of the list by the crosshair
-    if (e.key === ' ' && (engine.expects !== 'string' || engine.waiting?.opts.spaceEnds) && !host.lispTyping?.(ui.input.value)) { e.preventDefault(); submit(); return; }   // inside "(…" a space is a space (appload.js)
+    if (e.key === ' ' && cmdSpace(e)) return;
     if (e.key === 'ArrowDown' && !drop.open && CS.typedAt < 0 && !ui.input.value && !dynBox.hidden) {   // ↓ by the crosshair: the prompt's options (AutoCAD's dynamic input)
       const opts = (engine.waiting?.opts?.options || []).filter((o) => !o.hidden);
       if (opts.length) { e.preventDefault(); drop.showOptions(opts); renderDyn(); return; }
@@ -1270,12 +1279,14 @@ function init(root) {
 
 
   // ---- the command line keeps the keys (m-1910, Imtaar 2026-12-09: "focus should always be set in the command line") ----
+  // ownKeys(n): rich text, dialogs, menus and lists that read letters take their own keys (not parked: cmdPark; Space there is theirs: ---- keyboard ----).
+  const ownKeys = (n) => n.isContentEditable || !!n.closest?.('dialog, [role="menu"], [role="listbox"], [role="tree"], [role="grid"], [role="combobox"], [role="slider"], .help-panel, .dropdown-menu');
   // cmdPark(n): focus sits on something that takes no typing (nothing, a button, a tab, a link in the page or the layout's bars), so a
   // typed letter belongs to the command line. Text fields, selects, rich text, dialogs, menus and lists that read letters are NOT parked.
   const cmdPark = (n) => {
     if (!n || n === ui.input) return false;
     if (n === document.body || n === document.documentElement) return true;
-    if (n.isContentEditable || n.closest?.('dialog, [role="menu"], [role="listbox"], [role="tree"], [role="grid"], [role="combobox"], [role="slider"], .help-panel, .dropdown-menu')) return false;
+    if (ownKeys(n)) return false;
     const f = ['INPUT', 'TEXTAREA', 'SELECT'].includes(n.tagName);
     if (f) return n.getClientRects().length === 0 || n.disabled;   // a field that is no longer shown
     return n.tagName === 'BUTTON' || n.tagName === 'A' || n.getAttribute?.('role') === 'tab' || !!n.closest?.('.cc-panel-bar, .ws-bar, [data-shell-bar]');
@@ -1350,6 +1361,10 @@ function init(root) {
     if (e.key === 'Enter' && t?.closest?.('button[aria-haspopup="menu"]')) return;   // 0.16: Enter on a menu button (a layout's File button or tab) opens its menu, it is not the command line's Enter
     if (e.key === 'Enter' || (e.key === ' ' && t === document.body)) { e.preventDefault(); submit(); return; }
     if (e.key.length === 1 && !e.altKey && (t === document.body || root.contains(t) || cmdPark(t)) && !(t && (t.tagName === 'BUTTON' && e.key === ' '))) {
+      // A click in the drawing leaves the drawing focused, not the command line: Space pressed there is the command line's Space (cmdSpace:
+      // Enter, or a space while text is asked for), not a typed character that needs a second Space. A key something else already took, a
+      // menu or a list (ownKeys), and a link, a summary or a button by role (the shell's list: app-panels.js forwardKey) stay as they were.
+      if (e.key === ' ' && !e.defaultPrevented && !ownKeys(t) && !t.closest?.('a[href], summary, [role="button"], [role="menuitem"], [role="tab"]') && cmdSpace(e)) return;
       e.preventDefault();
       ui.input.focus({ preventScroll: true });
       physLine.key(e, ui.input.value);   // ORS.25
