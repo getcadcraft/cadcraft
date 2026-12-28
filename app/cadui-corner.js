@@ -45,7 +45,9 @@ export function mountCadCorner(ctx) {
           let p = await fh.desktop.saveDialog({ defaultPath: name, filters });
           if (p && !endsWithExt(p, kind.ext)) p = await fh.desktop.saveDialog({ defaultPath: p + '.' + kind.ext, filters });
           if (!p) return false;
+          const logged = fh.logStep?.('export', data, p.split(/[\\/]/).pop());   // MW.1481: Help > Activity log
           await fh.desktop.writeFile(p, await toBytes(data));
+          logged?.();
           try { await fh.recent.add(fh.pathFile(p), 'save'); } catch { /* the recent list is a convenience */ }
           return true;
         } catch (err) { print(t('app.save_failed', { why: String(err?.message || err) })); return false; }
@@ -109,7 +111,8 @@ export function mountCadCorner(ctx) {
     print(t('app.new_drawing_2'));
   }
 
-  const keepTarget = (hf) => { const id = 'h' + (++CS.targetSeq); ctx.saveTargets.set(id, hf); doc.meta.hostFile = id; ctx.host.tabs?.publish?.(); };
+  /** `hf` is the file of the drawing whose meta this is: the open one, or the one a save began with (save-ui.js). */
+  const keepTarget = (hf, meta = doc.meta) => { const id = 'h' + (++CS.targetSeq); ctx.saveTargets.set(id, hf); meta.hostFile = id; ctx.host.tabs?.publish?.(); };
 
   function busy(text) { ui.busy.hidden = !text; if (text) ui.busyText.textContent = text; }
 

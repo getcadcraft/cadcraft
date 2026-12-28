@@ -9,7 +9,10 @@
  *   listContent(src, doc?)  → { blocks: [{ name, objects, hasAttributes, exists }], layers: [{ name, color, linetype, lineweight, exists }],
  *                               linetypes: [{ name, description, exists }], textStyles: [{ name, font, exists }],
  *                               dimStyles: [{ name, textStyle, exists }], more: { blocks: n, … } (rows past the cap) }
- *   bringIn(doc, src, picks, { replace, fontMissing })
+ *   pictureRows(src)        → [{ key, name, w, h, placed, missing, blocks }] (MW.1401: the pictures of the other drawing)
+ *   bringIn(doc, src, picks, { replace, fontMissing, places })
+ *        picks.pictures = keys from pictureRows; places = { key: {x, y} } (lower-left corner; a key left out is only kept
+ *        with the drawing). Also gives refused: [names] (no file), missing: [{ block, file }], renamed: [{ from, to }].
  *        picks = { blocks: [names], layers: […], linetypes: […], textStyles: […], dimStyles: […] }
  *        → { added: [{ kind, name }], kept: [{ kind, name }], replaced: [{ kind, name, inserts? }],
  *            fonts: [{ style, font }] (fonts this computer lacks), note (other units), scale }
@@ -35,6 +38,9 @@ import { realOf, realLines, cleanReal } from './hatch-real.js';
 import { gradOf, cleanGradient } from './hatch-gradient.js';
 import { mmPerDrawingUnit } from './units.js';
 import { t } from './i18n.js';
+import { addPicture, findPicture, pictureFrame, pictureKey, picturesOf } from './pictures.js';   // MW.1401
+import { layerForNew } from './kind-layers.js';   // MW.1401
+import * as MT from './materials.js';   // MW.1670
 
 export const KINDS = Object.freeze(['blocks', 'layers', 'linetypes', 'textStyles', 'dimStyles', 'mleaderStyles']);
 export const FILLS = Object.freeze(['hatches', 'gradients']);   // MW.1150: the two kinds that are fills, not drawing tables
@@ -85,7 +91,98 @@ export function tablesOf(src) {
   }
   // MW.1204: the other drawing's named multileader styles (a DXF or DWG file's copy, or an own file's meta table)
   const mleaderStyles = new Map(Object.entries(MS.cleanTable(src?.mleaderStyles?.table ?? src?.meta?.mleaderStyles)?.list || {}));
-  return { blocks, layers, linetypes, textStyles, dimStyles, mleaderStyles };
+  for (const [n, m] of Object.entries(src?.materials?.layers || {})) { const l = layers.get(n); if (l && typeof m === 'string' && m && !MT.reserved(m)) l.mat = m.slice(0, 255); }
+  return { blocks, layers, linetypes, textStyles, dimStyles, mleaderStyles, materials: materialsIn(src) };
+}
+
+/** MW.1670: the other drawing's materials, name → record: its table, and every name its layers and objects use. */
+export function materialsIn(src) {
+  const map = new Map();
+  const put = (r) => { if (r && !map.has(low(r.name)) && map.size < MT.MAX_MATERIALS) map.set(low(r.name), r); };
+  for (const r of MT.cleanList(src?.materials?.list)) put(r);
+  for (const r of MT.cleanList(src?.meta?.materials?.list)) put(r);
+  const need = (n) => { if (typeof n === 'string' && n && !MT.reserved(n)) put(MT.cleanMaterial({ name: n })); };
+  for (const l of src?.layers || []) need(l?.mat);
+  for (const m of Object.values(src?.materials?.layers || {})) need(m);
+  for (const e of everyEntity(src)) need(e.mat);
+  return new Map([...map.values()].map((r) => [r.name, r]));
+}
+/** Every object of the other drawing: model space, each sheet, inside blocks. */
+function* everyEntity(src) {
+  const arr = (v) => (v instanceof Map ? [...v.values()] : Array.isArray(v) ? v : []);
+  for (const list of [src?.entities, ...arr(src?.layouts).map((l) => l?.entities), ...arr(src?.blocks).map((b) => b?.entities)]) for (const e of arr(list)) if (e) yield e;
+}
+
+// ---- pictures (MW.1401) ----
+
+const baseName = (file) => String(file || '').split(/[\\/]/).pop();
+
+/** The other drawing's picture files (bytes), kept on the drawing object the reader gave: what its file carried, and what
+ *  the person added (Add the picture files). A DWG or DXF holds only the path of a linked picture. */
+export function otherPictures(src) {
+  if (!(src.pictures instanceof Map)) src.pictures = new Map((Array.isArray(src.pictures) ? src.pictures : []).filter((p) => p && p.key && p.bytes).map((p) => [p.key, p]));
+  return src.pictures;
+}
+
+/** The other drawing as pictures.js reads a drawing (missingPictures, addPickedPictures): only its pictures' blocks. */
+export function otherDrawing(src) {
+  const blocks = new Map((src?.blocks || []).filter((b) => b && goodName(b.name) && Array.isArray(b.entities)).map((b) => [b.name, b]));
+  return { blocks, pictures: otherPictures(src), pictureVersion: 0, meta: { materials: { list: [...materialsIn(src).values()] } } };
+}
+
+const goodPic = (b) => { const p = pictureFrame(b); return p && !p.ole && typeof p.pic.file === 'string' && p.pic.file && p.pic.w > 0 && p.pic.h > 0 ? p : null; };
+
+/** The references of model space, then the sheets, then blocks (the order "the size it had" is taken from). */
+function* refsIn(src) {
+  const arr = (v) => (Array.isArray(v) ? v : []);
+  for (const list of [src?.entities, ...arr(src?.layouts).map((l) => l?.entities), ...arr(src?.blocks).map((b) => b?.entities)]) {
+    for (const e of list instanceof Map ? list.values() : arr(list)) if (e && e.type === 'insert' && e.block) yield e;
+  }
+}
+
+export function pictureRows(src) {
+  const other = otherDrawing(src), rows = new Map(), of = new Map();
+  for (const b of other.blocks.values()) {
+    const fr = goodPic(b);
+    if (!fr) continue;
+    const key = pictureKey(fr.pic.file);
+    let row = rows.get(key);
+    if (!row) rows.set(key, (row = { key, name: baseName(fr.pic.file), file: fr.pic.file, w: fr.pic.w, h: fr.pic.h, placed: 0, missing: !findPicture(other, fr.pic.file), blocks: [] }));
+    row.blocks.push(b.name);
+    of.set(b.name, row);
+  }
+  for (const e of refsIn(src)) { const row = of.get(e.block); if (row) row.placed++; }
+  return [...rows.values()].sort(byName);
+}
+
+const sameBytes = (a, b) => a === b || (!!a?.bytes?.length && a.bytes.length === b?.bytes?.length && a.bytes.every((v, i) => v === b.bytes[i]));
+
+/**
+ * Put one of the other drawing's picture files into this drawing's store → { file (what the copied frame names), how:
+ * 'added' | 'kept' | 'missing' | 'here' (no bytes there, this drawing has one of the name), renamed? }. A name already used
+ * by other bytes (or by a picture here whose file is not loaded) gets a new one; the same bytes are used again.
+ */
+function takePicture(doc, other, file) {
+  const rec = findPicture(other, file);
+  if (!rec) return { file, how: findPicture(doc, file) ? 'here' : 'missing' };
+  const store = picturesOf(doc), key = pictureKey(file), mine = store.get(key);
+  if (mine && sameBytes(mine, rec)) return { file, how: 'kept' };
+  const named = new Set([...doc.blocks.values()].map((b) => pictureFrame(b)).filter((f) => f && !f.ole).map((f) => pictureKey(f.pic.file)));
+  let name = baseName(file), as = file;
+  if (mine || named.has(key)) {
+    // a name that does not hold the old one when the old one is a picture here without its file (files match by part of a name)
+    const dot = name.lastIndexOf('.'), ext = dot > 0 ? name.slice(dot) : '', stem = mine ? (dot > 0 ? name.slice(0, dot) : name) : 'picture';
+    for (let n = 2; ; n++) {
+      const cand = stem + '-' + n + ext, had = store.get(pictureKey(cand));
+      if (had && sameBytes(had, rec)) return { file: cand, how: 'kept', renamed: { from: name, to: cand } };
+      if (!had && !named.has(pictureKey(cand))) { as = cand; break; }
+    }
+  }
+  const got = addPicture(doc, baseName(as), rec.bytes, rec.blob ? { file: rec.blob, info: { w: rec.w, h: rec.h } } : null);
+  if (got.error) return { file, how: 'missing' };
+  got.pasted = true;       // Save writes it beside the drawing (the drawing itself keeps only the name): save-ui.js picturesToSave
+  got.fromContent = true;  // IMAGEATTACH offers it (pictures-cmd.js)
+  return { file: as, how: 'added', ...(as === file ? {} : { renamed: { from: name, to: baseName(as) } }) };
 }
 
 /** Does this drawing have that name already? (The two standard styles are in every drawing.) */
@@ -94,7 +191,22 @@ function has(doc, kind, name) {
   if (kind === 'textStyles') return TS.findName(doc, name) !== null;
   if (kind === 'dimStyles') return DS.findName(doc, name) !== null;
   if (kind === 'mleaderStyles') return MS.findName(doc, name) !== null;
+  if (kind === 'materials') return MT.findName(doc, name) !== null;
   return findKey(doc[kind], name) !== null;
+}
+
+function materialRows(src, materials) {
+  const uses = new Map();
+  const count = (n) => { if (typeof n === 'string') uses.set(low(n), (uses.get(low(n)) || 0) + 1); };
+  for (const e of everyEntity(src)) count(e.mat);
+  for (const l of src?.layers || []) count(src?.materials?.layers?.[l?.name] ?? l?.mat);
+  // 3D solids of the other drawing (its 3D model's text): each one's own material
+  if (typeof src?.model3d === 'string') for (const m of src.model3d.matchAll(/"key":"cadcraft\.material","value":("(?:[^"\\]|\\.)*")/g)) { try { count(JSON.parse(m[1])); } catch { /* not text */ } }
+  const other = otherDrawing(src);
+  return [...materials.values()].map((r) => {
+    const pic = r.map ? findPicture(other, r.map.pic) : null;
+    return { name: r.name, record: r, uses: uses.get(low(r.name)) || 0, ...(pic ? { w: pic.w, h: pic.h, picture: pic } : {}), missing: !!r.map && !pic };
+  });
 }
 
 export function listContent(src, doc = null) {
@@ -111,19 +223,28 @@ export function listContent(src, doc = null) {
     linetypes: cap('linetypes', [...tb.linetypes.values()].map((l) => ({ name: l.name, description: l.description }))),
     textStyles: cap('textStyles', [...tb.textStyles].map(([name, v]) => ({ name, font: v.font }))),
     ...fillsOf(src),
+    materials: cap('materials', materialRows(src, tb.materials)),   // MW.1670
     dimStyles: cap('dimStyles', [...tb.dimStyles].map(([name, v]) => ({ name, textStyle: typeof v.txsty === 'string' && v.txsty ? v.txsty : TS.STANDARD }))),
     mleaderStyles: cap('mleaderStyles', [...tb.mleaderStyles].map(([name, v]) => ({ name, asz: v.asz, h: v.h }))),
     more,
   };
 }
 
-export function bringIn(doc, src, picks = {}, { replace = false, fontMissing = null } = {}) {
+export function bringIn(doc, src, picks = {}, { replace = false, fontMissing = null, places = null } = {}) {
   const tb = tablesOf(src);
   const unit = planCopy(doc, src, { refs: true });   // the units rule of INSERT, File
-  const out = { added: [], kept: [], replaced: [], fonts: [], note: unit.note, scale: unit.scale };
+  const out = { added: [], kept: [], replaced: [], fonts: [], note: unit.note, scale: unit.scale, refused: [], missing: [], renamed: [], materialRenamed: [] };
+  const other = picks.pictures?.length || tb.blocks.size || tb.materials.size ? otherDrawing(src) : null;
+  const taken = new Map();   // picture key → what takePicture said (one file is read once)
+  const picture = (file) => {
+    const key = pictureKey(file);
+    let got = taken.get(key);
+    if (!got) { taken.set(key, (got = takePicture(doc, other, file))); if (got.renamed) out.renamed.push(got.renamed); if (got.how === 'added') out.brought = true; }
+    return got;
+  };
   const done = new Map();   // "kind/lower name" → the name this drawing knows it by
   const picked = new Set();
-  for (const k of KINDS) for (const n of picks[k] || []) picked.add(k + '/' + low(n));
+  for (const k of [...KINDS, 'materials']) for (const n of picks[k] || []) picked.add(k + '/' + low(n));
   const anonymous = new Map();   // *D… / *U… in the other drawing → the name it got here
 
   let layers = null;   // the layer table being built (written once, so it is one undo record)
@@ -219,6 +340,37 @@ export function bringIn(doc, src, picks = {}, { replace = false, fontMissing = n
     else MS.modifyStyleIn(doc, as, fields);
   }
 
+  /** MW.1670: a material and its texture → the name this drawing knows it by. The same one is used again; another of that
+   *  name stays, and this one comes in under a new name (replaced when ticked and asked to). */
+  function material(name) {
+    if (typeof name !== 'string' || !name || MT.reserved(name)) return name;
+    const key = 'materials/' + low(name);
+    if (done.has(key)) return done.get(key);
+    const from = findKey(tb.materials, name);
+    const mine = MT.findName(doc, name);
+    if (from === null) { done.set(key, mine ?? name); return mine ?? name; }
+    const theirs = { ...tb.materials.get(from) };
+    if (theirs.map) {
+      const got = picture(theirs.map.pic);
+      if (got.how === 'missing') out.missing.push({ material: from, file: baseName(theirs.map.pic) });
+      theirs.map = { ...theirs.map, pic: got.file };
+    }
+    const ticked = picked.has(key);
+    const look = (r) => JSON.stringify([r.color, r.shine, r.tr, r.map && { ...r.map, pic: pictureKey(r.map.pic) }, r.note]);
+    let as = mine ?? from;
+    if (mine === null) { as = MT.addMaterial(doc, theirs) ?? from; out.added.push({ kind: 'materials', name: as }); }
+    else if (look(MT.materialOf(doc, mine)) === look(MT.cleanMaterial(theirs))) { if (ticked) out.kept.push({ kind: 'materials', name: as }); }
+    else if (replace && ticked) { MT.editMaterial(doc, mine, theirs); out.replaced.push({ kind: 'materials', name: as }); }
+    else {
+      // one brought in earlier under a numbered name is used again
+      const again = MT.listOf(doc).find((r) => r.name.toLowerCase().startsWith(low(from) + ' ') && /^\d+$/.test(r.name.slice(from.length + 1)) && look(r) === look(MT.cleanMaterial(theirs)));
+      if (again) { as = again.name; if (ticked) out.kept.push({ kind: 'materials', name: as }); }
+      else { as = MT.addMaterial(doc, theirs) ?? mine; out.added.push({ kind: 'materials', name: as }); out.materialRenamed.push({ from, to: as }); }
+    }
+    done.set(key, as);
+    return as;
+  }
+
   function layer(name) {
     if (typeof name !== 'string' || !name) return name;
     const key = 'layers/' + low(name);
@@ -233,11 +385,13 @@ export function bringIn(doc, src, picks = {}, { replace = false, fontMissing = n
     const how = decide('layers', as, at >= 0, picked.has(key));
     if (how === 'keep') return as;
     const lt = linetype(theirs.linetype);
-    if (how === 'add') table.list.push({ ...theirs, name: as, linetype: lt });
+    const mat = theirs.mat ? material(theirs.mat) : undefined;   // MW.1670
+    if (how === 'add') table.list.push({ ...theirs, name: as, linetype: lt, ...(mat ? { mat } : {}) });
     else {   // the look and plotting come from the other drawing; on / frozen / locked stay as they are here
       const mine = { ...table.list[at], color: theirs.color, linetype: lt, lineweight: theirs.lineweight, plot: theirs.plot };
       if (theirs.pstyle) mine.pstyle = theirs.pstyle; else delete mine.pstyle;
       if (theirs.bookColor) mine.bookColor = theirs.bookColor; else delete mine.bookColor;   // FX.860
+      if (mat) mine.mat = mat; else delete mine.mat;
       table.list[at] = mine;
     }
     return as;
@@ -248,6 +402,7 @@ export function bringIn(doc, src, picks = {}, { replace = false, fontMissing = n
     const c = { ...e };
     c.layer = layer(c.layer || '0');
     if (c.lt) c.lt = linetype(c.lt);
+    if (c.mat) c.mat = material(c.mat);   // MW.1670
     if (c.type === 'text' && c.style) c.style = textStyle(c.style);
     if (c.type === 'dim' && c.dimstyle) c.dimstyle = dimStyle(c.dimstyle);
     if (c.type === 'dim' && c.st?.txsty) c.st = { ...c.st, txsty: textStyle(c.st.txsty) };
@@ -255,7 +410,7 @@ export function bringIn(doc, src, picks = {}, { replace = false, fontMissing = n
     return c;
   }
 
-  function block(name, ticked, depth = 0) {
+  function block(name, ticked, depth = 0, holder = null) {
     const key = 'blocks/' + low(name);
     if (done.has(key)) return done.get(key);
     const b = tb.blocks.get(name);
@@ -279,22 +434,61 @@ export function bringIn(doc, src, picks = {}, { replace = false, fontMissing = n
     }
     if (how === 'keep') return as;
     const nested = ticked || picked.has(key);
-    for (const e of b.entities) if ((e.type === 'insert' || e.type === 'dim') && e.block) block(e.block, nested, depth + 1);
-    const entities = b.entities.map(entity);
+    const root = holder ?? (anon ? null : as);   // the block a person knows, for the line about a missing picture
+    for (const e of b.entities) if ((e.type === 'insert' || e.type === 'dim') && e.block) block(e.block, nested, depth + 1, root);
+    let entities = b.entities.map(entity);
+    const fr = goodPic(b);
+    if (fr) {   // MW.1401: a picture's block brings its file, under the name it has here
+      const got = picture(fr.pic.file);
+      if (got.how === 'missing' && root !== null) out.missing.push({ block: root, file: baseName(fr.pic.file) });
+      if (got.file !== fr.pic.file) entities = entities.map((e) => (e.pic ? { ...e, pic: { ...e.pic, file: got.file } } : e.picName ? { ...e, s: baseName(got.file) } : e));
+    }
     const attdefs = b.attdefs?.map((d) => ({ ...d, layer: layer(d.layer || '0'), ...(d.style ? { style: textStyle(d.style) } : {}) }));
     for (const e of b.constr || []) layer(e.layer || '0');
     doc.defineBlock({ ...b, name: as, entities, attdefs });
     return as;
   }
 
+  let rows = null;
+  /** MW.1401: a ticked picture: its file into the drawing, and, with a point, placed once at the size it had over there. */
+  function pickedPicture(key) {
+    const row = (rows ||= pictureRows(src)).find((r) => r.key === key);
+    if (!row) return;
+    if (row.missing) { out.refused.push(row.name); return; }
+    const at = places?.[key];
+    let ref = null;
+    for (const e of refsIn(src)) if (row.blocks.includes(e.block)) { ref = e; break; }
+    const from = ref?.block ?? row.blocks[0];
+    const got = picture(pictureFrame(other.blocks.get(from)).pic.file);
+    const to = baseName(got.file);
+    if (got.how === 'missing') { out.refused.push(row.name); return; }
+    if (!at) { out[got.how === 'added' ? 'added' : 'kept'].push({ kind: 'pictures', name: to }); return; }
+    done.delete('blocks/' + low(from));   // each placed picture has a block of its own
+    let as = block(from, false);
+    if (as === from && !doc.blocks.has(as)) return;
+    atOrigin(as);
+    doc.add({ type: 'insert', layer: layerForNew(doc, 'picture'), color: null, block: as, x: at.x, y: at.y, sx: (ref?.sx ?? 1) * unit.scale, sy: (ref?.sy ?? 1) * unit.scale, rot: ref?.rot || 0 });
+    out.added.push({ kind: 'pictures', name: to });
+  }
+
+  /** A placed picture's block is its own: its lower-left corner goes to the block's origin (a file read as DXF or DWG keeps
+   *  the picture where it lay), so the reference's point is the picture's corner. */
+  function atOrigin(name) {
+    const blk = doc.blocks.get(name), { x, y } = pictureFrame(blk).pic;
+    const move = (e) => (e.pts ? { ...e, pts: e.pts.map((p) => ({ ...p, x: p.x - x, y: p.y - y })), ...(e.pic ? { pic: { ...e.pic, x: e.pic.x - x, y: e.pic.y - y } } : {}) } : e.type === 'text' ? { ...e, x: e.x - x, y: e.y - y } : e);
+    doc.defineBlock({ ...blk, base: { x: 0, y: 0 }, entities: blk.entities.map(move) });
+  }
+
   try {
     doc.change('CONTENT', () => {
+      for (const n of picks.materials || []) material(n);   // MW.1670
       for (const n of picks.linetypes || []) linetype(n);
       for (const n of picks.textStyles || []) textStyle(n);
       for (const n of picks.layers || []) layer(n);
       for (const n of picks.dimStyles || []) dimStyle(n);
       for (const n of picks.mleaderStyles || []) mleaderStyle(n);   // MW.1204
       for (const n of picks.blocks || []) block(n, true);
+      for (const key of picks.pictures || []) pickedPicture(key);   // MW.1401
       if (layers && (out.added.some((x) => x.kind === 'layers') || out.replaced.some((x) => x.kind === 'layers'))) doc.setLayerState(layers);
       for (const r of out.replaced) if (r.kind === 'blocks') { r.inserts = doc.blockUses(r.name); checkNoLoop(doc, r.name); }
       for (const r of out.added) if (r.kind === 'blocks') checkNoLoop(doc, r.name);

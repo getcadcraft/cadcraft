@@ -173,7 +173,6 @@ export function withApp(e, app, items) {
   const next = { ...e };
   if (Object.keys(xd).length) next.xd = xd; else delete next.xd;
   if (room(next) < 0) return { error: 'room', over: -room(next) };
-  delete next.block;
   return next;
 }
 

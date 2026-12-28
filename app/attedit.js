@@ -42,7 +42,7 @@ const same = (a, b) => (typeof a === 'number' && typeof b === 'number' ? Math.ab
 export function editedRef(e, blk, tag, patch) {
   const t = normTag(tag);
   const out = { ...e, attrs: { ...(e.attrs || {}) } };
-  if (patch.value !== undefined) out.attrs[t] = oneLine(patch.value);
+  if (patch.value !== undefined) out.attrs[t] = (blk?.attdefs || []).find((x) => x.tag === t)?.ml ? String(patch.value) : oneLine(patch.value);
   const extra = Object.keys(patch).filter((k) => ATT_FIELDS.includes(k));
   if (!extra.length) return out;
   const cur = placementOf(e, blk, t);
@@ -107,7 +107,7 @@ export function syncBlock(doc, name) {
 function swapIn(nested, r, next) { if (!nested.has(r.block.name)) nested.set(r.block.name, new Map()); nested.get(r.block.name).set(r.e, next); }
 function redefine(doc, nested) { for (const [bn, swaps] of nested) { const b = doc.blocks.get(bn); doc.defineBlock({ ...b, entities: b.entities.map((x) => swaps.get(x) || x) }); } }
 
-const DEF_KEYS = ['tag', 'prompt', 'def', 'x', 'y', 'h', 'rot', 'ha', 'va', 'wf', 'layer', 'color', 'invisible', 'constant', 'preset'];
+const DEF_KEYS = ['tag', 'prompt', 'def', 'x', 'y', 'h', 'rot', 'ha', 'va', 'wf', 'layer', 'color', 'invisible', 'constant', 'preset', 'ml', 'ww', 'ls'];
 export function attdefsDiffer(a = [], b = []) {
   if (a.length !== b.length) return true;
   return a.some((d, i) => DEF_KEYS.some((k) => !same(k === 'invisible' || k === 'constant' || k === 'preset' ? !!d[k] : d[k], k === 'invisible' || k === 'constant' || k === 'preset' ? !!b[i][k] : b[i][k])));
@@ -117,7 +117,7 @@ export function cleanAttdef(d) {
   const tag = normTag(d.tag);
   if (!tag) return { error: 'battman.err.tag' };
   if (/[<>/\\":;?*|=`]/.test(tag)) return { error: 'cmd.attdef.badtag' };
-  const out = { ...d, tag, prompt: String(d.prompt ?? ''), def: oneLine(d.def ?? '') };
+  const out = { ...d, tag, prompt: String(d.prompt ?? ''), def: d.ml ? String(d.def ?? '') : oneLine(d.def ?? '') };
   for (const k of ['invisible', 'constant', 'preset']) { if (d[k]) out[k] = true; else delete out[k]; }
   if (!(out.h > 0)) out.h = 2.5;
   return out;

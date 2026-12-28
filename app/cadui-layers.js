@@ -14,7 +14,7 @@ import { buildFilterBar } from './layerfilters-ui.js';   // ORS2.2
 import { visibleByFilter } from './layerfilters.js';
 import { buildStatesBar } from './layerstates-ui.js';   // ORS3.8
 import { linetypeNames } from './linetypes.js';
-import { overrideCells, clearAllButton, overrideStamp } from './vplayer-ovr-ui.js';   // MW.198
+import { overrideCells, clearAllButton, overrideStamp, keysFor } from './vplayer-ovr-ui.js';   // MW.198
 import { mountLayerMove } from './layermove-ui.js';   // 0.15 VX.2: move the selection to a layer, drop on a row, a row's objects
 
 export function mountCadLayers(mc) {
@@ -47,6 +47,13 @@ export function mountCadLayers(mc) {
     if (vpKey(viewportContext()) !== CS.vpCtxKey) renderLayers();
     else if (ui.layers) { LM.markSelection(ui.layers); if (CS.lmOpenVersion !== doc.version && ui.layers.querySelector('.cc-layer-objs')) renderLayers(); }   // VX.2: selection markers and counts in place; an open layer's lines follow a change
   }
+  // PERF.76: a layer's row is made again only when something it shows changed; the others stay in the list as they are.
+  // The signature holds everything layerRow() reads. Inside a viewport (the per-viewport cells) nothing is kept.
+  const kept = new Map();   // name → { sig, li }
+  function setRows(list, rows) {
+    rows.forEach((r, i) => { if (list.childNodes[i] !== r) list.insertBefore(r, list.childNodes[i] || null); });
+    while (list.childNodes.length > rows.length) list.lastChild.remove();
+  }
   function renderLayers() {
     const vctx = viewportContext();
     CS.vpCtxKey = vpKey(vctx);
@@ -65,14 +72,15 @@ export function mountCadLayers(mc) {
         rows.push(groupRow(group, names));
         if (!group.open && !needle) continue;
       }
-      for (const n of names) { const li = layerRow(byName.get(n)); if (group) li.classList.add('is-grouped'); rows.push(li); if (LM.isOpen(n)) rows.push(LM.objectsRow(n)); }
+      for (const n of names) { rows.push(keptRow(byName.get(n), !!group)); if (LM.isOpen(n)) rows.push(LM.objectsRow(n)); }
     }
     if (vctx) {   // MW.198: the headings of the four per-viewport cells, and the button that clears them all
       rows.unshift(el('li', { className: 'cc-vpo-head', dataset: { vpoHead: '' } }, el('span', { className: 'cc-vpo-title' }, t('vp.ovr.head')),
-        el('span', { className: 'cc-vpo-line' }, ...['vp.ovr.color', 'vp.ovr.lt', 'vp.ovr.lw', 'vp.ovr.tr.short'].map((k) => el('span', {}, t(k))))));
+        el('span', { className: 'cc-vpo-line' }, ...['vp.ovr.color', 'vp.ovr.lt', 'vp.ovr.lw', 'vp.ovr.tr.short', ...(keysFor(doc, vctx.map.get(vctx.vp.id) || vctx.vp).length > 4 ? ['vp.ovr.hcolor', 'vp.ovr.hlt'] : [])].map((k) => el('span', {}, t(k))))));
       rows.push(el('li', { className: 'cc-vpo-foot' }, clearAllButton({ doc, el, t, vctx, say: status })));
     }
-    ui.layers.replaceChildren(...rows);
+    setRows(ui.layers, rows);
+    for (const n of kept.keys()) if (!byName.has(n)) kept.delete(n);
     CS.lmOpenVersion = doc.version;
     LM.markSelection(ui.layers, true);
     if (ui.layerGroupPick) {   // which group the current layer is in; rows can also be dragged onto a group
@@ -115,6 +123,15 @@ export function mountCadLayers(mc) {
           sw('frozen', allFrozen, 'snow', 'snow', allFrozen ? t('plan2d.group.thaw') : t('plan2d.group.freeze'), !allFrozen),
           sw('locked', allLocked, 'lock', 'unlock', allLocked ? t('plan2d.group.unlock') : t('plan2d.group.lock'), !allLocked), del));
     }
+    function keptRow(l, grouped) {
+      const sig = vctx ? '' : JSON.stringify([l, doc.current.layer === l.name, LM.isOpen(l.name), grouped, swatch(l.color)]);
+      const had = sig && kept.get(l.name);
+      if (had && had.sig === sig) return had.li;
+      const li = layerRow(l);
+      if (grouped) li.classList.add('is-grouped');
+      if (sig) kept.set(l.name, { sig, li }); else kept.delete(l.name);
+      return li;
+    }
     function layerRow(l) {
       const cur = doc.current.layer === l.name;
       const colorIn = colorButton({ value: l.color, label: t('app.layer.colour', { name: l.name }), doc, dataset: { layerColor: l.name }, books: true, book: l.bookColor });   // FX.843: our own color dialog; FX.860: color books
@@ -122,8 +139,9 @@ export function mountCadLayers(mc) {
       const flag = (key, on, icon, offIcon, label) => {
         const b = el('button', { type: 'button', className: 'cc-flag' + (key === 'frozen' || key === 'plot' ? ' cc-flag-fold' : ''), 'aria-pressed': String(on), title: label, 'aria-label': t('app.layer.flag', { label, name: l.name }) }, el('i', { className: 'bi bi-' + (on ? icon : offIcon), 'aria-hidden': 'true' }));   // i18n-ignore: icon class
         b.addEventListener('click', () => {
-          if (key === 'on' && l.name === doc.current.layer && l.on) { status(t('app.current_layer_make_another')); return; }
-          doc.setLayer(l.name, { [key]: !l[key] });
+          const now = doc.layers.get(l.name) || l;   // the row may be older than the layer's object (PERF.76)
+          if (key === 'on' && l.name === doc.current.layer && now.on) { status(t('app.current_layer_make_another')); return; }
+          doc.setLayer(l.name, { [key]: !now[key] });
         });
         return b;
       };

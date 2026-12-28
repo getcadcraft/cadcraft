@@ -15,6 +15,7 @@
  * with a stub host.
  */
 
+import { bringInDocx, isDocx } from '../docx-cmd.js';   // MW.1667
 import { AddonLoader, sharedApi, hostApi } from '../addons.js';
 import { commandRegistry, lookup } from '../commands.js';
 import { addSection } from '../propdefs.js';
@@ -43,10 +44,11 @@ import { makeKeysApi, createKeyHub, installKeyListener } from './api-keys.js';  
 import { makeTextApi } from './api-text.js';   // 1.8 (VX.8): api.text (measure, outlines, onPath)
 import { makeSaveApi } from './api-save.js';   // 1.8 (VX.8): api.files.save, saveMany
 import { makeDrawingData } from './api-data.js';   // 1.8 (VX.8): api.drawing.data (kept in the drawing file)
+import { makeXdataApi } from './xdata-api.js';   // 1.8: api.xdata (extended data of any application name)
 import { installFileUi } from './addon-files-ui.js';   // 1.8 (VX.7): add-on file types in Open, drops, paste, Save as, EXPORT
 
 export const GRANTS_KEY = 'cadcraft.addonToolGrants';
-export const CADCRAFT_API_VERSION = '1.8';   // 1.8 (0.15 VX.2): api.layers (list, get, current, setCurrent, add, set, remove, of, objects, move, onChange; addons/api-layers.js); 1.8 (0.15 VX.6): api.blend (modes, get, set, getLayer, setLayer: blend modes of objects and layers), api.clip (make, release, of, list, setMembers, edit: clipping masks); 1.8 (0.15 VX.4): api.view, api.overlay, api.pointer.tool, c.drag / c.raw({ press }), api.draworder, api.fills (gradient color stops, finer opacity); 1.7 (0.14 SZ.7): api.symbols.register (a symbol set the core's text diagrams draw) and api.services.provide / get (one add-on offers a named thing to another, never a path into its folder; addon-registry.js); 1.6 (AC.23): api.tools.add / granted, assistant tools behind a grant the person gives per add-on (ADDONS-SPEC § 11); 1.5 (0.10 DP.1, bk-defaults-10): api.defaults.provide / changed (defaults-hook.js: what a new drawing starts with); 1.3 (0.8): api.problems (ADDONS-SPEC §5.3); 1.4 (0.8 REG.1 step 4): api.rules, api.model, api.ui.panelTab (addons.js)
+export const CADCRAFT_API_VERSION = '1.9';   // 1.9 (MW.1402): an assistant tool may answer with a card (ADDONS-SPEC § 11); 1.8 (0.15 VX.2): api.layers (list, get, current, setCurrent, add, set, remove, of, objects, move, onChange; addons/api-layers.js); 1.8 (0.15 VX.6): api.blend (modes, get, set, getLayer, setLayer: blend modes of objects and layers), api.clip (make, release, of, list, setMembers, edit: clipping masks); 1.8 (0.15 VX.4): api.view, api.overlay, api.pointer.tool, c.drag / c.raw({ press }), api.draworder, api.fills (gradient color stops, finer opacity); 1.7 (0.14 SZ.7): api.symbols.register (a symbol set the core's text diagrams draw) and api.services.provide / get (one add-on offers a named thing to another, never a path into its folder; addon-registry.js); 1.6 (AC.23): api.tools.add / granted, assistant tools behind a grant the person gives per add-on (ADDONS-SPEC § 11); 1.5 (0.10 DP.1, bk-defaults-10): api.defaults.provide / changed (defaults-hook.js: what a new drawing starts with); 1.3 (0.8): api.problems (ADDONS-SPEC §5.3); 1.4 (0.8 REG.1 step 4): api.rules, api.model, api.ui.panelTab (addons.js)
 
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const hasDom = () => typeof document !== 'undefined';
@@ -377,6 +379,7 @@ export function makeCadcraftApi(base, addon, ctx) {
     layers: makeLayersApi(ctx, track),
     ...makeRulersApi(ctx, track, addon.id),   // 1.8 (0.15 VX.1): rulers, guides
     data: { get: (e) => kinds.getData(addon.id, e), set: (e, v) => kinds.setData(addon.id, e, v) },
+    xdata: makeXdataApi({ ctx, addon }),
     get doc() { return ctx.doc; },
     get engine() { return ctx.engine; },
     print: (s) => ctx.print?.(String(s)),
@@ -442,11 +445,16 @@ export function installFileCommands(ctx) {   // exported for tools/cadcraft-test
   };
   commandRegistry.add('IMPORT', ['IMP'], async (c, engine) => {
     const list = [...ctx.registry.importers.values()];
-    if (!list.length) { c.print(t('addons.import.none')); return; }
-    const imp = await choose(c, list, t('addons.import.which'));
+    // MW.1667: CadCraft reads a text document (.docx) itself, with or without add-ons
+    const imp = list.length ? await choose(c, list, t('addons.import.which')) : { extensions: [], mime: [] };
     if (!imp) return;
-    const file = await ctx.pickFile?.([...imp.extensions, ...(imp.mime || [])].join(','));
+    const file = await ctx.pickFile?.([...imp.extensions, ...(imp.mime || []), '.docx'].join(','));
     if (!file) return;
+    if (isDocx(file.name)) {
+      await bringInDocx({ doc: c.doc, print: (s) => c.print(s), host: c.host, point: (p) => c.point(p) }, new Uint8Array(await file.arrayBuffer()), file.name);
+      return;
+    }
+    if (!imp.read) { c.print(t('addons.import.none')); return; }
     // MW.867: the read shows the shell's card. An importer that reads in a worker offers Hide on it: the command then ends, the person goes on
     // drawing, and the result lands in the drawing that was open at the start, as its own undo step, once no command is running.
     const doc = c.doc;

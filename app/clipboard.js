@@ -30,6 +30,8 @@ import { bookOf, makeBookColor } from './book-color.js';   // FX.860
 import { planCopy, applyCopy, unitWord } from './blockcopy.js';
 import { groupType } from './dwg/objects-read.js';
 import { cleanBp } from './blockparams.js';
+import { cleanXrec } from './xrec.js';   // s-3210
+import { MAX_STRING } from './fcf.js';
 import { t } from './i18n.js';
 import { clipConstraints, readClipConstraints, pasteConstraints } from './gcons.js';
 import { APP as FLOOR_APP, withFloor } from './floors.js';
@@ -50,7 +52,7 @@ export const CLIP_LIMITS = Object.freeze({
   depth: 6,             // nesting inside an entity
 });
 
-const TYPES = new Set(['line', 'circle', 'arc', 'poly', 'ellipse', 'text', 'point', 'insert', 'hatch', 'dim', 'mleader', 'xline', 'ray', 'spline']);
+const TYPES = new Set(['line', 'circle', 'arc', 'poly', 'ellipse', 'text', 'point', 'insert', 'hatch', 'dim', 'mleader', 'xline', 'ray', 'spline', 'tolerance']);
 const KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 const BAD_KEYS = new Set(['constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty']);
 const NAME_RE = /^[^<>/\\":;?*|=`\u0000-\u001f]{1,255}$/;   // a block name, after an anonymous block's leading "*"
@@ -247,6 +249,7 @@ function checker(includeRecords) {
         continue;
       }
       if (!KEY_RE.test(k) || BAD_KEYS.has(k)) fail(t('clip.bad.field.entity', { what, field: String(k).slice(0, 40) }));
+      if (k === 'xrec') { const x = cleanXrec(e[k]); if (!x) fail(t('clip.bad.value', { what })); out.xrec = x; continue; }   // s-3210: its own, stricter check
       out[k] = k === 'attrs' || k === 'attloc' ? tagged(e[k], what + ' ' + k) : value(e[k], 1, what + ' ' + k);
     }
     out.type = e.type;
@@ -275,6 +278,15 @@ function checker(includeRecords) {
         if (!Array.isArray(out.pts) || out.pts.length < 2) fail(t('clip.polyline_has_fewer_than'));
         out.pts = out.pts.map((p) => ({ ...pt(p, what + ' point'), b: p.b === undefined || p.b === null ? 0 : num(p.b, what + ' bulge') }));
         out.closed = !!out.closed;
+        break;
+      case 'tolerance':   // MW.1342: a feature control frame (fcf.js): its place, its content and the sizes it draws with
+        need('x', 'y');
+        if (out.rot !== undefined) num(out.rot, what + ' rot');
+        if (typeof out.s !== 'string' || !out.s.trim() || out.s.length > MAX_STRING) fail(t('clip.bad.value', { what }));
+        if (out.st !== undefined) {
+          if (!out.st || typeof out.st !== 'object' || Array.isArray(out.st)) fail(t('clip.bad.value', { what }));
+          for (const k of ['txt', 'gap', 'scale']) if (out.st[k] !== undefined) num(out.st[k], what + ' ' + k);
+        }
         break;
       case 'mleader':
         if (!Array.isArray(out.pts) || out.pts.length < 2) fail(t('clip.mld.pts'));

@@ -25,7 +25,7 @@
  */
 import {
   EPS, add, sub, mul, dot, cross, len, norm, dist, apply, applyDir, translation, rotation, scaling, planeFrom, rayPlane, mmul,
-  newell, frame, to2, rayTri,
+  newell, frame, to2, rayTri, IDENT,
 } from './vec.js';
 import { infer, pick, pickWindow, pickSoftEdge, softEdgesIn, alongLine, pickDim, pickSection, leadPart, dimLayout, angleLayout, formatDeg, TIPS } from './infer.js';
 import {
@@ -37,10 +37,14 @@ import { standsOf, faceOk, standMatrix, frameOn, fitSize } from './stands-on.js'
 import { stretchDef } from './dynamic.js';
 import { scaleByAttrs } from './comp-attrs.js';   // 0.16: the Scale tool changes a component's size attributes
 import { scaleSel, zoneScope } from './scale-zones.js';
+import { wholeSay } from './shapes-shelf-resize.js';
 import { axisFromEdge, ringAngle, screenAngle, snapAngle, unwrapNear, wrapAngle } from './turn-axis.js';   // 0.14 MW.328
 import { previewOf } from './place-preview.js';   // 0.14 MW.211
 import { parseValue, formatLength } from './units.js';
 import { collider } from './collide.js';
+import { liftCatch, levelZ, catchPane } from './lift-catch.js';   // height catches while lifting along the blue axis
+import { cutSegments } from './section-styles.js';   // where the height pane cuts the objects
+import { alignCatch } from './align-catch.js';   // sides and centers that catch while dragging
 import { t } from "./i18n.js";
 import * as ARCS from '../arcs/arcs.js';
 
@@ -135,7 +139,7 @@ export class Tools {
     if (k === 'Shift' && this.tool.lockable && this.tool.lastDir && !this.lock) { this.lock = { kind: this.tool.lastKind, dir: this.tool.lastDir, shift: true }; return true; }
     return this.safe(() => this.tool.key(k, ev)) || false;
   }
-  keyUp(k) { if (k === 'Shift' && this.lock?.shift) { this.lock = null; this.tool.relock?.(); } }
+  keyUp(k) { if (k === 'Alt') this.tool.altUp?.(); if (k === 'Shift') this.tool.freeUp?.(); if (k === 'Shift' && this.lock?.shift) { this.lock = null; this.tool.relock?.(); } }
   value(text) {
     if (this.tool.rawValue?.(text) === true) return true;   // DC.118: a tool that reads some text itself first (Loop cut: 40%)
     const v = parseValue(text, this.host.units);
@@ -237,7 +241,9 @@ export class Tools {
     // section planes are not faces, edges, vertices or objects, so they are passed over while it is on.
     const allow = filtered ? this.host.selAllow?.() || null : null;
     if (allow) return this.orSoft(pick(this.host.scene(), this.host.cam, ev.x, ev.y, { path: this.host.path, radius: r, allow }), ev, r, allow);
-    return pickDim(this.host.model, this.host.cam, ev.x, ev.y, (m) => formatLength(m, this.host.units), this.touch ? 14 : r - 1) || pickSection(this.host.model, this.host.cam, ev.x, ev.y, this.touch ? 14 : r - 1) || this.orSoft(pick(this.host.scene(), this.host.cam, ev.x, ev.y, { path: this.host.path, radius: r }), ev, r);
+    const cover = this.host.dimCover?.();   // MW.1168: a hidden dimension is not there to click; a selected one is drawn whole
+    const seen = cover && ((id) => (this.host.sel.some((s) => s.t === 'd' && s.id === id) ? null : cover(id)));
+    return pickDim(this.host.model, this.host.cam, ev.x, ev.y, (m) => formatLength(m, this.host.units), this.touch ? 14 : r - 1, seen) || pickSection(this.host.model, this.host.cam, ev.x, ev.y, this.touch ? 14 : r - 1) || this.orSoft(pick(this.host.scene(), this.host.cam, ev.x, ev.y, { path: this.host.path, radius: r }), ev, r);
   }
   /** 0.14 MW.237: with Soft edges dashed on, a soft or hidden edge under the pointer is picked before the face it lies in. */
   orSoft(found, ev, radius, allow = null) {
@@ -507,7 +513,7 @@ function planeAxes(n, ax) {
 class RectTool extends ClickTool {
   constructor(...a) { super(...a); this.reset(); }
   get hint() { return this.p0 ? t('m3d.tool.click_the_opposite_corner_or_type') : t('m3d.tool.click_the_first_corner_on_the'); }
-  get vcbLabel() { return t('m3d.vcb.dimensions'); }
+  get vcbLabel() { const label = t('m3d.vcb.dimensions'); return this.h.listLabel?.(label) ?? label; }   // MW.1746: the app may say ";" goes between them
   get planeChoosable() { return true; }
   reset() { this.p0 = null; this.busy = false; this.wh = null; }
   hover(ev) {
@@ -542,7 +548,7 @@ class RectTool extends ClickTool {
     const pts = rectPts(this.p0, this.u, this.v, w, h);
     const sq = Math.abs(Math.abs(w) - Math.abs(h)) < 1e-9 * Math.max(1, Math.abs(w));
     this.h.overlay({ poly: pts, polyKind: this.T.planeSel?.kind, marker: this.marker(r), tip: r.tip || (sq ? t('m3d.tip.square') : '') });
-    this.h.vcb(t('m3d.vcb.dimensions'), this.fmt(Math.abs(w)) + ', ' + this.fmt(Math.abs(h)));
+    this.h.vcb(this.vcbLabel, this.fmt(Math.abs(w)) + ', ' + this.fmt(Math.abs(h)));
   }
   pickPoint(ev) {
     if (!this.p0) {
@@ -605,7 +611,10 @@ class RectTool extends ClickTool {
     this.h.tip(this.hint);
   }
   value(v) {
-    if (!this.p0 || v.kind !== 'list' || v.vs.length !== 2) return false;
+    if (!this.p0 || v.kind !== 'list' || v.vs.length !== 2) {
+      if (this.p0 && this.vcbLabel !== t('m3d.vcb.dimensions')) this.h.print(this.vcbLabel);   // MW.1746: "4,3" is one number now; the two go apart by ";"
+      return false;
+    }
     const [cw, ch] = this.wh || [1, 1];
     this.make(Math.sign(cw || 1) * Math.abs(v.vs[0]), Math.sign(ch || 1) * Math.abs(v.vs[1]));
   }
@@ -1523,13 +1532,16 @@ function moveCollider(T, sc, moving) {
 }
 
 // ---- move / copy ----
+/** Inference kinds the catch on sides may override: nothing but open ground, a face or a direction is under the pointer. */
+const LOOSE_KINDS = new Set(['face', 'ground', 'plane', 'none', 'lock', 'axis-x', 'axis-y', 'axis-z']);
+const PANE_TRIS = 200000;
 class MoveTool extends ClickTool {
   constructor(...a) { super(...a); this.reset(); }
   get lastCopy() { return this.T.lastCopy; }
   set lastCopy(v) { this.T.lastCopy = v; }
   get hint() { return this.p0 ? t(this.copy ? 'm3d.tool.move_where_copy' : 'm3d.tool.move_where') : t('m3d.tool.click_a_point_to_move_from'); }
   get vcbLabel() { return t('m3d.vcb.distance'); }
-  reset() { this.p0 = null; this.busy = false; this.copy = false; this.delta = [0, 0, 0]; this.standM = null; this.standIid = null; }
+  reset() { this.p0 = null; this.busy = false; this.copy = false; this.delta = [0, 0, 0]; this.standM = null; this.standIid = null; this.boxes = null; this.aim = null; this.paneStill = null; }
   moving() {
     const sel = this.h.sel.filter((s) => s.t !== 'g' && s.t !== 'd' && s.t !== 's');
     const def = this.T.ctx().def;
@@ -1565,9 +1577,140 @@ class MoveTool extends ClickTool {
     const inst = one && this.T.ctx().def.insts.get(one);
     const on = inst && standHere(this.T, this.h, this.h.model.def(inst.def), r);
     this.standM = on ? on.M : null; this.standIid = on ? one : null;
-    this.apply(sub(r.p, this.p0));
-    this.h.overlay({ lines: [{ a: this.p0, b: r.p, kind: r.kind }], marker: this.marker(r), tip: on ? t('m3d.tool.stands_on_face') : this.stopped ? stoppedWords(this.h, this.stoppedBy, 'm3d.tool.stopped_where_it_touches_2') : r.tip, ...(this.stopped && this.stoppedBy?.tris.length ? { faces: this.stoppedBy.tris } : {}) });
+    this.aim = sub(r.p, this.p0);
+    const hit = on ? null : this.catchHeight(ev, r);
+    const side = on || hit ? null : this.catchSides(ev, r);
+    this.apply(hit ? hit.delta : side ? side.delta : this.aim);
+    const sided = side && !this.stopped ? side : null;
+    this.caughtSides = sided;   // tests read what was caught
+    const caught = hit && !this.stopped ? hit : null, end = caught ? add(this.p0, caught.delta) : r.p;
+    const words = caught ? t(`m3d.tool.catch_${caught.mine}_${caught.theirs}`, { name: caught.name }) : null;
+    if (words) this.h.tip(words); else if (this.caughtTip) this.h.tip(this.hint);
+    this.caughtTip = !!words; this.caught = caught;   // caught: tests read what was caught
+    if (sided) {
+      const end2 = add(this.p0, sided.delta);
+      this.h.overlay({ lines: [{ a: this.p0, b: end2, kind: r.kind }, ...sided.lines], marker: { p: end2, kind: 'lock' }, tip: t('m3d.tool.sides_caught') });
+      return;
+    }
+    this.h.overlay({ lines: [{ a: this.p0, b: end, kind: r.kind }, ...(caught ? caught.outlines : [])], marker: caught ? { p: end, kind: r.kind } : this.marker(r), ...(caught?.pane ? { pane: this.paneCuts(caught) } : {}), tip: on ? t('m3d.tool.stands_on_face') : this.stopped ? stoppedWords(this.h, this.stoppedBy, 'm3d.tool.stopped_where_it_touches_2') : words || r.tip, ...(this.stopped && this.stoppedBy?.tris.length ? { faces: this.stoppedBy.tris } : {}) });
   }
+  /** The boxes a lift can catch, in the open group's own coordinates, as they were when the move began: the selection's box, and
+   *  one for each other shown group or component and each other connected piece of loose geometry. */
+  catchBoxes() {
+    const model = this.h.model, def = this.T.ctx().def, sel = this.h.sel;
+    const eids = new Set(sel.filter((s) => s.t === 'e').map((s) => s.id)), iids = new Set(sel.filter((s) => s.t === 'i').map((s) => s.id));
+    for (const s of sel) if (s.t === 'f') for (const l of def.faces.get(s.id)?.loops || []) for (let i = 0; i < l.length; i++) { const eid = edgeBetween(def, l[i], l[(i + 1) % l.length]); if (eid !== null) eids.add(eid); }
+    const grow = (box, p) => {
+      if (!box) return { min: p.slice(), max: p.slice() };
+      for (let k = 0; k < 3; k++) { box.min[k] = Math.min(box.min[k], p[k]); box.max[k] = Math.max(box.max[k], p[k]); }
+      return box;
+    };
+    let moving = null;
+    const others = [], moved = new Set(), off = model.hiddenTags();
+    for (const eid of eids) { const e = def.edges.get(eid); if (e) for (const v of [e.a, e.b]) { moved.add(v); moving = grow(moving, def.verts.get(v)); } }
+    for (const [iid, inst] of def.insts) {
+      if (!iids.has(iid) && (inst.hidden || (inst.tag && off.has(inst.tag)))) continue;
+      const d = model.def(inst.def), box = d && model.bbox(d, inst.m);
+      if (!box) continue;
+      if (iids.has(iid)) moving = grow(grow(moving, box.min), box.max);
+      else others.push({ id: 'i' + iid, name: inst.name || d.name || t('m3d.tool.touch_object'), min: box.min, max: box.max });
+    }
+    // loose geometry: vertices joined by shown edges make one piece; a piece that moves (in part or whole) catches nothing
+    const up = new Map();
+    const root = (v) => { while (up.has(v) && up.get(v) !== v) { up.set(v, up.get(up.get(v))); v = up.get(v); } return v; };
+    if (def.edges.size <= 100000) {
+      for (const e of def.edges.values()) { if (e.hidden) continue; for (const v of [e.a, e.b]) if (!up.has(v)) up.set(v, v); up.set(root(e.a), root(e.b)); }
+      const skip = new Set([...moved].map(root)), pieces = new Map();
+      for (const v of up.keys()) { const k = root(v); if (!skip.has(k)) pieces.set(k, grow(pieces.get(k), def.verts.get(v))); }
+      for (const [k, box] of pieces) others.push({ id: 'g' + k, name: t('m3d.tool.catch_loose'), min: box.min, max: box.max });
+    }
+    return { moving, others };
+  }
+  /** While the blue axis is locked and no point is inferred: the height that puts the bottom, middle or top of the lifted box on
+   *  that of a box near by → { delta, mine, theirs, name, outlines } or null. Shift held lifts freely. */
+  catchHeight(ev, r) {
+    if (ev.shift || !this.T.snapping || this.T.lock?.kind !== 'axis-z' || r.kind !== 'lock' || r.tip !== TIPS.lock) return null;
+    const up = this.T.localDir(this.T.axes().z), k = len(up);
+    if (!k || Math.abs(up[2]) / k < 0.999) return null;   // axes turned away from the open group's: its boxes have no level to catch
+    if (!this.boxes) {
+      this.h.model.preview(() => null, this.scope());   // as the model was when the move began: the arrow may come after the pointer has moved
+      this.boxes = this.catchBoxes();
+    }
+    const { moving, others } = this.boxes;
+    if (!moving) return null;
+    const d = this.T.localDir(this.aim), mid = mul(add(moving.min, moving.max), 0.5);
+    const tol = this.h.cam.pixelSize(this.T.world(add(mid, d))) * (this.T.touch ? 22 : 12) * k;
+    const reach = 3 * Math.max(moving.max[0] - moving.min[0], moving.max[1] - moving.min[1]);
+    const hit = liftCatch(moving, others, d[2], { reach, tol });
+    if (!hit) return null;
+    const other = others.find((o) => o.id === hit.id), at = [d[0], d[1], hit.dz];
+    const ring = (box, z, shift) => {
+      const q = [[box.min[0], box.min[1]], [box.max[0], box.min[1]], [box.max[0], box.max[1]], [box.min[0], box.max[1]]]
+        .map(([x, y]) => this.T.world(add([x, y, z], shift)));
+      return q.map((a, i) => ({ a, b: q[(i + 1) % 4], kind: 'lock', dash: true }));
+    };
+    const delta = sub(this.T.world(add(mid, at)), this.T.world(mid));
+    // the see-through pane at the caught height (the View menu's Height pane tick), from the same boxes as the catch
+    let pane = null;
+    if (this.h.heightPane?.()) {
+      const lifted = { min: add(moving.min, at), max: add(moving.max, at) };
+      pane = catchPane(lifted, other, levelZ(other, hit.theirs), tol).map((p) => this.T.world(p));
+    }
+    return { delta, pane, mine: hit.mine, theirs: hit.theirs, name: other.name, outlines: [...ring(moving, levelZ(moving, hit.mine), at), ...ring(other, levelZ(other, hit.theirs), [0, 0, 0])] };
+  }
+  /** The pane with the lines where its plane cuts the faces inside it (the moved ones where they are now) → {quad, cuts}.
+   *  The faces are those of the scene as the move began; past PANE_TRIS triangles the pane is drawn without cut lines. */
+  paneCuts({ pane: quad, delta }) {
+    const [a, b, , d] = quad, ex = sub(b, a), ey = sub(d, a);
+    const n = norm(cross(ex, ey)), xx = dot(ex, ex), yy = dot(ey, ey);
+    const inside = (s, i) => { const q = sub([(s[i] + s[i + 3]) / 2, (s[i + 1] + s[i + 4]) / 2, (s[i + 2] + s[i + 5]) / 2], a); const u = dot(q, ex), v = dot(q, ey); return u >= 0 && u <= xx && v >= 0 && v <= yy; };
+    const faces = this.sc0?.faces || [];
+    let count = 0;
+    for (const f of faces) count += f.tris.length;
+    const cuts = [];
+    if (count <= PANE_TRIS) {
+      // the still faces are cut once per height; only the moved ones again for every pointer move
+      const key = `${dot(a, n).toFixed(9)}`;
+      if (this.paneStill?.key !== key) {
+        const still = [], going = [];
+        for (const f of faces) for (const t of f.tris) (this.skip(f, 'f') ? going : still).push(...t[0], ...t[1], ...t[2]);
+        this.paneStill = { key, segs: cutSegments(still, null, IDENT, { p: a, n }), going };
+      }
+      const from = this.paneStill.going, moved = from.map((v, i) => v + delta[i % 3]);
+      const segs = this.paneStill.segs.concat(cutSegments(moved, null, IDENT, { p: a, n }));
+      if (this.copy) segs.push(...cutSegments(from, null, IDENT, { p: a, n }));   // the originals stay where they are
+      for (let i = 0; i < segs.length; i += 6) if (inside(segs, i)) cuts.push(segs.slice(i, i + 6));
+    }
+    return { quad, cuts };
+  }
+  /** Sides and centers: where the host offers it (catchOnSides), and no point, edge or guide is inferred, the move is set so that
+   *  a side or a center of the moved box lines up with one of a box near by → {delta, lines} or null. Alt held lets go. */
+  catchSides(ev, r) {
+    // a lift along the blue axis has its own height catches (catchHeight, with their reach and Shift), which this leaves alone
+    if (!this.h.catchOnSides?.() || ev.alt || !this.T.snapping || !LOOSE_KINDS.has(r.kind) || this.T.lock?.kind === 'axis-z') return null;
+    if (!this.boxes) {
+      this.h.model.preview(() => null, this.scope());   // as the model was when the move began
+      this.boxes = this.catchBoxes();
+    }
+    const { moving, others } = this.boxes;
+    if (!moving) return null;
+    const d = this.T.localDir(this.aim), mid = mul(add(moving.min, moving.max), 0.5), k = len(this.T.localDir(this.T.axes().z));
+    const tol = this.h.cam.pixelSize(this.T.world(add(mid, d))) * (this.T.touch ? 16 : 8) * k;
+    // a locked direction keeps the move on its line: only an axis it lies along may be corrected
+    let axes = null;
+    if (r.kind === 'lock') {
+      const along = [0, 1, 2].filter((i) => Math.abs(d[i]) > 1e-9);
+      if (along.length !== 1) return null;
+      axes = along;
+    }
+    // a copy leaves the originals where they are, so the copy lines up with them too
+    const hit = alignCatch(moving, this.copy ? [...others, { id: 'from', ...moving }] : others, d, { tol, axes });
+    if (!hit) return null;
+    const delta = sub(this.T.world(add(mid, hit.delta)), this.T.world(mid));
+    return { delta, axes: hit.axes, lines: hit.axes.map((x) => ({ a: this.T.world(x.a), b: this.T.world(x.b), kind: 'lock' })) };
+  }
+  altUp() { if (this.p0 && this.lastEv?.alt) { this.lastEv = { ...this.lastEv, alt: false }; this.hover(this.lastEv); } }
+  freeUp() { if (this.p0 && this.lastEv?.shift) { this.lastEv = { ...this.lastEv, shift: false }; this.hover(this.lastEv); } }
   apply(delta) {
     this.stopped = false; this.stoppedBy = null;
     if (this.coll && !this.standM) { const r = this.coll.clamp(delta); delta = r.delta; this.stopped = r.hit; this.stoppedBy = r.by || null; }
@@ -1626,14 +1769,18 @@ class MoveTool extends ClickTool {
     this.done();
   }
   key(k) {
+    // with the catch on sides offered, Alt lets go of it instead of turning the move into a copy (Ctrl still does that)
+    if (k === 'Alt' && this.p0 && this.h.catchOnSides?.()) { if (this.lastEv) { this.lastEv = { ...this.lastEv, alt: true }; this.hover(this.lastEv); } return true; }
     if ((k === 'Control' || k === 'Alt') && this.p0) { this.copy = !this.copy; this.h.tip(this.hint); if (this.lastEv) this.hover(this.lastEv); return true; }
+    // Shift with the blue axis locked by an arrow key: the height catches let go while it is held (Alt and Ctrl mean copy here)
+    if (k === 'Shift' && this.p0 && this.lastEv && this.T.lock?.kind === 'axis-z') { this.lastEv = { ...this.lastEv, shift: true }; this.hover(this.lastEv); return true; }
     return false;
   }
   canType() { return !this.busy && this.T.copyIsSel(); }
   value(v) {
     if (this.p0) {
       let delta = null;
-      if (v.kind === 'len') { const d = norm(this.delta); if (!len(d)) return false; delta = mul(d, v.v); }
+      if (v.kind === 'len') { const d = norm(len(this.delta) ? this.delta : this.aim || this.delta); if (!len(d)) return false; delta = mul(d, v.v); }   // a catch can hold the delta at zero: the typed distance goes the way the pointer went
       else if (v.kind === 'rel') delta = applyDir(this.T.ctx().m, v.p);
       else if (v.kind === 'abs') delta = sub(this.T.world(v.p), this.p0);
       if (!delta) return false;
@@ -1921,7 +2068,7 @@ class ScaleTool extends ClickTool {
     const c = this.h.model.context(this.h.path);
     this.zscope ||= c ? zoneScope(this.h.model, c.def, sel) : null;
     let why = null;
-    this.h.model.preview((m) => { try { const def = m.context(this.h.path).def; this.byAttrs = scaleByAttrs(m, def, sel, m4); if (!this.byAttrs) scaleSel(m, def, sel, m4); } catch (e) { why = e.message; throw e; } }, this.zscope);
+    this.h.model.preview((m) => { try { const def = m.context(this.h.path).def; this.byAttrs = scaleByAttrs(m, def, sel, m4); this.bricks = this.byAttrs ? [] : scaleSel(m, def, sel, m4); } catch (e) { why = e.message; throw e; } }, this.zscope);
     this.refused = why;
   }
   /** 0.4 M16: grips on the selection's box, in the open group's own axes: [{p (local), anchor (local), center, mask [x, y, z]}]. */
@@ -1967,7 +2114,8 @@ class ScaleTool extends ClickTool {
     this.fs = fs;
     this.previewScale(sel, m4);
     this.h.changed();
-    this.h.vcb(t('m3d.vcb.scale'), fs.map((x) => String(+x.toFixed(4))).join(', '));
+    const label = t('m3d.vcb.scale');
+    this.h.vcb(this.h.listLabel?.(label) ?? label, fs.map((x) => String(+x.toFixed(4))).join(', '));
   }
   hover(ev) {
     this.lastEv = ev;
@@ -2069,15 +2217,19 @@ class ScaleTool extends ClickTool {
     this.h.tip(t('m3d.tool.move_away_from_the_centre_to'));
     this.lastEv = ev;
   }
+  /** 0.16 MW.1265: what a scaled studded brick came out as. */
+  sayBricks() {
+    if (this.bricks?.length) this.h.print(wholeSay(this.bricks, t));
+  }
   finishAxes() {
     if (this.refused) this.h.print(this.refused);
-    if (this.refused || this.fs.every((x) => Math.abs(x - 1) < 1e-9)) this.h.model.abort(); else { this.h.model.commit(t('m3d.undo.scale')); if (this.byAttrs) this.h.print(t('m3d.attrs.scaled')); }
+    if (this.refused || this.fs.every((x) => Math.abs(x - 1) < 1e-9)) this.h.model.abort(); else { this.h.model.commit(t('m3d.undo.scale')); if (this.byAttrs) this.h.print(t('m3d.attrs.scaled')); this.sayBricks(); }
     this.reset(); this.h.overlay(null); this.h.changed(); this.h.tip(this.hint);
     if (this.lastEv) this.hover(this.lastEv);
   }
   finish() {
     if (this.refused) this.h.print(this.refused);
-    if (this.refused || Math.abs(this.f - 1) < 1e-9) this.h.model.abort(); else { this.h.model.commit(t('m3d.undo.scale')); if (this.byAttrs) this.h.print(t('m3d.attrs.scaled')); }
+    if (this.refused || Math.abs(this.f - 1) < 1e-9) this.h.model.abort(); else { this.h.model.commit(t('m3d.undo.scale')); if (this.byAttrs) this.h.print(t('m3d.attrs.scaled')); this.sayBricks(); }
     this.reset();
     this.h.overlay(null);
     this.h.changed();
@@ -2806,11 +2958,12 @@ class PickTool extends Tool {
   get hint() { return this.arg.hint ? this.arg.hint() : ''; }
   at(ev) { const s = this.T.pickAt(ev); return s && s.t === 'i' ? s : null; }
   move(ev) {
-    if (this.arg.point) { const r = this.T.snap(ev); this.h.overlay({ marker: this.marker(r), tip: r.tip }); return; }   // MW.212: a point, not a thing
+    if (this.arg.point || this.arg.face) { const r = this.T.snap(ev); this.h.overlay({ marker: this.marker(r), tip: r.tip }); return; }   // MW.212: a point, not a thing; MW.1442: a face
     const s = this.at(ev); this.h.overlay({ hover: s, many: this.arg.picked ? this.arg.picked() : [] });
   }
   down(ev) {
     if (this.arg.point) { const r = this.T.snap(ev); this.T.set('select'); this.arg.point(r.p); return; }
+    if (this.arg.face) { if (this.arg.face(this.h.cam.ray(ev.x, ev.y))) this.T.set('select'); return; }   // 0.16 MW.1442: a face of a thing (the build-up's reference)
     const s = this.at(ev);
     if (!s) { this.h.print(t('m3d.tool.pick_a_group')); return; }
     if (this.arg.pick && this.arg.pick(s)) { this.T.set('select'); return; }

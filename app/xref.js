@@ -24,6 +24,16 @@
 import { blockNameFromFile, mmPerUnit, unitWord } from './blockcopy.js';
 import { t } from './i18n.js';
 
+/** MW.1364: an IFC link's choices ({ level, elevation, cut, below, base? }) as files keep them: the description of its block,
+ *  "CCIFC:{json}". Another program sees an ordinary linked drawing it cannot find. */
+export const ifcRecord = (o) => (o ? 'CCIFC:' + JSON.stringify(o) : '');
+export function ifcFromRecord(text) {
+  if (typeof text !== 'string' || !text.startsWith('CCIFC:') || text.length > 2000) return null;
+  let o; try { o = JSON.parse(text.slice(6)); } catch { return null; }
+  if (!o || typeof o.level !== 'string' || !Number.isFinite(o.cut)) return null;
+  return { level: o.level.slice(0, 255), elevation: Number.isFinite(o.elevation) ? o.elevation : 0, cut: o.cut, below: o.below !== false,
+    ...(Number.isFinite(o.base?.x) && Number.isFinite(o.base?.y) ? { base: { x: o.base.x, y: o.base.y } } : {}) };
+}
 export const isXrefRoot = (b) => !!(b && b.xref && b.xref.of === undefined);
 const partsOf = (doc, name) => [...doc.blocks.values()].filter((b) => b.xref?.of === name);
 
@@ -61,7 +71,7 @@ export function attachXref(doc, from, fileName, { name = null, overlay, found = 
   const retained = new Map();
   if (root) for (const l of doc.layerState().list) if (l.name.toUpperCase().startsWith(root.toUpperCase() + '|')) retained.set(l.name.toUpperCase(), l);   // (R12 files hold the names in capitals)
   if (!root) {
-    const base = blockNameFromFile(fileName) || 'Xref';
+    const base = src.meta?.linkName || blockNameFromFile(fileName) || 'Xref';
     root = base;
     for (let k = 2; doc.blocks.has(root) || [...doc.layers.keys()].some((l) => l.startsWith(root + '|')); k++) root = base + ' (' + k + ')';
   } else detachXref(doc, root, { keepRefs: true, keepRoot: true });
@@ -88,10 +98,10 @@ export function attachXref(doc, from, fileName, { name = null, overlay, found = 
   let blocks = 0;
   for (const b of src.blocks || []) {
     doc.defineBlock({ name: bmap.get(b.name), base: b.base || { x: 0, y: 0 }, entities: (b.entities || []).map(mapE), ...(b.attdefs?.length ? { attdefs: b.attdefs.map((d) => ({ ...d, layer: lay(d.layer) })) } : {}),
-      xref: { of: root, ...(b.xref && b.xref.of === undefined ? { path: b.xref.path || b.name, link: b.xref.link || { state: b.entities?.length ? 'loaded' : 'missing' } } : {}) } });   // a link inside the link
+      xref: { of: root, ...(b.xref && b.xref.of === undefined ? { path: b.xref.path || b.name, ...(b.xref.ifc ? { ifc: b.xref.ifc } : {}), link: b.xref.link || { state: b.entities?.length ? 'loaded' : 'missing' } } : {}) } });   // a link inside the link
     blocks++;
   }
-  doc.defineBlock({ name: root, base: src.meta?.insbase || { x: 0, y: 0 }, entities: (src.entities || []).map(mapE), xref: { path: fileName, loaded: true, ...(overlay ? { overlay: true } : {}), ...(found ? { found } : {}) } });
+  doc.defineBlock({ name: root, base: src.meta?.insbase || { x: 0, y: 0 }, entities: (src.entities || []).map(mapE), xref: { path: fileName, loaded: true, ...(overlay ? { overlay: true } : {}), ...(found ? { found } : {}), ...(src.meta?.ifcLink ? { ifc: src.meta.ifcLink } : {}) } });
   const a = mmPerUnit(src.meta?.units), b = mmPerUnit(doc.meta?.units);
   const scale = a && b ? a / b : 1;
   const note = a && b && a !== b ? t('xref.units', { a: unitWord(src.meta.units), b: unitWord(doc.meta.units), scale: Number(scale.toPrecision(6)) }) : '';
@@ -105,7 +115,7 @@ export function detachXref(doc, name, { keepRefs = false, keepRoot = false } = {
   const parts = partsOf(doc, name).map((b) => b.name);
   if (!keepRefs) for (const map of [doc.model, ...doc.layouts.map((l) => l.entities)]) for (const e of [...map.values()]) if (e.type === 'insert' && e.block === name) doc.remove(e.id, map);
   for (const n of parts) doc.removeBlock(n);
-  if (keepRoot) doc.defineBlock({ ...root, entities: [], xref: { path: root.xref.path, loaded: false, ...(root.xref.overlay ? { overlay: true } : {}) } });
+  if (keepRoot) doc.defineBlock({ ...root, entities: [], xref: { path: root.xref.path, loaded: false, ...(root.xref.overlay ? { overlay: true } : {}), ...(root.xref.ifc ? { ifc: root.xref.ifc } : {}) } });
   else doc.removeBlock(name);
   // its layers, when nothing else uses them
   const p = name + '|', used = new Set();

@@ -25,4 +25,5 @@ Write a note, make one word bold and red, change its size, add a degree sign, an
 - The box also has {{ui:Height}}, {{ui:Line spacing}}, {{ui:Width}} (0 = no wrapping) and {{ui:Justify}}.
 - The formatting is written as paragraph text codes together with the plain words, so find, snap, DXF and DWG keep working. Set the font of whole notes with a [text style](topic:text-styles).
 - There are no bullet or numbered lists, tab ruler or justified paragraphs yet.
+- Text of a whole document can be brought in with its headings and lists: see [Bring in a text document](topic:bring-in-a-text-document).
 - Plotted PDFs set text in Helvetica.

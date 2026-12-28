@@ -14,7 +14,7 @@ export function installGisImportUi({ root, el, t, doc, print, view = null, focus
 
   async function pickFiles() {
     return new Promise((resolve) => {
-      const i = el('input', { type: 'file', multiple: true, accept: '.shp,.dbf,.prj,.shx,.cpg,.zip,.geojson,.json' });
+      const i = el('input', { type: 'file', multiple: true, accept: '.shp,.dbf,.prj,.shx,.cpg,.zip,.geojson,.json,.gpkg' });
       i.addEventListener('change', async () => resolve(await Promise.all([...i.files].map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })))));
       i.addEventListener('cancel', () => resolve([]));
       i.click();

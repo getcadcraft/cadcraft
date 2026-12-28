@@ -3,7 +3,7 @@ title: The CadCraft screen
 summary: A tour of every bar, panel and tab in the drafting app, by the name it has on screen.
 section: start
 order: 20
-keywords: screen, interface, toolbar, ribbon, panels, command line, status bar, tabs, layout tabs, properties, layers panel, tour
+keywords: screen, interface, toolbar, ribbon, panels, command line, status bar, tabs, layout tabs, properties, layers panel, tour, workspace, wscurrent, wssave, layouts by name, save layout, 3D layout, layout switcher
 ---
 
 The screen has seven parts. From top to bottom: the app bar, the toolbar, the drawing area with a panel on each side, the tabs under the drawing, the command line and the status bar.
@@ -108,10 +108,19 @@ The very bottom row is the status bar.
 - **Coordinates** on the left: the X and Y of the crosshair. While a command has a base point, it also shows the distance and angle from it, for example `Δ 1200 < 90°`.
 - **Messages** in the middle, such as "Ortho on" or "Current layer: Walls". They fade after a few seconds.
 - **{{ui:Grid}}**, **{{ui:Ortho}}**, **{{ui:Polar}}**, **{{ui:Snap}}**, **{{ui:Track}}**, **{{ui:Dyn}}** and **{{ui:LWT}}** on the right. Each is a toggle; a pressed button is on. {{ui:LWT}} shows lineweights on screen (see [Line weights and linetypes](topic:units-papers-scales#line-weights-and-linetypes)). The small arrow next to {{ui:Snap}} opens {{ui:Object snaps}}, where you tick which snaps are active. See [Snap to points on objects](topic:object-snaps).
+- **The layout switcher** (off to begin with). Set {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Layout switcher on the status bar}} to {{ui:On}} and the status bar names the screen layout in use. Click the name, or move to it with {{key:Tab}} and press {{key:Enter}}, for a list of the layouts, built-in first and then your own, with the one in use ticked, then {{ui:Save this layout...}} (the same as {{cmd:WSSAVE}}) and {{ui:Layout settings...}}. The arrow keys move in the list and {{key:Esc}} closes it. A layout with its own status bar already shows its name there; with the setting off, a click on that name opens the Settings page as before. See [Layouts by name](topic:workspace#layouts-by-name).
 
 ## The Plot to PDF dialog
 
 {{ui:Plot}} (or {{key:Mod+P}}) opens the {{ui:Plot to PDF}} dialog, with the settings on the left and a live preview on the right. See [Plot to PDF](topic:plot-pdf).
+
+## Layouts by name
+
+One of the built-in layouts is {{ui:3D}}, for modeling in 3D: the ribbon opens on its {{ui:3D}} tab (modeling, solid editing, views and visual styles), with Properties on the left and Layers on the right. Type `WORKSPACE 3D`, or choose it in Settings. It changes the screen, not the view: the drawing stays on the tab you were on, and a 3D tool opens the {{ui:3D}} view the first time it needs it.
+
+The layouts that {{ui:Settings}} › {{ui:Global}} › {{ui:Layout}} lists can also be worked from the command line. {{cmd:WORKSPACE}} (or `WSCURRENT`) lists the layouts and switches to the one you name; `?` lists them again and {{key:Enter}} leaves things as they are. Capitals do not matter, and the start of a name is enough when only one layout begins that way; a name that fits none, or more than one, is asked for again. From a routine or a script, `(command "WORKSPACE" "Site work")` switches at once.
+
+To keep a screen you have arranged, type {{cmd:WSSAVE}} and give it a name. It becomes one of your own layouts, the same as one saved by [Arrange your own layout](common:layout-own), with its docked and floating panels where they are now, and it is switched on. Saving under a name of yours asks before replacing it; the name of a built-in layout is refused. The classic screen is not one of these layouts, so it cannot be saved: choose a layout first. A page that runs without layouts, such as a drawing embedded in another site, says so.
 
 ## The help
 

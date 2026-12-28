@@ -14,6 +14,8 @@
  *     chooser({ x, y, ids }) → the small "Move to layer" chooser (also the drawing's right-click entry)
  *     moveIds(ids, name, opts) }
  */
+import { listOf } from './materials.js';   // MW.1670
+import { mw } from './materials-words.js';
 import { t } from './i18n.js';
 import { duplicateLayer } from './layernames.js';
 import { moveToLayer, moveSaid, layerIndex, selectionByLayer, layerLines, findLayer, layerNameProblem } from './layermove.js';
@@ -148,10 +150,22 @@ export function mountLayerMove({ doc, host, view, print, el, root, swatch, rende
       item('bi-layers-fill', t('layerrow.dup'), () => { const r = duplicateLayer(doc, name, { objects: true }); print(r.error || t('layer.dup.done', { name: r.name, from: name, n: r.copied })); }),   // 0.15 VX.3
       // in a narrow Layers panel the freeze and plot buttons fold in here (cadcraft.css, container query on the list)
       item('bi-snow', l?.frozen ? t('app.layer.thaw') : t('app.layer.freeze'), () => doc.setLayer(name, { frozen: !l.frozen }), name === doc.current.layer && !l?.frozen),
-      item('bi-printer', l?.plot === false ? t('app.plot_layer') : t('app.do_not_plot_layer'), () => doc.setLayer(name, { plot: l?.plot === false })));
+      item('bi-printer', l?.plot === false ? t('app.plot_layer') : t('app.do_not_plot_layer'), () => doc.setLayer(name, { plot: l?.plot === false })),
+      materialPick(name, l));
     place(pop, ev.clientX, ev.clientY);
     pop.addEventListener('keydown', (k) => { if (k.key === 'Escape') { k.preventDefault(); k.stopPropagation(); closePop(); } });
     pop.querySelector('button:not(:disabled)')?.focus();
+  }
+
+  /** MW.1670: the layer's material, when the drawing has materials. */
+  function materialPick(name, l) {
+    const list = listOf(doc);
+    if (!list.length) return '';
+    const s = el('select', { className: 'cc-select', 'data-layer-material': '' }, el('option', { value: '', selected: !l?.mat }, mw('layer_none')),
+      ...list.map((r) => el('option', { value: r.name, selected: r.name === l?.mat }, r.name)));
+    s.addEventListener('change', () => { closePop(); doc.setLayer(name, { mat: s.value || undefined }); });
+    s.addEventListener('keydown', (k) => k.stopPropagation());
+    return el('label', { className: 'cc-note' }, mw('layer_field'), ' ', s);
   }
 
   /** The "Move to layer" chooser: a filter box, the layers, and a way to make a new one. `onDone` runs after a move. */

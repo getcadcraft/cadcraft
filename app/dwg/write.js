@@ -827,7 +827,11 @@ export function writeDwg(model = {}, opts = {}) {
   for (const L of layers) { if (L.xdep) L.xrefBlock = blockByName.get(L.xrefOf.toUpperCase())?.hdr || 0; push(L); }
   for (const s of styles) push(s);
   for (const a of appids) push(a);
-  for (const d of dimstyles) push(d);
+  for (const d of dimstyles) {   // MW.1687: DIMBLK given as a block's name points the style at that block (arrows, dots)
+    const B = typeof d.vars.DIMBLK === 'string' && blockByName.get(d.vars.DIMBLK.toUpperCase());
+    if (B) d.blk = B.hdr;
+    push(d);
+  }
   for (const v of views) push(v);
   for (const u of ucsList) push(u);
   // the *Active viewport

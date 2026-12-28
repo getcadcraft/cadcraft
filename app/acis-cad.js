@@ -100,7 +100,9 @@ export function keptFromDxf(pairs) {
   }
   let store = null;
   const count = { n: 0 };
+  const hasModel = pairs.some(([c, v]) => c === 2 && String(v).trim().toUpperCase() === 'CADCRAFT_3D');   // (model3d.js M3D_BLOCK)
   for (const e of ents) {
+    if (hasModel && !e.block && e.type === '3DSOLID' && e.g.some(([c, v]) => c === 1000 && String(v).trim() === 'CC3DSOLID')) continue;   // CadCraft's own solids (s-3341)
     if (count.n >= MAX_SOLIDS) break;
     const val = (code, g = e.g) => { const p = g.find(([c]) => c === code); return p ? String(p[1]).trim() : undefined; };
     if (val(67) === '1') continue;   // paper space

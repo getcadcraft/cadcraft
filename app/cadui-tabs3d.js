@@ -4,6 +4,8 @@
  * mountCadTabs3d(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { safe3d } from './safe3d.js';   // MW.1278: safe graphics
+import { offerButton } from './safe-gfx.js';
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { sheetNumberOf } from './sheetnum.js';
@@ -65,6 +67,10 @@ export function mountCadTabs3d(ctx) {
         const a = el('a', { href: '/tutorials/cadcraft/3d-view-will-not-start', target: '_blank', rel: 'noopener', dataset: { statusHelp: '3d-view-will-not-start' } }, t('view3d.nowebgl.help'));
         a.addEventListener('click', (ev) => { const h = window.cadcraftHelp; if (h && typeof h.open === 'function') { ev.preventDefault(); h.open('3d-view-will-not-start'); } });
         ui.history.lastElementChild?.append(' ', a);
+        safe3d.drawn();   // MW.1278: the start did end, with a message
+        window.ccAboutLog?.note(t('view3d.nowebgl'), 'error');
+        const again = offerButton(document, safe3d, (why) => print(why));
+        if (again) ui.history.lastElementChild?.append(' ', again);
         return null;
       }
       console.error(err); print(t('app.3d.load_failed', { why: err.message })); return null;

@@ -2,12 +2,14 @@
 /**
  * component-made.js — the record a component built by an add-on's component kind carries (MW.593; `def.made`): which add-on and
  * kind made it, the inputs, and how to show them without the add-on. Read from files and the clipboard, so untrusted: cleaned
- * here. Pure (no words, no imports): the kernel imports it (model.js). The shape itself is the definition's own geometry.
+ * here. Pure (no words; its one import, tool-tray-record.js, is pure too): the kernel imports it (model.js). The shape itself is the definition's own geometry.
  *
  *   { addon, addonName, kind, label, inputs: {key: value}, specs: [{key, label, type, min?, max?, integer?, options?: [{value, label}]}] }
  *   values: a finite number (length in millimetres, angle in degrees), a string (choice), a boolean,
  *           {pts: [[x, y, z] …], closed} (curve, face: millimetres in the component's own axes) or null (nothing picked)
  */
+import { cleanTray } from './tool-tray-record.js';
+import { cleanFrame } from './picture-frame-record.js';
 export const INPUT_TYPES = ['length', 'angle', 'number', 'choice', 'bool', 'curve', 'face'];
 export const MAX_INPUTS = 40;
 export const MAX_PTS = 2000;
@@ -76,6 +78,16 @@ export function cleanScad(j) {
 }
 
 export function cleanMade(j) {
+  // 0.16 MW.1532: a Tool tray keeps its settings and tools (kind 'tooltray', addon ''; tool-tray-record.js cleans them)
+  if (j && typeof j === 'object' && j.addon === '' && j.kind === 'tooltray') {
+    const tray = cleanTray(j.tray);
+    return tray ? { addon: '', addonName: '', kind: 'tooltray', label: text(j.label, 60) || 'tooltray', inputs: {}, specs: [], tray } : null;
+  }
+  // a picture frame keeps its settings, so it can be changed (kind 'pictureframe', addon ''; picture-frame-record.js cleans them)
+  if (j && typeof j === 'object' && j.addon === '' && j.kind === 'pictureframe') {
+    const frame = cleanFrame(j.frame);
+    return frame ? { addon: '', addonName: '', kind: 'pictureframe', label: text(j.label, 60) || 'pictureframe', inputs: {}, specs: [], frame } : null;
+  }
   // MW.1101: a component made from a .scad script has no add-on (addon ''), kind 'scad', and the script in `scad`; its fields are read from the script
   if (j && typeof j === 'object' && j.addon === '' && j.kind === 'scad') {
     const scad = cleanScad(j.scad);
@@ -108,3 +120,28 @@ export function cleanGridLabel(j) {
   if (height === null || weight === null) return null;
   return { v: 1, text: text(j.text, 60), kind: j.kind, size: { [part]: box, style: j.size.style === 'cut' ? 'cut' : 'raised', height, weight } };
 }
+
+/**
+ * The settings a placed Grid bin or open box keeps (`def.gridBin`, MW.1705), so its window can be opened again on it: the
+ * window's own fields, each a number, a yes/no or a short text, and the drawing from above with its divider places.
+ * Untrusted like the above: only those shapes are kept (the window checks every value again).
+ */
+export function cleanGridBin(j) {
+  if (!j || typeof j !== 'object' || !['bin', 'open'].includes(j.kind)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(j).slice(0, 80)) {
+    if (!/^[A-Za-z]{1,20}$/.test(k) || k === 'layout') continue;
+    if (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) out[k] = v;
+    else if (typeof v === 'string') out[k] = v.slice(0, 600);
+  }
+  const l = j.layout, int = (v) => Number.isInteger(v) && v >= 1 && v <= 12;
+  if (l && typeof l === 'object' && int(l.cols) && int(l.rows) && Array.isArray(l.cells) && l.cells.length === l.rows && l.cells.every((r) => Array.isArray(r) && r.length === l.cols && r.every(Number.isInteger))) {
+    const list = (a, n) => (Array.isArray(a) && a.length === n - 1 && a.every((v) => Number.isFinite(v) && v > 0 && v < 1) ? [...a] : null);
+    const xs = list(l.xs, l.cols), ys = list(l.ys, l.rows);
+    out.layout = { cols: l.cols, rows: l.rows, cells: l.cells.map((r) => [...r]), ...(xs ? { xs } : {}), ...(ys ? { ys } : {}) };
+  }
+  return out;
+}
+
+/** A component made from a .scad script (component-scad-mc.js builds and shows its fields; loaded when one is met). */
+export const isScad = (made) => !!made && made.kind === 'scad' && made.addon === '' && !!made.scad;

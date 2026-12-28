@@ -8,6 +8,8 @@ import { normStyle } from './viewport3d.js';
 import { viewLines, viewPicture, flatPaper } from './viewport3d-draw.js';
 import { flatOf, solidsShown } from './viewport3d-flat.js';
 import { viewportOutline } from './vpclip.js';
+import { usesRecord, styleOfViewport, styledLines, vectorOnly, lookOf, cssOf } from './vstyle-draw.js';   // MW.1373
+import { findStyle } from './vstyles.js';
 
 const canvases = new WeakMap();   // picture → its canvas
 const SCREEN_CAP = 2048;
@@ -16,13 +18,14 @@ const SCREEN_CAP = 2048;
 export function paint3d(ctx, view, vp) {
   const model = view.doc?.model3d, has = !!model && !model.empty, solids = has && solidsShown(vp);   // CC-3D frozen in this viewport: no solids
   const k = model?.k || 0.001, style = normStyle(vp.style);
-  const shaded = style === 'shaded' || style === 'shaded-edges';
+  const own = solids && vp.vstyle ? findStyle(view.doc, vp.vstyle) : null, styled = solids && usesRecord(view.doc, model, vp);   // MW.1373
+  const shaded = own ? !vectorOnly(own) : style === 'shaded' || style === 'shaded-edges';
   if (shaded && solids && typeof document !== 'undefined') {
     const o = viewportOutline(vp);
     const box = { x0: Math.min(...o.map((q) => q.x)), y0: Math.min(...o.map((q) => q.y)), x1: Math.max(...o.map((q) => q.x)), y1: Math.max(...o.map((q) => q.y)) };
     const sc = Math.max(1e-6, Math.hypot(view.T[0], view.T[1])) * (view.dpr || 1);
     const ppu = 2 ** Math.ceil(Math.log2(sc));
-    const pic = viewPicture(model, vp, k, { box, pxPerUnit: ppu, maxPx: SCREEN_CAP });
+    const pic = viewPicture(model, vp, k, { box, pxPerUnit: ppu, maxPx: SCREEN_CAP, look: own ? lookOf(view.doc, model, own) : null });
     if (pic) {
       let cv = canvases.get(pic);
       if (!cv) {
@@ -36,7 +39,13 @@ export function paint3d(ctx, view, vp) {
       ctx.drawImage(cv, a.x, a.y, b.x - a.x, b.y - a.y);
     }
   }
-  if (style !== 'shaded' && solids) {
+  if (styled) {
+    for (const pen of styledLines(view.doc, model, vp, k)) {
+      ctx.strokeStyle = cssOf(pen.color, view.colors.ink); ctx.lineWidth = Math.max(1, pen.lw / 0.25); ctx.lineCap = 'butt'; ctx.beginPath();
+      for (const l of pen.segs) { const a = view.toScreen(l[0], l[1]), b = view.toScreen(l[2], l[3]); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      ctx.stroke();
+    }
+  } else if (style !== 'shaded' && solids) {
     const L = viewLines(model, vp, k, { wire: style === 'wireframe', solids });
     ctx.strokeStyle = view.colors.ink; ctx.lineWidth = 1; ctx.lineCap = 'round'; ctx.beginPath();
     for (const l of [...L.visible, ...L.hidden]) { const a = view.toScreen(l[0], l[1]), b = view.toScreen(l[2], l[3]); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }

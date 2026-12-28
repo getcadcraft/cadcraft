@@ -89,7 +89,7 @@ The crosshair button beside a point's name lets you pick it in the drawing inste
 | {{ui:Layer}}, {{ui:Color}}, {{ui:Linetype}}, {{ui:Linetype scale}}, {{ui:Lineweight}} | As in the layers panel; {{ui:By layer}} follows the layer |
 | {{ui:Transparency}} | By layer, by block, or 0 to 90% |
 | {{ui:Thickness}} | How far lines, circles, arcs, polylines, points and text extend in Z |
-| {{ui:Material}} | By layer, by block, Global or a name a drawing brought |
+| {{ui:Material}} | By layer, by block, Global or one of the drawing's [materials](topic:materials-and-textures) |
 | {{ui:Plot style}} | Read-only: drawings plot by color, through the sheet's [plot style table](topic:plot-pdf#plot-style-tables) |
 | {{ui:Hyperlink}} | A web address kept with the object |
 

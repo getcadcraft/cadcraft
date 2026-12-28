@@ -4,10 +4,11 @@
  * narrowest bridge, sheet size …). DOM-free; imports laser-model.js and laser-geom.js. No rule set ships and nothing is fetched.
  * Lines and bulge arcs are measured as lines and arcs (distances are exact, not measured on chords); millimetres, 64-bit.
  *
- *   cutCheck(input, rules, { layers }?) → { findings, stats }
+ *   cutCheck(input, rules, { layers, thickness }?) → { findings, stats }
+ *     thickness (MW.1176) = the thickness of the thing checked, over the rule set's, for the limits written as a multiple of it
  *     input = what plan() takes: { shapes: [{ layer, loops: [path…], closed = true }] }; layers = the job's layers: only shapes on a
  *       layer with a cut operation are checked (without it every shape is)
- *     rules = { name, thickness?, minHole?, minSlot?, minBridge?, minPart?, maxW?, maxH?, minCornerR? }: each limit a number (mm)
+ *     rules = { name, thickness?, kerf? (mm, above 0 and at most 20: MW.1176), minHole?, minSlot?, minBridge?, minPart?, maxW?, maxH?, minCornerR? }: each limit a number (mm)
  *       or { xT: n } (n × thickness); an absent limit is not checked
  *     finding = { code, layer, at: [x, y], box: { x0, y0, x1, y1 }, places: [[x, y]…], value, limit }   (mm; value and limit may be null)
  *     codes (CODES): open-outline (ends more than 0.01 mm apart; separate pieces that meet end to end are joined first) ·
@@ -17,18 +18,35 @@
  *       minBridge) · part-small (an outer outline smaller than minPart both ways) · too-large (the job's box does not fit maxW × maxH
  *       either way round) · corner-tight (a sharp corner, or an arc with a radius under minCornerR) · island-drops (an inner outline
  *       that holds another: the middle falls out) · nested-deep (information: an outline four deep or more)
- *     stats = { outlines, closed, open, skipped: [limit keys that need the thickness], more (findings left out of a long list) }
- *   cutLayers(layers) → Set of names · limitMm(rules, key) → mm | null
+ *     stats = { outlines, closed, open, skipped: [limit keys that need the thickness], more (findings left out of a long list),
+ *       asDrawn: [layers measured as drawn, because their cut operation moves the path by its own kerf] }
+ *     MW.1176, with a kerf in the rule set: drawn lines are where the beam's middle goes, so a hole or slot comes off one kerf wider,
+ *       a part one kerf smaller, and the bridge between two outlines one kerf narrower (half of each layer's kerf). Two outlines no
+ *       further apart than the kerf burn through (kerf-closes; value = the gap, limit = the kerf), bridge limit typed or not.
+ *       The job's box against the sheet and corner radii are not changed. A layer with its own cut kerf and side is measured as
+ *       drawn (the rule set's kerf is never applied on top of it). A rule file keeps version 1: an older build drops the kerf.
+ *   cutLayers(layers) → Set of names · limitMm(rules, key, bendRadius = 0) → mm | null
+ *   MW.1467, bent parts: rules also take BEND_LIMITS { minBendR, minFlange, holeBend, cutoutBend, bendBend, bendEdge, maxBendLen,
+ *     maxFlatW, maxFlatH }, kFactor (0…0.5, above 0) and source (a line saying where the numbers come from). A limit may be
+ *     { xT: n, plusR: true }: n × thickness plus the bend's inside radius.
+ *     bendCheck(flat, rules, { thickness }) → { findings, stats: { bends, skipped, more } }; flat = bent-part.js's flat pattern;
+ *     codes BEND_CODES, with finding.bend = the bend's number from 1. Distances to a bend are from the edge of the hole to the
+ *     bend line (the middle of the bend laid flat, as Check sheet metal measures); a flange is the straight leg past the bend.
  *   cleanRules(untrusted) → rules · rulesToFile([rules]) → text · rulesFromFile(text) → { ok, sets } | { ok: false, error: 'json' | 'format' | 'newer' | 'empty' }
  *   toCsv(rows) → text (a cell that a spreadsheet would read as a formula is quoted as text)
+ *   filesCsv(header, rows) → the one CSV of several checked files (MW.1176): rows = [{ file, kind, value, limit, x, y }]
  */
 import { layerOps } from './laser-model.js';
 import { flatten, depths, area, bounds, inside } from './laser-geom.js';
 
 export const RULES_FORMAT = 'cadcraft-cut-rules';
 export const RULES_VERSION = 1;
+export const MAX_KERF = 20;
 export const LIMITS = ['minHole', 'minSlot', 'minBridge', 'minPart', 'maxW', 'maxH', 'minCornerR'];
-export const CODES = ['open-outline', 'double-line', 'hole-small', 'slot-narrow', 'bridge-narrow', 'part-small', 'too-large', 'corner-tight', 'island-drops', 'nested-deep'];
+export const CODES = ['open-outline', 'double-line', 'hole-small', 'slot-narrow', 'kerf-closes', 'bridge-narrow', 'part-small', 'too-large', 'corner-tight', 'island-drops', 'nested-deep'];
+export const BEND_LIMITS = ['minBendR', 'minFlange', 'holeBend', 'cutoutBend', 'bendBend', 'bendEdge', 'maxBendLen', 'maxFlatW', 'maxFlatH'];
+export const BEND_PLUS_R = ['minFlange', 'holeBend', 'cutoutBend'];   // limits that may add the bend's own radius
+export const BEND_CODES = ['radius-small', 'flange-short', 'hole-near-bend', 'cutout-near-bend', 'bend-near-bend', 'bend-near-edge', 'bend-long', 'flat-too-big'];
 
 const JOIN = 0.01;          // mm: ends this near are one point; lines this near lie on top of each other
 const DOUBLE = 1;           // mm of overlap before it is reported
@@ -46,15 +64,21 @@ export function cleanRules(obj) {
   const out = { name: String(o.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) };
   const th = pos(o.thickness);
   if (th !== null) out.thickness = th;
-  for (const k of LIMITS) {
+  const kerf = pos(o.kerf);
+  if (kerf !== null && kerf <= MAX_KERF) out.kerf = kerf;
+  for (const k of [...LIMITS, ...BEND_LIMITS]) {
     const v = o[k];
-    if (v && typeof v === 'object') { const n = pos(v.xT); if (n !== null) out[k] = { xT: n }; } else { const n = pos(v); if (n !== null) out[k] = n; }
+    if (v && typeof v === 'object') { const n = pos(v.xT); if (n !== null) out[k] = { xT: n, ...(v.plusR === true && BEND_PLUS_R.includes(k) ? { plusR: true } : {}) }; } else { const n = pos(v); if (n !== null) out[k] = n; }
   }
+  const kf = pos(o.kFactor);
+  if (kf !== null && kf <= 0.5) out.kFactor = kf;
+  const source = String(o.source ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 160);
+  if (source) out.source = source;
   return out;
 }
-export function limitMm(rules, key) {
+export function limitMm(rules, key, bendRadius = 0) {
   const v = rules?.[key];
-  if (v && typeof v === 'object') return pos(v.xT) !== null && pos(rules.thickness) !== null ? Number(v.xT) * Number(rules.thickness) : null;
+  if (v && typeof v === 'object') return pos(v.xT) !== null && pos(rules.thickness) !== null ? Number(v.xT) * Number(rules.thickness) + (v.plusR ? bendRadius : 0) : null;
   return pos(v);
 }
 export const rulesToFile = (sets) => JSON.stringify({ format: RULES_FORMAT, version: RULES_VERSION, sets: sets.map(cleanRules) }, null, 2) + '\n';
@@ -70,6 +94,7 @@ export function toCsv(rows) {
   const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) s = '\'' + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }
+export const filesCsv = (header, rows) => toCsv([header, ...rows.map((r) => [r.file, r.kind, r.value ?? '', r.limit ?? '', r.x ?? '', r.y ?? ''])]);
 export const cutLayers = (layers) => new Set((layers || []).filter((l) => layerOps(l).some((o) => o.mode === 'cut')).map((l) => l.name));
 
 // ---- lines and arcs ----
@@ -381,8 +406,12 @@ function tightCorners(c, R) {
   return out;
 }
 
-export function cutCheck(input, rules, { layers } = {}) {
+export function cutCheck(input, rules, { layers, thickness } = {}) {
   const R = cleanRules(rules);
+  if (pos(thickness) !== null) R.thickness = pos(thickness);
+  const kerf = R.kerf || 0;
+  // a layer whose cut operation already moves the path by its own kerf is measured as drawn: never both kerfs on one layer
+  const ownKerf = new Set(!kerf ? [] : (layers || []).filter((l) => layerOps(l).some((o) => o.mode === 'cut' && o.kerf > 0 && o.kerfSide !== 'none')).map((l) => l.name));
   const lim = {}, skipped = [];
   for (const k of LIMITS) { lim[k] = limitMm(R, k); if (R[k] !== undefined && lim[k] === null) skipped.push(k); }
   const cut = layers ? cutLayers(layers) : null;
@@ -451,6 +480,7 @@ export function cutCheck(input, rules, { layers } = {}) {
     c.poly = polygon(c, 0.01);
     if (c.poly.length < 3 || !(Math.abs(area(c.poly)) > 1e-9)) continue;
     c.box = boxOfPrims(c.prims);
+    c.k = ownKerf.has(c.layer) ? 0 : kerf;
     c.sign = Math.sign(area(c.poly));
     loops.push(c);
   }
@@ -474,18 +504,18 @@ export function cutCheck(input, rules, { layers } = {}) {
     if (hole && (lim.minHole !== null || lim.minSlot !== null)) {
       const round = roundness(c);
       if (lim.minHole !== null) {
-        if (round) { if (round.d < lim.minHole - EPS) add({ code: 'hole-small', layer: c.layer, at: [round.x, round.y], box: c.box, value: round.d, limit: lim.minHole }); }
+        if (round) { if (round.d + c.k < lim.minHole - EPS) add({ code: 'hole-small', layer: c.layer, at: [round.x, round.y], box: c.box, value: round.d + c.k, limit: lim.minHole }); }
         else {
-          const fit = largestCircle(c, c.box, lim.minHole / 2);
-          if (2 * fit.r < lim.minHole - EPS) add({ code: 'hole-small', layer: c.layer, at: [fit.x, fit.y], box: c.box, value: 2 * fit.r, limit: lim.minHole });
+          const fit = largestCircle(c, c.box, (lim.minHole - c.k) / 2);
+          if (2 * fit.r + c.k < lim.minHole - EPS) add({ code: 'hole-small', layer: c.layer, at: [fit.x, fit.y], box: c.box, value: 2 * fit.r + c.k, limit: lim.minHole });
         }
       }
-      if (lim.minSlot !== null && !round) {
-        const n = narrowest(c, c.sign, lim.minSlot);
-        if (n) add({ code: 'slot-narrow', layer: c.layer, at: [(n.p[0] + n.q[0]) / 2, (n.p[1] + n.q[1]) / 2], box: c.box, value: n.w, limit: lim.minSlot });
+      if (lim.minSlot !== null && !round && lim.minSlot - c.k > EPS) {
+        const n = narrowest(c, c.sign, lim.minSlot - c.k);
+        if (n) add({ code: 'slot-narrow', layer: c.layer, at: [(n.p[0] + n.q[0]) / 2, (n.p[1] + n.q[1]) / 2], box: c.box, value: n.w + c.k, limit: lim.minSlot });
       }
     }
-    if (!hole && lim.minPart !== null && w < lim.minPart - EPS && h < lim.minPart - EPS) add({ code: 'part-small', layer: c.layer, at: mid, box: c.box, value: Math.max(w, h), limit: lim.minPart });
+    if (!hole && lim.minPart !== null && w - c.k < lim.minPart - EPS && h - c.k < lim.minPart - EPS) add({ code: 'part-small', layer: c.layer, at: mid, box: c.box, value: Math.max(0, Math.max(w, h) - c.k), limit: lim.minPart });
     if (lim.minCornerR !== null && !roundness(c)) {
       const tight = tightCorners(c, lim.minCornerR);
       if (tight.length) add({ code: 'corner-tight', layer: c.layer, at: tight[0].at, places: tight.slice(0, MAX_PLACES).map((q) => q.at), box: boxOfPoints(tight.map((q) => q.at)), value: Math.min(...tight.map((q) => q.r)), limit: lim.minCornerR });
@@ -494,18 +524,22 @@ export function cutCheck(input, rules, { layers } = {}) {
     if (c.depth >= 3) add({ code: 'nested-deep', layer: c.layer, at: mid, box: c.box, value: c.depth });
   }
 
-  // bridges: any two closed outlines closer than the limit (those that share a line are reported as double lines)
-  if (lim.minBridge !== null) {
+  // bridges: any two closed outlines closer than the limit (those that share a line are reported as double lines);
+  // with a kerf, the bridge is what is left between the two cuts, and outlines no further apart than the kerf burn through
+  const maxKerf = loops.reduce((m, c) => Math.max(m, c.k), 0);
+  if (lim.minBridge !== null || maxKerf > 0) {
     const idOf = new Map();
     loops.forEach((c) => { for (const q of c.from || []) idOf.set(q, c.id); });
     const same = new Set(sharing.map(([a, b]) => { const i = idOf.get(a), j = idOf.get(b); return Math.min(i, j) + ':' + Math.max(i, j); }));
     const list = [];
     for (const c of loops) for (const p of c.prims) { p.loop = c.id; list.push(p); }
-    const pairs = new Map(), near = lim.minBridge - EPS, apart = Math.max(2 * lim.minBridge, 2);
-    sweep(list, lim.minBridge, (a, b) => {
+    const pairs = new Map(), bridge = lim.minBridge, apart = Math.max(2 * (bridge ?? 0), 2 * maxKerf, 2);
+    const between = (i, j) => (loops[i].k + loops[j].k) / 2;
+    sweep(list, (bridge ?? 0) + maxKerf, (a, b) => {
       if (a.loop === b.loop) return;
       const r = primDistance(a, b);
-      if (!(r.d < near)) return;
+      const kp = between(a.loop, b.loop);
+      if (!((kp > 0 && r.d <= kp + EPS) || (bridge !== null && r.d < bridge + kp - EPS))) return;
       const i = Math.min(a.loop, b.loop), j = Math.max(a.loop, b.loop), key = i + ':' + j;
       if (same.has(key)) return;
       const mid = [(r.p[0] + r.q[0]) / 2, (r.p[1] + r.q[1]) / 2];
@@ -516,7 +550,8 @@ export function cutCheck(input, rules, { layers } = {}) {
     });
     for (const f of pairs.values()) {
       const a = loops[f.i], b = loops[f.j];
-      add({ code: 'bridge-narrow', layer: a.layer === b.layer ? a.layer : a.layer + ' / ' + b.layer, at: f.at, places: [f.at, ...f.places.filter((q) => hyp(q[0] - f.at[0], q[1] - f.at[1]) > apart)], box: boxOfPoints([...f.pts, f.at]), value: f.d, limit: lim.minBridge });
+      const kp = between(f.i, f.j), burned = kp > 0 && f.d <= kp + EPS;
+      add({ code: burned ? 'kerf-closes' : 'bridge-narrow', layer: a.layer === b.layer ? a.layer : a.layer + ' / ' + b.layer, at: f.at, places: [f.at, ...f.places.filter((q) => hyp(q[0] - f.at[0], q[1] - f.at[1]) > apart)], box: boxOfPoints([...f.pts, f.at]), value: burned ? f.d : f.d - kp, limit: burned ? kp : bridge });
     }
   }
 
@@ -532,5 +567,81 @@ export function cutCheck(input, rules, { layers } = {}) {
   }
 
   findings.sort((a, b) => CODES.indexOf(a.code) - CODES.indexOf(b.code) || a.at[0] - b.at[0] || a.at[1] - b.at[1]);
-  return { findings, stats: { outlines: loops.length + open, closed: loops.length, open, skipped, more } };
+  const asDrawn = [...new Set(chains.map((c) => c.layer))].filter((l) => ownKerf.has(l));
+  return { findings, stats: { outlines: loops.length + open, closed: loops.length, open, skipped, more, asDrawn } };
+}
+
+// ---- bent parts (MW.1467): the bends of a flat pattern against the bend rules ----
+export function bendCheck(flat, rules, { thickness } = {}) {
+  const R = cleanRules(rules);
+  const th = pos(thickness) ?? pos(flat?.thickness);
+  if (th !== null) R.thickness = th;
+  const findings = [], counts = {};
+  let more = 0;
+  const bends = flat?.bends || [];
+  const add = (f) => {
+    counts[f.code] = (counts[f.code] || 0) + 1;
+    if (counts[f.code] > PER_CODE) { more++; return; }
+    findings.push({ value: null, limit: null, places: [f.at], ...f });
+  };
+  const skipped = BEND_LIMITS.filter((k) => R[k] !== undefined && limitMm(R, k) === null);
+  const has = (k) => R[k] !== undefined && limitMm(R, k) !== null;
+  const under = (value, key, r) => has(key) && value < limitMm(R, key, r) - EPS;
+  const name = (i) => 'BEND ' + (i + 1);
+  const mid = (b) => [(b.a[0] + b.b[0]) / 2, (b.a[1] + b.b[1]) / 2];
+  const boxOf = (...pts) => boxOfPoints(pts);
+  const lines = bends.map((b) => line(b.a[0], b.a[1], b.b[0], b.b[1]));
+  bends.forEach((b, i) => {
+    const one = { bend: i + 1, layer: name(i), at: mid(b), box: boxOf(b.a, b.b) };
+    if (under(b.r, 'minBendR', b.r)) add({ ...one, code: 'radius-small', value: b.r, limit: limitMm(R, 'minBendR') });
+    if (has('maxBendLen') && b.length > limitMm(R, 'maxBendLen') + EPS) add({ ...one, code: 'bend-long', value: b.length, limit: limitMm(R, 'maxBendLen') });
+  });
+  for (const f of flat?.flanges || []) {
+    const b = bends[f.bend];
+    if (b && under(f.length, 'minFlange', b.r)) add({ code: 'flange-short', bend: f.bend + 1, layer: name(f.bend), at: f.at, box: f.box, value: f.length, limit: limitMm(R, 'minFlange', b.r) });
+  }
+  // holes and cutouts: each is judged against its nearest bend line
+  for (const path of (flat?.loops || []).slice(1)) {
+    const prims = primsOf(path, true);
+    if (!prims.length || !lines.length) continue;
+    let best = null;
+    lines.forEach((l, i) => { for (const p of prims) { const d = primDistance(p, l); if (!best || d.d < best.d) best = { ...d, i }; } });
+    const round = roundness({ prims });
+    const key = round ? 'holeBend' : 'cutoutBend', b = bends[best.i];
+    if (under(best.d, key, b.r)) add({ code: round ? 'hole-near-bend' : 'cutout-near-bend', bend: best.i + 1, layer: name(best.i), at: [(best.p[0] + best.q[0]) / 2, (best.p[1] + best.q[1]) / 2], places: [best.p, best.q], box: boxOfPrims(prims), value: best.d, limit: limitMm(R, key, b.r) });
+  }
+  const way = (b) => { const l = hyp(b.b[0] - b.a[0], b.b[1] - b.a[1]) || 1; return [(b.b[0] - b.a[0]) / l, (b.b[1] - b.a[1]) / l]; };
+  const off = (b, [ux, uy], p) => (p[0] - b.a[0]) * -uy + (p[1] - b.a[1]) * ux;
+  const along = (b, [ux, uy], p) => (p[0] - b.a[0]) * ux + (p[1] - b.a[1]) * uy;
+  for (let i = 0; i < bends.length; i++) {
+    const a = bends[i], u = way(a);
+    // bend to bend: two parallel bends with one flat between them
+    for (let j = i + 1; j < bends.length; j++) {
+      const b = bends[j], v = way(b);
+      if (Math.abs(u[0] * v[1] - u[1] * v[0]) > 0.01 || !a.regions?.some((r) => b.regions?.includes(r))) continue;
+      const d = Math.abs(off(a, u, mid(b)));
+      if (d > JOIN && under(d, 'bendBend', a.r)) add({ code: 'bend-near-bend', bend: i + 1, layer: name(i) + ' / ' + (j + 1), at: [(mid(a)[0] + mid(b)[0]) / 2, (mid(a)[1] + mid(b)[1]) / 2], places: [mid(a), mid(b)], box: boxOf(a.a, a.b, b.a, b.b), value: d, limit: limitMm(R, 'bendBend') });
+    }
+    // bend to edge: the nearest outline edge that runs beside the bend line
+    if (has('bendEdge')) {
+      let best = null;
+      const len = along(a, u, a.b);
+      for (const p of primsOf(flat.loops[0], true)) {
+        if (p.k !== 'L' || Math.abs(u[0] * (p.by - p.ay) - u[1] * (p.bx - p.ax)) > 0.01 * p.len) continue;
+        const t0 = along(a, u, [p.ax, p.ay]), t1 = along(a, u, [p.bx, p.by]);
+        const lo = Math.max(0, Math.min(t0, t1)), hi = Math.min(len, Math.max(t0, t1));
+        const d = Math.abs(off(a, u, [p.ax, p.ay]));
+        if (hi - lo > 0.5 && d > JOIN && (!best || d < best.d)) best = { d, p: [a.a[0] + u[0] * (lo + hi) / 2, a.a[1] + u[1] * (lo + hi) / 2], q: [(p.ax + p.bx) / 2, (p.ay + p.by) / 2] };
+      }
+      if (best && under(best.d, 'bendEdge', a.r)) add({ code: 'bend-near-edge', bend: i + 1, layer: name(i), at: best.q, places: [best.p, best.q], box: boxOf(best.p, best.q), value: best.d, limit: limitMm(R, 'bendEdge') });
+    }
+  }
+  const W = has('maxFlatW') ? limitMm(R, 'maxFlatW') : Infinity, H = has('maxFlatH') ? limitMm(R, 'maxFlatH') : Infinity;
+  if (flat?.box && (W < Infinity || H < Infinity)) {
+    const w = flat.box.x1 - flat.box.x0, h = flat.box.y1 - flat.box.y0, long = Math.max(w, h), short = Math.min(w, h);
+    const big = Math.max(W, H), small = Math.min(W, H);
+    if (long > big + EPS || short > small + EPS) add({ code: 'flat-too-big', layer: 'FLAT', at: [(flat.box.x0 + flat.box.x1) / 2, (flat.box.y0 + flat.box.y1) / 2], box: flat.box, value: long > big + EPS ? long : short, limit: long > big + EPS ? big : small });
+  }
+  findings.sort((a, b) => BEND_CODES.indexOf(a.code) - BEND_CODES.indexOf(b.code) || a.at[0] - b.at[0] || a.at[1] - b.at[1]);
+  return { findings, stats: { bends: bends.length, skipped, more } };
 }

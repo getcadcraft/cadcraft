@@ -53,7 +53,7 @@ export function styleOf(doc, name) {
 
 const usesOf = (doc, name) => {
   let n = 0;
-  for (const e of doc.everyEntity()) if (e.type === 'dim' && (isStandard(name) ? !e.dimstyle || isStandard(e.dimstyle) : e.dimstyle === name)) n++;
+  for (const e of doc.everyEntity()) if ((e.type === 'dim' || e.type === 'tolerance') && (isStandard(name) ? !e.dimstyle || isStandard(e.dimstyle) : e.dimstyle === name)) n++;
   return n;
 };
 export function listStyles(doc) {
@@ -115,7 +115,7 @@ export function differences(a, b) {
 /** The dimensions that use a style (by name). */
 function usersOf(doc, name) {
   const out = [];
-  for (const e of doc.everyEntity()) if (e.type === 'dim' && (isStandard(name) ? !e.dimstyle || isStandard(e.dimstyle) : e.dimstyle === name)) out.push(e);
+  for (const e of doc.everyEntity()) if ((e.type === 'dim' || e.type === 'tolerance') && (isStandard(name) ? !e.dimstyle || isStandard(e.dimstyle) : e.dimstyle === name)) out.push(e);
   return out;
 }
 /** Dimensions are updated in whichever space they live: update() works on the open one, so go through the Maps. */
@@ -187,7 +187,7 @@ export function applyStyle(doc, ids, name) {
   doc.change('DIMSTYLE', () => {
     for (const id of ids) {
       const e = doc.get(id);
-      if (!e || e.type !== 'dim' || !e.kind || !doc.editable(e)) continue;
+      if (!e || !((e.type === 'dim' && e.kind) || e.type === 'tolerance') || !doc.editable(e)) continue;
       const next = { ...e, st: { ...st } };
       if (n === STANDARD) delete next.dimstyle; else next.dimstyle = n;
       delete next.block;

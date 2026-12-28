@@ -25,7 +25,7 @@ import { readPdfLocation } from './pdf-geo-read.js';   // MW.793: a PDF that say
 const def = commandRegistry.add, opt = commandRegistry.option;
 export { pdfKey, pdfsOf, pdfFrame, pdfBlock, findPdf, addPdf, unitScale };
 const invert = (m) => { const d = m[0] * m[3] - m[1] * m[2]; return [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d]; };
-const isPdfRef = (doc, e) => e && e.type === 'insert' && !!pdfFrame(doc.blocks.get(e.block));
+export const isPdfRef = (doc, e) => e && e.type === 'insert' && !!pdfFrame(doc.blocks.get(e.block));
 
 // ------------------------------------------------------------------------------------------------------ commands
 
@@ -192,17 +192,34 @@ def('PDFCLIP', [], async (c) => {
   c.print(t(pts ? 'pdf.clipped' : 'pdf.unclipped'));
 }, { help: () => t('pdf.help.clip') });
 
-/** Change the underlay settings of a reference's block (a copy of its own when others share it). */
-function changePdf(c, ref, patch, label) {
-  const blk = c.doc.blocks.get(ref.block), fr = pdfFrame(blk);
-  let shared = 0;
-  for (const m of [c.doc.model, ...c.doc.layouts.map((l) => l.entities)]) for (const e of m.values()) if (e.type === 'insert' && e.block === blk.name) shared++;
-  const name = shared > 1 ? freePdfName(c.doc) : blk.name;
-  c.doc.change(label, () => {
-    const nf = { ...fr, pdf: { ...fr.pdf, ...patch } };
-    c.doc.defineBlock({ name, base: { ...blk.base }, entities: blk.entities.map((e) => (e === fr ? nf : e)) });
-    if (name !== blk.name) c.doc.update(ref.id, { ...ref, block: name });
+/**
+ * MW.1762: change the underlay settings (`patch`) of the references `refs` as one undo step; a block that other references share
+ * (also from inside another block) is copied first. → how many were changed.
+ */
+export function adjustPdfs(doc, refs, patch, label = 'PDFADJUST') {
+  const list = refs.filter((ref) => isPdfRef(doc, ref) && Object.entries(patch).some(([k, v]) => (pdfFrame(doc.blocks.get(ref.block)).pdf[k] ?? PDF_NEUTRAL[k]) !== v));
+  if (!list.length) return 0;
+  const users = new Map();
+  const count = (ents) => { for (const e of ents) if (e.type === 'insert') users.set(e.block, (users.get(e.block) || 0) + 1); };
+  count(doc.model.values()); for (const l of doc.layouts) count(l.entities.values());
+  for (const b of doc.blocks.values()) count(b.entities);
+  doc.change(label, () => {
+    for (const ref of list) {
+      const blk = doc.blocks.get(ref.block), fr = pdfFrame(blk);
+      const name = (users.get(blk.name) || 0) > 1 ? freePdfName(doc) : blk.name;
+      const nf = { ...fr, pdf: { ...fr.pdf, ...patch } };
+      doc.defineBlock({ name, base: { ...blk.base }, entities: blk.entities.map((e) => (e === fr ? nf : e)) });
+      if (name !== blk.name) { users.set(blk.name, users.get(blk.name) - 1); doc.update(ref.id, { ...ref, block: name }); }
+    }
   });
+  return list.length;
+}
+/** What an underlay shows as when its block says nothing. */
+export const PDF_NEUTRAL = { fade: 0, contrast: 50, mono: false, off: false };
+
+/** Change the underlay settings of one reference (the commands' way). */
+function changePdf(c, ref, patch, label) {
+  adjustPdfs(c.doc, [ref], patch, label);
   c.host.redraw?.();
 }
 

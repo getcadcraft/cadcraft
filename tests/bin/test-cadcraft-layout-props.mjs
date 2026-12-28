@@ -22,7 +22,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const APP = opt('--app', null) || path.join(ROOT, 'public_html/assets/apps/cadcraft', opt('--build', 'dev'));
-const LAYOUTS = path.join(ROOT, 'public_html/assets/workspaces');
+// the layout files: assets/layouts on the website's development tree, assets/workspaces in the packed repository's shell
+const LAYOUTS = ['layouts', 'workspaces'].map((d) => path.join(ROOT, 'public_html/assets', d)).find((d) => fs.existsSync(path.join(d, 'simple.ccworkspace.json'))) || path.join(ROOT, 'public_html/assets/workspaces');
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  FAIL ' + m); } };

@@ -34,6 +34,10 @@ With {{ui:Snap}} on, the cursor snaps to the PDF's own lines: end points, midpoi
 
 ## Adjust it
 
+Select one or several underlays by their frames. The {{ui:PDF underlay}} section of the Properties panel has a {{ui:Fade}} slider (0 to 80), a {{ui:Contrast}} slider (0 to 100; 50 shows the page as it is) and a {{ui:Monochrome}} tick. The page changes while you drag, and one drag is one step of {{key:Mod+Z}}. A plot shows the same fade, contrast and monochrome. A DWG file keeps a contrast of at least 20: a lower value comes back as 20.
+
+The commands:
+
 - `PDFADJUST`: **Fade** (0 to 80 percent), **Contrast** (0 to 100), **Monochrome**, and **Onoff** to hide it without erasing it.
 - `PDFCLIP`: show only a rectangle or polygon of the page; **Delete** removes the clip.
 - `PDFLAYERS`: a PDF can have its own layers. The command lists them; type a number to switch that layer on or off for this underlay. The layers the file has off start off.
