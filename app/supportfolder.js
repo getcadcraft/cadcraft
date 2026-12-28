@@ -7,7 +7,7 @@
  * The set file keeps `supportFolder`: a path (cleanPath) inside the folder the set file is in ("support", "shared/cad"). A path
  * outside it is asked for once per session by the page (a Chromium folder handle; Studio keeps the path).
  *
- *   KINDS · kindOf(name) → 'font' | 'linetype' | 'pattern' | 'plotstyle' | 'palette' | 'alias' | 'script' | null
+ *   KINDS · kindOf(name) → 'words' | 'font' | 'linetype' | 'pattern' | 'plotstyle' | 'palette' | 'alias' | 'script' | null
  *   scan(folder, prefix) → { entries: [{ name, path, kind, bytes: Uint8Array, hash }], skipped: [{ name, why }] }  in load order
  *   loadSupport(scan, hooks, { own, askScripts }) → { lines, loaded: [{ name, kind, count, wins }], scripts: 'none'|'asked'|'yes'|'no', ... }
  *   Order: fonts, line types, patterns (before a drawing shows); plot styles, palettes, aliases (for the session); scripts last,
@@ -17,12 +17,14 @@
  */
 
 import { t } from './i18n.js';
+import { wordsName } from './words-file.js';
 
-export const KINDS = ['font', 'linetype', 'pattern', 'plotstyle', 'palette', 'alias', 'script'];
+export const KINDS = ['words', 'font', 'linetype', 'pattern', 'plotstyle', 'palette', 'alias', 'script'];
 const EXT = { shx: 'font', ttf: 'font', otf: 'font', lin: 'linetype', pat: 'pattern', ctb: 'plotstyle', stb: 'plotstyle', cctoolpalette: 'palette', pgp: 'alias', lsp: 'script' };
 export const MAX_FILE = 8 * 1024 * 1024, MAX_FILES = 400;
 
-export function kindOf(name) { const m = String(name || '').match(/\.([A-Za-z0-9]+)$/); return (m && EXT[m[1].toLowerCase()]) || null; }
+export function kindOf(name) { if (wordsName(name)) return 'words';   // MW.1225: by the whole name, so other .json files are left alone
+  const m = String(name || '').match(/\.([A-Za-z0-9]+)$/); return (m && EXT[m[1].toLowerCase()]) || null; }
 
 /** A 32-bit FNV-1a of the bytes: enough to tell that a file changed on disk. */
 export function hashBytes(b) { let h = 0x811c9dc5; for (let i = 0; i < b.length; i++) { h ^= b[i]; h = Math.imul(h, 0x01000193) >>> 0; } return (h >>> 0).toString(16) + ':' + b.length; }
@@ -67,7 +69,12 @@ export async function loadSupport(sc, hooks = {}, { own = null, askScripts = nul
     const hook = hooks[e.kind];
     if (!hook) { bad(e, 'nohook'); continue; }
     try {
-      if (e.kind === 'font') {
+      if (e.kind === 'words') {
+        const r = await hook(e.name, e.bytes);
+        if (r.other) { lines.push(t('support.line.words.lang', { name: e.name, lang: r.other })); continue; }
+        done(e, r.n, false, t('support.line.words', { name: e.name, n: r.n }));
+        if (r.refused) lines.push(t('support.line.words.refused', { name: e.name, n: r.refused }));
+      } else if (e.kind === 'font') {
         const n = await hook(e.name, e.bytes);
         if (!n) { bad(e, 'font'); continue; }
         const w = own?.has('font', stem(e.name));

@@ -51,7 +51,7 @@ The status bar confirms each one, for example "Overall scale for new dimensions:
 1. Type `DIMSCALE` and press {{key:Enter}}.
 2. At `Enter new value for DIMSCALE <1>`, type `50` and press {{key:Enter}}.
 
-The history confirms "DIMSCALE = 50. New dimensions use it; select existing ones to change theirs." {{cmd:DIMTXT}}, {{cmd:DIMASZ}}, {{cmd:DIMDEC}}, {{cmd:DIMGAP}}, {{cmd:DIMEXE}} and {{cmd:DIMEXO}} work the same way. Press {{key:Enter}} at the prompt to keep the current value.
+The history confirms "DIMSCALE = 50. New dimensions use it; select existing ones to change theirs." {{cmd:DIMTXT}}, {{cmd:DIMASZ}}, {{cmd:DIMDEC}}, {{cmd:DIMGAP}}, {{cmd:DIMEXE}} and {{cmd:DIMEXO}} work the same way. Press {{key:Enter}} at the prompt to keep the current value. `DIMCEN` sets the size of center marks (above 0 a cross only, below 0 a cross with center lines, 0 none), unless the Mechanical page has its own center mark settings.
 
 ### Feet and inches in dimensions
 

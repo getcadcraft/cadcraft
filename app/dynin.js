@@ -26,7 +26,14 @@ const ANGLE = /^[-+]?(?:\d+\.?\d*|\.\d+)$/;
 export class DynInput {
   constructor() { this.ucs = null; this.parseAngle = (s) => (ANGLE.test(String(s).trim()) ? +s : NaN); this.reset(null); }
 
-  reset(mode) { this.mode = mode; this.locked = [null, null]; this.active = 0; }
+  reset(mode) { this.mode = mode; this.locked = [null, null]; this.active = 0; this.rel = false; }
+
+  /** s-3269: the fields of a point prompt. After the first point they are length and angle, or X and Y (format 'xy', DYNPIFORMAT 1):
+      from the last point, or from the origin (coords 'absolute', DYNPICOORDS 1). */
+  forPoint(hasBase, format, coords) {
+    this.reset(hasBase && format !== 'xy' ? 'polar' : 'xy');
+    this.rel = hasBase && format === 'xy' && coords !== 'absolute';
+  }
 
   get on() { return !!this.mode; }
   get any() { return this.locked[0] !== null || this.locked[1] !== null; }
@@ -58,7 +65,8 @@ export class DynInput {
     }
     if (!this.any) return cur;
     if (this.mode === 'xy') {
-      return { x: this.locked[0] !== null ? parseLen(this.locked[0]) : cur.x, y: this.locked[1] !== null ? parseLen(this.locked[1]) : cur.y };
+      const o = this.rel && base ? base : { x: 0, y: 0 };
+      return { x: this.locked[0] !== null ? o.x + parseLen(this.locked[0]) : cur.x, y: this.locked[1] !== null ? o.y + parseLen(this.locked[1]) : cur.y };
     }
     if (!base) return cur;
     const d = this.locked[0] !== null ? parseLen(this.locked[0]) : Math.hypot(cur.x - base.x, cur.y - base.y);
@@ -69,7 +77,7 @@ export class DynInput {
   live(cur, base) {
     if (!this.mode || !cur) return [null, null];
     if (this.ucs) { cur = toUcs(this.ucs, cur); base = base && toUcs(this.ucs, base); }
-    if (this.mode === 'xy') return [this.locked[0] ?? cur.x, this.locked[1] ?? cur.y];
+    if (this.mode === 'xy') { const o = this.rel && base ? base : { x: 0, y: 0 }; return [this.locked[0] ?? cur.x - o.x, this.locked[1] ?? cur.y - o.y]; }
     if (!base) return [null, null];
     let a = Math.atan2(cur.y - base.y, cur.x - base.x) * 180 / Math.PI;
     if (a < 0) a += 360;
@@ -83,7 +91,13 @@ export class DynInput {
     // UCS values, as the command line reads #x,y and @d<a (DR.8)
     const vals = this.live(cur, base).map((v, i) => (i === this.active && s ? s : typeof v === 'number' ? num(v) : v));
     if (vals.some((v) => v === null || v === undefined)) return null;
-    if (this.mode === 'xy') return vals[0] + ',' + vals[1];
+    if (this.mode === 'xy') {
+      if (!base) return vals[0] + ',' + vals[1];
+      if (!this.rel) return '#' + vals[0] + ',' + vals[1];   // # = from the origin, whatever the typed-coordinates setting says
+      if (last && Math.abs(last.x - base.x) < 1e-12 && Math.abs(last.y - base.y) < 1e-12) return '@' + vals[0] + ',' + vals[1];
+      const dx = parseLen(vals[0]), dy = parseLen(vals[1]), o = toUcs(this.ucs, base);
+      return Number.isFinite(dx) && Number.isFinite(dy) ? '#' + num(o.x + dx) + ',' + num(o.y + dy) : null;
+    }
     // @ counts from the last point given; when the base is another point, send where it lands instead
     if (last && Math.abs(last.x - base.x) < 1e-12 && Math.abs(last.y - base.y) < 1e-12) return '@' + vals[0] + '<' + vals[1];
     const d = parseLen(vals[0]), a = this.parseAngle(vals[1]) * Math.PI / 180, b = toUcs(this.ucs, base);

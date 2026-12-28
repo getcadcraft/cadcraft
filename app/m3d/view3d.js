@@ -8,7 +8,7 @@
  * instance (a THREE.Group with the instance's matrix). Renders on demand.
  *
  *   const v = new View3D(glCanvas, overCanvas, {model, cam, ui});
- *   v.style = {mode: 'shaded'|'hidden'|'wire'|'xray'|'concept', edges, shadows, sun: {…}};  v.invalidate();
+ *   v.style = {mode: 'shaded'|'realistic'|'hidden'|'wire'|'xray'|'concept', edges, shadows, sun: {…}};  v.invalidate();
  *   v.textures = {material(key) → THREE.Material | null, uv(p, n) → [u, v], tile?(key) → [w, h] metres}   (tile: a mesh's UVs × it, MT.1)   textures in the shaded style (0.5 RC.7 /
  *                RC.11 (b); ModelCraft sets it): key 'mat:<id>' a library material (UVs from uv()), 'img:<id>' an imported
  *                image (UVs from the face's own placement in its paint); without the hook they show their colour
@@ -27,6 +27,7 @@ import { add, sub, mul, dot, norm, apply, invert, dist, bboxAdd, IDENT } from '.
 import { faceTris, faceNormal, edgeFaces, smoothNormals, paintHex, isMaterialPaint, isImagePaint, imageId, imageUV, MESH_HOOKS } from './model.js';
 import { FL_DEAD, FL_HIDE, FL_SHARP, FL_SEAM } from './mesh.js';
 import { sunPosition } from './sun.js';
+import { resolveLights, defaultsFor, isAimed, cleanAllLights, lightDirection } from './view-lights.js';   // MW.1729: Light sources
 import { Camera } from './camera.js';
 import { dimLayout, dimTextBox, dimText, dimTextSize, sectionLayout } from './infer.js';
 import { clipPlanes as boxClipPlanes, boxFaces } from './section-box.js';   // 0.14 MW.317
@@ -34,14 +35,19 @@ import { drawSectionBox } from './section-box-tool.js';
 import { formatLength } from './units.js';
 import { pinLines } from './pinned-sizes.js';   // 0.14 MW.466
 import { resolveStyle, tagStyleId, styleById, cutSegments, ribbons } from './section-styles.js';   // 0.14 MW.487
-import { hatchFor, hatchKey, dominantMaterial, trianglesArea, planeAxes, SPACING_M, HATCH_PAPER } from './section-hatch.js';   // 0.15 MW.417
+import { hatchFor, hatchKey, dominantMaterial, trianglesArea, planeAxes, SPACING_M, HATCH_PAPER, HATCH_INK } from './section-hatch.js';   // 0.15 MW.417
 import { isCustomKind, familyGeom, halfWidth, MAX_FAMILIES } from './section-hatch-custom.js';   // 0.16 MW.1103
+import { assignOf, layered, capBands } from './section-layers.js';   // 0.16 MW.1442
 import { material as libMaterial } from './materials.js';
 import { viewImage } from './viewimage.js';
 import { readHandlesSetting, tagPaint } from './handles-tag-mc.js';   // 0.15 VX.9: a selected placement's box in its tag's color
 import { stereoEyes, StereoPass } from './stereo-view.js';   // 0.13 MW.44
-import { floorGridLines } from './view-floor-mc.js';   // 0.13 ORS4.33
+import { floorGridLines, belowAmount, belowFade, belowLines } from './view-floor-mc.js';   // 0.13 ORS4.33; below*: MW.1551
 import { beamCone, beamRing, beamStrength } from './beams-mc.js';   // 0.14 MW.597
+import { coverOf, coverLines, lerp3, coverTolerance, Occluders } from './dim-cover.js';   // MW.1168
+import { cleanSoftness, cleanWarmth, warmthTint, sunHalfAngle } from './light-tune.js';
+import { Realistic } from './view-realistic.js';   // the Realistic face style
+import { drawPaneMarks } from './pane-marks-mc.js';   // RH.1
 
 const KIND_COLOR = {
   end: '--layer-green', mid: '--layer-cyan', center: '--layer-blue', edge: '--layer-red', face: '--layer-blue', guide: '--ink-2', guidept: '--ink-2',
@@ -52,16 +58,25 @@ const KIND_COLOR = {
 /** 0.11 PERF.7: meshes with more corners than this are first built in slices of about SLICE_MS of work each. */
 const SLICE_CORNERS = 120000, SLICE_MS = 45;
 
+/** MW.1168: the whole of a line, and what tells a dimension that moved from the one a cover was worked out for. */
+const WHOLE = [[0, 1]];
+const coverSig = (l) => (l ? coverLines(l).flat(2).join() : '');
+
 export class View3D {
-  constructor(gl, over, { model, cam, ui }) {
-    this.gl = gl; this.over = over; this.model = model; this.cam = cam; this.ui = ui;
+  constructor(gl, over, { model, cam, ui, gfx = null }) {   // gfx: the app's safe graphics switch (MW.1278)
+    this.gl = gl; this.over = over; this.model = model; this.cam = cam; this.ui = ui; this.gfx = gfx;
+    gfx?.begin();
     this.style = { mode: 'shaded', edges: true, shadows: false, sun: { month: 6, day: 21, hour: 15, lat: 40, lon: -105, tz: -7 } };
     // stencil: filled section cuts (0.4 M7, BimCraft's method); clipping is per material, all sharing this.clip
-    this.renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true, preserveDrawingBuffer: true, stencil: true });
+    const params = { canvas: gl, antialias: true, preserveDrawingBuffer: true, stencil: true };
+    const make = (p) => new THREE.WebGLRenderer(p);
+    this.renderer = gfx ? gfx.renderer(params, make) : make(params);   // MW.1618: a refused step goes down, at last to the processor
+    const plain = !!gfx?.safe().on;
+    const light = this.light = !!gfx?.light?.();   // MW.1785: Light graphics: no smoothing, pixel ratio 1, no shadows, plain surfaces
     this.renderer.localClippingEnabled = true;
     this.clip = [];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.setPixelRatio(plain || light ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = !plain && !light;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     this.tcam = new THREE.Camera();
@@ -73,6 +88,10 @@ export class View3D {
     this.sunLight.shadow.bias = -0.0004;
     this.sunLight.shadow.normalBias = 0.02;
     this.scene.add(this.sunLight, this.sunLight.target);
+    this.lights3d = {};   // MW.1729: what the person changed about the lights (view-lights.js, key 'model')
+    this.fillLight = new THREE.DirectionalLight(0xffffff, 0);
+    this.backLight = new THREE.DirectionalLight(0xffffff, 0);
+    for (const l of [this.fillLight, this.backLight]) { l.visible = false; this.scene.add(l, l.target); }
     this.root = new THREE.Group();
     this.scene.add(this.root);
     this.extras = new THREE.Group();     // axes, guides, selection fill
@@ -80,8 +99,12 @@ export class View3D {
     this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.28 }));
     this.ground.receiveShadow = true;
     this.scene.add(this.ground);
+    this.plain = plain;
+    this.real = plain || light ? null : new Realistic(this.renderer, this.scene, this.sunLight, this.ground);   // safe and Light graphics: Realistic draws as Shaded
     this.cache = new Map();
     this.builtFor = null;
+    this.dimHide = false;          // MW.1168: the file's choice, the model covers dimensions (the app sets it)
+    this.dimCovers = new Map();    // dimension id → {sig, lines, tips, text}: what is in the clear, worked out when the view rests
     this.w = 1; this.h = 1;
     this.applyTheme();
     new MutationObserver(() => { this.applyTheme(); this.dropCache(); this.builtFor = null; this.invalidate(); })
@@ -115,7 +138,7 @@ export class View3D {
     const host = this.gl.parentElement;
     this.w = Math.max(1, this.gl.clientWidth || host.clientWidth); this.h = Math.max(1, this.gl.clientHeight || host.clientHeight);
     this.renderer.setSize(this.w, this.h, false);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = this.gfx?.safe().on || this.light ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     this.over.width = Math.round(this.w * dpr); this.over.height = Math.round(this.h * dpr);
     this.dpr = dpr;
     this.cam.setSize(this.w, this.h);
@@ -143,11 +166,15 @@ export class View3D {
     for (const id of [...(this.displayM?.keys() || [])]) this.setDisplayMatrix(id, null);
   }
   invalidate() {
+    this.real?.stop();   // a resting picture being refined is out of date
     if (this._raf) return;
     this._raf = requestAnimationFrame(() => { this._raf = 0; this.draw(); });
   }
 
   // ---- building the three.js scene from the model ----
+  /** MW.1585: the box/triplanar stretches a built geometry's UVs were made with ('' when none). */
+  stretchSig(g) { const f = this.textures?.stretch; if (!f || !g.mats?.length) return ''; let s = ''; for (const x of g.mats) { const v = f(x.id); if (v) s += x.id + ':' + v.join(',') + ';'; } return s; }
+
   /** One geometry per definition and placement colour (M8: a painted group fills its faces that have none). */
   geometryOf(def, dflt = null) {
     const pv = this.uvPreview && this.uvPreview.defId === def.id ? this.uvPreview.mode : '';   // 0.7 MD.5: checker / stretch
@@ -155,7 +182,8 @@ export class View3D {
     let g = this.cache.get(key);
     // still right while it is the same definition object and it has not been edited in place since (model.kept)
     // (a modifier stack worked out in the background changes what shows without changing the model: its drawing is then stale)
-    if (g && g.def === def && !(def.mesh && (def.mods?.length || def.soft || def.grow) && g.mesh !== def.shown) && (this.model.kept ? this.model.kept(def, g) : g.v === this.model.version)) return g;
+    const gs = g && g.ss === this.stretchSig(g);   // MW.1585: box and triplanar stretch is in the UVs
+    if (gs && g.def === def && !(def.mesh && (def.mods?.length || def.soft || def.grow) && g.mesh !== def.shown) && (this.model.kept ? this.model.kept(def, g) : g.v === this.model.version)) return g;
     // a mesh (0.7 MD.1/MD.2): the same mesh with the same topology = only points moved (a drag, an undo of one): update in place
     if (g && def.mesh && g.mesh === def.shown && g.topo === def.shown.topo && g.liveTopo === def.shown.liveTopo && !g.mats.length && g.paintKey === this.paintKey(def.shown)) {
       if (g.mv !== def.shown.v || g.live !== def.shown.live) { this.meshMoved(g); g.live = def.shown.live; g.dashed?.dispose(); g.dashed = undefined; }
@@ -166,7 +194,7 @@ export class View3D {
     // of a mesh already drawn is built at once, so it never blinks
     if (def.mesh && !g && this.slices !== false && (def.shown || def.mesh).nh > SLICE_CORNERS) return this.meshGeometryLater(def, dflt, key);
     if (g) { g.faces?.dispose(); g.edges?.dispose(); g.dashed?.dispose(); for (const x of g.mats || []) x.geometry.dispose(); }
-    if (def.mesh) { g = this.meshGeometry(def, dflt); this.cache.set(key, g); return g; }
+    if (def.mesh) { g = this.meshGeometry(def, dflt); g.ss = this.stretchSig(g); this.cache.set(key, g); return g; }
     const plain = [];   // [fid, normal, colour, triangles] of the faces drawn in colour
     let ni = 0;
     const front = new THREE.Color(paintHex(dflt) || this.c.front);
@@ -183,7 +211,7 @@ export class View3D {
         if (!b) { b = { pos: [], nor: [], col: [], uv: [] }; byMat.set(tkey, b); }
         const img = tkey.startsWith('img:');
         for (const t of faceTris(def, f)) for (const v of t) {
-          const p = def.verts.get(v), q = smooth.get(fid + '|' + v) || n, w0 = img ? imageUV(paint, p) : tex.uv(p, n);
+          const p = def.verts.get(v), q = smooth.get(fid + '|' + v) || n, w0 = img ? imageUV(paint, p) : tex.uv(p, n, tkey);
           const ts = !img && def.texScale ? def.texScale : 1, w = ts === 1 ? w0 : [w0[0] / ts, w0[1] / ts];   // Material scale: a larger scale draws the pattern larger
           b.pos.push(p[0], p[1], p[2]); b.nor.push(q[0], q[1], q[2]); b.col.push(c.r, c.g, c.b); b.uv.push(w[0], w[1]);
         }
@@ -236,6 +264,7 @@ export class View3D {
       return { id: paint, geometry: mg };   // 'mat:<id>' | 'img:<id>'
     });
     g = { def, ...(this.model.stamp ? this.model.stamp(def) : { v: this.model.version }), faces, edges, mats, hasFaces: ni > 0 || mats.length > 0 };
+    g.ss = this.stretchSig(g);
     this.cache.set(key, g);
     return g;
   }
@@ -327,7 +356,8 @@ export class View3D {
           if (uvA) { if (b.ts) { b.uv[u] = uvA[h * 2] * b.ts[0]; b.uv[u + 1] = uvA[h * 2 + 1] * b.ts[1]; } else { b.uv[u] = uvA[h * 2]; b.uv[u + 1] = uvA[h * 2 + 1]; } }
           else if (uvp) { b.uv[u] = 0; b.uv[u + 1] = 0; }
           else if (ik) { b.uv[u] = ik[0] * x + ik[1] * y + ik[2] * z + ik[3]; b.uv[u + 1] = ik[4] * x + ik[5] * y + ik[6] * z + ik[7]; }   // = imageUV(paint, p)
-          else { const w = tex.uv([x, y, z], fn); b.uv[u] = w[0]; b.uv[u + 1] = w[1]; }
+          else { const w = tex.uv([x, y, z], fn, b.id); b.uv[u] = w[0]; b.uv[u + 1] = w[1]; }
+          if (def.texScale && def.texScale !== 1 && !img && !uvp) { b.uv[u] /= def.texScale; b.uv[u + 1] /= def.texScale; }   // MW.1787: Material scale on a mesh too
           b.o++;
         }
         continue;
@@ -432,6 +462,7 @@ export class View3D {
       if (!r.done) break;
       this._later.delete(key);
       if (this.cache.get(key)) { const o = this.cache.get(key); o.faces?.dispose(); o.edges?.dispose(); for (const x of o.mats || []) x.geometry.dispose(); }
+      r.value.ss = this.stretchSig(r.value);
       this.cache.set(key, r.value);
       done = true;
       if (performance.now() - t0 >= SLICE_MS) break;
@@ -701,6 +732,16 @@ export class View3D {
     if (st.mode === 'hidden') {
       front = new THREE.MeshBasicMaterial({ color: this.c.bg, side: THREE.DoubleSide, ...common });
       back = null;
+    } else if (st.mode === 'realistic' && this.real) {
+      front = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.BackSide, ...common });
+      const backColor = new THREE.Color(this.c.back);
+      front.onBeforeCompile = (sh) => {
+        sh.uniforms.backColor = { value: backColor };
+        sh.fragmentShader = 'uniform vec3 backColor;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n\tif (!gl_FrontFacing) diffuseColor.rgb = backColor;');
+      };
+      front.customProgramCacheKey = () => 'mc-realistic';
+      back = null;
+      texBack = new THREE.MeshStandardMaterial({ color: this.c.back, roughness: 0.55, side: THREE.BackSide, ...common });
     } else {
       // one pass for both sides (half the triangles to draw): the back of a face takes the back colour in the shader
       front = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide, ...common });
@@ -762,6 +803,8 @@ export class View3D {
     const mats = this._matSet;
     let box = null;
     const st = this.style;
+    const surfaced = st.mode === 'shaded' || st.mode === 'realistic';   // textures, decals and baked maps show
+    const shade = st.shadows || (st.mode === 'realistic' && !!this.real);   // Realistic always casts shadows
     const live = new Set();
     // the active section cut (0.4 M7): three.js keeps what is in front of a plane, so the plane faces away from n
     const cut = this.model.activeCut ? this.model.activeCut() : null;
@@ -778,14 +821,37 @@ export class View3D {
     if (this.boxPlanes) this.clip.push(...this.boxPlanes);
     const solids = [];   // closed geometry the cut passes through gets a filled cap
     // 0.15 MW.417: the hatch of a cut solid: its own section style wins; else, By material, the material that covers most of its face area
-    const hatchOf = (g, styleId) => {
-      if (styleId || !this.model.sectionHatch || this.model.sectionHatch.mode === 'color') return '';
+    const matOf = (g) => {
       if (g.secMat === undefined) {
         const groups = [{ id: null, area: g.faces?.attributes.position ? trianglesArea(g.faces.attributes.position.array, g.faces.index ? g.faces.index.array : null) : 0 }];
         for (const x of g.mats || []) groups.push({ id: x.id, area: trianglesArea(x.geometry.attributes.position.array) });
         g.secMat = dominantMaterial(groups);
       }
-      return hatchKey(hatchFor(this.model.sectionHatch, g.secMat, libMaterial));
+      return g.secMat;
+    };
+    const hatchOf = (g, styleId) => {
+      if (styleId || !this.model.sectionHatch || this.model.sectionHatch.mode === 'color') return '';
+      return hatchKey(hatchFor(this.model.sectionHatch, matOf(g), libMaterial));
+    };
+    // 0.16 MW.1442: a solid with a build-up is not filled by the stencil: its caps are worked out and split into layers (section-layers.js),
+    // only By material, and not under a section style with Show layers off or with no fill
+    const banded = [], oldBands = this._bands || new Map();
+    this._bands = new Map();
+    const bandsOf = (def, g, wm, assign, styleId) => {
+      if (!assign || !(cut || sbox) || st.mode === 'xray' || this.model.sectionHatch?.mode !== 'material' || def.mesh) return false;
+      const sty = styleId ? styleById(this.model, styleId) : null;
+      if (sty && (sty.layers === false || !sty.fill)) return false;
+      const planes = cut ? [{ n: cut.n, d: dot(cut.n, cut.p) }] : boxFaces(sbox).map((f) => ({ n: f.n, d: f.d }));
+      const key = def.id + '|' + def.rev + '|' + wm.join(',') + '|' + JSON.stringify([assign, this.model.buildUps.find((b) => b.name === assign.name), planes]);
+      let e = oldBands.get(key);
+      if (!e) {
+        const info = layered(this.model, def, wm, assign);
+        e = { caps: info && !info.lost ? capBands(info, planes) : null };
+      }
+      this._bands.set(key, e);
+      if (!e.caps) return false;
+      banded.push({ caps: e.caps, sty, mat: matOf(g) });
+      return true;
     };
     const offTags = this.model.hiddenTags ? this.model.hiddenTags() : new Set();   // 0.4 M6: placements with a hidden tag
     // 0.7.1 (MC-KEYS-COMMANDS): u.hideRest draws only the open group or component (nothing faded around it); u.showHidden draws
@@ -796,7 +862,7 @@ export class View3D {
     // their own, never the shared ones changed in place. Display only, main view only.
     const seeCut = !extra && st.mode !== 'xray' && st.mode !== 'wire' ? this.seeCut : null;
     const seeMats = () => { if (!mats.see) { mats.see = this.materials(false, true); this._mats.push(...Object.values(mats.see)); } return mats.see; };
-    const addDef = (def, parent, path, depth, dflt = null, wm = IDENT, ghost = false, ss = null) => {   // ss (0.14 MW.487): {own, tag} section style ids from the placements around
+    const addDef = (def, parent, path, depth, dflt = null, wm = IDENT, ghost = false, ss = null, bu = null) => {   // ss (0.14 MW.487): {own, tag} section style ids from the placements around
       if (depth > 32) return;
       live.add(def.id + '|' + (dflt || ''));
       const g = this.geometryOf(this.softShadow?.get(def.id) || def, dflt);
@@ -811,24 +877,27 @@ export class View3D {
       const from = parent.children.length; let decorated = false;   // MW.716
       if (own && g.hasFaces && st.mode !== 'wire' && !def.lattice && !cutter) {   // a lattice cage (MD.3) shows as wires only
         const f = new THREE.Mesh(g.faces, m.front);
-        f.castShadow = st.shadows && !see; f.receiveShadow = st.shadows && !see;
+        if (ghost || see) f.userData.noCover = true;   // MW.1168
+        f.castShadow = shade && !see; f.receiveShadow = shade && !see;
         parent.add(f);
-        if ((cut || sbox) && st.mode !== 'xray' && !see && this.closedDef(def, g)) { f.userData.secStyle = ss ? (resolveStyle(this.model, ss.own, ss.tag)?.id || 0) : 0; f.userData.hatch = hatchOf(g, f.userData.secStyle); solids.push(f); }
-        if (m.back) { const b = new THREE.Mesh(g.faces, m.back); b.castShadow = false; b.receiveShadow = st.shadows; parent.add(b); }
+        const isBanded = !!bu && !see && this.closedDef(def, g) && bandsOf(def, g, wm, bu, ss ? (resolveStyle(this.model, ss.own, ss.tag)?.id || 0) : 0);   // 0.16 MW.1442
+        if ((cut || sbox) && st.mode !== 'xray' && !see && !isBanded && this.closedDef(def, g)) { f.userData.secStyle = ss ? (resolveStyle(this.model, ss.own, ss.tag)?.id || 0) : 0; f.userData.hatch = hatchOf(g, f.userData.secStyle); solids.push(f); }
+        if (m.back) { const b = new THREE.Mesh(g.faces, m.back); b.castShadow = false; b.receiveShadow = shade; parent.add(b); }
         // library materials (0.5 RC.7): textured in the shaded style of the open context; elsewhere drawn like other faces
-        const closed = (cut || sbox) && st.mode !== 'xray' && !see && this.closedDef(def, g);
+        const closed = (cut || sbox) && st.mode !== 'xray' && !see && !isBanded && this.closedDef(def, g);
         for (const x of g.mats || []) {
-          let textured = see ? null : x.id.startsWith('uv:') ? this.uvMaterial(x.id) : active && st.mode === 'shaded' ? this.textures?.material(x.id) : null;
-          if (!see && def.maps && this.mapMaterial && !x.id.startsWith('uv:') && (textured || (x.id === 'bake:' && active && st.mode === 'shaded'))) textured = this.mapMaterial(textured, def.maps);   // 0.14 MW.596, MW.633: baked normal and occlusion pictures (no material = a plain face)
+          let textured = see ? null : x.id.startsWith('uv:') ? this.uvMaterial(x.id) : active && surfaced ? this.textures?.material(x.id, st.mode === 'realistic' && !!this.real) : null;
+          if (!see && def.maps && this.mapMaterial && !x.id.startsWith('uv:') && (textured || (x.id === 'bake:' && active && surfaced))) textured = this.mapMaterial(textured, def.maps);   // 0.14 MW.596, MW.633: baked normal and occlusion pictures (no material = a plain face)
           const tm = new THREE.Mesh(x.geometry, textured ? (x.tinted ? this.tintedMaterial(textured) : textured) : m.front);
-          tm.castShadow = st.shadows && !see; tm.receiveShadow = st.shadows && !see;
+          if (ghost || see) tm.userData.noCover = true;
+          tm.castShadow = shade && !see; tm.receiveShadow = shade && !see;
           parent.add(tm);
           if (closed) { tm.userData.secStyle = ss ? (resolveStyle(this.model, ss.own, ss.tag)?.id || 0) : 0; tm.userData.hatch = hatchOf(g, tm.userData.secStyle); solids.push(tm); }
           const bm = textured ? m.texBack : m.back;
-          if (bm) { const b = new THREE.Mesh(x.geometry, bm); b.castShadow = false; b.receiveShadow = st.shadows; parent.add(b); }
+          if (bm) { const b = new THREE.Mesh(x.geometry, bm); b.castShadow = false; b.receiveShadow = shade; parent.add(b); }
         }
         if (this.fur && def.fur && st.mode !== 'xray' && !see) for (const o of this.fur(def, st)) { parent.add(o); decorated = true; }
-        if (this.decals && st.mode === 'shaded' && !see) for (const o of this.decals(def, path)) { o.receiveShadow = st.shadows; parent.add(o); decorated = true; }   // 0.7 MT.6
+        if (this.decals && surfaced && !see) for (const o of this.decals(def, path)) { o.receiveShadow = shade; parent.add(o); decorated = true; }   // 0.7 MT.6
       }
       if (own && (st.edges || st.mode === 'wire' || cutter)) parent.add(new THREE.LineSegments(g.edges, m.edge));
       if (own && u.softDashed && !u.present) { const dg = this.dashedOf(g); if (dg) parent.add(new THREE.LineSegments(dg, this.dashMaterial(!active || ghost))); }
@@ -843,11 +912,12 @@ export class View3D {
         (this.defGroups.get(inst.def) || this.defGroups.set(inst.def, []).get(inst.def)).push(grp);
         parent.add(grp);
         addDef(d, grp, [...path, iid], depth + 1, inst.color || dflt, mmul4(wm, inst.m), ghost || !!inst.hidden,
-          cut && (inst.secStyle || inst.tag || ss) ? { own: inst.secStyle || ss?.own, tag: (inst.tag && tagStyleId(this.model, inst.tag)) || ss?.tag } : null);
+          cut && (inst.secStyle || inst.tag || ss) ? { own: inst.secStyle || ss?.own, tag: (inst.tag && tagStyleId(this.model, inst.tag)) || ss?.tag } : null, assignOf(d, inst));
       }
     };
     addDef(this.model.root, this.root, [], 0);
     this.bb = box;
+    if (banded.length) this.addBands(banded, !!u.present);   // 0.16 MW.1442
     if (cut && solids.length) this.addCaps(solids, cut, !!u.present);
     else if (sbox && solids.length) {   // one cap per box face: each cap is cut by the other five planes, so it cannot leak outside the box
       const fs = boxFaces(sbox);
@@ -944,12 +1014,53 @@ export class View3D {
   }
 
   /**
+   * 0.16 MW.1442: the caps of the layered solids: each layer a mesh of its own, filled or hatched as its material (what a build-up
+   * without Rest leaves over takes the solid's own material), and a line where one layer meets the next, half the outline's weight.
+   */
+  addBands(banded, present) {
+    const sh = this.model.sectionHatch, bb = this.bb, diag = bb ? dist(bb.min, bb.max) : 10;
+    const mesh = (tri, mat, order) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3));
+      const o = new THREE.Mesh(geo, mat);
+      o.renderOrder = order; o.frustumCulled = false; o.userData.cap = true; o.userData.noCover = true;
+      this.root.add(o);
+      return o;
+    };
+    for (const { caps, sty, mat } of banded) {
+      for (const c of caps) {
+        let dark = false;
+        for (const b of c.bands) {
+          const h = hatchFor(sh, b.iv.material || mat, libMaterial);
+          const tri = [];
+          for (const p of b.polys) for (let i = 1; i + 1 < p.length; i++) tri.push(...p[0], ...p[i], ...p[i + 1]);
+          let m;
+          if (h) m = this.hatchCapMaterial(':band', null, [h.kind, h.color, h.scale], { n: c.n }, true);
+          else {
+            dark = true;
+            const fill = sty ? sty.fill : this.c.cap;
+            m = this.xmat('band:' + (sty ? fill : 'cap'), () => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+            m.color.set(fill);
+          }
+          mesh(tri, m, 60).userData.band = { layer: b.iv.layer, material: b.iv.material || mat, thickness: b.iv.thickness, kind: h ? h.kind : null };
+        }
+        if (!c.lines.length) continue;
+        const ink = sty?.outline || (dark ? HATCH_PAPER : HATCH_INK);
+        const m = this.xmat('bandline:' + ink, () => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+        m.color.set(ink);
+        mesh(ribbons(c.lines, c.n, ((sty ? sty.weight : 2) / 2) * diag / 1000), m, 61).userData.bandLine = true;
+      }
+    }
+  }
+
+  /**
    * 0.15 MW.417: the cap of a hatched cut. The hatch is drawn in the cap's own fragment shader from world position projected on the
    * cut plane (so it keeps its size in metres when you zoom, turns with the plane and does not swim): one program for every kind,
    * the kind, ink and scale are uniforms, one stencil pass and one cap per hatch group as before. WebGL only (the view has no other engine).
    */
-  hatchCapMaterial(pk, part, hatch, cut) {
-    const key = 'caphatch' + pk + ':' + hatch.join('|');
+  hatchCapMaterial(pk, part, hatch, cut, flat = false) {
+    // flat (0.16 MW.1442): a cap that is its own geometry (a layer's band), with no stencil; one per plane direction
+    const key = 'caphatch' + pk + ':' + hatch.join('|') + (flat ? ':' + cut.n.join(',') : '');
     const KIND = { solid: 1, diagonal: 2, crossed: 3, concrete: 4, brick: 5, wood: 6, insulation: 7, earth: 8 };
     const mat = this.xmat(key, () => {
       const u = { uKind: { value: 0 }, uInk: { value: new THREE.Color() }, uPaper: { value: new THREE.Color(HATCH_PAPER) }, uSp: { value: SPACING_M }, uAx: { value: new THREE.Vector3() }, uAy: { value: new THREE.Vector3() },
@@ -957,6 +1068,7 @@ export class View3D {
       const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, clippingPlanes: part ? part.others : null,
         stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp,
         polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      if (flat) m.stencilWrite = false;
       m.userData.hatch = u;
       m.customProgramCacheKey = () => 'cc-section-hatch';
       m.onBeforeCompile = (sh) => {
@@ -1055,7 +1167,11 @@ float ccInk(float kind, vec2 q) {
       this.xmat('floor').opacity = this.darkTheme ? 0.32 : 0.55;
       const strong = new THREE.LineSegments(segs(cut, fg.lines.length), this.xmat('floor0', () => new THREE.LineBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false })));
       this.xmat('floor0').color.set(this.c.ink2);
+      this.xmat('floor0').opacity = 0.9;   // MW.1551: fadeBelow thins it from here
       this.floorStep = fg.step; this.floorExtent = fg.extent;
+      this.floorAt = apply(am, [0, 0, 0]); this.floorUp = norm(sub(apply(am, [0, 0, 1]), this.floorAt));   // MW.1551: the grid's own side
+      for (const k of ['floor', 'floor0']) this.xmat(k).userData.full = this.xmat(k).opacity;
+      fine.userData.viewOnly = strong.userData.viewOnly = true;   // FX.1194: the grid is never in a picture of the view
       this.extras.add(fine, strong);
     } else { this.floorStep = 0; this.floorExtent = 0; }
     // guide lines
@@ -1083,7 +1199,37 @@ float ccInk(float kind, vec2 q) {
       sm.color.set(this.c.sel);
       const mesh = new THREE.Mesh(geo, sm);
       mesh.renderOrder = 5;
+      mesh.userData.selFill = true;   // put away while a color preview shows (paint-preview.js)
       this.extras.add(mesh);
+    }
+  }
+
+  /** MW.1729: the stored light adjustments (untrusted); applied at once. */
+  setLights(all) {
+    const next = cleanAllLights(all), sig = JSON.stringify(next);
+    if (sig === (this._lightSig || '{}')) return;
+    this._lightSig = sig;
+    this.lights3d = next;
+    this.updateLights();
+    this.invalidate();
+  }
+  /** Why the main light's direction is not the person's to set just now: 'sun' | 'realistic' | ''. */
+  lightsHeld() { return this.style.mode === 'realistic' && this.real ? 'realistic' : this.style.shadows ? 'sun' : ''; }
+  /** The lights whose direction is the person's: put where they belong for the camera about to draw (those fixed to the view travel with it). */
+  placeLights(tc) {
+    const a = this._aimed;
+    if (!a) return;
+    const { c, R } = a, m = tc?.matrixWorld.elements;
+    for (const [light, cfg] of a.list) {
+      const [x, y, z] = lightDirection(cfg.az, cfg.el);
+      let d;
+      if (cfg.follow === 'model') d = [x, -z, y];   // Z up: front is -Y, right is +X
+      else if (m) d = [m[0] * x + m[4] * y + m[8] * z, m[1] * x + m[5] * y + m[9] * z, m[2] * x + m[6] * y + m[10] * z];
+      else continue;
+      light.position.set(c[0] + d[0] * R * 3, c[1] + d[1] * R * 3, c[2] + d[2] * R * 3);
+      light.target.position.set(c[0], c[1], c[2]);
+      light.target.updateMatrixWorld();
+      light.updateMatrixWorld();
     }
   }
 
@@ -1103,6 +1249,19 @@ float ccInk(float kind, vec2 q) {
       this.sunLight.intensity = 1.4;
       this.hemi.intensity = 1.9;
     }
+    // MW.1729: the Light sources on top, as shares of the defaults (untouched = the numbers above). The safe view keeps its own light,
+    // Realistic keeps its own sun and sky.
+    const off = !!this.renderer.isCpuView, lit = off ? defaultsFor('model') : resolveLights('model', this.lights3d.model), base = defaultsFor('model');
+    this.sunLight.intensity *= lit.main.on ? lit.main.strength / base.main.strength : 0;
+    this.hemi.intensity *= lit.around.on ? lit.around.strength / base.around.strength : 0;
+    const held = this.lightsHeld(), aimed = [];
+    if (!off && !held && isAimed('model', lit, 'main')) aimed.push([this.sunLight, lit.main]);
+    for (const [name, light] of [['fill', this.fillLight], ['back', this.backLight]]) {
+      const l = lit[name], on = l.on && l.strength > 0 && held !== 'realistic';
+      light.visible = on; light.intensity = on ? l.strength : 0;
+      if (on) aimed.push([light, l]);
+    }
+    this._aimed = aimed.length ? { c, R, list: aimed } : null;
     this.sunLight.position.set(c[0] + dir[0] * R * 3, c[1] + dir[1] * R * 3, c[2] + dir[2] * R * 3);
     this.sunLight.target.position.set(c[0], c[1], c[2]);
     this.sunLight.target.updateMatrixWorld();
@@ -1110,13 +1269,45 @@ float ccInk(float kind, vec2 q) {
     const sc = this.sunLight.shadow.camera;
     sc.left = -R * 2; sc.right = R * 2; sc.top = R * 2; sc.bottom = -R * 2; sc.near = R * 0.1; sc.far = R * 7;
     sc.updateProjectionMatrix();
-    this.ground.visible = st.shadows && st.mode !== 'wire';
+    const real = st.mode === 'realistic' && !!this.real;
+    this.ground.visible = (st.shadows || real) && st.mode !== 'wire';
+    if (real) {
+      this.real.enter();
+      this.hemi.intensity = 0;   // the studio sky lights the model instead
+      this.real.place(c, R, dir, !st.shadows || this.sunInfo?.up !== false);
+    } else this.real?.leave();
     this.ground.position.set(c[0], c[1], bb ? bb.min[2] - 1e-3 : 0);
     this.ground.scale.set(R * 10, R * 10, 1);
+    // MW.1559: the render settings' Warmth colours the view's sun, Shadow softness widens its shadow's edge (50 and 6500 K: as ever)
+    const tune = this.lightTune?.(), soft = cleanSoftness(tune?.softness), sh = this.sunLight.shadow;
+    this.sunLight.color.setRGB(...warmthTint(cleanWarmth(tune?.warmth)));
+    this.placeLights(this.tcam);
+    sh.radius = soft <= 50 ? soft / 50 : 1 + (soft - 50) / 10;
+    const size = soft <= 50 ? 2048 : soft <= 75 ? 1024 : 512;   // a coarser map spreads the edge further
+    if (!real && sh.mapSize.x !== size) { sh.mapSize.set(size, size); sh.map?.dispose(); sh.map = null; }
+    if (this.real) this.real.coneScale = sunHalfAngle(soft, 2) / 2;
+    this.gl.dataset.sunSoftness = String(soft);
   }
 
-  /** 0.9 RH.1: draw the model from another camera (a saved camera's JSON) into a 2-D canvas of the same size; the overlay (axes, guides, selection) is not drawn. */
+  /**
+   * MW.1551: just before a frame is drawn with `cam`: from underneath, the ground's shadow fades by the setting (gone at 0 %)
+   * and the grid lines thin. Only opacities change; nothing is built again. The model and section fills are not touched.
+   */
+  fadeBelow(cam, percent) {
+    const z = cam.axes().z, dir = [-z[0], -z[1], -z[2]];   // from the eye into the scene
+    const amount = (up, at) => belowAmount(dir, up, cam.persp ? dot(sub(cam.eye, at), up) : null);
+    const g = belowFade(amount([0, 0, 1], [this.ground.position.x, this.ground.position.y, this.ground.position.z]), percent);
+    this.ground.material.opacity = 0.28 * g;
+    this.ground.material.visible = g > 0.001;
+    if (this.floorStep) {
+      const k = belowLines(amount(this.floorUp, this.floorAt), percent);
+      for (const n of ['floor', 'floor0']) { const m = this.xmat(n); m.opacity = m.userData.full * k; }
+    }
+  }
+
+  /** 0.9 RH.1: draw the model from another camera (a saved camera's JSON) into a 2-D canvas of the same size, then its guide points and selection (axes and guide lines are part of the scene). */
   renderPaneTo(json, ctx2d) {
+    this.real?.stop();
     const sc = this._paneCam || (this._paneCam = new Camera());
     sc.set(json); sc.setSize(this.w, this.h); sc.clip(this.radius || 20);
     const tc = this.tcam;
@@ -1125,10 +1316,13 @@ float ccInk(float kind, vec2 q) {
     tc.updateMatrixWorld(true);
     tc.projectionMatrix.fromArray(sc.proj());
     tc.projectionMatrixInverse.copy(tc.projectionMatrix).invert();
+    this.fadeBelow(sc, this.ui().gridBelow);   // MW.1551: each view by its own camera
+    this.placeLights(tc);
     this.renderer.render(this.scene, tc);
     const c = ctx2d.canvas, g = this.gl;
     if (c.width !== g.width || c.height !== g.height) { c.width = g.width; c.height = g.height; }
     ctx2d.drawImage(g, 0, 0);
+    drawPaneMarks(this, sc, ctx2d);
   }
   /** 0.14 MW.156: changes when what a view of the model shows has changed (a rebuild, a moved joint, a mesh or curve being edited). */
   sceneStamp() { return [this._gen || 0, this.model.version, this._moved || 0, this.meshEditState?.ver ?? '', this.curveEditState?.ver ?? ''].join('.'); }
@@ -1152,6 +1346,7 @@ float ccInk(float kind, vec2 q) {
    * display style `mode` ('' = the main view's), without the overlay. The main canvas is used and put back; call it before the main draw.
    */
   renderFloatTo(json, ctx2d, { w, h, pr = 1, mode = '' }) {
+    this.real?.stop();
     const r = this.renderer, g = this.gl, main = r.getPixelRatio();
     const W = Math.max(1, Math.round(w * pr)), H = Math.max(1, Math.round(h * pr));
     const sc = this._floatCam || (this._floatCam = new Camera());
@@ -1170,6 +1365,8 @@ float ccInk(float kind, vec2 q) {
     try {
       if (grow) r.setSize((Math.max(W, g.width) + 0.5) / main, (Math.max(H, g.height) + 0.5) / main, false);
       r.setViewport(0, 0, (W + 0.25) / main, (H + 0.25) / main);
+      this.fadeBelow(sc, this.ui().gridBelow);   // MW.1551
+      this.placeLights(tc);
       r.render(this.scene, tc);
       const c = ctx2d.canvas;
       if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
@@ -1182,9 +1379,10 @@ float ccInk(float kind, vec2 q) {
   }
   draw() {
     const t0 = this.onFrame ? performance.now() : 0;   // 0.13 MW.117: the Speed meter's hook; unset = one check
+    this.lightWatch?.frame();   // MW.1785: times frames while the view is turned or walked (the Light graphics offer)
     const u = this.ui();
     this.softCheck?.();   // 0.14 MW.237: the Soften preview follows a model that changed under it
-    const key = this.model.version + '|' + u.path.join('/') + '|' + JSON.stringify(this.style) + '|' + u.sel.map((s) => s.t + s.id).join(',') + '|' + this.c.bg + '|' + !!u.present + '|' + !!u.hideRest + '|' + !!u.showHidden + '|' + !!u.softDashed + '|' + (this.softRev || 0) + '|' + (this.seeCut?.sig || '');
+    const key = this.model.version + '|' + u.path.join('/') + '|' + JSON.stringify(this.style) + '|' + u.sel.map((s) => s.t + s.id).join(',') + '|' + this.c.bg + '|' + !!u.present + '|' + !!u.hideRest + '|' + !!u.showHidden + '|' + !!u.softDashed + '|' + (this.softRev || 0) + '|' + (this.seeCut?.sig || '') + '|' + (this.lightTune?.()?.softness ?? '') + ',' + (this.lightTune?.()?.warmth ?? '');
     if (key !== this.builtFor) { this.build(); this.builtFor = key; }
     if (this.meshEditState) this.buildMeshEdit();   // 0.7 MD.2: the mesh being edited
     if (this.curveEditState) this.buildCurveEdit();   // 0.7 MD.6: the curve being edited
@@ -1204,9 +1402,77 @@ float ccInk(float kind, vec2 q) {
     // Not while a section cut or box is on, in the wire or dashed looks, or for the object being edited.
     const lodBack = !this.clip.length && this.style.mode !== 'wire' && !u.softDashed
       ? this.lod?.apply((def) => (!!this.meshEditState && (def.mesh === this.meshEditState.mesh || def.shown === this.meshEditState.mesh)) || this.uvPreview?.defId === def.id) : null;
-    try { this.drawScene(tc); } finally { lodBack?.(); }
+    // 0.16: a color preview over the selection is in the picture only for this draw; no resting refinement draws over it
+    const preview = this.paintPv?.show(true);
+    this.fadeBelow(this.cam, u.gridBelow);   // MW.1551
+    try { this.drawScene(tc); if (preview) this.real?.stop(); } finally { if (preview) this.paintPv.show(false); lodBack?.(); }
+    if (this.dimHide && this.coverKey !== this.coverKeyNow()) this.coverLater();
     this.drawOverlay(u);
     this.onFrame?.(t0, performance.now());
+  }
+
+  // ---- MW.1168: the model covers dimensions and leader texts (dim-cover.js): one pass after the view rests, never inside a draw ----
+  coverKeyNow() {
+    const c = this.cam;
+    return [this.model.version, this.builtFor, c.eye, c.target, c.up, c.fov, c.persp, c.w, c.h, this.stereoOn(), this._moved || 0, this.lod?.drawn?.join('') || '', this.model.dims?.size || 0].join(';');
+  }
+  coverLater() {
+    clearTimeout(this._coverTimer);
+    this._coverTimer = setTimeout(() => { if (!this._raf && this.ensureCover()) this.invalidate(); }, 150);   // a draw already asked for = still moving; it asks again
+  }
+  /** Work the cover out now if the camera or the model changed since it was. → true when it was worked out. */
+  ensureCover() {
+    if (!this.dimHide) return false;
+    if (this.coverKey === this.coverKeyNow()) return false;
+    this.computeCover(true);
+    return true;
+  }
+  computeCover(shownLod = true) {
+    clearTimeout(this._coverTimer);
+    const t0 = performance.now(), dims = this.model.dims, st = this.style.mode;
+    this.coverKey = this.coverKeyNow();
+    const out = new Map();
+    this.dimCovers = out;
+    this.dimCoverStats = { dims: 0, rays: 0, ms: 0, skipped: 0, triangles: 0 };
+    // see-through looks hide nothing; the red and cyan view has two eyes of its own, so it shows everything
+    if (!dims?.size || st === 'wire' || st === 'xray' || this.stereoOn() || this.ui().dimsOn === false) return;
+    const u = this.ui();
+    // what is shown is what covers: the simpler copies of far-off heavy objects, where the view draws them
+    const lodBack = shownLod && !this.clip.length && !u.softDashed
+      ? this.lod?.apply((def) => (!!this.meshEditState && (def.mesh === this.meshEditState.mesh || def.shown === this.meshEditState.mesh)) || this.uvPreview?.defId === def.id) : null;
+    const items = [];
+    try {
+      this.root.updateMatrixWorld(true);
+      this.root.traverseVisible((o) => {
+        if (!o.isMesh || o.userData.cap || o.userData.noCover || o.material?.side === THREE.BackSide) return;
+        const a = o.geometry.attributes.position;
+        if (!a?.count) return;
+        items.push({ pos: a.array, index: o.geometry.index?.array || null, matrix: o.matrixWorld.elements, version: a.version, solid: 'secStyle' in o.userData });
+      });
+    } finally { lodBack?.(); }
+    const occ = new Occluders(items, this.clip.map((p) => ({ n: [p.normal.x, p.normal.y, p.normal.z], c: p.constant })));
+    const cam = this.cam, vp = cam.viewProj(), z = cam.axes().z;
+    const eye = cam.persp ? cam.eye : (p) => { const s = dot(sub(cam.eye, p), z); return [p[0] + z[0] * s, p[1] + z[1] * s, p[2] + z[2] * s]; };
+    const hit = (p) => {
+      const o = cam.persp ? cam.eye : eye(p), v = sub(p, o), n = Math.hypot(v[0], v[1], v[2]);
+      return n > 0 ? occ.hit(o, [v[0] / n, v[1] / n, v[2] / n], n - coverTolerance(n)) : Infinity;
+    };
+    const samples = (a, b) => { const s = this.seg(a, b, vp); return s ? Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) / 5 : 1; };
+    for (const [id, dm] of dims) {
+      if (performance.now() - t0 > 1000) { this.dimCoverStats.skipped++; continue; }   // the budget: what is left is drawn whole
+      const l = dimLayout(this.model, dm, cam, vp);
+      out.set(id, { sig: coverSig(l), ...coverOf(l, eye, hit, { samples }) });
+    }
+    this.dimCoverStats = { ...this.dimCoverStats, dims: out.size, rays: occ.rays, ms: performance.now() - t0, triangles: occ.items.reduce((s, it) => s + it.c.tree.n, 0) };
+    if (this.dimCoverStats.skipped) console.info('dimensions behind the model: ' + this.dimCoverStats.skipped + ' left whole (time limit)');
+  }
+  /** What is in the clear of dimension `id` as last worked out, or null (draw it whole). `l` = its layout, when at hand. */
+  coverFor(id, l = null) {
+    if (!this.dimHide) return null;
+    const c = this.dimCovers.get(id);
+    if (!c) return null;
+    const dm = l ? null : this.model.dims?.get(id);
+    return c.sig === coverSig(l || (dm && dimLayout(this.model, dm, this.cam))) ? c : null;
   }
 
   /**
@@ -1217,7 +1483,12 @@ float ccInk(float kind, vec2 q) {
   stereoOn() { return !!(this.stereo && this.stereo.on && this.cam.persp); }
   drawScene(tc) {
     this.underlay?.();   // MW.534: the map under the model follows its square (map-under-mc.js)
-    if (!this.stereoOn()) { this.renderer.render(this.scene, tc); return; }
+    this.placeLights(tc);   // MW.1729: lights fixed to the view
+    if (!this.stereoOn()) {
+      this.renderer.render(this.scene, tc); this.gfx?.drawn();
+      if (this.real?.on) this.real.rest(tc, this.cam.persp, this.c.bg);   // Realistic: refined once the view is still
+      return;
+    }
     const st = this.stereo, focus = this.cam.distance * (Number.isFinite(st.depth) && st.depth > 0 ? st.depth : 1);
     const eyes = stereoEyes(this.cam, { focus, eye: focus / 30 * (Number.isFinite(st.strength) ? st.strength : 1) });
     this.stereoPass ||= new StereoPass(THREE, this.renderer);
@@ -1231,9 +1502,11 @@ float ccInk(float kind, vec2 q) {
   png(scale = 1, type = 'image/png', quality = undefined) {   // i18n-ignore: a media type
     this.draw();
     const u = this.ui();
+    if (this.dimHide) { this.computeCover(false); this.coverKey = null; }   // MW.1168: pictures use the full geometry and are never behind; the screen's own result is worked out again after
+    let drawn = 0;   // viewImage draws twice: the picture, then the screen as it was (with its grid)
     return viewImage({
       renderer: this.renderer, scale, type, quality,
-      render: () => { const g = this.ghost; if (g) g.visible = false; try { this.drawScene(this.tcam); } finally { if (g) g.visible = true; } },   // MW.211: a picture never shows what Paste carries
+      render: () => { const g = this.ghost, off = drawn++ ? [] : this.extras.children.filter((o) => o.userData.viewOnly); if (g) off.push(g); for (const o of off) o.visible = false; try { if (this.real?.on && !this.stereoOn()) this.real.still(this.tcam, this.cam.persp, this.c.bg); else this.drawScene(this.tcam); } finally { for (const o of off) o.visible = true; } },   // MW.211: a picture never shows what Paste carries
       drawOverlay: (g, pr) => {
         const over = this.over, dpr = this.dpr, tmp = document.createElement('canvas');
         tmp.width = g.canvas.width; tmp.height = g.canvas.height;
@@ -1395,7 +1668,11 @@ float ccInk(float kind, vec2 q) {
     // guide points
     if (u.guidesOn !== false && !u.present) for (const gp of this.model.guides.values()) if (gp.kind === 'point') this.cross(g, this.cam.project(gp.p, vp), this.c.ink2);
     // dimensions (on top of everything: they are notes about the model)
-    if (u.dimsOn !== false) for (const dm of this.model.dims?.values() || []) this.drawDim(g, dimLayout(this.model, dm, this.cam, vp), this.c.ink, 1.25);
+    if (u.dimsOn !== false) for (const [id, dm] of this.model.dims || []) {
+      const l = dimLayout(this.model, dm, this.cam, vp), cv = this.coverFor(id, l);   // MW.1168: a selected one is drawn again, whole, with the selection
+      if (this.dimHide && !cv && this.dimCovers.get(id)) { this.coverKey = null; this.coverLater(); }   // it moved since the last pass
+      this.drawDim(g, l, this.c.ink, 1.25, cv);
+    }
     // 0.14 MW.466: pinned sizes of the placements in the open context (notes, like dimensions: no geometry, nothing snaps to them)
     this.pinHits = [];
     if (u.pinsOn !== false) this.drawPins(g, ctx, vp, u);
@@ -1407,10 +1684,12 @@ float ccInk(float kind, vec2 q) {
     if (!u.present && this.drawExtra) this.drawExtra(g, (p) => this.cam.project(p, vp), this.c);
     // selection
     if (!u.present) this.drawSel(g, u.sel, ctx, line, this.c.sel, 2.5, false, true);
+    if (!u.present && !this.toPicture && this.paintPv?.on) this.drawSel(g, this.paintPv.faces, ctx, line, this.c.sel, 2, true);   // while a color preview shows, selected faces keep an outline
     // the Line up card's one shape that stays: its box again, thicker, in a second colour
     if (!u.present && u.anchor != null) this.drawSel(g, [{ t: 'i', id: u.anchor }], ctx, (a, b, color) => line(a, b, color, 3.5), this.c.magenta || this.c.section, 3.5);
     // presentation view: a tool's own preview still draws (so drawing works), its inference marks and tips do not
     const o = u.present && u.overlay ? { ...u.overlay, marker: null, tip: null, hover: null } : u.overlay;
+    if (!this.toPicture) this.paneDrawn = null;
     if (!o) return;
     // a tool's preview: ends are plain world points ({kind: 'ang', o, a, b, off}, {kind: 'rad'|'dia', c: {p, r, n}, off}, or {a, b, off})
     if (o.section) this.drawSection(g, sectionLayout(this.model, o.section), this.c.sel, 1.5, vp, true);
@@ -1427,6 +1706,7 @@ float ccInk(float kind, vec2 q) {
       g.globalAlpha = 1;
     }
     if (o.poly) for (let i = 0; i < o.poly.length; i++) line(o.poly[i], o.poly[(i + 1) % o.poly.length], o.polyKind ? this.color(o.polyKind) : this.c.ink, 1.5);
+    if (o.pane && !this.toPicture && !u.present) this.drawPane(g, o.pane, vp, line);
     for (const l of o.lines || []) line(l.a, l.b, this.color(l.kind), l.dash ? 1.25 : 2, l.dash ? [6, 4] : null);
     for (const p of o.points || []) this.cross(g, this.cam.project(p, vp), this.c.ink2);
     // a curve's points while it is edited (M27): squares, the one under the pointer filled
@@ -1477,29 +1757,31 @@ float ccInk(float kind, vec2 q) {
     }
   }
   /** A dimension: extension lines, the dimension line with ticks at its ends, and its length in a box. */
-  drawDim(g, l, color, width) {
+  drawDim(g, l, color, width, cv = null) {   // cv (MW.1168): what is in the clear; null = the whole dimension
     const vp = this.cam.viewProj();
     g.setLineDash([]); g.strokeStyle = color; g.lineWidth = width;
-    if (l.kind === 'rad' || l.kind === 'dia' || l.kind === 'ang') { this.drawDimRound(g, l, color, width, vp); return; }
-    if (l.kind === 'lead') { this.drawLeader(g, l, color, width); return; }
-    for (const [p, q] of [[l.pa, l.qa], [l.pb, l.qb]]) {
-      const s = this.seg(p, q, vp);
+    if (l.kind === 'rad' || l.kind === 'dia' || l.kind === 'ang') { this.drawDimRound(g, l, color, width, vp, cv); return; }
+    if (l.kind === 'lead') { this.drawLeader(g, l, color, width, cv); return; }
+    for (const [i, [p, q]] of [[l.pa, l.qa], [l.pb, l.qb]].entries()) for (const [t0, t1] of cv ? cv.lines[i] : WHOLE) {
+      const s = this.seg(t0 > 0 ? lerp3(p, q, t0) : p, t1 < 1 ? lerp3(p, q, t1) : q, vp);
       if (!s) continue;
       // a small gap at the measured point, and a short run past the dimension line
       const dx = s[1][0] - s[0][0], dy = s[1][1] - s[0][1], n = Math.hypot(dx, dy);
       if (n < 1) continue;
-      const ux = dx / n, uy = dy / n, gap = Math.min(4, n / 3);
-      g.beginPath(); g.moveTo(s[0][0] + ux * gap, s[0][1] + uy * gap); g.lineTo(s[1][0] + ux * 5, s[1][1] + uy * 5); g.stroke();
+      const ux = dx / n, uy = dy / n, gap = t0 > 0 ? 0 : Math.min(4, n / 3), past = t1 < 1 ? 0 : 5;
+      g.beginPath(); g.moveTo(s[0][0] + ux * gap, s[0][1] + uy * gap); g.lineTo(s[1][0] + ux * past, s[1][1] + uy * past); g.stroke();
     }
     if (!l.A || !l.B) return;
     const s = this.seg(l.qa, l.qb, vp);
     if (!s) return;
-    g.beginPath(); g.moveTo(s[0][0], s[0][1]); g.lineTo(s[1][0], s[1][1]); g.stroke();
+    if (cv) this.strokeRuns(g, l.qa, l.qb, cv.lines[2], vp);
+    else { g.beginPath(); g.moveTo(s[0][0], s[0][1]); g.lineTo(s[1][0], s[1][1]); g.stroke(); }
     // architectural ticks: short slashes at 45° across each end
     const dx = s[1][0] - s[0][0], dy = s[1][1] - s[0][1], n = Math.hypot(dx, dy) || 1;
     const tx = (dx - dy) / n * 4.5, ty = (dy + dx) / n * 4.5;
     g.lineWidth = width + 0.75;
-    for (const e of s) { g.beginPath(); g.moveTo(e[0] - tx, e[1] - ty); g.lineTo(e[0] + tx, e[1] + ty); g.stroke(); }
+    for (const [i, e] of s.entries()) if (!cv || cv.tips[i]) { g.beginPath(); g.moveTo(e[0] - tx, e[1] - ty); g.lineTo(e[0] + tx, e[1] + ty); g.stroke(); }
+    if (cv && !cv.text) return;
     const text = formatLength(l.L, this.model.units), b = dimTextBox(l.M, text);
     // i18n-ignore: CSS, selector, class name or search keywords: no words a person reads (words-11)
     g.font = `600 ${dimTextSize()}px Archivo, system-ui, sans-serif`;
@@ -1543,22 +1825,39 @@ float ccInk(float kind, vec2 q) {
     return null;
   }
   /** 0.14 MW.416: Leader text: the line from its point to the words, the end mark at the point, the words in a box facing the viewer. */
-  drawLeader(g, l, color, width) {
+  drawLeader(g, l, color, width, cv = null) {
     if (!l.A || !l.B) return;
     const text = l.text || '', b = dimTextBox(l.B, text);
     g.setLineDash([]); g.strokeStyle = color; g.fillStyle = color; g.lineWidth = width;
-    g.beginPath(); g.moveTo(l.A[0], l.A[1]); g.lineTo(l.B[0], l.B[1]); g.stroke();
+    if (cv) this.strokeRuns(g, l.pa, l.T, cv.lines[0], this.cam.viewProj());
+    else { g.beginPath(); g.moveTo(l.A[0], l.A[1]); g.lineTo(l.B[0], l.B[1]); g.stroke(); }
     const dx = l.B[0] - l.A[0], dy = l.B[1] - l.A[1], n = Math.hypot(dx, dy);
-    if (l.end === 'dot') { g.beginPath(); g.arc(l.A[0], l.A[1], 3.5, 0, Math.PI * 2); g.fill(); }
-    else if (l.end !== 'none' && n >= 1) {
+    const tip = !cv || cv.tips[0];
+    if (l.end === 'dot') { if (tip) { g.beginPath(); g.arc(l.A[0], l.A[1], 3.5, 0, Math.PI * 2); g.fill(); } }
+    else if (tip && l.end !== 'none' && n >= 1) {
       const ux = dx / n, uy = dy / n;
       g.beginPath(); g.moveTo(l.A[0], l.A[1]); g.lineTo(l.A[0] + ux * 11 - uy * 4, l.A[1] + uy * 11 + ux * 4); g.lineTo(l.A[0] + ux * 11 + uy * 4, l.A[1] + uy * 11 - ux * 4); g.closePath(); g.fill();
     }
     // i18n-ignore: CSS, selector, class name or search keywords: no words a person reads (words-11)
+    if (cv && !cv.text) return;
     g.font = `600 ${dimTextSize()}px Archivo, system-ui, sans-serif`;
     g.fillStyle = this.c.bg; g.fillRect(b.x, b.y, b.w, b.h);
     g.lineWidth = 1; g.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
     g.fillStyle = color; g.textAlign = 'center'; g.fillText(text, l.B[0], b.y + b.h * 0.7); g.textAlign = 'start';
+  }
+  /** The see-through pane at a caught height ({quad, cuts}), in the accent colour: a light fill, a thin edge and the lines where
+   *  it cuts the objects. An overlay mark only: never in a picture, a render, presentation view or a sheet. */
+  drawPane(g, pane, vp, line) {
+    this.paneDrawn = null;
+    const S = pane.quad.map((p) => this.cam.project(p, vp));
+    if (S.some((x) => !x)) return;
+    g.save(); g.setLineDash([]);
+    g.beginPath(); S.forEach((s, i) => (i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]))); g.closePath();
+    g.globalAlpha = 0.15; g.fillStyle = this.c.sel; g.fill(); g.globalAlpha = 0.7; g.strokeStyle = this.c.sel; g.lineWidth = 1; g.stroke();
+    g.globalAlpha = 1;
+    for (const c of pane.cuts) line(c.slice(0, 3), c.slice(3), this.c.sel, 1.5);
+    g.restore();
+    this.paneDrawn = { quad: pane.quad, screen: S.map((s) => [s[0], s[1]]), cuts: pane.cuts.length };   // tests read what was drawn
   }
   /** A section plane's outline, its four arrows (toward the side it cuts away) and a light fill. */
   drawSection(g, l, color, width, vp, dashed = false) {
@@ -1580,23 +1879,32 @@ float ccInk(float kind, vec2 q) {
     }
   }
   /** A radius, diameter or angle dimension (0.4 M5): its lines and arc, filled arrowheads, and its text in a box. */
-  drawDimRound(g, l, color, width, vp) {
+  /** The runs of a world segment a → b that are in the clear, stroked in the current look. */
+  strokeRuns(g, a, b, runs, vp) {
+    for (const [t0, t1] of runs) {
+      const s = this.seg(lerp3(a, b, t0), lerp3(a, b, t1), vp);
+      if (!s) continue;
+      g.beginPath(); g.moveTo(s[0][0], s[0][1]); g.lineTo(s[1][0], s[1][1]); g.stroke();
+    }
+  }
+  drawDimRound(g, l, color, width, vp, cv = null) {
     const P = (p) => this.cam.project(p, vp);
     const path = (pts) => { const s = pts.map(P); if (s.some((x) => !x)) return; g.beginPath(); g.moveTo(s[0][0], s[0][1]); for (const q of s.slice(1)) g.lineTo(q[0], q[1]); g.stroke(); };
     g.lineWidth = Math.max(1, width - 0.5);
-    for (const [a, b] of l.lines) path([a, b]);
+    const seg = cv ? coverLines(l) : null, n0 = l.lines.length;
+    for (const [i, [a, b]] of l.lines.entries()) { if (cv) this.strokeRuns(g, a, b, cv.lines[i], vp); else path([a, b]); }
     g.lineWidth = width;
-    if (l.arc?.length) path(l.arc);
+    if (l.arc?.length) { if (cv) for (let i = n0; i < seg.length; i++) this.strokeRuns(g, seg[i][0], seg[i][1], cv.lines[i], vp); else path(l.arc); }
     g.fillStyle = color;
-    for (const [tip, from] of l.arrows) {
+    for (const [i, [tip, from]] of l.arrows.entries()) {
       const A = P(tip), B = P(from);
-      if (!A || !B) continue;
+      if (!A || !B || (cv && !cv.tips[i])) continue;
       const dx = B[0] - A[0], dy = B[1] - A[1], n = Math.hypot(dx, dy);
       if (n < 1) continue;
       const ux = dx / n, uy = dy / n, k = 9, h = 3.2;
       g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(A[0] + ux * k - uy * h, A[1] + uy * k + ux * h); g.lineTo(A[0] + ux * k + uy * h, A[1] + uy * k - ux * h); g.closePath(); g.fill();
     }
-    if (!l.M) return;
+    if (!l.M || (cv && !cv.text)) return;
     const text = dimText(l, (m) => formatLength(m, this.model.units)), b = dimTextBox(l.M, text);
     // i18n-ignore: CSS, selector, class name or search keywords: no words a person reads (words-11)
     g.font = `600 ${dimTextSize()}px Archivo, system-ui, sans-serif`;
@@ -1699,7 +2007,7 @@ float ccInk(float kind, vec2 q) {
       }
     }
   }
-  snapshot() { this.draw(); return this.gl.toDataURL('image/png'); }
+  snapshot() { this.paintPv?.drop(); this.draw(); return this.gl.toDataURL('image/png'); }
 }
 
 function mmul4(a, b) {

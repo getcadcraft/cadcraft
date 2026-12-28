@@ -15,6 +15,7 @@ Shortcuts are shown for your computer. On a Mac, every {{key:Mod}} shortcut belo
 | Any letter, digit or symbol | Goes to the command line, wherever the pointer is, unless a box in a panel has the cursor |
 | {{key:Enter}} | Sends what you typed. On an empty prompt: repeats the last command, ends a command, finishes a selection, or accepts the default in `<…>` |
 | {{key:Space}} | Same as {{key:Enter}}, except while CadCraft asks for text (text, block names, dimension text), where it types a space |
+| {{key:Space}} or {{key:Enter}} on a clicked grip | Steps the grip through Stretch, Move, Rotate, Scale and Mirror (in the lab). See [Grips and properties](topic:grips-and-properties) |
 | {{key:Esc}} | Cancels the command. With no command running: cancels a grip move or a selection box, then clears the selection |
 | {{key:Tab}} | Accepts the suggested command shown to the right of the command line. With nothing typed and the pointer over overlapping objects: highlights the next one there (click to pick it) |
 | {{key:Up}} {{key:Down}} | With a list of commands open above the command line: marks the next or previous command in it ({{key:Enter}} then runs the marked one). Otherwise steps through the lines you typed before (the last 100) |
@@ -154,3 +155,5 @@ Move is the command `MOVE` (key {{key:M}}): pick the objects, then a base point 
 While the working card is on screen, {{key:Esc}} does what its Stop button does: it stops that job (the newest card, if several are up). It does nothing to a card that has no Stop button, and a text box or a dialog that has the focus keeps its own {{key:Esc}}. Work that never opens the card is not covered.
 
 Some long jobs that run in the background, such as reading a Revit or STEP file with its add-on, also have a {{ui:Hide}} button on the card. Press it to keep working: the card becomes a small pill at the bottom right that says how many jobs run, with the newest one's name and progress. Press the pill (or reach it with {{key:Tab}} and press {{key:Enter}}) to list the jobs, each with {{ui:Stop}} where it can be stopped, and {{ui:Show}} to bring its card back. {{key:Esc}} closes the list and never stops a hidden job. When a hidden job ends, is stopped or fails, a short note says so, and the sound for long jobs plays if you turned it on in Settings. A job that needs the whole window has no {{ui:Hide}}.
+
+Your keys can also be saved and read as a plain text list: see [Menus, keys and mouse](topic:menus-keys-and-mouse).

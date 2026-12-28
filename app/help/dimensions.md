@@ -12,6 +12,8 @@ A dimensioned room: overall width and height, a string of dimensions along one w
 
 Before you start, read [Set dimension sizes](topic:dimension-settings) if your drawing is large: dimension text is 2.5 drawing units tall by default, which is tiny in a drawing measured in millimeters. For the steps below, type `DIMSCALE`, press {{key:Enter}}, type `50` and press {{key:Enter}} first.
 
+For a geometric tolerance (a feature control frame) use {{cmd:TOLERANCE}}: see [Geometric tolerances](topic:tolerances).
+
 ## Where the dimension tools are
 
 With the CadCraft menu style (the one CadCraft starts with), the dimension tools are in the toolbar above the drawing, in the {{ui:Annotate}} group: {{ui:Linear}}, {{ui:Aligned}}, {{ui:Angle}}, {{ui:Radius}} and {{ui:Diameter}}. The group's {{ui:More}} menu has {{ui:Continue dimension}} and {{ui:Baseline dimension}}. Hold the pointer over a button to see what it does.
@@ -53,6 +55,8 @@ Press {{key:Enter}} at the first prompt instead of picking a point, then click a
 :::
 
 ## Continue: a string of dimensions
+
+**Continuous dimensions.** {{cmd:DIMLINEAR}} and {{cmd:DIMALIGNED}} make one dimension at a time. To have them go on, click {{ui:Continuous: off}} at their first prompt or at the dimension line prompt (or type `C`); it reads {{ui:Continuous: on}}. After the first dimension, click the next point, and the next; {{key:Enter}} finishes and `U` takes the last one back. The setting is remembered on this computer until you switch it off the same way.
 
 {{cmd:DIMCONTINUE}} ({{ui:Annotate}} › {{ui:More}} › {{ui:Continue dimension}}, or `DCO`) carries on from the last linear or aligned dimension you made, each new one starting where the last one ended.
 
@@ -141,6 +145,8 @@ To change an existing dimension:
 ## Dimensions follow the geometry
 
 A dimension remembers its points. Drag one of its grips, or move, rotate or scale it with the objects it measures, and it measures again. If you stretch the geometry without moving the dimension, the dimension does not follow: it keeps its own points.
+
+Ties between dimensions and objects that another CAD program wrote into a DWG are kept when you save it again as DWG (to the same group of versions: 2000–2004, or 2007 and later), for every dimension that, with the objects it measures, you did not change. The save says how many were not kept. A DXF save does not carry the ties of a drawing opened from a DWG.
 
 ## Break a dimension where it crosses something
 

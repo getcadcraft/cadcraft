@@ -19,6 +19,8 @@
  * block, so they take the multileader's own (walk.js expands it the way it expands a dimension).
  */
 
+import { leaderFrame, fcfGeometry } from './fcf.js';   // MW.1342: a leader that carries a feature control frame (`tol`)
+
 export const MLEADER_DEFAULTS = Object.freeze({ asz: 2.5, dogleg: 2.5, gap: 1 });
 
 /** The style with every size, and the text height (falls back to the arrow size). */
@@ -90,7 +92,9 @@ export function leaderGeometry(e) {
     }
   });
   const bp = blockPlace(e);
-  if (bp) {   // ORS.15: block content (walk.js and geom.js expand the reference like any other)
+  if (e.tol?.s) {   // MW.1342: a feature control frame at the leader's end
+    out.push(...fcfGeometry(leaderFrame(e, L.end)));
+  } else if (bp) {   // ORS.15: block content (walk.js and geom.js expand the reference like any other)
     out.push({ ...base, type: 'insert', block: e.blk.name, x: bp.x, y: bp.y, sx: bp.sx, sy: bp.sx, rot: 0, ...(e.blk.attrs && Object.keys(e.blk.attrs).length ? { attrs: e.blk.attrs } : {}) });
   } else if (String(e.s ?? '').trim()) {
     const h = e.h > 0 ? e.h : st.asz;
@@ -104,6 +108,7 @@ export function leaderGeometry(e) {
 export function leaderExtrasTx(e, P, k) {
   const o = {};
   if (Array.isArray(e.more)) o.more = e.more.map((l) => l.map((p) => P(p.x, p.y)));
+  if (e.tol) o.tol = { ...e.tol, st: { ...(e.tol.st || {}), scale: (e.tol.st?.scale || 1) * k } };
   if (e.blk) o.blk = { ...e.blk, sx: (e.blk.sx > 0 ? e.blk.sx : 1) * k, dx: (e.blk.dx || 0) * k, dy: (e.blk.dy || 0) * k };
   return o;
 }

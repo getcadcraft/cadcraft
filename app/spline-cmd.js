@@ -30,7 +30,7 @@ const nearest = (list, p) => { let bi = -1, bd = Infinity; list.forEach((q, i) =
 def('SPLINE', ['SPL'], async (c) => {
   let method = c.engine.splineMethod || 'F', degree = c.engine.splineDegree || 3;
   const pts = [];
-  let closed = false;
+  let closed = false, z = 0, zSaid = false;   // s-3341: a spline lies flat, at the first point's height
   const build = (extra = []) => {
     const all = [...pts, ...extra];
     if (method === 'F') return all.length >= 2 ? S.fitSpline(all, { closed: closed && extra.length === 0, degree: 3 }) : null;
@@ -49,6 +49,7 @@ def('SPLINE', ['SPL'], async (c) => {
     }
     if (first.option === 'O') { await fromObjects(c); return; }
     pts.push(P(first));
+    z = first.z || 0;
     break;
   }
   c.engine.lastPoint = pts[0];
@@ -60,6 +61,7 @@ def('SPLINE', ['SPL'], async (c) => {
     if (p.option === 'U') { if (pts.length > 1) pts.pop(); continue; }
     if (p.option === 'C') { closed = true; break; }
     if (dist(pts[pts.length - 1], p) < 1e-12) continue;
+    if (p.z !== undefined && Math.abs(p.z - z) > 1e-12 && !zSaid) { zSaid = true; c.print(t('cmd.point3.elevation')); }
     pts.push(P(p));
   }
   let st = null, et = null;
@@ -74,8 +76,14 @@ def('SPLINE', ['SPL'], async (c) => {
     c.preview(null);
   }
   const e = method === 'F' ? S.fitSpline(pts, { closed, st, et, degree: 3 }) : S.cvSpline(pts, { degree, closed });
-  if (!e) { c.print(t('cmd.spline.few')); return; }
-  c.add(ent(c, e));
+  if (!e) {
+    // s-3341: the typed points are never thrown away: a curve that cannot be worked out goes in as a polyline through them
+    if (pts.length < 2 || pts.length <= (method === 'F' ? 2 : degree)) { c.print(t('cmd.spline.few')); return; }
+    c.add(ent(c, { type: 'poly', closed, pts: pts.map((p) => ({ ...p, b: 0 })), ...(z ? { z } : {}) }));
+    c.print(t('cmd.spline.askept', { n: pts.length }));
+    return;
+  }
+  c.add(ent(c, { ...e, ...(z ? { z } : {}) }));
   c.print(t('cmd.spline.made', { kind: t(method === 'F' ? 'cmd.spline.fit' : 'cmd.spline.cv'), n: pts.length }));
 }, { help: () => t('cmd.spline.help') });
 

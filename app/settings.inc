@@ -21,6 +21,7 @@
  *   autocomplete  drawing autocomplete: ghost geometry from the drawing's own patterns, Tab accepts (default; 0.8 EG.54) / off
  *   solveDrag  constrained geometry follows in the preview while you drag: on (default) / off (MW.530)
  *   selTotals  the selection's length and area in the status bar: on (default) / off (0.6 DF.4)
+ *   wsSwitch   the layout switcher on the status bar: off (default) / on (wsswitch.js)
  *   tabs       sheet tabs: full names (default) / sheet numbers only (WL.9; the number from the open sheet set, else the
  *              name's first word when it reads like one; the tooltip keeps the whole name)
  *   My tools   buttons of your own (mytools-ui.js; localStorage cadcraft.mytools): list, add / edit / delete, export and
@@ -69,6 +70,15 @@
   <p class="shell-hint-text"><?= Lang::e('set.typedcoords.hint') ?></p>
   <p class="shell-hint-text"><?= Lang::e('set.typedcoords.followhint') ?></p>
 </fieldset>
+<?php /* s-3269: the dynamic input fields after the first point (dynin.js; DYNPIFORMAT) */ ?>
+<fieldset data-sec-group="keys" class="shell-set">
+  <legend><?= Lang::e('set.dynformat') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('set.dynformat') ?>">
+    <label><input type="radio" name="ccDynFormat" value="polar"> <i class="bi bi-rulers" aria-hidden="true"></i> <?= Lang::e('set.dynformat.polar') ?></label>
+    <label><input type="radio" name="ccDynFormat" value="xy"> <i class="bi bi-grid-3x3" aria-hidden="true"></i> <?= Lang::e('set.dynformat.xy') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.dynformat.hint') ?></p>
+</fieldset>
 <?php /* FX.842: Enter on part of a command name (cmdmatch.js; cadcraft.js settings.cmdMatch) */ ?>
 <fieldset data-sec-group="keys" class="shell-set" data-cc-cmdmatch-set>
   <legend><?= Lang::e('set.cmdmatch') ?></legend>
@@ -95,6 +105,18 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('keylayout.keypad.hint') ?></p>
 </fieldset>
+<?php /* MW.1403: what draws the drawing (gfx-choice.js): the same choice as About's Safe graphics and GLCARD; the lines under it are filled by cadcraft.js */ ?>
+<fieldset data-sec-group="screen" class="shell-set" data-cc-drawnby-set>
+  <legend><?= Lang::e('drawnby.legend') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('drawnby.legend') ?>">
+    <label><input type="radio" name="ccDrawnBy" value="auto"> <i class="bi bi-magic" aria-hidden="true"></i> <?= Lang::e('drawnby.auto') ?></label>
+    <label><input type="radio" name="ccDrawnBy" value="card"> <i class="bi bi-gpu-card" aria-hidden="true"></i> <?= Lang::e('drawnby.card') ?></label>
+    <label><input type="radio" name="ccDrawnBy" value="plain"> <i class="bi bi-brush" aria-hidden="true"></i> <?= Lang::e('drawnby.plain') ?></label>
+  </div>
+  <p class="shell-hint-text" role="status" data-cc-drawnby-now hidden></p>
+  <p class="shell-hint-text" role="status" data-cc-drawnby-slow hidden><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> <?= Lang::e('drawnby.slow') ?></p>
+  <p class="shell-hint-text"><?= Lang::e('drawnby.hint') ?></p>
+</fieldset>
 <?php /* MW.960: the graphics card draws the texts (gltext.js); CARDTEXT 1 / 0 */ ?>
 <fieldset data-sec-group="screen" class="shell-set" data-cc-textcard-set>
   <legend><?= Lang::e('textcard.legend') ?></legend>
@@ -103,6 +125,7 @@
     <label><input type="radio" name="ccTextCard" value="off"> <i class="bi bi-slash-circle" aria-hidden="true"></i> <?= Lang::e('textcard.off') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('textcard.hint') ?></p>
+  <p class="shell-hint-text" data-cc-textcard-off hidden><?= Lang::e('drawnby.textcard-off') ?></p>
 </fieldset>
 <?php /* ORS2.7: a decimal comma for typed values (decimalcomma.js); off by default */ ?>
 <fieldset data-sec-group="keys" class="shell-set" data-cc-decimalcomma-set>
@@ -172,6 +195,15 @@
     <label><input type="radio" name="ccPointer" value="off"> <i class="bi bi-plus-lg" aria-hidden="true"></i> <?= Lang::e('set.pointer.off') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.pointer.hint') ?></p>
+</fieldset>
+<fieldset data-sec-group="pointer" class="shell-set" data-numpad-set>
+  <legend><?= Lang::e('numpad.set.legend') ?></legend>
+  <select class="select-cc" data-cc-numpad aria-label="<?= Lang::e('numpad.set.legend') ?>">
+    <option value="auto"><?= Lang::e('numpad.set.auto') ?></option>
+    <option value="always"><?= Lang::e('numpad.set.always') ?></option>
+    <option value="never"><?= Lang::e('numpad.set.never') ?></option>
+  </select>
+  <p class="shell-hint-text"><?= Lang::e('numpad.set.hint') ?></p>
 </fieldset>
 <?php /* ORS.20: the offset crosshair for fingers (touch-crosshair-ui.js reads and writes these; kept in this browser) */ ?>
 <fieldset data-sec-group="pointer" class="shell-set" data-touch-crosshair-set>
@@ -266,6 +298,15 @@
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.seltotals.hint') ?></p>
 </fieldset>
+<?php $__wsw = static function (string $k, string $en): string { $v = Lang::t($k); return e($v === $k ? $en : $v); };   /* English until the language file has the key */ ?>
+<fieldset data-sec-group="select" class="shell-set">
+  <legend><?= $__wsw('set.wsswitch', 'Layout switcher on the status bar') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= $__wsw('set.wsswitch', 'Layout switcher on the status bar') ?>">
+    <label><input type="radio" name="ccWsSwitch" value="off"> <i class="bi bi-eye-slash" aria-hidden="true"></i> <?= $__wsw('set.wsswitch.off', 'Off') ?></label>
+    <label><input type="radio" name="ccWsSwitch" value="on"> <i class="bi bi-window-desktop" aria-hidden="true"></i> <?= $__wsw('set.wsswitch.on', 'On') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= $__wsw('set.wsswitch.hint', 'On: the status bar names the screen layout in use, and a click on the name lists the layouts to switch to. On a layout with its own status bar, the click then opens this list instead of the Settings page (which the list still offers).') ?></p>
+</fieldset>
 <fieldset data-sec-group="edit" data-sec-group-label="<?= Lang::e('set.group.edit') ?>" class="shell-set">
   <legend><?= Lang::e('set.solvedrag') ?></legend>
   <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('set.solvedrag') ?>">
@@ -316,6 +357,14 @@
     <label><input type="radio" name="ccToolbarDock" value="right"> <i class="bi bi-layout-sidebar-inset-reverse" aria-hidden="true"></i> <?= Lang::e('set.toolbar_dock.right') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.toolbar_dock.hint') ?></p>
+</fieldset>
+<fieldset data-sec-group="screen" class="shell-set">
+  <legend><?= Lang::e('set.doctabs') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('set.doctabs') ?>">
+    <label><input type="radio" name="ccDocTabs" value="above"> <i class="bi bi-arrow-bar-up" aria-hidden="true"></i> <?= Lang::e('set.doctabs.above') ?></label>
+    <label><input type="radio" name="ccDocTabs" value="below"> <i class="bi bi-arrow-bar-down" aria-hidden="true"></i> <?= Lang::e('set.doctabs.below') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.doctabs.hint') ?></p>
 </fieldset>
 <fieldset data-sec-group="screen" class="shell-set">
   <legend><?= Lang::e('set.tabs') ?></legend>
@@ -404,6 +453,16 @@
   <p data-backup-folder hidden><button type="button" class="btn-line btn-sm-cc" data-backup-choose><i class="bi bi-folder2-open" aria-hidden="true"></i> <?= Lang::e('backup.folder.choose') ?></button> <span class="shell-hint-text" data-backup-folder-name aria-live="polite"></span></p>
   <p class="shell-hint-text"><?= Lang::e('backup.hint') ?></p>
 </fieldset>
+<?php /* MW.1465: outside file sources (file-sources.js, outside-ui.js): drives of your own over WebDAV; off by default */ ?>
+<fieldset data-sec-group="files" class="shell-set" data-outside-set>
+  <legend><?= Lang::e('outside.set.legend') ?></legend>
+  <div class="shell-seg cc-set-seg2" role="radiogroup" aria-label="<?= Lang::e('outside.set.legend') ?>">
+    <label><input type="radio" name="ccOutside" value="off" checked> <i class="bi bi-slash-circle" aria-hidden="true"></i> <?= Lang::e('outside.set.off') ?></label>
+    <label><input type="radio" name="ccOutside" value="on"> <i class="bi bi-hdd-network" aria-hidden="true"></i> <?= Lang::e('outside.set.on') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('outside.set.hint') ?></p>
+  <div data-outside-list hidden></div>
+</fieldset>
 <?php /* trusted folders: where code files run without the question (trusted-folders-ui.js); the list stays on this computer */ ?>
 <fieldset data-sec-group="files" class="shell-set" data-cc-trust-set>
   <legend><?= Lang::e('trust.legend') ?></legend>
@@ -424,9 +483,12 @@
   </p>
   <p class="shell-hint-text" data-support-name aria-live="polite"></p>
   <p class="shell-hint-text" data-support-kinds></p>
+  <div data-support-words aria-live="polite" hidden></div>
   <p class="shell-hint-text" data-support-changed hidden></p>
   <p class="shell-hint-text" data-support-nopicker hidden><?= Lang::e('support.nopicker') ?></p>
   <p class="shell-hint-text"><?= Lang::e('support.opt.hint') ?></p>
+  <p><button type="button" class="btn-line btn-sm-cc" data-support-words-save><i class="bi bi-download" aria-hidden="true"></i> <?= Lang::e('support.words.save') ?></button></p>
+  <p class="shell-hint-text"><?= Lang::e('support.words.hint') ?></p>
 </fieldset>
 <?php /* ORS2.13: which view a saved drawing opens on */ ?>
 <fieldset data-sec-group="files" class="shell-set" data-cc-openview-set>

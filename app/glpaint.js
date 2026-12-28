@@ -34,7 +34,7 @@
  * texts and the pictures of the last full redraw, each on a canvas of its own (`layers`, from the calls that redraw made: `begin` /
  * `end`), moved and scaled; at rest the picture is drawn in full as ever.
  *
- * WHEN IT IS NOT USED. No WebGL2, no float render targets, a software renderer, a lost context or any error: view.js draws with the
+ * WHEN IT IS NOT USED. No WebGL2, no float render targets, a software renderer (unless the person chose the graphics card), a lost context or any error: view.js draws with the
  * canvas code as before (GlPaint.make → null, `ok` false). view.gl = false turns it off.
  */
 import { REC, ROW, PAGE_ROWS, looks, lookId, eyeOf, boxThroughP, seenRanges, cssRgb } from './glgeom.js';
@@ -45,24 +45,22 @@ import { drawPictures } from './pictures.js';
 import { pictureThrough } from './viewport-adjust.js';   // MW.87: a sheet viewport's brightness, contrast, fade, saturation and hue
 import { paintGradient } from './hatch-gradient.js';
 import { GlText, canvasTexts } from './gltext.js';   // MW.960: texts drawn by the card
+import { graphicsChoice, safeGraphics } from './gfx-choice.js';
 
-/** PERF.81: true when the context draws in software (its renderer's name says so). `?gl=1` in the address keeps the card anyway (tests). */
-export function softwareGl(gl) {
-  try { if (typeof location !== 'undefined' && /[?&]gl=1\b/.test(location.search)) return false; } catch { /* no location */ }
+export { graphicsChoice, setGraphicsChoice, safeGraphics, setSafeGraphics } from './gfx-choice.js';
+
+/** PERF.81: true when the context draws in software (its renderer's name says so). */
+export function softwareRenderer(gl) {
   const e = gl.getExtension('WEBGL_debug_renderer_info');
   const name = String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
   return /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render driver/i.test(name);
 }
 
-/** FX.982 "safe graphics": a person (or a support answer: `?gl=0` in the address) turns the graphics card off for the drawing; the plain canvas draws. Kept per browser / per Studio. */
-const SAFE_KEY = 'cc.safeGraphics';
-export function safeGraphics() {
-  try { if (typeof location !== 'undefined' && /[?&]gl=0\b/.test(location.search)) return true; } catch { /* no location */ }
-  try { return globalThis.localStorage?.getItem(SAFE_KEY) === '1'; } catch { return false; }
-}
-export function setSafeGraphics(on) {
-  try { if (on) globalThis.localStorage?.setItem(SAFE_KEY, '1'); else globalThis.localStorage?.removeItem(SAFE_KEY); } catch { /* storage refused: this session only */ }
-  try { globalThis.dispatchEvent?.(new CustomEvent('cc-safe-graphics', { detail: { on: !!on } })); } catch { /* no events */ }
+/** True when a software context is refused (the canvas is faster there): not when the person chose the graphics card, or `?gl=1` in the address (tests). */
+export function softwareGl(gl) {
+  try { if (typeof location !== 'undefined' && /[?&]gl=1\b/.test(location.search)) return false; } catch { /* no location */ }
+  if (graphicsChoice() === 'card') return false;
+  return softwareRenderer(gl);
 }
 
 const LOOK_W = 256;         // the looks texture: two texels a look
@@ -256,10 +254,16 @@ export class GlPaint {
     this.ok = false; this.gen = 0; this.stamp = 0; this.onChange = onChange;
     const c = this.canvas = document.createElement('canvas');
     c.width = c.height = 16;
-    const gl = this.gl = c.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+    const gl = this.gl = c.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: graphicsChoice() !== 'card' });
+    if (!gl) {   // refused for its speed: a second look without that condition, so the reason given is the true one
+      const probe = document.createElement('canvas').getContext('webgl2'), soft = !!probe && softwareRenderer(probe);
+      probe?.getExtension('WEBGL_lose_context')?.loseContext();
+      if (soft) throw new Error('a software renderer');
+    }
     if (!gl || typeof WebGL2RenderingContext === 'undefined' || !(gl instanceof WebGL2RenderingContext)) throw new Error('no WebGL2');
     // PERF.81: failIfMajorPerformanceCaveat does not refuse every software renderer (Chromium's SwiftShader, Mesa's llvmpipe on a
     // Linux machine with no GPU driver). There each copy of the card's picture onto the canvas took 1 to 3.5 s; the canvas code is faster.
+    this.software = softwareRenderer(gl);   // the card was chosen all the same: Settings warns that it can be slow
     if (softwareGl(gl)) { const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); throw new Error('a software renderer'); }
     c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.ok = false; this.onChange?.(); });
     c.addEventListener('webglcontextrestored', () => { try { this.init(); } catch (err) { console.warn('glpaint:', err?.message || err); this.ok = false; } this.onChange?.(); });

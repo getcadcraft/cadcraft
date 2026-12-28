@@ -82,6 +82,14 @@ export class Canvas {
     for (let i = 0; i + 1 < nums.length; i += 2) this._grow(+nums[i] / this.mm, -nums[i + 1] / this.mm);
     this._layer(layer).push('<path d="' + d + '"' + this._attrs(opts) + '/>'); this.count++;
   }
+  /** A line of text: its baseline start at (x, y) in y-UP file units, `h` the em height, `rot` degrees counter-clockwise, `width` its length. */
+  text(layer, x, y, str, { h = 1, rot = 0, width = 0, fill = '#000000' } = {}) {
+    if (!str || !(h > 0) || !Number.isFinite(x + y + h + rot + width)) return;
+    const a = rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    for (const [u, v] of [[0, 0], [width, 0], [0, 0.718 * h], [width, 0.718 * h]]) this._grow(x + u * c - v * s, y + u * s + v * c);
+    const X = R(x * this.mm), Y = R(-y * this.mm), esc = String(str).replace(/[<>&"]/g, (ch) => '&#' + ch.charCodeAt(0) + ';');
+    this._layer(layer).push('<text x="' + X + '" y="' + Y + '" font-size="' + R(h * this.mm) + '" fill="' + fill + '" stroke="none"' + (rot ? ' transform="rotate(' + R(-rot) + ' ' + X + ' ' + Y + ')"' : '') + ' xml:space="preserve">' + esc + '</text>'); this.count++;
+  }
   toSvg() {
     const b = this.b, ok = Number.isFinite(b[0]);
     const x0 = ok ? b[0] * this.mm : 0, y0 = ok ? -b[3] * this.mm : 0, w = ok ? Math.max((b[2] - b[0]) * this.mm, 1e-3) : 1, h = ok ? Math.max((b[3] - b[1]) * this.mm, 1e-3) : 1;

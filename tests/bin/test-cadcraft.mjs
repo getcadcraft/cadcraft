@@ -324,6 +324,22 @@ function harness() {
   await type('REC', 'S', '0,0', '0,0');
   ok(doc.all().length === n2 && !eng.running, 'RECTANG Square of no size draws nothing');
 }
+{   // m-2451: with a turned UCS, RECTANG (and Square), POLYGON and a typed selection window stand on its axes
+  const { doc, type, host } = harness();
+  host.viewTwist = () => Math.PI / 6;
+  let lasso = null;
+  host.pickLasso = (pts, mode) => { lasso = { pts, mode }; return []; };
+  await type('UCS', '0,0', `10,${10 * Math.tan(Math.PI / 6)}`);
+  const dirs = (e) => e.pts.map((p, i) => { const q = e.pts[(i + 1) % e.pts.length]; return Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI; });
+  await type('REC', '10,10', '40,30');
+  ok(near(dirs(doc.all().pop())[0], 30, 1e-6) && near(dirs(doc.all().pop())[1], 120, 1e-6), 'RECTANG follows the UCS', JSON.stringify(dirs(doc.all().pop())));
+  await type('REC', 'S', '0,0', '20,5');
+  ok(near(Math.abs(dirs(doc.all().pop())[0]), 30, 1e-6), 'RECTANG Square follows the UCS', JSON.stringify(dirs(doc.all().pop())));
+  await type('POL', '4', '0,0', 'I', '10,0');
+  ok(near(dirs(doc.all().pop())[0], 30, 1e-6), 'POLYGON has its bottom side level in the UCS', JSON.stringify(dirs(doc.all().pop())));
+  await type('ERASE', 'W', '0,0', '10,5', '');
+  ok(lasso && lasso.mode === 'window' && near(Math.atan2(lasso.pts[1].y - lasso.pts[0].y, lasso.pts[1].x - lasso.pts[0].x), Math.PI / 6, 1e-6), 'a typed window in a turned view is square to the screen', JSON.stringify(lasso));
+}
 {
   const { doc, type, click, host, eng } = harness();
   await type('L', '0,0', '30,0', '');
@@ -4434,8 +4450,8 @@ section('Properties fields in files (cad-props P.3–P.7, part 2; dwg-props.js)'
     // other applications' xdata passes through as e.xd (add-ons, ADDONS-SPEC §7.3): kept, numbers as numbers, written back
     const got = DP.propsFromXdata({ cc_pipes: [['1000', 'CCOBJ'], ['1000', 'pipe'], ['1070', '1'], ['1070', '9'], ['1000', '{"d":50}']], OTHERAPP: [[1040, '2.5'], [1000, 'x']],
       LINKED: [[1000, 'a'], [1005, '1F']], CADCRAFT: [[1000, 'CCMAT:Steel']], PE_URL: [[1000, 'https://example.com']] });
-    ok(got.mat === 'Steel' && got.url === 'https://example.com' && JSON.stringify(got.xd) === JSON.stringify({ CC_PIPES: [[1000, 'CCOBJ'], [1000, 'pipe'], [1070, 1], [1070, 9], [1000, '{"d":50}']], OTHERAPP: [[1040, 2.5], [1000, 'x']] }),
-      'propsFromXdata keeps every other application\'s xdata as e.xd (upper-case names, numbers as numbers), drops a group holding a 1005 handle, leaves its own apps out', JSON.stringify(got));
+    ok(got.mat === 'Steel' && got.url === 'https://example.com' && JSON.stringify(got.xd) === JSON.stringify({ CC_PIPES: [[1000, 'CCOBJ'], [1000, 'pipe'], [1070, 1], [1070, 9], [1000, '{"d":50}']], OTHERAPP: [[1040, 2.5], [1000, 'x']], LINKED: [[1000, 'a'], [1005, '0']] }),
+      'propsFromXdata keeps every other application\'s xdata as e.xd (upper-case names, numbers as numbers), empties a 1005 handle to 0 and keeps the group, leaves its own apps out', JSON.stringify(got));
     const back = DP.propsXdata({ type: 'line', url: 'https://example.com', xd: { ...got.xd, PE_URL: [[1000, 'stale']] } });
     ok(JSON.stringify(back.CC_PIPES) === JSON.stringify(got.xd.CC_PIPES) && back.OTHERAPP && back.PE_URL[0][1] === 'https://example.com', 'propsXdata writes e.xd back unchanged, never over what it writes itself', JSON.stringify(back));
   }

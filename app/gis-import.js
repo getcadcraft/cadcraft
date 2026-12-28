@@ -6,9 +6,9 @@
  * The readers are the shared ones (lib/gis-read: shapefile.js, dbf.js, geojson.js, gis-geom.js; coordinate systems: crs.js), the same
  * files CivilCraft uses. This module is the CadCraft side only: what a drawing does with a layer of features.
  *
- *   await readGisFiles(files [{ name, data: Uint8Array }]) → { sources, notes }
+ *   await readGisFiles(files [{ name, data: Uint8Array }]) → { sources, notes }   (a GeoPackage, .gpkg, too: one source per table)
  *     a dropped set (.shp + .dbf [+ .shx .prj .cpg]), a .zip holding one, or a .geojson / .json.
- *     source = { file, format: 'Shapefile' | 'GeoJSON', layers: [layer], src, notes }     layer = { name, geom: 'pt'|'ln'|'pg', hasZ, fields, features: [{ g, p }] }
+ *     source = { file, format: 'Shapefile' | 'GeoJSON' | 'GeoPackage', layers: [layer], src, notes }     layer = { name, geom: 'pt'|'ln'|'pg', hasZ, fields, features: [{ g, p }] }
  *       src = { kind: 'wgs84' } | { kind: 'crs', crs, name, matched, geographic } | { kind: 'none' } | { kind: 'bad', why }
  *   fieldsOf(sources) → [{ name, type }]       the attribute fields every layer has in common order (for the "layer by field" and attribute pickers)
  *   defaultOptions(sources, doc) → options     what the dialog starts with (see below)
@@ -46,6 +46,8 @@ import { unzip } from './sheetset-archive.js';
 import { t } from './i18n.js';
 
 export class GisImportError extends Error {}
+/** A dropped or opened file that GISIMPORT takes by itself (.zip and .json are left to the drawing readers). */
+export const isGisName = (name) => /\.(shp|shx|dbf|prj|cpg|geojson|gpkg)$/i.test(String(name));
 export const XD_APP = 'CCGIS';
 const MAX_FILE = 200 * 1024 * 1024;
 const MAX_LAYERS = 500;
@@ -53,8 +55,14 @@ const MAX_XD = 250;
 
 // ---------------------------------------------------------------------------- reading
 
-function resolveSrc({ prj = null, code = null } = {}) {
+function resolveSrc({ prj = null, code = null, srs = null } = {}) {
   try {
+    if (srs) {   // a GeoPackage's own system row: its EPSG code, else its WKT
+      const epsg = String(srs.org).toUpperCase() === 'EPSG';
+      if (epsg && (srs.code === 4326 || byCode(srs.code))) return resolveSrc({ code: srs.code });
+      if (srs.definition && srs.definition !== 'undefined') return resolveSrc({ prj: srs.definition });
+      return epsg ? { kind: 'bad', why: t('gisimp.epsg.unknown', { code: srs.code }) } : { kind: 'none' };
+    }
     if (code != null) {
       if (Number(code) === 4326) return { kind: 'wgs84' };
       const e = byCode(code);
@@ -83,7 +91,7 @@ export async function readGisFiles(files, { tick = null, maxFeatures = 500000 } 
       try { entries = await unzip(bytes); } catch (e) { notes.push(t('gisimp.zip.bad', { file: f.name })); continue; }
       let total = 0;
       for (const e of entries) {
-        if (/(^|\/)(__MACOSX|\.)/.test(e.name) || !/\.(shp|shx|dbf|prj|cpg|geojson|json)$/i.test(e.name)) continue;
+        if (/(^|\/)(__MACOSX|\.)/.test(e.name) || !/\.(shp|shx|dbf|prj|cpg|geojson|json|gpkg)$/i.test(e.name)) continue;
         total += e.data.length;
         if (total > MAX_FILE * 2) { notes.push(t('gisimp.zip.big', { file: f.name })); break; }
         flat.push({ name: f.name.replace(/\.zip$/i, '') + '/' + e.name.replace(/^.*\//, ''), data: e.data });
@@ -106,6 +114,21 @@ export async function readGisFiles(files, { tick = null, maxFeatures = 500000 } 
       if (!r.layers.length) { notes.push(t('gisimp.geojson.empty', { file: f.name })); continue; }
       sources.push({ file: f.name, format: 'GeoJSON', layers: r.layers, src: r.crsCode ? resolveSrc({ code: r.crsCode }) : { kind: 'wgs84' }, notes: r.notes || [] });
     } catch (e) { notes.push(String(e.message || e)); }
+  }
+  for (const f of flat) {
+    if (!/\.gpkg$/i.test(f.name)) continue;
+    let gp;
+    try {
+      const { openGpkg } = await import('./gpkg.js');   // SQLite (sql.js) is fetched only when a GeoPackage comes in
+      gp = await openGpkg(f.data);
+      if (!gp.tables.length) { notes.push(t('gisimp.gpkg.notables', { file: f.name })); continue; }
+      for (const tb of gp.tables) {
+        const ls = await gp.read(tb.name, { maxFeatures, tick });   // a table holding several kinds of geometry gives one layer per kind
+        if (!ls.length) { notes.push(t('gisimp.gpkg.empty', { file: f.name, table: tb.identifier })); continue; }
+        const src = tb.srsId === 0 ? { kind: 'bad', why: t('gisimp.gpkg.undefgeo') } : tb.srsId === -1 || !tb.srs ? { kind: 'none' } : resolveSrc({ srs: tb.srs });
+        sources.push({ file: f.name + ' › ' + tb.identifier, format: 'GeoPackage', layers: ls, src, notes: ls[0].notes || [] });
+      }
+    } catch (e) { notes.push(t('gisimp.gpkg.bad', { file: f.name, why: String(e.message || e) })); } finally { gp?.close(); }
   }
   if (!sources.length && !notes.length) notes.push(t('gisimp.none'));
   return { sources, notes };

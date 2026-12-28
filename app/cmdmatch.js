@@ -94,7 +94,36 @@ export function closest(typed, list) {
   if (all[0].rank === 0) return { name: all[0].name, kind: 'exact' };
   const top = all.filter((m) => m.rank === all[0].rank);
   // letters in order only ever make a list: a guess from scattered letters is not run (a typing slip must not start another command)
-  if (top.length === 1 && t.length >= 2 && top[0].rank <= 3) return { name: top[0].name, kind: top[0].kind };
+  if (top.length === 1 && t.length >= 2 && top[0].rank <= 3) return { name: top[0].name, kind: top[0].kind, ...(top[0].rank === 3 ? { ask: true } : {}) };   // s-3285: skipped letters (CLAYER → COPYTOLAYER): ask first
   if (top[0].rank === 1 && top.every((m) => m.name.startsWith(top[0].name))) return { name: top[0].name, kind: 'starts' };   // ARR: ARRAY, and the commands that are ARRAY plus something
   return { ambiguous: top.slice(0, 6).map((m) => m.name) };
+}
+
+/** How many slips (a letter wrong, missing, added or two swapped) lie between two words; more than `max` → max + 1. */
+function slips(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let two = null, one = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(row[j - 1] + 1, one[j] + 1, one[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], two[j - 2] + 1);
+    }
+    two = one; one = row;
+  }
+  return one[b.length];
+}
+
+/** s-3289: the name a mistyped word was most likely meant to be (CIRCEL → CIRCLE), or null. Only ever offered, never run unasked. */
+export function didYouMean(typed, names) {
+  const w = String(typed ?? '').trim().toUpperCase();
+  if (!matchable(w) || w.length < 3) return null;
+  const max = w.length < 6 ? 1 : 2;
+  let best = null, score = max + 1;
+  for (const n of names) {
+    const d = slips(w, String(n).toUpperCase(), max);
+    // at the same distance: the one that starts alike, then the closer length
+    if (d < score || (d === score && best && (+(n[0] === w[0]) - +(best[0] === w[0]) || Math.abs(best.length - w.length) - Math.abs(n.length - w.length)) > 0)) { best = n; score = d; }
+  }
+  return score <= max ? best : null;
 }

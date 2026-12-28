@@ -42,7 +42,7 @@ export class BlockForms {
     this.bad = new Set();             // block|state|view keys whose body cannot be a form
     this.stats = { placed: 0, forms: 0, flat: 0, why: {} };
   }
-  flat(why) { this.stats.flat++; this.stats.why[why] = (this.stats.why[why] || 0) + 1; return false; }
+  flat(why, name) { if ((this.counts.get(name) || 0) < 2) return false; this.stats.flat++; this.stats.why[why] = (this.stats.why[why] || 0) + 1; return false; }   // (a block placed once had nothing to share: PUBLISH makes forms of those too, MW.1343, and says nothing when it cannot)
   /**
    * info = walk.js's share argument { name, body, bp, m, color, layer, inner, run }; view = { fk (frozen key), make() → collector };
    * refs = the view's reference list. → true when placed. A generator (walk.js runs it with yield*): a big block's body is walked in
@@ -51,22 +51,22 @@ export class BlockForms {
   *place(info, view, refs) {
     if ((this.counts.get(info.name) || 0) < this.min) return false;
     const sim = mSimilar(info.m);
-    if (!sim || !(sim.s > 1e-12) || !Number.isFinite(sim.s)) return this.flat('scale');
+    if (!sim || !(sim.s > 1e-12) || !Number.isFinite(sim.s)) return this.flat('scale', info.name);
     const base = info.name + '|' + (info.bp ? JSON.stringify(info.bp) : '') + '|' + view.fk;
-    if (this.bad.has(base)) return this.flat('content');
+    if (this.bad.has(base)) return this.flat('content', info.name);
     const k = sim.s;
     const key = base + '|' + info.color + '|' + info.layer + '|' + info.inner.lt + '|' + info.inner.lw + '|' + info.inner.tr + '|' + k.toPrecision(8);
     let f = this.byKey.get(key);
     if (!f) {
       const col = view.make();
-      try { yield* info.run(col.out, [k, 0, 0, k, 0, 0]); } catch (err) { if (err !== ABORT) throw err; this.bad.add(base); return this.flat('content'); }
+      try { yield* info.run(col.out, [k, 0, 0, k, 0, 0]); } catch (err) { if (err !== ABORT) throw err; this.bad.add(base); return this.flat('content', info.name); }
       const d = col.data();
       f = { id: this.list.length, name: info.name, k, uses: 0, ...d };
       this.list.push(f); this.byKey.set(key, f); this.stats.forms++;
       if (!f.strokes.length && !f.points.length && !f.texts.length) f.empty = true;
       f.bbox = boundsOf(f);
     }
-    if (f.texts.length && sim.flip) return this.flat('mirror');
+    if (f.texts.length && sim.flip) return this.flat('mirror', info.name);
     const m = info.m;
     refs.push({ form: f.id, m: [m[0] / k, m[1] / k, m[2] / k, m[3] / k, m[4], m[5]] });
     f.uses++; this.stats.placed++;

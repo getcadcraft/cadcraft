@@ -144,14 +144,16 @@ export function mountCadTextEdit(ctx) {
     const idle = !wantsPoint() && !view.state.box && ctx.engine.expects !== 'grab';
     if (light && idle && !CS.cycle && !CS.ptrResting) { view.state.hover = null; clearTimeout(CS.ptrRestTimer); CS.ptrRestTimer = setTimeout(pointerRested, 90); }
     else { const tp = performance.now(); view.state.hover = idle ? (CS.cycle ? CS.cycle.ids[CS.cycle.i] : view.pick(raw)) : null; view.pickMs = performance.now() - tp; }
-    if (CS.gripEdit) {
+    const acted = CS.gripEdit ? CS.ga?.preview(p) : null;   // MW.1217: Move, Rotate, Scale, Mirror show the whole selection
+    if (acted) view.state.preview = acted;
+    else if (CS.gripEdit) {
       const e = doc.get(CS.gripEdit.id);
       const own = CS.plg?.preview(CS.gripEdit, p);   // MW.191: a polyline's grip, in the mode chosen from its menu
       const moved = e && !own ? gripMove(e, CS.gripEdit.key, p) : null;
       view.state.preview = own || (moved ? (wallGripGhost(doc, CS.gripEdit, p, { selection: ctx.host.selection, free: !!ctx.host.alt }) || wallGripPreview(moved) || [moved]) : []);   // a wall: what the joined walls will do too (FX.63)
       if (moved && !own && settings.solveDrag !== 'off' && doc.constraints.length && view.state.preview.length === 1 && view.state.preview[0] === moved) {   // MW.530: the rest follows while you drag (nothing is written until the click)
         const f = dragPreview(doc, [{ id: e.id, entity: moved }], CS.gripEdit.solve || (CS.gripEdit.solve = {}), (s) => ctx.status?.(s));
-        if (f) view.state.preview = f;
+        if (f) { view.state.preview = f; CS.plg?.readDrag(CS.gripEdit, p, f.find((x) => x.id === e.id)); }   // the tag says what the solved drag gives
       }
     } else if (ctx.engine.busy) view.state.preview = withNextGhost(ctx.engine.preview(p), raw);
     else view.state.preview = autoGhosts(raw);

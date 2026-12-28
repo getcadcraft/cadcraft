@@ -168,7 +168,7 @@ export function regionBoolean(op, A, B) {
 }
 
 /** Directed pieces → a closed polyline; neighbours on one line or one circle are merged. */
-function chainToPoly(chain) {
+export function chainToPoly(chain) {
   const merged = [];
   for (const c of chain) {
     const f = c.f, d = c.f.k === 'L'

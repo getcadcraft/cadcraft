@@ -6,6 +6,7 @@
  */
 import { execFileSync } from 'node:child_process'; import path from 'node:path'; import fs from 'node:fs'; import os from 'node:os';
 import { start, ok, finish, REPO } from './msg1206-harness.mjs';
+import { picturesSection } from './browser-drawing-content-pics.mjs';   // MW.1401
 // gpu-with: tools/cadcraft-test/fixtures/content
 // The files are made by `node tools/cadcraft-test/test-drawing-content.mjs --write tools/cadcraft-test/fixtures/content` (the workstation has no app folder); made here when it can.
 const FIX = path.join(REPO, 'tools/cadcraft-test/fixtures/content');
@@ -209,6 +210,7 @@ try {
     }
     await T.ctx.close();
   }
+  await picturesSection(H);
 } catch (e) { console.log('  FAIL threw: ' + (e.stack || e)); process.exitCode = 1; }
 await H.done();
 if (dir !== FIX) fs.rmSync(dir, { recursive: true, force: true });

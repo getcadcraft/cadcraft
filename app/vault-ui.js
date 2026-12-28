@@ -264,6 +264,8 @@ export function installVaultPanel({ stage, doc, host, el, t, print, focusCommand
 
   const app = {
     kinds: ['dwg', 'dxf'],
+    facts: async (path, bytes) => (await import('./vault-facts.js')).vaultFacts(path, bytes),   // 0.16 MW.1310: the file list's Created and layout names
+    factKinds: ['dwg', 'dxf'],
     extras: ['fields', 'revblock'],
     saveBlob: (name, data, mime) => host.saveBlob?.(name, data, mime),
     async open(rec, bytes, folder) {

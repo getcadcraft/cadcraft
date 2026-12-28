@@ -165,8 +165,10 @@ def('CSINKNOTE', ['CSN'], (c) => boreCommand(c, 's'), { noRepeat: false, help: (
 // ---- center marks: their size and reach from the Mechanical page; drawn ones remember their circle ----
 /** The lines of a center mark for circle (c, r) under the page's settings. */
 export function cmLines(doc, k, gr, rot = 0) {
-  const st = doc.current.dim, cm = gr.cm, size = cm.size > 0 ? cm.size : (st.asz || 2.5) * (st.scale || 1);
-  const over = !gr.cmSet ? 1.4 * size : cm.lines ? cmLength(cm, k.r) : 0;
+  const st = doc.current.dim, cm = gr.cm, cen = !gr.cmSet && Number.isFinite(st.cen) ? st.cen : null;   // s-3259: DIMCEN, unless the Mechanical page has its own settings
+  if (cen === 0) return [];
+  const size = cm.size > 0 ? cm.size : (cen !== null ? Math.abs(cen) : st.asz || 2.5) * (st.scale || 1);
+  const over = !gr.cmSet ? (cen !== null && cen > 0 ? 0 : 1.4 * size) : cm.lines ? cmLength(cm, k.r) : 0;
   return centerMarkLines(k.c, k.r, { size, over, rot });
 }
 /** Draw the center marks of the circles again from the page's present settings, where they were drawn: same layer, color and linetype. → the number of circles. */

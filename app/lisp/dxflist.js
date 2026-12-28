@@ -17,6 +17,7 @@
 import { wcmatch } from './wild.js';
 import { appsFor, mergeApps } from '../xdata.js';   // ORS2.11: the -3 group
 import { plainOf, hasFormatting } from '../mtext.js';
+import { dimMeasure } from '../dims.js';
 
 export const I = (n) => ({ i: n | 0 });
 const P = (x, y, z = 0) => [+x || 0, +y || 0, +z || 0];
@@ -118,6 +119,7 @@ export function toPairs(e, ctx = {}) {
       if (e.p2) out.push([14, P(e.p2.x, e.p2.y)]);
       if (e.c) out.push([15, P(e.c.x, e.c.y)]);
       if (kind <= 1) out.push([50, na(e.rot || 0)]);
+      { const m = dimMeasure(e); if (Number.isFinite(m)) out.push([42, m]); }   // s-3259: what it measures (angles in radians)
       break;
     }
     case 'viewport': out.push([10, P(e.x, e.y)], [40, e.w], [41, e.h], [12, P(e.cx, e.cy)], [45, e.s ? e.h / e.s : e.h], [68, I(e.on === false ? 0 : 1)]); break;
