@@ -16,7 +16,7 @@ The few that are not the same, or not built:
 - **TABLE** is not built; {{cmd:XREF}}, {{cmd:SPLINE}} and {{cmd:WBLOCK}} are.
 - A routine's own commands (AutoLISP `C:NAME`) show up after you load it with {{cmd:APPLOAD}}; they are not listed here.
 
-## All commands (546)
+## All commands (547)
 
 | Command | Short names | What it does |
 |---|---|---|
@@ -518,6 +518,7 @@ The few that are not the same, or not built:
 | `VPCLIP` |  | Clips a sheet viewport to a closed object or a drawn polygon; Delete makes it a rectangle again |
 | `VPHIDE` | `VPH` | Hide the objects you pick in one viewport of a sheet; the model and the other viewports still show them |
 | `VPLAYER` |  | Freeze or thaw layers in some viewports only (Freeze, Thaw), give them a color, linetype, lineweight or transparency there (Color, Linetype, LWeight, TRansparency), take it back (Reset), and choose which layers new viewports start frozen (Vpvisdflt). |
+| `VPMODEL` |  | Open the Model tab at the place, size and turn a viewport shows |
 | `VPORTS` | `VIEWPORTS` | Split the drawing area into panes, each with its own view (on a sheet: a viewport, as MVIEW) |
 | `VPSHOW` | `VPS` | Show objects hidden in a viewport again: the ones you pick, or all of them |
 | `VPVIEW` |  | Set what a viewport shows: pick a window on the model |
