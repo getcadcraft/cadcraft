@@ -6,9 +6,8 @@
  */
 import { activeUcs } from './ucs.js';
 import { addonIdsIn } from './addons-file.js';
-import { saveDwg } from './dwg-save.js';
+import { saveDwg, writeDxf2000 } from './writers.js';   // PERF.51: whoever calls currentBytes() awaits loadWriters() first
 import { textToBinaryDxf } from './dxf-binary.js';
-import { writeDxf2000 } from './dxf2000.js';
 import { dxfVersion } from './dxfver.js';   // ORS3.4
 import { textToCborDxf } from './dxf-cbor.js';
 import { writeDxf } from './dxf.js';
@@ -22,7 +21,6 @@ export function mountCadMyTools(ctx) {
     CLAYER: doc.current.layer, TILEMODE: doc.layout ? 0 : 1, CTAB: doc.layout ? doc.layout.name : 'Model', WORLDUCS: activeUcs(doc) ? 0 : 1 })[n] ?? '';   // i18n-ignore (sysvar values)
 
   const historyKey = () => { const hf = ctx.saveTargets.get(doc.meta.hostFile); return hf?.path || null; };
-  /** The drawing as SAVE would write it now (no file is touched), and its format. */
   // 0.8 AL.6 "This file uses …": before a save, record which add-ons the drawing's data came from (kept in the file, addons-file.js); after an open, offer the ones this computer lacks
   function stampAddons() {
     const f = window.ccAddonsFile;
@@ -41,6 +39,7 @@ export function mountCadMyTools(ctx) {
     try { window.ccAddonsFile?.offer({ addons: doc.meta.addons }, el); el.hidden = !el.childNodes.length; } catch (e) { console.warn('add-on offer failed', e); }
   }
 
+  /** The drawing as SAVE would write it now (no file is touched), and its format. After loadWriters() (writers.js). */
   function currentBytes() {
     stampAddons();
     const format = ctx.saveFormat();

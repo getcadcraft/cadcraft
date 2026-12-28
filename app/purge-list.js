@@ -16,7 +16,7 @@
  * `bytes` is about what the item adds to a DXF: the item alone is written by the DXF writer and compared with an empty drawing.
  */
 import { Doc } from './doc.js';
-import { writeDxf2000 } from './dxf2000.js';
+import { writeDxf2000 } from './writers.js';   // PERF.51: sizes need await loadWriters(); without it they are estimated
 import { tableOf } from './tables-cad.js';
 import { unused as unusedMaterials, removeMaterial, materialOf } from './materials.js';   // MW.1670
 

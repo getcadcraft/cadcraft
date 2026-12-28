@@ -11,7 +11,7 @@
  * them in CadCraft would leave the other program's record wrong) and the file is saved in a version that holds the data
  * (R2000–R2004 among themselves, R2007 on among themselves).
  */
-import { rawUsable } from './dwg/passthrough.js';
+import { rawUsable } from './dwg/raw-usable.js';   // PERF.51: not the writers
 
 const hk = (h) => (h === undefined || h === null ? '' : String(h).toUpperCase().replace(/^0+(?=.)/, ''));
 const SKIP = new Set(['id', 'key', 'layer', 'color', 'lt', 'lw', 'lts', 'tr', 'xrec', 'handle', 'group']);

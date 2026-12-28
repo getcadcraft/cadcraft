@@ -29,7 +29,7 @@ export function installNewTemplateUi({ root, doc, host, el, t, print, ask, focus
 
   async function useThis() {
     let bytes;
-    try { bytes = bytesOfDrawing(); } catch (err) { print(t('newtemplate.storefail', { why: err?.message || '' })); return false; }
+    try { bytes = await bytesOfDrawing(); } catch (err) { print(t('newtemplate.storefail', { why: err?.message || '' })); return false; }
     return keep(bytes, doc.meta.name || 'Drawing1', 'dwg', { objects: doc.count(), layers: doc.layers.size });
   }
 

@@ -5,8 +5,8 @@
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { t } from './i18n.js';
-import { dwgVersionKey, saveDwg, saveDwgAsync, DWG_VERSIONS } from './dwg-save.js';
-import { writeDxf2000 } from './dxf2000.js';
+import { DWG_VERSIONS, dwgVersionKey } from './dwg-versions.js';
+import { loadWriters, writersReady, saveDwg, saveDwgAsync, writeDxf2000 } from './writers.js';   // PERF.51: read on first use
 import { viewStateOf } from './viewstate.js';   // ORS2.13
 import { DXF_VERSIONS, dxfVersion } from './dxfver.js';   // ORS3.4: DXF 2000 to 2018
 import { textToBinaryDxf } from './dxf-binary.js';
@@ -93,6 +93,7 @@ export function mountSave(ctx) {
    *  changed while that ran, or another document tab came up in it (even when the first is back by now), it is written again at once, so the
    *  file is always one moment of one drawing. */
   async function fileDataAsync(format, version = dwgVersion(), o = null) {
+    if (format !== 'dxf' && !writersReady()) await readWriters();
     if (format !== 'dwg') return fileData(format, version, o);
     beforeWrite();
     const v = doc.version;
@@ -101,6 +102,13 @@ export function mountSave(ctx) {
     try { r = await saveDwgAsync(doc, { version }); } finally { off(); }
     if (swapped || doc.version !== v) return fileData(format, version);
     return { data: r.bytes, report: r.report };
+  }
+  /** PERF.51: the writers, read on first use. Throws, in words for the person, when they cannot be read or when another drawing
+   *  came up while they were (a tab switched, a file opened): what was asked for was the drawing that was open then. */
+  async function readWriters() {
+    const meta = doc.meta;
+    try { await loadWriters(); } catch (err) { console.error(err); throw new Error(t('app.save.writers_failed', { why: String(err?.message || err) })); }
+    if (doc.meta !== meta) throw new Error(t('app.save.switched'));
   }
   function fileData(format, version = dwgVersion(), o = null) {
     beforeWrite();
@@ -153,7 +161,7 @@ export function mountSave(ctx) {
     async run(kind, o = {}) {
       const stem = doc.meta.name || 'Drawing1', enc = async (x) => (typeof x === 'string' ? new TextEncoder().encode(x) : x instanceof Blob ? new Uint8Array(await x.arrayBuffer()) : x);
       if (kind === 'dwg') return [{ name: stem + '.dwg', bytes: await enc((await fileDataAsync('dwg', dwgVersionKey(o.dwgVersion) || dwgVersion())).data) }];
-      if (kind === 'dxf') return [{ name: stem + '.dxf', bytes: await enc(fileData('dxf2000').data) }];
+      if (kind === 'dxf') return [{ name: stem + '.dxf', bytes: await enc((await fileDataAsync('dxf2000')).data) }];
       if (kind !== 'pdf') return [];
       await readPdfUnderlays(doc);
       const want = Array.isArray(o.sheets) ? new Set(o.sheets.map(String)) : null, out = [];
@@ -193,6 +201,11 @@ export function mountSave(ctx) {
   async function saveFile(format = saveFormat(), keep = true, as = false, o = null) {
     const part = isDxf(format) && o?.scope === 'selection';   // MW.1255: only some objects = a copy; the drawing keeps its own file and stays unsaved
     if (part) keep = false;
+    // PERF.51: the first save may have to read its writer. It waits here, before anything about the drawing is looked at, so
+    // everything below sees one drawing, as it did when the writers were read at start (DXF R12 needs neither)
+    if (format !== 'dxf' && !writersReady()) {
+      try { await readWriters(); } catch (err) { print(err.message); return; }
+    }
     // SAVE itself, and NEW/OPEN saving a copy before they discard, run as commands: let those through
     if (ctx.engine.busy && !['SAVE', 'SAVEAS', '-SAVEAS', 'DXFOUT', 'NEW', 'OPEN', 'CLOSE', 'CLOSEALL'].includes(ctx.engine.running)) { print(t('app.finish_cancel_current_command')); return; }
     if (doc.refEdit) { print(t('app.refedit.save_first', { name: doc.refEdit.name })); return; }   // its working set is in the drawing (0.6 DF.5)
@@ -369,6 +382,7 @@ export function mountSave(ctx) {
     if (!FORMATS[format]) format = 'dwg';
     let data;
     try {
+      if (format !== 'dxf' && !writersReady()) await readWriters();
       if (format === 'dwg') ({ bytes: data } = saveDwg(d, { version: dwgVersion() }));
       else if (format === 'dxf2000b') data = textToBinaryDxf(writeDxf2000(d, { version: dxfVer() }).text);   // ORS.18
       else if (format === 'dxfcbor') data = textToCborDxf(writeDxf2000(d).text);   // FX.391
@@ -382,6 +396,7 @@ export function mountSave(ctx) {
 
   /** SAVEAS: choose DWG (and its version) or DXF (remembered for this drawing and for new ones), then save. */
   async function saveAs() {
+    loadWriters().catch(() => {});   // PERF.51: read while the person chooses, so the browser's save window still has their click (saveFile says why if it fails)
     const pick = await chooseFormat(saveFormat());
     if (!pick) { print(t('app.not_saved')); return; }
     const { format, version, dxfV, dxf, dest } = pick;
