@@ -36,16 +36,17 @@ export const VIEWS = {
 const edgeKey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
 
 /** Every edge and triangle of the model in the view's frame (u, v, depth toward the viewer). */
-export function collect(model, V) {
+export function collect(model, V, { info = null, show = null } = {}) {   // MW.1373: info(path, color, face) tags faces and edges; show = a visual style's kinds of edge
   const tris = [], edges = [];
-  model.walk((def, m) => {
+  model.walk((def, m, path, color) => {
     if (def === model.root && !def.faces.size && !def.edges.size) return;
+    const tag = info ? info(path, color) : null;
     const P = new Map();
     const at = (vid) => { let q = P.get(vid); if (!q) { const p = apply(m, def.verts.get(vid)); q = [dot(p, V.u), dot(p, V.v), dot(p, V.w)]; P.set(vid, q); } return q; };
     const facing = new Map();   // face id → its normal · w (toward the viewer > 0), in the world
     const byEdge = new Map();
     for (const [fid, f] of def.faces) {
-      for (const tr of faceTris(def, f)) tris.push(tr.map(at));
+      for (const tr of faceTris(def, f)) { const x = tr.map(at); if (info) x.push(tag, f.color || null); tris.push(x); }
       const n = faceNormal(def, f), o = apply(m, [0, 0, 0]), e = apply(m, n);
       facing.set(fid, dot([e[0] - o[0], e[1] - o[1], e[2] - o[2]], V.w));
       for (const l of f.loops) for (let i = 0; i < l.length; i++) {
@@ -55,6 +56,15 @@ export function collect(model, V) {
       }
     }
     for (const e of def.edges.values()) {
+      if (show) {   // a visual style: creases (hard), facets (soft) and the outline as seen from here
+        let on = e.soft ? show.facets : show.creases;
+        if (!on && show.outline) {
+          const fs = byEdge.get(edgeKey(e.a, e.b)) || [];
+          on = fs.length < 2 ? !e.soft : (facing.get(fs[0]) > 1e-9) !== (facing.get(fs[1]) > 1e-9);
+        }
+        if (on) edges.push([at(e.a), at(e.b), tag]);
+        continue;
+      }
       if (e.soft) {
         const fs = byEdge.get(edgeKey(e.a, e.b)) || [];
         if (fs.length === 2) {
@@ -62,20 +72,20 @@ export function collect(model, V) {
           if (a * b > 0 || (Math.abs(a) < 1e-9 && Math.abs(b) < 1e-9)) continue;   // not the outline from here
         }
       }
-      edges.push([at(e.a), at(e.b)]);
+      edges.push(info ? [at(e.a), at(e.b), tag] : [at(e.a), at(e.b)]);
     }
   });
   return { tris, edges };
 }
 
 /** The model seen from `view`, edges split into visible and hidden runs (meters, in the view's u, v). */
-export function projectModel(model, view = 'front', { hidden = true } = {}) {
+export function projectModel(model, view = 'front', { hidden = true, info = null, show = null } = {}) {
   const V = view && typeof view === 'object' ? view : VIEWS[view] || VIEWS.front;   // MW.504: a frame { u, v, w } of its own (a sheet viewport's view)
-  const { tris, edges } = collect(model, V);
+  const { tris, edges } = collect(model, V, { info, show });
   const box = { u0: Infinity, v0: Infinity, u1: -Infinity, v1: -Infinity };
   for (const [a, b] of edges) for (const p of [a, b]) { box.u0 = Math.min(box.u0, p[0]); box.u1 = Math.max(box.u1, p[0]); box.v0 = Math.min(box.v0, p[1]); box.v1 = Math.max(box.v1, p[1]); }
   if (!edges.length) return { visible: [], hidden: [], box: null };
-  for (const tr of tris) for (const p of tr) { box.u0 = Math.min(box.u0, p[0]); box.u1 = Math.max(box.u1, p[0]); box.v0 = Math.min(box.v0, p[1]); box.v1 = Math.max(box.v1, p[1]); }
+  for (const tr of tris) for (const p of [tr[0], tr[1], tr[2]]) { box.u0 = Math.min(box.u0, p[0]); box.u1 = Math.max(box.u1, p[0]); box.v0 = Math.min(box.v0, p[1]); box.v1 = Math.max(box.v1, p[1]); }
   const diag = Math.hypot(box.u1 - box.u0, box.v1 - box.v0) || 1;
   const tol = diag * 1e-6;
 
@@ -104,7 +114,8 @@ export function projectModel(model, view = 'front', { hidden = true } = {}) {
     return false;
   };
   const out = { visible: [], hidden: [], box };
-  for (const [a, b] of edges) {
+  const groups = info ? new Map() : null;
+  for (const [a, b, tag] of edges) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (L < tol) continue;   // an edge pointing at the viewer
     const pt = (s) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s];
@@ -125,11 +136,13 @@ export function projectModel(model, view = 'front', { hidden = true } = {}) {
       if ((r1 - r0) * L < tol * 10) continue;
       const p = pt(r0), q = pt(r1);
       (h ? out.hidden : out.visible).push([p[0], p[1], q[0], q[1]]);
+      if (groups) { let g = groups.get(tag); if (!g) groups.set(tag, (g = { visible: [], hidden: [] })); (h ? g.hidden : g.visible).push([p[0], p[1], q[0], q[1]]); }
     }
   }
   // pieces on one line (a box's back edges behind its front ones, a circle seen edge-on) become one line; a hidden
   // piece where a visible one is drawn goes
   const vis = merge(out.visible, tol);
+  if (groups) { for (const g of groups.values()) { g.visible = flatten(merge(g.visible, tol)); g.hidden = hidden ? flatten(merge(g.hidden, tol), vis) : []; } out.groups = groups; }
   out.visible = flatten(vis);
   out.hidden = hidden ? flatten(merge(out.hidden, tol), vis) : [];
   return out;

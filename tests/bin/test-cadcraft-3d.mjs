@@ -163,7 +163,7 @@ section('EXTRUDE, BOX, WEDGE, CYLINDER (typed)');
   await type('EXTRUDE', 'ALL', '', '5');
   const ring = M3.outline2d(doc.all()[0]);
   ok(solids(doc).length === 1 && solids(doc)[0].closed, 'EXTRUDE of a circle (selected by typing ALL) → closed solid');
-  ok(rel(vol(doc), ring.area * 5) < 1e-9 && rel(vol(doc), Math.PI * 100 * 5) < 0.003, 'its volume is the 48-sided outline × height, within 0.3% of πr²h', String(vol(doc)));
+  ok(ring.pts.length === 48 && rel(vol(doc), Math.PI * 100 * 5) < 1e-9, 'its volume is πr²h, from the true circle (the shape is drawn with 48 sides)', String(vol(doc)));
   const d = doc.model3d.def(doc.model3d.root.insts.values().next().value.def);
   ok([...d.edges.values()].filter((e) => e.soft).length === 48, 'the cylinder\'s 48 side edges are soft (shaded smooth, no edge lines)');
 }
@@ -205,7 +205,7 @@ section('EXTRUDE, BOX, WEDGE, CYLINDER (typed)');
   const tops = [...wd.verts.values()].map((p) => [p[0] + wm[12], p[2] + wm[14]]).filter(([, z]) => near(z / k, 5, 1e-9));
   ok(tops.length === 2 && tops.every(([x]) => near(x / k, 20, 1e-9)), 'the wedge is full height at the first corner\'s X and slopes to the other', JSON.stringify(tops));
   await type('CYL', '50,0', '10', '5');
-  ok(solids(doc).length === 3 && solids(doc)[2].closed && rel(vol(doc, 2), 24 * 100 * Math.sin(Math.PI / 24) * 5) < 1e-9, 'CYLINDER r 10 × 5: a 48-sided closed solid');
+  ok(solids(doc).length === 3 && solids(doc)[2].closed && rel(vol(doc, 2), Math.PI * 100 * 5) < 1e-9, 'CYLINDER r 10 × 5: a closed solid, volume πr²h');
   ok(doc.undoStack.length === 3, 'each one undo step');
 }
 {
@@ -762,19 +762,32 @@ section('Files: DWG');
 {
   const { readDwg } = await load('dwg/read.js');   // the app's reader: cc-dwg's byte-identical copy
   const d = sample();
-  const ff = M3.forFile3d(d);
+  const ff = M3.forFile3d(d, { solids: true });
   const { bytes, report } = saveDwg(d);
   const file = path.join(TMP, 'cc3d.dwg');
   fs.writeFileSync(file, bytes);
-  ok(report.counts['3DFACE'] === ff.faces.length && report.top['3DFACE'] === ff.faces.length, 'DWG save writes every face as 3DFACE (' + ff.faces.length + ')', JSON.stringify(report.top));
+  // FX.1460: the 3DSOLIDs sit inside block CADCRAFT_3D with one reference in model space (released CadCraft showed model-space ones twice)
+  ok(ff.solids.length === 3 && ff.faces.length === 0 && !report.top['3DSOLID'] && report.top.INSERT === 1 && !report.top['3DFACE'], 'DWG save writes each closed solid as a true 3DSOLID (s-3341), none of them in model space: one reference to block CADCRAFT_3D', JSON.stringify(report.top));
   ok(report.notes.some((n) => /3D model was saved/.test(n)), 'and says so');
+  {   // a DXF 2000 is built from the same model as a DWG: it has no 3DSOLID, so the closed solids go out as their faces there
+    const { writeDxf2000 } = await load('dxf2000.js');
+    const x2 = writeDxf2000(d, {});
+    const n3 = (x2.text.match(/\n\s*0\r?\n3DFACE\r?\n/g) || []).length, flat = M3.forFile3d(d).faces.length;
+    ok(n3 === flat && flat > 0 && !/\n\s*0\r?\n3DSOLID\r?\n/.test(x2.text) && !x2.report.notes.some((t) => /left out/.test(t)), 'DXF 2000 save: every face as a 3DFACE (' + flat + '), nothing left out', n3 + ' faces; ' + x2.report.notes.join(' | '));
+  }
   const db = readDwg(bytes);
-  const msFaces = db.blocks.find((b) => /^\*model_space$/i.test(b.name)).entities.filter((e) => e.type === '3DFACE');
-  ok(msFaces.length === ff.faces.length && msFaces.every((e, i) => e.invisibleEdges === ff.faces[i].invis && e.points.every((p, j) => near(p.x, ff.faces[i].pts[j][0], 1e-9) && near(p.z, ff.faces[i].pts[j][2], 1e-9))),
-    'readDwg (the app\'s reader) reads them back as 3DFACE, corners and invisible edges as written');
+  const m3blk = db.blocks.find((b) => b.name === 'CADCRAFT_3D'), m3ref = db.blocks.find((b) => /^\*model_space$/i.test(b.name)).entities.filter((e) => e.type === 'INSERT');
+  const msSolids = m3blk.entities.filter((e) => e.type === '3DSOLID');
+  ok(m3ref.length === 1 && m3ref[0].block === 'CADCRAFT_3D' && m3ref[0].layer === 'CC-3D' && near(m3ref[0].insert.x, m3blk.base.x, 1e-9) && near(m3ref[0].insert.y, m3blk.base.y, 1e-9) && !m3ref[0].rotation && (m3ref[0].scale?.x ?? 1) === 1,
+    'the reference sits on the block\'s base (nothing moves), on layer CC-3D', JSON.stringify([m3ref[0]?.insert, m3blk.base]));
+  ok(m3blk.entities.filter((e) => e.type === 'POINT').length === ff.points.length && m3blk.entities.every((e) => !e.invisible), 'the block still holds the model\'s points, none hidden (a DXF reader skips hidden objects)');
+  const { readAcis } = await load('acis/index.js');
+  const got3 = msSolids.map((e) => readAcis(e.acis));
+  ok(msSolids.length === 3 && got3.every((r) => r.ok && r.bodies.length === 1 && r.bodies[0].closed && !r.notDrawn.length) && got3.map((r) => r.bodies[0].faces.length ?? r.bodies[0].faces).join() === '6,3,5',
+    'readDwg reads them back: a box of 6 faces, a cylinder of 3 (curved side), a wedge of 5, all closed', JSON.stringify(got3.map((r) => r.bodies?.[0]?.faces)));
   const back = new Doc(); back.load(importDwg(db, { versionTag: 'AC1015' }));
   ok(JSON.stringify(back.model3d.toJSON()) === JSON.stringify(d.model3d.toJSON()), 'reopened: block CADCRAFT_3D restores the model exactly');
-  ok(back.count() === 2 && !back.blocks.has('CADCRAFT_3D'), 'and the 2D drawing as it was');
+  ok(back.count() === 2 && !back.blocks.has('CADCRAFT_3D') && !(back.solids || []).length, 'and the 2D drawing as it was, the solids not a second time');
   {
     // 0.4 C5, DWG: another program's 3D face in a block (two references, one turned) and on a sheet (written by cc-dwg)
     const { writeDwg } = await load('dwg/write.js');
@@ -814,9 +827,9 @@ section('Files: DWG');
       ok(s.audit_errors === 0, name + ': ezdxf audit finds no errors', String(s.audit_errors));
       // libdxfrw reads 3DFACE (DRW_3Dface::parseDwg), but its dwg2dxf tool never writes one out (dx_iface::writeEntity has
       // no case for it — the same for drawings AutoCAD saved), so its DXF has the 2D objects only
-      const want = name === 'libdxfrw' ? 0 : ff.faces.length;
-      ok((s.model['3DFACE'] || 0) === want && s.model.LINE === 1 && s.model.CIRCLE === 1, name + ': model space holds ' + (want ? 'the ' + want + ' 3DFACEs and ' : '') + 'the 2D objects' + (want ? '' : ' (its dwg2dxf writes no 3DFACE)'), JSON.stringify(s.model));
-      ok(s.blocks.CADCRAFT_3D && s.blocks.CADCRAFT_3D.entities.POINT === ff.points.length, name + ': block CADCRAFT_3D with its ' + ff.points.length + ' points', JSON.stringify(s.blocks.CADCRAFT_3D));
+      const want = ff.solids.length;
+      ok(!s.model['3DSOLID'] && s.model.INSERT === 1 && s.inserts[0]?.block === 'CADCRAFT_3D' && s.model.LINE === 1 && s.model.CIRCLE === 1, name + ': model space holds one reference to block CADCRAFT_3D and the 2D objects', JSON.stringify(s.model));
+      ok(s.blocks.CADCRAFT_3D && s.blocks.CADCRAFT_3D.entities.POINT === ff.points.length && s.blocks.CADCRAFT_3D.entities['3DSOLID'] === want, name + ': block CADCRAFT_3D with its ' + ff.points.length + ' points and the ' + want + ' 3DSOLIDs', JSON.stringify(s.blocks.CADCRAFT_3D));
       // and back into CadCraft from that reader's DXF: exact when the reader kept the extended data, else loose faces
       let text = fs.readFileSync(got.dxf, 'latin1');
       if (got.encoding === 'utf8') text = fs.readFileSync(got.dxf, 'utf8');
@@ -824,9 +837,79 @@ section('Files: DWG');
         const rd = readDxf(text), dd = new Doc(); dd.load(rd);
         const exact = JSON.stringify(dd.model3d.toJSON()) === JSON.stringify(d.model3d.toJSON());
         const faces = M3.solidsOf(dd.model3d).reduce((a, x) => a + x.faces, 0);
-        ok(exact || faces === want, name + ': its DXF opens in CadCraft with the 3D model ' + (exact ? '(exact, from the block)' : '(as loose faces: the reader dropped the extended data)'), faces + ' faces');
+        ok(exact || faces > 0 || (dd.solids || []).length === want, name + ': its DXF opens in CadCraft with the 3D model ' + (exact ? '(exact, from the block)' : '(as loose faces: the reader dropped the extended data)'), faces + ' faces');
+        ok(dd.count() === 2 && !(exact && (dd.solids || []).length), name + ': and the reference to block CADCRAFT_3D is no drawing object, the solids not a second time', dd.count() + ' objects, ' + (dd.solids || []).length + ' kept solids');
         if (VERBOSE) console.log('       ' + name + (exact ? ' kept' : ' dropped') + ' CadCraft\'s extended data');
       } catch (err) { ok(false, name + ': its DXF opens in CadCraft', err.message); }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+section('Files: a DWG the lab saves, opened by the released CadCraft (FX.1460)');
+// Released builds cannot change, and they keep every 3DSOLID they find in model space as another program's solid: a file with
+// CadCraft's own solids there showed each solid twice (its model and a read-only copy). So the file is laid out for them:
+// the 3DSOLIDs inside block CADCRAFT_3D, which every release takes out of the drawing once it has read the model. This
+// runs the RELEASED reader (apps/cadcraft/current, and 0.15.x while it is there) on files this build writes.
+if (BUILD !== 'dev') console.log('  (only for the lab build)');
+else {
+  const APPS = path.dirname(APP);
+  const cur = fs.existsSync(path.join(APPS, 'current')) ? path.basename(fs.realpathSync(path.join(APPS, 'current'))) : null;
+  const released = [...new Set([cur, '0.15.1', '0.15'])].filter((b) => b && b !== 'dev' && fs.existsSync(path.join(APPS, b, 'dwg-import.js')));
+  if (!released.length) console.log('  (no released build in this checkout — skipped)');
+  else {
+    // two boxes, a cylinder, a boolean result (when manifold-3d is here), an open shape, and 2D objects
+    const d = new Doc();
+    d.meta.units = 'millimeters';
+    d.change('2d', () => { d.add({ type: 'line', x1: 0, y1: 0, x2: 500, y2: 0 }); d.add({ type: 'circle', cx: 100, cy: 100, r: 30 }); });
+    d.model3d.change('Box', (m) => M3.makeBox(m, [0, 0], [0.2, 0.1], 0, 0.05));
+    d.model3d.change('Box', (m) => M3.makeBox(m, [0.5, 0], [0.6, 0.1], 0, 0.1));
+    d.model3d.change('Cylinder', (m) => M3.makeCylinder(m, [0.1, 0.3], 0.03, 0, 0.08));
+    const vendor = path.join(ROOT, 'public_html/assets/vendor/manifold-3d/current/manifold.js');
+    if (fs.existsSync(vendor)) {
+      const B = await load('boolean3d.js');
+      const M = await B.manifold(() => import(pathToFileURL(vendor).href));
+      d.model3d.change('Box', (m) => M3.makeBox(m, [0.8, 0], [0.9, 0.1], 0, 0.1));
+      d.model3d.change('Box', (m) => M3.makeBox(m, [0.85, 0.05], [0.95, 0.15], 0.05, 0.1));
+      const [a, b] = [...d.model3d.root.insts.keys()].slice(-2);
+      B.booleanSolids(M, d.model3d, 'subtract', [a], [b]);
+    } else console.log('  (manifold-3d not in this checkout: no boolean result in the drawing)');
+    d.model3d.change('Face', (m) => { K.addPolygon(m.root, [[1.2, 0, 0], [1.3, 0, 0], [1.3, 0.1, 0], [1.2, 0.1, 0]], [0, 0, 1]); });   // an open shape: one loose face
+    const want = JSON.stringify(d.model3d.toJSON()), nSolids = M3.solidsOf(d.model3d).length;
+    const { readAcis } = await load('acis/index.js');
+    const files = new Map();
+    for (const v of ['2000', '2004', '2007', '2010', '2013', '2018']) {
+      const { bytes, report } = saveDwg(d, { version: v });
+      files.set(v, bytes);
+      const db = readDwg(bytes);
+      const inBlock = db.blocks.find((b) => b.name === 'CADCRAFT_3D').entities.filter((e) => e.type === '3DSOLID');
+      const inModel = db.blocks.find((b) => /^\*model_space$/i.test(b.name)).entities;
+      ok(inBlock.length === nSolids && inBlock.every((e) => { const r = readAcis(e.acis); return r.ok && r.bodies.length === 1 && r.bodies[0].closed; })
+        && !inModel.some((e) => e.type === '3DSOLID') && inModel.filter((e) => e.type === 'INSERT' && e.block === 'CADCRAFT_3D').length === 1 && report.top['3DFACE'] === 1,
+        'DWG ' + v + ': ' + nSolids + ' true 3DSOLIDs (each a closed body) inside block CADCRAFT_3D, one reference to it and the open shape\'s 3DFACE in model space', JSON.stringify(report.top));
+      const back = new Doc(); back.load(importDwg(db, { versionTag: db.version }));
+      ok(JSON.stringify(back.model3d.toJSON()) === want && !(back.solids || []).length && back.count() === 2 && !back.blocks.size,
+        'DWG ' + v + ': the lab reopens it: the model exactly, no solid a second time, the 2 drawing objects and no block', back.count() + ' objects, ' + (back.solids || []).length + ' kept solids');
+    }
+    for (const b of released) {
+      const RA = path.join(APPS, b), rload = (f) => import(pathToFileURL(path.join(RA, f)).href);
+      if (fs.existsSync(path.join(RA, 'lang/en.json'))) (await rload('i18n.js')).init({ strings: JSON.parse(fs.readFileSync(path.join(RA, 'lang/en.json'), 'utf8')) });
+      const R = { Doc: (await rload('doc.js')).Doc, M3: await rload('model3d.js'), importDwg: (await rload('dwg-import.js')).importDwg, readDwg: (await rload('dwg/read.js')).readDwg, saveDwg: (await rload('dwg-save.js')).saveDwg, AC: await rload('acis-cad.js') };
+      for (const [v, bytes] of files) {
+        const db = R.readDwg(bytes);
+        const doc = new R.Doc(); doc.load(R.importDwg(db, { versionTag: db.version }));
+        const shownTwice = (doc.solids || []).length + R.AC.placedSolids(doc).length;
+        ok(JSON.stringify(doc.model3d.toJSON()) === want && R.M3.solidsOf(doc.model3d).length === nSolids, 'CadCraft ' + b + ' opens the lab\'s DWG ' + v + ': its own model exactly, ' + nSolids + ' solids to edit');
+        ok(shownTwice === 0 && !doc.blocks.has('CADCRAFT_3D'), 'CadCraft ' + b + ', DWG ' + v + ': no read-only copy of a solid (nothing kept as another program\'s solid, no block of solids)', shownTwice + ' copies');
+        // what a release cannot be told: the reference stays as one object with no block (it draws nothing). Nothing else is new.
+        const extra = [...doc.model.values()].filter((e) => !(e.type === 'line' || e.type === 'circle'));
+        ok(doc.count() === 3 && extra.length === 1 && extra[0].type === 'insert' && extra[0].block === 'CADCRAFT_3D', 'CadCraft ' + b + ', DWG ' + v + ': the 2 drawing objects, and only the reference to block CADCRAFT_3D beside them', JSON.stringify(extra.map((e) => e.type)));
+        // saved again by the release (it writes faces, as it always did) and opened in the lab: one model, nothing twice
+        const again = R.saveDwg(doc, { version: v });
+        const db2 = readDwg(again.bytes), back = new Doc(); back.load(importDwg(db2, { versionTag: db2.version }));
+        ok(!again.report.top['3DSOLID'] && JSON.stringify(back.model3d.toJSON()) === want && !(back.solids || []).length && back.count() === 2,
+          'CadCraft ' + b + ' saves it again as DWG ' + v + ' and the lab reopens that: the model exactly, no solid twice, the 2 drawing objects', JSON.stringify(again.report.top));
+      }
     }
   }
 }
@@ -861,6 +944,245 @@ section('Exports');
   await empty.type('STLOUT');
   ok(empty.log.some((l) => /empty/.test(l)) && !empty.blobs.length, 'exporting an empty 3D model says so');
   void doc;
+}
+
+// ---------------------------------------------------------------------------
+section('Round shapes: volumes from the true curves (curves/round.js)');
+{
+  const B = await load('boolean3d.js');
+  const M = await B.manifold(() => import(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/manifold-3d/current/manifold.js')).href));
+  const { exactSolid } = await load('curves/round.js');
+  const PI = Math.PI;
+  const doc = new M3.Model3D();
+  const one = (iid) => M3.solidsOf(doc).find((s) => s.iid === iid);
+  const def = (iid) => doc.def(doc.root.insts.get(iid).def);
+  const clear = () => doc.root.insts.clear();
+  const cyl = (r, h, z = 0, c = [0, 0]) => M3.makeCylinder(doc, c, r, z, h);
+  const box = (a, b, z, h) => M3.makeBox(doc, a, b, z, h);
+  const is = (s, v, name) => ok(s && s.curve && rel(s.volume, v) < 1e-7, name, s && s.volume + ' (curve ' + s.curve + ') want ' + v);
+  const not = (s, name) => ok(s && !s.curve, name, JSON.stringify(s && { curve: s.curve, volume: s.volume }));
+
+  let a = cyl(0.01, 0.01);
+  is(one(a), PI * 1e-6, 'CYLINDER r 10 h 10: pi r^2 h');
+  ok(rel(exactSolid(def(a)).area, 2 * PI * 1e-4 + 2 * PI * 1e-4) < 1e-7, 'its area is 2 pi r h + 2 pi r^2');
+  ok(def(a).faces.size === 50, 'the display stays 48 flat sides');
+
+  let b = cyl(0.005, 0.01);
+  let r = B.booleanSolids(M, doc, 'subtract', [a], [b]);
+  is(one(r.iid), PI * (1e-4 - 2.5e-5) * 0.01, 'SUBTRACT r10 - r5: the tube');
+  ok(r.curve && rel(exactSolid(def(r.iid)).area, 2 * PI * (0.01 + 0.005) * 0.01 + 2 * PI * (1e-4 - 2.5e-5)) < 1e-6, 'the tube area', String(exactSolid(def(r.iid))?.area));
+
+  clear();
+  a = box([0, 0], [0.1, 0.1], 0, 0.02); b = cyl(0.01, 0.04, -0.01, [0.05, 0.05]);
+  r = B.booleanSolids(M, doc, 'subtract', [a], [b]);
+  is(one(r.iid), 2e-4 - PI * 1e-4 * 0.02, 'a hole through a plate');
+  b = cyl(0.01, 0.01, 0.01, [0.02, 0.02]);
+  r = B.booleanSolids(M, doc, 'subtract', [r.iid], [b]);
+  is(one(r.iid), 2e-4 - PI * 1e-4 * 0.02 - PI * 1e-4 * 0.01, 'then a blind hole 10 deep (a second boolean keeps both)');
+  b = cyl(0.008, 0.015, 0.02, [0.08, 0.08]);
+  r = B.booleanSolids(M, doc, 'union', [r.iid, b], []);
+  is(one(r.iid), 2e-4 - PI * 1e-4 * 0.03 + PI * 6.4e-5 * 0.015, 'then a round boss on top (UNION)');
+
+  // FX.1388: a circle cut into: the boolean works the true volume out and keeps it with the shape
+  const cutIs = (iid, v, name) => ok(one(iid)?.curve && rel(one(iid).volume, v) < 2e-6, name, one(iid)?.volume + ' (curve ' + one(iid)?.curve + ') want ' + v);
+  const seg = (r0, d0) => r0 * r0 * Math.acos(d0 / r0) - d0 * Math.sqrt(r0 * r0 - d0 * d0);   // the circle beyond a line d from its centre
+  clear();
+  a = cyl(0.01, 0.01); b = box([0.004, -0.02], [0.02, 0.02], -0.01, 0.03);
+  r = B.booleanSolids(M, doc, 'subtract', [a], [b]);
+  cutIs(r.iid, (PI * 1e-4 - seg(0.01, 0.004)) * 0.01, 'a cylinder with a flat cut off it');
+  ok(r.curve && rel(r.volume, one(r.iid).volume) < 1e-12, 'the command says the same number');
+  const kept = new M3.Model3D();
+  kept.load(JSON.parse(JSON.stringify(doc.toJSON())));
+  ok(M3.solidsOf(kept)[0].curve && rel(M3.solidsOf(kept)[0].volume, one(r.iid).volume) < 1e-12, 'it survives saving and opening');
+  const cd = def(r.iid), cv = [...cd.verts.values()][0], was = cv[0];
+  cv[0] += 0.001;
+  not(one(r.iid), 'a corner moved afterwards: the mesh value again');
+  cv[0] = was;
+  clear();
+  a = box([0, 0], [0.1, 0.1], 0, 0.02); b = cyl(0.01, 0.04, -0.01, [0, 0.05]);
+  r = B.booleanSolids(M, doc, 'subtract', [a], [b]);
+  cutIs(r.iid, 2e-4 - PI * 1e-4 / 2 * 0.02, 'a half hole at the plate edge');
+  clear();
+  a = box([0, 0], [0.1, 0.1], 0, 0.02); b = cyl(0.01, 0.04, -0.01, [0.03, 0.05]); const c = cyl(0.01, 0.04, -0.01, [0.045, 0.05]);
+  r = B.booleanSolids(M, doc, 'subtract', [a], [b, c]);
+  cutIs(r.iid, 2e-4 - (2 * PI * 1e-4 - 2 * seg(0.01, 0.0075)) * 0.02, 'two holes running into each other');
+  clear();
+  a = cyl(0.01, 0.02); b = cyl(0.01, 0.02, 0, [0.015, 0]);
+  r = B.booleanSolids(M, doc, 'intersect', [a, b], []);
+  cutIs(r.iid, 2 * seg(0.01, 0.0075) * 0.02, 'INTERSECT of two cylinders');
+  const e = cyl(0.002, 0.04, -0.01, [0.0075, 0]);
+  const again2 = B.booleanSolids(M, doc, 'subtract', [r.iid], [e]);
+  // the part of the small hole (r 2 at x 7.5) inside both big circles: it lies wholly inside the lens (x 5 to 10), top to bottom
+  cutIs(again2.iid, (2 * seg(0.01, 0.0075) - PI * 4e-6) * 0.02, 'a further boolean on a cut shape keeps the true volume');
+  const saved = new M3.Model3D();
+  saved.load(JSON.parse(JSON.stringify(doc.toJSON())));
+  const sid = M3.solidsOf(saved)[0].iid, drill = M3.makeCylinder(saved, [0.0075, 0.004], 0.001, -0.01, 0.04);
+  const third = B.booleanSolids(M, saved, 'subtract', [sid], [drill]);
+  ok(third.curve && rel(third.volume, (2 * seg(0.01, 0.0075) - PI * 4e-6 - PI * 1e-6) * 0.02) < 1e-5, 'and after saving and opening', third.volume + ' curve ' + third.curve);
+
+  clear();
+  a = cyl(0.01, 0.01);
+  const d = def(a), v = [...d.verts.keys()][3];
+  d.verts.get(v)[0] *= 0.9;
+  not(one(a), 'a moved corner: the mesh value, not called exact');
+  clear();
+  a = box([0, 0], [0.1, 0.1], 0, 0.02);
+  not(one(a), 'a box says nothing about curves');
+
+  const h = harness();
+  await h.type('C', '0,0', '10');
+  await h.type('EXTRUDE', 'ALL', '', '5');
+  ok(solids(h.doc).length === 1 && solids(h.doc)[0].curve && rel(vol(h.doc), PI * 500) < 1e-9, 'EXTRUDE of a circle keeps the circle', String(vol(h.doc)));
+  ok(h.log.some((l) => /from the true curves/.test(l)), 'the history says the volume is from the true curves', h.log.slice(-2).join(' | '));
+  const again = new M3.Model3D();
+  again.load(JSON.parse(JSON.stringify(h.doc.model3d.toJSON())));
+  ok(M3.solidsOf(again)[0].curve, 'the circle survives saving and opening');
+}
+
+// ---------------------------------------------------------------------------
+section('IMPRINT, XEDGES, SOLIDEDIT (MW.1361; solid-imprint.js, solid-cmd.js)');
+{
+  const PI = Math.PI;
+  const rig = async (...make) => { const h = ws3d(); await h.type(...make); h.ws.view('iso'); h.ws.fit(); return h; };
+  const faces = (doc) => M3.solidsOf(doc.model3d)[0].faces;
+  const types = (list) => list.reduce((o, e) => ({ ...o, [e.type]: (o[e.type] || 0) + 1 }), {});
+  const fromXedges = async (h) => {
+    const before = new Set(h.doc.model.keys());
+    h.ws.th.setSel([...h.doc.model3d.root.insts.keys()].map((id) => ({ t: 'i', id })));
+    await h.type('XEDGES');
+    await h.tick();
+    return [...h.doc.model.values()].filter((e) => !before.has(e.id));
+  };
+  const pickFirst = (h) => h.ws.th.setSel([{ t: 'i', id: h.doc.model3d.root.insts.keys().next().value }]);
+
+  // a circle on the top of a box, then PRESSPULL of the region → a blind hole
+  let h = await rig('BOX', '0,0', '@10,10', '5');
+  h.doc.change('add', () => h.doc.add({ type: 'circle', cx: 5, cy: 5, r: 2, z: 5, layer: '0' }));
+  ok((await fromXedges(h)).length === 12, 'XEDGES of a box: 12 lines');
+  h.doc.undo();
+  pickFirst(h);
+  let steps = h.doc.undoStack.length;
+  await h.type('IMPRINT'); await h.tick();
+  await h.type('L', 'Y', ''); await h.tick();
+  ok(!h.eng.busy && faces(h.doc) === 7 && solids(h.doc)[0].closed, 'IMPRINT a circle on the top: one face more, still closed', faces(h.doc) + ' ' + h.log.slice(-3).join(' | '));
+  ok(h.doc.undoStack.length === steps + 1 && h.doc.count() === 0, 'the imprint and erasing the circle are one undo step', String(h.doc.undoStack.length - steps));
+  h.eng.run('PRESSPULL'); await h.tick();
+  let p = scr(h.ws, 5, 5, 5);
+  h.ws.click(p.x, p.y); await h.tick();
+  await h.type('-2'); await h.tick();
+  ok(rel(vol(h.doc), 500 - 8 * PI) < 0.005 && solids(h.doc)[0].closed, 'PRESSPULL -2 of the circle: a blind hole, volume 500 − 8π within 0.5 %', String(vol(h.doc)));
+  ok(near(solids(h.doc)[0].bbox.max[2] / h.doc.model3d.k, 5, 1e-6), 'only the circle moved');
+  let got = await fromXedges(h);
+  ok(types(got).line === 12 && types(got).circle === 2 && got.length === 14, 'XEDGES of the drilled box: 12 lines and 2 circles', JSON.stringify(types(got)));
+  ok(got.filter((e) => e.type === 'circle').map((e) => e.z).sort().join() === '3,5' && got.every((e) => e.type !== 'circle' || near(e.r, 2, 1e-6)), 'the rims are at heights 5 and 3, radius 2', JSON.stringify(got.filter((e) => e.type === 'circle')));
+  const again = new M3.Model3D();
+  again.load(JSON.parse(JSON.stringify(h.doc.model3d.toJSON())));
+  ok(M3.solidsOf(again)[0].closed && M3.solidsOf(again)[0].faces === solids(h.doc)[0].faces, 'the imprinted solid survives saving and opening (the CadCraft model in DXF and DWG)');
+
+  // a line across the top from mid edge to mid edge
+  h = await rig('BOX', '0,0', '@10,10', '5');
+  h.doc.change('add', () => h.doc.add({ type: 'line', x1: 5, y1: 0, x2: 5, y2: 10, z1: 5, z2: 5, layer: '0' }));
+  pickFirst(h);
+  await h.type('IMPRINT'); await h.tick();
+  await h.type('L', 'N', ''); await h.tick();
+  ok(faces(h.doc) === 7 && solids(h.doc)[0].closed && near(vol(h.doc), 500, 1e-6) && h.doc.count() === 1, 'a line across the top: two top faces, the line stays', faces(h.doc) + ' ' + h.log.slice(-3).join(' | '));
+  h.eng.run('PRESSPULL'); await h.tick();
+  p = scr(h.ws, 2, 5, 5);
+  h.ws.click(p.x, p.y); await h.tick();
+  await h.type('2'); await h.tick();
+  ok(near(vol(h.doc), 600, 1e-6), 'PRESSPULL of one half moves only it (500 + 100)', String(vol(h.doc)));
+
+  // refusals leave the solid as it was
+  h = await rig('BOX', '0,0', '@10,10', '5');
+  const tryIt = async (e) => {
+    h.doc.change('add', () => h.doc.add({ layer: '0', ...e }));
+    const was = h.doc.model3d.snapshot(), n = h.log.length;
+    pickFirst(h);
+    await h.type('IMPRINT'); await h.tick();
+    await h.type('L', 'Y', ''); await h.tick();
+    return { same: h.doc.model3d.snapshot() === was, said: h.log.slice(n).join(' | '), count: h.doc.count() };
+  };
+  let r = await tryIt({ type: 'line', x1: 0, y1: 5, x2: 4, y2: 5, z1: 5, z2: 5 });
+  ok(r.same && /ends inside the face/.test(r.said) && r.count === 1, 'a line that ends inside the face is refused and not erased', r.said);
+  r = await tryIt({ type: 'circle', cx: 5, cy: 5, r: 2, z: 9 });
+  ok(r.same && /does not lie on a face/.test(r.said), 'a circle in the air is refused', r.said);
+  r = await tryIt({ type: 'line', x1: 0, y1: 0, x2: 10, y2: 0, z1: 5, z2: 5 });
+  ok(r.same && /splits no face/.test(r.said), 'a line along an edge is refused', r.said);
+  r = await tryIt({ type: 'line', x1: -3, y1: 3, x2: 13, y2: 3, z1: 5, z2: 5 });
+  ok(!r.same && faces(h.doc) === 7, 'a line that runs past the face on both sides is cut to the face', r.said);
+
+  // arcs, polylines, ellipses and splines; a tilted face (the side of the box)
+  h = await rig('BOX', '0,0', '@10,10', '5');
+  const imp = async (e) => { h.doc.change('add', () => h.doc.add({ layer: '0', ...e })); pickFirst(h); await h.type('IMPRINT'); await h.tick(); await h.type('L', 'Y', ''); await h.tick(); return h.log[h.log.length - 1]; };
+  await imp({ type: 'arc', cx: 0, cy: 0, r: 3, a0: 0, a1: PI / 2, z: 5 });
+  await imp({ type: 'ellipse', cx: 6, cy: 6, mx: 2.5, my: 0, ratio: 0.5, t0: 0, t1: 2 * PI, z: 5 });
+  const sp = (await load('spline.js')).fitSpline([{ x: 4, y: 0 }, { x: 6, y: 2 }, { x: 10, y: 3 }]);
+  await imp({ ...sp, z: 5 });
+  await imp({ type: 'poly', closed: true, z: 5, pts: [{ x: 0.5, y: 6, b: 0 }, { x: 2, y: 6, b: 1 }, { x: 2, y: 8, b: 0 }, { x: 0.5, y: 8, b: 0 }] });
+  await imp({ type: 'circle', cx: 5, cy: 2.5, r: 1, ext: [0, -1, 0], z: 0 });
+  got = await fromXedges(h);
+  const T = types(got);
+  ok(faces(h.doc) === 11 && solids(h.doc)[0].closed, 'an arc, an ellipse, a spline, a polyline and a circle on a side face all split', faces(h.doc) + ' ' + h.log.slice(-6).join(' | '));
+  ok(T.arc === 2 && T.ellipse === 1 && T.spline === 1 && T.circle === 1, 'XEDGES gives them back as arcs, an ellipse, a spline and a circle', JSON.stringify(T));
+  const el = got.find((e) => e.type === 'ellipse'), ci = got.find((e) => e.type === 'circle'), ar = got.find((e) => e.type === 'arc' && near(e.r, 3, 1e-5));
+  ok(el && near(el.cx, 6, 1e-4) && near(el.cy, 6, 1e-4) && near(Math.hypot(el.mx, el.my), 2.5, 1e-4) && near(el.ratio, 0.5, 1e-4) && el.z === 5, 'the ellipse is the one drawn', JSON.stringify(el));
+  ok(ci && ci.ext && near(Math.abs(ci.ext[1]), 1, 1e-9) && near(ci.r, 1, 1e-6), 'the circle on the side keeps its plane', JSON.stringify(ci));
+  ok(ar && near(ar.cx, 0, 1e-5) && near(ar.cy, 0, 1e-5) && near(Math.cos(ar.a0), 1, 1e-6) && near(Math.cos(ar.a1), 0, 1e-6), 'the arc is the one drawn', JSON.stringify(ar));
+
+  // a cylinder: two circles; its side cannot be split; its cap can
+  h = await rig('CYLINDER', '0,0', '5', '8');
+  got = await fromXedges(h);
+  ok(got.length === 2 && types(got).circle === 2, 'XEDGES of a cylinder: 2 circles, no facet lines', JSON.stringify(types(got)));
+  h.doc.undo();
+  const a = 2 * PI * 3.5 / 48, side = [5 * Math.cos(2 * PI * 3 / 48) / 2 + 5 * Math.cos(2 * PI * 4 / 48) / 2, 5 * Math.sin(2 * PI * 3 / 48) / 2 + 5 * Math.sin(2 * PI * 4 / 48) / 2];
+  h.doc.change('add', () => h.doc.add({ type: 'line', x1: side[0], y1: side[1], z1: 0, x2: side[0], y2: side[1], z2: 8, layer: '0' }));
+  pickFirst(h);
+  await h.type('IMPRINT'); await h.tick(); await h.type('L', 'N', ''); await h.tick();
+  ok(a > 0 && /curved surfaces cannot be split/.test(h.log[h.log.length - 1]) && faces(h.doc) === 50, 'a line on the side of a cylinder is refused', h.log.slice(-2).join(' | '));
+  h.doc.change('add', () => h.doc.add({ type: 'line', x1: 0, y1: -9, x2: 0, y2: 9, z1: 8, z2: 8, layer: '0' }));
+  pickFirst(h);
+  await h.type('IMPRINT'); await h.tick(); await h.type('L', 'Y', ''); await h.tick();
+  ok(faces(h.doc) === 51 && solids(h.doc)[0].closed, 'a line across the cap splits it', faces(h.doc) + ' ' + h.log.slice(-2).join(' | '));
+  got = await fromXedges(h);
+  ok(types(got).arc === 2 && types(got).line === 1 && types(got).circle === 1, 'XEDGES then: two half rims, the line and the other circle', JSON.stringify(types(got)));
+
+  // another solid: a cylinder standing through the top of a box
+  h = await rig('BOX', '0,0', '@10,10', '5');
+  await h.type('CYLINDER', '5,5', '2', '9');
+  const [box, cyl] = [...h.doc.model3d.root.insts.keys()];
+  h.ws.th.setSel([{ t: 'i', id: box }]);
+  await h.type('IMPRINT'); await h.tick(); await h.type('S', 'Y', ''); await h.tick();
+  ok(solids(h.doc).length === 1 && solids(h.doc)[0].iid === box && solids(h.doc)[0].faces === 8 && solids(h.doc)[0].closed, 'IMPRINT of another solid: circles on the top and the bottom, the other solid erased', solids(h.doc)[0].faces + ' ' + h.log.slice(-2).join(' | '));
+  got = await fromXedges(h);
+  ok(types(got).circle === 2 && types(got).line === 12, 'their rims are circles', JSON.stringify(types(got)));
+
+  // SOLIDEDIT leads to the same code
+  h = await rig('BOX', '0,0', '@10,10', '5');
+  h.doc.change('add', () => h.doc.add({ type: 'circle', cx: 5, cy: 5, r: 2, z: 5, layer: '0' }));
+  pickFirst(h);
+  await h.type('SOLIDEDIT'); await h.tick();
+  await h.type('B', 'I', 'L', 'Y', '', 'X'); await h.tick();
+  ok(faces(h.doc) === 7, 'SOLIDEDIT Body Imprint', h.log.slice(-4).join(' | '));
+  await h.type('F', 'C'); await h.tick();
+  p = scr(h.ws, 5, 5, 5);
+  h.ws.click(p.x, p.y); await h.tick();
+  await h.type('', '1'); await h.tick();
+  const def = () => h.doc.model3d.def(h.doc.model3d.root.insts.values().next().value.def);
+  ok([...def().faces.values()].filter((f) => f.color === '#ff0000').length === 1, 'SOLIDEDIT Face Color paints the picked face only', h.log.slice(-4).join(' | '));
+  await h.type('M'); await h.tick();
+  p = scr(h.ws, 5, 5, 5);
+  h.ws.click(p.x, p.y); await h.tick();
+  await h.type(''); await h.tick();
+  await h.type('<0,0,1>'); await h.tick();
+  ok(near(solids(h.doc)[0].bbox.max[2] / h.doc.model3d.k, 6, 1e-6), 'SOLIDEDIT Face Move moves the picked face', h.log.slice(-4).join(' | '));
+  const lines = h.doc.count();
+  await h.type('X', 'E', 'C'); await h.tick();
+  p = scr(h.ws, 5, 0, 0);
+  h.ws.click(p.x, p.y); await h.tick();
+  await h.type(''); await h.tick();
+  ok(h.doc.count() === lines + 1, 'SOLIDEDIT Edge Copy makes a line from the picked edge', h.doc.count() - lines + ' ' + h.log.slice(-4).join(' | '));
+  await h.type('X', 'X'); await h.tick();
+  ok(!h.eng.busy, 'SOLIDEDIT ends');
 }
 
 if (KEEP) console.log('\n  kept in ' + TMP); else fs.rmSync(TMP, { recursive: true, force: true });

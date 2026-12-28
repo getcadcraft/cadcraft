@@ -62,6 +62,7 @@ export function setShxHook(fn) { shxHook = fn; }
 import { hatchLines } from './hatch.js';
 import { gradOf, gradientFill } from './hatch-gradient.js';   // ORS.7: gradient fills
 import { leaderGeometry } from './leader.js';
+import { fcfGeometry } from './fcf.js';   // MW.1342
 import { resolveLt, resolveLw, patternOf, dashPrims, dashSpans, piece, pointOn, shapesOf, shapeMarks } from './linetypes.js';
 import { findPicture, picturesOf, paintsMetafiles } from './pictures.js';
 import { olePicture, fromB64 } from './ole.js';
@@ -83,7 +84,7 @@ import { clipLoopsOf } from './clip-geom.js';
 
 /** How strongly what is outside REFEDIT's working set is drawn (0.6 DF.5). */
 export const REF_FADE = 0.3;
-const COMPOSITE = new Set(['insert', 'dim', 'mleader']);   // objects that draw other objects (walkSteps' parts())
+const COMPOSITE = new Set(['insert', 'dim', 'mleader', 'tolerance']);   // objects that draw other objects (walkSteps' parts())
 
 /**
  * In a formatted text, `\C256;` is the layer's colour whatever the text's own is (AutoCAD: an orange label in a ByBlock text drew white
@@ -275,7 +276,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
           m2 = mm ? mMul(mm, im) : im;
           // a big drawing's simplified preview (plot-ui.js): a block smaller than `cull` (output units, mm on the paper) is left out
           if (cull > 0 && !(e.rows > 1 || e.cols > 1) && tooSmall(doc, blk, m2, cull)) return;
-        } else parts = e.type === 'mleader' ? leaderGeometry(e) : dimParts(e, doc.blocks);   // a multileader draws itself, like a dimension
+        } else parts = e.type === 'tolerance' ? fcfGeometry(e) : e.type === 'mleader' ? leaderGeometry(e) : dimParts(e, doc.blocks);   // a multileader draws itself, like a dimension
         const layer = e.layer === '0' && parentLayer ? parentLayer : e.layer;
         const inner = { lt: resolveLt(doc, e, blk.lt, parentLayer), lw, tr, bm: curBm };   // what ByBlock means inside
         if (mark) mark.enter(e, e.type === 'insert' ? doc.blocks.get(e.block) : null, layer);   // MW.834 (pdf-blockprops.js): whose drawing this is
@@ -319,7 +320,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
     const tr = trOf(e, blk.tr, parentLayer), o = strokeOpts(e, optsOf(tr));
     switch (e.type) {
       case 'text':
-        if (e.picName && findPicture(doc, e.picKey || e.s)) return;   // a picture's name (an OLE preview's title) stands in for it only until it is there
+        if (e.picName && findPicture(doc, e.picKey || e.s) && !findPicture(doc, e.picKey || e.s).failed) return;   // a picture's name (an OLE preview's title) stands in for it only until it is there
         if (e.pdfName && findPdf(doc, e.s.replace(/ \(\d+\)$/, ''))) return;   // …and an underlay's
         {
           const own = byLayerRuns(doc, e, parentLayer), te = mm ? txEntity(own, mm) : own;
@@ -365,6 +366,7 @@ export function* walkSteps(doc, entities, out, { m = null, plot = false, frozen 
           if (frameShows(frameMode(doc), !!plot)) strokeOf(e, prims({ ...e, closed: true, pts: flatten(e.pts, true).map((p) => ({ x: p.x, y: p.y, b: 0 })) }, null), color, lw, mm, ctx, o);
           return;
         }
+        if (e.pic?.hidden) { if (!plot) strokeOf(e, prims(e, null), color, lw, mm, ctx, { ...(o || {}), alpha: (o?.alpha ?? 1) * 0.35 }); return; }   // MW.1344: a hidden layer picture: never plotted; a faint frame on screen, so it can be picked and shown again
         if (e.pic && e.ole && !findPicture(doc, e.pic.file)) { const p = olePicture(fromB64(e.ole.data)); if (p) picturesOf(doc).set(p.key, p); }   // an OLE object pasted from another drawing brings its own preview
         if (e.pic && out.picture && !(e.ole && /\.[ew]mf$/.test(e.pic.file) && !paintsMetafiles())) out.picture(pictureOut(e, mm, o));   // (a metafile picture only where a page can paint it: else its entities are drawn)
         if (e.pdf && out.pdf && !e.pdf.off) out.pdf(pdfOut(e, mm, o));
@@ -516,6 +518,7 @@ function pictureOut(e, mm, o) {
   const clip = [];
   for (const q of e.pts) { const r = mm ? mApply(mm, q) : q; clip.push(r.x, r.y); }
   return { file: p.file, place: { x: at.x, y: at.y, ux: u.x, uy: u.y, vx: v.x, vy: v.y, w: p.w, h: p.h }, clip, alpha: (o?.alpha ?? 1) * (1 - (Number.isFinite(p.fade) ? Math.max(0, Math.min(100, p.fade)) / 100 : 0)),
+    ...(p.blend && p.blend !== 'normal' ? { blend: p.blend } : {}),   // MW.1344: a layer picture's blend mode
     ...(colourNeutral(p) ? {} : { adj: adjustOf(p) }) };   // MW.87: brightness, contrast, saturation, hue (fade is in alpha)
 }
 

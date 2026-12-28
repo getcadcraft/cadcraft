@@ -11,8 +11,8 @@ import { UsdBuilder } from './usd/index.js';
 import { writeM3d } from './usd/m3d.js';
 import { faceTris, edgeFaces, isColor } from './m3d/model.js';
 
-export function cadUsd(model3d, { format = 'usda', name = 'Drawing1' } = {}) {
-  const b = new UsdBuilder({ app: 'CadCraft', source: name, doc: name });
+export function cadUsd(model3d, { format = 'usda', name = 'Drawing1', up = 'z' } = {}) {
+  const b = new UsdBuilder({ app: 'CadCraft', source: name, doc: name, upAxis: up === 'y' ? 'Y' : 'Z' });   // MW.1695
   const report = writeM3d(b, model3d, { faceTris, edgeFaces, matOf: (paint) => (isColor(paint) ? b.colorMaterial(paint) : null) });
   return { data: format === 'usdz' ? b.usdz() : b.write(format), report };
 }

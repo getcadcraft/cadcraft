@@ -796,6 +796,7 @@ DECODERS.LAYER = (r, h, rec, ctx) => {
     rec.frozen = !!r.B(); rec.on = !r.B(); rec.frozenNew = !!r.B(); rec.locked = !!r.B();
     rec.plot = true; rec.lineweight = -3;
   } else {
+    rec._flagsAt = r.pos;   // bit offset of the inline layer flags (for a same-length lock change)
     const v = r.BS();
     rec._values = v;
     // Spec gap: 20.4.54 calls bit 2 "on"; it is set when the layer is OFF (checked against the converter's DXF,

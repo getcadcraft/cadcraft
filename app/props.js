@@ -34,6 +34,7 @@ import { PAPERS, paperByKey, makePaper, scaleList, scaleLabel, sOf, nOf, aimView
 import { attrRows, oneLine } from './attrs.js';
 import { LIB_TAGS } from './libplace.js';
 import { setUnits } from './model3d.js';
+import { solidMaterialSection } from './materials-ui.js';   // MW.1670
 import { VARIES, SECTIONS, groupsOf, defsFor, valueOf, applyValue, groupLabel, pointLabel, addSection, addedSections, sectionLabel, textUnitChoices } from './propdefs.js';
 import { textUnitOf, withTextUnit, textUnitMm, refitTextUnits } from './dimstyle.js';
 import { readValue, editText } from './propexpr.js';
@@ -46,7 +47,7 @@ import { mountPropsExtra } from './propsui-extra.js';
 import { mountPropsNone } from './propsui-none.js';
 import { mountPropsQuick } from './propsui-quick.js';
 import { mountPropsChoose } from './propsui-choose.js';
-import { pictureSection, pictureDragging } from './propsui-picture.js';   // MW.87
+import { pictureSection, layerSection, jp2Section, pdfSection, pictureDragging } from './propsui-picture.js';   // MW.87, MW.1344
 
 const ALL_SECTIONS = ['sheet', 'current', ...SECTIONS, 'attrs', 'library', 'view'];
 const MATS = ['ByBlock', 'Global'];
@@ -201,7 +202,7 @@ export function createPropsPanel(o) {
     const ids = [...host.selection].filter((id) => doc.get(id));
     const ents = ids.map((id) => doc.get(id));
     let body;
-    if (!ents.length) { selSig = ''; body = renderNone(); }
+    if (!ents.length) { selSig = ''; body = renderNone(); const s3 = solidMaterialSection({ doc, host, el }); if (s3) { body = [s3, ...[].concat(body)]; ui.propsH.textContent = s3.firstChild.textContent; } }
     else {
       const groups = groupsOf(ents);
       const sig = ids.join(',');
@@ -215,6 +216,9 @@ export function createPropsPanel(o) {
       const extras = gents.length === 1 ? extrasFor(gents[0]) : {};
       body = [head(groups, groupKey), ...whyNote(ents), ...(ents.length > 1 ? [totalsSection(ents, groups)] : []), ...bodyOf(defs, gents, opts, extras)];
       { const pa = pictureSection({ doc, pr, schedule, note, host }, gents); if (pa) body.push(pa); }   // MW.87
+      { const pl = layerSection({ doc, pr, schedule, note, host }, gents); if (pl) body.push(pl); }   // MW.1344
+      { const j = jp2Section({ doc, pr }, gents); if (j) body.push(j); }   // MW.1520
+      { const pf = pdfSection({ doc, pr, schedule, note, host }, gents); if (pf) body.push(pf); }   // MW.1762
       if (groupKey === 'all') body.push(el('p', { className: 'cc-note' }, groups.filter((x) => x.key !== 'all').map(countOf).join(', ')));
     }
     ui.props.replaceChildren(...body, live, dividerCtl.el);
@@ -311,7 +315,7 @@ export function createPropsPanel(o) {
     ellipse: ['layer', 'color', 'major', 'minor'], poly: ['layer', 'color', 'closed', 'gw', 'plen', 'area'],
     text: ['layer', 'color', 's', 'h', 'rot', 'just'], insert: ['layer', 'color', 'block', 'rot', 'us'],
     hatch: ['layer', 'color', 'pattern', 'pscale', 'pangle'], dim: ['layer', 'color', 'dimstyle', 'measured', 'dim.text', 'dim.dec'],
-    mleader: ['layer', 'color', 's', 'h'], point: ['layer', 'color', 'pos.x', 'pos.y'], viewport: ['layer', 'on', 'locked', 'vw', 'vh'],
+    mleader: ['layer', 'color', 's', 'h'], tolerance: ['layer', 'color', 'dimstyle', 'fcfs', 'h'], point: ['layer', 'color', 'pos.x', 'pos.y'], viewport: ['layer', 'on', 'locked', 'vw', 'vh'],
   };
   const { customize } = mountPropsChoose({
     host, doc, pr, render, QP_DEFAULT, o,

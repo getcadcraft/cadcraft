@@ -174,6 +174,15 @@ try {
   await typeCmd('WHOHAS');
   const hist = await page.evaluate(() => document.querySelector('[data-history]')?.textContent || '');
   ok(/WHOHAS works in CadCraft Studio/.test(hist) && await page.evaluate(() => !window.cadcraft.engine.busy && window.cadcraft.host.drawingLock.available === false), 'WHOHAS in the browser says the feature is not there (ORS.27)');
+  // the number pad on a number box of the properties panel (numpad.js)
+  const num = page.locator('.pg-input.pg-num').first();
+  if (await num.isVisible()) {
+    await page.evaluate(() => document.activeElement?.blur());
+    await num.scrollIntoViewIfNeeded();
+    const b = await num.boundingBox();
+    await touch('touchStart', [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }]); await touch('touchEnd', []); await sleep(600);
+    ok(await page.isVisible('.cc-numpad'), 'a finger tap on a number box opens the number pad');
+  } else console.log('  note: no number box shown in the panel: the number pad case is in tools/shell-test/browser-numpad.mjs');
   ok(problems.length === 0, 'no console errors', problems.slice(0, 5).join(' | '));
 } catch (err) {
   fail++; console.log('  FAIL the run threw: ' + (err?.stack || err));

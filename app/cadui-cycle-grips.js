@@ -231,6 +231,7 @@ export function mountCadCycleGrips(ctx) {
   }
 
   function commitGrip(p) {
+    if (CS.ga?.commit(p)) return;   // MW.1217: Move, Rotate, Scale or Mirror on the hot grip
     const g = CS.gripEdit; CS.gripEdit = null; view.state.hotGrip = null; view.state.preview = [];
     const e = doc.get(g.id);
     // a wall's grip: the joined walls keep their direction, a corner of two selected walls moves both, Alt breaks the joins (0.9 FX.63)
@@ -242,6 +243,7 @@ export function mountCadCycleGrips(ctx) {
     ui.input.value = ''; suggest();
     CS.snapCycle = null;   // MW.1108
     if (dismissGhost()) return;
+    if (engine.escapeView?.()) return;   // s-3283: Esc ends a zoom opened inside a command, not the command
     if (engine.escape()) return;
     if (cancelLocal()) return;
     if (host.selection.size) host.setSelection(new Set());
@@ -273,6 +275,7 @@ export function mountCadCycleGrips(ctx) {
 
   function refreshGrips() {
     view.state.grips = !engine.busy && host.selection.size && host.selection.size <= 200 ? view.gripsFor(host.selection) : [];
+    CS.plg?.stale();
     if (view.state.grips.length) CS.plg?.note(host.selection);   // MW.191: a polyline too large for middle grips
   }
 

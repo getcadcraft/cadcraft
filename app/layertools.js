@@ -292,7 +292,7 @@ export function installLayerTools(def, opt) {
     const taken = new Set(xrefs(c.doc).map((l) => l.name.toUpperCase()));
     const done = [];
     for (const got of files) {
-      const base = blockNameFromFile(got.fileName) || 'Xref';
+      const base = got.drawing.meta?.linkName || blockNameFromFile(got.fileName) || 'Xref';
       if (many && taken.has(base.toUpperCase())) { c.print(t('xref.multi.samename', { file: got.fileName, name: base })); continue; }
       let r;
       try { r = await loadAsking(c.doc, null, got, { overlay, change: 'XATTACH' }, askFiles(c)); }
@@ -343,6 +343,7 @@ export function installLayerTools(def, opt) {
     const k = await c.keyword(t('xref.prompt'), { options: [opt('?', '?'), opt('A', t('opt.attach')), opt('R', t('opt.reload')), opt('B', t('opt.bind')), opt('D', t('opt.detach')), opt('K', t('opt.kind'))], default: '?' });
     const o = k?.option ?? k;
     if (!o) return;
+    if (o !== '?' && c.doc.refEdit) { c.print(t('xref.inplace.busy')); return; }   // MW.1335: the link being edited stays as it is
     if (o === '?') {
       const links = xrefs(c.doc);
       if (!links.length) { c.print(t('xref.none')); return; }
@@ -365,7 +366,7 @@ export function installLayerTools(def, opt) {
     } else if (o === 'R') {
       if (!c.host.pickDrawing) { c.print(t('xref.nobrowser')); return; }
       c.print(t('xref.reload.which', { name, path: c.doc.blocks.get(name).xref.path || name }));
-      const got = await c.host.pickDrawing();
+      const got = await c.host.pickDrawing({ ifc: c.doc.blocks.get(name).xref.ifc });
       if (!got) return;
       const mark = c.doc.mark();
       const r = await loadAsking(c.doc, name, got, { savePath: keptPath(c.doc.blocks.get(name).xref.path, got.fileName) }, askFiles(c));
@@ -417,7 +418,19 @@ export function installLayerTools(def, opt) {
   }, { help: () => t('sheetset.cmd.help') });
 
   // ---- PUBLISH (0.4 C36; plot.js toPdfPages): several or all sheets as one PDF ----
-  def('PUBLISH', ['-PUBLISH'], async (c) => {
+  // MW.1343: typed or clicked it opens the sheet list (publish-list-ui.js); a script, and the Plot dialog's button, plot the open drawing as before
+  def('-PUBLISH', [], async (c) => {
+    if (!c.host.publishUi) { c.print(t('count.nodownload')); return; }
+    await (await c.host.publishUi()).dsd(c);
+  }, { help: () => t('publist.help.dsd') });
+  def('+PUBLISH', [], async (c) => {
+    if (!c.host.publishUi) { c.print(t('count.nodownload')); return; }
+    await (await c.host.publishUi()).dialog(c, { askDsd: true });
+  }, { help: () => t('publist.help.ask') });
+  def('PUBLISH', [], async (c) => {
+    const quick = c.host.publishQuick;
+    c.host.publishQuick = false;
+    if (c.host.publishUi && !quick && !c.engine?.fromScript) { await (await c.host.publishUi()).dialog(c); return; }
     const sheets = c.doc.layouts;
     if (!sheets.length) { c.print(t('publish.nosheets')); return; }
     const k = await c.keyword(t('publish.which', { n: sheets.length }), { options: [opt('A', t('opt.all')), opt('S', t('opt.some'))], default: 'A' });
@@ -439,14 +452,14 @@ export function installLayerTools(def, opt) {
     const styleOf = (L) => findTable(c.doc, styleNameFor(c.doc, L)) || findTable(c.doc, prefs.style) || builtinTable(prefs.ink === 'color' ? 'colour' : 'monochrome');
     await Pl.readPdfUnderlays(c.doc);   // PDF underlays print as their lines and text (0.7 D7.24)
     const propsOf = (L) => { const s = findSetup(c.doc.meta.pageSetups, L.pageSetup); return s ? !!s.blockProps : !!prefs.blockProps; };   // MW.834: the sheet's page setup, else the plot settings
-    const lists = pick.map((L) => Pl.displayList(c.doc, Pl.layoutSheet(c.doc, L), { style: styleOf(L), shareBlocks: true, blockProps: propsOf(L) }));   // ORS2.12
+    const lists = pick.map((L) => Pl.displayList(c.doc, Pl.layoutSheet(c.doc, L), { style: styleOf(L), shareBlocks: true, shadings: true, blockProps: propsOf(L) }));   // ORS2.12
     const name = c.doc.meta.name || 'Drawing1';
     const { bytes, report } = await Pl.toPdfPages(lists, { pen: prefs.pen, title: name, names: pick.map((l) => l.name) });
     c.host.saveBlob(name + '.pdf', bytes, 'application/pdf');
     c.print(t('publish.done', { n: report.pages, file: name + '.pdf', list: listOf(pick.map((l) => l.name)) }));
     if (report.missing) c.print(t(report.font === 'Helvetica' ? 'publish.missing' : 'publish.missing_glyphs', { n: report.missing }));
     for (const line of (await import('./plotreport.js')).pdfNotes(report)) c.print(line);   // ORS3.3 / ORS2.12
-  }, { help: () => t('publish.help') });
+  }, { help: () => t('publist.help') });
 
   // ---- COUNT (0.4 C34; count.js): block references counted, highlighted, exported ----
   def('COUNT', ['BCOUNT'], async (c) => {

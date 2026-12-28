@@ -61,6 +61,14 @@ Some drawings hold objects that only the program that made them understands, suc
 
 What is shown is the saved picture, not the object itself: it does not update when you move things around it. An object without a saved picture stays on the {{ui:Not shown yet}} list.
 
+## Data records on objects
+
+Other programs and add-ons can keep their own data on an object, in records called XRECORDs: a survey number on a point, for example. CadCraft does not show or use them, and in the lab build it keeps them with the object.
+
+- Opening a **DWG** and saving a **DWG** keeps them. So do copy and paste, cut and paste (in the same drawing or another tab), and {{cmd:WBLOCK}}. Every copy gets records of its own.
+- A record that points at other objects in the drawing is not kept, and neither are dictionaries inside dictionaries. When a drawing opens with such data, CadCraft says how many. Keep the original file if another program needs them.
+- Saving as **DXF** does not write the records of a drawing you opened from a DWG.
+
 ## Make your change
 
 1. Make a layer for your notes: click {{ui:New layer}}, type `NOTES` and press {{key:Enter}}.
@@ -115,6 +123,18 @@ Which one to pick:
 - **DXF 2000 (binary)** holds the same content as DXF 2000 in the binary form of the format: a smaller file that keeps every number exactly. Binary DXF files from other programs open like text ones, and a drawing opened from a binary DXF saves back as binary.
 - **DXF 2000 (CBOR)** holds the same content as DXF 2000 in one `.cbor` file, a standard open binary data format that most programming languages read with a library. Pick it when a script or a tool of your own will read the drawing. CadCraft opens it again with {{ui:Open}} like any drawing, and a drawing opened from a `.cbor` file saves back as CBOR. Other CAD programs do not open it, so send a DWG or DXF to another office.
 - **DXF R12** opens in almost any CAD program. It keeps the first sheet with its viewports, and CadCraft's other sheets. It simplifies newer things, such as multi-line text and hatches.
+
+## DXF choices: decimals, objects, preview picture
+
+When a DXF format is picked, the dialog shows **{{ui:DXF choices}}** under the list (0.16 lab build):
+
+- **{{ui:Decimals}}**: 16 (the start) writes the numbers in full. A smaller number, down to 0, rounds coordinates and lengths in the file. Angles, scale factors and your drawing itself are not changed.
+- **{{ui:Objects}}**: {{ui:Whole drawing}}, or {{ui:Selected objects}} (select them first, then save). A selection is saved as a copy named "… selection", with only the layers, blocks (nested ones too) and styles those objects use. Your drawing keeps its own file and stays as it was. Sheets are not part of a selection: objects selected on a sheet go into the model of the copy.
+- **{{ui:Preview picture}}**: puts a small picture of the view in the file (DXF 2000 and later, text or binary). It starts as {{ui:Settings}} › {{ui:Save a preview picture in the file}} says. DXF R12 and CBOR carry no picture.
+
+The choices stay as you left them until you close the page. {{key:Mod+S}} afterwards writes the drawing in full again.
+
+At the command line, `-SAVEAS` asks the same things one at a time (format, DXF version, decimals, objects, preview), so a script can give them: `-SAVEAS`, `X`, `2018`, `3`, `W`, `N`.
 
 ## What the other office will see
 

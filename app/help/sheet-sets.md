@@ -135,6 +135,8 @@ The support folder does not have to be inside the set's folder. In {{ui:Set}} â€
 - Start-up scripts ask once for each folder. An outside or own folder is told apart by its name and kind, so two folders with the same name are asked about separately.
 - In Studio the path and the code are in; this has not been built and tried there yet.
 
+A `words.json` or `words.<language>.json` file in your own support folder replaces labels and messages with your words: see [Your own words for the interface](topic:your-own-words).
+
 ### Plot styles from a support folder
 
 Plot style tables in a support folder (`.ctb`, `.stb`) are listed in the Plot window for every drawing, each marked with the folder's name, for example `Heavy (folder Shared)`. They are not copied into the browser's storage. Plot with one, or assign it to the layout, and it is copied into the drawing: that drawing plots the same on a computer that has no support folder. A table of your own with the same name is replaced in the list by the folder's, marked. When the table file changes on disk the {{ui:Reload}} note names it and, after Reload, the list holds the new table. A drawing that already took a copy keeps its copy until you pick the table again.

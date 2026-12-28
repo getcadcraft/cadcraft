@@ -6,7 +6,9 @@
  * brushes (CREATEBRUSHINDIRECT), window / viewport mapping (SETWINDOWEXTEX, SETWINDOWORGEX, SETVIEWPORTEXTEX, SETVIEWPORTORGEX), the world transform
  * (SETWORLDTRANSFORM, MODIFYWORLDTRANSFORM), SAVEDC / RESTOREDC, POLYGON / POLYLINE / POLYBEZIER (32- and 16-bit), POLYPOLYGON / POLYPOLYLINE, MOVETOEX / LINETO,
  * RECTANGLE, ROUNDRECT, ELLIPSE, ARC / CHORD / PIE, and paths (BEGINPATH ... FILLPATH / STROKEPATH / STROKEANDFILLPATH).
- * Not drawn: text (EXTTEXTOUT), bitmaps, clipping, pen widths and styles, pattern / hatch brushes (solid), EMF+ records, embedded WMF.
+ * Text (EXTTEXTOUTW with EXTCREATEFONTINDIRECTW: height, escapement, alignment, color) is written into the SVG as <text> and listed in `texts`
+ * (SVGIN leaves SVG text out and says so).
+ * Not drawn: the ANSI and small text records, bitmaps, clipping, pen widths and styles, pattern / hatch brushes (solid), EMF+ records, embedded WMF.
  *   readEmf(bytes) → { svg, notes, stats, empty }
  */
 import { Canvas } from './svg.js';
@@ -26,6 +28,8 @@ export function readEmf(bytes) {
   let pen = { null: false, color: '#000000' }, brush = { null: true, color: '#000000' }, ctm = [1, 0, 0, 1, 0, 0];
   let wox = 0, woy = 0, wex = 1, wey = 1, vox = 0, voy = 0, vex = 1, vey = 1, mapMode = 1, polyFill = 'evenodd';
   const saved = []; let cur = [0, 0], path = null, curSub = null;
+  let font = { h: 12, esc: 0 }, textColor = '#000000', textAlign = 0;
+  const texts = [];
   const dev = (x, y) => { const wx = ctm[0] * x + ctm[2] * y + ctm[4], wy = ctm[1] * x + ctm[3] * y + ctm[5]; const sx = mapMode === 8 || mapMode === 7 ? vex / wex : 1, sy = mapMode === 8 || mapMode === 7 ? vey / wey : 1; return [(wx - wox) * sx + vox, -(((wy - woy) * sy) + voy)]; };
   const stroke = () => (pen.null ? null : pen.color), fillC = () => (brush.null ? null : brush.color);
   const emit = (pts, closed, forceStroke) => {
@@ -53,10 +57,26 @@ export function readEmf(bytes) {
       case 35: ctm = [f32(p), f32(p + 4), f32(p + 8), f32(p + 12), f32(p + 16), f32(p + 20)]; break;
       case 36: { const m = [f32(p), f32(p + 4), f32(p + 8), f32(p + 12), f32(p + 16), f32(p + 20)], mode = u32(p + 24); if (mode === 1) ctm = [1, 0, 0, 1, 0, 0]; else if (mode === 2) ctm = mmul(m, ctm); else if (mode === 3) ctm = mmul(ctm, m); else if (mode === 4) ctm = m; break; }
       case 38: addObj(u32(p), { k: 'pen', null: u32(p + 4) === 5, color: hex(u32(p + 16)) }); break;                       // CREATEPEN
-      case 95: addObj(u32(p), { k: 'pen', null: (u32(p + 28) & 15) === 5, color: hex(u32(p + 32)) }); break;              // EXTCREATEPEN
+      case 95: addObj(u32(p), { k: 'pen', null: (u32(p + 20) & 15) === 5, color: hex(u32(p + 32)) }); break;              // EXTCREATEPEN
       case 39: addObj(u32(p), { k: 'brush', null: u32(p + 4) === 1, color: hex(u32(p + 8)) }); break;                      // CREATEBRUSHINDIRECT
-      case 37: { const i = u32(p); const ob = i & 0x80000000 ? STOCK[i & 0x7fffffff] : objs[i]; if (ob && ob.k === 'pen') pen = ob; else if (ob && ob.k === 'brush') brush = ob; break; }
+      case 37: { const i = u32(p); const ob = i & 0x80000000 ? STOCK[i & 0x7fffffff] : objs[i]; if (ob && ob.k === 'pen') pen = ob; else if (ob && ob.k === 'brush') brush = ob; else if (ob && ob.k === 'font') font = ob; break; }
       case 40: objs[u32(p)] = null; break;
+      case 82: addObj(u32(p), { k: 'font', h: Math.abs(i32(p + 4)) || 12, esc: i32(p + 12) / 10 }); break;              // EXTCREATEFONTINDIRECTW
+      case 22: textAlign = u32(p); break;                                // SETTEXTALIGN
+      case 24: textColor = hex(u32(p)); break;                           // SETTEXTCOLOR
+      case 84: {                                                          // EXTTEXTOUTW: bounds, mode, scales, then EMRTEXT
+        const n = u32(p + 36), off = u32(p + 40), offDx = u32(p + 64);
+        if (!n || off < 8 || o + off + n * 2 > o + size) { stats.text++; break; }
+        let str = ''; for (let i = 0; i < n; i++) str += String.fromCharCode(dv.getUint16(o + off + i * 2, true));
+        let w = 0; if (offDx && o + offDx + n * 4 <= o + size) for (let i = 0; i < n; i++) w += i32(o + offDx + i * 4); else w = n * font.h * 0.55;
+        const at = dev(i32(p + 28), i32(p + 32)), unit = Math.hypot(...[0, 1].map((k) => dev(0, 1)[k] - dev(0, 0)[k]));
+        const h = font.h * unit, width = w * unit, a = font.esc * Math.PI / 180;
+        const back = (textAlign & 6) === 6 ? width / 2 : (textAlign & 6) === 2 ? width : 0, down = (textAlign & 24) === 24 ? 0 : (textAlign & 8) ? -0.2 * h : 0.8 * h;
+        const x = at[0] - back * Math.cos(a) + down * Math.sin(a), y = at[1] - back * Math.sin(a) - down * Math.cos(a);
+        cv.text('Drawing', x, y, str, { h, rot: font.esc, width, fill: textColor });
+        texts.push({ text: str, x: x * mmPx, y: y * mmPx, height: h * mmPx, rotation: font.esc }); stats.text++;
+        break;
+      }
       case 27: cur = dev(i32(p), i32(p + 4)); if (path) { curSub = { pts: [cur], closed: false }; path.push(curSub); } break;
       case 54: { const to = dev(i32(p), i32(p + 4)); if (path) { if (!curSub) { curSub = { pts: [cur], closed: false }; path.push(curSub); } curSub.pts.push(to); } else if (!pen.null) { cv.poly('Drawing', [cur, to], { stroke: stroke() }); stats.lines++; } cur = to; break; }
       case 3: case 4: case 2: case 85: case 86: case 87: {              // POLYGON / POLYLINE / POLYBEZIER and the 16-bit forms
@@ -99,15 +119,16 @@ export function readEmf(bytes) {
         else cv.polys('Drawing', subs.map((s) => s.pts), { closed: true, fill: fillC(), stroke: t === 63 ? stroke() : null, rule: polyFill });
         break;
       }
-      case 84: case 83: case 82: case 81: stats.text++; break;          // EXTTEXTOUTA / W, SMALLTEXTOUT…
+      case 83: case 108: stats.skippedText = (stats.skippedText || 0) + 1; break;   // EXTTEXTOUTA, SMALLTEXTOUT
       case 80: case 81 + 100: case 76: case 77: case 75: case 78: case 79: stats.bitmaps++; break;
       default: break;
     }
     o += size;
   }
   const notes = [stats.polys + ' shapes, ' + stats.lines + ' lines, ' + stats.curves + ' curve runs, ' + stats.ellipses + ' ellipses, ' + stats.arcs + ' arcs, ' + stats.paths + ' paths drawn.'];
-  const sk = []; if (stats.text) sk.push('text ' + stats.text); if (stats.bitmaps) sk.push('bitmaps ' + stats.bitmaps);
+  const sk = []; if (stats.skippedText || stats.text > texts.length) sk.push('text ' + ((stats.skippedText || 0) + stats.text - texts.length)); if (stats.bitmaps) sk.push('bitmaps ' + stats.bitmaps);
   if (sk.length) notes.push('Not drawn: ' + sk.join(', ') + '.');
+  if (texts.length) notes.push(texts.length + ' lines of text read.');
   notes.push('Pen widths and styles, hatch / pattern brushes (filled solid), clipping and EMF+ records are not carried over.');
-  return { svg: cv.toSvg(), notes, stats, empty: cv.empty };
+  return { svg: cv.toSvg(), notes, stats, texts, empty: cv.empty };
 }

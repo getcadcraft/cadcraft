@@ -3,7 +3,7 @@ title: Documents and revisions (the vault)
 summary: A step-by-step walk through one real job: put a project folder under control, check a drawing out, change it, check it in with a note, send it for review, approve and release it, see the history and what uses it, what a second person sees while it is locked, and how it works with cloud folders.
 section: tasks
 order: 137
-keywords: move to folder, move files, copy to another project, copy files, new folder, select several, organize, back up, backup, restore, zip, copy of the project, vault, documents, walkthrough, tutorial, check out, check in, revision, release, approve, lock, history, where used, cloud folder, project folder, document management, pdm, two people, shared folder, file list, list of files, file register, csv, spreadsheet
+keywords: move to folder, move files, copy to another project, copy files, new folder, select several, organize, back up, backup, automatic backup, back up automatically, backup folder, restore, zip, copy of the project, vault, documents, walkthrough, tutorial, check out, check in, revision, release, approve, lock, history, where used, cloud folder, project folder, document management, pdm, two people, shared folder, file list, list of files, file register, csv, spreadsheet
 ---
 
 ## What you will do
@@ -73,15 +73,32 @@ With a project folder chosen, the panel can put the whole folder into one zip an
 
 If the folder already holds a different history, the history in the backup is left out, so two histories are never mixed. A zip with a path that would leave the folder is refused as a whole. A backup can hold up to 1 GB and 60,000 files; a larger folder gets a message and no zip. Restore reads the uncompressed zips that {{ui:Back up folder…}} writes: a zip that was unpacked and packed again with compression is refused. A cloud folder has no backup button. In the desktop apps an empty folder is not recreated by a restore.
 
+### Back up automatically
+
+*In the lab, 0.16.*
+
+The panel can back the project folder up by itself into a second folder, keeping dated copies.
+
+1. Choose {{ui:Back up automatically…}}, then {{ui:Choose…}} beside {{ui:Backup folder:}}. Pick a folder outside the project. A folder inside the project is refused.
+2. Set {{ui:How often}} (every 15 minutes, every hour or once a day) and {{ui:Keep the newest}} (3 to 100, 10 at first), then tick {{ui:On}}. A first zip named after the project with the date and time appears at once.
+3. From then on a new zip is written when a turn is due and something changed. Only the names, sizes and dates of the files are compared. When a new one is written, the oldest ones made this way beyond the number you keep are removed. Your own files in that folder are never touched.
+4. The list shows the backups, newest first. {{ui:Restore…}} opens the same restore plan as above, for the project folder: nothing that is already there is overwritten, so to get an older version of a file back, tick {{ui:Into a new subfolder}}.
+
+It runs only while the app is open with this project folder: after opening the app again, choose the project folder in Documents to carry on. A browser may then ask you to allow the backup folder again: press {{ui:Click to allow the backup folder}}; nothing is written before that. A backup folder that is missing or full is reported in the panel, the project is not touched, and it tries again on the next turn. The copies leave your computer only if the folder you choose is a synced or network folder. The 1 GB and 60,000 file limits above apply.
+
+**Try it:** choose an empty folder for the backups, turn it on, change a file in the project, and after the next turn look at the two dated copies.
+
 ## Save a list of the files
 
 *In the lab, 0.16.*
 
 With a project folder chosen, {{ui:Save file list…}} saves `<folder>-files-YYYY-MM-DD.csv`: a file register with one line for every file in the folder and its subfolders, to open in a spreadsheet. A vault is not needed; a cloud folder has no such button.
 
-The columns are Name, Folder, Kind, Size (bytes), Last changed, Added to Documents, Revision, State, Checked out by, Note, Objects and Sheets. Dates are in your computer's local time. The `.ccvault` folder and lock files are not listed. A file the vault tracks shows its revision, state, who holds it, and the note of its last revision, and archived files are listed with the state archived; a file that is not tracked leaves those cells empty. **Added to Documents** is the time of the file's first revision; it is empty for a file with no history, because the first-made time of a file is not known here.
+The columns are Name, Folder, Kind, Size (bytes), Last changed, Created, Added to Documents, Revision, State, Checked out by, Note, Description, Objects, Sheets, Sheet names, Plates and Plate names. Dates are in your computer's local time. The `.ccvault` folder and lock files are not listed. A file the vault tracks shows its revision, state, who holds it, and the note of its last revision, and archived files are listed with the state archived; a file that is not tracked leaves those cells empty. **Added to Documents** is the time of the file's first revision; it is empty for a file with no history, because the first-made time of a file is not known here.
 
-**Objects** and **Sheets** are empty in this app: its files in a project folder (drawings and models in other programs' formats) are not opened for a list, because that would be slow for a whole folder. Only PartCraft files get an Objects count. A file that cannot be read, or one over 20 MB, still has its line, with those cells empty, and the notice says how many were not read. A name or note that starts with `=`, `+`, `-` or `@` gets a leading `'` so a spreadsheet does not run it as a formula. The file starts with a byte order mark so accents and other letters read right. Some folders in desktop apps give no size or time; those cells are then empty.
+**Created** is the date the file itself keeps where this app can read one; otherwise it is the time of the file's first record in the folder's history (the same as Added to Documents); with neither it is empty. The time a file was last changed is never used for it. **Sheets** is how many sheets a file has, and **Sheet names** lists them in order, separated by semicolons, in one cell. CadCraft reads drawings. For a DXF, Created is the creation date in its header, and the sheets are its layouts in tab order (model space is not a sheet). For a DWG, Created comes from its header, and Sheets and Sheet names stay empty: reading the layout names would mean opening the whole drawing. **Objects** stays empty. An app reads only its own kind of file; the other files of the folder keep these cells empty. A file that cannot be read, or one over 20 MB, still has its line, with those cells empty, and the notice says how many were not read. While a long list is made, a card shows how far it is; **Stop** ends it and nothing is saved. A name or note that starts with `=`, `+`, `-` or `@` gets a leading `'` so a spreadsheet does not run it as a formula. The file starts with a byte order mark so accents and other letters read right. Some folders in desktop apps give no size or time; those cells are then empty.
+
+**Description** is read from a DXF that CadCraft saved: the comments in the drawing's properties ({{cmd:DWGPROPS}}), or the subject when there are no comments. It stays empty for a DWG and for drawings of other programs. **Plates** and **Plate names** are for PartCraft print layouts and stay empty here.
 
 ## Move files into a folder
 

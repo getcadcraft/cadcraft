@@ -30,6 +30,7 @@ The UCS now starts at that end with its X axis along the wall, and the view turn
 3. Draw as usual. With the UCS set:
    - `x,y` and `@dx,dy` are measured along the UCS axes; `d<a` measures the angle from the UCS X axis.
    - {{ui:Ortho}}, polar tracking and the grid follow the UCS axes, and so does the crosshair.
+   - {{cmd:RECTANG}} (two corners or Square), a rectangular revision cloud and {{cmd:POLYGON}} by center stand level on the UCS axes.
    - New text and new paragraphs run along the UCS X axis; {{cmd:DIMLINEAR}}'s horizontal and vertical follow it too.
    - The coordinates in the status bar and from {{cmd:ID}} are UCS coordinates.
 4. To type a world point while a UCS is set, put `*` in front: `*0,0` or `@*100,0`.
@@ -91,7 +92,7 @@ With `Selectable` on (the start value) and no command running, click the icon: i
 
 - Each pane of a split screen keeps its own turn. The UCS belongs to the drawing.
 - Sheets work in paper coordinates; set a UCS on the {{ui:Model}} tab, or inside a viewport.
-- Selection windows dragged in a turned view select what lies inside them on screen.
+- Selection windows dragged in a turned view select what lies inside them on screen, and so do windows typed with `W` or `C` at *Select objects*.
 - LISP routines get points in the UCS from `getpoint`, can read `UCSORG`, `UCSXDIR`, `UCSYDIR` and `VIEWTWIST`, and `trans` converts between the world, the UCS and the display.
 
 :::note

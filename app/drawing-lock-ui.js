@@ -10,7 +10,7 @@
  *   await beforeOpen(hostFile) → 'open' | 'readonly' | 'cancel'    a fresh lock of someone else's: say who and since when, and ask
  *   opened(hostFile, how)                                          the drawing is open: take the lock (not when read-only)
  *   await saveBlocked(target) → a line to print, or null           someone else's lock on the file about to be written: ask first
- *   saved(target)                                                  written (Save, or Save as to a new file): the lock follows
+ *   saved(target, meta)                                            written (Save, or Save as to a new file): the lock follows; meta is the saved drawing's
  * While drawings are open their locks are refreshed every minute; a lock is given back when its drawing is no longer in
  * any tab (checked at each refresh and after each open and save) and when the window goes away.
  *
@@ -141,11 +141,11 @@ export function installDrawingLock({ host, fileHost, doc, t, print, ask, win = w
       });
       return key === 'save' ? null : t('dlock.save.not', { file: target.name });
     },
-    /** Save wrote `target` (maybe a new file: Save as). */
-    saved(target) {
+    /** Save wrote `target` (maybe a new file: Save as). `meta`: the drawing it wrote, which may not be the open one any more. */
+    saved(target, meta = doc.meta) {
       if (!locks || !target?.path || !lockable(target.name)) return;
-      doc.meta.lockPath = target.path;
-      delete doc.meta.lockReadOnly;
+      meta.lockPath = target.path;
+      delete meta.lockReadOnly;
       return locks.take(target.path, { force: true }).then((r) => {
         if (r.state === 'unreachable') tellUnreachable(target.path);
         else if (r.ok && r.replaced === 'other') print(t('dlock.save.over', { file: target.name, who: whoLine(r) }));

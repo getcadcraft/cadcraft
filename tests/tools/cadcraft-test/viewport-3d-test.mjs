@@ -82,4 +82,71 @@ M.pushPull(mdl.root, [...mdl.root.faces.keys()][0], 2);
   let on = 0; for (let i = 0; i < pic.alpha.length; i++) if (pic.alpha[i]) on++;
   ok(Math.abs(on / (pic.w * pic.h) - (0.4 * 0.2) / 400) < 0.002 || near(on / 10 / 10, 0.4 * 0.2 * 1, 0.05), 'the picture covers the box: ' + on + ' px');
   const cap = D.viewPicture(mdl, vpf, 1, { box: { x0: 0, y0: 0, x1: 1e6, y1: 1e6 }, pxPerUnit: 10, maxPx: 64 }); ok(cap && cap.w <= 64 && cap.capped, 'the size is capped'); }
+// ---- MW.1373: visual styles of your own (records, store, sheet lines per layer, hidden lines, files) ----
+{
+  const imp = (f) => import(pathToFileURL(path.join(ROOT, 'public_html/assets/apps/cadcraft/dev/' + f)).href);
+  const S = await imp('vstyles.js'), VD = await imp('vstyle-draw.js'), { Doc } = await imp('doc.js'), M3 = await imp('model3d.js');
+  const DXF = await imp('dxf.js'), SAVE = await imp('dwg-save.js'), AG = await imp('agents.js');
+  const doc = new Doc();
+  doc.change('L', () => { doc.setLayer('WALLS', { color: 1 }); });
+  doc.current.layer = 'WALLS';
+  doc.model3d.change('a', (m) => M3.makeBox(m, [0, 0], [1, 1], 0, 1));
+  doc.current.layer = '0';
+  doc.model3d.change('b', (m) => M3.makeBox(m, [0.3, 1.5], [1.3, 2.5], 0, 0.6));
+  const tags = [...doc.model3d.root.insts.values()].map((i) => i.tag || '');
+  ok(tags.join() === 'WALLS,', 'a solid is on the layer that was current: ' + tags.join());
+  const base = S.cleanStyle({ ...S.READY.hidden, name: 'Red hidden', hidden: 'show', hiddenColor: '#ff0000' });
+  ok(base && base.hidden === 'show' && base.faces === 'flat', 'record');
+  ok(!S.putStyle(doc, { ...base, name: 'hidden' }) && !!S.putStyle(doc, base), 'a ready name is refused');
+  ok(S.stylesOf(doc).length === 1 && S.setCurrent(doc, 'u:red hidden') && S.currentOf(doc) === 'u:Red hidden', 'set current');
+  ok(!S.deleteStyle(doc, 'Red hidden'), 'the current one needs another');
+  ok(S.renameStyle(doc, 'Red hidden', 'Dashed') && S.currentOf(doc) === 'u:Dashed', 'rename follows');
+  doc.undo(); ok(S.currentOf(doc) === 'u:Red hidden', 'rename is one Undo');
+  ok(S.deleteStyle(doc, 'Red hidden', 'edges') && !S.stylesOf(doc).length, 'delete with another chosen');
+  doc.undo(); ok(S.stylesOf(doc).length === 1 && S.currentOf(doc) === 'u:Red hidden', 'delete is one Undo');
+  for (let i = 0; i < 70; i++) S.putStyle(doc, { ...base, name: 'n' + i });
+  ok(S.stylesOf(doc).length === 64, 'at most 64');
+  while (S.stylesOf(doc).length > 1) doc.undo();
+  ok(S.fromFile(S.toFile(S.stylesOf(doc)))[0].hiddenColor === '#ff0000' && S.fromFile('nonsense') === null, 'file of styles');
+  // sheet lines: the far box is partly covered
+  const vp = { type: 'viewport', view: 'front', x: 100, y: 100, w: 80, h: 60, cx: 650, cy: 500, cz: 500, s: 0.02, vstyle: 'Red hidden' };
+  const pens = VD.styledLines(doc, doc.model3d, vp, 0.001);
+  const hid = pens.filter((p) => p.hidden), vis = pens.filter((p) => !p.hidden);
+  ok(vis.length >= 1 && hid.length >= 1 && hid.every((p) => p.color === '#ff0000') && hid[0].segs.length > 2, 'hidden edges are their own red dashed pen');
+  const lv = { ...vp, lov: { WALLS: { color: 5, hlt: 'DASHED' } } };
+  ok(VD.usesRecord(doc, doc.model3d, lv) && VD.styledLines(doc, doc.model3d, lv, 0.001).some((p) => !p.hidden && p.color === 5), 'the viewport layer color drives the solid edges');
+  ok(!VD.usesRecord(doc, doc.model3d, { ...vp, vstyle: undefined }), 'a ready style without changes draws as before');
+  const inst = [...doc.model3d.root.insts.values()][0]; inst.color = '#00ff00'; doc.model3d.version++;
+  ok(!VD.styledLines(doc, doc.model3d, lv, 0.001).some((p) => !p.hidden && p.color === 5), 'a solid with its own color keeps it');
+  ok(VD.styledLines(doc, doc.model3d, { ...lv, lwin: true }, 0.001).some((p) => p.color === 5), 'unless layer changes win');
+  delete inst.color; doc.model3d.version++;
+  // files: DXF and DWG
+  const lay = { name: 'A', entities: new Map(), paper: { w: 297, h: 210, x0: 0, y0: 0, unit: 'mm' } };
+  doc.change('sheet', () => doc.setLayouts([...doc.layouts, lay]));
+  doc.change('vp', () => doc.add({ type: 'viewport', layer: '0', x: 100, y: 100, w: 80, h: 60, cx: 650, cy: 500, s: 0.02, view: 'front', style: 'hidden', vstyle: 'Red hidden', lwin: true, lov: { WALLS: { color: 5, hcolor: 3, hlt: 'DASHED' } } }, lay.entities));
+  const check = (d2, what) => {
+    ok(S.stylesOf(d2).length === 1 && S.stylesOf(d2)[0].hiddenColor === '#ff0000' && S.currentOf(d2) === 'u:Red hidden', what + ': styles and current');
+    const v = d2.layouts.flatMap((l) => [...l.entities.values()]).find((e) => e.type === 'viewport');
+    ok(v?.vstyle === 'Red hidden' && v.lwin === true && v.lov?.WALLS?.color === 5 && v.lov.WALLS.hcolor === 3 && v.lov.WALLS.hlt === 'DASHED', what + ': viewport ' + JSON.stringify(v && [v.vstyle, v.lwin, v.lov]));
+    ok([...d2.model3d.root.insts.values()].map((i) => i.tag || '').join() === 'WALLS,', what + ': solid layers');
+  };
+  {   // the PDF's own operators: blue strokes only with the viewport's layer change (color plot)
+    const PL = await imp('plot.js'), zlib = await import('node:zlib');
+    const read = async () => {
+      const res = await PL.toPdf(PL.displayList(doc, PL.layoutSheet(doc, lay), { mono: false }), { font: false });
+      const raw = Buffer.from(res.bytes), txt = raw.toString('latin1');
+      let all = txt;
+      for (const m of txt.matchAll(/stream\r?\n/g)) { const at = m.index + m[0].length; try { all += zlib.inflateSync(raw.subarray(at, txt.indexOf('endstream', at))).toString('latin1'); } catch { /* not compressed */ } }
+      return { blue: (all.match(/(^|\s)0 0 1 RG/g) || []).length, green: (all.match(/(^|\s)0 1 0 RG/g) || []).length };
+    };
+    const v = [...lay.entities.values()].find((e) => e.type === 'viewport');
+    const on = await read();
+    doc.change('off', () => doc.update(v.id, { ...v, lov: undefined }, lay.entities));
+    const off = await read();
+    doc.undo();
+    ok(on.blue >= 1 && off.blue === 0, 'PDF operators: the changed colors are there only with the change ' + JSON.stringify([on, off]));
+  }
+  try { const out = DXF.writeDxf(doc); const text = typeof out === 'string' ? out : out.text; const d2 = new Doc(); d2.load((await AG.readDrawingBytes(new TextEncoder().encode(text), 'a.dxf')).drawing); check(d2, 'DXF'); } catch (e) { ok(false, 'DXF: ' + e.stack); }
+  try { const out = await SAVE.saveDwg(doc); const d2 = new Doc(); d2.load((await AG.readDrawingBytes(out.bytes || out.data || out, 'a.dwg')).drawing); check(d2, 'DWG'); } catch (e) { ok(false, 'DWG: ' + e.stack); }
+}
 console.log(`viewport-3d-test: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

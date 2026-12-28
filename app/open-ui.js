@@ -8,20 +8,30 @@ import { t } from './i18n.js';
 import { unitWord } from './blockcopy.js';
 import { CLOUD_READ, isCloudFile, attachFile } from './cloud-cad.js';
 import { frame, num, el } from './ui-util.js';
+import { bringInDocx, isDocx, w as docxWords } from './docx-cmd.js';   // MW.1667
 import { known2dExt, formatOf, ACCEPT as CVT2D_ACCEPT } from './cvt2d/index.js';   // CVT.3 lane C (lib/cvt2d, tools/cvt2d/sync.mjs)
 import { missingFonts as shxMissing } from './shx-text.js';
 import { sendHandoff } from './handoff.js';
 import { readSwExport, loadSwSketch } from './swsketch.js';
 import { dxfTextOf } from './dxf-open.js';
 import { applyViewState } from './viewstate.js';   // ORS2.13
-import { loadPicturesFrom } from './pictures.js';
+import { loadPicturesFrom, picturesOf, MAX_WHOLE_BYTES } from './pictures.js';
+import { openTiff, blobSource } from './raster/tiff.js';   // MW.1432
+import { installOutside } from './outside-ui.js';   // MW.1465: drives of your own (WebDAV), off until switched on
 import { offerMissingPictures, folderFromFiles } from './pictures-offer.js';   // FX.613
 import { readDxf } from './dxf.js';
+import { loadPsd, placePsd, PSD_NAME } from './psd-cad.js';   // MW.1344: layered picture files
+import { JP2_EXT, SIDECAR_EXT } from './jp2-read.js';   // MW.1520
 import { isBackupName, backupStem, sniffDrawing } from './backupfile.js';   // MW.260: .bak / .sv$
 import { readDxfAsync, readDwgDrawingAsync } from './dxf-read-async.js';   // 0.11 PERF.30: the DXF reader in a worker
+import { rememberDwg } from './dwg-lock-save.js';
 import { importDwg, importDwgAsync, VERSIONS, preR13 } from './dwg-import.js';
 import { createNewTemplate, idbStore, localSmall } from './new-template.js';   // MW.1111: the drawing every new drawing starts from
 import { busy as workCard } from './app-busy.js';   // MW.1114: the shared working card (time, bar, Stop, Esc) for a DWG / DXF open
+
+// MW.1278: a failure told to the person is also an error line in Help > Activity log
+const logged = (words) => { globalThis.ccAboutLog?.note(words, 'error'); return words; };
+
 
 export function mountOpen(ctx) {
   const { doc, view, host, engine, print, status, renderInfo, hideHint, focusCommandLine, tabs, localHist, offerAddons, renderTabs, ask, busy, root, settings } = ctx;
@@ -33,7 +43,10 @@ export function mountOpen(ctx) {
     { description: t('files.type.drawings'), extensions: ['.dwg', '.dxf', '.dwt', '.cbor'] },   // .cbor: a drawing saved as CBOR (FX.391); .dwt: a drawing template (owner 2026-12-10)
     { description: t('files.type.backup'), extensions: ['.bak', '.sv$'] },   // MW.260 (the browser's picker shows .sv$ under All files: host.js fsaTypes)
     { description: t('files.type.svg'), extensions: ['.svg', '.svgz'] },   // MW.310
+    { description: t('files.type.laser'), extensions: ['.lbrn', '.lbrn2'] },   // MW.1341
     { description: t('files.type.cvt2d'), extensions: CVT2D_ACCEPT },   // CVT.3 lane C
+    { description: t('files.type.psd'), extensions: ['.psd', '.psb'] },   // MW.1344
+    { description: docxWords('file_type'), extensions: ['.docx'] },   // MW.1667
     { description: t('files.type.pdf'), extensions: ['.pdf', '.ai'] },   // 0.7 D7.24
     { description: t('files.type.sheetset'), extensions: ['.ccsheets'] },
     { description: t('files.type.cloud'), extensions: CLOUD_READ.map((e) => '.' + e) },   // a point cloud under the drawing (SG.1; formats from cloud-types.js, 0.6 PF)
@@ -42,16 +55,35 @@ export function mountOpen(ctx) {
   ];
 
   /** 0.15 VX.7: CadCraft opens this kind of file itself (so an add-on that reads it too is a choice, not a replacement). */
-  const builtinType = (name, ext) => ['svg', 'svgz', 'pdf', 'ai', 'json', 'pln', 'pla', 'tpl', 'bpn', 'zip'].includes(ext) || !!known2dExt(name);
+  const builtinType = (name, ext) => ['svg', 'svgz', 'pdf', 'ai', 'psd', 'psb', 'docx', 'json', 'pln', 'pla', 'tpl', 'bpn', 'zip', 'lbrn', 'lbrn2'].includes(ext) || !!known2dExt(name);
   /** A file dropped on the drawing at world point `at`: a type an add-on reads, or a picture, is brought in HERE at the drop point; anything else opens as before. */
-  async function openDropped(hf, at) {
+  async function openDropped(hf, at, together = []) {
+    if (JP2_EXT.test(hf.name)) {   // MW.1520: dropped on the drawing: attached to it (IMAGEATTACH), with a world file dropped beside it
+      try {
+        const files = [];
+        for (const x of [hf, ...together.filter((o) => o !== hf && SIDECAR_EXT.test(o.name))]) files.push({ name: x.name, bytes: new Uint8Array(await (await x.file()).arrayBuffer()) });
+        await freeEngine();
+        host.droppedPictures = files;
+        engine.run('IMAGEATTACH');
+      } catch (err) { print(logged(t('app.open.failed', { file: hf.name, why: err.message }))); }
+      return;
+    }
+    if (SIDECAR_EXT.test(hf.name) && together.some((o) => JP2_EXT.test(o.name))) return;
     const fx = window.ccAddons?.files;
     if (fx && !/\.(dwg|dxf|dwt|cbor|ccsheets|ccbundle)$/i.test(hf.name) && !isBackupName(hf.name)) {
       try {
         const b = await hf.file(), file = b instanceof File ? b : new File([b], hf.name, { lastModified: hf.lastModified || Date.now() });
         const ext = (hf.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
         if (await fx.open(file, { mode: 'into', at, builtin: builtinType(hf.name, ext) })) return;
-      } catch (err) { print(t('app.open.failed', { file: hf.name, why: err.message })); return; }
+      } catch (err) { print(logged(t('app.open.failed', { file: hf.name, why: err.message }))); return; }
+    }
+    if (PSD_NAME.test(hf.name)) {   // MW.1344: dropped on the drawing: its layers come into this drawing where it was dropped
+      try { await openPsdFile(await hf.file(), at); } catch (err) { print(logged(t('app.open.failed', { file: hf.name, why: err.message }))); }
+      return;
+    }
+    if (isDocx(hf.name)) {   // MW.1667: dropped on the drawing: the dialog, then its text, tables and pictures at the drop point
+      try { await openDocxFile(await hf.file(), at); } catch (err) { print(logged(t('app.open.failed', { file: hf.name, why: err.message }))); }
+      return;
     }
     await openHostFile(hf);
   }
@@ -61,13 +93,16 @@ export function mountOpen(ctx) {
     engine.escape();
     await engine.done;
   }
-  let picking = false, openQueue = Promise.resolve();
-  const oneAtATime = (fn) => { const run = openQueue.then(fn, fn); openQueue = run.catch(() => {}); return run; };
+  let picking = false, openQueue = Promise.resolve(), opening = 0;
+  const oneAtATime = (fn) => { opening++; const run = openQueue.then(fn, fn); openQueue = run.then(() => { opening--; }, () => { opening--; }); return run; };
+  host.opening = () => opening > 0;   // MW.1215: CLOSEALL leaves a file that is still being read
   async function openPicked() {
     if (picking) { status(t('app.open.picking')); return; }
     picking = true;
     let files;
-    try { files = await ctx.fileHost.openFile({ types: openTypes() }); } catch (err) { print(t('app.open.failed', { file: '', why: err?.message || String(err) })); files = []; } finally { picking = false; }
+    // MW.1465: with Outside file sources on, first ask where from; the computer's own picker is one of the places
+    if (host.outside.enabled() && (await host.outside.chooseOpen()) !== 'local') { picking = false; focusCommandLine(); return; }
+    try { files = await ctx.fileHost.openFile({ types: openTypes() }); } catch (err) { print(logged(t('app.open.failed', { file: '', why: err?.message || String(err) }))); files = []; } finally { picking = false; }
     for (const f of files || []) await openHostFile(f);
     focusCommandLine();   // the native dialog took the focus: typing goes to the command line again
   }
@@ -84,7 +119,7 @@ export function mountOpen(ctx) {
     if (lockGo === 'cancel') return;
     let file;
     try { const b = await hf.file(); file = b instanceof File ? b : new File([b], hf.name, { lastModified: hf.lastModified || Date.now() }); }
-    catch (err) { print(t('app.open.failed', { file: hf.name, why: err.message })); await refuseHanded(hf); return; }
+    catch (err) { print(logged(t('app.open.failed', { file: hf.name, why: err.message }))); await refuseHanded(hf); return; }
     hostOpening = /\.(dwg|dxf|dwt)$/i.test(hf.name) || isBackupName(hf.name) ? hf : null;   // FX.613: openLocalNow tries this file's own folder for the drawing's pictures, then asks for what is still missing
     const opened = await openLocal(file, null, hf);
     hostOpening = null;
@@ -136,7 +171,7 @@ export function mountOpen(ctx) {
       const { drawing } = await readDrawing(new File([rec.bytes], 'template.' + ext), ext);
       if (onlyPristine && !tabs.pristine()) return false;
       const meta = { ...drawing.meta, name };
-      for (const k of ['source', 'format', 'size', 'hostFile', 'backupKind', 'dxfBinary', 'dxfCbor']) delete meta[k];
+      for (const k of ['source', 'format', 'size', 'hostFile', 'backupKind', 'dxfBinary', 'dxfCbor', 'outside']) delete meta[k];
       meta.askName = true;   // Save asks for a name: the template's own file is never written over
       view.holdFit = true;
       try { await doc.loadAsync({ ...drawing, meta }); } finally { view.holdFit = false; }
@@ -160,7 +195,12 @@ export function mountOpen(ctx) {
   host.templateStartup = () => oneAtATime(() => (tabs.pristine() && host.templateKept() ? templateCopy(doc.meta.name || 'Drawing1', { onlyPristine: true }) : false));
 
   /** `recovered` (dwg-autosave.js): the copy's name, source file and save format; the drawing opens unsaved, and a failure throws. */
-  function openLocal(file, recovered = null, hf = null) { return oneAtATime(() => openLocalNow(file, recovered, hf)); }
+  /** MW.1481: the open or import is one line of Help > Activity log (name, kind, size, time). */
+  async function openLocal(file, recovered = null, hf = null) {
+    const logged = globalThis.ccAboutLog?.openStep?.(arguments[0]?.name, arguments[0]?.size);
+    try { return await openLocalFile(...arguments); } finally { logged?.end(); }
+  }
+  async function openLocalFile(file, recovered = null, hf = null) { return oneAtATime(() => openLocalNow(file, recovered, hf)); }
   /** MW.88: the open options for a DWG / DXF that holds solids from other programs: how finely their curved faces are drawn, with the triangles that comes to. The choice is the Settings one. */
   async function chooseSolidFineness(drawing, quiet = false) {   // quiet: the working card is up (no cover to bring back)
     if (!drawing.solids?.length && !drawing.blocks?.some?.((b) => b.solids?.length)) return;
@@ -186,9 +226,9 @@ export function mountOpen(ctx) {
     try {
       const { relinkOnOpen } = await import('./xref-open.js');
       const native = (p) => (hf.path.includes('\\') && !hf.path.includes('/') ? p.replace(/\//g, '\\') : p);
-      const r = await relinkOnOpen({ doc, hostPath: hf.path, print, t,
+      const r = await relinkOnOpen({ doc, hostPath: hf.path, print, t, remembered: ctx.host.xrefMemory?.pathFor,
         readBytes: async (p) => new Uint8Array(await desk.readFile(native(p))),
-        readDrawing: async (bytes, name) => readDrawing(new File([bytes], name), (name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase()) });
+        readDrawing: async (bytes, name, ifc) => (/\.ifc$/i.test(name) ? readDrawingOnly(new File([bytes], name), 'ifc', ifc) : readDrawing(new File([bytes], name), (name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase())) });
       if (r.loaded) { if (!wasDirty) doc.markSaved(); doc.emitLayers?.(); view.invalidate(true); }   // opening is not an edit: the title does not ask to save
     } catch (err) { console.warn('xref-open:', err); }
   }
@@ -199,7 +239,7 @@ export function mountOpen(ctx) {
     if (!id) return false;
     let r;
     try { const { convert2d, FORMATS } = await import('./cvt2d/index.js'); print(t('cvt2d.reading', { file: file.name, format: FORMATS[id].label })); r = await convert2d(file.name, new Uint8Array(await file.arrayBuffer())); }
-    catch (err) { print(t('cvt2d.failed', { file: file.name, format: id, why: err?.message || String(err) })); return true; }
+    catch (err) { print(logged(t('cvt2d.failed', { file: file.name, format: id, why: err?.message || String(err) }))); return true; }
     if (!r) return false;
     for (const n of r.notes || []) print(t('cvt2d.note', { format: r.label, note: n }));
     if (r.empty) { print(t('cvt2d.empty', { file: file.name, format: r.label })); return true; }
@@ -213,7 +253,7 @@ export function mountOpen(ctx) {
     const backup = isBackupName(file.name);
     if (backup) {   // MW.260: a drawing under another name; its first bytes say which reader takes it
       const kind = sniffDrawing(new Uint8Array(await file.slice(0, 32768).arrayBuffer()));
-      if (!kind) { print(t('app.open.not_backup', { file: file.name })); await refuseHanded(hf); return false; }
+      if (!kind) { print(logged(t('app.open.not_backup', { file: file.name }))); await refuseHanded(hf); return false; }
       ext = kind;
     }
     // owner 2026-12-10 (CVT.3): a drawing template (.dwt) is a DWG (or DXF) under another name. It opens as a new, unsaved drawing named after
@@ -221,15 +261,17 @@ export function mountOpen(ctx) {
     const template = !backup && ext === 'dwt';
     if (template) {
       const kind = sniffDrawing(new Uint8Array(await file.slice(0, 32768).arrayBuffer()));
-      if (!kind) { print(t('app.open.not_template', { file: file.name })); await refuseHanded(hf); return false; }
+      if (!kind) { print(logged(t('app.open.not_template', { file: file.name }))); await refuseHanded(hf); return false; }
       ext = kind;
     }
     const stem = backup ? backupStem(file.name) : file.name.replace(/\.[^.]+$/, '');
     if (isCloudFile(file.name)) {   // a point cloud goes under the drawing, at its own coordinates (SG.1); a scanner's own file gets its card (0.6 PF)
-      try { await attachFile({ host, print, doc }, file); } catch (err) { print(t('pc.failed', { file: file.name, why: err.message })); } finally { busy(null); }
+      try { await attachFile({ host, print, doc }, file); } catch (err) { print(logged(t('pc.failed', { file: file.name, why: err.message }))); } finally { busy(null); }
       return true;
     }
     if (!['dwg', 'dxf', 'cbor', 'ccsheets', 'ccbundle'].includes(ext) && window.ccAddons?.files && await window.ccAddons.files.open(file, { mode: 'open', builtin: builtinType(file.name, ext) })) return true;   // 0.15 VX.7: a file type an add-on reads (several: ask which, remember), or a picture (placed as an image)
+    if (ext === 'docx') { await openDocxFile(file); return true; }   // MW.1667: a text document becomes a new drawing (docx-cmd.js)
+    if (ext === 'psd' || ext === 'psb') { await openPsdFile(file); return true; }   // MW.1344: each layer a picture (psd-cad.js)
     if (ext === 'svg' || ext === 'svgz') { host.svgPending = { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }; engine.text('SVGIN'); return true; }   // MW.310: an SVG is brought in as objects (svgin-cmd.js), through the same dialog
     if (known2dExt(file.name) && (await openCvt2d(file, ext))) return true;   // CVT.3 lane C: plot, vector-art and electronics files drawn as an SVG, brought in by SVGIN (cvt2d/)
     if (ext === 'pdf' || (ext === 'ai' && String.fromCharCode(...new Uint8Array(await file.slice(0, 1024).arrayBuffer())).includes('%PDF-'))) { await openPdfFile(file); return true; }   // .ai: current Illustrator files are PDF inside (older ones are PostScript: cvt2d/eps.js, above)   // 0.7 D7.24: a PDF is imported as drawing objects or attached as an underlay
@@ -238,7 +280,7 @@ export function mountOpen(ctx) {
     if (['pln', 'pla', 'tpl', 'bpn'].includes(ext)) { otherProject(file, ext); return; }
     if (ext === 'ccsheets') { print(t('sheetset.open.viafolder', { file: file.name })); host.sheetSet?.focus(); return; }   // a set needs its folder (its drawings)
     if (host.openAppFile && (await host.openAppFile(file))) return;   // .lsp / .dcl load, .pgp aliases (appload.js)
-    if (ext !== 'dwg' && ext !== 'dxf' && ext !== 'cbor') { print(t('app.open.wrong_type', { file: file.name })); await refuseHanded(hf); return; }
+    if (ext !== 'dwg' && ext !== 'dxf' && ext !== 'cbor' && !/^lbrn2?$/.test(ext)) { print(t('app.open.wrong_type', { file: file.name })); await refuseHanded(hf); return; }
     await freeEngine();
     lastStopped = false;
     // MW.1114: the shared working card (Opening <file>, its size, the stage, a bar, Stop / Esc) instead of the app's own cover
@@ -275,6 +317,7 @@ export function mountOpen(ctx) {
         await putBack(newId, prevId);   // Stop while it went in: no half-loaded drawing stays
         throw stoppedErr();
       } finally { view.holdFit = false; }
+      if (ext === 'dwg' && !backup && !recovered && !template && !ctx.recoverNotes) rememberDwg(doc, bytes);
       job.canStop(false); job.stage(t('app.open.stage.picture')); job.progress(null);   // the picture's cache cannot be stopped part way
       await view.prepareCache(doc.space);
       if (recovered) { Object.assign(doc.meta, recovered); doc.savedVersion = -1; doc.emit(); }   // recovered work is not saved to a file yet
@@ -298,7 +341,9 @@ export function mountOpen(ctx) {
       // FX.613: the pictures the drawing names: its own folder first (where the host reads it), then the ones still missing are listed by name and
       // asked for (files or a folder). Not awaited: the drawing is open, and the question is the person's to answer when they like.
       { const hf = hostOpening; hostOpening = null; const d = doc; picturesOnOpen(hf, d).catch((err) => console.warn('pictures:', err)); }
-      await relinkLinks(hf, doc);   // FX.862: Studio reads the links the file names (the browser cannot: XREF, Reload picks them)
+      await relinkLinks(hf, doc);   // FX.862: Studio reads the links the file names
+      ctx.host.xrefMemory?.afterOpen();   // s-3363: what is still not loaded, from the files remembered here, else one card. Not awaited.
+      if (drawing.lbrn) { const d = drawing.lbrn; setTimeout(() => import('./lbrn-open.js').then((m) => m.opened(file.name, d, { print, ask, el, host })).catch((err) => console.warn('lbrn:', err)), 0); }   // MW.1341: what came in, what was left out, the Laser panel offered
       return true;
     } catch (err) {
       if (err?.stopped) {   // MW.1114: Stop is no failure: one line, nothing else touched
@@ -308,7 +353,7 @@ export function mountOpen(ctx) {
         return false;
       }
       if (!err?.expected) console.error(err);   // a refusal we word ourselves (an R12 DWG, 0.6 DF.11) is no fault
-      print(t('app.open.failed', { file: file.name, why: err.message }));
+      print(logged(t('app.open.failed', { file: file.name, why: err.message })));
       await refuseHanded(hf);
       if (recovered) throw err;
       return false;
@@ -323,6 +368,42 @@ export function mountOpen(ctx) {
     host.setSelection(new Set());
     view.invalidate?.(true);
     renderTabs(); renderInfo();
+  }
+
+  /** MW.1344: a layered picture file. `at` = where it was dropped (into this drawing); else it takes a drawing of its own. */
+  async function openPsdFile(file, at = null) {
+    let psd;
+    busy(t('psd.reading', { file: file.name }));
+    try { psd = await loadPsd(new Uint8Array(await file.arrayBuffer())); }
+    catch (err) { print(logged(t('app.open.failed', { file: file.name, why: err.message }))); return; }
+    finally { busy(null); }
+    let one = false;
+    if (psd.layers.length > 1) {
+      const k = await ask({ title: t('psd.ask.title'), text: t('psd.ask.text', { file: file.name, n: psd.layers.length }), buttons: [['layers', t('psd.ask.layers'), 'btn-plot'], ['one', t('psd.ask.one'), 'btn-line'], ['cancel', t('app.open.pdf.cancel'), 'btn-line']] });
+      if (k !== 'layers' && k !== 'one') return;
+      one = k === 'one';
+    }
+    if (!at && !tabs.pristine()) await tabs.add({ name: file.name.replace(/\.[^.]+$/, '') });
+    busy(t('psd.reading', { file: file.name }));
+    try {
+      const r = await placePsd(doc, psd, { name: file.name, at: at || { x: 0, y: 0 }, one });
+      print(t('psd.placed', { file: file.name, n: r.ids.length, w: psd.width, h: psd.height }));
+      for (const n of r.notes) print('  ' + n);
+    } catch (err) { print(logged(t('app.open.failed', { file: file.name, why: err.message }))); return; }
+    finally { busy(null); }
+    if (!at) view.fit();
+    view.invalidate?.(true);
+    renderTabs(); renderInfo();
+  }
+
+  /** MW.1667: a text document. Dropped: into this drawing at `at`. Opened: its own tab, the text at 0,0. */
+  async function openDocxFile(file, at = null) {
+    await freeEngine();
+    const stem = file.name.replace(/\.[^.]+$/, '');
+    const r = await bringInDocx({ doc, print, view, host }, new Uint8Array(await file.arrayBuffer()), file.name, { at: at || { x: 0, y: 0 }, before: at ? null : async () => { if (!tabs.pristine()) await tabs.add({ name: stem }); } });
+    if (r && !at) { view.fit(); hideHint(); }
+    if (r) { renderTabs(); renderInfo(); }
+    focusCommandLine();
   }
 
   /** A PDF chosen in Open (or dropped): import its page as drawing objects (a new tab) or attach it under this drawing. */
@@ -356,7 +437,7 @@ export function mountOpen(ctx) {
     await freeEngine();
     let r;
     try { r = readSwExport(await file.text()); } catch (err) { r = { ok: false, error: err.message }; }
-    if (!r.ok) { print(t('app.open.failed', { file: file.name, why: r.error })); await refuseHanded(hf); return; }
+    if (!r.ok) { print(logged(t('app.open.failed', { file: file.name, why: r.error }))); await refuseHanded(hf); return; }
     let pick = r.sketches[0].name;
     if (r.sketches.length > 1) {
       const k = await ask({ title: t('app.open_which_sketch'), text: t('app.sketch.which', { file: file.name, n: r.sketches.length }), buttons: [['cancel', t('opt.cancel'), 'btn-line'], ...r.sketches.slice(0, 8).map((s, i) => ['s' + i, s.name, i ? 'btn-line' : 'btn-plot'])] });
@@ -366,7 +447,7 @@ export function mountOpen(ctx) {
     }
     if (!tabs.pristine()) await tabs.add({ name: file.name.replace(/\.[^.]+$/, '') });   // its own tab (doctabs.js)
     const res = loadSwSketch(doc, r.exp, pick);
-    if (!res.ok) { print(t('app.open.failed', { file: file.name, why: res.error })); await refuseHanded(hf); return; }
+    if (!res.ok) { print(logged(t('app.open.failed', { file: file.name, why: res.error }))); await refuseHanded(hf); return; }
     ctx.lastReport = { read: res.report.read, skipped: {}, notes: res.report.notes };
     host.setSelection(new Set());
     view.fit();
@@ -381,7 +462,7 @@ export function mountOpen(ctx) {
   async function openBundleHere(file, hf = null) {
     let b;
     try { b = await (await import('./bundle-cad.js')).bundleDrawings(file); }
-    catch (err) { print(t('bundle.cad.failed', { file: file.name, why: String(err && err.code || 'broken') })); await refuseHanded(hf); return; }
+    catch (err) { print(logged(t('bundle.cad.failed', { file: file.name, why: String(err && err.code || 'broken') }))); await refuseHanded(hf); return; }
     if (!b.files.length) { print(t('bundle.cad.nodwg', { file: file.name })); await refuseHanded(hf); return; }
     const BC = await import('./bundle-cad.js');
     const first = b.files[0];
@@ -411,6 +492,7 @@ export function mountOpen(ctx) {
       return { drawing: r.drawing, format: r.format, bytes: data };
     }
     if (job?.signal.aborted) throw stoppedErr();
+    if (/^lbrn2?$/.test(ext)) return (await import('./lbrn-open.js')).readLaserFile(file);   // MW.1341: a laser project file (lbrn-read.js)
     const onProgress = job ? (done, total) => { job.stage(t('app.open.stage.drawing')); job.progress(total > 0 ? done / total : null); job.count(t('app.open.count', { n: num(done) })); } : undefined;
     if (job) { job.stage(t('app.open.stage.drawing')); job.progress(null); }
     if (ext === 'dxf') {
@@ -469,13 +551,20 @@ export function mountOpen(ctx) {
   /** INSERT, File: pick a DWG/DXF and read it (without opening it). → { drawing, fileName } | null */
   function pickPictures(multiple) {
     return new Promise((done) => {
-      const inp = el('input', { type: 'file', accept: '.png,.jpg,.jpeg,.bmp,.gif,.tif,.tiff,image/png,image/jpeg,image/bmp,image/gif,image/tiff', multiple, className: 'visually-hidden', tabIndex: -1, 'aria-hidden': 'true', 'aria-label': t('app.pictures.pick') });
+      const inp = el('input', { type: 'file', accept: '.png,.jpg,.jpeg,.bmp,.gif,.tif,.tiff,.psd,.psb,.jp2,.j2k,.jpx,.j2w,.jpw,.wld,.prj,image/jp2,image/png,image/jpeg,image/bmp,image/gif,image/tiff', multiple, className: 'visually-hidden', tabIndex: -1, 'aria-hidden': 'true', 'aria-label': t('app.pictures.pick') });
       let settled = false;
       const finish = (v) => { if (settled) return; settled = true; inp.remove(); done(v); };
       inp.addEventListener('cancel', () => finish([]));
       inp.addEventListener('change', async () => {
         const out = [];
-        for (const f of inp.files) out.push({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
+        for (const f of inp.files) {
+          // MW.1432: a TIFF too large to hold twice is kept as its file and read by pieces; only its tables are read now
+          if (f.size > MAX_WHOLE_BYTES && /\.tiff?$/i.test(f.name)) {
+            let info = null;
+            try { info = (await openTiff(blobSource(f))).pages[0]; } catch { /* said when it is attached */ }
+            out.push({ name: f.name, file: f, info, bytes: new Uint8Array(0) });
+          } else out.push({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
+        }
         finish(out);
       });
       root.append(inp);
@@ -510,14 +599,20 @@ export function mountOpen(ctx) {
     return got;
   }
   /** One picked file read without opening it → { drawing, fileName, handle?, file? } | null. A refusal is said here, naming the file. */
-  async function readPicked(f, handle = null, several = false) {   // MW.584: a file picked with a handle can be looked at again (the link's change note)
+  async function readPicked(f, handle = null, several = false, link = null) {   // link: a pick for a linked drawing, which takes .ifc too (MW.1364)   // MW.584: a file picked with a handle can be looked at again (the link's change note)
     const ext = (f.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
-    if (ext !== 'dwg' && ext !== 'dxf' && ext !== 'cbor') { print(t('app.insertf.not_dwg', { file: f.name })); return null; }
+    if (link && ext === 'ifc') {
+      let plan = null;
+      try { plan = await readIfcPlan(f, link.ifc || null); }
+      catch (err) { print(logged(t('app.insertf.read_failed', { file: f.name, why: err.message }))); }
+      return plan ? { drawing: plan.drawing, fileName: f.name, ...(handle ? { handle, file: f } : {}) } : null;
+    }
+    if (ext !== 'dwg' && ext !== 'dxf' && ext !== 'cbor' && !/^lbrn2?$/.test(ext)) { print(t('app.insertf.not_dwg', { file: f.name })); return null; }
     busy('Reading ' + f.name + '…');
     await frame();
     let got = null;
-    try { const { drawing } = await readDrawing(f, ext); got = { drawing, fileName: f.name }; }
-    catch (err) { print(t('app.insertf.read_failed', { file: f.name, why: err.message })); }
+    try { const { drawing } = await readDrawing(f, ext); got = { drawing, fileName: f.name }; for (const p of drawing.lbrn ? drawing.pictures : []) picturesOf(doc).set(p.key, p); if (drawing.lbrn) import('./lbrn-open.js').then((m) => m.opened(f.name, drawing.lbrn, { print })).catch((err) => console.warn('lbrn:', err)); }   // MW.1341
+    catch (err) { print(logged(t('app.insertf.read_failed', { file: f.name, why: err.message }))); }
     finally { busy(null); }
     // MW.784: the DXF reader takes a file with no sections as an empty drawing; among several picks it is named, not linked empty
     if (got && several && ext === 'dxf' && !got.drawing.entities?.length && !(await f.text()).includes('SECTION')) { print(t('xref.multi.nodxf', { file: f.name })); return null; }
@@ -529,14 +624,17 @@ export function mountOpen(ctx) {
     return got;
   }
   /** The browser's picker for drawings → [{ file, handle? }] ([] when cancelled). */
-  function chooseDrawings(multiple) {
+  function chooseDrawings(multiple, ifc = false, link = false) {
+    // s-3363: in Studio a linked file is picked in Studio's own dialog, so its path is known and may be read again
+    const desk = link && ctx.fileHost?.desktop;
+    if (desk && typeof desk.openDialog === 'function') return ctx.host.xrefMemory.choose(multiple);
     return new Promise((done) => {
       if (typeof window.showOpenFilePicker === 'function') {
-        window.showOpenFilePicker({ multiple, types: [{ description: t('files.type.drawings'), accept: { 'application/octet-stream': ['.dwg', '.dxf', '.cbor'] } }] })
+        window.showOpenFilePicker({ multiple, types: [{ description: t('files.type.drawings'), accept: { 'application/octet-stream': ['.dwg', '.dxf', '.cbor', '.lbrn', '.lbrn2', ...(ifc ? ['.ifc'] : [])] } }] })
           .then(async (hs) => done(await Promise.all(hs.map(async (h) => ({ file: await h.getFile(), handle: h })))), () => done([]));
         return;
       }
-      const inp = el('input', { type: 'file', multiple, accept: '.dwg,.dxf,.cbor,.svg,.svgz', className: 'visually-hidden', tabIndex: -1, 'aria-hidden': 'true' });
+      const inp = el('input', { type: 'file', multiple, accept: '.dwg,.dxf,.cbor,.svg,.svgz,.lbrn,.lbrn2' + (ifc ? ',.ifc' : ''), className: 'visually-hidden', tabIndex: -1, 'aria-hidden': 'true' });
       let settled = false;
       const finish = (v) => { if (settled) return; settled = true; inp.remove(); done(v); };
       inp.addEventListener('cancel', () => finish([]));
@@ -545,25 +643,42 @@ export function mountOpen(ctx) {
       inp.click();
     });
   }
-  async function pickDrawing() {
-    const [c] = await chooseDrawings(false);
-    return c ? readPicked(c.file, c.handle) : null;
+  async function pickDrawing(link = null) {   // link = { ifc: kept choices | null } when the pick is for a linked drawing
+    const [c] = await chooseDrawings(false, !!link, !!link);
+    if (c && link) await ctx.host.xrefMemory?.remember({ name: c.file.name, handle: c.handle || null, path: c.path || null });
+    return c ? readPicked(c.file, c.handle, false, link) : null;
   }
   /** XATTACH: several drawings at once → { files: those that could be read, picked: how many were chosen }. */
   async function pickDrawings() {
-    const chosen = await chooseDrawings(true), files = [];
+    const chosen = await chooseDrawings(true, true, true), files = [];   // XATTACH: drawings and IFC models
     for (const c of chosen) {
+      await ctx.host.xrefMemory?.remember({ name: c.file.name, handle: c.handle || null, path: c.path || null });
       // one file that cannot be read, or whose units question is dismissed, is named and does not stop the others
-      try { const got = await readPicked(c.file, c.handle, chosen.length > 1); if (got) files.push(got); }
-      catch (err) { print(t('app.insertf.read_failed', { file: c.file.name, why: err.message })); }
+      try { const got = await readPicked(c.file, c.handle, chosen.length > 1, {}); if (got) files.push(got); }
+      catch (err) { print(logged(t('app.insertf.read_failed', { file: c.file.name, why: err.message }))); }
     }
     return { files, picked: chosen.length };
   }
 
   /** readDrawing puts up the "Reading …" screen and the open and pick paths here take it down themselves. Everyone outside this file gets
    *  this one, which takes it down too (the Linked drawings panel's Reload left it up for good). */
-  async function readDrawingOnly(file, ext) {
+  async function readDrawingOnly(file, ext, ifc = null) {
+    if (ext === 'ifc') {   // MW.1364: an IFC link: one level as plan linework
+      const got = await readIfcPlan(file, ifc);
+      if (!got) throw new Error(t('ifclink.cancelled'));
+      return got;
+    }
     try { return await readDrawing(file, ext); } finally { busy(null); }
   }
+  /** MW.1364: the reader, its dialogs and its worker load here, the first time an .ifc is linked. ifc = kept choices, or null to ask. */
+  async function readIfcPlan(file, ifc) {
+    busy(null);
+    const { readIfcLink } = await import('./ifc-link-ui.js');
+    return readIfcLink(file, ifc, { el, t, root, print, units: doc.meta?.units });
+  }
+  // MW.1465: the kinds a drive's file list lets you open: what Open takes, less a sheet set (it needs its folder) and other programs' project files
+  const NOT_FROM_A_DRIVE = ['.ccsheets', '.pln', '.pla', '.tpl', '.bpn'];
+  host.outside = installOutside({ root, doc, print, ask, focusCommandLine, renderInfo, settings: document.querySelector('[data-app-settings]'),
+    openFile: (f) => openLocal(f), openExtensions: () => openTypes().flatMap((d) => d.extensions).filter((e) => !NOT_FROM_A_DRIVE.includes(e)) });
   return { openDropped, oneAtATime, openPicked, openHostFile, openLocal, openLocalNow, readDrawing: readDrawingOnly, dwgModel, pickPictures, pickPictureFolder, pickDrawing, pickDrawings, importUnitsOf };
 }

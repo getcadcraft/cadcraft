@@ -1,9 +1,9 @@
 ---
 title: Model in 3D
-summary: See the drawing in 3D on the 3D tab and make simple solids from it: extrude (with a taper or along a path), revolve, push and pull faces, boxes, cylinders and wedges, join, subtract and intersect them, then move, copy, rotate and erase them, and place flat 2D views of them on a sheet.
+summary: See the drawing in 3D on the 3D tab and make simple solids from it: extrude (with a taper or along a path), revolve, push and pull faces, boxes, cylinders and wedges, join, subtract and intersect them, split their faces along curves, take their edges as lines and arcs, then move, copy, rotate and erase them, and place flat 2D views of them on a sheet.
 section: tasks
 order: 128
-keywords: 3d, three d, solid, solids, 3dsolid, region, body, acis, sat, sab, solids from other programs, open 3d drawing, extrude, ext, revolve, rev, sweep, taper, path, presspull, press pull, push pull, box, cylinder, cyl, wedge, 3dorbit, orbit, view, vscurrent, visual style, shaded, hidden line, wireframe, x-ray, xray, iso, perspective, parallel, glb, gltf, obj, stl, export3d, stlout, objout, glbout, 3dface, view cube, union, uni, subtract, su, intersect, in, boolean, combine, join solids, viewbase, flatshot, flat view, 2d view, drawing view, front view, top view, side view, hidden lines
+keywords: 3d, three d, solid, solids, 3dsolid, region, body, acis, sat, sab, solids from other programs, open 3d drawing, extrude, ext, revolve, rev, sweep, taper, path, presspull, press pull, push pull, box, cylinder, cyl, wedge, 3dorbit, orbit, view, vscurrent, visual style, shaded, hidden line, wireframe, x-ray, xray, iso, perspective, parallel, glb, gltf, obj, stl, export3d, stlout, objout, glbout, 3dface, imprint, xedges, solidedit, split a face, edges of a solid, edge extraction, face color, blind hole, view cube, union, uni, subtract, su, intersect, in, boolean, combine, join solids, viewbase, flatshot, flat view, 2d view, drawing view, front view, top view, side view, hidden lines
 ---
 
 ## What you will make
@@ -11,6 +11,8 @@ keywords: 3d, three d, solid, solids, 3dsolid, region, body, acis, sat, sab, sol
 A 1000 × 600 room footprint extruded into a block 400 high, a face pulled up, and a cylinder beside it — then the model saved with the drawing and exported for a 3D viewer or a printer.
 
 The {{ui:3D}} tab sits beside {{ui:Model}} under the drawing. It shows the model-space drawing lying on the ground in its layer colors (layers that are off or frozen stay hidden) and the solids you make. The first time it opens, the 3D view loads; after that it switches at once.
+
+To draw the solids your own way (colors, edges, dashed hidden edges), see [Visual styles](topic:visual-styles).
 
 ## Extrude a shape
 
@@ -52,6 +54,11 @@ On the 3D tab, a click selects a solid; drag left to right for a window, right t
 - {{cmd:COPY}}: the same, leaving the original.
 - {{cmd:ROTATE}}: type an angle (it turns about the middle of the selection, around Z), or click the center, a start point and the angle.
 - {{cmd:ERASE}} or {{key:Delete}}.
+- {{cmd:SCALE}}: click a base point, then type the factor.
+
+## Give a solid a material
+
+Select a solid on the 3D tab and pick a material under {{ui:3D solid}} in the Properties panel; its color, shine, see-through and texture show in the Shaded and Realistic styles. See [Materials and textures](topic:materials-and-textures).
 
 ## Join, subtract and intersect solids
 
@@ -61,9 +68,39 @@ Open {{ui:More}} in the 3D toolbar, or type the command:
 - {{cmd:SUBTRACT}} (`SU`): select the solids to keep and press {{key:Enter}}, then the ones to take away and press {{key:Enter}}. A hole through a block: draw a cylinder through it, then subtract the cylinder.
 - {{cmd:INTERSECT}} (`IN`): select the solids, press {{key:Enter}}: only what they all have in common is left.
 
-The history says the volume of the result. Each is one undo step. The first one you run loads the 3D boolean engine (about 0.5 MB; included in {{ui:Save for offline}}). Only closed solids can be combined: a solid with open edges (from another program's loose 3D faces) is refused with that reason. The result is one solid; curved faces stay made of flat facets, as the cylinder was.
+The history says the volume of the result. Each is one undo step. The first one you run loads the 3D boolean engine (about 0.5 MB; included in {{ui:Save for offline}}). Only closed solids can be combined: a solid with open edges (from another program's loose 3D faces) is refused with that reason. The result is one solid; curved faces stay made of flat facets, as the cylinder was. The volume of a cylinder, an extruded circle, and a round hole or boss that comes through a boolean whole is worked out from the true circle, and the history says "from the true curves". A boolean that cuts into a circle (half a hole at an edge, a cylinder with a flat on it) works the true volume out too and keeps it with the solid until you change a corner. A solid from another program, or a further boolean on a solid with a cut circle, gives the volume of its flat facets.
 
 Double-click a solid to edit its faces and edges on their own; {{key:Esc}} closes it again. Every 3D change is one undo step in the same history as the drawing: {{key:Mod+Z}} undoes the last thing you did on either tab.
+
+## Draw a curve onto a face (IMPRINT)
+
+{{cmd:IMPRINT}} splits a flat face of a solid along a curve, so that each part can be pushed, moved, colored or erased on its own. For a blind hole in the top of a box:
+
+1. Draw a circle on the top face: type `UCS`, `F`, click the top face, then draw the circle there.
+2. Type {{cmd:IMPRINT}} and click the box (a solid you have already selected is used).
+3. Click the circle (or type `L` for the last object drawn).
+4. `Erase the source object? [Yes/No]`: type `Y`. Press {{key:Enter}} to finish.
+5. Run {{cmd:PRESSPULL}}, click inside the circle and type `-2`.
+
+You can imprint a line, arc, circle, ellipse, polyline or spline that lies on a flat face. A curve has to cross the face from edge to edge, or close inside it; where it runs past the face it is cut off at the edge. A curve that ends inside a face is refused (a solid here cannot hold a loose edge), and so is one that does not lie on a face. Flat faces only: the side of a cylinder or another rounded surface cannot be split, and {{cmd:IMPRINT}} says so.
+
+Pick another solid instead of a curve (or type `S` for the last one) to draw the curves where the two meet, for example the circle where a cylinder stands on a box. Each imprint is one undo step. The new lines are saved with the solid in DWG and DXF.
+
+## Take a solid's edges (XEDGES)
+
+Select solids and type {{cmd:XEDGES}}: every edge becomes a line, arc, circle, ellipse or spline on the current layer, where the edge is, and the command line counts them. The round rim of a cylinder is one circle, not the flat pieces it is drawn with. A box gives 12 lines. To take only some edges, double-click the solid, click faces or edges ({{key:Mod}}-click adds more), then type {{cmd:XEDGES}}; an edge shared by two picked faces is made once. One {{key:Mod+Z}} takes them all away.
+
+An ellipse or a spline lying on a sloped or upright face is made as a polyline on that face, because those two objects lie level.
+
+## Edit faces and edges (SOLIDEDIT)
+
+{{cmd:SOLIDEDIT}} asks what to work on, then what to do:
+
+- **Face**: Extrude (the same as {{cmd:PRESSPULL}}), Move, Offset (the outline of a face, inward or outward), Delete (takes the faces away, which leaves the solid open) and Color (a number from 1 to 255, or a color such as `#ff8800`).
+- **Edge**: Copy (the picked edges as lines and arcs where they are, as {{cmd:XEDGES}} makes them).
+- **Body**: Imprint.
+
+Click faces or edges one at a time ({{key:Mod}}-click adds), then press {{key:Enter}}.
 
 ## Flat views on a sheet
 
@@ -86,12 +123,24 @@ Points you click snap to the solids (corners, edges, faces) and to the 2D drawin
 
 A view cube sits at the top right of the 3D tab: click a face, edge or corner to look from there, drag it to orbit, and the house button goes back to the iso view. That is {{ui:Automatic}}, the start of {{ui:Corner indicator}} in [CadCraft settings](topic:settings). Set to {{ui:View cube}}, the {{ui:Model}} tab shows a cube too, looking from the top; clicking any other side opens the 3D tab looking from there. Set to {{ui:Axis icon}}, both tabs show the axis marker instead.
 
+## Dimension a solid
+
+A dimension made on a solid stays with it.
+
+1. Make a box, then type {{cmd:DIMLINEAR}} (or {{cmd:DIMALIGNED}}) and pick two of its corners, on the 3D tab or the drafting tab. Snap works on corners, the middles of edges and the centers of round edges. The drafting tab does not draw CadCraft's own solids, but the snap marker shows where a corner is.
+2. For a cylinder or a hole, type {{cmd:DIMDIAMETER}} or {{cmd:DIMRADIUS}} and click the round edge.
+3. Move, turn, scale or press-pull the solid: the dimension follows and measures again, in the same undo step. When the whole solid moves or turns, the dimension line goes with it.
+
+{{cmd:DIMCONTINUE}} and {{cmd:DIMBASELINE}} tie the same way. {{cmd:DIMREASSOCIATE}} ties a dimension you already have, {{cmd:DIMDISASSOCIATE}} releases it. When a union, subtract or other edit removes a tied corner, the dimension stays where it was and the command line says how many points lost their tie. Moving a dimension point by hand also ends that tie.
+
+Lengths are measured in the drawing plane (X and Y), as every dimension is: an edge that runs straight up reads as zero. Where a top and a bottom corner sit one above the other, the one you picked on the 3D tab is used, and on the drafting tab the top one. A radius or diameter needs a round edge that lies flat, parallel to the drawing plane. A dimension copied together with a copy of its solid (copy the solid, then copy the dimension by the same distance) is tied to the copy.
+
 ## Solids from other programs
 
 A drawing from another program can hold 3D solids, regions and bodies (3DSOLID, REGION, BODY: the other program keeps their shape as ACIS data). CadCraft shows the ones in model space, and the ones inside blocks placed there, on the 3D tab, in their layer's color and with their own edges, the first time you open the tab; the command line then says how many were drawn.
 
 - They show as they are: you cannot select, move or change them. Layers that are off or frozen hide them.
-- A solid inside a block is drawn once for every reference to the block in model space, nested blocks included, turned, scaled, mirrored and raised as the reference is. On layer 0 it takes the reference's layer, and with color ByBlock the reference's color. Turning off a reference's layer hides what is in it. Move or erase the reference on the {{ui:Model}} tab and its solid follows; to change a solid's shape, edit it in the program that made it.
+- A solid inside a block is drawn once for every reference to the block in model space, nested blocks included, turned, scaled, mirrored and raised as the reference is. On layer 0 it takes the reference's layer, and with color ByBlock the reference's color. Turning off a reference's layer hides what is in it. Move or erase the reference on the {{ui:Model}} tab and its solid follows; to change a solid's shape, edit it in the program that made it. A dimension tied to a point of such a solid follows when its block reference is moved, turned, scaled or mirrored (tie it with {{cmd:DIMREASSOCIATE}}). Solids placed directly in model space cannot be moved, so there is nothing to follow.
 - A clipped reference (XCLIP) is not clipped on the 3D tab. A very heavily repeated block stops at a limit (200,000 faces or 5 million triangles of copies), and the command line says how many copies are left out.
 - Saving as DWG writes each one back unchanged, in any DWG version, so the other program gets them again. DXF files do not keep them: CadCraft writes them into DWG only, and says so when you save as DXF.
 - Drawn: flat faces, and faces on cylinders, cones, spheres, tori and simple spline surfaces, with straight, round and spline edges. A face on any other kind of surface, or one CadCraft cannot lay out, is not guessed at: it is left out and listed, for example "Not drawn yet (3D solids): 2 faces on spline-surface (sweepsur), a surface not drawn yet."

@@ -11,15 +11,16 @@
  * Saving: DWG through dwg-save.js (cc-dwg's writer, ./dwg/write.js), DXF through dxf.js.
  */
 
+import { ifcFromRecord } from './xref.js';   // MW.1364
 import { ucsFromAxes } from './ucs.js';
 import { limitsFromHeader } from './limits.js';   // 0.8 D8.2
 import { cleanScales } from './scales.js';
 import { TAU, normAngle, dist, vpModelCentre, solidOutline, entityBounds, validBounds } from './geom.js';
 import { mtextPlain, mtextRich } from './dxf.js';
-import { fromFile as splineFromFile } from './spline.js';
+import { fromFile as splineFromFile, fitSpline } from './spline.js';
 import { unescapeText } from './dxf-decode.js';
-import { attdef, resolveAttribs } from './attrs.js';
-import { DIM_DEFAULTS } from './dims.js';
+import { attdef, resolveAttribs, mlIn, mlRead } from './attrs.js';
+import { DIM_DEFAULTS, dimTextPoint } from './dims.js';
 import { matchPaper } from './sheets.js';
 import { setupsFromFile, recFromDwgPaper } from './pagesetup.js';   // 0.12 ORS3.1
 import { tagFromXdata, parametricText, isParamBlock } from './gcons.js';
@@ -27,6 +28,9 @@ import { isStyleBlock, payloadFrom } from './plotstyle.js';
 import { kindLayersFromPayload, isKindLayersBlock } from './kind-layers.js';   // MW.71
 import { fromPayload as mlStylesFromPayload, isBlock as isMlStylesBlock } from './mleaderstyle.js';   // MW.1204
 import { guidesFromPayload, isGuidesBlock } from './guides-file.js';   // VX.1
+import { materialsFromPayload, isMaterialsBlock } from './materials.js';   // MW.1670
+import { mw } from './materials-words.js';
+import { notesFromPayload, isBlock as isRevnotesBlock } from './reviewnotes.js';   // MW.1338
 import { blendFromPayload, isBlendBlock } from './blend-file.js';   // VX.6
 import { addonDataFromPayload, isAddonDataBlock } from './addondata-file.js';   // VX.8
 import { standardsFromPayload, isStandardsBlock } from './standards-file.js';   // MW.240
@@ -42,7 +46,7 @@ import { dwgTableFields } from './tables-cad.js';   // ORS.1: a DWG's table → 
 import { dwgFieldSource, attribFieldSources } from './fields-cad.js';   // ORS.22: fields of TEXT / MTEXT / attributes
 import { underlayParts } from './pdfmodel.js';   // PDF underlays (0.7 D7.24)
 import { isGeoBlock, geoFromPayload, readGeo } from './geodwg.js';   // 0.6 GEO-DWG
-import { face3dFromDwg, read3dFromDwgSteps } from './model3d.js';
+import { face3dFromDwg, read3dFromDwgSteps, own3d, isM3dBlock } from './model3d.js';
 import { t } from './i18n.js';
 import { proxyObject } from './proxy-draw.js';   // MW.513: another program's object, from its saved picture
 import { fromRecord, gradFields, keepsStops } from './hatch-gradient.js';   // ORS.7: gradient fills
@@ -50,6 +54,7 @@ import { clipFromXdata } from './vpclip.js';   // ORS.16: clipped viewports
 import { adjFromStrings } from './viewport-adjust.js';   // MW.87
 import { setViewFromFile } from './viewport3d.js';   // MW.504
 import { vportsFrom } from './dwg-vports.js';
+import { gridMeta } from './gridspec.js';
 import { viewStateFromRecords } from './viewstate.js';   // ORS2.13
 import { trFrom, propsFromXdata, styleIsAnnotative, stFromVars, stFromCodes, ccDimFrom, dstyleMap } from './dwg-props.js';
 import { dynBlockFromDwg, dynRefFromDwg, dynSource } from './dyn-blocks.js';   // 0.5 DB.2
@@ -57,14 +62,20 @@ import { pictureBlock } from './pictures.js';   // 0.5 WL.14
 import { oleParts, oleCorners, fromB64 } from './ole.js';
 import { clipFromFilter, cellClip } from './xclip.js';   // 0.5 WL.16
 import { planMatrix, toPlan, isFlipped, isTilted, extOf } from './ocs.js';   // 0.6 DF.1: objects in their own coordinate system
+import { fcfStyle, MAX_STRING } from './fcf.js';   // MW.1342
+import { xrecFromDwg } from './xrec.js';   // s-3210: other programs' data records on objects
+import { readAssoc } from './dwg-assoc.js';   // s-3255: another program's dimension associations
 import { keepFrom, keepXrecords } from './dwg-keep.js';   // 0.6.1: SPLINE / MULTILEADER kept for Save
 import { dimFromModel, dimxApply } from './dims-file.js';   // ORS.6: ordinate, arc length and jogged dimensions; a dimension's extras
+import { ARROWS } from './dimstyle.js';
+import { MLEADER_DEFAULTS } from './leader.js';
 import { mleaderFromModel } from './mleader-file.js';   // ORS.15: multileaders with several leader lines or a block stay editable
 import { sortOrderOf } from './sortents.js';   // ORS.4: another program's saved draw order
 import { keptFromDwg, SOLID_TYPES } from './acis-cad.js';
 import { SURFACE_TYPES, MESH_TYPES, loadReader } from './acis-plan.js';   // 0.7 D7.25: other programs' 3D solids, kept
 import { groupTagger } from './groups.js';   // ORS.8: a file's GROUP objects become CadCraft groups
 import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: the same build, in slices on the page
+import { readLayerRows } from './layer-xdata.js';   // MW.1344
 
 export const VERSIONS = {
   AC1006: 'R10', AC1009: 'R12', AC1012: 'R13', AC1014: 'R14', AC1015: '2000', AC1018: '2004',
@@ -86,10 +97,10 @@ export function preR13(tag) {
 
 const UNITS = { 1: 'inches', 2: 'feet', 3: 'miles', 4: 'millimeters', 5: 'centimeters', 6: 'meters', 7: 'kilometers', 8: 'microinches', 9: 'mils', 10: 'yards', 21: 'ussurveyfeet' };
 
-/** What C6 converts (multileaders, pictures, wipeouts): dxf.js takes just these from a DXF's drawing model (extrasFrom). */
+/** What C6 converts (multileaders, leaders, pictures, wipeouts): dxf.js takes just these from a DXF's drawing model (extrasFrom). */
 const EXTRA = new WeakMap();   // entity → the handle it was read from (MW.337: dxf.js puts it back where the file had it)
 const extra = (e, h) => { if (e) EXTRA.set(e, h ?? null); return e; };
-export const EXTRA_TYPES = ['MULTILEADER', 'IMAGE', 'WIPEOUT'];
+export const EXTRA_TYPES = ['MULTILEADER', 'LEADER', 'IMAGE', 'WIPEOUT'];
 
 /**
  * Only the multileaders, pictures and wipeouts of a drawing model (dxf-model.js reads a DXF into the same model), as
@@ -100,7 +111,7 @@ export function extrasFrom(db) {
   const r = importDwg(db);
   const pick = (list) => (list || []).filter((e) => EXTRA.has(e));
   const anonNames = new Set();
-  const out = { model: pick(r.entities), blocks: new Map(), layouts: new Map(), anon: [], notes: r.report.notes.filter((n) => /multileader|wipeout|picture/i.test(n)) };
+  const out = { model: pick(r.entities), blocks: new Map(), layouts: new Map(), anon: [], notes: r.report.notes.filter((n) => /leader|wipeout|picture/i.test(n)) };
   for (const b of r.blocks) { const x = pick(b.entities); if (x.length) out.blocks.set(b.name, x); }
   for (const l of r.layouts) { const x = pick(l.entities); if (x.length) out.layouts.set(l.name, x); }
   for (const e of [...out.model, ...[...out.blocks.values()].flat(), ...[...out.layouts.values()].flat()]) if (e.type === 'insert') anonNames.add(e.block);
@@ -148,12 +159,17 @@ function* importSteps(db, { versionTag = '' } = {}) {
   const psNames = new Map();
   for (const o of db.objects || []) if ((o.type === 'ACDBDICTIONARYWDFLT' || o.type === 'DICTIONARYWDFLT') && o.entries && 'Normal' in o.entries) for (const [n, hd] of Object.entries(o.entries)) if (!/^normal$/i.test(n)) psNames.set(String(hd).toUpperCase().replace(/^0+(?=.)/, ''), n.slice(0, 64));
   const psOf = (l) => (psNames.size && l.plotStyle ? psNames.get(String(l.plotStyle).toUpperCase().replace(/^0+(?=.)/, '')) : undefined);
+  // MW.1670: materials another program's DWG names (the material objects themselves are not decoded): names from the material
+  // dictionary (the one that holds ByBlock, ByLayer and Global), links by handle; they get the default look (materials.js)
+  const matNames = new Map(), nh = (v) => String(v).toUpperCase().replace(/^0+(?=.)/, '');
+  for (const o of db.objects || []) if (o.entries && 'ByLayer' in o.entries && 'ByBlock' in o.entries && 'Global' in o.entries) for (const [n, hd] of Object.entries(o.entries)) matNames.set(nh(hd), n.slice(0, 255));
+  const matOf = (o) => { const n = o.material ? matNames.get(nh(o.material)) : undefined; return n && !/^(bylayer|global)$/i.test(n) ? n : undefined; };
   const layers = (db.tables?.layers || []).map((l) => {
     const c = l.color || {};
     const color = c.rgb !== undefined ? hex(c.rgb) : (Math.abs(c.index ?? 7) || 7);
     const lw = lwMm(l.lineweight);
     return { name: l.name, color, on: !l.off, frozen: !!l.frozen, locked: !!l.locked, plot: l.plot !== false && String(l.name).toUpperCase() !== 'DEFPOINTS',
-      linetype: ltName(l.linetype) || 'Continuous', lineweight: lw === undefined || lw === -2 ? -3 : lw, ...(l.frozenInNewViewports ? { newVpFrozen: true } : {}), ...(psOf(l) ? { pstyle: psOf(l) } : {}) };   // VP.2: frozen in new viewports; ORS3.2
+      linetype: ltName(l.linetype) || 'Continuous', lineweight: lw === undefined || lw === -2 ? -3 : lw, ...(l.frozenInNewViewports ? { newVpFrozen: true } : {}), ...(psOf(l) ? { pstyle: psOf(l) } : {}), ...(matOf(l) && !/^byblock$/i.test(matOf(l)) ? { mat: matOf(l) } : {}) };   // VP.2: frozen in new viewports; ORS3.2
   });
 
   // dimension styles: the header's settings, then each named style
@@ -202,13 +218,16 @@ function* importSteps(db, { versionTag = '' } = {}) {
   const pdfDefs = new Map((db.objects || []).filter((o) => o.type === 'PDFDEFINITION').map((o) => [o.handle, o]));
   const imageDefs = new Map((db.objects || []).filter((o) => o.type === 'IMAGEDEF').map((o) => [o.handle, o]));
   const objByH = new Map((db.objects || []).map((o) => [String(o.handle), o]));   // dictionaries and filters by handle (WL.16)
+  const assoc = readAssoc(db);   // s-3255 (dwg-assoc.js)
   const tagGroups = groupTagger(db.objects);   // ORS.8: null when the file has no groups
   let parametric = null;   // CadCraft's constraints (gcons.js): block CADCRAFT_PARAMETRIC
   let plotStyles = null;   // CadCraft's plot style tables: block CADCRAFT_PLOTSTYLES
   let laser = null;   // the Laser panel's settings: block CADCRAFT_LASER (laser-file.js, 0.7 SU.772)
   let mleaderStyles = null;   // MW.1204: block CADCRAFT_MLSTYLES
   let kindLayers = null;   // MW.71: block CADCRAFT_KINDLAYERS (kind-layers.js)
+  let reviewNotes = null;   // MW.1338: block CADCRAFT_REVNOTES (reviewnotes.js)
   let guides = null;   // VX.1: block CADCRAFT_GUIDES (guides-file.js)
+  let materials = null;   // MW.1670: block CADCRAFT_MATERIALS (materials.js)
   let layerBlend = null;   // VX.6: block CADCRAFT_BLEND (blend-file.js)
   let addonData = null;   // VX.8: block CADCRAFT_ADDONDATA (addondata-file.js)
   let standards = null;   // MW.240: block CADCRAFT_STANDARDS (standards-file.js)
@@ -231,6 +250,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
   const xlinks = [];   // FX.862
   for (const b of blockList) {
     if (/^\*(model|paper)_space/i.test(b.name)) continue;
+    if (isM3dBlock(b.name)) continue;   // CadCraft's 3D model and its solids: read below (own3d, read3dFromDwgSteps), never a block of the drawing
     if (isParamBlock(b.name)) { parametric = parametricText((b.entities || []).map(convert).filter(Boolean)); continue; }
     if (isStyleBlock(b.name)) { plotStyles = payloadFrom((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // plot style tables (0.6 DC.14, plotstyle.js)
     if (isLaserBlock(b.name)) { laser = laserFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // 0.7 SU.772
@@ -239,6 +259,8 @@ function* importSteps(db, { versionTag = '' } = {}) {
     if (isKindLayersBlock(b.name)) { kindLayers = kindLayersFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // MW.71
     if (isBlendBlock(b.name)) { layerBlend = blendFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // VX.6
     if (isAddonDataBlock(b.name)) { addonData = addonDataFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // VX.8
+    if (isRevnotesBlock(b.name)) { reviewNotes = notesFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // MW.1338
+    if (isMaterialsBlock(b.name)) { materials = materialsFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // MW.1670
     if (isGuidesBlock(b.name)) { guides = guidesFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // VX.1
     if (isStandardsBlock(b.name)) { standards = standardsFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // MW.240
     if (isAddonsBlock(b.name)) { addons = addonsFromPayload((b.entities || []).map((e) => ({ cc: xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => v) }))); continue; }   // 0.8 AL.6
@@ -270,7 +292,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
     if (cons.length) { for (let i = ents.length - 1; i >= 0; i--) if (ents[i].constr) ents.splice(i, 1); }
     // a linked drawing (external reference: block flag 4 — the path field alone is not one, dynamic blocks' copies fill it
     // too) is kept as a link CadCraft has not loaded (xref.js)
-    const link = b.flags & 12 ? { xref: { path: String(b.xrefPath || b.name), loaded: false, ...(b.flags & 8 ? { overlay: true } : {}) } } : {};   // flag 8: an overlay (MW.242)
+    const link = b.flags & 12 ? { xref: { path: String(b.xrefPath || b.name), loaded: false, ...(b.flags & 8 ? { overlay: true } : {}), ...(ifcFromRecord(b.description) ? { ifc: ifcFromRecord(b.description) } : {}) } } : {};   // flag 8: an overlay (MW.242)
     if (link.xref) report.xrefs = (report.xrefs || 0) + 1;
     blocks.push({ name: b.name, base: { x: b.base?.x || 0, y: b.base?.y || 0 }, entities: link.xref ? [] : ents, ...(bSolids.length && !link.xref ? { solids: bSolids } : {}), ...(attdefs.length && !link.xref ? { attdefs } : {}), ...(cons.length && !link.xref ? { constr: cons } : {}), ...link });
     if (xlHead) xlinks.push({ head: xlHead, blk: blocks[blocks.length - 1] });
@@ -280,7 +302,11 @@ function* importSteps(db, { versionTag = '' } = {}) {
   const entities = [];
   // other programs' 3D solids in model space (0.7 D7.25, acis-cad.js): kept as they came for the 3D tab and Save, not 2D objects
   const usedKept = new Set();
-  const solidsKept = keptFromDwg(model?.entities, color, usedKept);
+  // CadCraft's own 3DSOLIDs (s-3341, FX.1460: inside block CADCRAFT_3D, with one reference to it): its model shows them, and
+  // the reference is no drawing object. When the model cannot be restored they are kept like any other program's solids.
+  const own3 = own3d(db, model?.entities);
+  for (const e of own3.skip) usedKept.add(e);
+  const solidsKept = keptFromDwg([...(model?.entities || []).filter((e) => !usedKept.has(e)), ...own3.loose], color, usedKept);
   for (const e of sortOrd(model?.record, model?.entities || [])) {   // ORS.4
     if (usedKept.has(e)) continue;
     const c = convert(e);
@@ -314,6 +340,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
   const geoRead = readGeo({ payload: geoOwn, geodata, units: UNITS[H.INSUNITS] || '' });
   if (geoRead.why) report.notes.push(t('geo.read.' + geoRead.why, { name: geoRead.label || '?' }));
   if (sortOrd.moved) report.notes.push(t('dwg.read.draworder', { n: sortOrd.moved }));   // ORS.4
+  if (!materials && !ours && [...matNames.values()].some((n) => !/^(bylayer|byblock|global)$/i.test(n))) report.notes.push(mw('dwg_names'));   // MW.1670
   if (report.splines) report.notes.push(t('dwg.read.splines', { n: report.splines }));
   if (report.xrefs) report.notes.push(t('dwg.read.xrefs', { n: report.xrefs }));
   if (report.mleaderBlocks) report.notes.push(t('dwg.read.mleaderblocks', { n: report.mleaderBlocks }));
@@ -368,6 +395,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
   if (report.oles) report.notes.push(t('dwg.read.oles', { n: report.oles }));
   if (report.olesDrawn) report.notes.push(t('dwg.read.oles.drawn', { n: report.olesDrawn }));
   if (report.olesSkipped) report.notes.push(t('dwg.read.oles.skipped', { n: report.olesSkipped }));
+  if (report.xrecSkipped) report.notes.push(t('dwg.read.xrec.skipped', { n: report.xrecSkipped }));
   if (oleKept.length) report.notes.push(t('dwg.read.ole', { n: oleKept.length }));
   { const acisN = solidsKept.filter((k) => k.acis && !k.planOnly).length; if (acisN) report.notes.push(t('ccacis.app.kept', { n: acisN })); }
   if (solidsKept.length + solidsInBlocks) { report.notes.push(t('ccacis.app.plan', { n: solidsKept.length + solidsInBlocks })); loadReader(); }   // sg-2323: drawn on the plan as a wireframe
@@ -376,7 +404,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
 
   yield;
   return yield* read3dFromDwgSteps(db, {   // + CadCraft's 3D model from block CADCRAFT_3D (model3d.js)
-    entities, layers, blocks, layouts, dimStyle, ...(layerBlend ? { layerBlend } : {}), ...(addonData ? { addonData } : {}), ...(parametric ? { parametric } : {}), ...(laser ? { laser } : {}), ...(addons ? { addons } : {}), ...(kindLayers ? { kindLayers } : {}), ...(mleaderStyles ? { mleaderStyles } : {}), ...(guides ? { guides } : {}), ...(standards ? { standards } : {}), ...(session ? { session } : {}), ...(curLayerName ? { currentLayer: curLayerName } : {}), ...(classes ? { classes } : {}), ...(bparams ? { bparams } : {}), ...(tablesData ? { tablesData } : {}) /* ORS.1 */, ...(selsetsData ? { selsetsData } : {}) /* MW.190 */,
+    entities, layers, blocks, layouts, dimStyle, ...(layerBlend ? { layerBlend } : {}), ...(addonData ? { addonData } : {}), ...(parametric ? { parametric } : {}), ...(laser ? { laser } : {}), ...(addons ? { addons } : {}), ...(kindLayers ? { kindLayers } : {}), ...(mleaderStyles ? { mleaderStyles } : {}), ...(guides ? { guides } : {}), ...(materials ? { materials } : {}), ...(reviewNotes ? { reviewNotes } : {}), ...(standards ? { standards } : {}), ...(session ? { session } : {}), ...(curLayerName ? { currentLayer: curLayerName } : {}), ...(classes ? { classes } : {}), ...(bparams ? { bparams } : {}), ...(tablesData ? { tablesData } : {}) /* ORS.1 */, ...(selsetsData ? { selsetsData } : {}) /* MW.190 */,
     // plot styles: CadCraft's own block, else the table the Model page setup names (another program's "x.ctb")
     ...plotStylesOf(db, plotStyles, UNITS[H.INSUNITS] || ''),   // ORS3.1: + the page setups the file's plot settings make
     linetypes, ...(geoRead.geo ? { geo: geoRead.geo } : {}), ...(oleKept.length ? { ole: oleKept } : {}), ...(olePictures.size ? { pictures: [...olePictures.values()] } : {}), ...(solidsKept.length ? { solids: solidsKept } : {}),
@@ -387,7 +415,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
       ...(H.FILLMODE === 0 || H.FILLMODE === false ? { fillmode: 0 } : {}),   // ORS2.6: fills off (fillmode.js)
       ...(H.LWDISPLAY === 1 || H.LWDISPLAY === 0 ? { lwdisplay: H.LWDISPLAY } : {}),   // the drawing's own lineweight display (lwdisplay.js; the status bar's LWT follows it)
       ...((db.tables?.appids || []).map((a) => a.name).filter((n) => n && !/^(acad|cadcraft)$/i.test(n)).length ? { regapps: (db.tables.appids).map((a) => a.name).filter((n) => n && !/^(acad|cadcraft)$/i.test(n)) } : {}),   // ORS2.11: the registered applications (REGAPP)
-      ...lengthFormat(H), ...angleFormat(H), ...(limitsFromHeader(H.LIMMIN, H.LIMMAX, H.LIMCHECK) ? { limits: limitsFromHeader(H.LIMMIN, H.LIMMAX, H.LIMCHECK) } : {}), ...scalesFrom(db) },
+      ...lengthFormat(H), ...angleFormat(H), ...gridFromVports(db.tables?.vports), ...(limitsFromHeader(H.LIMMIN, H.LIMMAX, H.LIMCHECK) ? { limits: limitsFromHeader(H.LIMMIN, H.LIMMAX, H.LIMCHECK) } : {}), ...scalesFrom(db) },
     views: namedViews(db.tables?.views, layouts),
     vports: splitScreen(db.tables?.vports),
     viewState: viewStateOfVports(db.tables?.vports),   // ORS2.13: the *Active record's centre and height (and the sheets' views kept in its xdata)
@@ -442,6 +470,16 @@ function* importSteps(db, { versionTag = '' } = {}) {
     } else if (t === 6 || t === 8 || t === 9) d = dimFromModel(e);   // ORS.6 (dims-file.js): ordinate, arc length, jogged radius
     if (!d) return null;
     const out = { ...d, text, st };
+    if ((t === 3 || t === 4) && textAt) {
+      // s-3341: the file keeps where the words are, not where the leader was pointed; CadCraft's own note of it stands while
+      // the words are still where that point puts them (another program that moved them wins)
+      const s = xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => String(v)).find((v) => v.startsWith('CCDIML:'));
+      const [x, y] = s ? s.slice(7).split(',').map(Number) : [];
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        const q = dimTextPoint({ type: 'dim', ...out, loc: { x, y } });
+        if (dist(q, textAt) <= 1e-6 * Math.max(1, dist(out.c, textAt))) out.loc = { x, y };
+      }
+    }
     if (e.style && !/^standard$/i.test(e.style)) out.dimstyle = String(e.style);
     if (Number.isFinite(e.textRotation) && Math.abs(e.textRotation) > 1e-12) out.trot = normAngle(e.textRotation);
     if ((t === 0 || t === 1) && Number.isFinite(e.obliqueAngle) && Math.abs(e.obliqueAngle) > 1e-9) out.obl = normAngle(e.obliqueAngle);   // slanted extension lines (DIMEDIT Oblique, 0.7 D7.14)
@@ -449,8 +487,35 @@ function* importSteps(db, { versionTag = '' } = {}) {
   }
 
   /**
+   * A LEADER → the object CadCraft's LEADER command makes (leader.js, `legacy`): its own points (world coordinates), an
+   * arrowhead of its dimension style's size (with the entity's DSTYLE overrides), no landing and no words (the file's note
+   * is an object of its own and is read as one).
+   */
+  function leader(e, base) {
+    const pts = (e.vertices || []).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)).map((p) => ({ x: p.x, y: p.y }));
+    if (pts.length < 2) { skip('LEADER'); return null; }
+    const name = String(e.style || '');
+    const st = { ...(dimStyles.get(name.toUpperCase()) || dimStyle) };
+    const acad = xdataOf(e.xdata, 'ACAD'), ds = dstyleMap(acad);
+    if (ds.size) stFromCodes((c) => ds.get(c), st);
+    const scale = st.scale > 0 ? st.scale : 1;
+    const asz = (st.asz >= 0 ? st.asz : MLEADER_DEFAULTS.asz) * scale;
+    // the style's leader arrowhead (DIMLDRBLK), by its block's name: _DOT, _NONE, _OPEN30 …
+    const rec = (db.tables?.dimstyles || []).find((d) => String(d.name).toUpperCase() === name.toUpperCase());
+    const kind = String(rec?.vars?.DIMLDRBLK_NAME || '').replace(/^_/, '').toUpperCase();
+    const arrow = e.arrowhead === false || e.arrowhead === 0 ? 'NONE' : kind && ARROWS.includes(kind) ? kind : '';
+    report.leaders = (report.leaders || 0) + 1;
+    return {
+      type: 'mleader', ...base, pts, dir: pts[pts.length - 1].x >= pts[pts.length - 2].x ? 1 : -1, s: '', h: st.txt > 0 ? st.txt * scale : asz || MLEADER_DEFAULTS.asz, legacy: true,
+      st: { asz, dogleg: 0, gap: Math.abs(st.gap ?? 0.625) * scale, ...(arrow ? { arrow } : {}) },
+      ...(e.pathType === 1 ? { curve: true } : {}), ...(name && !/^standard$/i.test(name) ? { dimstyle: name } : {}),
+    };
+  }
+
+  /**
    * 0.4 C6. A MULTILEADER with one leader line and text → CadCraft's own editable multileader (leader.js shape: pts[0] the
-   * arrowhead's tip, the last point where the landing starts); any other (block content, several leaders, a spline) →
+   * arrowhead's tip, the last point where the landing starts); one with no words is the same (s-3341);
+   * any other (block content, several leaders, a spline) →
    * what it draws (lines, filled arrowheads, the landing, the text, the block with its attribute values) in an unnamed
    * block, so it still moves as one.
    */
@@ -466,11 +531,11 @@ function* importSteps(db, { versionTag = '' } = {}) {
       const one = mleaderFromModel(e, { label, asz, h, plain: mtextPlain, blockDef: bc0 ? (blockByRecord.get(bh0) || blockByName.get(bc0.name)) : null });
       if (one) { report.mleaders = (report.mleaders || 0) + 1; return { type: 'mleader', ...base, ...one }; }
     }
-    if (roots.length === 1 && r0.lines?.length === 1 && !cx.hasBlock && label && e.leaderType !== 2 && r0.connection && l0.points?.length) {
+    if (roots.length === 1 && r0.lines?.length === 1 && !cx.hasBlock && e.leaderType !== 2 && r0.connection && l0.points?.length) {
       const pts = [...l0.points, r0.connection].map(P);
       const dir = (r0.direction?.x ?? 1) < 0 ? -1 : 1;
       const dogleg = e.doglegEnabled !== false ? r0.landingDistance ?? r0.doglegLength ?? e.landingDistance ?? 0 : 0;   // readDwg / dxf-model.js names
-      const ww = cx.text.width > 0 ? cx.text.width : 0, ls = cx.text.lineSpacing > 0 && cx.text.lineSpacing !== 1 ? cx.text.lineSpacing : 0;
+      const ww = cx.text?.width > 0 ? cx.text.width : 0, ls = cx.text?.lineSpacing > 0 && cx.text.lineSpacing !== 1 ? cx.text.lineSpacing : 0;
       report.mleaders = (report.mleaders || 0) + 1;
       return { type: 'mleader', ...base, pts, dir, s: label, h, ...(ww ? { ww } : {}), ...(ls ? { ls } : {}), st: { asz, dogleg, ...(Number.isFinite(cx.landingGap) ? { gap: cx.landingGap } : {}) } };
     }
@@ -536,7 +601,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
     const def = imageDefs.get(e.def);
     const file = String(def?.fileName || '').trim() || 'image';
     // the picture's placement on its frame (pictures.js): lower-left corner, one pixel along and up, its size in pixels
-    const pic = { file, x: p.x, y: p.y, ux: u.x, uy: u.y, vx: v.x, vy: v.y, w, h, ...(e.fade > 0 ? { fade: e.fade } : {}), ...(Number.isFinite(e.brightness) && e.brightness !== 50 ? { brightness: e.brightness } : {}), ...(Number.isFinite(e.contrast) && e.contrast !== 50 ? { contrast: e.contrast } : {}), ...ccAdjOf(e), ...(e.displayFlags & 8 ? { transparent: true } : {}) };
+    const pic = { file, x: p.x, y: p.y, ux: u.x, uy: u.y, vx: v.x, vy: v.y, w, h, ...(e.fade > 0 ? { fade: e.fade } : {}), ...(Number.isFinite(e.brightness) && e.brightness !== 50 ? { brightness: e.brightness } : {}), ...(Number.isFinite(e.contrast) && e.contrast !== 50 ? { contrast: e.contrast } : {}), ...ccAdjOf(e), ...(e.displayFlags & 8 ? { transparent: true } : {}), ...layerOfXdata(e) };
     const name = freeName('*I');
     blocks.push(pictureBlock(name, pic, e.clipping && Array.isArray(e.clip) && e.clip.length >= 2 ? frame.pts : null));
     report.images = (report.images || 0) + 1;
@@ -617,11 +682,13 @@ function* importSteps(db, { versionTag = '' } = {}) {
       if (kept) one._dwgXrecords = kept;
     }
     if (tagGroups && one && typeof one === 'object') tagGroups(one, e.handle);   // ORS.8
+    if (one && typeof one === 'object' && e.extDict) { const x = xrecFromDwg(e, objByH); if (x.records) one.xrec = x.records; if (x.skipped) report.xrecSkipped = (report.xrecSkipped || 0) + x.skipped; }   // s-3210
     if (one && (e.type === 'SPLINE' || e.type === 'MULTILEADER' || e.type === 'MLEADER')) {   // 0.6.1: saved back as it came unless edited (dwg-keep.js)
       const k = keepFrom(e, db, one);
       if (k) one._dwg = k;
     }
     if (one && one.type === 'text' && e.extDict && (e.type === 'TEXT' || e.type === 'MTEXT' || e.type === 'ATTRIB')) { const fs = dwgFieldSource(e, db, objByH); if (fs) one._fieldSrc = fs; }   // ORS.22 (fields-cad.js): a field another program wrote, where CadCraft has the same field
+    if (!Array.isArray(c)) assoc.tag(e, one);   // s-3255
     if (e.type === 'INSERT' && e.dyn && one && one.type === 'insert') { const d = dynRefFromDwg(e); if (d) one.dyn = d; }   // a dynamic block reference (0.5 DB.2)
     if ((e.type === 'INSERT' || e.type === 'MINSERT') && one && one.type === 'insert') {   // XCLIP (0.5 WL.16): xdict → ACAD_FILTER → SPATIAL
       const f = e.extDict ? objByH.get(String(objByH.get(String(objByH.get(String(e.extDict))?.entries?.ACAD_FILTER))?.entries?.SPATIAL)) : null;
@@ -640,6 +707,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
     if (tr !== undefined) add.tr = tr;
     if (Number.isFinite(e.thickness) && e.thickness && ['line', 'circle', 'arc', 'poly', 'point', 'text'].includes(one.type)) add.th = e.thickness;
     Object.assign(add, propsFromXdata(e.xdata));
+    if (!add.mat && matOf(e)) add.mat = matOf(e);   // MW.1670
     if (one.xd && add.xd) add.xd = keepsStops({ type: 'hatch', xd: add.xd }, { type: 'hatch', xd: one.xd }) ? add.xd : { ...add.xd, ...one.xd };   // ORS.7: what the reader itself put there (a gradient read from the file's own record) wins; VX.4: unless our own data holds color stops and the record has the same two colors
     if (one.type !== 'hatch') { delete add.bg; delete add.ox; delete add.oy; delete add.assoc; }
     const ext = OCS_TYPES.has(e.type) && e.extrusion;
@@ -661,6 +729,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
       case 'LWPOLYLINE': case 'POLYLINE_2D': return fin(e.elevation);
       case 'HATCH': return fin(e.elevation);
       case 'MULTILEADER': return type === 'mleader' ? fin(e.context?.roots?.[0]?.connection?.z) : 0;
+      case 'LEADER': return fin(e.vertices?.[0]?.z);
       default: return 0;
     }
   }
@@ -700,7 +769,7 @@ function* importSteps(db, { versionTag = '' } = {}) {
           knots: hasCtrl ? e.knots : e.approxKnots, fit: e.fit, st: e.startTangent, et: e.endTangent });
         if (!sp) { skip('SPLINE'); return null; }
         report.splines++;
-        return { ...sp, ...base };
+        return { ...(closedFitOf(e, sp) || sp), ...base };
       }
       case 'TEXT': case 'ATTRIB': {
         const t = textOf(e, base);
@@ -765,6 +834,18 @@ function* importSteps(db, { versionTag = '' } = {}) {
       }
       case '3DFACE': return face3dFromDwg(e, base);   // the 3D tab's faces (model3d.js), never a 2D object
       case 'MULTILEADER': return extra(multileader(e, base), e.handle);
+      case 'LEADER': return extra(leader(e, base), e.handle);
+      case 'TOLERANCE': {   // MW.1342: a feature control frame
+        const s = String(e.text ?? '').slice(0, MAX_STRING);
+        if (!s.trim() || !e.insert || !Number.isFinite(e.insert.x)) { skip('TOLERANCE'); return null; }
+        const st = { ...(dimStyles.get(String(e.style || '').toUpperCase()) || dimStyle) };
+        const ds = dstyleMap(xdataOf(e.xdata, 'ACAD'));
+        if (ds.size) stFromCodes((c) => ds.get(c), st);
+        ccDimFrom(xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => String(v)), st);
+        lunitOk(st);
+        const d = e.xDirection || { x: 1, y: 0 }, rot = d.x || d.y ? normAngle(Math.atan2(d.y, d.x)) : 0;
+        return { type: 'tolerance', ...base, x: e.insert.x, y: e.insert.y, ...(rot > 1e-12 && rot < TAU - 1e-12 ? { rot } : {}), ...(e.insert.z ? { z: e.insert.z } : {}), s, st: fcfStyle(st), ...(e.style && !/^standard$/i.test(e.style) ? { dimstyle: String(e.style) } : {}) };
+      }
       case 'IMAGE': case 'WIPEOUT': return extra(picture(e, base), e.handle);
       case 'PDFUNDERLAY': return pdfUnderlay(e, base);
       case 'MLINE': {
@@ -923,7 +1004,8 @@ function attdefOf(e) {
   const t = m ? toPlan(raw, m) : raw;   // 0.6 DF.1: its own coordinate system → the block's plan
   if (!t) return null;
   const fl = e.flags || 0;
-  return attdef(t, { tag: e.tag, prompt: plain(e.prompt || ''), def: t.s, invisible: !!(fl & 1), constant: !!(fl & 2), preset: !!(fl & 8) });
+  const ml = mlRead((e.xdata?.CADCRAFT || []).map(([, v]) => v));   // MW.1462
+  return attdef(t, { tag: e.tag, prompt: plain(e.prompt || ''), def: ml ? mlIn(t.s) : t.s, invisible: !!(fl & 1), constant: !!(fl & 2), preset: !!(fl & 8), ...ml });
 }
 
 
@@ -953,6 +1035,11 @@ export function viewStateOfVports(list) {
   const v = (list || []).find((x) => x && /^\*active$/i.test(x.name || ''));
   if (!v) return null;
   return viewStateFromRecords([{ cx: v.viewCenter?.x ?? v.center?.x, cy: v.viewCenter?.y ?? v.center?.y, h: v.viewHeight, sheetStrings: xdataOf(v.xdata, 'CADCRAFT').map(([, s]) => String(s)) }]);
+}
+/** GRID's spacing and major lines from the first *Active VPORT's CADCRAFT xdata (gridspec.js). */
+function gridFromVports(list) {
+  const v = (list || []).find((x) => x && /^\*active$/i.test(x.name || ''));
+  return v ? gridMeta(xdataOf(v.xdata, 'CADCRAFT').map(([, s]) => s)) : {};
 }
 /** The VPORT table's *Active records (a split screen) → doc.vports (panes.js shape) or null; the current one comes first. */
 export function splitScreen(list) {
@@ -1007,6 +1094,20 @@ function color(e) {
 /** The model's xdata of one application ({ APPNAME: [[code, value]…] }; names compared without case) → [[code, value]…]. */
 /** ORS2.9: an object CadCraft marked as a block's construction geometry (hidden in the file, extended data CADCRAFT "CCCONSTR"). */
 function constrMarked(e) { return xdataOf(e.xdata, 'CADCRAFT').some(([, v]) => v === 'CCCONSTR'); }
+/** s-3341: a closed spline's fit points, which the DWG has no room for beside its control points (dwg-save.js CCFIT): taken
+ *  back only when they still give the curve the file holds. */
+function closedFitOf(e, sp) {
+  if (sp.fit || !sp.closed) return null;
+  const text = xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => String(v)).filter((v) => v.startsWith('CCFIT:')).map((v) => v.slice(6)).join('');
+  if (!text) return null;
+  const fit = text.split(';').map((s) => { const [x, y] = s.split(',').map(Number); return { x, y }; });
+  if (!fit.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) return null;
+  const n = fitSpline(fit, { closed: true });
+  if (!n || n.ctrl.length !== sp.ctrl.length) return null;
+  const tol = 1e-7 * Math.max(1, ...sp.ctrl.map((p) => Math.abs(p.x) + Math.abs(p.y)));
+  return n.ctrl.every((p, i) => Math.hypot(p.x - sp.ctrl[i].x, p.y - sp.ctrl[i].y) <= tol) ? n : null;
+}
+
 function xdataOf(xdata, app) {
   if (!xdata || typeof xdata !== 'object') return [];
   const k = Object.keys(xdata).find((n) => n.toUpperCase() === app);
@@ -1199,6 +1300,8 @@ function scalesFrom(db) {
 }
 
 /** MW.87: a picture's saturation and hue, which a DWG has no field for, from CADCRAFT's own xdata on the IMAGE ("CCADJ:sat=…;hue=…"). */
+/** MW.1344: a layer picture's name, blend mode, visibility, groups and exact opacity (layer-xdata.js). */
+function layerOfXdata(e) { return readLayerRows(xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => String(v)), e.fade); }
 function ccAdjOf(e) {
   const s = xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => String(v)).find((v) => v.startsWith('CCADJ:'));
   if (!s) return {};

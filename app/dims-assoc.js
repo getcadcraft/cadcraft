@@ -23,13 +23,16 @@
  *   featurePoint(e, g, blocks) → {x, y} | null   (a block reference needs the drawing's blocks for its corners and holes)
  *   tieToBlocks(doc, dim, refs) → the dimension, tied where its points sit on a block reference's insertion point, outline corners or holes (inside a change)
  *   tieToWalls(doc, dim) → the dimension, tied where its points sit on wall centre lines (inside a change)
- *   reassociate(doc, dimId, picks) → { ok, links }       picks = { p1|p2|c: { id, g } } or { o: { id } }; one undo step
+ *   reassociate(doc, dimId, picks) → { ok, links }       picks = { p1|p2|c: { id, g, p? } | { solid: link } } or { o: { id } | { solid: link } }; one undo step
+ *   tieToSolids(doc, dim, zs, extra) → the dimension, tied to the 3D solids under its points (inside a change; MW.1528, dims-solid.js)
  *   disassociate(doc, ids) → count · linkCount(dim) · installDimAssoc(Doc)
  */
 import { dist, polar, angleOf, normAngle, entityBounds, validBounds } from './geom.js';
 import { breakCuts, blockHoles } from './dims-ors.js';
 import { isWall, model as wallModel } from './plan2d/walls.js';
 import { wallsAtPoint, crossingWall } from './walls-snap.js';
+import { solidLink, resolve as solidResolve, movement, tieNew, featureAt, blockSolidPoints, blockPoint } from './dims-solid.js';   // MW.1528
+import { t } from './i18n.js';
 
 export const DSRC = 'CADCRAFT_DSRC';
 const tokenOf = (e) => { const x = e?.xd?.[DSRC]; return Array.isArray(x) && x[0] ? String(x[0][1]) : null; };
@@ -132,12 +135,29 @@ export function tieToBlocks(doc, d, refs) {
   return out;
 }
 
+/** MW.1528: a new dimension → itself, tied to the corners, edges or round edge of the 3D solids it was made on. Inside a change.
+ *  zs = the heights picked for p1 / p2 (the 3D tab knows them); extra = ties the command already has (a round edge picked). */
+export function tieToSolids(doc, d, zs = [], extra = null) {
+  if (!d || d.type !== 'dim' || d.id === undefined || doc.space !== doc.model) return d;
+  const found = extra || (['linear', 'aligned'].includes(d.kind) ? tieNew(doc, d, zs) : {});
+  const assoc = { ...(d.assoc || {}) };
+  for (const [k, v] of Object.entries(found)) if (v && !assoc[k]) assoc[k] = v;   // a wall tie made first keeps its point
+  if (Object.keys(assoc).length === linkCount(d)) return d;
+  const out = { ...d, assoc };
+  doc.update(d.id, out);
+  return out;
+}
+
+/** The point a 2D-object tie stands for now ('sk' = a point of another program's solid inside a block reference). */
+const tiedPoint = (host, L, blocks) => (L.g === 'sk' ? blockPoint(host, L.p, blocks) : featurePoint(host, L.g, blocks));
+
 /** The object feature at a point (the nearest one within a hair), dimensions and the excepted object aside. */
 export function hostAt(doc, p, exceptId = null) {
   let best = null, bd = tolOf(p) * 10;
   for (const e of doc.entities.values()) {
     if (e.id === exceptId || e.type === 'dim' || e.type === 'mleader' || e.type === 'viewport' || !doc.visible(e)) continue;
     for (const f of features(e, doc.blocks)) { const d = dist(f, p); if (d <= bd) { bd = d; best = { id: e.id, g: f.g }; } }
+    if (e.type === 'insert' && !isWall(e)) for (const f of blockSolidPoints(e, doc.blocks)) { const d = dist(f, p); if (d <= bd) { bd = d; best = { id: e.id, g: 'sk', p: f.p }; } }   // MW.1528: a solid's own point wins over the block's outline corner (it turns with the reference)
   }
   return best;
 }
@@ -173,7 +193,13 @@ export function reassociate(doc, dimId, picks) {
       if (!tok) { tok = newToken(); doc.update(h.id, withToken(h, tok)); }
       return tok;
     };
-    if (picks.o) {
+    if (picks.o && picks.o.solid) {
+      const r = solidResolve(doc, picks.o.solid);
+      if (r && r.r !== undefined && ['radius', 'diameter', 'jogged'].includes(d.kind)) {
+        const moved = onCurve(next, { type: 'circle', cx: r.pt.x, cy: r.pt.y, r: r.r });
+        if (moved) { next = { ...moved, assoc: { o: r.link } }; links++; }
+      }
+    } else if (picks.o) {
       const h = doc.get(picks.o.id);
       if (h && (h.type === 'circle' || h.type === 'arc') && ['radius', 'diameter', 'jogged', 'arc'].includes(d.kind)) {
         const moved = onCurve(next, h);
@@ -183,9 +209,14 @@ export function reassociate(doc, dimId, picks) {
       for (const key of ['p1', 'p2', 'c']) {
         const pk = picks[key];
         if (!pk || !d[key]) continue;
-        const h = doc.get(pk.id), fp = h && featurePoint(h, pk.g, doc.blocks);
+        if (pk.solid) {
+          const r = solidResolve(doc, pk.solid);
+          if (r) { next[key] = r.pt; next.assoc[key] = r.link; delete next.assoc.o; links++; }
+          continue;
+        }
+        const h = doc.get(pk.id), fp = h && tiedPoint(h, pk, doc.blocks);
         if (!fp) continue;
-        next[key] = fp; next.assoc[key] = { t: tokFor(h.id), g: pk.g }; delete next.assoc.o; links++;
+        next[key] = fp; next.assoc[key] = { t: tokFor(h.id), g: pk.g, ...(pk.g === 'sk' ? { p: pk.p } : {}) }; delete next.assoc.o; links++;
       }
     }
     if (!Object.keys(next.assoc).length) delete next.assoc;
@@ -212,7 +243,74 @@ export function dimAssocHook(doc, ops) {
     if (!m) byMap.set(op.map, m = new Map());
     if (!m.has(op.id)) m.set(op.id, op.before);
   }
+  followSolids(doc, ops, byMap.get(doc.model) || new Map());
   for (const [map, recs] of byMap) syncMap(doc, map, recs);
+}
+
+/** MW.1528: dimensions tied to 3D solids, after a change of a solid or of such a dimension (dims-solid.js finds the features). */
+function followSolids(doc, ops, recs) {
+  const changed = ops.some((op) => op.m3d);
+  if (!changed && !recs.size) return;
+  const list = [];
+  for (const d of changed ? doc.model.values() : [...recs.keys()].map((id) => doc.model.get(id))) {
+    if (d && d.type === 'dim' && d.assoc && Object.values(d.assoc).some((L) => solidLink(L.g))) list.push(d);
+  }
+  let lost = 0;
+  for (const d0 of list) {
+    let d = d0, touched = false;
+    const assoc = { ...d.assoc }, isNew = recs.has(d0.id) && recs.get(d0.id) === null, before = recs.get(d0.id);
+    const byHand = (k) => !!before && !same(before[k], d0[k]);   // the dimension's point was moved on its own in this step
+    const drop = (k, gone) => { delete assoc[k]; touched = true; if (gone) lost++; };
+    const keep = (k, link) => { if (JSON.stringify(link) !== JSON.stringify(assoc[k])) { assoc[k] = link; touched = true; } };
+    if (assoc.o && solidLink(assoc.o.g)) {
+      let r = solidResolve(doc, assoc.o);
+      const circle = (x) => ({ type: 'circle', cx: x.pt.x, cy: x.pt.y, r: x.r });
+      if (isNew && d.c && !(r && curveFits(d, circle(r)))) {   // a copy of the dimension: tied to the round edge it now sits on, if any
+        const link = featureAt(doc, d.c);
+        const alt = link && link.g.startsWith('sc') ? solidResolve(doc, { ...link, g: 'so' + link.g.slice(2), r: assoc.o.r }) : null;
+        r = alt && curveFits(d, circle(alt)) ? alt : null;
+        if (!r) drop('o');
+      }
+      if (assoc.o) {
+        if (!r) drop('o', true);
+        else if (curveFits(d, circle(r))) keep('o', r.link);
+        else if (byHand('c') || byHand('p1')) drop('o');
+        else { const m = onCurve(d, circle(r)); if (m) { d = m; keep('o', r.link); touched = true; } else drop('o', true); }
+      }
+    }
+    const deltas = [], moves = [];
+    for (const k of ['p1', 'p2', 'c']) {
+      const L = assoc[k];
+      if (!L || !solidLink(L.g) || !d[k]) continue;
+      let r = solidResolve(doc, L);
+      if (isNew && !(r && same(r.pt, d[k]))) {
+        const link = featureAt(doc, d[k], L.w ? L.w[2] / doc.model3d.k : null);
+        r = link ? solidResolve(doc, link) : null;
+        if (!r) { drop(k); continue; }
+      }
+      if (!r) { drop(k, true); continue; }
+      if (same(r.pt, d[k])) { deltas.push({ x: 0, y: 0 }); keep(k, r.link); continue; }
+      if (byHand(k)) { drop(k); continue; }
+      deltas.push({ x: r.pt.x - d[k].x, y: r.pt.y - d[k].y });
+      const mv = movement(doc, L, r.link);
+      if (mv) moves.push(mv);
+      d = { ...d, [k]: r.pt }; keep(k, r.link); touched = true;
+    }
+    // the dimension line comes along: moved, turned or scaled with the solid, or shifted when every tied point moved alike
+    const need = d.kind === 'ordinate' ? 1 : ['linear', 'aligned'].includes(d.kind) ? 2 : 3;
+    if (d.loc && deltas.length >= need && deltas.some((v) => Math.hypot(v.x, v.y) > 0)) {
+      let f = null;
+      if (moves.length === deltas.length && moves.every((m) => m.key === moves[0].key)) f = moves[0];
+      else if (deltas.every((v) => Math.hypot(v.x - deltas[0].x, v.y - deltas[0].y) <= 1e-9)) f = (q) => ({ x: q.x + deltas[0].x, y: q.y + deltas[0].y });
+      if (f) d = { ...d, loc: f(d.loc), ...(d.tp ? { tp: f(d.tp) } : {}) };
+    }
+    if (!touched) continue;
+    const out = { ...d };
+    if (Object.keys(assoc).length) out.assoc = assoc; else delete out.assoc;
+    delete out.block;
+    doc.update(d0.id, out, doc.model);
+  }
+  if (lost) doc.note(t('dimx.assoc.lost', { n: lost }));
 }
 
 function syncMap(doc, map, recs) {
@@ -239,7 +337,7 @@ function syncMap(doc, map, recs) {
       const assoc = { ...d.assoc };
       const drop = (k) => { delete assoc[k]; changed = true; };
       const mine = recs.has(d.id), isNew = added(d.id);
-      if (assoc.o) {
+      if (assoc.o && !solidLink(assoc.o.g)) {
         let host = (hosts.get(assoc.o.t) || [])[0];
         if (isNew && fresh.has(assoc.o.t)) { const alt = [host, ...fresh.get(assoc.o.t)].find((h) => h && (h.type === 'circle' || h.type === 'arc') && curveFits(d, h)); if (alt) { host = alt; if (tokenOf(alt) !== assoc.o.t) { assoc.o = { t: tokenOf(alt) }; changed = true; } } }
         if (!host || (host.type !== 'circle' && host.type !== 'arc')) drop('o');
@@ -250,15 +348,15 @@ function syncMap(doc, map, recs) {
       const deltas = [];
       for (const k of ['p1', 'p2', 'c']) {
         const L = assoc[k];
-        if (!L) continue;
+        if (!L || solidLink(L.g)) continue;   // 3D solids: followSolids
         let host = (hosts.get(L.t) || [])[0];
-        if (isNew && fresh.has(L.t)) { const alt = [host, ...fresh.get(L.t)].find((h) => h && same(featurePoint(h, L.g, doc.blocks), d[k])); if (alt) { host = alt; if (tokenOf(alt) !== L.t) { assoc[k] = { t: tokenOf(alt), g: L.g }; changed = true; } } }
+        if (isNew && fresh.has(L.t)) { const alt = [host, ...fresh.get(L.t)].find((h) => h && same(tiedPoint(h, L, doc.blocks), d[k])); if (alt) { host = alt; if (tokenOf(alt) !== L.t) { assoc[k] = { ...L, t: tokenOf(alt) }; changed = true; } } }
         // a wall cut in two: the point did not move, it is now on the new piece's centre line
         if (host && isWall(host) && fresh.has(L.t) && d[k] && !same(featurePoint(host, L.g, doc.blocks), d[k])) {
           const alt = fresh.get(L.t).map((h) => ({ h, g: isWall(h) ? axisFeature(wallModel(h), d[k]) : null })).find((x) => x.g);
           if (alt) { assoc[k] = { t: tokenOf(alt.h), g: alt.g }; changed = true; deltas.push({ x: 0, y: 0 }); continue; }
         }
-        const fp = host && d[k] ? featurePoint(host, L.g, doc.blocks) : null;
+        const fp = host && d[k] ? tiedPoint(host, L, doc.blocks) : null;
         if (!fp) { drop(k); continue; }
         if (same(fp, d[k])) { deltas.push({ x: 0, y: 0 }); continue; }
         if (recs.has(host.id) && !isNew && !(mine && !same(recs.get(d.id)?.[k], d[k]))) {   // the object moved (and this point was not moved by hand in the same step): follow
