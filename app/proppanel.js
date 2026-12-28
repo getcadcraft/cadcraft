@@ -147,6 +147,7 @@ export function field(def, value, o) {
   // a number: formatted at rest, full precision while editing, typed values and expressions read by o.read
   const rest = varies ? '' : o.show(def, value);
   const i = el('input', { type: 'text', className: 'cc-input cc-pnum', id, value: rest, placeholder: varies ? t('props.varies') : '', title: title || (def.kind === 'ang' ? t('props.degrees') : t('props.expr.title')), autocomplete: 'off', spellcheck: false });
+  i.dataset.numpad = ''; if (def.kind === 'ang') i.dataset.numpadUnits = '°';   // the number pad on touch (numpad.js)
   let editing = false;
   const restore = () => { i.value = rest; i.removeAttribute('aria-invalid'); i.classList.remove('is-invalid'); };
   i.addEventListener('focus', () => { if (!varies && !editing) { editing = true; i.value = o.edit(def, value); i.select(); } });

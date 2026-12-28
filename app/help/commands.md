@@ -3,7 +3,7 @@ title: Command reference
 summary: Every command in the CadCraft drafting app, with its aliases, the questions it asks, its options and defaults.
 section: reference
 order: 20
-keywords: commands, aliases, command list, area, perimeter, measuregeom, line, pline, circle, arc, trim, offset, dimlinear, block, insert, layout, plot, zoom, help, copyclip, cutclip, pasteclip, pasteorig, copybase, duplicate, selectall, rectang, square, polygon, star, polygon by edge
+keywords: commands, boundarycut, bcut, cut at a boundary, aliases, command list, area, perimeter, measuregeom, line, pline, circle, arc, trim, offset, dimlinear, block, insert, layout, plot, zoom, help, copyclip, cutclip, pasteclip, pasteorig, copybase, duplicate, selectall, rectang, square, polygon, star, polygon by edge
 ---
 
 Type a command name or an alias and press {{key:Enter}} or {{key:Space}}. Case does not matter, and a leading `_`, `-`, `.` or `'` is ignored. Type `HELP` (or `?`) to print a short list of every command in the command line history; press {{key:F1}} for this help.
@@ -30,7 +30,8 @@ Aliases: `PL`. One polyline of line and arc segments.
 - `Specify next point [Arc/Close/Undo/Fill]` (Close once there are two segments)
 - `F` (Fill): None, Solid, Hatch, Brick or Timber, as WALL's fill option. A polyline you close gets that fill as its own: see {{cmd:SHAPEFILL}}. The fill stays set for the next shapes.
 - `A` switches to arcs: `Specify endpoint of arc [Line/CLose/Undo]`. Each arc continues tangent to the segment before. `L` goes back to lines, `CL` closes with an arc.
-- Enter ends; the polyline stays open.
+- Enter ends; the polyline stays open. {{key:Esc}}, or starting another command, also ends it and keeps the segments already placed.
+- The zoom buttons and menu entries work in the middle of any command: the view changes and the command goes on. {{key:Esc}} during a zoom window ends only the zoom.
 
 ### CIRCLE
 
@@ -88,6 +89,7 @@ Aliases: `H`, `BH`, `BHATCH`; or {{ui:Hatch}} in the toolbar. Prints the current
 - `RS` (RealSize): brick or timber at real size. Brick asks the bond (Stretcher, English, Flemish, Stack), the brick length and the course height with one joint, and the joint width; timber asks the gap, board, gap, board sizes (for example `20, 50, 20, 100`). The sizes are in the drawing's units, not a scale. The starting sizes (225 x 75 with a 10 joint, and 20, 50, 20, 100) are not a checked standard: type your own. `Off` goes back to the patterns.
 
 See [Hatch and fill areas](topic:hatch). {{cmd:HATCHLIB}} shows every pattern.
+- `-HATCH` asks everything on the command line: after `P` and the pattern name it asks the scale and the angle.
 
 ### GRADIENT
 
@@ -179,6 +181,17 @@ Alias: `ME`. {{cmd:MEASURE}} puts a mark every given length along a line, arc, c
 ### BOUNDARY
 
 Aliases: `BO`, `BPOLY`. {{cmd:BOUNDARY}} makes a closed polyline round the area that holds the point you pick, from whatever lines, arcs, circles, polylines and curves bound it on screen. Pieces that lie on an arc or circle come back as arc segments; pieces of ellipses and splines come back as short straight segments. With `Islands` on (the start setting) each closed area inside it gets its own polyline too. Keep picking points; Enter ends. The objects that bound the area are left as they are. It says so when no closed area holds the point.
+
+### WRAPOUTLINE
+
+{{cmd:WRAPOUTLINE}} draws closed polylines round the objects you pick, or in the gaps between them, on the current layer. In the lab build it is also the {{ui:Outline objects}} button in the {{ui:Draw}} group's More list, beside Boundary. Type it, select the objects and press {{key:Enter}} (or select them first), then choose `Tight`, `Gaps`, `Distance` or `Hull`; `Distance` also asks how far out. The choice and the distance are kept for the session.
+
+- `Tight`: one outline round the outside of each group of objects that cross or touch. Arcs stay arcs. Loose ends, and lines that only join two groups, are left out. An object that closes nothing gets no outline, and the command says how many.
+- `Gaps`: a polyline for every enclosed area whose outside edge is made of pieces of two or more objects, such as the square between four crossing lines. The inside of a single object (one rectangle, one circle) is not a gap; where two shapes overlap, each part of them is.
+- `Distance`: one outline per group at the distance you give, round each corner. A single line gets a slot shape. Holes are not drawn.
+- `Hull`: one outline with straight sides stretched round everything. Curves are followed by points, to within 0.01 % of their radius.
+
+Objects touch only as {{cmd:BOUNDARY}} counts it; there is no gap setting. Ellipses and splines are taken as short straight segments. Text, points, hatches, dimensions, leaders and viewports are not outlined. The objects are not changed, and one undo removes all the outlines. `Distance` refuses a very large selection (about 1000 separate lines, or 1500 circles or lines joined end to end) and asks you to select fewer objects.
 
 ### BLEND
 
@@ -360,11 +373,19 @@ Aliases: `SVGIMPORT`; or {{ui:Draw}} › {{ui:More}} › {{ui:SVG drawing}}. Bri
 
 ### SVGOUT
 
-Aliases: `EXPORTSVG`, `SVGEXPORT`; or {{ui:Save as}} › {{ui:SVG (vector picture)}}, or {{ui:View}} › {{ui:More}} › {{ui:Export SVG}}. Writes the selected objects, the open layout at its paper size, or the whole drawing as an SVG picture with curves, fills, line weights, text and one group per layer. See [Send a drawing to a vector drawing program (SVG and .ai)](topic:export-svg-and-ai).
+Aliases: `EXPORTSVG`, `SVGEXPORT`; or {{ui:Save as}} › {{ui:SVG (vector picture)}}, or {{ui:View}} › {{ui:More}} › {{ui:Export SVG}}. Writes the selected objects, the open layout at its paper size, or the whole drawing as an SVG picture with curves, fills, line weights, text and one group per layer. See [Send a drawing to other programs (SVG, .ai, WMF, EMF)](topic:export-svg-and-ai).
 
 ### AIOUT
 
-Aliases: `EXPORTAI`, `AIEXPORT`; or {{ui:Save as}} › {{ui:AI (vector art, layered)}}, or {{ui:View}} › {{ui:More}} › {{ui:Export .ai}}. The same objects as a PDF-compatible .ai file with one layer per drawing layer. See [Send a drawing to a vector drawing program (SVG and .ai)](topic:export-svg-and-ai).
+Aliases: `EXPORTAI`, `AIEXPORT`; or {{ui:Save as}} › {{ui:AI (vector art, layered)}}, or {{ui:View}} › {{ui:More}} › {{ui:Export .ai}}. The same objects as a PDF-compatible .ai file with one layer per drawing layer. See [Send a drawing to other programs (SVG, .ai, WMF, EMF)](topic:export-svg-and-ai).
+
+### WMFOUT
+
+Aliases: `EMFOUT`, `EXPORTWMF`, `EXPORTEMF`; or {{ui:View}} › {{ui:More}} › {{ui:Export WMF / EMF}}. Writes the selected objects as a Windows metafile: EMF (curves and text kept) or the older WMF. Asks for the file name and type; with nothing selected, writes no file. See [Send a drawing to other programs (SVG, .ai, WMF, EMF)](topic:export-svg-and-ai).
+
+### PSDOUT
+
+{{ui:View}} › {{ui:More}} › {{ui:Save as .psd}}. Writes the selected pictures, or all of them, as one layered picture file (.psd; .psb above 30,000 pixels a side), one layer a picture. See [Pictures in a drawing](topic:pictures).
 
 ### READYOUTLINE
 
@@ -382,6 +403,8 @@ Aliases: `AR`; or {{ui:Array}}. `Select objects`, then `Enter array type [Rectan
 - Polar asks `Specify center point of array`, starts at 6 items all the way round, rotated. `Enter an option [Items/Fill angle/Rows/ROTate items/ASsociative/eXit] <X>`: `I` items, `F` the angle to fill (+ counterclockwise, − clockwise), `R` rows of rings (how many, then the distance between rings along the radius; a negative distance goes towards the center and is refused when a ring would pass it), `ROT` Yes or No.
 - {{key:Enter}} (eXit) makes the copies, as plain objects. One undo step.
 - `AS` (ASsociative) switches between plain copies and an array that stays editable: one object you change later with {{cmd:ARRAYEDIT}}, by its grips or in Properties. The choice is remembered ({{cmd:ARRAYASSOCIATIVITY}}); it starts on plain copies.
+
+`-ARRAY` asks on the command line in a script's order: `Select objects`, `Rectangular` or `Polar`; for `R` the rows, the columns, the distance between rows and between columns; for `P` the center, items, angle and whether to rotate.
 
 ### ARRAYPATH
 
@@ -430,6 +453,41 @@ Where a polyline moves outward and its straight segments come apart at a corner,
 ### EXTRIM
 
 {{cmd:EXTRIM}} trims everything on one side of an edge. Pick the cutting edge (a line, arc, circle, polyline, ellipse, spline or construction line), then pick a point on the side to clear: every line, arc, circle, polyline and construction line that crosses the edge loses its part on that side, where it starts at the edge. While you choose the side, the pieces that would go follow the pointer. For a closed edge the sides are inside and outside. Objects that only touch the edge, and text, hatches, splines and ellipses that cross it, are left as they are. One undo step.
+
+### BOUNDARYCUT
+
+In the lab build (0.16). Type `BOUNDARYCUT` or `BCUT`; there is no toolbar button.
+
+{{cmd:BOUNDARYCUT}} cuts the selected objects at a boundary and keeps what is inside it or outside it. Select the objects and press {{key:Enter}}. Then give the boundary: `R` for two corners, `P` for polygon points (`U` takes back the last point, {{key:Enter}} closes after three or more), or `O` to pick a circle, closed polyline, closed ellipse or closed spline already in the drawing. Last, choose `I` (inside) or `O` (outside), or click on the side to keep. {{key:Enter}} keeps the inside. What would go shows as you move the pointer. A boundary picked as an object stays and is never cut by itself. One {{key:Ctrl+Z}} brings everything back.
+
+- Lines, polylines, arcs, circles, ellipses and splines are split at the boundary: a circle leaves arcs, an ellipse leaves elliptical arcs, and a spline leaves splines of the same curve. A cut spline has control points but no fit points. Layer, color, linetype and lineweight go with the pieces.
+- Hatches are cut to the boundary and keep their pattern. A hatch that was tied to its boundary objects loses that tie, and the command line says so. Curved edges of a cut hatch become short straight steps.
+- Text, dimensions, leaders, block references, linked drawings, pictures and points are not cut: each is kept whole when its insertion or definition point is on the kept side, else erased. The command line counts them.
+- Objects on locked layers are left alone and counted. Other kinds of object, such as construction lines, are skipped and counted.
+- A boundary that crosses itself or encloses no area is refused.
+- A closed ellipse or closed spline used as the boundary is taken as a polygon of many short sides.
+
+Solids, meshes and face sheets (3D faces and other open surfaces you drew or opened): open the {{ui:3D}} tab, then run the command and select them there. Type `ALL` at that prompt to take the flat objects of the drawing too. The boundary is pushed straight through along the view direction (from the top, straight down Z), longer than the model; a perspective view is read the same way, along its center line.
+
+- A solid keeps the part inside (as {{cmd:INTERSECT}}) or outside (as {{cmd:SUBTRACT}}) that prism; paint on single faces is not carried. A solid that cannot be cut is named on the command line.
+- A face sheet is cut face by face. A face on the kept side stays as it was, with its paint; a face the boundary crosses is trimmed to a flat face. The result is still a group.
+- An open mesh is clipped and stays open: a cut mesh is not closed. Nothing is ever capped.
+- From a view that sees the boundary edge-on, the command asks you to turn the view toward the top.
+
+A region (made with {{cmd:REGION}}) is cut as an area: what is left is again a region, with its holes, so it can still be hatched, measured and extruded.
+
+Surfaces, bodies, 3D solids and polygon or polyface meshes that came with a drawing from another program cannot be picked. The command takes each visible one the boundary crosses; when you selected everything, those wholly on the other side are erased too.
+
+- Before it changes surfaces, bodies and 3D solids it asks once, because their exact curved form is lost: a surface or open body becomes flat faces, and a closed one becomes a drawn solid. Choose `Y` to cut them or `S` to leave them as they are.
+- Polygon and polyface meshes become face sheets without asking.
+- The new faces and solids are on the same layer and color, show on the {{ui:3D}} tab, and are saved in DXF and DWG. One {{key:Ctrl+Z}} brings the originals back.
+- One that cannot be read in full is left as it was, and the command line says why. In a drawing shared live they are all left alone.
+
+A circle or other curved boundary counts as 96 straight sides here, so a cut edge on a face, mesh or surface lies within 0.06% of the radius of the true circle. Curved surfaces are first divided into flat facets, as finely as they are drawn.
+
+Try it: draw a line from `0,5` to `#30,5` and a circle with its center at `#20,5` and a radius of 4. Type `BCUT`, select both and press {{key:Enter}}. Type `R`, then the corners `0,0` and `#20,10`, and press {{key:Enter}} to keep the inside. The line now ends at X 20 and the circle is the arc on its left half. {{key:Ctrl+Z}} brings both back. The `#` makes a typed point absolute; see [Coordinate and distance entry](topic:coordinate-entry).
+
+It changes no settings. To hide part of a block reference or linked drawing without cutting anything, use {{cmd:XCLIP}}; to trim at one edge, use {{cmd:EXTRIM}}.
 
 ### TRIMEXTENDMODE
 
@@ -520,6 +578,20 @@ Alias: `G`. {{cmd:GROUP}} gives the selected objects a name they share. Select t
 ### PICKSTYLE
 
 - `Group selection: 0 a click selects one object, 1 its whole group`: with `1` (the start setting) a click or a window on a grouped object selects its whole group; with `0` single objects, so you can edit one member. Kept for this session.
+
+## Command line
+
+### SETVAR
+
+Shows and changes a setting by name; `?` lists settings by a pattern. Typing a setting's name does the same. See [Coordinate and distance entry](topic:coordinate-entry).
+
+### PAN
+
+Aliases: `P`. Moves the view by two points (`Specify base point or displacement`, `Specify second point`). `'PAN` works inside another command. Dragging with the middle mouse button pans at any time.
+
+### -LAYER
+
+Aliases: `-LA`. Makes and changes layers by typed prompts, with no window. See [Coordinate and distance entry](topic:coordinate-entry).
 
 ## Clipboard
 
@@ -695,7 +767,7 @@ Aliases: `DOV`, `DIMOVER`. `Enter dimension variable name to override or Clear`,
 
 ### DIMREASSOCIATE
 
-Aliases: `DRE`, `DIMREASSOC`. `Select dimensions`, then for each one its extension line origins (`Specify first extension line origin on an object`: snap to an end or the middle of a line, a polyline corner, a center; Enter keeps that point free), or for a radius, diameter, jogged radius or arc length dimension `Select arc or circle`. The dimension is then tied to those objects: when they move or change size it follows in the same undo step and measures again. Moving a tied point by hand, or erasing the object, ends that tie. The tie is saved in DWG and DXF 2000 as CadCraft's own data; other programs see an ordinary dimension.
+Aliases: `DRE`, `DIMREASSOC`. `Select dimensions`, then for each one its extension line origins (`Specify first extension line origin on an object`: snap to an end or the middle of a line, a polyline corner, a center; Enter keeps that point free), or for a radius, diameter, jogged radius or arc length dimension `Select arc or circle`. The dimension is then tied to those objects: when they move or change size it follows in the same undo step and measures again. Moving a tied point by hand, or erasing the object, ends that tie. The tie is saved in DWG and DXF as CadCraft's own data; other programs see an ordinary dimension. A point can also be tied to a corner, the middle of an edge or the center of a round edge of a 3D solid, and a radius or diameter to a round edge: see [dimensions on a solid](topic:3d-solids). The points of solids from other programs that sit in blocks can be tied too.
 
 ### DIMDISASSOCIATE
 
@@ -765,7 +837,7 @@ Aliases: `MLS`. Opens the multileader style manager: the drawing's styles, a pre
 
 ### LEADER
 
-Aliases: `LEAD`. `Specify leader arrowhead location [Format]`, then `Specify next point (Enter to finish) [Format/Undo]` for each bend and the last point, Enter, and the note in the in-place box (an empty note makes a leader with no note). `Format` asks `Arrow or None` and `Straight or Spline`. Makes a multileader with no landing and no style, marked as a simple leader.
+Aliases: `LEAD`. `Specify leader arrowhead location [Format]`, then `Specify next point (Enter to finish) [Format/Undo]` for each bend and the last point, Enter, and the note in the in-place box (an empty note makes a leader with no note). `Format` asks `Arrow or None` and `Straight or Spline`. Makes a multileader with no landing and no style, marked as a simple leader. A leader in an opened DWG or DXF file is this same object; its note is a text object of its own. A simple leader with no note is saved as a leader in DWG and DXF 2000 or later (DXF R12 keeps its lines and arrowhead).
 
 ### TABLE
 
@@ -781,12 +853,27 @@ Aliases: `TB`; or {{ui:Annotate}} › {{ui:More}} › {{ui:Table}}. Makes a tabl
 
 Aliases: `TABLEEDIT`, `TABEDIT`; or double-click a cell. Edits a table.
 
-- `Pick a cell to type in (Enter to finish) or [Row/Column/Size/Merge/Unmerge/Align/Height/Kind/CLear]`. Click a cell, or with a table selected type its name (`B3`: column B, row 3; the title row is row 1). In the browser a box opens over the cell: {{key:Enter}} keeps the text, {{key:Tab}} goes to the next cell, {{key:Alt+Enter}} starts a new line, {{key:Esc}} leaves the cell as it was.
+- `Pick a cell to type in (Enter to finish) or [COpy/Paste/Row/Column/Size/Merge/Unmerge/Align/Height/Kind/CLear]`. Click a cell, or with a table selected type its name (`B3`: column B, row 3; the title row is row 1). In the browser a box opens over the cell: {{key:Enter}} keeps the text, {{key:Tab}} goes to the next cell, {{key:Alt+Enter}} starts a new line, {{key:Esc}} leaves the cell as it was.
 - A text that starts with `=` is a formula: `=A3+B3`, `=B3*C3`, `=Sum(B3:B9)`, `=Average(B3:B9)`, `=Count(B3:B9)`, `=Min(…)`, `=Max(…)`, with `+ - * / ^`, brackets and functions such as `sqrt` and `round`. The cell shows the value; a formula that names its own cell, a cell outside the table or a cell without a number shows `####` and the command line says why.
 - `R` / `C`: `Insert` or `Delete` rows or columns at a picked cell (how many, and above or below, left or right). Formulas follow the cells they name.
 - `S`: the column's width and the row's height. A row is never lower than its text needs. A selected table also has a grip on each column's and each row's edge.
 - `M`: merge from one picked cell to another; `U`: unmerge. `A`: alignment (`TL` top left … `MC` middle center … `BR` bottom right). `H`: this cell's own text height (0 = the style's). `K`: make the row a title, header or data row. `CL`: empty the cell.
+- **Copy and paste cells.** In the cell box, while the cell's text is as it was, drag across cells or press {{key:Shift}} with an arrow key to choose a block, then {{key:Ctrl+C}} (or {{key:Ctrl+X}}). Click a cell of this or another table and press {{key:Ctrl+V}}: the block lands there with its text, formulas (cell names move as in a spreadsheet; `$A$1` stays), fills, text styles and merged cells, and the table grows if the block runs past its edge. It is one Undo step. A paste that would cut a merged cell in two is refused.
+- **Keep row heights and column widths** (the box under the cell, or `S` at the Paste prompt) also gives the rows and columns pasted on the copied sizes. The choice is kept for next time.
+- A spreadsheet program takes a copied block as tab-separated text, and cells copied in a spreadsheet paste into a table the same way. With no cell in focus, {{key:Ctrl+V}} works as before (a new table from spreadsheet cells, or the drawing's clipboard).
+- `CO` (COpy): type a range such as `A2:C3`, or pick two corner cells. `P` (Paste): pick the cell for the top left corner.
 - It refuses a table on a locked layer, deleting every row or column, and a merge that would cut another merged cell in two.
+
+### LEGEND
+
+Aliases: `LEG`. Makes a table titled Legend of the blocks and layers the drawing uses.
+
+- `Place the legend (Blocks on, Layers off, Count on, from the whole drawing) or [Blocks/Layers/Count/Window/Objects/All/Update]`. Click a place.
+- Each block in use gets a row: a picture of the block fitted to its cell, its name, and how many times it is placed. A block inside a block counts once for every placement of the outer one. Unnamed blocks (dimensions, tables, hatches), linked drawings and the legend itself are left out.
+- `L`: also a row for each layer in use, with a short line in the layer's color, line type and weight, and the layer's name. A sample on a layer that is off or frozen does not show.
+- `C`: the count column on or off. `W`: count only what is wholly inside a window; `O`: only selected objects; `A`: the whole drawing, model and sheets.
+- `U` (Update): pick a legend. It is counted again: counts change, new blocks and layers gain rows, and words you typed in a description cell are kept. A legend of selected objects asks for them again.
+- The pictures are ordinary block references grouped with the table, so a legend plots and saves to DXF and DWG as a table and blocks. Edit a description with a double-click on its cell.
 
 ### TABLESTYLE
 
@@ -831,6 +918,10 @@ Aliases: `UPDATEFIELDS`. `Select the objects whose fields to update (Enter: ever
 ### DWGPROPS
 
 Aliases: `DRAWINGPROPS`. Lists the drawing's properties, then `Change: [Title/Subject/Author/Company/Keywords/coMments/cUstom/Remove/eXit]`. The first six are the ones the {{ui:Drawing details}} panel shows; `U` adds your own name and value, `R` removes one. Fields read them (`%<prop:title>%`, `%<prop:Client>%`) and follow at once. It refuses a custom name that is one of the built-in ones or holds `%`, `<`, `>`, a quote or a backslash.
+
+### TOLERANCE
+
+Aliases: `TOL`; or {{ui:Annotate}} › {{ui:Tolerance}}. Opens the {{ui:Geometric tolerance}} dialog (symbol, two tolerances, three datums, two rows, projected tolerance zone, datum identifier, with a preview), then asks `Specify the place for the frame`. The frame follows the current dimension style. Without the dialog it asks for the content as DXF writes it (cells separated by `%%v`, rows by `^J`). In {{cmd:LEADER}} and {{cmd:MLEADER}} the option `Tolerance` puts a frame at the leader's end. See [Geometric tolerances](topic:tolerances).
 
 ## Parametric
 
@@ -928,7 +1019,7 @@ Aliases: `ATT`, `DDATTDEF`, `-ATTDEF`; or {{ui:Blocks}} › {{ui:More}} › {{ui
 
 ### REFEDIT and REFCLOSE
 
-{{ui:Blocks}} › {{ui:More}} › {{ui:Edit in place}}. `REFEDIT`: `Select the block reference to edit in place` (or the selection). `REFCLOSE`: `Save the changes to "…" [Save/Discard] <Save>`; the bar's {{ui:Save the block}} and {{ui:Discard}} do the same. The whole edit is one undo step. See [Attributes](topic:attributes#edit-a-title-block-where-it-is-refedit).
+{{ui:Blocks}} › {{ui:More}} › {{ui:Edit in place}}. `REFEDIT`: `Select the block reference to edit in place` (or the selection). `REFCLOSE`: `Save the changes to "…" [Save/Discard] <Save>`; the bar's {{ui:Save the block}} and {{ui:Discard}} do the same. The whole edit is one undo step. On a linked drawing's reference, Save writes the linked file. See [Attributes](topic:attributes#edit-a-title-block-where-it-is-refedit) and [Edit a linked drawing in place](topic:files#edit-a-linked-drawing-in-place).
 
 ### PENPRESSURE
 
@@ -962,9 +1053,21 @@ Alias: `BCONS`; or {{ui:Blocks}} › {{ui:More}} › {{ui:Construction geometry}
 
 Alias: `FLATSHOT`. A flat 2D view of the solids on the 3D tab: `View [Front/Top/Right/Left/BAck/BOttom/Iso]`, `Hidden lines [Show/Hide]`, a scale (`1:20`, `2:1`; {{key:Enter}} takes the one that fits the sheet), then the view's center. One block reference, visible edges on VIEW-VISIBLE, hidden ones dashed on VIEW-HIDDEN. See [Flat views on a sheet](topic:3d-solids#flat-views-on-a-sheet).
 
+### IMPRINT
+
+Splits a flat face of a solid along a curve: click a solid, then a line, arc, circle, ellipse, polyline or spline on one of its faces (or another solid, for the curves where they meet), answer `Erase the source object? [Yes/No]`, and pick the next or press {{key:Enter}}. See [Draw a curve onto a face](topic:3d-solids#draw-a-curve-onto-a-face-imprint).
+
+### XEDGES
+
+Select solids (or faces and edges inside one), press {{key:Enter}}: their edges become lines, arcs, circles, ellipses and splines on the current layer. See [Take a solid's edges](topic:3d-solids#take-a-solids-edges-xedges).
+
+### SOLIDEDIT
+
+`Edit which part of a solid? [Face/Edge/Body/Exit]`. Face: Extrude, Move, Offset, Delete, Color. Edge: Copy. Body: Imprint. See [Edit faces and edges](topic:3d-solids#edit-faces-and-edges-solidedit).
+
 ### PUBLISH
 
-Aliases: `-PUBLISH`; or {{ui:All sheets in one PDF}} in the {{ui:Plot to PDF}} dialog. `Sheets to plot [All/Some]`: {{key:Enter}} plots every sheet, `S` asks for names separated by commas. One PDF, a page and a bookmark per sheet, with a PDF layer per drawing layer. See [Every sheet in one PDF](topic:plot-pdf#every-sheet-in-one-pdf).
+The {{ui:Publish sheets}} list: sheets of the open drawing and of others, in one PDF with bookmarks and links, or a PDF per sheet; {{key:Enter}} publishes. `-PUBLISH` publishes a `.dsd` sheet list without the list; `+PUBLISH` opens the list with a `.dsd` asked for first. In a script `PUBLISH` asks `Sheets to plot [All/Some]`. See [Every sheet in one PDF](topic:plot-pdf#every-sheet-in-one-pdf) and [.dsd files](topic:plot-pdf#keeping-the-list-dsd-files).
 
 ### SHEETSET
 
@@ -1001,7 +1104,11 @@ Aliases: `PLIST`. `Top left corner of the parts list`, then `Text height <2.5>`:
 
 ### PURGE
 
-Aliases: `PU`. Removes block definitions that nothing uses. No questions.
+Aliases: `PU`. Lists what nothing in the drawing uses, in groups with a tick each and about how many KB each takes: block definitions, layers, linetypes, text styles, dimension styles, multileader styles and table styles. Layer 0, Defpoints, the current layer and styles, every Standard and linked drawings are never offered. {{key:Space}} ticks, a tick on a group covers all of it, {{key:Enter}} or {{ui:Purge ticked}} removes what is ticked; one Undo brings it all back. Something used only by an unused block shows up after that block is gone: tick {{ui:Nested too}} to take it in the same step, or run `PURGE` again. Layer states, page setups, views and groups are not listed. (0.16 lab build.)
+
+### -PURGE
+
+Aliases: `-PU`. Removes block definitions that nothing uses. No questions and no list. `PURGE` in a script or a toolbar macro does the same.
 
 ### DELBLOCKS
 
@@ -1040,12 +1147,19 @@ Or {{ui:Blocks}} › {{ui:More}} › {{ui:Convert repeats to blocks}}. Finds geo
 - `Select the objects that repeat, or [Block]`: the objects of one copy. `B` names an existing block instead, to find loose copies of its objects.
 - `A copy may be: mirrored = No, scaled = No; layer, color, linetype and lineweight = Match … [Mirrored/Scaled/Properties]`: `M`, `S` and `P` switch what counts as a copy; {{key:Enter}} searches. The settings are remembered.
 - `Text may differ` (`T`, in the same prompt, off each time you start): copies that differ only in their text count as copies. The text that differs becomes an attribute of the new block, and each reference keeps its own text as the attribute's value. See below.
+- `Layer0` (`L`, same prompt, off at first, remembered until you close CadCraft): the block's objects go on layer 0 with color, linetype and lineweight ByBlock, and each reference goes on the layer of its copy. See below.
 - `Name for the new block <Block1>`, then `Specify the block's base point` ({{key:Enter}} takes the lower left corner of the selection).
-- It says how many other sets of objects are the same geometry, highlights everything it would replace, and asks `Yes/No`.
+- It says how many other sets of objects are the same geometry, highlights everything it would replace, and asks `Yes/No/Primary`. `Primary` (`P`) chooses which copy the block is made from. See below.
 
-A copy is the same objects moved and turned by any angle (and mirrored or scaled by one factor when those are on): every object must have its counterpart, to within a millionth of the selection's size. Each reference gets its own rotation and scale (a mirrored one a negative Y scale), and the layer its objects shared. Objects on locked layers are left alone and counted. It searches the open space (the model or the open sheet). A very large search stops at a work limit and says so. One undo step.
+A copy is the same objects moved and turned by any angle (and mirrored or scaled by one factor when those are on): every object must have its counterpart, to within a millionth of the selection's size. Each reference gets its own rotation and scale (a mirrored one a negative Y scale), and the layer its objects shared (with `Layer0`, see below). Objects on locked layers are left alone and counted. It searches the open space (the model or the open sheet). A very large search stops at a work limit and says so. One undo step.
 
-**Text may differ.** Draw a circle with the text 101 in it, copy both, change the copies' texts to 102, 103 …, select the first circle and its text and turn `Text may differ` on: it says, for example, `7 copies found; 1 text differs and becomes attribute TEXT1`, and asks for the tag of each attribute (the names TEXT1, TEXT2 … in the order of the selected texts; {{key:Enter}} accepts; a tag is upper case, has no spaces and cannot use < > / \ " : ; ? * | = `). After `Yes` the block holds the circle and an attribute definition where the text was (the same place, height, turn, justification, layer and color), and every reference shows its own number as before: double-click a reference to change that reference's value in the attribute editor. Nothing moves on screen. A text that is the same in every copy (a room name next to a number) stays text in the block. Only a single-line text with no style, font, slant, wrap width, field or annotative setting can become an attribute; any other text, and all paragraph text, stays compared in full, and the command says how many. A copy whose text has another height, place, turn or layer is not a copy. With a mirrored copy the reference is mirrored, and the attribute reads the right way round only if the drawing's mirrored-text setting says so, as for any mirrored block. With `Block`, the option takes the block's own variable attributes: loose copies are found with each attribute's place holding any text, and become references with those texts as values; a block with no attribute is refused. One {{cmd:UNDO}} puts everything back; the references save to DWG and DXF as any block with attributes, and {{cmd:BSEARCH}} by attribute value finds them. Attribute values are kept as typed and are never run.
+**Primary copy.** After the copies are found, type `P`. All copies are highlighted: click one of them, or step through them with `Next` (`N`) and `PreVious` (`V`) and press {{key:Enter}} to take the one shown. The block is made from that copy: its objects, its attribute values as the defaults, and its lower left corner as the base point (a base point you specified on the selection moves to the same place on that copy). Every other copy becomes a reference that maps the chosen one onto it. Without `Primary` the block is made from your selection.
+
+**Layer0.** With `Layer0` on, layers are not compared, so copies on different layers are found together. The block's objects go on layer 0 with color, linetype and lineweight ByBlock, and each reference goes on the layer its copy's objects were on, so changing that layer's color or linetype changes those references. A copy whose objects are on several layers goes on the layer most of them were on (a tie: the first), and the command says how many such copies there are. Colors, linetypes and lineweights set on the objects themselves must still be alike in every copy (unless Properties is set to Ignore) and are replaced by ByBlock. `Layer0` is offered when you select objects, not with `Block`.
+
+**Text may differ.** Draw a circle with the text 101 in it, copy both, change the copies' texts to 102, 103 …, select the first circle and its text and turn `Text may differ` on: it says, for example, `7 copies found; 1 text differs and becomes attribute TEXT1`, and asks for the tag of each attribute (the names TEXT1, TEXT2 … in the order of the selected texts; {{key:Enter}} accepts; a tag is upper case, has no spaces and cannot use < > / \ " : ; ? * | = `). After `Yes` the block holds the circle and an attribute definition where the text was (the same place, height, turn, justification, layer and color), and every reference shows its own number as before: double-click a reference to change that reference's value in the attribute editor. Nothing moves on screen. A text that is the same in every copy (a room name next to a number) stays text in the block. A text with a style, font, slant, field, background mask or annotative setting cannot become an attribute: it stays compared in full, and the command says how many.
+
+Paragraph text (made with {{cmd:MTEXT}}) that differs becomes a multiline attribute: it keeps its line breaks, wrap width and line spacing, and its formatting codes. Two copies whose words are the same but formatted differently count as differing text, and each reference keeps its own formatting. The attribute editor and the {{ui:Properties}} panel show such a value in a box of several lines (in Properties, {{key:Shift+Enter}} starts a new line and {{key:Enter}} applies). In a DWG or DXF file the value is written as one line with `\P` for each line break (a typed backslash is doubled) and the definition is marked, so CadCraft reads the lines back; another program shows the `\P` in the attribute's text.  A copy whose text has another height, place, turn or layer is not a copy. With a mirrored copy the reference is mirrored, and the attribute reads the right way round only if the drawing's mirrored-text setting says so, as for any mirrored block. With `Block`, the option takes the block's own variable attributes: loose copies are found with each attribute's place holding any text, and become references with those texts as values; a block with no attribute is refused. One {{cmd:UNDO}} puts everything back; the references save to DWG and DXF as any block with attributes, and {{cmd:BSEARCH}} by attribute value finds them. Attribute values are kept as typed and are never run.
 
 ### BSEARCH
 
@@ -1319,9 +1433,15 @@ Opens the Layer walk window (also {{ui:Tools}} › {{ui:Layer walk}} in the {{ui
 
 {{cmd:LAYERSTATE}} (`LAS`) opens the {{ui:Layer states}} dialog: the list of saved states, a name and note, {{ui:Save current layers}}, {{ui:Rename}}, {{ui:Delete}}, and {{ui:Restore}} with a tick box for each property (on or off, frozen, locked, plot, color, linetype, lineweight, frozen in new viewports, plot style, transparency, layer description, current layer) and {{ui:Turn off layers that are not in the state}}. The dialog says how many layers a restore would change. A state keeps every layer's settings under a name; a restore is one undo step, and the current layer is never turned off or frozen by it. `-LAYERSTATE` asks at the command line, for scripts: `Layer state option [? / Save / Restore / REname / Delete / DEscribe]`. Save asks the name (`?` lists), `Replace it?` when the name is taken, then a note (Enter for none). Restore asks the name, `Properties to restore [All / Choose]` (Choose takes a list such as `on, frozen, color`), and `Turn off layers that are not in the state? [Yes / No]`. The same list is in the {{ui:Layers}} panel and the {{ui:Layer manager}} as the {{ui:Layer states}} drop-down (choose a state to restore it; Save current layers as and Manage states are at the end of it). States are saved with the drawing in DXF and DWG as CadCraft's own record. See [Layer states](topic:layers#layer-states).
 
+### -SAVEAS
+
+Save as at the command line, for scripts: `File format [DWG/DXF/Binary DXF/R12]`, and for DXF the version, the decimals (0 to 16), the objects (whole drawing or selected) and whether to put in a preview picture. See [Open a DWG and save](topic:open-dwg-save-dxf#dxf-choices-decimals-objects-preview-picture). (0.16 lab build.)
+
 ### NEW, OPEN, SAVE, SAVEAS, DXFOUT
 
 {{cmd:NEW}} starts an empty drawing and {{cmd:OPEN}} opens a DWG or DXF, each in its own tab over the drawing (an untouched new drawing is used instead of a new tab). Closing a tab with unsaved changes asks first. See [Split the screen](topic:split-screen).
+
+{{cmd:CLOSE}} closes the open drawing, asking first when it has unsaved changes. {{cmd:CLOSEALL}} closes every open drawing, with one question naming the drawings that have unsaved changes ({{ui:Cancel}}, {{ui:Close all without saving}} or {{ui:Ask for each}}). Neither is repeated by {{key:Enter}} or {{key:Space}}. See [Files: what opens, what saves](topic:files#saving).
 
 {{cmd:SAVE}} (alias `QSAVE`, also {{key:Mod+S}}) downloads a copy in the drawing's format: DWG if it was opened from a DWG, DXF if from a DXF. A new drawing uses the format last chosen in Save as in this browser, else DWG.
 
@@ -1432,6 +1552,14 @@ Objects that were there before you started are found again by their place in the
 ### MARKMENU
 
 Opens the marking menu, a ring of up to eight commands at the pointer (the key is {{key:Alt+M}}). It is off until you switch it on in {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Marking menu}}; typed while it is off, the command says so. See [Marking menu](topic:marking-menu).
+
+### WORKSPACE
+
+Aliases: `WSCURRENT`. Switches the screen layout by name: the layouts that {{ui:Settings}} › {{ui:Global}} › {{ui:Layout}} lists. The command line lists the layouts, marks the one in use and asks `Layout name or [?]`. Type a name (capitals do not matter, and the start of a name is enough when only one begins so), type `?` to list them again, or press {{key:Enter}} to leave things as they are. A routine or script can switch with no question: `(command "WORKSPACE" "Site work")`. See [Layouts by name](topic:workspace#layouts-by-name).
+
+### WSSAVE
+
+Keeps the screen as a layout of your own: type a name. It is stored where **Arrange your own layout** stores yours, so it is listed with them in {{ui:Settings}}, and it is the one in use. A name you already have asks before it replaces that layout; the name of a layout that comes with the app is not replaced.
 
 ### OPTIONKEYS
 
@@ -1552,6 +1680,8 @@ Aliases: `XDL`. `Select objects`, then for each object that carries extended dat
 - `Remove` asks for an item number, or 0 for all of the application's data.
 
 A new application name is registered first (see {{cmd:REGAPP}}); the history says so. One object holds up to 16,384 bytes of extended data (XDLIST shows what is left); a change that goes over is refused and nothing changes. CadCraft's own application names and the other program's own name cannot be written. One {{cmd:UNDO}} takes back the data and the registration. Extended data is kept in DWG and DXF files. A handle is kept while the drawing is open; handles are renumbered when a file is saved, so a routine that must find an object again should store a name or a key instead. LISP reads and writes the same data: see [Run LISP routines](topic:run-lisp).
+
+Add-on makers: an add-on reads and writes the same data with `api.xdata.apps(id)`, `api.xdata.get(id, name)`, `api.xdata.set(id, name, [[1000, "text"], [1040, 2.5]])` and `api.xdata.remove(id, name)`. `set` and `remove` are one undo step each and answer `{ ok: true }`, or say why not. The names CadCraft keeps its own data under and another add-on's names can be read but not written.
 
 ### REGAPP
 

@@ -3,7 +3,7 @@ title: CadCraft settings
 summary: The settings that belong to the drafting app: cursor size, where a pasted copy hangs from the cursor, what a click does to the selection, how many rows the toolbar uses, where the command line sits and how tall it is, a compact top area, and the corner indicator.
 section: reference
 order: 5
-keywords: command line, floating command line, float, dock, one line, f2, command history, commandline, cmdline, toparea, top area, compact, cursorsize, full screen crosshair, full-screen cursor, edge to edge, toolbar rows, toolbar display, ctrl f1, settings, preferences, options, corner indicator, view cube, axis icon, ucs icon, cursor, crosshair, pick box, paste point, base point, clicking objects, selection, pickadd, shift, reset, search settings, find a setting, highlight, highlight color, selection color, selected objects color, hover color, rollover, grip color, grip size, halo, highlight width, highlight strength, soft edge, hatch highlight, text on the graphics card, cardtext, gpu text, slow text, many texts
+keywords: command line, floating command line, float, dock, one line, f2, command history, commandline, cmdline, toparea, top area, compact, cursorsize, full screen crosshair, full-screen cursor, edge to edge, toolbar rows, toolbar display, ctrl f1, settings, preferences, options, corner indicator, view cube, axis icon, ucs icon, cursor, crosshair, pick box, paste point, base point, clicking objects, selection, pickadd, shift, reset, search settings, find a setting, highlight, highlight color, selection color, selected objects color, hover color, rollover, grip color, grip size, halo, highlight width, highlight strength, soft edge, hatch highlight, drawing is drawn by, graphics card, plain drawing, safe graphics, glcard, slow pointer, lines vanish, text on the graphics card, cardtext, gpu text, slow text, many texts
 ---
 
 Open {{ui:Settings}} with the gear in the app bar or {{key:Mod+,}}. The first tab, {{ui:CadCraft}}, holds the settings that belong to this app; {{ui:General}} holds the ones every app in the family shares (theme, panel text size and widths, the toolbar's look and order). CadCraft's settings exist only in the app: you change them here, and this browser remembers them. {{ui:Reset CadCraft settings}} puts every one back to the start.
@@ -112,6 +112,16 @@ When the window is short and the layout check offers a tighter layout, its {{ui:
 
 {{ui:Settings}} › {{ui:Drawing}} › {{ui:Layer by kind}}: the layer new dimensions, hatches, tables, revision clouds, viewports and other kinds of object go on, whatever layer is current. It is kept in the drawing. See [A layer for each kind of object](topic:layers#a-layer-for-each-kind-of-object). {{cmd:KINDLAYER}} sets it from the command line.
 
+## Drawing is drawn by
+
+{{ui:CadCraft}} › {{ui:Drawing is drawn by}} chooses what draws the drawing on screen. This is in the lab version of CadCraft.
+
+- **Automatic** (the start): the graphics card when the computer has a real one, else plain drawing.
+- **Graphics card**: the card even where the browser only imitates one with the processor. That can be slow; a line under the choice warns you.
+- **Plain drawing**: no graphics card. This is the same as {{ui:Safe graphics for 2D drawing}} in {{ui:About}}. Try it if the pointer is slow or lines vanish over the drawing.
+
+The line under the choice says how the drawing is drawn now, and why. The change shows at once and is kept in this browser. The About switch and {{cmd:GLCARD}} change the same choice: off is Plain drawing, on is Automatic. {{ui:Reset CadCraft settings}} goes back to Automatic. With Plain drawing, **Text on the graphics card** below is greyed, because the canvas draws all the text. The 3D tab has its own choice, {{ui:Drawn with}} under {{ui:3D graphics}}; see [When the 3D view does not start](topic:3d-view-will-not-start).
+
 ## Text on the graphics card
 
 {{ui:CadCraft}} › {{ui:Text on the graphics card}}: **Graphics card** (the start) or **Canvas**. With the graphics card, the text of a drawing is drawn by the card, as the lines already are, so a sheet with very many texts pans and zooms without waiting for the text. The letters stay sharp as you zoom in. This is in the lab version of CadCraft.
@@ -141,9 +151,22 @@ Sheets show neither.
   the closed ones. See [Totals of a selection](topic:properties-panel#totals-of-a-selection).
 - **Hidden**: the status bar leaves them out. Properties still shows them for several objects.
 
+## Layout switcher on the status bar
+
+{{ui:CadCraft}} › {{ui:Layout switcher on the status bar}}, in the lab (0.16).
+
+- **Off** (the start): the status bar is unchanged.
+- **On**: the status bar names the screen layout in use, and a click on the name lists the layouts to switch to, with {{ui:Save this layout...}} and {{ui:Layout settings...}} at the end. On a layout with its own status bar, the click then opens this list instead of the {{ui:Settings}} page.
+
+See [Layouts by name](topic:workspace#layouts-by-name).
+
 ## Grid, Ortho and snaps
 
 These are not in the dialog: the {{ui:Grid}}, {{ui:Ortho}} and {{ui:Snap}} buttons in the status bar (or {{key:F7}}, {{key:F8}}, {{key:F3}}) and the list of object snaps beside them are remembered as you leave them. See [Snap to points on objects](topic:object-snaps).
+
+## Your own words
+
+{{ui:Settings}} › {{ui:Support folder}} also reads a words file, `words.json`, from your folder, which replaces the app's words with yours; {{ui:Save words file}} writes the file to start from. See [Your own words for the interface](topic:your-own-words).
 
 ## Search the settings
 

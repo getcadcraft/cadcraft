@@ -170,7 +170,7 @@ section('api.layers');
   const ctx = { doc: d, print: (s) => printed.push(s) };
   const offs = []; const api = makeLayersApi(ctx, (f) => offs.push(f));
   const ids = ids3(d);
-  ok(CA.CADCRAFT_API_VERSION === '1.8', 'API version 1.8');
+  ok(CA.CADCRAFT_API_VERSION === '1.9', 'API version 1.9');
   const list = api.list();
   ok(list.length === 3 && list.find((l) => l.name === 'A').color === 1 && list.find((l) => l.name === '0').count === 3 && list.find((l) => l.name === '0').current && list.every((l) => 'transparency' in l && 'linetype' in l), 'list: copies with count and current');
   list[0].name = 'hacked';

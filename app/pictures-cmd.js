@@ -4,6 +4,8 @@
  * command registry when this module is imported (cadcraft.js imports it; Node tests too):
  *
  *   IMAGEATTACH (IAT)  pick a PNG or JPEG (host.pickPictures), then its lower-left corner, its width and its angle
+ *                      A JPEG 2000 file (MW.1520) may be linked or embedded, and a file that carries its place on the map is
+ *                      offered there first (jp2-place.js; a world file and .prj picked with it count).
  *   IMAGE (IM)         give CadCraft the files the drawing's pictures use (host.pickPictures, several at once; matched
  *                      by file name, as BimCraft does) — a DWG stores only where a picture was
  *   IMAGECLIP (ICL)    a picture's clip: R rectangle (two corners), P polygon (points, Enter ends), D delete the clip
@@ -19,13 +21,16 @@
  */
 import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
-import { addPicture, freePictureName, pictureBlock, pictureFrame, picCorners, findPicture, picturesOf, pictureKey, addPickedPictures, loadPicturesFrom, missingPictures } from './pictures.js';
+import { addPicture, freePictureName, pictureBlock, pictureFrame, picCorners, findPicture, picturesOf, pictureKey, addPickedPictures, loadPicturesFrom, missingPictures, jp2Notes, shrink } from './pictures.js';
+import { JP2_EXT, SIDECAR_EXT, sidecarsFor } from './jp2-read.js';   // MW.1520
+import { cacheLimitMB, setCacheLimitMB, MIN_CACHE_MB, MAX_CACHE_MB } from './tiled-picture.js';   // MW.1432
 import { adjustOf, checkValue, withAdjust, isNeutral, KEYS, RANGES, NEUTRAL } from './picture-adjust.js';   // MW.87
 import { adjustViewports } from './viewport-adjust.js';   // MW.87
+import { loadPsd, placePsd, psdPageSize, PSD_NAME } from './psd-cad.js';   // MW.1344 (PSDOUT is registered there)
 import { insertMatrix, mApply } from './geom.js';
 import { layerForNew } from './kind-layers.js';   // MW.71
 import { mmPerUnit, unitWord } from './blockcopy.js';   // 0.10 BK.8: a picture's remembered width is kept in mm
-import { placePastedPicture, readAreaClip, areaTakesPaste, areaSize, areaPlacement, areaBytes } from './pastepic.js';
+import { placePastedPicture, placeEmbeddedPicture, EMBED_MAX_PIXELS, readAreaClip, areaTakesPaste, areaSize, areaPlacement, areaBytes } from './pastepic.js';
 
 const def = commandRegistry.add, opt = commandRegistry.option;
 const isPicture = (doc, e) => e && e.type === 'insert' && !!pictureFrame(doc.blocks.get(e.block));
@@ -39,11 +44,28 @@ async function pickFiles(c, multiple) {
   return (await c.host.pickPictures({ multiple })) || [];
 }
 
+/** MW.1401: a picture brought from another drawing is offered beside "a file" → { name, bytes } | null (a file) | false (stop). */
+async function pickBrought(c) {
+  const brought = [...picturesOf(c.doc).values()].filter((p) => p.fromContent).slice(0, 30);
+  if (!brought.length) return null;
+  const k = await c.keyword(t('content.pic.which'), { options: [opt('F', t('content.pic.opt.file')), ...brought.map((p, i) => opt(String(i + 1), p.name))], default: 'F' });
+  const o = k?.option ?? k;
+  if (!o) return false;
+  return brought[+o - 1] || null;
+}
+
 def('IMAGEATTACH', ['IAT', 'IMAGEATT'], async (c) => {
-  const [f] = await pickFiles(c, false);
+  const dropped = c.host.droppedPictures; c.host.droppedPictures = null;   // MW.1520: a JPEG 2000 file dropped on the drawing
+  const had = dropped ? null : await pickBrought(c);
+  if (had === false) return;
+  // several may be chosen: the picture, and beside a JPEG 2000 file its world file and .prj
+  const picked = dropped || (had ? [{ name: had.name, bytes: had.bytes, ...(had.blob ? { file: had.blob, info: { w: had.w, h: had.h } } : {}) }] : await pickFiles(c, true));
+  const f = picked.find((x) => !SIDECAR_EXT.test(x.name));
   if (!f) return;
-  const rec = addPicture(c.doc, f.name, f.bytes);
+  if (!f.file && PSD_NAME.test(f.name)) return attachPsd(c, f);   // MW.1344: a layered picture file: a picture a layer, or one
+  const rec = had || addPicture(c.doc, f.name, f.bytes, f.file ? f : null);
   if (rec.error) { c.print(rec.error); return; }
+  if (rec.mime === 'image/jp2' || JP2_EXT.test(rec.name)) return attachJp2(c, rec, sidecarsFor(rec.name, picked));
   const at = await c.point(t('pic.prompt.corner', { file: rec.name }));
   if (!at || at.option) return;
   // 0.10 BK.8 (units on import): a picture has no units; the width typed here IS the question. The width given to this file before is
@@ -64,6 +86,122 @@ def('IMAGEATTACH', ['IAT', 'IMAGEATT'], async (c) => {
   });
   c.print(t('pic.attached', { file: rec.name, w: rec.w, h: rec.h }));
 }, { help: () => t('pic.help.attach') });
+
+const fmt9 = (v) => String(+v.toFixed(3));
+
+/** MW.1520: pixels as an embedded picture takes them: no more than it holds, see-through parts on white. */
+function embeddable(raster) {
+  let img = raster;
+  if (img.w * img.h > EMBED_MAX_PIXELS) {
+    const k = Math.sqrt(EMBED_MAX_PIXELS / (img.w * img.h));
+    img = shrink(img, Math.max(1, Math.floor(img.w * k)), Math.max(1, Math.floor(img.h * k)));
+  }
+  if (!img.alpha) return { w: img.w, h: img.h, rgb: img.rgb };
+  const rgb = new Uint8Array(img.w * img.h * 3);
+  for (let k = 0; k < img.w * img.h; k++) for (let i = 0; i < 3; i++) rgb[k * 3 + i] = Math.round((img.rgb[k * 3 + i] * img.alpha[k] + 255 * (255 - img.alpha[k])) / 255);
+  return { w: img.w, h: img.h, rgb };
+}
+
+/** MW.1520: the file's own place in this drawing → { pl, fields } when there is one the person can take, else null (why is said). */
+async function jp2Location(c, rec, side) {
+  const P = await import('./jp2-place.js');
+  try { await c.host.maps?.ensure(); } catch { /* without the list a system is not named */ }
+  const loc = P.findLocation(rec.bytes, side);
+  if (!loc) return null;
+  if (loc.error) { c.print(t('jp2.geo.unread', { file: rec.name, why: loc.error })); return null; }
+  let drawing = null;
+  if (c.doc.meta.geo?.crs) {
+    drawing = c.host.maps?.crs() || null;
+    if (!drawing) { c.print(t('jp2.geo.nodrawingsystem', { file: rec.name })); return null; }
+  }
+  const nameOf = (x, code) => x?.name || (code ? 'EPSG:' + code : t('jp2.geo.unknown'));
+  const pl = P.placeInDrawing(loc, rec.w, rec.h, drawing);
+  if (pl.error) { c.print(t(pl.error === 'shear' ? 'jp2.geo.shear' : 'jp2.geo.systems', { file: rec.name, from: nameOf(loc.crs, loc.code), to: nameOf(drawing, drawing?.code) })); return null; }
+  const note = pl.note ? t('jp2.geo.' + pl.note, { file: rec.name, from: nameOf(loc.crs, loc.code), to: nameOf(drawing, drawing?.code) }) : '';
+  return { pl, fields: P.picFields(pl), note };
+}
+
+/** MW.1520: a JPEG 2000 picture: linked or embedded; at the place the file carries, else by corner, width and angle. */
+async function attachJp2(c, rec, side) {
+  await rec.decoding;
+  if (rec.failed) c.print(t('jp2.failed', { file: rec.name, why: rec.failed }));
+  else if (rec.shown) c.print(t('jp2.reduced', { file: rec.name, w: rec.w, h: rec.h, sw: rec.shown.w, sh: rec.shown.h }));
+  let embed = false;
+  if (!rec.failed) {
+    const k = await c.keyword(t('jp2.prompt.keep'), { options: [opt('L', t('jp2.opt.link')), opt('E', t('jp2.opt.embed'))], default: 'L' });
+    const o = k?.option ?? k;
+    if (!o) return;
+    embed = o === 'E';
+  }
+  const found = await jp2Location(c, rec, side);
+  let at = null, fields = null, rot = 0;
+  if (found) {
+    const k = await c.keyword(t('jp2.geo.ask', { file: rec.name }), { options: [opt('A', t('jp2.geo.opt.there')), opt('P', t('jp2.geo.opt.pick'))], default: 'A' });
+    const o = k?.option ?? k;
+    if (!o) return;
+    if (o === 'A') {
+      at = { x: found.pl.x, y: found.pl.y };
+      ({ rot, ...fields } = found.fields);
+    }
+  }
+  const located = !!at;
+  if (!at) {
+    at = await c.point(t('pic.prompt.corner', { file: rec.name }));
+    if (!at || at.option) return;
+    const width = await c.distance(t('pic.prompt.width', { w: rec.w, h: rec.h }), { base: at, default: rec.w });
+    const W = typeof width === 'number' && width > 0 ? width : rec.w;
+    const ang = await c.angle(t('pic.prompt.angle'), { base: at, default: 0 });
+    rot = typeof ang === 'number' ? ang : 0;
+    fields = { ux: W / rec.w, uy: 0, vx: 0, vy: W / rec.w };
+  }
+  // an embedded picture keeps one scale both ways: pixels that are not square (or mirrored) stay linked
+  if (embed && !(fields.vy > 0 && Math.abs(fields.vy - fields.ux) <= fields.ux / 1000 && Math.abs(fields.vx) <= fields.ux / 1000)) {
+    c.print(t('jp2.embed.shape', { file: rec.name }));
+    embed = false;
+  }
+  if (embed) {
+    const img = embeddable(rec.raster);
+    const r = placeEmbeddedPicture(c.doc, img, { at, width: fields.ux * rec.w, rot, layer: layerForNew(c.doc, 'picture'), label: 'IMAGEATTACH' });
+    if (r.error) { c.print(t(r.error)); return; }
+    c.print(t('jp2.embedded', { file: rec.name, w: img.w, h: img.h }));
+  } else {
+    const name = freePictureName(c.doc);
+    c.doc.change('IMAGEATTACH', () => {
+      c.doc.defineBlock(pictureBlock(name, { file: rec.name, x: 0, y: 0, ...fields, w: rec.w, h: rec.h }));
+      c.doc.add({ type: 'insert', layer: layerForNew(c.doc, 'picture'), color: null, block: name, x: at.x, y: at.y, sx: 1, sy: 1, rot });
+    });
+    c.print(t('pic.attached', { file: rec.name, w: rec.w, h: rec.h }));
+  }
+  if (located) {
+    if (found.note) c.print(found.note);
+    c.print(t('jp2.geo.placed', { x: fmt9(at.x), y: fmt9(at.y), w: fmt9(fields.ux * rec.w), h: fmt9(Math.abs(fields.vy) * rec.h) }));
+  }
+  c.host.redraw?.();
+}
+
+/** MW.1344: IMAGEATTACH with a layered picture file: each layer or one picture, the page's lower-left corner, width and angle. */
+async function attachPsd(c, f) {
+  let psd;
+  try { psd = await loadPsd(f.bytes); } catch (err) { c.print(t('app.open.failed', { file: f.name, why: err.message })); return; }
+  let one = false;
+  if (psd.layers.length > 1) {
+    const k = await c.keyword(t('psd.prompt.how', { n: psd.layers.length }), { options: [opt('L', t('psd.ask.layers')), opt('O', t('psd.ask.one'))], default: 'L' });
+    const o = k?.option ?? k;
+    if (!o) return;
+    one = o === 'O';
+  }
+  const at = await c.point(t('pic.prompt.corner', { file: f.name }));
+  if (!at || at.option) return;
+  const offer = Number(psdPageSize(c.doc, psd).w.toPrecision(9));
+  const width = await c.distance(t('psd.prompt.width', { w: psd.width, h: psd.height, width: offer }), { base: at, default: offer });
+  const ang = await c.angle(t('pic.prompt.angle'), { base: at, default: 0 });
+  try {
+    const r = await placePsd(c.doc, psd, { name: f.name, at, width: typeof width === 'number' && width > 0 ? width : offer, rot: typeof ang === 'number' ? ang : 0, one });
+    c.print(t('psd.placed', { file: f.name, n: r.ids.length, w: psd.width, h: psd.height }));
+    for (const n of r.notes) c.print('  ' + n);
+    c.host.redraw?.();
+  } catch (err) { c.print(t('app.open.failed', { file: f.name, why: err.message })); }
+}
 
 def('IMAGE', ['IM'], async (c) => {
   const used = new Map();   // key → [file as the drawing names it]
@@ -94,9 +232,18 @@ def('IMAGE', ['IM'], async (c) => {
   }
   if (n) { c.doc.pictureVersion = (c.doc.pictureVersion || 0) + 1; c.host.redraw?.(); }
   c.print(t('pic.added', { n }));
+  for (const line of await jp2Notes(c.doc)) c.print(line);   // MW.1520
   const left = missingPictures(c.doc);
   if (left.length) c.print(t('pic.open.still', { n: left.length, list: left.slice(0, 8).map((f) => f.split(/[\\/]/).pop()).join(', ') }));
 }, { noRepeat: true, help: () => t('pic.help.image') });
+
+// MW.1432: how much memory the tiles of large pictures may take (this browser's setting, not the drawing's)
+def('IMAGECACHE', [], async (c) => {
+  const now = cacheLimitMB();
+  const v = await c.number(t('pic.cache.prompt', { mb: now, min: MIN_CACHE_MB, max: MAX_CACHE_MB }), { default: now });
+  if (typeof v !== 'number') return;
+  c.print(t('pic.cache.set', { mb: setCacheLimitMB(v) }));
+}, { help: () => t('pic.help.cache') });
 
 def('IMAGECLIP', ['ICL'], async (c) => {
   // one picture already selected is the one to clip (the object menu's Clip); else it is picked

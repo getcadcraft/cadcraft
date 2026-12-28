@@ -154,6 +154,9 @@ export class RoomRun {
       if (f.inlet) {
         const A = cells.length * cm * cm, V = f.flowLps / 1000 / A, uL = V * dt / cm;
         const wSup = ratio(f.T, f.rh, S.p) * 1000;
+        // FX.1355: where the air of this face starts (mm, a sample of its cells' centres), for streamlines
+        const g = this.grid, every = Math.max(1, Math.ceil(cells.length / 24));
+        for (let n = 0; n < cells.length; n += every) { const [i, j, k] = this._ijk(cells[n]); (this.seeds ||= []).push([g.x0 + (i + 0.5) * g.cell, g.y0 + (j + 0.5) * g.cell, (k - 0.5) * g.cell]); }
         for (const id of cells) { const [i, j, k] = this._ijk(id); s.setFlag(i, j, k, FLAG.INLET, { u: f.dir[0] * uL, v: f.dir[1] * uL, w: f.dir[2] * uL, T: f.T - S.start.T, H: wSup }); }
         this.inlets.push({ name: f.name, cells: cells.length, areaM2: A, speed: V, flowLps: f.flowLps, T: f.T, rh: f.rh, w: wSup, dir: f.dir, ids: cells });
         if (Math.abs(A - f.faceM2) / f.faceM2 > 0.5) warnings.push({ key: 'roomair.warn.facearea', vars: { name: f.name, grid: +A.toFixed(3), face: +f.faceM2.toFixed(3) } });
@@ -323,12 +326,13 @@ export class RoomRun {
       grid: { ...this.grid }, lattice: { ...this.lattice }, steps: this.steps, time: this.steps * this.lattice.dt, planned: S.seconds, history: this.history.slice(),
       inlets: this.inlets.map((x) => ({ ...x })), outlets: this.outlets.map((o) => ({ name: o.name, cells: o.cells.length, flowLps: o.flowLps, measuredLps: o.measuredLps })),
       flows: { supplyLps, inLps, returnTypedLps: this.outlets.reduce((a, x) => a + (x.flowLps || 0), 0), outLps: out * 1000 }, heatW: this.heatW, moistureGph: this.moistGph,
-      exhaust, zone, fields, start: { ...S.start, w: this.w0 }, settling, settlingOver, poly: S.poly.map((p) => [...p]), height: S.height,
+      seeds: (this.seeds || []).map((q) => [...q]), exhaust, zone, fields, start: { ...S.start, w: this.w0 }, settling, settlingOver, poly: S.poly.map((p) => [...p]), height: S.height,
       memoryBytes: s.memoryBytes() + this.air.byteLength,
     };
     r.at = (x, y, z, q = 'speed') => valueAt(r, x, y, z, q);
     r.section = (o) => section(r, o);
     r.line = (o) => line(r, o);
+    r.streamlines = (o) => streamlines(r, o);
     return r;
   }
 }
@@ -353,6 +357,27 @@ export function section(r, { axis = 'z', at = 1100, q = 'speed' } = {}) {
   const values = new Float32Array(cols * rows); let min = Infinity, max = -Infinity;
   for (let v = 0; v < rows; v++) for (let u = 0; u < cols; u++) { const x = get(u, v); values[u + cols * v] = x; if (x === x) { if (x < min) min = x; if (x > max) max = x; } }
   return { cols, rows, values, origin, cell: c, axis, at, q, min, max };
+}
+/**
+ * FX.1355: paths the air takes through the (steady) result, from the supply faces and from a few points at 1.1 m: midpoint steps of half a cell along the
+ * velocity → [[[x, y, z (mm), speed m/s]…]…]. A path ends where it leaves the air, where the air is nearly still, or after maxPoints.
+ */
+export function streamlines(r, { maxPoints = 240, still = 0.005 } = {}) {
+  const { nx, ny, cell: c, x0, y0 } = r.grid, seeds = [...(r.seeds || [])];
+  for (let j = 1; j < 6; j++) for (let i = 1; i < 6; i++) seeds.push([x0 + (i / 6) * nx * c, y0 + (j / 6) * ny * c, 1100]);
+  const vel = (x, y, z) => { const id = cellOf(r, x, y, z); if (id < 0) return null; const u = r.fields.ux[id], v = r.fields.uy[id], w = r.fields.uz[id], s = Math.hypot(u, v, w); return s >= still ? [u, v, w, s] : null; };
+  const out = [];
+  for (const p of seeds) {
+    let [x, y, z] = p; const path = [];
+    for (let n = 0; n < maxPoints; n++) {
+      const a = vel(x, y, z); if (!a) break;
+      path.push([x, y, z, a[3]]);
+      const h = c / 2, b = vel(x + (a[0] / a[3]) * h / 2, y + (a[1] / a[3]) * h / 2, z + (a[2] / a[3]) * h / 2) || a;
+      x += (b[0] / b[3]) * h; y += (b[1] / b[3]) * h; z += (b[2] / b[3]) * h;
+    }
+    if (path.length > 2) out.push(path);
+  }
+  return out;
 }
 /** Values along a straight line of the grid: { along: 'z' | 'x' | 'y', x?, y?, z? (mm, the other two), q } → [[s mm, value]…] at the air cells' centres. */
 export function line(r, { along = 'z', x = 0, y = 0, z = 1100, q = 'speed' } = {}) {

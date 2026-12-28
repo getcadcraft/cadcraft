@@ -21,10 +21,13 @@
  * (switch to the 3D tab, loading it the first time), saveBlob(name, data, mime) (a download).
  */
 
+import { mmul } from './m3d/vec.js';   // MW.1528
 import { outline2d, makePrism, makeBox, makeCylinder, makeWedge, solidsOf, STYLES } from './model3d.js';
 import { t } from './i18n.js';
 import { makeTapered, makeRevolved, makeSwept } from './shapes3d.js';
 import * as G from './geom.js';
+import { installSolid } from './solid-cmd.js';
+import { hooks as boundaryCutHooks } from './boundarycut.js';
 
 const fmt = (n) => (Math.abs(n) < 1e-10 ? '0' : Number(n.toFixed(4)).toString());
 const in3d = (c) => !!c.host.ws3d?.active;
@@ -39,9 +42,11 @@ async function need3d(c) {
 function volumeText(m3, iids) {
   const k = m3.k, s = solidsOf(m3).filter((x) => iids.includes(x.iid));
   const v = s.reduce((a, x) => a + (x.volume || 0), 0) / (k * k * k);
-  return t('cmd3d.volume', { n: v, v: fmt(v) });
+  return t(s.some((x) => x.curve) ? 'cmd3d.volume.curve' : 'cmd3d.volume', { n: v, v: fmt(v) });
 }
 
+import { stylesOf, findStyle, userKey, setCurrent } from './vstyles.js';
+import { installVstyle } from './vstyle-cmd.js';
 export function install3d(def, opt, lookup) {
   /** A height: typed (drawing units, negative = down) or, on the 3D tab, picked along Z. null = Enter. */
   async function askHeight(c, rings, z0, label = t('cmd3d.specify_height'), options = []) {
@@ -64,9 +69,9 @@ export function install3d(def, opt, lookup) {
       for (;;) {
         const v = await c.string(prompt, { raw: true, ws: 'tool' });
         if (v && v.done3d) return true;
-        const t = String(v ?? '').trim();
-        if (!t) return false;
-        if (!ws.value(t, { angle })) c.print(angle ? t('cmd3d.type_angle_degrees_click') : 'Type a distance (drawing units), <dx,dy,dz>, or click.');
+        const typed = String(v ?? '').trim();   // not `t`: that is the words function used below
+        if (!typed) return false;
+        if (!ws.value(typed, { angle })) c.print(angle ? t('cmd3d.type_angle_degrees_click') : 'Type a distance (drawing units), <dx,dy,dz>, or click.');
         if (ws.consumeDone()) return true;
       }
     } finally { ws.end(); }
@@ -75,14 +80,15 @@ export function install3d(def, opt, lookup) {
   async function select3d(c, ws, what) {
     if (ws.th.sel.length) return true;
     ws.tools.set('select');
+    let all = false;
     for (;;) {
       const v = await c.string(t('cmd3d.select_in_3d', { what }), { raw: true, ws: 'tool' });
       if (v && v.done3d) continue;
       if (!String(v ?? '').trim()) break;
-      if (String(v).trim().toUpperCase() === 'ALL') { c.print(ws.selectAll() + ' found'); continue; }
+      if (String(v).trim().toUpperCase() === 'ALL') { c.print(ws.selectAll() + ' found'); all = true; continue; }
     }
     if (!ws.th.sel.length) { c.print(t('cmd3d.nothing_selected')); return false; }
-    return true;
+    return all ? 'all' : true;
   }
 
   // ---- making solids ----
@@ -93,7 +99,7 @@ export function install3d(def, opt, lookup) {
       const e = c.doc.get(id);
       if (!e) continue;
       const o = outline2d(e);
-      if (o.error) c.print(o.error); else shapes.push({ id, ring: o.pts });
+      if (o.error) c.print(o.error); else shapes.push({ id, ring: o.pts, circle: e.type === 'circle' });
     }
     if (!shapes.length) { c.print(t('cmd3d.extrude.nothing_extrude_pick_closed')); return; }
     if (!c.doc.inModel) { c.print(t('cmd3d.extrude.extrude_works_model_model')); return; }
@@ -118,7 +124,7 @@ export function install3d(def, opt, lookup) {
       m3.change('Extrude', (m) => {
         for (const s of shapes) {
           const ring = s.ring.map(([x, y]) => [x * k, y * k]);
-          try { made.push({ id: s.id, iid: taper ? makeTapered(m, ring, 0, h * k, taper * Math.PI / 180) : makePrism(m, ring, 0, h * k, 'Extrusion') }); } catch (err) { failed.push(err.message); }
+          try { made.push({ id: s.id, iid: taper ? makeTapered(m, ring, 0, h * k, taper * Math.PI / 180) : makePrism(m, ring, 0, h * k, 'Extrusion', s.circle) }); } catch (err) { failed.push(err.message); }
         }
       });
       if (del) for (const s of made) c.doc.remove(s.id);
@@ -188,11 +194,11 @@ export function install3d(def, opt, lookup) {
     const shapes = await closedShapes(c, t('cmd.revolve.select'));
     if (!shapes) return;
     c.host.setSelection(new Set(shapes.map((s) => s.id)));
-    const a0 = await c.point(t('cmd.revolve.axis1'), { options: [opt('X', t('opt.xaxis')), opt('Y', t('opt.yaxis'))] });
+    const a0 = await c.point(t('cmd.revolve.axis'), { options: [opt('X', t('cmd.revolve.xaxis')), opt('Y', t('cmd.revolve.yaxis'))] });
     if (!a0) return;
     let a, b;
-    if (a0.option === 'X') { a = { x: 0, y: 0 }; b = { x: 1, y: 0 }; }
-    else if (a0.option === 'Y') { a = { x: 0, y: 0 }; b = { x: 0, y: 1 }; }
+    if (a0.option === 'X') { a = { x: 0, y: 0 }; b = { x: 1, y: 0 }; c.print(t('cmd.revolve.about_x')); }   // s-3341: say which line this is
+    else if (a0.option === 'Y') { a = { x: 0, y: 0 }; b = { x: 0, y: 1 }; c.print(t('cmd.revolve.about_y')); }
     else {
       a = a0;
       c.preview((cur) => [{ type: 'line', x1: a.x, y1: a.y, x2: cur.x, y2: cur.y }]);
@@ -302,10 +308,14 @@ export function install3d(def, opt, lookup) {
   def('VSCURRENT', ['VS', 'SHADEMODE'], async (c) => {
     const ws = await need3d(c);
     if (!ws) return;
-    const v = await c.keyword(t('cmd3d.vscurrent.visual_style'), { options: VS_OPTS });
+    // MW.1373: the drawing's own styles after the ready ones, by name
+    const own = stylesOf(c.doc);
+    const v = await c.keyword(t('cmd3d.vscurrent.visual_style'), { options: [...VS_OPTS, ...own.map((s) => opt(userKey(s.name), s.name))], accept: (s) => (findStyle(c.doc, s) ? userKey(findStyle(c.doc, s).name) : null) });
     if (!v || !v.option) return;
-    ws.setStyle(VS_KEYS[v.option]);
-    c.print(t('cmd3d.vscurrent.set', { style: STYLES[VS_KEYS[v.option]].label }));
+    const key = v.option === '_typed' ? v.value : VS_KEYS[v.option] || v.option;
+    if (c.doc.meta.visualStyles) setCurrent(c.doc, key);   // a drawing with its own styles remembers the current one
+    if (!ws.setStyle(key)) return;
+    c.print(t('cmd3d.vscurrent.set', { style: ws.styleLabel() }));
   }, { help: t('cmd3d.vscurrent.visual_style_3d_view') });
 
   // ---- booleans (0.4 C12; boolean3d.js + manifold-3d, loaded the first time) ----
@@ -422,6 +432,20 @@ export function install3d(def, opt, lookup) {
     if (!(await select3d(c, ws, t('cmd3d.edit3d.what_rotate')))) return;
     if (await drive(c, ws, 'rotate', t('cmd3d.edit3d.click_center_face_turn'), { angle: true })) c.print(t('cmd3d.edit3d.rotated'));
   });
+  // MW.1528: SCALE on the 3D tab scales the selected solids about a base point (dimensions tied to them measure again)
+  wrap('SCALE', async (c, ws) => {
+    if (ws.th.path.length) { ws.th.path = []; ws.th.sel = []; }
+    if (!(await select3d(c, ws, t('cmd3d.edit3d.what_scale')))) return;
+    const ids = ws.th.sel.filter((s) => s.t === 'i').map((s) => s.id);
+    if (!ids.length) { c.print(t('cmd.bool.solids')); return; }
+    const base = await c.point(t('cmd.stretch.base'));
+    const f = await c.distance(t('cmd.scale.specify_scale_factor'), { base });
+    if (!(f > 0)) return;
+    const m3 = c.doc.model3d, at = [base.x, base.y, base.z || 0].map((v) => v * m3.k);
+    const S = [f, 0, 0, 0, 0, f, 0, 0, 0, 0, f, 0, at[0] * (1 - f), at[1] * (1 - f), at[2] * (1 - f), 1];
+    m3.change('Scale', (m) => { for (const id of ids) { const i = m.root.insts.get(id); if (i) i.m = mmul(S, i.m); } });
+    c.print(t('cmd3d.edit3d.scaled'));
+  });
   wrap('ERASE', async (c, ws) => {
     if (!(await select3d(c, ws, t('cmd3d.edit3d.what_erase')))) return;
     const n = ws.eraseSel();
@@ -438,4 +462,9 @@ export function install3d(def, opt, lookup) {
   for (const name of ['COPYCLIP', 'CUTCLIP', 'COPYBASE', 'CUTBASE', 'PASTECLIP', 'PASTEORIG', 'DUPLICATE']) {
     wrap(name, async (c) => { c.print(t('cmd3d.edit3d.clipboard_2d', { name })); });
   }
+
+  // IMPRINT, XEDGES, SOLIDEDIT (MW.1361, solid-cmd.js); after the wraps, so SOLIDEDIT leads to the 3D MOVE and ERASE
+  installSolid(def, opt, lookup, { need3d, drive, select3d });
+  boundaryCutHooks.select3d = select3d;   // BOUNDARYCUT's solids on the 3D tab
+  installVstyle(def, opt);   // MW.1373: VISUALSTYLES, -VISUALSTYLES, VSSAVE
 }

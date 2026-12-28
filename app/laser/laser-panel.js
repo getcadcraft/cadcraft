@@ -23,6 +23,10 @@
  *     draws the found place itself)
  *     mark({ box, places } | null)                             optional (MW.143): zoom the app's own drawing to a found place and mark it
  *                                                              (millimetres, as input()); null takes the mark away
+ *     checkFiles { accept, read(file) → Promise<[{ label?, shapes?, thickness?, why?, reason?, notes? }]> }   optional (MW.1176): the Cut check's
+ *                                                              "Check files…": one item for each thing in the file (a STEP body; a DXF is one). shapes as
+ *                                                              input() (millimetres) when it can be checked, else why ('not-plate' | 'bent' | 'empty') or
+ *                                                              reason (the reader's own words). Reading never changes the open drawing or part.
  *     serial → navigator.serial (optional; absent = no Connect button)
  *     (the "Line up with a print" block, MW.104, needs nothing more: the two marks are picked on the preview from input().shapes or typed in drawing units (input().mmPer, else mm);
  *     optional (MW.104): drawMarks(points [[x, y] mm], size mm, inside(layerName)) → layerName: draws a cross at each point on a layer of its own, one undo step with whatever `inside` changes; without it no button
@@ -49,10 +53,11 @@ import { flatten, nearestOnLoop, startTangent, rotateTo, orient } from './laser-
 import { gcode, gcodeLines, frameLines } from './laser-gcode.js';
 import { GrblLink } from './laser-serial.js';
 import { CONTROLLERS, FORMS, formOf, canDo, topPower } from './laser-controllers.js';   // MW.425
-import { cleanGrid, gridJob } from './laser-testgrid.js';
+import { cleanGrid, gridJob, kerfFromSlot, kerfSlotWidths } from './laser-testgrid.js';
 import { mmPerTurnFromTest } from './laser-rotary.js';
 import { plasmaProblems, plasmaBlocks } from './laser-plasma.js';
-import { LIMITS, cutCheck, cutLayers, cleanRules, limitMm, rulesToFile, rulesFromFile, toCsv } from './laser-check.js';
+import { STARTERS, starterRules } from './laser-rule-starters.js';
+import { BEND_LIMITS, BEND_PLUS_R, bendCheck, LIMITS, MAX_KERF, cutCheck, cutLayers, cleanRules, limitMm, rulesToFile, rulesFromFile, toCsv, filesCsv } from './laser-check.js';
 import { fullVtext, sentTexts, makeBatch, planBatch, parseCsv, namesIn, serialText, formatDate, formatTime, DATE_FORMATS, TIME_FORMATS, CAPS } from './laser-vartext.js';   // MW.383
 import { PLASMA_STARTS, cleanPresets, presetOf, applyPreset, toFile, fromFile, findName, addPreset, mergeImport, conflicts } from './laser-presets.js';
 
@@ -94,7 +99,8 @@ export function laserPanel(host) {
   };
   const keyOf = (job) => host.version() + '|' + JSON.stringify(job);
   // ---- test grid (MW.29): a job of its own, in place of the drawing's job while the block is open ----
-  const tg = { on: false, kind: 'material', f: {}, srow: '', scol: '', sname: '', msg: '' };
+  const tg = { on: false, kind: 'material', f: {}, srow: '', scol: '', sname: '', msg: '', slot: '', cut: '', also: false, kmsg: '' };
+  const usedPreset = new Map();                          // MW.1796: 'layer#operation' → the setting last applied or saved there (this panel only)
   const gridSpec = () => cleanGrid({ ...tg.f, kind: tg.kind });
   const gridNow = () => gridJob(gridSpec(), cleanJob(host.job()).machine);
   function planNow() {
@@ -152,7 +158,7 @@ export function laserPanel(host) {
             el('input', { type: 'checkbox', checked: ticked.has(l.name), 'data-lp': 'tick', 'aria-label': t('laser.tick', { layer: l.name }), onchange: (e) => { if (e.target.checked) ticked.add(l.name); else ticked.delete(l.name); again(); } }),
             el('span', {}, l.name),
             el('button', { type: 'button', className: C.btn + ' lp-dots', 'data-lp': 'layer-menu', 'aria-haspopup': 'menu', 'aria-label': t('laser.layer-menu', { layer: l.name }), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); openLayerMenu(l.name, r.left, r.bottom); } }, '⋯'))),
-          el('td', {}, sel(l.mode, modes.map((m) => [m, t('laser.mode-' + m)]), (v) => { if (l.more && (v === 'off' || v === 'image')) opNoteNext = { [l.name]: true }; change(label, (x) => { const d = DEFAULTS[v]; const keep = x.layers[i]; x.layers[i] = { name: keep.name, mode: v, ...d, power: keep.mode === 'off' ? d.power : keep.power, speed: keep.mode === 'off' ? d.speed : keep.speed, passes: keep.passes, ...(keep.more ? { more: keep.more, together: keep.together } : {}) }; }); }, { 'data-lp': 'mode', 'aria-label': t('laser.col-mode') })),
+          el('td', {}, sel(l.mode, modes.map((m) => [m, t('laser.mode-' + m)]), (v) => { if (l.more && (v === 'off' || v === 'image')) opNoteNext = { [l.name]: true }; change(label, (x) => { const d = DEFAULTS[v]; const keep = x.layers[i]; if (keep.mode === 'off' && keep.kept?.mode === v) { x.layers[i] = { name: keep.name, ...keep.kept }; return; } x.layers[i] = { name: keep.name, mode: v, ...d, power: keep.mode === 'off' ? d.power : keep.power, speed: keep.mode === 'off' ? d.speed : keep.speed, passes: keep.passes, ...(keep.more ? { more: keep.more, together: keep.together } : {}) }; }); }, { 'data-lp': 'mode', 'aria-label': t('laser.col-mode') })),
           l.mode === 'off' ? el('td', { colSpan: 3 }, note(t('laser.not-sent'))) : [
             pl ? td('–', true) : el('td', {}, num(l.power, (v) => set(label, 'power', v), { 'data-lp': 'power', 'aria-label': t('laser.col-power') })),
             el('td', {}, num(l.speed, (v) => set(label, 'speed', v), { 'data-lp': 'speed', 'aria-label': t('laser.col-speed') })),
@@ -345,7 +351,7 @@ export function laserPanel(host) {
         btn(t('laser.op-up'), () => moveOp(i, k + 1, -1), { 'data-lp': 'op-up', 'aria-label': t('laser.op-up') + ': ' + aria }),
         btn(t('laser.op-down'), () => moveOp(i, k + 1, 1), { 'data-lp': 'op-down', disabled: k + 2 >= total, 'aria-label': t('laser.op-down') + ': ' + aria }),
         btn(t('laser.op-remove'), () => change(t('laser.undo-op-remove'), (x) => { x.layers[i].more.splice(k, 1); if (!x.layers[i].more.length) { delete x.layers[i].more; delete x.layers[i].together; } }), { 'data-lp': 'op-remove', 'aria-label': t('laser.op-remove') + ': ' + aria }),
-        hasPresets ? presetPick(o, (p) => change(t('laser.undo-preset', { name: p.name }), (x) => { const { name, ...v } = applyPreset({ name: 'x', ...x.layers[i].more[k] }, p); x.layers[i].more[k] = v; }), aria) : null))));
+        hasPresets ? presetPick(o, (p) => change(t('laser.undo-preset', { name: p.name }), (x) => { const { name, ...v } = applyPreset({ name: 'x', ...x.layers[i].more[k] }, p); x.layers[i].more[k] = v; usedPreset.set(l.name + '#' + (k + 1), p.name); }), aria) : null))));
       if (current().machine.zAxis) rows.push(zRow(o, i, k));
     });
     const full = more.length >= MAX_MORE;
@@ -511,7 +517,7 @@ export function laserPanel(host) {
   function gridBlock() {
     const { grid: g } = planNow();
     const spec = gridSpec(), m = g.job.machine;
-    const tx = (k, label) => field(label, el('input', { type: 'text', inputMode: 'decimal', className: C.input + ' lp-num', value: String(tg.f[k] ?? ''), 'data-lp-tg': k, 'aria-label': typeof label === 'string' ? label : k, onchange: (e) => { tg.f[k] = e.target.value; tg.msg = ''; again(); } }));
+    const tx = (k, label) => field(label, el('input', { type: 'text', inputMode: 'decimal', className: C.input + ' lp-num', value: String(tg.f[k] ?? ''), 'data-lp-tg': k, 'aria-label': typeof label === 'string' ? label : k, onchange: (e) => { tg.f[k] = e.target.value; tg.msg = ''; tg.kmsg = ''; again(); } }));
     const cols = tg.kind === 'material' && spec.colAxis === 'passes'
       ? [['passesMin', 'tg-passes-min'], ['passesMax', 'tg-passes-max'], ['speed', 'tg-speed']] : [['speedMin', 'tg-speed-min'], ['speedMax', 'tg-speed-max']];
     const fields = [];
@@ -533,7 +539,8 @@ export function laserPanel(host) {
     if (g.info.clamped.length) out.push(note(t('laser.tg-clamped', { names: g.info.clamped.map((k) => t('laser.' + (TG_WORD[k] || 'tg-' + k))).join(', ') }), { 'data-lp-tg-clamped': '', className: C.note + ' lp-warn' }));
     if (g.info.w > 0) out.push(note(t('laser.tg-size-note', { w: mm(g.info.w), h: mm(g.info.h), n: g.info.cells }), { 'data-lp-tg-size': '' }));
     if (g.info.w > 0 && ((m.bedW > 0 && g.info.w > m.bedW + 1e-6) || (m.bedH > 0 && g.info.h > m.bedH + 1e-6))) out.push(note(t('laser.tg-toobig', { bw: mm(m.bedW), bh: mm(m.bedH) }), { 'data-lp-tg-toobig': '', className: C.note + ' lp-warn' }));
-    if (tg.kind === 'kerf' && g.info.values.length) out.push(note(t('laser.tg-widths', { n: g.info.values.length, list: g.info.values.join(', ') }), { 'data-lp-tg-widths': '' }), note(t('laser.tg-kerf-note')));
+    if (tg.kind === 'kerf' && g.info.values.length) out.push(note(t('laser.tg-widths', { n: g.info.values.length, list: g.info.values.join(', ') }), { 'data-lp-tg-widths': '' }), note(t('laser.tg-kerf-how')));
+    if (tg.kind === 'kerf') out.push(kerfBox(spec));
     if (tg.kind === 'focus') out.push(note(spec.zBy && m.zAxis ? t('laser.tg-focus-z-note') : t('laser.tg-focus-note')));
     if (tg.kind === 'interval') out.push(note(t('laser.tg-interval-note')));
     if (tg.kind === 'material') {
@@ -561,6 +568,78 @@ export function laserPanel(host) {
     again();
   }
 
+  // ---- MW.1796: the slot that fits → the kerf of a cut of the drawing ----
+  /** The grid the slot numbers belong to: the one typed here, else the last one cut with this drawing. */
+  function kerfGridNow(spec) {
+    const typed = spec.nominal !== undefined && spec.step !== undefined;
+    const g = typed ? { nominal: spec.nominal, step: spec.step, count: spec.cols } : current().kerfGrid;
+    return g ? { ...g, typed, values: kerfSlotWidths(g.nominal, g.step, g.count) } : null;
+  }
+  /** After the kerf grid is saved or sent: its numbers are kept with the drawing, so the box works once the grid is closed. */
+  function keepKerfGrid() {
+    if (!tg.on || tg.kind !== 'kerf') return;
+    const s = gridSpec();
+    if (s.nominal === undefined || s.step === undefined) return;
+    const g = { nominal: s.nominal, step: s.step, count: s.cols };
+    if (JSON.stringify(current().kerfGrid) === JSON.stringify(g)) return;
+    change(t('laser.undo-kerf-grid'), (x) => { x.kerfGrid = g; });
+    again();
+  }
+  /** The cut operations of the drawing's layers: [{ key, name, k (0 = the layer's own), op }]. */
+  function drawingCuts() {
+    const names = new Set([...host.layers(), ...(hasTexts ? sentTexts(cleanJob(host.job()).vtext, textsNow()).map((q) => q.t.layer) : [])]);
+    return current().layers.filter((l) => names.has(l.name)).flatMap((l) => layerOps(l).map((op, k) => ({ key: l.name + '#' + k, name: l.name, k, op })).filter((c) => c.op.mode === 'cut'));
+  }
+  const cutName = (c) => (c.k ? t('laser.tg-cut-op', { layer: c.name, n: c.k + 1 }) : c.name);
+  /** My setting in use on a cut: the one last applied or saved there, else one with the same power, speed and passes. */
+  function presetInUse(c) {
+    const list = mine().filter((p) => p.mode === 'cut'), last = usedPreset.get(c.key);
+    return (last && list[findName(list, last)]) || list.find((p) => p.power === c.op.power && p.speed === c.op.speed && p.passes === c.op.passes) || null;
+  }
+  const kerfWhy = (r) => t('laser.tg-slot-' + r.why, { slot: r.slot ?? '', width: r.width ?? '', kerf: r.kerf ?? '', n: r.n ?? '' });
+  function kerfBox(spec) {
+    const grid = kerfGridNow(spec), cuts = drawingCuts();
+    const target = cuts.find((c) => c.key === tg.cut) || cuts[0] || null;
+    const preset = target && hasPresets ? presetInUse(target) : null;
+    const read = () => (tg.slot.trim() === '' ? null : kerfFromSlot(grid, tg.slot));
+    const said = (r) => (!grid ? t('laser.tg-slot-no-grid') : !r ? '' : r.ok ? t('laser.tg-slot-is', { slot: r.slot, width: r.width, kerf: r.kerf }) : kerfWhy({ ...r, n: grid.values.length }));
+    const line = note(said(read()), { 'data-lp-tg-slotsays': '', role: 'status' });
+    const apply = btn(t('laser.tg-apply'), () => applyKerf(grid, target, preset), { 'data-lp-tg': 'kerf-apply', disabled: !(read()?.ok && target) });
+    const slot = el('input', { type: 'text', inputMode: 'numeric', className: C.input + ' lp-num', value: tg.slot, 'data-lp-tg': 'slot',
+      oninput: (e) => { tg.slot = e.target.value; tg.kmsg = ''; const r = read(); line.textContent = said(r); apply.disabled = !(r?.ok && target); box.querySelector('[data-lp-tg-kmsg]')?.remove(); } });
+    const box = el('div', { 'data-lp-tg-fit': '' },
+      el('div', { className: 'lp-row' },
+        field(t('laser.tg-slot'), slot),
+        cuts.length ? field(t('laser.tg-cut'), sel(target.key, cuts.map((c) => [c.key, cutName(c)]), (v) => { tg.cut = v; tg.kmsg = ''; again(); }, { 'data-lp-tg': 'kerf-cut' })) : null,
+        preset ? check(t('laser.tg-also', { name: preset.name }), tg.also, (v) => { tg.also = v; }, { 'data-lp-tg': 'kerf-also' }) : null,
+        apply),
+      grid && !grid.typed ? note(t('laser.tg-slot-stored', { nominal: grid.nominal, step: grid.step, n: grid.count }), { 'data-lp-tg-stored': '' }) : null,
+      line,
+      !cuts.length ? note(t('laser.tg-no-cut'), { 'data-lp-tg-nocut': '' }) : null,
+      preset ? note(t('laser.tg-also-note'), { 'data-lp-tg-alsonote': '' }) : null,
+      tg.kmsg ? note(tg.kmsg, { 'data-lp-tg-kmsg': '', role: 'status' }) : null);
+    return box;
+  }
+  function applyKerf(grid, target, preset) {
+    const r = kerfFromSlot(grid, tg.slot);
+    if (!r.ok || !target) return;
+    change(t('laser.undo-kerf-slot'), (x) => {
+      const l = x.layers.find((q) => q.name === target.name);
+      (target.k ? l.more[target.k - 1] : l).kerf = r.kerf;
+      x.kerfGrid = { nominal: grid.nominal, step: grid.step, count: grid.count };
+    });
+    const out = [t('laser.tg-kerf-set', { kerf: r.kerf, layer: cutName(target) })];
+    if (target.op.kerfSide === 'none') out.push(t('laser.tg-kerf-sidenone'));
+    if (tg.also && preset) {
+      host.setPresets(addPreset(mine(), { ...preset, kerf: r.kerf }).list);
+      usedPreset.set(target.key, preset.name);
+      out.push(t('laser.tg-also-saved', { name: preset.name }));
+    }
+    tg.kmsg = out.join(' ');
+    host.print?.(tg.kmsg);
+    again();
+  }
+
   // ---- my settings ----
   function presetPick(o, apply, who) {
     const list = mine();
@@ -577,7 +656,7 @@ export function laserPanel(host) {
       rest.length ? el('optgroup', { label: t('laser.other-modes') }, ...rest.map(opt)) : null);
   }
   function presetRow(l, i) {
-    const pick = presetPick(l, (p) => change(t('laser.undo-preset', { name: p.name }), (x) => { const k = x.layers[i]; x.layers[i] = { ...applyPreset(k, p), ...(k.more ? { more: k.more, ...(k.together ? { together: true } : {}) } : {}) }; }), l.name);
+    const pick = presetPick(l, (p) => change(t('laser.undo-preset', { name: p.name }), (x) => { usedPreset.set(l.name + '#0', p.name); const k = x.layers[i]; x.layers[i] = { ...applyPreset(k, p), ...(k.more ? { more: k.more, ...(k.together ? { together: true } : {}) } : {}) }; }), l.name);
     const saving = ps.saveFor === l.name;
     return el('tr', { className: 'lp-presetrow', 'data-lp-presetrow': l.name }, el('td', { colSpan: 5 }, el('div', { className: 'lp-row' },
       pick,
@@ -594,6 +673,7 @@ export function laserPanel(host) {
     const list = mine();
     if (findName(list, p.name) >= 0 && !(await host.confirm(t('laser.p-replace', { name: p.name })))) return;
     host.setPresets(addPreset(list, p).list);
+    usedPreset.set(l.name + '#0', p.name);
     ps.saveFor = null; ps.msg = t('laser.p-saved', { name: p.name });
     host.print?.(ps.msg);
     again();
@@ -914,7 +994,8 @@ export function laserPanel(host) {
   }
   const freeName = (sets, base) => { let name = base; for (let n = 2; sets.some((q) => q.name === name); n++) name = base.slice(0, 74) + ' (' + n + ')'; return name; };
   const mm3 = (v) => String(Math.round(v * 1000) / 1000);
-  const kindRow = (f) => [t('laser.ck-kind-' + f.code), f.value === null || f.code === 'nested-deep' ? '–' : mm3(f.value), f.limit === null ? '–' : mm3(f.limit), f.layer];
+  const limitName = (k) => (BEND_LIMITS.includes(k) || k === 'kFactor' ? k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase()) : k);   // MW.1467: the word key of a bend limit
+  const kindRow = (f) => [t('laser.ck-kind-' + f.code), f.value === null || f.code === 'nested-deep' ? '–' : mm3(f.value), f.limit === null ? '–' : mm3(f.limit), f.bend ? t('laser.ck-bend-n', { n: f.bend }) : f.layer];
   function runCheck() {
     dropFindings();
     const set = setNow(), job = current();
@@ -941,17 +1022,15 @@ export function laserPanel(host) {
     dropFindings(); ck.msg = t('laser.ck-loaded', { name: last }); ck.key = checkKey();
     again();
   }
-  /** The found place close up: the cut outlines, a red box round it and a ring at each spot. */
-  function checkView() {
+  /** The found place close up: the outlines, a red box round it and a ring at each spot. */
+  function checkView(shapes, found, chosen, attrs, bendLines = []) {
     const W = 640, H = 360;
-    const cv = el('canvas', { width: W, height: H, className: 'lp-canvas', 'data-lp-ckview': '', role: 'img', 'aria-label': t('laser.ck-view') });
+    const cv = el('canvas', { width: W, height: H, className: 'lp-canvas', role: 'img', 'aria-label': t('laser.ck-view'), ...attrs });
     const ctx = cv.getContext?.('2d');
     if (!ctx) return cv;
-    const job = current(), cut = cutLayers(job.layers);
     const lines = [];
     let all = null;
-    for (const sh of host.input().shapes || []) {
-      if (!cut.has(sh.layer)) continue;
+    for (const sh of shapes) {
       for (const lp of sh.loops || []) {
         if (!Array.isArray(lp) || lp.length < 2) continue;
         const closed = sh.closed !== false, pts = flatten(lp, closed, 0.01);
@@ -959,7 +1038,7 @@ export function laserPanel(host) {
         for (const p of pts) all = all ? { x0: Math.min(all.x0, p.x), y0: Math.min(all.y0, p.y), x1: Math.max(all.x1, p.x), y1: Math.max(all.y1, p.y) } : { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
       }
     }
-    const f = ck.found[ck.sel] || null;
+    const f = found[chosen] || null;
     let b = all;
     if (f) {
       const pad = Math.max((f.box.x1 - f.box.x0) * 0.4, (f.box.y1 - f.box.y0) * 0.4, (f.limit || 0) * 3, 3);
@@ -970,12 +1049,51 @@ export function laserPanel(host) {
     const X = (x) => W / 2 + (x - (b.x0 + b.x1) / 2) * sc, Y = (y) => H / 2 - (y - (b.y0 + b.y1) / 2) * sc;
     ctx.strokeStyle = '#7a808a'; ctx.lineWidth = 1.5;
     for (const l of lines) { ctx.beginPath(); l.pts.forEach((p, i) => { if (i) ctx.lineTo(X(p.x), Y(p.y)); else ctx.moveTo(X(p.x), Y(p.y)); }); if (l.closed) ctx.closePath(); ctx.stroke(); }
+    ctx.lineWidth = 1; ctx.setLineDash([8, 3, 2, 3]);                  // MW.1467: the bend lines of a bent part
+    for (const l of bendLines) { ctx.beginPath(); ctx.moveTo(X(l.a[0]), Y(l.a[1])); ctx.lineTo(X(l.b[0]), Y(l.b[1])); ctx.stroke(); }
+    ctx.setLineDash([]);
     ctx.strokeStyle = '#d40000'; ctx.lineWidth = 2;
-    for (const g of f ? [f] : ck.found) {
+    for (const g of f ? [f] : found) {
       if (f) { ctx.setLineDash([6, 4]); ctx.strokeRect(X(g.box.x0) - 5, Y(g.box.y1) - 5, (g.box.x1 - g.box.x0) * sc + 10, (g.box.y1 - g.box.y0) * sc + 10); ctx.setLineDash([]); }
       for (const [x, y] of g.places) { ctx.beginPath(); ctx.arc(X(x), Y(y), f ? 11 : 7, 0, Math.PI * 2); ctx.stroke(); }
     }
     return cv;
+  }
+  const jobShapes = () => { const cut = cutLayers(current().layers); return (host.input().shapes || []).filter((sh) => cut.has(sh.layer)); };
+  /** MW.1467: the folded part from one corner, with the chosen place ringed. */
+  function foldedView(row, chosen) {
+    const W = 640, H = 360;
+    const cv = el('canvas', { width: W, height: H, className: 'lp-canvas', role: 'img', 'aria-label': t('laser.ck-view-folded'), 'data-lp-ckfolded': '' });
+    const ctx = cv.getContext?.('2d');
+    if (!ctx) return cv;
+    const c = Math.cos(Math.PI / 6), sn = Math.sin(Math.PI / 6);
+    const iso = (p) => [(p[0] - p[1]) * c, p[2] + (p[0] + p[1]) * sn];
+    const pts = row.edges3.flatMap((e) => e.map(iso));
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const sc = Math.min((W - 40) / Math.max(x1 - x0, 1e-6), (H - 40) / Math.max(y1 - y0, 1e-6));
+    const X = (p) => W / 2 + (p[0] - (x0 + x1) / 2) * sc, Y = (p) => H / 2 - (p[1] - (y0 + y1) / 2) * sc;
+    ctx.strokeStyle = '#7a808a'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const [a, b] of row.edges3) { const p = iso(a), q = iso(b); ctx.moveTo(X(p), Y(p)); ctx.lineTo(X(q), Y(q)); }
+    ctx.stroke();
+    const f = row.result.findings[chosen];
+    if (f) {
+      const p = iso(row.flat.at3(f.at[0], f.at[1]));
+      ctx.strokeStyle = '#d40000'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(X(p), Y(p), 13, 0, Math.PI * 2); ctx.stroke();
+    }
+    return cv;
+  }
+  function findingsTable(found, chosen, choose, attrs, rowAttr, goName) {
+    return el('div', { className: 'lp-wrap lp-ck-list' }, el('table', { className: C.table, ...attrs },
+      el('thead', {}, el('tr', {}, ...[t('laser.ck-col-kind'), t('laser.ck-col-value'), t('laser.ck-col-limit'), t('laser.col-layer')].map((h, i) => el('th', { scope: 'col', className: i === 1 || i === 2 ? 'n' : '' }, h)))),
+      el('tbody', {}, ...found.map((f, i) => {
+        const [kind, value, limit, layer] = kindRow(f);
+        return el('tr', { className: i === chosen ? 'lp-ck-sel' : '', [rowAttr]: f.code, onclick: () => choose(i) },
+          el('td', {}, el('button', { type: 'button', className: 'lp-ck-go btn-link-cc', 'data-lp': goName + i, 'aria-pressed': String(i === chosen) }, kind)),
+          td(value, true), td(limit, true), td(layer));
+      }))));
   }
   function checkResults() {
     const out = [];
@@ -983,26 +1101,135 @@ export function laserPanel(host) {
     if (!ck.found) return out;
     const st = ck.stats, set = setNow();
     out.push(note(ck.found.length ? t('laser.ck-found', { n: ck.found.length + st.more }) : t('laser.ck-clear', { n: st.outlines }), { role: 'status', 'data-lp-cksummary': '' }));
-    if (set && !LIMITS.some((k) => set[k] !== undefined)) out.push(note(t('laser.ck-no-limits'), { className: C.note + ' lp-warn', 'data-lp-cknolimits': '' }));
-    if (st.skipped.length) out.push(note(t('laser.ck-skipped', { names: st.skipped.map((k) => t('laser.ck-f-' + k)).join(', ') }), { className: C.note + ' lp-warn', 'data-lp-ckskipped': '' }));
-    if (st.more) out.push(note(t('laser.ck-more', { n: st.more }), { className: C.note + ' lp-warn' }));
+    if (set && !set.kerf && ![...LIMITS, ...BEND_LIMITS].some((k) => set[k] !== undefined)) out.push(note(t('laser.ck-no-limits'), { className: C.note + ' lp-warn', 'data-lp-cknolimits': '' }));
+    out.push(...statNotes(st));
     if (!ck.found.length) return out;
     const choose = (i) => { ck.sel = i; host.mark?.({ box: ck.found[i].box, places: ck.found[i].places }); again(); };
-    out.push(el('div', { className: 'lp-wrap lp-ck-list' }, el('table', { className: C.table, 'data-lp-cklist': '' },
-      el('thead', {}, el('tr', {}, ...[t('laser.ck-col-kind'), t('laser.ck-col-value'), t('laser.ck-col-limit'), t('laser.col-layer')].map((h, i) => el('th', { scope: 'col', className: i === 1 || i === 2 ? 'n' : '' }, h)))),
-      el('tbody', {}, ...ck.found.map((f, i) => {
-        const [kind, value, limit, layer] = kindRow(f);
-        return el('tr', { className: i === ck.sel ? 'lp-ck-sel' : '', 'data-lp-finding': f.code, onclick: () => choose(i) },
-          el('td', {}, el('button', { type: 'button', className: 'lp-ck-go btn-link-cc', 'data-lp': 'ck-row-' + i, 'aria-pressed': String(i === ck.sel) }, kind)),
-          td(value, true), td(limit, true), td(layer));
-      })))), checkView());
+    out.push(findingsTable(ck.found, ck.sel, choose, { 'data-lp-cklist': '' }, 'data-lp-finding', 'ck-row-'), checkView(jobShapes(), ck.found, ck.sel, { 'data-lp-ckview': '' }));
     return out;
+  }
+  function statNotes(st) {
+    const out = [];
+    if (st.skipped.length) out.push(note(t('laser.ck-skipped', { names: st.skipped.map((k) => t('laser.ck-f-' + limitName(k))).join(', ') }), { className: C.note + ' lp-warn', 'data-lp-ckskipped': '' }));
+    if (st.asDrawn.length) out.push(note(t('laser.ck-asdrawn', { names: st.asDrawn.join(', ') }), { 'data-lp-ckasdrawn': '' }));
+    if (st.more) out.push(note(t('laser.ck-more', { n: st.more }), { className: C.note + ' lp-warn' }));
+    return out;
+  }
+
+  // ---- check files (MW.1176): each file is read on its own and only its outlines are kept; the open drawing or part is not touched ----
+  const fl = { rows: null, open: -1, sel: -1, busy: null, stop: false, key: '', msg: '' };
+  const dropFiles = () => { if (!fl.busy) { fl.rows = null; fl.open = -1; fl.sel = -1; fl.msg = ''; } };
+  const rowName = (r) => (r.label ? r.file + ' \u2013 ' + r.label : r.file);
+  const rowWhat = (r) => (r.why ? t('laser.ck-why-' + r.why) : r.reason ? r.reason : r.flat ? t('laser.ck-files-bent', { t: mm3(r.thickness), n: r.flat.bends.length }) : r.thickness ? t('laser.ck-files-plate', { t: mm3(r.thickness) }) : t('laser.ck-files-drawing'));
+  async function checkFiles(list) {
+    const set = setNow();
+    if (fl.busy || !list.length) return;
+    if (!set) { dropFindings(); ck.msg = t('laser.ck-need-set'); ck.key = checkKey(); again(); return; }
+    Object.assign(fl, { rows: [], open: -1, sel: -1, stop: false, key: JSON.stringify(set), msg: '' });
+    let done = 0;
+    for (let i = 0; i < list.length && !fl.stop; i++) {
+      const file = list[i];
+      fl.busy = { i: i + 1, n: list.length, name: file.name };
+      again();
+      await new Promise((r) => setTimeout(r, 90));                  // let the progress line and Stop be drawn
+      let items;
+      try { items = await host.checkFiles.read(file); } catch (e) { items = [{ reason: String(e?.message || e) }]; }
+      for (const it of items.length ? items : [{ why: 'empty' }]) {
+        const row = { file: file.name, label: it.label || '', thickness: it.thickness || null, why: it.why || '', reason: it.reason || '', notes: it.notes || [], shapes: it.shapes || null, result: null };
+        try {
+          if (it.bent) {                                             // MW.1467: unfolded by the rule set's K-factor, then checked
+            row.flat = it.bent.flat(set.kFactor);
+            row.edges3 = it.bent.edges3;
+            row.shapes = [{ layer: 'CUT', loops: row.flat.loops, closed: true }];
+          }
+          if (row.shapes) row.result = cutCheck({ shapes: row.shapes }, set, { thickness: row.thickness ?? undefined });
+          if (row.flat) {
+            const b = bendCheck(row.flat, set, { thickness: row.thickness });
+            row.result.findings.push(...b.findings);
+            row.result.stats.more += b.stats.more;
+            row.result.stats.skipped = [...new Set([...row.result.stats.skipped, ...b.stats.skipped])];
+          }
+        } catch (e) { row.reason = String(e?.message || e); row.shapes = null; row.flat = null; row.result = null; }
+        fl.rows.push(row);
+      }
+      done = i + 1;
+    }
+    fl.msg = done < list.length ? t('laser.ck-files-stopped', { i: done, n: list.length }) : t('laser.ck-files-done', { n: done, m: fl.rows.reduce((a, r) => a + (r.result ? r.result.findings.length + r.result.stats.more : 0), 0) });
+    fl.busy = null;
+    host.print?.(fl.msg);
+    again();
+  }
+  function saveFilesCsv() {
+    if (!fl.rows?.length) return;
+    const rows = [];
+    for (const r of fl.rows) {
+      const found = r.result?.findings || [];
+      if (!found.length) rows.push({ file: rowName(r), kind: r.result ? t('laser.ck-files-clear') : rowWhat(r) });
+      for (const f of found) { const [kind, value, limit] = kindRow(f); rows.push({ file: rowName(r), kind, value: value === '\u2013' ? '' : value, limit: limit === '\u2013' ? '' : limit, x: mm3(f.at[0]), y: mm3(f.at[1]) }); }
+    }
+    const header = [t('laser.ck-col-file'), t('laser.ck-col-kind'), t('laser.ck-col-value'), t('laser.ck-col-limit'), t('laser.ck-col-x'), t('laser.ck-col-y')];
+    host.download('cut-check-files.csv', '\ufeff' + filesCsv(header, rows), 'text/csv');
+    host.print?.(t('laser.ck-csv-saved', { n: rows.length }));
+  }
+  function filesResults() {
+    const out = [];
+    if (fl.busy) out.push(note(t('laser.ck-files-progress', fl.busy), { role: 'status', 'data-lp-ckfprogress': '' }),
+      el('div', { className: 'lp-row' }, btn(t('laser.ck-files-stop'), () => { fl.stop = true; }, { 'data-lp': 'ck-fstop' })));
+    if (!fl.rows) return out;
+    const set = setNow();
+    if (!fl.busy && fl.key !== JSON.stringify(set)) { dropFiles(); return [note(t('laser.ck-files-stale'), { role: 'status', 'data-lp-ckfmsg': '' })]; }
+    if (fl.msg) out.push(note(fl.msg, { role: 'status', 'data-lp-ckfmsg': '' }));
+    if (!fl.rows.length) return out;
+    const openRow = (i) => { fl.open = i; fl.sel = -1; again(); };
+    out.push(el('div', { className: 'lp-wrap lp-ck-list' }, el('table', { className: C.table, 'data-lp-ckfiles': '' },
+      el('thead', {}, el('tr', {}, ...[t('laser.ck-col-file'), t('laser.ck-col-what'), t('laser.ck-col-count')].map((h, i) => el('th', { scope: 'col', className: i === 2 ? 'n' : '' }, h)))),
+      el('tbody', {}, ...fl.rows.map((r, i) => el('tr', { className: i === fl.open ? 'lp-ck-sel' : '', 'data-lp-ckfile': r.file, onclick: () => openRow(i) },
+        el('td', {}, el('button', { type: 'button', className: 'lp-ck-go btn-link-cc', 'data-lp': 'ck-file-' + i, 'aria-expanded': String(i === fl.open) }, rowName(r))),
+        td(rowWhat(r)), td(r.result ? String(r.result.findings.length + r.result.stats.more) : '\u2013', true)))))),
+      btn(t('laser.ck-csv'), saveFilesCsv, { 'data-lp': 'ck-fcsv', disabled: !!fl.busy }));
+    const r = fl.rows[fl.open];
+    if (!r) return out;
+    const box = [el('p', { className: C.note, 'data-lp-ckfname': '' }, rowName(r) + ': ' + rowWhat(r))];
+    for (const n of r.notes) box.push(note(n));
+    if (r.result) {
+      const found = r.result.findings, st = r.result.stats;
+      if (r.thickness && set?.thickness && Math.abs(set.thickness - r.thickness) > 1e-6) box.push(note(t('laser.ck-files-thickness', { file: mm3(r.thickness), set: mm3(set.thickness) }), { 'data-lp-ckfthick': '' }));
+      box.push(note(found.length ? t('laser.ck-found', { n: found.length + st.more }) : t('laser.ck-clear', { n: st.outlines })), ...statNotes(st));
+      if (found.length) box.push(findingsTable(found, fl.sel, (i) => { fl.sel = i; again(); }, { 'data-lp-ckflist': '' }, 'data-lp-ffinding', 'ck-frow-'));
+      if (r.flat) {
+        const b = r.flat.box;
+        box.push(note(t('laser.ck-files-flat', { w: mm3(b.x1 - b.x0), h: mm3(b.y1 - b.y0), k: mm3(r.flat.k) }), { 'data-lp-ckfflat': '' }));
+      }
+      box.push(checkView(r.shapes, found, fl.sel, { 'data-lp-ckfview': '' }, r.flat?.bends || []));
+      if (r.flat) box.push(foldedView(r, fl.sel));
+    }
+    out.push(el('div', { 'data-lp-ckfdetail': '' }, ...box));
+    return out;
+  }
+  // MW.1467: a rule set to start from, by process or bending, material and thickness
+  const starter = { id: '', t: 0 };
+  function starterRow() {
+    const list = STARTERS.filter((q) => q.process !== 'bend' || host.checkFiles?.bent);
+    const label = (q) => t('laser.ck-proc-' + q.process) + ', ' + t('laser.ck-mat-' + q.material);
+    const now = () => list.find((q) => q.id === starter.id) || list[0];
+    const thick = () => (now().thicknesses.includes(starter.t) ? starter.t : now().thicknesses.includes(2) ? 2 : now().thicknesses[0]);
+    const add = () => {
+      const q = now(), mm = thick(), r = ruleStore(), name = freeName(r.sets, label(q) + ', ' + mm3(mm) + ' mm');
+      keepRules([...r.sets, cleanRules({ ...starterRules(q.id, mm), name, source: t('laser.ck-typical') })], name);
+      dropFindings(); ck.key = ''; again();
+    };
+    return el('div', { className: 'lp-row', 'data-lp-ckstart': '' },
+      field(t('laser.ck-start'), sel(now().id, list.map((q) => [q.id, label(q)]), (v) => { starter.id = v; again(); }, { 'data-lp': 'ck-start' })),
+      field(t('laser.ck-start-t'), sel(String(thick()), now().thicknesses.map((v) => [String(v), mm3(v)]), (v) => { starter.t = Number(v); }, { 'data-lp': 'ck-start-t' })),
+      btn(t('laser.ck-start-add'), add, { 'data-lp': 'ck-start-add' }));
   }
   function checkBlock() {
     if (ck.key && ck.key !== checkKey()) { const had = !!ck.found; dropFindings(); ck.key = ''; if (had) ck.msg = t('laser.ck-stale'); }
     const { sets, chosen } = ruleStore();
     const set = sets.find((q) => q.name === chosen) || null;
     const results = el('div', { 'data-lp-ckresults': '' }, ...checkResults());
+    const fileResults = el('div', { 'data-lp-ckfresults': '' }, ...(host.checkFiles ? filesResults() : []));
+    const manyIn = host.checkFiles ? el('input', { type: 'file', accept: host.checkFiles.accept, multiple: true, hidden: true, 'data-lp': 'ck-many', onchange: (e) => { const list = [...(e.target.files || [])]; e.target.value = ''; checkFiles(list); } }) : null;
     const csv = btn(t('laser.ck-csv'), saveCsv, { 'data-lp': 'ck-csv', disabled: !ck.found?.length });
     // typing a limit must not redraw the panel: the button pressed next has to get its click
     const edit = (change) => {
@@ -1013,6 +1240,7 @@ export function laserPanel(host) {
       r.sets[i] = cleanRules(next);
       keepRules(r.sets, r.sets[i].name);
       dropFindings(); ck.key = ''; results.replaceChildren(); csv.disabled = true;
+      if (!fl.busy) { dropFiles(); fileResults.replaceChildren(); }
     };
     const text = (value, key, onchange, attrs = {}) => el('input', { type: 'text', className: C.input, value, 'data-lp': 'ck-' + key, onchange: (e) => onchange(e.target), ...attrs });
     const fileIn = el('input', { type: 'file', accept: '.json,application/json', hidden: true, 'data-lp': 'ck-file', onchange: async (e) => {
@@ -1028,28 +1256,41 @@ export function laserPanel(host) {
         btn(t('laser.ck-new'), () => { const r = ruleStore(), name = freeName(r.sets, t('laser.ck-new-name')); keepRules([...r.sets, { name }], name); dropFindings(); ck.key = ''; again(); }, { 'data-lp': 'ck-new' }),
         set ? btn(t('laser.ck-delete'), async () => { if (!(await host.confirm(t('laser.ck-delete-ask', { name: set.name })))) return; keepRules(ruleStore().sets.filter((q) => q.name !== set.name), ''); dropFindings(); ck.key = ''; again(); }, { 'data-lp': 'ck-delete' }) : null,
         set ? btn(t('laser.ck-save-file'), () => host.download((set.name.replace(/[\\/:*?"<>|]+/g, '-') || 'cut') + '-cut-rules.json', rulesToFile([setNow()]), 'application/json'), { 'data-lp': 'ck-save' }) : null,
-        btn(t('laser.ck-load-file'), () => fileIn.click(), { 'data-lp': 'ck-load' }), fileIn)];
+        btn(t('laser.ck-load-file'), () => fileIn.click(), { 'data-lp': 'ck-load' }), fileIn), starterRow()];
     if (set) {
       const shown = (v) => (v === undefined ? '' : String(typeof v === 'object' ? v.xT : v));
       const read = (input) => { const s = input.value.trim().replace(',', '.'); if (!s) return null; const n = Number(s); return Number.isFinite(n) && n > 0 ? n : NaN; };
       const hints = {};
-      const hint = () => { const q = setNow(); for (const k of LIMITS) { const v = limitMm(q, k); hints[k].textContent = q && typeof q[k] === 'object' ? (v === null ? t('laser.ck-need-thickness') : t('laser.ck-is', { v: mm3(v) })) : ''; } };
+      let kerfBox = null;
+      const hint = () => { const q = setNow(); if (kerfBox) kerfBox.value = q?.kerf === undefined ? '' : String(q.kerf); for (const k of Object.keys(hints)) { const v = limitMm(q, k); hints[k].textContent = q && typeof q[k] === 'object' ? (v === null ? t('laser.ck-need-thickness') : t(q[k].plusR ? 'laser.ck-is-r' : 'laser.ck-is', { v: mm3(v) })) : ''; } };
       const number = (value, key, put) => text(value, key, (input) => {
         const n = read(input);
         if (Number.isNaN(n)) { input.value = shown(setNow()?.[key]); return; }
         edit((q) => put(q, n)); hint();
       }, { inputMode: 'decimal', className: C.input + ' lp-num' });
-      const rows = LIMITS.map((k) => {
-        const times = el('input', { type: 'checkbox', checked: typeof set[k] === 'object', 'data-lp': 'ck-xt-' + k, 'aria-label': t('laser.ck-f-' + k) + ': ' + t('laser.ck-xt'), onchange: (e) => {
-          edit((q) => { const n = Number(shown(q[k])); if (n > 0) q[k] = e.target.checked ? { xT: n } : n; });
+      const limitRow = (k) => {
+        let plus = null;
+        const times = el('input', { type: 'checkbox', checked: typeof set[k] === 'object', 'data-lp': 'ck-xt-' + k, 'aria-label': t('laser.ck-f-' + limitName(k)) + ': ' + t('laser.ck-xt'), onchange: (e) => {
+          edit((q) => { const n = Number(shown(q[k])); if (n > 0) q[k] = e.target.checked ? { xT: n, plusR: !!plus?.checked } : n; });
+          hint();
+        } });
+        if (BEND_PLUS_R.includes(k)) plus = el('input', { type: 'checkbox', checked: !!set[k]?.plusR, 'data-lp': 'ck-pr-' + k, 'aria-label': t('laser.ck-f-' + limitName(k)) + ': ' + t('laser.ck-plus-r'), onchange: (e) => {
+          edit((q) => { if (typeof q[k] === 'object') q[k] = { xT: q[k].xT, plusR: e.target.checked }; });
           hint();
         } });
         hints[k] = el('span', { className: 'lp-ck-hint', 'data-lp-ckhint': k });
         return el('div', { className: 'lp-row lp-ck-limit' },
-          field(t('laser.ck-f-' + k), number(shown(set[k]), k, (q, n) => { if (n === null) delete q[k]; else q[k] = times.checked ? { xT: n } : n; })),
+          field(t('laser.ck-f-' + limitName(k)), number(shown(set[k]), k, (q, n) => { if (n === null) delete q[k]; else q[k] = times.checked ? { xT: n, plusR: !!plus?.checked } : n; })),
           el('label', { className: 'lp-check' }, times, el('span', {}, t('laser.ck-xt'))),
+          plus ? el('label', { className: 'lp-check' }, plus, el('span', {}, t('laser.ck-plus-r'))) : null,
           hints[k]);
-      });
+      };
+      const rows = LIMITS.map(limitRow);
+      const bendRows = !host.checkFiles?.bent ? [] : [
+        el('p', { className: 'lp-ck-bendhead' }, el('strong', {}, t('laser.ck-bend-title'))), note(t('laser.ck-bend-intro')),
+        ...BEND_LIMITS.map((k) => el('div', {}, limitRow(k), note(t('laser.ck-h-' + limitName(k)), { className: C.note + ' lp-ck-help' }))),
+        el('div', { className: 'lp-row' }, field(t('laser.ck-f-k-factor'), number(set.kFactor === undefined ? '' : String(set.kFactor), 'kFactor', (q, n) => { if (n === null) delete q.kFactor; else if (n <= 0.5) q.kFactor = n; }))),
+        note(t('laser.ck-h-k-factor'), { className: C.note + ' lp-ck-help' })];
       out.push(el('div', { className: 'lp-row' },
         field(t('laser.ck-name'), text(set.name, 'name', (input) => {
           const name = input.value.trim().slice(0, 80), r = ruleStore();
@@ -1058,13 +1299,17 @@ export function laserPanel(host) {
           const o = input.closest('[data-lp-check]')?.querySelector('[data-lp="ck-set"]')?.selectedOptions[0];
           if (o) { o.value = name; o.textContent = name; }
         }, { maxLength: 80 })),
-        field(t('laser.ck-thickness'), number(set.thickness === undefined ? '' : String(set.thickness), 'thickness', (q, n) => { if (n === null) delete q.thickness; else q.thickness = n; }))),
-        el('div', { className: 'lp-ck-limits' }, ...rows), note(t('laser.ck-blank')));
+        field(t('laser.ck-thickness'), number(set.thickness === undefined ? '' : String(set.thickness), 'thickness', (q, n) => { if (n === null) delete q.thickness; else q.thickness = n; })),
+        field(t('laser.ck-kerf'), (kerfBox = number(set.kerf === undefined ? '' : String(set.kerf), 'kerf', (q, n) => { if (n === null) delete q.kerf; else if (n <= MAX_KERF) q.kerf = n; })))),
+        note(t('laser.ck-kerf-note'), { 'data-lp-ckkerfnote': '' }),
+        el('div', { className: 'lp-ck-limits' }, ...rows), note(t('laser.ck-blank')),
+        ...(bendRows.length ? [el('div', { className: 'lp-ck-limits', 'data-lp-ckbend': '' }, ...bendRows)] : []),
+        ...(set.source ? [note(set.source, { 'data-lp-cksource': '' })] : []));
       hint();
     }
     out.push(el('div', { className: 'lp-row' },
       el('button', { type: 'button', className: C.primary, onclick: runCheck, 'data-lp': 'ck-run' }, t('laser.ck-run')),
-      csv), results);
+      csv, manyIn ? btn(t('laser.ck-files'), () => manyIn.click(), { 'data-lp': 'ck-files', disabled: !!fl.busy, title: t('laser.ck-files-title') }) : null, manyIn), results, fileResults);
     return el('div', { className: C.block, 'data-lp-check': '' }, ...out.filter(Boolean));
   }
 
@@ -1361,6 +1606,7 @@ export function laserPanel(host) {
     host.download(host.fileName() + (tg.on ? '-testgrid' : '') + '.gcode', gcode(job, p), 'text/plain');
     const said = t(p.register ? 'laser.saved-lined' : job.place ? 'laser.saved-placed' : 'laser.saved', { n: gcodeLines(job, p).length });
     const moved = advanceSerial(tg.on ? null : p.batch);
+    keepKerfGrid();
     host.print(moved ? said + ' ' + moved : said);
   }
 
@@ -1496,6 +1742,7 @@ export function laserPanel(host) {
     const r = await link.sendLines(gcodeLines(job, p, { comments: false }), { confirmed: true, onProgress: (q) => { progress = q; host.rerender?.(); } });
     progress = null;
     const moved = r.ok && !tg.on ? advanceSerial(p.batch) : '';
+    if (r.ok) keepKerfGrid();
     host.print(r.ok ? t('laser.sent', { n: r.sent }) + (moved ? ' ' + moved : '') : t('laser.err-send', { why: r.error }));
     host.rerender?.();
   }
@@ -1536,6 +1783,6 @@ export function laserPanel(host) {
     refresh() { cache = null; if (!host.listKey) setList(null); piece = 0; vtMsg = ''; vtErr = ''; dropFindings(); ck.key = ''; forgetMarks(); },
     importText,                                            // for tests and hosts: text of a settings file → the same path as the Import button
     get link() { return link; },
-    dispose() { closeMenu(); link.disconnect(); },
+    dispose() { fl.stop = true; closeMenu(); link.disconnect(); },
   };
 }

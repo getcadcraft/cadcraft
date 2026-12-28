@@ -11,6 +11,7 @@
  *            'interval' (filled squares, line spacing stepped), 'kerf' (a strip of slots and a strip of tabs, widths stepped
  *            around a nominal), 'focus' (numbered parallel lines, `pause` on each so the head can be moved by hand; MW.98: with a Z axis and spec.zBy, line n burns at Z (n−1) × zStep instead)
  *     info: { w, h (mm, with labels), cells, values: [..], missing, clamped, kind }
+ *   kerfSlotWidths(nominal, step, count) → widths · kerfFromSlot(info, slot) → the kerf the fitting slot stands for (MW.1796)
  *   glyphPaths(text, x, y, h) → [path] the stroke digits (0-9 . % / - and P S F T K) as open polylines, our own drawing
  */
 import { cleanJob, newLayer } from './laser-model.js';
@@ -126,6 +127,27 @@ export function cleanGrid(untrusted) {
 const steps = (a, b, n) => Array.from({ length: n }, (_, i) => r4(n === 1 ? a : a + (b - a) * i / (n - 1)));
 const fmtv = (v) => String(r4(v));
 
+/** The slot widths of a kerf grid, slot 1 first (mm): nominal in the middle, `step` apart, narrower on the left, never under 0.05. */
+export const kerfSlotWidths = (nominal, step, count) => Array.from({ length: count }, (_, i) => r4(Math.max(0.05, nominal + (i - (count - 1) / 2) * step)));
+
+/**
+ * The kerf from the slot a tab of the nominal width fits (MW.1796). The cut takes half a kerf from each side of a slot and of a tab,
+ * so the slot comes out drawn + kerf and the tab nominal − kerf: they fit when kerf = (nominal − drawn slot width) / 2.
+ *   info = { nominal, values: [slot widths, slot 1 first] } (gridJob's info of a kerf grid) · slot = the number as typed
+ * → { ok: true, kerf, width, nominal, slot } | { ok: false, why: 'no-grid' | 'not-slot' | 'not-positive' | 'too-large', kerf?, width?, slot? }
+ */
+export function kerfFromSlot(info, slot) {
+  const values = info && Array.isArray(info.values) ? info.values : [];
+  const nominal = info ? num(info.nominal) : undefined;
+  if (!values.length || nominal === undefined) return { ok: false, why: 'no-grid' };
+  const n = num(typeof slot === 'string' ? slot.trim() || undefined : slot);
+  if (n === undefined || !Number.isInteger(n) || n < 1 || n > values.length) return { ok: false, why: 'not-slot' };
+  const width = values[n - 1], kerf = r4((nominal - width) / 2);
+  if (!(kerf > 0)) return { ok: false, why: 'not-positive', kerf, width, slot: n };
+  if (kerf > 2) return { ok: false, why: 'too-large', kerf, width, slot: n };
+  return { ok: true, kerf, width, nominal, slot: n };
+}
+
 /** Grid job: { job, input, info } for plan(job, input). machine = the drawing's machine settings (any shape; cleaned). */
 export function gridJob(specIn, machineIn) {
   const spec = specIn && Array.isArray(specIn.clamped) && Array.isArray(specIn.missing) ? specIn : cleanGrid(specIn);
@@ -184,9 +206,10 @@ export function gridJob(specIn, machineIn) {
   }
 
   if (spec.kind === 'kerf') {
-    const n = spec.cols, H = spec.height, half = (n - 1) / 2;
-    const widths = Array.from({ length: n }, (_, i) => r4(Math.max(0.05, spec.nominal + (i - half) * spec.step)));
+    const n = spec.cols, H = spec.height;
+    const widths = kerfSlotWidths(spec.nominal, spec.step, n);
     info.values = widths;
+    info.nominal = spec.nominal;
     const maxW = Math.max(...widths), pitch = maxW + 4, W = 4 + n * pitch, stripH = H + 6;
     add('T strip', 'cut', { power: spec.power, speed: spec.speed, passes: 1 });
     const loops = [sq(0, 0, W, stripH)];

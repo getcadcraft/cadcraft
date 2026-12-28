@@ -55,6 +55,7 @@ function crossesPoly(p, q, poly) {
 }
 
 export { STYLES };
+import { recordOf, currentOf, isUserKey, userKey, modeOf, stylesOf } from './vstyles.js';   // MW.1373
 
 export const VIEW_NAMES = ['iso', 'top', 'bottom', 'front', 'back', 'left', 'right'];
 const TAU = Math.PI * 2;
@@ -113,11 +114,30 @@ export class Workspace3D {
     this.model.viewState = () => this.viewState();   // forFile3d saves the camera with the model (0.4 C14)
     doc.on((kind) => {
       if (kind === 'load') { th.path = []; th.sel = []; this.tools.set('select'); this.applySaved(); }
+      this.syncStyle();
       this.validate();
       this.linesFor = null;
       this.invalidate();
     });
+    this.syncStyle();
   }
+
+  /** MW.1373: follow the drawing's current visual style, and the record of the one shown (an edit, a delete, an Undo). */
+  syncStyle() {
+    const cur = currentOf(this.doc);
+    if (cur !== this._docCur) {
+      const before = this._docCur;
+      this._docCur = cur;
+      if (cur) { if (!before) this._undoneKey = this.styleKey; this.setStyle(cur); }
+      else if (before) this.setStyle(recordOf(this.doc, this._undoneKey) ? this._undoneKey : 'edges');
+    }
+    const list = stylesOf(this.doc), sig = JSON.stringify(list);
+    if (sig === this._listSig) return;
+    this._listSig = sig;
+    if (isUserKey(this.styleKey) && !this.setStyle(this.styleKey)) this.setStyle('edges');
+    this.onStyleList?.(list);
+  }
+  styleLabel() { return isUserKey(this.styleKey) ? this.styleKey.slice(2) : STYLES[this.styleKey].label; }
 
   /** Is the 3D tab open? While it is, a UCS on a face is the plane drawn on (ucs.js faceDrawing, MW.280). */
   get active() { return !!this._active; }
@@ -174,6 +194,7 @@ export class Workspace3D {
     if (!w) return this.engine.busy ? 'none' : 'tool';
     if (w.opts?.ws === 'tool') return 'tool';
     if (w.opts?.ws === 'face') return 'face';   // UCS Face (MW.280)
+    if (w.opts?.ws === 'solid3d') return 'solid3d';   // IMPRINT, SOLIDEDIT: a solid, a face or edge of one, or a 2D object (MW.1361)
     if (w.kind === 'point') return 'point';
     if ((w.kind === 'number' || w.kind === 'distance') && w.opts?.height) return 'height';
     if (w.kind === 'distance' || w.kind === 'angle') return 'flat';
@@ -236,10 +257,16 @@ export class Workspace3D {
       if (f?.flat) E.resolve({ face: f }); else this.host.print(t(f ? 'ws3d.face.curved' : 'ws3d.face.none'));
       return;
     }
+    if (mode === 'solid3d') { this.pickSolid(ev, w.opts.want); return; }
     if (mode === 'height') { const h = this.heightAt(ev, w.opts.height); if (h !== null) E.resolve(h); return; }
     if (mode === 'flat') { const fr = faceDrawing(this.doc), g = fr ? this.planeAt(fr, ev) : this.groundAt(ev, w.opts.base?.z ?? this.engine.base?.z ?? 0); if (g) E.click({ x: g.x, y: g.y }); return; }
     if (mode === 'select2d' || mode === 'entity2d') {
       const id = this.pick2d(ev);
+      if (!id && mode === 'entity2d' && w.opts.miss) {   // MW.1528: a round edge of a solid, for DIMRADIUS / DIMDIAMETER
+        const r = this.inferAt(ev), at = r ? this.toUnits(r.p) : this.groundAt(ev, 0);
+        const other = at && w.opts.miss(at, (this.cam.pixelSize([at.x * this.k, at.y * this.k, (at.z || 0) * this.k]) * 8) / this.k);
+        if (other) { E.resolve(other); return; }
+      }
       if (!id) { this.host.print(t('ws3d-core.nothing_found_there_click')); return; }
       if (mode === 'entity2d') { E.resolve({ id, point: this.groundAt(ev, 0) }); return; }
       if (w.set.has(id) && ev.shift) w.set.delete(id); else w.set.add(id);
@@ -271,6 +298,8 @@ export class Workspace3D {
     } else if (mode === 'select2d' || mode === 'entity2d') {
       const id = this.pick2d(ev);
       this.hover2d = id;
+    } else if (mode === 'solid3d') {
+      this.hover2d = w.opts.want === 'object' ? this.pick2d(ev) : null;
     }
     if (cursor) {
       this.host.cursor = { x: cursor.x, y: cursor.y };
@@ -279,6 +308,28 @@ export class Workspace3D {
     }
     this.th.overlayState = o.lines.length || o.marker || o.tip ? o : null;
     this.invalidate();
+  }
+
+  /**
+   * A click while a solid command asks (MW.1361). want 'solid' → {solid: id}; 'object' → a drawn object {id} (first), else
+   * {solid: id}; 'face' / 'edge' → that face or edge of a solid goes into the 3D selection (Ctrl or Shift adds and takes
+   * away) and the prompt gets {picked: true}.
+   */
+  pickSolid(ev, want) {
+    const E = this.engine;
+    if (want === 'object') { const id = this.pick2d(ev); if (id) { E.resolve({ id }); return; } }
+    const sc = this.th.scene();
+    const top = pick(sc, this.cam, ev.x, ev.y, { path: [] });
+    if (!top || top.t !== 'i') { this.host.print(t('solidedit.miss')); return; }
+    if (want === 'solid' || want === 'object') { E.resolve({ solid: top.id }); return; }
+    const sub = pick(sc, this.cam, ev.x, ev.y, { path: [top.id], allow: new Set([want === 'edge' ? 'e' : 'f']) });
+    if (!sub || sub.t === 'i') { this.host.print(t('solidedit.miss')); return; }
+    const same = this.th.path.length === 1 && this.th.path[0] === top.id, add = ev.ctrl || ev.shift;
+    const sel = same ? this.th.sel.filter((s) => !(s.t === sub.t && s.id === sub.id)) : [];
+    const had = same && sel.length < this.th.sel.length;
+    this.th.path = [top.id];
+    this.th.setSel(add || same ? [...sel, ...(had ? [] : [sub])] : [sub]);
+    E.resolve({ picked: true });
   }
 
   /** UCS Face is over: the outline under the pointer goes. */
@@ -356,13 +407,14 @@ export class Workspace3D {
     this.invalidate();
   }
   pick2d(ev) {
-    const g = this.groundAt(ev, 0);
-    if (!g) return null;
+    const hit = this.groundAt(ev, 0), g = hit || { x: 0, y: 0 };   // no ground under the cursor: only objects off it
     const k = this.k;
     const tol = (this.cam.pixelSize([g.x * k, g.y * k, 0]) * 6) / k;
     let best = null, bestD = tol, inside = null, insideA = Infinity;
     for (const e of this.doc.model.values()) {
       if (!this.doc.editable(e)) continue;
+      if (has3d(e)) { const px = this.pixelsFrom(e, ev); if (px <= 6 && (px * tol) / 6 <= bestD) { bestD = (px * tol) / 6; best = e.id; } continue; }   // off the ground: where it is on screen (MW.1361)
+      if (!hit) continue;
       const d = distToEntity(e, g, this.doc.blocks);
       if (d <= bestD) { bestD = d; best = e.id; }
       if (!best && (e.type === 'poly' || e.type === 'circle' || e.type === 'ellipse')) {
@@ -371,6 +423,20 @@ export class Workspace3D {
       }
     }
     return best || inside;
+  }
+
+  /** How many pixels the cursor is from an object that lies off the ground, as the view shows it. */
+  pixelsFrom(e, ev) {
+    const k = this.k, vp = this.cam.viewProj();
+    let best = Infinity;
+    for (const [a, b] of segs3d(e) || []) {
+      const p = this.cam.project(a.map((v) => v * k), vp), q = this.cam.project(b.map((v) => v * k), vp);
+      if (!p || !q) continue;
+      const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy;
+      const s = L2 ? Math.max(0, Math.min(1, ((ev.x - p[0]) * dx + (ev.y - p[1]) * dy) / L2)) : 0;
+      best = Math.min(best, Math.hypot(ev.x - p[0] - s * dx, ev.y - p[1] - s * dy));
+    }
+    return best;
   }
 
   // ---- overlay lines (meters) ----
@@ -471,9 +537,10 @@ export class Workspace3D {
     this.fit(VIEWS[VIEW_NAMES.includes(name) ? name : 'iso']);
   }
   setStyle(key) {
-    if (!STYLES[key]) return false;
-    this.styleKey = key;
-    this.style = { ...STYLES[key] };
+    const rec = STYLES[key] ? null : isUserKey(key) ? recordOf(this.doc, key) : null;   // MW.1373: a style of the drawing's own
+    if (!STYLES[key] && !rec) return false;
+    this.styleKey = rec ? userKey(rec.name) : key;
+    this.style = rec ? { mode: modeOf(rec), edges: true, rec } : { ...STYLES[key] };
     this.onStyle?.(key);
     this.invalidate();
     return true;

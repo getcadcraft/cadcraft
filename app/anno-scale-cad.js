@@ -44,7 +44,7 @@ import { mmPerDrawingUnit } from './units.js';
 import { DIM_DEFAULTS } from './dims.js';
 import { nOf } from './sheets.js';   // ORS.26: a viewport's scale as people read it
 
-export const isAnnoType = (e) => !!e && (e.type === 'text' || e.type === 'dim');
+export const isAnnoType = (e) => !!e && (e.type === 'text' || e.type === 'dim' || e.type === 'tolerance');
 export const annotatives = (doc) => [...doc.model.values()].filter((e) => e.ann && isAnnoType(e));
 const asOf = (e, fallback) => (validRatio(e.as) ? e.as : fallback);
 

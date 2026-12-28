@@ -7,10 +7,11 @@
  * window.cadcraftDesktop.readFile(path)) can: for each link that is not loaded, the stored path is tried, then the same folder as
  * the host drawing (the stored relative path, then the file name beside it). One line per link: loaded, or not found.
  *
- *   linkCandidates(linkPath, hostPath) → [path]   in the order they are tried (never a network share; only .dwg / .dxf)
+ *   linkCandidates(linkPath, hostPath) → [path]   in the order they are tried (never a network share; only .dwg / .dxf / .ifc)
  * What a linked drawing itself links is loaded the same way, its stored path and then beside THAT drawing (xref-nested.js).
  *
- *   await relinkOnOpen({ doc, hostPath, readBytes(path) → Uint8Array, readDrawing(bytes, name) → { drawing }, print, t }) → { loaded, missing }
+ *   await relinkOnOpen({ doc, hostPath, readBytes(path) → Uint8Array, readDrawing(bytes, name) → { drawing }, print, t, remembered?(path) → path }) → { loaded, missing }
+ * A browser cannot read a path: xref-remember.js loads there, from the file handles of the files picked.
  */
 import { xrefs } from './xref.js';
 import { loadLink, nestedLines, markMissing } from './xref-nested.js';   // MW.242: links inside a link
@@ -21,7 +22,7 @@ const isAbs = (p) => /^([a-z]:)?[\\/]/i.test(String(p || ''));
 
 export function linkCandidates(linkPath, hostPath) {
   const ref = String(linkPath || '').trim();
-  if (!ref || UNC.test(ref) || !/\.(dwg|dxf)$/i.test(ref)) return [];
+  if (!ref || UNC.test(ref) || !/\.(dwg|dxf|ifc)$/i.test(ref)) return [];
   const dir = hostPath ? dirName(normPath(hostPath) || '') : '';
   const out = [];
   const add = (p) => { const n = p && normPath(p); if (n && !UNC.test(n) && !out.includes(n)) out.push(n); };
@@ -31,25 +32,26 @@ export function linkCandidates(linkPath, hostPath) {
   return out;
 }
 
-export async function relinkOnOpen({ doc, hostPath, readBytes, readDrawing, print, t }) {
+export async function relinkOnOpen({ doc, hostPath, readBytes, readDrawing, print, t, remembered = null }) {
+  const places = async (path, from) => { const out = linkCandidates(path, from), known = remembered ? await remembered(path) : null; if (known && !out.includes(known)) out.push(known); return out; };   // s-3363: last, where it was picked on this computer
   let loaded = 0, missing = 0;
-  const find = async (path, parent) => {
-    for (const p of linkCandidates(path, parent?.path || hostPath)) {
+  const find = async (path, parent, ifc) => {
+    for (const p of await places(path, parent?.path || hostPath)) {
       try {
         const bytes = await readBytes(p);
-        if (bytes && bytes.length) return { drawing: (await readDrawing(bytes, baseName(p))).drawing, fileName: baseName(p), path: p };
+        if (bytes && bytes.length) return { drawing: (await readDrawing(bytes, baseName(p), ifc)).drawing, fileName: baseName(p), path: p };
       } catch { /* not there, not allowed or not readable: the next place */ }
     }
     return null;
   };
   for (const l of xrefs(doc).filter((x) => !x.loaded)) {
     let done = false, refused = false;
-    for (const p of linkCandidates(l.path, hostPath)) {
+    for (const p of await places(l.path, hostPath)) {
       let bytes;
       try { bytes = await readBytes(p); } catch (err) { if (/not_allowed/.test(String(err?.message || err))) refused = true; continue; }   // the shell reads only what the person opened or chose
       if (!bytes || !bytes.length) continue;
       try {
-        const { drawing } = await readDrawing(bytes, baseName(p));
+        const { drawing } = await readDrawing(bytes, baseName(p), doc.blocks.get(l.name)?.xref?.ifc);
         const r = await loadLink(doc, l.name, { drawing, fileName: baseName(p), path: p }, { find, byName: false, hostPath, savePath: l.path });
         if (!r.refused) { print(t('xref.open.loaded', { name: l.name, path: p })); loaded++; }
         for (const line of nestedLines(r, t)) print(line);

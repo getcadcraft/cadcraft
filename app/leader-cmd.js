@@ -11,6 +11,7 @@ import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
 import { mleaderHooks, leaderGeometry } from './leader.js';
 import { layerForNew } from './kind-layers.js';
+import { tolHooks } from './fcf-hooks.js';   // MW.1342
 
 const def = commandRegistry.add, opt = commandRegistry.option;
 const P = (p) => ({ x: p.x, y: p.y });
@@ -19,6 +20,7 @@ def('LEADER', ['LEAD'], async (c) => {
   const E = c.engine, dim = c.doc.current.dim, k = dim.scale || 1;
   E.leaderFmt ??= { arrow: true, spline: false };
   const fmt = E.leaderFmt, pts = [];
+  let asFrame = false;   // MW.1342: the annotation is a feature control frame, not a note
   const make = (list, s = '') => {
     const last = list[list.length - 1], prev = list[list.length - 2] || last;
     return {
@@ -33,11 +35,12 @@ def('LEADER', ['LEAD'], async (c) => {
     c.preview((cur) => (pts.length ? [make([...pts, cur])] : []));
     const p = await c.point(t(first ? 'cmd.leader.tip' : 'cmd.leader.next'), {
       base: pts[pts.length - 1], none: pts.length >= 2,
-      options: [opt('F', t('cmd.leader.format')), ...(pts.length ? [opt('U', t('cmd.leader.undo'))] : [])],
+      options: [opt('F', t('cmd.leader.format')), ...(pts.length ? [opt('U', t('cmd.leader.undo'))] : []), ...(tolHooks.content ? [opt('T', t('cmd.tol.option'))] : [])],
     });
     c.preview(null);
     if (!p) break;   // Enter: the points are done
     if (p.option === 'U') { pts.pop(); continue; }
+    if (p.option === 'T') { asFrame = true; c.print(t('cmd.tol.leader.on')); continue; }
     if (p.option === 'F') {
       const a = (await c.string(t('cmd.leader.arrow'), { default: fmt.arrow ? 'A' : 'N' })).trim().toUpperCase();
       if (a.startsWith('A')) fmt.arrow = true; else if (a.startsWith('N')) fmt.arrow = false;
@@ -50,6 +53,7 @@ def('LEADER', ['LEAD'], async (c) => {
   }
   if (pts.length < 2) { c.print(t('cmd.leader.few')); return; }
   const e = make(pts);
+  if (asFrame) { const tol = await tolHooks.content(c); if (tol) { c.add({ ...e, tol }); c.print(t('cmd.leader.done')); return; } c.add(e); c.print(t('cmd.leader.nonote')); return; }
   const textPart = leaderGeometry({ ...e, s: ' ' }).find((x) => x.type === 'text');
   const r = mleaderHooks.words ? await mleaderHooks.words(c, { ...textPart, s: '', layer: e.layer, color: e.color }) : null;
   const s = r ? String(r.s ?? '') : '';

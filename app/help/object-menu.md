@@ -35,7 +35,7 @@ The menu works on the Model and sheet tabs, not on the 3D tab, and only while no
 | A table | Edit cell, Insert row, Insert column, Merge cells, Export |
 | A picture | Transparency (typed in place); Clip, Adjust, Picture files |
 | A dimension | Dimension text edit, Dimension style, Dimension edit, Dimension break |
-| A viewport | Viewport layers, Viewport clip, Hide, Show |
+| A viewport | Open in Model here, Viewport layers, Viewport clip, Hide, Show |
 | Other objects | Trim, Extend, Break, Offset, Fillet |
 | Mixed kinds | The count of each kind (a click on a count, such as "1 Circle", keeps only that kind selected), and the general panel |
 

@@ -39,6 +39,7 @@ export function mountCadFacts(ctx) {
   function renderInfo() {
     fillDl(ui.info, [
       [t('app.info.file'), doc.meta.name + (doc.dirty ? ' ' + t('app.info.changed') : '')],
+      [t('outside.info.drive'), doc.meta.outside ? (ctx.host.outside?.enabled() ? ctx.host.outside.where(doc.meta.outside) : doc.meta.outside.path) : null],   // MW.1465
       [t('app.info.format'), doc.meta.format || t('app.new_drawing')],
       [t('app.info.size'), doc.meta.size ? bytes(doc.meta.size) : null],
       [t('app.info.units'), doc.meta.units || t('app.info.unitless')],
@@ -65,7 +66,7 @@ export function mountCadFacts(ctx) {
       const c = b.dataset.cmd;
       if (c === 'UNDO') b.disabled = !doc.canUndo;
       else if (c === 'REDO') b.disabled = !doc.canRedo;
-      else if (c === 'CLOSE') b.disabled = empty && !doc.dirty && !(ctx.host.tabs?.list.length > 1);   // 0.12 FX.666: nothing to close in one untouched drawing
+      else if (c === 'CLOSE' || c === 'CLOSEALL') b.disabled = empty && !doc.dirty && !(ctx.host.tabs?.list.length > 1);   // 0.12 FX.666: nothing to close in one untouched drawing
       else if (c === 'NEW' || c === 'SAVE' || c === 'SAVEAS') b.disabled = empty && !doc.dirty;
       else if (ctx.NEEDS_OBJECTS.has(c)) b.disabled = empty;
     }

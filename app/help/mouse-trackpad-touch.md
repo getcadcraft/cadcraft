@@ -17,6 +17,20 @@ CadCraft is designed for a mouse with a wheel. Everything also works with a trac
 - **Back to the view before:** click {{ui:Previous}} in the View group, or type `Z`, {{key:Enter}}, `P`, {{key:Enter}}. A run of wheel steps counts as one view, so one {{ui:Previous}} undoes it. Save views you come back to with {{cmd:NAMEDVIEW}} (`NV`).
 - **Enter:** right-click. **Settings**, then **Right-click on the drawing**, can make it open a shortcut menu instead: always (**Menu**), or only when the button is held a quarter of a second (**Quick: Enter; held: menu**). The menu holds the running command's options, the edits of what is selected (a block's or a text's own too), or Undo, Zoom and Paste when nothing is. An add-on that is on can add entries of its own at the end of that menu, shown when they fit what is selected and no command is running; switching the add-on off takes them away (in the lab). The optional [marking menu](topic:marking-menu) does not change this: it opens with {{key:Alt+M}} or the command {{cmd:MARKMENU}}.
 
+### Entries of your own
+
+You can put your own entries in the shortcut menu (in the lab). Open {{ui:Settings}}, and under {{ui:Right-click on the drawing}} find {{ui:Your own entries}}, then click {{ui:Add}}. Each entry has:
+
+- **{{ui:Name}}:** the words in the menu.
+- **{{ui:What it types}}:** a command line, such as `ZOOM E` or `LAYER S WALLS`. Command names are suggested while you type the first word. Each word after the command answers its next question, as when you type it at the command line. If the command then offers a list of further options (as {{cmd:CHPROP}} does), Enter ends it, so `CHPROP LA WALLS` moves what is selected to the layer WALLS in one undo step.
+- **{{ui:Icon}}:** one of a short list, or {{ui:None}}.
+- **{{ui:Group (optional)}}:** a heading to list it under.
+- **{{ui:Shows}}:** {{ui:Always}}, {{ui:With objects selected}} or {{ui:With nothing selected}}.
+
+In the menu your entries come after the built-in ones and before those of add-ons: first the entries without a group, then each group under its heading, in the order of your list. {{ui:Up}} and {{ui:Down}} change the order; {{ui:Edit}} and {{ui:Remove}} change the list. The list is kept in this browser.
+
+Your entries show only when a right click opens the menu ({{ui:Menu}}, or a held click with {{ui:Quick: Enter; held: menu}}); while the right click is {{key:Enter}}, as it comes, also in the {{ui:Drafting classic}} style, there is no menu to hold them. None show while a command is asking for something. An entry whose first word is not a command here is left out of the menu and marked {{ui:(not a command here)}} in the list. The menu holds up to 40 entries of your own; a name or group can have 40 characters, and what it types 200.
+
 ### Drag selected objects with the right button
 
 1. Select the objects.
@@ -76,6 +90,16 @@ CadCraft reads a finger as a mouse click:
 - A **long press** (hold still for about half a second) is a right click: {{key:Enter}}. It ends a command, finishes a selection, or repeats the last command.
 
 Under the command line a **key row** appears: {{ui:Esc}}, Undo, Redo, the characters a tablet keyboard hides (`@` `,` `<` `'` `"` `-`), {{ui:Snap}}, {{ui:Ortho}}, a keyboard button, and a big {{ui:Enter}}. Tap the keyboard button (or the command line) to type a command or a number.
+
+A tap with a finger or a pen on a value box opens our own **number pad** beside the box: digits, the decimal point, minus, `+ * / ( )`, Backspace (hold it to repeat), {{ui:Clear}}, {{ui:Next}} and {{ui:Enter}}. It opens on number boxes in the panels and dialogs, and on the value beside the crosshair: after you pick the first point of a line, tap the value that shows there. There it also has `@ < , ' "`, and {{ui:Next}} locks the length and moves to the angle. While the pad is open the key row hides its {{ui:Enter}}, so that there is only one. The command line keeps the device's keyboard.
+- {{ui:Enter}} does what the Enter key does in that box. {{ui:Next}} takes the value and goes to the next value box, as Tab does.
+- The first key replaces the value of a box you have just tapped. Tap in the box again to put the caret where you want it.
+- {{ui:abc}} closes the pad and lets the device's own keyboard come for that box, for names, variables and formulas. The pad is back after you leave the box.
+- The ✕ button, the Esc key or a tap outside the pad and the box closes it. Drag the bar at the top to move it; it stays there until you close the app.
+- A mouse click never opens the pad.
+
+{{ui:Number pad on touch}} in Settings chooses {{ui:Auto}}, {{ui:Always}} or {{ui:Never}}. With {{ui:Auto}}, typing on a real keyboard closes the pad and keeps it closed until you close the app.
+
 
 There is no hover, so snap markers only show where your finger is.
 

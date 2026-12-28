@@ -31,6 +31,7 @@ const WORDS = {
   'SPLINEDIT O X': (list) => (list[0]?.closed ? t('objmenu.cmd.open') : t('objmenu.cmd.close')),
   TABLEDIT: () => t('objmenu.cmd.cell'), 'TABLEDIT R I': () => t('objmenu.cmd.insrow'), 'TABLEDIT C I': () => t('objmenu.cmd.inscol'),
   'TABLEDIT M': () => t('objmenu.cmd.merge'), TABLEEXPORT: () => t('objmenu.cmd.export'),
+  VPMODEL: () => t('objmenu.cmd.vpmodel'),   // MW.1762
   IMAGECLIP: () => t('objmenu.cmd.clip'), IMAGEADJUST: () => t('objmenu.cmd.adjust'), IMAGE: () => t('objmenu.cmd.files'),
 };
 

@@ -116,6 +116,12 @@ You are back on the sheet. The viewport keeps the view you left it with; {{key:M
 A viewport whose display is locked ({{ui:Display locked}} in Properties) keeps its view: inside it, pan and zoom move the whole sheet instead. A viewport that is turned off cannot be entered.
 :::
 
+### Open the model where a viewport looks
+
+To go to the {{ui:Model}} tab at the very place a viewport shows, hold {{key:Mod}} and double-click the viewport. Or right-click it, select it and choose {{ui:Open in Model here}} in Properties or in its object menu, or type {{cmd:VPMODEL}}. The model opens with the same centre, the same extent (as large as the window takes it) and the same turn. {{ui:Zoom previous}} (`ZOOM P`) goes back to the model view you had before.
+
+The viewport is not changed. A pan or zoom you made inside an active viewport is kept first. A viewport that shows a 3D view cannot be opened this way, and a window that shows only one sheet asks you to use the main window. A plain double-click still works on the model through the viewport.
+
 ### Fade or hide the rest of the sheet
 
 While you are inside a viewport, the title block, the notes and the other viewports can be pale or gone, so you see only what you are working on. The bar at the top says you are working inside and has three buttons: {{ui:Show}} (as it always was), {{ui:Fade}} and {{ui:Hide}}. Use the arrow keys to move between them. Your own viewport and the paper stay.
@@ -127,6 +133,8 @@ The same choice applies when you edit a block where it sits ({{cmd:REFEDIT}}). W
 ## Show the 3D solids in a viewport
 
 A viewport can look at your 3D solids instead of the plan. Select the viewport and, in {{ui:Properties}}, set {{ui:View}} to {{ui:Front}}, {{ui:Back}}, {{ui:Left}}, {{ui:Right}} or one of the four isometric corners, then {{ui:Visual style}}. Or type {{cmd:VP3D}}, pick the viewport and answer the two questions. {{ui:Plan}} is the drawing as before.
+
+The {{ui:Visual style}} list also offers the drawing's own [visual styles](topic:visual-styles), and the {{ui:Layers}} panel can change the color and linetype of the solids in that viewport only.
 
 - **Hidden line** draws the edges you can see. **Wireframe** draws every edge, the hidden ones too. **Shaded** is a picture of the solids, lit from one side. **Shaded with edges** is that picture with the edges drawn over it.
 - The scale is the viewport's scale: one unit of the model is the same length on paper as in a plan viewport, so at 1:10 an edge of 800 mm measures 80 mm on the sheet. The viewport looks at the point it is aimed at, so {{ui:Show the whole model}} and {{cmd:VPVIEW}} still center it.

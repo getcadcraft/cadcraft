@@ -44,6 +44,28 @@ Press {{key:Esc}} or right-click to cancel a grip move.
 
 An add-on can also read an object's grips and move them for you, for example from an entry it adds to the [right-click menu](topic:mouse-trackpad-touch) (in the lab). Each grip it moves is one step of {{cmd:UNDO}}, and a grip on a locked layer is not moved. Only that object changes: walls joined to it do not follow, as they would in a drag.
 
+## Space: move, rotate, scale and mirror from a grip
+
+In the lab build. Click a grip, then press {{key:Space}} or {{key:Enter}} to step through what it can do. The status bar names each one. The grip is the base point.
+
+| Press | Action | Click | Or type |
+|---|---|---|---|
+| (grip just clicked) | Stretch | where the grip goes | |
+| 1 | Move | where the grip goes | a distance, taken toward the pointer |
+| 2 | Rotate | a point: the angle is the direction from the grip to it | an angle in degrees |
+| 3 | Scale | a point: the factor is its distance from the grip in drawing units, as in {{cmd:SCALE}} | a factor above 0 |
+| 4 | Mirror | the second point of the mirror line, the first being the grip | |
+
+A fifth press is Stretch again.
+
+- Stretch moves one grip of one object. The other four change **everything selected**, groups whole, and keep the selection. No copy is left behind.
+- Each change is one undo step. {{key:Esc}} or a right-click lets go of the grip and changes nothing.
+- Objects on locked layers are left as they are; the status bar counts them.
+- A typed value is followed by {{key:Enter}} or {{key:Space}}. In a feet-and-inches drawing the space inside `4 1/2"` stays part of the distance. Letters go to the command line as usual.
+- On a polyline, {{key:Ctrl}} still steps the grip's own choices while it is on Stretch, and does nothing on the other four.
+- Hatch grips, wall grips, a dynamic or parametric block's grips and a dimension's text grip keep their own meaning, and Space does not step them.
+- A tablet or phone has no Space step yet.
+
 ## Polyline segments
 
 A selected polyline has a bar in the middle of each segment. Drag it, or click it and click again.
@@ -80,6 +102,16 @@ The menu opens with a mouse or pen, not with a finger. The side grips are not on
 3. Drag the top bar upward and let go. The sides get longer and the corners stay square.
 4. Rest the pointer on the bottom bar and choose {{ui:Convert to arc}}. Move the pointer below the rectangle, type `80` and press {{key:Enter}}. The bottom side is now an arc of radius 80.
 5. Rest the pointer on a top corner and choose {{ui:Remove vertex}}. Type `U` and press {{key:Enter}} to put it back.
+
+## The length and angle at the end of a line
+
+In the lab build. Select a line and rest the pointer on a grip at either end, without clicking. After a moment a tag beside the grip reads the length and the angle, for example `Length 500, angle 53.1301°`. It goes when the pointer leaves the grip.
+
+- The angle is always the line's direction **from its start to its end**, as Properties shows it, on both grips. The tag writes lengths and angles in the drawing's formats, so a feet-and-inches drawing reads in feet and inches.
+- Click the end grip (or drag it): the tag follows the pointer and reads the new length, the new angle and the change in length, `+25` or `-25`. With Ortho, polar tracking or a snap on, these are the values of the snapped point. A line of length zero has no angle. The status bar says the length and angle once as the grip goes hot.
+- The last side of an open polyline does the same at its end grip, when that side is straight. An arc side shows its radius while you reshape it, as before.
+- The middle grip moves the line without changing it, so it has no tag. Neither do walls, closed polylines, or the Move, Rotate, Scale and Mirror steps of {{key:Space}}.
+- Resting on a grip needs a mouse or pen. With more than 200 objects selected there are no grips, and no tag.
 
 ## Properties
 

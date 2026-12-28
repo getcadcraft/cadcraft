@@ -3,7 +3,7 @@ title: Select objects
 summary: Pick objects one by one, with a window or a crossing, before or during a command, and take objects back out of a selection.
 section: tasks
 order: 30
-keywords: select, selection, window, crossing, noun-verb, pick, all, last, previous, fence, remove, add, tab, cycle, overlapping, qselect, quick select, filter, saved filter, selection set, named selection, selectionset, namedsel, reveal, isolate, select similar, selectsimilar, shift, deselect, ctrl+a, pickfirst
+keywords: select, selection, window, crossing, noun-verb, pick, all, last, previous, fence, remove, add, tab, cycle, overlapping, qselect, quick select, filter, saved filter, selection set, named selection, selectionset, namedsel, reveal, isolate, select similar, selectsimilar, shift, deselect, ctrl+a, pickfirst, handle, pick by handle, object id, entity handle
 ---
 
 ## What you will learn
@@ -71,9 +71,31 @@ At a `Select objects:` prompt you can also type:
 - `WP` (Window polygon) or `CP` (Crossing polygon): click the corners of a polygon with any number of sides, then {{key:Enter}} to close it; `U` takes back the last corner. `WP` adds objects wholly inside the polygon, `CP` adds objects inside it or touching it. They work at every `Select objects:` prompt. At {{cmd:STRETCH}}, a `CP` is the crossing polygon: what is inside it moves, line ends and vertices inside it move, the rest stays. <!-- ORS3.5 -->
 - `R` (Remove): from now on, clicks, windows and fences take objects **out**. The prompt reads `Remove objects:`. `A` (Add) switches back.
 - `Q` (Quick select): the {{ui:Quick select}} dialog opens; the objects its rule or a saved filter matches join what the command is collecting (after `R`, they come out of it).
+- `H` (Handle): type one object's handle, or several separated by commas. See [Pick an object by its handle](topic:select-objects#pick-an-object-by-its-handle).
 - `?`: the list of these in the history.
 
-These options are not shown in the prompt, as in AutoCAD.
+These options are not shown in the prompt.
+
+## Pick an object by its handle
+
+A handle is the short code that names one object in the drawing, such as `2F4`. It is made of digits and the letters A to F. It helps when a report, a list or a colleague names an object and you want exactly that one.
+
+**Read it with {{cmd:LIST}}.** Select the object (or run {{cmd:LIST}} and pick it). The listing has a `Handle:` line.
+
+**Type it at `Select objects:`** in one of two ways:
+
+1. Type `H`, press {{key:Enter}}, type the handle and press {{key:Enter}}. The history says `1 found`, the object is highlighted and the prompt goes on.
+2. Or type the handle straight away, when it has at least one digit (`2F4`). Several at once go with commas: `2F4,2F5`.
+
+Capital or small letters are the same, and zeros in front are ignored. After `R` (Remove), a handle takes the object out. An object picked by its handle brings its group with it, as a click does.
+
+**Words win over handles.** Some handles spell a word of the prompt. The word is then read, not the handle: `ALL`, `L` or `LAST`, `P` or `Previous`, `F` or `Fence`, `W` or `Window`, `C` or `Crossing`, `WP`, `CP`, `R` or `Remove`, `A`, `ADD`, `Q`, `H`, `?`, a shorter or full form of such a word, and the letters of a command's own options. A handle made of letters only is always typed after `H`. In another language the prompt's words are that language's (the English ones still work).
+
+**What is refused.** Something that is not a handle, a handle no object has, an object on another tab, and an object on a locked, off or frozen layer each give one line in the history. The selection stays as it was. A part inside a block has no handle of its own here: use the block reference's handle.
+
+**Which code an object has.** In a drawing opened from a DXF file, the handle is the file's own. An object drawn since the file was opened has none yet: {{cmd:LIST}} says so, and it gets one when the drawing is saved as DXF. In a drawing with no file handles (a new drawing, or one opened from a DWG), {{cmd:LIST}} shows CadCraft's own number for the object. That number is not the handle another program shows for a DWG, and it can change when the drawing is opened again.
+
+A script or a LISP routine types `H` first; a bare handle is read only when you type it yourself.
 
 ## Pick one of several objects on top of each other
 
