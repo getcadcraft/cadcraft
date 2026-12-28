@@ -211,5 +211,74 @@ for (const fmt of ['DXF 2000', 'DWG']) {
   ok(Math.abs([...m.values()][0].real.length - 225 / 25.4) < 1e-9, 'real-size sizes follow the unit scale');
 }
 
+// ---- MW.1401: pictures of another drawing ----
+{
+  const P = await load('pictures.js');
+  const png = (w, h, v) => P.pngFromPixels({ w, h, rgb: new Uint8Array(w * h * 3).fill(v) });
+  const red = png(40, 20, 200), blue = png(10, 10, 30), other = png(8, 8, 90);
+  const pic = (file, w, h, px) => ({ file, x: 0, y: 0, ux: px, uy: 0, vx: 0, vy: px, w, h });
+  const a = new Doc(); a.meta.units = 'millimeters';
+  a.change('t', () => {
+    a.defineBlock(P.pictureBlock('*I1', pic('C:\\job\\logo.png', 40, 20, 5)));
+    a.defineBlock(P.pictureBlock('*I2', pic('stamp.png', 10, 10, 2)));
+    a.defineBlock(P.pictureBlock('*I3', pic('photo.png', 8, 8, 1)));
+    a.defineBlock({ name: 'TITLE', base: { x: 0, y: 0 }, entities: [{ type: 'insert', layer: '0', block: '*I3', x: 3, y: 4, sx: 1, sy: 1, rot: 0 }] });
+    a.add({ type: 'insert', layer: '0', block: '*I1', x: 100, y: 100, sx: 2, sy: 2, rot: 0 });
+    a.add({ type: 'insert', layer: '0', block: '*I2', x: 0, y: 0, sx: 1, sy: 1, rot: 0 });
+    a.add({ type: 'insert', layer: '0', block: 'TITLE', x: 0, y: 0, sx: 1, sy: 1, rot: 0 });
+  });
+  if (wi > 0) {
+    const dir = process.argv[wi + 1];
+    fs.writeFileSync(path.join(dir, 'pics.dxf'), writeDxf2000(a).text);
+    for (const [n, b] of [['logo.png', red], ['stamp.png', blue], ['photo.png', other]]) fs.writeFileSync(path.join(dir, n), b);
+    fs.mkdirSync(path.join(dir, 'different'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'different', 'logo.png'), png(12, 12, 5));
+  }
+  const src = readDxf(writeDxf2000(a).text);
+  let rows = C.pictureRows(src);
+  ok(rows.map((r) => r.name).join() === 'logo.png,photo.png,stamp.png' && rows.every((r) => r.missing), 'pictures listed, files missing from a DXF', JSON.stringify(rows));
+  const logo = rows.find((r) => r.name === 'logo.png');
+  ok(logo.w === 40 && logo.h === 20 && logo.placed === 1 && rows.find((r) => r.name === 'photo.png').placed === 1, 'size and times placed', JSON.stringify(rows));
+  // missing bytes: a picture is refused by name, a block comes with the frame and says which picture
+  let d = new Doc(); d.meta.units = 'millimeters';
+  let r = C.bringIn(d, src, { pictures: ['logo.png'] }, { places: { 'logo.png': { x: 0, y: 0 } } });
+  ok(r.refused.join() === 'logo.png' && !d.all().length && !d.pictures?.size, 'a picture without bytes is refused', JSON.stringify(r));
+  r = C.bringIn(d, src, { blocks: ['TITLE'] });
+  ok(d.blocks.has('TITLE') && r.missing.length === 1 && r.missing[0].block === 'TITLE' && r.missing[0].file === 'photo.png', 'a block with a missing picture says so', JSON.stringify(r.missing));
+  // add the files
+  const added = P.addPickedPictures(C.otherDrawing(src), [{ name: 'logo.png', bytes: red }, { name: 'stamp.png', bytes: blue }, { name: 'photo.png', bytes: other }]);
+  ok(added.n === 3 && C.pictureRows(src).every((x) => !x.missing), 'after adding the files nothing is missing', JSON.stringify(added));
+  d = new Doc(); d.meta.units = 'millimeters';
+  const u0 = d.undoStack.length;
+  r = C.bringIn(d, src, { pictures: ['logo.png', 'stamp.png'] }, { places: { 'logo.png': { x: 500, y: 600 } } });
+  const ins = d.all().filter((e) => e.type === 'insert');
+  ok(ins.length === 1 && d.undoStack.length === u0 + 1 && d.pictures.size === 2 && r.brought, 'one placed, one kept with the drawing, one undo step', JSON.stringify([ins, r]));
+  const blk = d.blocks.get(ins[0].block), fr = P.pictureFrame(blk);
+  ok(ins[0].x === 500 && ins[0].y === 600 && fr.pic.x === 0 && fr.pic.y === 0 && Math.abs(fr.pic.ux * ins[0].sx * 40 - 400) < 1e-9 && /^\*I\d+$/.test(ins[0].block), 'corner at the point, at the size it had there (400 wide)', JSON.stringify([ins, fr.pic]));
+  ok(P.findPicture(d, fr.pic.file)?.pasted === true, 'its file is in the store, written beside the drawing at Save');
+  d.undo(); ok(!d.all().length && !d.blocks.has(ins[0].block), 'one Undo takes it back');
+  // other units
+  const di = new Doc(); di.meta.units = 'inches';
+  C.bringIn(di, src, { pictures: ['logo.png'] }, { places: { 'logo.png': { x: 1, y: 1 } } });
+  ok(Math.abs(di.all()[0].sx - 1 / 25.4) < 1e-12 && di.all()[0].x === 1, 'scaled as blocks are', JSON.stringify(di.all()));
+  // block with a picture
+  d = new Doc(); d.meta.units = 'millimeters';
+  r = C.bringIn(d, src, { blocks: ['TITLE'] });
+  const inner = d.blocks.get('TITLE').entities.find((e) => e.type === 'insert').block;
+  ok(d.blocks.has(inner) && P.findPicture(d, P.pictureFrame(d.blocks.get(inner)).pic.file) && !r.missing.length, 'the block brings its picture and the bytes', JSON.stringify([inner, r]));
+  // name clash: a different picture of the same name is here
+  d = new Doc(); d.meta.units = 'millimeters';
+  const mine = png(6, 6, 7);
+  P.addPicture(d, 'logo.png', mine);
+  d.change('t', () => { d.defineBlock(P.pictureBlock('*I1', pic('logo.png', 6, 6, 1))); d.add({ type: 'insert', layer: '0', block: '*I1', x: 0, y: 0, sx: 1, sy: 1, rot: 0 }); });
+  r = C.bringIn(d, src, { pictures: ['logo.png'] }, { places: { 'logo.png': { x: 9, y: 9 } } });
+  const new1 = d.all().find((e) => e.x === 9);
+  ok(r.renamed[0]?.to === 'logo-2.png' && P.pictureFrame(d.blocks.get(new1.block)).pic.file === 'logo-2.png' && d.blocks.get(new1.block).entities.find((e) => e.picName).s === 'logo-2.png', 'a different file of the same name comes in under a new one', JSON.stringify(r));
+  ok(d.pictures.get('logo.png').bytes === mine && d.pictures.get('logo-2.png').w === 40 && P.pictureFrame(d.blocks.get('*I1')).pic.file === 'logo.png', 'the first is unchanged');
+  const n = d.pictures.size;
+  r = C.bringIn(d, src, { pictures: ['logo.png'] });
+  ok(d.pictures.size === n && r.kept.some((x) => x.kind === 'pictures'), 'the same bytes are used again', JSON.stringify(r));
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

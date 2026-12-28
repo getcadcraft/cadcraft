@@ -247,10 +247,10 @@ export function setClosed(e, on) {
  * The same curve with one more control point at parameter u (Boehm knot insertion) — SPLINEDIT › Refine › Add control point.
  * Fit data is dropped (the curve now has more control points than fit points describe).
  */
-export function insertKnot(e, u) {
+export function insertKnot(e, u, { ends = false } = {}) {
   const p = e.degree, k = e.knots, n = e.ctrl.length;
   const [lo, hi] = domain(e);
-  if (!(u > lo + EPS && u < hi - EPS)) return e;
+  if (!(u > lo + EPS && u < hi - EPS) && !(ends && u >= lo && u <= hi)) return e;   // ends: a periodic spline's own ends (BOUNDARYCUT)
   let s = p;
   while (s < n - 1 && u >= k[s + 1]) s++;
   const w = e.weights || e.ctrl.map(() => 1);

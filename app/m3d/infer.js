@@ -21,6 +21,7 @@ import { FL_HIDE, FL_SHARP } from './mesh.js';
 import { t } from "./i18n.js";
 import { ownedOf } from './openings.js';   // 0.16: openings cut by components
 import { boxContains } from './section-box.js';   // 0.14 MW.317
+import { coverLines, lerp3 } from './dim-cover.js';   // MW.1168: what the model covers of a dimension
 
 /** Inference tips in the page's language (getters: read when asked for). */
 export const TIPS = Object.defineProperties({}, Object.fromEntries(['end', 'mid', 'center', 'guidept', 'origin', 'edge', 'guide', 'face', 'ground', 'plane', 'axis-x', 'axis-y', 'axis-z', 'parallel', 'perp', 'lock'].map((k) => [k, { get: () => t('m3d.tip.' + k.toLowerCase().replace(/[^a-z0-9]+/g, '_')), enumerable: true }])));
@@ -884,7 +885,7 @@ export function leadPart(l, x, y, r = 8) {
   return null;
 }
 /** The dimension under screen point x, y ({t: 'd', id} or null): on its line or its text. fmt(m) writes a length. */
-export function pickDim(model, cam, x, y, fmt, radius = 6) {
+export function pickDim(model, cam, x, y, fmt, radius = 6, coverFor = null) {   // coverFor(id) → the segments and words the model leaves to see (MW.1168), or null
   if (!model.dims?.size) return null;
   const vp = cam.viewProj();
   let best = null;
@@ -892,10 +893,24 @@ export function pickDim(model, cam, x, y, fmt, radius = 6) {
     const l = dimLayout(model, dm, cam, vp);
     if (!l.M) continue;
     const b = dimTextBox(l.M, dimText(l, fmt));
-    const d = x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h ? 0 : Math.min(Infinity, ...l.segs.map(([A, B]) => segDist2(x, y, A, B)));
+    const c = coverFor?.(id);
+    const segs = c ? coverSegs(l, c, cam, vp) : l.segs;
+    const d = (!c || c.text) && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h ? 0 : Math.min(Infinity, ...segs.map(([A, B]) => segDist2(x, y, A, B)));
     if (d <= radius && (!best || d < best.d)) best = { d, id };
   }
   return best ? { t: 'd', id: best.id } : null;
+}
+/** The parts of a layout's lines that are in the clear, on screen. The extension lines do not count, as without cover. */
+function coverSegs(l, c, cam, vp) {
+  const out = [];
+  coverLines(l).forEach(([a, b], i) => {
+    if (l.kind === 'len' && i < 2) return;
+    for (const [t0, t1] of c.lines[i] || [[0, 1]]) {
+      const A = cam.project(lerp3(a, b, t0), vp), B = cam.project(lerp3(a, b, t1), vp);
+      if (A && B) out.push([A, B]);
+    }
+  });
+  return out;
 }
 function segDist2(x, y, A, B) {
   const dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy;

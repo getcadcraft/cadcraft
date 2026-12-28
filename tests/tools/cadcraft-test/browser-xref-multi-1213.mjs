@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** MW.784 in the lab app: several linked drawings in one go (XATTACH and the panel's Attach button). Files are real browser file handles.
  *  flock /var/lock/cmp-browser.lock node tools/cadcraft-test/browser-xref-multi-1213.mjs */
-import { start, ok, finish } from './msg1209-harness.mjs';
+import { start, ok, finish } from './msg1206-harness.mjs';   // runs on the workstation too
 const H = await start('mw784', 'xref-multi');
 const MOD = '/assets/apps/cadcraft/dev/';
 // name with n lines (DWG or DXF), or bytes that are no drawing
@@ -19,9 +19,9 @@ try {
   const wait = (ms) => A.page.waitForTimeout(ms);
   for (const [name, n, junk] of [['A.dwg', 1], ['B.dxf', 2], ['C.dwg', 3], ['J.dwg', 0, true], ['K.dxf', 0, true]]) await A.cc(WRITE, { name, n, junk, mod: MOD });
   const state = () => A.cc(() => { const d = window.cadcraft.doc; return { links: [...d.blocks.values()].filter((b) => b.xref && b.xref.of === undefined).map((b) => b.name + ':' + b.entities.length).sort().join(), ins: [...d.model.values()].filter((e) => e.type === 'insert').map((e) => e.block + '@' + e.x + ',' + e.y).sort().join(' ') }; });
-  const attach = async (names, point = '200,100') => { await A.cc(PICK, names); await A.typeCmd('XATTACH'); await wait(2000); await A.key('Enter'); await wait(1500); if (point) { await A.typeCmd(point); await wait(1200); } };
-  const panelRows = async () => { await A.typeCmd('LINKS'); await A.page.waitForSelector('dialog[data-xref-panel][open]'); await wait(700); return A.cc(() => [...document.querySelectorAll('[data-xref-name]')].map((r) => r.dataset.xrefName + ':' + r.dataset.xrefState + ':' + r.querySelector('[data-xref-watch]').dataset.xrefWatch).join()); };
-  const close = () => A.cc(() => document.querySelector('[data-xref-do="close"]').click());
+  const attach = async (names, point = '200,100') => { await A.cc(PICK, names); await A.typeCmd('XATTACH'); await A.page.waitForFunction(() => /Kind \[/.test(document.querySelector('[data-prompt], .cc-prompt')?.textContent || ''), null, { timeout: 30000 }).catch(() => {}); await wait(400); await A.key('Enter'); await wait(1500); if (point) { await A.typeCmd(point); await wait(1200); } };
+  const panelRows = async () => { await A.typeCmd('LINKS'); await A.page.waitForSelector('dialog[data-xref-panel][open]'); await wait(700); return A.cc(() => [...document.querySelectorAll('[data-xref-panel] [data-xref-name]')].map((r) => r.dataset.xrefName + ':' + r.dataset.xrefState + ':' + r.querySelector('[data-xref-watch]').dataset.xrefWatch).join()); };
+  const close = () => A.cc(() => document.querySelector('[data-xref-panel] [data-xref-do="close"]').click());
 
   console.log('1: three files');
   await attach(['A.dwg', 'B.dxf', 'C.dwg'], null);
@@ -73,7 +73,7 @@ try {
   ok((await state()).links === '', 'clean again', (await state()).links);
   await A.cc(PICK, ['A.dwg', 'C.dwg']);
   await panelRows(); await A.shot('5-panel-button');
-  await A.page.click('[data-xref-do="attach"]'); await wait(2000);
+  await A.page.click('[data-xref-panel] [data-xref-do="attach"]'); await wait(2000);
   ok((await A.cc(() => document.querySelectorAll('dialog[data-xref-panel]').length)) === 0, 'the panel closes for the command');
   await A.key('Enter'); await wait(1200); await A.clickAt(100, 100); await wait(1000);
   s = await state(); console.log(JSON.stringify(s));

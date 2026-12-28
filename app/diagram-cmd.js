@@ -10,7 +10,6 @@
  */
 import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
-import { drawDiagramFrom, inflateDrawio, parseDiagram } from './diagram.js';
 import { SYMBOL_SETS, libraryUrl, needVars } from './addon-registry.js';   // 0.14 SZ.7: which add-on a symbol belongs to, and its Library page
 
 const def = commandRegistry.add;
@@ -41,6 +40,7 @@ def('DIAGRAM', ['TEXTDIAGRAM', 'T2D'], async (c) => {
   else if (typeof document !== 'undefined' && document.body && !c.host.headless) text = await ask(c);
   else text = await c.string(t('diagram.prompt.text'), { raw: true });
   if (text === null || text === undefined || !String(text).trim()) { c.print(t('diagram.cancelled')); return; }
+  const { drawDiagramFrom, inflateDrawio, parseDiagram } = await import('./diagram.js');   // PERF.51: the readers and the layout are read at the first diagram
   text = await inflateDrawio(text);
   const r0 = parseDiagram(text);
   if (!r0.ok) { c.print(t('diagram.err.' + r0.error)); return; }

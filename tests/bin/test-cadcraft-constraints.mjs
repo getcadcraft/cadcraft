@@ -732,6 +732,8 @@ section('Preview while dragging (MW.530)');
   }
 }
 
+{ const lib = path.join(ROOT, 'lib/gsolve/gsolve.js'); ok(fs.readFileSync(lib).equals(fs.readFileSync(path.join(APP, 'gsolve.js'))), 'gsolve.js is the byte copy of lib/gsolve (node tools/gsolve/sync.mjs cadcraft bimcraft)'); }
+
 if (!KEEP) fs.rmSync(TMP, { recursive: true, force: true }); else console.log('\nFiles kept in ' + TMP);
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

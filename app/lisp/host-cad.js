@@ -26,6 +26,9 @@ import { vlaCall } from './vla-host.js';
 import { curveCall, NOT_A_CURVE } from './curve.js';   // MW.173: vlax-curve-…
 import { activeUcs, toWorld as ucsToWorld, toUcs, vecToWorld, vecToUcs } from '../ucs.js';
 import { aciHex } from '../doc.js';   // MW.411: grdraw / grvecs colours
+import { getDrawVar, setDrawVar } from '../drawvars.js';   // s-3261, s-3269
+import { SYSVARS } from '../sysvar-table.js';   // s-3285
+import { watchWindows } from '../script-window.js';   // s-3253
 
 /**
  * MW.411: the vectors of a grvecs list in the order given: [colour, [x y z], [x y z], colour, [x y z], [x y z] …] → [{ from, to, color }]
@@ -72,6 +75,9 @@ export function parseKeywords(spec) {
 }
 /** A routine's prompt ("\nSelect block [Name/Exit] <Exit>: ") as the command line shows it (the Engine adds ":"). */
 export const cleanPrompt = (msg, dflt) => (typeof msg === 'string' && msg.trim() ? msg.replace(/^[\s\n]+/, '').replace(/\s*:?\s*$/, '') : dflt);
+
+/** s-3285: every name with a default (SETVAR ?, the command line's variable names). */
+export const defaultSysvarNames = () => Object.keys(SYSVAR_DEFAULTS);
 
 const SYSVARS_RO = new Set(['CMDACTIVE', 'DWGNAME', 'DWGPREFIX', 'EXTMIN', 'EXTMAX', 'ACADVER', 'PRODUCT', 'PLATFORM', 'DATE', 'CDATE', 'MILLISECS', 'LASTPOINT', 'VIEWCTR', 'VIEWSIZE', 'SCREENSIZE', 'UNDOCTL']);
 const SYSVAR_DEFAULTS = {
@@ -259,7 +265,24 @@ export class CadHost {
    * answer one prompt. A command still asking when the values run out keeps running: the next (command …) goes on
    * with it, and when the routine ends the person finishes it (command-s instead refuses that: `strict`).
    */
-  async command(args, { strict = false } = {}) {
+  async command(args, opts = {}) {
+    const win = this.win = watchWindows();   // s-3253: a window would leave the routine waiting for ever
+    try {
+      const r = await this.answer(args, opts);
+      if (win.hit()) await this.refuseWindow(win);
+      return r;
+    } finally { win.stop(); if (this.win === win) this.win = null; }
+  }
+
+  /** The window is closed, the command ended, and the routine stops with the reason. */
+  async refuseWindow(win) {
+    const name = this.nested?.name || this.engine.invoked || '';
+    win.close();
+    for (let i = 0; i < 2 && this.nested; i++) { await Promise.race([this.nested.promise, new Promise((r) => setTimeout(r, 1000))]); if (this.nested) this.engine.escape(); }
+    throw new Error(t('script.window', { name }));
+  }
+
+  async answer(args, { strict = false } = {}) {
     this.beforeInput?.();
     const E = this.engine;
     if (E.reactHook?.delivering) throw new Error(t('lisp.react.nocommand'));   // MW.789
@@ -270,13 +293,15 @@ export class CadHost {
         if (typeof a !== 'string') throw new Error(t('lisp.cmd.notname'));
         if (a === '') continue;
         const name = a.replace(/^[_.']+/, '');
-        const cmd = this.lookup?.(name);
+        const cmd = this.lookup?.(name) || this.engine.variableCommand?.(name);   // s-3285: (command "CLAYER" "0")
         if (!cmd || this.isLispCommand(cmd.name)) {
           this.print(t('lisp.cmd.unknown', { name: name.toUpperCase() }));
           throw new Error(cmd ? t('lisp.cmd.nolisp', { name: cmd.name }) : t('lisp.cmd.unknown', { name: name.toUpperCase() }));
         }
+        E.invoked = name.toUpperCase();   // as the routine wrote it: -HATCH asks on the command line (s-3259)
         this.start(cmd);
         await this.settle(null);
+        if (this.win?.hit()) await this.refuseWindow(this.win);
         continue;
       }
       const w = E.waiting;
@@ -294,6 +319,7 @@ export class CadHost {
       if (typeof a === 'string' && wait && wait.kind === 'point' && OSNAP_OVERRIDE.test(a)) continue;
       this.feed(wait, a);
       await this.settle(wait);
+      if (this.win?.hit()) await this.refuseWindow(this.win);
       if (this.nested && E.waiting === wait && wait.kind !== 'select') {
         // not taken: a wrong answer for this prompt
         E.escape();
@@ -331,7 +357,7 @@ export class CadHost {
     const E = this.engine;
     for (let i = 0; ; i++) {
       const n = this.nested;
-      if (!n || n.done) return;
+      if (!n || n.done || this.win?.hit()) return;
       if (E.waiting && E.waiting !== prev) return;
       if (E.waiting === prev && prev && i > 2 && prev.kind === 'select') return;   // a pick added to the set: same prompt
       if (E.waiting === prev && prev && i > 25) return;   // the answer was refused: the same prompt is still waiting
@@ -385,6 +411,8 @@ export class CadHost {
   getvar(name) {
     const n = String(name).toUpperCase();
     const doc = this.doc, m = doc.meta || {};
+    const reg = SYSVARS.get(n);   // sysvar-table.js: the registry (s-3285)
+    if (reg) return reg.get(this);
     switch (n) {
       case 'CLAYER': return doc.current.layer;
       case 'CECOLOR': { const c = doc.current.color; return c === null || c === undefined ? 'BYLAYER' : c === 0 ? 'BYBLOCK' : typeof c === 'number' ? String(c) : 'RGB:' + [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join(','); }
@@ -418,6 +446,7 @@ export class CadHost {
       case 'DWGNAME': return (m.name || 'Drawing1') + (/\.(dwg|dxf)$/i.test(m.name || '') ? '' : '.dwg');
       case 'DWGPREFIX': return '';
       case 'CMDACTIVE': return I(this.cmdActive());
+      case 'OSOPTIONS': case 'DYNPIFORMAT': case 'DYNPICOORDS': return I(getDrawVar(this.ui, n));
       case 'CMDNAMES': return this.nested ? this.nested.name : (this.engine.running || '');
       case 'ERRNO': return I(this.errno);
       case 'UNDOCTL': return I(5);
@@ -450,6 +479,8 @@ export class CadHost {
     const doc = this.doc;
     const v = vnum(value);
     if (SYSVARS_RO.has(n)) return { error: 'read-only' };
+    const reg = SYSVARS.get(n);
+    if (reg) return reg.set ? reg.set(this, value) : { error: 'read-only' };
     switch (n) {
       case 'CLAYER':
         if (typeof v !== 'string' || !doc.layers.has(v)) return { error: 'bad value' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
@@ -500,11 +531,12 @@ export class CadHost {
         this.openSpace(doc.layouts.find((l) => l.name === this.lastSheet) || doc.layouts[0]);
         return true;
       }
+      case 'OSOPTIONS': case 'DYNPIFORMAT': case 'DYNPICOORDS':
+        return setDrawVar(this.ui, n, v) ? true : { error: 'bad value' };   // i18n-ignore (an error code)
       case 'ERRNO': this.errno = v | 0; return true;
       case 'TRIMEXTENDMODE': if (v !== 0 && v !== 1) return { error: 'bad value' }; this.engine.trimMode = v === 0 ? 'standard' : 'quick'; return true;   // i18n-ignore (an error code)
       case 'DIMSCALE': case 'DIMTXT': case 'DIMASZ': if (!(v > 0)) return { error: 'bad value' }; doc.current.dim = { ...doc.current.dim, [{ DIMSCALE: 'scale', DIMTXT: 'txt', DIMASZ: 'asz' }[n]]: v }; return true;   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
       case 'DIMDEC': doc.current.dim = { ...doc.current.dim, dec: v | 0 }; return true;
-      case 'ORTHOMODE': case 'SNAPMODE': case 'GRIDMODE': this.sys.set(n, I(v)); this.ui.setToggle?.({ ORTHOMODE: 'ortho', SNAPMODE: 'snapGrid', GRIDMODE: 'grid' }[n], !!v); return true;
       default:
         if (!this.sys.has(n)) return { error: 'unknown' };
         { const old = this.sys.get(n); const wantInt = isI(old); if (wantInt && !Number.isInteger(v)) return { error: 'bad value' }; this.sys.set(n, wantInt ? I(v) : value); }   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
@@ -740,10 +772,14 @@ export class CadHost {
   }
   osnap(p, modes) {
     const want = new Set(String(modes).toLowerCase().split(',').map((s) => s.trim().replace(/^_/, '').slice(0, 3))
-      .map((m) => ({ end: 'end', mid: 'mid', cen: 'cen', gce: 'gcen', nod: 'node', qua: 'quad', int: 'int', ins: 'ins', per: 'perp', nea: 'near' }[m])).filter((k) => SNAP_KINDS.includes(k)));
+      .map((m) => ({ end: 'end', mid: 'mid', cen: 'cen', gce: 'gcen', nod: 'node', qua: 'quad', int: 'int', ins: 'ins', per: 'perp', nea: 'near', ori: 'origin' }[m])).filter((k) => SNAP_KINDS.includes(k)));
     const q = { x: p[0], y: p[1] };
     const r = this.ui.pickTolerance?.() || 1;
     let best = null, bd = Infinity;
+    if (want.has('origin')) {   // MW.1762: the UCS origin (0,0 on a sheet), within the pick tolerance
+      const u = this.doc.inModel ? this.doc.ucs : null, o = { x: u?.x || 0, y: u?.y || 0 }, d = Math.hypot(o.x - q.x, o.y - q.y);
+      if (d <= r) { bd = d; best = o; }
+    }
     for (const e of this.doc.all()) {
       if (!this.doc.visible(e)) continue;
       // MW.849: GCEN is asked with a point on the polyline, so the outline counts too

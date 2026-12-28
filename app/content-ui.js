@@ -10,7 +10,8 @@
  * [data-content-kind="layers"] (its [data-content-count] and [data-content-all]), li[data-content-row="name"], [data-content-place],
  * [data-content-replace] [data-content-bring] [data-content-status] [data-content-close].
  */
-import { listContent, bringIn, takeFills, fillScale, KINDS, FILLS } from './drawing-content.js';
+import { listContent, bringIn, takeFills, fillScale, pictureRows, otherDrawing, KINDS, FILLS } from './drawing-content.js';
+import { offerMissingPictures } from './pictures-offer.js';   // MW.1401
 import { loadMinePatterns, saveMinePatterns, loadGrads, saveGrads } from './fills-store.js';
 import { drawPatternTile } from './hatch-bar.js';
 import { gradientColors } from './hatch-gradient.js';
@@ -22,10 +23,12 @@ import { svgThumb } from './blocks-panel.js';
 import { aciHex } from './doc.js';
 import { fontName } from './font.js';
 import { ltLabel } from './linetypes.js';
+import { mw } from './materials-words.js';   // MW.1670
+import { drawBall } from './materials-ui.js';   // MW.1670
 
 const STORE = 'cadcraft.content.recent';
 const SIZE = 64;
-const ALL = [...KINDS, ...FILLS];   // MW.1150: hatch patterns and gradient fills follow the five tables
+const ALL = [...KINDS, 'materials', 'pictures', ...FILLS];   // MW.1150: hatch patterns and gradient fills follow the tables; MW.1401: pictures
 const CSS = `
 .cc-dialog.cc-content { width: min(40rem, calc(100vw - 2rem)); max-width: none; }
 .cc-content-tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .65rem 1rem; }
@@ -72,7 +75,7 @@ export function fontMissing(name) {
   });
 }
 
-export function installContentUi({ root, el, t, doc, engine, host, print, readDrawing, unitsOf, insertBlock, busy, focusCommandLine }) {
+export function installContentUi({ root, el, t, doc, engine, host, print, readDrawing, unitsOf, insertBlock, busy, focusCommandLine, ask, pickFiles, pickFolder }) {
   if (!document.querySelector('style[data-content-css]')) { const st = el('style', { 'data-content-css': '' }); st.textContent = CSS; document.head.append(st); }
   const bridge = () => { const b = window.cadcraftDesktop; return b && typeof b.readFile === 'function' && typeof b.openDialog === 'function' ? b : null; };
   const loadRecent = () => { try { return clean(JSON.parse(localStorage.getItem(STORE) || '[]')); } catch { return []; } };
@@ -142,7 +145,10 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
 
   // ---- the list ----
   const swatch = (color) => el('span', { className: 'cc-content-sw', 'aria-hidden': 'true', style: 'background:' + (color === 7 ? 'var(--ink)' : typeof color === 'string' ? color : aciHex(color)) });
+  const headingOf = (kind) => (kind === 'materials' ? mw('kind') : t('content.h.' + kind.toLowerCase()));
   function detail(kind, r) {
+    if (kind === 'materials') return [r.record.map ? (r.w ? mw('pic_size', { w: r.w, h: r.h }) : mw('missing_short')) : mw('pic_none'), mw('used_by', { n: r.uses })].join(' · ');   // MW.1670
+    if (kind === 'pictures') return [t('content.pic.size', { w: r.w, h: r.h }), t('content.pic.placed', { n: r.placed }), r.missing ? t('content.pic.missing') : ''].filter(Boolean).join(' · ');   // MW.1401
     if (kind === 'blocks') return t('content.objects', { n: r.objects }) + (r.hasAttributes ? ' · ' + t('content.attrs') : '');
     if (kind === 'layers') return ltLabel(r.linetype);
     if (kind === 'textStyles') return r.font || '';
@@ -172,6 +178,11 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
         r.usable === false ? null : el('button', { type: 'button', className: 'cc-linkbtn', 'data-content-place': '', 'aria-label': t('content.place.aria', { name: r.name }), onclick: () => placeFill(kind, r) }, t('content.place')));
     }
     let pic = null;
+    if (kind === 'materials') {
+      pic = el('canvas', { width: 48, height: 48, className: 'cc-content-pat', 'aria-hidden': 'true' });
+      drawBall(pic, r.record);
+      if (r.picture?.bytes) createImageBitmap(new Blob([r.picture.bytes], { type: r.picture.mime })).then((bm) => drawBall(pic, r.record, bm), () => {});
+    }
     if (kind === 'blocks') {
       pic = el('span', { className: 'cc-content-thumb' });
       pic.dataset.contentThumb = r.name;
@@ -200,6 +211,7 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
     ui.foot.hidden = !source;
     if (!source) { shown = null; ui.body.replaceChildren(el('p', { className: 'cc-note' }, t('content.none'))); counts(); return; }
     const content = listContent(source.drawing, doc);
+    content.pictures = pictureRows(source.drawing).map((r) => ({ ...r, exists: !!doc.pictures?.has(r.key) }));   // MW.1401
     const libs = engine.hatchLib || new Map(), mineNow = loadMinePatterns(), gradsNow = new Map([...loadGrads(), ...(engine.hatchGrads || [])]);
     for (const h of content.hatches) h.exists = libs.has(h.name) || mineNow.has(h.name);
     for (const g of content.gradients) g.exists = gradsNow.has(g.name) || [...gradsNow.values()].some((v) => JSON.stringify(v) === g.key);
@@ -208,7 +220,7 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
     ui.body.replaceChildren(el('p', { className: 'cc-note', 'data-content-file': '' }, t('content.from', { file: source.fileName })), ...ALL.map((kind) => {
       const rows = content[kind].filter((r) => !q || r.name.toLowerCase().includes(q));
       shown[kind] = rows.filter((r) => r.usable !== false).map(idOf);
-      const heading = t('content.h.' + kind.toLowerCase());
+      const heading = headingOf(kind);
       const all = el('input', { type: 'checkbox', 'aria-label': t('content.tickall', { heading }), 'data-content-all': '', disabled: !shown[kind].length });
       all.addEventListener('change', () => { for (const n of shown[kind]) if (all.checked) ticked[kind].add(n); else ticked[kind].delete(n); paint(); });
       const total = content[kind].length + (content.more[kind] || 0);
@@ -216,6 +228,7 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
         el('summary', {}, el('span', { className: 'cc-content-sum' }, all, el('span', {}, heading), el('span', { className: 'cc-muted', 'data-content-count': '' }, total.toLocaleString('en-US')))),
         el('ul', {}, ...rows.map((r) => row(kind, r)),
           rows.length ? null : el('li', { className: 'cc-muted' }, content[kind].length ? t('content.nomatch') : t('content.empty')),
+          (kind === 'pictures' && content.pictures.some((r) => r.missing)) || (kind === 'materials' && content.materials.some((r) => r.missing)) ? el('li', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-content-addpics': '', onclick: () => addFiles() }, t('content.pic.add')), el('span', { className: 'cc-muted' }, t('content.pic.add.note'))) : null,
           content.more[kind] ? el('li', { className: 'cc-muted' }, t('content.more', { n: content.more[kind] })) : null));
       d.addEventListener('toggle', () => { if (d.open) open.add(kind); else open.delete(kind); });
       return d;
@@ -233,6 +246,7 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
       all.checked = on > 0 && on === shown[kind].length;
       all.indeterminate = on > 0 && on < shown[kind].length;
     }
+    ui.placeRow.hidden = !ticked.pictures.size;   // MW.1401
     const fills = ticked.hatches.size + ticked.gradients.size;
     ui.keepRow.hidden = !fills;
     const k = source && ticked.hatches.size ? fillScale(source.drawing, mmPerUnit(doc)) : 1;
@@ -242,29 +256,37 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
     ui.bring.textContent = n ? t('content.bringin.n', { n }) : t('content.bringin');
   }
 
+  let opts = null;   // the dialog's two tick boxes, kept while it is closed for pointing (MW.1401)
+
   // ---- bringing in ----
   /** → the engine's result, or null when it could not (said in the history and the dialog). */
-  function take(picks) {
+  function take(picks, places = null) {
     const say = (s) => { print(s); if (ui) ui.status.textContent = s; };
     if (doc.blockEdit || doc.refEdit) { say(t('content.editing')); return null; }
     let r;
-    const old = KINDS.some((k) => picks[k]?.length);
-    try { r = old ? bringIn(doc, source.drawing, picks, { replace: !!ui?.replace.checked, fontMissing }) : { added: [], kept: [], replaced: [], fonts: [], note: '', scale: 1 }; }
+    const old = [...KINDS, 'materials', 'pictures'].some((k) => picks[k]?.length);
+    const replace = !!(ui || opts)?.replace.checked;
+    try { r = old ? bringIn(doc, source.drawing, picks, { replace, fontMissing, places }) : { added: [], kept: [], replaced: [], fonts: [], note: '', scale: 1, refused: [], missing: [], renamed: [] }; }
     catch (err) { say(err?.message === 'content.loop' ? t('content.loop', { name: err.block }) : t('content.failed', { why: String(err?.message || err) })); return null; }
     const lines = [];
     const fills = takeFillsNow(picks);
     if (fills) { for (const how of ['added', 'kept', 'replaced']) r[how].push(...fills[how]); }
     for (const kind of ALL) {
       const parts = ['added', 'kept', 'replaced'].map((how) => { const names = r[how].filter((x) => x.kind === kind).map((x) => x.name); return names.length ? t('content.' + how, { list: listOf(t, names) }) : ''; }).filter(Boolean);
-      if (parts.length) lines.push(t('content.line', { heading: t('content.h.' + kind.toLowerCase()), parts: parts.join('; ') }));
+      if (parts.length) lines.push(t('content.line', { heading: headingOf(kind), parts: parts.join('; ') }));
     }
     if (fills?.unusable.length) lines.push(t('content.unusable', { list: listOf(t, fills.unusable.map((x) => x.name + ' (' + t('content.fill.' + x.why) + ')')) }));
     if (fills?.full.length) lines.push(t('content.full', { list: listOf(t, fills.full.map((x) => x.name)) }));
     if (fills?.session) lines.push(t('content.fills.session'));
     for (const x of r.replaced) if (x.inserts) lines.push(t('content.inserts', { name: x.name, n: x.inserts }));
     for (const f of r.fonts) lines.push(t('content.font', { style: f.style, font: f.font }));
+    for (const x of r.renamed || []) lines.push(t('content.pic.renamed', { from: x.from, to: x.to }));   // MW.1401
+    for (const x of r.materialRenamed || []) lines.push(mw('renamed', { from: x.from, to: x.to }));   // MW.1670
+    if (r.refused?.length) lines.push(t('content.pic.refused', { list: listOf(t, r.refused) }));
+    for (const x of r.missing || []) if (x.block) lines.push(t('content.pic.blockmissing', { block: x.block, file: x.file })); else lines.push(x.file + ': ' + mw('missing_short'));
+    if (r.brought) lines.push(t('content.pic.beside'));
     if (r.note && r.added.concat(r.replaced).some((x) => x.kind === 'blocks')) lines.push(r.note + ' ' + t('content.units'));
-    if (!r.added.length && !r.replaced.length && !fills?.unusable.length) lines.push(t('content.nothing'));
+    if (!r.added.length && !r.replaced.length && !fills?.unusable.length && !r.refused?.length) lines.push(t('content.nothing'));
     for (const line of lines) print(line);
     if (ui) ui.status.textContent = lines.join(' ');
     return r;
@@ -274,12 +296,12 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
   function takeFillsNow(picks) {
     const pats = picks.hatches || [], gs = picks.gradients || [];
     if (!pats.length && !gs.length) return null;
-    const keep = !!ui?.keep.checked;
+    const keep = !!(ui || opts)?.keep.checked;
     engine.hatchLib ??= new Map();
     const mine = loadMinePatterns();
     const session = engine.hatchGrads ??= new Map();
     const grads = keep ? new Map([...loadGrads(), ...session]) : session;
-    const r = takeFills({ hatches: pats, gradients: gs }, { src: source.drawing, mmPerUnit: mmPerUnit(doc), replace: !!ui?.replace.checked, mine, fileLib: engine.hatchLib, grads, keepMine: keep });
+    const r = takeFills({ hatches: pats, gradients: gs }, { src: source.drawing, mmPerUnit: mmPerUnit(doc), replace: !!(ui || opts)?.replace.checked, mine, fileLib: engine.hatchLib, grads, keepMine: keep });
     if (keep) {
       let saved = true;
       if (r.added.concat(r.replaced).some((x) => x.kind === 'hatches')) saved = saveMinePatterns(mine);
@@ -312,9 +334,41 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
   function bring() {
     if (!source) return;
     const picks = Object.fromEntries(ALL.map((k) => [k, [...ticked[k]]]));
+    const toPlace = ui.picPlace.checked ? pictureRows(source.drawing).filter((r) => !r.missing && ticked.pictures.has(r.key)) : [];
+    if (toPlace.length) { placePictures(picks, toPlace); return; }
     if (!take(picks)) return;
     for (const k of ALL) ticked[k].clear();
     paint();   // what came now says "here"
+  }
+
+  /** MW.1401: ticked pictures are placed at clicked points (lower-left corners), then everything ticked comes in as one
+   *  undo step. Esc at a point brings in nothing (the ticks stay for the next time the dialog is opened). */
+  async function placePictures(picks, rows) {
+    if (doc.blockEdit || doc.refEdit) { take(picks); return; }
+    if (engine.busy) { engine.escape(); await engine.done; }
+    const replace = !!ui.replace.checked, keep = !!ui.keep.checked;
+    dlg.close();
+    const fn = async (c) => {
+      const places = {};
+      for (const r of rows) {
+        const at = await c.point(t('content.pic.prompt', { name: r.name }));
+        if (!at || at.option) return;
+        places[r.key] = at;
+      }
+      opts = { replace: { checked: replace }, keep: { checked: keep } };
+      try { if (take(picks, places)) for (const k of ALL) ticked[k].clear(); } finally { opts = null; }
+    };
+    await engine.run('CONTENT', { name: 'CONTENT', fn, aliases: [], hidden: true, quiet: true, noRepeat: true, keepSelection: true });
+    focusCommandLine();
+  }
+
+  /** MW.1401: the ask a drawing with missing pictures gets on opening, for the OTHER drawing's pictures. */
+  async function addFiles() {
+    const src = source;
+    if (!src || !ask) return;
+    const other = otherDrawing(src.drawing);
+    await offerMissingPictures({ doc: other, ask, print, pickFiles, pickFolder, lead: (n, list) => t('content.pic.lead', { n, list }) });
+    if (source === src) paint();
   }
 
   /** Bring the block in and start INSERT with it; a block just brought from other units gets INSERT, File's scale. */
@@ -349,7 +403,9 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
     const keep = el('input', { type: 'checkbox', 'data-content-keep': '' });
     const keepRow = el('div', { className: 'cc-content-keep', hidden: true }, el('label', {}, keep, el('span', {}, t('content.fills.keep'))), el('p', { className: 'cc-note' }, t('content.fills.keep.note')));
     const scaleNote = el('p', { className: 'cc-note', hidden: true, 'data-content-scale': '' });
-    const foot = el('div', { className: 'cc-content-foot-note' }, el('label', {}, replace, el('span', {}, t('content.replace'))), el('p', { className: 'cc-note' }, t('content.replace.note')), keepRow, scaleNote);
+    const picPlace = el('input', { type: 'checkbox', checked: true, 'data-content-picplace': '' });   // MW.1401
+    const placeRow = el('div', { hidden: true }, el('label', {}, picPlace, el('span', {}, t('content.pic.place'))), el('p', { className: 'cc-note' }, t('content.pic.place.note')));
+    const foot = el('div', { className: 'cc-content-foot-note' }, el('label', {}, replace, el('span', {}, t('content.replace'))), el('p', { className: 'cc-note' }, t('content.replace.note')), placeRow, keepRow, scaleNote);
     const status = el('p', { className: 'cc-note', 'aria-live': 'polite', 'data-content-status': '' });
     const bringBtn = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-content-bring': '', onclick: () => bring() });
     const x = el('button', { type: 'button', 'aria-label': t('content.close'), onclick: () => dlg.close() }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }));
@@ -358,7 +414,7 @@ export function installContentUi({ root, el, t, doc, engine, host, print, readDr
       el('div', { className: 'cc-content-tools' }, chooseBtn, recentSel, filter),
       body, foot,
       el('div', { className: 'cc-plot-foot dlg-foot-cc' }, status, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-content-close': '', onclick: () => dlg.close() }, t('content.close')), bringBtn));
-    ui = { recent: recentSel, filter, body, foot, replace, keep, keepRow, scaleNote, status, bring: bringBtn };
+    ui = { recent: recentSel, filter, body, foot, replace, keep, keepRow, scaleNote, picPlace, placeRow, status, bring: bringBtn };
     dlg.addEventListener('keydown', (e) => e.stopPropagation());   // typing here never reaches the command line
     dlg.addEventListener('close', () => { watcher?.disconnect(); dlg.remove(); dlg = null; ui = null; focusCommandLine(); });
   }

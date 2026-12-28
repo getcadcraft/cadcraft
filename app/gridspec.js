@@ -9,6 +9,8 @@
  *
  *   gridOf(meta)             → { step, major, set }     (set false: automatic, step 0, major 5)
  *   gridPatch(meta, o)       → the doc.meta patch ({ grid }) for { step?, major? }, or null when a number is refused; { auto: true } clears it
+ *   gridItem(meta)           → the CADCRAFT xdata string of the first *Active VPORT ('GRID:step|major'), or null (automatic grid)
+ *   gridMeta(strings)        → { grid } read back from those strings, or {}: another program's own VPORT spacing is not taken
  *   MIN_PX                   → the closest the lines are drawn on screen (denser than this the grid is skipped, as AutoCAD says "too dense")
  */
 
@@ -35,4 +37,17 @@ export function gridPatch(meta, o) {
   if (o.major !== undefined && !(Number.isInteger(o.major) && o.major >= 1 && o.major <= MAJOR_MAX)) return null;
   if (step === null) return null;   // a major interval needs a spacing to count from
   return { grid: { step, major } };
+}
+
+const ITEM = 'GRID:';
+export function gridItem(meta) {
+  const g = gridOf(meta);
+  return g.set ? ITEM + Number(g.step.toPrecision(17)) + '|' + g.major : null;
+}
+export function gridMeta(strings) {
+  const s = (strings || []).map(String).find((x) => x.startsWith(ITEM));
+  if (!s) return {};
+  const [step, major] = s.slice(ITEM.length).split('|').map(Number);
+  const g = gridOf({ grid: { step, major } });
+  return g.set ? { grid: { step: g.step, major: g.major } } : {};
 }

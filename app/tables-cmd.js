@@ -5,8 +5,9 @@
  *   TABLE (TB)        rows and columns, a text height and a corner; or Paste (spreadsheet cells on the clipboard), File (a
  *                     .csv / tab-separated file), Style
  *   TABLEDIT          pick a cell and type its text ("=A1+B2", "=Sum(A2:A9)" are formulas); Row / Column insert and delete,
- *                     Size, Merge, Unmerge, Align, Height, Kind (title / header / data row), Clear. A double-click on a cell
- *                     starts it on that cell.
+ *                     Size, Merge, Unmerge, Align, Height, Kind (title / header / data row), Clear, COpy (a block of cells:
+ *                     A2:C3), Paste (at a cell; [S] keeps the copied row heights and column widths). A double-click on a
+ *                     cell starts it on that cell; in the cell editor the same is Ctrl+C / Ctrl+X / Ctrl+V.
  *   TABLESTYLE        the named styles: New, Set current, Edit (title / header / data text height and alignment, margin,
  *                     borders), Delete, Apply to tables
  *   TABLEEXPORT       what a table shows → a .csv file
@@ -22,8 +23,9 @@ import { mApply, mMul, mTranslate, mRotate, textWidth } from './geom.js';
 import {
   newTable, tableFromRows, parseDelimited, cleanStyle, defaultStyle, layout, cellName, parseCell, cellText, anchorOf, ALIGNS,
   setCell, insertRows, deleteRows, insertCols, deleteCols, setColWidth, setRowHeight, setRowKind, merge, unmerge, setStyle, setData, evaluate, LIMITS,
+  parseRange, wholeRange, copyBlock, pasteBlock, pasteBlockWhy, clearBlock, blockText, blockFromRows,
 } from './tables.js';
-import { installTablesHook, addTable, editTable, setTable, tableOf, tablesOf, findTable, cellAtPoint, tableCsv, tableGeo } from './tables-cad.js';
+import { installTablesHook, addTable, editTable, setTable, tableOf, tablesOf, findTable, cellAtPoint, tableCsv, tableGeo, tableShown } from './tables-cad.js';
 import { cleanStyles, cleanLinks } from './tables-file.js';
 
 const def = commandRegistry.add, opt = commandRegistry.option;
@@ -141,6 +143,41 @@ def('TABLEPASTE', ['PASTETABLE'], async (c) => {
   if (text) await tableFromText(c, text, { label: 'TABLEPASTE' });
 }, { noRepeat: true, keepSelection: true, help: () => t('tables.paste.help') });
 
+// ---------------------------------------------------------------------------- copy and paste of cells
+
+let cellClip = null;   // { block, text }: the cells last copied from a table
+/** The cells last copied, when `text` (what the system clipboard holds now) is still theirs, or when no text is given. */
+export function tablesCellClip(text = null) {
+  return cellClip && (text === null || String(text).replace(/\r\n?/g, '\n') === cellClip.text) ? cellClip.block : null;
+}
+/** Copy a block of a table's cells (grown to take whole merged cells). → { text, range } | null */
+export function tablesCopy(doc, id, range) {
+  const tb = findTable(doc, id);
+  if (!tb) return null;
+  const rg = wholeRange(tb.rec, range);
+  const block = copyBlock(tb.rec, rg.r0, rg.c0, rg.r1, rg.c1, { shown: tableShown(doc, tb.ent) });
+  if (!block) return null;
+  cellClip = { block, text: blockText(block) };
+  return { text: cellClip.text, range: rg };
+}
+/** The paste's own choice, kept as a setting: rows and columns the cells land on take the copied sizes. */
+const SIZES_KEY = 'cadcraft.tables.keepSizes';
+let sizesKept = false;
+export const tablesKeepSizes = () => { try { const v = localStorage.getItem(SIZES_KEY); if (v !== null) return v === '1'; } catch { /* no storage */ } return sizesKept; };
+export const tablesSetKeepSizes = (on) => { sizesKept = !!on; try { localStorage.setItem(SIZES_KEY, on ? '1' : '0'); } catch { /* kept for this visit */ } };
+/** Paste a block with its top left cell at (r, c), one undo step; says what happened. → true when pasted */
+function pasteCells(c, at, block) {
+  const tb = findTable(c.doc, at.id);
+  if (!tb) return false;
+  const a = anchorOf(tb.rec, at.r, at.c), name = cellName(a.r, a.c), why = pasteBlockWhy(tb.rec, a.r, a.c, block);
+  if (why) { c.print(t(why === 'merge' ? 'tables.paste.cutsmerge' : why === 'size' ? 'tables.toobig' : 'tables.edit.refused', { cell: name })); return false; }
+  const rows = block.cells.length, cols = block.cells[0].length;
+  const grew = a.r + rows > tb.rec.rows.length || a.c + cols > tb.rec.cols.length;
+  if (!editTable(c.doc, at.id, (rec) => pasteBlock(rec, a.r, a.c, block, { sizes: tablesKeepSizes() }), 'TABLEDIT')) { c.print(t('tables.toobig')); return false; }
+  c.print(t(grew ? 'tables.paste.cells.grew' : 'tables.paste.cells.done', { rows, cols, cell: name }));
+  return true;
+}
+
 // ---------------------------------------------------------------------------- TABLEDIT
 
 let startCell = null;   // { id, r, c }: a double-click on a cell (cadcraft.js) starts TABLEDIT there
@@ -159,12 +196,17 @@ export function tablesDoubleClick(doc, e, p) {
 }
 
 /** Pick a cell: a click in a table, or a typed name (B3) in the table worked on. → { id, r, c } | { option } | null */
-async function pickCell(c, prompt, cur, options = []) {
+async function pickCell(c, prompt, cur, options = [], { range = false } = {}) {
   for (;;) {
-    const r = await c.entity(prompt, { none: true, options, accept: (typed) => (cur.id && parseCell(typed) ? parseCell(typed) : null) });
+    const r = await c.entity(prompt, { none: true, options, accept: (typed) => (cur.id ? (range ? parseRange(typed) : parseCell(typed)) : null) });
     if (!r) return null;
     if (r.option === '_typed') {
       const tb = findTable(c.doc, cur.id);
+      if (range) {
+        if (tb && r.value.r1 < tb.rec.rows.length && r.value.c1 < tb.rec.cols.length) return { id: cur.id, range: r.value };
+        c.print(t('tables.edit.nocell'));
+        continue;
+      }
       if (tb && r.value.r < tb.rec.rows.length && r.value.c < tb.rec.cols.length) return { id: cur.id, ...anchorCell(tb.rec, r.value) };
       c.print(t('tables.edit.nocell'));
       continue;
@@ -185,15 +227,17 @@ async function editCellText(c, at) {
   const tb = findTable(c.doc, at.id);
   if (!tb) return;
   const old = cellText(tb.rec.cells[at.r][at.c]), name = cellName(at.r, at.c);
-  let text, move = null;
+  let text, move = null, goto = null, paste = null, cut = null;
   if (c.host.tablesCellEdit) {
-    text = await c.host.tablesCellEdit({ id: at.id, r: at.r, c: at.c, text: old, name });
-    if (text && typeof text === 'object') { move = text.move || null; text = text.text; }
+    text = await c.host.tablesCellEdit({ id: at.id, r: at.r, c: at.c, text: old, name, end: at.end || null });
+    if (text && typeof text === 'object') { move = text.move || null; goto = text.goto || null; paste = text.paste || null; cut = text.cut || null; text = text.text; }
+    if (cut) { if (editTable(c.doc, at.id, (rec) => clearBlock(rec, cut.r0, cut.c0, cut.r1, cut.c1))) c.print(t('tables.edit.cut')); return { id: at.id, r: cut.r0, c: cut.c0 }; }
+    if (paste) { pasteCells(c, { id: at.id, r: paste.r, c: paste.c }, paste.block); const tb2 = findTable(c.doc, at.id); return tb2 ? { id: at.id, ...anchorCell(tb2.rec, paste) } : null; }
   } else {
     const typed = await c.string(t('tables.edit.text', { cell: name, text: old.replace(/\n/g, '\\n') || t('tables.edit.blank') }));
     text = typed === '' || typed === null || typed === undefined ? null : typed.replace(/\\n/g, '\n');
   }
-  const onward = () => (move ? nextCell(findTable(c.doc, at.id)?.rec, at, move) : null);
+  const onward = () => (goto || (move ? nextCell(findTable(c.doc, at.id)?.rec, at, move) : null));
   if (text === null || text === undefined || text === old) return onward();
   const next = editTable(c.doc, at.id, (rec) => setCell(rec, at.r, at.c, String(text)));
   if (!next) return onward();
@@ -227,12 +271,41 @@ def('TABLEDIT', ['TABLEEDIT', 'TABEDIT'], async (c) => {
   startCell = null;
   const pre = [...(c.host.selection || [])].find((id) => tableOf(doc.get(id), doc));
   if (pre) cur.id = pre;
-  const OPTS = [opt('R', 'Row'), opt('C', 'Column'), opt('S', 'Size'), opt('M', 'Merge'), opt('U', 'Unmerge'), opt('A', 'Align'), opt('H', 'Height'), opt('K', 'Kind'), opt('CL', 'CLear')];
+  const OPTS = [opt('CO', 'COpy'), opt('P', 'Paste'), opt('R', 'Row'), opt('C', 'Column'), opt('S', 'Size'), opt('M', 'Merge'), opt('U', 'Unmerge'), opt('A', 'Align'), opt('H', 'Height'), opt('K', 'Kind'), opt('CL', 'CLear')];
   const done = (r, key, vars) => { if (r) c.print(t(key, vars)); else c.print(t('tables.edit.refused')); };
   for (;;) {
     const p = await pickCell(c, t('tables.edit.pick'), cur, OPTS);
     if (!p) return;
-    if (!p.option) { await editCellText(c, p); continue; }
+    if (!p.option) { for (let cell = p; cell;) cell = await editCellText(c, cell); continue; }
+    if (p.option === 'CO') {
+      const a = await pickCell(c, t('tables.copy.first'), cur, [], { range: true });
+      if (!a || a.option) continue;
+      let range = a.range;
+      if (!range) {
+        const b = await pickCell(c, t('tables.edit.merge.second'), cur);
+        if (!b || b.option || b.id !== a.id) continue;
+        range = { r0: a.r, c0: a.c, r1: b.r, c1: b.c };
+      }
+      const got = tablesCopy(doc, a.id, range);
+      if (!got) { c.print(t('tables.edit.refused')); continue; }
+      c.host.tablesClipWrite?.(got.text);
+      c.print(t('tables.copy.done', { range: cellName(got.range.r0, got.range.c0) + ':' + cellName(got.range.r1, got.range.c1) }));
+      continue;
+    }
+    if (p.option === 'P') {
+      const at = await pickCell(c, t(tablesKeepSizes() ? 'tables.paste.at.sizes' : 'tables.paste.at'), cur, [opt('S', 'Sizes')]);
+      if (!at) continue;
+      if (at.option === 'S') { tablesSetKeepSizes(!tablesKeepSizes()); c.print(t(tablesKeepSizes() ? 'tables.sizes.on' : 'tables.sizes.off')); p.option = 'P'; }
+      const to = at.option ? await pickCell(c, t(tablesKeepSizes() ? 'tables.paste.at.sizes' : 'tables.paste.at'), cur) : at;
+      if (!to || to.option) continue;
+      // the system clipboard first: cells copied since (a spreadsheet, or another table) are what Paste means
+      const text = c.host.tablesClipText ? await c.host.tablesClipText().catch(() => '') : '';
+      let block = text && text.trim() ? tablesCellClip(text) || blockFromRows(parseDelimited(text).rows) : tablesCellClip();
+      if (!block && !c.host.tablesClipText) { const typed = await clipboardText(c); block = typed ? blockFromRows(parseDelimited(typed).rows) : null; }
+      if (!block) { c.print(t('tables.paste.empty')); continue; }
+      pasteCells(c, to, block);
+      continue;
+    }
     if (p.option === 'R' || p.option === 'C') {
       const rows = p.option === 'R';
       const what = await c.keyword(t(rows ? 'tables.edit.row' : 'tables.edit.col'), { options: [opt('I', 'Insert'), opt('D', 'Delete')], default: { option: 'I' } });

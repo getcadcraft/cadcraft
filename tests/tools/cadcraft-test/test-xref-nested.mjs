@@ -187,5 +187,68 @@ console.log('== ETRANSMIT: nested links are packed, a linked drawing\'s overlays
     ok(got === ['A' + name, 'B.dwg', 'C.dwg', 'H.dwg'].sort().join() && !pk.missing.length, fmt + ': its own overlay H and the nested C go, the overlay O of B does not', got + ' ' + JSON.stringify(pk.missing));
   }
 }
+console.log('== MW.1160: not used, the flat list\'s order, detach all as one step');
+{
+  const d = drawing('Own', 1, {});
+  for (const [name, f, fn] of [['B', B, 'B.dwg'], ['Z', drawing('Zed', 1, {}), 'Z.dwg'], ['K', drawing('Kay', 1, {}), 'K.dwg']]) {
+    await N.loadLink(d, null, entry(f, fn), { find: finder(files) });
+    d.change('r', () => d.add(ref(name)));
+  }
+  const tree = () => Object.fromEntries(N.flatTree(N.xrefTree(d)).map((n) => [n.name, n.unused]));
+  ok(Object.values(tree()).every((u) => u === false), 'every link in use', JSON.stringify(tree()));
+  const erase = (name, map = d.model) => d.change('e', () => { for (const e of [...map.values()]) if (e.block === name) d.remove(e.id, map); });
+  erase('B'); erase('Z');
+  ok(tree().B === true && tree().Z === true && tree().K === false && tree()['B|C'] === false, 'a top link with no reference is not used; what is inside it is', JSON.stringify(tree()));
+  ok(N.xrefTree(d).find((n) => n.name === 'B').state === 'loaded', 'the state itself stays loaded (only a mark is added)');
+  d.change('h', () => d.defineBlock({ name: 'Holder', base: { x: 0, y: 0 }, entities: [ref('Z')] }));
+  ok(tree().Z === true, 'a reference inside a block nothing uses does not count');
+  d.change('h', () => d.add(ref('Holder')));
+  ok(tree().Z === false, 'inside a used block it does');
+  erase('Holder');
+  const sheet = { name: 'S1', entities: new Map() };
+  d.change('s', () => { d.setLayouts([...d.layouts, sheet]); d.add(ref('Z'), sheet.entities); });
+  ok(tree().Z === false, 'a reference on a sheet counts'); erase('Z', sheet.entities);
+  d.change('s', () => d.setLayouts(d.layouts.filter((l) => l !== sheet)));
+  d.change('p', () => d.add(ref('B|C')));
+  ok(tree().B === false, 'a part of the link drawn here keeps the link in use'); erase('B|C');
+  // nested: the parent stops drawing it
+  d.change('p', () => d.defineBlock({ ...d.blocks.get('B'), entities: d.blocks.get('B').entities.filter((e) => e.block !== 'B|C') }));
+  ok(tree()['B|C'] === true, 'a nested link its parent no longer draws is not used', JSON.stringify(tree()));
+  // reload of the parent from a file in which the reference was erased: the definition stays, so the row reads not used
+  const Be = drawing('Base', 2, { C: {} });
+  Be.change('e', () => { for (const e of [...Be.model.values()]) if (e.block === 'C') Be.remove(e.id); });
+  const d2 = host(); await N.loadLink(d2, null, entry(Be, 'B.dwg'), { find: finder(files) });
+  const kid = N.xrefTree(d2)[0].children[0];
+  ok(kid && kid.name === 'B|C' && kid.unused === true, 'after a load from a file without the reference the nested row is still there, not used', JSON.stringify(kid));
+  const rows = N.flatTree(N.xrefTree(d));
+  const order = (c, dir) => N.sortRows(rows, c, dir).map((n) => n.name).join();
+  ok(order('name', 1) === 'B,B|C,K,Z' && order('name', -1) === 'Z,K,B|C,B', 'sorted by name both ways (the short name)', order('name', 1) + ' / ' + order('name', -1));
+  ok(order('state', 1) === 'B,B|C,Z,K', 'state: not used first', order('state', 1));
+  ok(order('inside', -1) === 'B|C,B,K,Z', 'inside', order('inside', -1));
+  d.change('m', () => d.defineBlock({ name: 'M', base: { x: 0, y: 0 }, entities: [], xref: { path: 'M.dwg', missing: true } }));
+  d.change('m', () => d.add(ref('M')));
+  ok(N.sortRows(N.flatTree(N.xrefTree(d)), 'state', 1).slice(0, 1)[0].name === 'M', 'not found comes before not used', N.sortRows(N.flatTree(N.xrefTree(d)), 'state', 1).map((n) => n.name).join());
+  // the mark is never saved; a not used link is written as before
+  const back = new Doc(); back.load(asRead(d));
+  ok(back.blocks.has('B') && back.blocks.has('Z') && !('unused' in (back.blocks.get('Z').xref || {})), 'a not used link is saved as a link', [...back.blocks.keys()].join());
+  const names = N.xrefTree(d).filter((n) => n.unused).map((n) => n.name);
+  ok(names.join() === 'B,Z', 'the two not used', names.join());
+  const mark = d.mark();
+  d.change('XREF', () => { for (const n of names) X.detachXref(d, n); });
+  ok(d.mark() === mark + 1 && !d.blocks.has('B') && !d.blocks.has('B|C') && !d.blocks.has('Z') && d.blocks.has('K'), 'detach all is one step', [...d.blocks.keys()].join());
+  d.undo();
+  ok(d.blocks.has('B') && d.blocks.has('B|C') && d.blocks.has('Z'), 'one undo brings them back');
+}
+console.log('== MW.1364: IFC links inside a link are asked for with their own level and cut height');
+{
+  const rec = { level: 'Level 1', elevation: 0, cut: 1200, below: true };
+  const D = drawing('Model', 1);
+  D.change('x', () => { for (const [n, cut] of [['mlow', 1200], ['mhigh', 2500]]) { D.defineBlock({ name: n, base: { x: 0, y: 0 }, entities: [], xref: { path: 'm.ifc', ifc: { ...rec, cut } } }); D.add(ref(n)); } });
+  const asked = [], H = host();
+  const got = (ifc) => ({ drawing: asRead(drawing('IFC', ifc.cut > 2000 ? 2 : 4)), fileName: 'm.ifc', ifc });
+  const r = await N.loadAsking(H, null, entry(D, 'D.dwg'), {}, async (missing) => { asked.push(...missing.map((m) => m.ifc?.cut)); return missing.map((m) => got(m.ifc)); });
+  ok(asked.sort().join() === '1200,2500' && !r.missing.length, 'each set of choices is asked for', JSON.stringify([asked, r.missing]));
+  ok(H.blocks.get('D|mlow').entities.length === 4 && H.blocks.get('D|mhigh').entities.length === 2 && H.blocks.get('D|mhigh').xref.ifc.cut === 2500, 'and each link gets its own drawing', JSON.stringify([...H.blocks.keys()]));
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

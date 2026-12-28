@@ -34,6 +34,8 @@ A key that belongs to CadCraft's own layout but that your style gave another com
 
 Saving a built-in style makes your own copy ("My Drafting classic"); the built-in one never changes. A key given to two commands is shown in red and has to be fixed before you can save.
 
+A menu style (your keys, menus and mouse) is not a screen layout: layouts, which {{cmd:WORKSPACE}} switches and {{cmd:WSSAVE}} saves, are about where the panels and bars are.
+
 ## Keys that type a command
 
 {{cmd:SHORTCUTS}} (View › More › {{ui:Keyboard shortcuts…}}) gives a key a whole command line, such as {{key:Ctrl+Alt+L}} for `LINE` or {{key:F9}} for `ZOOM E`. These keys belong to the style in use: the first time this version opens, the keys you made in an older version are carried into your own style "My CadCraft keys", once, and work as before. Exporting the style takes them along.
@@ -41,12 +43,18 @@ Saving a built-in style makes your own copy ("My Drafting classic"); the built-i
 ## Mouse
 
 - **Mouse wheel**: {{ui:Scroll up zooms in}} (the start) or {{ui:Scroll up zooms out}}, and how fast. A trackpad pinch always zooms the way your fingers move.
-- **Pan the drawing with**: the middle button, the right button, or both. A right click without dragging is always {{key:Enter}}. The left button always picks and draws in CadCraft, so ticking it changes nothing here. The optional [object menu](topic:object-menu) never uses the right button.
+- **Pan the drawing with**: the middle button, the right button, or both. A right click without dragging is {{key:Enter}}, or opens a menu instead when {{ui:Settings}} › {{ui:Right-click on the drawing}} says so; that menu can hold [entries of your own](topic:mouse-trackpad-touch#entries-of-your-own). The left button always picks and draws in CadCraft, so ticking it changes nothing here. The optional [object menu](topic:object-menu) never uses the right button.
 - **Drag in the 3D views**: the 3D tab keeps its own buttons in every style (left orbits, middle and right pan).
 
 ## Take it with you
 
 {{ui:Export}} saves the style in use as a small `.ccinput.json` file; {{ui:Import…}} adds one, from another computer or a colleague. An imported file can only point at CadCraft's own commands: anything else in it is left out and counted in the status bar. {{ui:Delete this style}} removes one of your own.
+
+### As a plain list
+
+In the lab build, {{ui:Save keys as text}} writes the keys of the style in use as a text file, one line each: `key = command`, for example `Ctrl+Shift+L = Line`. Lines that start with `#` or `;` are comments. Change or add lines, then {{ui:Read keys from text}} says what would be new, what would replace another key, what is the same and which lines are refused, with their line numbers; nothing changes until you press {{ui:Read them}}.
+
+A command named in the file gets exactly the keys the file lists for it (three at most); commands the file does not name keep theirs. A command is matched by the name shown in {{ui:Customize…}} or by its identifier. Keys the browser keeps, such as `Ctrl+W`, are refused. Reading into a built-in style makes your own copy, and {{ui:Undo reading keys}} puts things back until you change the style again. A file holds up to 2,000 lines of 200 characters. A right side that is not a command in that list but can be typed at the command line, such as `F9 = ZOOM E`, becomes a key that types it; {{cmd:SHORTCUTS}} has {{ui:Save list}} and {{ui:Read list}} for those keys alone.
 
 :::note
 These settings stay in this browser. {{ui:Use this style in every app}} under the style cards makes every app open in its matching style (its own toolbar, a ribbon or Drafting classic), with the changes you made in each app. CadCraft has no menu-bar style: when another app's menu bar is chosen for every app, CadCraft keeps its own toolbar.

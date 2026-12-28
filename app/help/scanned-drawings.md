@@ -38,4 +38,4 @@ When it finishes it says how many lines and arcs it made, the tolerance, and how
 
 ## What it does not read
 
-TIFF files stored in tiles, BigTIFF, TIFF with JPEG or deflate compression, Group 3 fax coding and colors kept in separate planes are refused with a message; save them again as strips with LZW, PackBits, Group 4 or no compression. Interlaced PNG files are refused too. Files over 128 MB or 100 million pixels are refused, and a trace window can hold at most 64 million pixels.
+TIFF files are read in strips or tiles, with 64-bit offsets, separate color planes and LZW, PackBits, Group 4, baseline JPEG or no compression. Deflate, the old JPEG form, progressive JPEG, Group 3 fax coding and CMYK are refused with a message; save them again with LZW or baseline JPEG. Very large TIFF pictures placed with {{cmd:IMAGEATTACH}} are read by their tiles (see [Pictures in a drawing](topic:pictures)). Interlaced PNG files are refused too. Files over 128 MB or 100 million pixels are refused, and a trace window can hold at most 64 million pixels.

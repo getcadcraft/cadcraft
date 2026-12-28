@@ -57,7 +57,9 @@ export function installAttEdit({ root, stage, doc, engine, host, el, t, print, f
       const table = el('table', { className: 'cc-att-table' },
         el('thead', {}, el('tr', {}, el('th', {}, t('eatt.tag')), el('th', {}, t('eatt.prompt')), el('th', {}, t('eatt.value')))),
         el('tbody', {}, ...list.map((r) => {
-          const val = el('input', { type: 'text', className: 'cc-input', value: r.value, disabled: r.constant, title: r.constant ? t('eatt.constant') : '', dataset: { attValue: r.tag }, 'aria-label': r.tag });
+          const ml = !!(blk.attdefs || []).find((d) => d.tag === r.tag)?.ml;   // MW.1462: a multiline value keeps its lines
+          const val = el(ml ? 'textarea' : 'input', { ...(ml ? { rows: 3 } : { type: 'text' }), className: 'cc-input', value: r.value, disabled: r.constant, title: r.constant ? t('eatt.constant') : '', dataset: { attValue: r.tag }, 'aria-label': r.tag });
+          if (ml) val.value = r.value;   // a textarea takes no value attribute
           val.addEventListener('input', () => change(r.tag, { value: val.value }));
           val.addEventListener('focus', () => { if (selTag !== r.tag) { selTag = r.tag; renderOpts(); markRow(); } });
           const tr = el('tr', { dataset: { attRow: r.tag }, className: r.tag === selTag ? 'is-on' : '' }, el('th', { scope: 'row' }, r.tag), el('td', {}, r.prompt || ''), el('td', {}, val));
@@ -74,7 +76,7 @@ export function installAttEdit({ root, stage, doc, engine, host, el, t, print, f
       if (!r || r.constant) { opts.replaceChildren(el('legend', {}, selTag || ''), el('p', { className: 'cc-note' }, t('eatt.constant'))); return; }
       const p = placementOf(cur, blk, selTag);
       const lenIn = (key, label, v) => {
-        const i = el('input', { type: 'text', className: 'cc-input', id: 'cc-eatt-' + key, value: fmtL(v) });
+        const i = el('input', { type: 'text', className: 'cc-input', id: 'cc-eatt-' + key, inputMode: 'decimal', value: fmtL(v) });
         i.addEventListener('change', () => { const n = parseLen(i.value); if (Number.isFinite(n) && n > 0) { change(selTag, { [key]: n }); i.removeAttribute('aria-invalid'); } else { i.setAttribute('aria-invalid', 'true'); note.textContent = t('eatt.bad', { field: label, why: t('props.err.gt0') }); } });
         return [el('label', { htmlFor: 'cc-eatt-' + key }, label), i];
       };
@@ -137,7 +139,7 @@ export function installAttEdit({ root, stage, doc, engine, host, el, t, print, f
       list.replaceChildren(el('table', { className: 'cc-att-table' },
         el('thead', {}, el('tr', {}, el('th', {}, t('battman.tag')), el('th', {}, t('battman.prompt')), el('th', {}, t('battman.default')), el('th', {}, t('battman.modes')), el('th', {}))),
         el('tbody', {}, ...rows.map((r, i) => {
-          const txt = (k, label) => { const x = el('input', { type: 'text', className: 'cc-input', value: r.d[k] ?? '', 'aria-label': label, dataset: { bm: k } }); x.addEventListener('input', () => { r.d[k] = x.value; }); return x; };
+          const txt = (k, label) => { const ml = k === 'def' && !!r.d.ml; const x = el(ml ? 'textarea' : 'input', { ...(ml ? { rows: 3 } : { type: 'text' }), className: 'cc-input', value: r.d[k] ?? '', 'aria-label': label, dataset: { bm: k } }); if (ml) x.value = r.d[k] ?? ''; x.addEventListener('input', () => { r.d[k] = x.value; }); return x; };
           const box = (k, label) => { const x = el('input', { type: 'checkbox', checked: !!r.d[k], dataset: { bm: k } }); x.addEventListener('change', () => { r.d[k] = x.checked; }); return el('label', { className: 'cc-check' }, x, ' ', label); };
           const btn = (icon, label, fn, off) => { const b = el('button', { type: 'button', className: 'cc-pbtn btn-icon-cc', title: label, 'aria-label': label, disabled: !!off }, el('i', { className: 'bi bi-' + icon, 'aria-hidden': 'true' })); b.addEventListener('click', fn); return b; };   // i18n-ignore (icon class)
           return el('tr', { dataset: { bmRow: String(i) } },
@@ -198,6 +200,7 @@ export function installAttEdit({ root, stage, doc, engine, host, el, t, print, f
     const btn = (label, save) => {
       const b = el('button', { type: 'button', className: 'cc-te-btn btn-xs-cc ' + (save ? 'btn-plot is-primary' : 'btn-line btn-danger'), dataset: { refeditSave: save ? '1' : '0' } }, label);
       b.addEventListener('click', async () => {
+        if (doc.refEdit?.link) { if (engine.busy) engine.escape(); await host.linkEdit.close(save); focusCommandLine(); return; }   // MW.1335: no wait before the write permission is asked
         if (engine.busy) { engine.escape(); await engine.done; }
         const r = closeRefEdit(doc, save);
         host.onRefEdit(null);
@@ -207,6 +210,6 @@ export function installAttEdit({ root, stage, doc, engine, host, el, t, print, f
       });
       return b;
     };
-    bar.replaceChildren(el('span', {}, t('refedit.banner', { name: re.name })), btn(t('refedit.save'), true), btn(t('refedit.discard'), false), ...(host.insideSwitch ? [host.insideSwitch('ref')] : []));   // MW.90: Show / Fade / Hide the rest
+    bar.replaceChildren(el('span', {}, t('refedit.banner', { name: re.name })), btn(t(re.link ? 'xref.inplace.bar.save' : 'refedit.save'), true), btn(t('refedit.discard'), false), ...(host.insideSwitch ? [host.insideSwitch('ref')] : []));   // MW.90: Show / Fade / Hide the rest
   };
 }

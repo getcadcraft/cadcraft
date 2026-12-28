@@ -25,6 +25,7 @@ import { TAU, normAngle, rad, emptyBounds, growPt, validBounds, entityBounds } f
 import { attdef, defaultAttrs } from './attrs.js';
 import { mmPerUnit } from './blockcopy.js';
 import { cleanBp, bpParts } from './blockparams.js';   // 0.12 PB.1: a Library item's `dynamic` becomes the block's parameters
+import { placingItem } from './plants/plants.js';   // a Library plant is drawn from its numbers (copy of lib/plants: tools/plants/sync.mjs)
 
 import { t } from './i18n.js';
 import { csvCell as cell } from './util.js';   // shared helpers (0.11 PERF.74)
@@ -174,6 +175,8 @@ export function attributionOf(item) {
 export function blockFromItem(doc, item, { slug = null, library = 'librarycraft', stretch = [] } = {}) {
   const why = itemProblem(item);
   if (why) throw new Error(why);
+  item = placingItem(item);
+  if (item.kind === 'plant') stretch = ['x', 'y', 'z'];   // a plant may be any size
   const mm = mmPerUnit(doc.meta?.units);
   const k = mm ? 1 / mm : 1;
   const name = libBlockName(item, slug);
@@ -233,6 +236,7 @@ export function stretchValue(axes) { const a = ['x', 'y', 'z'].filter((k) => Arr
  */
 export function stretchAllowed(e) {
   if (e?.type !== 'insert' || !e.attrs || !(e.attrs[LIB_TAGS.uuid] || e.attrs[LIB_TAGS.name])) return null;
+  if (e.attrs[LIB_TAGS.kind] === 'plant') return ['x', 'y', 'z'];
   const v = String(e.attrs[LIB_TAGS.stretch] ?? 'none').toLowerCase();
   return ['x', 'y', 'z'].filter((k) => v.split(',').map((x) => x.trim()).includes(k));
 }
@@ -249,7 +253,11 @@ export function ensureLibraryBlock(doc, item, opts = {}) {
   for (let n = 2; doc.blocks.has(name); n++) {
     const f = libraryFieldsOfBlock(doc.blocks.get(name));
     // the same item again (an item from a file without an id: the same name)
-    if (f && f.uuid === String(item.uuid || '') && f.version === (item.version || 1) && (f.uuid || f.name === str(item.name, 255))) return { ...made, name, reused: true };
+    if (f && f.uuid === String(item.uuid || '') && f.version === (item.version || 1) && (f.uuid || f.name === str(item.name, 255))) {
+      // a plant placed before it was drawn left an empty block: draw it now
+      if (item.kind === 'plant' && !doc.blocks.get(name).entities.length && made.block.entities.length) break;
+      return { ...made, name, reused: true };
+    }
     name = made.name.replace(/_v(\d+)$/, '-' + n + '_v$1');
   }
   for (const l of made.layers) if (!doc.layers.has(l.name)) doc.addLayer(l);

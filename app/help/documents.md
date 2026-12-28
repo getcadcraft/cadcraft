@@ -89,6 +89,8 @@ History, revisions and check-outs do not travel. The project you copy from is no
 
 Limits: the folder you copy from needs a vault (Documents history), and you cannot copy into that same folder. A file not yet added to Documents is copied as it is in the folder. A part of an assembly is found by its part number, so a part with no number in the assembly, or one not added to this project, is not brought along.
 
+**Duplicate a file in the folder** (lab build). {{ui:Duplicate}} on a file's row, or Ctrl+D (Cmd+D) with the focus on the row, writes "name copy" in the same folder (then "name copy 2"); nothing is replaced. A copy of a file in the vault is a new file there: first revision, Work in progress, none of the original's history or check-out. It holds what {{ui:Copy to another project…}} would take: your working file if you have it checked out, otherwise the last check-in, and the panel says when that differs from the file in the folder. A file that is not in the vault is simply copied. In a cloud folder Duplicate is not offered yet.
+
 ## Archive a file instead of deleting it
 
 *In the lab, 0.15.*
@@ -119,9 +121,11 @@ An older version of the app does not know about Archive. It lists an archived fi
 
 With a project folder chosen, {{ui:Save file list…}} saves `<folder>-files-YYYY-MM-DD.csv`: a file register with one line for every file in the folder and its subfolders, to open in a spreadsheet. A vault is not needed; a cloud folder has no such button.
 
-The columns are Name, Folder, Kind, Size (bytes), Last changed, Added to Documents, Revision, State, Checked out by, Note, Objects and Sheets. Dates are in your computer's local time. The `.ccvault` folder and lock files are not listed. A file the vault tracks shows its revision, state, who holds it, and the note of its last revision, and archived files are listed with the state archived; a file that is not tracked leaves those cells empty. **Added to Documents** is the time of the file's first revision; it is empty for a file with no history, because the first-made time of a file is not known here.
+The columns are Name, Folder, Kind, Size (bytes), Last changed, Created, Added to Documents, Revision, State, Checked out by, Note, Description, Objects, Sheets, Sheet names, Plates and Plate names. Dates are in your computer's local time. The `.ccvault` folder and lock files are not listed. A file the vault tracks shows its revision, state, who holds it, and the note of its last revision, and archived files are listed with the state archived; a file that is not tracked leaves those cells empty. **Added to Documents** is the time of the file's first revision; it is empty for a file with no history, because the first-made time of a file is not known here.
 
-**Objects** and **Sheets** are empty in this app: its files in a project folder (drawings and models in other programs' formats) are not opened for a list, because that would be slow for a whole folder. Only PartCraft files get an Objects count. A file that cannot be read, or one over 20 MB, still has its line, with those cells empty, and the notice says how many were not read. A name or note that starts with `=`, `+`, `-` or `@` gets a leading `'` so a spreadsheet does not run it as a formula. The file starts with a byte order mark so accents and other letters read right. Some folders in desktop apps give no size or time; those cells are then empty.
+**Created** is the date the file itself keeps where this app can read one; otherwise it is the time of the file's first record in the folder's history (the same as Added to Documents); with neither it is empty. The time a file was last changed is never used for it. **Sheets** is how many sheets a file has, and **Sheet names** lists them in order, separated by semicolons, in one cell. CadCraft reads drawings. For a DXF, Created is the creation date in its header, and the sheets are its layouts in tab order (model space is not a sheet). For a DWG, Created comes from its header, and Sheets and Sheet names stay empty: reading the layout names would mean opening the whole drawing. **Objects** stays empty. An app reads only its own kind of file; the other files of the folder keep these cells empty. A file that cannot be read, or one over 20 MB, still has its line, with those cells empty, and the notice says how many were not read. While a long list is made, a card shows how far it is; **Stop** ends it and nothing is saved. A name or note that starts with `=`, `+`, `-` or `@` gets a leading `'` so a spreadsheet does not run it as a formula. The file starts with a byte order mark so accents and other letters read right. Some folders in desktop apps give no size or time; those cells are then empty.
+
+**Description** is read from a DXF that CadCraft saved: the comments in the drawing's properties ({{cmd:DWGPROPS}}), or the subject when there are no comments. It stays empty for a DWG and for drawings of other programs. **Plates** and **Plate names** are for PartCraft print layouts and stay empty here.
 
 ## Propose changes to a file someone has checked out
 
@@ -202,3 +206,7 @@ PartCraft and BimCraft have the same Documents panel for their own files: parts 
 - Two people on the same shared folder cannot both check out a file: the check-out is a file the system refuses to make twice. In a browser, and in a Studio whose shell is older than this feature, this is as strict as the folder allows: two check-outs in the same split second could both succeed. The panel says which applies.
 - Do not edit or delete the `.ccvault` folder by hand. The log in it is the record; the vault rebuilds its list from it if needed.
 - Changing a file in the folder without checking it out is shown as {{ui:Changed in the folder without a check-out}}.
+
+## Recent files on the start card
+
+Renaming or deleting a file from the list of recent files (lab build) is described in [Getting started](topic:getting-started). It works on the file itself, not on the vault's record of it: for a file in a project folder, use the Documents panel.
