@@ -98,7 +98,7 @@ export function setViewFields(vp, { view, style, vdir, vup } = {}) {
       else { vp.view = 'custom'; vp.vdir = d; const u = unit(vec3(vup) || [0, 0, 1]); if (u) vp.vup = u; else delete vp.vup; }
     } else { vp.view = k; delete vp.vdir; delete vp.vup; }
   }
-  if (style !== undefined) { const s = normStyle(style); if (s === 'hidden') delete vp.style; else vp.style = s; }
+  if (style !== undefined) { delete vp.vstyle; const s = normStyle(style); if (s === 'hidden') delete vp.style; else vp.style = s; }
   return vp;
 }
 

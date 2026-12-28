@@ -15,6 +15,8 @@ import { parseColor } from './color-dialog.js';
 import { linetypeNames, LINEWEIGHTS } from './linetypes.js';
 
 export const OVERRIDE_KEYS = Object.freeze(['color', 'lt', 'lw', 'tr']);
+/** MW.1373: a 3D viewport's hidden edges of the solids on the layer (vstyle-draw.js). */
+export const SOLID_KEYS = Object.freeze(['hcolor', 'hlt']);
 
 const same = (a, b) => String(a).toUpperCase() === String(b).toUpperCase();
 const records = (vp) => (vp && vp.lov && typeof vp.lov === 'object' ? Object.entries(vp.lov).filter(([k, v]) => k && v && typeof v === 'object') : []);
@@ -35,11 +37,11 @@ export function overridesOf(vp) {
 
 export function countOverrides(vp, layers = null) {
   return records(vp).filter(([n]) => !layers || layers.some((x) => same(x, n)))
-    .reduce((sum, [, v]) => sum + OVERRIDE_KEYS.filter((k) => v[k] !== undefined && v[k] !== null).length, 0);
+    .reduce((sum, [, v]) => sum + [...OVERRIDE_KEYS, ...SOLID_KEYS].filter((k) => v[k] !== undefined && v[k] !== null).length, 0);
 }
 
 export function setOverride(vp, layer, key, value) {
-  if (!OVERRIDE_KEYS.includes(key)) return vp;
+  if (!OVERRIDE_KEYS.includes(key) && !SOLID_KEYS.includes(key)) return vp;
   const rec = { ...(overrideOf(vp, layer) || {}) };
   if (value === null || value === undefined) delete rec[key]; else rec[key] = value;
   const entries = records(vp);

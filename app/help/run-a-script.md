@@ -38,6 +38,6 @@ CIRCLE 50,25 20
 ## Good to know
 
 - A command that is still waiting for an answer when the script ends is stopped, as with Esc.
-- A command that opens a dialog in CadCraft (rather than asking on the command line) waits for you while the script runs; give such commands their command-line form in a script where one exists.
+- A script cannot answer a window. A command that opens one (rather than asking on the command line) has it closed, and the script stops with a message naming the command; so does `(command …)` in a LISP routine. Use the typed form, such as `-LAYER`, where there is one.
 - `SCRIPT` has no short name: `SCR` is {{cmd:SCANCROP}} in CadCraft.
 - To load LISP routines (`.lsp`), use [Load applications (APPLOAD)](topic:load-applications) instead.

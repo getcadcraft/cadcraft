@@ -36,6 +36,7 @@ import {
   UNBOUNDED, clipInfinite, insertMatrix, mApply, pointInPoly, mMul, txPrim, blockChildBoxes, attrTexts,
   centreCue,
 } from './geom.js';
+import { solidSnaps } from './dims-solid.js';   // MW.1528
 import { resolveColor, aciHex } from './doc.js';
 import { namedDoc, namedEntities } from './stb.js';   // MW.849
 import { placeText, NO_KERNING } from './mtext-draw.js';
@@ -45,6 +46,7 @@ import { frameMode, flatten } from './wipeout.js';   // MW.337
 import { walkSteps, frozenSet, frozenKey, vpLtScale, polyWide, polyBands } from './walk.js';
 import { restMode, restAlpha, insideKey } from './inside-rest.js';   // MW.90: what the rest looks like while you work inside
 import { leaderGeometry } from './leader.js';
+import { fcfGeometry } from './fcf.js';   // MW.1342
 import { lwPixels, MAX_PX } from './lwdisplay.js';
 import { paneRects, paneAt, paneCount, clampSplit } from './panes.js';
 import { drawPictures, paintsMetafiles } from './pictures.js';
@@ -64,11 +66,11 @@ import { fillDist, isFilled } from './fillmode.js';   // ORS2.6
 import { hatchLines, hatchFamilies } from './hatch.js';
 import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: the picture built in slices (prepareCache)
 import { affineMul as mul } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
-import { RunList, BlockForms, RefPainter, lodLevel, dotFor } from './blockforms.js';   // the picture's batches; blocks built once and drawn by reference
-import { GlPaint, safeGraphics, setSafeGraphics } from './glpaint.js';
+import { RunList, BlockForms, RefPainter, lodLevel, dotFor, joinParts } from './blockforms.js';   // the picture's batches; blocks built once and drawn by reference
+import { GlPaint, safeGraphics, setSafeGraphics, graphicsChoice } from './glpaint.js';
 if (typeof window !== 'undefined') window.ccSetSafeGraphics = setSafeGraphics;   // FX.982: About's "Safe graphics" switch   // the picture's lines and fills drawn by the graphics card (WebGL2), where there is one
 
-const SNAP_PRIORITY = { end: 0, int: 0, mid: 1, cen: 1, gcen: 1, quad: 2, node: 0, ins: 1, perp: 2, tan: 2, near: 9 };
+const SNAP_PRIORITY = { end: 0, int: 0, mid: 1, cen: 1, gcen: 1, quad: 2, node: 0, ins: 1, perp: 2, tan: 2, near: 9, origin: 0 };
 /** Cursor sizes (Settings → Cursor): crosshair arm, pick box side and pick tolerance, in screen px. `full` (0.8 D8.14,
  *  AutoCAD's CURSORSIZE 100): the crosshair runs edge to edge across the pane, also while nothing is running, to check what lines up. */
 /** A pattern hatch's lines are picked this near the pointer (px), AutoCAD's default PICKBOX: a hatch's lines are a few pixels apart,
@@ -246,6 +248,12 @@ const OUTLINE_HARD = 250000;
 const GL_MOVE_MS = 24;   // the card draws the lines (glpaint.js): a full redraw slower than this → a zoom shows the lines live and the texts and pictures as they last were, until it rests
 const BACKDROP_IDLE_MS = 220;
 const SHOT_REFRESH_MS = 150;   // a moved picture scaled past 1.6× either way is drawn in full again mid-gesture when a full redraw costs less than this   // the view this long at rest → the pictures under the moved one are made (buildBackdrop), one per pause   // …and this long after the last move the drawing is drawn in full again
+/* PERF.28: a big space is cached in SEGMENTS (segSteps), so an edit rebuilds only the segments it touched. 0.13 had this; it was lost when the
+ * build body was rewritten around RunList before the change was committed. tools/cadcraft-test/test-cache-segments.mjs fails if it goes again. */
+const SEG_FROM = 8192;   // a space with this many objects or more is cached in segments
+const SEG_MAX = 64;      // …at most about this many segments in a very big drawing (the segments grow instead)
+const SEG_SIZE = 2048;   // …of this many object ids each (neighbours in the draw order that share an id range)
+const LAYOUT_PROBE = { type: 'text', x: 0, y: 0, h: 1, rot: 0, s: 'x', ha: 'left', va: 'baseline', wf: 1 };   // its layout is made again when a font is loaded (geom.js resetTextLayouts)
 const ORS_RUNS_MAX = 256;   // ORS.4: how many draw-order runs one cache keeps (each is fills, lines, masks, texts); past it the rest share the last run (measured cad-11: 2,000 runs made a zoomed-in redraw of 100,000 objects 2 to 4 times slower)
 /** traceLocal: each block object's primitives, in its block's coordinates. */
 const localPrims = new WeakMap();
@@ -612,6 +620,11 @@ export class View {
     Object.assign(this, viewOf(mul(affineOf(this.entered.P, this.w, this.h), viewportMatrix(vp)), this.w, this.h));
     this.entered.base = { cx: vp.cx, cy: vp.cy, s: vp.s, tw: vp.tw || 0 };
   }
+  /** MW.1762: the model view that shows what viewport vp shows: its centre, its extent (as large as the window takes it) and its turn. */
+  viewOfViewport(vp) {
+    const P = { cx: vp.x, cy: vp.y, zoom: Math.min(this.w / vp.w, this.h / vp.h), tw: 0 };
+    return viewOf(mul(affineOf(P, this.w, this.h), viewportMatrix(vp)), this.w, this.h);
+  }
   /** The sheet's view while a viewport is entered: fixed (not locked) or following the model view (locked). */
   paperView() {
     const en = this.entered, ev = this.enteredViewport();
@@ -957,15 +970,18 @@ export class View {
       if (list) { list.push({ ...c, d, pr }); return; }
       if (!best || pr < best.pr || (pr === best.pr && d < best.d)) best = { ...c, d, pr };
     };
-    for (const e of nearby) for (const c of snapPoints(e, p, r, kinds, this.doc.blocks, base, defer)) { if (e.xd && maskedOut(this.doc, this.doc.entities, e, c)) continue; consider(c); }   // VX.6: only the visible part of a clipped object snaps
+    const osopt = this.osOptions?.() ?? 4;   // s-3261: OSOPTIONS
+    for (const e of nearby) for (const c of (osopt & 1 && e.type === 'hatch' ? [] : snapPoints(e, p, r, kinds, this.doc.blocks, base, defer, !(osopt & 4)))) { if (e.xd && maskedOut(this.doc, this.doc.entities, e, c)) continue; consider(c); }   // VX.6: only the visible part of a clipped object snaps
     if (kinds.has('int') && nearby.length > 1) {
       const ps = nearby.slice(0, 60).map((e) => primsNear(e, this.doc.blocks, p, r).filter((q) => !q.box && nearPrim(q, p, r)));
       for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
         for (const a of ps[i]) for (const b of ps[j]) for (const x of intersect(a, b)) consider({ kind: 'int', x: x.x, y: x.y });
       }
     }
+    if (kinds.has('origin')) { const o = this.ucsOrigin(); consider({ kind: 'origin', x: o.x, y: o.y }); }   // MW.1762: the UCS origin in the model, 0,0 on a sheet; there need be no object there
     const cue = this.state?.cue;
     if (cue && kinds.has(cue.kind)) consider({ kind: cue.kind, x: cue.x, y: cue.y });   // MW.849: the shown centre (an arc's can lie outside its box)
+    if (this.doc.space === this.doc.model) for (const c of solidSnaps(this.doc, p, r, kinds)) consider(c);   // MW.1528: corners, middles and round-edge centres of 3D solids, seen in plan
     if (this.snapUnder) for (const c of this.snapUnder(p, r, kinds) || []) consider(c);   // a PDF underlay's own lines (0.7 D7.24)
     if (this.snapWalls) for (const c of this.snapWalls(p, r, kinds, base, nearby) || []) consider(c);   // a plan wall's centre line (0.10.1, #1973: walls-snap.js)
     if (kinds.has('node') && this.snapExtra) { const c = this.snapExtra(p, r); if (c) consider(c); }   // a point cloud's points (SG.1)
@@ -974,9 +990,18 @@ export class View {
   }
 
   // ---- rendering ----
+  /** MW.1481: the frame that first draws a changed drawing is a line of Help > Activity log; pointer moves and zooms are not. */
+  renderLogged() {
+    const L = globalThis.ccAboutLog, v = this.doc.version, changed = this.loggedDoc === this.doc && this.loggedVersion !== v;
+    this.loggedDoc = this.doc; this.loggedVersion = v;
+    const s = changed ? L?.step?.(L.word('shell.actlog.step.redraw'), L.word('shell.actlog.step.objects', { n: this.doc.model.size })) : null;
+    this.render();
+    s?.end();
+  }
+
   invalidate(base = false) {
     if (base) { this.dirtyBase = true; if (!this._inMove) this._otherBase = true; }
-    if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.beforeFrame?.(); this.render(); if (this._afterFrame) this.runAfterFrame(); });   // beforeFrame: cadcraft.js applies a pointer move it kept for this frame
+    if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.beforeFrame?.(); this.renderLogged(); if (this._afterFrame) this.runAfterFrame(); });   // beforeFrame: cadcraft.js applies a pointer move it kept for this frame
   }
   /** VX.4: fn(view) once after each drawn frame (any pan, zoom, resize, space or pane change makes one); → a function that removes it. A throwing fn is logged. */
   onAfterFrame(fn) { (this._afterFrame ||= new Set()).add(fn); return () => this._afterFrame.delete(fn); }
@@ -988,6 +1013,7 @@ export class View {
    * → how many spaces were rebuilt.
    */
   regen(all = false) {
+    const LOG = globalThis.ccAboutLog; LOG?.step?.(LOG.word('shell.actlog.step.redraw'), LOG.word('shell.actlog.step.objects', { n: this.doc.model.size }))?.end();   // MW.1481
     let n = 1;
     if (all) {
       n = 1 + this.doc.layouts.length;
@@ -1056,6 +1082,12 @@ export class View {
     window.ccDrawingMethod = m;
     try { const r = window.cadcraftDesktop?.startLog?.mark?.('drawing: ' + m); if (r && typeof r.catch === 'function') r.catch(() => {}); } catch { /* the log is optional */ }
     try { window.dispatchEvent(new CustomEvent('cc-drawing-method', { detail: { method: m } })); } catch { /* no events */ }
+  }
+  /** For Settings: the kept choice, how this view draws now, and whether the card in use is only a software one. */
+  drawState() {
+    this.glPainter();
+    const method = this.drawMethod();
+    return { choice: graphicsChoice(), method, software: method === 'card' && !!this._gl?.software };
   }
   /** MW.960: the font a text without one of its own is drawn in (the card's letters). */
   get textFamily() { return DRAWING_FONT; }
@@ -1133,25 +1165,63 @@ export class View {
   namedTable() { if (!this.plotShown()) return null; const tb = this.plotShow.table(this.doc, this.curLay()).table; return tb?.named ? tb : null; }
 
   *cacheSteps(map, frozen, focus, v, fk, byKey, flatFor = 0) {
+    // PERF.28: a big space is cached in segments. Not: a viewport's frozen set, a picture without forms (flatFor), a named plot style table
+    // (styles by layer), or a drawing with blend modes or clipping masks (a mask's members are planned over the whole list)
+    if (!frozen && !fk && !flatFor && map.size >= (this.segFrom ?? SEG_FROM) && !this.namedTable() && !docUsesFx(this.doc)) return yield* this.segSteps(map, focus, v);
     const tick = ticker(32);
     const t0 = performance.now(), geo = this.glOn();   // geo: batches as numbers for the graphics card (glgeom.js), not canvas paths
-    const viewports = [], bounds = new Map(), pictures = [], pdfs = [];
+    const bounds = new Map();
     const ext = emptyBounds();
     for (const e of map.values()) {
-      let b = e.type === 'insert' ? yield* entityBoundsSteps(e, this.doc.blocks) : entityBounds(e, this.doc.blocks);   // 0.11 PERF.9: a big reference pauses too
-      const wh = wideHalf(e);   // a polyline with widths reaches past its line: picked, culled and fitted by its band
-      if (wh > 0 && validBounds(b)) b = { minX: b.minX - wh, minY: b.minY - wh, maxX: b.maxX + wh, maxY: b.maxY + wh };
+      const b = this.pickBox(e, e.type === 'insert' ? yield* entityBoundsSteps(e, this.doc.blocks) : entityBounds(e, this.doc.blocks));   // 0.11 PERF.9: a big reference pauses too
       bounds.set(e.id, b);
       if (validBounds(b) && this.doc.visible(e)) { growPt(ext, b.minX, b.minY); growPt(ext, b.maxX, b.maxY); }
       if (tick()) yield;
     }
-    let origin = validBounds(ext) ? { x: (ext.minX + ext.maxX) / 2, y: (ext.minY + ext.maxY) / 2 } : { x: 0, y: 0 };
-    if (!geo && farFrom(origin, focus)) origin = { x: focus.x, y: focus.y };   // the extents' centre is too far from what is on screen: build around the view
+    const origin = this.cacheOrigin(ext, focus, geo);
+    const part = yield* this.buildPart(map.values(), { map, origin, ext, geo, frozen, flatFor, solids: map === this.doc.model && this.doc.solids?.length ? this.doc.solids : null });
+    if (part.forms && !geo && focus && Number.isFinite(focus.k) && part.farR * focus.k > FAR_PX) return yield* this.cacheSteps(map, frozen, focus, v, fk, byKey, part.farR);   // a form too wide for this zoom: without forms
+    const cache = this.cacheFrom(part.runs, [part], { version: v, origin, bounds, geo, t0: part.t0, ms: performance.now() - t0 });
+    Object.assign(cache, { flatFor, flatAt: flatFor ? performance.now() : 0, forms: part.forms ? part.forms.stats : null });
+    if (fk) {   // the frozen-set store may have been replaced meanwhile (a sliced build): put it where cacheOf looks now
+      let bk = this.frzCaches?.get(map);
+      if (!bk || bk.version !== v) { bk = byKey && byKey.version === v ? byKey : { version: v, caches: new Map() }; this.frzCaches.set(map, bk); }
+      bk.caches.set(fk, cache);
+    } else this.caches.set(map, cache);
+    return cache;
+  }
+
+  /** An object's box as picking, culling and fitting use it, from its geometry's box `b`. */
+  pickBox(e, b) {
+    const wh = wideHalf(e);   // a polyline with widths reaches past its line: picked, culled and fitted by its band
+    if (wh > 0 && validBounds(b)) b = { minX: b.minX - wh, minY: b.minY - wh, maxX: b.maxX + wh, maxY: b.maxY + wh };
+    return b;
+  }
+  /** Where a picture's points are kept from: the extents' centre, or (canvas) around the view when that is too far from it. */
+  cacheOrigin(ext, focus, geo) {
+    const origin = validBounds(ext) ? { x: (ext.minX + ext.maxX) / 2, y: (ext.minY + ext.maxY) / 2 } : { x: 0, y: 0 };
+    return !geo && farFrom(origin, focus) ? { x: focus.x, y: focus.y } : origin;
+  }
+  /** A cache from its runs and the parts they came from (one: the whole list; more: segSteps). */
+  cacheFrom(runs, parts, rest) {
+    const flat = (k) => runs.length === 1 ? runs[0][k] : runs.flatMap((r) => r[k]);   // the whole picture's batches, in order (tests, perf reports)
+    const cat = (k) => parts.length === 1 ? parts[0][k] : parts.flatMap((p) => p[k] || []);
+    return { ...rest, runs, paths: flat('paths'), fills: flat('fills'), texts: flat('texts'), masks: flat('masks'), over: flat('over'), points: cat('points'), viewports: cat('viewports'), rays: cat('rays'), pictures: cat('pictures'), pdfs: cat('pdfs'),
+      placed: parts.reduce((n, p) => n + p.placed, 0), farR: parts.reduce((n, p) => Math.max(n, p.farR), 0), segs: parts.reduce((n, p) => n + p.segs, 0), pages: parts.length === 1 ? parts[0].pages : parts.flatMap((p) => p.pages || []) };
+  }
+
+  /**
+   * The picture of a list of objects (draw order = the list's order), drawn from `origin`, its draw-order grid and size classes laid over
+   * `ext`: the runs, points, viewports, pictures, PDF pages and construction lines. The whole space is one part (cacheSteps); a big one is a
+   * part for each segment of its objects (segSteps, `track`). A part is plain data and is used as it is while its objects stay.
+   */
+  *buildPart(ents, { map, origin, ext, geo, frozen = null, flatFor = 0, solids = null, forms = null, track = false }) {
+    const viewports = [], pictures = [], pdfs = [];
     // construction lines (DR.6) never go into the cached paths: drawCache clips each one to the screen every time
     const stb = this.namedTable(), doc = stb ? namedDoc(this.doc, stb) : this.doc;   // MW.849: the plot's own styling (stb.js)
     const rays = [];
     let rest = [];
-    for (const e of map.values()) {
+    for (const e of ents) {
       if (!UNBOUNDED.has(e.type)) { rest.push(e); continue; }
       if (!this.doc.visible(e) || (frozen && frozen.has(String(e.layer).toUpperCase()))) continue;
       rays.push({ e, color: resolveColor(doc, e), lw: resolveLw(doc, e) });
@@ -1162,28 +1232,106 @@ export class View {
     // one Path2D per colour × lineweight × alpha, kept from `origin`; an opaque item that lies over lines or texts already in the run starts
     // a new run; after ORS_RUNS_MAX runs the rest share the last one). walk.js may pass a 4th argument { alpha (0–1: transparency), wipe (a
     // fill in the background colour) } (P.5, P.6).
-    const list = new RunList({ origin, ext, maxRuns: ORS_RUNS_MAX, lod: this.lod !== false, geo });
+    const list = new RunList({ origin, ext, maxRuns: this.runsMax ?? ORS_RUNS_MAX, lod: this.lod !== false, geo, track });
     // a block is built once and each reference of it is one record in the picture (blockforms.js); `flatFor`: not at this zoom (wrongKind)
-    const forms = this.blockForms !== false && !flatFor && !stb && (geo || typeof Path2D !== 'undefined') ? (this.forms ||= new BlockForms()).session(this.doc, frozen, { lod: this.lod !== false, geo }) : null;
+    const share = forms || (flatFor || stb ? null : this.formSession(frozen, geo));
     const sink = {
       ...list.sink(),
       viewport(e) { viewports.push(e); },
       picture(p) { pictures.push(p); },   // WL.14 (cad-files' pictures.js): drawn under the linework
       pdf(p) { pdfs.push(p); },   // 0.7 D7.24 (pdfunder.js): a PDF page under the linework, drawn by view.pdfPaint
     };
-    if (forms) sink.share = (info) => forms.take(info, list);
+    if (share) sink.share = (info) => share.take(info, list);
     // 0.11 PERF.9: the walk as a generator (walkSteps): it pauses between objects and inside big block references; the same picture
-    yield* walkSteps(doc, rest, sink, { screen: true, frozen, lockFade: this.orsLockFade || 0, solids: map === this.doc.model && this.doc.solids?.length ? this.doc.solids : null, ...(frozen ? {} : this.insideOpts(map)) });   // sg-2323: + the kept solids and meshes of model space   // ORS.28   // MW.90: + how the rest looks while you work inside
-    if (forms && !geo && focus && Number.isFinite(focus.k) && list.farR * focus.k > FAR_PX) return yield* this.cacheSteps(map, frozen, focus, v, fk, byKey, list.farR);   // a form too wide for this zoom: without forms
-    const layers = list.finish();
-    const flat = (k) => layers.length === 1 ? layers[0][k] : layers.flatMap((r) => r[k]);   // the whole picture's batches, in order (tests, perf reports)
-    const cache = { version: v, origin, runs: layers, paths: flat('paths'), fills: flat('fills'), texts: flat('texts'), points: list.points, viewports, rays, pictures, pdfs, masks: flat('masks'), over: flat('over'), bounds, ms: performance.now() - t0,
-      placed: list.placed, farR: list.farR, t0: list.t0, flatFor, flatAt: flatFor ? performance.now() : 0, segs: list.segs, forms: forms ? forms.stats : null, geo, pages: list.pages };
-    if (fk) {   // the frozen-set store may have been replaced meanwhile (a sliced build): put it where cacheOf looks now
-      let bk = this.frzCaches?.get(map);
-      if (!bk || bk.version !== v) { bk = byKey && byKey.version === v ? byKey : { version: v, caches: new Map() }; this.frzCaches.set(map, bk); }
-      bk.caches.set(fk, cache);
-    } else this.caches.set(map, cache);
+    yield* walkSteps(doc, rest, sink, { screen: true, frozen, lockFade: this.orsLockFade || 0, solids, ...(frozen ? {} : this.insideOpts(map)) });   // sg-2323: + the kept solids and meshes of model space   // ORS.28   // MW.90: + how the rest looks while you work inside
+    const runs = list.finish();
+    return { runs, points: list.points, viewports, rays, pictures, pdfs, placed: list.placed, farR: list.farR, t0: list.t0, segs: list.segs, pages: list.pages, own: list.own, forms: share };
+  }
+  /** One build's taker of block references drawn by reference (blockforms.js), or null. */
+  formSession(frozen, geo) {
+    return this.blockForms !== false && (geo || typeof Path2D !== 'undefined') ? (this.forms ||= new BlockForms()).session(this.doc, frozen, { lod: this.lod !== false, geo }) : null;
+  }
+
+  /**
+   * PERF.28: the picture of a big space in SEGMENTS. The objects, in draw order, are cut into runs of neighbours that share an id range
+   * (SEG_SIZE ids); each segment is one part (buildPart). A change the drawing logged as objects added, changed or removed
+   * (doc.changedSince) rebuilds only the segments whose id ranges it touched; every other segment, the origin and the boxes of its objects
+   * stay. Anything else (layers, blocks, styles, draw order, pictures, fonts, a version nobody logged, the view far from the origin) builds
+   * all again. joinParts makes the parts' runs into those of a whole-drawing build. `force`: build everything.
+   */
+  *segSteps(map, focus, v, force = false) {
+    const tick = ticker(32), t0 = performance.now(), doc = this.doc, geo = this.glOn();
+    const probe = textLayout(LAYOUT_PROBE);
+    if (probe !== this._probe) { this._probe = probe; this._fonts = (this._fonts || 0) + 1; }
+    const rest = [doc.pictureVersion || 0, this.orsKey(map), doc.defsVersion, geo, this.lod !== false, this.blockForms !== false, this.runsMax ?? ORS_RUNS_MAX, this._fonts].join('|');
+    const old = this.caches.get(map);
+    let dirty = null;
+    if (!force && old && old.seg && old.rest === rest && (geo || !farFrom(old.origin, focus))) dirty = doc.changedSince(old.docVersion, map);
+    const full = !dirty;
+    // segments of SEG_SIZE ids, or fewer and bigger ones (about SEG_MAX) in a very big drawing
+    const size = !full ? old.segSize : Math.max(SEG_SIZE, Math.ceil((doc.nextId || map.size) / SEG_MAX));
+    const bucketOf = (id) => (typeof id === 'number' ? Math.floor(id / size) : -1);
+    let origin, gridExt, bounds;
+    if (full) {
+      bounds = new Map();
+      const ext = emptyBounds();
+      for (const e of map.values()) {
+        const b = this.pickBox(e, e.type === 'insert' ? yield* entityBoundsSteps(e, doc.blocks) : entityBounds(e, doc.blocks));
+        bounds.set(e.id, b);
+        if (validBounds(b) && doc.visible(e)) { growPt(ext, b.minX, b.minY); growPt(ext, b.maxX, b.maxY); }
+        if (tick()) yield;
+      }
+      origin = this.cacheOrigin(ext, focus, geo);
+      gridExt = ext;
+    } else { origin = old.origin; gridExt = old.gridExt; bounds = old.bounds; }
+    const dirtyB = new Set();
+    let structural = false;   // objects were added or erased: the boxes are put in the drawing's order again at the end
+    if (!full) {
+      for (const id of dirty) dirtyB.add(bucketOf(id));
+      for (const part of old.seg.values()) if (part.bucket !== undefined && dirtyB.has(part.bucket)) for (const id of part.ids) if (!map.has(id)) { bounds.delete(id); structural = true; }   // erased: its box goes (the others are set again in place below)
+    }
+    const groups = [], seen = new Map();
+    let cur = null;
+    for (const e of map.values()) {
+      const b = bucketOf(e.id);
+      if (!cur || cur.bucket !== b) { const k = seen.get(b) || 0; seen.set(b, k + 1); cur = { key: b + '#' + k, bucket: b, n: 0, ents: full || dirtyB.has(b) ? [] : null }; groups.push(cur); }
+      cur.n++;
+      if (cur.ents) cur.ents.push(e);
+      if (tick()) yield;
+    }
+    if (!full && groups.length > 2 * SEG_MAX) return yield* this.segSteps(map, focus, v, true);   // the drawing has grown far past its segments: cut it again
+    const forms = this.formSession(null, geo);
+    const parts = [], seg = new Map();
+    let rebuilt = 0;   // segments built this time (the rest were kept)
+    const make = function* (view, ents, solids) {
+      const part = yield* view.buildPart(ents, { map, origin, ext: gridExt, geo, solids, forms, track: true });
+      // what of its lines and fills can be culled on the canvas (drawRun): the box of its own batches
+      const o = part.own, box = o.x1 >= o.x0 && o.y1 >= o.y0 ? o : null;
+      if (box) for (const r of part.runs) for (const list of [r.paths, r.fills, r.over, r.lines]) for (const p of list) if (!p.item && !p.form && !p.cap && !p.join) p.win = box;
+      return part;
+    };
+    for (const g of groups) {
+      let part = g.ents ? null : old.seg.get(g.key);
+      if (!g.ents && (!part || part.n !== g.n)) return yield* this.segSteps(map, focus, v, true);   // the log and the drawing disagree: build everything
+      if (!part) {
+        if (!full) for (const e of g.ents) { if (!bounds.has(e.id)) structural = true; bounds.set(e.id, this.pickBox(e, e.type === 'insert' ? yield* entityBoundsSteps(e, doc.blocks) : entityBounds(e, doc.blocks))); }
+        part = yield* make(this, g.ents, null);
+        part.n = g.n; part.bucket = g.bucket; part.ids = g.ents.map((e) => e.id);
+        g.ents = null; rebuilt++;
+      }
+      parts.push(part); seg.set(g.key, part);
+    }
+    if (map === doc.model && doc.solids?.length) {   // the kept solids and meshes of model space: drawn after the objects, built again only with everything
+      const sp = (!full && old.seg.get('solids')) || (yield* make(this, [], doc.solids));
+      parts.push(sp); seg.set('solids', sp);
+    }
+    if (structural) { const nb = new Map(); for (const e of map.values()) nb.set(e.id, bounds.get(e.id)); bounds = nb; }
+    const farR = parts.reduce((n, p) => Math.max(n, p.farR), 0);
+    if (forms && !geo && focus && Number.isFinite(focus.k) && farR * focus.k > FAR_PX) return yield* this.cacheSteps(map, null, focus, v, '', null, farR);
+    const runs = joinParts(parts.map((p) => p.runs), this.runsMax ?? ORS_RUNS_MAX);
+    const cache = this.cacheFrom(runs, parts, { version: v, docVersion: doc.version, rest, seg, segSize: size, gridExt, origin, bounds, geo, t0: parts.find((p) => p.t0)?.t0 || 0, ms: performance.now() - t0, segments: parts.length, rebuilt,
+      flatFor: 0, flatAt: 0, forms: forms ? forms.stats : null });
+    this.caches.set(map, cache);
     return cache;
   }
 
@@ -1478,6 +1626,8 @@ export class View {
     const layers = cache.runs ? (cache.runs.length ? cache.runs : [{ paths: [], fills: [], masks: [], over: [], texts: [] }]) : [cache];
     const refs = cache.placed ? this.refPainter(ctx, clip) : null;   // the blocks drawn by reference (blockforms.js)
     const lod = this.lod !== false && cache.t0 ? lodLevel(cache.t0, d * k, dotFor(cache.segs, this.lodDot)) : 0;   // objects under a pixel at this zoom: their marks, not their lines (blockforms.js)
+    // PERF.28: a segmented picture strokes and fills only the batches of segments that reach into the pane (the card culls its own: glgeom.js seenRanges)
+    this._win = cache.seg ? this.worldWindow(T, k, Math.max(64, 2 * (this.lwShown ? Math.max(MAX_PX, 2.2 * this.paperPxPerMm() + 1) : 1))) : null;
     let clips = null;   // VX.6: the clipping masks the canvas is inside of (a save() each), outer first
     for (let i = 0; i < layers.length; i++) {
       if (i) ctx.setTransform(...base);
@@ -1488,7 +1638,21 @@ export class View {
       if (run.bm) ctx.globalCompositeOperation = 'source-over';
     }
     if (clips) this.clipsTo(ctx, clips, [], base, o);
+    this._win = null;
   }
+  /** The part of the world the pane shows through T (CSS px per world unit, any turn), grown by `pad` px on every side: { minX, minY, maxX, maxY }. */
+  worldWindow(T, k, pad = 64) {
+    const det = T[0] * T[3] - T[1] * T[2];
+    if (!Number.isFinite(det) || Math.abs(det) < 1e-300) return null;
+    const win = emptyBounds(), w = this.w + 2 * pad, h = this.h + 2 * pad;
+    for (const [sx, sy] of [[-pad, -pad], [w - pad, -pad], [w - pad, h - pad], [-pad, h - pad]]) {
+      const dx = sx - T[4], dy = sy - T[5];
+      growPt(win, (T[3] * dx - T[2] * dy) / det, (-T[1] * dx + T[0] * dy) / det);
+    }
+    return validBounds(win) ? win : null;
+  }
+  /** Is a batch of a segmented picture wholly outside the pane? (`win`: the box of its segment's lines and fills.) */
+  offPane(p) { const b = p.win, w = this._win; return !!b && !!w && (b.x1 < w.minX || b.x0 > w.maxX || b.y1 < w.minY || b.y0 > w.maxY); }
   /** VX.6: from the clips on the canvas (`cur`) to the ones a run wants: restore what no longer applies, clip to the new ones (rings in the cache's coordinates). → the clips now on */
   clipsTo(ctx, cur, want, base, o) {
     let n = 0;
@@ -1524,6 +1688,7 @@ export class View {
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (const f of cache.fills) {
       if (f.form) { refs.fills(f, base); ctx.setTransform(...base); continue; }   // a block's fills, where the reference is in the objects' order
+      if (this.offPane(f)) continue;
       if (f.grad) { paintGradient(ctx, f.path, this.vpAdj || this.penMap ? { ...f.grad, stops: f.grad.stops.map(([at, c, op]) => (op === undefined ? [at, this.ink(c)] : [at, this.ink(c), op])) } : f.grad, f.alpha ?? 1); continue; }   // ORS.7 (MW.87: an adjusted viewport's stops)
       ctx.fillStyle = f.wipe ? this.colors.bg : this.ink(f.color);
       ctx.globalAlpha = (f.wipe || f.solid ? SOLID_ALPHA : 0.18) * (f.alpha ?? 1);
@@ -1535,6 +1700,7 @@ export class View {
     for (const p of cache.lines || cache.paths) {
       if (p.item) { refs.piece(p, base, d * k); ctx.setTransform(...base); continue; }
       if (p.lvl !== undefined ? p.lvl !== lod : p.cls < lod) continue;
+      if (this.offPane(p)) continue;
       ctx.globalAlpha = p.alpha ?? 1;
       ctx.strokeStyle = this.ink(p.color);
       ctx.lineWidth = this.lwShown ? lwPixels(this.penLw(p.lw, p.color), this.paperPxPerMm()) / k : 1 / k;
@@ -1553,6 +1719,7 @@ export class View {
         ctx.setTransform(...base);
         ctx.lineJoin = 'round'; ctx.lineCap = 'round';
         for (const p of cache.over) {
+          if (this.offPane(p)) continue;
           ctx.globalAlpha = p.alpha ?? 1;
           ctx.strokeStyle = this.ink(p.color);
           ctx.lineWidth = this.lwShown ? lwPixels(this.penLw(p.lw, p.color), this.paperPxPerMm()) / k : 1 / k;
@@ -2036,7 +2203,7 @@ export class View {
     }
     if (st.preview.length > ghosts.length) {
       { const hs = st.preview.filter((e) => !e.ghost && e.type === 'hatch' && e.loops?.length); if (hs.length) this.drawPreviewHatches(ctx, hs); }   // HATCH: the pattern on the area, not only its outline
-      const list = st.preview.filter((e) => !e.ghost).flatMap((e) => (e.type === 'dim' ? dimParts(e, this.doc.blocks) : e.type === 'mleader' ? leaderGeometry(e) : [e]));
+      const list = st.preview.filter((e) => !e.ghost).flatMap((e) => (e.type === 'dim' ? dimParts(e, this.doc.blocks) : e.type === 'mleader' ? leaderGeometry(e) : e.type === 'tolerance' ? fcfGeometry(e) : [e]));
       ctx.strokeStyle = this.colors.ink; ctx.fillStyle = this.colors.ink; ctx.lineWidth = 1; ctx.setLineDash([]);
       ctx.beginPath();
       for (const e of list) if (e.type !== 'text' && !e.pcolor && !e.refused) this.traceEntity(ctx, e);
@@ -2162,6 +2329,7 @@ export class View {
       case 'node': ctx.arc(s.x, s.y, r, 0, TAU); ctx.moveTo(s.x - r, s.y - r); ctx.lineTo(s.x + r, s.y + r); ctx.moveTo(s.x + r, s.y - r); ctx.lineTo(s.x - r, s.y + r); break;
       case 'ins': ctx.rect(s.x - r, s.y - r, r, r); ctx.rect(s.x, s.y, r, r); break;
       case 'tan': ctx.arc(s.x, s.y, r * 0.8, 0, TAU); ctx.moveTo(s.x - r, s.y - r * 0.8); ctx.lineTo(s.x + r, s.y - r * 0.8); break;   // DR.3
+      case 'origin': ctx.moveTo(s.x, s.y - 1.6 * r); ctx.lineTo(s.x, s.y); ctx.lineTo(s.x + 1.6 * r, s.y); ctx.moveTo(s.x + r * 0.6, s.y); ctx.arc(s.x, s.y, r * 0.6, 0, TAU); break;   // MW.1762: two axis stubs and a ring
       case 'guide': ctx.rect(s.x - r, s.y - r / 2, 2 * r, r); break;   // VX.1 (rulers-cad.js): on a guide line
       case 'gint': ctx.rect(s.x - r, s.y - r, 2 * r, 2 * r); ctx.moveTo(s.x - r, s.y); ctx.lineTo(s.x + r, s.y); ctx.moveTo(s.x, s.y - r); ctx.lineTo(s.x, s.y + r); break;   // VX.1: where two guides cross
       case 'near': ctx.moveTo(s.x - r, s.y - r); ctx.lineTo(s.x + r, s.y + r); ctx.lineTo(s.x - r, s.y + r); ctx.lineTo(s.x + r, s.y - r); ctx.closePath(); break;
@@ -2194,7 +2362,7 @@ export class View {
   }
 }
 
-export const SNAP_LABELS = { end: 'Endpoint', mid: 'Midpoint', cen: 'Center', quad: 'Quadrant', int: 'Intersection', perp: 'Perpendicular', tan: 'Tangent', near: 'Nearest', node: 'Node', ins: 'Insertion', get gcen() { return t('snap.gcen'); } };
+export const SNAP_LABELS = { end: 'Endpoint', mid: 'Midpoint', cen: 'Center', quad: 'Quadrant', int: 'Intersection', perp: 'Perpendicular', tan: 'Tangent', near: 'Nearest', node: 'Node', ins: 'Insertion', get gcen() { return t('snap.gcen'); }, get origin() { return t('snap.origin'); } };
 
 function nearPrim(q, p, r) {
   if (q.k === 'L') return Math.min(q.x1, q.x2) - r <= p.x && Math.max(q.x1, q.x2) + r >= p.x && Math.min(q.y1, q.y2) - r <= p.y && Math.max(q.y1, q.y2) + r >= p.y;

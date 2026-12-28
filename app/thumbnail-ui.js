@@ -25,8 +25,8 @@ export function installThumbnailUi({ root, el, t, doc, canvases = [], openFile =
     dlg.addEventListener('cc-settings-reset', () => { set(true); paint(); });
   }
 
-  function capture() {
-    if (!on()) { doc.previewImage = null; return null; }
+  function capture({ force = false } = {}) {   // force: the SAVEAS dialog's Preview box ticked with the setting off (MW.1255)
+    if (!force && !on()) { doc.previewImage = null; return null; }
     try {
       const src = canvases.find((c) => c && c.width > 0 && c.height > 0);
       if (!src) { doc.previewImage = null; return null; }

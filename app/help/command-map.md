@@ -16,10 +16,11 @@ The few that are not the same, or not built:
 - **TABLE** is not built; {{cmd:XREF}}, {{cmd:SPLINE}} and {{cmd:WBLOCK}} are.
 - A routine's own commands (AutoLISP `C:NAME`) show up after you load it with {{cmd:APPLOAD}}; they are not listed here.
 
-## All commands (520)
+## All commands (545)
 
 | Command | Short names | What it does |
 |---|---|---|
+| `+PUBLISH` |  | Open the Publish dialog with a .dsd sheet list |
 | `3DORBIT` | `3DO`, `ORBIT` | Orbit the 3D view with the left button |
 | `ACCESS` | `AX` | Turn drafting without sight on or off: results spoken through your screen reader, a keyboard cursor on the drawing, snap sounds and spoken commands. |
 | `AIOUT` | `EXPORTAI`, `AIEXPORT` | AIOUT: write the selected objects (or the open layout, or the whole drawing) as a PDF-compatible .ai file, one layer per drawing layer. |
@@ -54,7 +55,7 @@ The few that are not the same, or not built:
 | `BATTMAN` |  | Block attribute manager: order, tags, prompts, defaults and modes of a block's attributes, then its references updated |
 | `BCLOSE` |  | Close the block editor: save the block or discard the changes |
 | `BCONSTRUCTION` | `BCONS` | Block editor: mark objects as construction geometry, or make them ordinary again (BCONS) |
-| `BCONVERT` |  | BCONVERT finds geometry that repeats and turns it into block references. Select the objects that repeat: every other set of objects in the open space that is the same geometry, moved and turned by any angle, is found, and with Mirrored or Scaled turned on also mirror images and copies at another size. Give the new block a name and a base point; the selection and every copy become references to it, each with its own rotation and scale. Or choose Block and name an existing block to find loose copies of its objects. A copy must have the same layer, color, linetype and lineweight unless Properties is set to Ignore. Objects on locked layers are left alone. One undo step. |
+| `BCONVERT` |  | BCONVERT finds geometry that repeats and turns it into block references. Select the objects that repeat: every other set of objects in the open space that is the same geometry, moved and turned by any angle, is found, and with Mirrored or Scaled turned on also mirror images and copies at another size. Give the new block a name and a base point; the selection and every copy become references to it, each with its own rotation and scale. Or choose Block and name an existing block to find loose copies of its objects. A copy must have the same layer, color, linetype and lineweight unless Properties is set to Ignore. Objects on locked layers are left alone. One undo step. Before the block is made, Primary picks which copy it is made from: click one, or step through them with Next and PreVious. Layer0 puts the block's objects on layer 0 with color, linetype and lineweight ByBlock and each reference on the layer of its copy. With Text may differ, paragraph text that differs becomes a multiline attribute. |
 | `BEDIT` | `BE` | Block editor: edit a block's objects and attributes; BCLOSE saves (BE) |
 | `BESTFIT` | `BFIT` | Move objects onto surveyed points by best fit over two or more point pairs, with the residual of each pair |
 | `BLEND` |  | BLEND: a spline between the ends of two open curves, picked near the ends to join. CONtinuity: Tangent follows both directions, Smooth also follows how they bend. |
@@ -68,6 +69,7 @@ The few that are not the same, or not built:
 | `BOMUPDATE` |  | Update every bill of materials table now, frozen ones too |
 | `BOMZONE` | `BZONE` | A named area of the drawing for a bill of materials: two corners, a polygon, or a closed object's outline |
 | `BOUNDARY` | `BO`, `BPOLY` | BOUNDARY (BO): pick a point inside a closed area and get a closed polyline round it. Arcs stay arcs. Islands outlines the areas inside it too. |
+| `BOUNDARYCUT` | `BCUT` | BOUNDARYCUT: cut the selected objects at a rectangle, a polygon or a closed object, and keep the inside or the outside. |
 | `BOX` |  | A box: two corners and a height (3D) |
 | `BOXJOINT` |  | Draw the flat panels of a laser-cut box with finger joints from its sizes, the material thickness and the laser’s kerf |
 | `BPARAMETER` | `BPARAM` | Not built yet: adding a parameter (such as Visibility) to a block. |
@@ -98,6 +100,7 @@ The few that are not the same, or not built:
 | `CLEANUP` |  | Find ends that almost meet and lines that are almost level, plumb, parallel or square; show each one and repair the ones you choose. |
 | `CLIPMASK` |  | CLIPMASK clips objects to a closed shape. Make: select the objects with the shape among them (the top-most closed object in the draw order is the shape, or choose Pick shape). The shape itself is not drawn unless you choose Show shape. Release gives the objects back. Edit contents shows everything faintly while you work; Done ends it. A mask inside a mask works. DXF and DWG keep the mask, and other programs show the objects unclipped. |
 | `CLOSE` |  | Close the open drawing (asks about unsaved changes) |
+| `CLOSEALL` |  | Close every open drawing (one question about unsaved changes) |
 | `COMMANDLINE` | `CMDLINE` | Dock or float the command line, make it one line, set its history lines, or open the history (F2) |
 | `COMPAREFILE` | `DWGCOMPARE` | Compare the drawing with a DWG or DXF file: what is only here, only there or changed (DWGCOMPARE) |
 | `COMPARESETTINGS` | `CMPSET` | Compare dimension styles, text styles, layers, sheets or units: two in this drawing, or this drawing against another open one, and copy a value across. |
@@ -172,11 +175,14 @@ The few that are not the same, or not built:
 | `DISTRIBUTE` |  | Space the selected objects evenly, side to side or up and down: equal steps between centers, or equal gaps; the outer two stay |
 | `DIVIDE` | `DIV` | DIVIDE (DIV): marks that cut a line, arc, circle, polyline, spline or ellipse into equal parts. Points, or with Block a block at each mark. |
 | `DOCUMENTS` | `DOCS` | Open the Documents panel: check drawings out and in, revisions, release states and approval for a project folder |
+| `DOCXIN` |  | DOCXIN: bring a text document (.docx) into the drawing: its text, tables and pictures. |
 | `DOOR` | `DR` | Put a door in a wall. The side you click is the side it swings to. |
 | `DRAWORDER` |  | Change the draw order: bring objects to the front, send them to the back, or put them above or under other objects. |
 | `DUPLICATE` | `DUP` | A copy that moves with the pointer: click to put it down (Ctrl+D) |
 | `DWGPROPS` | `DRAWINGPROPS` | The drawing's properties: title, author and the rest, and your own name and value pairs |
 | `DXFOUT` |  | Download the drawing as DXF R12 (Save keeps its own format) |
+| `DYNPICOORDS` |  | Typed and shown coordinates after the first point: from the last point or from the origin |
+| `DYNPIFORMAT` |  | Dynamic input after the first point: length and angle, or X and Y |
 | `EATTEDIT` | `DDATTE` | Edit a block reference's attributes: values, text and properties, one attribute at a time |
 | `EDITFADE` |  | Show, fade or hide the rest of the drawing while you work inside a sheet viewport or edit a block in place. |
 | `ELLIPSE` | `EL` | Axis endpoints and the other half-axis |
@@ -213,7 +219,7 @@ The few that are not the same, or not built:
 | `GDSIN` | `GDS` | View an IC layout (a GDSII stream file): every layer and datatype as a drawing layer, flat, in user units; for viewing and measuring only (lab spike) |
 | `GEOGRAPHICLOCATION` | `GEO` | the drawing's location: opens the coordinate system part of Map layers, or sets it from an EPSG number or pasted WKT or XML |
 | `GEOMCONSTRAINT` | `GCON` | Geometric constraints: horizontal, vertical, parallel, tangent, coincident… |
-| `GISIMPORT` | `GIS`, `SHPIN` | GISIMPORT: bring a shapefile or GeoJSON file into the drawing. |
+| `GISIMPORT` | `GIS`, `SHPIN` | GISIMPORT: bring a shapefile, GeoJSON or GeoPackage file into the drawing. |
 | `GLBOUT` |  | Export the 3D model as GLB (glTF) |
 | `GLCARD` |  | Turn the graphics card drawing off or on (the canvas draws instead) |
 | `GRADIENT` | `GD` | Fills an area with a gradient of one or two colors |
@@ -237,8 +243,10 @@ The few that are not the same, or not built:
 | `IMAGE` | `IM` | Give CadCraft the picture files a drawing uses (a DWG stores only where they were). |
 | `IMAGEADJUST` | `IAD` | IMAGEADJUST (IAD): brightness, contrast, fade, saturation and hue of the selected pictures or sheet viewports; Reset puts one value, or all, back. |
 | `IMAGEATTACH` | `IAT`, `IMAGEATT` | Place a picture (PNG, JPEG, BMP, GIF or TIFF) from a file. |
+| `IMAGECACHE` |  | Set how much memory the tiles of large TIFF pictures may take. |
 | `IMAGECLIP` | `ICL` | Clip a picture to a rectangle or a polygon, or remove its clip. |
 | `IMPORT` | `IMP` | Import a file of a kind an add-on reads, into this drawing |
+| `IMPRINT` |  | IMPRINT: split a face of a solid along a curve |
 | `INSERT` | `I`, `DDINSERT` | Place a block (S scale, R rotate); F from a DWG/DXF file, L from the library |
 | `INTERSECT` | `IN` | Keep only what solids have in common (3D), or the area 2D regions share |
 | `ISODRAFT` |  | ISODRAFT: isometric drafting on or off, or straight onto the Left, Top or Right plane. While it is on, Ortho and polar tracking follow the plane's two axes, the grid is drawn isometric, and ELLIPSE has Isocircle. |
@@ -269,6 +277,7 @@ The few that are not the same, or not built:
 | `LAYWALK` |  | Step through the layers of the drawing, one at a time, in a small window; the drawing is not changed unless you ask |
 | `LEADER` | `LEAD` | Leader: an arrowhead, a line with bends and a note (LEAD) |
 | `LEGACYTEXT` | `TEXTTOUNICODE`, `VNTEXT` | Converts text typed with old Vietnamese fonts (TCVN3 / ABC fonts such as .VnTime, and VNI fonts such as VNI-Times) to Unicode. Such text is already shown as it reads; this rewrites it for good, with a count and one undo step. |
+| `LEGEND` | `LEG` | A table of the blocks and layers this drawing uses |
 | `LENGTHEN` | `LEN` | Lengthen or shorten lines, arcs and polylines: by an amount, a percentage, to a total, or by dragging (LEN) |
 | `LIBRARY` | `LIB` | The library panel: place items, check for updates, credits |
 | `LIMITS` |  | Set the drawing limits: ON, OFF, or the lower-left and upper-right corners. With the limits ON, points outside them are refused |
@@ -285,6 +294,7 @@ The few that are not the same, or not built:
 | `MARKMENU` |  | Open the marking menu, a ring of commands at the pointer (also Alt+M); switched on in Settings |
 | `MASSPROP` |  | MASSPROP: section properties of regions and closed objects: area, perimeter, centroid, moments and product of inertia, radii of gyration and the principal axes. Exact for lines and arcs. It can write the report to a text file. |
 | `MATCHPROP` | `MA`, `PAINTER` | Match properties: copy one object's layer, color and more onto others (MA) |
+| `MATERIALS` | `MAT` | Materials: the list of the drawing's materials and their textures |
 | `MEASURE` | `ME` | MEASURE (ME): a mark every given length along a line, arc, circle, polyline, spline or ellipse, from the end nearest your pick. Points, or with Block a block at each mark. |
 | `MEASUREGEOM` | `MEA` | Measure a distance, a radius, an angle or an area (MEA) |
 | `MINSERT` |  | MINSERT: place a block in rows and columns in one go. Each one is its own reference, so you can move or erase any of them. |
@@ -323,8 +333,10 @@ The few that are not the same, or not built:
 | `OPTIONKEYS` | `OPTKEYS` | Give command options letters of your own (ARRAY.PO, P), in one text file |
 | `ORIGINMARK` | `OMK` | ORIGINMARK shows or hides a small marker on the drawing's origin, the point 0,0 of the world coordinate system. It is off by default. The choice is kept in this browser. |
 | `OSNAP` | `DDOSNAP`, `OSNAPSETTINGS`, `SHORTCUTMENU` | Open the object snap menu: pick which snaps are on. Also a right-click on Snap in the status bar. |
+| `OSOPTIONS` |  | What object snap leaves out: hatches (1), the ends of dimension extension lines (4, on to start with) |
 | `OVERKILL` |  | Delete duplicate objects and merge overlapping or end-to-end lines and arcs, within a tolerance. |
 | `PAGESETUP` | `PSETUP` | Page setups: named plot settings (paper, what to plot, scale, offset, plot style table, pen) kept in the drawing. Make, change, delete, set one current for a sheet, copy them from another drawing, and add paper sizes with margins |
+| `PAN` | `P`, `-PAN` | Move the view by two points |
 | `PARAMETERS` | `PAR`, `PARAMETERSMANAGER`, `PARAM` | The Parameters panel: user parameters and dimensional constraints in one table |
 | `PARTSLIST` | `PLIST` | A parts list table of every standard part and steel section placed from the Library |
 | `PASTEAREA` | `PAREA` | Paste an area copied in MarkupCraft (Copy area) at its true size, as a picture. |
@@ -360,9 +372,10 @@ The few that are not the same, or not built:
 | `PREVIEWFILE` | `PVF` | PREVIEWFILE: see the preview pictures saved in DWG and DXF files, then open one. |
 | `PROPERTIES` | `PR`, `PROPS`, `CH`, `MO`, `DDMODIFY` | Open the Properties panel (also Ctrl+1, or double-click an object) |
 | `PROPERTIESCLOSE` | `PRCLOSE` | Fold the Properties panel to the edge of the window |
+| `PSDOUT` |  | PSDOUT: save the selected pictures, or all of them, as a layered picture file (.psd), one layer a picture. |
 | `PSPACE` | `PS` | Leave the viewport you are working in and go back to the sheet (or double-click outside it). |
-| `PUBLISH` | `-PUBLISH` | Plot several or all sheets into one PDF (a page and a bookmark per sheet) |
-| `PURGE` | `PU` | Remove block definitions nothing uses |
+| `PUBLISH` |  | Publish sheets of one or many drawings into a PDF with bookmarks and links |
+| `PURGE` | `PU` | List what nothing uses (blocks, layers, linetypes and styles) and remove the ticked items |
 | `QDIM` |  | Quick dimension: dimension several objects at once (continuous, baseline, staggered, ordinate, radius or diameter) |
 | `QPMODE` | `QP` | Quick Properties by the cursor on or off |
 | `QRCODE` |  | Place a QR code for a text or a link as ordinary geometry that plots, exports and engraves. Select a code and run QRCODE again to change its text. |
@@ -387,6 +400,8 @@ The few that are not the same, or not built:
 | `REVCLOUD` | `RC` | Revision cloud: round a rectangle, a polygon, a freehand path or an object (RC) |
 | `REVIEWCHANGES` | `REVIEW` | Run review rules on what changed between two drawings and list the findings (REVIEWCHANGES) |
 | `REVIEWLINK` |  | Make a link on which others mark up this layout or view in their browser (REVIEWLINK) |
+| `REVNOTE` | `RN` | Pin a review note to a point or an object; it is kept in the drawing (REVNOTE) |
+| `REVNOTES` |  | List, search and save the review notes of this drawing (REVNOTES) |
 | `REVOLVE` | `REV` | Turn closed 2D objects about an axis into solids (3D) |
 | `ROTATE` | `RO` | Rotate objects about a base point |
 | `RULERS` | `RULER` | Rulers along the top and left of the drawing: ON, OFF, TOGGLE, Units, Zero point, Reset |
@@ -428,6 +443,7 @@ The few that are not the same, or not built:
 | `SELPOLY` | `SELPOLYLINE` | SELPOLY adds every polyline. |
 | `SELPREV` | `SELPREVIOUS` | SELPREV adds the objects of the previous selection. |
 | `SELTEXT` |  | SELTEXT adds every text and paragraph text. |
+| `SETVAR` | `SET` | Show and change settings by name; ? lists them |
 | `SHAPEFILL` | `SFILL` | SHAPEFILL gives closed shapes a fill of their own: solid, a hatch pattern, brick or timber at real size, or none. The fill is a hatch linked to its shape, so selecting the shape selects the fill, and moving, stretching and erasing the shape do the same to the fill. A file keeps it as a polyline and a linked hatch. RECTANG and PLINE have the same Fill option. |
 | `SHEETSET` | `SSM`, `SHEETSETMANAGER` | Shows the Sheet Set panel: sheets from many drawings, numbered, published as one PDF. |
 | `SHORTCUTS` | `KEYS` | Give any command a key of your own (Ctrl or Alt with a letter, or a free function key), kept in this browser or desktop app. |
@@ -435,6 +451,7 @@ The few that are not the same, or not built:
 | `SHXFONTS` | `SHX` | Give CadCraft SHX fonts from a folder or files, so text styles that name them draw in them (list, remove, reverse) |
 | `SKETCHFIX` | `SKF` | Draw freehand strokes; each becomes a clean line, circle, arc, rectangle or polyline, squared and joined to the others. |
 | `SKETCHLIVE` | `SKL` | Sketch with a pen: each stroke becomes a precise line, circle, arc or rectangle as you lift the pen, snapped to the drawing, with its size to type over. |
+| `SOLIDEDIT` |  | SOLIDEDIT: edit the faces and edges of a solid |
 | `SPLINE` | `SPL` | Draw a spline through points (or with a control polygon), or turn a polyline into one |
 | `SPLINEDIT` | `SPE` | Edit a spline: fit points, control points and weights, open or close it, reverse it, or convert it to a polyline |
 | `SPLIT` |  | Split the drawing area into panes (as VPORTS on the model; from a sheet too) |
@@ -461,6 +478,7 @@ The few that are not the same, or not built:
 | `TEXTPATH` | `ARCTEXT`, `TEXTONPATH` | Set text along a line, arc, circle, polyline, spline or ellipse: side, gap, justification (including Fit), letter spacing, reverse. Each letter is ordinary single-line text, grouped. |
 | `TEXTTOFRONT` |  | Bring all text, dimensions and leaders in front of everything else. |
 | `THREADNOTE` | `TN` | Place a thread note such as M6x1 with one pick; the list is made from the circle's diameter and the note follows the circle |
+| `TOLERANCE` | `TOL` | Makes a feature control frame: characteristic symbol, tolerance values, material conditions and datums, then you pick its place |
 | `TOOLBAR` |  | Choose what the toolbar buttons show: icons and text, just icons, or just text (Ctrl+F1) |
 | `TOOLBARDOCK` | `TBDOCK` | Put the toolbar on the top, bottom, left or right of the window |
 | `TOOLBARROWS` |  | Choose how many rows the toolbar uses: wrap to fit, 2, or 1 (Shift+Ctrl+F1) |
@@ -492,6 +510,7 @@ The few that are not the same, or not built:
 | `VIEW` | `-VIEW`, `V` | Standard 3D views, perspective or parallel (3D) |
 | `VIEWBASE` | `FLATSHOT` | Place a flat 2D view of the 3D solids (front, top, side or isometric, hidden lines dashed) on a sheet or in the model |
 | `VIEWLABEL` | `VL` | A view title on a sheet that shows its viewport's view name, and changes with it. |
+| `VISUALSTYLES` |  | Visual styles of your own: the manager (new, rename, delete, set current, bring in, save to a file) |
 | `VOICE` |  | Turn spoken commands on or off. They are recognized on this computer. |
 | `VP3D` | `VPVIEW3D` | Show the 3D solids in a sheet viewport: pick a view (front, back, left, right, an isometric corner) and a visual style (hidden line, wireframe, shaded, shaded with edges) |
 | `VP3DTAB` | `VPUSE3DTAB` | Show the 3D solids in a sheet viewport: pick a view (front, back, left, right, an isometric corner) and a visual style (hidden line, wireframe, shaded, shaded with edges) |
@@ -502,6 +521,7 @@ The few that are not the same, or not built:
 | `VPSHOW` | `VPS` | Show objects hidden in a viewport again: the ones you pick, or all of them |
 | `VPVIEW` |  | Set what a viewport shows: pick a window on the model |
 | `VSCURRENT` | `VS`, `SHADEMODE` | Visual style of the 3D view: shaded, edges, hidden line, wireframe, X-ray |
+| `VSSAVE` |  | Save the current visual style settings under a name |
 | `WALL` | `WA` | Draw 2D walls like a polyline. They join, and carry doors and windows. |
 | `WALLARC` | `WARC` | Draw an arc of walls. Plan walls are straight, so the arc is drawn as short straight walls (15 degrees each) that join. |
 | `WALLDELSEG` |  | Delete a piece of a wall between two points. What is left stays as one or two walls. |
@@ -532,10 +552,15 @@ The few that are not the same, or not built:
 | `WHOHAS` |  | Says who has a drawing open. CadCraft Studio keeps a small lock file beside each open drawing (Plan.dwg.cclock: who, since when, which version) and removes it on close. Options: Current (the open drawing), File (pick one), FOlder (every drawing in a folder that is open somewhere; this also lets Studio keep lock files in that folder), Path (type one), Name (the name others see). A lock not refreshed for five minutes is said to be stale. Not available in a browser. |
 | `WINDOW` | `WN` | Put a window in a wall. |
 | `WIPEOUT` | `WIPE` | Draw a blank area that hides what is under it, turn a closed polyline into one, or choose how the frames show. |
+| `WMFOUT` | `EMFOUT`, `EXPORTWMF`, `EXPORTEMF` | WMFOUT: write the selected objects as a Windows metafile (WMF or EMF). |
+| `WORKSPACE` | `WSCURRENT` | Switch the screen layout by name (the layouts Settings lists) |
+| `WRAPOUTLINE` |  | WRAPOUTLINE: closed polylines round picked objects. Tight follows their outside edge, Gaps draws the areas between them, Distance goes round at a set distance, Hull stretches one outline round everything. |
+| `WSSAVE` |  | Keep the screen as a layout of your own, with a name |
 | `XATTACH` | `XA` | Link another DWG or DXF into this drawing, shown read-only (XREF lists and reloads them) |
 | `XCLIP` | `XC` | Clip block references and linked drawings to a rectangle or a polygon, or remove the clip. |
 | `XDATA` |  | Add, replace, change or remove an application's extended data on the selected objects. Items are text, reals, integers, points, layer names, handles and control braces. |
 | `XDLIST` | `XDL` | List the extended data of the selected objects, by application name. |
+| `XEDGES` |  | XEDGES: copy the edges of solids as lines, arcs and circles |
 | `XLINE` | `XL` | Construction line, endless both ways: through two points, horizontal, vertical, at an angle, bisecting an angle, or offset from a line. |
 | `XREF` | `XR`, `-XREF` | Linked drawings (external references): list, attach, reload, bind, detach, kind |
 | `XREFPANEL` | `LINKS` | Linked drawings panel: every link, what is inside it, and the repair of moved files |

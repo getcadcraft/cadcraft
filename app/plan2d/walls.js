@@ -190,7 +190,7 @@ function endTreatment(w, f, isB, others) {
       const n = nrm(me.d);
       for (const s of [1, -1]) steps.push({ x1: P.x + n.x * s * me.h, y1: P.y + n.y * s * me.h, x2: P.x + n.x * s * ccw.h, y2: P.y + n.y * s * ccw.h });
     }
-    return { left, right, cap: false, steps };
+    return { left, right, cap: false, steps, hub: arms.length > 2 };   // hub: three walls or more end here
   }
   // a T: this end stops on the near face of the wall it lands on
   for (const o of others) {
@@ -357,9 +357,14 @@ export function geometry(w, others = []) {
   if (w.f) {
     // the fill stops at the openings; each piece runs from the left face to the right face
     const left = minus(start.left, end.left, holes), right = minus(start.right, end.right, holes);
+    // Where three walls or more end at one point, each end's cut runs between its two corners and leaves the middle empty:
+    // the fill then also takes the node itself (when the node lies beyond that cut).
+    const tol = tolOf(w), hubA = A.hub && (start.left + start.right) / 2 > tol, hubB = B.hub && (end.left + end.right) / 2 < f.L - tol;
     for (let i = 0; i < Math.min(left.length, right.length); i++) {
       const p = Q(left[i][0], f.h), q = Q(left[i][1], f.h), r = Q(right[i][1], -f.h), s = Q(right[i][0], -f.h);
-      out.fills.push([p.x, p.y, q.x, q.y, r.x, r.y, s.x, s.y]);
+      const nb = hubB && left[i][1] === end.left && right[i][1] === end.right ? Q(f.L, 0) : null;
+      const na = hubA && left[i][0] === start.left && right[i][0] === start.right ? Q(0, 0) : null;
+      out.fills.push([p.x, p.y, q.x, q.y, ...(nb ? [nb.x, nb.y] : []), r.x, r.y, s.x, s.y, ...(na ? [na.x, na.y] : [])]);
     }
   }
   return out;

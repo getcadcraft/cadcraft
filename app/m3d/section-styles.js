@@ -28,7 +28,7 @@ export function cleanSectionStyles(list) {
   for (const s of Array.isArray(list) ? list.slice(0, STYLE_MAX) : []) {
     if (!s || !Number.isInteger(s.id) || s.id < 1 || seen.has(s.id)) continue;
     seen.add(s.id);
-    out.push({ id: s.id, name: nameOf(s.name, out.length + 1), fill: color(s.fill, DEFAULT_FILL), outline: color(s.outline, DEFAULT_OUTLINE), weight: weight(s.weight) });
+    out.push({ id: s.id, name: nameOf(s.name, out.length + 1), fill: color(s.fill, DEFAULT_FILL), outline: color(s.outline, DEFAULT_OUTLINE), weight: weight(s.weight), ...(s.layers === false ? { layers: false } : {}) });
   }
   return out;
 }
@@ -54,7 +54,7 @@ export function addStyle(model, name, from = null) {
   model.sectionStyles ||= [];
   if (model.sectionStyles.length >= STYLE_MAX) throw new Error(t('m3d.section-styles.too_many', { max: STYLE_MAX }));
   const id = model.sectionStyles.reduce((m, s) => Math.max(m, s.id), 0) + 1;
-  const base = from ? { fill: from.fill, outline: from.outline, weight: from.weight } : { fill: DEFAULT_FILL, outline: DEFAULT_OUTLINE, weight: DEFAULT_WEIGHT };
+  const base = from ? { fill: from.fill, outline: from.outline, weight: from.weight, ...(from.layers === false ? { layers: false } : {}) } : { fill: DEFAULT_FILL, outline: DEFAULT_OUTLINE, weight: DEFAULT_WEIGHT };
   const st = { id, name: nameOf(name, model.sectionStyles.length + 1), ...base };
   model.sectionStyles.push(st);
   return st;
@@ -68,6 +68,7 @@ export function editStyle(model, id, patch) {
   if ('fill' in patch) s.fill = color(patch.fill, s.fill);
   if ('outline' in patch) s.outline = color(patch.outline, s.outline);
   if ('weight' in patch) s.weight = weight(patch.weight);
+  if ('layers' in patch) { if (patch.layers === false) s.layers = false; else delete s.layers; }   // 0.16 MW.1442: off = a layered solid shows as one fill
   return s;
 }
 

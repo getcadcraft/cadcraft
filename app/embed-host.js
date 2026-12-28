@@ -3,7 +3,7 @@
  * embed-host.js: one script tag puts CadCraft into a web page (MW.1197). No imports, no packages.
  *
  *   <div id="frame2"></div>
- *   <script src="https://YOUR-CADCRAFT/assets/apps/cadcraft/0.16/embed-host.js" data-cadcraft-embed
+ *   <script src="https://YOUR-CADCRAFT/assets/apps/cadcraft/0.17/embed-host.js" data-cadcraft-embed
  *           data-mode="edit" data-src="https://your.site/plan.dwg" data-target="#frame2"></script>
  *
  * Or by hand: var h = CadCraftEmbed.mount(document.querySelector('#frame2'), { mode: 'view', src: '...' }); h.ready.then(...)

@@ -4,6 +4,7 @@
  * sheet-model.js: the sheets of a model: pages with a title block and views of the model. DOM-free.
  * Kept in the file as `sheets` = { project, company, by, checked, date, list: [sheet] } (only when there is a sheet).
  *   sheet { id, size, orient, block, number ('' = automatic), title, views: [view] }
+ *   sheet.draw (only when something is drawn): the lines, arcs and tables on the page, see sheet-draw-data.js
  *   view  { id, src: {pid?, name} | {std}, style, scale (1:N), x, y (center, page mm), w, h (perspective box, mm), caption,
  *           detail? (the close-up of a callout), marks? (false = no section marks) }
  *   sheet.notes (only when there are any) and sheets.style: see sheet-notes.js
@@ -12,8 +13,11 @@
 import { SIZES } from './pagesize.js';
 import { validRatio, paperMm, CAP } from './annoscale.js';
 import { cleanNotes, cleanStyle } from './sheet-note-data.js';
+import { cleanDraw } from './sheet-draw-data.js';
 
-export const SHEET_SIZES = ['A4', 'A3', 'A2', 'A1', 'A0', 'ANSI A', 'ANSI B', 'ANSI C', 'ANSI D'];
+export const SHEET_SIZES = ['A4', 'A3', 'A2', 'A1', 'A0', 'ANSI A', 'ANSI B', 'ANSI C', 'ANSI D', 'ARCH A', 'ARCH B', 'ARCH C', 'ARCH D', 'ARCH E', 'ARCH E1'];
+// ARCH E1 (30 x 42 in) is not in the shared size table of pagesize.js
+const PAGES = [...SIZES, { name: 'ARCH E1', w: 762, h: 1066.8 }];
 export const BLOCKS = ['a', 'us', 'none'];
 export const VIEW_STYLES = ['hidden', 'dashed', 'shaded', 'xray', 'wire'];
 export const VECTOR_STYLES = ['hidden', 'dashed'];
@@ -29,12 +33,14 @@ export function emptySheets() { return { project: '', company: '', by: '', check
 
 /** The page size in mm: [width, height] for the sheet's size and orientation. */
 export function pageMm(sheet) {
-  const s = SIZES.find((x) => x.name === sheet.size) || SIZES.find((x) => x.name === 'A3');
+  const s = PAGES.find((x) => x.name === sheet.size) || PAGES.find((x) => x.name === 'A3');
   const a = Math.min(s.w, s.h), b = Math.max(s.w, s.h);
   return sheet.orient === 'portrait' ? [a, b] : [b, a];
 }
-/** The title block that goes with a size: A-series sizes get 'a', Letter/Tabloid series 'us'. */
-export const blockFor = (size) => (String(size).startsWith('ANSI') ? 'us' : 'a');
+/** The title block that goes with a size: A-series sizes get 'a', the inch sizes (ANSI and ARCH) 'us'. */
+export const blockFor = (size) => (/^(ANSI|ARCH) /.test(String(size)) ? 'us' : 'a');
+/** True when the sheets hold what a ModelCraft before the drawing tools would drop on save: drawn items or ARCH paper. */
+export const holdsDrawing = (sheets) => sheets.list.some((s) => !!s.draw?.length || String(s.size).startsWith('ARCH'));
 
 function cleanSrc(s) {
   if (s && STD_VIEWS.includes(s.std)) return { std: s.std };
@@ -72,6 +78,8 @@ export function cleanSheets(j) {
     });
     const made = out.list[out.list.length - 1], notes = cleanNotes(s.notes, new Set(made.views.map((v) => v.id)));
     if (notes.length) made.notes = notes;
+    const draw = cleanDraw(s.draw);
+    if (draw.length) made.draw = draw;
   }
   if (j.style && typeof j.style === 'object') out.style = cleanStyle(j.style);   // text height and arrow of the set's notes
   return out;
@@ -145,7 +153,7 @@ function line(x, y, s, size, max, extra = '') {
 }
 /**
  * The frame and title block of a page. words = field names; values = what goes in them.
- * 'a': a block in the lower right corner (A-series). 'us': a strip along the bottom (Letter/Tabloid series).
+ * 'a': a block in the lower right corner (A-series). 'us': a strip along the bottom (inch sizes).
  */
 export function titleBlock(sheet, words, values) {
   const [pw, ph] = pageMm(sheet);
@@ -171,9 +179,9 @@ export function titleBlock(sheet, words, values) {
 export const CAPTION_MM = paperMm('title') / CAP;   // the caption's font size: the annotation standard's title height, as letters of that cap height
 /**
  * The whole page as one SVG in millimeters. views: [{ id, x, y (center), w, h, body (SVG inside its own box) , viewBox, caption }].
- * opts: { words, values, title }
+ * opts: { words, values, title, over (SVG drawn on top of the views, page millimeters) }
  */
-export function sheetSvg(sheet, views, { words = {}, values = {}, title = '' } = {}) {
+export function sheetSvg(sheet, views, { words = {}, values = {}, title = '', over = '' } = {}) {
   const [pw, ph] = pageMm(sheet);
   let out = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="' + f(pw) + 'mm" height="' + f(ph) + 'mm" viewBox="0 0 ' + f(pw) + ' ' + f(ph) + '"><title>' + esc(title) + '</title>'
     + '<rect data-paper="" x="0" y="0" width="' + f(pw) + '" height="' + f(ph) + '" fill="#fff"/>' + titleBlock(sheet, words, values);
@@ -183,5 +191,5 @@ export function sheetSvg(sheet, views, { words = {}, values = {}, title = '' } =
       + '<rect data-hit="" x="' + f(x) + '" y="' + f(y) + '" width="' + f(v.w) + '" height="' + f(v.h) + '" fill="transparent" stroke="none"/>'
       + '<g data-caption="">' + line(v.x, Math.max(y + v.h, v.low || 0) + CAPTION_MM * 1.5, v.caption, CAPTION_MM, 0, ' text-anchor="middle"') + '</g>' + (v.over || '') + '</g>';
   }
-  return out + '</svg>';
+  return out + over + '</svg>';
 }

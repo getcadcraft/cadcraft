@@ -119,11 +119,11 @@ function newDrawer(k, ky = k) {
     push({ t: 'grad', x0: box[0], y0: box[1], x1: box[2], y1: box[3], c0: flip ? c1 : c0, c1: flip ? c0 : c1, vert: !!vert });
   };
   /** Several rings filled together (a poly-polygon), each also stroked. */
-  const rings = (list, closed) => {
+  const rings = (list, closed, { stroke = true } = {}) => {
     const dvp = list.filter((r) => r.length > 1 && r.length <= MAX_POINTS).map((r) => r.map(([x, y]) => dev(x, y))).filter((r) => r.every((q) => finite(q[0], q[1])));
     if (!dvp.length) return;
-    if (!closed || dvp.length === 1) { for (const r of dvp) push({ t: 'poly', pts: r, closed, pen: penOf(), fill: closed ? dc.brush : null }); return; }
-    push({ t: 'poly', pts: dvp[0], rings: dvp.slice(1), closed: true, pen: penOf(), fill: dc.brush });
+    if (!closed || dvp.length === 1) { for (const r of dvp) push({ t: 'poly', pts: r, closed, pen: stroke ? penOf() : null, fill: closed ? dc.brush : null }); return; }
+    push({ t: 'poly', pts: dvp[0], rings: dvp.slice(1), closed: true, pen: stroke ? penOf() : null, fill: dc.brush, ...(dc.fill === 2 ? { wind: true } : {}) });
   };
   const bez = (p0, c1, c2, p3, out) => {
     for (let i = 1; i <= FLAT_STEPS; i++) {
@@ -352,7 +352,9 @@ function readEmf(b) {
           const pa = D.path;
           if (pa) {
             pa.flush();
-            for (const r of pa.rings) if (r.pts.length > 1) D.shape(r.pts, r.closed || type === 62, { fill: type !== 64, stroke: type !== 62 });
+            // MW.1326: a filled path's figures fill together (a figure inside another is a hole), not one by one
+            if (type !== 64 && pa.rings.length > 1 && (type === 62 || pa.rings.every((r) => r.closed))) D.rings(pa.rings.map((r) => r.pts), true, { stroke: type !== 62 });
+            else for (const r of pa.rings) if (r.pts.length > 1) D.shape(r.pts, r.closed || type === 62, { fill: type !== 64, stroke: type !== 62 });
             D.path = null;
           }
           break;

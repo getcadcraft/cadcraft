@@ -39,7 +39,10 @@ import { cleanAddonData } from './addondata-file.js';   // VX.8
 import { cleanMode } from './vectorfx/blend.js';   // VX.6
 import { cleanLayerBlend } from './blend-file.js';
 import { cleanKindLayers, ensureLayer } from './kind-layers.js';
+import { joinLeaderFrames } from './fcf.js';   // MW.1342
+import { landing } from './leader.js';
 import { cleanTable as cleanMlStyles, applyAssign as applyMlAssign } from './mleaderstyle.js';   // MW.1204   // MW.71
+import { cleanNotes } from './reviewnotes.js';   // MW.1338
 import { cleanSet as cleanGuideSet, renameSheet as renameGuideSheet } from './rulers/guides.js';   // VX.1 (lib/rulers)
 import { cleanSession, applySession } from './session-file.js';   // FX.840: what was current when the file was saved
 import { keptJob } from './laser-file.js';   // 0.7 SU.772
@@ -48,6 +51,7 @@ import { applyClassData } from './classes-file.js';   // 0.8 SU.912 (sx-classes)
 import { applySelsetsData } from './selsets-file.js';   // MW.190: saved filters and selection set names
 import { applyTablesData } from './tables-file.js';   // ORS.1 / ORS.22: table styles, data links, custom properties, the field setting (block CADCRAFT_TABLES)
 import { adoptFileTables } from './tables-cad.js';   // ORS.1: tables another program wrote get their record
+import { materialsOf, materialsOnLoad } from './materials.js';   // MW.1670: materials with textures
 import { fieldsOnLoad } from './fields-cad.js';   // ORS.22: fields other programs wrote get their record; update on open
 import { annoHidden } from './anno-scale-cad.js';   // ORS.26
 import { shownByClass } from './classes.js';   // 0.8 SU.912: an object in a hidden class is like one on a layer turned off
@@ -113,6 +117,8 @@ export class Doc {
     this._m3d = new Model3D(this);   // the 3D model (model3d.js): its edits are ops { m3d } in this history; read it as doc.model3d
   }
 
+  /** MW.1670: the drawing's materials, name → record (materials.js). */
+  get materials() { return materialsOf(this); }
   /** The 3D model. 0.11 PERF.9: a big file's 3D faces are welded on first use (model3d.js settle), not while the drawing opens. */
   get model3d() { const m = this._m3d; if (m?.facesWaiting) m.settle(); return m; }
 
@@ -217,6 +223,7 @@ export class Doc {
       linetype: typeof l.linetype === 'string' && l.linetype ? l.linetype : 'Continuous', lineweight: Number.isFinite(l.lineweight) ? l.lineweight : -3,
       ...(Number.isFinite(l.tr) ? { tr: l.tr } : {}),   // VX.2: the layer's transparency (walk.js trOf reads layer.tr); it was dropped here
       ...(cleanMode(l.bm) ? { bm: cleanMode(l.bm) } : {}),   // VX.6: the layer's blend mode (walk.js reads layer.bm; lib/vectorfx/blend.js)
+      ...(typeof l.mat === 'string' && l.mat ? { mat: l.mat.slice(0, 255) } : {}),   // MW.1670: the layer's material
       ...(l.newVpFrozen ? { newVpFrozen: true } : {}),   // frozen in new viewports (VP.2: MVIEW freezes it in the viewports it makes)
       ...(typeof l.pstyle === 'string' && l.pstyle ? { pstyle: l.pstyle.slice(0, 64) } : {}) };   // ORS3.2: the layer's named plot style
     this.layers.set(layer.name, layer);
@@ -447,6 +454,13 @@ export class Doc {
   }
   setLayouts(list) {
     this.mustBeInChange();
+    if (this.meta.reviewNotes) {   // MW.1338: a renamed sheet takes its review notes along, in this same step
+      let moved = false;
+      const names = new Map();
+      for (const l of list) { const was = this.layouts.find((o) => o.entities === l.entities); if (was && was.name !== l.name) names.set(was.name, l.name); }
+      const next = this.meta.reviewNotes.map((n) => (names.has(n.space) ? ((moved = true), { ...n, space: names.get(n.space) }) : n));
+      if (moved) this.setMeta({ reviewNotes: next });
+    }
     if (this.meta.guides) {   // VX.1: a sheet renamed (the same entities under another name) takes its guides and zero point along, in this same step
       let g = this.meta.guides;
       for (const l of list) { const was = this.layouts.find((o) => o.entities === l.entities); if (was && was.name !== l.name) g = renameGuideSheet(g, was.name, l.name); }
@@ -478,6 +492,12 @@ export class Doc {
     for (const [id, e] of ents) map.set(id, e);
   }
   mustBeInChange() { if (!this.pending) throw new Error('Edits go through doc.change()'); }   // i18n-ignore: for developers
+  /** The kept solids, surfaces and meshes of model space (acis-cad.js), replaced as part of the undo step. */
+  setSolids(list) {
+    this.mustBeInChange();
+    this.pending.ops.push({ solids: true, before: this.solids, after: list });
+    this.solids = list;
+  }
 
   apply(op, forward) {
     const v = forward ? op.after : op.before;
@@ -487,6 +507,7 @@ export class Doc {
       if (!this.inModel && !v.some((l) => l.entities === this.space)) { this.space = this.model; this.spaceLost = true; }
     } else if (op.parametric) { this.constraints = v.constraints; this.params = v.params; }
     else if (op.m3d) this.model3d.restore(v);
+    else if (op.solids) this.solids = v;   // setSolids: the kept objects of other programs (BOUNDARYCUT)
     else if (op.units) this.meta.units = v;   // model3d.js setUnits: the units and the 3D model's scale, one step
     else if (op.meta) Object.assign(this.meta, v);   // setMeta: the length format (units.js)
     else if (op.dimCurrent) this.current.dim = { ...v };   // MW.240: the current dimension settings, changed by a standards fix
@@ -519,6 +540,8 @@ export class Doc {
   get canRedo() { return this.redoStack.length > 0; }
   undo() {
     if (this.liveHook) { const r = this.liveHook.undo('undo'); if (r !== undefined) return r; }   // live: your own work, per person
+    const top = this.undoStack[this.undoStack.length - 1];
+    if (top?.wall) { this.note(top.wall); return null; }   // MW.1335: a step Undo does not pass (a linked drawing edited in place and written)
     const step = this.undoStack.pop();
     if (!step) return null;
     this.rollback(step.ops);
@@ -582,7 +605,7 @@ export class Doc {
    *  (open-ui.js) keep the page busy meanwhile. */
   load(input = {}) { return runNow(this.loadSteps(input)); }
   loadAsync(input = {}, { budget = 40, signal = null } = {}) { return runSliced(this.loadSteps(input), { budget, signal }); }   // MW.1114: signal = Stop; rejects with AbortError, the drawing is then half filled (open-ui.js puts it back)
-  *loadSteps({ entities = [], layers = [], blocks = [], layouts = [], meta = {}, dimStyle = null, parametric = null, report = null, views = [], linetypes = [], vports = null, textStyles = null, dimStyles = null, dimStyleName = null, ucs = null, viewTwist = 0, plotStyles = null, geo = null, ole = null, pictures = null, solids = null, laser = null, addons = null, kindLayers = null, mleaderStyles = null, guides = null, standards = null, layerBlend = null, addonData = null } = {}) {
+  *loadSteps({ entities = [], layers = [], blocks = [], layouts = [], meta = {}, dimStyle = null, parametric = null, report = null, views = [], linetypes = [], vports = null, textStyles = null, dimStyles = null, dimStyleName = null, ucs = null, viewTwist = 0, plotStyles = null, geo = null, ole = null, pictures = null, solids = null, laser = null, addons = null, kindLayers = null, mleaderStyles = null, guides = null, standards = null, layerBlend = null, addonData = null, reviewNotes = null } = {}) {
     if (this.liveHook) this.liveHook.replaced();   // another drawing replaces the live one here: the session ends for this window
     this.viewTwist = Number.isFinite(viewTwist) && Math.abs(viewTwist) <= 100 ? viewTwist : 0;
     // the file's UCS (DR.8, cad-files): { current: {x, y, ang} | null, named: [{ name, x, y, ang }] } — checked like any file data
@@ -606,7 +629,7 @@ export class Doc {
     for (const l of layers) this.addLayer(l);
     for (const b of blocks) this.blocks.set(b.name, { name: b.name, base: b.base || { x: 0, y: 0 }, entities: b.entities, ...(b.attdefs?.length ? { attdefs: b.attdefs } : {}), ...(b.constr?.length ? { constr: b.constr } : {}),   // ORS2.9
       ...(b.solids?.length ? { solids: cleanSolids(b.solids) } : {}),   // sg-2323: solids / surfaces / meshes in the block (acis-cad.js), drawn in plan through every reference
-      ...(b.xref && typeof b.xref === 'object' ? { xref: { path: String(b.xref.path || '').slice(0, 1024), ...(typeof b.xref.of === 'string' && b.xref.of ? { of: b.xref.of.slice(0, 255) } : {}), ...(b.xref.overlay === true ? { overlay: true } : {}), ...(b.xref.link && typeof b.xref.link === 'object' ? { link: { state: String(b.xref.link.state || '').slice(0, 16) } } : {}) } } : {}),   // a linked drawing a file names (xref.js)
+      ...(b.xref && typeof b.xref === 'object' ? { xref: { path: String(b.xref.path || '').slice(0, 1024), ...(typeof b.xref.of === 'string' && b.xref.of ? { of: b.xref.of.slice(0, 255) } : {}), ...(b.xref.overlay === true ? { overlay: true } : {}), ...(b.xref.link && typeof b.xref.link === 'object' ? { link: { state: String(b.xref.link.state || '').slice(0, 16) } } : {}), ...(typeof b.xref.ifc?.level === 'string' && Number.isFinite(b.xref.ifc.cut) ? { ifc: { ...b.xref.ifc } } : {}) } } : {}),   // a linked drawing a file names (xref.js)
       ...(b.dyn && typeof b.dyn === 'object' ? { dyn: b.dyn } : b.bp && !b.xref && cleanBp(b.bp) ? { bp: cleanBp(b.bp) } : {}) });   // a dynamic block's hidden entities and states (dyn-blocks.js, cad-files 0.5)
     this.dynSrc = arguments[0]?.dynSrc && Array.isArray(arguments[0].dynSrc.objects) ? arguments[0].dynSrc : null;   // the file's dynamic-block objects (dwg-save.js)
     const seenKeys = new Set(), seenHandles = new Set();
@@ -623,7 +646,7 @@ export class Doc {
         if (tick()) yield;
       }
     };
-    yield* fill(this.model, mleaderStyles?.assign ? applyMlAssign(entities, mleaderStyles.assign) : entities);   // MW.1204: which multileader uses which named style (a DXF or DWG file's copy)
+    yield* fill(this.model, joinLeaderFrames(mleaderStyles?.assign ? applyMlAssign(entities, mleaderStyles.assign) : entities, (l) => landing(l).end));   // MW.1342: a leader and its frame come back as one   // MW.1204: which multileader uses which named style (a DXF or DWG file's copy)
     // constraints from the file: its CCREF keys → this session's ids (gcons.resolveParametric checks everything)
     const refs = new Map();
     for (const e of this.model.values()) if (e.ccref !== undefined) { if (parametric) refs.set(String(e.ccref), { id: e.id, e }); delete e.ccref; }
@@ -671,6 +694,9 @@ export class Doc {
     delete this.meta.guides;
     const guIn = cleanGuideSet(guides ?? meta.guides);   // VX.1: guide lines and ruler zero points (guides-file.js; untrusted)
     if (guIn) this.meta.guides = guIn;
+    delete this.meta.reviewNotes;
+    const rnIn = cleanNotes(reviewNotes ?? meta.reviewNotes);   // MW.1338: review notes (reviewnotes.js; untrusted)
+    if (rnIn) this.meta.reviewNotes = rnIn;
     delete this.meta.standards;
     const stIn = cleanStandardsRecord(standards ?? meta.standards);   // MW.240: attached standards files and ignored findings (standards-file.js; untrusted)
     if (stIn) this.meta.standards = stIn;
@@ -683,6 +709,7 @@ export class Doc {
     applyTablesData(this, arguments[0]?.tablesData ?? null); adoptFileTables(this); fieldsOnLoad(this);   // ORS.1 / ORS.22 (tables-file.js, tables-cad.js, fields-cad.js; untrusted)
     yield;
     yield* this._m3d.fromFileSteps(in3d, this.meta.units, report);
+    materialsOnLoad(this, arguments[0]?.materials ?? null);   // MW.1670 (materials.js; untrusted)
     this.current.layer = '0';
     this.current.linetype = null; this.current.lineweight = null;
     this.linetypes = new Map((Array.isArray(linetypes) ? linetypes : []).filter((l) => l && typeof l.name === 'string' && l.name && Array.isArray(l.pattern) && l.pattern.length <= 64 && l.pattern.every(Number.isFinite))
@@ -770,6 +797,6 @@ export function typeName(e) {
 }
 
 /** Object type names for people: getters, so they are read in the page's language when used (not at module load). */
-export const TYPE_NAMES = Object.fromEntries(['line', 'circle', 'arc', 'poly', 'ellipse', 'text', 'point', 'insert', 'hatch', 'dim', 'viewport', 'mleader', 'xline', 'ray', 'spline']
+export const TYPE_NAMES = Object.fromEntries(['line', 'circle', 'arc', 'poly', 'ellipse', 'text', 'point', 'insert', 'hatch', 'dim', 'viewport', 'mleader', 'xline', 'ray', 'spline', 'tolerance']
   .map((k) => [k, undefined]));
 for (const k of Object.keys(TYPE_NAMES)) Object.defineProperty(TYPE_NAMES, k, { get: () => t('type.' + k), enumerable: true });

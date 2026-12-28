@@ -3,7 +3,7 @@ title: Make and insert blocks
 summary: Turn a drawn door into a block, place it again at other positions, scales and angles, and tidy up unused blocks.
 section: tasks
 order: 110
-keywords: block, bmake, insert, ddinsert, symbol, purge, explode, redefine, base point, reference, count, bcount, schedule, csv, attributes, data extraction
+keywords: block, bmake, insert, ddinsert, symbol, purge, explode, redefine, base point, reference, count, bcount, schedule, csv, attributes, data extraction, legend, symbol legend, key to symbols
 ---
 
 ## What you will make
@@ -85,6 +85,26 @@ Type {{cmd:COUNT}} (or {{ui:Blocks}} › {{ui:More}} › {{ui:Count blocks}}), t
 - or type `E`, then `C` for a CSV of the counts (in the model, on sheets, in total) or `A` for one row per reference with its layer, position, rotation and every attribute value — a schedule you can open in a spreadsheet.
 
 Unnamed blocks (dimensions, tables) and references inside other blocks are not counted. Cells that start like a formula (`=`, `+`, `-`, `@`) get a leading `'` so a spreadsheet shows them as text.
+
+## Make a legend of the drawing <!-- MW.1261 -->
+
+In the lab build. {{cmd:LEGEND}} (`LEG`) makes a table titled Legend: one row for each block in use, with a picture of it, its name and how many times it is placed.
+
+1. Type `LEGEND` and press {{key:Enter}}. Or choose {{ui:Annotate}} › {{ui:More}} › {{ui:Legend}}.
+2. To list layers too, type `L` and press {{key:Enter}}. Each layer in use gets a short line in its color, linetype and lineweight.
+3. Click where the top left corner of the table goes.
+
+Before you click you can also choose:
+
+- `C`: leave out or show the count column.
+- `W`: count only what is wholly inside a window. `O`: count only objects you select. `A`: count the whole drawing, model and sheets (the usual choice).
+- `B`: leave out or show the block rows.
+
+The `B`, `L` and `C` choices stay as you set them for your next legend, until you close CadCraft.
+
+After you add or remove blocks, bring the legend up to date: type `LEGEND`, then `U`, and click the legend. The counts change and new blocks and layers gain rows. A description you typed in a cell (double-click the cell) is kept. A legend of selected objects asks you to select them again.
+
+A block placed inside another block is counted once for every placement of the outer one. Unnamed blocks, such as dimensions and tables, and linked drawings are not listed. The pictures are ordinary block references grouped with the table, so the legend plots and saves with the drawing.
 
 ## When one click selects a whole drawing
 

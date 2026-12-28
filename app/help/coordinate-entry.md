@@ -48,7 +48,7 @@ Example, with the default: {{cmd:LINE}}, `1000,1000`, `2000,1000` draws a line f
 
 ## The last point
 
-`@` counts from the **last point you gave at any point prompt**, in any command: a click, a snap or a typed point. It is remembered between commands, so you can start a new line `@0,500` away from where the last one ended. Before you have given any point, `@` counts from 0,0.
+`@` on its own is that point itself. `@` with numbers counts from the **last point you gave at any point prompt**, in any command: a click, a snap or a typed point. It is remembered between commands, so you can start a new line `@0,500` away from where the last one ended. Before you have given any point, `@` counts from 0,0.
 
 Some places where this matters:
 
@@ -56,6 +56,10 @@ Some places where this matters:
 - After you place a dimension, the last point is where you placed the dimension line, not the dimension's end.
 
 When in doubt, use an absolute point, a snap, or a direct distance.
+
+## Midway between two points
+
+At any point prompt, type `M2P` (or `MTP`), then give two points by clicking, snapping or typing. The point midway between them is used. Enter at either of the two prompts goes back to the question you were asked.
 
 ## Direct distance entry
 
@@ -110,7 +114,7 @@ dialogs), you can type a calculation with `+`, `-`, `*`, `/` and brackets instea
 {{ui:Dyn}} ({{key:F12}}, in the status bar) puts the values by the crosshair while a command asks for a point.
 
 - With no base point yet (a line's first point), the two fields are **X** and **Y**.
-- After that, they are the **distance** and the **angle** from the last point.
+- After that, they are the **distance** and the **angle** from the last point. For **X** and **Y** boxes here too, choose {{ui:X and Y}} under {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Keys and commands}} › {{ui:Dynamic input boxes after the first point}}, or type {{cmd:DYNPIFORMAT}} and `1`. They count from the last point, or from the origin when {{ui:Typed coordinates after the first point}} is {{ui:From the origin}} ({{cmd:DYNPICOORDS}} `1`).
 
 Typing still goes to the command line; the field by the crosshair shows it, and the rubber band follows it.
 
@@ -135,6 +139,30 @@ With {{ui:Dyn}} on, nothing running and the pointer over the drawing, a command 
 
 - Options appear in square brackets. Type the capital letters of an option (`D` for `[Diameter]`, `CL` for `CLose`) and press {{key:Enter}}. Longer beginnings of the word also work (`DIA`).
 - A default appears in angle brackets, such as `<500>`. Press {{key:Enter}} or right-click to use it.
+
+You can also click an option in the prompt.
+
+## A mistyped name
+
+A beginning of a command name runs the command when only one fits. When the name you typed could only be meant another way (a letter wrong, two letters swapped, letters left out), CadCraft asks `Did you mean CIRCLE? [Yes/No] <No>` and runs nothing until you answer Yes. You can also just type the right command there.
+
+## Settings by name
+
+Type a setting's name, such as `CLAYER`, `OSMODE`, `ORTHOMODE`, `FILLETRAD`, `INSUNITS` or `DIMZIN`. CadCraft shows its value and asks for a new one; Enter keeps it. A read-only setting only shows its value. Some settings are kept so that scripts and LISP routines can read them back, and CadCraft says so when you set one.
+
+{{cmd:SETVAR}} does the same, and `SETVAR`, then `?`, then a pattern such as `DIM*`, lists settings with their values. A few names are also commands of their own (`LTSCALE`, `DIMSCALE`, `UCSICON`): those run the command.
+
+## A command inside a command
+
+While a command is asking for a point, a number or objects, type an apostrophe before `ZOOM` (`'Z`), `PAN`, `OSNAP`, `SETVAR` or a setting's name. Its prompts begin with `>>`, and when it is done the first command goes on where it was. At a prompt that asks for text, the apostrophe is part of the text.
+
+## Layers by typed prompts
+
+`-LAYER` makes and changes layers at the command line, with no window: `?` lists, `Make` creates a layer and makes it current, `Set`, `New`, `ON`, `OFF`, `Color`, `Ltype`, `LWeight`, `Freeze`, `Thaw`, `LOck` and `Unlock`. Where a list of layers is asked for, separate names with commas; `*` and `?` work. Enter at the first question ends the command. Scripts and LISP routines can use it: `(command "_.-LAYER" "_M" "WALLS" "_C" "3" "" "")`.
+
+## Points on objects
+
+Where a command asks you to select an object, a typed point such as `#100,0` or `@5<45` picks what is there.
 
 ## A decimal comma
 

@@ -57,6 +57,8 @@ export function cleanList(raw, limits = {}) {
       const o = { id: p.id, name: p.name.slice(0, 80), at: p.at, bytes: Number.isFinite(p.bytes) ? p.bytes : 0, z: p.z };
       if (typeof p.img === 'string' && p.img.length <= MAX_IMG && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.img)) o.img = p.img;
       if (p.auto === true) o.auto = true;
+      // 0.16 MW.1512: a point whose large pieces are kept once, outside it (PartCraft): their content hashes
+      if (p.split === 1 && Array.isArray(p.refs)) { o.split = 1; o.refs = p.refs.filter((h) => typeof h === 'string' && /^[0-9a-z]+-[0-9a-z]+$/.test(h)).slice(0, 2000); }
       return o;
     });
 }

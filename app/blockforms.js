@@ -116,7 +116,8 @@ const cl = (v, n) => (v < 0 ? 0 : v >= n ? n - 1 : v | 0);
  * coarse grid that says whether an opaque item lies over lines already in the run. The methods are walk.js's output (sink()).
  */
 export class RunList {
-  constructor({ origin = { x: 0, y: 0 }, ext = null, maxRuns = 256, lod = true, geo = false, under = geo } = {}) {
+  constructor({ origin = { x: 0, y: 0 }, ext = null, maxRuns = 256, lod = true, geo = false, under = geo, track = false } = {}) {
+    this.track = !!track;   // PERF.28: a part of a segmented picture: every run keeps the cells it touches, for joinParts
     this.origin = origin; this.maxRuns = maxRuns;
     this.geo = !!geo; this.pages = null;   // geo: batches as records for the card (glgeom.js); pages: where finish() laid them
     this.wantUnder = !!under; this.tix = null;   // under: runs say which earlier texts they lie over; tix: the boxes of the texts so far, by run (BoxIndex)
@@ -180,8 +181,14 @@ export class RunList {
     if ((cat === 0 || cat === 2) && cat < run.top && this.runs.length - this.special < this.maxRuns && (!b || this.touch(b, false))) run = this.newRun();
     if (cat > run.top) run.top = cat;
     if ((cat === 1 || cat === 3) && b) this.touch(b, true);
-    if (b && okBox(b)) { if (cat === 0) grow(run.fb, b); else if (cat === 1) grow(run.lb, b); }
+    if (b && okBox(b)) { if (cat === 0) grow(run.fb, b); else if (cat === 1) grow(run.lb, b); if (this.track) this.stamp(run, cat, b); }
     return run;
+  }
+  /** `track`: the cells box b touches, in the run's set of its category (0 fills, 1 lines, 2 masks, 3 texts). */
+  stamp(run, cat, b) {
+    const bits = (run.tk ||= [null, null, null, null])[cat] ||= new Uint32Array(GN * GN / 32);
+    const i0 = cl(Math.floor((b.x0 - this.gx0) / this.gw), GN), i1 = cl(Math.floor((b.x1 - this.gx0) / this.gw), GN), j0 = cl(Math.floor((b.y0 - this.gy0) / this.gh), GN), j1 = cl(Math.floor((b.y1 - this.gy0) / this.gh), GN);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const n = j * GN + i; bits[n >> 5] |= 1 << (n & 31); }
   }
   /** What a batch is written into: a canvas path, or records for the card. */
   mk(fill, look = 0) { if (!this.geo) return new Path2D(); const p = new GeoPath(fill); p.look = look; return p; }
@@ -282,7 +289,7 @@ export class RunList {
       if (pb.cls < NC - 1 && okBox(box)) this.mark(pb, box);
       // ...so a line of another look that comes after it starts a new batch, stroked after the pattern, not the open one stroked before it
       // (a table's row lines over a dense near-white hatch went under it: every black line joined the run's first black batch)
-      if (cover) for (const k of [...this.chunkNow.keys()]) if (k !== pb.look) this.chunkNow.delete(k);
+      if (cover) { this.run.cover = true; for (const k of [...this.chunkNow.keys()]) if (k !== pb.look) this.chunkNow.delete(k); }
     }
     const p = pb.path, ox = this.origin.x, oy = this.origin.y;
     let lx = Infinity, ly = Infinity;   // (NaN would fail every comparison and skip the first moveTo)
@@ -325,7 +332,7 @@ export class RunList {
     const run = this.at(0, fb);
     this.covers(run, fb);
     if (okBox(fb)) grow(this.own, fb);
-    if (!solid) { this.touch(fb, true); if (okBox(fb)) grow(run.lb, fb); }   // its outline is linework too
+    if (!solid) { this.touch(fb, true); if (okBox(fb)) { grow(run.lb, fb); if (this.track) this.stamp(run, 1, fb); } }   // its outline is linework too
     const f = this.fillFor(color, solid, o);
     for (const l of (o?.nz ? loops : nonzeroLoops(loops))) this.ring(f.path, l);   // every fill non-zero (geom.js nonzeroLoops): objects that overlap add up; no closePath: a fill closes each ring itself, and Chromium's closePath cost ~20 µs a ring (1.5 s of a 6 s open)
     if (!solid) { const pb = this.pathFor(color, -3, o, n, Math.hypot(fb.x1 - fb.x0, fb.y1 - fb.y0)); for (const l of loops) this.ring(pb.path, l); if (pb.cls < NC - 1 && okBox(fb)) this.mark(pb, fb); }   // patterned: tone plus outline
@@ -426,7 +433,7 @@ export class RunList {
       .map((r) => {
         const lines = r.lines.sort((a, b) => a.ord - b.ord);
         return { lines, paths: lines.filter((e) => e.cls !== undefined), fills: [...r.fills.values()], masks: r.masks, over: [...r.over.values()], texts: r.texts, refs: r.refs, fb: okBox(r.fb) ? r.fb : null, lb: okBox(r.lb) ? r.lb : null,
-          seq: r.seq, under: r.under ? [...r.under].sort((a, b) => a - b) : null, ...(r.bm ? { bm: r.bm } : {}), ...(r.cl ? { cl: r.cl } : {}) };   // under: the earlier runs (their seq) with a text that something of this run lies over
+          seq: r.seq, under: r.under ? [...r.under].sort((a, b) => a - b) : null, ...(r.bm ? { bm: r.bm } : {}), ...(r.cl ? { cl: r.cl } : {}), ...(this.track ? { tk: r.tk || [null, null, null, null], cover: !!r.cover } : {}) };   // under: the earlier runs (their seq) with a text that something of this run lies over
       });
     const tail = runs[runs.length - 1];
     if (tail && (tail.bm || tail.cl)) runs.push({ lines: [], paths: [], fills: [], masks: [], over: [], texts: [], refs: [], fb: null, lb: null, seq: tail.seq + 1, under: null });   // VX.6: the last run draws the points and what is screen-fixed: never blended or clipped
@@ -449,6 +456,62 @@ export class RunList {
     this.pages = packGeo(items);
     for (const it of items) it.path = null;
   }
+}
+
+const meets = (a, b) => { if (a && b) for (let i = 0; i < a.length; i++) if (a[i] & b[i]) return true; return false; };
+const unite = (a, b) => { if (!b) return a; if (!a) return b.slice(); for (let i = 0; i < a.length; i++) a[i] |= b[i]; return a; };
+const push = (to, from) => { for (let i = 0; i < from.length; i++) to.push(from[i]); };   // (no spread: a part can hold more items than a call takes arguments)
+
+/**
+ * PERF.28: the runs of a picture built in PARTS (view.js segSteps: a part for each segment of a big drawing's objects, each a RunList
+ * with `track`, all with the same origin and extents) joined into the runs one RunList would have made of all the objects in order.
+ * No geometry is built or copied: the batches are the parts' own, and a part's arrays are never changed, so a part is used again as it
+ * is. A part's run joins the run being made unless it holds a fill or a mask over something already in it (the rule of at()); then
+ * a new run starts. The lines of a joined run are put in the order of chunks again (one look until PATH_SEGS, in the order begun),
+ * and its texts are drawn after all its lines. `maxRuns`: past it everything joins the last run, as in RunList.
+ */
+export function joinParts(parts, maxRuns = 256) {
+  const out = [];
+  let acc = null, texts = [], textBits = null, seq = 0;
+  const open = new Map();   // look → the run's open chunk { ord, n }
+  const start = () => { acc = { list: [], ord: [], fills: [], masks: [], over: [], refs: [], texts: [], fb: null, lb: null, fo: null, mo: null, lc: null, tc: null, tb: null }; open.clear(); out.push(acc); };
+  const flush = () => { if (acc) { push(acc.texts, texts); acc.tb = unite(acc.tb, textBits); } texts = []; textBits = null; };
+  const boxOf = (a, b) => (!b ? a : !a ? { ...b } : (grow(a, b), a));
+  for (const part of parts) for (let j = 0; j < part.length; j++) {
+    const r = part[j];
+    const [fo, lc, mo, tc] = r.tk;
+    if (!acc) start();
+    else if (out.length < maxRuns) {
+      // over what is already there: a run of its own, the texts so far under it (as one RunList splits)
+      if (meets(fo, acc.lc) || meets(fo, acc.tc) || meets(mo, acc.tc) || (acc.tc && (meets(mo, acc.lc) || (!j && meets(mo, lc))))) { flush(); start(); }   // (a mask splits only a run that has a text; j 0: a part's own first run had none yet, so its lines count too)
+      else if (meets(lc, acc.mo)) start();   // lines over a mask: after it, and the texts so far stay on top of them
+    }
+    // past maxRuns no new run can start: batches that come after a mask already there and reach it are stroked after the masks (`over`)
+    let lines = r.lines;
+    if (out.length >= maxRuns && !r.masks.length && meets(lc, acc.mo)) {
+      const late = (e) => !e.item && !e.cv && e.lvl === undefined;
+      push(acc.over, lines.filter(late)); lines = lines.filter((e) => !late(e) && e.lvl === undefined);
+    }
+    for (let a = 0, b; a < lines.length; a = b) {
+      const look = lines[a].look;
+      let n = 0;
+      for (b = a; b < lines.length && lines[b].ord === lines[a].ord; b++) if (lines[b].lvl === undefined) n += lines[b].n;
+      let o = open.get(look);
+      if (o && o.n + n <= PATH_SEGS) o.n += n; else open.set(look, o = { ord: ++seq, n });
+      for (let i = a; i < b; i++) { acc.list.push(lines[i]); acc.ord.push(o.ord); }
+    }
+    if (r.cover) open.clear();   // a hatch's pattern lies over the lines before it: what follows is stroked after it
+    push(acc.fills, r.fills); push(acc.masks, r.masks); push(acc.over, r.over); push(acc.refs, r.refs); push(texts, r.texts);
+    acc.fb = boxOf(acc.fb, r.fb); acc.lb = boxOf(acc.lb, r.lb);
+    acc.fo = unite(acc.fo, fo); acc.lc = unite(acc.lc, lc); acc.mo = unite(acc.mo, mo); acc.tc = unite(acc.tc, tc); textBits = unite(textBits, tc);
+  }
+  flush();
+  return out.map((r, at) => {
+    const lines = r.list.map((_, i) => i).sort((i, j) => r.ord[i] - r.ord[j] || i - j).map((i) => r.list[i]);
+    let under = null;   // the earlier runs with a text that something of this run lies over (for the card: glpaint.js)
+    for (let q = 0; q < at; q++) { const t = out[q].tb; if (t && (meets(t, r.fo) || meets(t, r.lc) || meets(t, r.mo))) (under ||= []).push(q); }
+    return { lines, paths: lines.filter((e) => e.cls !== undefined), fills: r.fills, masks: r.masks, over: r.over, texts: r.texts, refs: r.refs, fb: r.fb, lb: r.lb, seq: at, under };
+  });
 }
 
 /** A finished RunList as a form: its runs with what a placement and a redraw need (box, main look, segment count). */

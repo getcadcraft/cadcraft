@@ -6,7 +6,7 @@ order: 67
 keywords: review links, review link, REVIEWLINK, shared markup, reviewers, redline, mark up in browser, markups, share layout, comments, cloud, note
 ---
 
-A review link shows one or more sheets of your drawing on a web page. Whoever has the address can draw on them and comment, with no account. They cannot change the drawing. Review links are in the lab.
+A review link shows one or more sheets of your drawing on a web page. Whoever has the address can draw on them and comment, with no account. They cannot change the drawing. Review links are in the lab. To keep notes and replies inside the drawing file, use [review notes](topic:review-notes).
 
 ## Make a link
 

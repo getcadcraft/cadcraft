@@ -21,7 +21,7 @@ export function mountTextEdit(ctx) {
       const st = { h: e.h, ls: e.ls || 1, ww: e.ww > 0 ? e.ww : 0, ha: e.ha || 'left', va: e.va || 'baseline' };
       const baseFont = fontName(e.font);
       let lead = leadCodes(e.mt);   // the whole text's paragraph codes (\pxqc; …), written back in front of the edited text
-      const lenBox = (id, label, v, title) => { const i = el('input', { type: 'text', className: 'cc-input', id, value: fmtL(v), title: title || '' }); return [el('label', { htmlFor: id }, label), i]; };
+      const lenBox = (id, label, v, title) => { const i = el('input', { type: 'text', className: 'cc-input', id, inputMode: 'decimal', value: fmtL(v), title: title || '' }); return [el('label', { htmlFor: id }, label), i]; };
       const [hl, hIn] = lenBox('cc-te-h', t('tedit.height'), st.h);
       const sIn = el('input', { type: 'text', inputMode: 'decimal', className: 'cc-input', id: 'cc-te-ls', value: fmt(st.ls) });
       const [wl, wIn] = lenBox('cc-te-w', t('tedit.width'), st.ww, t('tedit.width.title'));

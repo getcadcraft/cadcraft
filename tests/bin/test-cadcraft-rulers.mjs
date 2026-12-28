@@ -52,7 +52,7 @@ const started = await CA.startAddons({
 const api = globalThis.__testPipes;
 
 console.log('\napi.rulers / api.guides without a page');
-ok(api && api.version === '1.8' && typeof api.rulers?.show === 'function' && typeof api.rulers.shown === 'function' && typeof api.rulers.setOrigin === 'function' && typeof api.rulers.units === 'function', 'api.rulers has show, shown, setOrigin, units');
+ok(api && api.version === '1.9' && typeof api.rulers?.show === 'function' && typeof api.rulers.shown === 'function' && typeof api.rulers.setOrigin === 'function' && typeof api.rulers.units === 'function', 'api.rulers has show, shown, setOrigin, units');
 ok(['list', 'add', 'move', 'remove', 'clear', 'lock', 'onChange'].every((k) => typeof api.guides?.[k] === 'function'), 'api.guides has list, add, move, remove, clear, lock, onChange');
 ok(api.rulers.shown() === false, 'rulers start off');
 api.rulers.show(true); ok(api.rulers.shown() === true, 'show(true)');

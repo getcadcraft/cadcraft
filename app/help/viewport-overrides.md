@@ -37,7 +37,9 @@ With {{cmd:VPLAYER}}: choose `C` (Color), `L` (Linetype), `LW` (LWeight) or `TR`
 
 An object with its own color, linetype, lineweight or transparency keeps it; the override changes what is taken from the layer. Overrides show on screen and in plots and PDFs; a monochrome or grayscale plot style still decides the printed color.
 
-Layer overrides are saved in DWG. A DXF saved from CadCraft does not keep them, and the history says so. They are not part of layer states.
+Layer overrides are saved in DWG and DXF and come back in CadCraft; in a DXF other programs do not see them, and the history says so. They are not part of layer states.
+
+In a viewport with a 3D view, color, linetype and lineweight also drive the 3D solids on the layer, and two more cells set their hidden edges. See [Visual styles](topic:visual-styles).
 
 ## Hide single objects in one viewport
 
