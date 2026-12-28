@@ -73,10 +73,16 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
   }, true);
 
   // ---- the running command ----
+  // Looked up once per command: state() is read for every button of the layout at each step, and a search of the page per
+  // command there made a command late in the list (AREA) take seconds between points.
+  let ranName = '', ranLabel = '';
   const labelOfRunning = () => {
     const name = engine.running; if (!name) return '';
-    for (const c of I.commands) { const b = target(c); if (b?.dataset.cmd && b.dataset.cmd.split(' ')[0] === name) return t(c.label); }
-    return name;
+    if (name !== ranName) {
+      const c = I.commands.find((x) => { const b = target(x); return b?.dataset.cmd && b.dataset.cmd.split(' ')[0] === name; });
+      ranName = name; ranLabel = c ? t(c.label) : name;
+    }
+    return ranLabel;
   };
 
   // ---- slots ----
@@ -142,7 +148,9 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
   // ---- Properties (and Parameters) as a palette; Layers to the other panel ----
   const propsBox = el('div', { className: 'cc-ws-props' });
   const moved = [];   // [node, home comment] — CadCraft's own sections, put back on leaving (before the engine's own homes)
-  const moveHome = (node, parent) => { if (!node || !parent) return; const h = document.createComment('workspace-cadcraft: home'); node.before(h); moved.push([node, h]); parent.append(node); };   // i18n-ignore: a comment node
+  // A section of the panel the palettes went into has been stepped aside (`ws-hide`) by the engine when the layout has no "panel" tab (Simple, Focus);
+  // moved to where it is to be seen, it steps back in. Leaving the layout clears every `ws-hide`, so nothing is put back.
+  const moveHome = (node, parent) => { if (!node || !parent) return; const h = document.createComment('workspace-cadcraft: home'); node.before(h); moved.push([node, h]); node.classList.remove('ws-hide'); parent.append(node); };   // i18n-ignore: a comment node
   const backHome = () => { while (moved.length) { const [n, h] = moved.pop(); if (h.parentNode) { h.after(n); h.remove(); } } };
 
   /** The panel the layout's Properties palette is in ('left-panel' | 'right-panel'), '' when the layout has none (FX.844). */
@@ -172,12 +180,13 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
     ...base,
     t,
     select, reveal, highlight: select,
+    layoutMenu: (button) => cad.wsSwitch?.open(button) || false,   // MW.1678: the layout bar's name lists the layouts when the setting is on
     hide: ['.cc-tabs'],   // Model / 3D / sheets: the layout's view tabs take their place
     fill: '.cc-canvases',
     state: () => ({ document: 'd' + loads, name: doc.meta.name || t('ws.untitled'), dirty: !!doc.dirty, busy: !root.querySelector('[data-busy]')?.hidden,
       selection: [...cad.selection], tool: engine.running || 'select', toolLabel: labelOfRunning(), other: false,
       kinds: [...cad.selection].map((id) => doc.get(id)?.type), mode: on3d() ? '3d' : sheetOf() ? 'paper' : 'model', layer: doc.current.layer }),   // 0.11 UI.25: into ccState
-    endTool() { if (engine.busy) engine.escape(); },
+    endTool() { if (engine.busy && !engine.keepThroughLayout) engine.escape(); },   // WORKSPACE / WSSAVE switching from a routine (workspace-cmd.js)
     ribbon: () => base.ribbon().map((tb) => ({ ...tb, groups: tb.groups.map((g) => {
       const keep = (id) => { const c = reg.get(id); return !(c?.optional && !c.in3d && !target(c)); };   // "Open in 3D" only where that app takes the drawing
       const more = (g.more || []).filter(keep);   // FX.750: the rest of the group (its splits' other tools, the panel's More list) under the group's arrow
@@ -235,8 +244,9 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
       properties: { label: t('ws.props'), body: () => propsBox },
       browser: { label: t('ws.browser'), hint: t('ws.browser.hint'), body: () => browser },
       panel: { label: t('ws.panel') },
-      // VX.3: the Layers list as a palette a layout can place (an add-on's layout puts it in the right panel); the Window menu does not list it (layoutOnly)
-      layers: { label: t('ui.layers'), layoutOnly: true, body: () => document.querySelector('[data-layers-sec]') },
+      // VX.3: the Layers list as a palette a layout can place (an add-on's layout puts it in the right panel); the Window menu does not list it (layoutOnly).
+      // Placed in the left panel with no "panel" tab, its section has been stepped aside (`ws-hide`) as that panel's own: in its palette it steps back in
+      layers: { label: t('ui.layers'), layoutOnly: true, body: () => { const s = document.querySelector('[data-layers-sec]'); s?.classList.remove('ws-hide'); return s; } },
     },
     views: {
       list: listViews, current: viewNow, token: () => 'd' + loads, initial: viewNow,
@@ -269,24 +279,18 @@ export async function createCadcraftWorkspace({ root, doc, view, engine, cad, t,
     },
     leaving() {
       backHome();
-      const g = document.querySelector('.cc-right .shell-grip-name[data-ws-cc-name]');
-      if (g) { g.textContent = g.dataset.wsCcName; delete g.dataset.wsCcName; }
+      window.ccShellPanels?.rename(document.querySelector('.cc-right'), null);
     },
     left() { ctx = null; browserSig = ''; },
     refresh(c) {
       syncLayers();
       if (c.has('palettes')) {
         renderBrowser();
-        // the right panel holds Layers now, not Properties: its grip says so (the shell adds the grip; it may come after the layout mounts).
-        // The caption follows what the panel holds: it says Layers only while Layers is what is there, and the live property grid, wherever it is, says Properties.
-        const g = document.querySelector('.cc-right .shell-grip-name');
-        const holdsLayers = layersRight && !!document.querySelector('.cc-right [data-layers-sec]'), holdsProps = !!document.querySelector('.cc-right [data-props]');
-        if (g) {
-          const want = holdsLayers && !holdsProps ? t('ui.layers') : holdsLayers && holdsProps ? t('ws.props') + ' \u00b7 ' + t('ui.layers') : null;
-          if (want && !g.dataset.wsCcName) g.dataset.wsCcName = g.textContent;
-          if (want && g.textContent !== want) g.textContent = want;
-          if (!want && g.dataset.wsCcName) { g.textContent = g.dataset.wsCcName; delete g.dataset.wsCcName; }
-        }
+        // the right panel holds Layers now, not Properties: it is called that wherever its name shows (its grip, its buttons, the edge tab that brings it back when
+        // closed: s-3267). The name follows what the panel holds: Layers only while Layers is what is there, and the live property grid, wherever it is, says Properties.
+        const right = document.querySelector('.cc-right');
+        const holdsLayers = layersRight && !!right?.querySelector('[data-layers-sec]'), holdsProps = !!right?.querySelector('[data-props]');
+        window.ccShellPanels?.rename(right, holdsLayers && !holdsProps ? t('ui.layers') : holdsLayers ? t('ws.props') + ' \u00b7 ' + t('ui.layers') : null);
       }
       // a command or the browser switched the view (LAYOUT, a sheet set): the open-views tabs follow it
       const now = viewNow();

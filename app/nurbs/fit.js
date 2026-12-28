@@ -157,20 +157,113 @@ export function fitTo(f, p, tol, { maxCvs = 400, samples = 6, start = null } = {
   }
 }
 
-export function interpolateMany(lists, t, p, { d0 = null, d1 = null } = {}) {
-  const m = t.length, count = m + (d0 ? 1 : 0) + (d1 ? 1 : 0), deg = Math.min(p, count - 1);
-  const tk = [...(d0 ? [t[0]] : []), ...t, ...(d1 ? [t[m - 1]] : [])];
+export function interpolateMany(lists, t, p, { d0 = null, d1 = null, dd0 = null, dd1 = null, di = null } = {}) {
+  // dd0 / dd1: second derivative rows at an end that also has the first (MW.1662)
+  // di (MW.1775): { index of an inner point: first derivative rows there, one per list and column (like d0) }
+  if (di && Object.keys(di).length) {
+    const base = interpolateMany(lists, t, p, { d0, d1, dd0, dd1 });
+    return withDerivatives(lists, t, base, Object.keys(di).map(Number).filter((i) => i > 0 && i < t.length - 1), di, false);
+  }
+  const m = t.length, e0 = (d0 ? 1 : 0) + (d0 && dd0 ? 1 : 0), e1 = (d1 ? 1 : 0) + (d1 && dd1 ? 1 : 0), count = m + e0 + e1, deg = Math.min(p, count - 1);
+  const tk = [...Array(e0).fill(t[0]), ...t, ...Array(e1).fill(t[m - 1])];
   const U = averagedKnots(tk, deg, count), n = count - 1, dim = lists[0][0].length;
   const A = [], B = [];
   for (let i = 0; i < m; i++) {
     A.push(rowAt(deg, U, n, t[i])); B.push(lists.flatMap((L) => L[i]));
     if (i === 0 && d0) { A.push(rowAt(deg, U, n, t[0], 1)); B.push(lists.flatMap((_, k) => d0[k])); }
+    if (i === 0 && d0 && dd0) { A.push(rowAt(deg, U, n, t[0], 2)); B.push(lists.flatMap((_, k) => dd0[k])); }
     if (i === m - 1 && d1) { A.push(rowAt(deg, U, n, t[m - 1], 1)); B.push(lists.flatMap((_, k) => d1[k])); }
+    if (i === m - 1 && d1 && dd1) { A.push(rowAt(deg, U, n, t[m - 1], 2)); B.push(lists.flatMap((_, k) => dd1[k])); }
   }
   const X = V.solve(A, B);
   if (!X) fail('nurbs.err.fit_singular');
   const rows = lists.map((_, k) => X.map((r) => r.slice(k * dim, k * dim + dim)));
   return { deg, knots: U, rows };
+}
+
+/** MW.1662: a closed (periodic) spline of odd degree through every point of every list, smooth (C of degree − 1) where it closes.
+ *  t = [t0 … tm]: one parameter per point and the parameter at which the first point comes round again. The periodic control points are
+ *  solved for, then the same curve is written with a clamped knot vector (first and last control point then coincide). */
+export function interpolateClosed(lists, t, p, { di = null } = {}) {
+  // di (MW.1775): as in interpolateMany; every point of a ring is an inner one
+  if (di && Object.keys(di).length) return withDerivatives(lists, t, interpolateClosed(lists, t, 3), Object.keys(di).map(Number).filter((i) => i >= 0 && i < t.length - 1), di, true);
+  const m = t.length - 1, T = t[m] - t[0];
+  if (m < 3) fail('nurbs.err.cv_count', { min: 3 });
+  const deg = p % 2 ? p : p - 1, dim = lists[0][0].length;
+  const knot = (i) => t[((i % m) + m) % m] + Math.floor(i / m) * T;
+  const E = Array.from({ length: m + 2 * deg + 1 }, (_, i) => knot(i - deg));
+  // the periodic curve has m + deg control points, the last deg repeating the first
+  const fold = (u) => {
+    const span = findSpan(m + deg - 1, deg, u, E), N = basisFuns(span, u, deg, E), row = new Array(m).fill(0);
+    for (let j = 0; j <= deg; j++) row[(span - deg + j) % m] += N[j];
+    return row;
+  };
+  const A = [], B = [];
+  for (let i = 0; i < m; i++) { A.push(fold(t[i])); B.push(lists.flatMap((L) => L[i])); }
+  const X = V.solve(A, B);
+  if (!X) fail('nurbs.err.fit_singular');
+  const U = [...Array(deg + 1).fill(t[0]), ...t.slice(1, m), ...Array(deg + 1).fill(t[m])], count = m + deg;
+  const C2 = [], D = [];
+  for (let i = 0; i < count; i++) {
+    let g = 0;
+    for (let k = 1; k <= deg; k++) g += U[i + k];
+    g /= deg;
+    C2.push(rowAt(deg, U, count - 1, g));
+    const f = fold(g);
+    D.push(Array.from({ length: X[0].length }, (_, c) => f.reduce((s, v, j) => s + v * X[j][c], 0)));
+  }
+  const Y = V.solve(C2, D);
+  if (!Y) fail('nurbs.err.fit_singular');
+  return { deg, knots: U, rows: lists.map((_, k) => Y.map((r) => r.slice(k * dim, k * dim + dim))) };
+}
+
+/**
+ * MW.1775: the spline `base` changed so that it has the given first derivative at some of its points: at each such point the
+ * difference δ is added as δ · h · (y − 6y³ + 8y⁴ − 3y⁵), y running over the interval of length h to either neighbor (mirrored on
+ * the side before). It is nothing at the neighbors, with no slope and no second derivative there, so every point is still met,
+ * the curve stays C2 and nothing beyond the neighbors moves. The result has degree 5 and is exact (solved in a space holding both).
+ */
+function withDerivatives(lists, t, base, at, di, closed) {
+  if (!at.length) return base;
+  const m = closed ? t.length - 1 : t.length, dim = lists[0][0].length, D = 5;
+  const n0 = base.rows[0].length - 1, width = lists.length * dim;
+  const P0 = base.rows[0].map((_, i) => base.rows.flatMap((r) => r[i]));
+  const evalBase = (u, der) => { const row = rowAt(base.deg, base.knots, n0, u, der); return Array.from({ length: width }, (_, c) => row.reduce((s, v, i) => (v ? s + v * P0[i][c] : s), 0)); };
+  const bumps = [];
+  for (const i of at) {
+    const want = lists.flatMap((_, k) => di[i][k]).flat(), have = evalBase(t[i], 1), delta = want.map((x, c) => x - have[c]);
+    const next = closed && i === m - 1 ? m : i + 1, prev = closed && i === 0 ? m - 1 : i - 1;
+    bumps.push({ from: t[i], to: t[next], delta, sign: 1 });
+    bumps.push({ from: closed && i === 0 ? t[m] : t[i], to: t[prev], delta, sign: -1 });
+  }
+  const lo = base.knots[0], hi = base.knots[base.knots.length - 1], mult = new Map();
+  for (const k of base.knots) if (k > lo && k < hi) mult.set(k, (mult.get(k) || 0) + 1);
+  for (const [k, c] of mult) mult.set(k, c + D - base.deg);
+  for (const b of bumps) for (const k of [b.from, b.to]) if (k > lo + 1e-12 && k < hi - 1e-12) {
+    const have = [...mult.keys()].find((h) => Math.abs(h - k) < 1e-12) ?? k;
+    mult.set(have, Math.max(mult.get(have) || 0, D - 2));
+  }
+  const U = Array(D + 1).fill(lo);
+  for (const k of [...mult.keys()].sort((a, b) => a - b)) for (let i = 0; i < Math.min(D, mult.get(k)); i++) U.push(k);
+  U.push(...Array(D + 1).fill(hi));
+  const count = U.length - D - 1, A = [], B = [];
+  for (let g = 0; g < count; g++) {
+    let u = 0;
+    for (let k = 1; k <= D; k++) u += U[g + k];
+    u = Math.min(hi, Math.max(lo, u / D));
+    A.push(rowAt(D, U, count - 1, u));
+    const value = evalBase(u, 0);
+    for (const b of bumps) {
+      const h = Math.abs(b.to - b.from), y = (u - b.from) / (b.to - b.from);
+      if (y <= 0 || y >= 1) continue;
+      const f = b.sign * h * y * (1 + y * y * (-6 + y * (8 - 3 * y)));
+      for (let c = 0; c < width; c++) value[c] += f * b.delta[c];
+    }
+    B.push(value);
+  }
+  const X = V.solve(A, B);
+  if (!X) fail('nurbs.err.fit_singular');
+  return { deg: D, knots: U, rows: lists.map((_, k) => X.map((r) => r.slice(k * dim, k * dim + dim))) };
 }
 
 function lsqMany(lists, t, p, U) {

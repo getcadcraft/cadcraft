@@ -15,11 +15,14 @@
  * does not have is left out.
  * Add-on entries (api.menu.context, addons/cadcraft-api.js) come in a block of their own at the end, when their `when` answers true;
  * none while a command is asking or running.
+ * Entries of your own (Settings, under the choices; edited by rightmenu-own-ui.js): a name and the line it types, in named groups, in a
+ * block before the add-on block. What is read back from storage goes through cleanOwnEntries.
  */
 import { isShapeable } from './clip-geom.js';   // VX.6
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { lookup } from './commands.js';
+import { cleanText } from './mytools.js';
 
 export const RIGHT_CLICK = ['enter', 'menu', 'timed'];
 export const RIGHT_HOLD_MS = 250;   // AutoCAD's time-sensitive right-click: a press this long or longer opens the menu
@@ -35,6 +38,42 @@ export function rightClickAction(setting, heldMs) {
 }
 
 const known = (text) => !!lookup(String(text).trim().split(/\s+/)[0]);
+export const isOwnCommand = (text) => known(text);
+
+export const OWN_LIMITS = { entries: 40, name: 40, text: 200, group: 40 };
+export const OWN_ICONS = ['', 'bi-star', 'bi-arrows-fullscreen', 'bi-layers', 'bi-pencil', 'bi-bounding-box', 'bi-printer', 'bi-rulers', 'bi-eye', 'bi-lightning', 'bi-gear', 'bi-box'];
+export const OWN_SHOWS = ['always', 'selected', 'none'];
+
+/** Untrusted (storage, hand edits) → the list: [{ name, text, icon, group, shows }], cleaned and capped. */
+export function cleanOwnEntries(raw) {
+  const out = [];
+  for (const x of Array.isArray(raw) ? raw : []) {
+    if (out.length >= OWN_LIMITS.entries) break;
+    if (!x || typeof x !== 'object' || typeof x.name !== 'string' || typeof x.text !== 'string') continue;
+    const name = cleanText(x.name, OWN_LIMITS.name), text = cleanText(x.text, OWN_LIMITS.text);
+    if (!name || !text) continue;
+    out.push({ name, text, icon: OWN_ICONS.includes(x.icon) ? x.icon : '', group: typeof x.group === 'string' ? cleanText(x.group, OWN_LIMITS.group) : '',
+      shows: OWN_SHOWS.includes(x.shows) ? x.shows : 'always' });
+  }
+  return out;
+}
+
+/** The block for this moment: entries without a group first, then each group under its { heading }, in the list's order. */
+export function ownItems(list, hasSelection) {
+  const groups = new Map([['', []]]);
+  for (const x of list || []) {
+    if (x.shows === (hasSelection ? 'none' : 'selected') || !known(x.text)) continue;
+    if (!groups.has(x.group)) groups.set(x.group, []);
+    groups.get(x.group).push({ label: x.name, icon: x.icon || 'none', text: x.text, own: true });
+  }
+  const out = [];
+  for (const [heading, items] of groups) {
+    if (!items.length) continue;
+    if (heading) out.push({ heading });
+    out.push(...items);
+  }
+  return out;
+}
 
 /** The add-on entries that show for these objects. A `when` that throws is logged and its entry skipped. */
 function addonItems(extra, ents, ids) {
@@ -51,10 +90,11 @@ function addonItems(extra, ents, ids) {
 }
 
 /**
- * The entries for this moment: [{ label, icon, text (+ answer: to its first prompt) | key | act | run + ids }] or 'sep'. `ctx`: { engine, doc, selection (Set), extra (add-on entries) }.
+ * The entries for this moment: [{ label, icon, text (+ answer: to its first prompt) | key | act | run + ids }], { heading } or 'sep'.
+ * `ctx`: { engine, doc, selection (Set), extra (add-on entries), own (the person's entries, cleaned) }.
  * Pure but for engine.optionText and lookup: tested in Node.
  */
-export function menuEntries({ engine, doc, selection, extra }) {
+export function menuEntries({ engine, doc, selection, extra, own, openVp = null }) {
   const out = [];
   const cmd = (label, icon, text) => (known(text) ? { label, icon, text } : null);
   const push = (...xs) => { for (const x of xs) if (x) out.push(x); };
@@ -71,9 +111,13 @@ export function menuEntries({ engine, doc, selection, extra }) {
   const ents = [...(selection || [])].map((id) => doc.get(id)).filter(Boolean);
   const addonBlock = () => {
     if (engine.busy) return;
+    const mine = ownItems(own, ents.length > 0);   // your own entries come before the add-on block
+    if (mine.length) { sep(); push(...mine); }
     const items = addonItems(extra, ents, ents.map((e) => e.id));
     if (items.length) { sep(); push(...items); }
   };
+  // MW.1762: a viewport under the pointer (`openVp` opens the model at its place)
+  if (openVp) { sep(); push({ label: t('objmenu.cmd.vpmodel'), icon: 'bi-box-arrow-in-down-right', run: openVp, ids: [] }); }
   if (!ents.length) {
     sep();
     push(cmd(t('rmenu.undo'), 'bi-arrow-counterclockwise', 'UNDO'), cmd(t('rmenu.redo'), 'bi-arrow-clockwise', 'REDO'));
@@ -103,6 +147,7 @@ export function menuEntries({ engine, doc, selection, extra }) {
     if (e.type === 'insert') {
       sep();
       const be = cmd(t('rmenu.bedit'), 'bi-pencil-square', 'BEDIT');
+      if (doc.blocks.get(e.block)?.xref) push(cmd(t('xref.panel.inplace'), 'bi-pencil-square', 'REFEDIT'));   // MW.1335: a linked drawing's reference
       push(cmd(t('rmenu.explode'), 'bi-box-arrow-up-right', 'EXPLODE'), be && { ...be, answer: e.block });   // BEDIT's name prompt answered: straight into this block
       if (e.attrs && Object.keys(e.attrs).length) push(cmd(t('rmenu.attedit'), 'bi-input-cursor-text', 'EATTEDIT'));
     } else if (e.type === 'text' || e.type === 'mleader') { sep(); push(cmd(t('rmenu.textedit'), 'bi-input-cursor-text', 'TEXTEDIT')); }
@@ -114,7 +159,7 @@ export function menuEntries({ engine, doc, selection, extra }) {
   return out;
 }
 
-export function mountRightMenuCad({ root, ui, engine, doc, host, submit, rightClick, addonEntries }) {
+export function mountRightMenuCad({ root, ui, engine, doc, host, submit, rightClick, addonEntries, ownEntries }) {
   const d = root.ownerDocument;
   let menu = null, at = { x: 80, y: 80 };
   const close = () => { if (!menu) return; menu.remove(); menu = null; d.removeEventListener('pointerdown', outside, true); };
@@ -135,18 +180,21 @@ export function mountRightMenuCad({ root, ui, engine, doc, host, submit, rightCl
     if (x.key !== undefined) { ui.input.value = x.key; submit(); return; }
     if (x.run) { await x.run([...x.ids]); return; }
     await runText(x.text);
+    // your own line with answers, left at a command's "anything else?" list of options (CHPROP, LAYER): Enter ends it
+    if (x.own && /\s/.test(x.text.trim())) { await new Promise((ok) => setTimeout(ok, 0)); if (engine.waiting?.kind === 'keyword' && engine.waiting.opts?.none) { ui.input.value = ''; submit(); } }
     if (x.answer !== undefined) { await new Promise((ok) => setTimeout(ok, 0)); if (engine.waiting?.kind === 'string') { ui.input.value = x.answer; submit(); } }
   }
   /** Open the menu at window point (cx, cy). false: nothing to show. */
-  function open(cx, cy, override) {   // `override`: a list of entries of its own (the UCS icon's menu, ucsicon-ui.js)
+  function open(cx, cy, override, openVp = null) {   // `override`: a list of entries of its own (the UCS icon's menu, ucsicon-ui.js)
     close();
     at = { x: cx, y: cy };
-    const list = override || menuEntries({ engine, doc, selection: host.selection, extra: addonEntries?.() });
+    const list = override || menuEntries({ engine, doc, selection: host.selection, extra: addonEntries?.(), own: ownEntries?.(), openVp });
     if (!list.length) return false;
     menu = el('div', { className: 'cc-menu-list cc-dynvis cc-ctxmenu cc-rightmenu', role: 'menu', 'aria-label': t('rmenu.aria'), dataset: { ctxMenu: 'drawing' } });
     for (const x of list) {
       if (x === 'sep') { menu.append(el('hr')); continue; }
-      menu.append(el('button', { type: 'button', role: 'menuitem', onclick: () => run(x) }, el('i', { className: 'bi ' + (x.icon || 'bi-dot'), 'aria-hidden': 'true' }), ' ', x.label));
+      if (x.heading !== undefined) { menu.append(el('div', { className: 'cc-rightmenu-head', role: 'presentation' }, x.heading)); continue; }
+      menu.append(el('button', { type: 'button', role: 'menuitem', onclick: () => run(x) }, el('i', { className: 'bi ' + (x.icon === 'none' ? '' : x.icon || 'bi-dot'), 'aria-hidden': 'true' }), ' ', x.label));
     }
     menu.style.position = 'fixed'; menu.style.visibility = 'hidden';
     root.append(menu);

@@ -33,6 +33,7 @@
  *   areaPlacement(clip)                   → { fade, transparent } the picture starts with (an overlay keeps its strength)
  *   areaBytes(clip)                       → the PNG's bytes
  */
+import { texturePictures } from './materials.js';   // MW.1670
 import { addPicture, freePictureName, pictureBlock, pictureFrame, picturesOf, pictureKey, sniffPicture } from './pictures.js';
 import { AREA_KEY, cleanAreaClip, sizeMm } from './areaclip.js';
 import { olePictureData, oleParts, oleFrame } from './ole.js';
@@ -100,6 +101,7 @@ export function placeEmbeddedPicture(doc, img, { at = { x: 0, y: 0 }, width = nu
 export function picturesToSave(doc, file) {
   const used = new Set();
   for (const b of doc.blocks.values()) { const fr = pictureFrame(b); if (fr && doc.blockUses(b.name)) used.add(pictureKey(fr.pic.file)); }
+  for (const f of texturePictures(doc)) used.add(pictureKey(f));   // MW.1670: a material's texture is written beside the drawing too
   const out = [];
   for (const [k, rec] of picturesOf(doc)) {
     if (!rec.pasted || !used.has(k)) continue;

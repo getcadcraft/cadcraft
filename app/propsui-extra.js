@@ -39,10 +39,12 @@ export function mountPropsExtra(ctx) {
       winBtn.addEventListener('click', () => engine.run('VPVIEW'));
       const tabBtn = el('button', { type: 'button', className: 'cc-linkbtn', disabled: locked, title: lockedTitle || t('props.vp3d.usetab.tip') }, t('props.vp3d.usetab'));   // MW.504
       tabBtn.addEventListener('click', () => engine.run('VP3DTAB'));
+      const openBtn = el('button', { type: 'button', className: 'cc-linkbtn', id: 'cc-p-vpmodel', title: t('props.vp.openmodel.tip') }, t('objmenu.cmd.vpmodel'));   // MW.1762: opens the Model tab where this viewport looks (not an edit: a locked viewport too)
+      openBtn.addEventListener('click', () => engine.run('VPMODEL'));
       const unitName = unit === 'in' ? t('props.unit.in') : t('props.unit.mm');
       const view3 = normView(e.view);   // MW.504: the View and Visual style rows are in propdefs.js (viewport)
       x['geometry:before'] = [el('label', { htmlFor: 'cc-p-vpscale' }, t('props.vp.scale')), sel];
-      x.misc = [el('div', { className: 'span cc-links' }, fitBtn, winBtn, tabBtn), ...(view3 !== 'plan' ? [el('p', { className: 'cc-note span' }, t('props.vp3d.note'))] : []),
+      x.misc = [el('div', { className: 'span cc-links' }, fitBtn, winBtn, tabBtn, openBtn), ...(view3 !== 'plan' ? [el('p', { className: 'cc-note span' }, t('props.vp3d.note'))] : []),
         el('p', { className: 'cc-note span' }, t('props.vp.units', { model: doc.meta.units || t('props.vp.nounits', { unit: unitName }), paper: unitName }))];
     }
     if (isAttdefText(e)) {
@@ -79,14 +81,16 @@ export function mountPropsExtra(ctx) {
       const label = el('label', { htmlFor: id, title: (a.prompt ? a.prompt + ' — ' : '') + a.tag + (a.invisible ? ' ' + t('props.att.hidden.title') : a.hidden ? ' ' + t('props.att.state_hidden.title') : '') + (a.constant ? ' ' + t('props.att.constant.title') : '') },
         a.tag, a.invisible || a.hidden ? el('span', { className: 'cc-muted' }, ' ' + t('props.att.hidden')) : null);   // a.hidden: its visibility state hides it (0.6.1)
       if (locked) { out.attrs.push(label, el('span', { className: 'v cc-att-ro', id, title: a.value }, a.value || '–')); return; }
-      const inp = el('input', { type: 'text', className: 'cc-input', id, value: a.value, maxLength: 2000, dataset: { attr: a.tag } });
+      const inp = el(a.ml ? 'textarea' : 'input', { ...(a.ml ? { rows: 3 } : { type: 'text' }), className: 'cc-input', id, value: a.value, maxLength: 2000, dataset: { attr: a.tag } });   // MW.1462: a multiline value keeps its lines
+      const clean = () => (a.ml ? inp.value : oneLine(inp.value));
+      if (a.ml) inp.value = a.value;   // a textarea takes no value attribute
       inp.addEventListener('change', () => {
         const cur = doc.get(e.id);
         if (!cur || !doc.editable(cur)) { inp.value = a.value; return; }
-        doc.change('ATTRIBUTE', () => doc.update(e.id, { ...cur, attrs: { ...(cur.attrs || {}), [a.tag]: oneLine(inp.value) } }));
+        doc.change('ATTRIBUTE', () => doc.update(e.id, { ...cur, attrs: { ...(cur.attrs || {}), [a.tag]: clean() } }));
         status(a.tag + ' = ' + oneLine(inp.value));
       });
-      inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); inp.blur(); } if (ev.key === 'Escape') { ev.stopPropagation(); inp.value = a.value; inp.blur(); } });
+      inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !(a.ml && ev.shiftKey)) { ev.preventDefault(); inp.blur(); } if (ev.key === 'Escape') { ev.stopPropagation(); inp.value = a.value; inp.blur(); } });
       out.attrs.push(label, inp);
     });
     if (isLib) {

@@ -9,13 +9,14 @@
  * only has to say what it is made of. Angles are radians; world Y points up.
  */
 
-import { dimGeometry } from './dims.js';
+import { dimGeometry, dimLinePoints } from './dims.js';
+import { fcfGeometry, fcfMirror } from './fcf.js';   // MW.1342: feature control frames
 import { shadowOf } from './ocs.js';   // MW.280: an object on a tilted plane, as the plan sees it
 import { wireBoxPrims } from './acis-plan.js';   // sg-2323: the plan wireframe of solids / meshes kept on a block (their boxes count for bounds and picking)
 import { bpParts } from './blockparams.js';   // 0.10 SU.1804: the objects one reference shows
 import { leaderGeometry, leaderStyle, leaderExtrasTx, leaderStretchMore } from './leader.js';   // ORS.15: + extra leader lines, block content
 import { advance, advanceIn, avgCharOf, bearingsOf, capOf, fontName, inkRise } from './font.js';
-import { richOf, heightFactor } from './mtext.js';
+import { richOf, heightFactor, hasFormatting, plainOf } from './mtext.js';
 import { lineDirs, bidiRuns } from './bidi-text.js';   // ORS.17: right-to-left text
 import { viewportOutline } from './vpclip.js';   // ORS.16: a clipped viewport's outline (that file imports nothing)
 import { turnGradient } from './hatch-gradient.js';   // ORS.7: a gradient fill's angle turns with its hatch (that file imports only i18n.js)
@@ -152,7 +153,13 @@ export function prims(e, blocks = null, depth = 0) {
       const parts = dimParts(e, blocks);
       if (depth > 16) return [];
       const out = [];
-      for (const c of parts) for (const p of prims(c, blocks, depth + 1)) out.push(c.type === 'hatch' || c.type === 'text' ? { ...p, box: true } : p);
+      const lines = dimExtTest(e);
+      for (const c of parts) { const dext = lines(c); for (const p of prims(c, blocks, depth + 1)) out.push(c.type === 'hatch' || c.type === 'text' ? { ...p, box: true } : dext ? { ...p, dext: true } : p); }
+      return out;
+    }
+    case 'tolerance': {   // MW.1342: the frame's lines snap; its words count for picking and bounds
+      const out = [];
+      for (const c of fcfGeometry(e)) for (const p of prims(c, blocks, depth + 1)) out.push(c.type === 'text' ? { ...p, box: true } : p);
       return out;
     }
     case 'viewport': {
@@ -171,6 +178,27 @@ export function prims(e, blocks = null, depth = 0) {
     }
     default: return [];
   }
+}
+
+/** s-3261: is this part of a dimension one of its extension lines? Its own geometry says so (role); an imported dimension
+ *  block's line is one when it lies on the line from a measured point to the dimension line. */
+function dimExtTest(e) {
+  let legs = null;
+  return (c) => {
+    if (c.type !== 'line') return false;
+    if (c.role) return String(c.role).startsWith('ext');
+    if (!legs) {
+      legs = [];
+      if ((e.kind === 'linear' || e.kind === 'aligned') && e.p1 && e.p2 && e.loc) { const { q1, q2 } = dimLinePoints(e); legs.push([e.p1, q1], [e.p2, q2]); }
+      else if (e.kind === 'angular' && e.c && e.p1 && e.p2) legs.push([e.c, e.p1], [e.c, e.p2]);
+    }
+    return legs.some(([a, b]) => {
+      const L = dist(a, b);
+      if (!(L > EPS)) return false;
+      const off = (x, y) => Math.abs((x - a.x) * (b.y - a.y) - (y - a.y) * (b.x - a.x)) / L;
+      return Math.max(off(c.x1, c.y1), off(c.x2, c.y2)) <= 1e-6 * Math.max(1, L);
+    });
+  };
 }
 
 /** What a dimension draws: its imported block while it has one, else its own geometry. */
@@ -581,17 +609,22 @@ export function attrTexts(e, blk, all = false) {
   if (!e.attrs && !blk?.attdefs?.length) return out;
   const vals = e.attrs || {};
   const has = (t) => Object.prototype.hasOwnProperty.call(vals, t);
-  const make = (tag, value, d, hidden = false) => {
-    const s = String(value ?? '');
+  const make = (tag, value, d, hidden = false, def = d) => {
+    let s = String(value ?? ''), para = null;
+    if (def?.ml) {   // MW.1462: a multiline attribute, set like paragraph text (its wrap width and line spacing are the definition's)
+      const coded = hasFormatting(s);
+      para = { ml: true, ...(coded ? { mt: s } : {}), ...(def.ww > 0 ? { ww: def.ww } : {}), ...(def.ls ? { ls: def.ls } : {}) };
+      if (coded) s = plainOf(s);
+    }
     if (!d || (!all && (d.invisible || hidden || !s.trim()))) return;
-    out.push({ type: 'text', layer: d.layer ?? '0', color: d.color ?? null, x: +d.x || 0, y: +d.y || 0, h: d.h > 0 ? d.h : 2.5, rot: d.rot || 0, ha: d.ha || 'left', va: d.va || 'baseline', wf: d.wf || 1, s, tag, ...(d.invisible ? { invisible: true } : {}), ...(hidden ? { hidden: true } : {}) });
+    out.push({ type: 'text', layer: d.layer ?? '0', color: d.color ?? null, x: +d.x || 0, y: +d.y || 0, h: d.h > 0 ? d.h : 2.5, rot: d.rot || 0, ha: d.ha || 'left', va: d.va || 'baseline', wf: d.wf || 1, s, tag, ...para, ...(d.invisible ? { invisible: true } : {}), ...(hidden ? { hidden: true } : {}) });
   };
   const seen = new Set();
   (blk?.attdefs || []).forEach((d, j) => {
     seen.add(d.tag);
     const hidden = attdefHidden(blk, j);
     if (d.constant) make(d.tag, d.def, d, hidden);
-    else if (has(d.tag)) make(d.tag, vals[d.tag], e.attloc?.[d.tag] || d, hidden);
+    else if (has(d.tag)) make(d.tag, vals[d.tag], e.attloc?.[d.tag] || d, hidden, d);
   });
   for (const tag of Object.keys(vals)) if (!seen.has(tag) && e.attloc?.[tag]) make(tag, vals[tag], e.attloc[tag]);
   return out;
@@ -599,7 +632,7 @@ export function attrTexts(e, blk, all = false) {
 
 /** A primitive through a transform (arcs become polylines when the transform is not similar). */
 export function txPrim(p, m) {
-  if (p.k === 'L') { const a = mApply(m, { x: p.x1, y: p.y1 }), b = mApply(m, { x: p.x2, y: p.y2 }); return [{ k: 'L', x1: a.x, y1: a.y, x2: b.x, y2: b.y }]; }
+  if (p.k === 'L') { const a = mApply(m, { x: p.x1, y: p.y1 }), b = mApply(m, { x: p.x2, y: p.y2 }); return [{ k: 'L', x1: a.x, y1: a.y, x2: b.x, y2: b.y, ...(p.dext ? { dext: true } : {}) }]; }
   if (p.k === 'B') { const a = mApply(m, { x: p.x1, y: p.y1 }), c1 = mApply(m, { x: p.c1x, y: p.c1y }), c2 = mApply(m, { x: p.c2x, y: p.c2y }), b = mApply(m, { x: p.x2, y: p.y2 }); return [{ k: 'B', x1: a.x, y1: a.y, c1x: c1.x, c1y: c1.y, c2x: c2.x, c2y: c2.y, x2: b.x, y2: b.y }]; }   // FX.1270 (curves.js): a Bezier piece, only when an SVG export asks for curves
   const sim = mSimilar(m);
   if (sim) {
@@ -1031,7 +1064,7 @@ export function fenceHits(entities, pts, blocks) {
 // ---------------------------------------------------------------------------
 // Object snaps
 
-export const SNAP_KINDS = ['end', 'mid', 'cen', 'gcen', 'quad', 'int', 'perp', 'tan', 'near', 'node', 'ins'];
+export const SNAP_KINDS = ['end', 'mid', 'cen', 'gcen', 'quad', 'int', 'perp', 'tan', 'near', 'node', 'ins', 'origin'];
 
 /**
  * MW.849: the geometric centre (area centroid) of a closed polyline, arc segments included; null for an open one or one that
@@ -1210,7 +1243,7 @@ export function resolveDeferred(first, other) {
 }
 
 /** Snap candidates of one entity near q (within r world units). defer: the prompt takes a deferred perpendicular (no base point). */
-export function snapPoints(e, q, r, kinds, blocks, base, defer = false) {
+export function snapPoints(e, q, r, kinds, blocks, base, defer = false, extEnds = false) {
   const out = [];
   const add = (kind, p) => { if (kinds.has(kind) && Math.abs(p.x - q.x) <= r && Math.abs(p.y - q.y) <= r) out.push({ kind, x: p.x, y: p.y }); };
   if (e.type === 'point') { add('node', e); return out; }
@@ -1229,8 +1262,10 @@ export function snapPoints(e, q, r, kinds, blocks, base, defer = false) {
   for (const p of ps) {
     if (p.box) continue;
     if (p.k === 'L') {
-      add('end', { x: p.x1, y: p.y1 }); add('end', { x: p.x2, y: p.y2 });
-      add('mid', { x: (p.x1 + p.x2) / 2, y: (p.y1 + p.y2) / 2 });
+      if (!p.dext || extEnds) {   // s-3261: the ends of a dimension's extension line are not geometry of the part (OSOPTIONS)
+        add('end', { x: p.x1, y: p.y1 }); add('end', { x: p.x2, y: p.y2 });
+        add('mid', { x: (p.x1 + p.x2) / 2, y: (p.y1 + p.y2) / 2 });
+      }
     } else {
       add('cen', { x: p.cx, y: p.cy });
       if (!p.full) { add('end', primPoint(p, 0)); add('end', primPoint(p, 1)); add('mid', primPoint(p, 0.5)); }
@@ -1310,6 +1345,11 @@ export function txEntity(e, m) {
       }
       return { ...e, x: a.x, y: a.y, h: e.h * sim.s, rot: normAngle(rot), ...(e.ww ? { ww: e.ww * sim.s } : {}) };
     }
+    case 'tolerance': {   // MW.1342: moved like text; scaled, its style's sizes grow; mirrored it stays readable
+      const a = sim.flip ? fcfMirror(e, P) : { ...P(e.x, e.y), rot: (e.rot || 0) + sim.rot };
+      const st = Math.abs(sim.s - 1) > 1e-12 ? { ...(e.st || {}), scale: (e.st?.scale || 1) * sim.s } : e.st;
+      return { ...e, x: a.x, y: a.y, rot: normAngle(a.rot), ...(st ? { st } : {}) };
+    }
     case 'insert': {
       const a = P(e.x, e.y);
       // a mirror m = R(α)·diag(1, −1) turns R(r)·S(sx, sy) into R(α − r)·S(sx, −sy) = R(α + π − r)·S(−sx, sy) (X scale negative,
@@ -1372,7 +1412,7 @@ export function grips(e) {
     case 'poly': return polyGrip.grips ? polyGrip.grips(e) : e.pts.map((p, i) => ({ x: p.x, y: p.y, key: 'v' + i }));
     case 'ellipse': return [{ x: e.cx, y: e.cy, key: 'c' }];
     case 'spline': return e.fit ? e.fit.map((p, i) => ({ x: p.x, y: p.y, key: 'f' + i })) : e.ctrl.slice(0, e.periodic ? e.ctrl.length - e.degree : e.ctrl.length).map((p, i) => ({ x: p.x, y: p.y, key: 'c' + i }));
-    case 'text': case 'point': case 'insert': case 'xline': case 'ray': return [{ x: e.x, y: e.y, key: 'p' }];
+    case 'text': case 'point': case 'insert': case 'xline': case 'ray': case 'tolerance': return [{ x: e.x, y: e.y, key: 'p' }];
     case 'dim': return ['p1', 'p2', 'c', 'loc'].filter((k) => e[k] && !(k === 'p2' && (e.kind === 'radius' || e.kind === 'diameter'))).map((k) => ({ x: e[k].x, y: e[k].y, key: k }));
     case 'viewport': return [{ x: e.x, y: e.y, key: 'c' }, ...viewportCorners(e).map((p, i) => ({ ...p, key: 'k' + i }))];
     case 'mleader': return e.pts.map((p, i) => ({ x: p.x, y: p.y, key: 'v' + i }));
@@ -1394,7 +1434,7 @@ export function gripMove(e, key, to) {
     case 'poly': { if (key[0] === 'm') return polyGrip.move ? polyGrip.move(e, key, to) : e; const i = +key.slice(1); return { ...e, pts: e.pts.map((p, j) => (j === i ? { ...p, x: to.x, y: to.y } : p)) }; }
     case 'ellipse': return { ...e, cx: to.x, cy: to.y };
     case 'spline': return key[0] === 'f' ? splineEditFit(e, +key.slice(1), to) : splineMoveCtrl(e, +key.slice(1), to);
-    case 'text': case 'point': case 'insert': case 'xline': case 'ray': return { ...e, x: to.x, y: to.y };
+    case 'text': case 'point': case 'insert': case 'xline': case 'ray': case 'tolerance': return { ...e, x: to.x, y: to.y };
     case 'dim': {
       const out = { ...e };
       delete out.block;
@@ -2095,7 +2135,7 @@ export function stretchEntity(e, inside, dx, dy) {
       return { ...e, cx: g.cx, cy: g.cy, r: g.r, a0: normAngle(g.a0), a1: normAngle(g.a1) };
     }
     case 'circle': case 'ellipse': return inside({ x: e.cx, y: e.cy }) ? txEntity(e, mTranslate(dx, dy)) : null;
-    case 'text': case 'point': case 'insert': return inside({ x: e.x, y: e.y }) ? txEntity(e, mTranslate(dx, dy)) : null;
+    case 'text': case 'point': case 'insert': case 'tolerance': return inside({ x: e.x, y: e.y }) ? txEntity(e, mTranslate(dx, dy)) : null;
     case 'mleader': {
       if (Array.isArray(e.more) && e.more.length) return leaderStretchMore(e, inside, mv);   // ORS.15: several leader lines
       const hit = e.pts.map((p) => inside(p));
@@ -2560,6 +2600,7 @@ export function explodeEntity(e, blocks) {
     return pts.length >= 2 ? [{ type: 'poly', layer: e.layer, color: e.color ?? null, closed: !!e.closed, pts: pts.map((q) => ({ x: q.x, y: q.y, b: 0 })) }] : null;
   }
   if (e.type === 'mleader') return leaderGeometry(e).map((c) => ({ ...c, layer: e.layer, color: e.color ?? null }));
+  if (e.type === 'tolerance') return fcfGeometry(e).map((c) => ({ ...c, layer: e.layer, color: c.color === 0 ? e.color ?? null : c.color }));   // MW.1342: lines, arcs, circles and text
   if (e.type === 'insert' || e.type === 'dim') {
     let parts, m = IDENTITY;
     if (e.type === 'insert') {

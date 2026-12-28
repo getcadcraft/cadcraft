@@ -16,7 +16,7 @@ import { planConvert, applyConvert, freeBlockName, suggestPlacements } from './b
 import { searchByName, searchByAttr, searchByShape } from './blocksearch.js';
 import { replacedRef, planBlockReplace, applyBlockReplace, findBlock } from './draft-small.js';
 import { defaultAttrs } from './attrs.js';
-import { normTag } from './geom.js';
+import { normTag, mApply } from './geom.js';
 import { deg } from './geom.js';
 
 const def = commandRegistry.add, opt = commandRegistry.option;
@@ -24,10 +24,27 @@ const kw = (k, d) => (k && k.option) || (typeof k === 'string' ? k : d);
 const validName = (n) => n && !/^\*/.test(n) && !/[<>/\\":;?*|=`]/.test(n) && n.length <= 255;
 const few = (list, n = 12) => list.slice(0, n).join(', ') + (list.length > n ? ' …' : '');
 
+/** MW.1462: pick the copy the block is made from: click one (all are highlighted), or step with Next / PreVious. → its index */
+async function pickCopy(c, copies, from) {
+  let k = from, stepped = false;
+  for (;;) {
+    c.host.setSelection(new Set(stepped ? copies[k].ids : copies.flatMap((x) => x.ids)));
+    const p = await c.point(t('smartblocks.bconvert.primary.pick', { k: k + 1, n: copies.length }), { options: [opt('N', 'Next'), opt('V', 'PreVious')], none: true });
+    if (p?.option === 'N' || p?.option === 'V') { k = (k + (p.option === 'N' ? 1 : copies.length - 1)) % copies.length; stepped = true; continue; }
+    if (!p || p.option) break;   // Enter: the copy shown
+    const id = c.host.pickAt?.(p);
+    const hit = copies.findIndex((x) => x.ids.includes(id));
+    if (hit >= 0) { k = hit; break; }
+    c.print(t('smartblocks.bconvert.primary.miss'));
+  }
+  c.host.setSelection(new Set());
+  return k;
+}
+
 // ---------------------------------------------------------------------------
 def('BCONVERT', [], async (c) => {
   const doc = c.doc, E = c.engine;
-  E.bconvert ??= { mirror: false, scale: false, props: true };
+  E.bconvert ??= { mirror: false, scale: false, props: true, layer0: false };
   E.bconvert.textFree = false;   // MW.1202: asked for each time
   const set = E.bconvert;
   const first = await c.select(t('smartblocks.bconvert.select'), { options: [opt('B', 'Block')] });
@@ -50,10 +67,11 @@ def('BCONVERT', [], async (c) => {
   // what counts as a copy
   for (;;) {
     if (set.textFree) c.print(t('smartblocks.bconvert.textfree.on'));
+    if (set.layer0 && spec.ids) c.print(t('smartblocks.bconvert.layer0.on'));   // MW.1462
     const k = await c.keyword(t('smartblocks.bconvert.options', { mirror: t(set.mirror ? 'opt.yes' : 'opt.no'), scale: t(set.scale ? 'opt.yes' : 'opt.no'), props: t(set.props ? 'smartblocks.props.match' : 'smartblocks.props.ignore') }),
-      { options: [opt('M', 'Mirrored'), opt('S', 'Scaled'), opt('P', 'Properties'), opt('T', 'Text may differ')], none: true });
+      { options: [opt('M', 'Mirrored'), opt('S', 'Scaled'), opt('P', 'Properties'), opt('T', 'Text may differ'), ...(spec.ids ? [opt('L', 'Layer0')] : [])], none: true });
     const o = kw(k, null);
-    if (o === 'M') set.mirror = !set.mirror; else if (o === 'S') set.scale = !set.scale; else if (o === 'P') set.props = !set.props; else if (o === 'T') set.textFree = !set.textFree; else break;
+    if (o === 'M') set.mirror = !set.mirror; else if (o === 'S') set.scale = !set.scale; else if (o === 'P') set.props = !set.props; else if (o === 'T') set.textFree = !set.textFree; else if (o === 'L') set.layer0 = !set.layer0; else break;
   }
   if (spec.ids) {
     const suggested = freeBlockName(doc);
@@ -66,7 +84,7 @@ def('BCONVERT', [], async (c) => {
     const b = await c.point(t('smartblocks.bconvert.base'), { none: true });
     if (b && !b.option) spec.base = { x: b.x, y: b.y };
   }
-  const popts = { mirror: set.mirror, scale: set.scale, props: set.props, ...(set.textFree ? { textFree: true } : {}) };
+  let popts = { mirror: set.mirror, scale: set.scale, props: set.props, ...(set.textFree ? { textFree: true } : {}), ...(set.layer0 && spec.ids ? { layer0: true } : {}) };
   let plan = planConvert(doc, spec, popts);
   if (!plan.ok) { c.print(t('smartblocks.bconvert.err.' + plan.why)); return; }
   if (set.textFree) {
@@ -82,7 +100,8 @@ def('BCONVERT', [], async (c) => {
           tags.push(s); break;
         }
       }
-      if (tags.some((g, i) => g !== plan.attrTexts[i].tag)) plan = planConvert(doc, spec, { ...popts, tags });
+      popts = { ...popts, tags };
+      if (tags.some((g, i) => g !== plan.attrTexts[i].tag)) plan = planConvert(doc, spec, popts);
     } else if (plan.attrTexts.length) {
       c.print(t('smartblocks.bconvert.textfound.block', { copies: plan.matches.length, n: plan.attrTexts.length, tags: plan.attrTexts.map((a) => a.tag).join(', ') }));
     } else if (spec.ids) c.print(t('smartblocks.bconvert.textnone'));
@@ -92,15 +111,32 @@ def('BCONVERT', [], async (c) => {
   if (plan.locked) c.print(t('smartblocks.bconvert.locked', { n: plan.locked }));
   if (plan.partial) c.print(t('smartblocks.bconvert.partial'));
   if (!plan.inserts.length) return;
-  c.host.setSelection(new Set(plan.remove));
-  const go = kw(await c.keyword(t(spec.ids ? 'smartblocks.bconvert.confirm.new' : 'smartblocks.bconvert.confirm', { n: plan.inserts.length, name: plan.name }), { options: [opt('Y', 'Yes'), opt('N', 'No')], default: 'Y' }), 'Y');
-  c.host.setSelection(new Set());
-  if (go !== 'Y') { c.print(t('smartblocks.nothing_changed')); return; }
+  // MW.1462: any found copy may be the one the block is made from. copies[0] is the selection; the others are where it repeats.
+  const copies = spec.ids ? [{ ids: plan.self, m: null }, ...plan.matches.map((mt) => ({ ids: mt.ids, m: mt.m }))] : [];
+  const typedBase = spec.base;
+  let primary = 0;
+  if (plan.mixed) c.print(t('smartblocks.bconvert.mixed', { n: plan.mixed }));
+  for (;;) {
+    c.host.setSelection(new Set(plan.remove));
+    const go = kw(await c.keyword(t(spec.ids ? 'smartblocks.bconvert.confirm.new' : 'smartblocks.bconvert.confirm', { n: plan.inserts.length, name: plan.name }),
+      { options: [opt('Y', 'Yes'), opt('N', 'No'), ...(copies.length > 1 ? [opt('P', 'Primary')] : [])], default: 'Y' }), 'Y');
+    c.host.setSelection(new Set());
+    if (go === 'Y') break;
+    if (go !== 'P') { c.print(t('smartblocks.nothing_changed')); return; }
+    const k = await pickCopy(c, copies, primary);
+    if (k === primary) continue;
+    const { ids, m } = copies[k];
+    const base = typedBase && m ? mApply(m, typedBase) : typedBase;
+    const next = planConvert(doc, { ids, name: spec.name, ...(base ? { base } : {}) }, popts);
+    if (!next.ok) { c.print(t('smartblocks.bconvert.err.' + next.why)); continue; }
+    plan = next; primary = k;
+    c.print(t('smartblocks.bconvert.primary.is', { k: k + 1, n: copies.length }));
+  }
   const n = doc.change('BCONVERT', () => applyConvert(doc, plan));
   E.lastBlock = plan.name;
   c.print(t('smartblocks.bconvert.done', { n, name: plan.name, objects: plan.remove.length }));
   c.host.redraw?.();
-}, { noRepeat: true, help: () => t('smartblocks.bconvert.help') });
+}, { noRepeat: true, help: () => t('smartblocks.bconvert.help') + ' ' + t('smartblocks.bconvert.help.more') });
 
 // ---------------------------------------------------------------------------
 def('BSEARCH', [], async (c) => {

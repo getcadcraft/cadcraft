@@ -16,18 +16,18 @@
  * `owner(name)` says who registered a command ('core' or an add-on id; built-ins defined before the registry: null).
  */
 
-const NAME_RE = /^[-_]?[A-Z][A-Z0-9_]{0,30}$/;   // a leading - or _ = a command-line / hidden form (-PARAMETERS)
+const NAME_RE = /^[-_+]?[A-Z][A-Z0-9_]{0,30}$/;   // a leading - or _ = a command-line / hidden form (-PARAMETERS); + = asks for a file first (+PUBLISH, MW.1343)
 const ALIAS_RE = /^[-_]?[A-Z0-9][A-Z0-9_]{0,30}$/;
 
 export function commandApi({ def, lookup, commands, aliases }, defaultOwner = 'core') {
   const owners = new Map();   // name → owner
 
   // "-NAME" is its own command (lookup would strip the dash and find NAME): only the exact name counts there
-  const taken = (n) => commands.has(n) || aliases.has(n) || (!/^[-_]/.test(n) && !!lookup(n));
+  const taken = (n) => commands.has(n) || aliases.has(n) || (!/^[-_+]/.test(n) && !!lookup(n));
 
   function add(owner, name, aliasList, fn, extra = {}) {
     const n = String(name ?? '').toUpperCase();
-    if (!NAME_RE.test(n)) throw new Error('commands.add: "' + name + '" is not a command name (A–Z, 0–9, _; ≤ 31; starts with a letter, or - / _ and a letter)');
+    if (!NAME_RE.test(n)) throw new Error('commands.add: "' + name + '" is not a command name (A–Z, 0–9, _; ≤ 31; starts with a letter, or - / _ / + and a letter)');
     if (typeof fn !== 'function') throw new Error('commands.add: ' + n + ' needs a function');
     const al = (Array.isArray(aliasList) ? aliasList : []).map((a) => String(a).toUpperCase());
     for (const a of al) if (!ALIAS_RE.test(a)) throw new Error('commands.add: "' + a + '" is not an alias');

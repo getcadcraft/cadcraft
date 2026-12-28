@@ -44,6 +44,8 @@ import { deg, rad, normAngle, TAU, curveLength, entityArea } from './geom.js';
 import { DIM_DEFAULTS, DIM_KINDS, dimMeasure } from './dims.js';
 import { names as mlNames, withStyle as mlWithStyle, markOverride as mlOverride } from './mleaderstyle.js';   // MW.1204
 import { DIM_EXTRA, ARROWS, TOL_MODES, dimStyleText, textUnitOf, withTextUnit, textUnitMm } from './dimstyle.js';
+import { fcfStyle, MAX_STRING } from './fcf.js';   // MW.1342
+import { styleOf } from './dimstyles.js';
 import { PATTERNS } from './hatch.js';
 import { LUNITS } from './units.js';
 import { t } from './i18n.js';
@@ -55,6 +57,7 @@ const stretchWords = (axes) => axes.map((a) => t('props.stretch.' + a)).join(t('
 import { BLEND_MODES, BY_BLOCK, blendOf, withBlend } from './vectorfx/blend.js';   // VX.6
 import { visibilityOf, setVisibility } from './dyn-blocks.js';
 import { dynRefParams, setDynValues } from './dyn-values.js';   // 0.12 DB.7: a file's distances, points and flips can be set
+import { stylesOf, findStyle, userKey, isUserKey, nearestViewportStyle } from './vstyles.js';   // MW.1373
 import { VIEW_KEYS, STYLES, normView, normStyle, setViewFields } from './viewport3d.js';   // MW.504: a viewport's 3D view and style
 import * as BPm from './blockparams.js';   // 0.12 PB.1: a parametric block's values, size tables and states in Properties
 
@@ -356,7 +359,8 @@ const TYPES = {
     { key: 'area', sec: 'geometry', kind: 'ro-area', get: (e) => Math.abs(entityArea(e)?.area || 0) },
   ],
   mleader: (ctx) => [
-    { key: 's', sec: 'text', kind: 'textarea', get: (e) => String(e.s ?? ''), set: (e, v) => ({ ...e, s: String(v) }) },
+    { key: 'fcfs', sec: 'text', kind: 'text', title: 'props.f.fcfs.title', when: (e) => !!e.tol, get: (e) => e.tol.s, set: (e, v) => { if (!String(v).trim()) throw new PropError('props.err.notext'); return { ...e, tol: { ...e.tol, s: String(v).slice(0, MAX_STRING) } }; } },
+    { key: 's', sec: 'text', kind: 'textarea', when: (e) => !e.tol, get: (e) => String(e.s ?? ''), set: (e, v) => ({ ...e, s: String(v) }) },
     { key: 'mls', sec: 'general', kind: 'choice', when: (e) => !e.legacy, choices: () => mlStyleNames(ctx).map((n) => [n, n]), get: (e) => e.mls || 'Standard',   // MW.1204: the multileader style (mleaderstyle.js)
       set: (e, v) => (ctx.doc ? mlWithStyle(ctx.doc, e, v) : e) },
     { key: 'h', sec: 'text', kind: 'len', gt0: true, get: (e) => e.h || mst(e).asz, set: (e, v) => mlOverride(e, { ...e, h: v }) },
@@ -368,7 +372,7 @@ const TYPES = {
       get: (e) => e.pts[0][a], set: (e, v) => ({ ...e, pts: e.pts.map((q, i) => (i === 0 ? { ...q, [a]: v } : q)) }) })),
     { key: 'z', sec: 'geometry', kind: 'len', label: t('props.f.elev'), get: (e) => num0(e.z), set: (e, v) => put(e, 'z', v) },
   ],
-  viewport: () => [
+  viewport: (ctx) => [
     ...['x', 'y'].map((a) => ({ key: 'vcenter.' + a, sec: 'geometry', kind: 'len', paper: true, pt: { name: 'vcenter', axis: a }, label: t('props.f.' + a), get: (e) => e[a], set: (e, v) => ({ ...e, [a]: v }) })),
     { key: 'vw', sec: 'geometry', kind: 'len', paper: true, gt0: true, get: (e) => e.w, set: (e, v) => ({ ...e, w: v }) },
     { key: 'vh', sec: 'geometry', kind: 'len', paper: true, gt0: true, get: (e) => e.h, set: (e, v) => ({ ...e, h: v }) },
@@ -377,13 +381,29 @@ const TYPES = {
     // MW.504: what the viewport shows of the 3D solids: the View (plan = the drawing) and, for a 3D view, the Visual style
     { key: 'view3d', sec: 'misc', kind: 'choice', choices: (e) => VIEW_KEYS.filter((k) => k !== 'custom' || normView(e?.view) === 'custom').map((k) => [k, t('vp3d.view.' + k)]),
       get: (e) => normView(e.view), set: (e, v) => { if (e.locked) throw new PropError('props.err.vplocked'); return setViewFields({ ...e }, { view: v }); } },
-    { key: 'style3d', sec: 'misc', kind: 'choice', choices: () => STYLES.map((k) => [k, t('vp3d.style.' + k)]), when: (e) => normView(e.view) !== 'plan',
-      get: (e) => normStyle(e.style), set: (e, v) => { if (e.locked) throw new PropError('props.err.vplocked'); return setViewFields({ ...e }, { style: v }); } },
+    { key: 'style3d', sec: 'misc', kind: 'choice', choices: () => [...STYLES.map((k) => [k, t('vp3d.style.' + k)]), ...stylesOf(ctx?.doc).map((s) => [userKey(s.name), s.name])], when: (e) => normView(e.view) !== 'plan',   // MW.1373: then the drawing's own, by name
+      get: (e) => { const own = e.vstyle && findStyle(ctx?.doc, e.vstyle); return own ? userKey(own.name) : normStyle(e.style); },
+      set: (e, v) => {
+        if (e.locked) throw new PropError('props.err.vplocked');
+        const own = isUserKey(v) && findStyle(ctx?.doc, v.slice(2));
+        if (!own) return setViewFields({ ...e }, { style: v });
+        return { ...setViewFields({ ...e }, { style: nearestViewportStyle(own) }), vstyle: own.name };
+      } },
+    { key: 'lwin', sec: 'misc', kind: 'bool', title: 'props.f.lwin.title', when: (e) => normView(e.view) !== 'plan', get: (e) => !!e.lwin, set: (e, v) => put(e, 'lwin', v ? true : undefined) },
     { key: 'on', sec: 'misc', kind: 'bool', get: (e) => e.on !== false, set: (e, v) => put(e, 'on', v ? undefined : false) },
     { key: 'locked', sec: 'misc', kind: 'bool', title: 'props.f.locked.title', get: (e) => !!e.locked, set: (e, v) => put(e, 'locked', v ? true : undefined) },
     { key: 'vname', sec: 'misc', kind: 'text', title: 'props.f.vname.title', get: (e) => e.vname || '', set: (e, v) => put(e, 'vname', String(v || '').trim().slice(0, 255) || undefined, undefined) },   // WL.11: view labels show it
   ],
   dim: (ctx) => dimDefs(ctx),
+  tolerance: (ctx) => [   // MW.1342 (fcf.js): a feature control frame
+    { key: 'dimstyle', sec: 'general', kind: 'choice', choices: () => dimStyleNames(ctx).map((n) => [n, n]), get: (e) => e.dimstyle || 'Standard',
+      set: (e, v) => { const st = ctx.doc ? styleOf(ctx.doc, v) : null; const n = { ...e, st: st ? fcfStyle(st) : e.st }; if (v === 'Standard') delete n.dimstyle; else n.dimstyle = v; return n; } },
+    { key: 'ann', sec: 'general', kind: 'bool', title: 'props.f.ann.title', get: (e) => !!e.ann, set: (e, v) => (ctx.doc ? withAnnotative(ctx.doc, e, !!v) : put(e, 'ann', v ? true : undefined)) },
+    { key: 'fcfs', sec: 'text', kind: 'text', title: 'props.f.fcfs.title', get: (e) => String(e.s ?? ''), set: (e, v) => { if (!String(v).trim()) throw new PropError('props.err.notext'); return { ...e, s: String(v).slice(0, MAX_STRING) }; } },
+    { key: 'h', sec: 'text', kind: 'len', gt0: true, get: (e) => e.st?.txt || 2.5, set: (e, v) => ({ ...e, st: { ...(e.st || {}), txt: v } }) },
+    { key: 'rot', sec: 'text', kind: 'ang', get: (e) => deg(normAngle(e.rot || 0)), set: (e, v) => put(e, 'rot', normAngle(rad(v))) },
+    ...point('pos', ['x', 'y', 'z']),
+  ],
   spline: () => [   // 0.7 D7.10 (spline.js)
     { key: 'sdeg', sec: 'geometry', kind: 'ro', get: (e) => String(e.degree) },
     { key: 'sfit', sec: 'geometry', kind: 'ro', get: (e) => (e.fit ? String(e.fit.length) : '–') },

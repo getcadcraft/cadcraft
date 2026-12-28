@@ -49,12 +49,22 @@ A title block on a sheet often sits inside a block. To change its lines or texts
 4. Click {{ui:Save the block}} in the bar at the top (or type {{cmd:REFCLOSE}} and `S`). Every reference shows the change,
    and one {{key:Mod+Z}} undoes the whole edit. {{ui:Discard}} leaves the block as it was.
 
-A linked drawing, a dynamic block, or a reference scaled differently across and up cannot be edited in place: use
-{{cmd:BEDIT}} (or open the linked drawing).
+A dynamic block, or a reference scaled differently across and up, cannot be edited in place: use
+{{cmd:BEDIT}}. A linked drawing is edited in place too, and saved back to its file: see
+[Edit a linked drawing in place](topic:files#edit-a-linked-drawing-in-place).
 
 :::note
 Save or discard in the block editor before you save the drawing: a file saved while the editor is open has the block as it was before.
 :::
+
+## Attributes of several lines <!-- MW.1462 -->
+
+In the lab build. When {{cmd:BCONVERT}} has `Text may differ` on and paragraph text differs between the copies, that text becomes a multiline attribute: each reference keeps its own lines. See [BCONVERT](topic:commands#bconvert).
+
+- Change the value in {{ui:Properties}}: {{key:Shift+Enter}} starts a new line and {{key:Enter}} applies.
+- The attribute editor and the {{ui:Attribute manager}} show the value in a box of several lines.
+- {{cmd:ATTDEF}} defines single-line attributes only.
+- A saved DWG or DXF holds the value as one line with `\P` at each line break. CadCraft reads the lines back; another program shows the `\P` in the text.
 
 ## Fill them in when you place a block
 

@@ -4,6 +4,9 @@
  * file) and the keys themselves. Kept per app in localStorage `cadcraft.shortcuts` (shortcuts.js cleanShortcuts); a key
  * CadCraft, the app or the browser use, or that a My tools button has, is refused with the reason.
  *
+ * MW.1412: Save list / Read list (the keys that type a command line, one `key = command` a line) through the shell's
+ * window.ccInput.keyList (assets/js/app-keylist.js); window.ccKeyListHost says what a command line is and which keys may type one.
+ *
  *   installShortcuts({ root, engine, el, t, print, status, lookup, takenByTools, focusCommandLine }) → { open(), run(text), keys(), set(map) }
  */
 import { cleanShortcuts, shortcutsData, SHORTCUTS_KEY, keyOfEvent, keyProblem, normKey } from './shortcuts.js';
@@ -36,7 +39,7 @@ export function installShortcuts({ root, engine, el, t, print, status, lookup, t
     if (!keys.size || e.target?.closest?.('dialog') || document.querySelector('dialog[open]')) return;
     const k = keyOfEvent(e);
     const text = k && keys.get(k);
-    if (!text) return;
+    if (!text || (k === 'Ctrl+D' && e.target?.closest?.('[data-dup-row]')) || ((e.key === 'F2' || e.key === 'Delete') && e.target?.closest?.('[data-recent], [data-recent-menu]'))) return;   // MW.1558, MW.1610: a file row keeps its own keys
     e.preventDefault(); e.stopPropagation();
     status?.(t('keys.run', { key: k, text }));
     run(text);
@@ -78,6 +81,11 @@ export function installShortcuts({ root, engine, el, t, print, status, lookup, t
         picked = ''; keyIn.value = ''; cmdIn.value = '';
         render();
       });
+      const file = shell()?.keyList;
+      const saveList = file && el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { keysSaveList: '' } }, t('keys.save'));
+      const readList = file && el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { keysReadList: '' } }, t('keys.read'));
+      saveList?.addEventListener('click', () => file.save());
+      readList?.addEventListener('click', async () => { said.textContent = ''; await file.read(); keys = current(); render(); });
       const dlg = el('dialog', { className: 'cc-dialog cc-aliases cc-keys', 'aria-labelledby': 'cc-keys-h' },
         el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-keys-h' }, t('keys.title')),
           el('button', { type: 'button', className: 'cc-x', 'aria-label': t('keys.close'), dataset: { keysClose: '' } }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }))),
@@ -87,6 +95,7 @@ export function installShortcuts({ root, engine, el, t, print, status, lookup, t
           el('div', { className: 'cc-al-actions' },
             el('label', { htmlFor: 'cc-keys-key' }, t('keys.key')), keyIn,
             el('label', { htmlFor: 'cc-keys-cmd' }, t('keys.command')), cmdIn, add),
+          ...(file ? [el('div', { className: 'cc-al-actions' }, saveList, readList)] : []),
           said));
       dlg.querySelector('[data-keys-close]').addEventListener('click', () => dlg.close());
       dlg.addEventListener('close', () => { dlg.remove(); focusCommandLine?.(); done(); });
@@ -97,5 +106,10 @@ export function installShortcuts({ root, engine, el, t, print, status, lookup, t
     });
   }
   void print;
+  // MW.1412: asked by the shell when a key list is read (here and in Settings › Menus, keys and mouse)
+  window.ccKeyListHost = {
+    isLine: (text) => !!lookup(text.split(/\s+/)[0]),
+    problem: (key) => (key.includes(' ') ? 'format' : keyProblem(key, takenByTools())),
+  };
   return { open, run, keys: () => current(), set: (m) => save(cleanShortcuts(shortcutsData(m), { known: lookup, taken: takenByTools() }).keys) };
 }

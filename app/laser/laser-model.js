@@ -16,6 +16,8 @@
  *   MW.103: machine.rotary (only when ticked, never for plasma) = { kind 'roller' | 'chuck', axis 'y' | 'x' (the axis the attachment replaces, the one that turns the work), mmPerTurn (controller mm for one turn of the roller
  *             or chuck, 360), rollerDia (mm, 30), objectDia (mm, 80; a roller may leave it 0 = unknown) }; the G-code scales that axis by rotaryScale(machine), see laser-rotary.js
  *   MW.425: machine.controller 'marlin' | 'smoothie' | 'plain' (absent = GRBL; see laser-controllers.js; sMax is that form's own power range) and machine.startLines / endLines (text, own lines written verbatim after our start / before our end; absent when empty)
+ *   MW.1341: a layer that is off may carry `kept` (its operation as a whole, never off): choosing that mode again, or sending every layer, brings it back.
+ *             Written only when set (a laser project file's layer with output switched off).
  *   MW.38: a cut, score, engrave or fill layer may carry `more: [op]` (≤ 3, each { mode (cut score engrave fill), power, speed, passes, + that mode's own settings }), run on the same shapes after the
  *             main operation; `together: true` (only with `more`) runs all of the layer's operations before the next layer's.
  *   layer = { name, mode, power (0–100 %), speed (mm/min), passes (1–50), + for fill and image: interval (mm between lines),
@@ -30,6 +32,7 @@
  *   MW.104: job.register (only when set) = { a1: [x, y], a2: [x, y] (two marks in drawing mm), scale } to line the job up with a printed sheet; the places of the marks on the machine
  *             belong to one sheet and are NOT part of the job: they go to plan() as input.register = { b1, b2 }, see laser-register.js
  *   MW.180: job.order (only when set) = [layer names]: the layers burn in this order, each layer's operations in their own order; layers not listed come after, in the usual order
+ *   MW.1796: job.kerfGrid { nominal, step, count } = the last kerf test grid cut (laser-testgrid.js kerfFromSlot reads it)
  *   MW.186: a cut operation may carry kerf (mm, 0 … 2), kerfSide ('outside' | 'inside' | 'none'; absent = auto: by nesting) and tabs { count (0 … 20 per outline), length (mm, 0.5) };
  *             job.tabAt (only when any) = [{ layer, at: [x, y] (drawing mm), off? }]: a tab put on that layer's outline by hand, or (off) an evenly spread one taken away.
  *             mode 'offsetfill' (power, speed, passes, interval) fills closed shapes with outlines stepped inward
@@ -164,6 +167,7 @@ export function cleanJob(obj) {
     if (!name || seen.has(name)) continue;
     seen.add(name);
     const out = { name, ...cleanOp(l, MODES) };
+    if (out.mode === 'off' && l.kept && MODES.includes(l.kept.mode) && l.kept.mode !== 'off') out.kept = cleanOp(l.kept, MODES);   // MW.1341
     if (out.mode !== 'off' && out.mode !== 'image' && Array.isArray(l.more)) {          // MW.38: up to three more operations on the layer's shapes, written only when there is one
       const more = [];
       for (const q of l.more) { if (more.length >= MAX_MORE) break; if (q && typeof q === 'object' && MORE_MODES.includes(q.mode)) more.push(cleanOp(q, MORE_MODES)); }
@@ -189,6 +193,11 @@ export function cleanJob(obj) {
   if (Array.isArray(o.order)) {                                   // MW.180: written only when the person set an order, so an old job comes back unchanged
     const order = [...new Set(o.order.slice(0, 500).map((n) => (typeof n === 'string' ? txt(n) : '')).filter(Boolean))];
     if (order.length) out.order = order;
+  }
+  const kg = o.kerfGrid && typeof o.kerfGrid === 'object' ? o.kerfGrid : null;
+  if (kg) {                                                       // MW.1796: the last kerf test grid cut, written only when there is one
+    const nominal = fin(kg.nominal, 0.1, 50, 0), step = fin(kg.step, 0.001, 5, 0), count = Math.round(fin(kg.count, 1, 20, 0));
+    if (nominal >= 0.1 && step >= 0.001 && count >= 1) out.kerfGrid = { nominal, step, count };
   }
   const q = o.place && typeof o.place === 'object' ? o.place : null;
   if (q) {                                                        // MW.125: written only when the job is moved or turned, so an old job comes back unchanged
@@ -306,7 +315,7 @@ export function putBack(job, memory, keepOff) {
   job.layers = job.layers.map((l) => {
     if (l.mode !== 'off') return l;
     if (memory && mem[l.name]) { n++; return copyOf(mem[l.name]); }
-    if (!memory && !keepOff) { n++; return newLayer(l.name, 'cut'); }
+    if (!memory && !keepOff) { n++; return l.kept ? { name: l.name, ...copyOf(l.kept) } : newLayer(l.name, 'cut'); }   // MW.1341
     return l;
   });
   return n;
@@ -317,7 +326,7 @@ export function onlyThis(job, name, memory) {
   const mem = any ? {} : (memory || {});
   if (any) for (const l of job.layers) if (l.mode !== 'off') mem[l.name] = copyOf(l);
   job.layers = job.layers.map((l) => {
-    if (l.name === name) return l.mode !== 'off' ? l : mem[name] ? copyOf(mem[name]) : newLayer(name, 'cut');
+    if (l.name === name) return l.mode !== 'off' ? l : mem[name] ? copyOf(mem[name]) : l.kept ? { name, ...copyOf(l.kept) } : newLayer(name, 'cut');
     return l.mode === 'off' ? l : { name: l.name, mode: 'off' };
   });
   return mem;

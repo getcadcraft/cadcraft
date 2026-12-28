@@ -26,6 +26,7 @@ import { cleanVpClass } from './vpclass.js';
 import { cleanHid } from './vphide.js';   // MW.306
 import { cleanMech } from './chamfernote.js';   // MW.336
 import { cleanFloors } from './floors.js';   // 0.9 PLAN2D.3
+import { cleanStore, cleanName } from './vstyles.js';   // MW.1373: visual styles of your own
 import { cleanFilters } from './layerfilters.js';   // ORS2.2
 import { cleanStates } from './layerstates.js';   // ORS3.8
 import { cleanTagDefs } from './tags.js';
@@ -65,6 +66,26 @@ function cleanGroupsData(v) {
   return out;
 }
 
+/** A viewport's layer changes from a file: the known values only. */
+function cleanLov(v) {
+  if (!v || typeof v !== 'object') return null;
+  const col = (c) => (Number.isInteger(c) && c >= 1 && c <= 255) || (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c));
+  const lt = (s) => typeof s === 'string' && s && s.length <= 255;
+  const out = [];
+  for (const [n, o] of Object.entries(v).slice(0, 5000)) {
+    if (!n || n.length > 255 || !o || typeof o !== 'object') continue;
+    const r = {};
+    if (col(o.color)) r.color = o.color;
+    if (lt(o.lt)) r.lt = o.lt;
+    if (Number.isFinite(o.lw) && o.lw >= 0 && o.lw <= 10) r.lw = o.lw;
+    if (Number.isFinite(o.tr) && o.tr > 0 && o.tr <= 90) r.tr = o.tr;
+    if (col(o.hcolor)) r.hcolor = o.hcolor;
+    if (lt(o.hlt)) r.hlt = o.hlt;
+    if (Object.keys(r).length) out.push([n, r]);
+  }
+  return out.length ? Object.fromEntries(out) : null;
+}
+
 const viewportsOf = (l) => [...l.entities.values()].filter((e) => e.type === 'viewport');
 const isDefault = (c) => { const d = cleanClass({ name: NONE }); return c.name === NONE && JSON.stringify(c) === JSON.stringify(d); };
 
@@ -94,6 +115,13 @@ export function classesPayload(doc) {
   const vfl = [];   // 0.9 PLAN2D.3: the floor each viewport shows
   for (const l of doc?.layouts || []) viewportsOf(l).forEach((e, i) => { if (e.flr && vfl.length < MAX_VP) vfl.push({ layout: l.name, i, x: e.x, y: e.y, w: e.w, h: e.h, flr: String(e.flr).slice(0, 16) }); });
   if (vfl.length) shell.vfl = vfl;
+  { const st = cleanStore(doc?.meta?.visualStyles); if (st) shell.visualStyles = st; }   // MW.1373
+  const vsv = [];   // MW.1373: a viewport's own visual style, "layer changes win", and its layer changes (DXF has no other place for them)
+  for (const l of doc?.layouts || []) viewportsOf(l).forEach((e, i) => {
+    const lov = e.lov && typeof e.lov === 'object' && Object.keys(e.lov).length ? e.lov : null;
+    if ((e.vstyle || e.lwin || lov) && vsv.length < MAX_VP) vsv.push({ layout: l.name, i, x: e.x, y: e.y, w: e.w, h: e.h, ...(e.vstyle ? { style: e.vstyle } : {}), ...(e.lwin ? { win: true } : {}), ...(lov ? { lov } : {}) });
+  });
+  if (vsv.length) shell.vsv = vsv;
   if (!classes.length && !Object.keys(design).length && !vp.length && !tags.length && !Object.keys(shell).length && !vn.length && !vf.length && !vh.length) return null;
   const data = { format: PAYLOAD, version: 1, classes, ...(Object.keys(design).length ? { design } : {}), ...(vp.length ? { vp } : {}), ...(vn.length ? { vn } : {}), ...(vf.length ? { vf } : {}), ...(vh.length ? { vh } : {}), ...(tags.length ? { tags } : {}), ...shell };
   const text = JSON.stringify(data).replace(/[^\x20-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
@@ -119,6 +147,8 @@ export function classesFromPayload(ents) {
       design: cleanDesign(o.design),
       tags: cleanTagDefs(o.tags).defs,
       ...(o.mech && typeof o.mech === 'object' ? { mech: cleanMech(o.mech) } : {}),   // MW.336
+      ...(o.visualStyles ? { visualStyles: cleanStore(o.visualStyles) } : {}),   // MW.1373
+      ...(Array.isArray(o.vsv) ? { vsv: o.vsv.slice(0, MAX_VP).filter((v) => v && typeof v.layout === 'string' && Number.isInteger(v.i) && v.i >= 0).map((v) => ({ layout: v.layout, i: v.i, x: +v.x, y: +v.y, w: +v.w, h: +v.h, style: cleanName(v.style), win: v.win === true, lov: cleanLov(v.lov) })) } : {}),
       ...(o.calcs && typeof o.calcs === 'object' ? { calcs: o.calcs } : {}), ...(o.reasons && typeof o.reasons === 'object' ? { reasons: o.reasons } : {}), ...(o.docinfo && typeof o.docinfo === 'object' ? { docinfo: o.docinfo } : {}), ...(o.officeStandard && typeof o.officeStandard === 'object' ? { officeStandard: o.officeStandard } : {}), ...(Array.isArray(o.layerGroups) ? { layerGroups: o.layerGroups } : {}), ...(Array.isArray(o.layerFilters) ? { layerFilters: o.layerFilters } : {}), ...(Array.isArray(o.layerStates) ? { layerStates: o.layerStates } : {}), ...(o.floors && typeof o.floors === 'object' ? { floors: o.floors } : {}), ...(Array.isArray(o.vfl) ? { vfl: o.vfl.slice(0, MAX_VP).filter((v) => v && typeof v.layout === 'string' && Number.isInteger(v.i) && v.i >= 0 && typeof v.flr === 'string') } : {}),
       vn: (Array.isArray(o.vn) ? o.vn : []).slice(0, MAX_VP).filter((v) => v && typeof v.layout === 'string' && Number.isInteger(v.i) && v.i >= 0 && typeof v.name === 'string').map((v) => ({ layout: v.layout, i: v.i, x: +v.x, y: +v.y, w: +v.w, h: +v.h, name: v.name.slice(0, 255) })),
       vf: (Array.isArray(o.vf) ? o.vf : []).slice(0, MAX_VP).filter((v) => v && typeof v.layout === 'string' && Number.isInteger(v.i) && v.i >= 0 && Number.isFinite(+v.x) && Number.isFinite(+v.y)).map((v) => ({ layout: v.layout, x: +v.x, y: +v.y, i: v.i })),
@@ -148,6 +178,7 @@ export function applyClassData(doc, data, design = null) {
   if (groups.length) doc.meta.layerGroups = groups;
   { const lf = cleanFilters(d.layerFilters ?? priorPlan.layerFilters); if (lf.length) doc.meta.layerFilters = lf; }   // ORS2.2 (layerfilters.js)
   { const ls = cleanStates(d.layerStates ?? priorPlan.layerStates); if (ls.length) doc.meta.layerStates = ls; }   // ORS3.8 (layerstates.js)
+  { const st = cleanStore(d.visualStyles ?? doc.meta.visualStyles); delete doc.meta.visualStyles; if (st) doc.meta.visualStyles = st; }   // MW.1373 (untrusted)
   const floors = cleanFloors(d.floors ?? priorPlan.floors);
   if (floors) doc.meta.floors = floors;
   for (const k of ['calcs', 'reasons', 'docinfo']) { const v = d[k] ?? priorShell[k]; if (v && typeof v === 'object') doc.meta[k] = v; }
@@ -175,6 +206,21 @@ export function applyClassData(doc, data, design = null) {
   const findVp = (v) => { const l = (doc.layouts || []).find((x) => x.name === v.layout) || (doc.layouts || []).find((x) => x.name.toLowerCase() === String(v.layout).toLowerCase()); if (!l) return null; const vps = viewportsOf(l); return { l, e: (vps[v.i] && sameFrame(vps[v.i], v) ? vps[v.i] : null) || vps[v.i] || null }; };
   for (const v of d.vh || []) { const f = findVp(v); if (f?.e && !f.e.hid && sameFrame(f.e, v)) f.e.hid = v.hid; }   // MW.306: matched by place AND frame
   for (const v of d.vfl || []) { const f = findVp(v); if (f?.e && !f.e.flr) f.e.flr = v.flr; }   // 0.9 PLAN2D.3
+  for (const v of d.vsv || []) {   // MW.1373
+    const f = findVp(v);
+    if (!f?.e || !sameFrame(f.e, v)) continue;
+    if (v.style) f.e.vstyle = v.style;
+    if (v.win) f.e.lwin = true;
+    if (v.lov) {   // the file's own layer overrides (DWG) stand; the hidden-edge pair, which only this block holds, is added. A DXF has only this block.
+      const had = !!f.e.lov, lov = { ...(f.e.lov || {}) };
+      for (const [n, r] of Object.entries(v.lov)) {
+        const k = Object.keys(lov).find((x) => x.toUpperCase() === n.toUpperCase()) || n;
+        const add = had ? { ...(r.hcolor !== undefined ? { hcolor: r.hcolor } : {}), ...(r.hlt ? { hlt: r.hlt } : {}) } : r;
+        if (Object.keys(add).length) lov[k] = { ...add, ...(lov[k] || {}) };
+      }
+      f.e.lov = lov;
+    }
+  }
   for (const v of d.vn || []) { const f = findVp(v); if (f?.e && !f.e.vname) f.e.vname = v.name; }
   for (const v of d.vf || []) {
     const l = (doc.layouts || []).find((x) => x.name === v.layout) || (doc.layouts || []).find((x) => x.name.toLowerCase() === String(v.layout).toLowerCase());

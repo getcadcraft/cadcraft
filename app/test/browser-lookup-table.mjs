@@ -4,7 +4,7 @@
  * browser-lookup-table.mjs — MW.451 (0.16): a block's size (lookup) table made in the Parameters manager's grid, then chosen from the list grip. Based on browser-paramblock.mjs: parametric blocks (0.12 PB.1) in the real page: /lab/cadcraft, one Chromium. What a person does: opens the Library,
  * the Parametric tab, places blocks, selects them, drags their grips, uses the click grips and Properties, opens the Parameters manager, and
  * makes a block of their own with BPARAMS + PBLOCK. Run as root (the test admin session of tools/cadcraft-test/admin.php), with nice -n 10.
- *   node public_html/assets/apps/cadcraft/0.16/test/browser-lookup-table.mjs [--shots dir]   (then: sudo -u www-data php tools/cadcraft-test/admin.php down mw451)
+ *   node public_html/assets/apps/cadcraft/0.17/test/browser-lookup-table.mjs [--shots dir]   (then: sudo -u www-data php tools/cadcraft-test/admin.php down mw451)
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

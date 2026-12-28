@@ -48,6 +48,8 @@ The XML is kept as you gave it, except that it is written on one line. Text that
 
 Each layer in the list can be hidden, made more or less see-through, moved up or down, or removed.
 
+A JPEG 2000 picture that carries its place can be attached to the drawing there: see [JPEG 2000 pictures](topic:pictures#jpeg-2000-pictures).
+
 Each change to the system or the layers is one step of {{cmd:UNDO}}.
 
 ## Saved with the drawing

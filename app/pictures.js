@@ -23,13 +23,21 @@
  * files a drawing's pictures use; IMAGECLIP (ICL) clip a picture to a rectangle or polygon, or remove its clip.
  */
 import { t } from './i18n.js';
+import { texturePictures } from './materials.js';   // MW.1670
 import { insertMatrix, mApply } from './geom.js';
-import { readTiff, isTiff } from './raster/tiff.js';
+import { readTiff, isTiff, tiffLayout } from './raster/tiff.js';
+import { isTiledLayout, tiledOf, drawTiled } from './tiled-picture.js';   // MW.1432: large TIFFs are read by their tiles
 import { readMetafile, paintMetafile } from './metafile.js';   // an OLE object's metafile, shown as its picture
 import { adjustKey, adjustPixels, colourNeutral, colourFn } from './picture-adjust.js';   // MW.87
+import { drawnBlend } from './picture-blend.js';   // MW.1344
+import { isJpeg2000, readJp2 } from './jp2-read.js';   // MW.1520
+import { decodeJp2 } from './jp2-decode.js';
 
-export const PIC_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', bmp: 'image/bmp', gif: 'image/gif', tif: 'image/tiff', tiff: 'image/tiff' };
+export const PIC_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', bmp: 'image/bmp', gif: 'image/gif', tif: 'image/tiff', tiff: 'image/tiff', jp2: 'image/jp2', j2k: 'image/jp2', jpx: 'image/jp2' };
 const MAX_BYTES = 64 * 1024 * 1024, MAX_PIXELS = 100e6;
+export const MAX_WHOLE_BYTES = MAX_BYTES;   // a larger TIFF is handed over as its file and read by pieces
+const MAX_JP2_BYTES = 256 * 1024 * 1024, MAX_JP2_PIXELS = 4e9;   // MW.1520: decoded at a reduced resolution above JP2_MAX_SHOWN
+const MAX_TILED_BYTES = 2 * 1024 * 1024 * 1024;   // held whole in memory, read by its tiles
 
 /** The key a picture file is known by: its base name, lower case ("C:\\Logos\\Logo.PNG" → "logo.png"). */
 export function pictureKey(file) { return String(file || '').split(/[\\/]/).pop().toLowerCase(); }
@@ -124,7 +132,8 @@ export function picturePlacement(ref, block) {
   const at = mApply(m, { x: p.x, y: p.y });
   const vec = (x, y) => ({ x: m[0] * x + m[2] * y, y: m[1] * x + m[3] * y });
   const u = vec(p.ux, p.uy), v = vec(p.vx, p.vy);
-  const out = { file: p.file, insert: at, u, v, size: { x: p.w, y: p.h }, fade: Number.isFinite(p.fade) ? p.fade : 0, ...Object.fromEntries(['brightness', 'contrast', 'saturation', 'hue'].filter((k) => Number.isFinite(p[k])).map((k) => [k, p[k]])), ...(p.transparent ? { transparent: true } : {}) };
+  const layer = Object.fromEntries([['lname', p.lname], ['blend', p.blend], ['hidden', p.hidden], ['lgroups', p.lgroups], ['canvas', p.canvas]].filter(([, x]) => x !== undefined));   // MW.1344
+  const out = { ...(Object.keys(layer).length ? { layer } : {}), file: p.file, insert: at, u, v, size: { x: p.w, y: p.h }, fade: Number.isFinite(p.fade) ? p.fade : 0, ...Object.fromEntries(['brightness', 'contrast', 'saturation', 'hue'].filter((k) => Number.isFinite(p[k])).map((k) => [k, p[k]])), ...(p.transparent ? { transparent: true } : {}) };
   if (p.clipped) {
     const det = u.x * v.y - u.y * v.x;
     if (Math.abs(det) > 1e-300) {
@@ -179,29 +188,79 @@ export function sniffImage(bytes) {
   const ok = (mime, w, h) => (w > 0 && h > 0 && w * h <= MAX_PIXELS ? { mime, w, h } : null);
   const png = sniffPicture(b);
   if (png) return png;
+  if (isJpeg2000(b)) { const i = readJp2(b); return i && i.w * i.h <= MAX_JP2_PIXELS ? { mime: 'image/jp2', w: i.w, h: i.h } : null; }
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   if (b.length > 26 && b[0] === 0x42 && b[1] === 0x4d) { const old = dv.getUint32(14, true) === 12; return ok('image/bmp', old ? dv.getUint16(18, true) : dv.getInt32(18, true), old ? dv.getUint16(20, true) : Math.abs(dv.getInt32(22, true))); }
   if (b.length > 13 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38) return ok('image/gif', dv.getUint16(6, true), dv.getUint16(8, true));
-  if (isTiff(b)) { const t6 = decodeRaster({ mime: 'image/tiff', bytes: b }); return t6 ? ok('image/tiff', t6.w, t6.h) : null; }   // only a TIFF our reader can read
+  if (isTiff(b)) {
+    const big = tiledInfo(b);
+    if (big) return big;
+    const t6 = decodeRaster({ mime: 'image/tiff', bytes: b }); return t6 ? ok('image/tiff', t6.w, t6.h) : null;   // only a TIFF our reader can read
+  }
   return null;
 }
 
-/** Keep a picture file with the drawing. → the stored record, or { error } (not a picture we read, too big). */
-export function addPicture(doc, name, bytes) {
+/** MW.1432: a TIFF that is read by its tiles (large, or tiled with reduced copies) → its record's fields, else null. */
+function tiledInfo(b) {
+  try {
+    const p = tiffLayout(b).pages[0];
+    return isTiledLayout(p) ? { mime: 'image/tiff', w: p.w, h: p.h, tiled: true } : null;
+  } catch { return null; }
+}
+
+/**
+ * Keep a picture file with the drawing. → the stored record, or { error } (not a picture we read, too big).
+ * `big` = { file (a Blob), info (its first page, openTiff) }: a large TIFF that is not read into memory (MW.1432).
+ */
+export function addPicture(doc, name, bytes, big = null) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
-  if (b.length > MAX_BYTES) return { error: t('pic.too_big', { file: name }) };
-  const s = sniffImage(b);
+  let s;
+  if (big?.file) {
+    if (!big.info) return { error: t('pic.not_picture', { file: name }) };
+    s = { mime: 'image/tiff', w: big.info.w, h: big.info.h, tiled: true };
+  } else {
+    if (b.length > (isJpeg2000(b) ? MAX_JP2_BYTES : isTiff(b) && tiledInfo(b) ? MAX_TILED_BYTES : MAX_BYTES)) return { error: t('pic.too_big', { file: name }) };
+    s = sniffImage(b);
+  }
   if (!s) return { error: t('pic.not_picture', { file: name }) };
-  const rec = { name: String(name).split(/[\\/]/).pop(), bytes: b, mime: s.mime, w: s.w, h: s.h };
+  const rec = { name: String(name).split(/[\\/]/).pop(), bytes: b, mime: s.mime, w: s.w, h: s.h, ...(s.tiled ? { tiled: true } : {}), ...(big?.file ? { blob: big.file } : {}) };
   picturesOf(doc).set(pictureKey(name), rec);
   doc.pictureVersion = (doc.pictureVersion || 0) + 1;
+  if (rec.mime === 'image/jp2') startJp2(doc, rec);   // MW.1520: its pixels come later (rec.decoding)
+  if (rec.tiled && typeof ImageData === 'function') tiledOf(rec).overview();   // MW.1432: made as it is attached, so there is always something to show
   return rec;
+}
+
+/**
+ * MW.1520: a JPEG 2000 record is decoded off the page's thread; w and h stay the file's own (what a DWG stores), the
+ * pixels may be fewer (rec.shown). A file that cannot be decoded keeps rec.failed, the reason in words: its frame stays.
+ */
+function startJp2(doc, rec) {
+  rec.decoding = decodeJp2(rec.bytes).then((out) => {
+    const { reduced, ...raster } = out;
+    rec.raster = raster;
+    if (reduced) rec.shown = reduced;
+  }, (err) => { rec.failed = err.message; }).then(() => { doc.pictureVersion = (doc.pictureVersion || 0) + 1; });
+}
+
+/** MW.1520: waits for every picture of a drawing that is still being decoded; → the lines to say about them. */
+export async function jp2Notes(doc) {
+  const out = [], seen = new Set();
+  for (const rec of picturesOf(doc).values()) {
+    if (!rec.decoding || seen.has(rec)) continue;
+    seen.add(rec);
+    await rec.decoding;
+    if (rec.failed) out.push(t('jp2.failed', { file: rec.name, why: rec.failed }));
+    else if (rec.shown) out.push(t('jp2.reduced', { file: rec.name, w: rec.w, h: rec.h, sw: rec.shown.w, sh: rec.shown.h }));
+  }
+  return out;
 }
 
 /** The picture files a drawing's pictures name that it does not have yet (an OLE object's preview travels inside it). */
 export function missingPictures(doc) {
   const out = new Map();
   for (const b of doc.blocks.values()) { const fr = pictureFrame(b); if (fr && !fr.ole && !findPicture(doc, fr.pic.file)) out.set(pictureKey(fr.pic.file), fr.pic.file); }
+  for (const file of texturePictures(doc)) if (!findPicture(doc, file)) out.set(pictureKey(file), file);   // MW.1670: a material's texture
   return [...out.values()];
 }
 
@@ -213,7 +272,7 @@ export function missingPictures(doc) {
  */
 export function pictureInListing(file, listing) {
   const parts = String(file || '').split(/[\\/]+/).filter(Boolean).map((p) => p.toLowerCase());
-  if (!parts.length || !/\.(png|jpe?g|bmp|gif|tiff?)$/.test(parts[parts.length - 1])) return null;
+  if (!parts.length || !/\.(png|jpe?g|bmp|gif|tiff?|jp2|j2k|jpx)$/.test(parts[parts.length - 1])) return null;
   const low = listing.map((r) => r.toLowerCase());
   for (let k = Math.min(3, parts.length); k > 0; k--) {
     const i = low.indexOf(parts.slice(-k).join('/'));
@@ -247,7 +306,7 @@ export async function loadPicturesFrom(doc, folder) {
 /** Raster formats other programs put in an IMAGE that CadCraft does not read (by the drawing's file name). → the extension, or ''. */
 export function unreadPictureFormat(file) {
   const ext = (String(file || '').match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
-  return !ext || PIC_TYPES[ext] ? '' : /^(jp2|j2k|jpx|pcx|tga|ecw|sid|psd|webp|dds|pgm|ppm|pbm|cal|cals|rlc|ras|sgi|pct|pic|mrsid|jpeg2000)$/.test(ext) ? ext : '';
+  return !ext || PIC_TYPES[ext] ? '' : /^(pcx|tga|ecw|sid|psd|webp|dds|pgm|ppm|pbm|cal|cals|rlc|ras|sgi|pct|pic|mrsid|jpeg2000)$/.test(ext) ? ext : '';
 }
 
 /**
@@ -261,7 +320,7 @@ export function addPickedPictures(doc, files) {
     const k = pictureKey(f.name), stem = k.replace(/\.[a-z0-9]+$/, '');
     const target = missing.find((m) => pictureKey(m) === k) || missing.find((m) => { const s = pictureKey(m).replace(/\.[a-z0-9]+$/, ''); return s.length >= 3 && stem.includes(s); });
     if (!target) { out.unused.push(f.name); continue; }
-    const rec = addPicture(doc, f.name, f.bytes);
+    const rec = addPicture(doc, f.name, f.bytes, f.file ? f : null);
     if (rec.error) { out.errors.push(rec.error); continue; }
     if (pictureKey(target) !== k) picturesOf(doc).set(pictureKey(target), rec);   // known by the drawing's name too
     out.n++;
@@ -401,7 +460,9 @@ export function decodeGif(b) {
 const rasters = new WeakMap();   // stored record → its decoded pixels | null
 /** A stored BMP, GIF or TIFF record's pixels ({ w, h, rgb, alpha }), or null (another kind, damaged, a form not read). */
 export function decodeRaster(rec) {
+  if (rec.mime === 'image/jp2') return rec.raster || null;   // MW.1520: made by startJp2; not yet here is not a failure
   if (rasters.has(rec)) return rasters.get(rec);
+  if (rec.tiled && (rec.w * rec.h > MAX_PIXELS || rec.blob)) return null;   // MW.1432: too large to hold whole (screen and plot read its tiles)
   let img = null;
   try {
     if (rec.mime === 'image/x-raster') img = rec.raster;   // MW.504: a picture made in the app (a viewport's shaded view): { w, h, rgb, alpha }
@@ -547,7 +608,7 @@ export async function decodePng(bytes) {
 function concat(list) { const n = list.reduce((s, x) => s + x.length, 0), o = new Uint8Array(n); let at = 0; for (const x of list) { o.set(x, at); at += x.length; } return o; }
 
 /** Box-filter a decoded picture down to at most w2 × h2 pixels. */
-function shrink(img, w2, h2) {
+export function shrink(img, w2, h2) {
   const { w, h } = img, rgb = new Uint8Array(w2 * h2 * 3), alpha = img.alpha ? new Uint8Array(w2 * h2) : null;
   for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) {
     const x0 = Math.floor(x * w / w2), x1 = Math.max(x0 + 1, Math.floor((x + 1) * w / w2)), y0 = Math.floor(y * h / h2), y1 = Math.max(y0 + 1, Math.floor((y + 1) * h / h2));
@@ -585,6 +646,7 @@ export async function pdfImage(rec, { maxDpi = 0, mmW = 0, mmH = 0, adj = null }
     // four components = CMYK, printed as the PDF's DeviceCMYK (no profile); a file with Adobe's marker holds inverted values (FX.613)
     return { w: s.w, h: s.h, filter: 'DCTDecode', data: rec.bytes, colors: s.components, ...(s.components === 4 && s.adobe ? { invert: true } : {}), ...(dense ? { kept: true } : {}) };
   }
+  if (rec.decoding) await rec.decoding;   // MW.1520
   let img = rec.mime === 'image/png' ? await decodePng(rec.bytes) : rec.mime === 'image/jpeg' ? await decodeJpegPixels(rec) : decodeRaster(rec);   // BMP, GIF, TIFF go in as their pixels
   if (!img) return null;
   if (tone) img = toned(img, tone);
@@ -621,7 +683,7 @@ function toned(img, adj) {
 const bitmaps = new WeakMap();   // stored record → ImageBitmap | 'loading' | 'failed'
 /** What createImageBitmap takes for a record: the file itself, or (a TIFF, which browsers do not decode) its pixels. */
 function bitmapSource(rec) {
-  if (rec.mime !== 'image/tiff' && rec.mime !== 'image/x-raster') return new Blob([rec.bytes], { type: rec.mime });   // (MW.504: a viewport's shaded picture is raw pixels too)
+  if (rec.mime !== 'image/tiff' && rec.mime !== 'image/x-raster' && rec.mime !== 'image/jp2') return new Blob([rec.bytes], { type: rec.mime });   // (MW.504: a viewport's shaded picture is raw pixels too)
   const img = decodeRaster(rec);
   if (!img) return null;
   const rgba = new Uint8ClampedArray(img.w * img.h * 4);
@@ -630,6 +692,7 @@ function bitmapSource(rec) {
 }
 const pending = new WeakMap();   // stored record → the promise of its bitmap
 function startBitmap(rec) {
+  if (rec.tiled) return tiledOf(rec).overview();   // MW.1432: never decoded whole
   let p = pending.get(rec);
   if (!p) {
     bitmaps.set(rec, 'loading');
@@ -638,8 +701,8 @@ function startBitmap(rec) {
       pending.set(rec, p);
       return p;
     }
-    const src = bitmapSource(rec);
-    p = (src ? createImageBitmap(src) : Promise.reject(new Error('picture'))).then((bm) => { bitmaps.set(rec, bm); return bm; }, () => { bitmaps.set(rec, 'failed'); return null; });
+    // MW.1520: a JPEG 2000 picture's pixels may still be on their way
+    p = Promise.resolve(rec.decoding).then(() => { const src = bitmapSource(rec); return src ? createImageBitmap(src) : Promise.reject(new Error('picture')); }).then((bm) => { bitmaps.set(rec, bm); return bm; }, () => { bitmaps.set(rec, 'failed'); return null; });
     pending.set(rec, p);
   }
   return p;
@@ -724,6 +787,11 @@ export async function readyBitmaps(records) {
 /** The picture's bitmap for drawing on screen, or null while it decodes (`onReady` is called once it can be drawn). */
 export function pictureBitmap(rec, onReady) {
   if (!rec || typeof createImageBitmap !== 'function') return null;
+  if (rec.tiled) {   // MW.1432: its coarsest level stands for it where one bitmap is wanted
+    const big = tiledOf(rec);
+    if (!big.over) big.overview().then((got) => { if (got) onReady?.(); });
+    return big.over;
+  }
   const got = bitmaps.get(rec);
   if (got && got !== 'loading' && got !== 'failed') return got;
   if (!got) startBitmap(rec).then((bm) => { if (bm) onReady?.(); });
@@ -764,10 +832,11 @@ export function drawPictures(ctx, list, T, { doc, files, dpr = 1, ox = 0, oy = 0
     // a metafile picture (an OLE object's) is painted from what it draws, so it is sharp at any zoom; a faded one goes through a bitmap,
     // so its parts do not show through one another
     const mf = alpha > 0.999 && !p.adj && canPaint(ctx) ? metafileOf(rec) : null;   // (MW.87: one with a colour change goes through a bitmap too)
-    let bm = mf ? null : pictureBitmap(rec, onReady);
-    if (!bm && !mf) continue;
-    if (bm && p.adj) bm = adjustedBitmap(rec, bm, p.adj);   // MW.87
-    const q = p.place, M = (x, y) => [T[0] * x + T[2] * y + T[4] + ox, T[1] * x + T[3] * y + T[5] + oy];
+    const tiled = !p.shot && !!rec?.tiled;   // MW.1432: drawn from its tiles (a plot's `shot` = the piece already read for it)
+    let bm = mf || tiled ? null : p.shot ? p.shot.cv : pictureBitmap(rec, onReady);
+    if (!bm && !mf && !tiled) continue;
+    if (bm && p.adj && !p.shot) bm = adjustedBitmap(rec, bm, p.adj);   // MW.87
+    const q = p.shot?.place || p.place, M = (x, y) => [T[0] * x + T[2] * y + T[4] + ox, T[1] * x + T[3] * y + T[5] + oy];
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (p.clip && p.clip.length >= 6) {
@@ -787,9 +856,14 @@ export function drawPictures(ctx, list, T, { doc, files, dpr = 1, ox = 0, oy = 0
       ctx.restore();
       continue;
     }
-    ctx.transform(a / bm.width, b / bm.width, c / bm.height, d / bm.height, top[0], top[1]);
     ctx.globalAlpha = alpha;
-    ctx.drawImage(bm, 0, 0);
+    const op = p.blend && drawnBlend(p.blend);   // MW.1344: a layer picture's blend mode (save / restore puts it back)
+    if (op) ctx.globalCompositeOperation = op;
+    if (tiled) drawTiled(ctx, rec, [a / q.w, b / q.w, c / q.h, d / q.h, top[0], top[1]], { dpr, adj: p.adj, onReady });
+    else {
+      ctx.transform(a / bm.width, b / bm.width, c / bm.height, d / bm.height, top[0], top[1]);
+      ctx.drawImage(bm, 0, 0);
+    }
     ctx.restore();
   }
 }

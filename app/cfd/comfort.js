@@ -232,8 +232,8 @@ export function reportModel(doc) {
   sections.push({ h: w('rep.assumptions'), lines: [
     w('rep.env', { cat: A.category, tu: A.env.tu, clo: A.env.clo, tr: A.env.tr === null ? w('rep.tr.air', { d: A.env.trDelta }) : f(A.env.tr), dr: A.env.drLimit, v: A.env.speedLimit }),
     w('rep.sim', { t: f(A.time, 0), lps: f(A.room.supplyLps, 0) }), ...(doc.assumptions || [])] });
-  const head = [w('rep.col.occ'), w('rep.col.posture'), 'PMV', 'PPD %', w('rep.col.to'), w('rep.col.dr'), w('rep.col.dt'), w('rep.col.cat'), w('rep.col.ok')];
-  sections.push({ h: w('rep.results', { room: doc.room || '' }), table: { head, rows: A.occupants.map((o) => [o.name || o.id, w('posture.' + o.posture), f(o.pmv, 2), f(o.ppd, 0), f(o.to, 1), f(o.worstDr, 0) + (o.worstPart ? ' ' + w('part.' + o.worstPart) : ''), f(o.dT, 1), o.cat || '-', o.violations.length ? w('rep.no') : w('rep.yes')]) } });
+  const head = [w('rep.col.occ'), w('rep.col.posture'), 'PMV', 'PPD %', w('rep.col.to'), w('rep.col.dr'), w('rep.col.dt'), w('rep.col.cat'), w('rep.col.en'), w('rep.col.a55'), w('rep.col.ok')];
+  sections.push({ h: w('rep.results', { room: doc.room || '' }), table: { head, rows: A.occupants.map((o) => [o.name || o.id, w('posture.' + o.posture), f(o.pmv, 2), f(o.ppd, 0), f(o.to, 1), f(o.worstDr, 0) + (o.worstPart ? ' ' + w('part.' + o.worstPart) : ''), f(o.dT, 1), o.cat || '-', o.en16798 || '-', o.ok ? (o.ashrae55 ? w('rep.yes') : w('rep.no')) : '-', o.violations.length ? w('rep.no') : w('rep.yes')]) } });
   sections.push({ h: w('rep.local'), table: { head: [w('rep.col.occ'), ...PART_LABEL.map((p) => w('part.' + p) + ' m/s'), ...PART_LABEL.map((p) => w('part.' + p) + ' DR %')],
     rows: A.occupants.map((o) => [o.name || o.id, ...PART_LABEL.map((p) => f(o.parts[p].speed, 2)), ...PART_LABEL.map((p) => f(o.parts[p].dr, 0))]) } });
   sections.push({ h: w('rep.room'), lines: [

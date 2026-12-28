@@ -74,20 +74,22 @@ function shade(n) {
   return [BASE[0] * g, BASE[1] * g, BASE[2] * g];
 }
 
-export function viewPicture(model, vp, k, { box, pxPerUnit = 4, maxPx = PICTURE_CAP, solids = true } = {}) {
+export function viewPicture(model, vp, k, { box, pxPerUnit = 4, maxPx = PICTURE_CAP, solids = true, look = null } = {}) {   // look (MW.1373, vstyle-draw.js lookOf): a visual style's faces
   if (!model || model.empty || !box || !solids) return null;
   const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
   if (!(bw > 0 && bh > 0)) return null;
   const ppu = Math.min(pxPerUnit, maxPx / bw, maxPx / bh);
   const w = Math.max(1, Math.ceil(bw * ppu)), h = Math.max(1, Math.ceil(bh * ppu));
   const F = frameOf(vp);
-  const key = 'pic|' + dirKey(F) + '|' + viewKey(vp) + '|' + w + 'x' + h + '|' + [box.x0, box.y0, box.x1, box.y1].map(r6).join(',');
+  const key = 'pic|' + dirKey(F) + '|' + viewKey(vp) + '|' + w + 'x' + h + '|' + [box.x0, box.y0, box.x1, box.y1].map(r6).join(',') + (look ? '|' + look.key : '');
   return keep(model, key, () => {
-    const { tris } = collect(model, F);
+    let { tris } = collect(model, F, look ? { info: look.info } : undefined);
+    const see = look && look.opacity < 1;
+    if (see) tris = tris.map((x) => [x[0][2] + x[1][2] + x[2][2], x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);   // see-through: the far ones first
     const P = toPaper(vp, F, k);
     const rgb = new Uint8Array(w * h * 3), alpha = new Uint8Array(w * h), zb = new Float64Array(w * h).fill(-Infinity);
     const sx = w / bw, sy = h / bh;
-    for (const [a, b, c] of tris) {
+    for (const [a, b, c, tag, paint] of tris) {
       const A = P(a[0], a[1]), B = P(b[0], b[1]), C = P(c[0], c[1]);
       const ax = (A[0] - box.x0) * sx, ay = (box.y1 - A[1]) * sy, bx = (B[0] - box.x0) * sx, by = (box.y1 - B[1]) * sy, cx = (C[0] - box.x0) * sx, cy = (box.y1 - C[1]) * sy;
       const area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
@@ -97,7 +99,7 @@ export function viewPicture(model, vp, k, { box, pxPerUnit = 4, maxPx = PICTURE_
       let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
       const nl = Math.hypot(...n); if (nl < 1e-18) continue;
       n = n.map((x) => x / nl); if (n[2] < 0) n = n.map((x) => -x);
-      const col = shade(n);
+      const col = look ? look.color(tag, paint, n) : shade(n);
       const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx))), x1 = Math.min(w - 1, Math.ceil(Math.max(ax, bx, cx)));
       const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy))), y1 = Math.min(h - 1, Math.ceil(Math.max(ay, by, cy)));
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
@@ -105,6 +107,12 @@ export function viewPicture(model, vp, k, { box, pxPerUnit = 4, maxPx = PICTURE_
         const l1 = ((bx - px) * (cy - py) - (cx - px) * (by - py)) / area, l2 = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) / area, l3 = 1 - l1 - l2;
         if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
         const z = l1 * a[2] + l2 * b[2] + l3 * c[2], i = y * w + x;
+        if (see) {   // painted over what is behind, at the style's opacity
+          const a0 = alpha[i] / 255, sa = look.opacity, oa = sa + a0 * (1 - sa);
+          for (let q = 0; q < 3; q++) rgb[i * 3 + q] = (col[q] * sa + rgb[i * 3 + q] * a0 * (1 - sa)) / oa;
+          alpha[i] = Math.round(oa * 255);
+          continue;
+        }
         if (z <= zb[i]) continue;
         zb[i] = z; alpha[i] = 255; rgb[i * 3] = col[0]; rgb[i * 3 + 1] = col[1]; rgb[i * 3 + 2] = col[2];
       }

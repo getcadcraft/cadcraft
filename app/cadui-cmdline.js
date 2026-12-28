@@ -12,9 +12,21 @@ import { activeUcs } from './ucs.js';
 import { deg, normAngle } from './geom.js';
 import { keypadPoint, insertAt as keyInsertAt, retype as keyRetype } from './keylayout.js';
 import { commandList, lookup } from './commands.js';
-import { matchCommands, closest, matchable } from './cmdmatch.js';   // FX.842: the commands closest to what was typed
+import { matchCommands, closest, matchable, didYouMean } from './cmdmatch.js';
+import { variableNames, isVariable } from './cmdline-cmds.js';   // s-3285: setting names typed by name   // FX.842: the commands closest to what was typed
 import { decimalComma, numberText, typedText } from './decimalcomma.js';   // ORS2.7: a decimal comma for typed values (setting, off by default)
 import { translatedNames, matchLocal, resolveTyped, primaryLabel } from './cmdnames.js';   // MW.859: command names in the interface language
+
+/**
+ * Space at the command line: true when it sends the line (Enter), false when it is a typed space. It sends everywhere except while a command
+ * asks for text (a text prompt that says Space ends it, opts.spaceEnds, sends too) and while a LISP expression is being typed ("(…":
+ * appload.js). cadcraft.js asks this for Space in the command line and for Space pressed on the drawing, where a click leaves the focus,
+ * so the first Space after a click is Enter there too. DOM-free (bin/test-cadcraft-space-enter.mjs).
+ *   expects: engine.expects | spaceEnds: engine.waiting?.opts.spaceEnds | lisp: host.lispTyping(what is typed so far)
+ */
+export function spaceSends({ expects = null, spaceEnds = false, lisp = false } = {}) {
+  return (expects !== 'string' || !!spaceEnds) && !lisp;
+}
 
 export function mountCadCmdline(ctx) {
   const { CS, ui, settings, doc, view, updateCursorMode, fmtL } = ctx;   // settings.cmdMatch: 'on' (default) | 'off' — Enter runs the closest command (cmdmatch.js)
@@ -30,11 +42,12 @@ export function mountCadCmdline(ctx) {
   function setPrompt(s) {
     ui.prompt.textContent = s || t('app.prompt');
     promptButtons(s);
+    linkOptions(s);
     CS.promptNow = s || '';   // the box by the crosshair shows it whole (renderDyn)
     if (ctx.drop?.options) ctx.drop.hide();   // a new prompt: the last one's option list goes
     if (s) CS.accessUi?.onPrompt(s);
     ui.input.placeholder = ctx.engine.expects === 'string' && !ctx.engine.waiting?.opts?.raw ? t('app.type_text_enter_next') : '';
-    ctx.dyn.reset(settings.dyn && ctx.engine.expects === 'point' && !ctx.engine.waiting?.opts?.accept ? (ctx.engine.base ? 'polar' : 'xy') : null);
+    if (settings.dyn && ctx.engine.expects === 'point' && !ctx.engine.waiting?.opts?.accept) ctx.dyn.forPoint(!!ctx.engine.base, settings.dynFormat, settings.typedCoords); else ctx.dyn.reset(null);
     updateCursorMode();
     renderDyn();
   }
@@ -47,6 +60,29 @@ export function mountCadCmdline(ctx) {
     const pick = (key) => (e) => { e.preventDefault(); if (ctx.engine.waiting !== w) return; ui.input.value = key; ui.form.requestSubmit(); ui.input.focus(); };
     ui.prompt.replaceChildren(el('span', {}, w.prompt), ...opts.map((o) => el('button', { type: 'button', className: 'btn-line btn-sm-cc btn-xs-cc', dataset: { promptOpt: o.key }, onclick: pick(o.key) }, ctx.engine.optionText(o))));
     if (w.opts.default !== undefined) ui.prompt.append(el('span', {}, '<' + w.opts.default + '>:'));
+  }
+
+  /** s-3289: the options in the prompt's [3P/2P/Ttr] are clicked as well as typed. The words stay where they were. */
+  function linkOptions(s) {
+    const w = ctx.engine.waiting;
+    if (!s || !w || w.opts?.buttons || ui.prompt.classList.contains('has-buttons')) return;
+    const at = s.lastIndexOf(' [');
+    const opts = (w.opts.options || []).filter((o) => !o.hidden);
+    if (at < 0 || !opts.length) return;
+    const nodes = [s.slice(0, at + 2)];
+    let from = at + 2;
+    for (const o of opts) {
+      const word = ctx.engine.optionText(o), i = s.indexOf(word, from);
+      if (i < 0) return;   // the list is not the one in the text: leave the plain words
+      if (i > from) nodes.push(s.slice(from, i));
+      nodes.push(el('button', { type: 'button', className: 'cc-prompt-opt', dataset: { promptOpt: o.key },
+        onmousedown: (e) => e.preventDefault(),   // the typing stays in the command line
+        onclick: (e) => { e.preventDefault(); if (ctx.engine.waiting !== w) return; ui.input.value = ''; suggest(); print(ctx.engine.promptText() + ' ' + word); ctx.engine.text(o.key, { script: true }); ui.input.focus(); },
+      }, word));
+      from = i + word.length;
+    }
+    nodes.push(s.slice(from));
+    ui.prompt.replaceChildren(...nodes);
   }
 
   const parseL = (x) => parseLength(decimalComma.on ? numberText(x) : x, doc.layout ? 2 : doc.meta.lunits, doc.layout ? '' : doc.meta.units) ?? NaN;   // arithmetic too (0.6 DF.3)
@@ -125,7 +161,7 @@ export function mountCadCmdline(ctx) {
    */
   function fracSpace(v) {
     if (CS.fracHeld && !String(v).includes(' ')) CS.fracHeld = false;   // Escape or Backspace took the held space away
-    const w = ctx.engine.waiting;
+    const w = ctx.engine.waiting || (CS.ga?.takesLength() ? { kind: 'distance' } : null);   // MW.1217: a grip's Move takes a length
     if (!w || (w.kind !== 'distance' && w.kind !== 'point') || CS.fracHeld) return false;
     if (![4, 5].includes(lunitCode(unitsOf(ctx.engine.doc?.meta || doc.meta || {}).lunits))) return false;
     return /^-?(?:\d+'-?)?\d+$/.test(String(v));
@@ -148,19 +184,42 @@ export function mountCadCmdline(ctx) {
       }
       ui.input.value = ui.input.value.trimEnd();
     }
+    if (CS.ga?.enter(ui.input.value)) { ui.input.value = ''; suggest(); return; }   // MW.1217: a hot grip: the next action, or the typed value
     if (!ctx.engine.waiting && !ctx.engine.running) {   // MW.859: the command's name in the interface language; an exact English name or short name wins (lookup)
       const word = ui.input.value.trim();
       const r = resolveTyped(word, lookup, localNames());
       if (r?.name) { print(t('cmd.match.is', { typed: word, name: r.name })); ui.input.value = r.name; }
       else if (r?.ambiguous) { print(t('cmd.match.several', { typed: word, list: r.ambiguous.join(', ') })); suggest(); return; }   // two commands with this label: both offered, neither run
     }
+    if (!ctx.engine.waiting && !ctx.engine.running) {   // s-3285, s-3289: a setting's name is never guessed at; a doubtful guess or a slip is asked first
+      const part = ui.input.value.trim();
+      if (part && matchable(part) && !lookup(part) && !isVariable(part) && !localNames().some((e) => e.name === part.toUpperCase())) {
+        const r = settings.cmdMatch !== 'off' ? closest(part, commandList()) : null;
+        const meant = r?.ask ? r.name : r ? null : didYouMean(part, [...commandList().map((c) => c.name), ...variableNames()]);
+        if (meant) {
+          ui.input.value = ''; suggest(); renderDyn();
+          ctx.typed.push(part); CS.typedAt = -1;
+          print(ctx.engine.promptText() + part);
+          ctx.engine.askMean(part, meant);
+          return;
+        }
+      }
+    }
     if (settings.cmdMatch !== 'off' && !ctx.engine.waiting && !ctx.engine.running) {   // FX.842: Enter on part of a command name, at the Command: prompt only (never inside a command, never for a typed number, point or option, never LISP or scripts)
       const part = ui.input.value.trim();
-      if (part && matchable(part) && !lookup(part)) {
+      if (part && matchable(part) && !lookup(part) && !isVariable(part)) {
         const r = closest(part, commandList());
         if (r?.name) { print(t('cmd.match.is', { typed: part, name: r.name })); ui.input.value = r.name; }
         else if (r?.ambiguous) { print(t('cmd.match.several', { typed: part, list: r.ambiguous.join(', ') })); return; }   // the typed text stays in the box to go on with
       }
+    }
+    if (ctx.engine.waiting && /^\s*'./.test(ui.input.value) && ctx.engine.waiting.kind !== 'string') {   // s-3287: 'Z, 'ZOOM, 'PAN inside a command
+      const q = ui.input.value.trim();
+      ui.input.value = ''; suggest(); renderDyn();
+      ctx.typed.push(q); CS.typedAt = -1;
+      print(ctx.engine.promptText() + ' ' + q);
+      ctx.engine.text(q);
+      return;
     }
     { const keys = ctx.physLine.hint(ui.input.value); CS.keyHintNow = keys ? { of: ui.input.value, keys } : null; }   // ORS.25
     let dynSent = false;   // ORS2.7: what the cursor boxes built is already in point form
@@ -183,7 +242,7 @@ export function mountCadCmdline(ctx) {
     ui.suggest.textContent = '';
     delete ui.suggest.dataset.cmd;
     ctx.drop.hide();
-    if (!typed || ctx.engine.waiting || CS.plg?.typing()) return;
+    if (!typed || ctx.engine.waiting || CS.plg?.typing() || (CS.ga?.typing() && /^[-+.\d]/.test(typed))) return;
     const table = localNames(), local = matchLocal(ui.input.value, table);   // MW.859: before the key-layout reading, so a native word is never read as keys
     if (!local.exact.length) { const starts = (w) => { const u = w.toUpperCase(); return commandList().some((c) => c.name.startsWith(u) || c.aliases.some((a) => a.startsWith(u))); };   // ORS.25: suggestions for letters typed with a non-Latin layout
       const alt = keyRetype(typed, starts, ctx.physLine.hint(ui.input.value)); if (alt) typed = alt.toUpperCase(); }
@@ -193,8 +252,16 @@ export function mountCadCmdline(ctx) {
     const names = [...new Set([...english.filter((m) => m.rank === 0), ...local.exact, ...english.filter((m) => m.rank <= 2), ...local.prefix, ...english].map((m) => m.name))];
     const beside = (name) => local.prefix.find((e) => e.name === name)?.label || primaryLabel(name, table);
     const found = names.map((n) => byName.get(n)).filter(Boolean).slice(0, 8).map((c) => (table.length ? { ...c, local: beside(c.name) } : c));
+    // s-3285: setting names (CLAYER, OSMODE …) after the commands; a whole name typed comes first
+    const isSetting = isVariable(typed) && !lookup(typed);
+    const settingRow = (name) => ({ name, aliases: [], help: t('cmd.sysvar.help') });
+    if (typed.length >= 3 || isSetting) {
+      if (isSetting) found.unshift(settingRow(typed.replace(/^[_.']+/, '')));
+      for (const n of variableNames()) if (found.length < 8 && n.startsWith(typed) && !found.some((f) => f.name === n) && !byName.has(n)) found.push(settingRow(n));
+      found.length = Math.min(found.length, 8);
+    }
     if (!/\s/.test(typed)) ctx.drop.show(found);
-    const exact = lookup(typed) || (local.exact.length === 1 ? lookup(local.exact[0].name) : null);
+    const exact = isSetting ? found[0] : lookup(typed) || (local.exact.length === 1 ? lookup(local.exact[0].name) : null);
     const hits = exact ? [found.find((c) => c.name === exact.name) || list.find((c) => c.name === exact.name)] : found.slice(0, 4);
     if (!hits.length || !hits[0]) { ui.suggest.textContent = t('app.no_such_command'); return; }
     ui.suggest.dataset.cmd = hits[0].name;

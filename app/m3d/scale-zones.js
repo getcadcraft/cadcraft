@@ -20,6 +20,7 @@
 import { EPS, add, sub, apply, mmul, translation, invert, ident, dot, len, norm, frame, to2 } from './vec.js';
 import { transformSel, selVerts, splitEdge, vAdd, fAdd, faceTris, facePlane, cleanup, isStacked } from './model.js';
 import { t } from './i18n.js';
+import { wholeShape, wholeScale, groupScale, groupScope } from './shapes-shelf-resize.js';
 
 const TOL = EPS * 10;
 const fail = (key, vars) => { const e = new Error(t(key, vars)); e.zone = true; throw e; };
@@ -37,6 +38,9 @@ export function setZone(def, iids, on) {
 
 export function zoneScope(model, def, sel) {
   const ids = new Set([def.id]);
+  // 0.16 MW.1265: a brick that is made again replaces its mesh definition: a preview must be able to put the old one back
+  for (const s of sel) if (s.t === 'i' && wholeShape(model, def, s.id)) ids.add(def.insts.get(s.id).def);
+  for (const id of groupScope(model, def, sel.filter((s) => s.t === 'i').map((s) => s.id))) ids.add(id);   // 0.16 MW.1438
   // without a zone anywhere only def changes: a live preview then rebuilds nothing below it
   if (![...model.defs.values()].some((d) => [...d.insts.values()].some((i) => i.zone))) return [...ids];
   const down = (d, depth) => {
@@ -228,6 +232,20 @@ function mapInst(model, parent, iid, W, ctx, depth) {
 }
 
 export function scaleSel(model, def, sel, m4) {
+  // 0.16 MW.1265: a studded brick is made again in whole studs and plates, not stretched
+  // 0.16 MW.1438: groups that hold bricks come first (their copies are counted before anything changes)
+  const grouped = groupScale(model, def, sel.filter((q) => q.t === 'i').map((q) => q.id), m4);
+  const bricks = [...grouped.bricks], rest = [];
+  for (const q of sel) {
+    if (q.t === 'i' && grouped.done.has(q.id)) continue;
+    const r = q.t === 'i' ? wholeScale(model, def, q.id, m4) : null;
+    if (r) bricks.push(r);
+    if (!r?.made) rest.push(q);
+  }
+  if (rest.length) scaleRest(model, def, rest, m4);
+  return bricks;
+}
+function scaleRest(model, def, sel, m4) {
   const picked = sel.filter((s) => s.t === 'i' && def.insts.get(s.id)?.zone);
   const others = sel.filter((s) => !(s.t === 'i' && def.insts.get(s.id)?.zone));
   // zones scaled on their own are being resized: an ordinary scale
