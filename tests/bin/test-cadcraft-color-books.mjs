@@ -170,6 +170,16 @@ test('DWG 2004 and later: an object keeps the names', () => {
   }
 });
 
+test('DWG: a leader with a feature control frame keeps the name on both', () => {
+  const d = new Doc();
+  d.change('setup', () => d.add({ type: 'mleader', layer: '0', color: RAL.color, bookColor: { ...RAL }, pts: [{ x: 0, y: 0 }, { x: 10, y: 10 }], dir: 1, s: '', h: 2.5, st: { asz: 2.5, dogleg: 2.5, gap: 0.6 }, tol: { s: '{Fn}0.05', st: {} } }));
+  const { bytes } = saveDwg(d, { version: '2004' });
+  const model = readDwg(bytes);
+  const frame = model.blocks.flatMap((b) => b.entities).find((e) => e.type === 'TOLERANCE');
+  same([frame?.color?.book, frame?.color?.name], ['RAL CLASSIC', 'RAL 1003'], 'the frame object in the file');
+  same([...loaded(importDwg(model)).everyEntity()].map((e) => e.bookColor || null), [RAL], 'one leader again, with the name');
+});
+
 test('DWG 2000 holds no names, and says so', () => {
   const { bytes, report } = saveDwg(drawing(), { version: '2000' });
   ok(report.notes.includes(I18n.t('dwg.save.book2000')), 'the save report', report.notes);

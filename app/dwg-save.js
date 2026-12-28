@@ -377,7 +377,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     const frame = leaderFrame(e, landing(e).end);
     const out = conv({ ...lead, s: '' });
     if (out.length === 1) out[0].xdata = { ...(out[0].xdata || {}), ...mergeCc(out[0].xdata, tag) };
-    const f = conv({ ...frame, layer: e.layer, color: e.color, lt: e.lt, lw: e.lw, z: e.z, ...(tol.dimstyle ? { dimstyle: tol.dimstyle } : {}) });
+    const f = conv({ ...frame, layer: e.layer, color: e.color, bookColor: e.bookColor, lt: e.lt, lw: e.lw, z: e.z, ...(tol.dimstyle ? { dimstyle: tol.dimstyle } : {}) });
     if (f.length) f[0].xdata = { ...(f[0].xdata || {}), ...mergeCc(f[0].xdata, tag) };
     return [...out, ...f];
   }
