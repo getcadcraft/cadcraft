@@ -427,7 +427,7 @@ body:not([data-shell-tb="labels"]) .cc.cc-top-compact .cc-in-tool > span {
 .cc-canvases { position: absolute; inset: 0 0 var(--cc-tabs-h) 0; }
 
 /* plot dialog */
-:is(.cc-dialog, .cc-diagram-dlg, .cc-dsdlg, .cc-ss-dialog, .cc-psdlg, .cc-lmdlg, .cc-mt-dlg, .cc-lsdlg, .cc-hldlg, .cc-bomdlg, .cc-attdlg, .cc-dsmod, .cc-saveas, .cc-pcustom, .cc-stds, .cc-solids-again, .cc-lispedit, .cc-lib, .cc-hist, .cc-db, .cc-content, .cc-cmp, .cc-find, .cc-cd, .cc-bpm, .cc-appload, .cc-aliases, .cc-optkeys, .cc-keys) { --btn: var(--layer); }   /* this app's own dialogs: their buttons take the app's color (site.css) */
+:is(.cc-dialog, .cc-diagram-dlg, .cc-dsdlg, .cc-ss-dialog, .cc-psdlg, .cc-lmdlg, .cc-mt-dlg, .cc-lsdlg, .cc-hldlg, .cc-bomdlg, .cc-attdlg, .cc-dsmod, .cc-saveas, .cc-pcustom, .cc-stds, .cc-solids-again, .cc-lispedit, .cc-lib, .cc-hist, .cc-db, .cc-content, .cc-cmp, .cc-find, .cc-cd, .cc-bpm, .cc-appload, .cc-aliases, .cc-optkeys, .cc-keys, .cc-publist) { --btn: var(--layer); }   /* this app's own dialogs: their buttons take the app's color (site.css) */
 .cc-dialog {
   width: min(64rem, calc(100vw - 2rem));
   max-height: calc(100vh - 2rem);
@@ -489,6 +489,8 @@ body:not([data-shell-tb="labels"]) .cc.cc-top-compact .cc-in-tool > span {
 .cc-prompt { flex: 0 1 auto; font-size: .875rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70%; }
 .cc-prompt.has-buttons { display: flex; align-items: center; gap: .25rem; min-width: 0; max-width: 85%; overflow-x: auto; overflow-y: hidden; text-overflow: clip; scrollbar-width: thin; }   /* a prompt whose options are buttons (MLEDIT): one row, so the drawing keeps its height */
 .cc-prompt.has-buttons > * { flex: 0 0 auto; }
+.cc-prompt-opt { display: inline; font: inherit; line-height: inherit; color: var(--layer); background: none; border: 0; padding: 0; cursor: pointer; }   /* s-3289: a prompt's options are clicked as well as typed */
+.cc-prompt-opt:hover, .cc-prompt-opt:focus-visible { text-decoration: underline; }
 .cc-cmd-input { flex: 1 1 8rem; min-width: 6rem; font: inherit; font-size: .9375rem; font-weight: 600; color: var(--ink); background: transparent; border: 0; border-bottom: var(--pen-1) solid var(--line); padding: .1rem 0; }
 .cc-cmd-input:focus { outline: none; border-bottom: var(--pen-2) solid var(--action); }
 .cc-suggest { flex: 0 1 auto; font-size: .8125rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -559,6 +561,11 @@ html.cc-phone .cc-seltotals { display: none; }
 .cc-snapkinds[open] > [data-snap-kinds] > label { display: flex; white-space: nowrap; }   /* one snap a line, also in the Pro skin's status bar (its labels are inline-flex) */
 .cc-snapkinds label { display: flex; align-items: center; gap: .45rem; padding: .12rem 0; font-size: .875rem; cursor: pointer; }
 .cc-snapkinds input { accent-color: var(--action); }
+/* 0.17: tablet and fold widths (761 px up) have one status line with more toggles than fit: the message gives way first, then the toggles wrap (none is cut off) */
+@media (min-width: 761px) {
+  html:not(.cc-phone) .cc-status .cc-status-msg { flex: 1 1 0; }
+  html:not(.cc-phone) .cc-status .cc-toggles { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+}
 
 @media (max-width: 1100px) {
   .cc { grid-template-columns: 13rem minmax(0, 1fr) 15rem; }
@@ -618,6 +625,22 @@ html.cc-phone .cc-seltotals { display: none; }
 .cc-choose { display: grid; gap: .5rem; }
 .cc-choose .cc-note { margin: 0; }
 .cc-choose-list { height: auto; min-height: 12rem; }
+.cc-dxfopt { display: grid; gap: .4rem; border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .5rem .75rem; margin: 0; }   /* MW.1255: SAVEAS's DXF choices */
+.cc-dxfopt[hidden] { display: none; }
+.cc-dxfopt legend { float: none; width: auto; margin: 0; padding: 0 .25rem; }
+.cc-dxfopt .field-cc { width: 6rem; }
+.cc-dxfopt .select-cc { width: auto; min-width: 12rem; }
+.cc-dxfopt .cc-note { margin: 0; }
+.cc-purge .cc-ask-text { display: grid; gap: .5rem; max-height: 60vh; overflow: auto; }   /* MW.1255: PURGE's list */
+.cc-purge-group { display: grid; gap: .2rem; border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .4rem .75rem; margin: 0; }
+.cc-purge-group legend { float: none; width: auto; margin: 0; padding: 0 .25rem; font-size: 1rem; }
+.cc-purge-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5rem; align-items: center; margin: 0; }
+.cc-purge-row .cc-note { margin: 0; }
+.cc-purge-name { overflow-wrap: anywhere; }
+.cc-doctabs.is-above { position: relative; flex: none; --cc-tabs-h: 1.9rem; z-index: 3; }   /* above the ribbon: in the page's flow, before the app */
+.cc-doctabs.is-above[hidden] { display: none; }
+.cc-doctabs.is-above:has(~ .cc[data-layoutwin]), body.embed-look .cc-doctabs.is-above { display: none; }
+
 /* Save as: one ruled row per format */
 .cc-formats { display: grid; gap: .6rem; }
 /* Save as (FX.391): the format list scrolls inside the dialog; the title and the Save / Cancel row stay in view */
@@ -1284,6 +1307,17 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
 .cc-menu-list.cc-dynvis.cc-rightmenu { max-height: calc(100vh - 1rem); min-width: 13rem; }   /* over .cc-dynvis's 50vh: the whole menu shows */
 .cc-rightmenu button { justify-content: flex-start; align-items: center; gap: .55rem; padding: .22rem .75rem; font-size: .8125rem; }
 .cc-rightmenu button .bi { width: 1.1rem; text-align: center; }
+.cc-rightmenu-head { padding: .25rem .75rem .1rem; font-size: .6875rem; font-weight: 600; color: var(--ink-2); cursor: default; user-select: none; }
+.cc-own { margin-top: .75rem; }
+.cc-own h4 { font-size: .875rem; font-weight: 600; margin: 0 0 .35rem; }
+.cc-own ul { list-style: none; margin: 0 0 .5rem; padding: 0; }
+.cc-own li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; padding: .25rem 0; border-bottom: var(--pen-1) solid var(--line); }
+.cc-own li > .bi { width: 1.1rem; text-align: center; }
+.cc-own li .cc-own-what { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.cc-own li .cc-own-bad { color: var(--ink-2); font-style: italic; }
+.cc-own-form { display: grid; gap: .4rem; margin: .5rem 0; }
+.cc-own-form label { display: grid; gap: .15rem; }
+.cc-own-hints { display: flex; flex-wrap: wrap; gap: .25rem; }
 .cc-rightmenu hr { margin: .15rem 0; }
 .cc-tab-edit { width: 12rem; max-width: 60vw; background: #fff; color: #111; padding: .15rem .4rem; }
 .cc-tab.is-drop-before { box-shadow: inset 3px 0 0 var(--action); }
@@ -1572,3 +1606,113 @@ body.embed-look .cc-whatcan-bubble, body.embed-look .shell-hint { display: none 
 .cc-mls-preview { border: var(--pen-1) solid var(--line); min-height: 7rem; padding: .4rem; color: var(--ink); background: var(--panel, transparent); }
 .cc-mls-svg { display: block; width: 100%; height: 7rem; }
 .cc-mls-row { display: grid; grid-template-columns: 11rem 1fr; gap: .4rem; align-items: center; padding: .15rem 0; }
+
+/* MW.1342: the Tolerance dialog (fcf-ui.js) */
+.cc-fcfdlg { width: min(52rem, calc(100vw - 2rem)); }
+.cc-fcf-body { display: grid; gap: .6rem; padding: .75rem 1rem; max-height: 80vh; overflow: auto; }
+.cc-fcf-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .4rem .8rem; }
+.cc-fcf-group { display: flex; align-items: center; gap: .3rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.cc-fcf-group > legend { font-size: .8rem; margin: 0 0 .15rem; padding: 0; float: none; }
+.cc-fcf-body .cc-fcf-in { width: auto; background: var(--sheet-2, #fff); }
+.cc-fcf-body .cc-fcf-cond { width: auto; background: var(--sheet-2, #fff); }
+.cc-fcf-check { display: inline-flex; align-items: center; gap: .2rem; margin: 0; }
+.cc-fcf-symbtn { min-width: 2.6rem; min-height: 2.2rem; }
+.cc-fcf-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .3rem; }
+.cc-fcf-picker[hidden] { display: none; }
+.cc-fcf-pick { display: flex; align-items: center; gap: .4rem; text-align: start; }
+.cc-fcf-preview { border: var(--pen-1) solid var(--line); padding: .4rem; color: var(--ink); min-height: 5rem; }
+.cc-fcf-svg { display: block; width: 100%; height: 6rem; }
+.cc-fcf-svg text { font-family: inherit; }
+
+/* MW.1343: the Publish dialog (publish-list-ui.js) */
+.cc-publist { width: min(60rem, calc(100vw - 2rem)); }
+.cc-pub-form { display: flex; flex-direction: column; gap: .6rem; max-height: calc(100vh - 3rem); padding: .9rem 1rem; }
+.cc-pub-form > h2 { margin: 0; }
+.cc-pub-form > p { margin: 0; }
+.cc-pub-bar, .cc-pub-options, .cc-pub-foot, .cc-pub-pick { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; }
+.cc-pub-bar { gap: .375rem; }
+.cc-pub-foot { justify-content: flex-end; gap: .375rem; }
+.cc-pub-scroll { overflow: auto; min-height: 6rem; flex: 1 1 auto; border: var(--pen-1) solid var(--line); border-radius: var(--radius); }
+.cc-pub-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.cc-pub-table th, .cc-pub-table td { padding: .25rem .5rem; text-align: start; vertical-align: middle; border-bottom: var(--pen-1) solid var(--line); }
+.cc-pub-table th { position: sticky; top: 0; background: var(--sheet); }
+.cc-pub-table tbody tr { cursor: grab; }
+.cc-pub-table input, .cc-pub-table select { min-width: 8rem; width: 100%; }
+.cc-pub-status:not([data-status="found"]):not([data-status=""]), .cc-pub-need { font-weight: 600; }
+.cc-pub-check { display: inline-flex; align-items: center; gap: .35rem; }
+.cc-pub-field { display: inline-flex; align-items: center; gap: .35rem; }
+.cc-pub-field select { width: auto; }
+.cc-pub-pending { border: var(--pen-1) solid var(--line); border-radius: var(--radius); padding: .4rem .7rem; margin: 0; max-height: 30vh; overflow: auto; }
+.cc-pub-pending legend { font-size: .875rem; font-weight: 600; float: none; width: auto; padding: 0 .3rem; }
+.cc-pub-pick { margin-bottom: .35rem; }
+
+/* MW.1373: the Visual styles manager */
+.cc-vsdlg { width: min(48rem, 96vw); }
+.cc-vs-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; align-items: start; }
+.cc-vs-left { display: grid; gap: 0.5rem; }
+.cc-vs-left .cc-ls-list { max-height: 13.5rem; overflow: auto; }
+.cc-vs-body > .cc-ls-form { align-items: start; align-content: start; }
+.cc-vs-item { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 0.2rem 0.4rem; cursor: pointer; }
+.cc-vs-item[aria-selected="true"] { background: color-mix(in srgb, var(--layer-blue, #1e48c8) 18%, transparent); }
+.cc-vs-sample { width: 100%; max-width: 360px; height: auto; border: 1px solid var(--grid, #d5dde5); }
+.cc-vs-pair { display: flex; gap: 0.4rem; align-items: center; }
+.cc-vs-color { width: 2.5rem; height: 1.8rem; padding: 0; }
+@media (max-width: 40rem) { .cc-vs-body { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- review notes (MW.1338, reviewnotes-ui.js) ---- */
+.cc-rnote-layer { position: absolute; overflow: hidden; pointer-events: none; z-index: 6; }
+.cc-rnote-mark { position: absolute; transform: translate(-50%, -50%); min-width: 1.5rem; height: 1.5rem; padding: 0 .25rem; border-radius: 1rem; border: 2px solid #fff; background: #b35400; color: #fff; font: 700 .75rem/1 system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,.45); cursor: pointer; pointer-events: auto; }
+.cc-rnote-mark.is-done { background: #1d7a3a; }
+.cc-rnote-layer.is-passing .cc-rnote-mark { pointer-events: none; }
+.cc-rnote-card, .cc-rnote-panel { position: absolute; z-index: 20; background: var(--sheet-2); color: var(--ink); border: var(--pen-2) solid var(--ink); border-radius: var(--radius); box-shadow: 0 6px 20px rgba(0,0,0,.3); padding: .6rem .75rem; font-size: .875rem; display: flex; flex-direction: column; gap: .4rem; }
+.cc-rnote-card { width: min(22rem, calc(100% - 1rem)); max-height: min(30rem, calc(100% - 1rem)); }
+.cc-rnote-panel { right: .5rem; top: calc(var(--cc-tabs-h, 0px) + .5rem); bottom: .5rem; width: min(22rem, calc(100% - 1rem)); }
+.cc-rnote-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.cc-rnote-head .cc-h { margin: 0; }
+.cc-rnote-thread, .cc-rnote-list { overflow-y: auto; min-height: 0; flex: 1 1 auto; margin: 0; padding: 0; list-style: none; }
+.cc-rnote-said { border-top: var(--pen-1) solid var(--line); padding: .3rem 0; }
+.cc-rnote-by { font-size: .75rem; opacity: .75; }
+.cc-rnote-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cc-rnote-acts, .cc-rnote-filters { display: flex; flex-wrap: wrap; gap: .4rem .7rem; }
+.cc-rnote-check { display: inline-flex; align-items: center; gap: .25rem; }
+.cc-rnote-row { display: flex; flex-direction: column; width: 100%; text-align: left; background: none; border: 0; border-top: var(--pen-1) solid var(--line); color: var(--ink); font: inherit; padding: .35rem 0; cursor: pointer; }
+.cc-rnote-first { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-rnote-card textarea, .cc-rnote-card input[type="text"], .cc-rnote-panel input[type="search"] { background: var(--sheet-2); width: 100%; flex: 0 0 auto; }
+
+/* MW.1465: outside file sources (outside-ui.js) */
+.cc-outside-wide { width: min(46rem, calc(100vw - 2rem)); max-width: none; }
+.cc-outside-body { display: grid; gap: .6rem; }
+.cc-outside-field { display: grid; gap: .2rem; }
+.cc-outside-error { color: var(--bs-danger, #c0392b); margin: 0; }
+.cc-outside-error:empty { display: none; }
+.cc-outside-places { display: grid; gap: .4rem; }
+.cc-outside-place { display: flex; gap: .7rem; align-items: center; justify-content: flex-start; text-align: start; }
+.cc-outside-place > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.cc-outside-sub { font-size: .95rem; margin: .3rem 0 0; }
+.cc-outside-at { margin: 0; overflow-wrap: anywhere; }
+.cc-outside-list { max-height: min(22rem, 45vh); overflow: auto; }
+.cc-outside-list table { width: 100%; border-collapse: collapse; }
+.cc-outside-list th { text-align: start; font-weight: 600; }
+.cc-outside-list th, .cc-outside-list td { padding: .15rem .4rem; vertical-align: baseline; }
+.cc-outside-num, .cc-outside-list th:nth-child(2) { text-align: end; white-space: nowrap; }
+.cc-outside-name { background: none; border: 0; color: inherit; padding: .1rem 0; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.cc-outside-name:disabled, .cc-outside-off { opacity: .45; cursor: default; }
+.cc-outside-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.cc-outside-row > span { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.cc-saveas-dest { display: flex; gap: .5rem; align-items: center; margin-inline-end: auto; }
+.cc-saveas-dest[hidden] { display: none; }
+.cc-saveas-dest label { white-space: nowrap; margin: 0; }
+
+/* the number pad (numpad.js): the value by the crosshair opens it on touch; the pad has its own Enter, so the key row's goes */
+.cc.is-touch .cc-dyn-f { pointer-events: auto; }
+.cc-dyn-type { position: absolute; z-index: 6; width: 8rem; min-height: 2rem; padding: 0 .3rem; border: var(--pen-1) solid var(--ink); background: var(--sheet); color: var(--ink); font-variant-numeric: tabular-nums; }
+.cc-dyn-type[hidden] { display: none; }
+html.cc-numpad-open .cc-keyrow > .is-enter { display: none; }
+
+/* MW.1678: the layout switcher on the status bar (wsswitch.js). A layout with its own status bar has its name there, so the footer button steps aside. */
+.ws-statusbar:has([data-ws-layout-label]) .cc-ws-switch { display: none; }
+.cc-ws-switch-menu { position: fixed; z-index: 1200; min-width: 12rem; max-width: min(22rem, 92vw); max-height: 70vh; overflow: auto; display: flex; flex-direction: column; padding: .25rem; background: var(--sheet-2); color: var(--ink); border: var(--pen-1) solid var(--line); box-shadow: 0 .25rem .75rem rgb(0 0 0 / .25); font-size: .8125rem; }
+.cc-ws-switch-menu button { display: flex; gap: .4rem; align-items: center; text-align: start; padding: .25rem .5rem; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.cc-ws-switch-menu button:hover, .cc-ws-switch-menu button:focus-visible { background: rgb(127 127 127 / .25); }
+.cc-ws-switch-menu hr { width: 100%; margin: .25rem 0; border: 0; border-top: var(--pen-1) solid var(--line); }
+.cc-ws-switch-tick { width: 1em; flex: none; }

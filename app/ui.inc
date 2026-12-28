@@ -85,6 +85,7 @@ $__tools = [
         ['MLEADER', 'arrow-up-left', Lang::t('toolbar.mleader'), Lang::t('toolbar.mleader.title')],
         ['LEADER', 'arrow-up-left', Lang::t('toolbar.leader'), Lang::t('toolbar.leader.title')],   // MW.1204 (leader-cmd.js)
         ['CHAMFERNOTE', 'triangle-half', Lang::t('toolbar.chamfernote'), Lang::t('chamfer.help')],   // MW.336 (chamfernote-cmd.js)
+        ['TOLERANCE', 'layout-three-columns', Lang::t('toolbar.tolerance'), Lang::t('toolbar.tolerance.title')],   // MW.1342 (fcf-cmd.js)
     ],
     'Parametric' => [   // i18n-ignore: group id (label toolbar.group.parametric; data-tb-key keeps arranged toolbars)
         ['AUTOCONSTRAIN', 'magic', Lang::t('ui.auto'), Lang::t('ui.add_coincident_horizontal_vertical')],
@@ -150,6 +151,7 @@ $__more = [
         ['DIVIDE', Lang::t('toolbar.divide'), 'DIV'],   // ORS.9 (draft-small-cmd.js)
         ['MEASURE', Lang::t('toolbar.measurealong'), 'ME'],   // ORS.9
         ['BOUNDARY', Lang::t('toolbar.boundary'), 'BO'],   // ORS.9
+        ['WRAPOUTLINE', Lang::t('toolbar.wrapoutline'), 'WRAPOUTLINE'],   // MW.1287
         ['BLEND', Lang::t('toolbar.blend'), 'BLEND'],   // ORS.9
         ['REGION', Lang::t('toolbar.region'), 'REG'],   // ORS.13 (region2d-cmd.js)
     ],
@@ -182,6 +184,7 @@ $__more = [
         ['BREAKLINE', Lang::t('toolbar.breakline'), 'BREAKLINE'],   // ORS.12
         ['LEGACYTEXT', Lang::t('toolbar.legacytext'), 'LEGACYTEXT'],   // ORS.21: old Vietnamese font text to Unicode (legacy-text-cmd.js)
         ['TABLE', Lang::t('toolbar.table'), 'TB'],   // ORS.1 (tables-cmd.js)
+        ['LEGEND', Lang::t('toolbar.legend'), 'LEG'],   // legend-cmd.js
         ['TABLEDIT', Lang::t('toolbar.tabledit'), 'TABLEDIT'],   // ORS.1
         ['TABLESTYLE', Lang::t('toolbar.tablestyle'), 'TS'],   // ORS.1
         ['TABLEEXPORT', Lang::t('toolbar.tableexport'), 'TABLEEXPORT'],   // ORS.1
@@ -193,6 +196,7 @@ $__more = [
         ['DWGPROPS', Lang::t('toolbar.dwgprops'), 'DWGPROPS'],   // ORS.22
         ['REDLINE', Lang::t('input.cmd.annotate.redline'), 'RDL'],   // 0.8 EG.19: a MarkupCraft redline package → revision clouds and a log
         ['REVIEWLINK', Lang::t('rlink.toolbar'), 'REVIEWLINK'],   // MW.961 (reviewlink-cmd.js)
+        ['REVNOTES', Lang::t('rnote.toolbar'), 'REVNOTES'],   // MW.1338 (reviewnotes-cmd.js): the Review notes panel
     ],
     'Blocks' => [   // i18n-ignore (the group's key in $__tools, not shown)
         ['BEDIT', Lang::t('toolbar.bedit'), 'BE'],
@@ -274,6 +278,8 @@ $__more = [
         ['ETRANSMIT', Lang::t('toolbar.etransmit'), 'ETRANSMIT'],   // ORS2.1: pack the drawing with what it uses into one zip (etransmit-cmd.js)
         ['SVGOUT', Lang::t('toolbar.svgout'), 'SVGOUT'],   // FX.1270: the selection, layout or drawing as an SVG picture (svgout-cmd.js)
         ['AIOUT', Lang::t('toolbar.aiout'), 'AIOUT'],   // FX.1270: the same as a layered PDF-compatible .ai file
+        ['WMFOUT', Lang::t('toolbar.wmfout'), 'WMFOUT'],   // MW.1326: the selected objects as a Windows metafile (wmfout-cmd.js)
+        ['PSDOUT', Lang::t('toolbar.psdout'), 'PSDOUT'],   // MW.1344: the picked pictures (or all) as a layered picture file (psd-cad.js)
         ['PREVIEWFILE', Lang::t('toolbar.previewfile'), 'PREVIEWFILE'],   // ORS.19 step 1: look at the pictures saved in DWG / DXF files (thumbnail-cmd.js)
         ['GISIMPORT', Lang::t('toolbar.gisimport'), 'GISIMPORT'],   // ORS2.3: bring a shapefile or GeoJSON file in (gis-import-cmd.js)
         ['AUDIT', Lang::t('toolbar.audit'), 'AUDIT'],   // ORS.14: check and repair the drawing (audit-cmd.js); here, since File has no More menu
@@ -281,6 +287,7 @@ $__more = [
         ['STANDARDS', Lang::t('stds.title'), 'STANDARDS'],   // MW.240: save, attach and detach standards files
         ['REVIEWCHANGES', Lang::t('rev.toolbar'), 'REVIEWCHANGES'],   // MW.449: review rules on what changed between two drawings (review-cmd.js)
         ['RECOVER', Lang::t('toolbar.recover'), 'RECOVER'],   // ORS.14: open a damaged file
+        ['CLOSEALL', Lang::t('toolbar.closeall'), 'CLOSEALL'],   // MW.1215: every open drawing (here, since File has no More menu)
         ...($__3dUrl ? [['OPENIN3D', Lang::t('toolbar.open3d', ['app' => $__3dApp['name']]), 'OPENIN3D']] : []),
         // customizing (session cad-lisp): here, since a File "More" would push the toolbar to three rows at 1440 px
         ['APPLOAD', Lang::t('toolbar.appload'), 'AP'],
@@ -401,7 +408,7 @@ foreach ($__more['Draw'] as $__m) {
     <?php $__tools = array_merge(array_flip(['File', 'Edit', 'View']), $__tools); // ORS4 menu (owner 2026-11-27): File first, then Edit and View; each group keeps its key ?>
     <?php foreach ($__tools as $__group => $__items): ?>
       <?php $__glabel = Lang::t('toolbar.group.' . strtolower($__group)); ?>
-      <div class="cc-tool-group" role="group" data-tb-key="<?= e($__group) ?>" aria-label="<?= e($__glabel) ?>">
+      <div class="cc-tool-group" role="group" data-tb-key="<?= e($__group) ?>" data-words="toolbar.group.<?= e(strtolower($__group)) ?>" aria-label="<?= e($__glabel) ?>">
         <span class="cc-tool-label" aria-hidden="true"><?= e($__glabel) ?></span>
         <div class="cc-tool-row">
           <?php foreach ($__items as $__it): [$__cmd, $__icon, $__label, $__title] = $__it; $__cc = $__it[4] ?? ''; /* the tool's drawing in the CadCraft icon set (wall tools) */ ?>
@@ -498,7 +505,7 @@ foreach ($__more['Draw'] as $__m) {
         </div>
       </div>
     <?php endforeach; ?>
-    <input type="file" class="visually-hidden" accept=".dwg,.dxf,.json,.ccsheets,.pln,.pla,.tpl,.bpn,.ccbundle,.zip,.las,.laz,.xyz,.pts" tabindex="-1" aria-hidden="true" data-file>
+    <input type="file" class="visually-hidden" accept=".dwg,.dxf,.lbrn,.lbrn2,.json,.ccsheets,.pln,.pla,.tpl,.bpn,.ccbundle,.zip,.psd,.psb,.las,.laz,.xyz,.pts,.geojson,.gpkg,.shp,.shx,.dbf,.prj,.cpg" multiple tabindex="-1" aria-hidden="true" data-file>
   </div>
 
   <?php
@@ -652,6 +659,13 @@ foreach ($__more['Draw'] as $__m) {
       <p class="cc-note" data-sheetset-foot aria-live="polite" hidden></p>
       <p class="cc-note" data-sheetset-empty><?= Lang::e('sheetset.empty') ?></p>
     </section>
+    <?php /* MW.1440: the Linked drawings panel docked in the side panel (xref-panel.js builds the body) */ ?>
+    <section class="cc-sec" data-xref-sec aria-labelledby="cc-xrefsec-h">
+      <div class="cc-sec-head">
+        <h2 class="cc-h" id="cc-xrefsec-h"><?= Lang::e('toolbar.xref') ?></h2>
+      </div>
+      <div data-xref-holder></div>
+    </section>
     <section class="cc-sec">
       <div class="cc-sec-head">
         <h2 class="cc-h"><?= Lang::e('ui.drawing') ?></h2>
@@ -781,6 +795,9 @@ foreach ($__more['Draw'] as $__m) {
               <input id="cc-plot-overlap" class="cc-input" type="number" min="0" max="100" step="1" value="10" size="4" inputmode="decimal" data-plot-overlap>
               <label class="cc-ds-check" for="cc-plot-skipempty"><input id="cc-plot-skipempty" type="checkbox" data-plot-skipempty> <?= Lang::e('plot.tile.skip_empty') ?></label>
             </div>
+          </div>
+          <div><!-- MW.1338 -->
+            <label class="cc-ds-check" for="cc-plot-notes"><input id="cc-plot-notes" type="checkbox" data-plot-notes> <?= Lang::e('rnote.plot') ?></label>
           </div>
           <div><!-- MW.834 -->
             <label class="cc-ds-check" for="cc-plot-blockprops"><input id="cc-plot-blockprops" type="checkbox" data-plot-blockprops aria-describedby="cc-plot-blockprops-note"> <?= Lang::e('plot.blockprops.tick') ?></label>
@@ -919,6 +936,8 @@ foreach ($__more['Draw'] as $__m) {
     <button type="button" class="cc-toggle" data-ors-hidden hidden aria-pressed="true" title="<?= Lang::e('objhide.status.title') ?>"><i class="bi bi-eye-slash" aria-hidden="true"></i> <span data-ors-hidden-n></span></button>
     <?php /* 0.12 PLAN2D.8: names the floor you draw on; a click brings the Floors panel to the front */ ?>
     <button type="button" class="cc-toggle" data-floors-status hidden title="<?= Lang::e('plan2d.floors.status.title') ?>"><i class="bi bi-layers" aria-hidden="true"></i> <span data-floors-status-name></span></button>
+    <?php /* the layout switcher (wsswitch.js): shown by Settings › Layout switcher on the status bar; a layout's own bar uses its layout name instead */ ?>
+    <button type="button" class="cc-toggle cc-ws-switch" data-ws-status hidden aria-haspopup="menu" aria-expanded="false"><i class="bi bi-window-desktop" aria-hidden="true"></i> <span data-ws-status-name></span></button>
     <div class="cc-toggles">
       <button type="button" class="cc-toggle" data-toggle="grid" aria-pressed="true" title="<?= Lang::e('ui.grid_f7') ?>"><?= Lang::e('ui.grid') ?></button>
       <button type="button" class="cc-toggle" data-toggle="gsnap" aria-pressed="false" title="<?= Lang::e('ui.gridsnap_f9') ?>"><?= Lang::e('ui.gridsnap') ?></button>

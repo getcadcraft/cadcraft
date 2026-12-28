@@ -13,7 +13,7 @@
  * its paper size; the model with nothing selected at the extents, fitted to A3 (the Plot dialog's default).
  */
 import { extentsOf, layoutSheet, modelSheet, displayList, toSvg, toPdf, pdfPending, readPdfUnderlays } from './plot.js';
-import { entityBounds, emptyBounds, growPt, validBounds } from './geom.js';
+import { entityBounds, emptyBounds, growPt, validBounds, mApply } from './geom.js';
 import { findTable, styleNameFor } from './plotstyle.js';
 
 const MARGIN = 5;   // mm round a selection
@@ -54,6 +54,26 @@ async function listFor(doc, o) {
   const list = displayList(doc, sheet, { ...(own ? { style: own } : { mono: o.mono === true }), curves: !!o.curves, gradients: !!o.gradients });
   return { list, scope, count, lay };
 }
+/** MW.1326 (WMFOUT): the same walk for the selected objects, at true size. In a layout the objects are paper-space ones, so the sheet is the
+ *  layout's paper with only them on it. → { list, count, box: {x0,y0,x1,y1} the objects' own bounds in mm on the sheet }. Throws Error('empty'). */
+export async function selectionList(doc, ids) {
+  const list0 = [...(ids || [])].map((id) => doc.get(id)).filter((e) => e && e.type !== 'viewport');
+  const b = emptyBounds();
+  for (const e of list0) { let eb = null; try { eb = entityBounds(e, doc.blocks); } catch { eb = null; } if (eb && validBounds(eb)) { growPt(b, eb.minX, eb.minY); growPt(b, eb.maxX, eb.maxY); } }
+  if (!list0.length || !validBounds(b)) throw new Error('empty');
+  let sheet, lay = null;
+  if (doc.layout) {
+    lay = doc.layout;
+    const whole = layoutSheet(doc, lay, null), m = whole.views[whole.views.length - 1].m;   // the paper-space view's matrix
+    sheet = { w: whole.w, h: whole.h, name: lay.name, views: [{ clip: null, m, entities: list0 }] };
+  } else sheet = sheetFor(doc, ids, 'selection').sheet;
+  if (pdfPending(doc)) await readPdfUnderlays(doc);
+  const own = findTable(doc, styleNameFor(doc, lay));
+  const list = displayList(doc, sheet, { ...(own ? { style: own } : { mono: false }), curves: true, gradients: true });
+  const m = sheet.views[0].m, p = mApply(m, { x: b.minX, y: b.minY }), q = mApply(m, { x: b.maxX, y: b.maxY });
+  return { list, count: list0.length, box: { x0: Math.min(p.x, q.x), y0: Math.min(p.y, q.y), x1: Math.max(p.x, q.x), y1: Math.max(p.y, q.y) } };
+}
+
 const nameOf = (doc, lay) => (doc.meta.name || 'Drawing1') + (lay ? ' – ' + lay.name : '');
 
 export async function buildSvg(doc, o = {}) {

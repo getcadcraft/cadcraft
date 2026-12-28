@@ -17,7 +17,8 @@ export const MYTOOLS_KEY = 'cadcraft.mytools';
 export const MYTOOLS_LIMITS = { groups: 50, tools: 500, label: 80, macro: 4000, name: 60, icon: 64 * 1024 };
 export const emptyTools = () => ({ format: 'cadcraft-mytools', version: 1, groups: [] });
 
-const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+export const cleanText = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+const clean = cleanText;
 
 function bytesOfDataUrl(u) {
   const m = /^data:(image\/(?:png|svg\+xml));base64,([A-Za-z0-9+/=]+)$/.exec(u || '');

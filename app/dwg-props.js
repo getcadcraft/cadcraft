@@ -117,6 +117,8 @@ export function propsFromXdata(xd) {
   if (org) { const [x, y] = org.slice(7).split(',').map(Number); if (Number.isFinite(x) && Number.isFinite(y)) { if (x) out.ox = x; if (y) out.oy = y; } }
   if (cc.includes('CCHASSOC')) out.assoc = true;
   if (cc.includes('CCCONSTR')) out.constr = true;   // ORS2.9
+  const fl = cc.find((s) => s.startsWith('CCFCFLEAD:'));   // MW.1342: a leader and its frame (fcf.js joinLeaderFrames)
+  if (fl) out.ccfl = fl.slice(10, 40);
   const key = cc.find((s) => s.startsWith('CCKEY:'));
   if (key && validKey(key.slice(6))) out.key = key.slice(6);
   const tr = cc.find((s) => s.startsWith('CCTR:'));
@@ -134,19 +136,20 @@ export function propsFromXdata(xd) {
   const bg = (app('HATCHBACKGROUNDCOLOR') || []).find(([c]) => c === 1071);
   if (bg) { const c = colorFromWord(bg[1]); if (c !== undefined) out.bg = c; }
   // every other application's xdata is kept as e.xd = { APP: [[code, value]…] } and written back (add-ons, ADDONS-SPEC §7.3);
-  // an application's group holding a 1005 handle is dropped (it would point at the wrong object once handles are renumbered)
+  // a 1005 handle in it is emptied to 0, "no object" (it would point at the wrong object once handles are renumbered); the
+  // rest of the group stays (s-3255: the whole group used to be dropped)
   const keep = {};
   for (const [name, items] of Object.entries(xd)) {
     const up = name.toUpperCase();
-    if (KNOWN_APPS.has(up) || !Array.isArray(items) || !items.length || items.some(([c]) => Number(c) === 1005)) continue;
-    const own = itemsIn(items);   // ORS2.11: a point stays a point (a DWG array, or a DXF 1010/1020/1030 triple), text stays text (xdata.js)
+    if (KNOWN_APPS.has(up) || !Array.isArray(items) || !items.length) continue;
+    const own = itemsIn(items.map((it) => (Number(it[0]) === 1005 ? [1005, '0'] : it)));   // ORS2.11: a point stays a point (a DWG array, or a DXF 1010/1020/1030 triple), text stays text (xdata.js)
     if (own.length) keep[up] = own;
   }
   if (Object.keys(keep).length) out.xd = keep;
   return out;
 }
 /** The applications whose xdata CadCraft reads itself; every other one passes through as e.xd. */
-const KNOWN_APPS = new Set(['ACAD', 'CADCRAFT', 'PE_URL', 'ACADANNOTATIVE', 'HATCHBACKGROUNDCOLOR']);
+export const KNOWN_APPS = new Set(['ACAD', 'CADCRAFT', 'PE_URL', 'ACADANNOTATIVE', 'HATCHBACKGROUNDCOLOR']);
 
 // ---------------------------------------------------------------------------- dimension variables
 

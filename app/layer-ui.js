@@ -21,7 +21,7 @@ import { buildFilterBar } from './layerfilters-ui.js';
 import { buildStatesBar } from './layerstates-ui.js';   // ORS3.8
 import { activeNamedTable, styleNames } from './stb.js';   // ORS3.2: a Plot style column while a named table is in use
 import { linetypeNames, LINEWEIGHTS, ltLabel, lwLabel } from './linetypes.js';
-import { overrideCells, clearAllButton } from './vplayer-ovr-ui.js';   // MW.198
+import { overrideCells, clearAllButton, keysFor } from './vplayer-ovr-ui.js';   // MW.198
 
 const sortLayers = (a, b) => (a.name === '0' ? -1 : b.name === '0' ? 1 : a.name.localeCompare(b.name, undefined, { numeric: true }));
 
@@ -80,7 +80,7 @@ export function installLayerManager({ root, doc, host, el, t, print, focusComman
     const th = (key, title) => el('th', { scope: 'col', title: title || '' }, t('layermgr.col.' + key));
     const vpAtOpen = host.layerViewport?.() || null;   // MW.198: a viewport is selected or entered: four more columns for it
     const clearHere = el('span', { dataset: { lmVpClear: '' } });
-    const vpThs = vpAtOpen ? ['ovr_color', 'ovr_lt', 'ovr_lw', 'ovr_tr'].map((k) => th(k, t('layermgr.col.ovr.title'))) : [];
+    const vpThs = vpAtOpen ? ['ovr_color', 'ovr_lt', 'ovr_lw', 'ovr_tr', ...(keysFor(doc, vpAtOpen.map.get(vpAtOpen.vp.id) || vpAtOpen.vp).length > 4 ? ['ovr_hcolor', 'ovr_hlt'] : [])].map((k) => th(k, t('layermgr.col.ovr.title'))) : [];
     const table = el('table', { className: 'cc-lm-table', dataset: { lmTable: '' } },
       el('thead', {}, el('tr', {}, th('status', t('layermgr.col.status.title')), th('name'), th('on'), th('freeze'), th('lock'), th('plot'), th('color'), th('linetype'), th('lineweight'), th('vpfreeze', t('layermgr.col.vpfreeze.title')), ...vpThs, ...(namedTbl ? [th('pstyle', t('layermgr.col.pstyle.title'))] : []), th('bm', t('layermgr.col.bm.title')), th('objects', t('layermgr.col.objects.title')))),
       body);

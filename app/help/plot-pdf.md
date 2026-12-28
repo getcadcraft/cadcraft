@@ -29,7 +29,30 @@ A sheet always plots at 1:1 on its own paper. To change the paper, change it on 
 
 ## Every sheet in one PDF
 
-With two or more sheets, the {{ui:Plot to PDF}} dialog has {{ui:All sheets in one PDF}}; or type {{cmd:PUBLISH}}. {{key:Enter}} takes every sheet; `S` (Some) asks for their names, separated by commas. One PDF downloads with a page per sheet, in tab order, each at its own paper size, and a bookmark per sheet with its name. Each sheet plots with its own plot style table; a sheet with none chosen uses the one you last chose in the dialog, and the pen width you last chose.
+Type {{cmd:PUBLISH}} and the {{ui:Publish sheets}} list opens with every sheet of the drawing; {{key:Enter}} publishes them into one PDF, a page per sheet in list order, each at its own paper size. With two or more sheets, the {{ui:All sheets in one PDF}} button of the {{ui:Plot to PDF}} dialog does the same without the list. Each sheet plots with its own plot style table; a sheet with none chosen uses the one you last chose in the plot dialog, and the pen width you last chose. With a monochrome table, gradients print black like everything else: pick a color table on the sheet to keep them in color.
+
+## Sheets from several drawings
+
+- {{ui:Add drawings…}} (or drop files on the list) adds other drawings: tick the layouts you want, and {{ui:Model}} for the model space, then {{ui:Add these sheets}}. Add the picture files a drawing uses the same way.
+- Drag a row to change the order (or press {{key:Alt+Up}} or {{key:Alt+Down}} in its name box), type over a sheet's name, remove it with ×.
+- The page setup column plots the sheet on one of the drawing's named page setups, or {{ui:As saved in the layout}}.
+- {{ui:Publish to}} makes {{ui:One PDF}} or {{ui:A PDF per sheet}} (several files come in a zip). {{ui:Pictures}} can cap the resolution of pictures.
+
+The sheets of all drawings go into one PDF: a picture, a font and a repeated block used on several sheets are stored once, so the file is smaller than the separate ones. The history says how many sheets and bytes, and what was stored once. Title blocks of the other drawings are plotted as those drawings were saved. For a worked example with two drawings, see [Publish several drawings as one PDF](topic:publish-many-drawings).
+
+## Bookmarks, links and gradients
+
+- **{{ui:Bookmarks}}.** A bookmark per drawing with its sheets under it (only the sheets when all come from one drawing). Tick {{ui:Named views as bookmarks}} to put each sheet's named views under it.
+- **{{ui:Links}}.** An object or text with a hyperlink is a link you can click in the PDF, over the area it covers. A hyperlink that names a drawing, a sheet or a named view in the same PDF goes to that page: `structure.dwg`, `structure.dwg#S-101 Frame` or `#S-101 Frame`. A callout or text holding the sheet number of a sheet view goes to that sheet. Hyperlinks inside block definitions are not carried.
+- **Gradient hatches** are written as smooth PDF shadings, not as strips. A gradient with a see-through color stop is still written as strips.
+
+## Keeping the list: .dsd files
+
+{{ui:Save list…}} writes the sheet list, the output choice, bookmarks and links into a `.dsd` file; {{ui:Load list…}} reads one back. `.dsd` is a plain text format that other CAD software also writes; settings CadCraft does not use stay in the file when you save it again. A list that asks for DWF or a plotter is published as PDF.
+
+A `.dsd` holds the file paths of the computer that saved it. The browser cannot open them, so CadCraft matches drawings by file name: add the files, or choose their folder with {{ui:Look in a folder…}}. Drawings not found are listed, never skipped silently, and if you publish anyway the history names each one. CadCraft Studio first tries the paths in the list.
+
+Typed forms: `-PUBLISH` asks for a `.dsd` file (select its drawings with it, if you like) and publishes it without the list; `+PUBLISH` opens the list with a `.dsd` asked for first. In a script, {{cmd:PUBLISH}} asks `Sheets to plot [All/Some]` and plots the open drawing.
 
 ## What the PDF carries
 

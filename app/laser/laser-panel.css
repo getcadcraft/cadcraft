@@ -27,8 +27,12 @@
 .lp-ck-limit { flex-wrap: nowrap; margin: .2rem 0; }
 .lp-ck-limit .lp-field { flex: 0 0 9.5rem; }
 .lp-ck-hint { font-size: .75rem; color: var(--ink-2); }
+[data-lp-ckbend] > p { grid-column: 1 / -1; margin: .3rem 0; }
+[data-lp-ckbend] .lp-ck-limit { flex-wrap: wrap; }
+.lp-ck-help { margin: 0 0 .5rem; font-size: .75rem; }
 .lp-ck-list { max-height: 16rem; overflow: auto; margin: .4rem 0; }
 .lp-ck-list tbody tr { cursor: pointer; }
+.lp-ck-list th { white-space: nowrap; }
 .lp-ck-sel td { background: color-mix(in srgb, var(--layer-red) 14%, transparent); }
 .lp-ck-go { text-align: left; }
 /* MW.104: line up with a print */

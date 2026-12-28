@@ -13,7 +13,7 @@
  *   offerMissingPictures(o)  → { missing, unread, n }: prints the list, asks, loads what was given
  */
 import { t } from './i18n.js';
-import { missingPictures, loadPicturesFrom, addPickedPictures, unreadPictureFormat, PIC_TYPES } from './pictures.js';
+import { missingPictures, loadPicturesFrom, addPickedPictures, unreadPictureFormat, PIC_TYPES, jp2Notes } from './pictures.js';
 
 const SHOWN = 8;
 const names = (list) => list.slice(0, SHOWN).map((f) => String(f).split(/[\\/]/).pop()).join(', ') + (list.length > SHOWN ? ' + ' + (list.length - SHOWN) : '');
@@ -27,13 +27,13 @@ export function folderFromFiles(files) {
 
 /**
  * `doc`; `ask` the app's dialog ({ title, text, buttons: [[id, label, class]] } → id); `print` the command line;
- * `pickFiles({ multiple })` → [{ name, bytes }]; `pickFolder()` → a folder as folderFromFiles gives it, or null; `redraw`.
+ * `lead(n, list)` replaces the first history line (MW.1401: another drawing's pictures); `pickFiles({ multiple })` → [{ name, bytes }]; `pickFolder()` → a folder as folderFromFiles gives it, or null; `redraw`.
  */
-export async function offerMissingPictures({ doc, ask, print, pickFiles, pickFolder, redraw }) {
+export async function offerMissingPictures({ doc, ask, print, pickFiles, pickFolder, redraw, lead = null }) {
   const missing = missingPictures(doc);
   if (!missing.length) return { missing: 0, unread: 0, n: 0 };
   const unread = missing.filter((f) => unreadPictureFormat(f)), asked = missing.filter((f) => !unreadPictureFormat(f));
-  print(t('pic.open.missing', { n: missing.length, list: names(missing) }));
+  print(lead ? lead(missing.length, names(missing)) : t('pic.open.missing', { n: missing.length, list: names(missing) }));
   if (unread.length) print('  ' + t('pic.open.unread', { n: unread.length, list: names(unread) }));
   const result = { missing: missing.length, unread: unread.length, n: 0 };
   if (!asked.length || !ask || !(pickFiles || pickFolder)) return result;
@@ -54,6 +54,7 @@ export async function offerMissingPictures({ doc, ask, print, pickFiles, pickFol
   result.n = n;
   if (n) redraw?.();
   print(t('pic.added', { n }));
+  for (const line of await jp2Notes(doc)) print('  ' + line);   // MW.1520
   const left = missingPictures(doc).filter((f) => !unreadPictureFormat(f));
   if (left.length) print('  ' + t('pic.open.still', { n: left.length, list: names(left) }));
   return result;

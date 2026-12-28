@@ -65,6 +65,7 @@ export function degenerate(e) {
     case 'insert': return e.sx === 0 || e.sy === 0 ? 'scale' : null;
     case 'spline': { const n = (Array.isArray(e.fit) ? e.fit.length : 0) || (Array.isArray(e.ctrl) ? e.ctrl.length : 0); return n < 2 ? 'points' : null; }
     case 'mleader': return !Array.isArray(e.pts) || e.pts.length < 2 ? 'points' : null;
+    case 'tolerance': return typeof e.s !== 'string' || !e.s.trim() ? 'empty' : null;
     case 'xline': case 'ray': return !(Math.hypot(e.dx, e.dy) > TOL) ? 'direction' : null;
     default: return null;
   }

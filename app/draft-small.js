@@ -92,7 +92,7 @@ const normA = (a) => { a %= TAU; if (a < 0) a += TAU; return Math.abs(a - TAU) <
 // BOUNDARY
 
 /** Circles the objects' arcs lie on (for putting arcs back into a traced boundary). */
-function circlesOf(entities, blocks) {
+export function circlesOf(entities, blocks) {
   const out = [], seen = new Set();
   for (const e of entities) {
     if (e.type === 'text' || e.type === 'point' || e.type === 'hatch' || e.type === 'dim' || e.type === 'mleader' || e.type === 'viewport') continue;

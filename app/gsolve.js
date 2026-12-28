@@ -1,6 +1,13 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * gsolve.js — the 2D constraint solver for CadCraft drawings (DOM-free; bin/test-cadcraft-constraints.mjs runs it).
+ * gsolve.js — the 2D constraint solver for CadCraft drawings and BimCraft family sketches (DOM-free;
+ * bin/test-cadcraft-constraints.mjs and bin/test-bimcraft.mjs --famsketch run it). lib/gsolve/ is canonical; CadCraft and
+ * BimCraft carry byte copies made by `node tools/gsolve/sync.mjs cadcraft bimcraft` (nobody edits a copy).
+ *
+ * Extras only family sketches use (CadCraft never sets them, so its solves are unchanged):
+ *   constraint type 'eqspace' (3 or more points / lines, equal gaps along c.dir) · c.locked (analysed first, so a locked one
+ *   is never the one reported as implied or in conflict) · a polyline entity with bvar: [segment…] has those bulges as
+ *   variables (so a radius dimension drives an arc) · tangent with a third point reference (the shared end) meets there.
  * The same approach as PartCraft's sketch solver (partcraft/dev/solver.js), written for CadCraft's own entities,
  * which keep their coordinates in place (a line is x1 y1 x2 y2, not two shared point ids):
  *
@@ -36,19 +43,19 @@ export const SOLVABLE = new Set(['line', 'circle', 'arc', 'point', 'poly']);
 
 export function fieldsOf(e) {
   if (!e) return [];
-  if (e.type === 'poly') { const out = []; for (let i = 0; i < e.pts.length; i++) out.push(i + 'x', i + 'y'); return out; }
+  if (e.type === 'poly') { const out = []; for (let i = 0; i < e.pts.length; i++) out.push(i + 'x', i + 'y'); for (const i of e.bvar || []) out.push(i + 'b'); return out; }
   return FIELDS[e.type] || [];
 }
 export function getField(e, f) {
-  if (e.type === 'poly') { const i = parseInt(f, 10); return e.pts[i]?.[f.endsWith('x') ? 'x' : 'y']; }
+  if (e.type === 'poly') { const i = parseInt(f, 10); return f.endsWith('b') ? e.pts[i]?.b || 0 : e.pts[i]?.[f.endsWith('x') ? 'x' : 'y']; }
   return e[f];
 }
 /** A copy of `e` with new field values (Map field → number). Radii stay positive; arc angles in [0, 2π). */
 export function withFields(e, vals) {
   if (e.type === 'poly') {
     const pts = e.pts.map((p, i) => {
-      const x = vals.get(i + 'x'), y = vals.get(i + 'y');
-      return x === undefined && y === undefined ? p : { ...p, x: x ?? p.x, y: y ?? p.y };
+      const x = vals.get(i + 'x'), y = vals.get(i + 'y'), b = vals.get(i + 'b');
+      return x === undefined && y === undefined && b === undefined ? p : { ...p, x: x ?? p.x, y: y ?? p.y, ...(b === undefined ? {} : { b }) };
     });
     return { ...e, pts };
   }
@@ -92,7 +99,7 @@ function geo(e, V) {
   const pt = (i) => [V(i + 'x'), V(i + 'y')];
   const n = e.type === 'poly' ? e.pts.length : 0;
   const bulgeCircle = (i) => {
-    const p = pt(i), q = pt((i + 1) % n), b = e.pts[i].b || 0;
+    const p = pt(i), q = pt((i + 1) % n), b = (e.bvar ? V(i + 'b') : e.pts[i].b) || 1e-300;
     const th = 4 * Math.atan(b), cx = q[0] - p[0], cy = q[1] - p[1], c = Math.hypot(cx, cy) || 1e-300;
     const r = Math.abs(c / (2 * Math.sin(th / 2)));
     const h = r * Math.cos(th / 2) * (b > 0 ? 1 : -1);
@@ -209,6 +216,10 @@ function equationsFor(c, G, D, ents, out) {
       break;
     }
     case 'tangent': {
+      if (r.length > 2 && K(0) === 'L') {   // the arc meets the line at their shared end: the centre lies square off that end
+        push(() => { const u = dir(0); return dot(sub(C(1).c, P(2)), u) / (len(u) || 1e-300); });
+        break;
+      }
       if (K(0) === 'L') push(() => s * sd(C(1).c, L(0)) - C(1).r);
       else push(() => { const a = C(0), b = C(1), d = len(sub(b.c, a.c)); return c.kind === 'int' ? d - s * (a.r - b.r) : d - (a.r + b.r); });
       break;
@@ -230,6 +241,12 @@ function equationsFor(c, G, D, ents, out) {
           () => { const a = A(), b = B(), u = dir(2); return dot(sub(b, a), u) / (len(u) || 1e-300); });
       }
       if (K(0) === 'R') push(() => C(0).r - C(1).r);
+      break;
+    }
+    case 'eqspace': {
+      const [dx, dy] = c.dir || [1, 0];
+      const at = (i) => { if (K(i) === 'P') { const p = P(i); return p[0] * dx + p[1] * dy; } const [a, b] = L(i); return ((a[0] + b[0]) * dx + (a[1] + b[1]) * dy) / 2; };
+      for (let i = 1; i + 1 < r.length; i++) push(() => (at(i) - at(i - 1)) - (at(i + 1) - at(i)));
       break;
     }
     // ---- dimensional (value = the constraint's last resolved number)
@@ -430,8 +447,12 @@ export function analyze(constraints, get) {
   const J = jacobian(eqs, x);
   const n = x.length;
   const Q = [];
-  const redundant = new Set(), conflicts = new Set();
-  eqs.forEach((q, i) => {
+  const redundant = new Set(), conflicts = new Set(), independent = new Set();
+  const locked = new Set(constraints.filter((c) => c.locked).map((c) => c.id));
+  const order = eqs.map((q, i) => i);
+  if (locked.size) order.sort((a, b) => (locked.has(eqs[b].cid) ? 1 : 0) - (locked.has(eqs[a].cid) ? 1 : 0) || a - b);
+  order.forEach((i) => {
+    const q = eqs[i];
     if (Math.abs(q.f()) > tol * 1000) conflicts.add(q.cid);
     const v = new Float64Array(n);
     let vn = 0;
@@ -452,6 +473,7 @@ export function analyze(constraints, get) {
     if (wn < 1e-7) { redundant.add(q.cid); return; }
     for (let k = 0; k < n; k++) v[k] /= wn;
     Q.push(v);
+    independent.add(q.cid);
   });
   const fixedVar = new Array(n).fill(0);
   for (const b of Q) for (let k = 0; k < n; k++) fixedVar[k] += b[k] * b[k];
@@ -459,7 +481,9 @@ export function analyze(constraints, get) {
   for (const [id, e] of ents) {
     if (fieldsOf(e).every((f) => { const k = vars.get(id + '|' + f); return k === undefined || fixedVar[k] > 1 - 1e-6; })) determined.add(id);
   }
-  return { dof: n - Q.length, rank: Q.length, vars: n, redundant: [...redundant], conflicts: [...conflicts], determined };
+  const fixed = new Set();   // the single fields ('<id>|<field>') the constraints hold
+  for (const [key, k] of vars) if (fixedVar[k] > 1 - 1e-6) fixed.add(key);
+  return { dof: n - Q.length, rank: Q.length, vars: n, redundant: [...redundant], conflicts: [...conflicts], determined, independent, fixed };
 }
 
 /** Constraints in groups that share entities (each group solves on its own). */

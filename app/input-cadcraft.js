@@ -34,7 +34,7 @@ const WALL = (id, group, icon, cmd, ccic) => C(id, group, icon, T('Walls', cmd),
 
 // ORS (builder draft): the registry ids these rows add, by menu group; both ribbon styles spread them into their More lists
 const ORS_DRAFT = {
-  draw: ['draw.divide', 'draw.measure-along', 'draw.boundary', 'draw.blend', 'draw.region', 'draw.qr'],   // ORS.9, ORS.13, MW.32
+  draw: ['draw.divide', 'draw.measure-along', 'draw.boundary', 'draw.wrapoutline', 'draw.blend', 'draw.region', 'draw.qr'],   // ORS.9, ORS.13, MW.32
   modify: ['modify.chspace', 'modify.extrim', 'modify.offsetgaptype', 'modify.group', 'modify.ungroup', 'modify.groupedit', 'modify.pickstyle'],   // ORS.9, ORS.30, ORS.8
   blocks: ['blocks.pasteblock', 'blocks.blockreplace', 'blocks.minsert'],   // ORS.9
   tools: ['tools.isodraft', 'tools.isoplane', 'tools.massprop'],   // ORS.10, ORS.13
@@ -48,11 +48,11 @@ const ORS_ARRAYS = { draw: ['draw.gradient', 'draw.readyoutline', 'draw.svgin'],
 ORS_ARRAYS.sheets.push('sheets.pagesetup', 'sheets.plotstyles');   // 0.12 ORS3.1, DC.14 / ORS3.2 (builder plotstyle)
 ORS_ARRAYS.draw.push('draw.conic'); ORS_ARRAYS.modify.push('modify.tween');   // 0.12 DC.122 CONIC, DC.131 TWEEN (builder curves)
 // ORS.6 / ORS.15 / ORS.26 (builder "dims"): more dimension kinds and tools, multileader editing, annotation scales of objects
-const ORS_DIMS = { dims: ['annotate.dimordinate', 'annotate.dimarc', 'annotate.dimjogged', 'annotate.dimjogline', 'annotate.qdim', 'annotate.dimbreak', 'annotate.dimspace', 'annotate.diminspect', 'annotate.dimoverride', 'annotate.dimreassociate', 'annotate.dimrebuild', 'annotate.dimdisassociate', 'annotate.centermark', 'annotate.centerline'], notes: ['annotate.chamfernote', 'annotate.holenote', 'annotate.mleaderedit', 'annotate.mleaderstyle', 'annotate.mleaderalign', 'annotate.mleadercollect', 'annotate.objectscale', 'annotate.annoallvisible', 'annotate.leader', 'annotate.threadnote', 'annotate.cborenote', 'annotate.csinknote', 'annotate.txtrecover'] };
+const ORS_DIMS = { dims: ['annotate.dimordinate', 'annotate.dimarc', 'annotate.dimjogged', 'annotate.dimjogline', 'annotate.qdim', 'annotate.dimbreak', 'annotate.dimspace', 'annotate.diminspect', 'annotate.dimoverride', 'annotate.dimreassociate', 'annotate.dimrebuild', 'annotate.dimdisassociate', 'annotate.centermark', 'annotate.centerline'], notes: ['annotate.chamfernote', 'annotate.holenote', 'annotate.mleaderedit', 'annotate.mleaderstyle', 'annotate.mleaderalign', 'annotate.mleadercollect', 'annotate.objectscale', 'annotate.annoallvisible', 'annotate.leader', 'annotate.tolerance', 'annotate.threadnote', 'annotate.cborenote', 'annotate.csinknote', 'annotate.txtrecover'] };
 // ORS (lead, 2026-11-12): the rest of the Owner Research Suggested commands (builders cleanup, tables, textio, touch), so both ribbon
 // styles reach them through the same More lists (bin/test-app-input.mjs: every command reachable from the style's menus)
 ORS_DRAFT.modify.push('modify.mledit', 'modify.overkill', 'modify.geomclean', 'modify.draworder', 'modify.texttofront', 'modify.hatchtoback', 'modify.flatten');
-ORS_DIMS.dims.push('annotate.txt2mtxt', 'annotate.breakline', 'annotate.legacytext', 'annotate.table', 'annotate.tabledit', 'annotate.tablestyle', 'annotate.tableexport',
+ORS_DIMS.dims.push('annotate.txt2mtxt', 'annotate.breakline', 'annotate.legacytext', 'annotate.table', 'annotate.legend', 'annotate.tabledit', 'annotate.tablestyle', 'annotate.tableexport',
   'annotate.tablepaste', 'annotate.datalink', 'annotate.datalinkupdate', 'annotate.field', 'annotate.updatefield', 'annotate.dwgprops');
 ORS_DRAFT.blocks.push('blocks.burst', 'blocks.ncopy', 'blocks.dataextraction', 'blocks.counttable');
 ORS_DRAFT.tools.push('tools.xdlist', 'tools.xdata', 'tools.regapp');   // ORS2.11
@@ -69,6 +69,7 @@ export const COMMANDS = [
   C('file.save', 'file', 'bi-download', T('File', 'SAVE'), { defKeys: ['Ctrl+S'] }),
   C('file.saveas', 'file', 'bi-file-earmark-arrow-down', T('File', 'SAVEAS'), { defKeys: ['Ctrl+Shift+S'] }),
   C('file.close', 'file', 'bi-x-square', T('File', 'CLOSE')),   // 0.12 FX.666 (m-1711): close the open drawing
+  C('file.closeall', 'file', 'bi-x-square-fill', T('View', 'CLOSEALL'), tab),   // MW.1215: close every open drawing (under View, More: File has no More menu)
   C('file.plot', 'file', 'bi-printer', T('File', 'PLOT'), { defKeys: ['Ctrl+P'] }),
   C('file.samples', 'file', 'bi-journal-richtext', '.cc-sec-head [data-cmd="SAMPLES"]'),   // 0.6 DF.9: the Drawing section's link (the File group has no room for a More menu at 1440 px)
 
@@ -119,6 +120,7 @@ export const COMMANDS = [
   C('draw.divide', 'draw', 'bi-distribute-horizontal', T('Draw', 'DIVIDE'), tab),   // ORS.9
   C('draw.measure-along', 'draw', 'bi-rulers', T('Draw', 'MEASURE'), tab),   // ORS.9
   C('draw.boundary', 'draw', 'bi-bounding-box', T('Draw', 'BOUNDARY'), tab),   // ORS.9
+  C('draw.wrapoutline', 'draw', 'bi-border-outer', T('Draw', 'WRAPOUTLINE'), tab),   // MW.1287
   C('draw.blend', 'draw', 'bi-bezier2', T('Draw', 'BLEND'), tab),   // ORS.9
   C('draw.region', 'draw', 'bi-pentagon-half', T('Draw', 'REGION'), tab),   // ORS.13
 
@@ -202,6 +204,7 @@ export const COMMANDS = [
   C('annotate.dimdiameter', 'annotate', 'bi-slash-circle', T('Annotate', 'DIMDIAMETER'), tab),
   C('annotate.mleader', 'annotate', 'bi-arrow-up-left', T('Annotate', 'MLEADER'), tab),
   C('annotate.leader', 'annotate', 'bi-arrow-up-left', T('Annotate', 'LEADER'), tab),   // MW.1204
+  C('annotate.tolerance', 'annotate', 'bi-layout-three-columns', T('Annotate', 'TOLERANCE'), tab),   // MW.1342
   C('annotate.dimcontinue', 'annotate', 'bi-arrow-left-right', T('Annotate', 'DIMCONTINUE'), tab),
   C('annotate.dimbaseline', 'annotate', 'bi-arrow-left-right', T('Annotate', 'DIMBASELINE'), tab),
   C('annotate.dimordinate', 'annotate', 'bi-arrow-bar-up', T('Annotate', 'DIMORDINATE'), tab),   // ORS.6
@@ -235,8 +238,10 @@ export const COMMANDS = [
   C('annotate.breakline', 'annotate', 'bi-activity', T('Annotate', 'BREAKLINE'), tab),   // ORS.12
   C('annotate.legacytext', 'annotate', 'bi-translate', T('Annotate', 'LEGACYTEXT'), tab),   // ORS.21: old Vietnamese font text to Unicode
   C('annotate.reviewlink', 'annotate', 'bi-link-45deg', T('Annotate', 'REVIEWLINK'), tab),   // MW.961: a link on which others mark up the sheet
+  C('annotate.reviewnotes', 'annotate', 'bi-chat-square-text', T('Annotate', 'REVNOTES'), tab),   // MW.1338: the Review notes panel
   C('annotate.redline', 'annotate', 'bi-cloud-check', T('Annotate', 'REDLINE'), tab),   // 0.8 EG.19: a MarkupCraft redline package → revision clouds and a log
   C('annotate.table', 'annotate', 'bi-table', T('Annotate', 'TABLE'), tab),   // ORS.1
+  C('annotate.legend', 'annotate', 'bi-list-columns-reverse', T('Annotate', 'LEGEND'), tab),
   C('annotate.tabledit', 'annotate', 'bi-pencil-square', T('Annotate', 'TABLEDIT'), tab),   // ORS.1
   C('annotate.tablestyle', 'annotate', 'bi-border-style', T('Annotate', 'TABLESTYLE'), tab),   // ORS.1
   C('annotate.tableexport', 'annotate', 'bi-filetype-csv', T('Annotate', 'TABLEEXPORT'), tab),   // ORS.1
@@ -405,6 +410,8 @@ export const COMMANDS = [
   C('file.etransmit', 'file', 'bi-file-earmark-zip', T('View', 'ETRANSMIT'), tab),   // ORS2.1: pack the drawing with what it uses into one zip
   C('file.svgout', 'file', 'bi-filetype-svg', T('View', 'SVGOUT'), tab),   // FX.1270: the selection, layout or drawing as an SVG picture
   C('file.aiout', 'file', 'bi-file-earmark-richtext', T('View', 'AIOUT'), tab),   // FX.1270: the same as a layered PDF-compatible .ai file
+  C('file.wmfout', 'file', 'bi-filetype-raw', T('View', 'WMFOUT'), tab),   // MW.1326: the selected objects as a Windows metafile
+  C('file.psdout', 'file', 'bi-layers', T('View', 'PSDOUT'), tab),   // MW.1344: pictures as a layered picture file
   C('file.previewfile', 'file', 'bi-image', T('View', 'PREVIEWFILE'), tab),   // ORS.19 step 1: look at the pictures saved in DWG / DXF files
   C('file.gisimport','file', 'bi-geo-alt', T('View', 'GISIMPORT'), tab),   // ORS2.3: bring a shapefile or GeoJSON file in
   C('file.audit', 'file','bi-clipboard2-check', T('View', 'AUDIT'), tab),   // ORS.14: check and repair the drawing (under View, More, as WHOHAS)
@@ -526,7 +533,7 @@ const TAB_WALLS = () => rtab('walls', [
   ['walls.join', [L('wall.joinstyle'), 'wall.corner', 'wall.disallow', 'wall.joins']],   // FX.530: + Join walls (WALLJOIN)
 ]);
 
-const FILE_MENU = ['file.new', 'file.open', 'file.samples', '-', 'file.save', 'file.saveas', 'file.close', '-', 'file.plot', 'file.laser', 'file.boxjoint', 'file.etransmit', 'file.svgout', 'file.aiout', 'file.previewfile', 'file.gisimport', '-', 'app.settings', 'app.palette', 'app.help', 'app.about'];
+const FILE_MENU = ['file.new', 'file.open', 'file.samples', '-', 'file.save', 'file.saveas', 'file.close', 'file.closeall', '-', 'file.plot', 'file.laser', 'file.boxjoint', 'file.etransmit', 'file.svgout', 'file.aiout', 'file.wmfout', 'file.psdout', 'file.previewfile', 'file.gisimport', '-', 'app.settings', 'app.palette', 'app.help', 'app.about'];
 const LAYERS = ['layers.manager', 'layers.state', 'layers.iso', 'layers.uniso', 'layers.off', 'layers.frz', 'layers.mcur', 'layers.move-selection', 'layers.copy-selection', 'layers.on', 'layers.thw', 'layers.mrg', 'layers.laytrans', 'layers.del', 'layers.rename', 'layers.duplicate'];
 const GEOM = ['param.horizontal', 'param.vertical', 'param.parallel', 'param.perpendicular', 'param.coincident', 'param.tangent', 'param.equal', 'param.fix', 'param.collinear', 'param.concentric', 'param.symmetric'];
 const DCONS = ['param.dclinear', 'param.dcaligned', 'param.dcangular', 'param.dcradius', 'param.dcdiameter', 'param.dcconvert'];
@@ -565,7 +572,7 @@ export const STYLES = {
       ]),
       rtab('insert', [['block', ['blocks.bedit', 'blocks.attdef', 'blocks.eattedit', 'blocks.battman', 'blocks.refedit']], ['reference', ['blocks.xattach', 'blocks.xref']], ['library', ['blocks.library', 'blocks.credits']], ['pointcloud', ['view.pcattach', 'view.pointcloud']], ['data', ['blocks.count', 'blocks.credits', 'blocks.tags', 'blocks.diagram', 'blocks.gds', 'blocks.ole', 'blocks.delblocks', 'blocks.exportpoints', ...ORS_DRAFT.blocks, ...ORS_BLOCKS.blocks]], ['bom', ['blocks.bomzone', 'blocks.bomtable', 'blocks.bomedit', 'blocks.bomupdate', 'blocks.bomexport']], ['map', ['view.maplayers']]]),
       TAB_WALLS(),
-      rtab('annotate', [['text', ['draw.text', 'draw.mtext', 'draw.qr', 'draw.textstyle', 'draw.textpath', 'edit.find']], ['dimensions', ['annotate.dimaligned', 'annotate.dimangular', 'annotate.dimradius', 'annotate.dimdiameter', 'annotate.dimcontinue', 'annotate.dimbaseline', ...ORS_DIMS.dims], MIXED], ['markup', ['annotate.revcloud', 'annotate.redline', 'annotate.reviewlink', ...ORS_DIMS.notes]]]),
+      rtab('annotate', [['text', ['draw.text', 'draw.mtext', 'draw.qr', 'draw.textstyle', 'draw.textpath', 'edit.find']], ['dimensions', ['annotate.dimaligned', 'annotate.dimangular', 'annotate.dimradius', 'annotate.dimdiameter', 'annotate.dimcontinue', 'annotate.dimbaseline', ...ORS_DIMS.dims], MIXED], ['markup', ['annotate.revcloud', 'annotate.redline', 'annotate.reviewlink', 'annotate.reviewnotes', ...ORS_DIMS.notes]]]),
       rtab('parametric', [['geometric', [L('param.auto'), L('param.geom'), ...GEOM, 'param.bars-show', 'param.bars-hide']], ['dimensional', ['param.dim', ...DCONS, 'param.dcdisplay'], MIXED], ['manage', ['param.delete', 'param.parameters', 'param.swbout']]]),
       rtab('view', [['navigate', ['view.extents', 'view.window', 'view.previous', 'view.zoomin', 'view.zoomout']], ['viewports', ['view.split-2v', 'view.split-2h', 'view.split-4', 'view.split-1', 'view.linkviews'], MIXED], ['coordinates', ['view.turn-left', 'view.turn-right', 'view.turn-world', 'view.ucs', 'view.ucs-object', 'view.ucs-world', 'view.ucsman']], ['model', ['view.model', 'view.3d', 'view.open3d', 'view.autosheet']], ['aids', AIDS, MIXED], ['show', ['view.fill', 'view.modelbg', 'view.originmark']]]),
       rtab('manage', [['customization', ['tools.appload', 'tools.script', 'tools.aliasedit', 'tools.optionkeys', ...ORS_BLOCKS.tools, 'tools.shortcuts']], ['compare', ['tools.compare', 'tools.history', 'tools.documents', 'tools.classes', 'tools.floors']]]),
@@ -596,7 +603,7 @@ export const STYLES = {
         ['select', ['edit.select-all', 'edit.select-none', 'edit.qselect', 'edit.similar', 'edit.find'], { more: SEL_WORDS }],   // cmp-integration
       ]),
       TAB_WALLS(),
-      rtab('annotate', [['text', [L('draw.text'), 'draw.mtext', 'draw.textstyle', 'draw.textpath']], ['dimensions', [L('annotate.dimlinear'), 'annotate.dimaligned', 'annotate.dimangular', 'annotate.dimradius'], { more: ['annotate.dimdiameter', 'annotate.dimcontinue', 'annotate.dimbaseline', ...ORS_DIMS.dims] }], ['notes', ['annotate.mleader', 'annotate.revcloud', 'annotate.redline', 'annotate.reviewlink', ...ORS_DIMS.notes]]]),
+      rtab('annotate', [['text', [L('draw.text'), 'draw.mtext', 'draw.textstyle', 'draw.textpath']], ['dimensions', [L('annotate.dimlinear'), 'annotate.dimaligned', 'annotate.dimangular', 'annotate.dimradius'], { more: ['annotate.dimdiameter', 'annotate.dimcontinue', 'annotate.dimbaseline', ...ORS_DIMS.dims] }], ['notes', ['annotate.mleader', 'annotate.revcloud', 'annotate.redline', 'annotate.reviewlink', 'annotate.reviewnotes', ...ORS_DIMS.notes]]]),
       rtab('parametric', [['constraints', ['param.auto', 'param.geom', 'param.dim', 'param.parameters']], ['geometric', GEOM], ['dimensional', [...DCONS, 'param.dcdisplay']], ['manage', ['param.delete', 'param.bars-show', 'param.bars-hide', 'param.swbout']]]),
       rtab('blocks', [['blocks', ['blocks.make', 'blocks.insert', 'blocks.bedit', 'blocks.attdef', 'blocks.eattedit', 'blocks.battman', 'blocks.refedit', 'blocks.bconstruction', 'blocks.count', 'blocks.credits', 'blocks.tags', 'blocks.diagram', 'blocks.gds', 'blocks.ole', 'blocks.delblocks', 'blocks.exportpoints', ...ORS_DRAFT.blocks, ...ORS_BLOCKS.blocks]], ['bom', ['blocks.bomzone', 'blocks.bomtable', 'blocks.bomedit', 'blocks.bomupdate', 'blocks.bomexport']], ['links', ['blocks.xattach', 'blocks.xref', 'blocks.library']], ['layers', LAYERS]]),
       rtab('sheets', [['sheets', ['sheets.layout', 'sheets.mview', ...ORS_ARRAYS.sheets]], ['plot', ['file.plot', 'file.laser']]]),

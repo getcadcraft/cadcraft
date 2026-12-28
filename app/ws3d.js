@@ -15,11 +15,16 @@
  * the place of the 2D-only groups, so the toolbar keeps its rows.
  */
 
+import { safe3d } from './safe3d.js';   // MW.1278: safe graphics
+import { showChip, logOn, watchLoss } from './safe-gfx.js';
 import * as THREE from 'three';
 import { View3D } from './m3d/view3d.js';
 import { rayTri } from './m3d/vec.js';
 import { Workspace3D } from './ws3d-core.js';
 import { STYLES } from './model3d.js';
+import { styleScene, styleFrame } from './vstyle-view.js';   // MW.1373: visual styles of your own
+import { mountMaterials3d } from './ws3d-materials.js';   // MW.1670: materials and their textures
+import { stylesOf, userKey, setCurrent } from './vstyles.js';
 import { el, fmt } from './ui-util.js';
 import { mountViewCube, mountAxisIcon } from './m3d/viewcube.js';
 import { cameraCubeOptions } from './m3d/viewcube-camera.js';
@@ -85,7 +90,7 @@ class CadView3D extends View3D {
     const sm = this.ws.solidMeshes?.();
     const doc = this.ws.doc;
     const layerState = sm ? sm.list.map((x) => (solidShown(doc, x) ? 1 : 0) + ':' + (doc.layers.get(x.colorLayer)?.color ?? 7)).join(',') : '';
-    const key = (sm ? sm.id + ':' + sm.list.length : 0) + '|' + this.ws.k + '|' + this.style.mode + '|' + this.style.edges + '|' + this.c.ink + '|' + this.c.front + '|' + this.c.bg + '|' + layerState;
+    const key = (sm ? sm.id + ':' + sm.list.length + ':' + doc.version : 0) + '|' + this.ws.k + '|' + this.style.mode + '|' + this.style.edges + '|' + this.c.ink + '|' + this.c.front + '|' + this.c.bg + '|' + layerState;
     if (key === this.solidsKey) return;
     this.solidsKey = key;
     for (const o of [...this.solidGroup.children]) { this.solidGroup.remove(o); o.geometry?.dispose(); o.material?.dispose(); }
@@ -107,8 +112,10 @@ class CadView3D extends View3D {
       g.setIndex(new THREE.BufferAttribute(x.body.triangles, 1));
       g.computeVertexNormals();
       const common = { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
-      const mat = hidden ? new THREE.MeshBasicMaterial({ color: this.c.bg, ...common }) : new THREE.MeshLambertMaterial({ color: hex === 'ink' ? this.c.front : hex, ...common });
-      this.solidGroup.add(new THREE.Mesh(g, mat));
+      const own = hidden ? null : this.acisMaterial?.(x);   // MW.1670: the layer's material, its texture placed by a box projection
+      const mat = own ? own.clone() : hidden ? new THREE.MeshBasicMaterial({ color: this.c.bg, ...common }) : new THREE.MeshLambertMaterial({ color: hex === 'ink' ? this.c.front : hex, ...common });
+      if (own) { mat.side = THREE.DoubleSide; const mg = this.boxUVs(g, [ox * k, oy * k, oz * k]); const mesh = new THREE.Mesh(mg, mat); mesh.userData.material = own.userData.material; this.solidGroup.add(mesh); }
+      else this.solidGroup.add(new THREE.Mesh(g, mat));
       if (this.style.edges || hidden) {
         // the solid's own edges: where two of its faces meet, and open edges
         const T = x.body.triangles, F = x.body.faceOf, seen = new Map();
@@ -158,7 +165,9 @@ class CadView3D extends View3D {
     this.radius = Math.max(this.radius || 0, r, 10);
   }
   build() {
-    super.build();
+    if (this.withMaterials) this.withMaterials(() => super.build()); else super.build();   // MW.1670
+    this.buildExtruded?.();
+    styleScene(this, this.ws.doc);
     this.buildLines();
     this.buildSolids();
     const c = this.ws.cloudBox?.();   // a point cloud must not fall outside the clip range
@@ -168,6 +177,7 @@ class CadView3D extends View3D {
     const key = this.ws.doc.version + '|' + this.ws.k + '|' + (this.ws.doc.orsHiddenVersion || 0);   // hiding a reference hides its solids
     if (key !== this.linesKey) { this.linesKey = key; this.builtFor = null; }
     this.buildUcs();
+    styleFrame(this);
     super.draw();
     this.onRendered?.();
   }
@@ -187,7 +197,7 @@ export function createWorkspace3D({ root, doc, engine, host, print, submit, clos
 
   let view;
   try { view = new CadView3D(gl, over, {
-    model: doc.model3d, cam: ws.cam,
+    model: doc.model3d, cam: ws.cam, gfx: safe3d,
     ui: () => {
       const o = ws.th.overlayState;
       const extra = ws.selectionLines();
@@ -195,6 +205,11 @@ export function createWorkspace3D({ root, doc, engine, host, print, submit, clos
     },
   }, ws); } catch (e) { box.remove(); throw e; }   // 2026-11-29 (DOME.36): no WebGL: the empty 3D box must not stay behind (the caller says why)
   ws.view3d = view;
+  mountMaterials3d(view, ws, host);   // MW.1670
+  view.builtFor = null;
+  showChip(box, safe3d);   // MW.1278
+  watchLoss(box, gl, safe3d);
+  logOn(safe3d, 'antialias off, default power, pixel ratio 1, no shadows');
   // a point cloud (0.5 SG.1, cloud-cad.js host.cloud) drawn with pointcloud-three.js: its lowest point on the ground, the
   // Model tab's slice as a band of the same height; pointcloud-three.js loads with the first cloud
   let cloud3d = null;
@@ -290,7 +305,7 @@ export function createWorkspace3D({ root, doc, engine, host, print, submit, clos
   ws.setCorner = (c) => { cube.setVisible(c === 'cube'); axisIcon.setVisible(c === 'axes'); view.invalidate(); };
   /** Look from a direction (the Model tab's cube): {dir, up}. */
   ws.lookFrom = (v, { animate = true } = {}) => cubeOpts.setView(v, { animate });
-  const applyStyle = () => { view.style = { ...view.style, mode: ws.style.mode, edges: ws.style.edges }; styleOut.textContent = STYLES[ws.styleKey].label; };
+  const applyStyle = () => { view.style = { ...view.style, mode: ws.style.mode, edges: ws.style.edges, rec: ws.style.rec }; styleOut.textContent = ws.styleLabel(); };
   ws.onInvalidate = () => { if (ws.active) view.invalidate(); };
   ws.onStyle = () => { applyStyle(); syncMenus(); };
   ws.onTip = (t) => { tip.textContent = t; };
@@ -328,11 +343,29 @@ export function createWorkspace3D({ root, doc, engine, host, print, submit, clos
       });
     }
   }
+  /** MW.1373: the drawing's own styles under the ready ones in the Visual style list, then the manager. */
+  function ownStyles() {
+    const last = group?.querySelector('[data-style-key="concept"]');
+    if (!last) return;
+    const menu = last.closest('[role="menu"]');
+    for (const b of menu.querySelectorAll('[data-own-style]')) b.remove();
+    let after = last;
+    for (const r of stylesOf(doc)) {
+      const b = el('button', { type: 'button', role: 'menuitemradio', dataset: { styleKey: userKey(r.name), ownStyle: '' } }, r.name);
+      b.addEventListener('click', () => { closeMenus(); setCurrent(doc, userKey(r.name)); ws.setStyle(userKey(r.name)); });
+      after.after(b); after = b;
+    }
+    const m = el('button', { type: 'button', role: 'menuitem', dataset: { ownStyle: '', styleManager: '' } }, t('vstyle.menu'));
+    m.addEventListener('click', () => { closeMenus(); engine.run('VISUALSTYLES'); });
+    after.after(m);
+  }
   function syncMenus() {
     if (!group) return;
     for (const b of group.querySelectorAll('[data-style-key]')) b.setAttribute('aria-checked', String(b.dataset.styleKey === ws.styleKey));
     for (const b of group.querySelectorAll('[data-proj]')) b.setAttribute('aria-checked', String((b.dataset.proj === 'persp') === ws.cam.persp));
   }
+  ownStyles();
+  ws.onStyleList = () => { ownStyles(); applyStyle(); syncMenus(); };
   syncMenus();
   const hiddenBefore = new Map();
   let first = true;

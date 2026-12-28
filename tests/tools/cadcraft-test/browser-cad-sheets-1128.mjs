@@ -185,9 +185,9 @@ try {
     h.pathFile = (p) => ({ name: p.split('/').pop(), path: p }); h.recent = { add: async () => {} };
     const c = window.cadcraft;
     c.doc.setSpace(null);
-    const done = c.engine.run('PUBLISH');            // asks All / Some: do not wait for it before answering
-    await new Promise((r) => setTimeout(r, 300));
-    c.engine.text('A');
+    const done = c.engine.run('PUBLISH');            // MW.1343: opens the sheet list; do not wait for it before pressing Publish
+    for (let i = 0; i < 100 && !document.querySelector('dialog.cc-publist[open] button[type="submit"]:not([disabled])'); i++) await new Promise((r) => setTimeout(r, 100));
+    document.querySelector('dialog.cc-publist[open] button[type="submit"]')?.click();
     await Promise.race([done, new Promise((r) => setTimeout(r, 8000))]);
     await new Promise((r) => setTimeout(r, 3000));
     c.host.saveBlob('Plan.pdf', new Uint8Array([1, 2, 3]), 'application/pdf');   // what Plot and the sheet set panel call

@@ -566,6 +566,12 @@ const NONE = { t: 'none' };
 
 /** DXF text → {def, report, units}. `units` is null when the file does not say ($INSUNITS 0): opts.unit is used then. */
 export function importDXF(model, text, name = 'Site plan', opts = {}) {
+  // 0.16: the text of the file, or what parseDXF has already made of it (the reading worker)
+  return siteEdges(model, text && typeof text === 'object' && Array.isArray(text.ents) ? text : parseDXF(text), name, opts);
+}
+
+/** A DXF's text → what siteEdges takes ({ insUnits, ents, blocks, acds }): the reading half, plain data. */
+export function parseDXF(text) {
   if (typeof text !== 'string') throw new Error(t('m3d.io.this_dxf_file_could_not_be'));
   if (text.startsWith('AutoCAD Binary DXF'))   /* i18n-ignore: the file's own mark */ throw new Error(t('m3d.io.this_is_a_binary_dxf_save'));
   const raw = text.split(/\r?\n/);
@@ -629,7 +635,7 @@ export function importDXF(model, text, name = 'Site plan', opts = {}) {
     } else if (isEnd('EOF')) break;
     else i++;
   }
-  return siteEdges(model, { insUnits, ents, blocks, acds }, name, opts);
+  return { insUnits, ents, blocks, acds };
 }
 
 /** One DXF entity as the plain shape above, carrying its layer (group 8) and handle (5). */
@@ -1631,9 +1637,13 @@ export function exportDAE(model, { name = 'ModelCraft model', date = new Date(),
   return new TextChunks('\n').addAll(documentParts({ tool: 'ModelCraft', date, effects, materials, geometries: geoms, libraryNodes: libNodes, scene }).map((p) => (yUp ? p.replace('<up_axis>Z_UP</up_axis>', '<up_axis>Y_UP</up_axis>') : p))).finish().output('model/vnd.collada+xml');
 }
 
+/** A Collada file's text → its XML tree: the reading half of importDAE. */
+export function parseDAE(text) {
+  try { return parseXML(text); } catch (e) { throw new Error(t('m3d.io.dae_bad', { why: e.message })); }
+}
+
 export function importDAE(model, text, name = 'Collada import') {
-  let doc;
-  try { doc = parseXML(text); } catch (e) { throw new Error(t('m3d.io.dae_bad', { why: e.message })); }
+  const doc = typeof text === 'string' ? parseDAE(text) : text;   // 0.16: or the parsed file (the reading worker)
   if (doc.name !== 'COLLADA') throw new Error(t('m3d.io.dae_root', { name: doc.name.slice(0, 40) }));
   const report = { faces: 0, edges: 0, geometries: 0, nodes: 0, components: 0, up: 'Y_UP', meter: 1, skipped: {} };
   const skip = (k, n = 1) => { report.skipped[k] = (report.skipped[k] || 0) + n; };

@@ -329,7 +329,7 @@ await section('Pictures the PDF used to leave out: 1-, 2- and 4-bit PNGs, interl
 await section('Missing picture files: listed by name, asked for as files or as a folder (FX.613)', async () => {
   const { offerMissingPictures, folderFromFiles } = await load('pictures-offer.js');
   const png = new Uint8Array(fs.readFileSync(path.join(ROOT, 'fixtures/dwg/example-logo.png')))   /* any PNG; a fixture, so a one-app clone has it */;
-  const fresh = () => { const d = new Doc(); d.load({ entities: [] }); d.change('S', () => { ['C:\\jobs\\a\\logo.png', 'D:\\x\\site-plan.jpg', 'E:\\old\\scan.jp2'].forEach((f, i) => { d.defineBlock(Pc.pictureBlock('*I' + (i + 1), { file: f, x: 0, y: 0, ux: 1, uy: 0, vx: 0, vy: 1, w: 8, h: 8 })); d.add({ type: 'insert', layer: '0', block: '*I' + (i + 1), x: i * 10, y: 0, sx: 1, sy: 1, rot: 0 }); }); }); return d; };
+  const fresh = () => { const d = new Doc(); d.load({ entities: [] }); d.change('S', () => { ['C:\\jobs\\a\\logo.png', 'D:\\x\\site-plan.jpg', 'E:\\old\\scan.ecw'].forEach((f, i) => { d.defineBlock(Pc.pictureBlock('*I' + (i + 1), { file: f, x: 0, y: 0, ux: 1, uy: 0, vx: 0, vy: 1, w: 8, h: 8 })); d.add({ type: 'insert', layer: '0', block: '*I' + (i + 1), x: i * 10, y: 0, sx: 1, sy: 1, rot: 0 }); }); }); return d; };
   const run = async (answer, opts = {}) => {
     const doc = fresh(), said = [], asked = [];
     const r = await offerMissingPictures({ doc, print: (x) => said.push(x), redraw: () => said.push('redraw'),
@@ -339,9 +339,9 @@ await section('Missing picture files: listed by name, asked for as files or as a
     return { doc, said, asked, r };
   };
   let o = await run('later');
-  ok(o.r.missing === 3 && o.r.unread === 1 && o.r.n === 0 && /logo\.png, site-plan\.jpg, scan\.jp2/.test(o.said[0]), 'the missing files are named, not only counted', o.said.join(' | '));
-  ok(/scan\.jp2/.test(o.said[1]) && /does not read/.test(o.said[1]), 'a format CadCraft does not read is said so', o.said[1]);
-  ok(o.asked.length === 1 && o.asked[0].buttons.map((b) => b[0]).join() === 'files,folder,later' && !/scan\.jp2/.test(o.asked[0].text), 'one dialog: files, folder, not now; it does not ask for the unreadable file', JSON.stringify(o.asked[0]?.buttons));
+  ok(o.r.missing === 3 && o.r.unread === 1 && o.r.n === 0 && /logo\.png, site-plan\.jpg, scan\.ecw/.test(o.said[0]), 'the missing files are named, not only counted', o.said.join(' | '));
+  ok(/scan\.ecw/.test(o.said[1]) && /does not read/.test(o.said[1]), 'a format CadCraft does not read is said so', o.said[1]);
+  ok(o.asked.length === 1 && o.asked[0].buttons.map((b) => b[0]).join() === 'files,folder,later' && !/scan\.ecw/.test(o.asked[0].text), 'one dialog: files, folder, not now; it does not ask for the unreadable file', JSON.stringify(o.asked[0]?.buttons));
   o = await run('files');
   ok(o.r.n === 1 && !Pc.missingPictures(o.doc).includes('C:\\jobs\\a\\logo.png') && o.said.some((x) => /other\.png/.test(x)) && o.said.some((x) => /not a picture/.test(x)), 'picked files: the match by name (any case) loads; an unrelated file and a file that is no picture are said', o.said.join(' | '));
   ok(o.said.some((x) => /still missing: site-plan\.jpg/.test(x)), 'what is still missing is named', o.said.join(' | '));

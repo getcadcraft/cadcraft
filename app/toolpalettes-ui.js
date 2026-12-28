@@ -524,12 +524,18 @@ export function installToolPalettes({ root, doc, engine, host, view, el, t, ask,
     let added = 0;
     // then show the first tab that brought something
     if (how === 'replace') { data.tabs = r.tabs; data.active = (r.tabs.find((x) => x.tools.length) || r.tabs[0]).id; added = r.tabs.reduce((n, x) => n + x.tools.length, 0); }
-    else { const m = mergeTabs(data, r.tabs); added = m.added; data.active = m.first || data.active; }
+    else { const m = mergeTabs(data, r.tabs); added = m.added; data.active = m.first || data.active; if (trusted) stopAsking(r.tabs); }
     commit();
     const done = t('toolpal.imported', { n: added, file: fileName }) + (r.dropped ? ' ' + t('toolpal.import.dropped', { n: r.dropped }) : '') + (r.commands ? ' ' + t('toolpal.import.commands', { n: r.commands }) : '');
     if (!full) say(done);
     print(done);
     return true;
+  }
+
+  /** MW.1185: a command that was here already and now comes from a trusted folder stops asking too (the merge keeps the old tool). */
+  function stopAsking(tabs) {
+    const lines = new Set(tabs.flatMap((x) => x.tools).filter((tl) => tl.kind === 'command').map((tl) => tl.macro));
+    for (const tab of data.tabs) for (const tl of tab.tools) if (tl.kind === 'command' && lines.has(tl.macro)) delete tl.ask;
   }
 
   // another window of the app changed the palettes
@@ -553,6 +559,7 @@ export function installToolPalettes({ root, doc, engine, host, view, el, t, ask,
     if (trusted) for (const tab of r.tabs) for (const tl of tab.tools) if (tl.kind === 'command') delete tl.ask;   // from a trusted folder
     const m = mergeTabs(data, r.tabs);
     data.active = m.first || data.active;
+    if (trusted) stopAsking(r.tabs);
     commit();
     return m.added || r.tabs.reduce((n, tab) => n + tab.tools.length, 0);   // a set already in your palettes is not "left out": its tools are there
   }

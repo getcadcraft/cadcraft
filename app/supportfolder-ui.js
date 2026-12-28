@@ -23,6 +23,10 @@
  */
 
 import { scan, loadSupport, changes, summary, KINDS } from './supportfolder.js';
+import { wordsName, wordsRank, checkWords, wordsFileText } from './words-file.js';
+import { builtinWords, keepWords, swapLabels, wordsNow } from './words-page.js';
+import { UI_LABELS } from './cmdnames.js';
+import { locale, catalog } from './i18n.js';
 import { readLin } from './lin-file.js';
 import { parsePat } from './patfile.js';
 import { LIB } from './shx-text.js';
@@ -41,7 +45,7 @@ const NONE = { any: false, changed: [], added: [], removed: [] };
 export function installSupportFolder({ doc, engine, host, t, ask, print, store = backupStore() }) {
   const S = { set: null, folder: null, setKey: '', own: null, setSrc: null, session: new Map(), asked: new Set(), ownForgotten: false };
   const canPick = () => typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
-  const fresh = (o) => ({ scan: null, loaded: false, lins: [], tables: [], names: new Set(), lines: [], pending: null, folder: null, handle: null, ...o });
+  const fresh = (o) => ({ scan: null, loaded: false, lins: [], words: [], tables: [], names: new Set(), lines: [], pending: null, folder: null, handle: null, ...o });
 
   // ---- the two sources ----
   function setSource() {
@@ -77,6 +81,15 @@ export function installSupportFolder({ doc, engine, host, t, ask, print, store =
   function hooksFor(src) {
     const note = (kind, name) => src.names.add(kind + ':' + String(name).toLowerCase());
     return {
+      // MW.1225: your own folder only (the set folder has no hook, so its words file is listed as not loaded)
+      ...(src.id === 'own' ? { words(name, bytes) {
+        const { lang } = wordsName(name), rank = wordsRank(lang, locale());
+        if (!rank) { src.words.push({ name, other: lang, rank, take: {}, same: [], refused: [] }); return { other: lang }; }
+        const r = checkWords(new TextDecoder('utf-8').decode(bytes), builtinWords());
+        const n = Object.keys(r.take).length + r.same.length;
+        src.words.push({ name, rank, n, ...r });
+        return { n, refused: r.refused.length };
+      } } : {}),
       font(name, bytes) {
         if (/\.shx$/i.test(name)) { const ok = LIB.addSession(name, bytes).ok; if (ok) note('font', name.replace(/\.[^.]+$/, '')); return ok ? 1 : 0; }
         if (typeof FontFace === 'undefined' || typeof document === 'undefined') return 0;   // .ttf / .otf: the browser's own font loader
@@ -104,6 +117,21 @@ export function installSupportFolder({ doc, engine, host, t, ask, print, store =
     };
   }
 
+  /** MW.1225: what your folder's words files gave, the language's file over words.json; nothing = the built-in words are back. */
+  function useWords(src) {
+    const merged = {};
+    for (const w of [...(src?.words || [])].sort((a, b) => a.rank - b.rank)) {
+      Object.assign(merged, w.take);
+      for (const k of w.same) delete merged[k];
+    }
+    const before = JSON.stringify(wordsNow());
+    if (!keepWords(merged)) print(t('support.words.notkept'));
+    swapLabels(UI_LABELS);
+    if (before !== JSON.stringify(wordsNow())) S.wordsChanged = true;
+  }
+  /** Every key and its current text, for "Save words file". */
+  const wordsSave = () => ({ name: 'words.' + locale() + '.json', text: wordsFileText(catalog().strings) });
+
   /** The tables of both folders, your own first, the set's over them on a name both hold. */
   function supportTables() {
     const m = new Map();
@@ -117,7 +145,8 @@ export function installSupportFolder({ doc, engine, host, t, ask, print, store =
   const isTrusted = async (src) => { try { const tf = host.trustedFolders; return !!(tf && src.folder && await tf.trustedFolder(...trustPlace(src))); } catch { return false; } };
 
   async function askScripts(src, names) {
-    if (src.trusted || await isTrusted(src)) return true;   // a folder in Options, Trusted folders: no question
+    src.byTrust = null;
+    if (src.trusted || await isTrusted(src)) { src.byTrust = names; return true; }   // a folder in Options, Trusted folders: no question
     const k = src.key, saved = read()[k];
     if (saved === 'yes') return true;
     if (saved === 'no') return false;
@@ -125,7 +154,7 @@ export function installSupportFolder({ doc, engine, host, t, ask, print, store =
     const canTrust = !!(tf?.trustFolder && src.folder?.handle);
     const a = await ask({ title: t('support.script.title'), text: t('support.script.text', { path: src.label, names: names.join(', ') }),
       buttons: [['later', t('support.script.later'), 'btn-line'], ['no', t('support.script.no'), 'btn-line'], ...(canTrust ? [['trust', t('support.script.trust'), 'btn-line']] : []), ['yes', t('support.script.yes'), 'btn-plot']] });
-    if (a === 'trust' && canTrust) { try { await tf.trustFolder(...trustPlace(src)); } catch { /* the answer below still holds for this folder */ } }
+    if (a === 'trust' && canTrust) { try { if (await tf.trustFolder(...trustPlace(src))) print(t('trust.added', { path: src.label })); } catch { /* the answer below still holds for this folder */ } }
     if (a === 'yes' || a === 'no') { const o = read(); o[k] = a; write(o); }   // Trust this folder is kept in the trusted list, not here
     return a === 'yes' || a === 'trust';
   }
@@ -181,17 +210,20 @@ export function installSupportFolder({ doc, engine, host, t, ask, print, store =
   }
 
   async function loadSource(src, ownSrc = null) {
-    src.tables = []; src.lins = []; src.names = new Set();
+    src.tables = []; src.lins = []; src.words = []; src.names = new Set(); src.byTrust = null;
     src.trusted = await isTrusted(src);
     const sc = await scan(src.folder, src.prefix);
     if (!sc.ok || (src.inside && !sc.entries.length && !(await src.folder.list().catch(() => [])).some((p) => p.startsWith(src.prefix + '/')))) {
       print(t('support.missing', { path: src.label, folder: src.folder.name }));
+      if (src.id === 'own') useWords(null);
       return { ok: false, missing: true };
     }
     const r = await loadSupport(sc, hooksFor(src), { own, askScripts: (names) => askScripts(src, names), readLin, parsePat });
+    if (src.id === 'own') useWords(src);   // before the lines below, so they are in the person's words
     src.scan = sc; src.loaded = true; src.lines = r.lines; src.scripts = r.scripts;
     print(t('support.line.head', { n: r.loaded.length, path: src.label }));
     for (const l of r.lines) print('  ' + l);
+    if (src.byTrust && r.scripts === 'yes') print('  ' + t('trust.ran', { names: src.byTrust.join(', '), path: src.label }));
     if (ownSrc) {   // a name both folders hold: the set's wins
       const both = [...src.names].filter((k) => ownSrc.names.has(k)).map((k) => k.slice(k.indexOf(':') + 1));
       if (both.length) print('  ' + t('support.line.setwins', { names: both.join(', '), own: ownSrc.label || ownSrc.name || '' }));
@@ -228,10 +260,10 @@ export function installSupportFolder({ doc, engine, host, t, ask, print, store =
     if (S.own) return S.own;
     S.own = fresh({ id: 'own', label: '', key: 'own:' });
     const ok = await openStored(S.own);
-    if (!ok && S.own.pending === 'choose') { S.own = null; return null; }   // nothing stored: no folder of your own
+    if (!ok && S.own.pending === 'choose') { S.own = null; useWords(null); return null; }   // nothing stored: no folder of your own
     S.own.label = S.own.name || ''; S.own.key = 'own:' + (S.own.name || '');
     if (ok) await load();
-    else showPending(S.own);
+    else { showPending(S.own); swapLabels(UI_LABELS); }   // the kept words, on the labels already printed
     host.supportFolderChanged?.();
     return S.own;
   }
@@ -263,6 +295,8 @@ export function installSupportFolder({ doc, engine, host, t, ask, print, store =
   async function forgetOwn() {
     S.session.delete('support:own');
     try { await store.set('support:own', null); } catch { /* nothing kept */ }
+    useWords(null);
+    if (S.own) S.own.words = [];
     S.ownForgotten = !!S.own?.loaded;
     if (S.own && !S.own.loaded) S.own = null;
     if (S.own) S.own.forgotten = true;
@@ -309,10 +343,11 @@ export function installSupportFolder({ doc, engine, host, t, ask, print, store =
   function ownState() {
     const o = S.own, entries = entriesOf(o);
     return { has: !!o, name: o?.name || '', entries, counts: summary(entries), loaded: !!o?.loaded, pending: o?.pending || null, canPick: canPick(), forgotten: !!o?.forgotten,
-      scripts: !entries.some((e) => e.kind === 'script') ? 'none' : (o && read()[o.key]) || 'ask' };
+      scripts: !entries.some((e) => e.kind === 'script') ? 'none' : (o && read()[o.key]) || 'ask',
+      words: (o?.words || []).map((w) => ({ name: w.name, other: w.other || '', n: w.n || 0, refused: w.refused })), wordsChanged: !!S.wordsChanged, wordsKept: Object.keys(wordsNow()).length };
   }
 
   function forgetAnswer() { const o = read(); if (S.setSrc) delete o[S.setSrc.key]; write(o); }
 
-  return (host.supportFolder = { attach, load, intoDoc, check, state, ownState, forgetAnswer, start, grant, chooseOwn, forgetOwn, chooseOutside, useOutside, canPick });
+  return (host.supportFolder = { attach, load, intoDoc, check, state, ownState, forgetAnswer, start, grant, chooseOwn, forgetOwn, wordsSave, chooseOutside, useOutside, canPick });
 }
