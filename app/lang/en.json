@@ -4420,6 +4420,7 @@
   "cmd.shape3d.flat": "The {what} has no volume.",
   "cmd.shape3d.open": "The {what} did not come out as a closed solid.",
   "cmd.shape3d.height": "The height must not be zero.",
+  "cmd.shape3d.angle.range": "The angle of revolution must be between -360 and 360 degrees.",
   "cmd.shape3d.taper.range": "The taper angle must be between -89 and 89 degrees.",
   "cmd.shape3d.taper.steep": "That taper is too steep for this shape: its top would turn inside out. Use a smaller angle or a lower height.",
   "cmd.shape3d.axis": "The axis needs two different points.",

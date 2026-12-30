@@ -29,7 +29,7 @@
 import { Model, addPolygon, pushPull, ngonPts, solidInfo, meshDef, faceTris, faceNormal, tagCurve } from './m3d/model.js';
 import { exactSolid } from './curves/round.js';
 import { translation, ident, apply, mmul, bboxAdd } from './m3d/vec.js';
-import { prims, ellipsePoints } from './geom.js';
+import { prims, ellipsePoints, entityArea, geometricCentre } from './geom.js';
 import { cadcraftString } from './gcons.js';
 import { t } from './i18n.js';
 import { runNow, ticker } from './slices.js';   // 0.11 PERF.9: split3d in slices (split3dSteps)
@@ -480,6 +480,19 @@ export function outline2d(e) {
   for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; a += p[0] * q[1] - q[0] * p[1]; }
   if (Math.abs(a) < 1e-12) return { error: t('model3d.shape_has_no_area') };
   return { pts: ring, area: Math.abs(a) / 2 };
+}
+
+/**
+ * The area and centre of area of a shape outline2d follows with chords, from its curves themselves (drawing units): a
+ * circle, an ellipse, a polyline with its arcs → {area, x, y}. null: take the ring as drawn.
+ */
+export function trueProfile(e) {
+  if (e.ext) return null;
+  if (e.type === 'circle') return { area: Math.PI * e.r * e.r, x: e.cx, y: e.cy };
+  if (e.type === 'ellipse') return { area: Math.PI * (e.mx * e.mx + e.my * e.my) * e.ratio, x: e.cx, y: e.cy };
+  if (e.type !== 'poly') return null;
+  const shut = { ...e, closed: true }, at = geometricCentre(shut);
+  return at && { area: entityArea(shut).area, x: at.x, y: at.y };
 }
 
 /** One solid: a ring (meters, [x, y]) on the plane z = z0, pushed up by h (down when negative). → instance id. */

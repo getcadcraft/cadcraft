@@ -411,7 +411,7 @@ const scr = (ws, x, y, z = 0) => { const k = ws.k, p = ws.cam.project([x * k, y 
     const { doc, type, log } = harness();
     await type('REC', '1,0', '@1,1');
     await type('REVOLVE', 'L', '', 'Y', '');
-    const want = 48 / 2 * Math.sin(2 * Math.PI / 48) * (4 - 1);   // a 48-sided turn of the ring between radius 1 and 2
+    const want = Math.PI * (4 - 1);   // the true ring between radius 1 and 2, 1 high (it is drawn with 48 steps)
     ok(solids(doc).length === 1 && solids(doc)[0].closed && near(volOf(doc), want, 1e-6) && /360°/.test(log.join('\n')), 'REVOLVE about the Y axis, 360° (Enter): a 1 × 1 square from x = 1 to 2 → a ring of ' + want.toFixed(4), volOf(doc));
     await type('REC', '-5,0', '@10,1');
     await type('REVOLVE', 'L', '', 'Y', '90');
@@ -434,6 +434,73 @@ const scr = (ws, x, y, z = 0) => { const k = ws.k, p = ws.cam.project([x * k, y 
     try { m3.change('x', () => S.makeSwept(m3, [[0, 0], [1, 0], [1, 1], [0, 1]], [[0, 0], [10, 0], [0, 0.01]], false)); } catch (err) { threw = err.message; }
     ok(/turns back on itself/.test(threw) && M3.solidsOf(m3).length === 0, 'a path that doubles back is refused and leaves nothing', threw);
   }
+}
+{
+  // REVOLVE's volume is the true one (the angle × the profile's area × how far its centre goes round), not the 48-step mesh's
+  const PI = Math.PI;
+  /** Revolve the object `make` leaves last in the drawing; `axis` = what is typed at the axis prompts. */
+  const turn = async (make, axis = ['Y'], angle = '') => {
+    const h = harness();
+    await make(h);
+    h.host.selection = new Set([lastId(h.doc)]);
+    await h.type('REVOLVE', ...axis, angle);
+    return h;
+  };
+  const rect = (a, b) => (h) => h.type('REC', a, b);
+  const add = (e) => (h) => { h.doc.change('add', () => h.doc.add({ layer: '0', ...e })); };
+  const right = (h, want, name) => ok(solids(h.doc).length === 1 && solids(h.doc)[0].closed && solids(h.doc)[0].curve && rel(vol(h.doc) ?? 0, want) < 1e-9, name + ' → ' + want.toFixed(4), vol(h.doc) + ' | ' + h.log.slice(-1));
+
+  const cyl = await turn(rect('0,0', '@10,30'));
+  right(cyl, 3000 * PI, 'REVOLVE of a 10 × 30 rectangle on its axis: the cylinder of radius 10');
+  const made = harness();
+  await made.type('CYLINDER', '0,0', '10', '30');
+  ok(near(vol(cyl.doc), vol(made.doc), 1e-6) && cyl.log.some((l) => /9424\.778 cubic drawing units, from the true curves/.test(l)), 'and CYLINDER of the same shape says the same number', cyl.log.slice(-1) + ' | ' + made.log.slice(-1));
+  right(await turn(rect('10,0', '@10,30')), 9000 * PI, 'a ring from radius 10 to 20');
+  right(await turn(rect('10,0', '@10,30'), ['Y'], '90'), 2250 * PI, 'a quarter of that ring');
+  right(await turn(rect('10,0', '@10,30'), ['Y'], '-90'), 2250 * PI, 'a quarter turned the other way');
+  right(await turn((h) => h.type('C', '20,0', '5'), ['Y']), 1000 * PI * PI, 'a circle of radius 5, 20 from the axis (a torus: the profile is the true circle too)');
+  right(await turn(add({ type: 'ellipse', cx: 30, cy: 0, mx: 10, my: 0, ratio: 0.5, t0: 0, t1: 2 * PI })), 3000 * PI * PI, 'a 20 × 10 ellipse, 30 from the axis');
+  right(await turn(add({ type: 'poly', closed: true, pts: [{ x: 0, y: -10, b: 1 }, { x: 0, y: 10, b: 0 }] })), 4000 / 3 * PI, 'a half disk of radius 10 on its diameter: a sphere');
+  // the slot (40 × 20 with half-round ends, area 800 + 100π, centre 10 above the X axis), starting on a straight side
+  right(await turn(add({ type: 'poly', closed: true, pts: [{ x: 0, y: 0, b: 0 }, { x: 40, y: 0, b: 1 }, { x: 40, y: 20, b: 0 }, { x: 0, y: 20, b: 1 }] }), ['X']), 20 * PI * (800 + 100 * PI), 'a polyline with arcs about the X axis');
+  right(await turn(rect('10,0', '@10,10'), ['0,0', '10,10']), 2 * PI * (10 / Math.SQRT2) * 100, 'a square about a sloping axis through two picked points');
+
+  // the figure stays with the solid through undo, redo, saving and opening; a moved corner drops it
+  const h = await turn(rect('10,0', '@10,30'));
+  h.doc.undo();
+  h.doc.redo();
+  right(h, 9000 * PI, 'after undo and redo');
+  const again = new M3.Model3D();
+  again.load(JSON.parse(JSON.stringify(h.doc.model3d.toJSON())));
+  ok(M3.solidsOf(again)[0]?.curve && near(M3.solidsOf(again)[0].volume, solids(h.doc)[0].volume, 1e-12), 'the true volume survives saving and opening', String(M3.solidsOf(again)[0]?.volume));
+  const d = again.def(again.root.insts.values().next().value.def);
+  d.verts.values().next().value[2] += 0.001;
+  ok(!M3.solidsOf(again)[0].curve, 'a moved corner: the kept figure no longer fits, so the mesh is measured');
+}
+{
+  // REVOLVE takes no more than a full turn, and its prompt shows one default
+  const S = await load('shapes3d.js');
+  const h = harness();
+  await h.type('REC', '10,0', '@10,30');
+  h.host.selection = new Set([lastId(h.doc)]);
+  await h.type('REVOLVE', 'Y');
+  ok(h.host.lastPrompt === 'Specify angle of revolution <360>:', 'the angle prompt shows one default', h.host.lastPrompt);
+  for (const a of ['361', '720', '-361']) {
+    const n = h.log.length;
+    await h.type(a);
+    ok(solids(h.doc).length === 0 && h.eng.expects === 'angle' && h.log.slice(n).some((l) => /between -360 and 360 degrees/.test(l)), 'an angle of ' + a + ' is refused in words and asked again', h.log.slice(n).join(' | '));
+  }
+  await h.type('-360');
+  ok(solids(h.doc).length === 1 && solids(h.doc)[0].closed && rel(vol(h.doc), 9000 * Math.PI) < 1e-9, '-360 is a full turn', String(vol(h.doc)));
+  const z = harness();
+  await z.type('REC', '10,0', '@10,30');
+  z.host.selection = new Set([lastId(z.doc)]);
+  await z.type('REVOLVE', 'Y', '0');
+  ok(solids(z.doc).length === 1 && rel(vol(z.doc), 9000 * Math.PI) < 1e-9, '0 is still a full turn', String(vol(z.doc)));
+  const m3 = new Doc().model3d;
+  let threw = '';
+  try { m3.change('x', () => S.makeRevolved(m3, [[1, 0], [2, 0], [2, 1], [1, 1]], [0, 0], [0, 1], 2 * Math.PI + 0.01)); } catch (err) { threw = err.message; }
+  ok(/between -360 and 360 degrees/.test(threw) && M3.solidsOf(m3).length === 0, 'makeRevolved refuses more than a full turn and leaves nothing', threw);
 }
 {
   const { doc, eng, ws, type, tick, log } = ws3d();
