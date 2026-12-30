@@ -497,6 +497,15 @@ const scr = (ws, x, y, z = 0) => { const k = ws.k, p = ws.cam.project([x * k, y 
   z.host.selection = new Set([lastId(z.doc)]);
   await z.type('REVOLVE', 'Y', '0');
   ok(solids(z.doc).length === 1 && rel(vol(z.doc), 9000 * Math.PI) < 1e-9, '0 is still a full turn', String(vol(z.doc)));
+  // the object may go while the angle is asked (a shared drawing): it is still revolved as picked
+  const w = harness();
+  await w.type('C', '20,0', '5');
+  const gone = lastId(w.doc);
+  w.host.selection = new Set([gone]);
+  await w.type('REVOLVE', 'Y');
+  w.doc.change('erased elsewhere', () => w.doc.remove(gone));
+  await w.type('');
+  ok(solids(w.doc).length === 1 && rel(vol(w.doc), 1000 * Math.PI * Math.PI) < 1e-9, 'an object erased while the angle is asked is revolved as it was picked', w.log.slice(-1).join(''));
   const m3 = new Doc().model3d;
   let threw = '';
   try { m3.change('x', () => S.makeRevolved(m3, [[1, 0], [2, 0], [2, 1], [1, 1]], [0, 0], [0, 1], 2 * Math.PI + 0.01)); } catch (err) { threw = err.message; }

@@ -142,7 +142,7 @@ export function install3d(def, opt, lookup) {
       const e = c.doc.get(id);
       if (!e) continue;
       const o = outline2d(e);
-      if (o.error) c.print(o.error); else shapes.push({ id, ring: o.pts });
+      if (o.error) c.print(o.error); else shapes.push({ id, ring: o.pts, e });
     }
     if (!shapes.length) { if (set.size) c.print(t('cmd.shape3d.none')); return null; }
     if (!c.doc.inModel) { c.print(t('cmd.shape3d.model')); return null; }
@@ -218,7 +218,7 @@ export function install3d(def, opt, lookup) {
     c.doc.change('REVOLVE', () => {
       m3.change('Revolve', (m) => {
         for (const s of shapes) {
-          const p = trueProfile(c.doc.get(s.id));   // the circle, ellipse or arcs as curves: the volume is theirs, not the chords'
+          const p = trueProfile(s.e);   // the circle, ellipse or arcs as curves (as picked, like the ring): the volume is theirs, not the chords'
           try { made.push({ id: s.id, iid: makeRevolved(m, s.ring.map(([x, y]) => [x * k, y * k]), [a.x * k, a.y * k], [b.x * k, b.y * k], th, undefined, p && { area: p.area * k * k, x: p.x * k, y: p.y * k }) }); } catch (err) { failed.push(err.message); }
         }
       });
