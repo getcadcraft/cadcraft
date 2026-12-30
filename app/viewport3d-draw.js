@@ -18,14 +18,14 @@ import { collect, projectModel } from './flatview.js';
 import { viewBasis } from './viewport3d.js';
 
 export const PICTURE_CAP = 4096;   // pixels on a side, at most (the help says so)
-const kept = new WeakMap();        // model → Map(key → { ver, val })
+const kept = new WeakMap();        // model → Map(key → { uid, ver, val })
 const keep = (model, key, make) => {
   let m = kept.get(model); if (!m) kept.set(model, (m = new Map()));
-  const hit = m.get(key), ver = model.version;
-  if (hit && hit.ver === ver) return hit.val;
+  const hit = m.get(key), { uid, version: ver } = model;   // a file opened over this one starts the version again, with another uid
+  if (hit && hit.uid === uid && hit.ver === ver) return hit.val;
   const val = make();
   if (m.size > 24) m.delete(m.keys().next().value);
-  m.set(key, { ver, val });
+  m.set(key, { uid, ver, val });
   return val;
 };
 const r6 = (n) => Math.round(n * 1e6) / 1e6;

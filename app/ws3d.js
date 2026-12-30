@@ -52,6 +52,14 @@ class CadView3D extends View3D {
     this.scene.add(this.ucsGroup);
     this.ucsKey = '';
   }
+  // the view draws the open drawing: the workspace's model, whichever tab that is (View3D sets the first one)
+  get model() { return this.ws ? this.ws.model : this.firstModel; }
+  set model(m) { this.firstModel = m; }
+  /** Another drawing, or another file in this one: nothing built from the old one is kept (the same numbers can recur). */
+  forget() {
+    this.dropCache(); this.dimCovers.clear(); this.forgetMaterials?.();
+    this.builtFor = null; this.linesKey = null; this.solidsKey = null; this.ucsKey = null; this.bb = null; this.radius = 0;
+  }
   /** The face UCS (or the one UCS Face is offering): a grid in its plane from the corner, X red, Y green, Z blue. */
   buildUcs() {
     const ws = this.ws, doc = ws.doc, k = ws.k;
@@ -206,6 +214,7 @@ export function createWorkspace3D({ root, doc, engine, host, print, submit, clos
   }, ws); } catch (e) { box.remove(); throw e; }   // 2026-11-29 (DOME.36): no WebGL: the empty 3D box must not stay behind (the caller says why)
   ws.view3d = view;
   mountMaterials3d(view, ws, host);   // MW.1670
+  ws.onDrawing = () => { view.forget(); ws.cloudChanged(); syncMenus(); };   // another drawing: its units and projection too
   view.builtFor = null;
   showChip(box, safe3d);   // MW.1278
   watchLoss(box, gl, safe3d);
@@ -368,7 +377,6 @@ export function createWorkspace3D({ root, doc, engine, host, print, submit, clos
   ws.onStyleList = () => { ownStyles(); applyStyle(); syncMenus(); };
   syncMenus();
   const hiddenBefore = new Map();
-  let first = true;
 
   ws.show = () => {
     ws.active = true;
@@ -380,7 +388,8 @@ export function createWorkspace3D({ root, doc, engine, host, print, submit, clos
       if (HIDE_IN_3D.has(g.getAttribute('aria-label'))) { hiddenBefore.set(g, g.hidden); g.hidden = true; }
     }
     view.resize();
-    if (first) { first = false; if (!ws.applySaved()) ws.view('iso'); }   // the drawing's saved 3D view (0.4 C14), else iso
+    ws.place();   // the drawing's saved 3D view (0.4 C14), else iso
+    syncMenus();
     view.invalidate();
   };
   ws.hide = () => {

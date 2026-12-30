@@ -68,10 +68,10 @@ export function docInfoOf(doc, path) {
   const triangles = () => {
     const m3 = doc.model3d;
     if (!m3 || m3.empty) return null;
-    if (memo.v !== doc.version) {
+    if (memo.of !== m3 || memo.v !== doc.version) {
       let n = 0;
       m3.walk((def) => { if (def.mesh) { n += (def.shown?.triangulate?.().tri.length || 0) / 3; return; } for (const f of def.faces.values()) n += faceTris(def, f).length; });
-      memo = { v: doc.version, tris: Math.floor(n) };
+      memo = { of: m3, v: doc.version, tris: Math.floor(n) };
     }
     return memo.tris;
   };

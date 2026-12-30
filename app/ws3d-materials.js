@@ -32,6 +32,8 @@ export function mountMaterials3d(view, ws, host) {
   };
   setMaterialColors((id) => byId.get(id)?.color ?? null);
   const redraw = () => { view.builtFor = null; view.solidsKey = null; view.extrudeKey = null; view.invalidate(); };
+  // another drawing (ws3d.js forget): a material of the same name there may show another picture
+  view.forgetMaterials = () => { for (const g of made.values()) { g.mat.dispose(); g.tex?.dispose(); } made.clear(); ids.clear(); byId.clear(); view.extrudeKey = null; };
 
   function material(key) {
     const id = key.slice(4), rec = byId.get(id);
