@@ -3,11 +3,11 @@
 // UNION, SUBTRACT and INTERSECT on mirrored solids (a negative scale): the same volumes as unmirrored ones. A mirror turns a
 // surface inside out, so its triangles are taken the other way round. Node only; run: node bin/test-cadcraft-mirrored-booleans.mjs
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 const D = new URL('../public_html/assets/apps/cadcraft/dev/', import.meta.url);
 const load = (f) => import(new URL(f, D));
 const { init } = await load('i18n.js');
-init({ strings: JSON.parse(fs.readFileSync(new URL('lang/en.json', D), 'utf8')) });
+const { default: strings } = await import(new URL('lang/en.json', D), { with: { type: 'json' } });
+init({ strings });
 const M3 = await load('model3d.js');
 const V = await load('m3d/vec.js');
 const B = await load('boolean3d.js');
