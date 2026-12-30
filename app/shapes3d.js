@@ -8,13 +8,16 @@
  *                                             null when an edge would turn round (the taper is too steep for the shape)
  *   makeTapered(model, ring, z0, h, angle)  → instance id: the top inset by h·tan(angle) (angle in radians, + = inward)
  *   makeRevolved(model, ring, a, b, angle)  → instance id: the ring turned about the axis a→b ([x, y]) by angle (radians;
- *                                             2π = all the way round), 48 steps a turn; the ring may touch the axis, not cross it
+ *                                             2π = all the way round, no more), 48 steps a turn; the ring may touch the axis,
+ *                                             not cross it. Its volume is the true one, not the steps' (profile = {area, x, y},
+ *                                             the shape's curves, when the ring only follows them with chords)
  *   makeSwept(model, ring, path, closed)    → instance id: the ring stood up across the path (its x across, y up, its
  *                                             centroid on the path), corners mitered; path = [[x, y], …], closed = a loop
  * Each throws Error with a plain message when the shape cannot be made, and leaves the model as it was.
  */
 import { meshDef, solidInfo } from './m3d/model.js';
 import { translation } from './m3d/vec.js';
+import { shapeSig } from './curves/round.js';
 import { t } from './i18n.js';
 import { cross3 as cross, dot3 as dot } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { ringArea as area2 } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
@@ -73,9 +76,10 @@ export function makeTapered(model, ring, z0, h, angle, name = 'Extrusion') {
   return place(model, polys, [ox, oy, z0], name, t('cmd.shape3d.what.taper'));
 }
 
-export function makeRevolved(model, ring, a, b, angle = TAU, name = 'Revolution') {
+export function makeRevolved(model, ring, a, b, angle = TAU, name = 'Revolution', profile = null) {
   const ax = [b[0] - a[0], b[1] - a[1], 0], L = Math.hypot(ax[0], ax[1]);
   if (!(L > 1e-9)) throw new Error(t('cmd.shape3d.axis'));
+  if (!(Math.abs(angle) <= TAU + 1e-9)) throw new Error(t('cmd.shape3d.angle.range'));   // more would run into itself
   const u = [ax[0] / L, ax[1] / L, 0];
   const r = ccw(ring);
   // the ring on one side of the axis (touching it is fine)
@@ -97,7 +101,18 @@ export function makeRevolved(model, ring, a, b, angle = TAU, name = 'Revolution'
     for (let i = 0; i < r.length; i++) { const j = (i + 1) % r.length; polys.push([R0[i], R0[j], R1[j], R1[i]]); }
   }
   if (!full) { polys.push(rings[0].slice().reverse()); polys.push(rings[rings.length - 1]); }
-  return place(model, polys, [a[0], a[1], 0], name, t('cmd.shape3d.what.revolve'));
+  const iid = place(model, polys, [a[0], a[1], 0], name, t('cmd.shape3d.what.revolve'));
+  // The flat steps measure small, so the true volume is kept with the shape (curves/round.js; a moved corner drops it).
+  // Pappus: the angle × the profile's first moment about the axis, its area × how far its centre is from it.
+  let moment = 0;
+  if (profile) moment = profile.area * (u[0] * (profile.y - a[1]) - u[1] * (profile.x - a[0]));
+  else for (let i = 0; i < r.length; i++) {   // straight sides: the ring is the profile
+    const j = (i + 1) % r.length;
+    moment += ((r[i][0] - a[0]) * (r[j][1] - a[1]) - (r[j][0] - a[0]) * (r[i][1] - a[1])) * (side[i] + side[j]) / 6;
+  }
+  const def = model.def(model.root.insts.get(iid).def);
+  def.exactCut = { v: Math.abs(angle * moment), sig: shapeSig(def) };
+  return iid;
 }
 
 export function makeSwept(model, ring, path, closed = false, name = 'Sweep') {

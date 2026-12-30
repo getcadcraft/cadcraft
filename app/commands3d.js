@@ -22,7 +22,7 @@
  */
 
 import { mmul } from './m3d/vec.js';   // MW.1528
-import { outline2d, makePrism, makeBox, makeCylinder, makeWedge, solidsOf, STYLES } from './model3d.js';
+import { outline2d, trueProfile, makePrism, makeBox, makeCylinder, makeWedge, solidsOf, STYLES } from './model3d.js';
 import { t } from './i18n.js';
 import { makeTapered, makeRevolved, makeSwept } from './shapes3d.js';
 import * as G from './geom.js';
@@ -142,7 +142,7 @@ export function install3d(def, opt, lookup) {
       const e = c.doc.get(id);
       if (!e) continue;
       const o = outline2d(e);
-      if (o.error) c.print(o.error); else shapes.push({ id, ring: o.pts });
+      if (o.error) c.print(o.error); else shapes.push({ id, ring: o.pts, e });
     }
     if (!shapes.length) { if (set.size) c.print(t('cmd.shape3d.none')); return null; }
     if (!c.doc.inModel) { c.print(t('cmd.shape3d.model')); return null; }
@@ -206,15 +206,20 @@ export function install3d(def, opt, lookup) {
       c.preview(null);
       if (!b) return;
     }
-    const ang = await c.angle(t('cmd.revolve.angle'), { base: a, default: 2 * Math.PI });
-    if (ang === null || ang === undefined) return;
-    const th = Math.abs(ang) < 1e-9 ? 2 * Math.PI : ang;
+    let th;
+    for (;;) {
+      const v = await c.angle(t('cmd.revolve.angle'), { base: a, none: true });   // the words say <360> themselves
+      th = v === null || Math.abs(v) < 1e-9 ? 2 * Math.PI : v;   // Enter or 0: all the way round
+      if (Math.abs(th) <= 2 * Math.PI + 1e-9) break;
+      c.print(t('cmd.shape3d.angle.range'));
+    }
     const m3 = c.doc.model3d, k = m3.k, del = !!c.doc.current.delobj;
     const made = [], failed = [];
     c.doc.change('REVOLVE', () => {
       m3.change('Revolve', (m) => {
         for (const s of shapes) {
-          try { made.push({ id: s.id, iid: makeRevolved(m, s.ring.map(([x, y]) => [x * k, y * k]), [a.x * k, a.y * k], [b.x * k, b.y * k], th) }); } catch (err) { failed.push(err.message); }
+          const p = trueProfile(s.e);   // the circle, ellipse or arcs as curves (as picked, like the ring): the volume is theirs, not the chords'
+          try { made.push({ id: s.id, iid: makeRevolved(m, s.ring.map(([x, y]) => [x * k, y * k]), [a.x * k, a.y * k], [b.x * k, b.y * k], th, undefined, p && { area: p.area * k * k, x: p.x * k, y: p.y * k }) }); } catch (err) { failed.push(err.message); }
         }
       });
       if (del) for (const s of made) c.doc.remove(s.id);
