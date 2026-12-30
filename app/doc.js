@@ -523,8 +523,9 @@ export class Doc {
     else if (v) op.map.set(op.id, v); else op.map.delete(op.id);
   }
   rollback(ops) {
-    let back = null;
-    for (let i = ops.length - 1; i >= 0; i--) { const op = ops[i]; this.apply(op, false); if (op.prev !== undefined && op.after === null && op.before) (back ||= []).push(op); }   // ORS.4
+    let back = null, i = ops.length - 1;
+    try { for (; i >= 0; i--) { const op = ops[i]; this.apply(op, false); if (op.prev !== undefined && op.after === null && op.before) (back ||= []).push(op); } }   // ORS.4
+    catch (err) { while (++i < ops.length) this.apply(ops[i], true); throw err; }   // all of a step or none of it
     if (back) this.placeRestored(back);
   }
 
@@ -544,7 +545,7 @@ export class Doc {
     if (top?.wall) { this.note(top.wall); return null; }   // MW.1335: a step Undo does not pass (a linked drawing edited in place and written)
     const step = this.undoStack.pop();
     if (!step) return null;
-    this.rollback(step.ops);
+    try { this.rollback(step.ops); } catch (err) { this.undoStack.push(step); throw err; }   // a failed Undo uses up no step
     this.redoStack.push(step);
     this.liveHook?.undone(step, 'undo');
     this.afterHistory(step);
@@ -554,7 +555,9 @@ export class Doc {
     if (this.liveHook) { const r = this.liveHook.undo('redo'); if (r !== undefined) return r; }
     const step = this.redoStack.pop();
     if (!step) return null;
-    for (const op of step.ops) this.apply(op, true);
+    let done = 0;
+    try { for (; done < step.ops.length; done++) this.apply(step.ops[done], true); }
+    catch (err) { while (done--) this.apply(step.ops[done], false); this.redoStack.push(step); throw err; }
     this.undoStack.push(step);
     this.liveHook?.undone(step, 'redo');
     this.afterHistory(step);

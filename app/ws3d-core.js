@@ -108,6 +108,7 @@ export class Workspace3D {
     this.tools = new Tools(th);
     this.tools.collide = false;
     this.model.onRecord = () => { this.recorded = true; };
+    this.model.onRefuse = () => { this.refusedSel = [...th.sel]; };   // before the tool selects its copies (model3d.js commit)
     this.recorded = false;
     this.tip = '';
     this.style = { ...STYLES[this.styleKey] };
@@ -216,7 +217,12 @@ export class Workspace3D {
       const s = pick(this.th.scene(), this.cam, ev.x, ev.y, { path: [] });
       if (s && s.t === 'i') { this.th.path = [s.id]; this.th.sel = []; this.openedForPush = true; }
     }
-    T.down(ev);
+    try { T.down(ev); }
+    catch (err) {   // a double-click that repeats a push past the reach (model3d.js change): nothing changed, so say why
+      if (err.message !== this.model.tooLarge()) throw err;
+      this.doc.note(err.message);
+      this.changed();
+    }
     this.check();
   }
   move(ev) {
@@ -239,6 +245,8 @@ export class Workspace3D {
 
   /** A tool made its edit and is idle again: tell the waiting prompt (the command that drives it ends or goes on). */
   check() {
+    // a refused edit: the copies are gone, so nothing to repeat as an array, and what was selected before stays selected
+    if (this.refusedSel) { this.tools.lastCopy = null; this.th.setSel(this.refusedSel); this.refusedSel = null; }
     if (!this.recorded || this.tools.tool.busy) return;
     this.recorded = false;
     this.done = true;
@@ -579,7 +587,11 @@ export class Workspace3D {
       if (!c) { this.host.print(t('ws3d-core.select_what_rotate_first')); return false; }
       t.startAt(c, ev);
     }
-    const ok = T.value(angle ? s : convertLengths(s, units));
+    // "3x" and "/3" take the last copy back before making the array: one that is refused (too large) leaves that copy
+    const was = T.lastCopy ? this.model.snapshot() : null, sel = [...this.th.sel];
+    let ok;
+    try { ok = T.value(angle ? s : convertLengths(s, units)); }
+    catch (err) { if (was !== null && this.model.snapshot() !== was) { this.doc.redo(); this.th.setSel(sel); } throw err; }
     if (ok) this.check();
     return ok;
   }
