@@ -26,6 +26,7 @@ import {
   breakCuts, manualCut, withBreaks, withoutBreaks, withJog, withoutJog, withInspection, withoutInspection,
   overrideVar, overridePatch, withOverride, withStyle, centerMarkLines, centerLineOf,
 } from './dims-ors.js';
+import { rimAt, featureAt } from './dims-solid.js';   // MW.1528
 import { reassociate, disassociate, linkCount, hostAt, tieToBlocks, installDimAssoc } from './dims-assoc.js';
 
 const def = commandRegistry.add, opt = commandRegistry.option;
@@ -282,17 +283,22 @@ def('DIMREASSOCIATE', ['DRE', 'DIMREASSOC'], async (c) => {
     const radial = ['radius', 'diameter', 'jogged', 'arc'].includes(d0.kind);
     const picks = {};
     if (radial) {
-      const pick = await c.entity(t('dimx.assoc.curve'), { none: true });
+      // MW.1528: no object under the pointer: the round edge of a 3D solid there
+      const pick = await c.entity(t('dimx.assoc.curve'), { none: true, miss: (p, tol) => { const solid = d0.kind !== 'arc' && c.doc.space === c.doc.model ? rimAt(c.doc, p, tol, p.z) : null; return solid ? { solid } : null; } });
       if (!pick) continue;
-      const host = c.doc.get(pick.id);
-      if (!host || (host.type !== 'circle' && host.type !== 'arc')) { c.print(t('dimx.assoc.curve.only')); continue; }
-      picks.o = { id: host.id };
+      if (pick.solid) picks.o = { solid: pick.solid.link };
+      else {
+        const host = c.doc.get(pick.id);
+        if (!host || (host.type !== 'circle' && host.type !== 'arc')) { c.print(t('dimx.assoc.curve.only')); continue; }
+        picks.o = { id: host.id };
+      }
     } else {
       for (const key of ['p1', 'p2', 'c']) {
         if (!d0[key] || (key === 'c' && d0.kind === 'ordinate')) continue;
         const p = await c.point(t(KEY_PROMPT[key]), { none: true, base: d0[key] });
         if (!p || p.option) continue;   // Enter keeps this point as it is
-        const h = hostAt(c.doc, p, d0.id);
+        let h = hostAt(c.doc, p, d0.id);
+        if (!h && c.doc.space === c.doc.model) { const solid = featureAt(c.doc, p, p.z); if (solid) h = { solid }; }   // MW.1528
         if (!h) { c.print(t('dimx.assoc.nohost')); continue; }
         picks[key] = h;
       }

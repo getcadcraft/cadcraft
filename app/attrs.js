@@ -12,24 +12,39 @@
  * `tag`) and call resolveAttribs() once every block is known; it turns them into attrs/attloc.
  */
 
+import { hasFormatting } from './mtext.js';
 import { insertMatrix, mInverse, txEntity, normAngle, normTag, attrTexts, attdefHidden } from './geom.js';
 
 export { normTag };
 
 /** An attribute definition from a text-shaped entity (block coordinates). */
-export function attdef(t, { tag, prompt = '', def = '', invisible = false, constant = false, preset = false } = {}) {
+export function attdef(t, { tag, prompt = '', def = '', invisible = false, constant = false, preset = false, ml = false, ww = 0, ls = 0 } = {}) {
   const d = {
-    tag: normTag(tag), prompt: String(prompt ?? ''), def: oneLine(def),
+    tag: normTag(tag), prompt: String(prompt ?? ''), def: ml ? String(def ?? '') : oneLine(def),
     x: +t.x || 0, y: +t.y || 0, h: t.h > 0 ? +t.h : 2.5, rot: t.rot || 0, ha: t.ha || 'left', va: t.va || 'baseline', wf: t.wf || 1,
     layer: t.layer ?? '0', color: t.color ?? null,
   };
   if (invisible) d.invisible = true;
   if (constant) d.constant = true;
   if (preset) d.preset = true;
+  if (ml) { d.ml = true; if (ww > 0) d.ww = +ww; if (ls > 0 && ls !== 1) d.ls = +ls; }   // MW.1462: a multiline attribute
   return d;
 }
 
-/** Attribute values are one line of text. */
+/**
+ * MW.1462: a multiline attribute (def.ml) holds its line breaks (or, with format codes, the MTEXT string). A file holds one
+ * line: the breaks are written \P (a typed backslash \\), and CadCraft's mark on the definition says to read them back.
+ */
+export const mlOut = (v) => { const s = String(v ?? ''); return (hasFormatting(s) ? s : s.replace(/\\/g, '\\\\')).replace(/\r?\n/g, '\\P'); };
+export const mlIn = (v) => { const s = String(v ?? ''); return hasFormatting(s) ? s : s.replace(/\\(\\|P)/g, (_, c) => (c === 'P' ? '\n' : '\\')); };
+/** The mark on a multiline definition in a file, and reading it back: 'ATTML:<wrap width>;<line spacing>'. */
+export const mlMark = (d) => 'ATTML:' + (d.ww > 0 ? d.ww : 0) + ';' + (d.ls > 0 ? d.ls : 1);
+export function mlRead(strings) {
+  const m = (strings || []).map((s) => /^ATTML:([\d.eE+-]+);([\d.eE+-]+)$/.exec(String(s))).find(Boolean);
+  return m ? { ml: true, ww: parseFloat(m[1]) || 0, ls: parseFloat(m[2]) || 0 } : null;
+}
+
+/** Other attribute values are one line of text. */
 export const oneLine = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ');
 
 /** The values a new reference starts with: each variable definition's default. */
@@ -48,7 +63,7 @@ export function attrRows(e, blk) {
   (blk?.attdefs || []).forEach((d, j) => {
     seen.add(d.tag);
     if (!d.constant && !has(d.tag)) return;
-    rows.push({ tag: d.tag, value: d.constant ? d.def : String(vals[d.tag] ?? ''), prompt: d.prompt, invisible: !!(e.attloc?.[d.tag]?.invisible ?? d.invisible), constant: !!d.constant, preset: !!d.preset,
+    rows.push({ tag: d.tag, value: d.constant ? d.def : String(vals[d.tag] ?? ''), ...(d.ml ? { ml: true } : {}), prompt: d.prompt, invisible: !!(e.attloc?.[d.tag]?.invisible ?? d.invisible), constant: !!d.constant, preset: !!d.preset,
       ...(attdefHidden(blk, j) ? { hidden: true } : {}) });   // its visibility state hides it (the value is kept)
   });
   for (const tag of Object.keys(vals)) if (!seen.has(tag)) rows.push({ tag, value: String(vals[tag] ?? ''), prompt: '', invisible: !!e.attloc?.[tag]?.invisible, constant: false, preset: false, undefinedTag: true });
@@ -72,7 +87,7 @@ export function resolveAttribs(lists, blocks) {
       for (const a of raw) {
         const tag = normTag(a.tag);
         if (!tag || Object.prototype.hasOwnProperty.call(attrs, tag)) continue;
-        attrs[tag] = oneLine(a.s);
+        attrs[tag] = blk?.attdefs?.find((x) => x.tag === tag)?.ml ? mlIn(a.s) : oneLine(a.s);
         const local = inv ? txEntity({ ...a, type: 'text' }, inv) : null;
         const d = blk?.attdefs?.find((x) => x.tag === tag);
         if (local && d && sameSpot(local, d, !!a.invisible)) continue;
@@ -98,8 +113,15 @@ function sameSpot(t, d, invisible) {
 export function worldAttribs(e, blk) {
   const m = insertMatrix(e, blk);
   const constant = new Set((blk.attdefs || []).filter((d) => d.constant).map((d) => d.tag));
-  return attrTexts({ ...e, attrs: nonConstant(e, blk) }, blk, true).filter((t) => !constant.has(t.tag))
+  return attrTexts({ ...e, attrs: nonConstant(e, blk) }, blk, true).concat(unplaced(e, blk)).filter((t) => !constant.has(t.tag))
     .map((t) => ({ ...txEntity(t, m), tag: t.tag, invisible: !!t.invisible, ...(t.hidden ? { hidden: true } : {}) }));
+}
+/** Values with no definition and no place of their own (a tag a command, add-on or script put on the reference) are saved too,
+ *  as hidden attributes at the block's base point: a file holds an attribute's value only as a text somewhere. */
+function unplaced(e, blk) {
+  const defined = new Set((blk.attdefs || []).map((d) => d.tag));
+  return Object.keys(e.attrs || {}).filter((tag) => !defined.has(tag) && !e.attloc?.[tag])
+    .map((tag) => ({ type: 'text', layer: '0', color: null, x: +blk.base?.x || 0, y: +blk.base?.y || 0, h: 2.5, rot: 0, ha: 'left', va: 'baseline', wf: 1, s: String(e.attrs[tag] ?? ''), tag, invisible: true }));
 }
 function nonConstant(e, blk) {
   const out = { ...(e.attrs || {}) };

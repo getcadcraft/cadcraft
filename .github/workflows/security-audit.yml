@@ -26,8 +26,14 @@ jobs:
           git init -q . && git remote add origin "https://github.com/${{ github.repository }}.git"
           git fetch -q --no-tags origin "${{ github.event.pull_request.base.sha }}"
           git fetch -q --no-tags origin "pull/${{ github.event.pull_request.number }}/head"
-          git diff --no-color --unified=0 "${{ github.event.pull_request.base.sha }}" FETCH_HEAD > /tmp/pr.diff
-          git diff --name-status "${{ github.event.pull_request.base.sha }}" FETCH_HEAD > /tmp/pr.files
+          # Issue forms are text GitHub shows, never code: they do not need the "build and CI files" stop, and they may link
+          # to our own site. Everything else in them is still scanned (another address, for example, still fails).
+          base="${{ github.event.pull_request.base.sha }}"
+          forms=':(glob).github/ISSUE_TEMPLATE/*.yml'; rest=':(exclude,glob).github/ISSUE_TEMPLATE/*.yml'
+          git diff --no-color --no-renames --unified=0 "$base" FETCH_HEAD -- . "$rest" > /tmp/pr.diff
+          git diff --no-color --no-renames --unified=0 "$base" FETCH_HEAD -- "$forms" \
+            | sed -E 's#https://getcadcraft\.com(/[A-Za-z0-9/_-]*)?($|[])" ])#\2#g' >> /tmp/pr.diff
+          git diff --no-renames --name-status "$base" FETCH_HEAD -- . "$rest" > /tmp/pr.files
       - name: Scan
         run: |
           fail=0

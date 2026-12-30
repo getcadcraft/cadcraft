@@ -6,9 +6,12 @@
  */
 import { colorButton } from './color-dialog.js';
 import { linetypeNames, LINEWEIGHTS, ltLabel, lwLabel } from './linetypes.js';
-import { OVERRIDE_KEYS, overrideOf, setOverride, clearOverrides, countOverrides, parseOverride } from './vplayer-ovr.js';
+import { is3dViewport } from './viewport3d.js';
+import { OVERRIDE_KEYS, SOLID_KEYS, overrideOf, setOverride, clearOverrides, countOverrides, parseOverride } from './vplayer-ovr.js';
 
-const NAME_KEY = { color: 'vp.ovr.color', lt: 'vp.ovr.lt', lw: 'vp.ovr.lw', tr: 'vp.ovr.tr' };
+const NAME_KEY = { color: 'vp.ovr.color', lt: 'vp.ovr.lt', lw: 'vp.ovr.lw', tr: 'vp.ovr.tr', hcolor: 'vp.ovr.hcolor', hlt: 'vp.ovr.hlt' };
+/** The cells a viewport has: a 3D view of a drawing with solids also sets their hidden edges (MW.1373). */
+export const keysFor = (doc, vp) => (is3dViewport(vp) && doc.model3d && !doc.model3d.empty ? [...OVERRIDE_KEYS, ...SOLID_KEYS] : OVERRIDE_KEYS);
 
 /** A string that changes whenever the viewport's overrides do (the Layers panel's redraw key). */
 export const overrideStamp = (vp) => (vp?.lov ? JSON.stringify(vp.lov) : '');
@@ -64,7 +67,21 @@ export function overrideCells({ doc, el, t, vctx, layer, say }) {
       return i;
     },
   };
-  return OVERRIDE_KEYS.map((key) => {
+  control.hcolor = () => {
+    const b = colorButton({ value: rec.hcolor ?? rec.color ?? layer.color, label: label('hcolor'), doc, dataset: { vpo: 'hcolor' } });
+    b.addEventListener('change', () => { const v = b.colorValue; if (v !== null && v !== 0) set('hcolor', v); });
+    return b;
+  };
+  control.hlt = () => {
+    const cur = rec.hlt || 'HIDDEN';
+    const names = linetypeNames(doc);
+    if (!names.some((n) => n.toUpperCase() === cur.toUpperCase())) names.push(cur);
+    const s = el('select', { className: 'cc-select cc-vpo-sel', 'aria-label': label('hlt'), title: label('hlt'), dataset: { vpo: 'hlt' } },
+      ...names.map((n) => el('option', { value: n, selected: n.toUpperCase() === cur.toUpperCase() }, ltLabel(n))));
+    s.addEventListener('change', () => set('hlt', s.value));
+    return s;
+  };
+  return keysFor(doc, vctx.map.get(vctx.vp.id) || vctx.vp).map((key) => {
     const on = rec[key] !== undefined && rec[key] !== null;
     const words = on ? t('vp.ovr.clear_one', { what: t(NAME_KEY[key]), name: layer.name }) : '';
     const x = on ? el('button', { type: 'button', className: 'cc-vpo-x', title: words, 'aria-label': words, dataset: { vpoClear: key }, onclick: () => set(key, null) }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' })) : null;   // i18n-ignore: icon class

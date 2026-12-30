@@ -1,9 +1,9 @@
 ---
 title: Pictures in a drawing
-summary: Place a PNG, JPEG, BMP, GIF or TIFF picture, clip it to a rectangle or a polygon, show the pictures a DWG uses, and plot them sharp.
+summary: Place a PNG, JPEG, BMP, GIF, TIFF, JPEG 2000 or layered .psd picture, clip it to a rectangle or a polygon, show the pictures a DWG uses, and plot them sharp.
 section: tasks
 order: 87
-keywords: pastearea, parea, copy area, copied area, markupcraft, true size, real size, overlay, ole, ole2frame, embedded object, paste picture, paste screenshot, ctrl+v, clipboard image, screenshot, picture, image, imageattach, iat, image, imageclip, clip, png, jpeg, jpg, logo, photo, raster, imagedef, xref, plot, pdf, resolution
+keywords: large tiff, tiled tiff, bigtiff, big picture, orthophoto, imagecache, memory, psd, psb, layered picture, layers, blend mode, opacity, psdout, save as psd, pastearea, parea, copy area, copied area, markupcraft, true size, real size, overlay, ole, ole2frame, embedded object, paste picture, paste screenshot, ctrl+v, clipboard image, screenshot, picture, image, imageattach, iat, image, imageclip, clip, png, jpeg, jpg, logo, photo, raster, imagedef, xref, plot, pdf, resolution, jpeg 2000, jp2, j2k, jpx, geojp2, world file, at its location, embed
 ---
 
 ## What you will make
@@ -19,9 +19,39 @@ A company logo placed in a title block, clipped to the part you want, and a PDF 
 
 The picture is one object: select it by its frame, and move, copy, rotate, scale or erase it like any block.
 
+To use a picture that another drawing places, see [Content from a drawing](topic:content-from-a-drawing).
+
 :::note
 The picture file stays with the drawing while it is open. A saved DWG names the file, as other programs do; it does not hold the pixels. Keep the picture next to the drawing.
 :::
+
+## JPEG 2000 pictures
+
+{{cmd:IMAGEATTACH}} takes JPEG 2000 files (`.jp2`, `.j2k`, `.jpx`) of up to 256 MB: color and grayscale, 8 or 16 bits (16 is shown as 8). A color picture keeps its see-through parts; a gray picture with a see-through channel is not read and stays a frame. You can also drop one on the drawing. {{cmd:IMAGE}} and the list of missing files take them too.
+
+1. Type {{cmd:IMAGEATTACH}} and choose the file. If it has a world file (`.j2w`, `.jpw` or `.wld`) and a `.prj`, choose them in the same window.
+2. Choose `Link` (the drawing names the file, as for other pictures) or `Embed` (the picture is kept inside the drawing, so no file is needed to see it again). An embedded picture holds the decoded pixels, at most 9 million of them; a larger one is made smaller, and see-through parts become white. The original file is not kept inside. A picture whose pixels are not square, or that is placed mirrored, stays linked.
+3. If the file carries its place on the map, choose `At its location` or `Pick`. Otherwise give the corner, the width and the angle.
+
+**At its location** reads the place from the file's georeferencing (GeoJP2), else from the world file, else from a map grid written inside the file. The corner, size and turn go through the drawing's map position (see [Map layers under the drawing](topic:map-layers)), so a meter drawing and a millimeter drawing both get true sizes. A file in another coordinate system has its corners converted. If the drawing has no map position, the file's coordinates are taken as drawing units. A file that does not name its coordinate system is taken to be in the drawing's. A `.prj` counts only together with a world file. A slanted (sheared) place, or a conversion that would bend the picture, is refused and you pick the place instead.
+
+**Very large files.** A picture of more than 64 million pixels is shown at a reduced resolution, each step halving both sides. The command line and Properties give the true and the shown size; the drawing keeps the true size. This needs smaller copies inside the file, which most JPEG 2000 files have.
+
+A file that cannot be decoded stays a frame, and the command line and Properties say why. Saved as DWG or DXF, a linked picture keeps its `.jp2` name and place; other programs need their own JPEG 2000 reader to show it.
+
+## Large TIFF pictures
+
+A TIFF of more than 40 million pixels, or one stored in tiles with smaller copies of itself inside, is read by its tiles. It attaches without being read whole, and you use it like any picture: move, turn, clip, fade, adjust, snap to its frame and plot it.
+
+- **On screen** only the part you see is read, at the detail the zoom needs. While more detail is on its way you see a coarser version of the picture, so panning never waits.
+- **In a plot** (PDF, SVG, PNG and the other picture files) only the plotted window is read, at the plot's dots per inch on the paper and never finer than the file. A PDF with {{ui:Pictures}} left at full resolution uses 300 dpi for these pictures.
+- **Smaller copies** inside the file (often called overviews or a pyramid) are used when the zoom or the plot is coarse. A file without them works too: CadCraft averages the pixels as it reads them, so the first far-out view takes longer.
+- **Memory.** Read tiles are kept up to a limit, 256 MB to begin with. Type {{cmd:IMAGECACHE}} to set it from 64 to 4096 MB; a higher limit re-reads less and uses more of your computer's memory. It is a setting of this browser, not of the drawing.
+- **What is held.** A file you pick that is over 64 MB stays on your disk and is read piece by piece. A picture CadCraft gets as a whole (found in a folder you chose, or a smaller file) is held in memory as the packed file it is, not as its pixels.
+
+TIFF forms CadCraft reads: strips or tiles; uncompressed, PackBits, LZW, CCITT Group 4 and baseline JPEG; 64-bit offsets (BigTIFF); separate color planes; several pages (the first is shown). It refuses the old JPEG form, progressive JPEG, Group 3 fax, CMYK and Deflate: save those again with LZW or JPEG compression.
+
+Saving a DWG or DXF names the picture's file and never re-encodes it. {{cmd:PSDOUT}} leaves out a picture that is too large to hold whole (over 100 million pixels).
 
 ## Paste a screenshot or a copied picture
 
@@ -63,7 +93,7 @@ When you open such a drawing, CadCraft lists the missing picture files by name a
 1. Type {{cmd:IMAGE}} (or `IM`). The command line lists each picture file and whether it shows.
 2. Choose `Files` or `Folder`, then pick them. A file whose name contains the one the drawing names also counts, because exports often add a project prefix.
 
-A picture in JPEG 2000, PCX, TGA, MrSID or another format CadCraft does not read stays a frame, and the list says so: save it as PNG or JPEG under the same name and give CadCraft that file. In Studio, a picture file next to the drawing in a folder you have already given Studio is found by itself.
+A picture in PCX, TGA, MrSID or another format CadCraft does not read stays a frame, and the list says so: save it as PNG or JPEG under the same name and give CadCraft that file. In Studio, a picture file next to the drawing in a folder you have already given Studio is found by itself.
 
 In a PDF, SVG or PNG the pictures print at the place they have on screen. If a picture's file cannot be read as a picture, the PDF says so after it is made.
 
@@ -93,6 +123,38 @@ With one or more pictures selected, the {{ui:Properties}} panel has an **Adjust 
 A picture with an adjustment is plotted to PDF as you see it on screen (it is stored again with the colors changed); a picture without one is plotted exactly as before. A picture with an adjustment keeps it when clipped, see-through or pasted.
 
 In a saved DXF, 2000 and later writes the picture with its settings as a DWG does; R12 has no pictures and saves the frame only. The same five settings work on what a sheet viewport shows: see [Set up a sheet with a title block and viewports](topic:sheets-and-viewports). Curves, levels and sharpening are not part of this. PDF underlays keep their own Fade and Contrast.
+
+## Layered picture files
+
+{{ui:Open}}, {{cmd:IMAGEATTACH}} and dropping a file on the drawing take layered picture files (`.psd`, and `.psb`, the large form). Every layer becomes a picture of its own on the current layer for pictures, stacked in the file's order, in its place on the page, with its name, opacity, blend mode and visibility. The page is as large as the file's resolution says (a 1440 pixel page at 144 pixels per inch is 254 mm wide).
+
+1. Open or drop the file. With more than one layer CadCraft asks: **A picture per layer** (the usual answer) or **One picture** (the file as it looks, flattened). {{cmd:IMAGEATTACH}} asks the same, then the lower-left corner, the width of the page and the angle.
+2. {{ui:Open}} puts it in a drawing of its own; a file dropped on the drawing lands with its lower-left corner where you dropped it.
+3. The history says what did not come across as it was.
+
+Select a picture and the {{ui:Properties}} panel has a **Picture layer** part: **Name**, **Opacity %**, **Blend mode** and **Visible**. A hidden layer shows only a faint frame, so you can select it and show it again; it is not plotted. Folders in the file become groups (spaces and some signs in their names become `_`), so a click selects a whole folder; {{cmd:PICKSTYLE}} turns that off.
+
+| In the file | In the drawing |
+|---|---|
+| Opacity | The picture's see-through value (also **Fade** in Adjust picture) |
+| Multiply, Screen, Overlay, Darken, Lighten, Color dodge, Color burn, Hard light, Soft light, Difference, Exclusion, Hue, Saturation, Color, Luminosity | Drawn on screen, in the PDF, SVG and PNG |
+| Linear dodge | Drawn on screen and in PNG; plotted to PDF and SVG as Normal |
+| Other blend modes | Kept and saved; drawn and plotted as Normal (the history lists them) |
+| Layer mask | Applied to the picture |
+| Folder opacity or visibility | Applied to the pictures in the folder |
+| Adjustment and fill layers, layer effects, clipping to the layer below, a folder's blend mode | Not applied (the history says so) |
+| Text and shape layers | As the picture stored for them |
+| 16 and 32 bit, gray, indexed, CMYK and Lab files | Converted to 8-bit RGB, without color profiles |
+
+The pictures of one file may hold up to 120 million pixels in all; a larger file is refused. A damaged or cut file is refused too, and nothing is brought in.
+
+### Save as .psd
+
+Type {{cmd:PSDOUT}}, or choose {{ui:View}} › {{ui:More}} › {{ui:Save as .psd}}. The selected pictures (all the pictures, when none is selected) are written in draw order as the layers of one 8-bit RGB file, with their names, opacity, blend modes, visibility and groups, and the flattened picture other programs preview. The page is the one the layers came from, else the space the pictures cover, at the finest resolution among them. A turned, scaled or clipped picture is drawn into its layer as it looks; a picture's brightness, contrast, saturation and hue are written into its pixels. Lines, text and other objects are not part of the file. A page over 40 million pixels is made smaller; a side over 30,000 pixels writes a `.psb`.
+
+:::note
+A saved DWG or DXF names each picture's file and does not hold the pixels, so saving also saves every layer as its own PNG next to the drawing. Keep them together.
+:::
 
 ## Plot pictures
 

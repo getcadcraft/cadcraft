@@ -17,6 +17,10 @@ export async function workerRunner(session) {
   let w = null, booting = null, seq = 0, quiet = false;
   const runs = new Map();
   const cad = session.cad;
+  // Loading the applications again into a new worker (after a stop) restores their definitions only: the drawing and the
+  // person are not touched, so (command …) and the prompts answer nil. Only these read the drawing through.
+  const REPLAY_READS = new Set(['getvar', 'trans', 'handle', 'find', 'entget', 'entlast', 'entnext', 'handent', 'tableList', 'tblnext', 'tblsearch', 'tblobjname', 'textbox', 'spaceName', 'drawingKey', 'layoutNames', 'getcname', 'xdroom', 'curve']);
+  let booted = false, muted = 0;   // the first worker has nothing to restore (s-3251: a replay there ran the loading file twice)
 
   async function boot() {
     const urls = await blobModules('lisp/worker.js');
@@ -29,10 +33,11 @@ export async function workerRunner(session) {
     worker.addEventListener('message', (e) => onMessage(worker, e.data || {}));
     worker.postMessage({ t: 'init', catalog: catalog() });
     w = worker;
-    // a new worker after a stop: the session's applications again, without their output
-    quiet = true;
+    if (!booted) { booted = true; return worker; }
+    // a new worker after a stop: the session's applications again, without their output (not the one about to load)
+    quiet = true; muted = 0;
     try {
-      for (const f of session.loaded.values()) await send(f.kind === 'dcl' ? { op: 'putFile', name: f.name, text: f.text } : { op: 'load', name: f.name, text: f.text });
+      for (const f of [...session.loaded.values()].filter((x) => x.name !== session.loading && !x.noReplay)) await send(f.kind === 'dcl' ? { op: 'putFile', name: f.name, text: f.text } : { op: 'load', name: f.name, text: f.text });
       await send({ op: 'unreact' });   // MW.789: a stopped worker's reactors are gone, also those a file's load adds again
     } finally { quiet = false; }
     return worker;
@@ -47,6 +52,11 @@ export async function workerRunner(session) {
     if (m.t === 'call') {
       let value = null, error = null;
       try {
+        if (quiet && !REPLAY_READS.has(m.method)) {
+          if (++muted > 10000) throw new Error('Function cancelled');   // a file that loops on a prompt
+          worker.postMessage({ t: 'reply', id: m.id, value: null });
+          return;
+        }
         const fn = cad[m.method];
         value = typeof fn === 'function' ? await fn.apply(cad, m.args || []) : null;
       } catch (err) { error = { message: String(err?.message || err), cancel: !!(err && (err.name === 'Cancel' || err.cancel || err.message === 'Cancel')) }; }
@@ -74,6 +84,8 @@ export async function workerRunner(session) {
     reset: () => {},
     stop: () => {
       if (!w) return;
+      const cut = session.loading && session.loaded.get(session.loading);
+      if (cut) cut.noReplay = true;   // a file stopped while loading (a loop) must not run again in the next worker
       w.terminate();
       w = null;
       for (const [id, r] of runs) { runs.delete(id); r({ ok: false, cancel: true, error: 'Function cancelled' }); }

@@ -11,6 +11,8 @@
  *   xlinkHeader(root, parts) → "CCXLINK:{json}" · xlinkFromText(text) → { root, parts } | null (untrusted) · isXlinkBlock(name)
  *   restoreLinks(blocks, heads) puts the objects and names back (blocks = the importer's list, changed in place)
  */
+import { ifcFromRecord } from './xref.js';
+
 export const XLINK_PREFIX = 'CADCRAFT_XLINK_';
 export const isXlinkBlock = (name) => String(name || '').toUpperCase().startsWith(XLINK_PREFIX);
 export const xlinkHeader = (root, parts, links = {}) => 'CCXLINK:' + JSON.stringify({ root, parts, ...(Object.keys(links).length ? { links } : {}) });   // links: the nested ones, name → [path, state]
@@ -22,7 +24,7 @@ export function xlinkFromText(text) {
   const parts = o.parts.filter((p) => typeof p === 'string' && p.length <= 255 && p.includes('|')).slice(0, 20000);
   const links = new Map(Object.entries(o.links && typeof o.links === 'object' ? o.links : {})
     .filter(([n, v]) => parts.includes(n) && Array.isArray(v) && typeof v[0] === 'string' && typeof v[1] === 'string')
-    .map(([n, v]) => [n, { path: v[0].slice(0, 1024), link: { state: v[1].slice(0, 16) } }]));
+    .map(([n, v]) => [n, { path: v[0].slice(0, 1024), link: { state: v[1].slice(0, 16) }, ...(ifcFromRecord(v[2]) ? { ifc: ifcFromRecord(v[2]) } : {}) }]));   // MW.1364: a nested IFC link's choices
   return { root: o.root, parts, links };
 }
 

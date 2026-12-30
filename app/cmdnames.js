@@ -33,14 +33,14 @@ const UI = `
   LAYOUT:ui.new_sheet MVIEW:ui.viewport UNDO:ui.undo REDO:ui.redo COPYCLIP:ui.copy PASTECLIP:ui.paste DOOR:plan2d.toolbar.door WINDOW:plan2d.toolbar.window
   OPENING:plan2d.toolbar.opening OPENINGMODE:plan2d.toolbar.openingmode POINT:toolbar.point GRADIENT:toolbar.gradient HATCHLIB:toolbar.hatchlib
   SHAPEFILL:toolbar.shapefill CONIC:toolbar.conic XLINE:toolbar.xline RAY:toolbar.ray SKETCHLIVE:input.cmd.draw.sketchlive SKETCHFIX:input.cmd.draw.sketchfix
-  DIVIDE:toolbar.divide MEASURE:toolbar.measurealong BOUNDARY:toolbar.boundary BLEND:toolbar.blend REGION:toolbar.region DIMCONTINUE:toolbar.dimcontinue
+  DIVIDE:toolbar.divide MEASURE:toolbar.measurealong BOUNDARY:toolbar.boundary WRAPOUTLINE:toolbar.wrapoutline BLEND:toolbar.blend REGION:toolbar.region DIMCONTINUE:toolbar.dimcontinue
   DIMBASELINE:toolbar.dimbaseline DIMORDINATE:toolbar.dimordinate DIMARC:toolbar.dimarc DIMJOGGED:toolbar.dimjogged DIMJOGLINE:toolbar.dimjogline QDIM:toolbar.qdim
   DIMBREAK:toolbar.dimbreak DIMSPACE:toolbar.dimspace DIMINSPECT:toolbar.diminspect DIMOVERRIDE:toolbar.dimoverride DIMREASSOCIATE:toolbar.dimreassociate
-  DIMREBUILD:toolbar.dimrebuild DIMDISASSOCIATE:toolbar.dimdisassociate CENTERMARK:toolbar.centermark CENTERLINE:toolbar.centerline MLEADEREDIT:toolbar.mleaderedit LEADER:toolbar.leader MLEADERSTYLE:toolbar.mleaderstyle
+  DIMREBUILD:toolbar.dimrebuild DIMDISASSOCIATE:toolbar.dimdisassociate CENTERMARK:toolbar.centermark CENTERLINE:toolbar.centerline MLEADEREDIT:toolbar.mleaderedit LEADER:toolbar.leader MLEADERSTYLE:toolbar.mleaderstyle TOLERANCE:toolbar.tolerance
   MLEADERALIGN:toolbar.mleaderalign MLEADERCOLLECT:toolbar.mleadercollect OBJECTSCALE:toolbar.objectscale ANNOALLVISIBLE:toolbar.annoallvisible REVCLOUD:toolbar.revcloud
-  TXT2MTXT:toolbar.txt2mtxt TXTRECOVER:toolbar.txtrecover BREAKLINE:toolbar.breakline LEGACYTEXT:toolbar.legacytext TABLE:toolbar.table TABLEDIT:toolbar.tabledit TABLESTYLE:toolbar.tablestyle
+  TXT2MTXT:toolbar.txt2mtxt TXTRECOVER:toolbar.txtrecover BREAKLINE:toolbar.breakline LEGACYTEXT:toolbar.legacytext TABLE:toolbar.table LEGEND:toolbar.legend TABLEDIT:toolbar.tabledit TABLESTYLE:toolbar.tablestyle
   TABLEEXPORT:toolbar.tableexport TABLEPASTE:toolbar.tablepaste DATALINK:toolbar.datalink DATALINKUPDATE:toolbar.datalinkupdate FIELD:toolbar.field
-  UPDATEFIELD:toolbar.updatefield DWGPROPS:toolbar.dwgprops REDLINE:input.cmd.annotate.redline REVIEWLINK:rlink.toolbar BEDIT:toolbar.bedit BCONSTRUCTION:input.cmd.blocks.bconstruction
+  UPDATEFIELD:toolbar.updatefield DWGPROPS:toolbar.dwgprops REDLINE:input.cmd.annotate.redline REVIEWLINK:rlink.toolbar REVNOTES:rnote.toolbar BEDIT:toolbar.bedit BCONSTRUCTION:input.cmd.blocks.bconstruction
   ATTDEF:toolbar.attdef BURST:toolbar.burst NCOPY:toolbar.ncopy COUNT:toolbar.count BOMZONE:input.cmd.blocks.bomzone BOMTABLE:input.cmd.blocks.bomtable
   BOMEDIT:input.cmd.blocks.bomedit BOMUPDATE:input.cmd.blocks.bomupdate CREDITS:input.cmd.blocks.credits BOMEXPORT:input.cmd.blocks.bomexport XATTACH:toolbar.xattach
   XREFPANEL:toolbar.xref DELBLOCKS:toolbar.delblocks BLOCKSPALETTE:toolbar.blockspalette CONTENT:content.title TOOLPALETTES:toolpal.title BCONVERT:toolbar.bconvert
@@ -52,8 +52,8 @@ const UI = `
   LAYLOCKFADE:toolbar.laylockfade EDITFADE:toolbar.editfade LAYERSTATE:toolbar.layerstate UCS:toolbar.ucs UCSMAN:toolbar.ucsman UCSICON:toolbar.ucsicon TURNLEFT:toolbar.turn.left TURNRIGHT:toolbar.turn.right
   TURNWORLD:toolbar.turn.world COMPARESETTINGS:toolbar.compare HISTORY:toolbar.history MAPLAYERS:toolbar.maplayers AUTOSHEET:input.cmd.view.autosheet
   POINTCLOUDATTACH:toolbar.pcattach POINTCLOUD:toolbar.pointcloud LINKVIEWS:toolbar.linkviews TOUCHCROSSHAIR:toolbar.touchcrosshair MODELBG:toolbar.modelbg
-  ORIGINMARK:toolbar.originmark WHOHAS:toolbar.whohas ETRANSMIT:toolbar.etransmit SVGOUT:toolbar.svgout AIOUT:toolbar.aiout PREVIEWFILE:toolbar.previewfile
-  GISIMPORT:toolbar.gisimport AUDIT:toolbar.audit CHECKSTANDARDS:stds.toolbar.check STANDARDS:stds.title REVIEWCHANGES:rev.toolbar RECOVER:toolbar.recover
+  ORIGINMARK:toolbar.originmark WHOHAS:toolbar.whohas ETRANSMIT:toolbar.etransmit SVGOUT:toolbar.svgout AIOUT:toolbar.aiout WMFOUT:toolbar.wmfout PSDOUT:toolbar.psdout PREVIEWFILE:toolbar.previewfile
+  GISIMPORT:toolbar.gisimport AUDIT:toolbar.audit CHECKSTANDARDS:stds.toolbar.check STANDARDS:stds.title REVIEWCHANGES:rev.toolbar RECOVER:toolbar.recover CLOSEALL:toolbar.closeall
   OPENIN3D:toolbar.open3d APPLOAD:toolbar.appload SCRIPT:toolbar.script ALIASEDIT:toolbar.aliasedit LISPEDIT:toolbar.lispedit SHORTCUTS:toolbar.shortcuts
   OPTIONKEYS:input.cmd.tools.optionkeys LASER:toolbar.laser BOXJOINT:toolbar.boxjoint FLOORS:plan2d.toolbar.floors CLASSES:sx.classes.toolbar DOCUMENTS:sx.vault.toolbar
   WALLROT:input.cmd.wall.rectrot WALLPOLY:input.cmd.wall.polygon WALLARC:input.cmd.wall.arccentre WALLTAN:input.cmd.wall.arctangent WALLPICK:input.cmd.wall.pick
@@ -65,7 +65,7 @@ const UI = `
   ARRAYCLOSE:toolbar.arrays.close TWEEN:toolbar.tween ARRAYASSOCIATIVITY:toolbar.arrays.assoc HATCHGENERATEBOUNDARY:toolbar.hatchgb JOIN:toolbar.join
   MATCHPROP:toolbar.matchprop.long BREAK:toolbar.break LENGTHEN:toolbar.lengthen OVERKILL:toolbar.overkill CLEANUP:toolbar.geomclean DRAWORDER:toolbar.draworder
   TEXTTOFRONT:toolbar.texttofront HATCHTOBACK:toolbar.hatchtoback FLATTEN:toolbar.flatten ALIGN:toolbar.align ALIGNPANEL:toolbar.alignpanel BESTFIT:toolbar.bestfit
-  CHSPACE:toolbar.chspace EXTRIM:toolbar.extrim OFFSETGAPTYPE:toolbar.offsetgaptype GROUP:toolbar.group UNGROUP:toolbar.ungroup GROUPEDIT:toolbar.groupedit
+  CHSPACE:toolbar.chspace EXTRIM:toolbar.extrim BOUNDARYCUT:bcut.title OFFSETGAPTYPE:toolbar.offsetgaptype GROUP:toolbar.group UNGROUP:toolbar.ungroup GROUPEDIT:toolbar.groupedit
   PICKSTYLE:toolbar.pickstyle CUTCLIP:ui.cut CUTBASE:ui.cut_base PASTEORIG:ui.paste_place PASTEAREA:ui.paste_area PASTESPEC:ui.paste_special DUPLICATE:ui.duplicate_move ERASE:ui.delete
   SELECTALL:ui.select_all DESELECT:ui.select_none QSELECT:toolbar.qselect SELECTIONSET:ui.selection_sets SELECTSIMILAR:toolbar.similar FIND:toolbar.find
   GCHORIZONTAL:ui.horizontal GCVERTICAL:ui.vertical GCPARALLEL:ui.parallel GCPERPENDICULAR:ui.perpendicular GCCOINCIDENT:ui.coincident GCTANGENT:ui.tangent

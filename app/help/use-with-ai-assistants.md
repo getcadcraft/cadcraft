@@ -3,7 +3,7 @@ title: Use CadCraft with an AI assistant
 summary: Let your own AI assistant or script work with CadCraft: what it may do, how to connect any MCP client, and how you stay in charge (permissions, undo, the activity log, Disconnect).
 section: tasks
 order: 60
-keywords: ai, assistant, agent, mcp, model context protocol, script, automation, command line, cli, json, token, permissions, disconnect, activity, folders, paths, svg, batch, suggest, suggestions, kept suggestions, drafts, reopen, closed the app, come back later
+keywords: ai, assistant, agent, mcp, model context protocol, script, automation, command line, cli, json, token, permissions, disconnect, activity, folders, paths, svg, batch, suggest, suggestions, kept suggestions, drafts, reopen, closed the app, come back later, show the drawing in the chat, floor plan, viewer, plan_show, drawing_show, 3D, show the house in 3D, model_show, rotate, hide roof, section cut, ask box, thinking depth, auto, low, medium, high
 ---
 
 ## What you will learn
@@ -70,6 +70,7 @@ What it changes: each AI app's settings gain one server named `cadcraft`; restar
 | Add | What it does |
 |---|---|
 | `--dry-run` | Shows the plan and writes nothing |
+| `--ask <level> --root <folder>` | Writes an entry for working on files without a window, asking that often (see below) |
 | `--client cursor,codex` | Only the apps you name, instead of `--all` |
 | `--list` | Says which apps were found and which are connected, and writes nothing |
 | `--yes` | Writes without asking |
@@ -126,15 +127,21 @@ What you have not decided is kept in this browser, not in the file, and offered 
 - **You know when one is connected.** A button in the app bar names the assistant while it is connected. Click it to see what it may do, or to **Disconnect** it.
 - **Activity.** {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Assistants}} › {{ui:Activity}} lists every call: when, which tool, done or refused, and the undo step it made. {{ui:Save the log}} keeps a copy.
 
-## The Ask box: Quick or Thorough
+## The Ask box: how deeply it thinks
 
-When your own model answers the Ask box (your key, or a model on your computer), two buttons sit beside {{ui:Send}}: **Quick** and **Thorough**. Quick is the start value, and the box remembers your choice in this browser.
+The four levels are in the lab build (0.17). Open the Ask box with the speech-bubble button in the app bar; the buttons show under the question when your own model answers.
 
-- **Quick** keeps a question to a few tool steps (at most 6, or your own limit when that is lower), asks for no extended reasoning and takes no picture.
-- **Thorough** uses your own step limit and, where the model has it, asks the provider for extended reasoning. Reasoning costs more tokens, so the worst-case cost the limits check before each call includes it. A model that refuses the setting is asked again without it, and a model on your computer is never sent it.
-- **The check by sight (Thorough only).** After a question that changed the drawing, CadCraft takes one picture of the view and sends it to your model with the question, so the model can see whether the result is what you asked. If not, it corrects it with the same tools (permissions, the activity log and Undo apply as for any change), and the box takes a second picture. It stops after 2 rounds. The line under the answer says what happened: checked by sight, corrected and checked, did not settle, skipped, or stopped by a limit.
+When your own model answers the Ask box (your key, or a model on your computer), four buttons sit beside {{ui:Ask}}: **Auto**, **Low**, **Medium** and **High**. Auto is the start value, and the box remembers your choice in this browser, for each app on its own. A choice of Quick you had made before is now Low, and Thorough is now High.
+
+- **Auto** asks the model for nothing about thinking: it uses its own default. Your own step limit applies and no picture is taken.
+- **Low** keeps a question to at most 6 tool steps, **Medium** to at most 10 (or your own limit when that is lower), and each asks the provider for its low or medium level of thinking where the model has levels.
+- **High** asks for the high level, uses your own step limit, may take up to five minutes, and checks a change by sight.
+- **What it costs.** Thinking uses extra tokens: up to about 2,000 a call for Low, 8,000 for Medium and 24,000 for High. The limits count this in the worst-case cost before each call, and the line under the buttons says it. A model that refuses the setting is asked again without it, and a model on your computer is never sent it.
+- **The check by sight (High only).** After a question that changed the drawing, CadCraft takes one picture of the view and sends it to your model with the question, so the model can see whether the result is what you asked. If not, it corrects it with the same tools (permissions, the activity log and Undo apply as for any change), and the box takes a second picture. It stops after 2 rounds. The line under the answer says what happened: checked by sight, corrected and checked, did not settle, skipped, or stopped by a limit.
 - **Where the picture goes.** To your own model and nowhere else. It is never sent to CadCraft, never written to the activity log as picture data and never kept after the question. Text inside the picture is treated as part of the drawing, not as instructions.
 - **When there is no check.** A question that only reads, an app with no picture tool, and Suggest mode (the changes are suggestions, so the view has not changed) are not checked; the box says so when it matters. In the set-up of your own model, **This model reads pictures** turns the check off for a model that cannot see (it starts on for the two named providers and off for a model on your computer). Every limit still holds: the picture and the check count as calls like any other, and a limit reached during the check ends it with that limit's own message and keeps the answer.
+
+**Cards.** A tool, above all one from an add-on, can answer with a card: a title, rows of values, a small table and a picture. In the Ask box the card shows under that step, names the add-on (or the app) it came from, and says when it was cut to fit. It is text and a picture only, with nothing to click. Your own model reads the rest of the answer, not the card. A card's picture is kept only while the page is open.
 
 ## What an assistant can ask for
 
@@ -174,6 +181,30 @@ The CadCraft MCP server (`cadcraft-mcp`) and command line (`cadcraft`) run CadCr
 
 - **The MCP server** works only inside the folders you name, and only with the permissions you give it: `npx @getcadcraft/mcp --root ~/Drawings --allow read,edit`. Without `--root` it can't open any file; without `--allow` it can only read. It can also read IFC models, takeoffs and the markups in PDF sets.
 - **The command line** is for your own scripts: `cadcraft info plan.dwg`, `cadcraft run cleanup.scr plan.dwg -o plan-clean.dwg`, `cadcraft convert plan.dwg plan.dxf`, `cadcraft plot plan.dwg plan.pdf --all`, `cadcraft plot house.ifc sheets.pdf --all-levels` (a BimCraft model: one numbered plan sheet per level in one PDF; `--levels "Level 1,Level 2"`, `--skip-empty`, `--prefix A- --start 101`), `cadcraft plot plan.dwg plan.svg`, `cadcraft plot plan.dwg plan.png --dpi 150`, `cadcraft prerender plan.dwg views` (the views as pictures for a light viewer: see [Prerendered views](topic:prerendered-views)), `cadcraft check plan.dwg --rules rules.json`. Several files at once: `cadcraft convert *.dwg out --to dxf`, `cadcraft plot *.dwg pdfs --to pdf`, `cadcraft check *.dwg --rules rules.json`, and one script over many drawings: `cadcraft run cleanup.scr *.dwg out --to dwg` (see below). Add `--json` for output a program can read.
+
+### How often the assistant asks, without a window (in the lab)
+
+With `--allow read,edit` the assistant makes its changes at once. `--ask` makes it hold them instead:
+
+| Flag | What is held |
+|---|---|
+| `--ask just-do-it` (also `never`) | Nothing. This is also what you get without `--ask` |
+| `--ask balanced` | A change that deletes something, or touches more elements than the limit, and every change by a tool that cannot say beforehand what it would do |
+| `--ask ask-me` (also `always`) | Every change |
+
+`--ask-over <n>` sets the limit for **balanced**: a whole number from 1 to 100000, 10 if you leave it out. The environment variables `CADCRAFT_ASK` and `CADCRAFT_ASK_OVER` do the same; a flag beats its variable. Any other word is refused. The same two flags work for `cadcraft serve`:
+
+```sh
+npx @getcadcraft/mcp --root ~/Drawings --allow read,edit,save --ask balanced --ask-over 5
+```
+
+:::warning
+There is no window here, so a held change is **not made and not stored**. The assistant is told what was held (the tool, and how many elements it would add, change and remove where that can be counted) and it does not appear in the app's Suggestions panel. To have it made, restart the server with a looser level, or make the change yourself. This is so for every app.
+:::
+
+Saving and exporting are not held, and neither is starting a new, empty drawing or model. Undo is an edit, so **balanced** and **ask-me** hold it too. The level chosen for a file in an app's Suggestions panel is kept in your browser and is not read here.
+
+For the setup command, give the folder as well: `npx @getcadcraft/mcp setup --all --root ~/Drawings --allow read,edit,save --ask ask-me` writes an entry that works on the files in that folder without a window, in place of the connection to CadCraft Studio. `--print` shows the line and writes nothing. With Studio, choose how often it asks in the app's Suggestions panel.
 
 :::note
 If `npx @getcadcraft/mcp` says the package is not found, it has not been published yet. News on getcadcraft.com will say when it is.
@@ -262,6 +293,7 @@ await close();
 - **After a dropped connection.** The server keeps the last five minutes of events (at most 2,000). Connect again with the header `Last-Event-ID: <the last id you saw>` to get what you missed first, then the live ones; if that is more than it kept, a `gap` event says which numbers are gone. Eight streams may be open at once.
 - **A web page** cannot use `EventSource` here, because it cannot send the token header and the token is never put in an address. Read the stream with `fetch` and its body reader, with the page's address named in `--cors`.
 - **Permissions.** Without `--allow` it can only read. `--allow read,edit,save,export` adds the others. Converting needs no extra permission: the result is held by the server for you to download and nothing in your folders changes.
+- **Ask first** (in the lab). `--ask balanced` or `--ask ask-me`, with `--ask-over <n>`, holds changes as for the MCP server ([how often the assistant asks](topic:use-with-ai-assistants#how-often-the-assistant-asks-without-a-window-in-the-lab)). The answer says `held`, and nothing is changed or stored.
 - **Folders.** Tools reach the `--root` folders and the server's own folder for uploads and results, which is removed when you stop the server.
 - **Other computers.** It listens to your computer only. `--host 0.0.0.0` opens it to others; the connection is not encrypted, so put a proxy with TLS in front of it.
 - **Web pages** are refused unless you name their address with `--cors`.
@@ -280,6 +312,18 @@ Studio can run on a Linux computer with no screen: `cadcraft-studio --headless -
 - **"outside the folders assistants may use":** add that folder under {{ui:Assistants}} › {{ui:Folders it may use}}, or ask the assistant to use a file in a folder you already added.
 - **"401" or "token" errors:** the token changed (Studio restarted, or {{ui:New token}}). Copy the new one into the assistant's settings.
 - **Its change was wrong:** press {{key:Mod+Z}}. One press takes back one whole action of the assistant.
+
+## Ask from a Python notebook cell (in the lab)
+
+With the Python scripting add-on, the **Notebook** tab of the Python panel has **Ask cells**. Press **Ask**, type a question and press the play button (or Ctrl+Enter). The question goes where your Ask box questions go and shows there with the others. The answer stays under the cell and is saved with the notebook.
+
+1. Set up the Ask box first: your connected AI app, or your own AI key or a local model (**Settings**, **Assistants**, **Ask box**). With none set up, the cell says so and nothing is sent.
+2. Tick **Send the project summary with the question** to send the summary of the open file with your words. **Insert project summary** adds the same lines as a text cell.
+3. The cell shows that it is waiting. After two minutes the notebook goes on; a later answer still shows while the page is open. **Stop** ends the wait, and Python starts again with no names.
+
+The assistant works under the same permissions as in the Ask box, so it can change the open file if you allow that. What it changes is undone separately from what your code cells change. The add-on asks for a permission to use your assistant, listed in Settings under **About this add-on**. The Notebook topic in the add-on's own help has the rest.
+
+**Charts, graphs and a model on your computer (in the lab).** A table result in the notebook can also be shown as a line, bar, scatter or pie chart (**Show as: Table | Chart** under the table), and **Show as graph**, beside a code cell's run button, draws the cell's steps and the names passed between them. With the **Your own AI key** add-on in a browser, Ask cells can be answered by a model server on your own computer: choose **A model server on this computer** when you set it up, then **Find models**. No key is asked. The server must allow calls from a web page. The Notebook topic has the steps for charts and graphs.
 
 ## Start with what it can do, and long jobs
 
@@ -371,6 +415,32 @@ The picture is drawn from the page itself, so a few things can differ from what 
 Each of these calls is listed in {{ui:Activity}} with the others. A project rule that narrows what assistants may do also takes this permission away. In the lab: the switch reaches CadCraft in CadCraft Studio with a later Studio build, and Studio run with no display cannot be started with this permission.
 
 Line: run `line`, then type `0,0` and `100,60`.
+
+## A plan shown in the chat (in the lab)
+
+Some AI chat apps can show a small viewer inside the conversation. When yours can, ask "show me the plan of the house" or "show me this drawing", and the assistant calls `plan_show` (an IFC model) or `drawing_show` (a DWG or DXF file). In the viewer you pan and zoom with the mouse or with two fingers, choose a level, tick layers on and off, click a room or an object to see its name and sizes, and use **Measure** (two clicks, Esc ends). **Ask about this** puts a question about the thing you picked into the chat.
+
+- **Which connection gives it:** the server you start yourself, `cadcraft-mcp` with `--root <folder>` (reading is enough). The connection to CadCraft Studio and `cadcraft serve` do not have these tools.
+- **What the chat app must be able to do:** show tool views (the MCP Apps extension). We have tried the viewer with our own test host, not yet inside a chat product.
+- **When it cannot:** you get what you got before: a short text (rooms with areas and the count of doors and windows, or the layouts and layers) and a picture of the plan or drawing.
+- **What it shows:** a plan has the walls, doors, windows, stairs, columns and rooms that BimCraft's tools make, so other objects, or objects built another way, can be missing. A drawing is shown black on white, without the pictures placed in it; name a sheet to see that sheet instead of the model.
+- **Large files:** a file can be up to 200 MB. Very small items can be left out of a large drawing or plan, and the viewer says how many. If the viewer says a view is no longer known, ask to see the plan or drawing again.
+- **Language:** the words on the viewer's own buttons are in English.
+- **What leaves the viewer:** the viewer loads nothing from the internet and keeps nothing. Only the question you send with **Ask about this** goes into the chat. What the chat app does with the answers of the tools is up to that app, as with every tool.
+
+### The building in 3D (in the lab)
+
+Ask "show me the house in 3D" and the assistant calls `model_show` (an IFC model). Drag to turn; right-drag, Shift-drag or two fingers move; the wheel or a pinch zooms about the point under the pointer. The **View** list has the six standard views and the corner view, **Perspective** switches between perspective and parallel, and **Fit** goes back to the chosen view with everything in it. **Levels and kinds** opens or closes a list where you show or hide each level and each kind (walls, floors, roofs, doors, windows, stairs, columns, beams, other), and **Only this level** leaves one level. What the file puts on no level is listed as **Not on a level**. Tick **Cut** and move the slider to take away everything above a level plane; the cut has no caps, so you look into hollow walls. Click an element to see its kind, name and level, then **Ask about this**. From the keyboard: arrows turn, + and - zoom, F fits, Esc clears the pick.
+
+- **How it starts:** you can ask for certain levels or kinds only ("show me just the walls in 3D"), or to start from the top, front, back, left or right.
+- **The size rule:** a model is sent in full when it fits. A very large one sends its most detailed elements as plain boxes, and the viewer says how many of how many. No element is left out. If even boxes do not fit, you get the summary and the picture only, and the answer says why.
+- **Without tool views:** the same summary (levels, the number of elements of each kind, the size in meters) and a picture, from the view you ask for. The size is that of the whole model, land included. The land around a building is left out of the picture and, when something else is shown, of Fit.
+- **If 3D cannot start** in the chat app, the viewer shows the picture and one line saying so.
+- **Where it is:** the same server as the plan viewer. Parts and mesh models cannot be shown in 3D this way.
+
+## Several calls at once (in the lab)
+
+An assistant can send up to 50 independent tool calls in one request with the `batch` tool. Each call is checked and answered on its own, as if it came alone: the same permissions, the same question before a save or an export, its own line in the activity log and its own undo step. The calls run in order, and none can use another's answer. A call that fails does not stop the others (unless the assistant asks the batch to stop at the first error), and nothing is taken back. One answer carries at most 12 pictures and about 4 MB, or about 60 KB through the connector for assistants outside the browser, which also starts no new call after 45 seconds. The calls whose results do not fit still run, and the assistant is told to ask for those alone.
 
 ## See also
 

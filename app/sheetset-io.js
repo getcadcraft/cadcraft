@@ -27,8 +27,8 @@ import { Doc } from './doc.js';
 import { readDxf, writeDxf } from './dxf.js';
 import { dxfTextOf } from './dxf-open.js';   // ORS.18: text or binary DXF
 import { importDwg } from './dwg-import.js';
-import { saveDwg, dwgVersionKey } from './dwg-save.js';
-import { writeDxf2000 } from './dxf2000.js';
+import { dwgVersionKey } from './dwg-versions.js';
+import { loadWriters, saveDwg, writeDxf2000 } from './writers.js';   // PERF.51: read on first use
 import { textToBinaryDxf } from './dxf-binary.js';
 import { dxfVersion } from './dxfver.js';   // ORS3.4   // FIX-0101-DXFBIN-REAL: a binary DXF member of a set is written back as binary
 import { layoutSheet, displayList, toPdfPages } from './plot.js';
@@ -45,7 +45,8 @@ const defaultRead = async (bytes) => {
 };
 
 /** A drawing of the set as the bytes (or text) to write back, in the format it was read in. */
-export function encodeDrawing(doc, got) {
+export async function encodeDrawing(doc, got) {
+  if (got.format !== 'dxf') await loadWriters();
   if (got.format === 'dwg') return saveDwg(doc, { version: got.version }).bytes;
   const dv = dxfVersion(got.version)?.key || '2000';   // ORS3.4: a member DXF is written back in the version it came in
   if (got.format === 'dxf2000b') return textToBinaryDxf(writeDxf2000(doc, { version: dv }).text);
@@ -106,7 +107,7 @@ export async function publishSet(set, folder, { subset = null, ids = null, pen =
     const lay = got.doc.layouts.find((l) => l.name === sheet.layout);
     if (!lay) { missing.push(label); notes.push(t('sheetset.io.nolayout', { sheet: label, layout: sheet.layout, file: sheet.file })); continue; }
     if (fields) { fillTitleBlocks(got.doc, lay.name, fieldValues(set, sheet)); refreshSheetList(got.doc, set); }
-    const list = displayList(got.doc, layoutSheet(got.doc, lay, over ? overrideFrame(over.ps, over.setup, lay) : undefined), { style: findTable(got.doc, styleNameFor(got.doc, lay)) || builtinTable(mono ? 'monochrome' : 'colour'), shareBlocks: true, blockProps: !!(over ? over.setup : findSetup(got.doc.meta.pageSetups, lay.pageSetup))?.blockProps });   // the sheet's own plot style table (0.6 DC.14); ORS2.12: repeated blocks written once
+    const list = displayList(got.doc, layoutSheet(got.doc, lay, over ? overrideFrame(over.ps, over.setup, lay) : undefined), { style: findTable(got.doc, styleNameFor(got.doc, lay)) || builtinTable(mono ? 'monochrome' : 'colour'), shareBlocks: true, shadings: true, blockProps: !!(over ? over.setup : findSetup(got.doc.meta.pageSetups, lay.pageSetup))?.blockProps });   // the sheet's own plot style table (0.6 DC.14); ORS2.12: repeated blocks written once
     list.name = label;
     lists.push(list); names.push(label);
   }
@@ -150,7 +151,7 @@ export async function updateDrawings(set, folder, { fields = true, names = true,
     }
     const list = refreshSheetList(doc, out) ? 1 : 0;   // a sheet list table in this drawing follows the set (Z.6)
     if (!nFields && !renamed && !list) continue;
-    const data = encodeDrawing(doc, got);
+    const data = await encodeDrawing(doc, got);
     await folder.write(path, data);
     files.push({ path, fields: nFields, renamed, list });
   }
@@ -162,7 +163,7 @@ export async function addSheetList(set, folder, sheet, { readDwg = defaultRead }
   if (!folder.write) throw new Error(t('sheetset.io.readonly'));
   const got = await openDrawing(folder, sheet.file, { readDwg });
   if (!placeSheetList(got.doc, sheet.layout, set)) throw new Error(t('sheetset.io.nolayout', { sheet: sheetLabel(sheet), layout: sheet.layout, file: sheet.file }));
-  const data = encodeDrawing(got.doc, got);
+  const data = await encodeDrawing(got.doc, got);
   await folder.write(sheet.file, data);
   return { ok: true, path: sheet.file };
 }

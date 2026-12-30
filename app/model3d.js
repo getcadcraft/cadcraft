@@ -17,7 +17,7 @@
  *   read3dText(ents) · read3dFromDwg(model, drawing) · M3D_BLOCK · M3D_LAYER · isM3dBlock(name)
  *   outline2d(e) → {pts: [[x,y]…]} | {error}    a closed 2D object's boundary (drawing units, arcs as 48 per turn)
  *   makePrism(model, ring, z0, h, name) · makeBox · makeCylinder · makeWedge   (meters; each a group = one solid)
- *   solidsOf(model) → [{iid, name, closed, volume (m³), bbox}]
+ *   solidsOf(model) → [{iid, name, closed, volume (m³), curve, bbox}]   curve: the volume is from the true circles, not the facets
  *
  * Files: the exact model goes in an unused block CADCRAFT_3D as POINTs, each with one CADCRAFT xdata string
  * "CC3D:<n>:<230 characters>" (the gcons.js CADCRAFT_PARAMETRIC pattern: one string per entity). Every face also goes out as 3DFACE on layer CC-3D
@@ -26,13 +26,15 @@
  * as loose faces, kept together in one group.
  */
 
-import { Model, addPolygon, pushPull, ngonPts, solidInfo, meshDef, faceTris, faceNormal } from './m3d/model.js';
+import { Model, addPolygon, pushPull, ngonPts, solidInfo, meshDef, faceTris, faceNormal, tagCurve } from './m3d/model.js';
+import { exactSolid } from './curves/round.js';
 import { translation, ident, apply, mmul, bboxAdd } from './m3d/vec.js';
 import { prims, ellipsePoints } from './geom.js';
 import { cadcraftString } from './gcons.js';
 import { t } from './i18n.js';
 import { runNow, ticker } from './slices.js';   // 0.11 PERF.9: split3d in slices (split3dSteps)
 import { walkRefs } from './blockplace.js';
+import { cc3dSolids } from './acis-write.js';
 
 /** Visual styles of the 3D tab → ModelCraft View3D style {mode, edges}. */
 export const STYLES = {
@@ -46,6 +48,7 @@ export const STYLES = {
 
 export const M3D_BLOCK = 'CADCRAFT_3D';
 export const M3D_LAYER = 'CC-3D';
+export const M3D_SOLID = 'CC3DSOLID';   // xdata mark of a 3DSOLID written from the model (s-3341)
 export const isM3dBlock = (name) => String(name || '').toUpperCase() === M3D_BLOCK;
 
 /** Meters per drawing unit, by `doc.meta.units` (the DXF $INSUNITS names). Unitless = millimeters. */
@@ -96,12 +99,22 @@ export class Model3D extends Model {
   change(label, fn) {
     if (!this.doc) return super.change(label, fn);
     const before = this.snapshot();
+    const had = new Set(this.root.insts.keys());
     let r;
-    try { r = fn(this); } catch (e) { this.restore(before); throw e; }
+    try { r = fn(this); this.layerNew(had); } catch (e) { this.restore(before); throw e; }
     const after = this.snapshot();
     if (after !== before) this.record(label, before, after);
     this.version++;
     return r;
+  }
+  /** MW.1373: a solid made while a layer is current is on that layer (the placement's tag); a copy keeps the one it had. */
+  layerNew(had) {
+    const layer = this.doc?.current?.layer;
+    if (!layer || layer === '0' || String(layer).toUpperCase() === M3D_LAYER) return;
+    for (const [id, i] of this.root.insts) {
+      if (had.has(id) || i.tag) continue;
+      i.tag = (this.tag(layer) || (this.tags.push({ name: String(layer).slice(0, 80) }), this.tags[this.tags.length - 1])).name;
+    }
   }
   commit(label) {
     if (!this.doc) return super.commit(label);
@@ -277,7 +290,7 @@ export function cleanView(v) {
   const eye = P(v.eye), target = P(v.target);
   if (!eye || !target || Math.hypot(eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]) < 1e-9) return null;
   const fov = Number.isFinite(v.fov) && v.fov >= 5 && v.fov <= 120 ? +v.fov : 35;
-  return { eye, target, persp: v.persp !== false, fov, ...(STYLES[v.style] ? { style: v.style } : {}) };
+  return { eye, target, persp: v.persp !== false, fov, ...(STYLES[v.style] || (typeof v.style === 'string' && v.style.startsWith('u:') && v.style.length <= 70) ? { style: v.style } : {}) };
 }
 /** The 3D view saved beside the model (a CADCRAFT_3D point "CCCAM:{json}"), or null. */
 export function read3dView(ents) {
@@ -298,6 +311,33 @@ export function read3dText(ents) {
   }
   parts.sort((a, b) => a.n - b.n);
   return parts.length ? parts.map((p) => p.s).join('') : null;
+}
+
+/**
+ * CadCraft's own 3DSOLIDs in a DWG it wrote (s-3341). Since FX.1460 they sit inside block CADCRAFT_3D, beside the model's JSON,
+ * and one block reference in model space shows them to other programs: every released CadCraft takes that block out of the
+ * drawing when it has read the model (read3dFromDwgSteps), so it shows each solid once. → what the reader does with them:
+ *   skip   model-space entities that are not drawing objects: the references to block CADCRAFT_3D, and (when the model can be
+ *          restored) CadCraft's own solids at the top level (the first layout, lab files of 2026-12-25: marked CC3DSOLID, or
+ *          written back unmarked by CadCraft 0.16 or earlier, known by the SAT header CadCraft writes and layer CC-3D)
+ *   loose  the block's 3DSOLIDs when the model's JSON is missing or damaged and a plain reference places the block where it
+ *          was written: they are shown as any other program's solids, so nothing is lost
+ */
+export function own3d(db, entities) {
+  const blk = (db?.blocks || []).find((b) => isM3dBlock(b.name));
+  if (!blk) return { skip: [], loose: [] };
+  const refs = (entities || []).filter((e) => (e.type === 'INSERT' || e.type === 'MINSERT') && isM3dBlock(e.block));
+  const text = read3dText((blk.entities || []).map((e) => ({ cc: [cadcraftString(e.xdata) ?? ''] })));
+  let restores = false;
+  if (text) { try { JSON.parse(text); restores = true; } catch { /* a damaged copy: the solids stand in for it */ } }
+  if (!restores) {
+    const bx = blk.base?.x || 0, by = blk.base?.y || 0, one = (v) => v === undefined || Math.abs(v - 1) < 1e-12;
+    const plain = (e) => e.type === 'INSERT' && Math.abs((e.insert?.x || 0) - bx) < 1e-9 && Math.abs((e.insert?.y || 0) - by) < 1e-9 && !(e.insert?.z) && !(e.rotation)
+      && one(e.scale?.x) && one(e.scale?.y) && one(e.scale?.z) && !(e.extrusion && (e.extrusion.x || e.extrusion.y || e.extrusion.z < 0));
+    return { skip: refs, loose: refs.some(plain) ? (blk.entities || []).filter((e) => e.type === '3DSOLID') : [] };
+  }
+  const ownSat = (e) => e.acis?.format === 'sat' && String(e.layer || '').toUpperCase() === M3D_LAYER && /^\s*\d+ \d+ \d+ \d+\s+8 CadCraft /.test(String(e.acis.data).slice(0, 80));
+  return { skip: [...refs, ...(entities || []).filter((e) => e.type === '3DSOLID' && (cadcraftString(e.xdata) === M3D_SOLID || ownSat(e)))], loose: [] };
 }
 
 /** A DWG (cc-dwg's drawing model): CadCraft's 3D JSON from block CADCRAFT_3D → drawing.model3d; that block leaves the drawing. */
@@ -332,12 +372,15 @@ export function face3dFromDwg(e, base) {
  * convex triangle or quad goes as itself, others as triangles with their inner edges invisible) and the JSON cut into
  * CADCRAFT xdata strings.
  */
-export function forFile3d(doc) {
+export function forFile3d(doc, { solids = false } = {}) {
   const m = doc?.model3d;
   if (!m || m.empty) return null;
   const k = m.k;
   const faces = [];
-  m.walk((def, wm) => {
+  // DWG only (s-3341): each closed solid as a true 3DSOLID (acis-write.js) instead of its faces
+  const solid = solids ? cc3dSolids(m, k) : { solids: [], done: new Set() };
+  m.walk((def, wm, path) => {
+    if (path.length === 1 && solid.done.has(path[0])) return;
     for (const f of def.faces.values()) {
       const W = (v) => { const p = apply(wm, def.verts.get(v)); return [p[0] / k, p[1] / k, p[2] / k]; };
       const l0 = f.loops[0];
@@ -363,7 +406,18 @@ export function forFile3d(doc) {
   // the 3D view as it was (0.4 C14): the open 3D tab's, else the one the file brought
   const view = cleanView(m.viewState?.() || m.savedView);
   if (view) points.push(['CCCAM:' + JSON.stringify(view)]);
-  return { layer: M3D_LAYER, faces, points, text };
+  // where the solids are (the middle of their boxes, drawing units): the base of the block that holds them (dwg-save.js)
+  let at = null;
+  if (solid.solids.length) {
+    let lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+    for (const s of solid.solids) {
+      const inst = m.root.insts.get(s.iid), bb = inst && m.bbox(m.def(inst.def), inst.m);
+      if (bb) for (let i = 0; i < 2; i++) { lo[i] = Math.min(lo[i], bb.min[i]); hi[i] = Math.max(hi[i], bb.max[i]); }
+    }
+    const c = [0, 1].map((i) => +(((lo[i] + hi[i]) / 2) / k).toPrecision(12));
+    at = c.every(Number.isFinite) ? c : [0, 0];
+  }
+  return { solids: solid.solids, at, layer: M3D_LAYER, faces, points, text };
 }
 
 function convexQuad(P) {
@@ -429,12 +483,14 @@ export function outline2d(e) {
 }
 
 /** One solid: a ring (meters, [x, y]) on the plane z = z0, pushed up by h (down when negative). → instance id. */
-export function makePrism(model, ring, z0, h, name = 'Extrusion') {
+export function makePrism(model, ring, z0, h, name = 'Extrusion', circle = false) {
   if (!(Math.abs(h) > 1e-6)) throw new Error(t('model3d.height_must_not_zero'));
   let ox = Infinity, oy = Infinity;
   for (const [x, y] of ring) { ox = Math.min(ox, x); oy = Math.min(oy, y); }
   const d = model.newDef('group', model.uniqueName(name));
-  addPolygon(d, ring.map(([x, y]) => [x - ox, y - oy, 0]), [0, 0, 1]);
+  const local = ring.map(([x, y]) => [x - ox, y - oy, 0]);
+  addPolygon(d, local, [0, 0, 1]);
+  if (circle) tagCurve(d, local, 'circle', true);   // the true circle stays with the solid: volumes come from it (curves/round.js)
   const fids = [...d.faces.keys()];
   if (fids.length !== 1) { model.defs.delete(d.id); throw new Error(fids.length ? t('model3d.outline_crosses_itself_draw') : t('model3d.outline_has_no_area')); }
   const r = pushPull(d, fids[0], h);
@@ -450,7 +506,7 @@ export function makeBox(model, a, b, z0, h) {
 /** A cylinder (48 sides, soft side edges). */
 export function makeCylinder(model, c, r, z0, h, sides = PER_TURN) {
   if (!(r > 1e-6)) throw new Error(t('model3d.radius_must_more_than'));
-  return makePrism(model, ngonPts([c[0], c[1], 0], [0, 0, 1], [1, 0, 0], r, sides).map((p) => [p[0], p[1]]), z0, h, 'Cylinder');
+  return makePrism(model, ngonPts([c[0], c[1], 0], [0, 0, 1], [1, 0, 0], r, sides).map((p) => [p[0], p[1]]), z0, h, 'Cylinder', true);
 }
 /**
  * A wedge: base from corner a to corner b, full height h at a's X, sloping down to nothing at b's X (the sloped face
@@ -479,7 +535,8 @@ export function solidsOf(model) {
     if (!d) continue;
     const info = solidInfo(d);
     const det = Math.abs(inst.m[0] * (inst.m[5] * inst.m[10] - inst.m[9] * inst.m[6]) - inst.m[4] * (inst.m[1] * inst.m[10] - inst.m[9] * inst.m[2]) + inst.m[8] * (inst.m[1] * inst.m[6] - inst.m[5] * inst.m[2]));
-    out.push({ iid, name: d.name, closed: info.closed, volume: info.closed ? Math.abs(info.volume) * det : null, faces: info.faces, bbox: model.bbox(d, inst.m) });
+    const exact = info.closed && !d.insts.size ? exactSolid(d) : null;
+    out.push({ iid, name: d.name, closed: info.closed, curve: !!exact, volume: info.closed ? (exact ? exact.volume : Math.abs(info.volume)) * det : null, faces: info.faces, bbox: model.bbox(d, inst.m) });
   }
   return out;
 }

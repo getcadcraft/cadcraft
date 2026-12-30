@@ -28,7 +28,6 @@ import { findTable, styleNameFor } from './plotstyle.js';
 import { scaleLabel, scaleList, paperByKey, PAPERS } from './sheets.js';
 import { unitsOf, LUNITS } from './units.js';
 import { RULES_SCHEMA, checkDrawing } from './standards-rules.js';   // MW.240: shared with CHECKSTANDARDS
-import { drawDiagramFrom } from './diagram.js';
 import { SYMBOL_SETS } from './addon-registry.js';   // 0.14 SZ.7: which add-on a symbol prefix belongs to
 import { readScan, sniffScan } from './raster/index.js';   // 0.8 EG.36
 import { sketchFromPhoto } from './photosketch/photosketch.js';
@@ -46,6 +45,7 @@ import { cleanSketch, applySketch } from './sketch.js';   // 0.8 EG.55
 import { suggestionsFor, applySuggestion } from './autocomplete.js';   // 0.8 EG.54   // 0.8 SU.883
 import { getHost, toolResult, ToolError, stackRollback, peekUndo } from "./host.js";
 import { t } from './i18n.js';
+import { watchWindows } from './script-window.js';   // s-3253: a script cannot answer a window
 import { Doc } from './doc.js';   // MW.423: the scratch document a verified save reads back into
 import { verifySaved, sha256Hex, bytesOf, planMarks, drawTags, snapshotSpace, diffSince, boxFromRegion, renderBox } from './agent-pictures.js';
 import { affineMul as mul } from './geom-vec.js';   // shared helpers (0.11 PERF.74)
@@ -230,11 +230,12 @@ const tick = typeof setImmediate === 'function' ? () => new Promise((r) => setIm
     : () => new Promise((r) => setTimeout(r, 0));
 
 /** Let the Engine run until it waits for input or finishes. → false on timeout. */
-export async function settle(engine, timeout = 60000) {
+export async function settle(engine, timeout = 60000, stop = null) {
   const t0 = Date.now();
   let stable = 0;
   while (Date.now() - t0 < timeout) {
     await tick();
+    if (stop?.()) return true;
     if (!engine.busy || engine.waiting) { if (++stable >= 3) return true; } else stable = 0;
   }
   return false;
@@ -319,6 +320,8 @@ export async function runInput(engine, doc, host, input, { select = null, label 
   const stopCapture = capture ? capture((s) => { for (const l of String(s ?? '').split('\n')) if (printed.length < 2000) printed.push(l); }) : () => {};
   const onCmd = host.onCommand;
   host.onCommand = (name) => { if (name) cmds.push(name); if (onCmd) onCmd.call(host, name); };
+  engine.scripted = (engine.scripted || 0) + 1;   // MW.1255: commands started here are a script's (PURGE asks nothing)
+  const win = watchWindows();
   try {
     const held = resume && engine.busy ? engine.running : null;
     if (engine.busy && !held) { engine.escape(); await settle(engine); }
@@ -329,7 +332,14 @@ export async function runInput(engine, doc, host, input, { select = null, label 
     const one = async (raw) => {
       const r = feed(engine, doc, host, raw);
       if (r) { error = r; return false; }
-      if (!(await settle(engine, timeout))) { error = 'The command did not finish within ' + Math.round(timeout / 1000) + ' s.'; return false; }
+      if (!(await settle(engine, timeout, win.hit))) { error = 'The command did not finish within ' + Math.round(timeout / 1000) + ' s.'; return false; }
+      if (win.hit()) {   // s-3253: close it, say so, stop the script
+        error = t('script.window', { name: engine.running || cmds[cmds.length - 1] || '' });
+        win.close(); await settle(engine, 5000);
+        if (engine.busy) { engine.escape(); await settle(engine, 5000); }
+        host.print(error);
+        return false;
+      }
       return true;
     };
     outer: for (const raw of lines) {
@@ -357,7 +367,8 @@ export async function runInput(engine, doc, host, input, { select = null, label 
     for (const id of before.keys()) if (!after.has(id)) removed.push(id);
     const errLine = printed.find((l) => /^Error: /.test(l));
     return { printed, commands: cmds, added, changed, removed, waiting, undo: doc.undoStack.length > mark ? doc.undoStack[doc.undoStack.length - 1].label : null, error: error || (errLine ? errLine.replace(/^Error: /, '') : null) };
-  } finally { host.onCommand = onCmd; stopCapture(); }
+  } finally {
+    win.stop(); engine.scripted--; host.onCommand = onCmd; stopCapture(); }
 }
 
 /**
@@ -580,9 +591,9 @@ const box = obj({ minX: { type: 'number' }, minY: { type: 'number' }, maxX: { ty
  */
 /** The drawing's 3D model (the 3D tab: solids made with EXTRUDE, BOX …) as OpenUSD bytes, as `USDOUT` writes it (0.7 AS.6).
  *  Async: the writer is loaded only when asked for. Refuses a drawing with nothing in 3D. */
-export async function drawingUsd(doc, { format = 'usda', name } = {}) {
+export async function drawingUsd(doc, { format = 'usda', name, up = 'z' } = {}) {
   const { cadUsd } = await import('./usd-cadcraft.js');
-  const r = cadUsd(doc.model3d, { format, name: name || doc.meta?.name || 'Drawing1' });
+  const r = cadUsd(doc.model3d, { format, name: name || doc.meta?.name || 'Drawing1', up });
   if (!r.report?.objects) throw new Error('This drawing has nothing in 3D (draw solids on the 3D tab, or EXTRUDE, BOX, PRESSPULL).');
   return { bytes: typeof r.data === 'string' ? new TextEncoder().encode(r.data) : r.data, report: r.report };
 }
@@ -819,6 +830,7 @@ export function installAgents(app) {
   T({ name: 'diagram_from_text', group: 'edit', rollbackPreview: true, title: 'Draw a diagram from text', description: 'Draw a diagram as ordinary, editable objects from text: a Mermaid flowchart or graph (TD, TB, BT, LR, RL; [text], (text), {text}, labels, chains, A & B), a PlantUML component or deployment subset (@startuml … @enduml), D2 basics (a -> b: label), a from-to list (CSV with from, to, label columns) or draw.io XML (<mxfile> / <mxGraphModel>: boxes, containers and connectors keep the positions in the file). Blocks are closed polylines with centered text, connectors are open polylines with solid arrow heads, all on layer "Diagram" (made if missing); layered layout with orthogonal connectors, the diagram\'s top-left corner at (x, y). One undo step labeled "Assistant: Diagram from text". Returns the format read, counts and the ids; lines the reader skips are counted. Subgraphs are drawn as dashed boxes with titles; Mermaid sequenceDiagram and PlantUML participant/message text are drawn as lifelines and messages. A block can be a P&ID or Electrical symbol: Mermaid `A:::pump-cf`, D2 `A.shape: pump-cf`, PlantUML `<<pump-cf>>`, or from_symbol / to_symbol CSV columns. Styles, notes and loop frames are skipped and counted.',
     inputSchema: obj({ text: { description: 'The diagram source in the chosen format.', type: 'string', minLength: 1, maxLength: 400000 }, format: { description: 'auto (detect it), mermaid, plantuml, d2, csv or drawio (default auto).', type: 'string', enum: ['auto', 'mermaid', 'plantuml', 'd2', 'csv', 'drawio'], default: 'auto' }, x: { description: 'Where the diagram starts: x in drawing units (default 0).', type: 'number', default: 0 }, y: { description: 'Where the diagram starts: y in drawing units (default 0).', type: 'number', default: 0 }, textHeight: { description: 'Text height in drawing units (default: sized to the diagram).', type: 'number', exclusiveMinimum: 0 }, layer: { description: 'Layer for the new objects.', type: 'string', minLength: 1, maxLength: 255 } }, ['text']),
     run: async (a) => {
+      const { drawDiagramFrom } = await import('./diagram.js');   // PERF.51
       const r = await drawDiagramFrom(doc, a.text, { format: a.format || 'auto', x: a.x || 0, y: a.y || 0, th: a.textHeight, layer: a.layer || 'Diagram', label: PREFIX + 'Diagram from text' });
       if (!r.ok) throw new Error(({ empty: 'There is no text to draw.', big: 'That text is too long for a diagram.', too_many: 'Too many blocks or connectors (the limit is 400 and 1200).', compressed: 'That draw.io file is compressed in a form this tool cannot open here: in draw.io use File > Export as > XML with Compressed unticked.', nothing: 'No blocks were found: check the text is a Mermaid flowchart, PlantUML, D2 or a from-to list.' })[r.error] || r.error);
       view?.invalidate?.(true);

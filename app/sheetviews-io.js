@@ -48,7 +48,7 @@ export async function refreshSet(set, folder, { skip = [], readDwg, write = true
     if (!r.changed) continue;
     if (write) {
       if (!folder.write) { notes.push(t('sheetset.io.readonly')); continue; }
-      await folder.write(path, encodeDrawing(got.doc, got));
+      await folder.write(path, await encodeDrawing(got.doc, got));
     }
     files.push(path);
   }

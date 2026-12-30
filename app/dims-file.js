@@ -62,6 +62,19 @@ export function dimxItems(e) {
 
 const cleanCuts = (a) => (Array.isArray(a) ? a.filter((c) => Array.isArray(c) && Number.isInteger(c[0]) && c[0] >= 0 && c[0] < 64 && fin(c[1]) && fin(c[2]) && c[1] >= 0 && c[2] <= 1 && c[1] < c[2]).slice(0, 400).map((c) => [c[0], c[1], c[2]]) : []);
 const TOKEN = /^[A-Za-z0-9_-]{1,40}$/;
+// MW.1528: the last four forms are features of 3D solids (dims-solid.js)
+const FEATURE = /^([a-z]{1,3}\d{0,6}|wt\d{1,15}|sv\d{1,16}|se\d{1,16}:[abm]|s[co](arc|circle|polygon|curve):\d{1,16})$/;
+/** Where a tied feature of a 3D solid was: numbers only, each checked. */
+function solidExtras(v) {
+  const nums = (a, n) => Array.isArray(a) && a.length === n && a.every((x) => fin(x) && Math.abs(x) < 1e12);
+  const o = {};
+  if (nums(v.p, 3) || nums(v.p, 2)) o.p = v.p.slice();
+  if (nums(v.w, 3)) o.w = v.w.slice();
+  if (nums(v.m, 16)) o.m = v.m.slice();
+  if (Number.isSafeInteger(v.d) || (typeof v.d === 'string' && TOKEN.test(v.d))) o.d = v.d;
+  if (fin(v.r) && v.r > 0 && v.r < 1e12) o.r = v.r;
+  return o;
+}
 
 /** A dimension as a reader built it (from the file's own type) + the CADCRAFT strings beside it → what CadCraft keeps. */
 export function dimxApply(strs, d) {
@@ -96,7 +109,7 @@ export function dimxApply(strs, d) {
   }
   if (x.assoc && typeof x.assoc === 'object') {
     const a = {};
-    for (const k of ['p1', 'p2', 'c', 'o']) { const v = x.assoc[k]; if (v && typeof v === 'object' && TOKEN.test(String(v.t ?? '')) && (v.g === undefined || /^([a-z]{1,3}\d{0,6}|wt\d{1,15})$/.test(String(v.g)))) a[k] = { t: String(v.t), ...(v.g !== undefined ? { g: String(v.g) } : {}) }; }
+    for (const k of ['p1', 'p2', 'c', 'o']) { const v = x.assoc[k]; if (v && typeof v === 'object' && TOKEN.test(String(v.t ?? '')) && (v.g === undefined || FEATURE.test(String(v.g)))) a[k] = { t: String(v.t), ...(v.g !== undefined ? { g: String(v.g) } : {}), ...solidExtras(v) }; }
     if (Object.keys(a).length) o.assoc = a;
   }
   if (Array.isArray(x.tp) && x.tp.length === 2 && fin(x.tp[0]) && fin(x.tp[1]) && Math.abs(x.tp[0]) < 1e15 && Math.abs(x.tp[1]) < 1e15) o.tp = { x: x.tp[0], y: x.tp[1] };   // sg-1999

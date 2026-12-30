@@ -267,7 +267,17 @@ export function installLaser({ stage, doc, view, host, el, t, print, ask, focusC
     rerender: () => schedule(),
     mark,
     drawMarks,
+    checkFiles: { accept: '.dxf', read: readCheckFile },   // MW.1176
   });
+  /** MW.1176, the Cut check's "Check files…": a DXF read into a drawing of its own; the open one is not changed. */
+  async function readCheckFile(file) {
+    const [{ readDxfAsync }, { Doc }] = await Promise.all([import('./dxf-read-async.js'), import('./doc.js')]);
+    const own = new Doc();
+    own.load((await readDxfAsync(new Uint8Array(await file.arrayBuffer()))).drawing);
+    const inp = drawingInput(own);
+    const notes = Object.entries(inp.skipped).map(([kind, n]) => t('cclaser.skipped.' + kind, { n }));
+    return [inp.shapes.length ? { shapes: inp.shapes, notes } : { why: 'empty', notes }];
+  }
 
   function render() {
     if (!node || node.hidden) return;

@@ -17,6 +17,7 @@
  *     style: { name, margin, title: { h, a, c?, bg? }, header: {…}, data: {…},
  *              borders: { outer, h, v (booleans), c? } }
  *     link?: name of the data link (a CSV file, DATALINK) the cells come from
+ *     legend?: what a LEGEND table was made with (legend.js); its description cells carry `lk`, the block or layer a row is for
  *     note?: 'count' | 'extract' | 'file'  where the table came from (a made table says so in its properties) }
  *
  *   newTable({ rows, cols, h, title, header, style }) → record       cleanTable(raw) → record | null
@@ -28,6 +29,9 @@
  *   cellAt(geo, x, y) → { r, c } | null        cellName(r, c) → 'A1'       parseCell('B3') → { r, c }
  *   setCell / setCells / insertRows / deleteRows / insertCols / deleteCols / setColWidth / setRowHeight / merge / unmerge /
  *   setStyle — each returns a new record (never changes the one given) or null when the edit is not possible
+ *   copyBlock(rec, r0, c0, r1, c1) → block   pasteBlock(rec, r, c, block, { sizes }) → record | null (pasteBlockWhy says why)
+ *   clearBlock(rec, r0, c0, r1, c1) → record   blockText(block) → tab-separated text   blockFromRows(rows) → block
+ *   wholeRange(rec, range) → the range grown until it cuts no merged cell
  *   pack(rec) → [[string…]…] pieces for a file (ASCII, each string short)      unpack(pieces) → record | null
  *   fromFileTable(t, { plain, styles }) → record (a table another program wrote; dwg/table-read.js model)
  *   toFileTable(rec, { text }) → that model (dwg/table-write.js writes it)
@@ -86,12 +90,25 @@ function cleanCell(raw) {
   if (bg !== undefined) out.bg = bg;
   if (typeof raw.nb === 'string') { const nb = [...new Set(raw.nb.toUpperCase())].filter((x) => 'TRBL'.includes(x)).join(''); if (nb) out.nb = nb; }
   if (Number.isInteger(raw.d) && raw.d >= 0 && raw.d <= 8) out.d = raw.d;
+  if (typeof raw.lk === 'string' && raw.lk) out.lk = str(raw.lk, 300);
   for (const k of ['pre', 'suf']) if (typeof raw[k] === 'string' && raw[k] && raw[k].length <= 16 && !/[\u0000-\u001f]/.test(raw[k])) out[k] = raw[k];
   return Object.keys(out).length === 1 ? out.s : out;
 }
 export const cellText = (cell) => (typeof cell === 'string' ? cell : cell?.s ?? '');
 const cellObj = (cell) => (typeof cell === 'string' ? { s: cell } : { ...cell });
 const tidyCell = (o) => cleanCell(o);
+
+/** A LEGEND table's mark: the options it was made with (legend.js; a file is untrusted). */
+function cleanLegend(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const out = { blocks: raw.blocks !== false, layers: raw.layers === true, count: raw.count !== false, scope: ['window', 'objects'].includes(raw.scope) ? raw.scope : 'all' };
+  if (out.scope === 'window') {
+    const w = raw.window;
+    if (!Array.isArray(w) || w.length !== 4 || !w.every(Number.isFinite)) out.scope = 'all';
+    else { out.window = w.slice(); out.space = str(raw.space, 255); }
+  }
+  return out;
+}
 
 /** Any object → a table record, or null when it is not one. */
 export function cleanTable(raw) {
@@ -122,6 +139,8 @@ export function cleanTable(raw) {
   const link = str(raw.link, LIMITS.name).trim();
   if (link) out.link = link;
   if (['count', 'extract', 'file'].includes(raw.note)) out.note = raw.note;
+  const legend = cleanLegend(raw.legend);
+  if (legend) out.legend = legend;
   return out;
 }
 
@@ -484,6 +503,144 @@ export function setData(rec, rows) {
   out = copy(out);
   list.forEach((row, i) => { for (let c = 0; c < out.cols.length; c++) { const o = cellObj(out.cells[lead + i][c]); o.s = row[c] ?? ''; out.cells[lead + i][c] = tidyCell(o); } });
   return out;
+}
+
+// ---------------------------------------------------------------------------- copy and paste of cells
+
+/** A cell range grown until no merged cell is cut by its edge. → { r0, c0, r1, c1 } */
+export function wholeRange(rec, range) {
+  const out = { r0: Math.min(range.r0, range.r1), c0: Math.min(range.c0, range.c1), r1: Math.max(range.r0, range.r1), c1: Math.max(range.c0, range.c1) };
+  for (let again = true; again;) {
+    again = false;
+    for (const [r0, c0, r1, c1] of rec.merges) {
+      if (r1 < out.r0 || r0 > out.r1 || c1 < out.c0 || c0 > out.c1) continue;
+      if (r0 < out.r0) { out.r0 = r0; again = true; }
+      if (c0 < out.c0) { out.c0 = c0; again = true; }
+      if (r1 > out.r1) { out.r1 = r1; again = true; }
+      if (c1 > out.c1) { out.c1 = c1; again = true; }
+    }
+  }
+  return out;
+}
+const LOOK = ['a', 'h', 'c', 'bg'];
+const lookOf = (rec, r, c) => { const x = cellObj(rec.cells[r][c]), k = rec.style[kindOf(rec, r)]; return Object.fromEntries(LOOK.map((p) => [p, x[p] ?? k[p]])); };
+/**
+ * The cells of a block as something to paste elsewhere: { cells, merges (inside the block, counted from its corner),
+ * rows (heights), cols (widths), looks (how each cell looks, its row kind included), shown (what each cell shows), from }.
+ * A merged cell the block cuts is copied as its text, in the first of its cells the block takes.
+ */
+export function copyBlock(rec, r0, c0, r1, c1, { field = null, shown = null } = {}) {
+  [r0, r1] = [Math.min(r0, r1), Math.max(r0, r1)]; [c0, c1] = [Math.min(c0, c1), Math.max(c0, c1)];
+  if (!inside(rec, r0, c0) || !inside(rec, r1, c1)) return null;
+  const text = shown || display(rec, { field });
+  const cells = [], looks = [], out = [];
+  for (let r = r0; r <= r1; r++) {
+    const row = [], look = [], see = [];
+    for (let c = c0; c <= c1; c++) { row.push(rec.cells[r][c]); look.push(lookOf(rec, r, c)); see.push(text[r][c]); }
+    cells.push(row); looks.push(look); out.push(see);
+  }
+  const merges = [];
+  for (const [a, b, x, y] of rec.merges) {
+    if (x < r0 || a > r1 || y < c0 || b > c1) continue;
+    if (a >= r0 && x <= r1 && b >= c0 && y <= c1) {
+      merges.push([a - r0, b - c0, x - r0, y - c0]);
+      for (let r = a; r <= x; r++) for (let c = b; c <= y; c++) if (r !== a || c !== b) { cells[r - r0][c - c0] = ''; out[r - r0][c - c0] = ''; }
+      continue;
+    }
+    const fr = Math.max(a, r0) - r0, fc = Math.max(b, c0) - c0;
+    for (let r = Math.max(a, r0); r <= Math.min(x, r1); r++) for (let c = Math.max(b, c0); c <= Math.min(y, c1); c++) { cells[r - r0][c - c0] = ''; out[r - r0][c - c0] = ''; }
+    cells[fr][fc] = rec.cells[a][b]; looks[fr][fc] = lookOf(rec, a, b); out[fr][fc] = text[a][b];
+  }
+  const plain = (x) => { if (typeof x === 'string') return x; const o = { ...x }; delete o.lk; return tidyCell(o); };
+  return { cells: cells.map((row) => row.map(plain)), merges, rows: rec.rows.slice(r0, r1 + 1), cols: rec.cols.slice(c0, c1 + 1), looks, shown: out, from: { r: r0, c: c0 } };
+}
+/** Rows of text (spreadsheet cells on the clipboard) as a block; their looks are the table's own. */
+export function blockFromRows(list) {
+  const rows = (Array.isArray(list) ? list : []).slice(0, LIMITS.rows).map((r) => (Array.isArray(r) ? r : [r]).slice(0, LIMITS.cols).map((x) => str(x)));
+  if (!rows.length) return null;
+  const nc = Math.max(1, ...rows.map((r) => r.length));
+  const cells = rows.map((r) => { const o = r.slice(); while (o.length < nc) o.push(''); return o; });
+  return { cells, merges: [], rows: null, cols: null, looks: null, shown: cells, from: null };
+}
+/** What a spreadsheet program takes: tabs between cells, one line a row; a cell with a tab, a line break or a quote is quoted. */
+export function blockText(block) {
+  const cell = (s) => (/[\t\n\r"]/.test(s) ? '"' + String(s).replace(/"/g, '""') + '"' : String(s));
+  return block.shown.map((row) => row.map(cell).join('\t')).join('\n');
+}
+/** A formula moved by (dr, dc) cells as a spreadsheet moves it: A1 moves, $A$1 stays, $A1 and A$1 move one way. */
+export function moveFormula(src, dr, dc) {
+  if (typeof src !== 'string' || !src.startsWith('=') || (!dr && !dc)) return src;
+  return src.replace(/(\$?)\b([A-Za-z]{1,3})(\$?)(\d{1,5})\b(?!\s*\()/g, (all, d1, cs, d2, rs) => {
+    const p = parseCell(cs + rs);
+    if (!p) return all;
+    const r = d2 ? p.r : p.r + dr, c = d1 ? p.c : p.c + dc;
+    return r < 0 || c < 0 ? '#REF' : d1 + colName(c) + d2 + (r + 1);
+  });
+}
+const blockSize = (b) => ({ h: b.cells.length, w: b.cells[0]?.length || 0 });
+/** Why this block cannot be pasted at (r, c): 'out' | 'size' (the table would be too large) | 'merge' (it would cut a merged cell) | null. */
+export function pasteBlockWhy(rec, r, c, block) {
+  if (!block || !inside(rec, r, c)) return 'out';
+  const { h, w } = blockSize(block);
+  if (!h || !w) return 'out';
+  const nr = Math.max(rec.rows.length, r + h), nc = Math.max(rec.cols.length, c + w);
+  if (nr > LIMITS.rows || nc > LIMITS.cols || nr * nc > LIMITS.cells) return 'size';
+  const one = h === 1 && w === 1;
+  for (const [a, b, x, y] of rec.merges) {
+    if (x < r || a > r + h - 1 || y < c || b > c + w - 1) continue;
+    if (a >= r && x <= r + h - 1 && b >= c && y <= c + w - 1) continue;
+    if (one && a === r && b === c) continue;   // one cell into a merged cell
+    return 'merge';
+  }
+  return null;
+}
+/**
+ * The block put down with its top left cell at (r, c): text, formulas (moved), fills and text styles, merges. The table
+ * grows when the block runs past its edge; `sizes` gives the rows and columns it lands on the copied heights and widths.
+ */
+export function pasteBlock(rec, r, c, block, { sizes = false } = {}) {
+  if (pasteBlockWhy(rec, r, c, block)) return null;
+  const { h, w } = blockSize(block);
+  let out = copy(rec);
+  if (r + h > out.rows.length) out = insertRows(out, out.rows.length, r + h - out.rows.length);
+  if (out && c + w > out.cols.length) out = insertCols(out, out.cols.length, c + w - out.cols.length);
+  if (!out) return null;
+  out = copy(out);
+  const one = h === 1 && w === 1;
+  out.merges = out.merges.filter(([a, b, x, y]) => x < r || a > r + h - 1 || y < c || b > c + w - 1 || (one && a === r && b === c));
+  const dr = block.from ? r - block.from.r : 0, dc = block.from ? c - block.from.c : 0;
+  for (let i = 0; i < h; i++) {
+    for (let j = 0; j < w; j++) {
+      const src = cellObj(block.cells[i][j]), had = cellObj(out.cells[r + i][c + j]);
+      src.s = block.from ? moveFormula(src.s, dr, dc) : src.s;
+      // spreadsheet cells bring text only: the cell they land in keeps how it looks
+      const next = block.looks ? { ...src } : { ...had, s: src.s };
+      if (had.lk) next.lk = had.lk;
+      if (block.looks) {
+        const base = out.style[kindOf(out, r + i)];
+        for (const p of LOOK) {
+          const v = block.looks[i][j][p];
+          if (v === undefined || v === base[p]) delete next[p]; else next[p] = v;
+        }
+      }
+      out.cells[r + i][c + j] = tidyCell(next);
+    }
+  }
+  for (const [a, b, x, y] of block.merges) out.merges.push([r + a, c + b, r + x, c + y]);
+  if (sizes && block.rows && block.cols) {
+    for (let i = 0; i < h; i++) out.rows[r + i] = block.rows[i];
+    for (let j = 0; j < w; j++) out.cols[c + j] = block.cols[j];
+  }
+  return cleanTable(out);
+}
+/** A block of cells emptied (cut): their text and own looks go, and the merges wholly inside. */
+export function clearBlock(rec, r0, c0, r1, c1) {
+  [r0, r1] = [Math.min(r0, r1), Math.max(r0, r1)]; [c0, c1] = [Math.min(c0, c1), Math.max(c0, c1)];
+  if (!inside(rec, r0, c0) || !inside(rec, r1, c1)) return null;
+  const out = copy(rec);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const lk = cellObj(out.cells[r][c]).lk; out.cells[r][c] = lk ? tidyCell({ s: '', lk }) : ''; }
+  out.merges = out.merges.filter(([a, b, x, y]) => !(a >= r0 && x <= r1 && b >= c0 && y <= c1));
+  return cleanTable(out);
 }
 
 // ---------------------------------------------------------------------------- layout

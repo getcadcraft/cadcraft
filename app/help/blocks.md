@@ -3,7 +3,7 @@ title: Make and insert blocks
 summary: Turn a drawn door into a block, place it again at other positions, scales and angles, and tidy up unused blocks.
 section: tasks
 order: 110
-keywords: block, bmake, insert, ddinsert, symbol, purge, explode, redefine, base point, reference, count, bcount, schedule, csv, attributes, data extraction
+keywords: block, bmake, insert, ddinsert, symbol, purge, explode, redefine, base point, reference, count, bcount, schedule, csv, attributes, data extraction, building services, equipment, radiator, BimCraft, legend, symbol legend, key to symbols
 ---
 
 ## What you will make
@@ -63,6 +63,21 @@ Select a block reference. In the right panel you can change its {{ui:X}}, {{ui:Y
 
 To edit a block where it sits, with the rest of the drawing faded, shown or hidden as you choose, see [Edit a title block where it is](topic:attributes#edit-a-title-block-where-it-is-refedit) and [Fade or hide the rest of the sheet](topic:sheets-and-viewports#fade-or-hide-the-rest-of-the-sheet).
 
+## Make your own block count as equipment
+
+If you draw building services with your own blocks, say once what each block is. BimCraft can then build that equipment in 3D from your drawing.
+
+1. In model space, select one reference of the block.
+2. In the right panel, under {{ui:Building services}}, set {{ui:This block is}}: a radiator, a boiler, a fan coil unit and so on.
+3. Check {{ui:Width}} and {{ui:Depth}}. They start at the size the block is drawn. Some kinds ask for a {{ui:Diameter}} or a number of {{ui:Outlets}} instead.
+4. Set {{ui:System}}, {{ui:Height, all inserts}} (the underside above the floor) and, if you like, a {{ui:Product reference}}.
+
+Every reference of the block in model space now counts, including ones you place later. To give one of them a different height, select it and set {{ui:Height, this insert}}. Choose {{ui:Not equipment}} to take it all back. Each change is one undo step, and the values are saved in DWG and DXF.
+
+**Where the block's base point is, the equipment stands.** Put it in the middle of the block in plan. For a radiator, put it in the middle of the wall side, with the radiator above it in the block. Draw a wall-hung boiler with its wall side at the top. {{ui:Base point}} appears in the panel when the base point is somewhere else.
+
+The size you type is used as it is: scaling a reference does not change it.
+
 ## Redefine a block
 
 To change every door at once, make a block with the same name:
@@ -85,6 +100,26 @@ Type {{cmd:COUNT}} (or {{ui:Blocks}} › {{ui:More}} › {{ui:Count blocks}}), t
 - or type `E`, then `C` for a CSV of the counts (in the model, on sheets, in total) or `A` for one row per reference with its layer, position, rotation and every attribute value — a schedule you can open in a spreadsheet.
 
 Unnamed blocks (dimensions, tables) and references inside other blocks are not counted. Cells that start like a formula (`=`, `+`, `-`, `@`) get a leading `'` so a spreadsheet shows them as text.
+
+## Make a legend of the drawing <!-- MW.1261 -->
+
+In the lab build. {{cmd:LEGEND}} (`LEG`) makes a table titled Legend: one row for each block in use, with a picture of it, its name and how many times it is placed.
+
+1. Type `LEGEND` and press {{key:Enter}}. Or choose {{ui:Annotate}} › {{ui:More}} › {{ui:Legend}}.
+2. To list layers too, type `L` and press {{key:Enter}}. Each layer in use gets a short line in its color, linetype and lineweight.
+3. Click where the top left corner of the table goes.
+
+Before you click you can also choose:
+
+- `C`: leave out or show the count column.
+- `W`: count only what is wholly inside a window. `O`: count only objects you select. `A`: count the whole drawing, model and sheets (the usual choice).
+- `B`: leave out or show the block rows.
+
+The `B`, `L` and `C` choices stay as you set them for your next legend, until you close CadCraft.
+
+After you add or remove blocks, bring the legend up to date: type `LEGEND`, then `U`, and click the legend. The counts change and new blocks and layers gain rows. A description you typed in a cell (double-click the cell) is kept. A legend of selected objects asks you to select them again.
+
+A block placed inside another block is counted once for every placement of the outer one. Unnamed blocks, such as dimensions and tables, and linked drawings are not listed. The pictures are ordinary block references grouped with the table, so the legend plots and saves with the drawing.
 
 ## When one click selects a whole drawing
 

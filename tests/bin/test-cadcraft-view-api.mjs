@@ -562,7 +562,7 @@ section('Through the add-on loader (startAddons)');
   ok(typeof api.overlay.add === 'function' && typeof api.overlay.redraw === 'function' && typeof api.pointer.tool === 'function', 'api.overlay and api.pointer.tool');
   ok(['front', 'back', 'forward', 'backward', 'above', 'below', 'list'].every((k) => typeof api.draworder[k] === 'function') && typeof api.fills.gradient.set === 'function' && typeof api.fills.gradient.get === 'function', 'api.draworder and api.fills.gradient');
   ok(typeof api.tools?.add === 'function' || typeof api.tools === 'object', 'api.tools (the assistant tools) is still there, untouched');
-  ok(CA.CADCRAFT_API_VERSION === '1.8', 'API version 1.8');
+  ok(CA.CADCRAFT_API_VERSION === '1.9', 'API version 1.9');
   ok(typeof v.extraOverlay === 'function', 'the overlay is in the extraOverlay chain');
   v.zoom = 5; v.frame();
   ok(X.changes === 1, 'onChange reached the add-on');

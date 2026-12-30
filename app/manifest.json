@@ -12,6 +12,7 @@
     "pdfjs-dist": "/assets/vendor/pdfjs/6.3.289/build/pdf.min.mjs",
     "manifold-3d": "/assets/vendor/manifold-3d/3.5.4/manifold.js",
     "proj4": "/assets/vendor/proj4/2.22.0/proj4.esm.min.js",
+    "sql.js": "/assets/vendor/sql.js/1.14.2/sql-wasm.esm.js",
     "laz-perf": "/assets/vendor/laz-perf/0.0.7/laz-perf.js",
     "web-e57/": "/assets/vendor/web-e57/1.2.0/",
     "liberation-sans/": "/assets/vendor/liberation-sans/2.1.5/",
@@ -49,7 +50,7 @@
     "layouts": [
       "docked",
       "toolbox",
-      "autorev", "duncan", "vector", "sketch", "rhino", "pro-cad1", "pro-cad2", "pro-cad3", "pro-cad4", "simple", "rail", "focus"
+      "autorev", "duncan", "vector", "sketch", "rhino", "pro-cad1", "pro-cad2", "pro-cad3", "pro-cad4", "simple", "rail", "focus", "three-d"
     ],
     "adapter": "workspace-cadcraft.js"
   },

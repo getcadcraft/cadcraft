@@ -22,7 +22,7 @@ import {
   updateSheet, addSubset, renameSubset, removeSubset, renumber, setProperties, commonProps, setProps, renumberSheets, moveSheets, removeSheets, MULTI_FIELDS, layoutNameFor, EXT, SheetSetError, numberByRule, ruleProblem, setSupportFolder, setSupportOutside, supportPath,
 } from './sheetset.js';
 import { layoutsIn, publishSet, updateDrawings, openDrawing, addSheetList } from './sheetset-io.js';
-import { saveDwg } from './dwg-save.js';
+import { loadWriters, saveDwg } from './writers.js';   // PERF.51: read on first use
 import { createViewActions } from './sheetviews-panel.js';   // MW.338
 import { archiveSet } from './sheetset-archive.js';
 
@@ -328,6 +328,7 @@ export function createSheetSetPanel({ root, el, t, ask, print, host, openSheet, 
       doc.change(t('sheetset.undo.rename'), () => doc.setLayouts([{ ...lay, name }]));
       const dir = tfile.includes('/') ? tfile.slice(0, tfile.lastIndexOf('/') + 1) : '';
       const path = dir + (name.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120) || 'Sheet') + '.dwg';
+      await loadWriters();
       await state.folder.write(path, saveDwg(doc, { version: '2018' }).bytes);
       const r = addSheet(state.set, { ...sheet, file: path, layout: name }, { subset: selectedSubset() });
       if (!tpl || tpl.file !== tfile || tpl.layout !== lay.name) r.set.template = { file: tfile, layout: lay.name };

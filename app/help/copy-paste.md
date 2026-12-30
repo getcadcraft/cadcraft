@@ -3,7 +3,7 @@ title: Copy, paste and duplicate
 summary: Copy objects to CadCraft's clipboard (and as a picture for other programs), paste them where you click or in place, duplicate with the pointer, and bring work across from another drawing or tab.
 section: tasks
 order: 45
-keywords: cutbase, cut with base point, copy, cut, paste, paste in place, duplicate, clipboard, copyclip, cutclip, pasteclip, pasteorig, copybase, ctrl c, ctrl v, ctrl x, ctrl d, between drawings, another tab, base point
+keywords: cutbase, cut with base point, copy, cut, paste, paste in place, duplicate, clipboard, copyclip, cutclip, pasteclip, pasteorig, copybase, ctrl c, ctrl v, ctrl x, ctrl d, between drawings, another tab, base point, table cells, copy cells, paste cells, tabledit
 ---
 
 ## What you will learn
@@ -57,11 +57,31 @@ The clipboard keeps its copy when you open another drawing, and it is shared by 
 
 ## Into other programs
 
+A PartCraft sketch takes a copy made here: press {{key:Mod+V}} in an open sketch and the lines, arcs, circles, polylines, splines and ellipses come in at their real size. <!-- MW.1322 -->
+
 Each copy and cut also puts a vector picture (SVG) and an image (PNG) of the objects on the system clipboard, beside CadCraft's own data. Paste into an office, drawing or illustration program and you get the drawing as it looks: lines in their colors and widths, dashes, hatch lines, solid fills, and text, with the drawing's draw order. The picture is made the way a plot is, so layers that are off or set not to show are left out, and with {{cmd:FILL}} off fills are outlines. It takes at most 20,000 objects (the command line says how many it left out); pictures and PDF pages in the copy are not in it. Pasting back into CadCraft still gives the objects, not the picture. <!-- ORS2.5 -->
 
 :::note
 What the system clipboard takes depends on the browser. CadCraft asks it which of PNG, SVG and text it accepts and writes those; if it refuses the picture the command line says so and CadCraft's own copy works as before. The browser may ask your permission the first time. In CadCraft Studio the same call goes to Studio's own web view, which may take fewer types than a browser (PNG is the most widely taken); it has not been checked on every system. To paste from another program into CadCraft, copy a picture and use {{ui:Paste a picture}}; objects from another program come in by saving as DWG or DXF. A very large copy may be too big to share between tabs; the command line then says only this tab can paste it.
 :::
+
+## Copy cells from one table to another <!-- MW.1261 -->
+
+In the lab build. You can copy a block of cells from a table and paste it into the same table or another one.
+
+1. Double-click a cell of the table. A box opens over the cell.
+2. Before you type anything, drag across the cells you want, or hold {{key:Shift}} and press an arrow key. The block is shaded, and it always takes whole merged cells.
+3. Press {{key:Mod+C}} to copy, or {{key:Mod+X}} to copy and empty the cells.
+4. Click the cell that is to be the top left corner, in this table or another.
+5. Press {{key:Mod+V}}.
+
+Text, formulas, fills, text styles and merged cells arrive together. Cell names in formulas move with the block, as in a spreadsheet; a name written `$A$1` stays. The table gains rows or columns when the block runs past its edge. One {{key:Mod+Z}} takes the whole paste back.
+
+**Keep row heights and column widths**, the box under the cell, also gives the rows and columns you paste on the sizes of the ones you copied. CadCraft remembers your choice for later pastes. While it is on, the other cells in those rows and columns change size too.
+
+A spreadsheet program takes the copied block as tab-separated text, and cells copied in a spreadsheet paste into a table the same way. When no cell box is open, {{key:Mod+V}} works as described above.
+
+Without the pointer, type {{cmd:TABLEDIT}}, select the table, then `CO` with a range such as `A2:C3`, and `P` with the cell for the top left corner (`S` at that prompt switches keeping the sizes). A paste that would cut a merged cell in two is refused: unmerge it first, or paste somewhere else.
 
 ## Common mistakes
 

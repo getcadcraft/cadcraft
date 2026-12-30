@@ -12,7 +12,8 @@
  *   tabs.list → [{ id, store }]    tabs.active → id    tabs.docOf(id) → the Doc holding that drawing now
  *   tabs.pristine() → the open drawing is a new one nobody has touched (Open and New reuse it)
  *   await tabs.add({ name })       a new drawing in its own tab (and switch to it) → id
- *   await tabs.switchTo(id, { keepView })    tabs.close(id) → bool (asks about unsaved changes)
+ *   await tabs.switchTo(id, { keepView })    tabs.close(id, { discard }) → bool (asks about unsaved changes unless discard)
+ *   await tabs.closeAll() → { closed, kept, cancelled }  every drawing (MW.1215): one question naming the changed ones
  *   tabs.tile('v' | 'h')           panes for the open drawings (up to four), each fitted
  *   tabs.anyDirty()                tabs.render()
  *   tabs.move(id, toIndex) → bool  put a tab at a place in the strip (0.14 MW.482): only `tabs.list` changes, never `active` or a
@@ -20,14 +21,28 @@
  * A tab is dragged along the strip with the pointer (5 px before it counts; Esc or a drop off the strip puts it back; a touch needs a
  * short hold first so the strip still scrolls) and moved a place with Ctrl+Shift+Left / Right.
  * The strip (`strip`, a role=tablist element) shows only while two or more drawings are open.
+ * MW.1255: a middle click on a tab closes its drawing (as its ×); a right click (or the menu key) opens the tab's menu; Settings › CadCraft ›
+ * Drawing tabs puts the strip above the ribbon (the strip element is moved before the app) or below it (in the drawing area, as it was).
  */
 
 import { Doc } from './doc.js';
 import { newDrawingUnits } from './units.js';
 import { applyNewDrawingPolicy } from './new-drawing-policy.js';   // 0.10 DP.1 (bk-defaults-10): length format, precision and text height of a new drawing, when a policy is set   // 0.7 UNITS: a new drawing's $INSUNITS from the starred length unit
 
-export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, saveCopy, refresh, session = null, fileOf = null }) {
+export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, saveCopy, refresh, session = null, fileOf = null, root = null, print = () => {} }) {
   let nextId = 2;
+  // MW.1255: where the strip sits. `stage` is its place below the ribbon; above = a sibling before the app (and before a layout's ribbon).
+  const stage = strip.closest('[data-stage]'), app = root || stage?.closest('main'), PLACE_KEY = 'cadcraft.drawingTabs';
+  const home = stage ? { parent: strip.parentElement, next: strip.nextElementSibling } : null;
+  const above = () => { try { return localStorage.getItem(PLACE_KEY) === 'above'; } catch { return false; } };
+  function placeStrip() {
+    if (!home || !app) return;
+    const up = above();
+    if (up === strip.classList.contains('is-above')) return;
+    strip.classList.toggle('is-above', up);
+    if (up) (app.previousElementSibling?.classList.contains('ws-top') ? app.previousElementSibling : app).before(strip);
+    else home.parent.insertBefore(strip, home.next);
+  }
   const tabs = { list: [{ id: 1, store: null, report: null }], active: 1 };
   const rec = (id) => tabs.list.find((r) => r.id === id);
   tabs.docOf = (id) => (id == null || id === tabs.active ? doc : rec(id)?.store || doc);
@@ -46,7 +61,7 @@ export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, save
   tabs.switchTo = async (id, { keepView = false } = {}) => {
     const to = rec(id), from = rec(tabs.active);
     if (!to || to === from) return false;
-    if (engine.busy && !['NEW', 'OPEN', 'CLOSE'].includes(engine.running)) { engine.escape(); await engine.done; }   // NEW itself runs as a command (and CLOSE, 0.12 FX.666)
+    if (engine.busy && !['NEW', 'OPEN', 'CLOSE', 'CLOSEALL'].includes(engine.running)) { engine.escape(); await engine.done; }   // NEW itself runs as a command (and CLOSE, 0.12 FX.666; CLOSEALL)
     host.cancelEdit?.();
     host.setSelection(new Set());
     if (host.ws3d?.active) host.ws3d.hide();
@@ -165,11 +180,11 @@ export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, save
     return r.id;
   };
 
-  tabs.close = async (id) => {
+  tabs.close = async (id, { discard = false } = {}) => {
     const r = rec(id);
     if (!r) return false;
     const d = tabs.docOf(id);
-    if (d.dirty) {
+    if (d.dirty && !discard) {
       const k = await ask({
         title: t('doctabs.close.title'), text: t('doctabs.close.text', { name: d.meta.name }),
         buttons: [['cancel', t('doctabs.close.cancel'), 'btn-line'], ['discard', t('doctabs.close.discard'), 'btn-line btn-danger'], ['save', t('doctabs.close.save'), 'btn-plot']],
@@ -178,7 +193,7 @@ export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, save
       if (k === 'save') {
         if (id !== tabs.active) await tabs.switchTo(id);
         await saveCopy();
-        if (doc.dirty) return false;
+        if (rec(id) !== r || tabs.docOf(id).dirty) return false;   // judged by its own drawing, as a save can wait and another tab come up meanwhile
       }
     }
     if (tabs.list.length === 1) {   // the last drawing: a new empty one takes its place
@@ -201,6 +216,39 @@ export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, save
     return true;
   };
 
+  /** MW.1215: close every open drawing. Drawings with unsaved changes get one question (Cancel, close all without saving, ask for
+   *  each). Every drawing goes through tabs.close, so its recovery copy is handled as with one close; the last one left becomes a
+   *  new empty drawing. Asking for each: the drawing asked about is shown first, a Cancel stops the run, and the unchanged
+   *  drawings close only when no Cancel came. */
+  tabs.closeAll = async () => {
+    const ids = tabs.list.map((r) => r.id), total = ids.length;
+    const changed = ids.filter((id) => tabs.docOf(id).dirty);
+    let closed = 0, choice = null;
+    if (changed.length) {
+      choice = await ask({
+        title: t('doctabs.close.title'), text: t('doctabs.closeall.text', { names: changed.map((id) => tabs.docOf(id).meta.name).join(', ') }),
+        buttons: [['cancel', t('doctabs.close.cancel'), 'btn-line'], ['discard', t('doctabs.closeall.discard'), 'btn-line btn-danger'], ['each', t('doctabs.closeall.each'), 'btn-plot']],
+      });
+      if (choice !== 'discard' && choice !== 'each') return { closed: 0, kept: total, cancelled: true };
+    }
+    if (choice === 'each') {
+      for (const id of changed) {
+        if (!rec(id)) continue;
+        if (id !== tabs.active) await tabs.switchTo(id);   // the question is about a drawing on screen
+        if (!(await tabs.close(id))) return { closed, kept: total - closed, cancelled: false };
+        closed++;
+      }
+    }
+    // what is left to close; the open drawing goes last, so the others close without switching to each
+    const rest = ids.filter((id) => !(choice === 'each' && changed.includes(id)));
+    rest.sort((a, b) => (a === tabs.active) - (b === tabs.active));
+    for (const id of rest) {
+      if (!(await tabs.close(id, { discard: choice === 'discard' }))) break;
+      closed++;
+    }
+    return { closed, kept: total - closed, cancelled: false };
+  };
+
   /** Tile the open drawings (up to four) side by side ('v') or stacked ('h'); the open one stays active. */
   tabs.tile = (dir) => {
     const ids = tabs.list.map((r) => r.id).slice(0, 4);
@@ -215,6 +263,83 @@ export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, save
     return true;
   };
 
+  // ---- MW.1255: the tab's menu ----
+  let menu = null, away = null;
+  function closeMenu() {
+    if (!menu) return;
+    menu.remove(); menu = null;
+    document.removeEventListener('pointerdown', away, true);
+  }
+  const focusTab = (id) => strip.querySelector('[data-doc="' + id + '"]')?.focus();
+  /** The file a drawing was opened from or saved to: its full path where the host knows one, else the file name; '' = never saved. */
+  const pathOf = (d) => { const f = fileOf && fileOf(d); return f?.path || f?.name || d.meta.savedFile || d.meta.source || ''; };
+  /** Close every other drawing; a Cancel at a save question stops there. */
+  tabs.closeOthers = async (keep) => {
+    if (!rec(keep)) return false;
+    if (tabs.active !== keep) await tabs.switchTo(keep);
+    for (const id of tabs.list.map((r) => r.id)) {
+      if (id === keep) continue;
+      if (!(await tabs.close(id))) return false;
+      if (tabs.active !== keep) await tabs.switchTo(keep);   // saving a changed drawing showed it
+    }
+    return true;
+  };
+  async function act(what, id) {
+    if (what === 'close') { await tabs.close(id); return; }
+    if (what === 'others') { await tabs.closeOthers(id); return; }
+    if (what === 'all') { engine.run('CLOSEALL'); return; }
+    if (what === 'tile') { tabs.tile('v'); return; }
+    if (what === 'path') {
+      const path = pathOf(tabs.docOf(id));
+      try { await navigator.clipboard.writeText(path); print(t('doctabs.menu.copied', { path })); } catch { print(t('doctabs.menu.copyfail', { path })); }
+      return;
+    }
+    if (id !== tabs.active) await tabs.switchTo(id);   // Save and Save as are about the drawing on screen
+    engine.run(what === 'save' ? 'SAVE' : 'SAVEAS');
+  }
+  function openMenu(id, x, y) {
+    closeMenu();
+    const d = tabs.docOf(id), path = pathOf(d);
+    const item = (what, icon, label, disabled = false) => el('button', { type: 'button', role: 'menuitem', disabled, dataset: { tabAct: what }, onclick: () => { closeMenu(); act(what, id); } },
+      el('span', {}, el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }), ' ', label));
+    menu = el('div', { className: 'cc-menu-list cc-dynvis cc-ctxmenu cc-tabmenu', role: 'menu', 'aria-label': d.meta.name, dataset: { ctxMenu: 'doctab' } },
+      item('save', 'bi-download', t('doctabs.menu.save')), item('saveas', 'bi-file-earmark-arrow-down', t('doctabs.menu.saveas')),
+      el('hr'),
+      item('close', 'bi-x-square', t('doctabs.menu.close')), item('others', 'bi-x-square-fill', t('doctabs.menu.others'), tabs.list.length < 2), item('all', 'bi-x-octagon', t('doctabs.menu.all')),
+      el('hr'),
+      item('path', 'bi-clipboard', t('doctabs.menu.path'), !path), item('tile', 'bi-layout-split', t('doctabs.tile.v'), tabs.list.length < 2));
+    menu.style.position = 'fixed';
+    menu.style.visibility = 'hidden';
+    (app || document.body).append(menu);
+    const r = menu.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight, M = 8;
+    menu.style.left = Math.max(M, Math.min(x, vw - r.width - M)) + 'px';
+    menu.style.top = Math.max(M, Math.min(y, vh - r.height - M)) + 'px';
+    menu.style.right = 'auto';
+    menu.style.visibility = '';
+    menu.addEventListener('contextmenu', (e) => e.preventDefault());
+    menu.addEventListener('keydown', (k) => {
+      k.stopPropagation();
+      if (k.key === 'Escape' || k.key === 'Tab') { k.preventDefault(); closeMenu(); focusTab(id); return; }
+      if (k.key === 'ArrowDown' || k.key === 'ArrowUp') {
+        const items = [...menu.querySelectorAll('button:not(:disabled)')], at = items.indexOf(document.activeElement), down = k.key === 'ArrowDown';
+        k.preventDefault(); items[at < 0 ? (down ? 0 : items.length - 1) : (at + (down ? 1 : items.length - 1)) % items.length]?.focus();
+      }
+    });
+    away = (e) => { if (menu && !menu.contains(e.target)) closeMenu(); };
+    document.addEventListener('pointerdown', away, true);
+    menu.querySelector('button:not(:disabled)')?.focus();
+  }
+
+  // MW.1255: Settings › CadCraft › Drawing tabs
+  const settings = typeof document === 'undefined' ? null : document.querySelector('[data-app-settings]');   // Node tests have no page
+  if (settings) {
+    const paint = () => settings.querySelectorAll('input[name="ccDocTabs"]').forEach((i) => { i.checked = i.value === (above() ? 'above' : 'below'); });
+    const set = (v) => { try { localStorage.setItem(PLACE_KEY, v); } catch { /* a private window: this visit */ } tabs.render(); };
+    paint();
+    settings.addEventListener('change', (e) => { if (e.target.name === 'ccDocTabs') set(e.target.value); });
+    settings.addEventListener('cc-settings-reset', () => { set('below'); paint(); });
+  }
+
   /** MW.1208: tell the shell which drawings are open (Open now / Last session on the start card). A drawing with no file is listed, not kept. */
   tabs.publish = () => {
     if (!session) return;
@@ -226,8 +351,9 @@ export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, save
   tabs.render = () => {
     tabs.publish();
     const show = tabs.list.length > 1;
+    placeStrip();
     strip.hidden = !show;
-    strip.closest('[data-stage]')?.classList.toggle('has-doctabs', show);
+    stage?.classList.toggle('has-doctabs', show && !strip.classList.contains('is-above'));
     if (!show) { strip.replaceChildren(); return; }
     const items = tabs.list.map((r) => {
       const d = tabs.docOf(r.id), on = r.id === tabs.active;
@@ -249,6 +375,13 @@ export function createDocTabs({ doc, view, engine, host, strip, el, t, ask, save
       x.addEventListener('click', (e) => { e.stopPropagation(); tabs.close(r.id); });
       const wrap = el('span', { className: 'cc-doctab-wrap' + (on ? ' is-on' : '') }, b, x);
       wrap.addEventListener('pointerdown', (e) => startDrag(e, r, wrap));
+      wrap.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });   // no auto-scroll on a middle click
+      wrap.addEventListener('auxclick', (e) => { if (e.button !== 1) return; e.preventDefault(); e.stopPropagation(); tabs.close(r.id); });
+      wrap.addEventListener('contextmenu', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const box = b.getBoundingClientRect();
+        openMenu(r.id, e.clientX || box.left, e.clientY || box.bottom);
+      });
       return wrap;
     });
     // link the panes' views (Q.5): pressed while linked; only useful with panes

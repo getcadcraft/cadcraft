@@ -3,7 +3,7 @@ title: Snap to points on objects
 summary: Use object snaps, Ortho and the grid to pick exact endpoints, midpoints, centers and intersections with the mouse.
 section: tasks
 order: 20
-keywords: geometric center, centroid, gcen, center marker, hover, osnap, object snap, endpoint, midpoint, center, intersection, perpendicular, quadrant, nearest, node, insertion, ortho, grid, f3, f8, f7, polar tracking, polar, polarang, object snap tracking, otrack, tracking, f10, f11, deferred perpendicular, temporary tracking point, tt, tk, tracking, point filters, .x, .y, .xy
+keywords: origin, 0 0, ucs origin, ori, geometric center, centroid, gcen, center marker, hover, osnap, object snap, endpoint, midpoint, center, intersection, perpendicular, quadrant, nearest, node, insertion, ortho, grid, f3, f8, f7, polar tracking, polar, polarang, object snap tracking, otrack, tracking, f10, f11, deferred perpendicular, temporary tracking point, tt, tk, tracking, point filters, .x, .y, .xy
 ---
 
 ## What you will make
@@ -31,8 +31,9 @@ The snaps you can use are:
 | Nearest | The nearest point on any object |
 | Node | Point objects |
 | Insertion | The insertion point of text and block references |
+| Origin | The point 0,0: of the current coordinate system (UCS) in the model, of the sheet on a sheet tab. No object has to be there. Typed for one pick: `ORI` |
 
-All of them are on by default except Tangent and Nearest. If you changed your snaps before {{ui:Geometric center}} was added, tick it once in the list. Nearest tends to win when you want something else; turn Tangent on when you need it.
+All of them are on by default except Tangent and Nearest. If you changed your snaps before {{ui:Geometric center}} was added, tick it once in the list. Nearest tends to win when you want something else; turn Tangent on when you need it. {{ui:Origin}} starts unticked: tick it in the list. It is not one of the `OSMODE` numbers, so setting `OSMODE` leaves your tick as it is.
 
 ## Find a center from the outline
 
@@ -178,6 +179,10 @@ On a touch screen there is no hover, so the snap marker only appears where your 
 ## Step through the snaps with Tab
 
 Where several snaps lie under the pointer (for example the end of a line and a crossing close to it), the marker shows the best one. While a command asks for a point, press {{key:Tab}} to step the marker to the next snap and {{key:Shift+Tab}} to step back; the status line says "Snap 2 of 4: Intersection". The next click, or {{key:Enter}}, takes the snap shown. Moving the pointer away, {{key:Esc}}, or the end of the prompt puts the marker back to the best snap. Tab steps snaps only when nothing is typed on the command line, no dynamic input field is locked, and at least two snaps are under the pointer; otherwise Tab does what it did (moves between dynamic input fields, completes a command name, or cycles overlapping objects when you are selecting). Stepping alone never adds a tracking point.
+
+## Dimensions and object snap
+
+Object snap leaves out the ends and middles of a dimension's **extension lines**, so a new dimension does not catch a point beside the part that the last dimension put there. The ends of the dimension line still snap. To snap on extension lines as well, type {{cmd:OSOPTIONS}} and `0` (the default is `4`). `OSOPTIONS` adds up two choices: `1` ignores hatches, `4` ignores the ends of extension lines.
 
 ## Common mistakes
 
