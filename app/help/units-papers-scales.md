@@ -149,7 +149,9 @@ Type {{cmd:LINETYPE}} to open the {{ui:Linetype manager}}: the list shows each l
 
 A linetype that names a shape file the drawing does not have is drawn with dashes only, and the command line names the missing file once. The letters and shapes are kept when you save as DWG or DXF 2000 to 2018. Shapes from compiled shape files other than the standard set need the file loaded as a font. There is no editor for shapes.
 
-Lineweights print in plots, in mm on the paper whatever the scale. Lines with the {{ui:Default}} lineweight use the pen width chosen in the {{ui:Plot to PDF}} dialog (0.13 to 0.70 mm; 0.25 mm to start with); a lineweight of 0 prints as the thinnest line. On screen every line is one pixel wide until you press {{ui:LWT}} in the status bar (or type {{cmd:LWDISPLAY}}): then a lineweight above 0.25 mm draws wider (0.5 mm = 2 pixels) in the model, and at its true width on the paper on a sheet. The choice is kept in this browser.
+Lineweights print in plots, in mm on the paper whatever the scale. Lines with the {{ui:Default}} lineweight use the pen width chosen in the {{ui:Plot to PDF}} dialog (0.13 to 0.70 mm; 0.25 mm to start with); a lineweight of 0 prints as the thinnest line. On screen every line is one pixel wide until you press {{ui:LWT}} in the status bar (or type {{cmd:LWDISPLAY}}): then a lineweight above 0.25 mm draws wider (0.5 mm = 5 pixels) in the model, and at its true width on the paper on a sheet. The choice is kept in this browser and with the drawing.
+
+To tell thin lineweights apart on screen (0.13, 0.18 and 0.25 mm are all one pixel to start with), open Settings and raise {{ui:Lineweight display scale}} under {{ui:Lineweights on screen}} above 100%. It changes only how the Model tab looks while {{ui:LWT}} is on: sheets and plots keep their true widths, and the drawing's lineweights are not changed. The scale is kept in this browser.
 
 ## The office standard
 

@@ -6,6 +6,8 @@
  */
 import { setKeyLayoutPrefs } from './keylayout.js';
 import { setDecimalComma } from './decimalcomma.js';   // ORS2.7
+import { cleanLwScale } from './lwdisplay.js';   // FX.849
+import { t } from './i18n.js';
 
 export function mountCadSettings(ctx) {
   const { settings } = ctx;
@@ -25,5 +27,13 @@ export function mountCadSettings(ctx) {
     ctx.settingsDlg?.querySelectorAll('input[name="' + name + '"]').forEach((r) => { r.checked = r.value === value; });
   };
 
-  return { persist, setCursor, applyKeyLayout, setRadio };
+  // FX.849: the Model tab's lineweight display scale (percent): the screen only, kept with the settings, never with the drawing
+  const showLwScale = () => {
+    const range = ctx.settingsDlg?.querySelector('input[name="ccLwScale"]'), out = ctx.settingsDlg?.querySelector('[data-lwscale-out]');
+    if (range) range.value = String(settings.lwScale);
+    if (out) out.textContent = t('set.lwscale.percent', { n: settings.lwScale });
+  };
+  const setLwScale = (value) => { settings.lwScale = cleanLwScale(value); ctx.view.lwScale = settings.lwScale; persist(); showLwScale(); ctx.view.invalidate(true); };
+
+  return { persist, setCursor, applyKeyLayout, setRadio, showLwScale, setLwScale };
 }

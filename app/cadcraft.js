@@ -143,7 +143,7 @@ import './fillmode-cmd.js';   // ORS2.6: FILL, FILLMODE
 import './drawvars-cmd.js';   // s-3261, s-3269: OSOPTIONS, DYNPIFORMAT, DYNPICOORDS
 import './cmdline-cmds.js';   // s-3285, s-3287, s-3289: setting names, SETVAR, PAN, Did you mean
 import './layerline-cmd.js';   // s-3253: -LAYER at the command line
-import { lwDisplayOf } from './lwdisplay.js';   // LWT follows the drawing's LWDISPLAY
+import { lwDisplayOf, cleanLwScale } from './lwdisplay.js';   // LWT follows the drawing's LWDISPLAY; FX.849 the display scale
 import { createPlotShow } from './plotshow.js';   // MW.849
 import './selwords-cmd.js';   // ORS2.8: SELLINE, SELCRV, SELDIM, SELTEXT, SELCOLOR, SELLAYER, SELDUP and the rest
 import './dimtext-grip.js';   // a grip on every dimension's text (suggestion #1999)
@@ -374,7 +374,7 @@ function init(root) {
     grid: saved.grid ?? true, gsnap: saved.gsnap ?? false, ortho: saved.ortho ?? false, osnap: saved.osnap ?? true,
     reviewName: typeof saved.reviewName === 'string' ? saved.reviewName : '', reviewHideDone: saved.reviewHideDone === true,   // MW.1338
     rulers: saved.rulers ?? false, guides: saved.guides ?? true, guideSnap: saved.guideSnap ?? true, rulerUnit: typeof saved.rulerUnit === 'string' && /^(follow|mm|cm|m|in|ft|pt)$/.test(saved.rulerUnit) ? saved.rulerUnit : 'follow', rulerFraction: saved.rulerFraction ?? true,   // VX.1: rulers and guides (rulers-cad.js); rulers off until asked
-    polar: saved.polar ?? false, otrack: saved.otrack ?? false, dyn: saved.dyn ?? false, lwt: saved.lwt ?? false, polarInc: saved.polarInc > 0 && saved.polarInc <= 180 ? saved.polarInc : 90,   // polar and object snap tracking (tracking.js)
+    polar: saved.polar ?? false, otrack: saved.otrack ?? false, dyn: saved.dyn ?? false, lwt: saved.lwt ?? false, lwScale: cleanLwScale(saved.lwScale), polarInc: saved.polarInc > 0 && saved.polarInc <= 180 ? saved.polarInc : 90,   // polar and object snap tracking (tracking.js)
     kinds: new Set(saved.kinds || ['end', 'mid', 'cen', 'gcen', 'quad', 'int', 'perp', 'node', 'ins']),
     plotShow: Array.isArray(saved.plotShow) ? saved.plotShow.filter((k) => typeof k === 'string') : [],   // MW.849: the drawing tabs shown with plot styles (plotshow.js)
     cursor: ['small', 'medium', 'large', 'full'].includes(saved.cursor) ? saved.cursor : 'medium',
@@ -416,7 +416,7 @@ function init(root) {
     objMenu: saved.objMenu === 'on' ? 'on' : 'off', objPanels: cleanPanels(saved.objPanels),   // 0.14 MW.325: the object menu, off until switched on; the person's command lists per kind
     emptyClick: saved.emptyClick === 'keep' ? 'keep' : 'clear',   // a click on an empty spot: clears the selection, or keeps it (Esc clears; 0.6 DC.67)
   };
-  const { persist, setCursor, applyKeyLayout, setRadio } = mountCadSettings({
+  const { persist, setCursor, applyKeyLayout, setRadio, showLwScale, setLwScale } = mountCadSettings({
     settings,
     get view() { return view; },
     get settingsDlg() { return settingsDlg; },
@@ -456,6 +456,7 @@ function init(root) {
   view.grid = settings.grid;
   view.osOptions = () => settings.osOptions;   // s-3261
   view.lwDisplay = settings.lwt;
+  view.lwScale = settings.lwScale;   // FX.849
   // MW.849: Show plot styles (plotshow.js): the status bar's Plot styles and SHOWPLOTSTYLES, per drawing and tab
   view.plotShow = createPlotShow({ load: () => settings.plotShow, save: (keys) => { settings.plotShow = keys; persist(); }, prefs: () => host.plotPrefs?.() || {} });
   const plotShowButton = $('[data-plotshow]');
@@ -506,6 +507,9 @@ function init(root) {
     }
     settingsDlg.querySelectorAll('input[name="ccCursor"]').forEach((r) => { r.checked = r.value === settings.cursor; });
     for (const [name, key] of Object.entries(RADIO_SETTINGS)) settingsDlg.querySelectorAll('input[name="' + name + '"]').forEach((r) => { r.checked = r.value === settings[key]; });
+    showLwScale();   // FX.849: the slider redraws the drawing as it moves
+    settingsDlg.addEventListener('input', (e) => { if (e.target?.name === 'ccLwScale') setLwScale(e.target.value); });
+    settingsDlg.addEventListener('cc-settings-reset', () => setLwScale(100));
     window.addEventListener('cc-safe-graphics', laterDrawnBy);
     window.addEventListener('cc-drawing-method', laterDrawnBy);
     settingsDlg.addEventListener('cc-settings-reset', () => setGraphicsChoice('auto'));
@@ -2062,7 +2066,7 @@ function init(root) {
       host.setSelection(new Set([one.id])); await engine.run('REFEDIT');
     }, reloaded: (name) => host.linkEdit?.loadedAgain(name) });   // MW.242: the Linked drawings panel
   host.linkEdit = installLinkEdit({ doc, host, t, print, readDrawing, fileHost, panel: host.xrefUi, redraw: () => view.invalidate(true) });   // MW.1335 (xref-edit-ui.js)
-  host.thumbnail = installThumbnailUi({ root, el, t, doc, canvases: [ui.base], openFile: (f) => openLocal(f), focusCommandLine });   // ORS.19 step 1: the preview picture Save embeds, PREVIEWFILE (thumbnail-ui.js)
+  host.thumbnail = installThumbnailUi({ root, el, t, doc, canvases: [ui.base], picture: () => view.standardLwShot(), openFile: (f) => openLocal(f), focusCommandLine });   // ORS.19 step 1: the preview picture Save embeds, PREVIEWFILE (thumbnail-ui.js)
   // MW.1343: the Publish dialog (publish-list-ui.js), loaded the first time it is asked for
   let publishUiLoad = null;
   host.publishUi = () => (publishUiLoad ||= import('./publish-list-ui.js').then((m) => m.installPublishUi({ root, el, t, doc, host, print, ask, fileHost, hostPath: () => saveTargets.get(doc.meta.hostFile)?.path || '' })));
