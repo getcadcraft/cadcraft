@@ -571,21 +571,21 @@ export class Workspace3D {
   }
   /** A value typed at the command line while a tool runs. Lengths read in drawing units; ROTATE reads degrees. */
   value(text, { angle = false } = {}) {
-    const T = this.tools, t = T.tool, units = this.doc.meta.units;
+    const T = this.tools, tool = T.tool, units = this.doc.meta.units;   // not `t`: that is the words function used below
     let s = String(text).trim();
     // AutoCAD-style displacements: "@dx,dy[,dz]" or "dx,dy,dz" → ModelCraft's <dx,dy,dz>
     const m = /^@?\s*([-+.\d]+)\s*,\s*([-+.\d]+)\s*(?:,\s*([-+.\d]+))?$/.exec(s);
     if (m && T.name === 'move' && (s.startsWith('@') || m[3] !== undefined)) s = '<' + m[1] + ',' + m[2] + ',' + (m[3] ?? '0') + '>';
     const ev = this.lastEv || { x: this.cam.w / 2, y: this.cam.h / 2 };
-    if (T.name === 'move' && !t.p0 && /^[<[]/.test(s)) {
+    if (T.name === 'move' && !tool.p0 && /^[<[]/.test(s)) {
       const c = T.selCenter();
       if (!c) { this.host.print(t('ws3d-core.select_what_move_first')); return false; }
-      t.begin(c, !!this.driving?.copy);
+      tool.begin(c, !!this.driving?.copy);
     }
-    if (T.name === 'rotate' && angle && t.stage < 2) {
-      const c = t.stage === 1 ? t.c : T.selCenter();
+    if (T.name === 'rotate' && angle && tool.stage < 2) {
+      const c = tool.stage === 1 ? tool.c : T.selCenter();
       if (!c) { this.host.print(t('ws3d-core.select_what_rotate_first')); return false; }
-      t.startAt(c, ev);
+      tool.startAt(c, ev);
     }
     // "3x" and "/3" take the last copy back before making the array: one that is refused (too large) leaves that copy
     const was = T.lastCopy ? this.model.snapshot() : null, sel = [...this.th.sel];

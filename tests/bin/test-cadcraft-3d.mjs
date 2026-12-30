@@ -311,6 +311,24 @@ const scr = (ws, x, y, z = 0) => { const k = ws.k, p = ws.cam.project([x * k, y 
   void tick;
 }
 {
+  // the selection can go while MOVE, COPY or ROTATE waits (here its solid is undone): a typed value then says what to select
+  for (const [cmd, value, words] of [['MOVE', '<100,0,0>', 'Select what to move first.'], ['COPY', '@0,50', 'Select what to move first.'], ['ROTATE', '90', 'Select what to rotate first.']]) {
+    const { doc, eng, ws, type, log } = ws3d();
+    await type('BOX', '0,0', '@10,20', '5');
+    ws.view('iso');
+    ws.selectAll();
+    await type(cmd);
+    doc.undo();
+    ok(eng.busy && ws.th.sel.length === 0, cmd + ' is still waiting after its solid is undone, with nothing selected');
+    const from = log.length;
+    await type(value);
+    const said = log.slice(from);
+    ok(said.includes(words) && !said.some((l) => /^Error:/.test(l)) && eng.busy, cmd + ' with nothing selected: a typed value says "' + words + '" and the command goes on', said.join(' | '));
+    await type('');
+    ok(!eng.busy && ws.tools.name === 'select', cmd + ': Enter then ends it');
+  }
+}
+{
   // 0.4 C12: UNION, SUBTRACT, INTERSECT (boolean3d.js; manifold-3d from the vendored copy: the app's import map names it)
   const B = await load('boolean3d.js');
   const M = await B.manifold(() => import(pathToFileURL(path.join(ROOT, 'public_html/assets/vendor/manifold-3d/current/manifold.js')).href));
