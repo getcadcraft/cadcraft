@@ -355,7 +355,7 @@ export class View {
   }
   /** TRIM / EXTEND ghosts: the width of the background stroke that fades the line under them, wider where the display scale widened it. */
   ghostBlankWidth(ghosts) {
-    if (!this.lwShown || !(this.lwScaleShown > 100) || this.paperPxPerMm() > 0) return 4;
+    if (!this.lwShown || !(this.lwScaleShown > 100) || this.entered || this.paperPxPerMm() > 0) return 4;
     return ghosts.reduce((w, e) => Math.max(w, lwPixels(this.penLw(resolveLw(this.doc, e), resolveColor(this.doc, e)), 0, this.lwScaleShown) + 2), 4);
   }
   /** The colours in use: the person's model background in the model (PLAN2D.7), the sheet's on a sheet — the space being drawn

@@ -4923,7 +4923,7 @@ section('Lineweight display: LWT, LWDISPLAY (lwdisplay.js)');
       'the saved preview picture is taken at 100 % when the screen is scaled, and only then', JSON.stringify(shots));
     ok(/installThumbnailUi\(\{[^\n]*picture: \(\) => view\.standardLwShot\(\)/.test(read0('cadcraft.js')), 'Save takes its preview picture through standardLwShot');
     const ghosts = [{ type: 'line', x1: 0, y1: 0, x2: 1, y2: 0, lw: 0.25 }];
-    ok(mk({}).ghostBlankWidth(ghosts) === px(0.25, 0, 400) + 2 && mk({ lwScale: 100 }).ghostBlankWidth(ghosts) === 4 && mk({ lwDisplay: false }).ghostBlankWidth(ghosts) === 4 && mk({ paperPxPerMm: () => 4 }).ghostBlankWidth(ghosts) === 4,
+    ok(mk({}).ghostBlankWidth(ghosts) === px(0.25, 0, 400) + 2 && mk({ lwScale: 100 }).ghostBlankWidth(ghosts) === 4 && mk({ lwDisplay: false }).ghostBlankWidth(ghosts) === 4 && mk({ paperPxPerMm: () => 4 }).ghostBlankWidth(ghosts) === 4 && mk({ entered: {} }).ghostBlankWidth(ghosts) === 4,
       'the TRIM ghost covers the widened line under it');
     const clips = [], rays = mk({ w: 100, h: 100, ink: () => '#000', drawTexts() {} });
     rays.screenRay = (e, T, pad) => { clips.push(pad); return null; };
