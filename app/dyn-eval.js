@@ -32,8 +32,11 @@
  *   base; polar stretch (the action that follows the BASE) turns its objects about the end point by the angle change and moves what is in its frame by
  *   the distance change along the new direction. A lookup action is read (its table) and shows the text its inputs give; it moves nothing.
  *
+ * MW.451: a row of a lookup table can be chosen (lookupRows says what each row sets): the distances of linear and polar parameters. A row that would
+ * move a point, or sets anything else (an angle: no drawing we have shows how a table holds one; a visibility or flip state), is refused.
+ *
  * Not read (left as saved, and said so): a polar stretch that follows the END or has a multiplier / angle offset; value sets on rotation, XY and polar
- * angle (read, not applied: no sample has one that bites); picking a lookup row to set the inputs; alignment parameters.
+ * angle (read, not applied: no sample has one that bites); alignment parameters.
  */
 import { BitReader } from './dwg/bits-read.js';
 import { unb64 } from './dwg/bits-util.js';
@@ -370,36 +373,121 @@ export function arrayCounts(model, vals) {
   return out;
 }
 
+const same = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
+
+/** The engine variable a table's distance column sets or reads: a linear parameter's distance, or a polar parameter's. */
+const distanceVar = (c, p) => (c.prop !== 'UpdatedDistance' ? undefined : p?.kind === 'linear' ? 'D' : p?.kind === 'polar' ? 'PD' : undefined);
+
+/** What each column of a lookup table reads now: a number; undefined for a name column; null for an input that isn't understood. */
+const columnValues = (model, cols, vals) => cols.map((c) => {
+  const p = model.params.get(c.node);
+  if (c.text) return p?.kind === 'lookup' ? undefined : null;   // MW.451: any other text column is an input (a state), which isn't understood
+  const axis = p?.kind === 'point' ? { UpdatedX: 'X', UpdatedY: 'Y' }[c.prop] : distanceVar(c, p);
+  const v = axis ? vals.get(axis + p.node) : undefined;
+  return fin(v) ? v : null;
+});
+
+/** Whether everything that is read equals what row `r` holds. */
+const rowFits = ({ cols, cells }, cur, r) => cur.every((v, i) => v === undefined || v === null || same(Number(cells[r * cols.length + i]), v));
+
+/** The row of one lookup action's table whose inputs all equal the current values: its index, -1 for none, null when an input isn't understood. */
+function lookupHit(model, a, vals) {
+  const cur = columnValues(model, a.table.cols, vals);
+  if (cur.includes(null)) return null;
+  for (let r = 0; r < a.table.rows; r++) if (rowFits(a.table, cur, r)) return r;
+  return -1;
+}
+
 /**
  * DB.8: the text each lookup parameter shows for these values (Map(parameter node → text)). A column that holds numbers is an input (the linear
- * parameter's distance, the point parameter's X or Y); a text column is an output: the text of the row whose inputs all equal the current values, else the
- * column's own label. Only tables whose inputs are those three properties are understood (anything else gives nothing). The no-match answer is proven on
+ * or polar parameter's distance, the point parameter's X or Y); a text column is an output: the text of the row whose inputs all equal the current values, else the
+ * column's own label. Only tables whose inputs are those properties are understood (anything else gives nothing). The no-match answer is proven on
  * the sample (every saved reference shows the label); a row that matches is not (no saved reference sits on one).
  */
 export function lookupValues(model, vals) {
   const out = new Map();
-  const eq = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
   for (const a of model.acts) {
     if (a.kind !== 'lookup' || !a.table) continue;
-    const { rows, cols, cells } = a.table, nc = cols.length;
-    const cur = cols.map((c) => {
-      if (c.text) return undefined;
-      const p = model.params.get(c.node);
-      const v = !p ? undefined : c.prop === 'UpdatedDistance' && p.kind === 'linear' ? vals.get('D' + p.node) : c.prop === 'UpdatedX' && p.kind === 'point' ? vals.get('X' + p.node) : c.prop === 'UpdatedY' && p.kind === 'point' ? vals.get('Y' + p.node) : undefined;
-      return fin(v) ? v : null;
-    });
-    if (cur.some((v) => v === null)) continue;
-    let hit = -1;
-    for (let r = 0; r < rows && hit < 0; r++) if (cols.every((c, i) => c.text || eq(Number(cells[r * nc + i]), cur[i]))) hit = r;
+    const { cols, cells } = a.table, nc = cols.length;
+    const hit = lookupHit(model, a, vals);
+    if (hit === null) continue;
     cols.forEach((c, i) => { if (c.text && model.params.get(c.node)?.kind === 'lookup') out.set(c.node, hit >= 0 ? cells[hit * nc + i] : c.label); });
   }
   return out;
 }
 
+const NUMBER = /^\s*[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?\s*$/;   // one plain number: not a list, a range or an empty cell
+const WHY = ['point', 'unsupported', 'value', 'limits', 'unread'];   // why a row is refused: the first of these that applies
+
+/**
+ * What choosing row `r` sets: { why: null, changes } in engine variables, or { why, changes: {} } for a row that can't be chosen.
+ * `held`: the parameters the reference has a record of (a polar one can't be changed without: dyn-values.js).
+ */
+function rowSets(model, a, r, vals, follows, held) {
+  const { cols, cells } = a.table, nc = cols.length, changes = {}, bad = new Set();
+  cols.forEach((c, i) => {
+    const p = model.params.get(c.node), cell = cells[r * nc + i];
+    if (c.text) { if (p?.kind !== 'lookup') bad.add('unsupported'); return; }   // a state the row also sets: never half a row
+    const axis = p?.kind === 'point' ? { UpdatedX: 'X', UpdatedY: 'Y' }[c.prop] : undefined;
+    const dist = distanceVar(c, p);
+    if (!axis && !(dist === 'D' || (dist === 'PD' && held.has(p.node)))) { bad.add('unsupported'); return; }
+    if (!NUMBER.test(cell)) { bad.add('value'); return; }
+    const x = Number(cell);
+    if (axis) { if (!same(x, vals.get(axis + p.node))) bad.add('point'); }   // a point the row leaves where it is: nothing to set
+    else if (!follows(p.node)) bad.add('unread');
+    else if (!(x > 0) || !same(fitDistance(x, dist === 'PD' ? p.dset : p), x)) bad.add('limits');
+    else if (!same(x, vals.get(dist + p.node))) changes[dist + p.node] = x;
+  });
+  const why = WHY.find((w) => bad.has(w)) || null;
+  return { why, changes: why ? {} : changes };
+}
+
+const doubled = new WeakMap();
+/** Whether two rows of a table hold the same numbers, to the closeness rows are matched with. Every pair is compared, so once per table. */
+function hasDoubledRows(table) {
+  let out = doubled.get(table);
+  if (out === undefined) {
+    const { rows, cols, cells } = table, nc = cols.length, all = [...Array(rows).keys()];
+    const alike = (r, q) => cols.every((c, i) => { const x = cells[r * nc + i], y = cells[q * nc + i]; return c.text || (NUMBER.test(x) && NUMBER.test(y) ? same(Number(x), Number(y)) : x.trim() === y.trim()); });
+    doubled.set(table, (out = all.some((r) => all.some((q) => q > r && alike(r, q)))));
+  }
+  return out;
+}
+
+/**
+ * MW.451: the lists a file's lookup tables offer → [{ node (the lookup parameter), label, current (row index, -1 = none, null = an input isn't
+ * understood, so no telling), rows: [{ name, why, changes, fits (whether what is read fits the row) }] }]. A parameter gets a list when its column
+ * names every row and no two the same, and no two rows hold the same numbers (else neither a name nor the numbers would say which row).
+ */
+export function lookupRows(model, spec, vals, held = new Set()) {
+  const out = [], run = new Set(spec.acts.map((a) => a.node));
+  const follows = (node) => model.acts.every((a) => a.kind === 'lookup' || !a.params.includes(node) || run.has(a.node));   // every action of that distance is one that runs
+  for (const a of model.acts) {
+    if (a.kind !== 'lookup' || !a.table) continue;
+    const { rows, cols, cells } = a.table, nc = cols.length;
+    if (!rows || cols.every((c) => c.text) || hasDoubledRows(a.table)) continue;
+    const sets = Array.from({ length: rows }, (_, r) => rowSets(model, a, r, vals, follows, held));
+    const hit = lookupHit(model, a, vals), cur = columnValues(model, cols, vals);
+    cols.forEach((c, i) => {
+      if (!c.text || model.params.get(c.node)?.kind !== 'lookup') return;
+      const names = sets.map((_, r) => cells[r * nc + i]);
+      if (names.some((n) => !n.trim()) || new Set(names).size !== rows) return;
+      out.push({ node: c.node, label: c.label, current: hit, rows: names.map((name, r) => ({ name, ...sets[r], fits: rowFits(a.table, cur, r) })) });
+    });
+  }
+  return out;
+}
+
+/** A point of the definition as a reference with these values shows it: turned by the flips that are on and select this parameter. */
+export function turnedPoint(model, spec, vals, node, p) {
+  const h = model.params.get(node).handle;
+  return spec.flips.reduce((q, f) => (vals.get('F' + f.param) === 1 && f.sel.includes(h) ? mirrorPt(q, flipLine(f)) : q), p);
+}
+
 /** The reference's values (insert.dyn.values) for engine values: ends and points after the flips, flip lines turned by the others. */
 export function refValuesFor(model, spec, vals, old) {
   const flipsOn = spec.flips.filter((f) => vals.get('F' + f.param) === 1);
-  const turn = (node, p) => { let q = p; for (const f of flipsOn) if (f.sel.includes(model.params.get(node).handle)) q = mirrorPt(q, flipLine(f)); return q; };
+  const turn = (node, p) => turnedPoint(model, spec, vals, node, p);
   const oldBy = new Map((old || []).map((v) => [v.node, v]));
   const lk = lookupValues(model, vals);   // DB.8
   const out = [];
@@ -411,6 +499,7 @@ export function refValuesFor(model, spec, vals, old) {
       : p.kind === 'point' ? { node: p.node, kind: 'point', point: z(p.pos) } : p.kind === 'flip' ? { node: p.node, kind: 'flip', p1: z(p.p1), p2: z(p.p2), flipped: false }
       : p.kind === 'rotation' ? { node: p.node, kind: 'rotation', p1: z(p.p1), p2: z(p.p2), p3: z({ x: 0, y: 0 }), ref: z(p.ref) }
       : p.kind === 'xy' ? { node: p.node, kind: 'xy', p1: z(p.p1), p2: z(p.p2), p3: z({ x: 0, y: 0 }) }
+      : p.kind === 'lookup' && lk.has(p.node) ? { node: p.node, kind: 'lookup', point: z(p.pos) }
       : null);   // a polar parameter's record has a fourth point nothing defines: no record is made for it (dyn-values.js refuses to change one)
     if (!prev) continue;
     seen.add(p.node);
@@ -431,7 +520,11 @@ export function refValuesFor(model, spec, vals, old) {
       const D = vals.get('PD' + p.node), A = vals.get('PA' + p.node) * Math.PI / 180, e = prev.p2;
       const nb = { x: e.x - D * Math.cos(A), y: e.y - D * Math.sin(A) };
       out.push({ ...prev, p1: { ...prev.p1, ...nb }, ...(prev.ref ? { ref: { ...prev.ref, x: prev.ref.x + (nb.x - prev.p1.x), y: prev.ref.y + (nb.y - prev.p1.y) } } : {}), distance: D, angle: A });
-    } else if (p.kind === 'lookup') out.push({ ...prev, ...(lk.has(p.node) ? { string: lk.get(p.node) } : {}) });   // DB.8
+    } else if (p.kind === 'lookup') {   // DB.8. MW.451: its point goes with the flips: those the record was saved under undone, today's applied
+      const held = oldBy.has(p.node) ? [...spec.flips].reverse().filter((f) => oldBy.get(f.param)?.flipped && f.sel.includes(p.handle)) : [];
+      const point = prev.point && { ...prev.point, ...turn(p.node, held.reduce((q, f) => mirrorPt(q, flipLine(f)), prev.point)) };
+      out.push({ ...prev, ...(point ? { point } : {}), ...(lk.has(p.node) ? { string: lk.get(p.node) } : {}) });
+    }
     else if (p.kind === 'flip') {
       let a = p.p1, b = p.p2;
       for (const f of flipsOn) if (f.param !== p.node && f.sel.includes(p.handle)) { a = mirrorPt(a, flipLine(f)); b = mirrorPt(b, flipLine(f)); }
@@ -512,5 +605,6 @@ export function newValueGroups(v) {
   if (v.kind === 'flip' && v.p1 && v.p2) return [P(v.p1), P(v.p2), [70, v.flipped ? 1 : 0]];
   if (v.kind === 'rotation' && v.p1 && v.p2 && v.p3 && v.ref) return [P(v.p1), P(v.p2), P(v.p3), P(v.ref)];   // DB.8
   if (v.kind === 'xy' && v.p1 && v.p2 && v.p3) return [P(v.p1), P(v.p2), P(v.p3)];
+  if (v.kind === 'lookup' && v.point && typeof v.string === 'string') return [P(v.point), [1, v.string]];   // MW.451
   return null;
 }

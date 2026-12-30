@@ -10,7 +10,7 @@ import { expandGroups, clickGroups } from './groups.js';
 import { wallGripClick, wallGripCommit } from './walls-cmd.js';
 import { pickAtClick } from './plan2d-open.js';   // PLAN2D.5
 import { dynGripActs } from './dyngrips.js';
-import { dynFlip, dynGripActions } from './dyn-values.js';   // DB.7
+import { dynFlip, dynGripActions, dynLookups, setDynLookup } from './dyn-values.js';   // DB.7
 import { visibilityOf, setVisibility } from './dyn-blocks.js';
 import { refChoices, refFlip } from './blockparams.js';   // 0.12 PB.1: a parametric block's click grips
 import { el } from './ui-util.js';
@@ -161,6 +161,17 @@ export function mountCadCycleGrips(ctx) {
       refreshGrips(); scheduleProps(); view.invalidate(); focusCommandLine();
       return;
     }
+    const lk = /^dyn:(\d+):lookup$/.exec(String(g.key));
+    if (lk) {   // MW.451: the rows of a file's lookup table
+      const e0 = doc.get(g.id), list = e0 && doc.editable(e0) && dynLookups(doc, e0).find((l) => l.node === +lk[1]);
+      if (!list) return;
+      gripList(g, list.name, list.rows, (row) => {
+        const r = setDynLookup(doc, g.id, list.node, row.name);
+        if (!r.ok) status(t('props.dyn.err.' + r.error));
+        refreshGrips(); scheduleProps(); view.invalidate();
+      });
+      return;
+    }
     const e = doc.get(g.id), info = e && visibilityOf(doc, e);
     if (!info) return;
     closeDynMenu();
@@ -198,12 +209,17 @@ export function mountCadCycleGrips(ctx) {
     if (g.kind === 'flip') { apply(refFlip(e.bp, bp, g.param)); return; }
     const info = refChoices(bp, e.bp, g);
     if (!info || !info.rows.length) { status(t('pb.grip.nolist', { name: g.name })); return; }
+    gripList(g, info.title, info.rows, (row) => apply(row.pick()), { pbMenu: g.key });
+  }
+
+  /** The list a click grip opens beside itself: the row that holds now is checked; choosing another one calls `pick(row)`. */
+  function gripList(g, title, rows, pick, dataset = {}) {
     closeDynMenu();
     const s = view.toScreen(g.x, g.y), cr = ui.over.getBoundingClientRect(), sr = ui.stage.getBoundingClientRect();
-    CS.dynMenu = el('div', { className: 'cc-menu-list cc-dynvis', role: 'menu', 'aria-label': info.title, dataset: { pbMenu: g.key } },
-      ...info.rows.map((row) => {
+    CS.dynMenu = el('div', { className: 'cc-menu-list cc-dynvis', role: 'menu', 'aria-label': title, dataset },
+      ...rows.map((row) => {
         const b = el('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(row.current) }, row.name);
-        b.addEventListener('click', () => { closeDynMenu(); if (!row.current) apply(row.pick()); focusCommandLine(); });
+        b.addEventListener('click', () => { closeDynMenu(); if (!row.current) pick(row); focusCommandLine(); });
         return b;
       }));
     CS.dynMenu.style.left = Math.round(cr.left - sr.left + view.x0 + s.x + 10) + 'px';
