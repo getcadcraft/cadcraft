@@ -41,16 +41,22 @@ const round = (v) => { const n = Math.round(v * 1e10) / 1e10; return Object.is(n
 const numText = (v) => { const s = String(round(v)); return s.includes('e') ? round(v).toFixed(10) : s; };   // a typed answer: no exponent
 const at = (p) => [round(p.x), round(p.y)];
 
+/** Text from the drawing (a layer's name, an edit's label, an object's type) kept on the one line of its comment: what Python can end
+ *  a line at (\n \r \v \f \x1c-\x1e \x85 U+2028 U+2029), and every other control character, becomes a space. */
+const oneLine = (s) => String(s).replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]+/g, ' ');
+/** A string as a Python literal. JSON's escapes are Python's too, but JSON leaves DEL, U+0080–U+009F, U+2028 and U+2029 as they are. */
+const pyString = (s) => JSON.stringify(s).replace(/[\x7f-\x9f\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+
 /** A value as a Python literal. { $py } is Python already (a variable of the script). */
 export function pyLiteral(v) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';
   if (v === false) return 'False';
   if (typeof v === 'number') return String(v);
-  if (typeof v === 'string') return JSON.stringify(v);
+  if (typeof v === 'string') return pyString(v);
   if (Array.isArray(v)) return '[' + v.map(pyLiteral).join(', ') + ']';
   if (v.$py) return v.$py;
-  return '{' + Object.entries(v).map(([k, x]) => JSON.stringify(k) + ': ' + pyLiteral(x)).join(', ') + '}';
+  return '{' + Object.entries(v).map(([k, x]) => pyString(k) + ': ' + pyLiteral(x)).join(', ') + '}';
 }
 
 const cornerTrim = (E) => ['T', E.cornerTrim === false ? 'N' : 'T'];
@@ -118,7 +124,7 @@ function madeBy(step) {
   return [...made];
 }
 const touchesDrawing = (step) => step.ops.some((op) => !op.layerState);
-const stepLabel = (step) => String(step.label || 'an edit').replace(/[\r\n]+/g, ' ').replace(/^_/, '').slice(0, 80);
+const stepLabel = (step) => oneLine(step.label || 'an edit').replace(/^_/, '').slice(0, 80);
 
 export function createRecorder(engine, { onChange = null, onStop = null } = {}) {
   const doc = engine.doc;
@@ -248,7 +254,7 @@ export function createRecorder(engine, { onChange = null, onStop = null } = {}) 
     const inScript = new Set(['0']);
     const body = [];
     let calls = 0, skipped = 0;
-    const skip = (what) => { skipped++; body.push('# not recorded: ' + what); };
+    const skip = (what) => { skipped++; body.push('# not recorded: ' + oneLine(what)); };
     const define = (d) => {
       if (d.form) { body.push(lisp([d.form])); inScript.add(d.name); }
       if (d.left.length) skip(d.left.join(', ') + ' of layer ' + d.name);
@@ -287,7 +293,7 @@ export function createRecorder(engine, { onChange = null, onStop = null } = {}) 
     head.push('import cadcraft as cc', '');
     if (oldVars.size) {
       head.push('# Objects that were there before Record, found again by their place in the list.');
-      for (const [id, name] of oldVars) { const o = older.get(id); head.push(name + ' = cc.objects_list(offset=' + o.place + ', limit=1)["objects"][0]["id"]  # ' + o.type); }
+      for (const [id, name] of oldVars) { const o = older.get(id); head.push(name + ' = cc.objects_list(offset=' + o.place + ', limit=1)["objects"][0]["id"]  # ' + oneLine(o.type)); }
       head.push('');
     }
     return { text: head.concat(body).join('\n') + '\n', calls, skipped, older: oldVars.size };

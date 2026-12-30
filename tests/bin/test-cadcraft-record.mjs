@@ -289,6 +289,75 @@ console.log('what a script cannot make again is said, not written wrong');
   ok(r.text.includes('# not recorded: DIMLINEAR (with a dimension style that a new drawing does not have)'), 'a dimension with its own style', r.text);
 }
 
+console.log('text from someone else\'s drawing stays in comments and literals');
+{
+  /** Where Python's str.splitlines() ends a line. None of these but the script's own "\n" may be in it. */
+  const ENDS = ['\n', '\r', '\r\n', '\v', '\f', '\x1c', '\x1d', '\x1e', '\x85', '\u2028', '\u2029'];
+  const OWN = [/^$/, /^#/, /^import cadcraft as cc$/, /^(r\d+ = )?cc\.command_run\(input=.*\)$/, /^cc\.script_run\(language="lisp", script=.*\)$/, /^old\d+ = cc\.objects_list\(/];
+  /** → what is wrong with the script's lines, or '' */
+  const broken = (text) => {
+    const raw = text.match(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029]/);
+    const stray = text.split(/\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/).filter((l) => !OWN.some((re) => l.match(re)));
+    return raw || stray.length ? JSON.stringify({ raw: raw?.[0], stray }) : '';
+  };
+  /** Each line end in turn inside a name from the drawing; `run` returns the script and the comment it must hold. */
+  async function inComments(what, run) {
+    const bad = [];
+    for (const end of [...ENDS, '\0']) {
+      const { text, want } = await run('A' + end + 'import os', 'A import os');
+      if (broken(text) || !want.every((w) => text.split('\n').includes(w))) bad.push(JSON.stringify(end) + ' ' + (broken(text) || text));
+    }
+    ok(!bad.length, what, '\n    ' + bad.join('\n    '));
+  }
+  await inComments('a layer name cannot add a line: a layer property, a layer renamed', async (name, plain) => {
+    const s = await CadSession.blank();
+    s.doc.load({ layers: [{ name }, { name: name + ' 2' }] });
+    await type(s, 'RECORD');
+    s.doc.setLayer(name, { lineweight: 0.13 }); await settle();
+    s.doc.setLayer(name + ' 2', { name: 'B' }); await settle();
+    return { text: (await stop(s)).text, want: ['# not recorded: lineweight of layer ' + plain, '# not recorded: layer ' + plain + ' 2 removed or renamed'] };
+  });
+  await inComments('nor can the layer a file already had, when something is only drawn on it', async (name, plain) => {
+    const s = await CadSession.blank();
+    s.doc.load({ layers: [{ name, lineweight: 0.13 }] });
+    s.doc.setLayer(name, {}, { current: true }); await settle();
+    await type(s, 'RECORD', 'LINE', '0,0', '10,0', '');
+    return { text: (await stop(s)).text, want: ['# not recorded: lineweight of layer ' + plain] };
+  });
+  await inComments('nor through a corner, which says the current layer', async (name, plain) => {
+    const s = await CadSession.blank();
+    s.doc.load({ layers: [{ name, lineweight: 0.13 }] });
+    await type(s, 'LINE', '0,0', '100,0', ''); await type(s, 'LINE', '0,0', '0,100', '');
+    s.doc.setLayer(name, {}, { current: true }); await settle();
+    await type(s, 'RECORD', 'FILLET'); await click(s, 60, 0); await click(s, 0, 60);
+    return { text: (await stop(s)).text, want: ['# not recorded: lineweight of layer ' + plain] };
+  });
+  await inComments('nor can the name of an edit, made while recording or undone and redone from before', async (name, plain) => {
+    const edit = (s) => s.doc.change('Edit ' + name, () => s.doc.add({ type: 'circle', cx: 0, cy: 0, r: 1, layer: '0' }));
+    const a = await recording(); edit(a); await settle();
+    const b = await CadSession.blank(); edit(b); await type(b, 'RECORD', 'U');
+    const c = await CadSession.blank(); edit(c); c.doc.undo(); await settle(); await type(c, 'RECORD');
+    c.doc.redo(); await settle();   // the toolbar's Redo
+    return { text: script(a).text + script(b).text + script(c).text, want: ['# not recorded: Edit ' + plain, '# not recorded: Undo of Edit ' + plain + ', done before Record', '# not recorded: Redo of Edit ' + plain + ', undone before Record'] };
+  });
+  await inComments('nor can the type of an object a file brought', async (type_, plain) => {
+    const s = await CadSession.blank();
+    s.doc.load({ entities: [{ type: type_, layer: '0' }] });
+    await type(s, 'RECORD');
+    s.host.setSelection(new Set([last(s)])); await type(s, 'ERASE');
+    return { text: (await stop(s)).text, want: ['old1 = cc.objects_list(offset=0, limit=1)["objects"][0]["id"]  # ' + plain] };
+  });
+  // in the calls: the same names, written so that they still mean the same
+  const odd = 'W' + ENDS.join('x') + '\x7f\x9f';
+  const s = await recording();
+  s.doc.setLayer(odd, { color: 1 }, { current: true }); await settle();
+  await type(s, 'LINE', '0,0', '10,0', '');
+  await type(s, 'TEXT', '0,20', '5', '0', 'a\u2028b\x85c', '');
+  const r = await stop(s);
+  ok(!broken(r.text) && r.skipped === 0 && r.calls === 2, 'a name or a text in a call holds no line end', broken(r.text) || r.text);
+  await same('odd names', s, r.text);
+}
+
 console.log('Python literals');
 ok(R.pyLiteral([true, false, null, 'a"\n', { k: -1.5 }]) === '[True, False, None, "a\\"\\n", {"k": -1.5}]', 'literals as Python writes them', R.pyLiteral([true, false, null, 'a"\n', { k: -1.5 }]));
 
