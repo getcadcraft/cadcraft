@@ -127,6 +127,49 @@ async function undoRedoAll(h, states, what) {
   assert.equal(h.doc.undoStack.length, steps);
 }
 
+// "3x" after a copy takes that copy back before making the array: an array past the reach leaves the copy where it was
+{
+  const h = tab3d();
+  await h.type('BOX', '0,0', '10,10', '10');
+  h.ws.selectAll();
+  await h.type('COPY', '<4000000000,0,0>');   // 3x would reach 1.2e10, 2x only 8e9
+  const copied = solids(h.doc), steps = h.doc.undoStack.length;
+  assert.equal(copied.length, 2);
+  const out = await h.said('COPY', '3x');
+  assert.match(out, TOO_LARGE, '3x past the reach is refused: ' + out);
+  h.eng.escape();
+  assert.deepEqual(solids(h.doc), copied, 'and the copy is still there');
+  assert.equal(h.doc.undoStack.length, steps);
+  assert.equal(h.doc.redoStack.length, 0);
+  await h.type('COPY', '2x');
+  h.eng.escape();
+  assert.equal(solids(h.doc).length, 3, 'an array that fits still works');
+}
+
+// a double-click repeats the last push/pull distance: past the reach it says why, instead of failing without a word
+{
+  const h = tab3d();
+  await h.type('BOX', '0,0', '10,20', '5');
+  h.ws.view('iso');
+  const before = solids(h.doc), k = h.ws.k, at = h.ws.cam.project([5 * k, 10 * k, 5 * k]);   // the middle of the top face
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  h.eng.run('PRESSPULL'); await tick();
+  h.ws.click(at[0], at[1]); await tick();
+  assert.match(await h.said('20000000000'), TOO_LARGE, 'a typed push past the reach is refused');
+  const n = h.log.length;
+  h.ws.click(at[0], at[1], { count: 2 });
+  assert.match(h.log.slice(n).join(' | '), TOO_LARGE, 'and so is the double-click that repeats it');
+  h.eng.escape();
+  assert.deepEqual(solids(h.doc), before);
+}
+
+// the number in the message is rounded down (10,000 km is 6213.7… miles)
+{
+  const d = new Doc(); d.meta.units = 'miles'; d.model3d.syncUnits();
+  const h = harness(d);
+  assert.match(await h.said('BOX', '0,0', '6213.8,10', '10'), /under 6213 drawing units/);
+}
+
 // a drawing saved by an earlier build, which took any size: it opens whole, and undo works in it
 for (const [kind, reopen] of [
   ['DXF', (d) => readDxf(writeDxf(d).text)],

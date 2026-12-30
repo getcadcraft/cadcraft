@@ -217,7 +217,12 @@ export class Workspace3D {
       const s = pick(this.th.scene(), this.cam, ev.x, ev.y, { path: [] });
       if (s && s.t === 'i') { this.th.path = [s.id]; this.th.sel = []; this.openedForPush = true; }
     }
-    T.down(ev);
+    try { T.down(ev); }
+    catch (err) {   // a double-click that repeats a push past the reach (model3d.js change): nothing changed, so say why
+      if (err.message !== this.model.tooLarge()) throw err;
+      this.doc.note(err.message);
+      this.changed();
+    }
     this.check();
   }
   move(ev) {
@@ -582,7 +587,11 @@ export class Workspace3D {
       if (!c) { this.host.print(t('ws3d-core.select_what_rotate_first')); return false; }
       t.startAt(c, ev);
     }
-    const ok = T.value(angle ? s : convertLengths(s, units));
+    // "3x" and "/3" take the last copy back before making the array: one that is refused (too large) leaves that copy
+    const was = T.lastCopy ? this.model.snapshot() : null, sel = [...this.th.sel];
+    let ok;
+    try { ok = T.value(angle ? s : convertLengths(s, units)); }
+    catch (err) { if (was !== null && this.model.snapshot() !== was) { this.doc.redo(); this.th.setSel(sel); } throw err; }
     if (ok) this.check();
     return ok;
   }

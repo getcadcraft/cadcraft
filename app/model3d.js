@@ -164,7 +164,7 @@ export class Model3D extends Model {
       i.tag = (this.tag(layer) || (this.tags.push({ name: String(layer).slice(0, 80) }), this.tags[this.tags.length - 1])).name;
     }
   }
-  tooLarge() { return t('model3d.too_large', { max: Math.round(REACH_M / this.k) }); }
+  tooLarge() { return t('model3d.too_large', { max: Math.floor(REACH_M / this.k) }); }   // rounded down: miles is 6213.7…
   begin() { this.farAtBegin = countBeyond(this); super.begin(); }
   commit(label) {
     if (!this.doc) return super.commit(label);
