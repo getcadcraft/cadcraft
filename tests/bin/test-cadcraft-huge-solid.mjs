@@ -93,13 +93,13 @@ async function undoRedoAll(h, states, what) {
 
 // every other way of making or scaling a solid; the drawing stays as it was
 {
-  const h = tab3d();
+  const h = tab3d(), { ws } = h;
   await h.type('BOX', '0,0', '20000,20000', '30');   // 20 m: past the reach if millimetres are read as kilometres
   await h.type('REC', '100,100', '110,110');
   const rec = [...h.doc.model.keys()].pop();
   const before = solids(h.doc), steps = h.doc.undoStack.length;
   const refused = async (what, ...lines) => {
-    h.ws.clearSel();
+    ws.clearSel();
     h.host.selection = new Set();
     const out = await h.said(...lines);
     assert.match(out, TOO_LARGE, `${what} is refused: ${out}`);
@@ -120,7 +120,7 @@ async function undoRedoAll(h, states, what) {
   await refused('SCALE (3D tab)', 'SCALE', 'ALL', '', '0,0', '1000000000');
   await refused('MOVE (3D tab)', 'MOVE', 'ALL', '', '<20000000000,0,0>');
   await refused('COPY (3D tab)', 'COPY', 'ALL', '', '<20000000000,0,0>');
-  assert.equal(h.ws.tools.lastCopy, null, 'a refused copy cannot be repeated as an array');
+  assert.equal(ws.tools.lastCopy, null, 'a refused copy cannot be repeated as an array');
   assert.throws(() => M3.setUnits(h.doc, 'kilometers'), TOO_LARGE, 'UNITS that would blow the solids up is refused');
   assert.equal(h.doc.meta.units || '', '', 'and the units stay');
   assert.deepEqual(solids(h.doc), before);
@@ -129,9 +129,9 @@ async function undoRedoAll(h, states, what) {
 
 // "3x" after a copy takes that copy back before making the array: an array past the reach leaves the copy where it was
 {
-  const h = tab3d();
+  const h = tab3d(), { ws } = h;
   await h.type('BOX', '0,0', '10,10', '10');
-  h.ws.selectAll();
+  ws.selectAll();
   await h.type('COPY', '<4000000000,0,0>');   // 3x would reach 1.2e10, 2x only 8e9
   const copied = solids(h.doc), steps = h.doc.undoStack.length;
   assert.equal(copied.length, 2);
@@ -148,16 +148,18 @@ async function undoRedoAll(h, states, what) {
 
 // a double-click repeats the last push/pull distance: past the reach it says why, instead of failing without a word
 {
-  const h = tab3d();
+  const h = tab3d(), { ws } = h;
   await h.type('BOX', '0,0', '10,20', '5');
-  h.ws.view('iso');
-  const before = solids(h.doc), k = h.ws.k, at = h.ws.cam.project([5 * k, 10 * k, 5 * k]);   // the middle of the top face
+  ws.view('iso');
+  const before = solids(h.doc), k = ws.k, at = ws.cam.project([5 * k, 10 * k, 5 * k]);   // the middle of the top face
   const tick = () => new Promise((r) => setTimeout(r, 0));
+  /** The mouse going to the face and pressing there; count 2 = a double-click. */
+  const press = (count) => { const ev = { x: at[0], y: at[1], button: 0, count }; ws.move(ev); ws.down(ev); ws.up(ev); };
   h.eng.run('PRESSPULL'); await tick();
-  h.ws.click(at[0], at[1]); await tick();
+  press(1); await tick();
   assert.match(await h.said('20000000000'), TOO_LARGE, 'a typed push past the reach is refused');
   const n = h.log.length;
-  h.ws.click(at[0], at[1], { count: 2 });
+  press(2);
   assert.match(h.log.slice(n).join(' | '), TOO_LARGE, 'and so is the double-click that repeats it');
   h.eng.escape();
   assert.deepEqual(solids(h.doc), before);
