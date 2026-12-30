@@ -10,9 +10,9 @@
  * for a link found by path, else offered as a download.
  */
 import { Doc } from './doc.js';
-import { saveDwg, dwgVersionKey } from './dwg-save.js';
+import { loadWriters, saveDwg, writeDxf2000 } from './writers.js';   // PERF.51: read on first use
+import { dwgVersionKey } from './dwg-versions.js';
 import { writeDxf } from './dxf.js';
-import { writeDxf2000 } from './dxf2000.js';
 import { dxfVersion } from './dxfver.js';
 import { textToBinaryDxf } from './dxf-binary.js';
 import { textToCborDxf } from './dxf-cbor.js';
@@ -34,6 +34,7 @@ function writable(raw, ext) {
 /** The drawing as bytes, in the format and version `raw` was read from → { data: Uint8Array, notes } */
 export async function encodeAs(d, raw, ext) {
   const v = raw.meta?.version || '';
+  await loadWriters();
   if (ext === 'dwg') { const r = saveDwg(d, { version: dwgVersionKey(v) }); return { data: r.bytes, notes: r.report?.notes || [] }; }
   const cbor = ext === 'cbor' || raw.meta?.dxfCbor;
   const r = cbor ? writeDxf2000(d) : v === 'AC1009' || !v ? writeDxf(d) : writeDxf2000(d, { version: dxfVersion(v).key });
