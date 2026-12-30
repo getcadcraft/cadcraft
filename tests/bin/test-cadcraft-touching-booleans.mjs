@@ -95,6 +95,12 @@ test('a result that does not close is refused, the solids kept', () => {
   const m = new M3.Model3D();
   refused(m, t('cmd.bool.invalid'), 'union', [box(m, 0, 0, 10, 10), box(m, 20, 0, 30, 10)], [], { Mesh: M.Mesh, Manifold });
 });
+test('an open solid is refused in plain words, the solids kept', () => {
+  const m = new M3.Model3D(), ids = [box(m, 0, 0, 10, 10), box(m, 5, 5, 15, 15)];
+  const def = m.def(m.root.insts.get(ids[0]).def);
+  def.faces.delete([...def.faces.keys()][0]);
+  refused(m, t('cmd.bool.open', { name: def.name }), 'union', ids);
+});
 test('a solid the engine reads wrongly is refused, the solids kept', () => {
   const Manifold = function () { return { status: () => 'NoError', isEmpty: () => false, volume: () => 1, surfaceArea: () => 1, delete() {} }; };
   const m = new M3.Model3D(), ids = [box(m, 0, 0, 10, 10), box(m, 20, 0, 30, 10)];

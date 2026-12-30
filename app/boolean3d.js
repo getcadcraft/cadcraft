@@ -230,7 +230,11 @@ function toManifold(M, tris, o, label) {
   }
   const mesh = new M.Mesh({ numProp: 3, vertProperties: new Float32Array(apart ? apart.verts.flat() : verts), triVerts: new Uint32Array(apart ? apart.tris.flat() : idx) });
   mesh.merge();
-  const man = new M.Manifold(mesh);
+  let man;
+  try { man = new M.Manifold(mesh); } catch (err) {   // the engine throws, in its own words, for a surface it cannot take
+    if (err.code !== 'NotManifold') throw err;
+    throw new Error(t(twice ? 'cmd.bool.misread' : 'cmd.bool.open', { name: label }));
+  }
   if (man.status() !== 'NoError' || man.isEmpty()) { man.delete?.(); throw new Error(t('cmd.bool.open', { name: label })); }
   // the engine tidies what it reads and can move corners doing it: refused then, rather than a wrong result
   if (!sameVolume(meshVolume(mesh), man)) { man.delete?.(); throw new Error(t('cmd.bool.misread', { name: label })); }
