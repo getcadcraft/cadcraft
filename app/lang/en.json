@@ -4434,6 +4434,8 @@
   "cmd.bool.need.two": "Select at least two solids.",
   "cmd.bool.empty.intersect": "These solids do not overlap: there is nothing in common.",
   "cmd.bool.empty": "Nothing is left: the result is empty.",
+  "cmd.bool.invalid": "The result would not be a closed solid, so nothing was changed.",
+  "cmd.bool.misread": "The boolean cannot read the shape of {name} correctly, so nothing was changed.",
   "cmd.bool.asolid": "A solid",
   "cmd.bool.help.union": "Join solids into one (3D)",
   "cmd.bool.help.subtract": "Take solids away from others (3D)",

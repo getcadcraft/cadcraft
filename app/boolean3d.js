@@ -8,16 +8,17 @@
  *   booleanSolids(M, model, op, a, b)     op 'union' | 'subtract' | 'intersect'; a, b = root instance ids (b: the ones
  *                                         taken away, for subtract; for the others a holds every solid and b is []).
  *                                         → { iid, faces, volume, curve } — one new solid in place of all of them, in one change
- *                                         of the model (one undo step); throws Error with a plain message when a solid is
- *                                         not closed or the result is empty
+ *                                         of the model (one undo step); throws Error with a plain message, the model left as it
+ *                                         was, when a solid is not closed or the engine reads it wrongly, or the result is empty
+ *                                         (or a sheet) or does not close
  *   solidTriangles(model, iid)            → [[x,y,z]×3 …] in meters (the instance with everything nested in it)
  *
  * Solids are welded and moved near the origin before manifold sees them (its vertices are 32-bit floats), and back after.
  * The result is one group whose coplanar triangles read as one face (m3d meshDef).
  */
-import { faceTris, meshDef, solidInfo, tagCurve, edgeBetween } from './m3d/model.js';
+import { faceTris, meshDef, solidInfo, tagCurve, edgeBetween, vAdd, fAdd, faceNormal } from './m3d/model.js';
 import { exactSolid, findRim, isPlanar, refineRound, shapeSig } from './curves/round.js';
-import { apply, mmul, translation } from './m3d/vec.js';
+import { EPS, apply, cross, dist, dot, len, lerp, mmul, norm, perp, sub, translation } from './m3d/vec.js';
 import { t } from './i18n.js';
 
 let modulePromise = null;
@@ -85,6 +86,16 @@ function nodeOf(model, iid, tris) {
 
 const leaves = (node, out = []) => { if (node.op) for (const x of [...node.a, ...node.b]) leaves(x, out); else out.push(node); return out; };
 
+/** The signed volume of an engine mesh. */
+function meshVolume({ vertProperties: P, numProp: n, triVerts }) {
+  let v = 0;
+  for (let i = 0; i < triVerts.length; i += 3) {
+    const p = triVerts[i] * n, q = triVerts[i + 1] * n, s = triVerts[i + 2] * n;
+    v += (P[p] * (P[q + 1] * P[s + 2] - P[q + 2] * P[s + 1]) - P[p + 1] * (P[q] * P[s + 2] - P[q + 2] * P[s]) + P[p + 2] * (P[q] * P[s + 1] - P[q + 1] * P[s])) / 6;
+  }
+  return v;
+}
+
 /**
  * The true volume (m³) of a boolean that cuts into a circle: the same boolean on the operands with their circles drawn 8 and 16
  * times finer, and the limit of the two (the error falls with the square of the segment count). null: not every curve is known.
@@ -100,13 +111,7 @@ function fineVolume(M, node, o) {
         made.push(man);
         return man;
       };
-      const g = run(node).getMesh(), P = g.vertProperties, n = g.numProp;
-      let v = 0;
-      for (let i = 0; i < g.triVerts.length; i += 3) {
-        const p = g.triVerts[i] * n, q = g.triVerts[i + 1] * n, s = g.triVerts[i + 2] * n;
-        v += (P[p] * (P[q + 1] * P[s + 2] - P[q + 2] * P[s + 1]) - P[p + 1] * (P[q] * P[s + 2] - P[q + 2] * P[s]) + P[p + 2] * (P[q] * P[s + 1] - P[q + 1] * P[s])) / 6;
-      }
-      return Math.abs(v);
+      return Math.abs(meshVolume(run(node).getMesh()));
     } finally {
       for (const m of made) m.delete?.();
     }
@@ -143,6 +148,61 @@ function keepCircles(def, circles, o) {
   }
 }
 
+const sides = (tri) => [0, 1, 2].map((k) => [tri[k], tri[(k + 1) % 3], tri[(k + 2) % 3]]);   // [from, to, opposite]
+
+/**
+ * Where a welded surface touches itself, a side has four triangles or more, and the engine, given that, moves corners. Round
+ * such a side each triangle goes with the one that bounds the same wedge of material, and a corner is copied for each fan of
+ * triangles round it; where one fan holds both ends, a pair gets a corner of its own half way along. → {verts, tris}, two
+ * triangles to a side again; as given when no side had more.
+ */
+function pulledApart(verts, tris) {
+  const edges = new Map();
+  tris.forEach((tri, n) => {
+    for (const [a, b, r] of sides(tri)) {
+      const k = a < b ? a + ' ' + b : b + ' ' + a;
+      if (!edges.has(k)) edges.set(k, []);
+      edges.get(k).push({ n, r, runs: a < b });
+    }
+  });
+  if (![...edges.values()].some((uses) => uses.length > 2)) return { verts, tris };
+  const up = Array.from({ length: 3 * tris.length }, (_, i) => i), pairs = [];   // the triangles' corners, joined across a pair
+  const top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (const [k, uses] of edges) {
+    const [p, q] = k.split(' ').map(Number);
+    const join = (x, y) => { for (const end of [p, q]) up[top(3 * x.n + tris[x.n].indexOf(end))] = top(3 * y.n + tris[y.n].indexOf(end)); };
+    if (uses.length <= 2) { if (uses.length === 2) join(uses[0], uses[1]); continue; }
+    // by angle round p→q: a triangle running q→p opens a wedge of material, and the first one round from it that runs p→q
+    // closes it; one in the same plane, within the rounding of the corners, closed the wedge before
+    const d = norm(sub(verts[q], verts[p])), u = perp(d), v = cross(d, u);
+    for (const x of uses) { const w = sub(verts[x.r], verts[p]), a = dot(w, u), b = dot(w, v); x.at = Math.atan2(b, a); x.far = Math.hypot(a, b); }
+    const turn = (x, y) => (y.at - x.at - 1.5 * EPS / Math.min(x.far, y.far) + 4 * Math.PI) % (2 * Math.PI);
+    const closing = new Set(uses.filter((x) => x.runs));
+    for (const x of uses.filter((y) => !y.runs)) {
+      const y = [...closing].sort((m, n) => turn(x, m) - turn(x, n))[0];
+      if (!y) continue;
+      closing.delete(y);
+      join(x, y);
+      pairs.push([x.n, y.n, p, q]);
+    }
+  }
+  const ids = new Map(), out = [];
+  const vid = (c, p) => { if (!ids.has(c)) { ids.set(c, out.length); out.push(verts[p]); } return ids.get(c); };
+  const own = tris.map((tri, n) => tri.map((p, j) => vid(top(3 * n + j), p)));
+  const seen = new Set(), cuts = [];
+  for (const [x, y, p, q] of pairs) {
+    const [a, b] = [p, q].map((end) => own[x][tris[x].indexOf(end)]);
+    if (!seen.has(a + ' ' + b)) { seen.add(a + ' ' + b); continue; }
+    const mid = out.push(lerp(verts[p], verts[q], 0.5)) - 1;
+    for (const n of [x, y]) (cuts[n] ??= []).push([a, b, mid]);
+  }
+  const cut = (tri, marks = []) => {
+    for (const [a, b, mid] of marks) for (const [p, q, r] of sides(tri)) if ((p === a && q === b) || (p === b && q === a)) return [...cut([p, mid, r], marks), ...cut([mid, q, r], marks)];
+    return [tri];
+  };
+  return { verts: out, tris: own.flatMap((tri, n) => cut(tri, cuts[n])) };
+}
+
 /** Triangles (meters) → a manifold Manifold near the origin `o`; throws when they do not close a volume. */
 function toManifold(M, tris, o, label) {
   const key = new Map(), verts = [], idx = [];
@@ -157,11 +217,80 @@ function toManifold(M, tris, o, label) {
     const a = vid(t[0]), b = vid(t[1]), c = vid(t[2]);
     if (a !== b && b !== c && a !== c) idx.push(a, b, c);
   }
-  const mesh = new M.Mesh({ numProp: 3, vertProperties: new Float32Array(verts), triVerts: new Uint32Array(idx) });
+  // a solid that touches itself has two corners at one place, welded just now: a side then runs twice the same way
+  const n = verts.length / 3, run = new Set();
+  let twice = false;
+  for (let i = 0; i < idx.length; i++) { const k = idx[i] * n + idx[i - (i % 3) + ((i + 1) % 3)]; twice ||= run.has(k); run.add(k); }
+  let apart = null;
+  if (twice) {
+    const at = (list, i) => [list[3 * i], list[3 * i + 1], list[3 * i + 2]];
+    const points = Array.from({ length: n }, (_, i) => at(verts, i));
+    const made = pulledApart(points, Array.from({ length: idx.length / 3 }, (_, i) => at(idx, i)));
+    if (made.verts !== points) apart = made;
+  }
+  const mesh = new M.Mesh({ numProp: 3, vertProperties: new Float32Array(apart ? apart.verts.flat() : verts), triVerts: new Uint32Array(apart ? apart.tris.flat() : idx) });
   mesh.merge();
   const man = new M.Manifold(mesh);
   if (man.status() !== 'NoError' || man.isEmpty()) { man.delete?.(); throw new Error(t('cmd.bool.open', { name: label })); }
+  // the engine tidies what it reads and can move corners doing it: refused then, rather than a wrong result
+  if (!sameVolume(meshVolume(mesh), man)) { man.delete?.(); throw new Error(t('cmd.bool.misread', { name: label })); }
   return man;
+}
+
+/** Is `v` the engine solid's volume, to within its corners' rounding to 1 µm? */
+const sameVolume = (v, man) => Math.abs(v - man.volume()) <= man.surfaceArea() * EPS + Math.abs(man.volume()) * 1e-6;
+
+/** Under half a µm thick on average: a sheet (all that solids sharing only a face have "in common"), not a solid. */
+const flat = (r) => Math.abs(r.volume()) <= r.surfaceArea() * (EPS / 4);
+
+/**
+ * The engine's triangles as one closed surface, for a result meshDef does not take as it is: the engine can keep several
+ * corners at one place, with triangles of no area between them (many overlapping solids). Corners at one place become one,
+ * flat triangles go, and the neighbour across the long side of one takes its middle corner.
+ * `corners` points, `faces` triples of them → triples with as many sides each way; null when it does not come to that.
+ */
+function closedTris(corners, faces) {
+  const TOL = EPS / 10, at = new Map(), first = corners.map((p, i) => { const k = p.join(); if (!at.has(k)) at.set(k, i); return at.get(k); });
+  const height = (a, b, p) => len(cross(sub(b, a), sub(p, a))) / dist(a, b);   // of p over the line a b
+  const inside = (a, b, p) => { const u = sub(b, a), s = dot(sub(p, a), u) / dot(u, u); return s > 0 && s < 1 && height(a, b, p) <= TOL; };
+  const tris = faces.map((f) => f.map((i) => first[i])).filter((f) => {
+    const [a, b, c] = f.map((i) => corners[i]);
+    return new Set(f).size === 3 && len(cross(sub(b, a), sub(c, a))) > TOL * Math.max(dist(a, b), dist(b, c), dist(c, a));
+  });
+  for (;;) {
+    const uses = new Map(), ends = new Set();
+    for (const tri of tris) for (const [p, q] of sides(tri)) uses.set(p + ' ' + q, (uses.get(p + ' ' + q) || 0) + 1);
+    const open = (p, q) => uses.get(p + ' ' + q) > (uses.get(q + ' ' + p) || 0);
+    for (const tri of tris) for (const [p, q] of sides(tri)) if (open(p, q)) ends.add(p).add(q);
+    if (!ends.size) return tris.length ? tris : null;
+    const loose = [...ends];
+    let split = false;
+    for (let i = 0, n = tris.length; i < n; i++) {
+      for (const [p, q, r] of sides(tris[i])) {
+        if (!open(p, q)) continue;
+        const w = loose.find((v) => v !== p && v !== q && v !== r && inside(corners[p], corners[q], corners[v]));
+        if (w === undefined) continue;
+        tris[i] = [p, w, r]; tris.push([w, q, r]); split = true;
+        break;
+      }
+    }
+    if (!split) return null;
+  }
+}
+
+/** A definition with exactly these corners, so that two at one place stay two (meshDef would weld them). */
+function defApart(model, corners, tris, name) {
+  const def = model.newDef('group', name), ids = new Map(), normals = new Map();
+  const vid = (i) => ids.get(i) ?? ids.set(i, vAdd(def, corners[i])).get(i);
+  for (const tri of tris) {
+    const loop = tri.map(vid), n = faceNormal(def, def.faces.get(fAdd(def, [loop])));
+    for (let k = 0; k < 3; k++) {   // edges inside a flat area are soft, as meshDef makes them
+      const e = edgeBetween(def, loop[k], loop[(k + 1) % 3]), was = normals.get(e);
+      if (was && dot(was, n) > 1 - 1e-6) def.edges.get(e).soft = true;
+      else normals.set(e, n);
+    }
+  }
+  return def;
 }
 
 export function booleanSolids(M, model, op, a, b = []) {
@@ -180,18 +309,30 @@ export function booleanSolids(M, model, op, a, b = []) {
     const of = (iid) => { const m = toManifold(M, tris.get(iid), o, names.get(iid) || t('cmd.bool.asolid')); made.push(m); return m; };
     const A = a.map(of), B = b.map(of);
     const r = combine(M, op, A, B, made);
-    if (r.isEmpty()) throw new Error(t(op === 'intersect' ? 'cmd.bool.empty.intersect' : 'cmd.bool.empty'));
+    if (r.isEmpty() || flat(r)) throw new Error(t(op === 'intersect' ? 'cmd.bool.empty.intersect' : 'cmd.bool.empty'));
     const g = r.getMesh();
     // back from 32-bit floats: each corner on the 1 µm grid of the drawing (exact sizes stay exact), relative to o again
     const r6 = (v, k) => Math.round((o[k] + v) * 1e6) / 1e6 - o[k];
     const P = (i) => [r6(g.vertProperties[i * g.numProp], 0), r6(g.vertProperties[i * g.numProp + 1], 1), r6(g.vertProperties[i * g.numProp + 2], 2)];
     const polys = [];
     for (let i = 0; i < g.triVerts.length; i += 3) polys.push([P(g.triVerts[i]), P(g.triVerts[i + 1]), P(g.triVerts[i + 2])]);
+    /** The result's definition, a closed solid with the engine's volume, or an error (the change is then undone). */
+    const solidDef = (m, name) => {
+      const welded = meshDef(m, polys, name, 'group'), info = solidInfo(welded);
+      // meshDef welds corners up to 10 µm apart: that opens a solid that touches itself, and flattens a thinner one
+      if (info.closed && sameVolume(info.volume, r) && Math.abs(info.volume - r.volume()) <= r.volume() / 100) return welded;
+      m.defs.delete(welded.id);
+      const corners = Array.from({ length: g.vertProperties.length / g.numProp }, (_, i) => P(i));
+      const tris = closedTris(corners, Array.from({ length: g.triVerts.length / 3 }, (_, i) => [0, 1, 2].map((k) => g.triVerts[3 * i + k])));
+      const whole = tris && pulledApart(corners, tris), def = whole && defApart(m, whole.verts, whole.tris, name);
+      if (!def || !solidInfo(def).closed || !sameVolume(solidInfo(def).volume, r)) throw new Error(t('cmd.bool.invalid'));
+      return def;
+    };
     const label = { union: 'UNION', subtract: 'SUBTRACT', intersect: 'INTERSECT' }[op];
     const base = names.get(a[0]) || 'Solid';
     let iid = null;
     model.change(label, (m) => {
-      const def = meshDef(m, polys, m.uniqueName(base.replace(/\s*\(\d+\)$/, '')), 'group');
+      const def = solidDef(m, m.uniqueName(base.replace(/\s*\(\d+\)$/, '')));
       keepCircles(def, all.flatMap((id) => circles.get(id) || []), o);
       // a circle cut into leaves no whole rim: the true volume is worked out now and kept with the shape
       if (!def.insts.size && !exactSolid(def) && solidInfo(def).closed && all.every((id) => nodes.get(id))) {
