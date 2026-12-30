@@ -24,7 +24,7 @@ import { loadPsd, placePsd, PSD_NAME } from './psd-cad.js';   // MW.1344: layere
 import { JP2_EXT, SIDECAR_EXT } from './jp2-read.js';   // MW.1520
 import { isBackupName, backupStem, sniffDrawing } from './backupfile.js';   // MW.260: .bak / .sv$
 import { readDxfAsync, readDwgDrawingAsync } from './dxf-read-async.js';   // 0.11 PERF.30: the DXF reader in a worker
-import { rememberDwg } from './dwg-lock-save.js';
+import { rememberDwg } from './dwg-lock-remember.js';   // PERF.51: not the writers
 import { importDwg, importDwgAsync, VERSIONS, preR13 } from './dwg-import.js';
 import { createNewTemplate, idbStore, localSmall } from './new-template.js';   // MW.1111: the drawing every new drawing starts from
 import { busy as workCard } from './app-busy.js';   // MW.1114: the shared working card (time, bar, Stop, Esc) for a DWG / DXF open

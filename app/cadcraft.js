@@ -78,8 +78,7 @@ import { DynInput } from './dynin.js';
 import { writeDxf } from './dxf.js';
 import { textToBinaryDxf } from './dxf-binary.js';   // ORS.18: Save as binary DXF
 import { textToCborDxf } from './dxf-cbor.js';   // FX.391: Save as CBOR
-import { saveDwg } from './dwg-save.js';
-import { writeDxf2000 } from './dxf2000.js';
+import { loadWriters, writersReady, saveDwg } from './writers.js';   // PERF.51: the DWG and DXF writers are read on first use
 import { gripMove, deg, normAngle, SNAP_KINDS, prims } from './geom.js';
 import { setPlotCloud } from './plot.js';
 import { el, fillDl, bytes, num, fmt } from './ui-util.js';
@@ -160,6 +159,7 @@ import './textpath-cmd.js';   // suggestion 2177: TEXTPATH, text along a curve
 import { installHatchExtras } from './hatch-extras-cmd.js';   // ORS.7, ORS.29: GRADIENT, HATCHGENERATEBOUNDARY, Properties › Gradient
 import './hatch-grips.js';   // PLAN2D.6: grips on a hatch (corners, origin); a linked hatch's corners reshape its boundary
 import { installFill } from './fill-cmd.js';   // PLAN2D.6: FILL, Properties › Fill and › Real size (a shape that owns its fill; fill.js)
+import { installServiceSymbols } from './service-symbols-cmd.js';   // FX.1410: a block as building-services equipment
 import './new-template-cmd.js';   // MW.1111: NEWTEMPLATE
 import { installNewTemplateUi } from './new-template-ui.js';   // MW.1111
 import './hatchlib-cmd.js';   // PLAN2D.6: HATCHLIB, the hatch library and pattern editor
@@ -1759,6 +1759,7 @@ function init(root) {
   // "Open in 3D": the drawing as a DWG to the 3D modeling app in a new tab (handoff.js; ui.inc sets data-open3d-url only
   // when that app is open here and its build takes a handoff). The tab opens inside the click; nothing is uploaded.
   if (root.dataset.open3dUrl) host.openIn3d = async () => {
+    if (!writersReady()) await loadWriters();   // PERF.51: the first time, before sendHandoff opens its tab
     stampAddons();
     const { bytes } = saveDwg(doc, { version: dwgVersion() });
     const file = new File([bytes], (doc.meta.name || 'Drawing1') + '.dwg', { type: 'application/acad' });
@@ -1813,7 +1814,7 @@ function init(root) {
   CS.rdrag = installRightDrag({ ui, view, host, engine, doc, settings, el, t, print, focusCommandLine, blocked: () => !!(host.ws3d?.active || CS.gripEdit || CS.pendingBox) });   // MW.179
   host.classesPanel = async () => { if (!host.classesUi) { const { installClassesPanel } = await import('./classes-ui.js'); host.classesUi = installClassesPanel({ stage: ui.stage, doc, host, el, t, print, ask, focusCommandLine }); } host.classesUi.open(); };
   // the Documents panel (0.8 SU.1058, sx-vault; DOCUMENTS): vault-ui.js + lib/vault's copy in vault/, loaded on first use
-  host.vaultPanel = async () => { if (!host.vaultUi) { const { installVaultPanel } = await import('./vault-ui.js'); host.vaultUi = installVaultPanel({ stage: ui.stage, doc, host, el, t, print, ask, focusCommandLine, fileHost, openFile: (f) => openLocal(f), currentBytes }); } await host.vaultUi.open(); };
+  host.vaultPanel = async () => { if (!host.vaultUi) { const { installVaultPanel } = await import('./vault-ui.js'); try { await loadWriters(); } catch (err) { print(t('app.save.writers_failed', { why: String(err?.message || err) })); return; } host.vaultUi = installVaultPanel({ stage: ui.stage, doc, host, el, t, print, ask, focusCommandLine, fileHost, openFile: (f) => openLocal(f), currentBytes }); } await host.vaultUi.open(); };
   // attribute editing (0.6 DF.5): EATTEDIT and BATTMAN dialogs, REFEDIT's Save / Discard banner
   installAttEdit({ root, stage: ui.stage, doc, engine, host, el, t, print, focusCommandLine, colorLabel, fmtL, parseLen: parseL, closeRefEdit });
   // plot style tables (0.6 DC.14): PLOTSTYLES and the Plot dialog's Edit tables…
@@ -1834,9 +1835,10 @@ function init(root) {
   installFcfUi({ root, host, el, t, focusCommandLine });   // MW.1342: the Tolerance dialog
   installTextStyles({ root, doc, host, el, t, print, focusCommandLine });   // 0.9 FX.92: STYLE's dialog
   installHatchLibrary({ root, doc, host, el, t, print, focusCommandLine });   // PLAN2D.6: HATCHLIB's dialog
-  installNewTemplateUi({ root, doc, host, el, t, print, ask, focusCommandLine, bytesOfDrawing: () => { stampAddons(); return saveDwg(doc, { version: dwgVersion() }).bytes; } });   // MW.1111: NEWTEMPLATE's dialog
+  installNewTemplateUi({ root, doc, host, el, t, print, ask, focusCommandLine, bytesOfDrawing: async () => { if (!writersReady()) await loadWriters(); stampAddons(); return saveDwg(doc, { version: dwgVersion() }).bytes; } });   // MW.1111: NEWTEMPLATE's dialog
   installHatchPanel({ root, doc, host, el, t, has, colorLabel });   // HATCH's panel: patterns, boundary, scale, colour
   installFill({ doc });   // PLAN2D.6: Properties › Fill, › Real size
+  installServiceSymbols({ doc });   // FX.1410: Properties › Building services
   installDrawAids({ view, settingsDlg, host, el, t });   // PLAN2D.7: Settings › Model background, Origin marker
   installBlockParams({ root, doc, host, el, t, print, focusCommandLine });   // 0.11 SU.1804: BPARAMS's dialog
   geomGripHooks.add(paramGripHook(doc));   // 0.12 PB.1: dragging a parametric block's grip changes its parameter
@@ -1879,7 +1881,7 @@ function init(root) {
   host.setCompareMarks = (marks) => { if (marks) cmpBar?.close(); else if (cmpBar) return; view.compareMarks = marks; view.invalidate(false); };   // 0.8 SU.1058: vault revision compare (marks from history-ui.js marksOf)
   // MW.230: Compare with a file (COMPAREFILE) and the revision clouds round changes of both compares
   const readDoc = async (bytes, name) => { const d = new Doc(); d.load((await drawingOf(bytes, name)).drawing); return d; };
-  const savedNow = async () => { const c = currentBytes(); return readDoc(c.bytes, 'current.' + (c.format === 'dwg' ? 'dwg' : 'dxf')); };   // the open drawing, saved and read back, so it compares like a file
+  const savedNow = async () => { await loadWriters(); const c = currentBytes(); return readDoc(c.bytes, 'current.' + (c.format === 'dwg' ? 'dwg' : 'dxf')); };   // the open drawing, saved and read back, so it compares like a file
   host.compareClouds = (result, blocks, gapText) => {
     const raw = String(gapText ?? '').trim();
     const gap = raw === '' ? defaultGap(doc) : parseLength(raw, unitsOf(doc.meta).lunits, doc.meta.units);
@@ -1933,11 +1935,12 @@ function init(root) {
     const clearMarks = () => { if (!cmpBar) { view.compareMarks = null; view.invalidate(false); } off?.(); off = null; };
     const p = openHistory({ root, el, t, doc, print, ask, local: localHist, cloud: cloudHist, cloudRef: () => doc.meta.cloud || null, localKey: historyKey,
       labels: cloudHist ? versionLabels : null,   // ORS5.1: names for the cloud's versions, kept on this computer
-      nameNow: localHist ? async (label) => { const key = historyKey(); if (!key) return null; const cur = currentBytes(); return localHist.nameCurrent({ key, name: doc.meta.name, bytes: cur.bytes, format: cur.format, label }); } : null,   // ORS5.1
+      nameNow: localHist ? async (label) => { await loadWriters(); const key = historyKey(); if (!key) return null; const cur = currentBytes(); return localHist.nameCurrent({ key, name: doc.meta.name, bytes: cur.bytes, format: cur.format, label }); } : null,   // ORS5.1
       readBytes: async (bytes, name) => { const d = new Doc(); d.load((await drawingOf(bytes, name)).drawing); return d; },
-      currentDrawing: async () => { const c = currentBytes(); const d = new Doc(); d.load((await drawingOf(c.bytes, 'current.' + (c.format === 'dwg' ? 'dwg' : 'dxf'))).drawing); return d; },
+      currentDrawing: async () => { await loadWriters(); const c = currentBytes(); const d = new Doc(); d.load((await drawingOf(c.bytes, 'current.' + (c.format === 'dwg' ? 'dwg' : 'dxf'))).drawing); return d; },
       openCopy: async (bytes, name) => { await openLocal(new File([bytes], name)); },
       restore: async (bytes, name) => {
+        await loadWriters();   // PERF.51: outside the try below, so the drawing is not replaced without its copy when the writers cannot be read
         const key = historyKey();
         if (localHist && key) { try { const cur = currentBytes(); await localHist.snapshot({ key, name: doc.meta.name, bytes: cur.bytes, format: cur.format, note: t('hist.note.before_restore') }); } catch (err) { console.warn(err); } }
         const { drawing, ext } = await drawingOf(bytes, name);
