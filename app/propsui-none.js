@@ -193,7 +193,9 @@ export function mountPropsNone(ctx) {
   const unitName = (u) => t('props.units.' + (u || 'none'));
   function applyUnits(value) {
     const mm0 = textUnitMm(doc.meta).mm;
-    const r = setUnits(doc, value);   // with solids: the 3D model follows (one undo step, model3d.js)
+    let r;
+    try { r = setUnits(doc, value); }   // with solids: the 3D model follows (one undo step, model3d.js)
+    catch (err) { status(err.message); o.print(err.message); schedule(); return; }   // solids past the model's reach: the units stay
     // dimensions written in mm…km keep saying the same length in the new units (0.6 DC.72)
     const mm1 = textUnitMm(doc.meta).mm, refit = refitTextUnits(doc.model.values(), mm0, mm1);
     if (refit.length) doc.change('DIMTEXTUNIT', () => { for (const n of refit) doc.update(n.id, n); });

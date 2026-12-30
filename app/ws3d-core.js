@@ -108,6 +108,7 @@ export class Workspace3D {
     this.tools = new Tools(th);
     this.tools.collide = false;
     this.model.onRecord = () => { this.recorded = true; };
+    this.model.onRefuse = () => { this.refusedSel = [...th.sel]; };   // before the tool selects its copies (model3d.js commit)
     this.recorded = false;
     this.tip = '';
     this.style = { ...STYLES[this.styleKey] };
@@ -239,6 +240,8 @@ export class Workspace3D {
 
   /** A tool made its edit and is idle again: tell the waiting prompt (the command that drives it ends or goes on). */
   check() {
+    // a refused edit: the copies are gone, so nothing to repeat as an array, and what was selected before stays selected
+    if (this.refusedSel) { this.tools.lastCopy = null; this.th.setSel(this.refusedSel); this.refusedSel = null; }
     if (!this.recorded || this.tools.tool.busy) return;
     this.recorded = false;
     this.done = true;

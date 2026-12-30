@@ -74,6 +74,53 @@ export function withUnit(text, units) {
 }
 
 // ---------------------------------------------------------------------------
+// How far a solid may reach
+
+/**
+ * The kernel's reader (m3d/model.js isNum) takes a coordinate, and each entry of a placement's matrix, only under this
+ * (meters: 10,000 km). Undo, redo and opening the drawing read the model back through it, so an edit that goes further is
+ * refused: once made (BOX 1e10), no state holding it could be read back, and undo lost the solids.
+ */
+const REACH_M = 1e7;
+const beyond = (x) => !(Math.abs(x) < REACH_M);   // NaN and Infinity too
+
+/** How many of the model's coordinates and matrix entries the reader would not take. */
+function countBeyond(model) {
+  let n = 0;
+  const count = (list) => { for (const x of list) if (beyond(x)) n++; };
+  for (const d of model.defs.values()) {
+    if (d.mesh) { const b = d.mesh.bounds(); if (b) { count(b.min); count(b.max); } }
+    else for (const p of d.verts.values()) count(p);
+    for (const i of d.insts.values()) count(i.m);
+  }
+  for (const g of model.guides.values()) count(g.p);
+  return n;
+}
+
+/**
+ * A definition's file form with its numbers past the reach read as 0, and what puts them back → {near, put(def)}, or
+ * null when it has none. A drawing saved by an earlier build can hold such a solid. Only finite numbers are carried.
+ */
+function carryFar(dj) {
+  const far = (a) => a.every(Number.isFinite) && a.some(beyond);
+  const farVert = (v) => Array.isArray(v) && v.length === 4 && far(v.slice(1));
+  const farInst = (i) => Array.isArray(i?.m) && i.m.length === 16 && far(i.m);
+  const verts = Array.isArray(dj?.verts) ? dj.verts.filter(farVert) : [];
+  const insts = Array.isArray(dj?.insts) ? dj.insts.filter(farInst) : [];
+  if (!verts.length && !insts.length) return null;
+  const near = { ...dj };
+  if (verts.length) near.verts = dj.verts.map((v) => (farVert(v) ? [v[0], 0, 0, 0] : v));
+  if (insts.length) near.insts = dj.insts.map((i) => (farInst(i) ? { ...i, m: i.m.map((x) => (beyond(x) ? 0 : x)) } : i));
+  return {
+    near,
+    put(d) {
+      for (const [id, ...p] of verts) d.verts.set(id, p);
+      for (const i of insts) d.insts.get(i.id).m = i.m.slice();
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // The model, with its history in the Doc's
 
 const DEFER_FACES = 2000;   // 0.11 PERF.9: more 3D faces than this are welded after the drawing is on screen
@@ -89,6 +136,7 @@ export class Model3D extends Model {
     this.doc = doc;
     this.recorded = 0;          // edits recorded so far (the 3D view watches it to know a tool finished)
     this.onRecord = null;
+    this.onRefuse = null;       // a 3D tool's edit is about to be refused and put back (commit)
     this.syncUnits();
   }
   /** Meters per drawing unit. */
@@ -99,9 +147,9 @@ export class Model3D extends Model {
   change(label, fn) {
     if (!this.doc) return super.change(label, fn);
     const before = this.snapshot();
-    const had = new Set(this.root.insts.keys());
+    const had = new Set(this.root.insts.keys()), far = countBeyond(this);
     let r;
-    try { r = fn(this); this.layerNew(had); } catch (e) { this.restore(before); throw e; }
+    try { r = fn(this); this.layerNew(had); if (countBeyond(this) > far) throw new Error(this.tooLarge()); } catch (e) { this.restore(before); throw e; }
     const after = this.snapshot();
     if (after !== before) this.record(label, before, after);
     this.version++;
@@ -116,12 +164,33 @@ export class Model3D extends Model {
       i.tag = (this.tag(layer) || (this.tags.push({ name: String(layer).slice(0, 80) }), this.tags[this.tags.length - 1])).name;
     }
   }
+  tooLarge() { return t('model3d.too_large', { max: Math.round(REACH_M / this.k) }); }
+  begin() { this.farAtBegin = countBeyond(this); super.begin(); }
   commit(label) {
     if (!this.doc) return super.commit(label);
-    const after = this.snapshot();
-    if (this._base !== null && after !== this._base) this.record(label, this._base, after);
+    // a 3D tool's drag or typed distance that went past the reach: put back and said, as a refused command is
+    if (this._base !== null && countBeyond(this) > this.farAtBegin) {
+      this.restore(this._base);
+      this.onRefuse?.();
+      this.doc.note(this.tooLarge());
+    } else {
+      const after = this.snapshot();
+      if (this._base !== null && after !== this._base) this.record(label, this._base, after);
+    }
     this._base = null;
     this.version++;
+  }
+  // Undo, redo, a preview's frames and the drawing's own copy all read the model back here (carryFar).
+  load(j, opts) {
+    const carried = !opts?.defs && Array.isArray(j?.defs) ? j.defs.map(carryFar) : [];
+    if (!carried.some(Boolean)) return super.load(j, opts);
+    super.load({ ...j, defs: j.defs.map((dj, i) => carried[i]?.near ?? dj) }, opts);
+    carried.forEach((c, i) => c?.put(this.defs.get(j.defs[i].id)));
+  }
+  defFrom(j) {
+    const c = carryFar(j), d = super.defFrom(c ? c.near : j);
+    c?.put(d);
+    return d;
   }
   record(label, before, after) {
     const d = this.doc;

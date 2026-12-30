@@ -6978,6 +6978,7 @@
   "model3d.radius_must_more_than": "The radius must be more than zero.",
   "model3d.wedge_could_not_made": "The wedge could not be made.",
   "model3d.drawing_units": "Drawing units",
+  "model3d.too_large": "Too large: a 3D solid's size and its distance from the origin must stay under {max} drawing units (10,000 km).",
   "dwg-import.hatch_boundary_not_read": "HATCH (boundary not read)",
   "dwg-import.dimension_parametric_constraint": "DIMENSION (parametric constraint)",
   "dwg-import.dimension_no_block_draw": "DIMENSION (no block to draw it from)",
