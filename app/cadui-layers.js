@@ -6,6 +6,7 @@
  */
 import { aciHex } from './doc.js';
 import { colorButton } from './color-dialog.js';   // FX.843
+import { bookOf, bookLabel } from './book-color.js';   // FX.860
 import { t } from './i18n.js';
 import { grouped, groupsOf, groupSwitch, setGroupOpen, renameGroup, deleteGroup, setLayerGroup } from './layergroups.js';
 import { el } from './ui-util.js';
@@ -133,8 +134,8 @@ export function mountCadLayers(mc) {
     }
     function layerRow(l) {
       const cur = doc.current.layer === l.name;
-      const colorIn = colorButton({ value: l.color, label: t('app.layer.colour', { name: l.name }), doc, dataset: { layerColor: l.name } });   // FX.843: our own color dialog
-      colorIn.addEventListener('change', () => doc.setLayer(l.name, { color: colorIn.colorValue }));
+      const colorIn = colorButton({ value: l.color, label: t('app.layer.colour', { name: l.name }), doc, dataset: { layerColor: l.name }, books: true, book: l.bookColor });   // FX.843: our own color dialog; FX.860: color books
+      colorIn.addEventListener('change', () => doc.setLayer(l.name, { color: colorIn.colorValue, ...(colorIn.bookColor ? { bookColor: colorIn.bookColor } : {}) }));
       const flag = (key, on, icon, offIcon, label) => {
         const b = el('button', { type: 'button', className: 'cc-flag' + (key === 'frozen' || key === 'plot' ? ' cc-flag-fold' : ''), 'aria-pressed': String(on), title: label, 'aria-label': t('app.layer.flag', { label, name: l.name }) }, el('i', { className: 'bi bi-' + (on ? icon : offIcon), 'aria-hidden': 'true' }));   // i18n-ignore: icon class
         b.addEventListener('click', () => {
@@ -147,7 +148,7 @@ export function mountCadLayers(mc) {
       const parts = LM.rowParts(l);
       const li = el('li', { className: (cur ? 'is-current ' : '') + (!l.on || l.frozen ? 'is-off' : ''), dataset: { layerRow: l.name }, draggable: 'true', onDragover: (ev) => LM.dropOn(ev, l.name), onDragleave: (ev) => LM.dropOn(ev, l.name), onDrop: (ev) => LM.dropOn(ev, l.name), onContextmenu: (ev) => LM.rowMenu(ev, l.name), onDragstart: (ev) => { ev.dataTransfer.setData('application/x-cc-layer', l.name); const ids = []; for (const [id, e] of doc.entities) if (e.layer === l.name && ids.length < 50000) ids.push(id); if (ids.length) ev.dataTransfer.setData('application/x-cadcraft-ids', JSON.stringify(ids)); ev.dataTransfer.effectAllowed = 'copyMove'; } },   // MW.379: the layer's objects can be dropped on a selection set (selsets-ui.js DRAG_TYPE)
         el('button', { type: 'button', className: 'cc-layer-cur', title: cur ? t('app.current_layer') : t('app.make_current'), 'aria-label': t(cur ? 'app.layer.current_aria' : 'app.layer.make_current_aria', { name: l.name }), onClick: () => setCurrent(l.name) }),
-        el('span', { className: 'cc-swatch', style: 'background:' + swatch(l.color), title: colorLabel(l.color) }, colorIn),
+        el('span', { className: 'cc-swatch', style: 'background:' + swatch(l.color), title: bookOf(l) ? bookLabel(bookOf(l)) : colorLabel(l.color) }, colorIn),
         el('span', { className: 'cc-layer-nm' }, parts.caret, el('span', { className: 'cc-layer-nmw' }, el('button', { type: 'button', className: 'cc-layer-name', title: l.name, onClick: () => setCurrent(l.name) }, l.name), parts.ov), parts.marker),   // VX.2: caret, object count, selection marker, "move selection here"
         el('span', { className: 'cc-layer-flags' },
           flag('on', !l.on, 'eye-slash', 'eye', l.on ? t('app.turn_off') : t('app.turn_on')),

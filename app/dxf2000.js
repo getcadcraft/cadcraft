@@ -28,6 +28,7 @@ import { planKeep, emitRaw } from './dxf-keep.js';
 import { proxyKeptForDxf } from './proxy-draw.js';   // MW.513
 import { groupType as groupTypeOf } from './dxf-binary.js';   // ORS3.4: what the opened file held that CadCraft does not model
 import { solidsSaved } from './acis-cad.js';   // sg-2323
+import { bookText } from './book-color.js';   // FX.860
 
 const deg = (r) => (r * 180) / Math.PI;
 const f = (n) => (Number.isFinite(n) ? (Math.abs(n) < 1e-12 ? '0.0' : Number(n.toPrecision(15)).toString()) : '0.0');
@@ -382,6 +383,7 @@ export function writeDxf2000(doc, opts = {}) {
     const c = e.color;
     if (c && c.index !== undefined && c.index !== 256) w(62, c.index);
     if (c && c.rgb !== undefined) w(420, c.rgb & 0xffffff);
+    if (c && c.rgb !== undefined && c.name) w(430, enc(bookText({ book: c.book, name: c.name })));   // FX.860: a color book's name
     if (Number.isFinite(e.lineweight) && e.lineweight !== -1) w(370, e.lineweight);
     if (e.ltscale > 0 && e.ltscale !== 1) w(48, f(e.ltscale));
     if (Number.isFinite(e.transparency)) w(440, e.transparency | 0);   // P.5: 0x02000000 | alpha, ByBlock 0x01000000

@@ -7,6 +7,8 @@
  *   Index color   the 255 numbered colors laid out as drafters know them (24 hues, five lighter and five darker rows), the 9 standard and 6 gray swatches,
  *                 ByLayer / ByBlock where they make sense, a box that takes a number 1-255 or a name such as red
  *   True color    a saturation/brightness square, a hue slider, RGB and hex boxes
+ *   Color books   (FX.860, only where the name is kept: `books`) named colors from files the person loads (color-books.js); a pick is a true color that keeps
+ *                 its book and color name (book-color.js). No book comes with the app.
  *   Recent        the colors used in this drawing, and the ones last picked in this browser (localStorage `cadcraft.colors.recent`)
  *
  * The 255 RGB values are never typed here: they come from doc.js `aciHex`, the table the DXF/DWG readers, the drawing and the plot styles already use.
@@ -14,13 +16,17 @@
  * (DXF group 420). Index 7 is drawn in the page's ink color, so it reads on a white and on a dark background.
  *
  *   setupColors({ root, view, aciNames, focusBack })   once, from cadcraft.js
- *   openColor({ value, title, byLayer, byBlock, doc, asHex }) → Promise<value | undefined>   (undefined = cancelled)
- *   colorButton({ value, label, byLayer, byBlock, asHex, doc, onChange }) → <button> with .value; fires 'input' and 'change' after an accepted pick
+ *   openColor({ value, title, byLayer, byBlock, doc, asHex, books, onBook }) → Promise<value | undefined>   (undefined = cancelled; books offers the
+ *                 Color books tab, and onBook({ book, name, color }) is called before the promise resolves when a book's color was chosen)
+ *   colorButton({ value, label, byLayer, byBlock, asHex, doc, onChange, books, book }) → <button> with .value and .bookColor (the last pick's book color);
+ *                 fires 'input' and 'change' after an accepted pick
  *   parseColor(text, names) / aciLayout() / hsvToRgb / rgbToHex / hexToRgb — DOM-free helpers (tested in Node)
  */
 import { aciHex } from './doc.js';
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
+import { bookLabel, bookOf, makeBookColor } from './book-color.js';   // FX.860
+import { readColorBook, searchColors, loadBooks, addBook, removeBook, ColorBookError, MAX_BYTES, MAX_BOOKS } from './color-books.js';
 
 // ---------------------------------------------------------------------------------------------------------------- DOM-free helpers
 
@@ -142,17 +148,108 @@ const chosenTab = () => { try { const k = localStorage.getItem(TAB_KEY); return 
 /** Basic or Index color is where the dialog opens; a visit to True color or Recent changes nothing. */
 const keepTab = (k) => { if (k !== 'basic' && k !== 'index') return; try { localStorage.setItem(TAB_KEY, k); } catch { /* storage off */ } };
 
+// ---------------------------------------------------------------------------------------------------------------- color books (FX.860)
+
+const BOOK_ROWS = 300;   // rows drawn at once: the search box narrows a long book
+let lastBook = '';       // the book shown last, kept while the page lasts
+
+/** The Color books tab: the books the person loaded (color-books.js), a search box and their names. pick(bookColor) on a chosen name; done() accepts. */
+function booksTab({ pick, done }) {
+  const file = el('input', { type: 'file', accept: '.acb,.ase,.aco,.gpl,.pal', hidden: true, dataset: { cdBookFile: '' } });
+  const load = el('button', { type: 'button', className: 'btn-line btn-xs-cc', dataset: { cdBookLoad: '' } }, t('colorbook.load'));
+  const sel = el('select', { className: 'field-cc cc-cd-palsel', 'aria-label': t('colorbook.pick'), dataset: { cdBook: '' } });
+  const remove = el('button', { type: 'button', className: 'btn-line btn-danger btn-xs-cc', dataset: { cdBookRemove: '' } });
+  const search = el('input', { type: 'search', className: 'cc-input cc-cd-booksearch', placeholder: t('colorbook.search'), 'aria-label': t('colorbook.search'), autocomplete: 'off', spellcheck: 'false', dataset: { cdBookSearch: '' } });
+  const list = el('div', { className: 'cc-cd-booklist', role: 'listbox', 'aria-label': t('colorbook.list'), dataset: { cdBookList: '' } });
+  const more = el('p', { className: 'cc-note', role: 'status' });
+  const said = el('p', { className: 'cc-note', role: 'status', 'aria-live': 'polite', dataset: { cdBookNote: '' } });
+  const bookRow = el('div', { className: 'cc-cd-palrow' }, sel, remove);
+  const pane = el('div', { className: 'cc-cd-pane', role: 'tabpanel', hidden: true, dataset: { cdPane: 'books' } }, el('div', { className: 'cc-cd-palrow' }, load, file), bookRow, search, list, more, said);
+  let shown = [], sure = false, named = null, books = [];
+  const book = () => books.find((b) => b.name === sel.value) || null;
+  const mark = () => {
+    const b = book(), rows = [...list.children];
+    const at = named && b ? shown.findIndex((c) => c.name === named.name && c.color === named.color && makeBookColor(b.name, c.name, c.color)?.book === named.book) : -1;
+    rows.forEach((r, i) => { r.classList.toggle('is-on', i === at); r.setAttribute('aria-selected', String(i === at)); r.tabIndex = i === Math.max(0, at) ? 0 : -1; });
+  };
+  const fillList = () => {
+    const b = book(), found = b ? searchColors(b.colors, search.value) : [];
+    shown = found.slice(0, BOOK_ROWS);
+    list.replaceChildren(...shown.map((c) => el('button', { type: 'button', role: 'option', className: 'cc-cd-bookrow' },
+      el('span', { className: 'cc-cd-sw', style: 'background:' + c.color, 'aria-hidden': 'true' }), el('span', { className: 'cc-cd-bookname' }, c.name))));
+    more.textContent = found.length > shown.length ? t('colorbook.more', { n: found.length - shown.length }) : b && !found.length ? t('colorbook.nomatch') : '';
+    mark();
+  };
+  const noSure = () => { sure = false; remove.textContent = t('colorbook.remove'); };
+  const fill = () => {
+    books = loadBooks();
+    sel.replaceChildren(...books.map((b) => el('option', { value: b.name }, b.name)));
+    if (books.length) sel.value = books.some((b) => b.name === lastBook) ? lastBook : books[0].name;
+    bookRow.hidden = search.hidden = list.hidden = !books.length;
+    noSure();
+    if (!books.length) said.textContent = t('colorbook.none');
+    fillList();
+  };
+  const pickRow = (i) => {
+    const c = shown[i], b = book();
+    if (!c || !b) return;
+    pick(makeBookColor(b.name, c.name, c.color));
+    list.children[i].focus();
+  };
+  load.addEventListener('click', () => file.click());
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0];
+    file.value = '';
+    if (!f) return;
+    try {
+      if (f.size > MAX_BYTES) throw new ColorBookError(t('colorbook.err.big'));
+      const got = readColorBook(new Uint8Array(await f.arrayBuffer()), f.name);
+      const { kept, full } = addBook(got);
+      if (full) { said.textContent = t('colorbook.full', { n: MAX_BOOKS }); return; }
+      lastBook = got.name; search.value = ''; fill();
+      said.textContent = [t('colorbook.loaded', { name: got.name, n: got.colors.length }), got.approx ? t('colorbook.approx', { n: got.approx }) : '', got.skipped ? t('colorbook.skipped', { n: got.skipped }) : '', kept ? '' : t('colorbook.notkept')].filter(Boolean).join(' ');
+    } catch (err) {
+      if (!(err instanceof ColorBookError)) console.warn(err);
+      said.textContent = err instanceof ColorBookError ? err.message : t('colorbook.err.damaged');
+    }
+  });
+  sel.addEventListener('change', () => { lastBook = sel.value; noSure(); search.value = ''; said.textContent = ''; fillList(); });
+  sel.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+  remove.addEventListener('click', () => {
+    if (!sure) { sure = true; remove.textContent = t('colorbook.remove.sure', { name: sel.value }); return; }
+    removeBook(sel.value); said.textContent = ''; fill(); load.focus();
+  });
+  search.addEventListener('input', fillList);
+  search.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); pickRow(0); } });
+  const rowAt = (e) => [...list.children].indexOf(e.target.closest('.cc-cd-bookrow'));
+  list.addEventListener('click', (e) => { const i = rowAt(e); if (i >= 0) pickRow(i); });
+  list.addEventListener('dblclick', (e) => { if (rowAt(e) >= 0) done(); });
+  list.addEventListener('keydown', (e) => {
+    const i = rowAt(e);
+    if (i < 0) return;
+    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: shown.length - 1, PageDown: i + 8, PageUp: i - 8 }[e.key];
+    if (to !== undefined) { e.preventDefault(); pickRow(Math.max(0, Math.min(shown.length - 1, to))); } else if (e.key === 'Enter') { e.preventDefault(); pickRow(i); done(); }
+  });
+  return {
+    pane,
+    show: fill,
+    paint: (b) => { named = b; mark(); },
+    focus: () => (list.querySelector('[tabindex="0"]') || (search.hidden ? load : search)).focus(),
+  };
+}
+
 // ---------------------------------------------------------------------------------------------------------------- the dialog
 
 /**
  * Open the dialog. value: the color now (null ByLayer, 0 ByBlock, 1-255, '#rrggbb'). byLayer / byBlock: offer them. asHex: the field only holds '#rrggbb'
  * (a plot pen, a text run): an index chosen is given back as its hex, and ByLayer / ByBlock are not offered. Resolves with the chosen value, or undefined on Cancel / Esc.
  */
-export function openColor({ value = null, title, byLayer = false, byBlock = false, asHex = false, doc = null } = {}) {
+export function openColor({ value = null, title, byLayer = false, byBlock = false, asHex = false, doc = null, books = false, onBook = null } = {}) {
   const root = APP.root || document.body;
   if (asHex) { byLayer = false; byBlock = false; }
   return new Promise((done) => {
     let cur = value === undefined ? null : value;
+    let named = null;   // FX.860: the color book color chosen ({ book, name, color }), until another color is chosen
     if (typeof cur === 'number' && (cur < 0 || cur > 256)) cur = null;
     if (cur === 256) cur = null;
     if ((cur === null && !byLayer) || (cur === 0 && !byBlock)) cur = asHex ? '#000000' : 7;
@@ -244,27 +341,31 @@ export function openColor({ value = null, title, byLayer = false, byBlock = fals
       palNaming.hidden = true; palNameIn.value = ''; (palAdd.disabled ? palSel : palAdd).focus();
     };
 
+    // ---- color books tab (FX.860)
+    const bt = books && !asHex ? booksTab({ pick: (b) => { named = b; cur = b.color; hsv = rgbToHsv(...hexToRgb(cur)); paintSv(); paint(); }, done: () => accept() }) : null;
+
     // ---- tabs
-    const tabs = [['basic', t('colordlg.tab.basic')], ['index', t('colordlg.tab.index')], ['true', t('colordlg.tab.true')], ['recent', t('colordlg.tab.recent')]];
+    const tabs = [['basic', t('colordlg.tab.basic')], ['index', t('colordlg.tab.index')], ['true', t('colordlg.tab.true')], ...(bt ? [['books', t('colordlg.tab.books')]] : []), ['recent', t('colordlg.tab.recent')]];
     const tabBar = el('div', { className: 'cc-cd-tabs', role: 'tablist' }, ...tabs.map(([k, label]) => el('button', { type: 'button', role: 'tab', className: 'cc-cd-tab', dataset: { cdTab: k } }, label)));
-    const panes = { basic: basicPane, index: indexPane, true: truePane, recent: recentPane };
+    const panes = { basic: basicPane, index: indexPane, true: truePane, ...(bt ? { books: bt.pane } : {}), recent: recentPane };
     const focusBasic = () => (basicPane.querySelector('.cc-cd-sw.is-on') || basicPane.querySelector('[data-cd-basic]')).focus();
 
     // ---- the selection
     let cursor = [0, 0];
     const find = (v) => { for (let r = 0; r < cells.length; r++) { const c = cells[r].findIndex((b) => +b.dataset.cdIndex === v); if (c >= 0) return [r, c]; } return null; };
     function showTab(k, focus) {
-      tab = k; if (k === 'recent') fillRecent(); if (k === 'basic') fillPalette();
+      tab = k; if (k === 'recent') fillRecent(); if (k === 'basic') fillPalette(); if (k === 'books') bt.show();
       for (const b of tabBar.children) { const on = b.dataset.cdTab === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
       for (const [n, p] of Object.entries(panes)) p.hidden = n !== k;
       if ((k === 'basic' || k === 'index') && byBtns.children.length) panes[k].prepend(byBtns);   // one ByLayer / ByBlock row, on the two pick tabs
-      if (focus) { if (k === 'basic') focusBasic(); else if (k === 'index') cells[cursor[0]][cursor[1]].focus(); else if (k === 'true') sv.focus(); else recentPane.querySelector('button')?.focus(); }
+      if (focus) { if (k === 'basic') focusBasic(); else if (k === 'index') cells[cursor[0]][cursor[1]].focus(); else if (k === 'true') sv.focus(); else if (k === 'books') bt.focus(); else recentPane.querySelector('button')?.focus(); }
     }
     function paint() {
       const css = cssOf(cur);
       preview.style.background = css || 'transparent'; preview.classList.toggle('is-by', css === null);
       preview.textContent = cur === null ? 'L' : cur === 0 ? 'B' : '';
-      nowText.textContent = labelOf(cur);
+      nowText.textContent = named ? bookLabel(named) : labelOf(cur);
+      bt?.paint(named);
       for (const row of cells) for (const b of row) { const on = typeof cur === 'number' && +b.dataset.cdIndex === cur; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); }
       for (const b of byBtns.children) b.classList.toggle('is-on', (b.dataset.cdBy === 'layer' && cur === null) || (b.dataset.cdBy === 'block' && cur === 0));
       markPalette();
@@ -283,8 +384,8 @@ export function openColor({ value = null, title, byLayer = false, byBlock = fals
       const th = sv.firstChild; th.style.left = (s * 100) + '%'; th.style.top = ((1 - v) * 100) + '%';
       hue.value = String(Math.round(h));
     }
-    const choose = (v) => { cur = v; if (typeof v === 'string') { const rgb = hexToRgb(v); if (rgb) hsv = rgbToHsv(...rgb); paintSv(); } paint(); };
-    const chooseHsv = () => { cur = rgbToHex(...hsvToRgb(...hsv)); paintSv(); paint(); };
+    const choose = (v) => { named = null; cur = v; if (typeof v === 'string') { const rgb = hexToRgb(v); if (rgb) hsv = rgbToHsv(...rgb); paintSv(); } paint(); };
+    const chooseHsv = () => { named = null; cur = rgbToHex(...hsvToRgb(...hsv)); paintSv(); paint(); };
 
     // ---- events
     gridEl.addEventListener('click', (e) => { const b = e.target.closest('[data-cd-index]'); if (!b) return; choose(+b.dataset.cdIndex); cursor = find(+b.dataset.cdIndex) || cursor; setRove(); });
@@ -337,11 +438,11 @@ export function openColor({ value = null, title, byLayer = false, byBlock = fals
       if (!r || (r.value === null && !byLayer) || (r.value === 0 && !byBlock)) { bad.hidden = !entry.value.trim(); entry.setAttribute('aria-invalid', String(!!entry.value.trim())); return; }
       bad.hidden = true; entry.removeAttribute('aria-invalid');
       const asIdx = asHex && typeof r.value === 'number' ? r.value : r.value;
-      cur = asIdx; if (typeof cur === 'string') { const rgb = hexToRgb(cur); if (rgb) { hsv = rgbToHsv(...rgb); paintSv(); setTrueBoxes(rgb); } }
+      named = null; cur = asIdx; if (typeof cur === 'string') { const rgb = hexToRgb(cur); if (rgb) { hsv = rgbToHsv(...rgb); paintSv(); setTrueBoxes(rgb); } }
       const keep = entry.value; paint(); entry.value = keep;
       if (typeof cur === 'number') { cursor = find(cur) || cursor; setRove(); }
     });
-    entry.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const r = parseColor(entry.value, APP.aciNames); if (r || !entry.value.trim()) { if (r) choose(r.value); accept(); } } });
+    entry.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const r = parseColor(entry.value, APP.aciNames); if (r || !entry.value.trim()) { if (r && !sameVal(r.value, cur)) choose(r.value); accept(); } } });
     const sv2 = (e) => { const r = sv.getBoundingClientRect(); hsv = [hsv[0], Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), 1 - Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; chooseHsv(); };
     sv.addEventListener('pointerdown', (e) => { sv.setPointerCapture(e.pointerId); sv.dataset.drag = '1'; sv2(e); sv.focus(); });
     sv.addEventListener('pointermove', (e) => { if (sv.dataset.drag) sv2(e); });
@@ -374,13 +475,14 @@ export function openColor({ value = null, title, byLayer = false, byBlock = fals
     dlg.addEventListener('close', () => {
       dlg.remove(); APP.focusBack?.();
       if (result !== undefined && result !== null && result !== 0) remember(doc, typeof result === 'string' ? result.toLowerCase() : result);
+      if (named && result === named.color) onBook?.(named);
       done(result);
     });
 
     dlg.append(
       el('div', { className: 'cc-plot-head dlg-head-cc' }, el('h2', { className: 'cc-h', id: 'cc-cd-h' }, title || t('colordlg.title'))),
       el('div', { className: 'cc-cd-body' },
-        tabBar, basicPane, indexPane, truePane, recentPane,
+        tabBar, basicPane, indexPane, truePane, bt ? bt.pane : null, recentPane,
         el('div', { className: 'cc-cd-foot' }, preview, el('div', { className: 'cc-cd-nowbox' }, nowText),
           el('label', { className: 'cc-cd-entlab', htmlFor: 'cc-cd-entry' }, t('colordlg.entry')), entry), bad),
       el('div', { className: 'cc-plot-foot dlg-foot-cc' }, el('span', { className: 'cc-note cc-cd-hint' }, t('colordlg.hint')),
@@ -398,10 +500,15 @@ export function openColor({ value = null, title, byLayer = false, byBlock = fals
  * A button that stands where an `<input type=color>` stood: it has a `.value` (hex text, the value as a hex for index colors), `.colorValue` (the real value),
  * is focusable, can be hidden or disabled, and fires 'input' then 'change' after a pick; a test that sets `.value` and dispatches 'change' still works.
  */
-export function colorButton({ value = null, label = '', byLayer = false, byBlock = false, asHex = false, doc = null, onChange = null, onchange = null, disabled = false, className = '', dataset = {} } = {}) {
+export function colorButton({ value = null, label = '', byLayer = false, byBlock = false, asHex = false, doc = null, onChange = null, onchange = null, disabled = false, className = '', dataset = {}, books = false, book = null } = {}) {
   const b = el('button', { type: 'button', className: 'cc-colorbtn ' + className, 'aria-label': label, 'aria-haspopup': 'dialog', dataset });
   const hexFor = (v) => (typeof v === 'string' ? v : (() => { const c = cssOf(v === null || v === 0 ? 7 : v); return c && /^#/.test(c) ? c : '#000000'; })());
-  const draw = () => { b.style.setProperty('--cc-color', cssOf(b.colorValue) || 'transparent'); b.title = label ? label + ': ' + labelOf(b.colorValue) : labelOf(b.colorValue); };
+  let named = book;   // FX.860: the color book name of the color shown, if any
+  b.bookColor = null;   // set when the last pick was a color book's color
+  const draw = () => {
+    const n = bookOf({ color: b.colorValue, bookColor: named }), what = labelOf(b.colorValue) + (n ? ' · ' + bookLabel(n) : '');
+    b.style.setProperty('--cc-color', cssOf(b.colorValue) || 'transparent'); b.title = label ? label + ': ' + what : what;
+  };
   Object.defineProperty(b, 'colorValue', { configurable: true, writable: true, value });
   Object.defineProperty(b, 'value', { configurable: true, get: () => hexFor(b.colorValue), set: (v) => { b.colorValue = typeof v === 'string' ? v : value; draw(); } });
   draw();
@@ -409,9 +516,10 @@ export function colorButton({ value = null, label = '', byLayer = false, byBlock
   if (typeof onchange === 'function') b.addEventListener('change', onchange);
   if (typeof onChange === 'function') b.addEventListener('change', () => onChange(b.colorValue));
   b.addEventListener('click', async () => {
-    const r = await openColor({ value: b.colorValue, title: label || undefined, byLayer, byBlock, asHex, doc });
+    let picked = null;
+    const r = await openColor({ value: b.colorValue, title: label || undefined, byLayer, byBlock, asHex, doc, books, onBook: (x) => { picked = x; } });
     if (r === undefined) { b.focus(); return; }
-    b.colorValue = r; draw();
+    b.colorValue = r; b.bookColor = picked; if (picked) named = picked; draw();
     b.dispatchEvent(new Event('input', { bubbles: true })); b.dispatchEvent(new Event('change', { bubbles: true }));
     b.focus();
   });
@@ -422,7 +530,8 @@ export function colorButton({ value = null, label = '', byLayer = false, byBlock
 export const MORE_COLOR = '__more';
 export async function pickMore({ value, set, again, def, doc }) {
   const start = value === null || value === 0 || (typeof value === 'number' && value >= 1 && value <= 255) || (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) ? value : null;
-  const r = await openColor({ value: start, byLayer: true, byBlock: true, doc });
-  if (r !== undefined) set(r);
+  let book = null;
+  const r = await openColor({ value: start, byLayer: true, byBlock: true, doc, books: !!def?.books, onBook: (x) => { book = x; } });
+  if (r !== undefined) set(book || r);   // FX.860: a color book's color goes as { book, name, color } (rows with def.books take it)
   again?.();   // the list is drawn again from the value now held (a cancelled pick puts the old one back)
 }

@@ -10,6 +10,7 @@
  * its grips (add and remove a corner as for a polyline), and the draw order commands work on it.
  */
 import { t } from './i18n.js';
+import { colorFields } from './book-color.js';   // FX.860: a new object made from another takes its color book name too
 import { commandRegistry } from './commands.js';
 import { flatten, frameMode, setWipeFrame } from './wipeout.js';
 
@@ -27,7 +28,7 @@ async function askFrames(c) {
 }
 
 function make(c, pts, from = null) {
-  const base = from ? { layer: from.layer, color: from.color ?? null } : { layer: c.doc.current.layer, color: c.doc.current.color, ...c.doc.currentStyle() };
+  const base = from ? { layer: from.layer, ...colorFields(from) } : { layer: c.doc.current.layer, color: c.doc.current.color, ...c.doc.currentStyle() };
   return { ...base, type: 'poly', closed: true, wipeout: true, pts: pts.map((p) => ({ x: p.x, y: p.y, b: 0 })) };
 }
 

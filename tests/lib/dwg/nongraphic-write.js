@@ -302,7 +302,7 @@ export function extendWriter(env) {
     };
     // roots: the named-object dictionary
     const nodSrc = byH.get(hexKey(model.header?.DICTIONARY_NAMED_OBJECTS)) || objs.find((o) => o.type === 'DICTIONARY' && !hexKey(o.owner));
-    const nodAdd = [], groupAdd = [], plotAdd = [];
+    const nodAdd = [], groupAdd = [], plotAdd = [], colorAdd = [];
     const writerNod = new Set((recs.find((r) => r.h === H.nod && r.t === 'DICTIONARY')?.items || []).map((x) => x[0]));
     if (nodSrc) {
       for (const [name, hex] of Object.entries(nodSrc.entries || {})) {
@@ -318,6 +318,18 @@ export function extendWriter(env) {
             if (!pn || !hexKey(ph)) continue;
             if (/^normal$/i.test(pn)) { if (!srcMap.has(hexKey(ph))) mapSrc(ph, H.plotStyleNormal); continue; }
             want(ph, H.plotStyleDict); plotAdd.push([pn, hexKey(ph)]);
+          }
+          continue;
+        }
+        if (name === 'ACAD_COLOR' && H.colorsDict) {   // merged into the writer's (made for the entities' color book colors)
+          const cd = byH.get(hexKey(hex));
+          if (!srcMap.has(hexKey(hex))) mapSrc(hex, H.colorsDict);
+          for (const [cn, ch] of Object.entries(cd?.entries || {})) {
+            if (!cn || !hexKey(ch)) continue;
+            const c = byH.get(hexKey(ch))?.color;
+            const made = c && recs.find((r) => r.t === 'DBCOLOR' && r.color.rgb === c.rgb && r.color.name === c.name && (r.color.book || '') === (c.book || ''));
+            if (made) { if (!srcMap.has(hexKey(ch))) mapSrc(ch, made.h); continue; }
+            want(ch, H.colorsDict); colorAdd.push([cn, hexKey(ch)]);
           }
           continue;
         }
@@ -491,6 +503,13 @@ export function extendWriter(env) {
     }
     const pd = recs.find((r) => r.h === H.plotStyleDict && r.t === 'DICTIONARYWDFLT');
     if (pd) for (const [name, k] of plotAdd) if (written(k) && !pd.items.some((x) => x[0] === name)) pd.items.push([name, written(k)]);
+    const colors = colorAdd.length && recs.find((r) => r.h === H.colorsDict && r.t === 'DICTIONARY');
+    if (colors) for (const [name, k] of colorAdd) {
+      if (!written(k)) continue;
+      let key = name;
+      for (let n = 2; colors.items.some((x) => x[0] === key); n++) key = name + ' ' + n;
+      colors.items.push([key, written(k)]);
+    }
     for (const r of recs) if (r.t === 'LAYER') { const sl = thingByNew.get(r.h); if (sl && sl.plotStyle && written(sl.plotStyle)) r.plotstyle = written(sl.plotStyle); if (sl && sl.material && written(sl.material)) r.material = written(sl.material); }
     const gd = recs.find((r) => r.h === H.groupDict && r.t === 'DICTIONARY');
     if (gd) for (const [name, k] of groupAdd) if (written(k)) gd.items.push([name, written(k)]);
@@ -499,7 +518,7 @@ export function extendWriter(env) {
     for (const [hv, key] of [['DICTIONARY_MATERIALS', 'materialsDict'], ['DICTIONARY_COLORS', 'colorsDict'], ['DICTIONARY_VISUALSTYLE', 'visualStyleDict'],
       ['DICTIONARY_PLOTSETTINGS', 'plotSettingsDict'], ['CMATERIAL', 'cmaterial']]) {
       const n = written(hd[hv]);
-      if (n) X.headerHandles[key] = n;
+      if (n && !(key === 'colorsDict' && H.colorsDict)) X.headerHandles[key] = n;
     }
     // report
     const total = raw + fields;

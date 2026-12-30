@@ -42,6 +42,7 @@ import { clipFromXdata } from './vpclip.js';   // ORS.16: clipped viewports
 import { adjXdata, adjFromStrings } from './viewport-adjust.js';   // MW.87
 import { vp3dXdata, setViewFromFile, viewDirectionOf } from './viewport3d.js';   // MW.504: a viewport's 3D view and style
 import { readDxfModel } from './dxf-model.js';
+import { fromBookText } from './book-color.js';   // FX.860
 import { sortOrderOf, sortTableFromDxf } from './sortents.js';   // ORS.4: another program's saved draw order
 import { viewStateFromRecords, sheetViewItems } from './viewstate.js';   // ORS2.13
 import { scanKeep } from './dxf-keep.js';   // ORS3.4: what the file holds that CadCraft does not model, kept for Save
@@ -808,6 +809,8 @@ function common(g) {
   if (tc !== undefined) color = trueColor(tc);
   else if (aci !== undefined) { const n = parseInt(aci, 10); color = n === 256 ? null : Math.abs(n); }
   const o = { layer: val(g, 8) || '0', color, ...styleOf(g) };
+  const named = val(g, 430), book = named !== undefined && tc !== undefined ? fromBookText(decodeText(named), color) : null;   // FX.860: a color book's name
+  if (book) o.bookColor = book;
   const m347 = val(g, 347);
   if (m347 !== undefined) o._m347 = m347;   // MW.1670: resolved to a name once OBJECTS is read
   const tr = trFrom(val(g, 440));

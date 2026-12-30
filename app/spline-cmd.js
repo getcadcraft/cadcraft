@@ -11,6 +11,7 @@
  *                     Spline curve, Decurve, Ltype gen, Reverse, Multiple
  */
 import { t } from './i18n.js';
+import { colorFields } from './book-color.js';   // FX.860: a new object made from another takes its color book name too
 import { commandRegistry } from './commands.js';
 import { joinEntities, distToEntity, normAngle } from './geom.js';
 import * as S from './spline.js';
@@ -102,7 +103,7 @@ async function fromObjects(c) {
       const sp = pts && S.fromPolylinePts(pts, e.type === 'poly' && !!e.closed);
       if (!sp) continue;
       c.doc.remove(e.id);
-      c.doc.add({ ...sp, layer: e.layer, color: e.color ?? null, ...(e.lt ? { lt: e.lt } : {}), ...(e.lw !== undefined ? { lw: e.lw } : {}) });
+      c.doc.add({ ...sp, layer: e.layer, ...colorFields(e), ...(e.lt ? { lt: e.lt } : {}), ...(e.lw !== undefined ? { lw: e.lw } : {}) });
       n++;
     }
   });
@@ -138,7 +139,7 @@ def('SPLINEDIT', ['SPE'], async (c) => {
       const how = await askConvert(c, e, 'cmd.splinedit.precision');   // ORS2.4: lines (segments per span) or arcs (a tolerance)
       const pts = convertPts(e, how);
       if (pts.length < 2) continue;
-      c.doc.change('SPLINEDIT', () => { c.doc.remove(id); c.doc.add({ type: 'poly', layer: e.layer, color: e.color ?? null, ...(e.lt ? { lt: e.lt } : {}), ...(e.lw !== undefined ? { lw: e.lw } : {}), closed: !!e.closed, pts }); });
+      c.doc.change('SPLINEDIT', () => { c.doc.remove(id); c.doc.add({ type: 'poly', layer: e.layer, ...colorFields(e), ...(e.lt ? { lt: e.lt } : {}), ...(e.lw !== undefined ? { lw: e.lw } : {}), closed: !!e.closed, pts }); });
       c.print(how.mode === 1 ? t('cmd.splinedit.converted.arcs', { n: pts.length - (e.closed ? 0 : 1), tol: fmtNum(how.tol) }) : t('cmd.splinedit.converted', { n: pts.length }));
       return;
     }
@@ -261,7 +262,7 @@ def('PLINECONVERTTOL', [], async (c) => {
 /** A line, an arc or a spline as a polyline (spline: `how` = lines with a precision per knot span, or arcs within a tolerance). */
 function toPoly(e, how = { mode: 0, precision: 10 }) {   // ORS2.4: `how` = { mode 0 lines | 1 arcs, precision, tol }
   if (e.type === 'poly') return e;
-  const base = { type: 'poly', layer: e.layer, color: e.color ?? null, ...(e.lt ? { lt: e.lt } : {}), ...(e.lw !== undefined ? { lw: e.lw } : {}) };
+  const base = { type: 'poly', layer: e.layer, ...colorFields(e), ...(e.lt ? { lt: e.lt } : {}), ...(e.lw !== undefined ? { lw: e.lw } : {}) };
   if (e.type === 'line') return { ...base, closed: false, pts: [{ x: e.x1, y: e.y1, b: 0 }, { x: e.x2, y: e.y2, b: 0 }] };
   if (e.type === 'arc') {
     let a1 = e.a1; const a0 = e.a0;
@@ -359,7 +360,7 @@ def('PEDIT', ['PE'], async (c) => {
           for (const fid of from) c.doc.remove(fid);
           const x = { ...to }; delete x.id;
           const pl = to.type === 'poly' ? x : toPoly(x);
-          const made = c.doc.add({ ...pl, layer: target.layer, color: target.color ?? null });
+          const made = c.doc.add({ ...pl, layer: target.layer, color: target.color ?? null, bookColor: target.bookColor });
           first ||= made;
         }
       });

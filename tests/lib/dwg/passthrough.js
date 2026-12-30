@@ -80,7 +80,7 @@ export function frameObject(w, endbit) {
 /** Type number of a raw record in the written file: its class (registered from the source class) or the fixed type. */
 export function rawType(rec, ctx) {
   if (rec.typeNum < 500) return rec.typeNum;
-  const k = 'RAW:' + rec.cls.dxf;
+  const k = rec.cls.dxf === 'DBCOLOR' ? 'DBCOLOR' : 'RAW:' + rec.cls.dxf;   // one class entry with the objects write.js makes
   if (!CLASSED[k]) CLASSED[k] = { dxf: rec.cls.dxf, cpp: rec.cls.cpp, app: rec.cls.app, entity: !!rec.cls.entity, proxy: rec.cls.proxy | 0 };
   return ctx.classNum(k);
 }
@@ -146,6 +146,7 @@ export function rawEntityCommon(w, r, raw) {
   for (const x of r.reactors || []) w.H(SOFT_PTR, x);
   if (!w.r2004 || r.xdic) w.H(HARD_OWN, r.xdic || 0);
   if (!w.r2004 && r.prev !== undefined) { w.H(SOFT_PTR, r.prev || 0); w.H(SOFT_PTR, r.next || 0); }
+  if (w.r2004 && r.color?.bookHandle) w.H(5, r.color.bookHandle);
   w.H(5, r.layer);
   if ((r.ltype?.flag ?? 0) === 3) w.H(5, r.ltype.h);
   if (w.r2007 && (r.material?.flag ?? 0) === 3) w.H(5, r.material.h);

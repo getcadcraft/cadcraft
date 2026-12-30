@@ -575,7 +575,7 @@ function buildModelParts(model, records, ctx, buildErrors) {
     e.linetype = ver < 15 ? (rec._bylayerlt ? 'ByLayer' : nameOf(rec._h.ltype) ?? hx(rec._h.ltype))
       : lf === 0 ? 'ByLayer' : lf === 1 ? 'ByBlock' : lf === 2 ? 'Continuous' : nameOf(rec._h.ltype) ?? hx(rec._h.ltype);
     e.color = rec.color || { index: 256 };
-    if (rec._colorBook) { const c = records.get(rec._h.colorBook)?.color; if (c && c.rgb !== undefined) e.color = { rgb: c.rgb }; }   // bits-read.js ENC
+    if (rec._colorBook) { const c = records.get(rec._h.colorBook)?.color; if (c && c.rgb !== undefined) e.color = { rgb: c.rgb, ...(c.name ? { name: c.name } : {}), ...(c.book ? { book: c.book } : {}) }; }   // bits-read.js ENC; FX.860: with its names
     e.lineweight = rec._lw !== undefined ? lineweightFromIndex(rec._lw) : -1;
     e.ltscale = rec.ltscale;
     e.invisible = rec.invisible;
@@ -886,6 +886,7 @@ function buildModelParts(model, records, ctx, buildErrors) {
     const f = plain(r);
     const H2 = r._h;
     switch (r.type) {
+      case 'DBCOLOR': if (r.color) f.color = r.color; break;   // plain() leaves "color" to the entity code
       case 'DICTIONARY': case 'ACDBDICTIONARYWDFLT': case 'DICTIONARYWDFLT': {
         f.entries = {};
         (r.names || []).forEach((n, i) => { f.entries[n] = hx((H2.items || [])[i]); });

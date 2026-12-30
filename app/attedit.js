@@ -24,6 +24,7 @@
  */
 
 import { normTag, oneLine, defaultAttrs } from './attrs.js';
+import { bookOf } from './book-color.js';   // FX.860
 
 export const ATT_FIELDS = ['x', 'y', 'h', 'rot', 'wf', 'ha', 'va', 'layer', 'color', 'invisible'];
 const HA = ['left', 'center', 'right'], VA = ['baseline', 'bottom', 'middle', 'top'];
@@ -56,7 +57,9 @@ export function editedRef(e, blk, tag, patch) {
   }
   const d = (blk?.attdefs || []).find((x) => x.tag === t);
   const loc = { ...(e.attloc || {}) };
-  const matchesDef = d && ATT_FIELDS.every((k) => same(next[k], k === 'invisible' ? !!d.invisible : d[k] ?? placementOf({}, blk, t)[k]));
+  const named = bookOf({ color: next.color, bookColor: (loc[t] || d)?.bookColor });   // FX.860: the color book name stays while the color does
+  if (named) next.bookColor = named;
+  const matchesDef = d && JSON.stringify(bookOf(next)) === JSON.stringify(bookOf(d)) && ATT_FIELDS.every((k) => same(next[k], k === 'invisible' ? !!d.invisible : d[k] ?? placementOf({}, blk, t)[k]));
   if (matchesDef) delete loc[t]; else loc[t] = next;
   if (Object.keys(loc).length) out.attloc = loc; else delete out.attloc;
   return out;

@@ -276,7 +276,7 @@ export function readDxfModel(text) {
   function entity(type, g, follow) {
     const lw = val(g, 370);
     const e = { handle: handleOf(g), type, owner: hx(val(g, 330)), layer: String(val(g, 8) ?? '0'), linetype: String(val(g, 6) ?? 'ByLayer'),
-      color: colorOf(val(g, 62) ?? 256, val(g, 420)), lineweight: lw ?? -1, ltscale: val(g, 48) ?? 1, invisible: val(g, 60) === 1 };
+      color: named(colorOf(val(g, 62) ?? 256, val(g, 420)), val(g, 430)), lineweight: lw ?? -1, ltscale: val(g, 48) ?? 1, invisible: val(g, 60) === 1 };
     const xd = xdata(g);
     if (xd) e.xdata = xd;
     const ext = point(g, 210, true, { x: 0, y: 0, z: 1 });
@@ -559,6 +559,13 @@ function subPoint(g, sub, code, z = false) {
 /** DXF caret escapes in text: "^ " is a caret, ^J and the like control characters. */
 const decode = (s) => String(s ?? '').replace(/\^(.)/g, (m, c) => (c === ' ' ? '^' : String.fromCharCode(c.charCodeAt(0) & 31)));
 function colorOf(index, rgb) { return rgb !== undefined ? { rgb: rgb & 0xffffff, index } : { index }; }
+/** FX.860: a true color with group 430, "book$name" (or a name alone), keeps the names: { rgb, index, book?, name }. */
+function named(color, text) {
+  if (color.rgb === undefined || text === undefined) return color;
+  const s = decode(String(text)).trim(), at = s.indexOf('$');
+  const book = at < 0 ? '' : s.slice(0, at), name = s.slice(at + 1);
+  return name ? { ...color, ...(book ? { book } : {}), name } : color;
+}
 function xdata(g) {
   let out = null, app = null;
   for (let k = 0; k < g.length; k++) {

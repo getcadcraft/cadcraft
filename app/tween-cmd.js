@@ -6,6 +6,7 @@
  *                (fewer control points within a tolerance). The new curves are splines on the first curve's layer; both curves stay.
  */
 import { t } from './i18n.js';
+import { colorFields } from './book-color.js';   // FX.860: a new object made from another takes its color book name too
 import { commandRegistry } from './commands.js';
 import { tweenObjects } from './tween.js';
 import { MAX_COUNT } from './nurbs/tween.js';
@@ -55,6 +56,6 @@ def('TWEEN', ['TW'], async (c) => {
     c.print(r.error === 'nurbs.err.tween_count' ? t('tween.err.count', { max: MAX_COUNT }) : r.error === 'type' ? t('tween.err.type') : r.error === 'degree' ? t('tween.err.degree') : t('tween.err.other', { code: r.error }));
     return;
   }
-  c.doc.change('TWEEN', () => { for (const s of r.splines) c.doc.add({ ...s, layer: a.layer, color: a.color ?? null, ...(a.lt ? { lt: a.lt } : {}), ...(a.lw !== undefined ? { lw: a.lw } : {}) }); });
+  c.doc.change('TWEEN', () => { for (const s of r.splines) c.doc.add({ ...s, layer: a.layer, ...colorFields(a), ...(a.lt ? { lt: a.lt } : {}), ...(a.lw !== undefined ? { lw: a.lw } : {}) }); });
   c.print(t('tween.made', { n: r.splines.length, how: t('tween.how.' + r.match) }) + (r.reversed ? ' ' + t('tween.turned') : '') + (r.deviation > 0 ? ' ' + t('tween.dev', { d: fmt(r.deviation) }) : ''));
 }, { help: () => t('tween.help') });

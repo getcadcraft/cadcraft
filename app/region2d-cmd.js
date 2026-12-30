@@ -12,6 +12,7 @@ import { commandRegistry } from './commands.js';
 import { deg } from './geom.js';
 import { listGroups, makeGroup } from './groups.js';
 import { closedLoops, loopOf, regionBoolean, massProps, regionKey, newRegionName, REGION_PREFIX } from './region2d.js';
+import { colorFields } from './book-color.js';   // FX.860
 
 const def = commandRegistry.add, opt = commandRegistry.option;
 const kw = (k, d) => (k && k.option) || (typeof k === 'string' ? k : d);
@@ -50,7 +51,8 @@ def('REGION', ['REG'], async (c) => {
   const made = doc.change('REGION', () => r.loops.map(({ poly, from }) => {
     const first = doc.get(from[0]);
     for (const id of from) doc.remove(id);
-    const e = doc.add({ ...poly, layer: first?.layer ?? doc.current.layer, color: first?.color ?? null });
+    const { bookColor, ...shape } = poly;   // FX.860: the color and its name come from the first object
+    const e = doc.add({ ...shape, layer: first?.layer ?? doc.current.layer, ...colorFields(first) });
     makeGroup(doc, newRegionName(), [e.id]);
     return e.id;
   }));

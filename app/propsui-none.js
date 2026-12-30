@@ -13,9 +13,13 @@ import { textUnitMm, textUnitOf, withTextUnit, refitTextUnits } from './dimstyle
 import { textUnitChoices } from './propdefs.js';
 import { paperByKey, PAPERS, makePaper } from './sheets.js';
 import { setUnits } from './model3d.js';
+import { bookOf } from './book-color.js';   // FX.860
 
 export function mountPropsNone(ctx) {
   const { doc, ui, status, view, host, engine, pr, note, show, controls, fieldOpts, gridOn, selSpec, selRow, numRow, K, head, schedule, o } = ctx;
+
+  /** The current color; a color book color (FX.860) comes as { book, name, color } and keeps its name for new objects. */
+  const setCurrentColor = (v) => { const b = v && typeof v === 'object' ? v : null; doc.current.color = b ? b.color : v; if (b) doc.current.bookColor = b; else if (!bookOf(doc.current)) delete doc.current.bookColor; };
 
   // ---- nothing selected: current settings, the sheet, View, Misc (P.9) ----
   function renderNone() {
@@ -31,7 +35,7 @@ export function mountPropsNone(ctx) {
     const layerOf = doc.layers.get(c.layer);
     const current = [
       el('label', { htmlFor: 'cc-cur-layer' }, t('props.f.layer')), controls.layer({}, c.layer, (v) => o.setCurrent(v), 'cc-cur-layer'),
-      el('label', { htmlFor: 'cc-cur-color' }, t('props.f.color')), controls.color({}, c.color, (v) => { doc.current.color = v; }, 'cc-cur-color'),
+      el('label', { htmlFor: 'cc-cur-color' }, t('props.f.color')), controls.color({ books: true }, c.color, setCurrentColor, 'cc-cur-color'),
       el('label', { htmlFor: 'cc-cur-lt' }, t('props.lt')), controls.lt({}, c.linetype, (v) => { doc.current.linetype = v; }, 'cc-cur-lt'),
       el('label', { htmlFor: 'cc-cur-lw' }, t('props.lw')), controls.lw({}, c.lineweight, (v) => { doc.current.lineweight = v; }, 'cc-cur-lw'),
       ...nf('cc-cur-th', t('props.cur.textheight'), 'len', c.textHeight, (v) => { doc.current.textHeight = v; }, { gt0: true }),
@@ -80,12 +84,12 @@ export function mountPropsNone(ctx) {
   function noneGrid(lay, c, layerOf, cx, cy, vw, vh, aspect, goTo) {
     const handlers = new Map(), rows = [];
     const add = (row, fn) => { rows.push(row); if (fn) handlers.set(row.id, fn); };
-    const sel = (id, cat, label, kind, value, fn, o2 = {}) => { const sp = selSpec(kind, { none: false }, value, o2); add(selRow(id, cat, label, sp), (v) => sp.apply(String(v).slice(2), fn)); };
+    const sel = (id, cat, label, kind, value, fn, o2 = {}) => { const sp = selSpec(kind, { none: false, books: kind === 'color' }, value, o2); add(selRow(id, cat, label, sp), (v) => sp.apply(String(v).slice(2), fn)); };
     const num = (id, cat, label, kind, value, fn, extra = {}) => { const { title, ...d } = extra; add(numRow(id, cat, label, { key: id, kind, label, ...d }, value, title ? { hint: t(title) } : {}), fn); };
     const CUR = t('props.sec.current'), LAY = t('props.layer.sub', { layer: c.layer }), DIM = t('props.cur.newdims'), VIEW = t('props.sec.view'), MISC = t('props.sec.misc');
     const layerRow = { id: 'cur-layer', category: CUR, label: t('props.f.layer'), type: 'select', value: K(c.layer), options: [...doc.layers.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((n) => ({ value: K(n), label: n })) };
     add(layerRow, (v) => o.setCurrent(String(v).slice(2)));
-    sel('cur-color', CUR, t('props.f.color'), 'color', c.color, (v) => { doc.current.color = v; });
+    sel('cur-color', CUR, t('props.f.color'), 'color', c.color, setCurrentColor);
     sel('cur-lt', CUR, t('props.lt'), 'lt', c.linetype, (v) => { doc.current.linetype = v; });
     sel('cur-lw', CUR, t('props.lw'), 'lw', c.lineweight, (v) => { doc.current.lineweight = v; });
     num('cur-th', CUR, t('props.cur.textheight'), 'len', c.textHeight, (v) => { doc.current.textHeight = v; }, { gt0: true });

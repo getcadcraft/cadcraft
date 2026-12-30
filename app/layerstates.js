@@ -21,6 +21,8 @@
  * DWG). The standard layer state records other programs keep are not read or written here; they are carried through untouched.
  */
 
+import { makeBookColor, bookText } from './book-color.js';   // FX.860
+
 const CTRL = /[\u0000-\u001f\u007f]/g, MAX = 200, MAX_LAYERS = 50000;
 const nameOf = (s) => String(s ?? '').replace(CTRL, '').trim().slice(0, 255);
 const textOf = (s) => String(s ?? '').replace(CTRL, ' ').trim().slice(0, 1000);
@@ -50,6 +52,8 @@ export function cleanLayer(l) {
   if (typeof o.pstyle === 'string' && o.pstyle) r.pstyle = o.pstyle.replace(CTRL, '').slice(0, 64);
   if (Number.isFinite(o.transparency) && o.transparency >= 0 && o.transparency <= 90) r.transparency = o.transparency;
   if (typeof o.description === 'string' && o.description) r.description = textOf(o.description);
+  const b = o.bookColor && makeBookColor(o.bookColor.book, o.bookColor.name, o.bookColor.color);   // FX.860: the color book name of its color
+  if (b && b.color === r.color) r.bookColor = b;
   return r;
 }
 
@@ -110,6 +114,8 @@ export function planRestore(doc, name, opts = {}) {
       if (want === undefined) { if (had !== undefined && (k === 'vpfreeze' || k === 'pstyle' || k === 'transparency' || k === 'description')) { delete l[f]; touched.add(l.name); } continue; }
       if (had !== want) { l[f] = want; touched.add(l.name); }
     }
+    const nameIn = (x) => (x.bookColor ? bookText(x.bookColor) + ' ' + x.bookColor.color : '');
+    if (keys.has('color') && nameIn(eff) !== nameIn(sl)) { if (sl.bookColor) l.bookColor = { ...sl.bookColor }; else delete l.bookColor; touched.add(l.name); }   // FX.860
   }
   if (keys.has('current') && st.current && byName.has(st.current) && cur.current !== st.current) { cur.current = st.current; touched.add(st.current); }
   if (offOthers) for (const l of cur.list) if (!inState.has(l.name) && l.name !== cur.current && l.on !== false) { l.on = false; off.push(l.name); touched.add(l.name); }

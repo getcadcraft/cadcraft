@@ -124,14 +124,17 @@ export class BitWriter {
   }
   /**
    * Entity colour ENC (2.11, R2004+): BS = flags | index; 0x8000 true colour → BL RGB (spec says "BS"; the value
-   * is 24 bits, written as a BL), 0x4000 a DBCOLOR handle (not written here), 0x2000 transparency BL follows.
+   * is 24 bits, written as a BL), 0x4000 (color.bookHandle) a color book color: 0x8000 is set too, the handle of its
+   * DBCOLOR object goes in the handle stream (objects-write.js entityCommon) and no RGB BL follows (bits-read.js ENC),
+   * 0x2000 transparency BL follows.
    * R2000: plain BS index.
    */
   ENC(color, transparency) {
     const c = normColor(color);
     if (!this.r2004) { this.BS(c.index ?? 256); return; }
     const hasT = transparency !== undefined && transparency !== null;
-    if (c.rgb !== undefined) {
+    if (color?.bookHandle) this.BS(0xC000 | (hasT ? 0x2000 : 0) | ((c.index ?? 0) & 0xFF));
+    else if (c.rgb !== undefined) {
       this.BS(0x8000 | (hasT ? 0x2000 : 0) | ((c.index ?? 0) & 0xFF));
       this.BL((0xC2000000 | (c.rgb & 0xFFFFFF)) | 0);
     } else this.BS((hasT ? 0x2000 : 0) | ((c.index ?? 256) & 0x1FF));

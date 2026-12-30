@@ -18,6 +18,7 @@
  */
 import { TAU, dist, polyPrims, primPoint, primParam, primLength, distToPrim, intersect, ellipsePoints, pathOf, joinEntities, primBounds, emptyBounds } from './geom.js';
 import { groupsOf } from './groups.js';
+import { colorFields } from './book-color.js';   // FX.860: a new object made from another takes its color book name too
 
 export const REGION_PREFIX = '*R';
 export const regionKey = (e) => (e && e.type === 'poly' && e.closed ? groupsOf(e).find((g) => g.name.startsWith(REGION_PREFIX))?.name || null : null);
@@ -25,7 +26,7 @@ export const isRegion = (e) => !!regionKey(e);
 export const newRegionName = () => REGION_PREFIX + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3);
 const MAX_EDGES = 6000;
 
-const keep = (e, extra) => ({ type: 'poly', closed: true, ...(e.layer !== undefined ? { layer: e.layer } : {}), ...(e.color !== undefined ? { color: e.color } : {}), ...extra });
+const keep = (e, extra) => ({ type: 'poly', closed: true, ...(e.layer !== undefined ? { layer: e.layer } : {}), ...(e.color !== undefined ? colorFields(e) : {}), ...extra });
 
 /** One closed object as a closed polyline (its loop). Arcs and circles exact; ellipses and splines in short straight pieces. */
 export function loopOf(e) {

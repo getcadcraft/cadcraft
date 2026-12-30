@@ -17,6 +17,7 @@
 import { objectName, dxfType } from './dxflist.js';
 import { entityBounds, txEntity, mTranslate, mRotate, mScale, mAbout, mMirror, explodeEntity, curveLength, entityArea } from '../geom.js';
 import { dimMeasure } from '../dims.js';
+import { bookOf } from '../book-color.js';   // FX.860
 
 const ERR = (m) => ({ error: 'Automation Error. ' + m });
 const NOTFOUND = ERR('Key not found');
@@ -79,7 +80,8 @@ export function vlaCall(H, op, h, args) {
     doc.change(label, () => doc.update(f.e.id, next, f.map));
   };
   const addTo = (map, e, label = 'VLA') => {
-    const full = { layer: doc.current.layer, color: doc.current.color, ...e };
+    const named = !('color' in e) && bookOf(doc.current);   // FX.860: with the current color comes its name
+    const full = { layer: doc.current.layer, color: doc.current.color, ...(named ? { bookColor: named } : {}), ...e };
     if (map && !(map instanceof Map)) {   // a block definition
       const ents = [...map.entities, full];
       const nb = redefine(map, ents, label);

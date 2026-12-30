@@ -26,6 +26,7 @@
 import { explodeEntity, insertMatrix, txEntity, attrTexts, textCorners, distToEntity, mMul, IDENTITY, dist } from './geom.js';
 import { isXrefRoot } from './xref.js';
 import { richOf } from './mtext.js';
+import { colorFields } from './book-color.js';   // FX.860
 
 const linkOf = (doc, name) => { const b = doc.blocks.get(name); return b?.xref ? (isXrefRoot(b) ? b.name : b.xref.of) : null; };
 
@@ -61,7 +62,7 @@ export function joinTexts(doc, ids, { wrap = true } = {}) {
   const width = Math.max(...boxed.map((b) => b.w), top.e.h || 1);
   const src = top.e, entity = { type: 'text', layer: src.layer, color: src.color ?? null, x: at.x, y: at.y, h: src.h, rot: src.rot || 0, ha: 'left', va: 'top', wf: src.wf || 1,
     s: wrap ? lines.join(' ') : lines.join('\n'), ww: wrap ? width : width * 1.05 };
-  for (const k of ['style', 'font', 'obl', 'lt', 'lw', 'tr', 'xd']) if (src[k] !== undefined) entity[k] = src[k];
+  for (const k of ['style', 'font', 'obl', 'lt', 'lw', 'tr', 'xd', 'bookColor']) if (src[k] !== undefined) entity[k] = src[k];
   return { entity, from: boxed.map((b) => b.e.id), lines: lines.length };
 }
 
@@ -80,7 +81,7 @@ export function nestedAt(doc, insertId, point) {
     for (const k of kids) {
       const c = { ...k };
       if (c.layer === '0' || c.layer === undefined) c.layer = ins.layer;      // layer 0 inside a block shows on the reference's layer
-      if (c.color === 0) c.color = ins.color ?? null;                           // ByBlock
+      if (c.color === 0) { delete c.bookColor; Object.assign(c, colorFields(ins)); }   // ByBlock: the reference's color, with its color book name
       if (c.type === 'insert' && doc.blocks.has(c.block)) { visit(c, m2, depth + 1, [...path, c.block], isLinked); continue; }
       const w = txEntity(c, m2);
       if (!w) continue;
@@ -102,7 +103,7 @@ export function addNested(doc, hit, label = 'NCOPY') {
   doc.change(label, () => {
     if (hit.layerFrom && !doc.layers.has(hit.entity.layer)) {
       const src = doc.layers.get(hit.layerFrom), s = doc.layerState();
-      s.list.push({ name: hit.entity.layer, color: src?.color ?? 7, on: true, frozen: false, locked: false, plot: src?.plot ?? true, linetype: src?.linetype || 'Continuous', lineweight: Number.isFinite(src?.lineweight) ? src.lineweight : -3 });
+      s.list.push({ name: hit.entity.layer, color: src?.color ?? 7, ...(src?.bookColor ? { bookColor: src.bookColor } : {}), on: true, frozen: false, locked: false, plot: src?.plot ?? true, linetype: src?.linetype || 'Continuous', lineweight: Number.isFinite(src?.lineweight) ? src.lineweight : -3 });
       doc.setLayerState(s);
     }
     made = doc.add(hit.entity);

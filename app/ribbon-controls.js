@@ -13,6 +13,8 @@
  * `controls` = props.controls (layer / color / lt / lw list builders, the Properties panel's own). Registers again when the shell's
  * ccInput arrives later than the app.
  */
+import { bookOf } from './book-color.js';   // FX.860
+
 const NAMES = ['layers', 'color', 'linetype', 'lineweight'];
 
 export function installRibbonControls({ doc, controls, setCurrent, t, ccInput = typeof window !== 'undefined' ? window.ccInput : null }) {
@@ -60,7 +62,11 @@ export function installRibbonControls({ doc, controls, setCurrent, t, ccInput = 
         const w = document.createElement('span');
         w.className = 'cc-ribbon-ctl cc-ribbon-' + kind; w.dataset.ribbonControl = kind; w.dataset.size = size || 'sm';
         w.redraw = () => {
-          const sel = controls[field]({}, doc.current[key], (v) => { doc.current[key] = v; }, 'cc-rb-' + kind);
+          const sel = controls[field]({ books: field === 'color' }, doc.current[key], (v) => {
+            const b = v && typeof v === 'object' ? v : null;   // FX.860: a color book color comes as { book, name, color }
+            doc.current[key] = b ? b.color : v; if (b) doc.current.bookColor = b;
+            else if (field === 'color' && !bookOf(doc.current)) delete doc.current.bookColor;
+          }, 'cc-rb-' + kind);
           sel.setAttribute('aria-label', t(label));
           sel.title = t(label);
           w.replaceChildren(sel);

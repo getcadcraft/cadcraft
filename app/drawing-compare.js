@@ -23,7 +23,7 @@
 import { prims, dimParts, entityBounds, validBounds, textCorners, primBounds, emptyBounds } from './geom.js';
 
 const STEP = 1e-4;
-const PROPS = ['layer', 'color', 'lt', 'lw', 'lts', 'tr', 'alpha', 'wipe'];
+const PROPS = ['layer', 'color', 'bookColor', 'lt', 'lw', 'lts', 'tr', 'alpha', 'wipe'];
 const SKIP = new Set(['id', 'key', 'handle', 'block', 'hostFile']);   // `block` of a dimension = the geometry another program drew: the dimension's numbers say the same
 const num = (v) => (Number.isFinite(v) ? String(Math.round(v / STEP) * STEP).replace(/(\.\d{4})\d+$/, '$1').replace(/^-0$/, '0') : String(v));
 
@@ -95,7 +95,7 @@ function what(a, b) {
     if (canon(A, true) !== canon(B, true)) w.push(pureMove(a, b) ? 'moved' : 'geometry');
   }
   if (a.layer !== b.layer) w.push('layer');
-  if (canon(a.color, false) !== canon(b.color, false)) w.push('colour');
+  if (canon(a.color, false) !== canon(b.color, false) || canon(a.bookColor, false) !== canon(b.bookColor, false)) w.push('colour');   // FX.860: the color book name too
   if (a.lt !== b.lt || a.lts !== b.lts) w.push('linetype');
   if (a.lw !== b.lw) w.push('lineweight');
   return w.length ? w : ['properties'];

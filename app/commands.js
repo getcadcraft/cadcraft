@@ -48,6 +48,7 @@ import { planCopy, applyCopy, unitWord } from './blockcopy.js';
 import { ensureLibraryBlock, libraryAttrs, stretchRefused } from './libplace.js';
 import { Clipboard, makeClip, basePoint, pastePreview, pasteClip, pasteScale, pasteMatrix } from './clipboard.js';
 import { wblockDoc } from './wblock.js';
+import { colorFields } from './book-color.js';   // FX.860: a new object made from another takes its color book name too
 import { withPlain } from './mtext.js';
 import * as TS from './textstyles.js';
 import { listStyles, currentName, styleOf, setCurrent, saveStyle, renameStyle, deleteStyle, applyStyle, differences, findName } from './dimstyles.js';
@@ -1806,7 +1807,7 @@ def('REVCLOUD', ['RC'], async (c) => {
         c.host.setSelection(new Set([e.id]));
         const k = await c.keyword(t('cmd.rc.reverse'), { options: [opt('Y', t('opt.yes')), opt('N', t('opt.no'))], default: 'N' });
         c.host.setSelection(new Set());
-        const made = { ...revcloud(path.pts, path.closed, S.arc, (k?.option || k) === 'Y'), layer: e.layer, color: e.color ?? null };
+        const made = { ...revcloud(path.pts, path.closed, S.arc, (k?.option || k) === 'Y'), layer: e.layer, ...colorFields(e) };
         c.doc.change('REVCLOUD', () => { c.doc.remove(e.id); c.doc.add(made); });   // as AutoCAD: the object becomes the cloud
         c.print(t('cmd.rc.done'));
         return;
@@ -2728,7 +2729,7 @@ const copyKey = (out, src, k) => { if (src[k] === undefined || src[k] === null) 
 export function matchProps(src, dst, on = MATCH_ALL) {
   const out = { ...dst };
   if (on.layer) out.layer = src.layer;
-  if (on.color) out.color = src.color ?? null;
+  if (on.color) { out.color = src.color ?? null; copyKey(out, src, 'bookColor'); }   // FX.860: a color book name goes with its color
   for (const k of ['lt', 'lts', 'lw', 'tr', 'th']) if (on[k]) copyKey(out, src, k);
   // a polyline's width: a constant one (global, or the same at every vertex) onto the other polyline; a varying width is not copied (as AutoCAD)
   if (on.poly && src.type === 'poly' && dst.type === 'poly') {
@@ -4132,12 +4133,12 @@ export function splitAttdefs(list) {
   for (const e of list) {
     if (!isAttdefText(e)) { entities.push(e); continue; }
     const a = e.attdef;
-    attdefs.push({ tag: normTag(a.tag), prompt: a.prompt ?? '', def: a.def ?? '', x: e.x, y: e.y, h: e.h, rot: e.rot || 0, ha: e.ha || 'left', va: e.va || 'baseline', wf: e.wf || 1, invisible: !!a.invisible, constant: !!a.constant, preset: !!a.preset, layer: e.layer, color: e.color ?? null });
+    attdefs.push({ tag: normTag(a.tag), prompt: a.prompt ?? '', def: a.def ?? '', x: e.x, y: e.y, h: e.h, rot: e.rot || 0, ha: e.ha || 'left', va: e.va || 'baseline', wf: e.wf || 1, invisible: !!a.invisible, constant: !!a.constant, preset: !!a.preset, layer: e.layer, ...colorFields(e) });
   }
   return { entities, attdefs };
 }
 /** A block attdef as an attribute-definition text, for the block editor. */
-const attdefText = (d) => ({ type: 'text', layer: d.layer ?? '0', color: d.color ?? null, x: d.x, y: d.y, h: d.h > 0 ? d.h : 2.5, rot: d.rot || 0, ha: d.ha || 'left', va: d.va || 'baseline', wf: d.wf || 1, s: d.tag, attdef: { tag: d.tag, prompt: d.prompt ?? '', def: d.def ?? '', invisible: !!d.invisible, constant: !!d.constant, preset: !!d.preset } });
+const attdefText = (d) => ({ type: 'text', layer: d.layer ?? '0', ...colorFields(d), x: d.x, y: d.y, h: d.h > 0 ? d.h : 2.5, rot: d.rot || 0, ha: d.ha || 'left', va: d.va || 'baseline', wf: d.wf || 1, s: d.tag, attdef: { tag: d.tag, prompt: d.prompt ?? '', def: d.def ?? '', invisible: !!d.invisible, constant: !!d.constant, preset: !!d.preset } });
 
 def('ATTDEF', ['ATT', 'DDATTDEF', '-ATTDEF'], async (c) => {
   const E = c.engine;

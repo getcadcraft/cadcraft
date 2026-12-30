@@ -89,7 +89,7 @@ export function attachXref(doc, from, fileName, { name = null, overlay, found = 
   let layers = 0;
   for (const l of src.layers || []) {
     if (!l.name || l.name === '0' || s.list.some((x) => x.name === p + l.name)) continue;
-    const own = { name: p + l.name, color: l.color ?? 7, on: l.on !== false, frozen: !!l.frozen, locked: !!l.locked, plot: l.plot !== false, linetype: l.linetype || 'Continuous', lineweight: Number.isFinite(l.lineweight) ? l.lineweight : -3, ...(Number.isFinite(l.tr) ? { tr: l.tr } : {}) };
+    const own = { name: p + l.name, color: l.color ?? 7, on: l.on !== false, frozen: !!l.frozen, locked: !!l.locked, plot: l.plot !== false, linetype: l.linetype || 'Continuous', lineweight: Number.isFinite(l.lineweight) ? l.lineweight : -3, ...(Number.isFinite(l.tr) ? { tr: l.tr } : {}), ...(l.bookColor ? { bookColor: l.bookColor } : {}) };
     const kept = retained.get((p + l.name).toUpperCase());
     s.list.push(kept ? { ...own, ...kept, name: p + l.name } : own);
     layers++;

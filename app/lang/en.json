@@ -19714,6 +19714,42 @@
   "colordlg.pal.delete.sure": "Delete {name}?",
   "colordlg.pal.empty": "No colors here yet. Choose a color on any tab, then press Add chosen color.",
   "colordlg.pal.default": "Palette {n}",
+  "colordlg.tab.books": "Color books",
+  "colorbook.load": "Load color book…",
+  "colorbook.pick": "Color book",
+  "colorbook.remove": "Remove book",
+  "colorbook.remove.sure": "Remove {name}?",
+  "colorbook.search": "Search by name",
+  "colorbook.list": "Colors in the book: arrow keys move, Enter accepts",
+  "colorbook.none": "CadCraft comes with no color books. Load a color book or palette file that you may use (.acb, .ase, .aco, .gpl or .pal).",
+  "colorbook.nomatch": "No color matches.",
+  "colorbook.more": {
+    "one": "{n} more color: type in the search box to narrow the list.",
+    "other": "{n} more colors: type in the search box to narrow the list."
+  },
+  "colorbook.loaded": {
+    "one": "Loaded {name}: {n} color.",
+    "other": "Loaded {name}: {n} colors."
+  },
+  "colorbook.approx": {
+    "one": "{n} CMYK or Lab color was turned into a screen color without a color profile.",
+    "other": "{n} CMYK or Lab colors were turned into screen colors without a color profile."
+  },
+  "colorbook.skipped": {
+    "one": "{n} entry was left out.",
+    "other": "{n} entries were left out."
+  },
+  "colorbook.full": "CadCraft keeps up to {n} color books. Remove one, then load this file again.",
+  "colorbook.notkept": "This browser could not keep the book, so it is here only until the page is closed.",
+  "colorbook.untitled": "Color book",
+  "colorbook.err.damaged": "This file is damaged or cut short: no colors were read.",
+  "colorbook.err.version": "This swatch file is a version CadCraft does not read.",
+  "colorbook.err.kind": "This is not a color book or palette file CadCraft reads (.acb, .ase, .aco, .gpl or .pal).",
+  "colorbook.err.big": "This file is too large to be a color book.",
+  "colorbook.err.empty": "No colors were found in this file.",
+  "colorbook.err.encrypted": "This color book holds only encoded colors, which CadCraft does not read.",
+  "props.f.bookname": "Color name",
+  "dwg.save.book2000": "Color book names were left out: AutoCAD 2000 files hold only the 255 standard colors (save as AutoCAD 2004 or later to keep them).",
   "sx.vault.list.make": "Save file list…",
   "sx.vault.list.about": "The file list is one CSV line for each file of the folder and its subfolders, for a spreadsheet.",
   "sx.vault.list.reading": "Reading {n} of {total}…",

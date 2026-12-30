@@ -36,6 +36,9 @@ export const TYPE = {
 };
 /** Types written through a class (number ≥ 500): the class table names them. */
 export const CLASSED = {
+  // Spec gap: the class names of the color object are not in the specification beyond "AcDbColor"; the application name
+  // and proxy flags follow this writer's other object classes. A drawing that declares the class keeps its own (write.js).
+  DBCOLOR: { dxf: 'DBCOLOR', cpp: 'AcDbColor', app: 'ObjectDBX Classes', entity: false, proxy: 0 },
   LAYOUT: { dxf: 'LAYOUT', cpp: 'AcDbLayout', app: 'ObjectDBX Classes', entity: false, proxy: 0 },
   DICTIONARYWDFLT: { dxf: 'ACDBDICTIONARYWDFLT', cpp: 'AcDbDictionaryWithDefault', app: 'ObjectDBX Classes', entity: false, proxy: 0 },
   PLACEHOLDER: { dxf: 'ACDBPLACEHOLDER', cpp: 'AcDbPlaceHolder', app: 'ObjectDBX Classes', entity: false, proxy: 0 },
@@ -199,6 +202,7 @@ function entityCommon(w, r) {
   for (const x of r.reactors || []) w.H(SOFT_PTR, x);
   if (!w.r2004 || r.xdic) w.H(HARD_OWN, r.xdic || 0);
   if (!w.r2004 && r.prev !== undefined) { w.H(SOFT_PTR, r.prev || 0); w.H(SOFT_PTR, r.next || 0); }
+  if (w.r2004 && r.color?.bookHandle) w.H(HARD_PTR, r.color.bookHandle);   // the color book color (20.4.2)
   w.H(HARD_PTR, r.layer);
   if ((r.ltype?.flag ?? 0) === 3) w.H(HARD_PTR, r.ltype.h);
   if (w.r2007 && (r.material?.flag ?? 0) === 3) w.H(HARD_PTR, r.material.h);
@@ -464,6 +468,10 @@ ENC.DICTIONARY = (w, r) => {
   for (const [, h] of r.items) w.H(r.hardOwner ? HARD_OWN : SOFT_OWN, h);
 };
 ENC.DICTIONARYWDFLT = (w, r) => { ENC.DICTIONARY(w, r); w.H(HARD_PTR, r.defaultEntry || 0); };
+
+// --- DBCOLOR: a color book color an entity names (write.js bookColor). Spec gap: 20.4 lists the type and does not describe
+// its data; written as this reader reads it (objects-read.js: one CMC).
+ENC.DBCOLOR = (w, r) => { objectCommon(w, r); w.CMC(r.color); };
 
 // --- ACDBPLACEHOLDER (no data of its own)
 ENC.PLACEHOLDER = (w, r) => { objectCommon(w, r); };

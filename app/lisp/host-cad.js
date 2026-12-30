@@ -29,6 +29,7 @@ import { aciHex } from '../doc.js';   // MW.411: grdraw / grvecs colours
 import { getDrawVar, setDrawVar } from '../drawvars.js';   // s-3261, s-3269
 import { SYSVARS } from '../sysvar-table.js';   // s-3285
 import { watchWindows } from '../script-window.js';   // s-3253
+import { bookOf } from '../book-color.js';   // FX.860
 
 /**
  * MW.411: the vectors of a grvecs list in the order given: [colour, [x y z], [x y z], colour, [x y z], [x y z] …] → [{ from, to, color }]
@@ -489,6 +490,7 @@ export class CadHost {
       case 'CECOLOR': {
         const s = String(v).toUpperCase();
         doc.current.color = s === 'BYLAYER' ? null : s === 'BYBLOCK' ? 0 : /^\d+$/.test(s) && +s >= 1 && +s <= 255 ? +s : (() => { const m = s.match(/^RGB:(\d+),(\d+),(\d+)$/); return m ? '#' + m.slice(1).map((x) => (+x).toString(16).padStart(2, '0')).join('') : undefined; })();
+        if (!bookOf(doc.current)) delete doc.current.bookColor;   // FX.860
         if (doc.current.color === undefined) { doc.current.color = null; return { error: 'bad value' }; }   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
         return true;
       }
@@ -674,6 +676,7 @@ export class CadHost {
     }
     const r = fromPairs(pairs, null, { layer: doc.current.layer, color: doc.current.color, textHeight: doc.current.textHeight, blockExists: (n) => doc.blocks.has(n), isRegistered: (n) => isRegistered(doc, n), styleName: (n) => findStyle(doc, n) });   // ORS2.11
     if (r.error) return r;
+    if (bookOf(doc.current) && !pairs.some(([c]) => c === 62 || c === 420)) r.entity.bookColor ??= doc.current.bookColor;   // FX.860: with the current color comes its name
     if (this.making) { this.making.entities.push(r.entity); return { made: 'member' }; }
     const space = pairs.find(([c]) => c === 410)?.[1];
     const map = typeof space === 'string' ? (space === 'Model' ? doc.model : doc.layouts.find((l) => l.name === space)?.entities || doc.entities) : doc.entities;

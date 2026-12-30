@@ -14,6 +14,7 @@
 import { Doc } from './doc.js';
 import { makeClip } from './clipboard.js';
 import { txEntity, mTranslate } from './geom.js';
+import { colorFields } from './book-color.js';   // FX.860: a new object made from another takes its color book name too
 
 /** Names a set of entities refer to, by field, into `into` (a Set). */
 function names(list, into) {
@@ -35,7 +36,7 @@ export function wblockDoc(doc, { ids = null, block = null, whole = false, base =
     for (const [n, d] of doc.blocks) if (n !== block) tmp.blocks.set(n, d);
     tmp.load({ entities: def.entities.map((e) => ({ ...e })), layers: [...doc.layers.values()], blocks: [...doc.blocks.values()].filter((x) => x.name !== block), meta: { units: doc.meta.units } });
     for (const d of def.attdefs || []) {   // attribute definitions come back as the attribute-definition texts they were made from
-      tmp.model.set(tmp.nextId, { id: tmp.nextId++, type: 'text', layer: d.layer ?? '0', color: d.color ?? null, x: d.x, y: d.y, h: d.h > 0 ? d.h : 2.5, rot: d.rot || 0, ha: d.ha || 'left', va: d.va || 'baseline', wf: d.wf || 1, s: d.tag,
+      tmp.model.set(tmp.nextId, { id: tmp.nextId++, type: 'text', layer: d.layer ?? '0', ...colorFields(d), x: d.x, y: d.y, h: d.h > 0 ? d.h : 2.5, rot: d.rot || 0, ha: d.ha || 'left', va: d.va || 'baseline', wf: d.wf || 1, s: d.tag,
         attdef: { tag: d.tag, prompt: d.prompt ?? '', def: d.def ?? '', invisible: !!d.invisible, constant: !!d.constant, preset: !!d.preset } });
     }
     const r = wblockDoc(tmp, { whole: true, base: def.base || { x: 0, y: 0 } });

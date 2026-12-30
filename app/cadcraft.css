@@ -1428,7 +1428,7 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
 .cc-swatch > .cc-colorbtn { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; background: transparent; }
 .cc-cd { width: min(27rem, calc(100vw - 2rem)); }
 .cc-cd-body { padding: .75rem 1rem; display: flex; flex-direction: column; gap: .6rem; }
-.cc-cd-tabs { display: flex; gap: .25rem; border-bottom: var(--pen-1) solid var(--line); }
+.cc-cd-tabs { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: var(--pen-1) solid var(--line); }
 .cc-cd-tab { background: transparent; border: var(--pen-1) solid transparent; border-bottom: 0; padding: .3rem .7rem; cursor: pointer; color: var(--ink); border-radius: var(--radius) var(--radius) 0 0; }
 .cc-cd-tab[aria-selected="true"] { background: var(--sheet, transparent); border-color: var(--line); font-weight: 600; }
 .cc-cd-pane[hidden] { display: none; }
@@ -1467,6 +1467,16 @@ body.ws-skin-pro :is(.cc-cmd-btn, .cc-cmd-grip) { color: var(--pro-muted); borde
 .cc-cd-entry { width: 8.5rem; }
 .cc-cd-bad { color: var(--danger, #b00020); }
 .cc-cd-hint { margin-right: auto; }
+/* FX.860: the Color books tab */
+.cc-cd-booksearch { width: 100%; }
+.cc-cd-booklist { display: flex; flex-direction: column; max-height: 11rem; overflow-y: auto; margin-top: .35rem; border: var(--pen-1) solid var(--line); }
+.cc-cd-booksearch[hidden], .cc-cd-booklist[hidden] { display: none; }
+.cc-cd-bookrow { flex: none; display: flex; align-items: center; gap: .5rem; padding: .15rem .4rem; border: 0; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.cc-cd-bookrow:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.cc-cd-bookrow:focus-visible { outline: var(--pen-2) solid var(--action); outline-offset: -2px; }
+.cc-cd-bookrow.is-on { font-weight: 600; background: color-mix(in srgb, var(--action) 18%, transparent); }
+.cc-cd-bookrow .cc-cd-sw { flex: none; }
+.cc-cd-bookname { min-width: 0; overflow-wrap: anywhere; }
 @media (pointer: coarse) { .cc-cd-sw { width: 1.1rem; height: 1.1rem; } }
 
 /* MW.198: a viewport's own color, linetype, lineweight and transparency for a layer (Layers panel and Layer manager) */

@@ -100,7 +100,7 @@ export function applySession(doc, s, headerLayer) {
   const layerName = (n) => { if (typeof n !== 'string') return null; for (const k of doc.layers.keys()) if (k.toUpperCase() === n.toUpperCase()) return k; return null; };
   const ly = layerName(headerLayer) || layerName(s?.layer);
   if (ly) cur.layer = ly;
-  cur.color = null; delete cur.textStyle; delete cur.revcloud;   // the last drawing's current color and text style do not carry over to this one
+  cur.color = null; delete cur.bookColor; delete cur.textStyle; delete cur.revcloud;   // the last drawing's current color and text style do not carry over to this one
   if (!s) return;
   if (s.color !== undefined) cur.color = s.color;
   if (s.lt) cur.linetype = s.lt;
