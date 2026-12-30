@@ -5,6 +5,7 @@
  * [data-purge-item="name"], [data-purge-nested], [data-purge-go], [data-purge-total].
  */
 import { unused, purge } from './purge-list.js';
+import { loadWriters } from './writers.js';   // PERF.51: the DXF writer measures the sizes
 import { kindWords } from './materials-words.js';   // MW.1670
 
 export function installPurgeUi({ root, el, t, doc, print, focusCommandLine }) {
@@ -20,7 +21,8 @@ export function installPurgeUi({ root, el, t, doc, print, focusCommandLine }) {
     if (r.freed) print(t('purgeui.again'));
   }
 
-  function open() {
+  async function open() {
+    try { await loadWriters(); } catch (err) { console.error(err); }   // the sizes are estimated without it
     const groups = unused(doc);
     if (!groups.length) { print(t('purgeui.nothing')); return Promise.resolve(); }
     return new Promise((done) => {
