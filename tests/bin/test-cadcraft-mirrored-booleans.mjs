@@ -92,4 +92,45 @@ test('a drawing that holds a mirrored placement', () => {
   boolean(back.model3d, 'subtract', [ids[0]], [ids[1]], 3000);
 });
 
+// another program's DXF: a block of 3D faces (a 10 mm cube, faces outward; `top` = the heights of its top corners)
+function dxf(inserts, top = [10, 10, 10, 10]) {
+  const [e, f, g, h] = [[0, 0, top[0]], [10, 0, top[1]], [10, 10, top[2]], [0, 10, top[3]]];
+  const a = [0, 0, 0], b = [10, 0, 0], c = [10, 10, 0], d = [0, 10, 0];
+  const out = [];
+  const tag = (code, v) => out.push(code, v);
+  tag(0, 'SECTION'); tag(2, 'BLOCKS'); tag(0, 'BLOCK'); tag(8, '0'); tag(2, 'CUBE'); tag(70, 0); tag(10, 0); tag(20, 0); tag(30, 0);
+  for (const face of [[a, d, c, b], [e, f, g, h], [a, b, f, e], [b, c, g, f], [c, d, h, g], [d, a, e, h]]) {
+    tag(0, '3DFACE'); tag(8, '0');
+    face.forEach((p, i) => { tag(10 + i, p[0]); tag(20 + i, p[1]); tag(30 + i, p[2]); });
+  }
+  tag(0, 'ENDBLK'); tag(0, 'ENDSEC'); tag(0, 'SECTION'); tag(2, 'ENTITIES');
+  for (const [x, sx, sy, sz] of inserts) { tag(0, 'INSERT'); tag(8, '0'); tag(2, 'CUBE'); tag(10, x); tag(20, 0); tag(30, 0); tag(41, sx); tag(42, sy); tag(43, sz); }
+  tag(0, 'ENDSEC'); tag(0, 'EOF');
+  return out.join('\n') + '\n';
+}
+/** Opened: the model, the group its 3D faces make, and the volume inside them (mm³; below 0 when they face inward). */
+function open(text) {
+  const doc = new Doc();
+  doc.load(readDxf(text));
+  const m = doc.model3d, [iid] = [...m.root.insts.keys()];
+  const volume = B.solidTriangles(m, iid).reduce((s, [p, q, r]) => s + V.dot(p, V.cross(q, r)) / 6, 0) / MM ** 3;
+  return { m, iid, volume };
+}
+
+test('a block of 3D faces inserted with a negative scale faces outward', () => {
+  for (const s of [[1, 1, 1], [-1, 1, 1], [1, -1, 1], [1, 1, -1], [-1, -1, -1], [-1, -1, 1]]) near(open(dxf([[0, ...s]])).volume, 1000, 'scale ' + s);
+});
+test('the same with a warped top face', () => {
+  const top = [10, 10, 14, 10], want = open(dxf([[0, 1, 1, 1]], top)).volume;
+  for (const s of [[-1, 1, 1], [1, -1, 1], [1, 1, -1]]) near(open(dxf([[0, ...s]], top)).volume, want, 'scale ' + s);
+});
+test('SUBTRACT of a cube that came from a mirrored block takes it away', () => {
+  const { m, iid } = open(dxf([[10, -1, 1, 1]]));
+  boolean(m, 'subtract', [box(m, -20, -20, 30, 30)], [iid], 24000);
+});
+test('a plain and a mirrored reference to one block: both volumes count', () => {
+  const { m, iid } = open(dxf([[0, 1, 1, 1], [50, -1, 1, 1]]));
+  near(listed(m, iid), 2000, 'the group');
+});
+
 console.log(`${n} passed, ${failed} failed`);
