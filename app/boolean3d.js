@@ -297,6 +297,9 @@ function defApart(model, corners, tris, name) {
   return def;
 }
 
+/** Did a curve go into this shape as flat steps that pass for flat faces (a very shallow arc)? */
+const shallow = (def) => !!def.exactCut && !exactSolid(def)?.circles.length && isPlanar({ verts: def.verts, faces: def.faces, edges: new Map() });
+
 export function booleanSolids(M, model, op, a, b = []) {
   const all = [...a, ...b];
   if (op === 'subtract' ? !(a.length && b.length) : all.length < 2) throw new Error(t(op === 'subtract' ? 'cmd.bool.need.subtract' : 'cmd.bool.need.two'));
@@ -337,7 +340,9 @@ export function booleanSolids(M, model, op, a, b = []) {
     let iid = null;
     model.change(label, (m) => {
       const def = solidDef(m, m.uniqueName(base.replace(/\s*\(\d+\)$/, '')));
-      keepCircles(def, all.flatMap((id) => circles.get(id) || []), o);
+      // with such steps in it the result would read as exact but for its circles: it gets a mark instead (the sig fits no shape)
+      if (all.some((id) => shallow(model.def(m.root.insts.get(id).def)))) def.exactCut = { v: Math.abs(solidInfo(def).volume), sig: '' };
+      else keepCircles(def, all.flatMap((id) => circles.get(id) || []), o);
       // a circle cut into leaves no whole rim: the true volume is worked out now and kept with the shape
       if (!def.insts.size && !exactSolid(def) && solidInfo(def).closed && all.every((id) => nodes.get(id))) {
         const node = { op, a: a.map((id) => nodes.get(id)), b: b.map((id) => nodes.get(id)) };

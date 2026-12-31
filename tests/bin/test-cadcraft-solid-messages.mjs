@@ -118,6 +118,16 @@ console.log('SUBTRACT and INTERSECT');
   const e = await make();
   e.select('Box', 'Cylinder');
   has(await e.said(['INTERSECT'], /intersected|not/), '2 solids intersected. In common: 2356.1945 cubic drawing units, from the true curves.', 'INTERSECT');
+  // a side that is an arc of a third of a degree: its two flat steps look flat, and the result has only those
+  const f = drawing();
+  f.doc.change('add', () => f.doc.add({ layer: '0', type: 'poly', closed: true, pts: [{ x: 0, y: 0, b: 0 }, { x: 100, y: 0, b: 0 }, { x: 100, y: 100, b: 0.0013 }, { x: 0, y: 100, b: 0 }] }));
+  f.eng.host.setSelection(f.doc.all().map((x) => x.id));
+  has(await f.said(['EXTRUDE', '10']), 'from the true curves', 'a side that is a very shallow arc');
+  await f.said(['CYLINDER', '50,50', '5', '10']);
+  f.select('Extrusion');
+  await f.said(['SUBTRACT']);
+  f.select('Cylinder');
+  has(await f.said([''], /Subtracted|not/), 'cubic drawing units.', 'a hole through it: the volume of the flat steps, and no word of true curves');
 }
 
 console.log(`${passed} passed, ${failed} failed`);

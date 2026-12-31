@@ -100,6 +100,21 @@ const fine = (ring, h, deg) => { const m = new Doc().model3d; m.change('x', () =
   arc(40, 10, 10, -PI / 2, PI / 2); arc(0, 10, 10, PI / 2, 1.5 * PI);
   right(await run([slot], ['EXTRUDE', 'T', '10', '12']), fine(ring, 12, 10), 'a slot, against 1400 steps', 1e-5);
 }
+/** Once round an ellipse with the half axes a and b. */
+const round = (a, b, n = 400000) => { let s = 0; for (let i = 0; i < n; i++) s += Math.hypot(a * Math.sin(i / n * TAU), b * Math.cos(i / n * TAU)); return s * TAU / n; };
+{
+  const d = lean(60, 10), want = 10 * (100 * PI + round(100, 1) * d / 2 + PI * d * d / 3);   // it grows by its length × d, and a circle of radius d
+  right(await run([ellipse(100, 1)], ['EXTRUDE', 'T', '-60', '10']), want, 'a very flat ellipse, widening');
+}
+plain(await run([ellipse(100, 5)], ['EXTRUDE', 'T', '20', '1']), 'an ellipse moved in by more than the radius at its ends: flat steps');
+{
+  // two squares with rounded corners joined by a strip 4 wide, and a frame with a slit 2 wide: what the taper closes runs into itself
+  const joined = poly([[5, 0], [30, 0], [30, 18], [60, 18], [60, 0], [85, 0, Q], [90, 5], [90, 40], [60, 40], [60, 22], [30, 22], [30, 40], [0, 40], [0, 5, Q]]);
+  const slit = poly([[5, 0], [60, 0], [60, 19], [50, 19], [50, 10], [10, 10], [10, 40], [50, 40], [50, 21], [60, 21], [60, 50], [0, 50], [0, 5, Q]]);
+  ok((await run([joined], ['EXTRUDE', 'T', '10', '10'])).curve && (await run([slit], ['EXTRUDE', 'T', '-5', '10'])).curve, 'a narrow strip and a slit that stay open: the true curves');
+  plain(await run([joined], ['EXTRUDE', 'T', '15', '10']), 'the strip closes: flat steps');
+  plain(await run([slit], ['EXTRUDE', 'T', '-15', '10']), 'the slit closes: flat steps');
+}
 plain(await run([half], ['EXTRUDE', 'T', '5', '10']), 'an arc that meets a side at a corner: the volume of the flat steps, and no word of true curves');
 {
   const r = await run([circle(10), { ...half, pts: half.pts.map((p) => ({ ...p, x: p.x + 50 })) }], ['EXTRUDE', 'T', '5', '10']);
@@ -114,6 +129,14 @@ right(await sweep(circle(2), poly([[0, 50], [90, 50, Q], [100, 60], [100, 150]],
 right(await sweep(circle(2), circle(20, 100, 100), { x: 120, y: 100 }), 4 * PI * 40 * PI, 'a ring (torus)');
 right(await sweep(poly([[0, 0], [4, 0], [4, 6], [0, 6]]), { type: 'arc', cx: 100, cy: 100, r: 30, a0: -1, a1: 0.5 }, { x: 130, y: 100 }), 24 * 45, 'a flat bar along an arc over angle 0');
 right(await sweep(ellipse(3, 2), circle(20, 100, 100), { x: 120, y: 100 }), 6 * PI * 40 * PI, 'an ellipse round a circle');
+right(await sweep(circle(2), ellipse(60, 20), { x: 63, y: -2 }), 4 * PI * round(60, 20), 'a pipe round an ellipse');
+right(await sweep(circle(2), { ...ellipse(60, 20), t1: 0 }, { x: 63, y: -2 }), 4 * PI * round(60, 20), 'and round one kept as from 0 to 0');
+right(await sweep(circle(2.9), circle(3, 100, 100), { x: 103, y: 100 }), 2.9 ** 2 * PI * 6 * PI, 'a ring that nearly closes its hole');
+plain(await sweep(poly([[0, 0], [20, 20, 0.5], [20, 0], [0, 10]]), { type: 'line', x1: 0, y1: 50, x2: 30, y2: 90 }, { x: 0, y: 50 }), 'a shape that crosses itself: flat steps');
+plain(await sweep(circle(5), circle(3, 100, 100), { x: 103, y: 100 }), 'a ring thicker than its circle runs into itself: flat steps');
+plain(await sweep(circle(5), poly([[100, 50], [190, 50, Q], [193, 53], [193, 150]], false), { x: 100, y: 50 }), 'a bend tighter than the pipe: flat steps');
+plain(await sweep(circle(2), poly([[100, 0], [200, 0, 1], [200, 40], [150, 40], [150, -40]], false), { x: 100, y: 0 }), 'a path that crosses itself: flat steps');
+plain(await sweep(circle(5), poly([[100, 0], [150, 0, 1], [150, 8], [100, 8]], false), { x: 100, y: 0 }), 'a path that comes back closer than the pipe is wide: flat steps');
 plain(await sweep(circle(2), poly([[0, 50], [60, 50, 0.3], [60, 90]], false), { x: 0, y: 50 }), 'a path whose arc starts at a corner: flat steps, and no word of true curves');
 {
   const r = await sweep(poly([[0, 0], [4, 0], [4, 6], [0, 6]]), poly([[0, 50], [100, 50], [100, 150]], false), { x: 0, y: 50 });

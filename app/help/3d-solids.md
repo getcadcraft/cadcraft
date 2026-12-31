@@ -25,7 +25,7 @@ Closed polylines (arcs included), rectangles, polygons, circles and ellipses ext
 
 At the height prompt, `T` (Taper angle) asks for an angle in degrees: the sides lean in by it, so the top is smaller (a negative angle makes it larger); an angle too steep for the shape is refused. `P` (Path) sweeps the shapes along a path instead (see below).
 
-The solid is drawn with flat steps where the shape has arcs or is a circle or an ellipse, but the volume in the history is worked out from the curves, with a taper too, and the history says "from the true curves". The same goes for {{cmd:SWEEP}}. Where an arc meets the next side at a corner, a taper, or a path with such a corner, gives the volume of the flat steps, without those words.
+The solid is drawn with flat steps where the shape has arcs or is a circle or an ellipse, but the volume in the history is worked out from the curves, with a taper too, and the history says "from the true curves". The same goes for {{cmd:SWEEP}}. The volume of the flat steps is given instead, without those words, for a taper of a shape where an arc meets the next side at a corner, for a path with such a corner, and for a solid that runs into itself (a path that bends tighter than the shape is wide, or a taper that closes a narrow part).
 
 ## Revolve and sweep
 

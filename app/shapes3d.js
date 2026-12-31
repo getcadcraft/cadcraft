@@ -6,7 +6,8 @@
  *
  *   insetRing(ring, d)                      → the ring moved inward by d (outward when negative), corners mitered;
  *                                             null when an edge would turn round (the taper is too steep for the shape)
- *   makeTapered(model, ring, z0, h, angle)  → instance id: the top inset by h·tan(angle) (angle in radians, + = inward)
+ *   makeTapered(model, ring, z0, h, angle)  → instance id: the top inset by h·tan(angle) (angle in radians, + = inward); its volume
+ *                                             from the curves (v, leanVolume) is kept unless the solid runs into itself
  *   makeRevolved(model, ring, a, b, angle)  → instance id: the ring turned about the axis a→b ([x, y]) by angle (radians;
  *                                             2π = all the way round, no more), 48 steps a turn; the ring may touch the axis,
  *                                             not cross it. Its volume is the true one, not the steps' (profile = {area, x, y},
@@ -14,7 +15,10 @@
  *   leanVolume(outline, h, angle)           → the volume of an extrusion from the outline's curves (curveOutline, model3d.js); null: not known
  *   keepVolume(model, iid, v)               a solid's volume from its true curves, kept with it: its flat steps measure small
  *   makeSwept(model, ring, path, closed)    → instance id: the ring stood up across the path (its x across, y up, its
- *                                             centroid on the path), corners mitered; path = [[x, y], …], closed = a loop
+ *                                             centroid on the path), corners mitered; path = [[x, y], …], closed = a loop; its volume
+ *                                             from the curves is kept (curve = {v, left, right}: v, and the smallest radius the path
+ *                                             bends by to each side) unless it bends tighter than the ring is wide, or either runs into
+ *                                             itself
  * Each throws Error with a plain message when the shape cannot be made, and leaves the model as it was.
  */
 import { meshDef, solidInfo } from './m3d/model.js';
@@ -69,14 +73,35 @@ export function keepVolume(model, iid, v) {
   const def = model.def(model.root.insts.get(iid).def);
   def.exactCut = { v, sig: shapeSig(def) };
 }
-/** The areas of the outline {area, perimeter, turn}, moved inward evenly up to h·tan(angle) at height h, summed over the height. */
-export function leanVolume({ area, perimeter, turn }, h, angle = 0) {
+/** The areas of the outline (curveOutline, model3d.js), moved inward evenly up to h·tan(angle) at height h, summed over the height. */
+export function leanVolume({ area, perimeter, turn, inner, outer }, h, angle = 0) {
   const H = Math.abs(h), d = H * Math.tan(angle);
   if (!d) return area * H;
-  return turn === null ? null : H * (area - perimeter * d / 2 + turn * d * d / 3);
+  return turn === null || d > inner || -d > outer ? null : H * (area - perimeter * d / 2 + turn * d * d / 3);
+}
+/** Do closed rings ([x, y], …) cross or touch themselves or one another? (Two sides that share a corner do not count.) */
+function touching(rings) {
+  const sides = [];
+  rings.forEach((r, ring) => r.forEach((a, i) => {
+    const b = r[(i + 1) % r.length];
+    sides.push({ ring, i, last: r.length - 1, a, b, x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), y0: Math.min(a[1], b[1]), y1: Math.max(a[1], b[1]) });
+  }));
+  sides.sort((s, q) => s.x0 - q.x0);
+  const near = 1e-9 * (sides.reduce((m, s) => Math.max(m, s.x1), -Infinity) - sides[0].x0);
+  const off = ({ a, b }, p) => ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1);
+  const beside = (s, q) => { const u = off(s, q.a), v = off(s, q.b); return Math.min(u, v) > near || Math.max(u, v) < -near; };
+  for (let i = 0; i < sides.length; i++) {
+    const s = sides[i];
+    for (let j = i + 1; j < sides.length && sides[j].x0 <= s.x1 + near; j++) {
+      const q = sides[j], step = Math.abs(s.i - q.i);
+      if (q.y0 > s.y1 + near || q.y1 < s.y0 - near || (s.ring === q.ring && (step <= 1 || step === s.last))) continue;
+      if (!beside(s, q) && !beside(q, s)) return true;
+    }
+  }
+  return false;
 }
 
-export function makeTapered(model, ring, z0, h, angle, name = 'Extrusion') {
+export function makeTapered(model, ring, z0, h, angle, name = 'Extrusion', v = null) {
   if (!(Math.abs(h) > 1e-6)) throw new Error(t('cmd.shape3d.height'));
   if (!(Math.abs(angle) < Math.PI / 2 - 1e-3)) throw new Error(t('cmd.shape3d.taper.range'));
   const r = ccw(ring);
@@ -87,7 +112,9 @@ export function makeTapered(model, ring, z0, h, angle, name = 'Extrusion') {
   const B = r.map(([x, y]) => [x - ox, y - oy, 0]), T = top.map(([x, y]) => [x - ox, y - oy, h]);
   const polys = [B.slice().reverse(), T];
   for (let i = 0; i < B.length; i++) { const j = (i + 1) % B.length; polys.push([B[i], B[j], T[j], T[i]]); }
-  return place(model, polys, [ox, oy, z0], name, t('cmd.shape3d.what.taper'));
+  const iid = place(model, polys, [ox, oy, z0], name, t('cmd.shape3d.what.taper'));
+  if (v && !touching([r]) && !touching([top])) keepVolume(model, iid, v);
+  return iid;
 }
 
 export function makeRevolved(model, ring, a, b, angle = TAU, name = 'Revolution', profile = null) {
@@ -127,7 +154,7 @@ export function makeRevolved(model, ring, a, b, angle = TAU, name = 'Revolution'
   return iid;
 }
 
-export function makeSwept(model, ring, path, closed = false, name = 'Sweep') {
+export function makeSwept(model, ring, path, closed = false, name = 'Sweep', curve = null) {
   const P = dedupe(path, closed);
   if (P.length < 2) throw new Error(t('cmd.shape3d.path'));
   const r = ccw(ring);
@@ -157,7 +184,15 @@ export function makeSwept(model, ring, path, closed = false, name = 'Sweep') {
     for (let i = 0; i < prof.length; i++) { const j = (i + 1) % prof.length; polys.push([R0[i], R0[j], R1[j], R1[i]]); }
   }
   if (!closed) { polys.push(rings[0].slice().reverse()); polys.push(rings[m - 1]); }
-  return place(model, polys, [ox, oy, 0], name, t('cmd.shape3d.what.sweep'));
+  const iid = place(model, polys, [ox, oy, 0], name, t('cmd.shape3d.what.sweep'));
+  if (curve?.v) {   // the strip it takes up on the ground: each side of it runs the way the path does, and it keeps clear of itself
+    const across = prof.map((p) => p[0]).sort((a, b) => a - b), lo = across[0], hi = across[across.length - 1];
+    const [right, left] = [lo, hi].map((x) => frames.map((f) => [f.o[0] - ox + f.nx * x, f.o[1] - oy + f.ny * x]));
+    const along = (s) => { for (let i = 0; i < segs; i++) { const j = (i + 1) % m; if (!((s[j][0] - s[i][0]) * (P[j][0] - P[i][0]) + (s[j][1] - s[i][1]) * (P[j][1] - P[i][1]) > 0)) return false; } return true; };
+    const clear = !touching([r]) && !touching(closed ? [left, right] : [[...left, ...right.slice().reverse()]]);
+    if (clear && hi <= curve.left && -lo <= curve.right && along(left) && along(right)) keepVolume(model, iid, curve.v);
+  }
+  return iid;
 }
 function dedupe(path, closed) {
   const out = [];
