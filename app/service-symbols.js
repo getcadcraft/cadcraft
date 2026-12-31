@@ -10,16 +10,23 @@
  * `ref`. The format BimCraft reads is described at the top of its mep/from2d.js; the base point of the block is where the
  * equipment stands (the middle; a radiator: the middle of its wall side, the radiator toward +Y).
  *
+ * `tag` belongs to the insert, as its own height does: BimCraft gives the equipment it builds that tag. It is typed for one
+ * insert, or, when the block's definition names an attribute (`tagFrom`, also written in the record so that a paste into another
+ * drawing brings it), it is that attribute's value on each insert and follows it. What another tool adds to a record of ours
+ * stays when the record is made again.
+ *
  * The one definition per block is kept in the drawing (doc.meta.addonData, saved in DWG and DXF), so it applies to inserts
  * placed later too: a change hook (Doc.editHooks) writes the record in the same undo step.
  *
  *   afterChange(doc, ops) · catchUp(doc)  the hook, and the catch-up when a drawing opens (service-symbols-cmd.js installs both)
- *   definitionOf(doc, insert)             → { eq, a, b, svc, z, ref? } | null
+ *   definitionOf(doc, insert)             → { eq, a, b, svc, z, ref?, tagFrom? } | null
  *   setBlockEquipment(doc, name, patch)   patch null = not equipment any more. One undo step (or part of the one you are in)
  *   setInsertHeight(doc, insert, mm)      → the insert with its own height (the block's height: follows the block again)
+ *   setInsertTag(doc, insert, text)       → the insert with this tag ('' = none); unchanged when its tag comes from an attribute
+ *   tagAttributes(doc, insert)            → the attributes its tag can come from
  *   renameServiceBlock(doc, from, to)     inside the change that renames a block
  */
-import { blockExtents } from './geom.js';
+import { blockExtents, normTag } from './geom.js';
 import { mmPerDrawingUnit } from './units.js';
 import { appIdFor, encodeItems, decodeItems, DATA } from './addons/objects.js';
 
@@ -64,12 +71,25 @@ function recordFor(def, own) {
   return { role: 'equip', eq: def.eq, p: { a: def.a, b: def.b }, svc: def.svc, size: two ? def.a + 'x' + def.b : String(def.a), z: own ?? def.z, ...(def.ref ? { ref: def.ref } : {}), by: 'block', ...(own !== undefined ? { own: true, bz: def.z } : {}) };   // bz: the block's height, for a paste into another drawing
 }
 
+/** A tag as BimCraft takes it: one line, 40 characters. */
+const tagText = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+/** What recordFor and recordOn write. Any other field of a record was put there by another tool and stays as it is. */
+const MADE = new Set(['role', 'eq', 'p', 'svc', 'size', 'z', 'ref', 'by', 'own', 'bz', 'tag', 'tagFrom']);
+const ownHeight = (rec) => (rec?.own ? num(rec.z, -100000, 100000, undefined) : undefined);
+
+/** The record of one insert: what `def` says, its own height `own` (undefined: the block's), and its tag: the value of the attribute the definition names, else the tag in `rec`. */
+function recordOn(e, def, rec, own) {
+  const tag = tagText(def.tagFrom ? e.attrs?.[def.tagFrom] : rec?.tag);
+  const added = Object.fromEntries(Object.entries(rec || {}).filter(([k]) => !MADE.has(k)));
+  return { ...recordFor(def, own), ...(tag ? { tag } : {}), ...(def.tagFrom ? { tagFrom: def.tagFrom } : {}), ...added };
+}
+
 /** The insert carrying what `def` says (null: carrying nothing of ours). The same object when nothing changes. */
 function stamped(e, def) {
   const rec = recordOf(e);
   if (!ours(rec)) return e;
   if (!def) return rec ? withRecord(e, null) : e;
-  const next = recordFor(def, rec?.own ? num(rec.z, -100000, 100000, undefined) : undefined);
+  const next = recordOn(e, def, rec, ownHeight(rec));
   return rec && JSON.stringify(rec) === JSON.stringify(next) ? e : withRecord(e, next);
 }
 
@@ -95,6 +115,7 @@ function clean(d) {
     svc: SERVICES.includes(d.svc) ? d.svc : '',
     z: num(d.z, -100000, 100000, KINDS[d.eq].z),
     ...(d.ref ? { ref: String(d.ref).trim().slice(0, 120) } : {}),
+    ...(d.tagFrom && normTag(d.tagFrom) ? { tagFrom: normTag(d.tagFrom) } : {}),   // the attribute that holds each insert's tag
   };
 }
 /** DXF R12 writes block names in capitals with "_" for other characters: after reopening, the definition is under the old spelling. */
@@ -165,7 +186,21 @@ export function setInsertHeight(doc, e, mm) {
   const def = definitionOf(doc, e), rec = recordOf(e);
   if (!def || !ours(rec)) return e;
   const z = num(mm, -100000, 100000, def.z);
-  return withRecord(e, recordFor(def, Math.abs(z - def.z) < 0.0005 ? undefined : z));
+  return withRecord(e, recordOn(e, def, rec, Math.abs(z - def.z) < 0.0005 ? undefined : z));
+}
+
+export function setInsertTag(doc, e, text) {
+  const def = definitionOf(doc, e), rec = recordOf(e);
+  if (!def || !ours(rec) || def.tagFrom) return e;
+  const next = recordOn(e, def, { ...rec, tag: text }, ownHeight(rec));
+  return rec && JSON.stringify(rec) === JSON.stringify(next) ? e : withRecord(e, next);
+}
+
+/** The attributes an insert's tag can come from: the ones its block asks a one-line value for, and any other value it carries. */
+export function tagAttributes(doc, e) {
+  const defs = doc.blocks.get(e?.block)?.attdefs || [];
+  const not = new Set(defs.filter((d) => d.constant || d.ml).map((d) => d.tag));
+  return [...new Set([...defs.map((d) => d.tag), ...Object.keys(e?.attrs || {})])].filter((n) => !not.has(n));
 }
 
 export function renameServiceBlock(doc, from, to) {
@@ -197,7 +232,10 @@ export function catchUp(doc) {
   if (!doc.meta.addonData?.[DATA_ID]) return;
   for (const [id, e] of doc.model) {
     const def = kept(doc, blockNameOf(doc, e));
-    if (!def || recordOf(e) !== null) continue;
-    doc.model.set(id, stamped(e, def));
+    if (!def) continue;
+    const rec = recordOf(e);
+    if (rec !== null && !(def.tagFrom && ours(rec))) continue;   // it has its record; a tag from an attribute may have been changed in another program
+    const next = stamped(e, def);
+    if (next !== e) doc.model.set(id, next);
   }
 }

@@ -199,7 +199,7 @@ assert.ok(Math.abs(get(inch, [e], 'width') - 1000 / 25.4) < 0.01);
 set(inch, [e], 'z', 96);
 assert.equal(rec(inch, e).z, 2438.4);
 set(inch, [e], 'eq', 'manifold');
-assert.deepEqual(rows(inch, [e]).map((d) => d.key.slice(9)), ['eq', 'outlets', 'system', 'z', 'here', 'ref']);
+assert.deepEqual(rows(inch, [e]).map((d) => d.key.slice(9)), ['eq', 'outlets', 'system', 'z', 'here', 'ref', 'tag']);
 assert.equal(rec(inch, e).p.a, 4);
 assert.equal(rec(inch, e).z, 2438.4, 'a typed height stays when the kind changes');
 set(inch, [e], 'eq', 'diffuser_round');

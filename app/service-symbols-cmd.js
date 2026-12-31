@@ -10,7 +10,7 @@
 import { t } from './i18n.js';
 import { addSection } from './propdefs.js';
 import { Doc } from './doc.js';
-import { KINDS, SERVICES, afterChange, catchUp, blockNameOf, blockShape, definitionOf, setBlockEquipment, setInsertHeight, recordOf, ours, perUnit } from './service-symbols.js';
+import { KINDS, SERVICES, afterChange, catchUp, blockNameOf, blockShape, definitionOf, setBlockEquipment, setInsertHeight, setInsertTag, tagAttributes, recordOf, ours, perUnit } from './service-symbols.js';
 
 // ---- Properties › Building services ----
 /** The section's rows for the selected block references (all of them must be able to be equipment, in the model). */
@@ -37,6 +37,14 @@ export function serviceDefs(ents, ctx) {
     { ...len('z', 'svcsym.z', 'z'), title: 'svcsym.z.tip', set: (e, v) => set(e, { z: v * k }) },
     { key: 'here', kind: 'len', label: t('svcsym.here'), title: 'svcsym.z.tip', get: (e) => (recordOf(e)?.own ? recordOf(e).z : of(e).z) / k, set: (e, v) => setInsertHeight(doc, e, v * k) },
     { key: 'ref', kind: 'text', label: t('svcsym.ref'), get: (e) => of(e).ref || '', set: (e, v) => set(e, { ref: String(v).trim() }) },
+    // the tag: typed for one insert, or the value of one of the block's attributes on each insert
+    {
+      key: 'tagFrom', kind: 'choice', label: t('svcsym.tagfrom'), title: 'svcsym.tagfrom.tip', when: (e) => !!of(e).tagFrom || tagAttributes(doc, e).length > 0,
+      choices: () => [['', t('svcsym.tagfrom.none')], ...[...new Set(ents.flatMap((e) => [...tagAttributes(doc, e), ...(of(e)?.tagFrom ? [of(e).tagFrom] : [])]))].map((n) => [n, n])],
+      get: (e) => of(e).tagFrom || '', set: patch('tagFrom'),
+    },
+    { key: 'tag', kind: 'text', max: 40, label: t('svcsym.tag'), title: 'svcsym.tag.tip', when: (e) => !of(e).tagFrom, get: (e) => recordOf(e)?.tag || '', set: (e, v) => setInsertTag(doc, e, v) },
+    { key: 'tagIs', kind: 'ro', label: t('svcsym.tag'), title: 'svcsym.tag.attr.tip', when: (e) => !!of(e).tagFrom, get: (e) => recordOf(e)?.tag || '' },
     { key: 'base', kind: 'ro', label: t('svcsym.base'), when: (e) => !!blockShape(doc, blockNameOf(doc, e), of(e).eq)?.off, get: () => t('svcsym.base.off') },
   );
   return out;

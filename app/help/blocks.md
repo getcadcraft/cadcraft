@@ -3,7 +3,7 @@ title: Make and insert blocks
 summary: Turn a drawn door into a block, place it again at other positions, scales and angles, and tidy up unused blocks.
 section: tasks
 order: 110
-keywords: block, bmake, insert, ddinsert, symbol, purge, explode, redefine, base point, reference, count, bcount, schedule, csv, attributes, data extraction, building services, equipment, radiator, BimCraft, legend, symbol legend, key to symbols
+keywords: block, bmake, insert, ddinsert, symbol, purge, explode, redefine, base point, reference, count, bcount, schedule, csv, attributes, data extraction, building services, equipment, radiator, equipment tag, BimCraft, legend, symbol legend, key to symbols
 ---
 
 ## What you will make
@@ -77,6 +77,8 @@ Every reference of the block in model space now counts, including ones you place
 **Where the block's base point is, the equipment stands.** Put it in the middle of the block in plan. For a radiator, put it in the middle of the wall side, with the radiator above it in the block. Draw a wall-hung boiler with its wall side at the top. {{ui:Base point}} appears in the panel when the base point is somewhere else.
 
 The size you type is used as it is: scaling a reference does not change it.
+
+**Tags.** To send a tag such as `R-01` with a piece of equipment, select its reference and type {{ui:Tag, this insert}}. BimCraft gives the equipment it builds that tag. If the block has an attribute that holds the tag, choose that attribute under {{ui:Tag from attribute}} instead: each reference then takes its tag from the value of that attribute, and follows it when the value changes. {{ui:None, typed for each insert}} goes back to typing, and the tags stay as they were. A tag is one line of at most 40 characters; a longer one is cut.
 
 ## Redefine a block
 
