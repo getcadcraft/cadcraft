@@ -275,6 +275,7 @@ A closed outline counts as a hole or a slot when it lies inside another cut outl
 |---|---|
 | Open outline | A cut line whose ends are more than 0.01 mm apart. Separate pieces that meet end to end count as one outline. |
 | Line drawn twice | Cut lines on top of each other over more than 1 mm: they would be cut twice. |
+| Outline crosses itself | A closed cut outline passes through itself, as in a figure of eight. Touching itself and turning back does not count. Not looked for: a loop 0.02 mm or less round, and a crossing where three or more separate pieces end. |
 | Hole too small | The largest circle that fits inside a cut-out (its diameter when it is round) is under the smallest hole. |
 | Slot too narrow | Opposite sides of a cut-out that is not round come closer than the narrowest slot. |
 | Bridge too narrow | Two closed cut outlines leave less material between them than the narrowest bridge. |

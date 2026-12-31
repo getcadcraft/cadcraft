@@ -12,7 +12,8 @@
  *       or { xT: n } (n × thickness); an absent limit is not checked
  *     finding = { code, layer, at: [x, y], box: { x0, y0, x1, y1 }, places: [[x, y]…], value, limit }   (mm; value and limit may be null)
  *     codes (CODES): open-outline (ends more than 0.01 mm apart; separate pieces that meet end to end are joined first) ·
- *       double-line (two outlines on top of each other over more than 1 mm; value = that length) · hole-small (an inner outline
+ *       double-line (two outlines on top of each other over more than 1 mm; value = that length) · self-cross (a closed outline
+ *       that passes through itself, places = where; touching itself and turning back is not crossing) · hole-small (an inner outline
  *       whose largest circle that fits inside, or whose diameter when nearly round, is under minHole) · slot-narrow (an inner
  *       outline, not round, whose opposite sides come closer than minSlot) · bridge-narrow (two closed outlines closer than
  *       minBridge) · part-small (an outer outline smaller than minPart both ways) · too-large (the job's box does not fit maxW × maxH
@@ -43,7 +44,7 @@ export const RULES_FORMAT = 'cadcraft-cut-rules';
 export const RULES_VERSION = 1;
 export const MAX_KERF = 20;
 export const LIMITS = ['minHole', 'minSlot', 'minBridge', 'minPart', 'maxW', 'maxH', 'minCornerR'];
-export const CODES = ['open-outline', 'double-line', 'hole-small', 'slot-narrow', 'kerf-closes', 'bridge-narrow', 'part-small', 'too-large', 'corner-tight', 'island-drops', 'nested-deep'];
+export const CODES = ['open-outline', 'double-line', 'self-cross', 'hole-small', 'slot-narrow', 'kerf-closes', 'bridge-narrow', 'part-small', 'too-large', 'corner-tight', 'island-drops', 'nested-deep'];
 export const BEND_LIMITS = ['minBendR', 'minFlange', 'holeBend', 'cutoutBend', 'bendBend', 'bendEdge', 'maxBendLen', 'maxFlatW', 'maxFlatH'];
 export const BEND_PLUS_R = ['minFlange', 'holeBend', 'cutoutBend'];   // limits that may add the bend's own radius
 export const BEND_CODES = ['radius-small', 'flange-short', 'hole-near-bend', 'cutout-near-bend', 'bend-near-bend', 'bend-near-edge', 'bend-long', 'flat-too-big'];
@@ -56,6 +57,7 @@ const MAX_PLACES = 20;
 const TAU = Math.PI * 2;
 const OPPOSITE = Math.cos(15 * Math.PI / 180);
 const CORNER = Math.cos(30 * Math.PI / 180);
+const ALONG = 1e-4;         // radians: two sides that leave a meeting point this nearly the same way run along each other
 
 // ---- rule sets ----
 const pos = (v) => { const n = typeof v === 'string' ? Number(v.trim().replace(',', '.')) : v; return typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= 1e7 ? n : null; };
@@ -159,23 +161,26 @@ function rayHits(x, y, dx, dy, p) {
   for (const u of q > 0 ? [(-b - q) / a, (-b + q) / a] : [-b / a]) if (onArc(p, Math.atan2(fy + dy * u, fx + dx * u))) out.push(u);
   return out;
 }
-/** A point where the two primitives cross, or null. */
-function crossing(a, b) {
-  if (a.k === 'A' && b.k === 'L') return crossing(b, a);
+/** The points two primitives have in common, crossing or touching (sides that run along each other give none): [[x, y]…]. */
+function meets(a, b) {
+  if (a.k === 'A' && b.k === 'L') return meets(b, a);
+  const out = [];
   if (a.k === 'L') {
     const dx = a.bx - a.ax, dy = a.by - a.ay;
-    for (const u of rayHits(a.ax, a.ay, dx, dy, b)) if (u >= -1e-9 && u <= 1 + 1e-9) return [a.ax + dx * u, a.ay + dy * u];
-    return null;
+    for (const u of rayHits(a.ax, a.ay, dx, dy, b)) if (u >= -1e-9 && u <= 1 + 1e-9) out.push([a.ax + dx * u, a.ay + dy * u]);
+    return out;
   }
   const dx = b.cx - a.cx, dy = b.cy - a.cy, d = hyp(dx, dy);
-  if (!(d > 1e-12) || d > a.r + b.r || d < Math.abs(a.r - b.r)) return null;
+  if (!(d > 1e-12) || d > a.r + b.r || d < Math.abs(a.r - b.r)) return out;
   const l = (a.r * a.r - b.r * b.r + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a.r * a.r - l * l));
   for (const s of [1, -1]) {
     const x = a.cx + (dx * l - s * dy * h) / d, y = a.cy + (dy * l + s * dx * h) / d;
-    if (onArc(a, Math.atan2(y - a.cy, x - a.cx)) && onArc(b, Math.atan2(y - b.cy, x - b.cx))) return [x, y];
+    if (onArc(a, Math.atan2(y - a.cy, x - a.cx)) && onArc(b, Math.atan2(y - b.cy, x - b.cx))) out.push([x, y]);
   }
-  return null;
+  return out;
 }
+/** A point where the two primitives cross, or null. */
+const crossing = (a, b) => meets(a, b)[0] || null;
 /** The least distance between two primitives, with the pair of points: { d, p, q }. */
 export function primDistance(a, b) {
   const hit = crossing(a, b);
@@ -285,6 +290,12 @@ function join(pieces) {
     }
     return best;
   };
+  // where more than two pieces end, the way through is this function's own choice, not something drawn
+  const crowded = (x, y) => {
+    let n = 0;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const e of grid.get((cell(x) + dx) + ',' + (cell(y) + dy)) || []) if (hyp(e.x - x, e.y - y) <= JOIN) n++;
+    return n > 2;
+  };
   const out = [];
   pieces.forEach((c, i) => {
     if (used[i]) return;
@@ -304,7 +315,45 @@ function join(pieces) {
       }
       list = list.slice().reverse().map(reversed);
     }
-    out.push({ layer: c.layer, prims: list, closed: shut(), from });
+    out.push({ layer: c.layer, prims: list, closed: shut(), from, crowded });
+  });
+  return out;
+}
+
+/** How far along the primitive a point on it lies, mm. */
+function lengthTo(p, x, y) {
+  if (p.k === 'L') return Math.max(0, Math.min(p.len, ((x - p.ax) * (p.bx - p.ax) + (y - p.ay) * (p.by - p.ay)) / p.len));
+  const w = Math.abs(p.sw), d = norm((Math.atan2(y - p.cy, x - p.cx) - p.a0) * Math.sign(p.sw));
+  return (d > (w + TAU) / 2 ? 0 : Math.min(d, w)) * p.r;                          // just before the start reads as almost a full turn
+}
+/**
+ * Where a closed outline passes through itself: [[x, y]…]. The two sides at a meeting point are compared JOIN before and
+ * after it: they cross when one goes from one side of the other to the other. Touching and turning back is not crossing,
+ * sides that run along each other are left to double-line, and a loop too small for that step counts as joined ends.
+ */
+function selfCrossings(c) {
+  let total = 0;
+  const list = c.prims;
+  for (const p of list) { p.s0 = total; total += p.len; }
+  const spot = (s) => {                                                           // the point s mm round the outline
+    const v = ((s % total) + total) % total;
+    let lo = 0, hi = list.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (list[m].s0 <= v) lo = m; else hi = m - 1; }
+    return at(list[lo], (v - list[lo].s0) / list[lo].len);
+  };
+  const out = [];
+  sweep(list, EPS, (a, b) => {
+    if (out.length >= MAX_PLACES) return;
+    for (const [x, y] of meets(a, b)) {
+      const s = a.s0 + lengthTo(a, x, y), t = b.s0 + lengthTo(b, x, y), gap = Math.abs(s - t);
+      if (Math.min(gap, total - gap) <= 2 * JOIN) continue;                        // neighbours at their joint
+      if (out.some((q) => hyp(q[0] - x, q[1] - y) <= JOIN) || c.crowded?.(x, y)) continue;
+      const way = (u) => { const p = spot(u); return Math.atan2(p.y - y, p.x - x); };
+      const a0 = way(s - JOIN), a1 = way(s + JOIN), b0 = way(t - JOIN), b1 = way(t + JOIN);
+      if ([b0, b1].some((w) => [a0, a1].some((v) => Math.abs(Math.atan2(Math.sin(w - v), Math.cos(w - v))) < ALONG))) continue;
+      const between = (w) => norm(w - a0) < norm(a1 - a0);
+      if (between(b0) !== between(b1)) out.push([x, y]);
+    }
   });
   return out;
 }
@@ -477,6 +526,8 @@ export function cutCheck(input, rules, { layers, thickness } = {}) {
       add({ code: 'open-outline', layer: c.layer, at: [a.ax, a.ay], places: [[a.ax, a.ay], [b.bx, b.by]], box: boxOfPrims(c.prims), value: hyp(a.ax - b.bx, a.ay - b.by), limit: JOIN });
       continue;
     }
+    const over = selfCrossings(c);                        // before the area test: a figure of eight has none
+    if (over.length) add({ code: 'self-cross', layer: c.layer, at: over[0], places: over, box: boxOfPoints(over) });
     c.poly = polygon(c, 0.01);
     if (c.poly.length < 3 || !(Math.abs(area(c.poly)) > 1e-9)) continue;
     c.box = boxOfPrims(c.prims);
