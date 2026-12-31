@@ -66,6 +66,7 @@ const both = (r) => [show(r, 0), show(r, 1)];
 ok(both(clean).join() === '2.25,1000', 'shows what it showed', both(clean));
 ok(both(T.setColWidth(clean, 0, 99)).join() === '2.25,1000' && both(T.insertRows(clean, 5)).join() === '2.25,1000' && both(T.setCell(clean, 0, 0, null, { a: 'ML' })).join() === '2.25,1000' && both(T.setCell(clean, 0, 0, '1,5')).join() === '2.25,1000',
   'a width, a row, an alignment and a cell left as it was change no total', [both(T.setColWidth(clean, 0, 99)), both(T.insertRows(clean, 5)), both(T.setCell(clean, 0, 0, null, { a: 'ML' })), both(T.setCell(clean, 0, 0, '1,5'))]);
+ok(both(T.setCell(clean, 6, 0, '')).join() === '2.25,1000', 'nor does a cell that is emptied', both(T.setCell(clean, 6, 0, '')));
 ok(both(T.setCell(clean, 6, 0, '13')).join() === '3.75,1', 'typing in it reads its commas', both(T.setCell(clean, 6, 0, '13')));
 
 /** A drawing with this table, saved as DWG and opened again. → its record */
@@ -94,7 +95,7 @@ ok(tag('text', '1,5') === '1,5', 'a text tag keeps its text', tag('text', '1,5')
 
 head('the command line');
 const doc = new Doc();
-const host = { cursor: { x: 0, y: 0 }, selection: new Set(), print() {}, prompt() {}, preview() {}, setSelection: (s) => { host.selection = new Set(s); } };
+const said = [], host = { cursor: { x: 0, y: 0 }, selection: new Set(), print: (s) => said.push(s), prompt() {}, preview() {}, setSelection: (s) => { host.selection = new Set(s); } };
 const engine = new Engine(doc, host);
 const type = async (...list) => { for (const x of list) { engine.text(x); await new Promise((r) => setTimeout(r, 0)); } };
 await type('LWEIGHT', '0,35');
@@ -106,6 +107,22 @@ await type('CIRCLE', '0,0', '1.2', 'CIRCLE', '9,0', '1.7', 'QSELECT', 'circle', 
 ok(host.selection.size === 1 && doc.get([...host.selection][0])?.r === 1.7, 'QSELECT radius > 1,5 finds the circle of 1.7 and not the one of 1.2', [...host.selection].map((id) => doc.get(id)?.r));
 const line = [...doc.model.values()].find((e) => e.type === 'line');
 ok(line && [line.x1, line.y1, line.x2, line.y2].join() === '1,5,3,8', 'a point is still x,y', line && [line.x1, line.y1, line.x2, line.y2]);
+// TABLEDIT on a table: type a text in a cell → what the table shows then, and whether the line about its commas came
+const told = strings['tables.edit.commas'];
+const tableEdit = async (record, cell, text) => {
+  const ent = C.addTable(doc, record, { x: 500, y: 0 });
+  host.selection = new Set([ent.id]); said.length = 0;
+  await type('TABLEDIT', cell, text, '');
+  const shown = both(C.tableOf(doc.get(ent.id), doc)).join();
+  doc.change('ERASE', () => doc.remove(ent.id));
+  return [shown, !!told && said.includes(told)];
+};
+let got = await tableEdit(clean, 'A7', '13');
+ok(got.join() === '3.75,1,true', 'an older table that starts to count its commas says so', got);
+got = await tableEdit({ ...T.setCell(T.setCell(table(['1', '2', '3']), 0, 1, '=Sum(A1:A2)'), 1, 1, '=A3*2'), v: 1 }, 'A3', '4');
+ok(got.join() === '3,8,false', 'one without decimal commas says nothing', got);
+got = await tableEdit(T.setCell(T.setCell(rec, 0, 1, '=Sum(A1:A2)'), 1, 1, '=A3*2'), 'A7', '13');
+ok(got.join() === '3.75,1,false', 'nor does a table that counts them already', got);
 
 head('the boxes of the dialogs');
 if (!DC.typedNumber) ok(false, 'decimalcomma.js has no typedNumber: the dialogs read 1,250 as 1.25');
@@ -134,11 +151,11 @@ else {
   class Event_ { constructor(type) { this.type = type; } preventDefault() { this.defaultPrevented = true; } stopImmediatePropagation() { this.stopped = true; } }
   const page = { activeElement: null, defaultView: { Event: Event_, getComputedStyle: () => ({ width: '' }) }, createElement: () => new Input() };
   class Input {
-    #v = ''; #attrs = {}; #on = []; #own = '';
+    #v = ''; #told = ''; #attrs = {}; #on = []; #own = '';   // #told: what the last change (or the page's own code) left, as the browser keeps it
     tagName = 'INPUT'; type = 'number'; dataset = {}; style = { width: '' }; offsetWidth = 0; readOnly = false; ownerDocument = page; min = ''; max = ''; step = ''; required = false;
     seen = [];   // what the app's own code hears: the event and the value it finds
     get value() { return this.#v; }
-    set value(v) { this.#v = String(v); }
+    set value(v) { this.#v = this.#told = String(v); }
     get validationMessage() { return this.#own || (this.type === 'number' && this.#v !== '' && this.max !== '' && Number(this.#v) > Number(this.max) ? 'too large' : ''); }
     setCustomValidity(s) { this.#own = s; }
     stepUp() { this.#v = String(Number(this.#v) + Number(this.step || 1)); }
@@ -152,9 +169,11 @@ else {
     select() {}
     setSelectionRange() {}
     focus() { page.activeElement = this; heard.focusin({ target: this }); }
-    typed(text) { this.value = text; this.dispatchEvent(new Event_('input')); }   // what a person typed: into the box as it then is
-    key(k) { const e = new Event_('keydown'); e.key = k; return this.dispatchEvent(e); }
-    leave() { this.dispatchEvent(new Event_('change')); page.activeElement = null; this.dispatchEvent(new Event_('focusout')); }
+    typed(text) { this.#v = text; this.dispatchEvent(new Event_('input')); }   // what a person typed: into the box as it then is
+    changed() { if (this.#v !== this.#told) { this.#told = this.#v; this.dispatchEvent(new Event_('change')); } }   // the browser's own change: only when typing changed it
+    key(k) { const e = new Event_('keydown'); e.key = k; this.dispatchEvent(e); if (k === 'Enter') this.changed(); return e; }
+    wheel(deltaY) { const e = new Event_('wheel'); e.deltaY = deltaY; return this.dispatchEvent(e); }
+    leave() { this.changed(); page.activeElement = null; this.dispatchEvent(new Event_('blur')); this.dispatchEvent(new Event_('focusout')); }
   }
   const enter = (text, was = '7', set = {}) => { const box = Object.assign(new Input(), set); box.value = was; box.focus(); box.typed(text); const during = [box.type, box.value, box.validationMessage]; box.leave(); return { box, during }; };
   let { box, during } = enter('1,5');
@@ -167,8 +186,16 @@ else {
   ok(box.value === '7' && box.seen.join() === 'input ,input 7', 'the number before it stands again and no change is reported', [box.value, box.seen]);
   ({ box } = enter('')); ok(box.value === '' && box.seen.includes('change '), 'an emptied box is empty, as before', [box.value, box.seen]);
   ({ box, during } = enter('95', '10', { max: '90' })); ok(during[2] === 'too large' && box.value === '95', 'the limits of the box still hold', during);
-  box = new Input(); box.value = '7'; box.focus(); box.key('ArrowUp'); box.key('ArrowUp'); box.key('ArrowDown');
-  ok(box.value === '8' && box.seen.length === 6, 'the arrow keys step it', [box.value, box.seen]);
+  const at7 = () => { const b = new Input(); b.value = '7'; b.focus(); return b; };
+  box = at7(); box.key('ArrowUp'); box.key('ArrowUp'); box.key('ArrowDown'); box.leave();
+  ok(box.value === '8' && box.seen.join() === 'input 8,change 8,input 9,change 9,input 8,change 8', 'the arrow keys step it, each an input and a change', [box.value, box.seen]);
+  box = at7(); box.wheel(-100); box.wheel(-100); ok(box.value === '9' && box.seen.join() === 'input 8,input 9', 'the wheel steps it, with no change yet', [box.value, box.seen]);
+  box.leave(); ok(box.value === '9' && box.seen.slice(2).join() === 'change 9', 'one change tells the turns when the box is left', box.seen);
+  box = at7(); box.wheel(-100); box.key('Enter'); box.leave(); ok(box.seen.join() === 'input 8,change 8', 'or when Enter is pressed, once', box.seen);
+  box = at7(); box.wheel(-100); box.typed('8,5'); box.key('Enter'); box.leave(); ok(box.seen.join() === 'input 8,input 8.5,change 8.5', 'a number typed after a turn is one change', box.seen);
+  box = at7(); box.wheel(-100); box.typed('8,5,5'); box.leave(); ok(box.value === '8' && box.seen.join() === 'input 8,input ,input 8,change 8', 'no number typed after a turn: the turn stands', [box.value, box.seen]);
+  box = new Input(); box.addEventListener('wheel', (e) => { e.preventDefault(); box.value = '0.9'; }); box.value = '1'; box.focus(); box.wheel(100);
+  ok(box.value === '0.9' && !box.seen.length, 'a box with steps of its own (the hatch scale) is stepped once, by them', [box.value, box.seen]);
   box = new Input(); box.dataset.npMode = ''; box.focus(); ok(box.type === 'number', 'a box the number pad is taking stays as it is');
   box = new Input(); box.focus(); box.dataset.npMode = 'decimal'; box.value = '-'; ok(box.value === '-', 'the number pad gets a half-typed entry back', box.value);
   const quiet = {};

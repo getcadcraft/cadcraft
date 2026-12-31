@@ -349,7 +349,7 @@ const copy = (rec) => ({ ...rec, cols: rec.cols.slice(), rows: rec.rows.slice(),
 export function setCell(rec, r, c, text, patch = null) {
   if (!inside(rec, r, c)) return null;
   const a = anchorOf(rec, r, c), out = copy(rec), o = cellObj(out.cells[a.r][a.c]);
-  if (text !== null && text !== undefined && str(text) !== o.s) { o.s = str(text); out.v = 2; }
+  if (text !== null && text !== undefined && str(text) !== o.s) { o.s = str(text); if (o.s) out.v = 2; }
   if (patch) for (const [k, v] of Object.entries(patch)) { if (v === null || v === undefined) delete o[k]; else o[k] = v; }
   out.cells[a.r][a.c] = tidyCell(o);
   return out;

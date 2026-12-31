@@ -13869,6 +13869,7 @@
   "tables.edit.kind": "This row is a:",
   "tables.edit.kinded": "Row {row} changed.",
   "tables.edit.cleared": "{cell} cleared.",
+  "tables.edit.commas": "This older table now reads a decimal comma (1,5 is 1.5), so some of its formulas show other values than before. Undo brings the old ones back.",
   "tables.formula.ok": "{cell} = {value}",
   "tables.formula.cycle": "{cell}: the formula comes back to its own cell, so it has no value.",
   "tables.formula.ref": "{cell}: the formula names a cell outside the table.",

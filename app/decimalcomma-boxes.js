@@ -41,6 +41,7 @@ function numberAsText(el) {
   const d = native(el), inputmode = el.getAttribute('inputmode'), pad = el.getAttribute('data-numpad');
   const width = el.style.width, wide = el.offsetWidth ? el.ownerDocument.defaultView.getComputedStyle(el).width : '';
   let good = d.get.call(el);   // the last number the box held
+  let stepTo = null;           // what the wheel left in it, until a change has told it
   el.type = 'text';
   // the decimal keypad of some phones has no minus: only a box that takes no negative number gets it
   if (inputmode === null && parseFloat(el.min) >= 0) el.setAttribute('inputmode', 'decimal');
@@ -56,16 +57,27 @@ function numberAsText(el) {
   });
   // a form is not sent with what a number box would hold it back for: no number, or one outside the box's limits
   const judge = () => el.setCustomValidity(bad() ? t('props.err.number') : twin(el, number()).validationMessage);
-  const change = (e) => { if (bad()) e.stopImmediatePropagation(); else good = number(); };
-  const step = (e, up) => { e.preventDefault(); d.set.call(el, stepped(el, up)); fire(el, 'input'); fire(el, 'change'); };
-  const key = (e) => {
-    if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || el.readOnly) return;
-    step(e, e.key === 'ArrowUp');
+  const change = (e) => { if (bad()) e.stopImmediatePropagation(); else { good = number(); stepTo = null; } };
+  // as a number box: an arrow key is an input and a change; turns of the wheel are inputs, and one change tells them when the box
+  // is left or Enter is pressed
+  const step = (e, up) => {
+    e.preventDefault();
+    const to = stepped(el, up);
+    if (to === number()) return;   // at its limit
+    d.set.call(el, to); stepTo = d.get.call(el); good = number();
+    fire(el, 'input');
+    if (e.type === 'keydown') fire(el, 'change');
   };
-  const wheel = (e) => { if (e.deltaY && !e.ctrlKey && !el.readOnly && el.ownerDocument.activeElement === el) step(e, e.deltaY < 0); };
+  const settle = () => { if (stepTo !== null && d.get.call(el) === stepTo) fire(el, 'change'); };   // typed in since: the browser's own change comes
+  const key = (e) => {
+    if (e.defaultPrevented) return;
+    if (e.key === 'Enter') settle();
+    else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.altKey && !e.ctrlKey && !e.metaKey && !el.readOnly) step(e, e.key === 'ArrowUp');
+  };
+  const wheel = (e) => { if (!e.defaultPrevented && e.deltaY && !e.ctrlKey && !el.readOnly && el.ownerDocument.activeElement === el) step(e, e.deltaY < 0); };   // a box may step in its own way (hatch-bar.js)
   // as a number box, it takes no letters
   const only = (e) => { const s = e.data ?? e.dataTransfer?.getData('text/plain'); if (s && /[^\d.,eE+\-\s]/.test(s)) e.preventDefault(); };
-  const heard = [['input', judge, true], ['change', change, true], ['keydown', key], ['wheel', wheel], ['beforeinput', only]];
+  const heard = [['input', judge, true], ['change', change, true], ['keydown', key], ['wheel', wheel], ['beforeinput', only], ['blur', settle, true]];
   const leave = () => {
     if (el.ownerDocument.activeElement === el) return;   // the window lost the focus, not the box
     const refused = bad(), v = refused ? good : number();
@@ -81,6 +93,7 @@ function numberAsText(el) {
     el.style.width = width;
     routed.delete(el);
     if (refused) fire(el, 'input');   // a box read while it is typed in hears the number that stands again
+    if (refused && stepTo !== null) fire(el, 'change');   // stepped, then no number typed: the steps stand
   };
   routed.add(el);
   for (const [type, fn, first] of heard) el.addEventListener(type, fn, !!first);

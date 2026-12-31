@@ -25,7 +25,7 @@ import {
   setCell, insertRows, deleteRows, insertCols, deleteCols, setColWidth, setRowHeight, setRowKind, merge, unmerge, setStyle, setData, evaluate, LIMITS,
   parseRange, wholeRange, copyBlock, pasteBlock, pasteBlockWhy, clearBlock, blockText, blockFromRows,
 } from './tables.js';
-import { installTablesHook, addTable, editTable, setTable, tableOf, tablesOf, findTable, cellAtPoint, tableCsv, tableGeo, tableShown } from './tables-cad.js';
+import { installTablesHook, addTable, editTable, setTable, tableOf, tablesOf, findTable, cellAtPoint, tableCsv, tableGeo, tableShown, commasNow } from './tables-cad.js';
 import { cleanStyles, cleanLinks } from './tables-file.js';
 
 const def = commandRegistry.add, opt = commandRegistry.option;
@@ -173,8 +173,10 @@ function pasteCells(c, at, block) {
   if (why) { c.print(t(why === 'merge' ? 'tables.paste.cutsmerge' : why === 'size' ? 'tables.toobig' : 'tables.edit.refused', { cell: name })); return false; }
   const rows = block.cells.length, cols = block.cells[0].length;
   const grew = a.r + rows > tb.rec.rows.length || a.c + cols > tb.rec.cols.length;
-  if (!editTable(c.doc, at.id, (rec) => pasteBlock(rec, a.r, a.c, block, { sizes: tablesKeepSizes() }), 'TABLEDIT')) { c.print(t('tables.toobig')); return false; }
+  const next = editTable(c.doc, at.id, (rec) => pasteBlock(rec, a.r, a.c, block, { sizes: tablesKeepSizes() }), 'TABLEDIT');
+  if (!next) { c.print(t('tables.toobig')); return false; }
   c.print(t(grew ? 'tables.paste.cells.grew' : 'tables.paste.cells.done', { rows, cols, cell: name }));
+  if (commasNow(c.doc, tb.rec, next)) c.print(t('tables.edit.commas'));
   return true;
 }
 
@@ -244,6 +246,7 @@ async function editCellText(c, at) {
   const rec = tableOf(next, c.doc), ev = evaluate(rec), bad = ev.errors.find((x) => x.r === at.r && x.c === at.c);
   if (bad) c.print(t('tables.formula.' + (['cycle', 'ref', 'value', 'div'].includes(bad.error) ? bad.error : 'syntax'), { cell: name }));
   else if (String(text).startsWith('=')) c.print(t('tables.formula.ok', { cell: name, value: ev.text[at.r][at.c] }));
+  if (commasNow(c.doc, tb.rec, next)) c.print(t('tables.edit.commas'));
   return onward();
 }
 /** The cell after (Tab) or before (Shift+Tab) this one, row by row; null at the table's end. */
@@ -504,14 +507,16 @@ def('DATALINKUPDATE', ['DLU'], async (c) => {
   if (!f) return;
   const rows = rowsFromText(c, f.text);
   if (!rows) return;
-  let n = 0;
+  let n = 0, commas = false;
   doc.change('DATALINKUPDATE', () => {
     for (const tb of linkedTables(doc, link.name)) {
       // a table made from the file has its header as the first data row: the whole file refills what is under the title
       const next = setData(tb.rec, rows);
-      if (next && setTable(doc, tb.ent.id, next, 'DATALINKUPDATE')) n++;
+      const ent = next && setTable(doc, tb.ent.id, next, 'DATALINKUPDATE');
+      if (ent) { n++; if (commasNow(doc, tb.rec, ent)) commas = true; }
     }
     doc.setMeta({ dataLinks: linksOf(doc).map((l) => (l.name === link.name ? { ...l, file: f.name, at: new Date().toISOString(), rows: rows.length, cols: Math.max(...rows.map((r) => r.length)) } : l)) });
   });
   c.print(t('tables.link.updated', { name: link.name, n, rows: rows.length }));
+  if (commas) c.print(t('tables.edit.commas'));
 }, { noRepeat: true, keepSelection: true, help: () => t('tables.link.update.help') });

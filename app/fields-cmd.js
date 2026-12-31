@@ -15,7 +15,7 @@ import { attrRows } from './attrs.js';
 import { code, evaluate, hasFields, OBJECT_PROPS, DATE_DEFAULT, ERR } from './fields.js';
 import { fieldOf, attrFieldsOf, contextOf, setTextField, setAttrField, updateFields, objectInfo, propsOf, keyOf } from './fields-cad.js';
 import { cleanCustom, cleanFieldEval } from './tables-file.js';
-import { tableOf, cellAtPoint, editTable } from './tables-cad.js';
+import { tableOf, cellAtPoint, editTable, commasNow } from './tables-cad.js';
 import { setCell, cellText, cellName } from './tables.js';
 
 const def = commandRegistry.add, opt = commandRegistry.option;
@@ -109,8 +109,9 @@ def('FIELD', [], async (c) => {
     const cell = cellAtPoint(doc, e, pick.point);
     if (!cell) { c.print(t('tables.edit.nocell')); return; }
     const old = cellText(rec.cells[cell.r][cell.c]);
-    editTable(doc, e.id, (r) => setCell(r, cell.r, cell.c, old ? old + ' ' + cd : cd), 'FIELD');
+    const next = editTable(doc, e.id, (r) => setCell(r, cell.r, cell.c, old ? old + ' ' + cd : cd), 'FIELD');
     c.print(t('fields.made.cell', { cell: cellName(cell.r, cell.c), code: cd }));
+    if (next && commasNow(doc, rec, next)) c.print(t('tables.edit.commas'));
     return;
   }
   if (e.type === 'insert') {
