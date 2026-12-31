@@ -563,6 +563,42 @@ export function trueProfile(e) {
   const shut = { ...e, closed: true }, at = geometricCentre(shut);
   return at && { area: entityArea(shut).area, x: at.x, y: at.y };
 }
+/** A polyline's sides: half the angle each turns by (0 = straight), its direction at both ends, and the corner after it. */
+function sidesOf(e, closed) {
+  const n = e.pts.length, out = [];
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const a = e.pts[i], b = e.pts[(i + 1) % n];
+    if (Math.hypot(b.x - a.x, b.y - a.y) < 1e-9) continue;
+    const half = 2 * Math.atan(a.b || 0), at = Math.atan2(b.y - a.y, b.x - a.x);
+    out.push({ half, from: at - half, to: at + half, corner: 0 });
+  }
+  out.forEach((s, i) => { const next = out[i + 1] || (closed && out[0]); if (next) s.corner = Math.atan2(Math.sin(next.from - s.to), Math.cos(next.from - s.to)); });
+  return out;
+}
+/** Does an arc of these sides meet its neighbour at a corner? Mitered there, a solid is not measured by the rules below. */
+const arcAtCorner = (sides) => sides.some((s, i) => Math.abs(s.corner) > 1e-4 && (s.half || sides[(i + 1) % sides.length].half));
+/** Has an outline or a path curves in it, which a solid made from it follows with flat steps? */
+export const hasCurve = (e) => (e.type === 'poly' ? e.pts.some((p) => p.b) : e.type !== 'line');
+/**
+ * An outline as its curves give it (drawing units) → {area, perimeter, turn}, or null: not one trueProfile knows. Moved inward by d,
+ * corners mitered, it holds area − perimeter·d + turn·d²: an arc adds half the angle it turns by, a corner the tangent of half its
+ * angle. turn = null: an arc meets its neighbour at a corner, where that does not hold.
+ */
+export function curveOutline(e) {
+  const p = trueProfile(e);
+  if (!p) return null;
+  const { perimeter } = entityArea(e.type === 'poly' ? { ...e, closed: true } : e);
+  if (e.type !== 'poly') return { area: p.area, perimeter, turn: Math.PI };
+  const sides = sidesOf(e, true), all = sides.reduce((s, x) => s + 2 * x.half + x.corner, 0);   // ±2π: which way round it runs
+  return { area: p.area, perimeter, turn: arcAtCorner(sides) ? null : sides.reduce((s, x) => s + x.half + Math.tan(x.corner / 2), 0) * Math.sign(all) };
+}
+/** How long a sweep's path is along its curves (drawing units); null: not known, or an arc in it meets its neighbour at a corner. */
+export function curveLength(e) {
+  if (e.ext) return null;
+  if (e.type === 'line') return Math.hypot(e.x2 - e.x1, e.y2 - e.y1);
+  if (e.type === 'arc') return prims(e, null).reduce((s, q) => s + q.r * (q.a1 - q.a0), 0);
+  return e.type === 'poly' && arcAtCorner(sidesOf(e, e.closed)) ? null : entityArea(e)?.perimeter ?? null;
+}
 
 /** One solid: a ring (meters, [x, y]) on the plane z = z0, pushed up by h (down when negative). → instance id. */
 export function makePrism(model, ring, z0, h, name = 'Extrusion', circle = false) {

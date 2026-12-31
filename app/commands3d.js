@@ -22,9 +22,9 @@
  */
 
 import { mmul } from './m3d/vec.js';   // MW.1528
-import { outline2d, trueProfile, makePrism, makeBox, makeCylinder, makeWedge, solidsOf, STYLES } from './model3d.js';
+import { outline2d, trueProfile, curveOutline, curveLength, hasCurve, makePrism, makeBox, makeCylinder, makeWedge, solidsOf, STYLES } from './model3d.js';
 import { t } from './i18n.js';
-import { makeTapered, makeRevolved, makeSwept } from './shapes3d.js';
+import { makeTapered, makeRevolved, makeSwept, leanVolume, keepVolume } from './shapes3d.js';
 import * as G from './geom.js';
 import { installSolid } from './solid-cmd.js';
 import { hooks as boundaryCutHooks } from './boundarycut.js';
@@ -57,10 +57,11 @@ async function need3d(c) {
   c.print(t('cmd3d.needs_3d_tab_which'));
   return null;
 }
-function volumeText(m3, iids) {
+/** facets: one of them has curves that are only in it as flat steps. */
+function volumeText(m3, iids, facets = false) {
   const k = m3.k, s = solidsOf(m3).filter((x) => iids.includes(x.iid));
   const v = s.reduce((a, x) => a + (x.volume || 0), 0) / (k * k * k);
-  return t(s.some((x) => x.curve) ? 'cmd3d.volume.curve' : 'cmd3d.volume', { n: Number(num(v)), v: num(v) });
+  return t(!facets && s.some((x) => x.curve) ? 'cmd3d.volume.curve' : 'cmd3d.volume', { n: Number(num(v)), v: num(v) });
 }
 
 import { stylesOf, findStyle, userKey, setCurrent } from './vstyles.js';
@@ -118,7 +119,7 @@ export function install3d(def, opt, lookup) {
       const e = c.doc.get(id);
       if (!e) continue;
       const o = outline2d(e);
-      if (o.error) c.print(o.error); else shapes.push({ id, ring: o.pts, circle: e.type === 'circle' });
+      if (o.error) c.print(o.error); else shapes.push({ id, ring: o.pts, circle: e.type === 'circle', e });
     }
     if (!shapes.length) { c.print(t('cmd3d.extrude.nothing_extrude_pick_closed')); return; }
     if (!c.doc.inModel) { c.print(t('cmd3d.extrude.extrude_works_model_model')); return; }
@@ -138,18 +139,23 @@ export function install3d(def, opt, lookup) {
       h = v; break;
     }
     const m3 = c.doc.model3d, k = m3.k;
-    const made = [], failed = [];
+    const made = [], failed = [], lean = taper * Math.PI / 180;
     c.doc.change('EXTRUDE', () => {
       m3.change('Extrude', (m) => {
         for (const s of shapes) {
           const ring = s.ring.map(([x, y]) => [x * k, y * k]);
-          try { made.push({ id: s.id, iid: taper ? makeTapered(m, ring, 0, h * k, taper * Math.PI / 180) : makePrism(m, ring, 0, h * k, 'Extrusion', s.circle) }); } catch (err) { failed.push(err.message); }
+          let iid, v = null;
+          try { iid = taper ? makeTapered(m, ring, 0, h * k, lean) : makePrism(m, ring, 0, h * k, 'Extrusion', s.circle); } catch (err) { failed.push(err.message); continue; }
+          const curved = hasCurve(s.e) && !(s.circle && !taper);   // a circle straight up keeps its circles, and its volume with them
+          if (curved) { const o = curveOutline(s.e); v = o && leanVolume(o, h, lean); }
+          if (v) keepVolume(m, iid, v * k ** 3);
+          made.push({ id: s.id, iid, facets: curved && !v });
         }
       });
       if (del) for (const s of made) c.doc.remove(s.id);
     });
     for (const f of [...new Set(failed)]) c.print(f);
-    if (made.length) c.print([t('cmd3d.extrude.made', { n: made.length, h: num(h), vol: volumeText(m3, made.map((s) => s.iid)) }), del ? t('cmd3d.extrude.deleted_2d') : '', in3d(c) ? '' : t('cmd3d.open_3d_tab', { n: made.length })].filter(Boolean).join(' '));
+    if (made.length) c.print([t('cmd3d.extrude.made', { n: made.length, h: num(h), vol: volumeText(m3, made.map((s) => s.iid), made.some((s) => s.facets)) }), del ? t('cmd3d.extrude.deleted_2d') : '', in3d(c) ? '' : t('cmd3d.open_3d_tab', { n: made.length })].filter(Boolean).join(' '));
   }, { help: t('cmd3d.extrude.extrude_closed_2d_objects') });
 
   // ---- 0.4 C13: SWEEP (and EXTRUDE Path), REVOLVE — shapes3d.js ----
@@ -187,7 +193,7 @@ export function install3d(def, opt, lookup) {
       const pick = await c.entity(t('cmd.sweep.path'), { none: true });
       if (!pick) return;
       path = pathOf(c.doc.get(pick.id));
-      if (path) { pid = pick.id; break; }
+      if (path) { pid = pick.id; path.e = c.doc.get(pid); break; }
       c.print(t('cmd.sweep.notpath'));
     }
     const m3 = c.doc.model3d, k = m3.k;
@@ -196,13 +202,19 @@ export function install3d(def, opt, lookup) {
       m3.change('Sweep', (m) => {
         for (const s of shapes) {
           if (s.id === pid) continue;
-          try { made.push({ id: s.id, iid: makeSwept(m, s.ring.map(([x, y]) => [x * k, y * k]), path.pts.map(([x, y]) => [x * k, y * k]), path.closed) }); } catch (err) { failed.push(err.message); }
+          let iid, v = null;
+          try { iid = makeSwept(m, s.ring.map(([x, y]) => [x * k, y * k]), path.pts.map(([x, y]) => [x * k, y * k]), path.closed); } catch (err) { failed.push(err.message); continue; }
+          // the middle of the profile runs along the path: its area × the path's length, round the bends and at mitered corners too
+          const curved = hasCurve(s.e) || hasCurve(path.e);
+          if (curved) v = (trueProfile(s.e)?.area ?? 0) * (curveLength(path.e) ?? 0);
+          if (v) keepVolume(m, iid, v * k ** 3);
+          made.push({ id: s.id, iid, facets: curved && !v });
         }
       });
       if (del) for (const s of made) c.doc.remove(s.id);
     });
     for (const f of [...new Set(failed)]) c.print(f);
-    if (made.length) c.print(t('cmd.sweep.done', { n: made.length, volume: volumeText(m3, made.map((s) => s.iid)) }) + (in3d(c) ? '' : ' ' + t('cmd.shape3d.see')));
+    if (made.length) c.print(t('cmd.sweep.done', { n: made.length, volume: volumeText(m3, made.map((s) => s.iid), made.some((s) => s.facets)) }) + (in3d(c) ? '' : ' ' + t('cmd.shape3d.see')));
   }
   def('SWEEP', [], async (c) => {
     const shapes = await closedShapes(c, t('cmd.sweep.select'));

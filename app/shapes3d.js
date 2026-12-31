@@ -11,6 +11,8 @@
  *                                             2π = all the way round, no more), 48 steps a turn; the ring may touch the axis,
  *                                             not cross it. Its volume is the true one, not the steps' (profile = {area, x, y},
  *                                             the shape's curves, when the ring only follows them with chords)
+ *   leanVolume(outline, h, angle)           → the volume of an extrusion from the outline's curves (curveOutline, model3d.js); null: not known
+ *   keepVolume(model, iid, v)               a solid's volume from its true curves, kept with it: its flat steps measure small
  *   makeSwept(model, ring, path, closed)    → instance id: the ring stood up across the path (its x across, y up, its
  *                                             centroid on the path), corners mitered; path = [[x, y], …], closed = a loop
  * Each throws Error with a plain message when the shape cannot be made, and leaves the model as it was.
@@ -62,6 +64,18 @@ function place(model, polys, origin, name, what) {
   return model.place(model.root, d.id, translation(origin));
 }
 
+/** The flat steps of a curve measure small, so the true volume (m³) is kept with the shape (curves/round.js; a moved corner drops it). */
+export function keepVolume(model, iid, v) {
+  const def = model.def(model.root.insts.get(iid).def);
+  def.exactCut = { v, sig: shapeSig(def) };
+}
+/** The areas of the outline {area, perimeter, turn}, moved inward evenly up to h·tan(angle) at height h, summed over the height. */
+export function leanVolume({ area, perimeter, turn }, h, angle = 0) {
+  const H = Math.abs(h), d = H * Math.tan(angle);
+  if (!d) return area * H;
+  return turn === null ? null : H * (area - perimeter * d / 2 + turn * d * d / 3);
+}
+
 export function makeTapered(model, ring, z0, h, angle, name = 'Extrusion') {
   if (!(Math.abs(h) > 1e-6)) throw new Error(t('cmd.shape3d.height'));
   if (!(Math.abs(angle) < Math.PI / 2 - 1e-3)) throw new Error(t('cmd.shape3d.taper.range'));
@@ -102,7 +116,6 @@ export function makeRevolved(model, ring, a, b, angle = TAU, name = 'Revolution'
   }
   if (!full) { polys.push(rings[0].slice().reverse()); polys.push(rings[rings.length - 1]); }
   const iid = place(model, polys, [a[0], a[1], 0], name, t('cmd.shape3d.what.revolve'));
-  // The flat steps measure small, so the true volume is kept with the shape (curves/round.js; a moved corner drops it).
   // Pappus: the angle × the profile's first moment about the axis, its area × how far its centre is from it.
   let moment = 0;
   if (profile) moment = profile.area * (u[0] * (profile.y - a[1]) - u[1] * (profile.x - a[0]));
@@ -110,8 +123,7 @@ export function makeRevolved(model, ring, a, b, angle = TAU, name = 'Revolution'
     const j = (i + 1) % r.length;
     moment += ((r[i][0] - a[0]) * (r[j][1] - a[1]) - (r[j][0] - a[0]) * (r[i][1] - a[1])) * (side[i] + side[j]) / 6;
   }
-  const def = model.def(model.root.insts.get(iid).def);
-  def.exactCut = { v: Math.abs(angle * moment), sig: shapeSig(def) };
+  keepVolume(model, iid, Math.abs(angle * moment));
   return iid;
 }
 

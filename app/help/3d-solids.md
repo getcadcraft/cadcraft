@@ -25,6 +25,8 @@ Closed polylines (arcs included), rectangles, polygons, circles and ellipses ext
 
 At the height prompt, `T` (Taper angle) asks for an angle in degrees: the sides lean in by it, so the top is smaller (a negative angle makes it larger); an angle too steep for the shape is refused. `P` (Path) sweeps the shapes along a path instead (see below).
 
+The solid is drawn with flat steps where the shape has arcs or is a circle or an ellipse, but the volume in the history is worked out from the curves, with a taper too, and the history says "from the true curves". The same goes for {{cmd:SWEEP}}. Where an arc meets the next side at a corner, a taper, or a path with such a corner, gives the volume of the flat steps, without those words.
+
 ## Revolve and sweep
 
 - {{cmd:REVOLVE}} (`REV`, or {{ui:More}} › {{ui:Revolve about an axis}}): select closed shapes, press {{key:Enter}}, then click the two ends of the axis (or type `X` or `Y` for the drawing's axis through 0,0), then type an angle or press {{key:Enter}} for all the way round. The shape turns about the axis and stands up out of the ground: draw half a vase's outline beside a line, revolve it about the line. The shape may touch the axis but not cross it. A full turn has 48 steps.
