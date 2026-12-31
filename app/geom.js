@@ -976,12 +976,15 @@ function blockBox(blk, blocks, depth) {
     if (hit.deps.every(([n, o]) => blocks.get(n) === o && blockBox(o, blocks, depth + 1))) { hit.gen = gen; return hit; }
   }
   const deps = [], boxes = [], all = emptyBounds(), extBoxes = [], ext = emptyBounds();
+  let open = false;   // holds a construction line (also in a block inside it): its box does not say how far it reaches
   for (const c of blk.entities) {
     let b, eb;
+    if (UNBOUNDED.has(c.type)) open = true;
     if (c.type === 'insert') {
       const nb = blocks.get(c.block);
       if (nb) deps.push([c.block, nb]);
       const inner = nb && !nb.bp ? blockBox(nb, blocks, depth + 1) : null;
+      if (nb && (!inner || inner.open)) open = true;
       if (inner) {
         const mm = insertMatrix(c, nb);
         const moved = (ib) => {
@@ -1002,7 +1005,7 @@ function blockBox(blk, blocks, depth) {
     if (validBounds(eb)) { growPt(ext, eb.minX, eb.minY); growPt(ext, eb.maxX, eb.maxY); }
   }
   if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) { primBounds(p, all); primBounds(p, ext); }
-  const out = { ents: blk.entities, n: blk.entities.length, blocks, deps, boxes, all, extBoxes, ext, gen: blocks?.gen };
+  const out = { ents: blk.entities, n: blk.entities.length, blocks, deps, boxes, all, extBoxes, ext, open, gen: blocks?.gen };
   blockBoxes.set(blk, out);
   return out;
 }
@@ -1533,18 +1536,83 @@ function offsetPoly(e, d, side) {
 // ---------------------------------------------------------------------------
 // Trim and extend
 
+/** How far off a prim intersect() still takes a point as on it. */
+const primSlack = (p) => (p.k === 'L' ? 1e-7 + 1e-9 * primLength(p) : 1e-7 * Math.max(1, p.r));
+const boxesMeet = (a, b, pad = 0) => a.maxX >= b.minX - pad && a.minX <= b.maxX + pad && a.maxY >= b.minY - pad && a.minY <= b.maxY + pad;
+/** The box of a box moved by m. */
+function movedBox(b, m) {
+  const out = emptyBounds();
+  for (const [x, y] of [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]]) { const q = mApply(m, { x, y }); growPt(out, q.x, q.y); }
+  return out;
+}
+
+/**
+ * Which boxes these prims can cross: { parts: [{ p, b, d }], meets(box, pad) }. A straight prim is tested itself, not by its box, so a long
+ * diagonal does not reach the whole square round it. Of a long polyline, runs of neighbouring segments are tested by their boxes.
+ */
+function reachOf(list) {
+  const all = emptyBounds();
+  let slack = 0;
+  const parts = list.map((p) => { const b = primBounds(p), d = primSlack(p); growPt(all, b.minX, b.minY); growPt(all, b.maxX, b.maxY); if (d > slack) slack = d; return { p, b, d }; });
+  const on = ({ p, b, d }, box, pad) => {
+    if (!boxesMeet(b, box, d + pad)) return false;
+    if (p.k !== 'L') return true;
+    const r = clipInfinite({ x: p.x1, y: p.y1 }, { x: p.x2 - p.x1, y: p.y2 - p.y1 }, { minX: box.minX - d - pad, minY: box.minY - d - pad, maxX: box.maxX + d + pad, maxY: box.maxY + d + pad });
+    return primLength(p) < EPS || (!!r && r[0] <= 1 + 1e-6 && r[1] >= -1e-6);
+  };
+  const per = Math.ceil(parts.length / 32), groups = [];
+  for (let i = 0; per > 1 && i < parts.length; i += per) { const g = emptyBounds(); for (const { b } of parts.slice(i, i + per)) { growPt(g, b.minX, b.minY); growPt(g, b.maxX, b.maxY); } groups.push(g); }
+  return { parts, meets: (box, pad = 0) => boxesMeet(all, box, slack + pad) && (per > 1 ? groups.some((g) => boxesMeet(g, box, slack + pad)) : parts.some((q) => on(q, box, pad))) };
+}
+
+/** Can e reach past its box? A construction line, or a block reference that holds one. */
+export function endless(e, blocks) {
+  if (e.type !== 'insert') return UNBOUNDED.has(e.type);
+  const blk = blocks?.get(e.block);
+  return !!blk && (blockBox(blk, blocks, 0)?.open ?? true);
+}
+/**
+ * The prims of e that can reach what `meets` tests for: of a block reference only the parts whose box does (the same prims prims() makes for
+ * them, in the same order); everything else as prims() has it. TRIM and EXTEND look for cutting edges while the pointer moves, and a plan
+ * placed as one block can hold a hundred thousand objects of which the line under the pointer crosses ten.
+ */
+function primsReached(e, blocks, meets, depth = 0) {
+  if (e.type !== 'insert') return prims(e, blocks, depth);
+  if (e.ext) e = shadowOf(e);
+  const blk = blocks?.get(e.block), box = blk && depth <= 16 ? blockBox(blk, blocks, 0) : null;
+  if (!box) return prims(e, blocks, depth);
+  const m = insertMatrix(e, blk), inner = (b, pad = 0) => meets(movedBox(pad ? { minX: b.minX - pad, minY: b.minY - pad, maxX: b.maxX + pad, maxY: b.maxY + pad } : b, m)), out = [];
+  blk.entities.forEach((c, i) => {
+    const b = box.extBoxes[i];
+    if (endless(c, blocks) || !validBounds(b) || inner(b, c.type === 'arc' ? 1e-7 * c.r : 0)) for (const p of primsReached(c, blocks, inner, depth + 1)) out.push(...txPrim(p, m));
+  });
+  if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) out.push(...txPrim(p, m));
+  for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const q of txPrim(p, m)) out.push({ ...q, box: true });
+  return out;
+}
+
+/** Can an object with this box hold a cutting edge of e (trimSplit)? A test for the objects round it, before their geometry is looked at. */
+export function trimReach(e) { return reachOf(e.type === 'poly' ? polyPrims(e) : prims(e)).meets; }
+
 /** Parameter along the whole entity: poly → segment index + local t; circle/arc → fraction of sweep. */
 function entityParams(e, cutters, blocks, edgeExtend = false) {
   const own = e.type === 'poly' ? polyPrims(e) : prims(e);
-  const ts = [];
-  own.forEach((p, i) => {
+  const ts = [], reach = reachOf(own);
+  for (const c of cutters) {
     // EDGEMODE 1: a cutting line or arc counts as the whole line or circle it lies on
-    for (const c of cutters) for (const q of prims(c, blocks)) for (const x of intersect(p, q, false, edgeExtend && (c.type === 'line' || c.type === 'arc'))) {
-      let t = primParam(p, x);
-      if (p.rev) t = 1 - t;
-      ts.push((e.type === 'poly' ? i : 0) + t);
+    const whole = edgeExtend && (c.type === 'line' || c.type === 'arc');
+    for (const q of whole ? prims(c, blocks) : primsReached(c, blocks, reach.meets)) {
+      const qb = whole ? null : primBounds(q), qd = whole ? 0 : primSlack(q);
+      reach.parts.forEach(({ p, b, d }, i) => {
+        if (qb && !boxesMeet(b, qb, d + qd)) return;
+        for (const x of intersect(p, q, false, whole)) {
+          let t = primParam(p, x);
+          if (p.rev) t = 1 - t;
+          ts.push((e.type === 'poly' ? i : 0) + t);
+        }
+      });
     }
-  });
+  }
   if (UNBOUNDED.has(e.type)) {   // a stand-in segment 2·FAR long: rounding t would move a cut by metres; keep it exact
     const u = ts.sort((a, b) => a - b).filter((t, i, l) => !i || t - l[i - 1] > 1e-15);
     return { own, ts: u };
@@ -1756,12 +1824,33 @@ export function extensionPart(old, nu) {
   return null;
 }
 
+/** Does EXTEND move the start of e (its end otherwise)? The end nearest `pick`. */
+export function extendsStart(e, pick) {
+  if (e.type === 'arc') { const [a0, a1] = arcRange(e.a0, e.a1), c = { x: e.cx, y: e.cy }; return dist(pick, polar(c, a0, e.r)) < dist(pick, polar(c, a1, e.r)); }
+  const [a, b] = e.type === 'poly' ? [e.pts[0], e.pts[e.pts.length - 1]] : [{ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }];
+  return dist(pick, a) < dist(pick, b);
+}
+/** Where the end of e nearest `pick` can grow to: a ray from the end of a line or of a polyline's last straight segment, an arc's whole circle; null = EXTEND does not move it. */
+function extendPath(e, pick) {
+  const ray = (a, b) => { const L = dist(a, b); return L < EPS ? null : { k: 'L', x1: b.x, y1: b.y, x2: b.x + (b.x - a.x) / L * FAR, y2: b.y + (b.y - a.y) / L * FAR }; };
+  if (e.type === 'line') { const a = { x: e.x1, y: e.y1 }, b = { x: e.x2, y: e.y2 }; return extendsStart(e, pick) ? ray(b, a) : ray(a, b); }
+  if (e.type === 'arc') return { k: 'A', cx: e.cx, cy: e.cy, r: e.r, a0: 0, a1: TAU, full: true };
+  if (e.type === 'poly' && !e.closed && e.pts.length >= 2) { const n = e.pts.length; return extendsStart(e, pick) ? ray(e.pts[1], e.pts[0]) : ray(e.pts[n - 2], e.pts[n - 1]); }
+  return null;
+}
+/** Can an object with this box be a boundary for EXTEND at the end of e nearest `pick`? */
+export function extendReach(e, pick) { const p = extendPath(e, pick); return p ? reachOf([p]).meets : () => false; }
+
 /** Extend the end of e nearest `pick` to the closest boundary. Returns the new entity or null. */
 export function extendEntity(e, boundaries, pick, blocks, { edgeExtend = false } = {}) {
+  const meets = extendReach(e, pick);
   // EDGEMODE 1: a boundary line or arc counts as the whole line or circle it lies on
-  const bps = boundaries.filter((b) => b !== e && (b.id === undefined || b.id !== e.id)).flatMap((b) => prims(b, blocks).map((q) => ({ q, ext: edgeExtend && (b.type === 'line' || b.type === 'arc') })));
+  const bps = e.type === 'poly' ? [] : boundaries.filter((b) => b !== e && (b.id === undefined || b.id !== e.id)).flatMap((b) => {   // a polyline: its last segment asks for itself
+    const ext = edgeExtend && (b.type === 'line' || b.type === 'arc');
+    return (ext ? prims(b, blocks) : primsReached(b, blocks, meets)).map((q) => ({ q, ext }));
+  });
   if (e.type === 'line') {
-    const atStart = dist(pick, { x: e.x1, y: e.y1 }) < dist(pick, { x: e.x2, y: e.y2 });
+    const atStart = extendsStart(e, pick);
     const from = atStart ? { x: e.x2, y: e.y2 } : { x: e.x1, y: e.y1 }, to = atStart ? { x: e.x1, y: e.y1 } : { x: e.x2, y: e.y2 };
     const L = dist(from, to); if (L < EPS) return null;
     const ray = { k: 'L', x1: from.x, y1: from.y, x2: to.x, y2: to.y };
@@ -1776,7 +1865,7 @@ export function extendEntity(e, boundaries, pick, blocks, { edgeExtend = false }
   if (e.type === 'arc') {
     const [a0, a1] = arcRange(e.a0, e.a1);
     const c = { x: e.cx, y: e.cy };
-    const atStart = dist(pick, polar(c, a0, e.r)) < dist(pick, polar(c, a1, e.r));
+    const atStart = extendsStart(e, pick);
     const full = { k: 'A', cx: e.cx, cy: e.cy, r: e.r, a0: 0, a1: TAU, full: true };
     let best = null;
     for (const { q, ext } of bps) for (const x of intersect(full, q, true, ext)) {
@@ -1789,7 +1878,7 @@ export function extendEntity(e, boundaries, pick, blocks, { edgeExtend = false }
   }
   if (e.type === 'poly' && !e.closed && e.pts.length >= 2) {
     const n = e.pts.length;
-    const atStart = dist(pick, e.pts[0]) < dist(pick, e.pts[n - 1]);
+    const atStart = extendsStart(e, pick);
     const [p, q] = atStart ? [e.pts[1], e.pts[0]] : [e.pts[n - 2], e.pts[n - 1]];
     if (Math.abs((atStart ? e.pts[0].b : e.pts[n - 2].b) || 0) > 1e-12) return null;   // arc ends: not yet
     const tmp = extendEntity({ type: 'line', x1: p.x, y1: p.y, x2: q.x, y2: q.y }, boundaries, q, blocks, { edgeExtend });
