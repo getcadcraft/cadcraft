@@ -484,6 +484,7 @@ export function createLive(doc, opts = {}) {
       const ops = stepOps(step);
       if (!ops.length) return;          // only the block editor's own space, or nothing that travels
       step.live = true;
+      step.label = engine()?.stepName || step.label;   // the command that makes it, which names its steps only when it ends (commands.js run)
       client.localChange({ label: step.label || '', ops, inverse: stepOps(step, true) });
     },
     /** doc.undo() / redo(): undefined = let the Doc do it (its own local step, or an undo inside a command). */

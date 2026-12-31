@@ -146,6 +146,7 @@ export class Engine {
     this.host = host;
     this.waiting = null;       // { kind, prompt, opts, resolve, reject }
     this.running = null;       // command name
+    this.stepName = null;      // what Undo will call the steps it makes (a pointer tool: null, they keep their own names)
     this.done = Promise.resolve();
     this.last = null;          // last command, for Enter-to-repeat
     this.lastPoint = null;     // for @ input
@@ -170,6 +171,7 @@ export class Engine {
     this.fromScript = fromScript;
     if (!cmd.noRepeat) this.last = cmd.name;
     this.running = cmd.name;
+    this.stepName = cmd.tool || cmd.noSquash ? null : cmd.name;   // its steps get this name when they are folded into one below; a live session sends each at once (live.js)
     this.rawReset();   // MW.411
     this.invoked = String(name).toUpperCase();   // as typed: -HATCH is the command line only, HATCH opens its panel
     this.host.onCommand?.(cmd.name);
@@ -193,7 +195,7 @@ export class Engine {
         this.waiting = null; this.chain = null; this.base = null; this.previewFn = null; this.host.preview([]);
         await this.reactHook.after(cmd, outcome, mark);
       }
-      this.running = null;
+      this.running = this.stepName = null;
       this.waiting = null;
       this.rawReset();           // MW.411
       this.chain = null;         // the points a running LINE/PLINE has so far (EG.54)
