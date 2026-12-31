@@ -5,14 +5,15 @@
  * its handle references pointed at the written dimension and objects. No DOM.
  *
  *   readAssoc(db)                 → { tag(entity, one) } called once per converted object on opening
- *   assocSave(objects, version, tagged) → { apply(entity, out), isNote(entity), finish(model) → { kept, dropped } } for one Save
+ *   assocSave(objects, version, spaces) → { apply(entity, out), isNote(entity), finish(model) → { kept, dropped } } for one Save
  *
  * A dimension keeps its association only while the dimension and every object it measures are as they were opened (moving
  * them in CadCraft would leave the other program's record wrong) and the file is saved in a version that holds the data
  * (R2000–R2004 among themselves, R2007 on among themselves).
  *
  * A leader's link to its note (#94) goes the same way, in blocks too: while the leader and the note are both as they were opened
- * the written leader names the written note, and the note the leader; else the leader is written without a note.
+ * the written leader names the written note, and the note the leader; else the leader is written without a note. Both have to be in
+ * the same space or block: a drawing brought in as a block can hold the same handles.
  */
 import { keptLeader } from './dwg-keep.js';
 import { rawUsable } from './dwg/raw-usable.js';   // PERF.51: not the writers
@@ -22,8 +23,8 @@ const SKIP = new Set(['id', 'key', 'layer', 'color', 'lt', 'lw', 'lts', 'tr', 'x
 /** What an object is and where: layer, colour and the like may change without breaking a measurement. */
 const fp = (o, keys = Object.keys(o).filter((k) => k[0] !== '_' && !SKIP.has(k)).sort()) => JSON.stringify(keys.map((k) => [k, o[k]]),
   (k, v) => (typeof v === 'number' && Number.isFinite(v) ? +v.toPrecision(11) : v));
-/** A block reference that is a leader's note: only its place counts (its attributes, clip and state are read after it is tagged). */
-const at = (o) => fp(o, ['block', 'x', 'y', 'z', 'sx', 'sy', 'sz', 'rot']);
+/** A leader's note that came as a list: of a block reference only its place counts (its attributes, clip and state are read after it is tagged). */
+const at = (o) => (o.type === 'insert' ? fp(o, ['block', 'x', 'y', 'z', 'sx', 'sy', 'sz', 'rot']) : fp(o));
 
 export function readAssoc(db) {
   const objs = db.objects || [];
@@ -57,7 +58,7 @@ export function readAssoc(db) {
 /** LEADER's annotation type → what the note must be written as. */
 const NOTE = { 0: 'MTEXT', 1: 'TOLERANCE', 2: 'INSERT' };
 
-export function assocSave(entities, version, tagged = []) {
+export function assocSave(entities, version, spaces = []) {
   const src = new Map();   // source handle → the first object still as it was opened
   for (const e of entities) if (e._srcH && !src.has(e._srcH) && fp(e) === e._srcFp) src.set(e._srcH, e);
   const plan = new Map();  // object → { handle, extDict?, reactors: [] }
@@ -73,30 +74,34 @@ export function assocSave(entities, version, tagged = []) {
     for (const h of d.refs) { const p = part(src.get(h)); if (!p.reactors.includes(a)) p.reactors.push(a); }
     use.push({ e, d });
   }
-  const here = new Map(), links = new Map(), notes = new Set(), wrote = new Map();   // links: leader → its note
-  for (const e of tagged) if (!here.has(e._srcH) && (e._srcAt ? at(e) === e._srcAt : fp(e) === e._srcFp)) here.set(e._srcH, e);
-  for (const e of tagged) {
-    const h = e._dwg?.type === 'LEADER' ? hk(e._dwg.note) : '';
-    if (!h || !here.has(h) || here.get(e._srcH) !== e || !keptLeader(e)) continue;
-    links.set(e, here.get(h)); notes.add(here.get(h));
-    part(e); part(here.get(h)).reactors.push(e._srcH);
+  const links = [], linked = new Map();   // links: [leader, its note]; linked: each of them → what it was written as
+  for (const list of spaces) {
+    const here = new Map();
+    for (const e of list) if (e._srcH && !here.has(e._srcH) && (e._srcAt ? at(e) === e._srcAt : fp(e) === e._srcFp)) here.set(e._srcH, e);
+    for (const e of here.values()) {
+      const note = e._dwg?.type === 'LEADER' ? here.get(hk(e._dwg.note)) : null;
+      if (note && keptLeader(e)) { links.push([e, note]); linked.set(e, null); linked.set(note, null); }
+    }
   }
+  let linkId = 0x78000000;
   return {
     /** Whether a leader that goes back as it came points at this text: it stays an MTEXT. */
-    isNote: (e) => notes.has(e),
-    /** The written entity of `e` gets the handle, dictionary and reactors the association names. */
+    isNote: (e) => linked.has(e),
+    /** The written entity of `e` gets the handle, dictionary and reactors the association names; a leader or its note a handle of its own. */
     apply(e, out) {
       const p = plan.get(e);
-      if (!p || !out[0]) return;
-      if (!(e._srcAt && out[0].handle)) out[0].handle = p.handle;
-      if (p.extDict) out[0].extDict = p.extDict;
-      if (p.reactors.length) out[0].reactors = [...p.reactors];
-      if (links.has(e) || notes.has(e)) wrote.set(e, out[0]);
+      if (!out[0]) return;
+      if (p) {
+        out[0].handle = p.handle;
+        if (p.extDict) out[0].extDict = p.extDict;
+        if (p.reactors.length) out[0].reactors = [...p.reactors];
+      }
+      if (linked.has(e)) { out[0].handle ||= 'CC' + (linkId++).toString(16).toUpperCase(); linked.set(e, out[0]); }
     },
     finish(model) {
       for (const [e, note] of links) {
-        const o = wrote.get(e), n = wrote.get(note);
-        if (o && n && n.type === NOTE[e._dwg.annotType]) { o.annotType = e._dwg.annotType; o.annotation = n.handle; }
+        const o = linked.get(e), n = linked.get(note);
+        if (o && n && n.type === NOTE[e._dwg.annotType]) { o.annotType = e._dwg.annotType; o.annotation = n.handle; n.reactors = [...(n.reactors || []), o.handle]; }
       }
       const classes = [...(model.classes || [])];
       for (const { e, d } of use) {

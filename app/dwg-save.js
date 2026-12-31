@@ -203,6 +203,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   // 0.6.1: a multileader kept as it came (dwg-keep.js) is written as itself, so the unnamed block it opened as is not needed
   const keptOk = (e) => !modelOnly && !!e._dwg && !!(e.dim ? keptDimension(e) : keptEntity(e, {}));
   const insertUsed = new Set(everything.filter((e) => e.type === 'insert' && !keptOk(e)).map((e) => e.block));
+  for (const e of everything) if (e.dim || e.type === 'dim') for (const x of doc.blocks.get(e.block)?.entities || []) if (x.dim) insertUsed.add(x.block);   // #94: in another's picture it stays a block
   const blocks = [];
   // dynamic blocks (dyn-blocks.js, 0.5 DB.2): their records, every file entity and the file's objects go back as they came
   const ds = modelOnly ? null : dynSave(doc);
@@ -225,12 +226,12 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     return pdfDefs.get(k);
   };
   if (ds?.dropped) note('dynDropped', ds.dropped);
-  let dimN = 0;
+  let dimN = 0, inPicture = false;   // inPicture: writing what a dimension's own block shows
   let frameN = 0;   // MW.1342: one tag for each leader-and-frame pair
   const docBlockNames = new Set([...(doc.blocks?.keys?.() || [])].map((n) => String(n).toUpperCase()));
 
   const xrecs = new Map();   // s-3210: model entity → the data records it carries
-  const assoc = modelOnly ? null : assocSave([...doc.model.values(), ...(doc.layouts || []).flatMap((L) => [...(L.entities?.values() || [])])], code, everything.filter((e) => e._srcH));   // s-3255 (dwg-assoc.js)
+  const assoc = modelOnly ? null : assocSave([...doc.model.values(), ...(doc.layouts || []).flatMap((L) => [...(L.entities?.values() || [])])], code, [doc.model.values(), ...(doc.layouts || []).map((L) => L.entities?.values() || []), ...[...doc.blocks.values()].map((b) => b.entities)]);   // s-3255 (dwg-assoc.js)
   const xrecordObjects = [];
   let xrecordId = 0x79000000;
   const xrecordHandle = () => 'CC' + (xrecordId++).toString(16).toUpperCase();
@@ -299,7 +300,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
       case 'hatch': return e.wipe ? [] : hatch(e, base);   // a dimension's text background: DIMTFILL says it (the reader draws it)
       case 'insert': {
         const blk = doc.blocks.get(e.block);
-        if (e.dim && blk && !modelOnly) { const k = keptDimension(e); if (k) return dimensionAsRead(k, blk, base); note('dimBlock'); }   // #94
+        if (e.dim && blk && !modelOnly && !inPicture) { const k = keptDimension(e); if (k) return dimensionAsRead(e, k, blk, base); note('dimBlock'); }   // #94
         const tbl = !modelOnly && blk ? dwgTableEntity(doc, e, tableObjects) : null;   // ORS.1: a table goes out as a real table object (DXF 2000: a reference + CadCraft's record)
         if (tbl) { note('table'); return [{ ...base, ...tbl, insert: P(e.x, e.y, z) }]; }
         const ole = blk ? oleForDxf(e, blk, mApply, insertMatrix) : null;   // an OLE object from a DXF (0.7 D7.23)
@@ -518,10 +519,10 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   }
 
   /** #94: a dimension that opened as a block of its picture → the DIMENSION it was, and that picture as its block (both moved with it). */
-  function dimensionAsRead(k, blk, base) {
+  function dimensionAsRead(e, k, blk, base) {
     const x = k.dx - (blk.base?.x || 0), y = k.dy - (blk.base?.y || 0), m = x || y ? mTranslate(x, y) : null;
     const xdata = { ...(k.acad ? { ACAD: k.acad } : {}), ...(k.cc ? { CADCRAFT: k.cc } : {}) };
-    return [{ ...base, type: k.as, dimType: k.dimType, ...k.fields, block: dimBlock(m ? blk.entities.map((p) => txEntity(p, m)) : blk.entities), style: dimStyleName(k.style), xdata }];
+    return [{ ...base, type: k.as, dimType: k.dimType, ...k.fields, block: dimBlock(m ? blk.entities.map((p) => txEntity(p, m)) : blk.entities), style: dimStyleName(e.dimstyle), xdata }];
   }
   /** The unnamed block that draws a dimension → its name. */
   function dimBlock(ents) {
@@ -529,13 +530,16 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     // (in a DXF: one handle on two BLOCK_RECORDs, and AutoCAD discards the drawing)
     let name;
     do name = '*D' + ++dimN; while (docBlockNames.has(name.toUpperCase()));
+    const was = inPicture;
+    inPicture = true;
     blocks.push({ name, base: P(0, 0), entities: ents.flatMap(conv) });
+    inPicture = was;
     note('dim');
     return name;
   }
   /** A dimension → DIMENSION (its points in DXF meaning) + the unnamed block that draws it. */
   function dimension(e, base) {
-    const own = e.block && doc.blocks.get(e.block);
+    const own = e.block && !inPicture && doc.blocks.get(e.block);   // one in another's picture is drawn from its points: a damaged file can name a picture inside itself
     const name = dimBlock(own ? own.entities : dimGeometry(e));
     const st = { ...DIM_DEFAULTS, ...(e.st || {}) };
     let d = { ...base, type: 'DIMENSION', dimType: DIM_TYPE[e.kind] ?? 0, block: name, style: dimStyleName(e.dimstyle), textMid: P(...xy(dimTextPoint(e))),
@@ -565,7 +569,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
       }
     }
     const kept = modelOnly ? null : keptDimension(e);
-    if (kept && kept.dimType === d.dimType) d = { ...base, type: d.type, dimType: d.dimType, block: name, style: d.style, measurement: d.measurement, ...kept.fields };   // #94: not edited: its points, words and how the text hangs as they came
+    if (kept && kept.dimType === d.dimType) d = { ...base, type: d.type, dimType: d.dimType, block: name, style: d.style, measurement: d.measurement, ...(kept.fields.flags & 128 ? {} : { textMid: d.textMid }), ...kept.fields };   // #94: not edited: its points, words and how the text hangs as they came
     // this dimension's own settings, as AutoCAD keeps per-dimension overrides (ACAD "DSTYLE" xdata: code, value, …), every
     // variable one for one (dwg-props.js); what no variable holds exactly (arrowhead names, text style, true colours) in CADCRAFT
     // s-3255: only what differs from the dimension's own style (the whole style used to be repeated on every dimension)

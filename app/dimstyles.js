@@ -53,7 +53,7 @@ export function styleOf(doc, name) {
 
 const usesOf = (doc, name) => {
   let n = 0;
-  for (const e of doc.everyEntity()) if ((e.type === 'dim' || e.type === 'tolerance') && (isStandard(name) ? !e.dimstyle || isStandard(e.dimstyle) : e.dimstyle === name)) n++;
+  for (const e of doc.everyEntity()) if ((e.type === 'dim' || e.dim || e.type === 'tolerance') && (isStandard(name) ? !e.dimstyle || isStandard(e.dimstyle) : e.dimstyle === name)) n++;   // e.dim: drawn from its block (#94)
   return n;
 };
 export function listStyles(doc) {
@@ -162,7 +162,7 @@ export function renameStyle(doc, oldName, newName) {
   doc.change('DIMSTYLE', () => {
     doc.setStyle('dimStyles', n, null);
     doc.setStyle('dimStyles', to, st);
-    for (const d of usersOf(doc, n)) updateDim(doc, d, { ...d, dimstyle: to });
+    for (const d of [...doc.everyEntity()]) if (d.dimstyle === n) updateDim(doc, d, { ...d, dimstyle: to });   // leaders and dimensions drawn from their block too (#94)
   });
   if (currentName(doc) === n) doc.current.dimstyle = to;
   return { ok: true, name: to };

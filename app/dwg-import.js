@@ -488,6 +488,12 @@ function* importSteps(db, { versionTag = '' } = {}) {
     return out;
   }
 
+  /** A dimension drawn from its block. Its style's name goes along (#94: a renamed style is followed, a used one is not purged). */
+  function dimShown(e, base) {
+    report.dimBlocks = (report.dimBlocks || 0) + 1;
+    return { type: 'insert', ...base, block: e.block, x: 0, y: 0, sx: 1, sy: 1, rot: 0, dim: true, ...(e.style && !/^standard$/i.test(e.style) ? { dimstyle: String(e.style) } : {}) };
+  }
+
   /**
    * A LEADER → the object CadCraft's LEADER command makes (leader.js, `legacy`): its own points (world coordinates), an
    * arrowhead of its dimension style's size (with the entity's DSTYLE overrides), no landing and no words (the file's note
@@ -860,14 +866,12 @@ function* importSteps(db, { versionTag = '' } = {}) {
         const d = dimension(e);
         if (d) return dimxApply(xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => String(v)), { type: 'dim', ...base, ...d, ...(e.block ? { block: e.block } : {}) });   // ORS.6: + its CCDIMX extras
         if (!e.block) { skip(t('dwg-import.dimension_no_block_draw')); return null; }
-        report.dimBlocks = (report.dimBlocks || 0) + 1;
-        return { type: 'insert', ...base, block: e.block, x: 0, y: 0, sx: 1, sy: 1, rot: 0, dim: true };
+        return dimShown(e, base);
       }
       case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': {   // drawn from their block when their points cannot be read
         { const d = dimension({ ...e, dimType: e.type === 'ARC_DIMENSION' ? 8 : 9 }); if (d) return dimxApply(xdataOf(e.xdata, 'CADCRAFT').map(([, v]) => String(v)), { type: 'dim', ...base, ...d, ...(e.block ? { block: e.block } : {}) }); }   // ORS.6: real arc length / jogged radius dimensions
         if (!e.block) { skip(e.type + ' (no block to draw it from)'); return null; }   // i18n-ignore: a report key (entity type), listed as is
-        report.dimBlocks = (report.dimBlocks || 0) + 1;
-        return { type: 'insert', ...base, block: e.block, x: 0, y: 0, sx: 1, sy: 1, rot: 0, dim: true };
+        return dimShown(e, base);
       }
       case 'ACAD_TABLE': {
         if (!e.block) { skip(t('dwg-import.acad_table_no_block')); return null; }

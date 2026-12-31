@@ -126,7 +126,7 @@ Each version is checked by reading the saved files back with three other program
 - Block references with their scale, rotation and attribute values.
 - Solid fills, and patterned hatches with their pattern, scale and angle (the pattern's own lines, so other programs draw the same lines CadCraft does).
 - Dimensions, as real dimensions: other programs re-measure them when they are stretched. Each keeps its own settings (text height, arrow size, decimals, length format) and its text, and carries the drawn copy every DWG dimension has.
-- Dimensions CadCraft can only show as drawn (an angular dimension between two lines, for example), as the dimensions they were. You can move and copy them; one you turn, scale or paste from another drawing is saved as a block, and the history says so.
+- Dimensions CadCraft can only show as drawn (an angular dimension between two lines, for example), as the dimensions they were. You can move them, and copy them with COPY; one that is turned, scaled, changed or pasted from the clipboard is saved as a block, and the history says so.
 - Leaders, as leaders. A leader stays tied to its note for other programs while you change neither of them.
 - Sheets (layouts): each sheet with its paper size and units, what is drawn on it, and its viewports with their view and scale.
 - Named views.

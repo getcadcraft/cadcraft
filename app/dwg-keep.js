@@ -19,7 +19,7 @@
  *   linkMleaderLabels(model)    → after the model is built: block attribute labels of kept multileaders → the ATTDEFs written
  *
  * Dimensions and leaders (#94) keep only the fields of the file's object that CadCraft's own has no place for:
- *   keptDimension(one)          → { type, dimType, style, fields, acad, cc, dx, dy } while the dimension is as it was opened, or null. One that opens as a
+ *   keptDimension(one)          → { type, dimType, fields, acad, cc, dx, dy } while the dimension is as it was opened, or null. One that opens as a
  *                                 block of its picture (two-line angular, a stored measurement that does not fit its points) may have been moved, by dx, dy
  *   keptLeader(one)             → { fields, acad } or null; the link to its note is dwg-assoc.js's
  *
@@ -40,7 +40,7 @@ const LEADER_FIELDS = ['vertices', 'origin', 'extrusion', 'xDirection', 'blockOf
 const DROP = ['handle', 'owner', 'reactors', 'extDict', 'space', 'raw', 'layer', 'color', 'linetype', 'lineweight', 'ltscale', 'transparency', 'invisible', 'material', 'plotStyle', 'colorBook'];
 
 /** What Save takes from CadCraft's dimension also when the rest goes back as it came: its settings are written as differences from its style. */
-const DIM_OWN = new Set(['id', 'key', 'layer', 'color', 'bookColor', 'lt', 'lw', 'lts', 'tr', 'xrec', 'xd', 'url', 'mat', 'group', 'st']);
+const DIM_OWN = new Set(['id', 'key', 'handle', 'layer', 'color', 'bookColor', 'lt', 'lw', 'lts', 'tr', 'xrec', 'xd', 'url', 'mat', 'group', 'dimstyle', 'st']);
 const round = (v) => (typeof v === 'number' && Number.isFinite(v) ? +v.toPrecision(11) : v);
 /** The CadCraft object's own geometry and content, as a stable string (layer, colour, linetype … left out). */
 export function keepFingerprint(one) {
@@ -51,7 +51,7 @@ export function keepFingerprint(one) {
     case 'poly': parts = [one.closed ? 1 : 0, one.w ?? 0, one.z ?? 0, ...(one.pts || []).map((p) => [p.x, p.y, p.b || 0, p.sw ?? '', p.ew ?? ''])]; break;
     case 'insert': parts = pick(one, ['block', 'x', 'y', 'z', 'sx', 'sy', 'sz', 'rot', 'attrs']); break;
     case 'mleader': parts = pick(one, ['pts', 's', 'h', 'dir', 'ww', 'ls', 'st', 'z', 'more', 'blk']); break;   // ORS.15: + its other leader lines and block content
-    case 'dim': return JSON.stringify(pick(one, Object.keys(one).filter((k) => k[0] !== '_' && !DIM_OWN.has(k)).sort()));   // no rounding: a drawing can hold 100,000 of them
+    case 'dim': return JSON.stringify(pick(one, Object.keys(one).filter((k) => k[0] !== '_' && (!DIM_OWN.has(k) || (k === 'st' && !one.block))).sort()));   // no rounding: a drawing can hold 100,000 of them; without a picture the settings place its words
     default: parts = pick(one, Object.keys(one).filter((k) => !['id', 'layer', 'color', 'bookColor', 'lt', 'lw', 'lts', 'tr', '_dwg', 'xrec'].includes(k)).sort());
   }
   return JSON.stringify(parts, (k, v) => round(v));
@@ -67,18 +67,19 @@ function withoutHandles(list) {
   return out.length && !out.some(([c]) => c === 1005 || c === 1003) ? out : null;
 }
 const xdataOf = (e, app) => { const k = Object.keys(e.xdata || {}).find((n) => n.toUpperCase() === app); return (k && e.xdata[k]) || []; };
-/** The fields that say something: what the writer puts there by itself is left out, a big drawing has a great many dimensions. */
-const usual = (k, v) => v === undefined || v === null || v === false || v === '' || (typeof v === 'number' ? v === (USUAL[k] ?? 0)
-  : typeof v === 'object' && !Array.isArray(v) && (k === 'insScale' ? v.x === 1 && v.y === 1 && v.z === 1 : !v.x && !v.y && (k === 'extrusion' ? v.z === 1 : !v.z)));
+/** The fields that say something: what the writer puts there by itself is left out (a big drawing has a great many dimensions), and what is no number. */
+const usual = (k, v) => v === undefined || v === null || v === false || v === '' || (typeof v === 'number' ? !Number.isFinite(v) || v === (USUAL[k] ?? 0)
+  : typeof v === 'object' && !Array.isArray(v) && (!Number.isFinite(v.x + v.y + (v.z || 0)) || (k === 'insScale' ? v.x === 1 && v.y === 1 && v.z === 1 : !v.x && !v.y && (k === 'extrusion' ? v.z === 1 : !v.z))));
 const fieldsOf = (e, names) => { const o = {}; for (const k of names) if (!usual(k, e[k])) o[k] = e[k]; return o; };
 
 function keepDimension(e, one) {
   if (one.type !== 'dim' && !one.dim) return null;
-  const k = { type: 'DIMENSION', dimType: e.dimType | 0, fields: fieldsOf(e, DIM_ALL), fp: keepFingerprint(one) };
-  if (one.type === 'dim') return k;
+  const fields = fieldsOf(e, DIM_ALL), k = { type: 'DIMENSION', dimType: e.dimType | 0, fields, fp: keepFingerprint(one) };
+  if (one.type === 'dim') { if (!(fields.measurement > 0)) delete fields.measurement; return k; }   // a program that did not work it out: CadCraft's
+  for (const p of DIM_POINTS) if (e[p]) fields[p] = e[p];   // a point at 0, 0 too: it moves with the rest
   // drawn from its block: CadCraft has nothing else of it
   const acad = withoutHandles(xdataOf(e, 'ACAD')), cc = xdataOf(e, 'CADCRAFT').filter(([c, v]) => c === 1000 && /^CCDIM/.test(v));
-  return { ...k, as: /^DIMENSION/.test(e.type) ? 'DIMENSION' : e.type, style: e.style, ...(acad ? { acad } : {}), ...(cc.length ? { cc } : {}) };
+  return { ...k, as: /^DIMENSION/.test(e.type) ? 'DIMENSION' : e.type, ...(acad ? { acad } : {}), ...(cc.length ? { cc } : {}) };
 }
 function keepLeader(e, one) {
   if (one.type !== 'mleader' || !one.legacy) return null;

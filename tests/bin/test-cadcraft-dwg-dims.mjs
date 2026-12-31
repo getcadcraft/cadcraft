@@ -8,6 +8,10 @@ import { writeDwg } from '../public_html/assets/apps/cadcraft/dev/dwg/write.js';
 import { importDwg } from '../public_html/assets/apps/cadcraft/dev/dwg-import.js';
 import { saveDwg } from '../public_html/assets/apps/cadcraft/dev/dwg-save.js';
 import { mTranslate, mRotate, txEntity } from '../public_html/assets/apps/cadcraft/dev/geom.js';
+import { writeDxf2000 } from '../public_html/assets/apps/cadcraft/dev/dxf2000.js';
+import { planCopy, applyCopy } from '../public_html/assets/apps/cadcraft/dev/blockcopy.js';
+import { renameStyle, deleteStyle } from '../public_html/assets/apps/cadcraft/dev/dimstyles.js';
+import { purge } from '../public_html/assets/apps/cadcraft/dev/purge-list.js';
 
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' - ' + d : '')); } };
@@ -103,10 +107,10 @@ const bytes = source('AC1032'), was = readDwg(bytes);
   const { db, notes } = save(doc, '2018'), d = dimsOf(db);
   const [x = {}] = d.filter((e) => e.type === 'DIMENSION_ANG2LN'), y = d.filter((e) => e.text === 'about <>');
   const at = (q, a, b) => !!q && Math.abs(q.x - a) < 1e-9 && Math.abs(q.y - b) < 1e-9;
-  ok(d.length === DIMS.length + 1 && at(x.defPoint, 110, 60) && at(x.arcPoint, 108, 56) && at(x.textMid, 109, 54) && at(x.xline2, 110, 50), 'a moved dimension that opened as a block: its points move with it');
+  ok(d.length === DIMS.length + 1 && at(x.defPoint, 110, 60) && at(x.arcPoint, 108, 56) && at(x.textMid, 109, 54) && at(x.xline2, 110, 50) && at(x.xline1, 100, 50) && at(x.center, 100, 50), 'a moved dimension that opened as a block: its points move with it, one at 0, 0 too');
   const pic = (x.block && block(db, x.block).entities[0]) || {};
   ok(at(pic.start, 100, 51) && at(pic.end, 120, 51), 'and its picture');
-  ok(y.length === 2 && y.some((e) => at(e.xline2, 20, 0)) && y.some((e) => at(e.xline2, 120, 50)) && y[0].block !== y[1].block, 'a copy is a dimension of its own, with a picture of its own');
+  ok(y.length === 2 && y.some((e) => at(e.xline2, 20, 0)) && y.some((e) => at(e.xline2, 120, 50) && at(e.xline1, 100, 50)) && y[0].block !== y[1].block, 'a copy is a dimension of its own, with a picture of its own');
   ok(!said(notes), 'nothing is said');
 }
 {   // turned: as a block, and said so
@@ -130,6 +134,41 @@ const bytes = source('AC1032'), was = readDwg(bytes);
   const d = dimsOf(save(doc, '2018').db).find((x) => x.type === 'DIMENSION_ALIGNED' && x.text !== 'about <>');
   ok(d.measurement === 30 && d.xline2.x === 30 && d.attach === 5, 'an edited dimension: its new points, not the old record', JSON.stringify([d.measurement, d.xline2, d.attach]));
 }
+{   // a DXF save gives every object a handle: no edit
+  const doc = open(bytes, 'AC1032');
+  writeDxf2000(doc); addLine(doc);
+  const d = dimsOf(save(doc, '2018').db);
+  ok(d.length === DIMS.length && d.every((e, i) => !same(dimsOf(was)[i], e, FIELDS)), 'saved as DXF first: every dimension still goes back as it came');
+}
+/** A small drawing of its own: model space entities and more blocks. */
+const small = (entities, blocks = [], vars = null) => writeDwg({ version: 'AC1032', header: { INSUNITS: 4 }, tables: { layers: [{ name: '0', color: { index: 7 } }], ...(vars ? { dimstyles: [{ name: 'Standard', vars: {} }, { name: 'Shop', vars }] } : {}) },
+  blocks: [{ name: '*Model_Space', entities }, { name: '*Paper_Space', entities: [] }, ...blocks] }, { version: 'AC1032', created: new Date(Date.UTC(2000, 0, 1)) }).bytes;
+const ang = { type: 'DIMENSION', layer: '0', style: 'Standard', block: '*D1', ...DIMS[0] };
+const pic = (name, more = []) => ({ name, base: p(0, 0), entities: [line(p(0, 1), p(20, 1)), ...more] });
+{   // its style: renamed, purged, deleted
+  const doc = open(small([{ ...ang, style: 'Shop' }, { ...ang, ...DIMS[5], style: 'Shop', block: '*D2' }], [pic('*D1'), pic('*D2')], { DIMTXT: 7 }), 'AC1032');
+  purge(doc, null, { nested: true });
+  ok(doc.dimStyles.has('Shop') && deleteStyle(doc, 'Shop').error === 'inuse', 'the style of a dimension that opened as a block is in use');
+  renameStyle(doc, 'Shop', 'Office');
+  const { db } = save(doc, '2018');
+  ok(dimsOf(db).map((d) => d.style + d.attach).join() === 'Office5,Office2' && !db.tables.dimstyles.some((s) => s.name === 'Shop') && db.tables.dimstyles.find((s) => s.name === 'Office').vars.DIMTXT === 7, 'and followed when it is renamed, which is no edit of the dimensions', dimsOf(db).map((d) => d.style + d.attach).join());
+}
+{   // no measurement worked out and no text point: CadCraft's, not the empty ones
+  const doc = open(small([{ ...ang, dimType: 0, xline1: p(0, 0), xline2: p(20, 0), defPoint: p(20, 4), textMid: p(0, 0), measurement: -1, flags: 32 }], [pic('*D1')]), 'AC1032');
+  addLine(doc);
+  const [d] = dimsOf(save(doc, '2018').db);
+  ok(d.measurement === 20 && d.textMid.x === 10 && d.textMid.y > 0, 'a dimension without a measurement or a text point gets them', JSON.stringify([d.measurement, d.textMid]));
+}
+{   // damaged: a picture that holds its own dimension, and pictures that hold two of the next
+  const kind = (more) => ({ ...ang, ...more }), many = [...Array(40).keys()].map((i) => pic('*D' + (i + 1), i < 39 ? [kind({ block: '*D' + (i + 2) }), kind({ block: '*D' + (i + 2) })] : []));
+  for (const [what, ents, blocks] of [['itself', [ang], [pic('*D1', [ang])]], ['itself, a dimension CadCraft has', [{ ...ang, ...DIMS[4] }], [pic('*D1', [{ ...ang, ...DIMS[4] }])]], ['two more, 40 deep', [ang], many]]) {
+    const doc = open(small(ents, blocks), 'AC1032');
+    addLine(doc);
+    let r = null;
+    try { r = save(doc, '2018'); } catch (e) { ok(false, 'a picture that holds ' + what, e.message); continue; }
+    ok(dimsOf(r.db).length === 1 && r.db.blocks.length < 200, 'a damaged file, a picture that holds ' + what + ': it is saved', String(r.db.blocks.length));
+  }
+}
 {   // a changed style stays with its dimensions
   const doc = open(bytes, 'AC1032');
   const e = [...doc.model.values()].find((x) => x.type === 'dim' && x.kind === 'aligned');
@@ -150,6 +189,12 @@ const bytes = source('AC1032'), was = readDwg(bytes);
     doc.change('XCLIP', () => { const e = [...doc.model.values()].find((x) => x.block === 'Balloon'); doc.update(e.id, { ...e, clip: { pts: [{ x: -1, y: -1 }, { x: 1, y: -1 }, { x: 1, y: 1 }] } }); });
     const { db, bytes: out } = save(doc, '2018'), n = noteOf(db, leadersOf(db)[2]);
     ok(n?.type === 'INSERT' && !!n.extDict && [...open(out, 'AC1032').model.values()].find((x) => x.block === 'Balloon').clip?.pts.length === 3, 'the note is a block reference that was clipped: linked, and still clipped');
+  }
+  {   // the same drawing brought in as a block: the same handles twice
+    const doc = open(bytes, 'AC1032'), other = importDwg(readDwg(bytes), { versionTag: 'AC1032' });
+    doc.change('INSERT', () => { const r = applyCopy(doc, other, planCopy(doc, other, { whole: 'Part' }), 'rename'); doc.add({ type: 'insert', layer: '0', block: r.name, x: 300, y: 0, sx: 1, sy: 1, rot: 0 }); doc.remove(noteIn(doc).id); });
+    const { db } = save(doc, '2018'), l = leadersOf(db)[0], b = leadersOf(db, 'Part')[0], hs = db.blocks.flatMap((x) => x.entities.map((e) => e.handle));
+    ok(l.annotType === 3 && !l.annotation && noteOf(db, b, 'Part')?.type === 'MTEXT' && new Set(hs).size === hs.length, 'a leader never points at a note in another block', JSON.stringify([l.annotType, l.annotation, b.annotation]));
   }
   const doc = open(bytes, 'AC1032');
   doc.change('COPY', () => { const e = [...doc.model.values()].find((x) => x.type === 'mleader'); doc.add(txEntity(e, mTranslate(0, 0))); doc.add(txEntity(e, mTranslate(3, 0))); });
