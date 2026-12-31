@@ -27,7 +27,7 @@
  */
 
 import { Model, addPolygon, pushPull, ngonPts, solidInfo, meshDef, faceTris, faceNormal, tagCurve } from './m3d/model.js';
-import { exactSolid } from './curves/round.js';
+import { exactSolid, shapeSig } from './curves/round.js';
 import { translation, ident, apply, mmul, bboxAdd } from './m3d/vec.js';
 import { prims, ellipsePoints, entityArea, geometricCentre } from './geom.js';
 import { cadcraftString } from './gcons.js';
@@ -622,6 +622,25 @@ export function solidsOf(model) {
   return out;
 }
 
+/** What a boolean measures a cut circle's solid by (boolean3d.js: {tris, circles}, or {op, a, b} of those), × ratio. */
+const nodeTimes = (x, ratio) => (x.op ? { op: x.op, a: x.a.map((y) => nodeTimes(y, ratio)), b: x.b.map((y) => nodeTimes(y, ratio)) }
+  : { tris: x.tris.map((tri) => tri.map((p) => p.map((v) => v * ratio))), circles: x.circles.map((q) => ({ ...q, c: q.c.map((v) => v * ratio), r: q.r * ratio })) });
+const WHOLE_MAX = 6000;   // faces of a solid whose circles are read here at most: more take seconds, and more are not kept (boolean3d.js)
+/** The true volume of a shape that is about to grow × ratio, and what a further cut works from: as kept with it, or from its whole circles. */
+function trueOf(d, ratio) {
+  if (d.exactCut && d.exactCut.sig === shapeSig(d)) return d.exactCut;   // not one that no longer fits its shape
+  // a boolean leaves the corners of a whole circle up to 1 µm out of step: drawn larger, they may not read as a circle any more (curves/round.js)
+  if (!(ratio > 1) || d.mesh || d.insts.size || d.faces.size > WHOLE_MAX) return null;
+  const s = exactSolid(d);
+  return s && { v: s.volume, tree: { tris: [...d.faces.values()].flatMap((f) => faceTris(d, f).map((tri) => tri.map((v) => d.verts.get(v).slice()))), circles: s.circles } };
+}
+/** The true volume kept with a shape (its exactCut) once every corner of the shape has moved out from its origin × ratio. */
+function keptTimes({ v, tree }, d, ratio) {
+  const out = { v: v * ratio ** 3, sig: shapeSig(d) };
+  try { if (tree) out.tree = nodeTimes(tree, ratio); } catch { /* damaged in the file: the volume goes without it */ }
+  return out;
+}
+
 /**
  * Change the drawing's units. Without solids it is a setting (not undone, as before). With solids, the 3D model is
  * scaled by the ratio of meters per unit so it stays on the drawing, and the units and the scaling are one undo step.
@@ -643,7 +662,9 @@ export function setUnits(doc, units) {
     m.change(t('model3d.drawing_units'), (mm) => {
       // every vertex and every placement's offset × ratio (placements stay rigid; a uniform scale commutes with them)
       for (const d of mm.defs.values()) {
+        const kept = trueOf(d, ratio);
         for (const p of d.verts.values()) { p[0] *= ratio; p[1] *= ratio; p[2] *= ratio; }
+        if (kept && (kept === d.exactCut || !exactSolid(d))) d.exactCut = keptTimes(kept, d, ratio);
         for (const inst of d.insts.values()) { inst.m[12] *= ratio; inst.m[13] *= ratio; inst.m[14] *= ratio; }
       }
       for (const g of mm.guides.values()) g.p = g.p.map((x) => x * ratio);
