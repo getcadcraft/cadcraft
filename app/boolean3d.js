@@ -18,7 +18,7 @@
  */
 import { faceTris, meshDef, solidInfo, tagCurve, edgeBetween, vAdd, fAdd, faceNormal } from './m3d/model.js';
 import { exactSolid, findRim, isPlanar, refineRound, shapeSig } from './curves/round.js';
-import { EPS, apply, cross, dist, dot, len, lerp, mmul, norm, perp, sub, translation } from './m3d/vec.js';
+import { EPS, apply, cross, det3, dist, dot, len, lerp, mmul, norm, perp, sub, translation } from './m3d/vec.js';
 import { t } from './i18n.js';
 
 let modulePromise = null;
@@ -28,6 +28,9 @@ export function manifold(load = () => import('manifold-3d')) {
   return modulePromise;
 }
 
+/** A mirrored matrix (a negative scale) turns a surface inside out: → what makes a triangle moved by m face outward again. */
+const outward = (m) => (det3(m) < 0 ? (tri) => tri.reverse() : (tri) => tri);
+
 /** Every triangle of a root instance (its definition and the instances inside it), in meters. */
 export function solidTriangles(model, iid) {
   const inst = model.root.insts.get(iid);
@@ -35,7 +38,8 @@ export function solidTriangles(model, iid) {
   const out = [];
   const visit = (def, m, depth) => {
     if (!def || depth > 32) return;
-    for (const f of def.faces.values()) for (const t of faceTris(def, f)) out.push(t.map((v) => apply(m, def.verts.get(v))));
+    const facing = outward(m);
+    for (const f of def.faces.values()) for (const t of faceTris(def, f)) out.push(facing(t.map((v) => apply(m, def.verts.get(v)))));
     for (const sub of def.insts.values()) visit(model.def(sub.def), mmul(m, sub.m), depth + 1);
   };
   visit(model.def(inst.def), inst.m, 0);
@@ -63,9 +67,9 @@ const KEPT_MAX = 6000;   // triangles kept with one solid at most (a saved file 
 function moved(node, m, depth = 0) {
   if (depth > 40) throw new Error('deep');
   if (node.op) return { op: node.op, a: node.a.map((x) => moved(x, m, depth + 1)), b: node.b.map((x) => moved(x, m, depth + 1)) };
-  const s = Math.hypot(m[0], m[1], m[2]);
+  const s = Math.hypot(m[0], m[1], m[2]), facing = outward(m);
   return {
-    tris: node.tris.map((t) => t.map((p) => apply(m, p))),
+    tris: node.tris.map((t) => facing(t.map((p) => apply(m, p)))),
     circles: node.circles.map((q) => ({ c: apply(m, q.c), axis: [0, 1, 2].map((i) => (m[i] * q.axis[0] + m[4 + i] * q.axis[1] + m[8 + i] * q.axis[2]) / s), r: q.r * s, n: q.n })),
   };
 }

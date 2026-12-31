@@ -321,8 +321,10 @@ export function* split3dSteps(input) {
     const out = [];
     for (const r of walkRefs(input.entities, (n) => byName.get(n), { has: (b) => own.has(b.name) })) {
       if (out.length > MAX_PLACED) break;
-      const mm = r.m;
-      for (const f of own.get(r.block.name) || []) { out.push({ ...f, layer: f.layer === '0' ? r.layer : f.layer, pts: f.pts.map((q) => [mm[0] * q[0] + mm[2] * q[1] + mm[4], mm[1] * q[0] + mm[3] * q[1] + mm[5], r.z + r.zs * (q[2] || 0)]) }); if (tick()) yield; }
+      const mm = r.m, mirrored = (mm[0] * mm[3] - mm[1] * mm[2]) * r.zs < 0;
+      // a mirrored reference (negative scale) turns faces inside out: theirs run the other way round, from the same first corner
+      const facing = (pts) => (mirrored ? [pts[0], ...pts.slice(1).reverse()] : pts);
+      for (const f of own.get(r.block.name) || []) { out.push({ ...f, layer: f.layer === '0' ? r.layer : f.layer, pts: facing(f.pts.map((q) => [mm[0] * q[0] + mm[2] * q[1] + mm[4], mm[1] * q[0] + mm[3] * q[1] + mm[5], r.z + r.zs * (q[2] || 0)])) }); if (tick()) yield; }
     }
     placed = Math.min(out.length, MAX_PLACED);
     for (let i = 0; i < placed; i++) faces.push(out[i]);   // Plans.dwg: 200k placed faces threw "Maximum call stack size exceeded" here (0.9 FX.142)
