@@ -2151,7 +2151,7 @@ function init(root) {
   });
 
   // ---- library ----
-  const lib = createLibraryPanel({ root, doc, engine, print, status, ask, dwgModel: async (bytes, dxf) => { try { return await dwgModel(bytes, dxf, t('app.the_file')); } finally { busy(null); } } });
+  const lib = createLibraryPanel({ root, doc, engine, print, status, ask, fileHost, dwgModel: async (bytes, dxf, quiet = false) => { if (quiet) return dwgModel(bytes, dxf, '', {}); try { return await dwgModel(bytes, dxf, t('app.the_file')); } finally { busy(null); } } });
   root.querySelector('[data-library]')?.addEventListener('click', () => lib.open());
   if (!libraryOn) for (const b of root.querySelectorAll('[data-library], [data-cmd="LIBRARY"]')) b.hidden = true;
 
