@@ -42,6 +42,8 @@ At the height prompt, `T` (Taper angle) asks for an angle in degrees: the sides 
 - {{cmd:CYLINDER}} (`CYL`): the center, the radius, then a height. Cylinders and extruded circles have 48 sides, shaded smooth.
 - {{cmd:WEDGE}} (`WE`): two corners and a height. It is full height at the first corner and slopes to nothing at the other.
 
+Each size must be more than a thousandth of a millimeter (0.001 in a drawing in millimeters). A smaller one is refused, and the history says the least that works in the drawing's units.
+
 On the 3D tab a click lands on the face or edge under the cursor, else on the ground, so a box can stand on another solid.
 
 To put the coordinate system on a face of a solid, type `UCS` and then `F`: [On a face of a solid](topic:ucs-and-turned-view). With it current, lines, circles, arcs, polylines and text you draw on the 3D tab lie on that face.
