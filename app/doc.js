@@ -67,10 +67,21 @@ import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: load(
 
 const LOG_OPS_MAX = 20000;   // 0.13 PERF.28: a step with more operations than this is logged as "everything changed" (noteVersion)
 const LOG_KEEP = 64;         // …and this many versions are kept
-/** Live: the layer table `to` that a step from `from` goes back to, with what others did since (`now`, a Map) kept: only the layers the step itself changed go back. */
+/** Live: the layer table when a step from `from` to `to` is taken back or made again. What others did since (`now`, a Map) stays: only the
+ *  layers, properties and order the step itself changed move, as live.js sends them, so every window ends with the same table. */
 function layersSince(from, to, now) {
-  const was = new Map(from.map((l) => [l.name, JSON.stringify(l)])), listed = new Set([...from, ...to].map((l) => l.name));
-  return [...to.map((l) => (was.get(l.name) === JSON.stringify(l) ? now.get(l.name) : l)).filter(Boolean), ...[...now.values()].filter((l) => !listed.has(l.name))];
+  const was = new Map(from.map((l) => [l.name, l])), is = new Map(to.map((l) => [l.name, l])), out = new Map(now);
+  for (const [name, l] of is) {
+    const w = was.get(name);
+    if (!w) { out.set(name, l); continue; }
+    if (!out.has(name)) continue;   // someone deleted or renamed it since: it stays gone
+    const n = { ...out.get(name) };
+    for (const f of new Set([...Object.keys(w), ...Object.keys(l)])) if (w[f] !== l[f] && JSON.stringify(w[f]) !== JSON.stringify(l[f])) { if (l[f] === undefined) delete n[f]; else n[f] = l[f]; }
+    out.set(name, n);
+  }
+  for (const name of was.keys()) if (!is.has(name)) out.delete(name);
+  const order = [...is.keys()], moved = [...was.keys()].filter((n) => is.has(n)).concat(order.filter((n) => !was.has(n))).some((n, i) => n !== order[i]);
+  return moved ? [...new Map([...order.filter((n) => out.has(n)).map((n) => [n, out.get(n)]), ...out]).values()] : [...out.values()];
 }
 
 export class Doc {
