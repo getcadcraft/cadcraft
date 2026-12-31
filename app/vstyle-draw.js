@@ -103,11 +103,11 @@ function project(model, vp, show) {
   const key = [...F.u, ...F.v, ...F.w].map((n) => Math.round(n * 1e6)).join(',') + '|' + +show.outline + +show.creases + +show.facets;
   let m = kept.get(model); if (!m) kept.set(model, (m = new Map()));
   const hit = m.get(key);
-  if (hit && hit.ver === model.version) return hit;
+  if (hit && hit.uid === model.uid && hit.ver === model.version) return hit;
   const names = new Map();   // group key → { layer, color }
   const info = (path) => { const i = placementInfo(model, path), k = i.layer + '\u0000' + i.color; names.set(k, i); return k; };
   const pr = projectModel(model, F, { hidden: true, info, show });
-  const val = { ver: model.version, pr, names, F };
+  const val = { uid: model.uid, ver: model.version, pr, names, F };
   if (m.size > 16) m.delete(m.keys().next().value);
   m.set(key, val);
   return val;

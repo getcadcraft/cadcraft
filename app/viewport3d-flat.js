@@ -21,7 +21,7 @@ export function flatOf(doc, vp) {
   if (!doc || !doc.model || typeof doc.model.values !== 'function') return { segs: new Float64Array(0), texts: [] };
   const frz = frozenOf(doc, vp), key = 'flat|' + (frz ? [...frz].sort().join(',') + '|' + (frz.hid ? frz.hid.join(',') : '') + '|' + (frz.flr || '') : '');
   let m = kept.get(doc); if (!m) kept.set(doc, (m = new Map()));
-  const hit = m.get(key); if (hit && hit.ver === doc.version) return hit.val;
+  const hit = m.get(key); if (hit && hit.of === doc.model && hit.ver === doc.version) return hit.val;   // `doc` holds one open drawing or another
   const segs = [], texts = [];
   let z = 0;
   const add = (x1, y1, x2, y2) => { if (segs.length < CAP * 6 && Number.isFinite(x1 + y1 + x2 + y2)) segs.push(x1, y1, z, x2, y2, z); };
@@ -45,6 +45,6 @@ export function flatOf(doc, vp) {
   }
   const val = { segs: Float64Array.from(segs), texts };
   if (m.size > 8) m.delete(m.keys().next().value);
-  m.set(key, { ver: doc.version, val });
+  m.set(key, { of: doc.model, ver: doc.version, val });
   return val;
 }

@@ -62,10 +62,19 @@ export const VIEW_NAMES = ['iso', 'top', 'bottom', 'front', 'back', 'left', 'rig
 const TAU = Math.PI * 2;
 const FACE_SNAPS = new Set(['end', 'mid', 'center', 'guidept', 'origin', 'edge']);   // the 3D inference results drawing on a face lays onto its plane
 
+/** The camera's own place (not the viewer's settings), copied so two drawings never share an array. */
+const CAMERA = ['eye', 'target', 'fov', 'persp', 'up', 'near', 'far', 'sceneRadius'];
+const cameraOf = (c) => Object.fromEntries(CAMERA.map((key) => [key, Array.isArray(c[key]) ? c[key].slice() : c[key]]));
+
 export class Workspace3D {
   constructor({ doc, engine, host }) {
     this.doc = doc; this.engine = engine; this.host = host;
-    this.model = doc.model3d;
+    // Several drawings share `doc` (doctabs.js trades their content), so nothing of one drawing is held past a switch:
+    // `model` is always the open drawing's, and follow() puts one drawing's 3D state away and takes up the next one's.
+    this.held = { model: doc._m3d, uid: doc._m3d.uid };   // whose state this is (_m3d: doc.model3d would weld a big file's faces now)
+    this.kept = new WeakMap();   // the model of a drawing that is not open → its camera and visual style
+    this.placed = false;         // the view has been set for this drawing (place)
+    this.foreign = false;        // the camera holds nothing of this drawing: its saved view stays as its file had it
     this.cam = new Camera();
     this.styleKey = 'edges';
     this.active = false;   // (the setter below: the drawing commands work on the face while the tab is open)
@@ -82,7 +91,8 @@ export class Workspace3D {
       // the solids' scene + the 2D drawing's lines on the ground as soft edges: ModelCraft's inference snaps to their ends,
       // middles and lengths; picking and window selection skip soft edges, so they are never selected (0.4 C14)
       scene() {
-        if (!sc || sc.version !== ws.model.version || sc.docVersion !== ws.doc.version) { sc = sceneOf(ws.model); sc.docVersion = ws.doc.version; sc.edges.push(...ws.lines2d()); }
+        const m = ws.model;
+        if (!sc || sc.uid !== m.uid || sc.version !== m.version || sc.docVersion !== ws.doc.version) { sc = sceneOf(m); sc.uid = m.uid; sc.docVersion = ws.doc.version; sc.edges.push(...ws.lines2d()); }
         return sc;
       },
       setSel(s) { th.sel = s.filter(Boolean); ws.changed(); },
@@ -108,20 +118,70 @@ export class Workspace3D {
     };
     this.tools = new Tools(th);
     this.tools.collide = false;
-    this.model.onRecord = () => { this.recorded = true; };
-    this.model.onRefuse = () => { this.refusedSel = [...th.sel]; };   // before the tool selects its copies (model3d.js commit)
+    this.hook(doc._m3d);
     this.recorded = false;
     this.tip = '';
     this.style = { ...STYLES[this.styleKey] };
-    this.model.viewState = () => this.viewState();   // forFile3d saves the camera with the model (0.4 C14)
     doc.on((kind) => {
-      if (kind === 'load') { th.path = []; th.sel = []; this.tools.set('select'); this.applySaved(); }
+      if (!this.follow() && kind === 'load') { th.path = []; th.sel = []; this.tools.set('select'); this.applySaved(); }
       this.syncStyle();
       this.validate();
       this.linesFor = null;
       this.invalidate();
     });
     this.syncStyle();
+  }
+
+  /** The open drawing's 3D model. */
+  get model() { return this.doc.model3d; }
+
+  /** What the workspace hears from the model it works on. */
+  hook(m) {
+    m.onRecord = () => { this.recorded = true; };
+    m.onRefuse = () => { this.refusedSel = [...this.th.sel]; };   // before the tool selects its copies (model3d.js commit)
+    m.viewState = () => (this.foreign ? null : this.viewState());   // forFile3d saves the camera with the model (0.4 C14)
+  }
+
+  /**
+   * Is `doc` holding another drawing (a tab switch), or another file in the same one (Open, the last drawing closed)? Then
+   * the selection, open group, pending tool and view of the old one are put away and the new one's taken up. → true when so.
+   */
+  follow() {
+    const m = this.doc._m3d, { model, uid } = this.held;
+    if (m === model && m.uid === uid) return false;
+    const th = this.th, T = this.tools;
+    if (this.engine.waiting?.opts?.ws || this.engine.waiting?.opts?.height) this.engine.escape();   // a 3D prompt was about the old one
+    model.onRecord = model.onRefuse = model.viewState = null;   // an edit or a save of the old one no longer comes here
+    if (model.uid === uid && this.placed) {   // still there, in a tab: its view is kept, and saved with it
+      const view = this.viewState();
+      this.kept.set(model, { uid, camera: cameraOf(this.cam), style: view.style, own: this._docCur, before: this._undoneKey });
+      model.savedView = view;
+    }
+    this.held = { model: m, uid: m.uid };
+    this.hook(m);
+    th.path = []; th.sel = []; th.overlayState = null; th.mouse = null;
+    this.hover2d = null; this.lastEv = null; this.pressAt = null; this.driving = null; this.refusedSel = null; this.facePreview = null;
+    this.done = false; this.recorded = false; this.openedForPush = false;
+    T.lastCopy = null; T.refEdge = null; T.lastDown = null; T.downAt = null;
+    T.set('select');
+    const had = this.kept.get(m), back = had?.uid === m.uid ? had : null;
+    Object.assign(this.cam, cameraOf(back ? back.camera : new Camera()));
+    this._docCur = back?.own; this._undoneKey = back?.before; this._listSig = undefined; this.linesFor = null;
+    if (!back || !this.setStyle(back.style)) this.setStyle('edges');
+    this.placed = !!back || this.applySaved();
+    this.foreign = !this.placed;
+    if (this.active) this.place();
+    this.onDrawing?.();   // ws3d.js: the three.js view drops what it built from the old one
+    this.changed();
+    return true;
+  }
+
+  /** The 3D tab shows: a drawing not looked at yet gets the view it saved (0.4 C14), else iso. */
+  place() {
+    if (this.placed) return;
+    this.foreign = false;
+    if (!this.applySaved()) this.view('iso');
+    this.placed = true;
   }
 
   /** MW.1373: follow the drawing's current visual style, and the record of the one shown (an edit, a delete, an Undo). */
@@ -170,7 +230,7 @@ export class Workspace3D {
   }
   /** The camera and visual style a drawing saved (model3d savedView), applied; false when it has none (0.4 C14). */
   applySaved() {
-    const v = this.model.savedView;
+    const v = this.doc._m3d.savedView;   // not through doc.model3d: a big file's faces wait until the 3D tab shows (PERF.9)
     if (!v) return false;
     const cam = this.cam;
     cam.eye = v.eye.slice(); cam.target = v.target.slice(); cam.persp = v.persp; if (v.fov) cam.fov = v.fov;
@@ -185,6 +245,7 @@ export class Workspace3D {
   /** Selection and open group still exist (after undo, redo, open). */
   validate() {
     const th = this.th;
+    if (!th.path.length && !th.sel.length) return;   // nothing held: a big file's faces are not welded for it (PERF.9)
     if (!this.model.context(th.path)) th.path = [];
     const def = this.model.context(th.path).def;
     th.sel = th.sel.filter((s) => (s.t === 'e' ? def.edges.has(s.id) : s.t === 'f' ? def.faces.has(s.id) : s.t === 'i' ? def.insts.has(s.id) : this.model.guides.has(s.id)));

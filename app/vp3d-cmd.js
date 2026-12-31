@@ -56,7 +56,7 @@ def('VP3D', ['VPVIEW3D'], async (c) => {
 /** The direction and up of the 3D tab's view (its camera when the tab was opened, else the view the drawing saved), or null.
  *  vdir = from the target toward the eye, as a viewport keeps it. Only the direction is taken: a sheet view is parallel. */
 export function tabView(host, doc) {
-  const cam = host?.ws3d?.cam;
+  const cam = host?.ws3d?.foreign ? null : host?.ws3d?.cam;   // foreign: the 3D tab has not looked at this drawing yet
   if (cam && typeof cam.axes === 'function') { const a = cam.axes(); return { vdir: a.z.slice(), vup: a.y.slice() }; }
   const v = doc?.model3d?.savedView;
   if (v && v.eye && v.target) {
