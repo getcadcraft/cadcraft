@@ -707,15 +707,16 @@ function llInter(a, b) {
   return [{ x: a.x1 + d1x * t, y: a.y1 + d1y * t }];
 }
 
+/** Line and circle, from the point of the line nearest the centre: squaring the distances along a construction line's stand-in (2·FAR long)
+ *  leaves nothing of a circle of ordinary size, which then cut it once, in the middle, and also when it was far off. */
 function lcInter(l, c) {
-  const dx = l.x2 - l.x1, dy = l.y2 - l.y1, fx = l.x1 - c.cx, fy = l.y1 - c.cy;
-  const A = dx * dx + dy * dy, B = 2 * (fx * dx + fy * dy), C = fx * fx + fy * fy - c.r * c.r;
-  if (A < EPS * EPS) return [];
-  let disc = B * B - 4 * A * C;
-  if (disc < 0) { if (disc > -1e-9 * B * B) disc = 0; else return []; }
-  const s = Math.sqrt(disc), out = [];
-  for (const t of disc === 0 ? [-B / (2 * A)] : [(-B - s) / (2 * A), (-B + s) / (2 * A)]) out.push({ x: l.x1 + dx * t, y: l.y1 + dy * t });
-  return out;
+  const L = Math.hypot(l.x2 - l.x1, l.y2 - l.y1);
+  if (L < EPS) return [];
+  const ux = (l.x2 - l.x1) / L, uy = (l.y2 - l.y1) / L, along = (c.cx - l.x1) * ux + (c.cy - l.y1) * uy;
+  const x = l.x1 + ux * along, y = l.y1 + uy * along, h = Math.hypot(c.cx - x, c.cy - y), q = (c.r - h) * (c.r + h);
+  if (q <= 0) return -q <= 1e-9 * along * along && h - c.r <= 1e-6 * Math.max(1, c.r) ? [{ x, y }] : [];   // it only touches, or misses by a rounding error
+  const s = Math.sqrt(q);
+  return [{ x: x - ux * s, y: y - uy * s }, { x: x + ux * s, y: y + uy * s }];
 }
 
 function ccInter(a, b) {
