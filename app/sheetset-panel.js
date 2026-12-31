@@ -40,6 +40,7 @@ export function folderFromHandle(dir) {
   return {
     name: dir.name, writable: true, handle: dir,
     async read(path) { const { d, name } = await walk(path); return new Uint8Array(await (await (await d.getFileHandle(name)).getFile()).arrayBuffer()); },
+    async size(path) { const { d, name } = await walk(path); return (await (await d.getFileHandle(name)).getFile()).size; },
     async write(path, data) {
       const { d, name } = await walk(path, true);
       const w = await (await d.getFileHandle(name, { create: true })).createWritable();
@@ -72,6 +73,7 @@ export function folderFromFiles(files) {
   return {
     name: root || 'folder', writable: false,
     async read(path) { const f = map.get(path); if (!f) throw new Error('not in the folder'); return new Uint8Array(await f.arrayBuffer()); },   // i18n-ignore (shown inside a translated sentence)
+    async size(path) { return map.get(path)?.size ?? 0; },
     async list() { return [...map.keys()].sort(); },
   };
 }

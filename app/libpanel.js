@@ -41,7 +41,7 @@ const catLabel = (k) => Li.CATEGORIES[k] ? k.split('/')[0].replace(/^./, (c) => 
 const TOKEN_KEY = 'cadcraft.library.token';
 const FEEDS_KEY = 'cadcraft.library.feeds';
 const FOLDER_KEY = 'library:folder';
-const PAGE = 60, READ_AHEAD = 8 * 1024 * 1024;   // cards shown at a time; a bigger file is read when it is placed, not for its picture
+const PAGE = 60, READ_AHEAD = 8 * 1024 * 1024, KEEP = 5000;   // cards shown at a time; a bigger file is read when it is placed, not for its picture; an item of more objects is read again for Place, not kept
 const store = {
   get(k, s = sessionStorage) { try { return s.getItem(k); } catch { return null; } },
   set(k, v, s = sessionStorage) { try { if (v === null) s.removeItem(k); else s.setItem(k, v); } catch { /* private window: fine */ } },
@@ -88,7 +88,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
   $.searchForm = el('form', { className: 'cc-lib-search' }, $.q, $.cls, $.cat, $.go);
   $.searchForm.addEventListener('submit', (e) => { e.preventDefault(); search(); });
   $.cat.addEventListener('change', () => (source === 'files' || source === 'parametric' ? render() : search()));
-  $.q.addEventListener('input', () => { if (source === 'files' && folder) { clearTimeout(folder.typing); folder.typing = setTimeout(() => { if (source === 'files' && folder && !folder.inFile) { folder.max = PAGE; render(); readShown(); } }, 200); } });
+  $.q.addEventListener('input', () => { if (source === 'files' && folder) { clearTimeout(folder.typing); folder.typing = setTimeout(() => { if (source === 'files' && folder && !folder.inFile) { folder.max = PAGE; showFolder(); } }, 200); } });
   $.cls.addEventListener('change', () => (source === 'files' ? render() : search()));
   // ---- Standard: the family, and the options the next Place uses (stdlib.js) ----
   const stdGroup = (g, label) => el('optgroup', { label }, ...STD_FAMILIES.filter((f) => f.group === g).map((f) => el('option', { value: f.key }, f.label + ' (' + f.source + ')')));
@@ -165,7 +165,13 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
     if (key === 'feeds') { const f = feeds(); source = f[0] || 'feeds'; if (!f.length) view = 'feeds'; }
     else source = key;
     cards = [];
-    if (source === 'files') { if (folder) showFolder(); else { render(); offerFolder(); } } else if (view === 'browse') search(); else render();
+    if (source === 'files') { if (folder) folder.inFile = null; else say(''); showFiles(); } else if (view === 'browse') search(); else render();
+  }
+  /** The Files… tab as it stands: the folder, the items of a file, or nothing yet (then the folder of last time is offered). */
+  function showFiles() {
+    if (folder && !folder.inFile) { showFolder(); return; }
+    render();
+    if (!folder && !cards.length && fileRead !== loading) offerFolder();
   }
   function srcKey() { return source === 'librarycraft' || source === 'files' || source === 'standard' || source === 'mine' || source === 'parametric' ? source : 'feeds'; }
 
@@ -323,18 +329,27 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
   }
   async function readFile(f) {
     const ext = (f.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
-    ++loading; folder = null;   // one file in place of the folder
+    const my = fileRead = ++loading;
     say('Reading ' + f.name + '…');
     try {
       const { items: good, notes } = await itemsOf(f, ext);
+      if (my !== loading) return;   // another tab or a folder was chosen meanwhile
+      folder = null;   // one file in place of the folder
       cards = good.map((it, k) => ({ fileName: f.name, key: 'file-' + k, uuid: isUuid(it.uuid) ? it.uuid : '', name: String(Li.localized(it, locale()).name || 'Item ' + (k + 1)), maker: String(it.maker || ''), model: String(it.model || ''), license: String(it.license?.id || ''), version: Number.isInteger(it.version) ? it.version : 1, category: String(it.category || ''), item: it, from: 'files', fileName: f.name }));
       fillCategories(cards.map((c) => c.category));
       say([cards.length ? t('lib.panel.items_in', { n: cards.length, file: f.name }) : t('lib.panel.no_items_in', { file: f.name }), ...notes.slice(0, 3), notes.length > 3 ? t('lib.panel.more_notes', { n: notes.length - 3 }) : ''].filter(Boolean).join(' '));
-    } catch (err) { cards = []; say(err.message); }
+    } catch (err) {
+      if (my !== loading) return;
+      say(err.message);
+      if (folder) { if (!folder.inFile) readShown(); return; }   // the folder stays
+      cards = [];
+    }
+    fileRead = 0;
     render();
   }
   // ---- Files…, a folder of them ----
-  let folder = null;   // { name, read(path), files, other, max, inFile, unit }
+  let folder = null;   // { name, from, files, other, over, max, inFile, unit }
+  let fileRead = 0, placing = null;   // the single file being read, the card being placed: their number in `loading`
   const canKeep = () => fileHost?.kind !== 'desktop' && typeof window.showDirectoryPicker === 'function';
   /** Ask for a folder (from a click) → { folder, handle? } | null. The folder window of the desktop app or the browser; without one, the read-only pick. */
   async function askFolder() {
@@ -367,7 +382,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
     if (!rec?.handle) return;
     const allowed = async (ask) => { try { return (await rec.handle[ask ? 'requestPermission' : 'queryPermission']({ mode: 'read' })) === 'granted'; } catch { return false; } };
     const yes = await allowed(false);
-    if (my !== loading || source !== 'files' || folder || cards.length) return;
+    if (my !== loading || source !== 'files' || folder || cards.length || $.body.querySelector('[data-lib-folder-again]')) return;
     if (yes) { openFolder(folderFromHandle(rec.handle)); return; }
     const again = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { libFolderAgain: '' } }, t('lib.panel.folder.again', { name: rec.name }));
     again.addEventListener('click', async () => { if (await allowed(true)) openFolder(folderFromHandle(rec.handle)); else say(t('lib.panel.folder.notallowed', { name: rec.name })); });
@@ -380,8 +395,8 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
     try { list = await from.list(); }
     catch (err) { if (my === loading) say(t('lib.panel.folder.unread', { name: from.name, why: err.message })); return; }
     if (my !== loading) return;
-    folder = { name: from.name, read: (p) => from.read(p), ...folderFiles(list), max: PAGE, inFile: null, unit: null };
-    for (const c of folder.files) Object.assign(c, { file: true, uuid: '', slug: c.name, maker: '', model: '', license: '', version: 1, category: '' });
+    folder = { name: from.name, from, ...folderFiles(list), max: PAGE, inFile: null, unit: null };
+    for (const c of folder.files) Object.assign(c, { file: true, uuid: '', slug: '', maker: '', model: '', license: '', version: 1, category: '' });
     view = 'browse'; $.q.value = '';
     showFolder();
   }
@@ -389,21 +404,33 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
   function showFolder() {
     folder.inFile = null;
     cards = folder.files;
-    say(folder.files.length ? [t('lib.panel.folder.count', { n: folder.files.length, name: folder.name }), folder.other ? t('lib.panel.folder.other', { n: folder.other }) : ''].filter(Boolean).join(' ') : t('lib.panel.folder.empty', { name: folder.name }));
+    const n = cards.length, { name, other, over } = folder;
+    say(!n ? t('lib.panel.folder.empty', { name }) : $.q.value.trim() ? t('lib.panel.folder.found', { n: folderShown().length, all: n, name })
+      : [t('lib.panel.folder.count', { n, name }), over ? t('lib.panel.folder.over', { n: over }) : '', other ? t('lib.panel.folder.other', { n: other }) : ''].filter(Boolean).join(' '));
     render(); readShown();
   }
-  /** One file of the folder → its card has `items`. quiet: for the picture, nothing is asked and nothing is said. */
-  async function readCard(c, quiet) {
+  const fileOf = (c) => c.path.split('/').pop();
+  const ink = () => getComputedStyle(root).getPropertyValue('--ink');
+  /** A number made from a file's bytes (FNV-1a). */
+  const sumOf = (bytes) => { let h = 0x811c9dc5; for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 0x01000193); return h >>> 0; };
+  /** One file of the folder → its card has `items`. quiet: for the picture, nothing is asked and nothing is said. wanted(): is it still, once it is read? */
+  async function readCard(c, quiet, wanted = () => true) {
     if (c.items && !(c.asks && !quiet)) return;
+    const { from } = folder, name = fileOf(c);
     let bytes;
-    try { bytes = await folder.read(c.path); } catch (err) { throw new Error(t('lib.panel.folder.unread', { name: c.path, why: err.message })); }
+    try {
+      if (quiet && from.size && (await from.size(c.path)) > READ_AHEAD) { c.big = true; return; }
+      bytes = await from.read(c.path);
+    } catch (err) { throw new Error(t('lib.panel.folder.unread', { name: c.path, why: err.message })); }
     if (quiet && bytes.length > READ_AHEAD) { c.big = true; return; }
-    const name = c.path.split('/').pop(), f = { name, size: bytes.length, lastModified: 0, arrayBuffer: async () => bytes, text: async () => new TextDecoder().decode(bytes) };
-    const r = await itemsOf(f, c.ext, { quiet, whole: true });
-    if (!r.items.length) throw new Error([t('lib.panel.no_items_in', { file: name }), ...r.notes.slice(0, 2)].join(' '));
-    for (const it of r.items) if (!it.uuid) it.provenance = { ...(it.provenance || {}), source_file: c.path };
+    // a folder gives no dates: a number made from the contents stands in, so the units given for a file are not taken for another of its name and size
+    const f = { name, size: bytes.length, lastModified: quiet ? 0 : sumOf(bytes), arrayBuffer: async () => bytes, text: async () => new TextDecoder().decode(bytes) };
+    const r = await itemsOf(f, c.ext, { quiet, whole: true, wanted });
+    if (quiet && c.items) return;   // placed meanwhile, with the units that were asked for
+    if (!r.items.length) throw new Error([t('lib.panel.no_items_in', { file: name }), ...r.notes.slice(0, 3)].join(' '));
     const one = r.items.length === 1 ? r.items[0] : null, shown = one && Li.localized(one, locale());
-    Object.assign(c, { items: r.items, asks: r.asks, why: '', item: one, uuid: one && isUuid(one.uuid) ? one.uuid : '', title: String(shown?.name || ''), maker: String(one?.maker || ''), model: String(one?.model || ''), license: String(one?.license?.id || ''), version: one?.version || 1, category: String(one?.category || '') });
+    const big = quiet && r.items.reduce((n, it) => n + it.plan.entities.length + (it.body?.indices?.length || 0) / 3, 0) > KEEP;
+    Object.assign(c, { items: big ? null : r.items, big, count: r.items.length, notes: r.notes, asks: r.asks, why: '', item: big ? null : one, pic: one ? planCanvas(one) : null, ink: ink(), uuid: one && isUuid(one.uuid) ? one.uuid : '', title: String(shown?.name || ''), maker: String(one?.maker || ''), model: String(one?.model || ''), license: String(one?.license?.id || ''), version: one?.version || 1, category: String(one?.category || '') });
   }
   /** The files on screen, one after another while they are looked at. Only the picture and the words of a card change, never its buttons. */
   async function readShown() {
@@ -412,27 +439,43 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
       if (c.items || c.why || c.big) continue;
       await new Promise((r) => setTimeout(r, 0));
       if (my !== loading || !$.dlg.open) return;
-      try { await readCard(c, true); } catch (err) { c.why = err.message; }
+      try { await readCard(c, true); } catch (err) { if (!c.items) c.why = err.message; }
       if (my !== loading) return;
       c.repaint?.();
     }
   }
   /** Place on a file: read it now if it was not, or ask for units it does not give; several items are shown to choose from. */
   async function placeFile(c) {
-    ++loading;
+    if (placing?.c === c && placing.my === loading) return;   // a second click while it is read
+    const my = ++loading, wanted = () => my === loading && $.dlg.open;   // not once the panel is closed or something else is chosen
+    placing = { c, my };
     say(t('lib.panel.folder.reading', { file: c.path }));
-    try { await readCard(c, false); } catch (err) { say(err.message); readShown(); return; }
+    try { await readCard(c, false, wanted); } catch (err) { if (wanted()) { placing = null; say(err.message); readShown(); } return; }
+    if (!wanted()) return;
     say('');
-    if (c.items.length === 1) { await place({ ...c, file: false, fileName: c.path }); return; }
-    folder.inFile = c;
-    cards = c.items.map((it, k) => ({ key: c.key + '#' + k, fileName: c.path, uuid: isUuid(it.uuid) ? it.uuid : '', name: String(Li.localized(it, locale()).name || ''), maker: String(it.maker || ''), model: String(it.model || ''), license: String(it.license?.id || ''), version: it.version || 1, category: String(it.category || ''), item: it }));
+    if (c.items.length === 1) {
+      for (const n of c.notes) print(n.includes(fileOf(c)) ? n : fileOf(c) + ': ' + n);   // its units, and what was left out
+      await place({ ...c, file: false, fileName: fileOf(c) });
+      return;
+    }
+    folder.inFile = c; $.cat.value = '';
+    cards = c.items.map((it, k) => ({ key: c.key + '#' + k, fileName: fileOf(c), uuid: isUuid(it.uuid) ? it.uuid : '', name: String(Li.localized(it, locale()).name || ''), maker: String(it.maker || ''), model: String(it.model || ''), license: String(it.license?.id || ''), version: it.version || 1, category: String(it.category || ''), item: it }));
     fillCategories(cards.map((x) => x.category));
-    say(t('lib.panel.items_in', { n: cards.length, file: c.path }));
-    render();
+    say([t('lib.panel.items_in', { n: cards.length, file: c.path }), ...c.notes.slice(0, 3), c.notes.length > 3 ? t('lib.panel.more_notes', { n: c.notes.length - 3 }) : ''].filter(Boolean).join(' '));
+    render(); focusCard(0);
+  }
+  /** The keyboard goes to a card's Place: the button it was on is gone. */
+  const focusCard = (k) => $.body.querySelectorAll('.cc-lib-card')[k]?.querySelector('button')?.focus();
+  /** The converter's remarks on height and category, which every drawing gets: not worth a line for each file of a folder. */
+  let everyNote = null;   // made on first use: the words of libitem are loaded then
+  function everyFile(note) {
+    everyNote ||= [['libitem.block.no_height'], ['libitem.category.set', 'category'], ['libitem.category.suggested_from', 'category', 'from']].map(([key, ...fills]) => t(key, Object.fromEntries(fills.map((f) => [f, '\u0000']))).split('\u0000'));
+    return everyNote.some((parts) => parts.every((p) => note.includes(p)));
   }
 
   /** The adapters of libitem.js (the copy of BimCraft's canonical module). */
-  async function runAdapter(f, ext, { quiet = false, whole = false } = {}) {
+  async function runAdapter(f, ext, { quiet = false, whole = false, wanted = () => true } = {}) {
+    const askUnits = (o) => { if (!wanted()) throw new Error(t('lib.panel.units_not_given', { file: f.name })); return window.ccImportUnits.resolve(o); };
     if (f.size > 200 * 1024 * 1024) throw new Error(t('lib.panel.file_larger_than_200'));
     const bytes = new Uint8Array(await f.arrayBuffer());
     let units = Li.UNIT_MM[unitKey()] ? unitKey() : null;
@@ -442,7 +485,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
       // dialog, remembered per file); it was read in this drawing's units, or as millimeters, unasked
       let said = '';
       if (ext === 'obj' && !quiet && window.ccImportUnits) {
-        const a = await window.ccImportUnits.resolve({ file: f, format: 'OBJ', stated: null, choices: ['mm', 'cm', 'm', 'in', 'ft'], suggest: units });
+        const a = await askUnits({ file: f, format: 'OBJ', stated: null, choices: ['mm', 'cm', 'm', 'in', 'ft'], suggest: units });
         if (!a) throw new Error(t('lib.panel.units_not_given', { file: f.name }));
         units = a.unit; said = a.text;
       }
@@ -456,12 +499,14 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
       let du = null, said = '';
       const none = !(model.header?.INSUNITS > 0);
       if (none && !quiet && window.ccImportUnits) {
-        const a = await window.ccImportUnits.resolve({ file: f, format: ext.toUpperCase(), stated: null, choices: ['mm', 'cm', 'm', 'in', 'ft'], ...(whole && folder?.unit ? { suggest: folder.unit } : {}) });
+        const a = await askUnits({ file: f, format: ext.toUpperCase(), stated: null, choices: ['mm', 'cm', 'm', 'in', 'ft'], ...(whole && folder?.unit ? { suggest: folder.unit } : {}) });
         if (!a) throw new Error(t('lib.panel.units_not_given', { file: f.name }));
         du = a.unit; said = a.text;
         if (whole && folder) folder.unit = du;   // offered first for the next file of the folder
       }
       const r = whole ? itemsFromDownload(model, { fileName: f.name, units: du }) : Li.itemsFromDwg(model, { fileName: f.name, units: du });
+      if (r.tooMany) throw new Error(t('lib.panel.folder.toomany', { file: f.name }));
+      if (whole) r.notes = [...r.notes.filter((n) => !everyFile(n)), ...(r.hidden ? [t('lib.panel.folder.hidden')] : [])];
       return said ? { ...r, notes: [said, ...(r.notes || [])] } : { ...r, asks: quiet && none };
     }
     if (ext === 'ifc') throw new Error(t('lib.panel.making_items_ifc_types'));
@@ -501,7 +546,10 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
       if (card.uuid && item.uuid && item.uuid !== card.uuid) { say(t('lib.panel.library_sent_different_item')); return; }
       item = { ...item, uuid: item.uuid || card.uuid, version: item.version || card.version, provenance: { ...(item.provenance || {}), library: card.from === 'librarycraft' ? 'librarycraft' : card.from } };
     } else if (card.from === 'starter') item = { ...item, provenance: { ...(item.provenance || {}), library: 'librarycraft' } };   // 0.12 PB.1: the app's copy of a Library collection
-    else if (!item.provenance?.library) item = { ...item, provenance: { ...(item.provenance || {}), library: 'file', source_file: item.provenance?.source_file || card.fileName, sha256: await Li.itemHash(item) } };   // the hash tells two files' items of one name apart
+    else if (!item.provenance?.library) {
+      item = { ...item, provenance: { ...(item.provenance || {}), library: 'file', source_file: item.provenance?.source_file || card.fileName, sha256: await Li.itemHash(item) } };   // the hash tells two files' items of one name apart
+      if (!$.dlg.open) return;   // placed by a first click, or closed, while the hash was made
+    }
     if (card.withdrawn) {
       const k = await ask({ title: t('lib.panel.withdrawn_item'), text: t('lib.panel.withdrawn_ask', { name: card.name, why: card.withdrawn }), buttons: [['cancel', t('opt.cancel'), 'btn-line'], ['go', t('lib.panel.place_anyway'), 'btn-plot']] });
       if (k !== 'go') return;
@@ -585,6 +633,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
   function badge(id) { return el('span', { className: 'cc-lib-badge', title: id || t('lib.panel.no_license_given') }, licenseLabel(id)); }
   function preview(card) {
     const box = el('div', { className: 'cc-lib-prev', 'aria-hidden': 'true' });
+    if (card.file) return box;   // fileCardEl paints it
     let u = null;
     try { u = card.preview_url ? new URL(String(card.preview_url), location.href) : null; } catch { u = null; }
     if (u && u.origin === location.origin && /^https?:$/.test(u.protocol)) box.append(el('img', { src: u.href, alt: '', loading: 'lazy' }));
@@ -602,7 +651,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
   function cardEl(card) {
     const placeBtn = el('button', { type: 'button', className: 'btn-plot btn-sm-cc' }, t('lib.panel.place'));
     placeBtn.addEventListener('click', () => (card.file ? placeFile(card) : place(card)));
-    const firmBtn = isDetail(card) ? el('button', { type: 'button', className: 'btn-line btn-sm-cc' }, t('lib.panel.firm.add')) : null;
+    const firmBtn = !card.file && isDetail(card) ? el('button', { type: 'button', className: 'btn-line btn-sm-cc' }, t('lib.panel.firm.add')) : null;
     firmBtn?.addEventListener('click', () => addToFirm(card));
     // PO.3: a file's item can be kept in My objects; one of My objects can be taken out
     let keepBtn = null, dropBtn = null;
@@ -629,18 +678,19 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
     const li = cardEl(card), box = li.querySelector('.cc-lib-prev'), text = li.querySelector('.cc-lib-meta');
     card.repaint = () => {
       if (!li.isConnected) return;
-      box.replaceChildren(...(card.item ? [planCanvas(card.item)] : [el('i', { className: 'bi ' + (card.items ? 'bi-boxes' : card.why ? 'bi-exclamation-triangle' : 'bi-file-earmark'), 'aria-hidden': 'true' })]));
+      if (card.pic && card.ink !== ink()) Object.assign(card, card.item ? { pic: planCanvas(card.item), ink: ink() } : { pic: null, big: false });   // light or dark was changed
+      box.replaceChildren(...(card.pic ? [card.pic] : [el('i', { className: 'bi ' + (card.count > 1 ? 'bi-boxes' : card.why ? 'bi-exclamation-triangle' : 'bi-file-earmark'), 'aria-hidden': 'true' })]));
       const mm = [card.maker, card.model].filter(Boolean).join(' ');
       text.replaceChildren(el('p', { className: 'cc-lib-name' }, card.name), mm || (card.title && card.title !== card.name) ? el('p', { className: 'cc-muted' }, [mm, card.title !== card.name ? card.title : ''].filter(Boolean).join(', ')) : '',
-        el('p', { className: 'cc-lib-tags' }, el('span', { className: 'cc-muted' }, card.ext.toUpperCase()), card.sub ? el('span', { className: 'cc-muted' }, card.sub) : '', card.items?.length > 1 ? el('span', { className: 'cc-muted' }, t('lib.panel.folder.several', { n: card.items.length })) : ''),
+        el('p', { className: 'cc-lib-tags' }, el('span', { className: 'cc-muted' }, card.ext.toUpperCase()), card.sub ? el('span', { className: 'cc-muted' }, card.sub) : '', card.count > 1 ? el('span', { className: 'cc-muted' }, t('lib.panel.folder.several', { n: card.count })) : ''),
         card.why ? el('p', { className: 'cc-lib-warn' }, card.why) : '');
     };
-    box.replaceChildren(); queueMicrotask(card.repaint);
+    queueMicrotask(card.repaint);
     return li;
   }
   function renderFolder() {
     const shown = folderShown(), more = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { libFolderMore: '' }, hidden: shown.length <= folder.max }, t('lib.panel.folder.more', { shown: Math.min(folder.max, shown.length), n: shown.length }));
-    more.addEventListener('click', () => { folder.max += PAGE; render(); readShown(); });
+    more.addEventListener('click', () => { const at = folder.max; folder.max += PAGE; render(); focusCard(at); readShown(); });
     if (!shown.length) { $.body.replaceChildren(el('div', { className: 'cc-lib-empty' }, el('p', {}, t(folder.files.length ? 'lib.panel.nothing_found' : 'lib.panel.folder.empty', { name: folder.name })))); return; }
     $.body.replaceChildren(el('ul', { className: 'cc-lib-cards' }, ...shown.slice(0, folder.max).map(fileCardEl)), el('p', { className: 'cc-lib-actions' }, more));
   }
@@ -652,6 +702,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
     $.q.placeholder = source === 'standard' ? t('lib.panel.std.search') : inFolder ? t('lib.panel.folder.search') : t('lib.panel.search_name_maker_model');
     $.cat.hidden = source === 'standard' || inFolder;
     $.cls.hidden = source === 'parametric' || inFolder;
+    $.body.setAttribute('aria-live', inFolder && view === 'browse' ? 'off' : 'polite');   // cards that fill in one after another are not read out; the line below says how many there are
     $.std.hidden = !(source === 'standard' && view === 'browse');
     if (!$.std.hidden) renderStdFields();
     $.pickFile.hidden = $.pickFolder.hidden = !(source === 'files' && view === 'browse');
@@ -674,7 +725,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
     }
     $.body.replaceChildren(el('ul', { className: 'cc-lib-cards' }, ...shown.map(cardEl)));
     if (srcKey() === 'feeds') $.body.append(manageFeedsLink());
-    if (source === 'files' && folder?.inFile) { const back = el('button', { type: 'button', className: 'cc-linkbtn', dataset: { libFolderBack: '' } }, t('lib.panel.folder.back', { name: folder.name })); back.addEventListener('click', showFolder); $.body.append(el('p', {}, back)); }
+    if (source === 'files' && folder?.inFile) { const back = el('button', { type: 'button', className: 'cc-linkbtn', dataset: { libFolderBack: '' } }, t('lib.panel.folder.back', { name: folder.name })); back.addEventListener('click', () => { const at = folderShown().indexOf(folder.inFile); showFolder(); focusCard(at); }); $.body.append(el('p', {}, back)); }
   }
   function manageFeedsLink() { const b = el('button', { type: 'button', className: 'cc-linkbtn' }, t('lib.panel.add_remove_feeds')); b.addEventListener('click', () => { view = 'feeds'; render(); }); return el('p', {}, b); }
 
@@ -809,7 +860,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
       view = 'browse';
       show();
       if (uuid && isUuid(uuid)) { focusUuid = uuid; showUuid(uuid); }
-      else if (!cards.length && source !== 'files') search(); else if (source === 'files' && folder && !folder.inFile) showFolder(); else render();
+      else if (source === 'files') showFiles(); else if (!cards.length) search(); else render();
     },
     /** INSERT, option L: a card picked here (or just picked in the open panel) → { item, slug } | null */
     pick() {
@@ -818,7 +869,7 @@ export function createLibraryPanel({ root, doc, engine, print, status, ask, dwgM
         pickResolve = resolve;
         view = 'browse';
         show();
-        if (!cards.length && source !== 'files') search(); else if (source === 'files' && folder && !folder.inFile) showFolder(); else render();
+        if (source === 'files') showFiles(); else if (!cards.length) search(); else render();
       });
     },
     placed(item) { registerUse(item); },

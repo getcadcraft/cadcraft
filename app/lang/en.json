@@ -6406,6 +6406,13 @@
     "one": "{n} other file is of a kind CadCraft does not make items from.",
     "other": "{n} other files are of kinds CadCraft does not make items from."
   },
+  "lib.panel.folder.over": {
+    "one": "{n} more is not shown: choose a folder inside this one.",
+    "other": "{n} more are not shown: choose a folder inside this one."
+  },
+  "lib.panel.folder.found": "{n} of {all} files in {name}.",
+  "lib.panel.folder.hidden": "What is on layers that are off or frozen was left out.",
+  "lib.panel.folder.toomany": "{file} draws 50,000 objects or more, too many for a library item. INSERT, File brings in the whole drawing.",
   "lib.panel.folder.several": {
     "one": "{n} item",
     "other": "{n} items"
