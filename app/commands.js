@@ -33,7 +33,7 @@
 import { dxfVersion } from './dxfver.js';   // MW.1255
 import {
   TAU, dist, angleOf, polar, normAngle, deg, rad, mTranslate, mRotate, mScale, mAbout, mMirror, mMul, mApply, normTag,
-  txEntity, offsetEntity, extendEntity, trimSplit, pieceAt, pieceEntity, trimResult, pathCrossings, extensionPart, inWindow, fenceHits, stretchEntity, joinEntities, breakEntity, lengthenEntity, curveLength, paramOn, pathOf, revcloud, entityArea, polygonMeasure, intersect, cornerTarget, filletPair, chamferPair, polyCorners, explodeEntity, entityBounds, validBounds, prims, primPoint, bulgeArc,
+  txEntity, offsetEntity, extendEntity, trimSplit, trimReach, extendReach, extendsStart, endless, pieceAt, pieceEntity, trimResult, pathCrossings, extensionPart, inWindow, fenceHits, stretchEntity, joinEntities, breakEntity, lengthenEntity, curveLength, paramOn, pathOf, revcloud, entityArea, polygonMeasure, intersect, cornerTarget, filletPair, chamferPair, polyCorners, explodeEntity, entityBounds, validBounds, prims, primPoint, bulgeArc,
   unitDir, distToPrim, UNBOUNDED, resolveDeferred, insertMatrix, mInverse,
 } from './geom.js';
 import * as Arcs from './arcs/arcs.js';
@@ -2906,11 +2906,30 @@ const TRIMMABLE = new Set(['line', 'arc', 'circle', 'poly', 'xline', 'ray']);
 /** The session's TRIM/EXTEND settings (AutoCAD's TRIMEXTENDMODE and EDGEMODE), kept on the engine like FILLET's radius. */
 function trimState(c) { const en = c.engine; en.trimMode ||= 'quick'; en.edgeMode ||= 0; return en; }
 
-/** Cutting edges (or boundaries) for e: the chosen ones in Standard mode, else every visible object round it. */
-function trimEdgesFor(c, edges, e, all = false) {
+/** Cutting edges (or boundaries) for e: the chosen ones in Standard mode, else every visible object round it; with `meets` (trimReach, extendReach)
+ *  only those whose box it takes, so a line across a drawing does not look into every object of it. */
+function trimEdgesFor(c, edges, e, all = false, meets = null) {
   if (edges) return [...edges].map((id) => c.doc.get(id)).filter((o) => o && o.id !== e.id && c.doc.visible(o) && o.type !== 'text' && o.type !== 'point');
-  if (all) return c.doc.all().filter((o) => o.id !== e.id && c.doc.visible(o) && o.type !== 'text' && o.type !== 'point');
-  return near(c, e);
+  const reached = (o) => { if (!meets || endless(o, c.doc.blocks)) return true; const b = c.host.boundsOf ? c.host.boundsOf(o) : entityBounds(o, c.doc.blocks); return !validBounds(b) || meets(b, o.r); };
+  if (all) return c.doc.all().filter((o) => o.id !== e.id && c.doc.visible(o) && o.type !== 'text' && o.type !== 'point' && reached(o));
+  return near(c, e).filter(reached);
+}
+
+/** e in pieces at its cutting edges (geom.trimSplit). `memo` keeps them while nothing changes: a pointer moving along one object asks again and again. */
+function splitOf(c, s, edges, e, memo) {
+  const edgeExtend = s.edgeMode === 1;
+  return stillSo(memo, c, e, 'trim:' + edgeExtend, () => trimSplit(e, trimEdgesFor(c, edges, e, edgeExtend, edgeExtend ? null : trimReach(e)), c.doc.blocks, { edgeExtend }));   // implied edges can reach from far
+}
+/** make()'s answer for e, kept in `memo` (one per running command) until the drawing, what is hidden in it or the chosen edges change. */
+function stillSo(memo, c, e, key, make) {
+  if (!memo) return make();
+  const v = c.doc.version + ':' + (c.doc.orsHiddenVersion || 0);   // hiding objects is no change of the drawing (objhide.js)
+  if (memo.version !== v || memo.space !== c.doc.space) { memo.version = v; memo.space = c.doc.space; memo.map = new Map(); }
+  const k = e.id + ':' + key, hit = memo.map.get(k);
+  if (hit && hit.e === e) return hit.r;
+  const r = make();
+  memo.map.set(k, { e, r });
+  return r;
 }
 
 /** Objects a path (open run of points) or a crossing window reaches: candidates for a multi-object trim or extend. */
@@ -2932,14 +2951,13 @@ function trimCandidates(c, how) {
  * geom.trimSplit), or { refused: e } for an object TRIM does not cut. `how` is { pick: {id, point} } | { path: pts } |
  * { window: rect }. Standard mode leaves alone an object no chosen edge crosses; Quick mode removes it whole.
  */
-function trimPlan(c, s, edges, how) {
-  const opts = { edgeExtend: s.edgeMode === 1 };
+function trimPlan(c, s, edges, how, memo = null) {
   const quick = s.trimMode !== 'standard';
   const usable = (split) => split && (quick || split.pieces.length > 1 || (split.closed && !split.pieces[0].whole));
   if (how.pick) {
     const e = c.doc.get(how.pick.id);
     if (!e || !TRIMMABLE.has(e.type) || !c.doc.editable(e)) return { refused: e || null, list: [] };
-    const split = trimSplit(e, trimEdgesFor(c, edges, e, opts.edgeExtend), c.doc.blocks, opts);   // implied edges can reach from far
+    const split = splitOf(c, s, edges, e, memo);
     return { list: usable(split) ? [{ e, split, gone: new Set([pieceAt(split, how.pick.point)]) }] : [] };
   }
   const list = [];
@@ -2947,7 +2965,7 @@ function trimPlan(c, s, edges, how) {
     if (!TRIMMABLE.has(e.type)) continue;
     const hits = how.path ? pathCrossings(e, how.path, c.doc.blocks) : null;
     if (hits && !hits.length) continue;
-    const split = trimSplit(e, trimEdgesFor(c, edges, e, opts.edgeExtend), c.doc.blocks, opts);
+    const split = splitOf(c, s, edges, e, memo);
     if (!usable(split)) continue;
     const gone = new Set();
     if (hits) for (const x of hits) gone.add(pieceAt(split, x));
@@ -2982,11 +3000,11 @@ function applyTrim(c, list) {
 }
 
 /** What an extend would do: [{ e, nu }]. A pick extends the end nearest it; a path, the end nearest where it crosses. */
-function extendPlan(c, s, edges, how) {
+function extendPlan(c, s, edges, how, memo = null) {
   const opts = { edgeExtend: s.edgeMode === 1 };
   const one = (e, at) => {
     if (!e || !c.doc.editable(e) || !['line', 'arc', 'poly'].includes(e.type)) return null;
-    const nu = extendEntity(e, trimEdgesFor(c, edges, e, true), at, c.doc.blocks, opts);
+    const nu = stillSo(memo, c, e, 'extend:' + extendsStart(e, at) + opts.edgeExtend, () => extendEntity(e, trimEdgesFor(c, edges, e, true, opts.edgeExtend ? null : extendReach(e, at)), at, c.doc.blocks, opts));
     return nu ? { e, nu } : null;
   };
   if (how.pick) { const r = one(c.doc.get(how.pick.id), how.pick.point); return r ? [r] : []; }
@@ -3007,19 +3025,21 @@ function applyExtend(c, list) {
 }
 
 /** Preview entities: the pieces a trim would remove, or the parts an extend would add, greyed and dashed. */
-function trimGhosts(c, s, edges, cur, extend, path = c.engine.dragPath) {
+function trimGhosts(c, s, edges, cur, extend, memo, path = c.engine.dragPath) {
   let how;
   if (path && path.length > 1) how = { path };
   else { const id = cur && c.host.pickAt?.(cur); if (!id) return []; how = { pick: { id, point: cur } }; }
   const ghost = (e) => (e ? { ...e, ghost: true } : null);
-  if (extend) return extendPlan(c, s, edges, how).map(({ e, nu }) => ghost(extensionPart(e, nu))).filter(Boolean);
-  return trimPlan(c, s, edges, how).list.flatMap(({ split, gone }) => [...gone].map((i) => ghost(pieceEntity(split, i)))).filter(Boolean);
+  if (extend) return extendPlan(c, s, edges, how, memo).map(({ e, nu }) => ghost(extensionPart(e, nu))).filter(Boolean);
+  return trimPlan(c, s, edges, how, memo).list.flatMap(({ split, gone }) => [...gone].map((i) => ghost(pieceEntity(split, i)))).filter(Boolean);
 }
 
 async function trimOrExtend(c, isTrim) {
   const s = trimState(c);
   let edges = null;   // Standard mode: the chosen cutting edges / boundaries (null = every object)
+  let memo = {};      // what the preview found, for the next pointer move (stillSo); the trim itself always looks again
   const chooseEdges = async () => {
+    memo = {};
     const ids = await c.select(t(isTrim ? 'cmd.trim.edges' : 'cmd.extend.edges'));
     edges = ids.size ? new Set(ids) : null;
     c.host.setSelection(new Set());
@@ -3053,7 +3073,7 @@ async function trimOrExtend(c, isTrim) {
     : [opt('B', t('opt.boundaryedges')), opt('F', t('sel.opt.fence')), opt('C', t('sel.opt.crossing')), opt('O', t('opt.mode')), opt('E', t('opt.edge')), opt('U', t('opt.undo'))];
   const flips = (shift) => isTrim !== !!shift;   // true = this one trims
   for (;;) {
-    c.preview((cur) => trimGhosts(c, s, edges, cur, !flips(c.host.shift)));
+    c.preview((cur) => trimGhosts(c, s, edges, cur, !flips(c.host.shift), memo));
     const r = await c.entity(t(isTrim ? 'cmd.trim.pick' : 'cmd.extend.pick'), { none: true, path: true, empty: true, options });
     if (!r) return;
     if (r.option) {
@@ -3064,7 +3084,7 @@ async function trimOrExtend(c, isTrim) {
           c.preview(null);
           const k = await c.keyword(t('cmd.trim.mode.ask'), { options: [opt('Q', t('opt.quick')), opt('S', t('opt.standard'))], default: s.trimMode === 'standard' ? 'S' : 'Q' });
           const v = typeof k === 'string' ? k.toUpperCase() : k?.option;
-          if (v === 'S') { s.trimMode = 'standard'; await chooseEdges(); } else if (v === 'Q') { s.trimMode = 'quick'; edges = null; }
+          if (v === 'S') { s.trimMode = 'standard'; await chooseEdges(); } else if (v === 'Q') { s.trimMode = 'quick'; edges = null; memo = {}; }
           settingsLine();
           break;
         }
@@ -3086,7 +3106,7 @@ async function trimOrExtend(c, isTrim) {
         case 'F': {
           const pts = [];
           for (;;) {
-            c.preview((cur) => [...(pts.length ? [{ type: 'poly', closed: false, pts: [...pts, cur].map((p) => ({ x: p.x, y: p.y, b: 0 })) }] : []), ...(pts.length ? trimGhosts(c, s, edges, cur, !isTrim, [...pts, cur]) : [])]);
+            c.preview((cur) => [...(pts.length ? [{ type: 'poly', closed: false, pts: [...pts, cur].map((p) => ({ x: p.x, y: p.y, b: 0 })) }] : []), ...(pts.length ? trimGhosts(c, s, edges, cur, !isTrim, memo, [...pts, cur]) : [])]);
             const p = await c.point(pts.length ? t('sel.fence.next') : t('sel.fence.first'), { base: pts[pts.length - 1], none: true, options: pts.length ? [opt('U', t('opt.undo'))] : [] });
             if (!p) break;
             if (p.option === 'U') { pts.pop(); continue; }
@@ -3112,7 +3132,7 @@ async function trimOrExtend(c, isTrim) {
     if (r.empty) {
       // two clicks on empty spots: a fence between them
       const a = r.empty;
-      c.preview((cur) => [{ type: 'line', x1: a.x, y1: a.y, x2: cur.x, y2: cur.y }, ...trimGhosts(c, s, edges, cur, !flips(c.host.shift), [a, cur])]);
+      c.preview((cur) => [{ type: 'line', x1: a.x, y1: a.y, x2: cur.x, y2: cur.y }, ...trimGhosts(c, s, edges, cur, !flips(c.host.shift), memo, [a, cur])]);
       const b = await c.point(t('cmd.trim.fence.second'), { base: a, none: true });
       if (b && typeof b.x === 'number') run({ path: [a, b] }, flips(c.host.shift));
       continue;
