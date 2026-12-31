@@ -200,8 +200,10 @@ const NEVER_EMPTY = new Set(['LAYER', 'STYLE', 'LTYPE']);
 function readTableDescriptors(ctx, blkEnd, entStart, entEnd, blkStart, blkEndAt = blkEnd) {
   const { b, d } = ctx;
   const out = {};
-  // can the records be where the descriptor says? Each one read starts with a flag byte and a 32-byte name (VX is not read)
-  const fits = (name, t) => t.addr >= 0x5E && t.addr + t.size * t.count <= b.length && (t.size >= 33 || name === 'VX');
+  // can the records be where the descriptor says? STYLE and UCS are also read field by field inside the record: one too short for
+  // the fields refused the whole file
+  const o9 = ctx.v9 ? 2 : 0, least = { STYLE: 66 + o9, UCS: 105 + o9 };
+  const readable = (name, t) => t.addr >= 0x5E && t.addr + t.size * t.count <= b.length && t.size >= (least[name] || 0);
   // the first header: BLOCK, LAYER, STYLE, LTYPE, VIEW (10 bytes each: size, count, flags, address)
   const first = ['BLOCK', 'LAYER', 'STYLE', 'LTYPE', 'VIEW'];
   first.forEach((n, i) => {
@@ -222,14 +224,15 @@ function readTableDescriptors(ctx, blkEnd, entStart, entEnd, blkStart, blkEndAt 
       if (!name) { ctx.anomaly('table id ' + d.getUint16(p, true)); continue; }
       const t = { size: d.getUint16(p + 2, true), count: d.getUint16(p + 4, true), addr: d.getUint32(p + 6, true) };
       // The entry replaces the header's descriptor, unless that one lists records and the entry cannot be used: a list can give
-      // address 0 for tables the header describes well (believed, every object lands on layer 0 and dimensions are lost).
-      if (out[name]?.count && (!fits(name, t) || (!t.count && NEVER_EMPTY.has(name)))) continue;
+      // address 0 for tables the header describes well (believed, every object lands on layer 0 and dimensions are lost). Each
+      // record starts with a flag byte and a 32-byte name, so an entry with a shorter record cannot be used either.
+      if (out[name]?.count && (!readable(name, t) || t.size < 33 || (!t.count && NEVER_EMPTY.has(name)))) continue;
       out[name] = t;
     }
   } else if (ctx.v9) ctx.anomaly('no table list at the end');
   for (const n of ['UCS', 'VPORT', 'APPID', 'DIMSTYLE', 'VX']) if (!out[n]) out[n] = { size: 0, count: 0, addr: 0 };
   for (const [n, t] of Object.entries(out)) {
-    if (!t.count || fits(n, t)) continue;
+    if (!t.count || readable(n, t)) continue;
     if (n !== 'VX') ctx.anomaly('table ' + n + ' outside the file');   // VX is not read: nothing of the drawing is lost with it
     t.count = 0;
   }

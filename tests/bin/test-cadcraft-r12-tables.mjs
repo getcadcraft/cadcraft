@@ -142,6 +142,14 @@ for (const [what, entry] of [['address 0', { addr: 0 }], ['address 0 and no reco
   ok(!model.report.error && drawing.entities.length === 5, 'both descriptors of LAYER bad (' + what + '): still opens', model.report.error);
   ok(said(drawing).includes('table LAYER outside the file'), 'both descriptors of LAYER bad (' + what + '): said', said(drawing));
 }
+// STYLE and UCS are read field by field: a record too short for the fields refused the whole file
+for (const [t, opts] of [['STYLE', { header: { STYLE: { size: 40 } }, list: { STYLE: { addr: 0 } } }], ['UCS', { list: { UCS: { size: 40 } } }]]) {
+  const { model, drawing } = open(opts);
+  ok(!model.report.error && drawing.entities.length === 5, 'a ' + t + ' record too short for its fields: still opens', model.report.error);
+  ok(said(drawing).includes('table ' + t + ' outside the file'), 'a ' + t + ' record too short for its fields: said', said(drawing));
+}
+// a table only the list describes has no other descriptor: read by its address, as before, when the record size says too little
+same(names(open({ list: { APPID: { size: 0 } } }).model.tables.appids), ['ACAD'], 'an application table with no record size is read');
 {
   const { drawing } = open({ listCount: 40 });
   ok(said(drawing).includes('table list cut short'), 'a table list that ends before its count is said', said(drawing));
