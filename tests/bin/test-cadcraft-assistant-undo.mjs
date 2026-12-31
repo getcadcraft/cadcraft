@@ -19,15 +19,20 @@ let passed = 0, failed = 0;
 const is = (got, want, what) => { if (JSON.stringify(got) === JSON.stringify(want)) passed++; else { failed++; console.log(`  FAIL ${what} — ${JSON.stringify(got)}, not ${JSON.stringify(want)}`); } };
 
 function drawing() {
-  const doc = new Doc(), said = [];
+  const doc = new Doc(), said = [], calls = [];
   doc.note = (s) => said.push(s);
-  const host = cadHost({ doc, control: {}, selected: () => [], onSelection: () => {}, setSelection: () => {}, describe: () => '', path: () => '',
+  let undos = 0;
+  const undo = doc.undo.bind(doc);
+  doc.undo = () => { if (++undos > 200) throw new Error('undo never ends'); return undo(); };
+  const host = cadHost({ doc, control: { get log() { return calls.slice(); } }, selected: () => [], onSelection: () => {}, setSelection: () => {}, describe: () => '', path: () => '',
     undoTo: (i) => { while (doc.undoStack.length > i && doc.canUndo) doc.undo(); } });
   const line = (x, label = 'LINE') => doc.change(label, () => doc.add({ type: 'line', layer: '0', x1: x, y1: 0, x2: x, y2: 1 }));
   /** An assistant's change → its row in the list. */
-  const row = (x) => { line(x, 'Assistant: LINE'); return host.rev(); };
-  const press = (r) => host.undoTo(r - 1);
-  return { doc, said, host, line, row, press, xs: () => doc.all().map((e) => e.x1) };
+  const row = (x) => { line(x, 'Assistant: LINE'); return call('Assistant: LINE'); };
+  /** A call ended and says which undo step it made → the number its row keeps. */
+  const call = (undo) => { calls.push({ undo }); return host.rev(); };
+  const press = (r) => { if (Number.isInteger(r)) host.undoTo(r - 1); };   // a row without a number has no Undo button
+  return { doc, said, host, line, row, call, press, xs: () => doc.all().map((e) => e.x1) };
 }
 
 {
@@ -65,12 +70,31 @@ function drawing() {
   is(d.xs(), [1], 'a change that was accepted as part of a set goes with the set');
 }
 {
+  const d = drawing();
+  d.line(1); d.line(2);
+  const none = [d.call('Drawing details'), d.call('Assistant: suggest HAZOP rows'), d.call(null)];   // written a moment later; every row was there already; a selection
+  is([none, none.map(d.press), d.xs()], [[null, null, null], [null, null, null], [1, 2]], 'a call that made no step has no Undo: it would take back what the person drew before it');
+  const a = d.row(3);
+  is([d.call(null), d.call('Assistant: LINE')], [null, null], 'nor the change of the call before it');
+  d.press(a);
+  is(d.xs(), [1, 2], 'whose own row still takes it back');
+}
+{
+  const d = drawing(), a = d.row(1);
+  d.line(2);
+  d.doc.undoStack[1].wall = 'Undo stops here.';             // a linked drawing edited in place and written
+  d.line(3);
+  let end = '';
+  try { d.press(a); } catch (err) { end = err.message; }
+  is([end, d.xs(), d.said], ['', [1, 2, 3], ['Undo stops here.']], 'a step Undo does not pass: nothing goes, it says why, and it ends');
+}
+{
   const d = drawing(), seen = () => [d.host.dragRev(), d.host.serial()], first = seen();
   d.line(1);
   const drawn = seen();
   d.doc.undo(); d.line(2);
   is([drawn[0] !== first[0], drawn[1] !== first[1], seen()[1] !== drawn[1]], [true, true, true], 'Suggest still sees every change of the drawing');
-  is([d.host.rev() === d.host.rev(), Number.isInteger(d.host.rev())], [true, true], 'the same step has the same number');
+  is([d.row(3) === d.host.rev(), Number.isInteger(d.host.rev())], [true, true], 'the same step has the same number');
 }
 {
   const d = drawing(), r = d.row(1);

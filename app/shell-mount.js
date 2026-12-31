@@ -91,9 +91,16 @@ export function cadHost({ doc, control, selected, onSelection, setSelection, des
   const ASSIST = () => assistantPrefs({ app: 'cadcraft', win: window });
   // The assistants' list keeps rev() with each change and gives it back, less one, to undo that change and what came after it. It keeps its rows
   // after the drawing is closed too, so a step has a number of its own, never its place in the undo list. On its last op: squash() keeps the ops.
-  const numbers = new WeakMap();
+  const numbers = new WeakMap();   // op → { n, call }
   let number = Date.now();
-  const numberOf = (step) => { const op = step?.ops[step.ops.length - 1]; if (!op) return 0; if (!numbers.has(op)) numbers.set(op, ++number); return numbers.get(op); };
+  /** The number of the step the last call made. null = it made none, though it may say "undo" (a selection; a calc sheet, written a moment later): the step on top is then the person's own or another call's. */
+  const stepOfCall = () => {
+    const step = doc.undoStack.at(-1), op = step?.ops.at(-1), call = control.log?.at(-1);
+    if (!op || !String(step.label).startsWith('Assistant: ') || (call?.undo && call.undo !== step.label)) return null;
+    if (!numbers.has(op)) numbers.set(op, { n: ++number, call });
+    const own = numbers.get(op);
+    return own.call === call ? own.n : null;
+  };
   const host = {
     control,
     // one undo step: the module's changes (and what file.set writes) are the drawing's own
@@ -117,7 +124,7 @@ export function cadHost({ doc, control, selected, onSelection, setSelection, des
     totals: [],
     docinfo: docInfoOf(doc, path),
     ...lessonsOf(doc),
-    rev: () => numberOf(doc.undoStack[doc.undoStack.length - 1]),
+    rev: stepOfCall,
     dragRev: () => doc.version,   // "did the drawing change", for Suggest and the running drag
     serial: () => doc.version,
     document: () => ({ docId: nameOf(doc), path: path() || '', name: nameOf(doc), fresh: !doc.meta?.source && nameOf(doc) === 'Drawing1' }),   // fresh: never saved, nothing is kept for it (MW.1006)
@@ -127,8 +134,10 @@ export function cadHost({ doc, control, selected, onSelection, setSelection, des
       set: (rec) => { try { localStorage.setItem(ASSIST_KEY + 'cadcraft', JSON.stringify(rec)); } catch { /* private mode */ } },
     },
     undoTo: (i) => {
-      const at = doc.undoStack.findLastIndex((s) => s.ops.some((op) => numbers.get(op) === i + 1));
-      if (at < 0 || (doc.liveHook && !doc.undoTo)) doc.note(tr('cmd.undo.nothing_undo')); else undoTo(at);   // undone already, or another drawing's; live: undo() never shortens the list, only Doc.undoTo can
+      const at = doc.undoStack.findLastIndex((s) => s.ops.some((op) => numbers.get(op)?.n === i + 1));
+      const wall = at < 0 ? null : doc.undoStack.slice(at).find((s) => s.wall);   // MW.1335: Undo does not pass it, and undoTo would try for ever
+      if (wall) doc.note(wall.wall);
+      else if (at < 0 || (doc.liveHook && !doc.undoTo)) doc.note(tr('cmd.undo.nothing_undo')); else undoTo(at);   // undone already, or another drawing's; live: undo() never shortens the list, only Doc.undoTo can
     },
     version: () => String(doc.version),
     askContext: () => ({ file: nameOf(doc), selection: host.selection() }),
