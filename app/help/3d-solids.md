@@ -3,7 +3,7 @@ title: Model in 3D
 summary: See the drawing in 3D on the 3D tab and make simple solids from it: extrude (with a taper or along a path), revolve, push and pull faces, boxes, cylinders and wedges, join, subtract and intersect them, split their faces along curves, take their edges as lines and arcs, then move, copy, rotate and erase them, and place flat 2D views of them on a sheet.
 section: tasks
 order: 128
-keywords: 3d, three d, solid, solids, 3dsolid, region, body, acis, sat, sab, solids from other programs, open 3d drawing, extrude, ext, revolve, rev, sweep, taper, path, presspull, press pull, push pull, box, cylinder, cyl, wedge, 3dorbit, orbit, view, vscurrent, visual style, shaded, hidden line, wireframe, x-ray, xray, iso, perspective, parallel, glb, gltf, obj, stl, export3d, stlout, objout, glbout, 3dface, imprint, xedges, solidedit, split a face, edges of a solid, edge extraction, face color, blind hole, view cube, union, uni, subtract, su, intersect, in, boolean, combine, join solids, viewbase, flatshot, flat view, 2d view, drawing view, front view, top view, side view, hidden lines
+keywords: 3d, three d, solid, solids, 3dsolid, volume of a solid, massprop, center of gravity, centroid, region, body, acis, sat, sab, solids from other programs, open 3d drawing, extrude, ext, revolve, rev, sweep, taper, path, presspull, press pull, push pull, box, cylinder, cyl, wedge, 3dorbit, orbit, view, vscurrent, visual style, shaded, hidden line, wireframe, x-ray, xray, iso, perspective, parallel, glb, gltf, obj, stl, export3d, stlout, objout, glbout, 3dface, imprint, xedges, solidedit, split a face, edges of a solid, edge extraction, face color, blind hole, view cube, union, uni, subtract, su, intersect, in, boolean, combine, join solids, viewbase, flatshot, flat view, 2d view, drawing view, front view, top view, side view, hidden lines
 ---
 
 ## What you will make
@@ -123,7 +123,7 @@ Drag with the wheel to orbit, {{key:Shift}} + wheel drag or the right button to 
 - {{ui:Views}} (or {{cmd:VIEW}}): Iso, Top, Bottom, Front, Back, Left, Right, Perspective or Parallel, and Zoom to everything.
 - {{ui:Style}} (or {{cmd:VSCURRENT}}, `VS`): Shaded, Shaded with edges, Hidden line, Wireframe, X-ray or Conceptual (faces go from a cool blue where they turn away from the light to a warm tone where they face it, with dark edges, each solid keeping a tint of its colour, so the form reads where plain shading goes dark).
 
-Points you click snap to the solids (corners, edges, faces) and to the 2D drawing on the ground: the ends and middles of its lines and arcs, and points along them. The 2D lines are never selected on the 3D tab. When a command asks for 2D objects (EXTRUDE, REVOLVE, SWEEP), a click picks one, a drag left to right takes what is wholly inside the window, and a drag right to left takes what it crosses, as on the {{ui:Model}} tab.
+Points you click snap to the solids (corners, edges, faces) and to the 2D drawing on the ground: the ends and middles of its lines and arcs, and points along them. The 2D lines are never selected on the 3D tab. When a command asks for 2D objects (EXTRUDE, REVOLVE, SWEEP), a click picks one, a drag left to right takes what is wholly inside the window, and a drag right to left takes what it crosses, as on the {{ui:Model}} tab. {{cmd:MASSPROP}} and {{cmd:LIST}} take the solids as well.
 
 A view cube sits at the top right of the 3D tab: click a face, edge or corner to look from there, drag it to orbit, and the house button goes back to the iso view. That is {{ui:Automatic}}, the start of {{ui:Corner indicator}} in [CadCraft settings](topic:settings). Set to {{ui:View cube}}, the {{ui:Model}} tab shows a cube too, looking from the top; clicking any other side opens the 3D tab looking from there. Set to {{ui:Axis icon}}, both tabs show the axis marker instead.
 
@@ -138,6 +138,16 @@ A dimension made on a solid stays with it.
 {{cmd:DIMCONTINUE}} and {{cmd:DIMBASELINE}} tie the same way. {{cmd:DIMREASSOCIATE}} ties a dimension you already have, {{cmd:DIMDISASSOCIATE}} releases it. When a union, subtract or other edit removes a tied corner, the dimension stays where it was and the command line says how many points lost their tie. Moving a dimension point by hand also ends that tie.
 
 Lengths are measured in the drawing plane (X and Y), as every dimension is: an edge that runs straight up reads as zero. Where a top and a bottom corner sit one above the other, the one you picked on the 3D tab is used, and on the drafting tab the top one. A radius or diameter needs a round edge that lies flat, parallel to the drawing plane. A dimension copied together with a copy of its solid (copy the solid, then copy the dimension by the same distance) is tied to the copy.
+
+## Read a solid's volume
+
+1. Type {{cmd:MASSPROP}}, or {{cmd:LIST}} for the same figures beside the solid's name and layer.
+2. On the 3D tab click the solids, or drag a window around them; Shift+click takes one out again. On either tab, type `ALL` for every solid and flat object in the drawing. Solids already selected on the 3D tab are used without asking.
+3. Press Enter.
+
+Each solid gets its volume, its centroid and its bounding box, in drawing units, and {{cmd:MASSPROP}} adds up several solids. The volume is worked out as the commands that make solids do it. It says "from the true curves" when it was worked out from the true circles (a cylinder, a plate with drilled holes), or "of its flat faces" when it is the volume of the model as it is drawn: exact for a solid with flat sides only, a little off where it has curved faces. The centroid and the bounding box follow the same circles; when they are those of the flat faces instead, a line says so. Solids that overlap are each counted in full.
+
+A solid with open edges has no volume, and the command says that. Solids from other programs cannot be selected, so they are not measured; after `ALL` the command line says how many were left out.
 
 ## Solids from other programs
 

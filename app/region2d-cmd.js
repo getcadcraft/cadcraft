@@ -3,7 +3,8 @@
  * region2d-cmd.js — 2D regions and section properties (1.0 ORS.13). The engine is region2d.js; groups.js keeps a region's loops together.
  *   REGION (REG)     closed objects (and lines / arcs / polylines that close a chain) become regions; the objects are replaced
  *   MASSPROP         area, perimeter, bounding box, centroid, moments and product of inertia, radii of gyration, principal moments and
- *                    their directions, for regions and closed objects; can write the report to a text file
+ *                    their directions, for regions and closed objects; volume, centroid and bounding box of 3D solids (solid-props.js);
+ *                    can write the report to a text file
  *   _UNION2D / _SUBTRACT2D / _INTERSECT2D   hidden: the 2D path of UNION, SUBTRACT and INTERSECT (commands3d.js hands over to them on the
  *                    2D tab when the open space holds regions; → true when they took the command)
  */
@@ -13,6 +14,7 @@ import { deg } from './geom.js';
 import { listGroups, makeGroup } from './groups.js';
 import { closedLoops, loopOf, regionBoolean, massProps, regionKey, newRegionName, REGION_PREFIX } from './region2d.js';
 import { colorFields } from './book-color.js';   // FX.860
+import { num, pickWithSolids, solidReport } from './solid-props.js';
 
 const def = commandRegistry.add, opt = commandRegistry.option;
 const kw = (k, d) => (k && k.option) || (typeof k === 'string' ? k : d);
@@ -101,8 +103,6 @@ def('_SUBTRACT2D', [], async (c) => {
   return true;
 }, { hidden: true, noRepeat: true });
 
-const num = (v) => { const a = Math.abs(v); if (a === 0) return '0'; return a >= 1e15 || a < 1e-4 ? v.toExponential(6) : String(Number(v.toFixed(4))); };
-
 /** The report MASSPROP prints and writes: lines of text. */
 export function massPropLines(m) {
   const c = Math.cos(m.angle), s = Math.sin(m.angle);
@@ -123,7 +123,7 @@ export function massPropLines(m) {
 
 def('MASSPROP', [], async (c) => {
   const doc = c.doc;
-  const ids = await c.select(t('massprop.select'));
+  const { ids, solids, left } = await pickWithSolids(c, t('massprop.select'));
   const { all, names } = pickedRegions(doc, ids);
   const regions = names.map((n) => all.get(n));
   let curves = false, skipped = 0;
@@ -134,11 +134,13 @@ def('MASSPROP', [], async (c) => {
     if (l) { regions.push([l]); if (e.type === 'ellipse' || e.type === 'spline') curves = true; } else skipped++;
   }
   if (skipped) c.print(t('massprop.skipped', { n: skipped }));
-  if (!regions.length) { c.print(t('massprop.none')); return; }
-  const m = massProps(regions);
-  if (!m) { c.print(t('massprop.no_area')); return; }
-  const lines = massPropLines(m);
-  if (curves) lines.push(t('massprop.curves'));
+  if (left) c.print(t('massprop.solid.left', { n: left }));
+  if (!regions.length && !solids.length) { c.print(t('massprop.none')); return; }
+  const m = regions.length ? massProps(regions) : null, lines = m ? massPropLines(m) : [];
+  if (regions.length && !m) c.print(t('massprop.no_area'));
+  if (m && curves) lines.push(t('massprop.curves'));
+  lines.push(...solidReport(doc, solids));
+  if (!lines.length) return;
   for (const l of lines) c.print(l);
   const write = kw(await c.keyword(t('massprop.write'), { options: [opt('Y', 'Yes'), opt('N', 'No')], default: 'N' }), 'N') === 'Y';
   if (!write) return;

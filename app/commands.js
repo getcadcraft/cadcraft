@@ -93,6 +93,7 @@ import { lassoHits, pointInPoly } from './lasso.js';
 import { polygonSelect } from './selectpoly-cmd.js';   // ORS3.5
 import { quickSelectAtPrompt } from './selsets-prompt.js';   // MW.190: Quick select at "Select objects"
 import { findByHandle, handleOf, looksLikeCodes } from './handle-find.js';   // MW.1216: an object picked by its handle
+import { pickWithSolids, solidList } from './solid-props.js';   // LIST reads the 3D tab's solids too
 import { curveAt, circleTTR, circleTTT } from './tancircle.js';
 import { setVisibility, freeObjects } from './dyn-blocks.js';
 import { matchOption as matchOptionKeys, guessOption, ownKey } from './optionkeys.js';   // OPT.1: the person's own option letters, unambiguous short forms
@@ -300,7 +301,7 @@ export class Engine {
           const p = this.parsePoint(typed);
           if (p) { if (!this.click(p, p)) this.host.print(t('cmd.nothing_found_there')); return; }
         }
-        if (u === 'ALL') { for (const e of this.doc.all()) if (this.doc.editable(e)) w.set.add(e.id); this.host.setSelection(w.set); this.host.print(w.set.size + ' found'); return; }
+        if (u === 'ALL') { for (const e of this.doc.all()) if (this.doc.editable(e)) w.set.add(e.id); this.host.setSelection(w.set); this.host.print(w.set.size + (w.opts.solids?.all() || 0) + ' found'); return; }   // solids: MASSPROP and LIST (solid-props.js)
         if (u === 'L' || u === 'LAST') { const ids = [...this.doc.entities.keys()]; const id = ids[ids.length - 1]; if (id) { w.set.add(id); this.host.setSelection(w.set); this.host.print('1 found'); } return; }
         // MW.1216: a handle typed as it is ("2F4", "2F4,2F5"): it has a digit and is no option of this prompt, not even the start of one.
         // Typed by a person only: what a script or a LISP routine sends is read as before (H, then the code, works there).
@@ -5327,7 +5328,7 @@ def('CAL', [], async (c) => {
 }, { helpKey: 'cmd.cal.help' });
 
 def('LIST', ['LI', 'LS'], async (c) => {
-  const ids = await c.select();
+  const { ids, solids, left } = await pickWithSolids(c);
   for (const id of ids) {
     const e = c.doc.get(id);
     c.print(t('cmd.list.line', { type: typeName(e), layer: e.layer, what: describe(e, unitsOf(c.doc.meta)) }));
@@ -5337,6 +5338,8 @@ def('LIST', ['LI', 'LS'], async (c) => {
     if (e.type === 'poly' && e.pts.some((p) => p.b)) c.print('  ' + t('cmd.list.bulges', { list: e.pts.slice(0, 200).map((p) => fmt(+(p.b || 0).toFixed(4))).join('; ') + (e.pts.length > 200 ? '; …' : '') }));
     if (e.type === 'insert') for (const a of attrRows(e, c.doc.blocks.get(e.block))) c.print('  ' + a.tag + ' = ' + (a.value === '' ? t('cmd.list.attr.empty') : a.value) + (a.invisible ? '  ' + t('cmd.list.attr.invisible') : a.hidden ? '  ' + t('cmd.list.attr.state_hidden') : '') + (a.constant ? '  ' + t('cmd.list.attr.constant') : ''));
   }
+  for (const l of solidList(c.doc, solids, (v) => formatLength(v, unitsOf(c.doc.meta)))) c.print(l);
+  if (left) c.print(t('massprop.solid.left', { n: left }));
 }, { helpKey: 'cmd.list.describe_objects_history' });
 
 export function describe(e, units = null) {
