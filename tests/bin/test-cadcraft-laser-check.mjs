@@ -137,6 +137,14 @@ none('a corner that is only repeated', closed(P(0, 0, 40, 0, 40, 0, 40, 20, 0, 2
 ok(cutCheck(closed(P(0, 0, 40, 0, 40, 20, 0.004, 20, 0, 20)), { name: 'r' }, { layers: [{ name: 'CUT', mode: 'score' }] }).findings.length === 0, 'a scored outline is not checked for short lines');
 
 ok(cutCheck(closed(P(0, 0, 50, 50, 50, 0, 0, 50)), { name: 'r' }, { layers: [{ name: 'CUT', mode: 'score' }] }).findings.length === 0, 'a scored outline is not checked');
+{
+  // the search has a limit, and a check that did not get to the end says so instead of finding nothing in silence
+  const spokes = (n) => closed(Array.from({ length: 2 * n }, (_, i) => (i % 2 ? { x: 80 * Math.cos(Math.PI * i / n), y: 80 * Math.sin(Math.PI * i / n) } : { x: 0, y: 0 })));
+  ok(cutCheck(spokes(600), { name: 'r' }).stats.unfinished === 1, 'an outline that comes back to one point 600 times is said to be unfinished');
+  ok(cutCheck(spokes(60), { name: 'r' }).stats.unfinished === 0 && !crossings(spokes(60)).length, 'one that comes back 60 times is looked over to the end');
+  ok(cutCheck(closed(P(0, 0, 50, 50, 50, 0, 0, 50)), { name: 'r' }).stats.unfinished === 0, 'a figure of eight is looked over to the end');
+  ok(typeof en['laser.ck-unfinished'] === 'string' && en['laser.ck-unfinished'].includes('{n}'), 'the words for it');
+}
 ok(CODES.every((c) => typeof en['laser.ck-kind-' + c] === 'string'), 'every kind of finding has its words', CODES.filter((c) => !en['laser.ck-kind-' + c]).join(', '));
 
 console.log(`${pass} passed, ${fail} failed`);

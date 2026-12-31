@@ -17169,6 +17169,7 @@
   "laser.ck-no-limits": "No limit is typed: only open outlines, double lines, outlines that cross themselves, very short lines and pieces inside holes were looked for.",
   "laser.ck-skipped": "Not checked, because the thickness is blank: {names}.",
   "laser.ck-more": "The list stops at 200 of each kind; {n} more are not shown.",
+  "laser.ck-unfinished": "Outlines not looked over to the end for crossings: {n}. Their sides meet in too many places.",
   "laser.ck-stale": "The job changed: press Check again.",
   "laser.ck-col-kind": "Finding",
   "laser.ck-col-value": "Value (mm)",

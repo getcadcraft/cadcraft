@@ -21,7 +21,8 @@
  *       either way round) · corner-tight (a sharp corner, or an arc with a radius under minCornerR) · island-drops (an inner outline
  *       that holds another: the middle falls out) · nested-deep (information: an outline four deep or more)
  *     stats = { outlines, closed, open, skipped: [limit keys that need the thickness], more (findings left out of a long list),
- *       asDrawn: [layers measured as drawn, because their cut operation moves the path by its own kerf] }
+ *       asDrawn: [layers measured as drawn, because their cut operation moves the path by its own kerf],
+ *       unfinished: how many closed outlines were not looked over to the end for crossings (MAX_LOOK) }
  *     MW.1176, with a kerf in the rule set: drawn lines are where the beam's middle goes, so a hole or slot comes off one kerf wider,
  *       a part one kerf smaller, and the bridge between two outlines one kerf narrower (half of each layer's kerf). Two outlines no
  *       further apart than the kerf burn through (kerf-closes; value = the gap, limit = the kerf), bridge limit typed or not.
@@ -55,6 +56,7 @@ const DOUBLE = 1;           // mm of overlap before it is reported
 const EPS = 1e-6;           // mm: a value this near its limit is at the limit, not under it
 const PER_CODE = 200;
 const MAX_PLACES = 20;
+const MAX_LOOK = 4e6;       // steps one outline gets in the search for crossings (a few seconds); past that the check says it did not finish
 const TAU = Math.PI * 2;
 const OPPOSITE = Math.cos(15 * Math.PI / 180);
 const CORNER = Math.cos(30 * Math.PI / 180);
@@ -335,6 +337,7 @@ function lengthTo(p, x, y) {
  * far from the corner. So touching and turning back is not crossing, nor is going JOIN or less past the other side and
  * coming back, nor lying on it and leaving the way it came (double-line lists that over 1 mm); lying on it and leaving on
  * the far side is crossing. A loop too small for the first step counts as joined ends.
+ * → { places, unfinished: true when MAX_LOOK ended the search }
  */
 function selfCrossings(c) {
   let total = 0, work = 0;
@@ -376,7 +379,7 @@ function selfCrossings(c) {
   const leaves = (q, s, t, eb, on, back, reach) => {
     const far = (eb < 0 ? on : back) / 2;
     let du = 0;
-    for (let h = JOIN, last = JOIN; h <= far && work < 4e6; last = h, h += h < DOUBLE ? JOIN : h / 4) {
+    for (let h = JOIN, last = JOIN; h <= far && work < MAX_LOOK; last = h, h += h < DOUBLE ? JOIN : h / 4) {
       for (const g of [...joints(t, eb, last, h), h]) {                            // the corners on the way first: a corner is where a side is furthest past another
         const o = spot(t + eb * g);
         work++;
@@ -388,15 +391,16 @@ function selfCrossings(c) {
         return g > JOIN ? side(f, f.u, way(f, o)) : side(q, s, way(q, o));
       }
     }
-    if (far >= JOIN && work < 4e6) reach(eb, far, du);
+    if (far >= JOIN && work < MAX_LOOK) reach(eb, far, du);
     return 0;
   };
   // stretches looked at: where two sides lie on each other every corner of a finely divided line is a meeting point, and one look is enough
   const out = [], done = [];
   const within = (u, mid, [back, on]) => { const d = turn(u - mid + total / 2) - total / 2; return d >= -back - 2 * JOIN && d <= on + 2 * JOIN; };
   sweep(list, EPS, (a, b) => {
-    if (out.length >= MAX_PLACES) return;
+    if (out.length >= MAX_PLACES || work >= MAX_LOOK) return;
     for (const [x, y] of meets(a, b)) {
+      work += 1 + done.length / 32;                                                // going through `done` takes time too
       const s = a.s0 + lengthTo(a, x, y), t = b.s0 + lengthTo(b, x, y), on = turn(t - s), back = total - on;
       if (Math.min(on, back) <= 2 * JOIN) continue;                                // neighbours at their joint
       if (out.some((q) => hyp(q[0] - x, q[1] - y) <= JOIN) || c.crowded?.(x, y)) continue;
@@ -411,7 +415,7 @@ function selfCrossings(c) {
       if (hit || Math.max(...r.a, ...r.b) > DOUBLE) done.push(r);
     }
   });
-  return out;
+  return { places: out, unfinished: out.length < MAX_PLACES && work >= MAX_LOOK };
 }
 
 /** A closed outline's polygon (arcs as chords at tol). */
@@ -574,7 +578,7 @@ export function cutCheck(input, rules, { layers, thickness } = {}) {
   for (const c of kept) if (!c.closed) { let l = openBy.get(c.layer); if (!l) openBy.set(c.layer, (l = [])); l.push(c); }
   for (const list of openBy.values()) for (const c of join(list)) chains.push(c);
   const loops = [];
-  let open = 0;
+  let open = 0, unfinished = 0;
   for (const c of chains) {
     const a = c.prims[0], b = c.prims[c.prims.length - 1];
     // a line or arc whose two ends count as one point here can still be a move of its own in the saved file (a lone one is an open outline)
@@ -588,8 +592,9 @@ export function cutCheck(input, rules, { layers, thickness } = {}) {
       add({ code: 'open-outline', layer: c.layer, at: [a.ax, a.ay], places: [[a.ax, a.ay], [b.bx, b.by]], box: boxOfPrims(c.prims), value: hyp(a.ax - b.bx, a.ay - b.by), limit: JOIN });
       continue;
     }
-    const over = selfCrossings(c);                        // before the area test: a figure of eight has none
+    const { places: over, unfinished: stopped } = selfCrossings(c);                        // before the area test: a figure of eight has none
     if (over.length) add({ code: 'self-cross', layer: c.layer, at: over[0], places: over, box: boxOfPoints(over) });
+    if (stopped) unfinished++;
     c.poly = polygon(c, 0.01);
     if (c.poly.length < 3 || !(Math.abs(area(c.poly)) > 1e-9)) continue;
     c.box = boxOfPrims(c.prims);
@@ -681,7 +686,7 @@ export function cutCheck(input, rules, { layers, thickness } = {}) {
 
   findings.sort((a, b) => CODES.indexOf(a.code) - CODES.indexOf(b.code) || a.at[0] - b.at[0] || a.at[1] - b.at[1]);
   const asDrawn = [...new Set(chains.map((c) => c.layer))].filter((l) => ownKerf.has(l));
-  return { findings, stats: { outlines: loops.length + open, closed: loops.length, open, skipped, more, asDrawn } };
+  return { findings, stats: { outlines: loops.length + open, closed: loops.length, open, skipped, more, asDrawn, unfinished } };
 }
 
 // ---- bent parts (MW.1467): the bends of a flat pattern against the bend rules ----
