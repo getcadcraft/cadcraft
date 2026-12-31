@@ -102,7 +102,7 @@ export function createLive(doc, opts = {}) {
     }
     const flip = (x) => (reverse ? { before: x.after, after: x.before, map: x.map } : x);
     const head = [], mid = [], tail = [];
-    if (opts.group) head.push({ o: 'g', g: String(opts.group(step)) });
+    if (opts.group) head.push({ o: 'g', g: opts.group(step) + (part ? '.' + part : '') });
     const areas = areaGuards(ents);
     if (areas.length) head.push({ o: 'area', k: areas });
 
@@ -459,11 +459,15 @@ export function createLive(doc, opts = {}) {
 
   // ---- undo while live: per person, a whole command at a time ------------------------------------------------------
   const groupOf = (entry) => { const g = entry && entry.ops && entry.ops[0]; return g && g.o === 'g' ? g.g : null; };
+  const sentIn = new WeakMap();          // a step's op → the group it went out in (squash() keeps the ops)
+  const forgotten = new Set();           // groups undoTo() took back for good: Undo passes over them
+  let part = 0;                          // what a command does after such an undoTo() is a group of its own
   function liveUndo(kind) {
     if (!client) return null;
     // An assistant's own undo while it works (LV.18: its own client, live-client.js undoClient), else the person's.
     const cl = typeof client.undoClient === 'function' ? client.undoClient() : client;
     const stack = kind === 'undo' ? cl.undoStack : cl.redoStack;
+    while (stack.length && forgotten.has(groupOf(stack[stack.length - 1]))) stack.pop();
     const top = stack[stack.length - 1];
     if (!top) return null;
     const g = groupOf(top);
@@ -482,6 +486,7 @@ export function createLive(doc, opts = {}) {
     step(step) {
       if (!client) return;
       const ops = stepOps(step);
+      for (const op of step.ops) sentIn.set(op, groupOf({ ops }));
       if (!ops.length) return;          // only the block editor's own space, or nothing that travels
       step.live = true;
       client.localChange({ label: step.label || '', ops, inverse: stepOps(step, true) });
@@ -499,6 +504,35 @@ export function createLive(doc, opts = {}) {
       if (!client || !step.live) return;
       const ops = stepOps(step, kind === 'undo'), inverse = stepOps(step, kind !== 'undo');
       if (ops.length) client.localChange({ label: (kind === 'undo' ? 'Undo ' : 'Redo ') + (step.label || ''), ops, inverse });   // i18n-ignore (labels travel; the app words them)
+    },
+    /** doc.undoTo(): what this window did since the mark, put back as one edit. What someone else changed since stays as they left it. */
+    undoTo(mark, forget) {
+      const d = live.doc, steps = d.undoStack.splice(mark), all = { ops: steps.flatMap((s) => s.ops) };
+      d.rollback(all.ops.filter((op) => op.map && op.map !== d.model && !lids.has(op.map)));   // the block editor's own space is only here
+      const key = (op) => [op.o, op.id, op.name, op.lid, op.k, op.t, op.f].join('\0');
+      const left = new Map(stepOps(all).map((op) => [key(op), op]));   // how these steps left things
+      let ops = stepOps(all, true).filter((op) => {
+        if (op.o === 'g' || op.o === 'area') return true;
+        if (op.o === 'add' || op.o === 'del') return !findEnt(op.id) === (op.o === 'add');
+        if (op.o === 'lo') return !layoutBy(op.lid) === !!op.v;
+        const now = invertOp(op), was = left.get(key(op));
+        return !!now && (!was || (same(now.v, was.v) && same(now.e, was.e) && !now.x === !was.x));
+      });
+      const drops = (op) => !op.v && (op.o === 'lay' || op.o === 'blk');
+      if (validate(ops)) { const rest = ops.filter((op) => !drops(op)); ops = ops.filter((op) => !drops(op) || !validate([...rest, op])); }   // a new layer or block that others use by now stays
+      if (ops.some((op) => op.o !== 'g' && op.o !== 'area')) {
+        const inverse = live.invert(ops);
+        live.apply(ops, 'undo');
+        client.localChange({ label: 'Undo ' + (steps[0].label || ''), ops, inverse });   // i18n-ignore (labels travel; the app words them)
+      }
+      if (forget) {
+        const last = d.undoStack[d.undoStack.length - 1], kept = last ? sentIn.get(last.ops[last.ops.length - 1]) : null;   // a command that began before the mark: one Undo takes back all of it, this edit too
+        const now = groupOf({ ops });
+        for (const g of [...all.ops.map((op) => sentIn.get(op)), now]) if (g && g !== kept) forgotten.add(g);
+        if (!now || now !== kept) part++;
+        (typeof client.undoClient === 'function' ? client.undoClient() : client).redoStack.length = 0;
+      }
+      d.afterHistory();
     },
     moved(d) { live.doc = d; },
     replaced() { live.onReplaced?.(); },

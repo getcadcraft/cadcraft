@@ -2233,7 +2233,7 @@ function init(root) {
   };
   // ---- the shell's seven modules (docs/apps/shell-modules.md § Mounting; shell-mount.js) ----
   mountCadShell({ doc, control: fileHost.control, selected: () => [...host.selection], onSelection: (fn) => host.onSelectionChange(fn), setSelection: (s) => host.setSelection(s),
-    describe: (e) => describeEntity(e), path: () => doc.meta.source || '', undoTo: (i) => { while (doc.undoStack.length > i && doc.canUndo) doc.undo(); } });
+    describe: (e) => describeEntity(e), path: () => doc.meta.source || '', undoTo: (i) => doc.undoTo(i) });
 
   // 0.8 DC.1 (apps-mount_PART_5): a pick is announced to the page (SuperCadCraft hears `cc-pick` and keeps one selection across its panels);
   // a related pick from another panel comes back through window.ccPickApply(refs). Both are inert outside Super.

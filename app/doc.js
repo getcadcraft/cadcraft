@@ -542,6 +542,14 @@ export class Doc {
     this.undoStack.push({ label, ops: steps.flatMap((s) => s.ops), ...(steps.some((s) => s.live) ? { live: true } : {}) });
   }
 
+  /** Take back every step made since mark(). `forget`: for good, no Redo (an edit that is discarded, a preview). */
+  undoTo(mark, forget = false) {
+    // live: undo() goes by person there and leaves this list as long as it was, so counting it down would never end
+    if (this.liveHook) { if (this.undoStack.length > mark) this.liveHook.undoTo(mark, forget); }
+    else while (this.undoStack.length > mark && this.undo() !== null);
+    if (forget) this.redoStack.length = 0;
+  }
+
   get canUndo() { return this.undoStack.length > 0; }
   get canRedo() { return this.redoStack.length > 0; }
   undo() {
