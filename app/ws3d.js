@@ -182,6 +182,7 @@ class CadView3D extends View3D {
     if (c) this.radius = Math.max(this.radius || 0, Math.hypot(c.max[0] - c.min[0], c.max[1] - c.min[1], c.max[2] - c.min[2]));
   }
   draw() {
+    if (!this.ws.active) return;   // hidden: built when the tab shows, so a switch of drawings welds and builds nothing nobody sees
     const key = this.ws.doc.version + '|' + this.ws.k + '|' + (this.ws.doc.orsHiddenVersion || 0);   // hiding a reference hides its solids
     if (key !== this.linesKey) { this.linesKey = key; this.builtFor = null; }
     this.buildUcs();

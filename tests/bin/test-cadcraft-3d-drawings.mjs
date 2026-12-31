@@ -6,6 +6,7 @@
  * solids. Real doctabs.js, command engine and 3D workspace (ws3d-core.js); show and hide are what ws3d.js does with them.
  * Usage: node bin/test-cadcraft-3d-drawings.mjs
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -367,6 +368,12 @@ await section('A viewport does not take the 3D tab\'s view of another drawing', 
   ok(tabView(h.host, h.doc) === null, 'a drawing the 3D tab has not shown has no view from it', JSON.stringify(tabView(h.host, h.doc)));
   await h.tabs.switchTo(id1);
   ok(tabView(h.host, h.doc)?.vdir.map((v) => Math.round(v)).join(' ') === '-1 0 0', 'Drawing1 has its own again, before its 3D tab is opened', JSON.stringify(tabView(h.host, h.doc)));
+});
+
+await section('A hidden 3D view is not built when another drawing comes up', async () => {
+  // ws3d.js needs a page and three.js, so its rule is read from the source: draw() returns at once while the tab is hidden
+  const src = fs.readFileSync(path.join(APP, 'ws3d.js'), 'utf8');
+  ok(/\n {2}draw\(\) \{\r?\n {4}if \(!this\.ws\.active\) return;/.test(src), 'draw() does nothing while the 3D tab is hidden');
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);
