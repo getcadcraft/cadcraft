@@ -166,7 +166,7 @@ function startSize(doc, name, eq) {
 }
 
 export function setBlockEquipment(doc, name, patch, from = null) {
-  const cur = kept(doc, name) || from;
+  const have = kept(doc, name), cur = have || from;
   let def = null;
   if (patch) {
     const eq = patch.eq ?? cur?.eq;
@@ -174,6 +174,7 @@ export function setBlockEquipment(doc, name, patch, from = null) {
     const sameShape = cur && KINDS[cur.eq].size === KINDS[eq].size;
     const z = cur && cur.z !== KINDS[cur.eq].z ? cur.z : KINDS[eq].z;   // a height the person typed stays; a usual one follows the kind
     def = clean({ ...cur, ...(sameShape ? {} : startSize(doc, name, eq)), z, ...patch, eq });
+    if (have && JSON.stringify(def) === JSON.stringify(have)) return true;   // already so: Properties asks once for every selected insert of the block
   }
   doc.change('PROPERTIES', () => {
     keep(doc, name, def);

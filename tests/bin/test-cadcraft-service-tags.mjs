@@ -164,7 +164,12 @@ set(doc, [fcu3], 'here', 2600);
 assert.deepEqual([rec(doc, fcu3).tag, rec(doc, fcu3).z], ['FCU-03', 2600]);
 set(doc, [fcu1], 'tagFrom', 'ZONE');
 assert.deepEqual([fcu1, fcu2, fcu3].map((e) => rec(doc, e).tag), ['North', 'South', 'East'], 'another attribute');
-set(doc, [fcu1], 'tagFrom', 'MARK');
+steps = doc.undoStack.length;
+set(doc, [fcu1, fcu2, fcu3], 'tagFrom', 'MARK');
+assert.equal(doc.undoStack.length, steps + 1, 'three inserts selected: one undo step');
+assert.deepEqual([fcu1, fcu2, fcu3].map((e) => rec(doc, e).tag), ['FCU-11', 'FCU-02', 'FCU-03']);
+S.setBlockEquipment(doc, 'FCU', { tagFrom: 'MARK' });
+assert.equal(doc.undoStack.length, steps + 1, 'the same choice again is no change');
 
 // ---- saved and opened again ----
 const want = () => JSON.stringify([...doc.model.values()].map((e) => [e.block, Math.round(e.x), S.recordOf(e)]).sort());
