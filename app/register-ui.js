@@ -21,6 +21,7 @@ import { writeLas, writeE57 } from './scan-export.js';
 import { el } from './ui-util.js';
 import { PadDetector } from './wheel-pad.js';   // D7.56: a trackpad's two-finger swipe pans
 import { t } from './i18n.js';
+import { typedNumber } from './decimalcomma.js';
 
 const DISPLAY_POINTS = 30000;
 const COLORS = ['#e5484d', '#3e63dd', '#30a46c', '#f5a623', '#8e4ec6', '#12a594', '#d6409f', '#7a7a7a'];
@@ -252,7 +253,7 @@ export function installRegister(host = {}) {
     });
   }
   function targetEdited(mi, k) {
-    const row = ui.pairs.children[k], v = [...row.querySelectorAll('input')].map((i) => Number(String(i.value).replace(',', '.')));
+    const row = ui.pairs.children[k], v = [...row.querySelectorAll('input')].map((i) => typedNumber(i.value));
     S.setTarget(mi, k, v.every((x, a) => row.querySelectorAll('input')[a].value.trim() !== '' && Number.isFinite(x)) ? v : null);
     draw();
   }

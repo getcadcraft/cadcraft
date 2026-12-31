@@ -19,6 +19,7 @@
  *   TABLE_APP · isTable(e) · tableOf(e, doc) → record | null · tablesOf(doc) → [{ ent, map, rec }]
  *   addTable(doc, rec, at, { rot, layer }) → entity · setTable(doc, id, rec, label) → entity | null
  *   editTable(doc, id, fn, label) → entity | null   (fn(record) → new record | null)
+ *   commasNow(doc, was, e) → true when an edit made an older table read decimal commas and it shows other values for it
  *   tableGeo(doc, e) → layout (tables.js) · cellAtPoint(doc, e, p) → { r, c } | null · cellCorners(doc, e, r, c) → 4 world points
  *   tableCsv(doc, e) → CSV text · refreshTables(doc) → how many were redrawn (fields in cells)
  *   setFieldEvaluator(fn) (fields-cad.js: fn(doc, text, ctx) → text) · adoptFileTables(doc)
@@ -145,6 +146,11 @@ export function editTable(doc, id, fn, label = 'TABLEDIT') {
   if (!t) return null;
   const next = fn(t.rec);
   return next ? setTable(doc, id, next, label) : null;
+}
+/** `was` = the table's record before an edit: does it read decimal commas only since then (tables.js `v`), and show other values for it? */
+export function commasNow(doc, was, e) {
+  const rec = tableOf(e, doc);
+  return was?.v === 1 && !!rec && rec.v !== 1 && JSON.stringify(tableShown(doc, e)) !== JSON.stringify(tableShown(doc, { ...e, _tbl: { ...rec, v: 1 } }));
 }
 
 /** Redraw the tables whose cells hold fields (UPDATEFIELD, and after anything they read has changed). → how many changed */

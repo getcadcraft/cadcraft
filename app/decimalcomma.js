@@ -14,7 +14,14 @@
  *   numberText(text)                  → the text with decimal commas written as points (a number or arithmetic: 2,5  1,5+2,25)
  *   pointText(text, { boxes })        → a typed point with the setting's rule applied, in the point form the engine reads (x,y / d<a)
  *   typedText(kind, text, { boxes })  → what to send for a prompt of that kind ('point' | 'distance' | 'number' | 'angle'; others as typed)
+ *
+ * The boxes of the panels and dialogs, and the cells of a table, hold one number and never x,y, so there a decimal comma is read
+ * whatever the setting is: 1,5 is 1.5, never 15 and never nothing. The rule is CivilCraft's (its units.js readCommas).
+ *   readCommas(text, comma)           → the text with its decimal comma as a point and its thousands commas dropped
+ *   typedNumber(text)                 → the number a box holds, NaN when it is none ('' is 0, as Number reads it)
+ *   leadingNumber(text)               → the number a typed text starts with (0,35 mm), NaN when it starts with none
  */
+import { locale } from './i18n.js';
 
 export const decimalComma = { on: false };
 export const setDecimalComma = (on) => { decimalComma.on = !!on; };
@@ -24,6 +31,31 @@ export function numberText(text) {
   const s = String(text ?? '');
   if (!s.includes(',')) return s;
   return s.replace(/(\d),(?=\d)/g, '$1.').replace(/(^|[^\d.]),(?=\d)/g, '$1.');
+}
+
+/** Does the language the app is shown in write 2,5 for two and a half? */
+export function writesComma(lang = locale()) {
+  try { return new Intl.NumberFormat(lang).formatToParts(1.5).some((p) => p.type === 'decimal' && p.value === ','); } catch { return false; }
+}
+/**
+ * The commas of one typed number (never of a file, a list or a point): a decimal comma becomes a point. Commas in groups of three
+ * are thousands and drop out ("1,250,400.25"); a lone "1,200" is one thousand two hundred, or 1.2 with `comma` (the setting on, or a
+ * language that writes a decimal comma). A comma that is neither stays, or leaves two points ("1.234,5"), and the text is no number.
+ */
+export function readCommas(text, comma = decimalComma.on || writesComma()) {
+  const s = String(text ?? '');
+  if (!s.includes(',')) return s;
+  return s
+    .replace(/(^|[^\d.,])([1-9]\d{0,2}(?:,\d{3})+)(\.\d*)?(?![\d,])/g, (all, lead, n, dec = '') => (comma && !dec && n.indexOf(',') === n.lastIndexOf(',') ? all : lead + n.replace(/,/g, '') + dec))
+    .replace(/(\d),(?=\d)/g, '$1.')
+    .replace(/(^|[^\d.,]),(?=\d)/g, '$1.');
+}
+/** What a box holds, its commas read; "5," is 5, as "5." is. */
+export const typedCommas = (text) => readCommas(String(text ?? '').trim().replace(/^([-+]?\d+),$/, '$1'));
+export const typedNumber = (text) => Number(typedCommas(String(text)));   // no value at all is no number, and not 0
+export function leadingNumber(text) {
+  const m = /^[-+]?[\d.,]+(?:e[-+]?\d+)?/i.exec(String(text ?? '').trim());
+  return m ? typedNumber(m[0]) : NaN;
 }
 
 const PREFIX = /^\s*[@#]?\s*\*?\s*/;

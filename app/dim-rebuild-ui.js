@@ -9,6 +9,7 @@ import { listStyles } from './dimstyles.js';
 import { layerForNew } from './kind-layers.js';
 import { textCorners } from './geom.js';
 import { doubtAt } from './dim-rebuild.js';
+import { typedNumber } from './decimalcomma.js';
 import { scanLoose, applyRebuild, keepsText, summary, scaleWords, rowWords, madeWords, piecesLayer, sizeWords } from './dim-rebuild-cmd.js';
 
 export function installDimRebuildUi({ root, doc, host, view, el, t, print, focusCommandLine }) {
@@ -106,7 +107,7 @@ export function installDimRebuildUi({ root, doc, host, view, el, t, print, focus
       if (marked) zoomTo(marked);
       view.invalidate(false); render();
     }
-    scaleIn.addEventListener('input', () => { scale = Number(scaleIn.value.trim().replace(',', '.')); if (scaleOk()) tickClean(); else ticked.clear(); render(); });
+    scaleIn.addEventListener('input', () => { scale = typedNumber(scaleIn.value); if (scaleOk()) tickClean(); else ticked.clear(); render(); });
     piecesSel.addEventListener('change', notes);
     styleSel.addEventListener('change', notes);
     list.addEventListener('keydown', (e) => {

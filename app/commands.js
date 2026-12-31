@@ -110,6 +110,7 @@ import { collectPoints, formatPoints, blockTags, UNIT_FACTOR, POINT_FORMATS } fr
 import { offsetGap, offsetBoth, copyArrayOffsets, copyMeasureOffsets, copyDivideOffsets, COPY_ARRAY_MAX } from './edit-depth.js';   // ORS.30: OFFSETGAPTYPE, COPY's Array option
 import { dragPreview } from './gcons.js';   // MW.530
 import { isoState } from './isodraft.js';   // ORS.10: ELLIPSE offers Isocircle while isometric drafting is on
+import { readCommas, leadingNumber } from './decimalcomma.js';
 import { expandGroups, clickGroups } from './groups.js';   // ORS.8: a pick or a window brings the rest of a selectable group (PICKSTYLE)
 
 /** FX.34: the object snap words AutoCAD takes at a point prompt: three letters or more of the name (mid, midp, end, cen, int, per …). */
@@ -2343,7 +2344,7 @@ def('QSELECT', ['QS'], async (c) => {
     let value = null;
     if (op !== 'all') {
       const raw = (await c.string(t('cmd.qs.value'))).trim();
-      value = QS_PROPS[prop].kind === 'number' ? parseLength(raw, doc.meta.lunits) ?? parseFloat(raw) : QS_PROPS[prop].kind === 'color' ? (raw === '' || /^(bylayer|by layer)$/i.test(raw) ? null : /^(byblock|by block)$/i.test(raw) ? 0 : /^#/.test(raw) ? raw : parseInt(raw, 10)) : raw;
+      value = QS_PROPS[prop].kind === 'number' ? parseLength(readCommas(raw), doc.meta.lunits) ?? leadingNumber(raw) : QS_PROPS[prop].kind === 'color' ? (raw === '' || /^(bylayer|by layer)$/i.test(raw) ? null : /^(byblock|by block)$/i.test(raw) ? 0 : /^#/.test(raw) ? raw : parseInt(raw, 10)) : raw;
     }
     spec = { type, prop, op, value, exclude: false, within: null, append: false };
   }

@@ -22,6 +22,7 @@
  *   defsOf(doc) · setDefs(doc, defs, { renames }) → one undo step (renames { old: new } renames the values on every reference too)
  */
 import { normTag } from './geom.js';
+import { typedNumber } from './decimalcomma.js';
 
 export const TAGDEFS_PSET = 'CadCraft_TagDefs';
 export const KINDS = ['text', 'number', 'integer', 'yesno', 'length', 'angle'];
@@ -59,7 +60,7 @@ export function checkValue(def, raw) {
   const pick = def.values.find((x) => x.toLowerCase() === v.toLowerCase());
   if (def.kind === 'text') return { ok: true, value: pick ?? v };
   if (def.kind === 'yesno') return YES.has(v.toLowerCase()) ? { ok: true, value: 'Yes' } : NO.has(v.toLowerCase()) ? { ok: true, value: 'No' } : { ok: false, why: 'yesno' };
-  const n = Number(v.replace(/,/g, '.'));
+  const n = typedNumber(v);
   if (!Number.isFinite(n)) return { ok: false, why: 'number' };
   if (def.kind === 'integer' && !Number.isInteger(n)) return { ok: false, why: 'integer' };
   return { ok: true, value: String(n) };

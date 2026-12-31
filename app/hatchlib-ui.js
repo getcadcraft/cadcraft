@@ -17,6 +17,7 @@ import { realLines, cleanReal, withReal, realName, defaultReal } from './hatch-r
 import { mmPerUnit } from './fill-edit.js';
 import { parsePat } from './patfile.js';
 import { prims as primsOf } from './geom.js';
+import { typedNumber } from './decimalcomma.js';
 import { tileToLines, piecesFromObjects } from './hatch-capture.js';   // MW.1111: a pattern from lines drawn in the drawing
 
 const KEY = 'cadcraft.hatchlib', MAX_MINE = 200;
@@ -153,7 +154,7 @@ export function installHatchLibrary({ root, doc, host, el, t, print, focusComman
     function sizeFields(e) {
       const r = sizes.get(e.name) || e.real;
       const field = (key, label, input) => el('label', { className: 'cc-hl-field' }, el('span', {}, label), input);
-      const num = (v) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
+      const num = (v) => { const n = typedNumber(v); return Number.isFinite(n) ? n : NaN; };
       const update = (patch, inputs) => {
         const next = cleanReal({ ...r, ...patch, isDefault: false });
         for (const i of inputs) i.classList.toggle('is-invalid', !next);

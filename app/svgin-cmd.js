@@ -10,6 +10,7 @@ import { commandRegistry } from './commands.js';
 import { parseLength, mmPerDrawingUnit } from './units.js';
 import { readSvg, MAX_BYTES } from './svgread.js';
 import { sizeOf, scaleFor, placeSvg, cleanBlockName } from './svgin.js';
+import { typedCommas, typedNumber } from './decimalcomma.js';
 
 const def = commandRegistry.add;
 const num = (v) => String(Math.round(Number(v) * 1e4) / 1e4);
@@ -85,16 +86,16 @@ function askDialog(c, data, name) {
         h('p', { className: 'cc-note', style: 'margin:0' }, t('svgin.note'))),
       h('div', { className: 'cc-plot-foot dlg-foot-cc' }, cancel, okb));
     const dlg = h('dialog', { className: 'cc-dialog', style: 'width:min(34rem,calc(100vw - 2rem))', 'aria-labelledby': 'cc-svg-title', dataset: { svgin: '' } }, form);
-    const parse = (s) => { const raw = s.trim().replace(/^(\d*),(\d+)$/, '$1.$2'); const v = parseLength(raw, lunits, units); return v === null ? NaN : v; };
+    const parse = (s) => { const v = parseLength(typedCommas(s), lunits, units); return v === null ? NaN : v; };
     let last = 'width';
     const sync = (from) => {   // typing a width sets the scale and the other way round
       last = from;
       if (from === 'width') { const w = parse(width.value); scale.value = w > 0 ? num((w * mm) / data.size.w) : ''; }
-      else { const s = Number(String(scale.value).replace(',', '.')); width.value = s > 0 ? num((s * data.size.w) / mm) : ''; }
+      else { const s = typedNumber(scale.value); width.value = s > 0 ? num((s * data.size.w) / mm) : ''; }
     };
     width.addEventListener('input', () => sync('width')); scale.addEventListener('input', () => sync('scale'));
     const result = () => {
-      const w = last === 'width' ? parse(width.value) : null, s = last === 'scale' ? Number(String(scale.value).replace(',', '.')) : null;
+      const w = last === 'width' ? parse(width.value) : null, s = last === 'scale' ? typedNumber(scale.value) : null;
       const k = scaleFor(last === 'width' ? { width: w } : { scale: s }, data, mm);
       if (k === null || !Number.isFinite(k)) { warn.textContent = t('svgin.err.number'); return null; }
       const block = asBlock.querySelector('input').checked ? blockName.value.trim() : null;

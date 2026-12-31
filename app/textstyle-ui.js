@@ -12,6 +12,7 @@ import { listStyles, currentName, styleOf, setCurrent, newStyle, modifyStyle, de
 import { familyOf } from './font.js';
 import { createFontPicker } from './font-picker.js';
 import { deg, rad } from './geom.js';
+import { typedNumber } from './decimalcomma.js';
 const fmt = (n) => (Math.abs(n) < 1e-10 ? '0' : Number(n.toFixed(4)).toString());
 
 export function installTextStyles({ root, doc, host, el, t, print, focusCommandLine }) {
@@ -30,7 +31,7 @@ export function installTextStyles({ root, doc, host, el, t, print, focusCommandL
     const oIn = el('input', { type: 'text', inputMode: 'decimal', className: 'cc-input', dataset: { tsOblique: '' } });
     const annIn = el('input', { type: 'checkbox', id: 'cc-ts-ann', dataset: { tsAnn: '' } });   // MW.568
     const annField = el('label', { className: 'cc-ts-field', title: t('tstyle.ann.title') }, annIn, el('span', {}, t('tstyle.ann')));
-    const num = (v) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
+    const num = (v) => { const n = typedNumber(v); return Number.isFinite(n) ? n : NaN; };
     const btn = (key, label, fn, title = '') => el('button', { type: 'button', className: 'btn-line btn-sm-cc' + (key === 'delete' ? ' btn-danger' : ''), dataset: { tsAct: key }, title, onclick: () => fn() }, label);
     const sub = el('div', { className: 'cc-ds-sub', hidden: true });
 
