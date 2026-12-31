@@ -17,6 +17,7 @@
  * plain sentence instead. Split screen: the strips follow the active pane.
  */
 import { t } from './i18n.js';
+import { typedCommas } from './decimalcomma.js';
 import * as R from './rulers/index.js';
 
 const SIZE = 22;   // the strips' thickness in CSS pixels
@@ -158,7 +159,7 @@ export function installRulers({ root, ui, doc, view, host, settings, persist, en
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     /** A typed number in the ruler's own unit (or with a unit written after it) → a world coordinate along `axis`, or null. */
     parseAt(axis, text) {
-      let s = String(text ?? '').trim().replace(',', '.');
+      let s = typedCommas(text);
       if (!s) return null;
       const sp = space(), sc = scaleInfo(sp);
       let f = sc.f;

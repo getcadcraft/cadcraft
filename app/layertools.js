@@ -34,6 +34,7 @@ import { clipPoly, clipEntities } from './xclip.js';
 import { installLayerWalk } from './laywalk.js';
 import { findTable, styleNameFor, builtinTable } from './plotstyle.js';
 import { renameServiceBlock } from './service-symbols.js';   // FX.1410
+import { leadingNumber } from './decimalcomma.js';
 
 /** The layer an object you picked counts as on (a block reference: its own layer, as AutoCAD without the nested option). */
 const layerOf = (doc, id) => doc.get(id)?.layer ?? null;
@@ -531,7 +532,7 @@ export function installLayerTools(def, opt) {
       if (!s) return;
       let v;
       if (/^bylayer$/i.test(s)) v = null; else if (/^byblock$/i.test(s)) v = -2; else if (/^default$/i.test(s)) v = -3;
-      else { const n = parseFloat(s); v = LINEWEIGHTS.reduce((b, w) => (Math.abs(w - n) < Math.abs(b - n) ? w : b), LINEWEIGHTS[0]); if (!Number.isFinite(n) || n < 0 || n > 2.11) v = undefined; }
+      else { const n = leadingNumber(s); v = LINEWEIGHTS.reduce((b, w) => (Math.abs(w - n) < Math.abs(b - n) ? w : b), LINEWEIGHTS[0]); if (!Number.isFinite(n) || n < 0 || n > 2.11) v = undefined; }
       if (v === undefined) { c.print(t('cmd.lweight.unknown', { value: s })); continue; }
       c.doc.current.lineweight = v;
       c.print(t('cmd.lweight.done', { lw: lwLabel(v) }));

@@ -303,6 +303,7 @@ import './reviewnotes-cmd.js';   // MW.1338: REVNOTE, REVNOTES, notes follow the
 import { installReviewNotes } from './reviewnotes-ui.js';   // MW.1338: the marks, the card and the panel
 import { bootNumpad } from './numpad-boot.js';   // the number pad for touch and pen
 import { decimalComma, numberText } from './decimalcomma.js';   // ORS2.7
+import { mountNumberBoxes } from './decimalcomma-boxes.js';   // a decimal comma typed in a number box
 import { retype as keyRetype, PhysicalLine, keypadPoint, insertAt as keyInsertAt, setKeyLayoutPrefs } from './keylayout.js';   // ORS.25: commands on any keyboard layout; the keypad decimal key
 import { auditProblemsAsync, fixAudit } from './audit.js';   // ORS.14: the findings in the Problems panel
 import { isEmpty as auditListedEmpty } from './problems-cadcraft.js';   // ORS.14
@@ -805,6 +806,7 @@ function init(root) {
   const dynBox = el('div', { className: 'cc-dyn', hidden: true, 'aria-hidden': 'true' });
   ui.stage.append(dynBox);
   bootNumpad();   // loads numpad.js on the first finger or pen; keeps its setting
+  mountNumberBoxes(document);
   // touch and pen: a tap on the value by the crosshair opens the number pad on a box over it; the command line follows what is typed
   const dynType = el('input', { type: 'text', className: 'cc-dyn-type', hidden: true, inputMode: 'decimal', autocomplete: 'off', spellcheck: false, 'aria-label': t('dyn.type'), dataset: { numpadKeys: '@ < , \' "' } });
   ui.stage.append(dynType);

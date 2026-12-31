@@ -7,6 +7,7 @@
  */
 import * as M from './materials.js';
 import { mw } from './materials-words.js';
+import { typedNumber } from './decimalcomma.js';
 import { addPicture, findPicture, picturesOf, pictureKey, decodeRaster } from './pictures.js';
 
 const CSS = `
@@ -114,7 +115,7 @@ export function installMaterialsUi({ root, el, t, doc, host, print, focusCommand
     const name = r.name;
     const patch = (p) => run(() => M.editMaterial(doc, name, p));
     const text = (value, onSet, extra = {}) => { const i = el('input', { type: 'text', className: 'cc-input', value, ...extra }); i.addEventListener('change', () => onSet(i.value)); return i; };
-    const numIn = (value, onSet) => text(String(Number(value.toFixed(6))), (v) => { const n = Number(String(v).replace(',', '.')); if (v.trim() !== '' && Number.isFinite(n)) onSet(n); else render(); }, { inputMode: 'decimal' });
+    const numIn = (value, onSet) => text(String(Number(value.toFixed(6))), (v) => { const n = typedNumber(v); if (v.trim() !== '' && Number.isFinite(n)) onSet(n); else render(); }, { inputMode: 'decimal' });
     const range = (value, onSet) => { const i = el('input', { type: 'range', min: '0', max: '100', step: '1', value: String(Math.round(value * 100)) }); i.addEventListener('change', () => onSet(i.value / 100)); return i; };
     const color = el('input', { type: 'color', value: r.color });
     color.addEventListener('change', () => patch({ color: color.value }));

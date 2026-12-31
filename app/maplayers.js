@@ -30,6 +30,7 @@ import { el } from './ui-util.js';
 import * as B from './basemap.js';
 import { byCode, crsFromEntry, crsFromPrj, frame, search, loadCatalog, catalogLoaded } from './crs.js';
 import { t } from './i18n.js';
+import { typedNumber } from './decimalcomma.js';
 
 const MAX_ACTIVE = 6, MAX_CACHE = 200, MAX_TILES = 64;
 const FETCH_OPTS = { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'default' };
@@ -552,7 +553,7 @@ export function createMapLayers(host) {
         : cur ? { def: cur.proj4, name: cur.name, unit: cur.unit } : null;
       if (e && pickedXml && e.code === pickedXml.code) e = { ...e, xml: pickedXml.xml };
       if (!e) { status.textContent = t('ml.sys.pick_first'); return; }
-      const v = (k) => Number(String(sys.querySelector('[data-map-place="' + k + '"]').value).replace(',', '.'));
+      const v = (k) => typedNumber(sys.querySelector('[data-map-place="' + k + '"]').value);
       const vals = { x: v('x'), y: v('y'), e: v('e'), n: v('n'), rot: v('rot') };
       if (!Object.values(vals).every(Number.isFinite)) { status.textContent = t('ml.sys.numbers'); return; }
       const why = keepSystem(e, vals);

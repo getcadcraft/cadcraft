@@ -17,6 +17,7 @@ import { parse, tokenize } from './mtext.js';
 import { fontName, familyOf } from './font.js';
 import { createFontPicker } from './font-picker.js';
 import { aciHex } from './doc.js';
+import { leadingNumber } from './decimalcomma.js';
 import { colorButton } from './color-dialog.js';   // FX.843
 
 const escText = (s) => s.replace(/\\/g, '\\\\').replace(/\{/g, '\\{').replace(/\}/g, '\\}');
@@ -161,7 +162,7 @@ export function formatBar({ box, base, t, el, ha, onAlign, onChange, sizeUnits }
   fontSel.classList.add('cc-te-font');
   const size = el('input', { type: 'text', inputMode: 'decimal', className: 'cc-input cc-te-size', title: t('tedit.size.title'), 'aria-label': t('tedit.size'), dataset: { teSize: '' } });
   size.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); box.focus(); } });   // leaving the box fires its one 'change' (FX.94: a hand-fired one as well applied the size twice)
-  size.addEventListener('change', () => { const v = parseFloat(String(size.value).replace(',', '.')); if (v > 0) sizeUnits(v, box.ownerDocument.getSelection()); sync(); });
+  size.addEventListener('change', () => { const v = leadingNumber(size.value); if (v > 0) sizeUnits(v, box.ownerDocument.getSelection()); sync(); });
   // FX.843: our own color dialog (a text run holds a true color); the selection is kept across it and put back for the command
   const color = colorButton({ value: '#ff0000', asHex: true, label: t('tedit.color'), className: 'cc-te-color', dataset: { teColor: '' } });
   let kept = null;

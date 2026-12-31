@@ -10,6 +10,7 @@ import { qsTypeLabel, qsPropLabel } from './commands.js';
 import { quickSelect as qsCount, QS_PROPS, valuesOf, propsFor } from './qselect.js';
 import { parseLength } from './units.js';
 import { oneLine } from './attrs.js';
+import { readCommas, leadingNumber } from './decimalcomma.js';
 import { savedFilterSection } from './selsets-ui.js';   // MW.190
 
 export function mountSelectDialogs(ctx) {
@@ -45,7 +46,7 @@ export function mountSelectDialogs(ctx) {
           const inp = el('input', { type: 'text', className: 'cc-input', id: id('value') });
           inp.addEventListener('input', recount);
           valueBox.replaceChildren(inp);
-          value = () => (P.kind === 'number' ? (parseLength(inp.value, doc.meta.lunits, doc.meta.units) ?? parseFloat(inp.value)) : inp.value);
+          value = () => (P.kind === 'number' ? (parseLength(readCommas(inp.value), doc.meta.lunits, doc.meta.units) ?? leadingNumber(inp.value)) : inp.value);
         }
       };
       const fillProps = () => { const keep = prop.value; prop.replaceChildren(...propsFor(type.value).map((k) => el('option', { value: k, selected: k === keep }, qsPropLabel(k)))); fillValue(); recount(); };

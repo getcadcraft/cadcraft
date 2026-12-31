@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * tables.js — tables as data (1.0 ORS.1): the engine. DOM-free and drawing-free (only expr.js, for cell formulas), so the
+ * tables.js — tables as data (1.0 ORS.1): the engine. DOM-free and drawing-free (expr.js and decimalcomma.js, for cell formulas), so the
  * other apps and SuperCad Studio can host it. tables-cad.js maps a record to a drawing object, tables-cmd.js is the commands.
  *
  * A table record (always cleaned by cleanTable: a file is untrusted):
- *   { v: 1,
+ *   { v: 2,                                1 = made before a decimal comma was read in a cell (numberOf); such a table, and one another
+ *                                          program wrote, keeps what it shows until a text is typed or pasted in it
  *     cols: [width…], rows: [height…]      sizes in drawing units; a row's height is a minimum (it grows with its text)
  *     kinds: 'thdd…'                       one letter per row: t title, h header, d data
  *     cells: [[cell…]…]                    a cell is a string (its text) or { s, a?, h?, c?, bg?, nb?, d? }:
@@ -37,6 +38,7 @@
  *   toFileTable(rec, { text }) → that model (dwg/table-write.js writes it)
  */
 import { compute } from './expr.js';
+import { readCommas } from './decimalcomma.js';
 
 export const LIMITS = Object.freeze({ rows: 2000, cols: 200, cells: 40000, text: 2000, merges: 5000, piece: 8000, chunk: 200, pieces: 400, name: 64 });
 export const ALIGNS = Object.freeze(['TL', 'TC', 'TR', 'ML', 'MC', 'MR', 'BL', 'BC', 'BR']);
@@ -135,7 +137,7 @@ export function cleanTable(raw) {
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) taken.add(r * nc + c);
     merges.push([r0, c0, r1, c1]);
   }
-  const out = { v: 1, cols, rows, kinds, cells, merges, style };
+  const out = { v: raw.v === 1 ? 1 : 2, cols, rows, kinds, cells, merges, style };
   const link = str(raw.link, LIMITS.name).trim();
   if (link) out.link = link;
   if (['count', 'extract', 'file'].includes(raw.note)) out.note = raw.note;
@@ -220,11 +222,16 @@ const cellHeight = (rec, r, c) => { const x = rec.cells[r][c]; return (typeof x 
 // ---------------------------------------------------------------------------- formulas
 
 const NUM_RE = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
-/** The number a cell's text is, or null ("12", "-3.5", "1,250.5" with thousands commas, "45%" is not one). */
-export function numberOf(text) {
+/**
+ * The number a cell's text is, or null ("12", "-3.5", "1,250.5" with thousands commas, "1,5" with a decimal comma, "45%" is not one).
+ * The text stays in the drawing, so it reads the same in every language ("1,250" is 1250) and a sum is the same for everyone.
+ * `v` is the record's: before 2 a decimal comma was no number, and "0,500" was 500.
+ */
+export function numberOf(text, v = 2) {
   let s = String(text ?? '').trim();
   if (!s) return null;
-  if (/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
+  if (v !== 1) s = readCommas(s, false);
+  else if (/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
   return NUM_RE.test(s) ? Number(s) : null;
 }
 export function formatValue(v, decimals = null) {
@@ -265,7 +272,7 @@ export function evaluate(rec, { field = null } = {}) {
         if (!(err instanceof CycleError) && !(err instanceof FormulaError)) throw err;
         fail(r, c, err instanceof CycleError ? 'cycle' : err.code);
       }
-    } else { text[r][c] = raw; value[r][c] = numberOf(raw); }
+    } else { text[r][c] = raw; value[r][c] = numberOf(raw, rec.v); }
     state[i] = 2;
   };
   const num = (r, c) => {
@@ -342,7 +349,7 @@ const copy = (rec) => ({ ...rec, cols: rec.cols.slice(), rows: rec.rows.slice(),
 export function setCell(rec, r, c, text, patch = null) {
   if (!inside(rec, r, c)) return null;
   const a = anchorOf(rec, r, c), out = copy(rec), o = cellObj(out.cells[a.r][a.c]);
-  if (text !== null && text !== undefined) o.s = str(text);
+  if (text !== null && text !== undefined && str(text) !== o.s) { o.s = str(text); out.v = 2; }
   if (patch) for (const [k, v] of Object.entries(patch)) { if (v === null || v === undefined) delete o[k]; else o[k] = v; }
   out.cells[a.r][a.c] = tidyCell(o);
   return out;
@@ -355,7 +362,7 @@ export function setCells(rec, r, c, rows, { grow = false } = {}) {
   if (grow && needR > out.rows.length) out = insertRows(out, out.rows.length, needR - out.rows.length);
   if (out && grow && needC > out.cols.length) out = insertCols(out, out.cols.length, needC - out.cols.length);
   if (!out) return null;
-  out = copy(out);
+  out = { ...copy(out), v: 2 };
   rows.forEach((row, i) => row.forEach((v, j) => { if (inside(out, r + i, c + j)) { const o = cellObj(out.cells[r + i][c + j]); o.s = str(v); out.cells[r + i][c + j] = tidyCell(o); } }));
   return out;
 }
@@ -500,7 +507,7 @@ export function setData(rec, rows) {
   if (list.length > have) out = insertRows(out, out.rows.length, list.length - have);
   else if (list.length < have) out = deleteRows(out, lead + list.length, have - list.length);
   if (!out) return null;
-  out = copy(out);
+  out = { ...copy(out), v: 2 };
   list.forEach((row, i) => { for (let c = 0; c < out.cols.length; c++) { const o = cellObj(out.cells[lead + i][c]); o.s = row[c] ?? ''; out.cells[lead + i][c] = tidyCell(o); } });
   return out;
 }
@@ -605,7 +612,7 @@ export function pasteBlock(rec, r, c, block, { sizes = false } = {}) {
   if (r + h > out.rows.length) out = insertRows(out, out.rows.length, r + h - out.rows.length);
   if (out && c + w > out.cols.length) out = insertCols(out, out.cols.length, c + w - out.cols.length);
   if (!out) return null;
-  out = copy(out);
+  out = { ...copy(out), v: 2 };
   const one = h === 1 && w === 1;
   out.merges = out.merges.filter(([a, b, x, y]) => x < r || a > r + h - 1 || y < c || b > c + w - 1 || (one && a === r && b === c));
   const dr = block.from ? r - block.from.r : 0, dc = block.from ? c - block.from.c : 0;
@@ -847,7 +854,7 @@ export function fromFileTable(t, { plain = (s) => s, styles = null } = {}) {
     if (b) { const nb = ['top', 'right', 'bottom', 'left'].map((k, i) => (b[k] && b[k].visible === false ? 'TRBL'[i] : '')).join(''); if (nb) o.nb = nb; }
     return o;
   }));
-  const build = () => cleanTable({ cols: t.columns.map((c) => c.width), rows: t.rows.map((r) => r.height), kinds, cells, merges, style, note: 'file' });
+  const build = () => cleanTable({ v: 1, cols: t.columns.map((c) => c.width), rows: t.rows.map((r) => r.height), kinds, cells, merges, style, note: 'file' });
   // cell formulas of the file ("=G3*H3", "=Sum(I3:I8)") become formulas here, each only when CadCraft's value reads exactly as the file shows it
   if (formulas.length && build()) {
     for (const f of formulas) Object.assign(f.o, f.fx);

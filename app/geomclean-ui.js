@@ -10,6 +10,7 @@
  * scanned again after a repair. The markers go when the window closes.
  */
 import { scanGeometry, planGeomClean, applyGeomClean, defaultTolerances, KINDS, MAX_ANGLE } from './geomclean.js';
+import { typedNumber } from './decimalcomma.js';
 
 const fmtN = (n) => String(Number(Number(n).toPrecision(5)));
 
@@ -63,7 +64,7 @@ export function installGeomCleanUi({ root, doc, host, view, engine, el, t, print
     const parse = (inp, max) => {
       const s = inp.value.trim();
       if (!s) return { v: null };
-      const v = Number(s.replace(',', '.'));
+      const v = typedNumber(s);
       return Number.isFinite(v) && v > 0 && (max == null || v <= max) ? { v } : { bad: true };
     };
     const choiceLabel = (f, c) => t(f.kind === 'level' || f.kind === 'plumb' ? { mid: 'geomclean.fix.turnmid', a: 'geomclean.fix.hold1', b: 'geomclean.fix.hold2' }[c] : 'geomclean.fix.' + c);

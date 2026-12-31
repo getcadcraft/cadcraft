@@ -10,11 +10,12 @@
 import { scaleList } from './sheets.js';
 import { BUILTIN } from './plotstyle.js';
 import { cleanPlotStyles } from './plotstyle.js';
+import { typedNumber } from './decimalcomma.js';
 import { AREAS, PEN_LIST, paperDefs, paperFor, findSetup, listSetups, upsertSetup, removeSetup, copySetups, addPaper, removePaper, currentName, assignCurrent, storeList,
   setupFromState, emptyPs, cleanSetup, DEFAULT_MARGIN } from './pagesetup.js';
 
 const tableNames = (doc) => [...BUILTIN, ...(doc.meta.plotStyles?.tables || []).map((x) => x.name)];
-const num = (v, d = 0) => { const x = Number(String(v).replace(',', '.')); return Number.isFinite(x) ? x : d; };
+const num = (v, d = 0) => { const x = typedNumber(v); return Number.isFinite(x) ? x : d; };
 
 export function installPageSetup({ root, doc, host, el, t, print, pickFile, focusCommandLine }) {
   const styleLabel = (n) => (BUILTIN.includes(n) ? t('plotstyle.builtin.' + n) : n);

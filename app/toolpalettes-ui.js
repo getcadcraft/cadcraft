@@ -18,6 +18,7 @@ import {
 import { drawingFiles, baseName, joinPath } from './blocklib.js';
 import { PATTERNS, patternNames } from './hatch.js';
 import { svgThumb } from './blocks-panel.js';
+import { typedNumber } from './decimalcomma.js';
 
 const SIZE = 64;
 const DRAG = 'application/x-cadcraft-toolpal';
@@ -243,7 +244,7 @@ export function installToolPalettes({ root, doc, engine, host, view, el, t, ask,
     if (k !== 'ok') return null;
     return Object.fromEntries(Object.entries(inputs).map(([key, { inp, kind }]) => [key, kind === 'check' ? inp.checked : inp.value]));
   }
-  const numberOf = (text, was, ok = () => true) => { const v = Number(String(text).trim().replace(',', '.')); return String(text).trim() !== '' && Number.isFinite(v) && ok(v) ? v : was; };
+  const numberOf = (text, was, ok = () => true) => { const v = typedNumber(text); return String(text).trim() !== '' && Number.isFinite(v) && ok(v) ? v : was; };
 
   async function addTab() {
     const v = await form(t('toolpal.tab.new'), [['name', t('toolpal.name'), uniqueName(data.tabs.map((x) => x.name), t('toolpal.tab.default'))]]);
