@@ -10,16 +10,25 @@
  * `ref`. The format BimCraft reads is described at the top of its mep/from2d.js; the base point of the block is where the
  * equipment stands (the middle; a radiator: the middle of its wall side, the radiator toward +Y).
  *
+ * `tag` belongs to the insert, as its own height does: BimCraft gives the equipment it builds that tag. It is typed for one
+ * insert, or, when the block's definition names an attribute (`tagFrom`, also written in the record so that a paste into another
+ * drawing brings it), it is that attribute's value on each insert that carries the attribute, and follows it. An insert that does
+ * not (an older one, or the attribute was renamed or removed) keeps the tag it has, and it is typed there. What another tool adds
+ * to a record of ours stays when the record is made again.
+ *
  * The one definition per block is kept in the drawing (doc.meta.addonData, saved in DWG and DXF), so it applies to inserts
  * placed later too: a change hook (Doc.editHooks) writes the record in the same undo step.
  *
  *   afterChange(doc, ops) · catchUp(doc)  the hook, and the catch-up when a drawing opens (service-symbols-cmd.js installs both)
- *   definitionOf(doc, insert)             → { eq, a, b, svc, z, ref? } | null
+ *   definitionOf(doc, insert)             → { eq, a, b, svc, z, ref?, tagFrom? } | null
  *   setBlockEquipment(doc, name, patch)   patch null = not equipment any more. One undo step (or part of the one you are in)
  *   setInsertHeight(doc, insert, mm)      → the insert with its own height (the block's height: follows the block again)
+ *   setInsertTag(doc, insert, text)       → the insert with this tag ('' = none); unchanged when its tag comes from an attribute
+ *   tagAttributes(doc, insert)            → the attributes its tag can come from
+ *   tagSource(insert, def)                → the attribute its tag does come from, or null (typed)
  *   renameServiceBlock(doc, from, to)     inside the change that renames a block
  */
-import { blockExtents } from './geom.js';
+import { blockExtents, normTag } from './geom.js';
 import { mmPerDrawingUnit } from './units.js';
 import { appIdFor, encodeItems, decodeItems, DATA } from './addons/objects.js';
 
@@ -53,7 +62,7 @@ export const ours = (rec) => rec === null || (!!rec && rec.by === 'block');
 function withRecord(e, rec) {
   const xd = { ...(e.xd || {}) };
   for (const k of appKeys(e)) delete xd[k];
-  if (rec) xd[RECORD_APP] = encodeItems(DATA, null, 1, rec);
+  if (rec) { try { xd[RECORD_APP] = encodeItems(DATA, null, 1, rec); } catch { return e; } }   // no room left beside what another tool put in it: the record stays as it is
   const out = { ...e, xd };
   if (!Object.keys(xd).length) delete out.xd;
   return out;
@@ -64,12 +73,27 @@ function recordFor(def, own) {
   return { role: 'equip', eq: def.eq, p: { a: def.a, b: def.b }, svc: def.svc, size: two ? def.a + 'x' + def.b : String(def.a), z: own ?? def.z, ...(def.ref ? { ref: def.ref } : {}), by: 'block', ...(own !== undefined ? { own: true, bz: def.z } : {}) };   // bz: the block's height, for a paste into another drawing
 }
 
+/** A tag as BimCraft takes it: one line, 40 characters (the cut never leaves half of a character pair). */
+const tagText = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 40).replace(/[\ud800-\udbff]$/, '').trim();
+/** The attribute this insert's tag comes from: the one the definition names, when the insert carries it (empty: no tag). Null: the tag is typed. */
+export const tagSource = (e, def) => (def?.tagFrom && Object.hasOwn(e.attrs || {}, def.tagFrom) ? def.tagFrom : null);
+/** What recordFor and recordOn write. Any other field of a record was put there by another tool and stays as it is. */
+const MADE = new Set(['role', 'eq', 'p', 'svc', 'size', 'z', 'ref', 'by', 'own', 'bz', 'tag', 'tagFrom']);
+const ownHeight = (rec) => (rec?.own ? num(rec.z, -100000, 100000, undefined) : undefined);
+
+/** The record of one insert: what `def` says, its own height `own` (undefined: the block's), and its tag: the value of the attribute it comes from, else the tag in `rec`. */
+function recordOn(e, def, rec, own) {
+  const from = tagSource(e, def), tag = tagText(from ? e.attrs[from] : rec?.tag);
+  const added = Object.fromEntries(Object.entries(rec || {}).filter(([k]) => !MADE.has(k)));
+  return { ...recordFor(def, own), ...(tag ? { tag } : {}), ...(def.tagFrom ? { tagFrom: def.tagFrom } : {}), ...added };
+}
+
 /** The insert carrying what `def` says (null: carrying nothing of ours). The same object when nothing changes. */
 function stamped(e, def) {
   const rec = recordOf(e);
   if (!ours(rec)) return e;
   if (!def) return rec ? withRecord(e, null) : e;
-  const next = recordFor(def, rec?.own ? num(rec.z, -100000, 100000, undefined) : undefined);
+  const next = recordOn(e, def, rec, ownHeight(rec));
   return rec && JSON.stringify(rec) === JSON.stringify(next) ? e : withRecord(e, next);
 }
 
@@ -95,6 +119,7 @@ function clean(d) {
     svc: SERVICES.includes(d.svc) ? d.svc : '',
     z: num(d.z, -100000, 100000, KINDS[d.eq].z),
     ...(d.ref ? { ref: String(d.ref).trim().slice(0, 120) } : {}),
+    ...(d.tagFrom && normTag(d.tagFrom) ? { tagFrom: normTag(d.tagFrom) } : {}),   // the attribute that holds each insert's tag
   };
 }
 /** DXF R12 writes block names in capitals with "_" for other characters: after reopening, the definition is under the old spelling. */
@@ -141,7 +166,7 @@ function startSize(doc, name, eq) {
 }
 
 export function setBlockEquipment(doc, name, patch, from = null) {
-  const cur = kept(doc, name) || from;
+  const have = kept(doc, name), cur = have || from;
   let def = null;
   if (patch) {
     const eq = patch.eq ?? cur?.eq;
@@ -149,6 +174,7 @@ export function setBlockEquipment(doc, name, patch, from = null) {
     const sameShape = cur && KINDS[cur.eq].size === KINDS[eq].size;
     const z = cur && cur.z !== KINDS[cur.eq].z ? cur.z : KINDS[eq].z;   // a height the person typed stays; a usual one follows the kind
     def = clean({ ...cur, ...(sameShape ? {} : startSize(doc, name, eq)), z, ...patch, eq });
+    if (have && JSON.stringify(def) === JSON.stringify(have)) return true;   // already so: Properties asks once for every selected insert of the block
   }
   doc.change('PROPERTIES', () => {
     keep(doc, name, def);
@@ -165,7 +191,21 @@ export function setInsertHeight(doc, e, mm) {
   const def = definitionOf(doc, e), rec = recordOf(e);
   if (!def || !ours(rec)) return e;
   const z = num(mm, -100000, 100000, def.z);
-  return withRecord(e, recordFor(def, Math.abs(z - def.z) < 0.0005 ? undefined : z));
+  return withRecord(e, recordOn(e, def, rec, Math.abs(z - def.z) < 0.0005 ? undefined : z));
+}
+
+export function setInsertTag(doc, e, text) {
+  const def = definitionOf(doc, e), rec = recordOf(e);
+  if (!def || !ours(rec) || tagSource(e, def)) return e;
+  const next = recordOn(e, def, { ...rec, tag: text }, ownHeight(rec));
+  return rec && JSON.stringify(rec) === JSON.stringify(next) ? e : withRecord(e, next);
+}
+
+/** The attributes an insert's tag can come from: the ones its block asks a one-line value for, and any other value it carries. */
+export function tagAttributes(doc, e) {
+  const defs = doc.blocks.get(e?.block)?.attdefs || [];
+  const not = new Set(defs.filter((d) => d.constant || d.ml).map((d) => d.tag));
+  return [...new Set([...defs.map((d) => d.tag), ...Object.keys(e?.attrs || {})])].filter((n) => !not.has(n));
 }
 
 export function renameServiceBlock(doc, from, to) {
@@ -186,6 +226,7 @@ export function afterChange(doc, ops) {
     // pasted with its block, which this drawing did not have: the definition comes with it
     if (!def && !op.before && name && recordOf(cur)?.by === 'block' && ops.some((o) => o.block === name && !o.before && o.after)) { def = definitionOf(doc, cur); if (def) keep(doc, name, def); }
     const changedBlock = op.before && blockNameOf(doc, op.before) !== name;   // a dynamic block's other variant is the same block
+    if (!def && !changedBlock && name && recordOf(cur)?.tagFrom) def = definitionOf(doc, cur);   // pasted where its block is not declared: its tag follows the attribute too
     if (!def && !changedBlock) continue;
     const next = stamped(cur, def);
     if (next !== cur) doc.update(cur.id, next, doc.model);
@@ -197,7 +238,10 @@ export function catchUp(doc) {
   if (!doc.meta.addonData?.[DATA_ID]) return;
   for (const [id, e] of doc.model) {
     const def = kept(doc, blockNameOf(doc, e));
-    if (!def || recordOf(e) !== null) continue;
-    doc.model.set(id, stamped(e, def));
+    if (!def) continue;
+    const rec = recordOf(e), from = tagSource(e, def);
+    if (rec !== null && !(from && ours(rec) && tagText(e.attrs[from]) !== (rec.tag ?? ''))) continue;   // it has its record, and the attribute was not changed in another program
+    const next = stamped(e, def);
+    if (next !== e) doc.model.set(id, next);
   }
 }

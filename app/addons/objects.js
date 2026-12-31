@@ -22,6 +22,7 @@
 
 import { Doc, NAME_HOOKS } from '../doc.js';
 import { gripHooks, insertMatrix, mApply, mInverse } from '../geom.js';
+import { noTextCodes } from '../addondata-file.js';
 
 export const OBJ = 'CCOBJ';
 export const DATA = 'CCDATA';
@@ -55,7 +56,7 @@ export function asciiJson(v) {
 /** One APPID's xdata items for a value. → [[code, value]…]. Throws when the value is not JSON or too big. */
 export function encodeItems(marker, kind, version, value) {
   let json;
-  try { json = asciiJson(value === undefined ? null : value); } catch { throw new Error('add-on data must be JSON (no cycles, no functions)'); }
+  try { json = noTextCodes(asciiJson(value === undefined ? null : value)); } catch { throw new Error('add-on data must be JSON (no cycles, no functions)'); }
   if (json === undefined) throw new Error('add-on data must be JSON');
   if (json.length > MAX_JSON) throw new Error('add-on data is ' + json.length + ' characters as JSON; the limit is ' + MAX_JSON);
   const items = [[1000, marker]];
