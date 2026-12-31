@@ -3,7 +3,7 @@ title: Save a drawing for a plasma cutter
 summary: Choose Plasma cutter in the Laser panel to save torch-on and torch-off G-code with a pierce pause and travel, pierce and cut heights, holes first, optional touch-off.
 section: tasks
 order: 138
-keywords: plasma cutter, plasma, torch, pierce, pierce height, cut height, travel height, touch-off, G38.2, G92, M3, M5, G-code, gcode, CNC, laser panel, sheet metal
+keywords: plasma cutter, plasma, torch, pierce, pierce height, cut height, travel height, touch-off, kerf, kerf offset, G38.2, G92, M3, M5, G-code, gcode, CNC, laser panel, sheet metal
 ---
 
 A plasma cutter burns through sheet metal with an arc, so the file it needs is different from a laser's: the torch comes down, fires, waits, cuts, goes out and rises. Choose {{ui:Plasma cutter}} as the {{ui:Kind of machine}} under {{ui:Machine and file}} in the Laser panel and the panel writes that kind of file. It only saves the file: nothing is sent to a machine from the panel.
@@ -33,10 +33,16 @@ The panel refuses to save, and says why, if the cut height is above the pierce h
 
 Tick {{ui:Touch-off before each pierce}} and each path is preceded by `G38.2 Z-` the probe distance at the probe feed, then `G92 Z` the value you type. `G38.2` probes down until the torch touches the plate and `G92` then **changes the work zero for Z on purpose**: the plate surface becomes the Z you typed (0 to start) for the rest of the job. Your controller must understand `M3`, `M5`, `G4` and `G38.2` (and `G92`); check what it supports before you run the file.
 
+## Kerf
+
+The arc takes away a strip of metal, and the panel does offset the cut for it. Under a **Cut** layer, {{ui:Kerf (mm)}} is the width of that strip (0 is off, 2 at most; a wider value goes back to 0). Closed paths in the saved file are moved half of it into the waste: with {{ui:Kerf side}} at {{ui:By nesting}}, an outline moves outward and a hole inward. The preview shows the drawn outline dashed beside the path that is cut. A hole too small for the kerf is not cut, and an open path is cut as drawn; the panel says both.
+
+**Correct for the kerf once.** If you type it here, do not also draw parts oversize or holes undersize for it, and do not let other software or the controller add it again. A kerf typed while the job was a laser job stays on the layer when you choose {{ui:Plasma cutter}}: look at the field before you save.
+
 ## Layers
 
 A plasma layer is {{ui:Cut}} or {{ui:Not sent}}. A layer set to anything else is named in the panel as not cut by a plasma cutter and nothing is saved until you change it. Power, dynamic power, the laser test grids and the Connect and Send part are hidden; a line says a plasma job is saved as a file. The preview marks each pierce point with a dot. The choice and the heights are kept in the drawing; a drawing saved before this opens as a laser job.
 
 ## Not built yet
 
-Torch height control settings, bevel cuts, kerf offset and plasma in PartCraft's Manufacture. Tried in the lab by reading the saved file; not tried on a real machine or controller or in the Studio windows.
+Torch height control settings, bevel cuts and plasma in PartCraft's Manufacture. Tried in the lab by reading the saved file; not tried on a real machine or controller or in the Studio windows.
