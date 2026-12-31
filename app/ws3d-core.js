@@ -13,7 +13,8 @@
  *   a point is asked     → the point under the cursor (ModelCraft's inference: ends, edges, faces, else the ground), in
  *                          drawing units with z: {x, y, z}; previews of 2D commands lie on the ground
  *   a height is asked    → (prompt opts.height {rings, z0}) the height along Z from the base, following the cursor
- *   objects are asked    → the 2D object under the cursor on the ground (its outline, or the closed shape around it)
+ *   objects are asked    → the 2D object under the cursor on the ground (its outline, or the closed shape around it); for
+ *                          MASSPROP and LIST (prompt opts.solids, solid-props.js) the solid under the cursor first
  *   a ModelCraft tool    → (prompt opts.ws === 'tool') the tool's own state machine (tools.js): push/pull, move, rotate,
  *                          orbit, select. When it makes its edit the waiting prompt gets {done3d: true}
  *   nothing asked        → ModelCraft's Select tool (click, window, crossing; double-click opens a group)
@@ -22,7 +23,7 @@
 
 import { Camera, VIEWS } from './m3d/camera.js';
 import { Tools } from './m3d/tools.js';
-import { sceneOf, infer, pick, alongLine, rayPlane } from './m3d/infer.js';
+import { sceneOf, infer, pick, pickWindow, alongLine, rayPlane } from './m3d/infer.js';
 import { faceUnder } from './ws3d-face.js';
 import { faceDrawing } from './ucs.js';
 import { frameToWorld, worldToFrame } from './ucs-face.js';
@@ -269,6 +270,8 @@ export class Workspace3D {
     if (mode === 'height') { const h = this.heightAt(ev, w.opts.height); if (h !== null) E.resolve(h); return; }
     if (mode === 'flat') { const fr = faceDrawing(this.doc), g = fr ? this.planeAt(fr, ev) : this.groundAt(ev, w.opts.base?.z ?? this.engine.base?.z ?? 0); if (g) E.click({ x: g.x, y: g.y }); return; }
     if (mode === 'select2d' || mode === 'entity2d') {
+      const solid = w.opts.solids ? this.solidAt(ev) : null;
+      if (solid !== null) { w.opts.solids.take([solid], !!w.opts.remove || (w.opts.solids.has(solid) && !!ev.shift)); return; }
       const id = this.pick2d(ev);
       if (!id && mode === 'entity2d' && w.opts.miss) {   // MW.1528: a round edge of a solid, for DIMRADIUS / DIMDIAMETER
         const r = this.inferAt(ev), at = r ? this.toUnits(r.p) : this.groundAt(ev, 0);
@@ -304,8 +307,9 @@ export class Workspace3D {
       const spec = w.opts.height, h = this.heightAt(ev, spec);
       if (h !== null) { this.prismLines(o.lines, spec.rings, spec.z0 || 0, h); o.tip = fmtNum(h); }
     } else if (mode === 'select2d' || mode === 'entity2d') {
-      const id = this.pick2d(ev);
-      this.hover2d = id;
+      const solid = w.opts.solids ? this.solidAt(ev) : null;
+      if (solid !== null && !this.th.path.length) o.hover = { t: 'i', id: solid };
+      this.hover2d = solid === null ? this.pick2d(ev) : null;
     } else if (mode === 'solid3d') {
       this.hover2d = w.opts.want === 'object' ? this.pick2d(ev) : null;
     }
@@ -314,7 +318,7 @@ export class Workspace3D {
       const fr = faceDrawing(this.doc), z = (E.base && Number.isFinite(E.base.z) ? E.base.z : cursor.z) || 0;
       for (const e of E.preview(this.host.cursor)) this.entityLines(o.lines, e, z, 'axis', false, fr);
     }
-    this.th.overlayState = o.lines.length || o.marker || o.tip ? o : null;
+    this.th.overlayState = o.lines.length || o.marker || o.tip || o.hover ? o : null;
     this.invalidate();
   }
 
@@ -395,8 +399,10 @@ export class Workspace3D {
     const E = this.engine, w = E.waiting;
     if (!w || !w.set) return;
     const crossing = b.x < a.x;
+    const solids = w.opts.solids ? pickWindow(this.th.scene(), this.cam, { x0: a.x, y0: a.y, x1: b.x, y1: b.y }, crossing, { path: [], allow: new Set(['i']) }).map((s) => s.id) : [];
+    if (solids.length) w.opts.solids.take(solids, !!w.opts.remove || !!b.shift);
     const quad = [[a.x, a.y], [b.x, a.y], [b.x, b.y], [a.x, b.y]].map(([x, y]) => this.groundAt({ x, y }, 0));
-    if (quad.some((q) => !q)) { this.host.print(t('ws3d.window.sky')); return; }
+    if (quad.some((q) => !q)) { this.host.print(solids.length ? t('ws3d.window.found', { n: solids.length }) : t('ws3d.window.sky')); return; }
     const poly = quad.map((q) => ({ x: q.x, y: q.y }));
     const ids = [];
     for (const e of this.doc.model.values()) {
@@ -410,11 +416,11 @@ export class Workspace3D {
     }
     for (const id of ids) { if (b.shift) w.set.delete(id); else w.set.add(id); }
     this.host.setSelection(w.set);
-    this.host.print(t('ws3d.window.found', { n: ids.length }));
+    this.host.print(t('ws3d.window.found', { n: ids.length + solids.length }));
     if (w.opts.single && w.set.size) E.resolve(w.set);
     this.invalidate();
   }
-  pick2d(ev) {
+  pick2d(ev, onLine = false) {   // onLine: not a closed one around the cursor
     const hit = this.groundAt(ev, 0), g = hit || { x: 0, y: 0 };   // no ground under the cursor: only objects off it
     const k = this.k;
     const tol = (this.cam.pixelSize([g.x * k, g.y * k, 0]) * 6) / k;
@@ -430,7 +436,15 @@ export class Workspace3D {
         if (o.pts && o.area < insideA && pointInPoly(g, o.pts.map(([x, y]) => ({ x, y })))) { inside = e.id; insideA = o.area; }
       }
     }
-    return best || inside;
+    return best || (onLine ? null : inside);
+  }
+  /** The solid under the cursor, where a prompt takes solids too, or null: a drawn line that is not behind it comes first. */
+  solidAt(ev) {
+    const sc = this.th.scene(), s = pick(sc, this.cam, ev.x, ev.y, { path: [], allow: new Set(['i']) });
+    if (!s) return null;
+    const ray = this.cam.ray(ev.x, ev.y), hit = sc.hit(ray), g = rayPlane(ray.o, ray.d, { n: [0, 0, 1], d: 0 });
+    const inFront = hit && !(g && g.t > 0 && g.t <= hit.t + Math.max(1e-6, hit.t * 1e-6));
+    return inFront || !this.pick2d(ev, true) ? s.id : null;
   }
 
   /** How many pixels the cursor is from an object that lies off the ground, as the view shows it. */

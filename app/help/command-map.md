@@ -292,7 +292,7 @@ The few that are not the same, or not built:
 | `MAKEVIEWPORT` | `MKVP` | Make a viewport from a rectangle in model space: pick or draw the rectangle, choose the sheet (or New) and the scale, and the viewport shows exactly that window at that scale. You can also right-click a rectangle and choose Make viewport. |
 | `MAPLAYERS` | `ML`, `GEOMAP` | map layers under the model space: the drawing’s coordinate system, tiles, WMS, WMTS, ArcGIS, pictures |
 | `MARKMENU` |  | Open the marking menu, a ring of commands at the pointer (also Alt+M); switched on in Settings |
-| `MASSPROP` |  | MASSPROP: section properties of regions and closed objects: area, perimeter, centroid, moments and product of inertia, radii of gyration and the principal axes. Exact for lines and arcs. It can write the report to a text file. |
+| `MASSPROP` |  | MASSPROP: section properties of regions and closed objects: area, perimeter, centroid, moments and product of inertia, radii of gyration and the principal axes. Exact for lines and arcs. For 3D solids: volume, centroid and bounding box. It can write the report to a text file. |
 | `MATCHPROP` | `MA`, `PAINTER` | Match properties: copy one object's layer, color and more onto others (MA) |
 | `MATERIALS` | `MAT` | Materials: the list of the drawing's materials and their textures |
 | `MEASURE` | `ME` | MEASURE (ME): a mark every given length along a line, arc, circle, polyline, spline or ellipse, from the end nearest your pick. Points, or with Block a block at each mark. |

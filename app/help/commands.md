@@ -1340,11 +1340,13 @@ No aliases. `Specify point`; prints its X and Y.
 
 ### LIST
 
-Aliases: `LI`, `LS`. `Select objects`; prints each object's type, layer and main measurements.
+Aliases: `LI`, `LS`. `Select objects`; prints each object's type, layer and main measurements; for a 3D solid its volume, centroid and bounding box (see [Read a solid's volume](topic:3d-solids#read-a-solids-volume)).
 
 ### MASSPROP
 
 {{cmd:MASSPROP}} gives the section properties of the regions and closed objects you select, taken together: area, perimeter, bounding box, centroid, moments of inertia about the X and Y axes through the origin, the product of inertia, radii of gyration, the same moments about the centroid, and the principal moments with the directions of their axes. Holes in a region count as holes. Figures are in drawing units and exact for outlines made of lines and arcs; ellipses and splines are measured as short straight segments, and it says so. After the report it asks whether to write it to a text file. Objects that are not closed are left out, and it says how many.
+
+3D solids among the selected objects are listed after that, each with its volume, centroid and bounding box: see [Read a solid's volume](topic:3d-solids#read-a-solids-volume).
 
 ## View, file and other
 
