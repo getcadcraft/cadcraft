@@ -115,6 +115,8 @@ await test('clicks on the 3D tab take solids and flat objects', async () => {
   h.ws.view('iso');
   const [solid] = h.iids(), circle = h.doc.all().find((e) => e.type === 'circle').id;
   await h.type('LIST');
+  await h.click(-200, -200, 0);
+  assert.equal(h.log.at(-1), 'Nothing found there. Click on a solid or a 2D object, or inside a closed one, or type ALL.');
   // the top of the box: the ground behind it is inside the rectangle it came from, which is still there
   await h.click(25, 25, 10);
   assert.deepEqual([h.ws.th.sel, [...h.host.selection]], [[{ t: 'i', id: solid }], []]);
@@ -316,6 +318,16 @@ await test('the text file holds the solids, and reading them changes nothing', a
   for (const l of BOX) assert.ok(h.files[0].text.includes(l));
   await h.type('LIST', 'ALL', '');
   assert.deepEqual([JSON.stringify(h.doc.model3d.toJSON()), h.doc.undoStack.length], [was, steps]);
+});
+
+await test('LIST of a flat object leaves the 3D faces of a big file waiting (0.11 PERF.9)', async () => {
+  const h = drawing(), entities = [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 5, y2: 5 }];
+  for (let i = 0; i < 2100; i++) entities.push({ type: 'face3d', layer: '0', pts: [[i, 0, 0], [i + 1, 0, 0], [i + 1, 1, 0], [i, 1, 0]] });
+  h.doc.load({ entities });
+  assert.ok(h.doc._m3d.facesWaiting, 'nothing waits: the check below says nothing');
+  h.host.selection = new Set([h.doc.all()[0].id]);
+  assert.match((await h.says('LIST'))[1], /^Line on layer "0"/);
+  assert.ok(h.doc._m3d.facesWaiting);
 });
 
 console.log(process.exitCode ? 'some checks failed' : 'ok', '-', n, 'passed');

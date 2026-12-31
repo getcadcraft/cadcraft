@@ -17,7 +17,7 @@
  *   read3dText(ents) · read3dFromDwg(model, drawing) · M3D_BLOCK · M3D_LAYER · isM3dBlock(name)
  *   outline2d(e) → {pts: [[x,y]…]} | {error}    a closed 2D object's boundary (drawing units, arcs as 48 per turn)
  *   makePrism(model, ring, z0, h, name) · makeBox · makeCylinder · makeWedge   (meters; each a group = one solid)
- *   solidsOf(model) → [{iid, name, closed, volume (m³), curve, bbox}]   curve: the volume is from the true circles, not the facets
+ *   solidsOf(model) → [{iid, name, closed, volume (m³), curve, circles, bbox}]   curve: the volume is from the true circles, not the facets
  *
  * Files: the exact model goes in an unused block CADCRAFT_3D as POINTs, each with one CADCRAFT xdata string
  * "CC3D:<n>:<230 characters>" (the gcons.js CADCRAFT_PARAMETRIC pattern: one string per entity). Every face also goes out as 3DFACE on layer CC-3D
@@ -609,7 +609,7 @@ export function makeWedge(model, a, b, z0, h) {
   return model.place(model.root, d.id, translation([ox, oy, z0]));
 }
 
-/** The solids (and loose groups) at the root: name, closed or not, volume (m³) and world box. */
+/** The solids (and loose groups) at the root: name, closed or not, volume (m³), the true circles still whole (in the shape's own space) and world box. */
 export function solidsOf(model) {
   const out = [];
   for (const [iid, inst] of model.root.insts) {
@@ -618,7 +618,7 @@ export function solidsOf(model) {
     const info = solidInfo(d);
     const det = Math.abs(inst.m[0] * (inst.m[5] * inst.m[10] - inst.m[9] * inst.m[6]) - inst.m[4] * (inst.m[1] * inst.m[10] - inst.m[9] * inst.m[2]) + inst.m[8] * (inst.m[1] * inst.m[6] - inst.m[5] * inst.m[2]));
     const exact = info.closed && !d.insts.size ? exactSolid(d) : null;
-    out.push({ iid, name: d.name, closed: info.closed, curve: !!exact, volume: info.closed ? (exact ? exact.volume : Math.abs(info.volume)) * det : null, faces: info.faces, bbox: model.bbox(d, inst.m) });
+    out.push({ iid, name: d.name, closed: info.closed, curve: !!exact, circles: exact?.circles || [], volume: info.closed ? (exact ? exact.volume : Math.abs(info.volume)) * det : null, faces: info.faces, bbox: model.bbox(d, inst.m) });
   }
   return out;
 }

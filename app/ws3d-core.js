@@ -278,7 +278,7 @@ export class Workspace3D {
         const other = at && w.opts.miss(at, (this.cam.pixelSize([at.x * this.k, at.y * this.k, (at.z || 0) * this.k]) * 8) / this.k);
         if (other) { E.resolve(other); return; }
       }
-      if (!id) { this.host.print(t('ws3d-core.nothing_found_there_click')); return; }
+      if (!id) { this.host.print(t(w.opts.solids ? 'ws3d-core.nothing_found_there_solid' : 'ws3d-core.nothing_found_there_click')); return; }
       if (mode === 'entity2d') { E.resolve({ id, point: this.groundAt(ev, 0) }); return; }
       if (w.set.has(id) && ev.shift) w.set.delete(id); else w.set.add(id);
       this.host.setSelection(w.set);

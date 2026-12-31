@@ -7017,6 +7017,7 @@
   "props.proxy.note": "Another program's object, shown as it last drew it. Saving as DWG writes it as a block of that picture.",
   "dwg-import.acad_table_no_block": "ACAD_TABLE (no block to draw it from)",
   "ws3d-core.nothing_found_there_click": "Nothing found there. Click on a 2D object or inside a closed one, or type ALL.",
+  "ws3d-core.nothing_found_there_solid": "Nothing found there. Click on a solid or a 2D object, or inside a closed one, or type ALL.",
   "ws3d-core.select_what_move_first": "Select what to move first.",
   "ws3d-core.select_what_rotate_first": "Select what to rotate first.",
   "sheets.title_block": "Title block",

@@ -15,7 +15,7 @@
 import { t } from './i18n.js';
 import { solidsOf, M3D_LAYER } from './model3d.js';
 import { solidInfo, faceTris } from './m3d/model.js';
-import { exactSolid, refineRound } from './curves/round.js';
+import { refineRound } from './curves/round.js';
 import { add, apply, applyDir, cross, det3, dot, mul, norm, sub } from './m3d/vec.js';
 
 /** A figure as MASSPROP writes it: 4 decimals, very large and very small ones with an exponent. */
@@ -109,8 +109,7 @@ function centreAndBox(s, d, m) {
   for (const f of d.faces.values()) for (const tri of faceTris(d, f)) tris.push(tri.map((v) => d.verts.get(v)));
   const drawn = solidInfo(d).volume;   // below 0 for a solid whose faces look inward
   if (!drawn) return { centre: null, box: s.bbox, asDrawn: false };
-  const circles = (s.curve && exactSolid(d)?.circles) || [];   // the ones it still has whole, in its own space
-  const round = circles.length > 0 && tris.length * circles.length <= ROUND_MAX;
+  const circles = s.circles, round = circles.length > 0 && tris.length * circles.length <= ROUND_MAX;
   let c = tris[0][0];
   c = add(c, mul(moment(tris, c), 1 / drawn));
   // from the centre of the flat faces to the true one: about the first the moment is 0 as drawn, M with the circles twice as fine,
@@ -130,8 +129,9 @@ function centreAndBox(s, d, m) {
 }
 
 export function solidProps(doc, iids) {
-  const model = doc.model3d, k = model.k, want = new Set(iids), out = [];
-  if (!want.size) return out;
+  const want = new Set(iids), out = [];
+  if (!want.size) return out;   // before doc.model3d: that builds the 3D faces a big file left waiting (0.11 PERF.9)
+  const model = doc.model3d, k = model.k;
   for (const s of solidsOf(model)) {
     if (!want.has(s.iid)) continue;
     const inst = model.root.insts.get(s.iid), d = model.def(inst.def), group = d.insts.size > 0;
