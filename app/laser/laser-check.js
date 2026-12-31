@@ -13,7 +13,8 @@
  *     finding = { code, layer, at: [x, y], box: { x0, y0, x1, y1 }, places: [[x, y]…], value, limit }   (mm; value and limit may be null)
  *     codes (CODES): open-outline (ends more than 0.01 mm apart; separate pieces that meet end to end are joined first) ·
  *       double-line (two outlines on top of each other over more than 1 mm; value = that length) · self-cross (a closed outline
- *       that passes through itself, places = where; touching itself and turning back is not crossing) · hole-small (an inner outline
+ *       that passes through itself, places = where; touching itself and turning back is not crossing) · short-line (lines or arcs
+ *       of one outline that are 0.01 mm long or less: one finding an outline, value = the shortest) · hole-small (an inner outline
  *       whose largest circle that fits inside, or whose diameter when nearly round, is under minHole) · slot-narrow (an inner
  *       outline, not round, whose opposite sides come closer than minSlot) · bridge-narrow (two closed outlines closer than
  *       minBridge) · part-small (an outer outline smaller than minPart both ways) · too-large (the job's box does not fit maxW × maxH
@@ -44,7 +45,7 @@ export const RULES_FORMAT = 'cadcraft-cut-rules';
 export const RULES_VERSION = 1;
 export const MAX_KERF = 20;
 export const LIMITS = ['minHole', 'minSlot', 'minBridge', 'minPart', 'maxW', 'maxH', 'minCornerR'];
-export const CODES = ['open-outline', 'double-line', 'self-cross', 'hole-small', 'slot-narrow', 'kerf-closes', 'bridge-narrow', 'part-small', 'too-large', 'corner-tight', 'island-drops', 'nested-deep'];
+export const CODES = ['open-outline', 'double-line', 'self-cross', 'short-line', 'hole-small', 'slot-narrow', 'kerf-closes', 'bridge-narrow', 'part-small', 'too-large', 'corner-tight', 'island-drops', 'nested-deep'];
 export const BEND_LIMITS = ['minBendR', 'minFlange', 'holeBend', 'cutoutBend', 'bendBend', 'bendEdge', 'maxBendLen', 'maxFlatW', 'maxFlatH'];
 export const BEND_PLUS_R = ['minFlange', 'holeBend', 'cutoutBend'];   // limits that may add the bend's own radius
 export const BEND_CODES = ['radius-small', 'flange-short', 'hole-near-bend', 'cutout-near-bend', 'bend-near-bend', 'bend-near-edge', 'bend-long', 'flat-too-big'];
@@ -327,32 +328,87 @@ function lengthTo(p, x, y) {
   return (d > (w + TAU) / 2 ? 0 : Math.min(d, w)) * p.r;                          // just before the start reads as almost a full turn
 }
 /**
- * Where a closed outline passes through itself: [[x, y]…]. The two sides at a meeting point are compared JOIN before and
- * after it: they cross when one goes from one side of the other to the other. Touching and turning back is not crossing,
- * sides that run along each other are left to double-line, and a loop too small for that step counts as joined ends.
+ * Where a closed outline passes through itself: [[x, y]…]. At a point the outline has in common with itself there are two
+ * sides. Each way one side leaves that point is followed, in steps of JOIN and at every corner on the way, until it is more
+ * than JOIN from the other side (sides that near lie on each other): the outline passes through when that side ends up on
+ * both sides of the other. Each of the two is followed in turn: a sharp corner goes far through a side that is itself never
+ * far from the corner. So touching and turning back is not crossing, nor is going JOIN or less past the other side and
+ * coming back, nor lying on it and leaving the way it came (double-line lists that over 1 mm); lying on it and leaving on
+ * the far side is crossing. A loop too small for the first step counts as joined ends.
  */
 function selfCrossings(c) {
-  let total = 0;
+  let total = 0, work = 0;
   const list = c.prims;
   for (const p of list) { p.s0 = total; total += p.len; }
-  const spot = (s) => {                                                           // the point s mm round the outline
-    const v = ((s % total) + total) % total;
-    let lo = 0, hi = list.length - 1;
-    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (list[m].s0 <= v) lo = m; else hi = m - 1; }
-    return at(list[lo], (v - list[lo].s0) / list[lo].len);
+  const turn = (u) => ((u % total) + total) % total;
+  const primAt = (v) => { let lo = 0, hi = list.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (list[m].s0 <= v) lo = m; else hi = m - 1; } return lo; };
+  const spot = (u) => { const v = turn(u), p = list[primAt(v)]; return at(p, (v - p.s0) / p.len); };       // the point u mm round the outline
+  const way = (q, p) => Math.atan2(p.y - q.y, p.x - q.x);
+  /** The side of the outline, where it passes q (u mm round), that the direction w points to: 1 right, -1 left, 0 along it. */
+  const side = (q, u, w) => {
+    const a0 = way(q, spot(u - JOIN)), a1 = way(q, spot(u + JOIN));
+    if ([a0, a1].some((v) => Math.abs(Math.atan2(Math.sin(w - v), Math.cos(w - v))) < ALONG)) return 0;
+    return norm(w - a0) < norm(a1 - a0) ? 1 : -1;
   };
-  const out = [];
+  /** The nearest point to o of the outline from u0 to u1 mm round (less than one turn): { d, u, x, y }. */
+  const nearest = (o, u0, u1) => {
+    let best = { d: Infinity, u: u0 }, i = primAt(turn(u0));
+    for (let base = u0 - (turn(u0) - list[i].s0); base < u1; base += list[i].len, i = (i + 1) % list.length) {
+      const p = list[i], f0 = Math.max(0, (u0 - base) / p.len), f1 = Math.min(1, (u1 - base) / p.len), [, x, y] = pointPrim(o.x, o.y, p), f = lengthTo(p, x, y) / p.len;
+      for (const g of f > f0 && f < f1 ? [f0, f, f1] : [f0, f1]) { const q = at(p, g), d = hyp(q.x - o.x, q.y - o.y); if (d < best.d) best = { d, u: base + g * p.len, x: q.x, y: q.y }; }
+      work++;
+    }
+    return best;
+  };
+  /** How far from t, going eb, each joint of the outline lies that is passed after `from` and before `to`. */
+  const joints = (t, eb, from, to) => {
+    const v = turn(t + eb * from), out = [];
+    let i = primAt(v), g = from + (eb > 0 ? list[i].s0 + list[i].len - v : v - list[i].s0);
+    for (; g < to && out.length < list.length; i = (i + eb + list.length) % list.length, g += list[i].len) if (g > from) out.push(g);
+    return out;
+  };
+  /**
+   * The side of the outline at s that the outline at t is on once it has left their meeting point q, going on (eb 1) or back
+   * (eb -1): 1, -1, or 0 when it does not leave. `on` is how far round it is from s on to t and `back` from t on to s: each side
+   * owns half of both ways, so a side that comes half way round to the other without leaving it is one line folded back on itself.
+   * `reach(eb, h, du)` is told how far the two lay on each other: h along the one followed, du along the other.
+   */
+  const leaves = (q, s, t, eb, on, back, reach) => {
+    const far = (eb < 0 ? on : back) / 2;
+    let du = 0;
+    for (let h = JOIN, last = JOIN; h <= far && work < 4e6; last = h, h += h < DOUBLE ? JOIN : h / 4) {
+      for (const g of [...joints(t, eb, last, h), h]) {                            // the corners on the way first: a corner is where a side is furthest past another
+        const o = spot(t + eb * g);
+        work++;
+        const same = [[1, on], [-1, back]].find(([e, room]) => { if (g > room / 2) return false; const p = spot(s + e * g); return hyp(p.x - o.x, p.y - o.y) <= JOIN; });
+        if (same) { du = same[0] * g; continue; }                                  // still beside it, the quick way
+        const f = nearest(o, s - Math.min(g + JOIN, back / 2), s + Math.min(g + JOIN, on / 2));
+        if (f.d <= JOIN) { du = f.u - s; continue; }
+        reach(eb, g, f.u - s);
+        return g > JOIN ? side(f, f.u, way(f, o)) : side(q, s, way(q, o));
+      }
+    }
+    if (far >= JOIN && work < 4e6) reach(eb, far, du);
+    return 0;
+  };
+  // stretches looked at: where two sides lie on each other every corner of a finely divided line is a meeting point, and one look is enough
+  const out = [], done = [];
+  const within = (u, mid, [back, on]) => { const d = turn(u - mid + total / 2) - total / 2; return d >= -back - 2 * JOIN && d <= on + 2 * JOIN; };
   sweep(list, EPS, (a, b) => {
     if (out.length >= MAX_PLACES) return;
     for (const [x, y] of meets(a, b)) {
-      const s = a.s0 + lengthTo(a, x, y), t = b.s0 + lengthTo(b, x, y), gap = Math.abs(s - t);
-      if (Math.min(gap, total - gap) <= 2 * JOIN) continue;                        // neighbours at their joint
+      const s = a.s0 + lengthTo(a, x, y), t = b.s0 + lengthTo(b, x, y), on = turn(t - s), back = total - on;
+      if (Math.min(on, back) <= 2 * JOIN) continue;                                // neighbours at their joint
       if (out.some((q) => hyp(q[0] - x, q[1] - y) <= JOIN) || c.crowded?.(x, y)) continue;
-      const way = (u) => { const p = spot(u); return Math.atan2(p.y - y, p.x - x); };
-      const a0 = way(s - JOIN), a1 = way(s + JOIN), b0 = way(t - JOIN), b1 = way(t + JOIN);
-      if ([b0, b1].some((w) => [a0, a1].some((v) => Math.abs(Math.atan2(Math.sin(w - v), Math.cos(w - v))) < ALONG))) continue;
-      const between = (w) => norm(w - a0) < norm(a1 - a0);
-      if (between(b0) !== between(b1)) out.push([x, y]);
+      if (done.some((r) => (within(s, r.s, r.a) && within(t, r.t, r.b)) || (within(t, r.s, r.a) && within(s, r.t, r.b)))) continue;   // the other end of a stretch already looked at
+      const r = { s, t, a: [0, 0], b: [0, 0] };
+      const through = (s1, t1, on1, back1, ra, rb) => {                            // does the side at t1 pass through the side at s1?
+        const reach = (eb, h, du) => { const i = eb < 0 ? 0 : 1, j = du < 0 ? 0 : 1; rb[i] = Math.max(rb[i], h); ra[j] = Math.max(ra[j], Math.abs(du)); };
+        return leaves({ x, y }, s1, t1, -1, on1, back1, reach) * leaves({ x, y }, s1, t1, 1, on1, back1, reach) < 0;
+      };
+      const hit = through(s, t, on, back, r.a, r.b) || through(t, s, back, on, r.b, r.a);
+      if (hit) out.push([x, y]);
+      if (hit || Math.max(...r.a, ...r.b) > DOUBLE) done.push(r);
     }
   });
   return out;
@@ -521,6 +577,12 @@ export function cutCheck(input, rules, { layers, thickness } = {}) {
   let open = 0;
   for (const c of chains) {
     const a = c.prims[0], b = c.prims[c.prims.length - 1];
+    // a line or arc whose two ends count as one point here can still be a move of its own in the saved file (a lone one is an open outline)
+    const tiny = c.closed || c.prims.length > 1 ? c.prims.filter((p) => p.len > EPS && p.len <= JOIN + EPS) : [];
+    if (tiny.length) {
+      const pts = tiny.slice(0, MAX_PLACES).map((p) => { const m = at(p, 0.5); return [m.x, m.y]; });
+      add({ code: 'short-line', layer: c.layer, at: pts[0], places: pts, box: boxOfPoints(pts), value: tiny.reduce((v, p) => Math.min(v, p.len), Infinity), limit: JOIN });
+    }
     if (!c.closed) {
       open++;
       add({ code: 'open-outline', layer: c.layer, at: [a.ax, a.ay], places: [[a.ax, a.ay], [b.bx, b.by]], box: boxOfPrims(c.prims), value: hyp(a.ax - b.bx, a.ay - b.by), limit: JOIN });
