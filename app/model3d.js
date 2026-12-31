@@ -531,12 +531,9 @@ export function outline2d(e) {
     for (const p of prims({ ...e, closed: true }, null)) {
       if (p.k === 'L') { push(p.x1, p.y1); push(p.x2, p.y2); continue; }
       if (p.k !== 'A') continue;
-      // an arc segment runs from its start to its end, either way round: follow the polyline's direction
+      // an arc runs counter-clockwise from a0 to a1; `rev` = the polyline passes along it from a1 to a0
       const sweep = p.a1 - p.a0, n = Math.max(2, Math.ceil(Math.abs(sweep) / (TAU / PER_TURN)));
-      const s = { x: p.cx + p.r * Math.cos(p.a0), y: p.cy + p.r * Math.sin(p.a0) };
-      const last = ring[ring.length - 1];
-      const fwd = !last || Math.hypot(last[0] - s.x, last[1] - s.y) < 1e-6 * Math.max(1, p.r);
-      for (let i = 0; i <= n; i++) { const a = fwd ? p.a0 + (sweep * i) / n : p.a1 - (sweep * i) / n; push(p.cx + p.r * Math.cos(a), p.cy + p.r * Math.sin(a)); }
+      for (let i = 0; i <= n; i++) { const a = !p.rev ? p.a0 + (sweep * i) / n : p.a1 - (sweep * i) / n; push(p.cx + p.r * Math.cos(a), p.cy + p.r * Math.sin(a)); }
     }
   } else if (e.type === 'hatch' && e.loops?.length === 1) {
     const l = e.loops[0];
