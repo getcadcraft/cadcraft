@@ -179,6 +179,31 @@ function session(doc) {
   ok(left === '0 30; 60 100', 'the fence removes what was greyed', left);
   s.eng.escape();
 }
+{
+  // a file keeps 6 decimals, so a line or an arc drawn up to another object can stop just short of it, or just miss a circle it touches
+  const stops = { 'a line of 1,000 that ends 9e-7 short': { ...L, type: 'line', x1: 5, y1: 9e-7, x2: 5, y2: 1000 }, 'an arc of radius 100 that ends 5e-6 short': { ...L, type: 'arc', cx: -95, cy: 0, r: 100, a0: 5e-8, a1: 1 } };
+  for (const [name, stop] of Object.entries(stops)) for (const inBlock of [false, true]) {
+    const doc = new Doc();
+    let line;
+    if (inBlock) doc.blocks.set('EDGE', { name: 'EDGE', base: { x: 0, y: 0 }, entities: [stop] });
+    doc.change('make', () => { line = doc.add({ ...L, type: 'line', x1: 0, y1: 0, x2: 10, y2: 0 }).id; doc.add(inBlock ? { ...L, type: 'insert', block: 'EDGE', x: 0, y: 0, sx: 1, sy: 1, rot: 0 } : stop); });
+    const s = session(doc);
+    await s.type('TRIM');
+    ok(s.move(line, 2, 0).g === '0 0 5 0', `${name}${inBlock ? ', in a block,' : ''} still cuts`, s.move(line, 2, 0).g);
+    s.eng.escape();
+  }
+  const { hideObjects, unhideAll } = await load('objhide.js'), doc = new Doc();
+  let line, edge;
+  doc.change('make', () => { line = doc.add({ ...L, type: 'line', x1: 0, y1: 0, x2: 1000, y2: 0 }).id; edge = doc.add({ ...L, type: 'circle', cx: 500, cy: 5.000001, r: 5 }).id; });
+  const s = session(doc);
+  await s.type('TRIM');
+  ok(s.move(line, 2, 0).g === '0 0 500 0', 'a circle the line misses by 1e-6 cuts it where it touches', s.move(line, 2, 0).g);
+  hideObjects(doc, [edge]);
+  ok(s.move(line, 2, 0).g === '0 0 1000 0', 'an edge hidden while TRIM waits no longer cuts', s.move(line, 2, 0).g);
+  unhideAll(doc);
+  ok(s.move(line, 2, 0).g === '0 0 500 0', 'and cuts again when it is shown', s.move(line, 2, 0).g);
+  s.eng.escape();
+}
 
 // ---- a line and a circle ----
 {
@@ -188,6 +213,14 @@ function session(doc) {
     ok(across(e, 5, 5) === '50', `${name} touching a circle: cut once`, across(e, 5, 5));
     ok(across(e, 5, 100) === '' && across(e, 1, 2) === '' && across(e, 5, 5.001) === '', `${name} past a circle: not cut`, [across(e, 5, 100), across(e, 1, 2), across(e, 5, 5.001)].join(' | '));
   }
+  let twice = 0, off = 0;
+  for (let i = 0; i < 200; i++) {   // drawn as a tangent at any angle: one cut, at the point where it touches
+    const a = rnd(0, TAU), r = rnd(1, 50), at = { x: 40 + r * Math.cos(a), y: 30 + r * Math.sin(a) }, s = G.trimSplit({ ...L, type: 'xline', x: at.x - 70 * Math.sin(a), y: at.y + 70 * Math.cos(a), dx: -Math.sin(a), dy: Math.cos(a) }, [{ ...L, type: 'circle', cx: 40, cy: 30, r }], new Map());
+    if (s.pieces.length !== 2) twice++; else off = Math.max(off, G.dist(G.pieceEntity(s, 0), at));
+  }
+  ok(!twice && off < 1e-5, 'a sloping XLINE that touches a circle is cut once, there', `${twice} of 200 not once, ${off} off`);
+  const far = G.intersect({ k: 'L', x1: 6e6, y1: 5e6, x2: 6e6 + 80, y2: 5e6 }, { k: 'A', cx: 6e6 + 40, cy: 5e6 + 4, r: 5, a0: 0, a1: TAU, full: true });
+  ok(far.map((p) => p.x - 6e6).join(' ') === '37 43', 'millions of units from 0,0 the crossing is as exact as the coordinates', far.map((p) => p.x - 6e6).join(' '));
 }
 
 console.log(`${passed} passed, ${failed} failed`);

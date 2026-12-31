@@ -707,16 +707,19 @@ function llInter(a, b) {
   return [{ x: a.x1 + d1x * t, y: a.y1 + d1y * t }];
 }
 
+/** A line that misses a circle by this much (times its radius, when that is more than 1) still touches it: files keep 6 decimals. */
+const TOUCH = 2e-6;
 /** Line and circle, from the point of the line nearest the centre: squaring the distances along a construction line's stand-in (2·FAR long)
  *  leaves nothing of a circle of ordinary size, which then cut it once, in the middle, and also when it was far off. */
 function lcInter(l, c) {
   const L = Math.hypot(l.x2 - l.x1, l.y2 - l.y1);
   if (L < EPS) return [];
-  const ux = (l.x2 - l.x1) / L, uy = (l.y2 - l.y1) / L, along = (c.cx - l.x1) * ux + (c.cy - l.y1) * uy;
-  const x = l.x1 + ux * along, y = l.y1 + uy * along, h = Math.hypot(c.cx - x, c.cy - y), q = (c.r - h) * (c.r + h);
-  if (q <= 0) return -q <= 1e-9 * along * along && h - c.r <= 1e-6 * Math.max(1, c.r) ? [{ x, y }] : [];   // it only touches, or misses by a rounding error
+  const ux = (l.x2 - l.x1) / L, uy = (l.y2 - l.y1) / L, fx = l.x1 - c.cx, fy = l.y1 - c.cy, along = -(fx * ux + fy * uy);
+  const gx = fx + ux * along, gy = fy + uy * along, h = Math.hypot(gx, gy), q = (c.r - h) * (c.r + h);   // (gx, gy): that point, seen from the centre
+  const off = 1e-15 * Math.abs(along);   // how far rounding moves it (a construction line starts 1e9 away: 1e-6)
+  if (h >= c.r - off) return h - c.r <= off || (-q <= 1e-9 * along * along && h - c.r <= TOUCH * Math.max(1, c.r)) ? [{ x: c.cx + gx, y: c.cy + gy }] : [];   // it only touches
   const s = Math.sqrt(q);
-  return [{ x: x - ux * s, y: y - uy * s }, { x: x + ux * s, y: y + uy * s }];
+  return [{ x: c.cx + gx - ux * s, y: c.cy + gy - uy * s }, { x: c.cx + gx + ux * s, y: c.cy + gy + uy * s }];
 }
 
 function ccInter(a, b) {
@@ -1537,7 +1540,7 @@ function offsetPoly(e, d, side) {
 // Trim and extend
 
 /** How far off a prim intersect() still takes a point as on it. */
-const primSlack = (p) => (p.k === 'L' ? 1e-7 + 1e-9 * primLength(p) : 1e-7 * Math.max(1, p.r));
+const primSlack = (p) => (p.k === 'L' ? 1e-7 + 1e-9 * primLength(p) : TOUCH * Math.max(1, p.r));
 const boxesMeet = (a, b, pad = 0) => a.maxX >= b.minX - pad && a.minX <= b.maxX + pad && a.maxY >= b.minY - pad && a.minY <= b.maxY + pad;
 /** The box of a box moved by m. */
 function movedBox(b, m) {
@@ -1547,8 +1550,10 @@ function movedBox(b, m) {
 }
 
 /**
- * Which boxes these prims can cross: { parts: [{ p, b, d }], meets(box, pad) }. A straight prim is tested itself, not by its box, so a long
- * diagonal does not reach the whole square round it. Of a long polyline, runs of neighbouring segments are tested by their boxes.
+ * Which boxes these prims can cross: { parts: [{ p, b, d }], meets(box, r) }. A straight prim is tested itself, not by its box, so a long
+ * diagonal does not reach the whole square round it. Of a long polyline, runs of neighbouring segments are tested by their boxes. What is in
+ * the box counts a little past it too (primSlack: a long line that stops 1e-6 short, as a file rounds it, still cuts); r: its radius, an arc's
+ * can be far larger than its box.
  */
 function reachOf(list) {
   const all = emptyBounds();
@@ -1562,7 +1567,11 @@ function reachOf(list) {
   };
   const per = Math.ceil(parts.length / 32), groups = [];
   for (let i = 0; per > 1 && i < parts.length; i += per) { const g = emptyBounds(); for (const { b } of parts.slice(i, i + per)) { growPt(g, b.minX, b.minY); growPt(g, b.maxX, b.maxY); } groups.push(g); }
-  return { parts, meets: (box, pad = 0) => boxesMeet(all, box, slack + pad) && (per > 1 ? groups.some((g) => boxesMeet(g, box, slack + pad)) : parts.some((q) => on(q, box, pad))) };
+  const meets = (box, r = 0) => {
+    const pad = TOUCH * Math.max(1, r, box.maxX - box.minX, box.maxY - box.minY);
+    return boxesMeet(all, box, slack + pad) && (per > 1 ? groups.some((g) => boxesMeet(g, box, slack + pad)) : parts.some((q) => on(q, box, pad)));
+  };
+  return { parts, meets };
 }
 
 /** Can e reach past its box? A construction line, or a block reference that holds one. */
@@ -1581,10 +1590,10 @@ function primsReached(e, blocks, meets, depth = 0) {
   if (e.ext) e = shadowOf(e);
   const blk = blocks?.get(e.block), box = blk && depth <= 16 ? blockBox(blk, blocks, 0) : null;
   if (!box) return prims(e, blocks, depth);
-  const m = insertMatrix(e, blk), inner = (b, pad = 0) => meets(movedBox(pad ? { minX: b.minX - pad, minY: b.minY - pad, maxX: b.maxX + pad, maxY: b.maxY + pad } : b, m)), out = [];
+  const m = insertMatrix(e, blk), grow = Math.hypot(m[0], m[1], m[2], m[3]), inner = (b, r = 0) => meets(movedBox(b, m), r * grow), out = [];
   blk.entities.forEach((c, i) => {
     const b = box.extBoxes[i];
-    if (endless(c, blocks) || !validBounds(b) || inner(b, c.type === 'arc' ? 1e-7 * c.r : 0)) for (const p of primsReached(c, blocks, inner, depth + 1)) out.push(...txPrim(p, m));
+    if (endless(c, blocks) || !validBounds(b) || inner(b, c.r)) for (const p of primsReached(c, blocks, inner, depth + 1)) out.push(...txPrim(p, m));
   });
   if (blk.solids?.length) for (const p of wireBoxPrims(blk.solids)) out.push(...txPrim(p, m));
   for (const t of attrTexts(e, blk)) for (const p of prims(t)) for (const q of txPrim(p, m)) out.push({ ...q, box: true });

@@ -2909,7 +2909,7 @@ function trimState(c) { const en = c.engine; en.trimMode ||= 'quick'; en.edgeMod
  *  only those whose box it takes, so a line across a drawing does not look into every object of it. */
 function trimEdgesFor(c, edges, e, all = false, meets = null) {
   if (edges) return [...edges].map((id) => c.doc.get(id)).filter((o) => o && o.id !== e.id && c.doc.visible(o) && o.type !== 'text' && o.type !== 'point');
-  const reached = (o) => { if (!meets || endless(o, c.doc.blocks)) return true; const b = c.host.boundsOf ? c.host.boundsOf(o) : entityBounds(o, c.doc.blocks); return !validBounds(b) || meets(b); };
+  const reached = (o) => { if (!meets || endless(o, c.doc.blocks)) return true; const b = c.host.boundsOf ? c.host.boundsOf(o) : entityBounds(o, c.doc.blocks); return !validBounds(b) || meets(b, o.r); };
   if (all) return c.doc.all().filter((o) => o.id !== e.id && c.doc.visible(o) && o.type !== 'text' && o.type !== 'point' && reached(o));
   return near(c, e).filter(reached);
 }
@@ -2919,10 +2919,11 @@ function splitOf(c, s, edges, e, memo) {
   const edgeExtend = s.edgeMode === 1;
   return stillSo(memo, c, e, 'trim:' + edgeExtend, () => trimSplit(e, trimEdgesFor(c, edges, e, edgeExtend, edgeExtend ? null : trimReach(e)), c.doc.blocks, { edgeExtend }));   // implied edges can reach from far
 }
-/** make()'s answer for e, kept in `memo` (one per running command) until the drawing or the chosen edges change. */
+/** make()'s answer for e, kept in `memo` (one per running command) until the drawing, what is hidden in it or the chosen edges change. */
 function stillSo(memo, c, e, key, make) {
   if (!memo) return make();
-  if (memo.version !== c.doc.version || memo.space !== c.doc.space) { memo.version = c.doc.version; memo.space = c.doc.space; memo.map = new Map(); }
+  const v = c.doc.version + ':' + (c.doc.orsHiddenVersion || 0);   // hiding objects is no change of the drawing (objhide.js)
+  if (memo.version !== v || memo.space !== c.doc.space) { memo.version = v; memo.space = c.doc.space; memo.map = new Map(); }
   const k = e.id + ':' + key, hit = memo.map.get(k);
   if (hit && hit.e === e) return hit.r;
   const r = make();
