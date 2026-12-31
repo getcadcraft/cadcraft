@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * test-cadcraft-arc-first.mjs — an outline makes the same solid whichever of its sides it starts with and whichever way round it is
- * drawn, also when that first side is an arc (EXTRUDE, REVOLVE, SWEEP).
+ * test-cadcraft-arc-first.mjs — an outline makes the same solid whichever of its sides it starts with and whichever way
+ * round it is drawn, also when that first side is an arc (EXTRUDE, REVOLVE, SWEEP).
  * Usage: node bin/test-cadcraft-arc-first.mjs
  */
 import path from 'node:path';
@@ -70,6 +70,9 @@ for (const name of ['a slot', 'a circle of two arcs']) {
   const revolve = async (pts) => { const d = await made(poly(pts)); d.host.selection = new Set([d.doc.all()[0].id]); return { ...(await d.type('REVOLVE', '0,-50', '10,-50', '')), log: d.log.slice(-2).join(' | ') }; };
   const w2 = await revolve(ccw), g2 = await revolve(first);
   ok(w2.n === 1 && g2.n === 1 && g2.closed && near(g2.v, w2.v, 1e-6), `REVOLVE ${name} that starts with a clockwise arc`, `${g2.n} solids, ${g2.v} for ${w2.v}: ${g2.log}`);
+  const sweep = async (pts) => { const d = await made(poly(pts), { type: 'line', x1: 0, y1: 0, x2: 0, y2: 300 }); d.host.selection = new Set([d.doc.all()[0].id]); return { ...(await d.type('SWEEP', '0,0')), log: d.log.slice(-2).join(' | ') }; };
+  const w3 = await sweep(ccw), g3 = await sweep(first);
+  ok(w3.n === 1 && g3.n === 1 && g3.closed && near(g3.v, w3.v, 1e-6), `SWEEP ${name} that starts with a clockwise arc`, `${g3.n} solids, ${g3.v} for ${w3.v}: ${g3.log}`);
 }
 
 console.log(`${passed} passed, ${failed} failed`);
