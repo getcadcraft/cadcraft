@@ -4,7 +4,8 @@
  * test-cadcraft-service-tags.mjs — the tag of a block reference that counts as building-services equipment (FX.1410):
  *   typed for one insert in Properties › Building services, or the value of the attribute the block's definition names
  *   kept when the block's definition or the insert's height changes, and when another tool wrote it into the record
- *   the file side: DXF R12 and 2000, DWG 2000–2018
+ *   an insert without that attribute (older, or the attribute renamed or removed) keeps its tag
+ *   the file side: DXF R12 and 2000, DWG 2000–2018, also with letters and text codes (%%c, \U+00E9) in tags and attribute names
  * BimCraft takes `tag` from an equipment record (mep/from2d.js, 40 characters) and gives it to the piece it builds.
  * Usage: node bin/test-cadcraft-service-tags.mjs
  */
@@ -24,6 +25,7 @@ const P = await load('propdefs.js');
 const S = await load('service-symbols.js');
 const C = await load('service-symbols-cmd.js');
 const { attdef } = await load('attrs.js');
+const { applyAttdefs } = await load('attedit.js');
 const { encodeItems, DATA } = await load('addons/objects.js');
 const { writeDxf, readDxf } = await load('dxf.js');
 const { writeDxf2000 } = await load('dxf2000.js');
@@ -167,12 +169,12 @@ set(doc, [fcu1], 'tagFrom', 'MARK');
 // ---- saved and opened again ----
 const want = () => JSON.stringify([...doc.model.values()].map((e) => [e.block, Math.round(e.x), S.recordOf(e)]).sort());
 assert.deepEqual([...doc.model.values()].map((e) => S.recordOf(e).tag).sort(), ['CH-77', 'FCU-02', 'FCU-03', 'FCU-11', 'R-01']);
-const files = [['DXF R12', () => readDxf(writeDxf(doc).text)], ['DXF 2000', () => readDxf(writeDxf2000(doc).text)],
-  ...['2000', '2004', '2007', '2010', '2013', '2018'].map((v) => ['DWG ' + v, () => importDwg(readDwg(saveDwg(doc, { version: v }).bytes), { versionTag: 'x' })])];
+const files = [['DXF R12', (d) => readDxf(writeDxf(d).text)], ['DXF 2000', (d) => readDxf(writeDxf2000(d).text)],
+  ...['2000', '2004', '2007', '2010', '2013', '2018'].map((v) => ['DWG ' + v, (d) => importDwg(readDwg(saveDwg(d, { version: v }).bytes), { versionTag: 'x' })])];
+/** The drawing saved, and opened again the way the app opens it. */
+const reopened = (d, read) => { const b = new Doc(); b.load(read(d)); S.catchUp(b); return b; };
 for (const [name, read] of files) {
-  const b = new Doc();
-  b.load(read());
-  S.catchUp(b);
+  const b = reopened(doc, read);
   const got = [...b.model.values()];
   assert.equal(JSON.stringify(got.map((e) => [e.block, Math.round(e.x), S.recordOf(e)]).sort()), want(), name + ': the records, tags and all');
   const f = got.find((e) => S.recordOf(e)?.tag === 'FCU-11');
@@ -219,6 +221,114 @@ other.change('PASTE', () => {
 const pasted = [...other.model.values()][0];
 assert.equal(S.definitionOf(other, pasted).tagFrom, 'MARK');
 assert.equal(rec(other, put(other, 'FCU', 5, 5, { attrs: { MARK: 'FCU-90' } })).tag, 'FCU-90');
+
+// ---- pasted where the block is known but not declared: it follows the attribute its record names ----
+const bare = new Doc();
+bare.change('blocks', () => bare.defineBlock(doc.blocks.get('FCU')));
+const own = put(bare, 'FCU', 9, 9, { attrs: { MARK: 'T-1' } });
+const guest = put(bare, 'FCU', 0, 0, { attrs: doc.get(fcu3.id).attrs, xd: doc.get(fcu3.id).xd });
+assert.equal(rec(bare, guest).tag, 'FCU-03');
+bare.change('ATTEDIT', () => bare.update(guest.id, { ...bare.get(guest.id), attrs: { ...bare.get(guest.id).attrs, MARK: 'FCU-99' } }, bare.model));
+assert.equal(rec(bare, guest).tag, 'FCU-99');
+assert.equal(rec(bare, own), null, 'the insert that was there is still not equipment');
+
+// ---- an insert without the attribute keeps the tag it has, and it is typed there ----
+{
+  const d = drawing();
+  const now = put(d, 'FCU', 0, 0, { attrs: { MARK: 'M-1', ZONE: 'North' } }), old = put(d, 'FCU', 3000, 0, { attrs: { ZONE: 'South' } }), none = put(d, 'FCU', 6000, 0);
+  set(d, [now], 'eq', 'fancoil');
+  for (const [e, v] of [[now, 'T-1'], [old, 'T-2'], [none, 'T-3']]) set(d, [e], 'tag', v);
+  set(d, [now], 'tagFrom', 'MARK');
+  const tags = () => [now, old, none].map((e) => rec(d, e).tag);
+  assert.deepEqual(tags(), ['M-1', 'T-2', 'T-3'], 'only the insert that carries the attribute takes its value');
+  assert.equal(row(d, [old], 'tagIs'), undefined);
+  set(d, [old], 'tag', 'T-22');
+  set(d, [now], 'system', 'CHF');
+  assert.deepEqual(tags(), ['M-1', 'T-22', 'T-3']);
+  S.catchUp(d);
+  assert.deepEqual(tags(), ['M-1', 'T-22', 'T-3'], 'opening the drawing changes none');
+  // the attribute renamed in the attribute manager, then removed
+  const defs = d.blocks.get('FCU').attdefs;
+  d.change('BATTMAN', () => applyAttdefs(d, 'FCU', defs.map((a) => (a.tag === 'MARK' ? { ...a, tag: 'NO' } : a)), { renames: new Map([['MARK', 'NO']]), sync: true }));
+  assert.equal(d.get(now.id).attrs.NO, 'M-1');
+  assert.deepEqual(tags(), ['M-1', 'T-22', 'T-3'], 'renamed: the tags stay');
+  assert.equal(row(d, [now], 'tagIs'), undefined, 'and are typed until the attribute is chosen again');
+  assert.deepEqual(row(d, [now], 'tagFrom').choices().map((c) => c[0]), ['', 'NO', 'ZONE', 'MARK'], 'the new name is offered beside the one chosen before');
+  d.undo();
+  d.change('BATTMAN', () => applyAttdefs(d, 'FCU', defs.filter((a) => a.tag !== 'MARK'), { sync: true }));
+  assert.equal(d.get(now.id).attrs.MARK, undefined);
+  assert.deepEqual(tags(), ['M-1', 'T-22', 'T-3'], 'removed: the tags stay');
+}
+
+// ---- two blocks selected: only an attribute both have, and a block without the chosen one is left alone ----
+{
+  const d = new Doc();
+  d.change('blocks', () => { for (const [name, tags] of [['A', ['MARK', 'FLOOR']], ['B', ['ZONE', 'FLOOR']]]) d.defineBlock({ name, base: { x: 0, y: 0 }, entities: [rect(-500, -250, 500, 250)], attdefs: tags.map((n, i) => label(300 + 150 * i, n)) }); });
+  const a = put(d, 'A', 0, 0, { attrs: { MARK: 'A-1', FLOOR: '1' } }), b1 = put(d, 'B', 3000, 0, { attrs: { ZONE: 'N', FLOOR: '2' } }), b2 = put(d, 'B', 6000, 0, { attrs: { ZONE: 'S', FLOOR: '3' } });
+  set(d, [a], 'eq', 'fancoil');
+  set(d, [b1], 'eq', 'fancoil');
+  set(d, [b1], 'tag', 'B-1');
+  set(d, [b2], 'tag', 'B-2');
+  const offered = () => row(d, [a, b1], 'tagFrom').choices().map((c) => c[0]);
+  assert.deepEqual(offered(), ['', 'FLOOR']);
+  set(d, [a], 'tagFrom', 'MARK');
+  assert.deepEqual(offered(), ['', 'FLOOR', 'MARK'], 'and the one chosen now');
+  set(d, [a, b1], 'tagFrom', 'MARK');
+  assert.deepEqual([a, b1, b2].map((e) => rec(d, e).tag), ['A-1', 'B-1', 'B-2']);
+  assert.equal(S.definitionOf(d, d.get(b1.id)).tagFrom, undefined);
+  set(d, [a, b1], 'tagFrom', 'FLOOR');
+  assert.deepEqual([a, b1, b2].map((e) => rec(d, e).tag), ['1', '2', '3']);
+}
+
+// ---- the cut at 40 characters never leaves half of a character pair ----
+set(doc, [rad2], 'tag', 'x'.repeat(39) + '\u{1F642}tail');
+assert.equal(rec(doc, rad2).tag, 'x'.repeat(39));
+set(doc, [rad2], 'tag', 'x'.repeat(38) + '\u{1F642}tail');
+assert.equal(rec(doc, rad2).tag, 'x'.repeat(38) + '\u{1F642}');
+
+// ---- another tool filled the record: what does not fit is not written, and nothing is thrown or lost ----
+doc.change('another tool', () => doc.update(rad2.id, written(doc.get(rad2.id), { tag: 'CH-77', note: 'n'.repeat(11830) }), doc.model));
+const full = rec(doc, rad2);
+set(doc, [rad2], 'tag', 'T'.repeat(40) + '%%%%');
+set(doc, [rad2], 'tag', '\u{1F642}'.repeat(20));
+assert.equal(rec(doc, rad2), full);
+set(doc, [rad2], 'tag', 'OK-1');
+assert.deepEqual([rec(doc, rad2).tag, rec(doc, rad2).note.length], ['OK-1', 11830]);
+set(doc, [rad2], 'tag', 'R-02');
+
+// ---- letters and text codes in a tag, in the attribute and in its name, saved and opened again (twice) ----
+const asJson = (d) => readDxfModel(writeDxf2000(d).text).blocks.find((b) => b.name === '*Model_Space').entities.filter((e) => e.type === 'INSERT').map((e) => asBimCraft(e)?.tag).sort();
+// READ: a file says %%c for the diameter sign, so an attribute typed that way comes back with the sign, and its tag with it
+for (const [NAME, TYPED, VALUE, READ = VALUE] of [['MARK', 'R-01', '%%c200 \\U+00E9', '⌀200 é'], ['GERÄT', 'VAV %%c200', 'FCU-01'], ['N°', 'caf\\U+00E9 \\M+1889F', 'Gerät 7'], ['ОБОЗН', '%%%d 50%% \\\\U+0041 \\u+0041', 'Ø 1'], ['A\\U+00C4', 'C:\\U\\M+x ^J "q" {}', '散热器-01']]) {
+  const d = new Doc();
+  d.change('blocks', () => {
+    d.defineBlock({ name: 'RAD', base: { x: 0, y: 0 }, entities: [rect(-600, 0, 600, 120)] });
+    d.defineBlock({ name: 'FCU', base: { x: 0, y: 0 }, entities: [rect(-500, -250, 500, 250)], attdefs: [label(300, NAME)] });
+  });
+  const r = put(d, 'RAD', 0, 0), f = put(d, 'FCU', 3000, 0, { attrs: { [NAME]: VALUE } }), f2 = put(d, 'FCU', 6000, 0, { attrs: { [NAME]: '' } });
+  set(d, [r], 'eq', 'radiator');
+  set(d, [r], 'tag', TYPED);
+  set(d, [r], 'ref', TYPED);
+  set(d, [f], 'eq', 'fancoil');
+  set(d, [f], 'tagFrom', NAME);
+  assert.deepEqual([r, f, f2].map((e) => rec(d, e).tag), [TYPED, VALUE, undefined]);
+  assert.deepEqual(asJson(d), [TYPED, VALUE, undefined].sort(), 'as BimCraft reads it');
+  const literal = NAME.includes('\\');   // a code typed as the name itself: a file cannot tell it from the letter it stands for
+  for (const [fmt, read] of files) {
+    const what = fmt + ' ' + JSON.stringify([NAME, TYPED, VALUE]);
+    const b = reopened(reopened(d, read), read);
+    const at = (x) => [...b.model.values()].find((e) => Math.round(e.x) === x);
+    assert.deepEqual([0, 3000, 6000].map((x) => S.recordOf(at(x))?.tag), [TYPED, READ, undefined], what);
+    assert.equal(S.definitionOf(b, at(0)).ref, TYPED, what);
+    assert.deepEqual(Object.keys(b.meta.addonData[S.DATA_ID].blocks), ['RAD', 'FCU'], what + ': the definitions');
+    assert.deepEqual(asJson(b), [TYPED, READ, undefined].sort(), what + ': as BimCraft reads it');
+    if (literal) continue;
+    assert.deepEqual(b.blocks.get('FCU').attdefs.map((a) => a.tag), [NAME], what + ': the name on the block');
+    assert.deepEqual(Object.keys(at(3000).attrs), [NAME], what + ': and on the insert');
+    b.change('ATTEDIT', () => b.update(at(3000).id, { ...at(3000), attrs: { [NAME]: 'FCU-21' } }, b.model));
+    assert.equal(S.recordOf(at(3000)).tag, 'FCU-21', what + ': it still follows the attribute');
+  }
+}
 
 // ---- not equipment any more: the tag goes with the record ----
 set(doc, [rad1], 'eq', '');

@@ -979,7 +979,7 @@ const DXF_ENTITY = Object.assign(Object.create(null), {
       if (om) rep.ocs = (rep.ocs || 0) + 1;
       if (type !== 'TEXT') {
         // attributes: flags 1 invisible, 2 constant, 8 preset (not asked for when placed)
-        const fl = parseInt(val(g, 70) ?? '0', 10), tag = val(g, 2) || '';
+        const fl = parseInt(val(g, 70) ?? '0', 10), name = val(g, 2) || '', tag = decodeText(name) || name;   // the writers put other letters in a name as \U+XXXX (FX.1410)
         if (!tag) return null;
         const ml = type === 'ATTDEF' ? mlRead(cc) : null;   // MW.1462: a multiline attribute CadCraft marked
         if (type === 'ATTDEF') return { type: 'attdef', def: attdef(t, { tag, prompt: decodeText(val(g, 3) ?? ''), def: ml ? mlIn(s) : s, invisible: !!(fl & 1), constant: !!(fl & 2), preset: !!(fl & 8), ...ml }) };

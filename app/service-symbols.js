@@ -12,8 +12,9 @@
  *
  * `tag` belongs to the insert, as its own height does: BimCraft gives the equipment it builds that tag. It is typed for one
  * insert, or, when the block's definition names an attribute (`tagFrom`, also written in the record so that a paste into another
- * drawing brings it), it is that attribute's value on each insert and follows it. What another tool adds to a record of ours
- * stays when the record is made again.
+ * drawing brings it), it is that attribute's value on each insert that carries the attribute, and follows it. An insert that does
+ * not (an older one, or the attribute was renamed or removed) keeps the tag it has, and it is typed there. What another tool adds
+ * to a record of ours stays when the record is made again.
  *
  * The one definition per block is kept in the drawing (doc.meta.addonData, saved in DWG and DXF), so it applies to inserts
  * placed later too: a change hook (Doc.editHooks) writes the record in the same undo step.
@@ -24,6 +25,7 @@
  *   setInsertHeight(doc, insert, mm)      → the insert with its own height (the block's height: follows the block again)
  *   setInsertTag(doc, insert, text)       → the insert with this tag ('' = none); unchanged when its tag comes from an attribute
  *   tagAttributes(doc, insert)            → the attributes its tag can come from
+ *   tagSource(insert, def)                → the attribute its tag does come from, or null (typed)
  *   renameServiceBlock(doc, from, to)     inside the change that renames a block
  */
 import { blockExtents, normTag } from './geom.js';
@@ -60,7 +62,7 @@ export const ours = (rec) => rec === null || (!!rec && rec.by === 'block');
 function withRecord(e, rec) {
   const xd = { ...(e.xd || {}) };
   for (const k of appKeys(e)) delete xd[k];
-  if (rec) xd[RECORD_APP] = encodeItems(DATA, null, 1, rec);
+  if (rec) { try { xd[RECORD_APP] = encodeItems(DATA, null, 1, rec); } catch { return e; } }   // no room left beside what another tool put in it: the record stays as it is
   const out = { ...e, xd };
   if (!Object.keys(xd).length) delete out.xd;
   return out;
@@ -71,15 +73,17 @@ function recordFor(def, own) {
   return { role: 'equip', eq: def.eq, p: { a: def.a, b: def.b }, svc: def.svc, size: two ? def.a + 'x' + def.b : String(def.a), z: own ?? def.z, ...(def.ref ? { ref: def.ref } : {}), by: 'block', ...(own !== undefined ? { own: true, bz: def.z } : {}) };   // bz: the block's height, for a paste into another drawing
 }
 
-/** A tag as BimCraft takes it: one line, 40 characters. */
-const tagText = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+/** A tag as BimCraft takes it: one line, 40 characters (the cut never leaves half of a character pair). */
+const tagText = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 40).replace(/[\ud800-\udbff]$/, '').trim();
+/** The attribute this insert's tag comes from: the one the definition names, when the insert carries it (empty: no tag). Null: the tag is typed. */
+export const tagSource = (e, def) => (def?.tagFrom && Object.hasOwn(e.attrs || {}, def.tagFrom) ? def.tagFrom : null);
 /** What recordFor and recordOn write. Any other field of a record was put there by another tool and stays as it is. */
 const MADE = new Set(['role', 'eq', 'p', 'svc', 'size', 'z', 'ref', 'by', 'own', 'bz', 'tag', 'tagFrom']);
 const ownHeight = (rec) => (rec?.own ? num(rec.z, -100000, 100000, undefined) : undefined);
 
-/** The record of one insert: what `def` says, its own height `own` (undefined: the block's), and its tag: the value of the attribute the definition names, else the tag in `rec`. */
+/** The record of one insert: what `def` says, its own height `own` (undefined: the block's), and its tag: the value of the attribute it comes from, else the tag in `rec`. */
 function recordOn(e, def, rec, own) {
-  const tag = tagText(def.tagFrom ? e.attrs?.[def.tagFrom] : rec?.tag);
+  const from = tagSource(e, def), tag = tagText(from ? e.attrs[from] : rec?.tag);
   const added = Object.fromEntries(Object.entries(rec || {}).filter(([k]) => !MADE.has(k)));
   return { ...recordFor(def, own), ...(tag ? { tag } : {}), ...(def.tagFrom ? { tagFrom: def.tagFrom } : {}), ...added };
 }
@@ -191,7 +195,7 @@ export function setInsertHeight(doc, e, mm) {
 
 export function setInsertTag(doc, e, text) {
   const def = definitionOf(doc, e), rec = recordOf(e);
-  if (!def || !ours(rec) || def.tagFrom) return e;
+  if (!def || !ours(rec) || tagSource(e, def)) return e;
   const next = recordOn(e, def, { ...rec, tag: text }, ownHeight(rec));
   return rec && JSON.stringify(rec) === JSON.stringify(next) ? e : withRecord(e, next);
 }
@@ -221,6 +225,7 @@ export function afterChange(doc, ops) {
     // pasted with its block, which this drawing did not have: the definition comes with it
     if (!def && !op.before && name && recordOf(cur)?.by === 'block' && ops.some((o) => o.block === name && !o.before && o.after)) { def = definitionOf(doc, cur); if (def) keep(doc, name, def); }
     const changedBlock = op.before && blockNameOf(doc, op.before) !== name;   // a dynamic block's other variant is the same block
+    if (!def && !changedBlock && name && recordOf(cur)?.tagFrom) def = definitionOf(doc, cur);   // pasted where its block is not declared: its tag follows the attribute too
     if (!def && !changedBlock) continue;
     const next = stamped(cur, def);
     if (next !== cur) doc.update(cur.id, next, doc.model);
@@ -233,8 +238,8 @@ export function catchUp(doc) {
   for (const [id, e] of doc.model) {
     const def = kept(doc, blockNameOf(doc, e));
     if (!def) continue;
-    const rec = recordOf(e);
-    if (rec !== null && !(def.tagFrom && ours(rec))) continue;   // it has its record; a tag from an attribute may have been changed in another program
+    const rec = recordOf(e), from = tagSource(e, def);
+    if (rec !== null && !(from && ours(rec) && tagText(e.attrs[from]) !== (rec.tag ?? ''))) continue;   // it has its record, and the attribute was not changed in another program
     const next = stamped(e, def);
     if (next !== e) doc.model.set(id, next);
   }

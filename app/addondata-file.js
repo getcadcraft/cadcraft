@@ -15,7 +15,13 @@ const CHUNK = 230, MAX_TEXT = 6_000_000, MAX_ADDONS = 200, MAX_KEYS = 500;
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/, KEY_RE = /^[A-Za-z0-9_.:-]{1,80}$/;
 export const validKey = (k) => typeof k === 'string' && KEY_RE.test(k) && k !== '__proto__';
 export const validAddonId = (id) => typeof id === 'string' && ID_RE.test(id) && id !== '__proto__';
-const esc = (s) => s.replace(/[^\x20-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+/**
+ * JSON text without the character pairs that DXF and DWG readers take for text codes inside a string: %%c, %%d … and, after a
+ * backslash, U+XXXX and M+XXXXX. The same value for any JSON parser. A decoded code changes the text, which then is not JSON any more
+ * or not as long as it says (FX.1410).
+ */
+export const noTextCodes = (json) => json.replace(/%%/g, '%\\u0025').replace(/\\\\(?=[UuMm]\+)/g, '\\u005c');
+const esc = (s) => noTextCodes(s.replace(/[^\x20-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')));
 
 /** The size of one add-on's table in bytes of its JSON text. */
 export const dataSize = (map) => (map ? JSON.stringify(map).length : 0);
