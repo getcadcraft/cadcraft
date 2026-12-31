@@ -484,6 +484,7 @@ export function createLive(doc, opts = {}) {
       const ops = stepOps(step);
       if (!ops.length) return;          // only the block editor's own space, or nothing that travels
       step.live = true;
+      step.label = engine()?.stepName || step.label;   // the command that makes it, which names its steps only when it ends (commands.js run)
       client.localChange({ label: step.label || '', ops, inverse: stepOps(step, true) });
     },
     /** doc.undo() / redo(): undefined = let the Doc do it (its own local step, or an undo inside a command). */
@@ -498,7 +499,7 @@ export function createLive(doc, opts = {}) {
     undone(step, kind) {
       if (!client || !step.live) return;
       const ops = stepOps(step, kind === 'undo'), inverse = stepOps(step, kind !== 'undo');
-      if (ops.length) client.localChange({ label: (kind === 'undo' ? 'Undo ' : 'Redo ') + (step.label || ''), ops, inverse });   // i18n-ignore (labels travel; the app words them)
+      if (ops.length) client.localChange({ label: engine()?.stepName || (kind === 'undo' ? 'Undo ' : 'Redo ') + (step.label || ''), ops, inverse });   // i18n-ignore (labels travel; the app words them)
     },
     moved(d) { live.doc = d; },
     replaced() { live.onReplaced?.(); },

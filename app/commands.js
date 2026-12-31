@@ -148,6 +148,7 @@ export class Engine {
     this.host = host;
     this.waiting = null;       // { kind, prompt, opts, resolve, reject }
     this.running = null;       // command name
+    this.stepName = null;      // what Undo will call the steps it makes (a pointer tool: null, they keep their own names)
     this.done = Promise.resolve();
     this.last = null;          // last command, for Enter-to-repeat
     this.lastPoint = null;     // for @ input
@@ -178,6 +179,7 @@ export class Engine {
     if (!cmd.quiet) this.host.print(t('cmd.echo', { name: cmd.name }));   // MW.179: an internal step (the right-button drag) is not echoed
     const mark = this.doc.mark();
     this.cmdMark = mark;
+    this.stepName = cmd.tool || cmd.noSquash ? null : cmd.name;   // the steps from here on get this name when they are folded into one below; a live session sends each at once (live.js)
     this.reactHook?.begin();   // MW.789: LISP reactors (lisp/react-watch.js); unset unless a routine added one
     let finish, outcome = 'ended', failure = null;
     const LOG = globalThis.ccAboutLog, logged = cmd.quiet && !cmd.tool ? null : LOG?.step?.(cmd.name, '', { since: 'input' });   // MW.1481: Help > Activity log
@@ -195,7 +197,7 @@ export class Engine {
         this.waiting = null; this.chain = null; this.base = null; this.previewFn = null; this.host.preview([]);
         await this.reactHook.after(cmd, outcome, mark);
       }
-      this.running = null;
+      this.running = this.stepName = null;
       this.waiting = null;
       this.rawReset();           // MW.411
       this.chain = null;         // the points a running LINE/PLINE has so far (EG.54)
