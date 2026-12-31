@@ -89,6 +89,11 @@ export function docInfoOf(doc, path) {
 /** What CadCraft hands over (the doc's table, § 3). */
 export function cadHost({ doc, control, selected, onSelection, setSelection, describe, path, undoTo }) {
   const ASSIST = () => assistantPrefs({ app: 'cadcraft', win: window });
+  // The assistants' list keeps rev() with each change and gives it back, less one, to undo that change and what came after it. It keeps its rows
+  // after the drawing is closed too, so a step has a number of its own, never its place in the undo list. On its last op: squash() keeps the ops.
+  const numbers = new WeakMap();
+  let number = Date.now();
+  const numberOf = (step) => { const op = step?.ops[step.ops.length - 1]; if (!op) return 0; if (!numbers.has(op)) numbers.set(op, ++number); return numbers.get(op); };
   const host = {
     control,
     // one undo step: the module's changes (and what file.set writes) are the drawing's own
@@ -112,14 +117,19 @@ export function cadHost({ doc, control, selected, onSelection, setSelection, des
     totals: [],
     docinfo: docInfoOf(doc, path),
     ...lessonsOf(doc),
-    rev: () => doc.version,
+    rev: () => numberOf(doc.undoStack[doc.undoStack.length - 1]),
+    dragRev: () => doc.version,   // "did the drawing change", for Suggest and the running drag
+    serial: () => doc.version,
     document: () => ({ docId: nameOf(doc), path: path() || '', name: nameOf(doc), fresh: !doc.meta?.source && nameOf(doc) === 'Drawing1' }),   // fresh: never saved, nothing is kept for it (MW.1006)
     dirty: () => !!doc.dirty,   // 2026-11-09: the tab title's unsaved mark (assets/js/app-doc-title.js)
     perms: {
       get: () => ASSIST(),
       set: (rec) => { try { localStorage.setItem(ASSIST_KEY + 'cadcraft', JSON.stringify(rec)); } catch { /* private mode */ } },
     },
-    undoTo,
+    undoTo: (i) => {
+      const at = doc.undoStack.findLastIndex((s) => s.ops.some((op) => numbers.get(op) === i + 1));
+      if (at < 0 || (doc.liveHook && !doc.undoTo)) doc.note(tr('cmd.undo.nothing_undo')); else undoTo(at);   // undone already, or another drawing's; live: undo() never shortens the list, only Doc.undoTo can
+    },
     version: () => String(doc.version),
     askContext: () => ({ file: nameOf(doc), selection: host.selection() }),
   };
