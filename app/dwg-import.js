@@ -132,6 +132,7 @@ export function importDwgAsync(db, opts = {}, { budget = 40 } = {}) { return run
 function* importSteps(db, { versionTag = '' } = {}) {
   const tick = ticker(16);
   const report = { read: 0, skipped: {}, paperSpace: 0, notes: [], splines: 0 };
+  if (db.report?.r12) report.notes.push(...db.report.notes);   // R10 / R12: what the reader could not read is said (a lost table puts every object on layer 0)
   const skip = (t) => { report.skipped[t] = (report.skipped[t] || 0) + 1; };
 
   // linetypes (0.4 C8): the table's patterns, names by handle. A complex linetype's shapes and texts come as `shapes`
