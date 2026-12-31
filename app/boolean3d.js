@@ -16,7 +16,7 @@
  * Solids are welded and moved near the origin before manifold sees them (its vertices are 32-bit floats), and back after.
  * The result is one group whose coplanar triangles read as one face (m3d meshDef).
  */
-import { faceTris, meshDef, solidInfo, tagCurve, edgeBetween, vAdd, fAdd, faceNormal } from './m3d/model.js';
+import { faceTris, meshDef, solidInfo, tagCurve, edgeBetween, edgeFaces, vAdd, fAdd, faceNormal } from './m3d/model.js';
 import { exactSolid, findRim, isPlanar, refineRound, shapeSig } from './curves/round.js';
 import { EPS, apply, cross, dist, dot, len, lerp, mmul, norm, perp, sub, translation } from './m3d/vec.js';
 import { t } from './i18n.js';
@@ -42,12 +42,20 @@ export function solidTriangles(model, iid) {
   return out;
 }
 
+/** isPlanar, except that a soft edge inside a flat face (a boolean leaves its faces in triangles) does not count as a curve. */
+function flatFaced(def) {
+  const edges = new Map([...def.edges].map(([id, e]) => [id, { ...e, soft: false }]));
+  if (!isPlanar({ verts: def.verts, faces: def.faces, edges })) return false;
+  const soft = (k) => def.edges.get(edgeBetween(def, ...k.split('|').map(Number)))?.soft, normal = (fid) => faceNormal(def, def.faces.get(fid));
+  return [...edgeFaces(def)].every(([k, [f, g]]) => !soft(k) || (g !== undefined && dot(normal(f), normal(g)) > 1 - 1e-6));   // as meshDef marks them
+}
+
 /** The true circles one operand still knows, in world meters; null when it has a curve they do not account for (or is stretched). */
 function circlesOf(model, iid) {
   const inst = model.root.insts.get(iid), def = inst && model.def(inst.def), m = inst?.m;
   if (!def || def.insts.size) return null;
   const q0 = exactSolid(def);
-  if (!q0?.circles.length) return isPlanar(def) ? [] : null;
+  if (!q0?.circles.length) return (def.exactCut ? isPlanar(def) : flatFaced(def)) ? [] : null;   // exactCut: it has had a curve
   const s = [0, 4, 8].map((c) => Math.hypot(m[c], m[c + 1], m[c + 2]));
   if (s.some((x) => Math.abs(x - s[0]) > 1e-9 * s[0])) return null;
   return q0.circles.map((q) => ({ c: apply(m, q.c), axis: [0, 1, 2].map((i) => (m[i] * q.axis[0] + m[4 + i] * q.axis[1] + m[8 + i] * q.axis[2]) / s[0]), r: q.r * s[0], n: q.n }));
@@ -98,20 +106,23 @@ function meshVolume({ vertProperties: P, numProp: n, triVerts }) {
 
 /**
  * The true volume (m³) of a boolean that cuts into a circle: the same boolean on the operands with their circles drawn 8 and 16
- * times finer, and the limit of the two (the error falls with the square of the segment count). null: not every curve is known.
+ * times finer, and the limit of the two (the error falls with the square of the segment count). The engine's 32-bit coordinates
+ * are read back as the ones it was given, where they are the same. null: not every curve is known.
  */
 function fineVolume(M, node, o) {
   if (!leaves(node).some((x) => x.circles.length)) return null;
   const at = (levels) => {
-    const made = [];
+    const made = [], given = [new Map(), new Map(), new Map()];   // x, y, z: as 32 bits → as given
     try {
       const run = (x) => {
         if (x.op) return combine(M, x.op, x.a.map(run), x.b.map(run), made);
-        const man = toManifold(M, refineRound(x.tris, x.circles, levels), o, '');
+        const tris = refineRound(x.tris, x.circles, levels), man = toManifold(M, tris, o, '');
         made.push(man);
+        for (const tri of tris) for (const p of tri) for (let k = 0; k < 3; k++) given[k].set(Math.fround(p[k] - o[k]), p[k] - o[k]);
         return man;
       };
-      return Math.abs(meshVolume(run(node).getMesh()));
+      const { vertProperties, numProp, triVerts } = run(node).getMesh();
+      return Math.abs(meshVolume({ vertProperties: Float64Array.from(vertProperties, (v, i) => given[i % numProp].get(v) ?? v), numProp, triVerts }));
     } finally {
       for (const m of made) m.delete?.();
     }
@@ -341,9 +352,10 @@ export function booleanSolids(M, model, op, a, b = []) {
       // a circle cut into leaves no whole rim: the true volume is worked out now and kept with the shape
       if (!def.insts.size && !exactSolid(def) && solidInfo(def).closed && all.every((id) => nodes.get(id))) {
         const node = { op, a: a.map((id) => nodes.get(id)), b: b.map((id) => nodes.get(id)) };
-        const v = fineVolume(M, node, o);
+        const v = fineVolume(M, node, o), own = Math.abs(solidInfo(def).volume);
         const keep = leaves(node).reduce((s, x) => s + x.tris.length, 0) <= KEPT_MAX;
-        if (v > 0) def.exactCut = { v, sig: shapeSig(def), ...(keep ? { tree: moved(node, translation(o.map((x) => -x))) } : {}) };
+        // nothing of a circle left (a cut that only touched): the solid's own faces say its volume
+        if (v > 0 && !(Math.abs(v - own) <= own * 1e-12 && flatFaced(def))) def.exactCut = { v, sig: shapeSig(def), ...(keep ? { tree: moved(node, translation(o.map((x) => -x))) } : {}) };
       }
       for (const id of all) m.root.insts.delete(id);
       iid = m.place(m.root, def.id, translation(o));
