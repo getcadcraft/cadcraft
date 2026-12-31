@@ -1113,6 +1113,7 @@ export function laserPanel(host) {
     if (st.skipped.length) out.push(note(t('laser.ck-skipped', { names: st.skipped.map((k) => t('laser.ck-f-' + limitName(k))).join(', ') }), { className: C.note + ' lp-warn', 'data-lp-ckskipped': '' }));
     if (st.asDrawn.length) out.push(note(t('laser.ck-asdrawn', { names: st.asDrawn.join(', ') }), { 'data-lp-ckasdrawn': '' }));
     if (st.more) out.push(note(t('laser.ck-more', { n: st.more }), { className: C.note + ' lp-warn' }));
+    if (st.unfinished) out.push(note(t('laser.ck-unfinished', { n: st.unfinished }), { className: C.note + ' lp-warn', 'data-lp-ckunfinished': '' }));
     return out;
   }
 
@@ -1164,7 +1165,7 @@ export function laserPanel(host) {
     const rows = [];
     for (const r of fl.rows) {
       const found = r.result?.findings || [];
-      if (!found.length) rows.push({ file: rowName(r), kind: r.result ? t('laser.ck-files-clear') : rowWhat(r) });
+      if (!found.length) rows.push({ file: rowName(r), kind: !r.result ? rowWhat(r) : r.result.stats.unfinished ? t('laser.ck-unfinished', { n: r.result.stats.unfinished }) : t('laser.ck-files-clear') });
       for (const f of found) { const [kind, value, limit] = kindRow(f); rows.push({ file: rowName(r), kind, value: value === '\u2013' ? '' : value, limit: limit === '\u2013' ? '' : limit, x: mm3(f.at[0]), y: mm3(f.at[1]) }); }
     }
     const header = [t('laser.ck-col-file'), t('laser.ck-col-kind'), t('laser.ck-col-value'), t('laser.ck-col-limit'), t('laser.ck-col-x'), t('laser.ck-col-y')];
