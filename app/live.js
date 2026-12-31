@@ -66,6 +66,7 @@ export function createLive(doc, opts = {}) {
   // ---- sheets ----------------------------------------------------------------------------------------------------
   const lidOf = (map) => {
     if (!map || map === live.doc.model) return '';
+    if (map === live.doc.blockEdit?.map) return ((client && client.prefix) || 'n') + ':b';   // the block editor's own space is no sheet: with a live id of its own its steps would go out
     let l = lids.get(map);
     if (!l) { l = client && client.prefix ? client.prefix + ':s' + (++lidCounter) : 'n' + Math.random().toString(36).slice(2, 10); lids.set(map, l); }
     return l;

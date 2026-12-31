@@ -67,6 +67,12 @@ import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: load(
 
 const LOG_OPS_MAX = 20000;   // 0.13 PERF.28: a step with more operations than this is logged as "everything changed" (noteVersion)
 const LOG_KEEP = 64;         // …and this many versions are kept
+/** Live: the layer table `to` that a step from `from` goes back to, with what others did since (`now`, a Map) kept: only the layers the step itself changed go back. */
+function layersSince(from, to, now) {
+  const was = new Map(from.map((l) => [l.name, JSON.stringify(l)])), listed = new Set([...from, ...to].map((l) => l.name));
+  return [...to.map((l) => (was.get(l.name) === JSON.stringify(l) ? now.get(l.name) : l)).filter(Boolean), ...[...now.values()].filter((l) => !listed.has(l.name))];
+}
+
 export class Doc {
   /** (doc, ops) → void, run inside every change before it is recorded (add-ons, docs/ADDONS-SPEC.md §5.4); static, so a
    *  drawing swapped in from another tab (swapContent) keeps them. */
@@ -518,9 +524,10 @@ export class Doc {
     else if (op.dimCurrent) this.current.dim = { ...v };   // MW.240: the current dimension settings, changed by a standards fix
     else if (op.views) this.views = v;               // setViews: named views
     else if (op.layerState) {                         // setLayerState / setLayer: the layer table and current layer
+      const list = this.liveHook ? layersSince((forward ? op.before : op.after).list, v.list, this.layers) : v.list;
       this.layers.clear();
-      for (const l of v.list) this.layers.set(l.name, { ...l });
-      this.current.layer = v.current;
+      for (const l of list) this.layers.set(l.name, { ...l });
+      this.current.layer = this.liveHook && !this.layers.has(v.current) ? '0' : v.current;
       this.layersMoved = true;
     }
     else if (op.style) { if (v) this[op.style].set(op.name, { ...v }); else this[op.style].delete(op.name); }   // setStyle
