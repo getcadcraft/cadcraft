@@ -31,7 +31,7 @@ import { oleForDxf, oleFrame, oleCorners, fromB64, toB64 } from './ole.js';
 import { solidsForDwg, itemsForDwg } from './acis-cad.js';
 import { valid as splineValid, fitSpline } from './spline.js';
 import { standardSt, currentName } from './dimstyles.js';
-import { textLayout, entityBounds, emptyBounds, validBounds, mApply, mRotate, insertMatrix, explodeEntity, attdefHidden, vpDcsCentre } from './geom.js';
+import { textLayout, entityBounds, emptyBounds, validBounds, mApply, mRotate, mTranslate, txEntity, insertMatrix, explodeEntity, attdefHidden, vpDcsCentre } from './geom.js';
 import { worldAttribs, oneLine, mlOut, mlMark } from './attrs.js';
 import { dimGeometry, dimMeasure, dimTextPoint, hasTextPoint, dimLinePoints, DIM_DEFAULTS } from './dims.js';
 import { PATTERNS, patternFamilies } from './hatch.js';
@@ -51,7 +51,7 @@ import { t } from './i18n.js';
 import { vportRecords } from './dwg-vports.js';
 import { gridItem } from './gridspec.js';
 import { sheetViewItems } from './viewstate.js';   // ORS2.13
-import { trWord, propsXdata, varsOf, dstyleItems, ccDimItems, styleAnnoXdata } from './dwg-props.js';
+import { trWord, propsXdata, varsOf, dstyleItems, dstyleMap, stFromCodes, ccDimItems, styleAnnoXdata } from './dwg-props.js';
 import { leaderFrame, fcfDstyle } from './fcf.js';   // MW.1342
 import { payloadStrings, STYLE_BLOCK, styleSheetName } from './plotstyle.js';
 import { layoutPlotFields, namedForFile } from './pagesetup.js';   // 0.12 ORS3.1
@@ -80,7 +80,7 @@ import { pdfPlacement, underlayFields } from './pdfmodel.js';   // PDF underlays
 import { clipPoly, filterOf } from './xclip.js';
 import { assocSave } from './dwg-assoc.js';   // s-3255
 import { linkXrec } from './xrec.js';   // s-3210
-import { keptEntity, linkMleaderLabels, restoreXrecords } from './dwg-keep.js';   // 0.6.1 FIX-061-SPLINE-MLEADER
+import { keptEntity, keptDimension, keptLeader, linkMleaderLabels, restoreXrecords } from './dwg-keep.js';   // 0.6.1 FIX-061-SPLINE-MLEADER
 import { dimModelFields, dimxItems } from './dims-file.js';   // ORS.6: ordinate, arc length and jogged dimensions; a dimension's extras
 import { toFile, flatten } from './wipeout.js';   // MW.337
 import { ticker, yieldToPage } from './slices.js';   // 0.11 PERF.30: saveDwgAsync
@@ -201,7 +201,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   // Blocks to write: every named one, and unnamed ones a reference uses (dimension blocks are made fresh below).
   const everything = [...doc.everyEntity(), ...[...doc.blocks.values()].flatMap((b) => b.entities)];
   // 0.6.1: a multileader kept as it came (dwg-keep.js) is written as itself, so the unnamed block it opened as is not needed
-  const keptOk = (e) => !modelOnly && !!e._dwg && !!keptEntity(e, {});
+  const keptOk = (e) => !modelOnly && !!e._dwg && !!(e.dim ? keptDimension(e) : keptEntity(e, {}));
   const insertUsed = new Set(everything.filter((e) => e.type === 'insert' && !keptOk(e)).map((e) => e.block));
   const blocks = [];
   // dynamic blocks (dyn-blocks.js, 0.5 DB.2): their records, every file entity and the file's objects go back as they came
@@ -230,7 +230,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   const docBlockNames = new Set([...(doc.blocks?.keys?.() || [])].map((n) => String(n).toUpperCase()));
 
   const xrecs = new Map();   // s-3210: model entity → the data records it carries
-  const assoc = modelOnly ? null : assocSave([...doc.model.values(), ...(doc.layouts || []).flatMap((L) => [...(L.entities?.values() || [])])], code);   // s-3255 (dwg-assoc.js)
+  const assoc = modelOnly ? null : assocSave([...doc.model.values(), ...(doc.layouts || []).flatMap((L) => [...(L.entities?.values() || [])])], code, everything.filter((e) => e._srcH));   // s-3255 (dwg-assoc.js)
   const xrecordObjects = [];
   let xrecordId = 0x79000000;
   const xrecordHandle = () => 'CC' + (xrecordId++).toString(16).toUpperCase();
@@ -299,6 +299,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
       case 'hatch': return e.wipe ? [] : hatch(e, base);   // a dimension's text background: DIMTFILL says it (the reader draws it)
       case 'insert': {
         const blk = doc.blocks.get(e.block);
+        if (e.dim && blk && !modelOnly) { const k = keptDimension(e); if (k) return dimensionAsRead(k, blk, base); note('dimBlock'); }   // #94
         const tbl = !modelOnly && blk ? dwgTableEntity(doc, e, tableObjects) : null;   // ORS.1: a table goes out as a real table object (DXF 2000: a reference + CadCraft's record)
         if (tbl) { note('table'); return [{ ...base, ...tbl, insert: P(e.x, e.y, z) }]; }
         const ole = blk ? oleForDxf(e, blk, mApply, insertMatrix) : null;   // an OLE object from a DXF (0.7 D7.23)
@@ -389,13 +390,22 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   function leader(e, base, z) {
     const pts = (e.pts || []).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
     if (pts.length < 2) { note('other'); return []; }
-    const st = leaderStyle(e);
+    const st = leaderStyle(e), kept = modelOnly ? null : keptLeader(e);   // #94: the points, hook line and box as they came; the note is linked by dwg-assoc.js
     return [{
       ...base, type: 'LEADER', vertices: pts.map((p) => P(p.x, p.y, z)), annotType: 3, pathType: e.curve ? 1 : 0, arrowhead: st.arrow !== 'NONE',
       extrusion: { x: 0, y: 0, z: 1 }, xDirection: P(1, 0, 0), style: dimStyleName(e.dimstyle),
       xdata: { ACAD: [[1000, 'DSTYLE'], [1002, '{'], [1070, 40], [1040, 1], [1070, 41], [1040, st.asz], [1002, '}']] },
+      ...(kept ? { ...kept.fields, ...(sameArrow(e, kept.acad, st.asz) ? { xdata: kept.acad ? { ACAD: kept.acad } : {} } : {}) } : {}),
     }];
   }
+  /** Whether the leader's own overrides, over its style as it is now, still give the arrowhead size it is drawn with. */
+  function sameArrow(e, acad, asz) {
+    const own = { ...dimStyleOf(e.dimstyle) }, ds = dstyleMap(acad);
+    if (ds.size) stFromCodes((c) => ds.get(c), own);
+    return Math.abs(own.asz * (own.scale > 0 ? own.scale : 1) - asz) <= 1e-9 * Math.max(1, asz);
+  }
+  /** The settings of a dimension style of the drawing, by name. */
+  function dimStyleOf(n) { return !n || /^standard$/i.test(n) ? standardSt(doc) : doc.dimStyles?.get(n) || doc.current.dim; }
 
   /**
    * A multileader → MULTILEADER (0.4 C32 save side): one leader line (its points; the last is where the landing starts,
@@ -437,7 +447,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   function text(e, base) {
     const s = String(e.s ?? '');
     const rich = richOf(e);   // inline format codes kept from the file (mtext.js, 0.7 D7.17): written back as they are
-    if (!rich && !s.includes('\n') && !(e.ww > 0) && !e.bgm) return { ...base, type: 'TEXT', ...textFields(e, s) };   // a background mask needs MTEXT (WL.8)
+    if (!rich && !s.includes('\n') && !(e.ww > 0) && !e.bgm && !assoc?.isNote(e)) return { ...base, type: 'TEXT', ...textFields(e, s) };   // a background mask needs MTEXT (WL.8)
     if (e.wf && e.wf !== 1) note('mtextwidth');
     const lay = textLayout(e);
     // MTEXT has no "baseline" attachment: hang it from the top instead, one text height above the first baseline
@@ -507,17 +517,28 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
     });
   }
 
-  /** A dimension → DIMENSION (its points in DXF meaning) + the unnamed block that draws it. */
-  function dimension(e, base) {
-    const own = e.block && doc.blocks.get(e.block);
+  /** #94: a dimension that opened as a block of its picture → the DIMENSION it was, and that picture as its block (both moved with it). */
+  function dimensionAsRead(k, blk, base) {
+    const x = k.dx - (blk.base?.x || 0), y = k.dy - (blk.base?.y || 0), m = x || y ? mTranslate(x, y) : null;
+    const xdata = { ...(k.acad ? { ACAD: k.acad } : {}), ...(k.cc ? { CADCRAFT: k.cc } : {}) };
+    return [{ ...base, type: k.as, dimType: k.dimType, ...k.fields, block: dimBlock(m ? blk.entities.map((p) => txEntity(p, m)) : blk.entities), style: dimStyleName(k.style), xdata }];
+  }
+  /** The unnamed block that draws a dimension → its name. */
+  function dimBlock(ents) {
     // a name no block of the drawing has: a file's own "*D106" that something else still inserts would be written twice
     // (in a DXF: one handle on two BLOCK_RECORDs, and AutoCAD discards the drawing)
     let name;
     do name = '*D' + ++dimN; while (docBlockNames.has(name.toUpperCase()));
-    blocks.push({ name, base: P(0, 0), entities: (own ? own.entities : dimGeometry(e)).flatMap(conv) });
+    blocks.push({ name, base: P(0, 0), entities: ents.flatMap(conv) });
     note('dim');
+    return name;
+  }
+  /** A dimension → DIMENSION (its points in DXF meaning) + the unnamed block that draws it. */
+  function dimension(e, base) {
+    const own = e.block && doc.blocks.get(e.block);
+    const name = dimBlock(own ? own.entities : dimGeometry(e));
     const st = { ...DIM_DEFAULTS, ...(e.st || {}) };
-    const d = { ...base, type: 'DIMENSION', dimType: DIM_TYPE[e.kind] ?? 0, block: name, style: dimStyleName(e.dimstyle), textMid: P(...xy(dimTextPoint(e))),
+    let d = { ...base, type: 'DIMENSION', dimType: DIM_TYPE[e.kind] ?? 0, block: name, style: dimStyleName(e.dimstyle), textMid: P(...xy(dimTextPoint(e))),
       text: e.text || '', measurement: dimMeasure(e), attach: 5, ...(e.trot ? { textRotation: e.trot } : {}) };
     d.flags = d.dimType | 32 | 128;   // 32: its block is its own; 128: the text sits where it was put
     switch (e.kind) {
@@ -543,11 +564,12 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
         Object.assign(d, mf);
       }
     }
+    const kept = modelOnly ? null : keptDimension(e);
+    if (kept && kept.dimType === d.dimType) d = { ...base, type: d.type, dimType: d.dimType, block: name, style: d.style, measurement: d.measurement, ...kept.fields };   // #94: not edited: its points, words and how the text hangs as they came
     // this dimension's own settings, as AutoCAD keeps per-dimension overrides (ACAD "DSTYLE" xdata: code, value, …), every
     // variable one for one (dwg-props.js); what no variable holds exactly (arrowhead names, text style, true colours) in CADCRAFT
     // s-3255: only what differs from the dimension's own style (the whole style used to be repeated on every dimension)
-    const own2 = !e.dimstyle || /^standard$/i.test(e.dimstyle) ? standardSt(doc) : doc.dimStyles?.get(e.dimstyle) || doc.current.dim;
-    const over = dstyleDiff(st, own2);
+    const over = dstyleDiff(st, dimStyleOf(e.dimstyle));
     d.xdata = over ? { ACAD: over } : {};
     const cc = [...ccDimItems(st), ...dimxItems(e).map((s) => [1000, s])];   // ORS.6: CCDIMX beside CCDIMST
     if ((e.kind === 'radius' || e.kind === 'diameter') && !hasTextPoint(e)) cc.push([1000, 'CCDIML:' + e.loc.x + ',' + e.loc.y]);   // s-3341: the leader's end
@@ -883,6 +905,7 @@ function* saveSteps(doc, { version = '2000', created = new Date(), modelOnly = f
   if (n('hatchUnknown')) notes.push(t('dwg.save.hatch.unknown', { n: n('hatchUnknown') }));
   if (n('mtextwidth')) notes.push(t('dwg.save.mtextwidth'));
   if (linked?.dropped) notes.push(t('dwg.save.assoc.dropped', { n: linked.dropped }));   // s-3255
+  if (n('dimBlock')) notes.push(t('dwg.save.dimblock', { n: n('dimBlock') }));   // #94
   if (n('paperView')) notes.push(t('dwg.save.paperview', { n: n('paperView') }));
   if (m3?.solids.length) notes.push(t('dwg.save.solids', { n: m3.solids.length, layer: m3.layer, block: M3D_BLOCK }));
   if (m3?.faces.length) notes.push(t('dwg.save.model3d', { n: m3.faces.length, layer: m3.layer, block: M3D_BLOCK }));

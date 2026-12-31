@@ -685,12 +685,12 @@ function* importSteps(db, { versionTag = '' } = {}) {
     }
     if (tagGroups && one && typeof one === 'object') tagGroups(one, e.handle);   // ORS.8
     if (one && typeof one === 'object' && e.extDict) { const x = xrecFromDwg(e, objByH); if (x.records) one.xrec = x.records; if (x.skipped) report.xrecSkipped = (report.xrecSkipped || 0) + x.skipped; }   // s-3210
-    if (one && (e.type === 'SPLINE' || e.type === 'MULTILEADER' || e.type === 'MLEADER')) {   // 0.6.1: saved back as it came unless edited (dwg-keep.js)
+    if (one && (e.type === 'SPLINE' || e.type === 'MULTILEADER' || e.type === 'MLEADER' || e.type === 'LEADER' || /DIMENSION/.test(e.type))) {   // 0.6.1: saved back as it came unless edited (dwg-keep.js)
       const k = keepFrom(e, db, one);
       if (k) one._dwg = k;
     }
     if (one && one.type === 'text' && e.extDict && (e.type === 'TEXT' || e.type === 'MTEXT' || e.type === 'ATTRIB')) { const fs = dwgFieldSource(e, db, objByH); if (fs) one._fieldSrc = fs; }   // ORS.22 (fields-cad.js): a field another program wrote, where CadCraft has the same field
-    if (!Array.isArray(c)) assoc.tag(e, one);   // s-3255
+    if (!Array.isArray(c) || c.length === 1) assoc.tag(e, one, Array.isArray(c));   // s-3255; a block reference comes as a list of its cells
     if (e.type === 'INSERT' && e.dyn && one && one.type === 'insert') { const d = dynRefFromDwg(e); if (d) one.dyn = d; }   // a dynamic block reference (0.5 DB.2)
     if ((e.type === 'INSERT' || e.type === 'MINSERT') && one && one.type === 'insert') {   // XCLIP (0.5 WL.16): xdict → ACAD_FILTER → SPATIAL
       const f = e.extDict ? objByH.get(String(objByH.get(String(objByH.get(String(e.extDict))?.entries?.ACAD_FILTER))?.entries?.SPATIAL)) : null;

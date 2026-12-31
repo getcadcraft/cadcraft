@@ -18,15 +18,29 @@
  *   keepFingerprint(one)        → string
  *   linkMleaderLabels(model)    → after the model is built: block attribute labels of kept multileaders → the ATTDEFs written
  *
+ * Dimensions and leaders (#94) keep only the fields of the file's object that CadCraft's own has no place for:
+ *   keptDimension(one)          → { type, dimType, style, fields, acad, cc, dx, dy } while the dimension is as it was opened, or null. One that opens as a
+ *                                 block of its picture (two-line angular, a stored measurement that does not fit its points) may have been moved, by dx, dy
+ *   keptLeader(one)             → { fields, acad } or null; the link to its note is dwg-assoc.js's
+ *
  * A kept multileader also carries its style (the MLEADERSTYLE object and its name), so the saved file has that style
  * rather than a fresh Standard one (cc-dwg mleader-write.js `ensureMleaderStyle`), and each block attribute label carries
  * its attribute's tag: the handles of the file it came from mean nothing in the saved one.
  */
 
 const KEEP_TYPES = new Set(['SPLINE', 'MULTILEADER', 'MLEADER']);
+const DIMENSION = /^DIMENSION|_DIMENSION$/;
+const DIM_FIELDS = ['text', 'flags', 'measurement', 'attach', 'lineSpacing', 'lineSpacingStyle', 'textRotation', 'horizDir', 'flipArrow1', 'flipArrow2', 'insert', 'insScale', 'insRotation', 'extrusion',
+  'angle', 'obliqueAngle', 'leaderLen', 'isPartial', 'arcStart', 'arcEnd', 'hasLeader'];
+const DIM_POINTS = ['textMid', 'defPoint', 'xline1', 'xline2', 'center', 'arcPoint', 'chordPoint', 'leader1', 'leader2', 'overrideCenter', 'jogPoint'];
+const DIM_ALL = [...DIM_FIELDS, ...DIM_POINTS];
+const USUAL = { attach: 5, lineSpacing: 1, lineSpacingStyle: 1 };
+const LEADER_FIELDS = ['vertices', 'origin', 'extrusion', 'xDirection', 'blockOffset', 'endPointProj', 'boxHeight', 'boxWidth', 'hookLineOnX'];
 /** Fields of a reader's entity that point into the file it came from (or that the writer sets itself). */
 const DROP = ['handle', 'owner', 'reactors', 'extDict', 'space', 'raw', 'layer', 'color', 'linetype', 'lineweight', 'ltscale', 'transparency', 'invisible', 'material', 'plotStyle', 'colorBook'];
 
+/** What Save takes from CadCraft's dimension also when the rest goes back as it came: its settings are written as differences from its style. */
+const DIM_OWN = new Set(['id', 'key', 'layer', 'color', 'bookColor', 'lt', 'lw', 'lts', 'tr', 'xrec', 'xd', 'url', 'mat', 'group', 'st']);
 const round = (v) => (typeof v === 'number' && Number.isFinite(v) ? +v.toPrecision(11) : v);
 /** The CadCraft object's own geometry and content, as a stable string (layer, colour, linetype … left out). */
 export function keepFingerprint(one) {
@@ -37,6 +51,7 @@ export function keepFingerprint(one) {
     case 'poly': parts = [one.closed ? 1 : 0, one.w ?? 0, one.z ?? 0, ...(one.pts || []).map((p) => [p.x, p.y, p.b || 0, p.sw ?? '', p.ew ?? ''])]; break;
     case 'insert': parts = pick(one, ['block', 'x', 'y', 'z', 'sx', 'sy', 'sz', 'rot', 'attrs']); break;
     case 'mleader': parts = pick(one, ['pts', 's', 'h', 'dir', 'ww', 'ls', 'st', 'z', 'more', 'blk']); break;   // ORS.15: + its other leader lines and block content
+    case 'dim': return JSON.stringify(pick(one, Object.keys(one).filter((k) => k[0] !== '_' && !DIM_OWN.has(k)).sort()));   // no rounding: a drawing can hold 100,000 of them
     default: parts = pick(one, Object.keys(one).filter((k) => !['id', 'layer', 'color', 'bookColor', 'lt', 'lw', 'lts', 'tr', '_dwg', 'xrec'].includes(k)).sort());
   }
   return JSON.stringify(parts, (k, v) => round(v));
@@ -45,7 +60,54 @@ export function keepFingerprint(one) {
 /** Handle (hex, no leading zeros, upper case) → comparable key. */
 const hk = (h) => (h === undefined || h === null ? '' : String(h).toUpperCase().replace(/^0+(?=.)/, ''));
 
+/** An application's extended data without its references to other objects: those handles are the old file's. */
+function withoutHandles(list) {
+  const out = [];
+  for (let i = 0; i < (list || []).length; i++) { if (list[i][0] === 1070 && list[i + 1]?.[0] === 1005) i++; else out.push(list[i]); }   // an override and its value
+  return out.length && !out.some(([c]) => c === 1005 || c === 1003) ? out : null;
+}
+const xdataOf = (e, app) => { const k = Object.keys(e.xdata || {}).find((n) => n.toUpperCase() === app); return (k && e.xdata[k]) || []; };
+/** The fields that say something: what the writer puts there by itself is left out, a big drawing has a great many dimensions. */
+const usual = (k, v) => v === undefined || v === null || v === false || v === '' || (typeof v === 'number' ? v === (USUAL[k] ?? 0)
+  : typeof v === 'object' && !Array.isArray(v) && (k === 'insScale' ? v.x === 1 && v.y === 1 && v.z === 1 : !v.x && !v.y && (k === 'extrusion' ? v.z === 1 : !v.z)));
+const fieldsOf = (e, names) => { const o = {}; for (const k of names) if (!usual(k, e[k])) o[k] = e[k]; return o; };
+
+function keepDimension(e, one) {
+  if (one.type !== 'dim' && !one.dim) return null;
+  const k = { type: 'DIMENSION', dimType: e.dimType | 0, fields: fieldsOf(e, DIM_ALL), fp: keepFingerprint(one) };
+  if (one.type === 'dim') return k;
+  // drawn from its block: CadCraft has nothing else of it
+  const acad = withoutHandles(xdataOf(e, 'ACAD')), cc = xdataOf(e, 'CADCRAFT').filter(([c, v]) => c === 1000 && /^CCDIM/.test(v));
+  return { ...k, as: /^DIMENSION/.test(e.type) ? 'DIMENSION' : e.type, style: e.style, ...(acad ? { acad } : {}), ...(cc.length ? { cc } : {}) };
+}
+function keepLeader(e, one) {
+  if (one.type !== 'mleader' || !one.legacy) return null;
+  const acad = withoutHandles(xdataOf(e, 'ACAD'));
+  return { type: 'LEADER', fields: fieldsOf(e, LEADER_FIELDS), annotType: e.annotType, note: e.annotation || null, ...(acad ? { acad } : {}), fp: keepFingerprint(one) };
+}
+
+export function keptDimension(one) {
+  const k = one && one._dwg;
+  if (!k || k.type !== 'DIMENSION') return null;
+  if (one.type === 'dim') return k.fp === keepFingerprint(one) ? { ...k, dx: 0, dy: 0 } : null;
+  if (one.type !== 'insert' || !one.dim || one.clip || k.fp !== keepFingerprint({ ...one, x: 0, y: 0 })) return null;
+  const { x: dx, y: dy } = one;
+  if (!dx && !dy) return { ...k, dx, dy };
+  const n = k.fields.extrusion;   // some of its points are in its own plane
+  if (n && (n.x || n.y || !(n.z > 0))) return null;
+  const fields = { ...k.fields };
+  for (const p of DIM_POINTS) if (fields[p]) fields[p] = { ...fields[p], x: fields[p].x + dx, y: fields[p].y + dy };
+  return { ...k, fields, dx, dy };
+}
+
+export function keptLeader(one) {
+  const k = one && one._dwg;
+  return k && k.type === 'LEADER' && k.fp === keepFingerprint(one) ? k : null;
+}
+
 export function keepFrom(e, db, one) {
+  if (e && one && DIMENSION.test(e.type)) return keepDimension(e, one);
+  if (e && one && e.type === 'LEADER') return keepLeader(e, one);
   if (!e || !KEEP_TYPES.has(e.type) || !one) return null;
   let src;
   try { src = JSON.parse(JSON.stringify(e)); } catch { return null; }
