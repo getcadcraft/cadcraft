@@ -499,7 +499,7 @@ export function createLive(doc, opts = {}) {
     undone(step, kind) {
       if (!client || !step.live) return;
       const ops = stepOps(step, kind === 'undo'), inverse = stepOps(step, kind !== 'undo');
-      if (ops.length) client.localChange({ label: (kind === 'undo' ? 'Undo ' : 'Redo ') + (step.label || ''), ops, inverse });   // i18n-ignore (labels travel; the app words them)
+      if (ops.length) client.localChange({ label: engine()?.stepName || (kind === 'undo' ? 'Undo ' : 'Redo ') + (step.label || ''), ops, inverse });   // i18n-ignore (labels travel; the app words them)
     },
     moved(d) { live.doc = d; },
     replaced() { live.onReplaced?.(); },

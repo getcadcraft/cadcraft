@@ -42,7 +42,7 @@ function drawing(live = true) {
   if (live) adapter.bind(c);
   /** Type the lines → the last line of the history. */
   const type = async (...lines) => { for (const l of lines) { eng.text(l); await tick(); } await eng.done; return log[log.length - 1]; };
-  return { doc, eng, c, type };
+  return { doc, eng, c, type, host };
 }
 
 for (const live of [false, true]) {
@@ -77,6 +77,28 @@ for (const live of [false, true]) {
   eng.text('LINE'); await tick(); eng.text('0,0'); await tick(); eng.text('1,1'); await tick(); eng.escape(); await eng.done;
   doc.change('Color', () => doc.update(doc.all()[0].id, { ...doc.all()[0], color: 3 }));
   is(c.sent, ['LINE', 'Color'], 'or after a command that was cancelled');
+}
+for (const live of [false, true]) {
+  const { doc, c, type, host } = drawing(live), where = live ? 'in a live session' : 'alone';
+  await type('LINE', '0,0', '10,0', '');
+  /** The page writes a pan or zoom inside a viewport as a step of its own when the next command starts (cadcraft.js onCommand). */
+  const pan = (color) => { host.onCommand = (name) => { if (!name) return; host.onCommand = null; doc.change('Viewport view', () => doc.update(doc.all()[0].id, { ...doc.all()[0], color })); }; };
+  pan(1);
+  is(await type('U'), 'Undid Viewport view', `a step made as U starts keeps its own name, ${where}`);
+  await type('LINE', '0,0', '10,0', '');
+  c.sent.length = 0;
+  pan(2);
+  await type('LINE', '0,5', '10,5', '');
+  if (live) is(c.sent, ['Viewport view', 'LINE'], 'and one made as LINE starts');
+}
+for (const live of [false, true]) {
+  const { doc, eng, type } = drawing(live), where = live ? 'in a live session' : 'alone';
+  const line = (x) => ({ type: 'line', x1: x, y1: 0, x2: x, y2: 5, layer: '0' });
+  /** As TRIM and EXTEND do: a step for each pick, and U takes the last one back. */
+  await eng.run('TRIM', { name: 'TRIM', aliases: [], fn: async () => { doc.change('inner', () => doc.add(line(1))); doc.change('inner', () => doc.add(line(2))); doc.undo(); } });
+  is(doc.all().length, 1, `U inside a command takes its last step back, ${where}`);
+  is(await type('U'), 'Undid TRIM', `and U after it names the command, ${where}`);
+  is(doc.all().length, 0, `and takes back the rest, ${where}`);
 }
 
 console.log(`${passed} passed, ${failed} failed`);

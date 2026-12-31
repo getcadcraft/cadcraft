@@ -171,13 +171,13 @@ export class Engine {
     this.fromScript = fromScript;
     if (!cmd.noRepeat) this.last = cmd.name;
     this.running = cmd.name;
-    this.stepName = cmd.tool || cmd.noSquash ? null : cmd.name;   // its steps get this name when they are folded into one below; a live session sends each at once (live.js)
     this.rawReset();   // MW.411
     this.invoked = String(name).toUpperCase();   // as typed: -HATCH is the command line only, HATCH opens its panel
     this.host.onCommand?.(cmd.name);
     if (!cmd.quiet) this.host.print(t('cmd.echo', { name: cmd.name }));   // MW.179: an internal step (the right-button drag) is not echoed
     const mark = this.doc.mark();
     this.cmdMark = mark;
+    this.stepName = cmd.tool || cmd.noSquash ? null : cmd.name;   // the steps from here on get this name when they are folded into one below; a live session sends each at once (live.js)
     this.reactHook?.begin();   // MW.789: LISP reactors (lisp/react-watch.js); unset unless a routine added one
     let finish, outcome = 'ended', failure = null;
     const LOG = globalThis.ccAboutLog, logged = cmd.quiet && !cmd.tool ? null : LOG?.step?.(cmd.name, '', { since: 'input' });   // MW.1481: Help > Activity log
