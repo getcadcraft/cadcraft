@@ -55,7 +55,7 @@ function circlesOf(model, iid) {
   const inst = model.root.insts.get(iid), def = inst && model.def(inst.def), m = inst?.m;
   if (!def || def.insts.size) return null;
   const q0 = exactSolid(def);
-  if (!q0?.circles.length) return (def.exactCut ? isPlanar(def) : flatFaced(def)) ? [] : null;   // exactCut: it has had a curve
+  if (!q0?.circles.length) return (def.exactCut ? isPlanar(def) : flatFaced(def)) ? [] : null;   // exactCut: a curve went into it
   const s = [0, 4, 8].map((c) => Math.hypot(m[c], m[c + 1], m[c + 2]));
   if (s.some((x) => Math.abs(x - s[0]) > 1e-9 * s[0])) return null;
   return q0.circles.map((q) => ({ c: apply(m, q.c), axis: [0, 1, 2].map((i) => (m[i] * q.axis[0] + m[4 + i] * q.axis[1] + m[8 + i] * q.axis[2]) / s[0]), r: q.r * s[0], n: q.n }));
@@ -93,6 +93,32 @@ function nodeOf(model, iid, tris) {
 }
 
 const leaves = (node, out = []) => { if (node.op) for (const x of [...node.a, ...node.b]) leaves(x, out); else out.push(node); return out; };
+
+/** Do the boxes round two nodes keep clear of each other? */
+function clear(x, y) {
+  const [p, q] = [x, y].map((node) => {
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (const leaf of leaves(node)) for (const tri of leaf.tris) for (const c of tri) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], c[k]); hi[k] = Math.max(hi[k], c[k]); }
+    return { lo, hi };
+  });
+  return [0, 1, 2].some((k) => p.lo[k] - q.hi[k] > EPS || q.lo[k] - p.hi[k] > EPS);
+}
+
+/**
+ * One operation on nodes, as a node, with all its cuts made at once where that is the same solid: the engine, with circles drawn
+ * fine, is many times faster at one cut than at a row of them, and the node stays shallow. (A − B) − C = A − (B ∪ C), and
+ * (A − B) ∪ C = (A ∪ C) − B when B keeps clear of C.
+ */
+function nodeFor(op, a, b = []) {
+  if (op === 'intersect') return { op, a, b };
+  let add = a.flatMap((x) => (x.op === 'union' ? x.a : [x])), cut = b;
+  for (const x of add) {
+    if (x.op !== 'subtract' || !add.every((y) => y === x || x.b.every((c) => clear(c, y)))) continue;
+    add = add.flatMap((y) => (y === x ? x.a : [y]));
+    cut = [...x.b, ...cut];
+  }
+  return cut.length ? { op: 'subtract', a: add, b: cut } : { op: 'union', a: add, b: [] };
+}
 
 /** The signed volume of an engine mesh. */
 function meshVolume({ vertProperties: P, numProp: n, triVerts }) {
@@ -350,12 +376,19 @@ export function booleanSolids(M, model, op, a, b = []) {
       const def = solidDef(m, m.uniqueName(base.replace(/\s*\(\d+\)$/, '')));
       keepCircles(def, all.flatMap((id) => circles.get(id) || []), o);
       // a circle cut into leaves no whole rim: the true volume is worked out now and kept with the shape
-      if (!def.insts.size && !exactSolid(def) && solidInfo(def).closed && all.every((id) => nodes.get(id))) {
-        const node = { op, a: a.map((id) => nodes.get(id)), b: b.map((id) => nodes.get(id)) };
-        const v = fineVolume(M, node, o), own = Math.abs(solidInfo(def).volume);
-        const keep = leaves(node).reduce((s, x) => s + x.tris.length, 0) <= KEPT_MAX;
-        // nothing of a circle left (a cut that only touched): the solid's own faces say its volume
-        if (v > 0 && !(Math.abs(v - own) <= own * 1e-12 && flatFaced(def))) def.exactCut = { v, sig: shapeSig(def), ...(keep ? { tree: moved(node, translation(o.map((x) => -x))) } : {}) };
+      if (!def.insts.size && !exactSolid(def) && solidInfo(def).closed) {
+        const known = all.every((id) => nodes.get(id)), node = known && nodeFor(op, a.map((id) => nodes.get(id)), b.map((id) => nodes.get(id)));
+        const v = node && fineVolume(M, node, o), own = Math.abs(solidInfo(def).volume);
+        if (v > 0) {
+          let tree = null;
+          if (leaves(node).reduce((s, x) => s + x.tris.length, 0) <= KEPT_MAX) {
+            try { tree = moved(node, translation(o.map((x) => -x))); } catch { /* too many steps one in another to keep */ }
+          }
+          // nothing of a circle left (a cut that only touched): the solid's own faces say its volume
+          if (Math.abs(v - own) > own * 1e-12 || !flatFaced(def)) def.exactCut = { v, sig: shapeSig(def), ...(tree ? { tree } : {}) };
+        } else if (!known || leaves(node).some((x) => x.circles.length)) {
+          def.exactCut = { v: own, sig: '' };   // a curve went in that is not known: what is left of it can look flat. Only a mark: the sig fits no shape
+        }
       }
       for (const id of all) m.root.insts.delete(id);
       iid = m.place(m.root, def.id, translation(o));

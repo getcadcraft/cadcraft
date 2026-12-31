@@ -95,6 +95,41 @@ test('a cut that left one flat side of a big circle, its solids no longer kept',
     assert.equal(B.booleanSolids(M, m, 'subtract', [iid], [cyl(m, 50, 50)]).curve, kept);
   }
 });
+test('one flat side left of a rounded corner: not called true', () => {
+  const turn = (i) => [60 + 40 * Math.cos(PI * i / 24), 10 + 40 * Math.sin(PI * i / 24)], [x0, x1] = [turn(7)[0], turn(6)[0]];
+  const m = new M3.Model3D(), ring = [[0, 0], [100, 0], ...Array.from({ length: 13 }, (_, i) => turn(i)), [0, 50]];
+  const plate = M3.makePrism(m, ring.map(([x, y]) => [x * MM, y * MM]), 0, 30 * MM);
+  const joined = run(m, 'union', [run(m, 'intersect', [plate, box(m, x0, -10, x1, 60)]), box(m, 0, 0, x0 + 5, 20)]);
+  const back = new M3.Model3D();   // also after saving and opening
+  back.load(JSON.parse(JSON.stringify(m.toJSON())));
+  assert.equal(B.booleanSolids(M, m, 'subtract', [joined], [cyl(m, 0, 0)]).curve, false);
+  assert.equal(B.booleanSolids(M, back, 'subtract', [M3.solidsOf(back)[0].iid], [cyl(back, 0, 0)]).curve, false);
+});
+
+// ---- a row of booleans: its cuts are made at once (many times faster), and it can be as long as the user likes
+const treeOf = (m, iid) => m.def(m.root.insts.get(iid).def).exactCut.tree;
+test('cuts and joins one after another are kept as one cut', () => {
+  const m = new M3.Model3D();
+  let iid = run(m, 'subtract', [two(m)], [cyl(m, 0, 0)]);
+  iid = run(m, 'subtract', [iid], [cyl(m, 20, 20)]);
+  iid = run(m, 'union', [iid, box(m, 40, 40, 50, 50, 10, 30)]);   // keeps clear of both holes
+  iid = run(m, 'subtract', [iid], [cyl(m, 60, 20)]);
+  solid(m, iid, 112500 + 1000 - PI * 25 * 30 * 9 / 4);
+  assert.deepEqual([treeOf(m, iid).a.length, treeOf(m, iid).b.length], [2, 3]);
+  assert.ok([...treeOf(m, iid).a, ...treeOf(m, iid).b].every((x) => !x.op));
+});
+test('a join that fills part of a hole stays after the cut', () => {
+  const m = new M3.Model3D(), hole = run(m, 'subtract', [two(m)], [cyl(m, 0, 0), cyl(m, 40, 25, 10)]);
+  solid(m, run(m, 'union', [hole, box(m, 40, 10, 55, 40)]), 112500 - PI * 25 * 30 / 4 - PI * 100 * 30 / 2);
+});
+test('a solid from a very long row of booleans can be cut again', () => {
+  const m = new M3.Model3D(), iid = run(m, 'subtract', [two(m)], [cyl(m, 0, 0)]), cut = m.def(m.root.insts.get(iid).def).exactCut;
+  for (let i = 0; i < 39; i++) cut.tree = { op: 'intersect', a: [cut.tree], b: [] };   // as deep as one is kept
+  const next = run(m, 'subtract', [iid], [box(m, 60, 40, 80, 60)]);
+  solid(m, next, 112500 - PI * 25 * 30 / 4 - 150 * 30);
+  assert.equal(treeOf(m, next), undefined);
+  solid(m, run(m, 'subtract', [next], [box(m, 40, 40, 50, 60)]), 112500 - flatArea(5, 48) * 30 / 4 - 250 * 30, false, 1e-6);
+});
 
 // ---- the engine's 32-bit corners stay out of the figure
 test('a cylinder that touches a wall from outside takes nothing away', () => {
