@@ -13,7 +13,8 @@
  * Layout, short (all numbers little-endian; "ent" = an entity record):
  *   0x00  6-byte version, 0x14 address of the main entity area, 0x18 its end, 0x1C address of the block entity area, 0x24 its end
  *   0x2C  the table descriptors (10 bytes: record size, count, flags, address) of BLOCK, LAYER, STYLE, LTYPE, VIEW; the
- *         other tables (UCS, VPORT, APPID, DIMSTYLE, VX) are described by a copy of the header at the end of the file
+ *         other tables (UCS, VPORT, APPID, DIMSTYLE, VX) are described by a copy of the header at the end of the file (its
+ *         entry for one of the first five wins over the header's, when it can be used)
  *   0x5E  the header variables (INSBASE, EXTMIN, …: fixed offsets, see HEADER below)
  *   main entities (model space, then the paper space ones flagged 0x40/A&4), table records, the block area (BLOCK … ENDBLK per block).
  *   ent   type(1) flags(1) size(2, the whole record) layer(2) mode(2) [color(1)] [linetype(2)] [A(1) [EED size(2) EED]] [handle]
@@ -194,9 +195,15 @@ export function readR12(bytes, opts = {}) {
 
 // ---------------------------------------------------------------------------------------------- tables
 const TABLE_IDS = { 1: 'BLOCK', 2: 'LAYER', 3: 'STYLE', 5: 'LTYPE', 6: 'VIEW', 7: 'UCS', 8: 'VPORT', 9: 'APPID', 10: 'DIMSTYLE', 11: 'VX' };
+/** These always hold a record (layer 0, the STANDARD style, the CONTINUOUS linetype): a count of none is not believed. */
+const NEVER_EMPTY = new Set(['LAYER', 'STYLE', 'LTYPE']);
 function readTableDescriptors(ctx, blkEnd, entStart, entEnd, blkStart, blkEndAt = blkEnd) {
   const { b, d } = ctx;
   const out = {};
+  // can the records be where the descriptor says? STYLE and UCS are also read field by field inside the record: one too short for
+  // the fields refused the whole file
+  const o9 = ctx.v9 ? 2 : 0, least = { STYLE: 66 + o9, UCS: 105 + o9 };
+  const readable = (name, t) => t.addr >= 0x5E && t.addr + t.size * t.count <= b.length && t.size >= (least[name] || 0);
   // the first header: BLOCK, LAYER, STYLE, LTYPE, VIEW (10 bytes each: size, count, flags, address)
   const first = ['BLOCK', 'LAYER', 'STYLE', 'LTYPE', 'VIEW'];
   first.forEach((n, i) => {
@@ -210,16 +217,24 @@ function readTableDescriptors(ctx, blkEnd, entStart, entEnd, blkStart, blkEndAt 
   }
   if (q >= 0) {
     const n = d.getUint16(q + 26, true);
-    for (let i = 0; i < n && q + 28 + (i + 1) * 10 <= b.length; i++) {
+    for (let i = 0; i < n; i++) {
       const p = q + 28 + i * 10;
+      if (p + 10 > b.length) { ctx.anomaly('table list cut short'); break; }
       const name = TABLE_IDS[d.getUint16(p, true)];
       if (!name) { ctx.anomaly('table id ' + d.getUint16(p, true)); continue; }
-      out[name] = { size: d.getUint16(p + 2, true), count: d.getUint16(p + 4, true), addr: d.getUint32(p + 6, true) };
+      const t = { size: d.getUint16(p + 2, true), count: d.getUint16(p + 4, true), addr: d.getUint32(p + 6, true) };
+      // The entry replaces the header's descriptor, unless that one lists records and the entry cannot be used: a list can give
+      // address 0 for tables the header describes well (believed, every object lands on layer 0 and dimensions are lost). Each
+      // record starts with a flag byte and a 32-byte name, so an entry with a shorter record cannot be used either.
+      if (out[name]?.count && (!readable(name, t) || t.size < 33 || (!t.count && NEVER_EMPTY.has(name)))) continue;
+      out[name] = t;
     }
   } else if (ctx.v9) ctx.anomaly('no table list at the end');
   for (const n of ['UCS', 'VPORT', 'APPID', 'DIMSTYLE', 'VX']) if (!out[n]) out[n] = { size: 0, count: 0, addr: 0 };
   for (const [n, t] of Object.entries(out)) {
-    if (t.count && (t.addr < 0x5E || t.addr + t.size * t.count > b.length)) { ctx.anomaly('table ' + n + ' outside the file'); t.count = 0; }
+    if (!t.count || readable(n, t)) continue;
+    if (n !== 'VX') ctx.anomaly('table ' + n + ' outside the file');   // VX is not read: nothing of the drawing is lost with it
+    t.count = 0;
   }
   return out;
 }
