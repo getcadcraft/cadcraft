@@ -562,6 +562,58 @@ export function trueProfile(e) {
   const shut = { ...e, closed: true }, at = geometricCentre(shut);
   return at && { area: entityArea(shut).area, x: at.x, y: at.y };
 }
+/** A polyline's sides: half the angle each turns by (0 = straight; + = to the left), its radius, its direction at both ends, and the corner after it. */
+function sidesOf(e, closed) {
+  const n = e.pts.length, out = [];
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const a = e.pts[i], b = e.pts[(i + 1) % n], chord = Math.hypot(b.x - a.x, b.y - a.y);
+    if (chord < 1e-9) continue;
+    const half = 2 * Math.atan(a.b || 0), at = Math.atan2(b.y - a.y, b.x - a.x);
+    out.push({ half, r: chord / (2 * Math.sin(Math.abs(half))), from: at - half, to: at + half, corner: 0 });
+  }
+  out.forEach((s, i) => { const next = out[i + 1] || (closed && out[0]); if (next) s.corner = Math.atan2(Math.sin(next.from - s.to), Math.cos(next.from - s.to)); });
+  return out;
+}
+/** Does an arc of these sides meet its neighbour at a corner? Mitered there, a solid is not measured by the rules below. */
+const arcAtCorner = (sides) => sides.some((s, i) => Math.abs(s.corner) > 1e-4 && (s.half || sides[(i + 1) % sides.length].half));
+/** The smallest radius of the arcs that turn to the left (way = 1) or to the right (−1). */
+const tightest = (sides, way) => sides.reduce((least, s) => (s.half * way > 0 ? Math.min(least, s.r) : least), Infinity);
+/** A circle or an ellipse → its length (by the arithmetic-geometric mean: exact for a very flat one too) and its smallest radius. */
+function oval(e) {
+  let a = e.type === 'circle' ? e.r : Math.hypot(e.mx, e.my), b = e.type === 'circle' ? a : a * Math.abs(e.ratio);
+  const r = Math.min(a, b) ** 2 / Math.max(a, b);
+  let sum = (a * a + b * b) / 2;
+  for (let w = 1; Math.abs(a - b) > 1e-12 * a; w *= 2) { sum -= w * ((a - b) / 2) ** 2; [a, b] = [(a + b) / 2, Math.sqrt(a * b)]; }
+  return { length: TAU * sum / a, r };
+}
+/** Has an outline or a path curves in it, which a solid made from it follows with flat steps? */
+export const hasCurve = (e) => (e.type === 'poly' ? e.pts.some((p) => p.b) : e.type !== 'line');
+/**
+ * An outline as its curves give it (drawing units) → {area, perimeter, turn, inner, outer}, or null: not one trueProfile knows. Moved
+ * inward by d, corners mitered, it holds area − perimeter·d + turn·d²: an arc adds half the angle it turns by, a corner the tangent of
+ * half its angle. That holds up to d = inner and, outward, up to outer: the radius at which the first arc is gone. turn = null: an arc
+ * meets its neighbour at a corner, where it does not hold.
+ */
+export function curveOutline(e) {
+  const p = trueProfile(e);
+  if (!p) return null;
+  if (e.type !== 'poly') { const { length, r } = oval(e); return { area: p.area, perimeter: length, turn: Math.PI, inner: r, outer: Infinity }; }
+  const sides = sidesOf(e, true), way = Math.sign(sides.reduce((s, x) => s + 2 * x.half + x.corner, 0));   // of ±2π: which way round it runs
+  const turn = arcAtCorner(sides) ? null : sides.reduce((s, x) => s + x.half + Math.tan(x.corner / 2), 0) * way;
+  return { area: p.area, perimeter: entityArea({ ...e, closed: true }).perimeter, turn, inner: tightest(sides, way), outer: tightest(sides, -way) };
+}
+/**
+ * A sweep's path as its curves give it (drawing units) → {length, left, right}: how long it is, and the smallest radius it bends by to
+ * each side. null: not known, or an arc in it meets its neighbour at a corner.
+ */
+export function curvePath(e) {
+  if (e.ext) return null;
+  if (e.type === 'line') return { length: Math.hypot(e.x2 - e.x1, e.y2 - e.y1), left: Infinity, right: Infinity };
+  if (e.type === 'arc') return { length: prims(e, null).reduce((s, q) => s + q.r * (q.a1 - q.a0), 0), left: e.r, right: Infinity };
+  if (e.type !== 'poly') { const { length, r } = oval(e); return { length, left: r, right: Infinity }; }
+  const sides = sidesOf(e, e.closed);
+  return arcAtCorner(sides) ? null : { length: entityArea(e).perimeter, left: tightest(sides, 1), right: tightest(sides, -1) };
+}
 
 /** One solid: a ring (meters, [x, y]) on the plane z = z0, pushed up by h (down when negative). → instance id. */
 export function makePrism(model, ring, z0, h, name = 'Extrusion', circle = false) {

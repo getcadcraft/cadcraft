@@ -198,7 +198,7 @@ for (const [kind, reopen] of [
   assert.deepEqual(solids(again), states[3], `${kind}: saved and opened again`);
   assert.match(await h.said('BOX', '0,0', '1e10,10', '10'), TOO_LARGE, `${kind}: a new oversize solid is still refused`);
   assert.deepEqual(solids(d), states[3]);
-  assert.match(await h.said('BOX', '0,0', '10,10', '0.0001'), /height must not be zero/, `${kind}: another refusal says its own reason`);
+  assert.match(await h.said('BOX', '0,0', '10,10', '0.0001'), /Too small: .*more than 0\.001 drawing units/, `${kind}: another refusal says its own reason`);
   h.eng.escape();
   assert.deepEqual(solids(d), states[3]);
 }

@@ -22,14 +22,32 @@
  */
 
 import { mmul } from './m3d/vec.js';   // MW.1528
-import { outline2d, trueProfile, makePrism, makeBox, makeCylinder, makeWedge, solidsOf, STYLES } from './model3d.js';
+import { outline2d, trueProfile, curveOutline, curvePath, hasCurve, makePrism, makeBox, makeCylinder, makeWedge, solidsOf, STYLES } from './model3d.js';
 import { t } from './i18n.js';
-import { makeTapered, makeRevolved, makeSwept } from './shapes3d.js';
+import { makeTapered, makeRevolved, makeSwept, leanVolume, keepVolume } from './shapes3d.js';
 import * as G from './geom.js';
 import { installSolid } from './solid-cmd.js';
 import { hooks as boundaryCutHooks } from './boundarycut.js';
 
 const fmt = (n) => (Math.abs(n) < 1e-10 ? '0' : Number(n.toFixed(4)).toString());
+/**
+ * A size or a volume of a solid, for the history: four decimals; a small one its first four digits instead, not 0; a large one
+ * no decimals past its 13th digit: they are noise, from turning the drawing's units into the meters a solid is kept in and back.
+ */
+const num = (v) => {
+  const a = Math.abs(v);
+  if (!(a > 0)) return '0';
+  if (a < 0.1) return v.toFixed(Math.min(100, 3 - Math.floor(Math.log10(a)))).replace(/\.?0+$/, '');
+  const whole = Math.floor(Math.log10(a)) + 1;   // digits before the point: up to 15 are kept
+  return String(Number(whole > 15 ? v.toPrecision(15) : v.toFixed(Math.min(4, Math.max(0, 13 - whole)))));
+};
+const LEAST = 1e-6;   // meters: model3d.js and shapes3d.js make nothing this thin, or thinner
+/** Is a size (meters) too small for a solid? Says the least that is not, in drawing units. */
+function tooSmall(c, k, ...sizes) {
+  if (sizes.every((v) => Math.abs(v) > LEAST)) return false;
+  c.print(t('cmd3d.too_small', { min: num(LEAST / k) }));
+  return true;
+}
 const in3d = (c) => !!c.host.ws3d?.active;
 
 /** The 3D tab, opened when needed (null in a host without one). */
@@ -39,10 +57,11 @@ async function need3d(c) {
   c.print(t('cmd3d.needs_3d_tab_which'));
   return null;
 }
-function volumeText(m3, iids) {
+/** curved: those made from a curve. One whose true volume is not known has it as flat steps only, and the sum does not claim it then. */
+function volumeText(m3, iids, curved = []) {
   const k = m3.k, s = solidsOf(m3).filter((x) => iids.includes(x.iid));
   const v = s.reduce((a, x) => a + (x.volume || 0), 0) / (k * k * k);
-  return t(s.some((x) => x.curve) ? 'cmd3d.volume.curve' : 'cmd3d.volume', { n: v, v: fmt(v) });
+  return t(s.some((x) => x.curve) && !s.some((x) => !x.curve && curved.includes(x.iid)) ? 'cmd3d.volume.curve' : 'cmd3d.volume', { n: Number(num(v)), v: num(v) });
 }
 
 import { stylesOf, findStyle, userKey, setCurrent } from './vstyles.js';
@@ -55,6 +74,7 @@ export function install3d(def, opt, lookup) {
       if (v && typeof v === 'object' && v.option) return v;
       if (v === null || v === undefined) return null;
       if (Math.abs(v) < 1e-9) { c.print(t('cmd3d.height_must_not_zero')); continue; }
+      if (tooSmall(c, c.doc.model3d.k, v * c.doc.model3d.k)) continue;
       return v;
     }
   }
@@ -99,7 +119,7 @@ export function install3d(def, opt, lookup) {
       const e = c.doc.get(id);
       if (!e) continue;
       const o = outline2d(e);
-      if (o.error) c.print(o.error); else shapes.push({ id, ring: o.pts, circle: e.type === 'circle' });
+      if (o.error) c.print(o.error); else shapes.push({ id, ring: o.pts, circle: e.type === 'circle', e });
     }
     if (!shapes.length) { c.print(t('cmd3d.extrude.nothing_extrude_pick_closed')); return; }
     if (!c.doc.inModel) { c.print(t('cmd3d.extrude.extrude_works_model_model')); return; }
@@ -111,7 +131,7 @@ export function install3d(def, opt, lookup) {
       if (v === null) return;
       if (typeof v === 'object' && v.option === 'T') {   // 0.4 C13: a taper angle (degrees, + = narrower at the top)
         const a = await c.number(t('cmd.extrude.taper', { cur: fmt(taper) }), { default: taper });
-        if (Number.isFinite(a) && Math.abs(a) < 89.5) { taper = a; c.print(t('cmd.extrude.taper.set', { a: fmt(a) })); } else if (a !== null && a !== undefined) c.print(t('cmd.shape3d.taper.range'));
+        if (Number.isFinite(a) && Math.abs(a) < 89.5) { taper = a; c.print(t(a > 0 ? 'cmd.extrude.taper.set' : a < 0 ? 'cmd.extrude.taper.wider' : 'cmd.extrude.taper.straight', { a: fmt(a) })); } else if (a !== null && a !== undefined) c.print(t('cmd.shape3d.taper.range'));
         continue;
       }
       if (typeof v === 'object' && v.option === 'P') { await sweepShapes(c, shapes, del); return; }   // 0.4 C13: along a path
@@ -119,18 +139,23 @@ export function install3d(def, opt, lookup) {
       h = v; break;
     }
     const m3 = c.doc.model3d, k = m3.k;
-    const made = [], failed = [];
+    const made = [], failed = [], lean = taper * Math.PI / 180;
     c.doc.change('EXTRUDE', () => {
       m3.change('Extrude', (m) => {
         for (const s of shapes) {
           const ring = s.ring.map(([x, y]) => [x * k, y * k]);
-          try { made.push({ id: s.id, iid: taper ? makeTapered(m, ring, 0, h * k, taper * Math.PI / 180) : makePrism(m, ring, 0, h * k, 'Extrusion', s.circle) }); } catch (err) { failed.push(err.message); }
+          const curved = hasCurve(s.e) && !(s.circle && !taper);   // a circle straight up keeps its circles, and its volume with them
+          const o = curved && curveOutline(s.e), v = o ? leanVolume(o, h, lean) * k ** 3 : 0;   // 0: not known
+          let iid;
+          try { iid = taper ? makeTapered(m, ring, 0, h * k, lean, undefined, v) : makePrism(m, ring, 0, h * k, 'Extrusion', s.circle); } catch (err) { failed.push(err.message); continue; }
+          if (v && !taper) keepVolume(m, iid, v);
+          made.push({ id: s.id, iid, curved });
         }
       });
       if (del) for (const s of made) c.doc.remove(s.id);
     });
     for (const f of [...new Set(failed)]) c.print(f);
-    if (made.length) c.print([t('cmd3d.extrude.made', { n: made.length, h: fmt(h), vol: volumeText(m3, made.map((s) => s.iid)) }), del ? t('cmd3d.extrude.deleted_2d') : '', in3d(c) ? '' : t('cmd3d.open_3d_tab', { n: made.length })].filter(Boolean).join(' '));
+    if (made.length) c.print([t('cmd3d.extrude.made', { n: made.length, h: num(h), vol: volumeText(m3, made.map((s) => s.iid), made.filter((s) => s.curved).map((s) => s.iid)) }), del ? t('cmd3d.extrude.deleted_2d') : '', in3d(c) ? '' : t('cmd3d.open_3d_tab', { n: made.length })].filter(Boolean).join(' '));
   }, { help: t('cmd3d.extrude.extrude_closed_2d_objects') });
 
   // ---- 0.4 C13: SWEEP (and EXTRUDE Path), REVOLVE — shapes3d.js ----
@@ -151,7 +176,7 @@ export function install3d(def, opt, lookup) {
   /** A path from a 2D object: its points (arcs in 7.5° steps) and whether it closes. */
   function pathOf(e) {
     if (!e || !['line', 'poly', 'arc', 'circle', 'ellipse'].includes(e.type)) return null;
-    if (e.type === 'circle' || e.type === 'ellipse') { const o = outline2d(e); return o.error ? null : { pts: o.pts, closed: !o.error && !(e.type === 'ellipse' && Math.abs(e.t1 - e.t0) < 2 * Math.PI - 1e-6) }; }
+    if (e.type === 'circle' || e.type === 'ellipse') { const o = outline2d(e); return o.error ? null : { pts: o.pts, closed: true }; }   // outline2d takes a whole ellipse only
     const pts = [];
     const push = (x, y) => { const l = pts[pts.length - 1]; if (!l || Math.hypot(l[0] - x, l[1] - y) > 1e-9) pts.push([x, y]); };
     for (const q of G.prims(e, null)) {
@@ -168,7 +193,7 @@ export function install3d(def, opt, lookup) {
       const pick = await c.entity(t('cmd.sweep.path'), { none: true });
       if (!pick) return;
       path = pathOf(c.doc.get(pick.id));
-      if (path) { pid = pick.id; break; }
+      if (path) { pid = pick.id; path.e = c.doc.get(pid); break; }
       c.print(t('cmd.sweep.notpath'));
     }
     const m3 = c.doc.model3d, k = m3.k;
@@ -177,13 +202,16 @@ export function install3d(def, opt, lookup) {
       m3.change('Sweep', (m) => {
         for (const s of shapes) {
           if (s.id === pid) continue;
-          try { made.push({ id: s.id, iid: makeSwept(m, s.ring.map(([x, y]) => [x * k, y * k]), path.pts.map(([x, y]) => [x * k, y * k]), path.closed) }); } catch (err) { failed.push(err.message); }
+          // the middle of the profile runs along the path: its area × the path's length, round the bends and at mitered corners too
+          const curved = hasCurve(s.e) || hasCurve(path.e), area = curved && trueProfile(s.e)?.area, along = area && curvePath(path.e);
+          const curve = along ? { v: area * along.length * k ** 3, left: along.left * k, right: along.right * k } : null;
+          try { made.push({ id: s.id, curved, iid: makeSwept(m, s.ring.map(([x, y]) => [x * k, y * k]), path.pts.map(([x, y]) => [x * k, y * k]), path.closed, undefined, curve) }); } catch (err) { failed.push(err.message); }
         }
       });
       if (del) for (const s of made) c.doc.remove(s.id);
     });
     for (const f of [...new Set(failed)]) c.print(f);
-    if (made.length) c.print(t('cmd.sweep.done', { n: made.length, volume: volumeText(m3, made.map((s) => s.iid)) }) + (in3d(c) ? '' : ' ' + t('cmd.shape3d.see')));
+    if (made.length) c.print(t('cmd.sweep.done', { n: made.length, volume: volumeText(m3, made.map((s) => s.iid), made.filter((s) => s.curved).map((s) => s.iid)) }) + (in3d(c) ? '' : ' ' + t('cmd.shape3d.see')));
   }
   def('SWEEP', [], async (c) => {
     const shapes = await closedShapes(c, t('cmd.sweep.select'));
@@ -237,6 +265,8 @@ export function install3d(def, opt, lookup) {
     c.preview(null);
     if (!b) return null;
     if (Math.abs(b.x - a.x) < 1e-9 || Math.abs(b.y - a.y) < 1e-9) { c.print(t('cmd3d.revolve.base_has_no_area')); return null; }
+    const k = c.doc.model3d.k;
+    if (tooSmall(c, k, b.x * k - a.x * k, b.y * k - a.y * k)) return null;
     return { a, b, z0: Number.isFinite(a.z) ? a.z : 0, ring: [[a.x, a.y], [b.x, a.y], [b.x, b.y], [a.x, b.y]] };
   }
   def('BOX', [], async (c) => {
@@ -246,7 +276,7 @@ export function install3d(def, opt, lookup) {
     if (h === null) return;
     const m3 = c.doc.model3d, k = m3.k;
     const iid = m3.change('Box', (m) => makeBox(m, [base.a.x * k, base.a.y * k], [base.b.x * k, base.b.y * k], base.z0 * k, h * k));
-    c.print([t('cmd3d.box.made', { x: fmt(Math.abs(base.b.x - base.a.x)), y: fmt(Math.abs(base.b.y - base.a.y)), z: fmt(Math.abs(h)), vol: volumeText(m3, [iid]) }), in3d(c) ? '' : t('cmd3d.open_3d_tab', { n: 1 })].filter(Boolean).join(' '));
+    c.print([t('cmd3d.box.made', { x: num(Math.abs(base.b.x - base.a.x)), y: num(Math.abs(base.b.y - base.a.y)), z: num(Math.abs(h)), vol: volumeText(m3, [iid]) }), in3d(c) ? '' : t('cmd3d.open_3d_tab', { n: 1 })].filter(Boolean).join(' '));
   }, { help: t('cmd3d.box.box_two_corners_height') });
 
   def('WEDGE', ['WE'], async (c) => {
@@ -266,6 +296,7 @@ export function install3d(def, opt, lookup) {
     const r = await c.distance(t('cmd3d.cylinder.specify_base_radius'), { base: ctr });
     c.preview(null);
     if (!(r > 0)) { if (r !== null && r !== undefined) c.print(t('cmd3d.cylinder.radius_must_more_than')); return; }
+    if (tooSmall(c, c.doc.model3d.k, r * c.doc.model3d.k)) return;
     const z0 = Number.isFinite(ctr.z) ? ctr.z : 0;
     const ring = [];
     for (let i = 0; i < 48; i++) ring.push([ctr.x + r * Math.cos((i / 48) * Math.PI * 2), ctr.y + r * Math.sin((i / 48) * Math.PI * 2)]);
@@ -273,7 +304,7 @@ export function install3d(def, opt, lookup) {
     if (h === null) return;
     const m3 = c.doc.model3d, k = m3.k;
     const iid = m3.change('Cylinder', (m) => makeCylinder(m, [ctr.x * k, ctr.y * k], r * k, z0 * k, h * k));
-    c.print([t('cmd3d.cylinder.made', { r: fmt(r), h: fmt(Math.abs(h)), vol: volumeText(m3, [iid]) }), in3d(c) ? '' : t('cmd3d.open_3d_tab', { n: 1 })].filter(Boolean).join(' '));
+    c.print([t('cmd3d.cylinder.made', { r: num(r), h: num(Math.abs(h)), vol: volumeText(m3, [iid]) }), in3d(c) ? '' : t('cmd3d.open_3d_tab', { n: 1 })].filter(Boolean).join(' '));
   }, { help: t('cmd3d.cylinder.cylinder_centre_radius_height') });
 
   def('PRESSPULL', [], async (c) => {

@@ -175,7 +175,7 @@ section('EXTRUDE, BOX, WEDGE, CYLINDER (typed)');
   await type('EXT', '10');
   const exact = (800 + Math.PI * 100) * 10;
   ok(solids(doc).length === 1 && solids(doc)[0].closed, 'EXTRUDE of a closed polyline with arcs → closed solid');
-  ok(rel(vol(doc), M3.outline2d(doc.all()[0]).area * 10) < 1e-9 && rel(vol(doc), exact) < 0.005, 'its volume matches the outline (arcs at 48 a turn), within 0.5% of the exact slot', vol(doc) + ' vs ' + exact);
+  ok(rel(vol(doc), exact) < 1e-9 && solids(doc)[0].faces === 52, 'its volume is the exact slot\'s, not that of the flat steps it is drawn with (arcs at 48 a turn)', vol(doc) + ' vs ' + exact + ', faces ' + solids(doc)[0].faces);
   const bb = solids(doc)[0].bbox, k = doc.model3d.k;
   ok(near(bb.min[0] / k, -10, 1e-6) && near(bb.max[0] / k, 50, 1e-6) && near(bb.max[2] / k, 10, 1e-9), 'the arcs bulge the right way (from −10 to 50 along X)', JSON.stringify(bb));
 }

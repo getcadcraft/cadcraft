@@ -25,6 +25,8 @@ Closed polylines (arcs included), rectangles, polygons, circles and ellipses ext
 
 At the height prompt, `T` (Taper angle) asks for an angle in degrees: the sides lean in by it, so the top is smaller (a negative angle makes it larger); an angle too steep for the shape is refused. `P` (Path) sweeps the shapes along a path instead (see below).
 
+The solid is drawn with flat steps where the shape has arcs or is a circle or an ellipse, but the volume in the history is worked out from the curves, with a taper too, and the history says "from the true curves". The same goes for {{cmd:SWEEP}}. The volume of the flat steps is given instead, without those words, for a taper of a shape where an arc meets the next side at a corner, for a path with such a corner, and for a solid that runs into itself (a path that bends tighter than the shape is wide, or a taper that closes a narrow part).
+
 ## Revolve and sweep
 
 - {{cmd:REVOLVE}} (`REV`, or {{ui:More}} › {{ui:Revolve about an axis}}): select closed shapes, press {{key:Enter}}, then click the two ends of the axis (or type `X` or `Y` for the drawing's axis through 0,0), then type an angle or press {{key:Enter}} for all the way round. The shape turns about the axis and stands up out of the ground: draw half a vase's outline beside a line, revolve it about the line. The shape may touch the axis but not cross it. A full turn has 48 steps.
@@ -41,6 +43,8 @@ At the height prompt, `T` (Taper angle) asks for an angle in degrees: the sides 
 - {{cmd:BOX}}: click or type two corners, then a height.
 - {{cmd:CYLINDER}} (`CYL`): the center, the radius, then a height. Cylinders and extruded circles have 48 sides, shaded smooth.
 - {{cmd:WEDGE}} (`WE`): two corners and a height. It is full height at the first corner and slopes to nothing at the other.
+
+Each size must be more than a thousandth of a millimeter (0.001 in a drawing in millimeters). A smaller one is refused, and the history says the least that works in the drawing's units.
 
 On the 3D tab a click lands on the face or edge under the cursor, else on the ground, so a box can stand on another solid.
 
