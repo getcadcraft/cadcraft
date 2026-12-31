@@ -83,5 +83,5 @@ def('VP3DTAB', ['VPUSE3DTAB'], async (c) => {
   if (!vp) { c.print(vps.length ? t('vp3d.tab.select') : t('vp3d.novp')); return; }
   if (!tabView(c.host, doc)) { c.print(t('vp3d.tab.none')); return; }
   if (!useTabView(doc, c.host, vp.id)) { c.print(t('props.err.vplocked')); return; }
-  c.print(t('vp3d.tab.done'));
+  c.print(t(normView(doc.get(vp.id).view) === 'plan' ? 'vp3d.tab.plan' : 'vp3d.tab.done'));   // straight down is the plan, which leaves CadCraft's own solids out
 }, { noRepeat: true, helpKey: 'vp3d.help' });

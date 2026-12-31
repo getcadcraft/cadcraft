@@ -18141,6 +18141,7 @@
   "vp3d.tab.select": "Select one viewport first.",
   "vp3d.tab.none": "There is no 3D view yet: open the 3D tab once, or save a 3D view.",
   "vp3d.tab.done": "The viewport now looks in the direction of the 3D tab.",
+  "vp3d.tab.plan": "The 3D tab looks straight down, so the viewport shows the plan: the flat drawing. A plan does not show CadCraft's own solids. To see them, turn the view on the 3D tab and type VP3DTAB again, or type VP3D and pick another view.",
   "vpshow.prompt": "Pick a hidden object to show again (drawn pale), All for every one, Enter when done",
   "vpshow.opt.all": "All",
   "vpshow.none": "This viewport hides no objects.",

@@ -5534,7 +5534,7 @@ def('NAMEDVIEW', ['NV', 'VIEWS'], async (c) => {
 }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.nv.help' });
 
 def('UNDO', ['U'], async (c) => { if (c.doc.undoStack[c.doc.undoStack.length - 1]?.wall) { c.print(c.doc.undoStack[c.doc.undoStack.length - 1].wall); return; } const l = c.doc.undo(); c.print(l ? 'Undid ' + l : t('cmd.undo.nothing_undo')); }, { noRepeat: true, helpKey: 'cmd.undo.undo_last_command' });
-def('REDO', [], async (c) => { const l = c.doc.redo(); c.print(l ? 'Redid ' + l : t('cmd.redo.nothing_redo')); }, { noRepeat: true, helpKey: 'cmd.redo.redo_what_was_undone' });
+def('REDO', [], async (c) => { const l = c.doc.redo(); c.print(l ? 'Redid ' + l : t('cmd.redo.nothing_redo')); }, { noRepeat: true, noSquash: true, helpKey: 'cmd.redo.redo_what_was_undone' });   // noSquash: the step put back keeps the name of the command that made it
 def('LAYER', ['LA', 'DDLMODES', 'LAYERPALETTE', 'CLASSICLAYER'], async (c) => { if (c.host.layerManager) await c.host.layerManager(); else c.host.showLayers?.(); }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.layer.manager' });   // 0.9.1: the Layer manager dialog
 def('LAYERPANEL', [], async (c) => { c.host.showLayers?.(); }, { noRepeat: true, keepSelection: true, helpKey: 'cmd.layer.show_layers_panel' });
 def('NEW', [], async (c) => { await c.host.newDrawing?.(); }, { noRepeat: true, helpKey: 'cmd.new.start_new_drawing' });
