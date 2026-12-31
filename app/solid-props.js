@@ -155,8 +155,11 @@ export function solidProps(doc, iids) {
 // ---------------------------------------------------------------------------
 // Words
 
+/** A volume as the making commands write it, without the noise past its 13th digit; a small one has four digits of its own, not 0.0001. */
+const volumeNum = (v) => (v > 0 && v < 0.1 ? String(Number(v.toPrecision(4))) : num(Number(v.toPrecision(13))));
+const cubic = (key, v) => t(key, { n: Number(volumeNum(v)), v: volumeNum(v) });
 const volumeWords = (p) => (p.volume === null ? t(p.group ? 'massprop.solid.group' : 'massprop.solid.open')
-  : t(p.curve ? 'cmd3d.volume.curve' : 'massprop.solid.flat', { n: p.volume, v: num(p.volume) }));
+  : cubic(p.curve ? 'cmd3d.volume.curve' : 'massprop.solid.flat', p.volume));
 const centroidWords = ([x, y, z], len) => t('massprop.solid.centroid', { x: len(x), y: len(y), z: len(z) });
 
 /** The lines under a solid: where its centre and its box are. */
@@ -179,7 +182,7 @@ export function solidReport(doc, iids) {
   const whole = all.filter((p) => p.centroid);
   if (whole.length > 1) {
     const v = whole.reduce((sum, p) => sum + p.volume, 0);
-    out.push(t('massprop.solid.together', { n: whole.length, vol: t('cmd3d.volume', { n: v, v: num(v) }) }));
+    out.push(t('massprop.solid.together', { n: whole.length, vol: cubic('cmd3d.volume', v) }));
     out.push('  ' + centroidWords([0, 1, 2].map((i) => whole.reduce((sum, p) => sum + p.volume * p.centroid[i], 0) / v), num));
   }
   return out;

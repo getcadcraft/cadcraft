@@ -232,7 +232,7 @@ await test('only the volume is known from the curves: the rest says it is of the
   }
 });
 
-await test('a swept arc says its volume is of its flat faces, and matches what SWEEP said', async () => {
+await test('a swept arc has the volume SWEEP said, and says of which it is', async () => {
   const h = drawing();
   await h.type('REC', '-2,-2', '@4,4', 'ARC', '0,0', '30,10', '60,0');
   const [rect, arc] = h.doc.all();
@@ -240,10 +240,10 @@ await test('a swept arc says its volume is of its flat faces, and matches what S
   h.log.length = 0;
   await h.type('SWEEP');
   h.eng.resolve({ id: arc.id, point: { x: 0, y: 0 } }); await h.wait();
-  const made = h.log.join(' ').match(/([\d.]+) cubic drawing units/);
+  const made = h.log.join(' ').match(/([\d.]+) cubic drawing units(, from the true curves)?/);
   assert.ok(made, h.log.join(' | '));
   const line = (await h.says('LIST', 'ALL', '')).find((l) => /3D solid/.test(l));
-  assert.ok(line.endsWith(`: ${made[1]} cubic drawing units, of its flat faces`), line);
+  assert.ok(line.endsWith(`: ${made[1]} cubic drawing units${made[2] || ', of its flat faces'}`), line);
 });
 
 await test('several solids: each one, then all together', async () => {
@@ -272,6 +272,14 @@ await test('moved, turned upside down and mirrored: the figures follow', async (
   said = await h.says('LIST', 'ALL', '');
   near(figures(said, 'Centroid'), [-110, -10, -4]);
   assert.match(said[1], /: 3600 cubic/);
+});
+
+await test('small and very large volumes: no digits lost, no noise', async () => {
+  for (const [units, side, h0, want] of [['meters', '0.05', '0.05', '0.000125'], ['', '10000', '10000', '1000000000000'], ['', '1', '1', '1']]) {
+    const h = drawing({ units });
+    await h.type('BOX', '0,0', `@${side},${side}`, h0);
+    assert.equal((await h.says('MASSPROP', 'ALL', '', 'N'))[3], `  Volume: ${want} cubic drawing unit${want === '1' ? '' : 's'}, of its flat faces`);
+  }
 });
 
 await test('drawing units: inches, and lengths as LIST writes them', async () => {
