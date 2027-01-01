@@ -1376,7 +1376,7 @@ async function squareFromCorner(c) {
     if (a.option === 'A') { angled = true; continue; }
     break;
   }
-  const ua = activeUcs(c.doc)?.ang || 0;   // the sides follow the UCS (m-2451)
+  const ua = (activeUcs(c.doc)?.ang || 0) + rectModes(c).turn;   // the sides follow the UCS (m-2451), turned by RECTANG's Rotation
   const toward = (p, side) => {
     const [w, h] = p ? spans(a, p, ua) : [side, side], x = w < 0 ? -side : side, y = h < 0 ? -side : side;
     return rect(a, { x: a.x + x * Math.cos(ua) - y * Math.sin(ua), y: a.y + x * Math.sin(ua) + y * Math.cos(ua) }, ua);

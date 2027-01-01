@@ -54,7 +54,12 @@ Aliases: `A`.
 
 Aliases: `REC`, `RECTANGLE`. A closed polyline.
 
-- `Specify first corner point [Fill/3Point/Square]`, `Specify other corner point`. Type `@width,height` for the second corner.
+- `Specify first corner point [Chamfer/Fill/FIllet/3Point/Square/Width]`, `Specify other corner point [Area/Dimensions/Rotation]`. Type `@width,height` for the second corner.
+- `C` (Chamfer) and `FI` (FIllet): cut off or round all four corners. Type the two distances or the radius; `0` turns it off. Corners that do not fit are left square, and the command line says so.
+- `W` (Width): the width of the line.
+- `D` (Dimensions): type the length and the width, then click the side it goes to. `A` (Area): type the area and one of the two sides; the other side is worked out, and the rectangle goes to the right and up. With cut or round corners, what is left has that area.
+- `R` (Rotation): the angle of the first side.
+- Chamfer, FIllet, Width and Rotation stay on for the next rectangles until you change them or restart CadCraft. The command says which are on.
 - `F` (Fill): None, Solid, Hatch, Brick or Timber. The rectangle comes with that fill as its own ({{cmd:SHAPEFILL}}), in one undo step.
 - `3P` (3Point): the first corner, a second point that gives the length and the angle of the first side, then a point on the other side that gives the width. The rectangle can be at any angle. For walls the same choice is on {{cmd:WALLRECT}} (it runs {{cmd:WALLROT}}).
 - `S` (Square; in the lab): `Specify first corner of square [Fill/Angle]`, `Specify other corner or side length [Angle]`. The side is the larger of the two distances, across or up, and the square goes toward the pointer. Type a number for the side length. With `A` (Angle) the first side runs from the corner to the second point (its length is the side), and the square lies to the left of that direction.
