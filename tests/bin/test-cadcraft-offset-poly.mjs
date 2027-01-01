@@ -62,7 +62,17 @@ same(made(poly('0,10 0,0 4,0 4,10', false), 1, -5, 5), ['open -1,10 -1,-1 5,-1 5
 same(made(poly('0,0 20,0 20,10 5,10 5,-5 0,-5'), 1, 15, 5), ['-1,-6 -1,1 19,1 19,9 6,9 6,-6'], 'an outline that crosses itself gets the same copy as before');
 {
   const both = Ed.offsetBoth(neck, 2); same([both.ok, both.entities.length], [true, 3], 'OFFSET Both: the outside and the two inside pieces');
-  same(Ed.offsetBoth(box, 4).ok, false, 'OFFSET Both: one side is not possible');
+  const one = Ed.offsetBoth(box, 4); same([one.ok, one.entities.length, one.short], [true, 1, true], 'OFFSET Both with no room inside: the outside copy, and the command says the other is not possible');
+}
+
+// a side picked close to an arc: between the arc and its chords is still inside
+{
+  const B = Math.SQRT2 - 1, rounded = poly(`90,0b${B} 100,10 100,50b${B} 90,60 10,60b${B} 0,50 0,10b${B} 10,0`), wide = (e) => { const x = e.pts.map((p) => p.x); return Math.round(Math.max(...x) - Math.min(...x)); };
+  same(Ed.offsetBoth(rounded, 2).entities.map(wide), [104, 96], 'OFFSET Both of an outline that starts with an arc: one inside, one outside');
+  const disc = poly('10000,0b1 -10000,0'), q = { x: 9997.477166, y: 174.506613 }, r = (e) => Math.round(Math.max(...e.pts.map((p, i, l) => (p.b ? Math.hypot(l[(i + 1) % l.length].x - p.x, l[(i + 1) % l.length].y - p.y) / 2 * (1 + p.b * p.b) / (2 * Math.abs(p.b)) : 0))));
+  same(Ed.offsetAll(disc, 20, q).map(r), [9980], 'a point just inside a large arc gives the inside copy');
+  const four = poly('90,0b.4142 100,10 100,50b.4142 90,60 10,60b.4142 0,50 0,10b.4142 10,0');
+  same([{ x: 50, y: -9 }, { x: 50, y: 30 }].map((s) => Ed.offsetAll(four, 2, s).map((e) => e.pts.length)), [[8], [8]], 'bulges rounded to four decimals: no tiny extra pieces');
 }
 
 /** The command, typed. */

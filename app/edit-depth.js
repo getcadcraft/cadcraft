@@ -164,9 +164,10 @@ export function offsetBoth(e, d, gapType = 0, cap = 'none') {
   const nl = Math.hypot(n.x, n.y) || 1, h = 1e-4 * Math.max(1, d);
   const sa = { x: m.x + n.x / nl * h, y: m.y + n.y / nl * h }, sb = { x: m.x - n.x / nl * h, y: m.y - n.y / nl * h };
   const As = offsetAll(e, d, sa, gapType), Bs = offsetAll(e, d, sb, gapType);
-  if (!As.length || !Bs.length) return { ok: false, entities: [], why: 'far' };
+  const short = !As.length || !Bs.length;   // no room on one side: a polyline gets the other copy, and the command says so
+  if (short && (e.type !== 'poly' || (!As.length && !Bs.length))) return { ok: false, entities: [], why: 'far' };
   const closedObj = e.type === 'circle' || (e.type === 'poly' && e.closed);
-  if (cap === 'none' || closedObj) return { ok: true, entities: [...As, ...Bs], capsIgnored: closedObj && cap !== 'none' };
+  if (cap === 'none' || closedObj) return { ok: true, entities: [...As, ...Bs], short, capsIgnored: closedObj && cap !== 'none' };
   // a cap stands square on the object's own end: where a copy was cut short of it (or fell apart), the plain copy carries the cap
   const reach = (list, q) => {
     const whole = offsetGap(e, d, q, gapType);
@@ -175,6 +176,7 @@ export function offsetBoth(e, d, gapType = 0, cap = 'none') {
     return x && dist(x[0], w[0]) < tol && dist(x[x.length - 1], w[w.length - 1]) < tol ? list[0] : whole;
   };
   const A = reach(As, sa), B = reach(Bs, sb);
+  if (!A || !B) return { ok: false, entities: [], why: 'far' };
   const a = asPoints(A), b = asPoints(B), na = a.length, nb = b.length;
   // end tangents of the object itself, from the first copy's own segments (same directions as the object's)
   const tEnd = tangentAt(a[na - 2], a[na - 1], a[na - 2].b, true), tStart = tangentAt(a[0], a[1], a[0].b, false);

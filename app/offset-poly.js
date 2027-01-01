@@ -12,7 +12,7 @@
  * chain what is left. A corner that is cut off (gapType 2) is worked out as an arc and drawn as its chord, so a neighbour that swallows part of it is met. A polyline that crosses or touches itself has no one side, and with more than LIMIT segments this takes long (the work grows
  * with the square of the count): both get the plain copy, as does one whose pieces do not close.
  */
-import { TAU, dist, normAngle, polyPrims, primPoint, primParam, primLength, primBounds, distToPrim, intersect, pointInPoly, offsetEntity } from './geom.js';
+import { TAU, dist, normAngle, polyPrims, primPoint, primParam, primLength, primBounds, distToPrim, intersect, offsetEntity } from './geom.js';
 
 export const LIMIT = 2000;
 const ends = (p) => (p.k === 'A' && p.rev ? [primPoint(p, 1), primPoint(p, 0)] : [primPoint(p, 0), primPoint(p, 1)]);
@@ -27,7 +27,7 @@ const segmentsOf = (e, tiny) => polyPrims(e).filter((p) => primLength(p) > tiny)
 const meet = (a, b, pad) => a.minX <= b.maxX + pad && a.maxX >= b.minX - pad && a.minY <= b.maxY + pad && a.maxY >= b.minY - pad;
 const around = (q) => ({ minX: q.x, maxX: q.x, minY: q.y, maxY: q.y });
 
-/** The outline as points close enough to tell inside from outside. */
+/** The outline as points close enough to tell which way round it goes. */
 function flat(ps) {
   const out = [];
   for (const p of ps) { const n = p.k === 'L' ? 1 : Math.max(4, Math.ceil((p.a1 - p.a0) / TAU * 180)); for (let i = 0; i < n; i++) out.push(primPoint(p, p.rev ? 1 - i / n : i / n)); }
@@ -35,8 +35,26 @@ function flat(ps) {
 }
 /** Twice the area the points go round, positive when they go counterclockwise. */
 const turning = (f) => { let a = 0; for (let i = 0; i < f.length; i++) a += cross(f[i], f[(i + 1) % f.length]); return a; };
+/** Is q inside these primitives, one closed outline? Arcs count as arcs: as chords, a point just inside one would be outside. */
+function within(q, ps) {
+  let inside = false, y = ends(ps[ps.length - 1])[1].y;
+  // one rising or falling piece from y to `to`, at x(q.y): each starts on the y where the last one stopped, so none is missed or counted twice
+  const pass = (to, x) => { if ((y > q.y) !== (to > q.y) && q.x < x()) inside = !inside; y = to; };
+  for (const p of ps) {
+    const to = ends(p)[1].y;
+    if (p.k === 'L') { const from = y; pass(to, () => (to === from ? p.x1 : p.x1 + (p.x2 - p.x1) * (q.y - from) / (to - from))); continue; }
+    const turns = [];   // where the arc is at its highest or lowest
+    for (let k = Math.ceil((p.a0 / Math.PI) - 0.5); (k + 0.5) * Math.PI < p.a1; k++) if ((k + 0.5) * Math.PI > p.a0) turns.push((k + 0.5) * Math.PI);
+    const stops = [p.a0, ...turns, p.a1]; if (p.rev) stops.reverse();
+    for (let i = 1; i < stops.length; i++) {
+      const right = Math.cos((stops[i - 1] + stops[i]) / 2) > 0 ? 1 : -1;
+      pass(i === stops.length - 1 ? to : p.cy + p.r * Math.sign(Math.sin(stops[i])), () => p.cx + right * Math.sqrt(Math.max(0, p.r * p.r - (q.y - p.cy) ** 2)));
+    }
+  }
+  return inside;
+}
 export function sideOf(e, q, ps = polyPrims(e)) {
-  if (e.closed) { const f = flat(ps), a = turning(f); if (Math.abs(a) > 0) return pointInPoly(q, f) === a > 0 ? 1 : -1; }
+  if (e.closed) { const a = turning(flat(ps)); if (Math.abs(a) > 0) return within(q, ps) === a > 0 ? 1 : -1; }
   let best = 0, bd = Infinity;
   ps.forEach((p, i) => { const k = distToPrim(p, q); if (k < bd - 1e-12) { bd = k; best = i; } });
   const p = ps[best], near = primPoint(p, primParam(p, q)), [, end] = ends(p), next = ps[best + 1];
@@ -48,17 +66,20 @@ export function sideOf(e, q, ps = polyPrims(e)) {
   return (dist(q, { x: p.cx, y: p.cy }) < p.r) === !p.rev ? 1 : -1;
 }
 
-/** Is the plain copy a parallel curve: no point nearer than d, every arc the arc d away, and no crossing of its own? */
-function isParallel(R, src, boxes, d, tol) {
-  const ps = polyPrims(R);
+/** Is the plain copy a parallel curve: no point nearer than d, every arc and line d away from its own (`from`: a line may be longer than that, to a
+ *  sharp corner), and no crossing of its own? Bulges rounded to four
+ *  decimals turn a smooth corner by a few ten-thousandths, and the plain copy is as far off: that is no fault. */
+function isParallel(R, src, boxes, d, tol, from) {
+  const ps = polyPrims(R), off = Math.max(tol, d * 3e-4);
   for (const p of ps) {
     if (primLength(p) < tol) return false;
     for (const t of [0, 0.25, 0.5, 0.75, 1]) {
       const q = primPoint(p, t);
-      if (nearer(q, src, boxes, d - tol)) return false;
-      if (p.k === 'A' && !nearer(q, src, boxes, d + tol)) return false;
+      if (nearer(q, src, boxes, d - off)) return false;
+      if ((p.k === 'A' || !from) && !nearer(q, src, boxes, d + off)) return false;
     }
   }
+  if (from && (from.length !== ps.length || from.some((p, i) => p.k === 'L' && ends(ps[i]).some((q) => Math.abs(cross(heading(p), { x: q.x - p.x1, y: q.y - p.y1 })) > d + off)))) return false;
   return !crosses(ps, tol);
 }
 /** Each pair of primitives whose boxes meet: test(i, j), until it says true. → did it? */
@@ -115,7 +136,7 @@ function near0(e, d, side, gapType, plain, tol) {
   const h = Math.max(1e-4 * Math.min(d, primLength(p0)), tol);
   const at = { x: m.x - u.y * sgn * h, y: m.y + u.x * sgn * h }, R = plain(at, e, gapType), rounded = gapType === 2 ? plain(at, e, 1) : R;
   const ahead = () => { const r = polyPrims(offsetEntity(e, d, at)); return all.every((p, i) => p.k !== 'L' || (r[i].x2 - r[i].x1) * (p.x2 - p.x1) + (r[i].y2 - r[i].y1) * (p.y2 - p.y1) >= 0); };   // a segment that runs backwards is one the distance swallowed
-  const made = (R && ahead() && isParallel(rounded, src, boxes, d, tol * 10) ? null : parallels(e, src, boxes, d, sgn, gapType, tol)) || (R ? [R] : []);
+  const made = (R && ahead() && isParallel(rounded, src, boxes, d, tol * 10, gapType === 0 ? all : null) ? null : parallels(e, src, boxes, d, sgn, gapType, tol)) || (R ? [R] : []);
   if (had.made.size > 3) had.made.clear();
   had.made.set(key, made);
   return fresh(made);
@@ -161,8 +182,7 @@ function parallels(e, src, boxes, d, sgn, gapType, tol) {
   }
   const inWedge = (q) => wedges.some((w) => { let s = 0; for (let i = 0; i < 4; i++) { const a = w[i], b = w[(i + 1) % 4], L = dist(a, b); if (L < tol) continue; const k = cross({ x: b.x - a.x, y: b.y - a.y }, { x: q.x - a.x, y: q.y - a.y }) / L; if (Math.abs(k) < tol * 10 || (s && Math.sign(k) !== s)) return false; s = Math.sign(k); } return s !== 0; });
   const sliver = tol * 20, near = sliver * 3;   // a piece shorter than sliver is a cut found twice; ends nearer than near are one point
-  const outline = e.closed ? flat(src) : null, within = outline && turning(outline) > 0 === sgn > 0;
-  const beyond = (q) => outline && pointInPoly(q, outline) !== within;   // an extended corner long enough to come out on the other side
+  const inner = e.closed && turning(flat(src)) > 0 === sgn > 0, beyond = (q) => e.closed && within(q, src) !== inner;   // an extended corner long enough to come out on the other side
   let parts = [];
   raw.forEach(({ p, far }, i) => {
     const L = primLength(p), ts = [0];

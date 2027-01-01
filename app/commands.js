@@ -2859,6 +2859,7 @@ def('OFFSET', ['O'], async (c) => {
     if (both) {
       const r = offsetBoth(e, d, c.engine.offsetGapType | 0, c.engine.offsetCap || 'none');
       if (!r.ok) { c.print(t(r.why === 'far' ? 'cmd.offset.cannot_offset_far' : 'cmd.offset.cannot_offset_object')); continue; }
+      if (r.short) c.print(t('cmd.offset.cannot_offset_far'));   // on the one side
       if (r.capsIgnored && !c.engine.offsetCapSaid) { c.print(t('cmd.offset.caps_closed')); c.engine.offsetCapSaid = true; }
       c.doc.change('OFFSET', () => { for (const o of r.entities) { const n = { ...o }; delete n.id; c.doc.add(n); } });
       continue;
