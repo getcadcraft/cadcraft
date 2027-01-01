@@ -7,8 +7,8 @@
  *   SOLID  first, second and third point → fourth point (Enter: a triangle) → the next third and fourth point, on the last edge, until Enter
  *
  * A donut is a closed polyline of two half circles with a width, as drawings keep one. A solid is the filled area a SOLID of a DWG or DXF
- * file becomes here (a solid hatch with its corners in `sol`), and is saved as a SOLID. Its corners go criss-cross, 1-2 and below it 3-4, or
- * all the way round: either way gives the area without a crossing. FILL off shows both as outlines.
+ * file becomes here (a solid hatch with its corners in `sol`), and is saved as a SOLID. Points 1 and 2 are one side; 3 and 4 may come in
+ * either order, 3-4 below 1-2 or all the way round, and give the same area. FILL off shows both as outlines.
  */
 import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
@@ -57,10 +57,11 @@ commandRegistry.add('SOLID', ['SO'], async (c) => {
   for (;;) {
     const show = (...p) => { const s = solidOf(p); return s ? [s] : [line(p[0], p[p.length - 1])]; };
     c.preview((cur) => show(a, b, cur));
-    const p = await c.point(t('solid.third'), { none: true });
+    const p = await c.point(t('solid.third'), { base: b, none: true });
     if (!p) return;
     c.preview((cur) => show(a, b, p, cur));
-    const q = await c.point(t('solid.fourth'), { none: true });
+    let q = await c.point(t('solid.fourth'), { base: p, none: true });
+    if (q && [a, b, p].some((v) => Math.hypot(v.x - q.x, v.y - q.y) <= 1e-9 * Math.hypot(a.x - b.x, a.y - b.y))) q = null;   // back on a corner: three corners
     const s = solidOf(q ? [a, b, p, q] : [a, b, p]);
     if (s) c.add(own(c, s)); else c.print(t('solid.flat'));
     [a, b] = q ? [p, q] : [b, p];   // the next area starts on the last edge
