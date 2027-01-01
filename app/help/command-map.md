@@ -16,7 +16,7 @@ The few that are not the same, or not built:
 - {{cmd:TABLE}}, {{cmd:XREF}}, {{cmd:SPLINE}} and {{cmd:WBLOCK}} are built.
 - A routine's own commands (AutoLISP `C:NAME`) show up after you load it with {{cmd:APPLOAD}}; they are not listed here.
 
-## All commands (546)
+## All commands (548)
 
 | Command | Short names | What it does |
 |---|---|---|
@@ -176,6 +176,7 @@ The few that are not the same, or not built:
 | `DIVIDE` | `DIV` | DIVIDE (DIV): marks that cut a line, arc, circle, polyline, spline or ellipse into equal parts. Points, or with Block a block at each mark. |
 | `DOCUMENTS` | `DOCS` | Open the Documents panel: check drawings out and in, revisions, release states and approval for a project folder |
 | `DOCXIN` |  | DOCXIN: bring a text document (.docx) into the drawing: its text, tables and pictures. |
+| `DONUT` | `DO`, `DOUGHNUT` | Draw filled rings, or filled dots with an inside diameter of 0. |
 | `DOOR` | `DR` | Put a door in a wall. The side you click is the side it swings to. |
 | `DRAWORDER` |  | Change the draw order: bring objects to the front, send them to the back, or put them above or under other objects. |
 | `DUPLICATE` | `DUP` | A copy that moves with the pointer: click to put it down (Ctrl+D) |
@@ -451,6 +452,7 @@ The few that are not the same, or not built:
 | `SHXFONTS` | `SHX` | Give CadCraft SHX fonts from a folder or files, so text styles that name them draw in them (list, remove, reverse) |
 | `SKETCHFIX` | `SKF` | Draw freehand strokes; each becomes a clean line, circle, arc, rectangle or polyline, squared and joined to the others. |
 | `SKETCHLIVE` | `SKL` | Sketch with a pen: each stroke becomes a precise line, circle, arc or rectangle as you lift the pen, snapped to the drawing, with its size to type over. |
+| `SOLID` | `SO` | Draw filled areas of three or four corners. |
 | `SOLIDEDIT` |  | SOLIDEDIT: edit the faces and edges of a solid |
 | `SPLINE` | `SPL` | Draw a spline through points (or with a control polygon), or turn a polyline into one |
 | `SPLINEDIT` | `SPE` | Edit a spline: fit points, control points and weights, open or close it, reverse it, or convert it to a polyline |

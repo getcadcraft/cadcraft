@@ -18,8 +18,8 @@ const own = (c, e) => ({ layer: c.doc.current.layer, color: c.doc.current.color,
 
 /** The donut round `p`: inside and outside diameter in either order. */
 export function donutAt(p, inside, outside) {
-  const r = (inside + outside) / 4;
-  return { type: 'poly', closed: true, pts: [{ x: p.x - r, y: p.y, b: 1 }, { x: p.x + r, y: p.y, b: 1 }], w: Math.abs(outside - inside) / 2 };
+  const r = (inside + outside) / 4, w = Math.abs(outside - inside) / 2;
+  return { type: 'poly', closed: true, pts: [{ x: p.x - r, y: p.y, b: 1 }, { x: p.x + r, y: p.y, b: 1 }], ...(w > 0 ? { w } : {}) };
 }
 
 /** The filled area of three or four points, or null when they are all on one line. */
