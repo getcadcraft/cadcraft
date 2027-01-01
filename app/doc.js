@@ -532,7 +532,12 @@ export class Doc {
     else if (op.solids) this.solids = v;   // setSolids: the kept objects of other programs (BOUNDARYCUT)
     else if (op.units) this.meta.units = v;   // model3d.js setUnits: the units and the 3D model's scale, one step
     else if (op.meta) Object.assign(this.meta, v);   // setMeta: the length format (units.js)
-    else if (op.dimCurrent) this.current.dim = { ...v };   // MW.240: the current dimension settings, changed by a standards fix
+    else if (op.dimCurrent) {                         // dimstyles.js setLive: which dimension style is current, and its settings
+      const from = forward ? op.before : op.after, dim = op.other ? { ...v } : { ...this.current.dim };
+      // not another style: only what this step changed, so a setting typed since (DIMSCALE) stays
+      if (!op.other) for (const k of new Set([...Object.keys(from), ...Object.keys(v)])) if (from[k] !== v[k]) { if (v[k] === undefined) delete dim[k]; else dim[k] = v[k]; }
+      this.current.dim = dim; this.current.dimstyle = op.names[forward ? 1 : 0];
+    }
     else if (op.views) this.views = v;               // setViews: named views
     else if (op.layerState) {                         // setLayerState / setLayer: the layer table and current layer
       const list = this.liveHook ? layersSince((forward ? op.before : op.after).list, v.list, this.layers) : v.list;
