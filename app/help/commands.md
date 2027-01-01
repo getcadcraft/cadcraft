@@ -552,7 +552,7 @@ Aliases: `LEN`. `Select an object to measure [DElta/Percent/Total/DYnamic]`: a p
 
 ### JOIN
 
-Aliases: `J`. `Select objects to join`. Lines, arcs and open polylines that meet end to end become polylines (closed when the chain closes); lines on one line become one line; arcs of one circle become one arc or the circle. The history says how many objects joined and how many did not.
+Aliases: `J`. `Select objects to join`. Lines, arcs and open polylines that meet end to end become polylines (closed when the chain closes); lines on one line become one line; arcs of one circle become one arc or the circle. A joined polyline takes the layer, color, linetype and lineweight of the first object, and each part keeps the width it had. The history says how many objects joined and how many did not.
 
 ### MATCHPROP
 

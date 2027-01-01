@@ -1675,6 +1675,28 @@ function trimClosedPoly(e, ts, tp) {
   return [subEntity(open, hi, lo + n)].filter(Boolean);
 }
 
+/** The widths a polyline was drawn with (sw / ew on the vertex a segment starts from) as the drawing keeps them: none, one `w` for all, or each segment's own. */
+export function segmentWidths(pts, closed) {
+  const segs = closed ? pts : pts.slice(0, -1);
+  if (!segs.some((p) => p.sw > 0 || p.ew > 0)) return { pts: pts.map(({ sw, ew, ...p }) => p) };
+  const w = segs[0].sw;
+  if (segs.every((p) => p.sw === w && p.ew === w)) return { pts: pts.map(({ sw, ew, ...p }) => p), w };
+  return { pts: pts.map((p) => ({ ...p, sw: p.sw || 0, ew: p.ew || 0 })) };
+}
+/** The widths of the part ta…tb (0…1) of polyline e's segment that starts at vertex p. null = the segments have no widths of their own. */
+const partWidths = (e, p, ta = 0, tb = 1) => {
+  if (!e.pts.some((v) => v.sw !== undefined || v.ew !== undefined)) return null;
+  const a = p.sw ?? e.w ?? 0, b = p.ew ?? e.w ?? 0;
+  return { sw: ta ? a + (b - a) * ta : a, ew: tb === 1 ? b : a + (b - a) * tb };
+};
+/** Polyline e's end segment i made longer or shorter at one end, f times what it was: a taper goes on at the same rate, down to nothing. `pts` is changed. */
+const taperOn = (e, pts, i, atStart, f) => {
+  const was = partWidths(e, e.pts[i]);
+  if (!was || was.sw === was.ew || !Number.isFinite(f)) return;
+  if (atStart) pts[i] = { ...pts[i], sw: Math.max(0, was.ew + (was.sw - was.ew) * f), ew: was.ew };
+  else { const end = Math.max(0, was.sw + (was.ew - was.sw) * f); pts[i] = { ...pts[i], sw: was.sw, ew: end }; pts[i + 1] = { ...pts[i + 1], sw: end, ew: end }; }
+};
+
 /** The piece of a line / arc / open poly between parameters t0 < t1. */
 export function subEntity(e, t0, t1) {
   if (t1 - t0 < (UNBOUNDED.has(e.type) ? 1e-15 : 1e-9)) return null;
@@ -1709,8 +1731,9 @@ export function subEntity(e, t0, t1) {
   const partBulge = (i, ta, tb) => { const b = e.pts[i].b || 0; return Math.abs(b) < 1e-12 ? 0 : Math.tan(Math.atan(b) * (tb - ta)); };
   for (let i = i0; i <= i1; i++) {
     const ta = i === i0 ? t0 - i : 0, tb = i === i1 ? t1 - i : 1;
-    pts.push({ ...at(i, ta), b: partBulge(i, ta, tb) });
-    if (i === i1) pts.push({ ...at(i, tb), b: 0 });
+    const from = e.pts[i], wide = from.sw !== undefined || from.ew !== undefined ? partWidths(e, from, ta, tb) : null;
+    pts.push({ ...at(i, ta), b: partBulge(i, ta, tb), ...wide });
+    if (i === i1) pts.push({ ...at(i, tb), b: 0, ...(wide ? { sw: wide.ew, ew: wide.ew } : {}) });
   }
   return { ...e, closed: false, pts };
 }
@@ -1897,6 +1920,7 @@ export function extendEntity(e, boundaries, pick, blocks, { edgeExtend = false }
     if (!tmp) return null;
     const pts = e.pts.map((v) => ({ ...v }));
     if (atStart) { pts[0].x = tmp.x2; pts[0].y = tmp.y2; } else { pts[n - 1].x = tmp.x2; pts[n - 1].y = tmp.y2; }
+    taperOn(e, pts, atStart ? 0 : n - 2, atStart, dist(p, { x: tmp.x2, y: tmp.y2 }) / dist(p, q));
     return { ...e, pts };
   }
   return null;
@@ -2105,13 +2129,15 @@ export function lengthenEntity(e, pick, { delta = 0, dAngle = null } = {}) {
 function pieceVerts(e) {
   if (e.type === 'line') return [{ x: e.x1, y: e.y1, b: 0 }, { x: e.x2, y: e.y2, b: 0 }];
   if (e.type === 'arc') { const c = { x: e.cx, y: e.cy }, sw = normAngle(e.a1 - e.a0) || TAU; return [{ ...polar(c, e.a0, e.r), b: Math.tan(sw / 4) }, { ...polar(c, e.a1, e.r), b: 0 }]; }
-  if (e.type === 'poly' && !e.closed && e.pts.length >= 2) return e.pts.map((p) => ({ x: p.x, y: p.y, b: p.b || 0 }));
+  if (e.type === 'poly' && !e.closed && e.pts.length >= 2) return e.pts.map((p) => ({ x: p.x, y: p.y, b: p.b || 0, sw: p.sw ?? e.w ?? 0, ew: p.ew ?? e.w ?? 0 }));
   return null;
 }
+/** What a joined polyline takes from its first piece besides layer and color: linetype and its scale, lineweight, transparency, thickness, and from a polyline its height. */
+const looks = (e) => Object.fromEntries(['lt', 'lts', 'lw', 'tr', 'th', ...(e.type === 'poly' ? ['z', 'lgen'] : [])].filter((k) => e[k] !== undefined && e[k] !== null).map((k) => [k, e[k]]));
 /** The same run of vertices travelled the other way. */
 function reverseVerts(v) {
   const n = v.length, out = [];
-  for (let i = n - 1; i >= 0; i--) out.push({ x: v[i].x, y: v[i].y, b: i > 0 ? -(v[i - 1].b || 0) : 0 });
+  for (let i = n - 1; i >= 0; i--) out.push({ x: v[i].x, y: v[i].y, b: i > 0 ? -(v[i - 1].b || 0) : 0, sw: v[Math.max(i - 1, 0)].ew, ew: v[Math.max(i - 1, 0)].sw });
   return out;
 }
 
@@ -2151,7 +2177,7 @@ export function joinEntities(ents, tol = null) {
       const last = merged[merged.length - 1];
       if (merged.length > 1 && last[1] - TAU >= merged[0][0] - 1e-9) { merged[0] = [last[0] - TAU, Math.max(merged[0][1], last[1] - TAU)]; merged.pop(); }
       const whole = merged.length === 1 && merged[0][1] - merged[0][0] >= TAU - 1e-9;
-      if (whole) return { results: [{ from: list.map((e) => e.id), to: { type: 'circle', layer: a.layer, ...colorFields(a), cx: a.cx, cy: a.cy, r: a.r } }], left };
+      if (whole) return { results: [{ from: list.map((e) => e.id), to: { type: 'circle', layer: a.layer, ...colorFields(a), ...looks(a), cx: a.cx, cy: a.cy, r: a.r } }], left };
       let best = null;
       merged.forEach((m, k) => {
         const nx = merged[(k + 1) % merged.length], gap = (k + 1 < merged.length ? nx[0] : nx[0] + TAU) - m[1];
@@ -2186,7 +2212,7 @@ export function joinEntities(ents, tol = null) {
     const closed = chain.length > 2 && near(chain[0], chain[chain.length - 1]);
     if (closed) chain.pop();
     const src = start.e;
-    results.push({ from, to: { type: 'poly', layer: src.layer, ...colorFields(src), closed, pts: chain.map((q) => ({ x: q.x, y: q.y, b: q.b || 0 })) } });
+    results.push({ from, to: { type: 'poly', layer: src.layer, ...colorFields(src), ...looks(src), closed, ...segmentWidths(chain.map((q) => ({ x: q.x, y: q.y, b: q.b || 0, sw: q.sw || 0, ew: q.ew || 0 })), closed) } });
   }
   return { results, left };
 }
@@ -2393,7 +2419,8 @@ function cutTarget(t, T, keep, e = t.e) {
     const a = Math.atan2(T.y - p.cy, T.x - p.cx);
     const a0 = end === 'start' ? a : p.a0, a1 = end === 'end' ? a : p.a1;
     pts[i].b = Math.tan(normAngle(a1 - a0) / 4) * (p.rev ? -1 : 1);
-  }
+    taperOn(e, pts, i, atStart, normAngle(a1 - a0) / (normAngle(p.a1 - p.a0) || TAU));
+  } else taperOn(e, pts, i, atStart, dist(pts[i], pts[i + 1]) / dist(e.pts[i], e.pts[i + 1]));
   return { e: { ...e, pts } };
 }
 
@@ -2436,8 +2463,10 @@ function sharedVertex(A, B) {
 
 /** Replace vertex k of a polyline by the corner points a (bulge b toward the next) and b. */
 function spliceCorner(e, k, a, bulge, b) {
-  const pts = e.pts.map((v) => ({ ...v }));
-  pts.splice(k, 1, { x: a.x, y: a.y, b: bulge }, { x: b.x, y: b.y, b: pts[k].b || 0 });
+  const pts = e.pts.map((v) => ({ ...v })), n = pts.length, i = (k - 1 + n) % n, p = e.pts[i], x = e.pts[k], q = e.pts[(k + 1) % n];
+  const into = partWidths(e, p, 0, dist(p, a) / (dist(p, x) || 1)), on = partWidths(e, x, dist(x, b) / (dist(x, q) || 1));   // the corner piece goes from the width where one segment now ends to the one where the other begins
+  Object.assign(pts[i], into);
+  pts.splice(k, 1, { x: a.x, y: a.y, b: bulge, ...(into ? { sw: into.ew, ew: on.sw } : {}) }, { x: b.x, y: b.y, b: pts[k].b || 0, ...on });
   return { ...e, pts: dedupe(pts, e.closed) };
 }
 
@@ -2446,7 +2475,7 @@ function dedupe(pts, closed) {
   const out = [];
   for (const v of pts) {
     const last = out[out.length - 1];
-    if (last && dist(last, v) <= 1e-9) { last.b = v.b || 0; continue; }
+    if (last && dist(last, v) <= 1e-9) { last.b = v.b || 0; for (const k of ['sw', 'ew']) if (v[k] === undefined) delete last[k]; else last[k] = v[k]; continue; }
     out.push(v);
   }
   if (closed && out.length > 1 && dist(out[0], out[out.length - 1]) <= 1e-9) out.pop();
@@ -2637,7 +2666,13 @@ function unfilletPoly(e) {
   }
   if (!at.size) return { e, n: 0 };
   const pts = [];
-  v.forEach((p, k) => { if (drop.has(k)) return; pts.push(at.has(k) ? { x: at.get(k).x, y: at.get(k).y, b: 0 } : { ...p }); });
+  v.forEach((p, k) => {
+    if (drop.has(k)) return;
+    // the segment that starts here, as it was, and how far it now reaches past its two ends: a taper goes on to the corner
+    const x = at.get(k), s = x ? (k + 1) % n : k, z = (s + 1) % n, to = at.get(z), L = dist(v[s], v[z]) || 1;
+    const w = x || to ? partWidths(e, v[s], x ? -dist(x, v[s]) / L : 0, to ? 1 + dist(v[z], to) / L : 1) : null;
+    pts.push({ ...(x ? { x: x.x, y: x.y, b: 0 } : p), ...(w ? { sw: Math.max(0, w.sw), ew: Math.max(0, w.ew) } : {}) });
+  });
   return { e: { ...e, pts }, n: at.size };
 }
 
@@ -2683,9 +2718,11 @@ export function polyCorners(e, kind, spec) {
   if (!repl.size) return { e: removed ? src : e, done: 0, short, arcs, removed };
   const pts = [];
   v.forEach((p, k) => {
-    const r = repl.get(k);
-    if (r) pts.push({ x: r.a.x, y: r.a.y, b: r.bulge }, { x: r.b.x, y: r.b.y, b: p.b || 0 });
-    else pts.push({ ...p });
+    // the widths where a corner piece begins (on the segment before) and where this segment begins and ends now
+    const r = repl.get(k), nx = repl.get((k + 1) % n), pr = v[(k - 1 + n) % n], part = (u, z, at) => dist(u, at) / (dist(u, z) || 1);
+    const own = partWidths(src, p, r ? part(p, v[(k + 1) % n], r.b) : 0, nx ? part(p, v[(k + 1) % n], nx.a) : 1);
+    if (r) pts.push({ x: r.a.x, y: r.a.y, b: r.bulge, ...(own ? { sw: partWidths(src, pr, 0, part(pr, p, r.a)).ew, ew: own.sw } : {}) }, { x: r.b.x, y: r.b.y, b: p.b || 0, ...own });
+    else pts.push({ ...p, ...own });
   });
   return { e: { ...src, pts: dedupe(pts, closed) }, done: repl.size, short, arcs, removed };
 }
