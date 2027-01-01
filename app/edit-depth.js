@@ -122,7 +122,7 @@ export function offsetGap(e, d, side, gapType = 0) {
 
 /** What OFFSET makes: the copy of a line, arc or circle, and of a polyline every parallel polyline on that side (offset-poly.js). Empty = it cannot be that far. */
 export function offsetAll(e, d, side, gapType = 0) {
-  if (e.type === 'poly') return offsetPolys(e, d, side, gapType, (q) => offsetGap(e, d, q, gapType));
+  if (e.type === 'poly') return offsetPolys(e, d, side, gapType, (q, p, gap) => offsetGap(p, d, q, gap));
   const o = offsetGap(e, d, side, gapType);
   return o ? [o] : [];
 }
@@ -163,11 +163,18 @@ export function offsetBoth(e, d, gapType = 0, cap = 'none') {
   const n = p.k === 'L' ? { x: -(p.y2 - p.y1), y: p.x2 - p.x1 } : { x: m.x - p.cx, y: m.y - p.cy };
   const nl = Math.hypot(n.x, n.y) || 1, h = 1e-4 * Math.max(1, d);
   const sa = { x: m.x + n.x / nl * h, y: m.y + n.y / nl * h }, sb = { x: m.x - n.x / nl * h, y: m.y - n.y / nl * h };
-  const As = offsetAll(e, d, sa, gapType), Bs = offsetAll(e, d, sb, gapType), [A] = As, [B] = Bs;
-  if (!A || !B) return { ok: false, entities: [], why: 'far' };
+  const As = offsetAll(e, d, sa, gapType), Bs = offsetAll(e, d, sb, gapType);
+  if (!As.length || !Bs.length) return { ok: false, entities: [], why: 'far' };
   const closedObj = e.type === 'circle' || (e.type === 'poly' && e.closed);
   if (cap === 'none' || closedObj) return { ok: true, entities: [...As, ...Bs], capsIgnored: closedObj && cap !== 'none' };
-  if (As.length > 1 || Bs.length > 1) return { ok: false, entities: [], why: 'far' };   // no one outline to close with caps
+  // a cap stands square on the object's own end: where a copy was cut short of it (or fell apart), the plain copy carries the cap
+  const reach = (list, q) => {
+    const whole = offsetGap(e, d, q, gapType);
+    if (!whole || e.type !== 'poly') return list[0];
+    const w = asPoints(whole), x = list.length === 1 && !list[0].closed ? asPoints(list[0]) : null, tol = 1e-6 * Math.max(d, 1e-9);
+    return x && dist(x[0], w[0]) < tol && dist(x[x.length - 1], w[w.length - 1]) < tol ? list[0] : whole;
+  };
+  const A = reach(As, sa), B = reach(Bs, sb);
   const a = asPoints(A), b = asPoints(B), na = a.length, nb = b.length;
   // end tangents of the object itself, from the first copy's own segments (same directions as the object's)
   const tEnd = tangentAt(a[na - 2], a[na - 1], a[na - 2].b, true), tStart = tangentAt(a[0], a[1], a[0].b, false);

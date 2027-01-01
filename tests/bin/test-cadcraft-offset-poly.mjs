@@ -40,7 +40,7 @@ const made = (e, d, x, y, gap = 0) => told(copies(e, d, { x, y }, gap));
 const box = poly('0,0 10,0 10,6 0,6');
 same(made(box, 1, 5, 3), ['1,1 9,1 9,5 1,5'], 'inside a rectangle');
 same(made(box, 2, 15, 3), ['-2,-2 12,-2 12,8 -2,8'], 'outside it');
-same(made(box, 2, 15, 3, 2), ['0,-2 10,-2 12,0 12,6 10,8 0,8 -2,6 -2,0'], 'outside it, corners cut');
+same(made(box, 2, 15, 3, 2), ['-2,0 0,-2 10,-2 12,0 12,6 10,8 0,8 -2,6'], 'outside it, corners cut');
 same([made(box, 3, 5, 3), made(box, 4, 5, 3)], [[], []], 'half its width or more: nothing is that far inside');
 same(made(poly('0,0 10,0 10,2 2,2 2,10 0,10'), 1.5, 5, 1), [], 'an L narrower than twice the distance');
 const neck = poly('0,0 10,0 10,4 14,4 14,0 24,0 24,10 14,10 14,6 10,6 10,10 0,10');
@@ -105,6 +105,24 @@ const crosses = (e) => { const ps = polyPrims(e), n = ps.length; for (let i = 0;
   }
   same([wrong, several > 0, none > 0], [0, true, true], '600 random outlines, lines and arcs, inside and outside');
 }
+// an outline that crosses itself has no one inside: the copy goes to the side picked at the nearest segment, as it always did
+same(made(poly('-6,-4 6,4 6,-4 -6,4'), 0.5, -4, 0), ['-5.5,-3.066 6.5,4.934 6.5,-4.934 -5.5,3.066'], 'a crossing outline: the side picked');
+// corners cut (OFFSETGAPTYPE 2) where a neighbour swallows part of the cut
+same(made(poly('0,0 10,0 10,1 20,1', false), 2, 5, 3, 2), ['open 0,2 8.268,2 10,3 20,3'], 'a cut corner met by its neighbour');
+same(made(poly('0,0 12,0 12,12 8,12 8,4 4,4 4,10 0,10'), 2.3, -1, 5, 2), ['0,-2.3 12,-2.3 14.3,0 14.3,12 12,14.3 8,14.3 5.7,12 5.7,11.549 4,12.3 0,12.3 -2.3,10 -2.3,0'], 'cut corners over a closed bay');
+{   // map coordinates and very small shapes
+  const put = (list, dx, dy, k) => ({ type: 'poly', layer: '0', closed: true, pts: list.map(([x, y, b = 0]) => ({ x: x * k + dx, y: y * k + dy, b })) });
+  const room = [[0, 0], [10, 0], [10, 2], [7, 2], [7, 2.5], [10, 2.5], [10, 6], [0, 6]], back = (list, dx, dy, k) => told(list.map((o) => ({ ...o, pts: o.pts.map((p) => ({ x: (p.x - dx) / k, y: (p.y - dy) / k, b: p.b })) })));
+  const near = made(put(room, 0, 0, 1), 0.3, -5, 3), far = (dx, dy, k) => back(copies(put(room, dx, dy, k), 0.3 * k, { x: dx - 5 * k, y: dy + 3 * k }, 0), dx, dy, k);
+  same([near.length, far(500000, 200000, 1), far(431234.5, 5412345.25, 1), far(0, 0, 0.001), far(0, 0, 1e5)], [1, near, near, near, near], 'the same copy at map coordinates, very small and very large');
+  same(copies(put([[5.7, 4.2], [-7.1, 3, 0.6], [-10.7, -3.7, -0.2], [0.2, -8.5]], 500000, 200000, 1), 0.05, { x: 500300, y: 200000 }, 0).length, 1, 'a small distance at map coordinates');
+}
+{   // Both with an end: it stands square on the object's own ends also where a copy was cut short
+  const both = (text, cap) => told(Ed.offsetBoth(poly(text, false), 2, 0, cap).entities);
+  same(both('0,0 10,0 10,1', 'flat'), ['0,-2 12,-2 12,1 8,1 8,2 0,2'].map((t) => told([{ ...poly(t), pts: poly(t).pts.slice().reverse() }])[0]), 'Both, flat end on a short last segment');
+  same(both('0,0 10,0 10,1', 'none'), ['open 0,-2 12,-2 12,1', 'open 0,2 8.268,2'].sort(), 'Both without ends: each copy as far as it goes');
+}
+same(copies({ ...box, frame: box.pts, curve: 'fit' }, 1, { x: 5, y: 3 }, 0).map((o) => [o.frame, o.curve]), [[undefined, undefined]], 'the corners kept behind a fit curve stay with the original');
 {   // a long outline answers fast enough to follow the pointer
   const pts = Array.from({ length: 1500 }, (_, i) => { const a = i / 1500 * Math.PI * 2, r = 100 + 5 * Math.sin(a * 23); return { x: r * Math.cos(a), y: r * Math.sin(a), b: 0 }; }), e = { type: 'poly', closed: true, pts };
   copies(e, 12, { x: 0, y: 0 }, 0); const t0 = performance.now(); for (let i = 0; i < 20; i++) copies(e, 12, { x: i, y: 0 }, 0);
