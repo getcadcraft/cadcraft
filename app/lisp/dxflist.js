@@ -18,6 +18,7 @@ import { wcmatch } from './wild.js';
 import { appsFor, mergeApps } from '../xdata.js';   // ORS2.11: the -3 group
 import { plainOf, hasFormatting } from '../mtext.js';
 import { dimMeasure } from '../dims.js';
+import { dimstylePairs } from '../dwg-props.js';
 
 export const I = (n) => ({ i: n | 0 });
 const P = (x, y, z = 0) => [+x || 0, +y || 0, +z || 0];
@@ -372,4 +373,11 @@ export function blockPairs(b, firstEname) {
 }
 export const ltypePairs = (lt) => [[0, 'LTYPE'], [2, lt.name], [70, I(0)], [3, lt.description || ''], [72, I(65)], [73, I((lt.pattern || []).length)], [40, (lt.pattern || []).reduce((s, x) => s + Math.abs(x), 0)], ...(lt.pattern || []).map((x) => [49, x])];
 export const viewPairs = (v) => [[0, 'VIEW'], [2, v.name], [70, I(v.layout ? 1 : 0)], [40, v.h], [10, [v.cx, v.cy]], [41, v.w], [11, [0, 0, 1]], [12, [0, 0, 0]]];
+/** The names in a drawing's style table (doc.textStyles, doc.dimStyles): Standard first, which every drawing has. */
+export const styleNames = (map) => ['Standard', ...[...map.keys()].filter((n) => !/^standard$/i.test(n))];
+/** A text style (textstyles.js styleOf) as its STYLE record: 40 the fixed height (0 = ask), 41 the width factor, 50 the slant in radians. */
+export const stylePairs = (name, s) => [[0, 'STYLE'], [2, name], [70, I(0)], [40, s.h], [41, s.wf], [50, s.obl], [71, I(0)], [42, s.h || 2.5], [3, s.font || 'txt'], [4, s.big || '']];
+const DIM_LATER = new Set([69, 70, 49, 290]);   // 2007 and later; 70 is the record's flags here
+/** A dimension style's settings (dimstyles.js styleOf) as its DIMSTYLE record: the group codes a DXF has for the DIM variables. */
+export const dimstyleRecord = (name, st) => [...namePairs('DIMSTYLE', name), ...dimstylePairs(st).filter(([c]) => !DIM_LATER.has(c)).map(([c, v]) => [c, typeof v === 'number' && c >= 60 && !(c >= 140 && c <= 149) ? I(Math.round(v)) : v])];
 export const namePairs = (table, name) => [[0, table], [2, name], [70, I(0)]];

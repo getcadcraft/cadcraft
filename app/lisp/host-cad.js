@@ -17,9 +17,10 @@
 import { limitsOf, limitsPatch } from '../limits.js';   // 0.8 D8.2
 import { isRegistered, registerApp, registered, room, ownOf } from '../xdata.js';   // ORS2.11
 import { propsXdata } from '../dwg-props.js';
-import { toPairs, fromPairs, matchFilter, dxfType, layerPairs, blockPairs, ltypePairs, viewPairs, namePairs, I } from './dxflist.js';
+import { toPairs, fromPairs, matchFilter, dxfType, layerPairs, blockPairs, ltypePairs, viewPairs, namePairs, stylePairs, dimstyleRecord, styleNames, I } from './dxflist.js';
 import { lassoHits } from '../lasso.js';
-import { findName as findStyle } from '../textstyles.js';
+import { findName as findStyle, styleOf as textStyleOf } from '../textstyles.js';
+import { styleOf as dimStyleOf } from '../dimstyles.js';
 import { entityBounds, textLayout, snapPoints, SNAP_KINDS, distToEntity, geometricCentre } from '../geom.js';
 import { t } from '../i18n.js';
 import { vlaCall } from './vla-host.js';
@@ -734,8 +735,8 @@ export class CadHost {
       case 'BLOCK': return [...doc.blocks.values()].filter((b) => !/^\*(model|paper)_space/i.test(b.name)).map((b) => ({ name: b.name, pairs: blockPairs(b, b.entities.length ? 'b:' + b.name + ':0' : undefined) }));
       case 'LTYPE': return [{ name: 'ByBlock', pattern: [] }, { name: 'ByLayer', pattern: [] }, { name: 'Continuous', description: 'Solid line', pattern: [] }, ...doc.linetypes.values()].map((lt) => ({ name: lt.name, pairs: ltypePairs(lt) }));   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
       case 'VIEW': return (doc.views || []).map((v) => ({ name: v.name, pairs: viewPairs(v) }));
-      case 'STYLE': return [{ name: 'Standard', pairs: [...namePairs('STYLE', 'Standard'), [40, 0], [41, 1], [3, 'txt']] }];
-      case 'DIMSTYLE': return [{ name: 'Standard', pairs: namePairs('DIMSTYLE', 'Standard') }];
+      case 'STYLE': return styleNames(doc.textStyles).map((n) => ({ name: n, pairs: stylePairs(n, textStyleOf(doc, n)) }));
+      case 'DIMSTYLE': return styleNames(doc.dimStyles).map((n) => ({ name: n, pairs: dimstyleRecord(n, dimStyleOf(doc, n)) }));
       case 'APPID': return ['ACAD', 'CADCRAFT', ...registered(doc)].map((n) => ({ name: n, pairs: namePairs('APPID', n) }));
       case 'VPORT': return [{ name: '*Active', pairs: namePairs('VPORT', '*Active') }];
       case 'UCS': return (doc.ucsNamed || []).map((u) => ({ name: u.name, pairs: [...namePairs('UCS', u.name), [10, [u.x, u.y, 0]], [11, [Math.cos(u.ang), Math.sin(u.ang), 0]], [12, [-Math.sin(u.ang), Math.cos(u.ang), 0]]] }));
