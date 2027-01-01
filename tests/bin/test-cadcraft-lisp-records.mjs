@@ -71,6 +71,7 @@ const field = (table, name, code) => `(cdr (assoc ${code} (entget (tblobjname "$
   same(r.doc.textStyles.get('Kanji')?.big, 'bigfont.shx', 'with its big font');
   r = await run(`(entmake ${styleRec([2, 'ASIA'], [70, 0], [40, 9], [3, 'arial.ttf'])})`);
   same([r.text, [...r.doc.textStyles.keys()], r.doc.textStyles.get('Asia')?.h], ['nil', ['Asia'], 2], 'a style the drawing has, in other capitals: nil, and the style stays as it is');
+  same([await say(`(entmake ${styleRec([2, 'Wide'], [70, 0], [41, 20.5], [3, 'arial.ttf'])})`), await say(`(entmake ${styleRec([2, 'Down'], [70, 4], [3, 'arial.ttf'])})`)], ['nil', 'nil'], 'a width factor or a direction a style cannot have: nil');
   same(await say(`(entmake ${styleRec([2, 'a|b'], [70, 0], [3, 'arial.ttf'])})`), 'nil', 'a name that cannot be one: nil');
   r = await run(`(entmake ${ltRec([2, 'Fence'], [70, 0], [3, 'Fence __ . __'], [72, 65], [73, 4], [40, 9.0], [49, 6.0], [74, 0], [49, -1.5], [74, 0], [49, 0.0], [74, 0], [49, -1.5], [74, 0])})`);
   same(r.doc.linetypes.get('Fence'), { name: 'Fence', description: 'Fence __ . __', pattern: [6, -1.5, 0, -1.5] }, 'entmake of an LTYPE');
@@ -95,11 +96,19 @@ const field = (table, name, code) => `(cdr (assoc ${code} (entget (tblobjname "$
   [ok, doc] = await change('LAYER', 'Walls', 6, '"MYDASH"'); same([ok, layer(doc, 'Walls')[5]], ['"yes"', 'MyDash'], 'its linetype, in the drawing\'s own spelling');
   [ok, doc] = await change('LAYER', 'Walls', 6, '"NOT-HERE"'); same([ok, layer(doc, 'Walls')[5]], ['"no"', 'Continuous'], 'a linetype that is not there: nil, and nothing is changed');
   [ok, doc] = await change('LAYER', 'Walls', 370, 35); same(layer(doc, 'Walls')[6], 0.35, 'its lineweight');
+  for (const w of [5000, 36, -9]) { [ok, doc] = await change('LAYER', 'Walls', 370, w); same([ok, layer(doc, 'Walls')[6]], ['"no"', -3], 'a lineweight there is none of (' + w + '): nil'); }
+  {
+    const r = await run('(progn (setq d (entget (tblobjname "LAYER" "Paint"))) (entmod (subst (cons 62 7) (assoc 62 d) (vl-remove (assoc 420 d) d))))');
+    same([r.error, layer(r.doc, 'Paint')[0]], ['', 7], 'the true color taken out of the list: the color number counts');
+    same(layer((await run('(entmod (list (cons -1 (tblobjname "LAYER" "Paint")) (cons 290 0)))')).doc, 'Paint'), ['#336699', true, false, false, false, 'Continuous', -3], 'a list with one group changes only that');
+  }
   [ok, doc] = await change('LAYER', 'Paint', 70, 5); same(layer(doc, 'Paint').slice(2, 4), [true, true], 'frozen and locked');
   [ok, doc] = await change('LAYER', 'Walls', 70, 1); same([ok, layer(doc, 'Walls')[2]], ['"no"', false], 'the current layer cannot be frozen');
   [ok, doc] = await change('LAYER', 'Walls', 2, '"Mauer"'); same([ok, [...doc.layers.keys()], doc.all()[0].layer], ['"yes"', ['0', 'Mauer', 'Paint'], 'Mauer'], 'a new name goes to its objects too');
+  same(await say('(progn (setq e (tblobjname "LAYER" "Walls") d (entget e)) (entmod (subst (cons 2 "A") (assoc 2 d) d)) (setq d (entget e)) (entmod (subst (cons 2 "B") (assoc 2 d) d)) (setq d (entget e)) (entmod (subst (cons 62 6) (assoc 62 d) d)) (list (cdr (assoc 2 (entget e))) (cdr (assoc 62 (entget (tblobjname "LAYER" "B"))))))'), '("B" 6)', 'the entity name stays good after a rename, also a second one');
   [ok, doc] = await change('LAYER', 'Walls', 2, '"PAINT"'); same([ok, [...doc.layers.keys()]], ['"no"', ['0', 'Walls', 'Paint']], 'a name another layer has: nil');
   [ok, doc] = await change('STYLE', 'Asia', 40, '5.0'); same([ok, doc.textStyles.get('Asia')], ['"yes"', { font: 'romans.shx', h: 5, wf: 1, obl: 0, big: 'bigfont.shx' }], 'a text style\'s height; its big font stays');
+  for (const [c, v] of [[41, '20.0'], [50, '2.0'], [40, '-1.0'], [71, '2'], [70, '4'], [3, '5']]) { [ok, doc] = await change('STYLE', 'Asia', c, v); same([ok, doc.textStyles.get('Asia')], ['"no"', drawing().textStyles.get('Asia')], 'a value a style cannot have (' + c + ' . ' + v + '): nil, and nothing is changed'); }
   [ok, doc] = await change('STYLE', 'Standard', 3, '"arial.ttf"'); same([ok, doc.textStyles.get('Standard')?.font], ['"yes"', 'arial.ttf'], 'the font of Standard');
   for (const [tb, n] of [['LAYER', '0'], ['STYLE', 'Asia'], ['LTYPE', 'MyDash'], ['BLOCK', 'Chair'], ['DIMSTYLE', 'Standard']]) {
     const d = drawing(), r = await run(`(if (entmod (entget (tblobjname "${tb}" "${n}"))) "yes" "no")`, d);

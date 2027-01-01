@@ -588,8 +588,14 @@ export class CadHost {
   }
   /** A record of a table as entget shows it ('T:LAYER:Walls', from tblobjname), or null. */
   recordOf(id) {
-    const rec = tableRecordOf(id), hit = rec && this.tableList(rec.table)?.find((x) => x.name === rec.name);
-    return hit ? recordPairs(this.doc, rec, id, hit.pairs) : null;
+    const rec = this.recordAt(id);
+    return rec ? recordPairs(this.doc, rec, id, this.tableList(rec.table).find((x) => x.name === rec.name).pairs) : null;
+  }
+  /** The record a name stands for now: a layer this routine renamed keeps its entity name. → { table, name } | null */
+  recordAt(id) {
+    const first = tableRecordOf(id), names = new Set((first && this.tableList(first.table) || []).map((x) => x.name));
+    for (let rec = first, n = 0; rec && n < 100; rec = tableRecordOf(this.renamedRecords?.get('T:' + rec.table + ':' + rec.name)), n++) if (names.has(rec.name)) return rec;
+    return null;
   }
   /** ORS2.11: REGAPP → 'added' | 'exists' | { error }. */
   regapp(name) { const r = registerApp(this.doc, name); return r.error ? r : r.added ? 'added' : 'exists'; }
@@ -643,8 +649,12 @@ export class CadHost {
       this.doc.change('ENTMOD', () => this.doc.update(ins.e.id, { ...ins.e, attrs: { ...(ins.e.attrs || {}), [sub.tag]: v } }, ins.map));
       return true;
     }
-    const rec = tableRecordOf(eref.e);
-    if (rec) { const now = this.recordOf(eref.e); return now ? modRecord(this.doc, rec, pairs, now) : { error: 'not found' }; }   // i18n-ignore (an error code the LISP side turns into nil)
+    if (tableRecordOf(eref.e)) {
+      const rec = this.recordAt(eref.e), r = rec ? modRecord(this.doc, rec, pairs, this.recordOf(eref.e)) : { error: 'not found' };
+      if (!r.name) return r;
+      (this.renamedRecords ||= new Map()).set('T:' + rec.table + ':' + rec.name, 'T:' + rec.table + ':' + r.name);
+      return true;
+    }   // i18n-ignore (an error code the LISP side turns into nil)
     const f = this.find(eref.e);
     if (!f) return { error: 'not found' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
     const r = fromPairs(pairs, f.e, { layerName: (n) => ownName(this.doc.layers, n), blockName: (n) => ownName(this.doc.blocks, n), isRegistered: (n) => isRegistered(this.doc, n), styleName: (n) => findStyle(this.doc, n) });   // ORS2.11
