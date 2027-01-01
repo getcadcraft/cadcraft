@@ -21,6 +21,7 @@
 
 import { rounder } from './dxf-save-options.js';   // MW.1255
 import { TextChunks } from './chunks.js';   // PERF.26: lib/textout/chunks.js copied to cadcraft/dev/chunks.js
+import { readNames, nameModel } from './dxf-names.js';
 import { limitsFromHeader, limitsOf } from './limits.js';   // 0.8 D8.2
 import { unescapeText } from './dxf-decode.js';
 import { cleanScales } from './scales.js';
@@ -119,6 +120,7 @@ export function readDxf(text) {
     }
     pend = null;
   }
+  const fileNames = readNames(pairs);   // escapes decoded; a layer or block in other capitals on an object is the table's
 
   const out = { entities: [], layers: [], blocks: [], layouts: [], dimStyle: { ...DIM_DEFAULTS }, meta: { units: '', version: '' }, report: { read: 0, skipped: {}, paperSpace: 0, notes: [] } };
   const header = {};
@@ -279,7 +281,7 @@ export function readDxf(text) {
     };
     // dxf-model.js (copied into other apps) reads one string: a file too big for one string keeps its main drawing, and says so
     if (lengthOf(text) > V8_MAX_STRING) { fillHolders(() => null); out.report.notes.push(t('dxf.read.extras_big')); return; }
-    try { const model = readDxfModel(typeof text === 'string' ? text : partsOf(text).join('')); x = extrasFrom(model); x.classOfHandle = new Map([model.blocks || []].flat().flatMap((b) => b.entities || []).filter((e) => e.type === 'ACAD_PROXY_ENTITY').map((e) => [String(e.handle || '').toUpperCase().replace(/^0+(?=.)/, ''), e.classId])); } catch (err) { fillHolders(() => null); out.report.notes.push(String(err?.message || err)); return; }
+    try { const model = readDxfModel(typeof text === 'string' ? text : partsOf(text).join('')); nameModel(model, fileNames); x = extrasFrom(model); x.classOfHandle = new Map([model.blocks || []].flat().flatMap((b) => b.entities || []).filter((e) => e.type === 'ACAD_PROXY_ENTITY').map((e) => [String(e.handle || '').toUpperCase().replace(/^0+(?=.)/, ''), e.classId])); } catch (err) { fillHolders(() => null); out.report.notes.push(String(err?.message || err)); return; }
     for (const t of EXTRA_TYPES) delete out.report.skipped[t];
     if (x.proxies.length) {   // MW.513: other programs' objects drawn from their pictures (those without one stay listed)
       const rest = (out.report.skipped.ACAD_PROXY_ENTITY || 0) - x.proxies.length;
