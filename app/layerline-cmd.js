@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * layerline-cmd.js — -LAYER: layers by typed prompts, no window (s-3253, s-3289), so scripts and LISP can make and set them.
- *   ? list · Make (create and set current) · Set · New · ON · OFF · Color · Ltype · LWeight · Freeze · Thaw · LOck · Unlock
+ *   ? list · Make (create and set current) · Set · New · ON · OFF · Color · Ltype · LWeight · Freeze · Thaw · LOck · Unlock · Plot
  * Color, Ltype, LWeight and the switches take a list of names (commas, wildcards). Enter at the first prompt ends it. DOM-free.
  */
 import { commandRegistry } from './commands.js';
@@ -27,7 +27,7 @@ const text = async (c, key, opts = {}) => String(await c.string(t(key, opts.vars
 
 async function layerLine(c) {
   const o = (key, label) => ({ key, label: t('cmd.layerline.opt.' + label.toLowerCase()), en: label });
-  const options = [{ key: '?', label: '?' }, o('M', 'Make'), o('S', 'Set'), o('N', 'New'), o('ON', 'ON'), o('OFF', 'OFF'), o('C', 'Color'), o('L', 'Ltype'), o('LW', 'LWeight'), o('F', 'Freeze'), o('T', 'Thaw'), o('LO', 'LOck'), o('U', 'Unlock')];
+  const options = [{ key: '?', label: '?' }, o('M', 'Make'), o('S', 'Set'), o('N', 'New'), o('ON', 'ON'), o('OFF', 'OFF'), o('C', 'Color'), o('L', 'Ltype'), o('LW', 'LWeight'), o('F', 'Freeze'), o('T', 'Thaw'), o('LO', 'LOck'), o('U', 'Unlock'), o('P', 'Plot')];
   c.print(t('cmd.layerline.current', { name: c.doc.current.layer }));
   const make = (name) => {
     if (BAD_NAME.test(name) || name.length > 255) { c.print(t('cmd.layerline.badname', { name })); return null; }
@@ -59,7 +59,9 @@ async function layerLine(c) {
     } else {
       let patch = null;
       if (k === 'C') {
-        const v = parseColor(await text(c, 'cmd.layerline.color'));
+        let s = (await text(c, 'cmd.layerline.color')).replace(/^_/, '');
+        if (/^t(rue(color)?)?$/i.test(s)) s = await text(c, 'cmd.layerline.truecolor');   // as routines give one: _T, then 255,128,0
+        const v = parseColor(s);
         if (!v || v.value === null || v.value === 0) { c.print(t('cmd.layerline.badcolor')); continue; }
         patch = { color: v.value };
       } else if (k === 'L') {
@@ -72,11 +74,18 @@ async function layerLine(c) {
         const n = /^default$/i.test(want) ? -3 : Number(want);   // mm
         if (!want || (n !== -3 && !LINEWEIGHTS.includes(n))) { c.print(t('cmd.layerline.badweight')); continue; }
         patch = { lineweight: n };
+      } else if (k === 'P') {
+        const a = await c.keyword(t('cmd.layerline.plot'), { options: [o('P', 'Plot'), o('N', 'Noplot')], default: 'P' });
+        patch = { plot: (a?.option ?? 'P') !== 'N' };
       } else patch = { ON: { on: true }, OFF: { on: false }, F: { frozen: true }, T: { frozen: false }, LO: { locked: true }, U: { locked: false } }[k];
       if (!patch) continue;
       const names = await text(c, 'cmd.layerline.which', { default: c.doc.current.layer });
       for (const n of matching(c, names || c.doc.current.layer)) {
         if (patch.frozen && n === c.doc.current.layer) { c.print(t('cmd.layerline.nofreeze', { name: n })); continue; }
+        if (patch.on === false && n === c.doc.current.layer) {   // what is drawn next would not be seen: asked first, as routines expect
+          const a = await c.keyword(t('cmd.layerline.offcurrent', { name: n }), { options: [{ key: 'Y', label: t('opt.yes'), en: 'Yes' }, { key: 'N', label: t('opt.no'), en: 'No' }], default: 'N' });
+          if ((a?.option ?? 'N') !== 'Y') continue;
+        }
         c.doc.setLayer(n, patch);
       }
     }

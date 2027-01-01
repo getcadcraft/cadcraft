@@ -44,7 +44,7 @@ export function installMyTools({ root, engine, el, t, ask, print, status, lookup
     if (!p.steps.length) return false;
     for (const c of p.commands) if (!lookup(c)) { print(t('mytools.run.missing', { cmd: c, label: label || macro.slice(0, 40) })); return false; }
     for (let round = 0; round < (p.repeat ? 1000 : 1); round++) {
-      for (const s of p.steps) {
+      for (const [i, s] of p.steps.entries()) {
         if (my !== runToken) return false;   // another button started, or Esc
         if (s.kind === 'cancel') { if (engine.busy) { engine.escape(); await engine.done; } continue; }
         if (s.kind === 'toggle') { toggle(s.what); continue; }
@@ -54,8 +54,11 @@ export function installMyTools({ root, engine, el, t, ask, print, status, lookup
           await untilAnswered(engine.waiting);
           continue;
         }
+        const to = p.steps.findIndex((x, k) => k > i && x.kind !== 'send' && x.kind !== 'enter');
+        engine.ahead = () => p.steps.slice(i + 1, to < 0 ? undefined : to).map((x) => (x.kind === 'send' ? x.text : ''));   // what the button types next (purge-line.js)
         engine.text(s.kind === 'send' ? s.text : '');
         await tick();
+        engine.ahead = null;
       }
       if (!p.repeat) break;
       if (engine.busy) await engine.done;

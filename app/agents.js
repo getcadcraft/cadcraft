@@ -320,6 +320,7 @@ export async function runInput(engine, doc, host, input, { select = null, label 
   const stopCapture = capture ? capture((s) => { for (const l of String(s ?? '').split('\n')) if (printed.length < 2000) printed.push(l); }) : () => {};
   const onCmd = host.onCommand;
   host.onCommand = (name) => { if (name) cmds.push(name); if (onCmd) onCmd.call(host, name); };
+  const aheadWas = engine.ahead;
   engine.scripted = (engine.scripted || 0) + 1;   // MW.1255: commands started here are a script's (PURGE asks nothing)
   const win = watchWindows();
   try {
@@ -329,7 +330,8 @@ export async function runInput(engine, doc, host, input, { select = null, label 
     const before = snapshot(doc);
     const mark = doc.mark();
     let error = null, waiting = null;
-    const one = async (raw) => {
+    const one = async (raw, next) => {
+      engine.ahead = next;   // what comes after this answer (purge-line.js)
       const r = feed(engine, doc, host, raw);
       if (r) { error = r; return false; }
       if (!(await settle(engine, timeout, win.hit))) { error = 'The command did not finish within ' + Math.round(timeout / 1000) + ' s.'; return false; }
@@ -342,12 +344,13 @@ export async function runInput(engine, doc, host, input, { select = null, label 
       }
       return true;
     };
-    outer: for (const raw of lines) {
-      if (!typed || typeof raw !== 'string') { if (!(await one(raw))) break; continue; }
+    outer: for (const [i, raw] of lines.entries()) {
+      const after = lines.slice(i + 1, i + 4);
+      if (!typed || typeof raw !== 'string') { if (!(await one(raw, () => after))) break; continue; }
       let rest = raw;
       do {
         const [piece, more] = nextTyped(rest, engine.busy ? (engine.waiting?.opts.word ? 'word' : engine.expects) : null);
-        if (!(await one(piece))) break outer;
+        if (!(await one(piece, () => [...(more ?? '').split(' ').filter(Boolean), ...after]))) break outer;
         rest = more;
       } while (rest !== null);
     }
@@ -368,7 +371,7 @@ export async function runInput(engine, doc, host, input, { select = null, label 
     const errLine = printed.find((l) => /^Error: /.test(l));
     return { printed, commands: cmds, added, changed, removed, waiting, undo: doc.undoStack.length > mark ? doc.undoStack[doc.undoStack.length - 1].label : null, error: error || (errLine ? errLine.replace(/^Error: /, '') : null) };
   } finally {
-    win.stop(); engine.scripted--; host.onCommand = onCmd; stopCapture(); }
+    win.stop(); engine.scripted--; engine.ahead = aheadWas; host.onCommand = onCmd; stopCapture(); }
 }
 
 /**

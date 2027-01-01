@@ -7,18 +7,13 @@
 import { unused, purge } from './purge-list.js';
 import { loadWriters } from './writers.js';   // PERF.51: the DXF writer measures the sizes
 import { kindWords } from './materials-words.js';   // MW.1670
+import { sayPurged } from './purge-line.js';
 
 export function installPurgeUi({ root, el, t, doc, print, focusCommandLine }) {
   const size = (b) => t('purgeui.about', { size: b >= 1048576 ? t('purgeui.mb', { n: (b / 1048576).toFixed(1) }) : t('purgeui.kb', { n: Math.max(0.1, b / 1024).toFixed(1) }) });
 
   function run(picks, nested) {
-    const r = purge(doc, picks, { nested });
-    if (!r.removed.length) { print(t('purgeui.nothing')); return; }
-    const by = new Map();
-    for (const x of r.removed) (by.get(x.kind) || by.set(x.kind, []).get(x.kind)).push(x.name);
-    print(t('purgeui.removed', { n: r.removed.length, count: r.removed.length }));
-    for (const [kind, names] of by) print('  ' + (kind === 'material' ? kindWords() : t('purgeui.kind.' + kind.toLowerCase())) + ': ' + names.slice(0, 40).join(', ') + (names.length > 40 ? ' …' : ''));
-    if (r.freed) print(t('purgeui.again'));
+    sayPurged(print, purge(doc, picks, { nested }));
   }
 
   async function open() {

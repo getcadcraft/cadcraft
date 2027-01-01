@@ -288,7 +288,7 @@ export class CadHost {
     const E = this.engine;
     if (E.reactHook?.delivering) throw new Error(t('lisp.react.nocommand'));   // MW.789
     if (!args.length) { if (this.nested) { E.escape(); await this.nested.promise; } return true; }
-    for (const a of args) {
+    for (const [i, a] of args.entries()) {
       if (a === null || a === undefined) continue;
       if (!this.nested) {
         if (typeof a !== 'string') throw new Error(t('lisp.cmd.notname'));
@@ -300,8 +300,12 @@ export class CadHost {
           throw new Error(cmd ? t('lisp.cmd.nolisp', { name: cmd.name }) : t('lisp.cmd.unknown', { name: name.toUpperCase() }));
         }
         E.invoked = name.toUpperCase();   // as the routine wrote it: -HATCH asks on the command line (s-3259)
-        this.start(cmd);
-        await this.settle(null);
+        const before = E.ahead;
+        E.ahead = () => args.slice(i + 1);   // what this command will be answered (purge-line.js)
+        try {
+          this.start(cmd);
+          await this.settle(null);
+        } finally { E.ahead = before; }
         if (this.win?.hit()) await this.refuseWindow(this.win);
         continue;
       }

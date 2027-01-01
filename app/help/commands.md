@@ -591,7 +591,7 @@ Aliases: `P`. Moves the view by two points (`Specify base point or displacement`
 
 ### -LAYER
 
-Aliases: `-LA`. Makes and changes layers by typed prompts, with no window. See [Coordinate and distance entry](topic:coordinate-entry).
+Aliases: `-LA`. Makes and changes layers by typed prompts, with no window: `[?/Make/Set/New/ON/OFF/Color/Ltype/LWeight/Freeze/Thaw/LOck/Unlock/Plot]`, until {{key:Enter}}. Names take commas and `*`. `OFF` asks before it turns the current layer off. `Color` takes `1` to `255`, a name, `r,g,b`, or `T` and then `r,g,b`. See [Coordinate and distance entry](topic:coordinate-entry).
 
 ## Clipboard
 
@@ -1110,6 +1110,8 @@ Aliases: `PU`. Lists what nothing in the drawing uses, in groups with a tick eac
 ### -PURGE
 
 Aliases: `-PU`. Removes block definitions that nothing uses. No questions and no list. `PURGE` in a script or a toolbar macro does the same.
+
+A script, a macro or a LISP routine can say what to remove: the kind (`Blocks`, `LAyers`, `LTypes`, `textSTyles`, `Dimstyles`, `MUltileaderstyles`, `Tablestyles`, `MAterials` or `All`), the names (`*` for all), and `No`, or `Yes` to answer for each name. For example `(command "_.-PURGE" "_LA" "*" "_N")` removes the unused layers.
 
 ### DELBLOCKS
 
