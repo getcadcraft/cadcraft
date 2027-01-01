@@ -63,10 +63,25 @@ await routine('a name alone makes it current', '(command "_.STYLE" "Old")', 'Old
   let h = await typed(['-STYLE', 'Notes', 'Arial', '3', '1', '0', 'N', 'N'], true); same([h.open, style(h.doc, 'Notes')], ['', ['Arial', 3, 1, 0, true]], '-STYLE in a script');
   h.doc.undo(); same(style(h.doc, 'Notes'), null, 'one undo step');
   h = await typed(['-STYLE', 'Notes', 'Arial', '3', '20', '2', '0', 'N', 'N']); same([h.open, style(h.doc, 'Notes')], ['', ['Arial', 3, 2, 0, true]], 'a width factor of 20 is asked again');
-  h = await typed(['-STYLE', 'a/b', '', '', '', '', '', '']); same([h.open, [...h.doc.textStyles.keys()].filter((n) => !/^(Standard|Old)$/.test(n))], ['', []], 'a name that cannot be one makes nothing');
+  h = await typed(['-STYLE', 'a/b', '', '', '', '', '', '', '']); same([h.open, [...h.doc.textStyles.keys()].filter((n) => !/^(Standard|Old)$/.test(n))], ['', []], 'a name that cannot be one makes nothing');
   h = await typed(['-STYLE', 'N', 'Mine', 'F', 'Mine', 'Verdana', '']); same([h.open, style(h.doc, 'Mine')], ['', ['Verdana', 0, 1, 0, true]], 'New and Font, as before');
   h = await typed(['-STYLE', 'C', 'Old', '']); same([h.open, h.doc.current.textStyle], ['', 'Old'], 'Set current, as before');
   h = await typed(['STYLE']); same(h.windows(), 1, 'STYLE typed by a person opens its window');
+}
+
+await routine('romans without .shx asks for vertical too', '(command "_.-STYLE" "Notes" "romans" "0" "1" "0" "_N" "_N" "_N")', 'Notes', ['romans', 0, 1, 0, true]);
+await routine('and the built-in face, which stands for txt', '(command "_.-STYLE" "Notes" "" "3" "1" "0" "_N" "_N" "_N")', 'Notes', ['', 3, 1, 0, true]);
+{   // choosing a style, or Enter for every value, is no change: text with a width, slant or font of its own keeps them
+  const own = (h) => { const e = h.doc.all().find((x) => x.type === 'text'); h.doc.change('X', () => h.doc.update(e.id, { ...e, style: 'Old', font: 'Verdana', wf: 1.5, obl: 0.3 })); };
+  for (const answers of [['-STYLE', 'Old'], ['-STYLE', 'Old', '', '', '', '', '', '']]) {
+    const h = start(); own(h); h.eng.run('-STYLE'); await wait(3); for (const a of answers.slice(1)) { h.eng.text(a); await wait(3); } while (h.eng.running) { h.eng.text(''); await wait(3); }
+    const e = h.doc.all().find((x) => x.type === 'text'); same([e.font, e.wf, e.obl, h.doc.current.textStyle, h.said.some((x) => /Old/.test(x) && /current/i.test(x))], ['Verdana', 1.5, 0.3, 'Old', true], answers.length + ' answers: the text keeps its own values');
+  }
+}
+for (const wf of [0.05, 12]) {   // as some files have it
+  const h = start(); h.doc.change('X', () => h.doc.setStyle('textStyles', 'Thin', { font: 'Arial', h: 0, wf, obl: 0 }));
+  const text = '(command "_.-STYLE" "Thin") (command "_.CIRCLE" "0,0" 1)'; await Promise.race([installLisp.ctx.runHidden(h.eng, '_LISPEVAL', text, { kind: 'eval', text }), wait(1500)]);
+  same([h.doc.textStyles.get('Thin').wf, h.doc.current.textStyle, h.doc.all().some((x) => x.type === 'circle')], [wf, 'Thin', true], 'a width factor of ' + wf + ' from a file is kept, and the routine goes on');
 }
 
 console.log(`${passed} passed, ${failed} failed`);
