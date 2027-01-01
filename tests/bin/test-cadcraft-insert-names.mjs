@@ -87,6 +87,19 @@ const other = { entities: [line('WALLS'), insert('CHAIR', 'walls')], blocks: [bl
   same([r.name, blocks(doc)], ['DESK (2)', ['Chair: 0', 'Desk: 0', 'DESK (2): 0 Desk']], 'a file with a block of its own name');
 }
 
+for (const whole of ['chair.dwg', 'Chair.dwg']) {
+  const doc = new Doc(); doc.change('BLOCK', () => doc.defineBlock(block('Table', line('0'))));
+  const src = { entities: [insert('Chair'), insert('Table'), line('0')], blocks: [block('Chair', line('0')), block('Table', line('0'))], layers: [], meta: {} };
+  const { r } = bring(doc, src, { whole }, 'keep');
+  same([r.name.toLowerCase(), doc.blocks.get(r.name).entities.length], ['chair (2)', 3], whole + ' with a block of that name in it, and a clash that is kept: the whole file is placed');
+}
+for (const paste of [false, true]) {
+  const doc = new Doc(); doc.addLayer({ name: 'walls' }); doc.change('BLOCK', () => doc.defineBlock(block('chair', line('0'))));
+  const src = { entities: [line('Walls'), line('WALLS'), insert('Chair'), insert('CHAIR')], blocks: [block('Chair', line('0')), block('CHAIR', line('0'), line('0'))], layers: [{ name: 'Walls', color: 5 }, { name: 'WALLS', color: 3 }], meta: {}, units: '' };
+  if (paste) doc.change('PASTE', () => pasteClip(doc, src, 5, 0)); else bring(doc, src, { whole: 'Two.dxf' }, 'keep');
+  same([layers(doc), blocks(doc).slice(0, 3)], [['0 7', 'walls 7', 'Walls 5', 'WALLS 3'], ['chair: 0', 'Chair: 0', 'CHAIR: 0, 0']], (paste ? 'a paste' : 'a file') + ' with two spellings, and a third one here: none is merged');
+}
+
 // ---- what stays as it was ---------------------------------------------------------------------------------------------------------
 {
   const doc = here(), src = { ...other, entities: [line('Walls'), line('WALLS'), insert('Chair'), insert('CHAIR')], blocks: [block('Chair', line('0')), ...other.blocks], layers: [{ name: 'Walls', color: 5 }, { name: 'WALLS', color: 3 }] };

@@ -42,15 +42,18 @@ const key = (n) => String(n).toLowerCase();   // not upper case: that makes `Str
 /**
  * The names of this drawing (`map` = doc.layers, doc.blocks) as they are now → a function: a name of the other drawing → the name this drawing
  * has for it, which is the same one or one that differs only in capitals; null when it has none. Two names that the other drawing
- * (`theirs` = its names) itself keeps apart stay two.
+ * (`theirs` = its names) itself keeps apart stay two: then only the same spelling counts.
  */
 export function namesHere(map, theirs = null) {
-  let low = null;   // built at the first name that is not here letter by letter
+  let low = null, twice = null;   // built at the first name that is not here letter by letter; twice: what the other drawing has in two spellings
   return (name) => {
     if (map.has(name)) return name;
-    if (!low) { low = new Map(); for (const k of map.keys()) if (!low.has(key(k))) low.set(key(k), k); }
+    if (!low) {
+      low = new Map(); for (const k of map.keys()) if (!low.has(key(k))) low.set(key(k), k);
+      const seen = new Set(); twice = new Set(); for (const k of theirs?.keys() || []) { if (seen.has(key(k))) twice.add(key(k)); seen.add(key(k)); }
+    }
     const k = low.get(key(name));
-    return k === undefined || (theirs?.has(k) && theirs.has(name)) ? null : k;
+    return k === undefined || twice.has(key(name)) ? null : k;
   };
 }
 
@@ -114,7 +117,7 @@ export function applyCopy(doc, src, plan, onClash = 'rename') {
   const srcBlocks = new Map((src.blocks || []).map((b) => [b.name, b]));
   const renamed = new Map(), names = new Map();
   const keep = new Set();
-  const blockHere = namesHere(doc.blocks, srcBlocks), anyHere = namesHere(doc.blocks), used = new Map();   // used: the names given so far, by key
+  const blockHere = namesHere(doc.blocks, srcBlocks), anyHere = namesHere(doc.blocks), used = new Map(), rootHere = plan.whole ? anyHere(plan.root) : null;   // rootHere: looked up before the file's own blocks come in. used: the names given so far, by key
   const free = (name) => {
     const taken = (n) => anyHere(n) !== null || used.has(key(n));
     const by = used.get(key(name));
@@ -150,7 +153,7 @@ export function applyCopy(doc, src, plan, onClash = 'rename') {
   }
   let name = plan.root;
   if (plan.whole) {
-    if (anyHere(name) !== null && onClash === 'keep') name = anyHere(name);   // use this drawing's block of that name
+    if (rootHere !== null && onClash === 'keep') name = rootHere;   // use this drawing's block of that name
     else {
       name = free(name);
       const ents = (src.entities || []).filter((e) => e.type !== 'viewport').map(rename);
