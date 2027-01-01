@@ -1383,38 +1383,102 @@ async function squareFromCorner(c) {
   };
   const make = (p) => (angled ? edgePolygon(a, p, 4) : toward(p, Math.max(...spans(a, p, ua).map(Math.abs))));
   for (;;) {
-    c.preview((cur) => { const s = make(cur); return s ? [s] : []; });
+    c.preview((cur) => { const s = make(cur); return s ? [dressed(c, s).shape] : []; });
     const b = await c.point(t(angled ? 'cmd.rectang.square_side_end' : 'cmd.rectang.square_other'), angled
       ? { base: a, radial: true }
       : { base: a, options: [opt('A', 'Angle')], accept: (typed) => { const r = readLength(typed, c.doc.meta.lunits, c.doc.meta.units); return r.ok && r.value > 0 ? r.value : null; } });
     if (b.option === 'A') { angled = true; continue; }
     const shape = b.option === '_typed' ? toward(c.host.cursor, b.value) : make(b);
     if (!shape || dist(shape.pts[0], shape.pts[1]) < 1e-12) { c.print(t('cmd.rectang.rectangle_needs_width_height')); return; }
-    addFilledShape(c, ent(c, shape), 'RECTANG');
+    addRectangle(c, shape);
     return;
   }
+}
+
+/** How RECTANG draws: corners cut off (d1, d2) or rounded (r), line width and turn. Set by its options, kept for the next rectangles. */
+const rectModes = (c) => (c.engine.rectModes ||= { d1: 0, d2: 0, r: 0, w: 0, turn: 0 });
+/** The rectangle with those corners and that width. big = the corners do not fit: they stay square. */
+function dressed(c, shape) {
+  const m = rectModes(c), cut = m.r > 0 || m.d1 > 0 || m.d2 > 0;
+  const k = cut ? polyCorners(shape, m.r > 0 ? 'fillet' : 'chamfer', m.r > 0 ? m.r : { method: 'D', d1: m.d1, d2: m.d2 }) : null, big = !!k && k.done < 4;
+  return { shape: { ...(k && !big ? k.e : shape), ...(m.w > 0 ? { w: m.w } : {}) }, big };
+}
+function addRectangle(c, shape) {
+  const r = dressed(c, shape);
+  if (r.big) c.print(t('cmd.rectang.corners_large'));
+  addFilledShape(c, ent(c, r.shape), 'RECTANG');   // PLAN2D.6: with the fill that was set, one undo step
+}
+/** RECTANG › Chamfer, Fillet and Width. */
+async function askRectMode(c, option) {
+  const m = rectModes(c);
+  if (option === 'C') {
+    const d1 = await c.distance(t('cmd.rectang.chamfer1'), { default: m.d1 }), d2 = await c.distance(t('cmd.rectang.chamfer2'), { default: d1 });
+    Object.assign(m, { d1, d2, r: 0 });
+  } else if (option === 'FI') Object.assign(m, { r: await c.distance(t('cmd.rectang.fillet'), { default: m.r }), d1: 0, d2: 0 });
+  else m.w = await c.distance(t('cmd.rectang.width'), { default: m.w });
+}
+/** RECTANG › Area (one side is worked out, less what the corners take away) and Dimensions → { l, w }, or null. */
+async function askRectSize(c, area) {
+  const E = c.engine, m = rectModes(c), last = E.rectSize || { area: 100, l: 10, w: 10 };
+  if (!area) {
+    const l = await c.distance(t('cmd.rectang.length'), { default: last.l }), w = await c.distance(t('cmd.rectang.rwidth'), { default: last.w });
+    if (!(l > 0 && w > 0)) return null;
+    E.rectSize = { ...last, l, w };
+    return { l, w };
+  }
+  const A = await c.number(t('cmd.rectang.area'), { default: last.area });
+  if (!(A > 0)) return null;
+  const byWidth = kw(await c.keyword(t('cmd.rectang.area_by'), { options: [opt('L', 'Length'), opt('W', 'Width')], default: 'L' }), 'L') === 'W';
+  const one = await c.distance(t(byWidth ? 'cmd.rectang.rwidth' : 'cmd.rectang.length'), { default: byWidth ? last.w : last.l });
+  if (!(one > 0)) return null;
+  const fits = (loss) => { const o = (A + loss) / one, need = m.r > 0 ? 2 * m.r : m.d1 + m.d2; return Math.min(o, one) >= need - 1e-9 ? o : null; };
+  const other = fits(m.r > 0 ? (4 - Math.PI) * m.r * m.r : 2 * m.d1 * m.d2) ?? A / one;
+  E.rectSize = { area: A, l: byWidth ? other : one, w: byWidth ? one : other };
+  return { l: E.rectSize.l, w: E.rectSize.w };
 }
 
 def('RECTANG', ['REC', 'RECTANGLE'], async (c) => {
   // PLAN2D.6 / PLAN2D.7: the first corner prompt also takes Fill (as WALL does) and 3Point (length and angle, then width; fill-edit.js)
   let a;
+  const m = rectModes(c), modes = [m.r > 0 && t('cmd.rectang.mode.fillet', { v: fmtLen(c, m.r) }), (m.d1 > 0 || m.d2 > 0) && t('cmd.rectang.mode.chamfer', { v: fmtLen(c, m.d1) + ' × ' + fmtLen(c, m.d2) }), m.w > 0 && t('cmd.rectang.mode.width', { v: fmtLen(c, m.w) }), m.turn && t('cmd.rectang.mode.turn', { v: fmt(deg(normAngle(m.turn))) })].filter(Boolean);
+  if (modes.length) c.print(t('cmd.rectang.modes', { list: modes.join(', ') }));
   for (;;) {
-    a = await c.point(t('cmd.area.first'), { options: [fillOption(), rect3Option(), opt('S', 'Square')] });
+    a = await c.point(t('cmd.area.first'), { options: [opt('C', 'Chamfer'), fillOption(), opt('FI', 'FIllet'), rect3Option(), opt('S', 'Square'), opt('W', 'Width')] });
     if (a.option === 'F') { await askFillStyle(c); continue; }
+    if (a.option === 'C' || a.option === 'FI' || a.option === 'W') { await askRectMode(c, a.option); continue; }
     break;
   }
   if (a.option === 'S') return squareFromCorner(c);
   if (a.option === '3P') {
     const first = await c.point(t('cmd.area.first'));
     const shape = await rect3(c, first);
-    if (shape) addFilledShape(c, ent(c, shape), 'RECTANG');
+    if (shape) addRectangle(c, shape);
     return;
   }
   const ua = activeUcs(c.doc)?.ang || 0;   // its sides follow the UCS (m-2451)
-  c.preview((cur) => [rect(a, cur, ua)]);
-  const b = await c.point(t('cmd.rectang.specify_other_corner_point'), { base: a });
-  if (spans(a, b, ua).some((v) => Math.abs(v) < 1e-12)) { c.print(t('cmd.rectang.rectangle_needs_width_height')); return; }
-  addFilledShape(c, ent(c, rect(a, b, ua)), 'RECTANG');   // PLAN2D.6: with the fill that was set, one undo step
+  let size = null;   // Dimensions: the point only says which way it goes
+  for (;;) {
+    const ang = ua + m.turn, far = (p) => {
+      if (!size) return p;
+      const [x, y] = spans(a, p, ang), l = x < 0 ? -size.l : size.l, w = y < 0 ? -size.w : size.w;
+      return { x: a.x + l * Math.cos(ang) - w * Math.sin(ang), y: a.y + l * Math.sin(ang) + w * Math.cos(ang) };
+    };
+    c.preview((cur) => [dressed(c, rect(a, far(cur), ang)).shape]);
+    let b = await c.point(t('cmd.rectang.specify_other_corner_point'), { base: a, options: [opt('A', 'Area'), opt('D', 'Dimensions'), opt('R', 'Rotation')] });
+    if (b.option === 'R') { m.turn = await c.angle(t('cmd.rectang.turn'), { default: ang, ucs: true }) - ua; continue; }
+    if (b.option) {
+      c.preview(null);
+      const s = await askRectSize(c, b.option === 'A');
+      if (!s) { c.print(t('cmd.rectang.rectangle_needs_width_height')); continue; }
+      size = s;
+      if (b.option === 'D') continue;
+      b = polar(a, ang + Math.PI / 4, 1);   // an area is complete: it goes to the right and up
+    }
+    b = far(b);
+    if (spans(a, b, ang).some((v) => Math.abs(v) < 1e-12)) { c.print(t('cmd.rectang.rectangle_needs_width_height')); return; }
+    addRectangle(c, rect(a, b, ang));
+    return;
+  }
 }, { helpKey: 'cmd.rectang.closed_polyline_two_corners' });
 
 /** MW.225: a regular polygon on the side a → b, counterclockwise from a to b (it lies to the left of that direction); null when a = b. */
