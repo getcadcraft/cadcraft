@@ -255,7 +255,8 @@ export function chspaceEntities(ents, vp, toModel) {
 // ---------------------------------------------------------------------------
 // BLOCKREPLACE
 
-const blockKey = (doc, name) => { const u = String(name || '').trim().toUpperCase(); for (const k of doc.blocks.keys()) if (k.toUpperCase() === u) return k; return null; };
+/** The name a block has in the drawing, whatever the capitals it is asked for in; null when there is none. */
+const blockKey = (doc, name) => { const s = String(name || '').trim(), u = s.toLowerCase(); if (doc.blocks.has(s)) return s; for (const k of doc.blocks.keys()) if (k.toLowerCase() === u) return k; return null; };
 export { blockKey as findBlock };
 
 /** A reference to `to` in the place of e: same point, scale and rotation; values of the attributes both blocks have are kept. */

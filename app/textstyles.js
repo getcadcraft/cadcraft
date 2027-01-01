@@ -9,6 +9,7 @@
  * DXF writer already expects. Changing a style changes the text that uses it, in one undo step.
  */
 import { fontName } from './font.js';
+import { isShapeFont } from './shx-lib.js';
 import { withAnnotative, annoScaleOf } from './anno-scale-cad.js';   // MW.568: an annotative style
 import { mmPerDrawingUnit } from './units.js';
 
@@ -53,6 +54,7 @@ const valid = (v) => ({
   h: Number.isFinite(v.h) && v.h >= 0 ? v.h : 0,
   wf: Number.isFinite(v.wf) && v.wf >= 0.1 && v.wf <= 10 ? v.wf : 1,
   obl: Number.isFinite(v.obl) && Math.abs(v.obl) <= (85 * Math.PI) / 180 ? v.obl : 0,
+  ...(typeof v.big === 'string' && v.big ? { big: v.big.slice(0, 255) } : {}),   // the big font beside an SHX font (Asian text in older drawings): kept for the file
   ...(v.ann === true ? { ann: true } : {}),   // MW.568: absent = false, so older files read as before
 });
 const goodName = (n) => { n = String(n ?? '').trim(); return n && n.length <= 255 && !/[<>/\\":;?*|,=`]/.test(n) ? n : null; };
@@ -77,7 +79,8 @@ export function newStyle(doc, name, from = null) {
 export function modifyStyle(doc, name, patch) {
   const n = findName(doc, name);
   if (!n) return { error: 'missing' };
-  const next = valid({ ...styleOf(doc, n), ...patch });
+  const was = styleOf(doc, n), next = valid({ ...was, ...patch });
+  if (next.font !== was.font && !isShapeFont(next.font) && !('big' in patch)) delete next.big;   // only a shape font has a big font beside it
   const users = uses(doc, n);
   doc.change('STYLE', () => {
     doc.setStyle('textStyles', n, next);

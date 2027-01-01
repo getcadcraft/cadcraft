@@ -17,7 +17,7 @@
 import { limitsOf, limitsPatch } from '../limits.js';   // 0.8 D8.2
 import { isRegistered, registerApp, registered, room, ownOf } from '../xdata.js';   // ORS2.11
 import { propsXdata } from '../dwg-props.js';
-import { toPairs, fromPairs, matchFilter, dxfType, layerPairs, blockPairs, ltypePairs, viewPairs, namePairs, I } from './dxflist.js';
+import { toPairs, fromPairs, matchFilter, dxfType, layerPairs, blockPairs, ltypePairs, viewPairs, namePairs, ownName, I } from './dxflist.js';
 import { lassoHits } from '../lasso.js';
 import { matchOption } from '../optionkeys.js';
 import { findName as findStyle } from '../textstyles.js';
@@ -31,7 +31,9 @@ import { aciHex } from '../doc.js';   // MW.411: grdraw / grvecs colours
 import { getDrawVar, setDrawVar } from '../drawvars.js';   // s-3261, s-3269
 import { SYSVARS } from '../sysvar-table.js';   // s-3285
 import { watchWindows } from '../script-window.js';   // s-3253
+import { tableRecordOf, recordPairs, modRecord, makeRecord, makeLayer, firstIn } from './records.js';
 import { bookOf } from '../book-color.js';   // FX.860
+import { textStyleRecords, dimStyleRecords } from './style-records.js';
 
 /**
  * MW.411: the vectors of a grvecs list in the order given: [colour, [x y z], [x y z], colour, [x y z], [x y z] …] → [{ from, to, color }]
@@ -531,8 +533,8 @@ export class CadHost {
     if (reg) return reg.set ? reg.set(this, value) : { error: 'read-only' };
     switch (n) {
       case 'CLAYER':
-        if (typeof v !== 'string' || !doc.layers.has(v)) return { error: 'bad value' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
-        doc.setLayer(v, {}, { current: true });
+        if (typeof v !== 'string' || ownName(doc.layers, v) === null) return { error: 'bad value' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
+        doc.setLayer(ownName(doc.layers, v), {}, { current: true });
         return true;
       case 'CECOLOR': {
         const s = String(v).toUpperCase();
@@ -624,11 +626,23 @@ export class CadHost {
   entget(id, apps = []) {
     const sub = this.subOf(id);
     if (sub) return sub.pairs;
+    if (tableRecordOf(id)) return this.recordOf(id);
     const f = this.find(id);
     if (!f) return null;
     const xd = Array.isArray(apps) && apps.length ? { xdApps: apps.map(String), xdOwn: ownOf(f.e, propsXdata) } : {};
     if (f.block) return toPairs(f.e, { ename: id, owner: 'B:' + f.block.name, ...xd });
     return toPairs(f.e, { ename: id, handle: this.handle(id), space: f.space, ...xd });
+  }
+  /** A record of a table as entget shows it ('T:LAYER:Walls', from tblobjname), or null. */
+  recordOf(id) {
+    const rec = this.recordAt(id);
+    return rec ? recordPairs(this.doc, rec, id, this.tableList(rec.table).find((x) => x.name === rec.name).pairs) : null;
+  }
+  /** The record a name stands for now: a layer this routine renamed keeps its entity name. → { table, name } | null */
+  recordAt(id) {
+    const first = tableRecordOf(id), names = new Set((first && this.tableList(first.table) || []).map((x) => x.name));
+    for (let rec = first, n = 0; rec && n < 100; rec = tableRecordOf(this.renamedRecords?.get('T:' + rec.table + ':' + rec.name)), n++) if (names.has(rec.name)) return rec;
+    return null;
   }
   /** ORS2.11: REGAPP → 'added' | 'exists' | { error }. */
   regapp(name) { const r = registerApp(this.doc, name); return r.error ? r : r.added ? 'added' : 'exists'; }
@@ -682,9 +696,15 @@ export class CadHost {
       this.doc.change('ENTMOD', () => this.doc.update(ins.e.id, { ...ins.e, attrs: { ...(ins.e.attrs || {}), [sub.tag]: v } }, ins.map));
       return true;
     }
+    if (tableRecordOf(eref.e)) {
+      const rec = this.recordAt(eref.e), r = rec ? modRecord(this.doc, rec, pairs, this.recordOf(eref.e)) : { error: 'not found' };
+      if (!r.name) return r;
+      (this.renamedRecords ||= new Map()).set('T:' + rec.table + ':' + rec.name, 'T:' + rec.table + ':' + r.name);
+      return true;
+    }   // i18n-ignore (an error code the LISP side turns into nil)
     const f = this.find(eref.e);
     if (!f) return { error: 'not found' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
-    const r = fromPairs(pairs, f.e, { blockExists: (n) => this.doc.blocks.has(n), isRegistered: (n) => isRegistered(this.doc, n), styleName: (n) => findStyle(this.doc, n) });   // ORS2.11
+    const r = fromPairs(pairs, f.e, { layerName: (n) => ownName(this.doc.layers, n), blockName: (n) => ownName(this.doc.blocks, n), isRegistered: (n) => isRegistered(this.doc, n), styleName: (n) => findStyle(this.doc, n) });   // ORS2.11
     if (r.error) return r;
     if (f.block) {
       const ents = f.block.entities.slice();
@@ -703,7 +723,7 @@ export class CadHost {
       const name = pairs.find(([c]) => c === 2)?.[1];
       if (typeof name !== 'string' || !name) return { error: 'block name' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
       const b = pairs.find(([c]) => c === 10)?.[1];
-      this.making = { name, base: { x: b?.[0] || 0, y: b?.[1] || 0 }, entities: [] };
+      this.making = { name: ownName(doc.blocks, name) ?? name, base: { x: b?.[0] || 0, y: b?.[1] || 0 }, entities: [] };
       return { made: 'block' };
     }
     if (type === 'ENDBLK') {
@@ -714,14 +734,9 @@ export class CadHost {
       doc.change('ENTMAKE', () => doc.defineBlock(m));
       return { block: m.name };
     }
-    if (type === 'LAYER') {
-      const name = pairs.find(([c]) => c === 2)?.[1];
-      if (typeof name !== 'string' || !name) return { error: 'layer name' };   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
-      const col = vnum(pairs.find(([c]) => c === 62)?.[1] ?? I(7)), fl = vnum(pairs.find(([c]) => c === 70)?.[1] ?? I(0));
-      doc.setLayer(name, { color: Math.abs(col) || 7, on: col >= 0, frozen: !!(fl & 1), locked: !!(fl & 4) });
-      return { made: 'layer' };
-    }
-    const r = fromPairs(pairs, null, { layer: doc.current.layer, color: doc.current.color, textHeight: doc.current.textHeight, blockExists: (n) => doc.blocks.has(n), isRegistered: (n) => isRegistered(doc, n), styleName: (n) => findStyle(doc, n) });   // ORS2.11
+    if (type === 'LAYER') return makeLayer(doc, pairs);
+    if (type === 'STYLE' || type === 'LTYPE') return makeRecord(doc, type, pairs);
+    const r = fromPairs(pairs, null, { layer: doc.current.layer, color: doc.current.color, textHeight: doc.current.textHeight, layerName: (n) => ownName(doc.layers, n), blockName: (n) => ownName(doc.blocks, n), isRegistered: (n) => isRegistered(doc, n), styleName: (n) => findStyle(doc, n) });   // ORS2.11
     if (r.error) return r;
     if (bookOf(doc.current) && !pairs.some(([c]) => c === 62 || c === 420)) r.entity.bookColor ??= doc.current.bookColor;   // FX.860: with the current color comes its name
     if (this.making) { this.making.entities.push(r.entity); return { made: 'member' }; }
@@ -750,6 +765,8 @@ export class CadHost {
   entlast() { const id = this.lastId(); return id === null ? null : { e: id }; }
   entnext(id) {
     if (id === null || id === undefined) { const o = this.order(); return o.length ? { e: o[0] } : null; }
+    const rec = tableRecordOf(id);
+    if (rec) { const e = firstIn(this.doc, rec); return e === null ? null : { e }; }   // a block's own record: the first object in the block
     // into a block reference's attributes, then its SEQEND, then on to the next object
     const sub = this.subOf(id);
     if (sub) {
@@ -781,8 +798,8 @@ export class CadHost {
       case 'BLOCK': return [...doc.blocks.values()].filter((b) => !/^\*(model|paper)_space/i.test(b.name)).map((b) => ({ name: b.name, pairs: blockPairs(b, b.entities.length ? 'b:' + b.name + ':0' : undefined) }));
       case 'LTYPE': return [{ name: 'ByBlock', pattern: [] }, { name: 'ByLayer', pattern: [] }, { name: 'Continuous', description: 'Solid line', pattern: [] }, ...doc.linetypes.values()].map((lt) => ({ name: lt.name, pairs: ltypePairs(lt) }));   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
       case 'VIEW': return (doc.views || []).map((v) => ({ name: v.name, pairs: viewPairs(v) }));
-      case 'STYLE': return [{ name: 'Standard', pairs: [...namePairs('STYLE', 'Standard'), [40, 0], [41, 1], [3, 'txt']] }];
-      case 'DIMSTYLE': return [{ name: 'Standard', pairs: namePairs('DIMSTYLE', 'Standard') }];
+      case 'STYLE': return textStyleRecords(doc);
+      case 'DIMSTYLE': return dimStyleRecords(doc);
       case 'APPID': return ['ACAD', 'CADCRAFT', ...registered(doc)].map((n) => ({ name: n, pairs: namePairs('APPID', n) }));
       case 'VPORT': return [{ name: '*Active', pairs: namePairs('VPORT', '*Active') }];
       case 'UCS': return (doc.ucsNamed || []).map((u) => ({ name: u.name, pairs: [...namePairs('UCS', u.name), [10, [u.x, u.y, 0]], [11, [Math.cos(u.ang), Math.sin(u.ang), 0]], [12, [-Math.sin(u.ang), Math.cos(u.ang), 0]]] }));

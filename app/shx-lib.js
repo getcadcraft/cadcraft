@@ -15,6 +15,10 @@
 import { parseShx, ShxError } from './shx.js';
 
 export const fontKey = (name) => String(name ?? '').split(/[\\/]/).pop().replace(/\.shx$/i, '').trim().toLowerCase();
+// The shape fonts drawing programs come with, as a style often names them: with no ".shx".
+export const STROKE_NAMES = new Set(['txt', 'monotxt', 'simplex', 'complex', 'italic', 'italicc', 'italict', 'romans', 'romanc', 'romand', 'romant', 'scripts', 'scriptc', 'greeks', 'greekc', 'gothice', 'gothicg', 'gothici', 'iso', 'isocp', 'isocp2', 'isocp3', 'isoct', 'isoct2', 'isoct3', 'syastro', 'symap', 'symath', 'symeteo', 'symusic', 'dim']);
+/** Does a style name a shape font: a .shx file, or one of those names? */
+export const isShapeFont = (name) => /\.shx$/i.test(String(name ?? '')) || STROKE_NAMES.has(fontKey(name));
 export const MAX_FONT_BYTES = 8 * 1024 * 1024;
 export const MAX_FONTS = 200;
 

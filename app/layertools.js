@@ -35,6 +35,7 @@ import { installLayerWalk } from './laywalk.js';
 import { findTable, styleNameFor, builtinTable } from './plotstyle.js';
 import { renameServiceBlock } from './service-symbols.js';   // FX.1410
 import { leadingNumber } from './decimalcomma.js';
+import { findBlock } from './draft-small.js';
 
 /** The layer an object you picked counts as on (a block reference: its own layer, as AutoCAD without the nested option). */
 const layerOf = (doc, id) => doc.get(id)?.layer ?? null;
@@ -122,7 +123,7 @@ export function deleteLayer(doc, name) {
 export function renameBlock(doc, from, to) {
   const b = doc.blocks.get(from);
   if (!b) return { error: t('cmd.rename.noblock', { name: from }) };
-  if (!to || doc.blocks.has(to) || to.startsWith('*')) return { error: t('cmd.rename.taken', { name: to }) };
+  if (!to || doc.blocks.has(to) || ![null, from].includes(findBlock(doc, to)) || to.startsWith('*')) return { error: t('cmd.rename.taken', { name: to }) };
   doc.change('RENAME', () => {
     doc.defineBlock({ ...b, name: to });
     renameServiceBlock(doc, from, to);   // what the block is as equipment goes with its name
