@@ -338,6 +338,7 @@ import { installGripActions } from './grip-actions-ui.js';   // MW.1217
 import { installPlineGrips } from './pline-grips-ui.js';   // MW.191: a polyline's side grips and grip menu (loads pline-grips.js)
 import { mountCadKeysPaste } from './cadui-keys-paste.js';
 import { newLayerName } from './layernames.js';
+import { findLayer } from './layermove.js';
 import { mountCadLayers } from './cadui-layers.js';
 import { mountCadFacts } from './cadui-facts.js';
 import { mountCadLayoutBars } from './cadui-layout-bars.js';
@@ -1612,7 +1613,8 @@ function init(root) {
     e.preventDefault();
     const name = ui.layerName.value.trim();
     if (!name) return;
-    if (doc.layers.has(name)) { status(t('app.layer.exists', { name })); return; }
+    const here = findLayer(doc, name);   // `WALLS` is the layer Walls
+    if (here !== null) { status(t('app.layer.exists', { name: here })); return; }
     doc.setLayer(name, { color: 7 }, { current: true });   // one undo step
     ui.layerName.value = '';
     ui.layerForm.hidden = true;
@@ -2151,7 +2153,7 @@ function init(root) {
   });
 
   // ---- library ----
-  const lib = createLibraryPanel({ root, doc, engine, print, status, ask, dwgModel: async (bytes, dxf) => { try { return await dwgModel(bytes, dxf, t('app.the_file')); } finally { busy(null); } } });
+  const lib = createLibraryPanel({ root, doc, engine, print, status, ask, fileHost, dwgModel: async (bytes, dxf, quiet = false) => { if (quiet) return dwgModel(bytes, dxf, '', {}); try { return await dwgModel(bytes, dxf, t('app.the_file')); } finally { busy(null); } } });
   root.querySelector('[data-library]')?.addEventListener('click', () => lib.open());
   if (!libraryOn) for (const b of root.querySelectorAll('[data-library], [data-cmd="LIBRARY"]')) b.hidden = true;
 
@@ -2235,7 +2237,7 @@ function init(root) {
   };
   // ---- the shell's seven modules (docs/apps/shell-modules.md § Mounting; shell-mount.js) ----
   mountCadShell({ doc, control: fileHost.control, selected: () => [...host.selection], onSelection: (fn) => host.onSelectionChange(fn), setSelection: (s) => host.setSelection(s),
-    describe: (e) => describeEntity(e), path: () => doc.meta.source || '', undoTo: (i) => { while (doc.undoStack.length > i && doc.canUndo) doc.undo(); } });
+    describe: (e) => describeEntity(e), path: () => doc.meta.source || '', undoTo: (i) => doc.undoTo(i) });
 
   // 0.8 DC.1 (apps-mount_PART_5): a pick is announced to the page (SuperCadCraft hears `cc-pick` and keeps one selection across its panels);
   // a related pick from another panel comes back through window.ccPickApply(refs). Both are inert outside Super.

@@ -656,9 +656,10 @@ export function installAgents(app) {
     try { return await fn(); } finally { Object.assign(cad, keep); }
   };
 
+  const back = stackRollback(() => doc);
   C.configure({
     title: 'CadCraft',
-    rollback: stackRollback(() => doc),   // previews of edit tools (AI-CONNECT-SPEC § 2.3)
+    rollback: { ...back, rollback: (tok) => { doc.undoTo(tok.depth, true); back.rollback(tok); } },   // previews of edit tools (AI-CONNECT-SPEC § 2.3); undoTo: also in a live session
     // ui_list / ui_run / ui_type (host.js): the command registry, and the command line for what a running command asks
     ui: {
       commands: () => commandList().map((c) => ({ id: c.name, label: c.aliases?.length ? c.name + ' (' + c.aliases.join(', ') + ')' : c.name })),

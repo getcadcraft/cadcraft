@@ -22,7 +22,7 @@
  *   fontFor(name, how) → the same for a font's name; how: 'F' a shape font's file (\F), 'f' a typeface (\f), 'S' a style's font
  *   missingFonts(doc) → [{ font, styles: [name], texts }]  styles that name a .shx font that is not loaded and are used by a text
  */
-import { ShxLibrary, idbStore, fontKey } from './shx-lib.js';
+import { ShxLibrary, idbStore, fontKey, STROKE_NAMES } from './shx-lib.js';
 import { charGlyph, charAdvance, glyphStrokes } from './shx.js';
 import { setLtShapeSource } from './linetypes.js';
 import { setShxHook } from './walk.js';
@@ -61,8 +61,6 @@ export function setFontAlt(v) {
 }
 /** Is the alternate a shape font (its strokes replace a missing font) rather than a typeface? */
 const altIsShx = () => SHX_FILE.test(fontAlt) || STROKE_NAMES.has(fontKey(fontAlt));
-// The shape fonts drawing programs come with, as a style often names them: with no ".shx".
-const STROKE_NAMES = new Set(['txt', 'monotxt', 'simplex', 'complex', 'italic', 'italicc', 'italict', 'romans', 'romanc', 'romand', 'romant', 'scripts', 'scriptc', 'greeks', 'greekc', 'gothice', 'gothicg', 'gothici', 'iso', 'isocp', 'isocp2', 'isocp3', 'isoct', 'isoct2', 'isoct3', 'syastro', 'symap', 'symath', 'symeteo', 'symusic', 'dim']);
 const OTHER_FILE = /\.(ttf|ttc|otf|pfb|pfa)$/i, SHX_FILE = /\.shx$/i;
 
 let named = new Map();          // how + name → face | null, until a font is loaded or removed

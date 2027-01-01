@@ -1,0 +1,10 @@
+{
+  "id": "test.viewtest",
+  "name": "View test",
+  "version": "1.0.0",
+  "apps": ["cadcraft"],
+  "api": "1.8",
+  "license": "Apache-2.0",
+  "entry": "main.js",
+  "description": "For the tests only: a view listener, an overlay, a pointer tool and the command VXRECT."
+}

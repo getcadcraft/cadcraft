@@ -224,7 +224,7 @@ export function blockFromItem(doc, item, { slug = null, library = 'librarycraft'
 export function libraryFieldsOfBlock(blk) {
   const d = (tag) => blk?.attdefs?.find((x) => x.tag === tag)?.def;
   const uuid = d(LIB_TAGS.uuid), name = d(LIB_TAGS.name);
-  return uuid || name ? { uuid: uuid || '', name: name || '', version: parseInt(d(LIB_TAGS.ver), 10) || 1 } : null;
+  return uuid || name ? { uuid: uuid || '', name: name || '', version: parseInt(d(LIB_TAGS.ver), 10) || 1, sha: d(LIB_TAGS.sha) || '' } : null;
 }
 
 /** Define the item's block (once per uuid@version; a different item with the same name gets "-2", "-3"). */
@@ -249,11 +249,12 @@ export function stretchRefused(cur, next) {
 }
 export function ensureLibraryBlock(doc, item, opts = {}) {
   const made = blockFromItem(doc, item, opts);
+  const sha = item.uuid ? '' : String(item.provenance?.sha256 || '');
   let name = made.name;
   for (let n = 2; doc.blocks.has(name); n++) {
     const f = libraryFieldsOfBlock(doc.blocks.get(name));
-    // the same item again (an item from a file without an id: the same name)
-    if (f && f.uuid === String(item.uuid || '') && f.version === (item.version || 1) && (f.uuid || f.name === str(item.name, 255))) {
+    // the same item again (an item from a file without an id: the same name, and the same contents where both say what they were)
+    if (f && f.uuid === String(item.uuid || '') && f.version === (item.version || 1) && (f.uuid || (f.name === str(item.name, 255) && !(sha && f.sha && sha !== f.sha)))) {
       // a plant placed before it was drawn left an empty block: draw it now
       if (item.kind === 'plant' && !doc.blocks.get(name).entities.length && made.block.entities.length) break;
       return { ...made, name, reused: true };
