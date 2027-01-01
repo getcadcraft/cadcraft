@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * test-cadcraft-new-names.mjs — a new block, or a new name for one, that the drawing already has in other capitals: `CHAIR` is the block Chair
- * (BLOCK, WBLOCK, RENAME, BCONVERT). A file cannot hold both. And findLayer, which the Layers panel asks before it makes a layer.
+ * (BLOCK, RENAME, BCONVERT). A file cannot hold both. And findLayer, which the Layers panel asks before it makes a layer.
  * Usage: node bin/test-cadcraft-new-names.mjs        (npm test; or node tests/bin/test-cadcraft-new-names.mjs from the clone)
  */
 import fs from 'node:fs';

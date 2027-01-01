@@ -4136,8 +4136,8 @@ def('WBLOCK', ['W', '-WBLOCK'], async (c) => {
   c.print(t('cmd.wblock.done', { file: r.file, objects: t('cmd.n.objects', { n: built.count }) }));
   if (what === 'O' && (after === 'D' || after === 'C')) {
     const list = [...ids].map((id) => doc.get(id)).filter((e) => e && e.type !== 'viewport');
-    const bname = validBlockName(built.doc.meta.name) ? built.doc.meta.name : 'WBLOCK', here = findBlock(doc, bname);
-    const clash = after === 'C' && here !== null;
+    const bname = validBlockName(built.doc.meta.name) ? built.doc.meta.name : 'WBLOCK';
+    const clash = after === 'C' && doc.blocks.has(bname);
     doc.change('WBLOCK', () => {
       if (after === 'C' && !clash) {
         const { entities: plain, attdefs } = splitAttdefs(list);
@@ -4146,7 +4146,7 @@ def('WBLOCK', ['W', '-WBLOCK'], async (c) => {
         doc.add(ent(c, { type: 'insert', block: bname, x: base.x, y: base.y, sx: 1, sy: 1, rot: 0, ...(attdefs.length ? { attrs: defaultAttrs(blk) } : {}) }));
       } else for (const e of list) doc.remove(e.id);
     });
-    if (clash) c.print(t('cmd.wblock.clash', { name: here }));
+    if (clash) c.print(t('cmd.wblock.clash', { name: bname }));
   }
 }, { helpKey: 'cmd.wblock.help' });
 
