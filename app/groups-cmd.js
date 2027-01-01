@@ -50,7 +50,7 @@ async function groupLine(c) {
   if (k === 'E') { doc.change('UNGROUP', () => ungroup(doc, g)); c.print(t('groups.ungroup.done', { n: 1, list: shown({ name: g }) })); return; }
   if (k === 'REN') { const to = await name(t('groups.edit.newname'), fresh); doc.change('GROUPEDIT', () => setGroupInfo(doc, g, { rename: to })); c.print(t('groups.edit.renamed', { from: shown({ name: g }), to })); return; }
   if (k === 'S') {
-    const on = kw(await c.keyword(t('groups.edit.selectable'), { options: [opt('Y', 'Yes'), opt('N', 'No')], default: 'Y' }), 'Y') !== 'N';
+    const on = kw(await c.keyword(t('groups.edit.selectable'), { options: [{ key: 'Y', label: t('opt.yes') }, { key: 'N', label: t('opt.no') }], default: 'Y' }), 'Y') !== 'N';
     doc.change('GROUPEDIT', () => setGroupInfo(doc, g, { selectable: on }));
     c.print(t(on ? 'groups.edit.selectable.on' : 'groups.edit.selectable.off', { name: shown({ name: g }) }));
     return;
