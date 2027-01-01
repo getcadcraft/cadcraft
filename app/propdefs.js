@@ -251,7 +251,8 @@ function polyToArea(e, A) {
   const A0 = Math.abs(entityArea(e)?.area || 0);
   if (!(A0 > 0)) throw new PropError('props.err.noarea');
   const k = Math.sqrt(A / A0), c = polyCentre(e);
-  return { ...e, pts: e.pts.map((q) => ({ ...q, x: c.x + (q.x - c.x) * k, y: c.y + (q.y - c.y) * k, ...(q.sw ? { sw: q.sw * k } : {}), ...(q.ew ? { ew: q.ew * k } : {}) })) };
+  const grown = (pts) => pts.map((q) => ({ ...q, x: c.x + (q.x - c.x) * k, y: c.y + (q.y - c.y) * k, ...(q.sw ? { sw: q.sw * k } : {}), ...(q.ew ? { ew: q.ew * k } : {}) }));
+  return { ...e, pts: grown(e.pts), ...(e.frame ? { frame: grown(e.frame) } : {}) };   // the corners behind a fit curve too (PEDIT Decurve)
 }
 
 // ---------------------------------------------------------------------------- ellipse angles
