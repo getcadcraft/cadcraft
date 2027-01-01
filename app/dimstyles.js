@@ -61,6 +61,13 @@ export function listStyles(doc) {
   return names.map((name) => ({ name, current: name === currentName(doc), uses: usesOf(doc, name), ann: !!styleOf(doc, name)?.ann }));
 }
 
+/** The current style and its settings live outside the style table: they go into the undo step with the change (inside doc.change; doc.js apply). */
+function setLive(doc, dim, style = doc.current.dimstyle ?? null) {
+  doc.pending.ops.push({ dimCurrent: true, before: { ...doc.current.dim }, after: { ...dim }, names: [doc.current.dimstyle ?? null, style] });
+  doc.current.dim = { ...dim };
+  doc.current.dimstyle = style;
+}
+
 /** Park Standard's settings in the style table the first time another style is about to become current. */
 function parkStandard(doc) {
   if (!isStandard(currentName(doc))) return;
@@ -75,9 +82,7 @@ export function setCurrent(doc, name) {
   const st = styleOf(doc, n);
   if (!st) return { error: 'missing' };
   if (n !== currentName(doc)) {
-    doc.change('DIMSTYLE', () => parkStandard(doc));
-    doc.current.dim = { ...st };
-    doc.current.dimstyle = n === STANDARD ? null : n;
+    doc.change('DIMSTYLE', () => { parkStandard(doc); setLive(doc, st, n === STANDARD ? null : n); });
     doc.touch();   // the file keeps which style is current ($DIMSTYLE, sg-2173)
   }
   return { ok: true, name: n };
@@ -147,8 +152,8 @@ export function modifyStyle(doc, name, patch) {
       updateDim(doc, e, next);
       dims++;
     }
+    if (n === currentName(doc) || (n === STANDARD && isStandard(currentName(doc)))) setLive(doc, after);
   });
-  if (n === currentName(doc) || (n === STANDARD && isStandard(currentName(doc)))) doc.current.dim = { ...after };
   return { ok: true, changed: keys.length, dims, keys };
 }
 
@@ -163,8 +168,8 @@ export function renameStyle(doc, oldName, newName) {
     doc.setStyle('dimStyles', n, null);
     doc.setStyle('dimStyles', to, st);
     for (const d of usersOf(doc, n)) updateDim(doc, d, { ...d, dimstyle: to });
+    if (currentName(doc) === n) setLive(doc, doc.current.dim, to);
   });
-  if (currentName(doc) === n) doc.current.dimstyle = to;
   return { ok: true, name: to };
 }
 
