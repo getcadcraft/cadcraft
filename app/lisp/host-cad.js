@@ -31,6 +31,7 @@ import { SYSVARS } from '../sysvar-table.js';   // s-3285
 import { watchWindows } from '../script-window.js';   // s-3253
 import { tableRecordOf, recordPairs, modRecord, makeRecord, firstIn } from './records.js';
 import { bookOf } from '../book-color.js';   // FX.860
+import { textStyleRecords, dimStyleRecords } from './style-records.js';
 
 /**
  * MW.411: the vectors of a grvecs list in the order given: [colour, [x y z], [x y z], colour, [x y z], [x y z] …] → [{ from, to, color }]
@@ -746,8 +747,8 @@ export class CadHost {
       case 'BLOCK': return [...doc.blocks.values()].filter((b) => !/^\*(model|paper)_space/i.test(b.name)).map((b) => ({ name: b.name, pairs: blockPairs(b, b.entities.length ? 'b:' + b.name + ':0' : undefined) }));
       case 'LTYPE': return [{ name: 'ByBlock', pattern: [] }, { name: 'ByLayer', pattern: [] }, { name: 'Continuous', description: 'Solid line', pattern: [] }, ...doc.linetypes.values()].map((lt) => ({ name: lt.name, pairs: ltypePairs(lt) }));   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
       case 'VIEW': return (doc.views || []).map((v) => ({ name: v.name, pairs: viewPairs(v) }));
-      case 'STYLE': return [{ name: 'Standard', pairs: [...namePairs('STYLE', 'Standard'), [40, 0], [41, 1], [3, 'txt']] }];
-      case 'DIMSTYLE': return [{ name: 'Standard', pairs: namePairs('DIMSTYLE', 'Standard') }];
+      case 'STYLE': return textStyleRecords(doc);
+      case 'DIMSTYLE': return dimStyleRecords(doc);
       case 'APPID': return ['ACAD', 'CADCRAFT', ...registered(doc)].map((n) => ({ name: n, pairs: namePairs('APPID', n) }));
       case 'VPORT': return [{ name: '*Active', pairs: namePairs('VPORT', '*Active') }];
       case 'UCS': return (doc.ucsNamed || []).map((u) => ({ name: u.name, pairs: [...namePairs('UCS', u.name), [10, [u.x, u.y, 0]], [11, [Math.cos(u.ang), Math.sin(u.ang), 0]], [12, [-Math.sin(u.ang), Math.cos(u.ang), 0]]] }));
