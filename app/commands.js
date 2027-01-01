@@ -302,9 +302,10 @@ export class Engine {
       case 'entity': {   // s-3253: a typed point picks what a click there would (never a bare number: that is no point here)
         const p = /[,<]/.test(typed) ? this.parsePoint(typed) : null;
         if (p) return void this.click(p, p);
-        // L, LAST: the newest object, as at "Select objects"; a prompt whose own options start with L keeps them
-        if (/^_?l(ast)?$/i.test(typed) && (typed[0] === '_' || !(w.opts.options || []).some((o) => !o.hidden && /^l/i.test(o.label || o.key)))) {
-          const e = this.doc.get([...this.doc.entities.keys()].pop());
+        // L, LAST: the newest object, as at "Select objects"; a prompt whose own options start with L keeps them.
+        // Not where TRIM and EXTEND take one piece after another (path): L there is more likely the cutting edge, or LINE.
+        if (/^_?l(ast)?$/i.test(typed) && !w.opts.path && (typed[0] === '_' || !(w.opts.options || []).some((o) => !o.hidden && /^l/i.test(o.label || o.key)))) {
+          const e = this.newest();
           if (e) return this.resolve({ id: e.id, point: placeOf(e), named: true });
         }
         break;
@@ -317,11 +318,17 @@ export class Engine {
           if (p) { if (!this.click(p, p)) this.host.print(t('cmd.nothing_found_there')); return; }
         }
         if (w.opts.remove && /^(ALL|L|LAST)$/.test(u)) {   // Remove mode takes them out
-          const gone = (u === 'ALL' ? [...w.set] : [[...this.doc.entities.keys()].pop()]).filter((id) => w.set.delete(id));
-          this.host.setSelection(w.set); this.host.print(t('sel.removed', { n: gone.length })); return;
+          const gone = (u === 'ALL' ? [...w.set] : [this.newest()?.id]).filter((id) => w.set.delete(id)).length, solids = u === 'ALL' && w.opts.solids ? [...w.opts.solids] : [];
+          if (solids.length) { w.opts.solids.take(solids, true); w.opts.solids.left = 0; }   // MASSPROP and LIST
+          this.host.setSelection(w.set); this.host.print(t('sel.removed', { n: gone + solids.length })); return;
         }
         if (u === 'ALL') { for (const e of this.doc.all()) if (this.doc.editable(e)) w.set.add(e.id); this.host.setSelection(w.set); this.host.print(w.set.size + (w.opts.solids?.all() || 0) + ' found'); return; }   // solids: MASSPROP and LIST (solid-props.js)
-        if (u === 'L' || u === 'LAST') { const ids = [...this.doc.entities.keys()]; const id = ids[ids.length - 1]; if (id) { w.set.add(id); this.host.setSelection(w.set); this.host.print('1 found'); } return; }
+        if (u === 'L' || u === 'LAST') {
+          const e = this.newest();
+          if (e && !this.doc.editable(e)) this.host.print(t(this.doc.lockedOnly(e) ? 'cmd.corner.err.locked' : 'cmd.nothing_found_there'));
+          else if (e) { w.set.add(e.id); this.host.setSelection(w.set); this.host.print('1 found'); }
+          return;
+        }
         // MW.1216: a handle typed as it is ("2F4", "2F4,2F5"): it has a digit and is no option of this prompt, not even the start of one.
         // Typed by a person only: what a script or a LISP routine sends is read as before (H, then the code, works there).
         // s-3253: "12,15" that names no object is the point 12,15, as in other CAD programs.
@@ -848,6 +855,13 @@ export class Engine {
     // disagree with the ones the command takes: the list built from the options is the one that is right (0.8 round 4, cad_PART_4)
     const text = opts.length ? w.prompt.replace(/(\s+or)?\s*\[[^\]\n]*\/[^\]\n]*\]/i, '') : w.prompt;
     return (this.isQuoted ? '>>' : '') + text + (opts.length ? ' [' + opts.join('/') + ']' : '') + def + ':';   // >>: a command run with an apostrophe (s-3287)
+  }
+
+  /** What Last means: the newest object that can be seen (its layer on and thawed), on a locked layer or not. */
+  newest() {
+    let last = null;
+    for (const e of this.doc.all()) if (this.doc.visible(e)) last = e;
+    return last;
   }
 
   /** MW.1216: objects added to (or in Remove mode taken out of) the set being collected by their handles (handle-find.js). */

@@ -52,5 +52,19 @@ same(await typed(['BREAK', 'L', 'F', '2,0', '4,0']), [...TWO, '0,0,2,0', '4,0,10
 { const h = start(); h.eng.run('BREAK'); await wait(2); h.eng.text('LX'); await wait(2); same([h.eng.running, h.doc.all().length], ['BREAK', 3], 'another word is refused as before'); h.eng.escape(); await wait(2); }
 { const h = { ...start() }; h.doc.change('x', () => { for (const e of h.doc.all()) h.doc.remove(e.id); }); h.eng.run('BREAK'); await wait(2); h.eng.text('_L'); await wait(2); same(h.eng.running, 'BREAK', 'an empty drawing: asked again'); h.eng.escape(); await wait(2); }
 
+// TRIM and EXTEND: L is no piece to cut; Last is the newest object that shows
+same(await lisp('(command "_.TRIM" "_L" "" (list 2.0 20.0) "")').then((r) => /did not take _L/.test(r)), true, 'LISP: TRIM in Quick mode refuses _L as before');
+{ const h = start(); await typed(['TRIM', 'L', ''], h); same(told(h), ['circle', '0,20,10,20', '0,0,10,0'], 'typed: TRIM, L cuts nothing'); }
+const hid = (patch) => { const h = start(); h.doc.addLayer({ name: 'Other' }); h.doc.change('x', () => { const e = h.doc.all()[2]; h.doc.update(e.id, { ...e, layer: 'Other' }); }); h.doc.setLayer('Other', patch); return h; };
+for (const [patch, want] of [[{ on: false }, ['circle', '0,0,10,0']], [{ frozen: true }, ['circle', '0,0,10,0']], [{ locked: true }, ['circle', '0,20,10,20', '0,0,10,0']]]) same(await lisp('(command "_.ERASE" "_L" "")', hid(patch)), want, 'ERASE _L, the newest object on a layer with ' + JSON.stringify(patch));
+{ const h = hid({ locked: true }); await lisp('(command "_.ERASE" "_L" "")', h); same(h.said.includes('That object is on a locked layer.'), true, 'and it says why'); }
+{ const h = hid({ on: false }); h.eng.run('BREAK'); await wait(2); const w = h.eng.waiting; h.eng.text('L'); await wait(2); same(h.eng.waiting !== w && w.kind, 'entity', 'BREAK, L'); h.eng.text('F'); await wait(2); h.eng.text('2,20'); await wait(2); h.eng.text('4,20'); await wait(3); same(told(h).sort(), ['0,0,10,0', '0,20,2,20', '4,20,10,20', 'circle'], 'the newest that shows was broken, not the hidden one'); }
+{   // solids picked beside the objects (MASSPROP, LIST)
+  const h = start(), solids = Object.assign(new Set(), { left: 1, all() { this.add(7); this.add(8); return 2; }, take(ids, out) { for (const i of ids) out ? this.delete(i) : this.add(i); } });
+  const c = h.eng.c, p = c.select('x', { solids }); await wait(2);
+  for (const a of ['ALL', 'R', 'ALL']) { h.eng.text(a); await wait(2); }
+  same([solids.size, solids.left, h.said.at(-1)], [0, 0, '5 removed'], 'Remove and ALL: the solids too'); h.eng.text(''); await p.catch(() => {});
+}
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
