@@ -6,11 +6,13 @@
  *   BASE     the drawing's base point: the point that goes to the insertion point when this drawing is put into another one (INSBASE)
  *   REVERSE  turn lines, polylines and splines round: their first point becomes the last. A linetype with text reads the other way
  *
- * The commands that erase leave what they took in `doc.erased` ({ map, gone: the removals }), for this session only. DOM-free.
+ * The commands that erase leave what they took in `doc.erased` ({ map, gone: the removals, blocks: the definitions that went with them, as a
+ * table's }), for this session only. DOM-free.
  */
 import { t } from './i18n.js';
 import { commandRegistry } from './commands.js';
 import { changeable } from './propcmds.js';
+import { planCopy, applyCopy } from './blockcopy.js';
 import { reversePoly } from './spline-cmd.js';
 import { reverse as reverseSpline } from './spline.js';
 import { turnTies } from './dims-assoc.js';
@@ -18,15 +20,22 @@ import { formatLength, unitsOf } from './units.js';
 
 const def = commandRegistry.add;
 
+const sameBlock = (a, b) => a === b || (!!a && !!b && JSON.stringify(a) === JSON.stringify(b));
+
 def('OOPS', [], async (c) => {
   const doc = c.doc, last = doc.erased;
   if (!last) { c.print(t('oops.none')); return; }
   if (last.map !== doc.space) { c.print(t('oops.elsewhere')); return; }
-  const away = last.gone.filter((op) => !doc.get(last.now?.get(op.id) ?? op.id)), gone = away.filter(({ before: e }) => e.type !== 'insert' || doc.blocks.has(e.block));
+  const away = last.gone.filter((op) => !doc.get(last.now?.get(op.id) ?? op.id)), kept = (last.blocks || []).filter((b) => !sameBlock(b, doc.blocks.get(b.name)));
+  const gone = away.filter(({ before: e }) => e.type !== 'insert' || doc.blocks.has(e.block) || kept.some((b) => b.name === e.block));
   if (away.length > gone.length) c.print(t('oops.noblock', { n: away.length - gone.length }));
   if (!gone.length) { if (!away.length) c.print(t('oops.here')); return; }
   let back = [];
-  doc.change('OOPS', () => { back = doc.restoreAll(gone); });
+  doc.change('OOPS', () => {
+    const src = { blocks: kept, entities: gone.map((op) => op.before) };
+    const { names } = applyCopy(doc, src, planCopy(doc, src, { refs: true }), 'keep');   // a table drawn since may have taken the name: then it gets another
+    back = doc.restoreAll(gone.map((op) => (names.has(op.before.block) ? { ...op, before: { ...op.before, block: names.get(op.before.block) } } : op)));
+  });
   last.now = new Map([...(last.now || []), ...back]);   // in a live session they have new ids
   c.print(t('oops.done', { n: gone.length }));
 }, { noRepeat: true, keepSelection: true, help: () => t('oops.help') });
