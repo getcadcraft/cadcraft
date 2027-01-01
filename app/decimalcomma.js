@@ -84,7 +84,8 @@ export function pointText(text, { boxes = false } = {}) {
 
 export function typedText(kind, text, { boxes = false } = {}) {
   if (!decimalComma.on) return String(text ?? '');
-  if (kind === 'distance' || kind === 'number' || kind === 'angle') return numberText(text);
+  if ((kind === 'distance' || kind === 'number' || kind === 'angle') && !String(text ?? '').includes(';')) return numberText(text);
   if (kind === 'point') return pointText(text, { boxes });
+  if (kind === 'distance' || kind === 'number' || kind === 'angle') return pointText(text);   // x;y: a point to measure to
   return String(text ?? '');
 }

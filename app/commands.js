@@ -279,6 +279,7 @@ export class Engine {
         if (w.opts.length) {   // a signed length
           const r = readLength(typed, this.doc.meta.lunits, this.doc.meta.units);
           if (r.ok) return this.resolve(r.value);
+          if (w.opts.fromClick && this.clickTyped(typed)) return;   // ARC's radius and chord length
           if (isArithmetic(typed)) return this.refuse(r);
           break;
         }
@@ -495,13 +496,16 @@ export class Engine {
 
   /** A point typed at a prompt for a distance or an angle answers as a click there does: measured from the base point, or the first of two. → true when it was one */
   clickTyped(typed) {
-    const p = /[,<]/.test(typed) ? this.parsePoint(typed) : null;
+    const { kind, first, opts: { base, fromClick, ucs, factor } } = this.waiting, last = this.lastPoint;
+    let p = null;
+    if (first) this.lastPoint = first;   // @ counts from the first of the two; neither of them is the last point afterwards, as with clicks
+    try { p = /[,<]/.test(typed) ? this.parsePoint(typed) : null; } finally { this.lastPoint = last; }
     if (!p) return false;
-    const { kind, opts: { base, fromClick } } = this.waiting;
-    this.lastPoint = p;
     this.click(p, p);
-    // say what it came to: "2,5" may have been meant as two and a half
-    if (base && !fromClick) this.host.print(t('cmd.measured_to', { value: kind === 'angle' ? fmt(deg(normAngle(angleOf(base, p)))) + '°' : this.fmtDistance(dist(base, p)) }));
+    if (!base && !fromClick) return true;
+    // say what it came to, as the prompt counts it: "2,5" may have been meant as two and a half
+    const v = fromClick ? fromClick(p) : kind === 'angle' ? angleOf(base, p) : dist(base, p);
+    this.host.print(t('cmd.measured_to', { value: kind === 'angle' ? fmt(deg(normAngle(v - (ucs ? activeUcs(this.doc)?.ang || 0 : 0)))) + '°' : factor ? fmt(v) : this.fmtDistance(v) }));
     return true;
   }
   click(point, raw = point) {
@@ -516,7 +520,7 @@ export class Engine {
         return true;   // a deferred tangent (DR.3) or perpendicular (MW.200) rides along
       case 'distance':
         if (w.opts.base) this.resolve(dist(w.opts.base, point));
-        else { w.opts.base = point; this.base = point; this.host.prompt(t('cmd.specify_second_point')); }
+        else { w.opts.base = w.first = point; this.base = point; this.host.prompt(t('cmd.specify_second_point')); }
         return true;
       case 'number':
         if (!w.opts.fromClick) return false;
@@ -525,7 +529,7 @@ export class Engine {
       case 'angle':
         if (w.opts.fromClick) this.resolve(w.opts.fromClick(point));   // ARC's included angle is measured from the start's ray
         else if (w.opts.base) this.resolve(angleOf(w.opts.base, point));
-        else { w.opts.base = point; this.base = point; this.host.prompt(t('cmd.specify_second_point')); }
+        else { w.opts.base = w.first = point; this.base = point; this.host.prompt(t('cmd.specify_second_point')); }
         return true;
       case 'select': {
         const id = this.host.pickAt(raw);
@@ -786,8 +790,9 @@ export class Engine {
    */
   typedRelative(typed) {
     const w = this.waiting;
-    if (!w || w.kind !== 'point') return null;
-    const base = w.opts.base || this.base;
+    const measures = w && (w.kind === 'distance' || w.kind === 'angle' || (w.kind === 'number' && w.opts.fromClick));   // from its own base point (clickTyped)
+    if (!w || (w.kind !== 'point' && !measures)) return null;
+    const base = w.opts.base || (measures ? null : this.base);
     if (!base) return null;
     const s = String(typed ?? '').trim().replace(/\s*([,<@#])\s*/g, '$1');
     if (!/^\*?[^,<@#*]+[,<][^,<@#]+(,[^,<@#]+)?$/.test(s)) return null;
@@ -2837,7 +2842,7 @@ def('SCALE', ['SC'], async (c) => {
   const show = (from) => c.preview((cur) => { const k = Math.max(dist(base, cur) / from, 1e-9); return src.map((e) => txEntity(e, mAbout(base, mScale(k)))); });
   for (;;) {
     show(1);
-    s = await c.distance(t('cmd.scale.specify_scale_factor'), { base, options: [opt('C', 'Copy'), opt('R', 'Reference')] });
+    s = await c.distance(t('cmd.scale.specify_scale_factor'), { base, factor: true, options: [opt('C', 'Copy'), opt('R', 'Reference')] });
     if (s?.option === 'C') { copy = true; c.print(t('cmd.scale.copying')); continue; }
     if (s?.option !== 'R') break;
     // a length that is there now, and the one it is to have

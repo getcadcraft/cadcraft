@@ -76,6 +76,28 @@ same(await after('CIRCLE', ['0,0', '7'], null), ['circle 0 0 7'], 'CIRCLE: a typ
 same(await after('ROTATE', ['0,0', '0,5']), ['0 0 0 10'], 'ROTATE toward a typed point');
 { const h = await run('CIRCLE', ['0,0', '3,4'], null); same(h.said.filter((s) => s.startsWith('Measured')), ['Measured to that point: 5'], 'what the point came to is said'); }
 
+// where that point counts from: as typed at the command line with coordinates from the last point (the usual setting), and the last point stays what it was
+async function typed(name, answers, line, h = start(line)) {
+  h.eng.run(name); await wait(2);
+  for (const a of answers) { if (typeof a === 'string') h.eng.text(h.eng.typedRelative(a) || a); else h.eng.click(a, a); await wait(2); }
+  return h.eng.running ? 'still asks: ' + h.eng.promptText() : told(h.doc);
+}
+same(await typed('CIRCLE', ['10,10', '3,4'], null), ['circle 10 10 5'], 'CIRCLE 10,10 then 3,4: radius 5');
+same(await typed('CIRCLE', ['10,10', '5<30'], null), ['circle 10 10 5'], 'and 5<30');
+same(await typed('CIRCLE', ['10,10', '#13,14'], null), ['circle 10 10 5'], '# counts from 0,0');
+same(await typed('ROTATE', ['10,10', '0,5'], [10, 10, 20, 10]), ['10 10 10 20'], 'ROTATE about 10,10 toward 0,5');
+same(await typed('ROTATE', ['10,10', 'R', '20,20', '0,10', '0'], [10, 10, 10, 20]), ['10 10 20 10'], 'the second of two counts from the first');
+same(await typed('ROTATE', ['10,10', 'R', '0', 'P', '20,20', '0,10'], [10, 10, 20, 10]), ['10 10 10 20'], 'as it does with Points');
+for (const two of [['1,1', '#4,5'], [{ x: 1, y: 1 }, { x: 4, y: 5 }], [{ x: 1, y: 1 }, '@3,4']]) same(await typed('ROTATE', ['0,0', 'R', ...two, '@0,5']), ['0 0 8 6'], 'the two points do not change the last point: ' + JSON.stringify(two));
+{ const h = start(null); await typed('CIRCLE', ['0,0', '3,4'], null, h); same(h.eng.lastPoint, { x: 0, y: 0 }, 'nor does a radius'); }
+{ const h = start(null); h.doc.ucs = { x: 0, y: 0, ang: Math.PI / 6 }; await typed('TEXT', ['0,0', '2', '5<30'], null, h); same(h.said.filter((s) => s.startsWith('Measured')), ['Measured to that point: 30°'], 'an angle is said as the prompt counts it, in the UCS'); }
+{ const h = start([0, 0, 1, 0], { units: 'inches', lunits: 4 }); await typed('SCALE', ['0,0', '3,4'], null, h); same([told(h.doc), h.said.filter((s) => s.startsWith('Measured'))], [['0 0 5 0'], ['Measured to that point: 5']], 'a scale factor is a number, no length'); }
+{ const h = start(null); const r = await typed('ARC', ['0,0', 'E', '10,0', 'R', '3,4'], null, h); same([r, h.said.some((s) => s.startsWith('Measured'))], [['arc'], true], 'ARC: a radius to a typed point, and it says what it came to'); }
+{
+  const { decimalComma, typedText } = await load('decimalcomma.js'), was = decimalComma.on; decimalComma.on = true;
+  same([typedText('distance', '3;4'), typedText('angle', '@3;4'), typedText('distance', '1,5')], ['3,4', '@3,4', '1.5'], 'with a decimal comma: 3;4 is a point, 1,5 a number'); decimalComma.on = was;
+}
+
 // a LISP routine
 async function routine(code, line) { const h = start(line); h.host.selection = new Set(); await installLisp.ctx.runHidden(h.eng, '_LISPEVAL', code, { kind: 'eval', text: code }); await wait(5); return h.eng.running ? 'still asks: ' + h.eng.promptText() : told(h.doc); }
 same(await routine('(command "_.ROTATE" (entlast) "" "0,0" "_R" 0 90)'), ['0 0 0 10'], 'LISP: ROTATE with Reference');

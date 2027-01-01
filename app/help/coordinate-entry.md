@@ -46,6 +46,8 @@ You can change this in {{ui:Settings}} › {{ui:CadCraft}} › {{ui:Keys and com
 
 Example, with the default: {{cmd:LINE}}, `1000,1000`, `2000,1000` draws a line from 1000,1000 to 3000,2000. Type `#2000,1000` for the second point to end it at 2000,1000.
 
+A point typed where a distance or an angle is asked, such as the radius of a {{cmd:CIRCLE}}, is measured from the base point, as a click is. The command line says what it came to. So type one and a half as `1.5`: `1,5` is a point there, unless the decimal comma is on.
+
 ## The last point
 
 `@` on its own is that point itself. `@` with numbers counts from the **last point you gave at any point prompt**, in any command: a click, a snap or a typed point. It is remembered between commands, so you can start a new line `@0,500` away from where the last one ended. Before you have given any point, `@` counts from 0,0.
