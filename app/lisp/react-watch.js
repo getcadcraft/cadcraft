@@ -105,7 +105,7 @@ export class ReactorWatch {
     if (!this.active || E.busy || this.doc.pending) return;
     const steps = this.take(), events = this.objectEvents(steps);
     if (!events.length) return;
-    const mark = this.doc.undoStack.length - steps.length;
+    const release = this.doc.hold(), mark = this.doc.undoStack.length - steps.length;
     let finish;
     E.running = '_REACTOR';
     E.done = new Promise((r) => { finish = r; });
@@ -114,6 +114,7 @@ export class ReactorWatch {
       this.doc.squash(mark, steps[0].label);
       this.take();
     } finally {
+      release();
       E.running = null; E.waiting = null; E.base = null; E.previewFn = null;
       E.host.preview?.([]); E.host.prompt?.('');
       finish();

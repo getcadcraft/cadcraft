@@ -17,7 +17,7 @@ export function mountUndoHook({ doc, engine, host, win = typeof window !== 'unde
   const depth = () => doc.undoStack.length;
   const post = (type, data) => { try { win?.dispatchEvent(new CustomEvent('cc-undo-report', { detail: { type, data } })); } catch { /* no window */ } };
   let running = false;
-  const rep = makeUndoReporter({ depth, post, undoOne: () => { running = true; try { doc.undo(); } finally { running = false; } }, label: () => doc.undoStack.at(-1)?.label || '' });
+  const rep = makeUndoReporter({ depth, post, undoOne: () => { if (!doc.canUndo) return; running = true; try { doc.undo(); } finally { running = false; } }, label: () => doc.undoStack.at(-1)?.label || '' });
   let last = depth();
   const settle = () => {   // a step was added since last time: tell it once
     const d = depth();

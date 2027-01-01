@@ -67,6 +67,7 @@ import { runNow, runSliced, ticker } from './slices.js';   // 0.11 PERF.9: load(
 
 const LOG_OPS_MAX = 20000;   // 0.13 PERF.28: a step with more operations than this is logged as "everything changed" (noteVersion)
 const LOG_KEEP = 64;         // …and this many versions are kept
+const UNDO_STEPS = 500;      // what Undo keeps (dropOldSteps)
 /** Live: the layer table when a step from `from` to `to` is taken back or made again. What others did since (`now`, a Map) stays: only the
  *  layers, properties and order the step itself changed move, as live.js sends them, so every window ends with the same table. */
 function layersSince(from, to, now) {
@@ -118,6 +119,7 @@ export class Doc {
     this.meta = { name: 'Drawing1', units: '', source: '', version: '' };
     this.undoStack = [];
     this.redoStack = [];
+    Object.defineProperty(this, 'held', { value: 0, writable: true });   // hold(): not part of the drawing, so swapContent leaves it
     this.version = 0;               // bumps on every change (renderers cache on it)
     this.paperOnlySteps = 0;        // steps that changed only sheet objects (modelVersion)
     this.objectOnlySteps = 0;       // steps that changed only objects in the model or on sheets, their order, or which layers show (defsVersion)
@@ -335,7 +337,7 @@ export class Doc {
     this.pending = null;
     if (step.ops.length) {
       this.undoStack.push(step);
-      if (this.undoStack.length > 500) this.undoStack.shift();
+      this.dropOldSteps();
       this.redoStack.length = 0;
       this.liveHook?.step(step);
       this.version++;
@@ -560,6 +562,21 @@ export class Doc {
 
   /** Undo steps recorded so far — pass to squash() to fold everything after it into one step. */
   mark() { return this.undoStack.length; }
+  /**
+   * Undo keeps the last UNDO_STEPS steps. An older one is emptied but keeps its place and its name, so a place in the list (a mark, or a length somebody
+   * remembers) stays right. While a command or a script runs nothing is emptied, because all its steps become one at the end:
+   * `const release = doc.hold()` before the mark, release() after the squash.
+   */
+  hold() {
+    let on = true;
+    this.held++;
+    return () => { if (on) { on = false; this.held--; this.dropOldSteps(); } };
+  }
+  dropOldSteps() {
+    if (this.held || this.blockEdit || this.refEdit) return;
+    const st = this.undoStack;
+    for (let i = st.length - UNDO_STEPS - 1; i >= 0 && !st[i].dropped; i--) st[i] = { label: st[i].label, ops: [], dropped: true, live: true };   // live: in a live session its own list decides, as with an empty one
+  }
   squash(mark, label) {
     if (this.undoStack.length - mark < 2) { if (this.undoStack.length > mark) this.undoStack[mark].label = label; return; }
     const steps = this.undoStack.splice(mark);
@@ -574,14 +591,14 @@ export class Doc {
     if (forget) this.redoStack.length = 0;
   }
 
-  get canUndo() { return this.undoStack.length > 0; }
+  get canUndo() { const top = this.undoStack[this.undoStack.length - 1]; return !!top && !top.dropped; }
   get canRedo() { return this.redoStack.length > 0; }
   undo() {
     if (this.liveHook) { const r = this.liveHook.undo('undo'); if (r !== undefined) return r; }   // live: your own work, per person
     const top = this.undoStack[this.undoStack.length - 1];
     if (top?.wall) { this.note(top.wall); return null; }   // MW.1335: a step Undo does not pass (a linked drawing edited in place and written)
     const step = this.undoStack.pop();
-    if (!step) return null;
+    if (!step || step.dropped) return null;
     try { this.rollback(step.ops); } catch (err) { this.undoStack.push(step); throw err; }   // a failed Undo uses up no step
     this.redoStack.push(step);
     this.liveHook?.undone(step, 'undo');

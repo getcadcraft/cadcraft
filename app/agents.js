@@ -322,11 +322,13 @@ export async function runInput(engine, doc, host, input, { select = null, label 
   host.onCommand = (name) => { if (name) cmds.push(name); if (onCmd) onCmd.call(host, name); };
   engine.scripted = (engine.scripted || 0) + 1;   // MW.1255: commands started here are a script's (PURGE asks nothing)
   const win = watchWindows();
+  let release = null;
   try {
     const held = resume && engine.busy ? engine.running : null;
     if (engine.busy && !held) { engine.escape(); await settle(engine); }
     if (select) host.setSelection(new Set(select.filter((id) => doc.get(id))));
     const before = snapshot(doc);
+    release = doc.hold();   // one undo step, however many commands the script has
     const mark = doc.mark();
     let error = null, waiting = null;
     const one = async (raw) => {
@@ -368,7 +370,7 @@ export async function runInput(engine, doc, host, input, { select = null, label 
     const errLine = printed.find((l) => /^Error: /.test(l));
     return { printed, commands: cmds, added, changed, removed, waiting, undo: doc.undoStack.length > mark ? doc.undoStack[doc.undoStack.length - 1].label : null, error: error || (errLine ? errLine.replace(/^Error: /, '') : null) };
   } finally {
-    win.stop(); engine.scripted--; host.onCommand = onCmd; stopCapture(); }
+    release?.(); win.stop(); engine.scripted--; host.onCommand = onCmd; stopCapture(); }
 }
 
 /**
@@ -384,9 +386,11 @@ export async function runLisp(engine, doc, host, text, { label = 'SCRIPT', name 
   const stopCapture = capture ? capture((s) => { for (const l of String(s ?? '').split('\n')) if (printed.length < 2000) printed.push(l); }) : () => {};
   const onCmd = host.onCommand;
   host.onCommand = (n) => { if (n) cmds.push(n); if (onCmd) onCmd.call(host, n); };
+  let release = null;
   try {
     if (engine.busy) { engine.escape(); await settle(engine); }
     const before = snapshot(doc);
+    release = doc.hold();
     const mark = doc.mark();
     // start the LISP runner first: a worker that starts during a load replays the session's files, this one included, so
     // its commands would run twice (lisp/session.js load(); asked of cad-bugs)
@@ -416,7 +420,7 @@ export async function runLisp(engine, doc, host, text, { label = 'SCRIPT', name 
     for (const id of before.keys()) if (!after.has(id)) removed.push(id);
     const failed = printed.find((l) => /could not be loaded|error/i.test(l) && /\.lsp/.test(l));
     return { printed, commands: cmds, added, changed, removed, waiting, undo: doc.undoStack.length > mark ? doc.undoStack[doc.undoStack.length - 1].label : null, error: failed || null };
-  } finally { host.onCommand = onCmd; stopCapture(); }
+  } finally { release?.(); host.onCommand = onCmd; stopCapture(); }
 }
 
 /**
@@ -458,7 +462,7 @@ export function undoSteps(doc, steps = 1, { any = false, prefix = 'Assistant: ' 
   const undone = [];
   for (let i = 0; i < steps; i++) {
     const top = doc.undoStack[doc.undoStack.length - 1];
-    if (!top) break;
+    if (!doc.canUndo) break;
     if (!any && prefix && !String(top.label).startsWith(prefix)) break;
     undone.push(doc.undo());
   }
@@ -678,7 +682,7 @@ export function installAgents(app) {
       },
     },
     busy: () => (engine.busy && !running && !(held && engine.running === held) ? engine.running : null),
-    undo: async (label, fn) => { const mark = doc.mark(); try { return await fn(); } finally { doc.squash(mark, label); } },
+    undo: async (label, fn) => { const release = doc.hold(), mark = doc.mark(); try { return await fn(); } finally { doc.squash(mark, label); release(); } },
     document: () => doc.meta.source || (doc.meta.name ? doc.meta.name + '.dwg' : null),   // Studio's window id: cadcraft:<file> (MCP-WINDOW-IDS)
     info: () => ({ drawing: doc.meta.name, unsaved: doc.version !== doc.savedVersion, space: doc.layout ? doc.layout.name : 'model', objects: doc.count(), busy: engine.busy ? engine.running : null }),
   });

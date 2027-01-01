@@ -30,7 +30,7 @@ export function saveSourceDwg(doc) {
   // Layer operations have a null entry and are checked against the undo log.
   for (let v = base.version + 1; v <= doc.version; v++) if (doc.changeLog.get(v) !== null) return null;
   if (doc.version > base.version && !doc.undoStack.length && !doc.redoStack.length) return null;
-  if (!doc.undoStack.every((step) => step.ops.every((op) => op.layerState && withoutLocks(op.before) === withoutLocks(op.after)))) return null;
+  if (!doc.undoStack.every((step) => !step.dropped && step.ops.every((op) => op.layerState && withoutLocks(op.before) === withoutLocks(op.after)))) return null;
   if (withoutLocks(doc.layerState()) !== base.shape) return null;
   const changes = new Map();
   for (const [name, was] of base.locks) {
