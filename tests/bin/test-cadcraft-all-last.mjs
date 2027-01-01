@@ -53,7 +53,7 @@ same(await typed(['BREAK', 'L', 'F', '2,0', '4,0']), [...TWO, '0,0,2,0', '4,0,10
 { const h = { ...start() }; h.doc.change('x', () => { for (const e of h.doc.all()) h.doc.remove(e.id); }); h.eng.run('BREAK'); await wait(2); h.eng.text('_L'); await wait(2); same(h.eng.running, 'BREAK', 'an empty drawing: asked again'); h.eng.escape(); await wait(2); }
 
 // TRIM and EXTEND: L is no piece to cut; Last is the newest object that shows
-same(await lisp('(command "_.TRIM" "_L" "" (list 2.0 20.0) "")').then((r) => /did not take _L/.test(r)), true, 'LISP: TRIM in Quick mode refuses _L as before');
+{ const h = start(); await script('TRIM\n_L\n\n', h); same([told(h), h.said.some((l) => /erased|Trimmed/i.test(l))], [['circle', '0,20,10,20', '0,0,10,0'], false], 'a script: TRIM in Quick mode, _L cuts nothing'); }
 { const h = start(); await typed(['TRIM', 'L', ''], h); same(told(h), ['circle', '0,20,10,20', '0,0,10,0'], 'typed: TRIM, L cuts nothing'); }
 const hid = (patch) => { const h = start(); h.doc.addLayer({ name: 'Other' }); h.doc.change('x', () => { const e = h.doc.all()[2]; h.doc.update(e.id, { ...e, layer: 'Other' }); }); h.doc.setLayer('Other', patch); return h; };
 for (const [patch, want] of [[{ on: false }, ['circle', '0,0,10,0']], [{ frozen: true }, ['circle', '0,0,10,0']], [{ locked: true }, ['circle', '0,20,10,20', '0,0,10,0']]]) same(await lisp('(command "_.ERASE" "_L" "")', hid(patch)), want, 'ERASE _L, the newest object on a layer with ' + JSON.stringify(patch));
