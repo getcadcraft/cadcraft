@@ -18,6 +18,7 @@ const load = (f) => import(pathToFileURL(path.join(APP, f)).href);
 const { Doc } = await load('doc.js');
 const Cmd = await load('commands.js');
 await load('cmdline-cmds.js');
+const DXF = await load('dxf.js');
 const { installLisp } = await load('lisp/install.js');
 if (!installLisp.ctx) installLisp({ def: Cmd.commandRegistry.add, lookup: Cmd.lookup, commands: new Map(), aliases: new Map() });
 
@@ -45,8 +46,8 @@ async function routine(what, text, want) {
   same([h.said.find((s) => /; error:/.test(s)) || '', ...made(h.doc)], ['', ...want, 'line'], what);
 }
 /** Typed answers, one after another. → what was made, and the prompt that is open then ('' = none) */
-async function typed(answers, opts) {
-  const h = start(); h.eng.run(answers[0]); await wait(5);
+async function typed(answers, opts, before = () => {}) {
+  const h = start(); before(h); h.eng.run(answers[0]); await wait(5);
   for (const a of answers.slice(1)) { h.eng.text(a, opts); await wait(5); }
   const open = h.eng.running ? h.eng.promptText() : '';
   if (h.eng.running) h.eng.escape();
@@ -73,6 +74,27 @@ same(await typed(['-INSERT', 'Desk', '5,6', '0', '2', '', '']), ['', 'Desk 5 6 2
 same((await typed(['-INSERT', 'Desk', '5,6']))[0].startsWith('Specify X scale factor'), true, '-INSERT asks the X scale factor after the point');
 same(await typed(['INSERT', 'Desk', '5,6']), ['', 'Desk 5 6 1 1 0'], 'INSERT typed by a person is placed at the point, as before');
 same(await typed(['INSERT', 'Door', 'S', '2', 'R', '90', '5,6', '12']), ['', 'Door 5 6 2 2 90 12'], 'INSERT typed by a person asks the attribute after the point, as before');
+
+{   // the routine's ATTREQ 0 ends with its command
+  const h = start(), ATTREQ0 = '(setvar "ATTREQ" 0) (command "_.-INSERT" "Door" "5,6" 1 1 0) (setvar "ATTREQ" 1)';
+  await Promise.race([installLisp.ctx.runHidden(h.eng, '_LISPEVAL', ATTREQ0, { kind: 'eval', text: ATTREQ0 }), wait(1500)]);
+  h.eng.run('-INSERT'); await wait(5); for (const a of ['Door', '8,6', '1', '1', '0']) { h.eng.text(a); await wait(5); }
+  same(/\(NO\)/.test(h.eng.running ? h.eng.promptText() : ''), true, 'after a routine with ATTREQ 0 a person is asked the attribute again'); h.eng.text('12'); await wait(5);
+  same(made(h.doc)[1], 'Door 8 6 1 1 0 12', 'and the answer is kept');
+  h.eng.text(''); await wait(5); for (const a of ['Desk', '1,1']) { h.eng.text(a); await wait(5); }
+  same((h.eng.running ? h.eng.promptText() : '').startsWith('Specify X scale factor'), true, 'Enter repeats -INSERT, not INSERT'); h.eng.escape();
+}
+{   // a part drawn in inches, in a drawing in millimeters: 1 keeps its real size
+  const part = new Doc(); part.change('X', () => { part.meta.units = 'inches'; part.add({ type: 'line', x1: 0, y1: 0, x2: 1, y2: 0, layer: '0' }); });
+  const text = DXF.writeDxf(part).text, file = (h) => { h.doc.meta.units = 'millimeters'; h.eng.host.pickDrawing = async () => ({ drawing: DXF.readDxf(text), fileName: 'part.dxf' }); };
+  same(await typed(['-INSERT', 'F', '5,6', '1', '1', '0'], undefined, file), ['', 'part 5 6 25.4 25.4 0'], 'a file in inches: scale 1 is its real size');
+  same(await typed(['-INSERT', 'F', '5,6', '2', '', ''], undefined, file), ['', 'part 5 6 50.8 50.8 0'], 'and 2 is twice that');
+}
+{   // a UCS turned 30 degrees: 0 and Enter are the same angle
+  const turn = (h) => { h.doc.ucs = { x: 0, y: 0, ang: Math.PI / 6 }; };
+  const a = await typed(['-INSERT', 'Desk', '5,0', '1', '1', '0'], undefined, turn), b = await typed(['-INSERT', 'Desk', '5,0', '1', '1', ''], undefined, turn);
+  same([a[1].split(' ').pop(), b[1].split(' ').pop()], ['30', '30'], 'rotation in a turned UCS: 0 typed and Enter');
+}
 
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

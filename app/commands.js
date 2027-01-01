@@ -171,7 +171,7 @@ export class Engine {
     if (VIEW_CMDS.has(cmd.name) && this.running && !VIEW_CMDS.has(this.running) && this.canTransparent) return this.transparent(cmd.name);
     if (this.running) { const view = this.escapeView() ? this.viewDone : null; if (view) await view; this.escape(); await this.done; }
     this.fromScript = fromScript;
-    if (!cmd.noRepeat) this.last = cmd.name;
+    if (!cmd.noRepeat) this.last = /^[_.']*-/.test(name) ? String(name) : cmd.name;   // -INSERT again, not INSERT
     this.running = cmd.name;
     this.rawReset();   // MW.411
     this.invoked = String(name).toUpperCase().replace(/^[_.']+(?=-)/, '');   // as typed (_.-HATCH is -HATCH): -HATCH is the command line only, HATCH opens its panel
@@ -4655,8 +4655,11 @@ export async function placeBlock(c, name, { scale = null, attrs = null, rot: rot
     if (line) {   // in the order scripts and routines answer: X scale, Y scale, rotation; what S or R gave before the point is not asked again
       const show = () => c.preview(() => [{ type: 'insert', layer: layer || c.doc.current.layer, block: name, x: p.x, y: p.y, sx: sc, sy: scY ?? sc, rot, attrs: values }]);
       const factor = async (key, def) => { for (;;) { show(); const v = await c.number(t(key), { default: def, rest: true }); if (v) return v; c.print(t('dsmall.minsert.err.scale')); } };
-      if (!given.includes('S')) { sc = await factor('cmd.insert.xscale', sc); scY = await factor('cmd.insert.yscale', sc); }
-      if (!given.includes('R')) { show(); rot = normAngle((await c.angle(t('cmd.mtext.rot'), { default: rot, base: p, ucs: true, rest: true })) ?? 0); }
+      if (!given.includes('S')) {   // a file in other units: the factors count on top of its own scale
+        const unit = sc, x = await factor('cmd.insert.xscale', 1);
+        sc = x * unit; scY = (await factor('cmd.insert.yscale', x)) * unit;
+      }
+      if (!given.includes('R')) { rot = normAngle(rot0 || activeUcs(c.doc)?.ang || 0); show(); rot = normAngle((await c.angle(t('cmd.mtext.rot'), { default: rot, base: p, ucs: true, rest: true })) ?? 0); }   // 0 is along the UCS, typed or not
     }
     c.preview(null);
     for (const d of blk?.attdefs || []) {
