@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * test-cadcraft-layer-names.mjs — a layer that is renamed, merged or translated takes everything with it that names it: the attributes of blocks, the
- * layer for each kind of new object and the saved layer states (layernames.js; doc.js setLayer, layertools.js mergeLayers, laytrans.js).
- * Usage: node bin/test-cadcraft-layer-names.mjs        (npm test; or node tests/bin/test-cadcraft-layer-names.mjs from the clone)
+ * test-cadcraft-layer-rename.mjs — a layer that is renamed, merged or translated takes everything with it that names it: the attributes of blocks, the
+ * layer for each kind of new object and the saved layer states (layer-rename.js; doc.js setLayer, layertools.js mergeLayers, laytrans.js).
+ * Usage: node bin/test-cadcraft-layer-rename.mjs        (npm test; or node tests/bin/test-cadcraft-layer-rename.mjs from the clone)
  */
 import fs from 'node:fs';
 import path from 'node:path';

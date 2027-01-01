@@ -29,7 +29,7 @@ import { detachXref, bindXref, xrefs, isXrefRoot } from './xref.js';
 import { blockNameFromFile } from './blockcopy.js';
 import { loadAsking, nestedLines, keptPath, setKind, xrefTree, flatTree } from './xref-nested.js';   // MW.242
 import { layerForNew } from './kind-layers.js';   // MW.71
-import { withLayers, blockWithLayers, settingsWithLayers } from './layernames.js';
+import { withLayers, blockWithLayers, settingsWithLayers } from './layer-rename.js';
 import { installFlatView } from './flatview.js';
 import { clipPoly, clipEntities } from './xclip.js';
 import { installLayerWalk } from './laywalk.js';

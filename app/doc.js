@@ -34,7 +34,7 @@ import { cleanUcs, ucsData, UCS_NAME_RE } from './ucs.js';
 import { t } from './i18n.js';
 import { cleanPlotStyles } from './plotstyle.js';
 import { bookOf } from './book-color.js';   // FX.860: color book names
-import { withLayers, blockWithLayers, settingsWithLayers } from './layernames.js';
+import { withLayers, blockWithLayers, settingsWithLayers } from './layer-rename.js';
 import { cleanGeo } from './geodwg.js';   // 0.6 GEO-DWG
 import { cleanAddons } from './addons-file.js';   // 0.8 AL.6
 import { cleanAddonData } from './addondata-file.js';   // VX.8
