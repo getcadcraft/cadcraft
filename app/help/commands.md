@@ -591,7 +591,7 @@ Aliases: `P`. Moves the view by two points (`Specify base point or displacement`
 
 ### -LAYER
 
-Aliases: `-LA`. Makes and changes layers by typed prompts, with no window: `[?/Make/Set/New/ON/OFF/Color/Ltype/LWeight/Freeze/Thaw/LOck/Unlock/Plot]`, until {{key:Enter}}. Names take commas and `*`. `OFF` asks before it turns the current layer off. `Color` takes `1` to `255`, a name, `r,g,b`, or `T` and then `r,g,b`. See [Coordinate and distance entry](topic:coordinate-entry).
+Aliases: `-LA`. Makes and changes layers by typed prompts, with no window: `[?/Make/Set/New/ON/OFF/Color/Ltype/LWeight/Freeze/Thaw/LOck/Unlock/PLot]`, until {{key:Enter}}. Names take commas and `*`. `OFF` asks before it turns the current layer off. `Color` takes `1` to `255`, a name, `r,g,b`, or `T` and then `r,g,b`. See [Coordinate and distance entry](topic:coordinate-entry).
 
 ## Clipboard
 

@@ -4756,7 +4756,7 @@ async function purgeBlocks(c) {
   c.print(n ? t('cmd.purge.removed', { n }) : t('cmd.purge.none'));
 }
 def('PURGE', ['PU'], async (c) => {   // MW.1255: typed or picked by a person = the list with a tick each (purge-ui.js)
-  if (c.engine.fromScript || c.engine.running !== 'PURGE' || !c.host.purgeDialog) { await purgeBlocks(c); return; }   // running: a LISP routine's command, which a window would stop
+  if (c.engine.fromScript || c.engine.ahead || !c.host.purgeDialog) { await purgeBlocks(c); return; }   // ahead: a LISP routine or a toolbar button
   await c.host.purgeDialog();
 }, { noRepeat: true, keepSelection: true, helpKey: 'purgeui.help' });
 def('-PURGE', ['-PU'], purgeBlocks, { noRepeat: true, keepSelection: true, helpKey: 'cmd.purge.remove_block_definitions_nothing' });

@@ -7,7 +7,7 @@
  *                         false = nothing of the kind comes next: -PURGE then removes unused blocks without a question, as it always did
  *   sayPurged(print, r) the lines after a purge (also the PURGE dialog's)
  *
- * `engine.ahead`, set by whoever types the answers (lisp/host-cad.js, agents.js, mytools-ui.js), returns what it will type next.
+ * `engine.ahead`, set by whoever types the answers (lisp/host-cad.js, agents.js, mytools-ui.js), returns what it will type next; null = a person types.
  */
 import { t } from './i18n.js';
 import { unused, purge, KINDS } from './purge-list.js';
@@ -35,6 +35,7 @@ export function sayPurged(print, r) {
 export async function purgeLine(c) {
   const next = c.engine.ahead?.() || [];
   if (!typeOf(next[0]) || typeof next[1] !== 'string' || !YES_NO.test(word(next[2]))) return false;
+  if (/^B/.test(word(next[0])) && (Array.isArray(next[3]) || /[,<@]/.test(next[3]))) return false;   // BLOCK, a name there is, Yes and the base point
   const yesNo = [{ key: 'Y', label: t('opt.yes'), en: 'Yes' }, { key: 'N', label: t('opt.no'), en: 'No' }];
   const k = await c.keyword(t('purgeline.type'), { options: TYPES.map(([key, label]) => ({ key, label })) });
   const names = String(await c.string(t('purgeline.names'), { word: true, default: '*' }) ?? '').trim() || '*';

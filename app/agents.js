@@ -306,6 +306,13 @@ export function nextTyped(rest, expecting) {
   return i < 0 ? [rest, null] : [rest.slice(0, i), rest.slice(i + 1)];
 }
 
+/** The answers a typed line still holds: each space ends one, two spaces give an empty one, "My layer" in quotes is one. */
+function piecesOf(rest) {
+  const out = [];
+  for (let more = rest, piece; more !== null && out.length < 4;) { [piece, more] = nextTyped(more, 'word'); out.push(piece); }
+  return out;
+}
+
 /**
  * Type at the command line. `input` as a list: each item (a string, or {pick}/{window}/{entity}/{escape}) answers the next
  * prompt. As one string: typed text — each line, and each space in it, ends an answer (nextTyped; 0.7 MCP-ANSWERS). A
@@ -350,7 +357,7 @@ export async function runInput(engine, doc, host, input, { select = null, label 
       let rest = raw;
       do {
         const [piece, more] = nextTyped(rest, engine.busy ? (engine.waiting?.opts.word ? 'word' : engine.expects) : null);
-        if (!(await one(piece, () => [...(more ?? '').split(' ').filter(Boolean), ...after]))) break outer;
+        if (!(await one(piece, () => [...piecesOf(more), ...after.flatMap((l) => (typeof l === 'string' ? piecesOf(l) : [l]))]))) break outer;
         rest = more;
       } while (rest !== null);
     }
