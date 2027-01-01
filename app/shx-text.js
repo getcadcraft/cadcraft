@@ -59,8 +59,10 @@ export function setFontAlt(v) {
   LIB.changed();   // as a font loaded or removed: faces found again, text measured and drawn again
   return fontAlt;
 }
+/** Is this the name of a shape font (romans.shx, or romans as a style often names it) rather than a typeface's? */
+export const isShapeFont = (name) => SHX_FILE.test(name) || STROKE_NAMES.has(fontKey(name));
 /** Is the alternate a shape font (its strokes replace a missing font) rather than a typeface? */
-const altIsShx = () => SHX_FILE.test(fontAlt) || STROKE_NAMES.has(fontKey(fontAlt));
+const altIsShx = () => isShapeFont(fontAlt);
 const OTHER_FILE = /\.(ttf|ttc|otf|pfb|pfa)$/i, SHX_FILE = /\.shx$/i;
 
 let named = new Map();          // how + name → face | null, until a font is loaded or removed
