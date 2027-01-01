@@ -8,7 +8,7 @@
  *     repeat    the macro started with * (run it again each time it ends, until Esc)
  *     commands  the command names it starts (the first word after a cancel, or at the start), upper case, prefixes off
  *     A step that a space ended has `space: true`: at a prompt for a text with spaces playSteps types the space instead.
- *   playSteps(steps, engine, { toggle, stopped, answered }) → false when `stopped()` said so. Types them; engine.ahead gives the steps to come
+ *   playSteps(steps, engine, { toggle, stopped, answered }) → false when `stopped()` said so. Types them; engine.ahead gives the steps to come (ahead.button: true)
  *   stepsAhead(steps, i)        → the answers after step i, up to the next ^C; a pause is "\\", as in a LISP routine
  *     notes     what was left out or not understood, as keys + fills for t() ({ key, fills })
  *
@@ -114,7 +114,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 export async function playSteps(steps, engine, { toggle = () => {}, stopped = () => false, answered }) {
   /** With engine.ahead set to what comes after step i, as a command may look at it while the button or the person answers (purge-line.js). */
   const ahead = async (i, fn) => {
-    const next = engine.ahead = () => stepsAhead(steps, i);
+    const next = engine.ahead = Object.assign(() => stepsAhead(steps, i), { button: true });
     try { await fn(); } finally { if (engine.ahead === next) engine.ahead = null; }   // another button may have begun meanwhile
   };
   for (let i = 0; i < steps.length; i++) {
@@ -127,6 +127,8 @@ export async function playSteps(steps, engine, { toggle = () => {}, stopped = ()
       if (engine.busy && engine.waiting) await ahead(i, () => answered(engine.waiting));
       continue;
     }
+    // a command that asks nothing just now has a box of its own open (MTEXT): the next word waits until the person has closed it
+    while (s.kind === 'send' && engine.busy && !engine.waiting) { if (stopped()) return false; await new Promise((r) => setTimeout(r, 30)); }
     let text = s.kind === 'send' ? s.text : '';
     if (engine.expects === 'string' && engine.waiting?.opts?.raw) {   // words: a space is a space there
       while (steps[i].space && ['send', 'enter'].includes(steps[i + 1]?.kind)) text += ' ' + (steps[++i].text ?? '');

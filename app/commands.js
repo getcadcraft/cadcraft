@@ -1741,9 +1741,11 @@ const MTEXT_JUST = { TL: ['left', 'top'], TC: ['center', 'top'], TR: ['right', '
  * an empty line follows it soon, as after words ("Line to be removed").
  */
 function wordsGiven(c) {
-  const next = (c.engine.ahead?.() || []).filter((a) => a !== null && a !== undefined), [a, b] = next;
-  if (!next.length || !c.engine.fromScript || typeof a !== 'string' || !(lookup(a) || c.engine.variableCommand?.(a))) return next.length > 0;
-  return !/^['._]/.test(a) && !/^[@#*]?-?[\d.]+[,<]/.test(String(b)) && next.includes('');
+  const button = !!c.engine.ahead?.button, next = (c.engine.ahead?.() || []).filter((a) => a !== null && a !== undefined), [a, b] = next;
+  if (button && (a === '' || a === '\\')) return false;   // an Enter or a pause in a toolbar button is no word: the box opens
+  if (!next.length || !(button || c.engine.fromScript) || typeof a !== 'string' || !(lookup(a) || c.engine.variableCommand?.(a))) return next.length > 0;
+  if (button) return next.length === 2 && b === '';   // "…;Line;;": the word, and the Enter that ends the text. Anything more is the next command
+  return !/^['._]/.test(a) && !/^([@#*]?-?[\d.]+[,<].*|_?(ALL|L|LAST|P|PREVIOUS))$/i.test(String(b)) && next.includes('');
 }
 
 /** The text's words: the host's in-place editor, or lines typed at the command line (an empty line ends), as a routine, script or button does. → patch | null */
