@@ -1088,6 +1088,7 @@ Aliases: `I`, `DDINSERT`.
 
 - `Enter block name or [File/Library] <last block>` (case does not matter). `F` asks for a DWG or DXF, then the whole drawing or one of its blocks; a name already used asks {{ui:Keep existing}} or {{ui:Rename}}. `L` opens the library panel.
 - `Specify insertion point [Scale/Rotate]`. `S` asks `Specify scale factor`, `R` asks `Specify rotation angle`. What you type lasts until that insert is placed: every new insert starts at rotation 0 and scale 1.
+- `-INSERT` asks in a script's order: block name, insertion point, X scale factor, Y scale factor (default: the X factor), rotation angle, then the attributes. `S` or `R` before the point answers the scale or the rotation there, and it is not asked again. `INSERT` in a LISP routine does the same.
 - When the block already stands next to objects that repeat elsewhere without it, a line says how many places are suggested and the prompt gains `suGgested`: `G` shows them; click near one to put the block there, `A` for all of them, {{key:Enter}} to go back. They take the rotation of their neighbors and default attribute values. Drawings over 20,000 objects in the open space are not searched.
 - Then `Enter <prompt> (<TAG>) <default>` for each attribute the block asks for. See [Block attributes](topic:attributes).
 

@@ -319,7 +319,7 @@ export class CadHost {
           throw new Error(cmd ? t('lisp.cmd.nolisp', { name: cmd.name }) : t('lisp.cmd.unknown', { name: name.toUpperCase() }));
         }
         if (cmd.name === 'UNDO' && name.toUpperCase() !== 'U') { asks = 'option'; continue; }   // undo-options.js
-        E.invoked = ASKS_IN_LINE.has(cmd.name.slice(1)) ? cmd.name : name.toUpperCase();   // as the routine wrote it: -HATCH asks on the command line (s-3259)
+        E.invoked = ASKS_IN_LINE.has(cmd.name.slice(1)) ? cmd.name : cmd.name === 'INSERT' ? '-INSERT' : name.toUpperCase();   // as the routine wrote it: -HATCH asks on the command line (s-3259)
         this.start(cmd);
         await this.settle(null);
         if (this.win?.hit()) await this.refuseWindow(this.win);
@@ -349,7 +349,7 @@ export class CadHost {
       }
     }
     if (asks === 'option') await undo(1);   // (command "_.UNDO") alone
-    if (this.onceDone()) { const w = E.waiting; E.text(''); await this.settle(w); }
+    while (this.onceDone()) { const w = E.waiting; E.text(''); await this.settle(w); }
     if (strict && this.nested) { E.escape(); await this.nested?.promise; throw new Error(t('lisp.cmd.unfinished')); }
     return true;
   }
@@ -357,6 +357,7 @@ export class CadHost {
   /** In a routine TEXT writes one line, POINT makes one point and EXPLODE takes one object or selection: a last "" is not needed. */
   onceDone() {
     const n = this.nested, w = this.engine.waiting;
+    if (n && w?.opts?.rest) return true;   // (command "_.-INSERT" name point): scale 1 and rotation 0
     if (!n || !w || ONCE[n.name] !== w.kind) return false;
     return w.kind === 'select' ? w.set?.size > 0 : this.lastStep() !== n.top;
   }
@@ -378,6 +379,7 @@ export class CadHost {
   start(cmd) {
     const E = this.engine;
     this.ui.setSelection(new Set());   // pickfirst does not apply to a routine's commands
+    E.attreq = vnum(this.sys.get('ATTREQ'));
     if (vnum(this.sys.get('CMDECHO')) !== 0) this.print(t('cmd.echo', { name: cmd.name }));
     const n = { name: cmd.name, done: false, error: null, top: this.lastStep(), picked: false, left: false };
     n.promise = (async () => cmd.fn(E.c, E))().then(
