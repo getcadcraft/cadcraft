@@ -307,7 +307,7 @@ export class CadHost {
       }
       const w = E.waiting;
       if (!w) { await this.settle(null); if (!this.nested) continue; }
-      const wait = E.waiting;
+      const wait = E.waiting, from = wait?.opts?.base;
       if (a === PAUSE) {
         if (strict) throw new Error(t('lisp.cmd.nopause'));
         const n = this.nested;
@@ -318,7 +318,6 @@ export class CadHost {
       }
       // an object snap override ("_non", "_end" …) before a point: the points a routine passes are exact already
       if (typeof a === 'string' && wait && wait.kind === 'point' && OSNAP_OVERRIDE.test(a)) continue;
-      const from = wait.opts?.base;
       this.feed(wait, a);
       await this.settle(wait);
       if (this.win?.hit()) await this.refuseWindow(this.win);
