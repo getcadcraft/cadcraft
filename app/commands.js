@@ -45,6 +45,7 @@ import { textUnitOf, withTextUnit, textUnitMm } from './dimstyle.js';
 import { sheetContents, defaultPaper, makePaper, aimViewport, modelExtents, scaleLabel } from './sheets.js';
 import { defaultAttrs, attrRows, nextNumber, oneLine, mlIn, mlOut } from './attrs.js';
 import { planCopy, applyCopy, unitWord } from './blockcopy.js';
+import { findBlock } from './draft-small.js';
 import { ensureLibraryBlock, libraryAttrs, stretchRefused } from './libplace.js';
 import { Clipboard, makeClip, basePoint, pastePreview, pasteClip, pasteScale, pasteMatrix } from './clipboard.js';
 import { wblockDoc } from './wblock.js';
@@ -4071,7 +4072,9 @@ def('BLOCK', ['B', 'BMAKE'], async (c) => {
     name = (await c.string(t('cmd.block.enter_block_name'))).trim();
     if (!name) return;
     if (!validBlockName(name)) { c.print(t('cmd.block.badname')); continue; }
-    if (c.doc.blocks.has(name)) {
+    const here = findBlock(c.doc, name);   // `CHAIR` is the block Chair
+    if (here) {
+      name = here;
       const k = await c.keyword(t('cmd.block.redefine', { name }), { options: [opt('Y', t('opt.yes')), opt('N', t('opt.no'))], default: 'N' });
       if ((k?.option || k) !== 'Y') continue;
     }
@@ -4133,8 +4136,8 @@ def('WBLOCK', ['W', '-WBLOCK'], async (c) => {
   c.print(t('cmd.wblock.done', { file: r.file, objects: t('cmd.n.objects', { n: built.count }) }));
   if (what === 'O' && (after === 'D' || after === 'C')) {
     const list = [...ids].map((id) => doc.get(id)).filter((e) => e && e.type !== 'viewport');
-    const bname = validBlockName(built.doc.meta.name) ? built.doc.meta.name : 'WBLOCK';
-    const clash = after === 'C' && doc.blocks.has(bname);
+    const bname = validBlockName(built.doc.meta.name) ? built.doc.meta.name : 'WBLOCK', here = findBlock(doc, bname);
+    const clash = after === 'C' && here !== null;
     doc.change('WBLOCK', () => {
       if (after === 'C' && !clash) {
         const { entities: plain, attdefs } = splitAttdefs(list);
@@ -4143,7 +4146,7 @@ def('WBLOCK', ['W', '-WBLOCK'], async (c) => {
         doc.add(ent(c, { type: 'insert', block: bname, x: base.x, y: base.y, sx: 1, sy: 1, rot: 0, ...(attdefs.length ? { attrs: defaultAttrs(blk) } : {}) }));
       } else for (const e of list) doc.remove(e.id);
     });
-    if (clash) c.print(t('cmd.wblock.clash', { name: bname }));
+    if (clash) c.print(t('cmd.wblock.clash', { name: here }));
   }
 }, { helpKey: 'cmd.wblock.help' });
 

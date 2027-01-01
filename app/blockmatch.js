@@ -28,6 +28,7 @@
 import { normTag, TAU, txEntity, mApply, entityBounds, emptyBounds, validBounds, prims, primPoint, primLength, normAngle } from './geom.js';
 import { defaultAttrs, attdef, oneLine } from './attrs.js';
 import { richOf, hasFormatting, plainOf } from './mtext.js';
+import { findBlock } from './draft-small.js';
 
 const SKIP_KEYS = new Set(['id', 'key', 'handle', 'ccref']);
 const PROP_KEYS = new Set(['layer', 'color', 'linetype', 'lineweight', 'ltscale']);
@@ -306,7 +307,7 @@ function reaches(doc, from, name, depth = 0) {
 }
 /** A block name not in use: Block1, Block2, … */
 export function freeBlockName(doc, stem = 'Block') {
-  for (let i = 1; ; i++) if (!doc.blocks.has(stem + i)) return stem + i;
+  for (let i = 1; ; i++) if (findBlock(doc, stem + i) === null) return stem + i;
 }
 const oneLayer = (list, fallback) => { const l = list[0]?.layer; return l !== undefined && list.every((e) => e.layer === l) ? l : fallback; };
 /** MW.1462: the layer of most of the objects; a tie goes to the one met first. */
@@ -363,7 +364,7 @@ export function planConvert(doc, spec, opts = {}) {
     const b = boundsOf(src, doc.blocks);
     base = spec.base ? { x: spec.base.x, y: spec.base.y } : validBounds(b) ? { x: b.minX, y: b.minY } : { x: 0, y: 0 };
     pattern = src; self = src.map((e) => e.id);
-    if (doc.blocks.has(name)) return { ok: false, why: 'nameused' };
+    if (findBlock(doc, name) !== null) return { ok: false, why: 'nameused' };
     define = { name, base, entities: src.map(stripped) };
   }
   const found = findRepeats(space, pattern, { ...opts, textFree, anyLayer: layer0, exclude: new Set(self), blocks: doc.blocks });
