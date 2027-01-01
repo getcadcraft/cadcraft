@@ -578,11 +578,11 @@ Aliases: `J`. `Select objects to join`. Lines, arcs and open polylines that meet
 
 ### ADDSELECTED
 
-`Select object`, or the one object you selected before. The command that draws such an object starts, with the object's layer, color, linetype, lineweight, transparency and style: a line gives {{cmd:LINE}}, a text {{cmd:TEXT}} or {{cmd:MTEXT}}, a block reference {{cmd:INSERT}}. Afterwards the current settings are as they were.
+`Select object`, or the one object you selected before. The command that draws such an object starts, with the object's layer, color, linetype, lineweight, transparency and style: a line gives {{cmd:LINE}}, a text {{cmd:TEXT}} or {{cmd:MTEXT}}, a block reference {{cmd:INSERT}}. A hatch keeps its pattern or gradient, a dimension and a leader their style. The current settings stay as they are.
 
 ### HYPERLINK
 
-Aliases: `-HYPERLINK`. `Enter a hyperlink option [Insert/Remove] <Insert>`, then select objects and type an address: a web page, a file, or a sheet of this drawing. It is the same as the link address in Properties, and {{cmd:PUBLISH}} makes links of them in the PDF.
+Aliases: `-HYPERLINK`. `Enter a hyperlink option [Insert/Remove] <Insert>`, then select objects and type an address: a web page, a file, or a sheet of this drawing. In a routine or a script `-HYPERLINK` also takes a place in that file and a description after the address; the place is added to the address, the description is not kept. It is the same as Hyperlink in Properties, and {{cmd:PUBLISH}} makes links of them in the PDF.
 
 ### OPTIONS
 
