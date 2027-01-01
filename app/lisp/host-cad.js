@@ -17,7 +17,6 @@
 import { limitsOf, limitsPatch } from '../limits.js';   // 0.8 D8.2
 import { isRegistered, registerApp, registered, room, ownOf } from '../xdata.js';   // ORS2.11
 import { propsXdata } from '../dwg-props.js';
-import { UndoOptions } from './undo-options.js';
 import { toPairs, fromPairs, matchFilter, dxfType, layerPairs, blockPairs, ltypePairs, viewPairs, namePairs, I } from './dxflist.js';
 import { lassoHits } from '../lasso.js';
 import { findName as findStyle } from '../textstyles.js';
@@ -25,6 +24,7 @@ import { entityBounds, textLayout, snapPoints, SNAP_KINDS, distToEntity, geometr
 import { t } from '../i18n.js';
 import { vlaCall } from './vla-host.js';
 import { curveCall, NOT_A_CURVE } from './curve.js';   // MW.173: vlax-curve-…
+import { UndoOptions } from './undo-options.js';
 import { activeUcs, toWorld as ucsToWorld, toUcs, vecToWorld, vecToUcs } from '../ucs.js';
 import { aciHex } from '../doc.js';   // MW.411: grdraw / grvecs colours
 import { getDrawVar, setDrawVar } from '../drawvars.js';   // s-3261, s-3269
