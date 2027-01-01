@@ -1731,7 +1731,7 @@ export function subEntity(e, t0, t1) {
   const partBulge = (i, ta, tb) => { const b = e.pts[i].b || 0; return Math.abs(b) < 1e-12 ? 0 : Math.tan(Math.atan(b) * (tb - ta)); };
   for (let i = i0; i <= i1; i++) {
     const ta = i === i0 ? t0 - i : 0, tb = i === i1 ? t1 - i : 1;
-    const wide = partWidths(e, e.pts[i], ta, tb);
+    const from = e.pts[i], wide = from.sw !== undefined || from.ew !== undefined ? partWidths(e, from, ta, tb) : null;
     pts.push({ ...at(i, ta), b: partBulge(i, ta, tb), ...wide });
     if (i === i1) pts.push({ ...at(i, tb), b: 0, ...(wide ? { sw: wide.ew, ew: wide.ew } : {}) });
   }
