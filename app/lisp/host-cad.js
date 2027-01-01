@@ -19,6 +19,7 @@ import { isRegistered, registerApp, registered, room, ownOf } from '../xdata.js'
 import { propsXdata } from '../dwg-props.js';
 import { toPairs, fromPairs, matchFilter, dxfType, layerPairs, blockPairs, ltypePairs, viewPairs, namePairs, ownName, I } from './dxflist.js';
 import { lassoHits } from '../lasso.js';
+import { matchOption } from '../optionkeys.js';
 import { findName as findStyle } from '../textstyles.js';
 import { entityBounds, textLayout, snapPoints, SNAP_KINDS, distToEntity, geometricCentre } from '../geom.js';
 import { t } from '../i18n.js';
@@ -60,6 +61,8 @@ export function parseVecs(list, trans = null) {
 
 export const PAUSE = '\\';
 const OSNAP_OVERRIDE = /^_?(non|none|end|endp|mid|int|cen|nea|per|qua|tan|ins|nod|app|ext|par|gcen|mtp)$/i;
+const ONCE = { TEXT: 'string', POINT: 'point', EXPLODE: 'select' }, SETTINGS_ONLY = new Set(['FILLET', 'CHAMFER', 'DIMSTYLE', '-DIMSTYLE']);
+const ASKS_IN_LINE = new Set(['LAYER', 'LINETYPE', 'DIMSTYLE']);
 const isI = (v) => v && typeof v === 'object' && 'i' in v;
 const vnum = (v) => (isI(v) ? v.i : v);
 
@@ -293,9 +296,10 @@ export class CadHost {
     const E = this.engine;
     if (E.reactHook?.delivering) throw new Error(t('lisp.react.nocommand'));   // MW.789
     if (!args.length) { if (this.nested) { E.escape(); await this.nested.promise; } return true; }
+    if (this.goesOn(args)) { this.nested.left = true; E.escape(); await this.nested?.promise; }
     let asks = null;   // UNDO was named: 'option' = its answer comes next, 'more' = a second word may
     const undo = async (n) => { for (const cmd = this.lookup('UNDO'); n > 0 && E.doc.canUndo; n--) { this.start(cmd); await this.settle(null); } };
-    for (const a of args) {
+    for (const [i, a] of args.entries()) {
       if (a === null || a === undefined) continue;
       if (asks) {
         const was = asks; asks = null;
@@ -310,15 +314,18 @@ export class CadHost {
         if (typeof a !== 'string') throw new Error(t('lisp.cmd.notname'));
         if (a === '') continue;
         const name = a.replace(/^[_.']+/, '');
-        const cmd = this.lookup?.(name) || this.engine.variableCommand?.(name);   // s-3285: (command "CLAYER" "0")
+        let cmd = this.lookup?.(name) || this.engine.variableCommand?.(name);   // s-3285: (command "CLAYER" "0")
+        // LAYER with its answers asks on the command line, as -LAYER does; alone it opens its window, which a routine cannot answer
+        if (cmd && ASKS_IN_LINE.has(cmd.name) && args.slice(i + 1).some((x) => x !== null && x !== undefined)) cmd = this.lookup('-' + cmd.name) || cmd;
         if (!cmd || this.isLispCommand(cmd.name)) {
           this.print(t('lisp.cmd.unknown', { name: name.toUpperCase() }));
           throw new Error(cmd ? t('lisp.cmd.nolisp', { name: cmd.name }) : t('lisp.cmd.unknown', { name: name.toUpperCase() }));
         }
         if (cmd.name === 'UNDO' && name.toUpperCase() !== 'U') { asks = 'option'; continue; }   // undo-options.js
-        E.invoked = name.toUpperCase();   // as the routine wrote it: -HATCH asks on the command line (s-3259)
+        E.invoked = ASKS_IN_LINE.has(cmd.name.slice(1)) ? cmd.name : name.toUpperCase();   // as the routine wrote it: -HATCH asks on the command line (s-3259)
         this.start(cmd);
         await this.settle(null);
+        if (this.nested) this.nested.first = E.waiting?.prompt;
         if (this.win?.hit()) await this.refuseWindow(this.win);
         continue;
       }
@@ -327,16 +334,19 @@ export class CadHost {
       const wait = E.waiting;
       if (a === PAUSE) {
         if (strict) throw new Error(t('lisp.cmd.nopause'));
-        const n = this.nested;
+        const n = this.nested, top = this.lastStep();
         while (this.nested === n && E.waiting === wait && !n.done) await new Promise((r) => setTimeout(r, 30));
         if (n.error && (n.error.name === 'Cancel' || n.error.cancel)) { const e = new Error('Function cancelled'); e.cancel = true; throw e; }   // i18n-ignore (an error code the LISP side turns into its own message, or DXF data)
         if (!n.done) await this.settle(wait);
+        if (this.lastStep() !== top) n.made = true;
         continue;
       }
       // an object snap override ("_non", "_end" …) before a point: the points a routine passes are exact already
       if (typeof a === 'string' && wait && wait.kind === 'point' && OSNAP_OVERRIDE.test(a)) continue;
+      const n = this.nested, top = this.lastStep();
       this.feed(wait, a);
       await this.settle(wait);
+      if (this.lastStep() !== top) n.made = true;
       if (this.win?.hit()) await this.refuseWindow(this.win);
       if (this.nested && E.waiting === wait && wait.kind !== 'select') {
         // not taken: a wrong answer for this prompt
@@ -346,21 +356,41 @@ export class CadHost {
       }
     }
     if (asks === 'option') await undo(1);   // (command "_.UNDO") alone
+    if (this.onceDone()) { const w = E.waiting; E.text(''); await this.settle(w); }
     if (strict && this.nested) { E.escape(); await this.nested?.promise; throw new Error(t('lisp.cmd.unfinished')); }
     return true;
+  }
+
+  /** In a routine TEXT writes one line (DTEXT goes on), POINT makes one point and EXPLODE takes one object or selection: a last "" is not needed. */
+  onceDone() {
+    const n = this.nested, w = this.engine.waiting;
+    if (!n || !w || ONCE[n.name] !== w.kind || /^DT/.test(n.as)) return false;
+    return w.kind === 'select' ? w.set?.size > 0 : n.made;
+  }
+  lastStep() { const st = this.doc.undoStack; return st[st.length - 1]; }
+
+  /**
+   * A new (command …) that names a command while FILLET, CHAMFER or DIMSTYLE was only given a setting, (command "_.FILLET" "_R" "1"), and stands at its
+   * first question again: nothing is half given, so it ends here. Before, that question was given the new command's name and the routine stopped.
+   */
+  goesOn(args) {
+    const n = this.nested, w = this.engine.waiting, a = args.find((x) => x !== null && x !== undefined);
+    if (!n || !w || typeof a !== 'string' || !SETTINGS_ONLY.has(n.name) || w.prompt !== n.first) return false;
+    const name = a.replace(/^[_.]+/, '').toUpperCase(), cmd = name.length > 1 ? this.lookup?.(name) : null;
+    return !!cmd && (/^_?\./.test(a) || !matchOption(name, w.opts?.options || []));   // a dot names a command, never an option
   }
 
   start(cmd) {
     const E = this.engine;
     this.ui.setSelection(new Set());   // pickfirst does not apply to a routine's commands
     if (vnum(this.sys.get('CMDECHO')) !== 0) this.print(t('cmd.echo', { name: cmd.name }));
-    const n = { name: cmd.name, done: false, error: null };
+    const n = { name: cmd.name, as: E.invoked || '', done: false, error: null, first: null, made: false, left: false };
     n.promise = (async () => cmd.fn(E.c, E))().then(
       () => { n.done = true; E.reactHook?.nested(cmd.name, 'ended'); },
       (err) => {
         n.done = true; n.error = err;
-        E.reactHook?.nested(cmd.name, err && (err.name === 'Cancel' || err.message === 'Cancel') ? 'cancelled' : 'failed');
-        if (err && (err.name === 'Cancel' || err.message === 'Cancel')) this.print('*Cancel*');
+        E.reactHook?.nested(cmd.name, n.left ? 'ended' : err && (err.name === 'Cancel' || err.message === 'Cancel') ? 'cancelled' : 'failed');
+        if (err && (err.name === 'Cancel' || err.message === 'Cancel')) { if (!n.left) this.print('*Cancel*'); }
         else this.print('Error: ' + (err?.message || err));
       }).finally(() => {
       if (this.nested === n) this.nested = null;

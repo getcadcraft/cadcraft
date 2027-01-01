@@ -508,7 +508,15 @@ export function installLayerTools(def, opt) {
       const v = String(s ?? '').trim();
       if (!v) return;
       if (v === '?') { c.print(['ByLayer', 'ByBlock', ...names].join(', ')); continue; }
-      const hit = /^bylayer$/i.test(v) ? null : /^byblock$/i.test(v) ? 'ByBlock' : names.find((n) => n.toUpperCase() === v.toUpperCase());
+      const known = (x) => names.find((n) => n.toUpperCase() === x.toUpperCase());
+      if (/^_?s(et)?$/i.test(v) && !known(v)) continue;   // -LINETYPE Set: the name comes next
+      if (/^_?l(oad)?$/i.test(v) && !known(v)) {   // Load, as routines do before they use one: names, then the file. The usual linetypes are always here
+        const want = String(await c.string(t('cmd.linetype.load_names')) ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+        if (want.length) await c.string(t('cmd.linetype.load_file'), { default: 'acad.lin' });
+        for (const x of want) c.print(known(x) ? t('cmd.linetype.load_ready', { name: known(x) }) : t('cmd.linetype.unknown', { name: x }));
+        continue;
+      }
+      const hit = /^bylayer$/i.test(v) ? null : /^byblock$/i.test(v) ? 'ByBlock' : known(v);
       if (hit === undefined) { c.print(t('cmd.linetype.unknown', { name: v })); continue; }
       c.doc.current.linetype = hit;
       c.print(t('cmd.linetype.done', { name: hit ? ltLabel(hit) : 'ByLayer' }));
